@@ -1,0 +1,951 @@
+{
+  "AGC": [
+    {"key":"target","label":"Target","min":-24,"max":0,"scale":"linear","unit":"","rest":-12},
+    {"key":"speed","label":"Speed","min":0.01,"max":1,"scale":"linear","unit":"","rest":0.1},
+    {"key":"maxGain","label":"Max Gain","min":0,"max":24,"scale":"linear","unit":"","rest":12},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Aelapse": [
+    {"key":"delayDryWet","label":"Delay Mix","min":0,"max":100,"scale":"linear","unit":"%","rest":35},
+    {"key":"delayTime","label":"Delay Time","min":0,"max":100,"scale":"linear","unit":"%","rest":30},
+    {"key":"delayFeedback","label":"Delay Feedback","min":0,"max":100,"scale":"linear","unit":"%","rest":45},
+    {"key":"delayCutLow","label":"Delay Low Cut","min":0,"max":100,"scale":"linear","unit":"%","rest":5},
+    {"key":"delayCutHi","label":"Delay High Cut","min":0,"max":100,"scale":"linear","unit":"%","rest":75},
+    {"key":"delaySaturation","label":"Delay Saturation","min":0,"max":100,"scale":"linear","unit":"%","rest":25},
+    {"key":"delayDrift","label":"Delay Drift","min":0,"max":100,"scale":"linear","unit":"%","rest":15},
+    {"key":"springsDryWet","label":"Springs Mix","min":0,"max":100,"scale":"linear","unit":"%","rest":40},
+    {"key":"springsWidth","label":"Springs Width","min":0,"max":100,"scale":"linear","unit":"%","rest":100},
+    {"key":"springsLength","label":"Springs Length","min":0,"max":100,"scale":"linear","unit":"%","rest":50},
+    {"key":"springsDecay","label":"Springs Decay","min":0,"max":100,"scale":"linear","unit":"%","rest":40},
+    {"key":"springsDamp","label":"Springs Damping","min":0,"max":100,"scale":"linear","unit":"%","rest":30},
+    {"key":"springsShape","label":"Springs Shape","min":0,"max":100,"scale":"linear","unit":"%","rest":30},
+    {"key":"springsTone","label":"Springs Tone","min":0,"max":100,"scale":"linear","unit":"%","rest":50},
+    {"key":"springsScatter","label":"Springs Scatter","min":0,"max":100,"scale":"linear","unit":"%","rest":50},
+    {"key":"springsChaos","label":"Springs Chaos","min":0,"max":100,"scale":"linear","unit":"%","rest":10}
+  ],
+  "AmbientDelay": [
+    {"key":"time","label":"Time","min":10,"max":2000,"scale":"linear","unit":"","rest":375},
+    {"key":"feedback","label":"Feedback","min":0,"max":95,"scale":"linear","unit":"","rest":55},
+    {"key":"taps","label":"Taps","min":1,"max":3,"scale":"linear","unit":"","rest":2,"step":1},
+    {"key":"filterFreq","label":"Frequency","min":100,"max":10000,"scale":"log","unit":"","rest":2500},
+    {"key":"filterQ","label":"Q","min":0.1,"max":10,"scale":"linear","unit":"","rest":1.5},
+    {"key":"modRate","label":"Rate","min":0,"max":100,"scale":"linear","unit":"","rest":30},
+    {"key":"modDepth","label":"Depth","min":0,"max":100,"scale":"linear","unit":"","rest":15},
+    {"key":"stereoSpread","label":"Spread","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"diffusion","label":"Diffusion","min":0,"max":100,"scale":"linear","unit":"","rest":20},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "AnotherDelay": [
+    {"key":"delayTime","label":"Delay Time","min":0,"max":1200,"scale":"linear","unit":"","rest":300,"step":1},
+    {"key":"feedback","label":"Feedback","min":0,"max":1,"scale":"linear","unit":"","rest":0.3},
+    {"key":"gain","label":"Gain","min":0,"max":1,"scale":"linear","unit":"","rest":1},
+    {"key":"lowpass","label":"Lowpass","min":0,"max":48000,"scale":"linear","unit":"","rest":12000,"step":1},
+    {"key":"highpass","label":"Highpass","min":0,"max":100,"scale":"linear","unit":"","rest":80,"step":1},
+    {"key":"flutterFreq","label":"Flutter Frequency","min":0,"max":100,"scale":"linear","unit":"","rest":3.5,"step":1},
+    {"key":"flutterDepth","label":"Flutter Depth","min":0,"max":1,"scale":"linear","unit":"","rest":0},
+    {"key":"wowFreq","label":"Wow Frequency","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"wowDepth","label":"Wow Depth","min":0,"max":1,"scale":"linear","unit":"","rest":0},
+    {"key":"reverbEnabled","label":"Reverb Enabled","min":0,"max":1,"scale":"linear","unit":"","rest":1},
+    {"key":"roomSize","label":"Room Size","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"damping","label":"Damping","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"width","label":"Width","min":0,"max":1,"scale":"linear","unit":"","rest":1},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "ArguruDistortion": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "ArtisticDelay": [
+    {"key":"timeL","label":"Left Time","min":10,"max":2000,"scale":"linear","unit":"","rest":500},
+    {"key":"timeR","label":"Right Time","min":10,"max":2000,"scale":"linear","unit":"","rest":375},
+    {"key":"feedback","label":"Feedback","min":0,"max":0.95,"scale":"linear","unit":"","rest":0.4},
+    {"key":"pan","label":"Pan","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"lpf","label":"Low Pass","min":200,"max":20000,"scale":"log","unit":"","rest":12000},
+    {"key":"hpf","label":"High Pass","min":20,"max":2000,"scale":"log","unit":"","rest":40},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "AutoFilter": [
+    {"key":"frequency","label":"Rate","min":0,"max":20,"scale":"linear","unit":"","rest":1},
+    {"key":"baseFrequency","label":"Base Frequency","min":20,"max":2000,"scale":"log","unit":"","rest":200},
+    {"key":"octaves","label":"Octaves","min":0,"max":8,"scale":"linear","unit":"","rest":2.6},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "AutoPanner": [
+    {"key":"frequency","label":"Rate","min":0,"max":20,"scale":"linear","unit":"","rest":1},
+    {"key":"depth","label":"Depth","min":0,"max":1,"scale":"linear","unit":"","rest":1},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "AutoSat": [
+    {"key":"amount","label":"Amount","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"mix","label":"Internal Mix","min":0,"max":1,"scale":"linear","unit":"","rest":1},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "AutoTune": [
+    {"key":"strength","label":"Strength","min":0,"max":100,"scale":"linear","unit":"","rest":100},
+    {"key":"speed","label":"Speed","min":0,"max":100,"scale":"linear","unit":"","rest":70},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "AutoWah": [
+    {"key":"baseFrequency","label":"Base Frequency","min":50,"max":500,"scale":"linear","unit":"","rest":100},
+    {"key":"octaves","label":"Octaves","min":0,"max":8,"scale":"linear","unit":"","rest":6},
+    {"key":"sensitivity","label":"Sensitivity","min":-40,"max":0,"scale":"linear","unit":"","rest":0},
+    {"key":"Q","label":"Q","min":0,"max":10,"scale":"linear","unit":"","rest":2},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "BassEnhancer": [
+    {"key":"frequency","label":"Frequency","min":20,"max":500,"scale":"linear","unit":"","rest":100},
+    {"key":"amount","label":"Amount","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"drive","label":"Drive","min":0,"max":1,"scale":"linear","unit":"","rest":0},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "BeatBreather": [
+    {"key":"transientBoost","label":"Transient","min":-12,"max":12,"scale":"linear","unit":"","rest":0},
+    {"key":"sustainBoost","label":"Sustain","min":-12,"max":12,"scale":"linear","unit":"","rest":0},
+    {"key":"sensitivity","label":"Sensitivity","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"attack","label":"Attack","min":0.5,"max":50,"scale":"linear","unit":"","rest":5},
+    {"key":"release","label":"Release","min":5,"max":1000,"scale":"linear","unit":"","rest":100},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "BiPhase": [
+    {"key":"rateA","label":"Rate A","min":0.1,"max":10,"scale":"linear","unit":"","rest":0.5},
+    {"key":"depthA","label":"Depth A","min":0,"max":1,"scale":"linear","unit":"","rest":0.6},
+    {"key":"rateB","label":"Rate B","min":0.1,"max":10,"scale":"linear","unit":"","rest":4},
+    {"key":"depthB","label":"Depth B","min":0,"max":1,"scale":"linear","unit":"","rest":0.4},
+    {"key":"feedback","label":"Feedback","min":0,"max":0.95,"scale":"linear","unit":"","rest":0.3},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "BigyoFrequencyShifter": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "BinauralPanner": [
+    {"key":"azimuth","label":"Azimuth","min":-180,"max":180,"scale":"linear","unit":"","rest":0},
+    {"key":"elevation","label":"Elevation","min":-90,"max":90,"scale":"linear","unit":"","rest":0},
+    {"key":"distance","label":"Distance","min":0.1,"max":10,"scale":"linear","unit":"","rest":1},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "BitCrusher": [
+    {"key":"bits","label":"Bits","min":1,"max":16,"scale":"linear","unit":"","rest":4,"step":1},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Bitta": [
+    {"key":"crush","label":"Crush","min":1,"max":16,"scale":"linear","unit":"","rest":8,"step":1},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "CabinetSim": [
+    {"key":"brightness","label":"Brightness","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"mix","label":"Internal Mix","min":0,"max":100,"scale":"linear","unit":"","rest":100},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "CalfPhaser": [
+    {"key":"rate","label":"Rate","min":0.01,"max":10,"scale":"linear","unit":"","rest":0.5},
+    {"key":"depth","label":"Depth","min":0,"max":1,"scale":"linear","unit":"","rest":0.7},
+    {"key":"stages","label":"Stages","min":2,"max":12,"scale":"linear","unit":"","rest":6,"step":2},
+    {"key":"feedback","label":"Feedback","min":-1,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"stereoPhase","label":"Stereo","min":0,"max":360,"scale":"linear","unit":"","rest":90},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Chebyshev": [
+    {"key":"order","label":"Order","min":1,"max":100,"scale":"linear","unit":"","rest":2},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Chorus": [
+    {"key":"frequency","label":"Rate","min":0,"max":20,"scale":"linear","unit":"","rest":1.5},
+    {"key":"depth","label":"Depth","min":0,"max":1,"scale":"linear","unit":"","rest":0.7},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Clipper": [
+    {"key":"inputGain","label":"Input","min":-12,"max":24,"scale":"linear","unit":"","rest":0},
+    {"key":"ceiling","label":"Ceiling","min":-24,"max":0,"scale":"linear","unit":"","rest":-1},
+    {"key":"softness","label":"Softness","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Compressor": [
+    {"key":"threshold","label":"Threshold","min":-100,"max":0,"scale":"linear","unit":"","rest":-24},
+    {"key":"ratio","label":"Ratio","min":1,"max":20,"scale":"linear","unit":"","rest":12},
+    {"key":"attack","label":"Attack","min":0,"max":1,"scale":"linear","unit":"","rest":0.003},
+    {"key":"release","label":"Release","min":0,"max":1,"scale":"linear","unit":"","rest":0.25},
+    {"key":"knee","label":"Knee","min":0,"max":40,"scale":"linear","unit":"","rest":30},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "CyanPhaseNotch": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "DattorroPlate": [
+    {"key":"wet","label":"Wet","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "DeEsser": [
+    {"key":"frequency","label":"Frequency","min":2000,"max":12000,"scale":"linear","unit":"","rest":6000},
+    {"key":"bandwidth","label":"Bandwidth","min":0.1,"max":4,"scale":"linear","unit":"","rest":1},
+    {"key":"threshold","label":"Threshold","min":-40,"max":0,"scale":"linear","unit":"","rest":-20},
+    {"key":"ratio","label":"Ratio","min":1,"max":20,"scale":"linear","unit":"","rest":4},
+    {"key":"attack","label":"Attack","min":0.1,"max":20,"scale":"linear","unit":"","rest":1},
+    {"key":"release","label":"Release","min":5,"max":500,"scale":"linear","unit":"","rest":50},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "DedaCodeStereoGain": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Delay": [
+    {"key":"time","label":"Time","min":0,"max":1,"scale":"linear","unit":"","rest":0.25},
+    {"key":"feedback","label":"Feedback","min":0,"max":0.95,"scale":"linear","unit":"","rest":0.5},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Della": [
+    {"key":"time","label":"Time","min":10,"max":2000,"scale":"linear","unit":"","rest":300},
+    {"key":"feedback","label":"Feedback","min":0,"max":0.95,"scale":"linear","unit":"","rest":0.5},
+    {"key":"volume","label":"Volume","min":0,"max":1,"scale":"linear","unit":"","rest":0.7},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Distortion": [
+    {"key":"drive","label":"Drive","min":0,"max":1,"scale":"linear","unit":"","rest":0.4},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "DistortionShaper": [
+    {"key":"inputGain","label":"Input","min":0,"max":4,"scale":"linear","unit":"","rest":1},
+    {"key":"outputGain","label":"Output","min":0,"max":4,"scale":"linear","unit":"","rest":1},
+    {"key":"mix","label":"Internal Mix","min":0,"max":1,"scale":"linear","unit":"","rest":1},
+    {"key":"point1x","label":"Point 1 X","min":-1,"max":0,"scale":"linear","unit":"","rest":-0.5},
+    {"key":"point1y","label":"Point 1 Y","min":-1,"max":0,"scale":"linear","unit":"","rest":-0.5},
+    {"key":"point2x","label":"Point 2 X","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"point2y","label":"Point 2 Y","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"preLpf","label":"Pre Low Pass","min":200,"max":20000,"scale":"log","unit":"","rest":20000},
+    {"key":"postLpf","label":"Post Low Pass","min":200,"max":20000,"scale":"log","unit":"","rest":20000},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "DragonflyHall": [
+    {"key":"decay","label":"Decay","min":0,"max":100,"scale":"linear","unit":"","rest":80},
+    {"key":"damping","label":"Damping","min":0,"max":100,"scale":"linear","unit":"","rest":40},
+    {"key":"predelay","label":"Pre-Delay","min":0,"max":200,"scale":"linear","unit":"","rest":20},
+    {"key":"width","label":"Width","min":0,"max":150,"scale":"linear","unit":"","rest":100},
+    {"key":"earlyLevel","label":"Early","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"size","label":"Size","min":0.1,"max":5,"scale":"linear","unit":"","rest":1.5},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "DragonflyPlate": [
+    {"key":"decay","label":"Decay","min":0,"max":100,"scale":"linear","unit":"","rest":70},
+    {"key":"damping","label":"Damping","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"predelay","label":"Pre-Delay","min":0,"max":200,"scale":"linear","unit":"","rest":10},
+    {"key":"width","label":"Width","min":0,"max":150,"scale":"linear","unit":"","rest":100},
+    {"key":"brightness","label":"Brightness","min":0,"max":100,"scale":"linear","unit":"","rest":70},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "DragonflyRoom": [
+    {"key":"decay","label":"Decay","min":0,"max":100,"scale":"linear","unit":"","rest":40},
+    {"key":"damping","label":"Damping","min":0,"max":100,"scale":"linear","unit":"","rest":60},
+    {"key":"predelay","label":"Pre-Delay","min":0,"max":200,"scale":"linear","unit":"","rest":5},
+    {"key":"width","label":"Width","min":0,"max":150,"scale":"linear","unit":"","rest":80},
+    {"key":"earlyLevel","label":"Early","min":0,"max":100,"scale":"linear","unit":"","rest":70},
+    {"key":"size","label":"Size","min":0.1,"max":5,"scale":"linear","unit":"","rest":0.7},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Driva": [
+    {"key":"amount","label":"Amount","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"tone","label":"Tone","min":-1,"max":1,"scale":"linear","unit":"","rest":0},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Ducka": [
+    {"key":"threshold","label":"Threshold","min":-60,"max":0,"scale":"linear","unit":"","rest":-20},
+    {"key":"drop","label":"Drop","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"release","label":"Release","min":5,"max":2000,"scale":"linear","unit":"","rest":200},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "DynamicsProc": [
+    {"key":"lowerThresh","label":"Lower","min":-60,"max":0,"scale":"linear","unit":"","rest":-40},
+    {"key":"upperThresh","label":"Upper","min":-60,"max":0,"scale":"linear","unit":"","rest":-12},
+    {"key":"ratio","label":"Ratio","min":1,"max":20,"scale":"linear","unit":"","rest":4},
+    {"key":"attack","label":"Attack","min":0.1,"max":200,"scale":"linear","unit":"","rest":10},
+    {"key":"release","label":"Release","min":5,"max":2000,"scale":"linear","unit":"","rest":100},
+    {"key":"makeup","label":"Makeup","min":-12,"max":24,"scale":"linear","unit":"","rest":0},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "EarlyReflections": [
+    {"key":"size","label":"Size","min":0.1,"max":5,"scale":"linear","unit":"","rest":1},
+    {"key":"damping","label":"Damping","min":0,"max":1,"scale":"linear","unit":"","rest":0.3},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "ElakDist2": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "ElakSVF": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Exciter": [
+    {"key":"frequency","label":"Frequency","min":500,"max":12000,"scale":"log","unit":"","rest":3000},
+    {"key":"amount","label":"Amount","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"blend","label":"Blend","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"ceil","label":"Ceiling","min":2000,"max":20000,"scale":"log","unit":"","rest":16000},
+    {"key":"mix","label":"Internal Mix","min":0,"max":1,"scale":"linear","unit":"","rest":1},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Expander": [
+    {"key":"threshold","label":"Threshold","min":-60,"max":0,"scale":"linear","unit":"","rest":-30},
+    {"key":"ratio","label":"Ratio","min":1,"max":20,"scale":"linear","unit":"","rest":2},
+    {"key":"range","label":"Range","min":-80,"max":0,"scale":"linear","unit":"","rest":-60},
+    {"key":"knee","label":"Knee","min":0,"max":12,"scale":"linear","unit":"","rest":6},
+    {"key":"attack","label":"Attack","min":0.1,"max":100,"scale":"linear","unit":"","rest":1},
+    {"key":"release","label":"Release","min":5,"max":2000,"scale":"linear","unit":"","rest":100},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "FSMChorus": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "FSMChorus2": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "FSMPanzerDelay": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "FSMPhilta": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "FeedbackDelay": [
+    {"key":"time","label":"Time","min":0,"max":1,"scale":"linear","unit":"","rest":0.25},
+    {"key":"feedback","label":"Feedback","min":0,"max":0.95,"scale":"linear","unit":"","rest":0.5},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Flanger": [
+    {"key":"rate","label":"Rate","min":0.01,"max":10,"scale":"linear","unit":"","rest":0.3},
+    {"key":"depth","label":"Depth","min":0,"max":100,"scale":"linear","unit":"","rest":70},
+    {"key":"delay","label":"Delay","min":0.1,"max":20,"scale":"linear","unit":"","rest":5},
+    {"key":"feedback","label":"Feedback","min":-100,"max":100,"scale":"linear","unit":"","rest":30},
+    {"key":"stereo","label":"Stereo","min":0,"max":180,"scale":"linear","unit":"","rest":90},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "FrequencyShifter": [
+    {"key":"frequency","label":"Shift","min":-1000,"max":1000,"scale":"linear","unit":"","rest":5},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "GOTTComp": [
+    {"key":"lowCross","label":"Low Crossover","min":40,"max":1000,"scale":"log","unit":"","rest":200},
+    {"key":"highCross","label":"High Crossover","min":500,"max":12000,"scale":"log","unit":"","rest":4000},
+    {"key":"lowThresh","label":"Low Threshold","min":-60,"max":0,"scale":"linear","unit":"","rest":-18},
+    {"key":"lowRatio","label":"Low Ratio","min":1,"max":20,"scale":"linear","unit":"","rest":4},
+    {"key":"midThresh","label":"Mid Threshold","min":-60,"max":0,"scale":"linear","unit":"","rest":-18},
+    {"key":"midRatio","label":"Mid Ratio","min":1,"max":20,"scale":"linear","unit":"","rest":4},
+    {"key":"highThresh","label":"High Threshold","min":-60,"max":0,"scale":"linear","unit":"","rest":-18},
+    {"key":"highRatio","label":"High Ratio","min":1,"max":20,"scale":"linear","unit":"","rest":4},
+    {"key":"attack","label":"Attack","min":0.1,"max":200,"scale":"linear","unit":"","rest":10},
+    {"key":"release","label":"Release","min":5,"max":2000,"scale":"linear","unit":"","rest":100},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "GeonikCompressor": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "GeonikOverdrive": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "GranularFreeze": [
+    {"key":"grainSize","label":"Size","min":5,"max":500,"scale":"linear","unit":"","rest":80},
+    {"key":"density","label":"Density","min":1,"max":50,"scale":"linear","unit":"","rest":12},
+    {"key":"scatter","label":"Scatter","min":0,"max":100,"scale":"linear","unit":"","rest":30},
+    {"key":"spray","label":"Spray","min":0,"max":100,"scale":"linear","unit":"","rest":20},
+    {"key":"pitch","label":"Pitch","min":-24,"max":24,"scale":"linear","unit":"","rest":0},
+    {"key":"shimmer","label":"Shimmer","min":0,"max":100,"scale":"linear","unit":"","rest":0},
+    {"key":"stereoWidth","label":"Width","min":0,"max":100,"scale":"linear","unit":"","rest":70},
+    {"key":"feedback","label":"Feedback","min":0,"max":95,"scale":"linear","unit":"","rest":0},
+    {"key":"captureLen","label":"Length","min":50,"max":5000,"scale":"linear","unit":"","rest":500},
+    {"key":"attack","label":"Attack","min":1,"max":100,"scale":"linear","unit":"","rest":5},
+    {"key":"release","label":"Release","min":1,"max":500,"scale":"linear","unit":"","rest":40},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "GraueSoftSat": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "HaasEnhancer": [
+    {"key":"delay","label":"Delay","min":0.5,"max":40,"scale":"linear","unit":"","rest":10},
+    {"key":"side","label":"Side","min":-1,"max":1,"scale":"linear","unit":"","rest":0},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "JCReverb": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "JeskolaCrossDelay": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "JeskolaDelay": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "JeskolaDistortion": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "JeskolaFreeverb": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "JunoChorus": [
+    {"key":"rate","label":"Rate","min":0.01,"max":5,"scale":"linear","unit":"","rest":0.5},
+    {"key":"depth","label":"Depth","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"mode","label":"Mode","min":1,"max":3,"scale":"linear","unit":"","rest":2,"step":1},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "LdSLimit": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Leslie": [
+    {"key":"acceleration","label":"Acceleration","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"hornRate","label":"Horn Rate","min":0.1,"max":10,"scale":"linear","unit":"","rest":6.8},
+    {"key":"hornDepth","label":"Horn Depth","min":0,"max":1,"scale":"linear","unit":"","rest":0.7},
+    {"key":"drumRate","label":"Drum Rate","min":0.1,"max":8,"scale":"linear","unit":"","rest":5.9},
+    {"key":"drumDepth","label":"Drum Depth","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"doppler","label":"Doppler","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"width","label":"Width","min":0,"max":1,"scale":"linear","unit":"","rest":0.8},
+    {"key":"wet","label":"Wet","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Limiter": [
+    {"key":"threshold","label":"Threshold","min":-24,"max":0,"scale":"linear","unit":"","rest":-1},
+    {"key":"ceiling","label":"Ceiling","min":-12,"max":0,"scale":"linear","unit":"","rest":-0.3},
+    {"key":"knee","label":"Knee","min":0,"max":12,"scale":"linear","unit":"","rest":0},
+    {"key":"attack","label":"Attack","min":0.1,"max":50,"scale":"linear","unit":"","rest":5},
+    {"key":"release","label":"Release","min":5,"max":500,"scale":"linear","unit":"","rest":50},
+    {"key":"lookahead","label":"Lookahead","min":0,"max":20,"scale":"linear","unit":"","rest":5},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "MVerb": [
+    {"key":"decay","label":"Decay","min":0,"max":1,"scale":"linear","unit":"","rest":0.7},
+    {"key":"size","label":"Size","min":0,"max":1,"scale":"linear","unit":"","rest":0.8},
+    {"key":"damping","label":"Damping","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"density","label":"Density","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"bandwidth","label":"Bandwidth","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"predelay","label":"Pre-Delay","min":0,"max":1,"scale":"linear","unit":"","rest":0},
+    {"key":"earlyMix","label":"Early Mix","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"gain","label":"Gain","min":0,"max":1,"scale":"linear","unit":"","rest":1},
+    {"key":"mix","label":"Internal Mix","min":0,"max":1,"scale":"linear","unit":"","rest":0.4},
+    {"key":"wet","label":"Wet","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "MadProfessorPlate": [
+    {"key":"wet","label":"Wet","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Masha": [
+    {"key":"time","label":"Time","min":1,"max":500,"scale":"linear","unit":"","rest":100},
+    {"key":"volume","label":"Volume","min":0,"max":2,"scale":"linear","unit":"","rest":1},
+    {"key":"passthrough","label":"Pass Through","min":0,"max":1,"scale":"linear","unit":"","rest":0},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Maximizer": [
+    {"key":"ceiling","label":"Ceiling","min":-24,"max":0,"scale":"linear","unit":"","rest":-0.3},
+    {"key":"release","label":"Release","min":5,"max":500,"scale":"linear","unit":"","rest":50},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "MonoComp": [
+    {"key":"threshold","label":"Threshold","min":-60,"max":0,"scale":"linear","unit":"","rest":-12},
+    {"key":"ratio","label":"Ratio","min":1,"max":20,"scale":"linear","unit":"","rest":4},
+    {"key":"knee","label":"Knee","min":0,"max":12,"scale":"linear","unit":"","rest":6},
+    {"key":"attack","label":"Attack","min":0.1,"max":200,"scale":"linear","unit":"","rest":10},
+    {"key":"release","label":"Release","min":5,"max":2000,"scale":"linear","unit":"","rest":100},
+    {"key":"makeup","label":"Makeup","min":-12,"max":24,"scale":"linear","unit":"","rest":0},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "MultiChorus": [
+    {"key":"rate","label":"Rate","min":0.01,"max":5,"scale":"linear","unit":"","rest":0.5},
+    {"key":"depth","label":"Depth","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"voices","label":"Voices","min":2,"max":8,"scale":"linear","unit":"","rest":4,"step":1},
+    {"key":"stereoPhase","label":"Stereo","min":0,"max":360,"scale":"linear","unit":"","rest":90},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "MultiSpread": [
+    {"key":"bands","label":"Bands","min":2,"max":8,"scale":"linear","unit":"","rest":4,"step":1},
+    {"key":"spread","label":"Spread","min":0,"max":1,"scale":"linear","unit":"","rest":0.7},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "MultibandClipper": [
+    {"key":"lowCross","label":"Low Crossover","min":40,"max":1000,"scale":"log","unit":"","rest":200},
+    {"key":"highCross","label":"High Crossover","min":500,"max":12000,"scale":"log","unit":"","rest":4000},
+    {"key":"lowCeil","label":"Low Ceiling","min":-12,"max":0,"scale":"linear","unit":"","rest":-3},
+    {"key":"midCeil","label":"Mid Ceiling","min":-12,"max":0,"scale":"linear","unit":"","rest":-3},
+    {"key":"highCeil","label":"High Ceiling","min":-12,"max":0,"scale":"linear","unit":"","rest":-3},
+    {"key":"softness","label":"Softness","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "MultibandComp": [
+    {"key":"lowCrossover","label":"Low Crossover","min":40,"max":1000,"scale":"log","unit":"","rest":200},
+    {"key":"highCrossover","label":"High Crossover","min":500,"max":10000,"scale":"log","unit":"","rest":3000},
+    {"key":"lowThreshold","label":"Low Threshold","min":-60,"max":0,"scale":"linear","unit":"","rest":-20},
+    {"key":"lowRatio","label":"Low Ratio","min":1,"max":20,"scale":"linear","unit":"","rest":4},
+    {"key":"lowGain","label":"Low Gain","min":0,"max":4,"scale":"linear","unit":"","rest":1},
+    {"key":"midThreshold","label":"Mid Threshold","min":-60,"max":0,"scale":"linear","unit":"","rest":-20},
+    {"key":"midRatio","label":"Mid Ratio","min":1,"max":20,"scale":"linear","unit":"","rest":4},
+    {"key":"midGain","label":"Mid Gain","min":0,"max":4,"scale":"linear","unit":"","rest":1},
+    {"key":"highThreshold","label":"High Threshold","min":-60,"max":0,"scale":"linear","unit":"","rest":-20},
+    {"key":"highRatio","label":"High Ratio","min":1,"max":20,"scale":"linear","unit":"","rest":4},
+    {"key":"highGain","label":"High Gain","min":0,"max":4,"scale":"linear","unit":"","rest":1},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "MultibandDynamics": [
+    {"key":"lowCross","label":"Low Crossover","min":40,"max":1000,"scale":"log","unit":"","rest":200},
+    {"key":"highCross","label":"High Crossover","min":500,"max":12000,"scale":"log","unit":"","rest":4000},
+    {"key":"lowExpThresh","label":"Low Expander Threshold","min":-60,"max":0,"scale":"linear","unit":"","rest":-40},
+    {"key":"midExpThresh","label":"Mid Expander Threshold","min":-60,"max":0,"scale":"linear","unit":"","rest":-40},
+    {"key":"highExpThresh","label":"High Expander Threshold","min":-60,"max":0,"scale":"linear","unit":"","rest":-40},
+    {"key":"lowCompThresh","label":"Low Compressor Threshold","min":-60,"max":0,"scale":"linear","unit":"","rest":-12},
+    {"key":"midCompThresh","label":"Mid Compressor Threshold","min":-60,"max":0,"scale":"linear","unit":"","rest":-12},
+    {"key":"highCompThresh","label":"High Compressor Threshold","min":-60,"max":0,"scale":"linear","unit":"","rest":-12},
+    {"key":"ratio","label":"Ratio","min":1,"max":20,"scale":"linear","unit":"","rest":4},
+    {"key":"attack","label":"Attack","min":0.1,"max":200,"scale":"linear","unit":"","rest":10},
+    {"key":"release","label":"Release","min":5,"max":2000,"scale":"linear","unit":"","rest":100},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "MultibandEnhancer": [
+    {"key":"lowWidth","label":"Low Width","min":0,"max":3,"scale":"linear","unit":"","rest":1},
+    {"key":"midWidth","label":"Mid Width","min":0,"max":3,"scale":"linear","unit":"","rest":1},
+    {"key":"highWidth","label":"High Width","min":0,"max":3,"scale":"linear","unit":"","rest":1},
+    {"key":"topWidth","label":"Top Width","min":0,"max":3,"scale":"linear","unit":"","rest":1},
+    {"key":"harmonics","label":"Harmonics","min":0,"max":1,"scale":"linear","unit":"","rest":0},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "MultibandExpander": [
+    {"key":"lowCross","label":"Low Crossover","min":40,"max":1000,"scale":"log","unit":"","rest":200},
+    {"key":"highCross","label":"High Crossover","min":500,"max":12000,"scale":"log","unit":"","rest":4000},
+    {"key":"lowThresh","label":"Low Threshold","min":-60,"max":0,"scale":"linear","unit":"","rest":-40},
+    {"key":"midThresh","label":"Mid Threshold","min":-60,"max":0,"scale":"linear","unit":"","rest":-40},
+    {"key":"highThresh","label":"High Threshold","min":-60,"max":0,"scale":"linear","unit":"","rest":-40},
+    {"key":"ratio","label":"Ratio","min":1,"max":20,"scale":"linear","unit":"","rest":2},
+    {"key":"range","label":"Range","min":-80,"max":0,"scale":"linear","unit":"","rest":-40},
+    {"key":"attack","label":"Attack","min":0.1,"max":100,"scale":"linear","unit":"","rest":5},
+    {"key":"release","label":"Release","min":5,"max":2000,"scale":"linear","unit":"","rest":100},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "MultibandGate": [
+    {"key":"lowCross","label":"Low Crossover","min":40,"max":1000,"scale":"log","unit":"","rest":200},
+    {"key":"highCross","label":"High Crossover","min":500,"max":10000,"scale":"log","unit":"","rest":3000},
+    {"key":"lowThresh","label":"Low Threshold","min":-80,"max":0,"scale":"linear","unit":"","rest":-40},
+    {"key":"midThresh","label":"Mid Threshold","min":-80,"max":0,"scale":"linear","unit":"","rest":-40},
+    {"key":"highThresh","label":"High Threshold","min":-80,"max":0,"scale":"linear","unit":"","rest":-40},
+    {"key":"attack","label":"Attack","min":0.1,"max":100,"scale":"linear","unit":"","rest":1},
+    {"key":"release","label":"Release","min":5,"max":2000,"scale":"linear","unit":"","rest":200},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "MultibandLimiter": [
+    {"key":"lowCross","label":"Low Crossover","min":40,"max":1000,"scale":"log","unit":"","rest":200},
+    {"key":"highCross","label":"High Crossover","min":500,"max":10000,"scale":"log","unit":"","rest":3000},
+    {"key":"lowCeil","label":"Low Ceiling","min":-12,"max":0,"scale":"linear","unit":"","rest":-1},
+    {"key":"midCeil","label":"Mid Ceiling","min":-12,"max":0,"scale":"linear","unit":"","rest":-1},
+    {"key":"highCeil","label":"High Ceiling","min":-12,"max":0,"scale":"linear","unit":"","rest":-1},
+    {"key":"lowGain","label":"Low Gain","min":0,"max":4,"scale":"linear","unit":"","rest":1},
+    {"key":"midGain","label":"Mid Gain","min":0,"max":4,"scale":"linear","unit":"","rest":1},
+    {"key":"highGain","label":"High Gain","min":0,"max":4,"scale":"linear","unit":"","rest":1},
+    {"key":"release","label":"Release","min":5,"max":500,"scale":"linear","unit":"","rest":50},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Neural": [
+    {"key":"drive","label":"Drive","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"tone","label":"Tone","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"level","label":"Level","min":0,"max":100,"scale":"linear","unit":"","rest":75},
+    {"key":"dryWet","label":"Neural Mix","min":0,"max":100,"scale":"linear","unit":"","rest":100},
+    {"key":"wet","label":"Dry/Wet","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "NoiseGate": [
+    {"key":"threshold","label":"Threshold","min":-80,"max":0,"scale":"linear","unit":"","rest":-40},
+    {"key":"range","label":"Range","min":0,"max":100,"scale":"linear","unit":"","rest":0},
+    {"key":"attack","label":"Attack","min":0.1,"max":50,"scale":"linear","unit":"","rest":0.5},
+    {"key":"hold","label":"Hold","min":0,"max":500,"scale":"linear","unit":"","rest":50},
+    {"key":"release","label":"Release","min":1,"max":2000,"scale":"linear","unit":"","rest":100},
+    {"key":"hpf","label":"Sidechain High Pass","min":0,"max":2000,"scale":"linear","unit":"","rest":0},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "OomekExciter": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Overdrive": [
+    {"key":"drive","label":"Drive","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"tone","label":"Tone","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"level","label":"Level","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"mix","label":"Internal Mix","min":0,"max":100,"scale":"linear","unit":"","rest":100},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Panda": [
+    {"key":"threshold","label":"Threshold","min":-60,"max":0,"scale":"linear","unit":"","rest":-20},
+    {"key":"factor","label":"Factor","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"release","label":"Release","min":5,"max":2000,"scale":"linear","unit":"","rest":100},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Phaser": [
+    {"key":"frequency","label":"Rate","min":0,"max":20,"scale":"linear","unit":"","rest":0.5},
+    {"key":"octaves","label":"Octaves","min":0,"max":8,"scale":"linear","unit":"","rest":3},
+    {"key":"baseFrequency","label":"Base Frequency","min":50,"max":1000,"scale":"log","unit":"","rest":1000},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "PhonoFilter": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "PingPongDelay": [
+    {"key":"time","label":"Time","min":0,"max":1,"scale":"linear","unit":"","rest":0.25},
+    {"key":"feedback","label":"Feedback","min":0,"max":0.95,"scale":"linear","unit":"","rest":0.5},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "PitchShift": [
+    {"key":"pitch","label":"Pitch","min":-12,"max":12,"scale":"linear","unit":"","rest":0,"step":1},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Pulsator": [
+    {"key":"rate","label":"Rate","min":0.1,"max":20,"scale":"linear","unit":"","rest":2},
+    {"key":"depth","label":"Depth","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"stereoPhase","label":"Stereo","min":0,"max":360,"scale":"linear","unit":"","rest":180},
+    {"key":"offset","label":"Offset","min":-1,"max":1,"scale":"linear","unit":"","rest":0},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "QZfilter": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "RE201": [
+    {"key":"bass","label":"Bass","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"treble","label":"Treble","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"delayMode","label":"Delay Mode","min":0,"max":100,"scale":"linear","unit":"","rest":7,"step":1},
+    {"key":"repeatRate","label":"Repeat Rate","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"intensity","label":"Intensity","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"echoVolume","label":"Echo Volume","min":0,"max":1,"scale":"linear","unit":"","rest":0.8},
+    {"key":"reverbVolume","label":"Reverb Volume","min":0,"max":1,"scale":"linear","unit":"","rest":0.3},
+    {"key":"inputLevel","label":"Input Level","min":0,"max":1,"scale":"linear","unit":"","rest":1},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "RETapeEcho": [
+    {"key":"repeatRate","label":"Rate","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"intensity","label":"Intensity","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"echoVolume","label":"Echo Volume","min":0,"max":1,"scale":"linear","unit":"","rest":0.8},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"wow","label":"Wow","min":0,"max":1,"scale":"linear","unit":"","rest":0},
+    {"key":"flutter","label":"Flutter","min":0,"max":1,"scale":"linear","unit":"","rest":0},
+    {"key":"dirt","label":"Dirt","min":0,"max":1,"scale":"linear","unit":"","rest":0},
+    {"key":"loopAmount","label":"Tape Loop","min":0,"max":1,"scale":"linear","unit":"","rest":0}
+  ],
+  "ReRebirthCompressor": [
+    {"key":"amount","label":"Amount","min":0,"max":1,"scale":"linear","unit":"","rest":0.3},
+    {"key":"threshold","label":"Threshold","min":0,"max":1,"scale":"linear","unit":"","rest":0.5}
+  ],
+  "ReRebirthDelay": [
+    {"key":"steps","label":"Steps","min":0,"max":1,"scale":"linear","unit":"","rest":0.0645161},
+    {"key":"feedback","label":"Feedback","min":0,"max":1,"scale":"linear","unit":"","rest":0.45},
+    {"key":"pan","label":"Pan","min":0,"max":1,"scale":"linear","unit":"","rest":0.5}
+  ],
+  "ReRebirthDistortion": [
+    {"key":"amount","label":"Amount","min":0,"max":1,"scale":"linear","unit":"","rest":0.4},
+    {"key":"shape","label":"Shape","min":0,"max":1,"scale":"linear","unit":"","rest":0.55}
+  ],
+  "ReRebirthPatternFilter": [
+    {"key":"freq","label":"Frequency","min":0,"max":1,"scale":"linear","unit":"","rest":0.45},
+    {"key":"reso","label":"Resonance","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"amount","label":"Amount","min":0,"max":1,"scale":"linear","unit":"","rest":0.6},
+    {"key":"decay","label":"Decay","min":0,"max":1,"scale":"linear","unit":"","rest":0.4},
+    {"key":"wave","label":"Wave","min":0,"max":1,"scale":"linear","unit":"","rest":0}
+  ],
+  "ResonanceTamer": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Reverb": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "ReverseDelay": [
+    {"key":"time","label":"Time","min":50,"max":2000,"scale":"linear","unit":"","rest":500},
+    {"key":"feedback","label":"Feedback","min":0,"max":0.95,"scale":"linear","unit":"","rest":0.3},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "RingMod": [
+    {"key":"frequency","label":"Frequency","min":20,"max":5000,"scale":"log","unit":"","rest":440},
+    {"key":"lfoRate","label":"LFO Rate","min":0,"max":20,"scale":"linear","unit":"","rest":0},
+    {"key":"lfoDepth","label":"LFO Depth","min":0,"max":100,"scale":"linear","unit":"","rest":0},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Roomy": [
+    {"key":"time","label":"Time","min":0.1,"max":10,"scale":"linear","unit":"","rest":2},
+    {"key":"damping","label":"Damping","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Satma": [
+    {"key":"distortion","label":"Distortion","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"tone","label":"Tone","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Saturator": [
+    {"key":"drive","label":"Drive","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"blend","label":"Blend","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"mix","label":"Internal Mix","min":0,"max":1,"scale":"linear","unit":"","rest":1},
+    {"key":"preFreq","label":"Pre Low Pass","min":200,"max":20000,"scale":"log","unit":"","rest":20000},
+    {"key":"postFreq","label":"Post Low Pass","min":200,"max":20000,"scale":"log","unit":"","rest":20000},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "ShimmerReverb": [
+    {"key":"decay","label":"Decay","min":0,"max":100,"scale":"linear","unit":"","rest":70},
+    {"key":"size","label":"Size","min":0,"max":100,"scale":"linear","unit":"","rest":70},
+    {"key":"damping","label":"Damping","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"predelay","label":"Pre-delay","min":0,"max":200,"scale":"linear","unit":"","rest":40},
+    {"key":"shimmer","label":"Amount","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"pitch","label":"Pitch","min":-24,"max":24,"scale":"linear","unit":"","rest":12},
+    {"key":"modRate","label":"Rate","min":0,"max":100,"scale":"linear","unit":"","rest":30},
+    {"key":"modDepth","label":"Depth","min":0,"max":100,"scale":"linear","unit":"","rest":20},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "SidechainCompressor": [
+    {"key":"threshold","label":"Threshold","min":-60,"max":0,"scale":"linear","unit":"","rest":-24},
+    {"key":"ratio","label":"Ratio","min":1,"max":20,"scale":"linear","unit":"","rest":4},
+    {"key":"knee","label":"Knee","min":0,"max":40,"scale":"linear","unit":"","rest":6},
+    {"key":"attack","label":"Attack","min":0.001,"max":0.5,"scale":"linear","unit":"","rest":0.003},
+    {"key":"release","label":"Release","min":0.01,"max":1,"scale":"linear","unit":"","rest":0.25},
+    {"key":"sidechainGain","label":"Sidechain Gain","min":0,"max":100,"scale":"linear","unit":"","rest":100},
+    {"key":"scFreq","label":"Sidechain Frequency","min":0,"max":8000,"scale":"linear","unit":"","rest":0},
+    {"key":"scQ","label":"Sidechain Q","min":0.1,"max":10,"scale":"linear","unit":"","rest":1},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "SidechainGate": [
+    {"key":"threshold","label":"Threshold","min":-60,"max":0,"scale":"linear","unit":"","rest":-30},
+    {"key":"range","label":"Range","min":-80,"max":0,"scale":"linear","unit":"","rest":0},
+    {"key":"attack","label":"Attack","min":0.1,"max":100,"scale":"linear","unit":"","rest":1},
+    {"key":"hold","label":"Hold","min":0,"max":500,"scale":"linear","unit":"","rest":50},
+    {"key":"release","label":"Release","min":5,"max":2000,"scale":"linear","unit":"","rest":200},
+    {"key":"scFreq","label":"Sidechain Frequency","min":20,"max":10000,"scale":"log","unit":"","rest":200},
+    {"key":"scQ","label":"Sidechain Q","min":0.1,"max":10,"scale":"linear","unit":"","rest":1},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "SidechainLimiter": [
+    {"key":"ceiling","label":"Ceiling","min":-12,"max":0,"scale":"linear","unit":"","rest":-1},
+    {"key":"release","label":"Release","min":5,"max":500,"scale":"linear","unit":"","rest":50},
+    {"key":"scFreq","label":"Sidechain Frequency","min":20,"max":10000,"scale":"log","unit":"","rest":1000},
+    {"key":"scGain","label":"Sidechain Gain","min":-12,"max":12,"scale":"linear","unit":"","rest":0},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "SlapbackDelay": [
+    {"key":"time","label":"Time","min":10,"max":200,"scale":"linear","unit":"","rest":60},
+    {"key":"feedback","label":"Feedback","min":0,"max":0.7,"scale":"linear","unit":"","rest":0.1},
+    {"key":"tone","label":"Tone","min":200,"max":12000,"scale":"log","unit":"","rest":4000},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "SpaceEcho": [
+    {"key":"mode","label":"Mode","min":1,"max":12,"scale":"linear","unit":"","rest":8,"step":1},
+    {"key":"intensity","label":"Intensity","min":0,"max":1.2,"scale":"linear","unit":"","rest":0.74},
+    {"key":"echoVolume","label":"Echo Volume","min":0,"max":1,"scale":"linear","unit":"","rest":0.8},
+    {"key":"reverbVolume","label":"Reverb Volume","min":0,"max":1,"scale":"linear","unit":"","rest":0.4},
+    {"key":"bass","label":"Bass","min":-20,"max":20,"scale":"linear","unit":"","rest":4},
+    {"key":"mid","label":"Mid","min":-20,"max":20,"scale":"linear","unit":"","rest":0},
+    {"key":"treble","label":"Treble","min":-20,"max":20,"scale":"linear","unit":"","rest":4},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "SpaceyDelayer": [
+    {"key":"firstTap","label":"First Tap","min":10,"max":2000,"scale":"linear","unit":"","rest":250},
+    {"key":"tapSize","label":"Tap Size","min":10,"max":1000,"scale":"linear","unit":"","rest":150},
+    {"key":"feedback","label":"Feedback","min":0,"max":95,"scale":"linear","unit":"","rest":40},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "SpringReverb": [
+    {"key":"decay","label":"Decay","min":0,"max":1,"scale":"linear","unit":"","rest":0.6},
+    {"key":"damping","label":"Damping","min":0,"max":1,"scale":"linear","unit":"","rest":0.4},
+    {"key":"tension","label":"Tension","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"drip","label":"Drip","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"diffusion","label":"Diffusion","min":0,"max":1,"scale":"linear","unit":"","rest":0.7},
+    {"key":"mix","label":"Internal Mix","min":0,"max":1,"scale":"linear","unit":"","rest":0.35},
+    {"key":"wet","label":"Wet","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "StereoWidener": [
+    {"key":"width","label":"Width","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "SwedishChainsaw": [
+    {"key":"pedalGain","label":"Gain","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"tight","label":"Tight","min":0,"max":100,"scale":"linear","unit":"","rest":0},
+    {"key":"ampGain","label":"Amp Gain","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"bass","label":"Bass","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"middle","label":"Middle","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"treble","label":"Treble","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"volume","label":"Volume","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "TapeDegradation": [
+    {"key":"wow","label":"Wow","min":0,"max":100,"scale":"linear","unit":"","rest":30},
+    {"key":"flutter","label":"Flutter","min":0,"max":100,"scale":"linear","unit":"","rest":20},
+    {"key":"hiss","label":"Hiss","min":0,"max":100,"scale":"linear","unit":"","rest":15},
+    {"key":"dropouts","label":"Dropouts","min":0,"max":100,"scale":"linear","unit":"","rest":0},
+    {"key":"saturation","label":"Saturation","min":0,"max":100,"scale":"linear","unit":"","rest":30},
+    {"key":"toneShift","label":"Tone","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "TapeDelay": [
+    {"key":"delayTime","label":"Time","min":0.01,"max":2,"scale":"linear","unit":"","rest":0.3},
+    {"key":"feedback","label":"Feedback","min":0,"max":0.95,"scale":"linear","unit":"","rest":0.45},
+    {"key":"mix","label":"Mix","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"age","label":"Age","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"darkness","label":"Darkness","min":0,"max":1,"scale":"linear","unit":"","rest":0.3},
+    {"key":"saturation","label":"Saturation","min":0,"max":1,"scale":"linear","unit":"","rest":0.25},
+    {"key":"softness","label":"Softness","min":0,"max":1,"scale":"linear","unit":"","rest":0.2},
+    {"key":"hiss","label":"Hiss","min":0,"max":1,"scale":"linear","unit":"","rest":0.1},
+    {"key":"wow","label":"Wow","min":0,"max":1,"scale":"linear","unit":"","rest":0.15},
+    {"key":"wowRate","label":"Wow Rate","min":0.1,"max":1.5,"scale":"linear","unit":"","rest":0.5},
+    {"key":"flutter","label":"Flutter","min":0,"max":1,"scale":"linear","unit":"","rest":0.1},
+    {"key":"flutterRate","label":"Flutter Rate","min":3,"max":12,"scale":"linear","unit":"","rest":6}
+  ],
+  "TapeEcho2": [
+    {"key":"repeatRate","label":"Repeat Rate","min":0,"max":1,"scale":"linear","unit":"","rest":0.414888},
+    {"key":"intensity","label":"Intensity","min":0,"max":1,"scale":"linear","unit":"","rest":0.44},
+    {"key":"echoLevel","label":"Echo Level","min":0,"max":1,"scale":"linear","unit":"","rest":1},
+    {"key":"reverbLevel","label":"Reverb Level","min":0,"max":1,"scale":"linear","unit":"","rest":0.35},
+    {"key":"wowFlutter","label":"Wow and Flutter","min":0,"max":1,"scale":"linear","unit":"","rest":0},
+    {"key":"bass","label":"Bass","min":-1,"max":1,"scale":"linear","unit":"","rest":0},
+    {"key":"treble","label":"Treble","min":-1,"max":1,"scale":"linear","unit":"","rest":0},
+    {"key":"echoPan","label":"Echo Pan","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"reverbPan","label":"Reverb Pan","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"stereoWidth","label":"Stereo Width","min":0,"max":1,"scale":"linear","unit":"","rest":0},
+    {"key":"inputGain","label":"Input Gain","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"dryLevel","label":"Dry Level","min":0,"max":1,"scale":"linear","unit":"","rest":1},
+    {"key":"mix","label":"Mix","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"outputVolume","label":"Output Volume","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"wet","label":"Wet","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "TapeSaturation": [
+    {"key":"drive","label":"Drive","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"tone","label":"Tone","min":2000,"max":20000,"scale":"linear","unit":"","rest":12000},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "TapeSimulator": [
+    {"key":"drive","label":"Drive","min":0,"max":100,"scale":"linear","unit":"%","rest":30},
+    {"key":"character","label":"Character","min":0,"max":100,"scale":"linear","unit":"%","rest":40},
+    {"key":"bias","label":"Bias","min":0,"max":100,"scale":"linear","unit":"%","rest":40},
+    {"key":"shame","label":"Shame","min":0,"max":100,"scale":"linear","unit":"%","rest":20},
+    {"key":"hiss","label":"Hiss","min":0,"max":100,"scale":"linear","unit":"%","rest":20},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"%","rest":50}
+  ],
+  "ToneArm": [
+    {"key":"coil","label":"Coil","min":0,"max":100,"scale":"linear","unit":"","rest":50,"step":1},
+    {"key":"riaa","label":"RIAA","min":0,"max":100,"scale":"linear","unit":"","rest":50,"step":1},
+    {"key":"stylus","label":"Stylus","min":0,"max":100,"scale":"linear","unit":"","rest":30,"step":1},
+    {"key":"wow","label":"Wow","min":0,"max":100,"scale":"linear","unit":"","rest":20,"step":1},
+    {"key":"flutter","label":"Flutter","min":0,"max":100,"scale":"linear","unit":"","rest":15,"step":1},
+    {"key":"hiss","label":"Hiss","min":0,"max":100,"scale":"linear","unit":"","rest":20,"step":1},
+    {"key":"pops","label":"Pops","min":0,"max":100,"scale":"linear","unit":"","rest":15,"step":1},
+    {"key":"wet","label":"Wet","min":0,"max":100,"scale":"linear","unit":"","rest":50,"step":1}
+  ],
+  "TransientDesigner": [
+    {"key":"attack","label":"Attack","min":-100,"max":100,"scale":"linear","unit":"","rest":0},
+    {"key":"sustain","label":"Sustain","min":-100,"max":100,"scale":"linear","unit":"","rest":0},
+    {"key":"output","label":"Output","min":0,"max":2,"scale":"linear","unit":"","rest":1},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Tremolo": [
+    {"key":"frequency","label":"Rate","min":0,"max":100,"scale":"linear","unit":"","rest":10},
+    {"key":"depth","label":"Depth","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "TubeAmp": [
+    {"key":"drive","label":"Drive","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"sag","label":"Sag","min":0,"max":100,"scale":"linear","unit":"","rest":20},
+    {"key":"bass","label":"Bass","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"mid","label":"Mid","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"treble","label":"Treble","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"presence","label":"Presence","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"master","label":"Master","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Tumult": [
+    {"key":"noiseGain","label":"Noise Gain","min":-35,"max":35,"scale":"linear","unit":"dB","rest":-10},
+    {"key":"mix","label":"Mix","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"clipAmount","label":"Clip","min":0.05,"max":1,"scale":"linear","unit":"","rest":0.497},
+    {"key":"duckThreshold","label":"Threshold","min":-100,"max":0,"scale":"linear","unit":"dB","rest":-20},
+    {"key":"duckAttack","label":"Attack","min":0,"max":500,"scale":"linear","unit":"ms","rest":0},
+    {"key":"duckRelease","label":"Release","min":0,"max":500,"scale":"linear","unit":"ms","rest":15},
+    {"key":"hpFreq","label":"High Pass Frequency","min":20,"max":20000,"scale":"log","unit":"Hz","rest":888.5},
+    {"key":"hpQ","label":"High Pass Q","min":0.7,"max":10,"scale":"linear","unit":"","rest":0.7},
+    {"key":"peak1Freq","label":"Peak 1 Frequency","min":20,"max":20000,"scale":"log","unit":"Hz","rest":20},
+    {"key":"peak1Gain","label":"Peak 1 Gain","min":-24,"max":24,"scale":"linear","unit":"dB","rest":-0.19},
+    {"key":"peak1Q","label":"Peak 1 Q","min":0.7,"max":10,"scale":"linear","unit":"","rest":0.7},
+    {"key":"peak2Freq","label":"Peak 2 Frequency","min":20,"max":20000,"scale":"log","unit":"Hz","rest":600},
+    {"key":"peak2Gain","label":"Peak 2 Gain","min":-24,"max":24,"scale":"linear","unit":"dB","rest":1},
+    {"key":"peak2Q","label":"Peak 2 Q","min":0.7,"max":10,"scale":"linear","unit":"","rest":1},
+    {"key":"peak3Freq","label":"Peak 3 Frequency","min":20,"max":20000,"scale":"log","unit":"Hz","rest":2500},
+    {"key":"peak3Gain","label":"Peak 3 Gain","min":-24,"max":24,"scale":"linear","unit":"dB","rest":1},
+    {"key":"peak3Q","label":"Peak 3 Q","min":0.7,"max":10,"scale":"linear","unit":"","rest":1},
+    {"key":"lpFreq","label":"Low Pass Frequency","min":20,"max":20000,"scale":"log","unit":"Hz","rest":8500},
+    {"key":"lpQ","label":"Low Pass Q","min":0.7,"max":10,"scale":"linear","unit":"","rest":0.7}
+  ],
+  "Vibrato": [
+    {"key":"frequency","label":"Rate","min":0,"max":100,"scale":"linear","unit":"","rest":5},
+    {"key":"depth","label":"Depth","min":0,"max":1,"scale":"linear","unit":"","rest":0.1},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Vihda": [
+    {"key":"width","label":"Width","min":0,"max":3,"scale":"linear","unit":"","rest":1},
+    {"key":"invert","label":"Invert","min":0,"max":1,"scale":"linear","unit":"","rest":0,"step":1},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "VintageDelay": [
+    {"key":"time","label":"Time","min":50,"max":2000,"scale":"linear","unit":"","rest":400},
+    {"key":"feedback","label":"Feedback","min":0,"max":0.95,"scale":"linear","unit":"","rest":0.4},
+    {"key":"cutoff","label":"Tone","min":200,"max":12000,"scale":"log","unit":"","rest":3000},
+    {"key":"drive","label":"Drive","min":0,"max":1,"scale":"linear","unit":"","rest":0.3},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Vinyl": [
+    {"key":"crackle","label":"Crackle","min":0,"max":1,"scale":"linear","unit":"","rest":0.3},
+    {"key":"noise","label":"Noise","min":0,"max":1,"scale":"linear","unit":"","rest":0.2},
+    {"key":"rumble","label":"Rumble","min":0,"max":1,"scale":"linear","unit":"","rest":0.1},
+    {"key":"wear","label":"Wear","min":0,"max":1,"scale":"linear","unit":"","rest":0.3},
+    {"key":"speed","label":"Speed","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "VinylNoise": [
+    {"key":"hiss","label":"Hiss","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"dust","label":"Dust","min":0,"max":100,"scale":"linear","unit":"","rest":58},
+    {"key":"age","label":"Warmth","min":0,"max":100,"scale":"linear","unit":"","rest":45},
+    {"key":"speed","label":"Flutter","min":0,"max":100,"scale":"linear","unit":"","rest":5.5},
+    {"key":"riaa","label":"RIAA","min":0,"max":100,"scale":"linear","unit":"","rest":52},
+    {"key":"stylusResonance","label":"Resonance","min":0,"max":100,"scale":"linear","unit":"","rest":50},
+    {"key":"wornStylus","label":"Worn","min":0,"max":100,"scale":"linear","unit":"","rest":28},
+    {"key":"pinch","label":"Pinch","min":0,"max":100,"scale":"linear","unit":"","rest":35},
+    {"key":"innerGroove","label":"Inner","min":0,"max":100,"scale":"linear","unit":"","rest":25},
+    {"key":"ghostEcho","label":"Echo","min":0,"max":100,"scale":"linear","unit":"","rest":20},
+    {"key":"dropout","label":"Dropout","min":0,"max":100,"scale":"linear","unit":"","rest":10},
+    {"key":"warp","label":"Warp","min":0,"max":100,"scale":"linear","unit":"","rest":10},
+    {"key":"eccentricity","label":"Eccentricity","min":0,"max":100,"scale":"linear","unit":"","rest":18},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "Vocoder": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "WAMBigMuff": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "WAMDistoMachine": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "WAMFaustDelay": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "WAMGraphicEQ": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "WAMPedalboard": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "WAMPingPongDelay": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "WAMPitchShifter": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "WAMQuadraFuzz": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "WAMStonePhaser": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "WAMTS9": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "WAMVoxAmp": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "WhiteNoiseStereoDist": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "WhiteNoiseWhiteChorus": [
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "X42Comp": [
+    {"key":"threshold","label":"Threshold","min":-60,"max":0,"scale":"linear","unit":"","rest":-20},
+    {"key":"ratio","label":"Ratio","min":1,"max":20,"scale":"linear","unit":"","rest":4},
+    {"key":"inputGain","label":"Input","min":-12,"max":12,"scale":"linear","unit":"","rest":0},
+    {"key":"attack","label":"Attack","min":0.1,"max":200,"scale":"linear","unit":"","rest":10},
+    {"key":"hold","label":"Hold","min":0,"max":500,"scale":"linear","unit":"","rest":0},
+    {"key":"release","label":"Release","min":5,"max":2000,"scale":"linear","unit":"","rest":100},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ],
+  "ZamDelay": [
+    {"key":"time","label":"Time","min":10,"max":2000,"scale":"linear","unit":"","rest":500},
+    {"key":"feedback","label":"Feedback","min":0,"max":0.95,"scale":"linear","unit":"","rest":0.4},
+    {"key":"lpf","label":"Low Pass","min":200,"max":20000,"scale":"log","unit":"","rest":8000},
+    {"key":"hpf","label":"High Pass","min":20,"max":2000,"scale":"log","unit":"","rest":60},
+    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+  ]
+}

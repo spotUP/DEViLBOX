@@ -10,7 +10,7 @@ import { AutomationCurveCanvas } from './AutomationCurve';
 import { LaneList } from './LaneList';
 import { SONG_LANE_PATTERN_ID } from '@typedefs/automation';
 import { songPositionStarts } from '@/lib/automation/songRows';
-import { laneTargetNote, useChannelAutomationParams } from '@hooks/useChannelAutomationParams';
+import { laneSeedValue, laneTargetNote, useChannelAutomationParams } from '@hooks/useChannelAutomationParams';
 import { useFormatStore } from '@stores/useFormatStore';
 import { useUIStore } from '@stores/useUIStore';
 import { useCursorStore } from '@stores/useCursorStore';
@@ -284,7 +284,7 @@ const RegisterParamsSection: React.FC<{ channelIndex: number; patternId: string;
 
   const filteredGroups = useMemo(() => groupParams(filteredParams), [filteredParams]);
 
-  // Ensure a curve exists with a seed point at row 0 / value 1.0 so the lane
+  // Ensure a curve exists with a seed point at row 0 so the lane
   // is immediately visible after registering — same pattern as the other
   // automation entry points (channel header dropdown, cell context menu).
   const ensureAutomationCurve = useCallback((paramId: string) => {
@@ -298,7 +298,7 @@ const RegisterParamsSection: React.FC<{ channelIndex: number; patternId: string;
       if (!curveId) return;
     }
     if (!existing || existing.points.length === 0) {
-      addPoint(curveId, 0, 1);
+      addPoint(curveId, 0, laneSeedValue(paramId, channelIndex));
     }
   }, [channelIndex, patternId, setActiveParameter, setShowLane, addCurve, addPoint, getCurvesForPattern]);
 

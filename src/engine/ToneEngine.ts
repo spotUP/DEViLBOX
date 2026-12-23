@@ -31,7 +31,8 @@ import { periodToNoteIndex, getPeriodExtended, _registerToneEngineRef } from './
 import { AmigaFilter } from './effects/AmigaFilter';
 import { shimAudioListenerParams } from './tone/firefoxAudioListenerShim';
 import { installNativeContextWorklets } from './tone/nativeContextWorklets';
-import { applyLoopToPlayer, playsPingPong, sampleLoops, sampleVoiceLoading, startPlayerNote, stopPlayerKeepLoop } from './tone/samplePlayerLoop';
+import { getChannelFilterManager } from './ChannelFilterManager';
+import { applyLoopToPlayer, playsPingPong, sampleLoops, sampleVoiceLoading, setSampleNote, startPlayerNote, stopPlayerKeepLoop } from './tone/samplePlayerLoop';
 import { registerChannelMeterSink } from './tone/channelMeterFeed';
 import { chipChannelFor, LIVE_VOICE_BASE_CHANNEL } from './furnace-dispatch/chipChannel';
 import { soundingToneVoices, trackToneVoices, untrackToneVoices } from './tone/toneVoiceProbe';
@@ -649,6 +650,7 @@ export class ToneEngine {
     this.pannedStripInput.connect(this.songMix);
     this.songMix.connect(this.scratchLiveGate);
     this.scratchLiveGate.connect(this.masterChainInput);
+    getChannelFilterManager().setSongPath(this.songMix, this.scratchLiveGate);
     this.masterChainInput.connect(this.blepInput);
     // blepInput → safetyLimiter is handled by reconnectBlepChain (via BlepManager)
     this.blepInput.connect(this.safetyLimiter);
@@ -3498,8 +3500,7 @@ export class ToneEngine {
           if (!player.buffer || !player.buffer.loaded) return; // still decoding: retried above
 
           // Apply velocity as volume
-          const velocityDb = velocity > 0 ? Tone.gainToDb(velocity) : -Infinity;
-          player.volume.value = velocityDb;
+          setSampleNote(player, config, velocity);
 
           // Check if this is a MOD/XM sample with period-based playback
           if (config.metadata?.modPlayback?.usePeriodPlayback && period) {
@@ -3610,8 +3611,7 @@ export class ToneEngine {
 
         // Apply velocity as volume (Player doesn't have velocity parameter like Sampler)
         // Convert velocity (0-1) to dB: velocity 1.0 = 0dB, 0.5 = -6dB, 0 = -Infinity
-        const velocityDb = velocity > 0 ? Tone.gainToDb(velocity) : -Infinity;
-        player.volume.value = velocityDb;
+        setSampleNote(player, config, velocity);
 
         // Check if this is a MOD/XM sample with period-based playback
         if (config.metadata?.modPlayback?.usePeriodPlayback && period) {
@@ -4392,8 +4392,7 @@ export class ToneEngine {
       try {
         if (voiceNode instanceof Tone.Player) {
           // Apply velocity as volume
-          const velocityDb = velocity > 0 ? Tone.gainToDb(velocity) : -Infinity;
-          voiceNode.volume.value = velocityDb;
+          setSampleNote(voiceNode, config, velocity);
 
           if (config.metadata?.modPlayback?.usePeriodPlayback && period) {
             const modPlayback = config.metadata.modPlayback;
@@ -4508,8 +4507,7 @@ export class ToneEngine {
         const grainPlayer = instrument as Tone.GrainPlayer;
         if (grainPlayer.buffer && grainPlayer.buffer.loaded) {
           // Apply velocity as volume
-          const velocityDb = velocity > 0 ? Tone.gainToDb(velocity) : -Infinity;
-          grainPlayer.volume.value = velocityDb;
+          setSampleNote(grainPlayer, config, velocity);
 
           // Check if this is a MOD/XM sample with period-based playback
           if (config.metadata?.modPlayback?.usePeriodPlayback && period) {
@@ -4554,8 +4552,7 @@ export class ToneEngine {
           // Apply accent: boost velocity for louder/punchier sound
           const finalVelocity = accent ? Math.min(1, velocity * ToneEngine.ACCENT_BOOST) : velocity;
           // Apply velocity as volume (Player doesn't have velocity parameter like Sampler)
-          const velocityDb = finalVelocity > 0 ? Tone.gainToDb(finalVelocity) : -Infinity;
-          player.volume.value = velocityDb;
+          setSampleNote(player, config, finalVelocity);
 
           // Check if this is a MOD/XM sample with period-based playback
           if (config.metadata?.modPlayback?.usePeriodPlayback && period) {

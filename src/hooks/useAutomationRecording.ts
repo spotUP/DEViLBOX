@@ -17,6 +17,7 @@ import { knobLaneMoves } from '@/midi/performance/parameterRouter';
 import {
   findMasterFxParamDef, masterFxLaneFlush, masterFxParamId, normalizeMasterFx,
 } from '@engine/automation/MasterFxAutomationParams';
+import { instrumentFxDefs, instrumentFxParamId } from '@engine/automation/InstrumentFxAutomationParams';
 import type { EffectConfig } from '@typedefs/instrument';
 import { isBlended, type AutomationCurve } from '@typedefs/automation';
 import { useHistoryStore } from '@stores/useHistoryStore';
@@ -28,22 +29,31 @@ const MAX_KNOBS_AT_ONCE = 3;
 /** Parameters that live on the Global lane (-1), not on a channel lane. */
 const isGlobalLaneParam = (p: string) => p.startsWith('masterFx.') || p.startsWith('global.') || p.startsWith('dub.');
 
-/** Lane address and normalized value for each master effect value that changed. */
-export function masterFxChanges(prev: EffectConfig[], next: EffectConfig[]): Array<{ param: string; value: number }> {
+/** Lane address and normalized value for each value of an effect chain that changed. */
+function effectChanges(
+  prev: readonly EffectConfig[], next: readonly EffectConfig[],
+  defOf: (fx: EffectConfig, key: string) => Parameters<typeof normalizeMasterFx>[0] | null | undefined, idOf: (effectId: string, key: string) => string,
+): Array<{ param: string; value: number }> {
   const out: Array<{ param: string; value: number }> = [];
   for (const fx of next) {
     const old = prev.find((e) => e.id === fx.id);
-    if (!old) continue;
+    if (!old || old === fx || old.type !== fx.type) continue;
     const values: Record<string, unknown> = { ...fx.parameters, wet: fx.wet };
     const oldValues: Record<string, unknown> = { ...old.parameters, wet: old.wet };
     for (const [key, v] of Object.entries(values)) {
       if (typeof v !== 'number' || v === oldValues[key]) continue;
-      const def = findMasterFxParamDef(fx.type, key);
-      if (def) out.push({ param: masterFxParamId(fx.id, key), value: normalizeMasterFx(def, v) });
+      const def = defOf(fx, key);
+      if (def) out.push({ param: idOf(fx.id, key), value: normalizeMasterFx(def, v) });
     }
   }
   return out;
 }
+
+export const masterFxChanges = (prev: EffectConfig[], next: EffectConfig[]): Array<{ param: string; value: number }> =>
+  effectChanges(prev, next, (fx, key) => findMasterFxParamDef(fx.type, key), masterFxParamId);
+
+const instrumentFxChanges = (prev: readonly EffectConfig[] = [], next: readonly EffectConfig[] = []): Array<{ param: string; value: number }> =>
+  effectChanges(prev, next, (fx, key) => instrumentFxDefs(fx).find((d) => d.key === key), instrumentFxParamId);
 
 /** The lanes as they were before the first knob of this recording pass moved; null while nothing is recorded. */
 let lanesBeforePass: AutomationCurve[] | null = null;
@@ -123,7 +133,7 @@ export function useAutomationRecording(): void {
     for (const next of state.instruments) {
       const prev = prevState.instruments.find((i) => i.id === next.id);
       if (!prev || prev === next || prev.synthType !== next.synthType || prev.name !== next.name) continue;
-      const moves = knobLaneMoves(prev, next);
+      const moves: Array<{ param: string; value: number }> = [...knobLaneMoves(prev, next), ...instrumentFxChanges(prev.effects, next.effects)];
       if (moves.length > MAX_KNOBS_AT_ONCE) continue;
       for (const { param, value } of moves) getManualOverrideManager().setOverride(param, value, next.id);
     }

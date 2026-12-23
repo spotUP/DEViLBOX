@@ -2382,6 +2382,7 @@ const ENGINE_PARAM_MAP: Record<string, string> = {
 
   // Generic
   'generic.volume': 'mixer.volume',
+  'sampler.volume': 'mixer.volume',
   'generic.pan': 'mixer.pan',
 };
 

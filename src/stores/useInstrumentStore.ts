@@ -53,6 +53,7 @@ import { touchesToneVoice } from '@engine/tone/toneSynthKnobs';
 import { dx7SysexFromBase64 } from '@engine/dx7/dx7sysex';
 import { peekTrackerReplayer } from '@engine/TrackerReplayer';
 import { getAutomationPlayer } from '@engine/AutomationPlayer';
+import { overHeldLanes } from '@engine/automation/instrumentFxLanePlayback';
 import { startModulation } from '@engine/modulation/modulationRuntime';
 import { knobValue } from '@/midi/performance/parameterRouter';
 import * as OpenMPTEditBridge from '@engine/libopenmpt/OpenMPTEditBridge';
@@ -515,6 +516,28 @@ const onlyGrainsChanged = (now: GranularConfig, before: GranularConfig | undefin
     (key) => LIVE_GRANULAR.has(key) || JSON.stringify(now[key]) === JSON.stringify(before?.[key]),
   );
 
+const isSampleInstrument = (inst: Pick<InstrumentConfig, 'synthType'>): boolean => inst.synthType === 'Sampler' || inst.synthType === 'Player';
+
+/**
+ * Before an edit of a sample instrument is stored: remember the volume it loaded with, which its
+ * notes and the song's engine are trimmed against, and that its fades are the user's.
+ */
+function noteSampleEdit(inst: InstrumentConfig, updates: DeepPartial<InstrumentConfig>): void {
+  if (!isSampleInstrument(inst) || updates.sample || updates.name || updates.synthType) return;
+  if (updates.volume !== undefined && updates.volume !== inst.volume && inst.metadata?.loadedVolume === undefined) {
+    inst.metadata = { ...inst.metadata, loadedVolume: inst.volume };
+  }
+  if (updates.envelope && !inst.metadata?.keyEnvelope) inst.metadata = { ...inst.metadata, keyEnvelope: true };
+}
+
+/** A moved sample volume also reaches the notes the song's own engine sounds. */
+function moveSongVolume(inst: InstrumentConfig): void {
+  if (!isSampleInstrument(inst) || inst.metadata?.loadedVolume === undefined) return;
+  void import('@/engine/instrumentSongVolume')
+    .then((m) => m.moveInstrumentSongVolume(inst))
+    .catch((error) => console.warn('[InstrumentStore] Song volume not moved:', error));
+}
+
 /**
  * The per-synth live engine update, shared by updateInstrument, updateInstrumentRealtime and knob lanes so the
  * chains cannot drift apart (TR-909 and DrumMachine knobs were dead because only one chain had a branch).
@@ -527,6 +550,15 @@ export function routeEngineUpdate(
   updates: DeepPartial<InstrumentConfig>,
   prev: InstrumentConfig | undefined,
 ): EngineRoute {
+  // Level and fades of a sample are read from the config at each note: no rebuild, the buffer stays.
+  if (isSampleInstrument(inst) && Object.keys(updates).every((k) => k === 'envelope' || k === 'volume' || k === 'pan')) {
+    if (updates.volume !== undefined) {
+      engine.setInstrumentVolume(id, inst.synthType, inst.volume);
+      moveSongVolume(inst);
+    }
+    return 'done';
+  }
+
   if ((inst.synthType === 'TB303' || inst.synthType === 'Buzz3o3' || inst.synthType === 'Buzz3o3DF') && inst.tb303 && updates.tb303) {
     engine.updateTB303Parameters(id, inst.tb303);
     return 'done'; // Handled
@@ -1140,6 +1172,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       set((state) => {
         const instrument = state.instruments.find((inst) => inst.id === id);
         if (instrument) {
+          noteSampleEdit(instrument, updates);
           // Explicitly exclude 'id' from updates to prevent ID from being changed
           const safeUpdates = Object.fromEntries(
             Object.entries(updates as Record<string, unknown>).filter(([k]) => k !== 'id')
@@ -1223,6 +1256,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
             if ((updates.volume !== undefined || updates.pan !== undefined) && !updates.oscillator && !updates.envelope && !updates.filter) {
               if (updates.volume !== undefined) {
                 engine.setInstrumentVolume(id, updatedInstrument.synthType, updatedInstrument.volume);
+                moveSongVolume(updatedInstrument);
               }
               // If ONLY volume/pan changed, we're done — don't invalidate
               const otherKeys = Object.keys(updates).filter(k => k !== 'volume' && k !== 'pan');
@@ -1305,6 +1339,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
 
       // Shallow-merge nested objects (same logic as updateInstrument's set())
       const merged = { ...current } as Record<string, any>;
+      noteSampleEdit(merged as InstrumentConfig, updates);
       for (const [key, value] of Object.entries(updates as Record<string, unknown>)) {
         if (key === 'id') continue;
         if (value && typeof value === 'object' && !Array.isArray(value) && merged[key]) {
@@ -1323,12 +1358,14 @@ export const useInstrumentStore = create<InstrumentStore>()(
         if ((updates.volume !== undefined || updates.pan !== undefined) && !updates.oscillator && !updates.envelope && !updates.filter) {
           if (updates.volume !== undefined) {
             engine.setInstrumentVolume(id, mergedInst.synthType, mergedInst.volume);
+            moveSongVolume(mergedInst);
           }
           const otherKeys = Object.keys(updates).filter(k => k !== 'volume' && k !== 'pan');
           if (otherKeys.length === 0) {
             batch(`inst-${id}`, (state) => {
               const inst = state.instruments.find((i: InstrumentConfig) => i.id === id);
               if (!inst) return;
+              noteSampleEdit(inst, updates);
               if (updates.volume !== undefined) inst.volume = updates.volume as number;
               if (updates.pan !== undefined) inst.pan = updates.pan as number;
             });
@@ -1362,6 +1399,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       batch(`inst-${id}${paramKeys}`, (state) => {
         const inst = state.instruments.find((i: InstrumentConfig) => i.id === id);
         if (!inst) return;
+        noteSampleEdit(inst, updates);
         for (const [key, value] of Object.entries(updates as Record<string, unknown>)) {
           if (key === 'id') continue;
           const typedKey = key as keyof InstrumentConfig;
@@ -1985,7 +2023,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       // Immediate engine update (outside Immer)
       try {
         const engine = getToneEngine();
-        engine.updateInstrumentEffectParams(effectId, mergedEffect);
+        engine.updateInstrumentEffectParams(effectId, overHeldLanes(effect, mergedEffect));
         if (mergedEffect.parameters.bpmSync === 1) {
           engine.updateBpmSyncedEffects(engine.getBPM());
         }

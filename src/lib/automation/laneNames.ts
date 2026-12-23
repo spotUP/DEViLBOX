@@ -2,6 +2,9 @@
  * Words for an automation lane where no instrument parameter list names it (dub moves, chip
  * registers, the song lane), and the number shown for a lane value.
  */
+import { useInstrumentStore } from '@/stores/useInstrumentStore';
+import { effectDisplayName } from '@constants/unifiedEffects';
+import { findInstrumentFx, instrumentFxDefsOfType, parseInstrumentFxParam } from '@engine/automation/InstrumentFxAutomationParams';
 import { laneSteps } from './laneSteps';
 
 /** Dub lanes whose id says nothing to a reader; other dub.<moveId> lanes split the id. */
@@ -11,6 +14,13 @@ const words = (id: string): string => id.replace(/([A-Z])/g, ' $1').replace(/^./
 
 /** 'dub.echoIntensity' -> 'Dub Echo Intensity', 'paula.0.volume' -> 'Paula 1 Volume', 'global.tempo' -> 'Global Tempo'. */
 export function laneLabel(parameter: string): string {
+  const fx = parseInstrumentFxParam(parameter);
+  if (fx) {
+    const effect = findInstrumentFx(useInstrumentStore.getState().instruments, fx.effectId)?.effect;
+    return effect
+      ? `${effectDisplayName(effect)}: ${instrumentFxDefsOfType(effect.type).find((d) => d.key === fx.key)?.label ?? words(fx.key)}`
+      : `Effect Missing: ${words(fx.key)}`;
+  }
   if (parameter.startsWith('dub.')) {
     const id = parameter.slice(4);
     return `Dub ${DUB_LANE_NAMES[id] ?? words(id)}`;

@@ -105,6 +105,8 @@ export interface InstrumentEffectGroup {
   effectIds: string[];
   /** Channels whose patterns use a member. */
   channelMask: number;
+  /** Level of the slot, when a member's volume was moved from the one it loaded with. */
+  gain?: number;
 }
 
 /**
@@ -112,20 +114,24 @@ export interface InstrumentEffectGroup {
  * ToneEngine runs an instrument's chain only for the notes it plays, and in a song it never plays a
  * module's own instrument (isReplacedInstrument): those notes come out of the worklet, past the chain.
  * `playedByEngine` tells the instruments the song's engine sounds from the ones ToneEngine fires.
+ * An instrument with a lane on one of its effects (`laned`, effect ids) shares no slot: the lane moves its effect alone.
  */
 export function groupInstrumentEffects<I extends { id: number; effects?: EffectConfig[] }>(
   instruments: readonly I[],
   patterns: readonly { channels: readonly { rows: readonly { instrument?: number }[] }[] }[],
   playedByEngine: (instrument: I) => boolean,
+  laned: ReadonlySet<string> = new Set(),
+  gainOf: (instrument: I) => number = () => 1,
 ): InstrumentEffectGroup[] {
   const groups = new Map<string, InstrumentEffectGroup>();
   const groupOf = new Map<number, InstrumentEffectGroup>();
   for (const instrument of instruments) {
     const { id } = instrument;
     const effects = (instrument.effects ?? []).filter(e => e.enabled);
-    if (effects.length === 0 || !playedByEngine(instrument)) continue;
-    const key = JSON.stringify(effects.map(({ id: _id, ...rest }) => rest));
-    const group = groups.get(key) ?? { ids: [], effects, effectIds: [], channelMask: 0 };
+    const gain = gainOf(instrument);
+    if ((effects.length === 0 && gain === 1) || !playedByEngine(instrument)) continue;
+    const key = JSON.stringify(effects.map(({ id: _id, ...rest }) => rest)) + (effects.some(e => laned.has(e.id)) ? id : '') + (gain === 1 ? '' : ` at ${gain}`);
+    const group = groups.get(key) ?? { ids: [], effects, effectIds: [], channelMask: 0, ...(gain !== 1 && { gain }) };
     group.ids.push(id);
     group.effectIds.push(...effects.map(e => e.id));
     groups.set(key, group);
@@ -1318,7 +1324,7 @@ export class ChannelRoutedEffectsManager {
           console.warn(`[ChannelRoutedEffects] Failed to create ${config.type}:`, e);
         }
       }
-      if (effectNodes.length > 0 || planned.route) built.push({ planned, effectNodes, nodeConfigs, insertNodeCount, enabledEffects });
+      if (effectNodes.length > 0 || planned.route || planned.instruments?.gain !== undefined) built.push({ planned, effectNodes, nodeConfigs, insertNodeCount, enabledEffects });
     }
 
     // From here to the end of the loop nothing awaits: old slots out, new in.
@@ -1347,7 +1353,7 @@ export class ChannelRoutedEffectsManager {
         continue;
       }
       const outputGain = audioContext.createGain();
-      outputGain.gain.value = 1;
+      outputGain.gain.value = planned.instruments?.gain ?? 1;
 
       // Connect worklet output[slotIdx+1] → outputGain → effect chain → masterEffectsInput
       const outputIndex = slotIdx + 1;
@@ -1512,6 +1518,17 @@ export class ChannelRoutedEffectsManager {
     return found;
   }
 
+  /** Move the level of an instrument that has a slot to itself; false when it has none, and the slots must be rebuilt. */
+  updateInstrumentSlotGain(instrumentId: number, gain: number): boolean {
+    const slots = this.slots.filter((s): s is IsolationSlot => !!s?.instruments?.ids.includes(instrumentId));
+    if (slots.length === 0 || slots.some(s => s.instruments!.ids.length > 1)) return false;
+    for (const slot of slots) {
+      slot.outputGain.gain.value = gain;
+      slot.instruments = { ...slot.instruments!, gain };
+    }
+    return true;
+  }
+
   /**
    * Update an effect of an instrument that plays from an isolation slot. Instruments with equal chains
    * share a slot, so a change to one of several rebuilds the slots, which gives it a slot of its own.
@@ -1641,6 +1658,7 @@ export class ChannelRoutedEffectsManager {
       slot.channels = [...w.channels];
       slot.channelMask = slot.plannedMask = w.channelMask;
       slot.instruments = w.instruments;
+      slot.outputGain.gain.value = w.instruments?.gain ?? 1;
       slot.sleeper?.setNear(true); // a play follows: the first row may play it
       slot.effectConfigs = [...w.inserts, ...w.routed];
       if (engine.updateIsolationMask) engine.updateIsolationMask(slot.slotIndex, slot.channelMask);

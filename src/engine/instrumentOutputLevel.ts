@@ -21,6 +21,7 @@
 
 import * as Tone from 'tone';
 import { getNormalizedVolume } from './factories/volumeNormalization';
+import { movedNoteLevel } from './tone/samplePlayerLoop';
 
 interface ParamLike { value: number }
 
@@ -92,7 +93,8 @@ export function applyInstrumentOutputLevel(synth: unknown, synthType: string, vo
     return true;
   }
   if (paramLike(s.volume)) {
-    s.volume.value = levelDb;
+    // A sample player that has played carries its note's velocity in the same Param.
+    s.volume.value = (volumeDb === undefined ? null : movedNoteLevel(synth, volumeDb)) ?? levelDb;
     return true;
   }
   return false;

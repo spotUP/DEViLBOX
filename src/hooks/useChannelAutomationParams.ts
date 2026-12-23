@@ -4,7 +4,7 @@
  * Channel → instrumentId → synthType → getNKSParametersForSynth() → filter isAutomatable
  */
 
-import { useMemo } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useTrackerStore, useInstrumentStore } from '@stores';
 import { useFormatStore } from '@/stores/useFormatStore';
@@ -12,12 +12,19 @@ import { useAudioStore } from '@/stores/useAudioStore';
 import {
   getMasterFxParamDefs, masterFxParamId, missingMasterFxParams, parseMasterFxParam,
   MASTER_FX_AUTOMATABLE_TYPES, pendingMasterFxParamId, parsePendingMasterFxParam,
+  type MasterFxParamDef,
 } from '@/engine/automation/MasterFxAutomationParams';
+import {
+  findInstrumentFx, INSTRUMENT_FX_PREFIX, instrumentFxDefs, instrumentFxParamId, parseInstrumentFxParam,
+} from '@/engine/automation/InstrumentFxAutomationParams';
+import { readLaneBase } from '@/engine/automation/laneBase';
+import { getChannelIsolationSnapshot, getPlayingIsolationEngine, subscribeChannelIsolation } from '@/engine/tone/ChannelRoutedEffects';
+import { enginePlaysInstrument } from '@/engine/replayer/hybridInstruments';
 import { AVAILABLE_EFFECTS, effectDisplayName } from '@constants/unifiedEffects';
 import { buildEffectConfigFromAvailable } from '@/lib/effects/buildEffectConfigFromAvailable';
 import { fxChainActions, MASTER_FX_TARGET } from '@/components/effects/fxChainTarget';
 import { useAutomationStore } from '@/stores/useAutomationStore';
-import type { EffectConfig } from '@typedefs/instrument';
+import type { EffectConfig, InstrumentConfig } from '@typedefs/instrument';
 import { getNKSParametersForSynth, MIXER_NKS_PARAMETERS, GLOBAL_NKS_PARAMETERS, DUB_NKS_PARAMETERS, DUB_CHANNEL_SEND_PARAM } from '@/midi/performance/synthParameterMaps';
 import { NKSSection } from '@/midi/performance/types';
 import type { NKSParameter } from '@/midi/performance/types';
@@ -270,20 +277,58 @@ export function getAutomatableParamsForChannel(
     editorMode: useFormatStore.getState().editorMode,
     songEngineSynthType: getSongEngineSynthType(),
     dynamicParams: knobLaneParams(instrumentId),
-  }), ...(instrument?.modulators ? MACRO_PARAMS : []), ...(instrument ? PERFORMANCE_PARAMS : []), ...PAD_PARAMS];
+  }), ...(instrument?.modulators ? MACRO_PARAMS : []), ...(instrument ? PERFORMANCE_PARAMS : []), ...PAD_PARAMS, ...(instrument ? instrumentFxAutomationGroups(instrument).flatMap((g) => g.params) : [])];
 }
 
-/** Picker entries for Global lane curves whose master effect is gone; they play nothing. */
-function missingMasterFxGroup(missing: string[]): ParameterGroup {
+/** Picker entries for lanes whose effect is gone; they play nothing. */
+function missingFxGroup(missing: string[]): ParameterGroup {
   const color = 'var(--color-text-muted)';
   return {
     label: 'Effect Missing',
     section: NKSSection.EFFECTS,
     params: missing.map((key) => {
-      const label = parseMasterFxParam(key)?.key ?? key;
+      const label = (parseMasterFxParam(key) ?? parseInstrumentFxParam(key))?.key ?? key;
       return { key, name: `Effect Missing: ${label}`, shortLabel: `Missing ${makeShortLabel(label)}`, section: NKSSection.EFFECTS, color, min: 0, max: 1 };
     }),
   };
+}
+
+const fxGroup = (label: string, defs: readonly MasterFxParamDef[], keyOf: (key: string) => string): ParameterGroup => ({
+  label,
+  section: NKSSection.EFFECTS,
+  params: defs.map((d) => ({
+    key: keyOf(d.key),
+    name: `${label}: ${d.label}`,
+    shortLabel: makeShortLabel(d.label),
+    section: NKSSection.EFFECTS,
+    color: laneColor(d.key),
+    min: d.min,
+    max: d.max,
+  })),
+});
+
+/** One group per effect of a chain that has lanes, in chain order, numbered when a type repeats. */
+function fxChainGroups(
+  effects: readonly EffectConfig[], defsOf: (fx: EffectConfig) => readonly MasterFxParamDef[], idOf: (effectId: string, key: string) => string,
+): ParameterGroup[] {
+  return effects.flatMap((fx, i) => {
+    const defs = defsOf(fx);
+    if (defs.length === 0) return [];
+    const name = effectDisplayName(fx);
+    const repeats = effects.filter((e) => e.type === fx.type).length > 1;
+    return [fxGroup(repeats ? `${name} (Slot ${i + 1})` : name, defs, (k) => idOf(fx.id, k))];
+  });
+}
+
+/** Whether the song's engine plays an instrument through the instrument's own effects. */
+const engineRunsInstrumentEffects = (): boolean =>
+  (getPlayingIsolationEngine() ?? getChannelIsolationSnapshot().engine)?.supportsInstrumentSlots?.() === true;
+
+/** One picker group per effect of the instrument; none when the song's engine plays the instrument past its effects. */
+export function instrumentFxAutomationGroups(instrument: InstrumentConfig): ParameterGroup[] {
+  if (!instrument.effects?.length) return [];
+  if (enginePlaysInstrument(instrument, useFormatStore.getState()) && !engineRunsInstrumentEffects()) return [];
+  return fxChainGroups(instrument.effects, instrumentFxDefs, instrumentFxParamId);
 }
 
 /**
@@ -293,29 +338,10 @@ function missingMasterFxGroup(missing: string[]): ParameterGroup {
  * (resolveMasterFxPick). Labels are the Master Effects modal names.
  */
 export function masterFxAutomationGroups(effects: EffectConfig[]): ParameterGroup[] {
-  const group = (label: string, type: string, keyOf: (key: string) => string): ParameterGroup => ({
-    label,
-    section: NKSSection.EFFECTS,
-    params: getMasterFxParamDefs(type).map((d) => ({
-      key: keyOf(d.key),
-      name: `${label}: ${d.label}`,
-      shortLabel: makeShortLabel(d.label),
-      section: NKSSection.EFFECTS,
-      color: laneColor(d.key),
-      min: d.min,
-      max: d.max,
-    })),
-  });
-  const groups: ParameterGroup[] = [];
-  effects.forEach((fx, i) => {
-    if (getMasterFxParamDefs(fx.type).length === 0) return;
-    const name = effectDisplayName(fx);
-    const repeats = effects.filter((e) => e.type === fx.type).length > 1;
-    groups.push(group(repeats ? `${name} (Slot ${i + 1})` : name, fx.type, (k) => masterFxParamId(fx.id, k)));
-  });
+  const groups = fxChainGroups(effects, (fx) => getMasterFxParamDefs(fx.type), masterFxParamId);
   for (const type of MASTER_FX_AUTOMATABLE_TYPES) {
     if (effects.some((e) => e.type === type)) continue;
-    groups.push(group(effectDisplayName({ type: type as EffectConfig['type'] }), type, (k) => pendingMasterFxParamId(type, k)));
+    groups.push(fxGroup(effectDisplayName({ type: type as EffectConfig['type'] }), getMasterFxParamDefs(type), (k) => pendingMasterFxParamId(type, k)));
   }
   return groups;
 }
@@ -346,6 +372,13 @@ export function isChannelAutomationParamActive(channelIndex: number, patternId: 
   return s.curves.some(c => c.patternId === patternId && c.channelIndex === channelIndex && c.parameter === paramKey && c.points.length > 0);
 }
 
+/** Value of the first point of a picked lane. */
+export function laneSeedValue(key: string, channelIndex: number): number {
+  // An effect lane starts where its knob stands: at full, a feedback or a gain would jump up at once.
+  const knob = key.startsWith(INSTRUMENT_FX_PREFIX) ? readLaneBase(key, channelIndex, null) : null;
+  return performanceRest(key) ?? padLaneRest(key) ?? knob ?? 1;
+}
+
 /**
  * Pick or un-pick one automation parameter on a channel: the one action
  * behind the header "+" picker and the header overflow menu.
@@ -373,8 +406,17 @@ export function toggleChannelAutomationParam(channelIndex: number, patternId: st
   if (patternId) {
     const existing = s.getCurvesForPattern(patternId, channelIndex).find((c) => c.parameter === key);
     const curveId = existing?.id ?? s.addCurve(patternId, channelIndex, key);
-    if (curveId && (!existing || existing.points.length === 0)) s.addPoint(curveId, 0, performanceRest(key) ?? padLaneRest(key) ?? 1);
+    if (curveId && (!existing || existing.points.length === 0)) s.addPoint(curveId, 0, laneSeedValue(key, channelIndex));
   }
+}
+
+/** Lanes of a channel whose effect is on no instrument any more. */
+function missingInstrumentFxParams(curves: readonly { channelIndex: number; parameter: string; points: readonly unknown[] }[], channelIndex: number): string[] {
+  const { instruments } = useInstrumentStore.getState();
+  return [...new Set(curves.filter((c) => {
+    const parsed = c.channelIndex === channelIndex && c.points.length > 0 ? parseInstrumentFxParam(c.parameter) : null;
+    return parsed !== null && !findInstrumentFx(instruments, parsed.effectId);
+  }).map((c) => c.parameter))];
 }
 
 /** React hook: subscribes to stores with targeted selectors, memoized */
@@ -394,7 +436,10 @@ export function useChannelAutomationParams(channelIndex: number): {
     useShallow((s) => {
       if (instrumentId === null) return null;
       const inst = s.instruments.find((i) => i.id === instrumentId);
-      return inst ? { synthType: inst.synthType, name: inst.name, macros: !!inst.modulators } : null;
+      return inst ? {
+        synthType: inst.synthType, name: inst.name, macros: !!inst.modulators,
+        effects: (inst.effects ?? []).map((e) => `${e.id}:${e.type}:${instrumentFxDefs(e).length}`).join('|'),
+      } : null;
     })
   );
 
@@ -406,7 +451,10 @@ export function useChannelAutomationParams(channelIndex: number): {
   const masterFxKey = useAudioStore((s) => s.masterEffects.map((e) => `${e.id}:${e.type}`).join('|'));
   // Global lane curves whose master effect left the chain (plan D6).
   const missingFxKey = useAutomationStore((s) => channelIndex === -1
-    ? missingMasterFxParams(s.curves, useAudioStore.getState().masterEffects).join('|') : '');
+    ? missingMasterFxParams(s.curves, useAudioStore.getState().masterEffects).join('|')
+    : missingInstrumentFxParams(s.curves, channelIndex).join('|'));
+  // Re-resolve when a song starts whose engine can, or cannot, play an instrument through its effects.
+  const instrumentEffectsRun = useSyncExternalStore(subscribeChannelIsolation, engineRunsInstrumentEffects, engineRunsInstrumentEffects);
 
   return useMemo(() => {
     // Global lane sentinel — show only bus-wide + song-level params.
@@ -421,7 +469,7 @@ export function useChannelAutomationParams(channelIndex: number): {
         .filter(p => p.key !== DUB_CHANNEL_SEND_PARAM.id);
       const globalParams = nksToAutomatable(GLOBAL_NKS_PARAMETERS);
       const fxGroups = masterFxAutomationGroups(useAudioStore.getState().masterEffects);
-      if (missingFxKey) fxGroups.push(missingMasterFxGroup(missingFxKey.split('|')));
+      if (missingFxKey) fxGroups.push(missingFxGroup(missingFxKey.split('|')));
       const params = [...globalParams, ...dubParams, ...PAD_PARAMS, ...fxGroups.flatMap((g) => g.params)];
       return {
         params,
@@ -432,7 +480,7 @@ export function useChannelAutomationParams(channelIndex: number): {
     }
 
     const synthType = instrumentInfo?.synthType ?? null;
-    const params = [...resolveAutomationParams({
+    const ownParams = [...resolveAutomationParams({
       synthType,
       editorMode,
       songEngineSynthType,
@@ -441,13 +489,15 @@ export function useChannelAutomationParams(channelIndex: number): {
         ? [...(getDynamicParamsForInstrument(instrumentId) ?? []), ...knobLaneParams(instrumentId)] : null,
     }), ...(instrumentInfo?.macros ? MACRO_PARAMS : []), ...(synthType ? PERFORMANCE_PARAMS : []), ...PAD_PARAMS];
 
-    const groups = groupParamsBySection(params);
+    const instrument = instrumentId === null ? undefined : useInstrumentStore.getState().getInstrument(instrumentId);
+    const fxGroups = instrument ? instrumentFxAutomationGroups(instrument) : [];
+    if (missingFxKey) fxGroups.push(missingFxGroup(missingFxKey.split('|')));
 
     return {
-      params,
-      groups,
+      params: [...ownParams, ...fxGroups.flatMap((g) => g.params)],
+      groups: [...groupParamsBySection(ownParams), ...fxGroups],
       synthType,
       instrumentName: instrumentInfo?.name ?? null,
     };
-  }, [instrumentInfo, instrumentId, editorMode, songEngineSynthType, channelIndex, masterFxKey, missingFxKey]);
+  }, [instrumentInfo, instrumentId, editorMode, songEngineSynthType, channelIndex, masterFxKey, missingFxKey, instrumentEffectsRun]);
 }

@@ -30,6 +30,8 @@ import { AFTERTOUCH_LANE, PITCH_BEND_LANE, performanceRest } from '@/lib/automat
 import { isPadLane } from '@/lib/automation/padLanes';
 import { KNOB_LANE_PREFIX } from '@/lib/automation/layoutLanes';
 import { holdKnobLane, releaseKnobLanes } from './automation/knobLanePlayback';
+import { holdInstrumentFxLane, releaseInstrumentFxLanes } from './automation/instrumentFxLanePlayback';
+import { INSTRUMENT_FX_PREFIX, findInstrumentFx, parseInstrumentFxParam } from './automation/InstrumentFxAutomationParams';
 
 /**
  * Is a live performer already driving the dub bus?
@@ -215,6 +217,14 @@ export class AutomationPlayer {
     // Check for manual override - if user is controlling this via knobs, skip automation
     const shortName = parameter.includes('.') ? parameter.split('.').pop()! : parameter;
     const overrideManager = getManualOverrideManager();
+    if (parameter.startsWith(INSTRUMENT_FX_PREFIX)) {
+      // The effect's id names its instrument: the channel may be sounding another one on this row.
+      const { instruments } = useInstrumentStore.getState();
+      const owner = findInstrumentFx(instruments, parseInstrumentFxParam(parameter)?.effectId ?? '')?.instrument.id;
+      if (owner === undefined || (!followsKnob && overrideManager.isOverridden(parameter, owner))) return;
+      holdInstrumentFxLane(getToneEngine(), instruments, parameter, value);
+      return;
+    }
     if (!followsKnob && overrideManager.isOverridden(parameter, instrumentId)) {
       return; // Manual control takes precedence
     }
@@ -718,6 +728,7 @@ export class AutomationPlayer {
     }
     this.heldInstances.clear();
     releaseKnobLanes();
+    releaseInstrumentFxLanes(useInstrumentStore.getState().instruments);
     this.heardInstrument.clear();
     refreshModulation();
   }

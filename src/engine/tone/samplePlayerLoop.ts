@@ -7,7 +7,7 @@
  * and a fresh voice cannot disagree.
  */
 import * as Tone from 'tone';
-import type { SampleConfig } from '@typedefs/instrument';
+import type { InstrumentConfig, SampleConfig } from '@typedefs/instrument';
 import { buildPingPongCycle } from '@/utils/audio/sampleLoopView';
 
 /** The sample is a looping one: the Player plays it as a loop. */
@@ -97,4 +97,47 @@ export function startPlayerNote(player: { start: (time?: number, offset?: number
 export function sampleVoiceLoading(voice: unknown): boolean {
   if (voice instanceof Tone.Player || voice instanceof Tone.GrainPlayer) return !voice.buffer?.loaded;
   return voice instanceof Tone.Sampler && !voice.loaded;
+}
+
+type SampleNoteConfig = Pick<InstrumentConfig, 'volume' | 'envelope' | 'metadata'>;
+
+/** Below this a volume is silence, as everywhere else in the app. */
+const SILENT_DB = -60;
+
+/**
+ * How far (dB) the user moved a sample instrument from the volume it loaded with.
+ * An untouched instrument has no trim, so its notes keep the level the format gives
+ * them. At most 12 dB: an Amiga sample stored at volume 0 loads at -60.
+ */
+export function volumeTrimDb(volume: number, loaded: number | undefined): number {
+  if (loaded === undefined) return 0;
+  if (volume <= SILENT_DB && loaded > SILENT_DB) return -Infinity;
+  return Math.min(volume - loaded, 12);
+}
+
+/** The fades (seconds) the user set on a sample instrument; null while they are untouched. */
+export function sampleFades(config: Pick<InstrumentConfig, 'envelope' | 'metadata'>): { attack: number; release: number } | null {
+  if (!config.metadata?.keyEnvelope || !config.envelope) return null;
+  return { attack: config.envelope.attack / 1000, release: config.envelope.release / 1000 };
+}
+
+const _playedNotes = new WeakMap<object, { velocityDb: number; loaded: number }>();
+
+/** Set level and fades of a sample player before its note starts. */
+export function setSampleNote(player: Tone.Player | Tone.GrainPlayer, config: SampleNoteConfig, velocity: number): void {
+  const velocityDb = velocity > 0 ? Tone.gainToDb(velocity) : -Infinity;
+  const loaded = config.metadata?.loadedVolume;
+  player.volume.value = velocityDb + volumeTrimDb(config.volume, loaded);
+  _playedNotes.set(player, { velocityDb, loaded: loaded ?? config.volume });
+  if ('fadeIn' in player) {
+    const fades = sampleFades(config);
+    player.fadeIn = fades?.attack ?? 0;
+    player.fadeOut = fades?.release ?? 0;
+  }
+}
+
+/** The level of a player's note after its instrument moved to `volumeDb`; null for anything else. */
+export function movedNoteLevel(player: object, volumeDb: number): number | null {
+  const note = _playedNotes.get(player);
+  return note ? note.velocityDb + volumeTrimDb(volumeDb, note.loaded) : null;
 }

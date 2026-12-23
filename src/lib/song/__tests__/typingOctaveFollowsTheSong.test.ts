@@ -48,16 +48,15 @@ describe('the typing octave follows the opened song', { timeout: 120000 }, () =>
   it('MOD types ProTracker notes, Jeroen Tel and XM open where their samples play, a hand change lasts until the next load', async () => {
     useEditorStore.getState().setCurrentOctave(4);
     expect((await open('public/data/songs/mod/a sleep so deep.mod')).ok).toBe(true);
-    expect(useEditorStore.getState().currentOctave).toBe(2);
-    expect(periodOfZ()).toBe(428); // pt2-clone: Z = C-2 = 428
-    expect(noteToPeriod(gridNoteOfName(`C${2 + NOTE_MAP.q.octaveOffset}`))).toBe(214); // Q = C-3
-
-    useEditorStore.getState().setCurrentOctave(3);
     expect(useEditorStore.getState().currentOctave).toBe(3);
+    expect(periodOfZ()).toBe(214); // every Amiga format: Z = C-3 (owner, 2026-12-23)
+
+    useEditorStore.getState().setCurrentOctave(5);
+    expect(useEditorStore.getState().currentOctave).toBe(5);
 
     expect((await open('public/data/songs/jeroen-tel/stormlord title.jt')).ok).toBe(true);
-    expect(useEditorStore.getState().currentOctave).toBe(2);
-    expect(periodOfZ()).toBe(428);
+    expect(useEditorStore.getState().currentOctave).toBe(3);
+    expect(periodOfZ()).toBe(214);
 
     expect((await open('public/data/songs/xm/flo boarding - level 1.xm')).ok).toBe(true);
     expect(useEditorStore.getState().currentOctave).toBe(4);
@@ -117,7 +116,7 @@ describe('the typing octave follows the opened song', { timeout: 120000 }, () =>
   it('the rule: only the note-number and chip formats keep octave 4', () => {
     for (const f of ['HVL', 'AHX']) { expect(songUsesAmigaPeriods(f)).toBe(false); expect(typingOctaveFor(f)).toBe(3); }
     for (const f of ['XM', 'IT', 'S3M', 'AdPlug', 'SID', 'NSF', 'VGM']) { expect(songUsesAmigaPeriods(f)).toBe(false); expect(typingOctaveFor(f)).toBe(4); }
-    for (const f of ['MOD', 'UADE', 'OKT', 'MED', 'FC', 'JamCracker', 'ML']) { expect(songUsesAmigaPeriods(f)).toBe(true); expect(typingOctaveFor(f)).toBe(2); }
+    for (const f of ['MOD', 'UADE', 'OKT', 'MED', 'FC', 'JamCracker', 'ML']) { expect(songUsesAmigaPeriods(f)).toBe(true); expect(typingOctaveFor(f)).toBe(3); }
   });
 
   // The table is read off the registry: every parser of a chip-dump / C64 entry names its format in it.

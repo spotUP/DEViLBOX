@@ -151,12 +151,12 @@ export function songUsesAmigaPeriods(format: string): boolean {
 }
 
 /**
- * The octave the lower key row (Z..M) types at, so the keyboard maps as in
- * ProTracker: pt2-clone's keyOctave is zero-initialised = OCTAVE_HIGH
- * (pt2_header.h:162), where Z is scancode2NoteHi 12 = C-2 = period 428
- * (pt2_edit.c:42) and Q is 24 = C-3; F1 (OCTAVE_LOW) would put Z at C-1.
+ * The octave the lower key row (Z..M) types at in every Amiga format: Z = C-3 =
+ * period 214 (owner, 2026-12-23). Keys above B-3 have no note in ProTracker's
+ * table, as on the Amiga. pt2-clone itself starts an octave lower
+ * (OCTAVE_HIGH, pt2_edit.c:42: Z = C-2).
  */
-export const PROTRACKER_TYPING_OCTAVE = 2;
+export const PROTRACKER_TYPING_OCTAVE = 3;
 /** The editor's typing octave for every other format. */
 export const DEFAULT_TYPING_OCTAVE = 4;
 

@@ -10,7 +10,7 @@ import type { SynthDescriptor } from '../SynthDescriptor';
 import { getNormalizedVolume } from '../../factories/volumeNormalization';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { DEFAULT_SAMPLE_BASE_NOTE } from '@typedefs/instrument';
-import { startPlayerNote } from '../../tone/samplePlayerLoop';
+import { sampleFades, setSampleNote, startPlayerNote } from '../../tone/samplePlayerLoop';
 import { centsRatio } from '../../../utils/audio/cyclePitch';
 import { periodToNoteIndex, getPeriodExtended } from '../../effects/PeriodTables';
 
@@ -29,8 +29,7 @@ function handlePeriodPlayback(
   if (!player.buffer || !player.buffer.loaded) return;
 
   // Apply velocity as volume
-  const velocityDb = velocity > 0 ? Tone.gainToDb(velocity) : -Infinity;
-  player.volume.value = velocityDb;
+  setSampleNote(player, config, velocity);
 
   if (config.metadata?.modPlayback?.usePeriodPlayback && period) {
     const modPlayback = config.metadata.modPlayback;
@@ -122,6 +121,9 @@ const samplerDescs: SynthDescriptor[] = [
       const sampler = synth as Tone.Sampler;
       if (!sampler.loaded) return true; // Skip silently
       try {
+        const fades = sampleFades(opts.config);
+        sampler.attack = fades?.attack ?? 0;
+        sampler.release = fades?.release ?? 0.1;
         sampler.triggerAttack(note, time, velocity);
       } catch {
         // Sampler may throw if async loading hasn't completed

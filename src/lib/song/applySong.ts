@@ -265,9 +265,11 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   // The keyboard opens where the song's own samples play, and pitches them by the song's rule from the first key:
   // the replayer sets the same flag only on Play, so a key before Play took the previous song's rule.
   const songFormat = liveSongFormat();
-  const { uadePatternLayout, uadeVariableLayout } = useFormatStore.getState();
+  const { uadePatternLayout, uadeVariableLayout, sourceFileName } = useFormatStore.getState();
+  // GoatTracker shares .sng with an Amiga player and carries no format of its own: its name must not decide.
+  const openedAs = song.engine.goatTrackerData ? null : sourceFileName;
   useEditorStore.getState().setCurrentOctave(
-    songTypingOctave(songFormat, song.patterns, song.instruments, uadePatternLayout ?? uadeVariableLayout));
+    songTypingOctave(songFormat, song.patterns, song.instruments, uadePatternLayout ?? uadeVariableLayout, openedAs));
   engine.amigaPeriodSong = songUsesAmigaPeriods(songFormat);
   // GoatTracker's engine holds its own song: the GTUltra store is filled from
   // the applied song's bytes (a file open, a restore, a tab and a sync all

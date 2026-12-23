@@ -160,10 +160,13 @@ function startWasmEffectRebuild(): Promise<void> {
         // Effects of the instruments the module player sounds; none leaves the calls below as they were.
         const { useInstrumentStore } = await import('./useInstrumentStore');
         const { enginePlaysInstrument } = await import('../engine/replayer/hybridInstruments');
+        const { songVolumeGain } = await import('../engine/instrumentSongVolume');
         const { useFormatStore } = await import('./useFormatStore');
         const song = useFormatStore.getState();
+        const { useAutomationStore } = await import('./useAutomationStore');
+        const { instrumentFxWithLanes } = await import('../engine/automation/InstrumentFxAutomationParams');
         const instrumentEffects = groupInstrumentEffects(useInstrumentStore.getState().instruments, patterns,
-          (instrument) => enginePlaysInstrument(instrument, song));
+          (instrument) => enginePlaysInstrument(instrument, song), instrumentFxWithLanes(useAutomationStore.getState().curves), songVolumeGain);
         const panned = mgr.pannedChannels?.() ?? new Set<number>();
         if (mixCells.size === 0 && panned.size === 0 && state.groups.length === 0 && !state.delayCompensation && !state.channels.some((c) => c.sendLevels.some((l) => l > 0))) {
           if (instrumentEffects.length > 0) await mgr.rebuild(channelEffects, engine, routedEffects, undefined, instrumentEffects);

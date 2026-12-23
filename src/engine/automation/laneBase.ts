@@ -10,6 +10,7 @@ import { useMixerStore } from '@/stores/useMixerStore';
 import { knobValue, readDubParameter } from '@/midi/performance/parameterRouter';
 import { performanceRest } from '@/lib/automation/performanceLanes';
 import { findMasterFxParamDef, normalizeMasterFx, parseMasterFxParam } from './MasterFxAutomationParams';
+import { findInstrumentFx, instrumentFxDefs, instrumentFxStored, parseInstrumentFxParam } from './InstrumentFxAutomationParams';
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 /** The -40..0 dB span AutomationPlayer gives volume lanes. */
@@ -25,6 +26,14 @@ export function readLaneBase(parameter: string, channelIndex: number, instrument
     const def = fx && findMasterFxParamDef(fx.type, fxParam.key);
     const value = fxParam.key === 'wet' ? fx?.wet : fx?.parameters[fxParam.key];
     return def && typeof value === 'number' ? clamp01(normalizeMasterFx(def, value)) : null;
+  }
+
+  const ownFx = parseInstrumentFxParam(parameter);
+  if (ownFx) {
+    const effect = findInstrumentFx(useInstrumentStore.getState().instruments, ownFx.effectId)?.effect;
+    const def = effect && instrumentFxDefs(effect).find((d) => d.key === ownFx.key);
+    const value = def ? instrumentFxStored(effect, def) : null;
+    return def && value !== null ? clamp01(normalizeMasterFx(def, value)) : null;
   }
 
   if (parameter.startsWith('mixer.')) {

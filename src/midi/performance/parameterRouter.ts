@@ -1030,6 +1030,10 @@ const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
   'mixer.volume': { type: 'config', path: 'volume', transform: n => -60 + (n * 60) },
   'mixer.pan':    { type: 'config', path: 'pan',    transform: n => -100 + (n * 200) },
 
+  // A sample's fades: read from the envelope (ms) when its next note starts (setSampleNote).
+  'sampler.attack':  { type: 'config', path: 'envelope.attack',  transform: n => n * 2000, storeOnly: true },
+  'sampler.release': { type: 'config', path: 'envelope.release', transform: n => n * 5000, storeOnly: true },
+
   // ── Channel Filters (DJ-style sweeps for ALL channels) ──────────
   'mixer.filterPosition':  { type: 'channelFilter', filterParam: 'position',  transform: n => n * 2 - 1 }, // 0-1 → -1..+1
   'mixer.filterResonance': { type: 'channelFilter', filterParam: 'resonance' }, // 0-1 pass-through
@@ -1044,6 +1048,11 @@ const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
   'masterFx.slot1.param0':   { type: 'config', path: '__masterFx__' },
   'masterFx.slot2.wet':      { type: 'config', path: '__masterFx__' },
   'masterFx.slot2.param0':   { type: 'config', path: '__masterFx__' },
+  'masterFx.slot3.wet':      { type: 'config', path: '__masterFx__' },
+  'masterFx.slot4.wet':      { type: 'config', path: '__masterFx__' },
+  'masterFx.slot5.wet':      { type: 'config', path: '__masterFx__' },
+  'masterFx.slot6.wet':      { type: 'config', path: '__masterFx__' },
+  'masterFx.slot7.wet':      { type: 'config', path: '__masterFx__' },
   'masterFx.masterVolume':   { type: 'config', path: '__masterFx__' },
   'masterFx.limiterCeiling': { type: 'config', path: '__masterFx__' },
 
@@ -1545,7 +1554,9 @@ export function routeParameterToEngine(
       // Synths expect 0-1 normalized values — they do their own internal
       // conversion (Hz, dB, etc.). Don't send the route transform output.
       // Exception: a `parameters.<key>` route is a panel key, and set() takes that key in panel units.
-      if (route.storeOnly) {
+      // A sample instrument's level is in dB and trims the note's own: setInstrumentVolume writes it.
+      const sampleInstrument = instrument.synthType === 'Sampler' || instrument.synthType === 'Player';
+      if (route.storeOnly || (param === 'mixer.volume' && sampleInstrument)) {
         // The store update below reaches the synth.
       } else if (route.path.startsWith('parameters.')) {
         sendDirectToSynth(instrument.id, route.path.slice('parameters.'.length), value);
@@ -1555,7 +1566,12 @@ export function routeParameterToEngine(
       // Also update the store (throttled) for UI persistence — store uses
       // the TRANSFORMED value (dB, Hz, etc.) for Tone.js compatibility.
       // Build on the edits still waiting for the next frame, or a second knob in the same frame drops the first.
-      const base = { ...instrument, ..._pendingConfigUpdates.get(instrument.id) };
+      const pending = _pendingConfigUpdates.get(instrument.id);
+      const base = { ...instrument, ...pending };
+      // An imported sample's envelope is a note about the file and never sounded: its first edit starts at no fades.
+      if (sampleInstrument && route.path.startsWith('envelope.') && !instrument.metadata?.keyEnvelope && !pending?.envelope) {
+        base.envelope = { decay: 0, sustain: 100, ...instrument.envelope, attack: 0, release: 0 };
+      }
       const update = buildNestedUpdate(route.path, value, base as unknown as Record<string, unknown>);
       scheduleConfigUpdate(instrument.id, update as Record<string, unknown>);
       break;

@@ -8,6 +8,7 @@
 
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { PositionCallbacks, type EnginePositionUpdate } from '@engine/wasm/PositionCallbacks';
+import { getInstrumentStoreRefOrNull } from '@/stores/storeAccess';
 import { ChannelMeterFeed } from '../tone/channelMeterFeed';
 import {
   WASMSingletonBase,
@@ -127,6 +128,9 @@ export class ArtOfNoiseEngine extends WASMSingletonBase {
   }
 
   play(): void {
+    for (const inst of getInstrumentStoreRefOrNull()?.getState().instruments ?? []) {
+      if (inst.metadata?.loadedVolume !== undefined) this.setInstrumentVolume(inst.id, inst.volume);
+    }
     this.workletNode?.port.postMessage({ type: 'play' });
   }
 
@@ -141,6 +145,12 @@ export class ArtOfNoiseEngine extends WASMSingletonBase {
 
   setChannelGain(channel: number, gain: number): void {
     this.workletNode?.port.postMessage({ type: 'setChannelGain', channel, gain });
+  }
+
+  /** An instrument's volume (dB) as the format's 0-64; a note takes it when it starts. */
+  setInstrumentVolume(instrumentId: number, volumeDb: number): void {
+    const value = volumeDb <= -60 ? 0 : Math.min(64, Math.round(64 * Math.pow(10, volumeDb / 20)));
+    this.workletNode?.port.postMessage({ type: 'setInstrumentParam', inst: instrumentId - 1, param: 'volume', value });
   }
 
   setSubsong(index: number): void {

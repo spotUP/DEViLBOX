@@ -21,9 +21,9 @@ const PINNED: Record<string, number> = {
   cutoff: 0, resonance: 1, envMod: 2, decay: 3, accent: 4, volume: 5, pan: 6, delayMix: 6, tuning: 7, distortion: 8, waveform: 9,
 };
 
-/** Colour of the lane of parameter `key` ("tb303.cutoff"). The synth prefix does not count. */
+/** Colour of the lane of parameter `key` ("tb303.cutoff"). The synth prefix and the id of an instrument's effect do not count. */
 export function laneColor(key: string): string {
-  const name = key.slice(key.indexOf('.') + 1);
+  const name = key.slice((key.startsWith('instrumentFx.') ? key.lastIndexOf('.') : key.indexOf('.')) + 1);
   const pinned = PINNED[name];
   if (pinned !== undefined) return LANE_PALETTE[pinned];
   let h = 2166136261;

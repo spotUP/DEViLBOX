@@ -1,5 +1,5 @@
 /**
- * The typing octave a song opens at: the octave its own sampled notes sound in, so the lower key row plays the
+ * The typing octave a song opens at. Amiga formats open at C-3; every other format at the octave its own sampled notes sound in, so the lower key row plays the
  * samples near their speed in the song. One measured rule for every format (the median sounded grid note), in place
  * of one fixed octave per format family; thoughts/shared/research/keyboard-octave-2026-12-19.md has the table.
  */
@@ -8,24 +8,33 @@ import type { InstrumentConfig } from '@/types/instrument';
 import type { UADEPatternLayout, UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { soundedGridNote } from '@/engine/uade/soundedGridNote';
 import { PROTRACKER_TYPING_OCTAVE, periodToNote, songUsesAmigaPeriods, typingOctaveFor } from '@/lib/amiga/periodNotes';
+import { isAmigaFile } from '@/lib/import/amigaFormats';
 import { isEmptySound } from '@/lib/instruments/soundlessSlots';
 import { isPitchedNote, noteValueToPitch } from '@/lib/tracker/noteValue';
 
 /** B-3, period 113: the highest note ProTracker and Paula's DMA can play. */
 const HIGHEST_PAULA_NOTE = periodToNote(113);
 
+/** Formats of other machines whose files share a name with an Amiga one (.snd). */
+const OTHER_MACHINES = new Set(['SID', 'SNDH', 'KT']);
+
 export function songTypingOctave(
   format: string,
   patterns: readonly Pattern[],
   instruments: readonly InstrumentConfig[],
   layout?: UADEPatternLayout | UADEVariablePatternLayout | null,
+  /** The name the song was opened under: many parsers do not stamp it on their patterns. */
+  openedAs?: string | null,
 ): number {
-  const standard = typingOctaveFor(format);
-  // A real ProTracker module (only MODParser keeps the raw title) opens like ProTracker itself.
-  const mod = patterns[0]?.importMetadata?.modData as { rawTitle?: unknown } | undefined;
-  if (format === 'MOD' && mod?.rawTitle !== undefined) return PROTRACKER_TYPING_OCTAVE;
-  // AHX / HVL: the owner's decision, HivelyTracker's own typing octave.
-  if (format === 'AHX' || format === 'HVL') return standard;
+  const imported = patterns[0]?.importMetadata;
+  // The opened name first: some parsers stamp the song's title, without its extension, as sourceFile.
+  const file = openedAs || imported?.sourceFile;
+  const mod = imported?.modData as { rawTitle?: unknown } | undefined;
+  // Every Amiga format: Z = C-3, whatever octave its samples play in (owner, 2026-12-23).
+  if (format === 'AHX' || format === 'HVL' || (format === 'MOD' && mod?.rawTitle !== undefined)
+    || (file && !OTHER_MACHINES.has(format) && isAmigaFile(file))) return PROTRACKER_TYPING_OCTAVE;
+  // A period format of another machine keeps the octave below when its notes do not say.
+  const standard = file && songUsesAmigaPeriods(format) ? 2 : typingOctaveFor(format);
 
   // A format's empty sound only silences a voice (Mark II): its notes say nothing about where samples play.
   const sampled = new Map(instruments.filter((i) => i.synthType === 'Sampler' && i.sample && !isEmptySound(i)).map((i) => [i.id, i]));

@@ -29,6 +29,7 @@ import type { Pattern, TrackerCell } from '@/types/tracker';
 import { FORMAT_LIMITS, type FormatConstraints } from '@/lib/formatCompatibility';
 import { songCapabilities } from '@/lib/formats/songCapabilities';
 import { parseMasterFxParam } from '@/engine/automation/MasterFxAutomationParams';
+import { parseInstrumentFxParam } from '@/engine/automation/InstrumentFxAutomationParams';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -1057,6 +1058,10 @@ function masterFxLaneWarnings(curves: readonly AutomationCurve[]): string[] {
 }
 
 function droppedLanesWarning(params: readonly string[], formatLabel: string): string {
-  const names = [...new Set(params)];
+  // An effect's lane is addressed by the effect's id, which says nothing to a reader.
+  const names = [...new Set(params.map((p) => {
+    const key = parseInstrumentFxParam(p)?.key;
+    return key ? `Instrument Effect ${key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase())}` : p;
+  }))];
   return `Automation not saved: ${names.join(', ')} - ${formatLabel} has no command for ${names.length === 1 ? 'it' : 'them'}.`;
 }

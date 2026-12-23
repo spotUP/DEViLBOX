@@ -18,7 +18,11 @@ import type { KnobAssignment } from '@/midi/knobBanks';
 import { getKnobBankForSynth, getKnobPageName } from '@/midi/knobBanks';
 import { DJ_KNOB_BANKS, DJ_KNOB_PAGE_NAMES } from '@/midi/djKnobBanks';
 import { Knob } from '@/components/controls/Knob';
-import { routeParameterToEngine } from '@/midi/performance/parameterRouter';
+import { knobValue, routeParameterToEngine } from '@/midi/performance/parameterRouter';
+import { getChannelFilterManager } from '@/engine/ChannelFilterManager';
+import { effectDisplayName } from '@/constants/unifiedEffects';
+import { useInstrumentStore } from '@/stores/useInstrumentStore';
+import { useMixerStore } from '@/stores/useMixerStore';
 import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { trackerViewFits } from '@lib/formats/songCapabilities';
@@ -26,6 +30,9 @@ import { useFormatStore } from '@stores/useFormatStore';
 import { useGTUltraStore } from '@stores/useGTUltraStore';
 
 interface StatusBarProps {}
+
+/** Master effects with no wet control: they always pass the whole signal. */
+const EFFECTS_WITHOUT_WET = new Set<string>(['Compressor', 'EQ3', 'Filter', 'StereoWidener', 'Fil4EQ']);
 
 // ─── DJ Status Bar Content ────────────────────────────────────────────────────
 
@@ -287,6 +294,27 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
 
   const isDJ = activeView === 'dj';
 
+  const masterVolume = useAudioStore(s => s.masterVolume);
+  const currentInstrument = useInstrumentStore(s => s.instruments.find(i => i.id === s.currentInstrumentId));
+  const cursorChannel = useCursorStore(s => s.cursor.channelIndex);
+  const cursorPan = useMixerStore(s => s.channels[cursorChannel]?.pan ?? 0);
+
+  /** What a knob stands at (0-1): the value the sound uses, not the last turn of the knob. */
+  const shownValue = (param: string): number => {
+    const turned = knobValues[param] ?? 0.5;
+    if (isDJ) return turned;
+    if (param === 'mixer.filterPosition') return getChannelFilterManager().songFilter().position;
+    if (param === 'mixer.filterResonance') return getChannelFilterManager().songFilter().resonance;
+    if (param === 'mixer.pan') return (cursorPan + 1) / 2;
+    if (param === 'masterFx.masterVolume') return (masterVolume + 60) / 60;
+    const slot = /^masterFx\.slot(\d+)\.wet$/.exec(param);
+    if (slot) return (masterEffects[Number(slot[1])]?.wet ?? 0) / 100;
+    if (!currentInstrument) return turned;
+    // A sample without fades of the user's own starts and stops at once.
+    if ((param === 'sampler.attack' || param === 'sampler.release') && !currentInstrument.metadata?.keyEnvelope) return 0;
+    return knobValue(param, currentInstrument) ?? turned;
+  };
+
   // Build context-aware knob assignments:
   // - Synth params from NKS2 (auto-mapped to current instrument)
   // - Always include mixer controls (filter, volume)
@@ -318,19 +346,20 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
     if (hasSynth) {
       all.push(
         { cc: 70, param: 'mixer.filterPosition', label: 'Filter' },
-        { cc: 71, param: 'mixer.filterResonance', label: 'Reso' },
+        { cc: 71, param: 'mixer.filterResonance', label: 'Resonance' },
         { cc: 72, param: 'mixer.volume', label: 'Volume' },
         { cc: 73, param: 'mixer.pan', label: 'Pan' },
       );
     }
 
-    for (let i = 0; i < Math.min(enabledFx.length, 3); i++) {
+    enabledFx.filter(fx => !EFFECTS_WITHOUT_WET.has(fx.type)).slice(0, 3).forEach((fx, i) => {
       all.push({
         cc: 74 + i,
-        param: `masterFx.slot${i}.wet` as KnobAssignment['param'],
-        label: `${enabledFx[i].type.substring(0, 6)} Wet`,
+        // The router counts every master effect, switched off or not.
+        param: `masterFx.slot${masterEffects.indexOf(fx)}.wet` as KnobAssignment['param'],
+        label: `${effectDisplayName(fx)} Wet`,
       });
-    }
+    });
 
     all.push({ cc: 77, param: 'masterFx.masterVolume', label: 'Master' });
 
@@ -424,7 +453,7 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
           <div className="grid grid-cols-8 gap-3 flex-1">
             {pageKnobs.map((assignment, index: number) => {
               const param = assignment.param || '';
-              const currentValue = knobValues[param] ?? 0.5;
+              const currentValue = shownValue(param);
               const isBipolar = param === 'mixer.pan' || param === 'mixer.filterPosition' || param.endsWith('.crossfader');
               return (
                 <Knob

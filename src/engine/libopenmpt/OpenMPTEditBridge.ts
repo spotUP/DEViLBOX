@@ -984,6 +984,11 @@ export async function syncSamplerInstruments(instruments: readonly InstrumentCon
   });
 }
 
+/** The play-time module sounds this Sampler from a slot the bridge wrote, at the instrument's volume. */
+export function bridgePlaysSampler(instrumentId: number): boolean {
+  return _samplerSlots.has(instrumentId);
+}
+
 function sameSeen(seen: { source: ArrayBuffer | string; volume: number | undefined } | undefined,
   source: ArrayBuffer | string | null, volume: number | undefined): boolean {
   return !!seen && seen.source === source && seen.volume === volume;

@@ -41,7 +41,7 @@ import { useMixerStore } from '@stores/useMixerStore';
 import { useUIStore } from '@stores/useUIStore';
 import { GENERATORS, type GeneratorType } from '@utils/patternGenerators';
 import type { ChannelData } from '@typedefs/tracker';
-import { useChannelAutomationParams } from '@hooks/useChannelAutomationParams';
+import { laneSeedValue, useChannelAutomationParams } from '@hooks/useChannelAutomationParams';
 import { CHANNEL_COLORS } from '@typedefs/tracker';
 import { MASTER_FX_PRESETS, type MasterFxPreset } from '@constants/fxPresets';
 import { useMasterFxUserPresetStore } from '@stores/useMasterFxUserPresetStore';
@@ -160,8 +160,7 @@ export function useChannelMenuItems(
       curveId = addCurve(patternId, channelIndex, paramId);
       if (!curveId) return; // addCurve refused (format compat dialog cancelled)
     }
-    // Seed a single point at row 0 with full value (1.0 → vol 64 / C40)
-    addPoint(curveId, 0, 1);
+    addPoint(curveId, 0, laneSeedValue(paramId, channelIndex));
   }, [curves, addCurve, addPoint, patternId, channelIndex]);
 
   // Dynamic automation parameters from channel's instrument

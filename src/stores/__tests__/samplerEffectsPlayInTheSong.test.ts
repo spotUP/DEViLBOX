@@ -12,7 +12,7 @@ vi.mock('@/engine/tone/connectAudio', () => ({ connectAudio: vi.fn() }));
 vi.mock('@/engine/tone/EffectParameterEngine', async (orig) => ({ ...(await orig<object>()), setEffectWet: vi.fn(),
   applyEffectParametersDiff: vi.fn((_n: unknown, _t: string, changed: unknown) => { made.updates.push(changed); }) }));
 vi.mock('@/engine/ToneEngine', () => ({ getToneEngine: () => ({
-  masterEffectsInput: 'master', rebuildMasterEffects: async () => undefined, setChannelStripDestination: () => undefined, rebuildInstrumentEffects: async () => undefined }) }));
+  masterEffectsInput: 'master', rebuildMasterEffects: async () => undefined, setChannelStripDestination: () => undefined, rebuildInstrumentEffects: async () => undefined, setInstrumentVolume: () => undefined }) }));
 
 import { connectAudio } from '@/engine/tone/connectAudio';
 import { getChannelRoutedEffectsManager, setPlayingIsolationEngine } from '@/engine/tone/ChannelRoutedEffects';
@@ -47,6 +47,22 @@ beforeEach(async () => {
   await new Promise((r) => setTimeout(r, 120));
   posted = []; made.types = []; made.updates = [];
   vi.mocked(connectAudio).mockClear();
+});
+
+describe('the volume of a Sampler in the song', () => {
+  it('reaches the notes the module player sounds, and moves with the knob', async () => {
+    instruments({ ...inst(9, 'Sampler'), volume: -10 }, { ...inst(10, 'Sampler'), volume: -10 });
+    await rebuildWasmEffectsNow();
+    expect(added(), 'untouched instruments keep the direct route').toEqual([]);
+    const slots = () => (getChannelRoutedEffectsManager() as unknown as { slots: ({ outputGain: GainNode } | null)[] }).slots;
+    useInstrumentStore.getState().updateInstrument(9, { volume: -16 });
+    await vi.waitFor(() => expect(added()).toEqual([{ slotIndex: 0, channelMask: -1, only: [9] }]));
+    await vi.waitFor(() => expect(slots()[0]?.outputGain.gain.value).toBeCloseTo(0.501, 2));
+    posted = [];
+    useInstrumentStore.getState().updateInstrumentRealtime(9, { volume: -30 });
+    await vi.waitFor(() => expect(slots()[0]?.outputGain.gain.value).toBeCloseTo(0.1, 2));
+    expect(added(), 'a turning knob does not rebuild the slot').toEqual([]);
+  });
 });
 
 describe('effects of a Sampler in the song', () => {
