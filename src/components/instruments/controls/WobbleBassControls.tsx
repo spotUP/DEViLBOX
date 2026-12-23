@@ -1,3 +1,4 @@
+import { WOBBLE_SYNC_STEPS } from '@/lib/automation/laneSteps';
 import React, { useRef, useEffect, useCallback } from 'react';
 import type { WobbleBassConfig } from '@typedefs/instrument';
 import { Knob } from '@components/controls/Knob';
@@ -37,7 +38,6 @@ const MODE_PRESETS: Record<string, Partial<WobbleBassConfig>> = Object.fromEntri
 const LFO_SHAPES = ['sine', 'triangle', 'saw', 'square', 'sample_hold'] as const;
 const LFO_SHAPE_LABELS: Record<string, string> = { sine: 'SIN', triangle: 'TRI', saw: 'SAW', square: 'SQR', sample_hold: 'S&H' };
 const DIST_TYPES = ['soft', 'hard', 'fuzz', 'bitcrush'] as const;
-const SYNC_VALUES = ['free', '1/1', '1/2', '1/2T', '1/4', '1/4T', '1/8', '1/8T', '1/16', '1/16T', '1/32'] as const;
 const VOWELS = ['A', 'E', 'I', 'O', 'U'] as const;
 
 /* ── sub-components ──────────────────────────────────────── */
@@ -210,7 +210,7 @@ export const WobbleBassControls: React.FC<WobbleBassControlsProps> = ({ config, 
             <span className="text-[9px] text-text-muted uppercase">Sync</span>
             <CustomSelect value={config.wobbleLFO.sync} onChange={v => set(['wobbleLFO', 'sync'], v)}
               className="text-[10px] rounded px-1 py-0.5 border-none outline-none" style={{ background: 'var(--color-bg-tertiary)', color: 'var(--color-text-secondary)' }}
-              options={SYNC_VALUES.map(s => ({ value: s, label: s }))} />
+              options={WOBBLE_SYNC_STEPS.map(s => ({ value: s, label: s }))} />
           </div>
           <Toggle on={config.wobbleLFO.retrigger} onToggle={() => set(['wobbleLFO', 'retrigger'], !configRef.current.wobbleLFO.retrigger)} label="Retrig" />
         </>}>

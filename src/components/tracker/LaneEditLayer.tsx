@@ -142,7 +142,7 @@ export const LaneHoverTag: React.FC<LaneHoverTagProps> = (props) => {
       if (hoverRef.current !== key) { hoverRef.current = key; p.onHover({ channelIndex: ch, parameter: lane.parameter }); }
       const t = useTrackerStore.getState();
       const name = getAutomatableParamsForChannel(ch, t.currentPatternIndex).find((q) => q.key === lane.parameter)?.name ?? laneLabel(lane.parameter);
-      setTag({ x: e.clientX - rect.left + 12, y: e.clientY - rect.top + 14, text: `${name} ${laneValueText(lane.value)}` });
+      setTag({ x: e.clientX - rect.left + 12, y: e.clientY - rect.top + 14, text: `${name} ${laneValueText(lane.value, lane.parameter)}` });
     };
     host.addEventListener('pointermove', move);
     host.addEventListener('pointerleave', clear);

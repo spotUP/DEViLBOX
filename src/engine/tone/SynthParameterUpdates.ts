@@ -643,7 +643,10 @@ export function holdToneParameter(
 /** Put an instance back to its stored config. */
 export function releaseToneParameters(instrument: object, config: InstrumentConfig): void {
   if (!heldToneValues.delete(instrument)) return;
-  applyToneConfig(instrument, config);
+  // A wrapper keeps what a config leaves out, so a section the song does not store would keep the held value.
+  const block = TONE_BLOCK_SYNTHS[config.synthType];
+  const stored = block && (config as unknown as Record<string, object | undefined>)[block.key];
+  applyToneConfig(instrument, stored ? { ...config, [block.key]: { ...(block.defaults as object), ...stored } } : config);
   applyInstrumentOutputLevel(instrument, config.synthType, config.volume);
 }
 

@@ -55,6 +55,7 @@ export interface NKSParameter {
   min: number;
   max: number;
   defaultValue: number;
+  log?: true;                    // Equal ratios per step of the range, for frequencies (min above 0)
 
   // Display formatting
   unit?: string;                 // e.g., "Hz", "dB", "%"

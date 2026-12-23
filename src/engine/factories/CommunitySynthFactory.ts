@@ -324,6 +324,9 @@ const WOBBLE_SYNC_DIVISOR: Record<string, number> = {
 const WOBBLE_LFO_CYCLE = 1024;
 const WOBBLE_SAMPLE_HOLD_STEPS = 32;
 
+/** Seconds in which a swapped drive stage or a moved LFO takes over from the old one. */
+const WOBBLE_SWAP_FADE = 0.01;
+
 /** One loop of the wobble LFO, -1 to 1. Sample and hold is one level per cycle, the same series every time. */
 export function wobbleLfoLoop(shape: WobbleBassConfig['wobbleLFO']['shape']): Float32Array {
   const cycles = shape === 'sample_hold' ? WOBBLE_SAMPLE_HOLD_STEPS : 1;
@@ -467,18 +470,31 @@ export function createWobbleBass(config: InstrumentConfig): Tone.ToneAudioNode {
     lfoToFilter.connect(filter.detune);
 
     // === SATURATION: a stage is swapped whole, because a WaveShaper curve may be set only once ===
+    // The old and the new stage crossfade: a hard swap clicks, and a lane on a drive knob swaps on every tick.
     const saturationSlot = (input: Tone.ToneAudioNode, output: Tone.Gain) => {
-      let stage: Tone.ToneAudioNode | null = null;
+      type Branch = { stage: Tone.ToneAudioNode | null; level: Tone.Gain };
+      const branches = new Set<Branch>();
+      let current: Branch | null = null;
+      const drop = (branch: Branch) => {
+        if (!branches.delete(branch)) return;
+        input.disconnect(branch.stage ?? branch.level);
+        branch.stage?.dispose();
+        branch.level.dispose();
+      };
       return {
-        set: (next: Tone.ToneAudioNode | null, makeup: number) => {
-          input.disconnect();
-          stage?.dispose();
-          stage = next;
-          if (stage) input.chain(stage, output);
-          else input.connect(output);
-          output.gain.value = makeup;
+        set: (stage: Tone.ToneAudioNode | null, makeup: number) => {
+          const old = current;
+          current = { stage, level: new Tone.Gain(old ? 0 : makeup) };
+          branches.add(current);
+          if (stage) input.chain(stage, current.level, output);
+          else input.chain(current.level, output);
+          if (!old) return;
+          current.level.gain.rampTo(makeup, WOBBLE_SWAP_FADE);
+          old.level.gain.rampTo(0, WOBBLE_SWAP_FADE);
+          const { context } = output;
+          context.setTimeout(() => drop(old), context.lookAhead + WOBBLE_SWAP_FADE + 0.05);
         },
-        dispose: () => stage?.dispose(),
+        dispose: () => [...branches].forEach(drop),
       };
     };
     const driven = new Tone.Gain(1);
@@ -511,13 +527,14 @@ export function createWobbleBass(config: InstrumentConfig): Tone.ToneAudioNode {
       lfoRate = next;
       lfo?.playbackRate.setValueAtTime(lfoPlaybackRate(), t);
     };
-    const startLfo = (t: number, cycles: number) => {
+    const startLfo = (t: number, cycles: number, fade = 0) => {
+      if (lfo) lfo.fadeOut = fade;
       lfo?.stop(t);
       const loop = wobbleLfoLoop(live.wobbleLFO.shape);
       const loopCycles = loop.length / WOBBLE_LFO_CYCLE;
       lfoAnchor = { time: t, cycles };
       const source = new Tone.ToneBufferSource({
-        url: Tone.ToneAudioBuffer.fromArray(loop), loop: true, playbackRate: lfoPlaybackRate(),
+        url: Tone.ToneAudioBuffer.fromArray(loop), loop: true, playbackRate: lfoPlaybackRate(), fadeIn: fade,
         onended: () => {}, // Tone disposes a finished source only when it has a callback
       });
       lfoDepths.forEach((depth) => source.connect(depth));
@@ -607,7 +624,7 @@ export function createWobbleBass(config: InstrumentConfig): Tone.ToneAudioNode {
       glide(lfoToFm.gain, wob.enabled ? (fm.amount / 10) * (wob.fmAmount / 100) : 0);
       glide(lfoToFormant.gain, wob.enabled ? live.formant.lfoAmount * 12 : 0);
       updateLfoRate(now);
-      if (changed('wobbleLFO', 'shape', 'phase')) startLfo(now, lfoCyclesAt(now));
+      if (changed('wobbleLFO', 'shape', 'phase')) startLfo(now, lfoCyclesAt(now), before ? WOBBLE_SWAP_FADE : 0);
 
       // Distortion, tone, vowel
       if (changed('distortion', 'enabled', 'type', 'drive')) distortionSlot.set(createWobbleDistortion(dist), wobbleDistortionMakeup(dist));

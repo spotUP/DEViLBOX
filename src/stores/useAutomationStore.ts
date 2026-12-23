@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { checkFormatViolation, getActiveFormatLimits, isViolationConfirmed } from '@/lib/formatCompatibility';
 import { canBakeParameter } from '@/lib/export/AutomationBaker';
+import { laneMode } from '@/lib/automation/laneSteps';
 import type {
   AutomationCurve,
   AutomationPreset,
@@ -218,7 +219,7 @@ export const useAutomationStore = create<AutomationStore>()(
         patternId,
         channelIndex,
         parameter,
-        mode: 'curve',
+        mode: laneMode(parameter),
         interpolation: 'linear',
         points: [],
         enabled: true,
@@ -402,7 +403,7 @@ export const useAutomationStore = create<AutomationStore>()(
         patternId,
         channelIndex,
         parameter,
-        mode: 'curve',
+        mode: laneMode(parameter),
         interpolation: 'linear',
         points: [],
         enabled: true,
@@ -564,7 +565,7 @@ export const useAutomationStore = create<AutomationStore>()(
             patternId,
             channelIndex,
             parameter,
-            mode: 'curve',
+            mode: laneMode(parameter),
             interpolation: 'linear',
             points: [...points],
             enabled: true,
@@ -653,7 +654,10 @@ export const useAutomationStore = create<AutomationStore>()(
     thinCurve: (curveId, tolerance = 0.02) => {
       set((state) => {
         const curve = state.curves.find(c => c.id === curveId);
-        if (curve && curve.points.length > 2) {
+        if (curve?.mode === 'steps') {
+          curve.points = curve.points.filter((p, i, all) => i === 0 || p.value !== all[i - 1].value);
+          rebuildAutomationIndex(state);
+        } else if (curve && curve.points.length > 2) {
           // Ramer-Douglas-Peucker algorithm
           const pts = curve.points;
           const keep = new Set<number>([0, pts.length - 1]);
@@ -724,7 +728,7 @@ export const useAutomationStore = create<AutomationStore>()(
             patternId,
             channelIndex,
             parameter,
-            mode: 'curve',
+            mode: laneMode(parameter),
             interpolation: 'linear',
             points: [],
             enabled: true,

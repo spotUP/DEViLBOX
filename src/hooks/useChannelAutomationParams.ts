@@ -220,6 +220,12 @@ const PERFORMANCE_PARAMS: AutomatableParamInfo[] = [
  * first note an instrument has none, and nothing is claimed about it.
  */
 export function laneTargetNote(channelIndex: number, paramKey: string): string | null {
+  if (paramKey === 'wobblebass.lfo.rate') {
+    const { patterns, currentPatternIndex } = useTrackerStore.getState();
+    const id = resolveChannelInstrumentId(patterns[currentPatternIndex]?.channels[channelIndex]);
+    const instrument = id === null ? undefined : useInstrumentStore.getState().getInstrument(id);
+    return (instrument?.wobbleBass?.wobbleLFO.sync ?? 'free') === 'free' ? null : 'Plays only while Wobble Sync is free';
+  }
   const bend = paramKey === PITCH_BEND_LANE;
   if (!bend && paramKey !== AFTERTOUCH_LANE) return null;
   const { patterns, currentPatternIndex } = useTrackerStore.getState();

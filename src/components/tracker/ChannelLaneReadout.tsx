@@ -38,7 +38,7 @@ export const ChannelLaneReadout: React.FC<ChannelLaneReadoutProps> = React.memo(
   const row = playRow >= 0 ? playRow : cursorRow;
   const shown = info.lanes.find((l) => l.parameter === (editing ?? info.chosen)) ?? info.lanes[0];
   const name = (l: LaneInfo) => params.find((p) => p.key === l.parameter)?.name ?? laneLabel(l.parameter);
-  const value = (l: LaneInfo) => laneValueText(laneValueAtRow(l, row));
+  const value = (l: LaneInfo) => laneValueText(laneValueAtRow(l, row), l.parameter);
   const store = useAutomationStore.getState();
   const pick = (l: LaneInfo) => {
     // A held lane cannot be the chosen one (nothing to draw): its square opens it for editing.

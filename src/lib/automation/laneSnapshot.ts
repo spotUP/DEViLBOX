@@ -8,6 +8,7 @@ import { songLaneKey, type ChannelLanesSnapshot, type LaneSnapshot, type Tracker
 import { parseColor } from '@engine/renderer/glyph-atlas';
 import { sampleLane, LANE_SAMPLES_PER_CELL, type LaneSamples } from './lanePath';
 import { laneColor } from './laneColors';
+import { laneSteps } from './laneSteps';
 
 export interface LaneInfo extends LaneSamples {
   parameter: string;
@@ -62,6 +63,7 @@ export function chosenLane(activeParameter: string | undefined, lanes: readonly 
 export function laneValueAtRow(lane: LaneInfo, row: number): number {
   const k = Math.floor(row) * LANE_SAMPLES_PER_CELL;
   if (lane.held || k < 0 || k + 2 >= lane.samples.length) return lane.value;
+  if (laneSteps(lane.parameter)) return lane.samples[k + 1]; // no value between two steps
   return (lane.samples[k + 1] + lane.samples[k + 2]) / 2;
 }
 

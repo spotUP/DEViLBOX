@@ -12,6 +12,7 @@ import {
   DEFAULT_SUPERSAW, DEFAULT_WOBBLE_BASS,
 } from '@/types/instrument';
 import { getNKSParametersForSynth } from '@/midi/performance/synthParameterMaps';
+import { WOBBLE_SYNC_STEPS } from '@/lib/automation/laneSteps';
 import { TONE_KNOB_SYNTH_TYPES } from './toneSynthKnobs';
 
 type Path = readonly string[];
@@ -77,6 +78,17 @@ const BLOCK_TARGETS: Record<string, Record<string, Target>> = {
   WobbleBass: {
     'lfo.rate': at('wobbleLFO.rate'), 'lfo.depth': at('wobbleLFO.amount', percent),
     'filter.cutoff': at('filter.cutoff'), 'filter.resonance': at('filter.resonance', percent), distortion: at('distortion.drive', percent),
+    'lfo.sync': at('wobbleLFO.sync', pick(WOBBLE_SYNC_STEPS)), 'lfo.pitch': at('wobbleLFO.pitchAmount'),
+    'lfo.fm': at('wobbleLFO.fmAmount', percent), 'lfo.phase': at('wobbleLFO.phase'),
+    'osc1.level': at('osc1.level', percent), 'osc1.detune': at('osc1.detune'),
+    'osc2.level': at('osc2.level', percent), 'osc2.detune': at('osc2.detune'), 'sub.level': at('sub.level', percent),
+    'fm.amount': at('fm.amount', percent), 'fm.ratio': at('fm.ratio'), 'fm.envelope': at('fm.envelope', percent),
+    'unison.voices': at('unison.voices', whole), 'unison.detune': at('unison.detune'), 'unison.stereoSpread': at('unison.stereoSpread', percent),
+    'filter.drive': at('filter.drive', percent), 'filter.keyTracking': at('filter.keyTracking', percent),
+    'filterEnvelope.amount': at('filterEnvelope.amount', percent), 'filterEnvelope.attack': at('filterEnvelope.attack', ms),
+    'filterEnvelope.decay': at('filterEnvelope.decay', ms), 'filterEnvelope.sustain': at('filterEnvelope.sustain', percent),
+    'filterEnvelope.release': at('filterEnvelope.release', ms), 'distortion.tone': at('distortion.tone', percent),
+    'formant.morph': at('formant.morph', percent), 'formant.lfo': at('formant.lfoAmount', percent),
   },
   StringMachine: {
     ensemble: at('ensemble.depth', percent),
@@ -116,7 +128,10 @@ function coreTarget(synthType: string, key: string): Target | null {
 const ALIASES: Record<string, string> = { cutoff: 'filter.frequency', vibratoDepth: 'vibrato' };
 const FALLBACK_RANGES: Record<string, readonly [number, number]> = { 'filter.frequency': [20, 20000], 'filter.Q': [0, 20], keyClick: [0, 1] };
 
-interface Address extends Target { range: readonly [number, number] }
+interface Address extends Target { range: readonly [number, number]; log?: true }
+
+/** The lane's own unit (Hz, seconds, 0-1) at a 0-1 place in its range. */
+const inRange = ({ range: [min, max], log }: Address, v: number): number => (log ? min * (max / min) ** v : min + v * (max - min));
 
 function addressOf(synthType: string, name: string): Address | null {
   if (!isToneParameterSynth(synthType)) return null;
@@ -133,7 +148,7 @@ function addressOf(synthType: string, name: string): Address | null {
     const inner = BLOCK_TARGETS[synthType][key] ?? (key === 'filter.Q' ? BLOCK_TARGETS[synthType]['filter.resonance'] : null) ?? envelopeStage(key);
     if (!inner) return null;
     // A block's resonance is a 0-1 value, whichever name asks for it.
-    return { paths: inner.paths.map((p) => [String(block.key), ...p]), stored: inner.stored, range: key === 'filter.Q' ? [0, 1] : range ?? [0, 1] };
+    return { paths: inner.paths.map((p) => [String(block.key), ...p]), stored: inner.stored, range: key === 'filter.Q' ? [0, 1] : range ?? [0, 1], log: definition?.log };
   }
   if (!range) return null;
   const target = coreTarget(synthType, key);
@@ -168,8 +183,7 @@ export function toneParameterEdit(
 ): Partial<InstrumentConfig> | null {
   const address = addressOf(config.synthType, name);
   if (!address || !Number.isFinite(value)) return null;
-  const [min, max] = address.range;
-  const stored = address.stored(unit === 'lane' ? value : min + Math.max(0, Math.min(1, value)) * (max - min));
+  const stored = address.stored(unit === 'lane' ? value : inRange(address, Math.max(0, Math.min(1, value))));
   let next: unknown = config;
   for (const path of address.paths) next = replaced(withDefaults(next as InstrumentConfig, path), path, stored);
   return Object.fromEntries(address.paths.map((path) => [path[0], (next as Node)[path[0]]])) as Partial<InstrumentConfig>;
@@ -195,7 +209,7 @@ export function toneParameterValue(config: InstrumentConfig, name: string): numb
   const stored = read(config, address.paths[0]);
   if (stored === undefined) return null;
   const [min, max] = address.range;
-  const forward = (v: number) => address.stored(min + v * (max - min));
+  const forward = (v: number) => address.stored(inRange(address, v));
   if (typeof stored === 'number') return normalizedFor((v) => Number(forward(v)), stored);
   const steps = Math.max(1, Math.round(max - min));
   return Array.from({ length: steps + 1 }, (_, i) => i / steps).find((v) => forward(v) === stored) ?? null;

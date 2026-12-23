@@ -9,7 +9,7 @@ import { getToneEngine } from './ToneEngine';
 import { useAudioStore } from '@/stores/useAudioStore';
 import { DB303Synth as JC303Synth } from './db303/DB303Synth';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
-import { holdToneParameter } from './tone/SynthParameterUpdates';
+import { holdToneParameter, releaseToneParameters } from './tone/SynthParameterUpdates';
 import { getManualOverrideManager } from './ManualOverrideManager';
 import { getChannelFilterManager } from './ChannelFilterManager';
 import { isDevilboxSynth } from '@typedefs/synth';
@@ -89,6 +89,8 @@ export class AutomationPlayer {
   private held = new Map<string, HeldTarget>();
   /** Keys of `held` the current row still drives. */
   private heldThisRow = new Set<string>();
+  /** Tone.js instances a lane holds away from their stored config, with their instrument id. */
+  private heldInstances = new Map<object, number>();
 
   /**
    * Set automation curve data
@@ -354,7 +356,10 @@ export class AutomationPlayer {
     try {
       // Tone.js synths: their own set() takes an options object and ignores a name and a value.
       const config = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
-      if (config && holdToneParameter(instrument, config, parameter, value)) return;
+      if (config && holdToneParameter(instrument, config, parameter, value)) {
+        this.heldInstances.set(instrument, instrumentId);
+        return;
+      }
 
       // Any instrument with a set() method — delegate directly
       if (isDevilboxSynth(instrument) && instrument.set) {
@@ -650,6 +655,13 @@ export class AutomationPlayer {
   /** Playback stopped or jumped: every knob, fader and wheel gets back what its lanes moved. */
   public releaseLanes(): void {
     for (const [key, target] of [...this.held]) this.letGo(key, target);
+    for (const [instance, id] of this.heldInstances) {
+      const config = useInstrumentStore.getState().instruments.find((i) => i.id === id);
+      try {
+        if (config) releaseToneParameters(instance, config);
+      } catch { /* the instance was replaced and disposed while it played */ }
+    }
+    this.heldInstances.clear();
   }
 
   /**

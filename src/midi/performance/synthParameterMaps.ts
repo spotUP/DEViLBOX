@@ -27,6 +27,7 @@ import {
   KLYSTRACK_NKS_PARAMETERS,
 } from './remainingParameterMaps';
 import { STANDALONE_PAGES } from './standalonePages';
+import { WOBBLE_SYNC_STEPS } from '@/lib/automation/laneSteps';
 
 // ============================================================================
 // TB-303 (Acid Bass)
@@ -426,14 +427,42 @@ export const PWMSYNTH_NKS_PARAMETERS: NKSParameter[] = [
 // WOBBLE BASS
 // ============================================================================
 export const WOBBLEBASS_NKS_PARAMETERS: NKSParameter[] = [
-  { id: 'wobblebass.lfo.rate', name: 'Wobble Rate', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0.1, max: 20, defaultValue: 4, unit: 'Hz', formatString: '%.1f', page: 0, index: 0, isAutomatable: true },
+  { id: 'wobblebass.lfo.rate', name: 'Wobble Rate', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0.1, max: 30, defaultValue: 4, unit: 'Hz', formatString: '%.1f', page: 0, index: 0, isAutomatable: true },
   { id: 'wobblebass.lfo.depth', name: 'Wobble Depth', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, unit: '%', formatString: '%.0f%%', page: 0, index: 1, isAutomatable: true },
-  { id: 'wobblebass.filter.cutoff', name: 'Cutoff', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 20, max: 5000, defaultValue: 800, unit: 'Hz', formatString: '%.0f', page: 0, index: 2, isAutomatable: true },
+  { id: 'wobblebass.filter.cutoff', name: 'Cutoff', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 20, max: 20000, log: true, defaultValue: 800, unit: 'Hz', formatString: '%.0f', page: 0, index: 2, isAutomatable: true },
   { id: 'wobblebass.filter.resonance', name: 'Resonance', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.6, unit: '%', formatString: '%.0f%%', page: 0, index: 3, isAutomatable: true },
   { id: 'wobblebass.distortion', name: 'Distortion', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, unit: '%', formatString: '%.0f%%', page: 0, index: 4, isAutomatable: true },
-  { id: 'wobblebass.envelope.attack', name: 'Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.01, unit: 's', formatString: '%.2f', page: 0, index: 5, isAutomatable: true },
-  { id: 'wobblebass.envelope.release', name: 'Release', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 2, defaultValue: 0.3, unit: 's', formatString: '%.2f', page: 0, index: 6, isAutomatable: true },
+  { id: 'wobblebass.envelope.attack', name: 'Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 2, defaultValue: 0.01, unit: 's', formatString: '%.2f', page: 0, index: 5, isAutomatable: true },
+  { id: 'wobblebass.envelope.release', name: 'Release', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 5, defaultValue: 0.3, unit: 's', formatString: '%.2f', page: 0, index: 6, isAutomatable: true },
   { id: 'wobblebass.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, unit: '%', formatString: '%.0f%%', page: 0, index: 7, isAutomatable: true },
+  // Pages 1-4: every other knob of the editor. Page 1 is the second performance page.
+  { id: 'wobblebass.lfo.sync', name: 'Wobble Sync', section: NKSSection.LFO, type: NKSParameterType.SELECTOR, min: 0, max: WOBBLE_SYNC_STEPS.length - 1, defaultValue: WOBBLE_SYNC_STEPS.indexOf('1/4'), valueStrings: [...WOBBLE_SYNC_STEPS], page: 1, index: 0, isAutomatable: true },
+  { id: 'wobblebass.formant.morph', name: 'Vowel Morph', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, unit: '%', formatString: '%.0f%%', page: 1, index: 1, isAutomatable: true },
+  { id: 'wobblebass.fm.amount', name: 'FM Amount', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, unit: '%', formatString: '%.0f%%', page: 1, index: 2, isAutomatable: true },
+  { id: 'wobblebass.filter.drive', name: 'Filter Drive', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.2, unit: '%', formatString: '%.0f%%', page: 1, index: 3, isAutomatable: true },
+  { id: 'wobblebass.filterEnvelope.amount', name: 'Filter Env', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: -1, max: 1, defaultValue: 0.6, unit: '%', formatString: '%.0f%%', page: 1, index: 4, isAutomatable: true },
+  { id: 'wobblebass.sub.level', name: 'Sub Level', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.6, unit: '%', formatString: '%.0f%%', page: 1, index: 5, isAutomatable: true },
+  { id: 'wobblebass.unison.detune', name: 'Unison Detune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 100, defaultValue: 15, unit: 'ct', formatString: '%.0f', page: 1, index: 6, isAutomatable: true },
+  { id: 'wobblebass.unison.stereoSpread', name: 'Unison Width', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 1, index: 7, isAutomatable: true },
+  { id: 'wobblebass.lfo.pitch', name: 'Wobble Pitch', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 100, defaultValue: 0, unit: 'ct', formatString: '%.0f', page: 2, index: 0, isAutomatable: true },
+  { id: 'wobblebass.lfo.fm', name: 'Wobble FM', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, unit: '%', formatString: '%.0f%%', page: 2, index: 1, isAutomatable: true },
+  { id: 'wobblebass.lfo.phase', name: 'Wobble Phase', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 360, defaultValue: 0, unit: 'deg', formatString: '%.0f', page: 2, index: 2, isAutomatable: true },
+  { id: 'wobblebass.formant.lfo', name: 'Vowel Wobble', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, unit: '%', formatString: '%.0f%%', page: 2, index: 3, isAutomatable: true },
+  { id: 'wobblebass.fm.ratio', name: 'FM Ratio', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0.5, max: 16, defaultValue: 2, formatString: '%.1f', page: 2, index: 4, isAutomatable: true },
+  { id: 'wobblebass.fm.envelope', name: 'FM Envelope', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 2, index: 5, isAutomatable: true },
+  { id: 'wobblebass.distortion.tone', name: 'Distortion Tone', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 2, index: 6, isAutomatable: true },
+  { id: 'wobblebass.filter.keyTracking', name: 'Key Tracking', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 2, index: 7, isAutomatable: true },
+  { id: 'wobblebass.filterEnvelope.attack', name: 'Filter Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 2, defaultValue: 0.005, unit: 's', formatString: '%.2f', page: 3, index: 0, isAutomatable: true },
+  { id: 'wobblebass.filterEnvelope.decay', name: 'Filter Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 2, defaultValue: 0.5, unit: 's', formatString: '%.2f', page: 3, index: 1, isAutomatable: true },
+  { id: 'wobblebass.filterEnvelope.sustain', name: 'Filter Sustain', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.2, unit: '%', formatString: '%.0f%%', page: 3, index: 2, isAutomatable: true },
+  { id: 'wobblebass.filterEnvelope.release', name: 'Filter Release', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 2, defaultValue: 0.2, unit: 's', formatString: '%.2f', page: 3, index: 3, isAutomatable: true },
+  { id: 'wobblebass.envelope.decay', name: 'Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 2, defaultValue: 0.5, unit: 's', formatString: '%.2f', page: 3, index: 4, isAutomatable: true },
+  { id: 'wobblebass.envelope.sustain', name: 'Sustain', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 3, index: 5, isAutomatable: true },
+  { id: 'wobblebass.osc1.level', name: 'Oscillator 1 Level', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1, unit: '%', formatString: '%.0f%%', page: 3, index: 6, isAutomatable: true },
+  { id: 'wobblebass.osc1.detune', name: 'Oscillator 1 Detune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: -100, max: 100, defaultValue: 0, unit: 'ct', formatString: '%.0f', page: 3, index: 7, isAutomatable: true },
+  { id: 'wobblebass.osc2.level', name: 'Oscillator 2 Level', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, unit: '%', formatString: '%.0f%%', page: 4, index: 0, isAutomatable: true },
+  { id: 'wobblebass.osc2.detune', name: 'Oscillator 2 Detune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: -100, max: 100, defaultValue: 7, unit: 'ct', formatString: '%.0f', page: 4, index: 1, isAutomatable: true },
+  { id: 'wobblebass.unison.voices', name: 'Unison Voices', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 1, max: 16, defaultValue: 4, page: 4, index: 2, isAutomatable: true },
 ];
 
 // ============================================================================
@@ -2158,7 +2187,7 @@ export function formatNKSValue(param: NKSParameter, value: number): string {
 
     case NKSParameterType.FLOAT:
     default: {
-      const scaledValue = value * (param.max - param.min) + param.min;
+      const scaledValue = param.log ? param.min * (param.max / param.min) ** value : value * (param.max - param.min) + param.min;
       const formatted = param.formatString
         ? param.formatString.replace('%.0f', String(Math.round(scaledValue)))
                           .replace('%.1f', scaledValue.toFixed(1))

@@ -2,7 +2,7 @@
  * A lane, a MIDI knob and the drum pad stick on a Tone.js synth changed nothing: they called Tone's `set(name, value)`,
  * which takes an options object and ignores a name.
  */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { installRealWebAudio } from '@/test/audio/realWebAudio';
 import type { InstrumentConfig } from '@typedefs/instrument';
 
@@ -22,6 +22,9 @@ beforeAll(async () => {
   maps = await import('@/midi/performance/synthParameterMaps');
   pads = await import('@/midi/drumpadXYMap');
 }, 120000);
+
+// The engine loads stores and presets by itself; the file must not end while they are on their way.
+afterAll(() => vi.dynamicImportSettled(), 120000);
 
 const config = (id: number, synthType: string, extra: Partial<InstrumentConfig> = {}): InstrumentConfig => ({
   id, name: synthType, type: 'synth', synthType, effects: [], volume: -12, pan: 0,
