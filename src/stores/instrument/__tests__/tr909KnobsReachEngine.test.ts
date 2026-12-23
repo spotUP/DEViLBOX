@@ -57,10 +57,15 @@ describe('909 knobs from the instrument editor reach the running engine', () => 
     expect(triggers.at(-1)?.params.tune).toBe(10);
   });
 
-  it('DrumMachine 909: a knob (updateInstrumentRealtime) rebuilds the kit from the new config', () => {
-    useInstrumentStore.getState().updateInstrumentRealtime(2, { drumMachine: { drumType: 'kick', machineType: '909', kick: {
-      pitch: 60, pitchDecay: 50, tone: 50, toneDecay: 20, decay: 300, drive: 50, envAmount: 2.5, envDuration: 50, filterFreq: 3000 } } });
+  it('DrumMachine 909: a knob (updateInstrumentRealtime) reaches the running kick, another drum rebuilds it', () => {
+    const applyConfig = vi.fn();
+    live.set(2, { triggerAttack: vi.fn(), applyConfig });
+    const drumMachine = { drumType: 'kick' as const, machineType: '909' as const, kick: {
+      pitch: 60, pitchDecay: 50, tone: 50, toneDecay: 20, decay: 300, drive: 50, envAmount: 2.5, envDuration: 50, filterFreq: 3000 } };
+    useInstrumentStore.getState().updateInstrumentRealtime(2, { drumMachine });
+    expect(applyConfig).toHaveBeenCalledWith(expect.objectContaining({ kick: expect.objectContaining({ pitch: 60 }) }));
+    expect(invalidated).not.toContain(2);
+    useInstrumentStore.getState().updateInstrumentRealtime(2, { drumMachine: { ...drumMachine, drumType: 'snare' } });
     expect(invalidated).toContain(2);
-    expect(useInstrumentStore.getState().instruments.find((i) => i.id === 2)?.drumMachine?.kick?.pitch).toBe(60);
   });
 });

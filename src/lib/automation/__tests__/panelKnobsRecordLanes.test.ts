@@ -99,13 +99,15 @@ it('every knob a running engine follows records a lane, and the rest have a stat
   expect({ knobs: knobs.length, laned: knobs.length - silent.length, reasons }).toMatchInlineSnapshot(`
     {
       "knobs": 1510,
-      "laned": 1235,
+      "laned": 1272,
       "reasons": {
+        "a note takes it from the stored sound when it starts": 3,
         "no engine reads the instrument pan while it plays": 103,
+        "no part of the synth uses it": 40,
         "one shared player renders the whole song": 30,
         "the Furnace update does not read this block": 28,
-        "the synth has no live update for its panel": 84,
-        "the synth reads it only when it is built": 30,
+        "the synth reads it only when it is built": 1,
+        "the synth shows another panel, which does not use this knob": 33,
       },
     }
   `);
@@ -157,6 +159,8 @@ it('a Tone.js knob lane changes what the voice is told', () => {
 describe('refused knobs', () => {
   it('have no live update in the store either', () => {
     const wrong = knobs.filter((knob) => {
+      // One update carries the whole block of these two, dead knobs included.
+      if (knob.type === 'Wavetable' || knob.type === 'DrumMachine') return false;
       if (isToneParameterSynth(knob.type) || knob.path === 'pan' || !knobLaneRefusal(knob.type, knob.path)) return false;
       const before = instrumentOf(knob);
       const after = turned(before, knob, 0.6);

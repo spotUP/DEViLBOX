@@ -40,7 +40,7 @@ import {
   DEFAULT_REBIRTH909,
   DEFAULT_BUZZMACHINE,
 } from '@typedefs/instrument';
-import type { SynthType, GTUltraConfig } from '@typedefs/instrument';
+import type { SynthType, GranularConfig, GTUltraConfig } from '@typedefs/instrument';
 import type { FurnaceModuleSample, Pattern } from '@/types/tracker';
 import { furnaceVoicePcm } from '@engine/furnace-dispatch/userSampleWav';
 import { furnaceSliceMemoryRefusal } from './instrument/furnaceSliceMemory';
@@ -505,6 +505,16 @@ const DUB_DERIVED_CONFIG_KEYS: Partial<Record<InstrumentConfig['synthType'], 'os
   OscBass: 'oscBass', CrushBass: 'crushBass', SonarPing: 'sonarPing', RadioRiser: 'radioRiser', SubSwell: 'subSwell',
 };
 
+/** The drums whose running voice takes every panel knob; the others start again. */
+const LIVE_DRUMS: ReadonlySet<string> = new Set(['kick', 'snare', 'hihat', 'clap']);
+/** What a running grain player follows; any other granular change starts it again. */
+const LIVE_GRANULAR: ReadonlySet<string> = new Set(['grainSize', 'grainOverlap', 'detune']);
+
+const onlyGrainsChanged = (now: GranularConfig, before: GranularConfig | undefined): boolean =>
+  (Object.keys(now) as Array<keyof GranularConfig>).every(
+    (key) => LIVE_GRANULAR.has(key) || JSON.stringify(now[key]) === JSON.stringify(before?.[key]),
+  );
+
 /**
  * The per-synth live engine update, shared by updateInstrument, updateInstrumentRealtime and knob lanes so the
  * chains cannot drift apart (TR-909 and DrumMachine knobs were dead because only one chain had a branch).
@@ -522,6 +532,22 @@ export function routeEngineUpdate(
     return 'done'; // Handled
   }
   
+  if (inst.synthType === 'DrumMachine' && inst.drumMachine && updates.drumMachine && LIVE_DRUMS.has(inst.drumMachine.drumType)
+    && inst.drumMachine.drumType === prev?.drumMachine?.drumType && inst.drumMachine.machineType === prev.drumMachine.machineType) {
+    engine.updateComplexSynthParameters(id, inst.drumMachine);
+    return 'done';
+  }
+
+  if (inst.synthType === 'Wavetable' && inst.wavetable && updates.wavetable) {
+    engine.updateComplexSynthParameters(id, inst.wavetable);
+    return 'done';
+  }
+
+  if (inst.synthType === 'GranularSynth' && inst.granular && updates.granular && onlyGrainsChanged(inst.granular, prev?.granular)) {
+    engine.updateComplexSynthParameters(id, inst.granular);
+    return 'done';
+  }
+
   if (inst.synthType === 'DubSiren' && inst.dubSiren && updates.dubSiren) {
     engine.updateDubSirenParameters(id, inst.dubSiren);
     return 'done'; // Handled

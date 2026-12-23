@@ -5,7 +5,7 @@
  */
 
 import * as Tone from 'tone';
-import type { InstrumentConfig } from '@typedefs/instrument';
+import type { FormantSynthConfig, InstrumentConfig } from '@typedefs/instrument';
 import type { DevilboxSynth } from '@typedefs/synth';
 import { WOBBLE_SYNC_CYCLES } from '@/lib/automation/laneSteps';
 import {
@@ -215,7 +215,7 @@ export function createWavetable(config: InstrumentConfig): WavetableSynth {
 
 export function createFormantSynth(config: InstrumentConfig): Tone.ToneAudioNode {
   const fmtConfig = config.formantSynth || DEFAULT_FORMANT_SYNTH;
-  let formants = VOWEL_FORMANTS[fmtConfig.vowel] || VOWEL_FORMANTS['A'];
+  let formants = morphedVowel(fmtConfig);
 
   let envelope = {
     attack: (fmtConfig.envelope?.attack || 10) / 1000,
@@ -298,7 +298,7 @@ export function createFormantSynth(config: InstrumentConfig): Tone.ToneAudioNode
     applyConfig: (newConfig: Record<string, unknown>) => {
       const fc = newConfig || DEFAULT_FORMANT_SYNTH;
       const env = fc.envelope as Record<string, number>;
-      formants = VOWEL_FORMANTS[fc.vowel as keyof typeof VOWEL_FORMANTS];
+      formants = morphedVowel(fc as Partial<FormantSynthConfig>);
       envelope = {
         attack: env.attack / 1000,
         decay: env.decay / 1000,
@@ -373,7 +373,19 @@ const WOBBLE_VOWELS = Object.keys(VOWEL_FORMANTS) as Array<keyof typeof VOWEL_FO
 export function wobbleFormants({ vowel, morph }: WobbleBassConfig['formant']): number[] {
   const from = VOWEL_FORMANTS[vowel];
   const to = VOWEL_FORMANTS[WOBBLE_VOWELS[(WOBBLE_VOWELS.indexOf(vowel) + 1) % WOBBLE_VOWELS.length]];
-  return (['f1', 'f2', 'f3'] as const).map((f) => from[f] * (to[f] / from[f]) ** (morph / 100));
+  return formantsBetween(from, to, morph);
+}
+
+type Formants = Record<'f1' | 'f2' | 'f3', number>;
+
+const formantsBetween = (from: Formants, to: Formants, percent: number): number[] =>
+  (['f1', 'f2', 'f3'] as const).map((f) => from[f] * (to[f] / from[f]) ** (percent / 100));
+
+/** The vowel of a FormantSynth, moved toward its morph target by the morph amount. */
+function morphedVowel({ vowel, vowelMorph }: Partial<FormantSynthConfig>): Formants {
+  const from = VOWEL_FORMANTS[vowel ?? 'A'] ?? VOWEL_FORMANTS.A;
+  const [f1, f2, f3] = formantsBetween(from, (vowelMorph && VOWEL_FORMANTS[vowelMorph.target]) ?? from, vowelMorph?.amount ?? 0);
+  return { f1, f2, f3 };
 }
 
 /** `edit` over `base`, section by section, so an old or partial config keeps the values it does not name. */

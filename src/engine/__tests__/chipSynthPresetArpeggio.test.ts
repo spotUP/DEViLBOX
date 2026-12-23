@@ -48,7 +48,7 @@ vi.mock('tone', () => {
     dispose() {}
   }
   return {
-    Clock, Gain, PolySynth, BitCrusher,
+    Clock, Gain, PolySynth, BitCrusher, Vibrato: Gain,
     Synth: class {},
     Filter: class {}, // base class of the SuperSaw filter in the same factory file
     NoiseSynth: class {},

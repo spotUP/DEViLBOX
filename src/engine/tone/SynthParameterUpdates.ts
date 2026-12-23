@@ -1,5 +1,5 @@
 import * as Tone from 'tone';
-import type { InstrumentConfig, EffectConfig, MAMEConfig } from '@typedefs/instrument';
+import type { InstrumentConfig, EffectConfig, GranularConfig, MAMEConfig } from '@typedefs/instrument';
 import { DB303Synth, DB303Synth as JC303Synth } from '../db303';
 import { MAMESynth } from '../MAMESynth';
 import { VFXSynth } from '../vfx/VFXSynth';
@@ -575,6 +575,10 @@ export function updateComplexSynthParameters(ctx: SynthUpdateContext, instrument
     if (ctx.instrumentIdFromKey(key) === instrumentId) {
       if (instrument && typeof (instrument as unknown as { applyConfig?: unknown }).applyConfig === 'function') {
         (instrument as unknown as { applyConfig: (config: unknown) => void }).applyConfig(withModulationInBlock(instrument, config));
+      } else if (instrument && 'grainSize' in instrument) {
+        // A GranularSynth is a bare Tone.GrainPlayer, which reads these three for every grain.
+        const { grainSize, grainOverlap, detune } = config as Partial<GranularConfig>;
+        Object.assign(instrument, { grainSize: (grainSize || 100) / 1000, overlap: (grainOverlap ?? 50) / 100, detune: detune || 0 });
       }
     }
   });

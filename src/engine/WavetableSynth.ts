@@ -39,6 +39,7 @@ export class WavetableSynth implements DevilboxSynth, VoiceReadable {
 
   // The voice triggered last: the live curve markers read its gain (envelope level) and the filter cutoff
   private lastVoice: WavetableVoice | null = null;
+  private disposed = false;
 
   constructor(config: WavetableConfig) {
     this.config = config;
@@ -88,6 +89,27 @@ export class WavetableSynth implements DevilboxSynth, VoiceReadable {
     return Math.max(0, Math.min(1, this.baseMorphPosition));
   }
 
+  /** Where the filter envelope peaks. */
+  private filterPeak(): number {
+    const { cutoff, envelopeAmount } = this.config.filter;
+    return Math.min(20000, cutoff + (envelopeAmount / 100) * (20000 - cutoff));
+  }
+
+  /** Where the filter stays while a note is held. */
+  private filterRest(): number {
+    const { cutoff } = this.config.filter;
+    return cutoff + (this.filterPeak() - cutoff) * (this.config.filterEnvelope.sustain / 100);
+  }
+
+  /** A stopped oscillator never starts again, so a released voice is replaced by a new one once it has rung out. */
+  private recycle(voice: WavetableVoice, releasedAt: number): void {
+    const wait = Math.max(0, releasedAt - audioNow()) * 1000 + voice.envelopeTimes().release * 1000 + 150;
+    setTimeout(() => {
+      voice.dispose();
+      if (!this.disposed) this.voicePool.push(this.createVoice());
+    }, wait);
+  }
+
   /**
    * Trigger attack for a note
    */
@@ -122,13 +144,10 @@ export class WavetableSynth implements DevilboxSynth, VoiceReadable {
       // Filter envelope modulation (manual scheduling)
       if (this.config.filter.envelopeAmount !== 0) {
         const baseFreq = this.config.filter.cutoff;
-        const envAmount = this.config.filter.envelopeAmount / 100;
-        const maxFreq = Math.min(20000, baseFreq + envAmount * (20000 - baseFreq));
+        const maxFreq = this.filterPeak();
         const filterAttack = this.config.filterEnvelope.attack / 1000;
         const filterDecay = this.config.filterEnvelope.decay / 1000;
-        const filterSustain = this.config.filterEnvelope.sustain / 100;
-
-        const sustainFreq = baseFreq + (maxFreq - baseFreq) * filterSustain;
+        const sustainFreq = this.filterRest();
 
         this.filter.frequency.cancelScheduledValues(now);
         this.filter.frequency.setValueAtTime(baseFreq, now);
@@ -162,10 +181,7 @@ export class WavetableSynth implements DevilboxSynth, VoiceReadable {
       voice.triggerRelease(now);
       this.voices.delete(midiNote);
 
-      // Return voice to pool after release
-      setTimeout(() => {
-        this.voicePool.push(voice);
-      }, (this.config.envelope.release + 100));
+      this.recycle(voice, now);
     }
   }
 
@@ -176,9 +192,7 @@ export class WavetableSynth implements DevilboxSynth, VoiceReadable {
     const now = audioNow();
     for (const [midiNote, voice] of this.voices.entries()) {
       voice.triggerRelease(now);
-      setTimeout(() => {
-        this.voicePool.push(voice);
-      }, (this.config.envelope.release + 100));
+      this.recycle(voice, now);
       this.voices.delete(midiNote);
     }
   }
@@ -282,10 +296,40 @@ export class WavetableSynth implements DevilboxSynth, VoiceReadable {
     }
   }
 
+  /** The whole sound while it plays: held notes follow tone and filter, envelopes and unison voices count from the next note. */
+  applyConfig(next: Partial<WavetableConfig>): void {
+    const was = this.config;
+    const unison = { ...was.unison, ...next.unison };
+    this.config = {
+      ...was, ...next,
+      unison: { ...unison, voices: Math.max(1, Math.round(unison.voices)) },
+      envelope: { ...was.envelope, ...next.envelope },
+      filter: { ...was.filter, ...next.filter },
+      filterEnvelope: { ...was.filterEnvelope, ...next.filterEnvelope },
+    };
+    const { filter } = this.config;
+    if (filter.type !== was.filter.type) this.filter.type = filter.type as BiquadFilterType;
+    if (filter.resonance !== was.filter.resonance) this.filter.Q.value = filter.resonance / 10;
+    if (filter.cutoff !== was.filter.cutoff || filter.envelopeAmount !== was.filter.envelopeAmount
+      || this.config.filterEnvelope.sustain !== was.filterEnvelope.sustain) {
+      const now = this.audioContext.currentTime;
+      this.filter.frequency.cancelScheduledValues(now);
+      this.filter.frequency.setValueAtTime(this.filterRest(), now);
+    }
+    if (this.config.unison.voices !== was.unison.voices) {
+      this.voicePool = this.voicePool.map((voice) => { voice.dispose(); return this.createVoice(); });
+    }
+    [...this.voices.values(), ...this.voicePool].forEach((voice) => voice.applyConfig(this.config));
+    if (this.config.morphPosition !== was.morphPosition || this.config.wavetableId !== was.wavetableId) {
+      this.setMorphPosition(this.config.morphPosition / 100);
+    }
+  }
+
   /**
    * Clean up
    */
   dispose(): void {
+    this.disposed = true;
     this.voices.forEach((voice) => voice.dispose());
     this.voicePool.forEach((voice) => voice.dispose());
 
@@ -306,42 +350,21 @@ class WavetableVoice {
   private audioContext: AudioContext;
 
   // ADSR envelope parameters (in seconds)
-  private attackTime: number;
-  private decayTime: number;
-  private sustainLevel: number;
-  private releaseTime: number;
+  private attackTime = 0;
+  private decayTime = 0;
+  private sustainLevel = 0;
+  private releaseTime = 0;
 
   constructor(config: WavetableConfig, output: AudioNode, audioContext: AudioContext) {
     this.config = config;
     this.audioContext = audioContext;
 
-    // Store ADSR values (config is in ms / percent)
-    this.attackTime = config.envelope.attack / 1000;
-    this.decayTime = config.envelope.decay / 1000;
-    this.sustainLevel = config.envelope.sustain / 100;
-    this.releaseTime = config.envelope.release / 1000;
-
     // Create unison voices
     const numVoices = config.unison.voices;
-    const detuneSpread = config.unison.detune;
-    const panSpread = config.unison.stereoSpread / 100;
 
     for (let i = 0; i < numVoices; i++) {
-      // Calculate detune for this voice
-      let detune = 0;
-      if (numVoices > 1) {
-        detune = ((i / (numVoices - 1)) * 2 - 1) * detuneSpread;
-      }
-
-      // Calculate pan for this voice
-      let pan = 0;
-      if (numVoices > 1) {
-        pan = ((i / (numVoices - 1)) * 2 - 1) * panSpread;
-      }
-
       // Create oscillator
       const osc = audioContext.createOscillator();
-      osc.detune.value = detune;
 
       // Create gain (for envelope)
       const gain = audioContext.createGain();
@@ -349,7 +372,6 @@ class WavetableVoice {
 
       // Create panner
       const panner = audioContext.createStereoPanner();
-      panner.pan.value = pan;
 
       // Connect: osc -> gain -> panner -> output
       osc.connect(gain);
@@ -361,8 +383,25 @@ class WavetableVoice {
       this.panners.push(panner);
     }
 
+    this.applyConfig(config);
+
     // Initialize wavetable
     this.setMorphPosition(config.morphPosition / 100);
+  }
+
+  /** Envelope times (config is in ms / percent) and the spread of the unison oscillators this voice has. */
+  applyConfig(config: WavetableConfig): void {
+    this.config = config;
+    this.attackTime = config.envelope.attack / 1000;
+    this.decayTime = config.envelope.decay / 1000;
+    this.sustainLevel = config.envelope.sustain / 100;
+    this.releaseTime = config.envelope.release / 1000;
+    const last = this.oscillators.length - 1;
+    this.oscillators.forEach((osc, i) => {
+      const place = last > 0 ? (i / last) * 2 - 1 : 0;
+      osc.detune.value = place * config.unison.detune;
+      this.panners[i].pan.value = place * (config.unison.stereoSpread / 100);
+    });
   }
 
   /**

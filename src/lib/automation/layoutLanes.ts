@@ -26,18 +26,27 @@ export interface KnobLane {
 
 type LayoutOwner = Pick<InstrumentConfig, 'synthType' | 'xrns' | 'parameters'>;
 
-/** Every knob but the volume makes these start again, or reaches only their next build. */
-const VOLUME_ONLY: ReadonlySet<string> = new Set([
-  'Sampler', 'Player', 'GranularSynth', 'DrumKit', 'Wavetable', 'DrumMachine', 'Odin2', 'Surge', 'Vital',
-]);
+/** These show their own hardware panel, whose controls set the synth's parameters directly; nothing reads the layout's values. */
+const OTHER_PANEL: ReadonlySet<string> = new Set(['Odin2', 'Surge', 'Vital']);
 
-/** Knobs the live update of a Tone.js synth does not read (its applyConfig in the synth factories). */
-const NEXT_BUILD_ONLY: Readonly<Record<string, RegExp>> = {
-  PolySynth: /^polySynth\./,
-  ChipSynth: /^chipSynth\.(sampleRate|vibrato\.)/,
-  PWMSynth: /^pwmSynth\.(pulseWidth|oscillators|detune|filter\.envelopeAmount|filter\.keyTracking|filterEnvelope\.)/,
+/** Panel knobs whose value no sound code reads, neither live nor at a build. */
+const UNUSED: Readonly<Record<string, RegExp>> = {
+  // The voices play the instrument's own envelope, not the copy in this block.
+  PolySynth: /^polySynth\.(portamento|envelope\.)/,
+  ChipSynth: /^chipSynth\.(sampleRate|vibrato\.delay)/,
+  PWMSynth: /^pwmSynth\.(oscillators|detune|filter\.envelopeAmount|filter\.keyTracking|filterEnvelope\.)/,
   StringMachine: /^stringMachine\.sections\./,
-  FormantSynth: /^formantSynth\.(vowelMorph\.|formants\.|brightness)/,
+  FormantSynth: /^formantSynth\.(vowelMorph\.rate|formants\.|brightness)/,
+  Sampler: /^sample\.playbackRate/,
+  Player: /^sample\.playbackRate/,
+  GranularSynth: /^(filter\.|granular\.(?!(grainSize|grainOverlap|detune|playbackRate)$))/,
+  Wavetable: /^wavetable\.(morphModAmount|morphLFORate)/,
+  DrumMachine: /^drumMachine\.(kick|snare)\.tone$/,
+};
+
+/** Knobs each new note takes from the stored sound, which a lane leaves alone. */
+const NOTE_START_ONLY: Readonly<Record<string, RegExp>> = {
+  Sampler: /^sample\.detune/, Player: /^sample\.detune/, GranularSynth: /^granular\.playbackRate/,
 };
 
 /** Why the running synth cannot follow this knob, or null when it can. */
@@ -45,9 +54,11 @@ export function knobLaneRefusal(synthType: string, path: string): string | null 
   if (isWholeSongSynth(synthType)) return 'one shared player renders the whole song';
   if (path === 'pan') return 'no engine reads the instrument pan while it plays';
   if (path === 'volume') return null;
-  if (VOLUME_ONLY.has(synthType)) return 'the synth has no live update for its panel';
+  if (OTHER_PANEL.has(synthType)) return 'the synth shows another panel, which does not use this knob';
   if (synthType.startsWith('Furnace') && !path.startsWith('furnace.')) return 'the Furnace update does not read this block';
-  if (NEXT_BUILD_ONLY[synthType]?.test(path)) return 'the synth reads it only when it is built';
+  if (UNUSED[synthType]?.test(path)) return 'no part of the synth uses it';
+  if (NOTE_START_ONLY[synthType]?.test(path)) return 'a note takes it from the stored sound when it starts';
+  if (path === 'polySynth.voiceCount') return 'the synth reads it only when it is built';
   return null;
 }
 

@@ -4,7 +4,7 @@
  */
 
 import * as Tone from 'tone';
-import type { InstrumentConfig, OrganConfig, PitchEnvelopeConfig, SuperSawConfig } from '@typedefs/instrument';
+import type { ChipSynthConfig, InstrumentConfig, OrganConfig, PitchEnvelopeConfig, SuperSawConfig } from '@typedefs/instrument';
 import {
   DEFAULT_SUPERSAW,
   DEFAULT_POLYSYNTH,
@@ -686,21 +686,28 @@ function createHihat(config: InstrumentConfig, dmConfig: NonNullable<InstrumentC
   const hhDefaults808 = { tone: 40, decay: 80, metallic: 70 };   // 808: warmer, more metallic
   const hhDefaults909 = { tone: 50, decay: 100, metallic: 50 }; // 909: crisper
   const hhConfig = { ...(is808 ? hhDefaults808 : hhDefaults909), ...dmConfig.hihat };
+  const sound = ({ tone, decay, metallic }: typeof hhConfig) => ({
+    envelope: { attack: 0.001, decay: decay / 1000, release: is808 ? 0.02 : 0.01 },
+    modulationIndex: 32 + metallic / 3,
+    resonance: 4000 + tone * 40,
+  });
+  const frequencyOf = ({ tone }: typeof hhConfig): number => (is808 ? 180 + tone * 1.5 : 200 + tone * 2);
+  let live = hhConfig;
   // Hi-hat: metal synth approximation
-  return new SleepingSynth({
+  const hihat = new SleepingSynth({
     kind: 'mono',
-    options: {
-      envelope: { attack: 0.001, decay: hhConfig.decay / 1000, release: is808 ? 0.02 : 0.01 },
-      harmonicity: 5.1,
-      modulationIndex: 32 + hhConfig.metallic / 3,
-      resonance: 4000 + hhConfig.tone * 40,
-      octaves: 1.5,
-    },
+    options: { ...sound(hhConfig), harmonicity: 5.1, octaves: 1.5 },
     volume: getNormalizedVolume('DrumMachine', config.volume),
     build: (voice) => {
       const synth = new Tone.MetalSynth({ ...voice.options, volume: voice.volume.value } as Partial<Tone.MetalSynthOptions>);
-      synth.frequency.setValueAtTime(is808 ? 180 + hhConfig.tone * 1.5 : 200 + hhConfig.tone * 2, 0);
+      synth.frequency.setValueAtTime(frequencyOf(live), 0);
       return { synth };
+    },
+  });
+  return Object.assign(hihat, {
+    applyConfig: (newConfig: Record<string, unknown>) => {
+      live = { ...hhConfig, ...(newConfig.hihat as Partial<typeof hhConfig> | undefined) };
+      hihat.set({ ...sound(live), frequency: frequencyOf(live) });
     },
   }) as unknown as Tone.ToneAudioNode;
 }
@@ -763,38 +770,29 @@ function buildDrum(config: InstrumentConfig, edits: Record<string, unknown> | nu
         volume: getNormalizedVolume('DrumMachine', config.volume),
       });
 
-      // Add saturation via waveshaper if drive > 0
-      let output: Tone.ToneAudioNode = synth;
-      let saturation: Tone.Distortion | null = null;
-      let filter: Tone.Filter | null = null;
-
-      if (kickConfig.drive > 0) {
-        saturation = new Tone.Distortion({
-          distortion: (((edits?.kick as { drive?: number } | undefined)?.drive ?? kickConfig.drive) / 100) * 0.5, // Scale to reasonable range
-          oversample: '2x',
-          wet: 1,
-        });
-      }
+      // Saturation via waveshaper; at drive 0 the kick passes by it, so the drive knob can open it later
+      const saturationFor = (drive: number) => new Tone.Distortion({
+        distortion: (drive / 100) * 0.5, // Scale to reasonable range
+        oversample: '2x',
+        wet: drive > 0 ? 1 : 0,
+      });
+      let saturation = saturationFor((edits?.kick as { drive?: number } | undefined)?.drive ?? kickConfig.drive);
 
       // Add lowpass filter (909: 3000Hz)
-      filter = new Tone.Filter({
+      const filter = new Tone.Filter({
         type: 'lowpass',
         frequency: kickConfig.filterFreq,
         Q: 1,
         rolloff: -24,
       });
 
-      // Connect chain: synth -> saturation (if any) -> filter
-      if (saturation) {
-        synth.connect(saturation);
-        saturation.connect(filter);
-      } else {
-        synth.connect(filter);
-      }
-      output = filter;
+      // Connect chain: synth -> saturation -> filter
+      synth.connect(saturation);
+      saturation.connect(filter);
+      const output: Tone.ToneAudioNode = filter;
 
       // Use fixed 909 frequency (80Hz) regardless of note
-      const baseNote = Tone.Frequency(kickConfig.pitch, 'hz').toNote();
+      let baseNote = Tone.Frequency(kickConfig.pitch, 'hz').toNote();
 
       return {
         triggerAttackRelease: (_note: string, duration: number, time?: number, velocity?: number) => {
@@ -811,13 +809,14 @@ function buildDrum(config: InstrumentConfig, edits: Record<string, unknown> | nu
         disconnect: (dest?: Tone.InputNode) => output.disconnect(dest),
         dispose: () => {
           synth.dispose();
-          saturation?.dispose();
-          filter?.dispose();
+          saturation.dispose();
+          filter.dispose();
         },
         applyConfig: (newConfig: Record<string, unknown>, glide = 0.1) => {
           const dmc = newConfig || DEFAULT_DRUM_MACHINE;
-          const kc = dmc.kick as Record<string, number> | undefined;
-          if (!kc) return;
+          if (!dmc.kick) return;
+          const kc = { ...kickConfig, ...(dmc.kick as Partial<typeof kickConfig>) };
+          baseNote = Tone.Frequency(kc.pitch, 'hz').toNote();
 
           synth.set({
             pitchDecay: kc.envDuration / 1000,
@@ -826,12 +825,19 @@ function buildDrum(config: InstrumentConfig, edits: Record<string, unknown> | nu
               decay: kc.decay / 1000,
             }
           });
-          if (saturation) {
+          try {
             setDistortion(saturation, (kc.drive / 100) * 0.5);
+            saturation.wet.value = kc.drive > 0 ? 1 : 0;
+          } catch {
+            // This browser takes one curve per waveshaper: put a new one in its place
+            const spent = saturation;
+            saturation = saturationFor(kc.drive);
+            synth.connect(saturation);
+            saturation.connect(filter);
+            synth.disconnect(spent);
+            spent.dispose();
           }
-          if (filter) {
-            glideTo(filter.frequency, kc.filterFreq, glide);
-          }
+          glideTo(filter.frequency, kc.filterFreq, glide);
         },
         volume: synth.volume,
       } as unknown as Tone.ToneAudioNode;
@@ -905,7 +911,7 @@ function buildDrum(config: InstrumentConfig, edits: Record<string, unknown> | nu
       filter.connect(output);
 
       // Use fixed 909 frequency
-      const baseNote = Tone.Frequency(snareConfig.pitch, 'hz').toNote();
+      let baseNote = Tone.Frequency(snareConfig.pitch, 'hz').toNote();
 
       return {
         triggerAttackRelease: (_note: string, duration: number, time?: number, velocity?: number) => {
@@ -934,8 +940,9 @@ function buildDrum(config: InstrumentConfig, edits: Record<string, unknown> | nu
         },
         applyConfig: (newConfig: Record<string, unknown>) => {
           const dmc = newConfig || DEFAULT_DRUM_MACHINE;
-          const sc = dmc.snare as Record<string, number & string> | undefined;
-          if (!sc) return;
+          if (!dmc.snare) return;
+          const sc = { ...snareConfig, ...(dmc.snare as Partial<typeof snareConfig>) };
+          baseNote = Tone.Frequency(sc.pitch, 'hz').toNote();
 
           body.set({
             pitchDecay: sc.envDuration / 1000,
@@ -1027,6 +1034,7 @@ function buildDrum(config: InstrumentConfig, edits: Record<string, unknown> | nu
       // In hardware this is done with delay lines; we simulate with timed triggers
       const burstNoises: Tone.NoiseSynth[] = [];
       const numBursts = 4;
+      let { spread } = clapConfig;
       for (let i = 0; i < numBursts; i++) {
         const burstNoise = new Tone.NoiseSynth({
           noise: { type: 'white' },
@@ -1045,7 +1053,7 @@ function buildDrum(config: InstrumentConfig, edits: Record<string, unknown> | nu
       return {
         triggerAttackRelease: (_note: string, duration: number, time?: number, velocity?: number) => {
           const t = time ?? Tone.now();
-          const spreadMs = clapConfig.spread / 1000;
+          const spreadMs = spread / 1000;
           // Trigger the delayed bursts
           burstNoises.forEach((burst, i) => {
             const burstTime = t + (i * spreadMs);
@@ -1057,7 +1065,7 @@ function buildDrum(config: InstrumentConfig, edits: Record<string, unknown> | nu
         },
         triggerAttack: (_note: string, time?: number, velocity?: number) => {
           const t = time ?? Tone.now();
-          const spreadMs = clapConfig.spread / 1000;
+          const spreadMs = spread / 1000;
           burstNoises.forEach((burst, i) => {
             burst.triggerAttack(t + (i * spreadMs), (velocity ?? 1) * (1 - i * 0.15));
           });
@@ -1085,8 +1093,9 @@ function buildDrum(config: InstrumentConfig, edits: Record<string, unknown> | nu
         },
         applyConfig: (newConfig: Record<string, unknown>, glide = 0.1) => {
           const dmc = newConfig || DEFAULT_DRUM_MACHINE;
-          const cc = dmc.clap as Record<string, any> | undefined;
-          if (!cc) return;
+          if (!dmc.clap) return;
+          const cc = { ...clapConfig, ...(dmc.clap as Partial<typeof clapConfig>) };
+          spread = cc.spread;
 
           noise.set({
             envelope: {
@@ -1817,6 +1826,12 @@ function preloadCrusherWorklet(): void {
   new Tone.BitCrusher(4).dispose();
 }
 
+/** Depth 0 passes the tone by the vibrato, so a sound without vibrato is not delayed by it. */
+const chipVibrato = (vibrato?: Partial<ChipSynthConfig['vibrato']>) => {
+  const { speed, depth } = { ...DEFAULT_CHIP_SYNTH.vibrato, ...vibrato };
+  return { frequency: speed, depth: Math.min(1, depth / 100), wet: depth > 0 ? 1 : 0 };
+};
+
 export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
   const chipConfig = config.chipSynth || DEFAULT_CHIP_SYNTH;
   // Live arpeggio config: presets and the editor change it after build (applyConfig/updateArpeggio).
@@ -1899,7 +1914,8 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
       sustain: chipConfig.envelope.sustain / 100,
       release: chipConfig.envelope.release / 1000,
     },
-  }, () => ({ bitCrusher: new Tone.BitCrusher(Number(bitCrusher.options.bits)) }));
+  }, () => ({ vibrato: new Tone.Vibrato(vibrato.options), bitCrusher: new Tone.BitCrusher(Number(bitCrusher.options.bits)) }));
+  const vibrato = synth.holdNode('vibrato', chipVibrato(chipConfig.vibrato));
 
   // Add bit crusher for 8-bit character
   const bitCrusher = synth.holdNode('bitCrusher', { bits: chipConfig.bitDepth });
@@ -2006,6 +2022,7 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
         }
       });
       bitCrusher.param('bits').value = Number(csc.bitDepth);
+      vibrato.set(chipVibrato(csc.vibrato as Partial<ChipSynthConfig['vibrato']> | undefined));
       applyArpeggio(csc.arpeggio as typeof arpeggioConfig);
     },
     volume: synth.volume,
@@ -2019,14 +2036,16 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
   return registerVoiceSource(chipSynthWrapper as unknown as Tone.ToneAudioNode, synth);
 }
 
+/** The pulse of a width in percent. 50 is a plain square; the ends stay just short of silence. */
+const pulseOscillator = (percent = 50) => (percent === 50
+  ? { type: 'square' as const }
+  : { type: 'pulse' as const, width: Math.max(-0.98, Math.min(0.98, percent / 50 - 1)) });
+
 export function createPWMSynth(config: InstrumentConfig): Tone.ToneAudioNode {
   const pwmConfig = config.pwmSynth || DEFAULT_PWM_SYNTH;
 
-  // Use square wave (Tone.Synth doesn't support true pulse width control)
   const synth = sleepingPoly(config, {
-    oscillator: {
-      type: 'square',
-    },
+    oscillator: pulseOscillator(pwmConfig.pulseWidth),
     envelope: {
       attack: (pwmConfig.envelope?.attack || 10) / 1000,
       decay: (pwmConfig.envelope?.decay || 200) / 1000,
@@ -2072,6 +2091,7 @@ export function createPWMSynth(config: InstrumentConfig): Tone.ToneAudioNode {
       const env = pc.envelope as Record<string, number>;
       const flt = pc.filter as Record<string, number & string>;
       synth.set({
+        oscillator: pulseOscillator(pc.pulseWidth as number | undefined),
         envelope: {
           attack: env.attack / 1000,
           decay: env.decay / 1000,
