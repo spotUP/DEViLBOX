@@ -13,6 +13,35 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { notify } from '@stores/useNotificationStore';
 
+/** Attributes on <html> that theme stylesheets select on (`data-silver-look`: the Silver 303 themes). */
+const LOOK_ATTRIBUTES = ['data-theme', 'data-silver-look'];
+/** Hidden svg paint servers (knob gradients of a drawn theme): `url(#id)` only resolves inside its own document. */
+const PAINTS = 'svg[width="0"][height="0"]';
+
+/**
+ * Copy what the active theme paints with from the app document to a pop-out document: the token variables on <html>,
+ * the theme attributes (removed when the theme drops them) and the svg paint servers.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function mirrorLook(from: Document, to: Document): void {
+  to.documentElement.style.cssText = from.documentElement.style.cssText;
+  for (const name of LOOK_ATTRIBUTES) {
+    const value = from.documentElement.getAttribute(name);
+    if (value === null) to.documentElement.removeAttribute(name);
+    else to.documentElement.setAttribute(name, value);
+  }
+  const paints = from.body.querySelectorAll(PAINTS);
+  const clones = to.body.querySelectorAll('[data-cloned-paint]');
+  // shortcut: compares the count only, re-clone on content when a theme starts to change its gradients at run time
+  if (paints.length === clones.length) return;
+  clones.forEach((clone) => clone.remove());
+  paints.forEach((paint) => {
+    const clone = to.importNode(paint, true);
+    clone.setAttribute('data-cloned-paint', '');
+    to.body.appendChild(clone);
+  });
+}
+
 /** Registry of open popout windows by name, used to focus existing windows */
 const openPopouts = new Map<string, Window>();
 
@@ -119,6 +148,8 @@ export const PopOutWindow: React.FC<PopOutWindowProps> = ({
 
       // Clone all stylesheets from parent window
       const popupHead = popup.document.head;
+      // A theme rewrites its stylesheet in place (Silver day to night): the clone of each style follows its source.
+      const styleClones = new Map<Node, HTMLStyleElement>();
 
       // Clone <style> tags (Vite-injected Tailwind, CSS modules, etc.)
       document.head.querySelectorAll('style').forEach((style) => {
@@ -126,6 +157,7 @@ export const PopOutWindow: React.FC<PopOutWindowProps> = ({
         clone.textContent = style.textContent;
         clone.dataset.cloned = 'true';
         popupHead.appendChild(clone);
+        styleClones.set(style, clone);
       });
 
       // Clone <link rel="stylesheet"> tags
@@ -139,15 +171,8 @@ export const PopOutWindow: React.FC<PopOutWindowProps> = ({
 
       // Clone CSS custom properties (theme tokens) from <html> element
       // applyTheme() sets --color-* vars on document.documentElement.style
-      const parentStyle = document.documentElement.style.cssText;
-      if (parentStyle) {
-        popup.document.documentElement.style.cssText = parentStyle;
-      }
-      // Also clone data-theme attribute for theme-specific CSS selectors
-      const dataTheme = document.documentElement.getAttribute('data-theme');
-      if (dataTheme) {
-        popup.document.documentElement.setAttribute('data-theme', dataTheme);
-      }
+      // plus the theme attributes and svg paints the theme stylesheets point at
+      mirrorLook(document, popup.document);
 
       // Defer state updates to next frame to avoid synchronous setState in effect
       requestAnimationFrame(() => {
@@ -156,24 +181,36 @@ export const PopOutWindow: React.FC<PopOutWindowProps> = ({
       });
 
       // MutationObserver: mirror theme CSS variable changes on <html>
-      const themeObserver = new MutationObserver(() => {
+      const themeObserver = new MutationObserver((mutations) => {
         if (popup.closed) return;
-        popup.document.documentElement.style.cssText = document.documentElement.style.cssText;
-        const dt = document.documentElement.getAttribute('data-theme');
-        if (dt) popup.document.documentElement.setAttribute('data-theme', dt);
+        // A theme that starts while the pop-out is open mounts its paints in a new body child, filled a moment later.
+        for (const mutation of mutations) {
+          if (mutation.target !== document.body) continue;
+          for (const node of mutation.addedNodes) if (node instanceof HTMLElement) themeObserver.observe(node, { childList: true, subtree: true });
+        }
+        mirrorLook(document, popup.document);
       });
-      themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme'] });
+      themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['style', ...LOOK_ATTRIBUTES] });
+      themeObserver.observe(document.body, { childList: true });
 
       // MutationObserver: mirror Vite HMR style injections during dev
       const observer = new MutationObserver((mutations) => {
         if (popup.closed) return;
         for (const mutation of mutations) {
+          if (mutation.target !== document.head) {
+            // The text of a style changed in place.
+            const source = mutation.target instanceof HTMLStyleElement ? mutation.target : mutation.target.parentNode;
+            const clone = source && styleClones.get(source);
+            if (clone && source) clone.textContent = source.textContent;
+            continue;
+          }
           for (const node of mutation.addedNodes) {
             if (node instanceof HTMLStyleElement) {
               const clone = popup.document.createElement('style');
               clone.textContent = node.textContent;
               clone.dataset.cloned = 'true';
               popup.document.head.appendChild(clone);
+              styleClones.set(node, clone);
             }
             if (node instanceof HTMLLinkElement && node.rel === 'stylesheet') {
               const clone = popup.document.createElement('link');
@@ -201,7 +238,7 @@ export const PopOutWindow: React.FC<PopOutWindowProps> = ({
           }
         }
       });
-      observer.observe(document.head, { childList: true });
+      observer.observe(document.head, { childList: true, subtree: true, characterData: true });
 
       // Handle popup close
       closingRef.current = false;

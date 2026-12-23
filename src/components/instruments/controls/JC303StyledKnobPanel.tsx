@@ -18,6 +18,11 @@ import { useVisualizationAnimation } from '@/hooks/useVisualizationAnimation';
 import { CURRENT_VERSION } from '@generated/changelog';
 import { clearPlot, plotDisplay, plotInk, plotInkAlpha } from '@components/visualization/plotDisplay';
 import { byName } from '@lib/presets/presetGroups';
+import { useThemeStore } from '@stores/useThemeStore';
+import { SILVER_THEME_ID } from '@components/mobile-mock/mobileMockFlag';
+
+/** The tab words as printed on the Silver 303 panel (owner 2026-12-23: mixed case in the Silver themes only). */
+const SILVER_TAB_PRINT: Partial<Record<string, string>> = { osc: 'Osc', mojo: 'Mojo', devilfish: 'Devilfish' };
 
 interface JC303StyledKnobPanelProps {
   config: TB303Config;
@@ -460,6 +465,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
     ] : []),
   ];
 
+  const silverPrint = useThemeStore((s) => s.currentThemeId.startsWith(SILVER_THEME_ID));
   const totalHeight = JC303_PANEL_HEIGHT;
 
   const shadowClasses: Record<string, string> = {
@@ -528,7 +534,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                   : `bg-dark-bg/40 ${t.textClass} border-dark-borderLight/5 hover:border-dark-borderLight/10 hover:bg-dark-bg/60`
               )}
             >
-              {t.label}
+              {(silverPrint && SILVER_TAB_PRINT[t.id]) || t.label}
               {t.ledOn !== undefined && (
                 <span 
                   className={clsx(
