@@ -33,9 +33,8 @@ const OTHER_PANEL: ReadonlySet<string> = new Set(['Odin2', 'Surge', 'Vital']);
 const UNUSED: Readonly<Record<string, RegExp>> = {
   // The voices play the instrument's own envelope, not the copy in this block.
   PolySynth: /^polySynth\.(portamento|envelope\.)/,
-  ChipSynth: /^chipSynth\.(sampleRate|vibrato\.delay)/,
-  PWMSynth: /^pwmSynth\.(oscillators|detune|filter\.envelopeAmount|filter\.keyTracking|filterEnvelope\.)/,
-  StringMachine: /^stringMachine\.sections\./,
+  ChipSynth: /^chipSynth\.vibrato\.delay/,
+  PWMSynth: /^pwmSynth\.(filter\.envelopeAmount|filter\.keyTracking|filterEnvelope\.)/,
   FormantSynth: /^formantSynth\.(vowelMorph\.rate|formants\.|brightness)/,
   Sampler: /^sample\.playbackRate/,
   Player: /^sample\.playbackRate/,

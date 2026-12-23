@@ -172,6 +172,33 @@ describe('MDX 1943kaia.mdx', () => {
     expect((await load(orig)).initialSpeed).toBe(6);
   }, 60_000);
 
+  // Owner 2026-12-23: the grid follows the song's own step where every note then sits on a row; every other song keeps 12.
+  const step25 = [0xFF, 239, 0xFD, 1, 0x90, 17, 0x06, 0x92, 24, 0x94, 49, 0x95, 9, 0x59, 0xF1, 0, 0]; // starts at 0, 25, 50, 100
+  it('a song that steps 25 ticks has 25-tick rows, and its edits save at those rows', async () => {
+    const src = mdx(step25);
+    const song = await load(src, 'step25.mdx');
+    const [a, b, c, d] = [0x90, 0x92, 0x94, 0x95].map((n) => n - 0x80 + 4);
+    expect(grid(song)[0]).toEqual([a, b, c, 0, d, 0, 0, 0]); // 200 ticks
+    // The row lasts 25 ticks of the player's timer (1024 * (256 - tempo) / 4 MHz), within the rounding of the BPM.
+    const rowSeconds = song.initialSpeed * 2.5 / song.initialBPM;
+    expect(Math.abs(rowSeconds / (25 * 1024 * (256 - 239) / 4e6) - 1)).toBeLessThan(0.004);
+    expect(song.patterns[0].channels[0].rows[0].eff).toBe(song.initialBPM);
+    expect([...(await exportNativeSong(song))!.data]).toEqual([...src]);
+    cellAt(song, 0, 3).note = a;
+    cellAt(song, 0, 1).note = b + 1;
+    const want = grid(song);
+    const { r, back } = await reExport(song, 'step25.mdx');
+    expect(r.warnings).toEqual([]);
+    expect(grid(back)).toEqual(want);
+    // The new note starts at tick 75 (the one before it now lasts 25 ticks).
+    expect(trackA(new Uint8Array(r.data)).slice(0, 13)).toEqual([0xFF, 239, 0xFD, 1, 0x90, 17, 0x06, 0x93, 24, 0x94, 24, 0x90, 24]);
+  }, 60_000);
+
+  it('one note beside the 25-tick step keeps 12-tick rows', async () => {
+    const song = await load(mdx([...step25.slice(0, -3), 0x03, 0x90, 20, 0xF1, 0, 0]), 'beside.mdx');
+    expect([song.initialSpeed, song.patterns[0].channels[0].rows.length]).toEqual([6, Math.ceil(225 / 12)]);
+  }, 60_000);
+
   it('a note-off left behind by a deleted note is reported, not silently lost', async () => {
     const song = await load(orig);
     const g = grid(song)[0];

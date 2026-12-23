@@ -99,11 +99,11 @@ it('every knob a running engine follows records a lane, and the rest have a stat
   expect({ knobs: knobs.length, laned: knobs.length - silent.length, reasons }).toMatchInlineSnapshot(`
     {
       "knobs": 1510,
-      "laned": 1272,
+      "laned": 1279,
       "reasons": {
         "a note takes it from the stored sound when it starts": 3,
         "no engine reads the instrument pan while it plays": 103,
-        "no part of the synth uses it": 40,
+        "no part of the synth uses it": 33,
         "one shared player renders the whole song": 30,
         "the Furnace update does not read this block": 28,
         "the synth reads it only when it is built": 1,

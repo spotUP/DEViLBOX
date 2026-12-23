@@ -4,7 +4,7 @@
  */
 
 import * as Tone from 'tone';
-import type { ChipSynthConfig, InstrumentConfig, OrganConfig, PitchEnvelopeConfig, SuperSawConfig } from '@typedefs/instrument';
+import type { ChipSynthConfig, InstrumentConfig, OrganConfig, PitchEnvelopeConfig, PWMSynthConfig, StringMachineConfig, SuperSawConfig } from '@typedefs/instrument';
 import {
   DEFAULT_SUPERSAW,
   DEFAULT_POLYSYNTH,
@@ -19,6 +19,8 @@ import { getNormalizedVolume } from './volumeNormalization';
 import { registerVoiceSource } from '../tone/toneVoiceProbe';
 import { createSleepingGraph } from '../tone/sleepingGraph';
 import { HeldParam, SleepingSynth, inContext, type HeldNode } from '../tone/sleepingSynth';
+import { layeredVoiceClass, type VoiceLayer } from '../tone/layeredVoice';
+import { createSampleHold, loadSampleHold } from '../tone/sampleHold';
 import { createMetalSynthNode, createToneSynthNode, toneVoiceOptions, toneVoiceTypeOf } from '../tone/toneSynthKnobs';
 
 
@@ -261,7 +263,7 @@ export function createGranularSynth(config: InstrumentConfig): Tone.GrainPlayer 
   });
 }
 
-/** A Tone.Synth PolySynth that sounds through `chain` and is asleep while it sounds nothing. */
+/** A Tone.Synth PolySynth that sounds through `chain` and is asleep while it sounds nothing. With `layers` its voices have more oscillators. */
 function sleepingPoly(config: InstrumentConfig, options: Record<string, unknown>, chain: () => Record<string, Tone.ToneAudioNode>): SleepingSynth {
   return new SleepingSynth({
     kind: 'poly',
@@ -269,7 +271,7 @@ function sleepingPoly(config: InstrumentConfig, options: Record<string, unknown>
     // The level sits on `volume`, where a volume edit writes it: in the voices as well, an edit counted it twice.
     volume: getNormalizedVolume(config.synthType, config.volume),
     build: (voice) => {
-      const synth = new Tone.PolySynth(Tone.Synth, voice.options as never);
+      const synth = new Tone.PolySynth('layers' in options ? layeredVoiceClass() : Tone.Synth, voice.options as never);
       synth.volume.setValueAtTime(voice.volume.value, 0);
       return { synth, chain: chain() };
     },
@@ -1818,13 +1820,17 @@ function buildDrum(config: InstrumentConfig, edits: Record<string, unknown> | nu
 
 const crusherLoadedIn = new WeakSet<object>();
 
-/** Loads the crusher's worklet module, once per context, so that the first note does not wait for it. */
-function preloadCrusherWorklet(): void {
+/** Loads the worklet modules of the lo-fi stage, once per context, so that the first note does not wait for them. */
+function preloadLoFiWorklets(): void {
   const raw = Tone.getContext().rawContext;
   if (crusherLoadedIn.has(raw)) return;
   crusherLoadedIn.add(raw);
   new Tone.BitCrusher(4).dispose();
+  loadSampleHold(Tone.getContext()).catch(() => { /* reported by the first note's node */ });
 }
+
+/** The converter: read at the sample rate, then rounded to the bit depth. */
+const chipSampleRate = (rate: unknown) => ({ rate: Number(rate ?? DEFAULT_CHIP_SYNTH.sampleRate) });
 
 /** Depth 0 passes the tone by the vibrato, so a sound without vibrato is not delayed by it. */
 const chipVibrato = (vibrato?: Partial<ChipSynthConfig['vibrato']>) => {
@@ -1844,7 +1850,7 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
     oscillatorType = 'triangle';
   }
 
-  preloadCrusherWorklet();
+  preloadLoFiWorklets();
 
   if (chipConfig.channel === 'noise') {
     // Noise channel uses NoiseSynth
@@ -1862,12 +1868,13 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
       volume: getNormalizedVolume('ChipSynth', config.volume),
       build: (voice) => ({
         synth: new Tone.NoiseSynth({ ...voice.options, volume: voice.volume.value } as Partial<Tone.NoiseSynthOptions>),
-        chain: { bitCrusher: new Tone.BitCrusher(Number(bitCrusher.options.bits)) },
+        chain: { sampleHold: createSampleHold(Number(sampleHold.options.rate)), bitCrusher: new Tone.BitCrusher(Number(bitCrusher.options.bits)) },
       }),
     });
 
     // Add bit crusher for 8-bit sound
     const bitCrusher = noise.holdNode('bitCrusher', { bits: chipConfig.bitDepth });
+    const sampleHold = noise.holdNode('sampleHold', chipSampleRate(chipConfig.sampleRate));
 
     return registerVoiceSource({
       triggerAttackRelease: (_note: string, duration: number, time?: number, velocity?: number) => {
@@ -1898,6 +1905,7 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
           }
         });
         bitCrusher.param('bits').value = Number(csc.bitDepth);
+        sampleHold.set(chipSampleRate(csc.sampleRate));
       },
       volume: noise.volume,
     } as unknown as Tone.ToneAudioNode, noise);
@@ -1914,11 +1922,16 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
       sustain: chipConfig.envelope.sustain / 100,
       release: chipConfig.envelope.release / 1000,
     },
-  }, () => ({ vibrato: new Tone.Vibrato(vibrato.options), bitCrusher: new Tone.BitCrusher(Number(bitCrusher.options.bits)) }));
+  }, () => ({
+    vibrato: new Tone.Vibrato(vibrato.options),
+    sampleHold: createSampleHold(Number(sampleHold.options.rate)),
+    bitCrusher: new Tone.BitCrusher(Number(bitCrusher.options.bits)),
+  }));
   const vibrato = synth.holdNode('vibrato', chipVibrato(chipConfig.vibrato));
 
   // Add bit crusher for 8-bit character
   const bitCrusher = synth.holdNode('bitCrusher', { bits: chipConfig.bitDepth });
+  const sampleHold = synth.holdNode('sampleHold', chipSampleRate(chipConfig.sampleRate));
 
   // Create ArpeggioEngine only if arpeggio is ENABLED (not just configured)
   let arpeggioEngine: InstanceType<typeof ArpeggioEngine> | null = null;
@@ -2022,6 +2035,7 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
         }
       });
       bitCrusher.param('bits').value = Number(csc.bitDepth);
+      sampleHold.set(chipSampleRate(csc.sampleRate));
       vibrato.set(chipVibrato(csc.vibrato as Partial<ChipSynthConfig['vibrato']> | undefined));
       applyArpeggio(csc.arpeggio as typeof arpeggioConfig);
     },
@@ -2041,11 +2055,25 @@ const pulseOscillator = (percent = 50) => (percent === 50
   ? { type: 'square' as const }
   : { type: 'pulse' as const, width: Math.max(-0.98, Math.min(0.98, percent / 50 - 1)) });
 
+/**
+ * One to three pulses. The first stays on the note, the second and third go `detune` cents above and below it. The start
+ * phases lie 70 degrees apart, and the sum has the level of one pulse at any count.
+ */
+const pwmOscillators = (sound: Partial<PWMSynthConfig>): { oscillator: VoiceLayer['oscillator']; layers: VoiceLayer[] } => {
+  const count = Math.max(1, Math.min(3, Math.round(sound.oscillators ?? DEFAULT_PWM_SYNTH.oscillators)));
+  const detune = sound.detune ?? DEFAULT_PWM_SYNTH.detune;
+  const pulse = { ...pulseOscillator(sound.pulseWidth), volume: -10 * Math.log10(count) };
+  return {
+    oscillator: pulse,
+    layers: [detune, -detune].slice(0, count - 1).map((cents, i) => ({ cents, oscillator: { ...pulse, phase: 70 * (i + 1) } })),
+  };
+};
+
 export function createPWMSynth(config: InstrumentConfig): Tone.ToneAudioNode {
   const pwmConfig = config.pwmSynth || DEFAULT_PWM_SYNTH;
 
   const synth = sleepingPoly(config, {
-    oscillator: pulseOscillator(pwmConfig.pulseWidth),
+    ...pwmOscillators(pwmConfig),
     envelope: {
       attack: (pwmConfig.envelope?.attack || 10) / 1000,
       decay: (pwmConfig.envelope?.decay || 200) / 1000,
@@ -2091,7 +2119,7 @@ export function createPWMSynth(config: InstrumentConfig): Tone.ToneAudioNode {
       const env = pc.envelope as Record<string, number>;
       const flt = pc.filter as Record<string, number & string>;
       synth.set({
-        oscillator: pulseOscillator(pc.pulseWidth as number | undefined),
+        ...pwmOscillators(pc as Partial<PWMSynthConfig>),
         envelope: {
           attack: env.attack / 1000,
           decay: env.decay / 1000,
@@ -2114,6 +2142,24 @@ export function createPWMSynth(config: InstrumentConfig): Tone.ToneAudioNode {
 }
 
 /**
+ * The four sections, each a sawtooth at its own level: violin, viola and cello at the played pitch, slightly detuned
+ * and each duller than the one before, the bass an octave below. So a typed note keeps its pitch in every mix. The
+ * default mix has the level of the violin alone.
+ */
+const stringSections = (given?: Partial<StringMachineConfig['sections']>): { oscillator: VoiceLayer['oscillator']; layers: VoiceLayer[] } => {
+  const { violin, viola, cello, bass } = { ...DEFAULT_STRING_MACHINE.sections, ...given };
+  const section = (type: string, level: number) => ({ type, volume: Tone.gainToDb(level / 100) });
+  return {
+    oscillator: section('sawtooth', violin),
+    layers: [
+      { cents: 6, oscillator: section('sawtooth16', viola) },
+      { cents: -6, oscillator: section('sawtooth8', cello) },
+      { cents: -1200, oscillator: section('sawtooth', bass) },
+    ],
+  };
+};
+
+/**
  * StringMachine - Vintage ensemble strings (Solina-style)
  */
 export function createStringMachine(config: InstrumentConfig): Tone.ToneAudioNode {
@@ -2121,9 +2167,7 @@ export function createStringMachine(config: InstrumentConfig): Tone.ToneAudioNod
 
   // Create polyphonic sawtooth synth
   const synth = sleepingPoly(config, {
-    oscillator: {
-      type: 'sawtooth',
-    },
+    ...stringSections(strConfig.sections),
     envelope: {
       attack: (strConfig.attack || 100) / 1000,
       decay: 0.2,
@@ -2168,6 +2212,7 @@ export function createStringMachine(config: InstrumentConfig): Tone.ToneAudioNod
       const sc = newConfig || DEFAULT_STRING_MACHINE;
       const ens = sc.ensemble as Record<string, number>;
       synth.set({
+        ...stringSections(sc.sections as Partial<StringMachineConfig['sections']> | undefined),
         envelope: {
           attack: (sc.attack as number) / 1000,
           release: (sc.release as number) / 1000,

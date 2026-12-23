@@ -372,15 +372,15 @@ function opmVoiceToInstrument(voice: OPMVoice, id: number, name: string): Instru
 
 // ── MDX Tempo → BPM ──────────────────────────────────────────────────────────
 
-/** MDX tempo value to BPM. MDX uses OPM Timer-B: BPM = 256 / (256 - tempoVal) * 78.125 / 48 * 60 */
-function mdxTempoToBPM(tempoVal: number): number {
+/** MDX tempo value to BPM, at `ticksPerBeat` ticks to the beat. MDX uses OPM Timer-B. */
+function mdxTempoToBPM(tempoVal: number, ticksPerBeat: number): number {
   // Timer-B period = (256 - tempoVal) * 1024 / 4MHz = (256 - tempoVal) * 256µs
   // Tick rate = 4000000 / (1024 * (256 - tempoVal))
-  // At 48 ticks/beat: BPM = tickRate / 48 * 60
+  // BPM = tickRate / ticksPerBeat * 60
   const divisor = 256 - (tempoVal & 0xFF);
   if (divisor <= 0) return 120;
   const tickRate = 4000000 / (1024 * divisor);
-  return Math.round(tickRate / 48 * 60);
+  return Math.round(tickRate / ticksPerBeat * 60);
 }
 
 // ── Timeline → Rows ───────────────────────────────────────────────────────────
@@ -389,30 +389,47 @@ function mdxTempoToBPM(tempoVal: number): number {
 // had no cell to edit). 12 = 4 rows per 48-tick beat at tracker speed 6; speed = ticks per row / 2 keeps the row time.
 // shortcut: notes under 2 ticks apart still share a row (first one shown); upgrade to 1 tick per row with BPM x2 if seen.
 const TICKS_PER_ROW_CHOICES = [12, 6, 4, 2];
+const LONGEST_STEP = 48;
 const MAX_PATTERN_ROWS = 64;
 const MAX_PATTERNS = 256;
+
+/**
+ * The song's own step (owner 2026-12-23): the longest tick count that every note of every track starts on a multiple of,
+ * as the player counts ticks. Null when 12-tick rows already hold every note on a row, or when the step is shorter than
+ * such a row or longer than a beat: those songs keep the choices above.
+ */
+function ownStep(noteLists: readonly MDXNoteEvent[][]): number | null {
+  let step = 0;
+  for (const notes of noteLists) for (const n of notes) for (let rest = n.tick; rest > 0;) [step, rest] = [rest, step % rest];
+  return step > 12 && step <= LONGEST_STEP && step % 12 !== 0 ? step : null;
+}
 
 function eventsToPatterns(
   channelResults: ChannelParseResult[],
   numChannels: number,
-): { patterns: Pattern[]; bpm: number; noteOffsets: Map<string, number>; voiceToInst: Map<number, number>; bankToInst: Map<number, number>; ticksPerRow: number } {
+): { patterns: Pattern[]; bpm: number; noteOffsets: Map<string, number>; voiceToInst: Map<number, number>; bankToInst: Map<number, number>; speed: number; ticksPerRow: number } {
   // `${pattern}:${row}:${channel}` -> file offset of the note byte shown in that cell (the MDX layout's cell address).
   const noteOffsets = new Map<string, number>();
+  const noteLists = channelResults.map((c) => c.events.filter((e): e is MDXNoteEvent => e.type === 'note'));
+  const own = ownStep(noteLists);
+  const TICKS_PER_ROW = own ?? TICKS_PER_ROW_CHOICES.find((t) =>
+    noteLists.every((ns) => new Set(ns.map((n) => Math.floor(n.tick / t))).size === ns.length)) ?? 2;
+  // Four rows of the song's own step are its beat, at speed 6; the other rows keep the 48-tick beat. Both last their ticks.
+  const speed = own ? 6 : TICKS_PER_ROW / 2;
+  const ticksPerBeat = own ? own * 4 : 48;
+
   // Find first tempo event for initial BPM
   let bpm = 120;
   for (const ch of channelResults) {
     for (const ev of ch.events) {
       if (ev.type === 'tempo') {
-        bpm = mdxTempoToBPM(ev.tempo);
+        bpm = mdxTempoToBPM(ev.tempo, ticksPerBeat);
         break;
       }
     }
     if (bpm !== 120) break;
   }
 
-  const noteLists = channelResults.map((c) => c.events.filter((e): e is MDXNoteEvent => e.type === 'note'));
-  const TICKS_PER_ROW = TICKS_PER_ROW_CHOICES.find((t) =>
-    noteLists.every((ns) => new Set(ns.map((n) => Math.floor(n.tick / t))).size === ns.length)) ?? 2;
   // A note byte reached more than once (inside an F6/F5 repeat) sounds on several rows: an in-place pitch edit would
   // change every pass, so those cells get no address and their edits re-emit the track unrolled (rebuildMDXChannels).
   const posCount = noteLists.map((ns) => ns.reduce((m, n) => m.set(n.pos, (m.get(n.pos) ?? 0) + 1), new Map<number, number>()));
@@ -495,7 +512,7 @@ function eventsToPatterns(
         // Only place tempo on channel 0
         if (chIdx === 0) {
           const cell = pat.channels[0].rows[localRow];
-          const newBpm = Math.min(255, mdxTempoToBPM(ev.tempo));
+          const newBpm = Math.min(255, mdxTempoToBPM(ev.tempo, ticksPerBeat));
           if (cell.effTyp === 0) {
             cell.effTyp = 0x0F; // Fxx = set speed/BPM
             cell.eff = newBpm;
@@ -511,7 +528,7 @@ function eventsToPatterns(
     patterns.push(emptyPattern('p0', 'Pattern 0', numChannels, 64));
   }
 
-  return { patterns, bpm, noteOffsets, voiceToInst, bankToInst, ticksPerRow: TICKS_PER_ROW };
+  return { patterns, bpm, noteOffsets, voiceToInst, bankToInst, speed, ticksPerRow: TICKS_PER_ROW };
 }
 
 // grid note = MML note number + 4: 0x80 is o0 d+ (D#-0 = grid 4), so MML o4c lands on C-4 (typed-note rule; no tracker
@@ -630,7 +647,7 @@ export function parseMDXFile(buffer: ArrayBuffer, pdxTones?: PdxTones, pdxData?:
   const channelResults: ChannelParseResult[] = channelStarts.map((start, ch) => parseChannel(buf, start, ch));
 
   // Convert timeline events to tracker patterns
-  const { patterns, bpm, noteOffsets, voiceToInst, bankToInst, ticksPerRow } = eventsToPatterns(channelResults, numChannels);
+  const { patterns, bpm, noteOffsets, voiceToInst, bankToInst, speed, ticksPerRow } = eventsToPatterns(channelResults, numChannels);
 
   // Instruments stay nameless: the file stores no names.
   // One instrument per voice the song selects, patch from the voice block (what MDXmini plays).
@@ -690,7 +707,7 @@ export function parseMDXFile(buffer: ArrayBuffer, pdxTones?: PdxTones, pdxData?:
     songLength: patterns.length,
     restartPosition,
     numChannels,
-    initialSpeed: ticksPerRow / 2,
+    initialSpeed: speed,
     initialBPM: bpm,
     mdxminiFileData: buffer.slice(0),
     mdxPdxData: pdxData?.slice(0),
