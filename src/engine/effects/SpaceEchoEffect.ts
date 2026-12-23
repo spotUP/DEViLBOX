@@ -156,6 +156,9 @@ export class SpaceEchoEffect extends Tone.ToneAudioNode {
   
   private reverb: Tone.Reverb;
   private reverbGain: Tone.Gain;
+  /** True while the input feeds the reverb. Modes 1-4 have no reverb, and a fed convolver costs
+   *  about as much as the whole rest of the echo even with its gain at 0. */
+  private reverbFed = false;
   private echoGain: Tone.Gain;
 
   /** When the last eased delay time glide ends, in context seconds. */
@@ -272,7 +275,7 @@ export class SpaceEchoEffect extends Tone.ToneAudioNode {
     this.input.connect(this.head1);
     this.input.connect(this.head2);
     this.input.connect(this.head3);
-    this.input.connect(this.reverb);
+    // The reverb is fed by setMode, only in the modes that have it.
 
     this.head1.connect(this.head1Gain);
     this.head2.connect(this.head2Gain);
@@ -378,6 +381,21 @@ export class SpaceEchoEffect extends Tone.ToneAudioNode {
 
     const reverbOn = mode >= 5;
     this.reverbGain.gain.rampTo(reverbOn ? this._options.reverbVolume : 0, 0.1);
+    if (reverbOn) {
+      if (!this.reverbFed) { this.input.connect(this.reverb); this.reverbFed = true; }
+    } else if (this.reverbFed) {
+      // Unfeed after the 0.1 s fade above, so the switch stays click free.
+      setTimeout(() => {
+        if (this.disposed || this._options.mode >= 5 || !this.reverbFed) return;
+        this.input.disconnect(this.reverb);
+        this.reverbFed = false;
+      }, 200);
+    }
+  }
+
+  /** True while the reverb convolver gets signal (modes 5-12, and 0.2 s after leaving them). */
+  get reverbRuns(): boolean {
+    return this.reverbFed;
   }
 
   /**
