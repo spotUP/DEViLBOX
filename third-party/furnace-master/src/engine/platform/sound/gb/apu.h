@@ -169,6 +169,8 @@ typedef struct {
     bool rate_set_in_clocks;
     double interference_volume;
     double interference_highpass;
+
+    uint8_t output_mute; /* DEViLBOX: channels silenced at the output, one bit each */
 } GB_apu_output_t;
 
 void GB_set_sample_rate(GB_gameboy_t *gb, unsigned sample_rate);
@@ -179,6 +181,7 @@ void GB_apu_set_sample_callback(GB_gameboy_t *gb, GB_sample_callback_t callback)
 
 bool GB_apu_is_DAC_enabled(GB_gameboy_t *gb, unsigned index);
 void GB_apu_write(GB_gameboy_t *gb, uint8_t reg, uint8_t value);
+void GB_apu_set_output_mute(GB_gameboy_t *gb, uint8_t mask);
 uint8_t GB_apu_read(GB_gameboy_t *gb, uint8_t reg);
 void GB_apu_div_event(GB_gameboy_t *gb);
 void GB_apu_div_secondary_event(GB_gameboy_t *gb);

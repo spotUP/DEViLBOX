@@ -314,6 +314,15 @@ EXPORT void sonix_get_channel_scope(int ch, int16_t *out, int maxlen) {
     }
 }
 
+/* Copy the instrument slot (0-63) channel `ch` played at each captured frame into `out`, up to maxlen. */
+EXPORT void sonix_get_channel_instruments(int ch, uint8_t *out, int maxlen) {
+    if (g_song && out && ch >= 0 && ch < SONIX_NUM_CHANNELS) {
+        int n = g_song->scope_count;
+        if (n > maxlen) n = maxlen;
+        if (n > 0) memcpy(out, g_song->scope_inst[ch], (size_t)n);
+    }
+}
+
 /* ---- First-class synth: per-instrument parameter get/set ----
  * The harness unity-includes sonix.c, so getters read struct fields directly.
  * Setters wrap the sonix_song_set_synth_* API (set_wave recomputes the filter bank).

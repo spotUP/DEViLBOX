@@ -29,6 +29,10 @@ class PaulaVoice {
     // sequence switches sample, mid-note.
     udword noteStarts = 0;
 
+    // DEViLBOX extension: the macro of the note this voice plays, 255 while unknown
+    // (no note yet, or a decoder that does not set it: Hippel).
+    ubyte instrument = 255;
+
     virtual ~PaulaVoice() { };
     virtual void on();
     virtual void off();

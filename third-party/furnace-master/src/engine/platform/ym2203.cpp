@@ -256,6 +256,8 @@ void DivPlatformYM2203::acquire_combo(short** buf, size_t len) {
 void DivPlatformYM2203::acquire_ymfm(short** buf, size_t len) {
   thread_local int os;
 
+  fm->set_fm_output_mask(~outputMute&7);
+
   ymfm::ym2203::fm_engine* fme=fm->debug_fm_engine();
 
   ymfm::fm_channel<ymfm::opn_registers_base<false>>* fmChan[3];
@@ -298,7 +300,11 @@ void DivPlatformYM2203::acquire_ymfm(short** buf, size_t len) {
     fm->generate(&fmout);
     iface.clock(24);
 
-    os=((fmout.data[0]*fmVol)>>8)+(((fmout.data[1]+fmout.data[2]+fmout.data[3])*ssgVol)>>8);
+    int ssg=0;
+    for (int i=0; i<3; i++) {
+      if (!((outputMute>>(3+i))&1)) ssg+=fmout.data[1+i];
+    }
+    os=((fmout.data[0]*fmVol)>>8)+((ssg*ssgVol)>>8);
     if (os<-32768) os=-32768;
     if (os>32767) os=32767;
   
@@ -1196,6 +1202,13 @@ int DivPlatformYM2203::dispatch(DivCommand c) {
       break;
   }
   return 1;
+}
+
+bool DivPlatformYM2203::muteOutput(int ch, bool mute) {
+  if (useCombo!=0) return false; // only the ymfm core has the switch
+  if (ch>(2+isCSM)) ch-=isCSM; else if (ch>2) return false;
+  if (mute) outputMute|=1<<ch; else outputMute&=~(1<<ch);
+  return true;
 }
 
 void DivPlatformYM2203::muteChannel(int ch, bool mute) {

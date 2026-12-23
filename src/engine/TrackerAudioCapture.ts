@@ -126,9 +126,9 @@ export function startCapture(
   // Connect to ToneEngine's masterChannel (where all audio flows through)
   try {
     const toneEngine = getToneEngine();
-    // Tap masterEffectsInput (Tone.Gain) — all audio flows through here before
+    // Tap songMix (Tone.Gain) — all audio flows through here before
     // the master channel. Tone.Gain unwraps reliably to a native GainNode.
-    const masterGain = toneEngine.masterEffectsInput;
+    const masterGain = toneEngine.songMix;
     const masterNode = getNativeAudioNode(masterGain);
     
     if (masterNode && typeof masterNode.connect === 'function' && scriptProcessor) {

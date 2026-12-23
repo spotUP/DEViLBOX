@@ -4,7 +4,7 @@
  * Owner, 2026-12-09: "it does keep playing the scratches overlay its not a real
  * scratch". The scratch only muted the replayer's separation output, so the synth
  * bus, channel strips, channel-routed FX slots and send returns stayed live under
- * the tape. Now one gate sits where every song source merges (masterEffectsInput),
+ * the tape. Now one gate sits where every song source merges (songMix),
  * the tape records there and plays back after the gate (masterChainInput).
  * Plan: thoughts/shared/plans/2026-12-09-real-scratch.md
  */
@@ -14,7 +14,7 @@ import { resolve } from 'path';
 
 const calls: string[] = [];
 const engine = {
-  masterEffectsInput: { id: 'songMerge' },
+  songMix: { id: 'songMerge' },
   getScratchPlaybackInput: () => ({ id: 'chainInput' }),
   setScratchLiveGate: (open: boolean) => { calls.push(`gate:${open}`); },
 };
@@ -39,7 +39,7 @@ describe('real scratch: the tape replaces the song', () => {
   it('records at the song merge point and plays back after the live gate', async () => {
     calls.length = 0;
     const connected: string[] = [];
-    engine.masterEffectsInput = { id: 'songMerge', connect: (n: { id: string }) => connected.push(n.id) } as never;
+    engine.songMix = { id: 'songMerge', connect: (n: { id: string }) => connected.push(n.id) } as never;
     await new TrackerScratchController().initScratchBuffer();
     expect(connected).toEqual(['capture']);
     expect(calls).toContain('playback->chainInput');
@@ -72,7 +72,8 @@ describe('real scratch: the tape replaces the song', () => {
   it('wires the gate between the song merge and the master FX chain in ToneEngine', () => {
     const src = readFileSync(resolve(__dirname, '../ToneEngine.ts'), 'utf8');
     expect(src).toMatch(/this\.masterEffectsInput\.connect\(this\.masterSeparation\.inputTone\)/);
-    expect(src).toMatch(/this\.masterSeparation\.outputTone\.connect\(this\.scratchLiveGate\)/);
+    expect(src).toMatch(/this\.masterSeparation\.outputTone\.connect\(this\.songMix\)/);
+    expect(src).toMatch(/this\.songMix\.connect\(this\.scratchLiveGate\)/);
     expect(src).toMatch(/this\.scratchLiveGate\.connect\(this\.masterChainInput\)/);
     expect(src).toMatch(/this\.masterChainInput\.connect\(this\.blepInput\)/);
     expect(src).not.toMatch(/this\.masterEffectsInput\.connect\(this\.blepInput\)/);

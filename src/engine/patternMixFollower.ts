@@ -5,7 +5,7 @@
 import { MIX_COLUMNS, MIX_SEND_BUS, mixPanToPan, mixSendToLevel, patternMixChannels, type MixColumn } from '@/lib/tracker/mixColumns';
 import { getSendBusManager } from './SendBusManager';
 import { getToneEngine } from './ToneEngine';
-import { getChannelRoutedEffectsManager, refreshChannelIsolation } from './tone/ChannelRoutedEffects';
+import { refreshChannelIsolation } from './tone/ChannelRoutedEffects';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { useMixerStore } from '@/stores/useMixerStore';
 import { notify } from '@/stores/useNotificationStore';
@@ -96,9 +96,7 @@ class PatternMixFollower {
     if (held[column] === value) return;
     held[column] = value;
     if (column === 'mixPan') {
-      const pan = mixPanToPan(value);
-      getToneEngine().setMixerChannelPan(ch, pan);
-      getChannelRoutedEffectsManager()?.setSlotPan(ch, pan);
+      getToneEngine().setMixerChannelPan(ch, mixPanToPan(value));
     } else {
       getSendBusManager().setSendLevel(ch, MIX_SEND_BUS[column], mixSendToLevel(value));
     }
@@ -112,7 +110,6 @@ class PatternMixFollower {
     const strip = useMixerStore.getState().channels[ch];
     if (column === 'mixPan') {
       getToneEngine().setMixerChannelPan(ch, strip?.pan ?? 0);
-      getChannelRoutedEffectsManager()?.setSlotPan(ch, 0);
     } else {
       getSendBusManager().setSendLevel(ch, MIX_SEND_BUS[column], strip?.sendLevels[MIX_SEND_BUS[column]] ?? 0);
     }

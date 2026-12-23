@@ -1499,6 +1499,14 @@ export function routeParameterToEngine(
     return;
   }
 
+  // The channel under the cursor: the instrument's own pan is not read while a song plays.
+  if (param === 'mixer.pan') {
+    void Promise.all([import('../../stores/useMixerStore'), import('../../stores/useCursorStore')]).then(([{ useMixerStore }, { useCursorStore }]) => {
+      useMixerStore.getState().setChannelPan(useCursorStore.getState().cursor.channelIndex, normalizedValue * 2 - 1);
+    });
+    return;
+  }
+
   // Channel filter routes don't need an instrument lookup
   if (route.type === 'channelFilter') {
     const filterValue = route.transform ? route.transform(normalizedValue) : normalizedValue;

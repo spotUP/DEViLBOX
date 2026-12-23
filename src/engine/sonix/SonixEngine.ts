@@ -66,6 +66,9 @@ export class SonixEngine extends WASMChannelOutputsEngine {
     this.initialize(SonixEngine.cache);
   }
 
+  /** The song row as it plays, null on stop: the isolation slots of instruments sleep between their notes (slotSleep.ts). */
+  onSongRow: ((at: { position: number; row: number } | null) => void) | null = null;
+
   static getInstance(): SonixEngine {
     // AudioContext-swap guard (see JamCrackerEngine:48-63 for the reference).
     // Without this, the engine stays attached to a dead context on HMR /
@@ -160,6 +163,7 @@ export class SonixEngine extends WASMChannelOutputsEngine {
           const ticksPerRow = this._meta?.format === 'SNX' ? SNX_TICKS_PER_ROW : 1;
           const pos = sonixGlobalRowToPosition(data.row, ticksPerRow);
           for (const cb of this._positionCallbacks) cb(pos);
+          this.onSongRow?.({ position: pos.songPos, row: pos.row });
           break;
         }
 
@@ -230,6 +234,7 @@ export class SonixEngine extends WASMChannelOutputsEngine {
 
   stop(): void {
     meterFeed.clearHeld();
+    this.onSongRow?.(null);
     this.workletNode?.port.postMessage({ type: 'stop' });
     useOscilloscopeStore.getState().clear();
   }
@@ -237,6 +242,12 @@ export class SonixEngine extends WASMChannelOutputsEngine {
   pause(): void {
     this.workletNode?.port.postMessage({ type: 'stop' });
   }
+
+  /** The worklet reports the instrument slot (0-63) behind every frame of a channel. */
+  override supportsInstrumentSlots(): boolean { return true; }
+
+  /** Instrument ids are the module's slots + 1. */
+  protected override playerInstruments(ids: readonly number[]): number[] { return ids.map((id) => id - 1); }
 
   setSoloChannel(channel: number): void {
     this.workletNode?.port.postMessage({ type: 'setSoloChannel', channel });

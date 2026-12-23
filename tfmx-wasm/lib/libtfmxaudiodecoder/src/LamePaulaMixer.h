@@ -48,6 +48,13 @@ class LamePaulaMixer
      */
     void setScopeCapture(sword* buf, udword capacity);
 
+    /**
+     * DEViLBOX extension: beside the scope capture (same layout and capacity), the instrument each sample
+     * belongs to; and the instruments left out of the mix, 256 flags per voice, voice v at isolated + v*256.
+     * The flags are read on the next setIsolateMask or tick.
+     */
+    void setInstrumentCapture(ubyte* buf, const ubyte* isolated);
+
     /** DEViLBOX extension: output samples until the next Decoder::run(), and the samples between two runs. */
     udword samplesToNextRun() const { return toFill; }
     double samplesPerRun() const { return samples + samplesPnt / 65536.0; }
@@ -62,12 +69,16 @@ class LamePaulaMixer
     ubyte getSample_7V();
 
     sword* scopeBuf = nullptr;
+    ubyte* instrumentBuf = nullptr;
+    const ubyte* isolatedInstruments = nullptr;
     udword scopeCapacity = 0;
     udword scopePos = 0;     // samples captured so far in this fillBuffer call
     udword scopeAt = 0;      // index of the sample being mixed, for getSample_7V
     void scopeWrite(ubyte v, udword at, ubyte sam) {
         if (scopeBuf && at < scopeCapacity)
             scopeBuf[v*scopeCapacity + at] = (sword)((sbyte)sam * scopeVol[v] * 4);
+        if (instrumentBuf && at < scopeCapacity)
+            instrumentBuf[v*scopeCapacity + at] = scopeInstrument[v];
     }
 
     void* (LamePaulaMixer::*mFillFunc)(void*, udword);
@@ -82,6 +93,7 @@ class LamePaulaMixer
     LamePaulaVoice* pVoice[MAX_VOICES];
     ubyte voiceVol[MAX_VOICES];   // in the mix: 0 while muted or isolated
     ubyte scopeVol[MAX_VOICES];   // in the scope capture: 0 only while muted
+    ubyte scopeInstrument[MAX_VOICES] = {};  // latched with the volumes, so capture and mix change on one sample
     udword isolateMask = 0;
     bool muted[MAX_VOICES];
 

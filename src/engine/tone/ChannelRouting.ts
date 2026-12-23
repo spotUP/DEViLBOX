@@ -6,6 +6,7 @@ import { getChannelEffectsManager } from '../ChannelEffectsManager';
 import { getChannelFilterManager } from '../ChannelFilterManager';
 import { getSendBusManager } from '../SendBusManager';
 import { AlignDelay } from './AlignDelay';
+import { SongSeparationStage } from '../songSeparation';
 import { connectAudio } from './connectAudio';
 import { endWorklet } from '../audio/endWorklet';
 import { isChannelSilenced } from '@/lib/tracker/channelDim';
@@ -46,6 +47,8 @@ export interface ChannelOutput {
   /** Post-delay join: delayed voices plus the channel's synth lane, into the effect chain. */
   join: Tone.Gain;
   channel: Tone.Channel;
+  /** The song's stereo separation in front of the pan, on a strip the user has panned (see pannedStrips). */
+  separation?: SongSeparationStage;
   /** Mixer delay compensation between `join` and the inserts. */
   align: AlignDelay;
   /**
@@ -60,6 +63,8 @@ export interface ChannelOutput {
 
 export interface ChannelRoutingContext {
   masterInput: Tone.Gain;
+  /** Where a strip with a pan of its own goes instead: the same level, behind the master's stereo separation. */
+  pannedInput?: Tone.Gain;
   /** Current voice-delay compensation, seconds (the synth-bus pitch shifter's latency); new strips start at it. */
   sampleDelaySec: () => number;
   channelOutputs: Map<number, ChannelOutput>;
@@ -248,25 +253,65 @@ function mapOf<T>(store: WeakMap<ChannelRoutingContext['channelOutputs'], Map<nu
   return m;
 }
 
-function destinationOf(ctx: ChannelRoutingContext, channelIndex: number): Tone.InputNode {
-  return stripDestinationsOf(ctx).get(channelIndex) ?? mapOf(baseDestinations, ctx).get(channelIndex) ?? ctx.masterInput;
+/** Strips the user has panned. They stay in here at the centre too, so a knob passing it does not rewire a sounding strip. */
+const pannedStrips = new WeakMap<ChannelRoutingContext['channelOutputs'], Map<number, true>>();
+/** Base destination of a panned strip (a group, a shared alignment delay); asked only for one. */
+const pannedBases = new WeakMap<ChannelRoutingContext['channelOutputs'], Map<number, () => Tone.InputNode | null>>();
+
+function isPannedStrip(ctx: ChannelRoutingContext, channelIndex: number): boolean {
+  return !!ctx.pannedInput && mapOf(pannedStrips, ctx).has(channelIndex);
 }
 
-function reroute(ctx: ChannelRoutingContext, channelIndex: number, routes: Map<number, Tone.InputNode>, destination: Tone.InputNode | null): void {
-  const previous = destinationOf(ctx, channelIndex);
-  if (destination) routes.set(channelIndex, destination);
-  else routes.delete(channelIndex);
-  const next = destinationOf(ctx, channelIndex);
-  if (previous === next) return;
+function destinationOf(ctx: ChannelRoutingContext, channelIndex: number): Tone.InputNode {
+  const routed = stripDestinationsOf(ctx).get(channelIndex);
+  if (routed) return routed;
+  if (isPannedStrip(ctx, channelIndex)) return mapOf(pannedBases, ctx).get(channelIndex)?.() ?? ctx.pannedInput!;
+  return mapOf(baseDestinations, ctx).get(channelIndex) ?? ctx.masterInput;
+}
+
+/** Separation in front of the pan; a strip that plays into its channel's slot leaves both to the slot. */
+function applyStripPan(ctx: ChannelRoutingContext, channelIndex: number, set: typeof rampParam): void {
   const out = ctx.channelOutputs.get(channelIndex);
   if (!out) return;
-  try { out.channel.disconnect(previous); } catch { /* already gone with its effect */ }
+  const pan = pendingMixOf(ctx).get(channelIndex)?.pan ?? 0;
+  if (!isPannedStrip(ctx, channelIndex)) { set(out.channel.pan, pan); return; }
+  const inSlot = stripDestinationsOf(ctx).has(channelIndex);
+  if (!out.separation) {
+    const filterOutput = getChannelFilterManager().getOutput(channelIndex);
+    out.separation = new SongSeparationStage(!inSlot);
+    filterOutput.disconnect(out.channel.input as unknown as AudioNode);
+    connectAudio(filterOutput, out.separation.inputTone);
+    out.separation.outputTone.connect(out.channel);
+  }
+  out.separation.setActive(!inSlot);
+  set(out.channel.pan, inSlot ? 0 : pan);
+}
+
+/** What a built strip is wired to now; asked before a change to the maps above. */
+function connectedTo(ctx: ChannelRoutingContext, channelIndex: number): Tone.InputNode | null {
+  return ctx.channelOutputs.has(channelIndex) ? destinationOf(ctx, channelIndex) : null;
+}
+
+function reroute(ctx: ChannelRoutingContext, channelIndex: number, routes: Map<number, Tone.InputNode>, destination: Tone.InputNode | null, previous = connectedTo(ctx, channelIndex)): void {
+  if (destination) routes.set(channelIndex, destination);
+  else routes.delete(channelIndex);
+  rewire(ctx, channelIndex, previous);
+}
+
+function rewire(ctx: ChannelRoutingContext, channelIndex: number, previous: Tone.InputNode | null): void {
+  const out = ctx.channelOutputs.get(channelIndex);
+  if (!out) return;
+  const next = destinationOf(ctx, channelIndex);
+  if (previous === next) return;
+  try { if (previous) out.channel.disconnect(previous); } catch { /* already gone with its effect */ }
   out.channel.connect(next);
 }
 
-/** The strip's mixer output: a group's input, or the master with null. */
-export function setChannelBaseDestination(ctx: ChannelRoutingContext, channelIndex: number, destination: Tone.InputNode | null): void {
-  reroute(ctx, channelIndex, mapOf(baseDestinations, ctx), destination);
+/** The strip's mixer output: a group's input, or the master with null. `panned`: the same place for a strip with a pan of its own. */
+export function setChannelBaseDestination(ctx: ChannelRoutingContext, channelIndex: number, destination: Tone.InputNode | null, panned: () => Tone.InputNode | null = () => null): void {
+  const connected = connectedTo(ctx, channelIndex);
+  mapOf(pannedBases, ctx).set(channelIndex, panned);
+  reroute(ctx, channelIndex, mapOf(baseDestinations, ctx), destination, connected);
 }
 
 /** Delay compensation of one strip, seconds. Kept for a strip built later. */
@@ -278,6 +323,7 @@ export function setChannelAlignment(ctx: ChannelRoutingContext, channelIndex: nu
 /** Send a channel strip into `destination`, or back to its mixer output with null. */
 export function setChannelStripDestination(ctx: ChannelRoutingContext, channelIndex: number, destination: Tone.InputNode | null): void {
   reroute(ctx, channelIndex, stripDestinationsOf(ctx), destination);
+  if (isPannedStrip(ctx, channelIndex)) applyStripPan(ctx, channelIndex, rampParam);
 }
 
 /**
@@ -362,7 +408,7 @@ export function getChannelOutput(ctx: ChannelRoutingContext, channelIndex: numbe
     const pending = pendingMixOf(ctx).get(channelIndex);
     if (pending) {
       if (pending.volumeDb !== undefined) channel.volume.value = pending.volumeDb;
-      if (pending.pan !== undefined) channel.pan.value = pending.pan;
+      if (pending.pan !== undefined) applyStripPan(ctx, channelIndex, (param, value) => { param.value = value; });
     }
   }
 
@@ -812,8 +858,12 @@ export function setMixerChannelVolume(ctx: ChannelRoutingContext, channelIndex: 
 export function setMixerChannelPan(ctx: ChannelRoutingContext, channelIndex: number, pan: number): void {
   const m = pendingMixOf(ctx);
   m.set(channelIndex, { ...m.get(channelIndex), pan });
-  const channel = ctx.channelOutputs.get(channelIndex)?.channel;
-  if (channel) rampParam(channel.pan, pan);
+  if (pan !== 0 && ctx.pannedInput && !isPannedStrip(ctx, channelIndex)) {
+    const previous = connectedTo(ctx, channelIndex);
+    mapOf(pannedStrips, ctx).set(channelIndex, true);
+    rewire(ctx, channelIndex, previous);
+  }
+  applyStripPan(ctx, channelIndex, rampParam);
 }
 
 /**
@@ -851,6 +901,7 @@ export function disposeChannelOutputs(ctx: ChannelRoutingContext): void {
   ctx.channelOutputs.forEach((channelOutput, channelIndex) => {
     getSendBusManager().detachSource('strip', channelIndex);
     channelOutput.align.dispose();
+    channelOutput.separation?.dispose();
     try {
       channelOutput.scope.dispose();
     } catch (e) {

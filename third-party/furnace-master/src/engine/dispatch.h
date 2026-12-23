@@ -1440,6 +1440,22 @@ class DivDispatch {
     virtual void muteChannel(int ch, bool mute);
 
     /**
+     * DEViLBOX: silence a channel at the chip's output, leaving every register write and its timing as they are,
+     * so that two chips fed the same song stay in step while each sounds a part of it.
+     * @param ch the channel.
+     * @param mute whether to silence it.
+     * @return false if this chip (or channel) cannot; use muteChannel then.
+     */
+    virtual bool muteOutput(int ch, bool mute) { return false; }
+
+    /**
+     * DEViLBOX: the operators of an extended FM channel modulate each other and leave the chip as one signal.
+     * @param ch the channel.
+     * @return the first channel of the signal this channel is part of; the channel itself where it has its own.
+     */
+    virtual int getSignalChan(int ch) { return ch; }
+
+    /**
      * get the number of outputs this dispatch provides.
      * @return number of outputs (usually 1 or 2 but may be more). SHALL NOT be less than one.
      */

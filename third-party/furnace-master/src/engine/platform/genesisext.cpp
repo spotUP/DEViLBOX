@@ -444,6 +444,12 @@ int DivPlatformGenesisExt::dispatch(DivCommand c) {
   return 1;
 }
 
+bool DivPlatformGenesisExt::muteOutput(int ch, bool mute) {
+  if (ch<2) return DivPlatformGenesis::muteOutput(ch,mute);
+  if (ch>5) return DivPlatformGenesis::muteOutput(ch-3,mute);
+  return DivPlatformGenesis::muteOutput(extChanOffs,mute); // one signal, see getSignalChan
+}
+
 void DivPlatformGenesisExt::muteChannel(int ch, bool mute) {
   if (ch<2) {
     DivPlatformGenesis::muteChannel(ch,mute);

@@ -14,7 +14,9 @@
  * Messages handled (engine → worklet), matching dubChannelMessage():
  *   { type|cmd: 'dubChannelEnable'|'dubChannelDisable', channel | val.channel }
  *   { type: 'dubChannelDisableAll' }
- *   { type: 'addIsolation', slotIndex, channelMask }
+ *   { type: 'addIsolation', slotIndex, channelMask, only?, without? }   only / without: the player's instrument
+ *                   numbers the slot carries / leaves out. Such a slot takes its share of a voice out of outputs[0]
+ *                   sample by sample (write), so its voices stay in the worklet's own mix; needs write's `instruments`
  *   { type: 'removeIsolation', slotIndex }
  *   { type: 'seekFrames', frame }            start-at-position (not 'seek', which Nuade and Cinter4 own): the next play renders and discards `frame` frames
  *   { type: 'setVoiceMuteMask', mask }       bit ch set = voice ch audible (mixer mute/solo; not 'setMuteMask', which several worklets own)
@@ -34,6 +36,14 @@ if (!globalThis.DevilboxChannelOutputs) {
       this.dubEnabled = new Array(MAX_DUB_CHANNELS).fill(false);
       this.slotMasks = new Array(ISOLATION_SLOTS).fill(0);
       this.isolatedMask = 0;
+      // Per slot, the instruments it is limited to: { only: Set | null, without: Set | null }, null for whole voices.
+      this.slotInstruments = new Array(ISOLATION_SLOTS).fill(null);
+      // Whether any slot is limited to instruments: only then does the worklet have to know what each voice plays.
+      this.needsInstruments = false;
+      // Set when the slots changed; fillTakenInstruments clears it.
+      this.instrumentsChanged = false;
+      // The worklet's own mix leaves the slots' instruments out already (fillTakenInstruments): nothing to subtract.
+      this.mixLeavesInstrumentsOut = false;
       this.mutedMask = 0;
       // DEViLBOX stereo separation 0..1 (1 = full Amiga hard L/R, 0 = mono); the engine pushes the app setting.
       this.stereoSep = 1;
@@ -84,6 +94,9 @@ if (!globalThis.DevilboxChannelOutputs) {
           const s = data.slotIndex;
           if (Number.isInteger(s) && s >= 0 && s < ISOLATION_SLOTS) {
             this.slotMasks[s] = data.channelMask >>> 0;
+            this.slotInstruments[s] = data.only || data.without
+              ? { only: data.only ? new Set(data.only) : null, without: data.without ? new Set(data.without) : null }
+              : null;
             this._updateIsolated();
           }
           return true;
@@ -92,6 +105,7 @@ if (!globalThis.DevilboxChannelOutputs) {
           const s = data.slotIndex;
           if (Number.isInteger(s) && s >= 0 && s < ISOLATION_SLOTS) {
             this.slotMasks[s] = 0;
+            this.slotInstruments[s] = null;
             this._updateIsolated();
           }
           return true;
@@ -118,8 +132,48 @@ if (!globalThis.DevilboxChannelOutputs) {
 
     _updateIsolated() {
       let m = 0;
-      for (const mask of this.slotMasks) m |= mask;
+      this.slotMasks.forEach((mask, s) => { if (!this.slotInstruments[s]) m |= mask; });
       this.isolatedMask = m >>> 0;
+      this.needsInstruments = this.slotInstruments.some((f) => f !== null);
+      this.instrumentsChanged = true;
+    }
+
+    /**
+     * For an engine whose mix cannot be subtracted from (it is filtered after the sum): flag, 256 per voice, the
+     * instruments a slot took, so the engine leaves them out of its mix itself. Call when instrumentsChanged.
+     */
+    fillTakenInstruments(flags) {
+      this.instrumentsChanged = false;
+      this.mixLeavesInstrumentsOut = true;
+      flags.fill(0);
+      this.slotInstruments.forEach((filter, s) => {
+        if (!filter) return;
+        for (let at = 0; at < flags.length; at++) {
+          if (!(this.slotMasks[s] & (1 << (at >> 8)))) continue;
+          if (filter.only ? filter.only.has(at & 255) : !filter.without.has(at & 255)) flags[at] = 1;
+        }
+      });
+    }
+
+    /**
+     * Move the stretches of one voice that a slot's instruments play from the main mix to the slot. `inst` holds the
+     * instrument number of each frame; without it (a row clip) nothing is known, so `only` takes nothing and `without`
+     * takes the whole voice.
+     */
+    _moveInstruments(filter, main, L, R, buf, inst, n, gl, gr) {
+      for (let from = 0; from < n;) {
+        const id = inst ? inst[from] : -1;
+        let to = inst ? from + 1 : n;
+        while (to < n && inst[to] === id) to++;
+        if (filter.only ? filter.only.has(id) : !filter.without.has(id)) {
+          for (let i = from; i < to; i++) {
+            const l = buf[i] * gl, r = buf[i] * gr;
+            L[i] += l; R[i] += r;
+            if (!this.mixLeavesInstrumentsOut) { main[0][i] -= l; main[1][i] -= r; }
+          }
+        }
+        from = to;
+      }
     }
 
     /** Whether voice ch is taken out of the main mix (it is in an isolation slot, or muted). */
@@ -136,8 +190,11 @@ if (!globalThis.DevilboxChannelOutputs) {
      * @param sideOf    (ch) => 0 for left, 1 for right, 0.5 for centre
      * @param gain      scale applied to each voice to match its level in the main mix
      * @param dubGain   the same for the dub sends (mono on both sides); defaults to gain
+     * @param instruments  per voice, the player's instrument number of each frame (an integer array); read only while
+     *                  needsInstruments. outputs[0] must already hold the mix: slots limited to instruments subtract from
+     *                  it, unless the worklet uses fillTakenInstruments
      */
-    write(outputs, voices, n, sideOf, gain = 1, dubGain = gain) {
+    write(outputs, voices, n, sideOf, gain = 1, dubGain = gain, instruments = null) {
       // Isolation slots: the voices in each mask, placed on their side.
       for (let s = 0; s < ISOLATION_SLOTS; s++) {
         const mask = this.slotMasks[s] & ~this.mutedMask;
@@ -151,6 +208,8 @@ if (!globalThis.DevilboxChannelOutputs) {
           if (!buf) continue;
           const side = sideOf(ch);
           const gl = gain * (1 - side), gr = gain * side;
+          const filter = this.slotInstruments[s];
+          if (filter) { this._moveInstruments(filter, outputs[0], L, R, buf, instruments && instruments[ch], n, gl, gr); continue; }
           for (let i = 0; i < n; i++) { const v = buf[i]; L[i] += v * gl; R[i] += v * gr; }
         }
       }

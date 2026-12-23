@@ -4,10 +4,15 @@
  *
  * Two ways in: a strip still needs the sample level that `masterInput` gives a
  * strip without a group; an isolation slot carries its engine's level already.
+ *
+ * The destination lies behind the master's stereo separation, so a bus applies
+ * the song's separation itself, in front of its pan. Once a member channel has
+ * a pan of its own the separation moves to the bus's entry, which that member passes by.
  */
 import * as Tone from 'tone';
 import { getChannelEffectsManager } from './ChannelEffectsManager';
 import { AlignDelay } from './tone/AlignDelay';
+import { SongSeparationStage } from './songSeparation';
 import { chainKey, isGroupSilenced, type MixerGroupState } from '@/lib/mixer/mixerRouting';
 
 const RAMP_SEC = 0.05;
@@ -15,6 +20,11 @@ const RAMP_SEC = 0.05;
 interface GroupBus {
   input: Tone.Gain;
   stripInput: Tone.Gain;
+  /** The same two ways in for a channel with a pan of its own: its separation is applied already. */
+  pannedInput: Tone.Gain;
+  pannedStripInput: Tone.Gain;
+  entrySeparation: SongSeparationStage;
+  exitSeparation: SongSeparationStage;
   /** End of the insert chain; carries the group's level, 0 while silenced. */
   level: Tone.Gain;
   pan: Tone.Panner;
@@ -33,7 +43,7 @@ export class MixerGroupBuses {
   /** The sample level (linear) strips get in front of the bus. */
   setStripGain(gain: number): void {
     this.stripGain = gain;
-    for (const bus of this.buses.values()) bus.stripInput.gain.rampTo(gain, RAMP_SEC);
+    for (const bus of this.buses.values()) for (const input of [bus.stripInput, bus.pannedStripInput]) input.gain.rampTo(gain, RAMP_SEC);
   }
 
   /** Build missing buses and set every level, mute, pan and delay. Removed groups go in `prune`. */
@@ -43,18 +53,25 @@ export class MixerGroupBuses {
       let bus = this.buses.get(g.id);
       if (!bus) {
         const key = chainKey({ kind: 'group', id: g.id });
-        const input = getChannelEffectsManager().getChainInput(key);
+        const pannedInput = getChannelEffectsManager().getChainInput(key);
         const out = getChannelEffectsManager().getChainOutput(key);
         // channelCount 2: Tone's default folds to mono (see ChannelRouting).
         const pan = new Tone.Panner({ pan: g.pan, channelCount: 2 });
         const meter = new Tone.Meter({ normalRange: true });
         out.gain.value = level;
-        out.connect(pan);
+        const exitSeparation = new SongSeparationStage();
+        out.connect(exitSeparation.inputTone);
+        exitSeparation.outputTone.connect(pan);
         pan.connect(this.destination);
         pan.connect(meter);
+        const entrySeparation = new SongSeparationStage(false);
+        entrySeparation.outputTone.connect(pannedInput);
+        const input = entrySeparation.inputTone;
         const stripInput = new Tone.Gain(this.stripGain);
         stripInput.connect(input);
-        bus = { input, stripInput, level: out, pan, meter, align: new AlignDelay(pan, this.destination) };
+        const pannedStripInput = new Tone.Gain(this.stripGain);
+        pannedStripInput.connect(pannedInput);
+        bus = { input, stripInput, pannedInput, pannedStripInput, entrySeparation, exitSeparation, level: out, pan, meter, align: new AlignDelay(pan, this.destination) };
         this.buses.set(g.id, bus);
       } else {
         bus.level.gain.rampTo(level, RAMP_SEC);
@@ -69,6 +86,9 @@ export class MixerGroupBuses {
     for (const [id, bus] of [...this.buses]) {
       if (groups.some((g) => g.id === id)) continue;
       bus.stripInput.dispose();
+      bus.pannedStripInput.dispose();
+      bus.entrySeparation.dispose();
+      bus.exitSeparation.dispose();
       bus.align.dispose();
       bus.pan.dispose();
       bus.meter.dispose();
@@ -85,6 +105,15 @@ export class MixerGroupBuses {
   /** Where a channel strip enters the group. */
   stripInput(id: number | null | undefined): Tone.Gain | null {
     return id == null ? null : this.buses.get(id)?.stripInput ?? null;
+  }
+
+  /** Where a channel with a pan of its own enters the group: its slot, or its strip. */
+  pannedInput(id: number | null | undefined, from: 'slot' | 'strip'): Tone.Gain | null {
+    const bus = id == null ? undefined : this.buses.get(id);
+    if (!bus) return null;
+    bus.entrySeparation.setActive(true);
+    bus.exitSeparation.setActive(false);
+    return from === 'slot' ? bus.pannedInput : bus.pannedStripInput;
   }
 
   /** Current level of a group, 0..1. */

@@ -565,7 +565,16 @@ class SonixProcessor extends AudioWorkletProcessor {
     // Each channel's dub send. The scope holds the DAC-scaled sample × 32767
     // and the mix adds that sample × its pan (sonix.c snx_mix_frames), so
     // 1/32767 puts the send at the channel's level.
-    if (this._outs && outputs) this._outs.write(outputs, views, n, (ch) => (ch === 1 || ch === 2 ? 1 : 0), 1 / 32767);
+    if (this._outs && outputs) {
+      let instruments;
+      if (this._outs.needsInstruments) {
+        instruments = views.map((_view, ch) => {
+          m._sonix_get_channel_instruments(ch, this.scopePtr, n);
+          return Int32Array.from(new Uint8Array(buffer, this.scopePtr, n));
+        });
+      }
+      this._outs.write(outputs, views, n, (ch) => (ch === 1 || ch === 2 ? 1 : 0), 1 / 32767, undefined, instruments);
+    }
   }
 
   // Post the driver's current grid row so the main thread can drive the editor

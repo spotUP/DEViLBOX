@@ -2,13 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
-  pan: vi.fn(), send: vi.fn(), slotPan: vi.fn(), warning: vi.fn(), rebuild: vi.fn(),
+  pan: vi.fn(), send: vi.fn(), warning: vi.fn(), rebuild: vi.fn(),
   patterns: [] as unknown[], engine: null as unknown, without: [] as number[],
 }));
 vi.mock('../ToneEngine', () => ({ getToneEngine: () => ({ setMixerChannelPan: h.pan }) }));
 vi.mock('../SendBusManager', () => ({ getSendBusManager: () => ({ setSendLevel: h.send }) }));
 vi.mock('../tone/ChannelRoutedEffects', () => ({
-  getChannelRoutedEffectsManager: () => ({ setSlotPan: h.slotPan }),
+  getChannelRoutedEffectsManager: () => ({}),
   refreshChannelIsolation: async () => ({ engine: h.engine }),
 }));
 vi.mock('@/stores/useTrackerStore', () => ({ useTrackerStore: { getState: () => ({ patterns: h.patterns }) } }));
@@ -51,7 +51,6 @@ describe('pattern mix follower', () => {
     follower.begin(() => false);
     follower.follow([0, 1], 1, 3);
     expect(h.pan).toHaveBeenLastCalledWith(0, -1);
-    expect(h.slotPan).toHaveBeenLastCalledWith(0, -1);
     expect(h.send).toHaveBeenLastCalledWith(0, 1, 1);
     follower.follow([0, 1], 0, 0);
     expect(h.pan).toHaveBeenLastCalledWith(0, 0.25);
@@ -64,7 +63,6 @@ describe('pattern mix follower', () => {
     follower.follow([0], 0, 0);
     follower.reset();
     expect(h.pan).toHaveBeenLastCalledWith(0, 0.25);
-    expect(h.slotPan).toHaveBeenLastCalledWith(0, 0);
     expect(h.send).toHaveBeenLastCalledWith(0, 0, 0.5);
   });
 
@@ -75,7 +73,7 @@ describe('pattern mix follower', () => {
     for (let r = 0; r < 4; r++) follower.follow([0], 0, r);
     await vi.advanceTimersByTimeAsync(5000);
     follower.reset();
-    for (const f of [h.pan, h.send, h.slotPan, h.warning, h.rebuild]) expect(f).not.toHaveBeenCalled();
+    for (const f of [h.pan, h.send, h.warning, h.rebuild]) expect(f).not.toHaveBeenCalled();
   });
 
   it('says so when the native player has no channel outputs, or none free for a channel', async () => {

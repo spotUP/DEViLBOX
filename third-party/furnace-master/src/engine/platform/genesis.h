@@ -61,6 +61,7 @@ class DivPlatformGenesis: public DivPlatformOPN {
     Channel chan[10];
     DivDispatchOscBuffer* oscBuf[10];
     bool isMuted[10];
+    unsigned char outputMute=0;
     ym3438_t fm;
     fmopn2_t fm_276;
 
@@ -116,6 +117,7 @@ class DivPlatformGenesis: public DivPlatformOPN {
     void forceIns();
     void tick(bool sysTick=true);
     void muteChannel(int ch, bool mute);
+    bool muteOutput(int ch, bool mute);
     int getOutputCount();
     void setYMFM(unsigned char use);
     bool keyOffAffectsArp(int ch);

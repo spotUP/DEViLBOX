@@ -28,7 +28,7 @@ const ctx = {
 };
 
 vi.mock('tone', () => ({ getContext: () => ({ rawContext: ctx }) }));
-vi.mock('@/engine/ToneEngine', () => ({ getToneEngine: () => ({ masterEffectsInput: {} }) }));
+vi.mock('@/engine/ToneEngine', () => ({ getToneEngine: () => ({ songMix: {} }) }));
 vi.mock('@/utils/audio-context', () => ({ getNativeAudioNode: () => master }));
 vi.mock('@/stores/useTrackerAnalysisStore', () => ({
   useTrackerAnalysisStore: { getState: () => ({ startCapture: () => {}, setError: () => {}, setCaptureProgress: () => {} }) },

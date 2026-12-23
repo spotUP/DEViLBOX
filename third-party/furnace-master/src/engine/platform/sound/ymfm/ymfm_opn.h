@@ -466,6 +466,8 @@ public:
 	void generate(output_data *output, uint32_t numsamples = 1);
 
   fm_engine* debug_fm_engine() { return &m_fm; }
+  // DEViLBOX: FM channels heard at the output; the others run on in silence
+  void set_fm_output_mask(uint32_t mask) { m_fm_output_mask=mask; }
 
 protected:
 	// internal helpers
@@ -477,6 +479,7 @@ protected:
 	uint8_t m_address;                  // address register
 	uint8_t m_fm_samples_per_output;    // how many samples to repeat
 	fm_engine::output_data m_last_fm;   // last FM output
+	uint32_t m_fm_output_mask = fm_engine::ALL_CHANNELS;
 	fm_engine m_fm;                     // core FM engine
 	ssg_engine m_ssg;                   // SSG engine
 	ssg_resampler<output_data, 1, false> m_ssg_resampler; // SSG resampler helper

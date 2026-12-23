@@ -36,13 +36,14 @@ class FakeParam {
   settle() { if (this.pending !== null) { this.value = this.pending; this.pending = null; } }
 }
 
-const settleAll = () => { masterInput.gain.settle(); synthBus.gain.settle(); };
+const settleAll = () => { masterInput.gain.settle(); pannedStripInput.gain.settle(); synthBus.gain.settle(); };
 
 const masterInput = { gain: new FakeParam(1) };
+const pannedStripInput = { gain: new FakeParam(1) };
 const synthBus = { gain: new FakeParam(1) };
 
 vi.mock('@/engine/ToneEngine', () => ({
-  getToneEngine: () => ({ masterInput, synthBus }),
+  getToneEngine: () => ({ masterInput, pannedStripInput, synthBus }),
 }));
 // An already-running DJ mic, so the duck path is reached synchronously
 // enough to await. With no mic Toast never ducks at all, and every assertion
@@ -79,6 +80,7 @@ const press = async () => {
 
 beforeEach(() => {
   masterInput.gain.value = 1;
+  pannedStripInput.gain.value = 1;
   synthBus.gain.value = 1;
 });
 
@@ -108,6 +110,7 @@ describe('Toast gives the dry buses back', () => {
       masterInput.gain.value,
       'the dry bus walked down with every toggle — this is the report'
     ).toBeCloseTo(1, 5);
+    expect(pannedStripInput.gain.value).toBeCloseTo(1, 5);
     expect(synthBus.gain.value).toBeCloseTo(1, 5);
   });
 

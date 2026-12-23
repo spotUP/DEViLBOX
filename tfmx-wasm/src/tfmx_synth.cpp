@@ -410,6 +410,9 @@ static uint64_t gSamplesRendered = 0;
 // oscilloscopes and the per-channel role classifier. Voice v at v*SCOPE_LEN.
 static const uint32_t SCOPE_LEN = 128;
 static int16_t gScope[8 * SCOPE_LEN];
+// The macro behind each of those samples, and per voice the macros an isolation slot took out of the mix.
+static uint8_t gScopeInstruments[8 * SCOPE_LEN];
+static uint8_t gIsolatedInstruments[8 * 256];
 // The same output per editor-grid channel: each voice's block is added to the
 // channel it plays for (tfmxdec_voice_channel). A TFMX grid column is a Paula
 // voice, so column c shows voice c. Channel c at c*SCOPE_LEN.
@@ -497,6 +500,7 @@ int tfmx_load_module(void* /*ctx*/, const uint8_t* mdatData, uint32_t mdatLen,
   tfmxdec_set_loop_mode(dec, 1);
   memset(gScope, 0, sizeof(gScope));
   tfmxdec_set_scope_capture(dec, gScope, SCOPE_LEN);
+  tfmxdec_set_instrument_capture(dec, gScopeInstruments, gIsolatedInstruments);
   memset(gChannelNoteStarts, 0, sizeof(gChannelNoteStarts));
   memset(gVoiceStartsSeen, 0, sizeof(gVoiceStartsSeen));
   memset(gChannelLevels, 0, sizeof(gChannelLevels));
@@ -772,6 +776,18 @@ void tfmx_module_isolate_voices(void* /*ctx*/, int mask) {
   TFMXPlayer& p = gPlayers[0];
   if (!p.decoder) return;
   tfmxdec_isolate_voices(p.decoder, (uint32_t)mask);
+}
+
+/** The macro (255 unknown) behind each sample of tfmx_module_scope, in the same layout. */
+EMSCRIPTEN_KEEPALIVE
+uint8_t* tfmx_module_scope_instruments(void* /*ctx*/) {
+  return gScopeInstruments;
+}
+
+/** 256 flags per voice, written by the caller: 1 = that macro is left out of the mix. Applied by tfmx_module_isolate_voices. */
+EMSCRIPTEN_KEEPALIVE
+uint8_t* tfmx_module_isolated_instruments(void* /*ctx*/) {
+  return gIsolatedInstruments;
 }
 
 /**

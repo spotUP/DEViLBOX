@@ -116,6 +116,9 @@ extern "C" {
      * buf + v*capacity, up to `capacity` samples per buffer_fill call, 16-bit
      * stereo mixing only). NULL disables. */
     void tfmxdec_set_scope_capture(void* decoder, int16_t* buf, uint32_t capacity);
+    /* DEViLBOX extension: the instrument (TFMX macro, 255 unknown) of each captured sample, laid out as the scope
+       capture; and 256 flags per voice for the instruments left out of the mix (read by tfmxdec_isolate_voices). */
+    void tfmxdec_set_instrument_capture(void* decoder, uint8_t* buf, const uint8_t* isolated);
 
     /* Return short C-string identifying the detected input data format. */
     const char* tfmxdec_format_id(void* decoder);

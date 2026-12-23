@@ -100,6 +100,8 @@ export class AutomationPlayer {
   private heldThisRow = new Set<string>();
   /** Tone.js instances a lane holds away from their stored config, with their instrument id. */
   private heldInstances = new Map<object, number>();
+  /** Channels whose mixer pan a lane moved. */
+  private pannedChannels = new Set<number>();
   /** The instrument last named on each channel since playback started: a held note sounds on it through the empty rows. */
   private heardInstrument = new Map<number, number>();
   /** False until the first row after a stop or jump: that row sets the modulators to their place in the song. */
@@ -235,7 +237,8 @@ export class AutomationPlayer {
             break;
           }
           case 'pan':
-            engine.setChannelPan(channelIndex, value * 2 - 1); // 0-1 → -1 to 1
+            engine.setMixerChannelPan(channelIndex, value * 2 - 1); // 0-1 → -1 to 1
+            this.pannedChannels.add(channelIndex);
             break;
           case 'mute':
             engine.setChannelMute(channelIndex, value >= 0.5);
@@ -703,6 +706,8 @@ export class AutomationPlayer {
   /** Playback stopped or jumped: every knob, fader and wheel gets back what its lanes moved. */
   public releaseLanes(): void {
     for (const [key, target] of [...this.held]) this.letGo(key, target);
+    for (const ch of this.pannedChannels) getToneEngine().setMixerChannelPan(ch, (readLaneBase('mixer.pan', ch, null) ?? 0.5) * 2 - 1);
+    this.pannedChannels.clear();
     endAllLanes();
     this.running = false;
     for (const [instance, id] of this.heldInstances) {

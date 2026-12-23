@@ -41,6 +41,7 @@ class DivPlatformYM2203: public DivPlatformOPN {
     OPNChannel chan[7];
     DivDispatchOscBuffer* oscBuf[7];
     bool isMuted[7];
+    unsigned char outputMute=0; // 3 FM channels, then 3 PSG
     ym3438_t fm_nuked;
     ymfm::ym2203* fm;
     ymfm::ym2203::output_data fmout;
@@ -82,6 +83,7 @@ class DivPlatformYM2203: public DivPlatformOPN {
     void forceIns();
     void tick(bool sysTick=true);
     void muteChannel(int ch, bool mute);
+    bool muteOutput(int ch, bool mute);
     int getOutputCount();
     bool keyOffAffectsArp(int ch);
     void notifyInsChange(int ins);

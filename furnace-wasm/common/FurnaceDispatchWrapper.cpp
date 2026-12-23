@@ -265,6 +265,9 @@ enum DivSystemLocal {
 // ============================================================
 // Instance management
 // ============================================================
+/** Channel state a song sends only when it changes: a chip that joins mid-song needs it replayed. */
+static const DivDispatchCmds HELD_CMDS[4] = { DIV_CMD_INSTRUMENT, DIV_CMD_VOLUME, DIV_CMD_PITCH, DIV_CMD_PANNING };
+
 struct DispatchInstance {
   DivDispatch* dispatch;
   DivEngine engine;
@@ -299,11 +302,19 @@ struct DispatchInstance {
   // Each instance renders once per block, so all stay on the song clock.
   DispatchInstance* iso[4];
   unsigned long long isoMask[4];   // local channels per slot
+  std::vector<unsigned char> isoIns[4];  // instruments the slot carries, by number + 1; empty = all
+  unsigned long long isoJoined[4] = {};  // signals a slot's shadow has had a note on: before that it is silent there
   unsigned long long userMute;     // channels the user muted
   unsigned long long appliedMute;  // what muteChannel was last told
   bool skipWrites;
   bool samplesRendered;
   std::string flagsStr;            // last set_flags string, replayed on shadows
+  // Per channel, the last value of each command in HELD_CMDS, replayed on a shadow made while the song plays.
+  struct HeldCmds { bool set[4] = {}; int val[4][2] = {}; unsigned int at[4] = {}; };
+  unsigned int heldCount = 0;      // order the held commands came in: the operators of an extended FM channel share a pan
+  std::vector<HeldCmds> held;
+  std::vector<int> soundingIns;    // instrument of the note each channel plays, -1 before the first
+  std::vector<int> signalIns;      // the same per signal, by its first channel (getSignalChan)
 
   DispatchInstance():
     dispatch(nullptr),
@@ -412,18 +423,49 @@ struct DispatchInstance {
   /** Mute what the user muted plus, here, the isolated channels and, in
    *  each shadow, every channel outside its slot. Only changes reach the chip. */
   void applyMutes() {
+    if (skipWrites) return;  // the chip would drop the register writes; furnace_dispatch_set_skip_writes comes back here
     unsigned long long anyIso = 0;
-    for (int s = 0; s < 4; s++) anyIso |= isoMask[s];
-    setMutes(userMute | anyIso);
     for (int s = 0; s < 4; s++) {
-      if (iso[s]) iso[s]->setMutes(userMute | ~isoMask[s]);
+      const unsigned long long carried = isoCarried(s);
+      anyIso |= carried;
+      if (iso[s]) iso[s]->setMutes(userMute, ~carried);
     }
+    setMutes(userMute, anyIso);
   }
 
-  void setMutes(unsigned long long want) {
+  /** The slot's channels whose note is of an instrument the slot carries. Channels that make one signal (the
+   *  operators of an extended FM channel) move together: to the first slot that asks for any of them, by the
+   *  instrument of the latest note among them. Split over two chips they would sound like neither. */
+  unsigned long long isoCarried(int s) {
+    const int n = numChannels < 64 ? numChannels : 64;
+    unsigned long long wanted[4] = {};  // by first channel of the signal
+    for (int t = 0; t <= s; t++) {
+      for (int ch = 0; ch < n; ch++) {
+        const int signal = dispatch->getSignalChan(ch);
+        const size_t ins = (size_t)((signal < (int)signalIns.size() ? signalIns[signal] : -1) + 1);
+        // a note held since before the slot was made sounds on this chip only, and stays in the mix until the next one
+        if (((isoMask[t] >> ch) & 1) && ((isoJoined[t] >> signal) & 1) && (isoIns[t].empty() || (ins < isoIns[t].size() && isoIns[t][ins]))) wanted[t] |= 1ULL << signal;
+      }
+    }
+    unsigned long long m = 0;
+    for (int ch = 0; ch < n; ch++) {
+      const int signal = dispatch->getSignalChan(ch);
+      bool mine = (wanted[s] >> signal) & 1;
+      const bool shared = signal != ch || (ch + 1 < n && dispatch->getSignalChan(ch + 1) == ch);
+      for (int t = 0; t < s && shared; t++) if ((wanted[t] >> signal) & 1) mine = false;
+      if (mine) m |= 1ULL << ch;
+    }
+    return m;
+  }
+
+  void setMutes(unsigned long long user, unsigned long long elsewhere) {
+    unsigned long long want = user;
     const int n = numChannels < 64 ? numChannels : 64;
     for (int ch = 0; ch < n; ch++) {
       const unsigned long long bit = 1ULL << ch;
+      // Silenced at the chip's output the registers stay equal on both chips. A register mute drops or adds writes,
+      // which moves the other channels' notes by some samples; it is the fallback for a chip without the switch.
+      if (!dispatch->muteOutput(ch, (elsewhere & bit) != 0)) want |= elsewhere & bit;
       if (((want ^ appliedMute) & bit) == 0) continue;
       dispatch->muteChannel(ch, (want & bit) != 0);
       appliedMute ^= bit;
@@ -1046,12 +1088,16 @@ extern "C" void furnace_dispatch_set_skip_writes(int handle, int skip) {
     it->second->skipWrites = skip != 0;
     it->second->dispatch->setSkipRegisterWrites(skip != 0);
     for (DispatchInstance* sh : it->second->iso) if (sh) sh->dispatch->setSkipRegisterWrites(skip != 0);
+    it->second->applyMutes();
   }
 }
 
 static void setFlagsInstance(DispatchInstance* inst, DivConfig& flags);
 
 static void resetInstance(DispatchInstance* inst) {
+  inst->held.clear();
+  inst->soundingIns.clear();
+  inst->signalIns.clear();
   {
     int oldRate = inst->dispatch->rate;
     // pitch tables depend on compat flags (linearPitch), chip flags and samples; reset() binds them to channels
@@ -1318,9 +1364,37 @@ int furnace_dispatch_cmd(int handle, int cmd, int chan, int val1, int val2) {
     return -1;
   }
 
+  // The chip commits a new instrument with the note, so the note decides what sounds. Mutes change before the chip
+  // gets the note: changed after its tick they would reach the registers a tick late, and the attack the wrong output.
+  if (cmd == DIV_CMD_NOTE_ON) {
+    const int ins = inst->held.empty() || !inst->held[chan].set[0] ? -1 : inst->held[chan].val[0][0];
+    if (inst->soundingIns.empty()) {
+      inst->soundingIns.assign(inst->numChannels, -1);
+      inst->signalIns.assign(inst->numChannels, -1);
+    }
+    inst->soundingIns[chan] = ins;
+    const int signal = inst->dispatch->getSignalChan(chan);
+    bool changed = inst->signalIns[signal] != ins;
+    inst->signalIns[signal] = ins;
+    for (int s = 0; s < 4; s++) {
+      if (!inst->iso[s] || (inst->isoJoined[s] >> signal) & 1) continue;
+      inst->isoJoined[s] |= 1ULL << signal;
+      changed = true;
+    }
+    if (changed) inst->applyMutes();
+  }
+
   DivCommand dc((DivDispatchCmds)cmd, (unsigned char)chan, val1, val2);
   int ret = inst->dispatch->dispatch(dc);
   for (DispatchInstance* sh : inst->iso) if (sh) sh->dispatch->dispatch(dc);
+  for (int k = 0; k < 4; k++) {
+    if (cmd != HELD_CMDS[k]) continue;
+    if (inst->held.empty()) inst->held.resize(inst->numChannels);
+    inst->held[chan].set[k] = true;
+    inst->held[chan].val[k][0] = val1;
+    inst->held[chan].val[k][1] = val2;
+    inst->held[chan].at[k] = ++inst->heldCount;
+  }
 
   if (g_cmdLogEnabled && g_cmdLog.size() < 500000) {
     // Use pending global channel if set (from sequencer dispatchCmd), otherwise use local channel
@@ -1436,11 +1510,17 @@ void furnace_dispatch_render(int handle, float* outL, float* outR, int numSample
  * Isolate `mask` (bit = this chip's channel) into slot 0-3. The chip stops
  * playing those channels; furnace_dispatch_render_iso plays only them, from
  * a shadow chip that follows the same song. Mask 0 removes the slot.
- * The shadow starts silent: a note already sounding is heard from its next
- * trigger on (chip state cannot be copied).
+ * The shadow starts silent (chip state cannot be copied): a note already
+ * sounding stays in the main mix, and the channel moves to the slot at its next
+ * note on, with the instrument, volume, pitch and panning it holds: the song
+ * sends those only on change.
+ * `carries` (0 = every instrument) limits the slot to instruments: carries[n + 1]
+ * says whether it plays the notes of instrument n, carries[0] a channel before
+ * its first note. The shadow follows every channel whether heard or not, so a
+ * channel moves between chip and slot at any note.
  */
 EMSCRIPTEN_KEEPALIVE
-void furnace_dispatch_set_iso_mask(int handle, int slot, unsigned int mask) {
+void furnace_dispatch_set_iso_mask(int handle, int slot, unsigned int mask, const unsigned char* carries) {
   auto it = g_instances.find(handle);
   if (it == g_instances.end() || slot < 0 || slot >= 4) return;
   DispatchInstance* inst = it->second;
@@ -1455,13 +1535,33 @@ void furnace_dispatch_set_iso_mask(int handle, int slot, unsigned int mask) {
     resetInstance(sh);
     if (inst->samplesRendered) sh->dispatch->renderSamples(0);
     sh->dispatch->setSkipRegisterWrites(inst->skipWrites);
+    // shortcut: a chip mode an effect set earlier (noise mode, an FM operator level) is not replayed, record those commands too when a song needs it
+    std::map<unsigned int, DivCommand> inOrder;
+    for (size_t ch = 0; ch < inst->held.size(); ch++) {
+      for (int k = 0; k < 4; k++) {
+        const auto& h = inst->held[ch];
+        if (h.set[k]) inOrder.emplace(h.at[k], DivCommand(HELD_CMDS[k], (unsigned char)ch, h.val[k][0], h.val[k][1]));
+      }
+    }
+    for (const auto& c : inOrder) sh->dispatch->dispatch(c.second);
     inst->iso[slot] = sh;
+    inst->isoJoined[slot] = 0;
   } else if (mask == 0 && inst->iso[slot]) {
     delete inst->iso[slot];
     inst->iso[slot] = nullptr;
   }
   inst->isoMask[slot] = mask;
+  if (carries) inst->isoIns[slot].assign(carries, carries + 257);
+  else inst->isoIns[slot].clear();
   inst->applyMutes();
+}
+
+/** Instrument of the note a channel plays, -1 before its first note. */
+EMSCRIPTEN_KEEPALIVE
+int furnace_dispatch_get_chan_ins(int handle, int chan) {
+  auto it = g_instances.find(handle);
+  if (it == g_instances.end() || chan < 0 || chan >= (int)it->second->soundingIns.size()) return -1;
+  return it->second->soundingIns[chan];
 }
 
 /** One block of an isolation slot's channels; silence when the slot is empty. */
@@ -1480,7 +1580,7 @@ void furnace_dispatch_render_iso(int handle, int slot, float* outL, float* outR,
 /** The chip a channel's scope lives on: its isolation shadow, if any. */
 static DivDispatch* oscSource(DispatchInstance* inst, int chan) {
   for (int s = 0; s < 4; s++) {
-    if (inst->iso[s] && chan < 64 && (inst->isoMask[s] >> chan) & 1) return inst->iso[s]->dispatch;
+    if (inst->iso[s] && chan < 64 && (inst->isoCarried(s) >> chan) & 1) return inst->iso[s]->dispatch;
   }
   return inst->dispatch;
 }

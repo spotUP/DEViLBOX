@@ -3896,6 +3896,8 @@ var _tfmx_init,
   _tfmx_module_walk_data,
   _tfmx_module_mute_voice,
   _tfmx_module_isolate_voices,
+  _tfmx_module_scope_instruments,
+  _tfmx_module_isolated_instruments,
   _tfmx_module_preview_macro,
   _tfmx_key_load,
   _tfmx_key_note,
@@ -3948,6 +3950,8 @@ function assignWasmExports(wasmExports) {
   _tfmx_module_walk_data = Module['_tfmx_module_walk_data'] = wasmExports['tfmx_module_walk_data'];
   _tfmx_module_mute_voice = Module['_tfmx_module_mute_voice'] = wasmExports['tfmx_module_mute_voice'];
   _tfmx_module_isolate_voices = Module['_tfmx_module_isolate_voices'] = wasmExports['tfmx_module_isolate_voices'];
+  _tfmx_module_scope_instruments = Module['_tfmx_module_scope_instruments'] = wasmExports['tfmx_module_scope_instruments'];
+  _tfmx_module_isolated_instruments = Module['_tfmx_module_isolated_instruments'] = wasmExports['tfmx_module_isolated_instruments'];
   _tfmx_module_preview_macro = Module['_tfmx_module_preview_macro'] = wasmExports['tfmx_module_preview_macro'];
   _tfmx_key_load = Module['_tfmx_key_load'] = wasmExports['tfmx_key_load'];
   _tfmx_key_note = Module['_tfmx_key_note'] = wasmExports['tfmx_key_note'];

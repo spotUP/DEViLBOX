@@ -103,7 +103,7 @@ export const toast: DubMove = {
       try {
         const tone = getToneEngine();
         const now = ctx.currentTime;
-        for (const g of [tone.masterInput.gain, tone.synthBus.gain]) {
+        for (const g of [tone.masterInput.gain, tone.pannedStripInput.gain, tone.synthBus.gain]) {
           const param = g as unknown as AudioParam;
           const prev = duckParam(param, now, duckFactor, attackSec);
           duckedParams.push({ param, prev });

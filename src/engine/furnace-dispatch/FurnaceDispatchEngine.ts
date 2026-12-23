@@ -12,10 +12,10 @@ import { FurnaceEffectRouter } from './FurnaceEffectRouter';
 import { collectIns2Uploads } from './ins2Uploads';
 import type { PlaybackCoordinator } from '@engine/PlaybackCoordinator';
 import type { TrackerSong } from '@engine/TrackerReplayer';
-import type { IsolationCapableEngine } from '@engine/tone/ChannelRoutedEffects';
+import type { IsolationCapableEngine, SlotInstruments } from '@engine/tone/ChannelRoutedEffects';
 // The 'furnace' isolation resolver is hardcoded in ChannelRoutedEffects; a static import of it from here put the app
 // graph into the DJ render worker bundle.
-import { rebuildDubConnections } from '@stores/storeAccess';
+import { getInstrumentStoreRefOrNull, rebuildDubConnections, scheduleWasmEffectRebuild } from '@stores/storeAccess';
 import {
   createWASMAssetsCache,
   type WASMAssetsCache,
@@ -1222,6 +1222,7 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
         break;
 
       case 'seqPosition':
+        this.onSongRow?.({ position: data.order as number, row: data.row as number });
         for (const cb of this._seqPositionCallbacks) {
           cb(data.order as number, data.row as number, data.audioTime as number | undefined);
         }
@@ -2029,11 +2030,38 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
     return this._nativeCtx;
   }
 
-  addIsolation(slotIndex: number, channelMask: number): void {
+  /** The sequencer plays the song's own instruments; a derived (composed) song numbers them its own way. */
+  private _playsSongInstruments = false;
+
+  /** The song row as it plays, null on stop: the isolation slots of instruments sleep between their notes (slotSleep.ts). */
+  onSongRow: ((at: { position: number; row: number } | null) => void) | null = null;
+
+  supportsInstrumentSlots(): boolean {
+    return this._playsSongInstruments;
+  }
+
+  /** DEViLBOX instrument ids as the instrument column of the module numbers them (collectIns2Uploads fills those slots). */
+  private _moduleInstruments(ids: readonly number[]): number[] {
+    const instruments = getInstrumentStoreRefOrNull()?.getState().instruments ?? [];
+    return instruments.flatMap((inst, i) => (ids.includes(inst.id) ? [inst.furnace?.furnaceIndex ?? i] : []));
+  }
+
+  addIsolation(slotIndex: number, channelMask: number, instruments?: SlotInstruments): void {
     if (!this.workletNode || slotIndex < 0 || slotIndex >= FurnaceDispatchEngine.MAX_ISOLATION_SLOTS) return;
     this._isolationSlotMasks[slotIndex] = channelMask;
-    this.workletNode.port.postMessage({ type: 'addIsolation', slotIndex, channelMask });
+    this.workletNode.port.postMessage({
+      type: 'addIsolation', slotIndex, channelMask,
+      ...(instruments?.only && { only: this._moduleInstruments(instruments.only) }),
+      ...(instruments?.without && { without: this._moduleInstruments(instruments.without) }),
+    });
     console.log(`[FurnaceDispatch] addIsolation: slot=${slotIndex}, mask=0x${channelMask.toString(16)}`);
+  }
+
+  /** Move a running slot to other channels; the instruments it is limited to stay. */
+  updateIsolationMask(slotIndex: number, channelMask: number): void {
+    if (!this.workletNode || slotIndex < 0 || slotIndex >= FurnaceDispatchEngine.MAX_ISOLATION_SLOTS) return;
+    this._isolationSlotMasks[slotIndex] = channelMask;
+    this.workletNode.port.postMessage({ type: 'updateIsolationMask', slotIndex, channelMask });
   }
 
   removeIsolation(slotIndex: number): void {
@@ -2179,12 +2207,15 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
     this.workletNode?.port.postMessage({ type: 'seqPlay', order, row });
     // Re-hydrate per-channel dub sends (idempotent when none active).
     rebuildDubConnections();
+    // Whether instruments get slots depends on the song that now plays.
+    scheduleWasmEffectRebuild();
   }
 
   /** Stop sequencer playback */
   seqStop(): void {
     this.workletNode?.port.postMessage({ type: 'seqStop' });
     meterFeed.clearHeld();
+    this.onSongRow?.(null);
   }
 
   /** Seek to position without starting playback */
@@ -2278,6 +2309,7 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
     if (!opts.song.furnaceNative) {
       return { started: false };
     }
+    this._playsSongInstruments = !opts.ins2Uploads;
     // The samples and wavetables uploaded below are the SONG's. They used to be
     // whatever the last .fur parse had left on this singleton: a song restored
     // from a save (no parse) played its ES5506 instruments with no sample

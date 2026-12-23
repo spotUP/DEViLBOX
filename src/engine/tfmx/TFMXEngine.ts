@@ -10,6 +10,7 @@
 
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
+import { getFormatStoreRefOrNull } from '@stores/storeAccess';
 import { ChannelMeterFeed } from '../tone/channelMeterFeed';
 import {
   WASMChannelOutputsEngine,
@@ -110,8 +111,8 @@ export class TFMXEngine extends WASMChannelOutputsEngine {
     const ctx = this.audioContext;
 
     // Output 0 is the mix; 5..36 carry each voice as a dub send
-    // (worklets/channel-outputs.js). No isolation slots: the decoder mixes in
-    // C, so a voice cannot be taken out of output 0 from the worklet.
+    // (worklets/channel-outputs.js), 1..4 the isolation slots: the decoder
+    // leaves their voices and instruments out of its mix itself.
     this.workletNode = new AudioWorkletNode(ctx, 'tfmx-processor', channelOutputNodeOptions(8));
 
     this.workletNode.port.onmessage = (event) => {
@@ -283,6 +284,14 @@ export class TFMXEngine extends WASMChannelOutputsEngine {
     this._positionCallbacks = [];
     this._songEndCallbacks = [];
   }
+
+  /** The TFMX decoder tells which macro each voice plays; the Hippel decoder in the same engine does not. */
+  override supportsInstrumentSlots(): boolean {
+    return !!(getFormatStoreRefOrNull()?.getState() as { tfmxFileData?: ArrayBuffer | null } | undefined)?.tfmxFileData;
+  }
+
+  /** Instrument ids are the module's macros + 1. */
+  protected override playerInstruments(ids: readonly number[]): number[] { return ids.map((id) => id - 1); }
 
   onPositionUpdate(callback: (update: TFMXModulePosition) => void): () => void {
     this._positionCallbacks.push(callback);

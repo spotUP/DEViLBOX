@@ -41,6 +41,8 @@ class DivPlatformGenesisExt: public DivPlatformGenesis {
     void forceIns();
     void tick(bool sysTick=true);
     void muteChannel(int ch, bool mute);
+    bool muteOutput(int ch, bool mute);
+    int getSignalChan(int ch) { return (ch>=extChanOffs && ch<extChanOffs+4)?extChanOffs:ch; }
     bool keyOffAffectsArp(int ch);
     bool keyOffAffectsPorta(int ch);
     void notifyInsChange(int ins);

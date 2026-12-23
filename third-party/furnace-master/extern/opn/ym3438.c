@@ -1008,6 +1008,7 @@ static void OPN2_ChOutput(ym3438_t *chip)
             /* Lock value */
             chip->ch_lock = chip->ch_out[channel];
         }
+        chip->ch_lock_mute = (chip->output_mute >> channel) & 1;
         chip->ch_lock_l = chip->pan_l[channel];
         chip->ch_lock_r = chip->pan_r[channel];
     }
@@ -1024,6 +1025,7 @@ static void OPN2_ChOutput(ym3438_t *chip)
     {
         out = chip->ch_lock;
     }
+    if (chip->ch_lock_mute) out = 0;
     chip->mol = 0;
     chip->mor = 0;
 

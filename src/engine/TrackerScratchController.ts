@@ -228,12 +228,12 @@ export class TrackerScratchController {
     // live-song gate, so a held record replaces the song instead of sitting on top of it.
     const engine = getToneEngine();
 
-    const songMerge = getNativeAudioNode(engine.masterEffectsInput as unknown as Record<string, unknown>);
+    const songMerge = getNativeAudioNode(engine.songMix as unknown as Record<string, unknown>);
     const playbackDest = getNativeAudioNode(engine.getScratchPlaybackInput() as unknown as Record<string, unknown>);
 
     const captureInput = this.scratchBuffer.captureInput;
     if (songMerge && playbackDest && captureInput) {
-      // Tap: masterEffectsInput -> captureNode. Every song source merges there (sequencer,
+      // Tap: songMix -> captureNode. Every song source merges there (sequencer,
       // native WASM engines, synth bus, channel strips, channel-routed FX slots, send returns),
       // before the master FX, which then apply once, after the gate.
       songMerge.connect(captureInput);

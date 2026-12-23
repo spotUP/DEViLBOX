@@ -67,7 +67,7 @@ void DivPlatformGenesis::processDAC(int iRate) {
       for (int i=5; i<7; i++) {
         if (chan[i].dacSample!=-1) {
           DivSample* s=parent->getSample(chan[i].dacSample);
-          if (!isMuted[i] && s->samples>0 && chan[i].dacPos<s->samples) {
+          if (!isMuted[i] && !((outputMute>>i)&1) && s->samples>0 && chan[i].dacPos<s->samples) {
             if (parent->song.compatFlags.noOPN2Vol) {
               chan[i].dacOutput=s->data8[chan[i].dacDirection?(s->samples-chan[i].dacPos-1):chan[i].dacPos];
             } else {
@@ -143,6 +143,10 @@ void DivPlatformGenesis::processDAC(int iRate) {
 void DivPlatformGenesis::acquire_nuked(short** buf, size_t len) {
   thread_local short o[2];
   thread_local int os[2];
+
+  // the DAC carries both sample channels: it is silent only when both are
+  fm.output_mute=outputMute;
+  if (softPCM && (chan[5].dacMode || chan[6].dacMode) && ((outputMute>>5)&3)!=3) fm.output_mute&=~(1<<5);
 
   for (int i=0; i<7; i++) {
     oscBuf[i]->begin(len);
@@ -1000,6 +1004,13 @@ void DivPlatformGenesis::muteChannel(int ch, bool mute) {
     ch--;
   }
   rWrite(chanOffs[ch]+ADDR_LRAF,(IS_REALLY_MUTED(ch)?0:(chan[ch].pan<<6))|(chan[ch].state.fms&7)|((chan[ch].state.ams&3)<<4));
+}
+
+bool DivPlatformGenesis::muteOutput(int ch, bool mute) {
+  // only the Nuked-OPN2 core has the switch; the second sample channel is mixed in processDAC
+  if (useYMFM!=0 || ch>(softPCM?6:5)) return false;
+  if (mute) outputMute|=1<<ch; else outputMute&=~(1<<ch);
+  return true;
 }
 
 void DivPlatformGenesis::commitState(int ch, DivInstrument* ins) {

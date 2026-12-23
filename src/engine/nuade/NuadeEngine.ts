@@ -27,7 +27,7 @@ import {
   NUADE_NODE_VOICES, type NuadeIn, type NuadeOut, type NuadeVoiceState,
 } from './nuadeProtocol';
 import { nuadeVoiceCounter } from './nuadeProbe';
-import { nuadeFormatForPlayer } from './nuadeFormats';
+import { nuadeFormatForPlayer, NUADE_INSTRUMENT_BASE } from './nuadeFormats';
 import { createNuadeEditPort, recordNuadePlayerCaps, type NuadeEditPort } from './nuadeEditPort';
 import { outputLatencyFrames } from '../audioLatency';
 
@@ -66,8 +66,12 @@ export class NuadeEngine extends WASMChannelOutputsEngine implements SubsongPlay
   private readonly voiceCallbacks = new Set<(voices: NuadeVoiceState[]) => void>();
   private readonly stateRequests: Array<(bytes: ArrayBuffer) => void> = [];
 
+  /** The song row as it plays, null on stop: the isolation slots of instruments sleep between their notes (slotSleep.ts). */
+  onSongRow: ((at: { position: number; row: number } | null) => void) | null = null;
+
   private constructor() {
     super();
+    this.follow.onPosition(({ songPos, row }) => this.onSongRow?.({ position: songPos, row }));
     this.initialize(NuadeEngine.cache);
   }
 
@@ -232,7 +236,7 @@ export class NuadeEngine extends WASMChannelOutputsEngine implements SubsongPlay
     this.post({ type: 'play', latencyFrames: outputLatencyFrames(this.audioContext) });
     this.afterPlay();
   }
-  stop(): void { this.meterFeed.clearHeld(); this.post({ type: 'stop' }); }
+  stop(): void { this.meterFeed.clearHeld(); this.post({ type: 'stop' }); this.onSongRow?.(null); }
   pause(): void { this.post({ type: 'pause' }); }
 
   private _keyModule: ArrayBuffer | null = null;
@@ -293,6 +297,14 @@ export class NuadeEngine extends WASMChannelOutputsEngine implements SubsongPlay
 
   /** DEViLBOX stereo separation 0-100 (%): 100 = full Amiga L/R, 0 = mono. The worklet scales it to nuade's 0..1. */
   override setStereoSeparation(percent: number): void { this.post({ type: 'setStereoSeparation', value: percent }); }
+
+  /** The player says which instrument each voice plays; slots use it where its numbers are known to be the grid's. */
+  override supportsInstrumentSlots(): boolean { return (this._loaded?.playerId ?? '') in NUADE_INSTRUMENT_BASE; }
+
+  protected override playerInstruments(ids: readonly number[]): number[] {
+    const base = NUADE_INSTRUMENT_BASE[this._loaded?.playerId ?? ''] ?? 0;
+    return ids.map((id) => id - base);
+  }
 
   /**
    * The mute mask a row clip is rendered with: the mixer's (bit N set = voice N audible) without the voices an isolation

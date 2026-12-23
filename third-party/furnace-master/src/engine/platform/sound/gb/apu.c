@@ -74,6 +74,8 @@ static uint8_t agb_bias_for_channel(GB_gameboy_t *gb, unsigned index)
 
 static void update_sample(GB_gameboy_t *gb, unsigned index, int8_t value, unsigned cycles_offset)
 {
+    /* DEViLBOX: a channel silenced at the output, its registers untouched */
+    uint8_t nr51 = gb->io_registers[GB_IO_NR51] & ~(gb->apu_output.output_mute * 0x11);
     if (gb->model >= GB_MODEL_AGB) {
         /* On the AGB, because no analog mixing is done, the behavior of NR51 is a bit different.
            A channel that is not connected to a terminal is idenitcal to a connected channel
@@ -92,14 +94,14 @@ static void update_sample(GB_gameboy_t *gb, unsigned index, int8_t value, unsign
             GB_sample_t output;
             uint8_t bias = agb_bias_for_channel(gb, index);
             
-            if (gb->io_registers[GB_IO_NR51] & (1 << index)) {
+            if (nr51 & (1 << index)) {
                 output.right = (0xf - value * 2 + bias) * right_volume;
             }
             else {
                 output.right = 0xf * right_volume;
             }
             
-            if (gb->io_registers[GB_IO_NR51] & (0x10 << index)) {
+            if (nr51 & (0x10 << index)) {
                 output.left = (0xf - value * 2 + bias) * left_volume;
             }
             else {
@@ -124,11 +126,11 @@ static void update_sample(GB_gameboy_t *gb, unsigned index, int8_t value, unsign
 
     if (gb->apu_output.sample_rate) {
         unsigned right_volume = 0;
-        if (gb->io_registers[GB_IO_NR51] & (1 << index)) {
+        if (nr51 & (1 << index)) {
             right_volume = (gb->io_registers[GB_IO_NR50] & 7) + 1;
         }
         unsigned left_volume = 0;
-        if (gb->io_registers[GB_IO_NR51] & (0x10 << index)) {
+        if (nr51 & (0x10 << index)) {
             left_volume = ((gb->io_registers[GB_IO_NR50] >> 4) & 7) + 1;
         }
         GB_sample_t output = {(0xf - value * 2) * left_volume, (0xf - value * 2) * right_volume};
@@ -136,6 +138,15 @@ static void update_sample(GB_gameboy_t *gb, unsigned index, int8_t value, unsign
             refresh_channel(gb, index, cycles_offset);
             gb->apu_output.current_sample[index] = output;
         }
+    }
+}
+
+void GB_apu_set_output_mute(GB_gameboy_t *gb, uint8_t mask)
+{
+    if (gb->apu_output.output_mute == mask) return;
+    gb->apu_output.output_mute = mask;
+    for (unsigned i = GB_N_CHANNELS; i--;) {
+        update_sample(gb, i, gb->apu.samples[i], 0);
     }
 }
 

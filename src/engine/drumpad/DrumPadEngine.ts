@@ -110,6 +110,8 @@ export class DrumPadEngine {
       if (trackerMix) {
         this.dubBus.registerWholeMixTap('tracker-master-input', trackerMix);
       }
+      const pannedMix = getNativeAudioNode(tone.pannedStripInput as any);
+      if (pannedMix) this.dubBus.registerWholeMixTap('tracker-panned-input', pannedMix);
       // Master-insert endpoints. The bass shelf + mid scoop + stereo width
       // splice between `masterEffectsInput` and `blepInput` so those controls
       // shape the WHOLE mix, dry and wet together.

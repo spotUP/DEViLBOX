@@ -741,6 +741,7 @@ void TFMXDecoder::noteCmd() {
         v.keyUp = false;
         v.loopsForever = false;
         v.macro.offset = getMacroOffset(cmd.bb & 0x7f);
+        v.ch->instrument = cmd.bb & 0x7f;  // DEViLBOX: which instrument this voice plays
         v.macro.step = 0;
         v.macro.wait = 0;
         v.macro.loop = 0xff;

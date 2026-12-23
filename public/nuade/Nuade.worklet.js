@@ -46,6 +46,9 @@ class NuadeProcessor extends AudioWorkletProcessor {
     this.vuPtr = 0;       // MAX_VOICES floats
     this.outBuf = null;
     this.voiceBufs = [];
+    // Per voice, the instrument number each rendered frame plays; written only while an isolation slot is limited to
+    // instruments (channel-outputs.js needsInstruments).
+    this.instBufs = Array.from({ length: MAX_VOICES }, () => new Int32Array(QUANTUM).fill(-1));
     this.lastHeapBuffer = null;
     this.initialized = false;
     this.initializing = false;
@@ -630,9 +633,9 @@ class NuadeProcessor extends AudioWorkletProcessor {
    * One quantum to the outputs: the main mix, each voice to the isolation slots and dub sends (where the mixer put it),
    * every voice to the scope stream. `stereo` is interleaved, `voices` one mono buffer per voice, `pans` each voice's
    * pan in the mix; `rendered` frames of the `n` the host asked for are real, the rest is silence. Playback and the
-   * row clip both come through here.
+   * row clip both come through here; `instruments` (playback only) = the instrument number of each frame per voice.
    */
-  emit(output, outputs, stereo, voices, pans, n, rendered) {
+  emit(output, outputs, stereo, voices, pans, n, rendered, instruments = null) {
     const outL = output[0], outR = output[1];
     for (let i = 0; i < rendered; i++) {
       outL[i] = stereo[i * 2];
@@ -645,7 +648,7 @@ class NuadeProcessor extends AudioWorkletProcessor {
       // (mute or another channel's solo) feeds no isolation slot and no dub send: its buffer stays full for the scopes,
       // so it is left out here, or a solo is undone for every channel an effect isolates.
       const audible = voices.map((b, v) => (v >= 32 || (this.userMask >>> v) & 1 ? b : null));
-      o.write(outputs, audible, rendered, (ch) => (1 + (pans[ch] || 0)) / 2, 1);
+      o.write(outputs, audible, rendered, (ch) => (1 + (pans[ch] || 0)) / 2, 1, 1, instruments);
     }
     // Every sample of each voice, for the oscilloscopes and per-channel role classifiers (worklets/channel-stream.js).
     if (globalThis.DevilboxChannelStream && rendered > 0) {
@@ -677,6 +680,41 @@ class NuadeProcessor extends AudioWorkletProcessor {
     if (!this.clip.active && this._stream) { this._stream.flush(); this._stream.discontinue(); }
   }
 
+  /** Render `frames` song frames at offset `at` of outPtr / voicePtr; which instrument each voice plays when a slot asks. */
+  renderPart(at, frames) {
+    const got = this.module._nw_render(this.outPtr + at * 8, this.voicePtr + at * 4, frames, QUANTUM);
+    if (got > 0 && this._outs && this._outs.needsInstruments) this.readInstruments(at, got);
+    return got;
+  }
+
+  /** The player's instrument number on each voice at song frame `frame` (nw_snapshot, the last tick before it), -1 for none. */
+  instrumentsAt(frame) {
+    const m = this.module;
+    const out = new Int32Array(this.voices).fill(-1);
+    if (!m._nw_snapshot(frame, this.snapPtr)) return out;
+    const w = new Int32Array(m.HEAPU8.buffer, this.snapPtr, SNAPSHOT_WORDS);
+    for (let v = 0; v < Math.min(this.voices, w[7]); v++) out[v] = w[10 + v * 5 + 1];
+    return out;
+  }
+
+  /**
+   * Fill instBufs[voice][at .. at + got) for the frames just rendered. A tick can start inside them: where the first and
+   * the last frame differ the change is searched by halves, so each frame gets the instrument of its own tick.
+   */
+  readInstruments(at, got) {
+    const start = this.module._nw_position() - got;
+    const fill = (from, to, first, last) => {
+      if (to - from > 1 && first.some((id, v) => id !== last[v])) {
+        const mid = (from + to) >> 1;
+        fill(from, mid, first, this.instrumentsAt(start + mid - 1));
+        fill(mid, to, this.instrumentsAt(start + mid), last);
+        return;
+      }
+      for (let v = 0; v < this.voices; v++) this.instBufs[v].fill(first[v], at + from, at + to);
+    };
+    fill(0, got, this.instrumentsAt(start), this.instrumentsAt(start + got - 1));
+  }
+
   /**
    * Renders up to n (<= QUANTUM) song frames into outPtr / voicePtr, with the Play Pattern loop's save and wrap (song
    * frames: a varispeed reads the song through this). Returns the frames rendered.
@@ -690,21 +728,21 @@ class NuadeProcessor extends AudioWorkletProcessor {
     const cross = L && !wraps ? m._nw_position() : -1;
     if (pos >= 0 && (pos < L.startFrame || pos >= L.endFrame)) {
       this.commitLoop(); // outside the range (Play Pattern while the song plays elsewhere): jump in now
-      rendered = m._nw_render(this.outPtr, this.voicePtr, n, QUANTUM);
+      rendered = this.renderPart(0, n);
     } else if (cross >= 0 && cross <= L.startFrame && cross + n > L.startFrame) {
       // The playing song reaches the loop start inside this quantum: save its state there (the first pass's wrap).
-      const a = cross < L.startFrame ? m._nw_render(this.outPtr, this.voicePtr, L.startFrame - cross, QUANTUM) : 0;
+      const a = cross < L.startFrame ? this.renderPart(0, L.startFrame - cross) : 0;
       if (cross + a === L.startFrame) this.saveSong();
-      rendered = a + m._nw_render(this.outPtr + a * 8, this.voicePtr + a * 4, n - a, QUANTUM);
+      rendered = a + this.renderPart(a, n - a);
     } else if (pos >= 0 && pos + n > L.endFrame) {
       // The loop end falls inside this quantum: render up to it, hand over, render the rest from the loop start.
       const k = L.endFrame - pos;
-      const a = m._nw_render(this.outPtr, this.voicePtr, k, QUANTUM);
+      const a = this.renderPart(0, k);
       this.commitLoop();
       if (mask !== this.appliedMask) { m._nw_set_mute_mask(mask | 0); this.appliedMask = mask; }
-      rendered = a + m._nw_render(this.outPtr + a * 8, this.voicePtr + a * 4, n - a, QUANTUM);
+      rendered = a + this.renderPart(a, n - a);
     } else {
-      rendered = m._nw_render(this.outPtr, this.voicePtr, n, QUANTUM);
+      rendered = this.renderPart(0, n);
     }
     return rendered;
   }
@@ -725,15 +763,18 @@ class NuadeProcessor extends AudioWorkletProcessor {
       frac: 0, held: 0,
       src: new Float32Array(VS_SRC_MAX * 2), srcV: Array.from({ length: MAX_VOICES }, () => new Float32Array(VS_SRC_MAX)),
       out: new Float32Array(QUANTUM * 2), outV: Array.from({ length: MAX_VOICES }, () => new Float32Array(QUANTUM)),
+      srcI: Array.from({ length: MAX_VOICES }, () => new Int32Array(VS_SRC_MAX).fill(-1)), outI: Array.from({ length: MAX_VOICES }, () => new Int32Array(QUANTUM)),
     };
     const end = vs.frac + n * rate;
     const need = Math.max(Math.floor(vs.frac + (n - 1) * rate) + 1, Math.floor(end)) + 1;
     let avail = vs.held;
+    const instruments = this._outs && this._outs.needsInstruments;
     while (avail < need) {
       const got = this.renderSong(Math.min(QUANTUM, need - avail), mask);
       if (got <= 0) break;
       vs.src.set(this.outBuf.subarray(0, got * 2), avail * 2);
       for (let v = 0; v < V; v++) vs.srcV[v].set(this.voiceBufs[v].subarray(0, got), avail);
+      if (instruments) for (let v = 0; v < V; v++) vs.srcI[v].set(this.instBufs[v].subarray(0, got), avail);
       avail += got;
     }
     let outN = 0;
@@ -746,12 +787,14 @@ class NuadeProcessor extends AudioWorkletProcessor {
       vs.out[outN * 2] = vs.src[j * 2] + (vs.src[k * 2] - vs.src[j * 2]) * f;
       vs.out[outN * 2 + 1] = vs.src[j * 2 + 1] + (vs.src[k * 2 + 1] - vs.src[j * 2 + 1]) * f;
       for (let v = 0; v < V; v++) { const b = vs.srcV[v]; vs.outV[v][outN] = b[j] + (b[k] - b[j]) * f; }
+      if (instruments) for (let v = 0; v < V; v++) vs.outI[v][outN] = vs.srcI[v][j];
     }
     const adv = Math.min(Math.floor(end), avail);
     vs.held = avail - adv;
     vs.frac = end - Math.floor(end);
     vs.src.copyWithin(0, adv * 2, avail * 2);
     for (let v = 0; v < V; v++) vs.srcV[v].copyWithin(0, adv, avail);
+    if (instruments) for (let v = 0; v < V; v++) vs.srcI[v].copyWithin(0, adv, avail);
     return outN;
   }
 
@@ -783,7 +826,7 @@ class NuadeProcessor extends AudioWorkletProcessor {
     const voices = (this.vs ? this.vs.outV : this.voiceBufs).slice(0, this.voices).map((b) => b.subarray(0, rendered));
     m._nw_pans(this.panPtr, this.voices);
     const pans = new Float32Array(m.HEAPU8.buffer, this.panPtr, Math.max(1, this.voices));
-    this.emit(output, outputs, stereo, voices, pans, n, rendered);
+    this.emit(output, outputs, stereo, voices, pans, n, rendered, this.vs ? this.vs.outI : this.instBufs);
     this.mixKey(output);
     if (rendered > 0) this.postPosition();
     if ((++this.quanta % VU_EVERY) === 0) this.postVu();

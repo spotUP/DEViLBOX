@@ -125,6 +125,8 @@ typedef struct
     /* Settings */
     Bit8u chip_type;
     Bit8u msw;
+    Bit8u output_mute; /* DEViLBOX: channels silenced at the output, one bit each */
+    Bit8u ch_lock_mute;
     /* FM */
     Bit16s fm_op1[6][2];
     Bit16s fm_op2[6];

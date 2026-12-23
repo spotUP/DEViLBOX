@@ -66,6 +66,7 @@ struct SonixSong {
     // Filled during snx_mix_frames with the DAC-scaled mono sample per channel
     // (READ-only capture — never feeds back into the audio path).
     i16 scope_buf[SONIX_NUM_CHANNELS][2048];
+    u8 scope_inst[SONIX_NUM_CHANNELS][2048]; // instrument slot (0-63) behind each scope_buf frame
     int scope_count;      // number of valid frames in scope_buf (min(total, 2048))
     int scope_write_pos;  // cumulative frame offset within the current decode call
     char instrument_names[64][64];
@@ -2691,6 +2692,7 @@ static void snx_mix_frames(SonixSong* song, f32* buffer, int num_frames) {
         if (scope_pos < 2048) {
             for (int ch = 0; ch < SONIX_NUM_CHANNELS; ch++) {
                 song->scope_buf[ch][scope_pos] = 0;
+                song->scope_inst[ch][scope_pos] = song->snx_inst_index[ch] & 63u;
             }
         }
 

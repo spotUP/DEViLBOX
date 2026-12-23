@@ -44,6 +44,7 @@ export async function collectDryGains(): Promise<Array<{ param: AudioParam; prev
   try {
     const tone = getToneEngine();
     push(tone.masterInput.gain as unknown as AudioParam);
+    push(tone.pannedStripInput?.gain as unknown as AudioParam | undefined);
     push(tone.synthBus.gain as unknown as AudioParam);
   } catch { /* tone engine not initialized */ }
 

@@ -24,6 +24,7 @@
 
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { rebuildDubConnections, scheduleWasmEffectRebuild } from '@stores/storeAccess';
+import type { SlotInstruments } from '@engine/tone/ChannelRoutedEffects';
 import { endWorklet } from '@engine/audio/endWorklet';
 
 /** Mutable cache stored as a static field on each subclass. */
@@ -407,21 +408,46 @@ export abstract class WASMChannelOutputsEngine extends WASMSingletonBase {
 
   /** The mask each isolation slot holds in the worklet, as last posted (a row preview renders without these voices). */
   private _slotMasks: number[] = [0, 0, 0, 0];
+  /** The instruments each slot is limited to (DEViLBOX instrument ids), undefined for whole voices. */
+  private _slotInstruments: (SlotInstruments | undefined)[] = [];
 
-  /** Voices taken out of the main mix by an isolation slot, as the worklet holds them. */
+  /**
+   * Voices taken out of the main mix by an isolation slot, as the worklet holds them. A slot limited to instruments
+   * takes no whole voice out: the worklet moves that instrument's stretches only.
+   */
   get isolatedMask(): number {
-    return this._slotMasks.reduce((a, b) => (a | b) >>> 0, 0) >>> 0;
+    return this._slotMasks.reduce((a, b, s) => (this._slotInstruments[s] ? a : (a | b) >>> 0), 0) >>> 0;
   }
 
-  /** A replaced node starts with no isolation: forget what the old one held. */
-  protected clearIsolationTracking(): void { this._slotMasks = [0, 0, 0, 0]; }
+  /**
+   * Whether a slot can carry some of the module's instruments only. True for an engine whose worklet hands the
+   * instrument each voice plays, read from the player, to DevilboxChannelOutputs.write.
+   */
+  supportsInstrumentSlots(): boolean { return false; }
 
-  addIsolation(slotIndex: number, channelMask: number): void {
+  /** DEViLBOX instrument ids as the player's own instrument numbers. */
+  protected playerInstruments(ids: readonly number[]): number[] { return [...ids]; }
+
+  /** A replaced node starts with no isolation: forget what the old one held. */
+  protected clearIsolationTracking(): void { this._slotMasks = [0, 0, 0, 0]; this._slotInstruments = []; }
+
+  addIsolation(slotIndex: number, channelMask: number, instruments?: SlotInstruments): void {
+    this._slotInstruments[slotIndex] = instruments;
     if (Number.isInteger(slotIndex) && slotIndex >= 0 && slotIndex < this._slotMasks.length) this._slotMasks[slotIndex] = channelMask >>> 0;
-    this.workletNode?.port.postMessage({ type: 'addIsolation', slotIndex, channelMask });
+    this.workletNode?.port.postMessage({
+      type: 'addIsolation', slotIndex, channelMask,
+      ...(instruments?.only && { only: this.playerInstruments(instruments.only) }),
+      ...(instruments?.without && { without: this.playerInstruments(instruments.without) }),
+    });
+  }
+
+  /** Move a running slot to other voices; the instruments it is limited to stay. */
+  updateIsolationMask(slotIndex: number, channelMask: number): void {
+    this.addIsolation(slotIndex, channelMask, this._slotInstruments[slotIndex]);
   }
 
   removeIsolation(slotIndex: number): void {
+    this._slotInstruments[slotIndex] = undefined;
     if (Number.isInteger(slotIndex) && slotIndex >= 0 && slotIndex < this._slotMasks.length) this._slotMasks[slotIndex] = 0;
     this.workletNode?.port.postMessage({ type: 'removeIsolation', slotIndex });
   }

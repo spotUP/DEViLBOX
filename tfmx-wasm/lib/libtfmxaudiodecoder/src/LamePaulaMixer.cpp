@@ -302,7 +302,9 @@ void LamePaulaMixer::updateVoiceVolume() {
             }
         }
         scopeVol[v] = vol;
-        voiceVol[v] = (isolateMask >> v) & 1 ? 0 : vol;
+        scopeInstrument[v] = pv->instrument;
+        const bool isolated = ((isolateMask >> v) & 1) || (isolatedInstruments && isolatedInstruments[v*256 + pv->instrument]);
+        voiceVol[v] = isolated ? 0 : vol;
     }
 }
 
@@ -319,6 +321,11 @@ ubyte LamePaulaMixer::getSample_7V() {
 void LamePaulaMixer::setScopeCapture(sword* buf, udword capacity) {
     scopeBuf = buf;
     scopeCapacity = buf ? capacity : 0;
+}
+
+void LamePaulaMixer::setInstrumentCapture(ubyte* buf, const ubyte* isolated) {
+    instrumentBuf = buf;
+    isolatedInstruments = isolated;
 }
 
 void LamePaulaMixer::fillBuffer(void* buffer, udword bufferLen, Decoder *pDecoder) {

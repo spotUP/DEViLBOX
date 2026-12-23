@@ -49,6 +49,7 @@ export class AutoGainController {
     if (this.sampleLevelAnalyser && this.synthLevelAnalyser) return;
     const ctx = Tone.getContext().rawContext as AudioContext;
 
+    // shortcut: strips with a pan of their own (ToneEngine.pannedStripInput) are not metered, add them when auto gain misjudges a song with panned channels.
     if (!this.sampleLevelAnalyser) {
       const a = ctx.createAnalyser();
       a.fftSize = 2048;

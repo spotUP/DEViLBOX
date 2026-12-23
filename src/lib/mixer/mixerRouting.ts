@@ -106,12 +106,12 @@ export interface SlotRoute {
   /** Delay in front of the inserts, and behind them, seconds. */
   preDelay: number;
   postDelay: number;
-  /** The slot has a panner for the pattern's pan column. Absent without one. */
+  /** The slot has a panner, for the mixer's pan or the pattern's pan column. Absent without one. */
   pan?: true;
 }
 
 /** Routes for the channels that need one. Empty for a mixer that uses no groups, sends or compensation. */
-export function slotRoutes(m: AlignableMixer, sampleRate: number, cells: ReadonlyMap<number, MixUse> = new Map()): Map<number, SlotRoute> {
+export function slotRoutes(m: AlignableMixer, sampleRate: number, cells: ReadonlyMap<number, MixUse> = new Map(), panned: ReadonlySet<number> = new Set()): Map<number, SlotRoute> {
   const a = computeAlignment(m, sampleRate);
   const routes = new Map<number, SlotRoute>();
   m.channels.forEach((c, ch) => {
@@ -119,7 +119,7 @@ export function slotRoutes(m: AlignableMixer, sampleRate: number, cells: Readonl
     const cell = cells.get(ch);
     const route: SlotRoute = {
       group, sends: c.sendLevels.some((l) => l > 0) || !!(cell?.sendA || cell?.sendB), preDelay: a.channels[ch], postDelay: group === null ? a.direct : 0,
-      ...(cell?.mixPan && { pan: true as const }),
+      ...((cell?.mixPan || panned.has(ch)) && { pan: true as const }),
     };
     if (group !== null || route.sends || route.pan || route.preDelay > 0 || route.postDelay > 0) routes.set(ch, route);
   });

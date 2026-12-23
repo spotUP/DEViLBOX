@@ -653,6 +653,12 @@ void DivPlatformYM2203Ext::tick(bool sysTick) {
   }
 }
 
+bool DivPlatformYM2203Ext::muteOutput(int ch, bool mute) {
+  if (ch<2) return DivPlatformYM2203::muteOutput(ch,mute);
+  if (ch>5) return DivPlatformYM2203::muteOutput(ch-3,mute);
+  return DivPlatformYM2203::muteOutput(extChanOffs,mute); // one signal, see getSignalChan
+}
+
 void DivPlatformYM2203Ext::muteChannel(int ch, bool mute) {
   if (ch<2) {
     DivPlatformYM2203::muteChannel(ch,mute);

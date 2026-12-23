@@ -63,6 +63,7 @@ const char** DivPlatformGB::getRegisterSheet() {
 }
 
 void DivPlatformGB::acquire(short** buf, size_t len) {
+  GB_apu_set_output_mute(gb,outputMute);
   for (int i=0; i<4; i++) {
     oscBuf[i]->begin(len);
   }
@@ -402,6 +403,11 @@ void DivPlatformGB::tick(bool sysTick) {
 void DivPlatformGB::muteChannel(int ch, bool mute) {
   isMuted[ch]=mute;
   rWrite(0x25,procMute());
+}
+
+bool DivPlatformGB::muteOutput(int ch, bool mute) {
+  if (mute) outputMute|=1<<ch; else outputMute&=~(1<<ch);
+  return true;
 }
 
 int DivPlatformGB::dispatch(DivCommand c) {

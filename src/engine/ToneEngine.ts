@@ -90,6 +90,7 @@ import { SynthRegistry } from './registry/SynthRegistry';
 import { VoiceAllocator } from './audio/VoiceAllocator';
 import { getSendBusManager } from './SendBusManager';
 import { MixerGroupBuses } from './MixerGroupBuses';
+import { setSongSeparation } from './songSeparation';
 import { AlignDelay } from './tone/AlignDelay';
 import { computeAlignment, anythingSoloed, MAX_ALIGN_DELAY_SEC, type AlignableMixer, type MixerGroupState } from '@/lib/mixer/mixerRouting';
 import { getNormalizedVolume } from './factories/volumeNormalization';
@@ -317,6 +318,10 @@ export class ToneEngine {
   private channelSynthLanes: Map<number, ChannelSynthLane> = new Map();
   private _synthPitchRate = 1;
   public masterEffectsInput: Tone.Gain; // Merge point for master effects (both paths feed in here)
+  /** The whole song behind its stereo separation. A channel or group the user has panned joins here, its separation applied in front of its pan (engine/songSeparation.ts). */
+  public songMix: Tone.Gain;
+  /** Where the strips of such channels go: masterInput's level, into songMix. */
+  public pannedStripInput: Tone.Gain;
   public blepInput: Tone.Gain; // BLEP insertion point — isolates BLEP routing from effects chain rebuilds
   /** Stereo separation of everything that merges at masterEffectsInput (masterEffectsInput -> masterSeparation ->
    *  scratchLiveGate): native engines, tracker samples, channel strips and the synth bus all pass it, so the
@@ -604,6 +609,8 @@ export class ToneEngine {
     // Master effects merge point — both tracker and synth audio meet here
     this.masterEffectsInput = new Tone.Gain(1);
     this.masterSeparation = new StereoSeparationNode();
+    this.songMix = new Tone.Gain(1);
+    this.pannedStripInput = new Tone.Gain(1);
     this.scratchLiveGate = new Tone.Gain(1);
     this.masterChainInput = new Tone.Gain(1);
 
@@ -639,7 +646,9 @@ export class ToneEngine {
     // masterEffectsInput, so one gate between them silences the whole song during a scratch.
     this.masterInput.connect(this.masterEffectsInput);
     this.masterEffectsInput.connect(this.masterSeparation.inputTone);
-    this.masterSeparation.outputTone.connect(this.scratchLiveGate);
+    this.masterSeparation.outputTone.connect(this.songMix);
+    this.pannedStripInput.connect(this.songMix);
+    this.songMix.connect(this.scratchLiveGate);
     this.scratchLiveGate.connect(this.masterChainInput);
     this.masterChainInput.connect(this.blepInput);
     // blepInput → safetyLimiter is handled by reconnectBlepChain (via BlepManager)
@@ -659,7 +668,7 @@ export class ToneEngine {
 
     // Initialize send/return buses — returns feed into masterEffectsInput
     getSendBusManager().init(this.masterEffectsInput);
-    this.groupBuses = new MixerGroupBuses(this.masterEffectsInput);
+    this.groupBuses = new MixerGroupBuses(this.songMix);
     this.synthBusAlign = new AlignDelay(this.synthBusPitchShift.output, this.masterEffectsInput);
 
     // Meters start disconnected to avoid idle CPU usage from AnalyserNode processing.
@@ -1521,6 +1530,7 @@ export class ToneEngine {
     const sampleDb = this._manualSampleGainDb + this.autoGainSampleCorr;
     const synthDb = this._manualSynthGainDb + this.autoGainSynthCorr;
     this.masterInput.gain.value = Math.pow(10, sampleDb / 20);
+    this.pannedStripInput.gain.value = this.masterInput.gain.value;
     this.groupBuses.setStripGain(this.masterInput.gain.value);
     this.synthBus.gain.value = Math.pow(10, synthDb / 20);
     applyChannelSynthLaneGains(this._laneCtx);
@@ -1713,6 +1723,8 @@ export class ToneEngine {
   private mixAlignSec = 0;
   /** Strips that go straight to the master while a bus is slower. */
   private directAlign: Tone.Delay | null = null;
+  /** The same delay for strips with a pan of their own. */
+  private pannedDirectAlign: Tone.Delay | null = null;
 
   /**
    * Put the mixer's groups, outputs, sends and delay compensation in the graph.
@@ -1724,18 +1736,22 @@ export class ToneEngine {
   }): void {
     const align = computeAlignment(mixer, Tone.getContext().sampleRate);
     this.groupBuses.sync(mixer.groups, mixer.channels, anythingSoloed(mixer.channels, mixer.groups), align.groups);
-    const retired = align.direct > 0 ? null : this.directAlign;
+    const retired = align.direct > 0 ? [] : [this.directAlign, this.pannedDirectAlign];
     if (align.direct > 0) {
       this.directAlign ??= new Tone.Delay({ delayTime: 0, maxDelay: MAX_ALIGN_DELAY_SEC }).connect(this.masterInput);
-      this.directAlign.delayTime.value = Math.min(align.direct, MAX_ALIGN_DELAY_SEC);
+      this.pannedDirectAlign ??= new Tone.Delay({ delayTime: 0, maxDelay: MAX_ALIGN_DELAY_SEC }).connect(this.pannedStripInput);
+      for (const delay of [this.directAlign, this.pannedDirectAlign]) delay.delayTime.value = Math.min(align.direct, MAX_ALIGN_DELAY_SEC);
     } else {
       this.directAlign = null;
+      this.pannedDirectAlign = null;
     }
+    const pannedDirect = this.pannedDirectAlign;
     mixer.channels.forEach((c, ch) => {
       _setChannelAlignment(this._channelCtx, ch, align.channels[ch]);
-      _setChannelBaseDestination(this._channelCtx, ch, this.groupBuses.stripInput(c.outputGroup) ?? this.directAlign);
+      _setChannelBaseDestination(this._channelCtx, ch, this.groupBuses.stripInput(c.outputGroup) ?? this.directAlign,
+        () => this.groupBuses.pannedInput(c.outputGroup, 'strip') ?? pannedDirect);
     });
-    retired?.dispose();
+    for (const delay of retired) delay?.dispose();
     this.groupBuses.prune(mixer.groups);
     getSendBusManager().setAlignment(align.sends);
     this.synthBusAlign.set(align.mix);
@@ -1747,6 +1763,8 @@ export class ToneEngine {
 
   /** A group bus's input, for channels that reach it outside their strip (isolation slots). */
   public mixerGroupInput(id: number): Tone.Gain | null { return this.groupBuses.input(id); }
+  /** The same for a slot with a pan of its own, or the mix it joins without a group. */
+  public pannedSlotInput(id: number | null): Tone.Gain { return this.groupBuses.pannedInput(id, 'slot') ?? this.songMix; }
   public mixerGroupLevel(id: number): number { return this.groupBuses.meterLevel(id); }
 
   /**
@@ -5668,6 +5686,9 @@ export class ToneEngine {
     this.groupBuses.dispose();
     this.synthBusAlign.dispose();
     this.directAlign?.dispose();
+    this.pannedDirectAlign?.dispose();
+    this.pannedStripInput.dispose();
+    this.songMix.dispose();
     this.synthBusPitchShift.dispose();
     this.synthBus.dispose();
     this.masterEffectsInput.dispose();
@@ -5713,10 +5734,8 @@ export class ToneEngine {
   }
 
   public async rebuildInstrumentEffects(instrumentId: number, effects: EffectConfig[]): Promise<void> {
-    // In a song a Sampler's notes come from the module player: its chain there runs in an isolation slot.
-    const { useInstrumentStore } = await import('../stores/useInstrumentStore');
-    const synthType = useInstrumentStore.getState().instruments.find(i => i.id === instrumentId)?.synthType;
-    if (synthType === 'Sampler' || synthType === 'Player') scheduleWasmEffectRebuild();
+    // In a song a module instrument's notes come from the song's engine: its chain there runs in an isolation slot.
+    scheduleWasmEffectRebuild();
     return _rebuildInstrumentEffects(this._instrFxCtx, instrumentId, effects);
   }
 
@@ -5869,6 +5888,7 @@ export class ToneEngine {
   private get _channelCtx(): ChannelRoutingContext {
     return {
       masterInput: this.masterInput,
+      pannedInput: this.pannedStripInput,
       sampleDelaySec: () => this.synthBusPitchShift.latencySec(),
       channelOutputs: this.channelOutputs,
       activeVoices: this.activeVoices,
@@ -5925,7 +5945,11 @@ export class ToneEngine {
   public setChannelStripDestination(channelIndex: number, destination: Tone.InputNode | null): void { _setChannelStripDestination(this._channelCtx, channelIndex, destination); }
   public setChannelStripDubTap(channelIndex: number, tap: Tone.InputNode | null): void { _setChannelStripDubTap(this._channelCtx, channelIndex, tap); }
   public setMixerChannelVolume(channelIndex: number, volumeDb: number): void { _setMixerChannelVolume(this._channelCtx, channelIndex, volumeDb); }
-  public setMixerChannelPan(channelIndex: number, pan: number): void { _setMixerChannelPan(this._channelCtx, channelIndex, pan); }
+  /** The channel's pan as its knob shows it: on its strip, and on its slot when a player engine renders the channel. */
+  public setMixerChannelPan(channelIndex: number, pan: number): void {
+    _setMixerChannelPan(this._channelCtx, channelIndex, pan);
+    getChannelRoutedEffectsManager(this.masterEffectsInput).setSlotPan(channelIndex, pan);
+  }
   public updateMuteStates(channels: { muted: boolean; solo: boolean }[]): void { _updateMuteStates(this._channelCtx, channels); }
   public isChannelMuted(channelIndex: number): boolean { return _isChannelMuted(this._channelCtx, channelIndex); }
   public setChannelMaxVoices(channelIndex: number, maxVoices: number): void { this.channelMaxVoices.set(channelIndex, maxVoices); }
@@ -5958,6 +5982,7 @@ export class ToneEngine {
   /** Stereo separation of the whole song mix, 0-200 (100 = identity); see masterSeparation. */
   setMasterStereoSeparation(percent: number): void {
     this.masterSeparation.setSeparation(percent);
+    setSongSeparation(percent);
   }
 
   setScratchLiveGate(open: boolean, rampSec = 0.005): void {
@@ -6058,7 +6083,7 @@ export class ToneEngine {
   public connectMeters(): void {
     if (this.metersConnected) return;
     this.synthBus.connect(this.synthBusMeter);
-    this.masterEffectsInput.connect(this.masterMeter);
+    this.songMix.connect(this.masterMeter);
     this.metersConnected = true;
   }
 
@@ -6066,7 +6091,7 @@ export class ToneEngine {
   public disconnectMeters(): void {
     if (!this.metersConnected) return;
     try { this.synthBus.disconnect(this.synthBusMeter); } catch { /* already disconnected */ }
-    try { this.masterEffectsInput.disconnect(this.masterMeter); } catch { /* already disconnected */ }
+    try { this.songMix.disconnect(this.masterMeter); } catch { /* already disconnected */ }
     this.metersConnected = false;
   }
 

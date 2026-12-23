@@ -407,6 +407,11 @@ class TFMXProcessor extends AudioWorkletProcessor {
         this._moduleOutR = this.wasm._malloc(256 * 4);
       }
       // Voices in an isolation slot leave the C mix; the scope capture (the slot's source) keeps them.
+      // The same for an instrument in a slot: the decoder filters its mix, so the notes are left out there, not subtracted here.
+      if (this._outs && this._outs.instrumentsChanged) {
+        const flags = this.wasm._tfmx_module_isolated_instruments(this.ctx);
+        this._outs.fillTakenInstruments(new Uint8Array(this.wasm.HEAPU8.buffer, flags, 8 * 256));
+      }
       if (this._outs && this.wasm._tfmx_module_isolate_voices) this.wasm._tfmx_module_isolate_voices(this.ctx, this._outs.isolatedMask | 0);
       this.wasm._tfmx_module_render(this.ctx, this._moduleOutL, this._moduleOutR, numSamples);
       const heapF32 = this.wasm.HEAPF32;
@@ -436,7 +441,14 @@ class TFMXProcessor extends AudioWorkletProcessor {
           this._stream ||= new globalThis.DevilboxChannelStream(this.port, sampleRate);
           this._stream.writeInt16(scopeViews, numSamples);
         }
-        if (this._outs) this._outs.write(outputs, views, numSamples, (v) => (v % 4 === 1 || v % 4 === 2 ? 1 : 0), TFMX_VOICE_GAIN);
+        if (this._outs) {
+          let instruments;
+          if (this._outs.needsInstruments) {
+            const ibase = this.wasm._tfmx_module_scope_instruments(this.ctx);
+            instruments = views.map((_view, v) => this.wasm.HEAPU8.subarray(ibase + v * 128, ibase + v * 128 + numSamples));
+          }
+          this._outs.write(outputs, views, numSamples, (v) => (v % 4 === 1 || v % 4 === 2 ? 1 : 0), TFMX_VOICE_GAIN, undefined, instruments);
+        }
       }
 
       // Channel VU meters: each grid channel's level and note starts so far

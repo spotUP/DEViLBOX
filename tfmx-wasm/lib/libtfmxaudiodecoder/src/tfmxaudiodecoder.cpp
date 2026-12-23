@@ -182,6 +182,11 @@ void tfmxdec_set_scope_capture(void* decoder, int16_t* buf, uint32_t capacity) {
     p->mixer.setScopeCapture(buf, capacity);
 }
 
+void tfmxdec_set_instrument_capture(void* decoder, uint8_t* buf, const uint8_t* isolated) {
+    TFMX_DECLARE_DECODER;
+    p->mixer.setInstrumentCapture(buf, isolated);
+}
+
 int tfmxdec_get_play_position(void* decoder, int32_t* step, uint32_t* offset, int32_t* wait) {
     TFMX_DECLARE_DECODER;
     int s = 0, w = -1; udword o = 0;

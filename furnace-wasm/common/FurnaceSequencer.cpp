@@ -160,6 +160,7 @@ static int g_extTicks = 6;
 
 // Defined in FurnaceDispatchWrapper.cpp
 extern "C" int furnace_dispatch_cmd(int handle, int cmd, int chan, int val1, int val2);
+extern "C" int furnace_dispatch_get_chan_ins(int handle, int chan);
 extern "C" void furnace_dispatch_reset(int handle);
 extern "C" void furnace_dispatch_set_skip_writes(int handle, int skip);
 extern "C" void furnace_dispatch_force_ins(int handle, int chan);
@@ -2344,6 +2345,13 @@ EMSCRIPTEN_KEEPALIVE
 bool furnace_seq_get_key_hit(int channel) {
   if (channel < 0 || channel >= SEQ_MAX_CHANNELS) return false;
   return g_seq.keyHit[channel];
+}
+
+// Index (as in the pattern's instrument column) of the instrument a channel plays, -1 before its first note.
+EMSCRIPTEN_KEEPALIVE
+int furnace_seq_get_chan_ins(int channel) {
+  if (channel < 0 || channel >= g_seq.numChannels) return -1;
+  return furnace_dispatch_get_chan_ins(g_seq.chanDispatchHandle[channel], (int)g_seq.chanSubIdx[channel]);
 }
 
 // Channel meter level: the channel's volume over its maximum while a note is held, 0 otherwise.

@@ -658,9 +658,9 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
 
       // --- Per-channel effect isolation ---
       case 'addIsolation': {
-        const { slotIndex, channelMask } = data;
+        const { slotIndex, channelMask, only, without } = data;
         if (slotIndex >= 0 && slotIndex < 4) {
-          this.isolationSlots[slotIndex] = { channelMask };
+          this.isolationSlots[slotIndex] = { channelMask, only: only ? new Set(only) : null, without: without ? new Set(without) : null };
           this.port.postMessage({ type: 'isolationReady', slotIndex, channelMask });
         }
         break;
@@ -1042,6 +1042,7 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
         seqTick: this.module._furnace_seq_tick,
         seqGetKeyHit: this.module._furnace_seq_get_key_hit,
         seqGetChanLevel: this.module._furnace_seq_get_chan_level,
+        seqGetChanIns: this.module._furnace_seq_get_chan_ins,
         seqSetExtClock: this.module._furnace_seq_set_ext_clock,
         seqExtRow: this.module._furnace_seq_ext_row,
         seqGetOrder: this.module._furnace_seq_get_order,
@@ -1222,7 +1223,7 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
 
   /** Hand each isolation slot's channels of this chip to C++ (only on change). */
   syncIsoMasks(chip, chipOff) {
-    if (!chip.isoMasks) chip.isoMasks = [0, 0, 0, 0];
+    if (!chip.isoMasks) { chip.isoMasks = [0, 0, 0, 0]; chip.isoSlots = [null, null, null, null]; }
     for (let s = 0; s < 4; s++) {
       const slot = this.isolationSlots[s];
       let mask = 0;
@@ -1233,10 +1234,18 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
         }
       }
       mask >>>= 0;
-      if (mask !== chip.isoMasks[s]) {
-        chip.isoMasks[s] = mask;
-        this.wasm.setIsoMask(chip.handle, s, mask);
+      if (mask === chip.isoMasks[s] && (mask === 0 || slot === chip.isoSlots[s])) continue;
+      chip.isoMasks[s] = mask;
+      chip.isoSlots[s] = slot;
+      // A slot limited to instruments carries a channel while it plays one of them: C++ decides at each note.
+      let carries = 0;
+      if (mask !== 0 && (slot.only || slot.without)) {
+        carries = this.module._malloc(257);
+        const heap = new Uint8Array(this.getHeapBuffer(), carries, 257); // by instrument number + 1, -1 = no note yet
+        for (let ins = -1; ins < 256; ins++) heap[ins + 1] = (!slot.only || slot.only.has(ins)) && !slot.without?.has(ins) ? 1 : 0;
       }
+      this.wasm.setIsoMask(chip.handle, s, mask, carries);
+      if (carries) this.module._free(carries);
     }
   }
 

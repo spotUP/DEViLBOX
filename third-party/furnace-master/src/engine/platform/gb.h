@@ -56,6 +56,7 @@ class DivPlatformGB: public DivDispatch {
   Channel chan[4];
   DivDispatchOscBuffer* oscBuf[4];
   bool isMuted[4];
+  unsigned char outputMute=0;
   bool antiClickEnabled;
   bool invertWave;
   bool enoughAlready;
@@ -97,6 +98,7 @@ class DivPlatformGB: public DivDispatch {
     void forceIns();
     void tick(bool sysTick=true);
     void muteChannel(int ch, bool mute);
+    bool muteOutput(int ch, bool mute);
     int getPortaFloor(int ch);
     int getOutputCount();
     bool getDCOffRequired();

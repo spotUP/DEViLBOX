@@ -210,6 +210,23 @@ export function nuadeFormatForRegistryKey(key: string | null | undefined): Nuade
   return key ? NUADE_FORMAT_LIST.find((f) => f.registryKeys.includes(key)) ?? null : null;
 }
 
+/**
+ * DEViLBOX instrument id = the number the player reports on a voice + this base. Only players whose numbers were compared
+ * with the song's grid note by note (instrumentNumbersMatchGrid.test.ts) are listed: for any other player an
+ * instrument's effects are not placed in the song, rather than on a guessed instrument.
+ */
+export const NUADE_INSTRUMENT_BASE: Readonly<Record<string, number>> = {
+  amcomposer: 1, dsc: 1, dss: 1, earache: 1, ems: 1, facethemusic: 1,
+  jasonbrooke: 1, maniacsofnoise: 1, markcooksey: 1, markcooksey_old: 1, mikedavies: 1, mmdc: 1,
+  oktalyzer: 0, peterverswyvelen: 1, professionalsoundartists: 1, pumatracker: 1, scumm: 1, seanconnolly: 1,
+  seanconran: 1, sonicarranger: 1, soundcontrol: 1, soundfx: 1, soundimages: 1, soundmaster: 1,
+  speedya1system: 1, speedysystem: 1, stevebarrett: 1, suntronic: 1, tomytracker: 1, wallybeben: 1,
+  // Instruments that are chip synths of the player itself
+  aprosys: 1, deltamusic1: 1, deltamusic2: 1, fcbsi: 1, fred_np: 1, gmc: 1, hippel: 1, howiedavies: 1,
+  instereo1: 1, instereo2: 1, jamcracker: 0, robhubbard: 1, ronklaren: 1,
+  sidmon2: 0, soundmon: 1,
+};
+
 export function nuadeFormatForPlayer(playerId: string | null | undefined): NuadeFormat | null {
   return playerId ? NUADE_FORMATS[playerId] ?? null : null;
 }

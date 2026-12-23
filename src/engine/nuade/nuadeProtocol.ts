@@ -24,7 +24,8 @@ export type NuadeIn =
   /** Bit N set = voice N audible. */
   | { type: 'setMuteMask'; mask: number }
   /** Isolation slots and dub sends (worklets/channel-outputs.js). */
-  | { type: 'addIsolation'; slotIndex: number; channelMask: number }
+  /** `only` / `without`: the player's instrument numbers the slot carries / leaves out (all without them). */
+  | { type: 'addIsolation'; slotIndex: number; channelMask: number; only?: number[]; without?: number[] }
   | { type: 'removeIsolation'; slotIndex: number }
   | { type: 'dubChannelEnable'; channel: number }
   | { type: 'dubChannelDisable'; channel: number }

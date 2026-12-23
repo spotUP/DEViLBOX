@@ -157,15 +157,24 @@ function startWasmEffectRebuild(): Promise<void> {
         const { patternMixChannels } = await import('../lib/tracker/mixColumns');
         const { patterns } = useTrackerStore.getState();
         const mixCells = patternMixChannels(patterns);
-        // Effects of the Samplers the module player sounds; none leaves the calls below as they were.
+        // Effects of the instruments the module player sounds; none leaves the calls below as they were.
         const { useInstrumentStore } = await import('./useInstrumentStore');
-        const instrumentEffects = groupInstrumentEffects(useInstrumentStore.getState().instruments, patterns);
-        if (mixCells.size === 0 && state.groups.length === 0 && !state.delayCompensation && !state.channels.some((c) => c.sendLevels.some((l) => l > 0))) {
+        const { isReplacedInstrument, ownModuleKeyVoices } = await import('../engine/replayer/hybridInstruments');
+        const { useFormatStore } = await import('./useFormatStore');
+        const song = useFormatStore.getState();
+        const ownVoices = ownModuleKeyVoices({
+          uadeEditableFileData: song.uadeEditableFileData ?? undefined, nuadeFileData: song.nuadeFileData ?? undefined,
+          sunTronicSongFileData: song.sunTronicSongFileData ?? undefined,
+        });
+        const instrumentEffects = groupInstrumentEffects(useInstrumentStore.getState().instruments, patterns,
+          (instrument) => !isReplacedInstrument(instrument, !!song.furnaceNative, ownVoices));
+        const panned = mgr.pannedChannels?.() ?? new Set<number>();
+        if (mixCells.size === 0 && panned.size === 0 && state.groups.length === 0 && !state.delayCompensation && !state.channels.some((c) => c.sendLevels.some((l) => l > 0))) {
           if (instrumentEffects.length > 0) await mgr.rebuild(channelEffects, engine, routedEffects, undefined, instrumentEffects);
           else await mgr.rebuild(channelEffects, engine, routedEffects);
         } else {
-          const routes = slotRoutes(state, engine.getAudioContext()?.sampleRate ?? 48000, mixCells);
-          await mgr.rebuild(channelEffects, engine, routedEffects, { routes, groupInput: (id) => getToneEngine().mixerGroupInput(id) }, instrumentEffects);
+          const routes = slotRoutes(state, engine.getAudioContext()?.sampleRate ?? 48000, mixCells, panned);
+          await mgr.rebuild(channelEffects, engine, routedEffects, { routes, groupInput: (id) => getToneEngine().mixerGroupInput(id), pannedInput: (group) => getToneEngine().pannedSlotInput(group) }, instrumentEffects);
         }
         const channelsWithoutSlot = [...(mgr.channelsWithoutSlot ?? [])];
         if (channelsWithoutSlot.join() !== useMixerStore.getState().channelsWithoutSlot.join()) useMixerStore.setState({ channelsWithoutSlot });
@@ -1663,6 +1672,7 @@ export const useMixerStore = create<MixerStore>()(
      * not to take it out of the mix.
      */
     resetInsertEffects(): void {
+      applyToEngine(() => getChannelRoutedEffectsManager()?.forgetCentredSlotPans?.());
       const { channels, groups, sendBuses, delayCompensation } = get();
       const inUse = groups.length > 0 || delayCompensation
         || channels.some((c) => c.insertEffects.length > 0 || c.sendLevels.some((l) => l > 0))

@@ -20,6 +20,7 @@
 
 import * as Tone from 'tone';
 import { MAX_ALIGN_DELAY_SEC, type SlotRoute } from '@/lib/mixer/mixerRouting';
+import { SongSeparationStage } from '../songSeparation';
 import { getSendBusManager } from '../SendBusManager';
 import type { EffectConfig } from '@typedefs/instrument';
 import { createEffect } from '../factories/EffectFactory';
@@ -96,7 +97,7 @@ export interface SlotInstruments {
   without?: number[];
 }
 
-/** Sampler instruments with the same enabled effect chain; they share one slot per destination. */
+/** Instruments with the same enabled effect chain; they share one slot per destination. */
 export interface InstrumentEffectGroup {
   ids: number[];
   effects: EffectConfig[];
@@ -109,17 +110,20 @@ export interface InstrumentEffectGroup {
 /**
  * The instruments a module player sounds itself whose enabled effects must be heard in the song.
  * ToneEngine runs an instrument's chain only for the notes it plays, and in a song it never plays a
- * Sampler (isReplacedInstrument): those notes come out of the worklet, past the chain.
+ * module's own instrument (isReplacedInstrument): those notes come out of the worklet, past the chain.
+ * `playedByEngine` tells the instruments the song's engine sounds from the ones ToneEngine fires.
  */
-export function groupInstrumentEffects(
-  instruments: readonly { id: number; synthType: string; effects?: EffectConfig[] }[],
+export function groupInstrumentEffects<I extends { id: number; effects?: EffectConfig[] }>(
+  instruments: readonly I[],
   patterns: readonly { channels: readonly { rows: readonly { instrument?: number }[] }[] }[],
+  playedByEngine: (instrument: I) => boolean,
 ): InstrumentEffectGroup[] {
   const groups = new Map<string, InstrumentEffectGroup>();
   const groupOf = new Map<number, InstrumentEffectGroup>();
-  for (const { id, synthType, effects: all } of instruments) {
-    const effects = (all ?? []).filter(e => e.enabled);
-    if (effects.length === 0 || (synthType !== 'Sampler' && synthType !== 'Player')) continue;
+  for (const instrument of instruments) {
+    const { id } = instrument;
+    const effects = (instrument.effects ?? []).filter(e => e.enabled);
+    if (effects.length === 0 || !playedByEngine(instrument)) continue;
     const key = JSON.stringify(effects.map(({ id: _id, ...rest }) => rest));
     const group = groups.get(key) ?? { ids: [], effects, effectIds: [], channelMask: 0 };
     group.ids.push(id);
@@ -160,6 +164,8 @@ export function planInstrumentSlots(plan: readonly PlannedIsolationSlot[], group
 export interface SlotRouting {
   routes: ReadonlyMap<number, SlotRoute>;
   groupInput(id: number): Tone.ToneAudioNode | null;
+  /** Where a slot with a pan goes, behind the song's stereo separation: its group, or the mix with null. */
+  pannedInput?(group: number | null): Tone.ToneAudioNode;
 }
 
 const NO_ROUTES: ReadonlyMap<number, SlotRoute> = new Map();
@@ -253,8 +259,7 @@ export interface IsolationCapableEngine {
   supportsDubSends?(): boolean;
   /**
    * Whether isolation slots (outputs 1..4, the channel taken out of the main
-   * mix) work. Absent means yes. TFMX has dub sends only: its decoder mixes
-   * in C.
+   * mix) work. Absent means yes. SunTronic has dub sends only.
    */
   supportsIsolationSlots?(): boolean;
   /** How many isolation slots (worklet outputs 1..N) the engine has. Absent means 4. */
@@ -299,8 +304,10 @@ interface IsolationSlot {
   route: SlotRoute | undefined;
   /** Delay compensation in front of the inserts and behind everything; disposed with the slot. */
   delays: Tone.Delay[];
-  /** The pattern's pan column, last in the slot; null without one. */
+  /** The channel's pan (mixer knob, pattern pan column), last in the slot; null without one. */
   panner: StereoPannerNode | null;
+  /** The song's stereo separation in front of `panner`. */
+  separation: SongSeparationStage | null;
   /** An instrument slot leaves the graph while its instruments are silent. */
   sleeper?: SlotSleeper;
   /** Set on an instrument slot, with the mask it was planned with (a tap or shape insert takes a channel out of it). */
@@ -319,7 +326,7 @@ type DubActivation = 'wired' | 'unavailable' | 'fallback' | 'cancelled';
 export class ChannelRoutedEffectsManager {
   private slots: (IsolationSlot | null)[] = [];
   private masterEffectsInput: Tone.Gain;
-  /** Pan per channel from the pattern's pan column, kept for a slot that is built later. */
+  /** Pan per channel (mixer knob, pattern pan column), kept for a slot that is built later. */
   private slotPans = new Map<number, number>();
 
   /**
@@ -804,7 +811,7 @@ export class ChannelRoutedEffectsManager {
       return;
     }
     if (kind === 'off' || !engine?.isAvailable()) return;
-    // shortcut: engines with no isolation slots (TFMX, SunTronic...) cannot take the channel out of the mix, so the slot stays on the send there; upgrade with a slot-capable worklet.
+    // shortcut: engines with no isolation slots (SunTronic...) cannot take the channel out of the mix, so the slot stays on the send there; upgrade with a slot-capable worklet.
     if (engine.supportsIsolationSlots?.() === false) return;
     // A channel another slot already isolates (mixer inserts, a sidechain key) keeps the shape on its send: a second slot would bring it back twice.
     if (this.sidechainTaps.has(ch) || this.slots.some(s => s?.channels.includes(ch))) return;
@@ -1381,10 +1388,12 @@ export class ChannelRoutedEffectsManager {
         return [delay];
       };
       const panner = route?.pan ? audioContext.createStereoPanner() : null;
+      const separation = panner ? new SongSeparationStage() : null;
       let sleeper: SlotSleeper | undefined;
       if (panner) panner.pan.value = this.slotPans.get(channelIndex) ?? 0;
       try {
-        const destination = (route && route.group !== null && routing?.groupInput(route.group))
+        const destination = (panner && routing?.pannedInput?.(route!.group))
+          || (route && route.group !== null && routing?.groupInput(route.group))
           || (into !== undefined ? this.slots[into]!.outputGain : this.masterEffectsInput);
         const connectPath = (path: Parameters<typeof connectAudio>[0][]): void => {
           for (let i = 0; i < path.length - 1; i++) connectAudio(path[i], path[i + 1]);
@@ -1393,7 +1402,8 @@ export class ChannelRoutedEffectsManager {
         connectPath(intoChain);
         const exit = instruments ? audioContext.createGain() : null;
         // The master effect graph is already wired from its input to its output.
-        connectPath([graph ? graph.output : intoChain[intoChain.length - 1], ...alignBy(route?.postDelay ?? 0), ...(panner ? [panner] : []), exit ?? destination]);
+        connectPath([graph ? graph.output : intoChain[intoChain.length - 1], ...alignBy(route?.postDelay ?? 0), ...(separation ? [separation.inputTone] : []), ...(panner ? [] : [exit ?? destination])]);
+        if (separation && panner) { separation.outputTone.connect(panner); connectPath([panner, exit ?? destination]); }
         if (exit) sleeper = createSlotSleeper(audioContext, workletNode, outputIndex, exit, destination);
         // Behind the inserts and in front of an aimed master effect, where the strip's own sends are.
         const tap = insertNodeCount > 0 ? effectNodes[insertNodeCount - 1] : delays.length > 0 && route!.preDelay > 0 ? delays[0] : shapeOut ?? outputGain;
@@ -1405,6 +1415,7 @@ export class ChannelRoutedEffectsManager {
         shapeStage?.dispose();
         try { shapeOut?.disconnect(); } catch { /* */ }
         try { panner?.disconnect(); } catch { /* */ }
+        separation?.dispose();
         for (const n of [...effectNodes, ...(graph?.owned ?? []), ...delays]) { try { n.dispose(); } catch { /* */ } }
         continue;
       }
@@ -1435,6 +1446,7 @@ export class ChannelRoutedEffectsManager {
         route,
         delays,
         panner,
+        separation,
         sleeper,
         instruments,
         plannedMask: channelMask,
@@ -1567,10 +1579,20 @@ export class ChannelRoutedEffectsManager {
   /** Channels whose effects, sends or group found no free slot at the last rebuild; they stay in the whole mix. */
   channelsWithoutSlot: readonly number[] = [];
 
-  /** Pan of a channel's slot, -1..1 (the pattern's pan column). */
+  /** Channels with a pan of their own: each needs a slot, for a player engine mixes its channels itself. */
+  pannedChannels(): ReadonlySet<number> { return new Set(this.slotPans.keys()); }
+
+  /** A new song: channels at the centre need no slot any more. */
+  forgetCentredSlotPans(): void {
+    for (const [ch, pan] of [...this.slotPans]) if (pan === 0) this.slotPans.delete(ch);
+  }
+
+  /** Pan of a channel's slot, -1..1. The first one off the centre gets the channel a slot; back at the centre it keeps it, so no note is cut. */
   setSlotPan(channelIndex: number, pan: number): void {
-    if (pan === 0) this.slotPans.delete(channelIndex);
-    else this.slotPans.set(channelIndex, pan);
+    const known = this.slotPans.has(channelIndex);
+    if (pan === 0 && !known) return;
+    this.slotPans.set(channelIndex, pan);
+    if (!known && getPlayingIsolationEngine() && !this.slots.some((s) => s?.panner && s.channels[0] === channelIndex)) scheduleWasmEffectRebuild();
     for (const slot of this.slots) {
       if (slot?.panner && slot.channels[0] === channelIndex) slot.panner.pan.setTargetAtTime(pan, slot.panner.context.currentTime, 0.01);
     }
@@ -1648,6 +1670,7 @@ export class ChannelRoutedEffectsManager {
       if (slot.route?.sends) getSendBusManager().detachSource('slot', slot.channels[0]);
       for (const delay of slot.delays ?? []) delay.dispose();
       try { slot.panner?.disconnect(); } catch { /* */ }
+      slot.separation?.dispose();
       slot.sleeper?.dispose();
       slot.shapeStage?.dispose();
       try { slot.shapeOut?.disconnect(); } catch { /* */ }
