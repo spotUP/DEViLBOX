@@ -8,7 +8,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('tone', () => {
   class Node { connect() { return this; } disconnect() { return this; } dispose() { return this; } }
-  class Gain extends Node { input = {}; }
+  class Gain extends Node { input = {}; gain = { value: 1 }; }
   class Volume extends Node { volume: { value: number }; constructor(db: number) { super(); this.volume = { value: db }; } }
   return { Gain, Volume, getContext: () => ({ rawContext: {} }), now: () => 0 };
 });
