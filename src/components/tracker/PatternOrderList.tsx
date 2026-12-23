@@ -184,7 +184,7 @@ export const PatternOrderList: React.FC = React.memo(() => {
       </div>
 
       {/* Pattern Order List - Scrollable with responsive grid */}
-      <div className="max-h-32 overflow-y-auto overflow-x-auto scrollbar-ft2">
+      <div className="max-h-32 overflow-y-auto scroll-list overflow-x-auto scrollbar-ft2">
         <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-12 xl:grid-cols-16 gap-1 p-2 min-w-min bg-ft2-bg">
           {patternOrder.map((patternIndex, positionIndex) => {
             const posSpeed = getPositionSpeed(patternIndex);

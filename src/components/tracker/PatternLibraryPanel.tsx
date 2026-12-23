@@ -89,7 +89,7 @@ export const PatternLibraryPanel: React.FC = () => {
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search patterns" aria-label="Search patterns" className={`${INPUT_CLASS} w-full pl-6`} />
         </label>
 
-        <div role="listbox" aria-label="Library patterns" className="h-[188px] flex-shrink-0 overflow-y-auto rounded border border-dark-border bg-dark-bg">
+        <div role="listbox" aria-label="Library patterns" className="h-[188px] flex-shrink-0 overflow-y-auto scroll-list rounded border border-dark-border bg-dark-bg">
           {shown.map((e) => (
             <div
               key={e.id}

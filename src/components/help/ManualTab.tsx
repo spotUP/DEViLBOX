@@ -503,7 +503,7 @@ export const ManualTab: React.FC<ManualTabProps> = ({
         </div>
 
         {/* Chapter tree */}
-        <div className="flex-1 overflow-y-auto scrollbar-ft2">
+        <div className="flex-1 overflow-y-auto scroll-list scrollbar-ft2">
           {parts.map(part => {
             const partChapters = chapters.filter(ch => ch.partNumber === part.number);
             if (partChapters.length === 0) return null;

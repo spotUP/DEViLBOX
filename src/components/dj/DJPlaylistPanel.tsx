@@ -1604,7 +1604,7 @@ export const DJPlaylistPanel: React.FC<DJPlaylistPanelProps> = ({ onClose }) => 
         ) : (
           <div
             ref={scrollContainerRef}
-            className="flex-1 overflow-y-auto min-h-0"
+            className="flex-1 overflow-y-auto scroll-list min-h-0"
             style={{ maxHeight: 360 }}
             onContextMenuCapture={handleContextMenu}
             onDragOver={(e) => e.preventDefault()}

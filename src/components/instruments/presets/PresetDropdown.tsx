@@ -213,7 +213,7 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
             </span>
           </div>
 
-          <div className="max-h-80 overflow-y-auto scrollbar-ft2" ref={listRef}>
+          <div className="max-h-80 overflow-y-auto scroll-list scrollbar-ft2" ref={listRef}>
             {renderGroup(tree, '', 0)}
           </div>
         </div>

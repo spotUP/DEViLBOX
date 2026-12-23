@@ -115,7 +115,7 @@ export const VibeFirmwareBrowser: React.FC<VibeFirmwareBrowserProps> = ({ isOpen
         <TabStrip tabs={SORTS} active={sort} onChange={setSort} ariaLabel="Sort firmwares" />
       </div>
       {hover && <FirmwareHoverCard {...hover} />}
-      <div role="listbox" onScroll={() => setHover(null)} aria-label="Firmwares" className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2 p-2 h-[70vh] content-start overflow-y-auto bg-dark-bg">
+      <div role="listbox" onScroll={() => setHover(null)} aria-label="Firmwares" className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2 p-2 h-[70vh] content-start overflow-y-auto scroll-list bg-dark-bg">
         {shown.length === 0 && <div className="col-span-full py-8 text-center text-[11px] text-text-muted">No firmware matches.</div>}
         {shown.map((f) => {
           const selected = f.id === firmwareId;

@@ -240,7 +240,7 @@ export const FurnacePresetBrowser: React.FC<FurnacePresetBrowserProps> = ({ onCl
             </div>
 
             {/* Cards */}
-            <div className="flex-1 overflow-y-auto p-3">
+            <div className="flex-1 overflow-y-auto scroll-list p-3">
               <div className="grid grid-cols-2 gap-2">
                 {chips.map((chip) => (
                   <Button variant="default" size="sm"

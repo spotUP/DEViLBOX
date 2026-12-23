@@ -154,7 +154,7 @@ cmake .. && make`}
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto grid grid-cols-2 gap-2 content-start">
+      <div className="flex-1 overflow-y-auto scroll-list grid grid-cols-2 gap-2 content-start">
         {plugins.map((plugin) => {
           const isActive = pluginName === plugin.name;
           return (

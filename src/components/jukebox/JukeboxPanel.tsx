@@ -517,7 +517,7 @@ export const JukeboxPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
         tabIndex={0}
         data-captures-typing
         onKeyDown={onKeyDown}
-        className="flex-1 min-h-0 overflow-y-auto font-mono text-[11px] outline-none"
+        className="flex-1 min-h-0 overflow-y-auto scroll-list font-mono text-[11px] outline-none"
       >
         {rows.map((e, i) => {
           const isSel = i === Math.min(selected, rows.length - 1);

@@ -189,7 +189,7 @@ export const DJFileBrowser: React.FC<DJFileBrowserProps> = ({ onClose }) => {
       </div>
 
       {/* File list */}
-      <div className="flex-1 overflow-y-auto min-h-0">
+      <div className="flex-1 overflow-y-auto scroll-list min-h-0">
         {sortedFiles.length === 0 && !loading ? (
           <div className="flex flex-col items-center justify-center py-8 text-text-muted">
             <Music size={24} className="mb-2 opacity-40" />

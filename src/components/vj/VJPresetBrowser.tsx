@@ -267,7 +267,7 @@ export const VJPresetBrowser: React.FC<VJPresetBrowserProps> = ({
         <div className="p-3 border-b border-dark-border">
           <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">Categories</h3>
         </div>
-        <div className="flex-1 overflow-y-auto scrollbar-thin">
+        <div className="flex-1 overflow-y-auto scroll-list scrollbar-thin">
           {categories.map(cat => (
             <button
               key={cat.name}
@@ -323,7 +323,7 @@ export const VJPresetBrowser: React.FC<VJPresetBrowserProps> = ({
         </div>
 
         {/* Preset list */}
-        <div ref={listRef} className="flex-1 overflow-y-auto scrollbar-thin">
+        <div ref={listRef} className="flex-1 overflow-y-auto scroll-list scrollbar-thin">
           {loading ? (
             <div className="flex items-center justify-center h-32 text-text-muted text-sm">
               Loading presets...

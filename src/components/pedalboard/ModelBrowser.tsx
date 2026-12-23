@@ -181,7 +181,7 @@ export const ModelBrowser: React.FC<ModelBrowserProps> = ({
         </div>
 
         {/* Model Grid */}
-        <div className="flex-1 overflow-y-auto p-4">
+        <div className="flex-1 overflow-y-auto scroll-list p-4">
           {filteredModels.length === 0 ? (
             <div className="text-center py-8 text-text-muted" role="status">
               No models found matching "{searchQuery}"

@@ -63,7 +63,7 @@ export const RevisionBrowserDialog: React.FC<RevisionBrowserDialogProps> = ({ is
   return (
     <Modal isOpen={isOpen} onClose={onClose} size="md" closeOnEnter={false}>
       <ModalHeader title="Revisions" icon={<History size={18} className="text-accent-primary" />} onClose={onClose} />
-      <div className="flex-1 overflow-y-auto p-4 max-h-[60vh]">
+      <div className="flex-1 overflow-y-auto scroll-list p-4 max-h-[60vh]">
         {loading ? (
           <div className="flex items-center justify-center py-8">
             <div className="animate-spin w-6 h-6 border-2 border-accent-primary border-t-transparent rounded-full" />

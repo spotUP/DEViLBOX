@@ -184,7 +184,7 @@ export const KontaktInstrumentBrowser: React.FC<KontaktInstrumentBrowserProps> =
       </div>
 
       {/* Instrument List */}
-      <div className="flex-1 overflow-y-auto min-h-0">
+      <div className="flex-1 overflow-y-auto scroll-list min-h-0">
         {filtered.length === 0 ? (
           <div className="flex items-center justify-center h-full text-text-muted text-[11px]">
             No instruments found

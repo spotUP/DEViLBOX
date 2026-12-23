@@ -292,7 +292,7 @@ export const DJSeratoBrowser: React.FC<DJSeratoBrowserProps> = ({ onClose, onLoa
       </div>
 
       {/* Track list */}
-      <div className="flex-1 overflow-y-auto min-h-0">
+      <div className="flex-1 overflow-y-auto scroll-list min-h-0">
         {filteredTracks.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-8 text-text-muted">
             <Music size={24} className="mb-2 opacity-40" />

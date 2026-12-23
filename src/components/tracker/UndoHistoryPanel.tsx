@@ -71,7 +71,7 @@ export const UndoHistoryPanel: React.FC<UndoHistoryPanelProps> = ({ isOpen, onCl
       </div>
 
       {/* History list */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto scroll-list">
         {/* Redo stack (future) - shown in reverse, dimmed */}
         {redoStack.length > 0 && (
           <div className="opacity-40">

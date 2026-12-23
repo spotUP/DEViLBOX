@@ -446,7 +446,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
     <div
       ref={scrollContainerRef}
       onScroll={handleScroll}
-      className="space-y-4 max-h-full overflow-y-auto overflow-x-hidden"
+      className="space-y-4 max-h-full overflow-y-auto scroll-list overflow-x-hidden"
     >
       {/* Search and Filter Header */}
       <div data-synth-browser-ground className="space-y-3 sticky top-0 bg-dark-bg pb-3 z-10">

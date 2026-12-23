@@ -210,7 +210,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({
 
       {/* Grid */}
       <div
-        className="grid gap-1.5 max-h-64 overflow-y-auto pr-1"
+        className="grid gap-1.5 max-h-64 overflow-y-auto scroll-list pr-1"
         style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))' }}
       >
         {category === 'songs' ? (

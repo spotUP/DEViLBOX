@@ -46,7 +46,7 @@ export const SampleBrowserPane: React.FC<SampleBrowserPaneProps> = ({
 }) => {
   return (
     <div
-      className="flex-shrink-0 border-l border-dark-border bg-dark-bgSecondary overflow-y-auto"
+      className="flex-shrink-0 border-l border-dark-border bg-dark-bgSecondary overflow-y-auto scroll-list"
       style={{ width }}
     >
       <div className="px-2 py-1 font-bold text-xs text-accent-primary border-b border-dark-border bg-dark-bgSecondary sticky top-0 z-10">

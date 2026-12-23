@@ -3109,7 +3109,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
               </div>
             )}
 
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 overflow-y-auto scroll-list">
               {filteredPlaylists.map((pl) => (
                 <PlaylistSidebarItem
                   key={pl.id}
@@ -3159,7 +3159,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
                 {showPublic ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
               </button>
               {showPublic && (
-                <div className="max-h-48 overflow-y-auto">
+                <div className="max-h-48 overflow-y-auto scroll-list">
                   {publicSummaries.map((hp) => (
                     <button
                       key={hp.id}
@@ -3539,7 +3539,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
                   <div
                     ref={scrollContainerRef}
                     data-dj-playlist-drop
-                    className="flex-1 overflow-y-auto min-h-0"
+                    className="flex-1 overflow-y-auto scroll-list min-h-0"
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={handleDropOnPlaylist}
                     tabIndex={0}

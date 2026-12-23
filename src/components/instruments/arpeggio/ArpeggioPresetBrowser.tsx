@@ -163,7 +163,7 @@ export const ArpeggioPresetBrowser: React.FC<ArpeggioPresetBrowserProps> = ({
         {/* Preset list */}
         <div className="flex h-[400px]">
           {/* Main list */}
-          <div className="flex-1 overflow-y-auto p-2">
+          <div className="flex-1 overflow-y-auto scroll-list p-2">
             {filteredPresets.length === 0 ? (
               <div className="flex items-center justify-center h-full text-text-muted">
                 No presets found

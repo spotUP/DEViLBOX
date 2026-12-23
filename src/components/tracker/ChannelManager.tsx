@@ -257,7 +257,7 @@ export const ChannelManager: React.FC<ChannelManagerProps> = ({ isOpen, onClose 
         </div>
 
         {/* Channel list */}
-        <div className="flex-1 overflow-y-auto p-2">
+        <div className="flex-1 overflow-y-auto scroll-list p-2">
           <div className="space-y-1">
             {pattern.channels.map((channel, index) => {
               const isSelected = selectedChannels.has(index);

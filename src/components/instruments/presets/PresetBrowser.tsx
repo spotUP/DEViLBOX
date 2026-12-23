@@ -144,7 +144,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ instrumentId, onCl
       </div>
 
       {/* Preset Grid */}
-      <div className="flex-1 overflow-y-auto scrollbar-ft2 mb-4">
+      <div className="flex-1 overflow-y-auto scroll-list scrollbar-ft2 mb-4">
         {filteredPresets.length === 0 ? (
           <div className="flex items-center justify-center h-full text-ft2-textDim text-sm">
             No presets found matching "{searchQuery}"

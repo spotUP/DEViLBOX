@@ -189,7 +189,7 @@ export const ChordProgressionDialog: React.FC<ChordProgressionDialogProps> = ({ 
             <Search size={12} className="text-text-muted" />
             <input className={`${INPUT} flex-1`} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search presets" aria-label="Search presets" />
           </div>
-          <div className="flex-1 min-h-0 overflow-y-auto border border-dark-border rounded">
+          <div className="flex-1 min-h-0 overflow-y-auto scroll-list border border-dark-border rounded">
             {presets.map((p) => (
               <Button key={p.id} variant="ghost" size="sm" className="w-full justify-between" onClick={() => loadPreset(p)} title={`${p.style}: ${p.numerals}`}>
                 <span className="truncate text-text-primary">{p.name}</span>
@@ -199,7 +199,7 @@ export const ChordProgressionDialog: React.FC<ChordProgressionDialogProps> = ({ 
             {!presets.length && <div className="p-2 text-[10px] font-mono text-text-muted">No presets match.</div>}
           </div>
           <div className={LABEL}>My Progressions</div>
-          <div className="max-h-28 overflow-y-auto border border-dark-border rounded">
+          <div className="max-h-28 overflow-y-auto scroll-list border border-dark-border rounded">
             {saved.map((u) => (
               <div key={u.id} className="flex items-center">
                 <Button variant="ghost" size="sm" className="flex-1 justify-start" onClick={() => {

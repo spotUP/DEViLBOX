@@ -273,7 +273,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
             )}
 
             {/* File List */}
-            <div ref={fileListRef} onScroll={nav.handleFileListScroll} className="flex-1 min-h-0 overflow-auto p-4">
+            <div ref={fileListRef} onScroll={nav.handleFileListScroll} className="flex-1 min-h-0 overflow-auto scroll-list p-4">
               {nav.error && (
                 <div className="bg-accent-error/10 border border-accent-error/50 text-accent-error px-4 py-2 rounded mb-4 select-text">
                   {nav.error}
@@ -527,7 +527,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
             </div>
 
             {/* Revision list */}
-            <div className="flex-1 min-h-0 overflow-y-auto p-4">
+            <div className="flex-1 min-h-0 overflow-y-auto scroll-list p-4">
               {nav.revisionsLoading ? (
                 <div className="flex items-center justify-center py-8">
                   <div className="animate-spin w-6 h-6 border-2 border-accent-primary border-t-transparent rounded-full" />

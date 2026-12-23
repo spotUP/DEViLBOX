@@ -254,7 +254,7 @@ export const EffectPicker: React.FC<EffectPickerProps> = ({ isOpen, position, on
         </div>
 
         {/* Effects list */}
-        <div className="overflow-y-auto flex-1 p-1">
+        <div className="overflow-y-auto scroll-list flex-1 p-1">
           {filtered.length === 0 ? (
             <div className="text-center text-text-muted text-xs py-4">No effects match</div>
           ) : (

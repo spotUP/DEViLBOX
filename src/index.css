@@ -559,6 +559,12 @@ pre.font-mono, code.font-mono, kbd.font-mono, samp.font-mono, textarea.font-mono
     display: none;
   }
 
+  /* A list whose length changes while it is open (search, folder, tab): keep the
+     scrollbar's width reserved, so the rows do not jump sideways. */
+  .scroll-list {
+    scrollbar-gutter: stable;
+  }
+
   /* Legacy scrollbar class alias */
   .scrollbar-ft2 {
     scrollbar-width: thin;

@@ -491,7 +491,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
             }} />
           </div>
         ) : (
-          <div className="flex-1 overflow-y-auto p-4 scrollbar-ft2" key={`${activeBrowseMode}-${activeCategory}-${userFilterCategory}`}>
+          <div className="flex-1 overflow-y-auto scroll-list p-4 scrollbar-ft2" key={`${activeBrowseMode}-${activeCategory}-${userFilterCategory}`}>
           {activeBrowseMode === 'factory' ? (
             // Factory presets
             filteredFactoryPresets.length === 0 ? (

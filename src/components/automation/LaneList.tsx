@@ -154,7 +154,7 @@ export const LaneList: React.FC<LaneListProps> = ({ channelIndex, selectedCurveI
   ));
 
   return (
-    <div className="m-3 rounded border border-dark-border bg-dark-bg overflow-auto max-h-64 shrink-0">
+    <div className="m-3 rounded border border-dark-border bg-dark-bg overflow-auto scroll-list max-h-64 shrink-0">
       <div className="w-fit min-w-full">
         <div className="flex border-b border-dark-border bg-dark-bgSecondary">
           <div className={`${HEAD} h-6 flex items-center text-[11px] text-text-secondary`}>Song position</div>

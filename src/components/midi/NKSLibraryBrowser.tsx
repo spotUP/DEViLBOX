@@ -398,7 +398,7 @@ export const NKSLibraryBrowser: React.FC<NKSLibraryBrowserProps> = ({ onLoadPres
           <div className="px-2 py-1.5 border-b border-dark-border">
             <span className="text-[9px] font-mono text-text-muted uppercase tracking-widest">Libraries</span>
           </div>
-          <div className="flex-1 overflow-y-auto scrollbar-thin p-1 space-y-2">
+          <div className="flex-1 overflow-y-auto scroll-list scrollbar-thin p-1 space-y-2">
             <div className="space-y-0.5">
               <div className="px-1 py-1 text-[9px] font-mono uppercase tracking-widest text-text-muted">NKS Products</div>
               <Button variant="default" size="sm"
@@ -519,7 +519,7 @@ export const NKSLibraryBrowser: React.FC<NKSLibraryBrowserProps> = ({ onLoadPres
             </span>
           </div>
 
-          <div className="flex-1 overflow-y-auto" onScroll={handleScroll}>
+          <div className="flex-1 overflow-y-auto scroll-list" onScroll={handleScroll}>
             {displayedPresets.length === 0 && !displayedLoading && (
               <div className="flex flex-col items-center justify-center h-full gap-3 text-text-muted py-12">
                 {selectedDevilboxSynth ? (
