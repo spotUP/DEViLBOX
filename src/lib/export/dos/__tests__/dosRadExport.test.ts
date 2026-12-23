@@ -184,6 +184,37 @@ describe('packDosAdl', () => {
     }
   });
 
+  it('packs .adlib, Sound Images and Faust Music Creator songs, and refuses other .sng files', () => {
+    const text = { title: '', author: '' };
+    const dir = resolve(root, 'public/data/songs/ad-lib');
+    const all = readdirSync(dir, { recursive: true, encoding: 'utf8' });
+    // Extension the player sees, program, bytes after the song, songs here.
+    const cases = [['adlib', 'wlf', 'adlplay2.exe', 0, 38], ['sig', 'sig', 'adlplay7.exe', 5, 4], ['sng', 'sng', 'adlplay7.exe', 0, 7]] as const;
+    for (const [ext, seen, program, after, count] of cases) {
+      const player = new Uint8Array(readFileSync(resolve(root, 'public/dos', program)));
+      // loader.adlib gives an odd length: AdPlug refuses it, so the app does not play it either.
+      const songs = all.filter((f) => f.endsWith(`.${ext}`) && !f.endsWith('loader.adlib') && (ext !== 'sng' || f.startsWith('Faust')));
+      expect(songs).toHaveLength(count);
+      expect(adlPlayerFile(ext)).toBe(program);
+      for (const name of songs) {
+        const tune = new Uint8Array(readFileSync(resolve(dir, name)));
+        expect(adlTuneExt(name)).toBe(ext);
+        expect(dosComExportAvailable(null, tune.buffer, name)).toBe(true);
+        const out = packDosAdl(player, tune, ext, text, new Uint8Array([2])), end = out.length - after;
+        expect(out.subarray(end - tune.length, end), name).toEqual(tune);
+        expect(String.fromCharCode(...out.subarray(end - tune.length - 4, end - tune.length)), name).toBe(`${seen}\0`);
+        if (after) expect([...out.subarray(end)]).toEqual([1, 0, 0, 0, 2]);
+        expect(() => packDosAdl(player, tune.subarray(1), ext, text, new Uint8Array([2])), name).toThrow(/^Not a/);
+      }
+    }
+    const loader = new Uint8Array(readFileSync(resolve(dir, all.find((f) => f.endsWith('loader.adlib'))!)));
+    expect(() => packDosAdl(exe, loader, 'adlib', text)).toThrow(/Not an id Software/);
+    const others = all.filter((f) => f.endsWith('.sng') && !f.startsWith('Faust'));
+    expect(others).toHaveLength(3);
+    for (const name of others) expect(dosComExportAvailable(null, new Uint8Array(readFileSync(resolve(dir, name))).buffer, name)).toBe(false);
+    expect(() => packDosAdl(exe, new Uint8Array(16), 'sng', text)).toThrow(/Not a Faust/);
+  });
+
   it('packs an .as3m song as the Scream Tracker 3 song it is', () => {
     const text = { title: '', author: '' };
     const player = new Uint8Array(readFileSync(resolve(root, 'public/dos/adlplay4.exe')));

@@ -550,3 +550,41 @@ Still failing:
 - The other programs rebuild byte for byte, except `adlplay.exe` and `adlplay3.exe`. Both contain `hsc.cpp`, which another task changed at the same time (it now loads all 50 patterns, not 25). The rom20dos builds of these two were kept. Build and verify them again after that change lands.
 
 Not done: sig 4, lem 3, d01 and fmt 2 (`verify/ref-adl.cpp` already links their native players), dtl (needs a sample player).
+
+## rom24nes (2026-12-23, uncommitted): the five NES songs that failed against Furnace dev258
+
+23 of 25 songs pass (20 before). The two that still fail differ in one frame each, on the last tick of the capture.
+
+| Song | Bad frames before | Cause | Now |
+|---|---|---|---|
+| nes_feature_test | DPCM rate 12, expected 0 | converter still used the legacy sample mode of Furnace 0.6.8.3; dev258 removed it and pitches the sample by the note | pass |
+| infinity | duty, volume, FDS pitch | LFO and ADSR macros of songs before version 245 ran on the 0.6.8.3 state machine; the FDS note table used exact rounding | pass |
+| The East | FDS vibrato 1262, expected 1261 | same FDS table: dev258 rounds one octave, shifts it and interpolates (pitchTable.cpp) | pass |
+| Rise_against_the_ashes_to_the_new_dawn | 955 | last DPCM byte (Furnace pads with 0xaa); then dev258's conversion of legacy samples was missing | 1 |
+| carve_your_own_path | 284 | same two causes | 1 |
+
+**Legacy samples.** Furnace dev258 converts songs before version 239 on load (`fur.cpp` 2467, `legacySample.cpp` `convertLegacySampleMode`). A DPCM note that comes before the first sample instrument plays sample `12 * bank + note % 12` at the sample's own rate. `convertLegacySamples` in `famistudioSong.ts` does the same. Not covered: song version 239 and later needs nothing; instruments of other sample chips are not counted as users of a sample.
+
+**The one frame left (Rise frame 25200, carve frame 13624).** Both songs load with `loopModality` 0 (`fur.cpp` 669), so Furnace restarts with a chip reset at the song loop (`playback.cpp` 2266, `playSub(true)`), and `DivPlatformNES::reset` writes `$4015 = $1F` (`nes.cpp` 905). The VGM ends with `$4015 = $00, $1F` on that tick, which the check reads as a DPCM start. Nothing in the song asks for a note there: neither pattern has a DPCM note on that row. The FamiStudio driver has no chip reset at a song loop (`third-party/famistudio/famistudio_ca65.s` 5993, `@opcode_loop`, only sets the channel's data pointer), so the ROM cannot write it. Read from the source, not measured by ear: Furnace's own player clears the APU before that write, so the length is 0 there. The check was not changed (making it ignore the reset write is an open decision), so the two songs stay FAIL in `test-data/nes-famistudio-check.json`. The check prints "Furnace PCM mode" as the reason for them; that text is wrong for this frame.
+
+## rom25 (2026-12-23, uncommitted): PT3 losses, and .adlib, Faust and Sound Images to MS-DOS
+
+### PT3 (ZX Spectrum and Vectrex)
+
+Loss kinds before, in songs of 10: effect 03 6; vibrato cycle over 64 frames 6 (Vectrex 7); FF 4; release tail 4 and note range 4 (both false reports); vibrato or E5 dropped 3; envelope macro 7 2, 8 1, 6 2; vibrato or E5 change without a note 2; auto-envelope with arpeggio 2; pitch macro dropped 2; E0 2; F9, 20, tick-rate change, noise changes, macro over 64 frames 1 each, and the capacity losses of Drifting in Colour.
+
+- Now played: 03 while the macros run on (C_SMPOS, C_ORPOS), vibrato or E5 change without a note, F8/F9, FF, E0, 20. Samples past 64 frames are put back in step.
+- Portamento fix: a slide's pre-carry put a glissando on a row where C_PORTM still ran, which stopped it. demoscenetypebeat channel C stayed about a semitone flat: 112 frames off pitch before, 2 after.
+- New warning: notes that share the nearest bent sample because PT3 has 31 are up to 35 cents off. This was silent before.
+- Stays, because the player cannot do it: envelope ratio, shape or period macros that change in a note (the envelope is set once per row; AyMate needs offsets near -30, a sample reaches -16..15), auto-envelope with a cycling arpeggio, tick-rate change with arps, and the limits of 31 samples, 15 ornaments and 16 KB.
+- No loss reported: cardboardmywater, demoscenetypebeat, remark_music, vibe_zone.
+- Not explained and not reported: remark_music channel B, 46 of 1,493 frames off pitch, mostly 37 to 44 cents on very high notes, plus single frames at slide edges. Cause not proven.
+- Over 9,000 frames against Furnace, 7 of 10 pass. Second_Addition, Vectrex_Torture and Drifting in Colour fail on pitch, as before.
+- Pending on the final code: the vitest run (rom25h) and the Vectrex against Z80 check for 8 of 10 songs (rom25last). Before the portamento fix that check gave 0 differences for all 10 songs.
+
+### AdLib to MS-DOS
+
+- .adlib plays in `adlplay2.exe` (IMF at 700 Hz with a title header), Faust Music Creator .sng and Sound Images .sig in `adlplay7.exe`. The song file is appended unchanged.
+- `verify.sh`, 3,000 ticks, against native AdPlug or bbmp: .adlib 38 of 39, Faust 7 of 7, .sig 4 of 4 and also with subsongs 1 and 2; 0 writes differ, silent after the key. `loader.adlib` is refused, as in AdPlug. Not run in DOSBox.
+- .adlib is a register-write format, exported under the owner's exception for IMF/WLF.
+- Left: dtl 15 (needs a sample player), fmt 3, lem 3, d01 3, vib 1, cal 1, Nick Jones mus 1, snm 1, AdLib Tracker sng 1 (needs a second file).

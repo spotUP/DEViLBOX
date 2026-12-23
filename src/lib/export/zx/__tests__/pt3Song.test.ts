@@ -16,6 +16,88 @@ function tinyModule(): FurnaceModule {
   } as unknown as FurnaceModule;
 }
 
+/** Channel A bytes of pattern p up to its end marker (an argument byte 0 ends it early: the tests here have none). */
+const channelA = (m: Uint8Array, p = 0): number[] => {
+  const tab = m[103] | (m[104] << 8), a = m[tab + 6 * p] | (m[tab + 6 * p + 1] << 8);
+  return Array.from(m.subarray(a, m.indexOf(0, a)));
+};
+type Cell = { note?: number; volume?: number; effects?: { type: number; value: number }[] };
+/** tinyModule with these cells on the first rows and one volume macro, n rows long. */
+const songOf = (cells: Cell[], volume: number[], n = 4): FurnaceModule => {
+  const rows = Array.from({ length: n }, (_, r) => ({ note: r === 0 ? 48 : -1, instrument: r === 0 ? 0 : -1, volume: -1, effects: [], ...cells[r] }));
+  return Object.assign(tinyModule(), {
+    instruments: [{ macros: [{ code: 0, length: volume.length, loop: -1, delay: 0, speed: 1, data: volume }] }],
+    patterns: new Map([['0_0_0', { rows }]]),
+    subsongs: [{ speed1: 6, speed2: 6, hz: 50, patLen: n, ordersLen: 1, orders: [[0], [0], [0]] }],
+  });
+};
+
+describe('effects the PT3 player can play one to one', () => {
+  it('lets the volume macro run on through a 03 note (C_SMPOS puts the restarted sample back)', () => {
+    const r = furnaceToPt3(songOf([{}, { note: 50, effects: [{ type: 0x03, value: 0x10 }] }], [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4]));
+    const a = channelA(r.module), j = a.indexOf(0x50 + 38);
+    // Commands 2 (portamento) and 3 (sample position), the note, then the arguments of the last command first: 6 frames played.
+    expect(a.slice(j - 2, j + 2)).toEqual([0x02, 0x03, 0x50 + 38, 6]);
+    expect(r.lossy).toEqual([]);
+  });
+  it('lets a slow 03 run on through the next row (demoscenetypebeat: a later slide put a glissando there, which stopped it a semitone early)', () => {
+    const a = channelA(furnaceToPt3(songOf([{}, { note: 50, effects: [{ type: 0x03, value: 4 }] }, {}, {}, {}, {}], [15], 6)).module);
+    // Row count 2: the row after the portamento has no command of its own.
+    expect(a.slice(a.indexOf(0x50 + 38) - 3, a.indexOf(0x50 + 38))).toEqual([0xb1, 2, 0x02]);
+  });
+  it('restarts the volume macro on a plain note', () => {
+    const a = channelA(furnaceToPt3(songOf([{}, { note: 50 }], [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4])).module);
+    // Row count 3 (command B1), then the bare note: no sample position command and no argument.
+    expect(a.slice(a.indexOf(0x50 + 38) - 2)).toEqual([0xb1, 3, 0x50 + 38]);
+  });
+  it('stops on effect FF: later rows never play and the song ends on a silent position', () => {
+    const r = furnaceToPt3(songOf([{}, { effects: [{ type: 0xff, value: 0 }] }, { note: 60 }], [15, 8]));
+    expect(Array.from(r.module.subarray(201, 204))).toEqual([0, 3, 0xff]);
+    expect(r.module[102]).toBe(1);
+    expect(channelA(r.module, 0)).not.toContain(0x50 + 48);
+    expect(channelA(r.module, 1)).toContain(0xc0);
+    expect(r.lossy).toEqual([]);
+  });
+  it('steps the channel volume with F9 and F8 on rows with no note', () => {
+    const r = furnaceToPt3(songOf([{ volume: 15 }, { effects: [{ type: 0xf9, value: 3 }] }, { effects: [{ type: 0xf8, value: 1 }] }], [15]));
+    expect(channelA(r.module).filter((b) => b > 0xc0 && b < 0xd0)).toEqual([0xcf, 0xcc, 0xcd]);
+    expect(r.lossy).toEqual([]);
+  });
+  it('switches tone and noise with effect 20', () => {
+    const r = furnaceToPt3(songOf([{ effects: [{ type: 0x20, value: 1 }] }, { note: 50, effects: [{ type: 0x20, value: 2 }] }], [15]));
+    const mixer = (n: number): number => { const p = r.module[105 + 2 * n] | (r.module[106 + 2 * n] << 8); return r.module[p + 3] & 0x90; };
+    // Sample byte 1: bit 4 mutes the tone, bit 7 mutes the noise.
+    expect(mixer(1)).toBe(0x10);
+    expect(mixer(2)).toBe(0x00);
+    expect(r.lossy).toEqual([]);
+  });
+  it('keeps a vibrato in step past the 64 frames of a sample', () => {
+    // 04 38: the vibrato repeats every 64 / 3 ticks, so no 64 frame loop holds it; a C_SMPOS on a later row corrects it.
+    const r = furnaceToPt3(songOf([{ effects: [{ type: 0x04, value: 0x38 }] }], [15, 8], 32));
+    const m = r.module, a = channelA(m), p = m[107] | (m[108] << 8), loop = m[p], len = m[p + 1];
+    const tone = (i: number): number => (m[p + 2 + 4 * i + 2] | (m[p + 2 + 4 * i + 3] << 8)) << 16 >> 16;
+    // One B1 count before each row group: replay the sample position frame by frame.
+    let wait = 1, row = 0, pos = 0, worst = 0;
+    const jumps = new Map<number, number>();
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] === 0xb1) { wait = a[++i]; continue; }
+      if (a[i] === 0x03) { jumps.set(row, a[i + 2]); i += 2; row += wait; continue; }
+      if (a[i] === 0x50 + 36 || a[i] === 0xd0) row += wait;
+      else if (a[i] >= 0xf0) i++;
+    }
+    expect(jumps.size).toBeGreaterThan(0);
+    const base = pt3NoteTable(m, ZX_PT3_CLOCK)[36];
+    for (let f = 0; f < 32 * 6; f++) {
+      if (f % 6 === 0 && jumps.has(f / 6)) pos = jumps.get(f / 6)!;
+      const bend = Math.trunc(((8 * Math.trunc(127 * Math.sin((((3 * (f + 1)) & 63) / 64) * 2 * Math.PI)) * 15) >> 4) / 15);
+      worst = Math.max(worst, Math.abs(1200 * Math.log2((base + tone(pos)) / (base * 2 ** (-bend / 1536)))));
+      if (++pos >= len) pos = loop;
+    }
+    expect(worst).toBeLessThan(35);
+    expect(r.lossy).toEqual([]);
+  });
+});
+
 describe('furnaceToPt3', () => {
   it('holds each 00 arpeggio step for the E0 arp speed in ticks, set on the same row (vibe_zone ch0: E0 02 00 37)', () => {
     const ornWith = (effects: { type: number; value: number }[]): boolean => {
@@ -82,10 +164,11 @@ describe('furnaceToPt3', () => {
     const patTab = m[103] | (m[104] << 8), a = m[patTab] | (m[patTab + 1] << 8);
     const end = m.indexOf(0, a);
     const stream = Array.from(m.slice(a, end + 8));
-    // Row 2 (55 = 0x7b): the command byte sits right before its note byte (0x02 elsewhere is an arg, e.g. of 0xB1).
+    // Row 2 (55 = 0x7b): the commands sit right before its note byte (0x02 elsewhere is an arg, e.g. of 0xB1): C_PORTM,
+    // then C_SMPOS (Furnace's macro runs on), whose one argument comes first.
     const j = stream.indexOf(0x50 + 55 - 12);
-    expect(stream[j - 1]).toBe(0x02);
-    const [d, , , lo, hi] = stream.slice(j + 1, j + 6);
+    expect(stream.slice(j - 2, j)).toEqual([0x02, 0x03]);
+    const [d, , , lo, hi] = stream.slice(j + 2, j + 7);
     expect(hi).toBe(0);
     expect(d).toBeGreaterThan(0);
     expect(lo).toBeGreaterThan(0);
@@ -399,6 +482,18 @@ describe('furnaceToPt3', () => {
     expect(r.lossy.join(' | ')).toContain('pitch macro on some notes (dropped so the module fits)');
     expect(r.module.length).toBeGreaterThan(0);
   });
+  it('says so when bent notes share a sample that is a little off pitch, and only then', () => {
+    // 40 vibratos for 31 PT3 samples: notes share the nearest bake. Four vibratos fit without sharing.
+    const build = (vibs: number): string[] => {
+      const mod = tinyModule();
+      const rows = Array.from({ length: 64 }, (_, r) => ({ note: r < 40 ? 60 : -1, instrument: r < 40 ? 0 : -1, volume: -1, effects: r < 40 ? [{ type: 0x04, value: 0x41 + (r % vibs % 14) + 16 * ((r % vibs) >> 4) }] : [] }));
+      mod.patterns.set('0_0_0', { rows } as never);
+      Object.assign(mod.subsongs[0], { patLen: 64, ordersLen: 1, orders: [[0], [0], [0]] });
+      return furnaceToPt3(mod).lossy;
+    };
+    expect(build(40).some((l) => /a little off pitch \(PT3 has 31 samples/.test(l))).toBe(true);
+    expect(build(4).join()).not.toMatch(/off pitch/);
+  });
   it('keeps the vibrato sample that bends the most frames when vibrato samples outnumber the free PT3 slots', () => {
     // Vectrex_Torture: 40 vibrato samples for 31 slots. The long held note must keep its sample over short early notes.
     const mod = tinyModule();
@@ -407,7 +502,6 @@ describe('furnaceToPt3', () => {
     mod.patterns.set('0_0_1', { rows: Array.from({ length: 64 }, () => ({ note: -1, instrument: -1, volume: -1, effects: [] })) } as never);
     Object.assign(mod.subsongs[0], { patLen: 64, ordersLen: 2, orders: [[0, 1], [0, 0], [0, 0]] });
     const r = furnaceToPt3(mod);
-    expect(r.lossy.join(' | ')).toMatch(/vibrato/);
     // The C-2 note (largest period) bends by far the most: its sample holds the largest tone offset in the module.
     const m = r.module;
     let most = 0;
@@ -524,7 +618,8 @@ describe('furnaceToPt3', () => {
       rows[1].note = 50;
       if (porta) rows[1].effects = [{ type: 0x03, value: 0x10 }];
       const m = furnaceToPt3(mod).module, ptr = m[105 + 4] | (m[106 + 4] << 8);
-      return (m[ptr + 2 + 2] | (m[ptr + 2 + 3] << 8)) << 16 >> 16;
+      const chA = channelA(m), at = chA[chA.indexOf(0x50 + 38) - 1] === 0x03 ? chA[chA.indexOf(0x50 + 38) + 1] : 0; // C_SMPOS
+      return (m[ptr + 2 + 4 * at + 2] | (m[ptr + 2 + 4 * at + 3] << 8)) << 16 >> 16;
     };
     // Row 1 starts at position 0 (plain: pitch up, tone < 0) or 6 ticks * rate 8 = 48 (03: 56 on its first tick, tone > 0).
     expect(firstTone(false)).toBeLessThan(0);
