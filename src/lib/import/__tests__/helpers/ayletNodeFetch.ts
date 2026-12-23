@@ -19,6 +19,7 @@ export function installAyletNodeFetch(): () => void {
   (g.self as Record<string, unknown>).location ??= { href: 'file:///aylet/Aylet.js' };
   const hadWGS = typeof g.WorkerGlobalScope !== 'undefined';
   if (!hadWGS) g.WorkerGlobalScope = class {};
+  void Response; // Node 24 loads its fetch code on first use, and that code reads process.versions.node
   const versions = Object.getOwnPropertyDescriptor(process, 'versions')!;
   Object.defineProperty(process, 'versions', { value: {}, configurable: true });
   vi.stubGlobal('fetch', async (url: string) => {

@@ -377,13 +377,14 @@ export class AMSynthSynth implements DevilboxSynth {
         AMSynthSynth.isWorkletLoaded = true;
       }
 
+      // Lower-case s, as the files are stored in git: the server tells the two spellings apart.
       const [wasmResponse, jsResponse] = await Promise.all([
-        fetch(`${baseUrl}amsynth/AMSynth.wasm`),
-        fetch(`${baseUrl}amsynth/AMSynth.js`)
+        fetch(`${baseUrl}amsynth/Amsynth.wasm`),
+        fetch(`${baseUrl}amsynth/Amsynth.js`)
       ]);
 
-      if (!wasmResponse.ok) throw new Error(`Failed to load AMSynth.wasm: ${wasmResponse.status}`);
-      if (!jsResponse.ok) throw new Error(`Failed to load AMSynth.js: ${jsResponse.status}`);
+      if (!wasmResponse.ok) throw new Error(`Failed to load Amsynth.wasm: ${wasmResponse.status}`);
+      if (!jsResponse.ok) throw new Error(`Failed to load Amsynth.js: ${jsResponse.status}`);
 
       const [wasmBinary, jsCodeRaw] = await Promise.all([
         wasmResponse.arrayBuffer(),

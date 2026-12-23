@@ -42,6 +42,14 @@ describe('file dialog on a long folder or a silent server', () => {
     expect(rows).toBeLessThan(100);
     fireEvent.keyDown(first, { key: 'z' });
     await waitFor(() => expect(Math.max(...scrollTo.mock.calls.map(([to]) => (to as { top: number }).top))).toBeGreaterThan(4000 * 48));
+    // Closing the dialog right after a jump: a frame still waiting must not reach into the closed list
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(frame));
+    scrollTo.mockClear();
+    fireEvent.keyDown(first, { key: 'z' });
+    await waitFor(() => expect(scrollTo).toHaveBeenCalled());
+    cleanup();
+    for (let n = 0; frames.length > 0 && n < 100; n++) frames.shift()!(0);
   });
 
   it('shows the bundled files while the server does not answer, and keeps them out of the next folder', async () => {

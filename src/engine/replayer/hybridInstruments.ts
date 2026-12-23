@@ -98,6 +98,16 @@ export function isReplacedInstrument(
   return true;
 }
 
+/** Does the loaded song's own engine sound this instrument? The rest play through ToneEngine, with their own effect chain. */
+export function enginePlaysInstrument(inst: InstrumentConfig, song: {
+  furnaceNative: unknown; uadeEditableFileData: ArrayBuffer | null; nuadeFileData: ArrayBuffer | null; sunTronicSongFileData: ArrayBuffer | null;
+}): boolean {
+  return !isReplacedInstrument(inst, !!song.furnaceNative, ownModuleKeyVoices({
+    uadeEditableFileData: song.uadeEditableFileData ?? undefined, nuadeFileData: song.nuadeFileData ?? undefined,
+    sunTronicSongFileData: song.sunTronicSongFileData ?? undefined,
+  }));
+}
+
 /**
  * Synths whose note velocity carries the tracker note volume: SoundFont and SFZ players, whose
  * instrument files map velocity to a level curve, filter and sample layers. A lane gain would

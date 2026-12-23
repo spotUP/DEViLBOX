@@ -145,6 +145,7 @@ function makeEngine() {
     bridgeSlots: new Map(),
     kontaktChannelNotes: new Map(),
     masterInput: new FakeGain(),
+    pannedStripInput: new FakeGain(),
     nativeVoiceDelay: { delayTime: { value: 0 } },
     synthBus: new FakeGain(),
     amigaPeriodSong: false,

@@ -335,7 +335,9 @@ export function useFileNavigation({
         if (row) {
           glideRowIntoView(container, row, backRow?.getBoundingClientRect().height ?? 0);
         } else {
-          virtualizer.scrollToIndex(targetIndex, { align: 'center' });
+          // Not scrollToIndex: its retry frames throw when the list closes before they run.
+          const target = virtualizer.getOffsetForIndex(targetIndex, 'center');
+          if (target) virtualizer.scrollToOffset(target[0]);
         }
       }
     }

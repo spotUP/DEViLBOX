@@ -5735,7 +5735,12 @@ export class ToneEngine {
 
   public async rebuildInstrumentEffects(instrumentId: number, effects: EffectConfig[]): Promise<void> {
     // In a song a module instrument's notes come from the song's engine: its chain there runs in an isolation slot.
-    scheduleWasmEffectRebuild();
+    // A synth ToneEngine plays has no slot; a rebuild for it can recreate the routed master effects for nothing.
+    const { useInstrumentStore } = await import('../stores/useInstrumentStore');
+    const { useFormatStore } = await import('../stores/useFormatStore');
+    const { enginePlaysInstrument } = await import('./replayer/hybridInstruments');
+    const instrument = useInstrumentStore.getState().instruments.find(i => i.id === instrumentId);
+    if (instrument && enginePlaysInstrument(instrument, useFormatStore.getState())) scheduleWasmEffectRebuild();
     return _rebuildInstrumentEffects(this._instrFxCtx, instrumentId, effects);
   }
 

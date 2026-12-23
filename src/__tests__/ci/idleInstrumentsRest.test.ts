@@ -21,7 +21,7 @@ const RATE = 48000;
 const FAMILIES: Family[] = [
   // The stored tremolo period is taken up to the nearest sample: about 85 dB below the note.
   { name: 'OpenWurli', worklet: 'openwurli/OpenWurli', wasm: 'openwurli/OpenWurli', processor: 'openwurli-processor', tolerance: 2e-5, settle: 1200, stir: { type: 'setParam', paramId: 3, value: 1 } },
-  { name: 'AMSynth', worklet: 'amsynth/AMSynth', wasm: 'amsynth/AMSynth', processor: 'amsynth-processor', tolerance: 1e-6, settle: 3500, stir: { type: 'stir' } },
+  { name: 'AMSynth', worklet: 'amsynth/AMSynth', wasm: 'amsynth/Amsynth', processor: 'amsynth-processor', tolerance: 1e-6, settle: 3500, stir: { type: 'stir' } },
   { name: 'Helm', worklet: 'vstbridge/VSTBridge', wasm: 'helm/Helm', processor: 'vstbridge-processor', tolerance: 1e-6, settle: 3500, stir: { type: 'stir' },
     options: { processorOptions: { synthClassName: 'HelmSynth', moduleFactoryName: 'createHelmModule' } } },
 ];
