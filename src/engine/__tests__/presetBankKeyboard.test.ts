@@ -9,6 +9,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { InstrumentConfig } from '@/types/instrument';
 import { InstrumentFactory } from '@/engine/InstrumentFactory';
+import { registerInstrumentStore } from '@/stores/storeAccess';
 
 const posts: Array<{ engine: string; msg: unknown[] }> = [];
 function fakeEngine(engine: string) {
@@ -31,6 +32,7 @@ vi.mock('@/engine/sonic-arranger/SonicArrangerEngine', () => { const e = fakeEng
 const store = { instruments: [] as InstrumentConfig[] };
 vi.mock('@/stores/useFormatStore', () => ({ useFormatStore: { getState: () => ({}) } }));
 vi.mock('@/stores/useInstrumentStore', () => ({ useInstrumentStore: { getState: () => store } }));
+registerInstrumentStore({ getState: () => store }); // the real store registers itself when it loads
 vi.mock('@/utils/audio-context', async (orig) => ({
   ...(await orig<typeof import('@/utils/audio-context')>()),
   getDevilboxAudioContext: () => ({ createGain: () => ({ gain: { value: 1 }, connect: () => {}, disconnect: () => {} }) }),
