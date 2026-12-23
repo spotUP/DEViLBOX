@@ -55,15 +55,15 @@ const hex2 = (v: number) => v.toString(16).toUpperCase().padStart(2, '0');
 
 // Table column definitions — each table has L/R hex columns
 const makeTableCol = (color: string) => [
-  { key: 'left', label: 'L', charWidth: 2, type: 'hex' as const, hexDigits: 2 as const, color, emptyColor: '#334', emptyValue: 0, formatter: hex2 },
-  { key: 'right', label: 'R', charWidth: 2, type: 'hex' as const, hexDigits: 2 as const, color, emptyColor: '#334', emptyValue: 0, formatter: hex2 },
+  { key: 'left', label: 'L', charWidth: 2, type: 'hex' as const, hexDigits: 2 as const, color, emptyColor: 'var(--color-border-light)', emptyValue: 0, formatter: hex2 },
+  { key: 'right', label: 'R', charWidth: 2, type: 'hex' as const, hexDigits: 2 as const, color, emptyColor: 'var(--color-border-light)', emptyValue: 0, formatter: hex2 },
 ];
 
 const TABLE_DEFS = [
-  { key: 'wave' as const, label: 'Wave', color: 'var(--color-success)', ptrKey: 'wavePtr' as const, cols: makeTableCol('#60e060') },
-  { key: 'pulse' as const, label: 'Pulse', color: 'var(--color-error)', ptrKey: 'pulsePtr' as const, cols: makeTableCol('#ff8866') },
-  { key: 'filter' as const, label: 'Filter', color: 'var(--color-warning)', ptrKey: 'filterPtr' as const, cols: makeTableCol('#ffcc00') },
-  { key: 'speed' as const, label: 'Speed', color: 'var(--color-accent)', ptrKey: 'speedPtr' as const, cols: makeTableCol('#6699ff') },
+  { key: 'wave' as const, label: 'Wave', color: 'var(--color-success)', ptrKey: 'wavePtr' as const, cols: makeTableCol('var(--color-success)') },
+  { key: 'pulse' as const, label: 'Pulse', color: 'var(--color-error)', ptrKey: 'pulsePtr' as const, cols: makeTableCol('var(--color-error)') },
+  { key: 'filter' as const, label: 'Filter', color: 'var(--color-warning)', ptrKey: 'filterPtr' as const, cols: makeTableCol('var(--color-warning)') },
+  { key: 'speed' as const, label: 'Speed', color: 'var(--color-accent)', ptrKey: 'speedPtr' as const, cols: makeTableCol('var(--color-accent)') },
 ];
 
 const EFFECT_REF = [
@@ -252,7 +252,7 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
           <SectionLabel color={accentColor} label="Timing" />
           <div className="flex flex-col gap-2">
             <NumBox label="Gate Timer" value={gateTimerValue} min={0} max={63} hex
-              color={accentColor} borderColor={dimColor} background="#0a0f0c"
+              color={accentColor} borderColor={dimColor} background="var(--color-bg)"
               onValueChange={(v) => onChange({ gatetimer: (configRef.current.gatetimer & 0xC0) | (v & 0x3F) })} />
             <div className="flex gap-4 ml-[84px]">
               <label className="flex items-center gap-1 cursor-pointer">
@@ -265,7 +265,7 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
               </label>
             </div>
             <NumBox label="Vibrato Delay" value={config.vibdelay} min={0} max={255} hex
-              color={accentColor} borderColor={dimColor} background="#0a0f0c"
+              color={accentColor} borderColor={dimColor} background="var(--color-bg)"
               onValueChange={(v) => onChange({ vibdelay: v })} />
           </div>
         </div>
@@ -293,10 +293,10 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
         <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accentColor} label="Table Pointers" />
           <div className="flex flex-col gap-2">
-            <NumBox label="Wave Table" value={config.wavePtr} min={0} max={255} hex color={accentColor} borderColor={dimColor} background="#0a0f0c" onValueChange={(v) => onChange({ wavePtr: v })} />
-            <NumBox label="Pulse Table" value={config.pulsePtr} min={0} max={255} hex color={accentColor} borderColor={dimColor} background="#0a0f0c" onValueChange={(v) => onChange({ pulsePtr: v })} />
-            <NumBox label="Filter Table" value={config.filterPtr} min={0} max={255} hex color={accentColor} borderColor={dimColor} background="#0a0f0c" onValueChange={(v) => onChange({ filterPtr: v })} />
-            <NumBox label="Speed Table" value={config.speedPtr} min={0} max={255} hex color={accentColor} borderColor={dimColor} background="#0a0f0c" onValueChange={(v) => onChange({ speedPtr: v })} />
+            <NumBox label="Wave Table" value={config.wavePtr} min={0} max={255} hex color={accentColor} borderColor={dimColor} background="var(--color-bg)" onValueChange={(v) => onChange({ wavePtr: v })} />
+            <NumBox label="Pulse Table" value={config.pulsePtr} min={0} max={255} hex color={accentColor} borderColor={dimColor} background="var(--color-bg)" onValueChange={(v) => onChange({ pulsePtr: v })} />
+            <NumBox label="Filter Table" value={config.filterPtr} min={0} max={255} hex color={accentColor} borderColor={dimColor} background="var(--color-bg)" onValueChange={(v) => onChange({ filterPtr: v })} />
+            <NumBox label="Speed Table" value={config.speedPtr} min={0} max={255} hex color={accentColor} borderColor={dimColor} background="var(--color-bg)" onValueChange={(v) => onChange({ speedPtr: v })} />
           </div>
           <div className="text-[8px] text-text-secondary mt-1.5 opacity-60">0 = disabled. Edit in Tables tab.</div>
         </div>

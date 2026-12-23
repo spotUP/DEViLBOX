@@ -25,8 +25,10 @@
  *   +40-87      table                ✓ written (uint8 per entry)
  */
 
+import { withAlpha } from '@components/ui/controlColor';
 import { Button } from '@components/ui/Button';
 import React, { useRef, useEffect, useCallback, useState } from 'react';
+import { useThemeRevision } from '@hooks/useThemeRevision';
 import type { DeltaMusic2Config, DeltaMusic2VolEntry, DeltaMusic2VibEntry, UADEChipRamInfo } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
@@ -304,14 +306,14 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
                 bg = accent + '1a';
                 textColor = accent;
               } else if (isLoop) {
-                bg = '#1a0000';
-                textColor = '#884444';
+                bg = withAlpha('var(--color-error)', 0.1);
+                textColor = 'var(--color-error)';
               }
 
               return (
                 <div key={idx}
                   className="flex flex-col items-center py-1 rounded text-[8px] font-mono"
-                  style={{ background: bg, border: `1px solid ${textColor}44` }}
+                  style={{ background: bg, border: `1px solid ${withAlpha(textColor, 0.27)}` }}
                   title={`Byte ${idx}: ${entry} (0x${entry.toString(16).padStart(2, '0').toUpperCase()})`}>
                   <span style={{ color: textColor, opacity: 0.5 }}>{idx}</span>
                   <input
@@ -386,9 +388,9 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
     const h = cssH;
     const mid = h / 2;
 
-    clearPlot(ctx, w, h, '#0a0e14');
+    clearPlot(ctx, w, h, 'var(--color-bg)');
 
-    ctx.strokeStyle = plotGrid('#1a2a3a');
+    ctx.strokeStyle = plotGrid('var(--color-border)');
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, mid);
@@ -396,7 +398,7 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
     ctx.stroke();
 
     if (!wavePCM || wavePCM.length === 0) {
-      ctx.fillStyle = plotInk('#4a5a6a');
+      ctx.fillStyle = plotInk('var(--color-text-muted)');
       ctx.font = '12px monospace';
       ctx.textAlign = 'center';
       ctx.fillText('No waveform data', w / 2, mid);
@@ -417,6 +419,7 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
     ctx.stroke();
   }, [accent]);
 
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
   useEffect(() => {
     if (activeTab !== 'waveform') return;
     const raf = requestAnimationFrame(drawDM2Waveform);
@@ -430,7 +433,7 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
       cancelAnimationFrame(raf);
       obs.disconnect();
     };
-  }, [activeTab, drawDM2Waveform, config.waveformPCM]);
+  }, [activeTab, drawDM2Waveform, config.waveformPCM, themeRevision]);
 
   /**
    * Convert the waveformPCM number[] to a Uint8Array, run the shared

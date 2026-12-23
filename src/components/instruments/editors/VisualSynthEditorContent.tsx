@@ -278,7 +278,7 @@ export function renderAllSections(
               cutoff={instrument.filter.frequency} resonance={instrument.filter.Q}
               type={instrument.filter.type as 'lowpass' | 'highpass' | 'bandpass' | 'notch'}
               width="auto" height={100}
-              color="#ff6b6b" modulatedColor="#fbbf24" backgroundColor="#0a0a0a"
+              color="#ff6b6b" modulatedColor="#fbbf24" backgroundColor="var(--color-bg)"
             />
             <div className="flex gap-2 mt-2 justify-center">
               <Knob value={instrument.filter.frequency} min={20} max={20000} logarithmic
@@ -570,7 +570,7 @@ function renderFilterTab(
               height={100}
               color="#ff6b6b"
               modulatedColor="#fbbf24"
-              backgroundColor="#0a0a0a"
+              backgroundColor="var(--color-bg)"
             />
           </div>
 

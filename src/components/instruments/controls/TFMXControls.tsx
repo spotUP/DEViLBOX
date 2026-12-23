@@ -465,7 +465,7 @@ export const TFMXControls: React.FC<TFMXControlsProps> = ({ config, onChange, ua
       if (kind === 'loop')    return '#44ff88';
       if (kind === 'sustain') return '#ffaa44';
       if (kind === 'slide')   return '#aa88ff';
-      return '#666';
+      return 'var(--color-text-muted)';
     };
 
     return (
@@ -610,7 +610,7 @@ export const TFMXControls: React.FC<TFMXControlsProps> = ({ config, onChange, ua
         case 'smppack':   return '#88ff88';
         case 'random':    return '#ffaa88';
         case 'note':      return accent;
-        default:          return '#666';
+        default:          return 'var(--color-text-muted)';
       }
     };
 

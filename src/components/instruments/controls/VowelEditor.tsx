@@ -6,6 +6,7 @@
  * and ChipSynthControls for per-note vowel cycling in sing mode.
  */
 
+import { withAlpha } from '@components/ui/controlColor';
 import { Button } from '@components/ui/Button';
 import React from 'react';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
@@ -39,7 +40,7 @@ export const VowelEditor: React.FC<VowelEditorProps> = ({
   const { accent } = useInstrumentColors('#ffcc33');
   const color = accentColor ?? accent;
   const panelBorder = 'rgba(255,255,255,0.08)';
-  const mutedColor = '#94a3b8';
+  const mutedColor = 'var(--color-text-muted)';
   const bgColor = 'rgba(0,0,0,0.3)';
 
   const addVowel = (code: string) => {
@@ -142,8 +143,8 @@ export const VowelEditor: React.FC<VowelEditorProps> = ({
           <Button variant="compact"
             onClick={clearAll} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '3px 6px', borderRadius: 4, flexShrink: 0, transition: 'all 0.1s' }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.color = '#ff4444';
-              e.currentTarget.style.borderColor = '#ff444444';
+              e.currentTarget.style.color = 'var(--color-error)';
+              e.currentTarget.style.borderColor = withAlpha('var(--color-error)', 0.27);
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.color = mutedColor;
@@ -192,7 +193,7 @@ export const VowelEditor: React.FC<VowelEditorProps> = ({
         {/* Toggle switch */}
         <div style={{
           width: 40, height: 20, borderRadius: 10,
-          background: loopSingle ? color : ('#334155'),
+          background: loopSingle ? color : 'var(--color-bg-active)',
           border: `1px solid ${loopSingle ? color : panelBorder}`,
           position: 'relative',
           flexShrink: 0,

@@ -658,7 +658,7 @@ export const WavetableListEditor: React.FC<WavetableListEditorProps> = ({
                 maxValue={wave.max ?? 15}
                 width={52}
                 height={18}
-                color={isSelected ? '#22d3ee' : '#4b5563'}
+                color={isSelected ? '#22d3ee' : 'var(--color-text-muted)'}
                 style="bar"
               />
               <span

@@ -22,6 +22,7 @@
  */
 
 import React, { useRef, useEffect, useCallback, useMemo } from 'react';
+import { useThemeRevision } from '@hooks/useThemeRevision';
 import type { SunTronicConfig } from '@typedefs/sunTronicInstrument';
 import { writeSignedByte } from '@/lib/suntronic/waveDraw';
 import { sunSynthTypeLabel } from '@/lib/suntronic/synthName';
@@ -130,8 +131,8 @@ const SignedTableCanvas: React.FC<SignedTableCanvasProps> = ({
 
     const w = cssW, h = cssH, mid = h / 2;
     ctx.clearRect(0, 0, w, h);
-    clearPlot(ctx, w, h, '#0a0e14');
-    ctx.strokeStyle = plotGrid('#1a2a3a');
+    clearPlot(ctx, w, h, 'var(--color-bg)');
+    ctx.strokeStyle = plotGrid('var(--color-border)');
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.stroke();
 
@@ -164,6 +165,7 @@ const SignedTableCanvas: React.FC<SignedTableCanvasProps> = ({
     ctx.stroke();
   }, [color, height, loop, autoScale]);
 
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -171,7 +173,7 @@ const SignedTableCanvas: React.FC<SignedTableCanvasProps> = ({
     const obs = new ResizeObserver(draw);
     obs.observe(canvas);
     return () => { cancelAnimationFrame(raf); obs.disconnect(); };
-  }, [draw, table, length]);
+  }, [draw, table, length, themeRevision]);
 
   // ── Draw editing ──
   const drawingRef = useRef(false);
@@ -240,6 +242,7 @@ const PreviewScope: React.FC<{ config: SunTronicConfig }> = ({ config }) => {
     }
   }, [config]);
 
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -254,11 +257,11 @@ const PreviewScope: React.FC<{ config: SunTronicConfig }> = ({ config }) => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const w = cssW, h = cssH, mid = h / 2;
       ctx.clearRect(0, 0, w, h);
-      clearPlot(ctx, w, h, '#0a0e14');
-      ctx.strokeStyle = plotGrid('#1a2a3a');
+      clearPlot(ctx, w, h, 'var(--color-bg)');
+      ctx.strokeStyle = plotGrid('var(--color-border)');
       ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.stroke();
       if (pcm.length === 0) {
-        ctx.fillStyle = plotInk('#4a5a6a');
+        ctx.fillStyle = plotInk('var(--color-text-muted)');
         ctx.font = '11px monospace';
         ctx.textAlign = 'center';
         ctx.fillText('No output (empty wave buffer)', w / 2, mid);
@@ -275,7 +278,7 @@ const PreviewScope: React.FC<{ config: SunTronicConfig }> = ({ config }) => {
       ctx.stroke();
     });
     return () => cancelAnimationFrame(raf);
-  }, [pcm]);
+  }, [pcm, themeRevision]);
 
   return (
     <canvas

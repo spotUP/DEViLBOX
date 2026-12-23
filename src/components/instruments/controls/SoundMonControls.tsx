@@ -57,6 +57,7 @@
 
 import { Button } from '@components/ui/Button';
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
+import { useThemeRevision } from '@hooks/useThemeRevision';
 import type { SoundMonConfig, UADEChipRamInfo } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
@@ -274,7 +275,7 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
                 <WaveformThumbnail
                   type={def.type}
                   width={40} height={18}
-                  color={active ? accent : '#444'}
+                  color={active ? accent : 'var(--color-text-muted)'}
                   style="line"
                 />
                 <span className="text-[9px] font-mono leading-tight"
@@ -465,6 +466,7 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
     return out;
   }, []);
 
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
   // Draw the editable wavePCM (synth type)
   useEffect(() => {
     if (config.type !== 'synth') return;
@@ -479,7 +481,7 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      clearPlot(ctx, cssW, cssH, '#0a0e14');
+      clearPlot(ctx, cssW, cssH, 'var(--color-bg)');
       const mid = cssH / 2;
       // Center axis
       ctx.strokeStyle = plotGrid(accent + '40');
@@ -504,7 +506,7 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
       ctx.stroke();
     });
     return () => cancelAnimationFrame(raf);
-  }, [config.type, config.wavePCM, accent]);
+  }, [config.type, config.wavePCM, accent, themeRevision]);
 
   // Draw the read-only pcmData preview (pcm type)
   useEffect(() => {
@@ -520,7 +522,7 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      clearPlot(ctx, cssW, cssH, '#0a0e14');
+      clearPlot(ctx, cssW, cssH, 'var(--color-bg)');
       const mid = cssH / 2;
       ctx.strokeStyle = plotGrid(accent + '40');
       ctx.lineWidth = 1;
@@ -530,7 +532,7 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
       ctx.stroke();
       const pcm = configRef.current.pcmData;
       if (!pcm || pcm.length === 0) {
-        ctx.fillStyle = plotInk('#4a5a6a');
+        ctx.fillStyle = plotInk('var(--color-text-muted)');
         ctx.font = '11px monospace';
         ctx.textAlign = 'center';
         ctx.fillText('No PCM data', cssW / 2, mid + 4);
@@ -564,7 +566,7 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
       }
     });
     return () => cancelAnimationFrame(raf);
-  }, [config.type, config.pcmData, config.loopStart, config.loopLength, accent]);
+  }, [config.type, config.pcmData, config.loopStart, config.loopLength, accent, themeRevision]);
 
   const writeWavePCMFromEvent = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
     const cur = configRef.current;

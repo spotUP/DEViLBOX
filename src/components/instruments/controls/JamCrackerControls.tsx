@@ -23,6 +23,7 @@
 
 import { Toggle } from '@components/controls/Toggle';
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
+import { useThemeRevision } from '@hooks/useThemeRevision';
 import type { JamCrackerConfig } from '@/types/instrument';
 import { writeWaveformByte } from '@/lib/jamcracker/waveformDraw';
 import { Knob } from '@components/controls/Knob';
@@ -89,10 +90,10 @@ function drawWaveform(
   ctx.clearRect(0, 0, w, h);
 
   // Background
-  clearPlot(ctx, w, h, '#0a0e14');
+  clearPlot(ctx, w, h, 'var(--color-bg)');
 
   // Center line
-  ctx.strokeStyle = plotGrid('#1a2a3a');
+  ctx.strokeStyle = plotGrid('var(--color-border)');
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(0, mid);
@@ -101,7 +102,7 @@ function drawWaveform(
 
   if (!waveformData || waveformData.length < 64) {
     // No waveform — draw "No Data" text
-    ctx.fillStyle = plotInk('#4a5a6a');
+    ctx.fillStyle = plotInk('var(--color-text-muted)');
     ctx.font = '12px monospace';
     ctx.textAlign = 'center';
     ctx.fillText('No AM waveform data', w / 2, mid);
@@ -192,6 +193,7 @@ export const JamCrackerControls: React.FC<JamCrackerControlsProps> = ({
     configRef.current = config;
   }, [config]);
 
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
   // Redraw waveform when config changes or canvas resizes
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -210,7 +212,7 @@ export const JamCrackerControls: React.FC<JamCrackerControlsProps> = ({
       cancelAnimationFrame(raf);
       obs.disconnect();
     };
-  }, [config.waveformData, config.phaseDelta]);
+  }, [config.waveformData, config.phaseDelta, themeRevision]);
 
   const updateParam = useCallback((key: keyof JamCrackerConfig, value: number) => {
     onChange({ ...configRef.current, [key]: value });

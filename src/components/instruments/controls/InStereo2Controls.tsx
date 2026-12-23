@@ -33,7 +33,7 @@ const ARP_COLUMN: ColumnDef[] = [
     charWidth: 2,
     type: 'hex',
     color: 'var(--color-warning)',
-    emptyColor: '#334455',
+    emptyColor: 'var(--color-border-light)',
     emptyValue: undefined,
     hexDigits: 2,
     formatter: signedHex2,

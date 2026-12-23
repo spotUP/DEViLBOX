@@ -42,6 +42,7 @@
 
 import { Button } from '@components/ui/Button';
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
+import { useThemeRevision } from '@hooks/useThemeRevision';
 import { prepareHiDpiCanvas, useHiDpiCanvas } from '@hooks/useHiDpiCanvas';
 import type { SidMonConfig, UADEChipRamInfo } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
@@ -129,13 +130,14 @@ const PcmPreview: React.FC<{
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const size = useHiDpiCanvas(canvasRef, 480, 96);
 
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = prepareHiDpiCanvas(canvas, size);
     if (!ctx) return;
     const { width: W, height: H } = size;
-    clearPlot(ctx, W, H, '#0a0012');
+    clearPlot(ctx, W, H, 'var(--color-bg)');
 
     // Center line
     ctx.strokeStyle = plotGrid(dim);
@@ -147,7 +149,7 @@ const PcmPreview: React.FC<{
 
     const data = pcmData;
     if (!data || data.length === 0) {
-      ctx.fillStyle = plotInk('#555');
+      ctx.fillStyle = plotInk('var(--color-text-muted)');
       ctx.font = '11px monospace';
       ctx.fillText('(no PCM data)', 8, H / 2 - 6);
       return;
@@ -185,7 +187,7 @@ const PcmPreview: React.FC<{
       ctx.lineTo(x2 + 0.5, H);
       ctx.stroke();
     }
-  }, [pcmData, loopStart, loopLength, accent, dim, size]);
+  }, [pcmData, loopStart, loopLength, accent, dim, size, themeRevision]);
 
   return (
     <canvas
@@ -246,7 +248,7 @@ export const SidMonControls: React.FC<SidMonControlsProps> = ({
               <Button variant="compact" aria-pressed={!!active} key={i}
                 onClick={() => upd('waveform', i as 0 | 1 | 2 | 3)}
                 className={`flex flex-col items-center gap-0.5 px-1 py-1.5 rounded transition-colors ${active ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}>
-                <WaveformThumbnail type={wf.type} width={56} height={22} color={active ? accent : '#555'} style="line" />
+                <WaveformThumbnail type={wf.type} width={56} height={22} color={active ? accent : 'var(--color-text-muted)'} style="line" />
                 <span className="text-[9px] font-mono leading-tight" style={{ color: active ? accent : 'var(--color-text-muted)' }}>
                   {wf.name}
                 </span>

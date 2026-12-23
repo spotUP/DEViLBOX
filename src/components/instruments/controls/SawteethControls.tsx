@@ -11,6 +11,7 @@
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Toggle } from '@components/controls/Toggle';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { useThemeRevision } from '@hooks/useThemeRevision';
 import type { SawteethConfig, SawteethInstrumentConfig, SawteethEnvPoint, SawteethInsStep } from '@/types/instrument/exotic';
 import { Knob } from '@components/controls/Knob';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
@@ -367,6 +368,7 @@ interface EnvelopePanelProps {
 const EnvelopePanel: React.FC<EnvelopePanelProps> = ({ label, points, onChange, accent }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
   // Draw the envelope
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -382,10 +384,10 @@ const EnvelopePanel: React.FC<EnvelopePanelProps> = ({ label, points, onChange, 
     ctx.scale(dpr, dpr);
 
     // Background
-    clearPlot(ctx, w, h, '#0a0f1a');
+    clearPlot(ctx, w, h, 'var(--color-bg)');
 
     // Grid
-    ctx.strokeStyle = plotGrid('#1a2030');
+    ctx.strokeStyle = plotGrid('var(--color-border)');
     ctx.lineWidth = 1;
     for (let i = 0; i <= 4; i++) {
       const y = (i / 4) * h;
@@ -428,7 +430,7 @@ const EnvelopePanel: React.FC<EnvelopePanelProps> = ({ label, points, onChange, 
       ctx.fill();
       xAcc += points[i].time || 1;
     }
-  }, [points, accent]);
+  }, [points, accent, themeRevision]);
 
   return (
     <div className="flex flex-col gap-2 p-1">

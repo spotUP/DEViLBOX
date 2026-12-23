@@ -11,6 +11,7 @@
 
 import { Button } from '@components/ui/Button';
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
+import { useThemeRevision } from '@hooks/useThemeRevision';
 import type { DigMugConfig, UADEChipRamInfo } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -241,14 +242,14 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
     ctx.scale(dpr, dpr);
     const w = cssW, h = cssH, mid = h / 2;
     ctx.clearRect(0, 0, w, h);
-    clearPlot(ctx, w, h, '#0a0f00');
+    clearPlot(ctx, w, h, 'var(--color-bg)');
     ctx.strokeStyle = plotGrid(dim);
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, mid); ctx.lineTo(w, mid);
     ctx.stroke();
     if (!wf || wf.length === 0) {
-      ctx.fillStyle = plotInk('#4a5a3a');
+      ctx.fillStyle = plotInk('var(--color-text-muted)');
       ctx.font = '11px monospace';
       ctx.textAlign = 'center';
       ctx.fillText('No waveform data', w / 2, mid);
@@ -267,13 +268,14 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
     ctx.stroke();
   }, [accent, dim]);
 
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
   useEffect(() => {
     if (activeTab !== 'sample' || !hasWaveform) return;
     const raf = requestAnimationFrame(() => drawWave());
     const obs = new ResizeObserver(() => drawWave());
     if (waveCanvasRef.current) obs.observe(waveCanvasRef.current);
     return () => { cancelAnimationFrame(raf); obs.disconnect(); };
-  }, [activeTab, hasWaveform, drawWave, config.waveformData]);
+  }, [activeTab, hasWaveform, drawWave, config.waveformData, themeRevision]);
 
   const writeWaveByteFromEvent = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
     const cur = configRef.current;
@@ -349,14 +351,14 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
     ctx.scale(dpr, dpr);
     const w = cssW, h = cssH, mid = h / 2;
     ctx.clearRect(0, 0, w, h);
-    clearPlot(ctx, w, h, '#0a0f00');
+    clearPlot(ctx, w, h, 'var(--color-bg)');
     ctx.strokeStyle = plotGrid(dim);
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, mid); ctx.lineTo(w, mid);
     ctx.stroke();
     if (!pcm || pcm.length === 0) {
-      ctx.fillStyle = plotInk('#4a5a3a');
+      ctx.fillStyle = plotInk('var(--color-text-muted)');
       ctx.font = '11px monospace';
       ctx.textAlign = 'center';
       ctx.fillText('No PCM data', w / 2, mid);
@@ -407,7 +409,7 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
     const obs = new ResizeObserver(() => drawPcm());
     if (pcmCanvasRef.current) obs.observe(pcmCanvasRef.current);
     return () => { cancelAnimationFrame(raf); obs.disconnect(); };
-  }, [activeTab, hasPcm, drawPcm, config.pcmData, config.loopStart, config.loopLength]);
+  }, [activeTab, hasPcm, drawPcm, config.pcmData, config.loopStart, config.loopLength, themeRevision]);
 
   const pcmLen = config.pcmData?.length ?? 0;
   const updateLoopStart = useCallback((raw: number) => {

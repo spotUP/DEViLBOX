@@ -9,6 +9,7 @@
  * - High-DPI (Retina) support
  */
 
+import { useThemeRevision } from '@hooks/useThemeRevision';
 import React, { useRef, useCallback, useLayoutEffect, useState, useEffect } from 'react';
 import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
 import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
@@ -49,6 +50,7 @@ export const LiveFilterCurve: React.FC<LiveFilterCurveProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const contextRef = useRef<CanvasRenderingContext2D | null>(null);
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
   const modulatedCutoffRef = useRef(cutoff);
   const [logicalWidth, setLogicalWidth] = useState(width === 'auto' ? 200 : width);
 
@@ -346,6 +348,7 @@ export const LiveFilterCurve: React.FC<LiveFilterCurveProps> = ({
     color,
     modulatedColor,
     backgroundColor,
+    themeRevision,
     generateFilterPath,
     freqToX,
     dbToY,

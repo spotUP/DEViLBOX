@@ -5,6 +5,7 @@
  * (knobs, selects, toggles) grouped by section. Supports operator tabs for FM synths.
  */
 
+import { withAlpha } from '@components/ui/controlColor';
 import { Toggle } from '@components/controls/Toggle';
 import { Button } from '@components/ui/Button';
 import React, { useState, useCallback, useMemo, useRef, useEffect, useSyncExternalStore } from 'react';
@@ -200,8 +201,8 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
   if (!chipDef) return null;
 
   const bgColor = 'rgba(0,0,0,0.3)';
-  const textColor = '#e2e8f0';
-  const mutedColor = '#94a3b8';
+  const textColor = 'var(--color-text)';
+  const mutedColor = 'var(--color-text-muted)';
   const panelBorder = 'rgba(255,255,255,0.08)';
 
   const renderParam = (param: ChipParameterDef, keyPrefix = '') => {
@@ -428,11 +429,11 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
               padding: '2px 6px',
               borderRadius: 4,
               background: parameters._romsLoaded
-                ? ('rgba(34,197,94,0.15)')
-                : ('rgba(239,68,68,0.15)'),
+                ? withAlpha('var(--color-success)', 0.15)
+                : withAlpha('var(--color-error)', 0.15),
               color: parameters._romsLoaded
-                ? ('#22c55e')
-                : ('#ef4444'),
+                ? 'var(--color-success)'
+                : 'var(--color-error)',
             }}>
               {parameters._romsLoaded ? 'ROMS READY' : 'ROMS MISSING'}
             </div>

@@ -52,6 +52,7 @@ import { getToneEngine } from '@engine/ToneEngine';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 
 import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
+import { useThemeRevision } from '@hooks/useThemeRevision';
 // ============================================================================
 // CHIP-SPECIFIC PARAMETER RANGES (from Furnace insEdit.cpp)
 // ============================================================================
@@ -1447,6 +1448,7 @@ const GBEnvelopeVisualization: React.FC<{
   envDir: number;
 }> = ({ envVol, envLen, soundLen, envDir }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
   const width = 200;
   const height = 80;
 
@@ -1463,10 +1465,10 @@ const GBEnvelopeVisualization: React.FC<{
     ctx.clearRect(0, 0, width, height);
 
     // Background
-    clearPlot(ctx, width, height, '#020617');
+    clearPlot(ctx, width, height, 'var(--color-bg)');
 
     // Grid lines
-    ctx.strokeStyle = plotGrid('#1e293b');
+    ctx.strokeStyle = plotGrid('var(--color-border-light)');
     ctx.setLineDash([2, 2]);
     for (let i = 0; i <= 4; i++) {
       const y = (i / 4) * height;
@@ -1509,11 +1511,11 @@ const GBEnvelopeVisualization: React.FC<{
 
     // Labels
     ctx.font = '9px monospace';
-    ctx.fillStyle = plotInk('#64748b');
+    ctx.fillStyle = plotInk('var(--color-text-muted)');
     ctx.fillText(`V:${envVol}`, 4, 12);
     ctx.fillText(`L:${envLen}`, 4, 24);
     ctx.fillText(envDir === 1 ? '↑' : '↓', width - 12, 12);
-  }, [envVol, envLen, soundLen, envDir]);
+  }, [envVol, envLen, soundLen, envDir, themeRevision]);
 
   return (
     <canvas
@@ -1950,7 +1952,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
               <WaveformThumbnail
                 type={wfType}
                 width={40} height={16}
-                color={active ? onColor : '#4b5563'}
+                color={active ? onColor : 'var(--color-text-muted)'}
                 style="line"
               />
               <span className="text-[9px] font-mono">{label}</span>

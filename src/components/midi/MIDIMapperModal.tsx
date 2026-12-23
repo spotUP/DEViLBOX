@@ -12,7 +12,7 @@ import { ModalHeader } from '@/components/ui/ModalHeader';
 import { ModalFooter } from '@/components/ui/ModalFooter';
 import { Button } from '@/components/ui/Button';
 import { Sliders, Zap, RotateCcw, Download, Upload } from 'lucide-react';
-import { ControllerLayoutView } from './ControllerLayoutView';
+import { ControllerLayoutView, ControllerLayoutLegend } from './ControllerLayoutView';
 import { MIDIAssignPopover } from './MIDIAssignPopover';
 import { getControllerLayout, CONTROLLER_LAYOUTS } from '@/midi/controllerLayouts';
 import type { ControllerLayout, ControlDescriptor } from '@/midi/controllerLayouts';
@@ -410,21 +410,7 @@ export const MIDIMapperModal: React.FC<MIDIMapperModalProps> = ({
           </div>
         </div>
 
-        {/* Legend */}
-        <div className="flex items-center justify-center gap-4 mt-3 text-[10px] font-mono">
-          <span className="flex items-center gap-1">
-            <span className="w-3 h-3 rounded-sm bg-[#333] border border-[#555]" /> Unassigned
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="w-3 h-3 rounded-sm bg-[#1a3a5c] border border-[#3b82f6]" /> Parameter
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="w-3 h-3 rounded-sm bg-[#1a4a2e] border border-[#22c55e]" /> Action
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="w-3 h-3 rounded-sm bg-[#4a2c1a] border border-[#f97316]" /> Dub Move
-          </span>
-        </div>
+        <ControllerLayoutLegend />
       </div>
 
       <ModalFooter align="between">

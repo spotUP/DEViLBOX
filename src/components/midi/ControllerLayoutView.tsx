@@ -68,6 +68,20 @@ const COLORS = {
   learn:        { bg: '#7c2d12', border: '#ef4444', text: '#fca5a5' },
 };
 
+/** Key to the colours the layout paints, from the same table. */
+export const ControllerLayoutLegend: React.FC = () => (
+  <div className="flex items-center justify-center gap-4 mt-3 text-[10px] font-mono">
+    {([['unassigned', 'Unassigned'], ['param', 'Parameter'], ['action', 'Action'], ['dub', 'Dub Move']] as const).map(([kind, label]) => (
+      <span key={kind} className="flex items-center gap-1">
+        <span
+          className="w-3 h-3 rounded-sm border"
+          style={{ background: COLORS[kind].bg, borderColor: COLORS[kind].border }}
+        /> {label}
+      </span>
+    ))}
+  </div>
+);
+
 function getControlColor(
   _control: ControlDescriptor,
   assignment: ControlAssignment | undefined,

@@ -5,6 +5,7 @@
  * vibrato), vol command table, wf command table, and waveform preview.
  */
 
+import { withAlpha } from '@components/ui/controlColor';
 import { Button } from '@components/ui/Button';
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import type { OctaMEDConfig, UADEChipRamInfo } from '@/types/instrument';
@@ -199,10 +200,10 @@ export const OctaMEDControls: React.FC<OctaMEDControlsProps> = ({ config, onChan
             const cls = voltblCellClass(v);
             let bg = 'var(--color-bg)';
             let color = 'var(--color-text-muted)';
-            if (cls === 'loop')  { bg = '#001a1a'; color = accent; }
-            if (cls === 'stop')  { bg = '#1a0000'; color = 'var(--color-error)'; }
+            if (cls === 'loop')  { bg = withAlpha(accent, 0.1); color = accent; }
+            if (cls === 'stop')  { bg = withAlpha('var(--color-error)', 0.1); color = 'var(--color-error)'; }
             if (cls === 'wait')  { bg = 'var(--color-bg-secondary)'; color = 'var(--color-text-secondary)'; }
-            if (cls === 'vol' && v > 0) { bg = '#001022'; color = '#3399cc'; }
+            if (cls === 'vol' && v > 0) { bg = withAlpha('#3399cc', 0.1); color = '#3399cc'; }
 
             return (
               <div key={i} className="flex flex-col items-center">
@@ -259,10 +260,10 @@ export const OctaMEDControls: React.FC<OctaMEDControlsProps> = ({ config, onChan
             const cls = wftblCellClass(v);
             let bg = 'var(--color-bg)';
             let color = 'var(--color-text-muted)';
-            if (cls === 'loop')    { bg = '#001a1a'; color = accent; }
-            if (cls === 'stop')    { bg = '#1a0000'; color = 'var(--color-error)'; }
+            if (cls === 'loop')    { bg = withAlpha(accent, 0.1); color = accent; }
+            if (cls === 'stop')    { bg = withAlpha('var(--color-error)', 0.1); color = 'var(--color-error)'; }
             if (cls === 'wait')    { bg = 'var(--color-bg-secondary)'; color = 'var(--color-text-secondary)'; }
-            if (cls === 'wavesel') { bg = '#001a08'; color = '#44cc88'; }
+            if (cls === 'wavesel') { bg = withAlpha('#44cc88', 0.1); color = '#44cc88'; }
 
             return (
               <div key={i} className="flex flex-col items-center">
