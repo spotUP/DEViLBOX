@@ -360,6 +360,9 @@ export interface UADEVariablePatternLayout {
   /** Rows per pattern (usually 64, but may vary per pattern) */
   rowsPerPattern: number | number[];
 
+  /** Player ticks each row lasts, per song position (see UADEPatternLayout.rowTicks). */
+  rowTicks?: readonly (readonly number[])[];
+
   /** Size of module binary in bytes (for export) */
   moduleSize: number;
 

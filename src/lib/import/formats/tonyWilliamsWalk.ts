@@ -100,6 +100,12 @@ export interface TwSongInfo {
   bpm: number;
   /** what command 0x87 does in this player (dialects 1 and 3; see twCmd87) */
   op87?: Tw87;
+  /** the note routine's mask on note + transpose: 0x7f where it reads up to 128 table words (judge dredd, nevermind, shinobi), else 0x3f */
+  noteMask?: number;
+  /** per voice, the sticky duration the voice record holds in the file: in force until the stream's first E0-FF (judge dredd subsongs 2, 5, 14) */
+  startDur?: number[];
+  /** ticks the driver lets pass per four calls: 3 where its every fourth call does nothing (int ice hockey-2), else 4 */
+  liveCalls?: 3 | 4;
   /** per-command behaviour read from the player's handler table (dialects 1 and 3; see twCmdProfile) */
   cmds?: TwCmdProfile | null;
 }
@@ -220,6 +226,8 @@ export interface TwCmdBehaviour {
   tr: Tw87 | null;
   /** the operand byte selects the instrument (`moveb a1@+,d0; muluw #12,d0`; chuckie egg 2) */
   instr?: true;
+  /** a B0-BF byte that names an arpeggio and has no operand (shinobi 0x258) */
+  arpeggio?: true;
 }
 export type TwCmdProfile = Map<number, TwCmdBehaviour>;
 
@@ -327,10 +335,52 @@ export function twCmdProfile(b: Uint8Array): TwCmdProfile | null {
       const beh = scanHandler(b, h, loop);
       if (beh) prof.set(0x80 + n, beh);
     }
+    // the B0 class of the range checks: shinobi's handler (0x258) stores the arpeggio's address, `lea pc@(d8,d0),a2;
+    // movel a2,a0@(66)`, and reads no operand, where nevermind and judge dredd read a volume with three envelope bytes
+    for (let j = loop; j < i; j += 2) {
+      if (u16(b, j) !== 0xb03c || u16(b, j + 2) !== 0x00b0 || (b[j + 4]! & 0xf0) !== 0x60) continue;
+      const h = b[j + 5] ? j + 6 + ((b[j + 5]! << 24) >> 24) : j + 6 + s16(b, j + 6);
+      const beh = scanHandler(b, h, loop);
+      if (beh?.len === 0 && u16(b, h + 16) === 0x45fb && u16(b, h + 20) === 0x214a) for (let op = 0xb0; op < 0xc0; op++) prof.set(op, { ...beh, arpeggio: true });
+      break;
+    }
     break;
   }
   profileCache.set(b, prof);
   return prof;
+}
+
+/**
+ * The note index mask. Every driver has one `andiw #127` in its command dispatch; the note routine of the 64 note drivers
+ * holds a second one, on the doubled index (int ice hockey-3 0x698). The others read up to 128 table words.
+ */
+function scanNoteMask(b: Uint8Array): number {
+  let masks = 0;
+  for (let i = 0; i < 0x1000; i += 2) if (u16(b, i) === 0x0240 && u16(b, i + 2) === 0x007f) masks++;
+  return masks >= 2 ? 0x3f : 0x7f;
+}
+
+/** The tick's first instructions in int ice hockey-2 (0x96): `lea pc@(n),a0; addqw #1,a0@; andiw #3,a0@; beq end`. */
+function scanLiveCalls(b: Uint8Array): 3 | 4 {
+  for (let i = 0; i < 0x200; i += 2) if (u16(b, i) === 0x5250 && u16(b, i + 2) === 0x0250 && u16(b, i + 4) === 3 && b[i + 6] === 0x67) return 3;
+  return 4;
+}
+
+/**
+ * The sticky duration each voice starts with. The song start (behind the song table's `muluw #10` / `aslw #3`) names the
+ * voice records in order, `lea pc@(record),a0`, and leaves the field alone that `subib #0xdf,d0; moveb d0,a0@(d)` sets.
+ */
+function scanStartDurations(b: Uint8Array, base: number, voices: number): number[] {
+  let field = -1;
+  for (let i = 0; i < 0x1000 && field < 0; i += 2) if (u16(b, i) === 0x0400 && u16(b, i + 2) === 0x00df && u16(b, i + 4) === 0x1140) field = u16(b, i + 6);
+  const out: number[] = [];
+  for (let i = 0; field >= 0 && i < 0x2000 && out.length < voices; i += 2) {
+    const start = (u16(b, i) === 0xc0fc && u16(b, i + 2) === 10) || (u16(b, i) === 0xe740 && (u16(b, i + 2) & 0xf1ff) === 0x41fb);
+    if (!start) continue;
+    for (let j = i; j < base && out.length < voices; j += 2) if (u16(b, j) === 0x41fa) out.push(b[j + 2 + s16(b, j + 2) + field] || 256);
+    break;
+  }
+  return out;
 }
 
 export function twSongInfo(b: Uint8Array, song: number): TwSongInfo | null {
@@ -357,7 +407,7 @@ export function twSongInfo(b: Uint8Array, song: number): TwSongInfo | null {
     lists.push(off);
   }
   const speed = b[base + song * rec + voices * 2] ?? 0;
-  return { base, songs, lists, instrumentTable: scanLea(b, 12), speed: speed > 0 ? speed : 1, dialect: hasD0Step(b) ? 1 : 3, pointerBase: scanA5(b), voices, bpm: 125, op87: twCmd87(b), cmds: twCmdProfile(b) };
+  return { base, songs, lists, instrumentTable: scanLea(b, 12), speed: speed > 0 ? speed : 1, dialect: hasD0Step(b) ? 1 : 3, pointerBase: scanA5(b), voices, bpm: 125 * scanLiveCalls(b) / 4, noteMask: scanNoteMask(b), startDur: scanStartDurations(b, base, voices), liveCalls: scanLiveCalls(b), op87: twCmd87(b), cmds: twCmdProfile(b) };
 }
 
 export function readTwBlock(b: Uint8Array, start: number, dialect: TwDialect = 1): TwCommand[] | null {
@@ -426,14 +476,15 @@ export function walkTonyWilliams(input: ArrayBuffer | Uint8Array, song = 0): TwW
   const endJumps = endCmd >= 0x80 && jumps(endCmd);
   const channelEvents: TwEvent[][] = [];
   const voiceBlocks: number[][] = [];
-  const voices: TwVoice[] = info.lists.map((list) => {
+  const voices: TwVoice[] = info.lists.map((list, ch) => {
     channelEvents.push([]);
     voiceBlocks.push([]);
-    return { list, read: new Set<number>(), tick: 0, dur: 1, transpose: 0, passEnd: list < 0 ? 0 : -1, cmds: [], next: 0, block: -1, steps: 0 };
+    return { list, read: new Set<number>(), tick: 0, dur: info.startDur?.[ch] ?? 1, transpose: 0, passEnd: list < 0 ? 0 : -1, cmds: [], next: 0, block: -1, steps: 0 };
   });
   const listWords = new Set<number>();
   let globalTranspose = 0;
   let songEnd = Infinity;
+  const noteMask = info.noteMask ?? 0x3f;
   const off = (v: TwVoice): void => { if (v.passEnd < 0) v.passEnd = v.tick; v.list = -1; };
   const enter = (v: TwVoice, list: number): void => {
     if (list < 0 || list + 2 > b.length) return off(v);
@@ -469,7 +520,7 @@ export function walkTonyWilliams(input: ArrayBuffer | Uint8Array, song = 0): TwW
       const op = cmd.op;
       const tr = op >= 0x80 && op < 0xe0 ? trOf(op) : null;
       const transpose = v.transpose + globalTranspose;
-      channelEvents[ch]!.push({ tick: v.tick, channel: ch, block: v.block, cmd, pitch: op < 0x80 ? (op + transpose) & 0x3f : -1, transpose });
+      channelEvents[ch]!.push({ tick: v.tick, channel: ch, block: v.block, cmd, pitch: op < 0x80 ? (op + transpose) & noteMask : -1, transpose });
       if (stops(op)) { songEnd = v.tick; off(v); return true; }
       if (jumps(op)) enter(v, info.base + (((cmd.args[0] ?? 0) << 24) >> 16 | (cmd.args[1] ?? 0)));
       if (v.list < 0) return true;

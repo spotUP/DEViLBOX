@@ -105,7 +105,11 @@ export async function parseTonyWilliamsFile(buffer: ArrayBuffer, filename: strin
     uadePassTicks: walk.ticks * walk.info.speed + 1,
     uadeEditableFileData: buffer.slice(0), uadeEditableFileName: filename,
   };
+  // Where the driver sleeps through every fourth call (int ice hockey-2) its tick n comes at call n + floor(n / 3), so rows differ in length
+  const callOf = (tick: number): number => walk.info.liveCalls === 3 ? tick + Math.floor(tick / 3) : tick;
+  const rowStart = (pattern: number, row: number): number => callOf((pattern * TW_ROWS_PER_PATTERN + row) * walk.info.speed);
   const layout: UADEVariablePatternLayout = {
+    rowTicks: walk.info.liveCalls === 3 ? grid.patterns.map((p, pi) => p.channels[0]!.rows.map((_, r) => rowStart(pi, r + 1) - rowStart(pi, r))) : undefined,
     formatId: 'tonyWilliams', numChannels: walk.channels, numFilePatterns: addrs.length,
     rowsPerPattern: grid.patterns.map((p) => p.length), moduleSize: buffer.byteLength,
     encoder: tonyWilliamsEncoder, filePatternAddrs: addrs, filePatternSizes: sizes,

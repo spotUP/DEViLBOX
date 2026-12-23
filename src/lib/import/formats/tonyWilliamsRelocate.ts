@@ -30,7 +30,12 @@ export function relocateTonyWilliams(original: Uint8Array, requested: TwSplice[]
   const info0 = twSongInfo(b, 0);
   if (!info0 || info0.instrumentTable < 0) return { error: 'song structure not recognised' };
   const { base, songs, instrumentTable, pointerBase } = info0;
+  // a table shorter than INSTRUMENTS (int ice hockey-2: 7) ends where the next thing the code loads begins
   let instruments = INSTRUMENTS;
+  for (let i = 0; i + 4 <= Math.min(base, instrumentTable); i += 2) {
+    const behind = i + 2 + s16(u16(b, i + 2)) - instrumentTable;
+    if ((u16(b, i) & 0xf1ff) === 0x41fa && behind > 0) instruments = Math.min(instruments, Math.floor(behind / 12));
+  }
   const listWords = new Set<number>();
 
   // every block of every song: where the chunk (blocks' end to EOF) starts
@@ -124,13 +129,27 @@ export function relocateTonyWilliams(original: Uint8Array, requested: TwSplice[]
     }
   };
   disp(0, Math.min(base, instrumentTable));
-  // the tail routine ends at its `bra.w` back into the head code
-  let term = -1;
-  for (let i = chunkStart + (chunkStart & 1); i + 4 <= len; i += 2) {
-    if (u16(b, i) === 0x6000 && i + 2 + s16(u16(b, i + 2)) < chunkStart) { term = i + 4; break; }
+  // the tail routine is the one the head code calls (bsr.w/jsr) behind the song lists; it ends at its `bra.w` back
+  // into the head code, or at the rts of the part a branch before that reaches (Nevermind). It lies behind the
+  // blocks, in Future Basketball 2 between them. Judge Dredd, Shinobi and others have none: samples follow the blocks.
+  const head = Math.min(base, instrumentTable);
+  let tail = -1;
+  for (let i = 0; i + 4 <= head; i += 2) {
+    const target = i + 2 + s16(u16(b, i + 2));
+    if ((u16(b, i) === 0x6100 || u16(b, i) === 0x4eba) && target >= Math.max(base, instrumentTable) && target < len) tail = target;
+  }
+  let term = tail < 0 ? chunkStart : -1;
+  for (let i = tail; tail >= 0 && i + 4 <= len; i += 2) {
+    if (u16(b, i) === 0x6000 && i + 2 + s16(u16(b, i + 2)) < tail) { term = i + 4; break; }
   }
   if (term < 0) return { error: 'tail routine end (bra.w into the head) not found' };
-  disp(chunkStart, term);
+  let reached = -1;
+  for (let i = tail; tail >= 0 && i < term; i += 2) {
+    const w = u16(b, i);
+    if ((w >> 12) === 6 && (w & 0xff) !== 0 && (w & 0xff) < 0x80 && i + 2 + (w & 0xff) >= term) reached = Math.max(reached, i + 2 + (w & 0xff));
+  }
+  for (let i = reached; reached >= 0 && i + 2 <= len; i += 2) if (u16(b, i) === 0x4e75) { term = i + 2; break; }
+  if (tail >= 0) disp(tail, term);
 
   // instrument table: sample and loop longs are offsets from a5 (pointerBase)
   for (let k = 0; k < instruments; k++) {
@@ -148,7 +167,7 @@ export function relocateTonyWilliams(original: Uint8Array, requested: TwSplice[]
 
   // sfx table right behind the routine: words are file offset - 4 (a5 = file + 4); zero = unused
   let firstNonZero = -1;
-  for (let i = term; i + 2 <= Math.min(len, term + 48); i += 2) if (u16(b, i) !== 0) { firstNonZero = i; break; }
+  for (let i = term; tail >= 0 && i + 2 <= Math.min(len, term + 48); i += 2) if (u16(b, i) !== 0) { firstNonZero = i; break; }
   // a first word that does not point just past itself is not a table (fb: zeros, then dummy and sample data)
   const limit = firstNonZero >= 0 ? u16(b, firstNonZero) + 4 : -1; // the table ends where its first stream begins
   if (limit > firstNonZero && limit <= term + 48 && limit <= len) {

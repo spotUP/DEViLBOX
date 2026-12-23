@@ -1,0 +1,1949 @@
+--- a/include/nuade/players/soundimages.h
++++ b/include/nuade/players/soundimages.h
+@@ -73,7 +73,7 @@
+     uint8_t segment; // the segment of the operand
+     uint16_t word;   // its word in the segment
+     SiHoleKind kind;
+-    int8_t to_segment; // the segment the target is counted from, or SI_TARGET_FREE
++    int8_t to_segment; // the segment the target is counted from, or SI_TARGET_FREE or SI_TARGET_WAVE
+     int32_t to_offset; // the target's byte offset from the start of that segment
+ } SiHole;
+ 
+@@ -110,6 +110,11 @@
+     SiCommand_VoiceOff,          // the fourth voice's DMA off
+     SiCommand_VoiceOffOwn,       // the voice's own DMA off, its volume 0, and the voice out of the song
+     SiCommand_VoiceOffOwnSilent, // that, and the volume register 0
++    SiCommand_VoiceOffFourth,    // the voice out of the song, the fourth channel's DMA off and its volume register 0
++    SiCommand_SongTranspose,     // the transposition of all voices
++    SiCommand_VibratoOff,        // the vibrato's depth 0
++    SiCommand_SetVolume,         // the voice's volume, from the byte behind the command
++    SiCommand_Envelope,          // the volume, the attack, the decay and the waits, each in a byte of its own
+ } SiCommand;
+ 
+ typedef struct SiTableEntry {
+@@ -126,6 +131,13 @@
+     SiPrologue_PeriodOverrideNotSongs2And4, // every song but 2 and 4
+ } SiPrologue;
+ 
++// When the driver writes the period and the volume registers.
++typedef enum SiRegisterWrites {
++    SiRegisterWrites_Voice,            // both when the voice's routine starts, the volume through the volume table
++    SiRegisterWrites_VolumeFirst,      // all volumes when the tick starts, all periods when it ends
++    SiRegisterWrites_EndOfTick,        // both when the tick ends
++} SiRegisterWrites;
++
+ // A place in the module that the eagleplayer's patch table matches (the pattern number is the entry of its table).
+ typedef struct SiPatchSite {
+     uint8_t pattern;
+@@ -161,7 +173,7 @@
+     // The driver of the older games gives each voice an active flag; the newer one runs the voices while a song plays.
+     bool voice_flags;
+     SiPrologue prologue;
+-    uint32_t record_bytes;         // SI_RECORD_BYTES_WIDE or SI_RECORD_BYTES_NARROW
++    uint32_t record_bytes;         // SI_RECORD_BYTES_WIDE, SI_RECORD_BYTES_SHORT or SI_RECORD_BYTES_NARROW
+     bool arpeggio_end_masked;      // the pattern byte with the top bit set restarts the pattern and plays as the byte
+                                    // without it
+     bool song_start_stops_dma;     // the song start switches the DMA of all voices off
+@@ -173,6 +185,23 @@
+     uint8_t envelope_class;
+     uint8_t volume_class;
+     uint8_t arpeggio_class;
++    // Where the drivers of some games differ from the rest. Zero is the common driver.
++    bool three_voices;               // the driver has three voice records and three lists per song
++    bool one_transposition;          // all voices share one transposition, the records hold none
++    bool skips_fourth_tick;          // every fourth call of the tick does nothing
++    bool all_periods;                // the period index is the whole byte, not only its low 7 bits
++    bool note_starts_vibrato_up;     // each note sets the vibrato's direction
++    bool held_note_keeps_vibrato;    // a note that holds the sample does not load the vibrato's counter
++    bool no_arpeggio;                // the tick has no arpeggio: the command has no effect
++    bool stop_clears_volumes;        // the stop writes the volume registers
++    bool four_bit_volume;     // the eagleplayer finds the long volume form: it sets the header byte at 8 and plays the volume times 4
++    bool fade_by_eighths;            // the fade out takes an eighth of the volume while that is 32 or more
++    bool animates_wave;              // the tick redraws a pulse wave in the module
++    SiRegisterWrites register_writes;
++    uint8_t master_volume;           // the master volume a song starts with, 0 for 16
++    uint8_t end_note;                // the command byte that ends a step, 0 for $85
++    uint8_t pending_words;           // the header offset of the DMACON word of the next tick, 0 for $0c
++    uint8_t wave_position;           // the header offset of its position
+ } SiImage;
+ 
+ // A range of the module: [start, end).
+@@ -197,6 +226,7 @@
+     // data read may touch them.
+     SiRange patched[SI_MAX_PATCHED];
+     uint32_t patched_count;
++    uint32_t wave;                 // the sample that the tick redraws (animates_wave)
+     uint32_t record_bytes;
+     bool start_pending[SI_VOICES]; // the voices that the header's DMACON word starts at the first tick
+ } SiLayout;
+@@ -275,11 +305,19 @@
+     uint8_t tempo;          // $12
+     uint8_t tempo_counter;  // $13
+     uint8_t latched;        // $14
++    uint8_t song_transpose; // the transposition of all voices
++    uint8_t call;           // skips_fourth_tick: the calls of the tick, modulo 4
++    uint16_t wave_position; // animates_wave: the position in the wave
++    bool wave_falls;        //                its direction
+     uint16_t word8;         // $8 the song start of one version tests it, two tick prologues force it on voice 0
+ } SiState;
+ 
++// The bytes of the wave that the tick redraws: the position never passes this.
++#define SI_WAVE_BYTES 34u
++
+ struct SiPlayer {
+     SiModule module;
++    uint8_t wave[SI_WAVE_BYTES]; // the bytes the module holds there
+     SiState state;
+     SiVoice voices[SI_VOICES];
+     bool broken; // the song left the data the port models
+--- a/players/soundimages/si_images.c
++++ b/players/soundimages/si_images.c
+@@ -363,7 +363,7 @@
+     { 1, 2, SiHole_Branch8, 0, 208 },    { 1, 15, SiHole_PcIndex8, 1, -30 },   { 1, 27, SiHole_Branch16, 3, 54 },
+     { 1, 29, SiHole_Branch16, 3, 194 },  { 1, 31, SiHole_Branch16, 3, 84 },    { 1, 33, SiHole_Branch16, 3, 252 },
+     { 1, 35, SiHole_Branch16, 3, 242 },  { 1, 37, SiHole_Branch16, 5, 0 },     { 1, 39, SiHole_Branch16, 4, 0 },
+-    { 1, 67, SiHole_Branch16, 5, 40 },   { 1, 104, SiHole_PcRel16, 7, 4092 },  { 1, 149, SiHole_Branch16, 5, 94 },
++    { 1, 67, SiHole_Branch16, 5, 40 },   { 1, 104, SiHole_PcRel16, SI_TARGET_FREE, 0 },  { 1, 149, SiHole_Branch16, 5, 94 },
+     { 1, 153, SiHole_Branch16, 4, 154 }, { 1, 164, SiHole_PcIndex8, 2, -116 }, { 1, 166, SiHole_PcIndex8, 2, -116 },
+     { 1, 186, SiHole_PcIndex8, 2, -74 }, { 1, 188, SiHole_PcIndex8, 2, -74 },  { 2, 4, SiHole_Branch16, 1, 122 },
+     { 3, 4, SiHole_Branch16, 1, 122 },   { 3, 8, SiHole_Branch16, 1, 122 },    { 3, 13, SiHole_Branch16, 1, 122 },
+@@ -526,7 +526,7 @@
+     { 1, 2, SiHole_Branch8, 0, 208 },    { 1, 15, SiHole_PcIndex8, 1, -30 },   { 1, 27, SiHole_Branch16, 3, 54 },
+     { 1, 29, SiHole_Branch16, 3, 194 },  { 1, 31, SiHole_Branch16, 3, 84 },    { 1, 33, SiHole_Branch16, 3, 252 },
+     { 1, 35, SiHole_Branch16, 3, 242 },  { 1, 37, SiHole_Branch16, 5, 0 },     { 1, 39, SiHole_Branch16, 4, 0 },
+-    { 1, 67, SiHole_Branch16, 5, 40 },   { 1, 104, SiHole_PcRel16, 7, 5252 },  { 1, 149, SiHole_Branch16, 5, 94 },
++    { 1, 67, SiHole_Branch16, 5, 40 },   { 1, 104, SiHole_PcRel16, SI_TARGET_FREE, 0 },  { 1, 149, SiHole_Branch16, 5, 94 },
+     { 1, 153, SiHole_Branch16, 4, 154 }, { 1, 164, SiHole_PcIndex8, 2, -116 }, { 1, 166, SiHole_PcIndex8, 2, -116 },
+     { 1, 186, SiHole_PcIndex8, 2, -74 }, { 1, 188, SiHole_PcIndex8, 2, -74 },  { 2, 4, SiHole_Branch16, 1, 122 },
+     { 3, 4, SiHole_Branch16, 1, 122 },   { 3, 8, SiHole_Branch16, 1, 122 },    { 3, 13, SiHole_Branch16, 1, 122 },
+@@ -691,7 +691,7 @@
+     { 1, 2, SiHole_Branch8, 0, 208 },    { 1, 15, SiHole_PcIndex8, 1, -30 },   { 1, 27, SiHole_Branch16, 2, 80 },
+     { 1, 29, SiHole_Branch16, 2, 220 },  { 1, 31, SiHole_Branch16, 2, 110 },   { 1, 33, SiHole_Branch16, 2, 278 },
+     { 1, 35, SiHole_Branch16, 2, 268 },  { 1, 37, SiHole_Branch16, 4, 0 },     { 1, 39, SiHole_Branch16, 3, 0 },
+-    { 1, 63, SiHole_Branch16, 4, 40 },   { 1, 100, SiHole_PcRel16, 6, 354 },   { 1, 145, SiHole_Branch16, 4, 94 },
++    { 1, 63, SiHole_Branch16, 4, 40 },   { 1, 100, SiHole_PcRel16, SI_TARGET_FREE, 0 },   { 1, 145, SiHole_Branch16, 4, 94 },
+     { 1, 149, SiHole_Branch16, 3, 154 }, { 1, 160, SiHole_PcIndex8, 2, -122 }, { 1, 162, SiHole_PcIndex8, 2, -122 },
+     { 1, 182, SiHole_PcIndex8, 2, -80 }, { 1, 184, SiHole_PcIndex8, 2, -80 },  { 2, 4, SiHole_Branch16, 1, 114 },
+     { 2, 8, SiHole_Branch16, 1, 114 },   { 2, 12, SiHole_Branch16, 1, 114 },   { 2, 17, SiHole_Branch16, 1, 114 },
+@@ -834,8 +834,864 @@
+ 
+ static const SiPatchSite k_image_p_patch_sites[] = {
+     { 2, { 0, 248 } }, { 3, { 0, 270 } }, { 1, { 0, 378 } }, { 8, { 0, 1190 } }, { 1, { 0, 1664 } }, { 0, { 0, 2302 } },
++};
++
++// int_ice_hockey-2
++static const SiSegment k_image_q_segments[] = {
++    { 111, 0xdc094217b53fca48ULL },
++    { 198, 0x606b0ce35b3d781bULL },
++    { 5, 0x90591ea0463db38bULL },
++    { 146, 0x92bd53b99f9fe989ULL },
++    { 204, 0x499b1e70fb571ca4ULL },
++    { 68, 0x5f7961d47a4df1c1ULL },
++    { 71, 0xa3434116fd4baa4aULL },
++    { 84, 0x19553c07b57d4cb8ULL },
++};
++
++static const SiHole k_image_q_holes[] = {
++    { 0, 6, SiHole_PcRel16, 0, -22 },
++    { 0, 16, SiHole_PcRel16, 5, 246 },
++    { 0, 19, SiHole_PcRel16, 5, 252 },
++    { 0, 25, SiHole_PcRel16, 5, 320 },
++    { 0, 28, SiHole_PcRel16, 5, 326 },
++    { 0, 34, SiHole_PcRel16, 5, 408 },
++    { 0, 37, SiHole_PcRel16, 5, 414 },
++    { 0, 43, SiHole_PcRel16, 5, 480 },
++    { 0, 46, SiHole_PcRel16, 5, 486 },
++    { 0, 61, SiHole_PcRel16, 0, -22 },
++    { 0, 63, SiHole_PcRel16, 0, 222 },
++    { 0, 83, SiHole_Branch16, 7, 0 },
++    { 0, 85, SiHole_Branch16, 6, 0 },
++    { 0, 89, SiHole_PcRel16, 5, 220 },
++    { 0, 90, SiHole_Branch8, 1, 0 },
++    { 0, 92, SiHole_PcRel16, 5, 294 },
++    { 0, 93, SiHole_Branch8, 1, 0 },
++    { 0, 95, SiHole_PcRel16, 5, 382 },
++    { 0, 96, SiHole_Branch8, 1, 0 },
++    { 0, 98, SiHole_PcRel16, 5, 454 },
++    { 0, 99, SiHole_Branch8, 1, 0 },
++    { 0, 101, SiHole_Branch16, 4, 328 },
++    { 1, 2, SiHole_Branch8, 0, 220 },
++    { 1, 15, SiHole_PcIndex8, 0, 224 },
++    { 1, 27, SiHole_Branch16, 3, 54 },
++    { 1, 29, SiHole_Branch16, 3, 194 },
++    { 1, 31, SiHole_Branch16, 3, 84 },
++    { 1, 33, SiHole_Branch16, 3, 252 },
++    { 1, 35, SiHole_Branch16, 3, 242 },
++    { 1, 37, SiHole_Branch16, 5, 0 },
++    { 1, 39, SiHole_Branch16, 4, 0 },
++    { 1, 67, SiHole_Branch16, 5, 40 },
++    { 1, 104, SiHole_PcRel16, SI_TARGET_FREE, 0 },
++    { 1, 149, SiHole_Branch16, 5, 94 },
++    { 1, 153, SiHole_Branch16, 4, 154 },
++    { 1, 164, SiHole_PcIndex8, 1, 396 },
++    { 1, 166, SiHole_PcIndex8, 1, 396 },
++    { 1, 186, SiHole_PcIndex8, 1, 438 },
++    { 1, 188, SiHole_PcIndex8, 1, 438 },
++    { 2, 4, SiHole_Branch16, 1, 122 },
++    { 3, 4, SiHole_Branch16, 1, 122 },
++    { 3, 8, SiHole_Branch16, 1, 122 },
++    { 3, 13, SiHole_Branch16, 1, 122 },
++    { 3, 35, SiHole_Branch16, 5, 40 },
++    { 4, 49, SiHole_PcRel16, 7, 168 },
++    { 4, 63, SiHole_PcRel16, 7, 168 },
++    { 4, 72, SiHole_Branch16, 1, 122 },
++    { 4, 74, SiHole_PcRel16, 5, 292 },
++    { 4, 76, SiHole_Branch16, 1, 286 },
++    { 4, 113, SiHole_Branch16, 1, 122 },
++    { 4, 128, SiHole_Branch16, 1, 122 },
++    { 4, 143, SiHole_Branch16, 1, 122 },
++    { 4, 148, SiHole_Branch16, 1, 122 },
++    { 4, 163, SiHole_Branch16, 1, 122 },
++    { 4, 188, SiHole_PcRel16, 5, 220 },
++    { 4, 192, SiHole_PcRel16, 5, 294 },
++    { 4, 196, SiHole_PcRel16, 5, 382 },
++    { 4, 200, SiHole_PcRel16, 5, 454 },
++    { 5, 3, SiHole_Branch8, 4, 406 },
++    { 5, 26, SiHole_PcIndex8, 4, 408 },
++    { 5, 54, SiHole_PcIndex8, 5, 136 },
++    { 5, 67, SiHole_Branch16, 1, 122 },
++    { 6, 4, SiHole_PcRel16, 5, 220 },
++    { 6, 9, SiHole_PcRel16, 5, 294 },
++    { 6, 14, SiHole_PcRel16, 5, 382 },
++    { 6, 19, SiHole_PcRel16, 5, 454 },
++    { 6, 33, SiHole_PcIndex8, 6, 142 },
++    { 6, 63, SiHole_PcRel16, 0, 0 },
++    { 6, 70, SiHole_Branch16, 1, 122 },
++    { 7, 9, SiHole_Parameter, -2, 0 },
++    { 7, 11, SiHole_Branch16, 4, 352 },
++    { 7, 31, SiHole_PcIndex8, 7, 168 },
++    { 7, 33, SiHole_PcRel16, 5, 220 },
++    { 7, 36, SiHole_PcRel16, 5, 294 },
++    { 7, 39, SiHole_PcRel16, 5, 382 },
++    { 7, 42, SiHole_PcRel16, 5, 454 },
++    { 7, 53, SiHole_PcRel16, 0, 0 },
++    { 7, 63, SiHole_PcIndex8, 7, 168 },
++    { 7, 68, SiHole_PcIndex8, 7, 168 },
++};
++
++static const SiTableEntry k_image_q_commands[] = {
++    { SiCommand_NextPattern, 0, 4, 106 },
++    { SiCommand_NoteStepDown, 0, 1, 116 },
++    { SiCommand_JumpList, 0, 4, 94 },
++    { SiCommand_Stop, 0, 4, 352 },
++    { SiCommand_Release, 0, 4, 228 },
++    { SiCommand_EndNote, 0, 1, 248 },
++    { SiCommand_Silence, 0, 1, 280 },
++    { SiCommand_Transpose, 0, 1, 88 },
++    { SiCommand_Vibrato, 0, 1, 94 },
++    { SiCommand_Bend, 0, 4, 258 },
++    { SiCommand_BendOff, 0, 1, 80 },
++    { SiCommand_SlideOn, 0, 4, 306 },
++    { SiCommand_SlideOnRelease, 0, 4, 298 },
++    { SiCommand_SlideOnReleaseOff, 0, 4, 288 },
++    { SiCommand_HoldOn, 0, 1, 260 },
++    { SiCommand_HoldOff, 0, 1, 270 },
++    { SiCommand_ArpeggioOff, 0, 2, 0 },
++    { SiCommand_NoteStepUp, 0, 1, 108 },
++    { SiCommand_VolumeUp, 0, 3, 0 },
++    { SiCommand_Fade, 32, 3, 18 },
++    { SiCommand_VoiceOffOwn, 0, 3, 28 },
++};
++
++static const SiPatchSite k_image_q_patch_sites[] = {
++    { 2, { 1, 10 } },
++    { 3, { 1, 32 } },
++    { 1, { 1, 148 } },
++    { 1, { 3, 76 } },
++    { 8, { 4, 116 } },
++    { 0, { 7, 108 } },
++};
++
++// future_basketball-3
++static const SiSegment k_image_r_segments[] = {
++    { 106, 0xdb4239f0ce6105e5ULL },
++    { 204, 0x8e43dd1c07be3f7bULL },
++    { 146, 0x33834138d8489277ULL },
++    { 197, 0xbdddf587361e6799ULL },
++    { 68, 0x5f7961d47a4df1c1ULL },
++    { 80, 0x89ab5a42479b6932ULL },
++};
++
++static const SiHole k_image_r_holes[] = {
++    { 0, 6, SiHole_PcRel16, 0, -20 },
++    { 0, 16, SiHole_PcRel16, 4, 270 },
++    { 0, 19, SiHole_PcRel16, 4, 276 },
++    { 0, 25, SiHole_PcRel16, 4, 342 },
++    { 0, 28, SiHole_PcRel16, 4, 348 },
++    { 0, 34, SiHole_PcRel16, 4, 440 },
++    { 0, 37, SiHole_PcRel16, 4, 446 },
++    { 0, 43, SiHole_PcRel16, 4, 512 },
++    { 0, 46, SiHole_PcRel16, 4, 518 },
++    { 0, 61, SiHole_PcRel16, 0, -20 },
++    { 0, 77, SiHole_Branch16, 5, 0 },
++    { 0, 84, SiHole_PcRel16, 4, 244 },
++    { 0, 85, SiHole_Branch8, 1, 0 },
++    { 0, 87, SiHole_PcRel16, 4, 316 },
++    { 0, 88, SiHole_Branch8, 1, 0 },
++    { 0, 90, SiHole_PcRel16, 4, 414 },
++    { 0, 91, SiHole_Branch8, 1, 0 },
++    { 0, 93, SiHole_PcRel16, 4, 486 },
++    { 0, 94, SiHole_Branch8, 1, 0 },
++    { 0, 96, SiHole_Branch16, 3, 328 },
++    { 1, 2, SiHole_Branch8, 0, 210 },
++    { 1, 15, SiHole_PcIndex8, 0, 212 },
++    { 1, 27, SiHole_Branch16, 2, 54 },
++    { 1, 29, SiHole_Branch16, 2, 194 },
++    { 1, 31, SiHole_Branch16, 2, 84 },
++    { 1, 33, SiHole_Branch16, 2, 252 },
++    { 1, 35, SiHole_Branch16, 2, 242 },
++    { 1, 37, SiHole_Branch16, 4, 0 },
++    { 1, 39, SiHole_Branch16, 3, 0 },
++    { 1, 70, SiHole_Branch16, 4, 40 },
++    { 1, 107, SiHole_PcRel16, SI_TARGET_FREE, 0 },
++    { 1, 155, SiHole_Branch16, 4, 94 },
++    { 1, 159, SiHole_Branch16, 3, 154 },
++    { 1, 170, SiHole_PcIndex8, 1, 420 },
++    { 1, 172, SiHole_PcIndex8, 1, 420 },
++    { 1, 192, SiHole_PcIndex8, 1, 408 },
++    { 1, 194, SiHole_PcIndex8, 1, 408 },
++    { 2, 4, SiHole_Branch16, 1, 128 },
++    { 2, 8, SiHole_Branch16, 1, 128 },
++    { 2, 12, SiHole_Branch16, 1, 128 },
++    { 2, 17, SiHole_Branch16, 1, 128 },
++    { 2, 21, SiHole_Branch16, 1, 128 },
++    { 2, 26, SiHole_Branch16, 1, 128 },
++    { 2, 35, SiHole_Branch16, 4, 40 },
++    { 3, 49, SiHole_PcRel16, 5, 160 },
++    { 3, 63, SiHole_PcRel16, 5, 160 },
++    { 3, 72, SiHole_Branch16, 1, 128 },
++    { 3, 74, SiHole_PcRel16, 4, 315 },
++    { 3, 76, SiHole_Branch16, 1, 298 },
++    { 3, 113, SiHole_Branch16, 1, 128 },
++    { 3, 128, SiHole_Branch16, 1, 128 },
++    { 3, 143, SiHole_Branch16, 1, 128 },
++    { 3, 148, SiHole_Branch16, 1, 128 },
++    { 3, 163, SiHole_Branch16, 1, 128 },
++    { 4, 3, SiHole_Branch8, 3, 392 },
++    { 4, 26, SiHole_PcIndex8, 3, 394 },
++    { 4, 54, SiHole_PcIndex8, 4, 136 },
++    { 4, 67, SiHole_Branch16, 1, 128 },
++    { 5, 9, SiHole_Parameter, -2, 0 },
++    { 5, 11, SiHole_Branch16, 3, 352 },
++    { 5, 31, SiHole_PcIndex8, 5, 160 },
++    { 5, 33, SiHole_PcRel16, 4, 244 },
++    { 5, 36, SiHole_PcRel16, 4, 316 },
++    { 5, 39, SiHole_PcRel16, 4, 414 },
++    { 5, 42, SiHole_PcRel16, 4, 486 },
++    { 5, 53, SiHole_PcRel16, 0, 0 },
++    { 5, 62, SiHole_PcIndex8, 5, 160 },
++    { 5, 67, SiHole_PcIndex8, 5, 160 },
++};
++
++static const SiTableEntry k_image_r_commands[] = {
++    { SiCommand_NextPattern, 0, 3, 106 },
++    { SiCommand_NoteStepDown, 0, 1, 122 },
++    { SiCommand_NoteStepUp, 0, 1, 114 },
++    { SiCommand_JumpList, 0, 3, 94 },
++    { SiCommand_Stop, 0, 3, 352 },
++    { SiCommand_Release, 0, 3, 228 },
++    { SiCommand_EndNote, 0, 1, 260 },
++    { SiCommand_Silence, 0, 1, 292 },
++    { SiCommand_Transpose, 0, 1, 88 },
++    { SiCommand_Vibrato, 0, 1, 94 },
++    { SiCommand_VibratoOff, 0, 1, 108 },
++    { SiCommand_Bend, 0, 3, 258 },
++    { SiCommand_BendOff, 0, 1, 80 },
++    { SiCommand_SlideOn, 0, 3, 306 },
++    { SiCommand_SlideOnRelease, 0, 3, 298 },
++    { SiCommand_SlideOnReleaseOff, 0, 3, 288 },
++    { SiCommand_HoldOn, 0, 1, 272 },
++    { SiCommand_HoldOff, 0, 1, 282 },
++    { SiCommand_ArpeggioOff, 0, 2, 0 },
++    { SiCommand_VolumeDown, 0, 2, 10 },
++    { SiCommand_VolumeUp, 0, 2, 26 },
++    { SiCommand_Fade, 56, 2, 44 },
++};
++
++static const SiPatchSite k_image_r_patch_sites[] = {
++    { 2, { 1, 10 } },
++    { 3, { 1, 32 } },
++    { 1, { 1, 154 } },
++    { 1, { 2, 76 } },
++    { 8, { 3, 116 } },
++    { 0, { 5, 108 } },
++};
++
++// judge_dredd
++static const SiSegment k_image_s_segments[] = {
++    { 113, 0x3b1175f352578a4aULL },
++    { 185, 0xd17c636fbb84f080ULL },
++    { 346, 0x309099ec1a341d05ULL },
++    { 62, 0x8100ca50db200d49ULL },
++    { 81, 0x9e94ac368414a86eULL },
++};
++
++static const SiHole k_image_s_holes[] = {
++    { 0, 6, SiHole_PcRel16, 0, -24 },
++    { 0, 16, SiHole_PcRel16, 3, 294 },
++    { 0, 19, SiHole_PcRel16, 3, 300 },
++    { 0, 25, SiHole_PcRel16, 3, 366 },
++    { 0, 28, SiHole_PcRel16, 3, 372 },
++    { 0, 34, SiHole_PcRel16, 3, 452 },
++    { 0, 37, SiHole_PcRel16, 3, 458 },
++    { 0, 43, SiHole_PcRel16, 3, 522 },
++    { 0, 46, SiHole_PcRel16, 3, 528 },
++    { 0, 61, SiHole_PcRel16, 0, -24 },
++    { 0, 77, SiHole_Branch16, 4, 0 },
++    { 0, 85, SiHole_PcRel16, 3, 268 },
++    { 0, 87, SiHole_Branch16, 1, 0 },
++    { 0, 89, SiHole_PcRel16, 3, 340 },
++    { 0, 91, SiHole_Branch16, 1, 0 },
++    { 0, 93, SiHole_PcRel16, 3, 426 },
++    { 0, 95, SiHole_Branch16, 1, 0 },
++    { 0, 97, SiHole_PcRel16, 3, 496 },
++    { 0, 99, SiHole_Branch16, 1, 0 },
++    { 0, 101, SiHole_Branch16, 2, 644 },
++    { 0, 103, SiHole_Branch16, 2, 268 },
++    { 1, 12, SiHole_PcIndex8, 0, 226 },
++    { 1, 24, SiHole_Branch16, 2, 44 },
++    { 1, 26, SiHole_Branch16, 2, 184 },
++    { 1, 28, SiHole_Branch16, 2, 74 },
++    { 1, 30, SiHole_Branch16, 2, 228 },
++    { 1, 32, SiHole_Branch16, 2, 218 },
++    { 1, 34, SiHole_Branch16, 3, 0 },
++    { 1, 36, SiHole_Branch16, 2, 334 },
++    { 1, 63, SiHole_Branch16, 3, 42 },
++    { 1, 74, SiHole_PcRel16, SI_TARGET_WAVE, 0 },
++    { 1, 145, SiHole_Branch16, 3, 82 },
++    { 1, 149, SiHole_Branch16, 2, 488 },
++    { 1, 157, SiHole_PcIndex8, 1, 380 },
++    { 1, 159, SiHole_PcIndex8, 1, 380 },
++    { 1, 173, SiHole_PcIndex8, 1, 370 },
++    { 1, 175, SiHole_PcIndex8, 1, 370 },
++    { 2, 4, SiHole_Branch16, 1, 114 },
++    { 2, 8, SiHole_Branch16, 1, 114 },
++    { 2, 12, SiHole_Branch16, 1, 114 },
++    { 2, 17, SiHole_Branch16, 1, 114 },
++    { 2, 21, SiHole_Branch16, 1, 114 },
++    { 2, 30, SiHole_Branch16, 3, 42 },
++    { 2, 138, SiHole_PcRel16, SI_TARGET_WAVE, 0 },
++    { 2, 216, SiHole_PcRel16, 4, 162 },
++    { 2, 230, SiHole_PcRel16, 4, 162 },
++    { 2, 239, SiHole_Branch16, 1, 114 },
++    { 2, 241, SiHole_PcRel16, 3, 338 },
++    { 2, 243, SiHole_Branch16, 1, 278 },
++    { 2, 280, SiHole_Branch16, 1, 114 },
++    { 2, 295, SiHole_Branch16, 1, 114 },
++    { 2, 310, SiHole_Branch16, 1, 114 },
++    { 2, 321, SiHole_Branch16, 1, 114 },
++    { 3, 3, SiHole_Branch8, 2, 690 },
++    { 3, 27, SiHole_PcIndex8, 2, 692 },
++    { 3, 48, SiHole_PcIndex8, 3, 124 },
++    { 3, 61, SiHole_Branch16, 1, 114 },
++    { 4, 10, SiHole_Parameter, -2, 0 },
++    { 4, 12, SiHole_Branch16, 2, 668 },
++    { 4, 34, SiHole_PcIndex8, 4, 162 },
++    { 4, 36, SiHole_PcRel16, 3, 268 },
++    { 4, 39, SiHole_PcRel16, 3, 340 },
++    { 4, 42, SiHole_PcRel16, 3, 426 },
++    { 4, 45, SiHole_PcRel16, 3, 496 },
++    { 4, 56, SiHole_PcRel16, 0, 0 },
++    { 4, 65, SiHole_PcIndex8, 4, 162 },
++    { 4, 70, SiHole_PcIndex8, 4, 162 },
++};
++
++static const SiTableEntry k_image_s_commands[] = {
++    { SiCommand_NextPattern, 0, 2, 440 },
++    { SiCommand_NoteStepDown, 0, 1, 108 },
++    { SiCommand_JumpList, 0, 2, 428 },
++    { SiCommand_Stop, 0, 2, 668 },
++    { SiCommand_Release, 0, 2, 562 },
++    { SiCommand_EndNote, 0, 1, 240 },
++    { SiCommand_Silence, 0, 1, 272 },
++    { SiCommand_SongTranspose, 0, 1, 88 },
++    { SiCommand_Vibrato, 0, 1, 94 },
++    { SiCommand_Bend, 0, 2, 592 },
++    { SiCommand_BendOff, 0, 1, 74 },
++    { SiCommand_SetVolume, 0, 1, 82 },
++    { SiCommand_SlideOn, 0, 2, 622 },
++    { SiCommand_HoldOn, 0, 1, 252 },
++    { SiCommand_HoldOff, 0, 1, 262 },
++    { SiCommand_ArpeggioOff, 0, 2, 0 },
++    { SiCommand_VolumeDown, 0, 2, 10 },
++    { SiCommand_VolumeUp, 0, 2, 26 },
++};
++
++static const SiPatchSite k_image_s_patch_sites[] = {
++    { 2, { 1, 4 } },
++    { 3, { 1, 26 } },
++    { 1, { 1, 140 } },
++    { 1, { 2, 66 } },
++    { 8, { 2, 450 } },
++    { 0, { 4, 114 } },
++};
++
++// nevermind
++static const SiSegment k_image_t_segments[] = {
++    { 193, 0xa1c76585d3d76dfbULL },
++    { 171, 0x8a7c19ea316a464aULL },
++    { 391, 0xe638080407e83960ULL },
++    { 41, 0xb5148ab1500edd75ULL },
++    { 87, 0xa94ef89fbddfdf50ULL },
++    { 89, 0xff5dd7175ed11aedULL },
++};
++
++static const SiHole k_image_t_holes[] = {
++    { 0, 6, SiHole_PcRel16, 0, -32 },
++    { 0, 16, SiHole_PcRel16, 3, 276 },
++    { 0, 19, SiHole_PcRel16, 3, 282 },
++    { 0, 25, SiHole_PcRel16, 3, 348 },
++    { 0, 28, SiHole_PcRel16, 3, 354 },
++    { 0, 34, SiHole_PcRel16, 3, 436 },
++    { 0, 37, SiHole_PcRel16, 3, 442 },
++    { 0, 43, SiHole_PcRel16, 3, 508 },
++    { 0, 46, SiHole_PcRel16, 3, 514 },
++    { 0, 58, SiHole_PcRel16, 0, -32 },
++    { 0, 77, SiHole_PcRel16, 3, 258 },
++    { 0, 84, SiHole_PcRel16, 3, 330 },
++    { 0, 91, SiHole_PcRel16, 3, 418 },
++    { 0, 107, SiHole_Branch16, 5, 0 },
++    { 0, 109, SiHole_Branch16, 4, 0 },
++    { 0, 123, SiHole_PcRel16, 3, 482 },
++    { 0, 129, SiHole_PcRel16, 3, 250 },
++    { 0, 131, SiHole_Branch16, 1, 0 },
++    { 0, 133, SiHole_PcRel16, 3, 322 },
++    { 0, 135, SiHole_Branch16, 1, 0 },
++    { 0, 137, SiHole_PcRel16, 3, 410 },
++    { 0, 139, SiHole_Branch16, 1, 0 },
++    { 0, 141, SiHole_PcRel16, 3, 482 },
++    { 0, 143, SiHole_Branch16, 1, 0 },
++    { 0, 145, SiHole_Branch16, 2, 702 },
++    { 0, 147, SiHole_Branch16, 2, 326 },
++    { 0, 155, SiHole_PcRel16, 3, 256 },
++    { 0, 158, SiHole_PcRel16, 3, 328 },
++    { 0, 161, SiHole_PcRel16, 3, 416 },
++    { 0, 175, SiHole_PcRel16, 3, 554 },
++    { 0, 184, SiHole_PcRel16, 3, 554 },
++    { 0, 192, SiHole_Branch8, 1, 16 },
++    { 1, 4, SiHole_Branch8, 0, 340 },
++    { 1, 12, SiHole_Branch16, 2, 102 },
++    { 1, 14, SiHole_Branch16, 2, 242 },
++    { 1, 16, SiHole_Branch16, 2, 132 },
++    { 1, 18, SiHole_Branch16, 2, 286 },
++    { 1, 20, SiHole_Branch16, 2, 276 },
++    { 1, 22, SiHole_Branch16, 2, 392 },
++    { 1, 49, SiHole_Branch16, 3, 0 },
++    { 1, 60, SiHole_PcRel16, SI_TARGET_WAVE, 0 },
++    { 1, 131, SiHole_Branch16, 3, 40 },
++    { 1, 135, SiHole_Branch16, 2, 546 },
++    { 1, 143, SiHole_PcIndex8, 1, 356 },
++    { 1, 145, SiHole_PcIndex8, 1, 356 },
++    { 1, 159, SiHole_PcIndex8, 1, 342 },
++    { 1, 161, SiHole_PcIndex8, 1, 342 },
++    { 2, 4, SiHole_Branch16, 1, 86 },
++    { 2, 37, SiHole_Branch16, 1, 86 },
++    { 2, 41, SiHole_Branch16, 1, 86 },
++    { 2, 46, SiHole_Branch16, 1, 86 },
++    { 2, 50, SiHole_Branch16, 1, 86 },
++    { 2, 59, SiHole_Branch16, 3, 0 },
++    { 2, 167, SiHole_PcRel16, SI_TARGET_WAVE, 0 },
++    { 2, 245, SiHole_PcRel16, 4, 174 },
++    { 2, 259, SiHole_PcRel16, 4, 174 },
++    { 2, 268, SiHole_Branch16, 1, 86 },
++    { 2, 270, SiHole_PcRel16, 3, 321 },
++    { 2, 272, SiHole_Branch16, 1, 250 },
++    { 2, 309, SiHole_Branch16, 1, 86 },
++    { 2, 324, SiHole_Branch16, 1, 86 },
++    { 2, 339, SiHole_Branch16, 1, 86 },
++    { 2, 350, SiHole_Branch16, 1, 86 },
++    { 2, 372, SiHole_PcRel16, 3, 250 },
++    { 2, 376, SiHole_PcRel16, 3, 322 },
++    { 2, 380, SiHole_PcRel16, 3, 410 },
++    { 2, 384, SiHole_PcRel16, 3, 482 },
++    { 3, 6, SiHole_PcIndex8, 2, 782 },
++    { 3, 27, SiHole_PcIndex8, 3, 82 },
++    { 3, 40, SiHole_Branch16, 1, 86 },
++    { 4, 13, SiHole_Parameter, -2, 0 },
++    { 4, 15, SiHole_Branch16, 2, 726 },
++    { 4, 37, SiHole_PcIndex8, 4, 174 },
++    { 4, 39, SiHole_PcRel16, 3, 250 },
++    { 4, 42, SiHole_PcRel16, 3, 322 },
++    { 4, 45, SiHole_PcRel16, 3, 410 },
++    { 4, 48, SiHole_PcRel16, 3, 482 },
++    { 4, 59, SiHole_PcRel16, 0, 0 },
++    { 4, 68, SiHole_PcIndex8, 4, 174 },
++    { 4, 73, SiHole_PcIndex8, 4, 174 },
++    { 5, 6, SiHole_Branch16, 2, 10 },
++    { 5, 21, SiHole_PcRel16, 3, 554 },
++    { 5, 30, SiHole_PcRel16, 0, 0 },
++    { 5, 40, SiHole_PcIndex8, 5, 178 },
++    { 5, 42, SiHole_PcIndex8, 5, 178 },
++    { 5, 56, SiHole_Branch16, 1, 86 },
++    { 5, 69, SiHole_PcRel16, 3, 250 },
++    { 5, 74, SiHole_PcRel16, 3, 322 },
++    { 5, 79, SiHole_PcRel16, 3, 410 },
++    { 5, 84, SiHole_PcRel16, 3, 482 },
++};
++
++static const SiTableEntry k_image_t_commands[] = {
++    { SiCommand_NextPattern, 0, 2, 498 },
++    { SiCommand_NoteStepDown, 0, 1, 80 },
++    { SiCommand_JumpList, 0, 2, 486 },
++    { SiCommand_Stop, 0, 2, 726 },
++    { SiCommand_Release, 0, 2, 620 },
++    { SiCommand_EndNote, 0, 1, 212 },
++    { SiCommand_Silence, 0, 1, 244 },
++    { SiCommand_SongTranspose, 0, 1, 60 },
++    { SiCommand_Vibrato, 0, 1, 66 },
++    { SiCommand_Bend, 0, 2, 650 },
++    { SiCommand_BendOff, 0, 1, 46 },
++    { SiCommand_SetVolume, 0, 1, 54 },
++    { SiCommand_SlideOn, 0, 2, 680 },
++    { SiCommand_HoldOn, 0, 1, 224 },
++    { SiCommand_HoldOff, 0, 1, 234 },
++    { SiCommand_ArpeggioOff, 0, 2, 0 },
++    { SiCommand_VoiceOffFourth, 0, 2, 10 },
++    { SiCommand_VolumeDown, 0, 2, 68 },
++    { SiCommand_VolumeUp, 0, 2, 84 },
++};
++
++static const SiPatchSite k_image_t_patch_sites[] = {
++    { 4, { 0, 160 } },
++    { 5, { 0, 174 } },
++    { 6, { 0, 188 } },
++    { 7, { 0, 206 } },
++    { 1, { 1, 112 } },
++    { 1, { 2, 124 } },
++    { 8, { 2, 508 } },
++    { 0, { 4, 120 } },
++};
++
++// nevermind_title
++static const SiSegment k_image_u_segments[] = {
++    { 193, 0xa1c76585d3d76dfbULL },
++    { 171, 0x8a7c19ea316a464aULL },
++    { 391, 0xe638080407e83960ULL },
++    { 41, 0xb5148ab1500edd75ULL },
++    { 87, 0xa94ef89fbddfdf50ULL },
++    { 89, 0xff5dd7175ed11aedULL },
++};
++
++static const SiHole k_image_u_holes[] = {
++    { 0, 6, SiHole_PcRel16, 0, -32 },
++    { 0, 16, SiHole_PcRel16, 3, 276 },
++    { 0, 19, SiHole_PcRel16, 3, 282 },
++    { 0, 25, SiHole_PcRel16, 3, 348 },
++    { 0, 28, SiHole_PcRel16, 3, 354 },
++    { 0, 34, SiHole_PcRel16, 3, 436 },
++    { 0, 37, SiHole_PcRel16, 3, 442 },
++    { 0, 43, SiHole_PcRel16, 3, 508 },
++    { 0, 46, SiHole_PcRel16, 3, 514 },
++    { 0, 58, SiHole_PcRel16, 0, -32 },
++    { 0, 77, SiHole_PcRel16, 3, 258 },
++    { 0, 84, SiHole_PcRel16, 3, 330 },
++    { 0, 91, SiHole_PcRel16, 3, 418 },
++    { 0, 107, SiHole_Branch16, 5, 0 },
++    { 0, 109, SiHole_Branch16, 4, 0 },
++    { 0, 123, SiHole_PcRel16, 3, 482 },
++    { 0, 129, SiHole_PcRel16, 3, 250 },
++    { 0, 131, SiHole_Branch16, 1, 0 },
++    { 0, 133, SiHole_PcRel16, 3, 322 },
++    { 0, 135, SiHole_Branch16, 1, 0 },
++    { 0, 137, SiHole_PcRel16, 3, 410 },
++    { 0, 139, SiHole_Branch16, 1, 0 },
++    { 0, 141, SiHole_PcRel16, 3, 482 },
++    { 0, 143, SiHole_Branch16, 1, 0 },
++    { 0, 145, SiHole_Branch16, 2, 702 },
++    { 0, 147, SiHole_Branch16, 2, 326 },
++    { 0, 155, SiHole_PcRel16, 3, 256 },
++    { 0, 158, SiHole_PcRel16, 3, 328 },
++    { 0, 161, SiHole_PcRel16, 3, 416 },
++    { 0, 175, SiHole_PcRel16, 3, 554 },
++    { 0, 184, SiHole_PcRel16, 3, 554 },
++    { 0, 192, SiHole_Branch8, 1, 16 },
++    { 1, 4, SiHole_Branch8, 0, 340 },
++    { 1, 12, SiHole_Branch16, 2, 102 },
++    { 1, 14, SiHole_Branch16, 2, 242 },
++    { 1, 16, SiHole_Branch16, 2, 132 },
++    { 1, 18, SiHole_Branch16, 2, 286 },
++    { 1, 20, SiHole_Branch16, 2, 276 },
++    { 1, 22, SiHole_Branch16, 2, 392 },
++    { 1, 49, SiHole_Branch16, 3, 0 },
++    { 1, 60, SiHole_PcRel16, SI_TARGET_WAVE, 0 },
++    { 1, 131, SiHole_Branch16, 3, 40 },
++    { 1, 135, SiHole_Branch16, 2, 546 },
++    { 1, 143, SiHole_PcIndex8, 1, 356 },
++    { 1, 145, SiHole_PcIndex8, 1, 356 },
++    { 1, 159, SiHole_PcIndex8, 1, 342 },
++    { 1, 161, SiHole_PcIndex8, 1, 342 },
++    { 2, 4, SiHole_Branch16, 1, 86 },
++    { 2, 37, SiHole_Branch16, 1, 86 },
++    { 2, 41, SiHole_Branch16, 1, 86 },
++    { 2, 46, SiHole_Branch16, 1, 86 },
++    { 2, 50, SiHole_Branch16, 1, 86 },
++    { 2, 59, SiHole_Branch16, 3, 0 },
++    { 2, 167, SiHole_PcRel16, SI_TARGET_WAVE, 0 },
++    { 2, 245, SiHole_PcRel16, 4, 174 },
++    { 2, 259, SiHole_PcRel16, 4, 174 },
++    { 2, 268, SiHole_Branch16, 1, 86 },
++    { 2, 270, SiHole_PcRel16, 3, 321 },
++    { 2, 272, SiHole_Branch16, 1, 250 },
++    { 2, 309, SiHole_Branch16, 1, 86 },
++    { 2, 324, SiHole_Branch16, 1, 86 },
++    { 2, 339, SiHole_Branch16, 1, 86 },
++    { 2, 350, SiHole_Branch16, 1, 86 },
++    { 2, 372, SiHole_PcRel16, 3, 250 },
++    { 2, 376, SiHole_PcRel16, 3, 322 },
++    { 2, 380, SiHole_PcRel16, 3, 410 },
++    { 2, 384, SiHole_PcRel16, 3, 482 },
++    { 3, 6, SiHole_PcIndex8, 2, 782 },
++    { 3, 27, SiHole_PcIndex8, 3, 82 },
++    { 3, 40, SiHole_Branch16, 1, 86 },
++    { 4, 13, SiHole_Parameter, -2, 0 },
++    { 4, 15, SiHole_Branch16, 2, 726 },
++    { 4, 37, SiHole_PcIndex8, 4, 174 },
++    { 4, 39, SiHole_PcRel16, 3, 250 },
++    { 4, 42, SiHole_PcRel16, 3, 322 },
++    { 4, 45, SiHole_PcRel16, 3, 410 },
++    { 4, 48, SiHole_PcRel16, 3, 482 },
++    { 4, 59, SiHole_PcRel16, 0, 0 },
++    { 4, 68, SiHole_PcIndex8, 4, 174 },
++    { 4, 73, SiHole_PcIndex8, 4, 174 },
++    { 5, 6, SiHole_Branch16, 2, 10 },
++    { 5, 21, SiHole_PcRel16, 3, 554 },
++    { 5, 30, SiHole_PcRel16, 0, 0 },
++    { 5, 40, SiHole_PcIndex8, 5, 178 },
++    { 5, 42, SiHole_PcIndex8, 5, 178 },
++    { 5, 56, SiHole_Branch16, 1, 86 },
++    { 5, 69, SiHole_PcRel16, 3, 250 },
++    { 5, 74, SiHole_PcRel16, 3, 322 },
++    { 5, 79, SiHole_PcRel16, 3, 410 },
++    { 5, 84, SiHole_PcRel16, 3, 482 },
+ };
+ 
++static const SiTableEntry k_image_u_commands[] = {
++    { SiCommand_NextPattern, 0, 2, 498 },
++    { SiCommand_NoteStepDown, 0, 1, 80 },
++    { SiCommand_JumpList, 0, 2, 486 },
++    { SiCommand_Stop, 0, 2, 726 },
++    { SiCommand_Release, 0, 2, 620 },
++    { SiCommand_EndNote, 0, 1, 212 },
++    { SiCommand_Silence, 0, 1, 244 },
++    { SiCommand_SongTranspose, 0, 1, 60 },
++    { SiCommand_Vibrato, 0, 1, 66 },
++    { SiCommand_Bend, 0, 2, 650 },
++    { SiCommand_BendOff, 0, 1, 46 },
++    { SiCommand_SetVolume, 0, 1, 54 },
++    { SiCommand_SlideOn, 0, 2, 680 },
++    { SiCommand_HoldOn, 0, 1, 224 },
++    { SiCommand_HoldOff, 0, 1, 234 },
++    { SiCommand_ArpeggioOff, 0, 2, 0 },
++    { SiCommand_VoiceOffFourth, 0, 2, 10 },
++    { SiCommand_VolumeDown, 0, 2, 68 },
++    { SiCommand_VolumeUp, 0, 2, 84 },
++};
++
++static const SiPatchSite k_image_u_patch_sites[] = {
++    { 4, { 0, 160 } },
++    { 5, { 0, 174 } },
++    { 6, { 0, 188 } },
++    { 7, { 0, 206 } },
++    { 1, { 1, 112 } },
++    { 1, { 2, 124 } },
++    { 8, { 2, 508 } },
++    { 0, { 4, 120 } },
++};
++
++// nevermind_ingame
++static const SiSegment k_image_v_segments[] = {
++    { 193, 0xa1c76585d3d76dfbULL },
++    { 171, 0x8a7c19ea316a464aULL },
++    { 391, 0xe638080407e83960ULL },
++    { 41, 0xb5148ab1500edd75ULL },
++    { 87, 0xa94ef89fbddfdf50ULL },
++    { 89, 0x6e155016797d69a8ULL },
++};
++
++static const SiHole k_image_v_holes[] = {
++    { 0, 6, SiHole_PcRel16, 0, -32 },
++    { 0, 16, SiHole_PcRel16, 3, 276 },
++    { 0, 19, SiHole_PcRel16, 3, 282 },
++    { 0, 25, SiHole_PcRel16, 3, 348 },
++    { 0, 28, SiHole_PcRel16, 3, 354 },
++    { 0, 34, SiHole_PcRel16, 3, 436 },
++    { 0, 37, SiHole_PcRel16, 3, 442 },
++    { 0, 43, SiHole_PcRel16, 3, 508 },
++    { 0, 46, SiHole_PcRel16, 3, 514 },
++    { 0, 58, SiHole_PcRel16, 0, -32 },
++    { 0, 77, SiHole_PcRel16, 3, 258 },
++    { 0, 84, SiHole_PcRel16, 3, 330 },
++    { 0, 91, SiHole_PcRel16, 3, 418 },
++    { 0, 107, SiHole_Branch16, 5, 0 },
++    { 0, 109, SiHole_Branch16, 4, 0 },
++    { 0, 123, SiHole_PcRel16, 3, 482 },
++    { 0, 129, SiHole_PcRel16, 3, 250 },
++    { 0, 131, SiHole_Branch16, 1, 0 },
++    { 0, 133, SiHole_PcRel16, 3, 322 },
++    { 0, 135, SiHole_Branch16, 1, 0 },
++    { 0, 137, SiHole_PcRel16, 3, 410 },
++    { 0, 139, SiHole_Branch16, 1, 0 },
++    { 0, 141, SiHole_PcRel16, 3, 482 },
++    { 0, 143, SiHole_Branch16, 1, 0 },
++    { 0, 145, SiHole_Branch16, 2, 702 },
++    { 0, 147, SiHole_Branch16, 2, 326 },
++    { 0, 155, SiHole_PcRel16, 3, 256 },
++    { 0, 158, SiHole_PcRel16, 3, 328 },
++    { 0, 161, SiHole_PcRel16, 3, 416 },
++    { 0, 175, SiHole_PcRel16, 3, 554 },
++    { 0, 184, SiHole_PcRel16, 3, 554 },
++    { 0, 192, SiHole_Branch8, 1, 16 },
++    { 1, 4, SiHole_Branch8, 0, 340 },
++    { 1, 12, SiHole_Branch16, 2, 102 },
++    { 1, 14, SiHole_Branch16, 2, 242 },
++    { 1, 16, SiHole_Branch16, 2, 132 },
++    { 1, 18, SiHole_Branch16, 2, 286 },
++    { 1, 20, SiHole_Branch16, 2, 276 },
++    { 1, 22, SiHole_Branch16, 2, 392 },
++    { 1, 49, SiHole_Branch16, 3, 0 },
++    { 1, 60, SiHole_PcRel16, SI_TARGET_WAVE, 0 },
++    { 1, 131, SiHole_Branch16, 3, 40 },
++    { 1, 135, SiHole_Branch16, 2, 546 },
++    { 1, 143, SiHole_PcIndex8, 1, 356 },
++    { 1, 145, SiHole_PcIndex8, 1, 356 },
++    { 1, 159, SiHole_PcIndex8, 1, 342 },
++    { 1, 161, SiHole_PcIndex8, 1, 342 },
++    { 2, 4, SiHole_Branch16, 1, 86 },
++    { 2, 37, SiHole_Branch16, 1, 86 },
++    { 2, 41, SiHole_Branch16, 1, 86 },
++    { 2, 46, SiHole_Branch16, 1, 86 },
++    { 2, 50, SiHole_Branch16, 1, 86 },
++    { 2, 59, SiHole_Branch16, 3, 0 },
++    { 2, 167, SiHole_PcRel16, SI_TARGET_WAVE, 0 },
++    { 2, 245, SiHole_PcRel16, 4, 174 },
++    { 2, 259, SiHole_PcRel16, 4, 174 },
++    { 2, 268, SiHole_Branch16, 1, 86 },
++    { 2, 270, SiHole_PcRel16, 3, 321 },
++    { 2, 272, SiHole_Branch16, 1, 250 },
++    { 2, 309, SiHole_Branch16, 1, 86 },
++    { 2, 324, SiHole_Branch16, 1, 86 },
++    { 2, 339, SiHole_Branch16, 1, 86 },
++    { 2, 350, SiHole_Branch16, 1, 86 },
++    { 2, 372, SiHole_PcRel16, 3, 250 },
++    { 2, 376, SiHole_PcRel16, 3, 322 },
++    { 2, 380, SiHole_PcRel16, 3, 410 },
++    { 2, 384, SiHole_PcRel16, 3, 482 },
++    { 3, 6, SiHole_PcIndex8, 2, 782 },
++    { 3, 27, SiHole_PcIndex8, 3, 82 },
++    { 3, 40, SiHole_Branch16, 1, 86 },
++    { 4, 13, SiHole_Parameter, -2, 0 },
++    { 4, 15, SiHole_Branch16, 2, 726 },
++    { 4, 37, SiHole_PcIndex8, 4, 174 },
++    { 4, 39, SiHole_PcRel16, 3, 250 },
++    { 4, 42, SiHole_PcRel16, 3, 322 },
++    { 4, 45, SiHole_PcRel16, 3, 410 },
++    { 4, 48, SiHole_PcRel16, 3, 482 },
++    { 4, 59, SiHole_PcRel16, 0, 0 },
++    { 4, 68, SiHole_PcIndex8, 4, 174 },
++    { 4, 73, SiHole_PcIndex8, 4, 174 },
++    { 5, 6, SiHole_Branch16, 2, 10 },
++    { 5, 21, SiHole_PcRel16, 3, 554 },
++    { 5, 30, SiHole_PcRel16, 0, 0 },
++    { 5, 40, SiHole_PcIndex8, 5, 178 },
++    { 5, 42, SiHole_PcIndex8, 5, 178 },
++    { 5, 56, SiHole_Branch16, 1, 86 },
++    { 5, 69, SiHole_PcRel16, 3, 250 },
++    { 5, 74, SiHole_PcRel16, 3, 322 },
++    { 5, 79, SiHole_PcRel16, 3, 410 },
++    { 5, 84, SiHole_PcRel16, 3, 482 },
++};
++
++static const SiTableEntry k_image_v_commands[] = {
++    { SiCommand_NextPattern, 0, 2, 498 },
++    { SiCommand_NoteStepDown, 0, 1, 80 },
++    { SiCommand_JumpList, 0, 2, 486 },
++    { SiCommand_Stop, 0, 2, 726 },
++    { SiCommand_Release, 0, 2, 620 },
++    { SiCommand_EndNote, 0, 1, 212 },
++    { SiCommand_Silence, 0, 1, 244 },
++    { SiCommand_SongTranspose, 0, 1, 60 },
++    { SiCommand_Vibrato, 0, 1, 66 },
++    { SiCommand_Bend, 0, 2, 650 },
++    { SiCommand_BendOff, 0, 1, 46 },
++    { SiCommand_SetVolume, 0, 1, 54 },
++    { SiCommand_SlideOn, 0, 2, 680 },
++    { SiCommand_HoldOn, 0, 1, 224 },
++    { SiCommand_HoldOff, 0, 1, 234 },
++    { SiCommand_ArpeggioOff, 0, 2, 0 },
++    { SiCommand_VoiceOffFourth, 0, 2, 10 },
++    { SiCommand_VolumeDown, 0, 2, 68 },
++    { SiCommand_VolumeUp, 0, 2, 84 },
++};
++
++static const SiPatchSite k_image_v_patch_sites[] = {
++    { 4, { 0, 160 } },
++    { 5, { 0, 174 } },
++    { 6, { 0, 188 } },
++    { 7, { 0, 206 } },
++    { 1, { 1, 112 } },
++    { 1, { 2, 124 } },
++    { 8, { 2, 508 } },
++    { 0, { 4, 120 } },
++};
++
++// shinobi
++static const SiSegment k_image_w_segments[] = {
++    { 305, 0xd3cb0760bff1b24bULL },
++    { 331, 0xec1ca9ee6c60712cULL },
++    { 62, 0x8100ca50db200d49ULL },
++    { 79, 0x5b5bd1b55e607131ULL },
++};
++
++static const SiHole k_image_w_holes[] = {
++    { 0, 6, SiHole_PcRel16, 0, -24 },
++    { 0, 16, SiHole_PcRel16, 2, 318 },
++    { 0, 19, SiHole_PcRel16, 2, 324 },
++    { 0, 25, SiHole_PcRel16, 2, 390 },
++    { 0, 28, SiHole_PcRel16, 2, 396 },
++    { 0, 34, SiHole_PcRel16, 2, 476 },
++    { 0, 37, SiHole_PcRel16, 2, 482 },
++    { 0, 52, SiHole_PcRel16, 0, -24 },
++    { 0, 68, SiHole_Branch16, 3, 0 },
++    { 0, 76, SiHole_PcRel16, 2, 292 },
++    { 0, 80, SiHole_PcRel16, 2, 364 },
++    { 0, 84, SiHole_PcRel16, 2, 450 },
++    { 0, 88, SiHole_Branch16, 1, 588 },
++    { 0, 90, SiHole_Branch16, 1, 234 },
++    { 0, 101, SiHole_PcRel16, 2, 292 },
++    { 0, 113, SiHole_PcRel16, 2, 364 },
++    { 0, 125, SiHole_PcRel16, 2, 450 },
++    { 0, 148, SiHole_Branch16, 1, 10 },
++    { 0, 150, SiHole_Branch16, 1, 150 },
++    { 0, 152, SiHole_Branch16, 1, 40 },
++    { 0, 154, SiHole_Branch16, 1, 194 },
++    { 0, 156, SiHole_Branch16, 1, 184 },
++    { 0, 158, SiHole_Branch16, 2, 0 },
++    { 0, 160, SiHole_Branch16, 1, 300 },
++    { 0, 187, SiHole_Branch16, 2, 42 },
++    { 0, 198, SiHole_PcRel16, SI_TARGET_WAVE, 0 },
++    { 0, 269, SiHole_Branch16, 2, 82 },
++    { 0, 277, SiHole_PcIndex8, 0, 620 },
++    { 0, 279, SiHole_PcIndex8, 0, 620 },
++    { 0, 293, SiHole_PcIndex8, 0, 610 },
++    { 0, 295, SiHole_PcIndex8, 0, 610 },
++    { 1, 4, SiHole_Branch16, 0, 362 },
++    { 1, 13, SiHole_Branch16, 2, 42 },
++    { 1, 121, SiHole_PcRel16, SI_TARGET_WAVE, 0 },
++    { 1, 199, SiHole_PcRel16, 3, 158 },
++    { 1, 214, SiHole_PcRel16, 3, 158 },
++    { 1, 223, SiHole_Branch16, 0, 362 },
++    { 1, 225, SiHole_PcRel16, 2, 362 },
++    { 1, 227, SiHole_Branch16, 0, 526 },
++    { 1, 252, SiHole_Branch16, 0, 362 },
++    { 1, 267, SiHole_Branch16, 0, 362 },
++    { 1, 282, SiHole_Branch16, 0, 362 },
++    { 1, 293, SiHole_Branch16, 0, 362 },
++    { 2, 3, SiHole_Branch8, 1, 660 },
++    { 2, 27, SiHole_PcIndex8, 1, 662 },
++    { 2, 48, SiHole_PcIndex8, 2, 124 },
++    { 2, 61, SiHole_Branch16, 0, 362 },
++    { 3, 11, SiHole_Parameter, -2, 0 },
++    { 3, 13, SiHole_Branch16, 1, 620 },
++    { 3, 35, SiHole_PcIndex8, 3, 158 },
++    { 3, 37, SiHole_PcRel16, 2, 292 },
++    { 3, 40, SiHole_PcRel16, 2, 364 },
++    { 3, 43, SiHole_PcRel16, 2, 450 },
++    { 3, 54, SiHole_PcRel16, 0, 0 },
++    { 3, 63, SiHole_PcIndex8, 3, 158 },
++    { 3, 68, SiHole_PcIndex8, 3, 158 },
++};
++
++static const SiTableEntry k_image_w_commands[] = {
++    { SiCommand_NextPattern, 0, 1, 406 },
++    { SiCommand_NoteStepDown, 0, 0, 356 },
++    { SiCommand_JumpList, 0, 1, 394 },
++    { SiCommand_Stop, 0, 1, 620 },
++    { SiCommand_Envelope, 0, 1, 456 },
++    { SiCommand_Release, 0, 1, 506 },
++    { SiCommand_EndNote, 0, 0, 488 },
++    { SiCommand_Silence, 0, 0, 520 },
++    { SiCommand_SongTranspose, 0, 0, 336 },
++    { SiCommand_Vibrato, 0, 0, 342 },
++    { SiCommand_Bend, 0, 1, 536 },
++    { SiCommand_BendOff, 0, 0, 322 },
++    { SiCommand_SetVolume, 0, 0, 330 },
++    { SiCommand_SlideOn, 0, 1, 566 },
++    { SiCommand_HoldOn, 0, 0, 500 },
++    { SiCommand_HoldOff, 0, 0, 510 },
++    { SiCommand_ArpeggioOff, 0, 1, 0 },
++};
++
++static const SiPatchSite k_image_w_patch_sites[] = {
++    { 4, { 0, 218 } },
++    { 5, { 0, 242 } },
++    { 6, { 0, 266 } },
++    { 1, { 0, 388 } },
++    { 1, { 1, 32 } },
++    { 8, { 1, 418 } },
++    { 0, { 3, 110 } },
++};
++
+ const SiImage si_images[] = {
+     {
+         .name = "viz-the_game_-_town, narc-ingame2, viz-the_game_-_beach, viz-the_game_-_country, viz-the_game_-_disco",
+@@ -1356,12 +2212,274 @@
+         .arpeggio_end_masked = false,
+         .song_start_stops_dma = true,
+         .song_start_clears_voices = true,
++        .duration_class = 0xe0,
++        .sample_class = 0xd0,
++        .envelope_class = 0xc0,
++        .volume_class = 0xb0,
++        .arpeggio_class = 0xa0,
++    },
++    {
++        .name = "int_ice_hockey-2",
++        .first_offset = 26,
++        .segments = k_image_q_segments,
++        .segment_count = nuade_sizeof_array(k_image_q_segments),
++        .holes = k_image_q_holes,
++        .hole_count = nuade_sizeof_array(k_image_q_holes),
++        .commands = k_image_q_commands,
++        .command_count = nuade_sizeof_array(k_image_q_commands),
++        .record = { { 5, 220 }, { 5, 294 }, { 5, 382 }, { 5, 454 } },
++        .volume_table = { 0, 224 },
++        .period_table = { 4, 408 },
++        .sample_table = { 5, 136 },
++        .song_table = { 7, 168 },
++        .arpeggio_table = { 1, 438 },
++        .end_command = { 5, 292 },
++        .command_table = { 1, 396 },
++        .entry = { 0, 110 },
++        .song_call = { 0, 164 },
++        .rte = { 0, 108 },
++        .patch_sites = k_image_q_patch_sites,
++        .patch_site_count = nuade_sizeof_array(k_image_q_patch_sites),
++        .record_bytes = SI_RECORD_BYTES_WIDE,
++        .arpeggio_end_masked = true,
++        .duration_class = 0xe0,
++        .sample_class = 0xd0,
++        .envelope_class = 0xc0,
++        .volume_class = 0xb0,
++        .arpeggio_class = 0xa0,
++        .voice_flags = true,
++        .skips_fourth_tick = true,
++    },
++    {
++        .name = "future_basketball-3",
++        .first_offset = 24,
++        .segments = k_image_r_segments,
++        .segment_count = nuade_sizeof_array(k_image_r_segments),
++        .holes = k_image_r_holes,
++        .hole_count = nuade_sizeof_array(k_image_r_holes),
++        .commands = k_image_r_commands,
++        .command_count = nuade_sizeof_array(k_image_r_commands),
++        .record = { { 4, 244 }, { 4, 316 }, { 4, 414 }, { 4, 486 } },
++        .volume_table = { 0, 212 },
++        .period_table = { 3, 394 },
++        .sample_table = { 4, 136 },
++        .song_table = { 5, 160 },
++        .arpeggio_table = { 1, 408 },
++        .end_command = { 4, 315 },
++        .command_table = { 1, 420 },
++        .entry = { 0, 110 },
++        .song_call = { 0, 152 },
++        .rte = { 0, 108 },
++        .patch_sites = k_image_r_patch_sites,
++        .patch_site_count = nuade_sizeof_array(k_image_r_patch_sites),
++        .record_bytes = SI_RECORD_BYTES_WIDE,
++        .arpeggio_end_masked = true,
+         .duration_class = 0xe0,
+         .sample_class = 0xd0,
+         .envelope_class = 0xc0,
++        .volume_class = 0xb0,
++        .arpeggio_class = 0xa0,
++        .song_start_stops_dma = true,
++        .stop_clears_volumes = true,
++        .note_starts_vibrato_up = true,
++        .end_note = 0x86,
++        .pending_words = 0x0a,
++    },
++    {
++        .name = "judge_dredd",
++        .first_offset = 28,
++        .segments = k_image_s_segments,
++        .segment_count = nuade_sizeof_array(k_image_s_segments),
++        .holes = k_image_s_holes,
++        .hole_count = nuade_sizeof_array(k_image_s_holes),
++        .commands = k_image_s_commands,
++        .command_count = nuade_sizeof_array(k_image_s_commands),
++        .record = { { 3, 268 }, { 3, 340 }, { 3, 426 }, { 3, 496 } },
++        .volume_table = { 0, 226 },
++        .period_table = { 2, 692 },
++        .sample_table = { 3, 124 },
++        .song_table = { 4, 162 },
++        .arpeggio_table = { 1, 370 },
++        .end_command = { 3, 338 },
++        .command_table = { 1, 380 },
++        .entry = { 0, 110 },
++        .song_call = { 0, 152 },
++        .rte = { 0, 108 },
++        .patch_sites = k_image_s_patch_sites,
++        .patch_site_count = nuade_sizeof_array(k_image_s_patch_sites),
++        .record_bytes = SI_RECORD_BYTES_SHORT,
++        .arpeggio_end_masked = true,
++        .one_transposition = true,
++        .song_start_stops_dma = true,
++        .all_periods = true,
++        .animates_wave = true,
++        .wave_position = 0x10,
++        .duration_class = 0xe0,
++        .sample_class = 0xc0,
++        .envelope_class = 0xb0,
++        .volume_class = 0xb0,
++        .arpeggio_class = 0xa0,
++    },
++    {
++        .name = "nevermind",
++        .first_offset = 36,
++        .segments = k_image_t_segments,
++        .segment_count = nuade_sizeof_array(k_image_t_segments),
++        .holes = k_image_t_holes,
++        .hole_count = nuade_sizeof_array(k_image_t_holes),
++        .commands = k_image_t_commands,
++        .command_count = nuade_sizeof_array(k_image_t_commands),
++        .record = { { 3, 250 }, { 3, 322 }, { 3, 410 }, { 3, 482 } },
++        .period_table = { 2, 782 },
++        .sample_table = { 3, 82 },
++        .song_table = { 4, 174 },
++        .arpeggio_table = { 1, 342 },
++        .end_command = { 3, 321 },
++        .command_table = { 1, 356 },
++        .entry = { 0, 110 },
++        .song_call = { 0, 216 },
++        .rte = { 0, 108 },
++        .patch_sites = k_image_t_patch_sites,
++        .patch_site_count = nuade_sizeof_array(k_image_t_patch_sites),
++        .record_bytes = SI_RECORD_BYTES_WIDE,
++        .arpeggio_end_masked = true,
++        .one_transposition = true,
++        .song_start_stops_dma = true,
++        .all_periods = true,
++        .animates_wave = true,
++        .wave_position = 0x12,
++        .song_start_needs_word = true,
++        .four_bit_volume = true,
++        .no_arpeggio = true,
++        .register_writes = SiRegisterWrites_VolumeFirst,
++        .master_volume = 64,
++        .pending_words = 0x0e,
++        .duration_class = 0xe0,
++        .sample_class = 0xc0,
++        .envelope_class = 0xb0,
+         .volume_class = 0xb0,
+         .arpeggio_class = 0xa0,
+     },
++    {
++        .name = "nevermind_title",
++        .first_offset = 36,
++        .segments = k_image_u_segments,
++        .segment_count = nuade_sizeof_array(k_image_u_segments),
++        .holes = k_image_u_holes,
++        .hole_count = nuade_sizeof_array(k_image_u_holes),
++        .commands = k_image_u_commands,
++        .command_count = nuade_sizeof_array(k_image_u_commands),
++        .record = { { 3, 250 }, { 3, 322 }, { 3, 410 }, { 3, 482 } },
++        .period_table = { 2, 782 },
++        .sample_table = { 3, 82 },
++        .song_table = { 4, 174 },
++        .arpeggio_table = { 1, 342 },
++        .end_command = { 3, 321 },
++        .command_table = { 1, 356 },
++        .entry = { 0, 110 },
++        .song_call = { 0, 216 },
++        .rte = { 0, 108 },
++        .patch_sites = k_image_u_patch_sites,
++        .patch_site_count = nuade_sizeof_array(k_image_u_patch_sites),
++        .record_bytes = SI_RECORD_BYTES_WIDE,
++        .arpeggio_end_masked = true,
++        .one_transposition = true,
++        .song_start_stops_dma = true,
++        .all_periods = true,
++        .animates_wave = true,
++        .wave_position = 0x12,
++        .song_start_needs_word = true,
++        .four_bit_volume = true,
++        .no_arpeggio = true,
++        .register_writes = SiRegisterWrites_VolumeFirst,
++        .master_volume = 64,
++        .pending_words = 0x0e,
++        .duration_class = 0xe0,
++        .sample_class = 0xc0,
++        .envelope_class = 0xb0,
++        .volume_class = 0xb0,
++        .arpeggio_class = 0xa0,
++    },
++    {
++        .name = "nevermind_ingame",
++        .first_offset = 36,
++        .segments = k_image_v_segments,
++        .segment_count = nuade_sizeof_array(k_image_v_segments),
++        .holes = k_image_v_holes,
++        .hole_count = nuade_sizeof_array(k_image_v_holes),
++        .commands = k_image_v_commands,
++        .command_count = nuade_sizeof_array(k_image_v_commands),
++        .record = { { 3, 250 }, { 3, 322 }, { 3, 410 }, { 3, 482 } },
++        .period_table = { 2, 782 },
++        .sample_table = { 3, 82 },
++        .song_table = { 4, 174 },
++        .arpeggio_table = { 1, 342 },
++        .end_command = { 3, 321 },
++        .command_table = { 1, 356 },
++        .entry = { 0, 110 },
++        .song_call = { 0, 216 },
++        .rte = { 0, 108 },
++        .patch_sites = k_image_v_patch_sites,
++        .patch_site_count = nuade_sizeof_array(k_image_v_patch_sites),
++        .record_bytes = SI_RECORD_BYTES_WIDE,
++        .arpeggio_end_masked = true,
++        .one_transposition = true,
++        .song_start_stops_dma = true,
++        .all_periods = true,
++        .animates_wave = true,
++        .wave_position = 0x12,
++        .song_start_needs_word = true,
++        .four_bit_volume = true,
++        .no_arpeggio = true,
++        .register_writes = SiRegisterWrites_VolumeFirst,
++        .master_volume = 64,
++        .pending_words = 0x0e,
++        .duration_class = 0xe0,
++        .sample_class = 0xc0,
++        .envelope_class = 0xb0,
++        .volume_class = 0xb0,
++        .arpeggio_class = 0xa0,
++    },
++    {
++        .name = "shinobi",
++        .first_offset = 28,
++        .segments = k_image_w_segments,
++        .segment_count = nuade_sizeof_array(k_image_w_segments),
++        .holes = k_image_w_holes,
++        .hole_count = nuade_sizeof_array(k_image_w_holes),
++        .commands = k_image_w_commands,
++        .command_count = nuade_sizeof_array(k_image_w_commands),
++        .record = { { 2, 292 }, { 2, 364 }, { 2, 450 } },
++        .period_table = { 1, 662 },
++        .sample_table = { 2, 124 },
++        .song_table = { 3, 158 },
++        .arpeggio_table = { 0, 610 },
++        .end_command = { 2, 362 },
++        .command_table = { 0, 620 },
++        .entry = { 0, 92 },
++        .song_call = { 0, 134 },
++        .rte = { 0, 90 },
++        .patch_sites = k_image_w_patch_sites,
++        .patch_site_count = nuade_sizeof_array(k_image_w_patch_sites),
++        .record_bytes = SI_RECORD_BYTES_SHORT,
++        .arpeggio_end_masked = true,
++        .one_transposition = true,
++        .three_voices = true,
++        .song_start_stops_dma = true,
++        .all_periods = true,
++        .animates_wave = true,
++        .wave_position = 0x10,
++        .held_note_keeps_vibrato = true,
++        .fade_by_eighths = true,
++        .register_writes = SiRegisterWrites_EndOfTick,
++        .master_volume = 64,
++        .end_note = 0x86,
++        .duration_class = 0xe0,
++        .sample_class = 0xc0,
++        .envelope_class = 0xc0,
++        .volume_class = 0xc0,
++        .arpeggio_class = 0xb0,
++    },
+ };
+ 
+ const size_t si_image_count = nuade_sizeof_array(si_images);
+--- a/players/soundimages/si_internal.h
++++ b/players/soundimages/si_internal.h
+@@ -16,10 +16,11 @@
+ #define SI_HEADER_OFFSET 4u
+ #define SI_HEADER_BYTES 0x16u        // the variables the driver reaches at offsets 0 .. $15 of the header
+ #define SI_RECORD_BYTES_WIDE 0x48u   // the voice record of most versions
++#define SI_RECORD_BYTES_SHORT 0x46u  // that, without its last two bytes: the transposition and the active flag
+ #define SI_RECORD_BYTES_NARROW 0x46u // the older games': the fields from $20 on sit two bytes lower
+ #define SI_SAMPLE_BYTES 12u          // a sample table entry: offset, length, loop offset, loop length
+ #define SI_SONG_BYTES 10u            // a song table entry: four list offsets and the tempo
+-#define SI_MAX_SEGMENTS 12u
++#define SI_MAX_SEGMENTS 24u
+ 
+ // The eagleplayer's Check2: the first word is a `bra.w` to the driver's interrupt entry, behind an `rte`.
+ #define SI_BRA_W 0x6000u
+@@ -27,6 +28,7 @@
+ // An image describes one version of the driver's code.
+ 
+ #define SI_TARGET_FREE (-2) // a target that moves with the data of the module and that the port does not use
++#define SI_TARGET_WAVE (-3) // the wave that the tick redraws (animates_wave): sample data too, it lies where the operand says
+ 
+ extern const SiImage si_images[];
+ extern const size_t si_image_count;
+@@ -48,6 +50,15 @@
+     uint8_t tempo;            // ticks per step
+ } SiSong;
+ 
++// The voices the driver has, and the size of its song table entries: a list offset per voice and the tempo.
++static inline uint32_t si_voice_count(const SiImage* image) {
++    return image->three_voices ? SI_VOICES - 1 : SI_VOICES;
++}
++
++static inline uint32_t si_song_bytes(const SiImage* image) {
++    return 2 * si_voice_count(image) + 2;
++}
++
+ bool si_module_song(const SiModule* module, uint32_t index, SiSong* song);
+ 
+ // The proof that every byte of song data the driver can read lies in the module and clear of the unreadable places.
+--- a/players/soundimages/si_module.c
++++ b/players/soundimages/si_module.c
+@@ -200,7 +200,7 @@
+     }
+     for (size_t i = 0; i < image->hole_count; i++) {
+         const SiHole* hole = &image->holes[i];
+-        if (hole->to_segment == SI_TARGET_FREE || hole->kind == SiHole_Parameter) {
++        if (hole->to_segment < 0 || hole->kind == SiHole_Parameter) {
+             continue;
+         }
+         int64_t target = 0;
+@@ -340,7 +340,7 @@
+     }
+     uint16_t displacement = 0;
+     if (at < 4 || !word_at(module->memory, module->size, at + 2, &displacement)
+-        || !word_is(module, at - 2, SCAN_LEA_FOUR_LISTS)
++        || word_is(module, at - 2, SCAN_LEA_FOUR_LISTS) == image->three_voices
+         || at + 2 + (int16_t)displacement != ref_offset(&image->song_table, place)) {
+         return false;
+     }
+@@ -361,18 +361,23 @@
+         return false;
+     }
+     // The first bsr.w behind the entry is the song start, and a short displacement keeps it so.
++    // The drivers with the long volume form have a call of their sound effects before it, which is too far away for the
++    // eagleplayer's scan.
+     size_t call = (size_t)entry;
++    bool long_form = false;
+     for (;; call += 2) {
+         if (call + 4 > size) {
+             return false;
+         }
+-        if (nuade_read_be16(d + call) == OPCODE_BSR_W) {
++        if (nuade_read_be16(d + call) == OPCODE_BSR_W
++            && (!long_form || (int16_t)nuade_read_be16(d + call + 2) <= SONG_CALL_MAX_DISPLACEMENT)) {
+             break;
+         }
+-        if (nuade_read_be32(d + call) == PATCH_FLAG_LONG) {
+-            return false;
+-        }
++        long_form = long_form || nuade_read_be32(d + call) == PATCH_FLAG_LONG;
+     }
++    if (long_form != image->four_bit_volume) {
++        return false;
++    }
+     if ((int64_t)call != ref_offset(&image->song_call, place)
+         || (int16_t)nuade_read_be16(d + call + 2) > SONG_CALL_MAX_DISPLACEMENT) {
+         return false;
+@@ -419,15 +424,16 @@
+ // driver itself writes is modelled: both words set the same voices.
+ 
+ static bool read_pending_starts(SiModule* module) {
+-    const uint16_t dma = nuade_read_be16(module->memory + SI_HEADER_OFFSET + HEADER_PENDING_DMA);
+-    const uint16_t interrupt = nuade_read_be16(module->memory + SI_HEADER_OFFSET + HEADER_PENDING_INTERRUPT);
++    const uint32_t at = module->image->pending_words != 0 ? module->image->pending_words : HEADER_PENDING_DMA;
++    const uint16_t dma = nuade_read_be16(module->memory + SI_HEADER_OFFSET + at);
++    const uint16_t interrupt = nuade_read_be16(module->memory + SI_HEADER_OFFSET + at + 2);
+     if (dma == 0 && interrupt == 0) {
+         return true;
+     }
+     if ((dma & 0xFFF0u) != DMA_SET_ENABLE || (interrupt & 0xF87Fu) != INTERRUPT_SET) {
+         return false;
+     }
+-    for (uint32_t i = 0; i < SI_VOICES; i++) {
++    for (uint32_t i = 0; i < si_voice_count(module->image); i++) {
+         const bool by_dma = (dma & (1u << i)) != 0;
+         const bool by_interrupt = (interrupt & (INTERRUPT_AUD0 << i)) != 0;
+         if (by_dma != by_interrupt) {
+@@ -444,14 +450,14 @@
+ static bool resolve_layout(const SiImage* image, const Placement* place, SiModule* module) {
+     SiLayout* layout = &module->layout;
+     layout->record_bytes = image->record_bytes;
+-    for (uint32_t i = 0; i < SI_VOICES; i++) {
++    for (uint32_t i = 0; i < si_voice_count(module->image); i++) {
+         const int64_t offset = ref_offset(&image->record[i], place);
+         if (offset < 0 || (uint64_t)offset > module->size || module->size - (size_t)offset < layout->record_bytes) {
+             return false;
+         }
+         layout->record[i] = (uint32_t)offset;
+     }
+-    for (uint32_t i = 0; i < SI_VOICES; i++) {
++    for (uint32_t i = 0; i < si_voice_count(module->image); i++) {
+         // The hardware address, the DMA word and the interrupt word of the record are the channel's.
+         const SiRecord record = si_module_record(module, i);
+         // The volume index (volume times master volume / 16) must stay a byte: the high byte of the volume is 0.
+@@ -481,13 +487,32 @@
+         return false;
+     }
+     layout->sample_count = (layout->record[0] - layout->sample_table) / SI_SAMPLE_BYTES;
++    if (image->animates_wave) {
++        int64_t wave = -1;
++        for (size_t i = 0; i < image->hole_count; i++) {
++            int64_t target = 0;
++            if (image->holes[i].to_segment != SI_TARGET_WAVE) {
++                continue;
++            }
++            // Every operand that names the wave names the same place.
++            if (!hole_target(&image->holes[i], place, module->memory, module->size, &target)
++                || (wave >= 0 && target != wave)) {
++                return false;
++            }
++            wave = target;
++        }
++        if (wave < 0 || wave + SI_WAVE_BYTES > (int64_t)module->size) {
++            return false;
++        }
++        layout->wave = (uint32_t)wave;
++    }
+     // The end command is data the driver reads. Inside a voice record it can only be the last byte, which the version
+     // without voice flags never writes.
+     const int64_t end_command = ref_offset(&image->end_command, place);
+     if (end_command < 0 || end_command >= (int64_t)module->size) {
+         return false;
+     }
+-    for (uint32_t i = 0; i < SI_VOICES; i++) {
++    for (uint32_t i = 0; i < si_voice_count(module->image); i++) {
+         const Range record = { layout->record[i], (int64_t)layout->record[i] + layout->record_bytes };
+         if (overlaps(record, (Range) { end_command, end_command + 1 })
+             && (image->voice_flags || end_command != record.end - 1)) {
+@@ -519,7 +544,7 @@
+         if (entry == 0) {
+             lowest = song.list[0];
+         }
+-        for (uint32_t voice = 0; voice < SI_VOICES; voice++) {
++        for (uint32_t voice = 0; voice < si_voice_count(module->image); voice++) {
+             if (song.list[voice] != 0 && lowest >= song.list[voice]) {
+                 lowest = song.list[voice];
+             }
+@@ -527,8 +552,8 @@
+     }
+     // The eagleplayer divides in 16 bits: the remainder would become the high word of the count; the count plus one is
+     // written into a byte; and two sample ends make it divide by 8 (player.asm $896).
+-    module->layout.song_count = lowest / SI_SONG_BYTES;
+-    if (lowest % SI_SONG_BYTES != 0 || module->layout.song_count == 0 || module->layout.song_count > 254) {
++    module->layout.song_count = lowest / si_song_bytes(module->image);
++    if (lowest % si_song_bytes(module->image) != 0 || module->layout.song_count == 0 || module->layout.song_count > 254) {
+         return false;
+     }
+     // The extent of the samples: the end of the furthest one, from the sample's offset and length (not its loop).
+@@ -549,28 +574,31 @@
+ 
+ static bool check_data_ranges(const SiModule* module) {
+     const SiLayout* layout = &module->layout;
++    const bool by_table = module->image->register_writes == SiRegisterWrites_Voice;
++    const uint32_t last = si_voice_count(module->image) - 1;
+     const Range live[] = {
+         { SI_HEADER_OFFSET, SI_HEADER_OFFSET + SI_HEADER_BYTES },
+         { layout->record[0], (int64_t)layout->record[0] + layout->record_bytes },
+         { layout->record[1], (int64_t)layout->record[1] + layout->record_bytes },
+         { layout->record[2], (int64_t)layout->record[2] + layout->record_bytes },
+-        { layout->record[3], (int64_t)layout->record[3] + layout->record_bytes },
++        { layout->record[last], (int64_t)layout->record[last] + layout->record_bytes },
+     };
++    const size_t live_count = nuade_sizeof_array(live) - (module->image->three_voices ? 1u : 0u);
+     // The volume index is a byte (the volume times the master volume / 16), the period index 0 .. $7e, the command
+     // table is as long as the image says, the sample table as the records start.
+     const Range data[] = {
+-        { layout->volume_table, (int64_t)layout->volume_table + 2 * 256 },
+-        { layout->period_table, (int64_t)layout->period_table + 2 * 64 },
++        { layout->volume_table, (int64_t)layout->volume_table + (by_table ? 2 * 256 : 0) },
++        { layout->period_table, (int64_t)layout->period_table + 2 * (module->image->all_periods ? 128 : 64) },
+         { layout->sample_table, (int64_t)layout->sample_table + (int64_t)layout->sample_count * SI_SAMPLE_BYTES },
+         { layout->command_table, (int64_t)layout->command_table + 2 * (int64_t)module->image->command_count },
+     };
+-    for (size_t i = 0; i < nuade_sizeof_array(live); i++) {
++    for (size_t i = 0; i < live_count; i++) {
+         for (size_t j = 0; j < nuade_sizeof_array(data); j++) {
+             if (overlaps(live[i], data[j])) {
+                 return false;
+             }
+         }
+-        for (size_t j = i + 1; j < nuade_sizeof_array(live); j++) {
++        for (size_t j = i + 1; j < live_count; j++) {
+             if (overlaps(live[i], live[j])) {
+                 return false;
+             }
+@@ -589,7 +617,7 @@
+                 || ranges[r].end > (int64_t)module->size + NUADE_PAULA_MAX_SAMPLE_BYTES) {
+                 return false;
+             }
+-            for (size_t j = 0; j < nuade_sizeof_array(live); j++) {
++            for (size_t j = 0; j < live_count; j++) {
+                 if (overlaps(live[j], ranges[r])) {
+                     return false;
+                 }
+@@ -646,7 +674,7 @@
+             return true;
+         }
+     }
+-    for (size_t i = 0; i < SI_VOICES; i++) {
++    for (size_t i = 0; i < si_voice_count(module->image); i++) {
+         if (offset >= module->layout.record[i]
+             && offset < (int64_t)module->layout.record[i] + module->layout.record_bytes) {
+             return true;
+@@ -676,13 +704,14 @@
+ // A song table entry: the offsets of the four voices' lists and the tempo, the high byte of the fifth word.
+ 
+ bool si_module_song(const SiModule* module, uint32_t index, SiSong* song) {
+-    const int64_t entry = (int64_t)module->layout.song_table + (int64_t)index * SI_SONG_BYTES;
+-    for (uint32_t voice = 0; voice < SI_VOICES; voice++) {
++    memset(song, 0, sizeof(*song));
++    const int64_t entry = (int64_t)module->layout.song_table + (int64_t)index * si_song_bytes(module->image);
++    for (uint32_t voice = 0; voice < si_voice_count(module->image); voice++) {
+         if (!si_module_u16(module, entry + 2 * (int64_t)voice, &song->list[voice])) {
+             return false;
+         }
+     }
+-    return si_module_u8(module, entry + 2 * SI_VOICES, &song->tempo);
++    return si_module_u8(module, entry + 2 * (int64_t)si_voice_count(module->image), &song->tempo);
+ }
+ 
+ // The sample table entries hold offsets from the header, where the driver's address register points.
+@@ -698,7 +727,7 @@
+ }
+ 
+ static uint8_t record_u8(const SiModule* module, const uint8_t* record, uint32_t offset) {
+-    return record[module->layout.record_bytes == SI_RECORD_BYTES_NARROW && offset >= 0x20 ? offset - 2 : offset];
++    return record[module->image->record_bytes == SI_RECORD_BYTES_NARROW && !module->image->one_transposition && offset >= 0x20 ? offset - 2 : offset];
+ }
+ 
+ static uint16_t record_u16(const SiModule* module, const uint8_t* record, uint32_t offset) {
+@@ -751,7 +780,7 @@
+         .release_rate = record_u8(module, r, 0x3F),
+         .vibrato_delay = record_u8(module, r, 0x40),
+         .arpeggio_index = record_u8(module, r, 0x41),
+-        .transpose = record_u8(module, r, 0x46),
++        .transpose = module->image->one_transposition ? 0 : record_u8(module, r, 0x46),
+         .active = record_u8(module, r, 0x47),
+     };
+ }
+--- a/players/soundimages/si_walk.c
++++ b/players/soundimages/si_walk.c
+@@ -87,7 +87,11 @@
+         case SiCommand_Release:
+             return 2;
+         case SiCommand_Transpose:
++        case SiCommand_SongTranspose:
++        case SiCommand_SetVolume:
+             return 1;
++        case SiCommand_Envelope:
++            return 6;
+         case SiCommand_Vibrato:
+         case SiCommand_SlideOn:
+         case SiCommand_SlideOnRelease:
+@@ -112,6 +116,8 @@
+         case SiCommand_VoiceOff:
+         case SiCommand_VoiceOffOwn:
+         case SiCommand_VoiceOffOwnSilent:
++        case SiCommand_VoiceOffFourth:
++        case SiCommand_VibratoOff:
+             break;
+     }
+     return 0;
+@@ -179,6 +185,7 @@
+             case SiCommand_VoiceOff:
+             case SiCommand_VoiceOffOwn:
+             case SiCommand_VoiceOffOwnSilent:
++            case SiCommand_VoiceOffFourth:
+                 *end = StreamEnd_Other;
+                 return Step_Left;
+             case SiCommand_JumpList: {
+@@ -292,7 +299,7 @@
+     for (uint32_t song = 0; ok && song < module->layout.song_count; song++) {
+         SiSong entry;
+         ok = si_module_song(module, song, &entry);
+-        for (uint32_t voice = 0; ok && voice < SI_VOICES; voice++) {
++        for (uint32_t voice = 0; ok && voice < si_voice_count(module->image); voice++) {
+             if (module->image->voice_flags && entry.list[voice] == 0) {
+                 // The song start leaves the flag of such a voice alone in the versions that do not clear it: a saved
+                 // game's record would run the voice from its own pointers, which no list vouches for.
+--- a/players/soundimages/soundimages.c
++++ b/players/soundimages/soundimages.c
+@@ -34,6 +34,7 @@
+ 
+ // The period table index of a note is the note plus the voice's transposition, doubled, kept to the table of 64 words.
+ #define PERIOD_INDEX_MASK 0x7E
++#define PERIOD_INDEX_MASK_ALL 0xFE
+ 
+ // The command byte that ends a step (the fifth entry of the command table): when it is the next byte, the release
+ // does not start, and when it is the last, the vibrato has no delay.
+@@ -42,6 +43,14 @@
+ // The first duration byte: a duration byte sets the note length to the byte minus this.
+ #define DURATION_BASE 0xDF
+ 
++// The pulse wave some versions redraw: a note puts the position at its start, a byte is written per tick at half the
++// position, and the direction turns at the two ends.
++#define WAVE_START 32
++#define WAVE_TOP SI_WAVE_BYTES
++#define WAVE_BOTTOM 6
++#define WAVE_HIGH 0x7F
++#define WAVE_LOW 0x80
++
+ // A command byte indexes the command table with its low 7 bits.
+ #define COMMAND_INDEX_MASK 0x7F
+ 
+@@ -107,10 +116,11 @@
+ // The period of a note
+ 
+ static void set_period(SiPlayer* player, SiVoice* voice, uint8_t note) {
+-    const uint8_t transposed = (uint8_t)(note + voice->transpose);
++    const uint8_t mask = player->module.image->all_periods ? PERIOD_INDEX_MASK_ALL : PERIOD_INDEX_MASK;
++    const uint8_t transposed = (uint8_t)(note + voice->transpose + player->state.song_transpose);
+     const uint8_t doubled = (uint8_t)(transposed + transposed);
+     uint16_t period = 0;
+-    if (!fetch16(player, (int64_t)player->module.layout.period_table + (doubled & PERIOD_INDEX_MASK), &period)) {
++    if (!fetch16(player, (int64_t)player->module.layout.period_table + (doubled & mask), &period)) {
+         return;
+     }
+     voice->period = period;
+@@ -123,19 +133,32 @@
+     }
+ }
+ 
++static uint16_t master_volume_full(const SiPlayer* player) {
++    const uint8_t volume = player->module.image->master_volume;
++    return volume != 0 ? volume : MASTER_VOLUME_FULL;
++}
++
++static uint8_t end_note_byte(const SiPlayer* player) {
++    const uint8_t byte = player->module.image->end_note;
++    return byte != 0 ? byte : COMMAND_END_NOTE;
++}
++
+ // The stop command and the fade out reaching 0 end the song: all voices off, the header cleared.
+ 
+ static void stop_song(SiPlayer* player) {
+     for (uint32_t i = 0; i < SI_VOICES; i++) {
+         nuade_paula_channel_dma_off(&player->voices[i].paula);
+         player->voices[i].active = false;
++        if (player->module.image->stop_clears_volumes) {
++            player->voices[i].paula.volume = 0;
++        }
+     }
+     player->state.request = 0;
+     player->state.song = 0;
+     player->state.latched = 0;
+     player->state.fade_speed = 0;
+     player->state.fade_counter = 0;
+-    player->state.master_volume = MASTER_VOLUME_FULL;
++    player->state.master_volume = master_volume_full(player);
+ }
+ 
+ // A note: the period, and for a voice that is not holding its sample the registers; the DMA goes off now and on at the
+@@ -146,19 +169,24 @@
+     set_period(player, voice, note);
+     voice->shown_period = voice->period;
+     if (!voice->hold) {
+-        if (voice->sample == 0) {
+-            player->broken = true;
+-            return;
+-        }
++        // Before the voice's first sample command that is address 0: nothing to hear, and the song goes on.
+         write_sample(player, voice);
+         voice->start_pending = true;
++        if (player->module.image->animates_wave && voice->sample == player->module.layout.wave) {
++            player->state.wave_position = WAVE_START;
++        }
+         nuade_paula_channel_dma_off(&voice->paula);
+         voice->volume = voice->volume_base;
+         voice->attack_left = voice->attack_count;
+         voice->decay_left = voice->decay_count;
+         voice->release_on = false;
+     }
+-    voice->vibrato_left = voice->vibrato_rate;
++    if (!voice->hold || !player->module.image->held_note_keeps_vibrato) {
++        voice->vibrato_left = voice->vibrato_rate;
++    }
++    if (player->module.image->note_starts_vibrato_up) {
++        voice->vibrato_up = true;
++    }
+ }
+ 
+ // The offsets of the lists and sequences are signed words from the song table.
+@@ -215,7 +243,7 @@
+ }
+ 
+ static Flow run_command(SiPlayer* player, SiVoice* voice, const SiTableEntry* entry, int64_t* cursor) {
+-    uint8_t b[5];
++    uint8_t b[6];
+     switch (entry->command) {
+         case SiCommand_NextPattern:
+             return next_pattern(player, voice, cursor);
+@@ -317,8 +345,34 @@
+                 voice->paula.volume = 0;
+             }
+             nuade_paula_channel_dma_off(&voice->paula);
++            voice->active = false;
++            return Flow_Return;
++        case SiCommand_VoiceOffFourth:
+             voice->active = false;
++            player->voices[SI_VOICES - 1].paula.volume = 0;
++            nuade_paula_channel_dma_off(&player->voices[SI_VOICES - 1].paula);
+             return Flow_Return;
++        case SiCommand_SongTranspose:
++            return fetch8(player, cursor, &player->state.song_transpose) ? Flow_Read : Flow_Return;
++        case SiCommand_VibratoOff:
++            voice->vibrato_depth = 0;
++            return Flow_Read;
++        case SiCommand_SetVolume:
++            return fetch8(player, cursor, &voice->volume_base) ? Flow_Read : Flow_Return;
++        case SiCommand_Envelope:
++            if (!read_bytes(player, cursor, b, 6)) {
++                return Flow_Return;
++            }
++            voice->volume_base = b[0];
++            voice->attack_step = b[1];
++            voice->attack_count = b[2];
++            voice->decay_step = b[3];
++            voice->decay_count = b[4];
++            voice->attack_wait = b[5] >> 4;
++            voice->attack_rate = b[5] >> 4;
++            voice->decay_wait = b[5] & 0x0F;
++            voice->decay_rate = b[5] & 0x0F;
++            return Flow_Read;
+     }
+     player->broken = true;
+     return Flow_Return;
+@@ -496,7 +550,7 @@
+ // The arpeggio: the pattern's next note, added to the voice's note; a byte with the top bit set ends the pattern.
+ 
+ static void step_arpeggio(SiPlayer* player, SiVoice* voice) {
+-    if (!voice->arpeggio) {
++    if (!voice->arpeggio || player->module.image->no_arpeggio) {
+         return;
+     }
+     uint8_t entry = 0;
+@@ -522,7 +576,7 @@
+         player->broken = true;
+         return;
+     }
+-    if (previous != COMMAND_END_NOTE) {
++    if (previous != end_note_byte(player)) {
+         const uint8_t elapsed = (uint8_t)(voice->note_length - voice->duration);
+         if (elapsed < voice->vibrato_delay) {
+             return;
+@@ -564,7 +618,7 @@
+         player->broken = true;
+         return;
+     }
+-    if (next == COMMAND_END_NOTE) {
++    if (next == end_note_byte(player)) {
+         return;
+     }
+     voice->release_on = true;
+@@ -578,18 +632,23 @@
+ // A voice's routine of a tick
+ 
+ static void run_voice(SiPlayer* player, SiVoice* voice) {
+-    if (player->module.image->voice_flags ? !voice->active : player->state.song == 0) {
++    const SiImage* image = player->module.image;
++    if (image->voice_flags ? !voice->active : player->state.song == 0) {
+         return;
+     }
+-    voice->paula.period = voice->period;
+-    // The volume table is indexed with the volume scaled by the master volume.
+-    const uint32_t index
+-        = (((uint32_t)(voice->volume_high << 8 | voice->volume) * player->state.master_volume) & 0xFFFF) >> 4;
+-    uint16_t level = 0;
+-    if (!fetch16(player, (int64_t)player->module.layout.volume_table + 2 * (int64_t)index, &level)) {
++    if (image->register_writes == SiRegisterWrites_Voice) {
++        voice->paula.period = voice->period;
++        // The volume table is indexed with the volume scaled by the master volume.
++        const uint32_t index
++            = (((uint32_t)(voice->volume_high << 8 | voice->volume) * player->state.master_volume) & 0xFFFF) >> 4;
++        uint16_t level = 0;
++        if (!fetch16(player, (int64_t)player->module.layout.volume_table + 2 * (int64_t)index, &level)) {
++            return;
++        }
++        voice->paula.volume = (uint8_t)level;
++    } else if (image->register_writes == SiRegisterWrites_VolumeFirst && !voice->active) {
+         return;
+     }
+-    voice->paula.volume = (uint8_t)level;
+     if (player->state.tempo_counter == 0) {
+         voice->duration--;
+         if (voice->duration == 0) {
+@@ -634,6 +693,8 @@
+         }
+     }
+     state->tempo_counter = 1;
++    state->song_transpose = 0;
++    state->wave_falls = false;
+     state->fade_speed = 0;
+     state->request = 0;
+     state->latched = 0;
+@@ -647,7 +708,7 @@
+         return;
+     }
+     state->tempo = entry.tempo;
+-    for (uint32_t i = 0; i < SI_VOICES; i++) {
++    for (uint32_t i = 0; i < si_voice_count(image); i++) {
+         SiVoice* voice = &player->voices[i];
+         voice->list_alive = entry.list[i] != 0;
+         if (image->voice_flags && entry.list[i] == 0) {
+@@ -671,9 +732,9 @@
+         voice->vibrato_depth = 0;
+         voice->transpose = 0;
+         voice->duration = 1;
+-        voice->active = image->voice_flags;
++        voice->active = image->voice_flags || image->register_writes == SiRegisterWrites_VolumeFirst;
+     }
+-    state->master_volume = MASTER_VOLUME_FULL;
++    state->master_volume = master_volume_full(player);
+ }
+ 
+ // The notes started in the last tick: the DMA comes on. The DMA start raises the voice's audio interrupt (its enable
+@@ -702,6 +763,14 @@
+         return;
+     }
+     state->fade_counter = state->fade_speed;
++    if (player->module.image->fade_by_eighths) {
++        if (state->master_volume >= 32) {
++            state->master_volume = (uint16_t)(state->master_volume - (state->master_volume >> 3));
++        } else if (state->master_volume-- == 0) {
++            stop_song(player);
++        }
++        return;
++    }
+     if (--state->master_volume == 0) {
+         stop_song(player);
+     }
+@@ -728,6 +797,41 @@
+     }
+ }
+ 
++// The pulse wave: one byte a tick.
++
++static void step_wave(SiPlayer* player) {
++    SiState* state = &player->state;
++    const uint16_t at = state->wave_position >> 1;
++    if (at >= SI_WAVE_BYTES) {
++        // Only a header saved in another state gets here: the original draws outside its wave.
++        player->broken = true;
++        return;
++    }
++    player->module.memory[player->module.layout.wave + at] = state->wave_falls ? WAVE_LOW : WAVE_HIGH;
++    const uint16_t next = (uint16_t)(state->wave_falls ? at - 1 : at + 1);
++    if (next == (state->wave_falls ? WAVE_BOTTOM : WAVE_TOP)) {
++        state->wave_falls = !state->wave_falls;
++        return;
++    }
++    state->wave_position = next;
++}
++
++// The volume register is the volume times the master volume (64 at most), without a table.
++
++static void write_volumes(SiPlayer* player) {
++    for (uint32_t i = 0; i < si_voice_count(player->module.image); i++) {
++        SiVoice* voice = &player->voices[i];
++        const uint32_t product = (uint32_t)(voice->volume_high << 8 | voice->volume) * player->state.master_volume;
++        voice->paula.volume = (uint8_t)(((product & 0xFFFF) >> 6) << (player->module.image->four_bit_volume ? 2 : 0));
++    }
++}
++
++static void write_periods(SiPlayer* player) {
++    for (uint32_t i = 0; i < si_voice_count(player->module.image); i++) {
++        player->voices[i].paula.period = player->voices[i].period;
++    }
++}
++
+ // The song's work of a tick: the voices, the fade, the tempo counter.
+ 
+ static void run_song(SiPlayer* player) {
+@@ -735,20 +839,43 @@
+     if (state->song == 0 && !player->module.image->voice_flags) {
+         return;
+     }
++    const SiImage* image = player->module.image;
+     state->tempo_counter--;
+-    for (uint32_t i = 0; i < SI_VOICES && !player->broken; i++) {
++    for (uint32_t i = 0; i < si_voice_count(image) && !player->broken; i++) {
+         run_voice(player, &player->voices[i]);
+     }
+     run_fade(player);
++    if (image->animates_wave && !player->broken) {
++        step_wave(player);
++    }
+     if (state->tempo_counter == 0) {
+         state->tempo_counter = state->tempo;
+     }
++    if (image->register_writes == SiRegisterWrites_VolumeFirst) {
++        write_periods(player);
++    } else if (image->register_writes == SiRegisterWrites_EndOfTick && state->song != 0) {
++        write_periods(player);
++        write_volumes(player);
++    }
+ }
+ 
+ SiTickResult si_tick(SiPlayer* player, NuadeVoices* voices) {
+     player->looped = false;
++    const SiImage* image = player->module.image;
++    if (image->skips_fourth_tick) {
++        player->state.call = (player->state.call + 1) & 3;
++        if (player->state.call == 0) {
++            for (uint32_t i = 0; i < SI_VOICES; i++) {
++                nuade_paula_channel_sync(&player->voices[i].paula, i, voices);
++            }
++            return (SiTickResult) { .length = TICK_LENGTH, .ended = player->state.song == 0 || player->broken };
++        }
++    }
+     apply_prologue(player);
+     start_notes(player);
++    if (image->register_writes == SiRegisterWrites_VolumeFirst) {
++        write_volumes(player);
++    }
+     start_requested_song(player);
+     if (!player->broken) {
+         run_song(player);
+@@ -814,10 +941,23 @@
+     player->state.request = (uint8_t)(song + 1);
+     player->state.word8 = nuade_read_be16(player->module.memory + SI_HEADER_OFFSET + HEADER_WORD8);
+     player->broken = false;
++    const SiImage* image = player->module.image;
++    if (image->four_bit_volume) {
++        player->state.word8 |= 0xFF00;
++    }
++    player->state.master_volume = master_volume_full(player);
++    if (image->animates_wave) {
++        memcpy(player->module.memory + player->module.layout.wave, player->wave, SI_WAVE_BYTES);
++        player->state.wave_position
++            = nuade_read_be16(player->module.memory + SI_HEADER_OFFSET + image->wave_position);
++    }
+     for (uint32_t i = 0; i < SI_VOICES; i++) {
++        nuade_voice_stop(voices, i);
++    }
++    memset(player->voices, 0, sizeof(player->voices));
++    for (uint32_t i = 0; i < si_voice_count(image); i++) {
+         init_voice(&player->module, i, &player->voices[i]);
+         player->voices[i].start_pending = player->module.layout.start_pending[i];
+-        nuade_voice_stop(voices, i);
+     }
+     return true;
+ }
+@@ -840,6 +980,9 @@
+         free(player);
+         return (SiCreateResult) { .status = SiStatus_InvalidData };
+     }
++    if (player->module.image->animates_wave) {
++        memcpy(player->wave, player->module.memory + player->module.layout.wave, SI_WAVE_BYTES);
++    }
+     return (SiCreateResult) { .player = player, .status = SiStatus_Ok };
+ }
+ 

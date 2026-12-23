@@ -25,6 +25,14 @@ export function twCommandEffect(e: TwEvent, dialect: TwDialect = 1, op87: Tw87 =
   if (p?.tr) return [TW_FX.transpose, a0];
   if (p?.end === 'time') return [TW_FX.rest, op & 15];
   if (p?.end === 'stop' || p?.end === 'block') return op === 0x80 ? null : [TW_FX.stop, op];
+  if (p?.arpeggio) return [TW_FX.arpeggio, op & 15];
+  // Shinobi and future basketball-3 have one more command before these: known by their place and operand count, not by the byte
+  if (p && op >= 0x85 && op <= 0x90) {
+    if (p.len === 5) return [TW_FX.vibrato, a0];
+    if (prof?.get(op - 1)?.len === 5) return [TW_FX.vibratoOff, 0];
+    if (p.len === 3 && prof?.get(op - 1)?.tr) return [TW_FX.slide, a0];
+    return [TW_FX.flag, op];
+  }
   if (dialect === 2) {
     if (op >= 0xa0 && op <= 0xbf) return [TW_FX.volume, op & 15];
     switch (op) {

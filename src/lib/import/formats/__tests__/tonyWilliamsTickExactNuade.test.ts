@@ -2,10 +2,11 @@
  * Sound Images (.tw): the grid of every local song the C player (third-party/nuade/players/soundimages, the driver
  * itself in C) knows, compared with that player on every tick: the note each voice holds, the instrument each note
  * starts with, and the row it starts on. The cells hold the typed note, so the transpose the layout reports is added
- * here, and the result is looked up in the module's own period table as the driver does (index & 63; entries behind the
+ * here, and the result is looked up in the module's own period table as the driver does (index & 63 or & 127; entries behind the
  * 36 periods are the code that follows, which sound-effect songs really play).
  *
- * The player names a note by the period it starts with. The bend command (89, off with 8A) adds its first operand word
+ * The player names a note by the period it starts with. The bend command (89, off with 8A; 8B/8C in future basketball-3,
+ * 8A/8B in shinobi: the one command with five operands and the one behind it) adds its first operand word
  * to that period; it stays a command in the grid, so its offset is added here from the stream.
  *
  * Not seen by this comparison: a note that starts again on the pitch already held.
@@ -15,6 +16,9 @@ import { readdirSync } from 'node:fs';
 import { NuadeHeadless } from '@/engine/nuade/nuadeHeadless';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { expectPlayerSample, gridInstrumentsMissing, samplers, songFile } from '../../__tests__/helpers/playerInstruments';
+import { exportTonyWilliams } from '@lib/export/TonyWilliamsExporter';
+import { songTickGrid } from '@engine/replayer/tickGridFollow';
+import { gridRowSpan } from '@/lib/tracker/tickGridPosition';
 import { walkTonyWilliams } from '../tonyWilliamsWalk';
 import { parseTonyWilliamsFile } from '../TonyWilliamsParser';
 import playerSamples from './fixtures/soundImagesPlayerSamples.json';
@@ -23,8 +27,7 @@ const RATE = 48000;
 const TICK_FRAMES = RATE * 14187 / 709379; // the driver's 50 Hz vertical blank
 const DIR = 'public/data/songs/sound-images';
 /** Driver versions the C player has no image of; their grids are read by the same code but not proven here. */
-const UNKNOWN_DRIVER = ['warinthegulf', 'chuckie egg 2', 'future basketball-3', 'int ice hockey-2', 'judge dredd',
-  'nevermind ingame', 'nevermind title', 'nevermind', 'shinobi'];
+const UNKNOWN_DRIVER = ['warinthegulf', 'chuckie egg 2'];
 const FILES = readdirSync(DIR, { recursive: true }).map(String).filter((f) => f.endsWith('.tw')).sort();
 const baseName = (f: string): string => f.split('/').pop()!.replace(/\.tw$/, '');
 
@@ -33,7 +36,7 @@ const playerNote = (period: number): number => (period === 0 ? -1 : Math.max(0, 
 
 function periodTable(b: Uint8Array): number[] {
   const u16 = (o: number): number => (b[o]! << 8) | b[o + 1]!;
-  for (let i = 0; i < 0x1000; i += 2) if (u16(i) === 856 && u16(i + 2) === 808) return Array.from({ length: 64 }, (_, k) => u16(i + 2 * k));
+  for (let i = 0; i < 0x1000; i += 2) if (u16(i) === 856 && u16(i + 2) === 808) return Array.from({ length: 128 }, (_, k) => u16(i + 2 * k));
   throw new Error('no period table');
 }
 
@@ -41,12 +44,14 @@ function periodTable(b: Uint8Array): number[] {
 function bends(bytes: Uint8Array, sub: number): Map<string, number> {
   const at = new Map<string, number>();
   const now = new Map<number, number>();
-  for (const e of walkTonyWilliams(bytes, sub)!.events) {
+  const { events, info } = walkTonyWilliams(bytes, sub)!;
+  const bendOp = [...info.cmds!].find(([, c]) => c.len === 5)?.[0] ?? 0x89;
+  for (const e of events) {
     const { op, args } = e.cmd;
-    if (op === 0x89) {
+    if (op === bendOp) {
       if (args.length !== 5) throw new Error('bend command without its 5 operands');
       now.set(e.channel, (args[1]! << 8) | args[0]!);
-    } else if (op === 0x8a) now.delete(e.channel);
+    } else if (op === bendOp + 1) now.delete(e.channel);
     else if (op < 0x80) at.set(`${e.channel}/${e.tick}`, now.get(e.channel) ?? 0);
   }
   return at;
@@ -59,6 +64,8 @@ function compare(h: NuadeHeadless, bytes: Uint8Array, song: TrackerSong, sub: nu
   const table = periodTable(bytes);
   const bend = bends(bytes, sub);
   const layout = song.uadeVariableLayout!;
+  const noteMask = walkTonyWilliams(bytes, sub)!.info.noteMask!;
+  let step = 0;
   const held = Array.from({ length: song.numChannels }, () => ({ note: -1, instrument: -1 }));
   const out: Result = { ticks: 0, notes: 0, bad: [] };
   let frame = 0;
@@ -67,12 +74,13 @@ function compare(h: NuadeHeadless, bytes: Uint8Array, song: TrackerSong, sub: nu
       const x = c.rows[r]!;
       if (x.instrument) held[ch]!.instrument = x.instrument - 1;
       if (!x.note) return false;
-      const index = (x.note - 13 + layout.playTranspose!(pi, r, ch)) & 63;
-      held[ch]!.note = playerNote((table[index]! + (bend.get(`${ch}/${out.ticks / song.initialSpeed}`) ?? 0)) & 0xffff);
+      const index = (x.note - 13 + layout.playTranspose!(pi, r, ch)) & noteMask;
+      held[ch]!.note = playerNote((table[index]! + (bend.get(`${ch}/${step}`) ?? 0)) & 0xffff);
       out.notes++;
       return true;
     });
-    for (let t = 0; t < song.initialSpeed; t++, out.ticks++) {
+    step++;
+    for (let t = layout.rowTicks?.[pi]![r] ?? song.initialSpeed; t > 0; t--, out.ticks++) {
       const mid = Math.round((out.ticks + 0.5) * TICK_FRAMES);
       const ended = (h.render(mid - frame).flags & 2) !== 0;
       frame = mid;
@@ -126,6 +134,41 @@ describe('Sound Images grid against the player, tick by tick', () => {
       expect(compare(h, bytes, song, 0).bad.length).toBeGreaterThan(0);
     } finally { h.close(); }
   }, 120000);
+
+  // One song per driver: the instrument command (C0-DF or D0-DF), the end-note byte and the row lengths differ.
+  // Subsongs with a block played once: a note in a repeated block would sound in every repeat, so the exporter refuses it.
+  // The last three were known drivers whose player refused the grown file: the samples had moved.
+  it.each([['judge dredd', 4], ['nevermind', 0], ['nevermind ingame', 3], ['shinobi', 1], ['future basketball-3', 3], ['int ice hockey-2', 1],
+    ['int ice hockey-1', 0], ['super monaco gp-2', 0], ['future basketball-2', 3]] as const)('%s subsong %i: a note typed into a held note plays on that row', async (name, sub) => {
+    const file = `Tony Williams/${name}.tw`;
+    const { h, bytes } = await open(file);
+    try {
+      const song = await parseTonyWilliamsFile(bytes.slice().buffer, file, sub);
+      song.fileSubsongs = { count: sub + 1, current: sub, fileName: file };
+      let written: Uint8Array | null = null;
+      search: for (const p of song.patterns) for (const c of p.channels) for (let r = 1; r < p.length; r++) {
+        const cell = c.rows[r]!;
+        if (cell.note || cell.effTyp || !c.rows[r - 1]!.note) continue;
+        cell.note = c.rows[r - 1]!.note + 1;
+        const out = await exportTonyWilliams(song);
+        if (out.warnings.length === 0) { written = new Uint8Array(await out.data.arrayBuffer()); break search; }
+        cell.note = 0;
+      }
+      if (!written) expect.fail('no row takes a note');
+      expect(written.length).toBeGreaterThan(bytes.length);
+      h.clearFiles();
+      h.open(written, `${name}.tw`, 'soundimages');
+      const r = compare(h, written, song, sub);
+      expect(r.ticks).toBeGreaterThan(20);
+      expect(r.bad).toEqual([]);
+    } finally { h.close(); }
+  }, 120000);
+
+  it('int ice hockey-2: the playhead skips the calls the driver sleeps through', async () => {
+    const song = await parseTonyWilliamsFile(songFile('sound-images/Tony Williams/int ice hockey-2.tw').slice().buffer, 'int ice hockey-2.tw', 0);
+    // two driver ticks a row, no tick on every fourth call
+    expect([0, 1, 2, 3, 4, 8].map((row) => gridRowSpan(songTickGrid(song), 0, row).from)).toEqual([0, 2, 5, 8, 10, 21]);
+  });
 });
 
 /** File to [instrument, bytes, loop start, loop bytes, md5]: the C player's own sample export (si_sample_pcm). */

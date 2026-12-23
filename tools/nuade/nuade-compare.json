@@ -1,7 +1,7 @@
 {
  "version": 1,
  "instrument": {
-  "wasm": "fb2a33646fba",
+  "wasm": "b3b993356c00",
   "known_good": {
    "song": "public/data/songs/bp-soundmon-3/antidust.bp3",
    "correlation": 0.9739032057230175,
@@ -4133,25 +4133,6 @@
    "ms": 388
   },
   {
-   "own": null,
-   "correlation": 0.7844637939508982,
-   "lagMs": -20,
-   "windowSecs": 30,
-   "uadeEndAt": -1,
-   "nuadeEndAt": -1,
-   "peak": 1,
-   "rms": 0.13429900097602046,
-   "voices": 4,
-   "player": "fcbsi",
-   "uadeRms": 0.06727097882980117,
-   "swapMs": 155.554083,
-   "format": "fcbsi",
-   "song": "public/data/songs/future-composer-bsi/newtek.bsi",
-   "songPass": false,
-   "sha": "b7d0f9e894d1fb2a33646fbanoown",
-   "ms": 469
-  },
-  {
    "correlation": 0.9453549662570959,
    "lagMs": -20,
    "windowSecs": 30,
@@ -4168,6 +4149,25 @@
    "songPass": true,
    "sha": "64ceb929be63fb2a33646fba",
    "ms": 594
+  },
+  {
+   "own": null,
+   "correlation": 0.7844637939508982,
+   "lagMs": -20,
+   "windowSecs": 30,
+   "uadeEndAt": -1,
+   "nuadeEndAt": -1,
+   "peak": 1,
+   "rms": 0.13429900097602046,
+   "voices": 4,
+   "player": "fcbsi",
+   "uadeRms": 0.06727097882980117,
+   "swapMs": 138.51529200000004,
+   "format": "fcbsi",
+   "song": "public/data/songs/future-composer-bsi/newtek.bsi",
+   "songPass": false,
+   "sha": "b7d0f9e894d1b3b993356c00noown",
+   "ms": 418
   }
  ]
 }

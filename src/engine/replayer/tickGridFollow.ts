@@ -13,7 +13,7 @@ import type { TrackerSong } from '@engine/TrackerReplayer';
 export interface GridFollowPosition extends GridPosition { ticks: number }
 
 export type TickGridSong = Pick<TrackerSong, 'initialSpeed' | 'songPositions' | 'patterns' | 'restartPosition'>
-  & Partial<Pick<TrackerSong, 'format' | 'songLength' | 'initialBPM' | 'instruments' | 'uadePatternLayout' | 'uadePlayerFirstTick' | 'nuadeFileData' | 'actionamicsFileData'>>;
+  & Partial<Pick<TrackerSong, 'format' | 'songLength' | 'initialBPM' | 'instruments' | 'uadePatternLayout' | 'uadeVariableLayout' | 'uadePlayerFirstTick' | 'nuadeFileData' | 'actionamicsFileData'>>;
 
 /** The played rows of a song whose layout carries each row's own length. */
 function timedRows(rowTicks: readonly (readonly number[])[], loopFrom: number): PlayedRows {
@@ -41,7 +41,7 @@ function firstOrderOf(song: TickGridSong): number | undefined {
 
 /** The grid geometry a player tick count maps onto: the song as loaded (speed ticks per row, patterns in order). */
 export function songTickGrid(song: TickGridSong, measured?: { firstTick?: number; passTicks?: number }): TickGrid {
-  const rowTicks = song.uadePatternLayout?.rowTicks;
+  const rowTicks = song.uadePatternLayout?.rowTicks ?? song.uadeVariableLayout?.rowTicks;
   // A MusicMaker row is two player ticks; its initialSpeed only makes the row's length a legal BPM (tempoForRowMs).
   const speed = song.format === 'MusicMaker' ? 2 : song.initialSpeed;
   return {

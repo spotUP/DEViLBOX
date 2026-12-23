@@ -78,7 +78,8 @@ export function applyChipRamSampleEdits(source: Uint8Array, instruments: readonl
     const pcm = samplePcm8(inst.sample);
     if (!pcm || pcm.length === 0) continue;
     const label = `Instrument ${inst.id}`;
-    if (pcm.length > alloc) {
+    // pcm8ToWAV fills a short sample to 512 frames with its repeat or with silence: not longer than its room
+    if (pcm.length > alloc && pcm.some((v, i) => i >= alloc && v !== 0 && v !== pcm[i - alloc])) {
       warnings.push(`${label}: the edited sample is ${pcm.length} bytes, the module has room for ${alloc}; the tail was cut.`);
     }
     // The WAV the parser builds repeats a very short sample to 512 frames; only the allocated head is the sample.

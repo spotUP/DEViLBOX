@@ -10,7 +10,7 @@
 import type { Pattern } from '@/types';
 import { buildTwGrid, TW_NOTE_BASE, TW_ROWS_PER_PATTERN, type TwSource } from './tonyWilliamsGrid';
 import { TW_FX } from './tonyWilliamsEffectGlyphs';
-import { twAdvancesTime, twEndsBlock, walkTonyWilliams, type TwWalk } from './tonyWilliamsWalk';
+import { twAdvancesTime, twEndsBlock, twInstrLo, walkTonyWilliams, type TwWalk } from './tonyWilliamsWalk';
 import { relocateTonyWilliams, type TwSplice } from './tonyWilliamsRelocate';
 
 type Cell = Record<string, number | undefined>;
@@ -47,22 +47,23 @@ function addNote(file: Uint8Array, a: Add, warnings: string[], song: number): Ui
   const walk = walkTonyWilliams(file, song);
   if (!walk) return refuse('the stream could not be walked');
   if (walk.info.dialect === 2) return refuse('the Generation 2 driver has no relocation');
-  // shortcut: the D0-DF instrument bytes below are dialect 1; dialect 3 selects with C0-DF, upgrade when it gets edit tests
-  if (walk.info.dialect === 3) return refuse('inserting notes is not supported for this player variant yet');
+  // the Instrument command: D0-DF, or C0-DF where the player's dispatch has no D0 step
+  const lo = twInstrLo(walk.info.dialect);
+  const maxInstrument = 0xe0 - lo;
   const tick = a.pattern * TW_ROWS_PER_PATTERN + a.row;
-  let dur = 1;
+  let dur = walk.info.startDur?.[a.channel] ?? 1;
   let instrument = 0;
   let cover: { e: (typeof walk.events)[number]; dur: number } | null = null;
   for (const e of walk.events) {
     if (e.channel !== a.channel) continue;
     const op = e.cmd.op;
     if (op >= 0xe0) dur = op - 0xdf;
-    else if (op >= 0xd0 && op <= 0xdf) { if (!cover) instrument = (op & 15) + 1; }
+    else if (op >= lo && op <= 0xdf) { if (!cover) instrument = op - lo + 1; }
     else if (twAdvancesTime(op, walk.info.op87, walk.info.cmds) && e.tick < tick && tick < e.tick + dur) cover = { e, dur };
   }
   if (!cover) return refuse('no note or rest is held across this row');
   const swap = a.instrument !== 0 && a.instrument !== instrument;
-  if (swap && a.instrument > 16) return refuse(`instrument ${a.instrument} is outside 1..16`);
+  if (swap && a.instrument > maxInstrument) return refuse(`instrument ${a.instrument} is outside 1..${maxInstrument}`);
   if (swap && instrument === 0) return refuse("no Instrument command is in force before this row, so the instrument the player starts the voice with (set in its compiled code, not named by any stream byte) cannot be restored after the new instrument; the corpus has no voice with a later Instrument command ahead of its next note either");
   // The next note start of the voice plays whatever Instrument command was last seen: restore the old one unless one already sits before it.
   let restore = swap;
@@ -73,7 +74,7 @@ function addNote(file: Uint8Array, a: Add, warnings: string[], song: number): Ui
       if (e === cover.e) { seen = true; continue; }
       if (!seen) continue;
       const op = e.cmd.op;
-      if (op >= 0xd0 && op <= 0xdf) { restore = false; break; }
+      if (op >= lo && op <= 0xdf) { restore = false; break; }
       if (twAdvancesTime(op, walk.info.op87, walk.info.cmds)) break;
     }
   }
@@ -83,7 +84,7 @@ function addNote(file: Uint8Array, a: Add, warnings: string[], song: number): Ui
   const at = cover.e.cmd.offset;
   const r = relocateTonyWilliams(file, [
     { at, remove: 0, insert: Uint8Array.of(0xdf + d1) },
-    { at: at + cover.e.cmd.length, remove: 0, insert: Uint8Array.from([0xdf + cover.dur - d1, ...(swap ? [0xd0 + a.instrument - 1] : []), byte, ...(restore ? [0xd0 + instrument - 1] : []), 0xdf + cover.dur]) },
+    { at: at + cover.e.cmd.length, remove: 0, insert: Uint8Array.from([0xdf + cover.dur - d1, ...(swap ? [lo + a.instrument - 1] : []), byte, ...(restore ? [lo + instrument - 1] : []), 0xdf + cover.dur]) },
   ]);
   if ('error' in r) return refuse(r.error);
   const w2 = walkTonyWilliams(r.data, song);
@@ -174,7 +175,7 @@ function applyTwStreamEdits(original: Uint8Array, walk: TwWalk, patterns: Patter
       if (typ === TW_FX.duration) bytes = v >= 1 && v <= 32 ? [0xdf + v] : null;
       // dialect 3 volume carries 3 envelope operand bytes the cell does not hold
       else if (typ === TW_FX.volume) bytes = walk.info.dialect === 3 ? null : [0xb0 | (v & 15)];
-      else if (typ === TW_FX.arpeggio) bytes = [0xa0 | (v & 15)];
+      else if (typ === TW_FX.arpeggio) bytes = [(walk.info.cmds?.get(0xb0)?.arpeggio ? 0xb0 : 0xa0) | (v & 15)];
       else if (typ === TW_FX.transpose) {
         // the player's transpose command from its handler table (chuckie egg 2: 0x89, future basketball-3: 0x88), else dialect 1 0x87
         const tr = walk.info.cmds ? [...walk.info.cmds].find(([, c]) => c.tr && c.len === 1)?.[0] : undefined;
