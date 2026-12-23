@@ -10,6 +10,7 @@ import { Upload, Music, X, Loader2, ListPlus } from 'lucide-react';
 import { useDJStore } from '@/stores/useDJStore';
 import { getDJEngine } from '@/engine/dj/DJEngine';
 import { estimateSongDuration } from '@/engine/dj/DJBeatDetector';
+import { cacheSourceFile } from '@/engine/dj/DJAudioCache';
 import { isUADECached } from '@/engine/dj/DJUADEPrerender';
 import { loadFileToDeck, parseDeckFile } from '@/engine/dj/DJTrackLoader';
 import { useDJPlaylistStore } from '@/stores/useDJPlaylistStore';
@@ -222,9 +223,11 @@ export const DJFileBrowser: React.FC<DJFileBrowserProps> = ({ onClose }) => {
 
                 {/* Add to playlist */}
                 <button
-                  onClick={() => {
+                  onClick={async () => {
                     const playlistId = useDJPlaylistStore.getState().activePlaylistId;
                     if (!playlistId) return;
+                    // The row holds only a name: without the file's bytes it can be neither analysed nor played later.
+                    if (file.rawBuffer) await cacheSourceFile(file.rawBuffer, file.name);
                     useDJPlaylistStore.getState().addTrack(playlistId, {
                       fileName: file.name,
                       trackName: file.song?.name || file.name,

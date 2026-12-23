@@ -148,6 +148,17 @@ export class DeckAudioPlayer {
     this._numberOfChannels = audioBuffer.numberOfChannels;
   }
 
+  /**
+   * The rest of a load that started while its song still rendered (growingDeckAudio.ts): the buffer is whole now, a
+   * playing source goes on. Null when the player holds other audio.
+   */
+  completeBuffer(audioBuffer: AudioBuffer, originalBytes: ArrayBuffer, peaks: Float32Array): AudioFileInfo | null {
+    if (this.getAudioBuffer() !== audioBuffer) return null;
+    this._originalFileBytes = originalBytes;
+    this._waveformPeaks = peaks;
+    return { duration: this._duration, sampleRate: this._sampleRate, numberOfChannels: this._numberOfChannels, waveformPeaks: peaks };
+  }
+
   /** A new load supersedes any in flight: release the previous track and keep the new file's bytes. */
   private beginLoad(originalBytes: ArrayBuffer | null): number {
     const version = ++this._loadVersion;

@@ -51,6 +51,11 @@ export const DJDeck: React.FC<DJDeckProps> = ({ deckId }) => {
   const dragCountRef = useRef(0);
   const deckViewMode = useDJStore((s) => s.deckViewMode);
   const hasFileLoaded = useDJStore((s) => !!s.decks[deckId].fileName);
+  // A song that still renders but already has audio on the deck can be played: no overlay over it.
+  const playsWhileRendering = useDJStore((s) => {
+    const { analysisState, waveformPeaks } = s.decks[deckId];
+    return (analysisState === 'rendering' || analysisState === 'analyzing') && !!waveformPeaks?.length;
+  });
   const hasPatternData = useDJStore((s) => s.decks[deckId].totalPositions > 0);
   const hasAudioWaveform = useDJStore((s) => {
     const peaks = s.decks[deckId].waveformPeaks;
@@ -433,7 +438,7 @@ export const DJDeck: React.FC<DJDeckProps> = ({ deckId }) => {
       )}
 
       {/* Loading overlay */}
-      {isLoadingDrop && (
+      {isLoadingDrop && !playsWhileRendering && (
         <div className="absolute inset-0 z-10 bg-dark-bg/70 rounded-lg flex items-center justify-center pointer-events-none">
           <div className={`text-sm font-mono ${deckColor} animate-pulse`}>Loading...</div>
         </div>

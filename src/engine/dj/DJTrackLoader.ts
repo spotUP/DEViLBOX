@@ -8,10 +8,12 @@
 import type { PlaylistTrack } from '@/stores/useDJPlaylistStore';
 import type { DeckId } from './DeckEngine';
 import { useDJStore } from '@/stores/useDJStore';
+import { notify } from '@/stores/useNotificationStore';
 import { getDJEngine } from './DJEngine';
 import type { DJEngine } from './DJEngine';
-import type { AudioFileInfo } from './DeckAudioPlayer';
+import { DeckLoadSuperseded, type AudioFileInfo } from './DeckAudioPlayer';
 import { getDJPipeline, analysisFromCachedAudio } from './DJPipeline';
+import { untilDeckCanPlay } from './growingDeckAudio';
 import type { PipelineResult } from './DJPipeline';
 import { openDeckTrack } from '@/lib/song/openSong';
 import { companionList } from '@/lib/song/acquireSource';
@@ -470,7 +472,7 @@ export async function loadPlaylistTrackToDeck(
   load.catch((err) => { if (!abort.signal.aborted) return; console.log(`[DJTrackLoader] Cancelled load of ${track.fileName} ended:`, err instanceof Error ? err.message : err); });
 
   try {
-    const result = await Promise.race([load, timeoutPromise]);
+    const result = await Promise.race([untilDeckCanPlay(deckId, track.fileName, load), timeoutPromise]);
 
     await recordLoad(track, result ? { ok: true } : { ok: false, reason: 'load failed' });
     return result;
@@ -503,6 +505,10 @@ async function loadPlaylistTrackToDeckInternal(
     loadAudioToDeck: (...args: Parameters<ReturnType<typeof getDJEngine>['loadAudioToDeck']>) => {
       if (signal.aborted) throw new TrackLoadCancelled(track.fileName);
       return getDJEngine().loadAudioToDeck(...args);
+    },
+    completeDeckAudio: (...args: Parameters<ReturnType<typeof getDJEngine>['completeDeckAudio']>) => {
+      if (signal.aborted) throw new TrackLoadCancelled(track.fileName);
+      return getDJEngine().completeDeckAudio(...args);
     },
   };
   // Try cached audio first (from pre-caching) — works offline
@@ -726,21 +732,40 @@ function applyLoadedAnalysis(deckId: DeckId, analysis: PipelineResult['analysis'
  * the audio detector's reading ('suggestive vibes' 184.57 against the walk's
  * 93.75), and a load that wrote it after the analysis left the deck with two
  * tempos (DECK-BPM-TWO-VALUES).
+ *
+ * A song that started while it rendered (`result.onDeck`) is on the deck already and plays on.
+ * A failure is said here, once for every caller; the render's own failures the pipeline says.
  */
 export async function loadRenderToDeck(
-  engine: Pick<DJEngine, 'loadAudioToDeck'>,
+  engine: Pick<DJEngine, 'loadAudioToDeck' | 'completeDeckAudio'>,
   deckId: DeckId,
-  result: Pick<PipelineResult, 'wavData' | 'analysis'>,
+  result: Pick<PipelineResult, 'wavData' | 'analysis'> & Partial<Pick<PipelineResult, 'onDeck' | 'waveformPeaks'>>,
   meta: {
     fileName: string; trackName?: string; song?: TrackerSong; interimBpm?: number;
     /** The module's own bytes: a load that has no parsed song yet gets one from them (deckSongFor). */
     source?: ArrayBuffer;
   },
 ): Promise<AudioFileInfo> {
-  const song = meta.song ?? await deckSongFor(meta.fileName, meta.source, deckId);
-  const info = await engine.loadAudioToDeck(deckId, result.wavData, meta.fileName, meta.trackName, meta.interimBpm, song);
-  applyLoadedAnalysis(deckId, result.analysis);
-  return info;
+  try {
+    const { onDeck } = result;
+    if (onDeck?.deckId === deckId) {
+      const info = engine.completeDeckAudio(deckId, onDeck.buffer, result.wavData, {
+        fileName: meta.fileName, trackName: meta.trackName, peaks: result.waveformPeaks ?? new Float32Array(0),
+      });
+      if (info) { applyLoadedAnalysis(deckId, result.analysis); return info; }
+      if (useDJStore.getState().decks[deckId].fileName !== onDeck.fileName) throw new DeckLoadSuperseded(meta.fileName);
+    }
+    const song = meta.song ?? await deckSongFor(meta.fileName, meta.source, deckId);
+    const info = await engine.loadAudioToDeck(deckId, result.wavData, meta.fileName, meta.trackName, meta.interimBpm, song);
+    applyLoadedAnalysis(deckId, result.analysis);
+    return info;
+  } catch (err) {
+    if (!(err instanceof DeckLoadSuperseded)) {
+      useDJStore.getState().setDeckState(deckId, { analysisState: 'none' });
+      notify.error(`Could not load ${meta.trackName || meta.fileName}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    throw err;
+  }
 }
 
 /** A file the DJ file browser holds, as `loadFileToDeck` takes it. */

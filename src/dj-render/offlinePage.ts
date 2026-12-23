@@ -50,12 +50,53 @@ function macrotask(): Promise<void> {
 
 export interface OfflinePage {
   context: OfflineAudioContext;
-  /** Render to the end. `onStep` runs at every scheduler step, at audio time `seconds`. */
-  render(onStep: (seconds: number) => void): Promise<AudioBuffer>;
+  /** Render to the end. `onStep` runs at every scheduler step, at audio time `seconds`, with what the step before it played. */
+  render(onStep: (seconds: number, left: Float32Array<ArrayBuffer>, right: Float32Array<ArrayBuffer>) => void): Promise<AudioBuffer>;
 }
 
 /** The step the app's 10 ms scheduler and its row timers see, seconds. */
 const STEP_SECONDS = 0.05;
+
+/** An analyser keeps at least this many frames: more than one step (0.05 s, rounded up to a render quantum). */
+const TAP_FRAMES = 4096;
+
+/**
+ * An offline context hands its audio over only at the end. This hears the destination's input meanwhile: whatever
+ * connects to the destination also feeds two analysers, read between the steps. It changes no audio.
+ */
+function tapDestination(context: OfflineAudioContext): (frames: number) => [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>] {
+  const sum = context.createGain();
+  sum.channelCount = 2;
+  sum.channelCountMode = 'explicit';
+  const split = context.createChannelSplitter(2);
+  sum.connect(split);
+  const sides = [0, 1].map((side) => {
+    const analyser = context.createAnalyser();
+    analyser.fftSize = TAP_FRAMES;
+    split.connect(analyser, side);
+    return analyser;
+  });
+
+  const proto = AudioNode.prototype as unknown as Record<'connect' | 'disconnect', (this: AudioNode, ...args: unknown[]) => unknown>;
+  const { connect, disconnect } = proto;
+  proto.connect = function (this: AudioNode, ...args: unknown[]) {
+    if (args[0] === context.destination) connect.call(this, sum, ...args.slice(1, 2));
+    return connect.apply(this, args);
+  };
+  proto.disconnect = function (this: AudioNode, ...args: unknown[]) {
+    if (args[0] === context.destination) disconnect.call(this, sum, ...args.slice(1, 2));
+    return disconnect.apply(this, args);
+  };
+
+  const heard = new Float32Array(TAP_FRAMES);
+  return (frames) => {
+    const [left, right] = sides.map((analyser) => {
+      analyser.getFloatTimeDomainData(heard);
+      return heard.slice(TAP_FRAMES - frames);
+    });
+    return [left, right];
+  };
+}
 
 export function installOfflinePage(seconds: number, sampleRate: number): OfflinePage {
   // The tracker's settings are read here, never written.
@@ -71,6 +112,7 @@ export function installOfflinePage(seconds: number, sampleRate: number): Offline
   nativeSetInterval(() => { if (!audioClock) runDueTimers(); }, 4);
 
   const context = new OfflineAudioContext(2, Math.ceil(seconds * sampleRate), sampleRate);
+  const heardSince = tapDestination(context);
   const suspendAt = context.suspend.bind(context);
   const resume = context.resume.bind(context);
   const noop = () => Promise.resolve();
@@ -94,9 +136,13 @@ export function installOfflinePage(seconds: number, sampleRate: number): Offline
       // An error in a later step leaves the context suspended: it ends the render here.
       let fail: (reason: unknown) => void = () => undefined;
       const failed = new Promise<never>((_, reject) => { fail = reject; });
+      let heardTo = 0;
       const step = async (at: number): Promise<void> => {
+        const now = Math.round(context.currentTime * sampleRate);
+        const heard = heardSince(now - heardTo);
+        heardTo = now;
         runDueTimers();
-        onStep(context.currentTime);
+        onStep(context.currentTime, ...heard);
         await macrotask(); // messages to the worklets leave before the audio moves on
         if (at + STEP_SECONDS < seconds) suspendAt(at + STEP_SECONDS).then(() => step(at + STEP_SECONDS)).catch(fail);
         if (at > 0) void resume();

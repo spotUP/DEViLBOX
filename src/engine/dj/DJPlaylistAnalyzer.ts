@@ -10,8 +10,10 @@
 
 import { API_URL } from '@lib/apiBase';
 import { useDJPlaylistStore, type PlaylistTrack, type DJPlaylist } from '@/stores/useDJPlaylistStore';
-import { cacheSourceFile, getCachedAudioByFilename } from './DJAudioCache';
-import { getDJPipeline } from './DJPipeline';
+import { lookupServerAnalysis } from '@/lib/analysisCache';
+import { notify } from '@/stores/useNotificationStore';
+import { cacheSourceFile, getCachedAudioByFilename, hashFile, sidRenderOverrides } from './DJAudioCache';
+import { analysisFromServer, getDJPipeline, isServerAnalysisFull, sharesServerAnalysis, type PipelineResult } from './DJPipeline';
 import { summaryFromPipeline, moduleTempo, playlistMetaFromSummary, DJ_ANALYSIS_VERSION } from './autodj/trackAnalysis';
 import { songFromCachedSource } from './DJTrackLoader';
 import { getCachedSong } from './DJSongCache';
@@ -32,6 +34,28 @@ const inflightAnalyses = new Set<string>();
 async function songForAnalysis(track: PlaylistTrack, bytes: ArrayBuffer | null | undefined, name: string): Promise<TrackerSong | null> {
   if (isAudioFile(name) || track.fileName.startsWith('hvsc:') || name.toLowerCase().endsWith('.sid')) return null;
   return getCachedSong(track.fileName) ?? (await songFromCachedSource(track.fileName, bytes ?? undefined)) ?? null;
+}
+
+/**
+ * The server's finished analysis of this file, so that nothing has to be rendered. Only when its length is the
+ * module's own: that proves it covers the whole song, and the tempo is then the module's, as after a render.
+ */
+async function analysisWithoutRender(track: PlaylistTrack, bytes: ArrayBuffer, name: string): Promise<Pick<PipelineResult, 'duration' | 'analysis' | 'analysisError'> | null> {
+  if (!sharesServerAnalysis(sidRenderOverrides(bytes))) return null;
+  const song = await songForAnalysis(track, bytes, name);
+  if (!song) return null;
+  const served = await lookupServerAnalysis(await hashFile(bytes));
+  if (!isServerAnalysisFull(served) || !moduleTempo(song, served.duration)) return null;
+  return { duration: served.duration, analysis: analysisFromServer(served) };
+}
+
+/** The pause each site gets between two downloads; the work on the previous song counts towards it. */
+const DOWNLOAD_PAUSE_MS = { modland: 4000, hvsc: 500 };
+const lastDownloadEnd = { modland: -Infinity, hvsc: -Infinity };
+
+async function politePause(site: keyof typeof DOWNLOAD_PAUSE_MS, signal?: AbortSignal): Promise<void> {
+  const left = lastDownloadEnd[site] + DOWNLOAD_PAUSE_MS[site] - Date.now();
+  if (left > 0) await abortableDelay(left, signal);
 }
 
 /** Whether analyzePlaylist is currently running for the given playlist id. */
@@ -365,9 +389,10 @@ export async function analyzePlaylist(
 
           if (sourceBuffer && sourceBuffer.byteLength > 0) {
             // Have raw source — render + analyze through the pipeline
-            const pipelineResult = await getDJPipeline().loadOrEnqueue(sourceBuffer, filename, undefined, 'low');
+            const pipelineResult = (audioBuffer?.byteLength ? null : await analysisWithoutRender(track, sourceBuffer, filename))
+              ?? await getDJPipeline().loadOrEnqueue(sourceBuffer, filename, undefined, 'low');
             if (!pipelineResult.analysis) {
-              throw new Error('Local pipeline returned no analysis');
+              throw new Error(pipelineResult.analysisError ?? 'Local pipeline returned no analysis');
             }
             const song = await songForAnalysis(track, sourceBuffer, filename);
             const summary = summaryFromPipeline(pipelineResult, track.id, song);
@@ -385,7 +410,7 @@ export async function analyzePlaylist(
             // Have rendered audio but no source — can still analyze the WAV
             const pipelineResult = await getDJPipeline().loadOrEnqueue(audioBuffer, filename, undefined, 'low');
             if (!pipelineResult.analysis) {
-              throw new Error('Local pipeline returned no analysis');
+              throw new Error(pipelineResult.analysisError ?? 'Local pipeline returned no analysis');
             }
             const song = await songForAnalysis(track, null, filename);
             const summary = summaryFromPipeline(pipelineResult, track.id, song);
@@ -439,16 +464,18 @@ export async function analyzePlaylist(
           ? cached.sourceData
           : null;
 
-        if (!cachedBuffer) {
-          await abortableDelay(isHVSC ? 500 : 4000, opts?.signal);
-        }
+        const site = isHVSC ? 'hvsc' : 'modland';
+        const downloadEnded = (): void => { lastDownloadEnd[site] = Date.now(); };
+        if (!cachedBuffer) await politePause(site, opts?.signal);
 
         let buffer: ArrayBuffer;
+        // Rendered audio at hand is analysed as it is; without any, the server's analysis can save the render.
+        const servedAnalysis = async () => (cached?.audioData?.byteLength ? null : analysisWithoutRender(track, buffer, filename));
         if (cachedBuffer) {
           buffer = cachedBuffer;
         } else if (isHVSC) {
           const { downloadHVSCFile } = await import('@/lib/hvscApi');
-          buffer = await downloadHVSCFile(remotePath);
+          buffer = await downloadHVSCFile(remotePath).finally(downloadEnded);
         } else {
           // Download with retry on rate limit (429) and auto-fix on 404
           const { downloadModlandFile, searchModland } = await import('@/lib/modlandApi');
@@ -457,7 +484,7 @@ export async function analyzePlaylist(
           while (true) {
             if (opts?.signal?.aborted) throw new Error('Aborted');
             try {
-              buffer = await downloadModlandFile(currentPath);
+              buffer = await downloadModlandFile(currentPath).finally(downloadEnded);
               break;
             } catch (dlErr) {
               const msg = dlErr instanceof Error ? dlErr.message : String(dlErr);
@@ -547,7 +574,7 @@ export async function analyzePlaylist(
         if (!isHVSC) {
           try {
             const { acquireModlandCompanions, companionList } = await import('@/lib/song/acquireSource');
-            const uadeCompanions = companionList(await acquireModlandCompanions(remotePath, buffer));
+            const uadeCompanions = companionList(await acquireModlandCompanions(remotePath, buffer).finally(downloadEnded));
             if (uadeCompanions) {
               companions = [...(companions ?? []), ...uadeCompanions];
               for (const c of uadeCompanions) {
@@ -557,10 +584,13 @@ export async function analyzePlaylist(
           } catch { /* non-fatal */ }
         }
 
+        let rendered = true;
         if (needsLocalPipeline) {
-          const pipelineResult = await getDJPipeline().loadOrEnqueue(buffer, filename, undefined, 'low', companions);
+          const served = await servedAnalysis();
+          rendered = !served;
+          const pipelineResult = served ?? await getDJPipeline().loadOrEnqueue(buffer, filename, undefined, 'low', companions);
           if (!pipelineResult.analysis) {
-            throw new Error('Local pipeline returned no analysis');
+            throw new Error(pipelineResult.analysisError ?? 'Local pipeline returned no analysis');
           }
           const song = await songForAnalysis(track, buffer, filename);
           const summary = summaryFromPipeline(pipelineResult, track.id, song);
@@ -653,7 +683,7 @@ export async function analyzePlaylist(
           if (curr) {
             queueMetaUpdate(curr.index, { ...meta, analysisSkipped: false });
             // The render that produced this analysis is a successful load.
-            useDJPlaylistStore.getState().recordTrackLoad(curr.track.fileName, { ok: true });
+            if (rendered) useDJPlaylistStore.getState().recordTrackLoad(curr.track.fileName, { ok: true });
           }
         }
 
@@ -663,7 +693,7 @@ export async function analyzePlaylist(
         try {
           await cacheSourceFile(buffer, filename);
           if (!needsLocalPipeline && !isAudioFile(filename) && !isHVSC) {
-            const piggybackResult = await getDJPipeline().loadOrEnqueue(buffer, filename, undefined, 'low', companions);
+            const piggybackResult = await servedAnalysis() ?? await getDJPipeline().loadOrEnqueue(buffer, filename, undefined, 'low', companions);
             // Capture loudness from the local render for Modland tracks —
             // the server's /render/analyze response only returns bpm / key /
             // energy / duration, so without this the track has no rmsDb for
@@ -744,6 +774,11 @@ export async function analyzePlaylist(
         console.log(`  ${f.trackName}: ${f.reason}`);
       }
       console.groupEnd();
+      // Only a run someone watches: the background pass reports no progress and stays quiet.
+      if (onProgress) {
+        const shown = failures.slice(0, 3).map((f) => `${f.trackName}: ${f.reason}`).join('; ');
+        notify.warning(`${failed} of ${total} tracks could not be analyzed. ${shown}${failures.length > 3 ? '; ...' : ''}`, 15_000);
+      }
     }
     return { analyzed, failed, total, failures };
   } finally {

@@ -23,6 +23,7 @@ import { useAudioStore } from '@/stores/useAudioStore';
 import { fetchHippoPlaylist } from '@/lib/dj/hippoPlaylistApi';
 import { dropServerHippoPlaylists } from '@/lib/persistence/migrations/hippoPlaylistsServerOnly';
 import { applyLoadOutcome } from '@/lib/dj/playlistTrackSource';
+import { isDevilboxSong } from '@/engine/dj/DJSongRender';
 
 /** Confirm a playlist edit on screen: every playlist UI routes its edits through these actions. */
 function toast(kind: 'success' | 'error', message: string): void {
@@ -864,7 +865,7 @@ export const useDJPlaylistStore = create<DJPlaylistState>()(
     })),
     {
       name: 'devilbox-dj-playlists',
-      version: 4,
+      version: 5,
       // !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
       // !! NEVER SET state.playlists = [] IN A MIGRATION.                !!
       // !! On 2026-04-13, a destructive migration wiped 3 user playlists !!
@@ -877,6 +878,7 @@ export const useDJPlaylistStore = create<DJPlaylistState>()(
         // Preserve existing playlists during migration; only init if missing
         if (!state.playlists) state.playlists = [];
         if (!state.activePlaylistId) state.activePlaylistId = null;
+        if (version < 5) retryDevilboxSongs(state.playlists as DJPlaylist[]);
         markKeyConfidenceStale(state.playlists as DJPlaylist[]);
         return state;
       },
@@ -932,6 +934,18 @@ export function markKeyConfidenceStale(playlists: DJPlaylist[]): void {
   for (const pl of playlists) {
     for (const t of pl.tracks ?? []) {
       if (t.musicalKey && !t.djSummary && !t.analysisSkipped) t.keyConfidenceStale = true;
+    }
+  }
+}
+
+/**
+ * v5: no .dbx could be rendered for a deck before 2026-12-23, so every analysis of one failed and marked its row
+ * skipped for good. The mark is cleared once; the next analysis decides. Mutates in place.
+ */
+function retryDevilboxSongs(playlists: DJPlaylist[]): void {
+  for (const pl of playlists) {
+    for (const t of pl.tracks ?? []) {
+      if (t.analysisSkipped && isDevilboxSong(t.fileName)) t.analysisSkipped = false;
     }
   }
 }

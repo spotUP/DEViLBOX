@@ -25,7 +25,7 @@ import { useDJStore, type DeckState } from '@/stores/useDJStore';
 import { notify } from '@/stores/useNotificationStore';
 import type { DeckId } from './DeckEngine';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
-import { getDJEngineIfActive } from './DJEngine';
+import { getDJEngineIfActive, type DJEngine } from './DJEngine';
 import { autoMatchOnLoad, pitchedBpm } from './DJAutoSync';
 import type { ExtendedAnalysis } from './autodj/types';
 import { buildDJTrackAnalysis, DJ_AUDIO_ANALYSIS_VERSION, playlistMetaFromSummary, summarizeTrack } from './autodj/trackAnalysis';
@@ -34,6 +34,8 @@ import { EXTENDED_ANALYSIS_VERSION } from './autodj/activityTimelines';
 import { DemucsEngine } from '@engine/demucs/DemucsEngine';
 import { attachChannelScopes, type ChannelScopeTrack } from './channelScopeTrack';
 import { isDevilboxSong, renderDeckSong, renderTimeoutMs } from './DJSongRender';
+import { GrowingDeckAudio, deckCanPlay, holdAtRenderEdge, sourceHearsLaterWrites } from './growingDeckAudio';
+import { DeckLoadSuperseded } from './DeckAudioPlayer';
 import { songRowTimeline } from './songRowTimeline';
 import type { StemResult } from '@engine/demucs/types';
 
@@ -69,10 +71,24 @@ interface RenderOutput {
   channelScopes?: ChannelScopeTrack;
   /** A SID render's player call rate (sidPlayerClock.ts). */
   playerCallHz?: number;
+  onDeck?: DeckHoldsRender;
 }
+
+/** A render whose song started on a deck before it ended: that deck holds all of it in `buffer`. */
+export interface DeckHoldsRender {
+  deckId: DeckId;
+  buffer: AudioBuffer;
+  /** The deck's fileName at the start: another one means the deck moved on. */
+  fileName: string | null;
+}
+
+/** The rate a DEViLBOX song is rendered at. */
+const SONG_RENDER_RATE = 48000;
 
 /** A scope re-render must be this close in length to the cached WAV for its track to line up with it. */
 const SCOPE_RERENDER_DURATION_TOLERANCE_SEC = 0.5;
+
+const deckFileNameOf = (deckId: DeckId): string | null => useDJStore.getState().decks[deckId].fileName;
 
 /** A background render (scope re-render, playlist analysis, precache) was cut short so a load could start; it is re-queued, not failed. */
 class BackgroundRenderPreempted extends Error {
@@ -86,6 +102,12 @@ export interface PipelineTask {
   fileBuffer: ArrayBuffer;
   filename: string;
   deckId?: DeckId;         // If associated with a specific deck
+  /** The deck's fileName when the load was asked for: another one later means the deck moved on. */
+  deckFileName?: string | null;
+  /** Other decks that wait for this render, with their fileName when they asked. */
+  alsoFor?: Map<DeckId, string | null | undefined>;
+  /** Background work asked for this render before a deck did. */
+  alsoForBackground?: boolean;
   priority: TaskPriority;
   subsong?: number;
   /** If true, skip render and go straight to analysis (audio already cached) */
@@ -140,6 +162,7 @@ interface QueueEntry {
 }
 
 export interface PipelineResult {
+  onDeck?: DeckHoldsRender;
   wavData: ArrayBuffer;
   duration: number;
   sampleRate: number;
@@ -147,6 +170,8 @@ export interface PipelineResult {
   stems?: StemResult;
   /** scopesOnly tasks: the scope track rendered (and stored on the cache entry); wavData is empty then. */
   channelScopes?: ChannelScopeTrack;
+  /** Why `analysis` is null: the audio is usable, the analysis failed. */
+  analysisError?: string;
   analysis: {
     bpm: number;
     bpmConfidence: number;
@@ -437,7 +462,7 @@ export class DJPipeline {
   }>();
 
   // In-flight render dedup: hash → promise (prevents re-rendering the same file concurrently)
-  private inflight = new Map<string, Promise<PipelineResult>>();
+  private inflight = new Map<string, { task: PipelineTask; promise: Promise<PipelineResult> }>();
 
   constructor() {
     this.initWorkers();
@@ -645,8 +670,11 @@ export class DJPipeline {
     companions?: Array<{ filename: string; buffer: ArrayBuffer }>,
     maxRenderSeconds?: number,
   ): Promise<PipelineResult> {
-    const id = `${filename}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    return this.enqueue({ id, fileBuffer, filename, deckId, priority, companions, maxRenderSeconds });
+    return this.enqueue({ id: this.renderTaskId(filename), fileBuffer, filename, deckId, deckFileName: deckId && deckFileNameOf(deckId), priority, companions, maxRenderSeconds });
+  }
+
+  private renderTaskId(filename: string): string {
+    return `${filename}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   }
 
   /**
@@ -729,6 +757,13 @@ export class DJPipeline {
     companions?: Array<{ filename: string; buffer: ArrayBuffer }>,
     maxRenderSeconds?: number,
   ): Promise<PipelineResult> {
+    // Read before the first await: a later load may name the deck meanwhile.
+    const deckFileName = deckId && deckFileNameOf(deckId);
+    // A .dbx renders for minutes: its result must not land on a deck that moved on.
+    const stillWanted = (result: PipelineResult): PipelineResult => {
+      if (deckId && isDevilboxSong(filename) && deckFileNameOf(deckId) !== deckFileName) throw new DeckLoadSuperseded(filename);
+      return result;
+    };
     // Check cache. A preview render (capped) serves only a preview request;
     // a deck load gets the whole song, rendered now if the cache has a preview.
     const preview = maxRenderSeconds !== undefined;
@@ -806,7 +841,10 @@ export class DJPipeline {
     const existing = this.inflight.get(hash) ?? (preview ? this.inflight.get(`${hash}:preview`) : undefined);
     if (existing) {
       console.log(`[DJPipeline] In-flight dedup hit for ${filename} — waiting for existing render`);
-      const result = await existing;
+      if (deckId && isDevilboxSong(filename)) this.joinSongRender(existing.task, deckId, deckFileName);
+      // Background work on a deck's render still wants it when the deck moves on (dropSongRenderIfDeckMovedOn).
+      else if (!deckId && existing.task.deckId) existing.task.alsoForBackground = true;
+      const result = stillWanted(await existing.promise);
       /* executeTask only applies deck state to the *first* requester's deckId;
        * a second deck riding on the same render would otherwise never receive
        * beatGrid / analysisState = 'ready' and show a blank waveform. */
@@ -815,15 +853,16 @@ export class DJPipeline {
     }
 
     // Full render + analysis needed
-    const promise = this.renderAndAnalyze(fileBuffer, filename, deckId, priority, companions, maxRenderSeconds);
+    const task: PipelineTask = { id: this.renderTaskId(filename), fileBuffer, filename, deckId, deckFileName, priority, companions, maxRenderSeconds };
+    const promise = this.enqueue(task);
     const inflightKey = preview ? `${hash}:preview` : hash;
-    this.inflight.set(inflightKey, promise);
+    this.inflight.set(inflightKey, { task, promise });
     // Both outcomes clear the entry, and this side branch settles either way: a .finally() here
     // re-threw a failed render as a second, never-handled rejection (the unhandledrejection on a
     // timed-out 3SID render). The caller handles the failure on `promise` itself.
     const forget = (): void => { this.inflight.delete(inflightKey); };
     promise.then(forget, forget);
-    return promise;
+    return promise.then(stillWanted);
   }
 
   /**
@@ -844,6 +883,53 @@ export class DJPipeline {
     this.renderCallbacks.delete(this.currentTaskId);
     cb.reject(new BackgroundRenderPreempted());
     this.spawnRenderWorker();
+  }
+
+  /**
+   * A deck asks for a .dbx that already renders. Background work's render becomes the deck's: first in line, with the
+   * deck's progress, and heard while it renders. Another deck's render is only shared.
+   */
+  private joinSongRender(task: PipelineTask, deckId: DeckId, deckFileName: string | null | undefined): void {
+    if (task.deckId) {
+      if (task.deckId !== deckId) (task.alsoFor ??= new Map()).set(deckId, deckFileName);
+      return;
+    }
+    Object.assign(task, { deckId, deckFileName, priority: 'high', alsoForBackground: true } satisfies Partial<PipelineTask>);
+    if (this.currentTaskId === task.id) {
+      this.currentBackground = null;
+      this.currentDeckId = deckId;
+      this.startProgressTicker(deckId);
+      return;
+    }
+    const at = this.queue.findIndex((e) => e.task === task);
+    if (at > 0) this.queue.unshift(...this.queue.splice(at, 1));
+    this.preemptBackgroundRender(task);
+  }
+
+  /**
+   * The deck of a running .dbx render was given another track: the render goes to another deck that waits for it, or
+   * back to the background work that asked for it, or ends.
+   */
+  private dropSongRenderIfDeckMovedOn(task: PipelineTask): void {
+    const movedOn = (deckId: DeckId, fileName: string | null | undefined): boolean =>
+      deckFileNameOf(deckId) !== fileName || this.queue.some((e) => e.task.deckId === deckId);
+    const { deckId } = task;
+    if (!deckId || !movedOn(deckId, task.deckFileName)) return;
+    const next = [...task.alsoFor ?? []].find(([id, fileName]) => !movedOn(id, fileName));
+    if (next) {
+      task.alsoFor?.delete(next[0]);
+      Object.assign(task, { deckId: next[0], deckFileName: next[1] } satisfies Partial<PipelineTask>);
+      this.currentDeckId = next[0];
+      this.startProgressTicker(next[0]);
+    } else if (task.alsoForBackground) {
+      Object.assign(task, { deckId: undefined, priority: 'low', alsoForBackground: false } satisfies Partial<PipelineTask>);
+      this.currentBackground = 'low';
+      this.currentDeckId = null;
+      this.stopProgressTicker();
+      if (this.queue.length > 0) this.preemptBackgroundRender(this.queue[0].task);
+    } else {
+      this.renderCallbacks.get(task.id)?.reject(new DeckLoadSuperseded(task.filename));
+    }
   }
 
   /** Number of queued tasks (not counting current). */
@@ -1019,6 +1105,9 @@ export class DJPipeline {
         console.log(`[DJPipeline] Background render of ${task.filename} preempted by a load; re-queued`);
         this.queue.push(entry);
         this.updateStoreQueue();
+      } else if (err instanceof DeckLoadSuperseded) {
+        console.log(`[DJPipeline] Render of ${task.filename} stopped: the deck was given another track`);
+        reject(err);
       } else {
         console.error(`[DJPipeline] Task failed: ${task.filename}`, err);
         this.reportDeckTaskFailure(task, err);
@@ -1061,6 +1150,7 @@ export class DJPipeline {
     let duration: number;
     let wavData: ArrayBuffer;
     let waveformPeaks: Float32Array;
+    let onDeck: DeckHoldsRender | undefined;
 
     if (task.scopesOnly) return this.executeScopesOnly(task, task.scopesOnly.expectedDuration);
     // A SID's player call rate: from this render, or the one the cached render recorded.
@@ -1096,6 +1186,7 @@ export class DJPipeline {
       sampleRate = renderResult.sampleRate;
       duration = renderResult.duration;
       playerCallHz = renderResult.playerCallHz;
+      onDeck = renderResult.onDeck;
 
       // Encode to WAV
       this.emitTaskProgress(task.id, 48);
@@ -1138,6 +1229,7 @@ export class DJPipeline {
     this.updateDeckAnalysisState(task.id, 'analyzing', task.deckId);
 
     let analysis: PipelineResult['analysis'] = null;
+    let analysisError: string | undefined;
     try {
       const taskHash = await hashFile(task.fileBuffer);
       const shared = sharesServerAnalysis(task.sid);
@@ -1192,6 +1284,7 @@ export class DJPipeline {
       }
     } catch (err) {
       console.warn(`[DJPipeline] Analysis failed for ${task.filename}:`, err);
+      analysisError = err instanceof Error ? err.message : String(err);
       // Analysis failure is non-fatal — the audio is still usable
     }
 
@@ -1266,7 +1359,7 @@ export class DJPipeline {
       `(BPM: ${analysis?.bpm?.toFixed(1) ?? '?'}, Key: ${analysis?.musicalKey ?? '?'})`,
     );
 
-    return { wavData, duration, sampleRate, waveformPeaks, stems, analysis };
+    return { wavData, duration, sampleRate, waveformPeaks, stems, analysis, analysisError, onDeck };
   }
 
   /**
@@ -1305,23 +1398,80 @@ export class DJPipeline {
       const abort = this.songRender = new AbortController();
       // Preemption and the task timeout reject through this map: the page ends with them.
       this.renderCallbacks.set(task.id, { resolve, reject: (err) => { abort.abort(err); reject(err); } });
+      const unwatch = useDJStore.subscribe(() => this.dropSongRenderIfDeckMovedOn(task));
+      this.dropSongRenderIfDeckMovedOn(task);
       void (async () => {
         const { parseModuleToSong } = await import('@/lib/import/parseModuleToSong');
         const song = await parseModuleToSong(new File([task.fileBuffer], task.filename));
         const seconds = Math.min(songRowTimeline(song).endMs / 1000, task.maxRenderSeconds ?? Infinity);
         if (!(seconds > 0)) throw new Error('The song is empty');
-        return renderDeckSong(task.fileBuffer, task.filename, seconds, {
+        const early = await this.startWhileRendering(task, song, seconds, abort.signal);
+        const rendered = renderDeckSong(task.fileBuffer, task.filename, seconds, {
+          sampleRate: SONG_RENDER_RATE,
           signal: abort.signal,
+          onChunk: early?.write,
           onProgress: (progress) => {
             this.updateDeckAnalysisState(task.id, 'rendering', this.currentDeckId);
             this.emitTaskProgress(task.id, progress * 50);
           },
         });
+        rendered.catch(() => early?.fail());
+        const whole = await rendered;
+        return { ...whole, onDeck: await early?.finish(whole.left, whole.right) };
       })().then(resolve, reject).finally(() => {
+        unwatch();
         this.renderCallbacks.delete(task.id);
         if (this.songRender === abort) this.songRender = null;
       });
     });
+  }
+
+  /**
+   * Puts a deck's song on the deck while it renders: `write` takes the audio as it comes, the deck gets it once
+   * there is enough to play. A deck may join later (joinSongRender). Null when a deck must wait for the whole render.
+   */
+  private async startWhileRendering(task: PipelineTask, song: TrackerSong, seconds: number, signal: AbortSignal) {
+    if (task.maxRenderSeconds !== undefined || !getDJEngineIfActive() || !(await sourceHearsLaterWrites())) return null;
+    const audio = new GrowingDeckAudio(seconds, SONG_RENDER_RATE);
+    let start: Promise<DeckHoldsRender | undefined> | null = null;
+
+    const startOnDeck = async (engine: DJEngine, deckId: DeckId, fileName: string): Promise<DeckHoldsRender | undefined> => {
+      const { trackName, detectedBPM } = useDJStore.getState().decks[deckId];
+      try {
+        await engine.loadDecodedAudioToDeck(deckId, audio.buffer, {
+          fileName, trackName: trackName || undefined, bpm: detectedBPM, peaks: audio.peaks.slice(), fileBytes: null,
+        }, song);
+      } catch (err) {
+        // The whole render still loads the usual way.
+        console.warn(`[DJPipeline] ${task.filename} could not start while it renders:`, err);
+        return undefined;
+      }
+      holdAtRenderEdge(engine.getDeck(deckId), audio, {
+        isPlaying: () => useDJStore.getState().decks[deckId].isPlaying,
+        stopped: () => useDJStore.getState().setDeckPlaying(deckId, false),
+      });
+      deckCanPlay(deckId, fileName);
+      return { deckId, buffer: audio.buffer, fileName };
+    };
+
+    return {
+      write: (at: number, left: Float32Array<ArrayBuffer>, right: Float32Array<ArrayBuffer>): void => {
+        audio.write(at, left, right);
+        const engine = getDJEngineIfActive();
+        const { deckId, deckFileName } = task;
+        if (signal.aborted || !engine || !deckId || !deckFileName || deckFileNameOf(deckId) !== deckFileName) return;
+        if (!start) {
+          if (audio.canStart) start = startOnDeck(engine, deckId, deckFileName);
+        } else if (engine.getDeck(deckId).audioPlayer.getAudioBuffer() === audio.buffer) {
+          useDJStore.getState().setDeckState(deckId, { waveformPeaks: audio.peaks.slice() });
+        }
+      },
+      finish: async (left: Float32Array<ArrayBuffer>, right: Float32Array<ArrayBuffer>): Promise<DeckHoldsRender | undefined> => {
+        audio.finish(left, right);
+        return (await start) ?? undefined;
+      },
+      fail: () => { audio.state = 'failed'; },
+    };
   }
 
   private doRender(task: PipelineTask): Promise<RenderOutput> {

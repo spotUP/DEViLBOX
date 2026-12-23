@@ -366,6 +366,8 @@ export function autoMatchOnLoad(deckId: DeckId): void {
   const otherDeck = store.decks[otherDeckId];
 
   if (!otherDeck.isPlaying) return;
+  // The analysis of a song that started while it rendered lands mid-play: no tempo or position jump under the listener.
+  if (thisDeck.isPlaying) return;
   if (!otherDeck.beatGrid || !thisDeck.beatGrid) return;
 
   syncBPMToOther(deckId, otherDeckId);

@@ -77,6 +77,7 @@ import { smartSort, sortByBPM, sortByKey, sortByEnergy, sortByName } from '@/eng
 import { camelotDisplay, camelotColor } from '@/engine/dj/DJKeyUtils';
 import { analyzePlaylist, playlistNeedsAnalysis, playlistFailedAnalysisCount, trackHasRemoteSource, trackIsLocal, type AnalysisProgress } from '@/engine/dj/DJPlaylistAnalyzer';
 import { getDJPipeline } from '@/engine/dj/DJPipeline';
+import { untilDeckCanPlay } from '@/engine/dj/growingDeckAudio';
 import { isAudioFile } from '@/lib/audioFileUtils';
 import { isUADEFormat } from '@/lib/import/formats/UADEParser';
 import { loadUADEToDeck } from '@/engine/dj/DJUADEPrerender';
@@ -1863,7 +1864,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
   }, []);
 
   const loadSongToDeck = useCallback(
-    async (song: import('@/engine/TrackerReplayer').TrackerSong, fileName: string, deckId: 'A' | 'B' | 'C', rawBuffer?: ArrayBuffer) => {
+    async (song: import('@/engine/TrackerReplayer').TrackerSong, fileName: string, deckId: 'A' | 'B' | 'C', rawBuffer?: ArrayBuffer): Promise<boolean> => {
       const engine = getDJEngine();
       const bpmResult = detectBPM(song);
 
@@ -1878,13 +1879,15 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
         });
 
         try {
-          const result = await getDJPipeline().loadOrEnqueue(rawBuffer, fileName, deckId, 'high');
-          await loadRenderToDeck(engine, deckId, result, { fileName, trackName: song.name || fileName, song, interimBpm: bpmResult.bpm });
+          await untilDeckCanPlay(deckId, fileName, getDJPipeline().loadOrEnqueue(rawBuffer, fileName, deckId, 'high')
+            .then((result) => loadRenderToDeck(engine, deckId, result, { fileName, trackName: song.name || fileName, song, interimBpm: bpmResult.bpm })));
           useDJStore.getState().setDeckViewMode('visualizer');
+          return true;
         } catch (err) {
           console.error(`[DJPlaylistModal] Pipeline failed for ${fileName}:`, err);
         }
       }
+      return false; // Mix Now must not blend to a deck without the song
     },
     [],
   );
@@ -1914,7 +1917,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
           } else {
             const { song, bytes } = await openDeckTrack({ kind: 'modland', path: modlandPath }, deckId);
             cacheSong(track.fileName, song);
-            await loadSongToDeck(song, track.fileName, deckId, bytes);
+            return await loadSongToDeck(song, track.fileName, deckId, bytes);
           }
           return true;
         } catch (err) {
@@ -1978,7 +1981,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
             } else {
               const { song } = await openDeckTrack({ kind: 'bytes', name: filename, bytes: buffer }, deckId);
               cacheSong(track.fileName, song);
-              await loadSongToDeck(song, track.fileName, deckId, buffer);
+              return await loadSongToDeck(song, track.fileName, deckId, buffer);
             }
             return true;
           }
@@ -2017,7 +2020,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
             } else {
               const { song } = await openDeckTrack({ kind: 'bytes', name: plainFilename, bytes: buffer }, deckId);
               cacheSong('local:' + plainFilename, song);
-              await loadSongToDeck(song, 'local:' + plainFilename, deckId, buffer);
+              return await loadSongToDeck(song, 'local:' + plainFilename, deckId, buffer);
             }
             return true;
           }

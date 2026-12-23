@@ -257,6 +257,16 @@ export class DJEngine {
     return info;
   }
 
+  /**
+   * The end of a load whose song started while it rendered (growingDeckAudio.ts): the deck keeps its audio and plays
+   * on. Null when the deck holds other audio by now.
+   */
+  completeDeckAudio(id: DeckId, audioBuffer: AudioBuffer, wav: ArrayBuffer, meta: { fileName: string; trackName?: string; peaks: Float32Array }): AudioFileInfo | null {
+    const info = this.getDeck(id).completeAudio(audioBuffer, wav, meta.peaks);
+    if (info) useDJStore.getState().setDeckState(id, { fileName: meta.fileName, trackName: meta.trackName || meta.fileName, waveformPeaks: meta.peaks });
+    return info;
+  }
+
   /** The tail of every audio load to a deck: the recorder, the deck's store state, cached stems. */
   private afterAudioLoaded(
     id: DeckId, info: AudioFileInfo,

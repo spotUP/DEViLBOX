@@ -14,7 +14,10 @@ window.addEventListener('message', (event: MessageEvent<SongRenderRequest>) => {
   const page = installOfflinePage(seconds + LEAD_SECONDS, sampleRate);
   // Loaded after the page is offline: these modules read AudioContext and the timers as they load.
   import('./renderSong')
-    .then(({ renderSong }) => renderSong(page, new File([bytes], name), seconds, (progress) => reply({ type: 'progress', progress })))
+    .then(({ renderSong }) => renderSong(page, new File([bytes], name), seconds, {
+      onProgress: (progress) => reply({ type: 'progress', progress }),
+      onChunk: (at, left, right) => reply({ type: 'chunk', at, left, right }, [left.buffer, right.buffer]),
+    }))
     .then(({ left, right }) => reply({ type: 'done', left, right }, [left.buffer, right.buffer]))
     .catch((err: unknown) => reply({ type: 'error', error: err instanceof Error ? err.message : String(err) }));
 });

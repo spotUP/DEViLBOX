@@ -729,6 +729,13 @@ export class DeckEngine {
     return info;
   }
 
+  /** A song that started while it rendered is whole now (DeckAudioPlayer.completeBuffer). Null: the deck holds other audio. */
+  completeAudio(audioBuffer: AudioBuffer, wav: ArrayBuffer, peaks: Float32Array): AudioFileInfo | null {
+    const info = this.audioPlayer.completeBuffer(audioBuffer, wav, peaks);
+    if (info) this._loadedWav = wav;
+    return info;
+  }
+
   /**
    * The per-channel scope signal of the loaded audio (channelScopeTrack.ts):
    * set with every audio load, none for audio without one.

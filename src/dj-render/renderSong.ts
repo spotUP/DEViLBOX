@@ -27,7 +27,8 @@ enableMapSet();
 const Playback = (): null => { usePatternPlayback(); return null; };
 
 export async function renderSong(
-  page: OfflinePage, file: File, seconds: number, onProgress: (progress: number) => void,
+  page: OfflinePage, file: File, seconds: number,
+  { onProgress, onChunk }: { onProgress: (progress: number) => void; onChunk: (at: number, left: Float32Array<ArrayBuffer>, right: Float32Array<ArrayBuffer>) => void },
 ): Promise<{ left: Float32Array<ArrayBuffer>; right: Float32Array<ArrayBuffer> }> {
   const engine = getToneEngine();
   await engine.init();
@@ -69,17 +70,34 @@ export async function renderSong(
   const first = replayer.getStateAtTime(tone.now() + 0.1, true) as { time?: number } | null;
   const start = first?.time ?? tone.now() + 0.02;
 
-  const total = page.context.length / page.context.sampleRate;
+  const rate = page.context.sampleRate;
+  const from = Math.round(start * rate);
+  const to = from + Math.round(seconds * rate);
+  const total = page.context.length / rate;
   let reported = 0;
-  const buffer = await page.render((t) => {
+  // About a second of the song per message, from its first row on.
+  let left = new Float32Array(rate + rate / 10);
+  let right = new Float32Array(left.length);
+  let sent = 0;
+  let held = 0;
+  let heard = 0;
+  const buffer = await page.render((t, l, r) => {
+    const skip = Math.min(l.length, Math.max(0, from - heard));
+    heard += l.length;
+    left.set(l.subarray(skip), held);
+    right.set(r.subarray(skip), held);
+    held += l.length - skip;
+    if (held >= rate) {
+      onChunk(sent, left.slice(0, held), right.slice(0, held));
+      sent += held;
+      held = 0;
+    }
     tone.emit('tick');
     if (refusal) throw new Error(refusal);
     if (t - reported >= total / 50) { reported = t; onProgress(t / total); }
   });
-  const from = Math.round(start * buffer.sampleRate);
-  const to = from + Math.round(seconds * buffer.sampleRate);
-  const left = buffer.getChannelData(0).slice(from, to);
-  const right = buffer.getChannelData(1).slice(from, to);
+  left = buffer.getChannelData(0).slice(from, to);
+  right = buffer.getChannelData(1).slice(from, to);
   if (!left.some(Boolean) && !right.some(Boolean)) throw new Error('The song rendered silent');
   return { left, right };
 }
