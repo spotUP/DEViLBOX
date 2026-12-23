@@ -50,7 +50,7 @@ They were tallied for this table, not run again on today's code.
 | iff-smus, sonix | 731, 203 | done, 1 .smus song refused, see "rom13" | SonixMusicDriver disk for the Amiga 500, a larger one for the Amiga 1200 |
 | suntronic | 193 / 410 | template exists | SUN-Tronic disk; same caveat |
 | dave-lowe, sound-images, special-fx, quartet-psg, aprosys | 45, 33, 31, 4, 28 | template exists | same caveat |
-| ad-lib | 3,488 / 3,517 | open for about 1,430 | .rad, .a2m, .hsc, .lds, .d00, .cmf, .laa, .edl and .rol have a route. Next by count: amd 143, sci 104, sa2 75. raw 316 are register recordings: excluded. imf (201 songs) has a route since rom15, by owner decision |
+| ad-lib | 3,488 / 3,517 | small formats open | .rad, .a2m, .hsc, .lds, .d00, .cmf, .laa, .edl, .rol, .amd, .sa2, .sci, .ksm, .xad, .s3m and .imf have a route (rom10, rom11, rom15). raw 316 are register recordings: excluded. adl, pis, mtr, plx, m, agd, sdb, fmk, sqx and dtm (151 songs) are written but not compiled, see section agent rom18 |
 | richard-joseph, tsm, dave-lowe-new, scott-johnston | 76, 63, 41, 32 | templates built (rom5), see "rom12" for tsm and scott-johnston | Text from before rom5: no template was built yet. A 68k player exists for each in third-party/uade*/players (RichardJoseph, TSMPlayer, DaveLoweNew, ScottJohnston); build with third-party/amiga-adf/build_adf.py. The DaveLowe template takes `dl` songs only, not `.dln`. richard-joseph (.sng + .ins) and scott-johnston (.sjs + .smp) need the companion slot. scott-johnston .sid export refuses all 62 |
 | quartet-st | 538 / 863 | closed | quartetPrg.ts; `test-data/atari-st-quartet-prg-check.json`: 557 songs, all pass |
 | special-fx-st | 36 / 37 | done for the YM part, see "rom12" | all 36 .doda files export; sampled drums are not in the rips |
@@ -446,3 +446,71 @@ The extra code pushed `a2mplay.exe` and `adlplay3.exe` into their 4 KB stack, so
 The corpus has no real `.wlf` file, so 700 Hz was checked with a renamed copy.
 
 Tests: `dosRadExport.test.ts` 16 of 16 (IMF through the real `exportDosCom`, file unchanged), `exportDialogNativeOption.test.tsx` 12 of 12 (an IMF song opened by the app's loader shows "MS-DOS AdLib Program (.exe)" in the real dialog). `radplay.com` and `a2mplay.exe` have new code too: two .a2m songs and rip8.rad give the same OPL writes as the old programs for 60 s and more. No automatic test guards the timer; `dosbox-check.py` is the check. No real hardware.
+
+## Agent rom18, 2026-12-23: 151 more AdLib songs as MS-DOS programs (written, not compiled)
+
+A sixth compile of `a2mplay.cpp` (`-DMORE`, output `adlplay5.exe`) takes ten more formats: adl 43, pis 28, mtr 19, plx 15, m 12, agd 9, sdb 9, fmk 7, sqx 6, dtm 3. The song file goes on the disk unchanged and AdPlug's own player plays it. A Westwood `.adl` file holds several tunes, so one byte after the song names the tune that is open in the app. Coktel Vision `.adl` files are another format and are refused by name (none in the corpus).
+
+No measurement exists yet: the compile job waited in the build queue. The steps to finish are in the ledger row ROM18-DOS-PLAYER5.
+
+## rom17 (2026-12-23, uncommitted)
+
+Tools: `tools/nsfe-rom-check.ts` (NSFe against cartridge per tick, whole track, `--only`, `--failed`) and `src/lib/export/__tests__/nesExpansionLockstep.test.ts` (cartridge expansion channels against the Furnace dispatch register stream; the reference is for checking only). `NES_LOCKSTEP_FULL=<json>` writes whole-song traces, `NES_LOCKSTEP_ONLY=<part of the name>` picks songs. `nesMesenHarness.ts` now turns off Mesen2's silence detection, which restarted Future_Re-ference at tick 10,213. `tools/nes-famistudio-check.ts` falls back to the headless Furnace build when Furnace.app is absent (that path was not run).
+
+Causes found, fixed in `famistudioSong.ts`:
+
+- N163: with `lenCompensate=true` Furnace scales the frequency by wave length / 32 (`n163.cpp:271`). The engine has one note table for every length, so a 16-sample wave played an octave high. The note is now moved by 12 x log2(length / 32); a length that is not a power of two goes to the nearest semitone and is listed as a loss.
+- VRC7: `opll.cpp toFreq` starts a block at F-number 343 and cuts off; the stock engine table rounds. All nine value pairs noted from the trace (2912/2928, 6176/6208, 5200/5216, 3888/3904, 4368/4384, 5824/5856, 8736/8768, 10400/10432, 12352/12416) follow from this. The table is rewritten in the ROM, for the song's tuning too.
+- VRC6 saw volume (0-63, engine 0-15) was not in the loss list; it is now.
+
+Measured on the old source, not traced: MMC5 one_sided_love (+1 period on whole notes from frame 7741, 460 and 2,300 frames), VRC6 smashtv (pulse period +-1 in 4,124 frames, volume +-1 in 752, saw volume 7,579), VRC6 PAL oby1_ingame (channel 1 one to two frames late from about frame 2305, channel 0 silent from frame 9624 while Furnace holds volume 4, saw about 15 cents off), N163 volume slide passage at frames 16803-16823. The VRC7 differences near 300 cents are the arp steps above B-8 that the loss list names.
+
+## rom19 (2026-12-23, uncommitted)
+
+- N163 (`famistudioSong.ts`): E5xx fine pitch and 04xy vibrato now play; a note with 03xx keeps the vibrato phase, as in Furnace. Lockstep test over 64 s: 0 wrong frames on all 8 channels. Whole song: channel 6 wrong in 752 of 7,790 frames, first at 4103 (02xx / 03xx are not converted on N163). The lockstep harness now captures one second more of reference than it compares; it ended 3 frames early.
+- Period +-1 on VRC6 and MMC5: Furnace builds a rounded lowest-octave table and shifts it (`pitchTable.cpp` init/get); `noteTablePeriod` rounds the exact period. Computed for whole notes at A-440, register values: 1077 against 1076, 1141 against 1140, 508 against 507, 226 against 225. The 1077 case matches the smashtv trace; the interpolated values (549/550, 296/297) were not computed. Not fixed: the same table drives the 2A03 channels.
+- VRC6 pulse is 12 bits, `retuneNoteTable` caps the shared table at 2047: about 2,900 frames of smashtv play too high.
+- DOS: `adlplay5.exe` (57,717 bytes) and `adlplay6.exe` (Westwood adl, 22,459). `packDosAdl` zero fills the extension to 4 bytes. verify.sh 3000 ticks: 150 of 151 equal, except `leave the brain.mtr`.
+- DOSBox-X, 20 s, one song each: adl, pis, mtr, plx, m, sdb, sqx, dtm equal in OPL2 mode; fmk and agd write 105h = 1 (OPL3) and are equal with `oplmode=opl3`. `dosbox-check.py` is fixed to opl2, so it reports a false FAIL for those two.
+
+## rom20dos (2026-12-23, uncommitted): the DOS programs silence the AdLib card when a key ends them
+
+- Confirmed in the source and by running the old programs: `a2mplay.exe` and `adlplay.exe` to `adlplay6.exe` made no silencing write after the key. `radplay.com` did (RADPlayer `Stop()`), but left the card in OPL3 mode.
+- Fix: `silenceChip()` at the end of `runUntilKey` (`tools/dos-rad-player/dosglue.h`): levels 3Fh and release FFh first, then key-off and rhythm bits, waveforms, 08h and 01h to 0. The second bank, 104h and 105h only if the song switched the card to OPL3 mode (`usesOpl3`, now seen in `oplWrite` for every program; the screen's chip name follows it). `radplay.cpp` no longer calls `Stop()`.
+- `verify.sh` now also fails a run that is not silent after the key (`dosharness.py` prints `exit silent` or `exit rings <registers>`).
+- Proof, 1500 ticks: 72 songs equal to AdPlug and silent after the key, `leave the brain.mtr` differs from AdPlug as before (rom19). Old program against new on one song per format plus that one (38 songs): the same writes and timer periods while the song plays. DOSBox-X, circus - 01.cmf, headless: 2299 of 2299 changes equal, after the key all 9 keys off, BDh 0, levels 3Fh.
+- Code and data in bytes, old to new (limit 61,440): a2mplay 52,621 to 52,821; adlplay 53,695 to 53,895; 2: 44,623 to 44,823; 3: 53,046 to 53,246; 4: 33,464 to 33,656; 5: 58,041 to 58,153; 6: 22,742 to 22,862. File sizes unchanged, except radplay.com 19,139 to 19,432.
+- Not checked: a real card, the sound itself.
+
+## rom20nes (2026-12-23, uncommitted): NES expansion chips, slides and periods
+
+- N163 slides: the driver steps N163 pitch in units of 4 x channels table steps (32 on 8 channels) and its 0x50 slide has no fraction there. 01xx, 02xx, 03xx, E1xx and E2xx now go out as relative pitch envelopes that follow Furnace's 1/128-semitone curve. A slide under another pitch effect falls back to a constant step and is named in the loss list.
+- VRC6 pulse: the hardware and the driver's register writes have 12 bits. The cause was the note table shared with the 2A03, capped at 2047. `famistudio_ca65.s` now has a second table for VRC6 pulses and 5B tones (same fault there); `retuneNoteTable` fills it to 4095 and also retunes the VRC6 saw table, which had stayed at A-440. Nothing is lost up to 4095, where Furnace clamps too, so no loss entry is needed. All players in `public/nes/famistudio` were rebuilt; only the vrc6, vrc6-pal, vrc6w, vrc6w-pal and s5b images changed, the others only in their JSON source hash.
+- Period +-1, proven in `third-party/furnace-master/src/engine/pitchTable.cpp`: 13 rounded periods of one octave, higher octaves by `>> octave` plus the carry bit, linear interpolation inside a semitone, then `freq--` in nes / mmc5 / vrc6. New `furnaceTablePeriod` does the same and feeds the ROM table and every pitch calculation. Whole notes that change on the 2A03 at A-440 (register value): 1613, 1356, 1208, 1140, 1076, 507 and 225, each one higher than before.
+- Two Furnace versions differ here: the old test comments cite release 0.6.8.3, which rounds the exact period (`calcFreq`). The vendored source is dev258 and uses the table; the app's engine and the `-vgmout` reference binary (`third-party/furnace-master/build-headless`, contains `PitchTable`) are built from it. The export now follows dev258, so against 0.6.8.3 those notes are one period off.
+- oby1_ingame, from the song data only, not yet confirmed by a trace: pulse 1's first difference (frame 2305) is the frame after order 6 row 0, note 5/2 with E570 and instrument 26 (arp macro 0, 12, 0). Pulse 0 at the end: the song is 9,600 frames long with loopModality 0, so Furnace resets the chip at the loop. `DivPlatformVRC6::reset()` calls `vrc6.reset()`, which is no logged register write, so the harness keeps the old volume. The "Furnace holds volume 4" from frame 9624 is therefore probably an error of the harness reference, not of the ROM.
+- Measured after the change: MMC5 one_sided_love, whole song (10,517 frames), 0 pitch differences on both channels (were 460 and 2,300). 2A03 recheck so far: Byte-Sized Bop, Famitune1, Fur_Nes and Future_Re-ference equal; the others were still running.
+- FDS keeps its own exact table (`fdsPitchOffset`); not checked against `pitchTable.cpp`.
+
+## rom21nes (2026-12-23, uncommitted): the reference changed, not only the converter
+
+**Read first.** The committed converter passed every song of `tools/nes-famistudio-check.ts` with 0 bad frames, turtle_byte, carve, Rise, nes_feature_test, infinity and The East included. The committed tool could only call `/Applications/Furnace.app`, which the comments name as release 0.6.8.3. That app is no longer on this Mac, and the tool (uncommitted change) now falls back to `third-party/furnace-master/build-headless/build/furnace`, which is dev258. The old verdicts are in the session scratchpad, `rom20check-before.json`; the song sizes there are byte-equal to what the committed converter gives now (turtle_byte 14136, carve 7784, Rise 21762, nes_feature_test 2028). So the failures of the committed converter come from the new reference. All results below are against dev258, and none was checked against 0.6.8.3.
+
+Open decision: which Furnace the export follows. The app's own engine is dev258. If it is 0.6.8.3, the dev258 period table, the 14 moved expectations and the slide change below must go back.
+
+- Table periods: 434 cells (E5 per row, tuning 440 and 445 NTSC, 436 PAL) from dev258 register writes: 0 differ from `furnaceTablePeriod`, 154 differ from exact rounding. The 14 moved expectations are right for dev258.
+- turtle_byte, 155 bad frames to 0: a 01xx/02xx before the first note of a channel does not reach that note in dev258. `heldSlide` now needs a played note.
+- Size bounds in famistudioNoteBelowC0, famistudioFineUnderArp and famistudioPitchClampEnvelope: with the right notes the stream is longer, so byte bounds prove nothing. Replaced by tests that decode the stream; the last file is deleted. Each of the four faults put back fails its own test.
+- 26 songs against dev258: 20 of 25 plain songs pass; the 26th entry, `Famitune1 nsfe`, is an old tool error (the missing Furnace.app). Failing:
+  - Rise, DPCM 955 frames (first 8448, order 22 row 0) and carve, DPCM 284 (first 6552, order 32 row 0): PCM mode. dev258 streams $4011, the driver plays 1-bit DPCM and has no writes timed inside a frame. These songs passed with the old reference; why was not traced.
+  - nes_feature_test, DPCM 2 frames (first 16, order 1 row 0): a note without a sample, rate 0 against 12, silent in both.
+  - infinity: pulse 1 2784, pulse 2 1003, FDS 2116. Duty and volume differ from order 2 row 1 (frame 314). Committed converter: 3039, 2184, triangle 264, FDS 2116.
+  - The East: noise 720 (volume, first frame 1562, order 4 row 8), FDS 158 (period 1 off, first frame 814). Committed converter: also pulse 56 and 56, triangle 629.
+  - FDS period 1 off fits the FDS table still using exact rounding; not proven. The duty and volume differences were not traced.
+- N163 lockstep test: carve channel 6, frames 4103-4111 (02FF to the lowest pitch) are at most half a pitch step of the driver (16 x channels register units) from Furnace, so they are its nearest values. The test now accepts half a step; 0 frames of the whole song are beyond it on all 8 channels.
+- Whole-song expansion numbers (rom20full.json, now deleted), per channel:
+  - one_sided_love MMC5, 10,517 frames: 0 everywhere.
+  - carve N163, 16,827 frames: note on/off 1 on channels 1-4 (frame 13624); pitch as above.
+  - Byte-Sized Bop VRC7, 9,615 frames: pitch 104 on channels 1-4 (first 3279), note on/off 0/0/2/6. Not traced.
+  - smashtv VRC6, 10,817 frames: pitch 0; volume 748 on pulse 1 (first frame 5) and 7,577 on the saw. Not traced; the saw has 16 volume steps against 64.
+  - oby1_ingame VRC6, 11,501 frames, lag -2 (on/off, pitch, wrong, volume, tone): 1900/1001/0/1179/1444, 15/3155/1898/2972/3619, 12/6061/5131/7965/0. Not traced.

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseFurnaceSong, type FurnaceModule } from '../../../import/formats/FurnaceSongParser';
-import { famistudioPlayerName, furnaceToFamistudio, n163ChannelsOf } from '../famistudioSong';
+import { famistudioPlayerName, furnaceToFamistudio, n163ChannelsOf, n163PitchOffset } from '../famistudioSong';
 import { withN163 } from './n163Fixture';
 
 const load = async (): Promise<FurnaceModule> => {
@@ -53,5 +53,67 @@ describe('FamiStudio export: Namco 163 (synthetic fixture)', () => {
     expect([...mu.slice(r16(mu, tbl) - base, r16(mu, tbl) - base + 16)]).toEqual(SAW);
     expect([...mu.slice(r16(rec, 6) - base, r16(rec, 6) - base + 4)]).toEqual([0x00, 0xc0, 0x7f, 0]); // release lead byte, as the volume envelope
     expect(song.lossy.some((l) => l.startsWith('N163 wave macro without wave mode')), [...song.lossy].join(' | ')).toBe(true);
+  });
+
+  it('plays a 16-sample wave an octave lower with lenCompensate, as Furnace scales the frequency by length / 32', async () => {
+    const m = await load();
+    const build = (flag: boolean, down: number): Uint8Array => {
+      const f = withN163(m);
+      f.chipFlags![1] += flag ? 'lenCompensate=true\n' : '';
+      f.instruments[f.instruments.length - 1].n163!.waveLen = 16;
+      f.patterns = new Map([...f.patterns].map(([key, p]) => [key, key.split('_')[1] !== '5' ? p : { ...p, rows: p.rows.map((c) => (c.note <= 12 && !(c.note === 0 && c.octave === 0) ? { ...c, octave: c.octave - down } : c)) }]));
+      return furnaceToFamistudio(f, 0, 0x2000).music;
+    };
+    expect(build(false, 0)).not.toEqual(build(false, 1));
+    expect(build(true, 0)).toEqual(build(false, 1));
+  });
+
+  // carve_your_own_path channel 6: E590 was dropped, so the channel played a constant 13 cents flat.
+  it('plays E5xx fine pitch and 04xy vibrato on an N163 channel', async () => {
+    // A-4 (index 58) on 8 channels is table value 15466; +16/128 semitone is x 1.00725, 113 steps, one driver unit = 32 steps.
+    expect([n163PitchOffset(58, 16, 8), n163PitchOffset(58, 0, 8), n163PitchOffset(58, 128, 8), n163PitchOffset(58, -128, 8)]).toEqual([4, 0, 29, -27]);
+    const m = await load();
+    const build = (type: number, value: number) => {
+      const f = withN163(m);
+      f.compatFlags = { ...f.compatFlags, linearPitch: 1 };
+      let done = false;
+      f.patterns = new Map([...f.patterns].map(([key, p]) => [key, key.split('_')[1] !== '5' ? p : {
+        ...p, rows: p.rows.map((c) => {
+          if (done || c.note < 1 || c.note > 12) return { ...c, effects: [] };
+          done = true;
+          return { ...c, effects: [{ type, value }] };
+        }),
+      }]));
+      expect(done).toBe(true);
+      return furnaceToFamistudio(f, 0, 0x2000);
+    };
+    const plain = build(0xe5, 0x80), fine = build(0xe5, 0x90), vib = build(0x04, 0x48);
+    expect(fine.sizes.streams[5]).toBeGreaterThan(plain.sizes.streams[5]);
+    expect(vib.sizes.envelopes).toBeGreaterThan(plain.sizes.envelopes);
+    for (const s of [fine, vib]) expect([...s.lossy].filter((l) => /^effect (E5|04)/.test(l))).toEqual([]);
+  });
+
+  // carve_your_own_path channel 6 from frame 4103: 02xx / 03xx were dropped, the channel held the note Furnace slid away from.
+  it('plays 01xx, 02xx and 03xx slides on an N163 channel along Furnace\'s pitch curve', async () => {
+    const m = await load();
+    const build = (type: number, value: number) => {
+      const f = withN163(m);
+      f.compatFlags = { ...f.compatFlags, linearPitch: 1 };
+      let notes = 0;
+      f.patterns = new Map([...f.patterns].map(([key, p]) => [key, key.split('_')[1] !== '5' ? p : {
+        ...p, rows: p.rows.map((c) => {
+          if (c.note < 1 || c.note > 12 || ++notes > 2) return { ...c, effects: [] };
+          return notes === (type === 0x03 ? 2 : 1) ? { ...c, note: type === 0x03 ? (c.note % 12) + 1 : c.note, effects: [{ type, value }] } : { ...c, effects: type !== 0x03 && notes === 2 ? [{ type, value: 0 }] : [] }; // note 2 ends 01 / 02
+        }),
+      }]));
+      expect(notes).toBeGreaterThan(1);
+      return furnaceToFamistudio(f, 0, 0x2000);
+    };
+    const plain = build(0x01, 0);
+    for (const type of [0x01, 0x02, 0x03]) {
+      const slid = build(type, 0x02);
+      expect(slid.sizes.envelopes, `0${type}02`).toBeGreaterThan(plain.sizes.envelopes);
+      expect([...slid.lossy].filter((l) => /^effect 0[123]|^N163 pitch slide/.test(l))).toEqual([]);
+    }
   });
 });

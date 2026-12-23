@@ -2037,6 +2037,11 @@ famistudio_clamp_2a03_period:
 famistudio_get_note_pitch_vrc6_saw:
     famistudio_get_note_pitch_macro 0, 0, famistudio_saw_note_table_lsb, famistudio_saw_note_table_msb
     rts
+
+; DEViLBOX: the VRC6 pulse period has 12 bits; the 2A03 table is cut at 2047 when the song's tuning is written into the ROM.
+famistudio_get_note_pitch_vrc6_pulse:
+    famistudio_get_note_pitch_macro 0, 0, famistudio_tone12_note_table_lsb, famistudio_tone12_note_table_msb
+    rts
 .endif
 
 ;======================================================================================================================
@@ -2178,6 +2183,8 @@ famistudio_get_note_pitch_vrc6_saw:
 
     .if FAMISTUDIO_EXP_VRC6 && idx = FAMISTUDIO_VRC6_CH2_IDX
         jsr famistudio_get_note_pitch_vrc6_saw
+    .elseif FAMISTUDIO_EXP_VRC6 && idx >= FAMISTUDIO_VRC6_CH0_IDX
+        jsr famistudio_get_note_pitch_vrc6_pulse
     .else
         jsr famistudio_get_note_pitch
     .endif
@@ -3734,7 +3741,7 @@ famistudio_update_s5b_channel_sound:
     tax
 
     ; Apply pitch envelope, fine pitch & slides
-    famistudio_get_note_pitch_macro FAMISTUDIO_S5B_CH0_PITCH_ENV_IDX, 0, famistudio_note_table_lsb, famistudio_note_table_msb
+    famistudio_get_note_pitch_macro FAMISTUDIO_S5B_CH0_PITCH_ENV_IDX, 0, famistudio_tone12_note_table_lsb, famistudio_tone12_note_table_msb
 
     ; Write pitch + 1 (pitches on S5B are off by one compared to regular note table)
     lda famistudio_s5b_reg_table_lo,y
@@ -6383,6 +6390,10 @@ famistudio_advance_channel:
     cmp #FAMISTUDIO_EXP_NOTE_START
     bcs @note_table_expansion
 .endif
+.if FAMISTUDIO_EXP_VRC6
+    cmp #5 ; DEViLBOX: the VRC6 pulses (channels 5 and 6) slide on the 12-bit table they play from.
+    bcs @note_table_tone12
+.endif
     sec ; Subtract the pitch of both notes.
     lda famistudio_note_table_lsb,y
     sbc famistudio_note_table_lsb,x
@@ -6401,6 +6412,15 @@ famistudio_advance_channel:
     sbc famistudio_epsm_note_table_msb,x
     jmp @note_table_done
 .endif
+.endif
+.if FAMISTUDIO_EXP_VRC6
+@note_table_tone12:
+    lda famistudio_tone12_note_table_lsb,y
+    sbc famistudio_tone12_note_table_lsb,x
+    sta @slide_delta_lo
+    lda famistudio_tone12_note_table_msb,y
+    sbc famistudio_tone12_note_table_msb,x
+    jmp @note_table_done
 .endif
 @note_table_expansion:
     lda famistudio_exp_note_table_lsb,y
@@ -7166,10 +7186,6 @@ famistudio_dummy_pitch_envelope:
     .byte $00,$c0,$7f,$00,$01
 
 ; Note tables
-.if FAMISTUDIO_EXP_S5B
-famistudio_exp_note_table_lsb:
-famistudio_s5b_note_table_lsb:
-.endif
 famistudio_note_table_lsb:
     .if FAMISTUDIO_CFG_PAL_SUPPORT
         .incbin "NoteTables/famistudio_note_table_pal_lsb.bin"
@@ -7178,10 +7194,6 @@ famistudio_note_table_lsb:
         .incbin "NoteTables/famistudio_note_table_lsb.bin"
     .endif
 
-.if FAMISTUDIO_EXP_S5B
-famistudio_exp_note_table_msb:
-famistudio_s5b_note_table_msb:
-.endif
 famistudio_note_table_msb:
     .if FAMISTUDIO_CFG_PAL_SUPPORT
         .incbin "NoteTables/famistudio_note_table_pal_msb.bin"
@@ -7189,6 +7201,33 @@ famistudio_note_table_msb:
     .if FAMISTUDIO_CFG_NTSC_SUPPORT
         .incbin "NoteTables/famistudio_note_table_msb.bin"
     .endif
+
+; DEViLBOX: a second copy of the 2A03 table for the 12-bit tone periods of the VRC6 pulses and the Sunsoft 5B. The song's tuning
+; is written into both (famistudioSong.ts retuneNoteTable): this copy keeps periods up to 4095, the 2A03 one stops at 2047.
+.if FAMISTUDIO_EXP_VRC6 || FAMISTUDIO_EXP_S5B
+.if FAMISTUDIO_EXP_S5B
+famistudio_exp_note_table_lsb:
+famistudio_s5b_note_table_lsb:
+.endif
+famistudio_tone12_note_table_lsb:
+    .if FAMISTUDIO_CFG_PAL_SUPPORT
+        .incbin "NoteTables/famistudio_note_table_pal_lsb.bin"
+    .endif
+    .if FAMISTUDIO_CFG_NTSC_SUPPORT
+        .incbin "NoteTables/famistudio_note_table_lsb.bin"
+    .endif
+.if FAMISTUDIO_EXP_S5B
+famistudio_exp_note_table_msb:
+famistudio_s5b_note_table_msb:
+.endif
+famistudio_tone12_note_table_msb:
+    .if FAMISTUDIO_CFG_PAL_SUPPORT
+        .incbin "NoteTables/famistudio_note_table_pal_msb.bin"
+    .endif
+    .if FAMISTUDIO_CFG_NTSC_SUPPORT
+        .incbin "NoteTables/famistudio_note_table_msb.bin"
+    .endif
+.endif
 
 .if FAMISTUDIO_EXP_VRC6
 famistudio_exp_note_table_lsb:

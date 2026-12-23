@@ -9,11 +9,14 @@ import type { FurnaceModule } from '../../import/formats/FurnaceSongParser';
 import { MESEN } from './nesMesenHarness';
 import { parseFurnaceSong } from '../../import/formats/FurnaceSongParser';
 import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePatternParser';
-import { buildFamistudioRom, compressRefs, expandRefs, famistudioText, famistudioPlayerName, encodeEnvelope, expandProcMacro, furnaceToFamistudio, loopPeriodicTail, mergeVibratoPitch, noiseNote, type FamistudioMeta, bestSlideStep, tickAtFrame, roundOnClock } from '../nes/famistudioSong';
+import { buildFamistudioRom, compressRefs, expandRefs, famistudioText, famistudioPlayerName, encodeEnvelope, expandProcMacro, furnaceTablePeriod, furnaceToFamistudio, loopPeriodicTail, mergeVibratoPitch, noiseNote, type FamistudioMeta, bestSlideStep, tickAtFrame, roundOnClock } from '../nes/famistudioSong';
 
 const ROOT = path.resolve(__dirname, '../../../..');
 const DIR = path.join(ROOT, 'public/nes/famistudio');
 const META: FamistudioMeta = JSON.parse(readFileSync(path.join(DIR, 'player.json'), 'utf8'));
+
+/** Register period of FamiStudio note n + u/128 semitone in Furnace (pitchTable.cpp; values pinned by hand in famistudioPalPitch.test.ts). */
+const furPer = (n: number, u: number, a4: number, clock = 1789772.727): number => furnaceTablePeriod(n, u, a4, clock) - 1;
 
 describe('famistudio envelope encoder', () => {
   it('writes the single-value default forms', () => {
@@ -242,6 +245,50 @@ describe('furnaceToFamistudio', () => {
   const fx =(type: number, value: number) => ({ effects: [{ type, value }] });
   const music = (cells: Record<number, Record<number, Partial<Cell>>>) => furnaceToFamistudio(nesModule(cells));
 
+  it('does not hold a 01/02 slide set before the channel\'s first note (turtle_byte pulse 2 order 1 row 31: 02 20, first note at row 32 stays at 224)', () => {
+    const pulse1 = (cells: Record<number, Partial<Cell>>): number[] => {
+      const { music: bytes, sizes: z } = music({ 0: cells });
+      const at = z.header + z.samples + z.envelopes;
+      return Array.from(bytes.slice(at, at + z.streams[0]));
+    };
+    for (const type of [0x01, 0x02]) {
+      // The song's first pass is the start of the stream. On the second pass the channel has played a note, so the slide does hold there.
+      const plain = pulse1({ 4: A4 }), late = pulse1({ 3: fx(type, 0x20), 4: A4 });
+      expect(late.length).toBeGreaterThan(plain.length);
+      expect(late.slice(0, 12)).toEqual(plain.slice(0, 12));
+      // After a played note the slide is held and moves the next note; a 00 on that note stops it.
+      const held = (over: Partial<Cell>) => Array.from(music({ 0: { 0: A4, 3: fx(type, 0x20), 4: { ...A4, ...over } } }).music);
+      expect(held({})).not.toEqual(held(fx(type, 0)));
+    }
+  });
+  it('clamps a pitch macro merged with an arp at period 2047 and holds it there (turtle_byte pulse 2 frame 1629, guitarslide: 2003 for 2047)', () => {
+    // A-1 (FamiStudio note 22), arp 12 then 0, relative pitch macro -60 looped: every frame is min(2047, period of note + arp + sum).
+    const at = (k: number, u: number): number => Math.min(2047, furPer(k, u, 440)) - furPer(k, 0, 440);
+    const deltas: number[] = [];
+    let prev = 0;
+    for (let f = 0; prev < 2047 - furPer(22, 0, 440); f++) { const o = at(f === 0 ? 34 : 22, -60 * (f + 1)); deltas.push(o - prev); prev = o; }
+    const mod = nesModule({ 0: { 0: { note: 9, octave: 1, instrument: 0 } } });
+    const macro = (code: number, mode: number, loop: number, data: number[]) => ({ code, type: 0, mode, speed: 1, delay: 0, length: data.length, loop, release: 255, data });
+    Object.assign(mod, { instruments: [{ type: 34, macros: [macro(1, 0, 255, [12, 0]), macro(4, 1, 0, [-60])], amiga: { initSample: 0 } }] });
+    const bytes = encodeEnvelope([...deltas, 0], deltas.length, -1, 'pitch', true);
+    expect(has(furnaceToFamistudio(mod).music, bytes)).toBe(true);
+  });
+  it('rebuilds the arp fine-pitch envelope on an E5 row without a note, from the running arp step (turtle_byte pulse 2 frame 4327: 169 for 168)', () => {
+    const fine = (n: number): number => furPer(n, 32, 440) - furPer(n, 0, 440);
+    const step = fine(58 + 12) - fine(58);
+    expect(step).not.toBe(0);
+    const mod = nesModule({ 0: { 0: { ...A4, instrument: 0 }, 1: fx(0xe5, 0xa0) } });
+    const am = { code: 1, type: 0, mode: 0, speed: 1, delay: 0, length: 4, loop: 0, release: 255, data: [12, 0, 0, 0] };
+    Object.assign(mod, { instruments: [{ type: 34, macros: [am], amiga: { initSample: 0 } }] });
+    // Row 1 starts on frame 6, step 2 of the looping arp.
+    expect(has(furnaceToFamistudio(mod).music, encodeEnvelope([0, 0, step, 0], 0, -1, 'pitch'))).toBe(true);
+  });
+  it('plays a note below C-0 as the lowest note instead of an empty cell (turtle_byte pulse 2 order 20 row 48, B-(-1))', () => {
+    const low = music({ 0: { 0: A4, 4: { note: 11, octave: -1 } } }), empty4 = music({ 0: { 0: A4 } });
+    expect(Array.from(low.music)).not.toEqual(Array.from(empty4.music));
+    expect(has(music({ 0: { 0: { note: 11, octave: -1 } } }).music, [0x40, 1])).toBe(true);
+    expect(low.lossy.some((l) => l.startsWith('note outside FamiStudio range'))).toBe(true);
+  });
   it('maps 04 vibrato to a pitch envelope override and stops it with 0x4a', () => {
     // 0400 on a note row: 0x4a is enough. On a row with no note it needs a flat override (famistudioVibratoOffFlat.test.ts).
     const song = music({ 0: { 0: { ...A4, ...fx(0x04, 0x44) }, 8: { ...A4, ...fx(0x04, 0) } } });
@@ -255,12 +302,12 @@ describe('furnaceToFamistudio', () => {
     expect(Array.from(bare.music)).toEqual(Array.from(zero.music));
   });
   it('takes vibrato period offsets against the song tuning the note table is retuned to (one_sided_love, A-4 = 445)', () => {
-    // Furnace 0.6.8.3 calcFreq (linear pitch): round(clock / fbase / 16) - 1, vibrato pitch = ((y * (short)(127 sin) * 15) >> 4) / 15.
+    // Furnace dev258 (vendored; 0.6.8.3 rounds the exact period instead), linear pitch: its period table - 1, vibrato pitch = ((y * (short)(127 sin) * 15) >> 4) / 15.
     // Cell A-4 plays FamiStudio note 58 (an octave above table index 46).
     const vib = (a4: number): number[] => Array.from({ length: 32 }, (_, i) => {
-      const X = 1789772.727 / (16 * a4 * 2), P = Math.round(X) - 1;
+      const A = a4, P = furPer(58, 0, A);
       const u = Math.trunc(((3 * Math.trunc(127 * Math.sin(2 * Math.PI * ((6 * (i + 1)) & 63) / 64)) * 15) >> 4) / 15);
-      return Math.round(X * 2 ** (-u / 1536)) - 1 - P;
+      return furPer(58, u, A) - P;
     });
     expect(vib(445)).not.toEqual(vib(440)); // the tuning moves the rounding at this note
     const mod = nesModule({ 0: { 0: { ...A4, ...fx(0x04, 0x63) } } });
@@ -293,7 +340,7 @@ describe('furnaceToFamistudio', () => {
     // A plain 2A03 PAL song now gets the PAL player: the ROM holds the PAL periods themselves, on 50 Hz frames.
     const palRom = Array.from({ length: 32 }, (_, i) => {
       const u = Math.trunc(((3 * Math.trunc(127 * Math.sin(2 * Math.PI * ((6 * (i + 1)) & 63) / 64)) * 15) >> 4) / 15);
-      return furPal(436 * 2 * 2 ** (u / 1536)) - furPal(436 * 2);
+      return furPer(58, u, 436, PAL) - furPer(58, 0, 436, PAL);
     });
     const song = furnaceToFamistudio(nesModuleHz50(mod));
     expect(song.pal).toBe(true);
@@ -305,9 +352,9 @@ describe('furnaceToFamistudio', () => {
     // floor(i / perTick) put on step 2 (every vibrato cycle one frame behind Furnace).
     const ph = 24 * 60 / 56 - 26;
     const vib = (tick: (i: number) => number): number[] => Array.from({ length: 34 }, (_, i) => {
-      const X = 1789772.727 / (16 * 440 * 2), P = Math.round(X) - 1;
+      const A = 440, P = furPer(58, 0, A);
       const u = Math.trunc(((3 * Math.trunc(127 * Math.sin(2 * Math.PI * ((6 * (tick(i) + 1)) & 63) / 64)) * 15) >> 4) / 15);
-      return Math.round(X * 2 ** (-u / 1536)) - 1 - P;
+      return furPer(58, u, A) - P;
     });
     // Row 8 (frame 51) ends the hold 25 frames in: one cycle covers it.
     const music = furnaceToFamistudio(nesModule({ 0: { 0: A4, 4: fx(0x04, 0x63), 8: A4 } }, { hz: 56 })).music;
@@ -318,9 +365,9 @@ describe('furnaceToFamistudio', () => {
     // 32 ticks at 60/56 = 34.29 frames: a 34-frame loop slipped the phase 0.29 frame per loop under a held note.
     const ph = 24 * 60 / 56 - 26, tick = (i: number): number => tickAtFrame(i, 56 / 60, ph);
     const vib = (length: number): number[] => Array.from({ length }, (_, i) => {
-      const X = 1789772.727 / (16 * 440 * 2), P = Math.round(X) - 1;
+      const A = 440, P = furPer(58, 0, A);
       const u = Math.trunc(((3 * Math.trunc(127 * Math.sin(2 * Math.PI * ((6 * (tick(i) + 1)) & 63) / 64)) * 15) >> 4) / 15);
-      return Math.round(X * 2 ** (-u / 1536)) - 1 - P;
+      return furPer(58, u, A) - P;
     });
     const music = furnaceToFamistudio(nesModule({ 0: { 0: A4, 4: fx(0x04, 0x63) } }, { hz: 56 })).music;
     expect(tick(240) - tick(0)).toBe(224);
@@ -332,9 +379,9 @@ describe('furnaceToFamistudio', () => {
     // Furnace sums chan.pitch (E5xx - 0x80) and the vibrato in 1/128 semitone and rounds once; the engine adds the 0x4e fine
     // offset F to every vibrato step, so each step is round(X * 2^(-(u + fp) / 1536)) - 1 - P - F.
     const vib = (fp: number): number[] => Array.from({ length: 32 }, (_, i) => {
-      const X = 1789772.727 / (16 * 445 * 2), P = Math.round(X) - 1, F = Math.round(X * 2 ** (-fp / 1536)) - 1 - P;
+      const P = furPer(58, 0, 445), F = furPer(58, fp, 445) - P;
       const u = Math.trunc(((3 * Math.trunc(127 * Math.sin(2 * Math.PI * ((6 * (i + 1)) & 63) / 64)) * 15) >> 4) / 15);
-      return Math.round(X * 2 ** (-(u + fp) / 1536)) - 1 - P - F;
+      return furPer(58, u + fp, 445) - P - F;
     });
     expect(vib(-3)).not.toEqual(vib(0)); // rounding fine and vibrato apart is 1 off at this note
     const mod = nesModule({ 0: { 0: { ...A4, effects: [{ type: 0xe5, value: 0x7d }, { type: 0x04, value: 0x63 }] } } });
@@ -355,8 +402,8 @@ describe('furnaceToFamistudio', () => {
     // Furnace sums chan.pitch (E5xx - 0x80) and pitch2 (the macro) in 1/128 semitone and rounds once; the engine adds the 0x4e
     // fine offset F to the envelope, so each value is round(X * 2^(-(v + fp) / 1536)) - 1 - P - F, not round(P * (2^(-v/1536) - 1)).
     const data = [0, 8, 16, 24, 32, 40, 48, 56, 64, 72];
-    const X = 1789772.727 / (16 * 445 * 2), P = Math.round(X) - 1, fp = -3, F = Math.round(X * 2 ** (-fp / 1536)) - 1 - P;
-    const together = data.map((v) => Math.round(X * 2 ** (-(v + fp) / 1536)) - 1 - P - F);
+    const fp = -3, P = furPer(58, 0, 445), F = furPer(58, fp, 445) - P;
+    const together = data.map((v) => furPer(58, v + fp, 445) - P - F);
     const apart = data.map((v) => Math.round(P * (2 ** (-v / 1536) - 1)));
     expect(together).not.toEqual(apart); // rounding fine and macro apart is 1 off at this note
     const mod = nesModule({ 0: { 0: { ...A4, instrument: 0, effects: [{ type: 0xe5, value: 0x7d }] } } });
@@ -370,8 +417,8 @@ describe('furnaceToFamistudio', () => {
     // Furnace keeps the relative macro's running sum in pitch2 and rounds fine + sum once: each step is off(sum) - off(previous
     // sum), off(s) = round(X * 2^(-(s + fp) / 1536)) - 1 - P - F, not each increment rounded at the note period.
     const data = [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5];
-    const X = 1789772.727 / (16 * 445 * 2), P = Math.round(X) - 1, fp = -3, F = Math.round(X * 2 ** (-fp / 1536)) - 1 - P;
-    const off = (s: number): number => Math.round(X * 2 ** (-(s + fp) / 1536)) - 1 - P - F;
+    const fp = -3, P = furPer(58, 0, 445), F = furPer(58, fp, 445) - P;
+    const off = (s: number): number => furPer(58, s + fp, 445) - P - F;
     const together = data.map((_, i) => off(5 * (i + 1)) - off(5 * i));
     const apart = data.map((v) => Math.round(P * (2 ** (-v / 1536) - 1)));
     expect(together).not.toEqual(apart); // rounding each increment apart drifts from the rounded sum
@@ -385,11 +432,12 @@ describe('furnaceToFamistudio', () => {
   it('unrolls a looped relative pitch macro as the growing period steps of Furnace\'s running sum (turtle_byte triangle kick)', () => {
     // Furnace sums the macro per tick and rounds the period of the sum (pitch-linear): a falling kick's period steps grow.
     // Looping the first delta played it period-linear (turtle_byte triangle 221 -> 635 as 220 -> 508 over 12 frames).
-    const X = 1789772.727 / (16 * 440 * 2), P = Math.round(X) - 1;
-    // engine.cpp calcFreq (linear): round(clock / base / divider) on the raw period, then the NES dispatch's -1.
-    const off = (s: number): number => Math.round(X * 2 ** (-s / 1536)) - 1 - P;
+    const A = 440, P = furPer(58, 0, A);
+    // pitchTable.cpp get() on the note plus the sum, then the NES dispatch's -1 and its clamp to 2047 (nes.cpp:394-395), which holds.
+    const off = (s: number): number => Math.min(2047, furPer(58, s, A)) - P;
     const deltas: number[] = [];
-    for (let f = 0; f < 240 && P + off(-60 * (f + 1)) <= 2047; f++) deltas.push(off(-60 * (f + 1)) - off(-60 * f));
+    for (let f = 0; f < 240 && P + off(-60 * f) < 2047; f++) deltas.push(off(-60 * (f + 1)) - off(-60 * f));
+    expect(P + deltas.reduce((a, d) => a + d, 0)).toBe(2047); // the last step lands on the clamp
     expect(new Set(deltas).size).toBeGreaterThan(1);
     const mod = nesModule({ 0: { 0: { ...A4, instrument: 0 } } });
     const pm = { code: 4, type: 0, mode: 1, speed: 1, delay: 0, length: 1, loop: 0, release: 255, data: [-60] };
@@ -401,8 +449,8 @@ describe('furnaceToFamistudio', () => {
   it('applies E5 fine pitch to every arp step as Furnace does, via a pitch envelope stepping with the arp (oby1_ingame ins 20 + E590)', () => {
     // Furnace calcFreq applies chan.pitch (E5xx - 0x80, 1/128 semitone) to the note each arp step gives; the engine adds one
     // 0x4e offset F taken at the base note. The arp step +12 needs fine(note + 12), so the envelope carries fine(n + 12) - F.
-    const fine = (X: number): number => Math.round(X * 2 ** (-32 / 1536)) - 1 - (Math.round(X) - 1);
-    const X = 1789772.727 / (16 * 440 * 2), d = [fine(X / 2) - fine(X), 0];
+    const fine = (n: number): number => furPer(n, 32, 440) - furPer(n, 0, 440);
+    const d = [fine(58 + 12) - fine(58), 0];
     expect(d[0]).not.toBe(0); // the base note's offset does not fit the +12 step
     const mod = nesModule({ 0: { 0: { ...A4, instrument: 0, effects: [{ type: 0xe5, value: 0xa0 }] } } });
     const am = { code: 1, type: 0, mode: 0, speed: 1, delay: 0, length: 2, loop: 255, release: 255, data: [12, 0] };
@@ -412,11 +460,11 @@ describe('furnaceToFamistudio', () => {
   it('runs the arp fine-pitch envelope on through a 03 porta note instead of restarting it (carve_your_own_path pulse2 frame 11785)', () => {
     // A porta note has no attack (0x43), so Furnace does not restart the arp macro; a rebuilt envelope for the target note
     // restarted at step 0 on the landing frame (159, Furnace 158). The target note's arp envelope must not be sent.
-    const fine = (X: number): number => Math.round(X * 2 ** (-32 / 1536)) - 1 - (Math.round(X) - 1);
-    const X = 1789772.727 / (16 * 440 * 2) * 2 ** (5 / 12), d = [fine(X / 2) - fine(X), 0]; // E-4, 5 semitones below A-4
-    expect(d[0]).not.toBe(0);
+    const fine = (n: number): number => furPer(n, 32, 440) - furPer(n, 0, 440);
+    const d = [fine(54 + 12) - fine(54), 0]; // F-4, 4 semitones below A-4
+    expect(d[0]).not.toBe(fine(58 + 12) - fine(58)); // else A-4's own envelope, which must be sent, has the same bytes (E-4 does)
     const song = (porta: boolean) => {
-      const mod = nesModule({ 0: { 0: { ...A4, instrument: 0, effects: [{ type: 0xe5, value: 0xa0 }] }, 4: { note: 4, octave: 4, ...(porta ? fx(0x03, 0xff) : {}) } } });
+      const mod = nesModule({ 0: { 0: { ...A4, instrument: 0, effects: [{ type: 0xe5, value: 0xa0 }] }, 4: { note: 5, octave: 4, ...(porta ? fx(0x03, 0xff) : {}) } } });
       const am = { code: 1, type: 0, mode: 0, speed: 1, delay: 0, length: 2, loop: 255, release: 255, data: [12, 0] };
       Object.assign(mod, { instruments: [{ type: 34, macros: [am], amiga: { initSample: 0 } }] });
       return furnaceToFamistudio(mod).music;
@@ -428,9 +476,9 @@ describe('furnaceToFamistudio', () => {
     // playback.cpp: 03xx with keyOn sets doNote=false, so "commit note on" (vibratoPos=0) is skipped. 4 rows x 6 ticks of 04:63
     // leave vibratoPos at 6 * 24 & 63 = 16; the override sent on the porta row starts there, not at 0.
     const vib = (pos: number): number[] => Array.from({ length: 32 }, (_, i) => {
-      const X = 1789772.727 / (16 * 440 * 2), P = Math.round(X) - 1;
+      const A = 440, P = furPer(58, 0, A);
       const u = Math.trunc(((3 * Math.trunc(127 * Math.sin(2 * Math.PI * ((pos + 6 * (i + 1)) & 63) / 64)) * 15) >> 4) / 15);
-      return Math.round(X * 2 ** (-u / 1536)) - 1 - P;
+      return furPer(58, u, A) - P;
     });
     const music = furnaceToFamistudio(nesModule({ 0: { 0: { ...A4, ...fx(0x04, 0x63) }, 4: { ...A4, ...fx(0x03, 0x10) } } })).music;
     expect(has(music, encodeEnvelope(vib(16), 0, -1, 'pitch'))).toBe(true);
@@ -554,7 +602,7 @@ describe('furnaceToFamistudio', () => {
   });
   describe('open 01/02 slides end at Furnace stop note (famistudioSong.ts OPEN_SLIDE_FRAMES)', () => {
     // A-4 is FamiStudio note 58, 60 Hz, speed 6, 4 units per slide step. Stop notes: 01 -> 120 (limitSlides 97), 02 -> -59 (limitSlides 1).
-    const periodAt = (n: number): number => Math.round(1789772.727 / (16 * 440 * 2 ** ((n - 46) / 12))) - 1; // same note-table formula as periodRawAt
+    const periodAt = (n: number): number => furPer(n, 0, 440); // same note table as the ROM
     const slide = (type: number, xx: number, limitSlides: boolean): Uint8Array =>
       furnaceToFamistudio({ ...nesModule({ 0: { 0: { ...A4, ...fx(type, xx) } } }), compatFlags: { limitSlides, pitchSlideSpeed: 4, linearPitch: 2 } } as unknown as FurnaceModule).music;
     /** Per-frame relative pitch steps of a slide of xx x 4 units per frame (macro rate 1) toward `stop`, clamped to period 0..2047. */
@@ -562,7 +610,7 @@ describe('furnaceToFamistudio', () => {
       const base = periodAt(58), total = Math.abs(stop - 58) * 128, d: number[] = [];
       let prev = 0;
       for (let f = 0; ; f++) {
-        const u = Math.min(total, xx * 4 * (f + 1)), o = Math.round(1789772.727 / (16 * 440) * 2 ** (-(58 - 46) / 12) * 2 ** (-(up ? u : -u) / 1536)) - 1 - base;
+        const u = Math.min(total, xx * 4 * (f + 1)), o = furPer(58, up ? u : -u, 440) - base;
         const oc = Math.max(-base, Math.min(2047 - base, o));
         d.push(oc - prev); prev = oc;
         if (oc !== o || u >= total) break;

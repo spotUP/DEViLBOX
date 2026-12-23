@@ -1,0 +1,181 @@
+// @vitest-environment happy-dom
+/**
+ * Expansion chips of the FamiStudio NES cartridge against Furnace's own chip code. Furnace's VGM export has no VRC6, MMC5 or
+ * N163, so tools/nes-famistudio-check.ts cannot compare them. Here the reference is the register stream of the Furnace dispatch
+ * WASM playing the same .fur, the other side is the cartridge's bus log in Mesen2; both are reduced to what each channel sounds
+ * like per console frame. Skipped where Mesen2 is not installed. NES_LOCKSTEP_FULL=<json file>: every song, whole length, report only.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { parseFurnaceSong } from '@/lib/import/formats/FurnaceSongParser';
+import { readSong, repoRoot } from '@/lib/import/__tests__/furnaceFileOpsWasmHarness';
+import { setupDispatchCapture, captureBatches } from './dispatchCaptureHarness';
+import { APU_RANGES, MESEN, mesen } from './nesMesenHarness';
+import { batchesToNesEvents } from '../nes/nesCapture';
+import { buildFamistudioRom, famistudioPlayerName, furnaceToFamistudio, n163ChannelsOf, type FamistudioMeta } from '../nes/famistudioSong';
+
+vi.mock('@/engine/ToneEngine', () => {
+  const engine = new Proxy({}, { get: () => () => Promise.resolve() });
+  return { getToneEngine: () => engine };
+});
+vi.mock('@/stores/useNotificationStore', () => ({ notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }));
+vi.mock('@utils/audio-context', () => ({
+  getDevilboxAudioContext: () => { throw new Error('no audio context under test'); },
+  getNativeAudioNode: () => null,
+}));
+
+type Chip = 'vrc6' | 'mmc5' | 'n163' | 'vrc7';
+type Tick = Array<[number, number]>;
+/** One sounding channel in one frame; `pitch` in chip units (N163: frequency per channel slot and wave length). */
+type Voice = { pitch: number; vol: number; tone: string } | null;
+
+const RANGES: Record<Chip, Array<[number, number]>> = {
+  vrc6: [[0x9000, 0x9002], [0xa000, 0xa002], [0xb000, 0xb002]], mmc5: [[0x5000, 0x5007], [0x5015, 0x5015]], n163: [[0x4800, 0x4800], [0xf800, 0xf800]], vrc7: [[0x9010, 0x9010], [0x9030, 0x9030]],
+};
+
+/** Bus writes to chip register numbers, as the dispatch reports them (N163 RAM address, VRC7 register). */
+function toRegisters(chip: Chip, ticks: Tick[]): Tick[] {
+  let at = 0, inc = false;
+  return ticks.map((tick) => tick.flatMap(([a, v]): Tick => {
+    if (chip === 'n163') { if (a === 0xf800) { at = v & 0x7f; inc = v >= 0x80; return []; } if (a !== 0x4800) return []; const w: Tick = [[at, v]]; if (inc) at = (at + 1) & 0x7f; return w; }
+    if (chip === 'vrc7') { if (a === 0x9010) { at = v; return []; } return a === 0x9030 ? [[at, v]] : []; }
+    return a > 0x4017 ? [[a, v]] : [];
+  }));
+}
+
+/** Furnace logs N163 writes without their bit mask: wave RAM goes in as low nibble, then high nibble of the same byte, and the
+ *  volume register keeps its high bits. The channel count is written at reset, before the capture starts. */
+function mergeN163(ticks: Tick[], channels: number): Tick[] {
+  const ram = new Uint8Array(128), waveEnd = 0x78 - 8 * (channels - 1);
+  ram[0x7f] = (channels - 1) << 4;
+  return ticks.map((tick, t) => {
+    let prev = -1;
+    const out: Tick = t ? [] : [[0x7f, ram[0x7f]]];
+    for (const [a, v] of tick) {
+      if (a < waveEnd) ram[a] = v > 15 || prev === a ? (ram[a] & 15) | (v & 0xf0) : (ram[a] & 0xf0) | v;
+      else ram[a] = (a & 7) === 7 ? (ram[a] & 0xf0) | (v & 15) : v;
+      prev = prev === a ? -1 : a;
+      out.push([a, ram[a]]);
+    }
+    return out;
+  });
+}
+
+function voices(chip: Chip, ticks: Tick[], channels: number): Voice[][] {
+  const r = new Map<number, number>(chip === 'mmc5' ? [[0x5015, 3]] : []);
+  const g = (a: number): number => r.get(a) ?? 0;
+  return ticks.map((tick) => {
+    for (const [a, v] of tick) r.set(a, v);
+    return Array.from({ length: channels }, (_, c): Voice => {
+      if (chip === 'vrc6') {
+        const b = 0x9000 + c * 0x1000, hi = g(b + 2), vol = g(b) & (c === 2 ? 0x3f : 15);
+        return hi & 0x80 && vol ? { pitch: g(b + 1) | ((hi & 15) << 8), vol, tone: c === 2 ? 'saw' : String(g(b) >> 4) } : null;
+      }
+      if (chip === 'mmc5') {
+        const b = 0x5000 + c * 4, vol = g(b) & 15;
+        return (g(0x5015) >> c) & 1 && vol ? { pitch: g(b + 2) | ((g(b + 3) & 7) << 8), vol, tone: String(g(b) >> 6) } : null;
+      }
+      if (chip === 'n163') {
+        const b = 0x78 - 8 * c, slots = ((g(0x7f) >> 4) & 7) + 1, vol = g(b + 7) & 15, len = 256 - (g(b + 4) & 0xfc);
+        const freq = g(b) | (g(b + 2) << 8) | ((g(b + 4) & 3) << 16);
+        if (c >= slots || !vol || !freq) return null;
+        const wave = Array.from({ length: Math.min(len, 256) }, (_, i) => { const n = (g(b + 6) + i) & 255; return ((g(n >> 1) >> ((n & 1) * 4)) & 15).toString(16); }).join('');
+        return { pitch: freq / slots / len, vol, tone: wave };
+      }
+      const hi = g(0x20 + c), patch = g(0x30 + c) >> 4;
+      return hi & 0x10 ? { pitch: (g(0x10 + c) | ((hi & 1) << 8)) * 2 ** ((hi >> 1) & 7), vol: 15 - (g(0x30 + c) & 15), tone: patch ? String(patch) : `custom ${[0, 1, 2, 3, 4, 5, 6, 7].map(g).join(',')}` } : null;
+    });
+  });
+}
+
+interface Result { chip: Chip; frames: number; lag: number; channels: Array<{ sounding: number; onOff: number; pitch: number; /** pitch differs from the console frame and both its neighbours */ wrong: number; cents: number; vol: number; tone: number; first?: string }>; lossy: string[]; want: Voice[][]; got: Voice[][] }
+
+async function compare(rel: string, chip: Chip, seconds: number): Promise<Result> {
+  const bytes = readSong(rel);
+  const m = await parseFurnaceSong(bytes.slice(0));
+  const dir = path.join(repoRoot, 'public/nes/famistudio');
+  const metaOf = (n: string): FamistudioMeta => JSON.parse(fs.readFileSync(path.join(dir, `${n}.json`), 'utf8'));
+  const song = furnaceToFamistudio(m, 0, metaOf('player').dpcmCap);
+  expect(song.chip).toBe(chip);
+  const name = famistudioPlayerName(song), meta = metaOf(name);
+  const rom = buildFamistudioRom(new Uint8Array(fs.readFileSync(path.join(dir, `${name}.nes`))), meta, song, {});
+  const hz = song.pal ? 50.0070 : 60.0988, frames = Math.floor(seconds * hz);
+  // One second more than compared: `frames` counts 60.0988 Hz console frames, the capture 60 Hz ticks. Without it the reference
+  // stops about 3 frames early on 64 s and holds its last registers (carve_your_own_path channel 6 frames 3843-3845).
+  const { batches } = await captureBatches(rel, seconds + 1);
+  // The dispatch ticks at the song's rate; a console frame shows the state after the ticks that fall in it.
+  const perFrame = 44100 / (song.pal ? 50 : 60);
+  const ref: Tick[] = Array.from({ length: frames }, () => []);
+  for (const e of batchesToNesEvents(batches)) if (e.kind !== 'control' && e.chip === chip) ref[Math.floor(e.sample / perFrame + 0.5)]?.push([e.addr, e.value]);
+  const nmi = rom[meta.prgOffset + 0x7ffa] | (rom[meta.prgOffset + 0x7ffb] << 8);
+  const bus = mesen(rom, frames + 60, Math.ceil(frames / 20) + 60, [...APU_RANGES, ...RANGES[chip]], { tickAddress: nmi, region: song.pal ? undefined : 'Ntsc' }).writes;
+  const channels = { vrc6: 3, mmc5: 2, n163: 8, vrc7: 6 }[chip];
+  const want = voices(chip, chip === 'n163' ? mergeN163(ref, n163ChannelsOf(m).furnace) : ref, channels), got = voices(chip, toRegisters(chip, bus), channels);
+  // The driver bends an N163 note in steps of 16 x channels register units (envelope unit << pitch shift, 18-bit register), 16 / wave
+  // length in `pitch`: within half a step it plays the nearest pitch it has (channel 6 frames 4103-4111, 02FF to the floor: 0.31 for 0.28).
+  const differs = (a: { pitch: number; tone: string }, b: { pitch: number }): boolean => chip === 'n163'
+    ? Math.abs(1200 * Math.log2(b.pitch / a.pitch)) > 3 && Math.abs(b.pitch - a.pitch) > 8 / a.tone.length : a.pitch !== b.pitch;
+  const on = (v: Voice[][]): number => v.findIndex((f) => f.some(Boolean));
+  const lag = on(got) - on(want);
+  const out: Result = { chip, frames, lag, channels: [], lossy: song.lossy, want, got };
+  for (let c = 0; c < channels; c++) {
+    const s: Result['channels'][number] = { sounding: 0, onOff: 0, pitch: 0, wrong: 0, cents: 0, vol: 0, tone: 0 };
+    for (let t = 0; t < frames; t++) {
+      const a = want[t][c], b = got[t + lag]?.[c] ?? null;
+      if (a) s.sounding++;
+      if (!a && !b) continue;
+      let bad = '';
+      if (!a || !b) { s.onOff++; bad = 'sounding'; } else {
+        const cents = Math.abs(1200 * Math.log2(b.pitch / a.pitch));
+        if (differs(a, b)) {
+          s.pitch++;
+          if ([-1, 1].every((d) => { const n = got[t + lag + d]?.[c]; return !n || (Math.abs(1200 * Math.log2(n.pitch / a.pitch)) > 3 && differs(a, n)); })) s.wrong++;
+          s.cents = Math.max(s.cents, Math.round(cents)); bad = 'pitch';
+        }
+        if (a.vol !== b.vol) { s.vol++; bad ||= 'vol'; }
+        if (a.tone !== b.tone) { s.tone++; bad ||= 'tone'; }
+      }
+      if (bad) s.first ??= `frame ${t} ${bad}: want ${JSON.stringify(a)} got ${JSON.stringify(b)}`;
+    }
+    out.channels.push(s);
+  }
+  return out;
+}
+
+const SONGS: Array<[string, Chip, number]> = [
+  ['furnace/nes/one_sided_love.fur', 'mmc5', 175],
+  ['furnace/nes/carve_your_own_path.fur', 'n163', 280],
+  ['furnace/nes/Byte-Sized Bop.fur', 'vrc7', 160],
+  ['furnace/nes/smashtv.fur', 'vrc6', 180],
+  ['furnace/nes/oby1_ingame.fur', 'vrc6', 230],
+];
+
+describe.skipIf(!fs.existsSync(MESEN))('NES cartridge expansion chips against the Furnace chip code', () => {
+  beforeAll(setupDispatchCapture, 120000);
+  it('halves the N163 frequency of a 16-sample wave with length compensation (carve_your_own_path channel 6)', async () => {
+    // 80 s: the 02xx / 03xx slides of channel 6 start at frame 4103 (68 s).
+    const res = await compare('furnace/nes/carve_your_own_path.fur', 'n163', 80);
+    expect(res.channels[5].sounding).toBeGreaterThan(100);
+    expect(res.channels.map((c) => c.wrong)).toEqual(Array(8).fill(0));
+  }, 300000);
+  it('plays Furnace\'s F-numbers on the VRC7 (Byte-Sized Bop)', async () => {
+    const res = await compare('furnace/nes/Byte-Sized Bop.fur', 'vrc7', 20);
+    expect(res.channels[0].sounding).toBeGreaterThan(300);
+    expect(res.channels.map((c) => c.wrong)).toEqual(Array(6).fill(0));
+  }, 300000);
+  // Periods over 2047 played as 2047, and the ROM's exact note table was one off Furnace's rounded one.
+  it('plays the VRC6 pulses on Furnace\'s 12-bit periods (smashtv)', async () => {
+    const res = await compare('furnace/nes/smashtv.fur', 'vrc6', 60);
+    expect(res.want.some((f) => [0, 1].some((c) => (f[c]?.pitch ?? 0) > 0x7ff))).toBe(true);
+    expect(res.channels.slice(0, 2).map((c) => c.wrong)).toEqual([0, 0]);
+  }, 300000);
+  const report = process.env.NES_LOCKSTEP_FULL;
+  it.runIf(report)('whole songs, report', async () => {
+    const all: Record<string, unknown> = {};
+    for (const [rel, chip, seconds] of SONGS.filter(([f]) => f.includes(process.env.NES_LOCKSTEP_ONLY ?? ''))) {
+      try { all[rel] = await compare(rel, chip, seconds); } catch (e) { all[rel] = String((e as Error).message).slice(0, 400); }
+      fs.writeFileSync(report!, JSON.stringify(all, null, 1));
+    }
+  }, 1800000);
+});

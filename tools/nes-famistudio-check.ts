@@ -77,7 +77,8 @@ function sounding(writes: Array<Array<[number, number]>>): { frames: number[]; f
   return { frames, firstHz };
 }
 
-const FURNACE = '/Applications/Furnace.app/Contents/MacOS/furnace';
+// The app, else the command-line build in this repo (same list as tools/zx-pt3-check.ts).
+const FURNACE = process.env.FURNACE_CLI ?? ['/Applications/Furnace.app/Contents/MacOS/furnace', path.join(ROOT, 'third-party/furnace-master/build-headless/build/furnace')].find((f) => existsSync(f)) ?? 'furnace';
 
 /** Furnace's own render of the song as per-tick 2A03 writes: furnace -vgmout, VGM B4 (NES APU) commands binned by tick. */
 function furnaceTicks(furPath: string, romHz: number, ticks: number, ay?: Array<Array<[number, number]>>, fds?: Array<Array<[number, number]>>): Array<Array<[number, number]>> {

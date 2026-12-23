@@ -1,0 +1,658 @@
+{
+ "Future_Re-ference": {
+  "inputHash": "167017278fd8",
+  "pass": true,
+  "ticks": 23478,
+  "writes": 203300,
+  "expWrites": 0,
+  "diffs": 0,
+  "player": "player-fme7",
+  "pal": false
+ },
+ "Byte-Sized Bop": {
+  "inputHash": "499ace53b525",
+  "pass": true,
+  "ticks": 9663,
+  "writes": 309505,
+  "expWrites": 229198,
+  "diffs": 0,
+  "player": "player-vrc7",
+  "pal": false
+ },
+ "Famitune1": {
+  "inputHash": "3a68e50ec596",
+  "pass": true,
+  "ticks": 13142,
+  "writes": 229817,
+  "expWrites": 118226,
+  "diffs": 0,
+  "player": "player-vrc6",
+  "pal": false
+ },
+ "Fur_Nes": {
+  "inputHash": "d94c195fafbe",
+  "pass": true,
+  "ticks": 5360,
+  "writes": 49357,
+  "expWrites": 0,
+  "diffs": 0,
+  "player": "player",
+  "pal": false
+ },
+ "Rise_against_the_ashes_to_the_new_dawn": {
+  "inputHash": "a1a15eddbfaf",
+  "pass": true,
+  "ticks": 50339,
+  "writes": 873885,
+  "expWrites": 441923,
+  "diffs": 0,
+  "player": "player-vrc6w",
+  "pal": false
+ },
+ "Sky Sanctuary Zone": {
+  "inputHash": "b29005000f9a",
+  "pass": true,
+  "ticks": 6895,
+  "writes": 63402,
+  "expWrites": 0,
+  "diffs": 0,
+  "player": "player",
+  "pal": false
+ },
+ "Super cool and awesome samurai": {
+  "inputHash": "2c7f0ba2d188",
+  "pass": true,
+  "ticks": 10059,
+  "writes": 98725,
+  "expWrites": 0,
+  "diffs": 0,
+  "player": "player",
+  "pal": false
+ },
+ "Super_Space_Invaders_Title": {
+  "inputHash": "93460f56ac33",
+  "pass": true,
+  "ticks": 9580,
+  "writes": 70573,
+  "expWrites": 0,
+  "diffs": 0,
+  "player": "player",
+  "pal": false
+ },
+ "The Cheetahmen": {
+  "inputHash": "d2d9b44ef330",
+  "pass": true,
+  "ticks": 23006,
+  "writes": 143091,
+  "expWrites": 0,
+  "diffs": 0,
+  "player": "player",
+  "pal": false
+ },
+ "The East": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "player": "player-fds",
+  "pal": false,
+  "refused": "NSFe export does not support FDS songs. Use the NES ROM export, which writes a disk image."
+ },
+ "blanketcritter release ver": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 241, not NES 2A03"
+ },
+ "carve_your_own_path": {
+  "inputHash": "721be08ab40a",
+  "pass": true,
+  "ticks": 27210,
+  "writes": 1778369,
+  "expWrites": 1560511,
+  "diffs": 0,
+  "player": "player-n163-8w",
+  "pal": false
+ },
+ "christmas-fever": {
+  "inputHash": "7a5484ea04c1",
+  "pass": true,
+  "ticks": 17682,
+  "writes": 151930,
+  "expWrites": 0,
+  "diffs": 0,
+  "player": "player",
+  "pal": false
+ },
+ "going_up_a_step_at_time": {
+  "inputHash": "0b2561cfdee5",
+  "pass": true,
+  "ticks": 12289,
+  "writes": 217044,
+  "expWrites": 99439,
+  "diffs": 0,
+  "player": "player-vrc6",
+  "pal": false
+ },
+ "infinity": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "player": "player-fds",
+  "pal": false,
+  "refused": "NSFe export does not support FDS songs. Use the NES ROM export, which writes a disk image."
+ },
+ "nes_feature_test": {
+  "inputHash": "7564c7353380",
+  "pass": true,
+  "ticks": 1382,
+  "writes": 12886,
+  "expWrites": 0,
+  "diffs": 0,
+  "player": "player",
+  "pal": false
+ },
+ "oby1_ingame": {
+  "inputHash": "d6c0d5546c70",
+  "pass": true,
+  "ticks": 19170,
+  "writes": 352368,
+  "expWrites": 163650,
+  "diffs": 0,
+  "player": "player-vrc6-pal",
+  "pal": true
+ },
+ "one_sided_love": {
+  "inputHash": "941b1db35164",
+  "pass": true,
+  "ticks": 11578,
+  "writes": 144060,
+  "expWrites": 44999,
+  "diffs": 0,
+  "player": "player-mmc5",
+  "pal": false
+ },
+ "smashtv": {
+  "inputHash": "1e5dd02c52df",
+  "pass": true,
+  "ticks": 15294,
+  "writes": 232159,
+  "expWrites": 107058,
+  "diffs": 0,
+  "player": "player-vrc6",
+  "pal": false
+ },
+ "sweatsmile_bossfight": {
+  "inputHash": "155a21d9a361",
+  "pass": true,
+  "ticks": 6895,
+  "writes": 120836,
+  "expWrites": 58983,
+  "diffs": 0,
+  "player": "player-vrc6",
+  "pal": false
+ },
+ "the_best-1990": {
+  "inputHash": "6e0f544264c4",
+  "pass": true,
+  "ticks": 6127,
+  "writes": 59779,
+  "expWrites": 0,
+  "diffs": 0,
+  "player": "player-pal",
+  "pal": true
+ },
+ "turtle_byte": {
+  "inputHash": "eba48bbd4c72",
+  "pass": true,
+  "ticks": 25500,
+  "writes": 258517,
+  "expWrites": 0,
+  "diffs": 0,
+  "player": "player-pal",
+  "pal": true
+ },
+ "1_bit_bros": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 147, not NES 2A03"
+ },
+ "Between_the_Circuits": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 7, not NES 2A03"
+ },
+ "CR_yasui_cs": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 151, not NES 2A03"
+ },
+ "Chip_Duel_AY-3-8910+SN76489": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 128, not NES 2A03"
+ },
+ "Cossack Stage Boss": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "player": "player-fds",
+  "pal": false,
+  "refused": "NSFe export does not support FDS songs. Use the NES ROM export, which writes a disk image."
+ },
+ "Entry_2xSID3+ES5506": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 245, not NES 2A03"
+ },
+ "FamiMega Aliance": {
+  "inputHash": "75d948683ce8",
+  "pass": true,
+  "ticks": 11306,
+  "writes": 101832,
+  "expWrites": 0,
+  "diffs": 0,
+  "player": "player-fme7",
+  "pal": false
+ },
+ "Fantasy_Chip_Christmas": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 3, not NES 2A03"
+ },
+ "Fight Against the Dark Matter": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 152, not NES 2A03"
+ },
+ "Furnace-tan VS the spirit of the Mask": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 152, not NES 2A03"
+ },
+ "Fusion": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 152, not NES 2A03"
+ },
+ "HoldOn": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 129, not NES 2A03"
+ },
+ "Jet_Pack_Adventure_GBAesque": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 192, not NES 2A03"
+ },
+ "MegaMari-Cirno": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 186, not NES 2A03"
+ },
+ "Melancholy_Girl_multichip": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 204, not NES 2A03"
+ },
+ "MetalSlug_BaseCamp_SMS_TIA": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 3, not NES 2A03"
+ },
+ "Namco_C30_C219_Loop": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 187, not NES 2A03"
+ },
+ "OPL3_SegaPCM_Xeno_Crisis_-_Facility_Area_2": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 145, not NES 2A03"
+ },
+ "PinBot-C30C140": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 187, not NES 2A03"
+ },
+ "Sunset Hill Zone Act 2": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 135, not NES 2A03"
+ },
+ "TheOnlyWayIsForward": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 131, not NES 2A03"
+ },
+ "WakeUpAndDance_MMC5_SM8521": {
+  "inputHash": "1a1b57b17681",
+  "pass": true,
+  "ticks": 9308,
+  "writes": 74118,
+  "expWrites": 36886,
+  "diffs": 0,
+  "player": "player-mmc5",
+  "pal": false
+ },
+ "all_old_zero_new": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 245, not NES 2A03"
+ },
+ "collab": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 7, not NES 2A03"
+ },
+ "cueball": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 130, not NES 2A03"
+ },
+ "double-dragon-stage1": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 182, not NES 2A03"
+ },
+ "government funding breakcore-ish remix": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 7, not NES 2A03"
+ },
+ "invicibility_mmc5_n163_fds": {
+  "inputHash": "935c235c289c",
+  "pass": true,
+  "ticks": 1716,
+  "writes": 13768,
+  "expWrites": 6904,
+  "diffs": 0,
+  "player": "player-mmc5",
+  "pal": false
+ },
+ "meteor_shower": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 131, not NES 2A03"
+ },
+ "one": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 145, not NES 2A03"
+ },
+ "pont of noreturn": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 130, not NES 2A03"
+ },
+ "ridiculous_game": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 151, not NES 2A03"
+ },
+ "satellite_interconnects": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 135, not NES 2A03"
+ },
+ "second_dimension_demo": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 145, not NES 2A03"
+ },
+ "silverlining": {
+  "inputHash": "7a596fb59ae3",
+  "pass": true,
+  "ticks": 8152,
+  "writes": 75684,
+  "expWrites": 0,
+  "diffs": 0,
+  "player": "player",
+  "pal": false
+ },
+ "skate_or_die": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 5, not NES 2A03"
+ },
+ "splashingwater": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 176, not NES 2A03"
+ },
+ "steak": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 135, not NES 2A03"
+ },
+ "sunlight": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 152, not NES 2A03"
+ },
+ "super_fantasy_zone_mango": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 151, not NES 2A03"
+ },
+ "the tempest's melody": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 240, not NES 2A03"
+ },
+ "track8_n163_k053260": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 140, not NES 2A03"
+ },
+ "urgency": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "refused": "first chip is system 152, not NES 2A03"
+ },
+ "delarosamazapan": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "player": "player-vrc7",
+  "pal": false,
+  "refused": "song data 16540 bytes > 16384"
+ },
+ "The Emptyness": {
+  "inputHash": "",
+  "pass": false,
+  "ticks": 0,
+  "writes": 0,
+  "expWrites": 0,
+  "diffs": 0,
+  "player": "player-mmc5",
+  "pal": false,
+  "refused": "song data 23688 bytes > 16384"
+ },
+ "Famitune1 +s5b-fixture": {
+  "inputHash": "4119556ef5aa",
+  "pass": true,
+  "ticks": 13142,
+  "writes": 348147,
+  "expWrites": 236556,
+  "diffs": 0,
+  "player": "player-s5b",
+  "pal": false
+ },
+ "Famitune1 +n163-fixture": {
+  "inputHash": "6221f2e18951",
+  "pass": true,
+  "ticks": 13142,
+  "writes": 261061,
+  "expWrites": 149470,
+  "diffs": 0,
+  "player": "player-n163-2",
+  "pal": false
+ }
+}
