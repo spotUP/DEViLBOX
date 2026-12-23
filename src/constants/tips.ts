@@ -527,11 +527,6 @@ export const DEVILBOX_TIPS: Tip[] = [
     category: 'workflow'
   },
   {
-    title: "Pattern Minimap",
-    content: "The minimap on the right shows an overview of your pattern. Click to jump to any row instantly!",
-    category: 'workflow'
-  },
-  {
     title: "VU Meters",
     content: "Watch the channel VU meters to spot clipping before it happens. Red = too hot, back off the volume!",
     category: 'workflow'

@@ -35,7 +35,6 @@ describe('TrackerView renders one tree', () => {
       ['editor-controls', '<EditorControlsBar'],
       ['pattern-order', '<PatternOrderSidebar'],
       ['pattern-options', '<PatternBottomBar'],
-      ['minimap', '<MinimapWrapper'],
       ['pitch', '<DJPitchSlider'],
       ['dub-deck', '<DubDeckStrip'],
       ['chop', '<ChopStrip'],

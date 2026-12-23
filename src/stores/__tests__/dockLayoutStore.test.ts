@@ -11,7 +11,7 @@ describe('useDockLayoutStore', () => {
   beforeEach(() => useDockLayoutStore.setState({ layouts: {} }));
 
   it('an absent panel is home: the empty store is today\'s layout', () => {
-    expect(useDockLayoutStore.getState().layouts.tracker?.panels.minimap).toBeUndefined();
+    expect(useDockLayoutStore.getState().layouts.tracker?.panels['pattern-order']).toBeUndefined();
   });
 
   it('every main view has panels in the table', () => {
@@ -20,19 +20,19 @@ describe('useDockLayoutStore', () => {
 
   it('moves a panel to an allowed zone and back home', () => {
     const { movePanel } = useDockLayoutStore.getState();
-    movePanel('tracker', 'minimap', { kind: 'dock', zone: 'left', index: 0 });
-    expect(useDockLayoutStore.getState().layouts.tracker?.panels.minimap).toEqual({ kind: 'dock', zone: 'left', index: 0 });
-    movePanel('tracker', 'minimap', null);
-    expect(useDockLayoutStore.getState().layouts.tracker?.panels.minimap).toBeUndefined();
+    movePanel('tracker', 'pattern-order', { kind: 'dock', zone: 'left', index: 0 });
+    expect(useDockLayoutStore.getState().layouts.tracker?.panels['pattern-order']).toEqual({ kind: 'dock', zone: 'left', index: 0 });
+    movePanel('tracker', 'pattern-order', null);
+    expect(useDockLayoutStore.getState().layouts.tracker?.panels['pattern-order']).toBeUndefined();
   });
 
   it('a disallowed zone or a panel of another view falls back to home', () => {
     const { movePanel } = useDockLayoutStore.getState();
-    movePanel('tracker', 'minimap', { kind: 'dock', zone: 'top', index: 0 });
-    movePanel('dj', 'minimap', { kind: 'dock', zone: 'left', index: 0 });
+    movePanel('tracker', 'pattern-order', { kind: 'dock', zone: 'top', index: 0 });
+    movePanel('dj', 'pattern-order', { kind: 'dock', zone: 'left', index: 0 });
     const { layouts } = useDockLayoutStore.getState();
-    expect(layouts.tracker?.panels.minimap).toBeUndefined();
-    expect(layouts.dj?.panels.minimap).toBeUndefined();
+    expect(layouts.tracker?.panels['pattern-order']).toBeUndefined();
+    expect(layouts.dj?.panels['pattern-order']).toBeUndefined();
   });
 
   it('persisted unknown ids, views and zones are dropped at load', () => {
@@ -74,18 +74,18 @@ describe('useDockLayoutStore', () => {
 
   it('stack sizes are clamped to the panel minimum and cleared by null', () => {
     const s = useDockLayoutStore.getState();
-    s.setStackSize('tracker', 'minimap', 1);
-    expect(useDockLayoutStore.getState().layouts.tracker?.stackSizes.minimap).toBe(DOCK_PANELS.minimap.minHeight);
-    s.setStackSize('tracker', 'minimap', 240.4);
-    expect(useDockLayoutStore.getState().layouts.tracker?.stackSizes.minimap).toBe(240);
-    s.setStackSize('tracker', 'minimap', null);
-    expect(useDockLayoutStore.getState().layouts.tracker?.stackSizes.minimap).toBeUndefined();
+    s.setStackSize('tracker', 'pattern-order', 1);
+    expect(useDockLayoutStore.getState().layouts.tracker?.stackSizes['pattern-order']).toBe(DOCK_PANELS['pattern-order'].minHeight);
+    s.setStackSize('tracker', 'pattern-order', 240.4);
+    expect(useDockLayoutStore.getState().layouts.tracker?.stackSizes['pattern-order']).toBe(240);
+    s.setStackSize('tracker', 'pattern-order', null);
+    expect(useDockLayoutStore.getState().layouts.tracker?.stackSizes['pattern-order']).toBeUndefined();
   });
 
   it('reclampFloats pulls a float back inside a smaller window and leaves docked panels alone', () => {
     const s = useDockLayoutStore.getState();
     s.movePanel('tracker', 'scopes', { kind: 'float', x: 900, y: 700, w: 300, h: 100, z: 1 });
-    s.movePanel('tracker', 'minimap', { kind: 'dock', zone: 'left', index: 0 });
+    s.movePanel('tracker', 'pattern-order', { kind: 'dock', zone: 'left', index: 0 });
     s.reclampFloats('tracker', { width: 800, height: 600 });
     const panels = useDockLayoutStore.getState().layouts.tracker?.panels;
     const f = panels?.scopes;
@@ -95,12 +95,12 @@ describe('useDockLayoutStore', () => {
       expect(f.y + f.h).toBeLessThanOrEqual(600);
       expect(f.w).toBe(300);
     }
-    expect(panels?.minimap).toEqual({ kind: 'dock', zone: 'left', index: 0 });
+    expect(panels?.['pattern-order']).toEqual({ kind: 'dock', zone: 'left', index: 0 });
   });
 
   it('each main view keeps its own layout', () => {
     const s = useDockLayoutStore.getState();
-    s.movePanel('tracker', 'minimap', { kind: 'dock', zone: 'left', index: 0 });
+    s.movePanel('tracker', 'pattern-order', { kind: 'dock', zone: 'left', index: 0 });
     s.movePanel('dj', 'dj-waveforms', { kind: 'dock', zone: 'bottom', index: 0 });
     s.setZoneSize('dj', 'bottom', 300);
     s.resetView('tracker');
@@ -139,20 +139,20 @@ describe('hidden panels, reset and layout presets', () => {
 
   it('hides and shows a panel without losing its placement', () => {
     const s = useDockLayoutStore.getState();
-    s.movePanel('tracker', 'minimap', { kind: 'dock', zone: 'left', index: 0 });
-    s.setPanelHidden('tracker', 'minimap', true);
+    s.movePanel('tracker', 'pattern-order', { kind: 'dock', zone: 'left', index: 0 });
+    s.setPanelHidden('tracker', 'pattern-order', true);
     s.setPanelHidden('tracker', 'scopes', true);
-    expect(useDockLayoutStore.getState().layouts.tracker?.hidden).toEqual({ minimap: true, scopes: true });
-    s.setPanelHidden('tracker', 'minimap', false);
+    expect(useDockLayoutStore.getState().layouts.tracker?.hidden).toEqual({ 'pattern-order': true, scopes: true });
+    s.setPanelHidden('tracker', 'pattern-order', false);
     const t = useDockLayoutStore.getState().layouts.tracker;
     expect(t?.hidden).toEqual({ scopes: true });
-    expect(t?.panels.minimap).toEqual({ kind: 'dock', zone: 'left', index: 0 });
+    expect(t?.panels['pattern-order']).toEqual({ kind: 'dock', zone: 'left', index: 0 });
   });
 
   it('a panel of another view cannot be hidden; reset shows every panel again', () => {
     const s = useDockLayoutStore.getState();
-    s.setPanelHidden('dj', 'minimap', true);
-    expect(useDockLayoutStore.getState().layouts.dj?.hidden.minimap).toBeUndefined();
+    s.setPanelHidden('dj', 'pattern-order', true);
+    expect(useDockLayoutStore.getState().layouts.dj?.hidden['pattern-order']).toBeUndefined();
     s.setPanelHidden('tracker', 'scopes', true);
     s.resetView('tracker');
     expect(useDockLayoutStore.getState().layouts.tracker).toBeUndefined();
@@ -167,14 +167,14 @@ describe('hidden panels, reset and layout presets', () => {
   it('a preset restores placements and hidden panels; an old preset without dock resets the view', () => {
     const d = useDockLayoutStore.getState();
     const ui = useUIStore.getState();
-    d.movePanel('tracker', 'minimap', { kind: 'dock', zone: 'left', index: 0 });
+    d.movePanel('tracker', 'pattern-order', { kind: 'dock', zone: 'left', index: 0 });
     d.setPanelHidden('tracker', 'scopes', true);
     ui.saveLayoutPreset(0);
     d.resetView('tracker');
     d.movePanel('tracker', 'pitch', { kind: 'dock', zone: 'right', index: 0 });
     useUIStore.getState().loadLayoutPreset(0);
     const t = useDockLayoutStore.getState().layouts.tracker;
-    expect(t?.panels).toEqual({ minimap: { kind: 'dock', zone: 'left', index: 0 } });
+    expect(t?.panels).toEqual({ 'pattern-order': { kind: 'dock', zone: 'left', index: 0 } });
     expect(t?.hidden).toEqual({ scopes: true });
 
     const old = useUIStore.getState().layoutPresets[0];
@@ -208,20 +208,20 @@ describe('hidden panels, reset and layout presets', () => {
   it('validation keeps a valid popout origin and drops a nested popout origin', () => {
     const from = { kind: 'dock', zone: 'right', index: 0 } as const;
     const out = validateLayouts({ tracker: { panels: {
-      minimap: { kind: 'popout', w: 600, h: 400, from },
+      'pattern-order': { kind: 'popout', w: 600, h: 400, from },
       'dub-deck': { kind: 'popout', w: 600, h: 400, from: { kind: 'popout', w: 1, h: 1 } },
     } } });
-    expect(out.tracker?.panels.minimap).toEqual({ kind: 'popout', w: 600, h: 400, from });
+    expect(out.tracker?.panels['pattern-order']).toEqual({ kind: 'popout', w: 600, h: 400, from });
     expect(out.tracker?.panels['dub-deck']).toEqual({ kind: 'popout', w: 600, h: 400 });
   });
 
   it('on reload a popout settles to its origin (a browser blocks reopening the window without a click)', () => {
     const from = { kind: 'dock', zone: 'right', index: 0 } as const;
     const out = settlePopouts({ tracker: { panels: {
-      minimap: { kind: 'popout', w: 600, h: 400, from },
+      'pattern-order': { kind: 'popout', w: 600, h: 400, from },
       'instrument-editor': { kind: 'popout', w: 1000, h: 800 },
     }, zoneSizes: {}, stackSizes: {}, hidden: {} } });
-    expect(out.tracker?.panels.minimap).toEqual(from);
+    expect(out.tracker?.panels['pattern-order']).toEqual(from);
     expect(out.tracker?.panels['instrument-editor']).toBeUndefined();
   });
 });

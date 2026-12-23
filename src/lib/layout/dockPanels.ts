@@ -44,7 +44,6 @@ export const DOCK_PANELS = {
   'pattern-order': { view: 'tracker', title: 'Order', zones: SIDE, minWidth: MIN_W, minHeight: MIN_H },
   chop: { view: 'tracker', title: 'Chop', zones: STRIP, minWidth: MIN_W, minHeight: MIN_H },
   'dub-deck': { view: 'tracker', title: 'Dub Deck', zones: STRIP, minWidth: MIN_W, minHeight: DUB_DECK_MIN_HEIGHT },
-  minimap: { view: 'tracker', title: 'Minimap', zones: SIDE, minWidth: 40, minHeight: MIN_H },
   pitch: { view: 'tracker', title: 'Pitch', zones: SIDE, minWidth: 24, minHeight: MIN_H },
   'instrument-list': { view: 'tracker', title: 'Instruments', zones: SIDE, minWidth: SIDE_PANEL_MIN_WIDTH.instrumentList, minHeight: MIN_H },
   // Tracker view, float only (plan 1b)

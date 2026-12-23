@@ -61,7 +61,6 @@ import { PatternLibraryDock } from './PatternLibraryPanel';
 import { MixerDock } from '@components/mixer/MixerPanel';
 import { MusicLineView } from '@/components/musicline/MusicLineView';
 import { DJPitchSlider } from '@components/transport/DJPitchSlider';
-import { PatternMinimap } from './PatternMinimap';
 import { AutomationPanel } from '@components/automation/AutomationPanel';
 import { useAutomationStore } from '@stores/useAutomationStore';
 import { GTUltraView } from '@components/gtultra/GTUltraView';
@@ -101,27 +100,6 @@ interface TrackerViewProps {
   showImportModule?: boolean;
   showPatterns?: boolean;
 }
-
-/** Wrapper that measures its own height and passes it to PatternMinimap */
-const MinimapWrapper: React.FC = () => {
-  const ref = React.useRef<HTMLDivElement>(null);
-  const [h, setH] = React.useState(400);
-  React.useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new ResizeObserver((entries) => {
-      for (const entry of entries) setH(entry.contentRect.height);
-    });
-    obs.observe(el);
-    setH(el.clientHeight);
-    return () => obs.disconnect();
-  }, []);
-  return (
-    <div ref={ref} className="flex-shrink-0 self-stretch border-l border-ft2-border">
-      <PatternMinimap height={h} />
-    </div>
-  );
-};
 
 /** Stable no-op: an inline arrow broke PatternEditorCanvas's React.memo on every TrackerView render. */
 
@@ -726,11 +704,6 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
           )}
 
         </div>
-        {!editorFullscreen && viewMode === 'tracker' && (
-          <ResponsivePanel id="minimap" title="Minimap" phone="hide">
-            <MinimapWrapper />
-          </ResponsivePanel>
-        )}
 
         {/* DJ Pitch Slider - Flex item 3 (hidden in fullscreen) */}
         {!editorFullscreen && (

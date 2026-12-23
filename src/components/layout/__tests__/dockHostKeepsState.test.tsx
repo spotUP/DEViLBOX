@@ -23,9 +23,9 @@ describe('DockHost keeps panel state while moving', () => {
     render(
       <DockHost view="tracker">
         <div data-testid="home-parent">
-          <ResponsivePanel id="minimap" title="Minimap" phone="hide"><Counter /></ResponsivePanel>
+          <ResponsivePanel id="pattern-order" title="Order" phone="hide"><Counter /></ResponsivePanel>
         </div>
-        <DockSlot slot="zone:left:minimap" className="zone-left" />
+        <DockSlot slot="zone:left:pattern-order" className="zone-left" />
       </DockHost>,
     );
     const counter = () => screen.getByTestId('counter');
@@ -36,17 +36,17 @@ describe('DockHost keeps panel state while moving', () => {
     fireEvent.click(counter());
     expect(counter().textContent).toBe('2');
 
-    act(() => useDockLayoutStore.getState().movePanel('tracker', 'minimap', { kind: 'dock', zone: 'left', index: 0 }));
+    act(() => useDockLayoutStore.getState().movePanel('tracker', 'pattern-order', { kind: 'dock', zone: 'left', index: 0 }));
     expect(inside('.zone-left')).toBe(true);
     expect(counter().textContent).toBe('2');
     fireEvent.click(counter());
 
-    act(() => useDockLayoutStore.getState().movePanel('tracker', 'minimap', { kind: 'float', x: 10, y: 10, w: 200, h: 200, z: 1 }));
+    act(() => useDockLayoutStore.getState().movePanel('tracker', 'pattern-order', { kind: 'float', x: 10, y: 10, w: 200, h: 200, z: 1 }));
     // The view's FloatLayer (inside DockHost) holds the float window and its slot.
-    expect(inside('[data-dock-float="minimap"]')).toBe(true);
+    expect(inside('[data-dock-float="pattern-order"]')).toBe(true);
     expect(counter().textContent).toBe('3');
 
-    act(() => useDockLayoutStore.getState().movePanel('tracker', 'minimap', null));
+    act(() => useDockLayoutStore.getState().movePanel('tracker', 'pattern-order', null));
     expect(inside('[data-testid="home-parent"]')).toBe(true);
     expect(counter().textContent).toBe('3');
   });

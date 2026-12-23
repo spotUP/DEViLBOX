@@ -8,13 +8,13 @@ import { useDockLayoutStore } from '@stores/useDockLayoutStore';
 
 /**
  * Plan thoughts/shared/plans/2026-12-15-panel-docking.md, phase 2: the keyboard sensor on a panel's grip
- * moves `minimap` into the left dock zone and back home, without remounting the panel.
+ * moves `pattern-order` into the left dock zone and back home, without remounting the panel.
  * jsdom has no layout, so drop targets get fixed rects by their `data-dock-target` id.
  */
 const RECTS: Record<string, [number, number, number, number]> = {
   'zone:left': [0, 0, 30, 300],
   'zone:right': [900, 0, 30, 300],
-  'home:minimap': [600, 0, 30, 300],
+  'home:pattern-order': [600, 0, 30, 300],
 };
 
 function rect(x: number, y: number, w: number, h: number): DOMRect {
@@ -30,7 +30,7 @@ const tick = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
 
 /** Pick the panel up, arrow to `target`, drop. */
 async function keyboardMove(target: string) {
-  const grip = screen.getByRole('button', { name: 'Move Minimap' });
+  const grip = screen.getByRole('button', { name: 'Move Order' });
   grip.focus();
   fireEvent.keyDown(grip, { code: 'Space', key: ' ' });
   await tick(); // the sensor attaches its keydown listener on the next tick
@@ -50,7 +50,7 @@ describe('dock drag with the keyboard', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
       const id = this.getAttribute('data-dock-target');
       if (id && RECTS[id]) return rect(...RECTS[id]);
-      if (this.getAttribute('aria-label') === 'Move Minimap') return rect(500, 0, 16, 16);
+      if (this.getAttribute('aria-label') === 'Move Order') return rect(500, 0, 16, 16);
       return rect(0, 0, 0, 0);
     });
     if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = () => {};
@@ -60,13 +60,13 @@ describe('dock drag with the keyboard', () => {
     vi.restoreAllMocks();
   });
 
-  it('moves minimap to the left zone and back home, keeping its state', async () => {
+  it('moves pattern-order to the left zone and back home, keeping its state', async () => {
     render(
       <DockHost view="tracker">
         <div data-dock-frame="tracker">
           <DockZone zone="left" />
           <div data-testid="home-parent">
-            <ResponsivePanel id="minimap" title="Minimap" phone="hide"><Counter /></ResponsivePanel>
+            <ResponsivePanel id="pattern-order" title="Order" phone="hide"><Counter /></ResponsivePanel>
           </div>
           <DockZone zone="right" />
         </div>
@@ -77,14 +77,14 @@ describe('dock drag with the keyboard', () => {
     expect(counter().textContent).toBe('1');
 
     await keyboardMove('zone:left');
-    expect(useDockLayoutStore.getState().layouts.tracker?.panels.minimap).toEqual({ kind: 'dock', zone: 'left', index: 0 });
-    expect(counter().closest('[data-dock-slot="zone:left:minimap"]')).not.toBeNull();
+    expect(useDockLayoutStore.getState().layouts.tracker?.panels['pattern-order']).toEqual({ kind: 'dock', zone: 'left', index: 0 });
+    expect(counter().closest('[data-dock-slot="zone:left:pattern-order"]')).not.toBeNull();
     expect(counter().textContent).toBe('1');
     // Moved: the header row with the title is always shown.
-    expect(screen.getByRole('button', { name: 'Return Minimap to its home place' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Return Order to its home place' })).toBeTruthy();
 
-    await keyboardMove('home:minimap');
-    expect(useDockLayoutStore.getState().layouts.tracker?.panels.minimap).toBeUndefined();
+    await keyboardMove('home:pattern-order');
+    expect(useDockLayoutStore.getState().layouts.tracker?.panels['pattern-order']).toBeUndefined();
     expect(counter().closest('[data-testid="home-parent"]')).not.toBeNull();
     expect(counter().textContent).toBe('1');
     expect(document.querySelector('[data-dock-zone]')).toBeNull();

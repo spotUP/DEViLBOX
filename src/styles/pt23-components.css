@@ -287,11 +287,3 @@
   color: var(--color-text-secondary) !important;
 }
 
-[data-format-treatments~="panelBevel"] [data-ui="pattern-minimap"] rect {
-  fill: var(--color-border);
-}
-
-[data-format-treatments~="panelBevel"] [data-ui="pattern-minimap"] rect:last-child {
-  fill: var(--color-text-secondary); /* active row */
-}
-
