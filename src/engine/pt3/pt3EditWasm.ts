@@ -29,6 +29,7 @@ export interface Pt3EditModule {
   _pt3_ornament_len(i: number): number;
   _pt3_ornament_loop(i: number): number;
   _pt3_apply(ptr: number, size: number, grid: number, gridLen: number): number;
+  _pt3_key(ptr: number, size: number, sample: number, xmNote: number): number;
   _pt3_out_size(): number;
   _pt3_lossy(): number;
   UTF8ToString(p: number): string;
@@ -129,6 +130,19 @@ export async function pt3Apply(file: Uint8Array, patterns: ReadonlyMap<number, r
   } finally {
     m._free(ptr);
     m._free(gp);
+  }
+}
+
+/** The module holding one long note for a key on `sample` (C++ pt3_key); null when it has no such sample or note. */
+export async function pt3Key(file: Uint8Array, sample: number, xmNote: number, create?: CreatePt3Edit): Promise<Uint8Array | null> {
+  const m = await pt3EditModule(create);
+  const ptr = m._malloc(file.length);
+  m.HEAPU8.set(file, ptr);
+  try {
+    const out = m._pt3_key(ptr, file.length, sample, xmNote);
+    return out ? m.HEAPU8.slice(out, out + m._pt3_out_size()) : null;
+  } finally {
+    m._free(ptr);
   }
 }
 

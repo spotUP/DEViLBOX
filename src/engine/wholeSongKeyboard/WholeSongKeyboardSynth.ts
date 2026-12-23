@@ -30,11 +30,14 @@ import { BeRoTrackerEngine } from '@/engine/berotracker/BeRoTrackerEngine';
 import { RonKlarenEngine } from '@/engine/ronklaren/RonKlarenEngine';
 import { VoodooEngine } from '@/engine/voodoo/VoodooEngine';
 import { BuzEngine } from '@/engine/buz/BuzEngine';
+import { AyletKeyEngine } from '@/engine/aylet/AyletKeyEngine';
 
 /** What a whole-song engine must offer for keyboard preview. */
 export interface WholeSongKeyboardEngine {
   readonly output: GainNode;
-  /** 0-based instrument, Amiga period, velocity 0-64. */
+  /** The engine takes the XM note itself: an Amiga period is too coarse for its high notes. */
+  readonly takesNotes?: boolean;
+  /** 0-based instrument, Amiga period (the XM note with `takesNotes`), velocity 0-64. */
   noteOn(instrument: number, period: number, velocity: number, atTime?: number): void;
   noteOff(atTime?: number): void;
 }
@@ -55,6 +58,7 @@ export const WHOLE_SONG_KEYBOARD_ENGINES: Readonly<Record<string, () => WholeSon
   RonKlarenWasmSynth: () => RonKlarenEngine.getInstance(),
   VoodooWasmSynth: () => VoodooEngine.getInstance(),
   BuzWasmSynth: () => BuzEngine.getInstance(),
+  AyletSynth: () => AyletKeyEngine.getInstance(),
 };
 
 export function hasWholeSongKeyboard(synthType: string | null | undefined): boolean {
@@ -77,6 +81,8 @@ export class WholeSongKeyboardSynth implements DevilboxSynth {
   /** Semitones the grid names this instrument's notes above their period (audibleShift.ts). */
   private _noteShift = 0;
   private _ownsEngineConnection = false;
+  /** The note that sounds: the engine has one voice, so the release of an earlier key must not end it. */
+  private _heldNote: string | number | null = null;
 
   /** One connection from each engine output into a synth output (engines are singletons). */
   private static connectedEngines = new Set<WholeSongKeyboardEngine>();
@@ -96,13 +102,19 @@ export class WholeSongKeyboardSynth implements DevilboxSynth {
 
   triggerAttack(note?: string | number, time?: number, velocity?: number): void {
     if (this._disposed || note === undefined) return;
+    this._heldNote = note;
+    if (this.engine.takesNotes) {
+      this.engine.noteOn(this._instrumentIndex, midiToXMNote(typeof note === 'string' ? noteToMidi(note) : note), Math.round((velocity ?? 0.8) * 64), time);
+      return;
+    }
     const period = Math.round(keyboardNoteToPeriod(note) * 2 ** (this._noteShift / 12));
     if (period <= 0) return;
     this.engine.noteOn(this._instrumentIndex, period, Math.round((velocity ?? 0.8) * 64), time);
   }
 
-  triggerRelease(_note?: string | number, time?: number): void {
-    if (this._disposed) return;
+  triggerRelease(note?: string | number, time?: number): void {
+    if (this._disposed || (note !== undefined && this._heldNote !== null && note !== this._heldNote)) return;
+    this._heldNote = null;
     this.engine.noteOff(time);
   }
 

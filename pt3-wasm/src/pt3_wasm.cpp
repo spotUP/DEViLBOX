@@ -76,7 +76,10 @@ bool pt3Effect(int typ, int par, pt3::Effect& e) {
 }
 // Editable fields of a decoded cell, in grid form (also the layout pt3_pattern hands to TypeScript).
 void gridCell(const pt3::Cell& c, int32_t* o) {
-  o[0] = c.note == pt3::kNoteRelease ? 97 : c.note >= 0 ? xmNote(c.note) : 0;
+  // The grid names notes 1..96. A PT3 note above that (Penguin Adventure: 14 cells) shows blank: 97 would read as a
+  // release and 98.. as no note at all. Its line byte stays, mergeCell and patchLine only write a changed field.
+  int note = c.note >= 0 && c.note != pt3::kNoteRelease ? xmNote(c.note) : 0;
+  o[0] = c.note == pt3::kNoteRelease ? 97 : note <= 96 ? note : 0;
   o[1] = c.sample > 0 ? c.sample : 0;
   o[2] = c.volume >= 0 ? gridVolume(c.volume) : 0;
   o[3] = o[4] = o[5] = o[6] = 0;
@@ -319,6 +322,55 @@ EMSCRIPTEN_KEEPALIVE uint8_t* pt3_apply(const uint8_t* mod, int n, const int32_t
       if (!sameGrid(got, q.g + ((size_t)r * 3 + ch) * kGridInts)) g_lossy++;
     }
   }
+  return g_out.data();
+}
+// The module as a keyboard copy: channel A holds one grid note `xm` on `sample`, with the ornament, envelope, noise base
+// and volume the song first plays that sample with, for 64 rows of 255 ticks; B and C rest. pt3_out_size bytes; nullptr
+// when the module does not decode, lacks the sample, or its note table has no such note.
+EMSCRIPTEN_KEEPALIVE uint8_t* pt3_key(const uint8_t* mod, int n, int sample, int xm) {
+  pt3::Module m;
+  std::string err;
+  if (!pt3::decode(mod, (size_t)n, m, err) || sample < 1 || sample > 31 || !m.samples[sample].present) return nullptr;
+  g_mod = m;  // xmNote reads the note table
+  pt3::Cell key;
+  for (int k = 0; k < 96 && key.note < 0; k++) if (xmNote(k) == xm) key.note = k;
+  if (key.note < 0) return nullptr;
+  pt3::Cell now[3];  // what each channel holds, as the player keeps it from note to note
+  for (pt3::Cell& c : now) { c.sample = 1; c.ornament = 0; c.volume = 15; c.envType = 0; }
+  bool found = false;
+  for (size_t i = 0; i < m.positions.size() && !found; i++) {
+    const pt3::Pattern& P = m.patterns[m.positions[i]];
+    int noise = 0;  // Ns_Base starts every pattern at 0
+    for (int r = 0; r < P.rows && !found; r++) for (int ch = 0; ch < 3 && !found; ch++) {
+      const pt3::Cell& c = P.cell[ch][r];
+      pt3::Cell& h = now[ch];
+      if (c.sample >= 0) h.sample = c.sample;
+      if (c.ornament >= 0) h.ornament = c.ornament;
+      if (c.volume >= 0) h.volume = c.volume;
+      if (c.envType >= 0) { h.envType = c.envType; h.envPeriod = c.envPeriod; }
+      if (c.noise >= 0) noise = c.noise;
+      if (c.note < 0 || c.note == pt3::kNoteRelease || h.sample != sample || h.volume < 1) continue;
+      found = true;
+      key.ornament = h.ornament; key.volume = h.volume; key.envType = h.envType; key.envPeriod = h.envPeriod;
+      key.noise = noise;
+    }
+  }
+  if (!found) { key.ornament = 0; key.volume = 15; key.envType = 0; }
+  key.sample = sample;
+  g_out.assign(mod, mod + n);
+  const size_t a = g_out.size();
+  encodeLine(key, 64, g_out);
+  g_out.push_back(0x00);
+  const size_t rest = g_out.size();
+  g_out.insert(g_out.end(), {0xB1, 64, 0xC0});
+  if (g_out.size() > 0xFFFF) return nullptr;
+  const size_t e = (size_t)m.patPtr + 6 * m.positions[0];
+  for (int ch = 0; ch < 3; ch++) {
+    const size_t at = ch ? rest : a;
+    g_out[e + 2 * ch] = (uint8_t)at; g_out[e + 2 * ch + 1] = (uint8_t)(at >> 8);
+  }
+  g_out[100] = 255; g_out[101] = 1; g_out[102] = 0;  // speed, positions, loop
+  g_out[202] = 0xFF;                                 // the list ends after its first position
   return g_out.data();
 }
 EMSCRIPTEN_KEEPALIVE int pt3_out_size() { return (int)g_out.size(); }

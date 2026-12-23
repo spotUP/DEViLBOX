@@ -19,10 +19,13 @@ export class AyletEngine extends WASMSingletonBase {
   private static instance: AyletEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
 
-  private constructor() {
+  protected constructor() {
     super();
     this.initialize(AyletEngine.cache);
   }
+
+  /** False on the keyboard's engine: it loads a tune for every key. */
+  protected get logsLoads(): boolean { return true; }
 
   static getInstance(): AyletEngine {
     // AudioContext-swap guard (see JamCrackerEngine:48-63 for the reference).
@@ -68,7 +71,7 @@ export class AyletEngine extends WASMSingletonBase {
           break;
         case 'moduleLoaded':
           this.settleModuleLoad();
-          console.log(`[AyletEngine] AY file loaded: ${data.numTracks} song(s), playing ${data.track}`);
+          if (this.logsLoads) console.log(`[AyletEngine] AY file loaded: ${data.numTracks} song(s), playing ${data.track}`);
           break;
         case 'error':
           console.error('[AyletEngine]', data.message);

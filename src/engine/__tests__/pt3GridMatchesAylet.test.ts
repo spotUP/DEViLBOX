@@ -10,6 +10,7 @@ import { resolve } from 'node:path';
 const ROOT = resolve(__dirname, '../../..');
 const createPt3 = async () => (await import('../../../public/pt3/Pt3Edit.js')).default({ locateFile: (f: string) => resolve(ROOT, 'public/pt3', f) });
 import { parseZxtuneFile } from '@/lib/import/formats/ZxtuneParser';
+import { pt3Apply, pt3Grid } from '@/engine/pt3/pt3EditWasm';
 
 interface Aylet {
   HEAPU8: Uint8Array; _malloc(n: number): number; _free(p: number): void;
@@ -60,5 +61,30 @@ describe('PT3 grid matches the Bulba player in aylet', () => {
     const hits = events.filter((e) => periodToXm(periods[e.frame + 1][e.ch]) === e.note).length;
     expect(events.length).toBeGreaterThan(100);
     expect(hits / events.length).toBeGreaterThan(share);
+  });
+});
+
+describe('PT3 notes above the grid range', () => {
+  it('show blank, never a release, and keep their byte when the cell gets another instrument', async () => {
+    const file = new Uint8Array(song('brightentayle_-_Penguin_Adventure_Forest_Path__2014___3BM_OpenAir_2014__7_.pt3'));
+    const { patterns, noteOffsets, sampleOffsets } = await pt3Grid(file, createPt3);
+    const high: Array<{ p: number; r: number; c: number }> = [];
+    let notes = 0;
+    for (const [p, rows] of patterns) rows.forEach((cells, r) => cells.forEach((cell, c) => {
+      const byte = file[noteOffsets.get(p)![r][c]] ?? 0;
+      if (byte < 0x50 || byte > 0xaf) return;  // 0x50 + n: a note line (MM-PTxPlay.asm)
+      notes++;
+      expect(cell.note).toBeLessThanOrEqual(96);
+      if (cell.note === 0) high.push({ p, r, c });
+    }));
+    expect(notes).toBe(1553);
+    expect(high.length).toBe(14);
+    const { p, r, c } = high.find((h) => sampleOffsets.get(h.p)![h.r][h.c] >= 0)!;
+    const edited = patterns.get(p)!.map((row) => row.map((cell) => ({ ...cell })));
+    edited[r][c].instrument = edited[r][c].instrument === 1 ? 2 : 1;
+    const { bytes } = await pt3Apply(file, new Map([[p, edited]]), createPt3);
+    const again = await pt3Grid(bytes, createPt3);
+    expect(again.patterns.get(p)![r][c]).toMatchObject({ note: 0, instrument: edited[r][c].instrument });
+    expect(bytes[again.noteOffsets.get(p)![r][c]]).toBe(file[noteOffsets.get(p)![r][c]]);
   });
 });
