@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseFurnaceSong, type FurnaceModule } from '../../../import/formats/FurnaceSongParser';
-import { bestSlideStep, buildFamistudioRom, encodeEnvelope, expandProcMacro, famistudioPlayerName, fdsPitchOffset, fdsWaveSynthFrames, furnaceToFamistudio, loopPeriodicTail, mergeVibratoPitch, FDS_SYSTEM, type FamistudioMeta, type FurnaceWaveSynth } from '../famistudioSong';
+import { bestSlideStep, buildFamistudioRom, encodeEnvelope, expandProcMacro, famistudioPlayerName, fdsPitchOffset, fdsWaveSynthFrames, furnaceTableFreq, furnaceToFamistudio, loopPeriodicTail, mergeVibratoPitch, FDS_SYSTEM, type FamistudioMeta, type FurnaceWaveSynth } from '../famistudioSong';
 import { buildFamistudioFds, FDS_SIDE_BYTES } from '../fdsDisk';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../../..');
@@ -83,23 +83,22 @@ describe('FamiStudio export: FDS (infinity.fur, NES + FDS)', () => {
       expect(out.loop).toBe(0);
       return out.data.slice(0, 8);
     };
-    // Furnace -vgmout pulse1 frames 312-318: duty 2,1,1,1,2,2,2 (was 2,2,2,1,1,1,1 before the fix)
-    expect(lfo(1, 2, 192, 0, 416)).toEqual([2, 1, 1, 1, 2, 2, 2, 1]);
-    // saw volume, inst 8 "Arp 2": macro 10,11,11 then wraps to the bottom
-    expect(lfo(6, 11, 128, 1, 600).slice(0, 4)).toEqual([10, 11, 11, 6]);
+    // Furnace dev258 -vgmout pulse1 frame 314: duty still 2 (0.6.8.3 played 2,1,1,1,2,2,2; dev258 converts the speed on load).
+    expect(lfo(1, 2, 192, 0, 416)).toEqual([2, 2, 2, 1, 1, 1, 1, 1]);
+    // saw volume, inst 8 "Arp 2": macro 10,10,11 then wraps to the bottom
+    expect(lfo(6, 11, 128, 1, 600).slice(0, 4)).toEqual([10, 10, 11, 6]);
   });
 
-  it('writes the FDS note table Furnace 0.6.8.3 plays: rounded with linear pitch, truncated without (infinity_lp0 E-5)', async () => {
+  it('writes the FDS note table Furnace dev258 plays (pitchTable.cpp: one rounded octave, shifted)', async () => {
     const song = furnaceToFamistudio(await load(fur), 0, 0x2000);
     const meta = JSON.parse(readFileSync(path.join(ROOT, 'public/nes/famistudio/player-fds.json'), 'utf8')) as FamistudioMeta;
     const player = new Uint8Array(readFileSync(path.join(ROOT, 'public/nes/famistudio/player-fds.bin')));
     const tableAt = Buffer.from(player).indexOf(readFileSync(path.join(ROOT, 'third-party/famistudio/NoteTables/famistudio_fds_note_table_lsb.bin')));
     const entry = (rom: Uint8Array, i: number): number => rom[tableAt + i] | (rom[tableAt + 97 + i] << 8);
     expect([tableAt > 0, entry(player, 70), entry(player, 77)]).toEqual([true, 1031, 1545]); // stock table rounds
-    const linear = buildFamistudioRom(player, meta, { ...song, tuning: 440, fdsTruncate: undefined });
-    expect([entry(linear, 70), entry(linear, 77), entry(linear, 96)]).toEqual([1031, 1545, 4095]); // 4630 clamps like fds.cpp
-    const lp0 = buildFamistudioRom(player, meta, { ...song, tuning: 440, fdsTruncate: true });
-    expect([entry(lp0, 70), entry(lp0, 77)]).toEqual([1031, 1544]); // 1544.95: int baseFreq = double calcBaseFreq
+    const rom = buildFamistudioRom(player, meta, { ...song, tuning: 440 });
+    // Exact rounding gives 773 / 819 for E-3 / F-3; Furnace shifts a higher octave down and plays 772 / 818. 4630 clamps like fds.cpp.
+    expect([65, 66, 70, 77, 96].map((i) => entry(rom, i))).toEqual([772, 818, 1031, 1545, 4095]);
   });
 
   it('packs the player image into a .fds side: header, disk info, four files, bypass boot file then a skipped pad file', async () => {
@@ -141,9 +140,9 @@ describe('FamiStudio export: FDS (infinity.fur, NES + FDS)', () => {
 
 describe('FDS vibrato pitch offset', () => {
   // The East frame 813: Furnace 04x8 on C-5 (FDS note 85 + Triangle Echo arp -12 = table index 73, period 1226) plays
-  // 1251 1262 1251 1226 1202 1192; the ROM stayed at 1226.
+  // 1251 1261 1251 1226 1202 1192 (dev258 interpolates its pitch table; the exact curve gives 1262); the ROM stayed at 1226.
   it('moves C-5 by the same frequency steps Furnace plays', () => {
-    expect([44, 63, -44, -63].map((u) => 1226 + fdsPitchOffset(73, u))).toEqual([1251, 1262, 1202, 1192]);
+    expect([44, 63, -44, -63].map((u) => 1226 + fdsPitchOffset(73, u))).toEqual([1251, 1261, 1202, 1192]);
   });
 });
 
@@ -373,12 +372,12 @@ describe('FDS linear-pitch slide (infinity.fur order 6 row 9, E1 81 on E-3)', ()
     const lt = loopPeriodicTail(offs.map((o, i) => o - (offs[i - 1] ?? 0)));
     expect(env.indexOf(Buffer.from(encodeEnvelope(lt.deltas, lt.loop, -1, 'pitch', true)))).toBeGreaterThanOrEqual(0);
   }, 120000);
-  it('slides on the FDS frequency curve and lands on the target on the row tick: E-3 773 -> F-3 819', () => {
-    // Furnace 0.6.8.3 capture, FDS frames 958-959: 762 then 807 = table E-3 773 / F-3 819 under the LFO pitch macro's -11/-12
-    // (1 semitone per tick). Before the fix the slide was dropped under linear pitch and the channel held E-3.
-    const furAt = (u: number): number => 773 + fdsPitchOffset(65, u);
-    expect([furAt(0), furAt(128)]).toEqual([773, 819]);
-    const [step, curveErr] = bestSlideStep({ rawFrom: 0, furAt, fromPeriod: 773, toPeriod: 819, unitsPerTick: 128, totalUnits: 128, dirUp: true, furPitch: 0, fsOffset: 0, frames: 6, perTick: 1, guess: 92 });
+  it('slides on the FDS frequency curve and lands on the target on the row tick: E-3 772 -> F-3 818', () => {
+    // Furnace 0.6.8.3 capture, FDS frames 958-959: 762 then 807 = exact E-3 773 / F-3 819 under the LFO pitch macro's -11/-12
+    // (1 semitone per tick); dev258's table holds 772 / 818. Before the fix the slide was dropped under linear pitch and the channel held E-3.
+    const furAt = (u: number): number => furnaceTableFreq(65, 0, 440, 315000000 / 88 / 2) + fdsPitchOffset(65, u);
+    expect([furAt(0), furAt(128)]).toEqual([772, 818]);
+    const [step, curveErr] = bestSlideStep({ rawFrom: 0, furAt, fromPeriod: 772, toPeriod: 818, unitsPerTick: 128, totalUnits: 128, dirUp: true, furPitch: 0, fsOffset: 0, frames: 6, perTick: 1, guess: 92 });
     expect(step).toBeGreaterThanOrEqual(92); // 2 * (819 - 773) half-units: reached on the first frame
     expect(curveErr).toBe(0);
   });
