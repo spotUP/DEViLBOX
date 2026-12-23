@@ -33,7 +33,7 @@ function resolveTR909Type(config: InstrumentConfig): TR909DrumType {
 
 /**
  * Extract TR909Params from the per-drum-type config in drumMachine.
- * Level comes from velocity at trigger time.
+ * Velocity scales each hit at trigger time.
  */
 function extractTR909Params(config: InstrumentConfig): Partial<TR909Params> {
   const dm = config.drumMachine;
@@ -116,10 +116,8 @@ export function createTR909Instrument(config: InstrumentConfig): Tone.ToneAudioN
   /** Trigger helper — resolves note to drum type + pitch multiplier */
   const triggerDrum = (note: string, time: number, velocity: number) => {
     const { drumType, pitchMultiplier } = resolveTR909Note(note, noteMode, defaultDrumType);
-    const { level: knobLevel, ...knobs } = kit[drumType] ?? {};
-    const level = velocity * (knobLevel ?? 100);
-    const params: TR909Params = { level, ...baseParams };
-    for (const [k, v] of Object.entries(knobs)) if (v !== undefined) params[k as keyof TR909Params] = v;
+    const params: TR909Params = { level: 100, velocity, ...baseParams };
+    for (const [k, v] of Object.entries(kit[drumType] ?? {})) if (v !== undefined) params[k as keyof TR909Params] = v;
     if (pitchMultiplier !== 1) {
       params.pitchMultiplier = pitchMultiplier;
     }

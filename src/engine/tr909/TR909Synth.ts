@@ -43,7 +43,8 @@ export type TR909DrumType =
   | 'crash' | 'ride';
 
 export interface TR909Params {
-  level?: number;   // 0-100 (mapped to dB via Volume curve)
+  level?: number;   // 0-100 (LEVEL knob, mapped to dB via Volume curve)
+  velocity?: number; // 0-1 (linear amplitude of this hit, on top of the LEVEL knob)
   tune?: number;    // 0-100 (mapped per instrument — see parameter curves below)
   decay?: number;   // 0-100 (mapped to seconds via Exp curves, per instrument)
   snappy?: number;  // 0-100 (snare only: noise level in dB)
@@ -54,7 +55,7 @@ export interface TR909Params {
 }
 
 /** Per-drum knob values of the TR909 panel, keyed by drum. */
-export type TR909KitConfig = Partial<Record<TR909DrumType, Partial<Omit<TR909Params, 'pitchMultiplier'>>>>;
+export type TR909KitConfig = Partial<Record<TR909DrumType, Partial<Omit<TR909Params, 'pitchMultiplier' | 'velocity'>>>>;
 
 export interface TR909Resources {
   bassdrum: { attack: AudioBuffer; cycle: AudioBuffer };
@@ -137,6 +138,15 @@ class VolumeMapping {
 
 // Parameter curve instances matching the reference preset.ts
 const volumeDefault = new VolumeMapping(-72.0, -12.0, 0.0);
+
+/**
+ * Gain of one hit. The curve belongs to the LEVEL knob's travel only: a note at velocity 1/3 is 10 dB down, not the
+ * 21 dB that a knob at a third gives.
+ */
+function hitGain(params: TR909Params): number {
+  const db = volumeDefault.y((params.level ?? 50) / 100);
+  return db === Number.NEGATIVE_INFINITY ? 0 : dbToGain(db) * (params.velocity ?? 1);
+}
 const bassdrumTuneMapping = new ExpMapping(0.007, 0.0294);
 const bassdrumDecayMapping = new ExpMapping(0.012, 0.100);
 const tomDecayMapping = new ExpMapping(0.04, 0.15);
@@ -204,14 +214,12 @@ function triggerBassdrum(
   resources: TR909Resources['bassdrum'],
   time: number, params: TR909Params
 ): void {
-  const levelUnipolar = (params.level ?? 50) / 100;
   const tuneUnipolar = (params.tune ?? 0) / 100;
   const decayUnipolar = (params.decay ?? 50) / 100;
   const attackUnipolar = (params.attack ?? 100) / 100;
 
   // Level in dB → gain
-  const levelDb = volumeDefault.y(levelUnipolar);
-  const levelGain = levelDb === Number.NEGATIVE_INFINITY ? 0 : dbToGain(levelDb);
+  const levelGain = hitGain(params);
 
   // Tune → sweep time constant (seconds)
   const sweepTimeConst = bassdrumTuneMapping.y(tuneUnipolar);
@@ -299,14 +307,12 @@ function triggerSnaredrum(
   resources: TR909Resources['snaredrum'],
   time: number, params: TR909Params
 ): void {
-  const levelUnipolar = (params.level ?? 50) / 100;
   const tuneUnipolar = (params.tune ?? 50) / 100;
   const toneUnipolar = (params.tone ?? 100) / 100; // noise decay rate
   const snappyUnipolar = (params.snappy ?? 100) / 100; // noise initial level
 
   // Level
-  const levelDb = volumeDefault.y(levelUnipolar);
-  const levelGain = levelDb === Number.NEGATIVE_INFINITY ? 0 : dbToGain(levelDb);
+  const levelGain = hitGain(params);
 
   // Tune → playback rate modifier (includes external pitch multiplier)
   const pm = params.pitchMultiplier ?? 1.0;
@@ -373,13 +379,11 @@ function triggerBasicVoice(
   decayMapping: ExpMapping | null,
   hasTune: boolean
 ): void {
-  const levelUnipolar = (params.level ?? 50) / 100;
   const tuneUnipolar = (params.tune ?? 50) / 100;
   const decayUnipolar = (params.decay ?? 100) / 100;
 
   // Level
-  const levelDb = volumeDefault.y(levelUnipolar);
-  const levelGain = levelDb === Number.NEGATIVE_INFINITY ? 0 : dbToGain(levelDb);
+  const levelGain = hitGain(params);
 
   // Tune → playback rate (includes external pitch multiplier)
   let rate = params.pitchMultiplier ?? 1.0;
