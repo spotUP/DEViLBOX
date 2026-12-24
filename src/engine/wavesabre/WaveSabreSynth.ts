@@ -15,6 +15,7 @@ import {
   FalconParamIndex,
   SlaughterParamIndex,
 } from '@typedefs/wavesabreInstrument';
+import { afterVoiceSetup } from '@engine/wasm/afterVoiceSetup';
 
 // Shared GM DLS data — loaded once, reused across all Adultery instances
 let gmDlsDataPromise: Promise<ArrayBuffer> | null = null;
@@ -284,11 +285,18 @@ export class WaveSabreSynth implements DevilboxSynth {
     this.setParams(config);
   }
 
+  /** Posts a key's message, or holds it in order until the engine has started: one posted before then is lost. */
+  private postKey(message: Record<string, unknown>): void {
+    const post = () => this.workletNode?.port.postMessage(message);
+    if (this.start.isDone) post();
+    else afterVoiceSetup(this.start.ready(), () => !this._disposed, post);
+  }
+
   noteOn(note: string | number, velocity: number = 1, time?: number): void {
     const midi = typeof note === 'string' ? this.noteToMidi(note) : note;
     // WaveSabre NoteOn expects MIDI velocity (0-127), but ToneEngine passes 0-1
     const midiVelocity = Math.round(Math.max(0, Math.min(1, velocity)) * 127);
-    this.workletNode?.port.postMessage({
+    this.postKey({
       type: 'noteOn',
       data: { note: midi, velocity: midiVelocity, time },
     });
@@ -296,7 +304,7 @@ export class WaveSabreSynth implements DevilboxSynth {
 
   noteOff(note: string | number, time?: number): void {
     const midi = typeof note === 'string' ? this.noteToMidi(note) : note;
-    this.workletNode?.port.postMessage({
+    this.postKey({
       type: 'noteOff',
       data: { note: midi, time },
     });

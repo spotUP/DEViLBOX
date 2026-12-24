@@ -26,6 +26,7 @@ import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { rebuildDubConnections, scheduleWasmEffectRebuild } from '@stores/storeAccess';
 import type { SlotInstruments } from '@engine/tone/ChannelRoutedEffects';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { afterVoiceSetup } from './afterVoiceSetup';
 
 /** Mutable cache stored as a static field on each subclass. */
 export interface WASMAssetsCache {
@@ -302,6 +303,13 @@ export abstract class WASMSingletonBase {
       retry();
     }
     return this._initPromise;
+  }
+
+  /** Posts a key's message, or holds it in order until the worklet has loaded: one posted before then is lost. */
+  protected postKey(message: Record<string, unknown>): void {
+    const post = () => this.workletNode?.port.postMessage(message);
+    if (this.workletNode && !this._resolveInit) post();
+    else afterVoiceSetup(this._initPromise, () => !!this.workletNode, post);
   }
 
   get isDisposed(): boolean {

@@ -14,6 +14,7 @@ import {
   type WASMAssetsCache,
   type WASMLoaderConfig,
 } from '@engine/wasm/WASMSingletonBase';
+import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 import { ftmCellFields } from '@engine/uade/encoders/FaceTheMusicEncoder';
 
 function faceTheMusicTransform(code: string): string {
@@ -124,23 +125,29 @@ export class FaceTheMusicEngine extends WASMChannelOutputsEngine {
   private _hasModule = false;
   private _keyModule: Promise<void> | null = null;
   private _keyGen = 0;
+  /** The key still waiting for its module: its release follows it. */
+  private _attack: Promise<void> | null = null;
 
   /** Keyboard key on voice 0 (C ftm_key; Amiga period, 856 = C-1). In an empty song the worklet
    *  holds the shipped template module first: ftm_key plays the module's own sample, so an
    *  instrument edit (setInstrumentParam) is heard on the next key. */
   noteOn(instrument: number, period: number, _velocity: number): void {
     const gen = ++this._keyGen;
-    const key = () => { if (gen === this._keyGen) this.workletNode?.port.postMessage({ type: 'noteOn', instrument, period }); };
+    const key = () => {
+      if (gen !== this._keyGen) return;
+      this._attack = null;
+      this.workletNode?.port.postMessage({ type: 'noteOn', instrument, period });
+    };
     if (this._hasModule) { key(); return; }
     this._keyModule ??= fetch('/templates/faceTheMusic.ftm')
       .then((r) => { if (!r.ok) throw new Error(`FaceTheMusic template fetch failed: ${r.status}`); return r.arrayBuffer(); })
       .then((b) => this.loadTune(b));
-    this._keyModule.then(key, (err) => { this._keyModule = null; console.error('[FaceTheMusicEngine] key module', err); });
+    this._attack = this._keyModule.then(key, (err) => { this._keyModule = null; console.error('[FaceTheMusicEngine] key module', err); });
   }
 
   noteOff(): void {
-    this._keyGen++;
-    this.workletNode?.port.postMessage({ type: 'noteOff' });
+    const gen = this._keyGen;
+    releaseAfterAttack(this._attack, () => { if (gen === this._keyGen) this.workletNode?.port.postMessage({ type: 'noteOff' }); });
   }
 
   play(): void {

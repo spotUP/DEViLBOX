@@ -14,6 +14,7 @@ import {
   type WASMLoaderConfig,
 } from '@engine/wasm/WASMSingletonBase';
 import { actionamicsTransform } from '@engine/actionamics/ActionamicsEngine';
+import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 
 /** Where the sequencer is: songPos = order position, row = pattern row. */
 export interface T0astPositionUpdate {
@@ -118,6 +119,8 @@ export class T0astEngine extends WASMChannelOutputsEngine {
   private _hasModule = false;
   private _keyModule: Promise<void> | null = null;
   private _keyGen = 0;
+  /** The key still waiting for its module: its release follows it. */
+  private _attack: Promise<void> | null = null;
 
   /** With no song loaded, load the shipped template (BeRo's popcorn) so the keyboard voice and the
    *  instrument editor have the module's own 16 instruments to play and edit. */
@@ -135,13 +138,17 @@ export class T0astEngine extends WASMChannelOutputsEngine {
    *  paused while a key is held; an instrument edit (setInstrumentParam) is heard on the next key. */
   noteOn(instrument: number, period: number, _velocity: number): void {
     const gen = ++this._keyGen;
-    const key = () => { if (gen === this._keyGen) this.workletNode?.port.postMessage({ type: 'noteOn', instrument, period }); };
-    this.ensureModule().then(key, (err) => console.error('[T0astEngine] key module', err));
+    const key = () => {
+      if (gen !== this._keyGen) return;
+      this._attack = null;
+      this.workletNode?.port.postMessage({ type: 'noteOn', instrument, period });
+    };
+    this._attack = this.ensureModule().then(key, (err) => console.error('[T0astEngine] key module', err));
   }
 
   noteOff(): void {
-    this._keyGen++;
-    this.workletNode?.port.postMessage({ type: 'noteOff' });
+    const gen = this._keyGen;
+    releaseAfterAttack(this._attack, () => { if (gen === this._keyGen) this.workletNode?.port.postMessage({ type: 'noteOff' }); });
   }
 
   /** Live edit: write bytes into the decoded cells, offset ((pattern * 64 + row) * 16 + channel) * 6 + field (note, vol, fxA, fxB, parA, parB); heard when that row is next played. */

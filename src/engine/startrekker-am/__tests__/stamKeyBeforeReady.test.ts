@@ -1,6 +1,6 @@
 /**
  * A StarTrekker AM key must sound on a fresh engine: a key before the worklet exists plays once it is ready
- * (unless released first), and a new engine gets the keyboard copy again (the copy sent is tracked per engine).
+ * (a release waits behind it), and a new engine gets the keyboard copy again (the copy sent is tracked per engine).
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { StartrekkerAMSynth } from '../StartrekkerAMSynth';
@@ -43,13 +43,13 @@ describe('StartrekkerAMSynth key on a fresh engine', () => {
     expect(sent.map((m) => m.type)).toEqual(['previewLoad', 'noteOn']);
   });
 
-  it('drops a waiting key that is released before the engine is ready', async () => {
+  it('a key tapped before the engine is ready sounds, then ends', async () => {
     const { e, sent, becomeReady } = fakeEngine(false);
     const s = synthOn(e);
     s.triggerAttack('C4');
     s.triggerRelease('C4');
     await becomeReady();
-    expect(sent.map((m) => m.type)).toEqual(['noteOff']);
+    expect(sent.map((m) => m.type)).toEqual(['previewLoad', 'noteOn', 'noteOff']);
   });
 
   it('sends the keyboard copy again to a new engine for the same song', () => {

@@ -9,13 +9,16 @@ import { getFormatStoreRefOrNull, getInstrumentStoreRefOrNull } from '@/stores/s
 import type { InstrumentConfig } from '@/types/instrument';
 import { getAmigaHybridWasm, withHybridPatches, type AmigaHybridWasmModule } from '@/lib/import/formats/amigaHybridWasm';
 import type { WholeSongKeyboardEngine } from '../wholeSongKeyboard/WholeSongKeyboardSynth';
+import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 import { AmigaHybridEngine } from './AmigaHybridEngine';
 
 export class AmigaHybridKeyEngine extends AmigaHybridEngine implements WholeSongKeyboardEngine {
   readonly takesNotes = true;
   private static keyInstance: AmigaHybridKeyEngine | null = null;
-  /** Bumped by every key and release: a key let go before the wasm is ready must not start. */
+  /** Bumped by every key: only the last one starts. */
   private key = 0;
+  /** The key still waiting for the wasm: its release follows it. */
+  private attack: Promise<void> | null = null;
   /** The file the node holds. */
   private file: ArrayBuffer | null = null;
   /** The patches the node holds, as text to compare. */
@@ -68,9 +71,10 @@ export class AmigaHybridKeyEngine extends AmigaHybridEngine implements WholeSong
   noteOn(instrument: number, xmNote: number, velocity: number): void {
     const key = ++this.key;
     if (!(getFormatStoreRefOrNull()?.getState() as { amigaHybridFileData?: ArrayBuffer | null } | undefined)?.amigaHybridFileData) return;
-    void Promise.all([getAmigaHybridWasm(), this.ready()])
+    this.attack = Promise.all([getAmigaHybridWasm(), this.ready()])
       .then(([m]) => {
         if (key !== this.key || this._disposed) return;
+        this.attack = null;
         this.sendSong(m, 'loadModule');
         this.workletNode?.port.postMessage({ type: 'noteOn', instrument: instrument + 1, note: xmNote, velocity });
         this.sounding = true;
@@ -82,9 +86,12 @@ export class AmigaHybridKeyEngine extends AmigaHybridEngine implements WholeSong
   }
 
   noteOff(): void {
-    this.key++;
-    this.sounding = false;
-    this.workletNode?.port.postMessage({ type: 'noteOff' });
+    const key = this.key;
+    releaseAfterAttack(this.attack, () => {
+      if (key !== this.key) return;
+      this.sounding = false;
+      this.workletNode?.port.postMessage({ type: 'noteOff' });
+    });
   }
 
   override dispose(): void {

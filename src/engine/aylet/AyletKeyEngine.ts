@@ -10,12 +10,15 @@ import type { Pattern } from '@/types';
 import { keyOnWholeSongPlayer } from '../wholeSongKeyboard';
 import type { WholeSongKeyboardEngine } from '../wholeSongKeyboard/WholeSongKeyboardSynth';
 import { AyletEngine } from './AyletEngine';
+import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 
 export class AyletKeyEngine extends AyletEngine implements WholeSongKeyboardEngine {
   readonly takesNotes = true;
   private static keyInstance: AyletKeyEngine | null = null;
   /** Bumped by every key and release: a key whose copy is still being made when its release comes must not start. */
   private key = 0;
+  /** The key still waiting for the engine: its release follows it. */
+  private attack: Promise<void> | null = null;
 
   protected override get logsLoads(): boolean { return false; }
 
@@ -32,13 +35,13 @@ export class AyletKeyEngine extends AyletEngine implements WholeSongKeyboardEngi
 
   /** 0-based instrument, XM note. The AY formats have no key velocity. */
   noteOn(instrument: number, xmNote: number): void {
-    void this.startKey(++this.key, instrument + 1, xmNote)
+    this.attack = this.startKey(++this.key, instrument + 1, xmNote)
       .catch((err) => console.error('[AyletKeyEngine] the key has no sound:', err));
   }
 
   noteOff(): void {
-    this.key++;
-    this.stop();
+    const key = this.key;
+    releaseAfterAttack(this.attack, () => { if (key === this.key) this.stop(); });
   }
 
   private async startKey(key: number, sample: number, xmNote: number): Promise<void> {
@@ -50,6 +53,7 @@ export class AyletKeyEngine extends AyletEngine implements WholeSongKeyboardEngi
     if (!hasAyletInstruments(bytes)) { keyOnWholeSongPlayer('This AY tune'); return; }
     const [copy] = await Promise.all([ayletKeyCopy(bytes, patterns, patternOrder, sample, xmNote), this.ready()]);
     if (key !== this.key || this._disposed) return;
+    this.attack = null;
     if (copy) this.workletNode?.port.postMessage({ type: 'loadModule', moduleData: copy, track: -1 });
     else this.stop(); // the format has no such note: the key before it ends all the same
   }

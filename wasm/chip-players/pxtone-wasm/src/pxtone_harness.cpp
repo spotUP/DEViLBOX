@@ -238,6 +238,9 @@ EXPORT void pxtone_stop(void) {
 }
 
 static bool key_sounds(void);
+static bool g_key_fresh = false; /* the key's ON waits for the first Moo */
+static bool g_key_off = false;   /* released before that Moo */
+extern "C" void pxtone_note_off(void);
 
 EXPORT int pxtone_render(float *buf, int frames) {
     if (!g_pxtn || !g_playing) {
@@ -256,6 +259,8 @@ EXPORT int pxtone_render(float *buf, int frames) {
         if (units > PXTONE_MAX_UNITS) units = PXTONE_MAX_UNITS;
         for (int i = 0; i < chunk; i++) {
             ok = g_pxtn->Moo(g_s16buf + i * PXTONE_CHANNELS, PXTONE_CHANNELS * 2);
+            g_key_fresh = false;
+            if (g_key_off) pxtone_note_off();
             /* Moo already advanced the pan index: the tick it just rendered is one back. */
             int32_t idx = (g_pxtn->moo_get_time_pan_index() - 1) & (pxtnBUFSIZE_TIMEPAN - 1);
             for (int u = 0; u < units && done + i < CONV_BUF_FRAMES; u++) {
@@ -525,12 +530,16 @@ EXPORT int pxtone_note_on(int woice, int note, int velocity) {
     prep.master_volume = 0.8f;
     if (!g_pxtn->moo_preparation(&prep)) return -3;
     g_playing = true;
+    g_key_fresh = true;
+    g_key_off = false;
     return 0;
 }
 
 /* Bring the end of the ON forward: Moo then runs the woice's own release, or its smooth tail (the last 1/250 s of a note). */
 EXPORT void pxtone_note_off(void) {
     if (!g_pxtn || !g_keys || !g_playing) return;
+    g_key_off = g_key_fresh; /* no tone to end yet: the first Moo starts it, then ends it */
+    if (g_key_off) return;
     pxtnUnit *u = g_pxtn->Unit_Get_variable(0);
     const pxtnWoice *w = u->get_woice();
     const int32_t tail = PXTONE_SAMPLE_RATE / 250;

@@ -14,6 +14,7 @@ import {
   type WASMAssetsCache,
   type WASMLoaderConfig,
 } from '@engine/wasm/WASMSingletonBase';
+import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 
 function voodooTransform(code: string): string {
   return code
@@ -122,6 +123,8 @@ export class VoodooEngine extends WASMChannelOutputsEngine {
   /** The song bytes _keyModule loaded; null = the template. */
   private _keySource: ArrayBuffer | null = null;
   private _keyGen = 0;
+  /** The key still waiting for its module: its release follows it. */
+  private _attack: Promise<void> | null = null;
 
   /** The keyboard voice and the instrument editor use the open song's instruments. With no Voodoo song open they
    *  use the shipped template (a copy of the real song voo8.vss). */
@@ -144,13 +147,17 @@ export class VoodooEngine extends WASMChannelOutputsEngine {
    *  freezes the song; a volume edit is heard on the next key. Velocity is unused. */
   noteOn(instrument: number, period: number, _velocity: number): void {
     const gen = ++this._keyGen;
-    const key = () => { if (gen === this._keyGen) this.workletNode?.port.postMessage({ type: 'noteOn', instrument, period }); };
-    this.ensureModule().then(key, (err) => console.error('[VoodooEngine] key module', err));
+    const key = () => {
+      if (gen !== this._keyGen) return;
+      this._attack = null;
+      this.workletNode?.port.postMessage({ type: 'noteOn', instrument, period });
+    };
+    this._attack = this.ensureModule().then(key, (err) => console.error('[VoodooEngine] key module', err));
   }
 
   noteOff(): void {
-    this._keyGen++;
-    this.workletNode?.port.postMessage({ type: 'noteOff' });
+    const gen = this._keyGen;
+    releaseAfterAttack(this._attack, () => { if (gen === this._keyGen) this.workletNode?.port.postMessage({ type: 'noteOff' }); });
   }
 
   play(): void {

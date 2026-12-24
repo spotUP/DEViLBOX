@@ -27,7 +27,7 @@ export class Fm1AmbSynth implements DevilboxSynth {
   private config: Fm1AmbConfig;
   private isInitialized = false;
   private disposed = false;
-  private pendingNotes: Array<{ note: number; velocity: number }> = [];
+  private pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number }> = [];
 
 
   private _initPromise: Promise<void>;
@@ -74,7 +74,10 @@ export class Fm1AmbSynth implements DevilboxSynth {
         this.isInitialized = true;
         const port = this._worklet?.port;
         if (this.config.params.length) port?.postMessage({ type: 'setParams', values: this.config.params });
-        for (const { note, velocity } of this.pendingNotes) this.noteOn(note, velocity);
+        for (const { type, note, velocity = 0 } of this.pendingNotes) {
+          if (type === 'noteOn') this.noteOn(note, velocity);
+          else port?.postMessage({ type, note });
+        }
         this.pendingNotes = [];
       } else if (event.data.type === 'error') {
         console.error('AMB-1 error:', event.data.message);
@@ -107,7 +110,7 @@ export class Fm1AmbSynth implements DevilboxSynth {
     const note = toMidi(frequency);
     const vel = Math.round((velocity ?? 0.8) * 127);
     if (!this.isInitialized || !this._worklet) {
-      this.pendingNotes.push({ note, velocity: vel });
+      this.pendingNotes.push({ type: 'noteOn', note, velocity: vel });
       return this;
     }
     this.noteOn(note, vel, time);
@@ -135,7 +138,8 @@ export class Fm1AmbSynth implements DevilboxSynth {
 
   triggerRelease(frequency?: number | string, time?: number): this {
     if (!this._worklet || !this.isInitialized) {
-      this.pendingNotes = frequency === undefined ? [] : this.pendingNotes.filter(p => p.note !== toMidi(frequency));
+      if (frequency === undefined) this.pendingNotes = [];
+      else this.pendingNotes.push({ type: 'noteOff', note: toMidi(frequency) });
       return this;
     }
     if (frequency !== undefined) {

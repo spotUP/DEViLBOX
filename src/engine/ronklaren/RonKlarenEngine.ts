@@ -14,6 +14,7 @@ import {
   type WASMLoaderConfig,
 } from '@engine/wasm/WASMSingletonBase';
 import { GridFollow, songTickGrid, type GridFollowPosition, type TickGridSong } from '@engine/replayer/tickGridFollow';
+import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 
 function ronklarenTransform(code: string): string {
   return code
@@ -122,6 +123,8 @@ export class RonKlarenEngine extends WASMChannelOutputsEngine {
   loadedModule: Uint8Array | null = null;
   private _keyModule: Promise<void> | null = null;
   private _keyGen = 0;
+  /** The key still waiting for its module: its release follows it. */
+  private _attack: Promise<void> | null = null;
 
   /** With no song loaded, load the shipped template (Ron Klaren's "Astra 2", a real song) so the
    *  keyboard voice and the instrument editor have instruments to use. */
@@ -139,13 +142,17 @@ export class RonKlarenEngine extends WASMChannelOutputsEngine {
    *  heard on the next key. Ron Klaren has no note volume, so velocity is unused. */
   noteOn(instrument: number, period: number, _velocity: number): void {
     const gen = ++this._keyGen;
-    const key = () => { if (gen === this._keyGen) this.workletNode?.port.postMessage({ type: 'noteOn', instrument, period }); };
-    this.ensureModule().then(key, (err) => console.error('[RonKlarenEngine] key module', err));
+    const key = () => {
+      if (gen !== this._keyGen) return;
+      this._attack = null;
+      this.workletNode?.port.postMessage({ type: 'noteOn', instrument, period });
+    };
+    this._attack = this.ensureModule().then(key, (err) => console.error('[RonKlarenEngine] key module', err));
   }
 
   noteOff(): void {
-    this._keyGen++;
-    this.workletNode?.port.postMessage({ type: 'noteOff' });
+    const gen = this._keyGen;
+    releaseAfterAttack(this._attack, () => { if (gen === this._keyGen) this.workletNode?.port.postMessage({ type: 'noteOff' }); });
   }
 
   play(): void {

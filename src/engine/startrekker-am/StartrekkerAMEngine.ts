@@ -163,16 +163,16 @@ export class StartrekkerAMEngine extends WASMSingletonBase {
 
   /** Hand the worklet the song's module and AM data for its keyboard copy of the replayer. */
   previewLoad(mod: ArrayBuffer, nt: ArrayBuffer): void {
-    this.workletNode?.port.postMessage({ type: 'previewLoad', mod, nt });
+    this.postKey({ type: 'previewLoad', mod, nt });
   }
 
   /** One key: MOD instrument `instr` (1-31) at Amiga period `period`, played by the replayer itself. */
   noteOn(instr: number, period: number, atTime?: number): void {
-    this.workletNode?.port.postMessage({ type: 'noteOn', atTime, instr, period });
+    this.postKey({ type: 'noteOn', atTime, instr, period });
   }
 
   noteOff(atTime?: number): void {
-    this.workletNode?.port.postMessage({ type: 'noteOff', atTime });
+    this.postKey({ type: 'noteOff', atTime });
   }
 
   /** Get current voice state snapshot */

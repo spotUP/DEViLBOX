@@ -18,6 +18,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi, timeToSeconds } from '@/utils/audio-context';
 import { MAMEEngine, MAMESynthType } from '../MAMEEngine';
 import { SWP30_RESET_SAMPLE, SWP30_WAVE_BANK, swp30KeyOff, swp30KeyOn, swp30Pitch, type Swp30Sample } from './swp30Registers';
+import { afterVoiceSetup } from '@engine/wasm/afterVoiceSetup';
 
 // XG/GM2 Voice categories
 export const MU2000Category = {
@@ -143,6 +144,12 @@ export class MU2000Synth implements DevilboxSynth {
     this.mameEngine.attachRenderer(this.handle, this.audioContext, this.level);
   }
 
+  /** Runs a key's action now, or in order once the chip has loaded. */
+  private whenLoaded(action: () => void): void {
+    if (this.isInitialized) action();
+    else afterVoiceSetup(this.initPromise, () => this.handle !== 0, action);
+  }
+
   /**
    * Load wave ROM data
    * The MU-2000 uses approximately 4MB of wave ROM data
@@ -209,11 +216,10 @@ export class MU2000Synth implements DevilboxSynth {
    * Trigger a note on
    */
   triggerAttack(note: string | number, time?: number, velocity: number = 0.8, channel: number = 0): void {
-    if (!this.isInitialized || !this.romLoaded) {
-      console.warn('[MU2000Synth] Not ready (initialized:', this.isInitialized, ', ROM:', this.romLoaded, ')');
-      return;
-    }
-    this.mameEngine.scheduleAt(this.handle, time, () => this.keyOn(note, velocity, channel));
+    this.whenLoaded(() => {
+      if (this.romLoaded) this.mameEngine.scheduleAt(this.handle, time, () => this.keyOn(note, velocity, channel));
+      else console.warn('[MU2000Synth] Not ready: no wave ROM');
+    });
   }
 
   private keyOn(note: string | number, velocity: number, channel: number): void {
@@ -237,8 +243,7 @@ export class MU2000Synth implements DevilboxSynth {
    * Trigger a note off
    */
   triggerRelease(note: string | number, time?: number): void {
-    if (!this.isInitialized) return;
-    this.mameEngine.scheduleAt(this.handle, time, () => this.keyOff(note));
+    this.whenLoaded(() => this.mameEngine.scheduleAt(this.handle, time, () => this.keyOff(note)));
   }
 
   /**
@@ -256,11 +261,12 @@ export class MU2000Synth implements DevilboxSynth {
    * Release every active voice and drop notes still queued ahead
    */
   releaseAll(): void {
-    if (!this.isInitialized) return;
-    this.mameEngine.cancelScheduled(this.handle);
-    for (const voice of this.voices.filter(v => v.active)) {
-      this.triggerRelease(voice.note);
-    }
+    this.whenLoaded(() => {
+      this.mameEngine.cancelScheduled(this.handle);
+      for (const voice of this.voices.filter(v => v.active)) {
+        this.triggerRelease(voice.note);
+      }
+    });
   }
 
   private keyOff(note: string | number): void {

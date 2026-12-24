@@ -176,13 +176,13 @@ export class JxsEngine extends WASMChannelOutputsEngine {
 
   /** Hand the worklet the song's bytes for its keyboard copy of the module. */
   previewLoad(buffer: ArrayBuffer): void {
-    this.workletNode?.port.postMessage({ type: 'previewLoad', buffer });
+    this.postKey({ type: 'previewLoad', buffer });
   }
   /** One key: the 1-based instrument (the cell's instrument byte) at the grid's note number. */
   noteOn(instrument: number, note: number, atTime?: number): void {
-    this.workletNode?.port.postMessage({ type: 'noteOn', atTime, instrument, note });
+    this.postKey({ type: 'noteOn', atTime, instrument, note });
   }
-  noteOff(atTime?: number): void { this.workletNode?.port.postMessage({ type: 'noteOff', atTime }); }
+  noteOff(atTime?: number): void { this.postKey({ type: 'noteOff', atTime }); }
 
   onPositionUpdate(cb: (update: JxsPositionUpdate) => void): () => void {
     this._positionCallbacks.add(cb);

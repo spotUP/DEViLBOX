@@ -143,7 +143,7 @@ export class MdaDX10Synth implements DevilboxSynth {
   private _worklet: AudioWorkletNode | null = null;
   private config: MdaDX10Config;
   private isInitialized = false;
-  private pendingNotes: Array<{ note: number; velocity: number }> = [];
+  private pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number }> = [];
 
 
   private _initPromise: Promise<void>;
@@ -196,8 +196,8 @@ export class MdaDX10Synth implements DevilboxSynth {
           console.log('[MdaDX10] WASM ready, pending notes:', this.pendingNotes.length);
           this.isInitialized = true;
           this.sendAllParams();
-          for (const { note, velocity } of this.pendingNotes) {
-            this._worklet!.port.postMessage({ type: 'noteOn', note, velocity });
+          for (const message of this.pendingNotes) {
+            this._worklet!.port.postMessage(message);
           }
           this.pendingNotes = [];
         } else if (event.data.type === 'error') {
@@ -253,7 +253,7 @@ export class MdaDX10Synth implements DevilboxSynth {
     console.log('[MdaDX10] triggerAttack note:', note, 'vel:', vel, 'initialized:', this.isInitialized);
 
     if (!this.isInitialized || !this._worklet) {
-      this.pendingNotes.push({ note, velocity: vel });
+      this.pendingNotes.push({ type: 'noteOn', note, velocity: vel });
       return this;
     }
 
@@ -266,7 +266,7 @@ export class MdaDX10Synth implements DevilboxSynth {
       // Clear pending notes to prevent stuck notes when noteOff arrives before init
       if (frequency !== undefined) {
         const note = typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
-        this.pendingNotes = this.pendingNotes.filter(p => p.note !== note);
+        this.pendingNotes.push({ type: 'noteOff', note });
       } else {
         this.pendingNotes = [];
       }

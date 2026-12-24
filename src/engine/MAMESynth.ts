@@ -3,6 +3,7 @@ import { getDevilboxAudioContext, noteToFrequency } from '@/utils/audio-context'
 import { MAMEEngine } from './MAMEEngine';
 import { loadES5503ROMs } from './mame/MAMEROMLoader';
 import { SWP30_RESET_SAMPLE, swp30KeyOff, swp30KeyOn, swp30Pitch } from './mu2000/swp30Registers';
+import { afterVoiceSetup } from '@engine/wasm/afterVoiceSetup';
 
 export type MAMESynthType = 'vfx' | 'doc' | 'rsa' | 'swp30';
 
@@ -30,6 +31,7 @@ export class MAMESynth implements DevilboxSynth {
   private engine = MAMEEngine.getInstance();
   private config: MAMESynthConfig;
   private isInitialized: boolean = false;
+  private starting: Promise<void> | null = null;
   private initInProgress: boolean = false;
   private handle: number = 0;
 
@@ -49,7 +51,7 @@ export class MAMESynth implements DevilboxSynth {
       this.voices.push({ note: '', active: false, voiceIndex: i, startTime: 0, velocity: 0 });
     }
 
-    this.initEngine();
+    this.starting = this.initEngine();
   }
 
   /**
@@ -65,7 +67,14 @@ export class MAMESynth implements DevilboxSynth {
       }
       return;
     }
-    await this.initEngine();
+    await (this.starting = this.initEngine());
+  }
+
+  /** Runs a key's action now, or in order once the chip and its samples have loaded. */
+  private whenStarted(action: () => void): void {
+    const hasVoice = () => this.isInitialized && this.handle !== 0;
+    if (this.initInProgress) afterVoiceSetup(this.starting, hasVoice, action);
+    else if (hasVoice()) action();
   }
 
   private async initEngine(): Promise<void> {
@@ -199,8 +208,7 @@ export class MAMESynth implements DevilboxSynth {
    * Trigger a note (maps to synth-specific register writes)
    */
   public triggerAttack(note: string, time?: number, velocity: number = 1.0): this {
-    if (!this.isInitialized || this.handle === 0) return this;
-    this.engine.scheduleAt(this.handle, time, () => this.keyOn(note, velocity));
+    this.whenStarted(() => this.engine.scheduleAt(this.handle, time, () => this.keyOn(note, velocity)));
     return this;
   }
 
@@ -275,8 +283,7 @@ export class MAMESynth implements DevilboxSynth {
   }
 
   public triggerRelease(note: string, time?: number): this {
-    if (!this.isInitialized || this.handle === 0) return this;
-    this.engine.scheduleAt(this.handle, time, () => this.keyOff(note));
+    this.whenStarted(() => this.engine.scheduleAt(this.handle, time, () => this.keyOff(note)));
     return this;
   }
 
@@ -307,12 +314,12 @@ export class MAMESynth implements DevilboxSynth {
    * Release all active voices (panic button, song stop, etc.)
    */
   public releaseAll(): void {
-    if (!this.isInitialized || this.handle === 0) return;
-    
-    this.engine.cancelScheduled(this.handle);
-    for (const voice of this.voices.filter(v => v.active)) {
-      this.triggerRelease(voice.note);
-    }
+    this.whenStarted(() => {
+      this.engine.cancelScheduled(this.handle);
+      for (const voice of this.voices.filter(v => v.active)) {
+        this.triggerRelease(voice.note);
+      }
+    });
   }
 
   /**

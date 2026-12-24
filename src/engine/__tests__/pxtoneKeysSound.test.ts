@@ -158,7 +158,7 @@ describe('keys on the instruments of PxTone songs', { timeout: 120_000 }, () => 
     synth.dispose();
   });
 
-  it('a looped instrument holds, a soft key is softer, a key let go at once stays silent, a missing instrument too', async () => {
+  it('a looped instrument holds, a soft key is softer, a key let go at once sounds briefly and ends, a missing instrument stays silent', async () => {
     file = songs[0].pxtoneFileData!;
     const synth = new WholeSongKeyboardSynth('PxtoneSynth');
     synth.set('instrumentIndex', 0);
@@ -172,9 +172,12 @@ describe('keys on the instruments of PxTone songs', { timeout: 120_000 }, () => 
     synth.triggerRelease('A4', 0);
     await landed();
     render(key.proc, 2000);
+    // A tap shorter than the engine's start is heard, not lost: the start of the note, then the instrument's own release.
     synth.triggerAttack('A4', 0, 1); synth.triggerRelease('A4', 0);
     await landed();
-    expect(peak(render(key.proc, 10))).toBe(0);
+    const tapped = render(key.proc, 2000);
+    expect(peak(tapped)).toBeGreaterThan(1e-3);
+    expect(peak(tapped.subarray(2 * 48000))).toBe(0); // the held key above went on for 8 s
     synth.set('instrumentIndex', 40);
     synth.triggerAttack('A4', 0, 1);
     await landed();

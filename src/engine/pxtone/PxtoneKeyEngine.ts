@@ -8,12 +8,15 @@ import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { getFormatStoreRefOrNull } from '@/stores/storeAccess';
 import type { WholeSongKeyboardEngine } from '../wholeSongKeyboard/WholeSongKeyboardSynth';
 import { PxtoneEngine } from './PxtoneEngine';
+import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 
 export class PxtoneKeyEngine extends PxtoneEngine implements WholeSongKeyboardEngine {
   readonly takesNotes = true;
   private static keyInstance: PxtoneKeyEngine | null = null;
   /** Bumped by every key and release: a key let go before the wasm is ready must not start. */
   private key = 0;
+  /** The key still waiting for the engine: its release follows it. */
+  private attack: Promise<void> | null = null;
   /** The song file whose instruments the worklet holds. */
   private held: ArrayBuffer | null = null;
 
@@ -33,9 +36,10 @@ export class PxtoneKeyEngine extends PxtoneEngine implements WholeSongKeyboardEn
     const key = ++this.key;
     const file = (getFormatStoreRefOrNull()?.getState() as { pxtoneFileData?: ArrayBuffer | null } | undefined)?.pxtoneFileData;
     if (!file) { this.workletNode?.port.postMessage({ type: 'noteOff' }); return; }
-    void this.ready()
+    this.attack = this.ready()
       .then(() => {
         if (key !== this.key || this._disposed || !this.workletNode) return;
+        this.attack = null;
         if (this.held !== file) this.workletNode.port.postMessage({ type: 'loadKeys', moduleData: file });
         this.held = file;
         this.workletNode.port.postMessage({ type: 'noteOn', instrument, note: xmNote, velocity: velocity * 2 });
@@ -44,8 +48,8 @@ export class PxtoneKeyEngine extends PxtoneEngine implements WholeSongKeyboardEn
   }
 
   noteOff(): void {
-    this.key++;
-    this.workletNode?.port.postMessage({ type: 'noteOff' });
+    const key = this.key;
+    releaseAfterAttack(this.attack, () => { if (key === this.key) this.workletNode?.port.postMessage({ type: 'noteOff' }); });
   }
 
   override dispose(): void {

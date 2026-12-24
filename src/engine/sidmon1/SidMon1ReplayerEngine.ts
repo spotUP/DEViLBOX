@@ -196,11 +196,11 @@ export class SidMon1ReplayerEngine extends WASMSingletonBase {
   }
 
   noteOn(instrument: number, note: number, velocity = 127): void {
-    this.workletNode?.port.postMessage({ type: 'noteOn', instrument, note, velocity });
+    this.postKey({ type: 'noteOn', instrument, note, velocity });
   }
 
   noteOff(): void {
-    this.workletNode?.port.postMessage({ type: 'noteOff' });
+    this.postKey({ type: 'noteOff' });
   }
 
   async getInstrumentParam(inst: number, paramId: number): Promise<number> {

@@ -24,6 +24,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi, timeToSeconds } from '@/utils/audio-context';
 import { MAMEEngine, MAMESynthType } from '../MAMEEngine';
 import { loadVFXROMs } from '@engine/mame/MAMEROMLoader';
+import { afterVoiceSetup } from '@engine/wasm/afterVoiceSetup';
 
 // ES5506 Voice control bits
 export const ES5506Control = {
@@ -218,6 +219,8 @@ export class VFXSynth implements DevilboxSynth {
   private isInitialized = false;
   private initPromise: Promise<void> | null = null;
   private romLoaded = false;
+  /** Set once init has settled, the ROM load included. */
+  private loaded = false;
   private _currentPatch: VFXPatch | null = null;
   private params: Record<VFXParamKey, number> = { ...VFX_PARAM_DEFAULTS };
 
@@ -286,6 +289,13 @@ export class VFXSynth implements DevilboxSynth {
       console.error('Place ROM files in /public/roms/vfx/ - see /public/roms/README.md');
       // Continue anyway - synth will initialize but won't produce sound without ROMs
     }
+    this.loaded = true;
+  }
+
+  /** Runs a key's action now, or in order once the chip and its ROM have loaded. */
+  private whenLoaded(action: () => void): void {
+    if (this.initPromise && !this.loaded) afterVoiceSetup(this.initPromise, () => this.handle !== 0, action);
+    else if (this.isInitialized) action();
   }
 
   /**
@@ -362,11 +372,7 @@ export class VFXSynth implements DevilboxSynth {
    * High page (PAGE=voiceIdx+0x20): START, END.
    */
   triggerAttack(note: string | number, time?: number, velocity: number = 0.8): void {
-    if (!this.isInitialized) {
-      console.warn('[VFXSynth] Not ready');
-      return;
-    }
-    this.mameEngine.scheduleAt(this.handle, time, () => this.keyOn(note, velocity));
+    this.whenLoaded(() => this.mameEngine.scheduleAt(this.handle, time, () => this.keyOn(note, velocity)));
   }
 
   private keyOn(note: string | number, velocity: number): void {
@@ -565,8 +571,7 @@ export class VFXSynth implements DevilboxSynth {
    * Trigger a note off
    */
   triggerRelease(note: string | number, time?: number): void {
-    if (!this.isInitialized) return;
-    this.mameEngine.scheduleAt(this.handle, time, () => this.keyOff(note));
+    this.whenLoaded(() => this.mameEngine.scheduleAt(this.handle, time, () => this.keyOff(note)));
   }
 
   private keyOff(note: string | number): void {
@@ -585,11 +590,12 @@ export class VFXSynth implements DevilboxSynth {
    * Release all active voices (panic button, song stop, etc.)
    */
   releaseAll(): void {
-    if (!this.isInitialized) return;
-    this.mameEngine.cancelScheduled(this.handle);
-    for (const voice of this.voices.filter(v => v.active)) {
-      this.triggerRelease(voice.note);
-    }
+    this.whenLoaded(() => {
+      this.mameEngine.cancelScheduled(this.handle);
+      for (const voice of this.voices.filter(v => v.active)) {
+        this.triggerRelease(voice.note);
+      }
+    });
   }
 
   /**

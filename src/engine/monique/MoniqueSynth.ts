@@ -593,7 +593,7 @@ export class MoniqueSynthEngine implements DevilboxSynth {
   private config: MoniqueConfig;
   private _pendingConfig: MoniqueConfig;
   private isInitialized = false;
-  private pendingNotes: Array<{ note: number; velocity: number }> = [];
+  private pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number }> = [];
   private _currentNote = -1;
 
   private _initPromise: Promise<void>;
@@ -651,8 +651,8 @@ export class MoniqueSynthEngine implements DevilboxSynth {
           // Apply TS config on top of factory defaults (PARAM_INDEX matches C++ enum)
           // this.config starts empty so applyConfig sends ALL params on first call
           this.applyConfig(this._pendingConfig);
-          for (const { note, velocity } of this.pendingNotes) {
-            this._worklet!.port.postMessage({ type: 'noteOn', note, velocity });
+          for (const message of this.pendingNotes) {
+            this._worklet!.port.postMessage(message);
           }
           this.pendingNotes = [];
         } else if (event.data.type === 'audioLevel') {
@@ -699,7 +699,7 @@ export class MoniqueSynthEngine implements DevilboxSynth {
     const vel = Math.round((velocity ?? 0.8) * 127);
     this._currentNote = note;
     if (!this.isInitialized || !this._worklet) {
-      this.pendingNotes.push({ note, velocity: vel });
+      this.pendingNotes.push({ type: 'noteOn', note, velocity: vel });
       return this;
     }
     this._worklet.port.postMessage({ type: 'noteOn', note, velocity: vel, time });
@@ -712,8 +712,9 @@ export class MoniqueSynthEngine implements DevilboxSynth {
     // (time) from the engine, (note, time) from ToneEngine
     const time = timeArg ?? (typeof noteOrTime === 'number' ? noteOrTime : undefined);
     if (!this._worklet || !this.isInitialized) {
-      // Clear pending notes to prevent stuck notes when noteOff arrives before init
-      this.pendingNotes = [];
+      // The release waits behind its attack, so a quick tap while loading still sounds
+      if (this._currentNote >= 0) this.pendingNotes.push({ type: 'noteOff', note: this._currentNote });
+      this._currentNote = -1;
       return this;
     }
     // Send noteOff for tracked note if known, otherwise allNotesOff

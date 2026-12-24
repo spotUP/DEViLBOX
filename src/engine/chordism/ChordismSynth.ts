@@ -26,7 +26,7 @@ export class ChordismSynth implements DevilboxSynth {
   private _worklet: AudioWorkletNode | null = null;
   private params: number[];
   private isInitialized = false;
-  private pendingNotes: Array<{ note: number; velocity: number }> = [];
+  private pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number }> = [];
 
 
   private _initPromise: Promise<void>;
@@ -68,8 +68,8 @@ export class ChordismSynth implements DevilboxSynth {
       if (event.data.type === 'ready') {
         this.isInitialized = true;
         this._worklet?.port.postMessage({ type: 'setParams', values: this.params });
-        for (const { note, velocity } of this.pendingNotes) {
-          this._worklet?.port.postMessage({ type: 'noteOn', note, velocity });
+        for (const message of this.pendingNotes) {
+          this._worklet?.port.postMessage(message);
         }
         this.pendingNotes = [];
       } else if (event.data.type === 'error') {
@@ -102,7 +102,7 @@ export class ChordismSynth implements DevilboxSynth {
     const note = toMidi(frequency);
     const vel = Math.round((velocity ?? 0.8) * 127);
     if (!this.isInitialized || !this._worklet) {
-      this.pendingNotes.push({ note, velocity: vel });
+      this.pendingNotes.push({ type: 'noteOn', note, velocity: vel });
       return this;
     }
     this._worklet.port.postMessage({ type: 'noteOn', note, velocity: vel, time });
@@ -111,8 +111,9 @@ export class ChordismSynth implements DevilboxSynth {
 
   triggerRelease(frequency?: number | string, time?: number): this {
     if (!this._worklet || !this.isInitialized) {
-      // Drop pending notes so a noteOff before init leaves no stuck note
-      this.pendingNotes = frequency === undefined ? [] : this.pendingNotes.filter(p => p.note !== toMidi(frequency));
+      // The release waits behind its attack, so a quick tap while loading still sounds
+      if (frequency === undefined) this.pendingNotes = [];
+      else this.pendingNotes.push({ type: 'noteOff', note: toMidi(frequency) });
       return this;
     }
     if (frequency !== undefined) {

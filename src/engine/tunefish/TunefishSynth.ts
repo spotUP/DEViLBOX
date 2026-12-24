@@ -15,6 +15,7 @@ import {
   tunefishConfigToParams,
   TUNEFISH_CONFIG_PARAM,
 } from '@typedefs/tunefishInstrument';
+import { afterVoiceSetup } from '@engine/wasm/afterVoiceSetup';
 
 export class TunefishSynth implements DevilboxSynth {
   readonly name = 'TunefishSynth';
@@ -223,11 +224,18 @@ export class TunefishSynth implements DevilboxSynth {
 
   private _currentMidiNote = 69;
 
+  /** Posts a key's message, or holds it in order until the engine has started: one posted before then is lost. */
+  private postKey(message: Record<string, unknown>): void {
+    const post = () => this.workletNode?.port.postMessage(message);
+    if (this.start.isDone) post();
+    else afterVoiceSetup(this.start.ready(), () => !this._disposed, post);
+  }
+
   noteOn(note: string | number, velocity: number = 1, time?: number): void {
     const midi = typeof note === 'string' ? this.noteToMidi(note) : note;
     this._currentMidiNote = midi;
     const vel = Math.round(velocity * 127);
-    this.workletNode?.port.postMessage({
+    this.postKey({
       type: 'noteOn',
       data: { note: midi, velocity: vel, time },
     });
@@ -235,14 +243,14 @@ export class TunefishSynth implements DevilboxSynth {
 
   noteOff(note: string | number, time?: number): void {
     const midi = typeof note === 'string' ? this.noteToMidi(note) : note;
-    this.workletNode?.port.postMessage({
+    this.postKey({
       type: 'noteOff',
       data: { note: midi, time },
     });
   }
 
   allNotesOff(): void {
-    this.workletNode?.port.postMessage({
+    this.postKey({
       type: 'allNotesOff',
       data: {},
     });

@@ -9,12 +9,15 @@ import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { getFormatStoreRefOrNull } from '@/stores/storeAccess';
 import type { WholeSongKeyboardEngine } from '../wholeSongKeyboard/WholeSongKeyboardSynth';
 import { OrganyaEngine } from './OrganyaEngine';
+import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 
 export class OrganyaKeyEngine extends OrganyaEngine implements WholeSongKeyboardEngine {
   readonly takesNotes = true;
   private static keyInstance: OrganyaKeyEngine | null = null;
   /** Bumped by every key and melody release: a key let go before the wasm is ready must not start. */
   private key = 0;
+  /** The key still waiting for the engine: its release follows it. */
+  private attack: Promise<void> | null = null;
   /** The key is a drum: it rings out after the release, as in the song (organya.h ignores a drum's length). */
   private rings = false;
 
@@ -38,15 +41,19 @@ export class OrganyaKeyEngine extends OrganyaEngine implements WholeSongKeyboard
     const file = (getFormatStoreRefOrNull()?.getState() as { organyaFileData?: ArrayBuffer | null } | undefined)?.organyaFileData;
     const copy = file ? organyaKeyCopy(new Uint8Array(file), instrument, xmNote, velocity) : null;
     if (!copy) { this.stop(); return; } // no such note: the key before it ends all the same
-    void this.ready()
-      .then(() => { if (key === this.key && !this._disposed) this.workletNode?.port.postMessage({ type: 'loadModule', moduleData: copy.buffer }); })
+    this.attack = this.ready()
+      .then(() => {
+        if (key !== this.key || this._disposed) return;
+        this.attack = null;
+        this.workletNode?.port.postMessage({ type: 'loadModule', moduleData: copy.buffer });
+      })
       .catch((err) => console.error('[OrganyaKeyEngine] the key has no sound:', err));
   }
 
   noteOff(): void {
     if (this.rings) return;
-    this.key++;
-    this.stop();
+    const key = this.key;
+    releaseAfterAttack(this.attack, () => { if (key === this.key) this.stop(); });
   }
 
   override dispose(): void {

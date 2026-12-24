@@ -344,7 +344,7 @@ export class AMSynthSynth implements DevilboxSynth {
   private readonly unregisterVoiceHub: () => void;
   private config: AMSynthConfig;
   private isInitialized = false;
-  private pendingNotes: Array<{ note: number; velocity: number }> = [];
+  private pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number }> = [];
   private _currentNote = -1;
 
 
@@ -402,8 +402,8 @@ export class AMSynthSynth implements DevilboxSynth {
           this.isInitialized = true;
           this.voiceHub.resume();
           this.sendAllParams();
-          for (const { note, velocity } of this.pendingNotes) {
-            this._worklet!.port.postMessage({ type: 'noteOn', note, velocity });
+          for (const message of this.pendingNotes) {
+            this._worklet!.port.postMessage(message);
           }
           this.pendingNotes = [];
         } else if (event.data.type === 'audioLevel') {
@@ -459,7 +459,7 @@ export class AMSynthSynth implements DevilboxSynth {
     this._currentNote = note;
 
     if (!this.isInitialized || !this._worklet) {
-      this.pendingNotes.push({ note, velocity: vel });
+      this.pendingNotes.push({ type: 'noteOn', note, velocity: vel });
       return this;
     }
 
@@ -470,8 +470,9 @@ export class AMSynthSynth implements DevilboxSynth {
   // AMSynth is monophonic — always release the current note
   triggerRelease(time?: number): this {
     if (!this._worklet || !this.isInitialized) {
-      // Clear pending notes to prevent stuck notes when noteOff arrives before init
-      this.pendingNotes = [];
+      // The release waits behind its attack, so a quick tap while loading still sounds
+      if (this._currentNote >= 0) this.pendingNotes.push({ type: 'noteOff', note: this._currentNote });
+      this._currentNote = -1;
       return this;
     }
     if (this._currentNote >= 0) {

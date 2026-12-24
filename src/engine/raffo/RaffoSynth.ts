@@ -221,7 +221,7 @@ export class RaffoSynthEngine implements DevilboxSynth {
   private readonly unregisterVoiceHub: () => void;
   private config: RaffoSynthConfig;
   private isInitialized = false;
-  private pendingNotes: Array<{ note: number; velocity: number }> = [];
+  private pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number }> = [];
   private pendingPatch: number[] | null = null;
   private _currentNote = -1;
 
@@ -282,8 +282,8 @@ export class RaffoSynthEngine implements DevilboxSynth {
           } else {
             this.sendAllParams();
           }
-          for (const { note, velocity } of this.pendingNotes) {
-            this._worklet!.port.postMessage({ type: 'noteOn', note, velocity });
+          for (const message of this.pendingNotes) {
+            this._worklet!.port.postMessage(message);
           }
           this.pendingNotes = [];
         } else if (event.data.type === 'error') {
@@ -333,7 +333,7 @@ export class RaffoSynthEngine implements DevilboxSynth {
     const vel = Math.round((velocity ?? 0.8) * 127);
     this._currentNote = note;
     if (!this.isInitialized || !this._worklet) {
-      this.pendingNotes.push({ note, velocity: vel });
+      this.pendingNotes.push({ type: 'noteOn', note, velocity: vel });
       return this;
     }
     this._worklet.port.postMessage({ type: 'noteOn', note, velocity: vel, time });
@@ -343,8 +343,9 @@ export class RaffoSynthEngine implements DevilboxSynth {
   // RaffoSynth is monophonic (Minimoog clone) — always release current note
   triggerRelease(time?: number): this {
     if (!this._worklet || !this.isInitialized) {
-      // Clear pending notes to prevent stuck notes when noteOff arrives before init
-      this.pendingNotes = [];
+      // The release waits behind its attack, so a quick tap while loading still sounds
+      if (this._currentNote >= 0) this.pendingNotes.push({ type: 'noteOff', note: this._currentNote });
+      this._currentNote = -1;
       return this;
     }
     if (this._currentNote >= 0) {

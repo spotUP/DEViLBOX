@@ -11,12 +11,15 @@ import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { getFormatStoreRefOrNull } from '@/stores/storeAccess';
 import type { WholeSongKeyboardEngine } from '../wholeSongKeyboard/WholeSongKeyboardSynth';
 import { EupminiEngine } from './EupminiEngine';
+import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 
 export class EupminiKeyEngine extends EupminiEngine implements WholeSongKeyboardEngine {
   readonly takesNotes = true;
   private static keyInstance: EupminiKeyEngine | null = null;
   /** Bumped by every key and release: a key let go before the wasm is ready must not start. */
   private key = 0;
+  /** The key still waiting for the engine: its release follows it. */
+  private attack: Promise<void> | null = null;
 
   static override getInstance(): EupminiKeyEngine {
     const held = EupminiKeyEngine.keyInstance;
@@ -40,9 +43,10 @@ export class EupminiKeyEngine extends EupminiEngine implements WholeSongKeyboard
       if (song) silentKeyNotice('Euphony range', 'Euphony has only the notes C-0 to B-7, so this key has no sound. Play in a lower or higher octave.');
       return;
     }
-    void this.ready()
+    this.attack = this.ready()
       .then(() => {
         if (key !== this.key || this._disposed) return;
+        this.attack = null;
         this.output.gain.value = velocity / 64;
         this.workletNode?.port.postMessage({ type: 'loadModule', moduleData: copy.buffer, fmBank: state?.eupFmBankData ?? undefined, pcmBank: state?.eupPcmBankData ?? undefined });
       })
@@ -50,8 +54,8 @@ export class EupminiKeyEngine extends EupminiEngine implements WholeSongKeyboard
   }
 
   noteOff(): void {
-    this.key++;
-    this.stop();
+    const key = this.key;
+    releaseAfterAttack(this.attack, () => { if (key === this.key) this.stop(); });
   }
 
   override dispose(): void {

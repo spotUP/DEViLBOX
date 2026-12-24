@@ -23,6 +23,8 @@ export class RetryableStart {
     this.run().catch((err: unknown) => this.fail(err));
   }
 
+  get isDone(): boolean { return this.state === 'ready'; }
+
   ready(): Promise<void> {
     if (this.state === 'failed') this.begin();
     return this.promise;

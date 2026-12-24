@@ -10,12 +10,15 @@ import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { getFormatStoreRefOrNull } from '@/stores/storeAccess';
 import type { WholeSongKeyboardEngine } from '../wholeSongKeyboard/WholeSongKeyboardSynth';
 import { MusicMakerEngine } from './MusicMakerEngine';
+import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 
 export class MusicMakerKeyEngine extends MusicMakerEngine implements WholeSongKeyboardEngine {
   readonly takesNotes = true;
   private static keyInstance: MusicMakerKeyEngine | null = null;
   /** Bumped by every key and release: a key let go before the wasm is ready must not start. */
   private key = 0;
+  /** The key still waiting for the engine: its release follows it. */
+  private attack: Promise<void> | null = null;
 
   static override getInstance(): MusicMakerKeyEngine {
     const held = MusicMakerKeyEngine.keyInstance;
@@ -38,9 +41,10 @@ export class MusicMakerKeyEngine extends MusicMakerEngine implements WholeSongKe
       if (song) silentKeyNotice('MusicMaker range', 'MusicMaker has only the notes C-1 to B-3, so this key has no sound. Play in a lower or higher octave.');
       return;
     }
-    void this.ready()
+    this.attack = this.ready()
       .then(() => {
         if (key !== this.key || this._disposed) return;
+        this.attack = null;
         this.output.gain.value = velocity / 64;
         this.workletNode?.port.postMessage({ type: 'loadModule', module: copy });
       })
@@ -48,8 +52,8 @@ export class MusicMakerKeyEngine extends MusicMakerEngine implements WholeSongKe
   }
 
   noteOff(): void {
-    this.key++;
-    this.stop();
+    const key = this.key;
+    releaseAfterAttack(this.attack, () => { if (key === this.key) this.stop(); });
   }
 
   override dispose(): void {

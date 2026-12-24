@@ -26,7 +26,7 @@ export class KWasubSynth implements DevilboxSynth {
   private config: KWasubConfig;
   private isInitialized = false;
   private disposed = false;
-  private pendingNotes: Array<{ note: number; velocity: number }> = [];
+  private pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number }> = [];
   private currentNote = 60;
   private unsubBpm: (() => void) | null = null;
 
@@ -81,7 +81,7 @@ export class KWasubSynth implements DevilboxSynth {
         port?.postMessage({ type: 'loadPreset', preset: this.config.preset });
         this.sendBpm(useTransportStore.getState().bpm);
         if (this.config.params.length) port?.postMessage({ type: 'setParams', values: this.config.params });
-        for (const { note, velocity } of this.pendingNotes) port?.postMessage({ type: 'noteOn', note, velocity });
+        for (const message of this.pendingNotes) port?.postMessage(message);
         this.pendingNotes = [];
       } else if (event.data.type === 'error') {
         console.error('K-WASUB error:', event.data.message);
@@ -135,7 +135,7 @@ export class KWasubSynth implements DevilboxSynth {
     this.currentNote = note;
     const vel = Math.round((velocity ?? 0.8) * 127);
     if (!this.isInitialized || !this._worklet) {
-      this.pendingNotes.push({ note, velocity: vel });
+      this.pendingNotes.push({ type: 'noteOn', note, velocity: vel });
       return this;
     }
     this._worklet.port.postMessage({ type: 'noteOn', note, velocity: vel, time });
@@ -144,7 +144,8 @@ export class KWasubSynth implements DevilboxSynth {
 
   triggerRelease(frequency?: number | string, time?: number): this {
     if (!this._worklet || !this.isInitialized) {
-      this.pendingNotes = frequency === undefined ? [] : this.pendingNotes.filter(p => p.note !== toMidi(frequency));
+      if (frequency === undefined) this.pendingNotes = [];
+      else this.pendingNotes.push({ type: 'noteOff', note: toMidi(frequency) });
       return this;
     }
     if (frequency !== undefined) {

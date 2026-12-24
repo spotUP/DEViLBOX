@@ -47,6 +47,7 @@ import { TrackerEnvelope } from './TrackerEnvelope';
 import { InstrumentAnalyser } from './InstrumentAnalyser';
 import { songInstrumentWaveform } from './songInstrumentWaveform';
 import { claimEngineOutput } from './wasm/engineKeyHold';
+import { releaseAfterAttack } from './wasm/afterVoiceSetup';
 import { FurnaceChipEngine } from './chips/FurnaceChipEngine';
 import { FurnaceDispatchSynth } from './furnace-dispatch/FurnaceDispatchSynth';
 import { FurnaceDispatchEngine } from './furnace-dispatch/FurnaceDispatchEngine';
@@ -3332,19 +3333,28 @@ export class ToneEngine {
   public amigaPeriodSong = true;
 
   /** First key after an instrument (re)creation hits an unloaded buffer: wait for the load once, then play the note instead of dropping it. */
-  private retryingAttack = new Set<number>();
+  private retryingAttack = new Map<number, { note: string; pressedAt: number; attack: Promise<void> }>();
   private retryAfterLoad(
     key: number, instrumentId: number, note: string, velocity: number, config: InstrumentConfig,
     keyed: boolean, accent?: boolean, slide?: boolean, channelIndex?: number, hammer?: boolean,
   ): boolean {
     // A replayer note (it brings its own period) is timed: played late it would be wrong, so only keys wait.
     if (!keyed || this.retryingAttack.has(key)) return false;
-    this.retryingAttack.add(key);
     const pending = this.instrumentLoadingPromises.get(key) ?? Promise.resolve();
-    void Promise.all([pending, Tone.loaded()]).catch(() => {}).then(() => {
+    const attack = Promise.all([pending, Tone.loaded()]).catch(() => {}).then(() => {
       this.retryingAttack.delete(key);
       this.triggerNoteAttack(instrumentId, note, Tone.now(), velocity, config, undefined, accent, slide, channelIndex, hammer);
     });
+    this.retryingAttack.set(key, { note, pressedAt: Tone.now(), attack });
+    return true;
+  }
+
+  /** The release of a key that still waits for its sample follows it, after the time the key was held. False: no such key waits. */
+  private releaseAfterRetry(key: number, note: string, release: (time: number) => void): boolean {
+    const waiting = this.retryingAttack.get(key);
+    if (waiting?.note !== note) return false;
+    const held = Math.max(0, Tone.now() - waiting.pressedAt);
+    releaseAfterAttack(waiting.attack, () => release(Tone.now() + held));
     return true;
   }
 
@@ -3378,26 +3388,7 @@ export class ToneEngine {
       this.bridgeSlots.set(instrumentKey, slot);
       const midiNote = typeof note === 'string' ? noteToMidi(note) : (typeof note === 'number' ? note : 60);
       const midiVel = Math.round(velocity * 127);
-      const store = this.getKontaktStore();
-      if (store) {
-        const state = store.getState();
-        if (state.bridgeStatus === 'ready') {
-          try { state.noteOn(midiNote, midiVel, 0, slot); } catch { /* */ }
-        } else {
-          state.connect().then(() => {
-            try { store.getState().noteOn(midiNote, midiVel, 0, slot); } catch { /* */ }
-          }).catch(() => { /* bridge not running */ });
-        }
-      } else {
-        // First call — store not cached yet
-        void import('@stores/useKontaktStore').then(({ useKontaktStore }) => {
-          this._kontaktStore = useKontaktStore;
-          const state = useKontaktStore.getState();
-          if (state.bridgeStatus === 'ready') {
-            try { state.noteOn(midiNote, midiVel, 0, slot); } catch { /* */ }
-          }
-        });
-      }
+      this.sendKontaktNoteOn(midiNote, midiVel, slot, keyed);
       return;
     }
 
@@ -3753,6 +3744,7 @@ export class ToneEngine {
       this.sendKontaktNoteOff(note, config.bridgeSlotId ?? 0);
       return;
     }
+    if (this.releaseAfterRetry(this.getInstrumentKey(instrumentId, channelIndex), note, (at) => this.triggerNoteRelease(instrumentId, note, at, config, channelIndex))) return;
 
     const instrument = this.getInstrument(instrumentId, config, channelIndex);
 
@@ -4096,16 +4088,6 @@ export class ToneEngine {
     return this.liveVoiceAllocation.size > 0;
   }
 
-  /** Eagerly resolve and cache the kontakt store for synchronous access. */
-  private getKontaktStore(): typeof import('@stores/useKontaktStore').useKontaktStore | null {
-    if (this._kontaktStore) return this._kontaktStore;
-    // Kick off the import — will be cached for next call
-    void import('@stores/useKontaktStore').then(({ useKontaktStore }) => {
-      this._kontaktStore = useKontaktStore;
-    });
-    return null;
-  }
-
   private getBridgeSlotForInstrument(instrumentId: number, channelIndex?: number): number {
     const key = this.getInstrumentKey(instrumentId, channelIndex);
     const legacyKey = this.getInstrumentKey(instrumentId, -1);
@@ -4114,24 +4096,54 @@ export class ToneEngine {
       ?? 0;
   }
 
-  /** Send noteOff to the Kontakt AU bridge (synchronous when store is cached). */
+  /** The bridge key still waiting for the store or the connection: a release follows it. */
+  private bridgeAttack: Promise<void> | null = null;
+
+  /** Send noteOn to the Kontakt AU bridge. A key waits for the bridge to connect; a song note does not, played late it would be wrong. */
+  private sendKontaktNoteOn(midiNote: number, midiVel: number, slot: number, keyed: boolean): void {
+    const send = (): boolean => {
+      const state = this._kontaktStore?.getState();
+      if (state?.bridgeStatus !== 'ready') return false;
+      try { state.noteOn(midiNote, midiVel, 0, slot); } catch { /* */ }
+      return true;
+    };
+    if (!this.bridgeAttack && send()) return;
+    if (!keyed && this._kontaktStore) {
+      if (send()) return;
+      void this._kontaktStore.getState().connect().catch(() => { /* bridge not running */ });
+      return;
+    }
+    const attack: Promise<void> = (this.bridgeAttack ?? Promise.resolve())
+      .then(() => import('@stores/useKontaktStore'))
+      .then(async ({ useKontaktStore }) => {
+        this._kontaktStore = useKontaktStore;
+        if (send()) return;
+        const connected = useKontaktStore.getState().connect();
+        if (!keyed) return void connected.catch(() => { /* bridge not running */ });
+        await connected;
+        send();
+      })
+      .catch(() => { /* bridge not running */ })
+      .then(() => { if (this.bridgeAttack === attack) this.bridgeAttack = null; });
+    this.bridgeAttack = attack;
+  }
+
+  /** Send noteOff to the Kontakt AU bridge, behind a key still waiting for it (synchronous when store is cached). */
   private sendKontaktNoteOff(note: string | number, slot?: number): void {
-    const store = this.getKontaktStore();
-    if (store) {
-      const state = store.getState();
-      if (state.bridgeStatus !== 'ready') return;
-      const midiNote = typeof note === 'string' ? noteToMidi(note) : note;
-      try { state.noteOff(midiNote, 0, slot); } catch { /* */ }
-    } else {
+    releaseAfterAttack(this.bridgeAttack, () => {
+      const release = () => {
+        const state = this._kontaktStore?.getState();
+        if (state?.bridgeStatus !== 'ready') return;
+        const midiNote = typeof note === 'string' ? noteToMidi(note) : note;
+        try { state.noteOff(midiNote, 0, slot); } catch { /* */ }
+      };
+      if (this._kontaktStore) { release(); return; }
       // First call — store not cached yet, fall back to async
       void import('@stores/useKontaktStore').then(({ useKontaktStore }) => {
         this._kontaktStore = useKontaktStore;
-        const state = useKontaktStore.getState();
-        if (state.bridgeStatus !== 'ready') return;
-        const midiNote = typeof note === 'string' ? noteToMidi(note) : note;
-        try { state.noteOff(midiNote, 0, slot); } catch { /* */ }
+        release();
       });
-    }
+    });
   }
 
   /**
@@ -4162,6 +4174,7 @@ export class ToneEngine {
       });
       // Can't determine synthType synchronously — if it's a bridge type, the async path handles it
     }
+    if (this.releaseAfterRetry(key, note, (at) => this.releaseNote(instrumentId, note, at, channelIndex))) return;
 
     let instrument = this.instruments.get(key);
 
@@ -4292,24 +4305,15 @@ export class ToneEngine {
           prevNotes.clear();
         }
       }
-      import('@stores/useKontaktStore').then(({ useKontaktStore }) => {
-        import('@/utils/audio-context').then(({ noteToMidi }) => {
-          const store = useKontaktStore.getState();
-          if (store.bridgeStatus !== 'ready') return;
-          const midiNote = typeof note === 'string' ? noteToMidi(note) : note;
-          try {
-            store.noteOn(midiNote, Math.round(velocity * 127), 0, slot);
-            // Track active note per channel for proper release on next note
-            if (channelIndex !== undefined) {
-              if (!this.kontaktChannelNotes) this.kontaktChannelNotes = new Map();
-              if (!this.kontaktChannelNotes.has(channelIndex)) this.kontaktChannelNotes.set(channelIndex, new Map());
-              const channelSlots = this.kontaktChannelNotes.get(channelIndex)!;
-              if (!channelSlots.has(slot)) channelSlots.set(slot, new Set());
-              channelSlots.get(slot)!.add(midiNote);
-            }
-          } catch { /* */ }
-        });
-      });
+      const midiNote = typeof note === 'string' ? noteToMidi(note) : note;
+      this.sendKontaktNoteOn(midiNote, Math.round(velocity * 127), slot, false);
+      // Track active note per channel for proper release on next note
+      if (channelIndex !== undefined) {
+        if (!this.kontaktChannelNotes.has(channelIndex)) this.kontaktChannelNotes.set(channelIndex, new Map());
+        const channelSlots = this.kontaktChannelNotes.get(channelIndex)!;
+        if (!channelSlots.has(slot)) channelSlots.set(slot, new Set());
+        channelSlots.get(slot)!.add(midiNote);
+      }
       return;
     }
 

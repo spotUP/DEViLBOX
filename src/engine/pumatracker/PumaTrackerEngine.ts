@@ -200,7 +200,7 @@ export class PumaTrackerEngine extends WASMSingletonBase {
 
   /** Preview a note: trigger instrument on Paula channel 0 */
   noteOn(instrument: number, note: number, velocity = 127): void {
-    this.workletNode?.port.postMessage({
+    this.postKey({
       type: 'noteOn',
       instrument,
       note,
@@ -210,7 +210,7 @@ export class PumaTrackerEngine extends WASMSingletonBase {
 
   /** Stop the preview note */
   noteOff(): void {
-    this.workletNode?.port.postMessage({ type: 'noteOff' });
+    this.postKey({ type: 'noteOff' });
   }
 
   /** Set a single cell in a pattern */

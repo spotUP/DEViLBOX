@@ -10,6 +10,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, SynthType } from '@/types/instrument';
 import type { Pattern } from '@/types/tracker';
 import { getInstrumentStoreRefOrNull } from '@/stores/storeAccess';
+import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 
 export type ConfigExporter = (song: TrackerSong) => Promise<{ data: Blob | Uint8Array | ArrayBuffer }>;
 
@@ -36,14 +37,15 @@ const BANK_PRESET_VOICE_TYPE: Readonly<Partial<Record<string, SynthType>>> = {
 /** What each engine's keyboard copy holds now: the song's bytes or the instrument config object. */
 const held = new WeakMap<object, unknown>();
 const building = new WeakMap<InstrumentConfig, Promise<ArrayBuffer | null>>();
-/** Per engine, bumped by every key and every release: a key whose copy is still being built when its
- *  release (or a newer key) arrives must not start late and hold forever. */
+/** Per engine, bumped by every key: a key whose copy is still being built when a newer key arrives must not start late. */
 const keyGen = new WeakMap<object, number>();
+/** Per engine, the key still waiting for its config copy: its release follows it. */
+const waiting = new WeakMap<object, Promise<void>>();
 
-/** Releases the engine's key, and drops a key still waiting for its config copy. */
+/** Releases the engine's key, behind a key still waiting for its config copy. */
 export function releaseOnKeyboardCopy(engine: { noteOff(time?: number): void }, time?: number): void {
-  keyGen.set(engine, (keyGen.get(engine) ?? 0) + 1);
-  engine.noteOff(time);
+  const gen = keyGen.get(engine);
+  releaseAfterAttack(waiting.get(engine) ?? null, () => { if (keyGen.get(engine) === gen) engine.noteOff(time); });
 }
 
 export function previewSong(inst: InstrumentConfig): TrackerSong {
@@ -82,6 +84,9 @@ async function buildFromConfig(k: KeyboardCopy, inst: InstrumentConfig): Promise
  * is now (its edited parameters). A copy still being built plays when ready (the key's start time is then dropped).
  */
 export function playOnKeyboardCopy(k: KeyboardCopy, play: (fromConfig: boolean, inst?: InstrumentConfig) => void): void {
+  const gen = (keyGen.get(k.engine) ?? 0) + 1;
+  keyGen.set(k.engine, gen);
+  waiting.delete(k.engine);
   const inst = getInstrumentStoreRefOrNull()?.getState().instruments.find((i) => i.id === k.instrumentId);
   if (k.songData) {
     if (held.get(k.engine) !== k.songData) {
@@ -93,16 +98,16 @@ export function playOnKeyboardCopy(k: KeyboardCopy, play: (fromConfig: boolean, 
   }
   if (!inst || (inst.synthType !== k.synthType && BANK_PRESET_VOICE_TYPE[inst.synthType] !== k.synthType)) return;
   if (held.get(k.engine) === inst) { play(true, inst); return; }
-  const gen = (keyGen.get(k.engine) ?? 0) + 1;
-  keyGen.set(k.engine, gen);
   let pending = building.get(inst);
   if (!pending) { pending = buildFromConfig(k, inst); building.set(inst, pending); }
-  void pending.then((buffer) => {
+  waiting.set(k.engine, pending.then((buffer) => {
+    const newest = keyGen.get(k.engine) === gen;
+    if (newest) waiting.delete(k.engine);
     if (!buffer) return;
     if (held.get(k.engine) !== inst) {
       k.engine.previewLoad(buffer.slice(0));
       held.set(k.engine, inst);
     }
-    if (keyGen.get(k.engine) === gen) play(true, inst);
-  });
+    if (newest) play(true, inst);
+  }));
 }

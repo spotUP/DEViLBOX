@@ -159,11 +159,11 @@ export class Sd2Engine extends WASMSingletonBase {
   pause(): void { this.setKeyboardCopy(null); this.workletNode?.port.postMessage({ type: 'stop' }); }
 
   noteOn(instrument: number, note: number, velocity: number): void {
-    this.workletNode?.port.postMessage({ type: 'noteOn', instrument, note, velocity });
+    this.postKey({ type: 'noteOn', instrument, note, velocity });
   }
 
   noteOff(): void {
-    this.workletNode?.port.postMessage({ type: 'noteOff' });
+    this.postKey({ type: 'noteOff' });
   }
 
   async save(): Promise<ArrayBuffer | null> {

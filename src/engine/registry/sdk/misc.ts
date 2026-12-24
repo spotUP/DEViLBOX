@@ -313,7 +313,7 @@ const mameComplexDescs: SynthDescriptor[] = [
       applyChipParameters(synth, config);
       return synth as unknown as Tone.ToneAudioNode;
     },
-    onTriggerRelease: (synth, _note, time) => { (synth as any).triggerRelease(time); return true; },
+    onTriggerRelease: (synth, note, time) => { (synth as any).triggerRelease(note, time); return true; },
   },
   {
     id: 'MAMESWP30',
@@ -329,7 +329,7 @@ const mameComplexDescs: SynthDescriptor[] = [
       applyChipParameters(synth, config);
       return synth as unknown as Tone.ToneAudioNode;
     },
-    onTriggerRelease: (synth, _note, time) => { (synth as any).triggerRelease(time); return true; },
+    onTriggerRelease: (synth, note, time) => { (synth as any).triggerRelease(note, time); return true; },
   },
 ];
 

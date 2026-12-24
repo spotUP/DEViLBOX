@@ -158,12 +158,12 @@ export class MaEngine extends WASMSingletonBase {
    * Note index: 12 = C-3 (period 856). Uses MA period table directly.
    */
   noteOn(instrument: number, note: number, velocity: number): void {
-    this.workletNode?.port.postMessage({ type: 'noteOn', instrument, note, velocity });
+    this.postKey({ type: 'noteOn', instrument, note, velocity });
   }
 
   /** Stop instrument preview */
   noteOff(): void {
-    this.workletNode?.port.postMessage({ type: 'noteOff' });
+    this.postKey({ type: 'noteOff' });
   }
 
   /** Save/export the module binary */

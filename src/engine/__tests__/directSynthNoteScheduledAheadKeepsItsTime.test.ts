@@ -342,7 +342,7 @@ describe('note scheduled ahead keeps its time on JS-voice synths', () => {
         return v;
       };
       const synth = Object.create(PinkTromboneSynth.prototype);
-      Object.assign(synth, { _workletNode: { port: { postMessage: send } }, _config: { tenseness: 0.6 } });
+      Object.assign(synth, { start: { isDone: true }, _workletNode: { port: { postMessage: send } }, _config: { tenseness: 0.6 } });
       return { proc, keyed, synth };
     }
     it('two rows delivered together as one burst key at their own frames', () => {
@@ -475,7 +475,7 @@ describe('note scheduled ahead keeps its time on JS-voice synths', () => {
       const origProcess = proc.process.bind(proc);
       proc.process = (i, o) => { rendered = 0; return origProcess(i, o); };
       const synth = Object.create(OidosSynth.prototype);
-      Object.assign(synth, { workletNode: { port: { postMessage: send } } });
+      Object.assign(synth, { start: { isDone: true }, workletNode: { port: { postMessage: send } } });
       return { proc, keyed, synth };
     }
     afterEach(() => { delete (g as Record<string, unknown>).__oidosSynth; });
@@ -566,11 +566,11 @@ describe('note scheduled ahead keeps its time on JS-voice synths', () => {
   afterEach(() => { delete (g as Record<string, unknown>).__wasmFake; });
 
   describe('Tunefish', () => {
-    bothCases(() => wiredGlobals('public/tunefish/Tunefish.worklet.js', 'tunefish_', 'note_on', 'note_off', 'render', TunefishSynth, {}), ['on62', 'off62', 'on60']);
+    bothCases(() => wiredGlobals('public/tunefish/Tunefish.worklet.js', 'tunefish_', 'note_on', 'note_off', 'render', TunefishSynth, { start: { isDone: true } }), ['on62', 'off62', 'on60']);
   });
 
   describe('WaveSabre', () => {
-    bothCases(() => wiredGlobals('public/wavesabre/WaveSabre.worklet.js', 'wavesabre_', 'note_on', 'note_off', 'render', WaveSabreSynth, {}), ['on62', 'off62', 'on60']);
+    bothCases(() => wiredGlobals('public/wavesabre/WaveSabre.worklet.js', 'wavesabre_', 'note_on', 'note_off', 'render', WaveSabreSynth, { start: { isDone: true } }), ['on62', 'off62', 'on60']);
   });
 
   describe('OpenWurli', () => {

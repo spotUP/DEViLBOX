@@ -618,7 +618,7 @@ export class TalNoizeMakerEngine implements DevilboxSynth {
   private readonly unregisterVoiceHub: () => void;
   private params: Record<number, number> = {};
   protected isInitialized = false;
-  private pendingNotes: Array<{ note: number; velocity: number }> = [];
+  private pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number }> = [];
   private pendingPatch: number[] | null = null;
   /** applyConfig values received before the worklet is ready; sent on top of a pending native patch. */
   protected pendingOverrides: Record<number, number> = {};
@@ -690,8 +690,8 @@ export class TalNoizeMakerEngine implements DevilboxSynth {
           } else {
             this.sendAllParams();
           }
-          for (const { note, velocity } of this.pendingNotes) {
-            this._worklet!.port.postMessage({ type: 'noteOn', note, velocity });
+          for (const message of this.pendingNotes) {
+            this._worklet!.port.postMessage(message);
           }
           this.pendingNotes = [];
         } else if (event.data.type === 'error') {
@@ -729,7 +729,7 @@ export class TalNoizeMakerEngine implements DevilboxSynth {
       : Math.round(12 * Math.log2(frequency / 440) + 69);
     const vel = Math.round((velocity ?? 0.8) * 127);
     if (!this.isInitialized || !this._worklet) {
-      this.pendingNotes.push({ note, velocity: vel });
+      this.pendingNotes.push({ type: 'noteOn', note, velocity: vel });
       return this;
     }
     this._worklet.port.postMessage({ type: 'noteOn', note, velocity: vel, time });
@@ -743,7 +743,7 @@ export class TalNoizeMakerEngine implements DevilboxSynth {
         const note = typeof frequency === 'string'
           ? noteToMidi(frequency)
           : Math.round(12 * Math.log2(frequency / 440) + 69);
-        this.pendingNotes = this.pendingNotes.filter(p => p.note !== note);
+        this.pendingNotes.push({ type: 'noteOff', note });
       } else {
         this.pendingNotes = [];
       }

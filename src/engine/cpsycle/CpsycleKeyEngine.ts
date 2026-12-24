@@ -10,12 +10,15 @@ import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { getFormatStoreRefOrNull } from '@/stores/storeAccess';
 import type { WholeSongKeyboardEngine } from '../wholeSongKeyboard/WholeSongKeyboardSynth';
 import { CpsycleEngine } from './CpsycleEngine';
+import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 
 export class CpsycleKeyEngine extends CpsycleEngine implements WholeSongKeyboardEngine {
   readonly takesNotes = true;
   private static keyInstance: CpsycleKeyEngine | null = null;
   /** Bumped by every key and release: a key let go before the wasm is ready must not start. */
   private key = 0;
+  /** The key still waiting for the engine: its release follows it. */
+  private attack: Promise<void> | null = null;
 
   static override getInstance(): CpsycleKeyEngine {
     const held = CpsycleKeyEngine.keyInstance;
@@ -34,9 +37,10 @@ export class CpsycleKeyEngine extends CpsycleEngine implements WholeSongKeyboard
     this.stop();
     const file = (getFormatStoreRefOrNull()?.getState() as { psycleFileData?: ArrayBuffer | null } | undefined)?.psycleFileData;
     if (!file) return;
-    void Promise.all([cpsycleKeyCopy(new Uint8Array(file), instrument + 1, xmNote), this.ready()])
+    this.attack = Promise.all([cpsycleKeyCopy(new Uint8Array(file), instrument + 1, xmNote), this.ready()])
       .then(([copy]) => {
         if (key !== this.key || this._disposed) return;
+        this.attack = null;
         if (typeof copy === 'number') {
           const name = `Psycle machine ${instrument + 1}`;
           silentKeyNotice(name, copy === -4
@@ -54,8 +58,8 @@ export class CpsycleKeyEngine extends CpsycleEngine implements WholeSongKeyboard
   }
 
   noteOff(): void {
-    this.key++;
-    this.stop();
+    const key = this.key;
+    releaseAfterAttack(this.attack, () => { if (key === this.key) this.stop(); });
   }
 
   override dispose(): void {

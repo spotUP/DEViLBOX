@@ -9,6 +9,7 @@ import { textToPhonemes as simpleTextToPhonemes } from './SimpleReciter';
 // eSpeak-NG WASM is broken (Aborted() on init, freezes browser for ~10s).
 // SimpleReciter provides adequate phoneme conversion without the WASM overhead.
 import { useSpeechActivityStore } from '@/stores/useSpeechActivityStore';
+import { afterVoiceSetup } from '@engine/wasm/afterVoiceSetup';
 
 export interface PinkTromboneConfig {
   tenseness: number;       // 0-1: breathy (0) → harsh (1)
@@ -340,7 +341,17 @@ export class PinkTromboneSynth implements DevilboxSynth {
     return typeof val === 'number' ? val : undefined;
   }
 
+  /** Runs a key's action now, or in order once the engine has started. */
+  private whenStarted(action: () => void): void {
+    if (this.start.isDone) action();
+    else afterVoiceSetup(this.start.ready(), () => !this._disposed, action);
+  }
+
   public triggerAttack(note: string | number, time?: number, velocity: number = 1): void {
+    this.whenStarted(() => this.attack(note, time, velocity));
+  }
+
+  private attack(note: string | number, time: number | undefined, velocity: number): void {
     if (!this._workletNode) return;
     const midi = typeof note === 'string' ? noteToMidi(note) : note;
     // Scale tenseness with velocity for expressive playing
@@ -359,9 +370,8 @@ export class PinkTromboneSynth implements DevilboxSynth {
   }
 
   public triggerRelease(time?: number): void {
-    if (!this._workletNode) return;
     // Engine calls triggerRelease(time) with no note — release all voices
-    this._workletNode.port.postMessage({ type: 'allNotesOff', time });
+    this.whenStarted(() => this._workletNode?.port.postMessage({ type: 'allNotesOff', time }));
   }
 
   public triggerAttackRelease(note: string | number, _duration: number | string, _time?: number, velocity: number = 1): void {
@@ -370,9 +380,7 @@ export class PinkTromboneSynth implements DevilboxSynth {
   }
 
   public releaseAll(): void {
-    if (this._workletNode) {
-      this._workletNode.port.postMessage({ type: 'allNotesOff' });
-    }
+    this.whenStarted(() => this._workletNode?.port.postMessage({ type: 'allNotesOff' }));
   }
 
   public dispose(): void {

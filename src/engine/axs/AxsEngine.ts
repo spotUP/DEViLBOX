@@ -14,6 +14,7 @@ import {
   type WASMLoaderConfig,
 } from '@engine/wasm/WASMSingletonBase';
 import { actionamicsTransform } from '@engine/actionamics/ActionamicsEngine';
+import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 
 /** Where the sequencer is: song position and row. */
 export interface AxsPositionUpdate {
@@ -118,6 +119,8 @@ export class AxsEngine extends WASMChannelOutputsEngine {
   private _hasModule = false;
   private _keyModule: Promise<void> | null = null;
   private _keyGen = 0;
+  /** The key still waiting for its module: its release follows it. */
+  private _attack: Promise<void> | null = null;
 
   /** With no song loaded, load the shipped template (Luigi Auriemma's 4 patterns test, all seven
    *  instruments audible) so the keyboard voice and the instrument editor have instruments to use. */
@@ -136,13 +139,17 @@ export class AxsEngine extends WASMChannelOutputsEngine {
   noteOn(instrument: number, period: number, velocity: number): void {
     const gen = ++this._keyGen;
     const note = 24 + Math.round(12 * Math.log2(856 / Math.max(1, period)));
-    const key = () => { if (gen === this._keyGen) this.workletNode?.port.postMessage({ type: 'noteOn', instrument, note, velocity }); };
-    this.ensureModule().then(key, (err) => console.error('[AxsEngine] key module', err));
+    const key = () => {
+      if (gen !== this._keyGen) return;
+      this._attack = null;
+      this.workletNode?.port.postMessage({ type: 'noteOn', instrument, note, velocity });
+    };
+    this._attack = this.ensureModule().then(key, (err) => console.error('[AxsEngine] key module', err));
   }
 
   noteOff(): void {
-    this._keyGen++;
-    this.workletNode?.port.postMessage({ type: 'noteOff' });
+    const gen = this._keyGen;
+    releaseAfterAttack(this._attack, () => { if (gen === this._keyGen) this.workletNode?.port.postMessage({ type: 'noteOff' }); });
   }
 
   /** Live edit (gridCellEdits): one grid cell (pattern = block, channel = track); the WASM

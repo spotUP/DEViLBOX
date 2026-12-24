@@ -278,7 +278,7 @@ export class ZynAddSubFXSynthEngine implements DevilboxSynth {
   private readonly unregisterVoiceHub: () => void;
   private config: ZynAddSubFXConfig;
   private isInitialized = false;
-  private pendingNotes: Array<{ note: number; velocity: number }> = [];
+  private pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number }> = [];
 
   private _initPromise: Promise<void>;
 
@@ -352,8 +352,8 @@ export class ZynAddSubFXSynthEngine implements DevilboxSynth {
           } else {
             this.sendConfig(this.config);
           }
-          for (const { note, velocity } of this.pendingNotes) {
-            this._worklet!.port.postMessage({ type: 'noteOn', note, velocity });
+          for (const message of this.pendingNotes) {
+            this._worklet!.port.postMessage(message);
           }
           this.pendingNotes = [];
         } else if (event.data.type === 'presetLoaded') {
@@ -426,7 +426,7 @@ export class ZynAddSubFXSynthEngine implements DevilboxSynth {
     const note = typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
     const vel = Math.round((velocity ?? 0.8) * 127);
     if (!this.isInitialized || !this._worklet) {
-      this.pendingNotes.push({ note, velocity: vel });
+      this.pendingNotes.push({ type: 'noteOn', note, velocity: vel });
       return this;
     }
     this._worklet.port.postMessage({ type: 'noteOn', note, velocity: vel, time });
@@ -439,7 +439,7 @@ export class ZynAddSubFXSynthEngine implements DevilboxSynth {
       // when noteOff arrives before WASM init completes
       if (frequency !== undefined) {
         const note = typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
-        this.pendingNotes = this.pendingNotes.filter(p => p.note !== note);
+        this.pendingNotes.push({ type: 'noteOff', note });
       } else {
         this.pendingNotes = [];
       }

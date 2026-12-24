@@ -129,11 +129,11 @@ export class QuadraComposerEngine extends WASMChannelOutputsEngine {
 
   /** Keyboard preview on voice 0 (0-based instrument, Amiga period, velocity 0-64); holds the song tick until noteOff. */
   noteOn(instrument: number, period: number, velocity: number, atTime?: number): void {
-    this.workletNode?.port.postMessage({ type: 'noteOn', atTime, instrument, period, velocity });
+    this.postKey({ type: 'noteOn', atTime, instrument, period, velocity });
   }
 
   noteOff(atTime?: number): void {
-    this.workletNode?.port.postMessage({ type: 'noteOff', atTime });
+    this.postKey({ type: 'noteOff', atTime });
   }
 
   setMuteMask(mask: number): void {

@@ -14,6 +14,7 @@ import {
   type WASMLoaderConfig,
 } from '@engine/wasm/WASMSingletonBase';
 import { actionamicsTransform } from '@engine/actionamics/ActionamicsEngine';
+import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 
 /** Where the replayer is: the order position and the row within its pattern. */
 export interface MonotonePositionUpdate {
@@ -113,22 +114,28 @@ export class MonotoneEngine extends WASMChannelOutputsEngine {
   private _hasModule = false;
   private _keyModule: Promise<void> | null = null;
   private _keyGen = 0;
+  /** The key still waiting for its module: its release follows it. */
+  private _attack: Promise<void> | null = null;
 
   /** Keyboard key on the PC speaker (C mt_key; Amiga period, 856 = C-1). In an empty song the worklet
    *  holds the shipped template module first: mt_key needs a player, never its song data. */
   noteOn(_instrument: number, period: number, _velocity: number): void {
     const gen = ++this._keyGen;
-    const key = () => { if (gen === this._keyGen) this.workletNode?.port.postMessage({ type: 'noteOn', period }); };
+    const key = () => {
+      if (gen !== this._keyGen) return;
+      this._attack = null;
+      this.workletNode?.port.postMessage({ type: 'noteOn', period });
+    };
     if (this._hasModule) { key(); return; }
     this._keyModule ??= fetch('/templates/monotone.mon')
       .then((r) => { if (!r.ok) throw new Error(`Monotone template fetch failed: ${r.status}`); return r.arrayBuffer(); })
       .then((b) => this.loadTune(b));
-    this._keyModule.then(key, (err) => { this._keyModule = null; console.error('[MonotoneEngine] key module', err); });
+    this._attack = this._keyModule.then(key, (err) => { this._keyModule = null; console.error('[MonotoneEngine] key module', err); });
   }
 
   noteOff(): void {
-    this._keyGen++;
-    this.workletNode?.port.postMessage({ type: 'noteOff' });
+    const gen = this._keyGen;
+    releaseAfterAttack(this._attack, () => { if (gen === this._keyGen) this.workletNode?.port.postMessage({ type: 'noteOff' }); });
   }
 
   /** Swap in an edited module's cells and order while it plays (the replayer keeps its place). */

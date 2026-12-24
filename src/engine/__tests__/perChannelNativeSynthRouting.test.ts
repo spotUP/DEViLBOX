@@ -144,6 +144,7 @@ function makeEngine() {
     channelLastNote: new Map(),
     bridgeSlots: new Map(),
     kontaktChannelNotes: new Map(),
+    retryingAttack: new Map(),
     masterInput: new FakeGain(),
     pannedStripInput: new FakeGain(),
     nativeVoiceDelay: { delayTime: { value: 0 } },

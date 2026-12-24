@@ -6,6 +6,7 @@ import type { OidosConfig } from '@typedefs/oidosInstrument';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { WasmVoiceHub, registerVoiceHub } from '@/engine/voiceStatus/wasmVoiceStatus';
 import { DEFAULT_OIDOS_CONFIG } from '@typedefs/oidosInstrument';
+import { afterVoiceSetup } from '@engine/wasm/afterVoiceSetup';
 
 /**
  * Oidos Parameter Indices (matching WASM exports)
@@ -213,9 +214,16 @@ export class OidosSynth implements DevilboxSynth {
     this.setParams(config);
   }
 
+  /** Posts a key's message, or holds it in order until the engine has started: one posted before then is lost. */
+  private postKey(message: Record<string, unknown>): void {
+    const post = () => this.workletNode?.port.postMessage(message);
+    if (this.start.isDone) post();
+    else afterVoiceSetup(this.start.ready(), () => !this._disposed, post);
+  }
+
   noteOn(note: string | number, velocity: number = 1, time?: number): void {
     const midi = typeof note === 'string' ? this.noteToMidi(note) : note;
-    this.workletNode?.port.postMessage({
+    this.postKey({
       type: 'noteOn',
       data: { note: midi, velocity, time },
     });
@@ -223,7 +231,7 @@ export class OidosSynth implements DevilboxSynth {
 
   noteOff(note: string | number, time?: number): void {
     const midi = typeof note === 'string' ? this.noteToMidi(note) : note;
-    this.workletNode?.port.postMessage({
+    this.postKey({
       type: 'noteOff',
       data: { note: midi, time },
     });

@@ -15,6 +15,7 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { SawteethEngine } from './SawteethEngine';
+import { afterVoiceSetup } from '@engine/wasm/afterVoiceSetup';
 
 /** Replayer note a typed key plays: the grid note, MIDI - 11 (C-0 = MIDI 12 = note 1). */
 export function sawteethNoteForKey(midiNote: number): number {
@@ -29,8 +30,6 @@ export class SawteethSynth implements DevilboxSynth {
   private _disposed = false;
   private _handle = -1;
   private _setup: Promise<void> | null = null;
-  /** One note waiting for the voice to exist; a release clears it. */
-  private _queued: { note?: string | number; velocity?: number } | null = null;
 
   /** Song instrument index this synth previews (the instrument config id). */
   private readonly instrumentIndex: number;
@@ -69,20 +68,17 @@ export class SawteethSynth implements DevilboxSynth {
       this.engine.previewNoteOn(this._handle, sawteethNoteForKey(midi), vel);
       return;
     }
-    const queued = { note, velocity };
-    this._queued = queued;
-    void this.ensureVoice().then(() => {
-      if (this._queued !== queued) return;
-      this._queued = null;
-      if (!this._disposed && this._handle >= 0) this.triggerAttack(queued.note, undefined, queued.velocity);
-    });
+    afterVoiceSetup(this.ensureVoice(), () => this.hasVoice(), () => this.triggerAttack(note, undefined, velocity));
   }
 
   triggerRelease(_note?: string | number, _time?: number): void {
     if (this._disposed) return;
-    this._queued = null;
-    if (this._handle >= 0) this.engine.previewNoteOff(this._handle);
+    const release = () => this.engine.previewNoteOff(this._handle);
+    if (this.hasVoice()) release();
+    else afterVoiceSetup(this._setup, () => this.hasVoice(), release);
   }
+
+  private hasVoice(): boolean { return !this._disposed && this._handle >= 0; }
 
   releaseAll(): void {
     this.triggerRelease();
