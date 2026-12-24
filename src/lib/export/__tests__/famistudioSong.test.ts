@@ -287,7 +287,8 @@ describe('furnaceToFamistudio', () => {
     const low = music({ 0: { 0: A4, 4: { note: 11, octave: -1 } } }), empty4 = music({ 0: { 0: A4 } });
     expect(Array.from(low.music)).not.toEqual(Array.from(empty4.music));
     expect(has(music({ 0: { 0: { note: 11, octave: -1 } } }).music, [0x40, 1])).toBe(true);
-    expect(low.lossy.some((l) => l.startsWith('note outside FamiStudio range'))).toBe(true);
+    // Furnace plays both notes with the pulse chip's lowest period (2047), so nothing is lost.
+    expect(low.lossy.some((l) => l.startsWith('note outside FamiStudio range'))).toBe(false);
   });
   it('maps 04 vibrato to a pitch envelope override and stops it with 0x4a', () => {
     // 0400 on a note row: 0x4a is enough. On a row with no note it needs a flat override (famistudioVibratoOffFlat.test.ts).

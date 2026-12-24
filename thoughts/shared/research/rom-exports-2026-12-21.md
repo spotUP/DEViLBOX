@@ -702,3 +702,73 @@ Vectrex_Torture, 9,000 frames, before and after: channel A pitch 134 to 127, env
 - The offset is 5 bits signed (-16..15), and the accumulate bit cannot help: no accumulator value reaches all three steps of a 3-frame cycle spanning 35.
 - Fault: the row's period was always one of the steps. F-3 (79/62/53, span 26) fits from 65 but not from 62. `autoArp` now picks the middle when a step does not reach; `AutoEnv.off` carries the distance to the bake and to later envelope commands.
 - Left in Vectrex_Torture (153 envelope frames of 9,000): every note with other offsets than wanted plays a shared or dropped sample; 31 samples and 15 ornaments are all in use. Frames 973-983: 26xx slide, 1.18 PT3 periods per 2 frames at the ZX clock, whole numbers only in PT3.
+
+## rom33 (2026-12-24, uncommitted): NES low saw notes, and AdLib formats without an MS-DOS program
+
+**Table.** "Famitune1 nsfe" passes now: the old failure was a missing Furnace.app; the tool falls back to `third-party/furnace-master/build-headless`.
+
+**Low saw notes (oby1_ingame, 24 notes, 144 frames).** The note table starts at C-1; Furnace goes on to the 12-bit limit 4095. The converter clamped the note to C-1 and did not correct the pitch. It now sends one wide relative pitch step (`$01`, already in the driver) from C-1 to Furnace's period. Also applies to VRC6 pulses and 5B tones; on 11-bit chips both periods are 2047 and nothing is sent. Not covered: such a note under an arpeggio, slide, vibrato or pitch macro (listed as lossy). Test runs were still queued when this was written, see row ROM20-NES-EXPANSION.
+
+**AdLib formats the app opens (AdPlug list in `formatRegistryData.ts`) that `adlTuneExt` in `dosRadExport.ts` does not accept.** Song counts are files in `public/data/songs`.
+
+| Format | Songs | Reason |
+|---|---|---|
+| raw, rac, dro | 319, 0, 2 | recordings of register writes, refused on purpose |
+| sng (SNGPlay, ObsM) | 2 | recording of register writes, refused on purpose |
+| dtl | 15 | half its channels are Sound Blaster samples; needs a sample player |
+| fmt (Davey W Taylor's FM Tracker) | 1 | plays in libopenmpt, AdPlug has no player for it |
+| mus, mdy (AdLib MIDI), mdi | 0 (the three karl-morton .mus files are not AdLib) | needs mus.cpp / mdi.cpp in a DOS program, and an instrument bank for mus; only Nick Jones .mus is built in |
+| rix, mkf | 0 | rix.cpp not built in, no song to test |
+| sop | 0 | sop.cpp not built in, no song to test |
+| hsp | 0 | packed HSC, unpacker not built in, no song to test |
+| bmf | 0 | the player is inside `adlplay4.exe` for XAD files, but the .bmf name is not accepted; no song to test |
+| got, msc | 0 | got.cpp is based on the IMF player, msc.cpp not read for its data type; no song to test |
+
+## rom34 (2026-12-24, uncommitted): the "left" list of rom25 checked against the code, and what .dtl needs
+
+The list was old. `adlTuneExt` in `dosRadExport.ts` accepts fmt, lem, d01, vib, cal, mus and sng, all landed in 68a3114fa0 (lem), 0680fb944b (d01) and 23c3ef941d (the other five). No code was written in rom34. Two of the list stay out:
+
+- `.snm` (1 song): SnevenTracker. The app refuses it by name (`SNEVEN_TRACKER_NOT_PLAYABLE`), so there is no replay code to put on DOS and no reference to check against. It needs a player in the app first.
+- `.dtl` (15 songs): below. The third `.fmt` (`fm dance.fmt`) is another format, not in AdPlug.
+
+Recheck on the programs now in `public/dos`, `verify.sh` 3,000 ticks, 0 lines differ from the app's players, silent after the key:
+
+| Songs | Log lines compared |
+|---|---|
+| xmas lemmings m1 / m2 / m3 .lem | 2,060 / 1,353 / 2,211 |
+| conquest of paradise / lassie come home .fmt | 1,903 / 1,716 |
+| copper .vib | 347,081 |
+| shadowlands .cal | 1,828 |
+| crooner / gorgeous / the alibi .d01 | 73,188 / 84,337 / 144,830 |
+| song1 .sng | 27,226 |
+| first samurai .mus, tunes 0 to 3 | 1,675 / 338 / 286 / 6,937 |
+
+### .dtl: what a sample player would need (no code written)
+
+Counted from the 15 song files and `db.lib`. "Sample bytes" are the sounds the song really hits, cut at the longest step (adjustrate 0). Length is for adjustrate 6.
+
+| Song | Measures | Sample hits | Sounds used | Most at once | FM notes | FM channels used | Sample bytes | Seconds |
+|---|---|---|---|---|---|---|---|---|
+| basic snare beat | 4 | 42 | 5 | 2 | 48 | 1 | 12,074 | 8.6 |
+| bass beat | 7 | 31 | 5 | 1 | 36 | 1 | 9,130 | 8.4 |
+| cymbol time | 7 | 159 | 8 | 4 | 0 | 0 | 18,502 | 13.4 |
+| first shot | 17 | 48 | 7 | 2 | 300 | 4 | 12,782 | 20.3 |
+| guitar rock | 12 | 105 | 8 | 3 | 168 | 2 | 17,220 | 20.1 |
+| hit the keyboard | 2 | 2 | 1 | 1 | 12 | 1 | 3,320 | 6.7 |
+| i'm gonna git ya | 9 | 46 | 4 | 2 | 191 | 6 | 9,296 | 17.2 |
+| my car won't crank | 9 | 86 | 6 | 2 | 48 | 1 | 11,952 | 12.9 |
+| phart song | 7 | 79 | 5 | 2 | 12 | 1 | 11,410 | 13.4 |
+| rap-a-long | 7 | 90 | 8 | 2 | 0 | 0 | 23,030 | 20.1 |
+| rock man rock! | 7 | 133 | 8 | 3 | 0 | 0 | 21,248 | 16.7 |
+| slow progression | 13 | 166 | 7 | 3 | 0 | 0 | 15,106 | 21.8 |
+| steel drum beat | 3 | 12 | 3 | 1 | 16 | 1 | 6,474 | 5.0 |
+| the ahhh song | 7 | 124 | 8 | 2 | 0 | 0 | 19,304 | 15.1 |
+| the bell song | 11 | 17 | 2 | 1 | 147 | 5 | 3,984 | 15.8 |
+
+- **Which songs use samples:** all 15 (1,140 hits). Five have no FM notes, so a sample player alone would play them whole: cymbol time, rap-a-long, rock man rock!, slow progression, the ahhh song. The other ten also need the FM half (978 notes).
+- **Size:** at most 23,030 sample bytes and a 4,561 byte song. Only the sounds used go on the disk, not `db.lib` (193,346 bytes). `adlplay8.exe` already carries 53,542 sample bytes for `the alibi.d01`, so it fits.
+- **Load:** no timer. DB.EXE paces the song by the Sound Blaster block interrupt: 166 bytes at 11,111 Hz, 66.9 interrupts a second. Each needs 166 output bytes, each the average of the tracks hit on the step (up to 4 in these songs, 8 possible). Estimate, not measured: about 1 million cycles a second with 4 tracks, about 4 % of a 25 MHz 386.
+- **Missing in `sbdsp.h`:** it starts one sample and leaves the card interrupt masked. This needs an interrupt handler, two DMA buffers and the mixer (average; a result of 0 or less holds the previous byte; a hit is cut at the end of its step).
+- **FM half:** needs the 128 instruments of `FM.IBK` (not in the project) and the note, level and voice rules of SBFMDRV, read from its code. Nothing of it exists here.
+- **Reference:** the app cannot be one, its tracker mixer adds the tracks and DB.EXE averages them. A check needs the mix bytes of DB.EXE itself.
+- **Tempo:** DB.EXE takes 0 to 10 blocks off each step after measuring the CPU. The app fixes that at 6 (`DTL_ADJUSTRATE`); the export would have to use the same.

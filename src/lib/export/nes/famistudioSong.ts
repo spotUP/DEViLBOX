@@ -1509,7 +1509,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             else lossy.add(`effect ${t.toString(16).toUpperCase().padStart(2, '0')}${ch === DPCM_CH ? ' on DPCM' : ch === NOISE_CH ? ' on noise' : ''}`);
           }
           const nv = noteVal(cell);
-          let n = 0, nReal = NaN; // nReal: the note before the C-1..B-8 clamp (NaN = not clamped; 0 is a real clamped note)
+          let n = 0, nReal = NaN, nBent = false; // nReal: the note before the C-1..B-8 clamp (NaN = not clamped; 0 is a real clamped note)
           // Furnace clears a running 00xy arp when a note follows a note off or release (playback.cpp: keyOffAffectsArp is
           // true for NES and VRC6); a 00xy on the note's own row is applied after that and wins.
           const keyOnBefore = !keyOff && curNote > 0; // Furnace chan.keyOn before this row (note off / release clear it)
@@ -1549,7 +1549,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               const arpIn = curIns?.macros.find((x) => x.code === MACRO_ARP && x.length > 0);
               const arpLands = ch !== NOISE_CH && n > 96 && n <= 255 && !!arpIn && arpIn.delay === 0
                 && arpIn.data.slice(0, arpIn.length).every((v) => !arpIsFixed(v) && n + v >= 1 && n + v <= 96);
-              if ((n < 1 || n > 96) && !arpLands) { lossy.add('note outside FamiStudio range C-1..B-8 (clamped)'); pitchLossy.push({ ch, ...noteSpan(ri) }); nReal = n; n = Math.max(1, Math.min(96, n)); }
+              if ((n < 1 || n > 96) && !arpLands) { nReal = n; n = Math.max(1, Math.min(96, n)); }
               // fds.cpp:252-255 writes $4084 = (depth ? 0x80 : 0) | 0x40 | depth: depth 0 keeps the sweep gain the last deeper
               // instrument set (puNES core, default fdsCore 0, never clocks envelopes: no $408A write) and the mod unit runs on
               // speed; the player halts the mod at depth 0, so hand it the held gain with the 0x58 depth override (kept on attack).
@@ -1903,6 +1903,14 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               const F = fineAt(sn), d = arpSteps.vals.map((v) => fineAt(Math.max(1, Math.min(96, sn + v))) - F);
               if (d.some((v) => v !== 0)) pid = pitchPid(d, arpSteps.loop);
             }
+            // A note under C-1 on a 12-bit chip: Furnace plays down to period 4095, the driver has no index under 1, so C-1 is bent to it
+            // (oby1_ingame VRC6 saw, order 0 row 32: B-0, 3664 for 4095). On an 11-bit period both are 2047 and nothing is sent.
+            // shortcut: not under an arpeggio, a slide, vibrato or a pitch macro (those keep C-1, listed as lossy), upgrade if a song shows it.
+            if (pid < 0 && nReal < 1 && linear && tonal && !slideFx && arpXY === 0 && !insArp?.vals.some((v) => v !== 0)) {
+              const d = perClamped(nReal, fp) - perClamped(n, fp);
+              if (d) pid = pitchPid([d], -1, true);
+              nBent = true;
+            }
             // An override persists across notes and instrument changes in the engine: send it only when it changes.
             // The engine reads the row before its envelope update, so the frame an op lands on is the row frame plus the ED delay.
             const opFrame = seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0);
@@ -1925,6 +1933,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               }
             } else if (flatOn && n > 0) { ops.push(0x4a); lastIns = -1; flatOn = false; }
           }
+          if (!Number.isNaN(nReal) && !nBent) { lossy.add('note outside FamiStudio range C-1..B-8 (clamped)'); pitchLossy.push({ ch, ...noteSpan(ri) }); }
           // Furnace's 01/02 set inPorta, and nes.cpp skips the instrument arp macro while it is set; the engine's instrument
           // arp keeps running, so hold a flat arp override until the next note (Rise order 35 row 48 pulse1 sounded an octave up).
           // 03xx and E1xy/E2xy (y > 0) set inPorta too (playback.cpp 0xe1/0xe2 PRE_PORTA): infinity_lp0 pulse2 frame 1755,

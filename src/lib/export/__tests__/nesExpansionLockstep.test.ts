@@ -185,9 +185,9 @@ describe.skipIf(!fs.existsSync(MESEN))('NES cartridge expansion chips against th
   }, 300000);
   it('plays the VRC6 saw slides and fine pitch, and falls silent at the loop (oby1_ingame)', async () => {
     const res = await compare('furnace/nes/oby1_ingame.fur', 'vrc6', 200);
-    // The 144 saw frames are 24 notes under the driver's lowest note (period 3664; Furnace stops at the 12-bit limit 4095).
-    expect(res.channels.map((c) => [c.onOff, c.pitch, c.vol, c.tone])).toEqual([[0, 0, 0, 0], [0, 0, 0, 0], [0, 144, 0, 0]]);
-    expect(res.channels[2].cents).toBeLessThan(200);
+    // 24 saw notes lie under the driver's lowest note (period 3664; Furnace goes down to the 12-bit limit 4095): bent, 144 frames were wrong.
+    expect(res.want.some((f) => f[2]?.pitch === 0xfff)).toBe(true);
+    expect(res.channels.map((c) => [c.onOff, c.pitch, c.vol, c.tone])).toEqual(Array(3).fill([0, 0, 0, 0]));
   }, 300000);
   // 0202 (frame 3278) held the note, and ED05 / ED07 longer than their row (frame 4856) came 1 and 3 frames early.
   it('slides VRC7 notes and waits out long note delays (Byte-Sized Bop)', async () => {
