@@ -24,6 +24,7 @@ vi.mock('@/stores/useFormatStore', () => ({
 }));
 vi.mock('@/lib/import/formats/medleyGrid', () => ({
   medleyTables: () => ({}),
+  medleyInstrumentList: () => Array.from({ length: 22 }, (_, i) => ({ number: i + 1, name: '' })),
   medleySoundingForGridNote: () => 37,
 }));
 vi.mock('@/engine/nuade/NuadeEngine', () => ({
@@ -72,6 +73,14 @@ describe('MedleySynth key order', () => {
     s.triggerRelease('C3');
     await flush();
     expect(log).not.toContain('keyOn 8 37');
+  });
+
+  it('an instrument number the module does not hold plays the first one', async () => {
+    const s = new MedleySynth();
+    s.setInstrumentNumber(41);
+    s.triggerAttack('C3');
+    await flush();
+    expect(log.filter((l) => l !== 'keyLoad')).toEqual(['keyOn 1 37']);
   });
 
   it('releasing the first key of a chord does not silence the key still held', async () => {

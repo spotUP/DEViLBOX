@@ -15,7 +15,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { NuadeEngine } from '@/engine/nuade/NuadeEngine';
 import { holdEngineOutput, releaseEngineOutput } from '@/engine/wasm/engineKeyHold';
-import { medleyTables, medleySoundingForGridNote } from '@/lib/import/formats/medleyGrid';
+import { medleyInstrumentList, medleyTables, medleySoundingForGridNote } from '@/lib/import/formats/medleyGrid';
 import { loadMedleyStandaloneModule, medleySongModule, MEDLEY_STANDALONE_FILE_NAME } from './medleyInstrumentEdit';
 
 /** DEViLBOX grid note of a MIDI key: grid note 13 (C-1, period 856) is MIDI 24. */
@@ -55,8 +55,12 @@ export class MedleySynth implements DevilboxSynth {
     const buf = new Uint8Array(module);
     const tables = medleyTables(buf);
     if (!tables) return;
-    const sounding = medleySoundingForGridNote(buf, tables, this.instrumentNumber, midi + GRID_NOTE_OF_MIDI_0);
-    if (sounding !== null) NuadeEngine.getInstance().keyOn(this.instrumentNumber, sounding, this);
+    const numbers = medleyInstrumentList(buf).map((i) => i.number);
+    if (numbers.length === 0) return;
+    // An instrument made outside the song can have a number the module does not hold: it plays the first one.
+    const number = numbers.includes(this.instrumentNumber) ? this.instrumentNumber : numbers[0];
+    const sounding = medleySoundingForGridNote(buf, tables, number, midi + GRID_NOTE_OF_MIDI_0);
+    if (sounding !== null) NuadeEngine.getInstance().keyOn(number, sounding, this);
   }
 
   /**

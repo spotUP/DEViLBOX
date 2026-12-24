@@ -204,6 +204,14 @@ describe('SynTracker keys', () => {
       expect(rms(await press(inst, 48, RATE / 2)), `instrument ${inst.id}`).toBeGreaterThan(0.001);
     }
   });
+
+  it('an instrument made outside the song holds its note at any number: the module keeps blank blocks for its unused slots', async () => {
+    await load(STORM, parseSynTrackerFile);
+    const made = { ...instrument(1), id: 9, synthType: 'SynTrackerSynth', synTracker: undefined } as InstrumentConfig;
+    useInstrumentStore.setState((s) => ({ instruments: [...s.instruments.filter((i) => i.id !== 9), made] }));
+    // The end of the key: slot 0 of this song is a click of one tick.
+    expect(rms((await press(made, 48, RATE / 2)).slice(-RATE / 10))).toBeGreaterThan(0.001);
+  });
 });
 
 describe('Leggless Music Editor keys', () => {

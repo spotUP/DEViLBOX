@@ -6,7 +6,7 @@
  * the configs into a copy of the module, and the key player opens that copy only when its bytes changed. An edit is
  * heard on the next key; a held key keeps its sound, because opening a module restarts the key player.
  */
-import type { InstrumentConfig } from '@/types/instrument';
+import type { InstrumentConfig, SynTrackerConfig } from '@/types/instrument';
 import { getInstrumentStoreRef } from '@/stores/storeAccess';
 import { NuadeEngine } from '@/engine/nuade/NuadeEngine';
 import { NuadeSongKeySynth, type NuadeKeyFormat } from '@/engine/nuade/NuadeSongKeySynth';
@@ -20,6 +20,10 @@ let lastEdited: ArrayBuffer | null = null;
 
 const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((v, i) => v === b[i]);
 
+/** The level a held key ends on: the envelope phases go up, down, up, down (syntracker.c envelope_volume). */
+const sustainLevel = (synth: SynTrackerConfig): number =>
+  synth.envelope.reduce((level, { duration, amount }, i) => Math.min(63, Math.max(0, level + (i % 2 ? -1 : 1) * duration * amount)), 0);
+
 export class SynTrackerSynth extends NuadeSongKeySynth {
   override readonly name: string = 'SynTrackerSynth';
   protected readonly format: NuadeKeyFormat = {
@@ -27,17 +31,27 @@ export class SynTrackerSynth extends NuadeSongKeySynth {
     standaloneUrl: '/data/songs/syntracker/storm.synmod',
   };
 
-  /** The 0-based synth slot the key plays: the instrument's own, or the first one for an instrument outside the song. */
+  private ownConfig(): InstrumentConfig | undefined {
+    return (getInstrumentStoreRef().getState() as { instruments: InstrumentConfig[] }).instruments.find((i) => i.id === this.instrumentNumber);
+  }
+
+  /**
+   * The 0-based synth slot the key plays: the instrument's own when it is one of the song's synths, else the first slot
+   * that holds a note (a module keeps blank blocks for its unused slots, and a percussive slot is a click of one tick).
+   */
   private slot(module: Uint8Array): number {
     const own = this.instrumentNumber - 1;
-    if (decodeSynTrackerSynth(module, own)) return own;
-    return Array.from({ length: NUM_SYNTHS }, (_, i) => i).findIndex((i) => decodeSynTrackerSynth(module, i) !== null);
+    if (this.ownConfig()?.synTracker && decodeSynTrackerSynth(module, own)) return own;
+    return Array.from({ length: NUM_SYNTHS }, (_, i) => i).findIndex((i) => {
+      const synth = decodeSynTrackerSynth(module, i);
+      return !!synth && synth.wave.some((v) => v !== 0) && sustainLevel(synth) > 0;
+    });
   }
 
   protected override keyBytes(module: ArrayBuffer): ArrayBuffer {
     const original = new Uint8Array(module);
     const instruments = (getInstrumentStoreRef().getState() as { instruments: InstrumentConfig[] }).instruments;
-    const own = instruments.find((i) => i.id === this.instrumentNumber);
+    const own = this.ownConfig();
     const slot = this.slot(original);
     const edited = original.slice();
     // This instrument last: outside the song it takes over a slot that another instrument can own.
