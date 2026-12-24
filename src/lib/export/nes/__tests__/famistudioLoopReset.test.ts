@@ -37,6 +37,25 @@ describe('FamiStudio export: loop with a chip reset (loopModality 0/1)', () => {
     expect([resets(0), resets(1), resets(2)]).toEqual([1, 1, 0]);
   }, 300_000);
 
+  // Rise fades pulse 1 out with 0A02 in its last order; the first note after the loop (order 4 row 56) has no volume column.
+  // Furnace's reset gives the channel full volume again, the ROM kept the faded one and left the note out (frames 27073-27120).
+  it('gives a channel that faded out at the song end its volume back at the loop (Rise)', async () => {
+    const m = await parse('Rise_against_the_ashes_to_the_new_dawn.fur');
+    const music = (loopModality: number) =>
+      Buffer.from(furnaceToFamistudio({ ...m, compatFlags: { ...m.compatFlags!, loopModality } }, 0, 0x2000).music);
+    const fadeThenFull = (b: Buffer): boolean => {
+      // 0x51 step -512 (0A02) to 0, waits up to the song end, $7F, then the 0x42 jump.
+      for (let at = b.indexOf(FADE); at >= 0; at = b.indexOf(FADE, at + 1)) {
+        const jump = b.indexOf(0x42, at + FADE.length);
+        if (jump > 0 && jump - at < 24 && b[jump - 1] === 0x7f) return true;
+      }
+      return false;
+    };
+    const FADE = Buffer.from([0x51, 0x00, 0xf8, 0x00]);
+    expect(music(0).indexOf(FADE)).toBeGreaterThanOrEqual(0);
+    expect([fadeThenFull(music(0)), fadeThenFull(music(2))]).toEqual([true, false]);
+  }, 300_000);
+
   it('compressRefs keeps ops after the last event', () => {
     const out = [0x80, 0x25, 0x81, 0x5f, 0x31, 0xf8];
     const packed = compressRefs(out, [2, 3], [], 0);

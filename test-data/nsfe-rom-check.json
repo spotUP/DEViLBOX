@@ -40,11 +40,11 @@
   "pal": false
  },
  "Rise_against_the_ashes_to_the_new_dawn": {
-  "inputHash": "a1a15eddbfaf",
+  "inputHash": "7e06c8bd7cc9",
   "pass": true,
   "ticks": 50339,
-  "writes": 873885,
-  "expWrites": 441923,
+  "writes": 865578,
+  "expWrites": 433619,
   "diffs": 0,
   "player": "player-vrc6w",
   "pal": false

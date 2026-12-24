@@ -57,6 +57,13 @@ describe('a Furnace synth coming up', () => {
     expect(calls.setInstrument).not.toHaveBeenCalled();
   });
 
+  it('puts the song samples and wavetables on its chip, so a key sounds before the first Play', async () => {
+    const synth = new FurnaceDispatchSynth(FurnaceDispatchPlatform.NES, { fromModule: true });
+    await synth.ready;
+    expect(calls.uploadModuleSamplesToPlatform).toHaveBeenCalledWith(FurnaceDispatchPlatform.NES);
+    expect(calls.uploadModuleWavetablesToPlatform).toHaveBeenCalledWith(FurnaceDispatchPlatform.NES);
+  });
+
   it('is told so by the synth registry for an instrument that carries its INS2', async () => {
     // The entry a loaded song's instruments are created through.
     await import('@engine/registry/builtin/furnace');

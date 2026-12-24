@@ -28,5 +28,23 @@ describe('song chips ready before the first Play', () => {
     const sent = postMessage.mock.calls.map(([m]) => m);
     expect(sent).toContainEqual(expect.objectContaining({ type: 'setChipFlags', flagsStr: 'ssgVol=256\n', platformType: 58 }));
     expect(sent).toContainEqual(expect.objectContaining({ type: 'setMixVolumes', chipIds: [58] }));
+    // The Memory Composition panel asks while a song may play: no reset, which would cut its notes.
+    expect(sent.some((m) => m.type === 'reset')).toBe(false);
+  });
+
+  it('resets the chip after its flags when a song opens, so the NES dpcmMode flag counts before Play', async () => {
+    const postMessage = vi.fn();
+    const engine = Object.assign(Object.create(FurnaceDispatchEngine.prototype), {
+      initialized: true,
+      workletNode: { port: { postMessage } },
+      hasChip: () => true,
+      orderChips: vi.fn(),
+    }) as FurnaceDispatchEngine;
+
+    await engine.prepareSongChips({ chipIds: [8], chipFlags: ['dpcmMode=false\n'], systemVol: [1] } as unknown as FurnaceNativeData, true);
+
+    const types = postMessage.mock.calls.map(([m]) => m.type);
+    expect(types.indexOf('reset')).toBeGreaterThan(types.indexOf('setChipFlags'));
+    expect(types.indexOf('setChipFlags')).toBeGreaterThanOrEqual(0);
   });
 });

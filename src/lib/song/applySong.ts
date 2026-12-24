@@ -314,7 +314,7 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   const furnaceNative = song.engine.furnaceNative;
   if (furnaceNative) {
     void import('@engine/furnace-dispatch/FurnaceDispatchEngine')
-      .then(({ FurnaceDispatchEngine }) => FurnaceDispatchEngine.getInstance().prepareSongChips(furnaceNative))
+      .then(({ FurnaceDispatchEngine }) => FurnaceDispatchEngine.getInstance().prepareSongChips(furnaceNative, true))
       .catch((err) => console.warn('[applySong] Furnace song chips not prepared:', err));
   }
 

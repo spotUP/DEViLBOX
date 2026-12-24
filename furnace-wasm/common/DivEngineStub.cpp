@@ -90,6 +90,21 @@ void engine_set_sample(int index, DivSample* sample) {
   g_samples[index] = sample;
 }
 
+// The lists end at `count`: the song has no wavetable / sample from there on.
+void engine_trim_wavetables(int count) {
+  while ((int)g_wavetables.size() > count) {
+    delete g_wavetables.back();
+    g_wavetables.pop_back();
+  }
+}
+
+void engine_trim_samples(int count) {
+  while ((int)g_samples.size() > count) {
+    delete g_samples.back();
+    g_samples.pop_back();
+  }
+}
+
 void engine_clear_all() {
   for (auto* ins : g_instruments) delete ins;
   for (auto* wave : g_wavetables) delete wave;

@@ -570,7 +570,9 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
 
       case 'setChipFlags': {
         const chip = this.getChip(data.platformType);
-        if (chip && this.wasm && data.flagsStr) {
+        // An empty string means the chip's defaults; only a chip that never had flags can skip it.
+        if (chip && this.wasm && (data.flagsStr || chip.flagsStr)) {
+          chip.flagsStr = data.flagsStr;
           const heapBuffer = this.getHeapBuffer();
           if (heapBuffer) {
             // Manual UTF-8 encode (TextEncoder not available in AudioWorkletGlobalScope)

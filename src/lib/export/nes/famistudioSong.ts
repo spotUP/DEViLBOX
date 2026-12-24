@@ -142,9 +142,19 @@ export const fdsPitchOffset = (idx: number, u: number, tuning = 440, clock = NES
  *  of the `channels`-channel player. The driver shifts fine pitch and pitch envelopes left by FAMISTUDIO_N163_PITCH_SHIFT (2-5), so
  *  one unit is 1 << shift table steps: 4 cents at 14,000 on 8 channels, coarser on lower notes. */
 export const n163PitchOffset = (idx: number, u: number, channels: number): number => {
+  const [from, to] = n163Steps(idx, u, channels);
+  return Math.round((to - from) / (4 * channels));
+};
+/** Table steps of note `idx` and of `u` 1/128 semitone past it. */
+const n163Steps = (idx: number, u: number, channels: number): [number, number] => {
   const f = (440 * 2 ** ((idx - 58) / 12) * 15 * 65536 * 32 * channels) / 1789773 / 4;
   const top = (v: number): number => Math.min(0xffff, Math.floor(v));
-  return Math.round((top(f * 2 ** (u / 1536)) - top(f)) / (4 * channels));
+  return [top(f), top(f * 2 ** (u / 1536))];
+};
+/** Cents the driver is off when it plays `u` 1/128 semitone past note `idx` in whole N163 driver units. */
+export const n163PitchError = (idx: number, u: number, channels: number): number => {
+  const [from, to] = n163Steps(idx, u, channels);
+  return Math.abs(1200 * Math.log2((from + n163PitchOffset(idx, u, channels) * 4 * channels) / to));
 };
 /** Furnace nes.cpp noiseTable: period index for note position ntPos when the song lacks properNoiseLayout (old files). */
 const NOISE_TABLE = [6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 5, 4, ...[0, 1, 2, 3, 4, 5, 6].flatMap((r) => (r === 0 || r % 2 === 1 ? [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4] : [3, 2, 1, 0, 11, 10, 9, 8, 7, 6, 5, 4]))];
@@ -914,6 +924,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   const rowTk: number[][] = [], rowVt: number[][][] = [];
   /** Furnace engine tick of each row: first pass, and the loop pass (orders loopOrder.. after the song end). */
   const rowEngTk: number[][] = [], loopEngTk: number[][] = [];
+  /** The same per loop-pass row. Furnace loops with the end-of-song speeds (loopModality 2; 0 and 1 reset them), so until the
+   *  song sets them again its rows can last longer or shorter than on the first pass. */
+  let loopFrameT: number[][] = [], loopSpeed = rowSpeed, loopTk = rowTk, loopEndT = 0;
   let songEndT = 0, vt0 = [1, 1];
   {
     let f = 0, cur = 0;
@@ -926,15 +939,20 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const grooves = m.grooves ?? [];
     vt0 = [vtN, vtD];
     const perTick = romHz / (s.hz > 0 ? s.hz : 60) * vtScale;
+    const speedFxOf = (o: number, r: number): void => {
+      for (const e of rowFx(o, r)) {
+        // playback.cpp 0x09/0x0f: with grooves, 09xx selects groove xx (a copy) and restarts it; 0Fxx sets entry 0.
+        if (e.type === 0x09 && grooves.length) { if (e.value < grooves.length) { sp = grooves[e.value].val.slice(0, Math.max(1, grooves[e.value].len)); cur = 0; } }
+        else if (e.type === 0x09 && e.value > 0) sp[0] = e.value;
+        if (e.type === 0x0f && e.value > 0) sp[sp.length === 2 && !grooves.length ? 1 : 0] = e.value;
+      }
+    };
+    let loopSp = '';
     for (let o = 0; o < endOrder; o++) {
       rowFrame.push([]); rowFrameT.push([]); rowSpeed.push([]); rowTk.push([]); rowVt.push([]);
       for (let r = 0; r < orderLen[o]; r++) {
-        for (const e of rowFx(o, r)) {
-          // playback.cpp 0x09/0x0f: with grooves, 09xx selects groove xx (a copy) and restarts it; 0Fxx sets entry 0.
-          if (e.type === 0x09 && grooves.length) { if (e.value < grooves.length) { sp = grooves[e.value].val.slice(0, Math.max(1, grooves[e.value].len)); cur = 0; } }
-          else if (e.type === 0x09 && e.value > 0) sp[0] = e.value;
-          if (e.type === 0x0f && e.value > 0) sp[sp.length === 2 && !grooves.length ? 1 : 0] = e.value;
-        }
+        if (o === loopOrder && r === 0) loopSp = `${sp.join()}/${cur}`;
+        speedFxOf(o, r);
         vtFx(o, r);
         if (o === loopOrder && r === 0) loopVt = `${vtN}/${vtD}`;
         const len = sp[cur] * (vtD / vtN) / vtScale;
@@ -945,6 +963,27 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
       }
     }
     songEndT = f;
+    const resetLoop = (m.compatFlags?.loopModality ?? 2) !== 2, endSp = `${sp.join()}/${cur}`;
+    if (resetLoop || endSp === loopSp) {
+      loopFrameT = rowFrameT.map((row, o) => (o < loopOrder ? [] : row.map((t) => t + songEndT - rowFrameT[loopOrder][0])));
+      loopEndT = 2 * songEndT - (rowFrameT[loopOrder]?.[0] ?? 0);
+    } else {
+      loopSpeed = []; loopTk = [];
+      for (let o = 0; o < endOrder; o++) {
+        loopFrameT.push([]); loopSpeed.push([]); loopTk.push([]);
+        for (let r = 0; o >= loopOrder && r < orderLen[o]; r++) {
+          speedFxOf(o, r);
+          const len = sp[cur] * (rowVt[o][r][1] / rowVt[o][r][0]) / vtScale;
+          loopFrameT[o].push(f); loopSpeed[o].push(len); loopTk[o].push(sp[cur]);
+          f += len * perTick;
+          cur = (cur + 1) % sp.length;
+        }
+      }
+      loopEndT = f;
+      // A groove picked again on the loop row, or one entry against two equal ones: same rows, keep the first pass's.
+      if (loopTk.every((row, o) => o < loopOrder || row.every((v, r) => v === rowTk[o][r]))) { loopSpeed = rowSpeed; loopTk = rowTk; }
+      if (`${sp.join()}/${cur}` !== endSp) lossy.add('song speed differs again after the second pass (later passes keep the speeds of the second)');
+    }
     // The engine tick of every row, run the way playback.cpp nextTick counts it: each tick adds N to tempoAccum and takes D
     // off per speed tick, but stops at the tick that starts a row, so the rest waits for the next tick (clamped to 1023).
     // ceil(t + D / N) - 1 from the exact row time drifts from that by a tick (Byte-Sized Bop 155/112, loop pass order 10
@@ -952,28 +991,27 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     // loopModality 0/1: playSub zeroes the accumulator and plays the loop row on the end tick; 2 runs straight on.
     {
       let acc = 0, left = 1, k = 0, [vn, vd] = vt0;
-      const nextRow = (o: number, r: number, reset: boolean): number => {
+      const nextRow = (tk: number[][], o: number, r: number, reset: boolean): number => {
         for (;; k++) {
           acc += vn;
           let hit = false;
           while (acc >= vd) { acc -= vd; if (--left <= 0) { hit = true; break; } }
           if (reset && hit) acc = 0;
           if (acc > 1023) acc = 1023;
-          if (hit) { left = rowTk[o][r]; [vn, vd] = rowVt[o][r]; return k++; }
+          if (hit) { left = tk[o][r]; [vn, vd] = rowVt[o][r]; return k++; }
         }
       };
-      const resetLoop = (m.compatFlags?.loopModality ?? 2) !== 2;
-      for (let o = 0; o < endOrder; o++) rowEngTk.push(rowTk[o].map((_, r) => nextRow(o, r, false)));
-      for (let o = 0; o < endOrder; o++) loopEngTk.push(o < loopOrder ? [] : rowTk[o].map((_, r) => nextRow(o, r, resetLoop && o === loopOrder && r === 0)));
+      for (let o = 0; o < endOrder; o++) rowEngTk.push(rowTk[o].map((_, r) => nextRow(rowTk, o, r, false)));
+      for (let o = 0; o < endOrder; o++) loopEngTk.push(o < loopOrder ? [] : loopTk[o].map((_, r) => nextRow(loopTk, o, r, resetLoop && o === loopOrder && r === 0)));
     }
-    // shortcut: the loop pass reuses the first pass's row times; a tempo the loop row does not set again stays lossy.
+    // shortcut: the loop pass reuses the first pass's virtual tempos; a tempo the loop row does not set again stays lossy.
     vtFx(loopOrder, 0);
     if (`${vtN}/${vtD}` !== loopVt) lossy.add('virtual tempo FDxx/FExx at the song end differs from the loop target (rows after the loop keep the first pass tempo)');
   }
   // The engine adds a 8.8 step of 256 x tempo / 150 per frame and starts a row when the integer part reaches the speed.
   // A rounded step drifts a row by a frame every few hundred rows (virtual tempo 155/112: step 354.29), so speeds and
   // tempo are scaled by the smallest q that makes the step whole (speed bit 7 = paused: speed x q <= 127).
-  const maxSpd = Math.ceil(Math.max(1, ...rowSpeed.flat()));
+  const maxSpd = Math.ceil(Math.max(1, ...rowSpeed.flat(), ...loopSpeed.flat()));
   const qMin = tempoBase < 32 ? Math.ceil(32 / tempoBase) : 1;
   const stepFits = (q: number): boolean => 256 * tempoBase * q / stepDiv < (256 - maxSpd * q) * 256;
   let spdMul = qMin;
@@ -987,7 +1025,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   // speed op lands only where the byte must change. spdOut = byte per row on channel 0 (-1 = none); kept only when a
   // replay of the driver (acc >= speed -> new row, acc -= speed; acc += 2 per frame) matches every row on both passes.
   let spdOut: number[][] | null = null;
-  if ((m.grooves ?? []).length && tempoBase === 150 && spdMul === 1 && rowSpeed.every((row) => row.every(Number.isInteger))) {
+  if ((m.grooves ?? []).length && loopSpeed === rowSpeed && tempoBase === 150 && spdMul === 1 && rowSpeed.every((row) => row.every(Number.isInteger))) {
     const k = 2, out = rowSpeed.map((row) => row.map(() => -1));
     const rowLen = (sb: number, ph: number): number => Math.max(1, Math.ceil((sb - ph) / k));
     let sb = -1, ph = 0;
@@ -1016,13 +1054,15 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   // 155/112 then FD68, 6 x 7 x 155 / 104 = 62.6), so each byte is the rounded running total less what was sent: every row
   // starts within a tempo step of its Furnace time and nothing drifts. Whole lengths give the same bytes as before.
   const spdByte: number[][] = [];
-  { let want = 0, sent = 0; for (const row of rowSpeed) spdByte.push(row.map((v) => { want += v * spdMul; const b = Math.round(want) - sent; sent += b; return b; })); }
+  let spdWant = 0, spdSent = 0;
+  const speedBytes = (rows: number[][]): number[][] => rows.map((row) => row.map((v) => { spdWant += v * spdMul; const b = Math.round(spdWant) - spdSent; spdSent += b; return b; }));
+  spdByte.push(...speedBytes(rowSpeed));
   // A tempo change mid-song (60 Hz): Furnace starts rows on whole frames (playback.cpp: accumulator += N per frame, one
   // tick per D, the leftover kept over an FDxx/FExx and over the loop), so the rounded total above is a frame off on some
   // rows and the loop pass has its own phase (Byte-Sized Bop: DPCM hit a frame early at 6671). Replay Furnace's counter
   // over both passes, then the driver's (row when acc >= speed x 256, acc -= that, acc += step per frame; start
   // residue as tempoAcc below), and give each row a byte that starts the next row on Furnace's frame.
-  let spdByte2 = spdByte;
+  let spdByte2 = loopSpeed === rowSpeed ? spdByte : speedBytes(loopSpeed);
   const stepRaw = 256 * tempoBase * spdMul / stepDiv;
   if (!spdOut && Math.abs((s.hz > 0 ? s.hz : 60) - romHz) < 0.5 && Math.abs(stepRaw - Math.round(stepRaw)) < 1e-6 && new Set(rowVt.flat().map(String)).size > 1) {
     const step = Math.round(stepRaw), rows: Array<[number, number]> = [];
@@ -1034,15 +1074,15 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     let acc = 0, ticks = 1, [n, d] = vt0, frame = 0;
     for (const [o, r] of rows) {
       for (;; frame++) { acc += n; let hit = false; while (acc >= d && !hit) { acc -= d; hit = --ticks <= 0; } if (hit) break; }
-      fr.push(frame++); ticks = rowTk[o][r]; [n, d] = rowVt[o][r];
+      fr.push(frame++); ticks = (fr.length <= n1 ? rowTk : loopTk)[o][r]; [n, d] = rowVt[o][r];
     }
-    const p1 = rowSpeed.map((row) => [...row]), p2 = rowSpeed.map((row) => [...row]);
+    const p1 = rowSpeed.map((row) => [...row]), p2 = loopSpeed.map((row) => [...row]);
     let res = step - 256 * spdMul;
     for (let i = 0; i + 1 < rows.length; i++) {
       const [o, r] = rows[i], top = res + (fr[i + 1] - fr[i]) * step;
       const lo = Math.floor((top - step) / 256) + 1, hi = Math.min(127, Math.floor(top / 256));
       if (lo > hi) lossy.add('row longer than the FamiStudio speed range (virtual tempo FDxx/FExx)');
-      const x = Math.max(1, Math.min(hi, Math.max(lo, Math.round(rowSpeed[o][r] * spdMul))));
+      const x = Math.max(1, Math.min(hi, Math.max(lo, Math.round((i < n1 ? rowSpeed : loopSpeed)[o][r] * spdMul))));
       (i < n1 ? p1 : p2)[o][r] = x; res = top - 256 * x;
     }
     spdByte.splice(0, spdByte.length, ...p1); spdByte2 = p2;
@@ -1182,6 +1222,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     let slideOps: number[] = [];
     let slVol = volMax(ch), slStep = 0, slFrame = 0; // Furnace channel volume under a running 0Axy (volume units), its step per tick
     let loopSlide = ''; // running 0Axy as the first pass enters the loop target
+    let volSlid = false, p1Slid = false; // a 0Axy / F3xx / F4xx was sent on this channel (p1Slid: before the first pass enters the loop target)
     let lastIns = -1, lastVol = -1, lastFdsC = 32, empty = 0, hasNotes = false, first = -1, firstFrame = -1;
     let curIns: FurnaceInstrument | undefined;
     let fdsMac: { vals: number[]; loop: number; frame: number } = { vals: [32], loop: -1, frame: 0 }; // FDS note's raw 0-32 volume macro frames ($61 choice)
@@ -1231,7 +1272,11 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const expWave = (!!n163Ch || vrc7) && linear && ch >= 5;
     const vibCh = tonal || (fds && ch === 5) || expWave;
     /** Driver pitch units for `u` 1/128 semitone on note index `kn` of an FDS / N163 wave channel. */
-    const expOffset = (kn: number, u: number): number => (n163Ch && expWave ? n163PitchOffset(kn, u, n163Ch.build) : vrc7 ? vrc7PitchOffset(kn, u, m.tuning || 440) : fdsPitchOffset(kn, u, m.tuning || 440, clock));
+    const expOffset = (kn: number, u: number): number => {
+      if (n163Ch && expWave && n163PitchError(kn, u, n163Ch.build) > 3) lossy.add('N163 fine pitch, vibrato or slide between two driver steps: the nearest step is played, more than 3 cents off');
+      return expOffsetOf(kn, u);
+    };
+    const expOffsetOf = (kn: number, u: number): number => (n163Ch && expWave ? n163PitchOffset(kn, u, n163Ch.build) : vrc7 ? vrc7PitchOffset(kn, u, m.tuning || 440) : fdsPitchOffset(kn, u, m.tuning || 440, clock));
     // tk: the Furnace engine tick that runs the row. Under a virtual tempo N/D the row counter steps N/D times per tick
     // (playback.cpp tempoAccum), so the row runs on the first tick whose count passes its start (rowEngTk, run tick by tick),
     // not round(t) (Bop pulse1 order 1 rows 64 -> 72 are 34 ticks apart, round(t) says 35). Per-tick state (vibratoPos) counts tk.
@@ -1242,8 +1287,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const seq: Array<{ cell?: FurnacePatternCell; frame: number; t: number; tk: number }> = [];
     for (let o = 0; o < endOrder; o++) for (let r = 0; r < orderLen[o]; r++) seq.push({ cell: cellAt(ch, o, r), frame: rowFrameAt(rowFrameT[o][r], halfDown), t: rowFrameT[o][r], tk: rowEngTk[o][r] });
     // The loop pass (orders loopOrder..end again, after the song end): rows played with the end-of-song state.
+    const wholeShift = (d: number): boolean => Math.abs(d - Math.round(d)) < 1e-3;
     const n1 = seq.length, loopRi = orderLen.slice(0, loopOrder).reduce((a, b) => a + b, 0);
-    for (let o = loopOrder; o < endOrder; o++) for (let r = 0; r < orderLen[o]; r++) { const t = rowFrameT[o][r] + songEndT - rowFrameT[loopOrder][0]; seq.push({ cell: cellAt(ch, o, r), frame: rowFrameAt(t, halfDown), t, tk: loopEngTk[o][r] }); }
+    for (let o = loopOrder; o < endOrder; o++) for (let r = 0; r < orderLen[o]; r++) { const t = loopFrameT[o][r]; seq.push({ cell: cellAt(ch, o, r), frame: rowFrameAt(t, halfDown), t, tk: loopEngTk[o][r] }); }
     // An EDxx note delay longer than its row: Furnace counts it on across the next rows (delayBehavior 2), the driver plays the note as
     // soon as the next row starts. Play it from the last empty row before it is due, with the ticks that are left
     // (Byte-Sized Bop order 8 row 96, rows of 4.3 ticks: ED05 and ED07 on VRC7 channels 3 and 4 came 1 and 3 frames early).
@@ -1385,6 +1431,12 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
       pmAt = b.pmAt && { ...b.pmAt, frame: b.pmAt.frame + dF };
     };
     type Mark = { at: number; ev: number; efx: number; pl: number; envs: number; ins: number; exp: number; lossy: Map<string, number> };
+    /** The channel volume the first pass has at the loop target (row frame `at`), and its running slide. */
+    const loopVolOps = (b: ReturnType<typeof saveSt>, at: number): number[] => {
+      const top = saw ? 63 : 15, now = b.slVol + (b.slideOps.length ? b.slStep * (at - b.slFrame) / perTick : 0);
+      const v = p1Vol >= 0 ? p1Vol : p1Slid ? Math.round(fds && ch === 5 ? now / 2 : now) : top;
+      return [...volOp(Math.max(0, Math.min(top, v))), ...b.slideOps];
+    };
     let ri = 0, loopTarget = -1, loopPassAt = 0, p1Vol = -1, p1FdsC = 32, retry = false, run: (Mark & { to: number }) | null = null;
     const converge = (mk: Mark & { to: number }): void => {
       out.length = mk.at; ev.length = mk.ev; efx.length = mk.efx; pitchLossy.length = mk.pl; empty = 0;
@@ -1405,8 +1457,12 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
         // The driver enters the loop target from the song start and from the song end. When the volume caches differ
         // there, both passes restart from LAST_VOL_UNKNOWN (the next note or volume column sends 0x70), so they converge.
         // The FDS channel volume ($61, lastFdsC) is a second cache: The East enters order 4 at C 16 from the start, 32 from the end.
-        if (!pass2) { p1Vol = lastVol; p1FdsC = lastFdsC; }
-        else if (!forceVol && (lastVol !== p1Vol || lastFdsC !== p1FdsC)) { retry = true; break passes; }
+        if (!pass2) { p1Vol = lastVol; p1FdsC = lastFdsC; p1Slid = volSlid && lastVol === -1; }
+        // lastVol -1 is both "nothing sent yet" and "left to a slide": a song that fades out at its end looped with the faded volume
+        // (Rise pulse 1: 0A02 in order 55, its first note after the loop, frame 27073, has no volume column and was silent).
+        const restoreVol = pass2 && resetLoop && !forceVol && p1Vol === -1 && (p1Slid || (volSlid && lastVol === -1));
+        if (restoreVol) lastVol = p1Vol;
+        if (pass2 && !forceVol && (lastVol !== p1Vol || lastFdsC !== p1FdsC)) { retry = true; break passes; }
         if (forceVol) { lastVol = LAST_VOL_UNKNOWN; lastFdsC = -1; }
         // loopModality 0/1: Furnace resets the chip at the song end and replays the song up to the loop target with the
         // register writes skipped (playback.cpp nextTick -> playSub(true), engine.cpp reset()), so the loop pass starts
@@ -1422,6 +1478,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           if (ch === 2 && b.hwLin !== hwLin) out.push(0x60, b.hwLin);
           if (ch === DPCM_CH) out.push(...CHIP_RESET);
           loadSt(b, seq[ri].frame - seq[loopRi].frame, seq[ri].tk - seq[loopRi].tk, seq[ri].t - seq[loopRi].t);
+          // A volume op ends the driver's slide, so one that runs at the loop target is sent again.
+          if (restoreVol) out.push(...loopVolOps(b, seq[loopRi].frame));
         }
       }
       for (let r = 0; r < orderLen[o]; r++, ri++) {
@@ -1448,9 +1506,14 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
         // a 0x49 before it restarted the old note's vibrato during the delay). Speed / saw shift above are global, kept first.
         const delayAt = ops.length;
         // Furnace stops a running 0Axy once the volume passes its maximum or drops below 0 (playback.cpp, unless noVolSlideReset).
-        if (slideOps.length && slVol >= 0) {
+        // The volume stays at the limit it reached: left under 0 it hid the end of the next slide, which then faded a later
+        // note (Rise order 33 repeats 0A04, order 38 plays at v15).
+        if (slideOps.length) {
           slVol += slStep * (seq[ri].frame - slFrame) / perTick;
-          if ((slVol > volMax(ch) || slVol < 0) && !m.compatFlags?.noVolSlideReset) slideOps = [];
+          if (slVol > volMax(ch) || slVol < 0) {
+            slVol = Math.max(0, Math.min(volMax(ch), slVol));
+            if (!m.compatFlags?.noVolSlideReset) slideOps = [];
+          }
         }
         slFrame = seq[ri].frame;
         if (cell) {
@@ -2013,7 +2076,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             slideOps = s ? [0x51, s & 0xff, (s >> 8) & 0xff, s > 0 ? volMax(ch) === 63 ? 252 : 240 : 0] : [];
             ops.push(...(slideOps.length ? slideOps : [0x51, 0, 0, 0]));
             slStep = volSlide / 256;
-            lastVol = -1;
+            lastVol = -1; volSlid = true;
           }
           if (n > 0) {
             const idx = curInsIdx >= 0 ? curInsIdx : 0;
@@ -2376,7 +2439,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
         const sig = `${out.slice(startAt).join()}|${efx.slice(startEfx).map(([at, id]) => `${at - startAt}:${id}`).join()}`, post = snap();
         if (!pass2) { pass1.push({ at: startEmpty === 0 ? startAt : -1, sig, post }); continue; }
         if (!q || q.sig !== sig) run = null;
-        else if (run && q.post === post && Math.abs((songEndT - rowFrameT[loopOrder][0]) - Math.round(songEndT - rowFrameT[loopOrder][0])) < 1e-3) { converge(run); break passes; }
+        else if (run && q.post === post && wholeShift(seq[ri].t - seq[ri - n1 + loopRi].t)) { converge(run); break passes; }
       }
     }
     // Bytes equal to the song end: the copy from the run start is the first pass's. Else loop the loop-pass copy itself.
@@ -2395,6 +2458,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     if (loopTarget < 0) loopTarget = loopPassAt;
     flush();
     if (resetLoop && !withLoop && ch === DPCM_CH) out.push(...CHIP_RESET);
+    else if (resetLoop && !withLoop && p1St && (lastVol !== p1Vol || volSlid)) out.push(...loopVolOps(p1St, seq[loopRi].frame));
     const packed = compressRefs(out, ev, efx, loopTarget);
     out.length = 0; out.push(...packed.out);
     efx.length = 0; efx.push(...packed.efx);
@@ -2690,7 +2754,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     for (const [off, target] of fixups[c]) put(at + off, streamAddr[c] + target);
     for (const [off, id] of envFixups[c]) put(at + off, envAddr[id]);
   });
-  return { music, ...(banked ? { banks, chnBank } : {}), dpcm: Uint8Array.from(dpcm), sizes: { header: smpOff, samples: envOff - smpOff, envelopes: envEnd - envOff, streams: streams.map((st) => st.length) }, lossy: lossy.list(), pitchLossy, tempoAcc, rowFrames: rowFrameT, twoPassFrames: 2 * songEndT - (rowFrameT[loopOrder]?.[0] ?? 0), channelsWithNotes, firstNotes, firstNoteFrames, tuning: m.tuning, clock, pal: pal || undefined, chip, n163Channels: n163Ch?.build, ...(volTablePatch && !fds ? { volScaling: { newVolumeScaling: m.compatFlags?.newVolumeScaling !== false, ceilVolumeScaling: !!m.compatFlags?.ceilVolumeScaling } } : {}) };
+  return { music, ...(banked ? { banks, chnBank } : {}), dpcm: Uint8Array.from(dpcm), sizes: { header: smpOff, samples: envOff - smpOff, envelopes: envEnd - envOff, streams: streams.map((st) => st.length) }, lossy: lossy.list(), pitchLossy, tempoAcc, rowFrames: rowFrameT, twoPassFrames: loopEndT, channelsWithNotes, firstNotes, firstNoteFrames, tuning: m.tuning, clock, pal: pal || undefined, chip, n163Channels: n163Ch?.build, ...(volTablePatch && !fds ? { volScaling: { newVolumeScaling: m.compatFlags?.newVolumeScaling !== false, ceilVolumeScaling: !!m.compatFlags?.ceilVolumeScaling } } : {}) };
 }
 
 /** Player image for the song (public/nes/famistudio/<name>.nes / .json): VRC6 on mapper 24, MMC5 on mapper 5, one build per

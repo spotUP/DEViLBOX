@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseFurnaceSong, type FurnaceModule } from '../../../import/formats/FurnaceSongParser';
-import { famistudioPlayerName, furnaceToFamistudio, n163ChannelsOf, n163PitchOffset } from '../famistudioSong';
+import { famistudioPlayerName, furnaceToFamistudio, n163ChannelsOf, n163PitchError, n163PitchOffset } from '../famistudioSong';
 import { withN163 } from './n163Fixture';
 
 const load = async (): Promise<FurnaceModule> => {
@@ -43,7 +43,8 @@ describe('FamiStudio export: Namco 163 (synthetic fixture)', () => {
     const envAt = r16(rec, 6) - base;
     expect([...mu.slice(envAt, envAt + 3)]).toEqual([0x00, 0xc0, 0xc1]);
     expect(song.channelsWithNotes[5]).toBe(true);
-    expect(song.lossy.filter((l) => l.startsWith('N163')), [...song.lossy].join(' | ')).toEqual([]);
+    // Six rows of 0433 vibrato on low notes, where one driver unit is over 6 cents: the only N163 loss.
+    expect(song.lossy.filter((l) => l.startsWith('N163')), [...song.lossy].join(' | ')).toEqual([expect.stringMatching(/^N163 fine pitch, vibrato or slide between two driver steps/)]);
   });
 
   it('without wave mode uploads only the first wave (one table entry, constant wave envelope)', async () => {
@@ -116,4 +117,14 @@ describe('FamiStudio export: Namco 163 (synthetic fixture)', () => {
       expect([...slid.lossy].filter((l) => /^effect 0[123]|^N163 pitch slide/.test(l))).toEqual([]);
     }
   });
+
+  // carve_your_own_path channel 6: 752 of 7,790 frames are more than 3 cents off, because one driver unit is 32 table steps.
+  it('names a fine pitch that falls between two driver steps in the loss list', async () => {
+    expect(n163PitchError(58, 0, 8)).toBe(0);
+    expect(n163PitchError(58, 16, 8)).toBeLessThan(3);
+    expect(n163PitchError(20, 8, 8)).toBeGreaterThan(3); // 6.25 cents, one unit is 32 cents there
+    const fur = readFileSync(path.resolve(import.meta.dirname, '../../../../../public/data/songs/furnace/nes/carve_your_own_path.fur'));
+    const song = furnaceToFamistudio(await parseFurnaceSong(fur.buffer.slice(fur.byteOffset, fur.byteOffset + fur.length) as ArrayBuffer), 0, 0x2000);
+    expect(song.lossy.filter((l) => l.startsWith('N163 fine pitch')), song.lossy.join(' | ')).toHaveLength(1);
+  }, 300_000);
 });

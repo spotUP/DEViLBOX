@@ -22,6 +22,7 @@ const { engine } = vi.hoisted(() => {
     getModuleSamples: null,
     getChannelCount: 6,
     playsPlatform: true,
+    chipSpansOf: [],
   };
   const engine = new Proxy(calls, {
     get: (t, k: string) => (t[k] ??= vi.fn(() => returns[k])),

@@ -31,6 +31,8 @@ extern "C" {
   void engine_set_instrument(int index, DivInstrument* ins);
   void engine_set_wavetable(int index, DivWavetable* wave);
   void engine_set_sample(int index, DivSample* sample);
+  void engine_trim_wavetables(int count);
+  void engine_trim_samples(int count);
 }
 
 // ============================================================
@@ -1933,10 +1935,25 @@ void furnace_dispatch_set_gb_instrument(int handle, int insIndex, unsigned char*
 }
 
 /**
- * Set wavetable.
+ * Set wavetable. No data at all (dataLen 0): the song's wavetable list ends at waveIndex, on every chip.
  */
 EMSCRIPTEN_KEEPALIVE
 void furnace_dispatch_set_wavetable(int handle, int waveIndex, unsigned char* data, int dataLen) {
+  if (dataLen == 0 && waveIndex >= 0) {
+    engine_trim_wavetables(waveIndex);
+    for (auto& [h, inst] : g_instances) {
+      auto& song = inst->engine.song;
+      int oldLen = (int)song.wave.size();
+      if (waveIndex < oldLen) song.wave.resize(waveIndex);
+      song.waveLen = (int)song.wave.size();
+      if (!inst->dispatch) continue;
+      for (int i = waveIndex; i < oldLen; i++) {
+        inst->dispatch->notifyWaveChange(i);
+        for (DispatchInstance* sh : inst->iso) if (sh) sh->dispatch->notifyWaveChange(i);
+      }
+    }
+    return;
+  }
   if (dataLen < 8) return;
 
   DivWavetable* wave = new DivWavetable();
@@ -3868,9 +3885,19 @@ void furnace_dispatch_set_instrument_full(int handle, int insIndex, unsigned cha
  *     [22] loop (1=loopable, 0=not loopable)
  *     [23-31] reserved
  *   [32-...] sample data in native format
+ * No data at all (dataLen 0): the song's sample list ends at sampleIndex, on every chip.
  */
 EMSCRIPTEN_KEEPALIVE
 void furnace_dispatch_set_sample(int handle, int sampleIndex, unsigned char* data, int dataLen) {
+  if (dataLen == 0 && sampleIndex >= 0) {
+    for (auto& [h, inst] : g_instances) {
+      auto& song = inst->engine.song;
+      if (sampleIndex < (int)song.sample.size()) song.sample.resize(sampleIndex);
+      song.sampleLen = (int)song.sample.size();
+    }
+    engine_trim_samples(sampleIndex);
+    return;
+  }
   if (dataLen < 32) return;
 
   DivSample* sample = new DivSample();
@@ -4104,6 +4131,25 @@ void furnace_dispatch_render_samples(int handle) {
             smp->length8 = n;
             smp->data8 = new signed char[(n + 4095) & (~0xfff)];
             for (unsigned int j = 0; j < n; j++) smp->data8[j] = smp->data16[j] >> 8;
+          }
+          // DPCM (NES), as DivSample::render: without it a PCM sample was silent on a chip in DPCM mode
+          if (!smp->dataDPCM) {
+            smp->lengthDPCM = 1 + ((((n - 1) / 8) + 15) & ~15);
+            smp->dataDPCM = new unsigned char[smp->lengthDPCM];
+            memset(smp->dataDPCM, 0xaa, smp->lengthDPCM);
+            int accum = 63;
+            for (unsigned int j = 0; j < n; j++) {
+              int next = ((unsigned short)(smp->data16[j] ^ 0x8000)) >> 9;
+              if (next > accum) {
+                smp->dataDPCM[j >> 3] |= 1 << (j & 7);
+                accum++;
+              } else {
+                smp->dataDPCM[j >> 3] &= ~(1 << (j & 7));
+                accum--;
+              }
+              if (accum < 0) accum = 0;
+              if (accum > 127) accum = 127;
+            }
           }
           // BRR (SNES)
           if (!smp->dataBRR) {

@@ -18,6 +18,7 @@ const { engine } = vi.hoisted(() => {
     getModuleWavetables: null,
     getModuleSamples: null,
     getChannelCount: 3,
+    chipSpansOf: [],
     playsPlatform: true,
   };
   const engine = new Proxy(calls, {

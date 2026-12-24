@@ -142,6 +142,13 @@ static bool firstTick = false;
 // endOfSong flag (set when loop detected, cleared after handling)
 static bool endOfSong = false;
 
+// The song's own speeds, virtual tempo and tick rate, as the host set them. DivEngine::reset() (engine.cpp)
+// reloads them from the subsong when a song with loopModality 0/1 loops; the effects 09xx, 0Fxx, FDxx, FExx,
+// C0xx to C3xx and F0xx change the copies in g_seq.
+static SeqGroovePattern startSpeeds = {};
+static short startTempoN = 150, startTempoD = 150;
+static double startDivider = 60.0;
+
 // shallStopSched flag (set by 0xFF effect)
 static bool shallStopSched = false;
 
@@ -1609,6 +1616,10 @@ static bool seqNextTick() {
             g_seq.curRow = 0;
             g_seq.prevOrder = 0;
             g_seq.prevRow = 0;
+            if (startSpeeds.len > 0) g_seq.speeds = startSpeeds;
+            g_seq.virtualTempoN = startTempoN;
+            g_seq.virtualTempoD = startTempoD;
+            g_seq.divider = startDivider;
             g_seq.curSpeed = 0;
             g_seq.ticks = 1;
             g_seq.tempoAccum = 0;
@@ -2201,6 +2212,7 @@ void furnace_seq_set_speed(int speed1, int speed2) {
   } else {
     g_seq.speeds.len = 1;
   }
+  startSpeeds = g_seq.speeds;
   g_seq.curSpeed = 0;
   g_seq.nextSpeed = g_seq.speeds.val[0];
 }
@@ -2213,6 +2225,7 @@ void furnace_seq_set_speed_pattern(const uint16_t* values, int len) {
   for (int i = 0; i < len; i++) {
     g_seq.speeds.val[i] = values[i] > 0 ? values[i] : 6;
   }
+  startSpeeds = g_seq.speeds;
   g_seq.curSpeed = 0;
   g_seq.nextSpeed = g_seq.speeds.val[0];
 }
@@ -2226,6 +2239,8 @@ EMSCRIPTEN_KEEPALIVE
 void furnace_seq_set_tempo(int tempoN, int tempoD) {
   g_seq.virtualTempoN = tempoN > 0 ? tempoN : 150;
   g_seq.virtualTempoD = tempoD > 0 ? tempoD : 150;
+  startTempoN = g_seq.virtualTempoN;
+  startTempoD = g_seq.virtualTempoD;
 }
 
 EMSCRIPTEN_KEEPALIVE
@@ -2235,6 +2250,7 @@ void furnace_seq_set_groove(const uint16_t* values, int len) {
   for (int i = 0; i < len; i++) {
     g_seq.speeds.val[i] = values[i];
   }
+  startSpeeds = g_seq.speeds;
   g_seq.useGroove = (len > 1);
   g_seq.curSpeed = 0;
   g_seq.nextSpeed = g_seq.speeds.val[0];
@@ -2288,6 +2304,7 @@ void furnace_seq_set_sample_rate(double sampleRate) {
 EMSCRIPTEN_KEEPALIVE
 void furnace_seq_set_divider(double divider) {
   g_seq.divider = divider > 0 ? divider : 60.0;
+  startDivider = g_seq.divider;
 }
 
 EMSCRIPTEN_KEEPALIVE

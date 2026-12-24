@@ -772,3 +772,108 @@ Counted from the 15 song files and `db.lib`. "Sample bytes" are the sounds the s
 - **FM half:** needs the 128 instruments of `FM.IBK` (not in the project) and the note, level and voice rules of SBFMDRV, read from its code. Nothing of it exists here.
 - **Reference:** the app cannot be one, its tracker mixer adds the tracks and DB.EXE averages them. A check needs the mix bytes of DB.EXE itself.
 - **Tempo:** DB.EXE takes 0 to 10 blocks off each step after measuring the CPU. The app fixes that at 6 (`DTL_ADJUSTRATE`); the export would have to use the same.
+
+## rom35 (2026-12-24): the four open NES expansion points checked against the code of today
+
+All four were already fixed in 845a9d1fcb, 90e1ad8c14 and 3fef64ea2f; rom35 changed no converter code. Whole songs, traces of 14:32 made after the last converter edit (14:08), analysed again without the test's pitch tolerance:
+
+| Point | Before | Now | Fix |
+|---|---|---|---|
+| smashtv VRC6 pulse 1, periods over 2047 | about 2,900 frames too high | 3,065 of 3,065 such frames have Furnace's period, 0 of 10,300 differ | own 12-bit note table (rom20nes); no loss entry needed |
+| carve_your_own_path N163 channel 6 | 752 of 7,790 frames over 3 cents | still 752 over 3 cents, see below | slides are converted; the rest is the driver's pitch step |
+| oby1_ingame pulses | 1 to 2 frames late; "silent from frame 9624" | 0 on/off, pitch, volume and tone frames of 11,501, saw included | rom30 |
+| period off by one, smashtv and one_sided_love | 4,124; 460 and 2,300 frames | 0 | `furnaceTablePeriod`, Furnace's rounded table |
+
+- oby1_ingame: Furnace resets the chip at the loop (frame 9601) without logging it, so the reference held volume 4; the ROM was right to be silent, and a stop is now written on that row. The cause of the late frames was never traced by itself; they are gone.
+- **carve_your_own_path, correction to rom20nes and rom30:** "0 wrong frames" there means within half a pitch step of the driver (one step = 128 register units on the 8-channel player), a tolerance added to the test in rom20nes. It does not mean equal. Of the 752 frames, 572 are 3 to 4 cents off, 142 are 5.2 cents off (from frame 9257, 176 Hz) and 38 are slides at the bottom of the range, up to 1,965 cents apart (36 of them at about 0.5 Hz to 16 Hz, below hearing, two at 22 Hz). The error is up to 82.7 units, so "at most half a step" is also not exact: 342 frames pass half a step, all of them within 3 cents, because `n163PitchOffset` measures from the driver's note table. The loss list does not name the pitch step.
+- `tools/nes-rom-check.ts` holds only synthetic captures and never reads the note table. The 2A03 check that does is `tools/nes-famistudio-check.ts`: all 26 rows of `test-data/nes-famistudio-check.json` pass with the rounded table (21 songs rerun at 14:27).
+
+### rom35: the engine kept the previous song's clock and tuning
+
+Famitune1 and Rise_against_the_ashes_to_the_new_dawn were added to the whole-song report. In that run they
+followed oby1_ingame (PAL, A-4 = 436 Hz) and differed from the reference: pitch frames 13,821 / 13,795 / 13,821
+(Famitune1) and 15,241 / 15,425 / 24,314 (Rise). The ROM values are the A-440 NTSC notes; the reference was off by
+about 436/440 (Rise) and 436/440 with the PAL clock (Famitune1).
+
+Read in the code: `applySongDispatchSettings` sent chip flags only when non-empty, and the tuning only when defined;
+the parser stores 440 Hz as undefined; a chip both songs use is kept from song to song. So the app itself also played
+such a song off key after a tuned or PAL one. The engine now always sends both, defaults included. Test:
+`src/engine/furnace-dispatch/__tests__/songAfterTunedPalSongKeepsItsPitch.test.ts`. NOT YET RUN when this was
+written, on old or new code; see ledger row ROM35-VRC6-SIBLINGS.
+
+Unexplained: Famitune1 volume frames 511 / 222 / 1,047 (56 Hz song, the check assumes 60 Hz ticks); Rise on/off
+2,438 / 2,335 / 825 and volume 44 / 31 / 2,005. Same kind of leak, not changed: a song without compat flags keeps the
+previous song's.
+
+### rom36: settings that leak, Rise, the N163 step, NSFe rest
+
+Tests were queued, not run, when this was written (ledger row ROM36). Measured results are marked.
+
+- **Leak between songs.** Tick rate, tempo, arp length, speeds, mix volumes, chip flags and tuning are always sent. Compat
+  flags were sent only when present; a song without them now resets the chips to Furnace's defaults. Still sent only when
+  present: module samples and wavetables (an empty list returns early). That is audible only if the next song refers to
+  a sample or wave it does not have. Not changed.
+- **Rise, frames 14961 to 15533, converter.** 0A04 is repeated without 0A00. A second slide at a volume limit was dropped;
+  Furnace keeps the slide and the clamped volume. Fixed in `famistudioSong.ts`.
+- **Rise from frame 25200, app.** The ROM was right. The last rows set speed 1 (0901, 0F01) and the song has loopModality 0.
+  `DivEngine::reset` reloads speeds, virtual tempo and tick rate at the loop; `FurnaceSequencer.cpp` did not. It now keeps
+  the values the host set and restores them. This changes every song with loopModality 0 or 1 that changes speed or tempo.
+- **loopModality 2, converter.** Such a song runs on at its last speed, and the loop pass did not. It has its own row lengths now.
+- **Measured, old against new converter over public/data/songs/furnace/nes:** only Rise changes (21,285 to 21,281 bytes);
+  blanketcritter is refused by both (first chip is not a 2A03).
+- **Left in Rise:** pulse 2 pitch 87 against 88 (frames 4731 to 4788, 44 frames) and 341 against 345 (18399 to 18413).
+  The second is in the loss list as a slide over 2 semitones. The first is not explained.
+- **N163.** The driver plays the nearest pitch step. The loss list names it when a note is more than 3 cents off.
+
+### Measured after rom35 and rom36 (furnaceland)
+
+- Clock and tuning: `songAfterTunedPalSongKeepsItsPitch.test.ts` fails on the old source and passes on the new one.
+  Pitch frames fell to 685 / 557 / 153 (Famitune1) and 152 / 235 / 2,168 (Rise).
+- Rise after rom36: on/off 48 / 0 / 0, pitch 0 / 58 / 0, volume 0 / 0 / 0.
+- Open: Rise pulse 1, frames 27073 to 27120. One note is missing in the ROM in the loop pass; the same note sounds in the
+  first pass (frame 1873). Open: the rest in Famitune1. Neither is explained.
+- A note cut of 0 ticks (EC00) does nothing in Furnace, so a test for a pause needs EC01.
+
+### rom37: samples and wavetables of the previous song, and .dtl
+
+- **Leak, cause by reading.** `uploadModuleSamplesToPlatform` / `uploadModuleWavetablesToPlatform` returned early on an
+  empty list, and `startWithCoordinator` skipped the sample upload for one. The lists in the WASM (`g_samples`,
+  `g_wavetables` in `furnace-wasm/common/DivEngineStub.cpp`, plus `song.sample` / `song.wave` per chip) only grew.
+  A shorter list also left the tail of the longer one in place.
+- **Fix.** `furnace_dispatch_set_sample` / `_set_wavetable` with no data end the list at that index, on every chip.
+  The engine sends that when the previous song's list was longer, and renders the chip's sample memory again.
+  Blank entries from TypeScript alone were not enough: the chips test `sample < sampleLen`, so a NES in DPCM mode
+  would still write 4010 to 4013 and 4015 for a sample that is not there.
+- **Not measured when this was written:** whether a song in `public/data/songs/furnace` changes. The probe compares every
+  register write of the first 6 s, alone and after a song with samples (ledger row ROM37-SAMPLE-LEAK).
+- **.dtl, nothing built.** The required proof is a per-tick match against the real player. `db.exe` is not in the project
+  (only `db.lib` is), and the scratch copy used for the 2026-12-12 disassembly is gone. The rules from that disassembly
+  are written down in `2026-12-12-drum-traker-dtl-format.md`; a port of them checked only against `dtl-wasm`, which
+  comes from the same notes, would prove nothing about the real player. .dtl keeps showing no MS-DOS export.
+
+## rom38 (2026-12-24): the missing Rise note and the pitch rest
+
+State when written: code changed, no queued test or trace had run yet. "Expected" below is read from code, not measured.
+
+- **Rise, one pulse 1 note missing in the loop pass (frames 27073 to 27120).** The song fades VRC6 pulse 1 out with 0A02 in
+  order 55 row 32 and jumps to order 0 with loopModality 0, a chip reset that gives the channel full volume again. The converter
+  marks both "nothing sent yet" and "left to a slide" as `lastVol = -1`, so it saw no difference at the loop and sent no volume.
+  The first note after the loop (order 4 row 56) has no volume column and stayed at 0 until order 5.
+  Fix in `src/lib/export/nes/famistudioSong.ts`: `loopVolOps` sends the first pass's volume, and its running slide, before the loop
+  pass. A song too large for the loop pass gets the same before its jump. Converter output: Rise 21,281 to 21,285 bytes.
+- **Siblings changed by the same fix** (18 other files in public/data/songs/furnace/nes give the same bytes):
+  carve_your_own_path N163 channels 1 to 4 (volume 15 back), nes_feature_test pulse 2 (15 back), going_up_a_step_at_time pulse 2
+  (volume 1 with its 0Axy slide up running at the loop target). No harness compares the loop pass of the last two:
+  `tools/nes-famistudio-check.ts` stops at the song end.
+- **Famitune1 (56 Hz), 685 / 557 / 153 pitch frames.** Probable cause: the comparison, not the ROM. The capture stamps the first
+  tick 128 samples in (FurnaceDispatch.worklet.js:1493), and the test rounded halves up. Ticks 5, 6 and 7 of every 14
+  (frames 5.36, 6.43, 7.5 plus 0.17) then landed one frame late against the player, which puts a half on the earlier frame
+  (`tickAtFrame`). Instrument 0 has the arpeggio 0,12,12, so such a frame reads an octave off. The test now counts frames
+  from the first tick. Expected: most frames gone; 8 slides shorter than a semitone (in the loss list) may stay.
+- **Rise pulse 2, 87 against 88 (frames 4731 to 4788).** Order 12: 0108 on row 12 (frame 4680), stopped by 01 without a value on
+  row 20 (frame 4728), then held to row 30 (frame 4788). The held period after the slide stop differs by one. Side and cause open: the
+  trace has to show whether one side runs one slide tick more.
+- **Rise pulse 2, 341 against 345 (frames 18399 to 18413).** Driver limit: a slide over 2 semitones, FamiStudio slides evenly in
+  period, Furnace evenly in pitch. It is in the export's loss list.
+- Read the traces with `python3 /private/tmp/claude-501/s/230174831930/scratchpad/rom38/an.py <json>`.
+

@@ -837,6 +837,9 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
   // Prevents redundant re-uploads when multiple instruments share the same chip platform.
   private _samplesUploadedForPlatform: Set<number> = new Set();
   private _wavetablesUploadedForPlatform: Set<number> = new Set();
+  /** Module samples / wavetables the WASM holds; its tables are shared by all chips and only grow. */
+  private _samplesInWasm = 0;
+  private _wavetablesInWasm = 0;
 
   private constructor() {}
 
@@ -1603,11 +1606,15 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
    * Called by FurnaceDispatchSynth after chip creation.
    */
   uploadModuleWavetablesToPlatform(platformType: number, force?: boolean): void {
-    if (!this._moduleWavetables || this._moduleWavetables.length === 0) return;
+    const wavetables = this._moduleWavetables ?? [];
+    // No data ends the list there, on every chip: the previous song's wavetables above it go away.
+    if (this._wavetablesInWasm > wavetables.length) this.setWavetable(wavetables.length, new Uint8Array(0), platformType);
+    this._wavetablesInWasm = Math.min(this._wavetablesInWasm, wavetables.length);
+    if (wavetables.length === 0) return;
     if (!force && this._wavetablesUploadedForPlatform.has(platformType)) return;
-    console.log(`[FurnaceDispatch] Uploading ${this._moduleWavetables.length} module wavetables to platform ${platformType}`);
-    for (let i = 0; i < this._moduleWavetables.length; i++) {
-      const wt = this._moduleWavetables[i];
+    console.log(`[FurnaceDispatch] Uploading ${wavetables.length} module wavetables to platform ${platformType}`);
+    for (let i = 0; i < wavetables.length; i++) {
+      const wt = wavetables[i];
       // Binary format: 4 bytes width (int32 LE) + 4 bytes height (int32 LE) + width * 4 bytes data (int32 LE each)
       const waveData = new Uint8Array(8 + wt.data.length * 4);
       const view = new DataView(waveData.buffer);
@@ -1619,6 +1626,7 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
       }
       this.setWavetable(i, waveData, platformType);
     }
+    this._wavetablesInWasm = wavetables.length;
     this._wavetablesUploadedForPlatform.add(platformType);
   }
 
@@ -1627,14 +1635,22 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
    * Called by FurnaceDispatchSynth after chip creation.
    */
   uploadModuleSamplesToPlatform(platformType: number, force?: boolean): void {
-    if (!this._moduleSamples || this._moduleSamples.length === 0) return;
+    const samples = this._moduleSamples ?? [];
+    // No data ends the list there, on every chip: the previous song's samples above it go away.
+    const stale = this._samplesInWasm > samples.length;
+    if (stale) this.setSample(samples.length, new Uint8Array(0), platformType);
+    this._samplesInWasm = Math.min(this._samplesInWasm, samples.length);
+    if (samples.length === 0) {
+      if (stale) for (const chipId of new Set([platformType, ...this.chips.keys()])) this.renderSamples(chipId);
+      return;
+    }
     // Skip if samples were already uploaded for this platform (e.g., by another instrument
     // sharing the same chip). The sequencer path in TrackerReplayer passes force=true to
     // ensure samples are re-uploaded when a new song starts playing.
     if (!force && this._samplesUploadedForPlatform.has(platformType)) return;
-    console.log(`[FurnaceDispatch] Uploading ${this._moduleSamples.length} module samples to platform ${platformType}`);
-    for (let i = 0; i < this._moduleSamples.length; i++) {
-      const s = this._moduleSamples[i];
+    console.log(`[FurnaceDispatch] Uploading ${samples.length} module samples to platform ${platformType}`);
+    for (let i = 0; i < samples.length; i++) {
+      const s = samples[i];
       const headerSize = 32;
       // Determine sample count (frame count) and PCM byte size
       // For compressed formats (DPCM, ADPCM, BRR), data.length is BYTE count, not frame count
@@ -1675,6 +1691,7 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
       }
       this.setSample(i, data, platformType);
     }
+    this._samplesInWasm = samples.length;
     this.renderSamples(platformType);
     this._samplesUploadedForPlatform.add(platformType);
   }
@@ -1836,12 +1853,14 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
     if (cf && Object.keys(cf).length > 0) {
       if (cf._packed && cf._dispatchFlags) this.setCompatFlagsRaw(cf._dispatchFlags as Uint8Array);
       else this.setCompatFlags(cf as unknown as CompatFlags);
+    } else {
+      // A kept chip still has the previous song's flags; a song without any plays on the defaults, as on a new chip.
+      chipKeysFor(chipIds ?? []).forEach((key) => this.resetCompatFlags(key));
     }
-    const keys = chipKeysFor(chipIds ?? []);
-    (data.chipFlags ?? []).forEach((flagStr, i) => {
-      if (flagStr && flagStr.length > 0) this.setChipFlags(flagStr, keys[i]);
-    });
-    if (data.tuning !== undefined) this.setTuning(data.tuning);
+    // Always sent, defaults included: a chip kept from the previous song still has that
+    // song's clock and tuning (an NTSC A-440 song after a PAL A-436 one played off key).
+    chipKeysFor(chipIds ?? []).forEach((key, i) => this.setChipFlags(data.chipFlags?.[i] ?? '', key));
+    this.setTuning(data.tuning ?? 440);
   }
 
   /** Create the chips (keys) that do not exist yet; false when isStillCurrent turned false on the way. */
@@ -1863,8 +1882,10 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
    * instrument on the song chip with the song's flags, so keyboard notes (setSongChannel) need that chip
    * from load on. Without it they fell back to stand-alone chips (a YM2610 song's SSG on an AY-3-8910
    * at the default post-amp, ~15 dB under the FM) until Play created it.
+   * `reset` puts the chips in the state those flags start them in; it cuts sounding notes, so only a song
+   * open asks for it.
    */
-  async prepareSongChips(nativeData: import('@/types/tracker').FurnaceNativeData): Promise<void> {
+  async prepareSongChips(nativeData: import('@/types/tracker').FurnaceNativeData, reset = false): Promise<void> {
     if (!this.isInitialized) {
       const { getDevilboxAudioContext } = await import('@utils/audio-context');
       await this.init(getDevilboxAudioContext() as unknown as Record<string, unknown>);
@@ -1873,6 +1894,8 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
     await this.createSongChips(keys);
     this.orderChips(keys);
     this.applySongDispatchSettings(nativeData, nativeData.chipIds);
+    // A chip reads some flags (the NES dpcmMode) only at reset, as Furnace's init does after setFlags.
+    if (reset) for (const key of keys) this.reset(key);
     this.sendMixVolumes(nativeData);
   }
 
@@ -2363,13 +2386,8 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
 
       // ── 3. Module samples ─────────────────────────────────
       // Must happen every play — switching songs leaves stale samples in WASM.
-      const moduleSamples = this.getModuleSamples();
-      if (moduleSamples && moduleSamples.length > 0) {
-        for (const chipId of chipIds) {
-          this.uploadModuleSamplesToPlatform(chipId, true);
-        }
-        _log(`[FurnaceDispatchEngine] uploaded ${moduleSamples.length} module samples`);
-      }
+      // An empty list too: it removes the previous song's samples.
+      for (const chipId of chipIds) this.uploadModuleSamplesToPlatform(chipId, true);
       // The song's wavetables, the same way: a Game Boy / PCE / N163 wave channel played
       // the chip's default wave unless an instrument synth had happened to upload them
       // (No Geodudes on Mt Amber.dmf: wave RAM 0xff 0xfe 0xed... where Furnace writes the song's wave).

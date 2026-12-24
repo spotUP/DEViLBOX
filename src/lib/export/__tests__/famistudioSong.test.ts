@@ -655,6 +655,31 @@ describe('furnaceToFamistudio', () => {
     const song = music({ 0: { 0: { ...A4, ...fx(0xe1, 0xf1) } } });
     expect(song.music.includes(0x50)).toBe(true);
   });
+  // Rise: order 33 repeats the 0A04 of order 32 without a 0A00. Furnace ends each slide at volume 0; the export kept the second
+  // one alive and faded the v15 notes of order 38 to silence.
+  it('ends a second volume slide at volume 0 too, so a later note keeps its volume', () => {
+    const slides = (stop: Record<number, Partial<Cell>>): number => {
+      const b = [...furnaceToFamistudio(nesModule({ 0: { 0: { ...A4, volume: 15, ...fx(0x0a, 0x04) }, 8: { ...fx(0x0a, 0x04) }, ...stop, 24: { ...A4, volume: 15 } } }, { patLen: 32 })).music];
+      return b.filter((x, i) => x === 0x51 && (b[i + 1] | b[i + 2]) !== 0 && b[i + 3] === 0).length;
+    };
+    const stopped = slides({ 16: { ...fx(0x0a, 0x00) } });
+    expect(stopped).toBeGreaterThan(0);
+    expect(slides({})).toBe(stopped);
+  });
+
+  // 0901 / 0F01 on the last row: with loopModality 2 Furnace starts over at speed 1; the export went back to speed 6.
+  it('plays the loop pass at the end-of-song speed unless the loop resets it', () => {
+    const song = (loopModality: number) => {
+      const m = nesModule({ 0: { 0: { ...A4 }, 15: { ...fx(0x09, 0x01) } }, 1: { 15: { ...fx(0x0f, 0x01) } } });
+      return furnaceToFamistudio({ ...m, compatFlags: { loopModality } } as unknown as FurnaceModule);
+    };
+    const kept = song(2), reset = song(0); // first pass 15 rows x 6 + 1 = 91 ticks
+    expect(kept.twoPassFrames! / 107).toBeCloseTo(1, 1);
+    expect(kept.twoPassFrames).toBeLessThan(110);
+    expect(reset.twoPassFrames).toBeGreaterThan(180);
+    expect(kept.lossy.filter((l) => l.includes('speed'))).toEqual([]);
+  });
+
   it('maps 0A volume slide to 0x51 step target', () => {
     const song = music({ 0: { 0: { ...A4, ...fx(0x0a, 0x10) } } });
     const at = [...song.music].indexOf(0x51);

@@ -107,8 +107,12 @@ async function compare(rel: string, chip: Chip, seconds: number): Promise<Result
   const { batches } = await captureBatches(rel, seconds + 1);
   // The dispatch ticks at the song's rate; a console frame shows the state after the ticks that fall in it.
   const perFrame = 44100 / (song.pal ? 50 : 60);
+  // Frames count from the first tick, which the capture stamps one audio block in (128 samples, 0.17 frame). A tick halfway between
+  // two frames belongs to the earlier one, as in tickAtFrame and the player. Both matter off 60 Hz only: at 56 Hz (Famitune1) the
+  // block offset put ticks 5, 6 and 7 of every 14 a frame late, where an arpeggio step reads an octave off.
   const ref: Tick[] = Array.from({ length: frames }, () => []);
-  for (const e of batchesToNesEvents(batches)) if (e.kind !== 'control' && e.chip === chip) ref[Math.floor(e.sample / perFrame + 0.5)]?.push([e.addr, e.value]);
+  const events = batchesToNesEvents(batches), t0 = events[0]?.sample ?? 0;
+  for (const e of events) if (e.kind !== 'control' && e.chip === chip) ref[Math.ceil((e.sample - t0) / perFrame - 0.52)]?.push([e.addr, e.value]);
   const nmi = rom[meta.prgOffset + 0x7ffa] | (rom[meta.prgOffset + 0x7ffb] << 8);
   const bus = mesen(rom, frames + 60, Math.ceil(frames / 20) + 60, [...APU_RANGES, ...RANGES[chip]], { tickAddress: nmi, region: song.pal ? undefined : 'Ntsc' }).writes;
   const channels = { vrc6: 3, mmc5: 2, n163: 8, vrc7: 6 }[chip];
@@ -150,6 +154,8 @@ const SONGS: Array<[string, Chip, number]> = [
   ['furnace/nes/Byte-Sized Bop.fur', 'vrc7', 160],
   ['furnace/nes/smashtv.fur', 'vrc6', 180],
   ['furnace/nes/oby1_ingame.fur', 'vrc6', 230],
+  ['furnace/nes/Famitune1.fur', 'vrc6', 230],
+  ['furnace/nes/Rise_against_the_ashes_to_the_new_dawn.fur', 'vrc6', 475],
 ];
 
 describe.skipIf(!fs.existsSync(MESEN))('NES cartridge expansion chips against the Furnace chip code', () => {

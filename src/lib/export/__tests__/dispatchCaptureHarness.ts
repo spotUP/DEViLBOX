@@ -8,6 +8,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { expect } from 'vitest';
 import { installFurnaceFileOpsWasm, readSong, repoRoot } from '@/lib/import/__tests__/furnaceFileOpsWasmHarness';
+import type { TrackerSong } from '@engine/TrackerReplayer';
 import type { DispatchRegBatch } from '../dispatchRegCapture';
 
 const RATE = 44100;
@@ -75,10 +76,11 @@ export async function setupDispatchCapture(): Promise<void> {
   e._nativeCtx = null;
 }
 
-/** Play `rel` for `seconds` through the worklet with register capture on; every captured batch. */
-export async function captureBatches(rel: string, seconds: number) {
+/** Play `rel` for `seconds` through the worklet with register capture on; every captured batch. `edit` changes the parsed song first. */
+export async function captureBatches(rel: string, seconds: number, edit?: (song: TrackerSong) => void) {
   const { parseFurnaceFile } = await import('@/lib/import/parsers/FurnaceToSong');
   const song = await parseFurnaceFile(readSong(rel), path.basename(rel));
+  edit?.(song);
   const res = await engine.startWithCoordinator({ dispatchEnginePosition() {} }, {
     song, synthBus: null, isStillCurrent: () => true, initialSongPos: 0, initialPattPos: 0,
   });

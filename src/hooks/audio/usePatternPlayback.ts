@@ -503,7 +503,7 @@ export const usePatternPlayback = () => {
           import('@engine/furnace-dispatch/FurnaceDispatchEngine').then(({ FurnaceDispatchEngine }) => {
             const engine = FurnaceDispatchEngine.getInstance();
 
-            engine.applySongDispatchSettings({ ...furnaceData, chipFlags }, furnaceNative?.chipIds);
+            engine.applySongDispatchSettings({ ...furnaceData, compatFlags: furnaceNative?.compatFlags ?? furnaceData?.compatFlags, chipFlags, tuning: furnaceNative?.tuning ?? furnaceData?.tuning }, furnaceNative?.chipIds);
           });
         }
 

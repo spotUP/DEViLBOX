@@ -372,7 +372,8 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
       await this.engine.createChip(this.platformType, rate);
       await this.engine.waitForChipCreated(this.platformType);
       if (this._disposed) return;
-      if (!this.fromModule) this.setupDefaultInstrument();
+      if (this.fromModule) for (const key of this.chipKeys()) this.uploadSongMemory(key);
+      else this.setupDefaultInstrument();
       this._isReady = true;
       this._resolveReady();
     })();
@@ -416,7 +417,8 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
       // those channels are the song's. One synth per song instrument, each
       // finishing init after the upload, left every part on instrument 0
       // playing a stock electric piano — out of tune against the rest.
-      if (!this.fromModule) this.setupDefaultInstrument();
+      if (this.fromModule) for (const key of this.chipKeys()) this.uploadSongMemory(key);
+      else this.setupDefaultInstrument();
 
       // Ensure chip engine audio is routed through master effects chain
       try { getToneEngine().routeNativeEngineOutput(this); } catch { /* ToneEngine not ready yet */ }
@@ -454,6 +456,12 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
     for (const key of this.chipKeys()) this.setupDefaultInstrumentOn(key);
   }
 
+  /** The song's wavetables and samples on one chip: keys need them before the first Play. */
+  private uploadSongMemory(key: number): void {
+    this.engine.uploadModuleWavetablesToPlatform(key);
+    this.engine.uploadModuleSamplesToPlatform(key);
+  }
+
   /** The default setup on one chip (`key`): the channel commands go to that chip, the platform picks the patch. */
   private setupDefaultInstrumentOn(key: number): void {
     const P = FurnaceDispatchPlatform;
@@ -465,12 +473,7 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
     // platform-specific setup below still work (e.g., WAVE command dispatch)
     const hasModuleWaves = this.engine.getModuleWavetables() !== null;
     const hasModuleSamples = this.engine.getModuleSamples() !== null;
-    if (hasModuleWaves) {
-      this.engine.uploadModuleWavetablesToPlatform(key);
-    }
-    if (hasModuleSamples) {
-      this.engine.uploadModuleSamplesToPlatform(key);
-    }
+    this.uploadSongMemory(key);
 
     // Helper: dispatch with platformType
     const disp = (cmd: number, ch: number, v1 = 0, v2 = 0) => this.engine.dispatch(cmd, ch, v1, v2, key);
