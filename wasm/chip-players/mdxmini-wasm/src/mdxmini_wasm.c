@@ -247,6 +247,12 @@ void mdxmini_wasm_pdx_close(void) {
     if (g_pdx_view) { mdx_close_pdx(g_pdx_view); g_pdx_view = NULL; }
 }
 
+/* The MDX clock tick now sounding, counted from the song's start (loops keep counting); -1 when nothing plays. */
+EMSCRIPTEN_KEEPALIVE
+int mdxmini_wasm_get_tick(void) {
+    return g_loaded && g_mdx.mdx ? (int)g_mdx.mdx->total_count - 1 : -1;
+}
+
 EMSCRIPTEN_KEEPALIVE
 int mdxmini_wasm_pdx_open(unsigned char *data, int len) {
     mdxmini_wasm_pdx_close();

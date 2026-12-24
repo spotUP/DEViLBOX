@@ -12,10 +12,12 @@ import {
   type WASMAssetsCache,
   type WASMLoaderConfig,
 } from '@engine/wasm/WASMSingletonBase';
+import { PositionCallbacks, type EnginePositionUpdate } from '@engine/wasm/PositionCallbacks';
 
 export class CpsycleEngine extends WASMSingletonBase {
   private static instance: CpsycleEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
+  private readonly _positions = new PositionCallbacks();
 
   protected constructor() {
     super();
@@ -77,6 +79,9 @@ export class CpsycleEngine extends WASMSingletonBase {
           console.log('[CpsycleEngine] Module loaded');
           break;
 
+        case 'position':
+          this._positions.emit(data);
+          break;
         case 'error':
           console.error('[CpsycleEngine]', data.message);
           this.failModuleLoad(String(data.message ?? 'module load failed'));
@@ -121,7 +126,11 @@ export class CpsycleEngine extends WASMSingletonBase {
     this.workletNode?.port.postMessage({ type: 'setChannelGain', channel, gain });
   }
 
+  /** The replayer's own row and order position; NativeEngineRouting wires it to the pattern editor's playhead. */
+  onPositionUpdate(cb: (update: EnginePositionUpdate) => void): () => void { return this._positions.add(cb); }
+
   override dispose(): void {
+    this._positions.clear();
     super.dispose();
     if (CpsycleEngine.instance === this) {
       CpsycleEngine.instance = null;

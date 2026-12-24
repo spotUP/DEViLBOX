@@ -14,6 +14,7 @@ set(SOURCES
     src/aylet_wasm.c
     ${CMAKE_SOURCE_DIR}/../../../third-party/fxm/FXM.c
     src/strc.cpp
+    src/pt3_position.cpp
 )
 
 add_executable(Aylet ${SOURCES})
@@ -29,7 +30,7 @@ set_target_properties(Aylet PROPERTIES
 
 target_compile_options(Aylet PRIVATE -O2 -Wall -Wno-unused-label -Wno-parentheses)
 
-set(EXPORTED_FUNCS "_malloc,_free,_aylet_wasm_init,_aylet_wasm_load,_aylet_wasm_render,_aylet_wasm_stop,_aylet_wasm_set_mute_mask,_aylet_wasm_get_num_tracks,_aylet_wasm_get_first_track,_aylet_wasm_get_track,_aylet_wasm_is_finished,_aylet_wasm_get_author,_aylet_wasm_get_misc,_aylet_wasm_get_track_name,_aylet_wasm_step_frame,_aylet_wasm_get_regs,_aylet_wasm_poke,_aylet_wasm_strc_grid")
+set(EXPORTED_FUNCS "_malloc,_free,_aylet_wasm_init,_aylet_wasm_load,_aylet_wasm_render,_aylet_wasm_stop,_aylet_wasm_set_mute_mask,_aylet_wasm_get_num_tracks,_aylet_wasm_get_first_track,_aylet_wasm_get_track,_aylet_wasm_is_finished,_aylet_wasm_get_author,_aylet_wasm_get_misc,_aylet_wasm_get_track_name,_aylet_wasm_step_frame,_aylet_wasm_get_regs,_aylet_wasm_poke,_aylet_wasm_strc_grid,_aylet_wasm_get_position")
 
 target_link_options(Aylet PRIVATE
     "SHELL:-s MODULARIZE=1"

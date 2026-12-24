@@ -31,6 +31,9 @@ export interface CpsycleEditModule {
   _cpsycle_init(ptr: number, size: number): number;
   _cpsycle_render(buf: number, frames: number): number;
   _cpsycle_stop(): void;
+  _cpsycle_set_sample_rate(rate: number): void;
+  _cpsycle_get_bpm(): number;
+  _cpsycle_get_lines_per_beat(): number;
 }
 export type CreateCpsycleEdit = (opts?: { locateFile?: (f: string) => string }) => Promise<CpsycleEditModule>;
 
@@ -65,6 +68,23 @@ function openGrid(m: CpsycleEditModule, bytes: Uint8Array): void {
   const rc = m._cps_grid_open(ptr, bytes.length);
   m._free(ptr);
   if (rc !== 0) throw new Error(`Psycle song does not open in the cpsycle loader (${rc})`);
+}
+
+export interface CpsycleTempo { bpm: number; linesPerBeat: number }
+
+/** The tempo cpsycle's sequencer starts the song at, PSY2 songs included. */
+export async function cpsycleTempo(bytes: Uint8Array): Promise<CpsycleTempo> {
+  const m = await cpsycleEditModule();
+  const ptr = m._malloc(bytes.length);
+  m.HEAPU8.set(bytes, ptr);
+  const rc = m._cpsycle_init(ptr, bytes.length);
+  m._free(ptr);
+  if (rc !== 0) throw new Error(`Psycle song does not open in the cpsycle loader (${rc})`);
+  try {
+    return { bpm: m._cpsycle_get_bpm(), linesPerBeat: m._cpsycle_get_lines_per_beat() };
+  } finally {
+    m._cpsycle_stop();
+  }
 }
 
 /** The song's grid as cpsycle unpacks it (cpsycle_grid.c); patterns are indexed by Psycle pattern number. */

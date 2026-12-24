@@ -636,6 +636,16 @@ export function mdxPdxFilename(buffer: ArrayBuffer): string {
   return mdxPdxNameFromHead(new Uint8Array(buffer));
 }
 
+/** The grid's clock in MDXmini ticks: the length of a row, and where the longest track (the grid's length) ends and loops to (-1 = no loop). */
+export function mdxGridClock(buffer: ArrayBuffer): { ticksPerRow: number; endTick: number; loopTick: number } | null {
+  const buf = new Uint8Array(buffer);
+  const header = parseHeader(buf);
+  if (!header) return null;
+  const tracks = header.channelStarts.map((start, ch) => parseChannel(buf, start, ch));
+  const longest = tracks.reduce((a, b) => (b.totalTicks > a.totalTicks ? b : a));
+  return { ticksPerRow: eventsToPatterns(tracks, header.numChannels).ticksPerRow, endTick: longest.totalTicks, loopTick: longest.loopTick };
+}
+
 /** `pdxData`: the PDX file's bytes, kept with the song so mdxmini plays the ADPCM tracks (and save/reload keeps them). */
 export function parseMDXFile(buffer: ArrayBuffer, pdxTones?: PdxTones, pdxData?: ArrayBuffer): TrackerSong {
   const buf = new Uint8Array(buffer);

@@ -12,10 +12,13 @@ import {
   type WASMAssetsCache,
   type WASMLoaderConfig,
 } from '@engine/wasm/WASMSingletonBase';
+import { PositionCallbacks, type EnginePositionUpdate } from '@engine/wasm/PositionCallbacks';
+import { mdxGridClock } from '@lib/import/formats/MDXParser';
 
 export class MdxminiEngine extends WASMSingletonBase {
   private static instance: MdxminiEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
+  private readonly _positions = new PositionCallbacks();
 
   private constructor() {
     super();
@@ -73,6 +76,9 @@ export class MdxminiEngine extends WASMSingletonBase {
         case 'pdxLoaded':
           console.log('[MdxminiEngine] PDX samples loaded');
           break;
+        case 'position':
+          this._positions.emit(data);
+          break;
         case 'error':
           console.error('[MdxminiEngine]', data.message);
           this.failModuleLoad(String(data.message ?? 'module load failed'));
@@ -92,14 +98,14 @@ export class MdxminiEngine extends WASMSingletonBase {
     await this._initPromise;
     if (!this.workletNode) throw new Error('MdxminiEngine not initialized');
     const answered = this.beginModuleLoad();
-    this.workletNode.port.postMessage({ type: 'loadModule', moduleData: buffer });
+    this.workletNode.port.postMessage({ type: 'loadModule', moduleData: buffer, grid: mdxGridClock(buffer) });
     await answered;
     if (pdx) await this.loadPdx(pdx);
   }
 
   /** An edited song takes the place of the playing one at the position it has reached. */
   swapModule(buffer: ArrayBuffer, pdx?: ArrayBuffer): void {
-    this.workletNode?.port.postMessage({ type: 'swapModule', moduleData: buffer, pdxData: pdx });
+    this.workletNode?.port.postMessage({ type: 'swapModule', moduleData: buffer, pdxData: pdx, grid: mdxGridClock(buffer) });
   }
 
   async loadPdx(buffer: ArrayBuffer): Promise<void> {
@@ -117,7 +123,11 @@ export class MdxminiEngine extends WASMSingletonBase {
   stop(): void { this.workletNode?.port.postMessage({ type: 'stop' }); }
   pause(): void { this.workletNode?.port.postMessage({ type: 'stop' }); }
 
+  /** The replayer's own row and order position; NativeEngineRouting wires it to the pattern editor's playhead. */
+  onPositionUpdate(cb: (update: EnginePositionUpdate) => void): () => void { return this._positions.add(cb); }
+
   override dispose(): void {
+    this._positions.clear();
     super.dispose();
     if (MdxminiEngine.instance === this) MdxminiEngine.instance = null;
   }

@@ -1052,6 +1052,11 @@ static void render_tick(st_engine_t *e) {
   e->tick_buf_pos = 0;
 }
 
+/* The tick now sounding, counted from the song's start; -1 before the first. */
+int sawteeth_get_tick(void) {
+  return g_engine.playing ? (int)g_engine.pals - 1 : -1;
+}
+
 /* Render interleaved stereo float output (LRLRLR...) */
 int sawteeth_render(float *out, int num_samples) {
   st_engine_t *e = &g_engine;

@@ -15,6 +15,10 @@ import {
   type WASMAssetsCache,
   type WASMLoaderConfig,
 } from '@engine/wasm/WASMSingletonBase';
+import { PositionCallbacks, type EnginePositionUpdate } from '@engine/wasm/PositionCallbacks';
+
+/** The pattern grid in player ticks: row length, number of rows, and the row the song goes on at after the last. */
+export interface SawteethGridClock { rowTicks: number; rows: number; restartRow: number }
 
 export interface SawteethEnvPoint {
   time: number;
@@ -63,6 +67,7 @@ export const ST_PARAM = {
 export class SawteethEngine extends WASMSingletonBase {
   private static instance: SawteethEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
+  private readonly _positions = new PositionCallbacks();
 
   private _pendingInstrumentRequests = new Map<number, (data: SawteethInstrumentData) => void>();
   private _pendingPlayerRequests = new Map<number, (handle: number) => void>();
@@ -149,6 +154,9 @@ export class SawteethEngine extends WASMSingletonBase {
           break;
         }
 
+        case 'position':
+          this._positions.emit(data);
+          break;
         case 'error':
           console.error('[SawteethEngine]', data.message);
           this.failModuleLoad(String(data.message ?? 'module load failed'));
@@ -189,20 +197,20 @@ export class SawteethEngine extends WASMSingletonBase {
     this._previewTarget = null;
   }
 
-  async loadTune(buffer: ArrayBuffer): Promise<void> {
+  async loadTune(buffer: ArrayBuffer, grid: SawteethGridClock | null = null): Promise<void> {
     await this._initPromise;
     if (!this.workletNode) throw new Error('SawteethEngine not initialized');
 
     const answered = this.beginModuleLoad();
     this.workletNode.port.postMessage(
-      { type: 'loadModule', moduleData: buffer },
+      { type: 'loadModule', moduleData: buffer, grid },
     );
     await answered;
   }
 
   /** An edited song takes the place of the playing one at the position it has reached. */
-  swapModule(buffer: ArrayBuffer): void {
-    this.workletNode?.port.postMessage({ type: 'swapModule', moduleData: buffer });
+  swapModule(buffer: ArrayBuffer, grid: SawteethGridClock | null = null): void {
+    this.workletNode?.port.postMessage({ type: 'swapModule', moduleData: buffer, grid });
   }
 
   play(): void {
@@ -309,7 +317,11 @@ export class SawteethEngine extends WASMSingletonBase {
     });
   }
 
+  /** The replayer's own row and order position; NativeEngineRouting wires it to the pattern editor's playhead. */
+  onPositionUpdate(cb: (update: EnginePositionUpdate) => void): () => void { return this._positions.add(cb); }
+
   override dispose(): void {
+    this._positions.clear();
     super.dispose();
     if (SawteethEngine.instance === this) {
       SawteethEngine.instance = null;

@@ -2,7 +2,7 @@
  * cpsycle WASM harness — Psycle tracker (.psy) playback
  *
  * Wraps the cpsycle audio engine for Emscripten/AudioWorklet.
- * Outputs interleaved stereo F32 at 48000 Hz.
+ * Outputs interleaved stereo F32 at the rate given to cpsycle_set_sample_rate (48000 Hz until then).
  */
 
 #include <stdio.h>
@@ -21,12 +21,12 @@
 #include "machinefactory.h"
 #include "player.h"
 #include "plugincatcher.h"
+#include "rms.h"
 #include "sequencer.h"
 #include "silentdriver.h"
 #include "song.h"
 #include "songio.h"
 
-#define CPSYCLE_SAMPLE_RATE 48000
 #define RENDER_BLOCK_SIZE 2048
 
 /* ---- State ---- */
@@ -38,11 +38,22 @@ static psy_audio_MachineFactory g_machinefactory;
 static psy_audio_PluginCatcher g_plugincatcher;
 static int g_initialized = 0;
 static int g_song_ended = 0;
+static int g_sample_rate = 48000;
+
+/* Psycle's machines, sampler and sequencer all ask the audio driver for the rate. The silent driver of this build always
+ * answers 44100, so its table is copied with the host's own rate in it. */
+static psy_AudioDriverVTable g_driver_vtable;
+static psy_dsp_big_hz_t driver_samplerate(psy_AudioDriver *driver) { (void)driver; return (psy_dsp_big_hz_t)g_sample_rate; }
 
 /* Temp file path for Emscripten MEMFS */
 static const char *TEMP_PSY_PATH = "/tmp/current.psy";
 
 /* ---- Public API ---- */
+
+/* The host's rate; takes effect at the next cpsycle_init. */
+void EXPORT cpsycle_set_sample_rate(int rate) {
+    if (rate > 0) g_sample_rate = rate;
+}
 
 int EXPORT cpsycle_init(const uint8_t *data, uint32_t size) {
     /* Clean up previous */
@@ -81,6 +92,10 @@ int EXPORT cpsycle_init(const uint8_t *data, uint32_t size) {
 
     /* Initialize player */
     psy_audio_player_init(&g_player, NULL, NULL);
+    g_driver_vtable = *g_player.driver->vtable;
+    g_driver_vtable.samplerate = driver_samplerate;
+    g_player.driver->vtable = &g_driver_vtable;
+    psy_dsp_rmsvol_setsamplerate((unsigned int)g_sample_rate);
     psy_audio_machinecallback_setplayer(&g_machinecallback, &g_player);
 
     /* Allocate and load song */
@@ -118,9 +133,6 @@ int EXPORT cpsycle_init(const uint8_t *data, uint32_t size) {
     psy_audio_player_setbpm(&g_player, g_song->properties.bpm);
     psy_audio_player_set_lpb(&g_player, g_song->properties.lpb);
     psy_audio_exclusivelock_leave();
-
-    /* Set sample rate */
-    psy_audio_sequencer_setsamplerate(&g_player.sequencer, (psy_dsp_big_hz_t)CPSYCLE_SAMPLE_RATE);
 
     /* Start playback */
     psy_audio_sequencer_stop_loop(&g_player.sequencer);
@@ -188,9 +200,34 @@ int EXPORT cpsycle_render(float *buf, int frames) {
     return numsamples;
 }
 
-int EXPORT cpsycle_get_sample_rate(void) {
-    return CPSYCLE_SAMPLE_RATE;
+/* The order (of the first sequence track, the one the grid shows) and row the sequencer has reached; -1 when none. */
+static int sequencer_place(int want_row) {
+    if (!g_initialized || !g_song || g_song_ended) return -1;
+    const psy_dsp_big_beat_t beat = psy_audio_sequencer_position(&g_player.sequencer);
+    const uintptr_t orders = psy_audio_sequence_track_size(&g_song->sequence, 0);
+    for (uintptr_t k = 0; k < orders; k++) {
+        const psy_audio_OrderIndex at = psy_audio_orderindex_make(0, k);
+        const psy_audio_SequenceEntry *entry = psy_audio_sequence_entry(&g_song->sequence, at);
+        const psy_dsp_big_beat_t in = beat - psy_audio_sequence_offset(&g_song->sequence, at);
+        /* half a sample of rounding slack */
+        if (entry && in > -1e-6 && in < psy_audio_sequenceentry_length(entry) - 1e-6)
+            return want_row ? (int)(in * g_song->properties.lpb + 1e-5) : (int)k;
+    }
+    return -1;
 }
+
+int EXPORT cpsycle_get_order(void) { return sequencer_place(0); }
+int EXPORT cpsycle_get_row(void) { return sequencer_place(1); }
+
+int EXPORT cpsycle_get_sample_rate(void) {
+    return g_sample_rate;
+}
+
+/* The tempo the sequencer runs at now, its line and tick commands included; a line lasts 60 / (bpm * lines per beat) s. */
+double EXPORT cpsycle_get_bpm(void) {
+    return g_initialized ? g_player.sequencer.seqtime.bpm * psy_audio_sequencer_speed(&g_player.sequencer) : 0.0;
+}
+int EXPORT cpsycle_get_lines_per_beat(void) { return g_initialized ? (int)g_player.sequencer.lpb : 0; }
 
 /* ---- Per-channel muting ---- */
 

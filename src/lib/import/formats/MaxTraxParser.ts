@@ -21,11 +21,11 @@ import { isPitchedNote, midiToNoteValue, NOTE_HIGHEST, noteValueToMidi } from '@
 import { createSamplerInstrument } from './AmigaUtils';
 import { songNameFromFilename } from '../songNameFromFilename';
 
-const ROWS_PER_PATTERN = 64;
+export const ROWS_PER_PATTERN = 64;
 
 export { isMaxTraxFormat };
 
-const MAXTRAX_TICKS_PER_ROW = 24;
+export const MAXTRAX_TICKS_PER_ROW = 24;
 
 /** The score the grid shows: the first one with real note events. */
 function maxTraxDisplayScoreIndex(data: MaxTraxData): number {

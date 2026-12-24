@@ -21,6 +21,7 @@ class AyletProcessor extends AudioWorkletProcessor {
     this.loaded = false;        // a song is in the player (between a load and a stop)
     this.framesPlayed = 0;      // frames rendered since the song started: a swapped-in song catches up to here
     this.muteMask = null;
+    this.lastPosted = -1;       // the row last told to the main thread
 
     this.songSwap = new SongSwap(this, {
       own: () => ({ module: null, interleavedPtr: 0, interleavedBuf: null, lastHeapBuffer: null, initialized: false }),
@@ -86,6 +87,7 @@ class AyletProcessor extends AudioWorkletProcessor {
 
             this.loaded = result === 0;
             this.framesPlayed = 0;
+            this.lastPosted = -1;
             if (result === 0) {
               this.port.postMessage({
                 type: 'moduleLoaded',
@@ -126,6 +128,7 @@ class AyletProcessor extends AudioWorkletProcessor {
           this.module._aylet_wasm_stop();
           this.loaded = false;
           this.framesPlayed = 0;
+          this.lastPosted = -1;
           this.port.postMessage({ type: 'stopped' });
         }
         break;
@@ -262,6 +265,14 @@ class AyletProcessor extends AudioWorkletProcessor {
     this.lastHeapBuffer = null;
   }
 
+  /** Tell the main thread the replayer's own row, once per change; the pattern editor follows it. */
+  postPosition(songPos, row) {
+    const at = songPos * 65536 + row;
+    if (at === this.lastPosted) return;
+    this.lastPosted = at;
+    this.port.postMessage({ type: 'position', songPos, row });
+  }
+
   process(inputs, outputs, parameters) {
     if (!this.initialized || !this.module) return true;
     this.songSwap.step();
@@ -278,7 +289,11 @@ class AyletProcessor extends AudioWorkletProcessor {
       if (this.interleavedBuf) {
         const rendered = this.module._aylet_wasm_render(this.interleavedPtr, numSamples);
         if (rendered > 0) {
-          if (this.loaded) this.framesPlayed += rendered;
+          if (this.loaded) {
+            this.framesPlayed += rendered;
+            const at = this.module._aylet_wasm_get_position();
+            if (at >= 0) this.postPosition(at >> 8, at & 255);
+          }
           // Deinterleave LRLRLR... into separate L and R channels
           for (let i = 0; i < rendered; i++) {
             outputL[i] = this.interleavedBuf[i * 2];

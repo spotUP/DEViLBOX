@@ -20,10 +20,15 @@ class MdxminiProcessor extends AudioWorkletProcessor {
     this.playing = false;
     this.framesPlayed = 0; // frames rendered since the song started: where an edited song has to come in
     this.muteMask = null; // the listener's mix, for the edited song of a swap
+    this.grid = null; // { ticksPerRow, endTick, loopTick } of the pattern grid (mdxGridClock)
+    this.lastPosted = -1;
     this.songSwap = new SongSwap(this, {
-      own: () => ({ module: null, interleavedPtr: 0, interleavedBuf: null, lastHeapBuffer: null }),
+      own: () => ({ module: null, interleavedPtr: 0, interleavedBuf: null, lastHeapBuffer: null, grid: null }),
       instance: true, // the player is one global instance
-      open: (p, data) => p.openSong(data.moduleData) && (!data.pdxData || p.openPdx(data.pdxData)),
+      open: (p, data) => {
+        p.grid = data.grid;
+        return p.openSong(data.moduleData) && (!data.pdxData || p.openPdx(data.pdxData));
+      },
       render: (p, n) => p.module._mdxmini_wasm_render(p.interleavedPtr, n),
       replay: ['stop', 'setMuteMask'],
     });
@@ -107,6 +112,8 @@ class MdxminiProcessor extends AudioWorkletProcessor {
           try {
             if (!this.openSong(data.moduleData)) return;
             this.framesPlayed = 0;
+            this.grid = data.grid;
+            this.lastPosted = -1;
             this.playing = true;
             this.port.postMessage({ type: 'moduleLoaded' });
           } catch (error) {
@@ -145,6 +152,7 @@ class MdxminiProcessor extends AudioWorkletProcessor {
           this.module._mdxmini_wasm_stop();
           this.playing = false;
           this.framesPlayed = 0;
+          this.lastPosted = -1;
           this.port.postMessage({ type: 'stopped' });
         }
         break;
@@ -267,6 +275,28 @@ class MdxminiProcessor extends AudioWorkletProcessor {
     this.lastHeapBuffer = null;
   }
 
+  /** Tell the main thread the replayer's own row, once per change; the pattern editor follows it. */
+  postPosition(songPos, row) {
+    const at = songPos * 65536 + row;
+    if (at === this.lastPosted) return;
+    this.lastPosted = at;
+    this.port.postMessage({ type: 'position', songPos, row });
+  }
+
+  /** The player's tick on the grid. The grid is as long as the longest track; that track's loop is the grid's. */
+  reportRow() {
+    if (!this.grid) return;
+    let tick = this.module._mdxmini_wasm_get_tick();
+    const { ticksPerRow, endTick, loopTick } = this.grid;
+    if (tick >= endTick) {
+      if (loopTick < 0 || loopTick >= endTick) return; // the song is over
+      tick = loopTick + (tick - endTick) % (endTick - loopTick);
+    }
+    if (tick < 0) return;
+    const row = Math.floor(tick / ticksPerRow);
+    this.postPosition(row >> 6, row & 63);
+  }
+
   process(inputs, outputs, parameters) {
     this.songSwap.step();
     if (!this.initialized || !this.module) return true;
@@ -283,7 +313,10 @@ class MdxminiProcessor extends AudioWorkletProcessor {
       if (this.interleavedBuf) {
         const rendered = this.module._mdxmini_wasm_render(this.interleavedPtr, numSamples);
         if (rendered > 0) {
-          if (this.playing) this.framesPlayed += rendered;
+          if (this.playing) {
+            this.framesPlayed += rendered;
+            this.reportRow();
+          }
           // Deinterleave LRLRLR... into separate L and R channels
           for (let i = 0; i < rendered; i++) {
             outputL[i] = this.interleavedBuf[i * 2];

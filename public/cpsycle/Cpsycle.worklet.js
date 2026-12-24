@@ -15,6 +15,7 @@ class CpsycleProcessor extends AudioWorkletProcessor {
     this.bufferSize = 128;
     this.lastHeapBuffer = null;
     this.initializing = false;
+    this.lastPosted = -1; // the row last told to the main thread
 
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
@@ -65,6 +66,7 @@ class CpsycleProcessor extends AudioWorkletProcessor {
               return;
             }
 
+            this.lastPosted = -1;
             this.port.postMessage({ type: 'moduleLoaded' });
           } catch (error) {
             this.port.postMessage({ type: 'error', message: error.message });
@@ -75,6 +77,7 @@ class CpsycleProcessor extends AudioWorkletProcessor {
       case 'stop':
         if (this.module && typeof this.module._cpsycle_stop === 'function') {
           this.module._cpsycle_stop();
+          this.lastPosted = -1;
           this.port.postMessage({ type: 'stopped' });
         }
         break;
@@ -173,6 +176,9 @@ class CpsycleProcessor extends AudioWorkletProcessor {
         this.module.wasmMemory = capturedMemory;
       }
 
+      // Psycle renders at the context's own rate
+      this.module._cpsycle_set_sample_rate(Math.round(sampleRate));
+
       // Allocate interleaved stereo buffer: frames * 2 channels * 4 bytes per float
       const malloc = this.module._malloc || this.module.malloc;
       if (malloc) {
@@ -215,6 +221,14 @@ class CpsycleProcessor extends AudioWorkletProcessor {
     this.lastHeapBuffer = null;
   }
 
+  /** Tell the main thread the replayer's own row, once per change; the pattern editor follows it. */
+  postPosition(songPos, row) {
+    const at = songPos * 65536 + row;
+    if (at === this.lastPosted) return;
+    this.lastPosted = at;
+    this.port.postMessage({ type: 'position', songPos, row });
+  }
+
   process(inputs, outputs, parameters) {
     if (!this.initialized || !this.module) return true;
     const output = outputs[0];
@@ -235,6 +249,8 @@ class CpsycleProcessor extends AudioWorkletProcessor {
             outputL[i] = this.interleavedBuf[i * 2];
             outputR[i] = this.interleavedBuf[i * 2 + 1];
           }
+          const order = this.module._cpsycle_get_order();
+          if (order >= 0) this.postPosition(order, this.module._cpsycle_get_row());
         }
       }
     }

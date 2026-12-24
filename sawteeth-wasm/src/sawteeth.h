@@ -240,6 +240,7 @@ enum {
 int  sawteeth_init(const uint8_t *data, int len);
 void sawteeth_stop(void);
 int  sawteeth_render(float *out, int num_samples);
+int  sawteeth_get_tick(void);
 void sawteeth_set_sample_rate(int rate);
 int  sawteeth_get_num_channels(void);
 void sawteeth_set_channel_gain(int ch, float gain);

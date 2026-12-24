@@ -56,6 +56,13 @@ extern int *fxm_get_registers(void);
 extern int strc_init(const unsigned char *data,int len,int track);
 extern int strc_frame(unsigned char *regs);
 extern const unsigned char *strc_grid(void);
+extern int strc_position(void);
+
+/* PT3 row of the player in our own .ay wrapper (pt3_position.cpp). */
+extern void pt3_position_load(void);
+extern void pt3_position_before_frame(void);
+extern void pt3_position_after_frame(void);
+extern int pt3_position(void);
 
 extern void z80_frame_reset(unsigned char *data,unsigned char *stacketc);
 extern void z80_run_frame(void);
@@ -467,6 +474,7 @@ sound_ay_reset();
 memset(g_ay_shadow,0,sizeof(g_ay_shadow));
 mem_init(track);
 z80_frame_reset(aydata.tracks[track].data,aydata.tracks[track].data_stacketc);
+pt3_position_load();
 
 g_frames_played=0;
 g_fade_at=aydata.tracks[track].fadestart;
@@ -535,7 +543,9 @@ if(g_strc)
   tstates=0;
   return;
   }
+pt3_position_before_frame();
 z80_run_frame();
+pt3_position_after_frame();
 if(g_fade_at>0 && g_frames_played==(unsigned long)g_fade_at)
   {
   int secs=g_fade_len/50;
@@ -565,6 +575,14 @@ const unsigned char *aylet_wasm_get_regs(void) { return g_ay_shadow; }
 /* The stored song of a loaded STRC file (layout: strc.cpp), else NULL. */
 EMSCRIPTEN_KEEPALIVE
 const unsigned char *aylet_wasm_strc_grid(void) { return g_strc?strc_grid():NULL; }
+
+/* order << 8 | row of the frame now sounding, for the players that have rows (STRC, our PT3 wrapper); else -1. */
+EMSCRIPTEN_KEEPALIVE
+int aylet_wasm_get_position(void)
+{
+if(!g_loaded || g_finished || g_amad) return -1;
+return g_strc?strc_position():pt3_position();
+}
 
 /* Live edit: write one byte of Z80 memory (the tune's song data), read by the
  * tune's own player on its next pass. A reload restores the file's bytes. */

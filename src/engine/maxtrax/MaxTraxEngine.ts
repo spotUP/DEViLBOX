@@ -13,10 +13,12 @@ import {
   type WASMAssetsCache,
   type WASMLoaderConfig,
 } from '@engine/wasm/WASMSingletonBase';
+import { PositionCallbacks, type EnginePositionUpdate } from '@engine/wasm/PositionCallbacks';
 
 export class MaxTraxEngine extends WASMSingletonBase {
   private static instance: MaxTraxEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
+  private readonly _positions = new PositionCallbacks();
 
   private constructor() {
     super();
@@ -61,7 +63,7 @@ export class MaxTraxEngine extends WASMSingletonBase {
     });
 
     this.workletNode.port.onmessage = (event) => {
-      const data = event.data as { type: string; result?: number; message?: string };
+      const data = event.data as { type: string; result?: number; message?: string; songPos?: number; row?: number };
       switch (data.type) {
         case 'ready':
           if (this._resolveInit) {
@@ -76,6 +78,9 @@ export class MaxTraxEngine extends WASMSingletonBase {
           } else {
             this.settleModuleLoad();
           }
+          break;
+        case 'position':
+          this._positions.emit(data);
           break;
         case 'error':
           console.error('[MaxTraxEngine]', data.message);
@@ -196,7 +201,11 @@ export class MaxTraxEngine extends WASMSingletonBase {
     this.workletNode?.port.postMessage({ type: 'setMuteMask', mask });
   }
 
+  /** The replayer's own row and order position; NativeEngineRouting wires it to the pattern editor's playhead. */
+  onPositionUpdate(cb: (update: EnginePositionUpdate) => void): () => void { return this._positions.add(cb); }
+
   override dispose(): void {
+    this._positions.clear();
     super.dispose();
     if (MaxTraxEngine.instance === this) {
       MaxTraxEngine.instance = null;

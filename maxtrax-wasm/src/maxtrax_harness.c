@@ -1236,3 +1236,10 @@ EXPORT void maxtrax_recook(int score) {
         _vi++;
     }
 }
+
+/* The score tick now sounding: the clock the replayer compares event times with. It starts over when the score
+ * loops. -1 when no score plays (the clock keeps running after the last event). */
+EXPORT int maxtrax_get_tick(void) {
+    if (!(READ8((uintptr_t)_globaldata + (uint32_t)glob_Flags) & (1u << (MUSICB_PLAYING & 7)))) return -1;
+    return (int)(READ32((uintptr_t)_globaldata + (uint32_t)glob_Ticks) >> 8);
+}

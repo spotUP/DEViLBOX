@@ -395,6 +395,12 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     fileDataKey: 'sawteethFileData',
     liveSwap: true,
     loadMethod: 'loadTune',
+    // The grid's clock: the worklet turns the player's tick into the row to follow.
+    getLoadArgs: (song: TrackerSong) => [{
+      rowTicks: song.initialSpeed,
+      rows: song.songPositions.reduce((n, p) => n + (song.patterns[p]?.length ?? 0), 0),
+      restartRow: song.restartPosition * 64,
+    }],
     supportsPause: false,
     supportsResume: false,
     needsDirectRouting: true,

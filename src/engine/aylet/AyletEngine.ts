@@ -14,10 +14,12 @@ import {
   type WASMAssetsCache,
   type WASMLoaderConfig,
 } from '@engine/wasm/WASMSingletonBase';
+import { PositionCallbacks, type EnginePositionUpdate } from '@engine/wasm/PositionCallbacks';
 
 export class AyletEngine extends WASMSingletonBase {
   private static instance: AyletEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
+  private readonly _positions = new PositionCallbacks();
 
   protected constructor() {
     super();
@@ -73,6 +75,9 @@ export class AyletEngine extends WASMSingletonBase {
           this.settleModuleLoad();
           if (this.logsLoads) console.log(`[AyletEngine] AY file loaded: ${data.numTracks} song(s), playing ${data.track}`);
           break;
+        case 'position':
+          this._positions.emit(data);
+          break;
         case 'error':
           console.error('[AyletEngine]', data.message);
           this.failModuleLoad(String(data.message ?? 'module load failed'));
@@ -113,7 +118,11 @@ export class AyletEngine extends WASMSingletonBase {
   stop(): void { this.workletNode?.port.postMessage({ type: 'stop' }); }
   pause(): void { this.workletNode?.port.postMessage({ type: 'stop' }); }
 
+  /** The replayer's own row and order position; NativeEngineRouting wires it to the pattern editor's playhead. */
+  onPositionUpdate(cb: (update: EnginePositionUpdate) => void): () => void { return this._positions.add(cb); }
+
   override dispose(): void {
+    this._positions.clear();
     super.dispose();
     if (AyletEngine.instance === this) AyletEngine.instance = null;
   }

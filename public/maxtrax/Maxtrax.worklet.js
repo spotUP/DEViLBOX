@@ -20,6 +20,8 @@
 const WASM_RATE = 28150; // PAULA_RATE_PAL — fixed output rate of the WASM
 const VBLANK_CHUNK = 563; // WASM_RATE / 50 — fire VBlank every this many frames
 
+const TICKS_PER_ROW = 24; // MAXTRAX_TICKS_PER_ROW of the importer; its patterns hold 64 rows
+
 class MaxtraxProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -46,6 +48,7 @@ class MaxtraxProcessor extends AudioWorkletProcessor {
     // Absolute position counters (never reset — float64 is safe for millions of years)
     this.readPos = 0.0;  // fractional WASM sample position consumed so far
     this.writePos = 0;   // integer WASM samples rendered so far
+    this.lastPosted = -1; // the row last told to the main thread
 
     this.port.onmessage = (e) => this.handleMessage(e.data);
   }
@@ -79,6 +82,7 @@ class MaxtraxProcessor extends AudioWorkletProcessor {
         // Reset resampler so stale buffered samples don't play on next load
         this.readPos = 0;
         this.writePos = 0;
+        this.lastPosted = -1;
         break;
 
       case 'setEvent':
@@ -251,6 +255,7 @@ class MaxtraxProcessor extends AudioWorkletProcessor {
       // Reset resampler so we start from the beginning of the new song
       this.readPos = 0;
       this.writePos = 0;
+      this.lastPosted = -1;
       this.ringL.fill(0);
       this.ringR.fill(0);
 
@@ -258,6 +263,14 @@ class MaxtraxProcessor extends AudioWorkletProcessor {
     } catch (err) {
       this.port.postMessage({ type: 'error', message: String(err) });
     }
+  }
+
+  /** Tell the main thread the replayer's own row, once per change; the pattern editor follows it. */
+  postPosition(songPos, row) {
+    const at = songPos * 65536 + row;
+    if (at === this.lastPosted) return;
+    this.lastPosted = at;
+    this.port.postMessage({ type: 'position', songPos, row });
   }
 
   process(inputs, outputs) {
@@ -300,6 +313,12 @@ class MaxtraxProcessor extends AudioWorkletProcessor {
         this.ringR[ri] = heapF32[base + i * 2 + 1];
       }
       this.writePos += rendered;
+    }
+
+    const tick = this.module._maxtrax_get_tick();
+    if (tick >= 0) {
+      const row = Math.floor(tick / TICKS_PER_ROW);
+      this.postPosition(row >> 6, row & 63);
     }
 
     // Resample WASM-rate → AudioContext rate using linear interpolation

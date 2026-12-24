@@ -28,11 +28,14 @@ class SawteethProcessor extends AudioWorkletProcessor {
     this.previewPtr = 0;
     this.previewBuf = null;
     const silentL = new Float32Array(this.bufferSize), silentR = new Float32Array(this.bufferSize);
+    this.grid = null; // { rowTicks, rows, restartRow } of the pattern grid; null = the song has none (keyboard preview)
+    this.lastPosted = -1;
     this.songSwap = new SongSwap(this, {
-      own: () => ({ module: null, interleavedPtr: 0, interleavedBuf: null, lastHeapBuffer: null, songResampler: null, tapPtrs: [], tapViews: null, tapHeap: null }),
+      own: () => ({ module: null, interleavedPtr: 0, interleavedBuf: null, lastHeapBuffer: null, songResampler: null, tapPtrs: [], tapViews: null, tapHeap: null, grid: null }),
       instance: true, // the player is one global instance
       open: (p, data) => {
         if (!p.openSong(data.moduleData)) return false;
+        p.grid = data.grid;
         for (const [ch, gain] of p.channelGains) p.module._sawteeth_set_channel_gain(ch, gain);
         return true;
       },
@@ -143,6 +146,8 @@ class SawteethProcessor extends AudioWorkletProcessor {
             // (sawteeth_stop would free the instruments the voices copy, so only skip rendering the song.)
             this.songSilent = !!data.previewOnly;
             this.framesPlayed = 0;
+            this.grid = data.grid;
+            this.lastPosted = -1;
             this.playing = !this.songSilent;
 
             const meta = {};
@@ -168,6 +173,7 @@ class SawteethProcessor extends AudioWorkletProcessor {
           this.module._sawteeth_stop();
           this.playing = false;
           this.framesPlayed = 0;
+          this.lastPosted = -1;
           this.port.postMessage({ type: 'stopped' });
         }
         break;
@@ -555,6 +561,25 @@ class SawteethProcessor extends AudioWorkletProcessor {
     this.resampleInto(this.previewResampler, this.previewBuf, outL, outR, n, (frames) => m._sawteeth_preview_render(this.previewPtr, frames));
   }
 
+  /** Tell the main thread the replayer's own row, once per change; the pattern editor follows it. */
+  postPosition(songPos, row) {
+    const at = songPos * 65536 + row;
+    if (at === this.lastPosted) return;
+    this.lastPosted = at;
+    this.port.postMessage({ type: 'position', songPos, row });
+  }
+
+  /** The player's tick on the grid: every row is rowTicks long, and after the last row the song goes on at restartRow. */
+  reportRow() {
+    if (!this.grid) return;
+    const tick = this.module._sawteeth_get_tick();
+    if (tick < 0) return;
+    const { rowTicks, rows, restartRow } = this.grid;
+    let row = Math.floor(tick / rowTicks);
+    if (row >= rows) row = restartRow + (row - restartRow) % (rows - restartRow);
+    this.postPosition(row >> 6, row & 63);
+  }
+
   process(inputs, outputs, parameters) {
     this.songSwap.step();
     if (!this.initialized || !this.module) return true;
@@ -576,7 +601,10 @@ class SawteethProcessor extends AudioWorkletProcessor {
         // both outputs from 44100 Hz to the context rate.
         if (this.songSilent) { outputL.fill(0); outputR.fill(0); }
         else this.renderSong(outputL, outputR, numSamples, (written) => this.streamChannelTaps(written));
-        if (this.playing) this.framesPlayed += numSamples;
+        if (this.playing) {
+          this.framesPlayed += numSamples;
+          this.reportRow();
+        }
       }
     }
     // Keyboard preview voices leave on their own output (outputs[1]), so the

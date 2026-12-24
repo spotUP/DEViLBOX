@@ -23,6 +23,7 @@ ay::Memory g_memory;
 uint16_t g_base = 0;
 std::unique_ptr<ay::Player> g_player;
 std::vector<uint8_t> g_grid;
+long g_ticks = 0;  /* ticks played since strc_init() */
 
 void put16(size_t v) {
   g_grid.push_back(v & 0xFF);
@@ -50,6 +51,7 @@ int strc_init(const unsigned char* data, int len, int track) {
   g_memory = ay::Memory();
   std::memcpy(g_memory.m.data() + g_base, d.data() + song + 10, std::min<size_t>(len - (song + 10), 65536 - g_base));
   g_player.reset(new ay::Player(g_memory, g_base));
+  g_ticks = 0;
   return 1;
 }
 
@@ -57,8 +59,25 @@ int strc_init(const unsigned char* data, int len, int track) {
 int strc_frame(unsigned char* regs) {
   ay::Regs r;
   g_player->tick(r);
+  ++g_ticks;
   std::memcpy(regs, r.r, 14);
   return r.shape_written;
+}
+
+/*
+ * order << 8 | row of the tick last played, -1 before the first. The player's row and order counters are private to
+ * it; both step at one fixed rate (kRows rows of kDelay ticks an order, then the first order again), so its tick
+ * count gives them exactly.
+ */
+int strc_position(void) {
+  using namespace ay;
+  if (!g_player || g_ticks == 0) return -1;
+  const int rows = g_memory.at(g_base + kRows), delay = g_memory.at(g_base + kDelay);
+  int orders = 0;
+  while (g_memory.at(g_base + kPositions + 7 * orders + 1) != 0) ++orders;
+  if (!rows || !delay || !orders) return -1;
+  const long row = (g_ticks - 1) / delay;
+  return static_cast<int>(row / rows % orders) << 8 | static_cast<int>(row % rows);
 }
 
 /*

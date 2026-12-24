@@ -9,6 +9,8 @@
 
 import React, { useState, useRef, useLayoutEffect } from 'react';
 import { useTransportStore } from '@stores/useTransportStore';
+import { useWasmPositionStore } from '@stores/useWasmPositionStore';
+import { MAXTRAX_TICKS_PER_ROW, ROWS_PER_PATTERN } from '@/lib/import/formats/MaxTraxParser';
 import { handleMaxTraxKey, type MaxTraxCursor } from '@/lib/maxtrax/maxtraxKeyboard';
 import { shownNoteCells } from '@/lib/maxtrax/maxtraxGrid';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -103,7 +105,11 @@ export const MaxTraxGrid: React.FC<MaxTraxGridProps> = React.memo(({ grid, edit 
   const cursorRef = useRef(cursor);
   cursorRef.current = cursor;
   const isPlaying = useTransportStore(s => s.isPlaying);
-  const playbackRow = useTransportStore(s => s.currentRow);
+  const transportRow = useTransportStore(s => s.currentRow);
+  // The replayer's row counts the importer's rows from the score's start; this grid has rows of its own length.
+  const engineRow = useWasmPositionStore(s => s.active
+    ? Math.floor((s.songPos * ROWS_PER_PATTERN + s.row) * MAXTRAX_TICKS_PER_ROW / grid.ticksPerRow) : -1);
+  const playbackRow = engineRow >= 0 ? engineRow : transportRow;
   const [cellEdit, setCellEdit] = useState<CellEditState | null>(null);
 
   // ── Virtual scrolling ────────────────────────────────────────────────────────

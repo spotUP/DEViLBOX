@@ -13,6 +13,7 @@
 import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types';
+import { tempoForRowMs } from '../rowTempo';
 
 // ── Format detection ──────────────────────────────────────────────────────────
 
@@ -38,6 +39,19 @@ export function isPsycleFormat(data: ArrayBuffer): boolean {
 // ── Parser ────────────────────────────────────────────────────────────────────
 
 /**
+ * The song's beats per minute and lines per beat as the transport's BPM and speed: a row lasts exactly what cpsycle plays,
+ * 60 / (bpm * lines) s. The BPM is the song's own where 24 / lines is a whole speed, as in ProTrekkrParser.
+ * shortcut: tempo commands inside the song are not followed: the grid shows no Psycle commands and saves none, so an Fxx
+ * cell would be an edit that is lost. Follow them when cpsycle_grid.c's command column is shown and written back.
+ */
+export function psycleTransportTempo(bpm: number, linesPerBeat: number): { speed: number; bpm: number } {
+  if (24 % linesPerBeat === 0) return { speed: 24 / linesPerBeat, bpm };
+  const atSpeed6 = (bpm * linesPerBeat) / 4;
+  // 999 is the transport's highest BPM
+  return atSpeed6 <= 999 ? { speed: 6, bpm: atSpeed6 } : tempoForRowMs(60000 / (bpm * linesPerBeat));
+}
+
+/**
  * Parse a Psycle module file into a TrackerSong. PSY3 songs get the decoded grid and order;
  * PSY2 songs (no wasm grid decoder) keep a single empty pattern shell.
  */
@@ -53,8 +67,10 @@ export async function parsePsycleFile(
 
   // shortcut: PSY2 songs have no grid decoder yet, so they open as one empty 64x64 pattern.
   let grid: { channels: number; order: number[]; patterns: { note: number; instrument: number; volume: number; effTyp: number; eff: number; effTyp2: number; eff2: number }[][][] };
+  const { cpsycleGrid, cpsycleTempo } = await import('@/engine/cpsycle/cpsycleEditWasm');
+  const played = await cpsycleTempo(new Uint8Array(buffer));
+  const tempo = psycleTransportTempo(played.bpm, played.linesPerBeat);
   if (isPsy3) {
-    const { cpsycleGrid } = await import('@/engine/cpsycle/cpsycleEditWasm');
     grid = await cpsycleGrid(new Uint8Array(buffer));
   } else {
     const empty = () => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
@@ -105,8 +121,8 @@ export async function parsePsycleFile(
     songLength: songPositions.length,
     restartPosition: 0,
     numChannels,
-    initialSpeed: 6,
-    initialBPM: 125,
+    initialSpeed: tempo.speed,
+    initialBPM: tempo.bpm,
     linearPeriods: false,
     psycleFileData: buffer.slice(0),
   };
