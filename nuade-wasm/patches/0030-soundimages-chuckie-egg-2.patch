@@ -1,0 +1,467 @@
+diff --color -ruN a/include/nuade/players/soundimages.h b/include/nuade/players/soundimages.h
+--- a/include/nuade/players/soundimages.h	2026-12-24 19:22:08
++++ b/include/nuade/players/soundimages.h	2026-12-24 19:22:08
+@@ -115,11 +115,16 @@
+     SiCommand_VibratoOff,        // the vibrato's depth 0
+     SiCommand_SetVolume,         // the voice's volume, from the byte behind the command
+     SiCommand_Envelope,          // the volume, the attack, the decay and the waits, each in a byte of its own
++    SiCommand_EnvelopeRelease,   // the volume, the attack, the decay and the release, each in a byte of its own, no waits
++    SiCommand_Sample,            // the sample, its number in the byte behind the command
++    SiCommand_PulseWidth,        // draws the pulse wave with the width in the byte behind the command
++    SiCommand_NoEffect,          // sets variables that no code of the driver reads
+ } SiCommand;
+ 
+ typedef struct SiTableEntry {
+     SiCommand command;
+-    uint8_t argument;  // the fade out's speed
++    uint8_t argument;  // the fade out's speed; the volume steps: 1 for the ones without a limit; no effect: the bytes
++                       // behind the command
+     int8_t to_segment; // where the entry must point
+     int32_t to_offset;
+ } SiTableEntry;
+@@ -173,7 +178,8 @@
+     // The driver of the older games gives each voice an active flag; the newer one runs the voices while a song plays.
+     bool voice_flags;
+     SiPrologue prologue;
+-    uint32_t record_bytes;         // SI_RECORD_BYTES_WIDE, SI_RECORD_BYTES_SHORT or SI_RECORD_BYTES_NARROW
++    uint32_t record_bytes;         // SI_RECORD_BYTES_WIDE, SI_RECORD_BYTES_SHORT,
++                                   // SI_RECORD_BYTES_NARROW or SI_RECORD_BYTES_NO_WAITS
+     bool arpeggio_end_masked;      // the pattern byte with the top bit set restarts the pattern and plays as the byte
+                                    // without it
+     bool song_start_stops_dma;     // the song start switches the DMA of all voices off
+@@ -202,6 +208,8 @@
+     uint8_t end_note;                // the command byte that ends a step, 0 for $85
+     uint8_t pending_words;           // the header offset of the DMACON word of the next tick, 0 for $0c
+     uint8_t wave_position;           // the header offset of its position
++    bool song_at_2;                  // the header holds the song's number at $2, not at $1
++    uint8_t wave_bottom;             // the position counts bytes and turns here; 0: it counts half bytes and turns at 6
+ } SiImage;
+ 
+ // A range of the module: [start, end).
+diff --color -ruN a/players/soundimages/si_images.c b/players/soundimages/si_images.c
+--- a/players/soundimages/si_images.c	2026-12-24 19:22:08
++++ b/players/soundimages/si_images.c	2026-12-24 19:22:08
+@@ -1692,6 +1692,63 @@
+     { 0, { 3, 110 } },
+ };
+ 
++// chuckie egg 2
++static const SiSegment k_image_x_segments[] = {
++    { 785, 0x8e7b740a2c0088bbULL },
++    { 83, 0x6ff87ce8bc69c139ULL },
++    { 38, 0xe7561081f314d8c8ULL },
++};
++
++static const SiHole k_image_x_holes[] = {
++    { 0, 79, SiHole_Branch16, 2, 0 },
++    { 0, 81, SiHole_Branch16, 1, 0 },
++    { 0, 268, SiHole_PcRel16, SI_TARGET_WAVE, 0 },
++    { 0, 471, SiHole_PcRel16, SI_TARGET_WAVE, 0 },
++    { 0, 628, SiHole_PcRel16, SI_TARGET_WAVE, 0 },
++    { 1, 11, SiHole_Parameter, SI_TARGET_FREE, 0 },
++    { 2, 6, SiHole_Branch16, 0, 1306 },
++    { 2, 26, SiHole_PcRel16, 0, 1940 },
++    { 2, 37, SiHole_Branch16, 0, 488 },
++};
++
++static const SiTableEntry k_image_x_commands[] = {
++    { SiCommand_NextPattern, 0, 0, 1106 },
++    { SiCommand_NoteStepUp, 0, 0, 474 },
++    { SiCommand_NoteStepDown, 0, 0, 482 },
++    { SiCommand_JumpList, 0, 0, 1094 },
++    { SiCommand_Stop, 0, 0, 1378 },
++    { SiCommand_Sample, 0, 0, 1532 },
++    { SiCommand_EnvelopeRelease, 0, 0, 1150 },
++    { SiCommand_EndNote, 0, 0, 628 },
++    { SiCommand_Silence, 0, 0, 660 },
++    { SiCommand_SongTranspose, 0, 0, 454 },
++    { SiCommand_Vibrato, 0, 0, 460 },
++    { SiCommand_Bend, 0, 0, 1182 },
++    { SiCommand_BendOff, 0, 0, 432 },
++    { SiCommand_SetVolume, 0, 0, 440 },
++    { SiCommand_Fade, 1, 0, 446 },
++    { SiCommand_VoiceOff, 0, 0, 1306 },
++    { SiCommand_SlideOn, 0, 0, 1324 },
++    { SiCommand_HoldOn, 0, 0, 640 },
++    { SiCommand_HoldOff, 0, 0, 650 },
++    { SiCommand_NoEffect, 3, 0, 1212 },
++    { SiCommand_NoEffect, 0, 0, 1234 },
++    { SiCommand_PulseWidth, 0, 0, 1244 },
++    { SiCommand_VolumeDown, 1, 0, 1290 },
++    { SiCommand_VolumeUp, 1, 0, 1298 },
++};
++
++static const SiPatchSite k_image_x_patch_sites[] = {
++    { 4, { 0, 270 } },
++    { 5, { 0, 294 } },
++    { 6, { 0, 318 } },
++    { 7, { 0, 342 } },
++    { 1, { 0, 528 } },
++    { 1, { 0, 768 } },
++    { 8, { 0, 1112 } },
++    { 0, { 1, 118 } },
++};
++
+ const SiImage si_images[] = {
+     {
+         .name = "viz-the_game_-_town, narc-ingame2, viz-the_game_-_beach, viz-the_game_-_country, viz-the_game_-_disco",
+@@ -2479,6 +2536,47 @@
+         .envelope_class = 0xc0,
+         .volume_class = 0xc0,
+         .arpeggio_class = 0xb0,
++    },
++    {
++        .name = "chuckie egg 2",
++        .first_offset = 28,
++        .segments = k_image_x_segments,
++        .segment_count = nuade_sizeof_array(k_image_x_segments),
++        .holes = k_image_x_holes,
++        .hole_count = nuade_sizeof_array(k_image_x_holes),
++        .commands = k_image_x_commands,
++        .command_count = nuade_sizeof_array(k_image_x_commands),
++        .record = { { 0, 1666 }, { 0, 1732 }, { 0, 1812 }, { 0, 1876 } },
++        .period_table = { 0, 1420 },
++        .sample_table = { 0, 1570 },
++        .song_table = { 1, 166 },
++        .arpeggio_table = { 0, 698 }, // the driver has none
++        .end_command = { 0, 1730 },
++        .command_table = { 0, 698 },
++        .entry = { 0, 114 },
++        .song_call = { 0, 160 },
++        .rte = { 0, 112 },
++        .patch_sites = k_image_x_patch_sites,
++        .patch_site_count = nuade_sizeof_array(k_image_x_patch_sites),
++        .record_bytes = SI_RECORD_BYTES_NO_WAITS,
++        .one_transposition = true,
++        .song_start_stops_dma = true,
++        .all_periods = true,
++        .no_arpeggio = true,
++        .animates_wave = true,
++        .wave_position = 0x10,
++        .wave_bottom = 20,
++        .song_at_2 = true,
++        .held_note_keeps_vibrato = true,
++        .fade_by_eighths = true,
++        .register_writes = SiRegisterWrites_EndOfTick,
++        .master_volume = 64,
++        .end_note = 0x87,
++        .duration_class = 0xe0,
++        .sample_class = 0xe0,
++        .envelope_class = 0xe0,
++        .volume_class = 0xe0,
++        .arpeggio_class = 0xe0,
+     },
+ };
+ 
+diff --color -ruN a/players/soundimages/si_internal.h b/players/soundimages/si_internal.h
+--- a/players/soundimages/si_internal.h	2026-12-24 19:22:08
++++ b/players/soundimages/si_internal.h	2026-12-24 19:22:08
+@@ -18,6 +18,8 @@
+ #define SI_RECORD_BYTES_WIDE 0x48u   // the voice record of most versions
+ #define SI_RECORD_BYTES_SHORT 0x46u  // that, without its last two bytes: the transposition and the active flag
+ #define SI_RECORD_BYTES_NARROW 0x46u // the older games': the fields from $20 on sit two bytes lower
++#define SI_RECORD_BYTES_NO_WAITS 0x40u // chuckie egg 2: the envelope has no waits, the pulse width is at $3a and the
++                                       // vibrato's delay, the last byte, at $3f
+ #define SI_SAMPLE_BYTES 12u          // a sample table entry: offset, length, loop offset, loop length
+ #define SI_SONG_BYTES 10u            // a song table entry: four list offsets and the tempo
+ #define SI_MAX_SEGMENTS 24u
+diff --color -ruN a/players/soundimages/si_module.c b/players/soundimages/si_module.c
+--- a/players/soundimages/si_module.c	2026-12-24 19:22:08
++++ b/players/soundimages/si_module.c	2026-12-24 19:22:08
+@@ -25,7 +25,7 @@
+ // The extents of the samples (the end of the furthest one) that change what the eagleplayer does (player.asm $5f2,
+ // $896).
+ #define SAMPLE_END_DIVIDES_BY_EIGHT 0xF186u // it divides the song count by 8
+-#define SAMPLE_END_MOVES_SONG_FLAG 0x75D6u  // it moves the byte it tests for the song end
++#define SAMPLE_END_MOVES_SONG_FLAG 0x75D6u  // it tests header byte $2 for the song end, not $1 (chuckie egg 2)
+ 
+ // The header words the first tick writes to DMACON and INTENA.
+ #define HEADER_PENDING_DMA 0x0C
+@@ -239,8 +239,8 @@
+ }
+ 
+ // What the eagleplayer does to the module (player.asm). InitPlayer takes the first bsr.w behind the tick entry for the
+-// song start (when its displacement is at most $900), counts the songs from it and patches its `cmp.b`; it rewrites the
+-// first rte word of the module (the audio handler's) to rts. EP_ModuleChange rewrites every match of its ten patterns
++// song start (when its displacement is above $900, the bsr.w directly behind it: $774), counts the songs from it and
++// patches its `cmp.b`; it rewrites the first rte word of the module (the audio handler's) to rts. EP_ModuleChange rewrites every match of its ten patterns
+ // that starts in the first $A5A bytes. The port models the driver as patched at the places the image names, so the
+ // module must have the driver's entry, the song start and the rte exactly there, and the patterns must match at exactly
+ // the image's patch sites.
+@@ -360,21 +360,25 @@
+     if (entry != ref_offset(&image->entry, place)) {
+         return false;
+     }
+-    // The first bsr.w behind the entry is the song start, and a short displacement keeps it so.
+-    // The drivers with the long volume form have a call of their sound effects before it, which is too far away for the
+-    // eagleplayer's scan.
++    // The first bsr.w behind the entry is the song start. Some drivers have a call of their sound effects before it: when
++    // that is too far away, the eagleplayer goes on 4 bytes without a look at the opcode, so a bsr.w must be there.
+     size_t call = (size_t)entry;
+     bool long_form = false;
+     for (;; call += 2) {
+         if (call + 4 > size) {
+             return false;
+         }
+-        if (nuade_read_be16(d + call) == OPCODE_BSR_W
+-            && (!long_form || (int16_t)nuade_read_be16(d + call + 2) <= SONG_CALL_MAX_DISPLACEMENT)) {
++        if (nuade_read_be16(d + call) == OPCODE_BSR_W) {
+             break;
+         }
+         long_form = long_form || nuade_read_be32(d + call) == PATCH_FLAG_LONG;
+     }
++    if ((int16_t)nuade_read_be16(d + call + 2) > SONG_CALL_MAX_DISPLACEMENT) {
++        call += 4;
++        if (call + 4 > size || nuade_read_be16(d + call) != OPCODE_BSR_W) {
++            return false;
++        }
++    }
+     if (long_form != image->four_bit_volume) {
+         return false;
+     }
+@@ -563,7 +567,8 @@
+         const uint32_t end = (uint32_t)(sample.offset - SI_HEADER_OFFSET) + ((sample.length_words + 2u) & 0xFFFFu) * 2u;
+         extent = end > extent ? end : extent;
+     }
+-    if (extent == SAMPLE_END_DIVIDES_BY_EIGHT || extent == SAMPLE_END_MOVES_SONG_FLAG) {
++    // The byte it tests for the song end must be the one where the driver keeps the song's number.
++    if (extent == SAMPLE_END_DIVIDES_BY_EIGHT || (extent == SAMPLE_END_MOVES_SONG_FLAG) != module->image->song_at_2) {
+         return false;
+     }
+     return add_patched(&module->layout, immediate, immediate + 2);
+@@ -576,6 +581,10 @@
+     const SiLayout* layout = &module->layout;
+     const bool by_table = module->image->register_writes == SiRegisterWrites_Voice;
+     const uint32_t last = si_voice_count(module->image) - 1;
++    // In the driver without waits the last entries of the period table lie in the first record. A note that reads them
++    // ends the song: si_module_u16 refuses the variables.
++    const int64_t period_end = (int64_t)layout->period_table + 2 * (module->image->all_periods ? 128 : 64);
++    const bool period_into_record = layout->record_bytes == SI_RECORD_BYTES_NO_WAITS && period_end > layout->record[0];
+     const Range live[] = {
+         { SI_HEADER_OFFSET, SI_HEADER_OFFSET + SI_HEADER_BYTES },
+         { layout->record[0], (int64_t)layout->record[0] + layout->record_bytes },
+@@ -588,7 +597,7 @@
+     // table is as long as the image says, the sample table as the records start.
+     const Range data[] = {
+         { layout->volume_table, (int64_t)layout->volume_table + (by_table ? 2 * 256 : 0) },
+-        { layout->period_table, (int64_t)layout->period_table + 2 * (module->image->all_periods ? 128 : 64) },
++        { layout->period_table, period_into_record ? layout->record[0] : period_end },
+         { layout->sample_table, (int64_t)layout->sample_table + (int64_t)layout->sample_count * SI_SAMPLE_BYTES },
+         { layout->command_table, (int64_t)layout->command_table + 2 * (int64_t)module->image->command_count },
+     };
+@@ -742,7 +751,7 @@
+ 
+ SiRecord si_module_record(const SiModule* module, uint32_t voice) {
+     const uint8_t* r = module->memory + module->layout.record[voice];
+-    return (SiRecord) {
++    SiRecord fields = {
+         .length_words = record_u16(module, r, 0x04),
+         .period = record_u16(module, r, 0x06),
+         .volume_high = record_u8(module, r, 0x08),
+@@ -772,15 +781,24 @@
+         .bend_ticks = record_u8(module, r, 0x36),
+         .note_length = record_u8(module, r, 0x37),
+         .interrupt = record_u16(module, r, 0x38),
+-        .attack_wait = record_u8(module, r, 0x3A),
+-        .attack_rate = record_u8(module, r, 0x3B),
+-        .decay_wait = record_u8(module, r, 0x3C),
+-        .decay_rate = record_u8(module, r, 0x3D),
+-        .release_wait = record_u8(module, r, 0x3E),
+-        .release_rate = record_u8(module, r, 0x3F),
+-        .vibrato_delay = record_u8(module, r, 0x40),
+-        .arpeggio_index = record_u8(module, r, 0x41),
+-        .transpose = module->image->one_transposition ? 0 : record_u8(module, r, 0x46),
+-        .active = record_u8(module, r, 0x47),
+     };
++    if (module->layout.record_bytes == SI_RECORD_BYTES_NO_WAITS) {
++        // Without waits every tick steps the envelope, as waits of 1 do.
++        fields.attack_wait = fields.attack_rate = 1;
++        fields.decay_wait = fields.decay_rate = 1;
++        fields.release_wait = fields.release_rate = 1;
++        fields.vibrato_delay = record_u8(module, r, 0x3F);
++        return fields;
++    }
++    fields.attack_wait = record_u8(module, r, 0x3A);
++    fields.attack_rate = record_u8(module, r, 0x3B);
++    fields.decay_wait = record_u8(module, r, 0x3C);
++    fields.decay_rate = record_u8(module, r, 0x3D);
++    fields.release_wait = record_u8(module, r, 0x3E);
++    fields.release_rate = record_u8(module, r, 0x3F);
++    fields.vibrato_delay = record_u8(module, r, 0x40);
++    fields.arpeggio_index = record_u8(module, r, 0x41);
++    fields.transpose = module->image->one_transposition ? 0 : record_u8(module, r, 0x46);
++    fields.active = record_u8(module, r, 0x47);
++    return fields;
+ }
+diff --color -ruN a/players/soundimages/si_walk.c b/players/soundimages/si_walk.c
+--- a/players/soundimages/si_walk.c	2026-12-24 19:22:08
++++ b/players/soundimages/si_walk.c	2026-12-24 19:22:08
+@@ -82,13 +82,19 @@
+ 
+ // The bytes a command takes behind its own byte.
+ 
+-static uint32_t command_arguments(SiCommand command) {
+-    switch (command) {
++static uint32_t command_arguments(const SiTableEntry* entry) {
++    switch (entry->command) {
++        case SiCommand_NoEffect:
++            return entry->argument;
++        case SiCommand_EnvelopeRelease:
++            return 7;
+         case SiCommand_Release:
+             return 2;
+         case SiCommand_Transpose:
+         case SiCommand_SongTranspose:
+         case SiCommand_SetVolume:
++        case SiCommand_Sample:
++        case SiCommand_PulseWidth:
+             return 1;
+         case SiCommand_Envelope:
+             return 6;
+@@ -196,10 +202,17 @@
+                 *end = StreamEnd_Other;
+                 return Step_Left;
+             }
++            case SiCommand_Sample: {
++                uint8_t sample = 0;
++                if (!si_module_u8(module, *cursor, &sample) || sample >= module->layout.sample_count) {
++                    return Step_Failed;
++                }
++                break;
++            }
+             default:
+                 break;
+         }
+-        arguments = command_arguments(command);
++        arguments = command_arguments(&image->commands[index]);
+     }
+     for (uint32_t i = 0; i < arguments; i++) {
+         if (!si_module_u8(module, *cursor, &ignored)) {
+diff --color -ruN a/players/soundimages/soundimages.c b/players/soundimages/soundimages.c
+--- a/players/soundimages/soundimages.c	2026-12-24 19:22:08
++++ b/players/soundimages/soundimages.c	2026-12-24 19:22:08
+@@ -242,8 +242,43 @@
+     return Flow_Read;
+ }
+ 
++// A sample command: the sample table entry becomes the voice's sample and repeat.
++
++static Flow sample_command(SiPlayer* player, SiVoice* voice, uint32_t index) {
++    if (index >= player->module.layout.sample_count) {
++        player->broken = true;
++        return Flow_Return;
++    }
++    const SiSample sample = si_module_sample(&player->module, index);
++    voice->sample = (uint32_t)sample.offset;
++    voice->length_words = sample.length_words;
++    voice->loop = (uint32_t)sample.loop_offset;
++    voice->loop_length_words = sample.loop_length_words;
++    voice->shown_instrument = (int)index;
++    return Flow_Read;
++}
++
++// The pulse wave drawn at once: the width plus one high bytes, then a low one. The width 0 writes the low byte only, a
++// width with the top bit set nothing.
++
++static Flow pulse_width_command(SiPlayer* player, uint8_t width) {
++    int8_t* wave = (int8_t*)(player->module.memory + player->module.layout.wave);
++    if ((width & 0x80) != 0) {
++        return Flow_Read;
++    }
++    const uint32_t high = width == 0 ? 0 : width + 1u;
++    if (high >= SI_WAVE_BYTES) {
++        // shortcut: a width past the bytes that si_start restores ends the song; no song has one
++        player->broken = true;
++        return Flow_Return;
++    }
++    memset(wave, WAVE_HIGH, high);
++    wave[high] = (int8_t)WAVE_LOW;
++    return Flow_Read;
++}
++
+ static Flow run_command(SiPlayer* player, SiVoice* voice, const SiTableEntry* entry, int64_t* cursor) {
+-    uint8_t b[6];
++    uint8_t b[7];
+     switch (entry->command) {
+         case SiCommand_NextPattern:
+             return next_pattern(player, voice, cursor);
+@@ -322,12 +357,12 @@
+             voice->arpeggio = false;
+             return Flow_Read;
+         case SiCommand_VolumeDown:
+-            if (voice->volume_base != 0) {
++            if (voice->volume_base != 0 || entry->argument != 0) {
+                 voice->volume_base--;
+             }
+             return Flow_Read;
+         case SiCommand_VolumeUp:
+-            if (voice->volume_base < 0x0F) {
++            if (voice->volume_base < 0x0F || entry->argument != 0) {
+                 voice->volume_base++;
+             }
+             return Flow_Read;
+@@ -373,27 +408,29 @@
+             voice->decay_wait = b[5] & 0x0F;
+             voice->decay_rate = b[5] & 0x0F;
+             return Flow_Read;
++        case SiCommand_EnvelopeRelease:
++            if (!read_bytes(player, cursor, b, 7)) {
++                return Flow_Return;
++            }
++            voice->volume_base = b[0];
++            voice->attack_step = b[1];
++            voice->attack_count = b[2];
++            voice->decay_step = b[3];
++            voice->decay_count = b[4];
++            voice->release_step = b[5];
++            voice->release_start = b[6];
++            return Flow_Read;
++        case SiCommand_Sample:
++            return fetch8(player, cursor, &b[0]) ? sample_command(player, voice, b[0]) : Flow_Return;
++        case SiCommand_PulseWidth:
++            return fetch8(player, cursor, &b[0]) ? pulse_width_command(player, b[0]) : Flow_Return;
++        case SiCommand_NoEffect:
++            return read_bytes(player, cursor, b, entry->argument) ? Flow_Read : Flow_Return;
+     }
+     player->broken = true;
+     return Flow_Return;
+ }
+ 
+-// A sample command: the sample table entry becomes the voice's sample and repeat.
+-
+-static Flow sample_command(SiPlayer* player, SiVoice* voice, uint32_t index) {
+-    if (index >= player->module.layout.sample_count) {
+-        player->broken = true;
+-        return Flow_Return;
+-    }
+-    const SiSample sample = si_module_sample(&player->module, index);
+-    voice->sample = (uint32_t)sample.offset;
+-    voice->length_words = sample.length_words;
+-    voice->loop = (uint32_t)sample.loop_offset;
+-    voice->loop_length_words = sample.loop_length_words;
+-    voice->shown_instrument = (int)index;
+-    return Flow_Read;
+-}
+-
+ // The envelope command: the volume and the three nibble pairs of the attack, the decay and the wait of each.
+ 
+ static Flow envelope_command(SiPlayer* player, SiVoice* voice, uint8_t volume, int64_t* cursor) {
+@@ -801,7 +838,8 @@
+ 
+ static void step_wave(SiPlayer* player) {
+     SiState* state = &player->state;
+-    const uint16_t at = state->wave_position >> 1;
++    const uint8_t bottom = player->module.image->wave_bottom;
++    const uint16_t at = bottom != 0 ? state->wave_position : state->wave_position >> 1;
+     if (at >= SI_WAVE_BYTES) {
+         // Only a header saved in another state gets here: the original draws outside its wave.
+         player->broken = true;
+@@ -809,7 +847,7 @@
+     }
+     player->module.memory[player->module.layout.wave + at] = state->wave_falls ? WAVE_LOW : WAVE_HIGH;
+     const uint16_t next = (uint16_t)(state->wave_falls ? at - 1 : at + 1);
+-    if (next == (state->wave_falls ? WAVE_BOTTOM : WAVE_TOP)) {
++    if (next == (!state->wave_falls ? WAVE_TOP : bottom != 0 ? bottom : WAVE_BOTTOM)) {
+         state->wave_falls = !state->wave_falls;
+         return;
+     }

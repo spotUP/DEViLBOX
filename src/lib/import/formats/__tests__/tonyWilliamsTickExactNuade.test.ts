@@ -21,13 +21,14 @@ import { songTickGrid } from '@engine/replayer/tickGridFollow';
 import { gridRowSpan } from '@/lib/tracker/tickGridPosition';
 import { walkTonyWilliams } from '../tonyWilliamsWalk';
 import { parseTonyWilliamsFile } from '../TonyWilliamsParser';
+import { loadUADEModule, refreshHeap, type UADEModule } from '../../../../../tools/uade-audit/uadeRenderCore';
 import playerSamples from './fixtures/soundImagesPlayerSamples.json';
 
 const RATE = 48000;
 const TICK_FRAMES = RATE * 14187 / 709379; // the driver's 50 Hz vertical blank
 const DIR = 'public/data/songs/sound-images';
 /** Driver versions the C player has no image of; their grids are read by the same code but not proven here. */
-const UNKNOWN_DRIVER = ['warinthegulf', 'chuckie egg 2'];
+const UNKNOWN_DRIVER = ['warinthegulf'];
 const FILES = readdirSync(DIR, { recursive: true }).map(String).filter((f) => f.endsWith('.tw')).sort();
 const baseName = (f: string): string => f.split('/').pop()!.replace(/\.tw$/, '');
 
@@ -169,6 +170,96 @@ describe('Sound Images grid against the player, tick by tick', () => {
     // two driver ticks a row, no tick on every fourth call
     expect([0, 1, 2, 3, 4, 8].map((row) => gridRowSpan(songTickGrid(song), 0, row).from)).toEqual([0, 2, 5, 8, 10, 21]);
   });
+});
+
+type LogModule = UADEModule & {
+  _uade_wasm_enable_paula_log(on: number): void;
+  _uade_wasm_get_paula_log4(out: number, max: number): number;
+};
+interface UadeStart { tick: number; address: number; words: number }
+interface UadeSong { periods: number[][]; volumes: number[][]; writes: UadeStart[][] }
+
+/** The Paula registers the 68k driver writes in UADE. It writes every period and volume at the end of each tick. */
+async function uadeRegisters(bytes: Uint8Array, name: string, sub: number, seconds: number): Promise<UadeSong> {
+  const mod = await loadUADEModule() as LogModule;
+  expect(mod._uade_wasm_init(44100)).toBe(0);
+  const data = mod._malloc(bytes.length);
+  const hint = mod._malloc(64);
+  const ring = mod._malloc(512 * 16);
+  const [left, right] = [mod._malloc(256), mod._malloc(256)];
+  refreshHeap(mod);
+  mod.HEAPU8.set(bytes, data);
+  mod.HEAPU8.set(new TextEncoder().encode(`${name}\0`), hint);
+  mod._uade_wasm_set_one_subsong(1);
+  expect(mod._uade_wasm_load(data, bytes.length, hint)).toBe(0);
+  mod._uade_wasm_set_subsong(mod._uade_wasm_get_subsong_min() + sub);
+  mod._uade_wasm_enable_paula_log(1);
+  const lists = <T>(): T[][] => [[], [], [], []];
+  const out: UadeSong = { periods: lists(), volumes: lists(), writes: lists() };
+  const high = [0, 0, 0, 0];
+  for (let f = 0; f < 44100 * seconds; f += 64) {
+    if (mod._uade_wasm_render(left, right, 64) <= 0) break;
+    const n = mod._uade_wasm_get_paula_log4(ring, 512);
+    refreshHeap(mod);
+    const words = new Uint32Array(mod.HEAPU8.buffer, ring, n * 4);
+    for (let i = 0; i < n; i++) {
+      const [ch, reg, value] = [words[i * 4]! >>> 24, (words[i * 4]! >>> 16) & 0xff, words[i * 4]! & 0xffff];
+      if (reg === 0) high[ch] = value;
+      else if (reg === 1) out.writes[ch]!.push({ tick: out.periods[ch]!.length, address: high[ch]! * 65536 + value, words: 0 });
+      else if (reg === 2) out.writes[ch]!.at(-1)!.words = value;
+      else if (reg === 3) out.periods[ch]!.push(value);
+      else if (reg === 4) out.volumes[ch]!.push(value);
+    }
+  }
+  return out;
+}
+
+describe('chuckie egg 2 on the C player against its own 68k driver in UADE', () => {
+  // The fourth channel's repeat pointer and length are left out: the driver's interrupt tests that channel in d0, which
+  // it never sets (btst #10,d0 at $6a), so the moment of that write depends on the code the interrupt met.
+  // On the other three the driver sets DMACON before it clears INTREQ, so it can lose the first interrupt of a note; the
+  // repeat then comes when the sample has played once more, or never. Only the values of the repeat are compared.
+  it.each([0, 1, 2, 3, 4, 5])('subsong %i: volume every tick, note, sample and repeat of every start', async (sub) => {
+    const name = 'chuckie egg 2.tw';
+    const { h, bytes } = await open(`Tony Williams/${name}`);
+    try {
+      const u = await uadeRegisters(bytes, name, sub, 20);
+      const view = new DataView(bytes.buffer, bytes.byteOffset);
+      // the sample table at $63e: address and length in words, then the same for the repeat; addresses count from $4
+      const entry = (i: number, at: number): string => `${view.getUint32(0x63e + 12 * i + at) + 4}/${view.getUint16(0x63e + 12 * i + at + 4)}`;
+      const load = 0x26000; // where UADE's memory holds this module
+      expect(h.start(sub)).toBe(true);
+      const ticks = u.periods[0]!.length - 1; // the last one may be cut
+      const bad: string[] = [];
+      let frame = 0;
+      let starts = 0;
+      const last = [-1, -1, -1, -1];
+      const startedAt = [-9, -9, -9, -9];
+      for (let t = 0; t < ticks; t++) {
+        const mid = Math.round((t + 0.5) * TICK_FRAMES);
+        h.render(mid - frame);
+        frame = mid;
+        h.snapshot(frame)!.voices.forEach((v, ch) => {
+          const volume = Math.min(63, Math.round(v.volume * 64)); // UADE logs 64 as 63
+          if (volume !== u.volumes[ch]![t]) bad.push(`tick ${t} voice ${ch} volume ${volume}, UADE ${u.volumes[ch]![t]}`);
+          for (const w of u.writes[ch]!.filter((x) => x.tick === t)) {
+            const got = `${w.address - load}/${w.words}`;
+            // the wave's repeat is the wave itself: a write one tick after its start is that repeat
+            if (startedAt[ch] === t - 1 && got === entry(last[ch]!, 6)) continue;
+            if (got === entry(v.instrument, 0)) {
+              starts++;
+              startedAt[ch] = t;
+              last[ch] = v.instrument;
+              if (v.note !== playerNote(u.periods[ch]![t]!)) bad.push(`tick ${t} voice ${ch} note ${v.note}, UADE period ${u.periods[ch]![t]}`);
+            } else if (ch < 3 && got !== entry(last[ch]!, 6)) bad.push(`tick ${t} voice ${ch} instrument ${v.instrument}, UADE plays ${got}`);
+          }
+        });
+      }
+      if (process.env.SI_LOG) console.log(`PROOF UADE ${name} ${sub}: ${ticks} ticks, ${starts} starts`);
+      expect(bad).toEqual([]);
+      expect(starts).toBeGreaterThan(5);
+    } finally { h.close(); }
+  }, 120000);
 });
 
 /** File to [instrument, bytes, loop start, loop bytes, md5]: the C player's own sample export (si_sample_pcm). */
