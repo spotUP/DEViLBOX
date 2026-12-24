@@ -6,7 +6,8 @@
  * and the six of patches/0024 (Pierre Adane to MCMD)
  * and the one of patches/0026 (Thomas Hermann)
  * and the five of patches/0027 (EMS to Music Maker)
- * and the eight of patches/0028 (Future Composer BSI to Mark Cooksey Old, the end of SONGS).
+ * and the eight of patches/0028 (Future Composer BSI to Mark Cooksey Old)
+ * and the eight of patches/0029 (Professional Sound Artists to Wally Beben, the end of SONGS).
  *
  * Real Nuade.worklet.js and Nuade.wasm, compared sample by sample: up to the edited note the output is that of the
  * untouched song, from there on that of the edited song played from its start.
@@ -825,6 +826,143 @@ function markCookseyOld(v: DataView): Edit[] {
   return [...out.values()];
 }
 
+/** Rows of four cells of 4 bytes, the note first; 64 rows to a pattern. */
+const psa = (orders: number, patterns: number) => (v: DataView): Edit[] => {
+  const out: Edit[] = [];
+  const numbers = new Set(Array.from({ length: (patterns - orders) / 2 }, (_, i) => v.getUint16(orders + i * 2)));
+  for (const number of numbers) {
+    for (let at = patterns + number * 0x400; at < Math.min(patterns + (number + 1) * 0x400, v.byteLength); at += 4) {
+      const note = v.getUint8(at);
+      if (note > 0 && note < 35) out.push([at, [note + 1]]);
+    }
+  }
+  return out;
+};
+
+/** Steps of 6 bytes, the note first with its tie flag, behind 12 bytes for each position. */
+function musicalEnlightenment(v: DataView): Edit[] {
+  const steps = 0x1aaa + v.getUint16(0x1a84) * 12;
+  const out: Edit[] = [];
+  for (let at = steps; at < steps + v.getUint16(0x1a86) * 6; at += 6) {
+    const note = v.getUint8(at) & 0x7f;
+    if (note > 0 && note < 36) out.push([at, [v.getUint8(at) + 1]]);
+  }
+  return out;
+}
+
+/** Notes with their rest; the commands 0xfb to 0xfe have an operand, the others end the pattern. */
+const howieDavies = (table: number, count: number) => (v: DataView): Edit[] => {
+  const hunk = 0x20;
+  const out: Edit[] = [];
+  for (let pattern = 0; pattern < count; pattern++) {
+    for (let at = hunk + v.getUint32(hunk + table + pattern * 4); at < v.byteLength; at += 2) {
+      const note = v.getUint8(at);
+      if (note >= 0x80 && (note < 0xfb || note === 0xff)) break;
+      if (note < 0x7f) out.push([at, [note + 1]]);
+    }
+  }
+  return out;
+};
+
+/** Operand bytes of the commands 0x80 to 0x8f; undefined ends the stream. 1 jumps and 2 calls, both from their operand on. */
+const PS_OPERANDS = [1, 4, 4, undefined, 2, 0, 4, 1, 2, 1, undefined, undefined, undefined, undefined, 1, undefined];
+
+const paulSummers = (songs: number) => (v: DataView): Edit[] => {
+  const out = new Map<number, Edit>();
+  const walked = new Set<number>();
+  const walk = (start: number): void => {
+    for (let at = start; at > 0 && at < v.byteLength && !walked.has(at);) {
+      walked.add(at);
+      const note = v.getUint8(at);
+      if (note < 0x80) {
+        if (note > 0 && note < 0x7f) out.set(at, [at, [note + 1]]);
+        at += 2;
+        continue;
+      }
+      const command = note & 15;
+      const operands = PS_OPERANDS[command];
+      if (operands === undefined) return;
+      if (command === 1 || command === 2) walk(at + 1 + v.getInt32(at + 1));
+      if (command === 1) return;
+      at += 1 + operands;
+    }
+  };
+  for (let voice = 0; voice < 4; voice++) walk(songs + v.getUint32(songs + 20 + voice * 4));
+  return [...out.values()];
+};
+
+/** The events of Steve Barrett and Wally Beben: optional tempo, wave, envelope, duration and command bytes, then the note. */
+function optionalByteEvents(v: DataView, start: number, songCommand: boolean, out: Edit[]): void {
+  for (let at = start; at < v.byteLength; at++) {
+    let byte = v.getUint8(at);
+    if (byte >= 0xfe || (songCommand && byte === 0xfc)) return;
+    if (byte > 0xef) byte = v.getUint8(++at);
+    if (byte > 0xdf) byte = v.getUint8(++at);
+    if (byte === 0xff) return;
+    if (byte > 0xbf) byte = v.getUint8(++at);
+    if (byte === 0xff) return;
+    if (byte > 0x7f) byte = v.getUint8(++at);
+    if (byte >= 0x7a && byte < 0x80) {
+      at += byte === 0x7b ? 3 : byte > 0x7d ? 1 : 2;
+      byte = v.getUint8(at);
+    }
+    if (byte < 0x5f) out.push([at, [byte + 1]]);
+  }
+}
+
+const steveBarrett = (songs: number, patterns: number) => (v: DataView): Edit[] => {
+  const out: Edit[] = [];
+  const numbers = new Set<number>();
+  for (let voice = 0; voice < 4; voice++) {
+    for (let at = v.getInt16(songs + voice * 2) - 6; v.getUint8(at) !== 0xff; at++) {
+      if (v.getUint8(at) < 0x80) numbers.add(v.getUint8(at));
+    }
+  }
+  for (const number of numbers) optionalByteEvents(v, v.getUint16(patterns + number * 2) - 6, false, out);
+  return out;
+};
+
+const wallyBeben = (patterns: number, count: number) => (v: DataView): Edit[] => {
+  const out: Edit[] = [];
+  for (let i = 0; i < count; i++) optionalByteEvents(v, v.getUint32(patterns + i * 4), true, out);
+  return out;
+};
+
+/** Behind the 0x20 bytes of a hunk header: track lists of (stream, transposition), streams of 4 byte commands, a note in the low byte. */
+const beathoven = (tracks: number[], arpeggio: number) => (v: DataView): Edit[] => {
+  const hunk = 0x20;
+  const out = new Map<number, Edit>();
+  for (const track of tracks) {
+    for (let entry = hunk + track; v.getUint32(entry) !== 0; entry += 8) {
+      for (let at = hunk + v.getUint32(entry); v.getUint16(at) !== 0;) {
+        const command = v.getUint16(at);
+        if (command < 0x7f) out.set(at + 1, [at + 1, [command + 1]]);
+        at += command === 0x80 ? 6 : command === arpeggio ? 6 + v.getUint16(at + 4) * 2 : 4;
+      }
+    }
+  }
+  return [...out.values()];
+};
+
+/** Tracks of words from the subsong table on, pointers from the original load address. A note is followed by its duration. */
+function mikeDavies(v: DataView): Edit[] {
+  const load = 0x1230e;
+  const out = new Map<number, Edit>();
+  const walked = new Set<number>();
+  const walk = (start: number): void => {
+    for (let at = start; at > 0 && at < v.byteLength && !walked.has(at);) {
+      walked.add(at);
+      const code = v.getUint16(at);
+      if (code === 0x94 || code === 0xff || code === 0xfe) return; // end, restart, stop
+      if (code < 0x7f) out.set(at + 1, [at + 1, [code + 1]]);
+      if (code === 0x95) walk(v.getUint32(at + 6) - load);
+      at += code === 0x95 ? 10 : code < 0x80 || code === 0x9e ? 4 : 2; // call, note or loop start
+    }
+  };
+  for (let voice = 0; voice < 4; voice++) walk(v.getUint32(0x62c + voice * 4) - load);
+  return [...out.values()];
+}
+
 interface Extra {
   companion?: string;
   /** A directory beside the song; every file in it goes to the player. */
@@ -832,6 +970,8 @@ interface Extra {
   subsong?: number;
   /** Quanta played before the edit, for a song too short for BEFORE, or one that starts no new note in the seconds after it (newtek). */
   before?: number;
+  /** How many of the notes are tried (default 150): more where few of them play in the run. */
+  tries?: number;
   /**
    * The pitch of the later notes cannot be heard, so the notes of the voices are traced instead of the output.
    * Measured: with a changed later note, loaded fresh, the player reports that note at its time and the output does not
@@ -921,6 +1061,16 @@ const SONGS: [player: string, file: string, notes: (v: DataView) => Edit[], extr
   ['pumatracker', 'pumatracker/st-castle.puma', puma],
   ['paulrobotham', 'paul-robotham/dawnpatrol-sad.dat', paulRobotham, { companion: 'mdtest.ssd' }],
   ['markcooksey_old', 'mark-cooksey-old/mco.overlander', markCookseyOld],
+  ['professionalsoundartists', 'professional-sound-artists/test module.psa', psa(0x286, 0x2a6)],
+  ['professionalsoundartists', 'professional-sound-artists/the punisher - title.psa', psa(0x200, 0x222)],
+  ['musicalenlightenment', 'the-musical-enlightenment/64 conversion.tme', musicalEnlightenment],
+  ['howiedavies', 'howie-davies/blazing thunder.hd', howieDavies(0x15398, 80), { tries: 485 }],
+  ['paulsummers', 'paul-summers/everton fc - jingles.snk', paulSummers(0xc82), { before: SECOND }], // the jingle ends after 3.3 s
+  ['mikedavies', 'mike-davies/strider.md', mikeDavies],
+  ['stevebarrett', 'steve-barrett/street fighter.sb', steveBarrett(0xb98, 0xbc0)],
+  ['beathoven', 'beathoven-synthesizer/beathoven_smallest.bss', beathoven([0x678, 0x690, 0x7a0, 0x7b8], 0x81)],
+  ['beathoven', 'beathoven-synthesizer/tristar cracktro.bss', beathoven([0x8c6a, 0x8c5a, 0x8c7a, 0x8c9a], 0x84)],
+  ['wallybeben', 'wally-beben/wicked.wb', wallyBeben(0xea4, 87)],
 ];
 
 interface Nw {
@@ -1006,7 +1156,7 @@ describe('a note edit goes into the playing module', () => {
       let wanted: ReturnType<typeof play> | undefined;
       let edited: ArrayBuffer = song();
       let first = -1;
-      const tries = Math.min(all.length, 150);
+      const tries = Math.min(all.length, extra?.tries ?? 150);
       for (let n = 0; n < tries && !wanted; n++) {
         const [at, bytes] = all[Math.floor((n * all.length) / tries)]!;
         edited = song();

@@ -1,0 +1,903 @@
+diff --color -ruN a/include/nuade/players/beathoven.h b/include/nuade/players/beathoven.h
+--- a/include/nuade/players/beathoven.h	2026-12-24 18:40:08
++++ b/include/nuade/players/beathoven.h	2026-12-24 18:40:09
+@@ -153,6 +153,7 @@
+ } BthVoice;
+ 
+ struct BthPlayer {
++    size_t file_size;
+     BthImage* image;
+     BthModule work; // the module with the init routine's writes: the replayer's variables
+     BthHeader header;
+@@ -173,6 +174,11 @@
+ // module or its replayer is not one this port knows.
+ BthPlayer* bth_create(const uint8_t* data, size_t size);
+ void bth_destroy(BthPlayer* player);
++
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0029): `data` replaces the bytes of the module that is playing
++// and is heard from the next command read on; the position and the voices stay. False, with nothing changed, when it
++// does not fit: another size, a command that comes, goes or moves, any byte that is no note, length or command value.
++bool bth_replace_module(BthPlayer* player, const uint8_t* data, size_t size);
+ 
+ uint32_t bth_subsong_count(const BthPlayer* player);
+ 
+diff --color -ruN a/include/nuade/players/howiedavies.h b/include/nuade/players/howiedavies.h
+--- a/include/nuade/players/howiedavies.h	2026-12-24 18:40:08
++++ b/include/nuade/players/howiedavies.h	2026-12-24 18:40:09
+@@ -142,6 +142,7 @@
+ 
+ struct HdPlayer {
+     uint8_t* bytes;
++    size_t file_size;
+     HdModule module;
+     uint16_t speed;            // sequencer steps every `speed` ticks
+     uint16_t speed_ticks;      // ticks since the last step
+@@ -159,6 +160,12 @@
+ // Copies and parses the song; null when `hd_probe` rejects it.
+ HdPlayer* hd_create(const uint8_t* data, size_t size);
+ void hd_destroy(HdPlayer* player);
++
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0029): `data` replaces the bytes of the module that is playing
++// and is heard from the next byte of a pattern or position list read on; the position and the voices stay. False, with
++// nothing changed, when it does not fit: another size, a command that comes, goes or moves, any other byte, a song
++// this port does not play.
++bool hd_replace_module(HdPlayer* player, const uint8_t* data, size_t size);
+ 
+ uint32_t hd_subsong_count(const HdPlayer* player);
+ 
+diff --color -ruN a/include/nuade/players/mikedavies.h b/include/nuade/players/mikedavies.h
+--- a/include/nuade/players/mikedavies.h	2026-12-24 18:40:08
++++ b/include/nuade/players/mikedavies.h	2026-12-24 18:40:09
+@@ -115,6 +115,12 @@
+ MdPlayer* md_create(const uint8_t* data, size_t size);
+ void md_destroy(MdPlayer* player);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0029): `data` replaces the bytes of the module that is playing
++// and is heard from the next track entry read on; the position and the voices stay. False, with nothing changed, when
++// it does not fit: another size, a command that comes, goes or moves, any byte that is no note, duration, instrument
++// or loop count, a song this port does not play.
++bool md_replace_module(MdPlayer* player, const uint8_t* data, size_t size);
++
+ uint32_t md_subsong_count(const MdPlayer* player);
+ 
+ // (Re)start a subsong (0-based): the eagleplayer's InitSound.
+diff --color -ruN a/include/nuade/players/musicalenlightenment.h b/include/nuade/players/musicalenlightenment.h
+--- a/include/nuade/players/musicalenlightenment.h	2026-12-24 18:40:08
++++ b/include/nuade/players/musicalenlightenment.h	2026-12-24 18:40:09
+@@ -179,6 +179,12 @@
+ TmePlayer* tme_create(const uint8_t* data, size_t size);
+ void tme_destroy(TmePlayer* player);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0029): `data` replaces the bytes of the module that is playing
++// and is heard from the next step read on; the position and the voices stay. False, with nothing changed, when it does
++// not fit: another size, other songs, instrument records or counts, a command list that moves, a song this port does
++// not play.
++bool tme_replace_module(TmePlayer* player, const uint8_t* data, size_t size);
++
+ int tme_subsong_count(const TmePlayer* player);
+ 
+ // (Re)start a subsong from its first position (InitSound). tme_tick drives `voices` (Paula channel n = voice n).
+diff --color -ruN a/include/nuade/players/paulsummers.h b/include/nuade/players/paulsummers.h
+--- a/include/nuade/players/paulsummers.h	2026-12-24 18:40:08
++++ b/include/nuade/players/paulsummers.h	2026-12-24 18:40:09
+@@ -98,6 +98,12 @@
+ PsPlayer* ps_create(const uint8_t* data, size_t size);
+ void ps_destroy(PsPlayer* player);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0029): `data` replaces the bytes of the module that is playing
++// and is heard from the next command read on; the position and the voices stay. False, with nothing changed, when it
++// does not fit: another size, a command that comes, goes or moves, any byte that is no note, length, volume or slide
++// value.
++bool ps_replace_module(PsPlayer* player, const uint8_t* data, size_t size);
++
+ uint32_t ps_subsong_count(const PsPlayer* player);
+ 
+ // (Re)start a subsong (0-based; the engine numbers them from 1); the player drives `voices` (Paula channel n = voice
+diff --color -ruN a/include/nuade/players/professionalsoundartists.h b/include/nuade/players/professionalsoundartists.h
+--- a/include/nuade/players/professionalsoundartists.h	2026-12-24 18:40:08
++++ b/include/nuade/players/professionalsoundartists.h	2026-12-24 18:40:09
+@@ -141,6 +141,11 @@
+ PsaPlayer* psa_create(const uint8_t* data, size_t size);
+ void psa_destroy(PsaPlayer* player);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0029): `data` replaces the bytes of the module that is playing
++// and is heard from the next row read on; the position and the voices stay. False, with nothing changed, when it does
++// not fit: another size, other subsongs or instrument names, a table that moves, a song this port does not play.
++bool psa_replace_module(PsaPlayer* player, const uint8_t* data, size_t size);
++
+ uint32_t psa_subsong_count(const PsaPlayer* player);
+ 
+ // The module's title (up to 32 characters, trailing spaces removed).
+diff --color -ruN a/include/nuade/players/stevebarrett.h b/include/nuade/players/stevebarrett.h
+--- a/include/nuade/players/stevebarrett.h	2026-12-24 18:40:08
++++ b/include/nuade/players/stevebarrett.h	2026-12-24 18:40:09
+@@ -172,6 +172,12 @@
+ SbrCreateResult sbr_create(const uint8_t* data, size_t size);
+ void sbr_destroy(SbrPlayer* player);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0029): `data` replaces the bytes of the module that is playing
++// and is heard from the next event or list entry read on; the position and the voices stay. False, with nothing
++// changed, when it does not fit: another size, an event that moves or becomes a pattern end, any byte outside the
++// lists and patterns, a song this port does not play.
++bool sbr_replace_module(SbrPlayer* player, const uint8_t* data, size_t size);
++
+ // The number of songs the eagleplayer's SubSongRange reports (at least 1).
+ uint32_t sbr_song_count(const SbrPlayer* player);
+ 
+diff --color -ruN a/include/nuade/players/wallybeben.h b/include/nuade/players/wallybeben.h
+--- a/include/nuade/players/wallybeben.h	2026-12-24 18:40:08
++++ b/include/nuade/players/wallybeben.h	2026-12-24 18:40:09
+@@ -299,6 +299,12 @@
+ WbPlayer* wb_create(const uint8_t* data, size_t size);
+ void wb_destroy(WbPlayer* player);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0029): `data` replaces the bytes of the module that is playing
++// and is heard from the next event or list entry read on; the position and the voices stay. False, with nothing
++// changed, when it does not fit: another size, an event that moves or becomes a pattern end, any byte outside the
++// lists and patterns, a song this port does not play.
++bool wb_replace_module(WbPlayer* player, const uint8_t* data, size_t size);
++
+ uint32_t wb_subsong_count(const WbPlayer* player);
+ 
+ // The replayer build's name.
+diff --color -ruN a/players/beathoven/beathoven.c b/players/beathoven/beathoven.c
+--- a/players/beathoven/beathoven.c	2026-12-24 18:40:07
++++ b/players/beathoven/beathoven.c	2026-12-24 18:40:09
+@@ -4,6 +4,7 @@
+ // routines are in beathoven_voice.c and beathoven_legacy.c.
+ 
+ #include "beathoven_internal.h"
++#include "nuade_utils.h"
+ #include <stdlib.h>
+ #include <string.h>
+ 
+@@ -266,6 +267,95 @@
+     }
+ }
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0029)
++
++// A command stream: words. The high byte of a note is not used, a command must stay one. BEATHOVEN100 has its arpeggio
++// and its rest at the numbers of the later replayers' slide and legato commands.
++static void mark_stream(const BthPlayer* p, uint16_t* marks, uint32_t at) {
++    const BthModule* m = &p->image->module;
++    const BthEngine engine = p->replayer.engine;
++    while (nuade_edit_step(marks, m->size, at)) {
++        const BthCommandWords words = bthm_command_words(m, at);
++        const uint16_t word = words.word;
++        const bool arpeggio = engine == BthEngine_Legacy ? word == BTH_COMMAND_SLIDE
++                                                         : engine == BthEngine_Extended && word == BTH_COMMAND_ARPEGGIO;
++        const bool command = arpeggio || word == BTH_COMMAND_END || word == BTH_COMMAND_INSTRUMENT
++                             || word == BTH_COMMAND_SLIDE || word == BTH_COMMAND_LEGATO
++                             || (word == BTH_COMMAND_HOLD && engine == BthEngine_Extended)
++                             || (word == BTH_COMMAND_NOTE_BIAS && p->replayer.bias_command);
++        nuade_mark_edit(marks, m->size, at, 0xFF);
++        nuade_mark_edit(marks, m->size, at + 1, command ? 0xFF : 0);
++        if (word == BTH_COMMAND_END) {
++            return;
++        }
++        if (word == BTH_COMMAND_INSTRUMENT) {
++            nuade_mark_edits(marks, m->size, at + 2, BTH_COMMAND_INSTRUMENT_BYTES - 2, 0xFF);
++            at += BTH_COMMAND_INSTRUMENT_BYTES;
++            continue;
++        }
++        nuade_mark_edits(marks, m->size, at + 2, 2, 0);
++        at += BTH_COMMAND_SHORT_BYTES;
++        if (arpeggio) { // the count of the note numbers behind it stays
++            nuade_mark_edits(marks, m->size, at, 2, 0xFF);
++            at += 2;
++            if (words.count > (INT16_MAX - BTH_COMMAND_ARPEGGIO_HEADER_BYTES) / 2) {
++                return; // the replayer's 16 bit size does not reach behind the notes
++            }
++            for (uint32_t i = 0; i < words.count; i++, at += 2) {
++                nuade_mark_edit(marks, m->size, at, 0xFF);
++                nuade_mark_edit(marks, m->size, at + 1, 0);
++            }
++        }
++    }
++}
++
++static void mark_songs(const BthPlayer* p, uint16_t* marks) {
++    const BthModule* m = &p->image->module;
++    for (uint32_t i = 0; i < p->song_count * BTH_VOICES; i++) {
++        const BthTrackStart* start = &p->songs[i / BTH_VOICES].voices[i % BTH_VOICES];
++        const uint32_t lists[] = { start->track, start->loop };
++        for (size_t l = 0; l < nuade_sizeof_array(lists); l++) {
++            for (uint32_t at = lists[l]; at < m->size; at += TRACK_ENTRY_BYTES) {
++                const uint32_t stream = bthm_track_entry(m, at).stream;
++                if (stream == 0) {
++                    break;
++                }
++                mark_stream(p, marks, stream);
++            }
++        }
++    }
++}
++
++// The code the replayer and the songs were found in, the track lists and the instruments are not marked, so they stay.
++bool bth_replace_module(BthPlayer* player, const uint8_t* data, size_t size) {
++    BthPlayer* next = size == player->file_size ? bth_create(data, size) : nullptr;
++    if (next == nullptr) {
++        return false;
++    }
++    const BthImage* was = player->image;
++    const BthImage* is = next->image;
++    const uint32_t length = was->module.size;
++    uint16_t* marks = calloc(length, 2 * sizeof(*marks));
++    bool fits = marks != nullptr && is->module.size == length && is->version == was->version
++                && is->load_address == was->load_address && is->reloc_count == was->reloc_count
++                && memcmp(is->relocs, was->relocs, was->reloc_count * sizeof(*was->relocs)) == 0
++                && next->song_count == player->song_count;
++    if (fits) {
++        mark_songs(player, marks);
++        mark_songs(next, marks + length);
++        fits = nuade_edit_same_steps(marks, was->module.data, is->module.data, length);
++    }
++    for (uint32_t i = 0; fits && i < length; i++) {
++        if (was->module.data[i] != is->module.data[i]) { // the replayer's variables in `work` stay
++            was->module.data[i] = is->module.data[i];
++            player->work.data[i] = is->module.data[i];
++        }
++    }
++    free(marks);
++    bth_destroy(next);
++    return fits;
++}
++
+ bool bth_probe(const uint8_t* data, size_t size) {
+     BthPlayer* p = bth_create(data, size);
+     const bool opens = p != nullptr;
+@@ -284,6 +374,7 @@
+         return nullptr;
+     }
+     p->image = image;
++    p->file_size = size;
+     p->header = bthi_header(image);
+     BthHeader* header = &p->header;
+     const uint32_t capacity = header->subsong_count < BTH_MAX_SUBSONGS ? header->subsong_count : BTH_MAX_SUBSONGS;
+diff --color -ruN a/players/howiedavies/howiedavies.c b/players/howiedavies/howiedavies.c
+--- a/players/howiedavies/howiedavies.c	2026-12-24 18:40:07
++++ b/players/howiedavies/howiedavies.c	2026-12-24 18:40:09
+@@ -13,6 +13,7 @@
+ #include "hd_internal.h"
+ #include "nuade_base.h"
+ #include "nuade_paula_channel.h"
++#include "nuade_utils.h"
+ #include <stdlib.h>
+ #include <string.h>
+ 
+@@ -422,6 +423,7 @@
+     }
+     memcpy(bytes, data, size);
+     player->bytes = bytes;
++    player->file_size = size;
+     if (!hd_module_parse(&player->module, bytes, size) || !dry_run(player)) {
+         hd_destroy(player);
+         return nullptr;
+@@ -435,6 +437,72 @@
+         free(player->bytes);
+         free(player);
+     }
++}
++
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0029)
++
++// A pattern or a position list: a number with its rest or repeat count, or a command, four of which have an operand.
++// The others end the stream, or leave it where it is.
++static void mark_stream(const HdModule* module, uint16_t* marks, uint32_t commands, uint32_t at) {
++    uint8_t value = 0;
++    while (nuade_edit_step(marks, module->size, at) && hd_byte(module, at, &value)) {
++        nuade_mark_edit(marks, module->size, at, value < HD_NOTE_LIMIT ? HD_NOTE_LIMIT : 0xFF);
++        HdHandler handler;
++        if (value >= HD_NOTE_LIMIT
++            && (!hd_handler(module, module->init + commands, value, &handler)
++                || (handler != HdHandler_Instrument && handler != HdHandler_Speed && handler != HdHandler_Delay
++                    && handler != HdHandler_MaxVolume))) {
++            return;
++        }
++        nuade_mark_edit(marks, module->size, at + 1, 0);
++        at += 2;
++    }
++}
++
++static void mark_songs(const HdModule* module, uint16_t* marks) {
++    uint32_t at = 0;
++    for (uint32_t i = 0; i < module->pattern_count; i++) {
++        if (hd_pattern(module, i, &at)) {
++            mark_stream(module, marks, module->driver->command_table, at);
++        }
++    }
++    for (uint32_t i = 0; i < module->subsong_count * HD_VOICES; i++) {
++        if (hd_voice_list(module, i / HD_VOICES, i % HD_VOICES, &at)) {
++            mark_stream(module, marks, module->driver->list_command_table, at);
++        }
++    }
++}
++
++static bool same_tables(const HdModule* a, const HdModule* b) {
++    return a->size == b->size && a->driver == b->driver && a->init == b->init && a->sample_table == b->sample_table
++           && a->sample_count == b->sample_count && a->pattern_table == b->pattern_table
++           && a->pattern_count == b->pattern_count && a->envelope_table == b->envelope_table
++           && a->envelope_count == b->envelope_count && a->subsong_table == b->subsong_table
++           && a->subsong_count == b->subsong_count && a->default_stream == b->default_stream
++           && a->default_envelope == b->default_envelope && memcmp(a->texts, b->texts, sizeof(a->texts)) == 0
++           && a->relocation_count == b->relocation_count
++           && memcmp(a->relocations, b->relocations, a->relocation_count * sizeof(*a->relocations)) == 0;
++}
++
++bool hd_replace_module(HdPlayer* player, const uint8_t* data, size_t size) {
++    HdPlayer* next = size == player->file_size ? hd_create(data, size) : nullptr;
++    if (next == nullptr) {
++        return false;
++    }
++    const HdModule* module = &player->module;
++    uint16_t* marks = calloc(module->size, 2 * sizeof(*marks));
++    bool fits = marks != nullptr && same_tables(module, &next->module);
++    if (fits) {
++        mark_songs(module, marks);
++        mark_songs(&next->module, marks + module->size);
++        fits = nuade_edit_same_steps(marks, module->bytes, next->module.bytes, module->size);
++    }
++    free(marks);
++    hd_destroy(next);
++    if (fits) {
++        memcpy(player->bytes, data, size);
++    }
++    return fits;
+ }
+ 
+ bool hd_probe(const uint8_t* data, size_t size) {
+diff --color -ruN a/players/mikedavies/mikedavies.c b/players/mikedavies/mikedavies.c
+--- a/players/mikedavies/mikedavies.c	2026-12-24 18:40:07
++++ b/players/mikedavies/mikedavies.c	2026-12-24 18:40:09
+@@ -9,6 +9,8 @@
+ #include "md_internal.h"
+ #include "nuade_base.h"
+ #include "nuade_paula_channel.h"
++#include "nuade_utils.h"
++#include <string.h>
+ #include <stdlib.h>
+ 
+ #define MD_DRY_RUN_SUBSONG_TICKS 100000u // the most one subsong is played in the dry run
+@@ -462,6 +464,101 @@
+         free(player->chip);
+         free(player);
+     }
++}
++
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0029)
++
++#define CALL_BYTES 10u // the command, repeats, transposition and track
++
++// Marks what a track holds up to its end; the tracks it calls are left to do. A code of a word track is its low byte.
++static void mark_track(const MdModule* module, uint16_t* marks, uint32_t address) {
++    const uint16_t unit = md_unit(module);
++    const size_t size = module->size;
++    uint32_t at = 0;
++    uint16_t code = 0;
++    while (md_offset(module, address, &at) && nuade_edit_step(marks, size, at) && md_read_code(module, address, &code)) {
++        const MdCommand command = md_command(module, code);
++        nuade_mark_edits(marks, size, at, unit - 1u, 0xFF);
++        nuade_mark_edit(marks, size, at + unit - 1u,
++                        command == MdCommand_Note         ? MD_FIRST_COMMAND
++                        : command == MdCommand_Instrument ? 0
++                                                          : 0xFF);
++        switch (command) {
++            case MdCommand_Note:
++            case MdCommand_LoopStart: // the duration or the count
++                nuade_mark_edits(marks, size, at + unit, unit, 0);
++                address += 2u * unit;
++                break;
++            case MdCommand_Call: {
++                MdCall call;
++                uint32_t track = 0;
++                if (!md_read_call(module, address, &call)) {
++                    return;
++                }
++                nuade_mark_edits(marks, size, at, CALL_BYTES, 0xFF);
++                if (md_offset(module, call.track, &track)) {
++                    marks[track] |= NUADE_EDIT_TODO;
++                }
++                address += 5u * unit;
++                break;
++            }
++            case MdCommand_LoopNext:
++            case MdCommand_Instrument:
++                address += unit;
++                break;
++            case MdCommand_End:
++            case MdCommand_Restart:
++            case MdCommand_Stop:
++                return;
++        }
++    }
++}
++
++static void mark_songs(const MdModule* module, uint16_t* marks) {
++    for (uint32_t i = 0; i < module->subsong_count; i++) {
++        MdSubsong song;
++        for (uint32_t v = 0; v < MD_VOICES && md_read_subsong(module, i, &song); v++) {
++            mark_track(module, marks, song.track[v]);
++        }
++    }
++    for (bool more = true; more;) {
++        more = false;
++        for (uint32_t at = 0; at < module->size; at++) {
++            if ((marks[at] & (NUADE_EDIT_TODO | NUADE_EDIT_STEP)) == NUADE_EDIT_TODO) {
++                mark_track(module, marks, MD_LOAD_ADDRESS + at);
++                more = true;
++            }
++        }
++    }
++}
++
++static bool same_tables(const MdModule* a, const MdModule* b) {
++    return a->size == b->size && a->layout == b->layout && a->subsong_count == b->subsong_count
++           && a->subsongs == b->subsongs && a->instruments == b->instruments
++           && a->instruments_limit == b->instruments_limit && a->periods == b->periods
++           && a->operands.count == b->operands.count
++           && memcmp(a->operands.at, b->operands.at, a->operands.count * sizeof(*a->operands.at)) == 0;
++}
++
++bool md_replace_module(MdPlayer* player, const uint8_t* data, size_t size) {
++    const MdModule* module = &player->module;
++    MdPlayer* next = size == module->size ? md_create(data, size) : nullptr;
++    if (next == nullptr) {
++        return false;
++    }
++    uint16_t* marks = calloc(size, 2 * sizeof(*marks));
++    bool fits = marks != nullptr && same_tables(module, &next->module);
++    if (fits) {
++        mark_songs(module, marks);
++        mark_songs(&next->module, marks + size);
++        fits = nuade_edit_same_steps(marks, player->chip, next->chip, size);
++    }
++    if (fits) {
++        memcpy(player->chip, next->chip, size);
++    }
++    free(marks);
++    md_destroy(next);
++    return fits;
+ }
+ 
+ uint32_t md_subsong_count(const MdPlayer* player) {
+diff --color -ruN a/players/musicalenlightenment/musicalenlightenment.c b/players/musicalenlightenment/musicalenlightenment.c
+--- a/players/musicalenlightenment/musicalenlightenment.c	2026-12-24 18:40:07
++++ b/players/musicalenlightenment/musicalenlightenment.c	2026-12-24 18:40:09
+@@ -723,6 +723,24 @@
+     free(p);
+ }
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0029): steps, positions and commands are read from the module.
++// The header, the songs and the instrument records stay, and so does the start of every command list.
++bool tme_replace_module(TmePlayer* player, const uint8_t* data, size_t size) {
++    TmeModule* module = &player->module;
++    TmePlayer* next = size == module->size ? tme_create(data, size) : nullptr;
++    if (next == nullptr) {
++        return false;
++    }
++    const bool fits = nuade_same_bytes(module->image, data, size, 0, ARPEGGIOS_OFFSET)
++                      && nuade_same_bytes(module->image, data, size, POSITION_COUNT_OFFSET, STEP_COUNT_OFFSET + 2)
++                      && memcmp(next->module.list_offset, module->list_offset, sizeof(module->list_offset)) == 0;
++    tme_destroy(next);
++    if (fits) {
++        memcpy(module->image, data, size);
++    }
++    return fits;
++}
++
+ int tme_subsong_count(const TmePlayer* p) {
+     return p->module.song_count;
+ }
+diff --color -ruN a/players/paulsummers/paulsummers.c b/players/paulsummers/paulsummers.c
+--- a/players/paulsummers/paulsummers.c	2026-12-24 18:40:07
++++ b/players/paulsummers/paulsummers.c	2026-12-24 18:40:09
+@@ -12,6 +12,8 @@
+ #include "nuade_base.h"
+ #include "nuade_paula_channel.h"
+ #include "ps_internal.h"
++#include "nuade_utils.h"
++#include <string.h>
+ #include <stdlib.h>
+ 
+ #define PS_STEP_GUARD \
+@@ -543,6 +545,85 @@
+     }
+     ps_module_free(&player->module);
+     free(player);
++}
++
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0029)
++
++// The operand bytes of the commands by their number (PsCommand)
++static const uint8_t k_operand_bytes[16] = { 1, 4, 4, 0, 2, 0, 4, 1, 2, 1, 0, 0, 0, 0, 1, 0 };
++// Commands whose operands are values: rest, the length's high byte, the slide's three, the volume. The others lead to
++// another place of the module or count what a voice has on its stack.
++#define VALUE_COMMANDS 0x4381u
++// Commands a stream does not go on behind: jump, return, the unused ones, end
++#define LAST_COMMANDS 0xBC0Au
++
++static void mark_stream(const PsModule* module, uint16_t* marks, uint32_t at) {
++    uint8_t code = 0;
++    while (nuade_edit_step(marks, module->size, at) && ps_u8(module, at, &code)) {
++        const uint32_t operand = at + 1;
++        if (code < 0x80) { // a note and its length
++            nuade_mark_edit(marks, module->size, at, 0x80);
++            nuade_mark_edit(marks, module->size, operand, 0);
++            at += 2;
++            continue;
++        }
++        const unsigned command = code & 0xFu;
++        const bool value = ((VALUE_COMMANDS >> command) & 1u) != 0;
++        nuade_mark_edit(marks, module->size, at, 0xFF);
++        nuade_mark_edits(marks, module->size, operand, k_operand_bytes[command], value ? 0 : 0xFF);
++        uint32_t offset = 0;
++        if ((command == PsCommand_Jump || command == PsCommand_Call) && ps_u32(module, operand, &offset)
++            && operand + offset < module->size) {
++            marks[operand + offset] |= NUADE_EDIT_TODO;
++        }
++        if (((LAST_COMMANDS >> command) & 1u) != 0) {
++            return;
++        }
++        at = operand + k_operand_bytes[command];
++    }
++}
++
++static void mark_songs(const PsModule* module, uint16_t* marks) {
++    for (uint32_t i = 0; i < module->subsong_count * PS_VOICES; i++) {
++        uint32_t stream = 0;
++        if (ps_voice_stream(module, i / PS_VOICES + 1, i % PS_VOICES, &stream) && stream < module->size) {
++            marks[stream] |= NUADE_EDIT_TODO;
++        }
++    }
++    for (bool more = true; more;) {
++        more = false;
++        for (uint32_t at = 0; at < module->size; at++) {
++            if ((marks[at] & (NUADE_EDIT_TODO | NUADE_EDIT_STEP)) == NUADE_EDIT_TODO) {
++                mark_stream(module, marks, at);
++                more = true;
++            }
++        }
++    }
++}
++
++bool ps_replace_module(PsPlayer* player, const uint8_t* data, size_t size) {
++    PsModule* module = &player->module;
++    PsPlayer* next = size == module->size ? ps_create(data, size) : nullptr;
++    if (next == nullptr) {
++        return false;
++    }
++    uint16_t* marks = calloc(size, 2 * sizeof(*marks));
++    bool fits = marks != nullptr && next->module.song_table == module->song_table
++                && next->module.period_table == module->period_table
++                && next->module.subsong_count == module->subsong_count
++                && next->range_table_count == player->range_table_count
++                && memcmp(next->range_tables, player->range_tables, sizeof(player->range_tables)) == 0;
++    if (fits) {
++        mark_songs(module, marks);
++        mark_songs(&next->module, marks + size);
++        fits = nuade_edit_same_steps(marks, module->mem, next->module.mem, size);
++    }
++    if (fits) {
++        memcpy(module->mem, next->module.mem, size);
++    }
++    free(marks);
++    ps_destroy(next);
++    return fits;
+ }
+ 
+ uint32_t ps_subsong_count(const PsPlayer* player) {
+diff --color -ruN a/players/professionalsoundartists/professionalsoundartists.c b/players/professionalsoundartists/professionalsoundartists.c
+--- a/players/professionalsoundartists/professionalsoundartists.c	2026-12-24 18:40:07
++++ b/players/professionalsoundartists/professionalsoundartists.c	2026-12-24 18:40:09
+@@ -863,6 +863,27 @@
+     }
+ }
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0029): the rows and the pattern numbers are read from the module
++// at every row. Everything up to the instruments (title, subsong table) and the tables' places must stay.
++bool psa_replace_module(PsaPlayer* player, const uint8_t* data, size_t size) {
++    PsaPlayer* next = size == player->size ? psa_create(data, size) : nullptr;
++    if (next == nullptr) {
++        return false;
++    }
++    const bool fits = next->layout.instruments == player->layout.instruments
++                      && next->layout.orders == player->layout.orders && next->layout.patterns == player->layout.patterns
++                      && next->layout.subsong_count == player->layout.subsong_count
++                      && next->instrument_count == player->instrument_count
++                      && nuade_same_bytes(module_bytes(player), data, size, 0, player->layout.instruments)
++                      && memcmp(next->instrument_names, player->instrument_names,
++                                player->instrument_count * sizeof(*player->instrument_names)) == 0;
++    psa_destroy(next);
++    if (fits) {
++        memcpy(player->chip + PSA_MODULE_BASE, data, size);
++    }
++    return fits;
++}
++
+ bool psa_probe(const uint8_t* data, size_t size) {
+     PsaPlayer* player = psa_create(data, size);
+     const bool playable = player != nullptr;
+diff --color -ruN a/players/stevebarrett/stevebarrett.c b/players/stevebarrett/stevebarrett.c
+--- a/players/stevebarrett/stevebarrett.c	2026-12-24 18:40:07
++++ b/players/stevebarrett/stevebarrett.c	2026-12-24 18:40:09
+@@ -5,6 +5,7 @@
+ #include "sbr_internal.h"
+ 
+ #include "nuade_paula_channel.h"
++#include "nuade_utils.h"
+ #include <stdlib.h>
+ #include <string.h>
+ 
+@@ -592,6 +593,83 @@
+         sbr_module_close(&player->module);
+         free(player);
+     }
++}
++
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0029)
++
++#define LIST_END 0xFF
++#define LIST_TRANSPOSE 0x80 // an entry from here on is a transposition, below it a pattern number
++
++static void mark_lists(const SbrModule* m, uint16_t* marks, bool* patterns) {
++    for (uint32_t i = 0; i < m->song_count * SBR_VOICES; i++) {
++        const int64_t list = sbr_offset(sbr_module_list(m, i / SBR_VOICES, i % SBR_VOICES));
++        for (int64_t at = list; at >= 0 && (uint64_t)at < m->size; at++) {
++            const uint8_t entry = m->bytes[at];
++            nuade_mark_edit(marks, m->size, (size_t)at, entry == LIST_END ? 0xFF : LIST_TRANSPOSE);
++            if (entry == LIST_END) {
++                break;
++            }
++            if (entry < LIST_TRANSPOSE) {
++                patterns[entry] = true;
++            }
++        }
++    }
++}
++
++static void mark_patterns(const SbrModule* m, uint16_t* marks, const bool* patterns) {
++    for (unsigned n = 0; n < LIST_TRANSPOSE; n++) {
++        int64_t at = patterns[n] ? sbr_offset(sbr_module_pattern(m, (uint8_t)n)) : -1;
++        while (at >= 0 && nuade_edit_step(marks, m->size, (size_t)at)) {
++            const SbrEvent e = sbr_decode_event(m, at);
++            if (e.kind != SbrEvent_Note) { // the end stands behind the tempo, wave and envelope bytes
++                const size_t before = (size_t)e.has_tempo + e.has_wave + e.has_env;
++                nuade_mark_edits(marks, m->size, (size_t)at, before, 0);
++                nuade_mark_edit(marks, m->size, (size_t)at + before, 0xFF);
++                break;
++            }
++            nuade_mark_edits(marks, m->size, (size_t)at, e.consumed, 0);
++            at += e.consumed;
++        }
++    }
++}
++
++static bool same_instruments(const SbrModule* a, const SbrModule* b) {
++    if (a->instrument_count != b->instrument_count) {
++        return false;
++    }
++    for (uint32_t i = 0; i < a->instrument_count; i++) {
++        const SbrInstrument* x = &a->instruments[i];
++        const SbrInstrument* y = &b->instruments[i];
++        if (x->length_words != y->length_words || x->offset != y->offset || x->form_offset != y->form_offset) {
++            return false;
++        }
++    }
++    return true;
++}
++
++bool sbr_replace_module(SbrPlayer* player, const uint8_t* data, size_t size) {
++    SbrModule* m = &player->module;
++    SbrModule next;
++    if (size != m->size || sbr_module_open(&next, data, size) != SbrStatus_Ok) {
++        return false;
++    }
++    uint16_t* marks = calloc(size, 2 * sizeof(*marks));
++    bool fits = marks != nullptr && next.size == size && next.build == m->build && next.song_count == m->song_count
++                && next.tick_length == m->tick_length && same_instruments(&next, m);
++    if (fits) {
++        bool patterns[LIST_TRANSPOSE] = { false }; // of both, so that a list may name another pattern
++        mark_lists(m, marks, patterns);
++        mark_lists(&next, marks + size, patterns);
++        mark_patterns(m, marks, patterns);
++        mark_patterns(&next, marks + size, patterns);
++        fits = nuade_edit_same_steps(marks, m->image, next.image, size);
++    }
++    if (fits) {
++        memcpy(m->image, next.image, size);
++    }
++    free(marks);
++    sbr_module_close(&next);
++    return fits;
+ }
+ 
+ uint32_t sbr_song_count(const SbrPlayer* player) {
+diff --color -ruN a/players/wallybeben/wallybeben.c b/players/wallybeben/wallybeben.c
+--- a/players/wallybeben/wallybeben.c	2026-12-24 18:40:07
++++ b/players/wallybeben/wallybeben.c	2026-12-24 18:40:09
+@@ -7,6 +7,8 @@
+ #include "wb_replay.h"
+ 
+ #include "nuade_base.h"
++#include "nuade_utils.h"
++#include "wb_internal.h"
+ #include <stdlib.h>
+ #include <string.h>
+ 
+@@ -56,6 +58,42 @@
+         wb_module_free(&player->module);
+         free(player);
+     }
++}
++
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0029): the events and lists are read from the image, the tables'
++// pointers from copies made at load, which must stay.
++
++static bool same_tables(const WbModule* a, const WbModule* b) {
++    return a->version == b->version && a->size == b->size && a->origin == b->origin && a->song_limit == b->song_limit
++           && a->subsong_count == b->subsong_count && a->code_end == b->code_end && a->period_count == b->period_count
++           && a->pattern_count == b->pattern_count && a->sample_count == b->sample_count
++           && a->instrument_count == b->instrument_count && a->silence_ptr == b->silence_ptr
++           && a->voice_bytes == b->voice_bytes && a->var_lo == b->var_lo && a->var_hi == b->var_hi
++           && memcmp(a->has, b->has, sizeof(a->has)) == 0 && memcmp(a->addr, b->addr, sizeof(a->addr)) == 0
++           && memcmp(a->song_seq, b->song_seq, (a->song_limit - 1) * WB_VOICES * sizeof(*a->song_seq)) == 0
++           && memcmp(a->pattern_ptr, b->pattern_ptr, a->pattern_count * sizeof(*a->pattern_ptr)) == 0
++           && memcmp(a->sample_ptr, b->sample_ptr, a->sample_count * sizeof(*a->sample_ptr)) == 0;
++}
++
++bool wb_replace_module(WbPlayer* player, const uint8_t* data, size_t size) {
++    WbModule* module = &player->module;
++    WbModule next;
++    if (size != module->size || !open_module(&next, data, size)) {
++        return false;
++    }
++    uint16_t* marks = calloc(size, 2 * sizeof(*marks));
++    bool fits = marks != nullptr && same_tables(module, &next);
++    if (fits) {
++        wb_replay_mark_edits(module, marks);
++        wb_replay_mark_edits(&next, marks + size);
++        fits = nuade_edit_same_steps(marks, module->image, next.image, size);
++    }
++    if (fits) {
++        memcpy(module->image, next.image, size);
++    }
++    free(marks);
++    wb_module_free(&next);
++    return fits;
+ }
+ 
+ uint32_t wb_subsong_count(const WbPlayer* player) {
+diff --color -ruN a/players/wallybeben/wb_internal.h b/players/wallybeben/wb_internal.h
+--- a/players/wallybeben/wb_internal.h	2026-12-24 18:40:07
++++ b/players/wallybeben/wb_internal.h	2026-12-24 18:40:09
+@@ -87,3 +87,7 @@
+ bool wb_module_pattern(const WbModule* module, uint32_t number, uint32_t* stream);
+ // A byte of the module that the replayer reads as data (a pattern or sequence list); false outside the data.
+ bool wb_module_data_u8(const WbModule* module, uint32_t at, uint8_t* out);
++
++// The bytes of the lists and patterns an edit may change (DEViLBOX, nuade-wasm/patches/0029), one mark per byte of the
++// module, see nuade_mark_edit.
++void wb_replay_mark_edits(const WbModule* m, uint16_t* marks);
+diff --color -ruN a/players/wallybeben/wb_replay.c b/players/wallybeben/wb_replay.c
+--- a/players/wallybeben/wb_replay.c	2026-12-24 18:40:07
++++ b/players/wallybeben/wb_replay.c	2026-12-24 18:40:09
+@@ -1441,3 +1441,77 @@
+     free(c.samples);
+     return ok;
+ }
++
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0029)
++
++#define LIST_BYTES 256u     // a voice's place in its list is a byte
++#define EDIT_PATTERN 0x800u // a list entry that names a pattern
++
++// One byte of an event, which an edit may change; 0 where the module has none.
++static uint8_t mark_byte(const WbModule* m, uint16_t* marks, uint32_t* at) {
++    uint8_t b = 0;
++    if (wb_module_data_u8(m, *at, &b)) {
++        nuade_mark_edit(marks, m->size, *at, 0);
++    }
++    (*at)++;
++    return b;
++}
++
++// The events of a pattern as read_event takes them
++static void mark_pattern(const WbModule* m, uint16_t* marks, uint32_t at) {
++    const WbQuirks* q = &m->version->quirks;
++    while (nuade_edit_step(marks, m->size, at)) {
++        uint8_t b = mark_byte(m, marks, &at);
++        bool ended = b == EVENT_END;
++        if (b == EVENT_STOP || (q->song_command && b == EVENT_SONG)) {
++            nuade_mark_edits(marks, m->size, at - 1, b == EVENT_SONG ? 2 : 1, 0xFF);
++            return;
++        }
++        if (!ended && b > EVENT_TEMPO) {
++            b = mark_byte(m, marks, &at);
++        }
++        if (!ended && (q->wave_byte_command ? b == EVENT_WAVE_BYTE : b > EVENT_WAVE)) {
++            if (q->wave_byte_command) {
++                mark_byte(m, marks, &at);
++            }
++            b = mark_byte(m, marks, &at);
++            ended = b == EVENT_END;
++        }
++        if (!ended && b > EVENT_ENV) {
++            b = mark_byte(m, marks, &at);
++            ended = b == EVENT_END;
++        }
++        if (ended) {
++            nuade_mark_edit(marks, m->size, at - 1, 0xFF);
++            return;
++        }
++        if (b > EVENT_DURATION) {
++            b = mark_byte(m, marks, &at);
++        }
++        if (b >= EVENT_VIBRATO_DELAY && b <= EVENT_SLIDE_DOWN) {
++            const uint32_t operands = b >= EVENT_SLIDE_UP ? 0 : b == EVENT_SLIDE_TO ? 2 : 1;
++            for (uint32_t i = 0; i <= operands; i++) { // and the note
++                mark_byte(m, marks, &at);
++            }
++        }
++    }
++}
++
++void wb_replay_mark_edits(const WbModule* m, uint16_t* marks) {
++    for (uint32_t i = 0; i < (m->song_limit - 1) * WB_VOICES; i++) {
++        for (uint32_t at = m->song_seq[i], end = at + LIST_BYTES; at < m->size && at < end;) {
++            const uint32_t entry_at = at;
++            const uint8_t entry = mark_byte(m, marks, &at);
++            if (entry == EVENT_END) {
++                nuade_mark_edit(marks, m->size, entry_at, 0xFF);
++                break;
++            }
++            if (entry <= m->version->quirks.seq_pattern_max) {
++                marks[entry_at] |= EDIT_PATTERN;
++            }
++        }
++    }
++    for (uint32_t i = 0; i < m->pattern_count; i++) {
++        mark_pattern(m, marks, m->pattern_ptr[i]);
++    }
++}
+diff --color -ruN a/src/nuade_utils.h b/src/nuade_utils.h
+--- a/src/nuade_utils.h	2026-12-24 18:40:08
++++ b/src/nuade_utils.h	2026-12-24 18:40:09
+@@ -51,6 +51,37 @@
+     return true;
+ }
+ 
++// Marks of a walk over streams whose commands differ in length (DEViLBOX, nuade-wasm/patches/0029): where a command
++// starts, and where a stream starts that a jump or call leads to.
++#define NUADE_EDIT_STEP 0x200u
++#define NUADE_EDIT_TODO 0x400u
++
++// Marks a command that starts at `at`; false past the end of the module and where a walk has been.
++static inline bool nuade_edit_step(uint16_t* marks, size_t size, size_t at) {
++    if (at >= size || (marks[at] & NUADE_EDIT_STEP) != 0) {
++        return false;
++    }
++    marks[at] |= NUADE_EDIT_STEP;
++    return true;
++}
++
++static inline void nuade_mark_edits(uint16_t* marks, size_t size, size_t at, size_t count, uint8_t fixed_bits) {
++    for (size_t i = 0; i < count; i++) {
++        nuade_mark_edit(marks, size, at + i, fixed_bits);
++    }
++}
++
++// `marks` holds the marks of the playing module, then those of the edited one: every command must start where it did,
++// so that a voice in the middle of a stream reads on at a command.
++static inline bool nuade_edit_same_steps(const uint16_t* marks, const uint8_t* was, const uint8_t* is, size_t size) {
++    for (size_t i = 0; i < size; i++) {
++        if (marks[i] != marks[size + i]) {
++            return false;
++        }
++    }
++    return nuade_edit_fits(marks, was, is, size);
++}
++
+ static inline int nuade_strncasecmp(const char* a, const char* b, size_t n) {
+     for (size_t i = 0; i < n; i++) {
+         const int ca = (a[i] >= 'A' && a[i] <= 'Z') ? a[i] - 'A' + 'a' : (unsigned char)a[i];
