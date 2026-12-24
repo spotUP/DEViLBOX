@@ -1,27 +1,33 @@
 /**
- * MobileTabBar - Bottom navigation for mobile devices
- * 5 tabs: Pattern, Instruments, Mixer, Arrangement, Pads
+ * MobileTabBar - the touch navigation: Tracker, DJ, Pads, Browse and Menu.
+ * A bottom bar on a phone in portrait, a 72 px side rail on a tablet and on a phone in landscape.
  * Tap to switch view. Long-press for contextual quick actions.
  */
 
 import React, { useCallback, useState, useRef } from 'react';
-import { Grid3X3, Music2, Disc3 } from 'lucide-react';
+import { Grid3X3, Disc3, LayoutGrid, FolderOpen, Menu } from 'lucide-react';
 import { useUIStore } from '@stores/useUIStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { haptics } from '@/utils/haptics';
 import { MOBILE_TAB_BAR_VIEWS } from '@/constants/viewOptions';
+import type { MainView } from '@stores/uiViews';
 
-export type MobileTab = 'tracker' | 'instruments' | 'drumpad';
+export type MobileTab = MainView | 'browse' | 'menu';
 
 interface MobileTabBarProps {
-  onShowInstruments?: () => void;
+  /** Opens the song browser. */
+  onBrowse?: () => void;
+  /** Opens the menu (MobileMenu); `menuOpen` marks the entry while it is open. */
+  onShowMenu?: () => void;
+  menuOpen?: boolean;
+  /** `rail`: a column at the left edge, in the layout flow. Default: the fixed bottom bar. */
+  orientation?: 'bar' | 'rail';
 }
 
 interface TabConfig {
   id: MobileTab;
   label: string;
   icon: React.ReactNode;
-  isModal?: boolean;
 }
 
 interface QuickAction {
@@ -33,20 +39,20 @@ interface QuickAction {
 // Icons for tab bar views (keyed by view value)
 const TAB_ICONS: Record<string, React.ReactNode> = {
   tracker: <Grid3X3 size={20} />,
-  drumpad: <Disc3 size={20} />,
+  dj: <Disc3 size={20} />,
+  drumpad: <LayoutGrid size={20} />,
 };
 
-// Build tabs from single source of truth, insert the special "instruments" modal tab after tracker
-const tabs: TabConfig[] = (() => {
-  const viewTabs: TabConfig[] = MOBILE_TAB_BAR_VIEWS.map(v => ({
-    id: v.value as MobileTab,
+// The views come from the single source of truth; Browse and Menu open a dialog and are no view.
+const tabs: TabConfig[] = [
+  ...MOBILE_TAB_BAR_VIEWS.map((v): TabConfig => ({
+    id: v.value as MainView,
     label: v.shortLabel,
     icon: TAB_ICONS[v.value] || <Grid3X3 size={20} />,
-  }));
-  // Insert instruments tab after the first tab (tracker)
-  viewTabs.splice(1, 0, { id: 'instruments', label: 'Instr', icon: <Music2 size={20} />, isModal: true });
-  return viewTabs;
-})();
+  })),
+  { id: 'browse', label: 'Browse', icon: <FolderOpen size={20} /> },
+  { id: 'menu', label: 'Menu', icon: <Menu size={20} /> },
+];
 
 function getQuickActions(tabId: MobileTab): QuickAction[] {
   switch (tabId) {
@@ -62,20 +68,22 @@ function getQuickActions(tabId: MobileTab): QuickAction[] {
 }
 
 export const MobileTabBar: React.FC<MobileTabBarProps> = ({
-  onShowInstruments,
+  onBrowse,
+  onShowMenu,
+  menuOpen = false,
+  orientation = 'bar',
 }) => {
   const activeView = useUIStore((s) => s.activeView);
   const [quickActions, setQuickActions] = useState<{ actions: QuickAction[]; tabId: MobileTab } | null>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rail = orientation === 'rail';
 
   const handleTabChange = useCallback((tab: MobileTab) => {
     haptics.selection();
-    if (tab === 'instruments') {
-      onShowInstruments?.();
-      return;
-    }
-    useUIStore.getState().setActiveView(tab as Exclude<MobileTab, 'instruments'>);
-  }, [onShowInstruments]);
+    if (tab === 'browse') onBrowse?.();
+    else if (tab === 'menu') onShowMenu?.();
+    else useUIStore.getState().setActiveView(tab);
+  }, [onBrowse, onShowMenu]);
 
   const handlePointerDown = useCallback((tab: MobileTab) => {
     longPressTimer.current = setTimeout(() => {
@@ -102,10 +110,16 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
 
   return (
     <>
-      <nav className="fixed bottom-0 left-0 right-0 z-[99990] bg-dark-bgSecondary border-t border-dark-border safe-area-bottom">
-        <div className="flex items-stretch">
+      <nav
+        aria-label="Views"
+        data-orientation={orientation}
+        className={rail
+          ? 'shrink-0 w-[72px] bg-dark-bgSecondary border-r border-dark-border overflow-y-auto safe-area-left'
+          : 'fixed bottom-0 left-0 right-0 z-[99990] bg-dark-bgSecondary border-t border-dark-border safe-area-bottom'}
+      >
+        <div className={rail ? 'flex flex-col items-stretch' : 'flex items-stretch'}>
           {tabs.map((tab) => {
-            const isActive = !tab.isModal && activeView === tab.id;
+            const isActive = tab.id === 'menu' ? menuOpen : activeView === tab.id;
             return (
               <button
                 key={tab.id}
@@ -114,19 +128,21 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
                 onPointerUp={handlePointerUp}
                 onPointerLeave={handlePointerUp}
                 className={`
-                  flex-1 flex flex-col items-center justify-center gap-0.5
+                  flex flex-col items-center justify-center gap-0.5
                   py-1.5 min-h-[var(--mobile-tab-bar-height)] transition-all active:scale-95
+                  ${rail ? 'w-full' : 'flex-1'}
                   ${isActive
                     ? 'text-accent-primary bg-accent-primary/10'
                     : 'text-text-muted active:bg-dark-bgTertiary'
                   }
                 `}
-                aria-current={isActive ? 'page' : undefined}
+                aria-current={isActive && tab.id !== 'menu' ? 'page' : undefined}
+                aria-expanded={tab.id === 'menu' ? menuOpen : undefined}
               >
                 <span className={`transition-transform ${isActive ? 'scale-110' : ''}`}>
                   {tab.icon}
                 </span>
-                <span className="text-[10px] font-medium">{tab.label}</span>
+                <span className="text-[10px] font-normal">{tab.label}</span>
               </button>
             );
           })}
@@ -140,11 +156,11 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
           onClick={() => setQuickActions(null)}
         >
           <div
-            className="absolute bottom-[60px] left-2 right-2 bg-dark-bgTertiary border border-dark-border rounded-xl shadow-2xl overflow-hidden animate-fade-in safe-area-bottom"
+            className={`absolute bottom-[60px] right-2 ${rail ? 'left-20' : 'left-2'} bg-dark-bgTertiary border border-dark-border rounded-xl shadow-2xl overflow-hidden animate-fade-in safe-area-bottom`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-3 py-2 border-b border-dark-border">
-              <span className="text-[10px] font-mono text-text-muted uppercase tracking-wider">
+              <span className="text-[10px] text-text-muted">
                 Quick Actions
               </span>
             </div>

@@ -1231,6 +1231,24 @@ pre.font-mono, code.font-mono, kbd.font-mono, samp.font-mono, textarea.font-mono
     font-weight: 400;
   }
 
+  /* Finger size (Toggle.tsx, coarse pointer): the 28 px track is hit in a 44 px high box. */
+  .toggle-touch {
+    position: relative;
+  }
+  .toggle-touch::after {
+    content: '';
+    position: absolute;
+    inset: -9px -1px;
+  }
+
+  /* The close button of every dialog header, at finger size. */
+  @media (pointer: coarse) {
+    [data-ui="modal-close"] {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+
   .toggle-switch {
     display: flex;
     align-items: center;

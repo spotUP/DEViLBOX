@@ -35,6 +35,12 @@ interface MobileMenuProps {
   onShowDrumpads?: () => void;
   onShowGrooveSettings?: () => void;
   onShowAuth?: () => void;
+  /**
+   * Given by a caller that opens the menu itself (the Menu entry of the touch tab bar). The fixed
+   * hamburger button then shows only while the menu is open, as its close button.
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 // Icons for mobile menu views (keyed by view value)
@@ -107,8 +113,12 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
   onShowDrumpads,
   onShowGrooveSettings,
   onShowAuth,
+  open,
+  onOpenChange,
 }) => {
-  const [isOpen, setIsOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const isOpen = open ?? ownOpen;
+  const setIsOpen = onOpenChange ?? setOwnOpen;
   const caps = useSongCapabilities();
   // Clear and Pattern Order edit the pattern grid; a stream song (raw SID, SC68) has none.
   const noGridReason = caps.reason('pattern-grid') ?? undefined;
@@ -142,7 +152,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
   return (
     <>
       {/* Hamburger Button */}
-      <button data-ui="button"
+      {(!onOpenChange || isOpen) && <button data-ui="button"
         onClick={() => setIsOpen(!isOpen)}
         className="fixed z-[99999] p-2 bg-dark-bgSecondary border border-dark-border rounded-lg shadow-lg hover:bg-dark-bgHover transition-colors"
         style={{
@@ -152,7 +162,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
         aria-label={isOpen ? 'Close menu' : 'Menu'}
       >
         {isOpen ? <X size={24} /> : <Menu size={24} />}
-      </button>
+      </button>}
 
       {/* Menu Overlay */}
       {isOpen && (

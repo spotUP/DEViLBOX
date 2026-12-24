@@ -296,19 +296,19 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
       <div className="fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/90">
         <div className="w-full h-full bg-dark-bg flex flex-col overflow-hidden">
           {/* Header */}
-          <div className="flex items-center justify-between px-4 py-2 bg-dark-bgSecondary border-b border-dark-border shrink-0">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-dark-bgSecondary border-b border-dark-border shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
               <div className={`p-1.5 rounded ${synthInfo.color} bg-dark-bgTertiary`}>
                 <SynthIconDisplay iconName={synthInfo.icon} size={18} />
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
                 <h2 className="text-text-primary font-bold text-sm">CREATE INSTRUMENT</h2>
                 <input
                   type="text"
                   value={instrumentName}
                   maxLength={nameLength ?? undefined}
                   onChange={(e) => setInstrumentName(e.target.value)}
-                  className="px-3 py-1 text-sm bg-dark-bg border border-dark-border text-text-primary rounded focus:border-accent-primary focus:outline-none font-mono"
+                  className="min-w-0 px-3 py-1 text-sm bg-dark-bg border border-dark-border text-text-primary rounded focus:border-accent-primary focus:outline-none font-mono"
                   placeholder="Instrument name..."
                 />
               </div>
@@ -462,8 +462,8 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
             {currentInstrument ? (
               <>
                 {/* Header with integrated Sound/Effects tabs */}
-                <div className="flex items-center justify-between px-4 py-2 border-b border-dark-border bg-dark-bgSecondary shrink-0">
-                  <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-dark-border bg-dark-bgSecondary shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
                     {/* Previous Instrument Button */}
                     <Button variant="default" size="sm"
                       onClick={handlePrevInstrument}
@@ -537,7 +537,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-end gap-2 min-w-0 ml-auto">
                     <Button variant="default" size="sm" data-ui="button"
                       onClick={() => setShowSynthBrowser(true)}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-dark-bg hover:bg-dark-bgTertiary text-text-primary transition-colors text-sm border border-dark-border"

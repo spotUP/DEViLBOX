@@ -240,7 +240,7 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
           icon={<Settings size={20} />}
           onClose={onClose}
         >
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap min-w-0 items-center gap-x-4 gap-y-1">
             {isMaster && <MasterFxQuantizeSwitch />}
             {isMaster && <AutoFxToggle />}
 

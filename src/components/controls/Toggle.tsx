@@ -4,6 +4,10 @@
 
 import React from 'react';
 import { resolveControlTone, type ControlTone } from '@components/ui/controlColor';
+import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
+
+/** Finger size (phones and tablets): the track, and the smallest box the switch may be hit in. */
+export const TOUCH_TOGGLE = { width: 52, height: 28, target: 44 } as const;
 
 interface ToggleProps {
   label: string;
@@ -51,17 +55,19 @@ export const Toggle: React.FC<ToggleProps> = React.memo(({
     sm: { width: 28, height: 14 },
     md: { width: 34, height: 16 },
   };
-  const { width, height } = sizes[size];
+  // A finger gets one size, whatever `size` says: 34 x 16 cannot be hit (measured 2026-12-20).
+  const { isCoarsePointer: touch } = useResponsiveSafe();
+  const { width, height } = touch ? TOUCH_TOGGLE : sizes[size];
 
   return (
-    <div className="toggle-container" data-disabled={disabled || undefined} style={{ minWidth: hideLabel ? width + 4 : width + 10, opacity: disabled ? 0.4 : 1 }}>
+    <div className="toggle-container" data-disabled={disabled || undefined} style={{ minWidth: hideLabel ? width + 4 : width + 10, minHeight: touch ? TOUCH_TOGGLE.target : undefined, justifyContent: touch ? 'center' : undefined, opacity: disabled ? 0.4 : 1 }}>
       {!hideLabel && (
         <div className="toggle-label" style={{ fontSize: 10 }}>
           {label}
         </div>
       )}
       <button
-        className={`toggle-switch ${value ? 'toggle-on' : 'toggle-off'}`}
+        className={`toggle-switch ${touch ? 'toggle-touch ' : ''}${value ? 'toggle-on' : 'toggle-off'}`}
         onClick={() => !disabled && onChange(!value)}
         disabled={disabled}
         title={title}

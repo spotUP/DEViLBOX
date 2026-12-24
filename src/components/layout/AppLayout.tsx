@@ -2,7 +2,7 @@
  * AppLayout - Main application layout container
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { NavBar } from './NavBar';
 import { AgentControlSign } from './AgentControlSign';
 import { MobileMenu } from './MobileMenu';
@@ -51,13 +51,18 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
 }) => {
   // The bottom tab bar follows the D1 signal: a coarse pointer AND a small
   // screen. See src/hooks/useBreakpoint.ts.
-  const { isPhone } = useResponsiveSafe();
+  const { isPhone, isCoarsePointer, width, height } = useResponsiveSafe();
+  // Touch navigation (Tracker, DJ, Pads, Browse, Menu): a bottom bar on a phone in portrait, a side
+  // rail on a tablet and on a phone in landscape. It owns the menu button there.
+  const touchNav = isPhone || !!isCoarsePointer;
+  const bottomBar = isPhone && !(width > height);
+  const [menuOpen, setMenuOpen] = useState(false);
   useAgentLink();
   const activeView = useUIStore((s) => s.activeView);
   // The hamburger replaces the NavBar on a phone and in a narrow desktop window, in every view:
   // the DJ and VJ views have no view switch of their own any more.
   const showMenu = useTopBarHidden();
-  const isNarrowDesktop = showMenu && !isPhone;
+  const isNarrowDesktop = showMenu && !touchNav;
 
   return (
     <div className="h-screen w-screen flex flex-col bg-dark-bg text-text-primary overflow-hidden">
@@ -94,21 +99,29 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
           onShowDrumpads={onShowDrumpads}
           onShowGrooveSettings={onShowGrooveSettings}
           onShowAuth={onShowAuth}
+          {...(touchNav ? { open: menuOpen, onOpenChange: setMenuOpen } : {})}
         />
       )}
 
-      {/* Main Content Area — add bottom padding on mobile for tab bar */}
-      <main
-        key={isPhone ? activeView : 'desktop'}
-        className={`flex-1 flex min-h-0 min-w-0 overflow-hidden ${isPhone ? 'mobile-bottom-padding animate-fade-in-fast' : ''}`}
-      >
-        {children}
-        <AIPanel />
-      </main>
+      <div className="flex-1 flex min-h-0 min-w-0">
+        {/* Side rail: tablets and phones in landscape */}
+        {touchNav && !bottomBar && (
+          <MobileTabBar orientation="rail" onBrowse={onLoad} onShowMenu={() => setMenuOpen(true)} menuOpen={menuOpen} />
+        )}
 
-      {/* Mobile Bottom Tab Bar */}
-      {isPhone && (
-        <MobileTabBar onShowInstruments={onShowInstruments} />
+        {/* Main Content Area: bottom padding where the bottom tab bar covers it */}
+        <main
+          key={isPhone ? activeView : 'desktop'}
+          className={`flex-1 flex min-h-0 min-w-0 overflow-hidden ${bottomBar ? 'mobile-bottom-padding' : ''} ${isPhone ? 'animate-fade-in-fast' : ''}`}
+        >
+          {children}
+          <AIPanel />
+        </main>
+      </div>
+
+      {/* Bottom tab bar: phones in portrait */}
+      {bottomBar && (
+        <MobileTabBar onBrowse={onLoad} onShowMenu={() => setMenuOpen(true)} menuOpen={menuOpen} />
       )}
     </div>
   );

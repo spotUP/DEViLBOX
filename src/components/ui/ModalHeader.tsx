@@ -35,12 +35,12 @@ export const ModalHeader: React.FC<ModalHeaderProps> = ({
   const borderClasses = theme === 'retro' ? 'border-b-2' : 'border-b';
 
   const closeButtonClasses = theme === 'retro'
-    ? 'p-1 hover:bg-ft2-border transition-colors text-ft2-text hover:text-ft2-highlight focus:outline-none'
-    : 'w-6 h-6 inline-flex items-center justify-center rounded text-text-secondary hover:bg-dark-bgHover hover:text-text-primary transition-colors focus:outline-none';
+    ? 'p-1 shrink-0 hover:bg-ft2-border transition-colors text-ft2-text hover:text-ft2-highlight focus:outline-none'
+    : 'w-6 h-6 shrink-0 inline-flex items-center justify-center rounded text-text-secondary hover:bg-dark-bgHover hover:text-text-primary transition-colors focus:outline-none';
 
   return (
     <div data-ui="modal-header" className={`flex items-center justify-between ${theme === 'retro' ? 'px-4 py-3' : 'min-h-9 pl-3 pr-1.5 py-1'} ${borderClasses} ${themeClasses} ${className}`}>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 shrink-0">
         {icon && (
           <div className={theme === 'retro' ? 'text-accent-primary' : 'text-text-secondary'}>
             {icon}
@@ -57,7 +57,7 @@ export const ModalHeader: React.FC<ModalHeaderProps> = ({
           )}
         </div>
       </div>
-      {children && <div className="flex flex-1 items-center justify-between gap-4 mx-4">{children}</div>}
+      {children && <div className="flex flex-1 flex-wrap min-w-0 items-center justify-between gap-x-4 gap-y-1 mx-4">{children}</div>}
       {showCloseButton && onClose && (
         <button
           onClick={onClose}
