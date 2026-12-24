@@ -207,6 +207,8 @@ export type UADECompanions = ReadonlyMap<string, ArrayBuffer>;
 export class UADEEngine extends WASMSingletonBase implements IsolationCapableEngine, RowClipPlayer {
   /** The module bytes chip RAM holds since the last load; a new object per load (liveModuleWrite keys its state on it). */
   loadedModule: Uint8Array | null = null;
+  /** The song file as the worklet has it now: loadedModule with the live writes it kept (loop, subsong switch and play after stop read it). */
+  private songFile: Uint8Array | null = null;
   /** The last scan's statistics, for get_format_state (ledger F7). */
   lastScanStats: UADEScanStats | null = null;
   private static readonly MAX_ISOLATION_SLOTS = 4;
@@ -261,7 +263,7 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
   private _readMemoryPending = new Map<number, { resolve: (v: Uint8Array) => void; reject: (e: Error) => void }>();
   private _readMemoryNextId = 0;
   // Pending writeMemory requests: Map<requestId, {resolve, reject}>
-  private _writeMemoryPending = new Map<number, { resolve: () => void; reject: (e: Error) => void }>();
+  private _writeMemoryPending = new Map<number, { resolve: (fileOffset: number) => void; reject: (e: Error) => void }>();
   private _writeMemoryNextId = 0;
   // Pending getPaulaLog requests: Map<requestId, {resolve, reject}>
   private _paulaLogPending = new Map<number, { resolve: (v: PaulaLogEntry[]) => void; reject: (e: Error) => void }>();
@@ -582,8 +584,8 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
           break;
         }
         case 'writeMemoryResult': {
-          const { requestId } = data;
-          this._writeMemoryPending.get(requestId)?.resolve();
+          const { requestId, fileOffset } = data;
+          this._writeMemoryPending.get(requestId)?.resolve(fileOffset);
           this._writeMemoryPending.delete(requestId);
           break;
         }
@@ -741,6 +743,7 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
     });
     const transferBuf = toBuffer(raw);
     this.loadedModule = new Uint8Array(toBuffer(raw));
+    this.songFile = this.loadedModule.slice();
     const loadCompanions = companionList();
     this.workletNode.port.postMessage(
       scanned
@@ -849,8 +852,8 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
   stop(): void {
     meterFeed.clearHeld();
     this.workletNode?.port.postMessage({ type: 'stop' });
-    // The worklet loads the same bytes again at the next play: live writes made since the load are gone.
-    this.loadedModule = this.loadedModule?.slice() ?? null;
+    // The worklet loads the song file again at the next play, with the live writes it kept.
+    this.loadedModule = this.songFile?.slice() ?? null;
     this.workletNode?.port.postMessage({ type: 'disableOsc' });
     useOscilloscopeStore.getState().clear();
     // Immediately mute the output GainNode to prevent audio leaking while
@@ -1218,13 +1221,7 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
    * @param pcmData   - New 8-bit signed PCM bytes to write
    */
   setInstrumentSample(samplePtr: number, pcmData: Uint8Array): void {
-    if (!this.workletNode) return;
-    // Transfer the buffer for zero-copy delivery to the worklet
-    const copy = pcmData.slice();
-    this.workletNode.port.postMessage(
-      { type: 'setInstrumentSample', samplePtr, pcmData: copy.buffer },
-      [copy.buffer],
-    );
+    this.writeMemory(samplePtr, pcmData).catch((e) => console.error('[UADEEngine] Sample not written:', e));
   }
 
   /**
@@ -1279,25 +1276,32 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
     return promise;
   }
 
-  /** Write `data` bytes into Amiga chip RAM at `addr`. Changes take effect on next note trigger. */
-  async writeMemory(addr: number, data: Uint8Array): Promise<void> {
+  /**
+   * Write `data` bytes into Amiga chip RAM at `addr`. Changes take effect on next note trigger. `fileOffset`: where the
+   * same bytes are in the module file; the worklet keeps them there too, so the write survives the song's loop.
+   */
+  async writeMemory(addr: number, data: Uint8Array, fileOffset?: number): Promise<void> {
     await this._initPromise;
     if (!this.workletNode) throw new Error('UADEEngine not initialized');
     const requestId = this._writeMemoryNextId++;
-    const promise = new Promise<void>((resolve, reject) => {
+    const promise = new Promise<number>((resolve, reject) => {
       this._writeMemoryPending.set(requestId, { resolve, reject });
     });
     const copy = data.slice();
+    const kept = data.slice();
+    const file = this.songFile;
     this.workletNode.port.postMessage(
-      { type: 'writeMemory', requestId, addr, data: copy.buffer },
+      { type: 'writeMemory', requestId, addr, data: copy.buffer, fileOffset },
       [copy.buffer],
     );
-    return promise;
+    const at = await promise;
+    if (at >= 0) file?.set(kept, at);
   }
 
   /** Give the core the edited module to restart from: a song that ends and loops is read from its file again. */
   replaceSongFile(module: Uint8Array): void {
     const copy = module.slice();
+    this.songFile = module.slice();
     this.workletNode?.port.postMessage({ type: 'replaceSongFile', data: copy.buffer }, [copy.buffer]);
   }
 

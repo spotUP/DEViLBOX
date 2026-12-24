@@ -24,6 +24,9 @@ vi.mock('@engine/TrackerReplayer', async (orig) => {
 import '@/stores/useTrackerStore';
 import { UADEEngine, uadeTransform } from '../UADEEngine';
 import { writeEditedModuleLive } from '../liveModuleWrite';
+import { UADEChipEditor } from '../UADEChipEditor';
+import { getCellFileOffset } from '../UADEPatternEncoder';
+import { writeCellToChipRam } from '../writeCellToChipRam';
 import { INSTRUMENT_FIELDS, envelopeLevelField, readField } from '@/lib/import/formats/aProSysInstrument';
 import { startWorklet, type WorkletProc } from '@/engine/__tests__/workletHarness';
 import { importSong } from '@/engine/__tests__/helpers/liveSwapCheck';
@@ -195,5 +198,56 @@ describe('a Medley instrument edit in a song that plays on UADE', () => {
     await start(engine);
     expect(loudness(render(proc, 6)), 'the next play').toBeLessThan(0.001);
     useTransportStore.setState({ isPlaying: false });
+  }, 240_000);
+});
+
+/** Cell and instrument-field edits write chip RAM; the core reads the song file again at the loop, so they were gone there. */
+describe('edits in a song that plays on UADE from chip RAM', () => {
+  it('are still in the song after it loops, after a subsong switch and after stop and play', async () => {
+    await importSong('public/data/songs/custommade/the_plague_game_end.cm');
+    const { liveTrackerSong } = await import('@/lib/song/liveSong');
+    const { liveEditRoute, playingDescriptor } = await import('@/engine/replayer/liveCellEdits');
+    const { engineLoadArgs } = await import('@/engine/replayer/NativeEngineRouting');
+    const song = liveTrackerSong();
+    expect(liveEditRoute(song)).toEqual({ route: 'chip-ram', engine: 'UADEEditable' });
+    const { engine, proc } = await engineOnWorklet();
+    vi.spyOn(UADEEngine, 'getInstance').mockReturnValue(engine);
+    vi.spyOn(UADEEngine, 'hasInstance').mockReturnValue(true);
+    const { data, args } = await engineLoadArgs(song, playingDescriptor(song)!, false);
+    await engine.loadTune(data, ...(args as []));
+    engine.play();
+    const editor = new UADEChipEditor(engine);
+    const base = await editor.getModuleBase();
+    const byteAt = async (offset: number) => (await engine.readMemory(base + offset, 1))[0]!;
+
+    const cell = song.patterns[0]!.channels[0]!.rows[0]!;
+    const noteAt = getCellFileOffset(song.uadePatternLayout!, 0, 0, 0);
+    const openedNote = await byteAt(noteAt);
+    await writeCellToChipRam(song, 0, 0, 0, { ...cell, note: cell.note - 1 });
+    expect(await byteAt(noteAt)).toBe(openedNote - 1);
+    // A write that knows only its address, as the instrument editors make it: the module's last byte.
+    const fieldAt = engine.loadedModule!.length - 1;
+    const field = (await byteAt(fieldAt)) ^ 0x01;
+    await editor.writeU8(base + fieldAt, field);
+    // The sampler's write, on the byte before it.
+    const pcm = (await byteAt(fieldAt - 1)) ^ 0x01;
+    engine.setInstrumentSample(base + fieldAt - 1, new Uint8Array([pcm]));
+    const edits = async () => [await byteAt(noteAt), await byteAt(fieldAt), await byteAt(fieldAt - 1)];
+    expect(await edits(), 'before the loop').toEqual([openedNote - 1, field, pcm]);
+
+    // The loop is seen by the core reading the song file again.
+    const opened = vi.spyOn((proc as unknown as { _wasm: { FS: { open: (path: unknown) => unknown } } })._wasm.FS, 'open');
+    render(proc, 80);
+    expect(opened.mock.calls.some(([path]) => String(path).includes('the_plague_game_end')), 'the song looped').toBe(true);
+    expect(await edits(), 'after the loop').toEqual([openedNote - 1, field, pcm]);
+
+    engine.setSubsong(0);
+    render(proc, 1);
+    expect(await edits(), 'after a subsong switch').toEqual([openedNote - 1, field, pcm]);
+
+    engine.stop();
+    expect(engine.loadedModule![noteAt], 'the engine knows what the next play loads').toBe(openedNote - 1);
+    engine.play();
+    expect(await edits(), 'after stop and play').toEqual([openedNote - 1, field, pcm]);
   }, 240_000);
 });

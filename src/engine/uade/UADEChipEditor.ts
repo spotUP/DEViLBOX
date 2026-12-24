@@ -40,10 +40,10 @@ export class UADEChipEditor {
     return this.engine.readMemory(addr, length).catch(() => new Uint8Array(length));
   }
 
-  /** Write raw bytes to chip RAM at `addr`. */
-  writeBytes(addr: number, data: Uint8Array): Promise<void> {
+  /** Write raw bytes to chip RAM at `addr`; `fileOffset` when the caller knows where they are in the module file. */
+  writeBytes(addr: number, data: Uint8Array, fileOffset?: number): Promise<void> {
     if (!this.isActive) return Promise.resolve();
-    return this.engine.writeMemory(addr, data).catch(() => {});
+    return this.engine.writeMemory(addr, data, fileOffset).catch(() => {});
   }
 
   /** Read a big-endian unsigned 16-bit value. */
@@ -138,11 +138,11 @@ export class UADEChipEditor {
     const layout = this.layoutInRam(openedLayout);
     const moduleBase = await this.getModuleBase();
     if (layout.writeCell) {
-      for (const run of layout.writeCell(pattern, row, channel, cell)) await this.writeBytes(moduleBase + run.offset, run.bytes);
+      for (const run of layout.writeCell(pattern, row, channel, cell)) await this.writeBytes(moduleBase + run.offset, run.bytes, run.offset);
       return;
     }
     const fx = layout.effectPatches?.(pattern, row, channel, cell);
-    if (fx) for (const [at, val] of fx.patches) await this.writeBytes(moduleBase + at, new Uint8Array([val]));
+    if (fx) for (const [at, val] of fx.patches) await this.writeBytes(moduleBase + at, new Uint8Array([val]), at);
     if (fx?.noteUnchanged) return;
     const fileOffset = getCellFileOffset(layout, pattern, row, channel);
     if (fileOffset < 0) return; // non-editable cell (e.g., wait row in variable-length format)
@@ -150,7 +150,7 @@ export class UADEChipEditor {
     const stored = layout.encodeOverStored ? await this.readBytes(addr, layout.bytesPerCell) : undefined;
     // The same encoder the export uses: a transposing layout (noteOffset / storeNote) stores the grid note minus its offset.
     const bytes = encodeStoredCell(layout, pattern, row, channel, cell, stored);
-    if (bytes) await this.writeBytes(addr, bytes);
+    if (bytes) await this.writeBytes(addr, bytes, fileOffset);
   }
 
   /**

@@ -46,6 +46,7 @@ class UADEProcessor extends AudioWorkletProcessor {
     this._pendingCompanions = new Set(); // companions sent since the last load: they belong to the NEXT song
     this._songFiles = new Set();         // /uade-relative paths written for the loaded song (module + companions)
     this._songBasename = null;           // module file name of the loaded song
+    this._moduleAt = -1;                 // chip RAM address of the module (_moduleAddress)
     this._stderrTail = [];             // last UADE stderr lines, reported with a refused load
 
     // Float32 output buffers allocated in WASM heap
@@ -233,29 +234,6 @@ class UADEProcessor extends AudioWorkletProcessor {
         this._scanPaulaSamples(data.requestId, data.durationMs || 20000);
         break;
 
-      case 'setInstrumentSample': {
-        if (!this._wasm || !this._ready) {
-          console.warn('[UADE.worklet] setInstrumentSample called before WASM ready — ignoring');
-          break;
-        }
-        if (!this._wasm._uade_wasm_write_memory) {
-          console.warn('[UADE.worklet] _uade_wasm_write_memory not available in this WASM build');
-          break;
-        }
-        const { samplePtr, pcmData } = data;
-        const bytes = new Uint8Array(pcmData);
-        const buf = this._wasm._malloc(bytes.byteLength);
-        if (!buf) {
-          console.error('[UADE.worklet] malloc failed for sample write-back (' + bytes.byteLength + ' bytes)');
-          break;
-        }
-        this._wasm.HEAPU8.set(bytes, buf);
-        this._wasm._uade_wasm_write_memory(samplePtr, buf, bytes.byteLength);
-        this._wasm._free(buf);
-        console.log('[UADE.worklet] Wrote ' + bytes.byteLength + ' bytes to chip RAM @ 0x' + samplePtr.toString(16));
-        break;
-      }
-
       case 'readString': {
         // Read a null-terminated string from Amiga chip RAM.
         // Responds with { type: 'readStringResult', requestId, value } on success
@@ -356,8 +334,9 @@ class UADEProcessor extends AudioWorkletProcessor {
       }
       case 'replaceSongFile': {
         // The core replays this file when the song ends and loops: with the opened one there, live edits were lost.
+        this._lastData = new Uint8Array(data.data); // play after stop loads these bytes
         const fs = this._wasm && this._wasm.FS;
-        if (fs && this._songBasename) fs.writeFile('/uade/' + this._songBasename, new Uint8Array(data.data));
+        if (fs && this._songBasename) fs.writeFile('/uade/' + this._songBasename, this._lastData);
         break;
       }
 
@@ -377,7 +356,7 @@ class UADEProcessor extends AudioWorkletProcessor {
           this._wasm.HEAPU8.set(bytes, ptr);
           this._wasm._uade_wasm_write_memory(addr, ptr, bytes.length);
           this._wasm._free(ptr);
-          this.port.postMessage({ type: 'writeMemoryResult', requestId });
+          this.port.postMessage({ type: 'writeMemoryResult', requestId, fileOffset: this._keepInSongFile(addr, bytes, data.fileOffset) });
         } catch (e) {
           this.port.postMessage({ type: 'writeMemoryError', requestId, error: String(e) });
         }
@@ -906,6 +885,38 @@ class UADEProcessor extends AudioWorkletProcessor {
     this._pendingCompanions = new Set();
   }
 
+  /** The address the core loaded the module at when chip RAM holds exactly `data` there, else -1 (packed, or changed by the player's init). */
+  _moduleAddress(data) {
+    const ptr = this._wasm._malloc(data.byteLength + 4);
+    if (!ptr) return -1;
+    try {
+      this._wasm._uade_wasm_read_memory(0x100, ptr, 4);
+      const [a, b, c, d] = this._wasm.HEAPU8.subarray(ptr, ptr + 4);
+      const base = ((a << 24) | (b << 16) | (c << 8) | d) >>> 0;
+      this._wasm._uade_wasm_read_memory(base, ptr, data.byteLength);
+      const there = this._wasm.HEAPU8.subarray(ptr, ptr + data.byteLength);
+      return data.every((v, i) => v === there[i]) ? base : -1;
+    } finally { this._wasm._free(ptr); }
+  }
+
+  /**
+   * A live write into the module also goes into the song file: the core reads it again when the song loops or changes
+   * subsong, and play after stop loads _lastData. `fileOffset` is given by a writer that knows it (a pattern cell);
+   * else it comes from the address, if the module lies in chip RAM as it is in the file. Returns the offset, -1: not kept.
+   */
+  _keepInSongFile(addr, bytes, fileOffset) {
+    const at = fileOffset ?? (this._moduleAt >= 0 ? addr - this._moduleAt : -1);
+    if (!this._lastData || at < 0 || at + bytes.length > this._lastData.length) return -1;
+    this._lastData.set(bytes, at);
+    const fs = this._wasm.FS;
+    if (fs && this._songBasename) {
+      const file = fs.open('/uade/' + this._songBasename, 'r+');
+      fs.write(file, bytes, 0, bytes.length, at);
+      fs.close(file);
+    }
+    return at;
+  }
+
   _loadIntoWasm(data, filenameHint) {
     // Strip directory components — UADE MEMFS only has /uade/ flat dir;
     // paths like "paranoimia/cust.paranoimia" cause "Cannot write to MEMFS".
@@ -924,6 +935,7 @@ class UADEProcessor extends AudioWorkletProcessor {
 
       this._lastAbortReason = null;
       const ret = this._wasm._uade_wasm_load(ptr, data.byteLength, hintPtr);
+      this._moduleAt = ret === 0 ? this._moduleAddress(data) : -1;
 
       this._wasm._free(ptr);
       this._wasm._free(hintPtr);
