@@ -2,10 +2,10 @@
  * An edited song order was lost without a word: the exporters patched the cells of the loaded module and left its order
  * list as it was. Each format of ORDER_TABLES is saved and opened again with a position swapped, removed and repeated.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, it, expect, vi } from 'vitest';
 import { importSong } from '@/engine/__tests__/helpers/liveSwapCheck';
-import { ORDER_TABLES, writeOrder } from '../orderTables';
+import { ORDER_TABLES, orderTableId, writeOrder } from '../orderTables';
 import type { TrackerSong } from '@engine/TrackerReplayer';
 import type { Pattern } from '@/types/tracker';
 
@@ -46,7 +46,34 @@ const SONGS: Record<string, string> = {
   multiMediaSound: `${S}multimedia-sound/bottle popper.mms`,
   artOfNoise: `${S}art-of-noise/inside.blipp.aon`,
   pt41: `${S}mod/libpt4-pt4x_40.mod`,
+  mmdc: `${S}octamed-mmdc/captain planet and the planeteers - title.mmdc`,
+  monotone: 'src/lib/import/__tests__/fixtures/monotone/PRELUDE.MON',
+  dss: `${S}digital-sound-studio/doxtro3.dss`,
+  davidHanney: `${S}david-hanney/tearaway_thomas.dh`,
+  digitalSonixChrome: `${S}digital-sonix-and-chrome/dragon'sbreath ingame 1.dsc`,
+  glueMon: `${S}gluemon/memphis.glue`,
+  majortom: `${S}major-tom/pseudofever.arp`,
+  synTracker: `${S}syntracker/autumn melodies.synmod`,
+  tronic: `${S}tronic/crystal.dp`,
+  actionamics: `${S}actionamics/dynablaster.ast`,
+  digitalMugician: `${S}digital-mugician/believe.dmu`,
+  digitalMugicianII: `${S}digital-mugician-2/cockwise.mug`,
+  psa: `${S}professional-sound-artists/the punisher - title.psa`,
+  sonicArrangerSas: `${S}speedy-a1-system/digital voyage.sas`,
+  tme: `${S}the-musical-enlightenment/64_conversion.tme`,
+  markII: `${S}mark-ii/astarrsonix.mk2`,
+  peterVerswyvelenPacker: `${S}peter-verswyvelen/zarathrusta title.pvp`,
+  hippelCoSo: `${S}hippel-coso/prehistoric_tale.hipc`,
+  jochenHippelST: `${S}hippel-st/astaroth.sog`,
 };
+/** Formats of the second round: every song of the folder has its order read as the importer shows it. */
+const SECOND_ROUND = Object.keys(SONGS).slice(Object.keys(SONGS).indexOf('mmdc'));
+/** The song fills the room its list has: a longer order is refused with the limit. */
+const FULL = new Set(['psa']);
+/** Their importers list only the instruments the positions play. */
+const LISTS_PLAYED = new Set(['sonicArrangerSas', 'peterVerswyvelenPacker']);
+/** Its player steps through the positions two at a time. */
+const PAIRED = new Set(['peterVerswyvelenPacker']);
 
 const cells = (patterns: readonly Pattern[], order: readonly number[]) => order.map((p) => patterns[p].channels.map((c) =>
   c.rows.map((r) => `${r.note ?? 0}.${r.instrument ?? 0}.${r.volume ?? 0}.${r.effTyp ?? 0}.${r.eff ?? 0}`).join(' ')));
@@ -81,6 +108,18 @@ describe('an edited song order is in the saved file', { timeout: 120_000 }, () =
       'without the first': loaded.slice(1),
       'only the first': loaded.slice(0, 1),
     });
+    if (PAIRED.has(id)) {
+      useTrackerStore.getState().setPatternOrder(edits.repeated);
+      expect((await save()).warnings).toMatch(/song order.*even number/);
+      Object.assign(edits, { repeated: [...loaded, ...loaded.slice(0, 2)], 'without the first': loaded.slice(2), 'only the first': loaded.slice(0, 2) });
+    }
+    if (FULL.has(id)) {
+      useTrackerStore.getState().setPatternOrder(edits.repeated);
+      const { warnings, bytes } = await save();
+      expect(warnings).toMatch(/song order.*at most \d+ positions/);
+      expect(Buffer.compare(bytes, plain.bytes)).toBe(0);
+      delete edits.repeated;
+    }
     for (const [name, order] of Object.entries(edits)) {
       useTrackerStore.getState().setPatternOrder(order);
       const { bytes, song, warnings } = await save();
@@ -93,10 +132,25 @@ describe('an edited song order is in the saved file', { timeout: 120_000 }, () =
       }
       // FCParser lists the macro instruments a song plays, so a shorter FutureComposer song may list fewer behind the same ones.
       const listed = id === 'futureComposer' ? song.instruments.length : plain.song.instruments.length;
-      expect(sounds(song), `${name}: the samples`).toEqual(sounds(plain.song).slice(0, listed));
+      if (LISTS_PLAYED.has(id)) expect(sounds(plain.song), `${name}: the samples`).toEqual(expect.arrayContaining(sounds(song)));
+      else expect(sounds(song), `${name}: the samples`).toEqual(sounds(plain.song).slice(0, listed));
     }
     useTrackerStore.getState().setPatternOrder(loaded);
     expect(Buffer.compare((await save()).bytes, plain.bytes), 'an order set back is the file again').toBe(0);
+  });
+
+  for (const id of SECOND_ROUND) it(`${id}: the order read from the file is the order shown, for every song of the folder`, async () => {
+    const { parseModuleToSong } = await import('@/lib/import/parseModuleToSong');
+    const file = SONGS[id], dir = file.slice(0, file.lastIndexOf('/') + 1), ext = file.slice(file.lastIndexOf('.'));
+    const wrong: string[] = [];
+    for (const name of readdirSync(dir).filter((f) => f.endsWith(ext))) {
+      const bytes = readFileSync(dir + name);
+      const song = await parseModuleToSong(new File([bytes], name), 0);
+      const layout = orderTableId(song.uadePatternLayout?.formatId ?? song.uadeVariableLayout?.formatId, song);
+      const read = ORDER_TABLES[layout]?.(new Uint8Array(bytes))?.loaded;
+      if (read?.join() !== song.songPositions.join()) wrong.push(`${name} [${layout}]: ${read?.join() ?? 'no table'} is not ${song.songPositions.join()}`.slice(0, 260));
+    }
+    expect(wrong).toEqual([]);
   });
 
   it('refuses an order the file has no room for and names the limit', () => {

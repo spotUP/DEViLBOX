@@ -34,7 +34,7 @@ import { isPt3 } from '@/engine/pt3/pt3EditWasm';
 import { withOwnSampleFrames } from '@lib/import/formats/AmigaUtils';
 import { FILE_DATA_FIELDS, heldModuleBytes, moduleHeldIn } from '@/engine/formatFileDataFields';
 import { writableA2mVersion } from './A2mExporter';
-import { ORDER_TABLES, writeOrder } from './orderTables';
+import { ORDER_TABLES, orderTableId, writeOrder } from './orderTables';
 import { furnaceModuleExportAvailable } from './FurnaceModuleExporter';
 import { composedFurnaceChip, withFurnaceDefaults } from './furnaceChipSpec';
 import { instrumentsLeftOutOfModule } from './moduleSampleInstruments';
@@ -881,11 +881,13 @@ async function dispatchNativeExport(song: TrackerSong): Promise<RawExportResult 
   }
 
   // The writers above patch the cells of the loaded module and leave its order list: put an edited order in it.
-  const orderTable = layoutFormatId ?? '';
+  const orderTable = orderTableId(layoutFormatId, song);
   if (result && ORDER_TABLES[orderTable]) {
     const loaded = heldModuleBytes(song);
     if (loaded) {
-      const { bytes, refused } = writeOrder(await toUint8(result.data), new Uint8Array(loaded as ArrayBuffer), orderTable, song);
+      const { useFormatStore } = await import('@stores/useFormatStore');
+      const { bytes, refused } = writeOrder(await toUint8(result.data), new Uint8Array(loaded as ArrayBuffer), orderTable, song,
+        song.fileSubsongs?.current ?? useFormatStore.getState().uadeEditableCurrentSubsong);
       result = { ...result, data: bytes, warnings: refused ? [...result.warnings, refused] : result.warnings };
     }
   }

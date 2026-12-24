@@ -81,7 +81,7 @@ import { useFormatStore } from './useFormatStore';
 import { activeSongCapabilities } from '@/hooks/useSongCapabilities';
 import { limitCellPatch, type LimitedCellField } from '@/lib/formats/songCapabilities';
 import { orderSubsongsOf } from '@/lib/tracker/orderWalk';
-import { ORDER_TABLES } from '@/lib/export/orderTables';
+import { ORDER_TABLES, orderTableId } from '@/lib/export/orderTables';
 import { storedChipGrid } from '@/lib/tracker/storedChipGrid';
 import { useMixerStore } from './useMixerStore';
 import { useUIStore } from './useUIStore';
@@ -3175,7 +3175,7 @@ const ORDER_EXPORTING_LAYOUTS = new Set(['faceTheMusic', 'gameMusicCreator', 'so
 useTrackerStore.subscribe((state, prev) => {
   if (state.patterns === prev.patterns && state.patternOrder === prev.patternOrder) return;
   const fmt = useFormatStore.getState();
-  if (isFormatChecksSuppressed() || !(fmt.sawteethFileData || ORDER_EXPORTING_LAYOUTS.has(fmt.uadePatternLayout?.formatId ?? fmt.uadeVariableLayout?.formatId ?? ''))) return;
+  if (isFormatChecksSuppressed() || !(fmt.sawteethFileData || ORDER_EXPORTING_LAYOUTS.has(orderTableId(fmt.uadePatternLayout?.formatId ?? fmt.uadeVariableLayout?.formatId, fmt)))) return;
   if (songStructureKey(state) === songStructureKey(prev)) return;
   const isFtm = !!moduleHeldIn(fmt, 'faceTheMusicFileData');
   const most = isFtm ? ftmMaxMeasures(state.patterns[0]?.length || 1) : Infinity;

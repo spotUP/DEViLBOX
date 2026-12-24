@@ -165,3 +165,16 @@ export function dscSubsongEntries(m: DscModule, n: number): DscEntry[] {
   for (let i = dscSubsongStart(m, n); i < m.entries.length && m.entries[i].repeats !== 0; i++) out.push(m.entries[i]);
   return out;
 }
+
+/** A distinct block of rows the song entries name. */
+export interface DscBlock { firstRow: number; rows: number }
+
+/** Every block any subsong plays, in file order, de-duplicated. */
+export function dscBlocks(m: DscModule): DscBlock[] {
+  const blocks: DscBlock[] = [];
+  for (const e of m.entries) {
+    if (e.repeats === 0 || e.rows === 0) continue;
+    if (!blocks.some((b) => b.firstRow === e.firstRow && b.rows === e.rows)) blocks.push({ firstRow: e.firstRow, rows: e.rows });
+  }
+  return blocks;
+}

@@ -31,7 +31,7 @@ import { makeDscCellCodec } from '@/engine/uade/encoders/DigitalSonixChromeEncod
 import { createSamplerInstrument } from './AmigaUtils';
 import { fileSubsongsField } from '../fileSubsongs';
 import {
-  decodeDscModule, dscSections, dscSpeed, dscSubsongCount, dscSubsongEntries, type DscModule,
+  decodeDscModule, dscSections, dscSpeed, dscSubsongCount, dscBlocks, dscSubsongEntries, type DscModule,
 } from './DigitalSonixChromeModule';
 
 // ── Constants ─────────────────────────────────────────────────────────────
@@ -212,19 +212,6 @@ export function isDscFormat(buffer: ArrayBuffer | Uint8Array): boolean {
 const NUM_CHANNELS = 4;
 /** Paula's C-2 rate (period 428); the grid note carries the record's own pitch. */
 const SAMPLE_RATE = 8287;
-
-/** A distinct block of rows the song entries name. */
-interface DscBlock { firstRow: number; rows: number }
-
-/** Every block any subsong plays, in file order, de-duplicated. */
-function dscBlocks(m: DscModule): DscBlock[] {
-  const blocks: DscBlock[] = [];
-  for (const e of m.entries) {
-    if (e.repeats === 0 || e.rows === 0) continue;
-    if (!blocks.some((b) => b.firstRow === e.firstRow && b.rows === e.rows)) blocks.push({ firstRow: e.firstRow, rows: e.rows });
-  }
-  return blocks;
-}
 
 function recordInstrument(m: DscModule, i: number): InstrumentConfig {
   const r = m.records[i];

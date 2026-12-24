@@ -7,6 +7,9 @@
  * same pattern, so its tracks, transposes and speed stay exact; a pattern the file has no position for is refused.
  */
 import type { TrackerSong } from '@engine/TrackerReplayer';
+import { decodeDscModule, dscBlocks, dscSubsongEntries, encodeDscModule, type DscEntry } from '@lib/import/formats/DigitalSonixChromeModule';
+import { locateHstSong } from '@lib/import/formats/JochenHippelSTModule';
+import { identifyMarkII } from '@lib/import/formats/MarkIIParser';
 
 interface OrderTable {
   /** File offset of the first played position. */
@@ -29,6 +32,8 @@ interface OrderTable {
   finish: (out: Uint8Array, n: number, moved: number) => string | void;
   /** Patterns stored up to the highest one a position names, with the samples behind them. */
   storage?: (out: Uint8Array, n: number, moved: number) => { at: number; size: number; count: number };
+  /** The whole file with `order` in it, for a format whose order is not one list of equal records. A string refuses the edit. */
+  build?: (order: readonly number[]) => Uint8Array | string;
 }
 
 const u16 = (b: Uint8Array, o: number): number => (b[o] << 8) | b[o + 1];
@@ -47,33 +52,86 @@ function patternList(b: Uint8Array, at: number, count: number, room: number, pat
 /** Pattern count of a file that stores patterns up to the highest one in its list. */
 const highest = (b: Uint8Array, at: number, count: number): number => Math.max(-1, ...b.subarray(at, at + count)) + 1;
 
+/** Grid patterns of an importer that shows equal positions as one pattern: each position's pattern, and each pattern's first position. */
+function sharedPatterns(count: number, key: (i: number) => string): { loaded: number[]; firsts: number[] } {
+  const seen = new Map<string, number>(), firsts: number[] = [], loaded: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const k = key(i);
+    if (!seen.has(k)) seen.set(k, firsts.push(i) - 1);
+    loaded.push(seen.get(k)!);
+  }
+  return { loaded, firsts };
+}
+
 /**
- * A table of 16-byte positions shared by sub-songs. `songs` holds the offset of each sub-song's first, last and restart
- * position words; the grid plays the first of them. Sub-songs behind the played one move with the table.
+ * An order kept as several lists that step together (one per voice, or tracks beside transposes). A position is copied
+ * in all of them from the first loaded one that plays the same pattern. `fixed`: the lists have room of their own.
+ */
+function parallelLists(b: Uint8Array, lists: { at: number; stride: number }[], loaded: number[], patterns: number, most: number, fixed: boolean,
+  finish: (out: Uint8Array, n: number) => void, locked?: string): OrderTable {
+  const { at, stride } = lists[0];
+  return {
+    at, stride, loaded, patterns, most, fixed, locked, record: () => new Uint8Array(stride), finish,
+    build: (order) => {
+      const from = order.map((p) => loaded.indexOf(p));
+      if (from.includes(-1)) return `the file has no position that plays pattern ${order[from.indexOf(-1)]}`;
+      const parts: Uint8Array[] = [];
+      let done = 0;
+      for (const l of lists) {
+        parts.push(b.subarray(done, l.at), ...from.map((k) => b.subarray(l.at + k * l.stride, l.at + (k + 1) * l.stride)));
+        done = l.at + (fixed ? order.length : loaded.length) * l.stride;
+      }
+      parts.push(b.subarray(done));
+      const out = new Uint8Array(parts.reduce((n, x) => n + x.length, 0));
+      parts.reduce((o, x) => { out.set(x, o); return o + x.length; }, 0);
+      finish(out, order.length);
+      return out;
+    },
+  };
+}
+
+/**
+ * A table of positions shared by sub-songs. `songs` holds the offset of each sub-song's first and last position words, the
+ * restart word `restart` bytes behind them; the grid plays sub-song `tune`. Sub-songs behind the played one move with the
+ * table. `most` is the highest position count the player can step through.
  */
 function subSongTable(b: Uint8Array, base: number, total: number, songs: number[], absolute: boolean,
-  finish: (out: Uint8Array, added: number, moved: number) => void): OrderTable | null {
-  if (songs.length === 0) return null;
-  const first = u16(b, songs[0]), last = Math.min(u16(b, songs[0] + 2), total - 1);
-  if (last < first || base + total * 16 > b.length) return null;
-  const shared = songs.slice(1).some((s) => u16(b, s) <= last && u16(b, s + 2) >= first);
+  finish: (out: Uint8Array, added: number, moved: number) => void,
+  { stride = 16, restart = 4, tune = 0, most = 0xffff }: { stride?: number; restart?: number | null; tune?: number; most?: number } = {}): OrderTable | null {
+  const song = songs[tune];
+  if (song === undefined) return null;
+  const others = songs.filter((s) => s !== song);
+  const first = u16(b, song), last = Math.min(u16(b, song + 2), total - 1);
+  if (last < first || base + total * stride > b.length) return null;
+  const shared = others.some((s) => u16(b, s + 2) > 0 && u16(b, s) <= last && u16(b, s + 2) >= first);
   const start = absolute ? 0 : first;
   const loaded = range(first - start, last - start + 1);
   return {
-    at: base + first * 16, stride: 16, loaded, patterns: absolute ? total : loaded.length, most: 0xffff - (total - loaded.length),
-    record: (p) => b.subarray(base + (start + p) * 16, base + (start + p + 1) * 16),
+    at: base + first * stride, stride, loaded, patterns: absolute ? total : loaded.length, most: most - (total - loaded.length),
+    record: (p) => b.subarray(base + (start + p) * stride, base + (start + p + 1) * stride),
     locked: shared ? 'another song in the file plays the same positions' : undefined,
     finish: (out, n, moved) => {
       const added = n - loaded.length;
-      put16(out, songs[0] + 2, first + n - 1);
-      if (u16(b, songs[0] + 4) <= last) put16(out, songs[0] + 4, Math.min(u16(b, songs[0] + 4), first + n - 1));
-      for (const s of songs.slice(1)) for (const o of [0, 2, 4]) {
+      // The sub-song table lies before or behind the positions.
+      const word = (o: number): number => (o > base ? o + moved : o);
+      put16(out, word(song + 2), first + n - 1);
+      if (restart !== null && u16(b, song + restart) <= last) put16(out, word(song + restart), Math.min(u16(b, song + restart), first + n - 1));
+      for (const s of others) for (const o of restart === null ? [0, 2] : [0, 2, restart]) {
         const v = u16(b, s + o);
-        if (v > last && v < total) put16(out, s + o, v + added);
+        if (v > last && v < total) put16(out, word(s + o), v + added);
       }
       finish(out, added, moved);
     },
   };
+}
+
+/** Jochen Hippel's song at `h` (its 32-byte TFMX header): `total` steps at `base`, sub-songs of first and last step. */
+function hippelSteps(b: Uint8Array, h: number, base: number, stride: number, songs: number[], tune: number, absolute: boolean, total: number,
+  pointers: number[] = [], from = 0): OrderTable | null {
+  return subSongTable(b, base, total, songs, absolute, (out, added, moved) => {
+    if (u16(b, h + 10) === total - 1) put16(out, h + 10, total - 1 + added);
+    for (const o of pointers) if (from + u32(b, o) > base) put32(out, o, u32(b, o) + moved);
+  }, { stride, restart: null, tune });
 }
 
 /** InStereo! 1.0 and Synthesis: one header shape; Synthesis 4.2 carries it behind its player. */
@@ -110,7 +168,7 @@ function hivelyTable(b: Uint8Array, header: number, voices: number, restartMask:
 }
 
 /** Per layout id: where the module `b` keeps its order, or null when it is not a file of that shape. */
-export const ORDER_TABLES: Record<string, (b: Uint8Array) => OrderTable | null> = {
+export const ORDER_TABLES: Record<string, (b: Uint8Array, tune?: number) => OrderTable | null> = {
   synthesis: (b) => synthesisTable(b, b[0] === 0x53 ? 0 : 0x1f0e, true),
   inStereo1: (b) => synthesisTable(b, 0, false),
   inStereo2: (b) => {
@@ -118,7 +176,7 @@ export const ORDER_TABLES: Record<string, (b: Uint8Array) => OrderTable | null> 
     const songs = u32(b, 12), table = 16 + songs * 10;
     if (!tag(b, table, 'OVTB')) return null;
     return subSongTable(b, table + 8, u32(b, table + 4), range(0, songs).map((i) => 18 + i * 10), false,
-      (out, added) => put32(out, table + 4, u32(b, table + 4) + added));
+      (out, added) => put32(out, table + 4, u32(b, table + 4) + added), { most: 0x7fff }); // instereo2.c steps with a signed word
   },
   sonicArranger: (b) => {
     // Chunks behind SOARV1.0, or a player ($4EFA) whose song starts with eight offsets, the position table's second.
@@ -134,7 +192,7 @@ export const ORDER_TABLES: Record<string, (b: Uint8Array) => OrderTable | null> 
     return subSongTable(b, base, total, valid, true, (out, added, moved) => {
       if (!player) put32(out, table + 4, total + added);
       else for (let i = 2; i < 8; i++) put32(out, song + i * 4, u32(b, song + i * 4) + moved);
-    });
+    }, { most: 0x7fff }); // sonic_arranger.c steps with a signed word
   },
   soundMon: (b) => {
     const count = u16(b, 30), at = 512;
@@ -149,7 +207,7 @@ export const ORDER_TABLES: Record<string, (b: Uint8Array) => OrderTable | null> 
     const at = tag(b, 0, 'FC14') ? 180 : 100, count = Math.floor(u32(b, 4) / 13), end = at + u32(b, 4);
     return {
       at, stride: 13, loaded: range(0, count), patterns: count, record: (p) => b.subarray(at + p * 13, at + (p + 1) * 13),
-      most: Math.floor(0x7fff / 13), // shortcut: keeps the byte offset in a signed word, the player's own limit was not read
+      most: 0x7fff, // FC_MAX_SEQUENCES of the replayer
       finish: (out, n, moved) => {
         put32(out, 4, n * 13);
         for (const o of [8, 16, 24, 32, 36]) if (u32(b, o) >= end && u32(b, o) <= b.length) put32(out, o, u32(b, o) + moved);
@@ -158,12 +216,8 @@ export const ORDER_TABLES: Record<string, (b: Uint8Array) => OrderTable | null> 
   },
   pumaTracker: (b) => {
     // Positions with the same tracks, transposes and speed are one grid pattern (PumaTrackerParser).
-    const count = u16(b, 12) + 1, at = 80, firsts: number[] = [], seen = new Map<string, number>(), loaded: number[] = [];
-    for (let i = 0; i < count; i++) {
-      const key = b.subarray(at + i * 14, at + i * 14 + 13).join();
-      if (!seen.has(key)) seen.set(key, firsts.push(i) - 1);
-      loaded.push(seen.get(key)!);
-    }
+    const count = u16(b, 12) + 1, at = 80;
+    const { loaded, firsts } = sharedPatterns(count, (i) => b.subarray(at + i * 14, at + i * 14 + 13).join());
     return {
       at, stride: 14, loaded, patterns: firsts.length, record: (p) => b.subarray(at + firsts[p] * 14, at + (firsts[p] + 1) * 14), most: 256,
       finish: (out, n, moved) => {
@@ -236,11 +290,206 @@ export const ORDER_TABLES: Record<string, (b: Uint8Array) => OrderTable | null> 
       }
     });
   },
+  mmdc: (b) => mmdTable(b, 'MMDC'),
+  monotone: (b) => {
+    const end = b.indexOf(0xff, 95), count = (end < 0 ? 351 : Math.min(end, 351)) - 95;
+    return patternList(b, 95, count, 255, b[92], (out, n) => { out[95 + n] = 0xff; });
+  },
+  dss: (b) => {
+    const at = 0x59e, count = u16(b, 0x59c);
+    return patternList(b, at, count, 128, highest(b, at, count), (out, n) => put16(out, 0x59c, n),
+      { storage: (out, n) => ({ at: 0x61e, size: 1024, count: highest(out, at, n) }) });
+  },
+  davidHanney: (b) => {
+    const list = chunkAt(b, 4, 'SEQU'), info = chunkAt(b, 4, 'INFO');
+    if (!tag(b, 0, 'DSNG') || !list || !info) return null;
+    const blocks: number[] = [];
+    for (let o = 4; o + 8 <= b.length; o += 8 + u32(b, o + 4)) if (tag(b, o, 'BLK')) blocks.push(b[o + 3]);
+    const { at, size } = list, count = Math.min(u16(b, info.at), size);
+    return {
+      at, stride: 1, loaded: [...b.subarray(at, at + count)].map((id) => Math.max(0, blocks.indexOf(id))), patterns: blocks.length,
+      record: (p) => Uint8Array.of(blocks[p]), most: 0xffff,
+      finish: (out, n, moved) => { put32(out, at - 4, size + moved); put16(out, info.at + moved, n); },
+    };
+  },
+  digitalSonixChrome: (b, tune = 0) => {
+    // Entries of (first row, repeats, rows): the grid shows each block once and a repeated entry as that many positions.
+    const m = decodeDscModule(b), blocks = dscBlocks(m), entries = dscSubsongEntries(m, tune);
+    if (entries.length === 0) return null;
+    const played = entries.filter((e) => e.rows > 0);
+    const block = (e: DscEntry): number => blocks.findIndex((x) => x.firstRow === e.firstRow && x.rows === e.rows);
+    return {
+      at: 12, stride: 0, loaded: played.flatMap((e) => Array<number>(e.repeats).fill(block(e))), patterns: blocks.length,
+      record: () => new Uint8Array(0), most: Infinity, finish: () => {},
+      build: (order) => {
+        const list: DscEntry[] = [];
+        let run = -1;
+        for (const p of order) {
+          const last = list[list.length - 1];
+          if (p === run && last.repeats < 255) last.repeats++;
+          else list.push({ firstRow: blocks[p].firstRow, repeats: 1, rows: blocks[p].rows });
+          run = p;
+        }
+        const all = [...m.entries];
+        all.splice(m.entries.indexOf(entries[0]), entries.length, ...list);
+        return all.length > 255 ? `the file holds at most 255 song entries, the order needs ${all.length}` : encodeDscModule({ ...m, entries: all });
+      },
+    };
+  },
+  glueMon: (b) => {
+    // A byte with the list's size, then the list; the size places the patterns, and the end marks fill the rest.
+    const at = 159, room = b[158], count = b.indexOf(0xff, at) - at;
+    if (count < 1 || count >= room) return null;
+    return {
+      at, stride: 1, loaded: [...b.subarray(at, at + count)], patterns: highest(b, at, count), record: (p) => Uint8Array.of(p),
+      most: count + Math.floor((0x68 - room) / 2) * 2,
+      finish: (out, n, moved) => { out[158] = room + moved; out.fill(0xff, at + n, at + room + moved); },
+    };
+  },
+  majortom: (b) => {
+    // Transposes stand in a second list. The grid has a pattern per file pattern, then one per further transpose of it (MajorTomParser).
+    const at = 0x140, count = b[0x13a], stored = Math.min(Math.floor((b.length - 0x6240) / 1024), highest(b, at, count));
+    const views = range(0, stored).map((fp) => ({ fp, transpose: null as number | null })), loaded: number[] = [];
+    for (let i = 0; i < count; i++) {
+      const fp = b[at + i], transpose = b[at + 0x100 + i];
+      if (fp >= stored) continue;
+      views[fp].transpose ??= transpose;
+      const seen = views.findIndex((v) => v.fp === fp && v.transpose === transpose);
+      loaded.push(seen < 0 ? views.push({ fp, transpose }) - 1 : seen);
+    }
+    if (loaded.length !== count) return null;
+    return parallelLists(b, [{ at, stride: 1 }, { at: at + 0x100, stride: 1 }], loaded, views.length, 255, true,
+      (out, n) => { out[0x13a] = n; out[0x13c] = Math.min(b[0x13c], n - 1); });
+  },
+  synTracker: (b) => {
+    const count = Math.max(1, Math.min(u16(b, 0x10), 128));
+    return parallelLists(b, range(0, 8).map((i) => ({ at: 0x614 + i * 128, stride: 1 })), range(0, count), count, 128, true, (out, n) => put16(out, 0x10, n));
+  },
+  tronic: (b) => {
+    // Restart and length words per voice, then a list per voice of (pattern, transpose). Each voice loops on its own.
+    const lengths = range(0, 4).map((v) => u16(b, v * 4 + 2)), count = Math.max(...lengths) / 2;
+    const lists = lengths.map((_, v) => ({ at: 16 + lengths.slice(0, v).reduce((n, x) => n + x, 0), stride: 2 }));
+    const { loaded, firsts } = sharedPatterns(count, (i) => lists.map((l, v) => (i * 2 < lengths[v] ? u16(b, l.at + i * 2) : '-')).join());
+    return parallelLists(b, lists, loaded, firsts.length, 0x3fff, false, (out, n) => {
+      for (let v = 0; v < 4; v++) { put16(out, v * 4 + 2, n * 2); put16(out, v * 4, Math.min(u16(b, v * 4), (n - 1) * 2)); }
+    }, lengths.some((l) => l !== lengths[0]) ? 'its four voices have lists of different length' : undefined);
+  },
+  actionamics: (b) => {
+    // Three tables (track, note transpose, instrument transpose) of four lists each; the songs name positions by a byte.
+    const length = (i: number): number => u32(b, 2 + i * 4), info = 62 + length(0), at = info + length(1), room = length(2), total = room / 4;
+    const songsAt = at + room * 3 + range(5, 11).reduce((n, i) => n + length(i), 0);
+    const songs = range(0, Math.floor(length(11) / 4)).map((i) => songsAt + i * 4).filter((o) => u32(b, o) !== 0);
+    if (songs.length === 0 || length(3) !== room || length(4) !== room) return null;
+    const song = songs[0], first = b[song], last = b[song + 1], count = last - first + 1;
+    if (count < 1 || last >= total) return null;
+    const lists = range(0, 12).map((i) => ({ at: at + i * total + first, stride: 1 }));
+    return parallelLists(b, lists, range(0, count), count, 256 - (total - count), false, (out, n) => {
+      const added = n - count, moved = added * 12;
+      for (const i of [2, 3, 4]) put32(out, 2 + i * 4, room + added * 4);
+      put32(out, info, u32(b, info) + moved);
+      out[song + moved + 1] = first + n - 1;
+      out[song + moved + 2] = Math.min(b[song + 2], first + n - 1);
+      for (const s of songs.slice(1)) for (let i = 0; i < 3; i++) if (b[s + i] > last) out[s + moved + i] = b[s + i] + added;
+    }, songs.slice(1).some((s) => b[s] <= last && b[s + 1] >= first) ? 'another song in the file plays the same positions' : undefined);
+  },
+  digitalMugician: (b) => {
+    // Eight songs, a step count and a header each; Mugician II plays two of them side by side.
+    const counts = range(0, 8).map((i) => u32(b, 28 + i * 4)), two = b[9] === 0x32;
+    const list = (i: number) => ({ at: 204 + 8 * counts.slice(0, i).reduce((n, x) => n + x, 0), stride: 8 });
+    const song = range(0, 8).find((i) => counts[i] > 0 && counts[i] === b[76 + i * 16 + 3]
+      && b.subarray(list(i).at, list(i).at + counts[i] * 8).some((x) => x !== 0));
+    if (song === undefined) return null;
+    const count = counts[song], songs = two ? [song, song + 1] : [song];
+    if (two && !(counts[song + 1] >= count)) return null;
+    const lists = songs.map(list);
+    const { loaded, firsts } = sharedPatterns(count, (i) => lists.map((l) => b.subarray(l.at + i * 8, l.at + (i + 1) * 8).join()).join());
+    return parallelLists(b, lists, loaded, firsts.length, 255, false, (out, n) => {
+      for (const s of songs) {
+        put32(out, 28 + s * 4, counts[s] + n - count);
+        out[76 + s * 16 + 3] = b[76 + s * 16 + 3] + n - count;
+      }
+      out[76 + song * 16 + 1] = Math.min(b[76 + song * 16 + 1], n - 1);
+    });
+  },
+  psa: (b) => {
+    const list = u32(b, 44), store = u32(b, 48), songs = range(0, (u32(b, 40) - 56) / 8).map((i) => 56 + i * 8);
+    const start = u16(b, 56), end = u16(b, 58), at = list + start, count = (end - start) / 2;
+    const all = songs.flatMap((s) => range(0, (u16(b, s + 2) - u16(b, s)) / 2).map((i) => u16(b, list + u16(b, s) + i * 2)));
+    const patterns = Math.min(Math.floor((b.length - store) / 1024), Math.max(0, ...all) + 1);
+    const next = Math.min(store - list, ...songs.slice(1).map((s) => u16(b, s)).filter((o) => o >= end));
+    return {
+      at, stride: 2, loaded: range(0, count).map((i) => u16(b, at + i * 2)), patterns, record: (p) => Uint8Array.of(p >> 8, p),
+      // shortcut: the list grows only into free room up to the next list or the patterns; more needs every address in the instruments moved.
+      most: Math.floor((next - start) / 2), fixed: true,
+      locked: songs.slice(1).some((s) => u16(b, s) < end && u16(b, s + 2) > start) ? 'another song in the file plays the same positions' : undefined,
+      finish: (out, n) => {
+        put16(out, 58, start + n * 2);
+        if (u16(b, 60) !== 0xffff) put16(out, 60, Math.min(u16(b, 60), start + (n - 1) * 2));
+      },
+    };
+  },
+  sonicArrangerSas: (b) => {
+    // Pattern words of four voices per position in fixed room; the header names the first position and the one behind the last.
+    const first = u32(b, 4), at = 0x10 + first * 8;
+    let count = 0;
+    while (first + count < 512 && (count === 0 || first + count !== u32(b, 8)) && u16(b, at + count * 8) !== 0xffff) count++;
+    return {
+      at, stride: 8, loaded: range(0, count), patterns: count, record: (p) => b.subarray(at + p * 8, at + (p + 1) * 8), most: 512 - first, fixed: true,
+      finish: (out, n) => put32(out, 8, first + n),
+    };
+  },
+  tme: (b) => {
+    const at = 0x1aaa, count = u16(b, 0x1a84), songs = range(0, 16).map((i) => 4 + i * 4);
+    return {
+      at, stride: 12, loaded: range(0, count), patterns: count, record: (p) => b.subarray(at + p * 12, at + (p + 1) * 12), most: 255,
+      locked: songs.slice(1).some((s) => b[s + 1] > b[s]) ? 'the file holds several songs in one position list' : undefined,
+      finish: (out, n) => { put16(out, 0x1a84, n); out[5] = b[5] >= count ? n : Math.min(b[5], n); out[4] = Math.min(b[4], n - 1); },
+    };
+  },
+  markII: (b) => {
+    // The row count and the offsets of the sequences and samples behind the rows are words in the module's own player.
+    const l = identifyMarkII(b);
+    if (!l) return null;
+    const at = l.data, count = u16(b, l.songRows);
+    return {
+      at, stride: 8, loaded: range(0, count), patterns: count, record: (p) => b.subarray(at + p * 8, at + (p + 1) * 8), most: 0x7fff >> 3,
+      finish: (out, n, moved) => {
+        put16(out, l.songRows, n);
+        for (const o of [l.sequenceOffset, l.sequenceOffset + 4]) put32(out, o, u32(b, o) + moved);
+      },
+    };
+  },
+  peterVerswyvelenPacker: (b) => {
+    const count = u16(b, 250), at = 256 + u16(b, 248) * 2;
+    const { loaded, firsts } = sharedPatterns(count, (i) => b.subarray(at + i * 8, at + (i + 1) * 8).join());
+    return {
+      at, stride: 8, loaded, patterns: firsts.length, record: (p) => b.subarray(at + firsts[p] * 8, at + (firsts[p] + 1) * 8), most: 0xffe,
+      finish: (out, n) => {
+        if (n & 1) return `its player takes only an even number of positions, the order has ${n}`;
+        put16(out, 250, n);
+        put16(out, 252, Math.min(u16(b, 252), n - 1));
+      },
+    };
+  },
+  hippelCoSo: (b, tune = 0) => {
+    const [base, songs, headers] = [16, 20, 24].map((o) => u32(b, o));
+    const list = range(0, Math.max(1, Math.floor((headers - songs) / 6))).map((i) => songs + i * 6).filter((o) => u16(b, o + 2) > u16(b, o));
+    return hippelSteps(b, 32, base, 12, list, tune, false, Math.floor((songs - base) / 12), [20, 24, 28]);
+  },
+  jochenHippelST: (b, tune = 0) => {
+    const song = locateHstSong(b);
+    if (!song) return null;
+    const s = song.offset, packed = song.magic === 'COSO', h = packed ? s + 32 : s, word = (i: number): number => u16(b, h + 4 + i * 2);
+    const base = packed ? s + u32(b, s + 16) : h + 32 + (word(0) + word(1) + 2) * 64 + (word(2) + 1) * word(4), total = word(3) + 1;
+    const songs = base + total * 12;
+    return hippelSteps(b, h, base, 12, range(0, word(6)).map((i) => songs + i * 6), tune, true, total,
+      packed ? range(5, 8).map((i) => s + i * 4) : [], s);
+  },
 };
 
-/** OctaMED MMD0 and MMD1: a length word and 256 pattern numbers behind the 63 instruments. MMD2 and MMD3 keep section lists. */
-function mmdTable(b: Uint8Array): OrderTable | null {
-  if (!tag(b, 0, 'MMD') || b[3] > 0x31) return null;
+/** OctaMED MMD0, MMD1 and MMDC: a length word and 256 pattern numbers behind the 63 instruments. MMD2 and MMD3 keep section lists. */
+function mmdTable(b: Uint8Array, name = 'MMD'): OrderTable | null {
+  if (!tag(b, 0, name) || (name === 'MMD' && b[3] > 0x31)) return null;
   const at = u32(b, 8) + 504;
   return patternList(b, at + 4, u16(b, at + 2), 256, u16(b, at), (out, n) => put16(out, at + 2, n));
 }
@@ -251,8 +500,8 @@ const same = (a: ArrayLike<number>, b: ArrayLike<number>): boolean => a.length =
  * `exported` with the song's order in it. `loaded` is the module the song was opened from: an exporter that wrote the
  * order itself leaves a list that differs from it, and its file is returned as it is. So is the file of an unedited order.
  */
-export function writeOrder(exported: Uint8Array, loaded: Uint8Array, layoutId: string, song: TrackerSong): { bytes: Uint8Array; refused?: string } {
-  const table = ORDER_TABLES[layoutId]?.(exported), before = ORDER_TABLES[layoutId]?.(loaded);
+export function writeOrder(exported: Uint8Array, loaded: Uint8Array, layoutId: string, song: TrackerSong, tune = 0): { bytes: Uint8Array; refused?: string } {
+  const table = ORDER_TABLES[layoutId]?.(exported, tune), before = ORDER_TABLES[layoutId]?.(loaded, tune);
   const order = song.songPositions;
   if (!table || !before || order.length === 0 || same(order, before.loaded)) return { bytes: exported };
   const list = (b: Uint8Array, t: OrderTable): Uint8Array => b.subarray(t.at, t.at + t.loaded.length * t.stride);
@@ -264,6 +513,11 @@ export function writeOrder(exported: Uint8Array, loaded: Uint8Array, layoutId: s
   const added = order.find((p) => p >= table.patterns);
   if (added !== undefined) return refuse(`the file has no pattern ${added}`);
   if (order.length > table.most) return refuse(`this file holds at most ${table.most} positions, the order has ${order.length}`);
+
+  if (table.build) {
+    const made = table.build(order);
+    return typeof made === 'string' ? refuse(made) : { bytes: made };
+  }
 
   const { at, stride } = table, n = order.length, end = at + table.loaded.length * stride;
   // Samples behind the list must stay on an even address.
@@ -283,4 +537,14 @@ export function writeOrder(exported: Uint8Array, loaded: Uint8Array, layoutId: s
   trimmed.set(out.subarray(0, from));
   trimmed.set(out.subarray(from + cut), from);
   return { bytes: trimmed };
+}
+
+/** Formats without a pattern layout id, by the field that holds their module. */
+const TABLE_OF_FIELD = { dssFileData: 'dss', actionamicsFileData: 'actionamics', monotoneFileData: 'monotone' } as const;
+
+/** The ORDER_TABLES key of a song (or of the format store): its layout id, or the field its module is in. */
+export function orderTableId(layoutId: string | undefined, holder: { [F in keyof typeof TABLE_OF_FIELD]?: unknown }): string {
+  if (layoutId) return layoutId;
+  const field = (Object.keys(TABLE_OF_FIELD) as (keyof typeof TABLE_OF_FIELD)[]).find((f) => holder[f]);
+  return field ? TABLE_OF_FIELD[field] : '';
 }
