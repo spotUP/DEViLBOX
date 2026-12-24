@@ -217,6 +217,7 @@ int hy_wasm_replace(const unsigned char *file, unsigned long length) {
 /* order -1: the song stops, its voices go on */
 void hy_wasm_set_pos(int order, int row) {
   finish_block();
+  if (order >= (int)w16(ah_ram + SONG + 0x14)) order = row = 0; /* the order list got shorter: the core would stop */
   if (g_loaded) call(HY_SET_POS, g_work, 0, (uint32_t)order, (uint32_t)row, 0);
 }
 
@@ -414,4 +415,99 @@ int hy_wasm_write_block(unsigned char *f, unsigned long length, int block, const
   if (!hy_validate(f, length)) return 0;
   memcpy(f + at, old, size);
   return -1;
+}
+
+/* ---- another shape: tracks, orders, patterns, and samples ---- */
+
+static void put32(unsigned char *out, unsigned long at, unsigned long v) {
+  int i;
+  if (out) for (i = 0; i < 4; i++) out[at + i] = (unsigned char)(v >> (24 - i * 8));
+}
+
+/* `size` bytes (zeros when `from` is NULL) at the next multiple of four behind `end`; their offset. */
+static unsigned long put(unsigned char *out, unsigned long *end, const unsigned char *from, unsigned long size) {
+  const unsigned long at = (*end + 3) & ~3ul;
+  if (out) {
+    memset(out + *end, 0, at + size - *end);
+    if (from) memcpy(out + at, from, size);
+  }
+  *end = at + size;
+  return at;
+}
+
+/* The song `f` with other tracks, orders and patterns; its settings, instruments, samples, effects and names stay.
+ * shape: tracks, patterns, orders; for each track the track of `f` it was, or -1; the order list; the rows of each
+ * pattern. cells: all patterns, one after the other. The new length; out NULL only measures. */
+unsigned long hy_wasm_reshape(const unsigned char *f, const int *shape, const unsigned char *cells, unsigned char *out) {
+  const int tracks = shape[0], patterns = shape[1], orders = shape[2], count = f[0x11];
+  const int *was = shape + 3, *order = was + tracks, *rows = order + orders;
+  const unsigned char *pans = f + w32(f + 0x20), *old = f + w32(f + 0x2C);
+  unsigned long end = HEADER, at, table;
+  int i, j;
+  if (out) memcpy(out, f, HEADER);
+  at = put(out, &end, 0, (unsigned long)tracks);
+  put32(out, 0x20, at);
+  for (i = 0; out && i < tracks; i++) /* a new track: the centre, or the next Paula channel */
+    out[at + i] = was[i] >= 0 && was[i] < f[0x10] ? pans[was[i]] : f[0x07] & 1 ? i & 3 : 128;
+  at = put(out, &end, 0, (unsigned long)orders * 2);
+  put32(out, 0x24, at);
+  for (i = 0; out && i < orders; i++) {
+    out[at + i * 2] = (unsigned char)(order[i] >> 8);
+    out[at + i * 2 + 1] = (unsigned char)order[i];
+  }
+  table = put(out, &end, old, (unsigned long)count * 24);
+  put32(out, 0x2C, table);
+  for (i = 0; i < count; i++) put32(out, table + i * 24 + 4, put(out, &end, f + w32(old + i * 24 + 4), PATCH));
+  for (i = 0; i < count; i++) {
+    const unsigned char *own = old + i * 24;
+    if (!w32(own + 12)) continue;
+    for (j = 0; j < i && memcmp(old + j * 24 + 8, own + 8, 8); j++) {}
+    if (j == i) put32(out, table + i * 24 + 8, put(out, &end, f + w32(own + 8), w32(own + 12) + 1));
+    else if (out) memcpy(out + table + i * 24 + 8, out + table + j * 24 + 8, 4); /* two instruments share it */
+  }
+  put32(out, 0x30, put(out, &end, f + w32(f + 0x30), EFFECTS));
+  if (w32(f + 0x34)) put32(out, 0x34, put(out, &end, f + w32(f + 0x34), 32 + count * 24ul));
+  table = put(out, &end, 0, (unsigned long)patterns * 8);
+  put32(out, 0x28, table);
+  for (i = 0; i < patterns; i++) {
+    const unsigned long size = (unsigned long)rows[i] * tracks * 6;
+    put32(out, table + i * 8, put(out, &end, cells, size));
+    put32(out, table + i * 8 + 4, (unsigned long)rows[i] << 16);
+    cells += size;
+  }
+  if (out) {
+    out[0x10] = (unsigned char)tracks;
+    put32(out, 0x12, (unsigned long)patterns << 16 | (unsigned long)orders);
+    if ((int)w16(f + 0x16) >= orders) out[0x16] = out[0x17] = 0;
+  }
+  put32(out, 0x38, end);
+  return end;
+}
+
+/* The sample of an instrument: file offset, length, loop start, loop length, rate. */
+void hy_wasm_sample(const unsigned char *f, int instrument, int *out) {
+  const unsigned char *own = f + w32(f + 0x2C) + (instrument - 1) * 24;
+  int i;
+  for (i = 0; i < 4; i++) out[i] = (int)w32(own + 8 + i * 4);
+  out[4] = (int)w16(own + 2);
+}
+
+/* Gives an instrument another sample, without a loop. It goes behind the song, so nothing else moves; in the place of the
+ * old one when that is last and has no other user. `f` has room for size + 4 more bytes. The new length, or 0: refused. */
+unsigned long hy_wasm_set_sample(unsigned char *f, unsigned long length, int instrument, int rate, const unsigned char *sample, unsigned long size) {
+  unsigned char *table = f + w32(f + 0x2C), *own = table + (instrument - 1) * 24;
+  unsigned long end = length, at;
+  int i, users = 0;
+  if (instrument < 1 || instrument > f[0x11] || own[0] || !size || rate < 1 || rate > 65535) return 0;
+  for (i = 0; i < f[0x11]; i++) if (w32(table + i * 24 + 12) && w32(table + i * 24 + 8) + w32(table + i * 24 + 12) + 1 == length) users++;
+  if (users == 1 && w32(own + 12) && w32(own + 8) + w32(own + 12) + 1 == length) end = w32(own + 8);
+  at = put(f, &end, sample, size);
+  f[end++] = 0;
+  own[2] = (unsigned char)(rate >> 8);
+  own[3] = (unsigned char)rate;
+  memset(own + 8, 0, 16);
+  put32(own, 8, at);
+  put32(own, 12, size);
+  put32(f, 0x38, end);
+  return hy_validate(f, end) ? 0 : end;
 }

@@ -11,8 +11,8 @@ import {
 import { AmigaHybridEngine } from '@/engine/amigahybrid/AmigaHybridEngine';
 import { AmigaHybridKeyEngine } from '@/engine/amigahybrid/AmigaHybridKeyEngine';
 import { AmigaHybridControls } from '@components/instruments/controls/AmigaHybridControls';
-import { hybridSongPlots } from '@components/instruments/curves/amigaHybridCurves';
-import { getAmigaHybridWasm, writeHybridBlock, type AmigaHybridWasmModule } from '@/lib/import/formats/amigaHybridWasm';
+import { hybridSamplePlot, hybridSongPlots } from '@components/instruments/curves/amigaHybridCurves';
+import { describeAmigaHybrid, getAmigaHybridWasm, readHybridSample, writeHybridBlock, type AmigaHybridWasmModule } from '@/lib/import/formats/amigaHybridWasm';
 import { parseAmigaHybridFile } from '@/lib/import/formats/AmigaHybridParser';
 import { exportAmigaHybrid } from '@/lib/export/AmigaHybridExporter';
 import { readHybridSong, setHybridSongValue } from '@/lib/song/amigaHybridSongEdits';
@@ -66,13 +66,13 @@ const tracks = (f: ArrayBuffer): number[] => {
 
 async function open(path: string): Promise<TrackerSong> {
   const song = await parseAmigaHybridFile(songBuffer(path), 'test.hyb');
-  setGridBaseline(baselineOf(song.patterns)); // as applySong does
   useFormatStore.setState({
     amigaHybridFileData: song.amigaHybridFileData as ArrayBuffer, uadeEditableFileData: song.uadeEditableFileData as ArrayBuffer,
     uadeEditableFileName: 'test.hyb', uadePatternLayout: song.uadePatternLayout, songFormat: 'AmigaHybrid',
   } as never);
   useTrackerStore.setState({ patterns: song.patterns, patternOrder: song.songPositions } as never);
   useInstrumentStore.setState({ instruments: song.instruments, currentInstrumentId: 1 } as never);
+  setGridBaseline(baselineOf(song.patterns)); // as applySong does, after the patterns
   useProjectStore.getState().setMetadata({ name: 'test' });
   return song;
 }
@@ -240,5 +240,57 @@ describe('from the knob to the ear', () => {
     await set('softLimitOn', value('softLimitOn') ? 0 : 1);
     const start = [{ type: 'loadModule', moduleData: original, previewOnly: true }, { type: 'noteOn', instrument: 1, note: 49, velocity: 64 }];
     expect(await heard([...start, { type: 'swapModule', moduleData: file() }], 80)).toBeGreaterThan(0.004);
+  });
+});
+
+describe('the shape of the song and its samples', () => {
+  const playing = async (path: string): Promise<ReturnType<typeof vi.fn<(song: ArrayBuffer) => void>>> => {
+    replayer.song = await open(path);
+    const swapModule = vi.fn<(song: ArrayBuffer) => void>();
+    vi.spyOn(AmigaHybridEngine, 'hasInstance').mockReturnValue(true);
+    vi.spyOn(AmigaHybridEngine, 'getInstance').mockReturnValue({ swapModule } as unknown as AmigaHybridEngine);
+    useTransportStore.setState({ isPlaying: true });
+    return swapModule;
+  };
+  const last = (swap: { mock: { calls: ArrayBuffer[][] } }): ReturnType<typeof describeAmigaHybrid> => describeAmigaHybrid(m, new Uint8Array(swap.mock.calls.at(-1)![0]));
+
+  it('a changed order list reaches the playing song', async () => {
+    const swapModule = await playing(SONG);
+    useTrackerStore.getState().setPatternOrder([2, 0]);
+    await vi.waitFor(() => expect(swapModule).toHaveBeenCalled(), { timeout: 20000 });
+    expect(last(swapModule).orders).toEqual([2, 0]);
+    const start = { type: 'loadModule', moduleData: songBuffer(SONG) };
+    expect(await heard([start, { type: 'swapModule', moduleData: swapModule.mock.calls.at(-1)![0] }], 600)).toBeGreaterThan(0.004);
+  }, 60000);
+
+  it('an added track and an added pattern reach the playing song', async () => {
+    const swapModule = await playing(SONG);
+    const { tracks, patterns } = describeAmigaHybrid(m, new Uint8Array(file()));
+    useTrackerStore.getState().addChannel();
+    useTrackerStore.getState().addPattern(32);
+    expect(useTrackerStore.getState().patterns[0].channels.length).toBe(tracks + 1);
+    await vi.waitFor(() => {
+      expect(swapModule).toHaveBeenCalled();
+      expect([last(swapModule).tracks, last(swapModule).patterns.length]).toEqual([tracks + 1, patterns.length + 1]);
+    }, { timeout: 20000 });
+  }, 60000);
+
+  it('a sound file picked on the panel is in both files, drawn, and saved', async () => {
+    const song = await open(SONG);
+    const own = song.instruments.find((i) => i.amigaHybrid?.kind === 0)!;
+    useInstrumentStore.setState({ currentInstrumentId: own.id } as never);
+    const wave = Float32Array.from({ length: 2000 }, (_, i) => Math.sin(i / 5));
+    vi.stubGlobal('OfflineAudioContext', class { decodeAudioData() { return Promise.resolve({ length: 2000, numberOfChannels: 2, getChannelData: () => wave }); } });
+    const { findByLabelText } = render(<AmigaHybridControls config={own.amigaHybrid!} onChange={() => {}} />);
+    const picked = new File([new Uint8Array(4)], 'a.wav');
+    Object.defineProperty(picked, 'arrayBuffer', { value: () => Promise.resolve(new ArrayBuffer(4)) });
+    fireEvent.change(await findByLabelText('Sample file'), { target: { files: [picked] } });
+    await waitFor(() => expect(readHybridSample(m, new Uint8Array(file()), own.id).data.length).toBe(2000));
+    // The panel draws this text on a canvas.
+    expect(hybridSamplePlot(readHybridSample(m, new Uint8Array(file()), own.id), '').readout).toMatch(/^0\.070 s, 2860\d Hz$/);
+    expect(Buffer.from(useFormatStore.getState().uadeEditableFileData!).equals(Buffer.from(file()))).toBe(true);
+    const out = await exportAmigaHybrid({ ...song, uadeEditableFileData: useFormatStore.getState().uadeEditableFileData! });
+    expect(out.warnings).toEqual([]);
+    expect(readHybridSample(m, out.data, own.id).data[8]).toBe(Math.min(127, Math.round(Math.sin(8 / 5) * 128)));
   });
 });

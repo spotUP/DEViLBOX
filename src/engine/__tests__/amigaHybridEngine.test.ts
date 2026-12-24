@@ -12,7 +12,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { installWasmNodeFetches } from '@lib/import/__tests__/helpers/dwNodeFetch';
-import { getAmigaHybridWasm, readHybridBlock, writeHybridBlock, type AmigaHybridWasmModule } from '@/lib/import/formats/amigaHybridWasm';
+import { getAmigaHybridWasm, readHybridBlock, writeHybridBlock, type AmigaHybridWasmModule, describeAmigaHybrid, readHybridSample, withHybridSample } from '@/lib/import/formats/amigaHybridWasm';
 import { parseAmigaHybridFile } from '@/lib/import/formats/AmigaHybridParser';
 import { exportAmigaHybrid } from '@/lib/export/AmigaHybridExporter';
 import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
@@ -138,6 +138,93 @@ describe.skipIf(!existsSync(VASM) || !existsSync(CLI))('the wasm player is the 6
     }
     player._free(at);
     expect(worst).toBeLessThan(1e-5);
+  });
+});
+
+const TOOLS = existsSync(VASM) && existsSync(CLI);
+
+/** The saved file sounds the same in the app's player and on the native host. */
+function soundsAsNative(bytes: Uint8Array, name: string, count = 300): Buffer {
+  expect(bytes.length, 'the native memory map holds the song').toBeLessThan(WORK_AT - SONG_AT);
+  const at = player._malloc(bytes.length);
+  player.HEAPU8.set(bytes, at);
+  expect(player._hy_wasm_load(at, bytes.length, RATE)).toBe(0);
+  player._free(at);
+  const wasm = wasmBlocks(count);
+  if (TOOLS) {
+    const path = join(dir, name);
+    writeFileSync(path, bytes);
+    expect(wasm.equals(nativeBlocks(path, count))).toBe(true);
+  }
+  return wasm;
+}
+
+describe('another shape and another sample', () => {
+  it.each([SONG, EFFECTS, FOUR])('%s: tracks, orders and patterns are saved, load again equal, and sound as on the native host', async (path) => {
+    const song = await parseAmigaHybridFile(songBuffer(path), 'test.hyb');
+    const [first, second] = song.patterns;
+    const blank = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
+    for (const p of song.patterns) {
+      p.channels.splice(1, 1);
+      p.channels.push({ ...p.channels[0], id: `${p.id}-new`, channelMeta: undefined, rows: p.channels[0].rows.map(blank) });
+    }
+    first.length = 9;
+    for (const ch of first.channels) ch.rows.length = 9;
+    second.length += 7;
+    for (const ch of second.channels) ch.rows.push(...Array.from({ length: 7 }, blank));
+    second.channels[0].rows[second.length - 1] = { ...blank(), note: 49, instrument: 1 };
+    song.patterns.push(structuredClone(second));
+    song.songPositions = [song.patterns.length - 1, 0, 1, 1];
+
+    const out = await exportAmigaHybrid(song);
+    const back = await parseAmigaHybridFile(out.data, 'test.hyb');
+    const jumps = song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows)).filter((c) => c.effTyp === 0x0b && c.eff * 256 + (c.eff2 ?? 0) >= 4);
+    expect(out.warnings).toEqual(jumps.length ? [expect.stringMatching(new RegExp(`^${jumps.length} cell`))] : []);
+    for (const jump of jumps) Object.assign(jump, { effTyp: 0, eff: 0, eff2: 0 });
+    expect(back.songPositions).toEqual(song.songPositions);
+    const cells = (s: typeof song): unknown => s.patterns.map((p) => [p.length, p.channels.map((c) => c.rows)]);
+    expect(cells(back)).toEqual(cells(song));
+    expect(back.instruments.map((i) => i.amigaHybrid?.params)).toEqual(song.instruments.map((i) => i.amigaHybrid?.params));
+    const pans = (f: ArrayBuffer | Uint8Array): number[] => { const b = Buffer.from(f as Uint8Array); return [...b.subarray(b.readUInt32BE(0x20)).subarray(0, b[0x10])]; };
+    const was = pans(new Uint8Array(songBuffer(path)));
+    expect(pans(out.data)).toEqual([was[0], ...was.slice(2), path === FOUR ? (was.length - 1) & 3 : 128]);
+    expect(Buffer.from((await exportAmigaHybrid(back)).data).equals(Buffer.from(out.data)), 'saved again it does not grow').toBe(true);
+    expect(new Set(soundsAsNative(out.data, 'shape')).size).toBeGreaterThan(20);
+  });
+
+  it('a jump behind the end of a shorter order list goes, its note stays', async () => {
+    const song = await parseAmigaHybridFile(songBuffer(SONG), 'test.hyb');
+    song.songPositions = [0];
+    for (const p of song.patterns) for (const c of p.channels) for (const cell of c.rows) if (cell.effTyp === 0x0b) Object.assign(cell, { effTyp: 0, eff: 0, eff2: 0 });
+    Object.assign(song.patterns[0].channels[0].rows[2], { note: 50, instrument: 1, volume: 0, effTyp: 0x0b, eff: 0, eff2: 1 });
+    const out = await exportAmigaHybrid(song);
+    expect(out.warnings).toEqual([expect.stringMatching(/^1 cell/)]);
+    expect((await parseAmigaHybridFile(out.data, 'test.hyb')).patterns[0].channels[0].rows[2]).toMatchObject({ note: 50, instrument: 1, effTyp: 0 });
+  });
+
+  it('a loaded sample is in the file, sounds as on the native host, and a second one takes its place', () => {
+    const source = new Uint8Array(songBuffer(SONG));
+    const h = describeAmigaHybrid(player, source);
+    const i = h.patches.findIndex((p) => p.kind === 0) + 1;
+    expect(i).toBeGreaterThan(0);
+    const saw = Int8Array.from({ length: 5000 }, (_, n) => (n % 64) * 4 - 128);
+    const one = withHybridSample(player, source, i, saw, 28604)!;
+    expect(readHybridSample(player, one, i)).toEqual({ data: saw, rate: 28604, loopStart: 0, loopLength: 0 });
+    expect(describeAmigaHybrid(player, one).patterns).toEqual(h.patterns);
+    const before = soundsAsNative(source, 'old');
+    expect(soundsAsNative(one, 'sample').equals(before), 'the sample is heard').toBe(false);
+    const two = withHybridSample(player, one, i, saw.slice(0, 100), 22030)!;
+    expect(two.length).toBe(one.length - 4900);
+    expect(withHybridSample(player, source, h.patches.findIndex((p) => p.kind === 1) + 1, saw, 28604), 'a synth takes no sample').toBeNull();
+  });
+
+  it('a position behind the end of the order list plays from the start', () => {
+    load(SONG);
+    const start = wasmBlocks(50);
+    load(SONG);
+    player._hy_wasm_set_pos(200, 3);
+    expect(new Set(wasmBlocks(50)).size).toBeGreaterThan(20);
+    expect(new Set(start).size).toBeGreaterThan(20);
   });
 });
 

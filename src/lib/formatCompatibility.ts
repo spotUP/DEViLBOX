@@ -313,6 +313,8 @@ export function loadedFormatLimits(): FormatConstraints | null {
     // encoders. The MOD 'safe default' below warned 'Format Compatibility' on
     // merely loading MIDI.Cartoons 1 (2026-10-06): no MOD limits for them.
     if (fmt.eaglePlayerFileData || fmt.nuadeFileData) return null;
+    // The Amiga Hybrid player has 255 tracks and 256 rows; its exporter names what is over.
+    if (fmt.amigaHybridFileData) return null;
 
     // Detect format from editorMode or fileData
     if (fmt.hivelyFileData) return FORMAT_LIMITS.HVL ?? null;
@@ -350,6 +352,7 @@ export function channelCountIsFixed(): boolean {
   const fmt = getFormatStoreRefOrNull()?.getState() as FormatStore | undefined;
   if (!fmt) return false;
   if (fmt.editorMode === 'furnace' || fmt.editorMode === 'klystrack') return false;
+  if (fmt.amigaHybridFileData) return false; // software voices: the exporter writes any number of tracks
   return !!(
     fmt.uadeEditableFileData || fmt.gmeFileData || fmt.c64SidFileData || fmt.sc68FileData || fmt.sndhFileData || fmt.ayFileData ||
     fmt.zxtuneFileData || fmt.s98FileData || fmt.qsfFileData || fmt.gsfFileData || fmt.eaglePlayerFileData || fmt.nuadeFileData

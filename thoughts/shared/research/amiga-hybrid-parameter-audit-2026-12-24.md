@@ -12,10 +12,11 @@ Not applicable:
 - (b) MIDI for the title and the instrument names: they are text.
 - Instrument kind 3 (rendered at load): the player is silent on it, it has no parameters.
 - Correction table flag (header 0x06 bit 1), block size (0x0A): follow from the file and the mix rate, not choices of their own.
-- Numbers of tracks, instruments, patterns and orders (0x10 to 0x14): they change with the song's data, step (6).
+- Numbers of tracks, patterns and orders (0x10 to 0x14): edited in the grid and the order list, written on save (AmigaHybridExporter.ts). The number of instruments is fixed by the file.
+- Sample of a sample instrument: Load Sample button in the Sample section (AmigaHybridSampleControls.tsx); no MIDI route, it is a file. A new sample has no loop, and loop points have no control yet.
 - Pan has no effect in a four-channel song: the track table picks the Paula channel there. The knob stays usable.
 
-Plots: amplitude envelope, waveform of each oscillator, filter response, cutoff over time (plain and accented for acid), drive curve, LFO on pitch, cutoff and pulse width, glide, pitch envelope. Song effects: echoes of both delays, reverb level after each pass, chorus delay over time, soft limit transfer curve. No plot: reverb size, master level, song settings; volume, pan, tuning and sends (single levels); the sample section (its waveform comes with sample loading, step (6)); key follow (zero at C-4, the note the plots show).
+Plots: sample waveform, amplitude envelope, waveform of each oscillator, filter response, cutoff over time (plain and accented for acid), drive curve, LFO on pitch, cutoff and pulse width, glide, pitch envelope. Song effects: echoes of both delays, reverb level after each pass, chorus delay over time, soft limit transfer curve. No plot: reverb size, master level, song settings; volume, pan, tuning and sends (single levels); key follow (zero at C-4, the note the plots show).
 
 | # | Control (panel name) | Kind | Upstream line | Config key | Editor control | Faceplate control | MIDI route | Status |
 |---|----------------------|------|---------------|------------|----------------|-------------------|------------|--------|

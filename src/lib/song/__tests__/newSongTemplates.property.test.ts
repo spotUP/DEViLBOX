@@ -34,7 +34,7 @@ describe('New Song templates', () => {
   // transform of that graph takes about a minute, which would land on whichever
   // row exports first. Load it once here so each row times only its own work.
   beforeAll(async () => {
-    restoreFetch = installWasmNodeFetches([['davidwhittaker', 'DavidWhittaker'], ['bd', 'Bd'], ['digmug', 'DigMugEdit']]);
+    restoreFetch = installWasmNodeFetches([['davidwhittaker', 'DavidWhittaker'], ['bd', 'Bd'], ['digmug', 'DigMugEdit'], ['amiga-hybrid', 'AmigaHybrid']]);
     await import('@stores/useFormatStore');
   }, 180_000);
   afterAll(() => restoreFetch());

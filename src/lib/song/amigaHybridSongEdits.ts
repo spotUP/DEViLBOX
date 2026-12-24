@@ -1,12 +1,12 @@
 /**
- * amigaHybridSongEdits.ts - edit the effects and the song settings of an Amiga Hybrid song (.hyb). They belong to no
- * instrument and live in the bytes of the file only, so an edit writes the loaded file; saving, the next Play and the
+ * amigaHybridSongEdits.ts - edit the effects, the song settings and the samples of an Amiga Hybrid song (.hyb). They belong to no
+ * patch and live in the bytes of the file only, so an edit writes the loaded file; saving, the next Play and the
  * keyboard's node read it there. The playing song gets it by the route of a patch edit.
  */
 import {
   hybridSongMax, hybridSongPeriod, withHybridSongValue, type HybridSongBlocks, type HybridSongParam,
 } from '@/engine/amigahybrid/amigaHybridParams';
-import { describeAmigaHybrid, getAmigaHybridWasm, readHybridBlock, writeHybridBlock, type AmigaHybridWasmModule } from '@/lib/import/formats/amigaHybridWasm';
+import { describeAmigaHybrid, getAmigaHybridWasm, readHybridBlock, withHybridSample, writeHybridBlock, type AmigaHybridWasmModule } from '@/lib/import/formats/amigaHybridWasm';
 import { markInstrumentEdited } from '@/lib/song/gridBaseline';
 import { useFormatStore } from '@stores/useFormatStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -22,6 +22,35 @@ export function readHybridSong(m: AmigaHybridWasmModule, file: ArrayBuffer): Hyb
 function writeHybridSong(m: AmigaHybridWasmModule, file: ArrayBuffer, { effects, song }: HybridSongBlocks): ArrayBuffer | null {
   const first = writeHybridBlock(m, new Uint8Array(file), 0, effects);
   return (first && writeHybridBlock(m, first, -2, song)?.slice().buffer) ?? null;
+}
+
+/** The edited file takes the place of the loaded one: for saving, the next Play, and the song that plays. */
+async function takeEditedFile(edited: { amigaHybridFileData: ArrayBuffer; uadeEditableFileData: ArrayBuffer | null }): Promise<void> {
+  useFormatStore.setState(edited);
+  markInstrumentEdited(); // Play builds the song from the stores
+  useProjectStore.getState().markAsModified();
+  const [{ peekTrackerReplayer }, { debouncedWasmEngineReexport }] = await Promise.all([import('@engine/TrackerReplayer'), import('@stores/useTrackerStore')]);
+  const playing = peekTrackerReplayer()?.getSong();
+  if (playing?.amigaHybridFileData) Object.assign(playing, edited);
+  debouncedWasmEngineReexport(true);
+}
+
+/** The player's memory for a song is 8 MB; half of it leaves room for the voices, the delays and more patterns. */
+const MAX_FILE = 4 * 1024 * 1024;
+
+/** Give a sample instrument (from 1) 8 bit samples, `rate` of them per second at its base note. */
+export async function loadHybridSample(instrument: number, data: Int8Array, rate: number): Promise<void> {
+  const m = await getAmigaHybridWasm();
+  const { amigaHybridFileData: played, uadeEditableFileData: saved } = useFormatStore.getState();
+  if (!played) return;
+  const put = (file: ArrayBuffer): ArrayBuffer | null =>
+    (file.byteLength + data.length > MAX_FILE ? null : withHybridSample(m, new Uint8Array(file), instrument, data, rate)?.slice().buffer ?? null);
+  const file = put(played), copy = saved && put(saved);
+  if (!file || (saved && !copy)) {
+    notify.warning(data.length ? 'The sample is too long for the song' : 'The file holds no sound');
+    return;
+  }
+  await takeEditedFile({ amigaHybridFileData: file, uadeEditableFileData: copy });
 }
 
 /** Set one control; `normalized`: the value is 0 to 1 over its range (MIDI). */
@@ -44,17 +73,11 @@ export async function setHybridSongValue(def: HybridSongParam, value: number, no
     notify.warning(`${def.label}: the player cannot play the song with this value`);
     return;
   }
-  const edited = { amigaHybridFileData: file, uadeEditableFileData: copy };
-  useFormatStore.setState(edited);
+  const stored = takeEditedFile({ amigaHybridFileData: file, uadeEditableFileData: copy });
   const period = hybridSongPeriod(after);
   if (period !== hybridSongPeriod(before)) {
     const { instruments, updateInstrument } = useInstrumentStore.getState();
     for (const { id, amigaHybrid } of instruments) if (amigaHybrid) updateInstrument(id, { amigaHybrid: { ...amigaHybrid, period } });
   }
-  markInstrumentEdited(); // Play builds the song from the stores
-  useProjectStore.getState().markAsModified();
-  const [{ peekTrackerReplayer }, { debouncedWasmEngineReexport }] = await Promise.all([import('@engine/TrackerReplayer'), import('@stores/useTrackerStore')]);
-  const playing = peekTrackerReplayer()?.getSong();
-  if (playing?.amigaHybridFileData) Object.assign(playing, edited);
-  debouncedWasmEngineReexport(true);
+  await stored;
 }

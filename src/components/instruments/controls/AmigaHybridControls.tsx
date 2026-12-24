@@ -13,6 +13,7 @@ import { Toggle } from '@components/controls/Toggle';
 import { resolveColor } from '@components/ui/controlColor';
 import { hybridPlots } from '../curves/amigaHybridCurves';
 import { ParamSection } from '../shared/ParamSection';
+import { AmigaHybridSampleControls } from './AmigaHybridSampleControls';
 import { AmigaHybridSongControls, HybridPlotRow, HybridSelect } from './AmigaHybridSongControls';
 
 export interface AmigaHybridControlsProps {
@@ -96,6 +97,7 @@ export const AmigaHybridControls: React.FC<AmigaHybridControlsProps> = ({ config
           return (
             <ParamSection key={group} title={title}>
               <HybridPlotRow plots={plots[group]} />
+              {group === 'sample' && <AmigaHybridSampleControls config={config} color={colors[0]} />}
               <div className="flex flex-wrap items-end gap-3">{own.map(control)}</div>
             </ParamSection>
           );

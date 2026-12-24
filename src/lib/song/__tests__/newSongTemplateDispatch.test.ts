@@ -43,7 +43,7 @@ describe('New Song templates open through the product import without UADE', () =
   let restoreFetch: () => void = () => {};
   beforeAll(() => {
     // DigitalMugician's parser loads public/digmug/DigMugEdit; without it the native parse aborts and the import falls to UADE.
-    restoreFetch = installWasmNodeFetches([['davidwhittaker', 'DavidWhittaker'], ['digmug', 'DigMugEdit']]);
+    restoreFetch = installWasmNodeFetches([['davidwhittaker', 'DavidWhittaker'], ['digmug', 'DigMugEdit'], ['amiga-hybrid', 'AmigaHybrid']]);
   });
   afterAll(() => restoreFetch());
 

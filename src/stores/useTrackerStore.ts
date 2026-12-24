@@ -33,7 +33,8 @@ import { useTransportStore } from './useTransportStore';
 import { gtUltraOwnsTransport, gtUltraSeek } from '@engine/gtultra/gtUltraTransport';
 import { idGenerator } from '../utils/idGenerator';
 import { DEFAULT_PATTERN_LENGTH, DEFAULT_NUM_CHANNELS, MAX_PATTERN_LENGTH, MAX_CHANNELS, MIN_CHANNELS, MIN_PATTERN_LENGTH } from '../constants/trackerConstants';
-import { channelCountIsFixed, checkFormatViolation, getActiveFormatLimits, isViolationConfirmed } from '@/lib/formatCompatibility';
+import { channelCountIsFixed, checkFormatViolation, getActiveFormatLimits, isFormatChecksSuppressed, isViolationConfirmed } from '@/lib/formatCompatibility';
+import { markInstrumentEdited } from '@/lib/song/gridBaseline';
 import { SYSTEM_PRESETS, DivChanType } from '../constants/systemPresets';
 import { systemPresetThemeKey } from './formatTheme';
 import { autoNameChannels as computeAutoNames } from '@/bridge/analysis/ChannelNaming';
@@ -3134,6 +3135,15 @@ useTrackerStore.subscribe((state, prev) => {
     patterns: state.patterns,
     songPositions: state.patternOrder.length ? state.patternOrder : state.patterns.map((_, i) => i),
   });
+});
+
+// The Amiga Hybrid player takes the song as a file: another shape sends that file again. The mark makes the next Play
+// build it too, which an order list alone would not; a load sets the grid's baseline after this and clears it.
+useTrackerStore.subscribe((state, prev) => {
+  if (state.patterns === prev.patterns && state.patternOrder === prev.patternOrder) return;
+  if (isFormatChecksSuppressed() || !useFormatStore.getState().amigaHybridFileData || songStructureKey(state) === songStructureKey(prev)) return;
+  markInstrumentEdited();
+  debouncedWasmEngineReexport(true);
 });
 
 // Export mask constants for use in other modules. Re-export from the leaf

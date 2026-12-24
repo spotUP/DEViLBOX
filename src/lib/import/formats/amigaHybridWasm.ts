@@ -13,6 +13,9 @@ export interface AmigaHybridWasmModule {
   _hy_wasm_read_block(file: number, block: number, out: number): number;
   _hy_wasm_write_block(file: number, length: number, block: number, bytes: number): number;
   _hy_wasm_add_text(file: number, length: number): number;
+  _hy_wasm_reshape(file: number, shape: number, cells: number, out: number): number;
+  _hy_wasm_sample(file: number, instrument: number, out: number): void;
+  _hy_wasm_set_sample(file: number, length: number, instrument: number, rate: number, sample: number, size: number): number;
   HEAPU8: Uint8Array;
 }
 
@@ -157,4 +160,48 @@ export function decodeHybridCells(m: AmigaHybridWasmModule, cells: Uint8Array): 
 export function encodeHybridCell(m: AmigaHybridWasmModule, grid: Uint8Array, instruments: number, orders: number): Uint8Array | null {
   return withBytes(m, grid, HYBRID_CELL, (at, out) =>
     m._hy_wasm_encode_cell(at, instruments, orders, out) ? m.HEAPU8.slice(out, out + HYBRID_CELL) : null);
+}
+
+/** The tracks, order list and patterns a song gets. */
+export interface HybridShape {
+  /** For each track the track of the file it was, -1 for a new one. */
+  tracks: number[];
+  orders: number[];
+  /** Rows of each pattern. */
+  rows: number[];
+  /** File cells of all patterns, one after the other: rows x tracks x HYBRID_CELL. */
+  cells: Uint8Array;
+}
+
+/** The file with another shape; everything else in it stays. */
+export function withHybridShape(m: AmigaHybridWasmModule, file: Uint8Array, { tracks, orders, rows, cells }: HybridShape): Uint8Array {
+  const shape = new Uint8Array(Int32Array.of(tracks.length, rows.length, orders.length, ...tracks, ...orders, ...rows).buffer);
+  return withBytes(m, file, shape.length + cells.length, (at, shapeAt) => {
+    const cellsAt = shapeAt + shape.length;
+    m.HEAPU8.set(shape, shapeAt);
+    m.HEAPU8.set(cells, cellsAt);
+    return withBytes(m, new Uint8Array(0), m._hy_wasm_reshape(at, shapeAt, cellsAt, 0), (_, out) =>
+      m.HEAPU8.slice(out, out + m._hy_wasm_reshape(at, shapeAt, cellsAt, out)));
+  });
+}
+
+export interface HybridSample { data: Int8Array; loopStart: number; loopLength: number; rate: number }
+
+/** The sample of an instrument (from 1); empty when it has none. */
+export function readHybridSample(m: AmigaHybridWasmModule, file: Uint8Array, instrument: number): HybridSample {
+  const [offset, length, loopStart, loopLength, rate] = withBytes(m, file, 20, (at, out) => {
+    m._hy_wasm_sample(at, instrument, out);
+    return new Int32Array(m.HEAPU8.slice(out, out + 20).buffer);
+  });
+  return { data: new Int8Array(file.slice(offset, offset + length).buffer), loopStart, loopLength, rate };
+}
+
+/** The file with another sample, `rate` its samples per second at the base note; null when the player refuses it. */
+export function withHybridSample(m: AmigaHybridWasmModule, file: Uint8Array, instrument: number, data: Int8Array, rate: number): Uint8Array | null {
+  const room = data.length + 8; // behind the file, before the copy of the sample
+  return withBytes(m, file, room + data.length, (at, answer) => {
+    m.HEAPU8.set(new Uint8Array(data.buffer, data.byteOffset, data.length), answer + room);
+    const length = m._hy_wasm_set_sample(at, file.length, instrument, rate, answer + room, data.length);
+    return length ? m.HEAPU8.slice(at, at + length) : null;
+  });
 }

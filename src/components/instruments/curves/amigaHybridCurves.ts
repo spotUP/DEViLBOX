@@ -14,6 +14,7 @@ import {
   hybridCutoffHz, hybridCutoffStep, hybridDelaySeconds, hybridDrive, hybridKnee, hybridLfoHz, hybridMixRate, hybridParam, hybridReverbDamping,
   hybridReverbFeedback, hybridSeconds, hybridSongPeriod, hybridValue, type AmigaHybridConfig, type HybridGroup, type HybridSongBlocks, type HybridSongGroup,
 } from '@/engine/amigahybrid/amigaHybridParams';
+import type { HybridSample } from '@/lib/import/formats/amigaHybridWasm';
 import type { ResolvedCurve } from './CurveCanvas';
 import { fmtHz, fmtMs, logFrequencies } from './commonCurveModels';
 import { linspace, zResponsePoints } from './wasmSubtractiveModels';
@@ -266,5 +267,24 @@ export function hybridSongPlots({ effects: e, song }: HybridSongBlocks, colors: 
       curve: curve('Soft Limit', [0, 2], [0, 1.05]),
       series: [{ points: linspace(0, 2, 160).map((x) => [x, x <= knee ? x : knee + room * Math.tanh((x - knee) / room)]), color: first }],
     }],
+  };
+}
+
+const COLUMNS = 300;
+
+/** The sample at its base note: the lowest and highest value of each column. */
+export function hybridSamplePlot({ data, rate, loopStart, loopLength }: HybridSample, color: string): HybridPlot {
+  const seconds = data.length / (rate || 1), at = (i: number): string => `${(i / (rate || 1)).toFixed(3)} s`;
+  const step = Math.max(1, data.length / COLUMNS);
+  const points: Points = [];
+  for (let from = 0; from < data.length; from += step) {
+    let low = 127, high = -128;
+    for (let i = Math.floor(from); i < Math.min(data.length, from + step); i++) { low = Math.min(low, data[i]); high = Math.max(high, data[i]); }
+    points.push([from / rate, low / 128], [from / rate, high / 128]);
+  }
+  return {
+    curve: curve('Waveform', [0, seconds || 1], [-1, 1]),
+    series: [{ points, color }],
+    readout: data.length ? `${at(data.length)}, ${rate} Hz${loopLength ? `, loop from ${at(loopStart)} to ${at(loopStart + loopLength)}` : ''}` : 'No sample',
   };
 }
