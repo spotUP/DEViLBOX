@@ -1,6 +1,7 @@
 // Furnace SNES song -> Terrific Audio Driver (TAD) project parts: MML text, sample files and
 // project `brr_samples` entries. A format writer only: no playback, no compiling (that is the
 // vendored tad-compiler, tadCompilerWasm.ts). Anything TAD cannot express becomes a warning.
+import { MACRO_OPEN_KIND } from '@/lib/furnace/macroUnits';
 import type { FurnaceNativeData, FurnaceModuleSample, FurnaceRow } from '@/types/tracker';
 import type { FurnaceSNESConfig } from '@/types/instrument/furnace';
 import { createWavFile } from '@/lib/import/InstrumentConverter';
@@ -23,14 +24,21 @@ export interface TadInstrumentInput {
   useWave?: boolean;
   /** Furnace amiga.waveLen: wavetable length minus 1. */
   waveLen?: number;
-  /** Furnace macros by code (MACRO_NAMES); constant volume, wave and special macros are carried. loop/release 255 = none. */
-  macros?: { code?: number; data: ArrayLike<number>; loop?: number; release?: number; speed?: number; delay?: number; mode?: number }[];
+  /**
+   * Furnace macros by code (MACRO_NAMES); constant volume, wave and special macros are carried. loop/release 255 = none.
+   * `open` = DivInstrumentMacro::open (2 = ADSR, 4 = LFO, 8 = active release); ADSR / LFO values in current units (macroUnits.ts).
+   * `every`: an ADSR / LFO value is held this many Furnace ticks (set by the builder when the song does not fit).
+   */
+  macros?: { code?: number; data: ArrayLike<number>; loop?: number; release?: number; speed?: number; delay?: number; mode?: number; open?: number; every?: number }[];
 }
 
 /** Furnace macro `code` as one constant value, or undefined when absent or not constant. */
 function constantMacro(inst: TadInstrumentInput | undefined, code: number): number | undefined {
-  const d = inst?.macros?.find((m) => m.code === code && m.data.length > 0)?.data;
-  return d && Array.from(d).every((v) => v === d[0]) ? d[0] : undefined;
+  const m = inst?.macros?.find((x) => x.code === code && x.data.length > 0);
+  if (!m) return undefined;
+  const d = m.data;
+  if ((m.open ?? 0) & MACRO_OPEN_KIND) return d[0] === d[1] ? d[0] : undefined; // ADSR / LFO: bottom = top
+  return Array.from(d).every((v) => v === d[0]) ? d[0] : undefined;
 }
 
 /**
@@ -52,20 +60,27 @@ export function arpNote(note: number, v: number): number {
  * A looping / releasing macro unrolled over `n` Furnace ticks; `rel` = tick of the release (note-off, E7xx), Infinity = never.
  * Mirrors DivMacroStruct::doMacro (third-party/furnace-master/src/engine/macroInt.cpp:83-137): values are read at pos++;
  * once the release index was read and the macro is not released it loops to `loop` (when loop < rel) or holds the release
- * value (:118-124); release jumps to the release index (:90-93); at the end it loops (:125-131) or stops on its last value.
+ * value (:118-124); an active release (open bit 8) jumps to the release index (:90-93); at the end it loops (:125-131) or
+ * stops on its last value. ADSR and LFO macros (open bits 2 / 4) hold parameters in `d` and run through envelopeStep.
  */
-export function runMacro(m: { loop?: number; release?: number; speed?: number; delay?: number }, d: number[], n: number, rel: number, hadOut?: boolean[]): number[] {
+export function runMacro(m: { loop?: number; release?: number; speed?: number; delay?: number; open?: number; every?: number }, d: number[], n: number, rel: number, hadOut?: boolean[]): number[] {
   const len = d.length, loop = m.loop ?? 255, rl = m.release ?? 255, speed = Math.max(1, m.speed ?? 1);
   const out: number[] = [];
+  const env = (m.open ?? 0) & MACRO_OPEN_KIND ? envelopeStart(d, m.open!) : null, active = ((m.open ?? 8) & 8) !== 0;
   let pos = 0, delay = 0, began = true, has = true, val = d[0];
   for (let t = 0; t < n; t++) {
     const released = t >= rel;
-    if (released && pos < rl && rl < len) { delay = 0; pos = rl; }
+    if (env) { if (released && env.adsr && env.stage < 3) delay = 0; } else if (released && active && pos < rl && rl < len) { delay = 0; pos = rl; }
     if (delay > 0) { delay--; out.push(val); hadOut?.push(false); continue; }
     delay = began && (m.delay ?? 0) > 0 ? m.delay! : speed - 1;
     began = false;
     const wrote = has;
-    if (has) {
+    if (has && env) {
+      if (released && env.adsr && env.stage < 3) env.stage = 3;
+      if (env.stage === 4) has = false;
+      delay = envelopeStep(env, d) ?? delay;
+      val = env.val;
+    } else if (has) {
       val = d[pos++];
       if (pos > rl && !released) { if (loop < len && loop < rl) pos = loop; else pos--; }
       if (pos >= len) { if (loop < len && (loop >= rl || rl >= len)) pos = loop; else has = false; }
@@ -73,7 +88,57 @@ export function runMacro(m: { loop?: number; release?: number; speed?: number; d
     out.push(val);
     hadOut?.push(wrote);
   }
+  if (env && m.every) return out.map((_, i) => out[i - i % m.every!]);
   return out;
+}
+
+interface EnvelopeState { adsr: boolean; pos: number; stage: number; down: boolean; val: number }
+
+/** DivMacroStruct::prepare (macroInt.cpp:50-80): start position of an ADSR or LFO macro, 8 fraction bits. */
+function envelopeStart(d: number[], open: number): EnvelopeState {
+  const bottom = d[0] << 8, top = (d[1] << 8) | 0xff, phase = d[13] ?? 0, wave = (d[12] ?? 0) & 3;
+  if (open & 2) return { adsr: true, pos: d[0] > d[1] ? bottom | 0xff : bottom, stage: 0, down: false, val: d[0] };
+  const pos = wave === 0 ? (phase & 512 ? top + (((bottom - top) * (phase & 511)) >> 9) : bottom + (((top - bottom) * phase) >> 9))
+    : wave === 1 ? bottom + (((top - bottom) * phase) >> 10) : phase << 6;
+  return { adsr: false, pos, stage: 0, down: (phase & 512) !== 0, val: wave === 3 ? 0 : d[0] };
+}
+
+/**
+ * One step of an ADSR or LFO macro (macroInt.cpp:141-300). Returns the hold or sustain time when one starts.
+ * `dir` mirrors the maths when bottom is above top, as the second half of the Furnace switch does.
+ * expandProcMacro (nes/famistudioSong.ts) runs the same machine into a looped table, without the note release.
+ */
+function envelopeStep(e: EnvelopeState, d: number[]): number | undefined {
+  const inv = d[0] > d[1], dir = inv ? -1 : 1, n = (i: number) => d[i] ?? 0;
+  const bottom = (d[0] << 8) | (inv ? 0xff : 0), top = (d[1] << 8) | (inv ? 0 : 0xff);
+  const past = (limit: number, way: number) => way * (e.pos - limit) >= 0;
+  let wait: number | undefined;
+  if (e.adsr) {
+    const sustain = (n(5) << 8) | (inv ? 0 : 0xff);
+    if (e.stage === 0) { e.pos += dir * n(2); if (past(top, dir)) { e.pos = top; e.stage = 1; wait = n(3); } }
+    else if (e.stage === 1) { e.pos -= dir * n(4); if (past(sustain, -dir)) { e.pos = sustain; e.stage = 2; wait = n(6); } }
+    else if (e.stage < 4) { e.pos -= dir * n(e.stage === 2 ? 7 : 8); if (past(bottom, -dir)) { e.pos = bottom; e.stage = 4; } }
+    else e.pos = bottom;
+  } else {
+    const speed = n(11), wave = n(12) & 3;
+    if (wave === 3) return undefined; // Furnace has no fourth shape: the value stays 0
+    if (wave === 2) { e.pos = (e.pos + speed) & 65535; e.val = e.pos & 32768 ? d[1] : d[0]; return undefined; }
+    if (wave === 1) { e.pos += dir * speed; if (dir * (e.pos - top) > 0) e.pos -= top - bottom; }
+    else {
+      const way = e.down ? -dir : dir;
+      e.pos += way * speed;
+      if (way * (e.pos - (e.down ? bottom : top)) > 0) { e.down = !e.down; e.pos -= way * speed * 2; }
+    }
+  }
+  e.val = e.pos >> 8;
+  return wait;
+}
+
+/** Every value macro `m` can take: its steps, or for an ADSR / LFO macro each integer from bottom to top. */
+function macroValues(m: { data: ArrayLike<number>; open?: number }): number[] {
+  if (!((m.open ?? 0) & MACRO_OPEN_KIND)) return Array.from(m.data);
+  const low = Math.min(m.data[0], m.data[1]);
+  return Array.from({ length: Math.abs(m.data[1] - m.data[0]) + 1 }, (_, i) => low + i);
 }
 
 /** Macro `code` as per-Furnace-tick values before the hold, and the held value (same play rules as arpMacro). */
@@ -81,6 +146,7 @@ function stepMacro(inst: TadInstrumentInput | undefined, code: number): { steps:
   const m = inst?.macros?.find((x) => x.code === code && x.data.length > 0);
   if (!m) return undefined;
   const d = Array.from(m.data);
+  if ((m.open ?? 0) & MACRO_OPEN_KIND) return { steps: [], hold: runMacro(m, d, 1, Infinity)[0], run: (n, rel) => runMacro(m, d, n, rel), all: macroValues(m) };
   const hold = d[d.length - 1];
   if (!m.delay && d.every((v) => v === hold)) return { steps: [], hold };
   if ((m.loop ?? 255) < d.length || (m.release ?? 255) < d.length) return { steps: [], hold: d[0], run: (n, rel) => runMacro(m, d, n, rel), all: d };
@@ -250,6 +316,8 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
   const cap = input.echoDelayCap ?? 15;
   if (!sfx && echo.on && echo.delay > cap) warnings.push(`Echo delay ${echo.delay * 16} ms lowered to ${cap * 16} ms so the echo buffer fits in the 64 KiB of Audio-RAM.`);
   echo.delay = Math.min(echo.delay, cap);
+  const every = instruments.flatMap((i) => i?.macros ?? []).find((m) => m.every)?.every;
+  if (!sfx && every) warnings.push(`ADSR and LFO macros update every ${every} ticks so the song fits in the 64 KiB of Audio-RAM.`);
   if (echo.gainL !== echo.gainR) warnings.push(`Chip volume differs left ${echo.gainL} / right ${echo.gainR}; TAD has one voice volume, so both sides use the average.`);
   const chipGain = (echo.gainL + echo.gainR) / 254;
   const echoInit = { ...echo }; // header values
@@ -865,7 +933,7 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
             if (vibWant) {
               // Every arp / pitch-macro piece is its own compiler note: size the depth for the highest pitch register any piece reaches.
               const pm4 = instruments[ins]?.macros?.find((m) => m.code === 4 && m.data.length > 0);
-              const pmax = pm4 && pitchMacro(instruments[ins]) === undefined ? (pm4.mode ? 32767 : Math.max(...Array.from(pm4.data, Math.abs))) : 0;
+              const pmax = pm4 && pitchMacro(instruments[ins]) === undefined ? (pm4.mode ? 32767 : Math.max(...macroValues(pm4).map(Math.abs))) : 0;
               let reg = 0;
               for (const p of [tad, ...(am ? (am.all ?? am.steps).map((o) => arpNote(sound.note, o) - FURNACE_NOTE_OFFSET) : [])]) {
                 if (p >= 0 && p <= 95) reg = Math.max(reg, pitchReg(p));

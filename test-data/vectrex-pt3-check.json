@@ -1,0 +1,361 @@
+{
+ "ay8910/AY-3-8910_Jam": {
+  "inputHash": "9b57b073cd44327bfb239df2d1290800fbcfc1b9",
+  "pass": true,
+  "audible": 2998,
+  "ticks": [
+   3012,
+   3012
+  ],
+  "align": [
+   0,
+   10
+  ],
+  "diffs": 0,
+  "perReg": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "first": [],
+  "lossy": [
+   "noise period on some notes (changes do not fit 64 frames): 7"
+  ],
+  "cartBytes": 9933
+ },
+ "ay8910/AyMate": {
+  "inputHash": "07a8f6af41939a401d92c87d3f6d27651afe8696",
+  "pass": true,
+  "audible": 2998,
+  "ticks": [
+   3012,
+   3012
+  ],
+  "align": [
+   0,
+   10
+  ],
+  "diffs": 0,
+  "perReg": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "first": [],
+  "lossy": [
+   "envelope ratio macro that changes within a note (its last value plays from the start; PT3 sets the envelope once per row): 119",
+   "auto-envelope with arpeggio (the envelope stays on the row note; PT3 sets it once per row): 1"
+  ],
+  "cartBytes": 9458
+ },
+ "ay8910/Drifting in Colour": {
+  "inputHash": "636b72cd687ad3d8f3ffa8ce566eb3b300191a5f",
+  "pass": true,
+  "audible": 2987,
+  "ticks": [
+   3012,
+   3012
+  ],
+  "align": [
+   0,
+   10
+  ],
+  "diffs": 0,
+  "perReg": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "first": [],
+  "lossy": [
+   "vibrato or E5 pitch on some notes (dropped so the module fits): 33",
+   "macro release tail (no free PT3 sample; note cut): 68",
+   "envelope shape macro that changes within a note (its first value plays; PT3 sets the envelope once per row): 158",
+   "pitch macro on some notes (dropped so the module fits): 53",
+   "noise period on some notes (sample shared with the nearest one): 108",
+   "ornaments past 15 (dropped): 10",
+   "macro release tail (no free PT3 ornament; note cut): 36",
+   "volume or 0A change after the pattern end of a fading note (held): 70",
+   "effect 0A (not played; no PT3 command does this here): 63"
+  ],
+  "cartBytes": 24720
+ },
+ "ay8910/Flat Wave Society": {
+  "inputHash": "925fa846f9ef452e3b9b49ceb0b17602badb932c",
+  "pass": false,
+  "audible": 0,
+  "ticks": [
+   0,
+   3012
+  ],
+  "align": [
+   0,
+   0
+  ],
+  "diffs": 0,
+  "perReg": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "first": [],
+  "lossy": [
+   "arpeggio on a note outside PT3 C-1..B-8 (steps move from the edge note): 19",
+   "vibrato or pitch macro a little off pitch (PT3 has 31 samples; the note plays the nearest one, at most 35 cents off): 45"
+  ],
+  "cartBytes": 16917
+ },
+ "ay8910/Second_Addition": {
+  "inputHash": "9d7de0786f668de9cf7f6fcd96fc06753a41ff2b",
+  "pass": true,
+  "audible": 2998,
+  "ticks": [
+   3012,
+   3012
+  ],
+  "align": [
+   0,
+   10
+  ],
+  "diffs": 0,
+  "perReg": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "first": [],
+  "lossy": [
+   "envelope shape macro that changes within a note (its first value plays; PT3 sets the envelope once per row): 37",
+   "envelope ratio macro that changes within a note (its last value plays from the start; PT3 sets the envelope once per row): 10",
+   "vibrato or E5 pitch on some notes (dropped so the module fits): 1"
+  ],
+  "cartBytes": 28790
+ },
+ "ay8910/Vectrex_Torture": {
+  "inputHash": "e39b4e86f36ceb2ddfd20795a934d9beea0baac2",
+  "pass": true,
+  "audible": 2986,
+  "ticks": [
+   3012,
+   3012
+  ],
+  "align": [
+   0,
+   10
+  ],
+  "diffs": 0,
+  "perReg": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "first": [],
+  "lossy": [
+   "tick rate change (F0/FD/FE): row lengths and samples follow it, arps keep the start rate: 1",
+   "pitch macro on some notes (dropped so the module fits): 10",
+   "vibrato or pitch macro a little off pitch (PT3 has 31 samples; the note plays the nearest one, at most 35 cents off): 61",
+   "vibrato or E5 pitch on some notes (dropped so the module fits): 16",
+   "vibrato or E5 pitch on some notes (sample shared with the nearest baked note): 3",
+   "auto-envelope with arpeggio (the envelope stays on the row note; PT3 sets it once per row): 19"
+  ],
+  "cartBytes": 7053
+ },
+ "ay8910/cardboardmywater": {
+  "inputHash": "f664d9671e28ff16ab2e77522427a2646276f3e1",
+  "pass": true,
+  "audible": 2998,
+  "ticks": [
+   3012,
+   3012
+  ],
+  "align": [
+   0,
+   10
+  ],
+  "diffs": 0,
+  "perReg": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "first": [],
+  "lossy": [],
+  "cartBytes": 8080
+ },
+ "ay8910/demoscenetypebeat": {
+  "inputHash": "28d35df2169056946ec6097c148d424764ceaccb",
+  "pass": true,
+  "audible": 2998,
+  "ticks": [
+   3012,
+   3012
+  ],
+  "align": [
+   0,
+   10
+  ],
+  "diffs": 0,
+  "perReg": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "first": [],
+  "lossy": [],
+  "cartBytes": 11481
+ },
+ "ay8910/remark_music": {
+  "inputHash": "105a91fafe707a9ca8a794b3a4f39961235be8e6",
+  "pass": true,
+  "audible": 2998,
+  "ticks": [
+   3012,
+   3012
+  ],
+  "align": [
+   0,
+   10
+  ],
+  "diffs": 0,
+  "perReg": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "first": [],
+  "lossy": [],
+  "cartBytes": 6899
+ },
+ "ay8910/vibe_zone": {
+  "inputHash": "7ce3b88b1aa7cba97a575920ef5a7a10cace7feb",
+  "pass": true,
+  "audible": 2998,
+  "ticks": [
+   3012,
+   3012
+  ],
+  "align": [
+   0,
+   10
+  ],
+  "diffs": 0,
+  "perReg": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "first": [],
+  "lossy": [],
+  "cartBytes": 7934
+ }
+}

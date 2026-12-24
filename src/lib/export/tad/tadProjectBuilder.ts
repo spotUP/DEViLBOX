@@ -2,6 +2,7 @@
 // song, every `sfx:` subsong a sound effect. Compiles through the vendored tad-compiler (WASM) and
 // bundles an editable project, assembler exports, .spc previews and a README into one zip.
 import JSZip from 'jszip';
+import { MACRO_OPEN_KIND } from '@/lib/furnace/macroUnits';
 import type { FurnaceNativeData, FurnaceModuleSample } from '@/types/tracker';
 import type { FurnaceSNESConfig } from '@/types/instrument/furnace';
 import type { FurnaceWavetable } from '@/lib/import/formats/FurnaceSongParser';
@@ -19,7 +20,7 @@ import { TAD_AUDIO_RAM_BYTES, tadAudioRamBudget, tadAudioRamFromLog, tadAudioRam
 export function tadInstrumentFromFurnace(name: string, f: {
   snes?: FurnaceSNESConfig;
   amiga?: { initSample?: number; useNoteMap?: boolean; noteMap?: ({ freq: number; map: number } | { sample: number; frequency: number })[]; useWave?: boolean; waveLen?: number };
-  macros?: ReadonlyArray<{ code?: number; data?: ArrayLike<number>; loop?: number; release?: number; speed?: number; delay?: number; mode?: number }>;
+  macros?: ReadonlyArray<{ code?: number; data?: ArrayLike<number>; loop?: number; release?: number; speed?: number; delay?: number; mode?: number; open?: number }>;
 }): TadInstrumentInput {
   return {
     name,
@@ -30,7 +31,7 @@ export function tadInstrumentFromFurnace(name: string, f: {
     noteMap: f.amiga?.noteMap?.map((n) => ('map' in n ? n : { freq: n.frequency, map: n.sample })),
     useWave: f.amiga?.useWave,
     waveLen: f.amiga?.waveLen,
-    macros: f.macros?.map((m) => ({ code: m.code, data: m.data ?? [], loop: m.loop, release: m.release, speed: m.speed, delay: m.delay, mode: m.mode })),
+    macros: f.macros?.map((m) => ({ code: m.code, data: m.data ?? [], loop: m.loop, release: m.release, speed: m.speed, delay: m.delay, mode: m.mode, open: m.open })),
   };
 }
 
@@ -208,18 +209,25 @@ function overBytes(msg: string): number | null {
 }
 
 /**
- * When the project is too large for Audio-RAM: first lower the echo delay (the echo buffer is the one block the export
+ * When the project is too large for Audio-RAM: first update ADSR and LFO macros every 2, then every 4 ticks (each value is
+ * a slurred note in the song data), then lower the echo delay (the echo buffer is the one block the export
  * can shrink without touching sound data), then resample the largest WAV samples to lower rates, largest first, until
  * the compiler accepts it or every sample is at MIN_SAMPLE_RATE.
  */
 export async function buildTadProject(files: TadBuildFile[], create: CreateTadCompiler, locateFile?: (f: string) => string, loadAsset?: (f: string) => Promise<Uint8Array>): Promise<TadBuildResult> {
-  let cap = 15;
+  let cap = 15, every = 1;
+  const isEnvelope = (m: { data: ArrayLike<number>; open?: number }) => m.data.length > 0 && ((m.open ?? 0) & MACRO_OPEN_KIND) !== 0;
+  const hasEnvelope = files.some((f) => f.instruments.some((i) => i.macros?.some(isEnvelope)));
+  const coarse = (f: TadBuildFile): TadBuildFile => ({
+    ...f, instruments: f.instruments.map((i) => ({ ...i, macros: i.macros?.map((m) => (isEnvelope(m) ? { ...m, every } : m)) })),
+  });
   const rates = new Map<string, number>();
   for (;;) {
-    const { result: r, samples, shrunk } = await buildTadProjectOnce(files, create, locateFile, cap, loadAsset, rates);
+    const { result: r, samples, shrunk } = await buildTadProjectOnce(every > 1 ? files.map(coarse) : files, create, locateFile, cap, loadAsset, rates);
     if (r.ok) return r;
     const msg = r.warnings.join('\n');
     const over = overBytes(msg), buf = /echo buffer:\s+(\d+) bytes/.exec(msg);
+    if (over !== null && hasEnvelope && every < 4) { every *= 2; continue; }
     // compiler log: "echo buffer: N bytes" with 2048 bytes per 16 ms step
     const next = over !== null && buf ? Math.floor((Number(buf[1]) - over) / 2048) : -1;
     if (next >= 0 && next < cap) { cap = next; continue; }

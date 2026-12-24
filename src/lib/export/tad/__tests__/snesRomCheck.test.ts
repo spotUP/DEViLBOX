@@ -16,6 +16,7 @@ import path from 'node:path';
 import { parseFurnaceSong, toSequencerSamples, buildFurnaceNativeData } from '@/lib/import/formats/FurnaceSongParser';
 import { buildTadProject, tadInstrumentFromFurnace } from '../tadProjectBuilder';
 import type { CreateTadCompiler } from '../tadCompilerWasm';
+import { macroValuesFromPre245 } from '@/lib/furnace/macroUnits';
 
 const ROOT = path.resolve(__dirname, '../../../../..');
 const SONGS = path.join(ROOT, 'public/data/songs/furnace/snes');
@@ -80,7 +81,7 @@ describe.runIf(process.env.SNES_ROM_CHECK === '1')('snes-rom-check', () => {
       let v: Verdict;
       try {
         const module = await parseFurnaceSong(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
-        const file = { title: module.name || name, native: buildFurnaceNativeData(module), instruments: module.instruments.map((i) => tadInstrumentFromFurnace(i.name, i)), samples: toSequencerSamples(module), wavetables: module.wavetables };
+        const file = { title: module.name || name, native: buildFurnaceNativeData(module), instruments: module.instruments.map((i) => tadInstrumentFromFurnace(i.name, { ...i, macros: i.macros.map((x) => ({ ...x, data: module.version < 245 ? macroValuesFromPre245(x.data, x.type) : x.data, open: x.type & 15 })) })), samples: toSequencerSamples(module), wavetables: module.wavetables };
         const r = await buildTadProject([file], create as CreateTadCompiler, (f) => path.join(TAD, f), async (f) => new Uint8Array(readFileSync(path.join(TAD, f))));
         if (!r.playerRom) throw new Error(`no player ROM: ${(r.warnings.filter((w) => /rejected|failed|not built/.test(w)).join(' | ') || r.warnings.slice(0, 3).join(' | '))}`);
         const got = mesenKeyOns(r.playerRom, dir);

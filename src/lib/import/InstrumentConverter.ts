@@ -260,6 +260,8 @@ function convertFurnaceInstrument(
     feedback: furnaceData.fm?.feedback ?? 0,
     fms: furnaceData.fm?.fms ?? 0,
     ams: furnaceData.fm?.ams ?? 0,
+    fms2: furnaceData.fm?.fms2,
+    ams2: furnaceData.fm?.ams2,
     ops: furnaceData.fm?.ops ?? 4,
     opllPreset: furnaceData.fm?.opllPreset ?? 0,
     block: furnaceData.fm?.block ?? 0,
@@ -268,6 +270,11 @@ function convertFurnaceInstrument(
     kickFreq: furnaceData.fm?.kickFreq,
     snareHatFreq: furnaceData.fm?.snareHatFreq,
     tomTopFreq: furnaceData.fm?.tomTopFreq,
+    // Wave synth, X1-010 bank, SID3 and the NES DPCM map: the parser keeps them with the FM data on every chip.
+    ws: furnaceData.fm?.ws as FurnaceConfig['ws'],
+    x1BankSlot: furnaceData.fm?.x1BankSlot,
+    sid3: furnaceData.fm?.sid3 as FurnaceConfig['sid3'],
+    nes: furnaceData.fm?.nes as FurnaceConfig['nes'],
 
     // Operators (provide empty array if no FM)
     operators: furnaceData.fm?.operators?.map(op => ({
@@ -342,7 +349,7 @@ function convertFurnaceInstrument(
     // Game Boy (DIV_INS_GB)
     if (cc.gb) {
       const gb = cc.gb as { envVol: number; envDir: number; envLen: number; soundLen: number;
-        softEnv?: boolean; alwaysInit?: boolean; hwSeqLen?: number;
+        softEnv?: boolean; alwaysInit?: boolean; doubleWave?: boolean; hwSeqLen?: number;
         hwSeq?: Array<{ cmd: number; data: number }> };
       furnaceConfig.gb = {
         envVol: gb.envVol,
@@ -351,6 +358,7 @@ function convertFurnaceInstrument(
         soundLen: gb.soundLen,
         softEnv: gb.softEnv,
         alwaysInit: gb.alwaysInit,
+        doubleWave: gb.doubleWave,
         hwSeqLen: gb.hwSeqLen,
         hwSeq: gb.hwSeq,
       };
@@ -410,13 +418,15 @@ function convertFurnaceInstrument(
 
     // Namco 163 (DIV_INS_N163)
     if (cc.n163) {
-      const n163 = cc.n163 as { wave: number; wavePos: number; waveLen: number; waveMode: number; perChanPos?: boolean };
+      const n163 = cc.n163 as { wave: number; wavePos: number; waveLen: number; waveMode: number; perChanPos?: boolean; chPos?: number[]; chLen?: number[] };
       furnaceConfig.n163 = {
         wave: n163.wave,
         wavePos: n163.wavePos,
         waveLen: n163.waveLen,
         waveMode: n163.waveMode,
         perChPos: n163.perChanPos ?? false,
+        chPos: n163.chPos,
+        chLen: n163.chLen,
       };
     }
 

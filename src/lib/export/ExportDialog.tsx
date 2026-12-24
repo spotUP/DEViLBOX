@@ -1001,11 +1001,8 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                     Vectrex cartridge (.bin)
                   </h3>
                   <div className="space-y-3 text-sm font-mono text-text-secondary">
-                    <div>Plays the song once in real time and records the AY-3-8910 register writes. The cartridge runs on a Vectrex or an emulator and shows the title on screen. It holds at most 32 KB (no bank switching), so long songs are refused.</div>
-                    {ex.vectrexCartTempoWarning && (
-                      <div className="text-xs font-mono text-accent-warning">{ex.vectrexCartTempoWarning}</div>
-                    )}
-                    {ex.vectrexCartBusy && <div className="text-xs font-mono text-accent-primary">Recording the song. Wait for it to finish.</div>}
+                    <div>Converts the song to ProTracker 3 song data. The cartridge holds that data with its own player. It runs on a Vectrex or an emulator and shows the title on screen. It holds at most 32 KB (no bank switching), so a very long song is refused.</div>
+                    {ex.vectrexCartBusy && <div className="text-xs font-mono text-accent-primary">Converting the song. Wait for it to finish.</div>}
                   </div>
                 </div>
               )}

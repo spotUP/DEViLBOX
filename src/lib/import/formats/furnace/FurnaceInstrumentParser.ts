@@ -1396,7 +1396,8 @@ export function encodeInstrumentAsINS2(inst: FurnaceInstrument, formatVersion: n
   }
 
   // ── FM: FM operator data ──
-  if (inst.fm) {
+  // Without operators `fm` only carries the wave synth, X1-010 bank, SID3 or DPCM map written below.
+  if (inst.fm && inst.fm.operators.length > 0) {
     const fm = inst.fm;
     const lenPos = startFeature('FM');
 
@@ -1608,6 +1609,10 @@ export function encodeInstrumentAsINS2(inst: FurnaceInstrument, formatVersion: n
     writeUint8(n.waveLen);
     writeUint8(n.waveMode);
     writeUint8(n.perChanPos ? 1 : 0);
+    if (n.perChanPos) { // the 16 bytes readFeatureN1 takes when the flag is set
+      for (let i = 0; i < 8; i++) writeUint8(n.chPos?.[i] ?? 0);
+      for (let i = 0; i < 8; i++) writeUint8(n.chLen?.[i] ?? 0);
+    }
     endFeature(lenPos);
   }
 
@@ -1625,7 +1630,8 @@ export function encodeInstrumentAsINS2(inst: FurnaceInstrument, formatVersion: n
   }
 
   // ── SM: Sample mapping ──
-  if (inst.amiga && (inst.amiga.useSample || inst.amiga.useWave)) {
+  // Always written: without it Furnace falls back to sample 0, also for an instrument set to no sample (-1).
+  if (inst.amiga) {
     const a = inst.amiga;
     const lenPos = startFeature('SM');
     // initSample (int16)

@@ -6,6 +6,7 @@
  */
 import { isPt3 } from '@/engine/pt3/pt3EditWasm';
 import type { FurnaceModule } from '@lib/import/formats/FurnaceSongParser';
+import type { AyScrambleTarget } from '../FurnaceExporter';
 import { buildFurTap, fetchFurPlayer, furnaceToZx, type FurPlayer } from './furSong';
 import { buildZxPt3Tap, furnaceToPt3, playerHzFor, type Pt3Player } from './pt3Song';
 
@@ -68,9 +69,9 @@ const AY_CHIP = 0x80;
  * The live AY song as a Furnace module with nothing left out: a loaded .fur through Furnace's own writer (edits
  * included), a song composed for the AY through the writer that also feeds its playback. Only a song that mixes other
  * instruments or chips goes through the Scramble writer, which takes the AY voices out but keeps one speed, 50 Hz and
- * the arcade player's macros and effects.
+ * the arcade player's macros and effects (`fallback`: the machine whose AY clock it writes).
  */
-export async function liveAyModule(): Promise<{ module: FurnaceModule; subsong: number; warnings: string[] }> {
+export async function liveAyModule(fallback: AyScrambleTarget = 'zx128'): Promise<{ module: FurnaceModule; subsong: number; warnings: string[] }> {
   const [{ parseFurnaceSong }, { liveTrackerSong }, { composedFurnaceChip, withFurnaceDefaults }] = await Promise.all([
     import('@lib/import/formats/FurnaceSongParser'), import('@/lib/song/liveSong'), import('../furnaceChipSpec'),
   ]);
@@ -90,7 +91,7 @@ export async function liveAyModule(): Promise<{ module: FurnaceModule; subsong: 
     return { module: await parseFurnaceSong(file.bytes.slice().buffer), subsong: 0, warnings: file.warnings };
   }
   const { exportFurnaceAyScrambleFile } = await import('../moduleExportService');
-  const file = exportFurnaceAyScrambleFile('zx128');
+  const file = exportFurnaceAyScrambleFile(fallback);
   return { module: await parseFurnaceSong(file.bytes.slice().buffer), subsong: 0, warnings: file.warnings };
 }
 

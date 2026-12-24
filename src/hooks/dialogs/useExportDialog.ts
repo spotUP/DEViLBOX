@@ -422,7 +422,6 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     }
   }, [metadata, zxPt3Available]);
 
-  const vectrexCartTempoWarning = ayScrambleTempoWarning(bpm, 'vectrex');
   const [vectrexCartBusy, setVectrexCartBusy] = useState(false);
 
   const handleExportVectrexCart = useCallback(async (
@@ -431,21 +430,12 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
   ) => {
     setVectrexCartBusy(true);
     try {
-      const { exportFurnaceAyScrambleFile } = await import('@lib/export/moduleExportService');
-      const { parseFurnaceSong } = await import('@lib/import/formats/FurnaceSongParser');
-      const { furnaceToPt3 } = await import('@lib/export/zx/pt3Song');
-      const { buildVectrexPt3Cartridge, fetchVectrexPlayer } = await import('@lib/export/vectrex/vectrexCartridge');
-      const { VECTREX_AY_CLOCK } = await import('@lib/export/vectrex/pt3Tables');
-      const fur = exportFurnaceAyScrambleFile('vectrex');
-      fur.warnings.forEach((w) => notify.warning(w));
+      const { exportVectrexAyCartridge } = await import('@lib/export/vectrex/vectrexAyExport');
       const title = metadata.name || 'song';
-      const author = metadata.author && metadata.author !== 'Unknown' ? metadata.author : '';
-      const player = await fetchVectrexPlayer();
-      const song = furnaceToPt3(await parseFurnaceSong(fur.bytes.slice().buffer), 0, title, author, VECTREX_AY_CLOCK, 50, player.maxCartridge - player.dataOffset);
-      song.lossy.forEach((w) => notify.warning(w));
-      const r = buildVectrexPt3Cartridge(song.module, player, title.slice(0, 16), author || undefined);
+      const r = await exportVectrexAyCartridge(title, metadata.author && metadata.author !== 'Unknown' ? metadata.author : '');
+      r.warnings.forEach((w) => notify.warning(w));
       downloadFn(new Blob([r.bin as BlobPart], { type: 'application/octet-stream' }), `${title}.bin`);
-      notify.success(`Vectrex cartridge exported (PT3 song data ${r.moduleBytes} bytes, ${Math.round(song.frames / 50)} s, ${r.bin.byteLength} bytes).`);
+      notify.success(`Vectrex cartridge exported (PT3 song data ${r.moduleBytes} bytes, ${Math.round(r.seconds)} s, ${r.bin.byteLength} bytes).`);
       onClose();
     } catch (e) {
       notify.error(e instanceof Error ? e.message : 'Vectrex cartridge export failed.');
@@ -1009,7 +999,6 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     handleExportZxTap,
     zxTapBusy,
     handleExportVectrexCart,
-    vectrexCartTempoWarning,
     vectrexCartBusy,
     handleExportNesRom,
     handleExportGbRom,
