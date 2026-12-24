@@ -2,7 +2,7 @@
  * TFMXSynth.ts — DevilboxSynth wrapper for TFMX WASM engine
  *
  * Implements per-note triggering for TFMX instruments.
- * Each TFMXSynth instance owns one tfmx_create_player() handle.
+ * Each TFMXSynth instance owns one instrument handle of the worklet, which gives it a WASM player when a key plays it.
  *
  * Binary serialisation format for tfmx_load_instrument() matches tfmx_synth.cpp:
  *   [0..3]:   sndSeqsCount  u32LE
@@ -14,6 +14,7 @@
  *   [..]:                          sampleData
  */
 
+import { afterVoiceSetup } from '../wasm/afterVoiceSetup';
 import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import type { DevilboxSynth } from '@/types/synth';
 import type { TFMXConfig } from '@/types/instrument';
@@ -25,6 +26,9 @@ import { hippelNoteByteFor } from '@/lib/import/formats/HippelTfmxWalk';
 import { midiToNoteValue, noteValueToPitch } from '@/lib/tracker/noteValue';
 
 const macroNote = (note: string | number) => tfmxNoteForKey(typeof note === 'string' ? noteToMidi(note) : note);
+
+/** Handles are never reused, so a message for a disposed synth can not reach another one's instrument or the song. */
+let nextHandle = 0;
 
 export class TFMXSynth implements DevilboxSynth {
   readonly name = 'TFMXSynth';
@@ -67,28 +71,21 @@ export class TFMXSynth implements DevilboxSynth {
     await this.engine.ready();
   }
 
-  async setInstrument(config: TFMXConfig): Promise<void> {
+  /** The instrument upload in flight: a key pressed before it finishes plays once it does (as FCSynth). */
+  private _setup: Promise<void> | null = null;
+
+  setInstrument(config: TFMXConfig): Promise<void> {
+    this._setup = this.loadInstrument(config);
+    return this._setup;
+  }
+
+  private async loadInstrument(config: TFMXConfig): Promise<void> {
     await this.engine.ready();
+    if (this._disposed) return;
     if (this._macroIndex >= 0) { this.loadKeyDecoder(); return; }   // a macro instrument has no mini-module of its own
 
-    // Destroy old player if we have one
-    if (this._playerHandle >= 0) {
-      this.engine.sendMessage({ type: 'destroyPlayer', handle: this._playerHandle });
-      this._playerHandle = -1;
-    }
-
-    // Create a new player
-    this.engine.sendMessage({ type: 'createPlayer' });
-    this._playerHandle = await this.engine.waitForPlayerHandle();
-
-    if (this._playerHandle < 0) return; // Pool full — no player allocated
-
-    // Serialize and upload instrument
-    const blob = serializeTFMXConfig(config);
-    this.engine.sendMessage(
-      { type: 'loadInstrument', handle: this._playerHandle, buffer: blob },
-      [blob],
-    );
+    if (this._playerHandle < 0) this._playerHandle = nextHandle++;
+    this.updateConfig(config);
   }
 
   /** Re-upload instrument config to running WASM synth (for live parameter editing) */
@@ -109,7 +106,10 @@ export class TFMXSynth implements DevilboxSynth {
       this.engine.keyNote(this._macroIndex, macroNote(note), tfmxTypedVolume(useFormatStore.getState().tfmxNative, this._macroIndex));
       return;
     }
-    if (this._playerHandle < 0) return;
+    if (this._playerHandle < 0) {
+      afterVoiceSetup(this._setup, () => this._playerHandle >= 0, () => this.triggerAttack(note, time, velocity));
+      return;
+    }
 
     let midiNote: number;
     if (typeof note === 'string') {
@@ -138,7 +138,11 @@ export class TFMXSynth implements DevilboxSynth {
       else this.engine.keyRelease(this._macroIndex, macroNote(note));
       return;
     }
-    if (this._playerHandle < 0) return;
+    if (this._playerHandle < 0) {
+      // Keeps order with a queued attack (see triggerAttack)
+      afterVoiceSetup(this._setup, () => this._playerHandle >= 0, () => this.triggerRelease(note, time));
+      return;
+    }
     this.engine.sendMessage({ type: 'noteOff', handle: this._playerHandle, atTime: time });
   }
 

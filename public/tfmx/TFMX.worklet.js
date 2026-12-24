@@ -2,9 +2,12 @@
  * TFMX.worklet.js — AudioWorklet processor for TFMX WASM synth
  *
  * Architecture:
- *   - Multiple simultaneous instrument players (handles 0..MAX_PLAYERS-1)
- *   - Each player owns one tfmx_create_player() handle
- *   - Messages from main thread: init, createPlayer, destroyPlayer,
+ *   - One instrument per handle; the main thread picks the handle (TFMXSynth)
+ *     and the instrument's bytes stay here until destroyPlayer
+ *   - An instrument takes a WASM player slot (tfmx_create_player, 16 in all)
+ *     when a key plays it. Loading or stopping a song frees the slots, never
+ *     the instruments; with all slots taken the one keyed longest ago gives way
+ *   - Messages from main thread: init, destroyPlayer, resetPlayers,
  *     loadInstrument, noteOn, noteOff, setParam
  *   - Audio rendering: tfmx_render() per-player, mixed into stereo output
  *
@@ -27,8 +30,10 @@ class TFMXProcessor extends AudioWorkletProcessor {
     this.ctx         = null;
     this.initialized = false;
 
-    // Per-player state: { outPtrL, outPtrR }
+    // Per WASM slot: { outPtrL, outPtrR }
     this.players = {};
+    // handle -> { blob, slot } (slot -1: no player now), in the order they were last keyed
+    this.instruments = new Map();
 
     // Per-voice dub sends (worklets/channel-outputs.js).
     this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
@@ -45,74 +50,38 @@ class TFMXProcessor extends AudioWorkletProcessor {
         await this.initWasm(data.sampleRate, data.wasmBinary, data.jsCode);
         break;
 
-      case 'createPlayer': {
-        if (!this.wasm || !this.ctx) break;
-        const handle = this.wasm._tfmx_create_player(this.ctx);
-        if (handle >= 0) {
-          const floatBytes = 256 * 4; // 128 samples × 2 channels × 4 bytes
-          this.players[handle] = {
-            outPtrL: this.wasm._malloc(floatBytes),
-            outPtrR: this.wasm._malloc(floatBytes),
-          };
-          this.port.postMessage({ type: 'playerCreated', handle });
-        } else {
-          this.port.postMessage({ type: 'error', message: 'tfmx_create_player failed (max players reached)' });
-        }
+      case 'destroyPlayer':
+        if (this.wasm && this.ctx) this.freeSlot(data.handle);
+        this.instruments.delete(data.handle);
         break;
-      }
-
-      case 'destroyPlayer': {
-        if (!this.wasm || !this.ctx) break;
-        const h = data.handle;
-        if (this.players[h]) {
-          this.wasm._free(this.players[h].outPtrL);
-          this.wasm._free(this.players[h].outPtrR);
-          delete this.players[h];
-        }
-        this.wasm._tfmx_destroy_player(this.ctx, h);
-        break;
-      }
 
       case 'resetPlayers': {
-        // Free all player handles without destroying the WASM context.
-        // Called on stop() to prevent player pool exhaustion across song loads.
+        // Called on stop(): free all player slots without destroying the WASM context.
         if (!this.wasm || !this.ctx) break;
-        for (const hp of Object.keys(this.players)) {
-          const hi = parseInt(hp);
-          this.wasm._free(this.players[hi].outPtrL);
-          this.wasm._free(this.players[hi].outPtrR);
-          this.wasm._tfmx_destroy_player(this.ctx, hi);
-        }
-        this.players = {};
+        this.freeAllSlots();
         this._modulePlaying = false;
         break;
       }
 
       case 'loadInstrument': {
-        if (!this.wasm || !this.ctx) break;
-        const insData = new Uint8Array(data.buffer);
-        const ptr = this.wasm._malloc(insData.length);
-        const heap = new Uint8Array(this.wasm.HEAPU8.buffer, ptr, insData.length);
-        heap.set(insData);
-        const result = this.wasm._tfmx_load_instrument(this.ctx, data.handle, ptr, insData.length);
-        this.wasm._free(ptr);
-        if (result !== 0) {
-          this.port.postMessage({ type: 'error', message: `tfmx_load_instrument failed: ${result}` });
-        }
+        const ins = this.instruments.get(data.handle);
+        const slot = ins ? ins.slot : -1;
+        this.instruments.set(data.handle, { blob: new Uint8Array(data.buffer), slot });
+        if (slot >= 0) this.uploadInstrument(data.handle);
         break;
       }
 
-      case 'noteOn':
-        if (this.wasm && this.ctx) {
-          this.wasm._tfmx_note_on(this.ctx, data.handle, data.note, data.velocity || 100);
-        }
+      case 'noteOn': {
+        const slot = this.wasm && this.ctx ? this.slotForKey(data.handle) : -1;
+        if (slot >= 0) this.wasm._tfmx_note_on(this.ctx, slot, data.note, data.velocity || 100);
         break;
+      }
 
-      case 'noteOff':
-        if (this.wasm && this.ctx) {
-          this.wasm._tfmx_note_off(this.ctx, data.handle);
-        }
+      case 'noteOff': {
+        const slot = this.instruments.get(data.handle)?.slot ?? -1;
+        if (slot >= 0) this.wasm._tfmx_note_off(this.ctx, slot);
         break;
+      }
 
       // ── Keyboard decoder: the song's replayer with its sequencer off, a key starts a macro ──
       case 'keyLoad': {
@@ -150,14 +119,8 @@ class TFMXProcessor extends AudioWorkletProcessor {
       // ── Full-module playback messages ────────────────────────────────────
       case 'loadModule': {
         if (!this.wasm || !this.ctx) { this.port.postMessage({ type: 'error', message: 'TFMX not initialised' }); break; }
-        // Clean up any standalone instrument players from previous loads
-        for (const hp of Object.keys(this.players)) {
-          const hi = parseInt(hp);
-          this.wasm._free(this.players[hi].outPtrL);
-          this.wasm._free(this.players[hi].outPtrR);
-          this.wasm._tfmx_destroy_player(this.ctx, hi);
-        }
-        this.players = {};
+        // The module takes slot 0, whichever instrument holds it
+        this.freeAllSlots();
         const mdat = new Uint8Array(data.mdatBuffer);
         const smpl = data.smplBuffer ? new Uint8Array(data.smplBuffer) : null;
         const mdatPtr = this.wasm._malloc(mdat.byteLength);
@@ -200,6 +163,7 @@ class TFMXProcessor extends AudioWorkletProcessor {
         // Re-runs tfmx_load_module with patched bytes — used by macro editor
         // for live preview after instrument edits.
         if (!this.wasm || !this.ctx) break;
+        if (!this._moduleMode) this.freeAllSlots();   // no module yet: an instrument can hold its slot 0
         const wasPlaying = this._modulePlaying;
         this._modulePlaying = false;
         this.wasm._tfmx_module_stop(this.ctx);
@@ -280,43 +244,84 @@ class TFMXProcessor extends AudioWorkletProcessor {
 
       case 'setParam':
         if (this.wasm && this.ctx) {
-          this.wasm._tfmx_set_param(this.ctx, data.handle, data.paramId, data.value);
+          const slot = this.instruments.get(data.handle)?.slot ?? -1;
+          if (slot >= 0) this.wasm._tfmx_set_param(this.ctx, slot, data.paramId, data.value);
         }
         break;
 
       case 'setInstrumentParam': {
-        // Write a single byte into the miniMod buffer of a player handle.
-        // data.handle: player handle
-        // data.section: 0 = VolModSeq, 1 = SndModSeq
+        // Write one byte of an instrument: into its kept bytes (layout: serializeTFMXConfig) and
+        // into the player that sounds it now.
+        // data.section: 0 = VolModSeq (after the sound sequences), 1 = SndModSeq
         // data.byteIdx: byte index within the section
         // data.value: byte value (0-255)
-        if (this.wasm && this.ctx && this.wasm._tfmx_set_instrument_param) {
-          this.wasm._tfmx_set_instrument_param(
-            this.ctx,
-            data.handle | 0,
-            data.section | 0,
-            data.byteIdx | 0,
-            data.value | 0,
-          );
+        const ins = this.instruments.get(data.handle);
+        if (!ins) break;
+        const sndBytes = new DataView(ins.blob.buffer).getUint32(0, true) * 64;
+        const idx = data.byteIdx | 0;
+        if (idx >= 0 && idx < (data.section === 0 ? 64 : sndBytes)) {
+          ins.blob[12 + (data.section === 0 ? sndBytes : 0) + idx] = data.value;
+        }
+        if (ins.slot >= 0 && this.wasm._tfmx_set_instrument_param) {
+          this.wasm._tfmx_set_instrument_param(this.ctx, ins.slot, data.section | 0, idx, data.value | 0);
         }
         break;
       }
 
       case 'dispose':
         if (this.wasm && this.ctx) {
-          for (const h of Object.keys(this.players)) {
-            const hi = parseInt(h);
-            this.wasm._free(this.players[hi].outPtrL);
-            this.wasm._free(this.players[hi].outPtrR);
-            this.wasm._tfmx_destroy_player(this.ctx, hi);
-          }
-          this.players = {};
+          this.freeAllSlots();
           this.wasm._tfmx_dispose(this.ctx);
           this.ctx = null;
         }
         this.initialized = false;
         break;
     }
+  }
+
+  /** The WASM slot that plays instrument `handle`, taken now if it has none; -1: unknown instrument, or it does not load. */
+  slotForKey(handle) {
+    const ins = this.instruments.get(handle);
+    if (!ins) return -1;
+    this.instruments.delete(handle);
+    this.instruments.set(handle, ins);   // keyed last
+    if (ins.slot >= 0) return ins.slot;
+    let slot = this.wasm._tfmx_create_player(this.ctx);
+    if (slot < 0) {
+      for (const [h, other] of this.instruments) if (other.slot >= 0) { this.freeSlot(h); break; }
+      slot = this.wasm._tfmx_create_player(this.ctx);
+    }
+    if (slot < 0) return -1;
+    const floatBytes = 256 * 4; // 128 samples × 2 channels × 4 bytes
+    this.players[slot] = { outPtrL: this.wasm._malloc(floatBytes), outPtrR: this.wasm._malloc(floatBytes) };
+    ins.slot = slot;
+    if (!this.uploadInstrument(handle)) { this.freeSlot(handle); return -1; }
+    return slot;
+  }
+
+  /** Put an instrument's bytes in the slot it holds. */
+  uploadInstrument(handle) {
+    const { blob, slot } = this.instruments.get(handle);
+    const ptr = this.wasm._malloc(blob.length);
+    this.wasm.HEAPU8.set(blob, ptr);
+    const result = this.wasm._tfmx_load_instrument(this.ctx, slot, ptr, blob.length);
+    this.wasm._free(ptr);
+    if (result !== 0) this.port.postMessage({ type: 'error', message: `tfmx_load_instrument failed: ${result}` });
+    return result === 0;
+  }
+
+  freeSlot(handle) {
+    const ins = this.instruments.get(handle);
+    if (!ins || ins.slot < 0) return;
+    this.wasm._free(this.players[ins.slot].outPtrL);
+    this.wasm._free(this.players[ins.slot].outPtrR);
+    delete this.players[ins.slot];
+    this.wasm._tfmx_destroy_player(this.ctx, ins.slot);
+    ins.slot = -1;
+  }
+
+  freeAllSlots() {
+    for (const handle of this.instruments.keys()) this.freeSlot(handle);
   }
 
   async initWasm(sr, wasmBinary, jsCode) {

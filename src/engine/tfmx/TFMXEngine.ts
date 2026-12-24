@@ -56,7 +56,6 @@ export class TFMXEngine extends WASMChannelOutputsEngine {
   private static instance: TFMXEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
 
-  private _playerHandleResolvers: Array<(handle: number) => void> = [];
   private _positionCallbacks: Array<(update: TFMXModulePosition) => void> = [];
   private _songEndCallbacks: Array<() => void> = [];
   private _moduleLoadedInfo: { voices: number; songs: number; duration: number } = { voices: 0, songs: 0, duration: 0 };
@@ -128,20 +127,8 @@ export class TFMXEngine extends WASMChannelOutputsEngine {
 
         case 'error':
           console.error('[TFMXEngine]', data.message);
-          // Unblock any pending waitForPlayerHandle() callers (e.g. pool-full) with sentinel -1
-          if (this._playerHandleResolvers.length > 0) {
-            const resolve = this._playerHandleResolvers.shift()!;
-            resolve(-1);
-          }
           // A refusal rejects the load in flight (no-op when none is in flight).
           this.failModuleLoad(String(data.message ?? 'TFMX worklet error'));
-          break;
-
-        case 'playerCreated':
-          if (this._playerHandleResolvers.length > 0) {
-            const resolve = this._playerHandleResolvers.shift()!;
-            resolve(data.handle);
-          }
           break;
 
         case 'moduleLoaded':
@@ -196,12 +183,6 @@ export class TFMXEngine extends WASMChannelOutputsEngine {
     } else {
       this.workletNode.port.postMessage(msg);
     }
-  }
-
-  waitForPlayerHandle(): Promise<number> {
-    return new Promise<number>((resolve) => {
-      this._playerHandleResolvers.push(resolve);
-    });
   }
 
   // ── Full-module playback API (singleton engine pattern) ──────────────────

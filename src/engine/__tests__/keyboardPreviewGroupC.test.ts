@@ -332,8 +332,7 @@ describe('TFMX voice (Hippel TFMX / 7V instruments): the keyboard plays the deco
     // The key the keyboard sends for the grid note, as TFMXSynth maps it to the mini-module's pattern note
     const key = hippelKeyNoteByte(noteValueToMidi(n.note)!, keySeq);
     const b = await startWorklet('tfmx', 'TFMX');
-    await b.send({ type: 'createPlayer' });
-    const handle = (b.posted.find((p) => (p as { type?: string }).type === 'playerCreated') as unknown as { handle: number }).handle;
+    const handle = 0;
     await b.send({ type: 'loadInstrument', handle, buffer: serializeTFMXConfig(song.instruments.find((i) => i.id === n.ins)!.tfmx) });
     await b.send({ type: 'noteOn', handle, note: key, velocity: 100 });
     const pc = capture(b.proc, ticks + 1);
