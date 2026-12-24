@@ -93,7 +93,7 @@ function rebuildOnNewPlacement(patterns: PlacedPatterns, before: PlacedPatterns)
   if (_slottedInstruments.length === 0 || patterns === before) return;
   const mgr = getChannelRoutedEffectsManager();
   const placed = patterns.some((pattern, p) => pattern !== before[p] && pattern.channels.some((channel, ch) =>
-    channel !== before[p]?.channels[ch] && mgr?.getSlotForChannel(ch) && channel.rows.some(({ instrument }) =>
+    channel !== before[p]?.channels[ch] && (mgr?.getSlotForChannel(ch) || mgr?.holdsWholeChannel?.(ch)) && channel.rows.some(({ instrument }) =>
       !!instrument && _slottedInstruments.some((g) => (g.channelMask & (1 << ch)) === 0 && g.ids.includes(instrument)))));
   if (placed) scheduleWasmEffectRebuild();
 }

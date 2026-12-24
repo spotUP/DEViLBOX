@@ -32,6 +32,7 @@ import { ChannelShapeStage } from '../dub/ChannelShapeStage';
 import { DubChannelLifecycle, type DubChannelAction } from '@/lib/dub/dubChannelLifecycle';
 import { getMixerStoreRefOrNull, getTrackerStoreRef, registerRebuildDubConnections, scheduleWasmEffectRebuild } from '@stores/storeAccess';
 import { useDubStore } from '@stores/useDubStore';
+import { notify } from '@stores/useNotificationStore';
 import { effectiveDubSend } from '@/lib/dub/sendAudibility';
 import { connectAudio } from './connectAudio';
 import { createSlotSleeper, notesNear, type SlotSleeper } from './slotSleep';
@@ -175,6 +176,7 @@ export interface SlotRouting {
 }
 
 const NO_ROUTES: ReadonlyMap<number, SlotRoute> = new Map();
+const NO_CHANNELS: ReadonlySet<number> = new Set();
 
 /**
  * Which isolation slots a set of channel effects needs.
@@ -189,22 +191,27 @@ const NO_ROUTES: ReadonlyMap<number, SlotRoute> = new Map();
  *
  * A channel in a mixer group or with a send needs a slot even without effects;
  * sends are per channel, so such a channel shares with none.
+ *
+ * `own`: channels that need a slot of their own without any effect (ownSlotChannels).
  */
 export function planIsolationSlots(
   channelEffects: ReadonlyMap<number, EffectConfig[]>,
   routedEffects: ReadonlyMap<number, EffectConfig[]>,
   routes: ReadonlyMap<number, SlotRoute> = NO_ROUTES,
+  own: ReadonlySet<number> = NO_CHANNELS,
 ): PlannedIsolationSlot[] {
   const plan: PlannedIsolationSlot[] = [];
   const shared = new Map<string, PlannedIsolationSlot>();
-  for (const channelIndex of new Set([...channelEffects.keys(), ...routedEffects.keys(), ...routes.keys()])) {
+  for (const channelIndex of new Set([...channelEffects.keys(), ...routedEffects.keys(), ...routes.keys(), ...own])) {
     const inserts = (channelEffects.get(channelIndex) ?? []).filter(e => e.enabled);
     const routed = (routedEffects.get(channelIndex) ?? []).filter(e => e.enabled);
     const route = routes.get(channelIndex);
     const needsPath = route !== undefined && (route.group !== null || route.sends || route.pan === true);
-    if (inserts.length + routed.length === 0 && !needsPath) continue;
+    // A routed effect works on the sum of its channels, so a channel that has one stays in the shared slot.
+    const alone = own.has(channelIndex) && routed.length === 0;
+    if (inserts.length + routed.length === 0 && !needsPath && !alone) continue;
     const bit = 1 << channelIndex;
-    if (inserts.length > 0 || route?.sends || route?.pan) {
+    if (inserts.length > 0 || route?.sends || route?.pan || alone) {
       plan.push({ channels: [channelIndex], channelMask: bit, inserts, routed, ...(route && { route }) });
       continue;
     }
@@ -321,6 +328,12 @@ interface IsolationSlot {
   plannedMask: number;
   /** Slot index the instrument slot plays into; undefined is the master input. */
   into?: number;
+  /** Behind the inserts, in front of an aimed master effect: what the channel's sends carry. */
+  sendPoint: Tone.ToneAudioNode | { input: AudioNode; output: AudioNode } | AudioNode;
+  /** Native copy of sendPoint, made when the channel's dub send takes it. */
+  sendOut?: GainNode;
+  /** Last node of a one-channel slot that plays into the master input; a sidechain key moves it behind the master effects. */
+  exit: GainNode | null;
 }
 
 /** Sends a channel strip into a node, or back to the master input with null (ToneEngine.setChannelStripDestination). */
@@ -345,8 +358,11 @@ export class ChannelRoutedEffectsManager {
    *   Torn down and rebuilt alongside per-channel effect slots.
    */
   private sidechainConsumers = new Map<number, Set<AudioNode>>();
-  /** slotIndex -1: a copy tap on the channel's dub-send output (engines without isolation slots). */
-  private sidechainTaps = new Map<number, { slotIndex: number; outputGain: GainNode; worklet?: AudioWorkletNode }>();
+  /**
+   * slotIndex -1: no slot of its own. With `worklet` a copy tap on the channel's dub-send output; with `source`
+   * a branch of the slot or shape insert that already holds the channel.
+   */
+  private sidechainTaps = new Map<number, { slotIndex: number; outputGain: GainNode; worklet?: AudioWorkletNode; source?: GainNode }>();
   /**
    * The shape slot as an insert on the channel (owner 2026-12-18: "insert on
    * channel"): an isolation slot takes the channel out of the main mix and it
@@ -399,6 +415,15 @@ export class ChannelRoutedEffectsManager {
   private readonly unsubscribeBleed: () => void;
 
   private stripRouter: ChannelStripRouter | null = null;
+
+  /** Where each open dub send gets its channel from: the engine's dub output (dry), or the channel's own slot (with inserts). */
+  private dubSendFeeds = new Map<number, 'worklet' | 'slot'>();
+  /** The instrument chains of the last rebuild, when the engine gives instruments a slot. */
+  private slottedInstruments: readonly InstrumentEffectGroup[] = [];
+  /** Channels the last plan wanted alone, fitted or not: asking for these again changes nothing. */
+  private ownChannels: ReadonlySet<number> = NO_CHANNELS;
+  /** Channels the user was told have no free output. */
+  private toldWithoutOutput = new Set<number>();
 
   constructor(masterEffectsInput: Tone.Gain) {
     this.masterEffectsInput = masterEffectsInput;
@@ -481,10 +506,15 @@ export class ChannelRoutedEffectsManager {
         try { tap.outputGain.disconnect(); } catch { /* */ }
         this.sidechainTaps.delete(channelIndex);
         if (tap.slotIndex < 0) {
+          if (tap.source) {
+            try { tap.source.disconnect(tap.outputGain); } catch { /* */ }
+            const exit = this._ownSlotOf(channelIndex)?.exit;
+            if (exit) { exit.disconnect(); connectAudio(exit, this.masterEffectsInput); }
+          }
           // Copy tap: close the output unless the channel's dub send still uses it.
           if (tap.worklet) {
             try { tap.worklet.disconnect(tap.outputGain, dubOutputBaseOf(tap.worklet) + channelIndex); } catch { /* */ }
-            if (!this.dubLifecycle.isDesired(channelIndex)) {
+            if (!this.dubLifecycle.isDesired(channelIndex) || this.dubSendFeeds.get(channelIndex) === 'slot') {
               tap.worklet.port.postMessage(dubChannelMessage('dubChannelDisable', channelIndex));
             }
           }
@@ -528,6 +558,24 @@ export class ChannelRoutedEffectsManager {
     const audioContext = engine.getAudioContext();
     if (!workletNode || !audioContext) return false;
 
+    // The channel already left the main mix through a slot: a second slot would play it twice, so key on that one.
+    const held = this.getSlotForChannel(channelIndex);
+    if (held && held.channels.length > 1) return this._allocateSidechainCopyTap(channelIndex, engine);
+    const source = held?.outputGain ?? this.shapeInserts.get(channelIndex)?.tap;
+    if (source) {
+      const branch = audioContext.createGain();
+      source.connect(branch);
+      for (const node of this.sidechainConsumers.get(channelIndex) ?? []) {
+        try { branch.connect(node); } catch { /* */ }
+      }
+      // Past the master effects like a key slot, or the key ducks itself.
+      const postFx = getPostEffectsInput();
+      if (held?.exit && postFx) { held.exit.disconnect(); connectAudio(held.exit, postFx); }
+      this.sidechainTaps.set(channelIndex, { slotIndex: -1, outputGain: branch, source });
+      this._askOwnSlot(channelIndex);
+      return true;
+    }
+
     // Find a free slot (not used by effects or other sidechain taps)
     const usedSlots = new Set<number>();
     for (const slot of this.slots) { if (slot) usedSlots.add(slot.slotIndex); }
@@ -540,6 +588,7 @@ export class ChannelRoutedEffectsManager {
     }
     if (freeSlot < 0) {
       console.warn('[ChannelRoutedEffects] No free isolation slots for sidechain tap ch' + (channelIndex + 1));
+      this._tellWithoutOutput([channelIndex]);
       return false;
     }
 
@@ -587,6 +636,7 @@ export class ChannelRoutedEffectsManager {
 
     this.sidechainTaps.set(channelIndex, { slotIndex: freeSlot, outputGain, worklet: workletNode });
     console.log(`[ChannelRoutedEffects] Sidechain tap: slot ${freeSlot} → ch${channelIndex + 1} (routed back to mix)`);
+    this._askOwnSlot(channelIndex);
     return true;
   }
 
@@ -758,6 +808,9 @@ export class ChannelRoutedEffectsManager {
 
   private _applyShapeTo(ch: number, fx: import('../dub/PerChannelDubFx').PerChannelDubFx): void {
     const { kind, value } = this.getEffectiveChannelShape(ch);
+    // The slot this send is taken from has shaped the channel already.
+    // shortcut: a synth on the same channel then sends unshaped; upgrade by shaping the channel strip.
+    if (fx === this.perChannelFx.get(ch) && this.dubSendFeeds.get(ch) === 'slot') { fx.setShape('off', 0); return; }
     fx.setShape(kind, value);
   }
 
@@ -770,12 +823,110 @@ export class ChannelRoutedEffectsManager {
       ?? (ch === 0 ? this.dubBus?.getWholeMixFx() : null) ?? this.perChannelFx.get(ch) ?? null;
   }
 
+  // ── A channel's own slot ──────────────────────────────────────────
+  //
+  // A channel leaves the main mix through ONE slot, and everything that takes the whole channel (sidechain key, shape,
+  // dub send) hangs on it. Each used to take a slot or an engine output of its own, past the inserts and in place of
+  // the instrument slots: the effects were not heard there, or the channel played twice.
+
+  private _ownSlotOf(ch: number): IsolationSlot | null {
+    return this.slots.find(s => s && s.channels.length === 1 && s.channels[0] === ch) ?? null;
+  }
+
+  /** A key tap, shape insert or open dub send takes the whole channel, instruments with effects included. */
+  holdsWholeChannel(ch: number): boolean {
+    return this.sidechainTaps.has(ch) || this.shapeInserts.has(ch) || this.dubSendFeeds.has(ch);
+  }
+
+  private _hasInstrumentEffects(ch: number): boolean {
+    return this.slottedInstruments.some(g => (g.channelMask & (1 << ch)) !== 0);
+  }
+
+  /**
+   * Channels that need a slot of their own even without inserts: two of key and shape together, or either one on a
+   * channel where an instrument with effects plays. `sends` adds the open dub sends of such channels.
+   */
+  private _ownSlotChannels(effects: Iterable<EffectConfig[]>, sends: boolean): Set<number> {
+    const keyed = new Set(this.sidechainConsumers.keys());
+    for (const config of [...effects].flat()) {
+      const source = Number(config.sidechainSource ?? config.parameters?.sidechainSource ?? -1);
+      if (config.enabled && Number.isInteger(source) && source >= 0) keyed.add(source);
+    }
+    const own = new Set<number>();
+    for (let ch = 0; ch < MAX_DUB_CHANNELS; ch++) {
+      const uses = Number(keyed.has(ch)) + Number(this.getEffectiveChannelShape(ch).kind !== 'off');
+      if (uses === 2 || (this._hasInstrumentEffects(ch) && (uses > 0 || (sends && this.channelDubSendValues[ch] > 0)))) own.add(ch);
+    }
+    return own;
+  }
+
+  /** A key, shape or send was turned on while the song plays: rebuild once if the channel now needs its own slot. */
+  private _askOwnSlot(ch: number): void {
+    if (this.ownChannels.has(ch) || this.getSlotForChannel(ch) || !this._ownSlotChannels([], true).has(ch)) return;
+    this.ownChannels = new Set([...this.ownChannels, ch]);
+    scheduleWasmEffectRebuild();
+  }
+
+  /** One message naming the channels whose effects found no free output, not repeated while it stays so. */
+  private _tellWithoutOutput(channels: readonly number[]): void {
+    const fresh = channels.filter(ch => !this.toldWithoutOutput.has(ch)).sort((a, b) => a - b);
+    if (fresh.length === 0) return;
+    for (const ch of fresh) this.toldWithoutOutput.add(ch);
+    notify.warning(`The player of this song has no free output left, so some effects are not heard on channel ${fresh.map(ch => ch + 1).join(', ')}.`);
+  }
+
+  /**
+   * Connect a channel's dub send. A channel with its own slot sends what a synth channel's strip sends: the sound
+   * behind its inserts and instrument effects. Any other channel is dry in its slot too, so the engine's copy is right.
+   */
+  private _feedDubSend(ch: number, gain: GainNode, worklet: AudioWorkletNode): boolean {
+    const output = dubOutputBaseOf(worklet) + ch;
+    const slot = this._ownSlotOf(ch);
+    const was = this.dubSendFeeds.get(ch);
+    try { worklet.disconnect(gain, output); } catch { /* not connected */ }
+    if (slot) {
+      if (!slot.sendOut) {
+        slot.sendOut = slot.outputGain.context.createGain();
+        connectAudio(slot.sendPoint, slot.sendOut);
+      }
+      slot.sendOut.connect(gain);
+      // The engine need not render the channel a second time, unless a sidechain key listens to that copy.
+      if (was !== 'slot' && !this._keyedOnCopy(ch)) worklet.port.postMessage(dubChannelMessage('dubChannelDisable', ch));
+    } else {
+      if (output >= worklet.numberOfOutputs) return false;
+      worklet.port.postMessage(dubChannelMessage('dubChannelEnable', ch));
+      worklet.connect(gain, output);
+    }
+    this.dubSendFeeds.set(ch, slot ? 'slot' : 'worklet');
+    this._reshapeSend(ch);
+    return true;
+  }
+
+  private _keyedOnCopy(ch: number): boolean {
+    const tap = this.sidechainTaps.get(ch);
+    return !!tap?.worklet && tap.slotIndex < 0;
+  }
+
+  /** The slots changed: move the sends whose channel got or lost its own slot. */
+  private _refeedDubSends(worklet: AudioWorkletNode): void {
+    for (const [ch, feed] of [...this.dubSendFeeds]) {
+      const gain = this.channelDubGains[ch];
+      if (!gain || (feed === 'worklet' && !this._ownSlotOf(ch))) continue;
+      try { this._feedDubSend(ch, gain, worklet); } catch (e) { console.warn(`[ChannelRoutedEffects] ch${ch + 1} dub send reconnect failed:`, e); }
+    }
+  }
+
+  private _reshapeSend(ch: number): void {
+    const fx = this.perChannelFx.get(ch);
+    if (fx) this._applyShapeTo(ch, fx);
+  }
+
   // ── Shape slot as a channel insert ────────────────────────────────
 
   /**
    * A tap or shape insert plays its whole channel, so the instrument slots leave that channel to it:
-   * rendered by both, the instrument would leave the main mix twice.
-   * shortcut: the instrument's effects are not heard on such a channel; upgrade by pairing the tap with an instrument slot.
+   * rendered by both, the instrument would leave the main mix twice. The next rebuild gives such a channel a slot of
+   * its own that the instrument slot plays into (ownSlotChannels).
    */
   private _fitInstrumentSlots(engine: Pick<IsolationCapableEngine, 'updateIsolationMask'>, joining?: number): void {
     let taken = joining === undefined ? 0 : 1 << joining;
@@ -812,14 +963,25 @@ export class ChannelRoutedEffectsManager {
     if (!engine) engine = (await getActiveIsolationEngine()) ?? undefined;
     const ins = this.shapeInserts.get(ch); // re-read: another sync may have run during the await
     if (ins) {
-      if (kind === 'off') this._releaseShapeInsert(ch, engine);
+      if (kind === 'off') {
+        this._releaseShapeInsert(ch, engine);
+        // A key that listened to the insert needs its channel from somewhere else.
+        const key = this.sidechainTaps.get(ch);
+        if (key?.source === ins.tap) {
+          key.outputGain.disconnect();
+          this.sidechainTaps.delete(ch);
+          await this._allocateSidechainSlot(ch, engine);
+        }
+      }
       else ins.stage.set(kind, value);
       return;
     }
     if (kind === 'off' || !engine?.isAvailable()) return;
     // shortcut: engines with no isolation slots (SunTronic...) cannot take the channel out of the mix, so the slot stays on the send there; upgrade with a slot-capable worklet.
     if (engine.supportsIsolationSlots?.() === false) return;
-    // A channel another slot already isolates (mixer inserts, a sidechain key) keeps the shape on its send: a second slot would bring it back twice.
+    // A channel another slot already isolates (mixer inserts, a sidechain key) keeps the shape on its send: a second slot
+    // would bring it back twice. A keyed channel gets its own slot, with the shape in it, from the rebuild asked for here.
+    this._askOwnSlot(ch);
     if (this.sidechainTaps.has(ch) || this.slots.some(s => s?.channels.includes(ch))) return;
     const worklet = engine.getWorkletNode();
     const ctx = engine.getAudioContext();
@@ -871,6 +1033,8 @@ export class ChannelRoutedEffectsManager {
       this.channelDubGains[ch] = null;
     }
     this.dubLifecycle.clear();
+    this.dubSendFeeds.clear();
+    for (const slot of this.slots) if (slot?.sendOut) { slot.sendOut.disconnect(); }
     this.channelDubPendingActivation.clear();
     this.channelDubRetried.clear();
     this.dubBusInput = null;
@@ -1012,19 +1176,15 @@ export class ChannelRoutedEffectsManager {
     const worklet = engine.getWorkletNode()!;
     if (!this.dubLifecycle.isDesired(channelIndex)) return 'cancelled';
 
-    // Dual-convention envelope: LibOpenMPT worklet switches on `cmd`, UADE /
-    // Hively / Furnace worklets switch on `type`. Send both so a single
-    // postMessage reaches any engine without branching per-engine here.
     // Engines declare only the dub outputs their voices can fill (each costs
     // audio-thread time, connected or not); a channel beyond them has no send.
-    if (dubOutputBaseOf(worklet) + channelIndex >= worklet.numberOfOutputs) return 'unavailable';
-    worklet.port.postMessage(dubChannelMessage('dubChannelEnable', channelIndex));
     try {
-      worklet.connect(gain, dubOutputBaseOf(worklet) + channelIndex);
+      if (!this._feedDubSend(channelIndex, gain, worklet)) return 'unavailable';
     } catch (e) {
       console.warn(`[ChannelRoutedEffects] Failed to connect worklet output ${dubOutputBaseOf(worklet) + channelIndex}:`, e);
       return 'unavailable';
     }
+    this._askOwnSlot(channelIndex);
     this.channelDubPendingActivation.delete(channelIndex);
     // The channel's synths play into its Tone strip, not the engine's dub
     // output: feed the strip in as well, or a synth channel sends silence.
@@ -1082,11 +1242,13 @@ export class ChannelRoutedEffectsManager {
     const worklet = engine?.getWorkletNode();
     if (worklet) {
       // A sidechain key tapping this channel's copy output keeps it running.
-      if ((this.sidechainTaps.get(channelIndex)?.slotIndex ?? 0) >= 0) {
+      if (!this._keyedOnCopy(channelIndex)) {
         worklet.port.postMessage(dubChannelMessage('dubChannelDisable', channelIndex));
       }
       try { worklet.disconnect(gain, dubOutputBaseOf(worklet) + channelIndex); } catch { /* ok */ }
     }
+    try { this._ownSlotOf(channelIndex)?.sendOut?.disconnect(gain); } catch { /* ok */ }
+    this.dubSendFeeds.delete(channelIndex);
     await this._tapStrip(channelIndex, null);
 
     try {
@@ -1181,15 +1343,10 @@ export class ChannelRoutedEffectsManager {
 
     for (let ch = 0; ch < MAX_DUB_CHANNELS; ch++) {
       if (this.effectiveDubSendOf(ch) <= 0) continue;
-      if (dubOutputBaseOf(worklet) + ch >= worklet.numberOfOutputs) continue;
       const gain = this._ensureDubChannel(ch);
       if (!gain) continue;
-      // Fire enable + reconnect. Safe to disconnect first even if not
-      // currently connected (try/catch eats the error).
-      worklet.port.postMessage(dubChannelMessage('dubChannelEnable', ch));
-      try { worklet.disconnect(gain, dubOutputBaseOf(worklet) + ch); } catch { /* first-time */ }
       try {
-        worklet.connect(gain, dubOutputBaseOf(worklet) + ch);
+        if (!this._feedDubSend(ch, gain, worklet)) continue;
         this.dubLifecycle.setDesired(ch, true);
         this.dubLifecycle.finish(ch, true);
         // Re-register with DubBus (channelTaps map is cleared on bus dispose)
@@ -1272,9 +1429,23 @@ export class ChannelRoutedEffectsManager {
     // stop) destroys the worklet's slot modules, never the effect nodes or
     // their connections, so re-posting the masks is all a play needs. Tearing
     // them down made every play start the channels' effects cold (2026-10-22).
-    const channelPlan = planIsolationSlots(channelEffects, routedEffects, routing?.routes);
-    const plan = [...channelPlan, ...(engine.supportsInstrumentSlots?.() ? planInstrumentSlots(channelPlan, instrumentEffects) : [])];
-    if (this.reattachSlots(engine, workletNode, plan)) return;
+    this.slottedInstruments = engine.supportsInstrumentSlots?.() ? instrumentEffects : [];
+    const slotCount = engine.maxIsolationSlots?.() ?? DEFAULT_ISOLATION_SLOTS;
+    const planFor = (sends: boolean) => {
+      this.ownChannels = this._ownSlotChannels([...channelEffects.values(), ...routedEffects.values()], sends);
+      const channels = planIsolationSlots(channelEffects, routedEffects, routing?.routes, this.ownChannels);
+      // Taps and shape inserts on channels outside the plan take free slots after it: leave room for them.
+      const outside = [...new Set([...this.sidechainConsumers.keys(), ...this.shapeInserts.keys()])].filter(ch => !channels.some(p => p.channels.includes(ch)));
+      return { plan: [...channels, ...planInstrumentSlots(channels, this.slottedInstruments)], capacity: Math.max(slotCount - outside.length, 0) };
+    };
+    let { plan, capacity } = planFor(true);
+    // An effect in the mix comes before the same effect in a dub send.
+    if (plan.length > capacity) {
+      const wanted = this.ownChannels;
+      ({ plan, capacity } = planFor(false));
+      this.ownChannels = wanted;
+    }
+    if (this.reattachSlots(engine, workletNode, plan)) { this._refeedDubSends(workletNode); return; }
 
     let slotIdx = 0;
     // Sidechain-keyed effects in the slots, wired once every slot is assigned
@@ -1282,14 +1453,18 @@ export class ChannelRoutedEffectsManager {
     // SidechainCompressor ignored its source channel and keyed on the channel
     // it sat on - "routing it to a channel kills it" (2026-09-29).
     const sidechainWiring: Array<{ node: Tone.ToneAudioNode; source: number }> = [];
-    // Sidechain taps take free slots after the effects, so leave room for the
-    // ones already asked for.
-    const capacity = (engine.maxIsolationSlots?.() ?? DEFAULT_ISOLATION_SLOTS) - this.sidechainConsumers.size - this.shapeInserts.size;
-    this.channelsWithoutSlot = plan.slice(Math.max(capacity, 0)).flatMap(p => p.channels);
-    if (plan.length > capacity) {
-      const dropped = plan.slice(Math.max(capacity, 0)).flatMap(p => p.instruments ? p.instruments.ids.map(id => `instrument ${id}`) : p.channels.map(c => `ch${c + 1}`));
-      console.warn(`[ChannelRoutedEffects] Only ${Math.max(capacity, 0)} isolation slots available, no effects, sends or group on ${dropped.join(', ')}`);
+    const left = plan.slice(capacity);
+    this.channelsWithoutSlot = left.flatMap(p => p.channels);
+    if (left.length > 0) {
+      const dropped = left.flatMap(p => p.instruments ? p.instruments.ids.map(id => `instrument ${id}`) : p.channels.map(c => `ch${c + 1}`));
+      console.warn(`[ChannelRoutedEffects] Only ${capacity} isolation slots available, no effects, sends or group on ${dropped.join(', ')}`);
     }
+    // The pan column says so itself (patternMixFollower).
+    const unheard = new Set(left.flatMap(p => p.instruments
+      ? Array.from({ length: MAX_DUB_CHANNELS }, (_, ch) => ch).filter(ch => (p.channelMask & p.instruments!.channelMask & (1 << ch)) !== 0)
+      : p.route?.pan && p.inserts.length + p.routed.length === 0 ? [] : p.channels));
+    this.toldWithoutOutput = new Set([...this.toldWithoutOutput].filter(ch => unheard.has(ch) || this.sidechainConsumers.has(ch)));
+    this._tellWithoutOutput([...unheard]);
 
     // Create every slot's effects BEFORE any channel leaves the main mix.
     // addIsolation mutes the channels in the main module at once; creating
@@ -1298,7 +1473,7 @@ export class ChannelRoutedEffectsManager {
     // every Auto FX toggle cut channels out and back in (crackles,
     // AUTO-FX-TOGGLE-CRACKLE 2026-12-10). The swap below is synchronous.
     const built: Array<{ planned: (typeof plan)[number]; effectNodes: IsolationSlot['effectNodes']; nodeConfigs: EffectConfig[]; insertNodeCount: number; enabledEffects: EffectConfig[] }> = [];
-    for (const planned of plan.slice(0, Math.max(capacity, 0))) {
+    for (const planned of plan.slice(0, capacity)) {
       const enabledInserts = planned.inserts;
       const enabledEffects = [...planned.inserts, ...planned.routed];
 
@@ -1324,7 +1499,7 @@ export class ChannelRoutedEffectsManager {
           console.warn(`[ChannelRoutedEffects] Failed to create ${config.type}:`, e);
         }
       }
-      if (effectNodes.length > 0 || planned.route || planned.instruments?.gain !== undefined) built.push({ planned, effectNodes, nodeConfigs, insertNodeCount, enabledEffects });
+      if (effectNodes.length > 0 || planned.route || planned.instruments?.gain !== undefined || (!planned.instruments && enabledEffects.length === 0)) built.push({ planned, effectNodes, nodeConfigs, insertNodeCount, enabledEffects });
     }
 
     // A new module slot parses the worklet's stored song bytes, which lag a live edit by the bridge's debounce: without
@@ -1399,6 +1574,8 @@ export class ChannelRoutedEffectsManager {
       const panner = route?.pan ? audioContext.createStereoPanner() : null;
       const separation = panner ? new SongSeparationStage() : null;
       let sleeper: SlotSleeper | undefined;
+      let sendPoint: IsolationSlot['sendPoint'] = shapeOut ?? outputGain;
+      let exit: GainNode | null = null;
       if (panner) panner.pan.value = this.slotPans.get(channelIndex) ?? 0;
       try {
         const destination = (panner && routing?.pannedInput?.(route!.group))
@@ -1409,14 +1586,15 @@ export class ChannelRoutedEffectsManager {
         };
         const intoChain = [shapeOut ?? outputGain, ...alignBy(route?.preDelay ?? 0), ...chain];
         connectPath(intoChain);
-        const exit = instruments ? audioContext.createGain() : null;
+        exit = instruments || (planned.channels.length === 1 && destination === this.masterEffectsInput) ? audioContext.createGain() : null;
         // The master effect graph is already wired from its input to its output.
         connectPath([graph ? graph.output : intoChain[intoChain.length - 1], ...alignBy(route?.postDelay ?? 0), ...(separation ? [separation.inputTone] : []), ...(panner ? [] : [exit ?? destination])]);
         if (separation && panner) { separation.outputTone.connect(panner); connectPath([panner, exit ?? destination]); }
-        if (exit) sleeper = createSlotSleeper(audioContext, workletNode, outputIndex, exit, destination);
+        if (exit && !instruments) connectAudio(exit, destination);
+        else if (exit) sleeper = createSlotSleeper(audioContext, workletNode, outputIndex, exit, destination);
         // Behind the inserts and in front of an aimed master effect, where the strip's own sends are.
-        const tap = insertNodeCount > 0 ? effectNodes[insertNodeCount - 1] : delays.length > 0 && route!.preDelay > 0 ? delays[0] : shapeOut ?? outputGain;
-        if (route?.sends) getSendBusManager().attachSource('slot', channelIndex, tap);
+        sendPoint = insertNodeCount > 0 ? effectNodes[insertNodeCount - 1] : delays.length > 0 && route!.preDelay > 0 ? delays[0] : shapeOut ?? outputGain;
+        if (route?.sends) getSendBusManager().attachSource('slot', channelIndex, sendPoint);
       } catch (e) {
         console.warn(`[ChannelRoutedEffects] Failed to wire the effects of ${label}, channels back in the main mix:`, e);
         try { workletNode.disconnect(outputGain, outputIndex); } catch { /* */ }
@@ -1460,6 +1638,8 @@ export class ChannelRoutedEffectsManager {
         instruments,
         plannedMask: channelMask,
         into,
+        sendPoint,
+        exit: instruments ? null : exit,
       };
       slotOf.set(planned, slotIdx);
       if (sleeper) engine.onSongRow = this.followSongRow;
@@ -1467,6 +1647,7 @@ export class ChannelRoutedEffectsManager {
       console.log(`[ChannelRoutedEffects] Slot ${slotIdx}: ${label} → ${enabledEffects.map(e => e.type).join(' → ')} (mask=0x${channelMask.toString(16)}) via worklet output[${outputIndex}]`);
       slotIdx++;
     }
+    this._refeedDubSends(workletNode);
 
     if (sidechainWiring.length > 0) {
       const { wireMasterSidechain, releaseSidechainTap } = await import('./MasterEffectsChain');
@@ -1645,6 +1826,7 @@ export class ChannelRoutedEffectsManager {
       if (slot.instruments?.ids.join() !== w.instruments?.ids.join() || slot.into !== (w.into && wanted.indexOf(w.into))) return false;
       if (JSON.stringify(slot.route) !== JSON.stringify(w.route)) return false;
       // A send tap and a panner belong to one channel.
+      if (slot.sendOut && slot.channels.join() !== w.channels.join()) return false;
       if ((w.route?.sends || w.route?.pan) && slot.channels[0] !== w.channels[0]) return false;
       if (effects.some(e => e.sidechainSource !== undefined || e.parameters?.sidechainSource !== undefined)) return false;
       if (untargeted(slot.effectConfigs) !== untargeted(effects)) return false;
@@ -1695,6 +1877,8 @@ export class ChannelRoutedEffectsManager {
       slot.sleeper?.dispose();
       slot.shapeStage?.dispose();
       try { slot.shapeOut?.disconnect(); } catch { /* */ }
+      try { slot.exit?.disconnect(); } catch { /* */ }
+      try { slot.sendOut?.disconnect(); } catch { /* */ }
       try { slot.outputGain.disconnect(); } catch { /* */ }
       // Drop the worklet -> outputGain edge too. Left in place, every Auto FX
       // toggle stacked one more dead GainNode on each slot output (8 toggles:
