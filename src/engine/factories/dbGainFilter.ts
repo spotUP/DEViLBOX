@@ -62,6 +62,12 @@ export class FilterEffect extends Tone.ToneAudioNode {
     for (const stage of this.stages) stage[name].rampTo(value, seconds);
   }
 
+  /** The parameter in every stage, for a ramp the caller schedules; `end` is the value that ramp lands on. */
+  laneParams(name: 'frequency' | 'Q' | 'gain', end: number): Tone.Param[] {
+    this.values[name] = end;
+    return this.stages.map((stage) => stage[name] as unknown as Tone.Param);
+  }
+
   dispose(): this {
     super.dispose();
     for (const stage of this.stages) stage.dispose();

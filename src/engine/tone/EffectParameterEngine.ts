@@ -1270,6 +1270,13 @@ export function applyEffectParametersDiff(
       }
       break;
 
+    default: {
+      // Effects without a case of their own (Buzz machines, Resonance Tamer, the plates) take their parameters by name.
+      const { setParam } = node as unknown as { setParam?: (key: string, value: number | string) => void };
+      if (typeof setParam === 'function') {
+        for (const [key, value] of Object.entries(changed)) setParam.call(node, key, value);
+      }
+    }
   }
 }
 

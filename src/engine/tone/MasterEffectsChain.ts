@@ -1,6 +1,7 @@
 import * as Tone from 'tone';
 import { connectAudio } from './connectAudio';
 import type { EffectConfig } from '@typedefs/instrument';
+import type { FilterEffect } from '../factories/dbGainFilter';
 import { InstrumentFactory } from '../InstrumentFactory';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { assembleMasterFxGraph } from './masterFxGraph';
@@ -555,44 +556,12 @@ export function canUseParameterUpdatePath(ctx: MasterEffectsContext, newEffects:
 }
 
 /**
- * Update effect parameters without rebuilding the chain (fast path).
+ * Update effect parameters without rebuilding the chain (fast path). Each effect takes the same way as a knob move:
+ * writing node members by parameter name here lost the values of every effect that names or wraps them differently.
  */
 export function updateEffectParameters(ctx: MasterEffectsContext, newEffects: EffectConfig[]): void {
-  const enabledNew = newEffects.filter((fx) => fx.enabled);
-
-  for (const newConfig of enabledNew) {
-    const existing = ctx.masterEffectConfigs.get(newConfig.id);
-    if (!existing) continue;
-
-    // Update parameters on the existing node
-    Object.entries(newConfig.parameters || {}).forEach(([key, value]) => {
-      const nodeAny = existing.node as any;
-      // Prefer setParam() dispatch method (WASM effects use this)
-      if (typeof nodeAny.setParam === 'function') {
-        nodeAny.setParam(key, value as number);
-      } else if (key in existing.node) {
-        // Handle Tone.js Signal/Param types
-        if (nodeAny[key]?.value !== undefined) {
-          nodeAny[key].value = value;
-        } else {
-          nodeAny[key] = value;
-        }
-      }
-    });
-
-    // Update wet level — respect the user's configured value (0-100 → 0-1)
-    if ('wet' in existing.node && existing.config.wet !== newConfig.wet) {
-      const wetValue = newConfig.wet / 100;
-      const node = existing.node as any;
-      if (node.wet instanceof Tone.Signal) {
-        node.wet.rampTo(wetValue, 0.02);
-      } else if (typeof node.wet === 'number') {
-        node.wet = wetValue;
-      }
-    }
-
-    // Update stored config
-    existing.config = newConfig;
+  for (const fx of newEffects) {
+    if (fx.enabled && ctx.masterEffectConfigs.has(fx.id)) updateMasterEffectParams(ctx, fx.id, fx);
   }
 }
 
@@ -608,8 +577,8 @@ export function getMasterEffectNode(ctx: MasterEffectsContext, effectId: string)
 
 /**
  * Lane playback: move one master effect parameter from `v0` at `t0` to `v1` at
- * `t0 + dur` on the audio node itself, with no store write. AudioParams (Tone
- * Filter frequency / Q / gain, every Tone `wet`) get a real ramp; DSP driven by
+ * `t0 + dur` on the audio node itself, with no store write. AudioParams (the
+ * Filter's frequency / Q / gain, every Tone `wet`) get a real ramp; DSP driven by
  * messages or setters (WASM worklets, Moog / Dub filter) gets `v0` at the row
  * start. The stored config follows the node, so a later knob diff stays right.
  * `wet` is 0-100 like EffectConfig.wet. Returns the value the node holds after
@@ -631,15 +600,22 @@ export function rampMasterEffectParam(
   const inner = ((data.node as { _innerEffect?: object })._innerEffect ?? data.node) as Record<string, unknown>;
   const isWet = key === 'wet';
   const scale = isWet ? 0.01 : 1;
-  const target = isWet || data.config.type === 'Filter' ? inner[key] : undefined;
+  const targets: unknown[] = isWet ? [inner.wet]
+    : data.config.type === 'Filter' && 'laneParams' in inner
+      ? (inner as unknown as FilterEffect).laneParams(key as 'frequency' | 'Q' | 'gain', v1)
+      : [];
+  const params = targets.filter((t): t is Tone.Param | Tone.Signal => t instanceof Tone.Param || t instanceof Tone.Signal);
   let applied = v0;
-  if (target instanceof Tone.Param || target instanceof Tone.Signal) {
+  if (params.length > 0) {
     const a = v0 * scale;
     const b = v1 * scale;
-    target.cancelScheduledValues(t0);
-    target.setValueAtTime(a, t0);
-    if (exponential && a > 0 && b > 0) target.exponentialRampToValueAtTime(b, t0 + dur);
-    else target.linearRampToValueAtTime(b, t0 + dur);
+    for (const target of params) {
+      // Hold, not cancel: rows are scheduled ahead, and cancelling at t0 also removes the end point of the row before.
+      target.cancelAndHoldAtTime(t0);
+      target.setValueAtTime(a, t0);
+      if (exponential && a > 0 && b > 0) target.exponentialRampToValueAtTime(b, t0 + dur);
+      else target.linearRampToValueAtTime(b, t0 + dur);
+    }
     applied = v1;
   } else if (isWet) {
     setEffectWet(inner, v0 / 100);
