@@ -3,7 +3,7 @@ import { detectFormat } from './formatFilenameMatcher';
 
 /** Listed with the Amiga players in the registry, made on another machine. */
 const NOT_AMIGA = new Set(['digitalSymphony', 'graoumfTracker2', 'chuckBiscuits', 'quartet', 'tcbTracker', 'jochenHippelST',
-  'robHubbardST', 'ams', 'jxs', 'kdm', 'buz', 'monotone', 'sawteeth', 'kt']);
+  'robHubbardST', 'uade_rhst', 'uade_agi', 'ams', 'jxs', 'kdm', 'buz', 'monotone', 'sawteeth', 'kt']);
 /** Amiga formats the registry lists with the PC trackers. */
 const AMIGA_ELSEWHERE = new Set(['mod', 'unic', 'nru', 'stk', 'stp', 'nst']);
 
@@ -14,5 +14,5 @@ export function isAmigaFile(filename: string): boolean {
   if (NOT_AMIGA_FILES.test(filename)) return false;
   const format = detectFormat(filename);
   if (!format) return true;
-  return AMIGA_ELSEWHERE.has(format.key) || (format.family === 'amiga-native' && !NOT_AMIGA.has(format.key));
+  return AMIGA_ELSEWHERE.has(format.key) || ((format.family === 'amiga-native' || format.family === 'uade-only') && !NOT_AMIGA.has(format.key));
 }
