@@ -105,8 +105,29 @@ function pinChannelDataOwners(): void {
   };
 }
 
+/**
+ * node-web-audio-api 2.2.0: an AnalyserNode created after the last `connect` makes the whole offline render silent,
+ * connected or not (osc -> gain -> destination, then `createAnalyser()`: peak 0; the master FX chain read -240 dB that
+ * way, 2026-12-24). Browsers do not do this. One connect after it cures the render, so every render starts with one,
+ * undone at once: the graph is unchanged.
+ */
+let analyserSilenceCured = false;
+function cureSilenceAfterLooseAnalyser(): void {
+  if (analyserSilenceCured) return;
+  analyserSilenceCured = true;
+  const proto = (webAudio as unknown as { OfflineAudioContext: { prototype: OfflineAudioContext } }).OfflineAudioContext.prototype;
+  const original = proto.startRendering;
+  proto.startRendering = function startRendering(this: OfflineAudioContext): Promise<AudioBuffer> {
+    const nudge = this.createGain();
+    nudge.connect(this.destination);
+    nudge.disconnect();
+    return original.call(this);
+  };
+}
+
 export function installRealWebAudio(): void {
   pinChannelDataOwners();
+  cureSilenceAfterLooseAnalyser();
   const g = globalThis as unknown as Record<string, unknown>;
   const src = webAudio as unknown as Record<string, unknown>;
   for (const name of GLOBALS) {

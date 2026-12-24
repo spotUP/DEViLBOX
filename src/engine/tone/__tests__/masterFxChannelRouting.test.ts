@@ -179,6 +179,7 @@ describe('master effect aimed at channels', () => {
 
   it('with no engine playing the effect still processes the whole mix', async () => {
     const r = await playWithEffectOn([0], 'isolating', false);
+    expect(r.low).toBeGreaterThan(DRY_DB - 1.5);    // not just silent
     expect(r.high).toBeLessThan(DRY_DB - 25);
   }, 120000);
 
