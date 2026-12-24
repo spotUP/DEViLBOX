@@ -8,8 +8,14 @@
  */
 import type { TrackerSong } from '@engine/TrackerReplayer';
 import { decodeDscModule, dscBlocks, dscSubsongEntries, encodeDscModule, type DscEntry } from '@lib/import/formats/DigitalSonixChromeModule';
+import { dnsPositionLists } from '@lib/import/formats/dynamicSynthesizerGrid';
 import { locateHstSong } from '@lib/import/formats/JochenHippelSTModule';
+import { decodeJxsModule, JXS_ROWS, jxsPlayRange } from '@lib/import/formats/jxsGrid';
+import { JXS_SUBSONG_BYTES, jxsLayout } from '@lib/import/formats/jxsInstrument';
 import { identifyMarkII } from '@lib/import/formats/MarkIIParser';
+import { SmSong } from '@lib/import/formats/soundMasterGrid';
+import { encodeSoundMasterModule, type SmPosition } from '@lib/import/formats/SoundMasterModule';
+import { compressTfm, decompressTfm, hasSignature, V05, V13 } from '@lib/import/formats/TFMMusicMakerParser';
 
 interface OrderTable {
   /** File offset of the first played position. */
@@ -165,6 +171,13 @@ function hivelyTable(b: Uint8Array, header: number, voices: number, restartMask:
       for (let i = 0; i < songs; i++) put16(out, header + i * 2, Math.min(u16(b, header + i * 2), n - 1));
     },
   };
+}
+
+const UNEQUAL = "the voices' lists have different lengths, so no position holds all of them";
+
+/** A format whose order is written only by `build`. */
+function builtOrder(loaded: number[], patterns: number, most: number, build: NonNullable<OrderTable['build']>, locked?: string): OrderTable {
+  return { at: 0, stride: 0, loaded, patterns, most, locked, build, record: () => new Uint8Array(0), finish: () => {} };
 }
 
 /** Per layout id: where the module `b` keeps its order, or null when it is not a file of that shape. */
@@ -485,7 +498,156 @@ export const ORDER_TABLES: Record<string, (b: Uint8Array, tune?: number) => Orde
     return hippelSteps(b, h, base, 12, range(0, word(6)).map((i) => songs + i * 6), tune, true, total,
       packed ? range(5, 8).map((i) => s + i * 4) : [], s);
   },
+  preTracker: (b) => {
+    // Version 1.e keeps a restart and a count per sub-song before the positions; the grid shows the first sub-song.
+    const posd = u32(b, 4), songs = b[3] === 0x1e, at = songs ? posd + (b[0x5a] || 1) * 8 : posd;
+    const countAt = songs ? posd + 3 : 0x3e, restart = songs ? posd : 0x3c, count = b[countAt];
+    const { loaded, firsts } = sharedPatterns(count, (i) => b.subarray(at + i * 8, at + (i + 1) * 8).join());
+    return {
+      at, stride: 8, loaded, patterns: firsts.length, record: (p) => b.subarray(at + firsts[p] * 8, at + (firsts[p] + 1) * 8), most: 255,
+      finish: (out, n, moved) => {
+        out[countAt] = n;
+        out[restart] = Math.min(b[restart], n - 1);
+        for (const o of [8, 12, 16]) if (u32(b, o) > at) put32(out, o, u32(b, o) + moved);
+      },
+    };
+  },
+  tfmMusicMaker: (b) => {
+    const layout = hasSignature(b) ? V13 : V05, end = { pos: 0 };
+    const h = decompressTfm(b, layout, end);
+    if (!h) return null;
+    const count = h[layout.positionsCount] || 256, list = h.subarray(layout.positions, layout.positions + count);
+    const { loaded, firsts } = sharedPatterns(count, (i) => String(list[i]));
+    return builtOrder(loaded, firsts.length, 256, (order) => {
+      const made = h.slice();
+      order.forEach((p, i) => { made[layout.positions + i] = list[firsts[p]]; });
+      made[layout.positionsCount] = order.length & 0xff;
+      made[layout.loopPosition] = Math.min(h[layout.loopPosition], order.length - 1);
+      const packed = compressTfm(made, layout), out = new Uint8Array(packed.length + b.length - end.pos);
+      out.set(packed);
+      out.set(b.subarray(end.pos), packed.length);
+      return out;
+    });
+  },
+  jxs: (b, tune = 0) => jxsTable(b, tune),
+  deltaMusic1: (b) => {
+    if (!tag(b, 0, 'ALL ')) return null;
+    const sizes = range(0, 4).map((v) => u32(b, 4 + v * 4));
+    const starts = (l: number[]): number[] => l.map((_, v) => l.slice(0, v).reduce((a, x) => a + x, 104));
+    const ats = starts(sizes);
+    // A track plays up to its $FFFF marker; the marker and the jump target behind it move with the end.
+    const counts = sizes.map((size, v) => {
+      const end = range(0, size / 2).find((i) => u16(b, ats[v] + i * 2) === 0xffff);
+      return end ?? size / 2;
+    });
+    const count = Math.max(...counts);
+    return parallelLists(b, ats.map((at) => ({ at, stride: 2 })), range(0, count), count, 0x7fff, false, (out, n) => {
+      const now = sizes.map((size) => size + (n - count) * 2);
+      starts(now).forEach((at, v) => {
+        put32(out, 4 + v * 4, now[v]);
+        const target = at + n * 2 + 2;
+        if (now[v] < (n + 2) * 2) return;
+        const word = u16(out, target);
+        if ((word & 0x7ff) >= n) put16(out, target, (word & ~0x7ff) | (n - 1));
+      });
+    }, counts.some((c) => c !== count) ? UNEQUAL : undefined);
+  },
+  deltaMusic2: (b) => {
+    // Per voice the byte offset it repeats from and the byte length, then the four tracks back to back.
+    const sizes = range(0, 4).map((v) => u16(b, 0xfcc + v * 4)), count = Math.max(...sizes) / 2;
+    return parallelLists(b, sizes.map((_, v) => ({ at: sizes.slice(0, v).reduce((a, x) => a + x, 0xfda), stride: 2 })), range(0, count), count, 0x3fff, false, (out, n) => {
+      for (let v = 0; v < 4; v++) {
+        put16(out, 0xfca + v * 4, Math.min(u16(b, 0xfca + v * 4), (n - 1) * 2));
+        put16(out, 0xfcc + v * 4, n * 2);
+      }
+    }, sizes.some((s) => s !== count * 2) ? UNEQUAL : undefined);
+  },
+  sidMon2: (b) => {
+    // Patterns, note transposes and instrument transposes: three blocks of one list per voice.
+    const count = b[2] + 1;
+    return parallelLists(b, range(0, 12).map((i) => ({ at: 58 + u32(b, 6) + u32(b, 10) + i * count, stride: 1 })), range(0, count), count, 256, false, (out, n) => {
+      out[2] = n - 1;
+      for (const o of [14, 18, 22]) put32(out, o, n * 4);
+    }, [14, 18, 22].some((o) => u32(b, o) !== count * 4) ? UNEQUAL : undefined);
+  },
+  soundMaster: (b) => soundMasterTable(b),
+  dynamicSynthesizer: (b, tune = 0) => {
+    const l = dnsPositionLists(b, tune);
+    if (!l) return null;
+    const loaded = range(0, l.count);
+    // shortcut: the 18 byte tables have no stored length, so a longer order is refused; more needs every table moved in the player's code.
+    return builtOrder(loaded, l.count, l.count, (order) => {
+      const out = b.slice(), n = order.length;
+      for (const at of l.lists) order.forEach((p, i) => { out[at + i] = b[at + p]; });
+      if (l.lists.some((at) => order.some((p, i) => out[at + i] !== b[at + p]))) return "the voices' lists overlap in the file";
+      put16(out, l.endAt, u16(b, l.endAt) + n - l.count);
+      put16(out, l.loopAt, Math.min(u16(b, l.loopAt), l.first + n - 1));
+      return out;
+    }, l.shared ? 'another song in the file plays the same positions' : undefined);
+  },
 };
+
+/**
+ * JayTrax: every channel has 256 entries of pattern and row count (little endian), and the grid cuts their timeline in bars
+ * of 64 rows. The entries of a bar move together, so each bar in the order has to start and end between two entries.
+ */
+function jxsTable(b: Uint8Array, tune: number): OrderTable | null {
+  const m = decodeJxsModule(b, tune), layout = jxsLayout(b);
+  if (!m || !layout) return null;
+  const { firstBar, lastBar } = jxsPlayRange(m), song = layout.subsongOffset + tune * JXS_SUBSONG_BYTES;
+  return builtOrder(range(firstBar, lastBar + 1), m.bars, 255 - firstBar, (order) => {
+    const out = b.slice(), view = new DataView(out.buffer);
+    for (let c = 0; c < m.channels; c++) {
+      const at = song + 180 + 1024 * c, entries = range(0, 256).map((k) => b.subarray(at + k * 4, at + k * 4 + 4));
+      const startOf = new Map<number, number>();
+      let row = 0;
+      for (const [k, e] of entries.entries()) {
+        const length = ((e[2] | (e[3] << 8)) << 16) >> 16;
+        if (length <= 0) return `channel ${c + 1} has an entry without rows`;
+        startOf.set(row, k);
+        row += length;
+      }
+      startOf.set(row, 256);
+      const cut = (from: number, to: number): Uint8Array[] | null => {
+        const [i, j] = [startOf.get(from * JXS_ROWS), startOf.get(to * JXS_ROWS)];
+        return i === undefined || j === undefined ? null : entries.slice(i, j);
+      };
+      const bars = [cut(0, firstBar), ...order.map((p) => cut(p, p + 1))], rest = startOf.get((lastBar + 1) * JXS_ROWS);
+      if (rest === undefined || bars.includes(null)) return `a pattern of channel ${c + 1} plays across two positions`;
+      const list = [...bars.flatMap((x) => x ?? []), ...entries.slice(rest)];
+      const empty = Uint8Array.of(0, 0, JXS_ROWS, 0);
+      if (list.slice(256).some((e) => !same(e, empty))) return `channel ${c + 1} has no room for more entries`;
+      for (let k = 0; k < 256; k++) out.set(list[k] ?? empty, at + k * 4);
+    }
+    const end = firstBar + order.length;
+    view.setInt32(song + 96, end, true);
+    if (view.getInt32(song + 104, true) >= end) view.setInt32(song + 104, end - 1, true);
+    return out;
+  }, m.startStep || m.endStep ? 'the song starts or ends inside a position' : undefined);
+}
+
+/** Sound Master: a position plays a run of blocks and each block is one grid pattern, so a run that is broken up becomes positions of one block. */
+function soundMasterTable(b: Uint8Array): OrderTable | null {
+  let song: SmSong;
+  try { song = new SmSong(b); } catch { return null; } // a player the decoder does not know
+  const { module: m, steps } = song, fixed = m.layout === 'fixed';
+  const most = (fixed ? 64 : 255) - m.start;
+  return builtOrder(range(0, steps.length), steps.length, 4096, (order) => {
+    const made: SmPosition[] = [];
+    for (let i = 0; i < order.length;) {
+      const { position, block } = steps[order[i]], from = m.positions[position];
+      const run = steps.filter((s) => s.position === position).length;
+      const whole = steps[order[i] - 1]?.position !== position && range(0, run).every((k) => order[i + k] === order[i] + k);
+      // The volume is set where the position starts, so its first block keeps it on its own.
+      if (!whole && from.fade !== 0 && block !== from.first) return `position ${position} sets the volume for several patterns, and the order breaks them up`;
+      made.push(whole ? from : { ...from, first: block, last: block });
+      i += whole ? run : 1;
+    }
+    if (made.length > most) return `this file holds at most ${most} positions, the order needs ${made.length}`;
+    const behind = m.positions.slice(fixed ? m.start + made.length : m.end);
+    return encodeSoundMasterModule({ ...m, end: m.start + made.length, positions: [...m.positions.slice(0, m.start), ...made, ...behind] });
+  }, m.end <= m.start ? 'the song runs over the end of the position list' : undefined);
+}
 
 /** OctaMED MMD0, MMD1 and MMDC: a length word and 256 pattern numbers behind the 63 instruments. MMD2 and MMD3 keep section lists. */
 function mmdTable(b: Uint8Array, name = 'MMD'): OrderTable | null {
@@ -540,7 +702,8 @@ export function writeOrder(exported: Uint8Array, loaded: Uint8Array, layoutId: s
 }
 
 /** Formats without a pattern layout id, by the field that holds their module. */
-const TABLE_OF_FIELD = { dssFileData: 'dss', actionamicsFileData: 'actionamics', monotoneFileData: 'monotone' } as const;
+const TABLE_OF_FIELD = { dssFileData: 'dss', actionamicsFileData: 'actionamics', monotoneFileData: 'monotone',
+  preTrackerFileData: 'preTracker', tfmFileData: 'tfmMusicMaker', jxsFileData: 'jxs' } as const;
 
 /** The ORDER_TABLES key of a song (or of the format store): its layout id, or the field its module is in. */
 export function orderTableId(layoutId: string | undefined, holder: { [F in keyof typeof TABLE_OF_FIELD]?: unknown }): string {

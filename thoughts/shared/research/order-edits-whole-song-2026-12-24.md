@@ -9,7 +9,7 @@ status: complete for the measured rows; unmeasured formats are marked
 
 ## Result
 
-- Measured formats: 138. The exported file carries the edited order in 29 (9 before, 20 through `src/lib/export/orderTables.ts`); 107 write the loaded order; 2 are unclear.
+- Measured formats: 138. The exported file carries the edited order in 55 (9 before, 46 through `src/lib/export/orderTables.ts`); 81 write the loaded order; 2 are unclear.
 - Of the measured formats 2 gave a warning that names the order. The rest lose the edit without a word.
 - Read from code only: 25.
 - Column (a) shows the state after the fix of 2026-12-24. Before it, an order edit alone did not count as an edit for Play in any row measured with a matching control.
@@ -46,7 +46,7 @@ Column (c) is a warning in the export result that names the order or its positio
 | sawteeth | Sawteeth | sawteeth | yes: while playing and next Play | yes | warning: Sawteeth export rewrote the song structure (parts not shared, loop points and break points reset): pattern ord | measured: sawteeth |
 | soundfx | SoundFxReplayer | layoutExporter | yes: while playing and next Play (fixture has one position: only a repeat measured) | yes | no | measured: soundfx |
 | tcbTracker | UADEEditable | layoutExporter | yes: next Play | yes | no | measured: tcb-tracker |
-| actionamics | ActionamicsReplayer | actionamics | no | no, the loaded order is written | no | measured: actionamics |
+| actionamics | ActionamicsReplayer | actionamics | no | yes (orderTables.ts, 2026-12-25) | no | measured: actionamics |
 | activisionPro | ActivisionProReplayer | activisionPro | no | no, the loaded order is written | no | measured: activision-pro |
 | amComposer | Nuade (amcomposer) | layoutExporter | no | no, the loaded order is written | no | measured: amc |
 | anders0land | Nuade (andersoland) | layoutExporter | no | no, the loaded order is written | no | measured: anders-oland |
@@ -60,15 +60,15 @@ Column (c) is a warning in the export result that names the order or its positio
 | cpsycle | Cpsycle | cpsycle | no | no, the loaded order is written | no | measured: psycle |
 | customMade | UADEEditable | layoutExporter | no | no, the loaded order is written | no | measured: custommade |
 | daveLowe | Nuade (davelowe) | layoutExporter | no | no, the loaded order is written | no | measured: dave-lowe, dave-lowe-new |
-| davidHanney | Nuade (davidhanney) | layoutExporter | no | no, the loaded order is written | no | measured: david-hanney |
-| deltaMusic1 | Nuade (deltamusic1) | layoutExporter | no | no, the loaded order is written | no | measured: delta-music |
-| deltaMusic2 | DeltaMusic2Replayer | layoutExporter | no | no, the loaded order is written | no | measured: delta-music-2 |
+| davidHanney | Nuade (davidhanney) | layoutExporter | no | yes (orderTables.ts, 2026-12-25) | no | measured: david-hanney |
+| deltaMusic1 | Nuade (deltamusic1) | layoutExporter | yes (orderTables.ts, 2026-12-25) | yes | no | measured: delta-music |
+| deltaMusic2 | DeltaMusic2Replayer | layoutExporter | yes (orderTables.ts, 2026-12-25) | yes | no | measured: delta-music-2 |
 | desire | UADEEditable | layoutExporter | no | unclear: the unedited song does not re-read the same either | no | measured: desire |
-| digitalMugician | DigMugReplayer | layoutExporter | no | no, the loaded order is written | no | measured: digital-mugician, digital-mugician-2 |
-| digitalSonixChrome | Nuade (dsc) | layoutExporter | no | no, the loaded order is written | no | measured: digital-sonix-and-chrome |
+| digitalMugician | DigMugReplayer | layoutExporter | no | yes (orderTables.ts, 2026-12-25) | no | measured: digital-mugician, digital-mugician-2 |
+| digitalSonixChrome | Nuade (dsc) | layoutExporter | no | yes (orderTables.ts, 2026-12-25) | no | measured: digital-sonix-and-chrome |
 | dirkBialluch | Nuade (dirkbialluch) | layoutExporter | no | no, the loaded order is written | no | measured: dirk-bialluch |
-| dss | DssReplayer | dss | no | no, the loaded order is written | no | measured: digital-sound-studio |
-| dynamicSynthesizer | UADEEditable | layoutExporter | no | no, the loaded order is written | no | measured: dynamic-synthesizer |
+| dss | DssReplayer | dss | no | yes (orderTables.ts, 2026-12-25) | no | measured: digital-sound-studio |
+| dynamicSynthesizer | UADEEditable | layoutExporter | yes (orderTables.ts, 2026-12-25) | yes | no | measured: dynamic-synthesizer |
 | earAche | Nuade (earache) | layoutExporter | no | no, the loaded order is written | no | measured: earache |
 | ems | Nuade (ems) | layoutExporter | yes (2026-12-24, orderTables.ts) | no, the loaded order is written | no | measured: ems |
 | emsv6 | UADEEditable | layoutExporter | no | no, the loaded order is written | no | measured: ems |
@@ -80,8 +80,8 @@ Column (c) is a warning in the export result that names the order or its positio
 | fredGray | UADEEditable | layoutExporter | no | no, the loaded order is written | no | measured: fred-gray |
 | futureComposer | FutureComposerReplayer | fc | yes (2026-12-24, orderTables.ts) | no, the loaded order is written | no | measured: future-composer-1.3, future-composer-1.4 |
 | futurePlayer | FuturePlayer | layoutExporter | no | no, the loaded order is written | no | measured: future-player |
-| glueMon | UADEEditable | layoutExporter | no | no, the loaded order is written | no | measured: gluemon |
-| hippelCoSo | Nuade (hippel) | hippel | no | no, the loaded order is written | no | measured: hippel-coso |
+| glueMon | UADEEditable | layoutExporter | no | yes (orderTables.ts, 2026-12-25) | no | measured: gluemon |
+| hippelCoSo | Nuade (hippel) | hippel | no | yes (orderTables.ts, 2026-12-25) | no | measured: hippel-coso |
 | hivelyAHX | Hively | hively | yes (2026-12-24, orderTables.ts) | no, the loaded order is written | no | measured: ahx |
 | hivelyHVL | Hively | hively | yes (2026-12-24, orderTables.ts) | no, the loaded order is written | no | measured: hivelytracker |
 | howieDavies | UADEEditable | layoutExporter | no | no, the loaded order is written | no | measured: noiserunner |
@@ -95,17 +95,17 @@ Column (c) is a warning in the export result that names the order or its positio
 | jasonBrooke | Nuade (jasonbrooke) | layoutExporter | no | no, the loaded order is written | no | measured: jason-brooke |
 | jeroenTel | Nuade (jeroentel) | layoutExporter | no | no, the loaded order is written | no | measured: jeroen-tel |
 | jesperOlsen | UADEEditable | layoutExporter | no | no, the loaded order is written | no | measured: jesper-olsen |
-| jochenHippelST | HippelSt | layoutExporter | no | no, the loaded order is written | no | measured: hippel-st, hippel-st-coso |
-| jxs | JxsReplayer | jxs | no | no, the loaded order is written | no | measured: jaytrax |
+| jochenHippelST | HippelSt | layoutExporter | no | yes (orderTables.ts, 2026-12-25) | no | measured: hippel-st, hippel-st-coso |
+| jxs | JxsReplayer | jxs | yes (orderTables.ts, 2026-12-25) | yes | no | measured: jaytrax |
 | klystrack | Klystrack | klystrack | no | no, the loaded order is written | no | measured: klystrack |
 | kris | UADEEditable | layoutExporter | yes (2026-12-24, orderTables.ts) | no, the loaded order is written | no | measured: chiptracker, chuck-biscuits |
 | krisHatlelid | UADEEditable | layoutExporter | no | no, the loaded order is written | no | measured: kris-hatlelid |
 | layoutExporter | DavidWhittakerReplayer | layoutExporter | no | no, the loaded order is written | no | measured: david-whittaker |
 | lme | UADEEditable | layoutExporter | no | no, the loaded order is written | no | measured: leggless-music-editor |
-| majortom | UADEEditable | layoutExporter | no | no, the loaded order is written | no | measured: major-tom |
+| majortom | UADEEditable | layoutExporter | no | yes (orderTables.ts, 2026-12-25) | no | measured: major-tom |
 | maniacsOfNoise | Nuade (maniacsofnoise) | layoutExporter | no | no, the loaded order is written | no | measured: maniacs-of-noise |
 | markCooksey | UADEEditable | layoutExporter | no | no, the loaded order is written | no | measured: mark-cooksey, mark-cooksey-old |
-| markII | Nuade (markii) | layoutExporter | no | no, the loaded order is written | no | measured: mark-ii |
+| markII | Nuade (markii) | layoutExporter | no | yes (orderTables.ts, 2026-12-25) | no | measured: mark-ii |
 | maximumEffect | Nuade (maximumeffect) | layoutExporter | no | no, the loaded order is written | no | measured: maximum-effect |
 | maxTrax | MaxTrax | maxTrax | no | no, the loaded order is written | no | measured: maxtrax |
 | mcmd | Nuade (mcmd) | layoutExporter | no | no, the loaded order is written | no | measured: mcmd |
@@ -114,8 +114,8 @@ Column (c) is a warning in the export result that names the order or its positio
 | med_mmd1 | UADEEditable | med | yes (2026-12-24, orderTables.ts) | no, the loaded order is written | no | measured: octamed-mmd1 |
 | medley | Nuade (medley) | layoutExporter | no | no, the loaded order is written | no | measured: medley |
 | mikeDavies | Nuade (mikedavies) | layoutExporter | no | no, the loaded order is written | no | measured: mike-davies |
-| mmdc | Nuade (mmdc) | med | no | no, the loaded order is written | no | measured: octamed-mmdc |
-| monotone | MonotoneReplayer | monotone | no | no, the loaded order is written | no | measured: ests__ |
+| mmdc | Nuade (mmdc) | med | no | yes (orderTables.ts, 2026-12-25) | no | measured: octamed-mmdc |
+| monotone | MonotoneReplayer | monotone | no | yes (orderTables.ts, 2026-12-25) | no | measured: ests__ |
 | multiMediaSound | UADEEditable | layoutExporter | yes (2026-12-24, orderTables.ts) | no, the loaded order is written | no | measured: multimedia-sound |
 | musicAssembler | MusicAssembler | layoutExporter | no | no, the loaded order is written | no | measured: music-assembler |
 | musicLine | MusicLine | layoutExporter | no | unclear: the unedited song does not re-read the same either | no | measured: musicline-editor |
@@ -125,13 +125,13 @@ Column (c) is a warning in the export result that names the order or its positio
 | paulRobotham | UADEEditable | layoutExporter | no | no, the loaded order is written | no | measured: paul-robotham |
 | paulShields | Nuade (paulshields) | layoutExporter | no | no, the loaded order is written | no | measured: paul-shields |
 | paulSummers | Nuade (paulsummers) | layoutExporter | no | no, the loaded order is written | no | measured: paul-summers |
-| peterVerswyvelenPacker | Nuade (peterverswyvelen) | layoutExporter | no | no, the loaded order is written | no | measured: peter-verswyvelen |
+| peterVerswyvelenPacker | Nuade (peterverswyvelen) | layoutExporter | no | yes (orderTables.ts, 2026-12-25) | no | measured: peter-verswyvelen |
 | pierreAdane | Nuade (pierreadane) | layoutExporter | no | no, the loaded order is written | no | measured: pierre-adane-packer |
 | piyoPiyo | PiyoPiyo | piyoPiyo | no | no, the loaded order is written | no | measured: studio-pixel---piyopiyo |
 | pmd | Pmdmini | pmd | no | no, the loaded order is written | no | measured: pmd |
-| preTracker | PreTracker | preTracker | no | no, the loaded order is written | no | measured: pretracker |
+| preTracker | PreTracker | preTracker | yes (orderTables.ts, 2026-12-25) | yes | no | measured: pretracker |
 | proTrekkr | ProTrekkr | proTrekkr | no | no, the loaded order is written | no | measured: noisetrekker, noisetrekker-2, protrekkr, protrekkr-2 |
-| psa | Nuade (professionalsoundartists) | layoutExporter | no | no, the loaded order is written | no | measured: professional-sound-artists |
+| psa | Nuade (professionalsoundartists) | layoutExporter | no | yes (orderTables.ts, 2026-12-25) | no | measured: professional-sound-artists |
 | pt41 | ProTracker4 | layoutExporter | yes (2026-12-24, orderTables.ts) | no, the loaded order is written | no | measured: mod |
 | pumaTracker | PumaTracker | pumaTracker | yes (2026-12-24, orderTables.ts) | no, the loaded order is written | no | measured: pumatracker |
 | quartetPcm | UADEEditable | layoutExporter | no | no, the loaded order is written | no | measured: quartet |
@@ -144,13 +144,13 @@ Column (c) is a warning in the export result that names the order or its positio
 | seanConnolly | Nuade (seanconnolly) | layoutExporter | no | no, the loaded order is written | no | measured: sean-connolly |
 | seanConran | Nuade (seanconran) | layoutExporter | no | no, the loaded order is written | no | measured: sean-conran |
 | sidmon1 | SidMon1Replayer | layoutExporter | no | no, the loaded order is written | no | measured: bugmon, sidmon-1 |
-| sidMon2 | Nuade (sidmon2) | sidMon2 | no | no, the loaded order is written | no | measured: sidmon-2 |
+| sidMon2 | Nuade (sidmon2) | sidMon2 | yes (orderTables.ts, 2026-12-25) | yes | no | measured: sidmon-2 |
 | silmarils | Nuade (silmarils) | layoutExporter | no | no, the loaded order is written | no | measured: silmarils |
 | sonicArranger | Nuade (sonicarranger) | layoutExporter | yes (2026-12-24, orderTables.ts) | no, the loaded order is written | no | measured: sonic-arranger |
-| sonicArrangerSas | Nuade (speedya1system) | layoutExporter | no | no, the loaded order is written | no | measured: speedy-a1-system |
+| sonicArrangerSas | Nuade (speedya1system) | layoutExporter | no | yes (orderTables.ts, 2026-12-25) | no | measured: speedy-a1-system |
 | soundControl | SoundControlReplayer | layoutExporter | yes (2026-12-24, orderTables.ts) | no, the loaded order is written | no | measured: soundcontrol |
 | soundFactory | SoundFactory2Replayer | layoutExporter | no | no, the loaded order is written | no | measured: soundfactory |
-| soundMaster | Nuade (soundmaster) | layoutExporter | no | no, the loaded order is written | no | measured: sound-master, sound-master-ii-v1, sound-master-ii-v3 |
+| soundMaster | Nuade (soundmaster) | layoutExporter | yes (orderTables.ts, 2026-12-25) | yes | no | measured: sound-master, sound-master-ii-v1, sound-master-ii-v3 |
 | soundMon | Nuade (soundmon) | soundMon | yes (2026-12-24, orderTables.ts) | no, the loaded order is written | no | measured: bp-soundmon-2, bp-soundmon-3 |
 | soundPlayer | Nuade (scottjohnston) | layoutExporter | no | no, the loaded order is written | no | measured: scott-johnston |
 | soundProgrammingLanguage | Nuade (spl) | layoutExporter | no | no, the loaded order is written | no | measured: sound-programming-language |
@@ -162,16 +162,16 @@ Column (c) is a warning in the export result that names the order or its positio
 | synthDream | Nuade (synthdream) | layoutExporter | no | no, the loaded order is written | no | measured: synth-dream |
 | synthesis | SynthesisReplayer | layoutExporter | yes (2026-12-24, orderTables.ts) | no, the loaded order is written | no | measured: synthesis |
 | synthPack | Nuade (synthpack) | layoutExporter | no | no, the loaded order is written | no | measured: synth-pack |
-| synTracker | Nuade (syntracker) | synTracker | no | no, the loaded order is written | no | measured: syntracker |
-| tfmMusicMaker | TFM | tfmMusicMaker | no | no, the loaded order is written | no | measured: tfm-music-maker |
+| synTracker | Nuade (syntracker) | synTracker | no | yes (orderTables.ts, 2026-12-25) | no | measured: syntracker |
+| tfmMusicMaker | TFM | tfmMusicMaker | yes (orderTables.ts, 2026-12-25) | yes | no | measured: tfm-music-maker |
 | tfmx | TFMXModule | layoutExporter | no | no, the loaded order is written | no | measured: tfmx |
 | tfmx7v | Hippel | layoutExporter | no | no, the loaded order is written | no | measured: hippel, hippel-7v |
 | thomasHermann | UADEEditable | layoutExporter | no | no, the loaded order is written | no | measured: thomas-hermann |
 | timFollin | Nuade (timfollin) | layoutExporter | no | no, the loaded order is written | no | measured: follin-player-ii |
-| tme | Nuade (musicalenlightenment) | layoutExporter | no | no, the loaded order is written | no | measured: the-musical-enlightenment |
+| tme | Nuade (musicalenlightenment) | layoutExporter | no | yes (orderTables.ts, 2026-12-25) | no | measured: the-musical-enlightenment |
 | tomyTracker | Nuade (tomytracker) | layoutExporter | yes (2026-12-24, orderTables.ts) | no, the loaded order is written | no | measured: tomy-tracker |
 | tonyWilliams | Nuade (soundimages) | layoutExporter | no | no, the loaded order is written | no | measured: sound-images |
-| tronic | Nuade (tronic) | layoutExporter | no | no, the loaded order is written | no | measured: tronic |
+| tronic | Nuade (tronic) | layoutExporter | no | yes (orderTables.ts, 2026-12-25) | no | measured: tronic |
 | uade_vss | UADEEditable | layoutExporter | no | no, the loaded order is written | no | measured: voodoo, voodoo-supreme |
 | wallyBeben | Nuade (wallybeben) | layoutExporter | no | no, the loaded order is written | no | measured: wally-beben |
 | zoundMonitor | UADEEditable | layoutExporter | yes (2026-12-24, orderTables.ts) | no, the loaded order is written | no | measured: zoundmonitor |
@@ -247,3 +247,48 @@ Test: `src/lib/export/__tests__/orderEditsReachExport.test.ts`.
 - Sonix and IFF SMUS: a swap changed 2 rows, a removed or repeated position was ignored.
 
 Formats measured as losing the edit: actionamics, activisionPro, amComposer, anders0land, aProSys, artAndMagic, artOfNoise, ashleyHogg, beathoven, benDaglishSID, coreDesign, cpsycle, customMade, daveLowe, davidHanney, deltaMusic1, deltaMusic2, digitalMugician, digitalSonixChrome, dirkBialluch, dss, dynamicSynthesizer, earAche, ems, emsv6, eupmini, fashionTracker, fcBsi, forgottenWorlds, fredEditor, fredGray, futureComposer, futurePlayer, glueMon, hippelCoSo, hivelyAHX, hivelyHVL, howieDavies, howieDavies, iffSmus, infogrames, inStereo1, inStereo2, ixalance, jankoMrsicFlogel, jasonBrooke, jeroenTel, jesperOlsen, jochenHippelST, jxs, klystrack, kris, krisHatlelid, layoutExporter, lme, majortom, maniacsOfNoise, markCooksey, markII, maximumEffect, maxTrax, mcmd, mdx, med_mmd0, med_mmd1, medley, mikeDavies, mmdc, monotone, multiMediaSound, musicAssembler, musicMaker, oktalyzer, organya, paulRobotham, paulShields, paulSummers, peterVerswyvelenPacker, pierreAdane, piyoPiyo, pmd, preTracker, proTrekkr, psa, pt41, pumaTracker, quartetPcm, quartetSt, richardJoseph, riffRaff, robHubbard, ronKlaren, scumm, seanConnolly, seanConran, sidmon1, sidMon2, silmarils, sonicArranger, sonicArrangerSas, soundControl, soundFactory, soundMaster, soundMon, soundPlayer, soundProgrammingLanguage, specialFX, speedySystem, steveBarrett, steveTurner, sunTronic, synthDream, synthesis, synthPack, synTracker, tfmMusicMaker, tfmx, tfmx7v, thomasHermann, timFollin, tme, tomyTracker, tonyWilliams, tronic, uade_vss, wallyBeben, zoundMonitor.
+
+## Second round, 2026-12-25
+
+This replaces the counts and the "left" and "not checked" lists of the groups above. Of the 127 formats that lost the order 38 are
+done and 89 are left. The kind comes from each importer's own notes; "not read" means they gave no answer.
+
+- Done now (18): mmdc, monotone, dss, hippelCoSo, actionamics, digitalMugician, tronic, davidHanney, digitalSonixChrome, glueMon, majortom, synTracker, psa, sonicArrangerSas, tme, markII, peterVerswyvelenPacker, jochenHippelST. Mugician II goes through digitalMugician.
+- Limits that stay: psa grows only into free room (none in the test song); peterVerswyvelenPacker takes an even number of positions;
+  songs that share positions with another song in the file, and tronic songs with voices of different length, are refused with a warning.
+- Order list, left (5):
+  - mcmd: the grid shows the song's end cell as a last pattern of its own, which has no track row to copy or move.
+  - tfmx7v: the grid comes from the decoder's walk, and the test run had no such grid, so a writer could not be proven.
+  - fashionTracker: address and length of the list are operands in the module's 68000 code; its room is unknown.
+  - dirkBialluch: the song end is a command inside the last step's pattern.
+  - thomasHermann: tunes are fixed by file size for the two known modules, with pointer tables per voice.
+- Special walk (4): tfmx (EFFE command lines with jumps), synthPack (controls among the positions), aProSys, earAche.
+- List per voice, new here: activisionPro (four independent lists), anders0land, artAndMagic, coreDesign, daveLowe, forgottenWorlds, futurePlayer, infogrames, jankoMrsicFlogel, jasonBrooke, jeroenTel, krisHatlelid, maniacsOfNoise, markCooksey, maximumEffect, musicAssembler, paulRobotham, paulShields, paulSummers, pierreAdane, richardJoseph, robHubbard, ronKlaren, seanConnolly, seanConran, soundPlayer, specialFX, speedySystem, steveBarrett, steveTurner, wallyBeben. maniacsOfNoise is not proven; speedySystem has
+  no count, only an end cell.
+- No order list, new here: iffSmus, mdx, pmd, silmarils, tonyWilliams.
+- Not read (21; the first round's list of 73 named howieDavies twice and layoutExporter, which is not a format): ashleyHogg, beathoven, cpsycle, dynamicSynthesizer, eupmini, howieDavies, ixalance, jesperOlsen, jxs, klystrack, maxTrax, mikeDavies, preTracker, proTrekkr, riffRaff, soundMaster, soundProgrammingLanguage, synthDream, tfmMusicMaker, timFollin, uade_vss.
+- Limits against the replayers: futureComposer, inStereo2 and sonicArranger now take 32767 positions; synthesis, inStereo1, soundMon and
+  soundControl keep 65535 because the count is a word there too.
+- Not proven: a song other than the first one in a file with several, for hippelCoSo, jochenHippelST and digitalSonixChrome.
+
+## Third round, 2026-12-25
+
+This replaces the counts and the "not read" list of the second round. Of the 127 formats 46 are done and 81 are left.
+
+- Done now (8): preTracker, tfmMusicMaker, jxs, deltaMusic1, deltaMusic2, sidMon2, soundMaster, dynamicSynthesizer.
+- Limits that stay, each refused with a warning:
+  - deltaMusic1, deltaMusic2, sidMon2: only when the four voices' lists are equally long (`anthrox_intro.dm2` is not).
+  - jxs: not when the song starts or ends inside a 64-row pattern (dreamer, waterballet, "doodmars - death"), nor when a segment crosses a pattern's edge.
+  - soundMaster: a position that sets the volume for a run of patterns can only be cut after its first pattern.
+  - dynamicSynthesizer: never longer than loaded. Its 18 byte tables have no stored length.
+- sidMon2 needed an importer fix: the parser counted the pattern pointers from the highest pattern played, so a shorter order
+  that no longer played it read all patterns wrong. The table's byte length is at offset 46, as in `sidmon2.c`.
+- No order for the whole song, read this round (each voice has its own list or stream, with own repeats, loops or commands, and the
+  grid is cut from the walk): ashleyHogg, beathoven, eupmini, howieDavies, jesperOlsen, maxTrax, mikeDavies, riffRaff,
+  soundProgrammingLanguage, synthDream, timFollin, uade_vss; also activisionPro, sidmon1, amComposer, coreDesign, emsv6, fcBsi,
+  fredGray, lme, medley, organya, piyoPiyo, soundFactory.
+- Read, other obstacles: proTrekkr (order read inside its wasm, per-position track state), ixalance (order inside packed IT data),
+  cpsycle (PSY3 from its wasm), klystrack (a sequence per channel; the song positions are the importer's own).
+- A held format without a table now says so: the router exports once more with the loaded order, and when the file is the same it
+  warns that the edited order is not in it. A song restored from a project has no known loaded order, so it gives no such warning.
+- Not proven: sub-songs other than the first for preTracker (the grid shows only the first), jxs and dynamicSynthesizer.

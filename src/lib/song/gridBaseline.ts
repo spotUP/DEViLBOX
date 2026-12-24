@@ -89,7 +89,13 @@ export function markInstrumentEdited(): void { instrumentsEdited = true; }
 export function instrumentIsEdited(): boolean { return instrumentsEdited; }
 
 /** null = unknown (a project saved before baselines existed): it is never re-decoded. */
-export function setGridBaseline(b: GridBaseline | null, extra: GridBaseline | null = null): void { current = b; currentExtra = b ? extra : null; restoredEditsPending = false; samplesEdited = false; instrumentsEdited = false; }
+export function setGridBaseline(b: GridBaseline | null, extra: GridBaseline | null = null): void { current = b; currentExtra = b ? extra : null; restoredEditsPending = false; samplesEdited = false; instrumentsEdited = false; loadedOrder = null; }
+
+/** The song order as loaded; null = unknown (a restored project, a grid decoded again). A new grid baseline clears it. */
+let loadedOrder: readonly number[] | null = null;
+export function setLoadedOrder(order: readonly number[]): void { loadedOrder = [...order]; }
+export function getLoadedOrder(): readonly number[] | null { return loadedOrder; }
+
 export function getGridBaseline(): GridBaseline | null { return current; }
 export function getGridBaselineExtra(): GridBaseline | null { return currentExtra; }
 

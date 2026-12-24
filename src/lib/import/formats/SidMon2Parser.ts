@@ -250,14 +250,10 @@ export async function parseSidMon2File(
   const trackLen = trackDataLen;
   const tracks: S2Step[] = new Array(trackLen);
 
-  // Higher pattern index tracker (for pointer array sizing)
-  let higher = 0;
-
   // Pass 1: pattern numbers
   for (let i = 0; i < trackLen; i++) {
     const step: S2Step = { pattern: 0, transpose: 0, soundTranspose: 0 };
     step.pattern = readUbyte(data, pos); pos++;
-    if (step.pattern > higher) higher = step.pattern;
     tracks[i] = step;
   }
 
@@ -396,11 +392,11 @@ export async function parseSidMon2File(
   }
 
   // -- Pattern pointer table --------------------------------------------------
-  // higher+1 pointers (Uint16 each), mapping pattern index -> row offset in
-  // the decoded pattern data array. The S2Player reads (higher+1) values and
-  // uses the stream position to calculate absolute offsets.
+  // One Uint16 per stored pattern, mapping pattern index -> row offset in the
+  // decoded pattern data array. The table's byte length is at offset 46
+  // (sidmon2.c block 8); the tracks need not play the last pattern.
 
-  const numPointers = higher + 1;
+  const numPointers = readUint(data, 46) >> 1;
   const pointers = new Uint16Array(numPointers + 1);
   // Save original byte offsets (relative to patternDataStart) for encoder wiring
   const origPointerByteOffsets = new Uint16Array(numPointers + 1);

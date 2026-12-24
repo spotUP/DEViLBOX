@@ -48,7 +48,7 @@ import { songTypingOctave } from './songTypingOctave';
 import { liveSongFormat } from './liveSong';
 import { orderSubsongsOf } from '@/lib/tracker/orderWalk';
 import { fillEffectColumnsFromData } from '@/lib/import/formats/cellEffectSlots';
-import { baselineOf, cellIsEdited, extraBaselineOf, markInstrumentEdited, setGridBaseline, type GridBaseline } from './gridBaseline';
+import { baselineOf, cellIsEdited, extraBaselineOf, markInstrumentEdited, setGridBaseline, setLoadedOrder, type GridBaseline } from './gridBaseline';
 
 type FormatState = ReturnType<typeof useFormatStore.getState>;
 
@@ -259,8 +259,10 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   tracker.loadPatterns(song.patterns, order);
   // After the patterns: stored scenes are fitted to the song's patterns and channels.
   useClipLauncherStore.getState().loadScenes(song.extras?.launcherScenes);
-  if (song.gridBaseline === undefined) setGridBaseline(baselineOf(song.patterns), extraBaselineOf(song.patterns));
-  else setGridBaseline(song.gridBaseline, song.gridBaselineExtra ?? null);
+  if (song.gridBaseline === undefined) {
+    setGridBaseline(baselineOf(song.patterns), extraBaselineOf(song.patterns));
+    if (order.length > 0) setLoadedOrder(order);
+  } else setGridBaseline(song.gridBaseline, song.gridBaselineExtra ?? null);
   // The stored module is the loaded one: Play writes the restored instrument edits into it.
   if (song.instrumentsEdited) markInstrumentEdited();
   tracker.setCurrentPattern(0);

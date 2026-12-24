@@ -298,3 +298,31 @@ export function buildDnsGrid(buf: Uint8Array, subsong = 0): DnsGrid | string {
     streamAtStart: positions.map((p) => p.streams), speed, bpm, sequencer: t.sequencer,
   };
 }
+
+/** Where song `subsong` keeps its positions, for a writer of the order: the 18 byte tables (three per track) at its first position. */
+export interface DnsPositionLists {
+  lists: number[];
+  count: number;
+  first: number;
+  /** File offsets of the end and the loop position words. */
+  endAt: number;
+  loopAt: number;
+  /** Another song plays some of the same positions. */
+  shared: boolean;
+}
+
+export function dnsPositionLists(buf: Uint8Array, subsong = 0): DnsPositionLists | null {
+  const t = locate(buf), grid = buildDnsGrid(buf, subsong);
+  if (typeof t === 'string' || typeof grid === 'string') return null;
+  const entry = (song: number): number => t.songs + ((song * 2) & t.songOffsetMask);
+  const at = entry(subsong), first = u16(buf, at), count = grid.patterns.length;
+  const shared = Array.from({ length: dnsSubsongCount(buf) }, (_, i) => i).some((i) => {
+    if (entry(i) === at) return false;
+    const other = buildDnsGrid(buf, i), from = u16(buf, entry(i));
+    return typeof other !== 'string' && from < first + count && from + other.patterns.length > first;
+  });
+  return {
+    lists: t.tracks.flatMap((tr) => [tr.patterns, tr.noteAdds, tr.sampleAdds]).map((o) => o + ((first << 16) >> 16)),
+    count, first, endAt: at + 2 * SONG_FIELD_SIZE, loopAt: at + SONG_FIELD_SIZE, shared,
+  };
+}

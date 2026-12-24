@@ -28,7 +28,7 @@ import type { InstrumentConfig } from '@/types';
 import '@lib/formats/EditableFormatRegistry.builtins';
 import { getLayoutExporters, songFormatId, songLayoutFormatId, type LayoutExporterEntry } from '@lib/formats/EditableFormatRegistry';
 import { lowOctaveExportRefusal } from '@/lib/tracker/noteValue';
-import { gridIsEdited } from '@/lib/song/gridBaseline';
+import { getLoadedOrder, gridIsEdited } from '@/lib/song/gridBaseline';
 import { storedChipGrid } from '@/lib/tracker/storedChipGrid';
 import { isPt3 } from '@/engine/pt3/pt3EditWasm';
 import { withOwnSampleFrames } from '@lib/import/formats/AmigaUtils';
@@ -889,6 +889,15 @@ async function dispatchNativeExport(song: TrackerSong): Promise<RawExportResult 
       const { bytes, refused } = writeOrder(await toUint8(result.data), new Uint8Array(loaded as ArrayBuffer), orderTable, song,
         song.fileSubsongs?.current ?? useFormatStore.getState().uadeEditableCurrentSubsong);
       result = { ...result, data: bytes, warnings: refused ? [...result.warnings, refused] : result.warnings };
+    }
+  } else if (result && heldModuleBytes(song)) {
+    // No table: when the writer gives the same file for the loaded order, the edited order is not in it.
+    const order = getLoadedOrder();
+    if (order && order.join() !== song.songPositions.join()) {
+      const plain = await exporter?.run(withOwnSampleFrames({ ...song, songPositions: [...order] }), baseName).catch(() => null);
+      const [was, now] = plain ? [await toUint8(plain.data), await toUint8(result.data)] : [];
+      const same = !!was && !!now && was.length === now.length && was.every((v, i) => v === now[i]);
+      if (!exporter || same) result = { ...result, warnings: [...result.warnings, 'The edited song order is not in the file, it has the loaded order: this format has no writer for it.'] };
     }
   }
 

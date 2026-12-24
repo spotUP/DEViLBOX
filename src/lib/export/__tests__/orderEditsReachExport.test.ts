@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, it, expect, vi } from 'vitest';
 import { importSong } from '@/engine/__tests__/helpers/liveSwapCheck';
+import { SmSong } from '@/lib/import/formats/soundMasterGrid';
 import { ORDER_TABLES, orderTableId, writeOrder } from '../orderTables';
 import type { TrackerSong } from '@engine/TrackerReplayer';
 import type { Pattern } from '@/types/tracker';
@@ -65,13 +66,21 @@ const SONGS: Record<string, string> = {
   peterVerswyvelenPacker: `${S}peter-verswyvelen/zarathrusta title.pvp`,
   hippelCoSo: `${S}hippel-coso/prehistoric_tale.hipc`,
   jochenHippelST: `${S}hippel-st/astaroth.sog`,
+  preTracker: `${S}pretracker/the little things.prt`,
+  tfmMusicMaker: `${S}tfm-music-maker/rainstorm.tfe`,
+  jxs: `${S}jaytrax/popcorn.jxs`,
+  deltaMusic1: `${S}delta-music/crusaders1.dm`,
+  deltaMusic2: `${S}delta-music-2/asperity megademo 3.dm2`,
+  sidMon2: `${S}sidmon-2/bruno_time.sid2`,
+  soundMaster: `${S}sound-master/rackney'sisland_4.sm`,
+  dynamicSynthesizer: `${S}dynamic-synthesizer/dns.ptc`,
 };
 /** Formats of the second round: every song of the folder has its order read as the importer shows it. */
 const SECOND_ROUND = Object.keys(SONGS).slice(Object.keys(SONGS).indexOf('mmdc'));
 /** The song fills the room its list has: a longer order is refused with the limit. */
-const FULL = new Set(['psa']);
+const FULL = new Set(['psa', 'dynamicSynthesizer']);
 /** Their importers list only the instruments the positions play. */
-const LISTS_PLAYED = new Set(['sonicArrangerSas', 'peterVerswyvelenPacker']);
+const LISTS_PLAYED = new Set(['sonicArrangerSas', 'peterVerswyvelenPacker', 'tfmMusicMaker']);
 /** Its player steps through the positions two at a time. */
 const PAIRED = new Set(['peterVerswyvelenPacker']);
 
@@ -108,6 +117,14 @@ describe('an edited song order is in the saved file', { timeout: 120_000 }, () =
       'without the first': loaded.slice(1),
       'only the first': loaded.slice(0, 1),
     });
+    if (id === 'soundMaster') {
+      // Position 1 sets the volume for its run of patterns: the run stays together, or starts with its first pattern.
+      useTrackerStore.getState().setPatternOrder(edits.swapped);
+      expect((await save()).warnings).toMatch(/song order.*sets the volume for several patterns/);
+      const { steps } = new SmSong(new Uint8Array(readFileSync(file)));
+      const run = steps.filter((s) => s.position === steps[0].position).length;
+      Object.assign(edits, { swapped: [...loaded.slice(run), ...loaded.slice(0, run)], 'without the first': loaded.slice(run) });
+    }
     if (PAIRED.has(id)) {
       useTrackerStore.getState().setPatternOrder(edits.repeated);
       expect((await save()).warnings).toMatch(/song order.*even number/);
@@ -143,7 +160,7 @@ describe('an edited song order is in the saved file', { timeout: 120_000 }, () =
     const { parseModuleToSong } = await import('@/lib/import/parseModuleToSong');
     const file = SONGS[id], dir = file.slice(0, file.lastIndexOf('/') + 1), ext = file.slice(file.lastIndexOf('.'));
     const wrong: string[] = [];
-    for (const name of readdirSync(dir).filter((f) => f.endsWith(ext))) {
+    for (const name of readdirSync(dir).filter((f) => f.endsWith(ext) && !f.startsWith('smp.'))) { // smp.* holds only the samples
       const bytes = readFileSync(dir + name);
       const song = await parseModuleToSong(new File([bytes], name), 0);
       const layout = orderTableId(song.uadePatternLayout?.formatId ?? song.uadeVariableLayout?.formatId, song);
@@ -167,5 +184,46 @@ describe('an edited song order is in the saved file', { timeout: 120_000 }, () =
     const n = ORDER_TABLES.synthesis(b)!.patterns;
     const song = { patterns: Array(n + 1).fill({}), songPositions: [0, n] } as unknown as TrackerSong;
     expect(writeOrder(b, b, 'synthesis', song).refused).toMatch(new RegExp(`no pattern ${n}`));
+  });
+
+  for (const id of SECOND_ROUND.slice(SECOND_ROUND.indexOf('preTracker'))) it(`${id}: refuses one position more than the format holds`, () => {
+    const b = new Uint8Array(readFileSync(SONGS[id]));
+    const { most, patterns, loaded } = ORDER_TABLES[id](b)!;
+    const song = { patterns: Array(patterns).fill({}), songPositions: Array(most + 1).fill(loaded[0]) } as unknown as TrackerSong;
+    const { bytes, refused } = writeOrder(b, b, id, song);
+    expect(bytes).toBe(b);
+    expect(refused).toMatch(new RegExp(`at most ${most} positions, the order has ${most + 1}`));
+  });
+
+  it.each([
+    ['deltaMusic2', 'delta-music-2/anthrox_intro.dm2', /voices' lists have different lengths/],
+    ['jxs', 'jaytrax/dreamer.jxs', /starts or ends inside a position/],
+  ])('refuses an order whose positions cannot move whole: %s', (id, file, why) => {
+    const b = new Uint8Array(readFileSync(S + file));
+    const { patterns, loaded } = ORDER_TABLES[id](b)!;
+    const song = { patterns: Array(patterns).fill({}), songPositions: [...loaded, loaded[0]] } as unknown as TrackerSong;
+    const { bytes, refused } = writeOrder(b, b, id, song);
+    expect(bytes).toBe(b);
+    expect(refused).toMatch(why);
+  });
+
+  it.each([
+    ['no order writer', 'sidmon-1', true],
+    ['an exporter that writes the order itself', 'jamcracker', false],
+  ])('says that the edited order is not in the file: %s', async (_name, folder, warned) => {
+    const file = `${S}${folder}/${readdirSync(S + folder).filter((f) => !f.startsWith('.'))[0]}`;
+    await importSong(file);
+    const { useTrackerStore } = await import('@/stores/useTrackerStore');
+    const { exportNativeSong } = await import('@/lib/export/nativeExportRouter');
+    const warnings = async () => ((await exportNativeSong(null, {}))!.warnings ?? []).join();
+    expect(await warnings()).not.toMatch(/song order/);
+    const order = useTrackerStore.getState().patternOrder;
+    useTrackerStore.getState().setPatternOrder([...order, order[0]]);
+    if (warned) expect(await warnings()).toMatch(/edited song order is not in the file/);
+    else expect(await warnings()).not.toMatch(/song order/);
+  });
+
+  it.each(['inStereo2', 'sonicArranger'])('%s holds no more positions than its player can step through', (id) => {
+    expect(ORDER_TABLES[id](new Uint8Array(readFileSync(SONGS[id])))!.most).toBeLessThanOrEqual(32767);
   });
 });
