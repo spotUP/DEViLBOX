@@ -124,6 +124,8 @@ const char *hy_validate(const unsigned char *f, unsigned long length) {
   at = w32(f + 0x30);
   if (outside(at, EFFECTS, length)) return "effect block outside the file";
   if (above(f + at, hy_limits + EFFECT_LIMITS, EFFECTS)) return "reserved effect byte is not zero";
+  if (f[0x19] & 1 && !(f[at] && f[at + 1])) return "delay time is zero";
+  if (f[0x19] & 2 && !(f[at + 4] && f[at + 5])) return "delay time is zero";
   at = w32(f + 0x34);
   if (at && outside(at, 32 + instruments * 24ul, length)) return "text block outside the file";
   return 0;

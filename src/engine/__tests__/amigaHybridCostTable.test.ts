@@ -25,7 +25,9 @@ const plan = readFileSync(resolve(ROOT, 'thoughts/shared/plans/2026-12-23-amiga-
 const TARGETS = ['68060', '68040', '68030', '68020'];
 const M = '68060';
 /** First send of a sample voice without filter: it leaves its direct loop, plan section 11.1. */
-const SAMPLE_SEND = 9;
+const SAMPLE_SEND = 8;
+/** First send of an acid voice: its loop writes mono, then the gain-only post loop runs. */
+const ACID_SEND = 7;
 const written = Object.entries(table.loops).filter(([, l]) => l.written);
 
 /** The cells of the plan row whose first cell is `name`, inside section `section`. */
@@ -50,7 +52,7 @@ describe('Amiga hybrid cost table', () => {
       expect(l.instructions.reduce((n, i) => n + table.classes[i.class].cycles[t], 0), `${name} ${t}`).toBe(l.total[t]);
     }
     for (const [name, s] of Object.entries(table.sums)) for (const t of TARGETS) {
-      const n = s.parts.reduce((a, p) => a + table.loops[p.split('/')[0]].total[t] / (p.endsWith('/2') ? 2 : 1), 0);
+      const n = s.parts.reduce((a, p) => a + table.loops[p.split('/')[0]].total[t] / Number(p.split('/')[1] ?? 1), 0);
       expect(n, `${name} ${t}`).toBe(s.cycles[t]);
     }
   });
@@ -94,11 +96,13 @@ describe('Amiga hybrid cost table', () => {
   it('the core runs exactly the listed loops', () => {
     const core = readFileSync(resolve(ROOT, 'amiga-hybrid/core/hy_core.s'), 'utf8');
     const parts = core.split(/^; cost table: /m).slice(1);
-    expect(parts.map((p) => p.split('\n')[0]).sort()).toEqual(['acid', 'directInterpolated', 'directPlain', 'postDrive', 'postFilter',
-      'postFilterBand', 'postFilterBandDrive', 'postFilterDrive', 'postFilterHigh', 'postFilterHighDrive', 'postGain', 'sourceInterpolated',
+    expect(parts.map((p) => p.split('\n')[0]).sort()).toEqual(['acid', 'chorusTaps', 'chorusWrite', 'clearSend', 'delay', 'directInterpolated', 'directPlain', 'postDrive', 'postFilter',
+      'postFilterBand', 'postFilterBandDrive', 'postFilterDrive', 'postFilterHigh', 'postFilterHighDrive', 'postGain',
+      'reverbAllpass', 'reverbComb', 'reverbInput', 'sendLoop', 'sourceInterpolated',
       'sourceOneOscillator', 'sourcePlain', 'sourcePulse', 'sourceTwoOscillators']);
     for (const part of parts) {
-      const [name, ...lines] = part.split('\n');
+      // The macros build each loop twice; the listed one is without the send.
+      const [name, ...lines] = part.replace(/^\s+ifc\s.*\n(?:(?!\s+(?:else|endc)).*\n)*(?:\s+else\n)?((?:(?!\s+endc).*\n)*)\s+endc\n/gm, '$1').replace(/\\1/g, '').split('\n');
       const ops = lines.map((l) => l.replace(/;.*/, '').trim().replace(/\s+/, ' ')).filter((l) => l && !l.startsWith('.'));
       const listed = table.loops[name].instructions.map((i) => i.op.replace(/ \.(loop|high|low)$/, (_, l: string) => ` .${name}${l === 'loop' ? '' : `_${l}`}`));
       expect(ops.slice(0, listed.length), name).toEqual(listed);
@@ -116,7 +120,7 @@ describe('Amiga hybrid cost table', () => {
       expect(slow, row).toBe(`${(sum(row) / 22.69).toFixed(2)} %`);
     }
     for (const row of ['Delay 1', 'Delay 2', 'Reverb, half rate', 'Chorus', 'All four sends on']) {
-      const cell = planRow('11.2', row)[1].split('+').reduce((n, part) => n + parseInt(part.trim(), 10), 0);
+      const cell = planRow('11.2', row)[1].split('+').reduce((n, part) => n + parseFloat(part), 0);
       expect(cell, row).toBe(sum(row));
     }
     const { control, controlFilter, controlMoving, controlFilterMoving, tick, chipRam } = table.guesses;
@@ -147,8 +151,14 @@ describe('Amiga hybrid cost table', () => {
     for (const [row, fixed, voice] of cases) {
       expect(planRow('11.4', row).slice(1), row).toEqual([cell(1748, fixed, voice), cell(2269, fixed, voice)]);
     }
+    const loop = (name: string) => table.loops[name].total[M];
+    for (const kind of ['Plain', 'Interpolated'])
+      expect(loop(`source${kind}`) + loop('postGain') + loop('sendLoop') - loop(`direct${kind}`), kind).toBe(SAMPLE_SEND);
+    // Six instructions of the acid loop, two moves and the two gains and adds, become one store.
+    const gains = 2 * (table.classes.move.cycles[M] + table.classes.mulsWMem.cycles[M] + table.classes.addToMemory.cycles[M]);
+    expect(loop('keepMono') - gains + loop('postGain') + loop('sendLoop')).toBe(ACID_SEND);
     const oneSend = synth + send, delay = sum('Delay 1');
-    const competition = fixed14 + 8 * oneSend + 2 * (sum('Acid') + send + controlFilter.cycles) + 8 * (sum('Sample, interpolated') + SAMPLE_SEND + control.cycles) + sum('All four sends on');
+    const competition = fixed14 + 8 * oneSend + 2 * (sum('Acid') + ACID_SEND + controlFilter.cycles) + 8 * (sum('Sample, interpolated') + SAMPLE_SEND + control.cycles) + sum('All four sends on');
     const songs: [string, number][] = [
       ['Demo soundtrack: 4 synth voices with a delay send, 4 plain sample voices, delay 1',
         fixed14 + 4 * oneSend + 4 * (sum('Sample, plain') + control.cycles) + delay],

@@ -7,6 +7,7 @@ buffers byte for byte with the same core on the Musashi host.
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind sample             the sample voice (plan step 4)
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind acid               the acid voice (plan step 6)
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind song               the song layer (plan step 7), its own voices
+  python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind effects            the same song through the effects (plan step 8)
   python3.11 tools/amiga-hybrid-disk.py --build-only OUT.adf
 
 PASS: the first 250 blocks equal, none changed while the disk copied it, the Paula pointers alternate between the two
@@ -30,6 +31,7 @@ RESULT, CAPTURE = CHIP_BASE + 0x1400, CHIP_BASE + 0x2000  # hy_disk.s
 CAPTURE_LEN = BLOCKS * 4 * BLOCK
 ADF_SIZE = 901120
 KINDS = ("sample", "synth", "acid")  # the kind byte of an instrument
+SONGS = ("song", "effects")  # the test song dry and through the effects
 # The acid line in semitones, 7 blocks (0.14 s) a step: - rests, A accents, S slides into the note.
 LINE_BLOCKS, LINE = 7, """0 0A 12 0 3S 0 10A 12S 0 - 0A 7 5S 3 0 12A
 0 12A 0S 0 15A 12S 10 0 0A 0 7S 6S 5 3A 0 -2S""".split()
@@ -108,7 +110,14 @@ def cell(text):
                   int(vol) + 1 if vol else 0]) + bytes.fromhex(command or "000000")
 
 
-def test_song():
+# The kind "effects": sends of each instrument to delay 1, delay 2, reverb, chorus; the effect block (delay 1 is one row and
+# two rows); and commands in empty cells of the last pattern that move delay 1's feedback and the reverb's decay and back.
+SENDS = [(70, 0, 40, 0), (0, 0, 0, 0), (0, 0, 170, 0), (0, 130, 0, 0), (190, 0, 110, 0), (0, 0, 130, 230), (0, 190, 150, 0)]
+EFFECTS = bytes((27, 54, 130, 0, 10, 15, 110, 0, 150, 170, 90, 0, 90, 70, 20, 0, 255, 150)).ljust(32, b"\0")
+EFFECT_CELLS = ("- - - -:010002 - -:020002", "-:1082C8 -:1189F8 -:108282 -:010002 -:1089AA -:020002")
+
+
+def test_song(with_effects=False):
     """The whole file, plan section 8: acid bass, kick, snare, hat, lead, looped and single sample."""
     saw = bytes(round(200 * ((i * 16 / 2048) % 1) - 100) & 0xFF for i in range(2048))
     # A plucked string: every period of 128 bytes smooths the one before. The offsets of command 0A start later in it.
@@ -127,6 +136,8 @@ def test_song():
         (0, bytes(adsr(100, 20, 60, 200, 70) + [3, 49, 0, 130, 90, 40, 20, 70, 120, 60, 128, 0, 50, 0, 0, 10]).ljust(48, b"\0"), saw, 2048),
         (0, bytes(adsr(160, 0, 0, 255, 60) + [1, 49]).ljust(48, b"\0"), pluck, 0),
     ]
+    if with_effects:
+        instruments = [(kind, patch[:4] + bytes(send) + patch[8:], *rest) for (kind, patch, *rest), send in zip(instruments, SENDS, strict=True)]
     tracks = len(PATTERNS[0][1].splitlines())
     parts, at = [], 0x40
 
@@ -141,6 +152,7 @@ def test_song():
     orders = add(struct.pack(">%dH" % len(ORDERS), *ORDERS))
     table = b""
     for rows, text in PATTERNS:
+        text = text.replace(*EFFECT_CELLS) if with_effects else text
         columns = [[cell(c) for c in line.split()] for line in text.splitlines()]
         assert len(columns) == tracks and all(len(c) == rows for c in columns), [len(c) for c in columns]
         table += struct.pack(">IHH", add(b"".join(c[r] for r in range(rows) for c in columns)), rows, 0)
@@ -151,9 +163,9 @@ def test_song():
         sample_at = add(data + (data[-loop:][:1] if loop else b"\0")) if data else 0
         table += struct.pack(">BBHIIIII", kind, 0, 0 if kind else 33488, patch_at, sample_at, len(data), len(data) - loop if loop else 0, loop)
     table_at = add(table)
-    effects = add(bytes(16) + bytes([255]) + bytes(15))
+    effects = add(EFFECTS if with_effects else bytes(16) + bytes([255]) + bytes(15))
     head = struct.pack(">4sHHHHBBHBBHHHBBH4x", b"HYB1", 1, 0, PERIOD, BLOCK, 6, 0, 5000, tracks, len(instruments), len(PATTERNS), len(ORDERS),
-                       RESTART, 6, 0, BLOCK)
+                       RESTART, 6, 0x1F if with_effects else 0, BLOCK)
     head += struct.pack(">IIIIIIII", pans, orders, patterns, table_at, effects, 0, at, 0)
     assert len(head) == 0x40
     return head + b"".join(parts)
@@ -164,8 +176,8 @@ def fixture(voices, kind):
 
     The instruments are 16 variants of one kind of voice: for the sample voice interpolation, no filter or low, band,
     high pass, drive; for the others see synth_patch and acid_patch. A round is the acid line, or a C major scale up and down, and every note takes the next variant."""
-    if kind == "song":
-        return test_song(), [], 0xFFFF
+    if kind in SONGS:
+        return test_song(kind == "effects"), [], 0xFFFF
     n = 2048
     sample = bytes(round(200 * ((i * 16 / n) % 1) - 100) & 0xFF for i in range(n))  # 16 saw cycles
     pans = bytes((128, 100, 156)[v % 3] for v in range(voices))
@@ -208,16 +220,16 @@ def build(work, voices, kind):
     table = b"".join(struct.pack(">5H", *c) for c in calls) + struct.pack(">HH", length, 0)
     for name, data in (("song.bin", song), ("calls.bin", table)):
         open(os.path.join(work, name), "wb").write(data)
-    if kind == "song":
+    if kind in SONGS:
         validator = os.path.join(work, "validate")
         subprocess.run(["cc", "-DHY_VALIDATE_MAIN", "-o", validator, os.path.join(ROOT, "amiga-hybrid/core/hy_validate.c")], check=True)
         subprocess.run([validator, os.path.join(work, "song.bin")], check=True)
     core = vasm(os.path.join(work, "core.bin"), os.path.join(ROOT, "amiga-hybrid/core/hy_core.s"), "-m68020", "-no-opt")
     img = vasm(os.path.join(work, "img.bin"), os.path.join(ROOT, "amiga-hybrid/disk/hy_disk.s"), "-m68020", "-I" + work,
                "-I" + os.path.join(ROOT, "amiga-hybrid/amiga"), "-DIMG_BASE=%d" % IMG_BASE, "-DCHIP_BASE=%d" % CHIP_BASE, "-DCAPTURE_BLOCKS=%d" % BLOCKS,
-               "-DTRACE_TICKS=%d" % (TICKS if kind == "song" else 0))
+               "-DTRACE_TICKS=%d" % (TICKS if kind in SONGS else 0))
     img += bytes(-len(img) % 512)
-    trace_len = TICKS * (POSITION + song[0x10] * VOICE) if kind == "song" else 0
+    trace_len = TICKS * (POSITION + song[0x10] * VOICE) if kind in SONGS else 0
     defs = dict(IMG_BASE=IMG_BASE, IMG_LEN=len(img), IMG_DISK=1024, BSS_BASE=IMG_BASE + len(img), BSS_LEN=trace_len,
                 CHIP_BASE=CHIP_BASE, CHIP_LEN=CAPTURE + CAPTURE_LEN - CHIP_BASE, ENTRY=IMG_BASE)
     boot = bytearray(vasm(os.path.join(work, "boot.bin"), BOOT, "-m68000", *("-D%s=%d" % kv for kv in defs.items())).ljust(1024, b"\0"))
@@ -232,15 +244,17 @@ def build(work, voices, kind):
 def musashi(work, parts):
     """The first BLOCKS blocks from the host, its speed against real time, and the trace of the first TICKS ticks of a song."""
     core, song, notes, length, _, trace_len = parts
-    at_trace, blocks = 0xF0000, SONG_BLOCKS if trace_len else BLOCKS
-    at_core, at_song, at_work, at_out = 0x20000, 0x48000, 0x50000, 0x60000  # above every sample length, see trace_states
-    assert at_core + len(core) <= at_song and at_song + len(song) <= at_work
+    at_trace, blocks = 0x125000, SONG_BLOCKS if trace_len else BLOCKS
+    at_core, at_song, at_work, at_out = 0x20000, 0x48000, 0x50000, 0x98800  # above every sample length, see trace_states
+    assert at_core + len(core) <= at_song and at_song + len(song) <= at_work and at_out + (BLOCKS + 1) * 4 * BLOCK <= at_trace
     ram, out = os.path.join(work, "ram"), os.path.join(work, "ram.out")
     m = bytearray(0x200000)
     m[at_core:at_core + len(core)], m[at_song:at_song + len(song)] = core, song
     open(ram, "wb").write(m)
     call = lambda *a: ",".join("%x" % x for x in a)
-    subprocess.run([CLI, ram, ram, call(at_core + 4, at_song, at_work, 0, 0, 0)], check=True, stdout=subprocess.DEVNULL)
+    size = subprocess.run([CLI, ram, ram, call(at_core, at_song, 0, 0, 0, 0), call(at_core + 4, at_song, at_work, 0, 0, 0)],
+                          check=True, capture_output=True, text=True).stdout.split()[0]
+    assert at_work + int(size, 16) <= at_out
     if trace_len:
         m = bytearray(open(ram, "rb").read())
         assert at_trace + trace_len < len(m) - 0x1000
@@ -291,9 +305,9 @@ def pointer_faults(writes):
         if len(ptr) < BLOCKS or [v for _, v in ptr] != want:
             bad.append("channel %d: %d pointer writes, not alternating" % (c, len(ptr)))
         gaps = [b - a for (a, _), (b, _) in zip(ptr[2:], ptr[3:])]  # write 0 is the start, write 1 comes right after it
-        late = [g for g in gaps if abs(g - BLOCK * PERIOD / CLOCK) > 0.001]
+        late = ["%d (%.2f ms)" % (i + 3, 1000 * g) for i, g in enumerate(gaps) if abs(g - BLOCK * PERIOD / CLOCK) > 0.001]
         if late:
-            bad.append("channel %d: %d blocks not %.2f ms after the one before" % (c, len(late), 1000 * BLOCK * PERIOD / CLOCK))
+            bad.append("channel %d: %d blocks not %.2f ms after the one before: %s" % (c, len(late), 1000 * BLOCK * PERIOD / CLOCK, ", ".join(late[:8])))
     return bad
 
 
@@ -302,7 +316,7 @@ def main():
     ap.add_argument("--purpose", help="emulator window title")
     ap.add_argument("--cpu", choices=sorted(MACHINES), default="68060")
     ap.add_argument("--voices", type=int, default=1, choices=range(1, 256), metavar="1-255")
-    ap.add_argument("--kind", choices=(*KINDS, "song"), default="synth")
+    ap.add_argument("--kind", choices=(*KINDS, *SONGS), default="synth")
     ap.add_argument("--expect-overruns", action="store_true")
     ap.add_argument("--build-only", metavar="ADF")
     a = ap.parse_args()

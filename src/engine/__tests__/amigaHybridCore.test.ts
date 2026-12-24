@@ -23,7 +23,7 @@ const BLOCK = 572, SLICE = 32;
 const MIX_RATE = 3546895 / 124;
 const GUARD = 0x55;
 /** Offsets in hy_core.s: hs_filter, hs_voices, and the voice record hv_*. */
-const FILTER = 0xb8, VOICES = 0x20c, VOICE_SIZE = 188;
+const FILTER = 0xcc, VOICES = 0x544, VOICE_SIZE = 188;
 const HV = { on: 0, gainl: 4, step: 28, step2: 36, amp: 48, width: 92, ladder: 100, ladderStep: 104, ladderDrive: 112 };
 /** The loop statistics of the public state, from offset 8. */
 const LOOPS = ['directPlain', 'directInterpolated', 'sourcePlain', 'sourceInterpolated', 'sourceOneOscillator', 'sourceTwoOscillators',
@@ -34,7 +34,7 @@ const LOW = 0, BAND = 1, HIGH = 2;
 
 /** Patch bytes of the sample voice, plan section 9. */
 const PATCH = {
-  volume: 0, pan: 1, transpose: 2, fine: 3, attack: 8, decay: 9, sustain: 10, release: 11, switches: 12, base: 13,
+  volume: 0, pan: 1, transpose: 2, fine: 3, delay1: 4, delay2: 5, reverb: 6, chorus: 7, attack: 8, decay: 9, sustain: 10, release: 11, switches: 12, base: 13,
   type: 14, cutoff: 15, resonance: 16, filterEnvelope: 17, filterAttack: 18, filterDecay: 19, filterSustain: 20,
   filterRelease: 21, follow: 22, drive: 23, lfoRate: 24, lfoShape: 25, lfoPitch: 26, lfoCutoff: 27,
 };
@@ -732,6 +732,19 @@ describe.skipIf(!TOOLS)('Amiga hybrid core: song layer', () => {
       ['0 0 0', '0 0 1', '1 0 0', '1 0 1', '1 1 0', '1 1 1', '2 0 0', '2 0 1', '1 0 0', '1 0 1', '1 1 0', '1 1 1']);
   });
 
+  it('a tick on a sample that is not a multiple of 4 leaves no gap and no old bytes in the output', () => {
+    const played = (tempo: number) => {
+      const ram = scored([{ sample: saw.map((x) => x || 1), loop: 1024 }], { patterns: [[[[49, 1]], [], [], [], []]], tempo, speed: 255 }, BLOCK);
+      const start = run(ram, [init()]).ram;
+      for (const o of OUT) start.fill(GUARD, o, o + 2 * BLOCK + 4);
+      const after = run(start, [0, 1].map((b) => [0x1000 + ENTRY.mixBlock, WORK, ...OUT.map((o) => o + b * BLOCK)])).ram;
+      return OUT.map((o) => [...after.subarray(o, o + 2 * BLOCK + 4)]);
+    };
+    const even = played(288);
+    expect(even[0].slice(2 * BLOCK)).toEqual([GUARD, GUARD, GUARD, GUARD]);
+    for (const tempo of [286, 33, 7, 3, 2, 1]) expect(played(tempo), `tempo ${tempo}`).toEqual(even);
+  });
+
   it('jump and break, alone and in one row; a break row the pattern does not have is row 0', () => {
     const rows = (n: number, first: Cell[]) => [first, ...Array.from({ length: n - 1 }, (): Cell[] => [])];
     const path = (patterns: Cell[][][]) => play(scored([SAMPLE_VOICE, SAMPLE_VOICE], { patterns, speed: 1 }), 2, 4)
@@ -838,6 +851,168 @@ describe.skipIf(!TOOLS)('Amiga hybrid core: song layer', () => {
   });
 });
 
+/** The effects need more work memory than the other tests leave room for. */
+const FX_WORK = 0x100000, FX_OUT = [0x180000, 0x1a0000, 0x1c0000, 0x1e0000];
+/** Bits of the switches byte, and hs_* offsets of the sample counters: one per effect, then the send loop. */
+const DELAY1 = 1, DELAY2 = 2, REVERB = 4, CHORUS = 8, SOFT_LIMIT = 16;
+const RAN_EFFECTS = 0xa0, RAN_SEND = 0xb0;
+const DELAY_BYTES = 0x20000, REVERB_BYTES = (4 * 2048 + 2 * 256) * 2, CHORUS_BYTES = 2049 * 2 + 2;
+/** Offsets in the effect block, plan section 9.5. */
+const FX = { delay1: 0, delay2: 4, reverb: 8, chorus: 12, master: 16, knee: 17 };
+const IMPULSE: Voice = { sample: [100, 0, 0, 0, 0, 0, 0, 0], loop: 0 };
+
+/** The two sides of `blocks` blocks of one voice through the effects, as 16-bit samples. */
+function throughEffects(voice: Voice, switches: number, settings: Partial<Record<keyof typeof FX, number[]>>, blocks = 3,
+  score: Partial<Score> = {}) {
+  const ram = scored([voice], { patterns: [[[[49, 1]], [], [], []]], speed: 255, tempo: BLOCK, ...score }, BLOCK);
+  ram[SONG + 0x19] = switches;
+  for (const [name, bytes] of Object.entries(settings)) ram.set(bytes, SONG + PLACE.effects + FX[name as keyof typeof FX]);
+  ram.fill(0xaa, FX_WORK, FX_OUT[0]);
+  const r = run(ram, [[0x1000 + ENTRY.size, SONG], [0x1000 + ENTRY.init, SONG, FX_WORK],
+    ...Array.from({ length: blocks }, (_, b) => [0x1000 + ENTRY.mixBlock, FX_WORK, ...FX_OUT.map((o) => o + b * BLOCK)])]);
+  const side = (high: number, low: number) => Array.from({ length: blocks * BLOCK }, (_, i) =>
+    r.ram.readInt8(FX_OUT[high] + i) * 256 + r.ram[FX_OUT[low] + i] * 4);
+  const size = parseInt(r.regs[0][0], 16);
+  return {
+    size, left: side(0, 3), right: side(1, 2), untouched: r.ram.subarray(FX_WORK + size, FX_WORK + size + 64).every((b) => b === 0xaa),
+    ran: [0, 1, 2, 3].map((e) => r.ram.readUInt32BE(FX_WORK + RAN_EFFECTS + e * 4)), sent: r.ram.readUInt32BE(FX_WORK + RAN_SEND),
+  };
+}
+const heard = (samples: number[]) => samples.flatMap((v, i) => (v ? [[i, v]] : []));
+const energy = (samples: number[]) => samples.reduce((n, v) => n + v * v, 0);
+const EFFECTS = [
+  { name: 'delay 1', bit: DELAY1, send: { delay1: 255 }, settings: { delay1: [1, 3, 128] } },
+  { name: 'delay 2', bit: DELAY2, send: { delay2: 255 }, settings: { delay2: [2, 1, 64] } },
+  { name: 'reverb', bit: REVERB, send: { reverb: 255 }, settings: { reverb: [0, 128, 60] } },
+  { name: 'chorus', bit: CHORUS, send: { chorus: 255 }, settings: { chorus: [40, 100, 10] } },
+];
+
+describe.skipIf(!TOOLS)('Amiga hybrid core: sends and effects', () => {
+  it('a delay repeats at exactly time x 128 samples, each side with its own time, and by the feedback ratio', () => {
+    // The impulse is 100 x 256; the first echo of a full send is as loud, each further one feedback / 256 of it.
+    const first = throughEffects({ ...IMPULSE, patch: { delay1: 255 } }, DELAY1, { delay1: [1, 3, 128] });
+    expect(heard(first.left).slice(0, 6)).toEqual([[0, 25600], [128, 25600], [256, 12800], [384, 6400], [512, 3200], [640, 1600]]);
+    expect(heard(first.right).slice(0, 5)).toEqual([[0, 25600], [384, 25600], [768, 12800], [1152, 6400], [1536, 3200]]);
+    const second = throughEffects({ ...IMPULSE, patch: { delay2: 128 } }, DELAY2, { delay2: [255, 1, 64] }, 60);
+    expect(heard(second.left)).toEqual([[0, 25600], [255 * 128, 12896]]); // send 128 counts as 129 of 256; an echo is a multiple of 8
+    expect(heard(second.right).slice(0, 4)).toEqual([[0, 25600], [128, 12896], [256, 3224], [384, 800]]);
+  });
+
+  it('each effect sounds alone; switched off it takes no memory, runs no sample and the song sounds as without the send', () => {
+    const dry = throughEffects(IMPULSE, 0, {});
+    const none = VOICES + VOICE_SIZE;
+    const memory = [DELAY_BYTES, DELAY_BYTES, REVERB_BYTES, CHORUS_BYTES];
+    expect(dry.size).toBe(none);
+    EFFECTS.forEach(({ name, bit, send, settings }, e) => {
+      const voice = { ...IMPULSE, patch: send };
+      const on = throughEffects(voice, bit, settings), off = throughEffects(voice, 31 - bit - SOFT_LIMIT, settings);
+      expect(on.ran, name).toEqual([0, 1, 2, 3].map((k) => (k === e ? 3 * BLOCK : 0)));
+      expect([on.size, on.untouched, off.untouched], name).toEqual([none + memory[e], true, true]);
+      expect(energy(on.left) > energy(dry.left) && energy(on.right) > energy(dry.right), name).toBe(true);
+      expect([off.ran[e], off.sent], name).toEqual([0, 0]);
+      expect([off.left, off.right], name).toEqual([dry.left, dry.right]);
+    });
+  });
+
+  it('every kind of voice reaches the delay as loud as it plays, and plays on unchanged', () => {
+    const wave = Array.from({ length: 64 }, (_, i) => Math.round(100 * Math.sin(i * Math.PI / 32)));
+    const sample = (switches: number): Voice => ({ sample: wave, loop: 64, patch: { switches, cutoff: 200, drive: 60 } });
+    const synth = (switches: number): Voice => ({ sample: [0], loop: 0, synth: { wave1: SAW }, patch: { switches, cutoff: 200, drive: 60 } });
+    const kinds: [string, Voice][] = [
+      ...[0, 1, 2, 4, 6].map((sw): [string, Voice] => [`sample ${sw}`, sample(sw)]),
+      ...[0, 2, 4, 6].map((sw): [string, Voice] => [`synth ${sw}`, synth(sw)]),
+      ['acid', { sample: [0], loop: 0, acid: { cutoff: 150, resonance: 100, decay: 120, drive: 60 } }],
+    ];
+    for (const [name, voice] of kinds) {
+      const patch = { ...voice.patch, volume: 60 };
+      const settings = { delay1: [4, 8, 0] };
+      const dry = throughEffects({ ...voice, patch }, DELAY1, settings, 2), wet = throughEffects({ ...voice, patch: { ...patch, delay1: 255 } }, DELAY1, settings, 2);
+      expect(Math.max(...dry.left.map(Math.abs)), name).toBeGreaterThan(200); // the acid voice opens slowly: 268
+      expect(wet.left.slice(0, 512), name).toEqual(dry.left.slice(0, 512));
+      expect(wet.right.slice(0, 1024), name).toEqual(dry.right.slice(0, 1024));
+      const echo = wet.left.slice(512).map((v, i) => v - dry.left[512 + i]);
+      const ratio = Math.sqrt(energy(echo) / energy(dry.left.slice(0, echo.length)));
+      expect(ratio, name).toBeCloseTo(1, 1);
+      const off = echo.map((v, i) => Math.abs(v - ratio * dry.left[i]));
+      expect(Math.max(...off), name).toBeLessThan(0.02 * Math.max(...dry.left) + 12);
+    }
+  });
+
+  it('the reverb starts later with its size, rings longer with its decay and is duller with its damping', () => {
+    const tail = (size: number, decay: number, damping: number, blocks = 20) => {
+      const { left, right } = throughEffects({ ...IMPULSE, patch: { reverb: 255 } }, REVERB, { reverb: [size, decay, damping] }, blocks);
+      return { left: left.slice(8), right: right.slice(8) };
+    };
+    const start = (samples: number[]) => samples.findIndex((v) => Math.abs(v) > 40) + 8;
+    const small = tail(0, 128, 0), large = tail(255, 128, 0);
+    expect(start(small.left)).toBe(360); // the shortest comb: 1447 / 8 at half rate
+    expect(Math.abs(start(large.left) - 2 * 1447)).toBeLessThanOrEqual(16);
+    expect(small.left).not.toEqual(small.right);
+    const late = (t: { left: number[] }) => energy(t.left.slice(5 * BLOCK, 10 * BLOCK));
+    expect(late(tail(0, 230, 0))).toBeGreaterThan(4 * late(tail(0, 30, 0)));
+    // The first pass through a comb is not damped yet, so listen from the third block.
+    const steps = (t: { left: number[] }) => {
+      const late = t.left.slice(2 * BLOCK, 4 * BLOCK);
+      return energy(late.slice(1).map((v, i) => v - late[i])) / energy(late);
+    };
+    expect(steps(tail(0, 200, 255))).toBeLessThan(0.5 * steps(tail(0, 200, 0)));
+    expect(Math.max(...tail(0, 128, 0, 80).left.slice(60 * BLOCK).map(Math.abs))).toBeLessThan(328); // 1 % of full scale
+  });
+
+  it('the two taps of the chorus lie between the base delay and the depth, one up when the other is down', () => {
+    const taps = (settings: number[]) => {
+      // The note comes in the second row, when the taps have reached their places.
+      const s = throughEffects({ ...IMPULSE, patch: { chorus: 255 } }, CHORUS, { chorus: settings }, 6,
+        { patterns: [[[], [[49, 1]], [], []]], speed: 2 });
+      return [s.left, s.right].map((side) => {
+        const echo = side.slice(2 * BLOCK + 8);
+        const sum = echo.reduce((n, v) => n + v, 0);
+        return echo.reduce((n, v, i) => n + v * (i + 8), 0) / sum;
+      });
+    };
+    expect(taps([0, 0, 10])).toEqual([42, 42]); // 2 + 4 x base
+    const [left, right] = taps([0, 100, 10]);
+    expect(Math.abs(left - right)).toBeGreaterThan(20);
+    expect(Math.abs(left + right - 2 * 42 - 200)).toBeLessThan(2);
+    for (const tap of [left, right]) expect(tap > 41 && tap < 243).toBe(true);
+  });
+
+  it('a loud voice in an effect at full feedback stops at full scale instead of wrapping', () => {
+    const loud: Voice = { sample: Array(64).fill(127), loop: 64 };
+    for (const { name, bit, send } of EFFECTS) {
+      const { left, right } = throughEffects({ ...loud, patch: send }, bit, { delay1: [1, 2, 255], delay2: [3, 1, 255], reverb: [0, 255, 0], chorus: [255, 255, 0] }, 60);
+      expect(Math.min(...left.slice(-20 * BLOCK), ...right.slice(-20 * BLOCK)), name).toBeGreaterThan(30000);
+    }
+  });
+
+  it('the soft limit bends a loud level and leaves a low one; without it the level clips', () => {
+    const square: Voice = { sample: [...Array(32).fill(127), ...Array(32).fill(-128)], loop: 64 };
+    const levels = (switches: number, volume: number) => [...new Set(throughEffects({ ...square, patch: { volume } }, switches, { knee: [0] }, 1).left)].sort((a, b) => a - b);
+    expect(levels(0, 255)).toEqual([-32768, 32512]);
+    // 8192 + 24575 x tanh((32512 - 8192) / 24575) and the same for -32768
+    const bent = (v: number) => 8192 + 24575 * Math.tanh((v - 8192) / 24575);
+    const [low, high] = levels(SOFT_LIMIT, 255);
+    expect(Math.abs(high - bent(32512))).toBeLessThan(60);
+    expect(Math.abs(-low - bent(32768))).toBeLessThan(60);
+    expect(levels(SOFT_LIMIT, 60)).toEqual(levels(0, 60));
+  });
+
+  it('a song command moves an effect setting', () => {
+    const { left } = throughEffects({ ...IMPULSE, patch: { delay1: 255 } }, DELAY1, { delay1: [1, 1, 0] }, 1, { patterns: [[[[49, 1, 0, 0x108003]]]] });
+    expect(heard(left)).toEqual([[0, 25600], [384, 25600]]);
+  });
+
+  it('delays and reverb sound the same however the ticks cut the block', () => {
+    const played = (tempo: number) => {
+      const { left, right } = throughEffects({ ...IMPULSE, patch: { delay1: 255, delay2: 90, reverb: 200 } }, DELAY1 + DELAY2 + REVERB,
+        { delay1: [1, 3, 128], delay2: [2, 1, 200], reverb: [0, 200, 60] }, 4, { patterns: [[[[49, 1]], ...Array.from({ length: 63 }, (): Cell[] => [])]], tempo });
+      return [left, right];
+    };
+    const even = played(BLOCK);
+    for (const tempo of [286, 33, 7, 3, 1]) expect(played(tempo), `tempo ${tempo}`).toEqual(even);
+  });
+});
+
 describe.skipIf(!existsSync('/usr/bin/cc'))('Amiga hybrid song validator', () => {
   let work = '', validator = '';
   beforeAll(() => {
@@ -888,6 +1063,17 @@ describe.skipIf(!existsSync('/usr/bin/cc'))('Amiga hybrid song validator', () =>
     const [synth, acid] = [0x2030 + SYNTH.wave1, 0x2060 + ACID.wave];
     expect([verdict(with8(synth, 4)), verdict(with8(synth, 5))]).toEqual(['ok', 'patch byte above its limit']);
     expect([verdict(with8(acid, 1)), verdict(with8(acid, 2))]).toEqual(['ok', 'patch byte above its limit']);
+  });
+
+  it('rejects a delay that is on with a time of 0', () => {
+    const delays = (switches: number, times: number[]) => {
+      const f = good();
+      f[0x19] = switches;
+      f.set(times, PLACE.effects);
+      return verdict(f);
+    };
+    expect([delays(1, [1, 1]), delays(2, [0, 0, 0, 0, 1, 1]), delays(0x1c, [])]).toEqual(['ok', 'ok', 'ok']);
+    expect([delays(1, [0, 1]), delays(1, [1, 0]), delays(2, [1, 1]), delays(3, [1, 1, 0, 0, 1, 0])]).toEqual(Array(4).fill('delay time is zero'));
   });
 
   it('rejects cells the player cannot play', () => {

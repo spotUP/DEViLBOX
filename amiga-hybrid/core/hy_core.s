@@ -3,9 +3,9 @@
 ; One position-independent binary: all assembly, integer only, 68020
 ; instructions, no hardware register, no operating system call.
 ; Plan: thoughts/shared/plans/2026-12-23-amiga-hybrid-synth-format.md
-; Built so far: steps 1 and 3 to 7 (sample voice and subtractive voice with all
-; their variants, acid voice, song layer, 14-bit plain split, hard clip, public
-; state).
+; Built so far: steps 1 and 3 to 8 (sample voice and subtractive voice with all
+; their variants, acid voice, song layer, sends, two delays, reverb, chorus,
+; soft limit, 14-bit plain split, public state).
 ;
 ; Every entry keeps d2-d7/a2-a6. The song must have passed the validator
 ; (hy_validate.c): the core does not check it again.
@@ -31,6 +31,7 @@ sh_instruments  equ     $11
 sh_orders       equ     $14
 sh_restart      equ     $16
 sh_speed        equ     $18
+sh_switches     equ     $19             ; effects that exist, see EF_*
 sh_tempo        equ     $1a
 sh_tracktable   equ     $20
 sh_ordertable   equ     $24
@@ -59,7 +60,36 @@ CMD_LAST        equ     $12
 ; effect block, plan section 9.5
 EFFECT_PARAMS   equ     $80             ; number of its first parameter
 EFFECT_SIZE     equ     32
+ef_delay1       equ     0               ; time left and right, feedback
+ef_delay2       equ     4
+ef_reverb       equ     8               ; size, decay, damping
+ef_chorus       equ     12              ; rate, depth, base delay
 ef_master       equ     16
+ef_knee         equ     17
+
+; bits of sh_switches; the first four are also the order of the send bytes
+EF_DELAY1       equ     0
+EF_DELAY2       equ     1
+EF_REVERB       equ     2
+EF_CHORUS       equ     3
+EF_LIMIT        equ     4
+SENDS           equ     4
+
+; memory of the effects. An effect that is off has none.
+DELAY_WORDS     equ     32768           ; one side
+DELAY_UNIT      equ     128             ; samples per step of a time byte
+DELAY_BYTES     equ     DELAY_WORDS*2*2
+COMB_WORDS      equ     2048
+COMBS           equ     4
+ALLPASS_WORDS   equ     256
+ALLPASSES       equ     2
+REVERB_BYTES    equ     COMBS*COMB_WORDS*2+ALLPASSES*ALLPASS_WORDS*2
+CHORUS_WORDS    equ     2048            ; a power of two: 32 bits are one round
+CHORUS_BYTES    equ     CHORUS_WORDS*2+4 ; the first word again behind the last
+
+; A send at 255 of a voice at full level puts sample / 8 into the high word of
+; its send bus: room for 8 such voices, and what an effect works with.
+SEND_RETURN     equ     16384           ; from there back to the mix bus
 
 VOL_FULL        equ     64              ; volume column
 SLIDE_MOST      equ     96*64           ; a slide stops 96 semitones away
@@ -79,6 +109,7 @@ pb_volume       equ     0
 pb_pan          equ     1
 pb_transpose    equ     2
 pb_fine         equ     3
+pb_sends        equ     4               ; delay 1, delay 2, reverb, chorus
 pb_attack       equ     8
 pb_switches     equ     12
 pb_base         equ     13
@@ -228,6 +259,8 @@ hs_playing      rs.w    1               ; 0 = no ticks, the voices go on
 hs_effects      rs.b    EFFECT_SIZE     ; working copy of the effect block
 hs_trace        rs.l    1               ; where the next tick writes its trace
 hs_traces       rs.l    1               ; ticks still to trace, 0 = off
+ran_effects     rs.l    SENDS           ; samples each effect ran, hy_state + 124
+ran_send        rs.l    1               ; samples sent, all voices and buses
 hs_jump         rs.l    1               ; order position after this row, or -1
 hs_break        rs.w    1               ; row to start there, or -1
 hs_rows         rs.w    1               ; rows of this pattern
@@ -240,8 +273,33 @@ hs_todo         rs.w    1               ; samples this voice still has to read
 hs_scale        rs.w    1               ; Hz to step, see hy_init
 hs_filter       rs.l    2               ; frequency and damping of this voice
 hs_scratch      rs.w    SLICE+2         ; one voice before its post loop
+hs_sends        rs.l    1               ; send bytes of this voice, 0 where off
+hs_sendmask     rs.l    1               ; $ff for every effect that is on
+hs_sendgain     rs.w    1               ; level of this voice in front of them
+hs_post         rs.w    1               ; 0 = straight to the bus, no post loop
+hs_carry        rs.w    1               ; samples left in the buses, 0-3
+hs_ready        rs.w    1               ; samples for effects and output
+hs_mix          rs.l    1               ; where this slice starts in hs_bus
+hs_sendto       rs.l    1               ; and in the first send bus
+hs_kneehigh     rs.l    1               ; the output stage limits from here on
+hs_kneelow      rs.l    1
+hs_softstep     rs.l    1               ; 2^22 / hs_softroom
+hs_softroom     rs.l    1               ; from the knee to full scale, 0 = clip
+hs_lines        rs.l    SENDS           ; memory of each effect, 0 = off
+hs_delayat      rs.w    1               ; next word both delays write
+hs_chorusat     rs.w    1
+hs_choruslfo    rs.l    1               ; phase
+hs_chorustaps   rs.l    2               ; delay left and right, 2^21 = a sample
+hs_combs        rs.l    COMBS           ; damping state and position, words
+hs_allpasses    rs.l    ALLPASSES       ; output before and position, words
+hs_switches     rs.w    1               ; sh_switches
+hs_pad2         rs.w    1
+hs_half         rs.w    SLICE/2         ; reverb input at half rate
+hs_sum          rs.l    SLICE/2         ; the reverb behind it
+hs_sendbus      rs.l    (SLICE+4)*SENDS ; one mono bus after the other
+SEND_BUS        equ     (SLICE+4)*4
 hs_unused       rs.l    2               ; postDrive adds 0 to it before the bus
-hs_bus          rs.l    SLICE*2         ; left, right, ...
+hs_bus          rs.l    (SLICE+4)*2     ; left, right, ...
 hs_voices       rs.b    0               ; one record per track
 
 ; ---------------------------------------------------------------- jump table
@@ -261,13 +319,31 @@ hy_size:
         move.b  sh_tracks(a0),d0
         mulu.w  #hv_sizeof,d0
         add.l   #hs_voices,d0
+        move.b  sh_switches(a0),d1
+        lsr.b   #1,d1
+        bcc.s   .nodelay1
+        add.l   #DELAY_BYTES,d0
+.nodelay1
+        lsr.b   #1,d1
+        bcc.s   .nodelay2
+        add.l   #DELAY_BYTES,d0
+.nodelay2
+        lsr.b   #1,d1
+        bcc.s   .noreverb
+        add.l   #REVERB_BYTES,d0
+.noreverb
+        lsr.b   #1,d1
+        bcc.s   .nochorus
+        add.l   #CHORUS_BYTES,d0
+.nochorus
         rts
 
 ; a0 work memory -> d0 address of the public state:
 ; +0 blocks mixed, +4 overruns, +8 loop statistics from hs_ran (longwords),
 ; +72 position from hs_position (words), +84 working effect block,
 ; +116 trace address, +120 ticks to trace (longwords, for tests: every tick
-; appends hs_position to hs_trace and all voice records)
+; appends hs_position to hs_trace and all voice records), +124 samples each send
+; effect ran, +140 samples sent (longwords)
 hy_state:
         move.l  a0,d0
         add.l   #hs_state,d0
@@ -279,9 +355,23 @@ hy_init:
         bsr.s   hy_size
         lsr.l   #2,d0
         move.l  a1,-(sp)
+        moveq   #7,d1
+        and.l   d0,d1
+        beq.s   .eights
 .clear  clr.l   (a1)+
-        subq.l  #1,d0
+        subq.l  #1,d1
         bne.s   .clear
+.eights lsr.l   #3,d0                   ; never 0
+.clear8 clr.l   (a1)+
+        clr.l   (a1)+
+        clr.l   (a1)+
+        clr.l   (a1)+
+        clr.l   (a1)+
+        clr.l   (a1)+
+        clr.l   (a1)+
+        clr.l   (a1)+
+        subq.l  #1,d0
+        bne.s   .clear8
         movea.l (sp)+,a1
         move.l  a0,hs_song(a1)
         move.w  sh_block(a0),hs_block(a1)
@@ -289,6 +379,8 @@ hy_init:
         move.l  #MASTER_UNITY,hs_master(a1)
         move.l  #32767,hs_high(a1)
         move.l  #-32768,hs_low(a1)
+        move.l  hs_high(a1),hs_kneehigh(a1)
+        move.l  hs_low(a1),hs_kneelow(a1)
         move.w  sh_period(a0),d0        ; step = Hz x scale >> 14
         mulu.w  #19375,d0               ; 2^36 / 3546895 Hz (error 0.03 cent)
         lsr.l   #6,d0
@@ -305,6 +397,26 @@ hy_init:
         lea     hv_sizeof(a0),a0
         subq.w  #1,d0
         bne.s   .pan
+
+; the effects that are on: their memory follows the last voice
+        movea.l hs_song(a1),a2
+        moveq   #0,d2
+        move.b  sh_switches(a2),d2
+        lea     hs_lines(a1),a2
+        move.w  d2,hs_switches(a1)
+        moveq   #0,d0
+        moveq   #0,d1
+.line   lsl.l   #8,d1
+        lsr.b   #1,d2
+        bcc.s   .off
+        st      d1
+        move.l  a0,(a2)
+        adda.l  effect_sizes(pc,d0.w),a0
+.off    addq.l  #4,a2
+        addq.w  #4,d0
+        cmp.w   #SENDS*4,d0
+        bne.s   .line
+        move.l  d1,hs_sendmask(a1)
         movem.l (sp)+,d2/a2
 
         movea.l a1,a0
@@ -325,6 +437,9 @@ hy_init:
         moveq   #0,d0
         moveq   #0,d1
         bra.w   hy_set_pos
+
+effect_sizes:
+        dc.l    DELAY_BYTES,DELAY_BYTES,REVERB_BYTES,CHORUS_BYTES
 
 ; a0 work memory, d0.w track -> a1 voice record; d0 = -1 and ne: no such track
 find_track:
@@ -970,9 +1085,12 @@ store_param:
         move.l  #NO_PITCH,hv_pitch(a1)
         cmp.w   #EFFECT_PARAMS+ef_master,d1
         beq.s   set_master
+        cmp.w   #EFFECT_PARAMS+ef_knee,d1
+        beq.s   set_master
         rts
 
-; a0 work memory: master level of the effect block -> hs_master; uses d0-d1
+; a0 work memory: master level and knee of the effect block -> what the output
+; stage reads; uses d0-d1. The knee is at 1/4 to nearly all of full scale.
 set_master:
         moveq   #0,d0
         move.b  hs_effects+ef_master(a0),d0
@@ -980,7 +1098,22 @@ set_master:
         lsr.w   #7,d1
         add.w   d1,d0                   ; 0-256
         move.l  d0,hs_master(a0)
-        rts
+        btst    #EF_LIMIT,hs_switches+1(a0)
+        beq.s   .hard
+        moveq   #0,d0
+        move.b  hs_effects+ef_knee(a0),d0
+        mulu.w  #96,d0
+        add.w   #8192,d0
+        move.l  d0,hs_kneehigh(a0)
+        move.l  #32767,d1
+        sub.l   d0,d1
+        move.l  d1,hs_softroom(a0)
+        neg.l   d0
+        move.l  d0,hs_kneelow(a0)
+        move.l  #1<<22,d0
+        divu.l  d1,d0
+        move.l  d0,hs_softstep(a0)
+.hard   rts
 
 ; ------------------------------------------------- control work, per slice
 
@@ -1124,7 +1257,8 @@ control:
 .toleft add.w   d1,d3
         bpl.s   .panned
         moveq   #0,d3
-.panned mulu.w  d0,d2
+.panned move.w  d0,hs_sendgain(a6)      ; sends come before the pan
+        mulu.w  d0,d2
         mulu.w  d0,d3
         moveq   #12,d4
         cmp.w   #KIND_ACID,hv_kind(a2)
@@ -1486,10 +1620,349 @@ SIDE    macro
         endm
 
 CLIP    macro
-.high\1 move.l  a5,d0
+.high\1 bsr.w   limit_high
         bra.w   .done\1
-.low\1  move.l  a6,d0
+.low\1  bsr.w   limit_low
         bra.w   .done\1
+        endm
+
+; The loops of the post stages that a voice with sends needs as well. With the
+; argument "Send" they also leave the mono result in hs_scratch; without one the
+; loop costs nothing more.
+DRIVE   macro
+        bra.s   .postDrive\1_in
+
+; cost table: postDrive
+.postDrive\1
+        move.w  (a3,d0.l*2),d1
+        ifc     '\1','Send'
+        move.w  d1,-2(a1)
+        endc
+        move.w  d1,d3
+        muls.w  (a5),d1
+        muls.w  2(a5),d3
+.postDrive\1_in
+        move.w  (a1)+,d0
+        muls.w  d4,d0
+        asr.l   #8,d0
+        cmp.l   d5,d0
+        bgt.w   .postDrive\1_high
+        cmp.l   d6,d0
+        blt.w   .postDrive\1_low
+.postDrive\1_done
+        asr.l   #4,d0
+        add.l   d1,(a2)+
+        add.l   d3,(a2)+
+        cmpa.l  a4,a2
+        bne.s   .postDrive\1
+        bra.w   .shaped
+
+.postDrive\1_high
+        move.l  d5,d0
+        bra.w   .postDrive\1_done
+.postDrive\1_low
+        move.l  d6,d0
+        bra.w   .postDrive\1_done
+        endm
+
+FILTERS macro
+        btst    #SW_DRIVE,d0
+        bne.w   .filterdrive\1
+        lea     (a1,d7.l*2),a4
+        move.w  hv_type(a2),d0
+        movea.l hs_mix(a6),a2
+        subq.w  #1,d0
+        beq.w   .postFilterBand\1
+        bgt.w   .postFilterHigh\1
+
+; cost table: postFilter
+.postFilter\1
+        move.w  (a1)+,d0
+        ext.l   d0
+        move.l  d2,d3
+        muls.l  d5,d3
+        asr.l   #8,d3
+        add.l   d3,d1
+        move.l  d2,d4
+        muls.l  d6,d4
+        asr.l   #8,d4
+        sub.l   d1,d0
+        sub.l   d4,d0
+        muls.l  d5,d0
+        asr.l   #8,d0
+        add.l   d0,d2
+        move.l  d1,d3
+        asr.l   #2,d3
+        ifc     '\1','Send'
+        move.w  d3,-2(a1)
+        endc
+        move.w  d3,d4
+        muls.w  (a5),d3
+        muls.w  2(a5),d4
+        add.l   d3,(a2)+
+        add.l   d4,(a2)+
+        cmpa.l  a4,a1
+        bne.s   .postFilter\1
+        bra.w   .filtered
+
+; cost table: postFilterBand
+.postFilterBand\1
+        move.w  (a1)+,d0
+        ext.l   d0
+        move.l  d2,d3
+        muls.l  d5,d3
+        asr.l   #8,d3
+        add.l   d3,d1
+        move.l  d2,d4
+        muls.l  d6,d4
+        asr.l   #8,d4
+        sub.l   d1,d0
+        sub.l   d4,d0
+        muls.l  d5,d0
+        asr.l   #8,d0
+        add.l   d0,d2
+        move.l  d2,d3
+        asr.l   #2,d3
+        ifc     '\1','Send'
+        move.w  d3,-2(a1)
+        endc
+        move.w  d3,d4
+        muls.w  (a5),d3
+        muls.w  2(a5),d4
+        add.l   d3,(a2)+
+        add.l   d4,(a2)+
+        cmpa.l  a4,a1
+        bne.s   .postFilterBand\1
+        bra.w   .filtered
+
+; cost table: postFilterHigh
+.postFilterHigh\1
+        move.w  (a1)+,d0
+        ext.l   d0
+        move.l  d2,d3
+        muls.l  d5,d3
+        asr.l   #8,d3
+        add.l   d3,d1
+        move.l  d2,d4
+        muls.l  d6,d4
+        asr.l   #8,d4
+        sub.l   d1,d0
+        sub.l   d4,d0
+        move.l  d0,d3
+        muls.l  d5,d0
+        asr.l   #8,d0
+        add.l   d0,d2
+        asr.l   #2,d3
+        ifc     '\1','Send'
+        move.w  d3,-2(a1)
+        endc
+        move.w  d3,d4
+        muls.w  (a5),d3
+        muls.w  2(a5),d4
+        add.l   d3,(a2)+
+        add.l   d4,(a2)+
+        cmpa.l  a4,a1
+        bne.s   .postFilterHigh\1
+        bra.w   .filtered
+
+.filterdrive\1
+        move.l  a3,-(sp)
+        move.l  a6,-(sp)
+        move.w  hv_type(a2),d4
+        movea.l hs_mix(a6),a2
+        lea     (a2,d7.l*8),a4
+        lea     tab_shape(pc),a3
+        movea.l hs_high(a6),a0
+        movea.l hs_low(a6),a6
+        move.w  (a1)+,d0
+        ext.l   d0
+        move.l  d2,d3
+        subq.w  #1,d4
+        beq.w   .postFilterBandDrive\1
+        bgt.w   .postFilterHighDrive\1
+
+; cost table: postFilterDrive
+.postFilterDrive\1
+        muls.l  d5,d3
+        asr.l   #8,d3
+        add.l   d3,d1
+        move.l  d2,d4
+        muls.l  d6,d4
+        asr.l   #8,d4
+        sub.l   d1,d0
+        sub.l   d4,d0
+        muls.l  d5,d0
+        asr.l   #8,d0
+        add.l   d0,d2
+        move.l  d1,d7
+        asr.l   #2,d7
+        muls.w  4(a5),d7
+        asr.l   #8,d7
+        cmp.l   a0,d7
+        bgt.w   .postFilterDrive\1_high
+        cmp.l   a6,d7
+        blt.w   .postFilterDrive\1_low
+.postFilterDrive\1_done
+        asr.l   #4,d7
+        move.w  (a1)+,d0
+        ext.l   d0
+        move.l  d2,d3
+        move.w  (a3,d7.l*2),d7
+        ifc     '\1','Send'
+        move.w  d7,-4(a1)
+        endc
+        move.w  d7,d4
+        muls.w  (a5),d7
+        muls.w  2(a5),d4
+        add.l   d7,(a2)+
+        add.l   d4,(a2)+
+        cmpa.l  a4,a2
+        bne.s   .postFilterDrive\1
+        bra.w   .driven
+
+; cost table: postFilterBandDrive
+.postFilterBandDrive\1
+        muls.l  d5,d3
+        asr.l   #8,d3
+        add.l   d3,d1
+        move.l  d2,d4
+        muls.l  d6,d4
+        asr.l   #8,d4
+        sub.l   d1,d0
+        sub.l   d4,d0
+        muls.l  d5,d0
+        asr.l   #8,d0
+        add.l   d0,d2
+        move.l  d2,d7
+        asr.l   #2,d7
+        muls.w  4(a5),d7
+        asr.l   #8,d7
+        cmp.l   a0,d7
+        bgt.w   .postFilterBandDrive\1_high
+        cmp.l   a6,d7
+        blt.w   .postFilterBandDrive\1_low
+.postFilterBandDrive\1_done
+        asr.l   #4,d7
+        move.w  (a1)+,d0
+        ext.l   d0
+        move.l  d2,d3
+        move.w  (a3,d7.l*2),d7
+        ifc     '\1','Send'
+        move.w  d7,-4(a1)
+        endc
+        move.w  d7,d4
+        muls.w  (a5),d7
+        muls.w  2(a5),d4
+        add.l   d7,(a2)+
+        add.l   d4,(a2)+
+        cmpa.l  a4,a2
+        bne.s   .postFilterBandDrive\1
+        bra.w   .driven
+
+; cost table: postFilterHighDrive
+.postFilterHighDrive\1
+        muls.l  d5,d3
+        asr.l   #8,d3
+        add.l   d3,d1
+        move.l  d2,d4
+        muls.l  d6,d4
+        asr.l   #8,d4
+        sub.l   d1,d0
+        sub.l   d4,d0
+        move.l  d0,d7
+        muls.l  d5,d0
+        asr.l   #8,d0
+        add.l   d0,d2
+        asr.l   #2,d7
+        muls.w  4(a5),d7
+        asr.l   #8,d7
+        cmp.l   a0,d7
+        bgt.w   .postFilterHighDrive\1_high
+        cmp.l   a6,d7
+        blt.w   .postFilterHighDrive\1_low
+.postFilterHighDrive\1_done
+        asr.l   #4,d7
+        move.w  (a1)+,d0
+        ext.l   d0
+        move.l  d2,d3
+        move.w  (a3,d7.l*2),d7
+        ifc     '\1','Send'
+        move.w  d7,-4(a1)
+        endc
+        move.w  d7,d4
+        muls.w  (a5),d7
+        muls.w  2(a5),d4
+        add.l   d7,(a2)+
+        add.l   d4,(a2)+
+        cmpa.l  a4,a2
+        bne.s   .postFilterHighDrive\1
+        bra.w   .driven
+
+.postFilterDrive\1_high
+        move.l  a0,d7
+        bra.w   .postFilterDrive\1_done
+.postFilterDrive\1_low
+        move.l  a6,d7
+        bra.w   .postFilterDrive\1_done
+.postFilterBandDrive\1_high
+        move.l  a0,d7
+        bra.w   .postFilterBandDrive\1_done
+.postFilterBandDrive\1_low
+        move.l  a6,d7
+        bra.w   .postFilterBandDrive\1_done
+.postFilterHighDrive\1_high
+        move.l  a0,d7
+        bra.w   .postFilterHighDrive\1_done
+.postFilterHighDrive\1_low
+        move.l  a6,d7
+        bra.w   .postFilterHighDrive\1_done
+        endm
+
+LADDER  macro
+; cost table: acid
+.acid\1
+        move.w  (a0,d2.l*2),d0
+        muls.w  12(a5),d0
+        move.l  d7,d3
+        muls.l  (a5),d3
+        sub.l   d3,d0
+        swap    d0
+        add.l   a6,d1
+        move.l  d1,d2
+        lsr.l   d4,d2
+        move.l  (a3,d0.w*4),d0
+        move.l  d0,d3
+        sub.l   a1,d3
+        muls.l  4(a5),d3
+        asr.l   #8,d3
+        adda.l  d3,a1
+        move.l  a1,d3
+        sub.l   d5,d3
+        muls.l  4(a5),d3
+        asr.l   #8,d3
+        add.l   d3,d5
+        move.l  d5,d3
+        sub.l   d6,d3
+        muls.l  4(a5),d3
+        asr.l   #8,d3
+        add.l   d3,d6
+        move.l  d6,d3
+        sub.l   d7,d3
+        muls.l  4(a5),d3
+        asr.l   #8,d3
+        add.l   d3,d7
+        ifc     '\1','Send'
+        move.w  d7,(a2)+
+        else
+        move.l  d7,d3
+        move.w  d3,d0
+        muls.w  8(a5),d3
+        muls.w  10(a5),d0
+        add.l   d3,(a2)+
+        add.l   d0,(a2)+
+        endc
+        cmpa.l  a4,a2
+        bne.s   .acid\1
         endm
 
 ; a0 work memory, a1-a4 buffers of Paula channels 0-3, one block each:
@@ -1519,7 +1992,38 @@ hy_mix_block:
         sub.w   d0,hs_left(a6)
         move.w  d0,hs_count(a6)
 
+; Effects and output work on groups of 4 samples. The 0 to 3 that are over wait
+; at the start of the buses; this slice goes behind them.
+        move.w  hs_carry(a6),d1
+        lea     hs_sendbus(a6),a1
+        lea     (a1,d1.w*4),a1
+        move.l  a1,hs_sendto(a6)
+        move.l  hs_sendmask(a6),d2
+        beq.s   .nosends
+        move.w  d0,d3
+        addq.w  #3,d3                   ; up to 3 too many: still in the bus
+        and.w   #$fffc,d3
+.sendbus
+        add.l   d2,d2
+        bcc.s   .busoff
+        lea     (a1,d3.w*4),a5
+        movea.l a1,a0
+
+; cost table: clearSend
+.clearSend
+        clr.l   (a0)+
+        clr.l   (a0)+
+        clr.l   (a0)+
+        clr.l   (a0)+
+        cmpa.l  a5,a0
+        bne.s   .clearSend
+.busoff lea     SEND_BUS(a1),a1
+        lsl.l   #7,d2
+        bne.s   .sendbus
+.nosends
         lea     hs_bus(a6),a1
+        lea     (a1,d1.w*8),a1
+        move.l  a1,hs_mix(a6)
         lea     (a1,d0.w*8),a5
 .clear  clr.l   (a1)+
         clr.l   (a1)+
@@ -1539,14 +2043,23 @@ hy_mix_block:
         clr.w   hv_on(a2)
         bra.w   .next
 .sounds movem.l d5-d6,hs_filter(a6)
+        moveq   #(1<<SW_FILTER)|(1<<SW_DRIVE),d0
+        and.b   hv_patch+pb_switches(a2),d0
+        add.w   hv_kind(a2),d0
+        subq.w  #KIND_SAMPLE,d0
+        move.l  hv_patch+pb_sends(a2),d1
+        and.l   hs_sendmask(a6),d1
+        move.l  d1,hs_sends(a6)
+        beq.s   .unsent
+        addq.w  #1,d0
+.unsent move.w  d0,hs_post(a6)
         cmp.w   #KIND_SYNTH,hv_kind(a2)
         beq.w   .oscillators
         bhi.w   .ladder
         move.w  hs_count(a6),hs_todo(a6)
         lea     hv_gainl(a2),a5
-        lea     hs_bus(a6),a1           ; straight to the bus, or
-        moveq   #(1<<SW_FILTER)|(1<<SW_DRIVE),d0
-        and.b   hv_patch+pb_switches(a2),d0
+        movea.l hs_mix(a6),a1           ; straight to the bus, or
+        tst.w   hs_post(a6)
         beq.s   .run
         lea     hs_scratch(a6),a1       ; mono, then a post loop
 
@@ -1591,8 +2104,7 @@ hy_mix_block:
         swap    d6                      ; whole part of the step
         swap    d5
         clr.w   d5                      ; fraction in the high word
-        moveq   #(1<<SW_FILTER)|(1<<SW_DRIVE),d2
-        and.b   hv_patch+pb_switches(a2),d2
+        tst.w   hs_post(a6)
         bne.w   .scratch
         lea     (a1,d3.l*8),a4
         btst    #SW_INTERPOLATE,hv_patch+pb_switches(a2)
@@ -1689,8 +2201,7 @@ hy_mix_block:
         bra.w   .post
 
 .ended  clr.w   hv_on(a2)
-        moveq   #(1<<SW_FILTER)|(1<<SW_DRIVE),d0
-        and.b   hv_patch+pb_switches(a2),d0
+        tst.w   hs_post(a6)
         beq.w   .next
         move.w  hs_todo(a6),d0          ; silence for the rest of the slice
 .pad    clr.w   (a1)+
@@ -1802,14 +2313,14 @@ hy_mix_block:
         btst    #SW_FILTER,d0
         bne.w   .filter
         btst    #SW_DRIVE,d0
-        bne.s   .shape
-        cmp.w   #KIND_SYNTH,hv_kind(a2)
-        bne.w   .next                   ; a sample went straight to the bus
-        add.l   d7,ran_postGain(a6)
+        bne.w   .shape
+        tst.w   hs_post(a6)
+        beq.w   .next                   ; it went straight to the bus
+.gain   add.l   d7,ran_postGain(a6)
         move.l  a2,-(sp)
         lea     hs_scratch(a6),a1
         lea     (a1,d7.l*2),a4
-        lea     hs_bus(a6),a2
+        movea.l hs_mix(a6),a2
 
 ; cost table: postGain
 .postGain
@@ -1822,7 +2333,7 @@ hy_mix_block:
         cmpa.l  a4,a1
         bne.s   .postGain
         movea.l (sp)+,a2
-        bra.w   .next
+        bra.w   .send
 
 ; The loop writes the sample it read one turn before; the first turn adds
 ; zero to the two longwords before the bus.
@@ -1835,35 +2346,18 @@ hy_mix_block:
         moveq   #0,d1
         moveq   #0,d3
         lea     hs_scratch(a6),a1
-        lea     hs_unused(a6),a2
-        lea     hs_bus(a6),a4
-        lea     (a4,d7.l*8),a4
+        movea.l hs_mix(a6),a2
+        lea     (a2,d7.l*8),a4
+        subq.l  #8,a2
         lea     tab_shape(pc),a3
-        bra.s   .postDrive_in
-
-; cost table: postDrive
-.postDrive
-        move.w  (a3,d0.l*2),d1
-        move.w  d1,d3
-        muls.w  (a5),d1
-        muls.w  2(a5),d3
-.postDrive_in
-        move.w  (a1)+,d0
-        muls.w  d4,d0
-        asr.l   #8,d0
-        cmp.l   d5,d0
-        bgt.w   .postDrive_high
-        cmp.l   d6,d0
-        blt.w   .postDrive_low
-.postDrive_done
-        asr.l   #4,d0
-        add.l   d1,(a2)+
-        add.l   d3,(a2)+
-        cmpa.l  a4,a2
-        bne.s   .postDrive
-        movea.l (sp)+,a3
+        tst.l   hs_sends(a6)
+        bne.w   .shapeSend
+        DRIVE
+.shapeSend
+        DRIVE   Send
+.shaped movea.l (sp)+,a3
         movea.l (sp)+,a2
-        bra.w   .next
+        bra.w   .send
 
 .filter moveq   #0,d4
         move.w  hv_type(a2),d4
@@ -1876,225 +2370,17 @@ hy_mix_block:
         movem.l hs_filter(a6),d5-d6
         movem.l hv_low(a2),d1-d2
         lea     hs_scratch(a6),a1
-        btst    #SW_DRIVE,d0
-        bne.w   .filterdrive
-        lea     (a1,d7.l*2),a4
-        move.w  hv_type(a2),d0
-        lea     hs_bus(a6),a2
-        subq.w  #1,d0
-        beq.w   .postFilterBand
-        bgt.w   .postFilterHigh
-
-; cost table: postFilter
-.postFilter
-        move.w  (a1)+,d0
-        ext.l   d0
-        move.l  d2,d3
-        muls.l  d5,d3
-        asr.l   #8,d3
-        add.l   d3,d1
-        move.l  d2,d4
-        muls.l  d6,d4
-        asr.l   #8,d4
-        sub.l   d1,d0
-        sub.l   d4,d0
-        muls.l  d5,d0
-        asr.l   #8,d0
-        add.l   d0,d2
-        move.l  d1,d3
-        asr.l   #2,d3
-        move.w  d3,d4
-        muls.w  (a5),d3
-        muls.w  2(a5),d4
-        add.l   d3,(a2)+
-        add.l   d4,(a2)+
-        cmpa.l  a4,a1
-        bne.s   .postFilter
-        bra.w   .filtered
-
-; cost table: postFilterBand
-.postFilterBand
-        move.w  (a1)+,d0
-        ext.l   d0
-        move.l  d2,d3
-        muls.l  d5,d3
-        asr.l   #8,d3
-        add.l   d3,d1
-        move.l  d2,d4
-        muls.l  d6,d4
-        asr.l   #8,d4
-        sub.l   d1,d0
-        sub.l   d4,d0
-        muls.l  d5,d0
-        asr.l   #8,d0
-        add.l   d0,d2
-        move.l  d2,d3
-        asr.l   #2,d3
-        move.w  d3,d4
-        muls.w  (a5),d3
-        muls.w  2(a5),d4
-        add.l   d3,(a2)+
-        add.l   d4,(a2)+
-        cmpa.l  a4,a1
-        bne.s   .postFilterBand
-        bra.w   .filtered
-
-; cost table: postFilterHigh
-.postFilterHigh
-        move.w  (a1)+,d0
-        ext.l   d0
-        move.l  d2,d3
-        muls.l  d5,d3
-        asr.l   #8,d3
-        add.l   d3,d1
-        move.l  d2,d4
-        muls.l  d6,d4
-        asr.l   #8,d4
-        sub.l   d1,d0
-        sub.l   d4,d0
-        move.l  d0,d3
-        muls.l  d5,d0
-        asr.l   #8,d0
-        add.l   d0,d2
-        asr.l   #2,d3
-        move.w  d3,d4
-        muls.w  (a5),d3
-        muls.w  2(a5),d4
-        add.l   d3,(a2)+
-        add.l   d4,(a2)+
-        cmpa.l  a4,a1
-        bne.s   .postFilterHigh
-        bra.w   .filtered
-
-.filterdrive
-        move.l  a3,-(sp)
-        move.l  a6,-(sp)
-        move.w  hv_type(a2),d4
-        lea     hs_bus(a6),a2
-        lea     (a2,d7.l*8),a4
-        lea     tab_shape(pc),a3
-        movea.l hs_high(a6),a0
-        movea.l hs_low(a6),a6
-        move.w  (a1)+,d0
-        ext.l   d0
-        move.l  d2,d3
-        subq.w  #1,d4
-        beq.w   .postFilterBandDrive
-        bgt.w   .postFilterHighDrive
-
-; cost table: postFilterDrive
-.postFilterDrive
-        muls.l  d5,d3
-        asr.l   #8,d3
-        add.l   d3,d1
-        move.l  d2,d4
-        muls.l  d6,d4
-        asr.l   #8,d4
-        sub.l   d1,d0
-        sub.l   d4,d0
-        muls.l  d5,d0
-        asr.l   #8,d0
-        add.l   d0,d2
-        move.l  d1,d7
-        asr.l   #2,d7
-        muls.w  4(a5),d7
-        asr.l   #8,d7
-        cmp.l   a0,d7
-        bgt.w   .postFilterDrive_high
-        cmp.l   a6,d7
-        blt.w   .postFilterDrive_low
-.postFilterDrive_done
-        asr.l   #4,d7
-        move.w  (a1)+,d0
-        ext.l   d0
-        move.l  d2,d3
-        move.w  (a3,d7.l*2),d7
-        move.w  d7,d4
-        muls.w  (a5),d7
-        muls.w  2(a5),d4
-        add.l   d7,(a2)+
-        add.l   d4,(a2)+
-        cmpa.l  a4,a2
-        bne.s   .postFilterDrive
-        bra.w   .driven
-
-; cost table: postFilterBandDrive
-.postFilterBandDrive
-        muls.l  d5,d3
-        asr.l   #8,d3
-        add.l   d3,d1
-        move.l  d2,d4
-        muls.l  d6,d4
-        asr.l   #8,d4
-        sub.l   d1,d0
-        sub.l   d4,d0
-        muls.l  d5,d0
-        asr.l   #8,d0
-        add.l   d0,d2
-        move.l  d2,d7
-        asr.l   #2,d7
-        muls.w  4(a5),d7
-        asr.l   #8,d7
-        cmp.l   a0,d7
-        bgt.w   .postFilterBandDrive_high
-        cmp.l   a6,d7
-        blt.w   .postFilterBandDrive_low
-.postFilterBandDrive_done
-        asr.l   #4,d7
-        move.w  (a1)+,d0
-        ext.l   d0
-        move.l  d2,d3
-        move.w  (a3,d7.l*2),d7
-        move.w  d7,d4
-        muls.w  (a5),d7
-        muls.w  2(a5),d4
-        add.l   d7,(a2)+
-        add.l   d4,(a2)+
-        cmpa.l  a4,a2
-        bne.s   .postFilterBandDrive
-        bra.w   .driven
-
-; cost table: postFilterHighDrive
-.postFilterHighDrive
-        muls.l  d5,d3
-        asr.l   #8,d3
-        add.l   d3,d1
-        move.l  d2,d4
-        muls.l  d6,d4
-        asr.l   #8,d4
-        sub.l   d1,d0
-        sub.l   d4,d0
-        move.l  d0,d7
-        muls.l  d5,d0
-        asr.l   #8,d0
-        add.l   d0,d2
-        asr.l   #2,d7
-        muls.w  4(a5),d7
-        asr.l   #8,d7
-        cmp.l   a0,d7
-        bgt.w   .postFilterHighDrive_high
-        cmp.l   a6,d7
-        blt.w   .postFilterHighDrive_low
-.postFilterHighDrive_done
-        asr.l   #4,d7
-        move.w  (a1)+,d0
-        ext.l   d0
-        move.l  d2,d3
-        move.w  (a3,d7.l*2),d7
-        move.w  d7,d4
-        muls.w  (a5),d7
-        muls.w  2(a5),d4
-        add.l   d7,(a2)+
-        add.l   d4,(a2)+
-        cmpa.l  a4,a2
-        bne.s   .postFilterHighDrive
+        tst.l   hs_sends(a6)
+        bne.w   .filterSend
+        FILTERS
+.filterSend
+        FILTERS Send
 .driven movea.l (sp)+,a6
         movea.l (sp)+,a3
 .filtered
         movea.l (sp)+,a2
         movem.l d1-d2,hv_low(a2)
-
-        bra.w   .next
+        bra.w   .send
 
 ; An acid voice: oscillator, saturation and four stages in one loop, straight
 ; to the bus. No clamp: 24000 x resonance + 8192 x level stays below 32768.
@@ -2102,7 +2388,7 @@ hy_mix_block:
 .ladder moveq   #0,d3
         move.w  hs_count(a6),d3
         add.l   d3,ran_acid(a6)
-        lea     hs_bus(a6),a1
+        movea.l hs_mix(a6),a1
         movem.l a2-a3/a6,-(sp)
         lea     hv_ladder(a2),a5
         movea.l hv_table1(a2),a0
@@ -2112,69 +2398,123 @@ hy_mix_block:
         movea.l a1,a3
         movem.l hv_stages(a2),d5-d7/a1
         movea.l a3,a2
-        lea     tab_waves(pc),a3
-        adda.l  #tab_ladder-tab_waves,a3
         moveq   #21,d4
         move.l  d1,d2
         lsr.l   d4,d2
-
-; cost table: acid
-.acid
-        move.w  (a0,d2.l*2),d0
-        muls.w  12(a5),d0
-        move.l  d7,d3
-        muls.l  (a5),d3
-        sub.l   d3,d0
-        swap    d0
-        add.l   a6,d1
-        move.l  d1,d2
-        lsr.l   d4,d2
-        move.l  (a3,d0.w*4),d0
-        move.l  d0,d3
-        sub.l   a1,d3
-        muls.l  4(a5),d3
-        asr.l   #8,d3
-        adda.l  d3,a1
-        move.l  a1,d3
-        sub.l   d5,d3
-        muls.l  4(a5),d3
-        asr.l   #8,d3
-        add.l   d3,d5
-        move.l  d5,d3
-        sub.l   d6,d3
-        muls.l  4(a5),d3
-        asr.l   #8,d3
-        add.l   d3,d6
-        move.l  d6,d3
-        sub.l   d7,d3
-        muls.l  4(a5),d3
-        asr.l   #8,d3
-        add.l   d3,d7
-        move.l  d7,d3
-        move.w  d3,d0
-        muls.w  8(a5),d3
-        muls.w  10(a5),d0
-        add.l   d3,(a2)+
-        add.l   d0,(a2)+
-        cmpa.l  a4,a2
-        bne.s   .acid
+        movea.l 8(sp),a3                ; the work memory
+        tst.l   hs_sends(a3)
+        lea     tab_waves(pc),a3
+        adda.l  #tab_ladder-tab_waves,a3 ; leaves the flags
+        bne.s   .ladderSend
+        LADDER
+        bra.w   .laddered
+.ladderSend
+        movea.l 8(sp),a6
+        lea     hs_scratch(a6),a2
+        moveq   #0,d3
+        move.w  hs_count(a6),d3
+        lea     (a2,d3.l*2),a4
+        movea.l (sp),a3                 ; the voice
+        movea.l hv_step1(a3),a6
+        lea     tab_waves(pc),a3
+        adda.l  #tab_ladder-tab_waves,a3
+        LADDER  Send
+.laddered
         movem.l (sp)+,a2-a3/a6
         move.l  d1,hv_phase1(a2)
         movem.l d5-d7/a1,hv_stages(a2)
+        tst.l   hs_sends(a6)
+        beq.w   .next
+        moveq   #0,d7
+        move.w  hs_count(a6),d7
+        lea     hv_laddergains(a2),a5
+        bra.w   .gain
+
+; The mono voice in hs_scratch into the bus of every send that is not 0. A
+; voice at full level is worth 8192 here, see SEND_RETURN: the acid loop leaves
+; half, a filter without drive a quarter of what the other loops leave.
+.send   move.l  hs_sends(a6),d5
+        beq.w   .next
+        moveq   #0,d2
+        move.w  hs_sendgain(a6),d2      ; 0-32768
+        cmp.w   #KIND_ACID,hv_kind(a2)
+        beq.s   .acidsend
+        moveq   #(1<<SW_FILTER)|(1<<SW_DRIVE),d0
+        and.b   hv_patch+pb_switches(a2),d0
+        cmp.b   #1<<SW_FILTER,d0
+        beq.s   .filtersend
+        lsr.w   #2,d2
+        bra.s   .sendgain
+.filtersend
+        tst.w   d2
+        bpl.s   .sendgain
+        move.w  #32767,d2
+        bra.s   .sendgain
+.acidsend
+        lsr.w   #3,d2
+        tst.w   hv_accent(a2)
+        beq.s   .sendgain
+        moveq   #0,d0
+        move.b  hv_patch+pa_accent(a2),d0
+        mulu.w  d2,d0
+        lsr.l   #8,d0
+        add.w   d0,d2
+.sendgain
+        moveq   #0,d3
+        move.w  hs_count(a6),d3
+        movea.l hs_sendto(a6),a5
+.sendto rol.l   #8,d5
+        moveq   #0,d4
+        move.b  d5,d4
+        beq.s   .nosend
+        move.w  d4,d0
+        lsr.w   #7,d0
+        add.w   d0,d4                   ; 0-256
+        mulu.w  d2,d4
+        lsr.l   #8,d4
+        lea     hs_scratch(a6),a0
+        movea.l a5,a1
+        lea     (a1,d3.l*4),a4
+        add.l   d3,ran_send(a6)
+
+; cost table: sendLoop
+.sendLoop
+        move.w  (a0)+,d0
+        muls.w  d4,d0
+        add.l   d0,(a1)+
+        cmpa.l  a4,a1
+        bne.s   .sendLoop
+        clr.b   d5
+.nosend lea     SEND_BUS(a5),a5
+        tst.l   d5
+        bne.s   .sendto
 
 .next   lea     hv_sizeof(a2),a2
         cmpa.l  a3,a2
         bne.w   .voice
 
+        moveq   #0,d7
+        move.w  hs_carry(a6),d7
+        add.w   hs_count(a6),d7
+        moveq   #3,d0
+        and.w   d7,d0
+        move.w  d0,hs_carry(a6)
+        sub.w   d0,d7
+        move.w  d7,hs_ready(a6)
+        beq.w   .mixed                  ; 1 to 3 samples: nothing to put out yet
+        tst.l   hs_sendmask(a6)
+        beq.s   .dry
+        bsr.w   run_effects
+.dry
 ; output stage, four samples to one longword per Paula channel
         move.l  a6,-(sp)
         lea     hs_bus(a6),a0
         movem.l hs_out(a6),a1-a4
-        move.w  hs_count(a6),d6
-        lsr.w   #2,d6                   ; block and slice are multiples of 4
+        move.w  hs_ready(a6),d6
+        lsr.w   #2,d6
         move.l  hs_master(a6),d7
-        movea.l hs_high(a6),a5
-        movea.l hs_low(a6),a6
+        movea.l hs_kneehigh(a6),a5
+        movea.l hs_kneelow(a6),a6
 .group  SIDE    1,d2,d3
         SIDE    2,d4,d5
         SIDE    3,d2,d3
@@ -2191,7 +2531,30 @@ hy_mix_block:
         bne.w   .group
         movea.l (sp)+,a6
         movem.l a1-a4,hs_out(a6)
-        tst.w   hs_left(a6)
+
+; the samples that are over, to the start of the buses; none at the end of a
+; block, which is a multiple of 4
+        tst.w   hs_carry(a6)
+        beq.s   .mixed
+        moveq   #0,d1
+        move.w  hs_ready(a6),d1
+        lea     hs_bus(a6),a1
+        lea     (a1,d1.l*8),a0
+        moveq   #3*2-1,d0
+.over   move.l  (a0)+,(a1)+
+        dbf     d0,.over
+        tst.l   hs_sendmask(a6)
+        beq.s   .mixed
+        lea     hs_sendbus(a6),a1
+        moveq   #SENDS-1,d0
+.oversend
+        lea     (a1,d1.l*4),a0
+        move.l  (a0)+,(a1)
+        move.l  (a0)+,4(a1)
+        move.l  (a0)+,8(a1)
+        lea     SEND_BUS(a1),a1
+        dbf     d0,.oversend
+.mixed  tst.w   hs_left(a6)
         bne.w   .slice
         addq.l  #1,hs_blocks(a6)
         movem.l (sp)+,d2-d7/a2-a6
@@ -2206,29 +2569,455 @@ hy_mix_block:
         CLIP    7
         CLIP    8
 
-.postDrive_high
+; A sample outside the limits of the output stage: d0 the sample, a5 and a6 the
+; limits, the work memory on the stack -> d0. Without soft limit it clips. With
+; it: knee + room x tanh((sample - knee) / room). Uses d1.
+LIMIT   macro
+        movem.l d2/a0,-(sp)
+        movea.l 12(sp),a0
+        move.l  hs_softroom(a0),d1
+        beq.s   .clip
+        \2
+        sub.l   a5,d0
+        move.l  d1,d2
+        lsl.l   #2,d2
+        cmp.l   d2,d0
+        bge.s   .clip                   ; 4 rooms above the knee: full scale
+        move.l  hs_softstep(a0),d2
+        mulu.l  d0,d2                   ; (sample - knee) / room x 2^22
+        moveq   #14,d0
+        lsr.l   d0,d2
+        lea     tab_soft(pc),a0
+        mulu.w  (a0,d2.l*2),d1
+        lsr.l   #8,d1
+        lsr.l   #7,d1
+        move.l  a5,d0
+        add.l   d1,d0
+        \2
+        bra.s   .limited
+.clip   move.l  #\1,d0
+.limited
+        movem.l (sp)+,d2/a0
+        rts
+        endm
+
+limit_high:
+        LIMIT   32767
+limit_low:
+        LIMIT   -32768,<neg.l d0>
+
+; ----------------------------------------------------------------- effects
+
+; The word \1 after an add.w or sub.w that overflowed -> the limit it passed.
+SATURATE macro
+        smi     \1
+        ext.w   \1
+        eor.w   #$8000,\1
+        endm
+
+; Every effect that is on: its send bus into the mix bus. a6 work memory, d7
+; samples, a multiple of 4 up to 32; keeps only a6.
+run_effects:
+        tst.l   hs_lines(a6)
+        beq.s   .nodelay1
+        add.l   d7,ran_effects(a6)
+        movea.l hs_lines(a6),a3
+        lea     hs_effects+ef_delay1(a6),a5
+        lea     hs_sendbus(a6),a0
+        bsr.s   delay
+.nodelay1
+        tst.l   hs_lines+4(a6)
+        beq.s   .nodelay2
+        moveq   #0,d7
+        move.w  hs_ready(a6),d7
+        add.l   d7,ran_effects+4(a6)
+        movea.l hs_lines+4(a6),a3
+        lea     hs_effects+ef_delay2(a6),a5
+        lea     hs_sendbus+SEND_BUS(a6),a0
+        bsr.s   delay
+.nodelay2
+        move.w  hs_ready(a6),d0
+        add.w   d0,d0
+        add.w   d0,hs_delayat(a6)
+        tst.l   hs_lines+8(a6)
+        beq.s   .noreverb
+        bsr.w   reverb
+.noreverb
+        tst.l   hs_lines+12(a6)
+        beq.s   .nochorus
+        bsr.w   chorus
+.nochorus
+        rts
+
+; One stereo delay: line = send + echo x feedback / 256, per side. The line is
+; 65536 words, left and right in turn, so a word index wraps by itself.
+; a0 send bus, a3 line, a5 time left, time right (0 counts as 1), feedback
+delay:
+        adda.l  #DELAY_BYTES/2,a3       ; index 0
+        move.w  hs_delayat(a6),d4
+        moveq   #0,d5
+        move.b  (a5),d5
+        bne.s   .left
+        moveq   #1,d5
+.left   lsl.w   #8,d5                   ; x 128 samples x 2 sides
+        neg.w   d5
+        add.w   d4,d5
+        moveq   #0,d6
+        move.b  1(a5),d6
+        bne.s   .right
+        moveq   #1,d6
+.right  lsl.w   #8,d6
+        neg.w   d6
+        add.w   d4,d6
+        addq.w  #1,d6
+        moveq   #0,d0
+        move.w  hs_ready(a6),d0
+        lea     hs_bus(a6),a1
+        lea     (a1,d0.l*8),a4
+        moveq   #0,d7
+        move.b  2(a5),d7
+        move.w  #SEND_RETURN,d3
+
+; cost table: delay
+.delay
+        move.l  (a0)+,d0
+        swap    d0
+        move.w  (a3,d5.w*2),d1
+        addq.w  #2,d5
+        move.w  d1,d2
+        muls.w  d3,d1
+        add.l   d1,(a1)+
+        muls.w  d7,d2
+        asr.l   #8,d2
+        add.w   d0,d2
+        bvs.w   .delay_high
+.delay_left
+        move.w  d2,(a3,d4.w*2)
+        addq.w  #1,d4
+        move.w  (a3,d6.w*2),d1
+        addq.w  #2,d6
+        move.w  d1,d2
+        muls.w  d3,d1
+        add.l   d1,(a1)+
+        muls.w  d7,d2
+        asr.l   #8,d2
+        add.w   d0,d2
+        bvs.w   .delay_low
+.delay_right
+        move.w  d2,(a3,d4.w*2)
+        addq.w  #1,d4
+        cmpa.l  a4,a1
+        bne.s   .delay
+        rts
+
+.delay_high
+        SATURATE d2
+        bra.w   .delay_left
+.delay_low
+        SATURATE d2
+        bra.w   .delay_right
+
+; Lengths of the reverb's lines at size 255, half rate; primes.
+comb_lengths:
+        dc.w    1447,1543,1657,1759
+allpass_lengths:
+        dc.w    149,197                 ; left, right
+
+; Next run of a reverb line, up to its end. a3 line, d6.w length, d7.w samples
+; to go, a5 position -> a1 from, a4 to; d7 and the position move on; uses d0-d1
+line_run:
+        moveq   #0,d0
+        move.w  (a5),d0
+        cmp.w   d6,d0
+        bcs.s   .inside
+        moveq   #0,d0                   ; its end, or the line got shorter
+.inside lea     (a3,d0.l*2),a1
+        moveq   #0,d1
+        move.w  d6,d1
+        sub.w   d0,d1
+        cmp.w   d7,d1
+        bls.s   .fits
+        move.w  d7,d1
+.fits   lea     (a1,d1.l*2),a4
+        add.w   d1,d0
+        move.w  d0,(a5)
+        sub.w   d1,d7
+        rts
+
+; Reverb at half the rate: four damped combs added up, one allpass per side,
+; the samples between are the average of their neighbours.
+; shortcut: products are rounded down, so a tail ends on a constant below 1 %
+; of full scale instead of 0, add a rounding term if that is ever heard.
+reverb:
+        moveq   #0,d7
+        move.w  hs_ready(a6),d7
+        add.l   d7,ran_effects+8(a6)
+        lea     hs_sendbus+2*SEND_BUS(a6),a0
+        lea     (a0,d7.l*4),a4
+        lea     hs_half(a6),a2
+        lea     hs_sum(a6),a1
+
+; cost table: reverbInput
+.reverbInput
+        move.l  (a0)+,d0
+        asr.l   #2,d0
+        move.l  (a0)+,d1
+        asr.l   #2,d1
+        add.l   d1,d0
+        swap    d0
+        move.w  d0,(a2)+
+        clr.l   (a1)+
+        cmpa.l  a4,a0
+        bne.s   .reverbInput
+
+; feedback 0.5 to 0.98; damping: 0 to 0.8 of it from the sample before
+        moveq   #0,d0
+        move.b  hs_effects+ef_reverb+1(a6),d0
+        mulu.w  #62,d0
+        add.w   #16384,d0
+        moveq   #0,d5
+        move.b  hs_effects+ef_reverb+2(a6),d5
+        mulu.w  #103,d5
+        move.w  #32767,d4
+        sub.w   d5,d4
+        mulu.w  d0,d4
+        add.l   d4,d4
+        swap    d4
+        movea.l hs_lines+8(a6),a3
+        lea     comb_lengths(pc),a2
+        lea     hs_combs(a6),a5
+.comb   moveq   #0,d6                   ; size: 1/8 to all of the length
+        move.b  hs_effects+ef_reverb(a6),d6
+        mulu.w  #225,d6
+        lsr.l   #8,d6
+        add.w   #32,d6
+        mulu.w  (a2)+,d6
+        lsr.l   #8,d6
+        move.l  a2,-(sp)
+        lea     hs_half(a6),a0
+        lea     hs_sum(a6),a2
+        move.w  hs_ready(a6),d7
+        lsr.w   #1,d7
+        move.w  (a5)+,d2
+.combrun
+        bsr.w   line_run
+
+; cost table: reverbComb
+.reverbComb
+        move.w  (a1),d0
+        move.w  d0,d1
+        muls.w  d4,d1
+        muls.w  d5,d2
+        add.l   d1,d2
+        add.l   d2,d2
+        swap    d2
+        ext.l   d0
+        add.l   d0,(a2)+
+        move.w  d2,d3
+        add.w   (a0)+,d3
+        bvs.w   .reverbComb_high
+.reverbComb_done
+        move.w  d3,(a1)+
+        cmpa.l  a4,a1
+        bne.s   .reverbComb
+        tst.w   d7
+        bne.s   .combrun
+        move.w  d2,-2(a5)
+        addq.l  #2,a5
+        lea     COMB_WORDS*2(a3),a3
+        movea.l (sp)+,a2
+        lea     comb_lengths+COMBS*2(pc),a0
+        cmpa.l  a0,a2
+        bne.w   .comb
+
+; hs_allpasses follows hs_combs, allpass_lengths comb_lengths
+        moveq   #0,d4
+.side   move.w  (a2)+,d6
+        move.l  a2,-(sp)
+        lea     hs_sum(a6),a0
+        lea     hs_bus(a6),a2
+        lea     (a2,d4.w*4),a2
+        move.w  hs_ready(a6),d7
+        lsr.w   #1,d7
+        move.w  (a5)+,d3
+        muls.w  #SEND_RETURN/2,d3
+        move.w  #SEND_RETURN/2,d5
+.allpassrun
+        bsr.w   line_run
+
+; cost table: reverbAllpass
+.reverbAllpass
+        move.l  (a0)+,d0
+        asr.l   #2,d0
+        move.w  (a1),d1
+        move.w  d1,d2
+        asr.w   #1,d2
+        add.w   d0,d2
+        bvs.w   .reverbAllpass_high
+.reverbAllpass_in
+        move.w  d2,(a1)+
+        asr.w   #1,d2
+        sub.w   d2,d1
+        bvs.w   .reverbAllpass_low
+.reverbAllpass_out
+        muls.w  d5,d1
+        add.l   d1,d3
+        add.l   d3,(a2)+
+        addq.l  #4,a2
+        move.l  d1,d3
+        add.l   d1,d1
+        add.l   d1,(a2)+
+        addq.l  #4,a2
+        cmpa.l  a4,a1
+        bne.s   .reverbAllpass
+        tst.w   d7
+        bne.s   .allpassrun
+        moveq   #13,d0                  ; / (SEND_RETURN / 2)
+        asr.l   d0,d3
+        move.w  d3,-2(a5)
+        addq.l  #2,a5
+        lea     ALLPASS_WORDS*2(a3),a3
+        movea.l (sp)+,a2
+        addq.w  #1,d4
+        cmp.w   #ALLPASSES,d4
+        bne.s   .side
+        rts
+
+.reverbComb_high
+        SATURATE d3
+        bra.w   .reverbComb_done
+.reverbAllpass_high
+        SATURATE d2
+        bra.w   .reverbAllpass_in
+.reverbAllpass_low
+        SATURATE d1
+        bra.w   .reverbAllpass_out
+
+; Chorus: one line, two taps that move against each other on a triangle.
+; Delay = 2 + 4 x base + 0 to 2 x depth samples. The line holds half the send,
+; so that the difference of two samples fits a word.
+chorus:
+        moveq   #0,d7
+        move.w  hs_ready(a6),d7
+        add.l   d7,ran_effects+12(a6)
+        lea     hs_sendbus+3*SEND_BUS(a6),a0
+        movea.l hs_lines+12(a6),a3
+        moveq   #0,d0
+        move.w  hs_chorusat(a6),d0
+        move.l  d0,d4
+        moveq   #21,d6
+        lsl.l   d6,d4                   ; 2^32 = the line
+.write  move.w  #CHORUS_WORDS,d1
+        sub.w   d0,d1
+        cmp.w   d7,d1
+        bls.s   .fits
+        move.w  d7,d1
+.fits   sub.w   d1,d7
+        lea     (a3,d0.l*2),a1
+        lea     (a1,d1.w*2),a4
+        add.w   d1,d0
+        and.w   #CHORUS_WORDS-1,d0
+
+; cost table: chorusWrite
+.chorusWrite
+        move.l  (a0)+,d1
+        asr.l   #1,d1
+        swap    d1
+        move.w  d1,(a1)+
+        cmpa.l  a4,a1
+        bne.s   .chorusWrite
+        tst.w   d7
+        bne.s   .write
+        move.w  d0,hs_chorusat(a6)
+        move.w  (a3),CHORUS_WORDS*2(a3)
+
+; the two delays this slice moves to, 2^21 = a sample
+        lea     tab_lforate(pc),a0
+        moveq   #0,d0
+        move.b  hs_effects+ef_chorus(a6),d0
+        move.l  (a0,d0.l*4),d0          ; per 32 samples
+        lsr.l   #5,d0
+        moveq   #0,d7
+        move.w  hs_ready(a6),d7
+        mulu.l  d7,d0
+        add.l   hs_choruslfo(a6),d0
+        move.l  d0,hs_choruslfo(a6)
+        add.l   d0,d0
+        bcc.s   .rises
+        not.l   d0
+.rises  clr.w   d0
+        swap    d0                      ; triangle, 0-65535
+        moveq   #0,d1
+        move.b  hs_effects+ef_chorus+2(a6),d1
+        lsl.w   #2,d1
+        addq.w  #2,d1
+        lsl.l   d6,d1
+        moveq   #0,d2
+        move.b  hs_effects+ef_chorus+1(a6),d2
+        lsl.w   #6,d2
+        move.l  d2,d3
+        mulu.w  d0,d2
+        not.w   d0
+        mulu.w  d0,d3
+        add.l   d1,d2
+        add.l   d1,d3
+
+; The delays go there on a line: 1/32 of the way per sample, so in a slice of
+; 32 all of it and in a shorter one a part.
+        move.l  hs_chorustaps(a6),d0
+        sub.l   d0,d2
+        asr.l   #5,d2
+        move.l  d4,d5
+        sub.l   d0,d4
+        move.l  d2,d1
+        muls.l  d7,d1
+        add.l   d1,hs_chorustaps(a6)
+        move.l  hs_chorustaps+4(a6),d0
+        sub.l   d0,d3
+        asr.l   #5,d3
+        sub.l   d0,d5
+        move.l  d3,d1
+        muls.l  d7,d1
+        add.l   d1,hs_chorustaps+4(a6)
+        movea.l #1<<21,a0
+        movea.l a0,a5
+        suba.l  d2,a0
+        suba.l  d3,a5
+        lea     hs_bus(a6),a1
+        lea     (a1,d7.l*8),a4
+        moveq   #21,d7
+        move.w  #SEND_RETURN*2-1,d6     ; also the mask of 15 bits of fraction
+
+; cost table: chorusTaps
+.chorusTaps
+        move.l  d4,d0
+        lsr.l   d7,d0
+        move.l  d4,d2
+        lsr.l   #6,d2
+        and.w   d6,d2
+        move.w  (a3,d0.l*2),d1
+        move.w  2(a3,d0.l*2),d3
+        add.l   a0,d4
+        sub.w   d1,d3
+        muls.w  d2,d3
+        muls.w  d6,d1
+        add.l   d3,d1
+        add.l   d1,(a1)+
         move.l  d5,d0
-        bra.w   .postDrive_done
-.postDrive_low
-        move.l  d6,d0
-        bra.w   .postDrive_done
-.postFilterDrive_high
-        move.l  a0,d7
-        bra.w   .postFilterDrive_done
-.postFilterDrive_low
-        move.l  a6,d7
-        bra.w   .postFilterDrive_done
-.postFilterBandDrive_high
-        move.l  a0,d7
-        bra.w   .postFilterBandDrive_done
-.postFilterBandDrive_low
-        move.l  a6,d7
-        bra.w   .postFilterBandDrive_done
-.postFilterHighDrive_high
-        move.l  a0,d7
-        bra.w   .postFilterHighDrive_done
-.postFilterHighDrive_low
-        move.l  a6,d7
-        bra.w   .postFilterHighDrive_done
+        lsr.l   d7,d0
+        move.l  d5,d2
+        lsr.l   #6,d2
+        and.w   d6,d2
+        move.w  (a3,d0.l*2),d1
+        move.w  2(a3,d0.l*2),d3
+        add.l   a5,d5
+        sub.w   d1,d3
+        muls.w  d2,d3
+        muls.w  d6,d1
+        add.l   d3,d1
+        add.l   d1,(a1)+
+        cmpa.l  a4,a1
+        bne.s   .chorusTaps
+        rts
 
         include "hy_tables.i"

@@ -594,52 +594,43 @@ This is a new ladder (Q6), not the device ladder `SYNTH_LADDER_DEV`.
 ### 5.7 Sends
 
 Each voice has four send levels (delay 1, delay 2, reverb, chorus). A send is
-a small loop over the voice's mono result into a mono send bus: read 1,
+the loop `sendLoop` over the voice's mono result into a mono send bus: read 1,
 `muls.w` 2, `add.l` 1, `cmpa` 1 = 5 cycles per send that is not zero. A send
 bus of an effect that is switched off does not exist; sends to it cost
-nothing.
+nothing. The send is taken behind the voice's volume and before its pan. Send
+255 of a voice at full level is 1/8 of the bus's full scale, so eight such
+voices fit; what an effect gives back is raised by the same 8.
 
 ### 5.8 Effects
 
-| Effect | Cycles per output sample | How counted |
-|--------|--------------------------|-------------|
-| Delay, stereo, feedback, own time per side | 26 | loop below, twice |
-| Second delay | 26 | the same loop |
-| Reverb: 4 damped combs, 2 allpasses, run at half rate | 57 | below |
-| Chorus: one line, two modulated taps with interpolation | 37 | below; instruction list only |
-| Clearing a send bus | 1 each | one `clr.l` per sample |
+Built in step 8; the loops are in `amiga-hybrid/core/hy_core.s`, one
+instruction list each in the cost table.
 
-Delay, one side, 13 cycles:
+| Effect | Cycles per output sample | Loops |
+|--------|--------------------------|-------|
+| Delay, stereo, feedback, own time per side | 29 | `delay` |
+| Second delay | 29 | the same loop |
+| Reverb: 4 damped combs, 2 allpasses, run at half rate | 57.5 | (`reverbInput` 9 + 4 x `reverbComb` 16 + 2 x `reverbAllpass` 21) / 2 |
+| Chorus: one line, two modulated taps with interpolation | 36 | `chorusWrite` 5 + `chorusTaps` 31 |
+| Clearing a send bus | 1.25 each | `clearSend`, 5 for four samples |
 
-```
-.loop   move.w  (a2,d4.w*2),d3  ; 1  read the tap
-        move.w  d3,d2           ; 1
-        muls.w  d6,d2           ; 2  feedback
-        add.l   d2,d2           ; 1
-        swap    d2              ; 1
-        add.w   (a0)+,d2        ; 1  plus the send bus
-        move.w  d2,(a2,d4.w*2)  ; 1  write
-        addq.w  #1,d4           ; 1
-        and.w   d7,d4           ; 1
-        ext.l   d3              ; 1
-        add.l   d3,(a1)+        ; 1  into the mix
-        cmpa.l  a4,a0           ; 1
-        bne.s   .loop           ; 0
-```
+Delay: both sides share one line of 65536 words, left in the even and right in
+the odd words, so a word index wraps by itself and needs no `and`. A side reads
+its tap, adds it to the mix, multiplies it by the feedback, adds the send and
+writes. A sum that overflows a word leaves the loop to a handler that stops at
+full scale; so do the combs and allpasses of the reverb. The first draft had
+no such stop (13 cycles per side against 14.5).
 
-Reverb: one damped comb is 18 cycles (read 1, copy 1, subtract 1, damping
-multiply and shift 4, add to state 1, copy 1, feedback multiply and shift 4,
-add input 1, write 1, sum 1, index 2). One allpass is 17 (read 1, copy 1, two
-multiplies with shifts 8, subtract 1, copy 1, add 1, write 1, index 2, pass
-on 1). Input and loop 4. Per reverb sample 4 x 18 + 2 x 17 + 4 = 110; at half rate 55 per
-output sample, plus 2 to repeat each sample: 57. The long lines do not fit
-the data cache; they are read in order, so **guess** 2 to 3 more cycles per
-sample.
+Reverb: the four combs run one after another over the whole slice, each with
+its own line (1447, 1543, 1657 and 1759 reverb samples at most; the size
+setting shortens them), then one allpass per side (149 and 197), which also
+writes the two output samples of each reverb sample with a straight line
+between them. The long lines do not fit the data cache; they are read in
+order, so **guess** 2 to 3 more cycles per sample.
 
-Chorus: write the send sample into the line 2; per tap 16 (position step 2,
-wrap 1, two reads 2, difference 1, fraction 2, multiply 2, shift 2, add 1,
-copy 1, extend 1, add to the mix 1), two taps 32; line index 2; `cmpa` 1:
-2 + 32 + 2 + 1 = 37.
+The totals leave out what runs once per slice: the end of each loop run
+(7 cycles for the mispredicted branch) and the runs that the reverb splits at
+the end of a line.
 
 ### 5.9 Output stage
 
@@ -1014,7 +1005,8 @@ here is measured.
 | Acid | 45 | calculated | 2.57 % | 1.98 % |
 | Add: drive | 9 | calculated | 0.51 % | 0.40 % |
 | Add: first send (keep the mono result 1, send 5) | 6 | calculated | 0.34 % | 0.26 % |
-| Add: first send on a sample voice without filter (it leaves its direct loop) | 9 | calculated | 0.51 % | 0.40 % |
+| Add: first send on a sample voice without filter (it leaves its direct loop) | 8 | calculated | 0.46 % | 0.35 % |
+| Add: first send on an acid voice (its loop writes mono, then the gain-only post loop runs) | 7 | calculated | 0.40 % | 0.31 % |
 | Add: each further send | 5 | calculated | 0.29 % | 0.22 % |
 | Add: control work, every active voice without filter | 6 | estimate until step 2 | 0.34 % | 0.26 % |
 | Add: control work, every active voice with filter | 9 | estimate until step 2 | 0.51 % | 0.40 % |
@@ -1030,14 +1022,14 @@ pitch, a glide or a pitch envelope at work (decided 2026-12-24).
 |--------|--------|------|-------------------|-------------------|
 | Filter (inside a voice) | 18 over the gain-only post loop | calculated | 1.03 % | 0.79 % |
 | Drive (inside a voice) | 9 | calculated | 0.51 % | 0.40 % |
-| Delay 1 | 26 + 1 bus | calculated | 1.54 % | 1.19 % |
-| Delay 2 | 26 + 1 bus | calculated | 1.54 % | 1.19 % |
-| Reverb, half rate | 57 + 1 bus | calculated | 3.32 % | 2.56 % |
-| Chorus | 37 + 1 bus | calculated | 2.17 % | 1.67 % |
+| Delay 1 | 29 + 1.25 bus | calculated | 1.73 % | 1.33 % |
+| Delay 2 | 29 + 1.25 bus | calculated | 1.73 % | 1.33 % |
+| Reverb, half rate | 57.5 + 1.25 bus | calculated | 3.36 % | 2.59 % |
+| Chorus | 36 + 1.25 bus | calculated | 2.13 % | 1.64 % |
 | Master level, 14-bit mode | 4, inside the output stage | calculated | 0.23 % | 0.18 % |
 | Master level, four-channel mode | 0 (Paula volume) | calculated | 0 | 0 |
 | Soft limit | 0 below the knee | calculated | 0 | 0 |
-| All four sends on | 150 | calculated | 8.58 % | 6.61 % |
+| All four sends on | 156.5 | calculated | 8.95 % | 6.90 % |
 
 An effect that is switched off costs nothing.
 
@@ -1066,7 +1058,7 @@ toward the first figure.
 | 14-bit, no effects, acid voices | 31 / 20 | 40 / 26 |
 | 14-bit, no effects, interpolated sample voices | 59 / 39 | 78 / 51 |
 | 14-bit, no effects, plain sample voices | 93 / 60 | 122 / 80 |
-| 14-bit, all four send effects, synth voices each with one send | 27 / 16 | 36 / 23 |
+| 14-bit, all four send effects, synth voices each with one send | 27 / 16 | 36 / 22 |
 | Four 8-bit channels, no effects, synth voices | 36 / 23 | 47 / 31 |
 
 Step 0 result: **no voice count drops** (the counts dropped later, on
@@ -1081,9 +1073,9 @@ Two whole songs, as examples (14-bit, calculated):
 
 | Song | Cycles | 28604 Hz | 22030 Hz |
 |------|--------|----------|----------|
-| Demo soundtrack: 4 synth voices with a delay send, 4 plain sample voices, delay 1 | 394 | 22.5 % (33.8 % times 1.5) | 17.4 % (26.0 %) |
-| Competition song: 8 synth and 2 acid voices each with one send, 8 interpolated sample voices each with one send, all four effects | 1085 | 62.1 % (93.1 % times 1.5) | 47.8 % (71.7 %) |
-| The same competition song, the pitch of all 8 synth voices moves every slice | 1109 | 63.4 % (95.2 % times 1.5) | 48.9 % (73.3 %) |
+| Demo soundtrack: 4 synth voices with a delay send, 4 plain sample voices, delay 1 | 397.25 | 22.7 % (34.1 % times 1.5) | 17.5 % (26.3 %) |
+| Competition song: 8 synth and 2 acid voices each with one send, 8 interpolated sample voices each with one send, all four effects | 1085.5 | 62.1 % (93.1 % times 1.5) | 47.8 % (71.8 %) |
+| The same competition song, the pitch of all 8 synth voices moves every slice | 1109.5 | 63.5 % (95.2 % times 1.5) | 48.9 % (73.3 %) |
 
 ### 11.5 Other targets
 
@@ -1104,12 +1096,12 @@ so upper bounds). Not measured; DEViLBOX shows these targets as "estimated".
 | Synth, pulse plus second oscillator, filter | 45 | 163 | 366 | 381 |
 | Acid | 45 | 190 | 436 | 450 |
 | Add: drive | 9 | 31 | 60 | 65 |
-| Add: first send (keep the mono result 1, send 5) | 6 | 22 | 52 | 55 |
+| Add: first send (keep the mono result 1, send 5) | 6 | 24 | 55 | 58 |
 | Add: each further send | 5 | 21 | 49 | 51 |
-| Delay 1 | 27 | 71 | 163 | 172 |
-| Reverb, half rate | 58 | 161.5 | 321 | 328 |
-| Chorus | 38 | 84 | 186 | 195 |
-| All four sends on | 150 | 387.5 | 833 | 867 |
+| Delay 1 | 30.25 | 103.75 | 210.5 | 220.5 |
+| Reverb, half rate | 58.75 | 152.75 | 337.5 | 360.5 |
+| Chorus | 37.25 | 113.75 | 243.5 | 252.5 |
+| All four sends on | 156.5 | 474 | 1002 | 1054 |
 | Output stage, 14-bit | 37 | 95 | 202 | 216 |
 | Output stage, four channels | 41 | 69 | 138 | 154 |
 
@@ -1128,7 +1120,7 @@ project's build queue; tests are the affected files only.
 | 5 (done 2026-12-24; same files as step 4, disk kind `synth`, notes below the table) | Subtractive synth voice | Fixed test patch plays | Buffer equality; the loop statistics show the expected variant for each switch combination |
 | 6 (done 2026-12-24; same files as step 4, disk kind `acid`, notes below the table) | Acid voice with accent and slide | Fixed test line plays | Buffer equality; the ladder input stays in the table range for every cutoff and resonance byte (a test runs all 65536 pairs on the host) |
 | 7 (done 2026-12-24; same files as step 4, disk kind `song`, plus `amiga-hybrid/core/hy_validate.c`, `hy_validate.h`, `hy_limits.h`; notes below the table) | Song layer: validator, patterns, ticks, all commands of section 10, working patch copies | A hand-written test song plays to the end and loops | Per-tick dump of the track state equal on emulator rig and Musashi host; the validator rejects a truncated file, a bad offset and a nonzero reserved byte (three tests) |
-| 8 | Sends and effects: delay 1, delay 2, reverb, chorus, soft limit; switches | Each effect audible alone | Impulse tests: delay echo at exactly time x 128 samples with the feedback ratio; with a switch off the effect's sample counter stays 0 and the output equals a song without that send |
+| 8 (done 2026-12-24; same files as step 4, disk kind `effects`; notes below the table) | Sends and effects: delay 1, delay 2, reverb, chorus, soft limit; switches | Each effect audible alone | Impulse tests: delay echo at exactly time x 128 samples with the feedback ratio; with a switch off the effect's sample counter stays 0 and the output equals a song without that send |
 | 9 | Four-channel output mode, 22030 Hz rate, correction-table path (filled with the plain split until step 13) | The test song plays in all four combinations | Buffer equality in each; the correction path with the plain table gives the same bytes as the plain split |
 | 10 | DEViLBOX engine and editors: instrument kinds, effects editor, song settings, grid, save and load, cost meter, command help topic | A song can be written from an empty project and saved | Type-check passes; load, save, load gives identical bytes; a test walks the layout file and finds a control for every parameter (count stated); the dropped-worklet gate test passes; the meter test: a song with known voices shows the percentage of section 11.4 |
 | 11 | System-friendly layer (audio.device, mixer task) | A player starts from Workbench in the emulator rig and quits cleanly | The rig runs it, then a second program allocates all four channels and succeeds |
@@ -1372,6 +1364,52 @@ taken and the file format does not depend on them:
 10. Speed and tempo from the header count only at the start of the song. The
     loop keeps what the last pattern set.
 11. An instrument of kind 3 or without a sample silences its track.
+
+Step 8, 2026-12-24 (Amiberry, emulated 68060, 8 MB fast RAM; not real 68060
+timing): the test song of step 7 with sends to all four effects, all switches
+on, and commands 0x10 and 0x11 that move the delay feedback and the reverb decay.
+In every run (15) all 250 blocks and all 640 ticks (984 bytes each) are equal
+on the rig and the Musashi host. **The 0 overruns are not reliable:** of 10 runs at
+normal priority 7 had no late block and 3 had 1 to 5; all 5 runs at low priority
+(nice 19) had 9 to 43 late blocks and 8 to 40 overruns.
+The late blocks are different ones in each run, and there are more of them when
+the emulator gets less of the Mac (0.62 to 0.85 of real speed; at 0.95 and above
+every run was clean). The dry song had none in 7 runs. So it is probably the
+emulator that falls behind, because the effects double the emulated work; this
+is not proven, and only the real 68060 (step 2) can show the time that is left.
+
+- Cost per effect: sections 5.7, 5.8 and 11 (calculated from the manual).
+- Memory, only for an effect that is switched on: 131072 bytes per delay, 17408
+  for the reverb, 4100 for the chorus. All of it is in `hy_size`.
+- An effect that is switched off runs no code and its sends are ignored.
+- A full send (255) of a full voice is 1/8 of the scale of the send bus and
+  comes back with the same factor. So eight such voices fit before the bus
+  clips, and an echo is a multiple of 8 in 16 bits.
+- `hy_state` +124: samples counted per effect (4 longwords), +140: samples of
+  the send loop. `hs_voices` moved to offset 1348. The core is 155 KB.
+- The validator rejects a delay that is switched on with a time of 0.
+- **Fault of step 7 found and fixed:** a control slice whose length is not a
+  multiple of 4 samples lost samples in the output stage, and one of 1 to 3
+  samples wrote far too much. The core now carries 0 to 3 samples to the next
+  slice. The step 7 disk on the Desktop still has the old core.
+
+Open questions of step 8. The plan does not define these; the simplest rule was
+taken and the file format does not depend on them:
+
+1. A delay time of 0 that a song command sets counts as 1 (128 samples). In
+   the file it is an error.
+2. A delay time change is a jump, not a tape glide.
+3. Effect settings can act up to 3 samples before their tick.
+4. The sends are mono, taken after the voice's volume and before its pan, so an
+   effect does not follow the pan of a voice. No song command has its own number
+   for a send; commands 0x10 and 0x11 reach the patch bytes 4 to 7.
+5. Both chorus taps share one rate and move in opposite directions.
+6. The reverb runs at half the sample rate.
+7. The tail of the reverb can stop on a constant level below 1 percent of full
+   scale (`shortcut` comment in the core).
+8. The switches cannot be changed by a song command, because they set the
+   memory size. The soft limit works on the final mix only.
+9. Starting the song again does not empty the delay and reverb lines.
 
 ## 13. What needs the owner's real A1200
 

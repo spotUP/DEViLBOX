@@ -95,6 +95,7 @@ TABLES = [
     ("tab_ladderstep", "w", "acid voice: step of the four stages x 256, the frequencies of tab_cutoff", LADDER),
     ("tab_ladderedge", "w", "acid voice: resonance x 1024 for byte 255, where the ladder starts to oscillate", [edge(g) for g in LADDER]),
     ("tab_ladderdrive", "w", "acid voice: level into the saturation x 4096, 1/8 to 1", [round(4096 * 8 ** (i / 255 - 1)) for i in BYTES]),
+    ("tab_soft", "w", "soft limit: tanh of 0 to 4", [round(32767 * math.tanh(i / 256)) for i in range(1024)]),
     ("tab_limits", "b", "highest value of every patch byte of the three kinds of voice, then of the effect block; 0 = reserved", LIMITS),
     ("tab_octave", "b", "number of the oscillator table: 32 leading zero counts for saw, square, triangle, sine, noise", OCTAVE),
     ("tab_waves", "w", "oscillator tables, 2048 words each; from here on out of reach of pc-relative code", OSCILLATORS),
