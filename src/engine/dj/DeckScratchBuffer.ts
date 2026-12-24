@@ -17,6 +17,7 @@
 
 import * as Tone from 'tone';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 import { getNativeAudioNode } from '@/utils/audio-context';
 
 /** Gain ramp time for click-free transitions (seconds) */
@@ -33,10 +34,6 @@ export class DeckScratchBuffer {
 
   private initialized = false;
 
-  // Deduplicate addModule calls per AudioContext instance
-  private static loadedCtxs   = new WeakSet<AudioContext>();
-  private static initPromises = new WeakMap<AudioContext, Promise<void>>();
-
   private readonly ctx: AudioContext;
   private readonly bufferId: number;
 
@@ -50,16 +47,8 @@ export class DeckScratchBuffer {
   get captureInput(): AudioWorkletNode | null { return this.captureNode; }
 
   async init(): Promise<void> {
-    if (!DeckScratchBuffer.loadedCtxs.has(this.ctx)) {
-      let p = DeckScratchBuffer.initPromises.get(this.ctx);
-      if (!p) {
-        const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
-        p = this.ctx.audioWorklet.addModule(`${base}worklets/scratch-buffer.worklet.js`);
-        DeckScratchBuffer.initPromises.set(this.ctx, p);
-      }
-      await p;
-      DeckScratchBuffer.loadedCtxs.add(this.ctx);
-    }
+    const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+    await addWorkletModuleOnce(this.ctx, `${base}worklets/scratch-buffer.worklet.js`);
 
     const sharedOpts: AudioWorkletNodeOptions = {
       processorOptions: { bufferId: this.bufferId },

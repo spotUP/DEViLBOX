@@ -16,6 +16,7 @@ import { WasmVoiceHub, registerVoiceHub } from '@/engine/voiceStatus/wasmVoiceSt
 import { loadNativePatch, captureNativeState, type NativePatch } from '@/engine/common/NativePatchLoader';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 export const RaffoParam = {
   VOLUME: 0, WAVE0: 1, WAVE1: 2, WAVE2: 3, WAVE3: 4,
@@ -224,8 +225,6 @@ export class RaffoSynthEngine implements DevilboxSynth {
   private pendingPatch: number[] | null = null;
   private _currentNote = -1;
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
   private _initPromise: Promise<void>;
 
   constructor(config: Partial<RaffoSynthConfig> = {}) {
@@ -244,15 +243,7 @@ export class RaffoSynthEngine implements DevilboxSynth {
       const rawContext = getDevilboxAudioContext();
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      if (!RaffoSynthEngine.isWorkletLoaded) {
-        if (!RaffoSynthEngine.workletLoadPromise) {
-          RaffoSynthEngine.workletLoadPromise = rawContext.audioWorklet.addModule(
-            `${baseUrl}raffo/RaffoSynth.worklet.js`
-          );
-        }
-        await RaffoSynthEngine.workletLoadPromise;
-        RaffoSynthEngine.isWorkletLoaded = true;
-      }
+      await addWorkletModuleOnce(rawContext, `${baseUrl}raffo/RaffoSynth.worklet.js`);
 
       const [wasmResponse, jsResponse] = await Promise.all([
         fetch(`${baseUrl}raffo/RaffoSynth.wasm`),

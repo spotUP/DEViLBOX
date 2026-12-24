@@ -16,6 +16,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { WasmVoiceHub, registerVoiceHub } from '@/engine/voiceStatus/wasmVoiceStatus';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 /** Parameter indices matching the C++ mdaJX10 NPARAMS=24 */
 export const JX10Param = {
@@ -203,8 +204,6 @@ export class MdaJX10Synth implements DevilboxSynth {
   private isInitialized = false;
   private pendingNotes: Array<{ note: number; velocity: number }> = [];
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
 
   private _initPromise: Promise<void>;
 
@@ -224,15 +223,7 @@ export class MdaJX10Synth implements DevilboxSynth {
       const rawContext = getDevilboxAudioContext();
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      if (!MdaJX10Synth.isWorkletLoaded) {
-        if (!MdaJX10Synth.workletLoadPromise) {
-          MdaJX10Synth.workletLoadPromise = rawContext.audioWorklet.addModule(
-            `${baseUrl}mda-jx10/MdaJX10.worklet.js`
-          );
-        }
-        await MdaJX10Synth.workletLoadPromise;
-        MdaJX10Synth.isWorkletLoaded = true;
-      }
+      await addWorkletModuleOnce(rawContext, `${baseUrl}mda-jx10/MdaJX10.worklet.js`);
 
       const [wasmResponse, jsResponse] = await Promise.all([
         fetch(`${baseUrl}mda-jx10/MdaJX10.wasm`),

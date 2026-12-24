@@ -24,6 +24,7 @@
 import * as Tone from 'tone';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModule, loadOnce } from '@engine/audio/loadOnce';
 
 export type AutoTuneScale = 'major' | 'minor' | 'chromatic' | 'pentatonic' | 'blues';
 
@@ -91,7 +92,6 @@ export class AutoTuneEffect extends Tone.ToneAudioNode {
   private smoothTimer: ReturnType<typeof setInterval> | null = null;
 
   // Static worklet loading state
-  private static loadedContexts = new WeakSet<BaseAudioContext>();
   private static initPromises = new Map<BaseAudioContext, Promise<void>>();
 
   constructor(options: Partial<AutoTuneEffectOptions> = {}) {
@@ -196,21 +196,11 @@ export class AutoTuneEffect extends Tone.ToneAudioNode {
     connectKeepalive(this.detectorNode, rawContext);
   }
 
-  private static async ensureInitialized(context: AudioContext): Promise<void> {
-    if (AutoTuneEffect.loadedContexts.has(context)) return;
-    const existing = AutoTuneEffect.initPromises.get(context);
-    if (existing) return existing;
-
-    const p = (async () => {
+  private static ensureInitialized(context: AudioContext): Promise<void> {
+    return loadOnce(AutoTuneEffect.initPromises, context, async () => {
       const baseUrl = import.meta.env.BASE_URL || '/';
-      try {
-        await context.audioWorklet.addModule(`${baseUrl}autotune/AutoTune.worklet.js?v=1`);
-      } catch { /* may already be registered */ }
-      AutoTuneEffect.loadedContexts.add(context);
-    })();
-
-    AutoTuneEffect.initPromises.set(context, p);
-    return p;
+      await addWorkletModule(context, `${baseUrl}autotune/AutoTune.worklet.js?v=1`);
+    });
   }
 
   // ── Detection & correction ────────────────────────────────────────────

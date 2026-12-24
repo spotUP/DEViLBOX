@@ -24,6 +24,7 @@ import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModule, fetchFile, loadOnce } from '@engine/audio/loadOnce';
 
 // ── Parameter IDs — must match juce-wasm/aelapse/AelapseEffect.cpp ──────────
 
@@ -154,7 +155,6 @@ export class AelapseEffect extends Tone.ToneAudioNode {
   // Static WASM loading state (shared across instances)
   private static wasmBinary: ArrayBuffer | null = null;
   private static jsCode: string | null = null;
-  private static loadedContexts = new Set<BaseAudioContext>();
   private static initPromises = new Map<BaseAudioContext, Promise<void>>();
 
   constructor(options: Partial<AelapseOptions> = {}) {
@@ -383,27 +383,20 @@ export class AelapseEffect extends Tone.ToneAudioNode {
     }
   }
 
-  static async ensureInitialized(ctx: AudioContext): Promise<void> {
-    if (this.loadedContexts.has(ctx)) return;
-    const existing = this.initPromises.get(ctx);
-    if (existing) return existing;
-
-    const p = (async () => {
+  static ensureInitialized(ctx: AudioContext): Promise<void> {
+    return loadOnce(this.initPromises, ctx, async () => {
       const baseUrl = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
       const [wasmResp, jsResp] = await Promise.all([
-        fetch(`${baseUrl}aelapse/Aelapse.wasm`),
-        fetch(`${baseUrl}aelapse/Aelapse.js`),
+        fetchFile(`${baseUrl}aelapse/Aelapse.wasm`),
+        fetchFile(`${baseUrl}aelapse/Aelapse.js`),
       ]);
       this.wasmBinary = await wasmResp.arrayBuffer();
       let code = await jsResp.text();
       code = code.replace(/import\.meta\.url/g, "'.'")
                  .replace(/export\s+default\s+\w+;?/g, '');
       this.jsCode = code;
-      await ctx.audioWorklet.addModule(`${baseUrl}aelapse/Aelapse.worklet.js`);
-      this.loadedContexts.add(ctx);
-    })();
-    this.initPromises.set(ctx, p);
-    return p;
+      await addWorkletModule(ctx, `${baseUrl}aelapse/Aelapse.worklet.js`);
+    });
   }
 
   dispose(): this {

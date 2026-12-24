@@ -5,6 +5,7 @@ import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModule, fetchFile, loadOnce } from '@engine/audio/loadOnce';
 
 export interface MultibandClipperOptions {
   lowCross?: number;
@@ -39,7 +40,6 @@ export class MultibandClipperEffect extends Tone.ToneAudioNode {
 
   private static wasmBinary: ArrayBuffer | null = null;
   private static jsCode: string | null = null;
-  private static loadedContexts = new Set<BaseAudioContext>();
   private static initPromises = new Map<BaseAudioContext, Promise<void>>();
 
   constructor(options: MultibandClipperOptions = {}) {
@@ -120,24 +120,18 @@ export class MultibandClipperEffect extends Tone.ToneAudioNode {
     }
   }
 
-  private static async ensureInitialized(ctx: AudioContext): Promise<void> {
-    if (this.loadedContexts.has(ctx)) return;
-    const existing = this.initPromises.get(ctx);
-    if (existing) return existing;
-    const p = (async () => {
+  private static ensureInitialized(ctx: AudioContext): Promise<void> {
+    return loadOnce(this.initPromises, ctx, async () => {
       const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
       const [wasmResp, jsResp] = await Promise.all([
-        fetch(`${base}multiband-clipper/MultibandClipper.wasm`), fetch(`${base}multiband-clipper/MultibandClipper.js`),
+        fetchFile(`${base}multiband-clipper/MultibandClipper.wasm`), fetchFile(`${base}multiband-clipper/MultibandClipper.js`),
       ]);
       this.wasmBinary = await wasmResp.arrayBuffer();
       let js = await jsResp.text();
       js = js.replace(/if\s*\(typeof exports\s*===\s*"object".*$/s, '');
       this.jsCode = js;
-      await ctx.audioWorklet.addModule(`${base}multiband-clipper/MultibandClipper.worklet.js`);
-      this.loadedContexts.add(ctx);
-    })();
-    this.initPromises.set(ctx, p);
-    return p;
+      await addWorkletModule(ctx, `${base}multiband-clipper/MultibandClipper.worklet.js`);
+    });
   }
 
   private sendParam(param: string, value: number): void {

@@ -17,6 +17,7 @@ import { loadNativePatch, captureNativeState } from '@/engine/common/NativePatch
 import { SETBFREE_NATIVE_FACTORY_PRESETS, SETBFREE_ALL_FACTORY_PRESETS } from './setbfreeNativePresets';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 export { SETBFREE_NATIVE_FACTORY_PRESETS, SETBFREE_ALL_FACTORY_PRESETS };
 
 export const SetBfreeParam = {
@@ -318,8 +319,6 @@ export class SetBfreeSynthEngine implements DevilboxSynth {
   private pendingNotes: Array<{ note: number; velocity: number }> = [];
   private pendingPatch: number[] | null = null;
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
   private _initPromise: Promise<void>;
 
   constructor(config: Partial<SetBfreeConfig> = {}) {
@@ -338,15 +337,7 @@ export class SetBfreeSynthEngine implements DevilboxSynth {
       const rawContext = getDevilboxAudioContext();
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      if (!SetBfreeSynthEngine.isWorkletLoaded) {
-        if (!SetBfreeSynthEngine.workletLoadPromise) {
-          SetBfreeSynthEngine.workletLoadPromise = rawContext.audioWorklet.addModule(
-            `${baseUrl}setbfree/SetBfree.worklet.js`
-          );
-        }
-        await SetBfreeSynthEngine.workletLoadPromise;
-        SetBfreeSynthEngine.isWorkletLoaded = true;
-      }
+      await addWorkletModuleOnce(rawContext, `${baseUrl}setbfree/SetBfree.worklet.js`);
 
       const [wasmResponse, jsResponse] = await Promise.all([
         fetch(`${baseUrl}setbfree/SetBfree.wasm`),

@@ -12,6 +12,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { DEFAULT_DUBPLATE, type DubplateConfig } from './dubplateParams';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 const toMidi = (frequency: number | string): number =>
   typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
@@ -26,8 +27,6 @@ export class DubplateSynth implements DevilboxSynth {
   private disposed = false;
   private pendingNotes: Array<{ note: number; velocity: number }> = [];
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
 
   private _initPromise: Promise<void>;
 
@@ -45,13 +44,7 @@ export class DubplateSynth implements DevilboxSynth {
     const rawContext = getDevilboxAudioContext();
     const baseUrl = import.meta.env.BASE_URL || '/';
 
-    if (!DubplateSynth.isWorkletLoaded) {
-      if (!DubplateSynth.workletLoadPromise) {
-        DubplateSynth.workletLoadPromise = rawContext.audioWorklet.addModule(`${baseUrl}dubplate/Dubplate.worklet.js`);
-      }
-      await DubplateSynth.workletLoadPromise;
-      DubplateSynth.isWorkletLoaded = true;
-    }
+    await addWorkletModuleOnce(rawContext, `${baseUrl}dubplate/Dubplate.worklet.js`);
 
     const [wasmResponse, jsResponse] = await Promise.all([
       fetch(`${baseUrl}dubplate/Dubplate.wasm`),

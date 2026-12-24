@@ -20,6 +20,7 @@ import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModule, fetchFile, loadOnce } from '@engine/audio/loadOnce';
 
 function clamp01(v: number): number { return Math.max(0, Math.min(1, v)); }
 
@@ -36,7 +37,6 @@ export interface TapeSimulatorOptions {
 // Static caches shared across instances
 let wasmBinary: ArrayBuffer | null = null;
 let jsCode: string | null = null;
-const loadedContexts = new Set<BaseAudioContext>();
 const initPromises = new Map<BaseAudioContext, Promise<void>>();
 
 export class TapeSimulatorEffect extends Tone.ToneAudioNode {
@@ -145,24 +145,18 @@ export class TapeSimulatorEffect extends Tone.ToneAudioNode {
     }
   }
 
-  private static async ensureInitialized(ctx: AudioContext): Promise<void> {
-    if (loadedContexts.has(ctx)) return;
-    const existing = initPromises.get(ctx);
-    if (existing) return existing;
-    const p = (async () => {
+  private static ensureInitialized(ctx: AudioContext): Promise<void> {
+    return loadOnce(initPromises, ctx, async () => {
       const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
       const [wasmResp, jsResp] = await Promise.all([
-        fetch(`${base}kissofshame/KissOfShame.wasm`), fetch(`${base}kissofshame/KissOfShame.js`),
+        fetchFile(`${base}kissofshame/KissOfShame.wasm`), fetchFile(`${base}kissofshame/KissOfShame.js`),
       ]);
       wasmBinary = await wasmResp.arrayBuffer();
       let js = await jsResp.text();
       js = js.replace(/if\s*\(typeof exports\s*===\s*"object".*$/s, '');
       jsCode = js;
-      await ctx.audioWorklet.addModule(`${base}kissofshame/KissOfShame.worklet.js`);
-      loadedContexts.add(ctx);
-    })();
-    initPromises.set(ctx, p);
-    return p;
+      await addWorkletModule(ctx, `${base}kissofshame/KissOfShame.worklet.js`);
+    });
   }
 
   private sendParam(param: string, value: number): void {

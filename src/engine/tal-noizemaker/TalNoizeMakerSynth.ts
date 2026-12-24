@@ -20,6 +20,7 @@ import { loadNativePatch, captureNativeState } from '@/engine/common/NativePatch
 import { TAL_NATIVE_FACTORY_PRESETS, TAL_ALL_FACTORY_PRESETS } from './talNativePresets';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 export { TAL_NATIVE_FACTORY_PRESETS, TAL_ALL_FACTORY_PRESETS };
 
 /**
@@ -622,8 +623,6 @@ export class TalNoizeMakerEngine implements DevilboxSynth {
   /** applyConfig values received before the worklet is ready; sent on top of a pending native patch. */
   protected pendingOverrides: Record<number, number> = {};
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
   private _initPromise: Promise<void>;
 
   constructor(config: Partial<TalNoizeMakerConfig> = {}) {
@@ -650,15 +649,7 @@ export class TalNoizeMakerEngine implements DevilboxSynth {
       const rawContext = getDevilboxAudioContext();
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      if (!TalNoizeMakerEngine.isWorkletLoaded) {
-        if (!TalNoizeMakerEngine.workletLoadPromise) {
-          TalNoizeMakerEngine.workletLoadPromise = rawContext.audioWorklet.addModule(
-            `${baseUrl}tal-noisemaker/TalNoizeMaker.worklet.js`
-          );
-        }
-        await TalNoizeMakerEngine.workletLoadPromise;
-        TalNoizeMakerEngine.isWorkletLoaded = true;
-      }
+      await addWorkletModuleOnce(rawContext, `${baseUrl}tal-noisemaker/TalNoizeMaker.worklet.js`);
 
       const [wasmResponse, jsResponse] = await Promise.all([
         fetch(`${baseUrl}tal-noisemaker/TalNoizeMaker.wasm`),

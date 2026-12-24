@@ -12,6 +12,7 @@ import { vibeFirmwareUrl } from './vibeFirmwareParams';
 import { useTransportStore } from '@/stores/useTransportStore';
 import vibeFirmwareFlags from './vibeFirmwareFlags.json';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 export interface VibeHostConfig {
   /** Firmware id: a built-in under public/vibe/fw/ or a hub firmware under public/vibe/hub/. */
@@ -77,7 +78,6 @@ export class VibeHostSynth implements DevilboxSynth {
   private _params: VibeParamInfo[] = [];
   private _frameWaiters: ((f: VibeFrame) => void)[] = [];
   private _saveWaiters: ((files: Record<string, Uint8Array>) => void)[] = [];
-  private static workletLoadPromise: Promise<void> | null = null;
   private static wasmCache = new Map<string, Promise<ArrayBuffer>>();
   /** Bumped per firmware load, so a slow load for a firmware the user already left is dropped. */
   private _loadGen = 0;
@@ -98,8 +98,7 @@ export class VibeHostSynth implements DevilboxSynth {
     try {
       const ctx = getDevilboxAudioContext();
       const baseUrl = import.meta.env.BASE_URL || '/';
-      VibeHostSynth.workletLoadPromise ??= ctx.audioWorklet.addModule(`${baseUrl}vibe/VibeHost.worklet.js`);
-      await VibeHostSynth.workletLoadPromise;
+      await addWorkletModuleOnce(ctx, `${baseUrl}vibe/VibeHost.worklet.js`);
       const id = this.config.firmwareId;
       let wasm = VibeHostSynth.wasmCache.get(id);
       if (!wasm) {

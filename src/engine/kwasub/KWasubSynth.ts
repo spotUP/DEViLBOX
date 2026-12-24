@@ -13,6 +13,7 @@ import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { DEFAULT_KWASUB, type KWasubConfig } from './kwasubParams';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 const toMidi = (frequency: number | string): number =>
   typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
@@ -29,8 +30,6 @@ export class KWasubSynth implements DevilboxSynth {
   private currentNote = 60;
   private unsubBpm: (() => void) | null = null;
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
 
   private _initPromise: Promise<void>;
 
@@ -52,13 +51,7 @@ export class KWasubSynth implements DevilboxSynth {
     const rawContext = getDevilboxAudioContext();
     const baseUrl = import.meta.env.BASE_URL || '/';
 
-    if (!KWasubSynth.isWorkletLoaded) {
-      if (!KWasubSynth.workletLoadPromise) {
-        KWasubSynth.workletLoadPromise = rawContext.audioWorklet.addModule(`${baseUrl}kwasub/KWasub.worklet.js`);
-      }
-      await KWasubSynth.workletLoadPromise;
-      KWasubSynth.isWorkletLoaded = true;
-    }
+    await addWorkletModuleOnce(rawContext, `${baseUrl}kwasub/KWasub.worklet.js`);
 
     const [wasmResponse, jsResponse] = await Promise.all([
       fetch(`${baseUrl}kwasub/KWasub.wasm`),

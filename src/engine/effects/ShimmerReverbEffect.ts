@@ -2,6 +2,7 @@ import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModule, fetchFile, loadOnce } from '@engine/audio/loadOnce';
 
 // WASM parameter IDs (must match ShimmerReverbEffect.cpp)
 const PARAM_DECAY     = 0;
@@ -51,7 +52,6 @@ export class ShimmerReverbEffect extends Tone.ToneAudioNode {
 
   private static wasmBinary: ArrayBuffer | null = null;
   private static jsCode: string | null = null;
-  private static loadedContexts = new Set<BaseAudioContext>();
   private static initPromises = new Map<BaseAudioContext, Promise<void>>();
 
   constructor(options: Partial<ShimmerReverbOptions> = {}) {
@@ -178,61 +178,38 @@ export class ShimmerReverbEffect extends Tone.ToneAudioNode {
     }
   }
 
-  private static async ensureInitialized(context: AudioContext): Promise<void> {
-    if (this.loadedContexts.has(context)) return;
-
-    const existingPromise = this.initPromises.get(context);
-    if (existingPromise) return existingPromise;
-
-    const initPromise = (async () => {
+  private static ensureInitialized(context: AudioContext): Promise<void> {
+    return loadOnce(this.initPromises, context, async () => {
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      try {
-        await context.audioWorklet.addModule(`${baseUrl}shimmer-reverb/ShimmerReverb.worklet.js`);
-      } catch {
-        // May already be registered
-      }
+      await addWorkletModule(context, `${baseUrl}shimmer-reverb/ShimmerReverb.worklet.js`);
 
       if (!this.wasmBinary || !this.jsCode) {
-        try {
-          const [wasmResponse, jsResponse] = await Promise.all([
-            fetch(`${baseUrl}shimmer-reverb/ShimmerReverb.wasm`),
-            fetch(`${baseUrl}shimmer-reverb/ShimmerReverb.js`),
-          ]);
-
-          if (wasmResponse.ok) {
-            this.wasmBinary = await wasmResponse.arrayBuffer();
-          }
-          if (jsResponse.ok) {
-            let code = await jsResponse.text();
-            code = code
-              .replace(/import\.meta\.url/g, "'.'")
-              .replace(/export\s+default\s+\w+;?\s*$/m, '')
-              .replace(
-                /if\s*\(ENVIRONMENT_IS_NODE\)\s*\{[^}]*await\s+import\([^)]*\)[^}]*\}/g,
-                ''
-              )
-              .replace(
-                /var\s+wasmBinary;/,
-                'var wasmBinary = Module["wasmBinary"];'
-              )
-              .replace(
-                /(wasmMemory=wasmExports\["\w+"\])/,
-                '$1;Module["wasmMemory"]=wasmMemory'
-              );
-            code = 'var self = globalThis;\n' + code;
-            this.jsCode = code;
-          }
-        } catch (fetchErr) {
-          console.warn('[ShimmerReverb] Failed to fetch WASM files:', fetchErr);
-        }
+        const [wasmResponse, jsResponse] = await Promise.all([
+          fetchFile(`${baseUrl}shimmer-reverb/ShimmerReverb.wasm`),
+          fetchFile(`${baseUrl}shimmer-reverb/ShimmerReverb.js`),
+        ]);
+        this.wasmBinary = await wasmResponse.arrayBuffer();
+        let code = await jsResponse.text();
+        code = code
+          .replace(/import\.meta\.url/g, "'.'")
+          .replace(/export\s+default\s+\w+;?\s*$/m, '')
+          .replace(
+            /if\s*\(ENVIRONMENT_IS_NODE\)\s*\{[^}]*await\s+import\([^)]*\)[^}]*\}/g,
+            ''
+          )
+          .replace(
+            /var\s+wasmBinary;/,
+            'var wasmBinary = Module["wasmBinary"];'
+          )
+          .replace(
+            /(wasmMemory=wasmExports\["\w+"\])/,
+            '$1;Module["wasmMemory"]=wasmMemory'
+          );
+        code = 'var self = globalThis;\n' + code;
+        this.jsCode = code;
       }
-
-      this.loadedContexts.add(context);
-    })();
-
-    this.initPromises.set(context, initPromise);
-    return initPromise;
+    });
   }
 
   private sendParam(paramId: number, value: number) {

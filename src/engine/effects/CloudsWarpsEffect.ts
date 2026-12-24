@@ -6,6 +6,7 @@ import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModule, fetchFile, loadOnce } from '@engine/audio/loadOnce';
 import {
   CLOUDS_PARAMS, WARPS_PARAMS, type CloudsParamKey, type MutableParam, type WarpsParamKey,
 } from '@constants/cloudsWarps';
@@ -107,20 +108,13 @@ abstract class MutableModuleEffect<K extends string> extends Tone.ToneAudioNode 
   }
 
   private static load(ctx: AudioContext): Promise<void> {
-    let load = this.loads.get(ctx);
-    if (!load) {
-      load = (async () => {
-        const base = `${(import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/'}clouds-warps/CloudsWarps`;
-        const [wasm, js] = await Promise.all([fetch(`${base}.wasm`), fetch(`${base}.js`)]);
-        if (!wasm.ok || !js.ok) throw new Error(`HTTP ${wasm.status} / ${js.status}`);
-        this.wasmBinary = await wasm.arrayBuffer();
-        this.jsCode = (await js.text()).replace(/if\s*\(typeof exports\s*===\s*"object".*$/s, '');
-        await ctx.audioWorklet.addModule(`${base}.worklet.js`);
-      })();
-      this.loads.set(ctx, load);
-      load.catch(() => this.loads.delete(ctx)); // the next effect tries again
-    }
-    return load;
+    return loadOnce(this.loads, ctx, async () => {
+      const base = `${(import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/'}clouds-warps/CloudsWarps`;
+      const [wasm, js] = await Promise.all([fetchFile(`${base}.wasm`), fetchFile(`${base}.js`)]);
+      this.wasmBinary = await wasm.arrayBuffer();
+      this.jsCode = (await js.text()).replace(/if\s*\(typeof exports\s*===\s*"object".*$/s, '');
+      await addWorkletModule(ctx, `${base}.worklet.js`);
+    });
   }
 
   dispose(): this {

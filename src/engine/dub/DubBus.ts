@@ -161,6 +161,7 @@ import { lowBandGainsFor, LOW_SAT_KNEE } from '@/lib/dub/lowBandCrossover';
 import { rideTrim, spendRide, bufferPeak } from '@/lib/dub/trimRide';
 import { RIDER_REST, type RiderState } from '@/lib/dub/gainRider';
 import { tapWhileSounding, isSounding, subscribeSounding } from '@/engine/audio/signalPresence';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 /**
  * Loudest sample in a captured ring, so a capture can tell whether it caught
@@ -744,15 +745,7 @@ export class DubBus {
     if (this._feedbackScrubberIsWorklet) return;
     try {
       const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
-      if (!DubBus._scrubberModuleLoaded.has(this.context)) {
-        let p = DubBus._scrubberModulePromises.get(this.context);
-        if (!p) {
-          p = this.context.audioWorklet.addModule(`${base}worklets/nan-scrubber.worklet.js`);
-          DubBus._scrubberModulePromises.set(this.context, p);
-        }
-        await p;
-        DubBus._scrubberModuleLoaded.add(this.context);
-      }
+      await addWorkletModuleOnce(this.context, `${base}worklets/nan-scrubber.worklet.js`);
       const worklet = new AudioWorkletNode(this.context, 'nan-scrubber', {
         numberOfInputs: 1,
         numberOfOutputs: 1,
@@ -772,8 +765,6 @@ export class DubBus {
       console.warn('[DubBus] NaN-scrubber worklet load failed — using passthrough:', err);
     }
   }
-  private static _scrubberModuleLoaded = new WeakSet<AudioContext>();
-  private static _scrubberModulePromises = new WeakMap<AudioContext, Promise<void>>();
 
   /** Async splice path for the FORWARD scrubber. Chain-order-aware:
    *  - echoSpring: spring.output → SCRUBBER → sidechain
@@ -784,15 +775,7 @@ export class DubBus {
     const versionBefore = this._routingVersion;
     try {
       const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
-      if (!DubBus._scrubberModuleLoaded.has(this.context)) {
-        let p = DubBus._scrubberModulePromises.get(this.context);
-        if (!p) {
-          p = this.context.audioWorklet.addModule(`${base}worklets/nan-scrubber.worklet.js`);
-          DubBus._scrubberModulePromises.set(this.context, p);
-        }
-        await p;
-        DubBus._scrubberModuleLoaded.add(this.context);
-      }
+      await addWorkletModuleOnce(this.context, `${base}worklets/nan-scrubber.worklet.js`);
       if (this._routingVersion !== versionBefore) return;
 
       const worklet = new AudioWorkletNode(this.context, 'nan-scrubber', {
@@ -1008,15 +991,7 @@ export class DubBus {
     const versionBefore = this._routingVersion;
     try {
       const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
-      if (!DubBus._scrubberModuleLoaded.has(this.context)) {
-        let p = DubBus._scrubberModulePromises.get(this.context);
-        if (!p) {
-          p = this.context.audioWorklet.addModule(`${base}worklets/nan-scrubber.worklet.js`);
-          DubBus._scrubberModulePromises.set(this.context, p);
-        }
-        await p;
-        DubBus._scrubberModuleLoaded.add(this.context);
-      }
+      await addWorkletModuleOnce(this.context, `${base}worklets/nan-scrubber.worklet.js`);
       // If routing changed during the async load, abandon — a rebuild already happened
       if (this._routingVersion !== versionBefore) return;
 

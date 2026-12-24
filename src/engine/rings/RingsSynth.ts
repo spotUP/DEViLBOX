@@ -13,6 +13,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 /** Parameter indices, matching P_* in rings_synth.cc */
 export const RingsParam = {
@@ -154,8 +155,6 @@ export class RingsSynth implements DevilboxSynth {
   private isInitialized = false;
   private pendingNotes: Array<{ note: number; velocity: number }> = [];
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
 
   private _initPromise: Promise<void>;
 
@@ -174,13 +173,7 @@ export class RingsSynth implements DevilboxSynth {
       const rawContext = getDevilboxAudioContext();
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      if (!RingsSynth.isWorkletLoaded) {
-        if (!RingsSynth.workletLoadPromise) {
-          RingsSynth.workletLoadPromise = rawContext.audioWorklet.addModule(`${baseUrl}rings/Rings.worklet.js`);
-        }
-        await RingsSynth.workletLoadPromise;
-        RingsSynth.isWorkletLoaded = true;
-      }
+      await addWorkletModuleOnce(rawContext, `${baseUrl}rings/Rings.worklet.js`);
 
       const [wasmResponse, jsResponse] = await Promise.all([
         fetch(`${baseUrl}rings/Rings.wasm`),

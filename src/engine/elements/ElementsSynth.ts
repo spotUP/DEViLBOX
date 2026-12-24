@@ -11,6 +11,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 /** Parameter indices, matching P_* in elements_synth.cc */
 export const ElementsParam = {
@@ -190,8 +191,6 @@ export class ElementsSynth implements DevilboxSynth {
   /** Set by the faceplate to light its LEDs; the worklet reports changes about 20 times a second. */
   onLeds: ((leds: ElementsLeds) => void) | null = null;
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
 
   private _initPromise: Promise<void>;
 
@@ -210,13 +209,7 @@ export class ElementsSynth implements DevilboxSynth {
       const rawContext = getDevilboxAudioContext();
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      if (!ElementsSynth.isWorkletLoaded) {
-        if (!ElementsSynth.workletLoadPromise) {
-          ElementsSynth.workletLoadPromise = rawContext.audioWorklet.addModule(`${baseUrl}elements/Elements.worklet.js`);
-        }
-        await ElementsSynth.workletLoadPromise;
-        ElementsSynth.isWorkletLoaded = true;
-      }
+      await addWorkletModuleOnce(rawContext, `${baseUrl}elements/Elements.worklet.js`);
 
       const [wasmResponse, jsResponse] = await Promise.all([
         fetch(`${baseUrl}elements/Elements.wasm`),

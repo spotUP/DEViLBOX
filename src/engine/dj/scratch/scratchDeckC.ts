@@ -9,6 +9,7 @@
  */
 import { butter, normFc, lp, resamplePoly } from './refDsp';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 import { DEMO_RATE, type DemoFx } from './scratchRender';
 
 /** The bus sample a context time falls on (trunc, as the demo's int()). A time a float error below a sample
@@ -93,8 +94,6 @@ export interface DeckCBus {
   dispose(): void;
 }
 
-const loaded = new WeakMap<BaseAudioContext, Promise<void>>();
-
 /**
  * A Deck C bus on `ctx` into `destination`. `follow`: the live level (X6) - 0.60 x the RMS of what arrives on
  * the bus's input (decks A + B, `beat`) over the layer's - instead of the fixed `level` (the null test).
@@ -102,13 +101,8 @@ const loaded = new WeakMap<BaseAudioContext, Promise<void>>();
 export async function createDeckCBus(ctx: BaseAudioContext, destination: AudioNode, opts: { chain?: DeckCChainName; tap?: number; level?: number; planned?: boolean; follow?: boolean; beat?: AudioNode | null } = {}): Promise<DeckCBus> {
   const name = opts.chain ?? 'threeDeck';
   const chain: DeckCChain = name === 'overlay' ? DECK_C_CHAINS.threeDeck : DECK_C_CHAINS[name];
-  let p = loaded.get(ctx);
-  if (!p) {
-    const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
-    p = ctx.audioWorklet.addModule(`${base}worklets/scratch-deck-c.worklet.js`);
-    loaded.set(ctx, p);
-  }
-  await p;
+  const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+  await addWorkletModuleOnce(ctx, `${base}worklets/scratch-deck-c.worklet.js`);
   const node = new AudioWorkletNode(ctx, 'scratch-deck-c', {
     numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
     processorOptions: {

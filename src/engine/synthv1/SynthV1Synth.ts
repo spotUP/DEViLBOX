@@ -12,6 +12,7 @@ import { WasmVoiceHub, registerVoiceHub } from '@/engine/voiceStatus/wasmVoiceSt
 import { loadNativePatch, captureNativeState, type NativePatch } from '@/engine/common/NativePatchLoader';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 // Parameter index map — per-page offsets (add page*40 for page 2)
 export const SV1 = {
@@ -510,8 +511,6 @@ export class SynthV1Engine implements DevilboxSynth {
   private pendingNotes: Array<{ note: number; velocity: number }> = [];
   private pendingPatch: number[] | null = null;
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
   private _initPromise: Promise<void> | null = null;
 
   constructor(config: Partial<SynthV1Config> = {}) {
@@ -537,15 +536,7 @@ export class SynthV1Engine implements DevilboxSynth {
       const rawContext = getDevilboxAudioContext();
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      if (!SynthV1Engine.isWorkletLoaded) {
-        if (!SynthV1Engine.workletLoadPromise) {
-          SynthV1Engine.workletLoadPromise = rawContext.audioWorklet.addModule(
-            `${baseUrl}synthv1/SynthV1.worklet.js`
-          );
-        }
-        await SynthV1Engine.workletLoadPromise;
-        SynthV1Engine.isWorkletLoaded = true;
-      }
+      await addWorkletModuleOnce(rawContext, `${baseUrl}synthv1/SynthV1.worklet.js`);
 
       const [wasmResponse, jsResponse] = await Promise.all([
         fetch(`${baseUrl}synthv1/SynthV1.wasm`),

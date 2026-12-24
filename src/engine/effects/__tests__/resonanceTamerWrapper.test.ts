@@ -47,6 +47,7 @@ vi.mock('@utils/audio-context', () => ({
 // the network. Tests don't need an actual WASM load.
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+    ok: true,
     arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)),
     text: () => Promise.resolve(''),
   }));

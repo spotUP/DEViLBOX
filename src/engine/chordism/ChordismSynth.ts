@@ -10,6 +10,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { CHORDISM_PARAMS, DEFAULT_CHORDISM, clampChordismParam, type ChordismConfig } from './chordismParams';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 const toMidi = (frequency: number | string): number =>
   typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
@@ -27,8 +28,6 @@ export class ChordismSynth implements DevilboxSynth {
   private isInitialized = false;
   private pendingNotes: Array<{ note: number; velocity: number }> = [];
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
 
   private _initPromise: Promise<void>;
 
@@ -46,13 +45,7 @@ export class ChordismSynth implements DevilboxSynth {
     const rawContext = getDevilboxAudioContext();
     const baseUrl = import.meta.env.BASE_URL || '/';
 
-    if (!ChordismSynth.isWorkletLoaded) {
-      if (!ChordismSynth.workletLoadPromise) {
-        ChordismSynth.workletLoadPromise = rawContext.audioWorklet.addModule(`${baseUrl}chordism/Chordism.worklet.js`);
-      }
-      await ChordismSynth.workletLoadPromise;
-      ChordismSynth.isWorkletLoaded = true;
-    }
+    await addWorkletModuleOnce(rawContext, `${baseUrl}chordism/Chordism.worklet.js`);
 
     const [wasmResponse, jsResponse] = await Promise.all([
       fetch(`${baseUrl}chordism/Chordism.wasm`),

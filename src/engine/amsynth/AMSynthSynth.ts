@@ -17,6 +17,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { WasmVoiceHub, registerVoiceHub } from '@/engine/voiceStatus/wasmVoiceStatus';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 /** Parameter indices matching AMSynth's controls.h kAmsynthParameter enum */
 export const AMSynthParam = {
@@ -346,8 +347,6 @@ export class AMSynthSynth implements DevilboxSynth {
   private pendingNotes: Array<{ note: number; velocity: number }> = [];
   private _currentNote = -1;
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
 
   private _initPromise: Promise<void>;
 
@@ -367,15 +366,7 @@ export class AMSynthSynth implements DevilboxSynth {
       const rawContext = getDevilboxAudioContext();
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      if (!AMSynthSynth.isWorkletLoaded) {
-        if (!AMSynthSynth.workletLoadPromise) {
-          AMSynthSynth.workletLoadPromise = rawContext.audioWorklet.addModule(
-            `${baseUrl}amsynth/AMSynth.worklet.js`
-          );
-        }
-        await AMSynthSynth.workletLoadPromise;
-        AMSynthSynth.isWorkletLoaded = true;
-      }
+      await addWorkletModuleOnce(rawContext, `${baseUrl}amsynth/AMSynth.worklet.js`);
 
       // Lower-case s, as the files are stored in git: the server tells the two spellings apart.
       const [wasmResponse, jsResponse] = await Promise.all([

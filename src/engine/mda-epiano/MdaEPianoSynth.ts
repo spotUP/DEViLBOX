@@ -13,6 +13,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 /** Parameter indices matching the C++ mdaEPiano NPARAMS=12 */
 export const EPianoParam = {
@@ -190,8 +191,6 @@ export class MdaEPianoSynth implements DevilboxSynth {
   private isInitialized = false;
   private pendingNotes: Array<{ note: number; velocity: number }> = [];
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
 
   private _initPromise: Promise<void>;
 
@@ -211,15 +210,7 @@ export class MdaEPianoSynth implements DevilboxSynth {
       const baseUrl = import.meta.env.BASE_URL || '/';
 
       // Load worklet module (once per session)
-      if (!MdaEPianoSynth.isWorkletLoaded) {
-        if (!MdaEPianoSynth.workletLoadPromise) {
-          MdaEPianoSynth.workletLoadPromise = rawContext.audioWorklet.addModule(
-            `${baseUrl}mda-epiano/MdaEPiano.worklet.js`
-          );
-        }
-        await MdaEPianoSynth.workletLoadPromise;
-        MdaEPianoSynth.isWorkletLoaded = true;
-      }
+      await addWorkletModuleOnce(rawContext, `${baseUrl}mda-epiano/MdaEPiano.worklet.js`);
 
       // Fetch WASM binary and JS glue in parallel
       const [wasmResponse, jsResponse] = await Promise.all([

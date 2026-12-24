@@ -12,6 +12,7 @@ import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { DEFAULT_DFD_ACID, DFD_ACID_LIVE_PARAMS, dfdAcidParamIndex, type DfdAcidConfig } from './dfdAcidParams';
 import { td3Articulation, Td3Articulation, td3Velocity } from '@engine/td3Step';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 /** Engine::liveNote accents from this MIDI velocity up (dfd_acid.h) */
 export const DFD_ACID_ACCENT_VELOCITY = 112;
@@ -34,8 +35,6 @@ export class DfdAcidSynth implements DevilboxSynth {
   private _note = 60;
   private pendingNotes: Array<{ note: number; velocity: number }> = [];
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
 
   private _initPromise: Promise<void>;
 
@@ -54,13 +53,7 @@ export class DfdAcidSynth implements DevilboxSynth {
       const rawContext = getDevilboxAudioContext();
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      if (!DfdAcidSynth.isWorkletLoaded) {
-        if (!DfdAcidSynth.workletLoadPromise) {
-          DfdAcidSynth.workletLoadPromise = rawContext.audioWorklet.addModule(`${baseUrl}dfd-acid/DfdAcid.worklet.js`);
-        }
-        await DfdAcidSynth.workletLoadPromise;
-        DfdAcidSynth.isWorkletLoaded = true;
-      }
+      await addWorkletModuleOnce(rawContext, `${baseUrl}dfd-acid/DfdAcid.worklet.js`);
 
       const [wasmResponse, jsResponse] = await Promise.all([
         fetch(`${baseUrl}dfd-acid/DfdAcid.wasm`),

@@ -2,6 +2,7 @@ import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModule, fetchFile, loadOnce } from '@engine/audio/loadOnce';
 
 // WASM parameter IDs (must match GranularFreezeEffect.cpp)
 const PARAM_FREEZE       = 0;
@@ -64,7 +65,6 @@ export class GranularFreezeEffect extends Tone.ToneAudioNode {
 
   private static wasmBinary: ArrayBuffer | null = null;
   private static jsCode: string | null = null;
-  private static loadedContexts = new Set<BaseAudioContext>();
   private static initPromises = new Map<BaseAudioContext, Promise<void>>();
 
   constructor(options: Partial<GranularFreezeOptions> = {}) {
@@ -176,62 +176,39 @@ export class GranularFreezeEffect extends Tone.ToneAudioNode {
     }
   }
 
-  private static async ensureInitialized(context: AudioContext): Promise<void> {
-    if (this.loadedContexts.has(context)) return;
-
-    const existingPromise = this.initPromises.get(context);
-    if (existingPromise) return existingPromise;
-
-    const initPromise = (async () => {
+  private static ensureInitialized(context: AudioContext): Promise<void> {
+    return loadOnce(this.initPromises, context, async () => {
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      try {
-        await context.audioWorklet.addModule(`${baseUrl}granular-freeze/GranularFreeze.worklet.js`);
-      } catch {
-        // May already be registered
-      }
+      await addWorkletModule(context, `${baseUrl}granular-freeze/GranularFreeze.worklet.js`);
 
       if (!this.wasmBinary || !this.jsCode) {
-        try {
-          const [wasmResponse, jsResponse] = await Promise.all([
-            fetch(`${baseUrl}granular-freeze/GranularFreeze.wasm`),
-            fetch(`${baseUrl}granular-freeze/GranularFreeze.js`),
-          ]);
-
-          if (wasmResponse.ok) {
-            this.wasmBinary = await wasmResponse.arrayBuffer();
-          }
-          if (jsResponse.ok) {
-            let code = await jsResponse.text();
-            code = code
-              .replace(/import\.meta\.url/g, "'.'")
-              .replace(/export\s+default\s+\w+;?\s*$/m, '')
-              .replace(
-                /if\s*\(ENVIRONMENT_IS_NODE\)\s*\{[^}]*await\s+import\([^)]*\)[^}]*\}/g,
-                ''
-              )
-              .replace(
-                /var\s+wasmBinary;/,
-                'var wasmBinary = Module["wasmBinary"];'
-              )
-              .replace(
-                /(wasmMemory=wasmExports\["\w+"\])/,
-                '$1;Module["wasmMemory"]=wasmMemory'
-              );
-            // Inject shim for AudioWorklet scope (has globalThis but no `self`)
-            code = 'var self = globalThis;\n' + code;
-            this.jsCode = code;
-          }
-        } catch (fetchErr) {
-          console.warn('[GranularFreeze] Failed to fetch WASM files:', fetchErr);
-        }
+        const [wasmResponse, jsResponse] = await Promise.all([
+          fetchFile(`${baseUrl}granular-freeze/GranularFreeze.wasm`),
+          fetchFile(`${baseUrl}granular-freeze/GranularFreeze.js`),
+        ]);
+        this.wasmBinary = await wasmResponse.arrayBuffer();
+        let code = await jsResponse.text();
+        code = code
+          .replace(/import\.meta\.url/g, "'.'")
+          .replace(/export\s+default\s+\w+;?\s*$/m, '')
+          .replace(
+            /if\s*\(ENVIRONMENT_IS_NODE\)\s*\{[^}]*await\s+import\([^)]*\)[^}]*\}/g,
+            ''
+          )
+          .replace(
+            /var\s+wasmBinary;/,
+            'var wasmBinary = Module["wasmBinary"];'
+          )
+          .replace(
+            /(wasmMemory=wasmExports\["\w+"\])/,
+            '$1;Module["wasmMemory"]=wasmMemory'
+          );
+        // Inject shim for AudioWorklet scope (has globalThis but no `self`)
+        code = 'var self = globalThis;\n' + code;
+        this.jsCode = code;
       }
-
-      this.loadedContexts.add(context);
-    })();
-
-    this.initPromises.set(context, initPromise);
-    return initPromise;
+    });
   }
 
   private initFallback() {

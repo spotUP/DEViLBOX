@@ -25,6 +25,7 @@ import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModule, fetchFile, loadOnce } from '@engine/audio/loadOnce';
 
 export interface SpaceyDelayerOptions {
   firstTap?: number;    // ms (10-2000)
@@ -38,8 +39,7 @@ export interface SpaceyDelayerOptions {
 // Static caches shared across instances
 let wasmBinary: ArrayBuffer | null = null;
 let jsCode: string | null = null;
-let moduleLoaded = false;
-let moduleLoadPromise: Promise<void> | null = null;
+const moduleLoads = new WeakMap<BaseAudioContext, Promise<void>>();
 
 export class SpaceyDelayerEffect extends Tone.ToneAudioNode {
   readonly name = 'SpaceyDelayer';
@@ -217,32 +217,17 @@ export class SpaceyDelayerEffect extends Tone.ToneAudioNode {
     }
   }
 
-  private static async ensureModuleLoaded(context: AudioContext): Promise<void> {
-    if (moduleLoaded) return;
-    if (moduleLoadPromise) return moduleLoadPromise;
-
-    moduleLoadPromise = (async () => {
+  private static ensureModuleLoaded(context: AudioContext): Promise<void> {
+    return loadOnce(moduleLoads, context, async () => {
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      try {
-        await context.audioWorklet.addModule(`${baseUrl}spacey-delayer/SpaceyDelayer.worklet.js`);
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        if (!msg.includes('already') && !msg.includes('duplicate')) {
-          throw new Error(`Failed to load SpaceyDelayer worklet: ${msg}`);
-        }
-      }
+      await addWorkletModule(context, `${baseUrl}spacey-delayer/SpaceyDelayer.worklet.js`);
 
       if (!wasmBinary || !jsCode) {
         const [wasmResponse, jsResponse] = await Promise.all([
-          fetch(`${baseUrl}spacey-delayer/SpaceyDelayer.wasm`),
-          fetch(`${baseUrl}spacey-delayer/SpaceyDelayer.js`),
+          fetchFile(`${baseUrl}spacey-delayer/SpaceyDelayer.wasm`),
+          fetchFile(`${baseUrl}spacey-delayer/SpaceyDelayer.js`),
         ]);
-
-        if (!wasmResponse.ok || !jsResponse.ok) {
-          moduleLoadPromise = null;
-          throw new Error(`Failed to fetch SpaceyDelayer WASM/JS: wasm=${wasmResponse.status} js=${jsResponse.status}`);
-        }
 
         wasmBinary = await wasmResponse.arrayBuffer();
         let code = await jsResponse.text();
@@ -252,17 +237,7 @@ export class SpaceyDelayerEffect extends Tone.ToneAudioNode {
         code += '\nvar createSpaceyDelayer = createSpaceyDelayer || Module;';
         jsCode = code;
       }
-
-      moduleLoaded = true;
-    })();
-
-    try {
-      await moduleLoadPromise;
-    } catch (err) {
-      moduleLoadPromise = null;
-      moduleLoaded = false;
-      throw err;
-    }
+    });
   }
 
   private sendParam(param: string, value: number): void {

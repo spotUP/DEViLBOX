@@ -12,6 +12,7 @@ import { getDevilboxAudioContext, noteToFrequency, noteToMidi } from '@/utils/au
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { td3Articulation, td3Velocity } from '@engine/td3Step';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 export const BASS303_WAVE_NAMES = ['Saw', 'Square'] as const;
 export const BASS303_DRIVE_TYPE_NAMES = ['Off', 'Soft', 'RAT'] as const;
@@ -65,8 +66,6 @@ export class Bass303Synth implements DevilboxSynth {
   readonly td3StepCommands = true as const;
   private pendingNotes: Array<{ note: number; velocity: number; mode: number }> = [];
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
 
   private _initPromise: Promise<void>;
 
@@ -85,13 +84,7 @@ export class Bass303Synth implements DevilboxSynth {
       const rawContext = getDevilboxAudioContext();
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      if (!Bass303Synth.isWorkletLoaded) {
-        if (!Bass303Synth.workletLoadPromise) {
-          Bass303Synth.workletLoadPromise = rawContext.audioWorklet.addModule(`${baseUrl}bass303/Bass303.worklet.js`);
-        }
-        await Bass303Synth.workletLoadPromise;
-        Bass303Synth.isWorkletLoaded = true;
-      }
+      await addWorkletModuleOnce(rawContext, `${baseUrl}bass303/Bass303.worklet.js`);
 
       const [wasmResponse, jsResponse] = await Promise.all([
         fetch(`${baseUrl}bass303/Bass303.wasm`),

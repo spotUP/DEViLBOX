@@ -15,6 +15,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 export interface MoniqueConfig {
   // Master (0-4)
@@ -595,8 +596,6 @@ export class MoniqueSynthEngine implements DevilboxSynth {
   private pendingNotes: Array<{ note: number; velocity: number }> = [];
   private _currentNote = -1;
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
   private _initPromise: Promise<void>;
 
   constructor(config: Partial<MoniqueConfig> = {}) {
@@ -617,15 +616,7 @@ export class MoniqueSynthEngine implements DevilboxSynth {
       const rawContext = getDevilboxAudioContext();
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      if (!MoniqueSynthEngine.isWorkletLoaded) {
-        if (!MoniqueSynthEngine.workletLoadPromise) {
-          MoniqueSynthEngine.workletLoadPromise = rawContext.audioWorklet.addModule(
-            `${baseUrl}monique/Monique.worklet.js`
-          );
-        }
-        await MoniqueSynthEngine.workletLoadPromise;
-        MoniqueSynthEngine.isWorkletLoaded = true;
-      }
+      await addWorkletModuleOnce(rawContext, `${baseUrl}monique/Monique.worklet.js`);
 
       const [wasmResponse, jsResponse] = await Promise.all([
         fetch(`${baseUrl}monique/Monique.wasm`),

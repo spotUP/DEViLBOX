@@ -11,6 +11,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 /** Material order = lace.h LC_LRATIO rows. Saved songs store the index. */
 export const LACE_MATERIAL_NAMES = [
@@ -196,8 +197,6 @@ export class LaceSynth implements DevilboxSynth {
   private isInitialized = false;
   private pendingNotes: Array<{ note: number; velocity: number }> = [];
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
 
   private _initPromise: Promise<void>;
 
@@ -216,13 +215,7 @@ export class LaceSynth implements DevilboxSynth {
       const rawContext = getDevilboxAudioContext();
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      if (!LaceSynth.isWorkletLoaded) {
-        if (!LaceSynth.workletLoadPromise) {
-          LaceSynth.workletLoadPromise = rawContext.audioWorklet.addModule(`${baseUrl}lace/Lace.worklet.js`);
-        }
-        await LaceSynth.workletLoadPromise;
-        LaceSynth.isWorkletLoaded = true;
-      }
+      await addWorkletModuleOnce(rawContext, `${baseUrl}lace/Lace.worklet.js`);
 
       const [wasmResponse, jsResponse] = await Promise.all([
         fetch(`${baseUrl}lace/Lace.wasm`),

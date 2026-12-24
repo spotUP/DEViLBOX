@@ -14,6 +14,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 export const AeolusParam = {
   GREAT_STOP_0: 0, GREAT_STOP_1: 1, GREAT_STOP_2: 2, GREAT_STOP_3: 3,
@@ -250,8 +251,6 @@ export class AeolusSynthEngine implements DevilboxSynth {
   private isInitialized = false;
   private pendingNotes: Array<{ note: number; velocity: number }> = [];
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
   private _initPromise: Promise<void>;
 
   constructor(config: Partial<AeolusConfig> = {}) {
@@ -269,15 +268,7 @@ export class AeolusSynthEngine implements DevilboxSynth {
       const rawContext = getDevilboxAudioContext();
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      if (!AeolusSynthEngine.isWorkletLoaded) {
-        if (!AeolusSynthEngine.workletLoadPromise) {
-          AeolusSynthEngine.workletLoadPromise = rawContext.audioWorklet.addModule(
-            `${baseUrl}aeolus/Aeolus.worklet.js`
-          );
-        }
-        await AeolusSynthEngine.workletLoadPromise;
-        AeolusSynthEngine.isWorkletLoaded = true;
-      }
+      await addWorkletModuleOnce(rawContext, `${baseUrl}aeolus/Aeolus.worklet.js`);
 
       const [wasmResponse, jsResponse] = await Promise.all([
         fetch(`${baseUrl}aeolus/Aeolus.wasm`),

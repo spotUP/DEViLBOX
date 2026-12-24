@@ -12,6 +12,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { DEFAULT_FM1DUB, type Fm1DubConfig } from './fm1dubParams';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 const toMidi = (frequency: number | string): number =>
   typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
@@ -26,8 +27,6 @@ export class Fm1DubSynth implements DevilboxSynth {
   private disposed = false;
   private pendingNotes: Array<{ note: number; velocity: number }> = [];
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
 
   private _initPromise: Promise<void>;
 
@@ -45,13 +44,7 @@ export class Fm1DubSynth implements DevilboxSynth {
     const rawContext = getDevilboxAudioContext();
     const baseUrl = import.meta.env.BASE_URL || '/';
 
-    if (!Fm1DubSynth.isWorkletLoaded) {
-      if (!Fm1DubSynth.workletLoadPromise) {
-        Fm1DubSynth.workletLoadPromise = rawContext.audioWorklet.addModule(`${baseUrl}fm1dub/Fm1Dub.worklet.js`);
-      }
-      await Fm1DubSynth.workletLoadPromise;
-      Fm1DubSynth.isWorkletLoaded = true;
-    }
+    await addWorkletModuleOnce(rawContext, `${baseUrl}fm1dub/Fm1Dub.worklet.js`);
 
     const [wasmResponse, jsResponse] = await Promise.all([
       fetch(`${baseUrl}fm1dub/Fm1Dub.wasm`),

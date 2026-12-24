@@ -3,6 +3,7 @@ import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModule, fetchFile, loadOnce } from '@engine/audio/loadOnce';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -40,7 +41,6 @@ export class ExpanderEffect extends Tone.ToneAudioNode {
 
   private static wasmBinary: ArrayBuffer | null = null;
   private static jsCode: string | null = null;
-  private static loadedContexts = new Set<BaseAudioContext>();
   private static initPromises = new Map<BaseAudioContext, Promise<void>>();
 
   constructor(options: ExpanderOptions = {}) {
@@ -122,27 +122,19 @@ export class ExpanderEffect extends Tone.ToneAudioNode {
     }
   }
 
-  private static async ensureInitialized(ctx: AudioContext): Promise<void> {
-    if (this.loadedContexts.has(ctx)) return;
-    const existing = this.initPromises.get(ctx);
-    if (existing) return existing;
-
-    const p = (async () => {
+  private static ensureInitialized(ctx: AudioContext): Promise<void> {
+    return loadOnce(this.initPromises, ctx, async () => {
       const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
       const [wasmResp, jsResp] = await Promise.all([
-        fetch(`${base}expander/Expander.wasm`),
-        fetch(`${base}expander/Expander.js`),
+        fetchFile(`${base}expander/Expander.wasm`),
+        fetchFile(`${base}expander/Expander.js`),
       ]);
       this.wasmBinary = await wasmResp.arrayBuffer();
       let js = await jsResp.text();
       js = js.replace(/if\s*\(typeof exports\s*===\s*"object".*$/s, '');
       this.jsCode = js;
-      await ctx.audioWorklet.addModule(`${base}expander/Expander.worklet.js`);
-      this.loadedContexts.add(ctx);
-    })();
-
-    this.initPromises.set(ctx, p);
-    return p;
+      await addWorkletModule(ctx, `${base}expander/Expander.worklet.js`);
+    });
   }
 
   private sendParam(param: string, value: number): void {

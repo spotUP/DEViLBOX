@@ -22,6 +22,7 @@ import { getNativeAudioNode } from '@utils/audio-context';
 import { rampDryWet } from './rampParam';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModule, fetchFile, loadOnce } from '@engine/audio/loadOnce';
 
 export interface RE201Options {
   bass?: number;          // 0-1
@@ -37,8 +38,7 @@ export interface RE201Options {
 
 let wasmBinary: ArrayBuffer | null = null;
 let jsCode: string | null = null;
-let moduleLoaded = false;
-let moduleLoadPromise: Promise<void> | null = null;
+const moduleLoads = new WeakMap<BaseAudioContext, Promise<void>>();
 
 export class RE201Effect extends Tone.ToneAudioNode {
   readonly name = 'RE201';
@@ -230,32 +230,17 @@ export class RE201Effect extends Tone.ToneAudioNode {
     }
   }
 
-  static async ensureModuleLoaded(context: AudioContext): Promise<void> {
-    if (moduleLoaded) return;
-    if (moduleLoadPromise) return moduleLoadPromise;
-
-    moduleLoadPromise = (async () => {
+  static ensureModuleLoaded(context: AudioContext): Promise<void> {
+    return loadOnce(moduleLoads, context, async () => {
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      try {
-        await context.audioWorklet.addModule(`${baseUrl}re201/RE201.worklet.js`);
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        if (!msg.includes('already') && !msg.includes('duplicate')) {
-          throw new Error(`Failed to load RE201 worklet: ${msg}`);
-        }
-      }
+      await addWorkletModule(context, `${baseUrl}re201/RE201.worklet.js`);
 
       if (!wasmBinary || !jsCode) {
         const [wasmResponse, jsResponse] = await Promise.all([
-          fetch(`${baseUrl}re201/RE201.wasm`),
-          fetch(`${baseUrl}re201/RE201.js`),
+          fetchFile(`${baseUrl}re201/RE201.wasm`),
+          fetchFile(`${baseUrl}re201/RE201.js`),
         ]);
-
-        if (!wasmResponse.ok || !jsResponse.ok) {
-          moduleLoadPromise = null;
-          throw new Error(`Failed to fetch RE201 WASM/JS: wasm=${wasmResponse.status} js=${jsResponse.status}`);
-        }
 
         wasmBinary = await wasmResponse.arrayBuffer();
         let code = await jsResponse.text();
@@ -265,17 +250,7 @@ export class RE201Effect extends Tone.ToneAudioNode {
         code += '\nvar createRE201 = createRE201 || Module;';
         jsCode = code;
       }
-
-      moduleLoaded = true;
-    })();
-
-    try {
-      await moduleLoadPromise;
-    } catch (err) {
-      moduleLoadPromise = null;
-      moduleLoaded = false;
-      throw err;
-    }
+    });
   }
 
   private sendParam(param: string, value: number): void {

@@ -222,7 +222,7 @@ describe('DubBus — NaN-scrubber contract on feedback tap', () => {
 
   it('loads the scrubber worklet module at construction', () => {
     expect(src).toMatch(/_loadFeedbackScrubberWorklet/);
-    expect(src).toMatch(/addModule\(.*worklets\/nan-scrubber\.worklet\.js/);
+    expect(src).toMatch(/addWorkletModuleOnce\(.*worklets\/nan-scrubber\.worklet\.js/);
   });
 
   it('scrubber worklet replaces NaN/Inf with 0', () => {

@@ -11,6 +11,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { MONK_PARAMS, DEFAULT_MONK, clampMonkParam, type MonkConfig } from './monkParams';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 const toMidi = (frequency: number | string): number =>
   typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
@@ -28,8 +29,6 @@ export class MonkSynth implements DevilboxSynth {
   private isInitialized = false;
   private pendingNotes: Array<{ note: number; velocity: number }> = [];
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
 
   private _initPromise: Promise<void>;
 
@@ -47,13 +46,7 @@ export class MonkSynth implements DevilboxSynth {
     const rawContext = getDevilboxAudioContext();
     const baseUrl = import.meta.env.BASE_URL || '/';
 
-    if (!MonkSynth.isWorkletLoaded) {
-      if (!MonkSynth.workletLoadPromise) {
-        MonkSynth.workletLoadPromise = rawContext.audioWorklet.addModule(`${baseUrl}monk/Monk.worklet.js`);
-      }
-      await MonkSynth.workletLoadPromise;
-      MonkSynth.isWorkletLoaded = true;
-    }
+    await addWorkletModuleOnce(rawContext, `${baseUrl}monk/Monk.worklet.js`);
 
     const [wasmResponse, jsResponse] = await Promise.all([
       fetch(`${baseUrl}monk/Monk.wasm`),

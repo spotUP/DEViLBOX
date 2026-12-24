@@ -10,6 +10,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 /** Parameter indices, matching BP_* in braids_synth.c */
 export const BraidsParam = {
@@ -249,8 +250,6 @@ export class BraidsSynth implements DevilboxSynth {
   private isInitialized = false;
   private pendingNotes: Array<{ note: number; velocity: number }> = [];
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
 
   private _initPromise: Promise<void>;
 
@@ -269,13 +268,7 @@ export class BraidsSynth implements DevilboxSynth {
       const rawContext = getDevilboxAudioContext();
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      if (!BraidsSynth.isWorkletLoaded) {
-        if (!BraidsSynth.workletLoadPromise) {
-          BraidsSynth.workletLoadPromise = rawContext.audioWorklet.addModule(`${baseUrl}braids/Braids.worklet.js`);
-        }
-        await BraidsSynth.workletLoadPromise;
-        BraidsSynth.isWorkletLoaded = true;
-      }
+      await addWorkletModuleOnce(rawContext, `${baseUrl}braids/Braids.worklet.js`);
 
       const [wasmResponse, jsResponse] = await Promise.all([
         fetch(`${baseUrl}braids/Braids.wasm`),

@@ -2,6 +2,7 @@ import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModule, fetchFile, loadOnce } from '@engine/audio/loadOnce';
 
 function clamp01(v: number): number { return Math.max(0, Math.min(1, v)); }
 
@@ -48,7 +49,6 @@ export class SpringReverbEffect extends Tone.ToneAudioNode {
 
   private static wasmBinary: ArrayBuffer | null = null;
   private static jsCode: string | null = null;
-  private static loadedContexts = new Set<BaseAudioContext>();
   private static initPromises = new Map<BaseAudioContext, Promise<void>>();
 
   constructor(options: Partial<SpringReverbOptions> = {}) {
@@ -159,24 +159,18 @@ export class SpringReverbEffect extends Tone.ToneAudioNode {
     }
   }
 
-  private static async ensureInitialized(ctx: AudioContext): Promise<void> {
-    if (this.loadedContexts.has(ctx)) return;
-    const existing = this.initPromises.get(ctx);
-    if (existing) return existing;
-    const p = (async () => {
+  private static ensureInitialized(ctx: AudioContext): Promise<void> {
+    return loadOnce(this.initPromises, ctx, async () => {
       const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
       const [wasmResp, jsResp] = await Promise.all([
-        fetch(`${base}springreverb/SpringReverb.wasm`), fetch(`${base}springreverb/SpringReverb.js`),
+        fetchFile(`${base}springreverb/SpringReverb.wasm`), fetchFile(`${base}springreverb/SpringReverb.js`),
       ]);
       this.wasmBinary = await wasmResp.arrayBuffer();
       let js = await jsResp.text();
       js = js.replace(/if\s*\(typeof exports\s*===\s*"object".*$/s, '');
       this.jsCode = js;
-      await ctx.audioWorklet.addModule(`${base}springreverb/SpringReverb.worklet.js`);
-      this.loadedContexts.add(ctx);
-    })();
-    this.initPromises.set(ctx, p);
-    return p;
+      await addWorkletModule(ctx, `${base}springreverb/SpringReverb.worklet.js`);
+    });
   }
 
   private sendParam(paramId: number, value: number) {

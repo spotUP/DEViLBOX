@@ -13,6 +13,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { DEFAULT_ATEK303, ATEK303_PARAMS, atek303ParamIndex, type Atek303Config } from './atek303Params';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 export { DEFAULT_ATEK303, type Atek303Config };
 
@@ -33,8 +34,6 @@ export class Atek303Synth implements DevilboxSynth {
   private pendingNotes: Array<{ note: number; velocity: number; mode: Td3Articulation }> = [];
   readonly td3StepCommands = true as const;
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
 
   private _initPromise: Promise<void>;
 
@@ -53,13 +52,7 @@ export class Atek303Synth implements DevilboxSynth {
       const rawContext = getDevilboxAudioContext();
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      if (!Atek303Synth.isWorkletLoaded) {
-        if (!Atek303Synth.workletLoadPromise) {
-          Atek303Synth.workletLoadPromise = rawContext.audioWorklet.addModule(`${baseUrl}atek303/Atek303.worklet.js`);
-        }
-        await Atek303Synth.workletLoadPromise;
-        Atek303Synth.isWorkletLoaded = true;
-      }
+      await addWorkletModuleOnce(rawContext, `${baseUrl}atek303/Atek303.worklet.js`);
 
       const [wasmResponse, jsResponse] = await Promise.all([
         fetch(`${baseUrl}atek303/Atek303.wasm`),

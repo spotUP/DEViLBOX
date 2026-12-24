@@ -27,6 +27,7 @@ import { getNativeAudioNode } from '@utils/audio-context';
 import { rampDryWet } from './rampParam';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModule, fetchFile, loadOnce } from '@engine/audio/loadOnce';
 
 export interface AnotherDelayOptions {
   delayTime?: number;      // ms
@@ -47,8 +48,7 @@ export interface AnotherDelayOptions {
 
 let wasmBinary: ArrayBuffer | null = null;
 let jsCode: string | null = null;
-let moduleLoaded = false;
-let moduleLoadPromise: Promise<void> | null = null;
+const moduleLoads = new WeakMap<BaseAudioContext, Promise<void>>();
 
 export class AnotherDelayEffect extends Tone.ToneAudioNode {
   readonly name = 'AnotherDelay';
@@ -231,32 +231,17 @@ export class AnotherDelayEffect extends Tone.ToneAudioNode {
     }
   }
 
-  static async ensureModuleLoaded(context: AudioContext): Promise<void> {
-    if (moduleLoaded) return;
-    if (moduleLoadPromise) return moduleLoadPromise;
-
-    moduleLoadPromise = (async () => {
+  static ensureModuleLoaded(context: AudioContext): Promise<void> {
+    return loadOnce(moduleLoads, context, async () => {
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      try {
-        await context.audioWorklet.addModule(`${baseUrl}another-delay/AnotherDelay.worklet.js`);
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        if (!msg.includes('already') && !msg.includes('duplicate')) {
-          throw new Error(`Failed to load AnotherDelay worklet: ${msg}`);
-        }
-      }
+      await addWorkletModule(context, `${baseUrl}another-delay/AnotherDelay.worklet.js`);
 
       if (!wasmBinary || !jsCode) {
         const [wasmResponse, jsResponse] = await Promise.all([
-          fetch(`${baseUrl}another-delay/AnotherDelay.wasm`),
-          fetch(`${baseUrl}another-delay/AnotherDelay.js`),
+          fetchFile(`${baseUrl}another-delay/AnotherDelay.wasm`),
+          fetchFile(`${baseUrl}another-delay/AnotherDelay.js`),
         ]);
-
-        if (!wasmResponse.ok || !jsResponse.ok) {
-          moduleLoadPromise = null;
-          throw new Error(`Failed to fetch AnotherDelay WASM/JS: wasm=${wasmResponse.status} js=${jsResponse.status}`);
-        }
 
         wasmBinary = await wasmResponse.arrayBuffer();
         let code = await jsResponse.text();
@@ -266,17 +251,7 @@ export class AnotherDelayEffect extends Tone.ToneAudioNode {
         code += '\nvar createAnotherDelay = createAnotherDelay || Module;';
         jsCode = code;
       }
-
-      moduleLoaded = true;
-    })();
-
-    try {
-      await moduleLoadPromise;
-    } catch (err) {
-      moduleLoadPromise = null;
-      moduleLoaded = false;
-      throw err;
-    }
+    });
   }
 
   private sendParam(param: string, value: number): void {

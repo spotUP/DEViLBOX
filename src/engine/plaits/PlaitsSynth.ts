@@ -14,6 +14,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { plaitsSpeechRecords } from './plaitsSpeechText';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 /** Parameter indices, matching PP_* in plaits_synth.cc */
 export const PlaitsParam = {
@@ -209,8 +210,6 @@ export class PlaitsSynth implements DevilboxSynth {
   private isInitialized = false;
   private pendingNotes: Array<{ note: number; velocity: number }> = [];
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
 
   private _initPromise: Promise<void>;
 
@@ -229,13 +228,7 @@ export class PlaitsSynth implements DevilboxSynth {
       const rawContext = getDevilboxAudioContext();
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      if (!PlaitsSynth.isWorkletLoaded) {
-        if (!PlaitsSynth.workletLoadPromise) {
-          PlaitsSynth.workletLoadPromise = rawContext.audioWorklet.addModule(`${baseUrl}plaits/Plaits.worklet.js`);
-        }
-        await PlaitsSynth.workletLoadPromise;
-        PlaitsSynth.isWorkletLoaded = true;
-      }
+      await addWorkletModuleOnce(rawContext, `${baseUrl}plaits/Plaits.worklet.js`);
 
       const [wasmResponse, jsResponse] = await Promise.all([
         fetch(`${baseUrl}plaits/Plaits.wasm`),

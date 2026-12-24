@@ -16,6 +16,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { WasmVoiceHub, registerVoiceHub } from '@/engine/voiceStatus/wasmVoiceStatus';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 export const ZynAddSubFXParam = {
   // ADDsynth (0-19)
@@ -279,8 +280,6 @@ export class ZynAddSubFXSynthEngine implements DevilboxSynth {
   private isInitialized = false;
   private pendingNotes: Array<{ note: number; velocity: number }> = [];
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
   private _initPromise: Promise<void>;
 
   constructor(config: Partial<ZynAddSubFXConfig> = {}) {
@@ -299,15 +298,7 @@ export class ZynAddSubFXSynthEngine implements DevilboxSynth {
       const rawContext = getDevilboxAudioContext();
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      if (!ZynAddSubFXSynthEngine.isWorkletLoaded) {
-        if (!ZynAddSubFXSynthEngine.workletLoadPromise) {
-          ZynAddSubFXSynthEngine.workletLoadPromise = rawContext.audioWorklet.addModule(
-            `${baseUrl}zynaddsubfx/ZynAddSubFX.worklet.js`
-          );
-        }
-        await ZynAddSubFXSynthEngine.workletLoadPromise;
-        ZynAddSubFXSynthEngine.isWorkletLoaded = true;
-      }
+      await addWorkletModuleOnce(rawContext, `${baseUrl}zynaddsubfx/ZynAddSubFX.worklet.js`);
 
       const [wasmResponse, jsResponse] = await Promise.all([
         fetch(`${baseUrl}zynaddsubfx/ZynAddSubFX.wasm`),

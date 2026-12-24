@@ -30,6 +30,7 @@ import { getNativeAudioNode } from '@utils/audio-context';
 import { rampDryWet } from './rampParam';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModule, fetchFile, loadOnce } from '@engine/audio/loadOnce';
 
 export interface RETapeEchoOptions {
   mode?: number;           // 0-5
@@ -48,8 +49,7 @@ export interface RETapeEchoOptions {
 // Static caches shared across instances
 let wasmBinary: ArrayBuffer | null = null;
 let jsCode: string | null = null;
-let moduleLoaded = false;
-let moduleLoadPromise: Promise<void> | null = null;
+const moduleLoads = new WeakMap<BaseAudioContext, Promise<void>>();
 
 export class RETapeEchoEffect extends Tone.ToneAudioNode {
   readonly name = 'RETapeEcho';
@@ -252,32 +252,17 @@ export class RETapeEchoEffect extends Tone.ToneAudioNode {
     }
   }
 
-  static async ensureModuleLoaded(context: AudioContext): Promise<void> {
-    if (moduleLoaded) return;
-    if (moduleLoadPromise) return moduleLoadPromise;
-
-    moduleLoadPromise = (async () => {
+  static ensureModuleLoaded(context: AudioContext): Promise<void> {
+    return loadOnce(moduleLoads, context, async () => {
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      try {
-        await context.audioWorklet.addModule(`${baseUrl}re-tape-echo/RETapeEcho.worklet.js`);
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        if (!msg.includes('already') && !msg.includes('duplicate')) {
-          throw new Error(`Failed to load RETapeEcho worklet: ${msg}`);
-        }
-      }
+      await addWorkletModule(context, `${baseUrl}re-tape-echo/RETapeEcho.worklet.js`);
 
       if (!wasmBinary || !jsCode) {
         const [wasmResponse, jsResponse] = await Promise.all([
-          fetch(`${baseUrl}re-tape-echo/RETapeEcho.wasm`),
-          fetch(`${baseUrl}re-tape-echo/RETapeEcho.js`),
+          fetchFile(`${baseUrl}re-tape-echo/RETapeEcho.wasm`),
+          fetchFile(`${baseUrl}re-tape-echo/RETapeEcho.js`),
         ]);
-
-        if (!wasmResponse.ok || !jsResponse.ok) {
-          moduleLoadPromise = null;
-          throw new Error(`Failed to fetch RETapeEcho WASM/JS: wasm=${wasmResponse.status} js=${jsResponse.status}`);
-        }
 
         wasmBinary = await wasmResponse.arrayBuffer();
         let code = await jsResponse.text();
@@ -287,17 +272,7 @@ export class RETapeEchoEffect extends Tone.ToneAudioNode {
         code += '\nvar createRETapeEcho = createRETapeEcho || Module;';
         jsCode = code;
       }
-
-      moduleLoaded = true;
-    })();
-
-    try {
-      await moduleLoadPromise;
-    } catch (err) {
-      moduleLoadPromise = null;
-      moduleLoaded = false;
-      throw err;
-    }
+    });
   }
 
   private sendParam(param: string, value: number): void {

@@ -13,6 +13,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 /** Parameter indices matching the C++ mdaDX10 NPARAMS=16 */
 export const DX10Param = {
@@ -144,8 +145,6 @@ export class MdaDX10Synth implements DevilboxSynth {
   private isInitialized = false;
   private pendingNotes: Array<{ note: number; velocity: number }> = [];
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
 
   private _initPromise: Promise<void>;
 
@@ -164,15 +163,7 @@ export class MdaDX10Synth implements DevilboxSynth {
       const rawContext = getDevilboxAudioContext();
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      if (!MdaDX10Synth.isWorkletLoaded) {
-        if (!MdaDX10Synth.workletLoadPromise) {
-          MdaDX10Synth.workletLoadPromise = rawContext.audioWorklet.addModule(
-            `${baseUrl}mda-dx10/MdaDX10.worklet.js`
-          );
-        }
-        await MdaDX10Synth.workletLoadPromise;
-        MdaDX10Synth.isWorkletLoaded = true;
-      }
+      await addWorkletModuleOnce(rawContext, `${baseUrl}mda-dx10/MdaDX10.worklet.js`);
 
       const [wasmResponse, jsResponse] = await Promise.all([
         fetch(`${baseUrl}mda-dx10/MdaDX10.wasm`),

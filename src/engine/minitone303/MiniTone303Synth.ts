@@ -13,6 +13,7 @@ import { getDevilboxAudioContext, noteToFrequency, noteToMidi } from '@/utils/au
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { DEFAULT_MINITONE303, MINITONE303_PARAMS, miniTone303ParamIndex, type MiniTone303Config } from './miniTone303Params';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 export { DEFAULT_MINITONE303, type MiniTone303Config };
 
@@ -35,8 +36,6 @@ export class MiniTone303Synth implements DevilboxSynth {
   private pendingNotes: Array<{ note: number; velocity: number; mode: Td3Articulation }> = [];
   readonly td3StepCommands = true as const;
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
 
   private _initPromise: Promise<void>;
 
@@ -55,13 +54,7 @@ export class MiniTone303Synth implements DevilboxSynth {
       const rawContext = getDevilboxAudioContext();
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      if (!MiniTone303Synth.isWorkletLoaded) {
-        if (!MiniTone303Synth.workletLoadPromise) {
-          MiniTone303Synth.workletLoadPromise = rawContext.audioWorklet.addModule(`${baseUrl}minitone303/MiniTone303.worklet.js`);
-        }
-        await MiniTone303Synth.workletLoadPromise;
-        MiniTone303Synth.isWorkletLoaded = true;
-      }
+      await addWorkletModuleOnce(rawContext, `${baseUrl}minitone303/MiniTone303.worklet.js`);
 
       const [wasmResponse, jsResponse] = await Promise.all([
         fetch(`${baseUrl}minitone303/MiniTone303.wasm`),

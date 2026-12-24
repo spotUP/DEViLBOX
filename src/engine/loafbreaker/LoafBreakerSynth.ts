@@ -12,6 +12,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { DEFAULT_LOAFBREAKER, type LoafBreakerConfig } from './loafbreakerParams';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 const toMidi = (frequency: number | string): number =>
   typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
@@ -26,8 +27,6 @@ export class LoafBreakerSynth implements DevilboxSynth {
   private disposed = false;
   private pendingNotes: Array<{ note: number; velocity: number }> = [];
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
 
   private _initPromise: Promise<void>;
 
@@ -45,13 +44,7 @@ export class LoafBreakerSynth implements DevilboxSynth {
     const rawContext = getDevilboxAudioContext();
     const baseUrl = import.meta.env.BASE_URL || '/';
 
-    if (!LoafBreakerSynth.isWorkletLoaded) {
-      if (!LoafBreakerSynth.workletLoadPromise) {
-        LoafBreakerSynth.workletLoadPromise = rawContext.audioWorklet.addModule(`${baseUrl}loafbreaker/LoafBreaker.worklet.js`);
-      }
-      await LoafBreakerSynth.workletLoadPromise;
-      LoafBreakerSynth.isWorkletLoaded = true;
-    }
+    await addWorkletModuleOnce(rawContext, `${baseUrl}loafbreaker/LoafBreaker.worklet.js`);
 
     const [wasmResponse, jsResponse] = await Promise.all([
       fetch(`${baseUrl}loafbreaker/LoafBreaker.wasm`),
