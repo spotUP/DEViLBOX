@@ -15,6 +15,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import {
   furnaceNoteToXM, xmNoteToFurnace, furnaceRowToTrackerCell, applyEditorCellEdit, furnaceChannelVolMax,
 } from '../furnaceEditorCells';
+import { getNoteTable, noteGlyphs } from '@engine/renderer/TrackerGLRenderer';
 import type { FurnaceNativeData, FurnaceRow } from '@/types/tracker';
 import { installFurnaceFileOpsWasm, readSong } from './furnaceFileOpsWasmHarness';
 
@@ -52,6 +53,17 @@ describe('Furnace notes in the editor', () => {
     expect(xmNoteToFurnace(97)).toBe(253);
     expect(xmNoteToFurnace(255)).toBe(254);
     expect(xmNoteToFurnace(0)).toBe(-1);
+  });
+
+  it('shows a note above B-7 or below C-0 as itself and gives it back unchanged', () => {
+    expect(noteGlyphs(getNoteTable(0), furnaceNoteToXM(103), 0)).toBe('G-8'); // Air Combat, channel 2: showed B-7
+    expect(noteGlyphs(getNoteTable(0), furnaceNoteToXM(-12), 0)).toBe('c_1'); // Blue Nebula, first row: showed empty
+    expect(noteGlyphs(getNoteTable(0), furnaceNoteToXM(-24), 0)).toBe('c_2'); // Air Combat, channel 6: showed empty
+    expect(noteGlyphs(getNoteTable(0), furnaceNoteToXM(-60), 0)).toBe('c_5'); // Furnace's lowest
+    for (const n of [96, 103, 119, -2, -12, -13, -60]) expect(xmNoteToFurnace(furnaceNoteToXM(n))).toBe(n);
+    const { native, songPositions } = song();
+    const writes = applyEditorCellEdit(native, songPositions, 0, 0, 0, { note: furnaceNoteToXM(-12) });
+    expect(writes).toContainEqual({ ch: 0, pat: 0, row: 0, col: 0, val: 48 });
   });
 });
 

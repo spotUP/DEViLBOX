@@ -24,7 +24,7 @@ describe('Sound Control playhead follows UADE', { timeout: 180_000 }, () => {
     let g = 0; const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
     for (const p of song.patterns) for (const c of p.channels.slice(0, 4)) c.rows.forEach((r, i) => { if (r.note > 0) g = gcd(g, i); });
     console.log('SC speed', song.initialSpeed, 'bpm', song.initialBPM, 'positions', lens.length, 'lens', lens.slice(0, 12).join(','), 'gcd note rows', g, 'player', song.uadePlayerTickGrid);
-    const grid: TickGrid = { speed: song.initialSpeed, songPositions: song.songPositions, patternLengths: song.patterns.map((p) => p.length), loopFrom: song.restartPosition ?? 0 };
+    const grid: TickGrid = { speed: song.initialSpeed, songPositions: song.songPositions, patternLengths: song.patterns.map((p) => p.length), loopFrom: song.restartPosition ?? 0, firstTick: song.uadePlayerFirstTick };
     const { proc, send, posted } = await startWorklet('uade', 'UADE', async (c) => (await import('@/engine/uade/UADEEngine')).uadeTransform(c));
     await send({ type: 'load', buffer: songBuffer(PATH), filenameHint: uadePlayerHint('north_sea_inferno.sc'), skipScan: true, subsong: 0, pinSubsong: false, companions: [] });
     await send({ type: 'play' });

@@ -7,11 +7,12 @@
  * survive the @tonejs/midi track split, the tempo keeps its decimals,
  * staccato notes keep their length (ECx), swung hits keep their offset (EDx).
  */
-import { readFileSync } from 'fs';
+import { readdirSync, readFileSync } from 'fs';
 import { resolve } from 'path';
 import { Midi } from '@tonejs/midi';
 import { describe, expect, it } from 'vitest';
 import { importMIDIFile, MIDI_IMPORT_SPEED } from '@lib/import/MIDIImporter';
+import { parseMIDIFile } from '@lib/import/parsers/MidiToSong';
 import type { ChannelData, TrackerCell } from '@typedefs/tracker';
 
 const FIXTURES = resolve(__dirname, '../../../__tests__/fixtures/midi');
@@ -44,8 +45,13 @@ describe('importMIDIFile on real General MIDI songs', () => {
     const chs = r.patterns[0].channels;
 
     // Melodic tracks: one voice per simultaneous note, named after the MIDI track
-    const bass = channel(chs, 'bass');
-    expect(noteOns(bass)).toBe(24);
+    // The bass strikes twice inside rows 1, 3 and 18 (replayer ticks 0 and 5): a
+    // cell holds one note, so the second strike goes to a second channel, on its
+    // time. A repeat of a key still held stays on the channel that holds it.
+    const [bass, bassTwice] = voices(chs, 'bass');
+    expect(voices(chs, 'bass')).toHaveLength(2);
+    expect(noteOns(bass) + noteOns(bassTwice)).toBe(24);
+    expect([1, 3, 18].map((row) => [bass.rows[row].note, bassTwice.rows[row].note])).toEqual([[28, 28], [28, 28], [26, 26]]);
     expect(bass.rows[0].note).toBe(28); // MIDI 39 (D#1)
     expect(bass.rows[0].volume).toBe(0x50); // velocity 127
     // 62-tick note at speed 6 = 3 replayer ticks: ECx note cut, not a full-row legato note
@@ -74,7 +80,7 @@ describe('importMIDIFile on real General MIDI songs', () => {
     expect(hasEffect(hats.rows[1], 0xE, 0xD1)).toBe(true);
     expect(hasEffect(hats.rows[0], 0xE, 0xD1)).toBe(false);
 
-    expect(chs).toHaveLength(15);
+    expect(chs).toHaveLength(16);
     expect(r.instruments).toHaveLength(10);
   });
 
@@ -205,7 +211,7 @@ describe('importMIDIFile sound source', () => {
     const chs = r.patterns[0].channels;
     const instOf = (ch: ChannelData) => r.instruments.find((i) => i.id === ch.instrumentId)!;
 
-    const bass = instOf(channel(chs, 'bass'));
+    const bass = instOf(channel(chs, 'bass 1'));
     expect(bass.synthType).toBe('FluidSynth');
     // The file names its tracks on separate name-only tracks; the bass notes carry program 34 (Electric Bass, pick).
     expect(bass.fluidsynth).toMatchObject({ program: 34, bank: 0, soundFont: 'gm' });
@@ -222,9 +228,82 @@ describe('importMIDIFile sound source', () => {
     const r = await importMIDIFile(new File([buf()], 'queen_majesty.mid'), { soundFont: 'synth' });
     const chs = r.patterns[0].channels;
     const instOf = (ch: ChannelData) => r.instruments.find((i) => i.id === ch.instrumentId)!;
-    expect(instOf(channel(chs, 'bass')).synthType).not.toBe('FluidSynth');
+    expect(instOf(channel(chs, 'bass 1')).synthType).not.toBe('FluidSynth');
     const hats = channel(chs, 'Closed Hi-Hat');
     expect(instOf(hats).synthType).not.toBe('FluidSynth');
     expect(hats.rows[0].note).toBe(61);
+  });
+});
+
+describe('a MIDI song loaded without import options runs with its file', () => {
+  const SONGS = resolve(__dirname, '../../../../public/data/songs/midi');
+
+  /** Start time in seconds and MIDI key of every note in the grid, by the replayer's clock (a tick is 2.5 / BPM). */
+  function gridNotes(song: Awaited<ReturnType<typeof parseMIDIFile>>): Array<{ time: number; key: number }> {
+    const out: Array<{ time: number; key: number }> = [];
+    let speed = song.initialSpeed, bpm = song.initialBPM, time = 0;
+    for (const pattern of song.songPositions.map((p) => song.patterns[p])) {
+      for (let row = 0; row < pattern.length; row++) {
+        const cells = pattern.channels.map((c) => c.rows[row]);
+        const effects = (c: TrackerCell) => [[c.effTyp, c.eff], [c.effTyp2, c.eff2]];
+        for (const [typ, param] of cells.flatMap(effects)) {
+          if (typ === 0xF && param < 32) speed = param; else if (typ === 0xF) bpm = param;
+        }
+        const tick = 2.5 / bpm;
+        for (const c of cells) {
+          if (c.note === 0 || c.note >= 97) continue;
+          const delay = effects(c).find(([typ, param]) => typ === 0xE && param >> 4 === 0xD)?.[1] ?? 0;
+          out.push({ time: time + (delay & 0xF) * tick, key: c.note + 11 });
+        }
+        time += speed * tick;
+      }
+    }
+    return out;
+  }
+
+  const byKeyAndTime = (a: { time: number; key: number }, b: { time: number; key: number }) => a.key - b.key || a.time - b.time;
+
+  it('every note of every local song starts within half a replayer tick of its time in the file', async () => {
+    const files = readdirSync(SONGS).filter((f) => f.endsWith('.mid'));
+    expect(files.length).toBeGreaterThanOrEqual(43);
+    for (const f of files) {
+      const buf = readFileSync(resolve(SONGS, f));
+      const song = await parseMIDIFile(new File([buf], f));
+      // The same key struck twice on one tick of a melodic track sounds once.
+      const struck = new Midi(buf).tracks.flatMap((t) => t.notes.filter((n, i) => t.instrument.percussion
+        || t.notes.findIndex((m) => m.ticks === n.ticks && m.midi === n.midi) === i));
+      const file = struck.map((n) => ({ time: n.time, key: n.midi })).sort(byKeyAndTime);
+      const grid = gridNotes(song).sort(byKeyAndTime);
+      expect(grid.length, `${f}: notes in the grid`).toBe(file.length);
+      const limit = 0.55 * 2.5 / song.initialBPM;
+      const off = file.filter((n, i) => grid[i].key !== n.key || Math.abs(grid[i].time - n.time) > limit);
+      expect(off, f).toEqual([]);
+    }
+  });
+
+  it('a bass line played a little early or legato stays on one channel', async () => {
+    const midi = new Midi();
+    const track = midi.addTrack();
+    track.addNote({ midi: 40, ticks: 0, durationTicks: 345 });
+    track.addNote({ midi: 43, ticks: 340, durationTicks: 100 }); // one replayer tick early of row 3, just before the first note ends
+    const song = await parseMIDIFile(new File([midi.toArray() as BlobPart], 'early.mid'));
+    expect(song.patterns[0].channels).toHaveLength(1);
+    const [bass] = song.patterns[0].channels;
+    expect(bass.rows.slice(0, 5).map((r) => r.note)).toEqual([29, 0, 32, 0, 97]);
+    expect(hasEffect(bass.rows[2], 0xE, 0xD5)).toBe(true);
+  });
+
+  it('a key struck twice inside one row sounds twice, the first note cut where the second starts', async () => {
+    const midi = new Midi();
+    const track = midi.addTrack();
+    track.addNote({ midi: 60, ticks: 0, durationTicks: 480 });
+    track.addNote({ midi: 60, ticks: 60, durationTicks: 480 }); // half a row later (480 per beat, 4 rows)
+    const song = await parseMIDIFile(new File([midi.toArray() as BlobPart], 'twice.mid'));
+    const [first, second] = song.patterns[0].channels;
+    expect(first.rows[0].note).toBe(49);
+    expect(hasEffect(first.rows[0], 0xE, 0xC3)).toBe(true);
+    expect(second.rows[0].note).toBe(49);
+    expect(hasEffect(second.rows[0], 0xE, 0xD3)).toBe(true);
+    expect(noteOffs(first)).toBe(0);
   });
 });

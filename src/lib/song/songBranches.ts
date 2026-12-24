@@ -529,12 +529,7 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
   // === .mid/.midi - MIDI file ===
   if (filename.endsWith('.mid') || filename.endsWith('.midi')) {
     const { importMIDIFile } = await import('@lib/import/MIDIImporter');
-    const result = await importMIDIFile(file, {
-      quantize: options.midiOptions?.quantize ?? 1,
-      velocityToVolume: options.midiOptions?.velocityToVolume ?? true,
-      defaultPatternLength: options.midiOptions?.defaultPatternLength ?? 64,
-      soundFont: options.midiOptions?.soundFont,
-    });
+    const result = await importMIDIFile(file, options.midiOptions);
 
     if (result.patterns.length === 0) {
       return { success: false, error: 'No patterns found in MIDI file' };

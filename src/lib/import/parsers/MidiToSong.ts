@@ -9,12 +9,7 @@ import type { MIDIImportOptions } from '@lib/import/MIDIImporter';
 
 export async function parseMIDIFile(file: File, options?: MIDIImportOptions): Promise<TrackerSong> {
   const { importMIDIFile } = await import('@lib/import/MIDIImporter');
-  const result = await importMIDIFile(file, {
-    quantize: options?.quantize ?? 1,
-    velocityToVolume: options?.velocityToVolume ?? true,
-    defaultPatternLength: options?.defaultPatternLength ?? 64,
-    soundFont: options?.soundFont,
-  });
+  const result = await importMIDIFile(file, options);
 
   const order = result.patterns.map((_, i) => i);
   const maxChannels = result.patterns.reduce((max, p) => Math.max(max, p.channels.length), 1);

@@ -417,6 +417,8 @@ export async function parseAnders0landFile(
     patterns, instruments,
     songPositions: patterns.map((_, i) => i), songLength: patterns.length, restartPosition: 0,
     numChannels: NUM_CHANNELS, initialSpeed: played ? grid.speed : 6, initialBPM: 125, linearPeriods: false,
+    // A step's events are read at its start and sound one step later (nuade andersoland.c start_notes, switch_dma).
+    uadePlayerFirstTick: played ? grid.speed : undefined,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
     uadePatternLayout: layout,

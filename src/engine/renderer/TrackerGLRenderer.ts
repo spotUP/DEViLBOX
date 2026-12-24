@@ -206,7 +206,7 @@ export function instrumentGlyphs(inst: number, digits: number, useHex: boolean):
 export function noteGlyphs(table: string[], v: number, displayOffset: number): string {
   if (v >= 0) return table[v] ?? playerNoteName(v, displayOffset) ?? '---';
   const p = noteValueToPitch(v);
-  return (p !== null ? pitchName(p + displayOffset) : null) ?? '---';
+  return (p !== null ? pitchName(p + displayOffset) : playerNoteName(v, displayOffset)) ?? '---';
 }
 
 const COL_GAP = 4; // Gap between columns in data-driven mode

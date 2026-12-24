@@ -6,6 +6,7 @@
 
 import { BinaryReader } from '../../../../utils/BinaryReader';
 import { readString } from './FurnaceBinaryReader';
+import { furnaceNoteToXM } from '../../furnaceEditorCells';
 
 // Note conversion tables from fur.cpp
 const newFormatNotes: number[] = [
@@ -359,12 +360,7 @@ export function convertFurnaceCell(cell: FurnacePatternCell): ConvertedPatternCe
     // Adjust octave for C (note 12) - Furnace stores it one lower
     const adjustedOctave = cell.note === 12 ? cell.octave + 1 : cell.octave;
 
-    note = (adjustedOctave * 12) + semitone + 1;
-
-    // Clamp to valid XM range (1-96 playable, 97 = note off)
-    // Notes out of range are silenced (0 = empty) rather than transposed
-    if (note > 96) note = 96;
-    if (note < 1) note = 0;
+    note = furnaceNoteToXM((adjustedOctave * 12) + semitone);
   }
 
   // Convert volume

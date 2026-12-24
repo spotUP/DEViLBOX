@@ -81,7 +81,8 @@ async function shares(id: string, path: string): Promise<{ first: number; follow
 }
 
 describe('the row shown counts the ticks a player runs before row 0', () => {
-  it.each(['jeroentel', 'stevebarrett', 'fcbsi', 'paulrobotham', 'desire', 'thomashermann', 'musicmaker'])('%s', async (id) => {
+  it.each(['jeroentel', 'stevebarrett', 'fcbsi', 'paulrobotham', 'desire', 'thomashermann', 'musicmaker',
+    'soundcontrol', 'wallybeben', 'andersoland'])('%s', async (id) => {
     const path = NUADE_FORMATS[id]!.corpus.find((p) => existsSync(p))!;
     const r = await shares(id, path);
     console.log(`[lead-in] ${id} ${path}: first ${r.first}, ${r.notes} notes, ${r.follow.toFixed(3)} on their tick, ${r.without.toFixed(3)} without the lead-in`);

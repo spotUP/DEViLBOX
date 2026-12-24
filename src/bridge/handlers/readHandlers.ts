@@ -7,7 +7,7 @@
 
 import { effectNotationOf, emptyEffectText, furnaceEffectText, type EffectNotation } from '@/lib/tracker/effectNotation';
 import { noteCellsPerPattern } from '@/lib/tracker/patternNoteCells';
-import { noteValueName, pitchName } from '@/lib/tracker/noteValue';
+import { noteValueName, pitchName, playerNoteName } from '@/lib/tracker/noteValue';
 import { useTrackerStore } from '../../stores/useTrackerStore';
 import { readDjLayoutFit, measureDjLayoutNow } from '@/lib/dj/djLayoutFit';
 import { getConsoleEntries } from '../consoleCapture';
@@ -56,7 +56,7 @@ import { PlaybackSilenceReader, playbackStatsOf } from '../../engine/audio/playb
 export function noteToString(note: number): string {
   if (note === 0) return '---';
   if (note === 97) return 'OFF';
-  return noteValueName(note) ?? (note > 0 ? pitchName(note) : null) ?? String(note);
+  return noteValueName(note) ?? playerNoteName(note) ?? (note > 0 ? pitchName(note) : null) ?? String(note);
 }
 
 function formatHex(val: number, digits = 2): string {

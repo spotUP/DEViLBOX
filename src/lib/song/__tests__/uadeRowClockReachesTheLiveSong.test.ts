@@ -29,6 +29,14 @@ describe('the UADE row clock on the live song', () => {
     expect(uadeRowClock(liveTrackerSong())).toEqual({ kind: 'frames' });
   });
 
+  it('the player ticks before row 0 reach the live song (the row lit up early without them), and a new song forgets them', () => {
+    const song = { format: 'UADE', uadeEditableFileData: new ArrayBuffer(8), uadeEditableFileName: 'x.wb', uadePlayerTickGrid: true };
+    useFormatStore.getState().applyEditorMode({ ...song, uadePlayerFirstTick: 3 } as never);
+    expect(liveTrackerSong().uadePlayerFirstTick).toBe(3);
+    useFormatStore.getState().applyEditorMode(song as never);
+    expect(liveTrackerSong().uadePlayerFirstTick).toBeUndefined();
+  });
+
   it('UADE is loaded with the song\'s own name, subsong and companions: what loadTune used to read from the store', () => {
     const companions = new Map([['smpl.x', new ArrayBuffer(2)]]);
     useFormatStore.getState().applyEditorMode({

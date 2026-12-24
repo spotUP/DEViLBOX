@@ -699,7 +699,7 @@ export async function saveNedFileWasm(
         const row = pat.rows[r];
         if (!row) { for (let k = 0; k < NED_CELL_INTS; k++) cells.push(-1); continue; }
         // Grid note back to the raw Furnace value (inverse of the +60 strip in loadFurFileWasm)
-        cells.push(row.note < 0 ? -1 : row.note >= 252 ? row.note : row.note + 60, row.ins, row.vol);
+        cells.push(row.note === -1 || row.note >= 252 ? row.note : row.note + 60, row.ins, row.vol);
         for (let x = 0; x < 3; x++) cells.push(row.effects[x]?.cmd ?? -1, row.effects[x]?.val ?? -1);
       }
     }
@@ -818,7 +818,7 @@ export async function saveEditedFurFileWasm(source: ArrayBuffer, native: Furnace
     for (const [pi, pat] of chan.patterns) {
       pat.rows.forEach((row, r) => {
         // Grid note back to the raw Furnace value (inverse of the +60 strip in loadFurFileWasm)
-        api.fur_set_cell(s, ch, pi, r, 0, row.note < 0 || row.note >= 252 ? row.note : row.note + 60);
+        api.fur_set_cell(s, ch, pi, r, 0, row.note === -1 || row.note >= 252 ? row.note : row.note + 60);
         api.fur_set_cell(s, ch, pi, r, 1, row.ins);
         api.fur_set_cell(s, ch, pi, r, 2, row.vol);
         row.effects.slice(0, chan.effectCols).forEach((fx, x) => {

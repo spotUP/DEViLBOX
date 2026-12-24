@@ -9,8 +9,8 @@
  * note.
  *
  * Timing: four rows per beat at replayer speed `MIDI_IMPORT_SPEED`, so the
- * imported BPM equals the MIDI tempo.  Notes that fall late of their row keep
- * their offset as an EDx note delay (one delay tick = 1/6 row) unless the
+ * imported BPM equals the MIDI tempo.  A note goes on the row it starts in and
+ * keeps its offset as an EDx note delay (one delay tick = 1/6 row) unless the
  * caller asks for the notes to be snapped to a row grid (`quantize` >= 1).
  * Notes shorter than a row keep their length as an ECx note cut.
  */
@@ -147,22 +147,38 @@ export async function importMIDIFile(
     const voices: Voice[] = [];
     const notes = [...track.notes].sort((a, b) => a.ticks - b.ticks || b.midi - a.midi);
     for (const note of notes) {
-      const row = tickToRow(note.ticks, timing);
+      const { row, delay } = notePosition(note.ticks, timing);
       if (row < 0 || row >= totalRows) continue;
       const offTick = adjustNoteOffForSustain(note.ticks + note.durationTicks, sustainIntervals);
 
       // A key struck again while it still sounds re-strikes it: a MIDI synth
       // ends the old voice, so the note goes on the voice that holds that key.
       // A new voice would sound both (a same-tick duplicate played 6 dB loud).
-      let voice = voices.find((v) => v.busyUntilRow > row && v.midi === note.midi)
-        ?? voices.find((v) => v.busyUntilRow <= row);
+      // Struck again later in the same row, the key needs a second voice: one
+      // cell holds one note, and the first one is cut where the second starts.
+      const held = voices.find((v) => v.busyUntilRow > row && v.midi === note.midi);
+      const cellTaken = timing.quantize < 1 && held !== undefined
+        && held.rows[row].note !== 0 && held.startTick !== note.ticks;
+      if (held?.rows[held.busyUntilRow]?.note === NOTE_OFF) {
+        held.rows[held.busyUntilRow].note = 0;
+        if (cellTaken) {
+          placeEffect(held.rows[row], 0xE, 0xC0 | Math.max(1, delay));
+          held.busyUntilRow = row + 1;
+        }
+      }
+      let voice = (cellTaken ? undefined : held)
+        ?? voices.find((v) => v.busyUntilRow <= row || isOverBy(v, note.ticks, row, timing));
       if (!voice) {
-        voice = { rows: makeEmptyRows(totalRows), busyUntilRow: 0, midi: -1 };
+        voice = { rows: makeEmptyRows(totalRows), busyUntilRow: 0, midi: -1, startTick: -1, endTick: -1 };
         voices.push(voice);
       }
+      // The new note ends the last one; its note-off further down would cut the new note.
+      if (voice.busyUntilRow > row && voice.rows[voice.busyUntilRow]?.note === NOTE_OFF) voice.rows[voice.busyUntilRow].note = 0;
       const freeRow = placeNote(voice.rows, row, offTick, note, instId, timing, opts.velocityToVolume);
-      voice.busyUntilRow = Math.max(freeRow, voice.busyUntilRow > row ? voice.busyUntilRow : 0);
+      voice.busyUntilRow = freeRow;
       voice.midi = note.midi;
+      voice.startTick = note.ticks;
+      voice.endTick = offTick;
     }
 
     const defaults = initialChannelDefaults(track);
@@ -205,7 +221,7 @@ export async function importMIDIFile(
       // channel of the same instrument instead of overwriting each other.
       const voiceRows: TrackerCell[][] = [];
       for (const hit of hits) {
-        const row = tickToRow(hit.ticks, timing);
+        const { row } = notePosition(hit.ticks, timing);
         if (row < 0 || row >= totalRows) continue;
         let rows = voiceRows.find((r) => r[row].note === 0);
         if (!rows) {
@@ -312,6 +328,23 @@ interface Voice {
   busyUntilRow: number;
   /** MIDI key of the last note placed on this voice. */
   midi: number;
+  /** MIDI tick that note starts on. */
+  startTick: number;
+  /** MIDI tick that note ends on, sustain pedal included. */
+  endTick: number;
+}
+
+/**
+ * Whether a new note on `row` at `tick` can follow the voice's last note: the
+ * cell is free and that note ends before the new one, or overlaps it (legato
+ * playing) by at most half a row and half its own length. The note-off's row
+ * does not tell: a note-off is rounded to a row and the next note, a delay
+ * tick or two early of that row, starts in the row before it.
+ */
+function isOverBy(voice: Voice, tick: number, row: number, { ppq, quantize }: Timing): boolean {
+  if (quantize >= 1 || (voice.rows[row].note !== 0 && voice.rows[row].note !== NOTE_OFF)) return false;
+  const overlap = voice.endTick - tick;
+  return overlap <= Math.min(ppq / 8, (voice.endTick - voice.startTick) / 2);
 }
 
 function makeEmptyRows(length: number): TrackerCell[] {
@@ -408,7 +441,9 @@ function placeNote(
     return row + 1;
   }
 
-  const offRow = Math.max(row + 1, tickToRow(offTick, timing));
+  let offRow = Math.max(row + 1, tickToRow(offTick, timing));
+  // A note-off only falls on a row: take the next one when the nearest would cut off more than half of the note.
+  if ((offRow - row) * MIDI_IMPORT_SPEED - delayTicks < (playedTicks - delayTicks) / 2) offRow++;
   if (offRow < rows.length) {
     rows[offRow].note = NOTE_OFF;
   }
@@ -695,22 +730,22 @@ function tickToRow(tick: number, { ppq, quantize }: Timing): number {
 }
 
 /**
- * Keep the part of a note's timing that row rounding threw away.  A note that
- * sits late of its row by at least half a replayer tick gets an EDx note delay
- * (x = whole replayer ticks, 1/6 row each).  Notes early of their row stay on
- * the row: the tracker cannot play a note before its row.  Skipped when the
- * caller asked for notes to be snapped to a grid.  Returns the delay placed.
+ * Row and EDx delay of a note, to the nearest replayer tick (1/6 row).  A note
+ * slightly early of a row is a late note of the row before: rounding it to the
+ * nearest row played it up to half a row late, and lost it when the same key
+ * was struck again on that row.  A snapped note has no delay.
  */
-function placeNoteDelay(cell: TrackerCell, tick: number, { ppq, quantize }: Timing): number {
-  if (quantize >= 1) return 0;
-  const exact = tickToExactRow(tick, ppq);
-  const late = exact - Math.round(exact);
-  const delayTicks = Math.round(late * MIDI_IMPORT_SPEED);
-  if (delayTicks >= 1 && delayTicks < MIDI_IMPORT_SPEED) {
-    placeEffect(cell, 0xE, 0xD0 | delayTicks);
-    return delayTicks;
-  }
-  return 0;
+function notePosition(tick: number, timing: Timing): { row: number; delay: number } {
+  if (timing.quantize >= 1) return { row: tickToRow(tick, timing), delay: 0 };
+  const ticks = Math.round(tickToExactRow(tick, timing.ppq) * MIDI_IMPORT_SPEED);
+  return { row: Math.floor(ticks / MIDI_IMPORT_SPEED), delay: ticks % MIDI_IMPORT_SPEED };
+}
+
+/** Write the note's EDx delay, if it has one.  Returns the delay in ticks. */
+function placeNoteDelay(cell: TrackerCell, tick: number, timing: Timing): number {
+  const { delay } = notePosition(tick, timing);
+  if (delay > 0) placeEffect(cell, 0xE, 0xD0 | delay);
+  return delay;
 }
 
 /** MIDI velocity (0..1) to an XM volume-column "set volume" byte (0x10..0x50). */

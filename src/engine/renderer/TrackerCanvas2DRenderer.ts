@@ -85,7 +85,7 @@ export function noteStr(n: number, displayOffset: number): string {
   if (n < 0) {
     // The octave below C-0 (stored -12..-1) by its own name, c_1..b_1
     const p = noteValueToPitch(n);
-    return (p !== null ? pitchName(p + displayOffset) : null) ?? '???';
+    return (p !== null ? pitchName(p + displayOffset) : playerNoteName(n, displayOffset)) ?? '???';
   }
   const table = NOTE_CACHE.get(displayOffset) ?? buildNoteTable(displayOffset);
   return n === 0 ? '···' : (table[n] ?? playerNoteName(n, displayOffset) ?? '???');

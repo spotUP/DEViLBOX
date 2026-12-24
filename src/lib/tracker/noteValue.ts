@@ -6,6 +6,7 @@
  *   1 .. 96     C-0 .. B-7 (1 = C-0; Amiga periods in ProTracker naming, 428 = 25 = C-2)
  *   97          note-off (98 fade, 254 cut, 255 fade in the formats that have them)
  *   -12 .. -1   the octave below C-0: c_1 .. b_1 (owner decision 2026-10-07, G15)
+ *   -60 .. -13  c_5 .. b_2, Furnace's notes further down: shown and saved, but no pitch of the grid's own
  *   353 .. 511  0x100 + a player's own note byte 97..255 (SunVox), see playerNoteByte
  *
  * The octave below C-0 is stored below zero so that every value a song saved
@@ -100,8 +101,12 @@ export function playerNoteByte(v: number): number | null {
   return v > PLAYER_NOTE_BYTE + NOTE_HIGHEST && v <= PLAYER_NOTE_BYTE + 0xff ? v - PLAYER_NOTE_BYTE : null;
 }
 
-/** Three glyphs for a player's note byte: 97..127 a pitch from C-8 up (octave 10 = A), 128..255 a command as its hex byte ($81). */
+/** Three glyphs for a note outside the grid's own values: -60..-13 a pitch below c_1; of a player's note byte 97..127 a pitch from C-8 up (octave 10 = A), 128..255 a command as its hex byte ($81). */
 export function playerNoteName(v: number, displayOffset = 0): string | null {
+  if (v < NOTE_LOWEST) {
+    const p = v + displayOffset;
+    return `${LOWER[((p % 12) + 12) % 12]}${-Math.floor(p / 12)}`;
+  }
   const byte = playerNoteByte(v);
   if (byte === null) return null;
   if (byte > 127) return `$${byte.toString(16).toUpperCase()}`;

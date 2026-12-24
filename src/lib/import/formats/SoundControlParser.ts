@@ -540,6 +540,9 @@ export function parseSoundControlFile(bytes: Uint8Array, filename: string): Trac
     initialBPM: rowBPM,
     // The driver runs on UADE's player interrupt (CIA-A Timer A stays 0): the playhead counts those ticks, rowTicks a row.
     uadePlayerTickGrid: playerTickGrid || undefined,
+    // The driver's counters start at 0 (nuade soundcontrol.c): 3.x steps its tracks on every second call of
+    // sc3x_process_counter, 4.0/5.0 once its speed adds up past one step's length.
+    uadePlayerFirstTick: is40orHigher ? Math.floor(stepMs / 20 + 1e-9) : 1,
     linearPeriods: false,
     soundControlFileData: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
     uadePatternLayout,

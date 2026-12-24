@@ -29,7 +29,7 @@ import { musicAssemblerEffectToString } from './import/formats/maEffectGlyphs';
 import { beathovenEffectToString } from './import/formats/beathovenEffectGlyphs';
 import { commandStreamEffectToString } from './import/formats/commandStreamEffectGlyphs';
 import { isDubEffectTypeForDisplay } from '@/engine/dub/moveTable';
-import { isLowOctaveNote, midiToNoteValue, noteValueName, noteValueToMidi, parseNoteName } from '@/lib/tracker/noteValue';
+import { isLowOctaveNote, midiToNoteValue, noteValueName, noteValueToMidi, parseNoteName, playerNoteName } from '@/lib/tracker/noteValue';
 
 /**
  * Note names for XM encoding
@@ -84,7 +84,7 @@ for (let i = 1; i <= 96; i++) {
  * @returns String note ("C-4", "D#5", "===", "...")
  */
 export function xmNoteToString(xmNote: number): string {
-  if (xmNote < 0) return noteValueName(xmNote) ?? '...';
+  if (xmNote < 0) return noteValueName(xmNote) ?? playerNoteName(xmNote) ?? '...';
   return XM_NOTE_STRING_LOOKUP[xmNote] || '...';
 }
 

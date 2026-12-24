@@ -15,6 +15,7 @@
  */
 import type { TrackerCell, FurnaceRow, FurnaceNativeData } from '@/types/tracker';
 import { maxVolumeOfChannel } from '@engine/furnace-dispatch/channelVolume';
+import { NOTE_HIGHEST, playerNoteByte, playerNoteValue } from '@/lib/tracker/noteValue';
 
 /**
  * Furnace note → editor note.
@@ -27,17 +28,26 @@ import { maxVolumeOfChannel } from '@engine/furnace-dispatch/channelVolume';
  * showed one semitone low in the pattern editor (Furnace C-4 as B-3), C-0
  * came out empty, and anything that played the editor's notes — hybrid
  * playback among them — played them a semitone flat.
+ *
+ * Furnace writes notes from C--5 to B-9, the grid's own scale ends at B-7: a
+ * note above it is stored as a player note (C-8 up), one in the octave below
+ * C-0 or further down as itself (c_5 .. b_1). Clamping to B-7 showed a wrong note for each of them.
+ * shortcut: b_1 is lost, -1 is the native rows' "empty"; give empty another number when a song needs it.
  */
 export function furnaceNoteToXM(note: number): number {
-  if (note < 0 || note === 252) return 0; // empty / null
+  if (note === -1 || note === 252) return 0; // empty / null
   if (note === 254) return 255; // note release: the editor's ~~~ (key off with release)
   if (note === 253 || note === 255) return 97; // off / macro release → note off
-  return Math.min(96, note + 1);
+  if (note < 0) return note;
+  return note + 1 > NOTE_HIGHEST ? playerNoteValue(note + 1) : note + 1;
 }
 
 /** Editor note → Furnace note: the inverse of `furnaceNoteToXM`. */
 export function xmNoteToFurnace(note: number): number {
-  if (note <= 0) return -1;
+  if (note < 0) return note;
+  if (!note) return -1;
+  const above = playerNoteByte(note);
+  if (above !== null) return above - 1;
   if (note === 255) return 254; // ~~~ → note release
   if (note >= 97) return 253;
   return note - 1;
@@ -134,7 +144,7 @@ export interface SeqCellWrite { ch: number; pat: number; row: number; col: numbe
 
 /** The sequencer's value for a native row field (notes carry the pattern's +60). */
 function seqNote(note: number): number {
-  return note >= 252 || note < 0 ? note : note + 60;
+  return note >= 252 || note === -1 ? note : note + 60;
 }
 
 const EFFECT_FIELDS: Array<[keyof TrackerCell, keyof TrackerCell]> = [

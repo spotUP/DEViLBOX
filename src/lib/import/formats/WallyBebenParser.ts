@@ -461,6 +461,8 @@ export function parseWallyBebenFile(buffer: ArrayBuffer, filename: string): Trac
     numChannels: 4,
     initialSpeed: speedAt(tl.tempos[0]?.tempo ?? 3),
     initialBPM: 125,
+    // The replayer's first tick only starts the song; the second reads the first events (nuade wb_replay.c FIRST_PLAY_TICK).
+    uadePlayerFirstTick: 1,
     linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,

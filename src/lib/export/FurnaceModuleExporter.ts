@@ -341,8 +341,8 @@ export function cellToFile(
   speeds: SpeedSetup = 'one',
 ): FileCell {
   let note = -1;
-  if (cell.note > 0) {
-    const n = xmNoteToFurnace(cell.note);
+  const n = xmNoteToFurnace(cell.note);
+  if (n !== -1) {
     note = n >= 253 ? FILE_NOTE_OFF + (n - 253) : n + 60; // native C-0 = 0, file C-0 = 60; off/release/macro release 180-182
   }
   let ins = -1;

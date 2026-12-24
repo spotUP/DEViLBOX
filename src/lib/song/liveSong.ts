@@ -106,6 +106,7 @@ export function liveTrackerSong(overrides: Partial<TrackerSong> = {}): TrackerSo
     playedPositions: fmt.playedPositions ?? undefined,
     uadePlayerTickGrid: fmt.uadePlayerTickGrid || undefined,
     uadePassTicks: fmt.uadePassTicks ?? undefined,
+    uadePlayerFirstTick: fmt.uadePlayerFirstTick ?? undefined,
     // The David Whittaker row clock: the engine's load args read it from the song (wasmEngineRegistry getLoadArgs).
     davidWhittakerClock: fmt.davidWhittakerClock ?? undefined,
     uadeEditableSubsongs: fmt.uadeEditableSubsongs ?? undefined,
