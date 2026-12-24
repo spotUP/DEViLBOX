@@ -64,6 +64,7 @@ const PLATFORM_TO_CHIPTYPE: Record<number, number> = Object.fromEntries([
   [FurnaceDispatchPlatform.YM2610B_CSM, 0],
   // OPM → chipType 1
   [FurnaceDispatchPlatform.YM2151, 1],
+  [FurnaceDispatchPlatform.ARCADE, 1], // FurnaceOPM's platform; without it every OPM patch was skipped as non-FM
   // OPL family → chipType 2
   [FurnaceDispatchPlatform.OPL, 2],
   [FurnaceDispatchPlatform.OPL2, 2],

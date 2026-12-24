@@ -8,7 +8,7 @@
  */
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, it, beforeAll } from 'vitest';
-import { installRealWebAudio, resolveWorkletsFromPublic, servePublicToFetch, audioLoadsSettled, realDelay } from '@/test/audio/realWebAudio';
+import { installRealWebAudio, letEnginesStart, resolveWorkletsFromPublic, servePublicToFetch, audioLoadsSettled, realDelay } from '@/test/audio/realWebAudio';
 import { fft } from '@/components/instruments/curves/spectrumMath';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 import type { ControlDescriptor } from '@/types/synthPanel';
@@ -117,15 +117,18 @@ describe.skipIf(!OUT)('dead control probe', () => {
   async function render(config: InstrumentConfig, edit: (() => void) | null): Promise<{ audio: Float32Array; recreated: boolean; error?: string }> {
     const { Tone, engine, store } = m;
     const raw = new OfflineAudioContext(2, Math.round(SECONDS * RATE), RATE);
+    const resumeRender = letEnginesStart(raw);
     const ctx = new Tone.OfflineContext(raw);
     Tone.setContext(ctx);
     m.setDevilboxAudioContext(raw as never);
     engine._nativeContext = null;
     store.setState({ instruments: [structuredClone(config)], currentInstrumentId: ID });
     engine.instruments.clear();
+    const sink = new Tone.Gain(1).toDestination();
+    // The Furnace engines are shared: their sound goes to the synth bus (routeNativeEngineOutput), not to `inst.output`.
+    engine.synthBus = sink;
     const inst: any = m.InstrumentFactory.createInstrument(structuredClone(config));
     if (!inst) throw new Error('factory returned null');
-    const sink = new Tone.Gain(1).toDestination();
     if (typeof inst.connect === 'function') inst.connect(sink);
     else Tone.connect(inst.output, sink);
     // The engine's guards read the realtime context, which never runs here.
@@ -160,7 +163,7 @@ describe.skipIf(!OUT)('dead control probe', () => {
         else if (k === at(NEXT_AT)) run(() => engine.triggerNoteAttack(ID, note, t, 0.8, now()));
         else acted = false;
         if (acted) await realDelay(6);
-        await raw.resume();
+        await resumeRender();
       }, () => undefined);
     }
     await realDelay(6);

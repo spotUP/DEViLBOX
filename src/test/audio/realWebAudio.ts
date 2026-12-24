@@ -143,6 +143,19 @@ export function installRealWebAudio(): void {
 }
 
 /**
+ * Lets the app's engines start on an offline context before it renders. An engine resumes its context, or waits for
+ * state `running`, before it loads its worklet; `resume()` on an offline context that has not started never settles
+ * in node-web-audio-api, so Furnace never got a chip and every render of it was silent (2026-12-24). The context reads
+ * as running, and `resume()` from an engine does nothing. Returns the real resume, for the test's own suspended steps.
+ */
+export function letEnginesStart(ctx: OfflineAudioContext): () => Promise<void> {
+  const resumeRender = ctx.resume.bind(ctx);
+  Object.defineProperty(ctx, 'state', { configurable: true, get: () => 'running' });
+  ctx.resume = async () => {};
+  return resumeRender;
+}
+
+/**
  * Seeded randomness for every worklet scope. Processors that model analogue
  * scatter seed their noise from `std::random_device`, which Emscripten draws
  * from `crypto.getRandomValues` (the Aelapse spring does): right for the
