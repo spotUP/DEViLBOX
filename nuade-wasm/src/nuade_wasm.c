@@ -109,6 +109,12 @@ static size_t loop_arena_cap(int len) { return (size_t)8 * 1024 * 1024 + (size_t
 #include "nuade/players/speedysystem.h"
 #include "nuade/players/paulshields.h"
 #include "nuade/players/musicmaker.h"
+#include "nuade/players/speedya1system.h"
+#include "nuade/players/quartet.h"
+#include "nuade/players/jamcracker.h"
+#include "nuade/players/markcooksey_old.h"
+#include "nuade/players/pumatracker.h"
+#include "nuade/players/paulrobotham.h"
 /* the readers of the step table and the pattern stream are not in the public header */
 #include "../../third-party/nuade/players/suntronic/sun_internal.h"
 
@@ -402,6 +408,8 @@ EMSCRIPTEN_KEEPALIVE int nw_loop_wrap(void) {
  * and MCMD; the same holds for their patterns. Patch 0026: Thomas Hermann (builds the edited module to check it).
  * Patch 0027: EMS, Speedy System and Music Maker (they decode the patterns anew at every row), Medley and Paul Shields
  * (they check in allocated memory).
+ * Patch 0028: Future Composer BSI, GlueMon, Speedy A1 System, Quartet, JamCracker and PumaTracker, and Mark Cooksey Old
+ * and Paul Robotham (streams of commands, checked in allocated memory).
  * They all read the song from the module on every tick and refuse a moved table. */
 EMSCRIPTEN_KEEPALIVE int nw_module_replace(const uint8_t *data, int len) {
   if (!s_song || !data || len <= 0) return 0;
@@ -475,6 +483,22 @@ EMSCRIPTEN_KEEPALIVE int nw_module_replace(const uint8_t *data, int len) {
   if (psh) return NW_IN(s_song, psh_replace_module(psh, data, (size_t)len)) ? 1 : 0;
   MmPlayer *mm = mm_from_nuade(s_song);
   if (mm) return mm_replace_module(mm, data, (size_t)len) ? 1 : 0;
+  FcBsiPlayer *fcbsi = fcbsi_from_nuade(s_song);
+  if (fcbsi) return fcbsi_replace_module(fcbsi, data, (size_t)len) ? 1 : 0;
+  GmPlayer *gm = gm_from_nuade(s_song);
+  if (gm) return gm_replace_module(gm, data, (size_t)len) ? 1 : 0;
+  Sa1Player *sa1 = sa1_from_nuade(s_song);
+  if (sa1) return sa1_replace_module(sa1, data, (size_t)len) ? 1 : 0;
+  QtPlayer *qt = qt_from_nuade(s_song);
+  if (qt) return qt_replace_module(qt, data, (size_t)len) ? 1 : 0;
+  JcPlayer *jc = jc_from_nuade(s_song);
+  if (jc) return jc_replace_module(jc, data, (size_t)len) ? 1 : 0;
+  McoPlayer *mco = mco_from_nuade(s_song);
+  if (mco) return NW_IN(s_song, mco_replace_module(mco, data, (size_t)len)) ? 1 : 0;
+  PumaPlayer *puma = puma_from_nuade(s_song);
+  if (puma) return puma_replace_module(puma, data, (size_t)len) ? 1 : 0;
+  PrPlayer *pr = pr_from_nuade(s_song);
+  if (pr) return NW_IN(s_song, pr_replace_module(pr, data, (size_t)len)) ? 1 : 0;
   FredModule *fred = fred_from_nuade(s_song);
   if (!fred || (size_t)len != fred->original_size) return 0;
   return NW_IN(s_song, fred_replace_module(fred, data, (size_t)len)) ? 1 : 0;

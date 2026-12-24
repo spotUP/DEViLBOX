@@ -5,7 +5,8 @@
  * and the six of patches/0023 (Sonix to Maximum Effect)
  * and the six of patches/0024 (Pierre Adane to MCMD)
  * and the one of patches/0026 (Thomas Hermann)
- * and the five of patches/0027 (EMS to Music Maker, the end of SONGS).
+ * and the five of patches/0027 (EMS to Music Maker)
+ * and the eight of patches/0028 (Future Composer BSI to Mark Cooksey Old, the end of SONGS).
  *
  * Real Nuade.worklet.js and Nuade.wasm, compared sample by sample: up to the edited note the output is that of the
  * untouched song, from there on that of the edited song played from its start.
@@ -681,12 +682,155 @@ const musicMaker = (song: number, voices: 4 | 8) => (v: DataView): Edit[] => {
   return out;
 };
 
+/** Four sequences of 256 bytes at 4 (0xfc and 0xfd take an argument, 0xfe and 0xff end one), then the patterns, 0xff ends one. */
+function fcBsi(v: DataView): Edit[] {
+  const out = new Map<number, Edit>();
+  for (let voice = 0; voice < 4; voice++) {
+    for (let i = 0; i < 256; i++) {
+      const entry = v.getUint8(4 + voice * 256 + i);
+      if (entry >= 0xfe) break;
+      if (entry >= 0xfc) i++;
+      if (entry >= 0x40) continue;
+      const pattern = 0x404 + entry * 256;
+      for (let at = pattern; at < pattern + 256 && v.getUint8(at) !== 0xff; at++) {
+        const note = v.getUint8(at);
+        if (note < 0x30) out.set(at, [at, [note === 0x2f ? note - 1 : note + 1]]);
+      }
+    }
+  }
+  return [...out.values()];
+}
+
+/** Rows of a pattern at 29, orders at 159 behind their count, then the patterns of a byte per voice: the note in bits 1 to 7. */
+function glueMon(v: DataView): Edit[] {
+  const size = v.getUint8(29) * 4;
+  const orders = v.getUint8(158);
+  const out = new Map<number, Edit>();
+  for (let i = 0; i < orders; i++) {
+    const pattern = 159 + orders + v.getUint8(159 + i) * size;
+    for (let at = pattern; at < Math.min(pattern + size, v.byteLength); at++) {
+      const b = v.getUint8(at);
+      if (b >> 1 < 47) out.set(at, [at, [b + 2]]);
+    }
+  }
+  return [...out.values()];
+}
+
+/** Order list of a word per voice at 0x10, patterns of 16 cells of 3 bytes at 0x1010; first byte: octave and note 1 to 13. */
+function speedyA1(v: DataView): Edit[] {
+  const out = new Map<number, Edit>();
+  for (let order = 0x10; order < 0x1010; order += 2) {
+    const pattern = v.getUint16(order);
+    if (pattern === 0xffff) break;
+    for (let row = 0; row < 16; row++) {
+      const at = 0x1010 + pattern * 0x30 + row * 3;
+      if (at >= v.byteLength) break;
+      const b = v.getUint8(at);
+      const note = b & 0x0f;
+      if (b < 0x50 && note >= 1 && note <= 13) out.set(at, [at, [note >= 12 ? b - 1 : b + 1]]);
+    }
+  }
+  return [...out.values()];
+}
+
+/** A word per voice and row behind the tempo; second byte: octave and note 1 to 12. */
+function quartet(v: DataView): Edit[] {
+  const out: Edit[] = [];
+  for (let at = 2; at + 1 < v.byteLength; at += 2) {
+    const instrument = v.getUint8(at);
+    const b = v.getUint8(at + 1);
+    const note = b & 0x0f;
+    if (v.getUint16(at) === 0xffff || instrument === 0 || b === 0xfe) continue;
+    if (note >= 1 && note <= 12) out.push([at + 1, [note === 12 ? b - 1 : b + 1]]);
+  }
+  return out;
+}
+
+/** Instruments of 40 bytes, pattern records of 6, the song table, then the patterns of 4 notes of 8 bytes per row. */
+function jamCracker(v: DataView): Edit[] {
+  let at = 6 + v.getUint16(4) * 40;
+  const rows = Array.from({ length: v.getUint16(at) }, (_, i) => v.getUint16(at + 2 + i * 6));
+  at += 2 + rows.length * 6;
+  const song = Array.from({ length: v.getUint16(at) }, (_, i) => v.getUint16(at + 2 + i * 2));
+  at += 2 + song.length * 2;
+  const starts = rows.map((_, i) => at + rows.slice(0, i).reduce((a, b) => a + b, 0) * 32);
+  return [...new Set(song)].flatMap((pattern) =>
+    Array.from({ length: rows[pattern]! * 4 }, (_, i) => starts[pattern]! + i * 8)
+      .filter((note) => v.getUint8(note) >= 1 && v.getUint8(note) < 36)
+      .map((note): Edit => [note, [v.getUint8(note) + 1]]));
+}
+
+/** Positions of 14 bytes at 0x50 (track, two transposes per voice), then tracks of 4-byte entries behind 'patt': note, instrument, argument, duration in rows of 32. */
+function puma(v: DataView): Edit[] {
+  const positions = v.getUint16(12) + 1;
+  const tracks: number[] = [];
+  for (let at = 0x50 + positions * 14; at + 4 <= v.byteLength; at += 4) {
+    if (v.getUint32(at) === 0x70617474) tracks.push(at + 4);
+  }
+  const out = new Map<number, Edit>();
+  for (let i = 0; i < positions; i++) {
+    for (let voice = 0; voice < 4; voice++) {
+      let at = tracks[v.getUint8(0x50 + i * 14 + voice * 3)]!;
+      for (let row = 0; row < 32; at += 4) {
+        const note = v.getUint8(at);
+        if (note !== 0) out.set(at, [at, [note > 2 ? note - 2 : note + 2]]);
+        row += Math.max(1, v.getUint8(at + 3));
+      }
+    }
+  }
+  return [...out.values()];
+}
+
+/** Argument bytes per command (pr_module.c, pr_command_arg_count); the others take none. */
+const PR_ARGUMENTS: Record<number, number> = { 1: 1, 7: 1, 8: 1, 9: 1, 11: 1, 12: 1, 13: 1, 14: 1, 15: 1, 19: 1, 20: 1, 21: 1, 22: 2, 24: 1 };
+
+/** A stream per voice from the longs at 8: a note (0x7f a tie) and its duration, or a command and its arguments; 0 ends it. */
+function paulRobotham(v: DataView): Edit[] {
+  const out: Edit[] = [];
+  for (let voice = 0; voice < v.getUint16(0); voice++) {
+    for (let at = v.getUint32(8 + voice * 4); at < v.byteLength && v.getUint8(at) !== 0;) {
+      const b = v.getUint8(at);
+      if (b & 0x80) {
+        at += 1 + (PR_ARGUMENTS[b & 0x1f] ?? 0);
+        continue;
+      }
+      if (b < 60) out.push([at, [b > 1 ? b - 1 : b + 1]]);
+      at += 2;
+    }
+  }
+  return out;
+}
+
+const MCO_COMMANDS = ['note', 'two', 'one', 'one', 'one', 'one', 'end', 'call', 'end', 'one', 'none', 'callTransposed', 'none', 'end'] as const;
+
+/** Behind the 0x1c bytes of an Atari program header: streams of commands (number * 4) from the subsong table at 8, sub-sequences by number. */
+function markCookseyOld(v: DataView): Edit[] {
+  const base = 0x1c;
+  const sequences = v.getUint32(base);
+  const out = new Map<number, Edit>();
+  const walked = new Set<number>();
+  const walk = (start: number): void => {
+    if (walked.has(start)) return;
+    walked.add(start);
+    for (let at = base + start; at < v.byteLength;) {
+      const command = MCO_COMMANDS[v.getUint8(at++) / 4];
+      if (command === undefined || command === 'end') return;
+      if (command === 'note') out.set(at, [at, [v.getUint8(at) + 2]]);
+      if (command === 'call') walk(v.getUint32(base + sequences + v.getUint8(at) * 4));
+      if (command === 'callTransposed') walk(v.getUint32(base + sequences + v.getUint8(at + 1) * 4));
+      at += { note: 2, two: 2, callTransposed: 2, call: 1, one: 1, none: 0 }[command];
+    }
+  };
+  for (let voice = 0; voice < 4; voice++) walk(v.getUint32(base + 8 + voice * 4));
+  return [...out.values()];
+}
+
 interface Extra {
   companion?: string;
   /** A directory beside the song; every file in it goes to the player. */
   folder?: string;
   subsong?: number;
-  /** Quanta played before the edit, for a song too short for BEFORE. */
+  /** Quanta played before the edit, for a song too short for BEFORE, or one that starts no new note in the seconds after it (newtek). */
   before?: number;
   /**
    * The pitch of the later notes cannot be heard, so the notes of the voices are traced instead of the output.
@@ -765,6 +909,18 @@ const SONGS: [player: string, file: string, notes: (v: DataView) => Edit[], extr
   ['musicmaker', 'music-maker-4v/easystyleofmsx.mm4', musicMaker(0x18, 4)],
   ['musicmaker', 'musicmaker-v8/house2.mm8', musicMaker(0x18, 8)],
   ['musicmaker', 'musicmaker-v8/old/- unknown/moveback.sdata', musicMaker(0, 4), { companion: 'moveback.ip' }],
+  ['fcbsi', 'future-composer-bsi/newtek.bsi', fcBsi, { before: 500 }],
+  ['fcbsi', 'future-composer-bsi/song.bsi', fcBsi],
+  ['gluemon', 'gluemon/gnu-song.glue', glueMon],
+  ['gluemon', 'gluemon/memphis.glue', glueMon],
+  ['speedya1system', 'speedy-a1-system/digital voyage.sas', speedyA1],
+  ['quartet', 'quartet/qpa.DemoMusic', quartet, { companion: 'SMP.DemoMusic' }],
+  ['jamcracker', 'jamcracker/freehand-spreadtro.jam', jamCracker],
+  ['jamcracker', 'jamcracker/analogue_vibes.jam', jamCracker],
+  ['pumatracker', 'pumatracker/liquid kids - lv1a.puma', puma],
+  ['pumatracker', 'pumatracker/st-castle.puma', puma],
+  ['paulrobotham', 'paul-robotham/dawnpatrol-sad.dat', paulRobotham, { companion: 'mdtest.ssd' }],
+  ['markcooksey_old', 'mark-cooksey-old/mco.overlander', markCookseyOld],
 ];
 
 interface Nw {

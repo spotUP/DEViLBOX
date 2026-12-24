@@ -4,7 +4,7 @@ Ledger row: NUADE-IN-PLACE-OTHER-FORMATS. Brief: `thoughts/spot/briefs/nuadeinpl
 
 ## Result
 
-Update, later on 2026-12-24: 34 formats are switched on (five in patch 0020, eleven in patch 0022, six in patch 0023, six in patch 0024, one in patch 0026, five in patch 0027, see the second to sixth round below). 16 candidates of section 3 remain. The bullets below are the state before that.
+Update, later on 2026-12-24: 42 formats are switched on (five in patch 0020, eleven in patch 0022, six in patch 0023, six in patch 0024, one in patch 0026, five in patch 0027, eight in patch 0028, see the second to seventh round below). 8 candidates of section 3 remain. The bullets below are the state before that.
 
 - No format was switched on. The allow list is C code inside the WASM: `nw_module_replace` in `nuade-wasm/src/nuade_wasm.c` calls only `stk_replace_module` and `aps_replace_module` and returns 0 for every other player. Each new format needs C code and a WASM build, which the brief excludes.
 - No TypeScript change is needed. `public/nuade/Nuade.worklet.js` (`replaceModule`) already tries the replace for every format and falls back to the reload when it gets 0.
@@ -206,6 +206,23 @@ Songs in the test: je taime, ballade; pauker_rap_2; combat, imploder4; jug-hisco
 `public/data/songs/speedy-system/SnareDrum.ss` is no Speedy System song (no SPEEDY-SYSTEM header), and `pauker rap 2.ss` is a second copy, so that format has one local song.
 
 Remaining after this round, 16: beathoven 3 songs (its relocated code hunk is not read in full), then two each: musicalenlightenment, stevebarrett, quartet, pumatracker, professionalsoundartists, paulsummers, paulrobotham, jamcracker, howiedavies, gluemon, fcbsi, then one each: wallybeben, speedya1system, mikedavies, markcooksey_old.
+
+## Switched on, seventh round (agent nuadeinplace7, 2026-12-24): 8 formats of section 3
+
+Patch 0028, one WASM build. Songs in the test: the end of SONGS in nuadeInPlaceFiveMoreFormats.test.ts (12 songs).
+
+| Format | An edit may change | Must stay |
+|---|---|---|
+| fcbsi | pattern bytes, sequence entries, instruments | the sample places; the sequence commands 0xfc and 0xfd (they take an argument) |
+| gluemon | waveforms and patterns | header, envelopes, percussion, orders |
+| speedya1system | cells | bytes before 0x1010 (header, order list), sample tables, the places of the end cells (0xff) |
+| quartet | voice words (the edited song must pass the check of a load) | the tempo, the end words (0xffff), whether the song loops |
+| jamcracker | the rows of the patterns | everything else (decoded at load). The player now keeps its own copy of the file |
+| pumatracker | orders, track entries, sequences, sample bytes | position count, the places of tracks, sequences and samples |
+| paulrobotham | notes, durations, command arguments | command bytes and their places, stream ends, header, tables, instruments |
+| markcooksey_old | command arguments (notes, rests, volumes, transpositions) | command bytes, the numbers of the called sub-sequences, tables, samples. Songs of the driver kind (mcr. with a separate mcs. file) are refused: the opened file is the player there, not the data |
+
+Remaining after this round, 8, not read yet: beathoven (3 songs), musicalenlightenment, stevebarrett, professionalsoundartists, paulsummers, howiedavies (two each), wallybeben, mikedavies (one each).
 
 ## Next step (one WASM build)
 
