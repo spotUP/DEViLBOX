@@ -510,7 +510,7 @@ export function readPumaTracker(buffer: ArrayBuffer, filename: string, waveNames
   });
 
   // The player's instrument is (typed + instrTranspose) & 0x1F (pumatracker.c read_track_entry).
-  // shortcut: instrument 0 names the plain period; the player then keeps the wave the voice had, name that one when a song does it.
+  // Instrument 0 (after the transpose) has no sequences: the player sets the voice's volume to 0, so the plain period name is all there is.
   const waveShift = (pattern: number, _row: number, channel: number, instrument: number): number =>
     waveNames ? pumaWaveShift(waveformIndices[((instrument + (orders[patternOrder[pattern]]?.channels[channel]?.instrTranspose ?? 0)) & 0x1F) - 1] ?? -1) : 0;
 

@@ -604,8 +604,9 @@ export interface ManiacsOfNoiseEditResult { data: Uint8Array; patched: number; w
 
 /**
  * Write the grid's note edits into the module. A changed note cell becomes the stored note byte whose period (with the
- * placement's instrument tuning) reads as that typed note, nearest to the current byte; the edit is made
- * in place, so an unedited export is byte-identical. A note typed inside a Note, Release or Rest item's ticks splits
+ * placement's instrument tuning) reads as that typed note, nearest to the current byte; a note whose instrument alone
+ * changed gets the byte that keeps its name with the new instrument's tuning and wave length. The edit is made in place,
+ * so an unedited export is byte-identical. A note typed inside a Note, Release or Rest item's ticks splits
  * the item: the pattern is rewritten with the split (appended to the module when it grows, and the sequence words of this
  * subsong repointed; the old pattern stays for other subsongs). Placements that play one byte must agree, else the byte is left
  * and a warning returned. Instrument, volume and slide columns are written to their command argument bytes; lengths are not.
@@ -625,20 +626,34 @@ export function applyManiacsOfNoiseGridEdits(source: Uint8Array, edited: Pattern
     if (!w) { w = { bytes: new Set(), edited: false }; wanted.set(offset, w); }
     return w;
   };
+  // The instrument names the note (tuning, wave length), so notes are matched in the module that holds the instrument edits.
+  const instrumentWants = new Map<number, Set<number>>();
+  for (const pl of base.placements) {
+    if (pl.instrumentAt < 0) continue;
+    const ins = cellAt(pl.voice, pl.tick)?.instrument ?? pl.instrument;
+    instrumentWants.set(pl.instrumentAt, (instrumentWants.get(pl.instrumentAt) ?? new Set<number>()).add(ins));
+  }
+  const reinstrumented = new Uint8Array(source);
+  for (const [offset, wants] of instrumentWants) {
+    const [ins] = wants;
+    if (wants.size === 1 && ins >= 1 && ins <= base.instrumentCount) reinstrumented[offset] = ins - 1;
+  }
+  const named = new Map(buildManiacsOfNoiseGrid(reinstrumented, '', subsong)?.placements.map(p => [`${p.voice}:${p.tick}`, p]));
   for (const pl of base.placements) {
     placed.add(`${pl.voice}:${pl.tick}`);
+    const plays = named.get(`${pl.voice}:${pl.tick}`) ?? pl;
     const cell = cellAt(pl.voice, pl.tick);
     const w = slot(pl.offset);
     const current = source[pl.offset];
     if (!cell) { w.bytes.add(current); continue; }
     const want = cell.note ?? 0;
-    if (want === pl.note) w.bytes.add(current);
+    if (want === plays.note) w.bytes.add(current);
     else {
       let byte = -1;
       if (isPitchedNote(want)) {
         for (let d = 0; d < 256 && byte < 0; d++) {
           for (const b of [current - d, current + d]) {
-            if (b >= 0 && b < 256 && isNoteByte(m.layout.version, b) && typedNote(source, m, b, pl.transpose, pl.tuning, pl.waveShift)?.note === want) { byte = b; break; }
+            if (b >= 0 && b < 256 && isNoteByte(m.layout.version, b) && typedNote(source, m, b, pl.transpose, plays.tuning, plays.waveShift)?.note === want) { byte = b; break; }
           }
         }
       }

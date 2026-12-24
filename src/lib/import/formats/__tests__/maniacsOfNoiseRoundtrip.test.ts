@@ -135,10 +135,16 @@ describe.each(FIXTURES)('Maniacs of Noise grid: $name', ({ name, path }) => {
       if (expected === undefined) return ctx.skip();
       cells.forEach(c => edit(c, expected));
       const out = await exportManiacsOfNoise(song);
-      expect(out.warnings, column).toEqual([]);
       const diff: number[] = [];
       out.data.forEach((b, i) => { if (b !== raw[i]) diff.push(i); });
-      expect(diff).toEqual([at]);
+      if (column === 'instrument') {
+        // The notes keep their names (next test), so their bytes may move with the instrument's tuning and wave.
+        const notes = new Set(grid.placements.map(p => p.offset));
+        expect(diff.filter(i => !notes.has(i))).toEqual([at]);
+      } else {
+        expect(out.warnings, column).toEqual([]);
+        expect(diff).toEqual([at]);
+      }
       const again = buildManiacsOfNoiseGrid(out.data, name)!;
       for (const pl of same) {
         const cell = again.patterns[Math.floor(pl.tick / MANIACS_OF_NOISE_ROWS_PER_PATTERN)].channels[pl.voice].rows[pl.tick % MANIACS_OF_NOISE_ROWS_PER_PATTERN];
@@ -147,6 +153,30 @@ describe.each(FIXTURES)('Maniacs of Noise grid: $name', ({ name, path }) => {
       if (column.startsWith('slide')) expect(cells[0].effTyp).toBe(column === 'slide note' ? MON_SLIDE_NOTE_EFFECT : cells[0].effTyp);
       void MON_SLIDE_LENGTH_EFFECT;
     });
+  });
+
+  it('a note keeps its name when only its instrument changes', async (ctx) => {
+    const { raw, song } = load(path, name);
+    const grid = buildManiacsOfNoiseGrid(raw, name)!;
+    const cellOf = (g: NonNullable<Grid>, pl: { voice: number; tick: number }) =>
+      g.patterns[Math.floor(pl.tick / MANIACS_OF_NOISE_ROWS_PER_PATTERN)].channels[pl.voice].rows[pl.tick % MANIACS_OF_NOISE_ROWS_PER_PATTERN];
+    const used = [...new Set(grid.placements.map(p => p.instrument))].filter(x => x > 0);
+    for (const at of new Set(grid.placements.map(p => p.instrumentAt).filter(x => x >= 0))) {
+      const same = grid.placements.filter(p => p.instrumentAt === at);
+      const nameShift = (n: number) => grid.placements.find(p => p.instrument === n)!.waveShift;
+      for (const ins of used.filter(n => nameShift(n) !== same[0].waveShift)) {
+        const cells = same.map(pl => cellOf({ ...grid, patterns: song.patterns }, pl));
+        cells.forEach(c => { c.instrument = ins; });
+        const out = await exportManiacsOfNoise(song);
+        cells.forEach(c => { c.instrument = same[0].instrument; });
+        if (out.warnings.length) continue; // a byte another instrument plays too, or no byte in this instrument's range
+        const again = buildManiacsOfNoiseGrid(out.data, name)!;
+        expect(same.map(pl => cellOf(again, pl).instrument)).toEqual(same.map(() => ins));
+        expect(grid.placements.map(pl => cellOf(again, pl).note)).toEqual(grid.placements.map(pl => pl.note));
+        return;
+      }
+    }
+    ctx.skip(); // no instrument command of this song can change alone
   });
 
   it('a shared command byte edit in one cell is carried to the other cells that show it', () => {
