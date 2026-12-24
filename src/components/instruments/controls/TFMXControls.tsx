@@ -745,6 +745,10 @@ export const TFMXControls: React.FC<TFMXControlsProps> = ({ config, onChange, ua
           </Button>
         ))}
       </div>
+      {/* Sound sequence $80: the player sets no sound and keeps the channel's (HippelDecoder::setInstrument). */}
+      {config.volModSeqData[1] === 0x80 && (
+        <p className="px-3 pt-2 text-[11px] text-text-muted">No sound of its own. It keeps the sound the channel already plays.</p>
+      )}
       {activeTab === 'summary' && renderSummary()}
       {activeTab === 'volmod'  && renderVolMod()}
       {activeTab === 'sndmod'  && renderSndMod()}

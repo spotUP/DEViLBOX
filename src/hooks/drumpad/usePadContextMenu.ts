@@ -714,6 +714,7 @@ function assignSynthWithSynthPreset(
     presetName: preset.name,
     synthConfig: {
       ...pad.synthConfig,
+      ...(preset.volume !== undefined && { volume: preset.volume }),
       ...synthPresetToInstrumentFields(synthType, preset.config),
       id: padInstId,
     } as any,

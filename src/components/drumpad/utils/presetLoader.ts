@@ -133,7 +133,7 @@ function createCollectionFromSynthPresets(
       name: sp.name,
       synthType,
       effects: [],
-      volume: -10,
+      volume: sp.volume ?? -10,
       ...synthPresetToInstrumentFields(synthType, sp.config),
       pan: 0,
     }

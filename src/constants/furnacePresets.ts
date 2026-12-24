@@ -142,9 +142,9 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
       feedback: 6,
       operators: [
         op({ mult: 1, tl: 15, ar: 31, dr: 5, sl: 1, rr: 6 }),
-        op({ mult: 3, tl: 40, ar: 31, dr: 8, sl: 3, rr: 8, dt: 2 }),
-        op({ mult: 2, tl: 35, ar: 31, dr: 10, sl: 4, rr: 8, dt: -2 }),
-        op({ mult: 1, tl: 25, ar: 31, dr: 12, sl: 5, rr: 10, am: true }),
+        op({ mult: 3, tl: 15, ar: 31, dr: 8, sl: 3, rr: 8, dt: 2 }),
+        op({ mult: 2, tl: 10, ar: 31, dr: 10, sl: 4, rr: 8, dt: -2 }),
+        op({ mult: 1, tl: 0, ar: 31, dr: 12, sl: 5, rr: 10, am: true }),
       ],
       macros: [], opMacros: [], wavetables: []
     }
@@ -1292,8 +1292,8 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
       operators: [
         op({ mult: 1, tl: 18, ar: 31, dr: 10, sl: 3, rr: 8 }),
         op({ mult: 14, tl: 48, ar: 31, dr: 14, sl: 5, rr: 10, dt: 1 }),
-        op({ mult: 1, tl: 20, ar: 31, dr: 12, sl: 4, rr: 10 }),
-        op({ mult: 1, tl: 45, ar: 31, dr: 16, sl: 6, rr: 12 }),
+        op({ mult: 1, tl: 0, ar: 31, dr: 12, sl: 4, rr: 10 }),
+        op({ mult: 1, tl: 25, ar: 31, dr: 16, sl: 6, rr: 12 }),
       ],
       macros: [], opMacros: [], wavetables: []
     }

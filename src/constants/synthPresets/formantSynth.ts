@@ -7,6 +7,7 @@ export const FORMANT_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Vowel A',
     description: '"Ahhh" sound',
     category: 'pad',
+    volume: -13,
     config: {
       vowel: 'A',
       vowelMorph: { target: 'A', amount: 0, rate: 1, mode: 'manual' },
@@ -21,6 +22,7 @@ export const FORMANT_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Vowel E',
     description: '"Ehh" sound',
     category: 'pad',
+    volume: -16.5,
     config: {
       vowel: 'E',
       vowelMorph: { target: 'E', amount: 0, rate: 1, mode: 'manual' },
@@ -35,6 +37,7 @@ export const FORMANT_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Vowel I',
     description: '"Eee" sound',
     category: 'lead',
+    volume: -16,
     config: {
       vowel: 'I',
       vowelMorph: { target: 'I', amount: 0, rate: 1, mode: 'manual' },
@@ -49,6 +52,7 @@ export const FORMANT_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Vowel O',
     description: '"Ohh" sound',
     category: 'pad',
+    volume: -20,
     config: {
       vowel: 'O',
       vowelMorph: { target: 'O', amount: 0, rate: 1, mode: 'manual' },
@@ -63,6 +67,7 @@ export const FORMANT_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Vowel U',
     description: '"Ooo" sound',
     category: 'pad',
+    volume: -19,
     config: {
       vowel: 'U',
       vowelMorph: { target: 'U', amount: 0, rate: 1, mode: 'manual' },
@@ -77,6 +82,7 @@ export const FORMANT_SYNTH_PRESETS: SynthPreset[] = [
     name: 'A to E Morph',
     description: 'Morphing between vowels',
     category: 'pad',
+    volume: -17,
     config: {
       vowel: 'A',
       vowelMorph: { target: 'E', amount: 50, rate: 1, mode: 'lfo' },
@@ -90,6 +96,7 @@ export const FORMANT_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Choir',
     description: 'Evolving choir pad',
     category: 'pad',
+    volume: -19,
     config: {
       vowel: 'A',
       vowelMorph: { target: 'O', amount: 60, rate: 0.5, mode: 'lfo' },
@@ -103,6 +110,7 @@ export const FORMANT_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Robot',
     description: 'Robotic voice',
     category: 'fx',
+    volume: -17,
     config: {
       vowel: 'E',
       vowelMorph: { target: 'I', amount: 40, rate: 8, mode: 'lfo' },
@@ -116,6 +124,7 @@ export const FORMANT_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Talking',
     description: 'Speech-like sound',
     category: 'lead',
+    volume: -13.5,
     config: {
       vowel: 'A',
       vowelMorph: { target: 'I', amount: 70, rate: 2, mode: 'envelope' },
@@ -129,6 +138,7 @@ export const FORMANT_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Whisper',
     description: 'Breathy whisper',
     category: 'pad',
+    volume: -21,
     config: {
       vowel: 'O',
       vowelMorph: { target: 'U', amount: 30, rate: 0.3, mode: 'lfo' },
@@ -143,6 +153,7 @@ export const FORMANT_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Square Vocal',
     description: 'Square wave formant',
     category: 'lead',
+    volume: -14.5,
     config: {
       vowel: 'A',
       vowelMorph: { target: 'E', amount: 0, rate: 1, mode: 'manual' },
@@ -156,6 +167,7 @@ export const FORMANT_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Vocal Bass',
     description: 'Deep vocal bass',
     category: 'bass',
+    volume: -12,
     config: {
       vowel: 'O',
       vowelMorph: { target: 'U', amount: 20, rate: 0.5, mode: 'lfo' },
@@ -170,6 +182,7 @@ export const FORMANT_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Vocal Lead',
     description: 'Singing lead sound',
     category: 'lead',
+    volume: -15.5,
     config: {
       vowel: 'I',
       vowelMorph: { target: 'A', amount: 30, rate: 3, mode: 'envelope' },
@@ -183,6 +196,7 @@ export const FORMANT_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Alien',
     description: 'Strange alien voice',
     category: 'fx',
+    volume: -18,
     config: {
       vowel: 'E',
       vowelMorph: { target: 'U', amount: 80, rate: 5, mode: 'lfo' },
@@ -197,6 +211,7 @@ export const FORMANT_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Angelic',
     description: 'Heavenly choir',
     category: 'pad',
+    volume: -19.5,
     config: {
       vowel: 'A',
       vowelMorph: { target: 'O', amount: 40, rate: 0.2, mode: 'lfo' },
@@ -210,6 +225,7 @@ export const FORMANT_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Opera',
     description: 'Operatic voice',
     category: 'pad',
+    volume: -17.5,
     config: {
       vowel: 'A',
       vowelMorph: { target: 'O', amount: 50, rate: 1.5, mode: 'lfo' },
@@ -224,6 +240,7 @@ export const FORMANT_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Wide Vowel',
     description: 'Wide bandwidth formant',
     category: 'pad',
+    volume: -14.5,
     config: {
       vowel: 'A',
       vowelMorph: { target: 'E', amount: 0, rate: 1, mode: 'manual' },
@@ -238,6 +255,7 @@ export const FORMANT_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Narrow Vowel',
     description: 'Tight resonant formant',
     category: 'lead',
+    volume: -13.5,
     config: {
       vowel: 'I',
       vowelMorph: { target: 'E', amount: 0, rate: 1, mode: 'manual' },
@@ -252,6 +270,7 @@ export const FORMANT_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Vowel Sweep',
     description: 'Full vowel sweep',
     category: 'fx',
+    volume: -16.5,
     config: {
       vowel: 'A',
       vowelMorph: { target: 'U', amount: 100, rate: 0.1, mode: 'lfo' },
@@ -265,6 +284,7 @@ export const FORMANT_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Vocal Pluck',
     description: 'Short vocal pluck',
     category: 'pluck',
+    volume: -10.5,
     config: {
       vowel: 'E',
       vowelMorph: { target: 'A', amount: 60, rate: 1, mode: 'envelope' },

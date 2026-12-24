@@ -60,4 +60,12 @@ describe('a preset picked from the pad menu', () => {
       expect((row.config as unknown as InstrumentConfig)[field], synthType).toEqual(preset.config);
     }
   });
+
+  it('a preset with its own volume keeps it, from the menu and from the browser', () => {
+    const { preset, sound } = pick('FormantSynth');
+    expect(preset.volume).toEqual(expect.any(Number));
+    expect(sound.volume).toBe(preset.volume);
+    const row = getAllPresets(buildPresetIndex()).find((p) => p.synthType === 'FormantSynth' && p.id.startsWith('synth-') && p.name === preset.name)!;
+    expect((row.config as unknown as InstrumentConfig).volume).toBe(preset.volume);
+  });
 });

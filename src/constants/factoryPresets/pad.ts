@@ -144,7 +144,7 @@ export const PAD_PRESETS: InstrumentPreset['config'][] = [
       brightness: 60,
     },
     effects: [],
-    volume: -12,
+    volume: -20,
     pan: 0,
   },
   {

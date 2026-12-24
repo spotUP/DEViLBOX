@@ -291,7 +291,7 @@ export const LEAD_PRESETS: InstrumentPreset['config'][] = [
       brightness: 80,
     },
     effects: [],
-    volume: -10,
+    volume: -21.5,
     pan: 0,
   },
 ];
