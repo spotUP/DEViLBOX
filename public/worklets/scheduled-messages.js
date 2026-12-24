@@ -24,6 +24,8 @@ if (!globalThis.__devilboxScheduledMessages) {
     const deliver = (ev) => { if (handler) handler(ev); };
     const route = (ev) => {
       const d = ev && ev.data;
+      // The idle gate runs no quantum after a dispose, so one held behind waiting notes would never free the player.
+      if (d && (d.type === 'dispose' || d.cmd === 'dispose')) { queue.length = 0; deliver(ev); return; }
       const t = d && typeof d.atTime === 'number' ? d.atTime : null;
       if (queue.length === 0 && (t === null || t <= currentTime)) { deliver(ev); return; }
       queue.push({ t: t === null ? queue[queue.length - 1].t : Math.max(t, queue.length ? queue[queue.length - 1].t : 0), ev });

@@ -83,7 +83,11 @@ if (!globalThis.__dbxIdleGate) {
         super(...args);
         this.port.addEventListener('message', (e) => {
           const d = e.data;
-          if (d && (d.type === 'dispose' || d.cmd === 'dispose')) this.__disposed = true;
+          if (!d || (d.type !== 'dispose' && d.cmd !== 'dispose')) return;
+          this.__disposed = true;
+          // An open port keeps its handlers, and with them this processor and its wasm memory, for the life of the page.
+          // The processor's own handler still gets this message: close() stops later ones only.
+          this.port.close?.();
         });
         // Setting onmessage starts a port; a processor that listens to nothing must be started here.
         if (!this.port.onmessage) this.port.start?.();

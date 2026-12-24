@@ -131,7 +131,7 @@ export function connectChainOutput(
   if (activeAnalyser) connectAudio(output, activeAnalyser.input);
 }
 
-const rebuildQueues = new WeakMap<object, Map<number, Promise<void>>>();
+const rebuildQueues = new WeakMap<object, Map<number, { tail: Promise<void>; owner: { disposed: boolean } }>>();
 
 type CloneInput = { input: Tone.Gain; owner: object };
 // Per (instrument, channel) chain inputs for per-voice clones, keyed by the stable chain map.
@@ -256,10 +256,12 @@ export function buildInstrumentEffectChain(
   // ctx is a fresh object per call (ToneEngine getter); its chain map is the stable owner.
   let queues = rebuildQueues.get(ctx.instrumentEffectChains);
   if (!queues) { queues = new Map(); rebuildQueues.set(ctx.instrumentEffectChains, queues); }
-  const run = (queues.get(key) ?? Promise.resolve()).then(() => buildChainNow(ctx, key, effects, instrument));
+  const waiting = queues.get(key);
+  const owner = waiting && !waiting.owner.disposed ? waiting.owner : { disposed: false };
+  const run = (waiting?.tail ?? Promise.resolve()).then(() => buildChainNow(ctx, key, effects, instrument, owner));
   const tail = run.catch(() => undefined);
-  queues.set(key, tail);
-  void tail.then(() => { if (queues.get(key) === tail) queues.delete(key); });
+  queues.set(key, { tail, owner });
+  void tail.then(() => { if (queues.get(key)?.tail === tail) queues.delete(key); });
   return run;
 }
 
@@ -286,8 +288,10 @@ async function buildChainNow(
   ctx: InstrumentEffectsContext,
   key: number,
   effects: EffectConfig[],
-  instrument: Tone.ToneAudioNode | DevilboxSynth
+  instrument: Tone.ToneAudioNode | DevilboxSynth,
+  owner: { disposed: boolean }
 ): Promise<void> {
+  if (owner.disposed) return;
   // Filter to only enabled effects
   let enabledEffects = effects.filter((fx) => fx.enabled);
 
@@ -297,6 +301,13 @@ async function buildChainNow(
   if (enabledEffects.length > 0) {
     const created = await Promise.allSettled(enabledEffects.map((config) => InstrumentFactory.createEffect(config)));
     effectNodes = created.flatMap((r) => (r.status === 'fulfilled' ? [r.value as Tone.ToneAudioNode] : []));
+    if (owner.disposed) {
+      // The next song loaded meanwhile: a chain stored now has no instrument, so nothing would ever dispose it.
+      for (const node of effectNodes) {
+        try { node.dispose(); } catch { /* already disposed */ }
+      }
+      return;
+    }
     const failedTypes = enabledEffects.filter((_, i) => created[i].status === 'rejected').map((fx) => fx.type);
     if (failedTypes.length > 0) {
       const hasOldChain = ctx.instrumentEffectChains.has(key);
@@ -563,6 +574,8 @@ export function disposeInstrumentEffectChain(
   key: number
 ): void {
   restingChains.get(ctx.instrumentEffectChains)?.delete(key);
+  const building = rebuildQueues.get(ctx.instrumentEffectChains)?.get(key);
+  if (building) building.owner.disposed = true;
   const chain = ctx.instrumentEffectChains.get(key);
   if (chain) {
     releaseEffectChain(ctx, chain);

@@ -24,7 +24,7 @@ vi.mock('../../ChannelFilterManager', () => ({
 vi.mock('../connectAudio', () => ({ connectAudio: vi.fn() }));
 
 import { InstrumentFactory } from '../../InstrumentFactory';
-import { buildInstrumentEffectChain, type InstrumentEffectsContext } from '../InstrumentEffectsChain';
+import { buildInstrumentEffectChain, disposeInstrumentEffectChain, type InstrumentEffectsContext } from '../InstrumentEffectsChain';
 import { useNotificationStore } from '@stores/useNotificationStore';
 
 const KEY = 3 << 16;
@@ -107,5 +107,29 @@ describe('atomic instrument effect rebuild', () => {
     // output gain + one effect remain alive; the first chain was disposed
     expect(live.chains).toBe(2);
     for (const call of inst.disconnect.mock.calls) expect(call.length).toBe(1);
+  });
+
+  it('an instrument disposed while its effects load leaves nothing behind, and the next one at its key gets its chain', async () => {
+    const ctx = makeCtx();
+    const old = { connect: vi.fn(), disconnect: vi.fn() };
+    const next = { connect: vi.fn(), disconnect: vi.fn() };
+    vi.mocked(InstrumentFactory.createEffect).mockImplementation(async () => {
+      await Promise.resolve();
+      live.chains++;
+      return makeFx() as never;
+    });
+    const building = buildInstrumentEffectChain(ctx, KEY, fx('a'), old as never);
+    await Promise.resolve();
+    disposeInstrumentEffectChain(ctx, KEY); // the next song loads
+    await building;
+    expect(live.chains, 'nodes left by the replaced song').toBe(0);
+    expect(ctx.instrumentEffectChains.size).toBe(0);
+    expect(old.connect).not.toHaveBeenCalled();
+
+    const again = buildInstrumentEffectChain(ctx, KEY, fx('a'), old as never);
+    disposeInstrumentEffectChain(ctx, KEY);
+    await Promise.all([again, buildInstrumentEffectChain(ctx, KEY, fx('b'), next as never)]);
+    expect(live.chains).toBe(2);
+    expect(ctx.instrumentEffectChains.size).toBe(1);
   });
 });

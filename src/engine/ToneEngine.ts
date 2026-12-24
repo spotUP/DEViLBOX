@@ -4929,6 +4929,25 @@ export class ToneEngine {
       }
     });
 
+    this.endVoicesAndSlices(now);
+
+    // Silence Furnace chip engine outputs — their audio flows through the shared
+    // engine outputGain, not through individual synth .output GainNodes
+    this.muteChipEngineOutputs(now);
+
+    // Stop all active looping players before clearing the map
+    // This is critical for samples with loops - they continue playing until explicitly stopped
+    this.channelActivePlayer.forEach((player) => {
+      try {
+        stopPlayerKeepLoop(player, now);
+      } catch { /* ignored */ }
+    });
+    this.channelPitchState.clear();
+    this.channelActivePlayer.clear();
+  }
+
+  /** Stop and dispose every voice and slice player: their nodes belong to no instrument, so nothing else would. */
+  private endVoicesAndSlices(now: number): void {
     // Stop all active voice clones (critical for 'Synth' type which creates per-note clones
     // that aren't in this.instruments — without this, cloned voices keep playing forever)
     // A mono voice IS a registered instrument, already released by the loop above: only its
@@ -4944,20 +4963,6 @@ export class ToneEngine {
     });
     this.activeVoices.clear();
 
-    // Silence Furnace chip engine outputs — their audio flows through the shared
-    // engine outputGain, not through individual synth .output GainNodes
-    this.muteChipEngineOutputs(now);
-
-    // Stop all active looping players before clearing the map
-    // This is critical for samples with loops - they continue playing until explicitly stopped
-    this.channelActivePlayer.forEach((player) => {
-      try {
-        stopPlayerKeepLoop(player, now);
-      } catch { /* ignored */ }
-    });
-    this.channelPitchState.clear();
-    this.channelActivePlayer.clear();
-
     // Stop and dispose all active slice players
     this.slicePlayersMap.forEach((player) => {
       try {
@@ -4970,7 +4975,6 @@ export class ToneEngine {
       }
     });
     this.slicePlayersMap.clear();
-
   }
 
   private readonly chipEngineDuck = new EngineGainDuck();
@@ -5071,6 +5075,7 @@ export class ToneEngine {
     this._sunvoxOutputConnected = false;
     clearConnectedNativeOutputs();
 
+    this.endVoicesAndSlices(Tone.now());
     const allKeys = Array.from(this.instruments.keys());
     allKeys.forEach((key) => {
       this.disposeInstrumentByKey(key);
@@ -5079,7 +5084,6 @@ export class ToneEngine {
     this.instrumentLoadingPromises.clear();
     this.pendingEffectChains.clear();
     this.decodedAudioBuffers.clear();
-    this.activeVoices.clear();
     this.channelLastNote.clear();
     this.channelMuteStates.clear();
     this.channelPitchState.clear();

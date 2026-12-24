@@ -97,6 +97,14 @@ describe('scheduled worklet messages', () => {
     expect(p.applied.map((a) => a.type)).toEqual(['now', 'noteOn', 'noteOff', 'afterTimed']);
   });
 
+  it('dispose reaches the processor at once, ahead of waiting notes: no quantum runs after it', () => {
+    const { Proc } = loadScheduler();
+    const p = new Proc() as unknown as { port: { slot: (e: { data: Msg }) => void }; applied: Array<{ type: string }> };
+    p.port.slot({ data: { type: 'noteOn', atTime: 1.0 } });
+    p.port.slot({ data: { type: 'dispose' } });
+    expect(p.applied.map((a) => a.type)).toEqual(['dispose']);
+  });
+
   it('FCSynth hands its scheduled time to the engine message', () => {
     const sent: Array<Record<string, unknown>> = [];
     const synth = Object.create(FCSynth.prototype) as FCSynth;
