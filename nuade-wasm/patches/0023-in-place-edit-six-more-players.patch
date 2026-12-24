@@ -1,0 +1,402 @@
+diff --color -ruN orig/include/nuade/players/maximumeffect.h work/include/nuade/players/maximumeffect.h
+--- a/include/nuade/players/maximumeffect.h	2026-12-24 13:23:33
++++ b/include/nuade/players/maximumeffect.h	2026-12-24 13:23:33
+@@ -159,6 +159,11 @@
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ MxePlayer* mxe_from_nuade(NuadeSong* song);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0023): `data` replaces the bytes of the module that is playing and
++// is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a module
++// of the same size with the same tables whose commands keep their length.
++bool mxe_replace_module(MxePlayer* player, const uint8_t* data, size_t size);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --color -ruN orig/include/nuade/players/richardjoseph.h work/include/nuade/players/richardjoseph.h
+--- a/include/nuade/players/richardjoseph.h	2026-12-24 13:23:33
++++ b/include/nuade/players/richardjoseph.h	2026-12-24 13:23:33
+@@ -207,6 +207,11 @@
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ RjpPlayer* rjp_from_nuade(NuadeSong* song);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0023): `data` replaces the bytes of the module that is playing and
++// is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a module
++// of the same size with the same tables whose commands keep their length.
++bool rjp_replace_module(RjpPlayer* player, const uint8_t* data, size_t size);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --color -ruN orig/include/nuade/players/scottjohnston.h work/include/nuade/players/scottjohnston.h
+--- a/include/nuade/players/scottjohnston.h	2026-12-24 13:23:33
++++ b/include/nuade/players/scottjohnston.h	2026-12-24 13:23:33
+@@ -177,6 +177,11 @@
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ SjPlayer* sj_from_nuade(NuadeSong* song);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0023): `data` replaces the bytes of the module that is playing and
++// is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a module
++// of the same size with the same tables.
++bool sj_replace_module(SjPlayer* player, const uint8_t* data, size_t size);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --color -ruN orig/include/nuade/players/sonix.h work/include/nuade/players/sonix.h
+--- a/include/nuade/players/sonix.h	2026-12-24 13:23:33
++++ b/include/nuade/players/sonix.h	2026-12-24 13:23:33
+@@ -226,6 +226,11 @@
+ // The Sonix state behind a song opened with the sonix player; nullptr when the song is another player's.
+ SonixSong* sonix_from_nuade(NuadeSong* song);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0023): `data` replaces the bytes of the module that is playing and
++// is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a module
++// of the same size with the same tables.
++bool sonix_replace_module(SonixSong* song, const uint8_t* data, size_t size);
++
+ // Write the per-tick channel state to `path` ("-" = stderr, "" = off), for A/B against the original. False if the file
+ // cannot be opened.
+ bool sonix_set_dump_file(SonixSong* song, const char* path);
+diff --color -ruN orig/include/nuade/players/specialfx.h work/include/nuade/players/specialfx.h
+--- a/include/nuade/players/specialfx.h	2026-12-24 13:23:33
++++ b/include/nuade/players/specialfx.h	2026-12-24 13:23:33
+@@ -191,6 +191,11 @@
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ JdPlayer* jd_from_nuade(NuadeSong* song);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0023): `data` replaces the bytes of the module that is playing and
++// is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a module
++// of the same size with the same tables whose commands keep their length.
++bool jd_replace_module(JdPlayer* player, const uint8_t* data, size_t size);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --color -ruN orig/include/nuade/players/suntronic.h work/include/nuade/players/suntronic.h
+--- a/include/nuade/players/suntronic.h	2026-12-24 13:23:33
++++ b/include/nuade/players/suntronic.h	2026-12-24 13:23:33
+@@ -189,6 +189,11 @@
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ SunPlayer* sun_from_nuade(NuadeSong* song);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0023): `data` replaces the bytes of the module that is playing and
++// is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a module
++// of the same size with the same tables whose commands keep their length.
++bool sun_replace_module(SunPlayer* player, const uint8_t* data, size_t size);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --color -ruN orig/players/maximumeffect/mxe_module.c work/players/maximumeffect/mxe_module.c
+--- a/players/maximumeffect/mxe_module.c	2026-12-24 13:23:33
++++ b/players/maximumeffect/mxe_module.c	2026-12-24 13:23:33
+@@ -420,3 +420,49 @@
+     }
+     return load_named(song_path, io, SHARED_SAMPLES, samples);
+ }
++
++// Edited module in place
++
++// Words of one kind take the same place in a pattern: a note or duration, a command, or a command with a second word.
++static uint32_t word_kind(uint16_t word) {
++    return (word & 0x8000) != 0 ? 0 : command_has_extra((MxeCommand)(word >> 8)) ? 1 : 2;
++}
++
++// The position lists of every record, up to and with their end marks: the voices stand in them.
++static bool same_lists(const MxeModule* was, const MxeModule* is) {
++    for (uint32_t subsong = 0; subsong < was->subsong_count; subsong++) {
++        const MxeRecord record = mxe_record(was, subsong);
++        for (uint32_t v = 0; v < MXE_VOICES; v++) {
++            uint32_t end = record.list[v];
++            while (end != 0 && !mxe_list_entry(was, end).end) {
++                end += MXE_LIST_ENTRY_BYTES;
++            }
++            if (end != 0
++                && !nuade_same_bytes(was->bytes, is->bytes, was->size, record.list[v],
++                                     (size_t)end + MXE_LIST_ENTRY_BYTES)) {
++                return false;
++            }
++        }
++    }
++    return true;
++}
++
++bool mxe_replace_module(MxePlayer* player, const uint8_t* data, size_t size) {
++    MxeModule* m = &player->module;
++    MxeModule fresh;
++    if (size != m->size || !mxe_module_parse(&fresh, data, size) || !mxe_module_validate(&fresh)
++        || !mxe_samples_check(&player->samples, &fresh) || fresh.grid_ticks != m->grid_ticks
++        || fresh.subsong_count != m->subsong_count
++        || !nuade_same_bytes(m->bytes, data, size, 0, RECORD_FIRST + (size_t)m->subsong_count * RECORD_BYTES)
++        || !same_lists(m, &fresh)) {
++        return false;
++    }
++    for (size_t at = 0; at + 2 <= size; at += 2) {
++        if (word_kind(nuade_read_be16(m->bytes + at)) != word_kind(nuade_read_be16(data + at))) {
++            return false;
++        }
++    }
++    memcpy(player->bytes, data, size);
++    memcpy(m->uses_instrument, fresh.uses_instrument, sizeof(m->uses_instrument));
++    return true;
++}
+diff --color -ruN orig/players/richardjoseph/rjp_module.c work/players/richardjoseph/rjp_module.c
+--- a/players/richardjoseph/rjp_module.c	2026-12-24 13:23:33
++++ b/players/richardjoseph/rjp_module.c	2026-12-24 13:23:56
+@@ -289,3 +289,37 @@
+ uint32_t rjp_subsong_count(const RjpPlayer* player) {
+     return player->module.subsong_count;
+ }
++
++// Edited module in place
++
++// A note and the commands without parameters take one byte in the pattern stream; every other command stays itself.
++static uint8_t stream_class(uint8_t byte) {
++    return byte < 0x80 || byte == 0x81 || byte == 0x87 || byte == 0x88 ? 0 : byte;
++}
++
++bool rjp_replace_module(RjpPlayer* player, const uint8_t* data, size_t size) {
++    RjpModule* m = &player->module;
++    RjpModule fresh = { 0 };
++    if (size != m->image.size || !rjp_probe(data, size) || !parse_layout(data, size, &fresh)) {
++        return false;
++    }
++    fresh.image = (RjpImage) { .data = malloc(size), .size = (uint32_t)size };
++    if (fresh.image.data == nullptr) {
++        return false;
++    }
++    memcpy(fresh.image.data, data, size);
++    repair_known_modules(&fresh);
++    // Section sizes, instruments (the voices copied them), envelopes, songs, offsets and pattern lists stay
++    const uint8_t* was = m->image.data;
++    const uint8_t* is = fresh.image.data;
++    const size_t end = (size_t)m->patterns.offset + m->patterns.size;
++    bool same = nuade_same_bytes(was, is, size, 0, m->patterns.offset) && nuade_same_bytes(was, is, size, end, size);
++    for (size_t at = m->patterns.offset; same && at < end; at++) {
++        same = stream_class(was[at]) == stream_class(is[at]);
++    }
++    if (same) {
++        memcpy(m->image.data, is, size);
++    }
++    module_free(&fresh);
++    return same;
++}
+diff --color -ruN orig/players/scottjohnston/scottjohnston.c work/players/scottjohnston/scottjohnston.c
+--- a/players/scottjohnston/scottjohnston.c	2026-12-24 13:23:33
++++ b/players/scottjohnston/scottjohnston.c	2026-12-24 13:23:33
+@@ -8,6 +8,7 @@
+ // note and runs the commands. The eagleplayer's calls into DeliTracker (poke address, length, period, volume, DMA mask)
+ // are the Paula registers.
+ 
++#include "nuade_utils.h"
+ #include "nuade_paula_channel.h"
+ #include "sj_internal.h"
+ #include <nuade/players/scottjohnston.h>
+@@ -306,4 +307,18 @@
+     }
+     return (SjVoiceState) { .period = player->voices[voice].shown_period,
+                             .instrument = player->voices[voice].shown_instrument };
++}
++
++// Edited module in place: the rows have a fixed size and are read on every tick; the header and the tune's own header
++// (timer, voices, instrument files) were read at the open and must stay.
++
++bool sj_replace_module(SjPlayer* player, const uint8_t* data, size_t size) {
++    const SjModule* m = &player->module;
++    SjModule fresh = { 0 };
++    if (size != m->size || !sj_module_parse(&fresh, m->variant->format, data, size) || !sj_tune_is_closed(&fresh)
++        || !nuade_same_bytes(m->data, data, size, 0, m->variant->tune_offset + SJ_TUNE_HEADER_BYTES)) {
++        return false;
++    }
++    memcpy((uint8_t*)m->data, data, size); // sj_create's own copy
++    return true;
+ }
+diff --color -ruN orig/players/sonix/sonix.c work/players/sonix/sonix.c
+--- a/players/sonix/sonix.c	2026-12-24 13:23:33
++++ b/players/sonix/sonix.c	2026-12-24 13:23:33
+@@ -3373,3 +3373,68 @@
+ 
+     memcpy(song->synth_env_table[instrument_index], table256, 256);
+ }
++
++// Edited module in place
++
++// The four tracks are words of a fixed size, so a voice's position stays on a word whatever the edit writes. Everything
++// else of the file (header, instrument names, chunk sizes) was read at the open and must stay.
++static bool only_tracks_differ(const SonixSong* song, const u8* data) {
++    for (u32 at = 0; at < song->size; at++) {
++        if (song->data[at] == data[at]) {
++            continue;
++        }
++        bool in_track = false;
++        for (int ch = 0; ch < SONIX_NUM_CHANNELS; ch++) {
++            in_track |= song->snx_track_start[ch] != 0 && at >= song->snx_track_start[ch] && at < song->snx_track_end[ch];
++        }
++        if (!in_track) {
++            return false;
++        }
++    }
++    return true;
++}
++
++// What the start of the song read ahead in the tracks: SMUS the base velocities, TINY the leading instrument commands.
++static bool same_start_scan(const SonixSong* song, SonixSong* fresh) {
++    for (int ch = 0; ch < SONIX_NUM_CHANNELS; ch++) {
++        if (song->metadata.format == SONIX_FORMAT_SMUS) {
++            smus_preload_track_velocity(fresh, ch);
++            if (fresh->smus_base_velocity[ch] != song->smus_base_velocity[ch]) {
++                return false;
++            }
++        }
++        if (song->metadata.format != SONIX_FORMAT_TINY || song->snx_track_start[ch] == 0) {
++            continue;
++        }
++        for (u32 pos = song->snx_track_start[ch]; pos + 2 <= song->snx_track_end[ch]; pos += 2) {
++            const u16 was = nuade_read_be16(song->data + pos);
++            const u16 is = nuade_read_be16(fresh->data + pos);
++            if ((was >> 8) != 0x81u && (is >> 8) != 0x81u) {
++                break;
++            }
++            if (was != is) {
++                return false;
++            }
++        }
++    }
++    return true;
++}
++
++bool sonix_replace_module(SonixSong* song, const uint8_t* data, size_t size) {
++    if (size != song->size) {
++        return false;
++    }
++    SonixSong* fresh = sonix_song_create(data, (u32)size);
++    if (fresh == nullptr) {
++        return false;
++    }
++    const bool same = fresh->metadata.valid && fresh->metadata.format == song->metadata.format
++                      && memcmp(fresh->snx_track_start, song->snx_track_start, sizeof(song->snx_track_start)) == 0
++                      && memcmp(fresh->snx_track_end, song->snx_track_end, sizeof(song->snx_track_end)) == 0
++                      && only_tracks_differ(song, data) && same_start_scan(song, fresh);
++    if (same) {
++        memcpy((u8*)song->data, data, size); // the copy of the file that the NuadeSong owns (nuade_song.c, load_data)
++    }
++    sonix_song_destroy(fresh);
++    return same;
++}
+diff --color -ruN orig/players/specialfx/specialfx.c work/players/specialfx/specialfx.c
+--- a/players/specialfx/specialfx.c	2026-12-24 13:23:33
++++ b/players/specialfx/specialfx.c	2026-12-24 13:23:33
+@@ -12,6 +12,7 @@
+ 
+ #include <nuade/players/specialfx.h>
+ 
++#include "nuade_utils.h"
+ #include "nuade_base.h"
+ #include "nuade_paula.h"
+ #include "nuade_paula_channel.h"
+@@ -1423,4 +1424,49 @@
+     }
+     const JdChannel* c = &player->channels[voice];
+     return (JdVoiceState) { .note = c->shown_note, .instrument = c->shown_instrument };
++}
++
++// Edited module in place
++
++static bool same_sound(const JdModule* a, const int8_t* x, const JdModule* b, const int8_t* y) {
++    return x == y || (x && y && (const uint8_t*)x - a->data == (const uint8_t*)y - b->data); // equal: the shared silence
++}
++
++static bool same_instrument(const JdPlayer* a, const JdPlayer* b, int n) {
++    const JdInstrument* x = &a->instruments[n];
++    const JdInstrument* y = &b->instruments[n];
++    return x->base_note == y->base_note && x->untransposed == y->untransposed && x->sample_words == y->sample_words
++           && x->repeat_words == y->repeat_words && same_sound(&a->module, x->sample, &b->module, y->sample)
++           && same_sound(&a->module, x->repeat, &b->module, y->repeat);
++}
++
++bool jd_replace_module(JdPlayer* player, const uint8_t* data, size_t size) {
++    JdModule* m = &player->module;
++    if (size != m->size) {
++        return false;
++    }
++    JdPlayer* fresh = jd_create(data, size);
++    if (fresh == nullptr) {
++        return false;
++    }
++    bool same = fresh->module.base == m->base && fresh->instrument_count == player->instrument_count
++                && memcmp(&fresh->version, &player->version, sizeof(player->version)) == 0
++                && memcmp(&fresh->tables, &player->tables, sizeof(player->tables)) == 0
++                && nuade_same_bytes(m->data, fresh->module.data, size, player->tables.songs,
++                                    player->tables.songs + 8 * (size_t)player->tables.subsongs);
++    for (int n = 0; same && n < player->instrument_count; n++) {
++        same = same_instrument(player, fresh, n);
++    }
++    // The voices stand in track lists, patterns and envelopes, where a byte from 0x80 on is a command with parameters of
++    // its own: only bytes below 0x80 (notes, numbers, lengths) may change, so every command stays where it is.
++    for (size_t at = 0; same && at < size; at++) {
++        const uint8_t was = m->data[at];
++        const uint8_t is = fresh->module.data[at];
++        same = was == is || (was < 0x80 && is < 0x80);
++    }
++    if (same) {
++        memcpy(m->data, fresh->module.data, size);
++    }
++    jd_destroy(fresh);
++    return same;
+ }
+diff --color -ruN orig/players/suntronic/suntronic.c work/players/suntronic/suntronic.c
+--- a/players/suntronic/suntronic.c	2026-12-24 13:23:33
++++ b/players/suntronic/suntronic.c	2026-12-24 13:23:33
+@@ -15,6 +15,7 @@
+ 
+ #include <nuade/players/suntronic.h>
+ 
++#include "nuade_utils.h"
+ #include "nuade_paula_channel.h"
+ #include "sun_internal.h"
+ #include <stdlib.h>
+@@ -794,4 +795,43 @@
+ SunVoiceState sun_voice_state(const SunPlayer* player, uint32_t voice) {
+     const SunVoice* v = &player->voices[voice];
+     return (SunVoiceState) { .period = v->period, .instrument = v->instrument };
++}
++
++// Edited module in place
++
++// Bytes of one class take the same place in the item stream: row end, instrument, note, or one and the same command.
++static uint32_t item_class(SunGen gen, uint8_t byte) {
++    if (byte == 0) {
++        return 0;
++    }
++    if (byte < 0x80) {
++        return 1;
++    }
++    return byte >= (gen == SunGen_C ? 0xc4 : 0xb8) ? 2 : byte;
++}
++
++bool sun_replace_module(SunPlayer* player, const uint8_t* data, size_t size) {
++    SunModule* m = &player->module;
++    if (size != m->memory.size) {
++        return false;
++    }
++    SunPlayer* fresh = sun_create(data, size).player; // proves the whole song again
++    if (fresh == NULL) {
++        return false;
++    }
++    const SunModule* f = &fresh->module;
++    // The code, the variables, the instruments that the voices copied, and the steps with their pattern addresses
++    const uint32_t stride = m->build->gen == SunGen_C ? 16 : 20;
++    const size_t tables_end = (size_t)m->build->vars + m->build->step_table + (size_t)(m->step_count + 1) * stride;
++    bool same = f->build == m->build && f->synth_count == m->synth_count && f->step_count == m->step_count
++                && nuade_same_bytes(m->memory.bytes, f->memory.bytes, size, 0, tables_end);
++    // The voices stand somewhere in the patterns behind the tables: every item must stay where it is
++    for (size_t at = tables_end; same && at < size; at++) {
++        same = item_class(m->build->gen, m->memory.bytes[at]) == item_class(m->build->gen, f->memory.bytes[at]);
++    }
++    if (same) {
++        memcpy(m->memory.bytes, f->memory.bytes, size);
++    }
++    sun_destroy(fresh);
++    return same;
+ }

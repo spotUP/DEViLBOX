@@ -4,7 +4,7 @@ Ledger row: NUADE-IN-PLACE-OTHER-FORMATS. Brief: `thoughts/spot/briefs/nuadeinpl
 
 ## Result
 
-Update, later on 2026-12-24: 16 formats are switched on (five in patch 0020, eleven in patch 0022, see "Switched on, second round"). 34 candidates of section 3 remain. The bullets below are the state before that.
+Update, later on 2026-12-24: 22 formats are switched on (five in patch 0020, eleven in patch 0022, six in patch 0023, see the second and third round below). 28 candidates of section 3 remain. The bullets below are the state before that.
 
 - No format was switched on. The allow list is C code inside the WASM: `nw_module_replace` in `nuade-wasm/src/nuade_wasm.c` calls only `stk_replace_module` and `aps_replace_module` and returns 0 for every other player. Each new format needs C code and a WASM build, which the brief excludes.
 - No TypeScript change is needed. `public/nuade/Nuade.worklet.js` (`replaceModule`) already tries the replace for every format and falls back to the reload when it gets 0.
@@ -149,6 +149,23 @@ All eleven were read in full; none writes into its module memory. Each `<id>_rep
 Test: `src/engine/nuade/__tests__/nuadeInPlaceFiveMoreFormats.test.ts` (same harness as the first five; its listers give the pattern layout of each format). The Ashley Hogg song is one pattern of two notes, so its edit comes after 20 quanta, not after 3 s.
 
 Proof: 75 of 75 tests passed (25 songs, 15 of them in these eleven formats), Nuade.wasm built 2026-12-24 12:17. In each song a note ahead of the playhead changes without a second song, and every sample before it equals the untouched song.
+
+## Switched on, third round (agent nuadeinplace3, 2026-12-24): 6 formats of section 3
+
+Patch `nuade-wasm/patches/0023-in-place-edit-six-more-players.patch`, calls in `nw_module_replace`. In these formats a command has its own length, so a changed byte is accepted only when it keeps the role that decides that length. Every other edit takes the old path (a second song that catches up silently).
+
+| Format | What may change in place |
+|---|---|
+| sonix (SMUS, SNX, TINY) | words inside the four tracks; track places, the last base velocity and the leading instrument words must stay |
+| suntronic | bytes behind the step table that keep their kind (note, instrument); command bytes, row ends and the step table must stay |
+| richardjoseph | pattern bytes: a note, a release (0x81, 0x88) and a row end (0x87) may replace each other; other commands and all other sections must stay |
+| scottjohnston | any cell; file header and tune header must stay |
+| specialfx | bytes below 0x80 that stay below 0x80; tables, songs and instruments must stay |
+| maximumeffect | pattern words that keep their kind; records and position lists must stay |
+
+Test: the same file, 13 more songs. Proof: 114 of 114 tests passed (38 songs), Nuade.wasm built 2026-12-24 13:27. While the Special FX check still refused every edit (it compared the shared silence as if it lay in the module), its songs failed the test with "no second song was opened: expected 1 to be 0", so the test does see a format that is not in place.
+
+Remaining 28, by number of local songs: pierreadane 26, mmdc 16, riffraff 11, musicmaker 10, synthdream 8, infogrames 6, thomashermann 5, mcmd 5, medley 4, paulshields 4, speedysystem 3, ems 3, beathoven 3, then two each: musicalenlightenment, stevebarrett, quartet, pumatracker, professionalsoundartists, paulsummers, paulrobotham, jamcracker, howiedavies, gluemon, fcbsi, then one each: wallybeben, speedya1system, mikedavies, markcooksey_old.
 
 ## Next step (one WASM build)
 

@@ -93,6 +93,11 @@ static size_t loop_arena_cap(int len) { return (size_t)8 * 1024 * 1024 + (size_t
 #include "nuade/players/markcooksey.h"
 #include "nuade/players/coredesign.h"
 #include "nuade/players/andersoland.h"
+#include "nuade/players/sonix.h"
+#include "nuade/players/richardjoseph.h"
+#include "nuade/players/scottjohnston.h"
+#include "nuade/players/specialfx.h"
+#include "nuade/players/maximumeffect.h"
 /* the readers of the step table and the pattern stream are not in the public header */
 #include "../../third-party/nuade/players/suntronic/sun_internal.h"
 
@@ -380,7 +385,9 @@ EMSCRIPTEN_KEEPALIVE int nw_loop_wrap(void) {
  * patch 0020: TomyTracker, FashionTracker, DSC, EarAche (parsed values must stay the same) and Fred (parsed again, so it
  * allocates: in the song's own arena). Patch 0022: Anders Oland, Core Design, Mark Cooksey, Mark II, Leggless, Maniacs
  * of Noise and Synth Pack (read again to check them, so they allocate), and David Hanney, Desire, Dynamic Synthesizer
- * and Ashley Hogg. They all read the song from the module on every tick and refuse a moved table. */
+ * and Ashley Hogg. Patch 0023: Sonix, SunTronic, Richard Joseph, Scott Johnston, Special FX and Maximum Effect; where
+ * a pattern is a stream of commands, an edit that would move a later command is refused as well.
+ * They all read the song from the module on every tick and refuse a moved table. */
 EMSCRIPTEN_KEEPALIVE int nw_module_replace(const uint8_t *data, int len) {
   if (!s_song || !data || len <= 0) return 0;
   StkPlayer *stk = stk_from_nuade(s_song);
@@ -417,6 +424,18 @@ EMSCRIPTEN_KEEPALIVE int nw_module_replace(const uint8_t *data, int len) {
   if (dns) return dns_replace_module(dns, data, (size_t)len) ? 1 : 0;
   AhPlayer *ah = ah_from_nuade(s_song);
   if (ah) return ah_replace_module(ah, data, (size_t)len) ? 1 : 0;
+  SonixSong *sonix = sonix_from_nuade(s_song);
+  if (sonix) return NW_IN(s_song, sonix_replace_module(sonix, data, (size_t)len)) ? 1 : 0;
+  SunPlayer *sun = sun_from_nuade(s_song);
+  if (sun) return NW_IN(s_song, sun_replace_module(sun, data, (size_t)len)) ? 1 : 0;
+  RjpPlayer *rjp = rjp_from_nuade(s_song);
+  if (rjp) return NW_IN(s_song, rjp_replace_module(rjp, data, (size_t)len)) ? 1 : 0;
+  SjPlayer *sj = sj_from_nuade(s_song);
+  if (sj) return sj_replace_module(sj, data, (size_t)len) ? 1 : 0;
+  JdPlayer *jd = jd_from_nuade(s_song);
+  if (jd) return NW_IN(s_song, jd_replace_module(jd, data, (size_t)len)) ? 1 : 0;
+  MxePlayer *mxe = mxe_from_nuade(s_song);
+  if (mxe) return NW_IN(s_song, mxe_replace_module(mxe, data, (size_t)len)) ? 1 : 0;
   FredModule *fred = fred_from_nuade(s_song);
   if (!fred || (size_t)len != fred->original_size) return 0;
   return NW_IN(s_song, fred_replace_module(fred, data, (size_t)len)) ? 1 : 0;

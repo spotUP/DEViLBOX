@@ -1,12 +1,14 @@
 /**
  * NUADE-IN-PLACE-OTHER-FORMATS: a note edit in a TomyTracker, FashionTracker, DSC, EarAche or Fred song goes into the
  * playing module (nw_module_replace, nuade-wasm/patches/0020) instead of opening and catching up a second song.
- * So does one in the eleven formats of patches/0022 (Anders Oland to Synth Pack, the second half of SONGS).
+ * So does one in the eleven formats of patches/0022 (Anders Oland to Synth Pack)
+ * and the six of patches/0023 (Sonix to Maximum Effect, the end of SONGS).
  *
  * Real Nuade.worklet.js and Nuade.wasm, compared sample by sample: up to the edited note the output is that of the
  * untouched song, from there on that of the edited song played from its start.
  * Cell places are those each player reads (third-party/nuade/players/<player>/).
  */
+import { readdirSync } from 'node:fs';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { loadSharedWorkletScripts, startWorklet, songBuffer, stereoOutputs, type WorkletMsg, type WorkletProc } from '../../__tests__/workletHarness';
 
@@ -220,11 +222,11 @@ const maniacs = (songs: number, gyroscope: boolean) => (v: DataView): Edit[] => 
       if (entry < 0xf000) patterns.add(songs + entry);
     }
   }
-  const args = gyroscope ? { 0xfe: 1, 0xfd: 1, 0xfc: 2, 0xfb: 3 } : { 0x81: 1, 0x82: 1, 0x83: 2, 0x84: 3, 0x85: 1, 0x86: 2, 0x87: 1, 0x88: 1, 0x89: 1 };
+  const args: Record<number, number> = gyroscope ? { 0xfe: 1, 0xfd: 1, 0xfc: 2, 0xfb: 3 } : { 0x81: 1, 0x82: 1, 0x83: 2, 0x84: 3, 0x85: 1, 0x86: 2, 0x87: 1, 0x88: 1, 0x89: 1 };
   const out: Edit[] = [];
   for (const pattern of patterns) {
     for (let at = pattern; v.getUint8(at) !== (gyroscope ? 0xff : 0x80); at++) {
-      const code = v.getUint8(at), skip = (args as Record<number, number>)[code];
+      const code = v.getUint8(at), skip = args[code];
       if (skip === undefined && code > 0 && code < 0x80) out.push([at, [upTo(code, 60)]]);
       at += skip ?? 1;
     }
@@ -280,8 +282,147 @@ function synthPack(v: DataView): Edit[] {
   return out;
 }
 
+/** Sonix words: a note and its velocity, or a command from 0x80 up. The tracks end at 0xffff. */
+function sonixTrack(v: DataView, start: number, end: number): Edit[] {
+  const out: Edit[] = [];
+  for (let at = start; at + 2 <= end && v.getUint16(at) !== 0xffff; at += 2) {
+    const note = v.getUint8(at);
+    if (note > 0 && note < 0x80 && v.getUint8(at + 1) > 0) out.push([at, [upTo(note, 90)]]);
+  }
+  return out;
+}
+
+/** Sonix as IFF SMUS: one TRAK chunk for each track. */
+function sonixSmus(v: DataView): Edit[] {
+  const out: Edit[] = [];
+  for (let at = 12; at + 8 <= v.byteLength;) {
+    const size = v.getUint32(at + 4);
+    if (v.getUint32(at) === 0x5452414b) out.push(...sonixTrack(v, at + 8, at + 8 + size));
+    at += 8 + size + (size & 1);
+  }
+  return out;
+}
+
+/** Sonix SNX: four track lengths, the tracks from 0x14. */
+function sonixSnx(v: DataView): Edit[] {
+  const out: Edit[] = [];
+  let at = 0x14;
+  for (let track = 0; track < 4; track++) {
+    const end = at + v.getUint32(track * 4);
+    out.push(...sonixTrack(v, at, end));
+    at = end;
+  }
+  return out;
+}
+
+/** Sonix TINY: four track places at 0x30. */
+function sonixTiny(v: DataView): Edit[] {
+  const starts = [0, 1, 2, 3].map((track) => v.getUint32(0x30 + track * 4));
+  return starts.flatMap((start) => sonixTrack(v, start, Math.min(v.byteLength, ...starts.filter((other) => other > start))));
+}
+
+/** SunTronic: the step table and the address the file is linked at; four pattern places a step. */
+const sunTronic = (build: 'A' | 'B' | 'C', table: number, link: number) => (v: DataView): Edit[] => {
+  const stride = build === 'C' ? 16 : 20;
+  const starts = new Set<number>();
+  for (let step = table; v.getUint32(step) !== 0 && v.getUint32(step) !== 0xffffffff; step += stride) {
+    for (let voice = 0; voice < 4; voice++) starts.add(v.getUint32(step + voice * 4) - link);
+  }
+  const sorted = [...starts].sort((a, b) => a - b);
+  const out: Edit[] = [];
+  sorted.slice(0, -1).forEach((start, i) => {
+    for (let at = start; at < sorted[i + 1]!;) {
+      const item = v.getUint8(at);
+      if (item >= (build === 'C' ? 0xc4 : 0xb8)) out.push([at, [item === 0xff ? 0xfe : item + 1]]);
+      const two = build === 'A' && (item === 0x93 || item === 0x97 || item === 0x9b);
+      const one = item === 0x92 || item === 0x94 || (item >= 0x98 && item <= 0x9c);
+      at += two ? 3 : one ? 2 : 1;
+    }
+  });
+  return out;
+};
+
+/** Richard Joseph: seven sections from offset 8, each a length and its data; the last one holds the patterns. */
+function richardJoseph(v: DataView): Edit[] {
+  let at = 8;
+  for (let section = 0; section < 6; section++) at += 4 + v.getUint32(at);
+  const end = at + 4 + v.getUint32(at);
+  const skip: Record<number, number> = { 0x82: 2, 0x83: 2, 0x84: 2, 0x85: 3, 0x86: 6 };
+  const out: Edit[] = [];
+  for (at += 4; at < end;) {
+    const note = v.getUint8(at);
+    if (note < 0x80) out.push([at, [note < 70 ? note + 2 : note - 2]]);
+    at += skip[note] ?? 1;
+  }
+  return out;
+}
+
+/** Scott Johnston: three header bytes, rows of four cells (note, instrument, command). */
+function scottJohnston(v: DataView): Edit[] {
+  const out: Edit[] = [];
+  for (let at = 3; at + 3 <= v.byteLength; at += 3) {
+    const note = v.getUint8(at);
+    if (note > 0 && note < 39) out.push([at, [upTo(note, 38)]]);
+  }
+  return out;
+}
+
+/**
+ * Special FX: a table of words, each counted from its own place. A length follows a note unless one length is fixed.
+ * That mode goes on into the next pattern, so a command right behind a note is what shows it here.
+ */
+const specialFx = (table: number) => (v: DataView): Edit[] => {
+  const params: Record<number, number> = { 0x84: 1, 0x88: 2, 0x89: 2, 0x8b: 3, 0x8d: 1, 0x8f: 1, 0x90: 1 };
+  const starts = new Set<number>();
+  let first = v.byteLength; // the table runs up to the lowest pattern behind it
+  for (let entry = table; entry < first; entry += 2) {
+    const start = entry + v.getInt16(entry);
+    if (start > table) first = Math.min(first, start);
+    if (start > table && start < v.byteLength - 1) starts.add(start); // an unused entry can point anywhere
+  }
+  const sorted = [...starts].sort((a, b) => a - b);
+  const out: Edit[] = [];
+  sorted.slice(0, -1).forEach((start, i) => {
+    let fixed = false;
+    for (let at = start; at < sorted[i + 1]! && v.getUint8(at) !== 0x80;) {
+      const code = v.getUint8(at);
+      if (code < 0x80) out.push([at, [upTo(code, 70)]]);
+      if (code === 0x84) fixed = true;
+      if (code === 0x85) fixed = false;
+      const length = fixed || v.getUint8(at + 1) >= 0x80 ? 0 : 1;
+      at += 1 + (code < 0x80 || code === 0x87 ? length : params[code] ?? 0);
+    }
+  });
+  return out;
+};
+
+/** Maximum Effect: records, position lists, and patterns of events (a note or none, commands, a duration). */
+function maximumEffect(v: DataView): Edit[] {
+  const out = new Map<number, Edit>();
+  for (let list = 0; list < 4; list++) {
+    for (let entry = v.getUint32(4 + list * 4); entry && v.getUint32(entry); entry += 6) {
+      let at = v.getUint32(entry);
+      for (let event = v.getUint16(entry + 4); event > 0; event--) {
+        const note = v.getUint16(at);
+        if (note & 0x8000) {
+          const step = (note & 0xfe) < 70 ? 2 : -2;
+          out.set(at, [at, word(note + step)]);
+          at += 2;
+        }
+        for (; !(v.getUint16(at) & 0x8000); at += 2) {
+          if ([4, 5, 7, 8].includes(v.getUint8(at))) at += 2;
+        }
+        at += 2;
+      }
+    }
+  }
+  return [...out.values()];
+}
+
 interface Extra {
   companion?: string;
+  /** A directory beside the song; every file in it goes to the player. */
+  folder?: string;
   subsong?: number;
   /** Quanta played before the edit, for a song too short for BEFORE. */
   before?: number;
@@ -313,6 +454,19 @@ const SONGS: [player: string, file: string, notes: (v: DataView) => Edit[], extr
   ['markcooksey', 'mark-cooksey/grand_national-title.mc', markCooksey(0x602, 0x1e20)],
   ['markii', 'mark-ii/astarrsonix.mk2', markII(0x5ba, 0xcfa)],
   ['synthpack', 'synth-pack/centerbase_soft.osp', synthPack, { companion: 'smp.set' }],
+  ['sonix', 'iff-smus/Petri Alanko/Radiokomppi/Radiokomppi.smus', sonixSmus, { folder: 'Instruments' }],
+  ['sonix', 'sonix/snx/A-10 Tank Killer/winning.snx', sonixSnx, { folder: 'instruments' }],
+  ['sonix', 'sonix/tiny/Where in Europe is Carmen Sandiego/tiny.ingame 17', sonixTiny, { folder: 'Instruments' }],
+  ['suntronic', 'suntronic/msx-intro.sun', sunTronic('A', 0x9aa, 0x50208)],
+  ['suntronic', 'suntronic/msx-cracktro 2.sun', sunTronic('B', 0x69c, 0x50914)],
+  ['suntronic', 'suntronic/msx-cracktro.sun', sunTronic('C', 0x518, 0x108)],
+  ['richardjoseph', 'richard-joseph/Richard Joseph/aquatic games.sng', richardJoseph, { companion: 'aquatic games.ins' }],
+  ['richardjoseph', 'richard-joseph/cannon fodder (intro).sng', richardJoseph, { companion: 'cannon fodder (intro).ins' }],
+  ['scottjohnston', 'scott-johnston/sjs.awesome', scottJohnston, { companion: 'smp.awesome' }],
+  ['specialfx', 'special-fx/Jonathan Dunn/battlecommand title.jd', specialFx(0x15ca6)],
+  ['specialfx', 'special-fx/Matthew Cannon/elf title.jd', specialFx(0x19ef6)],
+  ['specialfx', 'special-fx/Jonathan Dunn/wildwheels title.jd', specialFx(0x16e80)],
+  ['maximumeffect', 'maximum-effect/MAX.DinosaurDetective music1', maximumEffect, { companion: 'SMP.DinosaurDetective music1' }],
 ];
 
 interface Nw {
@@ -349,8 +503,10 @@ describe('a note edit goes into the playing module', () => {
     }
     return { heard, at };
   };
-  const start = async (bytes: ArrayBuffer, player: string, file: string, { companion, subsong }: Extra = {}): Promise<void> => {
-    const companions = companion ? [{ name: companion, data: songBuffer(`public/data/songs/${file.split('/')[0]}/${companion}`) }] : [];
+  const start = async (bytes: ArrayBuffer, player: string, file: string, { companion, folder, subsong }: Extra = {}): Promise<void> => {
+    const dir = `public/data/songs/${file.slice(0, file.lastIndexOf('/'))}`;
+    const names = companion ? [companion] : folder ? readdirSync(`${dir}/${folder}`).map((name) => `${folder}/${name}`) : [];
+    const companions = names.map((name) => ({ name, data: songBuffer(`${dir}/${name}`) }));
     await rig.send({ type: 'loadModule', bytes: bytes.slice(0), playerId: player, fileName: file.split('/').pop(), subsong, companions });
     await rig.send({ type: 'play' });
     rig.posted.length = 0;
