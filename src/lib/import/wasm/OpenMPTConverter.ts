@@ -7,6 +7,7 @@
  */
 
 import { PSA_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
+import { moduleOPLInstrument } from '@/lib/import/formats/oplRegisters';
 import { s3mAdlibInstrument } from '@/lib/import/formats/s3mAdlibInstrument';
 import { extendedS3MToGrid } from '@/lib/import/formats/s3mExtendedEffect';
 import { easyTraxLayout } from '@/lib/import/formats/easyTraxLayout';
@@ -468,9 +469,13 @@ async function parseLoaded(buffer: ArrayBuffer, filename: string): Promise<Track
 
       // XM/IT instrument n is not sample n: read the sample its keyboard plays on C-4.
       const sampleIdx = await osl.getInstrumentSample(i + 1);
+      const smpInfo = sampleIdx > 0 ? await osl.getSampleInfo(sampleIdx).catch(() => undefined) : undefined;
+      if (smpInfo?.adlib) {
+        instruments.push(moduleOPLInstrument(i + 1, name, Uint8Array.from(smpInfo.adlib), smpInfo.c5Speed));
+        continue;
+      }
       const sampleConfig = await readOpenMPTSampleConfig(sampleIdx);
       // The file's default volume (soundlib 0-256) and finetune (MOD nibble x16 in the soundlib): the MOD writer saves them.
-      const smpInfo = sampleIdx > 0 ? await osl.getSampleInfo(sampleIdx).catch(() => undefined) : undefined;
       const defaultVolume = smpInfo ? Math.min(64, Math.round(smpInfo.defaultVol / 4)) : 64;
       const finetune = smpInfo && format === 'MOD' ? smpInfo.fineTune >> 4 : 0;
 

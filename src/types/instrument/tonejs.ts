@@ -1001,6 +1001,7 @@ export interface OPL3Config {
   // Global
   feedback?: number;          // 0-7
   connection?: number;        // 0=FM, 1=Additive
+  detune?: number;            // cents, the tuning a module gives its instrument; absent = concert pitch
 }
 
 export interface DX7Config {

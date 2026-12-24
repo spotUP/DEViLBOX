@@ -27,6 +27,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encodeC67Pattern } from '@/engine/uade/encoders/CDFM67Encoder';
 import { exportLoopPoints } from './exportLoopPoints';
+import { composerToOPLRegisters, encodeOPLRegisters, moduleOPLInstrument, oplToComposerRegisters } from '@/lib/import/formats/oplRegisters';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -128,10 +129,14 @@ export async function exportCDFM67(
     // The parser names an unnamed slot "FM n"; that placeholder is not file content.
     fmNames.push(/^FM \d+$/.test(inst?.name ?? '') ? '' : (inst?.name ?? '').slice(0, 12));
     // Restore the raw 11-byte OPL2 register dump captured on import (parameters.c67FmRegs).
-    // Without it an FM-only .c67 re-exports all-silent and fails the parser's validator.
+    // An edited or new OPL instrument is written from its own config instead.
     const regs = (inst?.parameters as Record<string, unknown> | undefined)?.c67FmRegs;
     const dump = new Uint8Array(11);
-    if (Array.isArray(regs)) {
+    const edited = inst?.opl3 ? encodeOPLRegisters(inst.opl3) : null;
+    const loaded = Array.isArray(regs) ? moduleOPLInstrument(0, '', composerToOPLRegisters(regs as number[])).opl3! : null;
+    if (edited && !(loaded && encodeOPLRegisters(loaded).every((b, r) => b === edited[r]))) {
+      dump.set(oplToComposerRegisters(edited));
+    } else if (Array.isArray(regs)) {
       for (let j = 0; j < 11 && j < regs.length; j++) dump[j] = Number(regs[j]) & 0xFF;
     } else if (inst?.name && inst.name.length > 0 && !inst.name.match(/^FM \d+$/)) {
       warnings.push(`FM instrument ${i + 1} "${inst.name}": OPL2 register data not preserved`);

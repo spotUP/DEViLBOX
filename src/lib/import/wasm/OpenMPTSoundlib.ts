@@ -53,6 +53,8 @@ export interface SampleInfo {
   hasLoop: boolean;
   hasSustainLoop: boolean;
   pingPongLoop: boolean;
+  /** The 11 OPL register bytes of an AdLib instrument, else null. */
+  adlib: number[] | null;
 }
 
 export type SaveFormat = 'mod' | 'xm' | 'it' | 's3m';

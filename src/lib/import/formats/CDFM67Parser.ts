@@ -47,6 +47,7 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
+import { composerToOPLRegisters, moduleOPLInstrument } from './oplRegisters';
 import { cdfm67Encoder } from '@/engine/uade/encoders/CDFM67Encoder';
 
 // ── Binary helpers ────────────────────────────────────────────────────────────
@@ -340,7 +341,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
 
     if (length === 0 || sampleCursor + length > bytes.length) {
       // Keep the raw 16-byte slot header: empty slots carry non-zero words the exporter must write back.
-      instruments.push(silentInstrument(smp + 1, smpName, undefined, Array.from(bytes.subarray(smpHdrBase, smpHdrBase + 16))));
+      instruments.push(silentInstrument(smp + 1, smpName, Array.from(bytes.subarray(smpHdrBase, smpHdrBase + 16))));
       sampleCursor += length;
       continue;
     }
@@ -361,16 +362,13 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
   }
 
   // FM instruments (33-64) — OPL2 instruments, no sample data
-  // We create silent placeholders so instrument indices work correctly in patterns
   for (let smp = 0; smp < NUM_FM_INSTRS; smp++) {
     const fmNameBase = 930 + smp * 13;
     const fmName     = readString(bytes, fmNameBase, 13);
-    // Preserve the raw 11-byte OPL2 register dump (fmInstr[smp] at +1346) so it
-    // survives an export round-trip; an FM-only .c67 has no PCM and its instruments
-    // are otherwise all-silent, which the parser's validator rejects.
+    // The raw 11 bytes (fmInstr[smp] at +1346) stay with the instrument, so an unedited one is saved byte for byte.
     const fmRegBase = 1346 + smp * 11;
     const fmRegs = Array.from(bytes.subarray(fmRegBase, fmRegBase + 11));
-    instruments.push(silentInstrument(NUM_PCM_INSTRS + smp + 1, fmName, fmRegs));
+    instruments.push({ ...moduleOPLInstrument(NUM_PCM_INSTRS + smp + 1, fmName, composerToOPLRegisters(fmRegs)), parameters: { c67FmRegs: fmRegs } });
   }
 
   // ── Assemble TrackerSong ──────────────────────────────────────────────────
@@ -441,7 +439,7 @@ function makeEmptyPattern(idx: number, filename: string): Pattern {
   };
 }
 
-function silentInstrument(id: number, name: string, c67FmRegs?: number[], c67SampleHeader?: number[]): InstrumentConfig {
+function silentInstrument(id: number, name: string, c67SampleHeader: number[]): InstrumentConfig {
   return {
     id,
     name,
@@ -450,6 +448,6 @@ function silentInstrument(id: number, name: string, c67FmRegs?: number[], c67Sam
     effects:   [],
     volume:    0,
     pan:       0,
-    ...(c67FmRegs || c67SampleHeader ? { parameters: { ...(c67FmRegs ? { c67FmRegs } : {}), ...(c67SampleHeader ? { c67SampleHeader } : {}) } } : {}),
+    parameters: { c67SampleHeader },
   } as InstrumentConfig;
 }

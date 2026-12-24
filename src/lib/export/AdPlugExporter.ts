@@ -11,10 +11,9 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, FurnaceOperatorConfig, FurnaceConfig, TrackerCell } from '@/types';
-import { DEFAULT_OPL3, type OPL3Config } from '@/types/instrument';
 import { parseAdPlugFile } from '@/lib/import/formats/AdPlugParser';
+import { encodeOPLRegisters } from '@/lib/import/formats/oplRegisters';
 import { RAD2_MAX_PATTERNS, RAD_CHANNELS, RAD_ROWS, isRad2File, radDescription, radOrderBytes, radV1InstrumentSwap, radV1Instruments, readRad2, type Rad2Cell } from '@/lib/import/formats/radFormat';
-import { levelToTotalLevel } from '@/engine/opl3/oplLevel';
 
 // RAD v1 header magic
 const RAD_HEADER = 'RAD by REALiTY!!';
@@ -60,7 +59,7 @@ function isOPLInstrument(inst: InstrumentConfig): boolean {
  *   Byte 3: SL[3:0] | RR[3:0]                          (reg 0x80+offset)
  *   Byte 4: WS[1:0]                                    (reg 0xE0+offset)
  *
- * Byte order: the two operators in turn (modulator, carrier), then FB[3:1] | CNT[0] (reg 0xC0+ch), as encodeOPL3Instrument.
+ * Byte order: the two operators in turn (modulator, carrier), then FB[3:1] | CNT[0] (reg 0xC0+ch), as encodeOPLRegisters.
  */
 function encodeOPLInstrument(config: FurnaceConfig): Uint8Array {
   const mod = config.operators[0] || createDefaultOperator();
@@ -107,28 +106,6 @@ function createDefaultOperator(): FurnaceOperatorConfig {
   };
 }
 
-/**
- * Convert OPL3Config (from OPL3Synth instruments) → RAD 11-byte register format.
- * Maps the named fields back to the standard 11-byte layout.
- */
-function encodeOPL3Instrument(o: OPL3Config): Uint8Array {
-  const bytes = new Uint8Array(11);
-  bytes[0] = ((o.op1Tremolo ?? 0) & 1) << 7 | ((o.op1Vibrato ?? 0) & 1) << 6 |
-    ((o.op1SustainHold ?? 0) & 1) << 5 | ((o.op1KSR ?? 0) & 1) << 4 | ((o.op1Multi ?? 0) & 0x0F);
-  bytes[1] = ((o.op2Tremolo ?? 0) & 1) << 7 | ((o.op2Vibrato ?? 0) & 1) << 6 |
-    ((o.op2SustainHold ?? 0) & 1) << 5 | ((o.op2KSR ?? 0) & 1) << 4 | ((o.op2Multi ?? 0) & 0x0F);
-  bytes[2] = (((o.op1KSL ?? 0) & 0x03) << 6) | (levelToTotalLevel(o.op1Level ?? DEFAULT_OPL3.op1Level!) & 0x3F);
-  bytes[3] = (((o.op2KSL ?? 0) & 0x03) << 6) | (levelToTotalLevel(o.op2Level ?? DEFAULT_OPL3.op2Level!) & 0x3F);
-  bytes[4] = (((o.op1Attack ?? 0) & 0x0F) << 4) | ((o.op1Decay ?? 0) & 0x0F);
-  bytes[5] = (((o.op2Attack ?? 0) & 0x0F) << 4) | ((o.op2Decay ?? 0) & 0x0F);
-  bytes[6] = (((o.op1Sustain ?? 0) & 0x0F) << 4) | ((o.op1Release ?? 0) & 0x0F);
-  bytes[7] = (((o.op2Sustain ?? 0) & 0x0F) << 4) | ((o.op2Release ?? 0) & 0x0F);
-  bytes[8] = (o.op1Waveform ?? 0) & 0x07;
-  bytes[9] = (o.op2Waveform ?? 0) & 0x07;
-  bytes[10] = (((o.feedback ?? 0) & 0x07) << 1) | ((o.connection ?? 0) & 0x01);
-  return bytes;
-}
-
 /** Encode one pattern as RAD v1 line/channel records; empty patterns return [] (offset 0 in the table). */
 function encodePatternData(
   song: TrackerSong,
@@ -169,7 +146,7 @@ const cellValues = (c: TrackerCell): number[] => [c.note || 0, c.instrument || 0
 
 function instrumentRegs(inst: InstrumentConfig): Uint8Array | null {
   if (!isOPLInstrument(inst)) return null;
-  return inst.opl3 ? encodeOPL3Instrument(inst.opl3) : inst.furnace ? encodeOPLInstrument(inst.furnace) : new Uint8Array(11);
+  return inst.opl3 ? encodeOPLRegisters(inst.opl3) : inst.furnace ? encodeOPLInstrument(inst.furnace) : new Uint8Array(11);
 }
 
 /** What the RAD encoder writes: cells, order list, speed and OPL patches (and the tempo of a version 2 song). */
@@ -427,7 +404,7 @@ export function exportToIMF(song: TrackerSong): ArrayBuffer {
   const instRegs = new Map<number, Uint8Array>();
   for (const inst of song.instruments) {
     if (inst.opl3) {
-      instRegs.set(inst.id, encodeOPL3Instrument(inst.opl3));
+      instRegs.set(inst.id, encodeOPLRegisters(inst.opl3));
     } else if (inst.furnace) {
       instRegs.set(inst.id, encodeOPLInstrument(inst.furnace));
     }
@@ -551,7 +528,7 @@ export function exportToRAW(song: TrackerSong): ArrayBuffer {
   const instRegs = new Map<number, Uint8Array>();
   for (const inst of song.instruments) {
     if (inst.opl3) {
-      instRegs.set(inst.id, encodeOPL3Instrument(inst.opl3));
+      instRegs.set(inst.id, encodeOPLRegisters(inst.opl3));
     } else if (inst.furnace) {
       instRegs.set(inst.id, encodeOPLInstrument(inst.furnace));
     }

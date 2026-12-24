@@ -490,6 +490,14 @@ const char *osl_get_sample_info_json(int32_t sampleIdx) {
     char esc_name[200];
     json_escape_str(esc_name, sizeof(esc_name), name);
 
+    // The 11 OPL register bytes of an AdLib instrument; its sample is a silent dummy of 4 frames.
+    std::string adlib = "null";
+    if (smp.uFlags[CHN_ADLIB]) {
+        adlib = "[";
+        for (int i = 0; i < 11; i++) adlib += (i ? "," : "") + std::to_string(static_cast<unsigned>(smp.adlib[i]));
+        adlib += "]";
+    }
+
     snprintf(g_json_buf, sizeof(g_json_buf),
         "{"
         "\"name\":\"%s\","
@@ -508,7 +516,8 @@ const char *osl_get_sample_info_json(int32_t sampleIdx) {
         "\"isStereo\":%s,"
         "\"hasLoop\":%s,"
         "\"hasSustainLoop\":%s,"
-        "\"pingPongLoop\":%s"
+        "\"pingPongLoop\":%s,"
+        "\"adlib\":%s"
         "}",
         esc_name,
         static_cast<unsigned>(smp.nLength),
@@ -526,7 +535,8 @@ const char *osl_get_sample_info_json(int32_t sampleIdx) {
         (smp.uFlags[CHN_STEREO]) ? "true" : "false",
         (smp.uFlags[CHN_LOOP]) ? "true" : "false",
         (smp.uFlags[CHN_SUSTAINLOOP]) ? "true" : "false",
-        (smp.uFlags[CHN_PINGPONGLOOP]) ? "true" : "false"
+        (smp.uFlags[CHN_PINGPONGLOOP]) ? "true" : "false",
+        adlib.c_str()
     );
     return g_json_buf;
 }

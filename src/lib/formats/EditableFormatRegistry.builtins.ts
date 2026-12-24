@@ -221,12 +221,13 @@ registerEditableFormat({ formatId: "maxTrax", label: "", newSong: { template: "t
 // engine kind (native and WASM variants). Verified against every fixture by
 // src/lib/formats/__tests__/formatInstrumentSets.test.ts.
 const SAMPLED: SynthType[] = ['Sampler', 'Player'];
-const SAMPLE_ONLY = ['c67', 'chuckBiscuits', 'composer667', 'digiBoosterPro', 'digitalSymphony', 'dsm_dyn', 'iffSmus', 'ims', 'kris', 'mod', 'stp', 'tcbTracker', 'unic', 'xmf', 'amosMusicBank'];
+const SAMPLE_ONLY = ['chuckBiscuits', 'composer667', 'digiBoosterPro', 'digitalSymphony', 'dsm_dyn', 'iffSmus', 'ims', 'kris', 'mod', 'stp', 'tcbTracker', 'unic', 'xmf', 'amosMusicBank'];
 for (const id of SAMPLE_ONLY) setFormatInstruments(id, SAMPLED);
 const WITH_SYNTH: Record<string, SynthType[]> = {
   activisionPro: ['ActivisionProWasmSynth'],
   actionamics: ['ActionamicsWasmSynth'],
   benDaglish: ['BenDaglishSynth'],
+  c67: ['OPL3'],
   davidWhittaker: ['DavidWhittakerSynth', 'DavidWhittakerWasmSynth'],
   deltaMusic1: ['DeltaMusic1Synth', 'DeltaMusic1WasmSynth', 'Synth'],
   deltaMusic2: ['DeltaMusic2Synth', 'DeltaMusic2WasmSynth'],
