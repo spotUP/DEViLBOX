@@ -372,6 +372,7 @@ export class AnotherDelayEffect extends Tone.ToneAudioNode {
     this.wetGain.dispose();
     this.input.dispose();
     this.output.dispose();
+    super.dispose();
     return this;
   }
 }

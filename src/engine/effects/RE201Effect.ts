@@ -348,6 +348,7 @@ export class RE201Effect extends Tone.ToneAudioNode {
     this.wetGain.dispose();
     this.input.dispose();
     this.output.dispose();
+    super.dispose();
     return this;
   }
 }

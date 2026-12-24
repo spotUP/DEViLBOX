@@ -3,6 +3,7 @@ import { connectAudio } from './connectAudio';
 import type { EffectConfig } from '@typedefs/instrument';
 import type { FilterEffect } from '../factories/dbGainFilter';
 import { InstrumentFactory } from '../InstrumentFactory';
+import { tellEffectNotLoaded } from '../factories/effectLoadNotice';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { assembleMasterFxGraph } from './masterFxGraph';
 import { refreshChannelIsolation, getChannelIsolationSnapshot, getChannelRoutedEffectsManager } from './ChannelRoutedEffects';
@@ -399,6 +400,7 @@ export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: E
       successConfigs.push(config);
     } catch (error) {
       console.warn(`[ToneEngine] Failed to create effect ${config.type}, skipping:`, error);
+      if (myVersion === ctx.masterEffectsRebuildVersion) tellEffectNotLoaded(config.type);
     }
   }
 

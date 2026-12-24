@@ -23,6 +23,7 @@
 import { connectAudio } from '../tone/connectAudio';
 import * as Tone from 'tone';
 import { InstrumentFactory } from '@/engine/InstrumentFactory';
+import { tellEffectNotLoaded } from '@/engine/factories/effectLoadNotice';
 import type { EffectConfig } from '@typedefs/instrument';
 import type { DJCueEngine } from './DJCueEngine';
 import type { DeckId } from './DeckEngine';
@@ -478,6 +479,7 @@ export class DJMixerEngine {
         created.push(config);
       } catch (err) {
         console.warn(`[DJMixer] Failed to create effect ${config.type}:`, err);
+        if (myVersion === this.masterEffectsRebuildVersion) tellEffectNotLoaded(config.type);
       }
     }
 

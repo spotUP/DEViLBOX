@@ -6,6 +6,7 @@ import * as Tone from 'tone';
 import { endWorklet } from '../audio/endWorklet';
 import { installIdleGate } from '../audio/idleGate';
 import { createEffect } from '../factories/EffectFactory';
+import { tellEffectNotLoaded } from '../factories/effectLoadNotice';
 import { getDefaultEffectParameters } from '../factories/effectDefaultParameters';
 import { applyEffectParametersDiff, setEffectWet } from '../tone/EffectParameterEngine';
 import { looperSettings, type PadProgram } from '../../lib/xypad/padPrograms';
@@ -53,7 +54,10 @@ async function createEffectNode(program: PadProgram): Promise<PadSlotNode> {
     wet: 100,
     parameters: { ...getDefaultEffectParameters(type), ...program.parameters },
   };
-  const node = await createEffect(config) as Tone.ToneAudioNode;
+  const node = await createEffect(config).catch((err: unknown) => {
+    tellEffectNotLoaded(type);
+    throw err;
+  }) as Tone.ToneAudioNode;
   setEffectWet(node, 1);
   let last: Record<string, number> = {};
   let wasOn = false;

@@ -34,6 +34,7 @@ import { WAMEffectNode } from '../wam/WAMEffectNode';
 import { WAM_EFFECT_URLS } from '@/constants/wamPlugins';
 import { EffectRegistry } from '../registry/EffectRegistry';
 import { getDefaultEffectParameters } from './effectDefaultParameters';
+import { tellEffectNotLoaded, watchEffectLoad } from './effectLoadNotice';
 export { getDefaultEffectParameters };
 
 /** Default wet % per effect type. Delays/echoes need lower wet to preserve dry signal. */
@@ -163,7 +164,7 @@ export async function createEffectChain(
   effects: EffectConfig[]
 ): Promise<(Tone.ToneAudioNode | DevilboxSynth)[]> {
   const enabled = effects.filter((fx) => fx.enabled);
-  return Promise.all(enabled.map((fx) => createEffect(fx)));
+  return Promise.all(enabled.map((fx) => createEffect(fx).catch((err: unknown) => { tellEffectNotLoaded(fx.type); throw err; })));
 }
 
 
@@ -176,6 +177,7 @@ export async function createEffect(
 
   /** Wrap an effect node with gain compensation if needed for its type. */
   function applyGainCompensation(effectNode: Tone.ToneAudioNode | DevilboxSynth): Tone.ToneAudioNode | DevilboxSynth {
+    watchEffectLoad(effectNode, config.type);
     applyWetPathGain(effectNode, config.type);
     const effectType = config.category === 'neural' ? 'Neural' : config.type;
     const compensationDb = GAIN_COMPENSATION_DB[effectType];

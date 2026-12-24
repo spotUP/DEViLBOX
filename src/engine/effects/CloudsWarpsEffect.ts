@@ -80,7 +80,7 @@ abstract class MutableModuleEffect<K extends string> extends Tone.ToneAudioNode 
   private async start(): Promise<void> {
     try {
       const ctx = Tone.getContext().rawContext as AudioContext;
-      await MutableModuleEffect.load(ctx);
+      await MutableModuleEffect.ensureInitialized(ctx);
       if (this.ended) return;
       const node = new AudioWorkletNode(ctx, 'clouds-warps-processor', { outputChannelCount: [2] });
       this.workletNode = node;
@@ -107,7 +107,7 @@ abstract class MutableModuleEffect<K extends string> extends Tone.ToneAudioNode 
     }
   }
 
-  private static load(ctx: AudioContext): Promise<void> {
+  private static ensureInitialized(ctx: AudioContext): Promise<void> {
     return loadOnce(this.loads, ctx, async () => {
       const base = `${(import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/'}clouds-warps/CloudsWarps`;
       const [wasm, js] = await Promise.all([fetchFile(`${base}.wasm`), fetchFile(`${base}.js`)]);

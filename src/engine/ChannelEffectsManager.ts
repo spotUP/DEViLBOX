@@ -13,6 +13,7 @@
 import * as Tone from 'tone';
 import type { EffectConfig } from '@typedefs/instrument';
 import { createEffect } from './factories/EffectFactory';
+import { tellEffectNotLoaded } from './factories/effectLoadNotice';
 import { applyEffectParametersDiff, setEffectWet } from './tone/EffectParameterEngine';
 import { connectAudio } from './tone/connectAudio';
 import { MAX_INSERT_EFFECTS } from '@/lib/mixer/mixerRouting';
@@ -69,7 +70,10 @@ class ChannelEffectsManager {
 
     const entry: ChainEffect = { config, node: null, enabled: config.enabled !== false };
     chain.effects.push(entry);
-    const node = await createEffect(config) as Tone.ToneAudioNode;
+    const node = await createEffect(config).catch((err: unknown) => {
+      if (chain.effects.includes(entry)) tellEffectNotLoaded(config.type);
+      throw err;
+    }) as Tone.ToneAudioNode;
     if (!node) return;
     if (!chain.effects.includes(entry)) { node.dispose(); return; }
 

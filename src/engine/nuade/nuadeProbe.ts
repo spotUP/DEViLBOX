@@ -5,22 +5,23 @@
  * Nuade.wasm is loaded here once, on first use, and only when a format's choice is 'nuade' and its extension matches.
  * Tests inject the Node loader (NuadeHeadless) with `setNuadeProbe`.
  */
+import { singleLoad } from '@engine/audio/loadOnce';
 import { NuadeDriver } from './nuadeDriver';
 import { loadNuadeModuleFromPublic, probeWith, type NuadeModule } from './nuadeModule';
 
 /** 0 supported, 1 unsupported, 2 unsure, -1 no such player. */
 export type NuadeProbe = (playerId: string, bytes: Uint8Array, fileName: string) => Promise<number>;
 
-let module: Promise<NuadeModule> | null = null;
+const load = singleLoad<NuadeModule>();
+const publicModule = (): Promise<NuadeModule> => load(loadNuadeModuleFromPublic);
 
 let probe: NuadeProbe = async (playerId, bytes, fileName) => {
-  module ??= loadNuadeModuleFromPublic();
-  return probeWith(await module, playerId, bytes, fileName);
+  return probeWith(await publicModule(), playerId, bytes, fileName);
 };
 
 export function nuadeProbe(): NuadeProbe { return probe; }
 
-let loadImportModule: () => Promise<NuadeModule> = () => (module ??= loadNuadeModuleFromPublic());
+let loadImportModule: () => Promise<NuadeModule> = publicModule;
 
 /** The nuade module for import-side entries (C++/C importers called from TypeScript). */
 export function nuadeImportModule(): Promise<NuadeModule> { return loadImportModule(); }
@@ -49,8 +50,7 @@ export interface NuadeSongInfo { voices: number; subsongs: number; defaultSubson
 export type NuadeVoiceCounter = (bytes: Uint8Array, fileName: string, playerId: string, companions?: Map<string, ArrayBuffer>) => Promise<NuadeSongInfo | null>;
 
 let counter: NuadeVoiceCounter = async (bytes, fileName, playerId, companions) => {
-  module ??= loadNuadeModuleFromPublic();
-  const nu = NuadeDriver.fromModule(await module);
+  const nu = NuadeDriver.fromModule(await publicModule());
   try {
     nu.clearFiles();
     for (const [name, data] of companions ?? []) nu.addFile(name, new Uint8Array(data));

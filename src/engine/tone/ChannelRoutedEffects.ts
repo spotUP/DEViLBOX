@@ -33,6 +33,7 @@ import { DubChannelLifecycle, type DubChannelAction } from '@/lib/dub/dubChannel
 import { getMixerStoreRefOrNull, getTrackerStoreRef, registerRebuildDubConnections, scheduleWasmEffectRebuild } from '@stores/storeAccess';
 import { useDubStore } from '@stores/useDubStore';
 import { notify } from '@stores/useNotificationStore';
+import { tellEffectNotLoaded } from '../factories/effectLoadNotice';
 import { effectiveDubSend } from '@/lib/dub/sendAudibility';
 import { connectAudio } from './connectAudio';
 import { createSlotSleeper, notesNear, type SlotSleeper } from './slotSleep';
@@ -1497,6 +1498,7 @@ export class ChannelRoutedEffectsManager {
           }
         } catch (e) {
           console.warn(`[ChannelRoutedEffects] Failed to create ${config.type}:`, e);
+          tellEffectNotLoaded(config.type);
         }
       }
       if (effectNodes.length > 0 || planned.route || planned.instruments?.gain !== undefined || (!planned.instruments && enabledEffects.length === 0)) built.push({ planned, effectNodes, nodeConfigs, insertNodeCount, enabledEffects });

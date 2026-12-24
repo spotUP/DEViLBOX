@@ -71,6 +71,12 @@ export class EffectRegistry {
             this.loadingPromises.delete(lid);
           }
         }
+      }).catch((err: unknown) => {
+        // Forget a failed load, so adding the effect again loads it again.
+        for (const [lid, ldr] of this.lazyLoaders.entries()) {
+          if (ldr === loader) this.loadingPromises.delete(lid);
+        }
+        throw err;
       });
       // Mark all IDs that share this loader as loading
       for (const [lid, ldr] of this.lazyLoaders.entries()) {

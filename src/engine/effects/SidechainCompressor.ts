@@ -40,6 +40,9 @@ export class SidechainCompressor extends Tone.ToneAudioNode {
   private selfRouteGain: Tone.Gain;
   private sidechainGainNode: Tone.Gain;
   private scFilter: BiquadFilterNode;
+  /** Same name as every other effect's loader: the factory joins it to report a failed load. */
+  static readonly ensureInitialized = loadSidechainCompressor;
+
   private gainComputer: AudioWorkletNode | null = null;
   private lastMinGain = 1;
   private torndown = false;
