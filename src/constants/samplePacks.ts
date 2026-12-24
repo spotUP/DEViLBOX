@@ -7,6 +7,8 @@ import { normalizeUrl } from '@utils/urlUtils';
 import { FAIRLIGHT_CMI_PACK } from './fairlightCMISamples';
 // The pack's own file list (names + durations), served next to the WAVs.
 import scratchManifest from '../../public/data/samples/packs/scratch-originals/manifest.json';
+import chicagoMaleManifest from '../../public/data/samples/packs/chicago-house-vocals-male/manifest.json';
+import chicagoFemaleManifest from '../../public/data/samples/packs/chicago-house-vocals-female/manifest.json';
 
 /**
  * Helper to create SampleInfo from filename
@@ -610,6 +612,49 @@ export const SAMMY_BLAMMY_PACK: SamplePack = {
 };
 
 // ============================================================================
+// CHICAGO HOUSE VOCALS (MALE / FEMALE)
+// Spoken house phrases, chops and breaths, cut by tools/vocal-packs/build.py
+// from tools/vocal-packs/cuts.json. The file list is each pack's manifest.json,
+// which that tool writes. The samples are dry: effects belong in the song.
+// ============================================================================
+
+function chicagoVocalsPack(id: string, voice: string, manifest: { name: string }[]): SamplePack {
+  const basePath = `data/samples/packs/${id}`;
+  const vocals: SampleInfo[] = manifest.map(({ name: filename }) => ({
+    filename,
+    name: filename.replace(/\.wav$/i, ''),
+    category: 'vocals',
+    url: normalizeUrl(`${basePath}/${encodeURIComponent(filename)}`),
+  }));
+  return {
+    id,
+    name: `Chicago House Vocals - ${voice}`,
+    author: 'spot',
+    description: `${vocals.length} dry ${voice.toLowerCase()} house vocals: whole phrases, chops for the beat and breaths. Made with Suno by the owner, cut for DEViLBOX.`,
+    basePath,
+    categories: ['vocals'],
+    samples: {
+      kicks: [],
+      snares: [],
+      hihats: [],
+      claps: [],
+      percussion: [],
+      fx: [],
+      bass: [],
+      leads: [],
+      pads: [],
+      loops: [],
+      vocals,
+      other: [],
+    },
+    sampleCount: vocals.length,
+  };
+}
+
+export const CHICAGO_HOUSE_VOCALS_MALE_PACK = chicagoVocalsPack('chicago-house-vocals-male', 'Male', chicagoMaleManifest);
+export const CHICAGO_HOUSE_VOCALS_FEMALE_PACK = chicagoVocalsPack('chicago-house-vocals-female', 'Female', chicagoFemaleManifest);
+
+// ============================================================================
 // SAMPLE PACK REGISTRY
 // ============================================================================
 
@@ -617,6 +662,8 @@ export const SAMPLE_PACKS: SamplePack[] = [
   DRUMNIBUS_PACK,
   CASIO_MT40_PACK,
   SAMMY_BLAMMY_PACK,
+  CHICAGO_HOUSE_VOCALS_MALE_PACK,
+  CHICAGO_HOUSE_VOCALS_FEMALE_PACK,
   ST01_PACK,
   ST02_PACK,
   SCRATCH_ORIGINALS_PACK,

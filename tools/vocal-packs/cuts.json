@@ -1,0 +1,884 @@
+{
+ "packs": {
+  "chicago-house-vocals-male": {
+   "source": "~/Downloads/Bring That Heat.m4a",
+   "cuts": [
+    {
+     "file": "Bring That Heat Right Here.wav",
+     "kind": "phrase",
+     "start": 0.165,
+     "end": 1.3918
+    },
+    {
+     "file": "We Came To Move.wav",
+     "kind": "phrase",
+     "start": 3.3678,
+     "end": 4.3469
+    },
+    {
+     "file": "Turn It Up, Let It Ride.wav",
+     "kind": "phrase",
+     "start": 6.6577,
+     "end": 8.2435
+    },
+    {
+     "file": "Feel That Fire In Your Chest.wav",
+     "kind": "phrase",
+     "start": 10.1516,
+     "end": 11.9351
+    },
+    {
+     "file": "All Night, All Right.wav",
+     "kind": "phrase",
+     "start": 12.6458,
+     "end": 14.6431
+    },
+    {
+     "file": "Come On, Give Me That Feeling.wav",
+     "kind": "phrase",
+     "start": 14.6515,
+     "end": 15.8726
+    },
+    {
+     "file": "The Floor Is Calling Your Name.wav",
+     "kind": "phrase",
+     "start": 16.1668,
+     "end": 17.7385
+    },
+    {
+     "file": "Make It Hit, Make It Count.wav",
+     "kind": "phrase",
+     "start": 18.1565,
+     "end": 19.5347
+    },
+    {
+     "file": "We Don't Stop When The Room Gets Hot.wav",
+     "kind": "phrase",
+     "start": 19.5589,
+     "end": 21.5628
+    },
+    {
+     "file": "That's The Sound Of Freedom.wav",
+     "kind": "phrase",
+     "start": 21.9442,
+     "end": 23.2771
+    },
+    {
+     "file": "Put Your Hands Up, Let Go.wav",
+     "kind": "phrase",
+     "start": 23.6876,
+     "end": 25.4761
+    },
+    {
+     "file": "I Came To Feel Alive.wav",
+     "kind": "phrase",
+     "start": 25.8582,
+     "end": 27.8219
+    },
+    {
+     "file": "One More Time, Bring It Harder.wav",
+     "kind": "phrase",
+     "start": 28.048,
+     "end": 29.9039
+    },
+    {
+     "file": "This Rhythm Got A Hold On Me.wav",
+     "kind": "phrase",
+     "start": 30.1698,
+     "end": 31.9147
+    },
+    {
+     "file": "Everybody Move Together.wav",
+     "kind": "phrase",
+     "start": 31.9197,
+     "end": 33.8296
+    },
+    {
+     "file": "Let The Whole Place Catch Fire.wav",
+     "kind": "phrase",
+     "start": 33.873,
+     "end": 35.9386
+    },
+    {
+     "file": "Take It Higher, Take It Higher.wav",
+     "kind": "phrase",
+     "start": 36.2117,
+     "end": 38.2457
+    },
+    {
+     "file": "I Know You Feel That Energy.wav",
+     "kind": "phrase",
+     "start": 38.82,
+     "end": 40.0546
+    },
+    {
+     "file": "No Slowing Down Tonight.wav",
+     "kind": "phrase",
+     "start": 40.9896,
+     "end": 42.5831
+    },
+    {
+     "file": "We Make Our Own Celebration.wav",
+     "kind": "phrase",
+     "start": 42.708,
+     "end": 44.6072
+    },
+    {
+     "file": "Come Alive, Right Now.wav",
+     "kind": "phrase",
+     "start": 44.9421,
+     "end": 46.8637
+    },
+    {
+     "file": "This Is Where We Belong.wav",
+     "kind": "phrase",
+     "start": 47.2205,
+     "end": 48.7497
+    },
+    {
+     "file": "Give Me Passion, Give Me Soul.wav",
+     "kind": "phrase",
+     "start": 49.0976,
+     "end": 51.9982
+    },
+    {
+     "file": "Keep That Fire Burning.wav",
+     "kind": "phrase",
+     "start": 52.0026,
+     "end": 54.0021
+    },
+    {
+     "file": "The Night Is Ours To Take.wav",
+     "kind": "phrase",
+     "start": 56.0762,
+     "end": 57.2266
+    },
+    {
+     "file": "Move Your Body Feel The Rush.wav",
+     "kind": "phrase",
+     "start": 59.5599,
+     "end": 61.7496
+    },
+    {
+     "file": "I Feel The Heat Rising.wav",
+     "kind": "phrase",
+     "start": 61.7531,
+     "end": 63.5598
+    },
+    {
+     "file": "We Came Here To Let Loose.wav",
+     "kind": "phrase",
+     "start": 69.0353,
+     "end": 71.0703
+    },
+    {
+     "file": "Bring The House Down With Me.wav",
+     "kind": "phrase",
+     "start": 71.0755,
+     "end": 72.8779
+    },
+    {
+     "file": "Chop - Turn It Up.wav",
+     "kind": "chop",
+     "start": 6.6577,
+     "end": 7.3062
+    },
+    {
+     "file": "Chop - Let It Ride.wav",
+     "kind": "chop",
+     "start": 7.3217,
+     "end": 8.2435
+    },
+    {
+     "file": "Chop - All Night.wav",
+     "kind": "chop",
+     "start": 12.6458,
+     "end": 13.6082
+    },
+    {
+     "file": "Chop - All Right.wav",
+     "kind": "chop",
+     "start": 13.6288,
+     "end": 14.6431
+    },
+    {
+     "file": "Chop - The Floor.wav",
+     "kind": "chop",
+     "start": 16.1668,
+     "end": 16.6979
+    },
+    {
+     "file": "Chop - Make It Hit.wav",
+     "kind": "chop",
+     "start": 18.1565,
+     "end": 18.6665
+    },
+    {
+     "file": "Chop - Make It Count.wav",
+     "kind": "chop",
+     "start": 18.9284,
+     "end": 19.5347
+    },
+    {
+     "file": "Chop - Put Your Hands Up.wav",
+     "kind": "chop",
+     "start": 23.6876,
+     "end": 24.47
+    },
+    {
+     "file": "Chop - Let Go.wav",
+     "kind": "chop",
+     "start": 24.5554,
+     "end": 25.4761
+    },
+    {
+     "file": "Chop - One More Time.wav",
+     "kind": "chop",
+     "start": 28.048,
+     "end": 29.2111
+    },
+    {
+     "file": "Chop - Bring It Harder.wav",
+     "kind": "chop",
+     "start": 29.2338,
+     "end": 29.9039
+    },
+    {
+     "file": "Chop - Energy.wav",
+     "kind": "chop",
+     "start": 39.6383,
+     "end": 40.0546
+    },
+    {
+     "file": "Chop - Come Alive.wav",
+     "kind": "chop",
+     "start": 44.9421,
+     "end": 45.7851
+    },
+    {
+     "file": "Chop - Right Now.wav",
+     "kind": "chop",
+     "start": 46.007,
+     "end": 46.8637
+    },
+    {
+     "file": "Chop - Give Me Passion.wav",
+     "kind": "chop",
+     "start": 49.0976,
+     "end": 50.0275
+    },
+    {
+     "file": "Chop - Give Me Soul.wav",
+     "kind": "chop",
+     "start": 50.6133,
+     "end": 51.9982
+    },
+    {
+     "file": "Chop - Burning.wav",
+     "kind": "chop",
+     "start": 53.4828,
+     "end": 54.0021
+    },
+    {
+     "file": "Chop - Move Your Body.wav",
+     "kind": "chop",
+     "start": 59.5599,
+     "end": 60.6198
+    },
+    {
+     "file": "Chop - Feel The Rush.wav",
+     "kind": "chop",
+     "start": 60.8456,
+     "end": 61.7496
+    },
+    {
+     "file": "Vocal 01 (1.7 s).wav",
+     "kind": "phrase",
+     "start": 64.7022,
+     "end": 66.3758
+    },
+    {
+     "file": "Vocal 02 (2.1 s).wav",
+     "kind": "phrase",
+     "start": 66.4646,
+     "end": 68.5478
+    },
+    {
+     "file": "Vocal 03 (1.1 s).wav",
+     "kind": "phrase",
+     "start": 73.749,
+     "end": 74.8886
+    },
+    {
+     "file": "Vocal 04 (3.6 s).wav",
+     "kind": "phrase",
+     "start": 76.1142,
+     "end": 79.7246
+    },
+    {
+     "file": "Breath 1.wav",
+     "kind": "breath",
+     "start": 11.95,
+     "end": 12.6
+    },
+    {
+     "file": "Breath 2.wav",
+     "kind": "breath",
+     "start": 25.5,
+     "end": 25.84
+    },
+    {
+     "file": "Breath 3.wav",
+     "kind": "breath",
+     "start": 38.25,
+     "end": 38.78
+    },
+    {
+     "file": "Breath 4.wav",
+     "kind": "breath",
+     "start": 44.61,
+     "end": 44.92
+    },
+    {
+     "file": "Breath 5.wav",
+     "kind": "breath",
+     "start": 73.26,
+     "end": 73.74
+    }
+   ]
+  },
+  "chicago-house-vocals-female": {
+   "source": "~/Downloads/House Is Where We Come Alive.wav",
+   "cuts": [
+    {
+     "file": "You Made It To The Floor.wav",
+     "kind": "phrase",
+     "start": 0.1225,
+     "end": 1.7736
+    },
+    {
+     "file": "Let's Work.wav",
+     "kind": "phrase",
+     "start": 4.8055,
+     "end": 5.6433
+    },
+    {
+     "file": "House.wav",
+     "kind": "phrase",
+     "start": 8.2767,
+     "end": 9.5941
+    },
+    {
+     "file": "Is Where We Come Alive.wav",
+     "kind": "phrase",
+     "start": 10.782,
+     "end": 12.4814
+    },
+    {
+     "file": "Should I Pressure.wav",
+     "kind": "phrase",
+     "start": 13.3506,
+     "end": 14.4429
+    },
+    {
+     "file": "Stay Right Here No Looking Back Now.wav",
+     "kind": "phrase",
+     "start": 15.0054,
+     "end": 17.7003
+    },
+    {
+     "file": "Move With Intention.wav",
+     "kind": "phrase",
+     "start": 18.8323,
+     "end": 20.1765
+    },
+    {
+     "file": "This Room Belongs To Us.wav",
+     "kind": "phrase",
+     "start": 21.9959,
+     "end": 23.901
+    },
+    {
+     "file": "Come On Bring Your Whole Heart.wav",
+     "kind": "phrase",
+     "start": 23.9063,
+     "end": 26.0633
+    },
+    {
+     "file": "Hands Up Let It Down.wav",
+     "kind": "phrase",
+     "start": 31.2554,
+     "end": 32.871
+    },
+    {
+     "file": "You Know What Time It Is.wav",
+     "kind": "phrase",
+     "start": 34.0051,
+     "end": 35.2287
+    },
+    {
+     "file": "We Came To Make A Feeling.wav",
+     "kind": "phrase",
+     "start": 36.5818,
+     "end": 38.2858
+    },
+    {
+     "file": "Jealous.wav",
+     "kind": "phrase",
+     "start": 45.3902,
+     "end": 46.4134
+    },
+    {
+     "file": "Right Now.wav",
+     "kind": "phrase",
+     "start": 47.962,
+     "end": 48.6227
+    },
+    {
+     "file": "You Feel That.wav",
+     "kind": "phrase",
+     "start": 55.9078,
+     "end": 56.8139
+    },
+    {
+     "file": "Well.wav",
+     "kind": "phrase",
+     "start": 60.0279,
+     "end": 60.6931
+    },
+    {
+     "file": "Look At You Now.wav",
+     "kind": "phrase",
+     "start": 61.6468,
+     "end": 62.4776
+    },
+    {
+     "file": "We're Just Getting Started.wav",
+     "kind": "phrase",
+     "start": 64.0983,
+     "end": 65.4746
+    },
+    {
+     "file": "Make Some Room For Joy.wav",
+     "kind": "phrase",
+     "start": 67.5627,
+     "end": 69.0764
+    },
+    {
+     "file": "That's A Good Kind Of Trouble.wav",
+     "kind": "phrase",
+     "start": 70.582,
+     "end": 71.9524
+    },
+    {
+     "file": "Step In.wav",
+     "kind": "phrase",
+     "start": 72.3268,
+     "end": 73.1558
+    },
+    {
+     "file": "Lock.wav",
+     "kind": "phrase",
+     "start": 74.052,
+     "end": 74.9549
+    },
+    {
+     "file": "Turn It Around.wav",
+     "kind": "phrase",
+     "start": 77.6874,
+     "end": 78.5273
+    },
+    {
+     "file": "Bring It Back.wav",
+     "kind": "phrase",
+     "start": 79.3715,
+     "end": 80.0388
+    },
+    {
+     "file": "Let Your Worries Leave You.wav",
+     "kind": "phrase",
+     "start": 81.5844,
+     "end": 83.8484
+    },
+    {
+     "file": "You Deserve This Moment.wav",
+     "kind": "phrase",
+     "start": 85.5576,
+     "end": 87.4296
+    },
+    {
+     "file": "Come Closer To The Feeling.wav",
+     "kind": "phrase",
+     "start": 89.2699,
+     "end": 91.4247
+    },
+    {
+     "file": "We're All In This Together.wav",
+     "kind": "phrase",
+     "start": 92.418,
+     "end": 94.1627
+    },
+    {
+     "file": "Keep That Fire With You.wav",
+     "kind": "phrase",
+     "start": 95.4861,
+     "end": 97.0111
+    },
+    {
+     "file": "Let The Good Take Over.wav",
+     "kind": "phrase",
+     "start": 98.5965,
+     "end": 100.1511
+    },
+    {
+     "file": "Strong Heart Open Mind We Go All Night.wav",
+     "kind": "phrase",
+     "start": 100.9602,
+     "end": 105.2375
+    },
+    {
+     "file": "You Know The Way.wav",
+     "kind": "phrase",
+     "start": 106.306,
+     "end": 107.16
+    },
+    {
+     "file": "Show Me What You Got.wav",
+     "kind": "phrase",
+     "start": 110.5308,
+     "end": 111.655
+    },
+    {
+     "file": "That's A Whole Lotta Love.wav",
+     "kind": "phrase",
+     "start": 112.9364,
+     "end": 114.5576
+    },
+    {
+     "file": "Give It Everything.wav",
+     "kind": "phrase",
+     "start": 116.3519,
+     "end": 117.2656
+    },
+    {
+     "file": "Come Through.wav",
+     "kind": "phrase",
+     "start": 119.629,
+     "end": 121.3156
+    },
+    {
+     "file": "Stay With Me So Good.wav",
+     "kind": "phrase",
+     "start": 121.4073,
+     "end": 123.8801
+    },
+    {
+     "file": "That Feeling Right There Make Your Own Rules.wav",
+     "kind": "phrase",
+     "start": 124.1729,
+     "end": 128.3212
+    },
+    {
+     "file": "Take Up Your Space.wav",
+     "kind": "phrase",
+     "start": 128.4617,
+     "end": 129.8839
+    },
+    {
+     "file": "This Is Your Moment.wav",
+     "kind": "phrase",
+     "start": 130.4221,
+     "end": 132.1174
+    },
+    {
+     "file": "Feel Good Stand Tall.wav",
+     "kind": "phrase",
+     "start": 132.1846,
+     "end": 134.4574
+    },
+    {
+     "file": "We're Not Done Yet.wav",
+     "kind": "phrase",
+     "start": 134.6404,
+     "end": 135.5552
+    },
+    {
+     "file": "I Came Here To Feel Something.wav",
+     "kind": "phrase",
+     "start": 136.0779,
+     "end": 137.4357
+    },
+    {
+     "file": "And I Found It Right Here.wav",
+     "kind": "phrase",
+     "start": 138.4697,
+     "end": 139.4612
+    },
+    {
+     "file": "You Can't Fight That Kind Of Joy Let The Whole Room Know.wav",
+     "kind": "phrase",
+     "start": 140.4966,
+     "end": 142.8416
+    },
+    {
+     "file": "We Keep Each Other Lifted.wav",
+     "kind": "phrase",
+     "start": 143.767,
+     "end": 144.9817
+    },
+    {
+     "file": "Who's Ready.wav",
+     "kind": "phrase",
+     "start": 146.173,
+     "end": 147.0998
+    },
+    {
+     "file": "I Know You Are.wav",
+     "kind": "phrase",
+     "start": 148.0602,
+     "end": 149.0
+    },
+    {
+     "file": "Yeah.wav",
+     "kind": "phrase",
+     "start": 149.9969,
+     "end": 151.0372
+    },
+    {
+     "file": "That's What I'm Talking About.wav",
+     "kind": "phrase",
+     "start": 152.0677,
+     "end": 153.26
+    },
+    {
+     "file": "Now Bring It Home.wav",
+     "kind": "phrase",
+     "start": 154.0618,
+     "end": 155.0414
+    },
+    {
+     "file": "Take The Film With You.wav",
+     "kind": "phrase",
+     "start": 156.328,
+     "end": 157.2398
+    },
+    {
+     "file": "We'll Meet Again On The Floor.wav",
+     "kind": "phrase",
+     "start": 158.9377,
+     "end": 160.2873
+    },
+    {
+     "file": "Chop - Stay Right Here.wav",
+     "kind": "chop",
+     "start": 15.0054,
+     "end": 15.8304
+    },
+    {
+     "file": "Chop - No Looking Back Now.wav",
+     "kind": "chop",
+     "start": 16.1093,
+     "end": 17.7003
+    },
+    {
+     "file": "Chop - Move.wav",
+     "kind": "chop",
+     "start": 18.8323,
+     "end": 19.2391
+    },
+    {
+     "file": "Chop - Come On.wav",
+     "kind": "chop",
+     "start": 23.9063,
+     "end": 24.4257
+    },
+    {
+     "file": "Chop - Bring Your Whole Heart.wav",
+     "kind": "chop",
+     "start": 24.5461,
+     "end": 26.0633
+    },
+    {
+     "file": "Chop - Hands Up.wav",
+     "kind": "chop",
+     "start": 31.2554,
+     "end": 31.9443
+    },
+    {
+     "file": "Chop - Getting Started.wav",
+     "kind": "chop",
+     "start": 64.3806,
+     "end": 65.4746
+    },
+    {
+     "file": "Chop - Take Over.wav",
+     "kind": "chop",
+     "start": 99.4449,
+     "end": 100.1511
+    },
+    {
+     "file": "Chop - Strong Heart.wav",
+     "kind": "chop",
+     "start": 100.9602,
+     "end": 102.2218
+    },
+    {
+     "file": "Chop - Open Mind.wav",
+     "kind": "chop",
+     "start": 102.5355,
+     "end": 103.5761
+    },
+    {
+     "file": "Chop - We Go All Night.wav",
+     "kind": "chop",
+     "start": 103.8233,
+     "end": 105.2375
+    },
+    {
+     "file": "Chop - That Feeling Right There.wav",
+     "kind": "chop",
+     "start": 124.1729,
+     "end": 125.9036
+    },
+    {
+     "file": "Chop - Make Your Own Rules.wav",
+     "kind": "chop",
+     "start": 126.2555,
+     "end": 128.3212
+    },
+    {
+     "file": "Chop - Feel Good.wav",
+     "kind": "chop",
+     "start": 132.1846,
+     "end": 133.0287
+    },
+    {
+     "file": "Chop - Stand Tall.wav",
+     "kind": "chop",
+     "start": 133.0429,
+     "end": 134.4574
+    },
+    {
+     "file": "Chop - Right Here.wav",
+     "kind": "chop",
+     "start": 138.9785,
+     "end": 139.4612
+    },
+    {
+     "file": "Chop - You Can't Fight That Kind Of Joy.wav",
+     "kind": "chop",
+     "start": 140.4966,
+     "end": 141.8842
+    },
+    {
+     "file": "Chop - Let The Whole Room Know.wav",
+     "kind": "chop",
+     "start": 141.9575,
+     "end": 142.8416
+    },
+    {
+     "file": "Chop - Home.wav",
+     "kind": "chop",
+     "start": 154.4654,
+     "end": 155.0414
+    },
+    {
+     "file": "Vocal 01 (0.8 s).wav",
+     "kind": "phrase",
+     "start": 2.6438,
+     "end": 3.4338
+    },
+    {
+     "file": "Vocal 02 (0.8 s).wav",
+     "kind": "phrase",
+     "start": 28.1692,
+     "end": 28.9867
+    },
+    {
+     "file": "Vocal 03 (0.9 s).wav",
+     "kind": "phrase",
+     "start": 29.03,
+     "end": 29.9464
+    },
+    {
+     "file": "Vocal 04 (0.5 s).wav",
+     "kind": "phrase",
+     "start": 36.0152,
+     "end": 36.5122
+    },
+    {
+     "file": "Vocal 05 (1.0 s).wav",
+     "kind": "phrase",
+     "start": 38.7713,
+     "end": 39.8184
+    },
+    {
+     "file": "Vocal 06 (1.2 s).wav",
+     "kind": "phrase",
+     "start": 40.8493,
+     "end": 42.0112
+    },
+    {
+     "file": "Vocal 07 (0.9 s).wav",
+     "kind": "phrase",
+     "start": 43.5715,
+     "end": 44.5019
+    },
+    {
+     "file": "Vocal 08 (0.7 s).wav",
+     "kind": "phrase",
+     "start": 49.788,
+     "end": 50.4567
+    },
+    {
+     "file": "Vocal 09 (0.4 s).wav",
+     "kind": "phrase",
+     "start": 52.3137,
+     "end": 52.7272
+    },
+    {
+     "file": "Vocal 10 (0.5 s).wav",
+     "kind": "phrase",
+     "start": 54.1674,
+     "end": 54.6502
+    },
+    {
+     "file": "Vocal 11 (0.7 s).wav",
+     "kind": "phrase",
+     "start": 57.7414,
+     "end": 58.4813
+    },
+    {
+     "file": "Vocal 12 (1.0 s).wav",
+     "kind": "phrase",
+     "start": 75.7483,
+     "end": 76.756
+    },
+    {
+     "file": "Vocal 13 (1.5 s).wav",
+     "kind": "phrase",
+     "start": 97.0469,
+     "end": 98.5002
+    },
+    {
+     "file": "Vocal 14 (1.4 s).wav",
+     "kind": "phrase",
+     "start": 107.7729,
+     "end": 109.1808
+    },
+    {
+     "file": "Vocal 15 (1.0 s).wav",
+     "kind": "phrase",
+     "start": 118.1746,
+     "end": 119.1926
+    },
+    {
+     "file": "Vocal 16 (0.4 s).wav",
+     "kind": "phrase",
+     "start": 129.9231,
+     "end": 130.3041
+    }
+   ]
+  }
+ }
+}
