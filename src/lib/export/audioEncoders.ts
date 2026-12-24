@@ -11,6 +11,7 @@
  * (libFLAC default, same as FXCP quotes).
  * OGG: wasm-media-encoders Vorbis, quality -1..10 (q3/q5/q7 ≈ 112/160/224 kbps).
  */
+import { fetchFile, singleLoad } from '@engine/audio/loadOnce';
 
 export type FlacBitDepth = 16 | 24;
 
@@ -37,7 +38,7 @@ interface FlacApi {
   FLAC__stream_encoder_delete(id: number): void;
 }
 
-let flacReadyPromise: Promise<FlacApi> | null = null;
+const flacReady = singleLoad<FlacApi>();
 
 /** Node / vitest. Read at load time, not import time: a test may stub process.versions while modules import. */
 function isNode(): boolean {
@@ -54,7 +55,7 @@ async function loadFlacWorker(): Promise<FlacApi> {
   const w = self as unknown as { Flac?: FlacApi; FLAC_SCRIPT_LOCATION?: string; location: { origin: string } };
   if (!w.Flac) {
     w.FLAC_SCRIPT_LOCATION = `${w.location.origin}/flac/`;
-    const code = await (await fetch(`${w.location.origin}/flac/libflac.min.wasm.js`)).text();
+    const code = await (await fetchFile(`${w.location.origin}/flac/libflac.min.wasm.js`)).text();
     new Function(code)();
   }
   const Flac = w.Flac;
@@ -97,23 +98,20 @@ async function loadFlacNode(): Promise<FlacApi> {
   return Flac;
 }
 
-async function loadFlac(): Promise<FlacApi> {
-  if (!flacReadyPromise) {
-    flacReadyPromise = (async () => {
-      if (isWorkerScope() && !isNode()) return loadFlacWorker();
-      if (isNode()) {
-        // vitest runs jsdom (window exists), so detect node by process, and in
-        // ambiguous environments fall back to the browser loader on throw.
-        try {
-          return await loadFlacNode();
-        } catch {
-          return loadFlacBrowser();
-        }
+function loadFlac(): Promise<FlacApi> {
+  return flacReady(async () => {
+    if (isWorkerScope() && !isNode()) return loadFlacWorker();
+    if (isNode()) {
+      // vitest runs jsdom (window exists), so detect node by process, and in
+      // ambiguous environments fall back to the browser loader on throw.
+      try {
+        return await loadFlacNode();
+      } catch {
+        return loadFlacBrowser();
       }
-      return loadFlacBrowser();
-    })();
-  }
-  return flacReadyPromise;
+    }
+    return loadFlacBrowser();
+  });
 }
 
 /**

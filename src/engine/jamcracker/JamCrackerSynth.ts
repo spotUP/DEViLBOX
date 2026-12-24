@@ -83,9 +83,10 @@ export class JamCrackerSynth implements DevilboxSynth {
       patterns: [],
       songPositions: [],
     });
-    previewReady = this.engine.loadTune(bytes.buffer);
+    const ready = previewReady = this.engine.loadTune(bytes.buffer);
+    ready.catch(() => { if (previewReady === ready) previewReady = null; }); // the next key loads it again
     this.engine.previewConfig = config;
-    return previewReady;
+    return ready;
   }
 
   private instrument() {

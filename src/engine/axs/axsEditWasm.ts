@@ -3,6 +3,7 @@
  * grid run in C++ (axs-wasm/src/axs.cpp); this file only copies bytes in and out. Node tests pass
  * `create` to load the same module from disk.
  */
+import { importFile, singleLoad } from '@engine/audio/loadOnce';
 
 interface AxsEditModule {
   HEAPU8: Uint8Array;
@@ -31,14 +32,12 @@ export interface AxsCell { note: number; vel: number; cmd: number; par: number }
 export interface AxsBlock { tracks: number; rows: number; trackBytes: number[]; cells: AxsCell[][] }
 export interface AxsGrid { order: number[]; blocks: AxsBlock[]; speed: number; bpm: number }
 
-let mod: Promise<AxsEditModule> | null = null;
+const mod = singleLoad<AxsEditModule>();
 
 /** The module; `create` (tests, node) overrides the browser load from public/axs. */
 export function axsEditModule(create?: CreateAxsEdit): Promise<AxsEditModule> {
   if (create) return create();
-  mod ??= import(/* @vite-ignore */ `${import.meta.env.BASE_URL}axs/AxsEdit.js`)
-    .then((m: { default: CreateAxsEdit }) => m.default());
-  return mod;
+  return mod(() => importFile<{ default: CreateAxsEdit }>(`${import.meta.env.BASE_URL}axs/AxsEdit.js`).then((m) => m.default()));
 }
 
 export function axsOpen(m: AxsEditModule, bytes: Uint8Array, rate = 48000): void {

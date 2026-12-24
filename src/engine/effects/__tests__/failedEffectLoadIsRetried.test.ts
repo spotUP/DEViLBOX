@@ -3,7 +3,8 @@
  *
  * Each effect class keeps its worklet and WASM load per context. A failed load was kept too, so after one
  * network hiccup every later effect of that kind passed its input through unprocessed. The reverse scratch
- * buffer and the Deck C scratch bus had the same defect.
+ * buffer and the Deck C scratch bus had the same defect, and so did the shared loaders of the MAME and bridge synths,
+ * the TR-909 samples, the convolution kernel and the editor modules of the song formats.
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -32,8 +33,9 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchStub);
   vi.stubGlobal('AudioWorkletNode', class { port = { postMessage: () => {}, onmessage: null }; connect() {} disconnect() {} });
   vi.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.spyOn(console, 'error').mockImplementation(() => {});
 });
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe('an effect whose files failed to load once', () => {
   it('covers every effect that loads a worklet', () => {
@@ -87,5 +89,80 @@ describe('a scratch worklet that failed to load once', () => {
     await expect(createDeckCBus(c.ctx, out)).rejects.toThrow();
     c.setLoads(true);
     expect((await createDeckCBus(c.ctx, out)).node).toBeDefined();
+  });
+});
+
+describe('a shared loader that failed once', () => {
+  const chip = async (ctx: AudioContext) => (await import('@engine/mame/mame-wasm-loader')).ensureMAMEModuleLoaded(ctx, 'TestChip', 'TestChip.worklet.js');
+  const bridge = async (ctx: AudioContext) => {
+    const { ensureVSTBridgeLoaded } = await import('@engine/vstbridge/vstbridge-loader');
+    return ensureVSTBridgeLoaded(ctx, { id: 'TestBridge', wasmDir: 'test', wasmFile: 'test' } as Parameters<typeof ensureVSTBridgeLoaded>[1]);
+  };
+
+  it.each([['MAME chip', chip], ['bridge synth', bridge]])('%s: a missing file is a failed load, and the next synth loads it', async (_name, load) => {
+    const { ctx } = context();
+    online = false;
+    expect(await load(ctx).then(() => 'loaded', () => 'failed')).toBe('failed');
+    online = true;
+    expect((await load(ctx)).jsCode).toBe('engine');
+    fetchStub.mockClear();
+    await load(ctx);
+    expect(fetchStub).not.toHaveBeenCalled();
+  });
+
+  it.each([['MAME chip', chip], ['bridge synth', bridge]])('%s: a worklet that did not load is loaded for the next synth', async (_name, load) => {
+    const c = context();
+    c.setLoads(false);
+    await expect(load(c.ctx)).rejects.toThrow('worklet module');
+    c.setLoads(true);
+    await expect(load(c.ctx)).resolves.toBeDefined();
+  });
+
+  it('the TR-909 loads its samples again', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('8 bytes.', { status: online ? 200 : 404 })));
+    const { preloadTR909Resources } = await import('@engine/tr909/TR909Synth');
+    const ctx = { createBuffer: () => ({ getChannelData: () => new Float32Array(2) }) } as unknown as AudioContext;
+    online = false;
+    await expect(preloadTR909Resources(ctx)).rejects.toThrow('404');
+    online = true;
+    await expect(preloadTR909Resources(ctx)).resolves.toBeUndefined();
+  });
+
+  it('the next reverb loads the convolution kernel again', async () => {
+    const { loadKernel } = await import('@engine/audio/convolution');
+    const c = context();
+    online = false;
+    expect(await loadKernel(c.ctx)).toBeNull();
+    online = true;
+    c.setLoads(false);
+    expect(await loadKernel(c.ctx)).toBeNull();
+    c.setLoads(true);
+    expect((await loadKernel(c.ctx))?.byteLength).toBe('engine'.length);
+  });
+});
+
+describe('an editor module that failed to load once', () => {
+  const editors: Array<[string, () => Promise<unknown>]> = [
+    ['axs/AxsEdit.js', async () => (await import('@engine/axs/axsEditWasm')).axsEditModule()],
+    ['piece/PieceEdit.js', async () => (await import('@engine/piece/pieceEditWasm')).pieceEditModule()],
+    ['pt3/Pt3Edit.js', async () => (await import('@engine/pt3/pt3EditWasm')).pt3EditModule()],
+    ['t0ast/T0astEdit.js', async () => (await import('@engine/t0ast/t0astEditWasm')).t0astEditModule()],
+    ['voices8/Voices8Edit.js', async () => (await import('@engine/voices8/voices8Wasm')).voices8EditModule()],
+    ['berotracker/BeRoTrackerEdit.js', async () => (await import('@engine/berotracker/beRoTrackerEditWasm')).beRoTrackerEditModule()],
+    ['amf/AmfEdit.js', async () => (await import('@lib/export/AMFExporter')).amfEditModule()],
+    ['gdm/GdmEdit.js', async () => (await import('@lib/export/GDMExporter')).gdmEditModule()],
+    ['rtm/RtmEdit.js', async () => (await import('@lib/export/RTMExporter')).rtmEditModule()],
+    ['psm/PsmEdit.js', async () => (await import('@lib/export/PSMExporter')).psmEditModule()],
+    ['p40a/P40aEdit.js', async () => (await import('@lib/import/formats/thePlayer40Codec')).loadP40aCodec()],
+  ];
+
+  // The address holds the module itself; the file name and the ?retry behind it are a comment.
+  const site = (module: string) => vi.stubEnv('BASE_URL', `data:text/javascript,${encodeURIComponent(module)}//`);
+
+  it.each(editors)('%s loads for the next song', async (_file, load) => {
+    site('throw new Error("no network");');
+    expect(await load().then(() => 'loaded', () => 'failed')).toBe('failed');
+    site('export default async () => ({});');
+    expect(await load().then(() => 'loaded', String)).toBe('loaded');
   });
 });

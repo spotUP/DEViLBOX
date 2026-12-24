@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 const audio = vi.hoisted(() => ({ addModule: vi.fn() }));
 vi.mock('@/utils/audio-context', async (importOriginal) => {
   const node = () => ({ gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() });
-  const context = { sampleRate: 48000, destination: {}, state: 'running', createGain: node, audioWorklet: { addModule: audio.addModule } };
+  const context = { sampleRate: 48000, destination: {}, state: 'running', createGain: node, audioWorklet: { addModule: audio.addModule }, decodeAudioData: async () => ({ duration: 1 }) };
   return { ...(await importOriginal<object>()), getDevilboxAudioContext: () => context };
 });
 vi.mock('@engine/audio/workletKeepalive', () => ({ connectKeepalive: vi.fn() }));
@@ -28,10 +28,14 @@ import { WaveSabreSynth } from '../../wavesabre/WaveSabreSynth';
 import { OidosSynth } from '../../oidos/OidosSynth';
 import { PinkTromboneSynth } from '../../pinktrombone/PinkTromboneSynth';
 import { DX7Synth } from '../../dx7/DX7Synth';
+import { DECtalkSynth } from '../../dectalk/DECtalkSynth';
 import { OPL3Synth } from '../../opl3/OPL3Synth';
 import { OpenWurliSynth } from '../../openwurli/OpenWurliSynth';
 import { VL1SynthEngine } from '../../vl1/VL1Synth';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
+import { useInstrumentStore } from '@/stores/useInstrumentStore';
+import { useRomDialogStore } from '@/stores/useRomDialogStore';
+import type { InstrumentConfig } from '@/types/instrument/defaults';
 
 const config = { dir: 'x', workletFile: 'X.worklet.js', wasmFile: 'X.wasm', jsFile: 'X.js' };
 const loadError = () => Object.assign(new Error("Unable to load a worklet's module."), { name: 'AbortError' });
@@ -42,13 +46,16 @@ let registered = false;
 /** The worklet file whose requests fail. */
 let failing = /\/(DB303|X)\.worklet\.js/;
 const sent: Array<{ type: string }> = [];
+/** The DX7 worklet starts its engine, then waits for the firmware ROM. */
+let needsRom = false;
 
 class FakeWorkletNode {
   port = {
     onmessage: null as ((e: { data: { type: string } }) => void) | null,
     postMessage: (message: { type: string }) => {
       sent.push(message);
-      if (message.type === 'init') queueMicrotask(() => this.port.onmessage?.({ data: { type: 'ready' } }));
+      const answer = message.type === 'init' ? (needsRom ? 'wasmLoaded' : 'ready') : message.type === 'loadFirmware' ? 'ready' : null;
+      if (answer) queueMicrotask(() => this.port.onmessage?.({ data: { type: answer } }));
     },
   };
   constructor(_context?: unknown, name?: string) {
@@ -63,6 +70,7 @@ class FakeWorkletNode {
 beforeEach(() => {
   failuresLeft = 0;
   registered = false;
+  needsRom = false;
   failing = /\/(DB303|X)\.worklet\.js/;
   sent.length = 0;
   audio.addModule.mockReset();
@@ -190,5 +198,41 @@ describe('a failed worklet module load', () => {
   ])('%s fails when the engine file is missing', async (_what, wait) => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404 })));
     expect(await settled(wait())).toBe('failed');
+  });
+
+  it('a DX7 without its firmware ROM says so, opens the ROM dialog, and plays once the ROM is given', async () => {
+    registered = true;
+    needsRom = true;
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (String(url).includes('roms/')
+      ? { ok: false, status: 404 }
+      : { ok: true, arrayBuffer: async () => new ArrayBuffer(8), text: async () => '' })));
+    useInstrumentStore.setState({ instruments: [{ id: 7, name: 'Bass', type: 'synth', synthType: 'DX7', parameters: {} } as unknown as InstrumentConfig] });
+    useRomDialogStore.setState({ pendingRomRequest: null });
+
+    const synth = new DX7Synth();
+    expect(await settled(synth.ensureInitialized())).toBe('failed');
+    await vi.waitFor(() => expect(useRomDialogStore.getState().pendingRomRequest?.instrumentId).toBe(7));
+
+    expect(() => synth.loadROM(0, new Uint8Array(100))).toThrow('16384');
+    synth.loadROM(0, new Uint8Array(16384));
+    expect(await settled(synth.ensureInitialized())).toBe('ready');
+    expect(await settled(new DX7Synth().ensureInitialized()), 'the next DX7 uses the same ROM').toBe('ready');
+  });
+
+  it('a DECtalk whose worker did not load says it failed, and speaks on the next wait', async () => {
+    let loads = false;
+    vi.stubGlobal('Worker', class {
+      onerror: ((e: { message: string }) => void) | null = null;
+      onmessage: ((e: { data: unknown }) => void) | null = null;
+      terminate() { /* fake */ }
+      postMessage({ id }: { id: number }) {
+        queueMicrotask(() => (loads ? this.onmessage?.({ data: { id, wav: new Uint8Array(8) } }) : this.onerror?.({ message: 'no script' })));
+      }
+    });
+    const synth = new DECtalkSynth({ text: 'hello' });
+    expect(await settled(synth.ensureInitialized())).toBe('failed');
+    loads = true;
+    expect(await settled(synth.ensureInitialized())).toBe('ready');
+    expect(await settled(new DECtalkSynth({ text: ' ' }).ensureInitialized()), 'nothing to say').toBe('ready');
   });
 });

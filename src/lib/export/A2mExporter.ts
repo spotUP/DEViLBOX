@@ -8,6 +8,7 @@
  * Only file versions 1, 4, 5 and 8 have an editable grid (AdPlug's Ca2mLoader); later versions export as loaded.
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
+import { importFile, singleLoad } from '@engine/audio/loadOnce';
 
 interface A2mEditModule {
   HEAPU8: Uint8Array;
@@ -23,14 +24,12 @@ export type CreateA2mEdit = (opts?: { locateFile?: (f: string) => string }) => P
 
 const CELL_INTS = 7; // a2m_wasm.cpp kCellInts
 const ROWS = 64;
-let mod: Promise<A2mEditModule> | null = null;
+const mod = singleLoad<A2mEditModule>();
 
 /** The writer module; `create` (tests, node) overrides the browser load from public/a2m. */
 function a2mEditModule(create?: CreateA2mEdit): Promise<A2mEditModule> {
-  if (create) return (mod ??= create());
-  mod ??= import(/* @vite-ignore */ `${import.meta.env.BASE_URL}a2m/A2mEdit.js`)
-    .then((m: { default: CreateA2mEdit }) => m.default());
-  return mod;
+  if (create) return mod(create);
+  return mod(() => importFile<{ default: CreateA2mEdit }>(`${import.meta.env.BASE_URL}a2m/A2mEdit.js`).then((m) => m.default()));
 }
 
 /** File version byte of an "_A2module_" file whose grid the writer can encode (1, 4, 5, 8), else 0. */

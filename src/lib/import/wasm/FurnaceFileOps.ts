@@ -9,13 +9,12 @@
 type WasmModule = any;
 
 let wasmInstance: WasmModule | null = null;
-let loadPromise: Promise<WasmModule> | null = null;
+const loadModule = singleLoad<WasmModule>();
 
 async function getModule(): Promise<WasmModule> {
   if (wasmInstance) return wasmInstance;
-  if (loadPromise) return loadPromise;
 
-  loadPromise = (async () => {
+  return loadModule(async () => {
     const scriptUrl = '/furnace-fileops/FurnaceFileOps.js';
 
     if (typeof document === 'undefined') {
@@ -46,9 +45,7 @@ async function getModule(): Promise<WasmModule> {
     const m = await factory();
     wasmInstance = m;
     return m;
-  })();
-
-  return loadPromise;
+  });
 }
 
 // ── C API wrappers ──────────────────────────────────────────
@@ -218,6 +215,7 @@ import type {
   FurnacePatternData,
   FurnaceRow,
 } from '@/types/tracker';
+import { singleLoad } from '@engine/audio/loadOnce';
 
 /**
  * Load a .fur file via the WASM parser and extract all data.

@@ -9,6 +9,7 @@
  */
 
 import type { DevilboxSynth } from '@/types/synth';
+import { loadOnce } from '@engine/audio/loadOnce';
 import type { WAMConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 
@@ -169,7 +170,7 @@ export class WAMSynth implements DevilboxSynth {
   private _activeOscillators: Map<number, { osc: OscillatorNode; gain: GainNode }> = new Map();
 
   // WAM host state — initialized once per AudioContext
-  private static _hostInitPromise: Promise<[string, string]> | null = null;
+  private static _hostInits = new WeakMap<AudioContext, Promise<[string, string]>>();
 
 
   /**
@@ -178,20 +179,15 @@ export class WAMSynth implements DevilboxSynth {
    * Safe to call multiple times — only runs once.
    */
   public static initializeHost(audioContext: AudioContext): Promise<[string, string]> {
-    if (WAMSynth._hostInitPromise) return WAMSynth._hostInitPromise;
-
-    const hostGroupId = `devilbox-host-${performance.now()}`;
-    const hostGroupKey = performance.now().toString();
-
-    WAMSynth._hostInitPromise = (async () => {
+    return loadOnce(WAMSynth._hostInits, audioContext, async () => {
+      const hostGroupId = `devilbox-host-${performance.now()}`;
+      const hostGroupKey = performance.now().toString();
       await addFunctionModule(audioContext.audioWorklet, initializeWamEnv as (...args: unknown[]) => void, WAM_API_VERSION);
       await addFunctionModule(audioContext.audioWorklet, initializeWamGroup as (...args: unknown[]) => void, hostGroupId, hostGroupKey);
 
       console.log(`[WAMSynth] WAM host initialized (groupId: ${hostGroupId})`);
       return [hostGroupId, hostGroupKey] as [string, string];
-    })();
-
-    return WAMSynth._hostInitPromise;
+    });
   }
 
   constructor(config: WAMConfig) {

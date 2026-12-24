@@ -9,6 +9,7 @@
  * `voice N, pattern P, row R: reason; the edit was not written.` form exportedEditRefusal.ts reads.
  */
 import type { Pattern } from '@/types';
+import { importFile, singleLoad } from '@engine/audio/loadOnce';
 
 interface P40aEditModule {
   HEAPU8: Uint8Array;
@@ -27,14 +28,12 @@ interface P40aEditModule {
 export type CreateP40aEdit = (opts?: { locateFile?: (f: string) => string }) => Promise<P40aEditModule>;
 
 const CELL_INTS = 4; // p40a_wasm.cpp kCellInts: note, instrument, effTyp, eff
-let loading: Promise<P40aEditModule> | null = null;
+const loading = singleLoad<P40aEditModule>();
 let loaded: P40aEditModule | null = null;
 
 /** The codec module; `create` (tests, node) overrides the browser load from public/p40a. */
 export async function loadP40aCodec(create?: CreateP40aEdit): Promise<void> {
-  loading ??= create ? create() : import(/* @vite-ignore */ `${import.meta.env.BASE_URL}p40a/P40aEdit.js`)
-    .then((m: { default: CreateP40aEdit }) => m.default());
-  loaded = await loading;
+  loaded = await loading(create ?? (() => importFile<{ default: CreateP40aEdit }>(`${import.meta.env.BASE_URL}p40a/P40aEdit.js`).then((m) => m.default())));
 }
 
 function codec(): P40aEditModule {

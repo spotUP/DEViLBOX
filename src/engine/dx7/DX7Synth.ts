@@ -6,6 +6,7 @@
 
 import type { DevilboxSynth } from '@/types/synth';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { fetchFile, singleLoad } from '@engine/audio/loadOnce';
 import { RetryableStart } from '@engine/wasm/RetryableStart';
 import { createWASMAssetsCache, loadWASMAssets } from '@engine/wasm/WASMSingletonBase';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
@@ -13,6 +14,8 @@ import { DX7_LIBRARY_DIR } from './dx7Library';
 import { packDX7Voice } from './dx7sysex';
 import { dx7VoiceTrimDb } from './dx7Loudness';
 import type { Dx7VoiceStatus } from './dx7VoiceStatus';
+
+const DX7_ROM_BYTES = 16384;
 
 export interface DX7PatchBank {
   file: string;
@@ -33,7 +36,9 @@ export class DX7Synth implements DevilboxSynth {
   private workletNode: AudioWorkletNode | null = null;
   private static cache = createWASMAssetsCache();
   private static patchManifest: DX7PatchManifest | null = null;
-  private static manifestPromise: Promise<DX7PatchManifest | null> | null = null;
+  private static manifestLoad = singleLoad<DX7PatchManifest>();
+  /** The firmware image given in the ROM dialog, for every DX7 of this session. */
+  private static uploadedRom: ArrayBuffer | null = null;
 
   /** Every live instance, and who watches their voices (the editor's curve markers). */
   private static instances = new Set<DX7Synth>();
@@ -245,8 +250,9 @@ export class DX7Synth implements DevilboxSynth {
     }
   }
 
-  /** Auto-load ROM from well-known paths */
+  /** The uploaded ROM, else one from the well-known paths. Without a ROM the start fails, so nobody waits for its sound. */
   private async tryAutoLoadRom() {
+    if (DX7Synth.uploadedRom) { this.loadFirmware(DX7Synth.uploadedRom); return; }
     const baseUrl = import.meta.env.BASE_URL || '/';
     const romPaths = [
       `${baseUrl}roms/dx7/DX7-V1-8.OBJ`,
@@ -261,7 +267,7 @@ export class DX7Synth implements DevilboxSynth {
         const resp = await fetch(path);
         if (resp.ok) {
           const data = await resp.arrayBuffer();
-          if (data.byteLength === 16384) {
+          if (data.byteLength === DX7_ROM_BYTES) {
             console.log(`[DX7] Auto-loaded ROM from ${path}`);
             this.loadFirmware(data);
             return;
@@ -269,7 +275,29 @@ export class DX7Synth implements DevilboxSynth {
         }
       } catch { /* try next */ }
     }
-    console.warn('[DX7] No firmware ROM found. Load manually via loadFirmware()');
+    if (this._disposed) return;
+    this.start.fail(new Error('The DX7 firmware ROM is missing'));
+    await DX7Synth.requestRom();
+  }
+
+  /** Open the app's "ROM Required" dialog for the song's DX7 instrument. */
+  private static async requestRom(): Promise<void> {
+    try {
+      const [{ useInstrumentStore }, { showRomDialogForInstrument }] = await Promise.all([
+        import('@/stores/useInstrumentStore'), import('@/stores/useRomDialogStore'),
+      ]);
+      const instrument = useInstrumentStore.getState().instruments.find((i) => i.synthType === 'DX7');
+      if (instrument) showRomDialogForInstrument(instrument.id, 'DX7');
+    } catch (err) {
+      console.warn('[DX7] The ROM dialog did not open:', err);
+    }
+  }
+
+  /** The ROM dialog's upload (ToneEngine.loadSynthROM): keep the image and start again. */
+  loadROM(_bank: number, data: Uint8Array): void {
+    if (data.byteLength !== DX7_ROM_BYTES) throw new Error(`A DX7 firmware ROM has ${DX7_ROM_BYTES} bytes, this file has ${data.byteLength}`);
+    DX7Synth.uploadedRom = data.slice().buffer;
+    this.start.ready().catch(() => { /* logged by RetryableStart */ });
   }
 
   /** Auto-load the first patch bank from manifest */
@@ -285,21 +313,14 @@ export class DX7Synth implements DevilboxSynth {
   /** Fetch patch manifest (cached, shared across instances) */
   static async fetchPatchManifest(): Promise<DX7PatchManifest | null> {
     if (DX7Synth.patchManifest) return DX7Synth.patchManifest;
-    if (DX7Synth.manifestPromise) return DX7Synth.manifestPromise;
-    DX7Synth.manifestPromise = (async () => {
-      try {
-        const baseUrl = import.meta.env.BASE_URL || '/';
-        const resp = await fetch(`${baseUrl}roms/dx7/Patches/manifest.json`);
-        if (!resp.ok) return null;
-        const data = await resp.json() as DX7PatchManifest;
-        DX7Synth.patchManifest = data;
-        console.log(`[DX7] Loaded patch manifest: ${data.banks.length} banks, ${data.banks.length * 32} voices`);
-        return data;
-      } catch {
-        return null;
-      }
-    })();
-    return DX7Synth.manifestPromise;
+    return DX7Synth.manifestLoad(async () => {
+      const baseUrl = import.meta.env.BASE_URL || '/';
+      const resp = await fetchFile(`${baseUrl}roms/dx7/Patches/manifest.json`);
+      const data = await resp.json() as DX7PatchManifest;
+      DX7Synth.patchManifest = data;
+      console.log(`[DX7] Loaded patch manifest: ${data.banks.length} banks, ${data.banks.length * 32} voices`);
+      return data;
+    }).catch(() => null);
   }
 
   /** Get available patch banks (from manifest) */

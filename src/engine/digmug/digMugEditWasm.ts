@@ -4,6 +4,7 @@
  * copies numbers in and out.
  */
 import type { TrackerCell } from '@/types';
+import { importFile, singleLoad } from '@engine/audio/loadOnce';
 
 export interface DigMugEditModule {
   HEAPU8: Uint8Array;
@@ -34,19 +35,18 @@ export type CreateDigMugEdit = (opts?: { locateFile?: (f: string) => string }) =
 /** Ints per grid cell in digmug.c: note, instrument, effTyp, eff, track, play transpose. */
 const CELL_INTS = 6;
 
-let mod: Promise<DigMugEditModule> | null = null;
+const mod = singleLoad<DigMugEditModule>();
 
 /** The module; `create` overrides the load. Node (tests, CLI tools) loads it from public/digmug on disk. */
 export function digMugEditModule(create?: CreateDigMugEdit): Promise<DigMugEditModule> {
   if (create) return create();
-  if (!mod) {
+  return mod(() => {
     // a browser worker has no window either: only a real node process (or vitest, which clears process.versions) loads from disk
     const node = !!import.meta.env.VITEST || (typeof process !== 'undefined' && !!process.versions?.node);
     const dir = node ? `${process.cwd()}/public/digmug/` : `${import.meta.env.BASE_URL}digmug/`;
-    mod = import(/* @vite-ignore */ `${node ? 'file://' : ''}${dir}DigMugEdit.js`)
-      .then((m: { default: CreateDigMugEdit }) => m.default(node ? { locateFile: (f) => dir + f } : undefined));
-  }
-  return mod;
+    return importFile<{ default: CreateDigMugEdit }>(`${node ? 'file://' : ''}${dir}DigMugEdit.js`)
+      .then((m) => m.default(node ? { locateFile: (f) => dir + f } : undefined));
+  });
 }
 
 export interface DigMugGridPattern {

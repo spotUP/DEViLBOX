@@ -4,6 +4,7 @@
  * numbers in and out.
  */
 import type { TrackerCell } from '@/types';
+import { importFile, singleLoad } from '@engine/audio/loadOnce';
 import { heapLatin1 } from '@/engine/wasm/heapLatin1';
 
 export interface T0astEditModule {
@@ -42,14 +43,12 @@ export const T0AST_ROWS = 64;
 export const T0AST_CHANNELS = 16;
 const CELL_INTS = 7;
 
-let mod: Promise<T0astEditModule> | null = null;
+const mod = singleLoad<T0astEditModule>();
 
 /** The module; `create` (tests, node) overrides the browser load from public/t0ast. */
 export function t0astEditModule(create?: CreateT0astEdit): Promise<T0astEditModule> {
   if (create) return create();
-  mod ??= import(/* @vite-ignore */ `${import.meta.env.BASE_URL}t0ast/T0astEdit.js`)
-    .then((m: { default: CreateT0astEdit }) => m.default());
-  return mod;
+  return mod(() => importFile<{ default: CreateT0astEdit }>(`${import.meta.env.BASE_URL}t0ast/T0astEdit.js`).then((m) => m.default()));
 }
 
 /** One pattern (64 rows x 16 channels) of tracker cells from the int32 block at `ptr`. */

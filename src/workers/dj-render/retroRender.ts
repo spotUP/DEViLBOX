@@ -20,6 +20,7 @@ import {
 import { pt3Grid } from '@/engine/pt3/pt3EditWasm';
 import { isSNDHFormat } from '@/lib/import/formats/SNDHParser';
 import { isSc68Format } from '@/lib/import/formats/Sc68Parser';
+import { fetchFile, loadOnce } from '@engine/audio/loadOnce';
 import { renderWithConsole } from './consoleRender';
 
 export interface RetroRenderResult {
@@ -112,14 +113,10 @@ const files = new Map<string, Promise<{ js: string; wasm: ArrayBuffer }>>();
 /** An Emscripten MODULARIZE build from public/<dir>, one fresh instance (own globals) per call. */
 async function instantiate<T>(dir: string, name: string): Promise<T> {
   const base = import.meta.env.BASE_URL || '/';
-  const get = (f: string) => fetch(`${base}${dir}/${f}`).then((r) => { if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`); return r; });
-  let p = files.get(dir);
-  if (!p) {
-    p = Promise.all([get(`${name}.js`).then((r) => r.text()), get(`${name}.wasm`).then((r) => r.arrayBuffer())])
-      .then(([js, wasm]) => ({ js, wasm }));
-    files.set(dir, p);
-  }
-  const { js, wasm } = await p;
+  const get = (f: string) => fetchFile(`${base}${dir}/${f}`);
+  const { js, wasm } = await loadOnce(files, dir, () => Promise.all([
+    get(`${name}.js`).then((r) => r.text()), get(`${name}.wasm`).then((r) => r.arrayBuffer()),
+  ]).then(([js, wasm]) => ({ js, wasm })));
   const factory = new Function(`${js}\nreturn create${name};`)() as (cfg: object) => Promise<T>;
   // Asap.wasm and Mdxmini.wasm export no HEAP views on Module (Sc68/Pmdmini now do): take the instance's memory, read the views per access.
   let memory: WebAssembly.Memory | null = null;

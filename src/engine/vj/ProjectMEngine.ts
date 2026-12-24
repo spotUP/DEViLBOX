@@ -15,6 +15,7 @@
  *   // cleanup:
  *   engine.destroy();
  */
+import { singleLoad } from '@engine/audio/loadOnce';
 
 // Minimal type for the Emscripten module returned by createProjectM()
 interface ProjectMModule {
@@ -42,12 +43,11 @@ interface ProjectMModule {
 
 type CreateProjectM = (opts: Record<string, unknown>) => Promise<ProjectMModule>;
 
-let factoryPromise: Promise<CreateProjectM> | null = null;
+const factory = singleLoad<CreateProjectM>();
 
 /** Load the ProjectM.js script and return the createProjectM factory. */
 function loadFactory(): Promise<CreateProjectM> {
-  if (factoryPromise) return factoryPromise;
-  factoryPromise = new Promise((resolve, reject) => {
+  return factory(() => new Promise((resolve, reject) => {
     const existing = (window as unknown as Record<string, unknown>).createProjectM;
     if (typeof existing === 'function') {
       resolve(existing as CreateProjectM);
@@ -65,8 +65,7 @@ function loadFactory(): Promise<CreateProjectM> {
     };
     script.onerror = () => reject(new Error('Failed to load ProjectM.js'));
     document.head.appendChild(script);
-  });
-  return factoryPromise;
+  }));
 }
 
 export class ProjectMEngine {

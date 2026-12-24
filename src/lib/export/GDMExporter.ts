@@ -4,6 +4,7 @@
  * every unchanged row and event keeps its original bytes. This file only copies numbers in and out.
  */
 import type { TrackerSong } from '@engine/TrackerReplayer';
+import { importFile, singleLoad } from '@engine/audio/loadOnce';
 
 export interface GdmEditModule {
   HEAPU8: Uint8Array;
@@ -23,13 +24,11 @@ export interface GdmEditModule {
 export type CreateGdmEdit = (opts?: { locateFile?: (f: string) => string }) => Promise<GdmEditModule>;
 
 const CELL_INTS = 7; // gdm_export.cpp kCellInts
-let mod: Promise<GdmEditModule> | null = null;
+const mod = singleLoad<GdmEditModule>();
 
 export function gdmEditModule(create?: CreateGdmEdit): Promise<GdmEditModule> {
-  if (create) return (mod ??= create());
-  mod ??= import(/* @vite-ignore */ `${import.meta.env.BASE_URL}gdm/GdmEdit.js`)
-    .then((m: { default: CreateGdmEdit }) => m.default());
-  return mod;
+  if (create) return mod(create);
+  return mod(() => importFile<{ default: CreateGdmEdit }>(`${import.meta.env.BASE_URL}gdm/GdmEdit.js`).then((m) => m.default()));
 }
 
 /** A song loaded from a GDM file (GDMParser.ts parseGDMFile) with its original bytes kept. */

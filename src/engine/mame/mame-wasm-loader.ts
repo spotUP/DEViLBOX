@@ -1,4 +1,5 @@
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { addWorkletModuleOnce, fetchFile, loadOnce } from '@engine/audio/loadOnce';
 /**
  * Shared WASM loading helpers for MAME chip synths.
  *
@@ -12,9 +13,6 @@ import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 // Cache fetched WASM+JS per chip name so multiple instances share one fetch
 const moduleCache = new Map<string, Promise<{ wasmBinary: ArrayBuffer; jsCode: string }>>();
-
-// Track which worklet modules have been added per AudioContext
-const workletLoadedMap = new WeakMap<AudioContext, Set<string>>();
 
 // Cache-bust worklet module URLs to ensure latest code is loaded.
 // Worklet files in /public/mame/ aren't processed by Vite's asset pipeline,
@@ -62,63 +60,27 @@ export async function ensureMAMEModuleLoaded(
 ): Promise<{ wasmBinary: ArrayBuffer; jsCode: string }> {
   const baseUrl = import.meta.env.BASE_URL || '/';
 
-  // Load worklet module file (once per context per chip)
-  let loaded = workletLoadedMap.get(context);
-  if (!loaded) {
-    loaded = new Set();
-    workletLoadedMap.set(context, loaded);
-  }
-  // Load the shared init helper first (sets globalThis.initMAMEWasmModule)
-  if (!loaded.has('__mame_init_helper__')) {
-    try {
-      await context.audioWorklet.addModule(`${baseUrl}mame/mame-worklet-init.js${WORKLET_CACHE_BUST}`);
-    } catch (e) {
-      console.warn('[MAME] mame-worklet-init.js not found (inline init used instead):', (e as Error).message);
-    }
-    loaded.add('__mame_init_helper__');
-  }
+  // The shared init helper first (sets globalThis.initMAMEWasmModule); not fatal, the next synth asks for it again
+  await addWorkletModuleOnce(context, `${baseUrl}mame/mame-worklet-init.js${WORKLET_CACHE_BUST}`).catch((e: unknown) => {
+    console.warn('[MAME] mame-worklet-init.js not found (inline init used instead):', (e as Error).message);
+  });
 
-  // Then load the chip-specific worklet processor
-  if (!loaded.has(chipName)) {
-    try {
-      console.log(`[MAME] Loading worklet: ${baseUrl}mame/${workletFile}`);
-      await context.audioWorklet.addModule(`${baseUrl}mame/${workletFile}${WORKLET_CACHE_BUST}`);
-      console.log(`[MAME] Worklet ${workletFile} loaded successfully`);
-    } catch (e) {
-      console.error(`[MAME] Failed to load worklet ${workletFile}:`, e);
-      throw e; // Don't silently swallow — this is a real error
-    }
-    loaded.add(chipName);
+  // Then the chip-specific worklet processor
+  try {
+    await addWorkletModuleOnce(context, `${baseUrl}mame/${workletFile}${WORKLET_CACHE_BUST}`);
+  } catch (e) {
+    console.error(`[MAME] Failed to load worklet ${workletFile}:`, e);
+    throw e; // Don't silently swallow: this is a real error
   }
 
   // Fetch WASM + JS (cached across instances)
-  if (!moduleCache.has(chipName)) {
-    const promise = (async () => {
-      const [wasmResponse, jsResponse] = await Promise.all([
-        fetch(`${baseUrl}mame/${chipName}.wasm`),
-        fetch(`${baseUrl}mame/${chipName}.js`)
-      ]);
-
-      if (!wasmResponse.ok) {
-        throw new Error(`Failed to load ${chipName}.wasm: ${wasmResponse.status}`);
-      }
-      if (!jsResponse.ok) {
-        throw new Error(`Failed to load ${chipName}.js: ${jsResponse.status}`);
-      }
-
-      const [wasmBinary, jsCodeRaw] = await Promise.all([
-        wasmResponse.arrayBuffer(),
-        jsResponse.text()
-      ]);
-
-      const jsCode = preprocessEmscriptenJS(jsCodeRaw, `${baseUrl}mame/`);
-      return { wasmBinary, jsCode };
-    })();
-
-    moduleCache.set(chipName, promise);
-  }
-
-  return moduleCache.get(chipName)!;
+  return loadOnce(moduleCache, chipName, async () => {
+    const [wasmBinary, jsCodeRaw] = await Promise.all([
+      fetchFile(`${baseUrl}mame/${chipName}.wasm`).then((r) => r.arrayBuffer()),
+      fetchFile(`${baseUrl}mame/${chipName}.js`).then((r) => r.text()),
+    ]);
+    return { wasmBinary, jsCode: preprocessEmscriptenJS(jsCodeRaw, `${baseUrl}mame/`) };
+  });
 }
 
 /**

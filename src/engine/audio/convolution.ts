@@ -1,4 +1,5 @@
 import { endWorklet } from './endWorklet';
+import { addWorkletModule } from './loadOnce';
 
 /** ConvolverNode's own normalisation, from the Web Audio specification. */
 export function normalizationScale(response: AudioBuffer): number {
@@ -28,10 +29,10 @@ export function loadKernel(raw: BaseAudioContext): Promise<ArrayBuffer | null> {
       if (!raw.audioWorklet || typeof AudioWorkletNode === 'undefined') return null;
       const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
       kernelBytes ??= fetch(`${base}convolver/Convolver.wasm`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`Convolver.wasm ${r.status}`))));
-      const [bytes] = await Promise.all([kernelBytes, raw.audioWorklet.addModule(`${base}convolver/Convolver.worklet.js`)]);
+      const [bytes] = await Promise.all([kernelBytes, addWorkletModule(raw, `${base}convolver/Convolver.worklet.js`)]);
       loadedKernels.set(raw, bytes);
       return bytes;
-    })().catch(() => { kernelBytes = null; return null; });
+    })().catch(() => { kernelBytes = null; kernels.delete(raw); return null; }); // the next reverb loads it again
     kernels.set(raw, kernel);
   }
   return kernel;

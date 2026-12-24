@@ -3,6 +3,7 @@
  * song is read by the C++ loader (voices8.cpp); this file only copies numbers out.
  */
 import type { TrackerCell } from '@/types';
+import { importFile, singleLoad } from '@engine/audio/loadOnce';
 import { V8_FX_BASE } from '@/lib/import/formats/voices8EffectGlyphs';
 
 export interface Voices8EditModule {
@@ -41,14 +42,12 @@ export const VOICES8_CHANNELS = 8;
 export const VOICES8_SLOTS = 36;
 const CELL_INTS = 7;
 
-let mod: Promise<Voices8EditModule> | null = null;
+const mod = singleLoad<Voices8EditModule>();
 
 /** The module; `create` (tests, node) overrides the browser load from public/voices8. */
 export function voices8EditModule(create?: CreateVoices8Edit): Promise<Voices8EditModule> {
   if (create) return create();
-  mod ??= import(/* @vite-ignore */ `${import.meta.env.BASE_URL}voices8/Voices8Edit.js`)
-    .then((m: { default: CreateVoices8Edit }) => m.default());
-  return mod;
+  return mod(() => importFile<{ default: CreateVoices8Edit }>(`${import.meta.env.BASE_URL}voices8/Voices8Edit.js`).then((m) => m.default()));
 }
 
 export interface Voices8Grid {

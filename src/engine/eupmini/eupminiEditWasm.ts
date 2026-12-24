@@ -5,6 +5,7 @@
  * This file only copies numbers in and out.
  */
 import type { TrackerCell } from '@/types';
+import { importFile, singleLoad } from '@engine/audio/loadOnce';
 
 export interface EupminiEditModule {
   HEAPU8: Uint8Array;
@@ -31,18 +32,17 @@ export interface EupminiEditModule {
 }
 export type CreateEupminiEdit = (opts?: { locateFile?: (f: string) => string }) => Promise<EupminiEditModule>;
 
-let mod: Promise<EupminiEditModule> | null = null;
+const mod = singleLoad<EupminiEditModule>();
 
 /** The module; `create` overrides the load. Node (tests, CLI tools) loads it from public/eupmini on disk. */
 export function eupminiEditModule(create?: CreateEupminiEdit): Promise<EupminiEditModule> {
   if (create) return create();
-  if (!mod) {
+  return mod(() => {
     const node = !!import.meta.env.VITEST || (typeof process !== 'undefined' && !!process.versions?.node);
     const dir = node ? `${process.cwd()}/public/eupmini/` : `${import.meta.env.BASE_URL}eupmini/`;
-    mod = import(/* @vite-ignore */ `${node ? 'file://' : ''}${dir}EupminiEdit.js`)
-      .then((m: { default: CreateEupminiEdit }) => m.default(node ? { locateFile: (f) => dir + f } : undefined));
-  }
-  return mod;
+    return importFile<{ default: CreateEupminiEdit }>(`${node ? 'file://' : ''}${dir}EupminiEdit.js`)
+      .then((m) => m.default(node ? { locateFile: (f) => dir + f } : undefined));
+  });
 }
 
 /** One grid cell as eup_grid.cpp stores it. */

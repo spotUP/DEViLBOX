@@ -3,6 +3,7 @@
  * and loader the worklet plays with. The importer and the tests read the song out of its memory, so the
  * grid holds what the engine plays. This file only loads the module and copies the song bytes in.
  */
+import { importFile, singleLoad } from '@engine/audio/loadOnce';
 
 export interface ProTrekkrModule {
   HEAPU8: Uint8Array;
@@ -80,20 +81,19 @@ export interface ProTrekkrModule {
 }
 type CreateProTrekkr = (opts?: { locateFile?: (f: string) => string; wasmBinary?: Uint8Array }) => Promise<ProTrekkrModule>;
 
-let mod: Promise<ProTrekkrModule> | null = null;
+const mod = singleLoad<ProTrekkrModule>();
 
 /** The shared module. Node (tests, CLI tools) loads it from public/protrekkr on disk. */
 export function protrekkrModule(): Promise<ProTrekkrModule> {
-  if (!mod) {
+  return mod(() => {
     // a browser worker has no window either: only a real node process (or vitest, which clears process.versions) loads from disk
     const node = !!import.meta.env.VITEST || (typeof process !== 'undefined' && !!process.versions?.node);
     const dir = node ? `${process.cwd()}/public/protrekkr/` : `${import.meta.env.BASE_URL}protrekkr/`;
     // happy-dom gives vitest a window, so Emscripten takes its web path (sync XHR): hand it the bytes from disk
     const wasmBinary = node ? import(/* @vite-ignore */ 'node:fs').then((fs: typeof import('node:fs')) => fs.readFileSync(`${dir}ProTrekkrGrid.wasm`)) : undefined;
-    mod = Promise.all([import(/* @vite-ignore */ `${node ? 'file://' : ''}${dir}ProTrekkrGrid.js`), wasmBinary])
-      .then(([m, bin]: [{ default: CreateProTrekkr }, Uint8Array | undefined]) => m.default(node ? { locateFile: (f) => dir + f, wasmBinary: bin } : undefined));
-  }
-  return mod;
+    return Promise.all([importFile<{ default: CreateProTrekkr }>(`${node ? 'file://' : ''}${dir}ProTrekkrGrid.js`), wasmBinary])
+      .then(([m, bin]) => m.default(node ? { locateFile: (f) => dir + f, wasmBinary: bin } : undefined));
+  });
 }
 
 /** Open a song in the shared module; throws with the loader's reason when it refuses the file. */

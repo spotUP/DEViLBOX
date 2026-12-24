@@ -4,6 +4,7 @@
  * in and out.
  */
 import type { TrackerSong } from '@engine/TrackerReplayer';
+import { importFile, singleLoad } from '@engine/audio/loadOnce';
 
 export interface AmfEditModule {
   HEAPU8: Uint8Array;
@@ -21,13 +22,11 @@ export interface AmfEditModule {
 export type CreateAmfEdit = (opts?: { locateFile?: (f: string) => string }) => Promise<AmfEditModule>;
 
 const CELL_INTS = 5; // amf_export.cpp kCellInts
-let mod: Promise<AmfEditModule> | null = null;
+const mod = singleLoad<AmfEditModule>();
 
 export function amfEditModule(create?: CreateAmfEdit): Promise<AmfEditModule> {
-  if (create) return (mod ??= create());
-  mod ??= import(/* @vite-ignore */ `${import.meta.env.BASE_URL}amf/AmfEdit.js`)
-    .then((m: { default: CreateAmfEdit }) => m.default());
-  return mod;
+  if (create) return mod(create);
+  return mod(() => importFile<{ default: CreateAmfEdit }>(`${import.meta.env.BASE_URL}amf/AmfEdit.js`).then((m) => m.default()));
 }
 
 /** A song loaded from a DSMI AMF file (AMFParser.ts parseDSMIAMF). */

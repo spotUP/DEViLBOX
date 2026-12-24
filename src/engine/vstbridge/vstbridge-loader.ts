@@ -9,14 +9,12 @@
  */
 
 import { preprocessEmscriptenJS } from '../mame/mame-wasm-loader';
+import { addWorkletModuleOnce, fetchFile, loadOnce } from '@engine/audio/loadOnce';
 import type { VSTBridgeDescriptor } from './synth-registry';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 // Cache fetched WASM+JS per synth ID so multiple instances share one fetch
 const moduleCache = new Map<string, Promise<{ wasmBinary: ArrayBuffer; jsCode: string }>>();
-
-// Track which AudioContexts have the VSTBridge worklet registered
-const workletRegistered = new WeakMap<AudioContext, boolean>();
 
 /**
  * Ensure the VSTBridge worklet module is registered in the AudioContext,
@@ -32,47 +30,17 @@ export async function ensureVSTBridgeLoaded(
   const baseUrl = import.meta.env.BASE_URL || '/';
 
   // Register the VSTBridge worklet processor (once per AudioContext)
-  if (!workletRegistered.get(context)) {
-    try {
-      await context.audioWorklet.addModule(`${baseUrl}vstbridge/VSTBridge.worklet.js`);
-    } catch {
-      // Module might already be added (e.g. hot reload)
-    }
-    workletRegistered.set(context, true);
-  }
+  await addWorkletModuleOnce(context, `${baseUrl}vstbridge/VSTBridge.worklet.js`);
 
   // Fetch WASM + JS for this synth (cached across instances)
-  const cacheKey = descriptor.id;
-  if (!moduleCache.has(cacheKey)) {
-    const promise = (async () => {
-      const wasmUrl = `${baseUrl}${descriptor.wasmDir}/${descriptor.wasmFile}.wasm`;
-      const jsUrl = `${baseUrl}${descriptor.wasmDir}/${descriptor.wasmFile}.js`;
-
-      const [wasmResponse, jsResponse] = await Promise.all([
-        fetch(wasmUrl),
-        fetch(jsUrl),
-      ]);
-
-      if (!wasmResponse.ok) {
-        throw new Error(`Failed to load ${wasmUrl}: ${wasmResponse.status}`);
-      }
-      if (!jsResponse.ok) {
-        throw new Error(`Failed to load ${jsUrl}: ${jsResponse.status}`);
-      }
-
-      const [wasmBinary, jsCodeRaw] = await Promise.all([
-        wasmResponse.arrayBuffer(),
-        jsResponse.text(),
-      ]);
-
-      const jsCode = preprocessEmscriptenJS(jsCodeRaw, `${baseUrl}${descriptor.wasmDir}/`);
-      return { wasmBinary, jsCode };
-    })();
-
-    moduleCache.set(cacheKey, promise);
-  }
-
-  return moduleCache.get(cacheKey)!;
+  return loadOnce(moduleCache, descriptor.id, async () => {
+    const dir = `${baseUrl}${descriptor.wasmDir}/`;
+    const [wasmBinary, jsCodeRaw] = await Promise.all([
+      fetchFile(`${dir}${descriptor.wasmFile}.wasm`).then((r) => r.arrayBuffer()),
+      fetchFile(`${dir}${descriptor.wasmFile}.js`).then((r) => r.text()),
+    ]);
+    return { wasmBinary, jsCode: preprocessEmscriptenJS(jsCodeRaw, dir) };
+  });
 }
 
 /**

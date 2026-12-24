@@ -4,6 +4,7 @@
  * the same module re-packs edited cells into the .psy file. This file only copies numbers in and out.
  */
 import type { TrackerCell } from '@/types';
+import { importFile, singleLoad } from '@engine/audio/loadOnce';
 
 export interface CpsycleEditModule {
   HEAPU8: Uint8Array;
@@ -36,19 +37,18 @@ export type CreateCpsycleEdit = (opts?: { locateFile?: (f: string) => string }) 
 /** Ints per grid cell in cpsycle_grid.c: tracker note, machine + 1, sampler instrument byte, command, parameter. */
 const CELL_INTS = 5;
 
-let mod: Promise<CpsycleEditModule> | null = null;
+const mod = singleLoad<CpsycleEditModule>();
 
 /** The module; `create` overrides the load. Node (tests, CLI tools) loads it from public/cpsycle on disk. */
 export function cpsycleEditModule(create?: CreateCpsycleEdit): Promise<CpsycleEditModule> {
   if (create) return create();
-  if (!mod) {
+  return mod(() => {
     // a browser worker has no window either: only a real node process (or vitest, which clears process.versions) loads from disk
     const node = !!import.meta.env.VITEST || (typeof process !== 'undefined' && !!process.versions?.node);
     const dir = node ? `${process.cwd()}/public/cpsycle/` : `${import.meta.env.BASE_URL}cpsycle/`;
-    mod = import(/* @vite-ignore */ `${node ? 'file://' : ''}${dir}CpsycleEdit.js`)
-      .then((m: { default: CreateCpsycleEdit }) => m.default(node ? { locateFile: (f) => dir + f } : undefined));
-  }
-  return mod;
+    return importFile<{ default: CreateCpsycleEdit }>(`${node ? 'file://' : ''}${dir}CpsycleEdit.js`)
+      .then((m) => m.default(node ? { locateFile: (f) => dir + f } : undefined));
+  });
 }
 
 export interface CpsycleGrid {

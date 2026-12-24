@@ -6,6 +6,7 @@
  */
 
 import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
+import { singleLoad } from '@engine/audio/loadOnce';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { SteveTurnerEngine } from './SteveTurnerEngine';
@@ -21,22 +22,19 @@ function templateImage(): Promise<ArrayBuffer | null> {
 }
 
 // Shared engine init — runs once across all SteveTurnerSynth instances
-let engineInitPromise: Promise<void> | null = null;
+const engineInit = singleLoad<void>();
 let engineLoaded = false;
 
 function ensureEngineLoaded(): Promise<SteveTurnerEngine> {
   const engine = SteveTurnerEngine.getInstance();
   if (engineLoaded) return Promise.resolve(engine);
 
-  if (!engineInitPromise) {
-    engineInitPromise = (async () => {
-      await engine.ready();
-      // Engine may already be loaded and playing via startNativeEngines.
-      // Don't re-load or pause — just mark as ready for note preview.
-      engineLoaded = true;
-    })();
-  }
-  return engineInitPromise.then(() => engine);
+  return engineInit(async () => {
+    await engine.ready();
+    // Engine may already be loaded and playing via startNativeEngines.
+    // Don't re-load or pause — just mark as ready for note preview.
+    engineLoaded = true;
+  }).then(() => engine);
 }
 
 export class SteveTurnerSynth implements DevilboxSynth {

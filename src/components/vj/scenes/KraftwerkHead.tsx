@@ -17,6 +17,7 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import type { VJSceneProps } from './types';
 import { useSpeechActivityStore } from '@/stores/useSpeechActivityStore';
 import { useVocoderStore } from '@/stores/useVocoderStore';
+import { singleLoad } from '@engine/audio/loadOnce';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 
 // Morph target indices (from facecap.glb extras.targetNames)
@@ -111,7 +112,7 @@ const spikeMat = new THREE.MeshBasicMaterial({
 
 type LoadResult = { scene: THREE.Group; headMesh: THREE.Mesh | null };
 let cachedResult: LoadResult | null = null;
-let loadPromise: Promise<LoadResult> | null = null;
+const loadModel = singleLoad<LoadResult>();
 
 function loadFacecap(renderer: THREE.WebGLRenderer): Promise<LoadResult> {
   if (cachedResult) {
@@ -128,9 +129,8 @@ function loadFacecap(renderer: THREE.WebGLRenderer): Promise<LoadResult> {
     });
     return Promise.resolve({ scene: cloned, headMesh: clonedHead });
   }
-  if (loadPromise) return loadPromise;
 
-  loadPromise = MeshoptDecoder.ready.then(() => {
+  return loadModel(() => MeshoptDecoder.ready.then(() => {
     const ktx2Loader = new KTX2Loader();
     ktx2Loader.setTranscoderPath('/basis/');
     ktx2Loader.detectSupport(renderer);
@@ -164,9 +164,7 @@ function loadFacecap(renderer: THREE.WebGLRenderer): Promise<LoadResult> {
         },
       );
     });
-  });
-
-  return loadPromise;
+  }));
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────

@@ -4,6 +4,7 @@
  * module re-packs edited cells into the .ixs file. This file only copies numbers in and out.
  */
 import type { TrackerCell } from '@/types';
+import { importFile, singleLoad } from '@engine/audio/loadOnce';
 
 export interface IxalanceEditModule {
   HEAPU8: Uint8Array;
@@ -37,19 +38,18 @@ export type CreateIxalanceEdit = (opts?: { locateFile?: (f: string) => string })
 /** Ints per grid cell in ixs_grid.cpp: tracker note, instrument, raw IT volume/pan, IT command, argument. */
 const CELL_INTS = 5;
 
-let mod: Promise<IxalanceEditModule> | null = null;
+const mod = singleLoad<IxalanceEditModule>();
 
 /** The module; `create` overrides the load. Node (tests, CLI tools) loads it from public/ixalance on disk. */
 export function ixalanceEditModule(create?: CreateIxalanceEdit): Promise<IxalanceEditModule> {
   if (create) return create();
-  if (!mod) {
+  return mod(() => {
     // a browser worker has no window either: only a real node process (or vitest, which clears process.versions) loads from disk
     const node = !!import.meta.env.VITEST || (typeof process !== 'undefined' && !!process.versions?.node);
     const dir = node ? `${process.cwd()}/public/ixalance/` : `${import.meta.env.BASE_URL}ixalance/`;
-    mod = import(/* @vite-ignore */ `${node ? 'file://' : ''}${dir}IxalanceEdit.js`)
-      .then((m: { default: CreateIxalanceEdit }) => m.default(node ? { locateFile: (f) => dir + f } : undefined));
-  }
-  return mod;
+    return importFile<{ default: CreateIxalanceEdit }>(`${node ? 'file://' : ''}${dir}IxalanceEdit.js`)
+      .then((m) => m.default(node ? { locateFile: (f) => dir + f } : undefined));
+  });
 }
 
 export interface IxalanceGrid {

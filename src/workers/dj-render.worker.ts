@@ -39,6 +39,7 @@ import { isAdPlugWasmFormat } from '@/lib/import/adplugFormats';
 import { detectFormatFromContent } from '@/lib/import/FormatRegistry';
 import { renderWithSynth } from './dj-render/synthRender';
 import { sidTraceStreamOfVoice } from '../engine/deepsid/sidTraceStream';
+import { singleLoad } from '../engine/audio/loadOnce';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -1299,7 +1300,7 @@ async function renderWithLibopenmpt(
 
 // ── nuade ────────────────────────────────────────────────────────────────────
 
-let nuadeDriver: Promise<NuadeDriver> | null = null;
+const nuadeDriver = singleLoad<NuadeDriver>();
 
 /**
  * Render with nuade: ONE pass gives the stereo mix and every voice's own mono signal (nw_render with voice buffers), so the
@@ -1320,8 +1321,7 @@ async function renderWithNuade(
   const sampleRate = 44100;
   // Before the shared driver is touched: a loop the player's own end detection misses stops at the database length.
   maxSeconds = (await songdbCapSeconds(fileBuffer, subsong, maxSeconds)) ?? maxSeconds;
-  nuadeDriver ??= loadNuadeModuleFromPublic().then((m) => NuadeDriver.fromModule(m, sampleRate));
-  const nu = await nuadeDriver;
+  const nu = await nuadeDriver(() => loadNuadeModuleFromPublic().then((m) => NuadeDriver.fromModule(m, sampleRate)));
   postProgress(id, 10);
   nu.clearFiles();
   for (const c of companions ?? []) nu.addFile(c.filename, new Uint8Array(c.buffer));

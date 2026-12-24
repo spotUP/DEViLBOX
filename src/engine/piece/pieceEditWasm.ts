@@ -2,6 +2,7 @@
  * Main-thread P/ECE editor module (piece-wasm build, public/piece/PieceEdit.js): the grid unroll
  * and cell edits run in C++ (piece_grid.h). This file only copies bytes in and out.
  */
+import { importFile, singleLoad } from '@engine/audio/loadOnce';
 
 interface PieceEditModule {
   HEAPU8: Uint8Array;
@@ -22,14 +23,12 @@ export type CreatePieceEdit = (opts?: { locateFile?: (f: string) => string }) =>
 export interface PieceGridEvent { part: number; tick: number; len: number; note: number; inst: number; vol: number; tempo: number }
 export interface PieceGrid { rowTicks: number; ticks: number; tempo: number; events: PieceGridEvent[] }
 
-let mod: Promise<PieceEditModule> | null = null;
+const mod = singleLoad<PieceEditModule>();
 
 /** The module; `create` (tests, node) overrides the browser load from public/piece. */
 export function pieceEditModule(create?: CreatePieceEdit): Promise<PieceEditModule> {
   if (create) return create();
-  mod ??= import(/* @vite-ignore */ `${import.meta.env.BASE_URL}piece/PieceEdit.js`)
-    .then((m: { default: CreatePieceEdit }) => m.default());
-  return mod;
+  return mod(() => importFile<{ default: CreatePieceEdit }>(`${import.meta.env.BASE_URL}piece/PieceEdit.js`).then((m) => m.default()));
 }
 
 function open(m: PieceEditModule, bytes: Uint8Array): void {

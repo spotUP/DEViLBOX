@@ -4,6 +4,7 @@
  * every unchanged event keeps its original bytes. This file only copies numbers in and out.
  */
 import type { TrackerSong } from '@engine/TrackerReplayer';
+import { importFile, singleLoad } from '@engine/audio/loadOnce';
 
 export interface PsmEditModule {
   HEAPU8: Uint8Array;
@@ -23,13 +24,11 @@ export interface PsmEditModule {
 export type CreatePsmEdit = (opts?: { locateFile?: (f: string) => string }) => Promise<PsmEditModule>;
 
 const CELL_INTS = 5; // psm_export.cpp kCellInts
-let mod: Promise<PsmEditModule> | null = null;
+const mod = singleLoad<PsmEditModule>();
 
 export function psmEditModule(create?: CreatePsmEdit): Promise<PsmEditModule> {
-  if (create) return (mod ??= create());
-  mod ??= import(/* @vite-ignore */ `${import.meta.env.BASE_URL}psm/PsmEdit.js`)
-    .then((m: { default: CreatePsmEdit }) => m.default());
-  return mod;
+  if (create) return mod(create);
+  return mod(() => importFile<{ default: CreatePsmEdit }>(`${import.meta.env.BASE_URL}psm/PsmEdit.js`).then((m) => m.default()));
 }
 
 /** A song loaded from a new (MASI "PSM " + "FILE") PSM file (PSMParser.ts _parseNewPSM). PSM16 is not this format. */

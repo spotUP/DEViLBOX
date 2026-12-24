@@ -4,6 +4,7 @@
  * every unchanged row and event keeps its original bytes. This file only copies numbers in and out.
  */
 import type { TrackerSong } from '@engine/TrackerReplayer';
+import { importFile, singleLoad } from '@engine/audio/loadOnce';
 
 export interface RtmEditModule {
   HEAPU8: Uint8Array;
@@ -23,13 +24,11 @@ export interface RtmEditModule {
 export type CreateRtmEdit = (opts?: { locateFile?: (f: string) => string }) => Promise<RtmEditModule>;
 
 const CELL_INTS = 7; // rtm_export.cpp kCellInts
-let mod: Promise<RtmEditModule> | null = null;
+const mod = singleLoad<RtmEditModule>();
 
 export function rtmEditModule(create?: CreateRtmEdit): Promise<RtmEditModule> {
-  if (create) return (mod ??= create());
-  mod ??= import(/* @vite-ignore */ `${import.meta.env.BASE_URL}rtm/RtmEdit.js`)
-    .then((m: { default: CreateRtmEdit }) => m.default());
-  return mod;
+  if (create) return mod(create);
+  return mod(() => importFile<{ default: CreateRtmEdit }>(`${import.meta.env.BASE_URL}rtm/RtmEdit.js`).then((m) => m.default()));
 }
 
 /** A song loaded from an RTM file (RTMParser.ts parseRTMFile) with its original bytes kept. */

@@ -14,6 +14,7 @@
  */
 
 import { defaultWASMTransform } from '@/engine/wasm/WASMSingletonBase';
+import { fetchFile, singleLoad } from '@engine/audio/loadOnce';
 import type { SonixSynthParams } from './SonixEngine';
 
 interface SonixWasmModule {
@@ -47,7 +48,7 @@ interface SonixWasmModule {
 
 type SonixFactory = (config: Record<string, unknown>) => Promise<SonixWasmModule>;
 
-let modulePromise: Promise<SonixWasmModule | null> | null = null;
+const modulePromise = singleLoad<SonixWasmModule>();
 /** Resolved module once ready — enables synchronous per-note rendering. */
 let moduleReady: SonixWasmModule | null = null;
 
@@ -58,39 +59,25 @@ export function warmSonixAudition(): void {
 
 /** Lazily fetch + instantiate the Sonix WASM module on the main thread (once). */
 function ensureModule(): Promise<SonixWasmModule | null> {
-  if (modulePromise) return modulePromise;
-  modulePromise = (async () => {
-    try {
-      const baseUrl = import.meta.env.BASE_URL || '/';
-      // Cache-bust so a knob edit never renders through a stale cached wasm (the worklet
-      // does the same via ?v=Date.now()).
-      const bust = `?v=${Date.now()}`;
-      const [jsRes, wasmRes] = await Promise.all([
-        fetch(`${baseUrl}sonix/Sonix.js${bust}`),
-        fetch(`${baseUrl}sonix/Sonix.wasm${bust}`),
-      ]);
-      if (!jsRes.ok || !wasmRes.ok) {
-        console.warn('[SonixAudition] WASM fetch failed', jsRes.status, wasmRes.status);
-        return null;
-      }
-      const rawJs = await jsRes.text();
-      const wasmBinary = await wasmRes.arrayBuffer();
-      const jsCode = defaultWASMTransform(rawJs);
-      // Same load shape the worklet uses: wrap the Emscripten glue, return the factory.
-      const factory = new Function(`${jsCode}\nreturn createSonix;`)() as SonixFactory | undefined;
-      if (typeof factory !== 'function') {
-        console.warn('[SonixAudition] createSonix factory not found after transform');
-        return null;
-      }
-      const mod = await factory({ wasmBinary });
-      moduleReady = mod;
-      return mod;
-    } catch (err) {
-      console.warn('[SonixAudition] module load failed — fell back to base-waveform preview:', err);
-      return null;
-    }
-  })();
-  return modulePromise;
+  return modulePromise(async () => {
+    const baseUrl = import.meta.env.BASE_URL || '/';
+    // Cache-bust so a knob edit never renders through a stale cached wasm (the worklet
+    // does the same via ?v=Date.now()).
+    const bust = `?v=${Date.now()}`;
+    const [rawJs, wasmBinary] = await Promise.all([
+      fetchFile(`${baseUrl}sonix/Sonix.js${bust}`).then((r) => r.text()),
+      fetchFile(`${baseUrl}sonix/Sonix.wasm${bust}`).then((r) => r.arrayBuffer()),
+    ]);
+    const jsCode = defaultWASMTransform(rawJs);
+    // Same load shape the worklet uses: wrap the Emscripten glue, return the factory.
+    const factory = new Function(`${jsCode}\nreturn createSonix;`)() as SonixFactory | undefined;
+    if (typeof factory !== 'function') throw new Error('createSonix factory not found after transform');
+    moduleReady = await factory({ wasmBinary });
+    return moduleReady;
+  }).catch((err: unknown) => {
+    console.warn('[SonixAudition] module load failed — fell back to base-waveform preview:', err);
+    return null;
+  });
 }
 
 /** Write a 128-byte signed table into WASM heap and invoke `setter(i, ptr)`. */

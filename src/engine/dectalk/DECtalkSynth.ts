@@ -1,4 +1,5 @@
 import type { DevilboxSynth } from '@/types/synth';
+import { RetryableStart } from '@engine/wasm/RetryableStart';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useSpeechActivityStore } from '@/stores/useSpeechActivityStore';
 
@@ -33,6 +34,11 @@ function getWorker(): Worker {
     worker = new Worker('/dectalk/DECtalk.worker.js', { type: 'module' });
     worker.onerror = (e) => {
       console.error('[DECtalk] Worker error:', e.message, e);
+      // It answers nothing any more: tell everyone who waits, and make a new one for the next text.
+      worker?.terminate();
+      worker = null;
+      for (const p of pending.values()) p.reject(new Error('The DECtalk worker did not load'));
+      pending.clear();
     };
     worker.onmessage = (e) => {
       const { id, wav, error } = e.data;
@@ -68,9 +74,8 @@ export class DECtalkSynth implements DevilboxSynth {
   private _buffer: AudioBuffer | null = null;
   private _isPlaying = false;
   private _isRendering = false;
-  private _ready = false;
-  private _readyPromise: Promise<void>;
-  private _readyResolve!: () => void;
+  /** The first render. One that fails is told to whoever waits, and the next wait renders again. */
+  private readonly start = new RetryableStart(() => this._render(), () => { /* no worklet node */ });
   private _renderTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(config?: Partial<DECtalkConfig>) {
@@ -80,19 +85,15 @@ export class DECtalkSynth implements DevilboxSynth {
     this._playerGain.connect(this.output);
     this._config = { ...DEFAULT_DECTALK, ...config };
 
-    this._readyPromise = new Promise<void>((resolve) => {
-      this._readyResolve = resolve;
-    });
-
-    this._render();
+    this.start.begin();
   }
 
   public async ready(): Promise<void> {
-    return this._readyPromise;
+    return this.start.ready();
   }
 
   public async ensureInitialized(): Promise<void> {
-    return this._readyPromise;
+    return this.start.ready();
   }
 
   /** Stop the current utterance at `time` (now when omitted). A stop in the future
@@ -135,7 +136,7 @@ export class DECtalkSynth implements DevilboxSynth {
 
   private async _render(): Promise<void> {
     if (this._isRendering) return;
-    if (!this._config.text.trim()) return;
+    if (!this._config.text.trim()) { this.start.done(); return; } // nothing to say
     this._isRendering = true;
 
     try {
@@ -158,16 +159,10 @@ export class DECtalkSynth implements DevilboxSynth {
         this._startSource();
       }
 
-      if (!this._ready) {
-        this._ready = true;
-        this._readyResolve();
-      }
+      this.start.done();
     } catch (e) {
       console.error('[DECtalk] Render failed:', e);
-      if (!this._ready) {
-        this._ready = true;
-        this._readyResolve();
-      }
+      this.start.fail(e);
     } finally {
       this._isRendering = false;
     }
@@ -250,6 +245,7 @@ export class DECtalkSynth implements DevilboxSynth {
   }
 
   public dispose(): void {
+    this.start.stop();
     if (this._renderTimer) clearTimeout(this._renderTimer);
     this._stopSource();
     this._playerGain.disconnect();

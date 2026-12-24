@@ -4,6 +4,7 @@
  * This file only copies numbers in and out.
  */
 import type { TrackerCell } from '@/types';
+import { importFile, singleLoad } from '@engine/audio/loadOnce';
 import { heapLatin1 } from '@/engine/wasm/heapLatin1';
 
 export interface BeRoTrackerEditModule {
@@ -48,14 +49,12 @@ const CELL_INTS = 7;
 /** sizeof(Cell) in bbmp-berotracker.cpp: note, ins, volcmd, vol, pan, filter, fx u16, param u16. */
 export const BRT_CELL_BYTES = 10;
 
-let mod: Promise<BeRoTrackerEditModule> | null = null;
+const mod = singleLoad<BeRoTrackerEditModule>();
 
 /** The module; `create` (tests, node) overrides the browser load from public/berotracker. */
 export function beRoTrackerEditModule(create?: CreateBeRoTrackerEdit): Promise<BeRoTrackerEditModule> {
   if (create) return create();
-  mod ??= import(/* @vite-ignore */ `${import.meta.env.BASE_URL}berotracker/BeRoTrackerEdit.js`)
-    .then((m: { default: CreateBeRoTrackerEdit }) => m.default());
-  return mod;
+  return mod(() => importFile<{ default: CreateBeRoTrackerEdit }>(`${import.meta.env.BASE_URL}berotracker/BeRoTrackerEdit.js`).then((m) => m.default()));
 }
 
 /** One pattern (rows x channels, row-major) of tracker cells from the int32 block at `ptr`. */

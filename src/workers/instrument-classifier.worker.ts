@@ -28,6 +28,7 @@ import {
 import {
   audioSetLabelToInstrumentType,
 } from '@/bridge/analysis/AudioSetInstrumentMap';
+import { singleLoad } from '@engine/audio/loadOnce';
 import type { InstrumentType } from '@/bridge/analysis/AudioSetInstrumentMap';
 
 // ONNX Runtime setup (wasm path, one thread): lib/onnx/ortSession.ts.
@@ -49,8 +50,8 @@ const GENRE_MAX_CHUNKS = 15;
 let session: ort.InferenceSession | null = null;
 let id2label: Record<string, string> = {};
 // Single loading promise — prevents parallel model loads when many classify
-// messages arrive before the model is ready.
-let _loadPromise: Promise<void> | null = null;
+// messages arrive before the model is ready; a failed load is tried again.
+const _loading = singleLoad<void>();
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -80,8 +81,7 @@ async function _doLoadSession(): Promise<void> {
 
 function ensureSession(): Promise<void> {
   if (session) return Promise.resolve();
-  if (!_loadPromise) _loadPromise = _doLoadSession();
-  return _loadPromise;
+  return _loading(_doLoadSession);
 }
 
 function topK(probs: Float32Array, k: number): Array<{ index: number; score: number }> {

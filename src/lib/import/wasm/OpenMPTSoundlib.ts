@@ -9,6 +9,7 @@
  * - Reading instrument/sample metadata
  * - Saving to MOD, XM, IT, S3M
  */
+import { singleLoad } from '@engine/audio/loadOnce';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type WasmModule = any;
@@ -60,16 +61,15 @@ export interface SampleInfo {
 export type SaveFormat = 'mod' | 'xm' | 'it' | 's3m';
 
 let wasmInstance: WasmModule | null = null;
-let loadPromise: Promise<WasmModule> | null = null;
+const wasmLoad = singleLoad<WasmModule>();
 
 /**
  * Load the WASM module (cached after first call)
  */
 async function getModule(): Promise<WasmModule> {
   if (wasmInstance) return wasmInstance;
-  if (loadPromise) return loadPromise;
 
-  loadPromise = (async () => {
+  return wasmLoad(async () => {
     // Node (vitest, CLI tools) has no <script> loading: read the glue and the wasm from public/openmpt on disk.
     // Same test as digMugEditWasm.ts: vitest clears process.versions, so check its flag too.
     if (import.meta.env.VITEST || (typeof process !== 'undefined' && !!process.versions?.node && typeof document === 'undefined')) {
@@ -101,9 +101,7 @@ async function getModule(): Promise<WasmModule> {
       locateFile: (path: string) => `/openmpt/${path}`,
     });
     return wasmInstance;
-  })();
-
-  return loadPromise;
+  });
 }
 
 /**

@@ -12,6 +12,7 @@ import {
   ChannelScopeTrackBuilder, ChannelStemsBuilder, DECK_SCOPE_CHANNELS,
   type ChannelScopeTrack, type MonoStem,
 } from '@/engine/dj/channelScopeTrack';
+import { fetchFile, singleLoad } from '@engine/audio/loadOnce';
 
 /** The gme_wasm_* exports (game-music-emu-wasm/src/gme_wasm.cpp) the render uses. */
 interface GmeModule {
@@ -49,15 +50,14 @@ const END_SILENCE_FRAMES = SAMPLE_RATE * 4;
 // raise when a single-mix emulator with more voices needs every scope.
 const MAX_SOLO_VOICES = 8;
 
-let gmeFiles: Promise<{ js: string; wasm: ArrayBuffer }> | null = null;
+const gmeFiles = singleLoad<{ js: string; wasm: ArrayBuffer }>();
 
 async function newGme(): Promise<GmeModule> {
   const base = import.meta.env.BASE_URL || '/';
-  gmeFiles ??= Promise.all([
-    fetch(`${base}gme/Gme.js`).then((r) => { if (!r.ok) throw new Error(`Gme.js: HTTP ${r.status}`); return r.text(); }),
-    fetch(`${base}gme/Gme.wasm`).then((r) => { if (!r.ok) throw new Error(`Gme.wasm: HTTP ${r.status}`); return r.arrayBuffer(); }),
-  ]).then(([js, wasm]) => ({ js, wasm }));
-  const { js, wasm } = await gmeFiles;
+  const { js, wasm } = await gmeFiles(() => Promise.all([
+    fetchFile(`${base}gme/Gme.js`).then((r) => r.text()),
+    fetchFile(`${base}gme/Gme.wasm`).then((r) => r.arrayBuffer()),
+  ]).then(([js, wasm]) => ({ js, wasm })));
   const factory = new Function(`${js}\nreturn createGme;`)() as (cfg: object) => Promise<GmeModule>;
   return factory({ wasmBinary: wasm.slice(0) });
 }

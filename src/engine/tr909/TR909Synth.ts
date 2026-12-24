@@ -29,6 +29,7 @@
  *   - SnaredrumVoice: Tuned tone sample + noise sample with independent envelopes
  *   - BasicTuneDecayVoice: Sample playback with tune (rate) and decay envelope
  */
+import { fetchFile, singleLoad } from '@engine/audio/loadOnce';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -158,7 +159,7 @@ const tuneMapping = new LinearMapping(-0.5, 0.5);
 // ─── Resource Loading ────────────────────────────────────────────────────────
 
 async function loadRawFloat32(audioCtx: AudioContext, url: string): Promise<AudioBuffer> {
-  const response = await fetch(url);
+  const response = await fetchFile(url);
   const arrayBuffer = await response.arrayBuffer();
   const float32 = new Float32Array(arrayBuffer);
   const audioBuffer = audioCtx.createBuffer(1, float32.length, RESOURCE_SAMPLE_RATE);
@@ -427,17 +428,14 @@ function triggerBasicVoice(
 // ─── Shared Resource Cache (singleton — all TR909 instances share one load) ──
 
 let _sharedResources: TR909Resources | null = null;
-let _sharedLoading: Promise<TR909Resources> | null = null;
+const _sharedLoading = singleLoad<TR909Resources>();
 
 function getSharedResources(audioCtx: AudioContext, basePath: string): Promise<TR909Resources> {
   if (_sharedResources) return Promise.resolve(_sharedResources);
-  if (!_sharedLoading) {
-    _sharedLoading = loadAllResources(audioCtx, basePath).then(r => {
-      _sharedResources = r;
-      return r;
-    });
-  }
-  return _sharedLoading;
+  return _sharedLoading(() => loadAllResources(audioCtx, basePath).then(r => {
+    _sharedResources = r;
+    return r;
+  }));
 }
 
 /** Preload TR909 samples eagerly. Call once at app startup or when TR909 pads are created. */
@@ -461,8 +459,8 @@ export class TR909Synth {
     } else {
       this.destination = destination as AudioNode;
     }
-    // Start loading immediately via shared cache
-    getSharedResources(this.audioCtx, this.basePath);
+    // Start loading immediately via shared cache; a failure is reported by ensureLoaded(), which loads again
+    getSharedResources(this.audioCtx, this.basePath).catch(() => {});
   }
 
   /** Ensure resources are loaded. Safe to call multiple times. */
@@ -479,7 +477,7 @@ export class TR909Synth {
       getSharedResources(this.audioCtx, this.basePath).then(resources => {
         const now = this.audioCtx.currentTime;
         this._triggerImmediate(drumType, resources, Math.max(time, now), params);
-      });
+      }).catch((err: unknown) => console.warn('[TR909] The samples did not load:', err));
     }
   }
 

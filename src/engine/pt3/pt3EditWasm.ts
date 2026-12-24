@@ -4,6 +4,7 @@
  * (pt3_wasm.cpp). This file only copies numbers in and out.
  */
 import type { TrackerCell } from '@/types';
+import { importFile, singleLoad } from '@engine/audio/loadOnce';
 
 export interface Pt3EditModule {
   HEAPU8: Uint8Array;
@@ -37,14 +38,12 @@ export interface Pt3EditModule {
 export type CreatePt3Edit = (opts?: { locateFile?: (f: string) => string }) => Promise<Pt3EditModule>;
 
 const CELL_INTS = 11; // pt3_wasm.cpp kCellInts
-let mod: Promise<Pt3EditModule> | null = null;
+const mod = singleLoad<Pt3EditModule>();
 
 /** The module; `create` (tests, node) overrides the browser load from public/pt3. */
 export function pt3EditModule(create?: CreatePt3Edit): Promise<Pt3EditModule> {
-  if (create) return (mod ??= create());
-  mod ??= import(/* @vite-ignore */ `${import.meta.env.BASE_URL}pt3/Pt3Edit.js`)
-    .then((m: { default: CreatePt3Edit }) => m.default());
-  return mod;
+  if (create) return mod(create);
+  return mod(() => importFile<{ default: CreatePt3Edit }>(`${import.meta.env.BASE_URL}pt3/Pt3Edit.js`).then((m) => m.default()));
 }
 
 export interface Pt3Grid {

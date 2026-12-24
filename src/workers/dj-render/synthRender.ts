@@ -11,6 +11,7 @@ import {
   ChannelScopeTrackBuilder, ChannelStemsBuilder, DECK_SCOPE_CHANNELS,
   type ChannelScopeTrack, type MonoStem,
 } from '@/engine/dj/channelScopeTrack';
+import { singleLoad } from '@engine/audio/loadOnce';
 import type { PlaybackCoordinator } from '@engine/PlaybackCoordinator';
 
 export interface SynthRenderResult {
@@ -59,12 +60,12 @@ class OscCapture {
 
 
 const g = globalThis as unknown as Record<string, unknown>;
-let processorClass: Promise<ProcessorClass> | null = null;
+const processorClass = singleLoad<ProcessorClass>();
 const host: { processor: HostedProcessor | null } = { processor: null };
 
 /** Evaluate FurnaceDispatch.worklet.js with the AudioWorkletGlobalScope names it uses, once per worker. */
 function loadProcessorClass(url: string): Promise<ProcessorClass> {
-  processorClass ??= (async () => {
+  return processorClass(async () => {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`FurnaceDispatch.worklet.js: HTTP ${res.status}`);
     const code = await res.text();
@@ -85,8 +86,7 @@ function loadProcessorClass(url: string): Promise<ProcessorClass> {
     new Function(code)();
     if (!registered) throw new Error('FurnaceDispatch.worklet.js registered no processor');
     return registered;
-  })();
-  return processorClass;
+  });
 }
 let pendingPort: ShimPort | null = null;
 let loadedClass: ProcessorClass | null = null;

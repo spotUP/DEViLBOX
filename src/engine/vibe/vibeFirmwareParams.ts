@@ -46,7 +46,7 @@ export function loadVibeFirmwareInfo(id: string): Promise<VibeFirmwareInfo | nul
   if (!p) {
     p = fetch(vibeFirmwareFileUrl(id, 'info.json'))
       .then((r) => (r.ok ? (r.json() as Promise<VibeFirmwareInfo>) : null))
-      .catch(() => null);
+      .catch(() => { infoCache.delete(id); return null; });
     infoCache.set(id, p);
   }
   return p;
@@ -57,7 +57,7 @@ let listPromise: Promise<VibeFirmwareEntry[]> | null = null;
 export function loadVibeFirmwareList(): Promise<VibeFirmwareEntry[]> {
   listPromise ??= fetch(`${baseUrl()}vibe/hub/manifest.json`)
     .then((r) => (r.ok ? (r.json() as Promise<Omit<VibeFirmwareEntry, 'builtin'>[]>) : []))
-    .catch(() => [])
+    .catch(() => { listPromise = null; return []; })
     .then((hub) => [...BUILTIN, ...hub.filter((f) => !isBuiltin(f.id)).map((f) => ({
       id: f.id, name: f.name, author: f.author, licence: f.licence, sourceUrl: f.sourceUrl, builtin: false, kind: f.kind,
     }))]);

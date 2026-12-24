@@ -3,13 +3,13 @@
  * failed (a network hiccup) is dropped, so the next caller loads again instead of getting the old error.
  */
 
-interface LoadMap<K> {
-  get(key: K): Promise<void> | undefined;
-  set(key: K, load: Promise<void>): unknown;
+interface LoadMap<K, T> {
+  get(key: K): Promise<T> | undefined;
+  set(key: K, load: Promise<T>): unknown;
   delete(key: K): boolean;
 }
 
-export function loadOnce<K>(loads: LoadMap<K>, key: K, load: () => Promise<void>): Promise<void> {
+export function loadOnce<K, T>(loads: LoadMap<K, T>, key: K, load: () => Promise<T>): Promise<T> {
   const known = loads.get(key);
   if (known) return known;
   const started = load();
@@ -18,11 +18,27 @@ export function loadOnce<K>(loads: LoadMap<K>, key: K, load: () => Promise<void>
   return started;
 }
 
+/** loadOnce for a module that holds one load: `const mod = singleLoad<Engine>()`, then `mod(() => ...)`. */
+export function singleLoad<T>(): (load: () => Promise<T>) => Promise<T> {
+  const loads = new Map<0, Promise<T>>();
+  return (load) => loadOnce(loads, 0, load);
+}
+
 /** fetch() resolves on a 404 or 500 too; for an engine file that is a failed load, not a file. */
 export async function fetchFile(url: string): Promise<Response> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url} did not load (HTTP ${response.status})`);
   return response;
+}
+
+/** import() of a file in public/. Tried once more under a new address: a browser may remember a failed module address. */
+export async function importFile<M>(url: string): Promise<M> {
+  try {
+    return await (import(/* @vite-ignore */ url) as Promise<M>);
+  } catch (err) {
+    console.warn(`[Module] ${url} did not load, trying again:`, err);
+    return import(/* @vite-ignore */ `${url}?retry=${Date.now()}`) as Promise<M>;
+  }
 }
 
 /**
