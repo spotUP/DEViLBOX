@@ -89,33 +89,6 @@ export class AstrocadeSynth extends MAMEBaseSynth {
     this.workletNode.port.postMessage({ type: 'noteOff', note: this.currentNote, time });
   }
 
-  protected writeFrequency(freq: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    this.workletNode.port.postMessage({
-      type: 'setFrequency',
-      freq,
-    });
-  }
-
-  protected writeVolume(volume: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    this.workletNode.port.postMessage({
-      type: 'setVolume',
-      value: volume,
-    });
-  }
-
-  protected writePanning(pan: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    this.workletNode.port.postMessage({
-      type: 'setPanning',
-      pan,
-    });
-  }
-
   // ===========================================================================
   // Astrocade-Specific Methods
   // ===========================================================================

@@ -110,36 +110,6 @@ export class ICS2115Synth extends MAMEBaseSynth {
     });
   }
 
-  protected writeFrequency(freq: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    this.workletNode.port.postMessage({
-      type: 'setFrequency',
-      freq,
-      voice: this.currentVoice,
-    });
-  }
-
-  protected writeVolume(volume: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    this.workletNode.port.postMessage({
-      type: 'setVolume',
-      value: volume,
-      voice: this.currentVoice,
-    });
-  }
-
-  protected writePanning(pan: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    this.workletNode.port.postMessage({
-      type: 'setPanning',
-      pan,
-      voice: this.currentVoice,
-    });
-  }
-
   // ===========================================================================
   // ICS2115-Specific Methods
   // ===========================================================================

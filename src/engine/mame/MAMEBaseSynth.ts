@@ -65,6 +65,16 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
   protected abstract readonly workletFile: string;
   protected abstract readonly processorName: string;
 
+  /** What the chip's pitchBend() takes: its value at rest and its step per semitone. Most chips take -1..1 for 2 semitones. */
+  protected readonly bendScale: { rest: number; perSemitone: number } = { rest: 0, perSemitone: 0.5 };
+  private bentByEffect = false;
+
+  /** Level and position the worklet gives the finished sound. The chip's own volume and pan belong to the knobs. */
+  private noteGain = 1;
+  private notePan = 128;
+  /** Audio-clock time of the tracker tick being processed. */
+  private tickTime: number | undefined;
+
   // Chip capabilities
   protected capabilities: MAMEChipCapabilities;
 
@@ -152,6 +162,7 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
   // Pitch state
   protected basePitchOffset: number = 0;  // From pitch macro
   protected effectPitchOffset: number = 0;  // From effects
+  private arpeggioSemitones = 0;            // From arpeggio macro
 
   // Oscilloscope
   protected oscBuffer: Float32Array | null = null;
@@ -307,6 +318,13 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
     // Reset effect channel memory
     this.effectRouter.resetChannel(this.channelIndex);
 
+    // A new note starts at its own pitch and volume, whatever the last one ended on
+    this.arpeggioSemitones = 0;
+    this.basePitchOffset = 0;
+    this.effectPitchOffset = 0;
+    this.restoreBend();
+    if (this.noteGain !== 1) this.writeNoteMix(1, this.notePan);
+
     // Write to worklet
     this.writeKeyOn(this.currentNote, velocity, time);
   }
@@ -383,6 +401,10 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
   releaseAll(): void {
     if (!this.workletNode || this._disposed) return;
     this.workletNode.port.postMessage({ type: 'allNotesOff' });
+    this.noteStartAudioTime = 0; // a note scheduled ahead is cancelled too
+    // The chips keep a bend across notes: Stop in the middle of a slide must not detune the next note
+    this.restoreBend();
+    if (this.noteGain !== 1 || this.notePan !== 128) this.writeNoteMix(1, 128);
     this.isNoteOn = false;
   }
 
@@ -403,14 +425,13 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
    */
   setPitchOffset(offset: number): void {
     this.effectPitchOffset = offset;
-    const freq = applyPitchOffset(this.currentFreq, this.basePitchOffset + offset);
-    this.writeFrequency(freq);
+    this.writeOffsetPitch();
   }
 
   /**
-   * Set volume (0-64 XM scale)
+   * Set the note's volume (0-64 XM scale). Not named setVolume: many chips use that name for their 0-1 knob.
    */
-  setVolume(volume: number): void {
+  setNoteVolume(volume: number): void {
     const normalized = volume / 64;
     this.writeVolume(normalized * this.currentVelocity);
   }
@@ -437,6 +458,7 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
    * Retrigger note
    */
   retriggerNote(velocity: number): void {
+    if (this.noteGain !== 1) this.writeNoteMix(1, this.notePan);
     this.writeKeyOn(this.currentNote, velocity);
   }
 
@@ -463,19 +485,59 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
   protected abstract writeKeyOff(time?: number): void;
 
   /**
-   * Write frequency to chip
+   * Write frequency to chip: the sounding note is bent from its own pitch, the one pitch input the chip wrappers have.
+   * Chips with a direct pitch message override this.
    */
-  protected abstract writeFrequency(freq: number): void;
+  protected writeFrequency(freq: number): void {
+    if (!this.workletNode || this._disposed || !(freq > 0)) return;
+    const semitones = 12 * Math.log2(freq / midiToFreq(this.currentNote));
+    this.bentByEffect = Math.abs(semitones) > 0.001;
+    this.postBend(this.bentByEffect ? semitones : 0);
+  }
+
+  private postBend(semitones: number): void {
+    const { rest, perSemitone } = this.bendScale;
+    this.post({ type: 'pitchBend', value: rest + semitones * perSemitone });
+  }
+
+  private restoreBend(): void {
+    if (!this.bentByEffect) return;
+    this.bentByEffect = false;
+    this.postBend(0);
+  }
+
+  /** The note's pitch with the arpeggio macro, the pitch macro and the pitch effects together. */
+  private writeOffsetPitch(): void {
+    const freq = this.currentFreq * Math.pow(2, this.arpeggioSemitones / 12);
+    this.writeFrequency(applyPitchOffset(freq, this.basePitchOffset + this.effectPitchOffset));
+  }
+
+  /** Send a note-level write for its own tick, and never before the note it belongs to: both are sent ahead of time. */
+  protected post(message: { type: string } & Record<string, unknown>): void {
+    if (!this.workletNode || this._disposed) return;
+    const time = this.tickTime === undefined ? this.noteStartAudioTime : Math.max(this.tickTime, this.noteStartAudioTime);
+    this.workletNode.port.postMessage({ ...message, time });
+  }
+
+  private writeNoteMix(gain: number, pan: number): void {
+    this.noteGain = gain;
+    this.notePan = pan;
+    this.post({ type: 'setNoteMix', gain, pan });
+  }
 
   /**
-   * Write volume to chip (0-1 normalized)
+   * Write the note's volume (0-1 normalized, velocity included). The chip already plays the velocity it got at key-on.
    */
-  protected abstract writeVolume(volume: number): void;
+  protected writeVolume(volume: number): void {
+    this.writeNoteMix(this.currentVelocity > 0 ? volume / this.currentVelocity : 0, this.notePan);
+  }
 
   /**
-   * Write panning to chip (0-255, 128 = center)
+   * Write the note's panning (0-255, 128 = center)
    */
-  protected abstract writePanning(pan: number): void;
+  protected writePanning(pan: number): void {
+    this.writeNoteMix(this.noteGain, pan);
+  }
 
   // ===========================================================================
   // Optional Override Methods
@@ -484,38 +546,17 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
   /**
    * Write duty cycle / noise mode (PSG/NES style chips)
    */
-  protected writeDuty(duty: number): void {
-    // Override in subclasses that support duty cycle
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'setParameter',
-      paramId: 100,  // Duty param ID - chip specific
-      value: duty,
-    });
-  }
+  protected writeDuty(_duty: number): void {}
 
   /**
    * Write wavetable select (wavetable chips)
    */
-  protected writeWavetableSelect(index: number): void {
-    // Override in subclasses that support wavetables
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'selectWavetable',
-      index,
-    });
-  }
+  protected writeWavetableSelect(_index: number): void {}
 
   /**
    * Write phase reset
    */
-  protected writePhaseReset(): void {
-    // Override in subclasses that support phase reset
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'phaseReset',
-    });
-  }
+  protected writePhaseReset(): void {}
 
   // ===========================================================================
   // FM Operator Control (override in FM synths)
@@ -626,7 +667,7 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
       loop: config.loop ?? -1,
       release: config.release ?? -1,
       position: 0,
-      active: config.data.length > 0,
+      active: config.data.length > 1, // one step is the editor's empty macro
       released: false,
     };
     this.macros.set(config.type, state);
@@ -639,6 +680,11 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
     for (const config of configs) {
       this.setMacro(config);
     }
+  }
+
+  /** The macros a stored instrument carries (called by the chip loader when the synth is made). */
+  applyStoredParameters(params: Record<string, unknown> | undefined): void {
+    if (Array.isArray(params?.macros)) this.setMacros(params.macros as MAMEMacroConfig[]);
   }
 
   /**
@@ -700,12 +746,15 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
    *
    * Advances macros and applies their values to the synth.
    */
-  processTick(): void {
-    if (!this.isNoteOn) return;
+  processTick(time?: number): void {
+    this.tickTime = time;
 
     // Process each active macro
     this.macros.forEach((macro, type) => {
       if (!macro.active || macro.data.length === 0) return;
+      // After key-off only a macro with a release point goes on
+      const releasing = macro.released && macro.release >= 0;
+      if (!this.isNoteOn && !releasing) return;
 
       // Get current value
       let pos = macro.position;
@@ -719,7 +768,7 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
       pos++;
       if (pos >= macro.data.length) {
         // Handle loop
-        if (macro.loop >= 0) {
+        if (macro.loop >= 0 && !(releasing && macro.loop < macro.release)) {
           pos = macro.loop;
         } else {
           pos = macro.data.length - 1;  // Stay at last value
@@ -729,7 +778,8 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
     });
 
     // Process operator macros (for FM chips)
-    this.processOperatorMacros();
+    if (this.isNoteOn) this.processOperatorMacros();
+    this.tickTime = undefined;
   }
 
   /**
@@ -746,9 +796,8 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
 
       case MacroType.ARPEGGIO: {
         // Arpeggio: relative semitones (signed)
-        const semitones = value > 127 ? value - 256 : value;
-        const freq = this.currentFreq * Math.pow(2, semitones / 12);
-        this.writeFrequency(freq);
+        this.arpeggioSemitones = value > 127 ? value - 256 : value;
+        this.writeOffsetPitch();
         break;
       }
 
@@ -764,13 +813,8 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
 
       case MacroType.PITCH: {
         // Pitch: relative cents (signed)
-        const signedPitch = value > 127 ? value - 256 : value;
-        this.basePitchOffset = signedPitch;
-        const pitchedFreq = applyPitchOffset(
-          this.currentFreq,
-          this.basePitchOffset + this.effectPitchOffset
-        );
-        this.writeFrequency(pitchedFreq);
+        this.basePitchOffset = (value > 127 ? value - 256 : value) * 0.64; // 64 offset units are a semitone
+        this.writeOffsetPitch();
         break;
       }
 
@@ -886,50 +930,22 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
   /**
    * Set FM algorithm
    */
-  protected setFMAlgorithm(alg: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'setParameter',
-      paramId: 200,  // Algorithm param ID
-      value: alg,
-    });
-  }
+  protected setFMAlgorithm(_alg: number): void {}
 
   /**
    * Set FM feedback
    */
-  protected setFMFeedback(fb: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'setParameter',
-      paramId: 201,  // Feedback param ID
-      value: fb,
-    });
-  }
+  protected setFMFeedback(_fb: number): void {}
 
   /**
    * Set FM sensitivity
    */
-  protected setFMSensitivity(fms: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'setParameter',
-      paramId: 202,  // FMS param ID
-      value: fms,
-    });
-  }
+  protected setFMSensitivity(_fms: number): void {}
 
   /**
    * Set AM sensitivity
    */
-  protected setAMSensitivity(ams: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'setParameter',
-      paramId: 203,  // AMS param ID
-      value: ams,
-    });
-  }
+  protected setAMSensitivity(_ams: number): void {}
 
   // ===========================================================================
   // Effect Processing

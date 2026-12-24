@@ -82,6 +82,7 @@ export class SN76477Synth extends MAMEBaseSynth {
   protected readonly chipName = 'SN76477';
   protected readonly workletFile = 'SN76477.worklet.js';
   protected readonly processorName = 'sn76477-processor';
+  protected override readonly bendScale = { rest: 8192, perSemitone: 4096 };
 
   constructor() {
     super();
@@ -109,33 +110,6 @@ export class SN76477Synth extends MAMEBaseSynth {
       type: 'noteOff',
       time,
       note: 0,
-    });
-  }
-
-  protected writeFrequency(freq: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    this.workletNode.port.postMessage({
-      type: 'setFrequency',
-      freq,
-    });
-  }
-
-  protected writeVolume(volume: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    this.workletNode.port.postMessage({
-      type: 'setVolume',
-      value: volume,
-    });
-  }
-
-  protected writePanning(pan: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    this.workletNode.port.postMessage({
-      type: 'setPanning',
-      pan,
     });
   }
 

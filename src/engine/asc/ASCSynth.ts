@@ -94,46 +94,6 @@ export class ASCSynth extends MAMEBaseSynth {
     });
   }
 
-  protected writeFrequency(freq: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    // ASC uses 9.15 fixed-point phase increment
-    // We send frequency directly and let worklet calculate
-    this.workletNode.port.postMessage({
-      type: 'setFrequency',
-      freq,
-    });
-  }
-
-  protected writeVolume(volume: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    this.workletNode.port.postMessage({
-      type: 'setVolume',
-      value: volume,
-    });
-  }
-
-  protected writePanning(pan: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    // Convert 0-255 to stereo width (-1 to 1)
-    const width = ((pan - 128) / 128) * 0.5;
-
-    this.workletNode.port.postMessage({
-      type: 'setPanning',
-      width,
-    });
-  }
-
-  protected writeWavetableSelect(index: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'setWaveform',
-      value: index,
-    });
-  }
-
   // ===========================================================================
   // ASC-Specific Methods
   // ===========================================================================
@@ -155,7 +115,7 @@ export class ASCSynth extends MAMEBaseSynth {
 
   /** Set waveform (0-7: sine, triangle, saw, square, pulse, organ, piano, strings) */
   setWaveform(index: number): void {
-    this.writeWavetableSelect(index);
+    this.setParameterById(ASCParam.WAVEFORM, index);
   }
 
   /** Set attack rate (0.0001-0.1) */

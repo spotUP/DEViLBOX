@@ -81,32 +81,6 @@ export function amigaPeriodToFreq(period: number, clockRate: number = 7159090.5)
 // ============================================================================
 
 /**
- * SCSP/AICA - Sega Saturn/Dreamcast
- *
- * OCT (3 bits) + FNS (10 bits)
- * Frequency = (FNS / 1024 + 1) * 2^(OCT-1) * base_rate
- */
-export interface SCSPPitch {
-  oct: number;   // -8 to 7
-  fns: number;   // 0-1023
-}
-
-export function freqToSCSP(freq: number, sampleRate: number = 44100): SCSPPitch {
-  // Calculate raw octave from frequency
-  const baseFreq = sampleRate / 2;  // Nyquist
-  const octRaw = Math.log2(freq / baseFreq);
-  const oct = Math.floor(octRaw) + 1;
-
-  // Calculate FNS
-  const fns = Math.round(((freq / (baseFreq * Math.pow(2, oct - 1))) - 1) * 1024);
-
-  return {
-    oct: Math.max(-8, Math.min(7, oct)),
-    fns: Math.max(0, Math.min(1023, fns)),
-  };
-}
-
-/**
  * YMF271 (OPX) - Yamaha FM+PCM
  *
  * Block (3 bits) + Fnum (10 bits)
@@ -137,30 +111,6 @@ export function freqToYMF271(freq: number, clockRate: number = 16384000): YMF271
 }
 
 /**
- * YMOPQ (YM3806) - Yamaha FM
- *
- * Similar to OPM but with different register layout
- */
-export interface YMOPQPitch {
-  kc: number;    // Key Code (note + octave)
-  kf: number;    // Key Fraction (fine tune)
-}
-
-export function freqToYMOPQ(freq: number): YMOPQPitch {
-  const midi = freqToMidi(freq);
-  const note = Math.floor(midi);
-  const frac = midi - note;
-
-  // KC = note number (0-127 range, similar to MIDI)
-  const kc = Math.max(0, Math.min(127, note));
-
-  // KF = fraction (0-63)
-  const kf = Math.round(frac * 64);
-
-  return { kc, kf: Math.max(0, Math.min(63, kf)) };
-}
-
-/**
  * C352 - Namco arcade PCM
  *
  * 16-bit frequency register (linear)
@@ -173,26 +123,13 @@ export function freqToC352(freq: number, sampleRate: number = 44100): number {
 }
 
 /**
- * ES5503 (DOC) - Ensoniq wavetable
- *
- * 17-bit accumulator rate
- * Frequency = acc_rate * osc_clock / 2^17
- */
-export function freqToES5503(freq: number, oscClock: number = 894886): number {
-  const accRate = Math.round((freq * Math.pow(2, 17)) / oscClock);
-  return Math.max(0, Math.min(131071, accRate));  // 17-bit max
-}
-
-/**
  * K054539 - Konami arcade PCM
  *
  * 16-bit playback rate
  */
-export function freqToK054539(freq: number, basePitch: number = 261.63): number {
-  // Base pitch is typically C4 = 261.63 Hz
-  const ratio = freq / basePitch;
-  const regValue = Math.round(ratio * 0x1000);  // 12-bit base
-  return Math.max(0, Math.min(0xFFFF, regValue));
+export function freqToK054539(freq: number): number {
+  // The step the chip's own noteOn sets: 16.16 fixed point, one sample per frame at A-4
+  return Math.max(0, Math.round((freq / 440) * 0x10000));
 }
 
 /**
@@ -272,15 +209,6 @@ export function freqToCEM3394(freq: number, baseFreq: number = 32.7): number {
   const octaves = Math.log2(freq / baseFreq);
   // Map to 0-1 range (typically 0-5 octaves)
   return Math.max(0, Math.min(1, octaves / 5));
-}
-
-/**
- * VASynth - Virtual Analog
- *
- * Direct frequency value (floating point)
- */
-export function freqToVASynth(freq: number): number {
-  return Math.max(20, Math.min(20000, freq));
 }
 
 /**

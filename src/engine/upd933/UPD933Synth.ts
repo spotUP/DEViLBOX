@@ -121,33 +121,6 @@ export class UPD933Synth extends MAMEBaseSynth {
     this.workletNode.port.postMessage({ type: 'noteOff', note: this.currentNote, time });
   }
 
-  protected writeFrequency(freq: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    this.workletNode.port.postMessage({
-      type: 'setFrequency',
-      freq,
-    });
-  }
-
-  protected writeVolume(volume: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    this.workletNode.port.postMessage({
-      type: 'setVolume',
-      value: volume,
-    });
-  }
-
-  protected writePanning(pan: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    this.workletNode.port.postMessage({
-      type: 'setPanning',
-      pan,
-    });
-  }
-
   // ===========================================================================
   // UPD933-Specific Methods
   // ===========================================================================
@@ -159,6 +132,10 @@ export class UPD933Synth extends MAMEBaseSynth {
 
   /** Set PD waveform types. Use UPD933Waveform constants.
    * wave1: first half waveform (0-7), wave2: second half waveform (0-7) */
+  protected writeWavetableSelect(index: number): void {
+    this.post({ type: 'setWaveform', wave1: index, wave2: index });
+  }
+
   setWaveform(wave1: number, wave2: number): void {
     if (!this.workletNode || this._disposed) return;
     this.workletNode.port.postMessage({ type: 'setWaveform', wave1, wave2 });

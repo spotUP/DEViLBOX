@@ -1286,13 +1286,14 @@ export function createBuzz3o3DF(config: InstrumentConfig): BuzzmachineGenerator 
 
 /** Apply config.parameters to a MAME chip synth via setParam/loadPreset */
 
-export function applyChipParameters(synth: { setParam: (key: string, value: number) => void; loadPreset?: (index: number) => void }, config: InstrumentConfig): void {
+export function applyChipParameters(synth: { setParam: (key: string, value: number) => void; loadPreset?: (index: number) => void; applyStoredParameters?: (params: Record<string, unknown> | undefined) => void }, config: InstrumentConfig): void {
   const params = config.parameters;
   if (!params) return;
   // If _program is set, load built-in WASM preset first (not all chips support it)
   if (typeof params._program === 'number' && typeof synth.loadPreset === 'function') {
     synth.loadPreset(params._program);
   }
+  synth.applyStoredParameters?.(params);
   // Apply individual parameter overrides
   for (const [key, value] of Object.entries(params)) {
     if (key === '_program' || typeof value !== 'number') continue;

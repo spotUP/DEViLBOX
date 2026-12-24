@@ -36,6 +36,7 @@ export class CMISynth extends MAMEBaseSynth {
   protected readonly chipName = 'CMI';
   protected readonly workletFile = 'CMI.worklet.js';
   protected readonly processorName = 'cmi-processor';
+  protected override readonly bendScale = { rest: 0, perSemitone: 1 };
 
   /** Last polled voice status: [active, note, env, releasing] × 16 */
   private _voiceStatus: Int32Array = new Int32Array(64);
@@ -110,19 +111,6 @@ export class CMISynth extends MAMEBaseSynth {
       time,
       note: this.currentNote,
     });
-  }
-
-  protected writeFrequency(_freq: number): void {
-    // Frequency is set via noteOn — CMI converts MIDI note to pitch/octave registers internally
-  }
-
-  protected writeVolume(volume: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.setParameterById(CMIParam.VOLUME, Math.round(volume * 255));
-  }
-
-  protected writePanning(_pan: number): void {
-    // CMI01A is mono per channel — panning handled at mixer level
   }
 
   // ===========================================================================

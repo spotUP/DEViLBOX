@@ -1,5 +1,4 @@
 import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
-import { freqToYMF271 } from '@engine/mame/MAMEPitchUtils';
 
 /**
  * YMF271 Parameter IDs (matching C++ enum)
@@ -89,7 +88,6 @@ export class YMF271Synth extends MAMEBaseSynth {
 
   // YMF271-specific state
   private currentGroup: number = 0;
-  private currentAlgorithm: number = 0;
 
   constructor() {
     super();
@@ -128,80 +126,6 @@ export class YMF271Synth extends MAMEBaseSynth {
     });
   }
 
-  /**
-   * Write frequency to YMF271 using Block+Fnum
-   */
-  protected writeFrequency(freq: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    const pitch = freqToYMF271(freq);
-
-    this.workletNode.port.postMessage({
-      type: 'setFrequency',
-      block: pitch.block,
-      fnum: pitch.fnum,
-      group: this.currentGroup,
-    });
-  }
-
-  /**
-   * Write volume to YMF271 (applies to carrier operators)
-   */
-  protected writeVolume(volume: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    // Get carrier operators for current algorithm
-    const carriers = this.getCarrierOperators();
-
-    // TL: 0 = max, 127 = min
-    const tl = Math.round((1 - volume) * 127);
-
-    for (const op of carriers) {
-      this.workletNode.port.postMessage({
-        type: 'setOperatorParam',
-        group: this.currentGroup,
-        op,
-        param: 'tl',
-        value: tl,
-      });
-    }
-  }
-
-  /**
-   * Write panning to YMF271 (0-255, 128 = center)
-   */
-  protected writePanning(pan: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    // YMF271 uses L/R enable bits
-    // For simplicity, map to balance
-    this.workletNode.port.postMessage({
-      type: 'setPanning',
-      pan,
-      group: this.currentGroup,
-    });
-  }
-
-  /**
-   * Get carrier operators based on algorithm
-   */
-  private getCarrierOperators(): number[] {
-    // YMF271 algorithm carrier map (simplified)
-    // Algorithm determines which operators output to DAC
-    const carrierMaps: Record<number, number[]> = {
-      0: [3],           // Serial: only OP4 outputs
-      1: [2, 3],
-      2: [2, 3],
-      3: [1, 3],
-      4: [1, 3],
-      5: [0, 2, 3],
-      6: [0, 2, 3],
-      7: [0, 1, 2, 3],  // All operators output
-      // 8-15 similar patterns
-    };
-    return carrierMaps[this.currentAlgorithm % 8] || [3];
-  }
-
   // ===========================================================================
   // FM-Specific Override Methods
   // ===========================================================================
@@ -210,9 +134,8 @@ export class YMF271Synth extends MAMEBaseSynth {
    * Set FM algorithm
    */
   protected setFMAlgorithm(alg: number): void {
-    this.currentAlgorithm = alg;
     if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
+    this.post({
       type: 'setParameter',
       paramId: YMF271Param.ALGORITHM,
       value: alg / 15.0,
@@ -224,7 +147,7 @@ export class YMF271Synth extends MAMEBaseSynth {
    */
   protected setFMFeedback(fb: number): void {
     if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
+    this.post({
       type: 'setParameter',
       paramId: YMF271Param.FEEDBACK,
       value: fb / 7.0,

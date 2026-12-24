@@ -21,8 +21,6 @@ class HC55516Processor extends MameChipProcessor {
       case 'setPreset':
         if (this.synth) this.synth.setPreset(data.value);
         return true;
-      case 'setFrequency':
-        return true;
       case 'setPanning':
         if (this.synth) this.synth.setParameter(4, data.pan);
         return true;

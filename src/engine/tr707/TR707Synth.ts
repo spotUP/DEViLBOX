@@ -93,6 +93,7 @@ export class TR707Synth extends MAMEBaseSynth {
   protected readonly chipName = 'TR707';
   protected readonly workletFile = 'TR707.worklet.js';
   protected readonly processorName = 'tr707-processor';
+  protected override readonly bendScale = { rest: 0, perSemitone: 4096 };
 
   constructor() {
     super();
@@ -148,33 +149,6 @@ export class TR707Synth extends MAMEBaseSynth {
   protected writeKeyOff(time?: number): void {
     if (!this.workletNode || this._disposed) return;
     this.workletNode.port.postMessage({ type: 'allNotesOff', time, release: true });
-  }
-
-  protected writeFrequency(freq: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    this.workletNode.port.postMessage({
-      type: 'setFrequency',
-      freq,
-    });
-  }
-
-  protected writeVolume(volume: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    this.workletNode.port.postMessage({
-      type: 'setVolume',
-      value: volume,
-    });
-  }
-
-  protected writePanning(pan: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    this.workletNode.port.postMessage({
-      type: 'setPanning',
-      pan,
-    });
   }
 
   // ===========================================================================

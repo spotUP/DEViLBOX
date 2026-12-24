@@ -39,11 +39,8 @@ export {
   freqToAmigaPeriod,
   amigaPeriodToFreq,
   // Chip-specific
-  freqToSCSP,
   freqToYMF271,
-  freqToYMOPQ,
   freqToC352,
-  freqToES5503,
   freqToK054539,
   freqToICS2115,
   freqToRF5C400,
@@ -52,7 +49,6 @@ export {
   freqToAstrocade,
   freqToUPD933,
   freqToCEM3394,
-  freqToVASynth,
   freqToLinear16,
   freqToLinear12,
   // Velocity

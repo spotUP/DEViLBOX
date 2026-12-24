@@ -72,6 +72,8 @@ if (!globalThis.OscilloscopeMixin) {
  *  - override `initializeSynth(data)` when the embind synth takes the rate through setSampleRate, not initialize,
  *  - override `cleanupChip()` to free chip-owned WASM allocations.
  */
+const NOTE_EVENTS = ['noteOn', 'noteOff', 'allNotesOff'];
+
 export class MameChipProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -87,6 +89,9 @@ export class MameChipProcessor extends AudioWorkletProcessor {
     this.bufferSize = 128;
     this.lastHeapBuffer = null;
     this.deleteSynthOnCleanup = false;
+    // The note's own level and position (volume and pan macros and effects), on top of the chip's knobs
+    this.gainL = 1;
+    this.gainR = 1;
 
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
@@ -105,6 +110,12 @@ export class MameChipProcessor extends AudioWorkletProcessor {
   cleanupChip() {}
 
   async handleMessage(data) {
+    // A chip write with a coming time waits in the same queue as the notes, so it keeps its place between them
+    if (data.time !== undefined && !NOTE_EVENTS.includes(data.type) && !this.noteEvents.push(data, currentTime)) return;
+    return this.applyMessage(data);
+  }
+
+  async applyMessage(data) {
     if (this.handleChipMessage(data)) return;
     switch (data.type) {
       case 'enableOsc':
@@ -132,11 +143,17 @@ export class MameChipProcessor extends AudioWorkletProcessor {
         if (this.synth) this.synth.controlChange(data.cc, data.value);
         break;
       case 'pitchBend':
-        if (this.synth) this.synth.pitchBend(data.value);
+        if (this.synth && this.synth.pitchBend) this.synth.pitchBend(data.value);
         break;
       case 'programChange':
         if (this.synth) this.synth.programChange(data.program);
         break;
+      case 'setNoteMix': {
+        const side = Math.max(-1, Math.min(1, (data.pan - 128) / 127));
+        this.gainL = data.gain * Math.min(1, 1 - side);
+        this.gainR = data.gain * Math.min(1, 1 + side);
+        break;
+      }
       // Convenience setters
       case 'setVolume':
         if (this.synth && this.synth.setVolume) this.synth.setVolume(data.value);
@@ -156,6 +173,7 @@ export class MameChipProcessor extends AudioWorkletProcessor {
       case 'noteOn': this.synth.noteOn(ev.note, ev.velocity); break;
       case 'noteOff': this.synth.noteOff(ev.note); break;
       case 'allNotesOff': this.synth.allNotesOff(); break;
+      default: this.applyMessage(ev);
     }
   }
 
@@ -250,12 +268,11 @@ export class MameChipProcessor extends AudioWorkletProcessor {
       const off = this.noteEvents.nextOffset(now, numSamples - done, sampleRate);
       const len = off > 0 ? off : numSamples - done;
       this.synth.process(this.outputPtrL + done * 4, this.outputPtrR + done * 4, len);
+      for (let i = done; i < done + len; i++) {
+        outputL[i] = this.outputBufferL[i] * this.gainL;
+        outputR[i] = this.outputBufferR[i] * this.gainR;
+      }
       done += len;
-    }
-
-    for (let i = 0; i < numSamples; i++) {
-      outputL[i] = this.outputBufferL[i];
-      outputR[i] = this.outputBufferR[i];
     }
 
     // Capture oscilloscope data

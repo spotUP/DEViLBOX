@@ -1,5 +1,4 @@
 import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
-import { freqToYMOPQ } from '@engine/mame/MAMEPitchUtils';
 
 /**
  * YMOPQ Parameter IDs (matching C++ enum)
@@ -90,10 +89,10 @@ export class YMOPQSynth extends MAMEBaseSynth {
   protected readonly chipName = 'YMOPQ';
   protected readonly workletFile = 'YMOPQ.worklet.js';
   protected readonly processorName = 'ymopq-processor';
+  protected override readonly bendScale = { rest: 0, perSemitone: 4096 };
 
   // YMOPQ-specific state
   private currentChannel: number = 0;
-  private currentAlgorithm: number = 0;
 
   constructor() {
     super();
@@ -126,61 +125,22 @@ export class YMOPQSynth extends MAMEBaseSynth {
     });
   }
 
-  protected writeFrequency(freq: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    const pitch = freqToYMOPQ(freq);
-
-    this.workletNode.port.postMessage({
-      type: 'setFrequency',
-      kc: pitch.kc,
-      kf: pitch.kf,
-      channel: this.currentChannel,
-    });
-  }
-
   protected writeVolume(volume: number): void {
     if (!this.workletNode || this._disposed) return;
 
-    // Apply to carrier operators based on algorithm
-    const carriers = this.getCarrierOperators();
-
-    // TL: 0 = max, 127 = min
-    const tl = Math.round((1 - volume) * 127);
-
-    for (const op of carriers) {
-      this.workletNode.port.postMessage({
-        type: 'setOperatorParam',
-        channel: this.currentChannel,
-        op,
-        param: 'tl',
-        value: tl,
-      });
-    }
+    // The chip side knows which channel holds the note and which operators are its carriers
+    this.post({
+      type: 'setNoteVolume',
+      note: this.currentNote,
+      velocity: Math.floor(volume * 127),
+    });
   }
 
   protected writePanning(pan: number): void {
     if (!this.workletNode || this._disposed) return;
 
     // The chip has a left and a right switch per channel: it takes left, both or right from the 0-127 value
-    this.setParameterById(YMOPQParam.PAN, pan / 2);
-  }
-
-  /**
-   * Get carrier operators based on algorithm
-   */
-  private getCarrierOperators(): number[] {
-    const carrierMaps: Record<number, number[]> = {
-      0: [3],           // Serial: only OP4 outputs
-      1: [3],
-      2: [3],
-      3: [3],
-      4: [1, 3],        // Dual serial: OP2 and OP4
-      5: [1, 2, 3],     // Branching
-      6: [1, 2, 3],
-      7: [0, 1, 2, 3],  // All operators output
-    };
-    return carrierMaps[this.currentAlgorithm] || [3];
+    this.post({ type: 'setParameter', paramId: YMOPQParam.PAN, value: pan / 2 });
   }
 
   // ===========================================================================
@@ -188,9 +148,8 @@ export class YMOPQSynth extends MAMEBaseSynth {
   // ===========================================================================
 
   protected setFMAlgorithm(alg: number): void {
-    this.currentAlgorithm = alg;
     if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
+    this.post({
       type: 'setAlgorithm',
       value: alg,
     });
@@ -198,7 +157,7 @@ export class YMOPQSynth extends MAMEBaseSynth {
 
   protected setFMFeedback(fb: number): void {
     if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
+    this.post({
       type: 'setFeedback',
       value: fb,
     });

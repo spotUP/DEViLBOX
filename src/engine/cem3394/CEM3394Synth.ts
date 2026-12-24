@@ -52,6 +52,7 @@ export class CEM3394Synth extends MAMEBaseSynth {
   protected readonly chipName = 'CEM3394';
   protected readonly workletFile = 'CEM3394.worklet.js';
   protected readonly processorName = 'cem3394-processor';
+  protected override readonly bendScale = { rest: 8192, perSemitone: 4096 };
 
   constructor() {
     super();
@@ -79,33 +80,6 @@ export class CEM3394Synth extends MAMEBaseSynth {
       type: 'noteOff',
       note: this.currentNote,
       time,
-    });
-  }
-
-  protected writeFrequency(freq: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    this.workletNode.port.postMessage({
-      type: 'setFrequency',
-      freq,
-    });
-  }
-
-  protected writeVolume(volume: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    this.workletNode.port.postMessage({
-      type: 'setVolume',
-      value: volume,
-    });
-  }
-
-  protected writePanning(pan: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    this.workletNode.port.postMessage({
-      type: 'setPanning',
-      pan,
     });
   }
 

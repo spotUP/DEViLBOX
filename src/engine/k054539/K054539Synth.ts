@@ -130,37 +130,10 @@ export class K054539Synth extends MAMEBaseSynth {
     // K054539 uses delta value for pitch
     const delta = freqToK054539(freq);
 
-    this.workletNode.port.postMessage({
+    this.post({
       type: 'setChannelPitch',
       channel: this.currentChannel,
       delta,
-    });
-  }
-
-  protected writeVolume(volume: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    // K054539 volume: 0=max, 0x40=-36dB
-    // Invert: 0 = silent, 0x40 = max
-    const vol = Math.round((1 - volume) * 0x40);
-
-    this.workletNode.port.postMessage({
-      type: 'setChannelVolume',
-      channel: this.currentChannel,
-      volume: vol,
-    });
-  }
-
-  protected writePanning(pan: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    // K054539 pan: 0=left, 7=center, 14=right
-    const kPan = Math.round((pan / 255) * 14);
-
-    this.workletNode.port.postMessage({
-      type: 'setChannelPan',
-      channel: this.currentChannel,
-      pan: kPan,
     });
   }
 

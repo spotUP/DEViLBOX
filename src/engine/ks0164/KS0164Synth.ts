@@ -14,6 +14,7 @@ export class KS0164Synth extends MAMEBaseSynth {
   protected readonly chipName = 'KS0164';
   protected readonly workletFile = 'KS0164.worklet.js';
   protected readonly processorName = 'ks0164-processor';
+  protected override readonly bendScale = { rest: 0, perSemitone: 4096 };
 
   private _romLoadedResolve: (() => void) | null = null;
   private _numSamples = 0;
@@ -99,21 +100,6 @@ export class KS0164Synth extends MAMEBaseSynth {
   protected writeKeyOff(time?: number): void {
     if (!this.workletNode || this._disposed) return;
     this.workletNode.port.postMessage({ type: 'noteOff', note: this.currentNote, time });
-  }
-
-  protected writeFrequency(freq: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({ type: 'setFrequency', freq });
-  }
-
-  protected writeVolume(volume: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({ type: 'setVolume', value: Math.round(volume * 255) });
-  }
-
-  protected writePanning(pan: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({ type: 'setPanning', pan });
   }
 
   private static readonly PARAM_IDS: Record<string, number> = {

@@ -488,17 +488,13 @@ export function MAMEMacroEditor({
     newMacros.push(macro);
     onChange(newMacros);
 
-    // Also update the synth instance
-    const engine = getToneEngine();
-    const synth = engine.getMAMEChipSynth(instrumentId);
-    if (synth) {
-      synth.setMacro({
-        type: macro.type,
-        data: macro.data,
-        loop: macro.loop,
-        release: macro.release,
-      });
-    }
+    // Also update the playing synths
+    getToneEngine().setMAMEChipMacro(instrumentId, {
+      type: macro.type,
+      data: macro.data,
+      loop: macro.loop,
+      release: macro.release,
+    });
   }, [macros, onChange, instrumentId]);
 
   // Apply a preset

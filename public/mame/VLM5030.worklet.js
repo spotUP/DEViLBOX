@@ -20,8 +20,6 @@ class VLM5030Processor extends MameChipProcessor {
       case 'setVowel':
         if (this.synth) this.synth.setVowel(data.value);
         return true;
-      case 'setFrequency':
-        return true;
       case 'setPanning':
         if (this.synth) this.synth.setParameter(4, data.pan);
         return true;

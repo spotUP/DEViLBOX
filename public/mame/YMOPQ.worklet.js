@@ -15,6 +15,9 @@ class YMOPQProcessor extends MameChipProcessor {
       case 'writeRegister':
         if (this.synth) this.synth.writeRegister(data.offset, data.value);
         return true;
+      case 'setNoteVolume':
+        if (this.synth) this.synth.setNoteVolume(data.note, data.velocity);
+        return true;
       case 'setAlgorithm':
         if (this.synth) this.synth.setAlgorithm(data.value);
         return true;

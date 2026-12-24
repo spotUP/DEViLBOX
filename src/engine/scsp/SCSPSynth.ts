@@ -1,5 +1,4 @@
 import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
-import { freqToSCSP } from '@engine/mame/MAMEPitchUtils';
 
 /**
  * SCSP Parameter IDs (matching C++ enum)
@@ -41,6 +40,7 @@ export class SCSPSynth extends MAMEBaseSynth {
   protected readonly chipName = 'SCSP';
   protected readonly workletFile = 'SCSP.worklet.js';
   protected readonly processorName = 'scsp-processor';
+  protected override readonly bendScale = { rest: 0, perSemitone: 4096 };
 
   // SCSP-specific state
   private currentSlot: number = 0;
@@ -82,85 +82,9 @@ export class SCSPSynth extends MAMEBaseSynth {
     });
   }
 
-  /**
-   * Write frequency to SCSP using OCT+FNS
-   */
-  protected writeFrequency(freq: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    // Convert to SCSP's OCT + FNS format
-    const pitch = freqToSCSP(freq);
-
-    this.workletNode.port.postMessage({
-      type: 'setFrequency',
-      oct: pitch.oct,
-      fns: pitch.fns,
-      slot: this.currentSlot,
-    });
-  }
-
-  /**
-   * Write volume to SCSP (0-1 normalized)
-   */
-  protected writeVolume(volume: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    // SCSP TL: 0 = max, 255 = min (attenuation)
-    const tl = Math.round((1 - volume) * 255);
-
-    this.workletNode.port.postMessage({
-      type: 'setVolume',
-      tl,
-      slot: this.currentSlot,
-    });
-  }
-
-  /**
-   * Write panning to SCSP (0-255, 128 = center)
-   */
-  protected writePanning(pan: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    // SCSP uses direct send levels to L/R
-    // Pan 0 = full left, 255 = full right, 128 = center
-    const leftLevel = Math.round(((255 - pan) / 255) * 31);
-    const rightLevel = Math.round((pan / 255) * 31);
-
-    this.workletNode.port.postMessage({
-      type: 'setPanning',
-      sdl: leftLevel,   // Send level left
-      sdr: rightLevel,  // Send level right
-      slot: this.currentSlot,
-    });
-  }
-
   // ===========================================================================
   // FM Operator Control (SCSP supports basic FM)
   // ===========================================================================
-
-  /**
-   * Set FM modulation input level
-   */
-  setFMLevel(slot: number, level: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'setFMLevel',
-      slot,
-      level,
-    });
-  }
-
-  /**
-   * Set FM input slot
-   */
-  setFMInputSlot(slot: number, inputSlot: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'setFMInputSlot',
-      slot,
-      inputSlot,
-    });
-  }
 
   // ===========================================================================
   // SCSP-Specific Methods
@@ -202,37 +126,6 @@ export class SCSPSynth extends MAMEBaseSynth {
       loopEnd,
       loop,
       format: format ?? 0
-    });
-  }
-
-  /**
-   * Set envelope parameters
-   */
-  setEnvelope(slot: number, ar: number, d1r: number, d2r: number, rr: number, dl: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'setEnvelope',
-      slot,
-      ar,
-      d1r,
-      d2r,
-      rr,
-      dl,
-    });
-  }
-
-  /**
-   * Set LFO parameters
-   */
-  setLFO(slot: number, plfos: number, alfos: number, freq: number, wave: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'setLFO',
-      slot,
-      plfos,  // Pitch LFO sensitivity
-      alfos,  // Amplitude LFO sensitivity
-      freq,
-      wave,
     });
   }
 

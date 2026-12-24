@@ -32,7 +32,7 @@ export interface MAMEEffectTarget {
   setPitchOffset(cents: number): void;
 
   // Volume control
-  setVolume(volume: number): void;  // 0-64 (XM scale)
+  setNoteVolume(volume: number): void;  // 0-64 (XM scale); setVolume is the knob, 0-1
 
   // Panning control
   setPanning(pan: number): void;  // 0-255 (128 = center)
@@ -205,7 +205,7 @@ export class MAMEEffectRouter {
 
       case 'C': // Set volume (0-64)
         mem.currentVolume = Math.min(param, 0x40);
-        target.setVolume(mem.currentVolume);
+        target.setNoteVolume(mem.currentVolume);
         break;
 
       case 'D': // Pattern break
@@ -308,12 +308,12 @@ export class MAMEEffectRouter {
 
       case 0xA: // EAy - Fine volume slide up
         mem.currentVolume = Math.min(mem.currentVolume + y, 64);
-        target.setVolume(mem.currentVolume);
+        target.setNoteVolume(mem.currentVolume);
         break;
 
       case 0xB: // EBy - Fine volume slide down
         mem.currentVolume = Math.max(mem.currentVolume - y, 0);
-        target.setVolume(mem.currentVolume);
+        target.setNoteVolume(mem.currentVolume);
         break;
 
       case 0xC: // ECy - Note cut at tick y
@@ -547,7 +547,7 @@ export class MAMEEffectRouter {
     // Apply as volume offset
     const volDelta = Math.round(delta);
     const newVol = Math.max(0, Math.min(64, mem.currentVolume + volDelta));
-    target.setVolume(newVol);
+    target.setNoteVolume(newVol);
 
     // Advance phase
     mem.tremoloPhase = (mem.tremoloPhase + mem.tremoloSpeed) & 0x3F;
@@ -572,7 +572,7 @@ export class MAMEEffectRouter {
       mem.currentVolume = Math.max(mem.currentVolume - y, 0);
     }
 
-    target.setVolume(mem.currentVolume);
+    target.setNoteVolume(mem.currentVolume);
   }
 
   /**

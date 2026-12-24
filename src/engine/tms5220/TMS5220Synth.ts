@@ -1,5 +1,6 @@
 
 import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
+import { freqToMidi } from '@engine/mame/MAMEPitchUtils';
 import { textToTokensSmartAsync, isQuestion, isPhonemeNotation, splitSpeechSegments, textToPhonemes, parsePhonemeString } from '@engine/speech/Reciter';
 import { preloadEspeak } from '@engine/speech/EspeakNG';
 import { type TMS5220Frame, samToTMS5220 } from '@engine/speech/tms5220PhonemeMap';
@@ -405,6 +406,12 @@ export class TMS5220Synth extends MAMEBaseSynth {
     }
   }
 
+  /** Sung speech takes its pitch from this offset, not from the chip's bend, which only the plain voices follow. */
+  protected writeFrequency(freq: number): void {
+    super.writeFrequency(freq);
+    if (this._singMode) this.post({ type: 'setParameter', paramId: TMS5220Param.SPEECH_PITCH_OFFSET, value: Math.round((freqToMidi(freq) - 60) * 0.5) });
+  }
+
   protected writeKeyOff(): void {
     if (!this.workletNode || this._disposed) return;
     if (this._heldNotes.size === 0) return;
@@ -420,21 +427,6 @@ export class TMS5220Synth extends MAMEBaseSynth {
     if (this._singMode) {
       this.stopSpeaking();
     }
-  }
-
-  protected writeFrequency(freq: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({ type: 'setFrequency', freq });
-  }
-
-  protected writeVolume(volume: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({ type: 'setVolume', value: volume });
-  }
-
-  protected writePanning(pan: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({ type: 'setPanning', pan });
   }
 
   // ===========================================================================

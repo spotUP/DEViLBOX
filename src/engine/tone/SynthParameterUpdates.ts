@@ -4,6 +4,7 @@ import { DB303Synth, DB303Synth as JC303Synth } from '../db303';
 import { MAMESynth } from '../MAMESynth';
 import { VFXSynth } from '../vfx/VFXSynth';
 import { MAMEBaseSynth } from '../mame/MAMEBaseSynth';
+import type { MAMEMacroConfig } from '../mame/MAMEBaseSynth';
 import { WAMSynth } from '../wam/WAMSynth';
 import { applyToneVoiceOptions, staticFilterOptions, toneVoiceTypeOf } from './toneSynthKnobs';
 import { voiceFilterOf, voiceSourceOf } from './toneVoiceProbe';
@@ -183,6 +184,13 @@ export function getMAMEChipSynth(ctx: SynthUpdateContext, instrumentId: number):
     }
   }
   return null;
+}
+
+/** Give a macro to every live instance of a MAME chip instrument: the shared one and the per-channel ones. */
+export function setMAMEChipMacro(ctx: SynthUpdateContext, instrumentId: number, macro: MAMEMacroConfig): void {
+  ctx.instruments.forEach((instrument, key) => {
+    if ((key >>> 16) === instrumentId && instrument instanceof MAMEBaseSynth) instrument.setMacro(macro);
+  });
 }
 
 /**

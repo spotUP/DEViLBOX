@@ -10,6 +10,7 @@ export class FZSynth extends MAMEBaseSynth {
   protected readonly chipName = 'FZ';
   protected readonly workletFile = 'FZ.worklet.js';
   protected readonly processorName = 'fz-processor';
+  protected override readonly bendScale = { rest: 0, perSemitone: 4096 };
 
   constructor() {
     super();
@@ -58,21 +59,6 @@ export class FZSynth extends MAMEBaseSynth {
   protected writeKeyOff(time?: number): void {
     if (!this.workletNode || this._disposed) return;
     this.workletNode.port.postMessage({ type: 'noteOff', note: this.currentNote, time });
-  }
-
-  protected writeFrequency(freq: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({ type: 'setFrequency', freq });
-  }
-
-  protected writeVolume(volume: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({ type: 'setVolume', value: Math.round(volume * 255) });
-  }
-
-  protected writePanning(pan: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({ type: 'setPanning', pan });
   }
 
   private static readonly PARAM_IDS: Record<string, number> = {

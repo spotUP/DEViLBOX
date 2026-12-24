@@ -1,5 +1,4 @@
 import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
-import { freqToES5503 } from '@engine/mame/MAMEPitchUtils';
 import { loadES5503ROMs } from '@engine/mame/MAMEROMLoader';
 
 /**
@@ -89,6 +88,7 @@ export class ES5503Synth extends MAMEBaseSynth {
   protected readonly chipName = 'ES5503';
   protected readonly workletFile = 'ES5503.worklet.js';
   protected readonly processorName = 'es5503-processor';
+  protected override readonly bendScale = { rest: 8192, perSemitone: 4096 };
 
   // ES5503-specific state
   private currentOsc: number = 0;
@@ -158,59 +158,11 @@ export class ES5503Synth extends MAMEBaseSynth {
   }
 
   /**
-   * Write frequency to ES5503 using accumulator rate
-   */
-  protected writeFrequency(freq: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    const accRate = freqToES5503(freq);
-
-    this.workletNode.port.postMessage({
-      type: 'setFrequency',
-      freq: accRate,
-      osc: this.currentOsc,
-    });
-  }
-
-  /**
-   * Write volume to ES5503 (0-1 normalized)
-   */
-  protected writeVolume(volume: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    // ES5503 volume is 0-255
-    const vol = Math.round(volume * 255);
-
-    this.workletNode.port.postMessage({
-      type: 'setVolume',
-      volume: vol,
-      osc: this.currentOsc,
-    });
-  }
-
-  /**
-   * Write panning to ES5503 (0-255, 128 = center)
-   */
-  protected writePanning(pan: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    // ES5503 has per-channel output routing
-    // Map pan to channel assignment (0-7)
-    const channel = Math.round((pan / 255) * 7);
-
-    this.workletNode.port.postMessage({
-      type: 'setPanning',
-      channel,
-      osc: this.currentOsc,
-    });
-  }
-
-  /**
    * Write wavetable select
    */
   protected writeWavetableSelect(index: number): void {
     if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
+    this.post({
       type: 'setWaveform',
       value: index,
       osc: this.currentOsc,
@@ -241,11 +193,6 @@ export class ES5503Synth extends MAMEBaseSynth {
   /** Set resolution (0-7, affects frequency precision) */
   setResolution(index: number): void {
     this.sendMessage('setResolution', index);
-  }
-
-  /** Set oscillator mode (0-3). Use ES5503OscMode constants. */
-  setOscMode(mode: number): void {
-    this.sendMessage('setOscMode', mode);
   }
 
   /** Set attack time in seconds */

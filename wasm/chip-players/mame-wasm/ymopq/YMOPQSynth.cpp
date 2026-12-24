@@ -258,6 +258,14 @@ public:
         m_chip->write(0x05, 0x78 | (ch & 0x07));
     }
 
+    // Level of a sounding note on the noteOn velocity scale (0-127); 0 is silent
+    void setNoteVolume(int note, int velocity) {
+        if (!m_chip) return;
+        for (int ch = 0; ch < 8; ch++) {
+            if (m_voices[ch].note == note) applyVelocity(ch, std::clamp(velocity, 0, 127));
+        }
+    }
+
     void noteOff(int note) {
         if (!m_chip) return;
 
@@ -473,7 +481,7 @@ private:
                 // Scale the patch TL by velocity
                 int tl = m_patchOps[op].totalLevel;
                 int velTL = tl + (int)((1.0f - velScale) * 40.0f);
-                if (velTL > 127) velTL = 127;
+                if (velTL > 127 || velocity <= 0) velTL = 127;
                 m_chip->write(0x60 + opoffs, (uint8_t)velTL);
             }
         }
@@ -733,6 +741,7 @@ EMSCRIPTEN_BINDINGS(ymopq_synth) {
         .function("initialize",    &devilbox::YMOPQSynth::initialize)
         .function("process",       &devilbox::YMOPQSynth::process)
         .function("noteOn",        &devilbox::YMOPQSynth::noteOn)
+        .function("setNoteVolume", &devilbox::YMOPQSynth::setNoteVolume)
         .function("noteOff",       &devilbox::YMOPQSynth::noteOff)
         .function("allNotesOff",   &devilbox::YMOPQSynth::allNotesOff)
         .function("setParameter",  &devilbox::YMOPQSynth::setParameter)

@@ -1,5 +1,4 @@
 import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
-import { freqToVASynth } from '@engine/mame/MAMEPitchUtils';
 
 /**
  * VASynth Parameter IDs (matching C++ enum)
@@ -103,35 +102,6 @@ export class VASynthSynth extends MAMEBaseSynth {
       type: 'noteOff',
       note: this.currentNote,
       time,
-    });
-  }
-
-  protected writeFrequency(freq: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    const vaFreq = freqToVASynth(freq);
-
-    this.workletNode.port.postMessage({
-      type: 'setFrequency',
-      freq: vaFreq,
-    });
-  }
-
-  protected writeVolume(volume: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    this.workletNode.port.postMessage({
-      type: 'setVolume',
-      value: volume,
-    });
-  }
-
-  protected writePanning(pan: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    this.workletNode.port.postMessage({
-      type: 'setPanning',
-      pan,
     });
   }
 

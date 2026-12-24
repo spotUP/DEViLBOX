@@ -1,5 +1,4 @@
 import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
-import { freqToC352 } from '@engine/mame/MAMEPitchUtils';
 import { loadC352ROMs } from '@engine/mame/MAMEROMLoader';
 
 /**
@@ -132,46 +131,6 @@ export class C352Synth extends MAMEBaseSynth {
       type: 'noteOff',
       time,
       note: 0,
-      voice: this.currentVoice,
-    });
-  }
-
-  protected writeFrequency(freq: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    const freqReg = freqToC352(freq);
-
-    this.workletNode.port.postMessage({
-      type: 'setFrequency',
-      freq: freqReg,
-      voice: this.currentVoice,
-    });
-  }
-
-  protected writeVolume(volume: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    // C352 volume is 0-255 per channel
-    const vol = Math.round(volume * 255);
-
-    this.workletNode.port.postMessage({
-      type: 'setVolume',
-      volume: vol,
-      voice: this.currentVoice,
-    });
-  }
-
-  protected writePanning(pan: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    // C352 has separate L/R/Front/Rear volumes
-    const left = Math.round(((255 - pan) / 255) * 255);
-    const right = Math.round((pan / 255) * 255);
-
-    this.workletNode.port.postMessage({
-      type: 'setPanning',
-      vol_f: (left << 8) | right,  // Front L/R
-      vol_r: (left << 8) | right,  // Rear L/R (same for stereo)
       voice: this.currentVoice,
     });
   }

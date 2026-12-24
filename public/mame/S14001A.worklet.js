@@ -24,9 +24,6 @@ class S14001AProcessor extends MameChipProcessor {
       case 'setPreset':
         if (this.synth) this.synth.setPreset(data.value);
         return true;
-      case 'setFrequency':
-        // Handled via noteOn pitch
-        return true;
       case 'setPanning':
         if (this.synth) this.synth.setParameter(4, data.pan);
         return true;

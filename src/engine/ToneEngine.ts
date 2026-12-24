@@ -24,6 +24,7 @@ import { isDevilboxSynth } from '@typedefs/synth';
 import { DB303Synth, DB303Synth as JC303Synth } from './db303';
 // MAMESynth imported via MAMEBaseSynth
 import { MAMEBaseSynth } from './mame/MAMEBaseSynth';
+import type { MAMEMacroConfig } from './mame/MAMEBaseSynth';
 import { InstrumentFactory } from './InstrumentFactory';
 import { keyboardPeriod, keyboardVelocity } from './keyboardPeriod';
 import { sliceSeconds, reversedSliceFrames, type SliceSeconds } from './sliceRange';
@@ -111,6 +112,7 @@ import {
   updateUpRoughSoftsynthParameters as _updateUpRoughSoftsynthParameters,
   getMAMESynthHandle as _getMAMESynthHandle,
   getMAMEChipSynth as _getMAMEChipSynth,
+  setMAMEChipMacro as _setMAMEChipMacro,
   updateMAMEParameters as _updateMAMEParameters,
   updateMAMEChipParam as _updateMAMEChipParam,
   loadMAMEChipPreset as _loadMAMEChipPreset,
@@ -1625,14 +1627,12 @@ export class ToneEngine {
   }
 
   /**
-   * Process a single tracker tick for all active instruments
-   * Supports macro modulation for Furnace and other tick-aware synths
+   * One tracker tick of the chip macros of a song's instruments (`instruments` is keyed by instrument id).
+   * FurnaceSynth is left out: it runs its macros on a clock of its own.
    */
-  public processInstrumentTicks(time: number = Tone.now()): void {
-    this.instruments.forEach((instrument) => {
-      if (instrument && typeof (instrument as any).processTick === 'function') {
-        (instrument as any).processTick(time);
-      }
+  public processInstrumentTicks(time: number, instruments: ReadonlyMap<number, unknown>): void {
+    this.instruments.forEach((instrument, key) => {
+      if (instrument instanceof MAMEBaseSynth && instruments.has(key >>> 16)) instrument.processTick(time);
     });
   }
 
@@ -5450,6 +5450,7 @@ export class ToneEngine {
   public updateUpRoughSoftsynthParameters(instrumentId: number, cfg: NonNullable<InstrumentConfig['upRoughSoftsynth']>): void { _updateUpRoughSoftsynthParameters(this._synthCtx, instrumentId, cfg); }
   public updateHarmonicSynthParameters(instrumentId: number, harmonicConfig: NonNullable<InstrumentConfig['harmonicSynth']>): void { _updateHarmonicSynthParameters(this._synthCtx, instrumentId, harmonicConfig); }
   public getMAMESynthHandle(instrumentId: number): number { return _getMAMESynthHandle(this._synthCtx, instrumentId); }
+  public setMAMEChipMacro(instrumentId: number, macro: MAMEMacroConfig): void { _setMAMEChipMacro(this._synthCtx, instrumentId, macro); }
   public getMAMEChipSynth(instrumentId: number): MAMEBaseSynth | null { return _getMAMEChipSynth(this._synthCtx, instrumentId); }
   public updateMAMEParameters(instrumentId: number, config: Partial<import('@typedefs/instrument').MAMEConfig>): void { _updateMAMEParameters(this._synthCtx, instrumentId, config); }
   public updateMAMEChipParam(instrumentId: number, key: string, value: number): void { _updateMAMEChipParam(this._synthCtx, instrumentId, key, value); }
