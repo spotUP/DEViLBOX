@@ -9,7 +9,7 @@
  * resonant filter or a noise voice peaking above a plain saw, 1 dB of render noise; this caught the live
  * Volume ramp dropping the synth's normalisation offset: every preset change made FM 16 dB and AM 22 dB quieter).
  */
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { installRealWebAudio } from '@/test/audio/realWebAudio';
 import type * as ToneNS from 'tone';
 import type { InstrumentConfig } from '@typedefs/instrument';
@@ -50,6 +50,9 @@ async function levelAfterPreset(synthType: string, preset: Partial<InstrumentCon
   // hold the note until the attack and decay have run (a pad's 1.5 s attack peaks late), capped at 3 s
   const hold = Math.min(3, Math.max(0.5, ((merged.envelope?.attack ?? 10) + (merged.envelope?.decay ?? 200)) / 1000 + 0.2));
   const seconds = hold + 1.2;
+  // Tone fills its noise buffer from Math.random and starts it at a random point: one seed makes renders comparable.
+  let seed = 1;
+  const random = vi.spyOn(Math, 'random').mockImplementation(() => (seed = (seed * 48271) % 2147483647) / 2147483647);
   const r = await renderOffline(Tone, seconds, () => {
     const node = (K.TONE_KNOB_SYNTH_TYPES.has(synthType) && ['MetalSynth', 'MembraneSynth', 'NoiseSynth'].includes(synthType)
       ? Factory.createInstrument(base)
@@ -59,7 +62,7 @@ async function levelAfterPreset(synthType: string, preset: Partial<InstrumentCon
     node.connect(Tone.getDestination());
     if (synthType === 'MetalSynth' || synthType === 'NoiseSynth') node.triggerAttackRelease(hold, 0.2);
     else node.triggerAttackRelease('C3', hold, 0.2);
-  });
+  }).finally(() => random.mockRestore());
   return db(peakAbs(r, 0, seconds));
 }
 
@@ -68,12 +71,12 @@ describe('the live volume ramp keeps the synth\'s normalisation offset', () => {
     const at = async (volume: number) => levelAfterPreset(type, { volume } as Partial<InstrumentConfig>);
     const a = await at(-12);
     const b = await at(-6);
-    expect(b - a).toBeGreaterThan(3); // 6 dB; noise-based voices peak a little differently from run to run
+    expect(b - a).toBeGreaterThan(3); // 6 dB
     expect(b - a).toBeLessThan(9);
     // applying the config the instrument was created from changes nothing (the old ramp went to the raw -12 dB: -16 dB for FM)
     const unchanged = await levelAfterPreset(type, {});
     const created = await levelAfterPreset(type, null);
-    expect(Math.abs(unchanged - created)).toBeLessThan(2); // noise voices peak differently from run to run; the old ramp was 16 to 22 dB off
+    expect(Math.abs(unchanged - created)).toBeLessThan(2); // the old ramp was 16 to 22 dB off
   });
 });
 
@@ -99,13 +102,7 @@ describe('every Tone factory preset sounds at its Volume (reference level +-7 dB
 
 describe('envelope units', () => {
   const env = { attack: 0.5, decay: 0.25, sustain: 0.4, release: 1.5 };
-  it('the pad collections (seconds, sustain 0..1) become milliseconds and percent, once', () => {
-    const c = K.toneSecondsPresetToConfig({ envelope: env, modulationEnvelope: { attack: 0.001, decay: 0, sustain: 1, release: 0.1 }, modulationIndex: 3 });
-    expect(c.envelope).toEqual({ attack: 500, decay: 250, sustain: 40, release: 1500 });
-    expect(c.modulationEnvelope).toEqual({ attack: 1, decay: 0, sustain: 100, release: 100 });
-    expect(c.modulationIndex).toBe(3);
-  });
-  it('the builder reads config envelopes as milliseconds and percent: seconds-sized numbers collapse to nothing (why the conversion exists)', () => {
+  it('the builder reads config envelopes as milliseconds and percent: seconds-sized numbers collapse to nothing', () => {
     const asConfig = (e: Record<string, number>) => K.toneVoiceOptions('FMSynth', { ...defaultConfig('FMSynth'), envelope: e } as unknown as InstrumentConfig) as Any;
     expect(asConfig({ attack: 500, decay: 250, sustain: 40, release: 1500 }).envelope).toEqual({ attack: 0.5, decay: 0.25, sustain: 0.4, release: 1.5 });
     expect(asConfig(env).envelope.sustain).toBeCloseTo(0.004, 6);

@@ -43,6 +43,7 @@ import { TB303_PRESETS } from '@/constants/tb303Presets';
 import { DECTALK_PRESETS } from '@/constants/dectalkPresets';
 import { getPresetsForSynthType } from '@/constants/synthPresets/allPresets';
 import type { SynthPreset } from '@/constants/synthPresets/types';
+import { synthPresetToInstrumentFields } from '@/components/drumpad/utils/presetLoader';
 import { getToneEngine } from '@/engine/ToneEngine';
 
 // ── Types ───────────────────────────────────────────────────────────────────
@@ -713,7 +714,7 @@ function assignSynthWithSynthPreset(
     presetName: preset.name,
     synthConfig: {
       ...pad.synthConfig,
-      ...(synthType === 'GTUltraSynth' ? { gtUltra: preset.config } : preset.config),
+      ...synthPresetToInstrumentFields(synthType, preset.config),
       id: padInstId,
     } as any,
   });

@@ -309,24 +309,6 @@ function addModulator(options: Record<string, unknown>, config: InstrumentConfig
   if (type && type !== 'noise') options.modulation = { type };
 }
 
-/**
- * The synthPresets/* files (the drum pad's collections) write every envelope the way Tone does: seconds, and sustain as
- * 0..1. The InstrumentConfig is milliseconds and sustain percent, which is what `toneVoiceOptions` reads. This is the one
- * conversion; the pad's preset loader applies it to a Tone core synth's preset before it becomes an instrument config.
- */
-export function toneSecondsPresetToConfig<T extends Record<string, unknown>>(preset: T): T {
-  const out: Record<string, unknown> = { ...preset };
-  for (const key of ['envelope', 'modulationEnvelope', 'filterEnvelope']) {
-    const env = out[key] as Record<string, unknown> | undefined;
-    if (!env || typeof env !== 'object') continue;
-    const converted: Record<string, unknown> = { ...env };
-    for (const stage of ['attack', 'decay', 'release']) if (typeof env[stage] === 'number') converted[stage] = Math.round((env[stage] as number) * 1e6) / 1e3;
-    if (typeof env.sustain === 'number') converted.sustain = Math.round((env.sustain as number) * 1e4) / 1e2;
-    out[key] = converted;
-  }
-  return out as T;
-}
-
 /** MonoSynth's filter slope, a creation-only option. */
 export function toneFilterRolloff(config: InstrumentConfig): -12 | -24 | -48 | -96 {
   return config.filter?.rolloff ?? -12;

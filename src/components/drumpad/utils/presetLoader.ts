@@ -5,6 +5,8 @@
 
 import type { PresetIndex, PresetCollection, PresetMetadata, PresetCategory } from '../types/preset';
 import type { SynthType } from '@typedefs/instrument/base';
+import type { InstrumentConfig } from '@typedefs/instrument';
+import type { SynthPreset } from '@constants/synthPresets/types';
 
 // ── InstrumentPreset-format sources (full InstrumentConfig) ─────────────────
 import { DECTALK_PRESETS } from '@constants/dectalkPresets';
@@ -86,7 +88,14 @@ const SYNTH_CONFIG_KEY: Record<string, string> = {
   DrumMachine: 'drumMachine', PWMSynth: 'pwmSynth', StringMachine: 'stringMachine',
   FormantSynth: 'formantSynth', WobbleBass: 'wobbleBass', HarmonicSynth: 'harmonicSynth',
   ChipSynth: 'chipSynth', Synare: 'synare', Wavetable: 'wavetable', GTUltraSynth: 'gtUltra',
+  V2: 'v2', TunefishSynth: 'tunefish', OidosSynth: 'oidos', WaveSabreSynth: 'wavesabre', UpRoughSoftsynth: 'upRoughSoftsynth',
 };
+
+/** A SynthPreset's config as InstrumentConfig fields: under the key the engine reads, flat for the Tone core synths and the SID banks. */
+export function synthPresetToInstrumentFields(synthType: SynthType, config: SynthPreset['config']): Partial<InstrumentConfig> {
+  const key = SYNTH_CONFIG_KEY[synthType];
+  return (key ? { [key]: config } : config) as Partial<InstrumentConfig>;
+}
 
 /**
  * Create PresetMetadata entries from SynthPreset-format presets.
@@ -101,7 +110,6 @@ function createCollectionFromSynthPresets(
   const synthPresets = getPresetsForSynthType(synthType);
   if (!synthPresets?.length) return { name: displayName, category: category || 'modern', presets: [] };
 
-  const configKey = SYNTH_CONFIG_KEY[synthType];
   const presetCategory = category || getCategoryForSynthType(synthType);
   const presetMetadata: PresetMetadata[] = synthPresets.map((sp, idx) => ({
     id: `synth-${synthType.toLowerCase()}-${idx}`,
@@ -115,8 +123,7 @@ function createCollectionFromSynthPresets(
       type: 'synth' as const,
       name: sp.name,
       synthType,
-      // Nest synth-specific config under the correct key, or spread flat as fallback
-      ...(configKey ? { [configKey]: sp.config } : sp.config),
+      ...synthPresetToInstrumentFields(synthType, sp.config),
       effects: [],
       volume: -10,
       pan: 0,
