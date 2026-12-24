@@ -2255,8 +2255,13 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // (carve_your_own_path pulse1 order 34 row 6: 0302 under arp macro [12, 0], 0488 19 frames later; the 0x50 fallback
             // played 151 / 160 for Furnace's 150 / 159).
             const arpRest = noAttack && !!insArp && insArp.loop < 0 && insArp.vals[insArp.vals.length - 1] === 0 && seq[ri].frame - insArpAt >= insArp.vals.length - 1;
+            // `porta` (above) holds a flat arp override while Furnace skips the arp macro, so a slide that runs into the next note has
+            // no arp under it (Rise VRC6 pulse 2 order 43 row 62: 011C under 0411 and a looping arp, the 0x50 played 345 for 341).
+            // shortcut: a slide stopped before the next note stays a 0x50, Furnace resumes the arp there; upgrade if a song shows it.
+            const endNote = porta && slideEndRow(ri) >= 0 ? noteVal(seq[slideEndRow(ri)].cell!) : -1;
+            const arpHeld = endNote >= 0 && endNote < 253;
             const vibOk = linear && (tonal || expWave) && !nonLinSlide && arpXY === 0
-              && !(delay > 0) && slideFrames(ri) !== Infinity && (!insArp?.vals.some((v) => v !== 0) || arpRest)
+              && !(delay > 0) && slideFrames(ri) !== Infinity && (!insArp?.vals.some((v) => v !== 0) || arpRest || arpHeld)
               && !curIns?.macros.some((mc) => mc.code === MACRO_PITCH && mc.length > 0);
             const vibIn = vibOk && vibOn !== -1 && (vibXY >> 4) > 0 && (vibXY & 15) > 0;
             // The engine keeps one pitch offset: a relative slide envelope sent over an absolute vibrato envelope without an
@@ -2286,13 +2291,14 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               const endRi = slideEndRow(ri), endTk = endRi < 0 || delay > 0 ? Infinity : seq[endRi].tk - seq[ri].tk;
               // Furnace's vibrato runs on after a no-note slide stop (01/02/03 with value 0): hold the slide from that row and
               // run the envelope on to the next note or slide (Bop pulse1 order 5 row 127: 0200 froze the vibrato 4 frames).
+              // A stop with no value byte is 00 (playback.cpp effectVal -1; Rise VRC6 pulse 2 order 12 row 20, 88 held for 87..90).
               if (vibIn) for (let j = ri + 1; j < lim(ri); j++) {
                 const c = seq[j].cell;
                 if (!c) continue;
                 const sl = c.effects.filter((e) => SLIDE_FX.has(e.type));
                 if (noteVal(c) >= 0) break;
                 if (!sl.length) continue;
-                if (sl.every((e) => e.type >= 0x01 && e.type <= 0x03 && e.value === 0) && slideFrames(j) !== Infinity) { stopAt = full; full += slideFrames(j); vibHold.add(j); }
+                if (sl.every((e) => e.type >= 0x01 && e.type <= 0x03 && Math.max(0, e.value) === 0) && slideFrames(j) !== Infinity) { stopAt = full; full += slideFrames(j); vibHold.add(j); }
                 break;
               }
               const open = full === Infinity;
