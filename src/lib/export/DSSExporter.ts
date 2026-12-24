@@ -104,6 +104,10 @@ function reverseEffect(effTyp: number, eff: number): { effect: number; effectArg
     case 0x0F: // Set speed/tempo
       if (eff >= 32) return { effect: 0x0B, effectArg: eff }; // BPM -> DSS 0x0B
       return { effect: 0x05, effectArg: eff }; // Speed -> DSS 0x05
+    case 0x0E: // E60 loop start -> DSS 0x14, E6x loop x times -> DSS 0x15
+      if (eff === 0x60) return { effect: 0x14, effectArg: 0 };
+      if (eff >> 4 === 6) return { effect: 0x15, effectArg: eff & 0x0F };
+      return { effect: 0, effectArg: 0 };
     default: return { effect: 0, effectArg: 0 };
   }
 }

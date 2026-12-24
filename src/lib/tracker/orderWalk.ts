@@ -191,8 +191,10 @@ export function timeOrderPositions(
             } else if (typ === EFF_EXTENDED && v >> 4 === EXT_PATTERN_LOOP) {
               const x = v & 0x0f;
               if (x === 0) { loopStart[c] = r; continue; }
+              if (rules.loopNeedsStart && loopStart[c] === undefined) continue;
               if (!loopCount[c]) { loopCount[c] = x; loopTo = loopStart[c] ?? 0; }
               else if (--loopCount[c] > 0) loopTo = loopStart[c] ?? 0;
+              else if (rules.loopNeedsStart) delete loopStart[c];
             }
           }
         }

@@ -392,11 +392,13 @@ export async function parseRJPFile(
     const gridRows = Math.min(MAX_GRID_ROWS, Math.ceil(total / gridTicks) + (voices.some((v) => v.end) ? 1 : 0));
     const numPatterns = Math.max(1, Math.ceil(gridRows / ROWS_PER_PATTERN));
     const emptyCell = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
-    const grid: TrackerCell[][][] = Array.from({ length: numPatterns }, () =>
-      Array.from({ length: NUM_CHANNELS }, () => Array.from({ length: ROWS_PER_PATTERN }, emptyCell)));
+    // The last pattern ends with the song: rows added to fill it to 64 would be shown as playing time.
+    const grid: TrackerCell[][][] = Array.from({ length: numPatterns }, (_, p) =>
+      Array.from({ length: NUM_CHANNELS }, () =>
+        Array.from({ length: Math.max(1, Math.min(ROWS_PER_PATTERN, gridRows - p * ROWS_PER_PATTERN)) }, emptyCell)));
     const slot = (tick: number): { p: number; row: number } | null => {
       const g = Math.floor(tick / gridTicks);
-      return g < numPatterns * ROWS_PER_PATTERN ? { p: Math.floor(g / ROWS_PER_PATTERN), row: g % ROWS_PER_PATTERN } : null;
+      return g < gridRows ? { p: Math.floor(g / ROWS_PER_PATTERN), row: g % ROWS_PER_PATTERN } : null;
     };
 
     voices.forEach((voice, ch) => {
@@ -424,7 +426,7 @@ export async function parseRJPFile(
       patterns.push({
         id: `pattern-${p}`,
         name: `Pattern ${p}`,
-        length: ROWS_PER_PATTERN,
+        length: cells[0].length,
         channels: cells.map((rows, ch) => ({
           id: `channel-${ch}`,
           name: `Channel ${ch + 1}`,

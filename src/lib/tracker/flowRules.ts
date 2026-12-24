@@ -17,6 +17,8 @@ export interface FlowRules {
   patternDelay: boolean;
   /** Bxx counts positions from 1, and B00 and BFF go to the next one. Absent: Bxx counts from 0. */
   jumpFrom1?: boolean;
+  /** An E6x loop with no E60 before it in its channel and position does nothing, and a finished loop clears its E60. Absent: it goes back to row 0, and the E60 stays. */
+  loopNeedsStart?: boolean;
   /** Cells that keep the format's own effect numbers: a cell effect as the flow command the walks know. Absent: cells hold those already. */
   native?: (typ: number, param: number) => FlowEffect;
 }
@@ -101,7 +103,7 @@ export function flowRules(song: FlowSong): FlowRules {
     f00Stops: pt41 || !F00_IGNORED.has(song.format),
     dxxBcd: (amiga && !native) || DXX_BCD_NOTE_FORMATS.has(song.format),
     patternDelay: amiga || PATTERN_DELAY_NOTE_FORMATS.has(song.format),
-    ...(song.format === 'DSS' ? { jumpFrom1: true } : {}), // dss.c dss_eff_position_jump; the importer keeps the argument as typed
+    ...(song.format === 'DSS' ? { jumpFrom1: true, loopNeedsStart: true } : {}), // dss.c dss_eff_position_jump, dss_eff_jump_to_loop; the importer keeps the argument as typed
     ...(native ? { native } : {}),
   };
 }

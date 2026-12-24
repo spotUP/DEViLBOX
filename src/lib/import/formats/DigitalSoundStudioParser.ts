@@ -479,6 +479,17 @@ export function parseDigitalSoundStudioFile(bytes: Uint8Array, filename: string)
               effTyp = 0x03; // XM tone portamento
               eff = cell.effectArg;
               break;
+            case 0x14: // Set loop start (dss.c ignores the argument)
+              effTyp = 0x0E;
+              eff = 0x60;
+              break;
+            case 0x15: // Jump to loop start, argument = number of jumps
+              // shortcut: E6x holds 1-15; 0 (clear the start) and 16+ stay unshown until the grid has the format's own effect numbers.
+              if (cell.effectArg >= 1 && cell.effectArg <= 15) {
+                effTyp = 0x0E;
+                eff = 0x60 | cell.effectArg;
+              }
+              break;
             default:
               effTyp = 0;
               eff = 0;

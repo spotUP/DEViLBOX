@@ -2093,7 +2093,7 @@ export class TrackerReplayer {
           // E6x Pattern loop (FT2-accurate, per-channel)
           if (subVal === 0) {
             this.e6xLoopStart[ch] = this.pattPos;
-          } else {
+          } else if (!this.flow.loopNeedsStart || this.e6xLoopStart[ch] !== undefined) {
             if (!this.e6xLoopCount[ch]) {
               this.e6xLoopCount[ch] = subVal;
               this.pBreakPos = this.e6xLoopStart[ch] ?? 0;
@@ -2105,6 +2105,7 @@ export class TrackerReplayer {
                 this.pBreakFlag = true;
               } else {
                 this.e6xLoopCount[ch] = 0; // Loop exhausted — don't jump
+                if (this.flow.loopNeedsStart) delete this.e6xLoopStart[ch];
               }
             }
           }
@@ -4812,6 +4813,7 @@ export class TrackerReplayer {
     if (this.pBreakFlag) {
       this.pBreakFlag = false;
       this.pattPos = this.pBreakPos;
+      if (this.flow.loopNeedsStart) this.pBreakPos = 0;
     }
 
     // Pattern end or position jump (Bxx / Dxx / natural end of pattern)

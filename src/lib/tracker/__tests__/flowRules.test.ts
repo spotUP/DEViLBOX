@@ -241,6 +241,21 @@ describe('flowRules', () => {
     expect(both(song('DSS', { 2: fx(0xF, 0), 4: fx(0xB, 0) }))).toEqual({ walkOrders: 2, firstRows: 5, seek: [1, 0] });
   });
 
+  it('Digital Sound Studio: a loop jumps back to its start, without a start it does nothing, in walk and seek', () => {
+    const rowsOf = (s: WalkedSong) => timeOrderPositions(s).positions.at(-1)!.end / 0.12;
+    const at = (s: WalkedSong, row: number) => { const p = songStateAtMs(s as unknown as TrackerSong, row * 120 + 60, flowRules(s)); return [p.songPos, p.pattPos]; };
+    const looped = song('DSS', { 2: fx(0xE, 0x60), 5: fx(0xE, 0x62) }); // rows 2-5 play three times
+    expect(rowsOf(looped)).toBeCloseTo(64 + 8, 6);
+    expect(at(looped, 40)).toEqual([1, 0]);
+    const second = song('DSS', { 2: fx(0xE, 0x60), 5: fx(0xE, 0x62), 8: fx(0xE, 0x61) }); // the finished loop cleared the start
+    expect(rowsOf(second)).toBeCloseTo(64 + 8, 6);
+    expect(at(second, 40)).toEqual([1, 0]);
+    const noStart = song('DSS', { 5: fx(0xE, 0x62) });
+    expect(rowsOf(noStart)).toBeCloseTo(64, 6);
+    expect(at(noStart, 32)).toEqual([1, 0]);
+    expect(rowsOf(song('MOD', { 5: fx(0xE, 0x62) }))).toBeCloseTo(64 + 12, 6); // ProTracker goes back to row 0
+  });
+
   it('EEx pattern delay is in the tempo seconds (the Song Metadata length), as in the header length', () => {
     const real = parseDigiBoosterFile(load('digibooster', 'the day after.digi'), 'the day after.digi');
     for (const s of [real, song('MOD', { 4: fx(0xE, 0xE3) })]) {

@@ -64,6 +64,12 @@ function readString(buf: Uint8Array, off: number, maxLen: number): string {
 
 const u16BE = (buf: Uint8Array, off: number): number => (buf[off]! << 8) | buf[off + 1]!;
 
+/**
+ * The tempo of the module's CIA timer (header word 0x2a): a tick lasts timer + 1 clocks (thomashermann.c), a BPM is 2.5 ticks a
+ * second. Not rounded: a whole BPM shows a wrong song length. The player refuses a timer below 1000 (thm_module.c MIN_TIMER).
+ */
+const timerBpm = (timer: number): number => (timer < 1000 ? 125 : (2.5 * 709379) / (timer + 1));
+
 // ── Constants ──────────────────────────────────────────────────────────────
 
 // Minimum file size: strictly > 6848 (i.e. >= 6849).
@@ -190,7 +196,7 @@ export async function parseThomasHermannFile(
     numChannels: THM_VOICES,
     // The counter runs from the speed down to 0, then one interrupt reads the row ahead and the next one plays it.
     initialSpeed: tune.speed + 2,
-    initialBPM: 125,
+    initialBPM: timerBpm(u16BE(buf, 0x2a)),
     linearPeriods: false,
     uadePlayerTickGrid: true,
     uadePlayerFirstTick: tune.speed + 1,

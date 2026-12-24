@@ -13,17 +13,18 @@ import { parseChunks } from '@lib/import/formats/RichardJosephParser';
 const NAME = 'cannon fodder (intro).sng';
 const raw = stopEveryVoice(new Uint8Array(readFileSync(join(process.cwd(), 'public/data/songs/richard-joseph', NAME))));
 
-/** The song with each voice's pattern list ending in a stop: the entry after its first 0 entry becomes 0. */
-function stopEveryVoice(file: Uint8Array): Uint8Array {
+/** The song with each voice's pattern list ending in a stop (the entry after its first 0 entry becomes 0), or only voice `only`, which stops after its first entry. */
+function stopEveryVoice(file: Uint8Array, only?: number): Uint8Array {
   const out = file.slice();
   const c = parseChunks(out)!;
   const be32 = (o: number) => ((out[o] << 24) | (out[o + 1] << 16) | (out[o + 2] << 8) | out[o + 3]) >>> 0;
   const subsong = Array.from({ length: c.subsongs.size >>> 2 }, (_, s) => c.subsongs.offset + s * 4).find((o) => be32(o) !== 0)!;
   for (let ch = 0; ch < 4; ch++) {
     const seq = out[subsong + ch];
-    if (seq === 0) continue;
+    if (seq === 0 || (only !== undefined && ch !== only)) continue;
     let list = c.stepData.offset + be32(c.stepPtrs.offset + seq * 4);
-    while (out[list] !== 0) list++;
+    if (only === undefined) while (out[list] !== 0) list++;
+    else out[++list] = 0;
     out[list + 1] = 0;
   }
   return out;
@@ -66,19 +67,23 @@ describe('Richard Joseph note on a blank row', () => {
   }, 120000);
 
   it('refuses a note two rows past the last event, writing nothing', async () => {
-    const base = await load(raw);
-    const layout = base.uadePatternLayout as unknown as { appendSlot: (p: number, r: number, c: number) => unknown };
-    let hit: { p: number; c: number; r: number } | null = null;
-    for (let p = 0; p < base.patterns.length && !hit; p++) for (let c = 0; c < 4 && !hit; c++) {
-      const rows = base.patterns[p].channels[c].rows;
-      for (let r = 0; r < rows.length - 1; r++) if (layout.appendSlot(p, r, c)) { hit = { p, c, r: r + 1 }; break; }
+    // One voice stops and the others play on: the grid ends with the song, so only then are there rows past the voice's append row.
+    let hit: { bytes: Uint8Array; p: number; c: number; r: number } | null = null;
+    for (let c = 0; c < 4 && !hit; c++) {
+      const bytes = stopEveryVoice(shipped, c);
+      const base = await load(bytes);
+      const layout = base.uadePatternLayout as unknown as { appendSlot: (p: number, r: number, c: number) => unknown };
+      for (let p = 0; p < base.patterns.length && !hit; p++) for (let r = 0; r < base.patterns[p].length - 1; r++) {
+        if (layout.appendSlot(p, r, c)) { hit = { bytes, p, c, r: r + 1 }; break; }
+      }
     }
     expect(hit).not.toBeNull();
-    const song = await load(raw);
-    song.patterns[hit!.p].channels[hit!.c].rows[hit!.r].note = 30;
+    const { bytes, p, c, r } = hit!;
+    const song = await load(bytes);
+    song.patterns[p].channels[c].rows[r].note = 30;
     const res = await exportOf(song);
     expect(res.warnings.join('\n')).toMatch(/not written/);
-    expect(Array.from(res.data)).toEqual(Array.from(raw));
+    expect(Array.from(res.data)).toEqual(Array.from(bytes));
   }, 120000);
 
   it('takes a note inside a held row of the song as it ships, and moves no other note', async () => {

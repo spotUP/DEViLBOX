@@ -97,6 +97,23 @@ function playTransposeOf(unpacked: Uint8Array, med: TrackerSong): (pattern: numb
   };
 }
 
+// ── Tempo ───────────────────────────────────────────────────────────────────
+
+/** The player's timer values of tempos 1 to 10 (mmdc.c k_tempo_timers). */
+const SLOW_TEMPO_TIMERS = [2417, 4833, 7250, 9666, 12083, 14500, 16916, 19332, 21436, 24163];
+
+/**
+ * The start tempo as the MMDC player times it (mmdc.c set_tempo: 470000 / tempo in whole clocks at 709379 Hz); OctaMED's own
+ * formula, which MEDParser reads, is 0.4 percent faster. Not rounded: a whole BPM shows a wrong song length.
+ * shortcut: tempo commands inside the song are whole-number Fxx cells, so they keep OctaMED's rounded BPM; upgrade when a cell can hold a fraction.
+ */
+function mmdcBpm(unpacked: Uint8Array): number {
+  const tempo = u16BE(unpacked, u16BE(unpacked, 8) * 0x10000 + u16BE(unpacked, 10) + 764); // song pointer at 0x08, deftempo at 764
+  const low = tempo & 0xff;
+  const timer = low <= SLOW_TEMPO_TIMERS.length ? SLOW_TEMPO_TIMERS[low - 1] : Math.floor(470000 / tempo);
+  return timer ? (2.5 * 709379) / timer : 125;
+}
+
 // ── Main parser ─────────────────────────────────────────────────────────────
 
 /**
@@ -122,6 +139,7 @@ export function parseMMDCFile(buffer: ArrayBuffer, filename: string): TrackerSon
     ...rest,
     name: `${moduleName} [MMDC]${nameSuffix}`,
     format: 'MOD' as TrackerFormat,
+    initialBPM: mmdcBpm(unpacked),
     uadeEditableFileData: buffer.slice(0),
     uadeEditableFileName: filename,
     uadePatternLayout: { ...med.uadePatternLayout!, formatId: 'mmdc', moduleSize: buffer.byteLength, playTranspose: playTransposeOf(unpacked, med) },

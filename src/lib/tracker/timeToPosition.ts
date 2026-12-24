@@ -78,6 +78,7 @@ export function songStateAtMs(song: TimedSong, ms: number, rules: FlowRules = MO
     if (row === 0 && !repeatingRow) {
       if (visited.has(songPos)) break;
       visited.add(songPos);
+      if (rules.loopNeedsStart) loopStart.length = 0; // dss.c clears the starts at a new position
     }
     if (row >= pattern.length) { songPos++; row = 0; continue; }
 
@@ -98,9 +99,10 @@ export function songStateAtMs(song: TimedSong, ms: number, rules: FlowRules = MO
             const val = param & 0xF;
             if (sub === 0x6) {
               if (val === 0) loopStart[chIdx] = row;
+              else if (rules.loopNeedsStart && loopStart[chIdx] === undefined) continue;
               else if (!loopCount[chIdx]) { loopCount[chIdx] = val; pBreakPos = loopStart[chIdx] ?? 0; pBreakFlag = true; }
               else if (--loopCount[chIdx] > 0) { pBreakPos = loopStart[chIdx] ?? 0; pBreakFlag = true; }
-              else loopCount[chIdx] = 0;
+              else { loopCount[chIdx] = 0; if (rules.loopNeedsStart) delete loopStart[chIdx]; }
             } else if (sub === 0xE && rules.patternDelay && val > 0) pattDelTime = val + 1; // FT2 / PT: x more rows
           }
         }
@@ -120,7 +122,7 @@ export function songStateAtMs(song: TimedSong, ms: number, rules: FlowRules = MO
       if (pattDelTime > 0) { pattDelTime2 = pattDelTime; pattDelTime = 0; }
       if (pattDelTime2 > 0 && --pattDelTime2 > 0) { row--; repeatingRow = true; }
     }
-    if (pBreakFlag) { pBreakFlag = false; row = pBreakPos; }
+    if (pBreakFlag) { pBreakFlag = false; row = pBreakPos; if (rules.loopNeedsStart) pBreakPos = 0; } // FT2 alone starts the next pattern on the loop row
     if (row >= pattern.length || posJumpFlag) {
       row = pBreakPos;
       pBreakPos = 0;
