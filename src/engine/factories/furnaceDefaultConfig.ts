@@ -58,6 +58,27 @@ export function getDefaultFurnaceConfig(synthType: string): import('@typedefs/in
     config.opMacros = [{}, {}];
   }
 
+  // ESFM has no algorithm and no feedback register: each operator sets its own output level and
+  // modulation input. Values of Furnace's own new ESFM instrument (nullInsESFM, engine/song.h).
+  if (chipType === 49) {
+    const base = { ...DEFAULT_FURNACE.operators[0], enabled: true, ar: 15, d2r: 0, dt: 0, am: false };
+    config.algorithm = 0;
+    config.feedback = 0;
+    config.operators = [
+      { ...base, mult: 5, tl: 42, dr: 3, sl: 15, rr: 3 },
+      { ...base, mult: 1, tl: 18, dr: 3, sl: 15, rr: 4 },
+      { ...base, mult: 1, tl: 48, dr: 2, sl: 11, rr: 1, sus: true },
+      { ...base, mult: 1, tl: 0, dr: 3, sl: 15, rr: 9 },
+    ];
+    config.esfm = {
+      noise: 0,
+      operators: config.operators.map((op, i) => ({
+        ...op, delay: 0, outLvl: i === 3 ? 7 : 0, modIn: i === 0 ? 4 : 7, left: true, right: true,
+        ct: 0, dt: i % 2 === 0 ? 2 : -3, fixed: false, fixedFreq: 0,
+      })),
+    };
+  }
+
   // Add chip-specific defaults
   if (synthType === 'FurnaceC64' || synthType === 'FurnaceSID6581' || synthType === 'FurnaceSID8580') {
     config.c64 = {

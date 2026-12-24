@@ -75,8 +75,12 @@ interface ChipParameterRanges {
   hasWS: boolean;
   hasDT2: boolean;
   isOPZ: boolean;
+  /** ESFM: no algorithm; every operator routes itself. Amplitude and vibrato depth are one bit per operator. */
+  isESFM?: boolean;
   opCount: number;
 }
+
+const CHIP_ESFM = 49;
 
 function getChipParameterRanges(chipType: number): ChipParameterRanges {
   // OPN/OPN2/OPNA/OPNB (YM2612, YM2608, YM2610)
@@ -122,8 +126,8 @@ function getChipParameterRanges(chipType: number): ChipParameterRanges {
     };
   }
 
-  // OPL/OPL2/OPL3 (YMF262, YM3812)
-  if ([2, 23, 26].includes(chipType)) {
+  // OPL/OPL2/OPL3 (YMF262, YM3812), ESFM (same operator registers)
+  if ([2, 23, 26, CHIP_ESFM].includes(chipType)) {
     return {
       tl: { min: 0, max: 63 },
       ar: { min: 0, max: 15 },
@@ -141,6 +145,7 @@ function getChipParameterRanges(chipType: number): ChipParameterRanges {
       hasWS: true,
       hasDT2: false,
       isOPZ: false,
+      isESFM: chipType === CHIP_ESFM,
       opCount: 4,
     };
   }
@@ -333,14 +338,18 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
     pushLiveUpdate({ operators: newOps });
   }, [pushLiveUpdate]);
 
-  const chipName = getChipName(config.chipType);
-  const category = getChipCategory(config.chipType);
-  const paramRanges = useMemo(() => getChipParameterRanges(config.chipType), [config.chipType]);
+  // ESFM is chip id 49 on a new instrument and instrument type 55 on an import (49 is another chip there).
+  const isEsfm = synthType === 'FurnaceESFM' || !!config.esfm;
+  const chipName = getChipName(isEsfm ? CHIP_ESFM : config.chipType);
+  const category = isEsfm ? 'FM' : getChipCategory(config.chipType);
+  const paramRanges = useMemo(() => getChipParameterRanges(isEsfm ? CHIP_ESFM : config.chipType), [isEsfm, config.chipType]);
   const hasOpMacros = config.opMacroArrays?.some(arr => arr && arr.length > 0) ?? false;
 
   // config.operators is in Furnace storage order; the editor shows operators 1-4 as on the chip.
   const operatorCount = paramRanges.opCount === 2 ? 2 : 4;
-  const displayOrder = fmOperatorDisplayOrder(operatorCount);
+  // ESFM operators are a chain in storage order.
+  const displayOrder = isEsfm ? [0, 1, 2, 3] : fmOperatorDisplayOrder(operatorCount);
+  const esfmOperators = isEsfm ? esfmOperatorsOf(config) : null;
   const algorithmCount = fmAlgorithmCount(operatorCount);
   // The two-operator diagram numbers its boxes 2 (modulator) and 1 (carrier).
   const diagramBox = (operatorNumber: number) => (operatorCount === 2 ? 3 - operatorNumber : operatorNumber);
@@ -514,8 +523,8 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
       {/* FM OPERATOR PANEL */}
       {showFmPanels && shownTab === 'fm' && (
         <div className="space-y-3">
-          {/* Algorithm: current routing, all routings to pick from, voice controls */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+          {/* Algorithm: current routing, all routings to pick from, voice controls. ESFM has none of them. */}
+          {!isEsfm && <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
             <div className="bg-dark-bgSecondary p-3 rounded-lg border border-dark-border flex flex-col gap-2">
               <PanelTitle>Algorithm {config.algorithm}</PanelTitle>
               <FMAlgorithmDiagram
@@ -619,7 +628,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
                 </div>
               </div>
             </div>
-          </div>
+          </div>}
 
           {/* Operators, numbered 1-4 as on the chip */}
           <div className={`grid grid-cols-1 md:grid-cols-2 gap-3 ${operatorCount >= 4 ? '2xl:grid-cols-4' : ''}`}>
@@ -634,8 +643,8 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
                   op={op}
                   onUpdate={(u) => updateOperator(storageIndex, u)}
                   ranges={paramRanges}
-                  isCarrier={isFmCarrier(config.algorithm, operatorNumber, operatorCount)}
-                  hasFeedback={operatorNumber === FM_FEEDBACK_OPERATOR && config.feedback > 0}
+                  isCarrier={esfmOperators ? esfmOperators[storageIndex].outLvl > 0 : isFmCarrier(config.algorithm, operatorNumber, operatorCount)}
+                  hasFeedback={operatorNumber === FM_FEEDBACK_OPERATOR && (esfmOperators ? esfmOperators[0].modIn : config.feedback) > 0}
                   isSelected={selectedOp === operatorNumber}
                   paramKeyPrefix={storageIndex === 0 ? 'furnace.op1' : undefined}
                 />
@@ -720,8 +729,8 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
         <FDSPanel config={config} onChange={pushLiveUpdate} />
       )}
 
-      {/* ESFM Panel (when esfm config present) */}
-      {config.esfm && (
+      {/* ESFM Panel */}
+      {isEsfm && (
         <ESFMPanel config={config} onChange={pushLiveUpdate} />
       )}
 
@@ -1019,13 +1028,16 @@ const OperatorCard: React.FC<OperatorCardProps> = ({
             <RoleBadge className="border-accent-secondary/50 text-accent-secondary">Feedback</RoleBadge>
           )}
         </div>
-        <Toggle
-          label="Enabled"
-          value={op.enabled}
-          onChange={(enabled) => onUpdate({ enabled })}
-          tone="success"
-          size="sm"
-        />
+        {/* The OPL family (the chips with key scale level) has no operator switch. */}
+        {!ranges.ksl && (
+          <Toggle
+            label="Enabled"
+            value={op.enabled}
+            onChange={(enabled) => onUpdate({ enabled })}
+            tone="success"
+            size="sm"
+          />
+        )}
       </div>
 
       {/* Envelope shape at full card width */}
@@ -1084,6 +1096,12 @@ const OperatorCard: React.FC<OperatorCardProps> = ({
             <OperatorSwitch parameter="ksr" value={op.ksr ?? false} onUpdate={onUpdate} />
           </>
         )}
+        {ranges.isESFM && (
+          <>
+            <OperatorKnob {...knob} parameter="dam" value={op.dam ?? 0} min={0} max={1} tone="neutral" />
+            <OperatorKnob {...knob} parameter="dvb" value={op.dvb ?? 0} min={0} max={1} tone="neutral" />
+          </>
+        )}
         {ranges.isOPZ && (
           <>
             <OperatorSwitch parameter="egt" value={op.egt ?? false} onUpdate={onUpdate} />
@@ -1108,27 +1126,6 @@ const OperatorCard: React.FC<OperatorCardProps> = ({
     </div>
   );
 };
-
-// ============================================================================
-// HELPER COMPONENTS
-// ============================================================================
-
-const ToggleButton: React.FC<{
-  label: string;
-  value: boolean;
-  onChange: (v: boolean) => void;
-}> = ({ label, value, onChange }) => (
-  <Button variant="default" size="sm" data-ui="button" aria-pressed={value}
-    onClick={() => onChange(!value)}
-    className={`text-[9px] font-mono px-1.5 py-0.5 rounded border transition-colors ${
-      value
-        ? 'bg-accent-primary border-accent-primary text-text-inverse'
-        : 'bg-dark-bg border-dark-border text-text-muted hover:text-text-primary'
-    }`}
-  >
-    {label}
-  </Button>
-);
 
 // ============================================================================
 // SUB-PANELS (PSG, Wavetable, PCM, GB, C64, SNES)
@@ -2595,76 +2592,75 @@ const FDSPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
 // ESFM PANEL (Enhanced FM)
 // ============================================================================
 
-const ESFM_OP_DEFAULTS = {
-  delay: 0, outLvl: 0, modIn: 0, left: true, right: true, ct: 0, fixed: false, fixedFreq: 0,
-};
+/** What the chip plays for a patch without an ESFM block (DivInstrumentESFM constructor, Furnace instrument.h). */
+function esfmOperatorsOf(config: FurnaceConfig): FurnaceESFMOperatorConfig[] {
+  return [0, 1, 2, 3].map((i) => ({
+    ...config.operators[i],
+    delay: 0, outLvl: i === 3 ? 7 : 0, modIn: i === 0 ? 4 : 7, left: true, right: true,
+    ct: 0, dt: 0, fixed: false, fixedFreq: 0,
+    ...config.esfm?.operators[i],
+  }));
+}
+
+const toSignedByte = (value: number): number => (value << 24) >> 24;
 
 const ESFMPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceConfig>) => void }> = ({ config, onChange }) => {
-  const esfm = useMemo(() => ({
-    operators: config.esfm?.operators ?? [],
-    noise: config.esfm?.noise ?? 0,
-  }), [config.esfm]);
+  const configRef = useRef(config);
+  useEffect(() => { configRef.current = config; }, [config]);
 
   const updateESFM = useCallback((updates: Partial<FurnaceESFMConfig>) => {
-    onChange({ esfm: { ...config.esfm, operators: config.esfm?.operators ?? [], noise: config.esfm?.noise ?? 0, ...updates } });
-  }, [config.esfm, onChange]);
+    const current = configRef.current;
+    onChange({ esfm: { noise: current.esfm?.noise ?? 0, operators: esfmOperatorsOf(current), ...updates } });
+  }, [onChange]);
 
   const updateESFMOp = useCallback((idx: number, updates: Partial<FurnaceESFMOperatorConfig>) => {
-    const ops = [...(config.esfm?.operators ?? [])];
-    ops[idx] = { ...ESFM_OP_DEFAULTS, ...ops[idx], ...updates } as FurnaceESFMOperatorConfig;
-    updateESFM({ operators: ops });
-  }, [config.esfm, updateESFM]);
+    updateESFM({ operators: esfmOperatorsOf(configRef.current).map((op, i) => (i === idx ? { ...op, ...updates } : op)) });
+  }, [updateESFM]);
 
   return (
-    <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
-      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-accent-warning/30">
-        <div className="flex items-center gap-2 mb-4">
-          <Zap size={16} className="text-accent-warning" />
-          <h3 className="font-mono text-xs font-bold text-text-primary uppercase">ESFM Extensions</h3>
-        </div>
+    <div className="bg-dark-bgSecondary p-3 rounded-lg border border-dark-border flex flex-col gap-3">
+      <PanelTitle>Operator Routing</PanelTitle>
+      <Knob label="Operator 4 Noise" value={config.esfm?.noise ?? 0} min={0} max={3}
+        onChange={(v) => updateESFM({ noise: Math.round(v) })}
+        size="sm" tone="highlight" formatValue={formatInteger} />
 
-        <div className="space-y-4">
-          <Knob label="NOISE" value={esfm.noise} min={0} max={7}
-            onChange={(v) => updateESFM({ noise: Math.round(v) })}
-            size="sm" color="#f97316"
-            formatValue={(v) => String(Math.round(v))} />
-
-          {esfm.operators.map((op, idx) => {
-            const opData = { ...ESFM_OP_DEFAULTS, ...op };
-            return (
-              <div key={idx} className="p-3 rounded border border-accent-warning/20 bg-dark-bg/50">
-                <div className="font-mono text-[10px] font-bold text-accent-warning mb-2">OP{idx + 1} ESFM</div>
-                <div className="flex flex-wrap gap-3 mb-2">
-                  <Knob label="DELAY" value={opData.delay} min={0} max={7}
-                    onChange={(v) => updateESFMOp(idx, { delay: Math.round(v) })}
-                    size="sm" color="#fb923c" formatValue={(v) => String(Math.round(v))} />
-                  <Knob label="OUT" value={opData.outLvl} min={0} max={7}
-                    onChange={(v) => updateESFMOp(idx, { outLvl: Math.round(v) })}
-                    size="sm" color="#f97316" formatValue={(v) => String(Math.round(v))} />
-                  <Knob label="MOD IN" value={opData.modIn} min={0} max={7}
-                    onChange={(v) => updateESFMOp(idx, { modIn: Math.round(v) })}
-                    size="sm" color="#ea580c" formatValue={(v) => String(Math.round(v))} />
-                  <Knob label="CT" value={opData.ct} min={-128} max={127}
-                    onChange={(v) => updateESFMOp(idx, { ct: Math.round(v) })}
-                    size="sm" color="#c2410c" formatValue={(v) => String(Math.round(v))} />
-                  <Knob label="DT" value={opData.dt} min={-128} max={127}
-                    onChange={(v) => updateESFMOp(idx, { dt: Math.round(v) })}
-                    size="sm" color="#9a3412" formatValue={(v) => String(Math.round(v))} />
-                </div>
-                {opData.fixed && (
-                  <Knob label="FREQ" value={opData.fixedFreq} min={0} max={1023}
-                    onChange={(v) => updateESFMOp(idx, { fixedFreq: Math.round(v) })}
-                    size="sm" color="#fdba74" formatValue={(v) => String(Math.round(v))} />
-                )}
-                <div className="flex flex-wrap gap-2 mt-2">
-                  <ToggleButton label="LEFT" value={opData.left} onChange={(v) => updateESFMOp(idx, { left: v })} />
-                  <ToggleButton label="RIGHT" value={opData.right} onChange={(v) => updateESFMOp(idx, { right: v })} />
-                  <ToggleButton label="FIXED" value={opData.fixed} onChange={(v) => updateESFMOp(idx, { fixed: v })} />
-                </div>
-              </div>
-            );
-          })}
-        </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {esfmOperatorsOf(config).map((op, idx) => (
+          <OperatorGroup key={idx} title={`Operator ${idx + 1}`}>
+            <Knob label="Output Level" value={op.outLvl} min={0} max={7}
+              onChange={(v) => updateESFMOp(idx, { outLvl: Math.round(v) })}
+              size="sm" tone="primary" formatValue={formatInteger} />
+            <Knob label={idx === 0 ? 'Feedback' : 'Modulation Input'} value={op.modIn} min={0} max={7}
+              onChange={(v) => updateESFMOp(idx, { modIn: Math.round(v) })}
+              size="sm" tone="secondary" formatValue={formatInteger} />
+            <Knob label="Envelope Delay" value={op.delay} min={0} max={7}
+              onChange={(v) => updateESFMOp(idx, { delay: Math.round(v) })}
+              size="sm" tone="neutral" formatValue={formatInteger} />
+            {op.fixed ? (
+              // A fixed operator keeps its block and frequency number in the two tune bytes (Furnace esfm.cpp).
+              <>
+                <Knob label="Block" value={(op.ct >> 2) & 7} min={0} max={7}
+                  onChange={(v) => updateESFMOp(idx, { ct: (op.ct & 3) | (Math.round(v) << 2) })}
+                  size="sm" tone="highlight" formatValue={formatInteger} />
+                <Knob label="Frequency Number" value={((op.ct & 3) << 8) | (op.dt & 0xff)} min={0} max={1023}
+                  onChange={(v) => updateESFMOp(idx, { ct: (op.ct & 0x1c) | (Math.round(v) >> 8), dt: toSignedByte(Math.round(v)) })}
+                  size="sm" tone="highlight" formatValue={formatInteger} />
+              </>
+            ) : (
+              <>
+                <Knob label="Semitones" value={op.ct} min={-24} max={24}
+                  onChange={(v) => updateESFMOp(idx, { ct: Math.round(v) })}
+                  size="sm" tone="highlight" formatValue={formatSignedValue} />
+                <Knob label="Detune" value={op.dt} min={-128} max={127}
+                  onChange={(v) => updateESFMOp(idx, { dt: Math.round(v) })}
+                  size="sm" tone="highlight" formatValue={formatSignedValue} />
+              </>
+            )}
+            <Toggle label="Left" value={op.left} onChange={(left) => updateESFMOp(idx, { left })} size="sm" />
+            <Toggle label="Right" value={op.right} onChange={(right) => updateESFMOp(idx, { right })} size="sm" />
+            <Toggle label="Fixed Frequency" value={op.fixed} onChange={(fixed) => updateESFMOp(idx, { fixed })} size="sm" />
+          </OperatorGroup>
+        ))}
       </div>
     </div>
   );
@@ -3063,6 +3059,7 @@ function getChipName(id: number): string {
     44: "Nintendo Virtual Boy",
     47: "NEC PC-88 (YM2203)",
     48: "Neo Geo (YM2610B)",
+    49: "Sound Blaster compatible (ESFM)",
   };
   return names[id] || `Unknown Chip (${id})`;
 }

@@ -482,6 +482,8 @@ export function buildInstrumentConfig(id: number, config?: DeepPartial<Instrumen
         ? given.operators.map((op, i) => ({ ...(chipDefault.operators[i] ?? chipDefault.operators[0]), ...op }))
         : chipDefault.operators;
       newInstrument.furnace = { ...chipDefault, ...given, operators };
+      // A saved ESFM patch without the block plays on the chip's own routing: the default's must not retune it.
+      if (given?.operators && !given.esfm) delete newInstrument.furnace.esfm;
     }
   }
 

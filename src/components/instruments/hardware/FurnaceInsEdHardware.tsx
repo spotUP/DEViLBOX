@@ -406,8 +406,8 @@ function bufferToConfig(data: Uint8Array, existingConfig: FurnaceConfig): Furnac
           modIn: data[off+2],
           left: data[off+3] !== 0,
           right: data[off+4] !== 0,
-          ct: data[off+5],
-          dt: data[off+6],
+          ct: (data[off+5] << 24) >> 24,
+          dt: (data[off+6] << 24) >> 24,
           fixed: data[off+7] !== 0,
         };
       }),

@@ -1261,7 +1261,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 48,
+      chipType: 49,
       algorithm: 5,
       feedback: 5,
       operators: [
@@ -1285,7 +1285,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 40,
+      chipType: 22,
       algorithm: 4,
       feedback: 3,
       operators: [

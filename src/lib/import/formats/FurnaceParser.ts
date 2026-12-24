@@ -648,13 +648,14 @@ export class FurnaceParser {
     for (let i = 0; i < 4; i++) {
       const b1 = reader.readUint8();
       const b2 = reader.readUint8();
-      const ct = reader.readUint8();
-      const dtVal = reader.readUint8();
+      const ct = reader.readInt8();
+      const dtVal = reader.readInt8();
 
-      const delay = b1 & 7;
-      const outLvl = (b1 >> 3) & 7;
-      const right = (b1 & 0x40) !== 0;
-      const left = (b1 & 0x80) !== 0;
+      // DivInstrument::readFeatureEF (Furnace instrument.cpp)
+      const delay = (b1 >> 5) & 7;
+      const outLvl = (b1 >> 2) & 7;
+      const right = (b1 & 2) !== 0;
+      const left = (b1 & 1) !== 0;
       const modIn = b2 & 7;
       const fixed = (b2 & 0x08) !== 0;
 
