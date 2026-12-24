@@ -6,6 +6,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('@engine/ToneEngine', () => import('@/test/mocks/silentToneEngine'));
 import * as factory from '@/constants/factoryPresets';
+import { MASTER_PRESETS } from '@/constants/masterPresets';
 import { POLYSYNTH_PRESETS } from '@/constants/synthPresets/polySynth';
 import { synthPresetToInstrumentFields } from '@/components/drumpad/utils/presetLoader';
 import { toneVoiceOptions, toneVoiceTypeOf } from '@engine/tone/toneSynthKnobs';
@@ -31,6 +32,12 @@ describe('PolySynth presets', () => {
       expect(voiceOf(preset).envelope, preset.name).toMatchObject(seconds({ envelope }));
       expect(preset, preset.name).toMatchObject({ oscillator, filter });
     }
+  });
+
+  it('the master presets play their own envelope', () => {
+    const polys = MASTER_PRESETS.flatMap((p) => p.instruments ?? []).filter((i) => i.synthType === 'PolySynth');
+    expect(polys.map((i) => i.name)).toContain('Chord Stab');
+    for (const i of polys) expect(voiceOf(i).envelope, i.name).toMatchObject(seconds({ envelope: i.polySynth!.envelope }));
   });
 
   it.each(POLYSYNTH_PRESETS.map((p) => [p.name, p] as const))('%s plays its own envelope and oscillator', (_name, preset) => {

@@ -1,3 +1,4 @@
+import { polySynthPatch } from './polySynthPatch';
 import type { InstrumentConfig } from '../types/instrument';
 import type { Pattern } from '../types/tracker';
 import { TB303_PRESETS } from './tb303Presets';
@@ -82,7 +83,7 @@ export const MASTER_PRESETS: MasterPreset[] = [
         name: 'Chord Stab',
         type: 'synth',
         synthType: 'PolySynth',
-        polySynth: { voiceCount: 4, voiceType: 'Synth', oscillator: { type: 'square' }, envelope: { attack: 10, decay: 300, sustain: 0, release: 100 } },
+        ...polySynthPatch({ voiceCount: 4, voiceType: 'Synth', oscillator: { type: 'square', detune: 0, octave: 0 }, envelope: { attack: 10, decay: 300, sustain: 0, release: 100 } }),
         volume: -12
       } as InstrumentConfig
     ]
