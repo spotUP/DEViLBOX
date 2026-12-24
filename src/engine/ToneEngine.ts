@@ -1414,7 +1414,7 @@ export class ToneEngine {
         // MAME chips are shared, so there is one instance; read whichever exists.
         const synth = this.instancesOf(config.id)[0] as any;
         const chipDef = CHIP_SYNTH_DEFS[config.synthType || ''];
-        if (!synth || !chipDef?.romConfig) continue;
+        if (!synth || !chipDef?.romConfig || synth.engineFailed) continue;
 
         const loaded = synth.romLoaded === true;
         const inst = instStore.instruments.find((i: any) => i.id === config.id);

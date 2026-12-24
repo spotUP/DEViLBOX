@@ -323,7 +323,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEPS1SPU: {
     type: 'MAMEPS1SPU',
-    categories: ['mame-synths'],
+    categories: [],
     name: 'PlayStation SPU',
     shortName: 'PS1-SPU',
     description: 'PlayStation 1 CXD2922BQ SPU (1994) 24-voice ADPCM sampler with ADSR envelopes',
@@ -363,7 +363,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMESWP20: {
     type: 'MAMESWP20',
-    categories: ['mame-synths'],
+    categories: [],
     name: 'Yamaha SWP20',
     shortName: 'SWP20',
     description: 'Yamaha SWP20 AWM2 32-voice ROMpler (MU50/MU80) - approximated from SWP00/SWP30 family',
@@ -373,7 +373,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMERolandGP: {
     type: 'MAMERolandGP',
-    categories: ['mame-synths'],
+    categories: [],
     name: 'Roland GP',
     shortName: 'GP-TC6116',
     description: 'Roland TC6116 PCM 28-channel chip (SC-88/JV-series) with dual volume envelopes and filter',

@@ -15,8 +15,12 @@ export const SONG_ONLY_SYNTH_TYPES: ReadonlySet<SynthType> = new Set<SynthType>(
  *  an NKS preset load still creates one. */
 const BRIDGE_ONLY_SYNTH_TYPES: ReadonlySet<SynthType> = new Set<SynthType>(['Kontakt']);
 
+/** MAME chips whose emulator was never built: no source in the project, no file in public/mame, so a key is silent.
+ *  The picker and the preset lists leave them out; a saved song still opens with them. */
+export const NO_ENGINE_SYNTH_TYPES: ReadonlySet<SynthType> = new Set<SynthType>(['MAMEPS1SPU', 'MAMESWP20', 'MAMERolandGP']);
+
 // Get all pickable synth types as a flat list (sorted A-Z by short name)
-export const ALL_SYNTH_TYPES: SynthType[] = (Object.keys(SYNTH_INFO) as SynthType[]).filter((t) => !SONG_ONLY_SYNTH_TYPES.has(t) && !BRIDGE_ONLY_SYNTH_TYPES.has(t)).sort((a, b) =>
+export const ALL_SYNTH_TYPES: SynthType[] = (Object.keys(SYNTH_INFO) as SynthType[]).filter((t) => !SONG_ONLY_SYNTH_TYPES.has(t) && !BRIDGE_ONLY_SYNTH_TYPES.has(t) && !NO_ENGINE_SYNTH_TYPES.has(t)).sort((a, b) =>
   SYNTH_INFO[a].shortName.localeCompare(SYNTH_INFO[b].shortName)
 );
 

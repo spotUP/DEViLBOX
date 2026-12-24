@@ -23,6 +23,7 @@ import { SAM_PRESETS } from '../samPresets';
 import { PINK_TROMBONE_FACTORY_PRESETS } from '../pinkTrombonePresets';
 import { DECTALK_PRESETS } from '../dectalkPresets';
 import { MAME_CHIP_PRESETS } from '../mameChipPresets';
+import { NO_ENGINE_SYNTH_TYPES } from '../synthCategories';
 import { DX7_FACTORY_PRESETS, OBXD_FACTORY_PRESETS } from '../jucePresets';
 import { FURNACE_CHIP_PRESETS } from '../furnaceChipPresets';
 import { SAMPLE_PACK_PRESETS, WAVETABLE_PACK_PRESETS } from '../samplePresets';
@@ -170,13 +171,16 @@ for (const p of BASS_PRESETS) {
   if (p.synthType === 'WobbleBass') tagPresetGroup([p], { category: p.wobbleBass?.mode === 'reese' ? 'Drum and Bass' : 'Dubstep' });
 }
 
+/** The MAME chip presets whose chip has an engine. */
+export const PLAYABLE_MAME_CHIP_PRESETS = MAME_CHIP_PRESETS.filter((p) => !p.synthType || !NO_ENGINE_SYNTH_TYPES.has(p.synthType));
+
 export const FACTORY_PRESETS: InstrumentPreset['config'][] = [
   ...BASS_PRESETS,
   ...LEAD_PRESETS,
   ...PAD_PRESETS,
   ...DRUM_PRESETS,
   ...MAME_PRESETS,
-  ...MAME_CHIP_PRESETS,
+  ...PLAYABLE_MAME_CHIP_PRESETS,
   ...ORGAN_PRESETS,
   ...MODULE_PRESETS,
   ...TR808_PRESETS,
@@ -264,7 +268,7 @@ export const PRESET_CATEGORIES = {
   Leads: LEAD_PRESETS,
   Pads: PAD_PRESETS,
   Drums: DRUM_PRESETS,
-  MAME: [...MAME_PRESETS, ...MAME_CHIP_PRESETS],
+  MAME: [...MAME_PRESETS, ...PLAYABLE_MAME_CHIP_PRESETS],
   Keys: ORGAN_PRESETS,
   Module: MODULE_PRESETS,
   'TR-808': TR808_PRESETS,

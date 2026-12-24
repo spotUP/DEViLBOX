@@ -33,7 +33,7 @@ import { SPACE_LASER_PRESETS } from '@constants/spaceLaserPresets';
 import { AMI_PRESETS } from '@constants/amiPresets';
 import { CMI_PRESETS } from '@constants/cmiPresets';
 import { UADE_INSTRUMENT_PRESETS } from '@constants/uadeInstrumentPresets';
-import { MAME_CHIP_PRESETS } from '@constants/mameChipPresets';
+import { PLAYABLE_MAME_CHIP_PRESETS } from '@constants/factoryPresets';
 import { DRUMNIBUS_PRESETS } from '@constants/drumnibusPresets';
 import { V2_SPEECH_PRESETS } from '@constants/v2FactoryPresets/speech';
 
@@ -226,7 +226,7 @@ export function buildPresetIndex(): PresetIndex {
     ...Object.entries(UADE_INSTRUMENT_PRESETS).map(([key, presets]) =>
       createCollectionFromInstrumentPresets(`UADE ${key}`, presets as any[], 'chip')
     ),
-    createCollectionFromInstrumentPresets('MAME', MAME_CHIP_PRESETS, 'chip'),
+    createCollectionFromInstrumentPresets('MAME', PLAYABLE_MAME_CHIP_PRESETS, 'chip'),
     createCollectionFromSynthPresets('GTUltraSynth', 'SID Chips', 'chip'),
     createCollectionFromSynthPresets('ChipSynth', 'ChipSynth', 'chip'),
   ];
