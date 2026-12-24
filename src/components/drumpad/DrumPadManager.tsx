@@ -214,7 +214,7 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
     <div className={outerClass}>
       <div className={innerClass}>
         {/* Header / Top Bar */}
-        <div className={`flex items-center justify-between px-4 py-2 shrink-0 border-b border-dark-border ${
+        <div className={`flex flex-wrap items-center justify-between gap-y-2 px-4 py-2 shrink-0 border-b border-dark-border ${
           performanceMode ? 'bg-dark-bg' : 'bg-dark-bgSecondary'
         }`}>
           <div className="flex items-center gap-3">
@@ -228,7 +228,7 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
             )}
             {performanceMode && <PerformanceStatus />}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1 px-2 py-1 rounded border border-dark-borderLight bg-dark-bgTertiary" title="Drumpad master volume (last-resort balance vs DJ output)">
               <span className="text-[9px] font-mono text-text-muted uppercase tracking-wider">PAD</span>
               <Knob

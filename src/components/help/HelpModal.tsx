@@ -152,7 +152,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
         </div>
 
         {/* Tab Navigation */}
-        <div className="bg-ft2-panel border-b border-ft2-border flex">
+        <div className="bg-ft2-panel border-b border-ft2-border flex flex-wrap">
           <button
             onClick={() => h.setActiveTab('manual')}
             className={`
@@ -164,7 +164,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
             `}
           >
             <Book size={16} className="inline mr-2" />
-            MANUAL
+            Manual
           </button>
           <button
             onClick={() => h.setActiveTab('shortcuts')}
@@ -177,7 +177,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
             `}
           >
             <Keyboard size={16} className="inline mr-2" />
-            KEYBOARD SHORTCUTS
+            Keyboard shortcuts
           </button>
           <button
             onClick={() => h.setActiveTab('effects')}
@@ -190,7 +190,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
             `}
           >
             <Zap size={16} className="inline mr-2" />
-            STANDARD EFFECTS
+            Standard effects
           </button>
           <button
             onClick={() => h.setActiveTab('chip-effects')}
@@ -203,7 +203,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
             `}
           >
             <Cpu size={16} className="inline mr-2" />
-            CHIP EFFECTS
+            Chip effects
           </button>
           <button
             onClick={() => h.setActiveTab('tutorial')}
@@ -216,7 +216,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
             `}
           >
             <BookOpen size={16} className="inline mr-2" />
-            TUTORIAL
+            Tutorial
           </button>
         </div>
 

@@ -73,8 +73,8 @@ export const SongMetadataModal: React.FC<SongMetadataModalProps> = ({ isOpen, on
         icon={<Tags size={18} />}
         onClose={onClose}
       />
-      <div className="flex gap-4 p-4 overflow-y-auto max-h-[70vh]">
-        <div className="flex flex-col items-center gap-2 w-40 shrink-0">
+      <div className="flex flex-col sm:flex-row gap-4 p-4 overflow-y-auto max-h-[70vh]">
+        <div className="flex flex-col items-center gap-2 w-full sm:w-40 shrink-0">
           <div className="w-40 h-40 border border-dark-borderLight rounded bg-dark-bgTertiary flex items-center justify-center overflow-hidden">
             {coverSrc
               ? <img src={coverSrc} alt="Cover" className="w-full h-full object-cover" />
@@ -99,7 +99,7 @@ export const SongMetadataModal: React.FC<SongMetadataModalProps> = ({ isOpen, on
           <span className="text-[9px] font-mono text-text-muted text-center">Scaled to 600 pixels at most</span>
         </div>
 
-        <div className="flex-1 grid grid-cols-2 gap-x-3 gap-y-2 content-start">
+        <div className="sm:flex-1 grid grid-cols-2 gap-x-3 gap-y-2 content-start">
           <label className="col-span-2">
             <span className={LABEL}>Title</span>
             <input className={INPUT} value={name} onChange={(e) => setName(e.target.value)} />

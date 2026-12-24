@@ -357,7 +357,7 @@ export const TestKeyboard: React.FC<TestKeyboardProps> = ({ instrument }) => {
                     onTouchEnd={() => {
                       releaseNote(key.note);
                     }}
-                    className={`relative border border-ft2-border rounded-b flex-1 transition-colors duration-75 cursor-pointer select-none touch-none ${isOctaveStart && index > 0 ? 'border-l-2 border-l-gray-300' : ''} ${isActive ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`} style={{ height: keyHeight, backgroundColor: isActive ? undefined : colors.base, boxShadow: isActive ? `0 4px 12px ${colors.shadow}` : undefined }}
+                    className={`relative min-w-0 px-0 border border-ft2-border rounded-b flex-1 transition-colors duration-75 cursor-pointer select-none touch-none ${isOctaveStart && index > 0 ? 'border-l-2 border-l-gray-300' : ''} ${isActive ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`} style={{ height: keyHeight, backgroundColor: isActive ? undefined : colors.base, boxShadow: isActive ? `0 4px 12px ${colors.shadow}` : undefined }}
                     onMouseEnter={(e) => {
                       if (!activeNotes.has(key.note)) {
                         (e.currentTarget as HTMLButtonElement).style.backgroundColor = colors.hover;

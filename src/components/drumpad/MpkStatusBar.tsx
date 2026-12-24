@@ -101,7 +101,7 @@ export const MpkStatusBar: React.FC = () => {
   }, [knobBank]);
 
   return (
-    <div className="flex items-stretch gap-2 px-3 py-2 border-b border-dark-border bg-dark-bgSecondary shrink-0">
+    <div className="flex flex-wrap items-stretch gap-2 px-3 py-2 border-b border-dark-border bg-dark-bgSecondary shrink-0">
       {/* Slots 1-8: program switcher that mirrors the MPK PROG button. */}
       <div className="flex items-center gap-1">
         {Array.from({ length: MPK_SLOT_COUNT }, (_, i) => {
@@ -174,7 +174,7 @@ export const MpkStatusBar: React.FC = () => {
       <LearnPadsControl />
 
       {/* 8 knob labels — what each MPK knob does right now. */}
-      <div className="flex items-center gap-1 px-3 border-l border-dark-border flex-1 min-w-0">
+      <div className="flex items-center gap-1 px-3 border-l border-dark-border flex-1 min-w-[240px]">
         <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted shrink-0">
           Knobs · {knobBank}
         </span>

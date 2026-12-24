@@ -12,7 +12,9 @@ let gateReady: Promise<void> | null = null;
 
 export function installIdleGate(ctx: AudioContext): Promise<void> {
   if (gateReady) return gateReady;
-  const worklet = ctx.audioWorklet;
+  const worklet = ctx.audioWorklet as AudioWorklet | undefined;
+  // A page without https (and not localhost) has no worklets: nothing to gate. App tells the user.
+  if (!worklet) return Promise.resolve();
   const addModule = worklet.addModule.bind(worklet);
   const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
   gateReady = addModule(`${base}worklets/idle-gate.js`).catch(() => { /* ungated audio still plays */ });

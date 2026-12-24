@@ -40,7 +40,7 @@ export const ModalHeader: React.FC<ModalHeaderProps> = ({
 
   return (
     <div data-ui="modal-header" className={`flex items-center justify-between ${theme === 'retro' ? 'px-4 py-3' : 'min-h-9 pl-3 pr-1.5 py-1'} ${borderClasses} ${themeClasses} ${className}`}>
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-2 min-w-0 sm:shrink-0">
         {icon && (
           <div className={theme === 'retro' ? 'text-accent-primary' : 'text-text-secondary'}>
             {icon}

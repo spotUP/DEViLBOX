@@ -71,6 +71,7 @@ import { GlobalDragDropHandler } from '@components/ui/GlobalDragDropHandler';
 import { addSonixInstruments } from '@/lib/song/addSonixInstruments';
 import { PendingAudioImportHost } from '@components/dialogs/ImportAudioDialog';
 import { notify } from '@stores/useNotificationStore';
+import { tellSoundNeedsHttps } from '@/lib/soundNeedsHttps';
 import { loadFile } from '@lib/file/UnifiedFileLoader';
 import { isPresetFile } from '@/lib/presetImport';
 import { openSong, classifySong } from '@lib/song/openSong';
@@ -474,6 +475,7 @@ function App() {
         // Set initial context state
         setContextState(engine.getContextState() as 'suspended' | 'running' | 'closed');
         setInitialized(true);
+        tellSoundNeedsHttps();
 
         
         // Show hardware preset notification

@@ -275,11 +275,11 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
     <>
       {/* Synth Info Header */}
       <div className="synth-editor-header px-4 py-3 bg-dark-bgSecondary">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <SynthTypeTile synthType={instrument.synthType}>
             <SynthIconDisplay iconName={synthInfo.icon} size={20} />
           </SynthTypeTile>
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-[180px]">
             <div className="flex items-center gap-2">
               {/* Synth Type Selector with Categories */}
               <CustomSelect
@@ -304,7 +304,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
             </div>
             <p className="text-xs text-text-secondary truncate">{synthInfo.description}</p>
           </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
+          <div className="flex flex-wrap items-center gap-2 flex-shrink-0 max-w-full">
             {/* Custom Header Controls (injected from parent) */}
             {customHeaderControls}
             <FormatDocsHelp />
