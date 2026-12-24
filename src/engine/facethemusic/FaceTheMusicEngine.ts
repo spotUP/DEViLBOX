@@ -167,6 +167,11 @@ export class FaceTheMusicEngine extends WASMChannelOutputsEngine {
     this.workletNode?.port.postMessage({ type: 'setCell', pattern, row, channel, ...fields });
   }
 
+  /** Play the edited module on from the position the song is at (public/shared/songSwap.js). */
+  swapModule(buffer: ArrayBuffer): void {
+    this.workletNode?.port.postMessage({ type: 'swapModule', moduleData: buffer });
+  }
+
   /** Set an instrument parameter by name */
   setInstrumentParam(instrument: number, param: string, value: number): void {
     this.workletNode?.port.postMessage({ type: 'setInstrumentParam', instrument, param, value });

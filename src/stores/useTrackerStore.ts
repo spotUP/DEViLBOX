@@ -52,6 +52,7 @@ import { sharedCellEdits } from '@/lib/song/sharedCellEdits';
 import { sunVoxEventWrites, sunVoxLinkedEdits, sunVoxPatternEvent, type SunVoxEventWrite } from '@/lib/song/sunvoxTimeline';
 import { isCoSo } from '@/engine/hippel/rebuildHippelModule';
 import { moduleHeldIn, heldModuleBytes } from '@/engine/formatFileDataFields';
+import { ftmMaxMeasures } from '@/engine/uade/encoders/FaceTheMusicEncoder';
 import { cosoIndexForXM } from '@lib/import/formats/HippelCoSoParser';
 import { exportedEditRefusal } from '@lib/import/formats/exportedEditRefusal';
 import { cellStoreRefusal, emptyRowRefusal, fieldStoreRefusal, formatOfHeldModule } from '@/lib/import/emptyRowRefusal';
@@ -3144,6 +3145,45 @@ useTrackerStore.subscribe((state, prev) => {
   if (isFormatChecksSuppressed() || !useFormatStore.getState().amigaHybridFileData || songStructureKey(state) === songStructureKey(prev)) return;
   markInstrumentEdited();
   debouncedWasmEngineReexport(true);
+});
+
+/** Hand the playing whole-song engine the module the export writes, which it plays on from the same position. */
+async function sendOrderToEngine(): Promise<void> {
+  try {
+    const [{ playingDescriptor }, { applyEditedModuleToEngine }, { liveTrackerSong }] = await Promise.all([
+      import('@/engine/replayer/liveCellEdits'),
+      import('@/engine/replayer/engineModuleSwap'),
+      import('@/lib/song/liveSong'),
+    ]);
+    const live = liveTrackerSong();
+    const desc = playingDescriptor(live);
+    // An order set back to the file's own leaves no edited module: the loaded bytes are sent then.
+    if (desc) await applyEditedModuleToEngine(live, desc, live[desc.fileDataKey] as ArrayBuffer | undefined);
+  } catch (err) {
+    console.warn('[TrackerStore] Order edit live swap failed:', err);
+  }
+}
+
+// Layouts of the whole-song formats whose export writes the edited order list; the others write the loaded one
+// (measured per format: thoughts/shared/research/order-edits-whole-song-2026-12-24.md).
+const ORDER_EXPORTING_LAYOUTS = new Set(['faceTheMusic', 'gameMusicCreator', 'soundfx', 'quadraComposer', 'jamCracker', 'tcbTracker', 'ims', 'amosMusicBank']);
+
+// The mark makes the next Play build the module with the edited order, which an order edit alone would not; a load clears
+// it with the grid's baseline. An engine without swapModule plays the edited order from the next Play.
+useTrackerStore.subscribe((state, prev) => {
+  if (state.patterns === prev.patterns && state.patternOrder === prev.patternOrder) return;
+  const fmt = useFormatStore.getState();
+  if (isFormatChecksSuppressed() || !(fmt.sawteethFileData || ORDER_EXPORTING_LAYOUTS.has(fmt.uadePatternLayout?.formatId ?? fmt.uadeVariableLayout?.formatId ?? ''))) return;
+  if (songStructureKey(state) === songStructureKey(prev)) return;
+  const isFtm = !!moduleHeldIn(fmt, 'faceTheMusicFileData');
+  const most = isFtm ? ftmMaxMeasures(state.patterns[0]?.length || 1) : Infinity;
+  if (state.patternOrder.length > most && state.patternOrder.length > prev.patternOrder.length) {
+    notify.warning(refusalNotice(`Face The Music holds at most ${most} positions of this length`));
+    useTrackerStore.setState({ patternOrder: prev.patternOrder });
+    return;
+  }
+  markInstrumentEdited();
+  if (useTransportStore.getState().isPlaying) void sendOrderToEngine();
 });
 
 // Export mask constants for use in other modules. Re-export from the leaf

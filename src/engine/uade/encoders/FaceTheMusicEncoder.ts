@@ -72,6 +72,12 @@ function isFtmEvent(cell: TrackerCell): boolean {
 }
 
 /**
+ * The most measures a song may have: the replayer counts the song's rows in 16 bits
+ * (ftm_initialize_sound(m, 0, (uint16_t)(num_measures * rows_per_measure)), facethemusic.c:1292).
+ */
+export const ftmMaxMeasures = (rowsPerMeasure: number): number => Math.floor(0xFFFF / rowsPerMeasure);
+
+/**
  * One channel's grid rows (all measures, in order) -> its FTM event stream.
  *
  * PlayFTM's track walk (and FaceTheMusicParser): an event sits `spacing` rows
@@ -79,7 +85,8 @@ function isFtmEvent(cell: TrackerCell): boolean {
  * event and the channel's `defaultSpacing` after every event; a spacing line
  * (0xFx xx) sets it for the NEXT event only. So a spacing line is due before
  * every event whose gap differs from that value, not only when the gap
- * changes. A gap is at most 0xFFF rows (12 bits).
+ * changes. A gap is at most 0xFFF rows (12 bits); a longer one is bridged by
+ * all-zero events, which the replayer skips (ftm_parse_track_effect).
  */
 export function encodeFtmEventStream(rows: readonly TrackerCell[], defaultSpacing: number): Uint8Array {
   const buf: number[] = [];
@@ -88,7 +95,13 @@ export function encodeFtmEventStream(rows: readonly TrackerCell[], defaultSpacin
   for (let row = 0; row < rows.length; row++) {
     const cell = rows[row];
     if (!cell || !isFtmEvent(cell)) continue;
-    const gap = Math.min(0xFFF, row - nextRow);
+    while (row - nextRow > 0xFFF) {
+      if (spacing !== 0xFFF) buf.push(0xFF, 0xFF);
+      buf.push(0, 0);
+      nextRow += 0x1000;
+      spacing = defaultSpacing;
+    }
+    const gap = row - nextRow;
     if (gap !== spacing) {
       buf.push(0xF0 | ((gap >> 8) & 0x0F), gap & 0xFF);
     }

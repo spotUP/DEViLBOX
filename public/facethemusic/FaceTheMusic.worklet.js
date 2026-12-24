@@ -2,6 +2,8 @@
  * FaceTheMusic.worklet.js — AudioWorklet processor for FaceTheMusic WASM replayer
  * Whole-song replayer with per-channel output for oscilloscope.
  */
+import { SongSwap } from '../shared/songSwap.js';
+
 class FaceTheMusicProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -19,10 +21,25 @@ class FaceTheMusicProcessor extends AudioWorkletProcessor {
     this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
     this._lastSongPos = -1;
     this._lastRow = -1;
+    this.framesPlayed = 0;    // frames the song rendered since it started: a swapped-in module catches up to here
+    this.subsong = 0;
+    this.muteMask = null;
+    this.songSwap = new SongSwap(this, {
+      own: () => ({ handle: 0 }),
+      open: (p, data) => p.openEdited(data),
+      render: (p, n) => p.renderVoices(n),
+      close: (p) => { if (p.handle) { p.module._ftm_destroy(p.handle); p.handle = 0; } },
+      replay: ['setSubsong', 'setChannelMask', 'setInstrumentParam'],
+    });
     this.port.onmessage = (event) => { this.handleMessage(event.data); };
   }
 
+  renderVoices(n) {
+    return this.module._ftm_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n);
+  }
+
   async handleMessage(data) {
+    this.songSwap.note(data);
     if (this._outs && this._outs.handleMessage(data)) return;
     if (data.type !== 'init' && !this.module && this.initializing) return;
     switch (data.type) {
@@ -43,13 +60,19 @@ class FaceTheMusicProcessor extends AudioWorkletProcessor {
           const subsongCount = this.module._ftm_subsong_count(this.handle);
           if (typeof data.subsong === 'number' && data.subsong > 0) this.module._ftm_select_subsong(this.handle, data.subsong);
           this.playing = false;
+          this.framesPlayed = 0;
+          this.subsong = data.subsong > 0 ? data.subsong : 0;
+          this.muteMask = null;
           this.port.postMessage({ type: 'moduleLoaded', subsongCount, channels: 4 });
         } catch (error) { this.port.postMessage({ type: 'error', message: error.message }); }
         break;
       }
-      case 'play': this.playing = true; this._lastSongPos = -1; this._lastRow = -1; this.keyHeld = false; if (this.handle) this.module._ftm_key(this.handle, 0, 0); if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => this.module._ftm_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n), this.bufferSize); break;
+      case 'play': this.playing = true; this._lastSongPos = -1; this._lastRow = -1; this.keyHeld = false; if (this.handle) this.module._ftm_key(this.handle, 0, 0); if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => { const got = this.renderVoices(n); if (got > 0) this.framesPlayed += got; return got; }, this.bufferSize); break;
+      case 'swapModule': if (this.handle) this.songSwap.swap(data); break;
       case 'stop':
         this.playing = false;
+        this.framesPlayed = 0;
+        this.subsong = 0;
         if (this.handle) this.module._ftm_select_subsong(this.handle, 0);
         this.port.postMessage({ type: 'stopped' });
         break;
@@ -57,8 +80,8 @@ class FaceTheMusicProcessor extends AudioWorkletProcessor {
       // Keyboard preview: voice 0 sounds the sample (C ftm_key) and the song parse holds until noteOff.
       case 'noteOn': if (this.handle) { this.module._ftm_key(this.handle, data.instrument | 0, data.period | 0); this.keyHeld = true; } break;
       case 'noteOff': if (this.handle) this.module._ftm_key(this.handle, 0, 0); this.keyHeld = false; break;
-      case 'setSubsong': if (this.handle) this.module._ftm_select_subsong(this.handle, data.subsong); break;
-      case 'setChannelMask': if (this.handle) this.module._ftm_set_channel_mask(this.handle, data.mask); break;
+      case 'setSubsong': if (this.handle) { this.module._ftm_select_subsong(this.handle, data.subsong); this.subsong = data.subsong; this.framesPlayed = 0; } break;
+      case 'setChannelMask': this.muteMask = data.mask; if (this.handle) this.module._ftm_set_channel_mask(this.handle, data.mask); break;
       case 'setCell': {        if (this.handle && this.module._ftm_set_cell) {          this.module._ftm_set_cell(this.handle, data.channel, data.pattern * this.module._ftm_get_rows_per_measure(this.handle) + data.row, data.note, data.effect, data.arg);        }        break;      }      case 'setInstrumentParam': {        if (this.handle && this.module._ftm_set_instrument_param) {          var pLen = this.module.lengthBytesUTF8(data.param) + 1;          var pPtr = this.module._malloc(pLen);          this.module.stringToUTF8(data.param, pPtr, pLen);          this.module._ftm_set_instrument_param(this.handle, data.instrument, pPtr, data.value);          this.module._free(pPtr);        }        break;      }            case 'getInstrumentParam': {
         if (!this.handle || !this.module) break;
         const m = this.module;
@@ -74,6 +97,21 @@ class FaceTheMusicProcessor extends AudioWorkletProcessor {
       }
       case 'dispose': this.cleanup(); break;
     }
+  }
+
+  /** Opens the edited song of a swap message with the listener's mix; SongSwap runs it silently up to the playing position. */
+  openEdited(data) {
+    if (!data.moduleData) return false;
+    const bytes = new Uint8Array(data.moduleData);
+    const ptr = this.module._malloc(bytes.length);
+    if (!ptr) { this.port.postMessage({ type: 'error', message: 'malloc failed for module data' }); return false; }
+    this.module.HEAPU8.set(bytes, ptr);
+    this.handle = this.module._ftm_create(ptr, bytes.length, sampleRate);
+    this.module._free(ptr);
+    if (!this.handle) { this.port.postMessage({ type: 'error', message: 'swapModule: ftm_create failed' }); return false; }
+    if (this.subsong > 0) this.module._ftm_select_subsong(this.handle, this.subsong);
+    if (this.muteMask !== null) this.module._ftm_set_channel_mask(this.handle, this.muteMask);
+    return true;
   }
 
   async initWasm(rate, wasmBinary, jsCode) {
@@ -164,6 +202,7 @@ class FaceTheMusicProcessor extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs) {
+    this.songSwap.step();
     if (!this.initialized || !this.module || !this.handle || (!this.playing && !this.keyHeld)) return true;
     const output = outputs[0];
     if (!output || output.length < 2) return true;
@@ -174,8 +213,9 @@ class FaceTheMusicProcessor extends AudioWorkletProcessor {
     if (!this.chBufs) return true;
 
     // Render per-channel
-    const rendered = this.module._ftm_render_multi(
-      this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], numSamples);
+    const rendered = this.renderVoices(numSamples);
+    // A held key stops the song, so its frames are not song time.
+    if (rendered > 0 && !this.keyHeld) this.framesPlayed += rendered;
 
     if (rendered > 0) {
       // Mix to stereo: channels 0,3 → left; channels 1,2 → right (Amiga panning)

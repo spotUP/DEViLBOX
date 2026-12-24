@@ -29,6 +29,7 @@
 
 import type { TrackerSong } from '../TrackerReplayer';
 import type { TrackerCell, Pattern } from '@/types/tracker';
+import { moduleHeldIn } from '@/engine/formatFileDataFields';
 import { takeRestoredEdits } from '@/lib/song/gridBaseline';
 import { storedChipGrid } from '@/lib/tracker/storedChipGrid';
 import { isTrackIndexEngine, applyTrackIndexEdits } from './trackIndexCellEdits';
@@ -90,6 +91,10 @@ export function liveEditRoute(song: TrackerSong): { route: LiveEditRoute; engine
   // PreTracker carries the .prt for UADE too, but plays in its own WASM: a chip-RAM write is not heard.
   if (desc?.key === 'PreTracker') return at('pretracker-track');
   if (desc && isTrackIndexEngine(desc.key)) return at('track-index');
+  // Face The Music has no order list: an edited order is played as measures laid out in that order, so a pattern's number
+  // no longer names the measure a cell write would go to.
+  if (desc && moduleHeldIn(song, 'faceTheMusicFileData')
+    && (song.songPositions.length !== song.patterns.length || song.songPositions.some((p, i) => p !== i))) return at('engine-swap');
   if (desc?.gridCellEdits || desc?.gridCellEditsWhen?.(song)) return at('grid-cell');
   if (desc?.liveSwap) return at('engine-swap');
   if (desc?.key === 'HippelSt') return at('hippelst-module');

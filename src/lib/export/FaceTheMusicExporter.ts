@@ -36,7 +36,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { EMPTY_CELL, type TrackerCell } from '@/types';
-import { encodeFtmEventStream } from '@/engine/uade/encoders/FaceTheMusicEncoder';
+import { encodeFtmEventStream, ftmMaxMeasures } from '@/engine/uade/encoders/FaceTheMusicEncoder';
 import { cellFieldsEqual } from '@/engine/uade/UADEPatternEncoder';
 import { FTM_TEMPO_CLOCK, parseFaceTheMusicFile } from '@/lib/import/formats/FaceTheMusicParser';
 import { exportLoopPoints } from './exportLoopPoints';
@@ -94,30 +94,46 @@ function channelRows(patterns: TrackerSong['patterns'], numMeasures: number, cha
  * stream under the file's default spacing; every other byte (header, effect
  * scripts, untouched channels, samples) is the original's. Null when the
  * original does not parse.
+ *
+ * FTM has no order list: the replayer runs each channel's stream through
+ * numMeasures * rowsPerMeasure rows (facethemusic.c:991, 1292). An edited order
+ * is therefore written as its measures in playing order, with their count in the
+ * header. The file's own loop lines (0xEx) name rows of the loaded order, so
+ * every channel is then encoded from the grid, which holds none.
  */
 function rebuildFaceTheMusicModule(
   original: Uint8Array,
   patterns: TrackerSong['patterns'],
+  songPositions: readonly number[],
   warnings: string[],
 ): Uint8Array | null {
   const base = parseFaceTheMusicFile(original, 'original.ftm');
   const layout = base?.uadeVariableLayout;
   if (!base || !layout || layout.filePatternAddrs.length === 0) return null;
   const rowsPerMeasure = layout.rowsPerPattern as number;
-  const numMeasures = base.patterns.length;
-  if (patterns.length !== numMeasures) {
-    warnings.push(`FTM keeps its ${numMeasures} measures; ${patterns.length} grid patterns were given.`);
+  let order = songPositions.filter((p) => patterns[p]);
+  const maxMeasures = ftmMaxMeasures(rowsPerMeasure);
+  if (order.length === 0 || order.length > maxMeasures) {
+    warnings.push(`Face The Music holds 1 to ${maxMeasures} positions of ${rowsPerMeasure} rows; the order list has ${order.length}. The loaded order was kept.`);
+    order = base.songPositions;
   }
+  const sameOrder = order.length === base.patterns.length && order.every((p, i) => p === i);
+  const unused = patterns.filter((_, p) => !order.includes(p)).length;
+  if (unused > 0) warnings.push(`Face The Music saves only the patterns in the order list; ${unused} left out.`);
+  const measures = order.map((p) => patterns[p]);
+  const numMeasures = measures.length;
 
   const view = new DataView(original.buffer, original.byteOffset, original.byteLength);
-  const parts: Uint8Array[] = [original.subarray(0, layout.filePatternAddrs[0] - 6)];
+  const header = original.slice(0, layout.filePatternAddrs[0] - 6);
+  new DataView(header.buffer).setUint16(6, numMeasures, false);
+  const parts: Uint8Array[] = [header];
   let end = 0;
   layout.filePatternAddrs.forEach((addr, ch) => {
     const size = layout.filePatternSizes[ch];
     const defaultSpacing = view.getUint16(addr - 6, false);
-    const edited = channelRows(patterns, numMeasures, ch, rowsPerMeasure);
+    const edited = channelRows(measures, numMeasures, ch, rowsPerMeasure);
     const loaded = channelRows(base.patterns, numMeasures, ch, rowsPerMeasure);
-    const unchanged = edited.every((c, i) => cellFieldsEqual(c, loaded[i]));
+    const unchanged = sameOrder && edited.every((c, i) => cellFieldsEqual(c, loaded[i]));
     const stream = unchanged ? original.subarray(addr, addr + size) : encodeFtmEventStream(edited, defaultSpacing);
     const head = new Uint8Array(6);
     new DataView(head.buffer).setUint16(0, defaultSpacing, false);
@@ -226,7 +242,7 @@ export async function exportFaceTheMusic(
   // A loaded FTM: its own bytes with the edits written in (keeps the effect
   // scripts, artist, tempo and samples a from-scratch file cannot rebuild).
   if (song.faceTheMusicFileData) {
-    const rebuilt = rebuildFaceTheMusicModule(new Uint8Array(song.faceTheMusicFileData), song.patterns, warnings);
+    const rebuilt = rebuildFaceTheMusicModule(new Uint8Array(song.faceTheMusicFileData), song.patterns, song.songPositions, warnings);
     if (rebuilt) {
       return { data: new Blob([rebuilt as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' }), filename, warnings };
     }
