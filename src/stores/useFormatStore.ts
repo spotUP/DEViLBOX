@@ -279,6 +279,8 @@ export interface FormatStore {
   uadeLoopRows: number | null;
   /** TrackerSong.playedPositions: the order the player's own loops play the positions in. */
   playedPositions: number[] | null;
+  /** The order list playedPositions was decoded for: with any other order it names the wrong positions (liveSong.ts). */
+  playedPositionsOrder: number[] | null;
   uadePlayerTickGrid: boolean;
   uadePassTicks: number | null;
   /** TrackerSong.uadePlayerFirstTick: player ticks before row 0. */
@@ -894,6 +896,7 @@ export const useFormatStore = create<FormatStore>()(
     uadeFirstTick: null,
     uadeLoopRows: null,
     playedPositions: null,
+    playedPositionsOrder: null,
     uadePlayerTickGrid: false,
     uadePassTicks: null,
     uadePlayerFirstTick: null,
@@ -1702,6 +1705,7 @@ export const useFormatStore = create<FormatStore>()(
         state.uadeFirstTick = (song as any).uadeFirstTick ?? null;
         state.uadeLoopRows = (song as any).uadeLoopRows ?? null;
         state.playedPositions = song.playedPositions ?? null;
+        state.playedPositionsOrder = song.playedPositions ? [...(getTrackerStoreRef().getState() as ReturnType<typeof _TrackerStoreType.getState>).patternOrder] : null;
         state.uadePlayerTickGrid = (song as any).uadePlayerTickGrid === true;
         state.uadePassTicks = (song as any).uadePassTicks ?? null;
         state.uadePlayerFirstTick = song.uadePlayerFirstTick ?? null;
@@ -2082,6 +2086,7 @@ export const useFormatStore = create<FormatStore>()(
       state.uadeFirstTick = null;
       state.uadeLoopRows = null;
       state.playedPositions = null;
+      state.playedPositionsOrder = null;
       state.uadePlayerTickGrid = false;
       state.uadePassTicks = null;
       state.uadePlayerFirstTick = null;

@@ -103,7 +103,8 @@ export function liveTrackerSong(overrides: Partial<TrackerSong> = {}): TrackerSo
     // The grid's UADE clock and the subsong played: the playhead follow and the row preview read them from the song.
     uadeFirstTick: fmt.uadeFirstTick ?? undefined,
     uadeLoopRows: fmt.uadeLoopRows ?? undefined,
-    playedPositions: fmt.playedPositions ?? undefined,
+    // Only while the order is the one it was decoded for: an inserted position shifts what it names; undo brings it back.
+    playedPositions: fmt.playedPositionsOrder?.join() === (overrides.songPositions ?? order).join() ? fmt.playedPositions ?? undefined : undefined,
     uadePlayerTickGrid: fmt.uadePlayerTickGrid || undefined,
     uadePassTicks: fmt.uadePassTicks ?? undefined,
     uadePlayerFirstTick: fmt.uadePlayerFirstTick ?? undefined,
