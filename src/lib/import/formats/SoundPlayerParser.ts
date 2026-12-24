@@ -276,6 +276,8 @@ export function parseSoundPlayerFile(buffer: ArrayBuffer, filename: string, comp
     restartPosition: 0,
     numChannels,
     initialSpeed: SP_TICKS_PER_ROW,
+    // The row countdown starts at 0 and is reloaded before it is tested (scottjohnston.c sj_tick), so row 0 is read on the sixth tick.
+    uadePlayerFirstTick: SP_TICKS_PER_ROW - 1,
     initialBPM,
     linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,

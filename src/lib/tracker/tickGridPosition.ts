@@ -93,7 +93,8 @@ export function tickGridPosition(ticks: number, grid: TickGrid): GridPosition {
   }
   const last = order.length - 1;
   const loopFrom = grid.loopFrom;
-  if (loopFrom === undefined || loopFrom < 0 || loopFrom > last) {
+  // A pass length has done the wrap already: what is left past the rows is the player's wait before its restart.
+  if (grid.passTicks || loopFrom === undefined || loopFrom < 0 || loopFrom > last) {
     return { songPos: last, row: lenAt(last) - 1 };
   }
   let passRows = 0;

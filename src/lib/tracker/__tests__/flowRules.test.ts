@@ -8,7 +8,7 @@ import { parseEMSFile } from '@/lib/import/formats/EMSParser';
 import { parseMODFile } from '@/lib/import/formats/MODParser';
 import { parseS3MFile } from '@/lib/import/formats/S3MParser';
 import type { Pattern, TrackerCell } from '@/types/tracker';
-import type { TrackerSong } from '@/engine/TrackerReplayer';
+import { TrackerReplayer, type TrackerSong } from '@/engine/TrackerReplayer';
 import { TrackerCanvas2DRenderer } from '@/engine/renderer/TrackerCanvas2DRenderer';
 import { analyzeSong } from '@/bridge/analysis/songAnalyzer';
 import { useFormatStore } from '@stores/useFormatStore';
@@ -171,6 +171,19 @@ describe('flowRules', () => {
       expect(breakLineRow({ 3: fx(0xB, 1), 5: fx(0xD, 1) }, 'ems')).toBeNull();
       expect(breakLineRow({ 3: fx(0xB, 1), 5: fx(8, 0) }, 'ems')! - top).toBe(5);
     });
+  });
+
+  it('a line loop ends at the row EMS breaks on (8), not at a D, in any effect column', () => {
+    const lengthOf = (cells: Record<number, TrackerCell>, formatId?: string): number => {
+      const s = { ...song('MOD', cells), ...(formatId ? { uadePatternLayout: { formatId } } : {}) } as unknown as TrackerSong;
+      return TrackerReplayer.prototype.getEffectivePatternLength.call(
+        { song: s, songPos: 0, flow: flowRules(s), getCurrentPatternLength: () => 32 } as unknown as TrackerReplayer);
+    };
+    const second = { ...empty, effTyp2: 0xD, eff2: 0 } as TrackerCell;
+    expect(lengthOf({ 3: fx(0xD, 1), 9: second })).toBe(3);
+    expect(lengthOf({ 9: second })).toBe(9);
+    expect(lengthOf({ 3: fx(0xD, 1), 5: fx(8, 0) }, 'ems')).toBe(5);
+    expect(lengthOf({ 3: fx(0xD, 1) }, 'davidHanney')).toBe(32);
   });
 
   // davidhanney.c play_cell and fashiontracker.c run_arpeggio: no effect of theirs touches the position or the speed.

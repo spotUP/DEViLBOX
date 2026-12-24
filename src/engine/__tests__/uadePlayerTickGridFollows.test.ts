@@ -10,9 +10,9 @@
  * Same check as lmePlayheadFollowsUade / infogramesFwPlayheadFollowsUade, one case per format.
  */
 import { describe, it, expect } from 'vitest';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { readFileSync } from 'node:fs';
-import { drainPaulaLog, PaulaNoteOns, type PaulaLogHost, type NoteOnRule } from './gridOracle';
+import { drainPaulaLog, PaulaNoteOns, PAULA_REG, type PaulaLogHost, type PaulaWrite, type NoteOnRule } from './gridOracle';
 import { startWorklet, songBuffer, stereoOutputs } from './workletHarness';
 import { playerTickGridPosition, type TickGrid } from '@/lib/tracker/tickGridPosition';
 import { songTickGrid } from '@/engine/replayer/tickGridFollow';
@@ -39,6 +39,8 @@ const SONGS: string[] = (process.env.UADE_TICK_SONGS ?? [
   'jeroen-tel/stormlord title.jt',
   'ems/je taime.ems',
   'ems/ballade.song.ems',
+  'jesper-olsen/lollypop-subgame_01.jo',
+  'jesper-olsen/guldkornsexpressen ingame.jo',
 ].join(',')).split(',');
 
 // Major Tom rewrites every voice's sample pointers each tick (its four sequences), so a pointer write is no note
@@ -52,6 +54,35 @@ const NOTE_RULE: Record<string, NoteOnRule> = {
   'aprosys/Petter A. Urkedal/cliffs.aps': 'volRise',
   'aprosys/Petter A. Urkedal/cmolviolin.aps': 'volRise',
 };
+
+/**
+ * Both Jesper Olsen routines write pointer, length, volume and period of a sounding voice on every tick (jo_c.c and jo_a.c,
+ * run_voice), so a pointer write is no note start there. A new note is a period a semitone or more from the voice's last one;
+ * a slide or vibrato moves it by less in one tick. A repeat of the same note is not counted.
+ */
+class PeriodJumps {
+  private readonly last = [0, 0, 0, 0];
+
+  push(w: PaulaWrite): number | null {
+    if (w.voice > 3 || w.reg !== PAULA_REG.PER) return null;
+    const was = this.last[w.voice];
+    this.last[w.voice] = w.value;
+    if (w.value < 60 || w.value > 7000) return null;
+    // Table periods are rounded, so a semitone may be a little short of the exact ratio.
+    return Math.max(was, w.value) / Math.min(was, w.value) >= 2 ** (1 / 12) * 0.99 ? w.value : null;
+  }
+}
+
+// Ticks from the start of a row to its note in Paula, where the player's source gives it: the note must land there, not only
+// somewhere in the row. LollyPop reads the row and leaves the voice (jo_c_tick, `continue` after step_track), so the
+// registers follow on the next tick; Guldkornsexpressen writes them on the tick it reads the row.
+const NOTE_TICK: Record<string, number> = {
+  'jesper-olsen/lollypop-subgame_01.jo': 1,
+  'jesper-olsen/guldkornsexpressen ingame.jo': 0,
+};
+
+// The sample file of a song that keeps its samples apart; without it the player does not load the song.
+const COMPANION: Record<string, string> = { 'jesper-olsen/lollypop-subgame_01.jo': 'WantedTeam.bin' };
 
 // Seconds to run, past the song's restart where that is pinned (CustomMade: viking_child 73 s, hiscore 43.6 s per pass).
 const SECONDS: Record<string, number> = {
@@ -78,14 +109,17 @@ describe('UADE player-tick grid follows the sound', { timeout: 300_000 }, () => 
       };
 
       const { proc, send, posted } = await startWorklet('uade', 'UADE', async (c) => (await import('@/engine/uade/UADEEngine')).uadeTransform(c));
-      await send({ type: 'load', buffer: songBuffer(path), filenameHint: uadePlayerHint(file), skipScan: true, subsong: 0, pinSubsong: false });
+      const companion = COMPANION[rel];
+      const companions = companion ? [{ filename: companion, buffer: songBuffer(join(dirname(path), companion)) }] : [];
+      await send({ type: 'load', buffer: songBuffer(path), filenameHint: uadePlayerHint(file), skipScan: true, subsong: 0, pinSubsong: false, companions });
       await send({ type: 'play' });
 
       const wasm = proc._wasm as Wasm;
       wasm._uade_wasm_enable_paula_log(1);
       const logPtr = wasm._malloc(512 * 12);
-      const noteRule = new PaulaNoteOns(NOTE_RULE[rel] ?? 'armed');
+      const noteRule = rel.startsWith('jesper-olsen/') ? new PeriodJumps() : new PaulaNoteOns(NOTE_RULE[rel] ?? 'armed');
       const wrong: string[] = [];
+      const offTick: string[] = [];
       let checked = 0;
       let timerATicks = 0;
       const blocks = Math.ceil((48000 * (SECONDS[rel] ?? 15)) / 128);
@@ -104,6 +138,15 @@ describe('UADE player-tick grid follows the sound', { timeout: 300_000 }, () => 
         if (ticks <= 0) continue;
         const { songPos, row } = playerTickGridPosition(ticks, grid);
         const pattern = song.patterns[song.songPositions[songPos]!]!;
+        const noteTick = NOTE_TICK[rel];
+        // Past its last row the player clears every voice before it starts over: period writes, no notes.
+        const passRowTicks = grid.speed * grid.songPositions.reduce((n, p) => n + grid.patternLengths[p]!, 0);
+        const clearing = !!grid.passTicks && !grid.played && (ticks - 1 - (grid.firstTick ?? 0)) % grid.passTicks >= passRowTicks;
+        if (noteTick !== undefined && noteOns.length && !clearing && ticks - noteTick > 1 + (grid.firstTick ?? 0)) {
+          const at = playerTickGridPosition(ticks - noteTick, grid);
+          const before = playerTickGridPosition(ticks - noteTick - 1, grid);
+          if (at.row === before.row && at.songPos === before.songPos) offTick.push(`tick ${ticks}: pos ${songPos} row ${row} did not start ${noteTick} ticks before`);
+        }
         for (const ch of noteOns) {
           checked++;
           if (!(pattern.channels[ch]?.rows[row]?.note ?? 0)) wrong.push(`t=${((b * 128) / 48000).toFixed(2)}s voice ${ch}: pos ${songPos} row ${row} has no note`);
@@ -115,6 +158,7 @@ describe('UADE player-tick grid follows the sound', { timeout: 300_000 }, () => 
       expect(checked).toBeGreaterThan(20);
       // Misses are slide / legato events the grid draws without a retrigger.
       expect(wrong.length / checked, wrong.slice(0, 5).join('\n')).toBeLessThan(0.15);
+      expect(offTick).toEqual([]);
       expect(song.uadePlayerTickGrid).toBe(true);
     });
   }

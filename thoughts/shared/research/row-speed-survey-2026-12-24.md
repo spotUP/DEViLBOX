@@ -16,9 +16,9 @@ The verdicts below come from the player sources and from tests in the repo. Thos
 
 ## Result
 
-No song was found whose rows run at a wrong speed. The survey did find two formats that open with an empty grid. Both are fixed in the code; the tests are queued and have not run.
+One song was found whose rows run at a wrong speed: `lollypop-subgame_01.jo` (see "Settled from the traces"). The survey did find two formats that open with an empty grid. Both are fixed in the code; the tests are queued and have not run.
 
-Not settled: `lollypop-subgame_01.jo` (rate 5 percent off) and the two Scott Johnston songs (low share).
+The four songs left open at first are settled below; three of the causes were playhead faults.
 
 ## Fixed: empty grids
 
@@ -53,7 +53,7 @@ The survey hears a note through its period, so arpeggios, slides and waveform ta
 
 | Song | Share | Test |
 |---|---|---|
-| jesper-olsen/JO.GeorgGlaxo title | 0.343 | jesperOlsenTickExactNuade |
+| jesper-olsen/JO.GeorgGlaxo title | 0.343 | jesperOlsenTickExactNuade. Here the share is a real fault, in nuade and not in the grid: nuade plays the song with the LollyPop routine, about 7.5 ticks a row, where the module's own player takes 3. The default engine for this song is UADE. |
 | maniacs-of-noise/unreal flying.mon | 0.649 | tick-exact test of the format |
 | mark-cooksey/grand_national-title.mc | 0.753 | tick-exact test of the format |
 | mark-ii/astarrsonix.mk2 | 0.788 | tick-exact test of the format |
@@ -83,15 +83,17 @@ The survey hears a note through its period, so arpeggios, slides and waveform ta
 | pokeynoise/pn.tetris | The file is a 6502 program with no score. The app says so. |
 | rob-hubbard-st/battleships.rho | No parser for the score exists. The scan's guessed cells are dropped, so the grid stays empty. |
 
-## Not settled
+## Settled from the traces
 
-| Song | Known | Missing |
+| Song | What the trace and the player source show | Verdict |
 |---|---|---|
-| jesper-olsen/lollypop-subgame_01.jo | 16.68 rows per second measured, 17.6 by the grid's tempo (132 BPM). The playhead follows the player. | Which of the two rates is right |
-| scott-johnston/sjs.awesome, sjs.beasti | The row length in the grid matches `TICKS_PER_ROW` in `scottjohnston.c`. Share is 0.753 and 0.294. | The grid shows only the active voices, so its column numbers may differ from the player's voice numbers. This guess needs the trace. |
-| sound-programming-language/boulderdash.spl | Read in `spl.c`: rows fire after 5, 3, 5, 3 ticks, 4 on average at 60 Hz, which is the grid's 15 rows per second. Odd rows start one tick (about 17 ms) later than the grid shows. | Why the share is 0.523 |
+| jesper-olsen/lollypop-subgame_01.jo | `jo_accumulate` in `jo_c.c` steps the song on the overflow of an 8-bit sum, so rows last 3, 3, 3, 2 ... ticks. Grid notes at ticks 18, 24, 30, 42; the voices change at 18, 23, 35, 40. | 17.6 rows per second is right. The grid used 3 ticks for every row (16.68), so the playhead fell further behind the longer the song played. Fixed: the layout carries the length of each row (`JesperOlsenParser.ts`). |
+| scott-johnston/sjs.awesome, sjs.beasti | Columns and the row length of 6 ticks are right; the earlier guess about the columns was wrong. Every note comes 5 ticks after the row was shown. The `sjs` player counts down from 0 and reloads 0 to 5 before it tests (`scottjohnston.c` lines 183-190), so it reads row 0 on its sixth tick. | Fixed: the parser passes the first tick, 5 (`SoundPlayerParser.ts`). |
+| sound-programming-language/boulderdash.spl | The share means nothing: `spl_nuade.c` reports note -1 for every note. The divider (`spl.c` lines 448-484) fires on ticks 0, 5, 8, 13. | The average rate was right. Every second row was shown one tick early. Fixed: rows of 5 and 3 ticks (`soundProgrammingLanguageGrid.ts`). |
 
-A trace run of these songs is queued. Result: `/private/tmp/claude-501/s/230174831930/scratchpad/rowspeed2-trace.rc`, traces in `rowtrace/` beside it.
+Sibling with the same cause as the `sjs` songs: `guldkornsexpressen ingame.jo` (old Jesper Olsen driver) reads its first row on tick speed - 1, which was not passed on. Fixed in the same parser.
+
+Not checked: a browser, and the Sound Player songs on the UADE engine (nuade is their default).
 
 ## Errors
 

@@ -253,11 +253,12 @@ export function parseJesperOlsenFile(buffer: ArrayBuffer, filename: string, subs
   });
 
   // Row clock: G rows are evenly spaced (tempo $22: 3 ticks); L rows are not
-  // ($5A: 3,3,3,2,...), so the playhead takes the row ticks themselves.
+  // ($5A: 3,3,3,2,...: jo_c.c jo_accumulate), so the playhead takes the length of each row.
   const gaps = grid.rowTicks.slice(1).map((t, i) => t - grid.rowTicks[i]);
   const even = gaps.length > 0 && gaps.every((g) => g === gaps[0]);
   const ticksPerRow = gaps.length ? (grid.rowTicks[nRows - 1] - grid.rowTicks[0]) / gaps.length : 3;
   const speed = even ? gaps[0] : Math.max(1, Math.round(ticksPerRow));
+  const rowLengths = grid.rowTicks.map((t, i) => (grid.rowTicks[i + 1] ?? grid.endTick) - t);
   // 125 BPM = 50 ticks/s; the TS clock's rows run at the driver's mean row rate.
   const bpm = even ? 125 : Math.round((125 * speed) / ticksPerRow);
 
@@ -277,18 +278,16 @@ export function parseJesperOlsenFile(buffer: ArrayBuffer, filename: string, subs
     initialSpeed: speed, initialBPM: bpm, linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
-    // G rows are `speed` player interrupts apart from the first one (the voice
-    // records in UADE's chip RAM follow the driver model tick for tick); L rows
-    // are not evenly spaced, so its playhead needs the row ticks themselves
-    // (open: TickGrid row-tick table) and stays on the TS clock meanwhile.
-    ...(even ? { uadePlayerTickGrid: true } : {}),
+    // The voice records in UADE's chip RAM follow the driver model tick for tick.
+    uadePlayerTickGrid: true,
+    uadePlayerFirstTick: grid.rowTicks[0],
     uadeEditableSubsongs: count > 1 ? {
       count,
       speeds: Array<number>(count).fill(speed),
       start: subsong,
       first: 1,
     } : undefined,
-    uadePatternLayout: layout,
+    uadePatternLayout: even ? layout : { ...layout, rowTicks: patterns.map((p, i) => rowLengths.slice(i * JO_ROWS_PER_PATTERN, i * JO_ROWS_PER_PATTERN + p.length)) },
   };
 }
 
@@ -322,6 +321,9 @@ function parseOldSong(buffer: ArrayBuffer, buf: Uint8Array, filename: string, su
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
     uadePlayerTickGrid: true,
+    uadePlayerFirstTick: grid.firstTick,
+    // The step that finds every track ended plays no row; the song then starts over.
+    uadePassTicks: grid.steps && grid.loopStep === null ? (grid.steps + 1) * grid.speed : undefined,
     uadeEditableSubsongs: { count, speeds: Array.from({ length: count }, (_, i) => buildJoOldGrid(buf, i).speed), start: subsong, first: 1 },
     uadePatternLayout: layout,
   };

@@ -16,13 +16,14 @@
  *    ticks -> 15 steps/s. The player clock is the timer interrupt (UADE counted 901 player ticks in 15 s, not 750 at 50 Hz;
  *    the survey in thoughts/spot/todos.md matched 116 of 116 note-ons at 4 ticks a row, 44 of 116 at 1). So a row is
  *    initialSpeed 4 ticks of 2.5 / BPM s with BPM = 2.5 * 60 = 150, and the playhead follows the player-interrupt count
- *    (uadePlayerTickGrid): row r sounds on player tick 1 + 4 r.
+ *    (uadePlayerTickGrid). The rows are not even: the divider fires on reaching 3 and 0, so they last 5, 3, 5, 3 ... ticks.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { playerTickGridPosition } from '@/lib/tracker/tickGridPosition';
+import { songTickGrid } from '@/engine/replayer/tickGridFollow';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 
 const sentinel = vi.hoisted(() => ({ calls: 0 }));
@@ -71,10 +72,20 @@ describe('spl import route', () => {
     expect(song.uadePlayerTickGrid).toBe(true);
     // a row lasts speed * 2.5 / BPM = 1/15 s: the divider's 4 ticks of the 60 Hz timer
     expect(song.initialSpeed * 2.5 / song.initialBPM).toBeCloseTo(4 / 60, 6);
-    const grid = { speed: song.initialSpeed, songPositions: song.songPositions, patternLengths: song.patterns.map((p) => p.length) };
+    const grid = songTickGrid(song);
     expect(playerTickGridPosition(1, grid)).toEqual({ songPos: 0, row: 0 });
     expect(playerTickGridPosition(1 + 4 * 64, grid)).toEqual({ songPos: 1, row: 0 });
     expect(playerTickGridPosition(1 + 4 * 63 + 3, grid)).toEqual({ songPos: 0, row: 63 });
+
+    // The row shown is the step the player is on, tick by tick (spl.c divider_fires, Swing: half 3, reload 7).
+    const wrong: number[] = [];
+    for (let tick = 0, divider = 0, step = -1; tick < 4 * 2496; tick++) {
+      if (divider === 3 || divider === 0) step++;
+      divider = divider === 0 ? 7 : divider - 1;
+      const at = playerTickGridPosition(tick + 1, grid);
+      if (at.songPos * 64 + at.row !== step) wrong.push(tick);
+    }
+    expect(wrong.slice(0, 5)).toEqual([]);
 
     expect(layout.blockRows?.length).toBeGreaterThan(0);
     layout.blockRows?.forEach((cells, i) => {

@@ -45,6 +45,7 @@ export function parseSoundProgrammingLanguageFile(buffer: ArrayBuffer, filename:
       numChannels: 4,
       numFilePatterns: grid.streams.length,
       rowsPerPattern: patterns.map((p) => p.length),
+      rowTicks: grid.rowTicks,
       moduleSize: buf.length,
       encoder: splEncoder,
       filePatternAddrs: grid.streams.map((s) => s.offset),

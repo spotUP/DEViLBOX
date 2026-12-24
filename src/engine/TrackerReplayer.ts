@@ -1284,16 +1284,13 @@ export class TrackerReplayer {
       for (let ch = 0; ch < channels.length; ch++) {
         const cell = channels[ch]?.rows?.[row];
         if (!cell) continue;
-        // Check primary effect column (effTyp, or parse legacy string)
-        const eff = cell.effTyp ?? (cell.effect ? parseInt(cell.effect[0], 16) : 0);
-        if (eff === 0xD) {
-          earliest = Math.min(earliest, row);
-          break;
-        }
-        // Check extra effect columns
-        if (cell.effTyp2 === 0xD || cell.effTyp3 === 0xD || cell.effTyp4 === 0xD ||
-            cell.effTyp5 === 0xD || cell.effTyp6 === 0xD || cell.effTyp7 === 0xD ||
-            cell.effTyp8 === 0xD) {
+        // The primary column (effTyp, or the legacy string) and the extra ones, read as the format's own numbers.
+        const effects = [
+          [cell.effTyp ?? (cell.effect ? parseInt(cell.effect[0], 16) : 0), cell.eff],
+          [cell.effTyp2, cell.eff2], [cell.effTyp3, cell.eff3], [cell.effTyp4, cell.eff4], [cell.effTyp5, cell.eff5],
+          [cell.effTyp6, cell.eff6], [cell.effTyp7, cell.eff7], [cell.effTyp8, cell.eff8],
+        ];
+        if (effects.some(([typ, param]) => flowEffect(this.flow, typ ?? 0, param ?? 0)[0] === 0xD)) {
           earliest = Math.min(earliest, row);
           break;
         }

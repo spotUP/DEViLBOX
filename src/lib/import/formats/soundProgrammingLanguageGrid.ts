@@ -23,6 +23,8 @@ import { SPL_FX } from './commandStreamEffectGlyphs';
 import { addCellEffect, effectColumnsMeta } from './cellEffectSlots';
 
 const ROWS_PER_PATTERN = 64;
+/** The count at which the Swing divider fires besides 0 (spl.c SWING_HALF). */
+const SWING_HALF = 3;
 const MAX_ROWS = 32768;
 const VOICES = 4;
 const CODE = 0x20;
@@ -160,6 +162,8 @@ export interface SplGrid {
   streamAtStart: number[][];
   /** Player-interrupt ticks per grid row: the replayer divider steps every (dividerReload + 1) / 2 ticks (song.initialSpeed) */
   ticksPerStep: number;
+  /** Ticks each row lasts, per pattern: the Swing divider fires on reaching 3 and 0 (spl.c divider_fires), so the rows are uneven around ticksPerStep. */
+  rowTicks: number[][];
   /** BPM at which one player tick lasts 2.5 / BPM seconds, i.e. the song's own tick rate (TIMEBASE_HZ / timer) */
   bpm: number;
   buildName: string;
@@ -325,9 +329,11 @@ function decodeSpl(buf: Uint8Array, build: SplBuildInfo, hunk: SplHunk, timer: n
   // one step every (reload + 1) / 2 player ticks of TIMEBASE_HZ / timer Hz (60 Hz for Boulder Dash, not the 50 Hz vertical
   // blank): a row is ticksPerStep ticks, each 2.5 / BPM seconds, so the grid follows the player's interrupt count
   const ticksPerStep = (build.dividerReload + 1) / 2;
+  let nextRow = 0;
+  const rowTicks = patterns.map((p) => Array.from({ length: p.length }, () => (nextRow++ % 2 === 0 ? build.dividerReload + 1 - SWING_HALF : SWING_HALF)));
   const bpm = Math.max(32, Math.min(255, Math.round((2.5 * TIMEBASE_HZ) / timer)));
   // every note byte of a command: the first and the extra ones (all stay below 0xC0 when edited)
   const noteOffsets = voices.flatMap((p) => p.flatMap((n) => [n.offset, ...n.extras]));
-  return { instrumentRecords, noteOffsets, patterns, songPositions, rows, streams, blockRows, effectSources, rowSources, streamAtStart, ticksPerStep, bpm, buildName: build.name,
+  return { instrumentRecords, noteOffsets, patterns, songPositions, rows, streams, blockRows, effectSources, rowSources, streamAtStart, ticksPerStep, rowTicks, bpm, buildName: build.name,
     noteForByte: (byte, octave, steps) => { const period = periodOf(transposeNote(byte, steps), octave); return period > 0 ? periodToNote(period) : 0; } };
 }

@@ -8,6 +8,10 @@ import { useTrackerStore } from '@stores';
 import { useTransportStore } from '@stores/useTransportStore';
 import { Button } from '@components/ui/Button';
 import { notify } from '@stores/useNotificationStore';
+import { useFormatStore } from '@stores/useFormatStore';
+import { flowEffect, flowRules } from '@/lib/tracker/flowRules';
+import { PSA_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
+import type { TrackerFormat } from '@/engine/TrackerReplayer';
 import { Plus, Trash2, List, ChevronDown, ChevronUp } from 'lucide-react';
 
 export const PatternOrderList: React.FC = React.memo(() => {
@@ -25,6 +29,9 @@ export const PatternOrderList: React.FC = React.memo(() => {
   const clearOrder = useTrackerStore((state) => state.clearOrder);
   const reorderPositions = useTrackerStore((state) => state.reorderPositions);
   const setCurrentPosition = useTrackerStore((state) => state.setCurrentPosition);
+
+  const uadePatternLayout = useFormatStore((state) => state.uadePatternLayout);
+  const flow = flowRules({ format: (patterns[0]?.importMetadata?.sourceFormat ?? 'MOD') as TrackerFormat, uadePatternLayout: uadePatternLayout ?? undefined });
 
   const [isExpanded, setIsExpanded] = useState(true);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
@@ -97,13 +104,12 @@ export const PatternOrderList: React.FC = React.memo(() => {
     if (to >= 0 && to < patternOrder.length) reorderPositions(currentPositionIndex, to);
   };
 
-  // Extract per-position speed from row 0 Fxx effect (Symphonie Pro and similar formats)
+  // Per-position speed from the speed effect of row 0 (Symphonie Pro and similar formats), by the format's own effect numbers
   const getPositionSpeed = (patternIndex: number): number | null => {
     const row = patterns[patternIndex]?.channels[0]?.rows[0];
-    if (row?.effTyp === 0x0F && row.eff > 0 && row.eff !== initialSpeed) {
-      return row.eff;
-    }
-    return null;
+    if (!row) return null;
+    const [typ, param] = flowEffect(flow, row.effTyp, row.eff);
+    return (typ === 0x0F || typ === PSA_FX.speed) && param > 0 && param !== initialSpeed ? param : null;
   };
 
   // Handle clear all
