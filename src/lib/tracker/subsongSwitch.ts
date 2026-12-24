@@ -25,11 +25,11 @@ type SubsongFields = Pick<FormatStore,
   'furnaceSubsongs' | 'furnaceActiveSubsong' | 'uadeEditableSubsongs' | 'uadeEditableCurrentSubsong'
   | 'sidMetadata' | 'activisionProSubsongCount' | 'activisionProCurrentSubsong' | 'nativeSubsongs' | 'fileSubsongs'> & Partial<Pick<FormatStore, 'orderSubsongs' | 'goatTrackerSubsongs' | 'sf2Subsongs' | 'tfmxNative' | 'maxTraxData' | 'maxTraxScore'>>;
 
-/** TFMX song slots that hold a song (start <= end, start inside the trackstep table), in slot order. */
+/** TFMX song slots that hold a song (start <= end; step 0x1ff marks an unused slot), in slot order. */
 export function tfmxValidSubsongs(native: NonNullable<FormatStore['tfmxNative']>): number[] {
   const valid: number[] = [];
   for (let i = 0; i < 32; i++) {
-    if (native.songStarts[i] <= native.songEnds[i] && native.songStarts[i] < 0x4000) valid.push(i);
+    if (native.songStarts[i] <= native.songEnds[i] && native.songEnds[i] < 0x1ff) valid.push(i);
   }
   return valid;
 }
@@ -251,23 +251,44 @@ export async function switchSubsong(index: number): Promise<void> {
       return;
     }
     case 'tfmx': {
-      // Re-parse the file at the song slot: the grid and the trackstep matrix show that song.
+      // Re-parse the module at the song slot: the grid, its times and the trackstep matrix show that song, and the
+      // engine is loaded with that slot (wasmEngineRegistry), so a playing song starts again as the new one.
       const slot = tfmxValidSubsongs(fmt.tfmxNative!)[index];
-      const fileData = fmt.uadeEditableFileData;
+      const loaded = fmt.tfmxFileData ?? fmt.uadeEditableFileData;
       const fileName = fmt.uadeEditableFileName;
-      if (slot === undefined || !fileData || !fileName) return;
-      const [{ parseTFMXFile }, { useTrackerStore }] = await Promise.all([
-        import('@lib/import/formats/TFMXParser'), import('@stores/useTrackerStore'),
+      if (slot === undefined || !loaded || !fileName) return;
+      const [{ parseTFMXFile }, { useTrackerStore }, { useTransportStore }, { writeEditedTFMXCells }, gridBaseline] = await Promise.all([
+        import('@lib/import/formats/TFMXParser'), import('@stores/useTrackerStore'), import('@stores/useTransportStore'),
+        import('@/lib/export/TFMXExporter'), import('@/lib/song/gridBaseline'),
       ]);
-      const song = parseTFMXFile(fileData, fileName, slot);
-      if (song.tfmxNative) {
-        fmt.setTFMXNative(song.tfmxNative);
-        fmt.setTFMXSelectedPattern(0);
-      }
       const tracker = useTrackerStore.getState();
+      const transport = useTransportStore.getState();
+      // Cell edits live only in the grid that is about to be replaced: write them into the module first.
+      const warnings: string[] = [];
+      const fileData = fmt.uadePatternLayout
+        ? writeEditedTFMXCells(new Uint8Array(loaded), fmt.uadePatternLayout, tracker.patterns, warnings).slice().buffer as ArrayBuffer
+        : loaded;
+      if (warnings.length > 0) notify.warning(warnings.length === 1 ? warnings[0] : `${warnings[0]} (and ${warnings.length - 1} more)`);
+      const song = parseTFMXFile(fileData, fileName, slot);
+      if (!song.tfmxNative) return;
+      const wasPlaying = transport.isPlaying;
+      if (wasPlaying) transport.stop();
+      const samplesEdited = gridBaseline.sampleIsEdited();
+      gridBaseline.setGridBaseline(gridBaseline.baselineOf(song.patterns), gridBaseline.extraBaselineOf(song.patterns));
+      if (samplesEdited) gridBaseline.markSampleEdited();
+      useFormatStore.setState({
+        ...(fmt.tfmxFileData ? { tfmxFileData: fileData } : {}),
+        uadePatternLayout: song.uadePatternLayout ?? null,
+        tfmxTimingTable: song.tfmxTimingTable ?? null,
+      });
+      fmt.setTFMXNative(song.tfmxNative);
+      fmt.setTFMXSelectedPattern(0);
       tracker.loadPatterns(song.patterns);
       tracker.setPatternOrder(song.songPositions);
       tracker.setCurrentPosition(0, true);
+      transport.setSpeed(song.initialSpeed);
+      transport.setBPM(song.initialBPM);
+      if (wasPlaying) await transport.play({ countIn: false });
       return;
     }
     case 'maxtrax': {

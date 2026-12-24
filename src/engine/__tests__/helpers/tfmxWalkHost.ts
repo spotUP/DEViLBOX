@@ -57,7 +57,7 @@ export interface TfmxWalkSession {
 export interface TfmxWalkHost {
   /** `smpl`: the sample file of a two-file module (mdat + smpl). */
   open(bytes: Uint8Array, subsong: number, smpl?: Uint8Array): TfmxWalkSession;
-  songs(bytes: Uint8Array): number;
+  songs(bytes: Uint8Array, smpl?: Uint8Array): number;
   /** Run `ticks` ticks of subsong `subsong` with the walk on; the records, and the voices the decoder plays. */
   walk(bytes: Uint8Array, subsong: number, ticks: number): { records: HippelWalkRecord[]; voices: number };
 }
@@ -128,7 +128,7 @@ export async function loadTfmxWalkModule(): Promise<TfmxWalkHost> {
     };
   };
   return {
-    songs(bytes) { load(bytes, 0); return w._tfmx_module_songs(ctx); },
+    songs(bytes, smpl) { load(bytes, 0, smpl); return w._tfmx_module_songs(ctx); },
     open: openSession,
     walk(bytes, subsong, ticks) {
       const session = openSession(bytes, subsong);

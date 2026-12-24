@@ -15,6 +15,8 @@
 
 #include "TFMXDecoder.h"
 
+#include <algorithm>
+
 #include <cstdlib>  // srand(); no longer reached through other headers with current emscripten
 #include <cstring>
 
@@ -422,9 +424,20 @@ bool TFMXDecoder::init(void *data, udword length, int songNumber) {
         vSongs.push_back(input.startSongHint);
     }
     
-    admin.startSong = (songNumber < 0) ? 0 : songNumber;
-    if (admin.startSong > static_cast<int>(vSongs.size()-1)) {
-        admin.startSong = 0;
+    // DEViLBOX: songNumber is the song slot of the file header (0-31), the number the original player takes,
+    // not a position in vSongs, which leaves out silent, duplicate and fragment slots. A chosen slot that
+    // findSongs() left out plays what the header defines; an unused one falls back to the first song.
+    admin.startSong = 0;
+    if (input.startSongHint < 0 && songNumber >= 0 && songNumber < 32) {
+        std::vector<ubyte>::iterator it = std::find(vSongs.begin(), vSongs.end(), songNumber);
+        int s1 = readBEuword(pBuf,offsets.header+0x100+(songNumber<<1));
+        int s2 = readBEuword(pBuf,offsets.header+0x140+(songNumber<<1));
+        if (it == vSongs.end() && s1 <= s2 && s2 < 0x1ff) {
+            it = vSongs.insert(it, songNumber);
+        }
+        if (it != vSongs.end()) {
+            admin.startSong = it - vSongs.begin();
+        }
     }
     restart();
     admin.initialized = true;
@@ -458,6 +471,11 @@ void TFMXDecoder::restart() {
         if (variant.bpmSpeed5) {
             admin.speed = 5;
         }
+    }
+    else {
+        // DEViLBOX: a small tempo word is a speed at 50 Hz; without this the rate a 7 voice step set
+        // before (the dry run in init, or the song before its loop) stays.
+        setRate(50<<8);
     }
     admin.startSpeed = admin.speed;
     admin.count = 0;  // quick start

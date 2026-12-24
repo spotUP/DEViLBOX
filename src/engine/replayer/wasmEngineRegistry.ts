@@ -852,7 +852,7 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     needsDirectRouting: true,
     staticRef: null,
     dynamicResolver: async () => (await import('@/engine/tfmx/TFMXEngine')).TFMXEngine as unknown as WASMSingletonStatic,
-    getLoadArgs: (song: TrackerSong) => [song.tfmxSmplData],
+    getLoadArgs: (song: TrackerSong) => [song.tfmxSmplData, song.tfmxNative?.activeSubsong ?? 0],
     ...GRID_FRAME_SEEK,
     startTargetOf: tfmxStartFrame,
   },

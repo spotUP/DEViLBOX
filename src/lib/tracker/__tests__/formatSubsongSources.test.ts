@@ -17,7 +17,7 @@ import type { FormatStore } from '@stores/useFormatStore';
 const parseTFMXFile = vi.fn();
 vi.mock('@lib/import/formats/TFMXParser', () => ({ parseTFMXFile: (...a: unknown[]) => parseTFMXFile(...a) }));
 
-/** Song table with slots 0, 2 and 5 in use (start <= end, start below 0x4000). */
+/** Song table with slots 0, 2 and 5 in use (start <= end, end below 0x1ff). */
 function tfmxNative(active: number): TFMXNativeData {
   const songStarts = Array(32).fill(0x4000);
   const songEnds = Array(32).fill(0);
@@ -68,10 +68,30 @@ describe('format subsong sources', () => {
     expect(tfmxValidSubsongs(tfmxNative(2))).toEqual([0, 2, 5]);
     useFormatStore.setState({ tfmxNative: tfmxNative(2), uadeEditableFileData: new ArrayBuffer(8), uadeEditableFileName: 'mdat.test' });
     expect(subsongStatus(base())).toEqual({ source: 'tfmx', count: 3, current: 1 });
-    parseTFMXFile.mockReturnValue({ tfmxNative: tfmxNative(5), patterns: [], songPositions: [0] });
+    parseTFMXFile.mockReturnValue({ tfmxNative: tfmxNative(5), patterns: [], songPositions: [0], initialSpeed: 5, initialBPM: 125 });
     await switchSubsong(2);
     expect(parseTFMXFile).toHaveBeenCalledWith(expect.any(ArrayBuffer), 'mdat.test', 5);
     expect(useFormatStore.getState().tfmxNative?.activeSubsong).toBe(5);
+  });
+
+  it('a TFMX song switch takes the times, layout and speed of the new song and starts a playing song again', async () => {
+    const transport = useTransportStore.getState();
+    const play = vi.fn(async () => {}), stop = vi.fn();
+    useTransportStore.setState({ isPlaying: true, play, stop });
+    const table = [{ patternIndex: 0, row: 0, cumulativeJiffies: 0 }], layout = { formatId: 'tfmx' };
+    useFormatStore.setState({ tfmxNative: tfmxNative(2), tfmxFileData: new ArrayBuffer(8), uadePatternLayout: null, tfmxTimingTable: null, uadeEditableFileData: new ArrayBuffer(8), uadeEditableFileName: 'mdat.test' });
+    parseTFMXFile.mockReturnValue({ tfmxNative: tfmxNative(5), patterns: [], songPositions: [0], tfmxTimingTable: table, uadePatternLayout: layout, initialSpeed: 4, initialBPM: 140 });
+    try {
+      await switchSubsong(2);
+      expect(useFormatStore.getState().tfmxTimingTable).toEqual(table);
+      expect(useFormatStore.getState().uadePatternLayout).toEqual(layout);
+      expect(useTransportStore.getState()).toMatchObject({ speed: 4, bpm: 140 });
+      expect(stop).toHaveBeenCalledTimes(1);
+      expect(play).toHaveBeenCalledTimes(1);
+    } finally {
+      useTransportStore.setState({ isPlaying: false, play: transport.play, stop: transport.stop });
+      useFormatStore.setState({ tfmxFileData: null, tfmxTimingTable: null, uadePatternLayout: null });
+    }
   });
 
   it('MaxTrax scores are the subsongs; the switch sets the shown score', async () => {
