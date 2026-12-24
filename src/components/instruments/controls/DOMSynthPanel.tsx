@@ -336,6 +336,7 @@ const DOMSynthControl: React.FC<ControlProps> = ({ descriptor, value, onChange, 
             value={numVal}
             min={descriptor.min ?? 0}
             max={descriptor.max ?? 1}
+            step={descriptor.step}
             defaultValue={descriptor.defaultValue}
             onChange={(v) => onChange(v)}
             label={descriptor.label}

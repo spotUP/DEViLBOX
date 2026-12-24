@@ -2,17 +2,17 @@
  * MelodicaControls - Custom melodica reed instrument editor
  *
  * Breath, tone, vibrato, playing controls with Knob components.
- * Interacts with VSTBridge synth via setParameter().
+ * A moved knob is stored in the instrument; the store sends it to the synth (useBridgeParameters).
  * Falls back to VSTBridgePanel if synth not yet loaded.
  */
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React from 'react';
 import { Knob } from '@components/controls/Knob';
 import { Loader } from 'lucide-react';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
-import { getToneEngine } from '@engine/ToneEngine';
 import type { InstrumentConfig } from '@typedefs/instrument';
-import type { VSTBridgeSynth } from '@engine/vstbridge/VSTBridgeSynth';
+import { MELODICA_PARAMETER_ORDER } from '@engine/vstbridge/reedAndOrganParams';
+import { useBridgeParameters } from './useBridgeParameters';
 import { VSTBridgePanel } from './VSTBridgePanel';
 
 // Parameter IDs matching MelodicaSynth.cpp
@@ -40,60 +40,9 @@ export const MelodicaControls: React.FC<MelodicaControlsProps> = ({
   instrument,
   onChange,
 }) => {
-  const [params, setParams] = useState<number[]>([...DEFAULTS]);
-  const [synthReady, setSynthReady] = useState(false);
-  const synthRef = useRef<VSTBridgeSynth | null>(null);
+  const { params, synthReady, setParam } = useBridgeParameters(instrument, onChange, MELODICA_PARAMETER_ORDER, DEFAULTS);
 
   const { accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#2dd4bf');
-
-  // Connect to the VSTBridge synth
-  useEffect(() => {
-    let cancelled = false;
-
-    const connect = async () => {
-      try {
-        const engine = getToneEngine();
-        const key = engine.getInstrumentKey(instrument.id, -1);
-        const synth = engine.instruments?.get(key) as VSTBridgeSynth | null;
-        if (!synth || !('setParameter' in synth)) {
-          setTimeout(() => { if (!cancelled) connect(); }, 500);
-          return;
-        }
-        if ('ensureInitialized' in synth) {
-          await (synth as VSTBridgeSynth).ensureInitialized();
-        }
-        synthRef.current = synth;
-        if ('getParams' in synth) {
-          const wasmParams = synth.getParams();
-          const vals = DEFAULTS.map((def, i) =>
-            i < wasmParams.length ? (wasmParams[i].defaultValue ?? def) : def
-          );
-          if (!cancelled) {
-            setParams(vals);
-            setSynthReady(true);
-          }
-        } else {
-          if (!cancelled) setSynthReady(true);
-        }
-      } catch {
-        setTimeout(() => { if (!cancelled) connect(); }, 1000);
-      }
-    };
-
-    connect();
-    return () => { cancelled = true; };
-  }, [instrument.id]);
-
-  const setParam = useCallback((id: number, value: number) => {
-    setParams(prev => {
-      const next = [...prev];
-      next[id] = value;
-      return next;
-    });
-    if (synthRef.current) {
-      synthRef.current.setParameter(id, value);
-    }
-  }, []);
 
   if (!synthReady) {
     return (

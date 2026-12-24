@@ -348,6 +348,112 @@ const CHIP_ROWS: Array<[type: SynthType, prefix: string, rows: Row[]]> = [
   ['MAMEDOC', 'mamedoc', chipRows('MAMEES5503').map((r) => (r.key === 'volume' ? { ...r, def: 1 } : r))],
 ];
 
+// ── Synths that borrowed another synth's page ────────────────────────────────
+
+/** Ranges from juce-wasm/tonewheel/TonewheelOrganSynth.cpp; the keys are TONEWHEEL_PARAMETER_ORDER. */
+const TONEWHEEL_ROWS: Row[] = [
+  ...whole(SYNTHESIS, [['drawbar16', "Drawbar 16'", 8, 0, 8], ['drawbar513', "Drawbar 5 1/3'", 8, 0, 8], ['drawbar8', "Drawbar 8'", 8, 0, 8], ['drawbar4', "Drawbar 4'", 0, 0, 8],
+    ['drawbar223', "Drawbar 2 2/3'", 0, 0, 8], ['drawbar2', "Drawbar 2'", 0, 0, 8], ['drawbar135', "Drawbar 1 3/5'", 0, 0, 8], ['drawbar113', "Drawbar 1 1/3'", 0, 0, 8], ['drawbar1', "Drawbar 1'", 0, 0, 8]]),
+  choice(SYNTHESIS, 'percussion', 'Percussion', 0, ['Off', '2nd', '3rd']),
+  choice(SYNTHESIS, 'percussionFast', 'Percussion Fast', 1, OFF_ON), choice(SYNTHESIS, 'percussionSoft', 'Percussion Soft', 0, OFF_ON),
+  choice(MODULATION, 'vibratoType', 'Vibrato Type', 2, ['V1', 'V2', 'V3', 'C1', 'C2', 'C3']),
+  ...knobs(MODULATION, 0, 1, [['vibratoDepth', 'Vibrato Depth', 0.5]]),
+  ...knobs(EFFECTS, 0, 1, [['click', 'Key Click', 0.3], ['overdrive', 'Overdrive', 0]]),
+  ...knobs(OUTPUT, 0, 1, [['volume', 'Volume', 0.8]]),
+];
+
+/** Ranges from juce-wasm/melodica/MelodicaSynth.cpp; the keys are MELODICA_PARAMETER_ORDER. */
+const MELODICA_ROWS: Row[] = [
+  ...knobs(SYNTHESIS, 0, 1, [['breath', 'Breath', 0.7], ['brightness', 'Brightness', 0.5]]),
+  ...knobs(ENVELOPE, 0, 1, [['attack', 'Attack', 0.15], ['release', 'Release', 0.2]]),
+  ...knobs(MODULATION, 0, 1, [['vibratoRate', 'Vibrato Rate', 4.5, 0, 10], ['vibratoDepth', 'Vibrato Depth', 0.2]]),
+  ...knobs(SYNTHESIS, 0, 1, [['portamento', 'Portamento', 0.1]]),
+  ...knobs(OUTPUT, 0, 1, [['volume', 'Volume', 0.8]]),
+  ...knobs(SYNTHESIS, 0, 1, [['detune', 'Detune', 5, -50, 50], ['noise', 'Noise', 0.15]]),
+];
+
+/** The keys and ranges of the amsynth panel (constants/synthLayouts/amsynth.ts). */
+const AMSYNTH_WAVES = ['Sine', 'Pulse', 'Saw', 'Noise', 'Random'];
+const AMSYNTH_ROWS: Row[] = [
+  ...knobs(FILTER, 0, 1, [['filterCutoff', 'Cutoff', 0.8, -0.5, 1.5], ['filterResonance', 'Resonance', 0.3, 0, 0.97], ['filterEnvAmount', 'Filter Envelope Amount', 4, -16, 16]]),
+  ...knobs(ENVELOPE, 0, 2.5, [['ampAttack', 'Attack', 0.01], ['ampDecay', 'Decay', 0.5], ['ampSustain', 'Sustain', 0.8, 0, 1], ['ampRelease', 'Release', 0.3]]),
+  ...knobs(OUTPUT, 0, 1, [['masterVol', 'Volume', 0.7]]),
+  ...knobs(ENVELOPE, 0, 2.5, [['filterAttack', 'Filter Attack', 0.01], ['filterDecay', 'Filter Decay', 0.5], ['filterSustain', 'Filter Sustain', 0.8, 0, 1], ['filterRelease', 'Filter Release', 0.3]]),
+  choice(FILTER, 'filterType', 'Filter Type', 0, ['Low Pass', 'High Pass', 'Band Pass', 'Band Stop', 'Bypass']),
+  choice(FILTER, 'filterSlope', 'Filter Slope', 1, ['12 dB', '24 dB']),
+  ...knobs(FILTER, 0, 1, [['filterKbdTrack', 'Filter Key Track', 0.5], ['filterVelSens', 'Filter Velocity', 0.5]]),
+  choice(SYNTHESIS, 'osc1Waveform', 'Oscillator 1 Waveform', 2, AMSYNTH_WAVES), choice(SYNTHESIS, 'osc2Waveform', 'Oscillator 2 Waveform', 2, AMSYNTH_WAVES),
+  ...knobs(SYNTHESIS, 0, 1, [['osc1Pulsewidth', 'Oscillator 1 Pulse Width', 0.5], ['osc2Pulsewidth', 'Oscillator 2 Pulse Width', 0.5], ['oscMix', 'Oscillator Mix', 0, -1], ['osc2Detune', 'Oscillator 2 Detune', 0, -1]]),
+  ...whole(SYNTHESIS, [['osc2Range', 'Oscillator 2 Octave', 0, -3, 4], ['osc2Pitch', 'Oscillator 2 Semitones', 0, -12, 12]]),
+  choice(SYNTHESIS, 'osc2Sync', 'Oscillator 2 Sync', 0, OFF_ON), choice(SYNTHESIS, 'oscMixMode', 'Oscillator Mix Mode', 0, ['Mix', 'Ring']),
+  ...knobs(LFO, -1, 1, [['lfoFreq', 'LFO Rate', 3, 0, 7.5], ['freqModAmount', 'LFO To Pitch', 0, 0, 1.26], ['filterModAmount', 'LFO To Filter', 0], ['ampModAmount', 'LFO To Amplifier', 0]]),
+  choice(LFO, 'lfoWaveform', 'LFO Waveform', 0, ['Sine', 'Square', 'Triangle', 'Noise', 'Random', 'Saw Up', 'Saw Down']),
+  choice(LFO, 'freqModOsc', 'LFO Pitch Target', 0, ['Both', 'Oscillator 1', 'Oscillator 2']),
+  ...knobs(EFFECTS, 0, 1, [['distortionCrunch', 'Distortion', 0, 0, 0.9], ['reverbWet', 'Reverb', 0], ['reverbRoomsize', 'Reverb Size', 0.5], ['reverbDamp', 'Reverb Damping', 0.5], ['reverbWidth', 'Reverb Width', 0.5]]),
+  ...knobs(ENVELOPE, 0, 1, [['ampVelSens', 'Amplifier Velocity', 0.5]]),
+  ...knobs(SYNTHESIS, 0, 1, [['portamentoTime', 'Portamento', 0]]),
+  choice(SYNTHESIS, 'portamentoMode', 'Portamento Mode', 0, ['Always', 'Legato']), choice(SYNTHESIS, 'keyboardMode', 'Keyboard Mode', 0, ['Poly', 'Mono', 'Legato']),
+];
+
+/** The stops aeolus-wasm/src/aeolus_bridge.cpp plays, with its names. The config holds more stops that the wasm ignores. */
+const AEOLUS_ROWS: Row[] = [
+  ...knobs(OUTPUT, 0, 1, [['volume', 'Volume', 0.8], ['greatExpression', 'Great Expression', 1], ['swellExpression', 'Swell Expression', 0.7]]),
+  choice(MODULATION, 'tremulantOn', 'Tremulant', 0, OFF_ON),
+  ...knobs(MODULATION, 0, 1, [['tremulantSpeed', 'Tremulant Speed', 0.5], ['tremulantDepth', 'Tremulant Depth', 0.5]]),
+  ...knobs(EFFECTS, 0, 1, [['reverbAmount', 'Reverb', 0.3], ['reverbSize', 'Reverb Size', 0.5]]),
+  ...["Principal 8'", "Octave 4'", "Fifteenth 2'", 'Mixture III', "Flute 8'", "Bourdon 16'", "Trumpet 8'"].map((n, i) => choice(SYNTHESIS, `greatStop${i}`, `Great ${n}`, i === 0 || i === 4 ? 1 : 0, OFF_ON)),
+  ...["Gedackt 8'", "Salicional 8'", 'Voix Celeste', "Oboe 8'"].map((n, i) => choice(SYNTHESIS, `swellStop${i}`, `Swell ${n}`, i < 2 ? 1 : 0, OFF_ON)),
+  ...["Subbass 16'", "Principalbass 8'", "Trompete 8'"].map((n, i) => choice(SYNTHESIS, `pedalStop${i}`, `Pedal ${n}`, i === 0 ? 1 : 0, OFF_ON)),
+  ...knobs(SYNTHESIS, 415, 466, [['tuning', 'Tuning', 440]]),
+];
+
+const V2_SPEECH_ROWS: Row[] = [
+  ...whole(SYNTHESIS, [['speed', 'Speed', 64, 0, 127], ['pitch', 'Pitch', 64, 0, 127], ['formantShift', 'Formant Shift', 64, 0, 127]]),
+  choice(SYNTHESIS, 'singMode', 'Sing Mode', 1, OFF_ON), choice(SYNTHESIS, 'vowelLoopSingle', 'Loop Single Vowel', 1, OFF_ON),
+];
+
+/** MadBrain 4FM2F: the key is the machine's parameter index (BUZZMACHINE_INFO); oscillator 4 comes first in the machine. */
+const fm2fOscillator = (n: number): Row[] => {
+  const at = 1 + (4 - n) * 8;
+  const o = `Oscillator ${n}`;
+  return [
+    ...whole(SYNTHESIS, [[at, `${o} Waveform`, 1, 1, 16], [at + 1, `${o} Frequency Ratio`, 1, 0, 32], [at + 2, `${o} Fine Tune`, 0, 0, 254], [at + 3, `${o} Volume`, n === 1 ? 56 : 32, 0, 64]]),
+    ...whole(ENVELOPE, [[at + 4, `${o} Attack`, 32, 0, 32], [at + 5, `${o} Decay`, 8, 0, 32], [at + 6, `${o} Sustain`, 31, 0, 63], [at + 7, `${o} Release`, 16, 0, 32]]),
+  ];
+};
+const BUZZ_4FM2F_ROWS: Row[] = [
+  ...whole(FILTER, [[33, 'Cutoff', 108, 0, 128], [34, 'Resonance', 0, 0, 128], [35, 'Filter Key Follow', 0, 0, 128], [36, 'Filter Envelope Depth', 0, 0, 128]]),
+  ...whole(ENVELOPE, [[37, 'Filter Attack', 32, 0, 32], [38, 'Filter Decay', 8, 0, 32], [39, 'Filter Sustain', 31, 0, 63], [40, 'Filter Release', 16, 0, 32]]),
+  ...[1, 2, 3, 4].flatMap(fm2fOscillator),
+  ...whole(SYNTHESIS, [[0, 'Routing', 1, 1, 15]]),
+];
+
+/** What BuzzmachineGenerator.applyTB303Config reads; the key is the path inside the tb303 config. */
+const BUZZ_3O3_ROWS: Row[] = [
+  ...knobs(FILTER, 0, 1, [['filter.cutoff', 'Cutoff', 0.5], ['filter.resonance', 'Resonance', 0.5], ['filterEnvelope.envMod', 'Envelope Modulation', 0.5]]),
+  ...knobs(ENVELOPE, 0, 1, [['filterEnvelope.decay', 'Decay', 0.5], ['accent.amount', 'Accent', 0.5]]),
+  choice(SYNTHESIS, 'oscillator.waveformBlend', 'Waveform', 0, ['Saw', 'Square']),
+  ...knobs(EFFECTS, 0, 1, [['overdrive.amount', 'Overdrive', 0]]),
+  ...knobs(OUTPUT, 0, 1, [['volume', 'Volume', 1]]),
+  ...knobs(SYNTHESIS, 0, 1, [['tuning', 'Tuning', 0.5], ['slide.time', 'Slide Time', 0.162]]),
+  ...knobs(ENVELOPE, 0, 1, [['devilFish.accentDecay', 'Accent Decay', 0.057], ['devilFish.vegDecay', 'Volume Envelope Decay', 0.5], ['devilFish.vegSustain', 'Volume Envelope Sustain', 0], ['devilFish.softAttack', 'Soft Attack', 0.25]]),
+  ...knobs(FILTER, 0, 1, [['devilFish.filterTracking', 'Filter Tracking', 0]]),
+];
+
+/** The InStereo! 1.0 instrument fields, with the ranges of its panel (InStereo2Controls.tsx). */
+const INSTEREO1_ROWS: Row[] = [
+  ...whole(OUTPUT, [['volume', 'Volume', 64, 0, 64]]),
+  ...whole(SYNTHESIS, [['waveformLength', 'Waveform Length', 256, 2, 256], ['portamentoSpeed', 'Portamento Speed', 0, 0, 255]]),
+  ...whole(MODULATION, [['vibratoDelay', 'Vibrato Delay', 0, 0, 255], ['vibratoSpeed', 'Vibrato Speed', 0, 0, 255], ['vibratoLevel', 'Vibrato Level', 128, 0, 255]]),
+  ...whole(ENVELOPE, [['adsrLength', 'Envelope Length', 0, 0, 127], ['adsrRepeat', 'Envelope Repeat', 0, 0, 127], ['sustainPoint', 'Sustain Point', 0, 0, 127], ['sustainSpeed', 'Sustain Speed', 0, 0, 255]]),
+  ...whole(LFO, [['amfLength', 'Pitch Table Length', 0, 0, 127], ['amfRepeat', 'Pitch Table Repeat', 0, 0, 127]]),
+  choice(SYNTHESIS, 'egMode', 'Waveform Generator Mode', 0, ['Disabled', 'Calculated', 'Free']),
+  ...whole(SYNTHESIS, [['egStartLen', 'Waveform Generator Start', 0, 0, 255], ['egStopRep', 'Waveform Generator Stop', 0, 0, 255], ['egSpeedUp', 'Waveform Generator Speed Up', 0, 0, 255], ['egSpeedDown', 'Waveform Generator Speed Down', 0, 0, 255]]),
+];
+
+/** The rest of the Tunefish page is in synthParameterMaps.ts. The synth reads the five vowels as 0, 0.25 ... 1. */
+const TUNEFISH_VOWEL_ROWS: Row[] = [choice(EFFECTS, 'formantMode', 'Formant Vowel', 0, ['A', 'E', 'I', 'O', 'U'], 4)];
+
 // ── Routes made from the rows ────────────────────────────────────────────────
 
 export interface StandaloneRoute {
@@ -385,6 +491,15 @@ export const STANDALONE_ROUTES: ReadonlyArray<[id: string, route: StandaloneRout
   ...configRoutes('helm', HELM_ROWS, 'parameters'),
   ...configRoutes('sorcer', SORCER_ROWS, 'parameters'),
   ...configRoutes('obxf', OBXF_ROWS, 'parameters'),
+  ...configRoutes('tonewheel', TONEWHEEL_ROWS, 'parameters'),
+  ...configRoutes('melodica', MELODICA_ROWS, 'parameters'),
+  ...configRoutes('amsynth', AMSYNTH_ROWS),
+  ...configRoutes('aeolus', AEOLUS_ROWS),
+  ...configRoutes('v2Speech', V2_SPEECH_ROWS),
+  ...configRoutes('buzz4fm2f', BUZZ_4FM2F_ROWS, 'buzzmachine.parameters'),
+  ...configRoutes('buzz3o3', BUZZ_3O3_ROWS, 'tb303'),
+  ...configRoutes('inStereo1', INSTEREO1_ROWS),
+  ...configRoutes('tunefish', TUNEFISH_VOWEL_ROWS),
   ...CHIP_ROWS.flatMap(([, prefix, rows]) => configRoutes(prefix, rows, 'parameters')),
 ];
 
@@ -400,6 +515,8 @@ const VOLUME_NKS_PARAMETERS: NKSParameter[] = page('mixer', knobs(OUTPUT, 0, 1, 
 export const VOLUME_ONLY_TYPES = [
   // Hosts: the parameters differ per plugin, patch, SynthDef or project.
   'WAM', 'WAMFaustFlute', 'WAMOBXd', 'WAMSynth101', 'WAMTinySynth', 'SuperCollider', 'SunVoxSynth', 'SunVoxModular', 'ModularSynth',
+  // Jeskola Noise: its six knobs are track parameters, which BUZZMACHINE_INFO does not list.
+  'BuzzNoise',
   // Keyboard voices of a song format: the imported instrument data is the sound.
   'SunTronicSynth', 'HippelStSynth', 'MedleySynth', 'LMESynth', 'SynTrackerSynth', 'GlueMonSynth', 'MajorTomSynth', 'AProSysSynth', 'JxsSynth',
   // Whole-song replayers.
@@ -454,5 +571,14 @@ export const STANDALONE_PAGES: Partial<Record<SynthType, NKSParameter[]>> = {
   Helm: page('helm', HELM_ROWS),
   Sorcer: page('sorcer', SORCER_ROWS),
   OBXf: page('obxf', OBXF_ROWS),
+  TonewheelOrgan: page('tonewheel', TONEWHEEL_ROWS),
+  Melodica: page('melodica', MELODICA_ROWS),
+  Amsynth: page('amsynth', AMSYNTH_ROWS),
+  Aeolus: page('aeolus', AEOLUS_ROWS),
+  V2Speech: page('v2Speech', V2_SPEECH_ROWS),
+  Buzz4FM2F: page('buzz4fm2f', BUZZ_4FM2F_ROWS),
+  Buzz3o3: page('buzz3o3', BUZZ_3O3_ROWS),
+  Buzz3o3DF: page('buzz3o3', BUZZ_3O3_ROWS),
+  InStereo1Synth: page('inStereo1', INSTEREO1_ROWS),
   ...Object.fromEntries(CHIP_ROWS.map(([type, prefix, rows]) => [type, page(prefix, rows)])),
 };

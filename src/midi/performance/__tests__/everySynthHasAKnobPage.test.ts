@@ -9,7 +9,7 @@ import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 const live = new Map<number, Record<string, unknown>>();
 const applied: unknown[] = [];
 vi.mock('@engine/ToneEngine', () => ({
-  getToneEngine: () => new Proxy({ instruments: live, updateComplexSynthParameters: (_id: number, c: unknown) => { applied.push(c); }, updateMAMEChipParam: (_id: number, key: string, value: number) => { applied.push({ [key]: value }); }, updateUpRoughSoftsynthParameters: (_id: number, c: unknown) => { applied.push(c); } }, {
+  getToneEngine: () => new Proxy({ instruments: live, updateComplexSynthParameters: (_id: number, c: unknown) => { applied.push(c); }, updateMAMEChipParam: (_id: number, key: string, value: number) => { applied.push({ [key]: value }); }, updateUpRoughSoftsynthParameters: (_id: number, c: unknown) => { applied.push(c); }, updateBuzzmachineParameters: (_id: number, c: unknown) => { applied.push(c); }, updateTB303Parameters: (_id: number, c: unknown) => { applied.push(c); } }, {
     get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : () => undefined),
   }),
 }));
@@ -35,11 +35,17 @@ import { INSERT_PARAMS } from '@/engine/uprough/effects/insertEffects';
 import { VFX_PARAM_DEFAULTS } from '@/engine/vfx/VFXSynth';
 import { HELM_PARAMETER_ORDER } from '@/lib/helmPresetLoader';
 import { OBXF_PARAMETER_ORDER } from '@/engine/vstbridge/obxfParams';
+import { MELODICA_PARAMETER_ORDER, TONEWHEEL_PARAMETER_ORDER } from '@/engine/vstbridge/reedAndOrganParams';
+import { DEFAULT_AMSYNTH } from '@/engine/amsynth/AMSynthSynth';
+import { DEFAULT_AEOLUS } from '@/engine/aeolus/AeolusSynth';
+import { BUZZMACHINE_INFO, BuzzmachineType } from '@/engine/buzzmachines/BuzzmachineEngine';
+import { AMSYNTH_LAYOUT } from '@/constants/synthLayouts/amsynth';
+import { TUNEFISH_LAYOUT } from '@/constants/synthLayouts/tunefish';
 import { SYNTH_REGISTRY } from '@/engine/vstbridge/synth-registry';
 import { CHIP_SYNTH_DEFS } from '@/constants/chipParameters';
 import { VL1_LAYOUT } from '@/constants/synthLayouts/vl1';
 import { FLUIDSYNTH_LAYOUT } from '@/constants/synthLayouts/fluidsynth';
-import { DEFAULT_NARRATOR, DEFAULT_OSC_BASS, DEFAULT_CRUSH_BASS, DEFAULT_SONAR_PING, DEFAULT_RADIO_RISER, DEFAULT_SUB_SWELL } from '@typedefs/instrument';
+import { DEFAULT_NARRATOR, DEFAULT_OSC_BASS, DEFAULT_CRUSH_BASS, DEFAULT_SONAR_PING, DEFAULT_RADIO_RISER, DEFAULT_SUB_SWELL, DEFAULT_V2_SPEECH, DEFAULT_INSTEREO1, DEFAULT_TB303 } from '@typedefs/instrument';
 
 interface Known { min?: number; max?: number; def?: number }
 const wasm = async (read: (js: string, bin: Buffer) => Promise<{ params: Array<{ min: number; max: number; def: number }> }>, file: string) =>
@@ -48,6 +54,24 @@ const table = (rows: ReadonlyArray<{ id: string; lo: number; hi: number; def: nu
 const defaults = (values: object) => Object.fromEntries(Object.entries(values).map(([k, def]) => [k, { def: Number(def) }]));
 const layout = (l: { sections?: Array<{ controls: Array<{ key: string }> }>; tabs?: Array<{ sections: Array<{ controls: Array<{ key: string }> }> }> }) =>
   Object.fromEntries([...(l.sections ?? []), ...(l.tabs ?? []).flatMap((t) => t.sections)].flatMap((s) => s.controls).map((c) => [c.key, {}]));
+
+/** The MIN, MAX and DEFAULT tables of a synth's own C++ source, by name. */
+const cppTables = (file: string, order: readonly string[]) => {
+  const source = readFileSync(file, 'utf8');
+  const numbers = (name: string) => source.split(`PARAM_${name}[PARAM_COUNT] = {`)[1].split('};')[0].split(',').map((v) => parseFloat(v));
+  const [min, max, def] = [numbers('MINS'), numbers('MAXS'), numbers('DEFAULTS')];
+  expect([min.length, max.length, def.length]).toEqual([order.length, order.length, order.length]);
+  return Object.fromEntries(order.map((k, i) => [k, { min: min[i], max: max[i], def: def[i] }]));
+};
+/** The 0-1 tb303 values that the Oomek machines take from the config. */
+const oomek = (): Record<string, Known> => {
+  const read = readFileSync('src/engine/buzzmachines/BuzzmachineGenerator.ts', 'utf8').split(/applyTB303Config\([^)]*\)[^{;]*\{/)[1].split('\n  }\n')[0];
+  const flat = Object.entries(DEFAULT_TB303).flatMap(([k, v]): Array<[string, unknown]> =>
+    v && typeof v === 'object' ? Object.entries(v).map(([leaf, x]) => [`${k}.${leaf}`, x]) : [[k, v]]);
+  const all: Array<[string, unknown]> = [['tuning', undefined], ['oscillator.waveformBlend', undefined], ...flat];
+  return Object.fromEntries(all.filter(([k]) => new RegExp(`\\b${k.split('.').at(-1)}\\b`).test(read))
+    .map(([k, def]) => [k, { min: 0, max: 1, def: typeof def === 'number' ? def : undefined }]));
+};
 
 /** The parameters each synth has, read from the synth's own side. */
 const OWN: Partial<Record<SynthType, () => Record<string, Known> | Promise<Record<string, Known>>>> = {
@@ -82,6 +106,26 @@ const OWN: Partial<Record<SynthType, () => Record<string, Known> | Promise<Recor
     expect(defs).toHaveLength(OBXF_PARAMETER_ORDER.length);
     return Object.fromEntries(OBXF_PARAMETER_ORDER.map((n, i) => [n, { min: 0, max: 1, def: defs[i] }]));
   },
+  TonewheelOrgan: () => cppTables('juce-wasm/tonewheel/TonewheelOrganSynth.cpp', TONEWHEEL_PARAMETER_ORDER),
+  Melodica: () => cppTables('juce-wasm/melodica/MelodicaSynth.cpp', MELODICA_PARAMETER_ORDER),
+  Amsynth: () => {
+    const panel = new Map((AMSYNTH_LAYOUT.tabs ?? []).flatMap((t) => t.sections).concat(AMSYNTH_LAYOUT.sections ?? [])
+      .flatMap((s) => s.controls).map((c) => [c.key, c as Known]));
+    return Object.fromEntries(Object.entries(DEFAULT_AMSYNTH).map(([k, def]) => [k, { min: panel.get(k)?.min, max: panel.get(k)?.max, def: Number(def) }]));
+  },
+  // Only the keys that have an index in the wasm; the config holds more stops than it plays
+  Aeolus: () => {
+    const source = readFileSync('src/engine/aeolus/AeolusSynth.ts', 'utf8').replace(/\/\/.*$/gm, '');
+    const keys = [...source.split('CONFIG_KEYS: (keyof AeolusConfig)[] = [')[1].split('];')[0].matchAll(/'(\w+)'/g)].map((m) => m[1]);
+    const read = [...source.split('WASM_PARAM_INDEX: Record<number, number> = {')[1].split('};')[0].matchAll(/(\d+):\s*\d+/g)].map((m) => keys[Number(m[1])]);
+    return defaults(Object.fromEntries(read.map((k) => [k, DEFAULT_AEOLUS[k as keyof typeof DEFAULT_AEOLUS]])));
+  },
+  V2Speech: () => defaults(DEFAULT_V2_SPEECH),
+  Buzz4FM2F: () => Object.fromEntries(BUZZMACHINE_INFO[BuzzmachineType.MADBRAIN_4FM2F].parameters
+    .map((p) => [String(p.index), { min: p.minValue, max: p.maxValue, def: p.defaultValue }])),
+  Buzz3o3: oomek,
+  Buzz3o3DF: oomek,
+  InStereo1Synth: () => defaults(DEFAULT_INSTEREO1),
   // Only the keys the synth keeps; it ignores the rest of its panel
   CZ101: () => {
     const received = readFileSync('src/engine/cz101/CZ101Synth.ts', 'utf8').split('KNOB_KEYS: ReadonlySet<string> = new Set([')[1].split(']')[0];
@@ -99,6 +143,9 @@ const keyOf = (p: NKSParameter) => p.id.slice(p.id.indexOf('.') + 1);
 const volumeOnly = new Set<string>(VOLUME_ONLY_TYPES);
 const ownPages = Object.entries(STANDALONE_PAGES).filter(([t]) => !volumeOnly.has(t)) as Array<[SynthType, NKSParameter[]]>;
 
+/** By the page the app offers, so a synth that borrows another synth's page is checked too. */
+const checkedPages = [...new Set([...ownPages.map(([t]) => t), ...Object.keys(OWN) as SynthType[]])].map((t): [SynthType, NKSParameter[]] => [t, SYNTH_PARAMETER_MAPS[t]!]);
+
 let frames: FrameRequestCallback[] = [];
 beforeEach(() => { frames = []; vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => frames.push(f)); });
 
@@ -111,7 +158,7 @@ describe('knob pages', () => {
     expect(missing).toEqual([]);
   });
 
-  it.each(ownPages)('%s names only parameters the synth has, with its range and default', async (type, page) => {
+  it.each(checkedPages)('%s names only parameters the synth has, with its range and default', async (type, page) => {
     const own = await (OWN[type] ?? (CHIP_SYNTH_DEFS[type] && (() => chip(type))))?.();
     expect(own, `${type} has no parameter source in this test`).toBeDefined();
     for (const p of page) {
@@ -128,7 +175,7 @@ describe('knob pages', () => {
     expect(SYNTH_PARAMETER_MAPS[type]!.map(keyOf).sort()).toEqual(Object.keys(own).sort());
   });
 
-  it.each(['Helm', 'Sorcer', 'OBXf'] as const)('%s plays its saved knobs after a load', (type) => {
+  it.each(['Helm', 'Sorcer', 'OBXf', 'TonewheelOrgan', 'Melodica'] as const)('%s plays its saved knobs after a load', (type) => {
     const bridge = SYNTH_REGISTRY.get(type)!;
     expect(bridge.configKey).toBe('parameters');
     for (const p of SYNTH_PARAMETER_MAPS[type]!) expect(bridge.paramMapping, p.id).toHaveProperty(keyOf(p));
@@ -150,11 +197,11 @@ describe('knob pages', () => {
     const others = VOLUME_ONLY_TYPES.filter((t) => !WHOLE_SONG_SYNTH_TYPES.has(t));
     expect(others).toEqual([
       'WAM', 'WAMFaustFlute', 'WAMOBXd', 'WAMSynth101', 'WAMTinySynth', 'SuperCollider', 'ModularSynth',
-      'SunTronicSynth', 'HippelStSynth', 'MedleySynth', 'LMESynth', 'SynTrackerSynth', 'GlueMonSynth', 'MajorTomSynth', 'AProSysSynth', 'JxsSynth',
+      'BuzzNoise', 'SunTronicSynth', 'HippelStSynth', 'MedleySynth', 'LMESynth', 'SynTrackerSynth', 'GlueMonSynth', 'MajorTomSynth', 'AProSysSynth', 'JxsSynth',
     ]);
   });
 
-  it.each(['Helm', 'Sorcer', 'OBXf'] as const)('%s keeps a knob moved from a controller in the song', (synthType) => {
+  it.each(['Helm', 'Sorcer', 'OBXf', 'TonewheelOrgan', 'Melodica'] as const)('%s keeps a knob moved from a controller in the song', (synthType) => {
     useInstrumentStore.setState({
       instruments: [{ id: 1, name: 'x', type: 'synth', synthType, volume: -12, pan: 0, effects: [], parameters: {} } as unknown as InstrumentConfig],
       currentInstrumentId: 1,
@@ -165,7 +212,8 @@ describe('knob pages', () => {
     expect(useInstrumentStore.getState().instruments[0].parameters).toEqual({ [keyOf(knob)]: knob.max });
   });
 
-  const typeOf = (id: string) => ownPages.find(([, page]) => page.some((p) => p.id === id))![0];
+  const typeOf = (id: string) => (ownPages.find(([, page]) => page.some((p) => p.id === id))
+    ?? (Object.entries(SYNTH_PARAMETER_MAPS) as Array<[SynthType, NKSParameter[]]>).find(([, page]) => page.some((p) => p.id === id)))![0];
   it.each(STANDALONE_ROUTES.map(([id, r]): [string, typeof r] => [id, r]))('%s reaches the synth in its own units', (id, route) => {
     const synthType = typeOf(id);
     const set = vi.fn();
@@ -173,7 +221,7 @@ describe('knob pages', () => {
     live.set((1 << 16) | 0xffff, { set });
     applied.length = 0;
     useInstrumentStore.setState({
-      instruments: [{ id: 1, name: 'x', type: 'synth', synthType, volume: -12, pan: 0, effects: [], parameters: {} } as unknown as InstrumentConfig],
+      instruments: [{ id: 1, name: 'x', type: 'synth', synthType, volume: -12, pan: 0, effects: [], parameters: {}, tb303: DEFAULT_TB303 } as unknown as InstrumentConfig],
       currentInstrumentId: 1,
     });
     routeParameterToEngine(id, 1, 1);
@@ -182,7 +230,17 @@ describe('knob pages', () => {
     const read = (o: unknown, path: string[]) => path.reduce<unknown>((v, k) => (v as Record<string, unknown> | undefined)?.[k], o);
     const [block, ...rest] = route.path.split('.');
     expect(read(useInstrumentStore.getState().instruments[0], [block, ...rest])).toBe(top);
-    expect(read(applied.at(-1), rest)).toBe(top);
+    // InStereo1Synth reads the stored instrument again at each note, so nothing is sent to it
+    if (synthType !== 'InStereo1Synth') expect(read(applied.at(-1), rest)).toBe(top);
     expect(set).not.toHaveBeenCalled();
+  });
+
+  it('lets the Tunefish vowel be chosen in the editor and from a controller', () => {
+    const vowels = ['A', 'E', 'I', 'O', 'U'];
+    const knob = TUNEFISH_LAYOUT.tabs!.flatMap((t) => t.sections).flatMap((s) => s.controls).find((c) => c.key === 'formantMode');
+    expect(knob, 'the editor has no vowel control').toMatchObject({ type: 'knob', min: 0, max: 1, step: 0.25 });
+    const shown = (knob as { formatValue: (v: number) => string }).formatValue;
+    expect([0, 0.25, 0.5, 0.75, 1].map(shown)).toEqual(vowels);
+    expect(Object.values(SYNTH_PARAMETER_MAPS).flat().find((p) => p?.id === 'tunefish.formantMode')).toMatchObject({ min: 0, max: 4, valueStrings: vowels });
   });
 });

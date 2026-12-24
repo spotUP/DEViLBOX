@@ -161,9 +161,10 @@ export const TUNEFISH_LAYOUT: SynthPanelLayout = {
         },
         {
           label: 'FORMANT / EQ',
-          columns: 4,
+          columns: 5,
           controls: [
             { type: 'knob', key: 'formantWet', label: 'FORMANT', color: '#ff9933', min: 0, max: 1, defaultValue: 0.0, formatValue: fmtPct },
+            { type: 'knob', key: 'formantMode', label: 'FORMANT VOWEL', color: '#ff9933', min: 0, max: 1, step: 0.25, defaultValue: 0, formatValue: (v) => 'AEIOU'[Math.round(v * 4)] },
             { type: 'knob', key: 'eqLow', label: 'EQ LOW', color: '#ff6633', min: 0, max: 1, defaultValue: 0.5, formatValue: fmtPct },
             { type: 'knob', key: 'eqMid', label: 'EQ MID', color: '#ffcc33', min: 0, max: 1, defaultValue: 0.5, formatValue: fmtPct },
             { type: 'knob', key: 'eqHigh', label: 'EQ HIGH', color: '#33ccff', min: 0, max: 1, defaultValue: 0.5, formatValue: fmtPct },

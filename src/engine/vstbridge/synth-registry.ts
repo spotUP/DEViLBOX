@@ -7,6 +7,7 @@
 
 import { HELM_PARAMETER_ORDER } from '@lib/helmPresetLoader';
 import { OBXF_PARAM_ID } from './obxfParams';
+import { MELODICA_PARAMETER_ORDER, TONEWHEEL_PARAMETER_ORDER } from './reedAndOrganParams';
 
 export interface VSTBridgeParam {
   id: number;
@@ -114,6 +115,8 @@ registerVSTBridge({
   wasmFile: 'Tonewheel',
   synthClassName: 'TonewheelOrganSynth',
   moduleFactoryName: 'createTonewheelModule',
+  configKey: 'parameters',
+  paramMapping: Object.fromEntries(TONEWHEEL_PARAMETER_ORDER.map((name, id) => [name, id])),
   volumeOffsetDb: 13,
 });
 
@@ -128,6 +131,8 @@ registerVSTBridge({
   wasmFile: 'Melodica',
   synthClassName: 'MelodicaWASMSynth',
   moduleFactoryName: 'createMelodicaModule',
+  configKey: 'parameters',
+  paramMapping: Object.fromEntries(MELODICA_PARAMETER_ORDER.map((name, id) => [name, id])),
   volumeOffsetDb: 3,
 });
 

@@ -1022,25 +1022,15 @@ const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
   'sam.mouth':  { type: 'config', path: 'sam.mouth',  transform: n => Math.round(n * 255) },
   'sam.throat': { type: 'config', path: 'sam.throat', transform: n => Math.round(n * 255) },
 
-  // ── TonewheelOrgan (VSTBridge) ────────────────────────────────────
-  'organ.drawbar16':    { type: 'vstbridge', paramId: 0,  transform: n => n * 8 },
-  'organ.drawbar8':     { type: 'vstbridge', paramId: 2,  transform: n => n * 8 },
-  'organ.drawbar4':     { type: 'vstbridge', paramId: 3,  transform: n => n * 8 },
-  'organ.percussion':   { type: 'vstbridge', paramId: 9 },
-  'organ.vibratoType':  { type: 'vstbridge', paramId: 13, transform: n => Math.round(n * 5) },
-  'organ.vibratoDepth': { type: 'vstbridge', paramId: 14 },
-  'organ.overdrive':    { type: 'vstbridge', paramId: 15 },
-  'organ.volume':       { type: 'vstbridge', paramId: 16 },
-
-  // ── Melodica (VSTBridge) ──────────────────────────────────────────
-  'melodica.breath':      { type: 'vstbridge', paramId: 0 },
-  'melodica.brightness':  { type: 'vstbridge', paramId: 1 },
-  'melodica.vibratoRate': { type: 'vstbridge', paramId: 2,  transform: n => n * 10 },
-  'melodica.vibratoDepth':{ type: 'vstbridge', paramId: 3 },
-  'melodica.detune':      { type: 'vstbridge', paramId: 4,  transform: n => -50 + n * 100 },
-  'melodica.portamento':  { type: 'vstbridge', paramId: 6 },
-  'melodica.attack':      { type: 'vstbridge', paramId: 7 },
-  'melodica.volume':      { type: 'vstbridge', paramId: 9 },
+  // ── TonewheelOrgan: controller knobs; its page and the melodica have their routes in standalonePages.ts ──
+  'organ.drawbar16':    { type: 'config', path: 'parameters.drawbar16', transform: n => n * 8, storeOnly: true },
+  'organ.drawbar8':     { type: 'config', path: 'parameters.drawbar8', transform: n => n * 8, storeOnly: true },
+  'organ.drawbar4':     { type: 'config', path: 'parameters.drawbar4', transform: n => n * 8, storeOnly: true },
+  'organ.percussion':   { type: 'config', path: 'parameters.percussion', transform: n => Math.round(n * 2), storeOnly: true },
+  'organ.vibratoType':  { type: 'config', path: 'parameters.vibratoType', transform: n => Math.round(n * 5), storeOnly: true },
+  'organ.vibratoDepth': { type: 'config', path: 'parameters.vibratoDepth', transform: n => n, storeOnly: true },
+  'organ.overdrive':    { type: 'config', path: 'parameters.overdrive', transform: n => n, storeOnly: true },
+  'organ.volume':       { type: 'config', path: 'parameters.volume', transform: n => n, storeOnly: true },
 
   // ── FX (Space Echo) ──────────────────────────────────────────────
   'enhancer.amount':   { type: 'effect', effectType: 'AmigaSoundEnhancer', param: 'amount', transform: n => n * 40 },

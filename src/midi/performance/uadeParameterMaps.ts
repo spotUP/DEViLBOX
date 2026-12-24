@@ -414,7 +414,6 @@ export const UADE_PARAMETER_MAP: Record<string, NKSParameter[]> = {
   'DeltaMusic2Synth': DELTAMUSIC2_NKS_PARAMETERS,
   'SonicArrangerSynth': SONICARRANGER_NKS_PARAMETERS,
   'InStereo2Synth': INSTEREO_NKS_PARAMETERS,
-  'InStereo1Synth': INSTEREO_NKS_PARAMETERS,
   'JamCrackerSynth': JAMCRACKER_NKS_PARAMETERS,
   'FuturePlayerSynth': FUTUREPLAYER_NKS_PARAMETERS,
   'OctaMEDSynth': OCTAMED_NKS_PARAMETERS,

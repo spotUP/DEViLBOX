@@ -777,34 +777,6 @@ export const MONIQUE_NKS_PARAMETERS: NKSParameter[] = [
 ];
 
 // ============================================================================
-// VSTBridge: TonewheelOrgan (9 drawbars + controls)
-// ============================================================================
-export const TONEWHEEL_NKS_PARAMETERS: NKSParameter[] = [
-  { id: 'tonewheel.drawbar16', name: "16'", section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 0, max: 8, defaultValue: 8, page: 0, index: 0, isAutomatable: true },
-  { id: 'tonewheel.drawbar8', name: "8'", section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 0, max: 8, defaultValue: 8, page: 0, index: 1, isAutomatable: true },
-  { id: 'tonewheel.drawbar4', name: "4'", section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 0, max: 8, defaultValue: 0, page: 0, index: 2, isAutomatable: true },
-  { id: 'tonewheel.percMode', name: 'Perc Mode', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 2, defaultValue: 0, valueStrings: ['Off', '2nd', '3rd'], page: 0, index: 3, isAutomatable: true },
-  { id: 'tonewheel.vibratoType', name: 'Vib Type', section: NKSSection.LFO, type: NKSParameterType.SELECTOR, min: 0, max: 5, defaultValue: 0, valueStrings: ['V1', 'V2', 'V3', 'C1', 'C2', 'C3'], page: 0, index: 4, isAutomatable: true },
-  { id: 'tonewheel.click', name: 'Click', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, unit: '%', formatString: '%.0f%%', page: 0, index: 5, isAutomatable: true },
-  { id: 'tonewheel.overdrive', name: 'Overdrive', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, unit: '%', formatString: '%.0f%%', page: 0, index: 6, isAutomatable: true },
-  { id: 'tonewheel.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 7, isAutomatable: true },
-];
-
-// ============================================================================
-// VSTBridge: Melodica (reed instrument)
-// ============================================================================
-export const MELODICA_NKS_PARAMETERS: NKSParameter[] = [
-  { id: 'melodica.breath', name: 'Breath', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 0, isAutomatable: true },
-  { id: 'melodica.brightness', name: 'Brightness', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 1, isAutomatable: true },
-  { id: 'melodica.vibratoRate', name: 'Vib Rate', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 10, defaultValue: 4, unit: 'Hz', formatString: '%.1f', page: 0, index: 2, isAutomatable: true },
-  { id: 'melodica.vibratoDepth', name: 'Vib Depth', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, unit: '%', formatString: '%.0f%%', page: 0, index: 3, isAutomatable: true },
-  { id: 'melodica.detune', name: 'Detune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: -50, max: 50, defaultValue: 0, unit: 'ct', formatString: '%.0f', page: 0, index: 4, isAutomatable: true },
-  { id: 'melodica.noise', name: 'Noise', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.1, unit: '%', formatString: '%.0f%%', page: 0, index: 5, isAutomatable: true },
-  { id: 'melodica.portamento', name: 'Portamento', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, unit: '%', formatString: '%.0f%%', page: 0, index: 6, isAutomatable: true },
-  { id: 'melodica.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 7, isAutomatable: true },
-];
-
-// ============================================================================
 // HARMONIC SYNTH (Additive)
 // ============================================================================
 export const HARMONICSYNTH_NKS_PARAMETERS: NKSParameter[] = [
@@ -1533,6 +1505,8 @@ export const TUNEFISH_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'tunefish.chorusRate', name: 'Chorus Rate', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, page: 2, index: 5, isAutomatable: true },
   { id: 'tunefish.chorusDepth', name: 'Chorus Depth', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 6, isAutomatable: true },
   { id: 'tunefish.chorusWet', name: 'Chorus', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 2, index: 7, isAutomatable: true },
+  // Page 3: Formant. The synth has five vowels, stored as 0, 0.25 ... 1 (route in standalonePages.ts).
+  { id: 'tunefish.formantMode', name: 'Formant Vowel', section: NKSSection.EFFECTS, type: NKSParameterType.SELECTOR, min: 0, max: 4, defaultValue: 0, valueStrings: ['A', 'E', 'I', 'O', 'U'], page: 3, index: 0, isAutomatable: true },
 ];
 
 // ============================================================================
@@ -1754,14 +1728,11 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   'Wavetable': WAVETABLE_NKS_PARAMETERS,
 
   // Buzzmachines - each with dedicated parameter maps
-  'Buzz3o3': TB303_NKS_PARAMETERS,
   'BuzzM3': BUZZM3_NKS_PARAMETERS,
-  'Buzz4FM2F': FURNACE_FM_NKS_PARAMETERS,
   'BuzzDynamite6': BUZZDYNAMITE6_NKS_PARAMETERS,
   'BuzzKick': BUZZKICK_NKS_PARAMETERS,
   'BuzzKickXP': BUZZKICKXP_NKS_PARAMETERS,
   'BuzzTrilok': BUZZTRILOK_NKS_PARAMETERS,
-  'BuzzNoise': NOISESYNTH_NKS_PARAMETERS,
   'BuzzFreqBomb': BUZZFREQBOMB_NKS_PARAMETERS,
   'BuzzDTMF': BUZZDTMF_NKS_PARAMETERS,
   'Buzzmachine': BUZZM3_NKS_PARAMETERS,
@@ -1850,15 +1821,11 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   'FurnacePCMDAC': SAMPLER_NKS_PARAMETERS,
 
   // V2 variants
-  'V2Speech': V2_NKS_PARAMETERS,
 
   // Buzzmachine additions
-  'Buzz3o3DF': TB303_NKS_PARAMETERS,
   'BuzzM4': BUZZM4_NKS_PARAMETERS,
 
   // VSTBridge synths - dedicated parameter maps
-  'TonewheelOrgan': TONEWHEEL_NKS_PARAMETERS,
-  'Melodica': MELODICA_NKS_PARAMETERS,
   'Vital': VITAL_NKS_PARAMETERS,
   'Odin2': ODIN2_NKS_PARAMETERS,
   'Surge': SURGE_NKS_PARAMETERS,
@@ -1888,7 +1855,6 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   'TalNoizeMaker': TALNOIZEMAKER_NKS_PARAMETERS,
   'SetBfree': SETBFREE_NKS_PARAMETERS,
   'ZynAddSubFX': ZYNADDSUBFX_NKS_PARAMETERS,
-  'Aeolus': ORGAN_NKS_PARAMETERS,
   'Sfizz': SFIZZ_NKS_PARAMETERS,
 
   // MDA Instrument Plugins
@@ -1912,7 +1878,6 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   'TunefishSynth': TUNEFISH_NKS_PARAMETERS,
 
   // VSTBridge aliases
-  'Amsynth': AMSYNTH_NKS_PARAMETERS,
 
   // Named WAM Synths
 

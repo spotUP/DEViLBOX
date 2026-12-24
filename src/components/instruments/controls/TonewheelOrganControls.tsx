@@ -3,18 +3,18 @@
  *
  * Features 9 vertical drawbar sliders, percussion toggles,
  * vibrato/chorus selector, click, overdrive, and volume.
- * Interacts with VSTBridge synth via setParameter().
+ * A moved knob is stored in the instrument; the store sends it to the synth (useBridgeParameters).
  * Falls back to VSTBridgePanel if synth not yet loaded.
  */
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React from 'react';
 import { Knob } from '@components/controls/Knob';
 import { DrawbarSlider } from '@components/instruments/shared';
 import { Loader } from 'lucide-react';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
-import { getToneEngine } from '@engine/ToneEngine';
 import type { InstrumentConfig } from '@typedefs/instrument';
-import type { VSTBridgeSynth } from '@engine/vstbridge/VSTBridgeSynth';
+import { TONEWHEEL_PARAMETER_ORDER } from '@engine/vstbridge/reedAndOrganParams';
+import { useBridgeParameters } from './useBridgeParameters';
 import { VSTBridgePanel } from './VSTBridgePanel';
 
 import { Button } from '../../ui/Button';
@@ -66,59 +66,9 @@ export const TonewheelOrganControls: React.FC<TonewheelOrganControlsProps> = ({
   instrument,
   onChange,
 }) => {
-  const [params, setParams] = useState<number[]>([...DEFAULTS]);
-  const [synthReady, setSynthReady] = useState(false);
-  const synthRef = useRef<VSTBridgeSynth | null>(null);
+  const { params, synthReady, setParam } = useBridgeParameters(instrument, onChange, TONEWHEEL_PARAMETER_ORDER, DEFAULTS);
 
   const { accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#d4a017');
-
-  // Connect to the VSTBridge synth
-  useEffect(() => {
-    let cancelled = false;
-
-    const connect = async () => {
-      try {
-        const engine = getToneEngine();
-        const key = engine.getInstrumentKey(instrument.id, -1);
-        const synth = engine.instruments?.get(key) as VSTBridgeSynth | null;
-        if (!synth || !('setParameter' in synth)) {
-          setTimeout(() => { if (!cancelled) connect(); }, 500);
-          return;
-        }
-        if ('ensureInitialized' in synth) {
-          await (synth as VSTBridgeSynth).ensureInitialized();
-        }
-        synthRef.current = synth;
-        // Read current values from synth
-        if ('getParams' in synth) {
-          const wasmParams = synth.getParams();
-          const vals = wasmParams.map(p => p.defaultValue);
-          if (!cancelled) {
-            setParams(vals);
-            setSynthReady(true);
-          }
-        } else {
-          if (!cancelled) setSynthReady(true);
-        }
-      } catch {
-        setTimeout(() => { if (!cancelled) connect(); }, 1000);
-      }
-    };
-
-    connect();
-    return () => { cancelled = true; };
-  }, [instrument.id]);
-
-  const setParam = useCallback((id: number, value: number) => {
-    setParams(prev => {
-      const next = [...prev];
-      next[id] = value;
-      return next;
-    });
-    if (synthRef.current) {
-      synthRef.current.setParameter(id, value);
-    }
-  }, []);
 
   // Fallback to VSTBridgePanel if synth not ready after a reasonable wait
   if (!synthReady) {

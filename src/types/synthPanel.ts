@@ -9,6 +9,7 @@ export interface KnobDescriptor {
   label: string;
   min?: number;
   max?: number;
+  step?: number;
   defaultValue?: number;
   color?: string;
   formatValue?: (v: number) => string;

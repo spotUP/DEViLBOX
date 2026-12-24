@@ -114,7 +114,7 @@ import { getChipSynthDef } from '@constants/chipParameters';
 /** Panels that write config.parameters and take one key at a time through setParam, without a chip definition. */
 const SET_PARAM_PANEL_SYNTHS: ReadonlySet<string> = new Set(['D50', 'VFX', 'MAMEVFX', 'MAMEDOC']);
 /** Bridge synths that keep their knobs in config.parameters (configKey in engine/vstbridge/synth-registry.ts). */
-const BRIDGE_PARAMETER_SYNTHS = new Set(['Helm', 'Sorcer', 'OBXf']);
+const BRIDGE_PARAMETER_SYNTHS = new Set(['Helm', 'Sorcer', 'OBXf', 'TonewheelOrgan', 'Melodica']);
 
 /**
  * Revoke blob URLs from an instrument's sample to prevent memory leaks.
