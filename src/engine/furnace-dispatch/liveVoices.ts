@@ -15,15 +15,15 @@ const OPL3_PAIRS = [0, 2, 4, 6, 8, 10];
  * Channels of a chip that play one patch alike, per kind. Measured 2026-12-24: one patch and one note on each channel gave
  * the same level and pitch (Yamaha FM: the same pitch, and the channels are one type in Furnace's sysDef.cpp).
  * shortcut: a chip not listed keeps one live voice; measure its channels before adding it. Left out on purpose: VIC-20 (the
- * channels have different ranges), PV-1000 (levels differ), MSM5232 (channels of a group share their settings), MultiPCM (silent when measured), the
- * YM2608 rhythm channels (each is one fixed drum), and channel 3 of the SAA1099 (silent when measured).
+ * channels have different ranges), PV-1000 (levels differ), MSM5232 (channels of a group share their settings), MultiPCM (not measured), and the
+ * YM2608 rhythm channels (each is one fixed drum).
  */
 const ALIKE: Readonly<Record<number, readonly (readonly number[])[]>> = {
   [P.NES]: [[0, 1]], [P.GB]: [[0, 1]], [P.SMS]: [range(0, 2)], [P.MMC5]: [[0, 1]], [P.VRC6]: [[0, 1]],
   [P.N163]: [range(0, 7)], [P.SNES]: [range(0, 7)], [P.PCE]: [range(0, 5)], [P.VBOY]: [range(0, 4)],
   [P.LYNX]: [range(0, 3)], [P.SWAN]: [range(0, 3)], [P.GBA_DMA]: [[0, 1]], [P.NDS]: [range(0, 7), range(8, 13)],
   [P.C64_6581]: [range(0, 2)], [P.C64_8580]: [range(0, 2)], [P.SID3]: [range(0, 5)],
-  [P.AY]: [range(0, 2)], [P.AY8930]: [range(0, 2)], [P.SAA1099]: [[0, 1, 2, 4, 5]], [P.TED]: [[0, 1]],
+  [P.AY]: [range(0, 2)], [P.AY8930]: [range(0, 2)], [P.SAA1099]: [range(0, 5)], [P.TED]: [[0, 1]],
   [P.VERA]: [range(0, 15)], [P.SCC]: [range(0, 4)], [P.TIA]: [[0, 1]], [P.AMIGA]: [range(0, 3)],
   [P.SFX_BEEPER]: [range(0, 5)], [P.POKEY]: [range(0, 3)], [P.DAVE]: [range(0, 2)], [P.SOUND_UNIT]: [range(0, 7)],
   [P.POWERNOISE]: [range(0, 2)], [P.NAMCO]: [range(0, 2)], [P.BUBSYS_WSG]: [[0, 1]], [P.SM8521]: [[0, 1]],

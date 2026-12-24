@@ -29,6 +29,7 @@ extern "C" void bs_encode(short* buffer, unsigned char* outbuffer, long len);
 // Forward declarations for DivEngineStub.cpp functions
 extern "C" {
   void engine_set_instrument(int index, DivInstrument* ins);
+  void engine_register_instrument_set_callback(void (*cb)(int, DivInstrument*));
   void engine_set_wavetable(int index, DivWavetable* wave);
   void engine_set_sample(int index, DivSample* sample);
   void engine_trim_wavetables(int count);
@@ -500,6 +501,35 @@ extern "C" {
  * Build a chip instance. `engine` null: the instance owns its engine (a
  * song chip). Otherwise it plays from that engine (an isolation shadow).
  */
+/**
+ * The MultiPCM keeps its instruments in ROM: 512 entries, and the chip plays an entry by number. Furnace fills the ROM
+ * from song.ins (multipcm.cpp renderInstruments) and cuts a note whose instrument is not in it. A song has at most 256
+ * instruments and keeps their numbers; the app's own instruments start at slot 512 and take the upper half.
+ * shortcut: two app instruments whose ids are 256 apart share an entry, hand out entries per use when a project gets there
+ */
+static const int ROM_INS_COUNT = 512;
+static int romInsFor(int slot) { return slot < 256 ? slot : 256 | (slot & 255); }
+static int chipCmdValue(int platformType, int cmd, int val) {
+  return cmd == DIV_CMD_INSTRUMENT && platformType == DIV_SYSTEM_MULTIPCM ? romInsFor(val) : val;
+}
+
+static void fillRomInstruments(DivEngine* engine) {
+  static DivEngine byslot;  // reads the instrument table by the app's slot
+  engine->song.ins.resize(ROM_INS_COUNT);
+  for (int i = 0; i < ROM_INS_COUNT; i++) engine->song.ins[i] = byslot.getIns(i < 256 ? i : i + 256);
+  engine->song.insLen = ROM_INS_COUNT;
+  engine->insInRom = true;
+}
+
+static void onInstrumentSet(int slot, DivInstrument*) {
+  for (auto& [h, inst] : g_instances) {
+    if (inst->platformType != DIV_SYSTEM_MULTIPCM) continue;
+    fillRomInstruments(&inst->engine);
+    inst->dispatch->notifyInsChange(romInsFor(slot));
+    for (DispatchInstance* sh : inst->iso) if (sh) sh->dispatch->notifyInsChange(romInsFor(slot));
+  }
+}
+
 static DispatchInstance* newInstance(int platformType, int sampleRate, DivEngine* engine) {
   DispatchInstance* inst = new DispatchInstance();
   inst->platformType = platformType;
@@ -1025,12 +1055,19 @@ static DispatchInstance* newInstance(int platformType, int sampleRate, DivEngine
       break;
     case DIV_SYSTEM_SAA1099:
       ((DivPlatformSAA1099*)inst->dispatch)->setCoreQuality(3); // quality 3 → coreQuality=32
+      // Six channels, all on the chip (dispatchContainer.cpp). Without it channel 3 is a software timer and the sixth voice is never played.
+      ((DivPlatformSAA1099*)inst->dispatch)->setCompat(true);
       break;
     case DIV_SYSTEM_POWERNOISE:
       ((DivPlatformPowerNoise*)inst->dispatch)->setCoreQuality(3); // quality 3 → coreQuality=32
       break;
     default:
       break;
+  }
+
+  if (platformType == DIV_SYSTEM_MULTIPCM && !engine) {
+    fillRomInstruments(&inst->engine);
+    engine_register_instrument_set_callback(onInstrumentSet);
   }
 
   // Initialize the dispatch
@@ -1386,7 +1423,7 @@ int furnace_dispatch_cmd(int handle, int cmd, int chan, int val1, int val2) {
     if (changed) inst->applyMutes();
   }
 
-  DivCommand dc((DivDispatchCmds)cmd, (unsigned char)chan, val1, val2);
+  DivCommand dc((DivDispatchCmds)cmd, (unsigned char)chan, chipCmdValue(inst->platformType, cmd, val1), val2);
   int ret = inst->dispatch->dispatch(dc);
   for (DispatchInstance* sh : inst->iso) if (sh) sh->dispatch->dispatch(dc);
   for (int k = 0; k < 4; k++) {
@@ -1542,7 +1579,7 @@ void furnace_dispatch_set_iso_mask(int handle, int slot, unsigned int mask, cons
     for (size_t ch = 0; ch < inst->held.size(); ch++) {
       for (int k = 0; k < 4; k++) {
         const auto& h = inst->held[ch];
-        if (h.set[k]) inOrder.emplace(h.at[k], DivCommand(HELD_CMDS[k], (unsigned char)ch, h.val[k][0], h.val[k][1]));
+        if (h.set[k]) inOrder.emplace(h.at[k], DivCommand(HELD_CMDS[k], (unsigned char)ch, chipCmdValue(inst->platformType, HELD_CMDS[k], h.val[k][0]), h.val[k][1]));
       }
     }
     for (const auto& c : inOrder) sh->dispatch->dispatch(c.second);

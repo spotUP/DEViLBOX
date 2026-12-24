@@ -28,6 +28,9 @@ void engine_register_instrument_callback(InstrumentSetCallback cb) {
 static DivInstrument g_defaultIns;
 
 DivInstrument* DivEngine::getIns(int index, int fallbackType) {
+  if (insInRom) {
+    return (index >= 0 && index < (int)song.ins.size()) ? song.ins[index] : &g_defaultIns;
+  }
   if (index >= 0 && index < (int)g_instruments.size() && g_instruments[index]) {
     return g_instruments[index];
   }

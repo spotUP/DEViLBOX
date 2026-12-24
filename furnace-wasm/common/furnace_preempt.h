@@ -627,6 +627,7 @@ struct DivSong {
 class DivEngine {
 public:
   DivSong song;
+  bool insInRom = false;  // MultiPCM: getIns() reads song.ins, whose index is the number in the chip's instrument ROM
   int tickMult;
 
   // Frequency calculation - matches Furnace engine.cpp exactly
