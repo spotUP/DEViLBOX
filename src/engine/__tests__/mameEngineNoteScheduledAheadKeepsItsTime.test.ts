@@ -189,3 +189,16 @@ describe('triggerAttackRelease on VFX releases at time plus duration', () => {
     expect(writes.at(-1)!.at).toBeGreaterThan(t0 + 0.15);
   });
 });
+
+// The SWP30 map (chips/mame/swp30.cpp) ends at 0xfff and has no master volume: 0x1000 lands on voice 0's filter
+describe('MU2000 master volume', () => {
+  it('sets the level after the chip and writes no chip register', () => {
+    const level = { gain: { value: 1 } };
+    const synth = Object.assign(wiredMu2000(wiredEngine()), { level }) as MU2000Synth;
+    synth.setMasterVolume(0.5);
+    expect(level.gain.value).toBe(0.5);
+    synth.setParam('volume', 0.25);
+    expect(level.gain.value).toBe(0.25);
+    expect(writes).toEqual([]);
+  });
+});

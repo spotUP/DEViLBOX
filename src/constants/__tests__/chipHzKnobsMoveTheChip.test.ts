@@ -188,6 +188,19 @@ describe('YMOPQ pan', () => {
   });
 });
 
+describe('YMOPQ vibrato depth', () => {
+  it('stays when the tremolo depth or the reverb is set after it', async () => {
+    const m = await load('YMOPQ');
+    const play = (setup: Array<[number, number]>) => render(m, 'YMOPQSynth', setup, null, 0);
+    const [RATE, PM, AM, REVERB] = [2, 3, 4, 5];
+    const vibrato = play([[RATE, 7], [PM, 7]]);
+    expect(change(vibrato, play([[RATE, 7], [PM, 0]]))).toBeGreaterThan(0.05);
+    // The default patch has both at 0, so writing 0 changes nothing else
+    expect(change(vibrato, play([[RATE, 7], [PM, 7], [AM, 0]]))).toBe(0);
+    expect(change(vibrato, play([[RATE, 7], [PM, 7], [REVERB, 0]]))).toBe(0);
+  });
+});
+
 describe('ES5503 volume', () => {
   it('sends the range of the chip and keeps the loudness of the default', async () => {
     const m = await load('ES5503');

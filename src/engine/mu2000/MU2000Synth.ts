@@ -61,7 +61,6 @@ const SWP30_REG = {
   PAN: 0x30,           // Pan position
   VOLUME: 0x32,        // Voice volume
   // Global registers
-  MASTER_VOLUME: 0x1000,
   REVERB_SEND: 0x1002,
   CHORUS_SEND: 0x1004,
 };
@@ -348,11 +347,9 @@ export class MU2000Synth implements DevilboxSynth {
     this.mameEngine.addMidiEvent(this.handle, data);
   }
 
-  /**
-   * Set master volume
-   */
+  /** Master volume, 0-1. The SWP30 has no register for it (map in chips/mame/swp30.cpp), so it is a gain after the chip. */
   setMasterVolume(volume: number): void {
-    this.writeReg(SWP30_REG.MASTER_VOLUME, Math.floor(volume * 255));
+    this.level.gain.value = Math.max(0, Math.min(1, volume));
   }
 
   /**
@@ -368,7 +365,7 @@ export class MU2000Synth implements DevilboxSynth {
 
   /** The panel's knobs. The driver writes no master volume the chip has, so the level is set after it. */
   setParam(key: string, value: number): void {
-    if (key === 'volume') this.level.gain.value = Math.max(0, Math.min(1, value));
+    if (key === 'volume') this.setMasterVolume(value);
   }
 
   set(param: string, value: number): void {

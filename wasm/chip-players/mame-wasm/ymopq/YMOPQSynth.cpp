@@ -506,11 +506,11 @@ private:
                 m_chip->write(0x04, std::min(std::max(v, 0), 7));
                 break;
             case PARAM_LFO_PM_SENS:
+                m_currentPmSens = std::min(std::max(v, 0), 7);
                 for (int ch = 0; ch < 8; ch++) {
-                    uint8_t sens = (uint8_t)(std::min(std::max(v, 0), 7) << 4);
-                    uint8_t amSens = m_currentAmSens & 0x03;
+                    uint8_t pmSens = (uint8_t)(m_currentPmSens << 4);
                     uint8_t rev = m_currentReverb ? 0x80 : 0x00;
-                    m_chip->write(0x18 + ch, rev | sens | amSens);
+                    m_chip->write(0x18 + ch, rev | pmSens | (m_currentAmSens & 0x03));
                 }
                 break;
             case PARAM_LFO_AM_SENS:
