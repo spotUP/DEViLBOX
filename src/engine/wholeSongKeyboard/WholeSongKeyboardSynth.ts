@@ -51,7 +51,10 @@ export interface WholeSongKeyboardEngine {
   readonly takesNotes?: boolean;
   /** 0-based instrument, Amiga period (the XM note with `takesNotes`), velocity 0-64. */
   noteOn(instrument: number, period: number, velocity: number, atTime?: number): void;
-  noteOff(atTime?: number): void;
+  /** Without `instrument`: every key. An engine without `keyVoicePerInstrument` ignores it. */
+  noteOff(atTime?: number, instrument?: number): void;
+  /** The replayer gives each keyed instrument its own voice; without it a new key replaces the held one. */
+  readonly keyVoicePerInstrument?: boolean;
 }
 
 /** synthType -> engine singleton. */
@@ -111,8 +114,8 @@ export class WholeSongKeyboardSynth implements DevilboxSynth {
   /** Semitones the grid names this instrument's notes above their period (audibleShift.ts). */
   private _noteShift = 0;
   private _ownsEngineConnection = false;
-  /** The note that sounds: the engine has one voice, so the release of an earlier key must not end it. */
-  private _heldNote: string | number | null = null;
+  /** The note that sounds per key voice (one voice, or one per instrument): the release of an earlier key must not end it. */
+  private _heldNotes = new Map<number, string | number>();
 
   /** One connection from each engine output into a synth output (engines are singletons). */
   private static connectedEngines = new Set<WholeSongKeyboardEngine>();
@@ -132,7 +135,7 @@ export class WholeSongKeyboardSynth implements DevilboxSynth {
 
   triggerAttack(note?: string | number, time?: number, velocity?: number): void {
     if (this._disposed || note === undefined) return;
-    this._heldNote = note;
+    this._heldNotes.set(this.engine.keyVoicePerInstrument ? this._instrumentIndex : 0, note);
     if (this.engine.takesNotes) {
       this.engine.noteOn(this._instrumentIndex, midiToXMNote(typeof note === 'string' ? noteToMidi(note) : note), Math.round((velocity ?? 0.8) * 64), time);
       return;
@@ -143,12 +146,25 @@ export class WholeSongKeyboardSynth implements DevilboxSynth {
   }
 
   triggerRelease(note?: string | number, time?: number): void {
-    if (this._disposed || (note !== undefined && this._heldNote !== null && note !== this._heldNote)) return;
-    this._heldNote = null;
-    this.engine.noteOff(time);
+    if (this._disposed) return;
+    const perInstrument = this.engine.keyVoicePerInstrument;
+    let voice = perInstrument ? this._instrumentIndex : 0;
+    if (note !== undefined && this._heldNotes.size > 0 && this._heldNotes.get(voice) !== note) {
+      // The synth may point at another instrument by now (ToneEngine.releaseNote does not aim it): find the key by its note.
+      const holder = [...this._heldNotes].find(([, held]) => held === note);
+      if (!holder) return;
+      voice = holder[0];
+    }
+    this._heldNotes.delete(voice);
+    if (perInstrument) this.engine.noteOff(time, voice);
+    else this.engine.noteOff(time);
   }
 
-  releaseAll(): void { this.triggerRelease(); }
+  releaseAll(): void {
+    if (this._disposed) return;
+    this._heldNotes.clear();
+    this.engine.noteOff();
+  }
 
   set(param: string, value: number): void {
     if (param === 'volume') this.output.gain.value = Math.max(0, Math.min(1, value));

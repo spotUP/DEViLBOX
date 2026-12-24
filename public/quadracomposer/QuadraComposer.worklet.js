@@ -51,16 +51,16 @@ class QuadraComposerProcessor extends AudioWorkletProcessor {
         } catch (error) { this.port.postMessage({ type: 'error', message: error.message }); }
         break;
       }
-      case 'play': if (this.previewActive && this.handle && this.module._qc_note_off) { this.module._qc_note_off(this.handle); this.previewActive = false; } this.playing = true; this._lastSongPos = -1; this._lastRow = -1; this.skipLeadIn(); if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => this.module._qc_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n), this.bufferSize); break;
+      case 'play': if (this.previewActive && this.handle && this.module._qc_note_off) { this.module._qc_note_off(this.handle, -1); this.previewActive = false; } this.playing = true; this._lastSongPos = -1; this._lastRow = -1; this.skipLeadIn(); if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => this.module._qc_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n), this.bufferSize); break;
       case 'stop':
         this.playing = false;
         if (this.handle) this.module._qc_select_subsong(this.handle, 0);
         this.port.postMessage({ type: 'stopped' });
         break;
       case 'pause': this.playing = !this.playing; break;
-      // Keyboard preview: same shape as the JamCracker worklet (voice 0, song tick held in C).
+      // Keyboard preview: same shape as the JamCracker worklet (a voice per instrument, song tick held in C).
       case 'noteOn': if (this.handle && this.module._qc_note_on) { this.module._qc_note_on(this.handle, data.instrument, data.period, data.velocity); this.previewActive = true; } break;
-      case 'noteOff': if (this.handle && this.module._qc_note_off) { this.module._qc_note_off(this.handle); this.previewActive = false; } break;
+      case 'noteOff': if (this.handle && this.module._qc_note_off) this.previewActive = !!this.module._qc_note_off(this.handle, data.instrument ?? -1); break;
       case 'setSubsong': if (this.handle) this.module._qc_select_subsong(this.handle, data.subsong); break;
       case 'setChannelMask': if (this.handle) this.module._qc_set_channel_mask(this.handle, data.mask); break;
       case 'setCell': {        if (this.handle && this.module._qc_set_cell) {          this.module._qc_set_cell(this.handle, data.index, data.row, data.channel, data.sample, data.note, data.effect, data.effectArg);        }        break;      }      case 'setInstrumentParam': {        if (this.handle && this.module._qc_set_instrument_param) {          var pLen = this.module.lengthBytesUTF8(data.param) + 1;          var pPtr = this.module._malloc(pLen);          this.module.stringToUTF8(data.param, pPtr, pLen);          this.module._qc_set_instrument_param(this.handle, data.instrument, pPtr, data.value);          this.module._free(pPtr);        }        break;      }            case 'getInstrumentParam': {

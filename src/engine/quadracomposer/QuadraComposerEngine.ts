@@ -127,13 +127,16 @@ export class QuadraComposerEngine extends WASMChannelOutputsEngine {
   stop(): void { this.workletNode?.port.postMessage({ type: 'stop' }); }
   pause(): void { this.workletNode?.port.postMessage({ type: 'pause' }); }
 
-  /** Keyboard preview on voice 0 (0-based instrument, Amiga period, velocity 0-64); holds the song tick until noteOff. */
+  get keyVoicePerInstrument(): boolean { return true; }
+
+  /** Keyboard preview on a voice of its own (0-based instrument, Amiga period, velocity 0-64); holds the song tick until the last noteOff. */
   noteOn(instrument: number, period: number, velocity: number, atTime?: number): void {
     this.postKey({ type: 'noteOn', atTime, instrument, period, velocity });
   }
 
-  noteOff(atTime?: number): void {
-    this.postKey({ type: 'noteOff', atTime });
+  /** Lets go of one instrument's key, or of every key without `instrument`. */
+  noteOff(atTime?: number, instrument?: number): void {
+    this.postKey({ type: 'noteOff', atTime, instrument });
   }
 
   setMuteMask(mask: number): void {

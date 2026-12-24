@@ -43,7 +43,7 @@ void qc_set_instrument_param(QcModule* module, int inst, const char* param, floa
 
 size_t qc_export(const QcModule* module, uint8_t* out, size_t max_size);
 void qc_note_on(QcModule* module, int instrument, int period, int velocity);
-void qc_note_off(QcModule* module);
+bool qc_note_off(QcModule* module, int instrument);
 
 // The song position and row whose notes play now, -1 until the start speed's ticks have passed
 int qc_get_play_pos(const QcModule* module);

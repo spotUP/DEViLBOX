@@ -326,8 +326,11 @@ typedef struct QcModule {
     // Position visit tracking
     uint8_t visited[256];
 
-    // Keyboard preview: qc_note_on holds the song clock so only the preview voice sounds
+    // Keyboard preview: qc_note_on holds the song clock so only the keyed voices sound
     bool preview;
+    int key_instrument[4];   // the instrument keyed on each voice, plus one; 0 = free
+    uint32_t key_age[4];     // key_count when the voice was keyed
+    uint32_t key_count;
 } QcModule;
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1465,7 +1468,20 @@ bool qc_has_ended(const QcModule* module) {
 // Edit API
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// Keyboard preview: one note of one instrument on voice 0, through the
+// The voice a key of this instrument takes: its own, else a free one, else the oldest. The left pair comes first.
+static int qc_key_voice(const QcModule* module, int instrument) {
+    static const int order[4] = { 0, 3, 1, 2 };
+    int free_voice = -1, oldest = 0;
+    for (int i = 0; i < 4; i++) {
+        int v = order[i];
+        if (module->key_instrument[v] == instrument + 1) return v;
+        if (free_voice < 0 && !module->key_instrument[v]) free_voice = v;
+        if (module->key_age[v] < module->key_age[oldest]) oldest = v;
+    }
+    return free_voice >= 0 ? free_voice : oldest;
+}
+
+// Keyboard preview: one note of one instrument on a voice of its own, through the
 // replayer's own qc_play_note. The caller passes the Amiga period it wants
 // (TS: noteToPeriod); the note index is the nearest entry of the replayer's
 // own finetune-0 table, so the sample's finetune applies as in the song.
@@ -1478,16 +1494,27 @@ void qc_note_on(QcModule* module, int instrument, int period, int velocity) {
     }
     QcTrackLine tl = { (uint8_t)(instrument + 1), (int8_t)note, (QcEffect)0, 0 };
     module->preview = true;
-    QcChannelInfo* ci = &module->channel_info[0];
-    QcMixChannel* ch = &module->channels[0];
+    int v = qc_key_voice(module, instrument);
+    module->key_instrument[v] = instrument + 1;
+    module->key_age[v] = ++module->key_count;
+    QcChannelInfo* ci = &module->channel_info[v];
+    QcMixChannel* ch = &module->channels[v];
     qc_play_note(module, ci, ch, &tl);
     if (velocity >= 0 && velocity < 64) qc_ch_set_amiga_volume(ch, (uint16_t)(ci->volume * velocity / 64));
 }
 
-void qc_note_off(QcModule* module) {
-    if (!module) return;
-    qc_ch_mute(&module->channels[0]);
+// Lets go of the instrument's key, or of every key with instrument -1. True while another key is still held.
+bool qc_note_off(QcModule* module, int instrument) {
+    if (!module) return false;
     module->preview = false;
+    for (int v = 0; v < 4; v++) {
+        if (!module->key_instrument[v]) continue;
+        if (instrument < 0 || module->key_instrument[v] == instrument + 1) {
+            qc_ch_mute(&module->channels[v]);
+            module->key_instrument[v] = 0;
+        } else module->preview = true;
+    }
+    return module->preview;
 }
 
 int qc_get_instrument_count(const QcModule* module) {
