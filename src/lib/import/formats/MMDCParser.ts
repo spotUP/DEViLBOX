@@ -18,8 +18,10 @@
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
-import { parseMEDFile } from './MEDParser';
+import { medNotePitch, parseMEDFile } from './MEDParser';
+import { medSoundedNote } from './medSoundedNote';
 import { unpackMmdc } from './mmdcCodec';
+import { isPitchedNote } from '@/lib/tracker/noteValue';
 
 // ── Constants ─────────────────────────────────────────────────────────────
 
@@ -68,6 +70,33 @@ export function isMMDCFormat(buffer: ArrayBuffer | Uint8Array): boolean {
   return true;
 }
 
+// ── Play-time transpose ─────────────────────────────────────────────────────
+
+/**
+ * What the player adds to the typed note (mmdc.c play_transpose + the instrument's transpose, medNotePitch): the song's
+ * transpose, the instrument's, and the octave fold. A note without an instrument number plays the voice's last one.
+ */
+function playTransposeOf(unpacked: Uint8Array, med: TrackerSong): (pattern: number, row: number, channel: number) => number {
+  const pitch = medNotePitch(unpacked);
+  const inForce = new Map<string, number>();
+  const last: number[] = [];
+  const seen = new Set<number>();
+  // shortcut: a pattern played at several positions takes the instruments in force at its first one, upgrade when a song carries different ones in.
+  for (const p of med.songPositions) {
+    if (seen.has(p)) continue;
+    seen.add(p);
+    med.patterns[p]?.channels.forEach((ch, c) => ch.rows.forEach((cell, row) => {
+      if (cell.instrument) last[c] = cell.instrument;
+      inForce.set(`${p}:${row}:${c}`, last[c] ?? 0);
+    }));
+  }
+  return (pattern, row, channel) => {
+    const cell = med.patterns[pattern]?.channels[channel]?.rows[row];
+    const rule = pitch(inForce.get(`${pattern}:${row}:${channel}`) ?? cell?.instrument ?? 0);
+    return cell && isPitchedNote(cell.note) ? medSoundedNote(cell.note, rule) - cell.note : rule.playTranspose + rule.strans;
+  };
+}
+
 // ── Main parser ─────────────────────────────────────────────────────────────
 
 /**
@@ -95,6 +124,6 @@ export function parseMMDCFile(buffer: ArrayBuffer, filename: string): TrackerSon
     format: 'MOD' as TrackerFormat,
     uadeEditableFileData: buffer.slice(0),
     uadeEditableFileName: filename,
-    uadePatternLayout: { ...med.uadePatternLayout!, formatId: 'mmdc', moduleSize: buffer.byteLength },
+    uadePatternLayout: { ...med.uadePatternLayout!, formatId: 'mmdc', moduleSize: buffer.byteLength, playTranspose: playTransposeOf(unpacked, med) },
   };
 }

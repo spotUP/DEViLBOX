@@ -113,7 +113,7 @@ describe('the row shown is the row the player reads', () => {
 
   it.each<[string, string, Parse, number, number, Record<number, number>?]>([
     ['davidhanney', 'david-hanney/tearaway_thomas.dh', parseDavidHanneyFile, 35, 0.95],
-    ['mmdc', 'octamed-mmdc/captain planet and the planeteers - title.mmdc', parseMMDCFile, -1, 0.95, { 3: 9, 7: 12 }], // MMD0 sample transposes, mmdc.c:151
+    ['mmdc', 'octamed-mmdc/captain planet and the planeteers - title.mmdc', parseMMDCFile, -1, 0.95], // MMD0 sample transposes come from the layout's playTranspose (mmdc.c:151)
     ['musicalenlightenment', 'the-musical-enlightenment/64_conversion.tme', parseTMEFile, -1, 0.95],
     ['syntracker', 'syntracker/autumn melodies.synmod', parseSynTrackerFile, 23, 0.95, SYNTRACKER_WAVES],
     ['tomytracker', 'tomy-tracker/irrepressible intro.sg', parseTomyTrackerFile, -1, 0.95],
@@ -168,6 +168,27 @@ describe('the row shown is the row the player reads', () => {
     expect(p.song.initialSpeed).toBe(7);
     expect(p.notes).toBeGreaterThan(300);
     expect(p.heard / p.notes).toBeGreaterThan(0.95);
+  }, 120000);
+
+  // The report counted interrupts, and the sequencer runs on mixed samples (482 a tick at 24128 Hz): 12 ticks behind by row 782.
+  it('EMS v6: the tick reported keeps its distance to the sound up to the end of the song', async () => {
+    const bytes = read('ems/perception.ems');
+    const nu = await NuadeHeadless.create(RATE);
+    nu.open(bytes, 'perception.ems', 'emsv6');
+    nu.start(0);
+    const late: number[] = [];
+    let last = 0;
+    for (let frame = 0; frame < RATE * 115;) {
+      const r = nu.render(STEP, true);
+      frame += r.frames;
+      const s = nu.snapshot(frame);
+      if (s && s.row > last) { last = s.row; late.push(frame / RATE - (s.row * 482) / 24128); }
+      if (r.flags & 1 || r.frames === 0) break;
+    }
+    nu.close();
+    console.log(`[emsv6] ${last} ticks, sound behind the tick count by ${Math.min(...late).toFixed(3)} to ${Math.max(...late).toFixed(3)} s`);
+    expect(last).toBeGreaterThan(5000);
+    expect(Math.max(...late) - Math.min(...late)).toBeLessThan(0.045); // one interrupt plus one render step, not the 0.3 s of drift
   }, 120000);
 });
 

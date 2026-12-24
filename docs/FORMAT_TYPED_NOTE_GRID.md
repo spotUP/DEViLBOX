@@ -36,6 +36,7 @@ Formats found with this bug on 2026-12-01 (all fixed to the typed note):
 | Fred Gray (`FredGrayParser.ts`, 2026-12-24) | EXCEPTION: track offset, note mask and song transpose are in the name | the pitch the byte sounds: the player's period, raised for the 16-byte wave the voice loops (`audibleShift.ts`); `storeNote` / `playedNote` map it back to the byte |
 | Maniacs of Noise (`maniacsOfNoiseGrid.ts`, 2026-12-24) | track transpose | typed note; each instrument's looped wave (16, 32 or 64 bytes) raises its name (`maniacsOfNoiseWaveShift`), samples keep the period's name |
 | SynTracker (`SynTrackerParser.ts`, 2026-12-24) | position transpose per voice | typed note; the 32-byte synth instruments 1-16 are named by the pitch they sound at (`synTrackerWaveShift`), samples by the period |
+| MMDC (`MMDCParser.ts`, 2026-12-24) | song transpose + the instrument's transpose + the octave fold (`medSoundedNote.ts`) | typed note; the sum is `playTranspose`, for the instrument in force on the voice |
 | EMS v6 (`EMSv6Parser.ts`, fixed 2026-12-07) | track-list transpose 0xFDnn, instrument shift 0xFCnn (`playInstrumentTranspose`) | typed note, typed instrument |
 | The Musical Enlightenment (`TMEParser.ts`, fixed 2026-12-07) | position note transpose, track instrument transpose (`playInstrumentTranspose`); neither on a step flagged absolute | typed note, typed instrument |
 | Tronic (`TronicParser.ts`, fixed 2026-12-07) | sequence step transpose (period-table index steps) | typed note |

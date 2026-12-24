@@ -16,7 +16,7 @@
 import { patternMixFollower } from './patternMixFollower';
 import { td3StepFlags } from './td3Step';
 import { DavidWhittakerEngine } from './davidwhittaker/DavidWhittakerEngine';
-import { breakRow, flowRules, type FlowRules } from '@/lib/tracker/flowRules';
+import { breakRow, flowEffect, flowRules, type FlowRules } from '@/lib/tracker/flowRules';
 import { songStateAtMs } from '@/lib/tracker/timeToPosition';
 import { outputLatencySec, HYBRID_LOOKAHEAD_SEC, DJ_HYBRID_LOOKAHEAD_SEC } from './audioLatency';
 import { composedNeoGeoSequencerRoute, externalClockChipRoute, deriveComposedNeoGeo, isReplacedForDerivedSong, sameDerivedSamples, chipPatterns, NEO_GEO_CHANNELS } from './replayer/composedNeoGeo';
@@ -1744,7 +1744,6 @@ export class TrackerReplayer {
     // The TS tick handler does not step Furnace cell effects while an external engine drives the
     // rows (_suppressNotes), so the row's ticks are scheduled here, on the engine's own row time.
     this.stepFurnaceTicksForRow(time);
-    for (let tick = 0; tick < this.speed; tick++) this.stepChipMacros(time + tick * 2.5 / this.bpm);
 
     // NOTE: We intentionally do NOT call updateWasmMuteMask() here.
     // Muting channels in libopenmpt prevents subsequent non-replaced instrument
@@ -2043,8 +2042,9 @@ export class TrackerReplayer {
       if (!row) continue;
 
       // Process row-level effects (Fxx, Bxx, Dxx) for all channels
-      const effect = row.effTyp ?? (row.effect ? parseInt(row.effect[0], 16) : 0);
-      const param = row.eff ?? (row.effect ? parseInt(row.effect.substring(1), 16) : 0);
+      const [effect, param] = flowEffect(this.flow,
+        row.effTyp ?? (row.effect ? parseInt(row.effect[0], 16) : 0),
+        row.eff ?? (row.effect ? parseInt(row.effect.substring(1), 16) : 0));
 
       if (effect === 0xF && param > 0) {
         // Fxx: Set speed (1-31) or tempo (32+)
@@ -4111,10 +4111,7 @@ export class TrackerReplayer {
       this.processRowForSynths(safeTime);
       this.fireScratchEffectsForRow(safeTime);
     }
-    if (!this._suppressNotes) {
-      this.stepFurnaceTicks(safeTime);
-      this.stepChipMacros(safeTime);
-    }
+    if (!this._suppressNotes) this.stepFurnaceTicks(safeTime);
 
     // Notify tick processing
     if (this.onTickProcess) {
@@ -4155,15 +4152,6 @@ export class TrackerReplayer {
     if (this.furnaceTickChannels.size === 0) return;
     const tickInterval = 2.5 / this.bpm;
     for (let tick = 0; tick < this.speed; tick++) this.stepFurnaceTicks(time + tick * tickInterval);
-  }
-
-  /** One tick of the macros stored with this song's MAME chip instruments. */
-  private stepChipMacros(time: number): void {
-    for (const config of this.instrumentMap.values()) {
-      if (!config.parameters?.macros) continue;
-      getToneEngine().processInstrumentTicks(time, this.instrumentMap);
-      return;
-    }
   }
 
   /** One tick of the Furnace cell effects on every chip channel routeRowToChip has seen. */

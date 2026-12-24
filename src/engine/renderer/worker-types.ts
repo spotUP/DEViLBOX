@@ -168,6 +168,8 @@ export interface UIStateSnapshot {
   perChannelRowNumbers?: boolean;
   noteDisplayOffset: number;   // Semitones to add to note for display (e.g. -12 for MOD)
   columns?: ColumnSpec[];      // When present, renderer uses column-driven path instead of fixed Note/Inst/Vol/Eff
+  /** The song's layout id: a format with its own effect numbers (flowRules.ts nativeFlowOf) breaks a pattern by them. */
+  flowFormatId?: string;
   bookmarks: number[];         // Sorted bookmarked row indices
   /** Auto Dub part tints (lib/dub/partTints): pattern index -> flat [row, channel, lengthRows, DUB_PART_PALETTE index (echo lanes: the lighter half), ...]; absent when Auto Dub is off. */
   partTints?: Record<number, number[]>;

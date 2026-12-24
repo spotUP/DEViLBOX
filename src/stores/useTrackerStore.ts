@@ -3094,7 +3094,7 @@ useTrackerStore.subscribe((state, prev) => {
   if (state.patterns === prev.patterns && state.patternOrder === prev.patternOrder) return;
   const fmt = useFormatStore.getState();
   const was = fmt.orderSubsongs;
-  const next = orderSubsongsOf(state.patterns, state.patternOrder, was?.current ?? 0);
+  const next = orderSubsongsOf(state.patterns, state.patternOrder, was?.current ?? 0, fmt.uadePatternLayout);
   if (was === next || (was && next && was.current === next.current && was.starts.join() === next.starts.join())) return;
   useFormatStore.setState({ orderSubsongs: next });
 });

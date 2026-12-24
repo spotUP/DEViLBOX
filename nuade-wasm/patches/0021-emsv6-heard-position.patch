@@ -1,0 +1,178 @@
+--- a/include/nuade/players/emsv6.h
++++ b/include/nuade/players/emsv6.h
+@@ -167,6 +167,14 @@
+     uint8_t speed_countdown;
+ } Ems6Sequencer;
+ 
++// One sequencer tick as it sounds (DEViLBOX, nuade-wasm/patches/0021).
++typedef struct Ems6Step {
++    uint64_t start; // samples written before its output
++    Ems6TrackState tracks[EMS6_TRACKS];
++} Ems6Step;
++
++#define EMS6_STEP_LOG 256 // more than one lap of the rings holds at the highest tempo (about 140)
++
+ struct Ems6Player {
+     Ems6Module module;
+     Ems6Subsong subsong;
+@@ -178,6 +186,10 @@
+     bool first_tick;     // the timer has not fired yet
+     bool finished;       // the song end was reported
+     char version[EMS6_VERSION_LENGTH + 1];
++    uint64_t written;     // samples written to the rings since the start
++    uint32_t steps;       // sequencer ticks run since the start
++    uint32_t heard_steps; // of those, the ones whose output has begun to sound
++    Ems6Step step_log[EMS6_STEP_LOG];
+ };
+ 
+ // The eagleplayer's Check2: the 10 bytes "E.M.S. V6.", plus the section sizes of the header fitting the file.
+@@ -195,8 +207,12 @@
+ // The tracks the song uses (1 .. EMS6_TRACKS): the ones up to the last whose track list does not end at once.
+ uint32_t ems6_track_count(const Ems6Player* player);
+ 
+-// A track as the sequencer has it. The mixer runs ahead of the Paula DMA, so the state is up to one mix buffer early.
++// A track as it is heard: the state after the sequencer tick whose output the Paula DMA plays now, not after the last
++// one the mixer ran ahead to (DEViLBOX, nuade-wasm/patches/0021).
+ Ems6TrackState ems6_track_state(const Ems6Player* player, uint32_t track);
++
++// The sequencer ticks heard since the start, 0 before the first sounds. The count runs on when the song loops.
++uint32_t ems6_heard_steps(const Ems6Player* player);
+ 
+ // The version of the editor that wrote the module ("6.05").
+ const char* ems6_version(const Ems6Player* player);
+--- a/players/emsv6/emsv6.c
++++ b/players/emsv6/emsv6.c
+@@ -213,9 +213,59 @@
+     player->seen_wraps = 0;
+     player->first_tick = true;
+     player->finished = false;
++    player->written = 0;
++    player->steps = 0;
++    player->heard_steps = 0;
+     return true;
+ }
+ 
++// Render a block and count the samples that went into the rings (DEViLBOX, nuade-wasm/patches/0021).
++
++static void render_block(Ems6Player* p, uint16_t samples) {
++    const uint32_t before = p->mixer.write_pos;
++    e6_mixer_render_block(&p->mixer, &p->module, samples);
++    p->written += (p->mixer.write_pos - before) & E6_RING_MASK;
++}
++
++static Ems6TrackState sequencer_track_state(const Ems6Track* t) {
++    if (t->note_starts == 0) {
++        return (Ems6TrackState) { .note = -1, .instrument = -1 };
++    }
++    return (Ems6TrackState) {
++        .note = t->note & E6_NOTE_MASK, .instrument = t->instrument, .note_starts = t->note_starts
++    };
++}
++
++// Keep what the sequencer tick just run plays: its output starts at the next sample written.
++
++static void record_step(Ems6Player* p) {
++    Ems6Step* step = &p->step_log[p->steps % EMS6_STEP_LOG];
++    step->start = p->written;
++    for (int i = 0; i < EMS6_TRACKS; i++) {
++        step->tracks[i] = sequencer_track_state(&p->seq.tracks[i]);
++    }
++    p->steps++;
++}
++
++// Move on to the sequencer tick whose output the DMA plays now. The mixer writes just behind the DMA, so what it writes
++// is heard almost one lap of the rings later; until then the DMA reads the silence the rings start with.
++
++static void follow_dma(Ems6Player* p, NuadeVoices* voices) {
++    NuadeVoiceState state;
++    nuade_voice_get_state(voices, 0, &state);
++    const uint32_t ahead = (p->mixer.write_pos - (uint32_t)state.position) & E6_RING_MASK;
++    if (p->written < ahead) {
++        return;
++    }
++    const uint64_t heard = p->written - ahead;
++    if (p->steps - p->heard_steps > EMS6_STEP_LOG) {
++        p->heard_steps = p->steps - EMS6_STEP_LOG;
++    }
++    while (p->heard_steps < p->steps && p->step_log[p->heard_steps % EMS6_STEP_LOG].start <= heard) {
++        p->heard_steps++;
++    }
++}
++
+ // Fill the rings with as much as fits, one sequencer tick of output at a time.
+ 
+ static void mix_ahead(Ems6Player* p) {
+@@ -229,16 +279,17 @@
+         if ((int16_t)until > (int16_t)room) {
+             mx->until_seq_tick = (uint16_t)(until - room);
+             if (room != 0) {
+-                e6_mixer_render_block(mx, &p->module, room);
++                render_block(p, room);
+             }
+             return;
+         }
+         room = (uint16_t)(room - until);
+         mx->until_seq_tick = 0;
+         if (until != 0) {
+-            e6_mixer_render_block(mx, &p->module, until);
++            render_block(p, until);
+         }
+         e6_sequencer_tick(&p->seq, mx, &p->module);
++        record_step(p);
+         mx->until_seq_tick = (uint16_t)(mx->until_seq_tick + mx->seq_tick_samples);
+     }
+ }
+@@ -267,6 +318,7 @@
+         mx->mutes = voices;
+         mx->read_pos = (mx->read_pos + mx->per_tick) & E6_READ_POS_MASK;
+         mix_ahead(player);
++        follow_dma(player, voices);
+         if (!player->finished && e6_sequencer_finished(&player->seq)) {
+             player->finished = true;
+             result.looped = true;
+@@ -279,13 +331,14 @@
+ }
+ 
+ Ems6TrackState ems6_track_state(const Ems6Player* player, uint32_t track) {
+-    if (track >= EMS6_TRACKS || player->seq.tracks[track].note_starts == 0) {
++    if (track >= EMS6_TRACKS || player->heard_steps == 0) {
+         return (Ems6TrackState) { .note = -1, .instrument = -1 };
+     }
+-    const Ems6Track* t = &player->seq.tracks[track];
+-    const Ems6TrackState state
+-        = { .note = t->note & E6_NOTE_MASK, .instrument = t->instrument, .note_starts = t->note_starts };
+-    return state;
++    return player->step_log[(player->heard_steps - 1) % EMS6_STEP_LOG].tracks[track];
++}
++
++uint32_t ems6_heard_steps(const Ems6Player* player) {
++    return player->heard_steps;
+ }
+ 
+ uint32_t ems6_track_count(const Ems6Player* player) {
+--- a/players/emsv6/emsv6_nuade.c
++++ b/players/emsv6/emsv6_nuade.c
+@@ -66,6 +66,15 @@
+     return n;
+ }
+ 
++// The sequencer tick being heard (DEViLBOX, nuade-wasm/patches/0021). The framework's own count takes every timer
++// interrupt, and one of those is about 483.3 samples long while a sequencer tick is 482 at the default tempo.
++static NuadePositionResult emsv6_position(void* user_data) {
++    const uint32_t steps = ems6_heard_steps((const Ems6Player*)user_data);
++    return (NuadePositionResult) { .valid = steps != 0,
++                                   .position
++                                   = { .mode = NuadeScroll_Rows, .row = steps ? steps - 1 : 0, .speed = 1 } };
++}
++
+ static uint32_t emsv6_grid_ticks(void* user_data, uint32_t subsong) {
+     (void)user_data;
+     (void)subsong;
+@@ -101,6 +110,7 @@
+     .tick = emsv6_tick,
+     .metadata = emsv6_metadata,
+     .voice_info = emsv6_voice_info,
++    .position = emsv6_position,
+     .grid_ticks = emsv6_grid_ticks,
+     .sample_count = emsv6_sample_count,
+     .sample_get = emsv6_sample_get,

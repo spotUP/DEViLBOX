@@ -9,7 +9,7 @@ import type { TrackerCell } from '@/types/tracker';
 import type { Pattern } from '@/types';
 import type { TrackerOrderPosition } from '@/engine/dj/autodj/types';
 import { PSA_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
-import { breakRow, flowRules } from '@/lib/tracker/flowRules';
+import { breakRow, flowEffect, flowRules } from '@/lib/tracker/flowRules';
 import type { PlayedRows } from '@/lib/tracker/tickGridPosition';
 
 /** What the walk reads of a song. */
@@ -139,7 +139,8 @@ export function timeOrderPositions(
         for (let c = 0; c < (pattern.channels?.length ?? 0); c++) {
           const cell = pattern.channels[c].rows[r];
           if (!cell) continue;
-          for (const [typ, v] of cellEffects(cell)) {
+          for (const [cellTyp, cellParam] of cellEffects(cell)) {
+            const [typ, v] = flowEffect(rules, cellTyp, cellParam);
             if (typ === EFF_SPEED_TEMPO) {
               if (v === 0) { if (rules.f00Stops) stop = true; }
               else { tempoCommands++; if (v < 0x20) speed = v; else bpm = v; }
@@ -229,12 +230,13 @@ const ORDER_SUBSONG_FORMATS: ReadonlySet<string> = new Set<TrackerFormat>(['MOD'
  * for one. The single source of the format store's orderSubsongs: computed at load and again on
  * every order or pattern edit (a Bxx / Dxx moves the starts), never cached from the load.
  * `current` stays selected while it still exists, else falls back to subsong 1.
+ * `layout` is the song's own: a format with its own effect numbers has no Bxx / Dxx (flowRules.ts).
  */
-export function orderSubsongsOf(patterns: Pattern[], order: number[], current = 0): { starts: number[]; current: number } | null {
+export function orderSubsongsOf(patterns: Pattern[], order: number[], current = 0, layout?: TrackerSong['uadePatternLayout'] | null): { starts: number[]; current: number } | null {
   const format = patterns[0]?.importMetadata?.sourceFormat;
   if (!format || !ORDER_SUBSONG_FORMATS.has(format) || order.length < 2) return null;
   // Speed and BPM time the rows; they never move a start, so the defaults serve.
-  const starts = orderSubsongStarts({ format: format as TrackerFormat, patterns, songPositions: order, songLength: order.length, initialSpeed: 6, initialBPM: 125 });
+  const starts = orderSubsongStarts({ format: format as TrackerFormat, patterns, songPositions: order, songLength: order.length, initialSpeed: 6, initialBPM: 125, uadePatternLayout: layout ?? undefined });
   return starts.length > 1 ? { starts, current: current < starts.length ? current : 0 } : null;
 }
 

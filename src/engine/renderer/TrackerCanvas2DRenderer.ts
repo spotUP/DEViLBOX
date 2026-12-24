@@ -42,6 +42,7 @@ import {
   CHANNEL_COLOR_TINT_ALPHA, CHANNEL_STRIPE_ALPHA, CURSOR_CHANNEL_TINT_ALPHA,
   MUTED_OVERLAY_ALPHA, MUTED_TEXT_ALPHA, isStripedChannel, EMPTY_INSTRUMENT_ALPHA, carriedInstrument,
 } from './channelOverlayStyle';
+import { nativeFlowOf } from '@/lib/tracker/flowRules';
 import { formatNoteText, noteValueToPitch, pitchName, playerNoteName } from '@/lib/tracker/noteValue';
 import { hasTd3FlagColumns, td3FlagBlockWidth } from '../td3Step';
 import { drawsLanes, laneCellRects, LANE_EDIT_TEXT_ALPHA, type LaneRectSink } from './laneRects';
@@ -211,18 +212,22 @@ export class TrackerCanvas2DRenderer {
 
     // D (0xD = Pattern Break) and B (0xB = Position Jump) effects both cause
     // the pattern to end early — rows after either are unreachable.
-    // Find the earliest occurrence across all channels.
+    // Find the earliest occurrence across all channels. A format with its own effect numbers breaks by those.
+    const native = nativeFlowOf(ui.flowFormatId);
+    const isBreak = (typ: number | undefined, param: number | undefined): boolean => {
+      const e = native ? native(typ ?? 0, param ?? 0)[0] : typ;
+      return e === 0xD || e === 0xB;
+    };
     let dRow = -1;
     let breakRow = numRows; // first unreachable row index
     outer: for (let r = 0; r < numRows; r++) {
       for (let ch = 0; ch < pattern.channels.length; ch++) {
         const cell = pattern.channels[ch]?.rows?.[r];
         if (!cell) continue;
-        const isBreak = (e: number | undefined) => e === 0xD || e === 0xB;
-        if (isBreak(cell.effTyp)  || isBreak(cell.effTyp2) ||
-            isBreak(cell.effTyp3) || isBreak(cell.effTyp4) ||
-            isBreak(cell.effTyp5) || isBreak(cell.effTyp6) ||
-            isBreak(cell.effTyp7) || isBreak(cell.effTyp8)) {
+        if (isBreak(cell.effTyp,  cell.eff)  || isBreak(cell.effTyp2, cell.eff2) ||
+            isBreak(cell.effTyp3, cell.eff3) || isBreak(cell.effTyp4, cell.eff4) ||
+            isBreak(cell.effTyp5, cell.eff5) || isBreak(cell.effTyp6, cell.eff6) ||
+            isBreak(cell.effTyp7, cell.eff7) || isBreak(cell.effTyp8, cell.eff8)) {
           dRow = r;
           breakRow = r + 1; // rows AFTER the break row are unreachable
           break outer;

@@ -7,7 +7,8 @@
  * Future Composer's period table is not linear past index 47 (113 padding, then a low octave), so its typed byte
  * (grid note - 13) + transpose goes through the table too.
  * SunTronic's transpose is subtracted from the period-table index (a lower index is a higher note).
- * MED keeps its own helper (medSoundedNote.ts): its sounded note also folds octaves per instrument.
+ * MED keeps its own helper (medSoundedNote.ts): its sounded note also folds octaves per instrument. MMDC reports that
+ * helper's result as its playTranspose (MMDCParser.ts).
  */
 import type { TrackerCell } from '@/types';
 import type { UADEPatternLayout, UADEVariablePatternLayout } from './UADEPatternEncoder';

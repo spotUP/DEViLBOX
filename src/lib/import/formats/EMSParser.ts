@@ -31,6 +31,7 @@ const ROW_BYTES = VOICES * CELL_BYTES;
 const PATTERN_BYTES = ROWS * ROW_BYTES;
 const PATTERN_LIMIT = 0x3f;
 const VERSION_LIMIT = 0x25;
+/** ems.c starts at speed 6 and reads a row on the interrupt after `speed` others: a row lasts one tick more. */
 const DEFAULT_SPEED = 6;
 const INSTRUMENT_COUNT = 15;
 const INSTRUMENTS_OFFSET = 0x86;
@@ -179,7 +180,10 @@ export function parseEMSFile(buffer: ArrayBuffer, filename: string): TrackerSong
     songLength: songPositions.length,
     restartPosition: 0,
     numChannels: VOICES,
-    initialSpeed: DEFAULT_SPEED,
+    initialSpeed: DEFAULT_SPEED + 1,
+    // Under UADE the player's own interrupts drive the playhead; the first row is read after `speed` of them.
+    uadePlayerTickGrid: true,
+    uadePlayerFirstTick: DEFAULT_SPEED,
     initialBPM: 125,
     linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,

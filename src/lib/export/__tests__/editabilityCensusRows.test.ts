@@ -1,6 +1,6 @@
 // Runs tools/editability-census.ts rows inside the vitest happy-dom env (Tone/DOM-bound exporters fail under bare tsx).
 // Opt-in: does nothing unless CENSUS_ONLY (comma list of path substrings) or CENSUS_RUN (set by `tsx tools/editability-census.ts`)
-// is set. Records into test-data/editability-census.json.
+// is set. Records into test-data/editability-census.json. ROW_SURVEY=1 runs tools/row-speed-survey.ts here instead.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { it } from 'vitest';
@@ -9,7 +9,7 @@ import { PUBLIC, publicFile, servePublicWasm } from '../../../test/servePublicWa
 import type { ScanWorkerLike } from '../../../engine/uade/UadeScanClient';
 import type { UadeWorkletHost } from '../../../engine/uade/uadeWorkletHost';
 
-it.runIf(!!(process.env.CENSUS_ONLY || process.env.CENSUS_RUN))('census rows', async () => {
+it.runIf(!!(process.env.CENSUS_ONLY || process.env.CENSUS_RUN || process.env.ROW_SURVEY))('census rows', async () => {
   // openSong (sunvox, v2m, td-3, GoatTracker, project rows) and the UADE scan need Web Audio + worklets: the real
   // node-web-audio-api, realtime contexts silenced (no speaker), before Tone loads.
   installRealWebAudio();
@@ -41,6 +41,6 @@ it.runIf(!!(process.env.CENSUS_ONLY || process.env.CENSUS_RUN))('census rows', a
     } };
     return w;
   };
-  const { main } = await import('../../../../tools/editability-census');
+  const { main } = await (process.env.ROW_SURVEY ? import('../../../../tools/row-speed-survey') : import('../../../../tools/editability-census'));
   await main();
 }, 1_800_000);

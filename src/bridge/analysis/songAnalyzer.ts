@@ -40,6 +40,8 @@ import { DRUM_SYNTHS } from '@/midi/performance/lightGuide';
 import { rowsPerBeat } from '@/lib/dub/musicalClock';
 import { effectsOf } from '@/lib/tracker/timeToPosition';
 import { timeOrderPositions } from '@/lib/tracker/orderWalk';
+import { flowEffect, flowRules, type FlowRules } from '@/lib/tracker/flowRules';
+import { PSA_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import type { TrackerFormat } from '@/engine/TrackerReplayer';
 import { useTransportStore } from '@stores/useTransportStore';
 import { useFormatStore } from '@stores/useFormatStore';
@@ -206,7 +208,7 @@ function startTiming(): { speed: number; bpm: number } {
  * The start speed and tempo are the song's own (startTiming), and Fxx is
  * followed in play order: under 32 a speed, from 32 a tempo.
  */
-function rowsPerBeatOf(patterns: Pattern[], walked: { pattern: number }[], spans: RowSpan[]): number[] {
+function rowsPerBeatOf(patterns: Pattern[], walked: { pattern: number }[], spans: RowSpan[], rules: FlowRules): number[] {
   let { speed, bpm } = startTiming();
   return walked.map(({ pattern }, position) => {
     const channels = patterns[pattern].channels ?? [];
@@ -216,9 +218,11 @@ function rowsPerBeatOf(patterns: Pattern[], walked: { pattern: number }[], spans
       for (const c of channels) {
         const cell = c.rows?.[row];
         if (!cell) continue;
-        for (const [typ, param] of effectsOf(cell)) {
-          if (typ !== 15 || !param) continue;
-          if (param < 32) speed = param; else bpm = param;
+        for (const [cellTyp, cellParam] of effectsOf(cell)) {
+          const [typ, param] = flowEffect(rules, cellTyp ?? 0, cellParam ?? 0);
+          if (!param) continue;
+          if (typ === PSA_FX.speed || (typ === 15 && param < 32)) speed = param;
+          else if (typ === 15) bpm = param;
         }
       }
       rowTicks.push(speed * 125 / bpm);
@@ -232,6 +236,11 @@ function rowsPerBeatOf(patterns: Pattern[], walked: { pattern: number }[], spans
     // world class dub F0C/F07 read wrong on a 2-row beat), so the grid only ever gets finer.
     return Math.min(16, Math.max(4, 2 ** Math.floor(Math.log2(clock))));
   });
+}
+
+/** The loaded song's cell layout: it says whether the cells hold the format's own effect numbers (flowRules.ts). */
+function songLayout() {
+  return useFormatStore.getState?.()?.uadePatternLayout ?? undefined;
 }
 
 /** The one walk of the pattern cells: every note that plays, with its instrument, length and grid. */
@@ -251,9 +260,11 @@ function walkSong(patterns: Pattern[], order: number[], offsets: ReadonlyMap<num
   const valid = order.some((p) => p >= 0 && p < patterns.length);
   const songPositions = valid ? order : patterns.map((_, i) => i);
   const { speed, bpm } = startTiming();
+  const format = (patterns[0]?.importMetadata?.sourceFormat ?? 'MOD') as TrackerFormat;
+  const uadePatternLayout = songLayout();
+  const rules = flowRules({ format, uadePatternLayout });
   const { positions } = timeOrderPositions({
-    format: (patterns[0]?.importMetadata?.sourceFormat ?? 'MOD') as TrackerFormat,
-    patterns, songPositions, songLength: songPositions.length, initialSpeed: speed, initialBPM: bpm,
+    format, uadePatternLayout, patterns, songPositions, songLength: songPositions.length, initialSpeed: speed, initialBPM: bpm,
   }, { startPos: valid ? startPos : 0 });
   // A walk that plays nothing (F00 on the first row, a broken order) still has
   // notes worth reading: fall back to the order as listed.
@@ -262,7 +273,7 @@ function walkSong(patterns: Pattern[], order: number[], offsets: ReadonlyMap<num
   }))).filter((p) => patterns[p.patternIndex]);
   const walked = played.map((p) => ({ pattern: p.patternIndex, orderIndex: p.index }));
   const spans: RowSpan[] = played.map((p) => ({ start: p.startRow, end: p.startRow + p.rows }));
-  const grid = rowsPerBeatOf(patterns, walked, spans);
+  const grid = rowsPerBeatOf(patterns, walked, spans, rules);
   const onsets: Onset[] = [];
   const activeRows = new Map<number, number>();
   const channelCount = patterns[0]?.channels?.length ?? 0;
@@ -283,8 +294,8 @@ function walkSong(patterns: Pattern[], order: number[], offsets: ReadonlyMap<num
         if (cell.note >= 1 && open) { open.lengthRows = row - open.row; open = null; }
         if (cell.note >= 1 && cell.note <= 96 && inst > 0) {
           const pitch = cell.note + (offsets.get(inst) ?? 0);
-          // 0xy on a note: the classic tracker chord (arpeggio effect).
-          const arp = (cell.effTyp === 0 && cell.eff > 0) || (cell.effTyp2 === 0 && cell.eff2 > 0);
+          // 0xy on a note: the classic tracker chord (arpeggio effect). A format's own effect 0 is no effect.
+          const arp = !rules.native && ((cell.effTyp === 0 && cell.eff > 0) || (cell.effTyp2 === 0 && cell.eff2 > 0));
           open = {
             position, orderIndex: walked[position].orderIndex, channel: ch, row, instrument: inst, pitch, written: cell.note,
             period: cell.period || undefined, arp, lengthRows: end - row, rowsPerBeat: grid[position], part: `${inst}:${ch}`,
@@ -852,7 +863,7 @@ export function analyzeSong(
 ): SongAnalysis {
   const { speed, bpm } = startTiming();
   const startPos = subsongStart(order);
-  const cacheKey = `${speed}:${bpm}@${startPos}|${order.join(',')}|${labels ? [...labels.entries()].map(([id, l]) => `${id}:${l.role}:${l.drumPart ?? ''}`).join(',') : ''}`;
+  const cacheKey = `${songLayout()?.formatId ?? ''}|${speed}:${bpm}@${startPos}|${order.join(',')}|${labels ? [...labels.entries()].map(([id, l]) => `${id}:${l.role}:${l.drumPart ?? ''}`).join(',') : ''}`;
   const cached = _cache.get(patterns);
   if (cached && cached.key === cacheKey) return cached.value;
   const channelCount = patterns[0]?.channels?.length ?? 0;

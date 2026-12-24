@@ -1841,6 +1841,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       showBeatLabels:     ui.showBeatLabels,
       perChannelRowNumbers,
       noteDisplayOffset:  getTrackerReplayer().getSong()?.noteDisplayOffset ?? 0,
+      flowFormatId:       useFormatStore.getState().uadePatternLayout?.formatId,
       bookmarks:          editor.bookmarks,
       roleColors:         roleColorsRef.current,
     };
@@ -2480,6 +2481,10 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const unsubDub = useDubStore.subscribe((s, prev) => {
       if (s.autoDubEnabled !== prev.autoDubEnabled) requestLayoutPost();
     });
+    // The rows after a pattern break are dimmed by the song's own effect numbers (flowFormatId in the uiState).
+    const unsubFlow = useFormatStore.subscribe((s, prev) => {
+      if (s.uadePatternLayout?.formatId !== prev.uadePatternLayout?.formatId) requestLayoutPost();
+    });
     const unsubInstruments = useInstrumentStore.subscribe((s, prev) => {
       if (s.instruments !== prev.instruments && useDubStore.getState().autoDubEnabled && useSettingsStore.getState().showPartColors) requestLayoutPost();
     });
@@ -2557,6 +2562,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       unsubTracker();
       unsubPane?.();
       unsubDub();
+      unsubFlow();
       unsubInstruments();
       unsubEditor();
       unsubCursor();
@@ -2621,6 +2627,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     let lastFrame = 0;
 
     // ── Dirty-flag state — skip rendering when nothing changed ─────
+    let prevFlowFormatId: string | undefined;
     let prevPatternsRef: unknown = null;   // tracker store .patterns identity
     let prevPatIdx = -1;
     let prevCursorRef: unknown = null;     // cursor store .cursor identity
@@ -2805,6 +2812,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         prevCentralise = uiStore.centraliseCursor; prevRowBar = uiStore.showCurrentRowHighlight;
         cachedUI = null; needsRender = true;
       }
+      const flowFormatId = useFormatStore.getState().uadePatternLayout?.formatId;
+      if (flowFormatId !== prevFlowFormatId) { prevFlowFormatId = flowFormatId; cachedUI = null; needsRender = true; }
       if (editorState.recordMode !== prevRecordMode) {
         prevRecordMode = editorState.recordMode; cachedUI = null; needsRender = true;
       }

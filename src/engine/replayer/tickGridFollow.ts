@@ -73,6 +73,7 @@ export function songTickGrid(song: TickGridSong, measured?: { firstTick?: number
       songLength: song.songLength ?? song.songPositions.length,
       initialSpeed: speed,
       initialBPM: song.initialBPM ?? 125,
+      uadePatternLayout: song.uadePatternLayout, // the format's own flow rules (flowRules)
     }, {
       // Audio Sculpture's E starts a macro, not ProTracker's extended set (ASREPLAY.S mt_com2).
       noExtended: song.instruments?.some((i) => i.startrekkerAM?.variant === 'audioSculpture'),

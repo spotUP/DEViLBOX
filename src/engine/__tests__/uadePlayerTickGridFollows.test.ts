@@ -37,6 +37,8 @@ const SONGS: string[] = (process.env.UADE_TICK_SONGS ?? [
   'aprosys/Petter A. Urkedal/cmolviolin.aps',
   'jeroen-tel/insects_in_space.jt',
   'jeroen-tel/stormlord title.jt',
+  'ems/je taime.ems',
+  'ems/ballade.song.ems',
 ].join(',')).split(',');
 
 // Major Tom rewrites every voice's sample pointers each tick (its four sequences), so a pointer write is no note
@@ -55,6 +57,9 @@ const NOTE_RULE: Record<string, NoteOnRule> = {
 const SECONDS: Record<string, number> = {
   'custommade/cm.viking_child': 80,
   'custommade/battle squadron hiscore.cm': 95,
+  // Past the first speed and break commands, most of a pass.
+  'ems/je taime.ems': 100,
+  'ems/ballade.song.ems': 60,
 };
 
 describe('UADE player-tick grid follows the sound', { timeout: 300_000 }, () => {

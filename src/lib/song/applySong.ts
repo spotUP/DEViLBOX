@@ -251,7 +251,9 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   }
   // Order-list subsongs (OpenMPT GetLength): set before the patterns land, so an analysis the
   // new patterns start never reads the previous song's subsong start.
-  useFormatStore.setState({ orderSubsongs: orderSubsongsOf(song.patterns, order) });
+  // The layout goes with them: the readers of the new patterns take the effect numbers from it (flowRules.ts).
+  const layout = (song.engine as Partial<TrackerSong>).uadePatternLayout ?? null;
+  useFormatStore.setState({ uadePatternLayout: layout, orderSubsongs: orderSubsongsOf(song.patterns, order, 0, layout) });
   // Patterns and order in one store update: a split update let the OpenMPT structure sync write
   // the previous song's order into the freshly adopted module and mark an unedited song edited.
   tracker.loadPatterns(song.patterns, order);
