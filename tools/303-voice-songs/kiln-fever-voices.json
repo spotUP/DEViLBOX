@@ -2,7 +2,7 @@
   "base": "303-own-songs/kiln-fever.json",
   "name": "Kiln Fever (Voices)",
   "id": "kiln-fever-voices",
-  "description": "Kiln Fever with a stoker and his furnace, from the Chicago house male vocal pack (plan: thoughts/spot/303-voice-plan-vocalmale-2026-12-24.md). He shouts \"keep, that, fire\" through a radio, one word per eighth in the last bar of every 8 from bar 24, and the furnace answers two beats later: \"burning\", thrown into an echo that grows as the kiln heats and falls back as it cools (effect lanes). Between the shouts the hot metal ticks: a short frequency-shifted scratch at the other phrase ends. Five instruments, three effect chains.",
+  "description": "Kiln Fever with a stoker and his furnace, from the Chicago house male vocal pack (plan: thoughts/spot/303-voice-plan-vocalmale-2026-12-24.md). He shouts \"keep, that, fire\" through a radio, one word per eighth in the last bar of every 8 from bar 24, and the furnace answers two beats later: \"burning\", thrown into an echo that grows as the kiln heats and falls back as it cools (effect lanes). Every word stays at its own pitch: while the kiln is hot the answer gets a quick second start, and as it cools a quieter \"burning\" follows in the next bar, later and lower in level each time. Between the shouts the hot metal ticks: a short frequency-shifted scratch at the other phrase ends. Five instruments, three effect chains.",
   "voices": {
     "profile": "F underground acid, sung",
     "hook": "chicago-house-vocals-male/Keep That Fire Burning.wav",
@@ -79,16 +79,19 @@
         {"at": [112, 4], "play": "chicago-house-vocals-male/Keep That Fire Burning keep radio"},
         {"at": [112, 6], "play": "chicago-house-vocals-male/Keep That Fire Burning that radio"},
         {"at": [112, 8], "play": "chicago-house-vocals-male/Keep That Fire Burning fire radio"},
-        {"at": [112, 12], "play": "chicago-house-vocals-male/Chop - Burning throw", "pitch": -2},
+        { "at": [112, 12], "play": "chicago-house-vocals-male/Chop - Burning throw" },
+        { "at": [113, 0], "play": "chicago-house-vocals-male/Chop - Burning throw", "vol": 40 },
         {"at": [120, 4], "play": "chicago-house-vocals-male/Keep That Fire Burning keep radio"},
         {"at": [120, 6], "play": "chicago-house-vocals-male/Keep That Fire Burning that radio"},
         {"at": [120, 8], "play": "chicago-house-vocals-male/Keep That Fire Burning fire radio"},
-        {"at": [120, 12], "play": "chicago-house-vocals-male/Chop - Burning throw", "pitch": -2},
+        { "at": [120, 12], "play": "chicago-house-vocals-male/Chop - Burning throw" },
+        { "at": [121, 0], "play": "chicago-house-vocals-male/Chop - Burning throw", "vol": 34 },
         {"at": [128, 4], "play": "chicago-house-vocals-male/Keep That Fire Burning keep radio", "vol": 46},
         {"at": [128, 6], "play": "chicago-house-vocals-male/Keep That Fire Burning that radio", "vol": 46},
         {"at": [128, 8], "play": "chicago-house-vocals-male/Keep That Fire Burning fire radio", "vol": 46},
-        {"at": [128, 12], "play": "chicago-house-vocals-male/Chop - Burning throw", "pitch": -4, "vol": 46},
-        {"at": [136, 12], "play": "chicago-house-vocals-male/Chop - Burning throw", "pitch": -4, "vol": 40}
+        { "at": [128, 12], "play": "chicago-house-vocals-male/Chop - Burning throw", "vol": 46 },
+        { "at": [129, 4], "play": "chicago-house-vocals-male/Chop - Burning throw", "vol": 28 },
+        { "at": [136, 12], "play": "chicago-house-vocals-male/Chop - Burning throw", "vol": 40 }
       ],
       "Scratches": [
         {"at": [16, 12], "play": "scratch_051 ring", "vol": 40},

@@ -173,6 +173,23 @@ describe('planFaults', () => {
     expect(faults(voices((h) => (h.play?.includes(' it ') ? { ...h, fx: [0x0e, 0xd3] } : h)))).not.toBe('');
   });
 
+  // Owner, 2026-12-24, on I Feel Love: "the pitched up say yeah samples sound weird keep the original pitch".
+  it('fails a word of the vocal packs that is moved in pitch, and counts an answer that changes by its cuts alone', () => {
+    const love = read('i-feel-love-voices.json').voices;
+    const scratches = (change: (h: VoiceSpec['lanes'][string][number]) => VoiceSpec['lanes'][string][number]): VoiceSpec => ({ ...love, lanes: { ...love.lanes, Scratches: love.lanes.Scratches.map(change) } });
+    expect(Object.values(love.lanes).flat().some((h) => h.pitch !== undefined)).toBe(false);
+    expect(faults(scratches((h) => (h.at[0] === 24 ? { ...h, pitch: 3 } : h)))).toMatch(/lane Scratches, bar 24 step 14: a word of a vocal pack is moved in pitch/);
+    expect(faults(scratches((h) => (h.at[0] === 20 ? { ...h, fx: [2, 0x10] } : h)))).toMatch(/moved in pitch/);
+    // The scratch pack keeps its pitches: Slag Hammer's answer moves in pitch and passes.
+    const slag = read('slag-hammer-voices.json').voices;
+    expect(Object.values(slag.lanes).flat().some((h) => h.pitch !== undefined)).toBe(true);
+    expect(faults(slag)).toBe('');
+    // One plain "yeah" per call never changes; a clipped start before one of them does.
+    const plain: VoiceSpec = { ...love, lanes: { ...love.lanes, Scratches: love.lanes.Scratches.filter((h) => h.cut === undefined && h.vol === undefined) } };
+    expect(faults(plain)).toMatch(/the answer to .*Feel Good.wav never changes/);
+    expect(faults({ ...plain, lanes: { ...plain.lanes, Scratches: [...plain.lanes.Scratches, { at: [20, 10], play: 'chicago-house-vocals-female/Yeah hall', cut: 6 }] } })).not.toMatch(/Feel Good.wav never changes/);
+  });
+
   it('fails a song with no call and answer, a call left unanswered, and an answer that never changes', () => {
     expect(faults({ ...acid, answers: undefined })).toMatch(/no call and answer/);
     expect(faults({ ...acid, lanes: { ...acid.lanes, Scratches: acid.lanes.Scratches.filter((h) => h.at[0] !== 44) } })).not.toBe('');

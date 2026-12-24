@@ -55,7 +55,7 @@ export interface VoiceHit {
   play?: string;
   /** Volume column 0-64. */
   vol?: number;
-  /** Semitones from the recording's own pitch. */
+  /** Semitones from the recording's own pitch. Scratch sounds only: a word of the vocal packs keeps its own pitch (planFaults). */
   pitch?: number;
   /** 9xx: start this many 256-sample blocks into the sample. */
   offset?: number;
@@ -185,6 +185,8 @@ function phraseWords(file: string): string[] {
   return alt < 0 ? words : words.slice(0, alt);
 }
 
+/** The packs of sung and spoken words. Owner, 2026-12-24, on pitched "yeah" answers: "sound weird keep the original pitch". */
+const VOCAL_PACKS = ['chicago-house-vocals-female/', 'chicago-house-vocals-male/'];
 const rowOf = (hit: VoiceHit) => (hit.at[0] - 1) * 16 + hit.at[1];
 /** The plain starts of a pack file: its first piece, at its own pitch, not cut and not started inside. */
 function plainStarts(spec: VoiceSpec, file: string): Array<{ lane: string; hit: VoiceHit }> {
@@ -195,7 +197,8 @@ function plainStarts(spec: VoiceSpec, file: string): Array<{ lane: string; hit: 
 
 /**
  * What breaks the owner's rules of 2026-12-24 (empty for a song that follows them): no raw voice or scratch, a recording with
- * several words is chopped into pieces that start on the beat grid, and every call has its answer at a fixed distance.
+ * several words is chopped into pieces that start on the beat grid, every call has its answer at a fixed distance, and a word
+ * of the vocal packs plays at its own pitch (the answer varies by sample, rhythm, cut and offset).
  * The builder refuses a song with faults; the test of the voices songs holds the same list.
  */
 export function planFaults(spec: VoiceSpec, bpm: number): string[] {
@@ -230,6 +233,8 @@ export function planFaults(spec: VoiceSpec, bpm: number): string[] {
     const where = `lane ${lane}, bar ${h.at[0]} step ${h.at[1]}`;
     if (!Number.isInteger(h.at[0]) || !Number.isInteger(h.at[1]) || h.at[1] < 0 || h.at[1] > 15) faults.push(`${where}: not a row of the grid`);
     if (h.fx && h.fx[0] === 0xE && h.fx[1] >> 4 === 0xD) faults.push(`${where}: a late start (EDx) is off the grid`);
+    // Own pitch: no note away from C-4 and no slide (1xx, 2xx, 3xx) on a word of the vocal packs. The older songs use other packs.
+    if (h.play && VOCAL_PACKS.some((pack) => byName.get(h.play!)?.file.startsWith(pack)) && (h.pitch !== undefined || (h.fx !== undefined && h.fx[0] >= 1 && h.fx[0] <= 3))) faults.push(`${where}: a word of a vocal pack is moved in pitch`);
     if (h.play && byName.get(h.play)?.word && h.cut === undefined && h.at[1] % 2 === 1) faults.push(`${where}: the word "${byName.get(h.play)!.word}" starts between the eighths`);
   }
 
@@ -241,13 +246,15 @@ export function planFaults(spec: VoiceSpec, bpm: number): string[] {
     const replies = Object.entries(spec.lanes).flatMap(([lane, hits]) => hits.filter((h) => h.play && byName.get(h.play)?.file === pair.answer).map((hit) => ({ lane, hit })));
     if (pair.call === pair.answer) faults.push(`${pair.call} answers itself`);
     if (calls.length < 4) faults.push(`the call ${pair.call} comes ${calls.length} times (at least 4)`);
+    // What an answer is made of: the reply and the hits of its file from a beat before it to two beats after, each as sample, pitch, cut and offset.
+    const made = (h: VoiceHit) => `${h.play}/${h.pitch ?? 0}/${h.cut ?? ''}/${h.offset ?? ''}`;
     const shapes = new Set<string>();
     for (const call of calls) {
       const row = rowOf(call.hit) + pair.rows;
       const reply = replies.find((r) => rowOf(r.hit) === row);
       if (call.hit.at[1] + pair.rows >= 32 || pair.rows < 1) faults.push(`the answer to ${pair.call} is not in the same bar or the next`);
       if (!reply) faults.push(`the call ${pair.call} in bar ${call.hit.at[0]} has no answer ${pair.answer} ${pair.rows} rows later`);
-      else shapes.add(`${reply.hit.play}/${reply.hit.pitch ?? 0}/${replies.filter((r) => rowOf(r.hit) > row && rowOf(r.hit) <= row + 4).map((r) => `${rowOf(r.hit) - row}:${r.hit.pitch ?? 0}`).join(',')}`);
+      else shapes.add(`${made(reply.hit)}|${replies.filter((r) => rowOf(r.hit) !== row && rowOf(r.hit) >= row - 4 && rowOf(r.hit) <= row + 8).map((r) => `${rowOf(r.hit) - row}:${made(r.hit)}`).join(',')}`);
     }
     if (calls.length >= 4 && shapes.size < 2) faults.push(`the answer to ${pair.call} never changes`);
   }
