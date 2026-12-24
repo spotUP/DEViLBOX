@@ -13,25 +13,41 @@ import { getKnobBankForSynth } from './knobBanks';
 
 let unsubscribe: (() => void) | null = null;
 
-/** Subscribe once; a second call returns the existing subscription. Returns the unsubscribe. */
+type InstrumentState = ReturnType<typeof useInstrumentStore.getState>;
+const currentInstrument = (state: InstrumentState) => state.instruments.find(i => i.id === state.currentInstrumentId);
+
+/** Show the first page of the current instrument's bank, whatever page the last instrument was left on. */
+function showBankOf(state: InstrumentState): void {
+  const instrument = currentInstrument(state);
+  if (!instrument) return;
+
+  // Defer to a microtask so the set() inside syncKnobsToSynth does not fire
+  // subscribers synchronously in the middle of bulk instrument loading
+  // (e.g. a song file import); it also keeps a whole song's worth of knob
+  // syncs out of the import's own render pass.
+  queueMicrotask(() => {
+    const store = useMIDIStore.getState();
+    const autoBank = getKnobBankForSynth(instrument.synthType);
+    if (autoBank && store.knobBank !== autoBank) store.setKnobBank(autoBank);
+    store.syncKnobsToSynth(instrument.synthType);
+  });
+}
+
+/**
+ * Subscribe once; a second call returns the existing subscription. Returns the unsubscribe.
+ * Syncs at once for the instrument already current, then when another becomes current: by selection, by a song
+ * load (a new song's first instrument often has the same id) or by a new synth type. Edits leave the page alone.
+ */
 export function setupInstrumentSelectionSync(): () => void {
   if (unsubscribe) return unsubscribe;
   const stop = useInstrumentStore.subscribe((state, prevState) => {
-    if (state.currentInstrumentId === prevState.currentInstrumentId) return;
-    const instrument = state.instruments.find(i => i.id === state.currentInstrumentId);
-    if (!instrument) return;
-
-    // Defer to a microtask so the set() inside syncKnobsToSynth does not fire
-    // subscribers synchronously in the middle of bulk instrument loading
-    // (e.g. a song file import); it also keeps a whole song's worth of knob
-    // syncs out of the import's own render pass.
-    queueMicrotask(() => {
-      const store = useMIDIStore.getState();
-      const autoBank = getKnobBankForSynth(instrument.synthType);
-      if (autoBank && store.knobBank !== autoBank) store.setKnobBank(autoBank);
-      if (store.nksActiveSynthType !== instrument.synthType) store.syncKnobsToSynth(instrument.synthType);
-    });
+    const sameInstrument = state.currentInstrumentId === prevState.currentInstrumentId
+      && state.instrumentLoadVersion === prevState.instrumentLoadVersion;
+    if (sameInstrument && (state.instruments === prevState.instruments
+      || currentInstrument(state)?.synthType === currentInstrument(prevState)?.synthType)) return;
+    showBankOf(state);
   });
+  showBankOf(useInstrumentStore.getState());
   unsubscribe = () => { stop(); unsubscribe = null; };
   return unsubscribe;
 }

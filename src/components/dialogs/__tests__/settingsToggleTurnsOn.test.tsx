@@ -18,6 +18,13 @@ function toggleFor(container: HTMLElement, labelText: string): HTMLButtonElement
 }
 
 describe('Settings dialog toggles', () => {
+  it('has one format theme control, and it follows the song by default', () => {
+    const { container } = render(<SettingsModal onClose={() => {}} />);
+    expect(toggleFor(container, 'Format theme').textContent).toContain('Follow the song');
+    const labels = Array.from(container.querySelectorAll('span')).map((l) => l.textContent ?? '').filter((l) => /^(keep )?format themes?$/i.test(l));
+    expect(labels).toEqual(['Format theme']);
+  });
+
   it('Smooth Scrolling turns on in the settings dialog', () => {
     useSettingsStore.getState().setSmoothScrolling(false);
     const { container } = render(<SettingsModal onClose={() => {}} />);

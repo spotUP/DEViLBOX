@@ -8,7 +8,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useUIStore } from '@stores/useUIStore';
-import { useThemeStore } from '@stores/useThemeStore';
+import { formatThemeChoice, useThemeStore } from '@stores/useThemeStore';
 import { activeFormatThemeKey, formatThemeRegistry } from '@stores/formatTheme';
 import { showSilverLight, silverLightOf, SILVER_LIGHTS, SILVER_LIGHT_LABELS, SILVER_THEME_ID } from '@components/mobile-mock/mobileMockFlag';
 import { useSettingsStore } from '@stores/useSettingsStore';
@@ -36,8 +36,12 @@ export const themePickerValue = (s: { currentThemeId: string; previousThemeId: s
   if (light) return `${SILVER_THEME_ID}${light}`;
   return s.hardcoreMode ? s.previousThemeId : s.currentThemeId;
 };
-/** Every format theme key, for the Settings try-out select. */
-export const FORMAT_THEME_KEYS = Object.keys(formatThemeRegistry.formats).sort();
+/** The Format theme select: follow the song (naming its theme), off, or one format's theme for every song. */
+export const formatThemeOptions = (songKey: string | undefined): { value: string; label: string }[] => [
+  { value: 'song', label: songKey ? `Follow the song (${songKey})` : 'Follow the song' },
+  { value: 'off', label: 'Off' },
+  ...Object.keys(formatThemeRegistry.formats).sort().map((key) => ({ value: key, label: key })),
+];
 
 export type SettingsTab = 'general' | 'appearance' | 'audio' | 'recording' | 'input' | 'midi' | 'sid' | 'engines' | 'ai' | 'about';
 
@@ -141,8 +145,6 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
   const hardcoreSkinId = useThemeStore((s) => s.hardcoreSkinId);
   const setHardcoreSkin = useThemeStore((s) => s.setHardcoreSkin);
   const previousThemeId = useThemeStore((s) => s.previousThemeId);
-  const formatThemesEnabled = useThemeStore((s) => s.formatThemesEnabled);
-  const setFormatThemesEnabled = useThemeStore((s) => s.setFormatThemesEnabled);
   const silverWornFinish = useThemeStore((s) => s.silverWornFinish);
   const setSilverWornFinish = useThemeStore((s) => s.setSilverWornFinish);
   // Each Silver 303 light is its own Theme entry; it replaces the theme, never layers on it.
@@ -152,15 +154,13 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
     if (light) void showSilverLight(light);
     else setTheme(id);
   };
-  const keepFormatTheme = useThemeStore((s) => s.keepFormatTheme);
-  const setKeepFormatTheme = useThemeStore((s) => s.setKeepFormatTheme);
-  // Try-out of a format theme without loading a song of that format; the next loaded song sets its own unless keepFormatTheme is on.
-  const formatThemeKey = useThemeStore((s) => activeFormatThemeKey(s.activeFormatKeys) ?? '');
-  const tryFormatTheme = (key: string) => {
+  const formatTheme = useThemeStore(formatThemeChoice);
+  const songFormatThemeKey = useThemeStore((s) => activeFormatThemeKey(s.songFormatKeys));
+  const pickFormatTheme = (choice: string) => {
     const store = useThemeStore.getState();
-    if (silverLight) store.setTheme(store.previousThemeId);
-    if (key) store.setFormatThemesEnabled(true);
-    store.pickFormatTheme(key ? [key] : null);
+    // A silver look never carries a format theme, so a named one replaces it.
+    if (silverLight && choice !== 'song' && choice !== 'off') store.setTheme(store.previousThemeId);
+    store.setFormatThemeChoice(choice);
   };
 
   // ── Store: useSettingsStore ──────────────────────────────────────────────
@@ -370,8 +370,8 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
     // Theme store
     currentThemeId, setTheme, customThemeColors, copyThemeToCustom,
     hardcoreMode, setHardcoreMode, hardcoreSkinId, setHardcoreSkin, previousThemeId,
-    formatThemesEnabled, setFormatThemesEnabled, silverWornFinish, setSilverWornFinish,
-    silverLight, pickTheme, formatThemeKey, tryFormatTheme, keepFormatTheme, setKeepFormatTheme,
+    silverWornFinish, setSilverWornFinish,
+    silverLight, pickTheme, formatTheme, songFormatThemeKey, pickFormatTheme,
     setCustomColor, resetCustomTheme,
     // Settings store
     welcomeJingleEnabled, setWelcomeJingleEnabled,

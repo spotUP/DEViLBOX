@@ -25,7 +25,7 @@ import {
   useSettingsDialog,
   themePickerOptions,
   themePickerValue,
-  FORMAT_THEME_KEYS,
+  formatThemeOptions,
   SETTINGS_TABS,
   KEYBOARD_SCHEMES,
 } from '@hooks/dialogs/useSettingsDialog';
@@ -239,21 +239,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                   <Toggle label="" value={s.silverWornFinish} onChange={s.setSilverWornFinish} disabled={!s.silverLight} size="sm" />
                 </SettingRow>
 
-                {/* On: a loaded song's format editor keeps its own format theme. Off: the theme above applies everywhere. */}
-                <SettingRow label="Format themes" description="On: each format editor keeps its own theme. Off: the theme above is used everywhere">
-                  <Toggle label="" value={s.formatThemesEnabled} onChange={s.setFormatThemesEnabled} size="sm" />
-                </SettingRow>
-
-                {/* Try a format theme without loading a song of that format. */}
-                <SettingRow label="Format theme" description="Try a format theme without loading a song of that format">
+                <SettingRow label="Format theme" description="Follow the song: each song shows the look of its own format. Off: the theme above is used everywhere. A named look stays for every song">
                   <CustomSelect
-                    value={s.formatThemeKey}
-                    onChange={(v) => s.tryFormatTheme(v)}
-                    options={[{ value: '', label: 'None' }, ...FORMAT_THEME_KEYS.map((key) => ({ value: key, label: key }))]}
+                    value={s.formatTheme}
+                    onChange={(v) => s.pickFormatTheme(v)}
+                    options={formatThemeOptions(s.songFormatThemeKey)}
                   />
-                </SettingRow>
-                <SettingRow label="Keep format theme">
-                  <Toggle label="" value={s.keepFormatTheme} onChange={s.setKeepFormatTheme} size="sm" />
                 </SettingRow>
 
                 {/* Custom Theme Editor */}

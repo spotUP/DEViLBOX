@@ -415,10 +415,10 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
     else setKnobPage(Math.min(localTotalPages - 1, knobPage + 1));
   }, [isDJ, djKnobPage, setDJKnobPage, useStorePaging, nextKnobPage, knobPage, localTotalPages]);
 
-  // Reset page when context changes
+  // Another instrument or bank starts on its first page
   useEffect(() => {
     setKnobPage(0);
-  }, [nksActiveSynthType, masterEffects.length]);
+  }, [nksActiveSynthType, nksKnobAssignments, currentInstrument?.id, masterEffects.length]);
 
   // Auto-select DJ knob page when a deck starts playing
   useEffect(() => {

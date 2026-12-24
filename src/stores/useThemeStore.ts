@@ -12,7 +12,7 @@ import { MODERN_LIGHT_THEME_ID, THEME_STORE_VERSION, migrateThemeStore } from '@
 import { useUIStore } from './useUIStore';
 import { contrastRatio, themeHues, themeHueWashes } from '@/components/ui/controlColor';
 import type { MainView } from './uiViews';
-import { OPTIONAL_COLOR_VARS, pt23LookRegistry, resolveTheme, themeInMode, type FormatThemeLayers, type FormatThemeSelection } from './formatTheme';
+import { activeFormatThemeKey, OPTIONAL_COLOR_VARS, pt23LookRegistry, resolveTheme, themeInMode, type FormatThemeLayers, type FormatThemeSelection } from './formatTheme';
 import type { ThemeMode } from './themeMode';
 import { laneCurveColors } from './themeContrast';
 import { showSilverLight, silverLightOf } from '@components/mobile-mock/mobileMockFlag';
@@ -378,7 +378,7 @@ interface ThemeStore {
   resetCustomTheme: () => void;
   copyThemeToCustom: (themeId: string) => void;
 
-  /** Per-format editor themes. On by default; the Settings switch "Format themes" sets it. */
+  /** Per-format editor themes. On by default; the Settings choice "Format theme" sets it (setFormatThemeChoice). */
   formatThemesEnabled: boolean;
   /** Format ids of the loaded song, most specific first. Runtime only. */
   activeFormatKeys: readonly string[] | null;
@@ -391,11 +391,10 @@ interface ThemeStore {
   setThemeMode: (mode: ThemeMode) => void;
   /** The loaded song's format. Shown at once unless `keepFormatTheme` holds the shown one. */
   setActiveFormat: (keys: readonly string[] | null) => void;
-  /** Show a format theme by hand (Settings > Format theme), whatever `keepFormatTheme` says. */
-  pickFormatTheme: (keys: readonly string[] | null) => void;
   /** On: song loads and reloads leave the shown format theme alone. Off (default): it follows the song. */
   keepFormatTheme: boolean;
-  setKeepFormatTheme: (keep: boolean) => void;
+  /** Settings > Format theme: 'song', 'off' or a registry key. Read it with `formatThemeChoice`. */
+  setFormatThemeChoice: (choice: string) => void;
   /** Format ids of the loaded song, also while `keepFormatTheme` holds another theme. */
   songFormatKeys: readonly string[] | null;
   /** True while a view that always shows the user's theme (DJ, drum pad) is open. Runtime only. */
@@ -421,6 +420,16 @@ const resolveSelected = (userTheme: Theme, selection: ThemeSelection): Theme =>
 /** Whether the default look shows: Modern picked and no format look over it. Instrument-list icons only show there. */
 export const isDefaultLook = (s: ThemeSelection & { currentThemeId: string }): boolean =>
   isModernThemeId(s.currentThemeId) && resolveFormat(modernTheme, s) === modernTheme;
+
+/**
+ * The one Settings choice behind the stored flags: 'song' follows the loaded song, 'off' shows the user's theme
+ * everywhere, a registry key stays through song loads. Saves of the three older switches read the same way:
+ * a kept "None" showed the user's theme for every song, so it is 'off'.
+ */
+export const formatThemeChoice = (s: { formatThemesEnabled: boolean; keepFormatTheme: boolean; activeFormatKeys: readonly string[] | null }): string => {
+  if (!s.formatThemesEnabled) return 'off';
+  return s.keepFormatTheme ? activeFormatThemeKey(s.activeFormatKeys) ?? 'off' : 'song';
+};
 
 /** Whether the loaded format's theme is in effect: for components that read the format keys themselves. */
 export const formatThemeActive = (s: { formatThemesEnabled: boolean; defaultThemeOnly: boolean; currentThemeId: string }): boolean =>
@@ -533,20 +542,18 @@ export const useThemeStore = create<ThemeStore>()(
       },
 
       setActiveFormat: (keys: readonly string[] | null) => {
-        set({ songFormatKeys: keys?.length ? keys : null });
-        if (!get().keepFormatTheme) get().pickFormatTheme(keys);
-      },
-
-      setKeepFormatTheme: (keep: boolean) => {
-        set({ keepFormatTheme: keep });
-        if (!keep) get().pickFormatTheme(get().songFormatKeys);
-      },
-
-      pickFormatTheme: (keys: readonly string[] | null) => {
         const next = keys?.length ? keys : null;
+        set({ songFormatKeys: next });
+        if (get().keepFormatTheme) return;
         if ((next?.join('\n') ?? null) === (get().activeFormatKeys?.join('\n') ?? null)) return;
         set({ activeFormatKeys: next });
         if (get().formatThemesEnabled) applyTheme(findTheme(get().currentThemeId) || modernTheme, get());
+      },
+
+      setFormatThemeChoice: (choice: string) => {
+        const keep = choice !== 'song' && choice !== 'off';
+        set({ formatThemesEnabled: choice !== 'off', keepFormatTheme: keep, activeFormatKeys: keep ? [choice] : get().songFormatKeys });
+        applyTheme(findTheme(get().currentThemeId) || modernTheme, get());
       },
 
       setHardcoreMode: (on: boolean) => {

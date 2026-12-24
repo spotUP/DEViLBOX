@@ -281,6 +281,8 @@ const DB303DiagnosticsOverlay: React.FC<{ instrumentId: number }> = ({ instrumen
 };
 
 type TB303Tab = 'osc' | 'mojo' | 'lfo' | 'devilfish' | 'fx';
+/** Pages in KNOB_303_PAGES order: 0=Main, 1=MOJO, 2=DevilFish, 3=Korg, 4=LFO, 5=FX, 6=Oscillator. */
+const TAB_KNOB_PAGE: Record<TB303Tab, number> = { osc: 6, mojo: 1, devilfish: 2, lfo: 4, fx: 5 };
 
 // Panel size follows its content: the classic row ends at x 735 (Level knob 670 + 65), mirrored by
 // the 40 px left margin. Every tab row is laid out to fit inside it (px-6 padding).
@@ -323,6 +325,8 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
   };
 
   const [activeTab, setActiveTabRaw] = useState<TB303Tab>('osc');
+  // Only a click on a tab turns the knob row to that tab's page: an opening panel leaves it on Main.
+  const setKnobPage = useMIDIStore(s => s.setKnobPage);
   // The preset list shows the preset last loaded on this instrument, else the one the config still matches.
   const [loadedPreset, setLoadedPreset] = useState<{ id?: number; name: string }>();
   const shownPreset = (loadedPreset && loadedPreset.id === instrumentId ? loadedPreset.name : matchTB303Preset(rawConfig)) ?? '';
@@ -333,20 +337,12 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
     // Prevent setting hidden tabs in Buzz3o3 mode
     if (isBuzz3o3 && (tab === 'lfo' || tab === 'fx')) return;
     setActiveTabRaw(tab);
+    setKnobPage(TAB_KNOB_PAGE[tab]);
   };
 
   // Use ref for config to prevent stale closures in throttled callbacks
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; });
-
-  // Sync MIDI knob page when UI tab changes
-  // Pages match KNOB_303_PAGES order: 0=Main, 1=MOJO, 2=DevilFish, 3=Korg, 4=LFO, 5=FX, 6=Oscillator
-  const setKnobPage = useMIDIStore(s => s.setKnobPage);
-  useEffect(() => {
-    const tabToPage: Record<TB303Tab, number> = { osc: 6, mojo: 1, devilfish: 2, lfo: 4, fx: 5 };
-    const page = tabToPage[effectiveTab];
-    if (page !== undefined) setKnobPage(page);
-  }, [effectiveTab, setKnobPage]);
 
   // Cycling quick tips
   const [tipIndex, setTipIndex] = useState(() => Math.floor(Math.random() * TB303_QUICK_TIPS.length));
