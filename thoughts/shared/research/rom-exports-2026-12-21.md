@@ -603,3 +603,43 @@ Loss kinds before, in songs of 10: effect 03 6; vibrato cycle over 64 frames 6 (
 | the alibi | 13,067 | 15,001 | 724,750 | 1,141 |
 
 - The card in that check is an emulation written for `dosharness.py`. A silent DOSBox-X run started the program, but its log gave no card lines, so no independent proof of the sample driver exists yet.
+
+### FM Tracker, Vibrants, Shadowlands, Nick Jones and AdLib Tracker to MS-DOS, 2026-12-24 (rom28)
+
+- `public/dos/adlplay9.exe` (`-DADL -DFMT_VIB`) plays five more formats with the code the app plays them with: bbmp's `fmt_cr.cpp`, `vib_cr.cpp` and `cal_cr.cpp`, the `Driver` class of `nick_jones.cpp`, and AdPlug's `adtrack.cpp`. `build.sh` cuts them out; the song file is appended unchanged. The other programs in `public/dos` are byte for byte the same (SHA-1 before and after).
+- `.cal` and `.mus` hold several tunes: the number of the open one follows the song. An AdLib Tracker `.sng` needs its `.ins` (468 bytes); the export names it when it was not opened together with the song.
+- The Vibrants replayer ends a song when its 64 KB image comes round, by a hash of all of it on each tick. That is too slow for a 386, so here each changed byte updates the hash. The restart tick is the same as in the app.
+- `verify.sh`, every register write, timer divisor and tick against the app's own players, 0 lines differ, silent after the key:
+
+| Song | Restarts at tick | Ticks compared | Writes |
+|---|---|---|---|
+| conquest of paradise .fmt | 77,082 | 80,001 | 53,126 |
+| lassie come home .fmt | 126,780 | 130,001 | 49,894 |
+| copper .vib | 7,150 | 22,001 | 2,538,255 |
+| shadowlands .cal | 18,048 | 20,001 | 15,862 |
+| first samurai .mus, tunes 0 to 3 | 1,203 / 319 / 447 / 11,519 | 12,001 each | 6,542 / 338 / 286 / 29,205 |
+| song1 .sng (AdLib Tracker) | not measured | 20,001 | 113,536 |
+
+- Not run in DOSBox or on a real PC. The check counts writes per tick, not how long a tick takes on a slow machine.
+- `public/data/songs/fm-tracker/fm dance.fmt` is another format with the same extension (Davey W Taylor's FM Tracker, magic `FMTracker`). libopenmpt plays it, AdPlug does not, so there is no MS-DOS export.
+- `.snm` (SnevenTracker, 1 song): not possible now. The app has no player for it, so there is nothing to use or to compare with.
+- `.dtl` (Drum Traker, 15 songs): left out. The app plays its 8 digital channels as samples from `db.lib`, not as register writes, and its FM half is muted because no engine for SBFMDRV exists. A program needs an 8-channel Sound Blaster mixer and would still miss the FM notes.
+
+### PT3 pitch of Second_Addition and Vectrex_Torture (rom28, read only, no code changed)
+
+Measured with `tools/zx-pt3-check.ts --frames 9000 --bad`; both songs still [FAIL].
+
+**Second_Addition, channel 1: 626 of 1,815 frames off pitch.**
+- Measured: from frame 1729 the first two bad frames of each note of instrument 4 are 67 and 43 cents low. Instrument 11 between them is within the limit.
+- In the song: instrument 4 has an arpeggio macro 11, 8, 5, 2, 0, -3, -5, -8, -10. Channel 1 has E5 00 (fine pitch) since order 7, row 0, and nothing resets it before these notes.
+- Calculated from the dump, which rounds to whole Hz: Furnace is about 36 cents low on every arpeggio step. The PT3 is about 38 period units low on every step (about 105, 79, 64, 54 cents).
+- Likely cause, not proven: the fine pitch goes into the PT3 as one fixed period offset for the whole arpeggio. A fixed offset is too large on the high steps. To prove it: print the tone offsets that `buildPt3` bakes for instrument 4.
+
+**Second_Addition, channel 3: 870 of 8,664 frames, 850 of them in one run (6230 to 7080).**
+- Measured: Furnace rises steadily; the PT3 rises too, but at about a third of the speed at the start (frames 6222 to 6236: 312 to 321 Hz against 310 to 313 Hz). The gap grows to about 800 cents.
+- In the song: the only slides on this channel from order 30 on are 01 01 at order 31, row 0 and 03 01 at order 31, row 1 (D-4 to D-6). Order 31 then goes to speed 31 at row 28 and has no new slide.
+- Likely cause, not proven: this long, slow portamento is fitted with too small a PT3 step. The frame numbers do not line up exactly with the song ticks (6230 against 6468), so the match rests on the shape of the slide.
+- The other 20 bad frames (157 to 191) were not looked into.
+
+**Vectrex_Torture: 5.6 % and 5.1 % bad frames on channels 1 and 2, limit 5 %.**
+- The exporter itself reports 10 dropped pitch macros, 16 dropped vibrato or E5 notes and 61 notes on the nearest of the 31 samples. That fits the PT3 limits, but no bad frame was traced to a loss.

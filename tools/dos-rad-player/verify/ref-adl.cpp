@@ -1,8 +1,8 @@
 // Reference: the vendored AdPlug HSC, LDS, D00, CMF, LAA and ROL players, the small tracker players of adlplay3.exe and bbmp's EdLib player, logging every OPL write per tick plus the PIT divisor the
 // tick rate needs. CMF and LAA wait from event to event, ROL and EDL may tick slowly: each wait is split into timer periods of at most 1/60 s, and
-// `tick` counts those periods. usage: ref-adl <song.hsc|.lds|.ld0|.d00|.cmf|.laa|.edl|.rol|.amd|.xms|.sa2|.sat|.dfm|.cff|.mad|.bam|.mkj|.jbm|.xsm|.mtk|.dmo|.s3m|.ksm|.xad|.sci|.imf|.wlf|.pis|.mtr|.plx|.m|.dtm|.fmk|.sdb|.agd|.sqx|.hsq|.ha2|.adl|.fmf|.ftf|.as3m|.adlib|.sig|.sng|.d01> <ticks>
+// `tick` counts those periods. usage: ref-adl <song.hsc|.lds|.ld0|.d00|.cmf|.laa|.edl|.rol|.amd|.xms|.sa2|.sat|.dfm|.cff|.mad|.bam|.mkj|.jbm|.xsm|.mtk|.dmo|.s3m|.ksm|.xad|.sci|.imf|.wlf|.pis|.mtr|.plx|.m|.dtm|.fmk|.sdb|.agd|.sqx|.hsq|.ha2|.adl|.fmf|.ftf|.as3m|.adlib|.sig|.sng|.d01|.fmt|.vib|.cal|.mus> <ticks>
 // (a .rol takes the standard.bnk beside it, a .ksm the insts.dat, a .sci the patch.003 whose name starts with the same three letters)
-// A .sig or .d01 holds several too: SUBSONG=<number> picks one, 0 without it.
+// A .sig, .d01, .cal or .mus holds several too: SUBSONG=<number> picks one, 0 without it.
 // An .adl holds several tunes: SUBSONG=<number> picks one; ticks "tune" prints the one the app opens (adplug_wasm.cpp chooseDefaultSubsong).
 #include <cstdio>
 #include <cstdlib>
@@ -46,6 +46,8 @@
 #include "fmk.h"
 #include "adl.h"
 #include "fmc.h"
+#include "adtrack.h"
+#include "nick_jones.h"
 #include "bbmp_players.h"
 #include "fprovide.h"
 #include "adplug.h"
@@ -139,18 +141,23 @@ static CPlayer *pickTracker(const char *name, const char *ext, Copl *o) {
   if (is("fmk")) return new CfmkPlayer(o);
   if (is("sdb") || is("agd") || is("sqx") || is("hsq") || is("ha2")) return new CheradPlayer(o);
   if (is("adl")) return new CadlPlayer(o);
-  if (is("sng")) return new CfmcLoader(o);
+  if (is("sng")) {
+    long size = 0;
+    if (FILE *f = fopen(name, "rb")) { fseek(f, 0, SEEK_END); size = ftell(f); fclose(f); }
+    return size == 36000 ? (CPlayer *)new CadtrackLoader(o) : new CfmcLoader(o);
+  }
+  if (is("mus")) return nickJonesFactory(o);
   if (is("d01")) return bbmpD01Factory(o);
-  if (is("fmf") || is("ftf") || is("sig") || is("lem")) return bbmpAdlibFactory(o);
+  if (is("fmf") || is("ftf") || is("sig") || is("lem") || is("fmt") || is("vib") || is("cal")) return bbmpAdlibFactory(o);
   return 0;
 }
 int main(int c, char **v) {
   LogOpl opl;
   CProvider_Filesystem fp;
   const char *ext = strrchr(v[1], '.') + 1;
-  bool laa = !strcasecmp(ext, "laa") || !strcasecmp(ext, "sci"), cmf = !strcasecmp(ext, "cmf"), rol = !strcasecmp(ext, "rol"), edl = !strcasecmp(ext, "edl"), fmk = !strcasecmp(ext, "fmk"), pixel = !strcasecmp(ext, "fmf") || !strcasecmp(ext, "ftf") || !strcasecmp(ext, "sig") || !strcasecmp(ext, "lem");
-  const bool d01 = !strcasecmp(ext, "d01"), sig = d01 || !strcasecmp(ext, "sig"), tuneOnly = !strcmp(v[2], "tune");
-  quiet = tuneOnly || sig; // loading a .sig or .d01 starts its first song: only the picked one is logged
+  bool laa = !strcasecmp(ext, "laa") || !strcasecmp(ext, "sci"), cmf = !strcasecmp(ext, "cmf"), rol = !strcasecmp(ext, "rol"), edl = !strcasecmp(ext, "edl"), fmk = !strcasecmp(ext, "fmk"), pixel = !strcasecmp(ext, "fmf") || !strcasecmp(ext, "ftf") || !strcasecmp(ext, "sig") || !strcasecmp(ext, "lem") || !strcasecmp(ext, "fmt") || !strcasecmp(ext, "vib") || !strcasecmp(ext, "cal");
+  const bool d01 = !strcasecmp(ext, "d01"), sig = d01 || !strcasecmp(ext, "sig") || !strcasecmp(ext, "cal") || !strcasecmp(ext, "mus"), tuneOnly = !strcmp(v[2], "tune");
+  quiet = tuneOnly || sig; // loading a .sig, .d01, .cal or .mus starts its first song: only the picked one is logged
   CPlayer *tracker = pickTracker(v[1], ext, &opl);
   CPlayer *p = tracker ? tracker : rol ? new CrolPlayer(&opl) : edl ? bbmpEdlFactory(&opl) : (*ext | 32) == 'h' ? (CPlayer *)new ChscPlayer(&opl) : laa ? new CmidPlayer(&opl) : cmf ? pickCmf(v[1], &opl) : (*ext | 32) == 'l' ? (CPlayer *)new CldsPlayer(&opl) : new Cd00Player(&opl);
   if (!p->load(v[1], fp)) { fprintf(stderr, "load failed\n"); return 1; }

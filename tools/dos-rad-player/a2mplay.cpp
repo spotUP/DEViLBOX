@@ -21,6 +21,9 @@
 // replayers, and Faust Music Creator .sng. A .sig file holds several songs: the number of the one to play follows it as a bank of one byte.
 // A ninth time with -DADL -DD01SB (public/dos/adlplay8.exe) for EdLib songs with samples (.d01), by bbmp's replayer. The tune is followed by a bank:
 // the number of the song to play in one byte, then the .s01 with the samples, which play on a Sound Blaster (sbdsp.h).
+// A tenth time with -DADL -DFMT_VIB (public/dos/adlplay9.exe) for FM Tracker .fmt, Vibrants .vib and Shadowlands .cal by bbmp's replayers, Nick Jones'
+// driver (.mus) by the app's own port, and AdLib Tracker .sng. A .cal or .mus holds several tunes: the number of the one to play follows it as a bank of
+// one byte. An AdLib Tracker song is followed by its instruments (.ins) as the bank.
 #include <stdint.h>
 #include <stddef.h>
 #include "libc.h"
@@ -166,6 +169,24 @@ static char *strstr(char *s, const char *t) {
   for (; *s; s++) if (!strncmp(s, t, n)) return s;
   return 0;
 }
+#if defined(PIXEL) || defined(D01SB) || defined(FMT_VIB)
+// What bbmp's replayers use of its common.h. The log is never on.
+#include <vector>
+#include "player.h"
+namespace adlib {
+struct Song {
+  virtual ~Song() {}
+  virtual bool tick() = 0;
+  virtual double hz() const = 0;
+};
+struct OplLog {
+  void write(int, int) {}
+  void line(const char *) {}
+  void tickStart() {}
+  void tickEnd(bool) {}
+};
+}
+#endif
 #ifdef ROL_EDL
 #include "d00.cpp"
 #include "composer.cpp"
@@ -208,22 +229,7 @@ namespace std { using ::memcmp; using ::memcpy; using ::strlen; }
 #include "psi.cpp"
 #include "rat.cpp"
 #elif defined(PIXEL)
-// ppf.inc, sig.inc and lem.inc (cut out by build.sh) are bbmp's ppf_cr.cpp, sig_cr.cpp and lem_cr.cpp; this is what they use of common.h. The log is never on.
-#include <vector>
-#include "player.h"
-namespace adlib {
-struct Song {
-  virtual ~Song() {}
-  virtual bool tick() = 0;
-  virtual double hz() const = 0;
-};
-struct OplLog {
-  void write(int, int) {}
-  void line(const char *) {}
-  void tickStart() {}
-  void tickEnd(bool) {}
-};
-}
+// ppf.inc, sig.inc and lem.inc (cut out by build.sh) are bbmp's ppf_cr.cpp, sig_cr.cpp and lem_cr.cpp.
 #include "ppf.inc"
 #include "sig.inc"
 #include "lem.inc"
@@ -231,22 +237,46 @@ struct OplLog {
 #include "fmc.cpp"
 #elif defined(D01SB)
 // d01.inc (cut out by build.sh) is bbmp's d01_cr.cpp; its sample starts go to the Sound Blaster.
-#include <vector>
-#include "player.h"
 #include "sbdsp.h"
-namespace adlib {
-struct Song {
-  virtual ~Song() {}
-  virtual bool tick() = 0;
-  virtual double hz() const = 0;
-};
-struct OplLog {
-  void write(int, int) {}
-  void tickStart() {}
-  void tickEnd(bool) {}
-};
-}
 #include "d01.inc"
+#elif defined(FMT_VIB)
+// fmt.inc, vib.inc and cal.inc (cut out by build.sh) are bbmp's fmt_cr.cpp, vib_cr.cpp and cal_cr.cpp, nickjones.inc the driver in the app's nick_jones.cpp.
+#include <algorithm>
+namespace std {
+using ::memcmp; using ::memcpy;
+template <class I, class O> void copy(I a, I b, O to) { while (a != b) *to++ = *a++; }
+template <class I> void fill(I a, I b, int v) { while (a != b) *a++ = v; }
+}
+namespace adlib { static void onRow(int, int) {} } // the pattern grid's
+// The images a Vibrants song has gone through, by fingerprint: open addressing, room for the 1200 s after which the app ends a song (84,002 ticks).
+class SeenImages {
+  enum : uint32_t { kSlots = 1 << 17, kMost = 84002 };
+  uint64_t *slot;
+  uint32_t n = 0;
+public:
+  // One table for all rounds: free() only takes back the newest block, so a table per round would be lost each time the song starts again.
+  SeenImages() {
+    static uint64_t *table = 0;
+    if (table) memset(table, 0, kSlots * sizeof *table); else table = new uint64_t[kSlots];
+    slot = table;
+  }
+  // True when the image is new.
+  bool add(uint64_t h) {
+    if (n >= kMost) return false;
+    if (!h) h = 1;
+    uint32_t i = (uint32_t)h & (kSlots - 1);
+    for (; slot[i]; i = (i + 1) & (kSlots - 1)) if (slot[i] == h) return false;
+    slot[i] = h;
+    n++;
+    return true;
+  }
+};
+#include "fmt.inc"
+#include "vib.inc"
+#include "cal.inc"
+#include "nickjones.inc"
+#include "protrack.cpp"
+#include "adtrack.cpp"
 #elif defined(WESTWOOD)
 #include "adl.cpp"
 #undef override
@@ -446,6 +476,94 @@ struct D01Player : CPlayer {
 };
 #endif
 
+#ifdef FMT_VIB
+struct NoOpl : Copl { void write(int, int) {} void init() {} };
+// As CbbmpAdlibPlayer (bbmp_players.cpp), but live.
+struct BbmpPlayer : CPlayer {
+  std::vector<uint8_t> file;
+  adlib::Song *song = 0;
+  explicit BbmpPlayer(Copl *o) : CPlayer(o) {}
+  virtual bool open() = 0; // false: not a song of this format
+  virtual adlib::Song *start() = 0;
+  bool load(const std::string &, const CFileProvider &) override {
+    file = std::vector<uint8_t>(tuneStream.data, tuneStream.data + tuneStream.size);
+    if (!open()) return false;
+    rewind(0);
+    return true;
+  }
+  void rewind(int) override { delete song; song = start(); }
+  bool update() override { return song->tick(); }
+  float getrefresh() override { return (float)song->hz(); }
+  std::string gettype() override { return std::string(); }
+};
+struct FmtPlayer : BbmpPlayer {
+  adlib::fmt::Layout layout;
+  explicit FmtPlayer(Copl *o) : BbmpPlayer(o) {}
+  bool open() override { layout = adlib::fmt::parse(file); return layout.ok; }
+  adlib::Song *start() override { return new adlib::fmt::Fmt(file, layout, *opl, 0); }
+};
+struct VibPlayer : BbmpPlayer {
+  explicit VibPlayer(Copl *o) : BbmpPlayer(o) {}
+  bool open() override { return adlib::vib::Vib::ok(file); }
+  adlib::Song *start() override { return new adlib::vib::Vib(file, *opl, 0); }
+};
+struct CalPlayer : BbmpPlayer {
+  adlib::cal::Layout place;
+  int sound = -1;
+  explicit CalPlayer(Copl *o) : BbmpPlayer(o) {}
+  bool open() override {
+    if (!adlib::cal::layout(file, place)) return false;
+    // As playCalCr: the tunes the app offers are the sounds with channels.
+    int left = *bankStream.data;
+    for (size_t k = 0; k < place.sounds && sound < 0; k++) if (file[0x158 + 16 * k + 13] && !left--) sound = k;
+    return sound >= 0;
+  }
+  adlib::Song *start() override { return new adlib::cal::Cal(file, place, sound, *opl, 0); }
+};
+// As CnickJonesPlayer (nick_jones.cpp). The driver goes round by itself.
+struct NickJonesPlayer : CPlayer {
+  std::vector<uint8_t> file;
+  nickjones::Driver *song = 0;
+  int sound = -1;
+  bool started = false;
+  explicit NickJonesPlayer(Copl *o) : CPlayer(o) {}
+  bool load(const std::string &, const CFileProvider &) override {
+    using namespace nickjones;
+    file = std::vector<uint8_t>(tuneStream.data, tuneStream.data + tuneStream.size);
+    static const uint16_t kEntries[] = {0x367, 0x3eb, 0x423, 0x444, 0x465, 0x486, 0x3bd, 0x340};
+    if (file.size() < kData + 12 || file.size() > 0xffff) return false;
+    for (int i = 0; i < 8; i++) if (word(&file[4 * i]) != kEntries[i] || word(&file[4 * i + 2])) return false;
+    const uint8_t *head = &file[kData];
+    if (kData + word(head + 10) != file.size()) return false;
+    for (int i = 0; i < 10; i += 2) if (word(head + i) >= word(head + i + 2)) return false;
+    // The pieces are the control-channel sounds that start several voices; the rest are effects.
+    NoOpl none;
+    const int sounds = (word(head + 2) - word(head)) / 2;
+    int left = *bankStream.data;
+    for (int s = 0; s < sounds && s < 256 && sound < 0; s++) {
+      Driver probe(file, none);
+      const size_t at = probe.soundAt(s);
+      if (at + 2 > file.size() || file[at] != kControl) continue;
+      probe.reset();
+      probe.start(s);
+      probe.tick();
+      if (probe.voices() >= 2 && !left--) sound = s;
+    }
+    if (sound < 0) return false;
+    rewind(0);
+    return true;
+  }
+  void rewind(int) override { delete song; song = new nickjones::Driver(file, *opl); started = false; }
+  bool update() override {
+    if (!started) { song->reset(); song->start(sound); started = true; }
+    song->tick();
+    return true;
+  }
+  float getrefresh() override { return (float)nickjones::kRate; }
+  std::string gettype() override { return std::string(); }
+};
+#endif
+
 // Same rule as verify/ref-a2m.cpp: PIT counts for the player's current refresh, capped at the PIT's 65536.
 static void setDivisor() {
 #ifdef ADL
@@ -616,6 +734,18 @@ extern "C" void radMain() {
   atEnd = true;
   openBank();
   player = new D01Player(opl);
+  maxPeriod = 19886;
+#elif defined(FMT_VIB)
+  atEnd = true;
+  openBank();
+  switch (tuneProvider.ext[0]) {
+    case 'f': player = new FmtPlayer(opl); break;
+    case 'v': player = new VibPlayer(opl); break;
+    case 'c': player = new CalPlayer(opl); break;
+    case 'm': player = new NickJonesPlayer(opl); break;
+    default: atEnd = false; player = new CadtrackLoader(opl);
+  }
+  // AdLib Tracker ticks 18.2 times a second: wait in periods of at most 1/60 s.
   maxPeriod = 19886;
 #elif defined(WESTWOOD)
   player = new CadlPlayer(opl);

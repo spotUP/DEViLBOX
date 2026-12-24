@@ -209,8 +209,8 @@ describe('packDosAdl', () => {
     }
     const loader = new Uint8Array(readFileSync(resolve(dir, all.find((f) => f.endsWith('loader.adlib'))!)));
     expect(() => packDosAdl(exe, loader, 'adlib', text)).toThrow(/Not an id Software/);
-    const others = all.filter((f) => f.endsWith('.sng') && !f.startsWith('Faust'));
-    expect(others).toHaveLength(3);
+    const others = all.filter((f) => f.endsWith('.sng') && !f.startsWith('Faust') && !f.startsWith('AdLib Tracker/'));
+    expect(others).toHaveLength(2);
     for (const name of others) expect(dosComExportAvailable(null, new Uint8Array(readFileSync(resolve(dir, name))).buffer, name)).toBe(false);
     expect(() => packDosAdl(exe, new Uint8Array(16), 'sng', text)).toThrow(/Not a Faust/);
   });
@@ -375,6 +375,62 @@ describe('packDosAdl', () => {
       const { data, ext } = await exportDosCom(text);
       expect(ext).toBe('EXE');
       expect(data.subarray(-samples.length)).toEqual(samples);
+    } finally {
+      vi.unstubAllGlobals();
+      useFormatStore.setState({ adplugFileData: null, adplugFileName: null, uadeCompanionFiles: null });
+    }
+  });
+
+  it('packs FM Tracker, Vibrants, Shadowlands and Nick Jones songs for adlplay9.exe', () => {
+    const text = { title: '', author: '' };
+    const dir = resolve(root, 'public/data/songs/ad-lib');
+    const player = new Uint8Array(readFileSync(resolve(root, 'public/dos/adlplay9.exe')));
+    // Folder, extension, bytes after the song (its length word and the number of the tune), songs here.
+    const cases = [['FM Tracker', 'fmt', 0, 2], ['Vibrants', 'vib', 0, 1], ['Shadowlands', 'cal', 5, 1], ['MUS/Nick Jones', 'mus', 5, 1]] as const;
+    for (const [folder, ext, after, count] of cases) {
+      const songs = readdirSync(resolve(dir, folder), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith(`.${ext}`));
+      expect(songs, ext).toHaveLength(count);
+      expect(adlPlayerFile(ext)).toBe('adlplay9.exe');
+      for (const name of songs) {
+        const tune = new Uint8Array(readFileSync(resolve(dir, folder, name)));
+        expect(adlTuneExt(name)).toBe(ext);
+        expect(dosComExportAvailable(null, tune.slice().buffer, name)).toBe(true);
+        const out = packDosAdl(player, tune, ext, text, new Uint8Array([2])), end = out.length - after;
+        expect(out.subarray(end - tune.length, end), name).toEqual(tune);
+        if (after) {
+          expect([...out.subarray(end)]).toEqual([1, 0, 0, 0, 2]);
+          expect(() => packDosAdl(player, tune, ext, text), name).toThrow(/number of the tune/);
+        }
+        expect(() => packDosAdl(player, tune.subarray(0, 0x300), ext, text, new Uint8Array([2])), name).toThrow(/^Not an? /);
+      }
+    }
+    // Karl Morton's Music Format is .mus too, and has no DOS player.
+    expect(dosComExportAvailable(null, new ArrayBuffer(8000), 'a.mus')).toBe(false);
+  });
+
+  it('packs an AdLib Tracker song together with its .ins, and names a missing one', async () => {
+    const text = { title: '', author: '' };
+    const read = (name: string) => new Uint8Array(readFileSync(resolve(root, 'public/data/songs/ad-lib/AdLib Tracker/DJ Tj', name)));
+    const tune = read('song1.sng'), instruments = read('song1.ins');
+    expect(adlPlayerFile('sng', tune)).toBe('adlplay9.exe');
+    expect(dosComExportAvailable(null, tune.slice().buffer, 'song1.sng')).toBe(true);
+    expect(() => packDosAdl(exe, tune, 'sng', text)).toThrow(/instrument file \(\.ins\)/);
+    const { useFormatStore } = await import('@stores');
+    const fetched: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      fetched.push(String(url).split('/').pop()!.split('?')[0]);
+      return new Response(readFileSync(resolve(root, 'public/dos', fetched[fetched.length - 1])));
+    });
+    const open = (files: Map<string, ArrayBuffer>) => useFormatStore.setState({ radFileData: null, adplugFileData: tune.slice().buffer, adplugFileName: 'song1.sng', uadeCompanionFiles: files, fileSubsongs: null });
+    try {
+      open(new Map());
+      await expect(exportDosCom(text)).rejects.toThrow(/song1\.ins/);
+      open(new Map([['DJ Tj/SONG1.INS', instruments.slice().buffer]]));
+      const { data } = await exportDosCom(text);
+      expect(fetched).toEqual(['adlplay9.exe']);
+      const at = data.length - instruments.length;
+      expect(data.subarray(at)).toEqual(instruments);
+      expect(data.subarray(at - 4 - tune.length, at - 4)).toEqual(tune);
     } finally {
       vi.unstubAllGlobals();
       useFormatStore.setState({ adplugFileData: null, adplugFileName: null, uadeCompanionFiles: null });
