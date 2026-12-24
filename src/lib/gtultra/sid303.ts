@@ -548,7 +548,7 @@ export function songHasSid303(): boolean {
 }
 
 /** Instruments and speed-table rows that pattern cells play (commands 1-4 take a speed-table pointer); all patterns by default. */
-function patternRefs(patterns: Iterable<{ length: number; data: Uint8Array }> = useGTUltraStore.getState().patternData.values()): { instruments: Set<number>; speedRows: Set<number> } {
+export function patternRefs(patterns: Iterable<{ length: number; data: Uint8Array }> = useGTUltraStore.getState().patternData.values()): { instruments: Set<number>; speedRows: Set<number> } {
   const instruments = new Set<number>(), speedRows = new Set<number>();
   for (const { length, data } of patterns) {
     for (let r = 0; r < length && r * 4 + 3 < data.length; r++) {
@@ -579,11 +579,11 @@ export function sid303SetsOnChip(sid: number, voice?: number): number[] {
   return sets.filter((s) => [0, 1, 2, 3].some((n) => played.has(s + n)));
 }
 
-/** First slot of `count` consecutive empty, unplayed GoatTracker instruments (1..63), or 0 when the song has no such run. */
-export function findFreeSid303Slot(count = 4): number {
+/** First slot of `count` consecutive empty, unplayed GoatTracker instruments (1..63) outside `taken`, or 0 when the song has no such run. */
+export function findFreeSid303Slot(count = 4, taken?: ReadonlySet<number>): number {
   const data = useGTUltraStore.getState().instrumentData;
   const played = patternRefs().instruments;
-  const free = (i: number) => !!data[i] && isGTInstrumentEmpty(data[i]) && !played.has(i);
+  const free = (i: number) => !!data[i] && isGTInstrumentEmpty(data[i]) && !played.has(i) && !taken?.has(i);
   for (let s = 1; s + count - 1 <= 63; s++) {
     let n = 0;
     while (n < count && free(s + n)) n++;

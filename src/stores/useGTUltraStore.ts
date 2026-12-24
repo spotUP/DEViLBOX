@@ -664,7 +664,8 @@ export function gtInstrumentConfig(id: number, inst: GTInstrumentView): Instrume
 /** Push the changed fields of a GTUltra instrument to the running engine (editor edits; the store write is the caller's). */
 export function pushGTUltraInstrument(id: number, config: GTUltraConfig, updates: Partial<GTUltraConfig>): void {
   const engine = useGTUltraStore.getState().engine;
-  if (!engine) return;
+  // A drum pad's id is no slot: its edit reaches the pad's own slot on the next hit (gtPadSlots).
+  if (!engine || id < 1 || id > 63) return;
   if ('ad' in updates) engine.setInstrumentAD(id, config.ad);
   if ('sr' in updates) engine.setInstrumentSR(id, config.sr);
   if ('firstwave' in updates) engine.setInstrumentFirstwave(id, config.firstwave);

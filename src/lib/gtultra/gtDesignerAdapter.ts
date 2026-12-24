@@ -45,7 +45,14 @@ export function mirrorGTInstrument(id: number, addMissing: boolean): void {
     return;
   }
   if (existing?.synthType === 'GTUltraSynth') list.updateInstrument(id, { name: cfg.name, gtUltra: cfg.gtUltra });
-  else if (!existing && addMissing && !isGTInstrumentEmpty(view)) list.addInstrument(cfg);
+  else if (!existing && addMissing && !unlisted && !isGTInstrumentEmpty(view)) list.addInstrument(cfg);
+}
+
+let unlisted = false;
+/** Runs `write` without listing the slot it fills: addInstrument selects the new entry and exports the song again. */
+export function writeUnlisted<T>(write: () => T): T {
+  unlisted = true;
+  try { return write(); } finally { unlisted = false; }
 }
 
 /** Rename GoatTracker instrument `inst` (16-byte name field: at most 15 characters plus the terminator). */

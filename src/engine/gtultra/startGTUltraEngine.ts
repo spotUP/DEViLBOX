@@ -18,6 +18,7 @@ import { useFormatStore } from '@/stores/useFormatStore';
 import { GTUltraEngine } from './GTUltraEngine';
 import { mirrorGTInstrument } from '@/lib/gtultra/gtDesignerAdapter';
 import { receiveGTPatternData, syncSid303LiveEnvelopes, upgradeSid303Instruments, installStandaloneSid303s } from '@/lib/gtultra/sid303';
+import { watchPadSlots } from '@/lib/gtultra/gtPadSlots';
 import { resetSid303VoiceKnobs } from '@/lib/gtultra/sid303KnobAdapter';
 import { getGTUltraASIDBridge } from './GTUltraASIDBridge';
 import { followSIDHardware } from '@/lib/sid/followSIDHardware';
@@ -46,6 +47,7 @@ let starting: Promise<GTUltraEngine | null> | null = null;
 let bridgeUnsub: (() => void) | null = null;
 let hardwareUnsub: (() => void) | null = null;
 let chipModelUnsub: (() => void) | null = null;
+let padSlotsUnsub: (() => void) | null = null;
 /** Bumped by stop, so a bring-up still in flight drops its engine. */
 let generation = 0;
 /** Set by a song load, so the next song info applies the song's chip tag once (a later toolbar pick stays). */
@@ -74,6 +76,7 @@ export function stopGTUltraEngine(): void {
   if (bridgeUnsub) { bridgeUnsub(); bridgeUnsub = null; }
   if (hardwareUnsub) { hardwareUnsub(); hardwareUnsub = null; }
   if (chipModelUnsub) { chipModelUnsub(); chipModelUnsub = null; }
+  if (padSlotsUnsub) { padSlotsUnsub(); padSlotsUnsub = null; }
   const engine = useGTUltraStore.getState().engine;
   if (engine) {
     engine.dispose();
@@ -94,8 +97,8 @@ async function setup(): Promise<GTUltraEngine | null> {
       const store = useGTUltraStore.getState();
       store.setEngine(gtEngine);
 
-      if (store.pendingSongData) {
-        const pd = store.pendingSongData;
+      const pd = store.pendingSongData;
+      if (pd) {
         const songBuffer = pd.buffer.slice(pd.byteOffset, pd.byteOffset + pd.byteLength) as ArrayBuffer;
         gtEngine!.loadSong(songBuffer);
         store.setPendingSongData(null);
@@ -106,12 +109,14 @@ async function setup(): Promise<GTUltraEngine | null> {
       for (const inst of useInstrumentStore.getState().instruments) {
         if (inst.synthType === 'GTUltraSynth' && inst.gtUltra && !inst.gtUltra.sid303 && inst.id >= 1 && inst.id <= 63) {
           gtEngine!.pushInstrument(inst.id, inst.gtUltra);
+          gtEngine!.setInstrumentName(inst.id, inst.name.slice(0, 15)); // the read-back replaces the list name
         }
       }
       store.refreshAllInstruments();
       store.refreshAllTables();
       // Standalone SID 303s compile into their slots once the read-back has filled the store (same wait as populateInstrumentStore).
       setTimeout(() => { if (!disposed()) installStandaloneSid303s(); }, 500);
+      if (!pd) gtEngine!.settleSong(); // a song on its way settles in onSongLoaded
       // Don't populate instruments here — wait for onSongLoaded when data is ready
     },
     onPosition: (() => {
@@ -175,6 +180,7 @@ async function setup(): Promise<GTUltraEngine | null> {
     onSongLoaded: (ok, channelCount, chipEngine, multiplier) => {
       if (!ok) {
         console.error('[GTUltra] Song load failed in WASM engine');
+        gtEngine?.settleSong();
         return;
       }
       const store = useGTUltraStore.getState();
@@ -191,6 +197,7 @@ async function setup(): Promise<GTUltraEngine | null> {
       store.refreshAllInstruments();
       store.refreshAllTables();
       populateInstrumentStore();
+      gtEngine?.settleSong();
     },
     onError: (err) => console.error('[GTUltra] Engine error:', err),
   });
@@ -200,6 +207,8 @@ async function setup(): Promise<GTUltraEngine | null> {
   await gtEngine.init(startModel);
   await gtEngine.ready;
   if (disposed()) { gtEngine.dispose(); return null; }
+  padSlotsUnsub?.();
+  padSlotsUnsub = watchPadSlots();
   // A SID Settings chip model change reaches the playing engine (through the store's one setter).
   chipModelUnsub?.();
   chipModelUnsub = useSettingsStore.subscribe((state, prev) => {

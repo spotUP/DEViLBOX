@@ -19,6 +19,7 @@ import { DEFAULT_SUNVOX_PATCH_URL, isSunVoxSongPlayer } from './sunvox/sunvoxPat
 import { HivelySynth } from './hively/HivelySynth';
 import { SawteethSynth } from './sawteeth/SawteethSynth';
 import { GTUltraSynth } from './gtultra/GTUltraSynth';
+import { PAD_INSTRUMENT_BASE } from '../types/drumpad';
 import { KlysSynth } from './klystrack/KlysSynth';
 import { JamCrackerSynth } from './jamcracker/JamCrackerSynth';
 import { MaxTraxSynth } from './maxtrax/MaxTraxSynth';
@@ -759,7 +760,8 @@ export class InstrumentFactory {
         // GT Ultra shares a single WASM SID engine — the synth is a thin proxy
         const gtSynth = new GTUltraSynth();
         // No push here: the engine holds the instrument (the store pushes edits); a push per new voice wrote stale store copies over it.
-        gtSynth.setInstrumentIndex(config.id);
+        if (config.id > PAD_INSTRUMENT_BASE) gtSynth.setPad(config.id - PAD_INSTRUMENT_BASE);
+        else gtSynth.setInstrumentIndex(config.id);
         // A standalone SID 303 compiles its four GT slots from gtUltra.sid303 (on demand: the engine module reads the stores).
         if (config.gtUltra?.sid303) void import('./gtultra/startGTUltraEngine').then((m) => m.ensureStandaloneSid303s());
         instrument = gtSynth;

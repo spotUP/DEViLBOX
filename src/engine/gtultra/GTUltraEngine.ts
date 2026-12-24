@@ -73,6 +73,19 @@ export class GTUltraEngine {
   private disposed = false;
   /** The GoatTracker song (subtune) shown, played and edited: play, order reads and order writes use it (switchSubsong sets it). */
   song = 0;
+  private songLoads = 0;
+  private settledLoads = -1;
+
+  /** The stores hold this song's instruments, tables and patterns: before that a slot that looks free may be the song's. */
+  get songReady(): boolean {
+    return this.settledLoads === this.songLoads;
+  }
+
+  /** Call when the read-back of the current song is requested: it has landed after the wait startGTUltraEngine uses. */
+  settleSong(): void {
+    const load = this.songLoads;
+    setTimeout(() => { this.settledLoads = load; }, 500);
+  }
 
   constructor(context: AudioContext, callbacks: GTUltraCallbacks = {}) {
     this.context = context;
@@ -274,6 +287,7 @@ export class GTUltraEngine {
 
   loadSong(data: ArrayBuffer): void {
     this.song = 0;
+    this.songLoads++;
     this.post({ type: 'loadSng', data });
   }
 

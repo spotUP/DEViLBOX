@@ -10,6 +10,13 @@ const startGTUltraEngine = () => import('./startGTUltraEngine').then((m) => m.st
 let sid303FirstSlot: ((slot: number) => number | undefined) | undefined;
 const loadSid303 = () => { if (!sid303FirstSlot) void import('@/lib/gtultra/sid303').then((m) => { sid303FirstSlot = m.sid303FirstSlot; }); };
 
+// The drum pad slots read the stores too: loaded on demand when the first pad synth is made.
+let gtPadSlot: ((padId: number) => number) | undefined;
+const loadPadSlots = () => { if (!gtPadSlot) void import('@/lib/gtultra/gtPadSlots').then((m) => { gtPadSlot = m.gtPadSlot; }); };
+
+/** A pad hit that waits for the engine and its song read-back; `released` when its key-up came first. */
+interface PadHit { note: string | number; velocity?: number; released: boolean; tries: number; timer?: ReturnType<typeof setTimeout> }
+
 /** GT note base offset — playroutine subtracts this to get the actual note index */
 const FIRSTNOTE = 0x60; // 96
 
@@ -51,6 +58,10 @@ export class GTUltraSynth implements DevilboxSynth {
   /** The last key as ToneEngine sent it: setFrequency bends relative to its frequency (the channel base pitch). */
   private _note: string | number = 60;
 
+  /** Set for a drum pad: its slot in the song is looked up (and filled) at every hit. */
+  private _padId: number | undefined;
+  private _waiting: PadHit | undefined;
+
   /** Round-robin counter shared across all instances */
   private static _channelAlloc = 0;
 
@@ -65,7 +76,45 @@ export class GTUltraSynth implements DevilboxSynth {
     this._instrumentIndex = Math.max(1, Math.min(idx, 63));
   }
 
+  /** This synth plays drum pad `padId`; no slot until its first hit, so set() leaves the song's instruments alone. */
+  setPad(padId: number): void {
+    this._padId = padId;
+    this._instrumentIndex = 0;
+    loadPadSlots();
+  }
+
+  /** The pad's slot now (0 = it has none to give), or undefined while the engine or its song read-back is on its way. */
+  private _padSlot(padId: number): number | undefined {
+    if (!useGTUltraStore.getState().engine?.songReady) return undefined;
+    const slot = gtPadSlot?.(padId);
+    if (slot !== undefined) this._instrumentIndex = slot;
+    return slot;
+  }
+
+  /** Play the hit once the slot is known; gives up after 10 s (the engine did not start). */
+  private _waitForPadSlot(padId: number, hit: PadHit): void {
+    this._waiting = hit;
+    hit.timer = setTimeout(() => {
+      const slot = this._padSlot(padId);
+      if (slot === undefined && hit.tries++ < 200) { this._waitForPadSlot(padId, hit); return; }
+      this._waiting = undefined;
+      if (!slot) return;
+      this.triggerAttack(hit.note, undefined, hit.velocity);
+      // Key-up came during the wait: a short hit, not a hanging note.
+      if (hit.released) setTimeout(() => this.triggerRelease(), 200);
+    }, 50);
+  }
+
   triggerAttack(note: string | number, time?: number, velocity?: number, accent = false, slide = false): void {
+    if (this._padId !== undefined) {
+      this._dropWaiting();
+      const slot = this._padSlot(this._padId);
+      if (slot === undefined) {
+        if (!useGTUltraStore.getState().engine) void startGTUltraEngine();
+        this._waitForPadSlot(this._padId, { note, velocity, released: false, tries: 0 });
+      }
+      if (!slot) return;
+    }
     const engine = useGTUltraStore.getState().engine;
     if (!engine) {
       // Standalone (no GoatTracker view open): start the engine, then play this key
@@ -103,6 +152,7 @@ export class GTUltraSynth implements DevilboxSynth {
   }
 
   triggerRelease(_note?: string | number, time?: number): void {
+    if (this._waiting) { this._waiting.released = true; return; }
     const engine = useGTUltraStore.getState().engine;
     if (!engine || this._lastChannel < 0) return;
 
@@ -110,6 +160,7 @@ export class GTUltraSynth implements DevilboxSynth {
   }
 
   releaseAll(): void {
+    this._dropWaiting();
     // Rows already sent ahead must not key after the panic
     useGTUltraStore.getState().engine?.cancelJamNotes();
     this.triggerRelease();
@@ -119,6 +170,7 @@ export class GTUltraSynth implements DevilboxSynth {
     const engine = useGTUltraStore.getState().engine;
     if (!engine) return;
     const i = this._instrumentIndex;
+    if (!i) return;
     switch (param) {
       // Each ADSR param is one nibble of the AD/SR byte; the other nibble keeps the engine's value.
       case 'attack': this._setNibble('ad', 4, value); break;
@@ -153,7 +205,13 @@ export class GTUltraSynth implements DevilboxSynth {
     return undefined;
   }
 
+  private _dropWaiting(): void {
+    clearTimeout(this._waiting?.timer);
+    this._waiting = undefined;
+  }
+
   dispose(): void {
+    this._dropWaiting();
     this.output.disconnect();
   }
 }
