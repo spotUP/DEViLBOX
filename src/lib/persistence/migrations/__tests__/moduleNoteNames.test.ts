@@ -25,6 +25,7 @@ import { decodeTCBTracker } from '@/lib/import/formats/TCBTrackerParser';
 import { baselineOf, hashCell } from '@/lib/song/gridBaseline';
 import { noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
 import { dm2ByteToNote } from '@/engine/uade/encoders/DeltaMusic2Encoder';
+import { playOnNuade } from '@/lib/import/parsers/withNuade';
 import { migrateFredGrayNoteNames, migrateModuleNoteNames, type ModuleNoteBytes } from '../moduleNoteNames';
 
 /** The name the code before 2026-12-23 gave a Sound Control 3.x byte. */
@@ -150,6 +151,29 @@ it('MaxTrax: a note the old grid hid behind the key-off of the note before it co
   migrateModuleNoteNames(s.patterns, s.instruments, s.engine, s.baseline);
   expect(s.patterns).toEqual(s.song.patterns);
   expect(s.baseline).toEqual(baselineOf(s.song.patterns));
+});
+
+// nuade player ids of the CASES formats it can play.
+const ON_NUADE: Record<string, string> = {
+  'delta-music-2': 'deltamusic2', 'delta-music': 'deltamusic1', sonix: 'sonix', soundcontrol: 'soundcontrol', gluemon: 'gluemon',
+  mcmd: 'mcmd', voodoo: 'voodoo',
+};
+describe('a song saved while nuade played it (module only in nuadeFileData) is renamed too', () => {
+  const cases = CASES.flatMap((test) => {
+    const playerId = ON_NUADE[test[0].split('/')[0]];
+    return playerId ? [{ test, playerId }] : [];
+  });
+  it('covers all seven formats', () => expect(new Set(cases.map((c) => c.playerId)).size).toBe(7));
+  for (const { test, playerId } of cases) it(test[0], () => {
+    const s = load(test);
+    const file = readFileSync(`public/data/songs/${test[0]}`);
+    const module = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer;
+    const saved = playOnNuade({ ...s.song, instruments: s.instruments }, playerId, module, 'x');
+    const engine = { nuadeFileData: saved.nuadeFileData, nuadePlayerId: saved.nuadePlayerId, sonixSidecarFiles: s.engine.sonixSidecarFiles };
+    migrateModuleNoteNames(s.patterns, s.instruments, engine, s.baseline);
+    expect(s.patterns).toEqual(s.song.patterns);
+    expect(s.baseline).toEqual(baselineOf(s.song.patterns));
+  });
 });
 
 describe('Delta Music 2 and Sound Control 3.x', () => {

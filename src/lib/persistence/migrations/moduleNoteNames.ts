@@ -35,6 +35,7 @@ import { GLUE_NOTE_SHIFT } from '@/engine/uade/encoders/GlueMonEncoder';
 import { gridToSonixNumber, sonixNumberToGrid } from '@/engine/uade/encoders/SonixMusicDriverEncoder';
 import { getCellFileOffset, playedNoteOf, storedNoteFields, type UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { hashCell } from '@/lib/song/gridBaseline';
+import { UADE_SYNTHS } from '@/lib/import/parsers/withNuade';
 import { periodToNote } from '@/lib/amiga/periodNotes';
 import { isPitchedNote, noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
 import type { FileSubsongs } from '@/lib/import/fileSubsongs';
@@ -55,6 +56,9 @@ export interface ModuleNoteBytes {
   sonixSidecarFiles?: Array<{ path: string; data: ArrayBuffer }> | null;
   maxTraxFileData?: Bytes;
   pumaTrackerFileData?: Bytes;
+  /** A song nuade plays holds its module here and in none of the fields above (playOnNuade). */
+  nuadeFileData?: Bytes;
+  nuadePlayerId?: string | null;
   /** The tune the saved grid shows. */
   fileSubsongs?: FileSubsongs | null;
 }
@@ -237,6 +241,18 @@ function oldSc3xByte(note: number): number {
   return raw < 0 ? 0 : ((Math.floor(raw / 12) + 1) << 4) | Math.round(((raw % 12) * 10) / 12);
 }
 
+/** nuade players whose format has a module field of its own; every other one kept its module in uadeEditableFileData. */
+const NUADE_MODULE_FIELD: Record<string, keyof ModuleNoteBytes> = {
+  pumatracker: 'pumaTrackerFileData', deltamusic1: 'deltaMusic1FileData', deltamusic2: 'deltaMusic2FileData',
+  soundcontrol: 'soundControlFileData', sonix: 'sonixFileData',
+};
+
+/** The song's engine fields with a module that nuade plays back in its format's own field. */
+function withOwnModuleField(engine: ModuleNoteBytes): ModuleNoteBytes {
+  if (!engine.nuadeFileData) return engine;
+  return { ...engine, [NUADE_MODULE_FIELD[engine.nuadePlayerId ?? ''] ?? 'uadeEditableFileData']: engine.nuadeFileData };
+}
+
 /** The saved module and its old names; null for every other song. */
 function decodeSaved(engine: ModuleNoteBytes, patterns: Pattern[]): SavedModule | null {
   try {
@@ -333,6 +349,7 @@ function migrateDm2Speeds(patterns: Pattern[], song: TrackerSong, baseline?: num
 export function migrateModuleNoteNames(
   patterns: Pattern[], instruments: InstrumentConfig[], engine: ModuleNoteBytes, baseline?: number[][] | null,
 ): void {
+  engine = withOwnModuleField(engine);
   const decoded = decodeSaved(engine, patterns);
   if (decoded) renameNotes(decoded, patterns, instruments, engine, baseline);
 }
@@ -341,6 +358,7 @@ export function migrateModuleNoteNames(
 export async function migrateFredGrayNoteNames(
   patterns: Pattern[], instruments: InstrumentConfig[], engine: ModuleNoteBytes, baseline?: number[][] | null,
 ): Promise<void> {
+  engine = withOwnModuleField(engine);
   if (!engine.uadeEditableFileData) return;
   const bytes = new Uint8Array(engine.uadeEditableFileData).slice();
   const { isFredGrayFormat, parseFredGrayFile } = await import('@/lib/import/formats/FredGrayParser');
@@ -388,7 +406,9 @@ function renameNotes(
 
   // An instrument the user swapped for a synth plays the grid note itself: its notes keep their pitch.
   const fileType = new Map(song.instruments.map((i) => [i.id, i.synthType]));
-  const swapped = new Set(instruments.filter((i) => fileType.get(i.id) !== i.synthType).map((i) => i.id));
+  // playOnNuade turned the UADE instruments of its songs into samplers: not a swap by the user.
+  const byNuade = (i: InstrumentConfig) => !!engine.nuadeFileData && i.synthType === 'Sampler' && UADE_SYNTHS.has(fileType.get(i.id) ?? '');
+  const swapped = new Set(instruments.filter((i) => fileType.get(i.id) !== i.synthType && !byNuade(i)).map((i) => i.id));
   // shortcut: a cell without an instrument number takes the channel's last one in pattern order, not play order;
   // walk the song order when a swapped instrument is reported an octave off.
   const last: number[] = [];

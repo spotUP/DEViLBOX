@@ -13,7 +13,7 @@ import { NUADE_FORMATS } from '@/engine/nuade/nuadeFormats';
 import { nuadeRowFor, type FormatEngineMap } from '@/engine/nuade/nuadeRouting';
 import { nuadeVoiceCounter, type NuadeProbe } from '@/engine/nuade/nuadeProbe';
 
-const UADE_SYNTHS = new Set(['UADESynth', 'UADEEditableSynth']);
+export const UADE_SYNTHS: ReadonlySet<string> = new Set(['UADESynth', 'UADEEditableSynth']);
 
 /** Song fields of the engines that precede Nuade in the registry (they would play the song instead). */
 function outrankingFields(): string[] {
