@@ -11,6 +11,7 @@
  * slide effects are not converted and are reported lossy.
  */
 
+import { compatFlagLosses, ignoresNextOrder, rowJump } from '../furnaceCompatLosses';
 import type { FurnaceModule } from '../../import/formats/FurnaceSongParser';
 import type { FurnaceMacro } from '../../import/formats/furnace/FurnaceInstrumentParser';
 import type { FurnacePatternCell } from '../../import/formats/furnace/FurnacePatternParser';
@@ -696,6 +697,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   };
   const s = m.subsongs[subsong];
   if (!s) throw new Error(`subsong ${subsong} missing`);
+  for (const l of compatFlagLosses(m, subsong, CHANNELS, ['compatibleArpeggio', 'arpNonPorta', 'brokenShortcutSlides', 'ignoreDuplicateSlides', 'stopPortaOnNoteOff', 'e1e2StopOnSameNote', 'e1e2AlsoTakePriority', 'brokenSpeedSel', 'limitSlides', 'legacyVolumeSlides', 'continuousVibrato', 'oneTickCut', 'arp0Reset', 'noSlidesOnFirstTick', 'buggyPortaAfterSlide', 'rowResetsArpPos', 'resetArpPhaseOnNewNote', 'loopModality'])) lossy.add(l);
   if (m.systems[0] !== AY8910 && m.systems[0] !== AY8930) throw new Error(`first chip is system ${m.systems[0]}, not an AY`);
   if (m.systems[0] === AY8930) lossy.add('AY8930 enhanced mode (played as AY-3-8910)');
   const srcClock = furnaceAyClock(m.chipFlags?.[0], m.systems[0] === AY8930);
@@ -710,14 +712,12 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   for (let o = 0; o < endOrder; o++) {
     let len = s.patLen;
     for (let r = 0; r < s.patLen && len === s.patLen; r++) {
-      for (let ch = 0; ch < CHANNELS; ch++) {
-        for (const e of srcCell(ch, o, r)?.effects ?? []) {
-          if (e.type === 0x0d) len = r + 1;
-          // FF: the engine stops when the row that holds it has played (playback.cpp shallStopSched).
-          if (e.type === 0xff) { len = r + 1; endOrder = o + 1; stops = true; }
-          if (e.type === 0x0b && !stops) { len = r + 1; if (e.value <= o) { loopOrder = e.value; endOrder = o + 1; } }
-        }
-      }
+      const fx = Array.from({ length: CHANNELS }, (_, ch) => srcCell(ch, o, r)?.effects ?? []).flat();
+      // FF: the engine stops when the row that holds it has played (playback.cpp shallStopSched).
+      if (fx.some((e) => e.type === 0xff)) { len = r + 1; endOrder = o + 1; stops = true; continue; }
+      const to = rowJump(fx, Number(m.compatFlags?.jumpTreatment ?? 0), ignoresNextOrder(m, subsong, o)).order;
+      if (to !== -1) len = r + 1;
+      if (to >= 0 && to <= o) { loopOrder = to; endOrder = o + 1; }
     }
     srcLen.push(len);
   }

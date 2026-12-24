@@ -8,6 +8,7 @@
  * tick rate (`hz`, played from a CIA timer) and the chip clock (clockSel: NTSC or
  * PAL machine and note table). Everything else is reported in `lossy`.
  */
+import { compatFlagLosses } from '../furnaceCompatLosses';
 import type { FurnaceModule } from '../../import/formats/FurnaceSongParser';
 import type { FurnaceInstrument, FurnaceMacro } from '../../import/formats/furnace/FurnaceInstrumentParser';
 import { expandProcMacro } from '../nes/famistudioSong';
@@ -224,6 +225,7 @@ export function furnaceToGoatTracker(m: FurnaceModule, subsong: number): GoatSon
   }
   const s = m.subsongs[subsong];
   const lossy = new Lossy();
+  for (const l of compatFlagLosses(m, subsong, 3, ['compatibleArpeggio', 'arpNonPorta', 'brokenShortcutSlides', 'ignoreDuplicateSlides', 'stopPortaOnNoteOff', 'e1e2StopOnSameNote', 'e1e2AlsoTakePriority', 'brokenSpeedSel', 'limitSlides', 'legacyVolumeSlides', 'noteOffResetsSlides', 'targetResetsSlides', 'continuousVibrato', 'newInsTriggersInPorta', 'arp0Reset', 'noSlidesOnFirstTick', 'buggyPortaAfterSlide', 'rowResetsArpPos', 'resetArpPhaseOnNewNote', 'delayBehavior', 'jumpTreatment', 'ignoreJumpAtEnd', 'loopModality'])) lossy.add(l);
   const tables: GTSongData['tables'] = [0, 1, 2, 3].map(() => ({ left: [] as number[], right: [] as number[] }));
   if (m.instruments.length > GT_MAX_INSTR - 1) lossy.add('instruments past 63', m.instruments.length - (GT_MAX_INSTR - 1));
   const downRows = new Set<number>();

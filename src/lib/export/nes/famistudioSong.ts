@@ -12,6 +12,7 @@
  * Scope now: 2A03 (2 pulse, triangle, noise) + DPCM. Expansion chips are reported lossy.
  */
 
+import { compatFlagLosses, ignoresNextOrder, rowJump } from '../furnaceCompatLosses';
 import type { FurnaceModule } from '../../import/formats/FurnaceSongParser';
 import type { FurnaceInstrument, FurnaceMacro } from '../../import/formats/furnace/FurnaceInstrumentParser';
 import type { FurnacePatternCell } from '../../import/formats/furnace/FurnacePatternParser';
@@ -843,6 +844,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   const lossy = new Lossy();
   const pitchLossy: PitchLossySpan[] = [];
   const s = m.subsongs[subsong];
+  for (const l of compatFlagLosses(m, subsong, s.orders.length, ['compatibleArpeggio', 'arpNonPorta', 'brokenShortcutSlides', 'ignoreDuplicateSlides', 'stopPortaOnNoteOff', 'e1e2StopOnSameNote', 'e1e2AlsoTakePriority', 'brokenSpeedSel', 'legacyVolumeSlides', 'noteOffResetsSlides', 'newInsTriggersInPorta', 'arp0Reset'])) lossy.add(l);
   // Period offsets (fine pitch, vibrato, pitch macro, slides) are taken against the note table buildFamistudioRom
   // retunes to the song's A-4, so they use the same tuning (one_sided_love, A-4 = 445: offsets were 1 off at 440).
   // PAL/Dendy songs round every period on their own clock's grid, then map to NTSC (see roundOnClock).
@@ -910,10 +912,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   for (let o = 0; o < endOrder; o++) {
     let len = s.patLen;
     for (let r = 0; r < s.patLen && len === s.patLen; r++) {
-      for (const e of rowFx(o, r)) {
-        if (e.type === 0x0d) len = r + 1;
-        if (e.type === 0x0b) { len = r + 1; if (e.value <= o) { loopOrder = e.value; endOrder = o + 1; } }
-      }
+      const to = rowJump(rowFx(o, r), Number(m.compatFlags?.jumpTreatment ?? 0), ignoresNextOrder(m, subsong, o)).order;
+      if (to !== -1) len = r + 1;
+      if (to >= 0 && to <= o) { loopOrder = to; endOrder = o + 1; }
     }
     orderLen.push(len);
   }
@@ -1237,6 +1238,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const vibHold = new Set<number>(); // slide-stop rows a slide + vibrato envelope runs through (no 0x4a there)
     const vibMerged = new Set<number>(); // 04xy rows whose vibrato start is inside the running slide envelope (no 0x49 there)
     let pendCut = -1; // frame of a pending ECxx cut on this channel, -1 none
+    let legatoOn = false; // EAxx, read by oneTickCut only
     let dpcmHeld = 0; // DPCM: note byte of the last sample started (0Cxx restarts it), 0 after a note off
     let curInsIdx = -1, curNote = 0, vibXY = 0, vibOn = -1, flatOn = false, slideEnv = -1, envFine = 0, envFp = 0, envCarry = 0, ovr: { vals: number[]; loop: number; rel: boolean; at: number; base: number } | null = null, arpXY = 0, arpOn = -1, keyOff = false, noteArp: number[] | null = null, insArp: { vals: number[]; loop: number } | null = null, insArpAt = 0, fineRaw = 128, fineSent = 0, pmAt: { frame: number; ph: number } | null = null;
     // Furnace 01xx/02xx is channel state (playback.cpp portaSpeed): it keeps sliding every new note until x00, another
@@ -1507,7 +1509,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
         // Furnace EDxx postpones the channel's whole row (playback.cpp processRow after rowDelay), and the engine's 0x47 stops
         // reading the row until the delay ends, so every op after this point goes behind 0x47 (Bop pulse1 order 4 row 47:
         // a 0x49 before it restarted the old note's vibrato during the delay). Speed / saw shift above are global, kept first.
-        const delayAt = ops.length;
+        const delayAt = ops.length, carriedCut = pendCut;
         // Furnace stops a running 0Axy once the volume passes its maximum or drops below 0 (playback.cpp, unless noVolSlideReset).
         // The volume stays at the limit it reached: left under 0 it hid the end of the next slide, which then faded a later
         // note (Rise order 33 repeats 0A04, order 38 plays at v15).
@@ -2441,11 +2443,34 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             const d = Math.round(delay * perTick) - 1;
             // 0x47 n plays the note n + 1 frames after the row (engine counts n down and plays on the wrap to $FF), so n = 0 is a 1-frame delay.
             if (d >= 0) ops.splice(delayAt, 0, 0x47, Math.min(255, d)); else lossy.add('note delay under 1 frame');
+            // A cut armed on an earlier row that lands before the delayed note goes ahead of 0x47, which holds back every op after it.
+            if (d >= 0 && carriedCut >= seq[ri].frame && carriedCut <= seq[ri].frame + d && carriedCut < nextFrame(ri)) {
+              ops.splice(delayAt, 0, 0x48, carriedCut - seq[ri].frame);
+              if (pendCut === carriedCut) pendCut = -1;
+            }
           }
         }
+        for (const e of cell?.effects ?? []) if (e.type === 0xea) legatoOn = e.value > 0;
+        // oneTickCut (FurnaceSequencer.cpp:1467-1500): a row whose next row holds a note cuts this channel one tick before that note,
+        // unless a 03xx, 06xy or EAxx there ties the notes or a cut is already pending. EDxx on the next row moves the cut along.
+        if (withCuts && m.compatFlags?.oneTickCut && !legatoOn && pendCut < seq[ri].frame) {
+          const next = seq[ri + 1 < lim(ri) ? ri + 1 : loopRi].cell;
+          let cuts = !!next && noteVal(next) >= 0, late = 0;
+          for (const e of (cuts && next?.effects) || []) {
+            if ((e.type === 0x03 || e.type === 0x06 || e.type === 0xea) && e.value > 0) { cuts = false; break; }
+            if (e.type === 0xed && e.value > 0) { late = e.value; break; }
+          }
+          const at = seq[ri].frame + Math.round(((pass2 ? loopTk : rowTk)[o][r] - 1 + late) * perTick);
+          if (cuts && (late > 0 || at < nextFrame(ri))) pendCut = at;
+        }
         // Send the pending cut on the row it lands in (Future_Re-ference triangle EC03 on rows 3 apart at 1.5 frames per row).
-        // shortcut: a cut that runs past the last row of a pass is dropped; needs a cut at the loop target of its own when a song does that.
-        if (pendCut >= 0 && (pendCut < seq[ri].frame || (ri + 1 >= lim(ri) && pendCut >= nextFrame(ri)))) pendCut = -1;
+        // A cut that runs past the song end lands in the loop pass, which the driver plays on every repeat. With loopModality 0/1
+        // Furnace resets the channels there and the cut is gone.
+        if (pendCut >= 0 && ri === n1 - 1 && pendCut >= nextFrame(ri) && (resetLoop || !withLoop)) {
+          if (!resetLoop) lossy.add('note cut that runs past the song end');
+          pendCut = -1;
+        }
+        if (pendCut >= 0 && pendCut < seq[ri].frame) pendCut = -1;
         else if (pendCut >= 0 && pendCut < nextFrame(ri)) { ops.push(0x48, Math.min(255, pendCut - seq[ri].frame)); pendCut = -1; }
         if (slide) { tail.push(...(noAttack ? [0x43] : []), 0x50, ...slide); }
         const cont = slideCont.get(ri);
@@ -2465,7 +2490,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
         const sig = `${out.slice(startAt).join()}|${efx.slice(startEfx).map(([at, id]) => `${at - startAt}:${id}`).join()}`, post = snap();
         if (!pass2) { pass1.push({ at: startEmpty === 0 ? startAt : -1, sig, post }); continue; }
         if (!q || q.sig !== sig) run = null;
-        else if (run && q.post === post && wholeShift(seq[ri].t - seq[ri - n1 + loopRi].t)) { converge(run); break passes; }
+        else if (run && pendCut < 0 && q.post === post && wholeShift(seq[ri].t - seq[ri - n1 + loopRi].t)) { converge(run); break passes; }
       }
     }
     // Bytes equal to the song end: the copy from the run start is the first pass's. Else loop the loop-pass copy itself.

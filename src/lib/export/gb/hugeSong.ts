@@ -12,6 +12,7 @@
  * file offset $2000: bank 0 tail, then bank 1, 2, ... ($4000-$7FFF each, MBC5); `order_banks` (vendored driver)
  * names the bank each order's four patterns live in.
  */
+import { compatFlagLosses } from '../furnaceCompatLosses';
 import type { FurnaceModule, FurnaceWavetable } from '../../import/formats/FurnaceSongParser';
 import type { FurnaceInstrument, FurnaceMacro } from '../../import/formats/furnace/FurnaceInstrumentParser';
 import type { FurnacePatternCell } from '../../import/formats/furnace/FurnacePatternParser';
@@ -330,6 +331,7 @@ function convert(m: FurnaceModule, subsong: number, room: Record<Kind, number>):
   const curves: number[][] = [], curveKey = new Map<string, number>(); // driver tone-porta curves (3xx bit 7)
   const s = m.subsongs[subsong];
   if (!s) throw new Error(`subsong ${subsong} missing`);
+  for (const l of compatFlagLosses(m, subsong, 4, ['compatibleArpeggio', 'arpNonPorta', 'brokenShortcutSlides', 'ignoreDuplicateSlides', 'stopPortaOnNoteOff', 'e1e2StopOnSameNote', 'e1e2AlsoTakePriority', 'brokenSpeedSel', 'limitSlides', 'legacyVolumeSlides', 'noteOffResetsSlides', 'targetResetsSlides', 'continuousVibrato', 'oneTickCut', 'newInsTriggersInPorta', 'arp0Reset', 'noSlidesOnFirstTick', 'buggyPortaAfterSlide', 'rowResetsArpPos', 'resetArpPhaseOnNewNote', 'pitchSlideSpeed', 'delayBehavior', 'jumpTreatment', 'ignoreJumpAtEnd', 'loopModality'])) lossy.add(l);
   const linear = Number(m.compatFlags?.linearPitch ?? 0) > 0, tuning = m.tuning;
   // Tick rate: VBlank when it is the Furnace GB default, else the timer at 4096 / (256 - TMA) Hz (16-4096 Hz).
   const timerTma = Math.abs(s.hz - VBLANK_HZ) <= 0.5 ? 0 : 256 - Math.min(255, Math.max(1, Math.round(4096 / s.hz)));

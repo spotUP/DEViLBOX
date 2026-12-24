@@ -16,6 +16,7 @@
  * Furnace engine tick (YM2612 timer B at s.hz, MdsSong.tickHz, mds_timer_update), not per VINT: comments below that say
  * "frame" or "NTSC frame" mean one driver update. `F9 7F` is one sequence tick per update; every length byte is ticks-1.
  */
+import { compatFlagLosses, ignoresNextOrder, rowJump } from '../furnaceCompatLosses';
 import type { FurnaceModule } from '../../import/formats/FurnaceSongParser';
 import type { FurnaceInstrument, FurnaceMacro } from '../../import/formats/furnace/FurnaceInstrumentParser';
 import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePatternParser';
@@ -617,6 +618,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
   const dual = sys[0] === 0xbd || sys[0] === 0xbe;
   const s = m.subsongs[subsong];
   const nCh = sys.length === 1 && YM2612_IDS.includes(sys[0]) ? fmCh : kinds.length;
+  for (const l of compatFlagLosses(m, subsong, nCh, ['arpNonPorta', 'brokenShortcutSlides', 'ignoreDuplicateSlides', 'stopPortaOnNoteOff', 'e1e2StopOnSameNote', 'e1e2AlsoTakePriority', 'brokenSpeedSel', 'noteOffResetsSlides', 'oneTickCut', 'noSlidesOnFirstTick', 'buggyPortaAfterSlide', 'loopModality'])) lossy.add(l);
   // Driver: each update (YM2612 timer B at the engine rate hz, mdsdrv command 0x13; buildMdRom sets it from tickHz) adds tempo+1 to a counter and steps one tick per 128 (Phase 0), so ticks/s = (dd+1)*hz/128.
   // F0xx on the first row sets the tick rate before the first tick (playback.cpp: divider = xx*2/5, at least 1).
   const f0 = Array.from({ length: kinds.length }, (_, ch) => m.patterns.get(`${subsong}_${ch}_${s.orders[ch]?.[0]}`)?.rows[0]?.effects ?? [])
@@ -656,10 +658,11 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     for (let r = start; r < s.patLen && !next && !stop; r++) {
       for (let ch = 0; ch < nCh; ch++) for (const e of cellAt(ch, o, r)?.effects ?? []) {
         speeds.effect(e.type, e.value);
-        if (e.type === 0x0b) next = [e.value, 0];
-        if (e.type === 0x0d && !next) next = [o + 1, e.value];
         if (e.type === 0xff) stop = true;
       }
+      const fx = Array.from({ length: nCh }, (_, ch) => cellAt(ch, o, r)?.effects ?? []).flat();
+      const to = rowJump(fx, Number(m.compatFlags?.jumpTreatment ?? 0), ignoresNextOrder(m, subsong, o));
+      if (to.order !== -1) next = [to.order >= 0 ? to.order : o + 1, to.row];
       c.rows.push(r);
       {
         const sp = speeds.next();

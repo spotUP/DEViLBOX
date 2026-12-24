@@ -5,6 +5,7 @@
  * DivEngine::nextRow does, so speeds, grooves, virtual tempo, jumps and row delays become waits in ticks.
  * Data format: thoughts/shared/plans/2026-12-23-zx-own-player.md.
  */
+import { compatFlagLosses } from '../furnaceCompatLosses';
 import type { FurnaceMacro } from '@lib/import/formats/furnace/FurnaceInstrumentParser';
 import { convertFurnaceNoteValue } from '@lib/import/formats/furnace/FurnacePatternParser';
 import type { FurnaceModule } from '@lib/import/formats/FurnaceSongParser';
@@ -133,6 +134,7 @@ export function furnaceToZx(m: FurnaceModule, p: Pick<FurPlayer, 'songAddress' |
   const num = (k: string): number => Number(cf[k] ?? 0);
   if (num('linearPitch') === 0) throw new Error('The ZX Spectrum player needs a song with linear pitch.');
   const warnings = new Set<string>();
+  for (const l of compatFlagLosses(m, subIndex, 3, ['oneTickCut'])) warnings.add(l);
   const pitchSpeed = num('pitchSlideSpeed') || 4, delayBehavior = num('delayBehavior'), jump = num('jumpTreatment');
   const resetOnLoop = num('loopModality') !== 2;
 

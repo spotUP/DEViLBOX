@@ -6,6 +6,7 @@
  * banks after the driver, then pads the HuCard. Track bytes are HuSIC commands (the MML compiler hmckc's
  * output format), not register writes: the driver keeps doing notes, envelopes, pan and noise itself.
  */
+import { compatFlagLosses, ignoresNextOrder, rowJump } from '../furnaceCompatLosses';
 import type { FurnaceModule } from '../../import/formats/FurnaceSongParser';
 import type { FurnaceInstrument, FurnaceMacro } from '../../import/formats/furnace/FurnaceInstrumentParser';
 import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePatternParser';
@@ -148,6 +149,7 @@ function toHusic(m: FurnaceModule, subsong: number, player: Uint8Array, layout: 
   }
   const lossy = new Lossy();
   const s = m.subsongs[subsong];
+  for (const l of compatFlagLosses(m, subsong, CHANNELS, ['compatibleArpeggio', 'arpNonPorta', 'brokenShortcutSlides', 'ignoreDuplicateSlides', 'stopPortaOnNoteOff', 'e1e2StopOnSameNote', 'e1e2AlsoTakePriority', 'brokenSpeedSel', 'limitSlides', 'legacyVolumeSlides', 'noteOffResetsSlides', 'continuousVibrato', 'oneTickCut', 'newInsTriggersInPorta', 'arp0Reset', 'noSlidesOnFirstTick', 'buggyPortaAfterSlide', 'rowResetsArpPos', 'resetArpPhaseOnNewNote', 'loopModality'])) lossy.add(l);
   const hz = s.hz > 0 ? s.hz : 60;
   const delayBehavior = Number((m.compatFlags as Record<string, unknown> | undefined)?.delayBehavior ?? 2);
   const flag = (k: string) => Number((m.compatFlags as Record<string, unknown> | undefined)?.[k] ?? 0) > 0;
@@ -174,9 +176,8 @@ function toHusic(m: FurnaceModule, subsong: number, player: Uint8Array, layout: 
     if (again !== undefined) { loopRow = again; break; }
     if (rows.length >= MAX_ROWS) { lossy.add(`song past ${MAX_ROWS} rows cut, loops to the start`); break; }
     seen.set(key, rows.length);
-    let jump = -1, brk = -1;
     for (let ch = 0; ch < CHANNELS; ch++) for (const { type: t, value: v } of fxOf(ch, o, r)) {
-      if (t === 0x09 || t === 0x0f) speeds.effect(t, v); else if (t === 0x0b) jump = v; else if (t === 0x0d) brk = v;
+      if (t === 0x09 || t === 0x0f) speeds.effect(t, v);
       else if (t === 0xfd && v) vtN = v; else if (t === 0xfe && v) vtD = v; else if (t === 0xff) stopped = true;
     }
     // No timeBase here: the parser already multiplied the speeds (fur.cpp), and Furnace no longer applies it in playback.
@@ -189,7 +190,9 @@ function toHusic(m: FurnaceModule, subsong: number, player: Uint8Array, layout: 
     rows.push({ o, r, tick: start, ticks: tick - start, speed: rowTicks });
     // FFxx: Furnace stops when this row's ticks run out (playback.cpp shallStopSched); the tracks then loop on one silent frame.
     if (stopped) break;
-    if (jump >= 0 || brk >= 0) { o = jump >= 0 ? jump : o + 1; r = brk >= 0 ? brk : 0; }
+    const fx = Array.from({ length: CHANNELS }, (_, ch) => [...fxOf(ch, o, r)]).flat();
+    const jump = rowJump(fx, Number(m.compatFlags?.jumpTreatment ?? 0), ignoresNextOrder(m, subsong, o));
+    if (jump.order !== -1) { o = jump.order >= 0 ? jump.order : o + 1; r = jump.row; }
     else if (++r >= s.patLen) { r = 0; o++; }
     if (o >= s.ordersLen) o = 0;
     if (r >= s.patLen) r = 0;
