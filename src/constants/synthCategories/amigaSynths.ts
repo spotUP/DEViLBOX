@@ -424,6 +424,16 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
     icon: 'Disc',
     color: 'text-text-muted',
   },
+  MajorTomSynth: {
+    type: 'MajorTomSynth',
+    categories: ['chiptune-computer'],
+    name: 'Major Tom',
+    shortName: 'Major Tom',
+    description: 'Major Tom instrument on its own replayer; made on its own it plays the instruments of pseudofever.arp',
+    bestFor: ['Amiga chiptune', 'Major Tom'],
+    icon: 'Disc',
+    color: 'text-text-muted',
+  },
   SynTrackerSynth: {
     type: 'SynTrackerSynth',
     categories: ['chiptune-computer'],

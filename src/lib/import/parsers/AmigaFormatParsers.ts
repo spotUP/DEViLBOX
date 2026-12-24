@@ -1902,10 +1902,12 @@ export async function tryRouteFormat(
   // ── Infogrames — native parser provides detection; UADE handles audio.
   if (matchesExt(filename, ['dum'])) {
     const { isInfogramesFormat, parseInfogramesFile } = await import('@lib/import/formats/InfogramesParser');
+    const { nuadeSongSamples } = await import('@/engine/nuade/nuadeSongSamples');
+    const samples = isInfogramesFormat(buffer) ? await nuadeSongSamples(new Uint8Array(buffer), filename, 'infogrames', ctx.companionFiles) : null;
     return withNativeThenUADE('infogrames', ctx,
       (buf: Uint8Array | ArrayBuffer, name: string) => {
         const ab = buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer;
-        if (isInfogramesFormat(buf)) return parseInfogramesFile(ab, name);
+        if (isInfogramesFormat(buf)) return parseInfogramesFile(ab, name, samples);
         return null;
       },
       'InfogramesParser', { injectUADE: true });
@@ -2640,10 +2642,12 @@ export async function tryRouteFormat(
       await import('@lib/import/formats/HowieDaviesParser');
     // A .nru that is no NoiseRunner module (those returned above) can be a Howie Davies rip: noiserunner/howiedavies.nru
     if (matchesExt(filename, ['hd']) || isHowieDaviesFormat(buffer)) {
+      const { nuadeSongSamples } = await import('@/engine/nuade/nuadeSongSamples');
+      const samples = isHowieDaviesFormat(buffer) ? await nuadeSongSamples(new Uint8Array(buffer), filename, 'howiedavies') : null;
       const wtCtx = { ...ctx, originalFileName: toUADEPrefixName(originalFileName.replace(/\.nru$/i, '.hd'), ['hd']) };
       return withNativeThenUADE('howieDavies', wtCtx,
         (buf: Uint8Array | ArrayBuffer, name: string) => {
-          if (isHowieDaviesFormat(buf)) return parseHowieDaviesFile(buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer, name);
+          if (isHowieDaviesFormat(buf)) return parseHowieDaviesFile(buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer, name, samples);
           return null;
         },
         'HowieDaviesParser', { injectUADE: true });

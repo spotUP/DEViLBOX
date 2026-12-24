@@ -25,6 +25,7 @@ import type { InstrumentConfig, Pattern } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeInfogramesCell, decodeInfogramesCell, INFOGRAMES_PERIODS } from '@/engine/uade/encoders/InfogramesEncoder';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
+import { samplerInstrumentsOf, type NuadeSongSample } from '@/engine/nuade/nuadeSongSamples';
 
 // ── Binary helpers ─────────────────────────────────────────────────────────
 
@@ -99,12 +100,13 @@ function songTimer(buf: Uint8Array): number {
   return KNOWN_TIMERS.find(([c, size]) => c === sum && size === buf.length)?.[2] ?? 0x1a00;
 }
 
-/** A note of one voice: its file offset, the step it starts on and the semitones the player adds to it. */
-interface VoiceNote { off: number; step: number; transpose: number }
+/** A note of one voice: its file offset, the step it starts on, the semitones the player adds to it and its instrument (sample + 1, 0 = none yet). */
+interface VoiceNote { off: number; step: number; transpose: number; instrument: number }
 
 /**
  * One voice as the replayer walks it (infogrames.c fetch_note/run_command): pattern bytes below 0x80 start a note that
- * lasts the step count in force (0 counts as 256: the uint8 counter wraps); 0x80-0x8F set the step count; 0xE0-0xFE
+ * lasts the step count in force (0 counts as 256: the uint8 counter wraps); 0x80-0x8F set the step count; 0xA0-0xBF
+ * change the voice to sample (byte & 0x1f), which starts with the note read next and stays; 0xE0-0xFE
  * run extended command (byte & 7): 0-2 take an argument byte (0 is the voice's transpose, signed, not added to note
  * byte 0), 3 does nothing, 4-7 stop the voice. 0xFF ends the
  * pattern and the track list moves on; its 0xFF stops the voice (no loop). Returns the notes and the end step.
@@ -117,6 +119,7 @@ function walkVoice(buf: Uint8Array, base: number, trackStart: number): { notes: 
   let reload = 0;
   let step = 0;
   let transpose = 0;
+  let instrument = 0;
   const u8 = (o: number) => (o >= 0 && o < buf.length ? buf[o] : 0);
   for (let guard = 0; guard < MAX_STEPS * 4 && step < MAX_STEPS; guard++) {
     if (fromTrack) {
@@ -128,8 +131,8 @@ function walkVoice(buf: Uint8Array, base: number, trackStart: number): { notes: 
     }
     const b = u8(at++);
     if (b === END_MARK) { fromTrack = true; continue; }
-    if (b < 0x80) { notes.push({ off: at - 1, step, transpose: b ? transpose : 0 }); step += reload || 256; continue; }
-    if ((b & 0x40) === 0) { if ((b & 0x20) === 0) reload = STEP_COUNTS[b & 0x0f]; continue; }
+    if (b < 0x80) { notes.push({ off: at - 1, step, transpose: b ? transpose : 0, instrument }); step += reload || 256; continue; }
+    if ((b & 0x40) === 0) { if (b & 0x20) instrument = (b & 0x1f) + 1; else reload = STEP_COUNTS[b & 0x0f]; continue; }
     if ((b & 0x20) === 0) continue;
     const ext = b & 7;
     if (ext >= 4) break;
@@ -149,9 +152,10 @@ function gcd(a: number, b: number): number {
  * time line: each voice walks its own track list, a note sits on the row of the step it starts on, and one row is the
  * greatest common divisor of every note's step count, `tempo` ticks a step. The replayer reads the first note at tick 0
  * and every later one on the last tick of a step, so audio leads the grid by one tick from the second note on. Only note
- * bytes have a cell: commands take no time. Samples are external.
+ * bytes have a cell: commands take no time. `samples` are the sounds of the external .ins file (nuadeSongSamples); the
+ * cell's instrument is the sample the voice is on, shown only, because it comes from an earlier command of the stream.
  */
-export function parseInfogramesFile(buffer: ArrayBuffer, filename: string): TrackerSong {
+export function parseInfogramesFile(buffer: ArrayBuffer, filename: string, samples?: (NuadeSongSample | null)[] | null): TrackerSong {
   const buf = new Uint8Array(buffer);
   if (!isInfogramesFormat(buf)) throw new Error('Not an Infogrames module');
 
@@ -181,7 +185,9 @@ export function parseInfogramesFile(buffer: ArrayBuffer, filename: string): Trac
   };
   const rowTranspose = voices.map(({ notes }) => new Map(notes.map((n) => [n.step / unit, shift(n)])));
 
-  const instruments: InstrumentConfig[] = [{
+  const rowInstrument = voices.map(({ notes }) => new Map(notes.map((n) => [n.step / unit, n.instrument])));
+
+  const instruments: InstrumentConfig[] = samples?.length ? samplerInstrumentsOf(samples) : [{
     id: 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
   } as InstrumentConfig];
 
@@ -195,7 +201,9 @@ export function parseInfogramesFile(buffer: ArrayBuffer, filename: string): Trac
       instrumentId: null, color: null,
       rows: Array.from({ length: Math.min(ROWS_PER_PATTERN, totalRows - k * ROWS_PER_PATTERN) }, (_, r) => {
         const off = line[k * ROWS_PER_PATTERN + r];
-        return off >= 0 ? decodeInfogramesCell(buf.subarray(off, off + 1), 0) : { ...empty };
+        return off >= 0
+          ? { ...decodeInfogramesCell(buf.subarray(off, off + 1), 0), instrument: rowInstrument[c].get(k * ROWS_PER_PATTERN + r) ?? 0 }
+          : { ...empty };
       }),
     })),
     importMetadata: {
@@ -235,6 +243,8 @@ export function parseInfogramesFile(buffer: ArrayBuffer, filename: string): Trac
       getCellFileOffset: (p, r, c) => (r >= 0 && r < ROWS_PER_PATTERN ? rowOffset[c]?.[p * ROWS_PER_PATTERN + r] ?? -1 : -1),
       playTranspose: (p, r, c) => rowTranspose[c]?.get(p * ROWS_PER_PATTERN + r) ?? 0,
       propagateSharedCells: true,
+      // The sample belongs to the voice when it plays the byte, not to the byte.
+      positionBoundFields: () => ['instrument'],
     } satisfies UADEPatternLayout,
   };
 }

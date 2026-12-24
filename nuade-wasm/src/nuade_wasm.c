@@ -77,6 +77,7 @@ static size_t loop_arena_cap(int len) { return (size_t)8 * 1024 * 1024 + (size_t
 #include "nuade/players/dariuszendeh.h"
 #include "nuade/players/fredgray.h"
 #include "nuade/players/fcbsi.h"
+#include "nuade/players/majortom.h"
 /* the readers of the step table and the pattern stream are not in the public header */
 #include "../../third-party/nuade/players/suntronic/sun_internal.h"
 
@@ -594,8 +595,8 @@ EMSCRIPTEN_KEEPALIVE int nw_instrument_write(int instrument, int param, int valu
 /* ---- keyboard voice: single notes of one song instrument through the format's own replayer ----
  * A second song opened on the same module and parked: its player keeps ticking, no track runs, and a key starts the
  * replayer's own note start (Medley: mdl_key_on, nuade-wasm/patches/0002; AProSys: aps_key_on, 0009; SynTracker:
- * stk_key_on, 0010; Leggless Music Editor: lme_key_on, 0011; GlueMon: gm_key_on, 0012). Rendered apart from the playing
- * song and added to the output by the worklet, so a key sounds while the song plays or is stopped. */
+ * stk_key_on, 0010; Leggless Music Editor: lme_key_on, 0011; GlueMon: gm_key_on, 0012; Major Tom: mt_key_on, 0019).
+ * Rendered apart from the playing song and added to the output by the worklet, so a key sounds while the song plays or is stopped. */
 #define NW_KEY_VOICE 0
 /* The Paula voice a key sounds on: GlueMon's percussion is bound to its fourth. */
 static uint32_t key_voice(void) {
@@ -619,6 +620,7 @@ static int key_park(void) {
   else if (stk_from_nuade(s_key)) stk_key_park(stk_from_nuade(s_key));
   else if (lme_from_nuade(s_key)) lme_key_park(lme_from_nuade(s_key));
   else if (gm_from_nuade(s_key)) gm_key_park(gm_from_nuade(s_key));
+  else if (mt_from_nuade(s_key)) mt_key_park(mt_from_nuade(s_key));
   else return 0;
   return 1;
 }
@@ -631,7 +633,7 @@ EMSCRIPTEN_KEEPALIVE int nw_key_open(const uint8_t *data, int len, const char *n
   nuade_set_stereo_separation(s_key, 0.0f);
   s_key_subsong = subsong < 0 ? 0u : (uint32_t)subsong;
   if (!mdl_from_nuade(s_key) && !aps_from_nuade(s_key) && !stk_from_nuade(s_key) && !lme_from_nuade(s_key)
-      && !gm_from_nuade(s_key)) {
+      && !gm_from_nuade(s_key) && !mt_from_nuade(s_key)) {
     snprintf(s_error, sizeof s_error, "no keyboard voice for this player");
     nw_key_close();
     return -4;
@@ -655,6 +657,8 @@ EMSCRIPTEN_KEEPALIVE int nw_key_on(int instrument, int sounding) {
   if (lme) return instrument >= 0 && sounding >= 0 && lme_key_on(lme, NW_KEY_VOICE, (uint32_t)instrument, (uint32_t)sounding) ? 1 : 0;
   GmPlayer *gm = gm_from_nuade(s_key);
   if (gm) return gm_key_on(gm, instrument, sounding) ? 1 : 0;
+  MtPlayer *mt = mt_from_nuade(s_key);
+  if (mt) return (!mt->ended || key_park()) && mt_key_on(mt, NW_KEY_VOICE, instrument, sounding) ? 1 : 0;
   MdlPlayer *mdl = mdl_from_nuade(s_key);
   if (!mdl) return 0;
   if (mdl->ended && !key_park()) return 0;
@@ -673,6 +677,8 @@ EMSCRIPTEN_KEEPALIVE void nw_key_off(void) {
   if (lme) lme_key_off(lme, NW_KEY_VOICE);
   GmPlayer *gm = gm_from_nuade(s_key);
   if (gm) gm_key_off(gm);
+  MtPlayer *mt = mt_from_nuade(s_key);
+  if (mt) mt_key_off(mt, NW_KEY_VOICE);
 }
 
 /* Renders `frames` of the keyboard voice into `stereo` (interleaved L/R, overwritten): the key's voice centred in both
@@ -698,6 +704,23 @@ EMSCRIPTEN_KEEPALIVE int nw_key_render(float *stereo, int frames) {
     stereo[2 * i + 1] = x;
   }
   return (int)r.frames;
+}
+
+/* The PCM sounds the open song's player reads from its files, for the importer's sampler instruments. */
+EMSCRIPTEN_KEEPALIVE int nw_sample_count(void) { return s_song ? (int)nuade_sample_count(s_song) : 0; }
+
+/* The n-th sound. out: [0] data pointer (valid until nw_close), [1] frames, [2] bits, [3] loop start, [4] loop frames
+ * (0 = no loop), [5] the format's number of the sound. 0 when it has no PCM. */
+EMSCRIPTEN_KEEPALIVE int nw_sample(int n, int32_t *out) {
+  NuadeExportSample s = {0};
+  if (!s_song || n < 0 || !out || !nuade_sample_get(s_song, (uint32_t)n, &s)) return 0;
+  out[0] = (int32_t)(intptr_t)s.data;
+  out[1] = (int32_t)s.frames;
+  out[2] = s.bits;
+  out[3] = (int32_t)s.loop_start;
+  out[4] = (int32_t)s.loop_frames;
+  out[5] = (int32_t)s.index;
+  return 1;
 }
 
 // Sean Conran: the build the module's 68000 code hash picks, for the editable grid importer. out (int32):

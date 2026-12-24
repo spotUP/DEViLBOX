@@ -65,7 +65,7 @@ export function parseMajorTomFile(buffer: ArrayBuffer, filename: string): Tracke
   }));
 
   const instruments: InstrumentConfig[] = Array.from({ length: 64 }, (_, i) => ({
-    id: i + 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
+    id: i + 1, name: '', type: 'synth' as const, synthType: 'MajorTomSynth' as const, effects: [], volume: 0, pan: 0,
   }) as InstrumentConfig);
 
   const base = (filename.split('/').pop() ?? filename).replace(/^arp\./i, '').replace(/\.arp$/i, '');

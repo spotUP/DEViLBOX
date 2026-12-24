@@ -504,6 +504,7 @@ export const SYNTH_TYPE_TO_NKS: Record<SynthType, NKSTypeMapping> = {
   LMESynth: CHIP_OR_HOST,
   SynTrackerSynth: CHIP_OR_HOST,
   GlueMonSynth: CHIP_OR_HOST,
+  MajorTomSynth: CHIP_OR_HOST,
   AProSysSynth: CHIP_OR_HOST,
   SteveTurnerSynth: CHIP_OR_HOST,
   SidMon1Synth: CHIP_OR_HOST,

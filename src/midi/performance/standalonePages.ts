@@ -352,7 +352,7 @@ export const VOLUME_ONLY_TYPES = [
   // Hosts: the parameters differ per plugin, patch, SynthDef or project.
   'WAM', 'WAMFaustFlute', 'WAMOBXd', 'WAMSynth101', 'WAMTinySynth', 'SuperCollider', 'SunVoxSynth', 'SunVoxModular', 'ModularSynth',
   // Keyboard voices of a song format: the imported instrument data is the sound.
-  'SunTronicSynth', 'HippelStSynth', 'MedleySynth', 'LMESynth', 'SynTrackerSynth', 'GlueMonSynth', 'AProSysSynth', 'JxsSynth',
+  'SunTronicSynth', 'HippelStSynth', 'MedleySynth', 'LMESynth', 'SynTrackerSynth', 'GlueMonSynth', 'MajorTomSynth', 'AProSysSynth', 'JxsSynth',
   // Whole-song replayers.
   'V2MSynth', 'UADEEditableSynth', 'MaxTraxSynth', 'AyletSynth', 'PiyoPiyoSynth', 'PsgplaySynth', 'GmeSynth', 'S98Synth', 'TFMSynth',
   'StoneTrackerSynth', 'NuadeSynth', 'EaglePlayerSynth', 'MusicMakerSynth', 'QsfSynth', 'GsfSynth', 'FmplayerSynth', 'SawteethSynth', 'EupminiSynth',

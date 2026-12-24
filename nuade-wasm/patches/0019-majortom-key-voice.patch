@@ -1,0 +1,109 @@
+--- a/include/nuade/players/majortom.h	2026-12-24 02:49:02
++++ b/include/nuade/players/majortom.h	2026-12-24 02:49:02
+@@ -113,6 +113,7 @@
+     bool ended;
+     uint16_t file_speed; // the speed word of the file, which the speed effect overwrites
+     MtVoice voices[MT_VOICES];
++    bool key_only; // keyboard voice (DEViLBOX, nuade-wasm/patches/0019): the voices run, the song's rows do not
+ };
+ 
+ // The eagleplayer's Check2 (the "ARP." mark) plus what this port needs: the table of offsets the songs use, and a run
+@@ -146,6 +147,15 @@
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ MtPlayer* mt_from_nuade(NuadeSong* song);
+ 
++// Keyboard voice (DEViLBOX, nuade-wasm/patches/0019): a second player on the song's module plays single notes through
++// the player's own note start and sequences, with no row read.
++// mt_key_park holds the rows of a player that mt_start has just started (its voices are silent).
++void mt_key_park(MtPlayer* player);
++// Starts instrument `instrument` (1..255, as a pattern cell stores it) at note byte `note` on `voice`. False when a
++// number is out of range.
++bool mt_key_on(MtPlayer* player, int voice, int instrument, int note);
++void mt_key_off(MtPlayer* player, int voice);
++
+ #ifdef __cplusplus
+ }
+ #endif
+--- a/players/majortom/majortom.c	2026-12-24 02:49:02
++++ b/players/majortom/majortom.c	2026-12-24 02:49:02
+@@ -112,6 +112,17 @@
+ // InitSound: Paula idles on a short silent sample, the voices read the zero block until their first note, and the
+ // first row is read in the fourth tick.
+ 
++static void mt_reset_voice(MtPlayer* player, int ch) {
++    MtVoice* voice = &player->voices[ch];
++    *voice = (MtVoice) { .shown_instrument = -1 };
++    voice->paula = (NuadePaulaChannel) { .lc = (const int8_t*)player->noise + MT_NOISE_BYTES,
++                                         .len_words = MT_IDLE_WORDS,
++                                         .period = MT_IDLE_PERIOD };
++    for (int s = 0; s < MT_SEQUENCES; s++) {
++        voice->sequence[s] = (MtSequenceState) { .block = { .zeros = true }, .index = 1, .hold = mt_hold_index[s] };
++    }
++}
++
+ static void mt_reset(MtPlayer* player) {
+     mt_set_speed(&player->module, player->file_speed);
+     player->speed_counter = MT_FIRST_ROW_TICKS;
+@@ -122,14 +133,7 @@
+     player->unmapped = false;
+     player->ended = false;
+     for (int ch = 0; ch < MT_VOICES; ch++) {
+-        MtVoice* voice = &player->voices[ch];
+-        *voice = (MtVoice) { .shown_instrument = -1 };
+-        voice->paula = (NuadePaulaChannel) { .lc = (const int8_t*)player->noise + MT_NOISE_BYTES,
+-                                             .len_words = MT_IDLE_WORDS,
+-                                             .period = MT_IDLE_PERIOD };
+-        for (int s = 0; s < MT_SEQUENCES; s++) {
+-            voice->sequence[s] = (MtSequenceState) { .block = { .zeros = true }, .index = 1, .hold = mt_hold_index[s] };
+-        }
++        mt_reset_voice(player, ch);
+     }
+ }
+ 
+@@ -485,10 +489,12 @@
+ 
+ static bool mt_run_tick(MtPlayer* player) {
+     bool looped = false;
+-    player->speed_counter--;
+-    if (player->speed_counter == 0) {
+-        player->speed_counter = mt_speed(&player->module);
+-        looped = mt_run_row(player);
++    if (!player->key_only) {
++        player->speed_counter--;
++        if (player->speed_counter == 0) {
++            player->speed_counter = mt_speed(&player->module);
++            looped = mt_run_row(player);
++        }
+     }
+     for (int ch = 0; ch < MT_VOICES; ch++) {
+         MtVoice* voice = &player->voices[ch];
+@@ -580,6 +586,29 @@
+     return result;
+ }
+ 
++void mt_key_park(MtPlayer* player) {
++    player->key_only = true;
++}
++
++bool mt_key_on(MtPlayer* player, int voice, int instrument, int note) {
++    if (voice < 0 || voice >= MT_VOICES || instrument < 1 || instrument > UINT8_MAX || note < 1 || note > UINT8_MAX) {
++        return false;
++    }
++    // The note start of mt_read_cell, with no transpose and no effect
++    MtVoice* v = &player->voices[voice];
++    v->note = (uint8_t)note;
++    v->current = v->target;
++    v->direction = MtDirection_None;
++    v->effect = MtEffect_None;
++    v->param = 0;
++    mt_start_instrument(player, v, (uint8_t)instrument);
++    return true;
++}
++
++void mt_key_off(MtPlayer* player, int voice) {
++    mt_reset_voice(player, voice);
++}
++
+ MtPosition mt_position(const MtPlayer* player) {
+     return (MtPosition) { .order = player->shown_position,
+                           .row = (int)player->shown_row,

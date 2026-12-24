@@ -92,9 +92,9 @@ describe('AProSys on UADE: each note is heard once', { timeout: 300_000 }, () =>
 const MODULE_SONGS: Record<string, string | null> = {
   'medley/combat.mso': 'MedleySynth', 'gluemon/gnu-song.glue': 'GlueMonSynth',
   'leggless-music-editor/the punisher gameover.lme': 'LMESynth', 'syntracker/the second world.synmod': 'SynTrackerSynth',
-  'suntronic/ko.src': 'SunTronicSynth', 'aprosys/Petter A. Urkedal/cliffs.aps': 'AProSysSynth', 'ron-klaren/rk.journey': null,
+  'suntronic/ko.src': 'SunTronicSynth', 'aprosys/Petter A. Urkedal/cliffs.aps': 'AProSysSynth', 'major-tom/pseudofever.arp': 'MajorTomSynth', 'ron-klaren/rk.journey': null,
 };
-const KEY_VOICES = ['MedleySynth', 'SynTrackerSynth', 'LMESynth', 'GlueMonSynth', 'SunTronicSynth', 'AProSysSynth'];
+const KEY_VOICES = ['MedleySynth', 'SynTrackerSynth', 'LMESynth', 'GlueMonSynth', 'SunTronicSynth', 'AProSysSynth', 'MajorTomSynth'];
 
 describe('a loaded song leaves its own instruments to its player', { timeout: 120_000 }, () => {
   it.each(Object.keys(MODULE_SONGS))('%s', async (rel) => {

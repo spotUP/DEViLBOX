@@ -64,8 +64,8 @@ const NATIVE_AUDITION_SYNTHS = new Set([
   'MedleySynth',
   // AProSys: a key starts the instrument on a parked second AProSys player (nuade-wasm patch 0009).
   'AProSysSynth',
-  // A key starts the instrument on a parked second player of its format (nuade-wasm patches 0010-0012).
-  'SynTrackerSynth', 'LMESynth', 'GlueMonSynth',
+  // A key starts the instrument on a parked second player of its format (nuade-wasm patches 0010-0012, 0019).
+  'SynTrackerSynth', 'LMESynth', 'GlueMonSynth', 'MajorTomSynth',
   // Ron Klaren plays on RonKlarenEngine; a key runs the instrument through the song's own track routine (rk_key),
   // so the keyboard sounds like the pattern. The parser's PCM is one waveform loop with no envelope or vibrato.
   'RonKlarenWasmSynth',
@@ -88,7 +88,7 @@ export const KEYBOARD_VOICE_SYNTHS: ReadonlySet<string> = new Set([
   'TFMXSynth', 'OctaMEDSynth', 'HippelCoSoSynth', 'RobHubbardSynth', 'SteveTurnerSynth', 'HippelStSynth',
   'DavidWhittakerSynth', 'SonicArrangerSynth', 'InStereo1Synth', 'InStereo2Synth',
   'StartrekkerAMSynth', 'DeltaMusic1Synth', 'DeltaMusic2Synth', 'FuturePlayerSynth',
-  'SunTronicSynth', 'MedleySynth', 'AProSysSynth', 'SynTrackerSynth', 'LMESynth', 'GlueMonSynth',
+  'SunTronicSynth', 'MedleySynth', 'AProSysSynth', 'SynTrackerSynth', 'LMESynth', 'GlueMonSynth', 'MajorTomSynth',
 ]);
 
 /**

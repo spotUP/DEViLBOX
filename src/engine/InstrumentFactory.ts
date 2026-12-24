@@ -43,6 +43,7 @@ import { AProSysSynth } from './aprosys/AProSysSynth';
 import { SynTrackerSynth } from './syntracker/SynTrackerSynth';
 import { LMESynth } from './lme/LMESynth';
 import { GlueMonSynth } from './gluemon/GlueMonSynth';
+import { MajorTomSynth } from './majortom/MajorTomSynth';
 import { SteveTurnerSynth } from './steveturner/SteveTurnerSynth';
 import { StartrekkerAMSynth } from './startrekker-am/StartrekkerAMSynth';
 import { SidMon1Synth } from './sidmon1/SidMon1Synth';
@@ -989,8 +990,9 @@ export class InstrumentFactory {
       case 'AProSysSynth':
       case 'SynTrackerSynth':
       case 'LMESynth':
-      case 'GlueMonSynth': {
-        const KeySynth = { AProSysSynth, SynTrackerSynth, LMESynth, GlueMonSynth }[config.synthType];
+      case 'GlueMonSynth':
+      case 'MajorTomSynth': {
+        const KeySynth = { AProSysSynth, SynTrackerSynth, LMESynth, GlueMonSynth, MajorTomSynth }[config.synthType];
         const keySynth = new KeySynth();
         keySynth.setInstrumentNumber(config.id);
         keySynth.setInstrument().catch(err =>

@@ -161,6 +161,11 @@ const FORMAT_INFO: Record<string, { name: string; description: string; color: st
     description: 'GlueMon by GlueMaster / Northstar (Amiga). Every voice loops its own short wave; the fourth voice can play eight built-in drum sounds. A key plays it on the same player.',
     color: 'var(--color-success)',
   },
+  MajorTomSynth: {
+    name: 'Major Tom',
+    description: 'Major Tom (Amiga). Every instrument runs a volume, a waveform, a note and a period sequence over 32-byte waves. A key plays it on the same player.',
+    color: 'var(--color-success)',
+  },
   UADESynth: {
     name: 'UADE',
     description: 'Unix Amiga Delitracker Emulator. Playback-only engine for 130+ exotic Amiga tracker formats — load a file to play, instruments are managed by the underlying replayer.',

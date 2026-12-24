@@ -48,10 +48,12 @@ import { keyVoiceConfig } from '../keyVoiceConfig';
 import { SynTrackerSynth } from '../syntracker/SynTrackerSynth';
 import { LMESynth } from '../lme/LMESynth';
 import { GlueMonSynth } from '../gluemon/GlueMonSynth';
+import { MajorTomSynth } from '../majortom/MajorTomSynth';
 import { dedicatedEngineSynthType } from '@/lib/import/parsers/withFallback';
 import { parseSynTrackerFile } from '@/lib/import/formats/SynTrackerParser';
 import { parseLMEFile } from '@/lib/import/formats/LMEParser';
 import { parseGlueMonFile } from '@/lib/import/formats/GlueMonParser';
+import { parseMajorTomFile } from '@/lib/import/formats/MajorTomParser';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 
@@ -59,7 +61,7 @@ const SONGS = join(__dirname, '../../../public/data/songs');
 const RATE = 48000;
 /** MIDI key of grid note 0. */
 const MIDI_OF_GRID_0 = 11;
-const VOICES = { SynTrackerSynth, LMESynth, GlueMonSynth };
+const VOICES = { SynTrackerSynth, LMESynth, GlueMonSynth, MajorTomSynth };
 const rms = (a: Float32Array): number => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length);
 
 let nu: NuadeHeadless;
@@ -150,6 +152,7 @@ const SYN = 'syntracker/tip tap tribe.synmod';
 const STORM = 'syntracker/storm.synmod';
 const LME = 'leggless-music-editor/the punisher gameover.lme';
 const GLUE = 'gluemon/memphis.glue';
+const MTOM = 'major-tom/pseudofever.arp';
 
 describe('SynTracker keys', () => {
   // Cells without an effect, on a voice where nothing ran before.
@@ -249,9 +252,42 @@ describe('GlueMon keys', () => {
   });
 });
 
+describe('Major Tom keys', () => {
+  it('the first note of a voice sounds under the key as the song plays it, at its pitch', async () => {
+    const { song, bytes } = await load(MTOM, parseMajorTomFile);
+    const layout = song.uadePatternLayout ?? song.uadeVariableLayout;
+    let compared = 0;
+    for (let voice = 0; voice < 4; voice++) {
+      const cells = song.songPositions.flatMap((p) => song.patterns[p].channels[voice].rows.map((c, row) => ({ ...c, transpose: layout?.playTranspose?.(p, row, voice) ?? 0 })));
+      const first = cells.find((c) => c.note > 0 && c.instrument > 0);
+      if (!first) continue;
+      const heard = stem(MTOM, 'majortom', bytes, voice, 20);
+      if (!heard.some((v) => v !== 0)) continue;
+      const key = await press(instrument(first.instrument), first.note + first.transpose + MIDI_OF_GRID_0, RATE);
+      const same = likeness(onset(heard).slice(0, HEAD), onset(key).slice(0, HEAD));
+      console.log(`[majortom] voice ${voice}`, JSON.stringify(first), same.toFixed(4));
+      expect(same, `voice ${voice} instrument ${first.instrument} note ${first.note}`).toBeGreaterThan(0.98);
+      compared++;
+    }
+    expect(compared).toBeGreaterThanOrEqual(2);
+  });
+
+  it('every instrument the song uses sounds', async () => {
+    const { song, bytes } = await load(MTOM, parseMajorTomFile);
+    const used = new Set(song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows.filter((r) => r.note > 0 && r.instrument > 0).map((r) => r.instrument))));
+    expect(used.size).toBe(22);
+    // An instrument whose volume sequence holds only zeros is a cut, silent in the song too (instrument 1).
+    const cut = (id: number): boolean => { const at = 0x440 + bytes[0x340 + id * 4] * 64; return bytes.subarray(at, at + 64).every((b) => b === 0); };
+    const silent: number[] = [];
+    for (const id of used) if (rms(await press(instrument(id), 48, RATE / 2)) < 0.001) silent.push(id);
+    expect(silent).toEqual([...used].filter(cut));
+    expect(silent.length).toBeLessThan(3);
+  });
+});
+
 it('the synths play outside their songs, on the standalone module', async () => {
   const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => new Response(readFileSync(join(SONGS, '../..', decodeURI(String(url))))));
-  const slots = [(await load(STORM, parseSynTrackerFile)).song.instruments[0], ...['LMESynth', 'GlueMonSynth'].map((synthType) => ({ id: 40, name: '', type: 'synth', synthType, effects: [], volume: 0, pan: 0 }))] as InstrumentConfig[];
+  const slots = [(await load(STORM, parseSynTrackerFile)).song.instruments[0], ...['LMESynth', 'GlueMonSynth', 'MajorTomSynth'].map((synthType) => ({ id: 40, name: '', type: 'synth', synthType, effects: [], volume: 0, pan: 0 }))] as InstrumentConfig[];
   useFormatStore.setState({ nuadeFileData: null, uadeEditableFileData: null } as never);
   for (const [k, inst] of slots.entries()) {
     const moved = { ...inst, id: 40 + k };
@@ -259,6 +295,6 @@ it('the synths play outside their songs, on the standalone module', async () => 
     await Promise.resolve();
     expect(rms(await press(moved, 48, RATE / 2)), inst.synthType).toBeGreaterThan(0.001);
   }
-  expect(fetched).toHaveBeenCalledTimes(3);
+  expect(fetched).toHaveBeenCalledTimes(4);
   fetched.mockRestore();
 });

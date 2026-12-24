@@ -1269,7 +1269,7 @@ export class ToneEngine {
       // WASM player-pool synths — each has a fixed-size pool, must dedup
       'SoundMonSynth', 'SidMonSynth', 'SidMon2Synth', 'SidMon1Synth', 'DigMugSynth', 'JxsSynth', 'ProTrekkrSynth',
       'FredSynth', 'OctaMEDSynth',
-      'HippelCoSoSynth', 'RobHubbardSynth', 'SteveTurnerSynth', 'HippelStSynth', 'MedleySynth', 'AProSysSynth', 'SynTrackerSynth', 'LMESynth', 'GlueMonSynth',
+      'HippelCoSoSynth', 'RobHubbardSynth', 'SteveTurnerSynth', 'HippelStSynth', 'MedleySynth', 'AProSysSynth', 'SynTrackerSynth', 'LMESynth', 'GlueMonSynth', 'MajorTomSynth',
       'DavidWhittakerSynth', 'SonicArrangerSynth',
       'InStereo2Synth', 'InStereo1Synth', 'StartrekkerAMSynth',
       'DeltaMusic1Synth', 'DeltaMusic2Synth',
@@ -1447,7 +1447,7 @@ export class ToneEngine {
       if (c.synthType === 'HivelySynth' || c.synthType === 'UADESynth' || c.synthType === 'UADEEditableSynth' || c.synthType === 'SymphonieSynth' || c.synthType === 'MusicLineSynth' || c.synthType === 'JamCrackerSynth' || c.synthType === 'MaxTraxSynth' || c.synthType === 'PreTrackerSynth' || c.synthType === 'FuturePlayerSynth' || c.synthType === 'TFMXSynth' || c.synthType === 'FCSynth' || c.synthType === 'C64SID'
         || c.synthType === 'SoundMonSynth' || c.synthType === 'SidMonSynth' || c.synthType === 'SidMon2Synth' || c.synthType === 'SidMon1Synth' || c.synthType === 'DigMugSynth' || c.synthType === 'JxsSynth' || c.synthType === 'ProTrekkrSynth'
         || c.synthType === 'FredSynth' || c.synthType === 'OctaMEDSynth'
-        || c.synthType === 'HippelCoSoSynth' || c.synthType === 'RobHubbardSynth' || c.synthType === 'SteveTurnerSynth' || c.synthType === 'HippelStSynth' || c.synthType === 'MedleySynth' || c.synthType === 'AProSysSynth' || c.synthType === 'SynTrackerSynth' || c.synthType === 'LMESynth' || c.synthType === 'GlueMonSynth'
+        || c.synthType === 'HippelCoSoSynth' || c.synthType === 'RobHubbardSynth' || c.synthType === 'SteveTurnerSynth' || c.synthType === 'HippelStSynth' || c.synthType === 'MedleySynth' || c.synthType === 'AProSysSynth' || c.synthType === 'SynTrackerSynth' || c.synthType === 'LMESynth' || c.synthType === 'GlueMonSynth' || c.synthType === 'MajorTomSynth'
         || c.synthType === 'DavidWhittakerSynth' || c.synthType === 'SonicArrangerSynth'
         || c.synthType === 'InStereo2Synth' || c.synthType === 'InStereo1Synth' || c.synthType === 'StartrekkerAMSynth'
         || c.synthType === 'DeltaMusic1Synth' || c.synthType === 'DeltaMusic2Synth'
@@ -2231,7 +2231,7 @@ export class ToneEngine {
       'DeltaMusic1WasmSynth', 'DeltaMusic2WasmSynth', 'DigMugWasmSynth', 'InStereo2WasmSynth', 'SonicArrangerWasmSynth',
       'InStereo1WasmSynth', 'JxsWasmSynth', 'DavidWhittakerWasmSynth', 'FutureComposerWasmSynth',
       'FCSynth', 'TFMXSynth', 'MusicLineSynth', 'SymphonieSynth', 'SunVoxSynth',
-      'FredSynth', 'HippelCoSoSynth', 'RobHubbardSynth', 'SteveTurnerSynth', 'HippelStSynth', 'MedleySynth', 'AProSysSynth', 'SynTrackerSynth', 'LMESynth', 'GlueMonSynth', 'RonKlarenWasmSynth', 'StartrekkerAMSynth',
+      'FredSynth', 'HippelCoSoSynth', 'RobHubbardSynth', 'SteveTurnerSynth', 'HippelStSynth', 'MedleySynth', 'AProSysSynth', 'SynTrackerSynth', 'LMESynth', 'GlueMonSynth', 'MajorTomSynth', 'RonKlarenWasmSynth', 'StartrekkerAMSynth',
       'OctaMEDSynth', 'DavidWhittakerSynth', 'SunTronicSynth',
       'HivelySynth', 'KlysSynth', 'MAMEVASynth', 'UADESynth', 'UADEEditableSynth',
       'WaveSabreSynth', 'OidosSynth', 'TunefishSynth', 'SunVoxModular',
@@ -2854,6 +2854,7 @@ export class ToneEngine {
       case 'SynTrackerSynth':
       case 'LMESynth':
       case 'GlueMonSynth':
+      case 'MajorTomSynth':
       case 'SteveTurnerSynth':
       case 'DavidWhittakerSynth':
       case 'SonicArrangerSynth':

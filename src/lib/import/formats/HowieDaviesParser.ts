@@ -16,7 +16,7 @@
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types';
-import { createSamplerInstrument } from './AmigaUtils';
+import { samplerInstrumentsOf, type NuadeSongSample } from '@/engine/nuade/nuadeSongSamples';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { howieDaviesEncoder } from '@/engine/uade/encoders/HowieDaviesEncoder';
 import { buildHowieDaviesGrid } from './howieDaviesGrid';
@@ -32,13 +32,13 @@ export function isHowieDaviesFormat(buffer: ArrayBuffer | Uint8Array): boolean {
   return scanForMagic(buf, MAGIC) >= 0;
 }
 
-export function parseHowieDaviesFile(buffer: ArrayBuffer, filename: string): TrackerSong {
+/** `samples`: the driver's sample records as its nuade player reads them (nuadeSongSamples). */
+export function parseHowieDaviesFile(buffer: ArrayBuffer, filename: string, samples?: (NuadeSongSample | null)[] | null): TrackerSong {
   const buf = new Uint8Array(buffer);
 
   let codeStart = 0;
-  let codeSize = buf.length;
   const code = findHunkCodeSection(buf);
-  if (code) { codeStart = code.offset; codeSize = code.size; }
+  if (code) codeStart = code.offset;
 
   if (!matchWTMagic(buf, codeStart, MAGIC)) {
     const off = scanForMagic(buf, MAGIC);
@@ -49,56 +49,20 @@ export function parseHowieDaviesFile(buffer: ArrayBuffer, filename: string): Tra
   // Header: stub(4) + magic(8) + pointer table
   const hdr = codeStart + 12;
   // Play(+0), Audio(+4), InitSong(+8) — skip
-  const sampleInfoPtr     = u32BE(buf, hdr + 12);
-  const endSampleInfoPtr  = u32BE(buf, hdr + 16);
+  // SampleInfo(+12), EndSampleInfo(+16): read by the player
   const moduleNamePtr     = u32BE(buf, hdr + 20);
   const authorNamePtr     = u32BE(buf, hdr + 24);
   // SpecialInfo(+28) — skip
-  // fileSize(+32), moduleSize(+36) — skip
-  const sampleSize        = u32BE(buf, hdr + 40);
+  // fileSize(+32), moduleSize(+36), sampleSize(+40) — skip
 
   const moduleName = readString(buf, codeStart, moduleNamePtr) ||
     (filename.split('/').pop() ?? filename).replace(/^hd\./i, '');
   const authorName = readString(buf, codeStart, authorNamePtr);
 
-  const instruments: InstrumentConfig[] = [];
-
-  if (sampleInfoPtr > 0 && endSampleInfoPtr > sampleInfoPtr) {
-    const siStart = codeStart + sampleInfoPtr;
-    const siEnd = codeStart + endSampleInfoPtr;
-    const siSize = siEnd - siStart;
-    const entrySize = siSize >= 12 && siSize % 12 === 0 ? 12 : 8;
-    const numSamples = Math.min(Math.floor(siSize / entrySize), 32);
-    const sampleDataStart = codeStart + codeSize - sampleSize;
-
-    for (let i = 0; i < numSamples; i++) {
-      const entryOff = siStart + i * entrySize;
-      if (entryOff + entrySize > buf.length) break;
-      const smpOffset = u32BE(buf, entryOff);
-      const smpLength = u32BE(buf, entryOff + 4);
-
-      if (smpLength > 0 && smpLength < 0x100000) {
-        let pcmOff = sampleDataStart + smpOffset;
-        if (pcmOff + smpLength > buf.length) pcmOff = codeStart + smpOffset;
-        if (pcmOff >= 0 && pcmOff + smpLength <= buf.length) {
-          instruments.push(createSamplerInstrument(i + 1, '', buf.slice(pcmOff, pcmOff + smpLength), 64, 8287, 0, 0));
-          continue;
-        }
-      }
-      instruments.push({ id: i + 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig);
-    }
-  }
-
-  if (instruments.length === 0 && sampleSize > 0) {
-    const sampleDataStart = codeStart + codeSize - sampleSize;
-    if (sampleDataStart >= 0 && sampleDataStart + sampleSize <= buf.length) {
-      instruments.push(createSamplerInstrument(1, 'HD Sample', buf.slice(sampleDataStart, sampleDataStart + sampleSize), 64, 8287, 0, 0));
-    }
-  }
-
-  if (instruments.length === 0) {
-    instruments.push({ id: 1, name: 'HD Sample', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig);
-  }
+  // Instrument n + 1 is the driver's sample record n, as the grid's instrument column names it.
+  const instruments: InstrumentConfig[] = samples?.length
+    ? samplerInstrumentsOf(samples)
+    : [{ id: 1, name: 'HD Sample', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig];
 
   const displayName = authorName ? `${moduleName} — ${authorName} [HowieDavies]` : `${moduleName} [HowieDavies]`;
 

@@ -22,6 +22,7 @@ import { isMedleyFormat } from '@/lib/import/formats/MedleyParser';
 import { isSynTrackerFormat } from '@/lib/import/formats/SynTrackerParser';
 import { isLMEFormat } from '@/lib/import/formats/LMEParser';
 import { isGlueMonFormat } from '@/lib/import/formats/GlueMonParser';
+import { isMajorTomFormat } from '@/lib/import/formats/MajorTomParser';
 import { isAProSysModule } from '@/lib/import/formats/AProSysParser';
 
 /** Synth types a whole-song player drives internally through its own engine. */
@@ -54,6 +55,7 @@ const SONG_MODULE_KEY_VOICES: ReadonlyArray<readonly [string, (bytes: Uint8Array
   ['SynTrackerSynth', (b) => isSynTrackerFormat(b)],
   ['LMESynth', isLMEFormat],
   ['GlueMonSynth', isGlueMonFormat],
+  ['MajorTomSynth', isMajorTomFormat],
   ['AProSysSynth', isAProSysModule],
 ];
 

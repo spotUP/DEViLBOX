@@ -32,6 +32,8 @@ export interface NuadeModule {
   _nw_set_mute_mask(mask: number): void;
   _nw_set_separation(x: number): number;
   _nw_meta(key: number): number;
+  _nw_sample_count(): number;
+  _nw_sample(n: number, out: number): number;
   _nw_instrument_count(): number;
   _nw_instrument_name(n: number): number;
   _nw_instrument_index(n: number): number;
