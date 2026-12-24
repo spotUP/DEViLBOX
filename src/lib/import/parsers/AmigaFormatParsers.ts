@@ -1659,12 +1659,14 @@ export async function tryRouteFormat(
   // ── ProTracker 3.6 IFF wrapper (FORM/MODL magic) ──────────────────────────
   // No dedicated extension — detected by FORM+MODL IFF magic bytes at offsets 0 and 8.
   // PT36Parser unwraps the PTDT chunk and parses it as a standard 31-sample MOD.
-  if (prefs.pt36 === 'native' && buffer.byteLength >= 12) {
+  // The choice picks the player only (native = libopenmpt, else UADE): UADE's scan leaves the grid empty.
+  if (buffer.byteLength >= 12) {
     const _pt36 = new Uint8Array(buffer);
     if (_pt36[0] === 0x46 && _pt36[1] === 0x4F && _pt36[2] === 0x52 && _pt36[3] === 0x4D &&
         _pt36[8] === 0x4D && _pt36[9] === 0x4F && _pt36[10] === 0x44 && _pt36[11] === 0x4C) {
+      const { parsePT36File } = await import('@lib/import/formats/PT36Parser');
+      if (prefs.pt36 !== 'native') return withNativeThenUADE('pt36', ctx, parsePT36File, 'PT36Parser', { injectUADE: true });
       try {
-        const { parsePT36File } = await import('@lib/import/formats/PT36Parser');
         const song = await parsePT36File(buffer, originalFileName);
         song.libopenmptFileData = buffer.slice(0);
         return song;
@@ -1687,10 +1689,11 @@ export async function tryRouteFormat(
   }
 
   // ── Tronic (.trc/.dp/.tro/.tronic) ───────────────────────────────────────
-  // Amiga tracker by Stefan Hartmann. No public format spec; always delegates to UADE.
+  // Amiga tracker by Stefan Hartmann. The grid is parsed here: UADE's Tronic player reports no format name, so
+  // UADEParser never reached the parser and the song opened with an empty grid.
   if (matchesExt(filename, ['trc', 'dp', 'tro', 'tronic'])) {
-    const { parseUADEFile: parseUADE_trc } = await import('@lib/import/formats/UADEParser');
-    return parseUADE_trc(buffer, originalFileName, prefs.uade ?? 'enhanced', subsong, preScannedMeta);
+    const { parseTronicFile } = await import('@lib/import/formats/TronicParser');
+    return withNativeThenUADE('tronic', ctx, parseTronicFile, 'TronicParser', { injectUADE: true });
   }
 
   // ── Dave Lowe (.dl / DL.* prefix) ─────────────────────────────────────────
