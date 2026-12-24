@@ -31,7 +31,7 @@ export class PxtoneEngine extends WASMSingletonBase {
   private _setWaiter: ((added: number) => void) | null = null;
   private _positionCallbacks = new Set<(update: { row: number; songPos: number }) => void>();
 
-  private constructor() {
+  protected constructor() {
     super();
     this.initialize(PxtoneEngine.cache);
   }

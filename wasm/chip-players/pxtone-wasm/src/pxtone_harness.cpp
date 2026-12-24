@@ -81,6 +81,7 @@ static pxtnService *g_pxtn = nullptr;
 static PxToneMemFile g_memfile;
 static uint8_t *g_file_data = nullptr;
 static bool g_playing = false;
+static bool g_keys = false;        /* loaded by pxtone_init_keys: plays single notes, never the song */
 static bool g_is_tune = false;     /* source was .pttune (PTTUNE header) */
 static uint16_t g_exe_ver = 0;     /* source's exe version, written back verbatim */
 static PxToneMemFile g_outfile;    /* last pxtone_write result */
@@ -156,6 +157,7 @@ EXPORT int pxtone_init(const uint8_t *data, uint32_t size) {
         g_file_data = nullptr;
     }
     g_playing = false;
+    g_keys = false;
 
     /* Copy file data (caller's buffer may be freed) */
     g_file_data = (uint8_t *)malloc(size);
@@ -235,6 +237,8 @@ EXPORT void pxtone_stop(void) {
     g_playing = false;
 }
 
+static bool key_sounds(void);
+
 EXPORT int pxtone_render(float *buf, int frames) {
     if (!g_pxtn || !g_playing) {
         memset(buf, 0, (size_t)frames * PXTONE_CHANNELS * sizeof(float));
@@ -277,6 +281,7 @@ EXPORT int pxtone_render(float *buf, int frames) {
         }
     }
 
+    if (g_keys && !key_sounds()) g_playing = false; /* the note has ended: cost nothing until the next key */
     return done;
 }
 
@@ -389,7 +394,7 @@ EXPORT int pxtone_set_events(const int32_t *rec, int n) {
  * note = MIDI - 11), velocity is
  * the VELOCITY in force (0x68 default 104). The EVERECORD list stays the byte carrier: the grid is derived. */
 #include <vector>
-struct GridCell { int32_t row, unit, note, vel, dur_rows, clock; };
+struct GridCell { int32_t row, unit, note, vel, dur_rows, clock, woice; };
 static std::vector<GridCell> g_grid;
 
 static int32_t value_at(int unit, int kind, int clock, int32_t dflt) {
@@ -423,15 +428,16 @@ EXPORT int pxtone_grid_build(int rpb) {
         if (c.note < 1) c.note = 1;
         if (c.note > 96) c.note = 96;
         c.vel = value_at(r->unit_no, EVENTKIND_VELOCITY, r->clock, 104);
+        c.woice = value_at(r->unit_no, EVENTKIND_VOICENO, r->clock, EVENTDEFAULT_VOICENO);
         g_grid.push_back(c);
     }
     return (int)g_grid.size();
 }
-/* out[0..5] = row, unit, note, velocity, duration in rows, clock */
+/* out[0..5] = row, unit, note, velocity, duration in rows, clock, woice in force */
 EXPORT int pxtone_grid_get(int i, int32_t *out) {
     if (i < 0 || i >= (int)g_grid.size()) return -1;
     const GridCell &c = g_grid[i];
-    out[0] = c.row; out[1] = c.unit; out[2] = c.note; out[3] = c.vel; out[4] = c.dur_rows; out[5] = c.clock;
+    out[0] = c.row; out[1] = c.unit; out[2] = c.note; out[3] = c.vel; out[4] = c.dur_rows; out[5] = c.clock; out[6] = c.woice;
     return 0;
 }
 /* Edit one grid cell into the event list: note 0 removes the ON, 1..96 sets the pitch (adds an ON of one row
@@ -462,4 +468,76 @@ EXPORT int pxtone_grid_set_note(int rpb, int unit, int row, int note) {
             }
     }
     return 1;
+}
+
+/* ---- Keyboard: one woice alone, through Moo ----
+ * A key is a song of one ON event on unit 0, so the note is made by the code that plays the song. It runs in a wasm
+ * instance of its own (pxtone_init_keys instead of pxtone_init); the group effects (delay, overdrive) belong to the
+ * song, not to the woice, and are left out. */
+static const double KEY_HOLD_SAMPLES = 1 << 29; /* 3 hours, half of what the replayer's int32 sample counts can hold */
+static std::vector<int32_t> g_key_tuning;       /* per woice: the unit TUNING (float bits) at its first note in the song */
+
+EXPORT int pxtone_init_keys(const uint8_t *data, uint32_t size) {
+    int rc = pxtone_init(data, size);
+    if (rc != 0) return rc;
+    g_playing = false;
+    g_keys = true;
+    const float one = EVENTDEFAULT_TUNING;
+    int32_t plain;
+    memcpy(&plain, &one, sizeof(plain));
+    g_key_tuning.assign((size_t)g_pxtn->Woice_Num(), plain);
+    std::vector<bool> seen(g_key_tuning.size(), false);
+    for (const EVERECORD *r = g_pxtn->evels->get_Records(); r; r = r->next) {
+        if (r->kind != EVENTKIND_ON) continue;
+        size_t w = (size_t)value_at(r->unit_no, EVENTKIND_VOICENO, r->clock, EVENTDEFAULT_VOICENO);
+        if (w >= seen.size() || seen[w]) continue;
+        seen[w] = true;
+        g_key_tuning[w] = value_at(r->unit_no, EVENTKIND_TUNING, r->clock, plain);
+    }
+    while (g_pxtn->Delay_Num() > 0 && g_pxtn->Delay_Remove(0)) {}
+    while (g_pxtn->OverDrive_Num() > 0 && g_pxtn->OverDrive_Remove(0)) {}
+    return 0;
+}
+
+static bool key_sounds(void) {
+    pxtnUnit *u = g_pxtn->Unit_Get_variable(0);
+    const pxtnWoice *w = u ? u->get_woice() : nullptr;
+    for (int v = 0; w && v < w->get_voice_num(); v++)
+        if (u->get_tone(v)->life_count > 0) return true;
+    return false;
+}
+
+/* 0-based woice, grid note (1..96), velocity 0..128. Ends the note before it. */
+EXPORT int pxtone_note_on(int woice, int note, int velocity) {
+    if (!g_pxtn || !g_keys) return -1;
+    g_playing = false;
+    if (g_pxtn->Unit_Num() < 1 || woice < 0 || woice >= g_pxtn->Woice_Num()) return -1;
+    const double beat_samples = 60.0 * PXTONE_SAMPLE_RATE / g_pxtn->master->get_beat_tempo();
+    g_pxtn->evels->Clear();
+    if (pxtone_add_event(0, 0, EVENTKIND_VOICENO, woice) != 0 ||
+        pxtone_add_event(0, 0, EVENTKIND_KEY, (note + 38) * 256) != 0 ||
+        pxtone_add_event(0, 0, EVENTKIND_ON, (int)(KEY_HOLD_SAMPLES / beat_samples * g_pxtn->master->get_beat_clock())) != 0 ||
+        pxtone_add_event(0, 0, EVENTKIND_VELOCITY, velocity) != 0 ||
+        pxtone_add_event(0, 0, EVENTKIND_TUNING, g_key_tuning[(size_t)woice]) != 0) return -2;
+    pxtnVOMITPREPARATION prep;
+    memset(&prep, 0, sizeof(prep));
+    prep.meas_end = (int32_t)(1.5 * KEY_HOLD_SAMPLES / beat_samples / g_pxtn->master->get_beat_num());
+    prep.master_volume = 0.8f;
+    if (!g_pxtn->moo_preparation(&prep)) return -3;
+    g_playing = true;
+    return 0;
+}
+
+/* Bring the end of the ON forward: Moo then runs the woice's own release, or its smooth tail (the last 1/250 s of a note). */
+EXPORT void pxtone_note_off(void) {
+    if (!g_pxtn || !g_keys || !g_playing) return;
+    pxtnUnit *u = g_pxtn->Unit_Get_variable(0);
+    const pxtnWoice *w = u->get_woice();
+    const int32_t tail = PXTONE_SAMPLE_RATE / 250;
+    for (int v = 0; w && v < w->get_voice_num(); v++) {
+        pxtnVOICETONE *t = u->get_tone(v);
+        if (t->life_count <= 0 || t->on_count <= tail) continue;
+        t->on_count = tail;
+        t->life_count = tail + w->get_instance(v)->env_release;
+    }
 }

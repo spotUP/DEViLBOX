@@ -255,7 +255,7 @@ export async function parsePxtoneFile(
   for (const c of grid.cells) {
     const t = timelines[c.unit];
     if (!t || c.row >= t.length) continue;
-    t[c.row] = { note: c.note, instrument: c.unit + 1, volume: 0x10 + Math.min(64, c.velocity >> 1), effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
+    t[c.row] = { note: c.note, instrument: c.woice + 1, volume: 0x10 + Math.min(64, c.velocity >> 1), effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
     // release marker on the held note's last row (display only; the carrier is the event list)
     const end = c.row + c.durRows - 1;
     if (end > c.row && end < t.length && t[end].note === 0) t[end] = { ...t[end], note: 97 };

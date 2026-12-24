@@ -27,7 +27,7 @@ export interface PxtoneWasmModule {
   HEAPU8: Uint8Array;
 }
 
-export interface PxtoneGridCell { row: number; unit: number; note: number; velocity: number; durRows: number; clock: number }
+export interface PxtoneGridCell { row: number; unit: number; note: number; velocity: number; durRows: number; clock: number; /** 0-based instrument in force. */ woice: number }
 
 export interface PxtoneGrid {
   units: number;
@@ -76,7 +76,7 @@ export function readPxtoneGrid(m: PxtoneWasmModule, data: Uint8Array, heap: () =
   m._free(p);
   if (rc !== 0) throw new Error(`pxtone: init failed (${rc})`);
 
-  const out = m._malloc(24);
+  const out = m._malloc(28);
   const ints = (n: number): Int32Array => new Int32Array(heap().buffer, out, n);
   const events = new Int32Array(m._pxtone_get_event_count() * 4);
   for (let i = 0; i * 4 < events.length; i++) {
@@ -86,8 +86,8 @@ export function readPxtoneGrid(m: PxtoneWasmModule, data: Uint8Array, heap: () =
   const cells: PxtoneGridCell[] = [];
   for (let i = 0, n = m._pxtone_grid_build(PXTONE_ROWS_PER_BEAT); i < n; i++) {
     m._pxtone_grid_get(i, out);
-    const [row, unit, note, velocity, durRows, clock] = ints(6);
-    cells.push({ row, unit, note, velocity, durRows, clock });
+    const [row, unit, note, velocity, durRows, clock, woice] = ints(7);
+    cells.push({ row, unit, note, velocity, durRows, clock, woice });
   }
   m._free(out);
   boundEvents = events;

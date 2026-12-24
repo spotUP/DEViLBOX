@@ -36,6 +36,7 @@ import { AyletKeyEngine } from '@/engine/aylet/AyletKeyEngine';
 import { OrganyaKeyEngine } from '@/engine/organya/OrganyaKeyEngine';
 import { AmigaHybridKeyEngine } from '@/engine/amigahybrid/AmigaHybridKeyEngine';
 import { PiyoPiyoKeyEngine } from '@/engine/piyopiyo/PiyoPiyoKeyEngine';
+import { PxtoneKeyEngine } from '@/engine/pxtone/PxtoneKeyEngine';
 
 /** What a whole-song engine must offer for keyboard preview. */
 export interface WholeSongKeyboardEngine {
@@ -67,6 +68,7 @@ export const WHOLE_SONG_KEYBOARD_ENGINES: Readonly<Record<string, () => WholeSon
   OrganyaSynth: () => OrganyaKeyEngine.getInstance(),
   AmigaHybridSynth: () => AmigaHybridKeyEngine.getInstance(),
   PiyoPiyoSynth: () => PiyoPiyoKeyEngine.getInstance(),
+  PxtoneSynth: () => PxtoneKeyEngine.getInstance(),
 };
 
 export function hasWholeSongKeyboard(synthType: string | null | undefined): boolean {

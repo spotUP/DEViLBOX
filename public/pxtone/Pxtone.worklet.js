@@ -32,6 +32,31 @@ class PxtoneProcessor extends AudioWorkletProcessor {
         await this.initModule(data.sampleRate, data.wasmBinary, data.jsCode);
         break;
 
+      case 'loadKeys': {
+        // The song's instruments for single notes (noteOn / noteOff); the song itself does not play here.
+        const m = this.module;
+        const bytes = new Uint8Array(data.moduleData);
+        const ptr = m ? m._malloc(bytes.length) : 0;
+        if (!ptr) {
+          this.port.postMessage({ type: 'error', message: 'Pxtone player not initialised' });
+          break;
+        }
+        m.HEAPU8.set(bytes, ptr);
+        const rc = m._pxtone_init_keys(ptr, bytes.length);
+        m._free(ptr);
+        this.numUnits = 0; // no scopes and no position from the keyboard voice
+        if (rc !== 0) this.port.postMessage({ type: 'error', message: 'pxtone_init_keys failed: ' + rc });
+        break;
+      }
+
+      case 'noteOn':
+        this.module?._pxtone_note_on(data.instrument, data.note, data.velocity);
+        break;
+
+      case 'noteOff':
+        this.module?._pxtone_note_off();
+        break;
+
       case 'loadModule':
         if (this.module && typeof this.module._pxtone_init === 'function') {
           try {
