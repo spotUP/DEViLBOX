@@ -35,7 +35,9 @@ const COLUMN_WIDTH = 124;
 
 export const ClipLauncherView: React.FC = () => {
   const patterns = useTrackerStore((s) => s.patterns) as unknown as LauncherPatterns;
-  const channels = useTrackerStore(useShallow((s) => (s.patterns[0]?.channels ?? []).map((c, i) => ({ name: c.name || `Channel ${i + 1}`, color: c.color }))));
+  // Select the stored array and map it here: a selector that builds objects never compares equal, and React loops.
+  const songChannels = useTrackerStore((s) => s.patterns[0]?.channels);
+  const channels = React.useMemo(() => (songChannels ?? []).map((c, i) => ({ name: c.name || `Channel ${i + 1}`, color: c.color })), [songChannels]);
   const { scenes: stored, columns, quantise, rollRows, row } = useClipLauncherStore(useShallow((s) => ({
     scenes: s.scenes, columns: s.columns, quantise: s.quantise, rollRows: s.rollRows, row: s.row,
   })));
