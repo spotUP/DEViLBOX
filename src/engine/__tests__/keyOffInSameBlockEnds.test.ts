@@ -27,7 +27,8 @@ interface Port { onmessage: ((e: { data: Msg }) => void) | null; postMessage(m: 
 interface Processor { port: Port; process(i: Float32Array[][], o: Float32Array[][], p: object): boolean }
 interface HostNode { proc: Processor; outs: number[] }
 
-const publicFile = (url: string) => resolve(ROOT, 'public', decodeURIComponent(String(url).replace(/^https?:\/\/[^/]*/, '').replace(/[?#].*$/, '')).replace(/^\.?\/+/, ''));
+// A loader without WorkerGlobalScope asks for the file by its path on disk.
+const publicFile = (url: string) => String(url).startsWith(ROOT) ? String(url) : resolve(ROOT, 'public', decodeURIComponent(String(url).replace(/^https?:\/\/[^/]*/, '').replace(/[?#].*$/, '')).replace(/^\.?\/+/, ''));
 const settle = (ms = 5) => new Promise((r) => setTimeout(r, ms));
 let clock = 0;                                             // frames rendered
 let nodes: HostNode[] = [];
@@ -210,6 +211,8 @@ engine('organya/OrganyaKeyEngine', NOTES, store({ organyaFileData: 'organya/obj0
 engine('robhubbardst/RobHubbardSTKeyEngine', NOTES, store({ nuadeFileData: 'rob-hubbard-st/battleships.rho' }), 'loadModule');
 engine('stonetracker/StoneTrackerKeyEngine', NOTES, store({ stoneTrackerFileData: 'stonetracker/hypnosphere.spm', stoneTrackerSampleData: 'stonetracker/hypnosphere.sps' }), 'loadModule');
 engine('tfm/TFMKeyEngine', NOTES, store({ tfmFileData: 'tfm-music-maker/rainstorm.tfe' }), 'loadModule');
+engine('berotracker/BeRoTrackerKeyEngine', NOTES, store({ beRoTrackerFileData: 'berotracker/wonderful-dream-landscapes.brt' }));
+engine('t0ast/T0astKeyEngine', NOTES, store({ t0astFileData: 't0ast/BeRo - popcorn.t0ast' }));
 engine('pxtone/PxtoneKeyEngine', NOTES, store({ pxtoneFileData: 'piston-collage/obj1263-1.ptcop' }));
 
 ROWS.GeonkickEngine = [async () => {
