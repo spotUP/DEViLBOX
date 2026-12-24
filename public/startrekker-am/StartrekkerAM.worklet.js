@@ -89,10 +89,12 @@ class StartrekkerAMProcessor extends AudioWorkletProcessor {
             this._pvNt = new Uint8Array(msg.nt);
             break;
         case 'noteOn':
+            this._pvHeld = true;
             await this._previewNoteOn(msg.instr, msg.period);
             break;
         case 'noteOff':
             // key-up: the AM envelope runs on to its own release; the voice ends itself
+            this._pvHeld = false;            // the first key still waits for its WASM: it starts let go
             if (this._pvWasm) this._pvWasm._player_set_hold(0);
             break;
         case 'setPatternCell':
@@ -154,7 +156,7 @@ class StartrekkerAMProcessor extends AudioWorkletProcessor {
         // lead-in: the first row plays at the end of the sixth 20 ms tick
         const lead = Math.ceil((sampleRate / 50) * 6 / this._FRAMES) * this._FRAMES;
         for (let done = 0; done < lead; done += this._FRAMES) w._player_render(this._pvPtr, this._FRAMES);
-        w._player_set_hold(1);               // a key is down: the AM sustain waits
+        w._player_set_hold(this._pvHeld ? 1 : 0);  // a key is down: the AM sustain waits
         this._pvActive = true;
     }
 

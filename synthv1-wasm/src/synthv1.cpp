@@ -68,6 +68,7 @@ const float SWEEP_SCALE   = 0.5f;
 const float PITCH_SCALE   = 0.5f;
 
 const uint8_t MAX_DIRECT_NOTES = (MAX_VOICES >> 2);
+const uint16_t MAX_DIRECT_EVENTS = 256; // DEViLBOX: note ons and offs queued for one block; a dropped off holds its note
 
 
 // maximum helper
@@ -1010,7 +1011,7 @@ private:
 
 	struct direct_note {
 		uint8_t status, note, vel;
-	} m_direct_notes[MAX_DIRECT_NOTES];
+	} m_direct_notes[MAX_DIRECT_EVENTS];
 
 	volatile int  m_nvoices;
 
@@ -2177,7 +2178,7 @@ void synthv1_impl::directNoteOn ( int note, int vel )
 		return;
 
 	const uint32_t i = m_direct_note;
-	if (i < MAX_DIRECT_NOTES) {
+	if (i < MAX_DIRECT_EVENTS) {
 		const int ch1 = int(*m_def1.channel);
 		const int ch2 = int(*m_def2.channel);
 		const int chan = (ch1 > 0 ? ch1 - 1 : (ch2 > 0 ? ch2 - 1 : 0)) & 0x0f;
@@ -2431,9 +2432,12 @@ void synthv1_impl::process ( float **ins, float **outs, uint32_t nframes )
 	}
 
 	// process direct note on/off...
-	while (m_direct_note > 0) {
+	// DEViLBOX: in the order they came; last first played an off before its on, and the note held
+	const uint32_t ndirect = m_direct_note;
+	m_direct_note = 0;
+	for (uint32_t i = 0; i < ndirect; ++i) {
 		const direct_note& data
-			= m_direct_notes[--m_direct_note];
+			= m_direct_notes[i];
 		process_midi((uint8_t *) &data, sizeof(data));
 	}
 

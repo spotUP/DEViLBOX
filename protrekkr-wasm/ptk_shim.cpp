@@ -31,6 +31,7 @@ extern int Chan_Mute_State[MAX_TRACKS];
 extern float sp_Tvol_Mod[MAX_TRACKS];
 extern CSynth Synthesizer[MAX_TRACKS][MAX_POLYPHONY];
 extern int sp_Stage[MAX_TRACKS][MAX_POLYPHONY];
+extern int Cut_Stage[MAX_TRACKS][MAX_POLYPHONY];
 Uint32 STDCALL Mixer(Uint8* Buffer, Uint32 Len);
 int Get_Free_Sub_Channel(int channel, int polyphony);
 void Schedule_Instrument(int channel, int sub_channel, int inote, int sample, unsigned int offset,
@@ -80,6 +81,8 @@ int g_tpb, g_shuffle;
 
 int g_home[128];                    // keyboard: the track an instrument is played on
 int g_key_track = -1, g_key_voice = -1;
+// voices (track, voice) let go before the replayer started their note: it starts a note with the next frame it plays
+std::vector<std::pair<int, int>> g_off_waits;
 int g_home303[2] = {0, 0}; // the track a 303 unit plays on: the last effect 0x31/0x32 in the song
 int g_key_303 = -1;        // the 303 unit a key plays, -1: none
 
@@ -96,6 +99,7 @@ int open_file() {
   std::memset(g_tracks, 0, sizeof(g_tracks));
   g_log.clear();
   g_key_track = g_key_voice = -1;
+  g_off_waits.clear();
   Song_Position = Pattern_Line = 0;
   if (!synthw_protrekkr_open("", g_file.data(), g_file.size(), 0, &g_info)) return 0;
   for (const auto& [key, bytes] : g_edits)
@@ -140,6 +144,22 @@ EMSCRIPTEN_KEEPALIVE const char* ptk_error() { return g_info.error; }
 // The song from its start, with everything its effects changed put back.
 EMSCRIPTEN_KEEPALIVE int ptk_restart() { return open_file(); }
 
+// as Sp_Player does it for a note off in a pattern
+static void voice_off(int track, int voice) {
+  Synthesizer[track][voice].Note_Off();
+  sp_Stage[track][voice] = PLAYING_SAMPLE_NOTEOFF;
+}
+
+// The voices let go before their note started, once it has.
+static void waiting_keys_off() {
+  for (size_t k = g_off_waits.size(); k-- > 0;) {
+    const auto [track, voice] = g_off_waits[k];
+    if (Cut_Stage[track][voice]) continue;
+    voice_off(track, voice);
+    g_off_waits.erase(g_off_waits.begin() + k);
+  }
+}
+
 // Always fills `frames`: past its end a song goes on where its sequence says.
 EMSCRIPTEN_KEEPALIVE int ptk_render(float* out, int frames) {
   frames = std::min(frames, kMaxFrames);
@@ -151,6 +171,7 @@ EMSCRIPTEN_KEEPALIVE int ptk_render(float* out, int frames) {
       if (++tries == 1) ++g_ended;
       if (tries > 4) return i;
     }
+    waiting_keys_off();
     for (int t = 0; t < Song_Tracks; ++t) g_tracks[t][i] = ptk_track_level[t] / 32767.0f * mas_vol;
   }
   return frames;
@@ -291,9 +312,8 @@ EMSCRIPTEN_KEEPALIVE void ptk_key_off() {
   }
 #endif
   if (g_key_track < 0) return;
-  // as Sp_Player does it for a note off in a pattern
-  Synthesizer[g_key_track][g_key_voice].Note_Off();
-  sp_Stage[g_key_track][g_key_voice] = PLAYING_SAMPLE_NOTEOFF;
+  if (Cut_Stage[g_key_track][g_key_voice]) g_off_waits.emplace_back(g_key_track, g_key_voice);
+  else voice_off(g_key_track, g_key_voice);
   g_key_track = -1;
 }
 
@@ -302,6 +322,7 @@ EMSCRIPTEN_KEEPALIVE void ptk_key_on(int instr, int note, float volume) {
   ptk_key_off();
   g_key_track = g_home[instr];
   g_key_voice = std::max(0, Get_Free_Sub_Channel(g_key_track, kKeyVoices));
+  g_off_waits.erase(std::remove(g_off_waits.begin(), g_off_waits.end(), std::make_pair(g_key_track, g_key_voice)), g_off_waits.end());
   sp_Tvol_Mod[g_key_track] = 1.0f;
   Schedule_Instrument(g_key_track, g_key_voice, note, instr, 0, FALSE, FALSE, 1, volume,
                       Song_Position, Pattern_Line);
