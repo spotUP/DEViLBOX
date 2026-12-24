@@ -45,6 +45,49 @@ describe('effects the PT3 player can play one to one', () => {
     // Row count 2: the row after the portamento has no command of its own.
     expect(a.slice(a.indexOf(0x50 + 38) - 3, a.indexOf(0x50 + 38))).toEqual([0xb1, 2, 0x02]);
   });
+  it('keeps a long 03 in tune: the period step shrinks as the note rises (Second_Addition order 31, 779 cents behind after 14 seconds)', () => {
+    const a = channelA(furnaceToPt3(songOf([{}, { note: 72, effects: [{ type: 0x03, value: 3 }] }], [15], 64)).module);
+    // 0xB1, row count, portamento, note: one fixed step per frame may run for a few rows only (it ran for 18).
+    const j = a.indexOf(0x50 + 60);
+    expect([a[j - 3], a[j - 1]]).toEqual([0xb1, 0x02]);
+    expect(a[j - 2]).toBeLessThanOrEqual(3);
+  });
+  it('starts a 03 that cuts into a running 03 from the pitch reached, not from the row note', () => {
+    const cells: Cell[] = Array.from({ length: 10 }, () => ({}));
+    cells[1] = { note: 72, effects: [{ type: 0x03, value: 4 }] };
+    cells[9] = { note: 48, effects: [{ type: 0x03, value: 4 }] };
+    // 415 Hz picks a version 6 tone table: only there C_PORTM starts from the slide offset.
+    const m = Array.from(furnaceToPt3(Object.assign(songOf(cells, [15], 64), { tuning: 415 })).module);
+    const i = m.findIndex((x, k) => x === 0x02 && m[k + 1] === 0x50 + 37);
+    expect(i).toBeGreaterThan(0);
+    // The arguments after the note: delay, two unused bytes, step. From C-6 the step was 217 units every 3 frames.
+    expect(m[i + 5] / m[i + 2]).toBeLessThan(6);
+  });
+  it('plays the envelope shape a note settles on, not the one its first tick sets (Second_Addition instrument 12: 8, then 10)', () => {
+    const shapes = (loop: number): number[] => {
+      const mod = songOf([], [15]);
+      const mac = (code: number, data: number[], at = -1): object => ({ code, length: data.length, loop: at, delay: 0, speed: 1, data });
+      Object.assign(mod, { instruments: [{ macros: [mac(3, [5]), mac(6, [8, 10], loop), mac(7, [1]), mac(8, [1])] }] });
+      return channelA(furnaceToPt3(mod).module).filter((x) => x >= 0x11 && x <= 0x1e);
+    };
+    expect(shapes(-1)[0]).toBe(0x1a);
+    expect(shapes(0)[0]).toBe(0x18); // a looping macro has no last value
+  });
+  it('bends each arpeggio step by its own period (Second_Addition E5 over an arpeggio, 67 cents off)', () => {
+    const song = (macro: number[], loop: number): FurnaceModule => {
+      const mod = songOf([{ effects: [{ type: 0xe5, value: 0x00 }] }], [15]);
+      return Object.assign(mod, { instruments: [{ macros: [mod.instruments[0].macros[0], { code: 1, length: macro.length, loop, delay: 0, speed: 1, data: macro }] }] });
+    };
+    const tones = (mod: FurnaceModule): number[] => {
+      const m = furnaceToPt3(mod).module, p = m[107] | (m[108] << 8);
+      return [m[p], ...Array.from({ length: m[p + 1] }, (_, f) => (m[p + 4 + 4 * f] | (m[p + 5 + 4 * f] << 8)) << 16 >> 16)];
+    };
+    const [, flat] = tones(song([0], -1));
+    expect(flat).toBeGreaterThan(10);
+    const once = tones(song([12, 0], -1)), cycle = tones(song([0, 12, 24], 0));
+    expect(once).toEqual([1, expect.closeTo(flat / 2, -0.5), flat]);
+    expect(cycle).toEqual([0, flat, expect.closeTo(flat / 2, -0.5), expect.closeTo(flat / 4, -0.5)]);
+  });
   it('restarts the volume macro on a plain note', () => {
     const a = channelA(furnaceToPt3(songOf([{}, { note: 50 }], [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4])).module);
     // Row count 3 (command B1), then the bare note: no sample position command and no argument.
