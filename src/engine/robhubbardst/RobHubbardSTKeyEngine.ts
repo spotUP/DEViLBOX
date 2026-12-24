@@ -14,7 +14,7 @@ import type { WholeSongKeyboardEngine } from '../wholeSongKeyboard/WholeSongKeyb
 
 export class RobHubbardSTKeyEngine extends WASMSingletonBase implements WholeSongKeyboardEngine {
   readonly takesNotes = true;
-  private static keyInstance: RobHubbardSTKeyEngine | null = null;
+  private static instance: RobHubbardSTKeyEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
   /** Bumped by every key and release: a key let go before the wasm is ready must not start. */
   private key = 0;
@@ -25,14 +25,14 @@ export class RobHubbardSTKeyEngine extends WASMSingletonBase implements WholeSon
   }
 
   static getInstance(): RobHubbardSTKeyEngine {
-    const held = RobHubbardSTKeyEngine.keyInstance;
+    const held = RobHubbardSTKeyEngine.instance;
     if (held && !held._disposed && held.audioContext === getDevilboxAudioContext()) return held;
     if (held && !held._disposed) held.dispose();
-    return (RobHubbardSTKeyEngine.keyInstance = new RobHubbardSTKeyEngine());
+    return (RobHubbardSTKeyEngine.instance = new RobHubbardSTKeyEngine());
   }
 
   static hasInstance(): boolean {
-    return !!RobHubbardSTKeyEngine.keyInstance && !RobHubbardSTKeyEngine.keyInstance._disposed;
+    return !!RobHubbardSTKeyEngine.instance && !RobHubbardSTKeyEngine.instance._disposed;
   }
 
   protected getLoaderConfig(): WASMLoaderConfig {
@@ -84,6 +84,6 @@ export class RobHubbardSTKeyEngine extends WASMSingletonBase implements WholeSon
 
   override dispose(): void {
     super.dispose();
-    if (RobHubbardSTKeyEngine.keyInstance === this) RobHubbardSTKeyEngine.keyInstance = null;
+    if (RobHubbardSTKeyEngine.instance === this) RobHubbardSTKeyEngine.instance = null;
   }
 }
