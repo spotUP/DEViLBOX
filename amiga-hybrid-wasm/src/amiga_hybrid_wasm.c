@@ -367,6 +367,20 @@ int hy_wasm_read_block(const unsigned char *f, int block, unsigned char *out) {
   return size;
 }
 
+/* Puts an empty title and empty instrument names behind a file that has none; `f` has room for 32 + 24 per instrument + 3
+ * more bytes. The new length, the old one when the file has names. */
+unsigned long hy_wasm_add_text(unsigned char *f, unsigned long length) {
+  const unsigned long at = (length + 3) & ~3ul, end = at + 32 + f[0x11] * 24ul;
+  int i;
+  if (w32(f + 0x34)) return length;
+  memset(f + length, 0, end - length);
+  for (i = 0; i < 4; i++) {
+    f[0x34 + i] = (unsigned char)(at >> (24 - i * 8));
+    f[0x38 + i] = (unsigned char)(end >> (24 - i * 8));
+  }
+  return end;
+}
+
 /* Writes a block of the size read_block gives into the file. 0, or -1: the player would refuse that file, which is left as it was. */
 int hy_wasm_write_block(unsigned char *f, unsigned long length, int block, const unsigned char *in) {
   unsigned char old[32 + 255 * 24], head[HEADER];
@@ -376,7 +390,13 @@ int hy_wasm_write_block(unsigned char *f, unsigned long length, int block, const
   if (hy_validate(f, length)) return -1;
   at = block_at(f, block, &size);
   if (block == BLOCK_SONG) {
+    unsigned char *track = f + w32(f + 0x20);
     memcpy(head, f, HEADER);
+    memcpy(old, track, f[0x10]);
+    /* The track table holds Paula channels in one mode and pans in the other: tracks go to channels 0-3 in turn,
+     * and back to the side where Paula plays that channel (0 and 3 left, 1 and 2 right). */
+    if ((in[0] ^ f[0x07]) & 1)
+      for (i = 0; i < f[0x10]; i++) track[i] = in[0] & 1 ? i & 3 : track[i] == 1 || track[i] == 2 ? 255 : 0;
     f[0x07] = (unsigned char)((f[0x07] & ~1) | (in[0] & 1));
     f[0x08] = 0;
     f[0x09] = in[1] ? 161 : 124;
@@ -385,6 +405,7 @@ int hy_wasm_write_block(unsigned char *f, unsigned long length, int block, const
     for (i = 0; i < sizeof song_fields; i++) f[song_fields[i]] = in[2 + i];
     if (!hy_validate(f, length)) return 0;
     memcpy(f, head, HEADER);
+    memcpy(track, old, f[0x10]);
     return -1;
   }
   if (!size) return -1;

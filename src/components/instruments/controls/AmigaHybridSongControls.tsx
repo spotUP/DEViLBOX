@@ -1,0 +1,112 @@
+/**
+ * AmigaHybridSongControls.tsx - the effects and settings an Amiga Hybrid song (.hyb) has once for all instruments.
+ * Table: HYBRID_SONG_PARAMS. Edits: src/lib/song/amigaHybridSongEdits.ts. Title: the song's metadata; names: the instruments.
+ */
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  HYBRID_SONG_PARAMS, hybridSongMax, hybridSongPeriod, hybridSongValue, hybridSongValueText, type HybridSongGroup, type HybridSongParam,
+} from '@/engine/amigahybrid/amigaHybridParams';
+import { getAmigaHybridWasm, type AmigaHybridWasmModule } from '@/lib/import/formats/amigaHybridWasm';
+import { readHybridSong, setHybridSongValue } from '@/lib/song/amigaHybridSongEdits';
+import { useFormatStore } from '@stores/useFormatStore';
+import { Knob } from '@components/controls/Knob';
+import { Toggle } from '@components/controls/Toggle';
+import { CustomSelect } from '@components/common/CustomSelect';
+import { CurveCanvas } from '../curves/CurveCanvas';
+import { hybridSongPlots, type HybridPlot } from '../curves/amigaHybridCurves';
+import { PARAM_LABEL, ParamSection } from '../shared/ParamSection';
+
+const noMarkerValue = () => 0;
+
+export const HybridPlotRow: React.FC<{ plots?: HybridPlot[] }> = ({ plots }) => plots ? (
+  <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${plots.length}, minmax(0, 1fr))` }}>
+    {plots.map((plot) => (
+      <CurveCanvas
+        key={plot.curve.label}
+        curve={plot.curve}
+        series={plot.series}
+        readout={plot.readout}
+        accent={plot.series[0]?.color ?? ''}
+        get={noMarkerValue}
+      />
+    ))}
+  </div>
+) : null;
+
+export const HybridSelect: React.FC<{
+  label: string; value: number; options: ReadonlyArray<{ value: number; label: string }>; onChange: (value: number) => void;
+}> = ({ label, value, options, onChange }) => (
+  <div className="flex flex-col gap-1 min-w-[110px]">
+    <span className={PARAM_LABEL}>{label}</span>
+    <CustomSelect
+      value={String(value)}
+      onChange={(v) => onChange(Number(v))}
+      options={options.map((o) => ({ value: String(o.value), label: o.label }))}
+      className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1"
+    />
+  </div>
+);
+
+const SECTIONS: ReadonlyArray<{ group: HybridSongGroup; title: string }> = [
+  { group: 'delay1', title: 'Delay 1' },
+  { group: 'delay2', title: 'Delay 2' },
+  { group: 'reverb', title: 'Reverb' },
+  { group: 'chorus', title: 'Chorus' },
+  { group: 'output', title: 'Output' },
+  { group: 'song', title: 'Song' },
+];
+
+export const AmigaHybridSongControls: React.FC<{ colors: readonly string[] }> = ({ colors }) => {
+  const file = useFormatStore((s) => s.amigaHybridFileData);
+  const [wasm, setWasm] = useState<{ m: AmigaHybridWasmModule } | null>(null);
+  const [error, setError] = useState('');
+  const open = !!file;
+  useEffect(() => {
+    if (!open) return;
+    let mounted = true;
+    getAmigaHybridWasm().then((m) => { if (mounted) setWasm({ m }); }, (err: unknown) => { if (mounted) setError(String(err)); });
+    return () => { mounted = false; };
+  }, [open]);
+  const blocks = useMemo(() => (wasm && file ? readHybridSong(wasm.m, file) : null), [wasm, file]);
+  if (open && error) return <p className="text-[11px] text-accent-error">The song settings could not be read: {error}</p>;
+  if (!blocks) return null;
+
+  const period = hybridSongPeriod(blocks);
+  const plots = hybridSongPlots(blocks, colors);
+  const set = (def: HybridSongParam, value: number): void => {
+    setHybridSongValue(def, value).catch((err: unknown) => console.error('[AmigaHybridSongControls] the edit was not made:', err));
+  };
+  const control = (def: HybridSongParam): React.ReactNode => {
+    const value = hybridSongValue(blocks, def);
+    if (def.bit !== undefined) return <Toggle key={def.key} label={def.label} value={value === 1} onChange={(on) => set(def, on ? 1 : 0)} />;
+    if (def.options) return <HybridSelect key={def.key} label={def.label} value={value} options={def.options} onChange={(v) => set(def, v)} />;
+    return (
+      <Knob
+        key={def.key}
+        value={value}
+        min={def.min}
+        max={Math.max(def.min + 1, hybridSongMax(blocks, def))}
+        step={1}
+        defaultValue={def.def}
+        onChange={(v) => set(def, v)}
+        label={def.label}
+        paramKey={`amigaHybrid.${def.key}`}
+        formatValue={(v) => hybridSongValueText(def, v, period)}
+      />
+    );
+  };
+
+  return (
+    <>
+      <span className="block text-[11px] text-text-secondary">Song effects and settings, shared by all instruments</span>
+      <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
+        {SECTIONS.map(({ group, title }) => (
+          <ParamSection key={group} title={title}>
+            <HybridPlotRow plots={plots[group]} />
+            <div className="flex flex-wrap items-end gap-3">{HYBRID_SONG_PARAMS.filter((def) => def.group === group).map(control)}</div>
+          </ParamSection>
+        ))}
+      </div>
+    </>
+  );
+};

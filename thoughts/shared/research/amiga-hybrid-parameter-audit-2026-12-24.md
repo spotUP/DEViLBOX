@@ -3,18 +3,19 @@
 Upstream: our own format and player, `amiga-hybrid/core/hy_core.s`; format in `thoughts/shared/plans/2026-12-23-amiga-hybrid-synth-format.md`, sections 9 and 10.
 Sources read: the plan's parameter tables, `amiga-hybrid/core/hy_limits.h` (highest value of every byte), `hy_validate.c`, `tools/amiga-hybrid-tables.py`.
 
-Result: 89 of 117 controls exposed. All 89 patch parameters of the three instrument kinds are; the 28 effect and song settings are step (5).
+Result: 117 of 117 controls exposed: 89 patch parameters of the three instrument kinds and 28 effect and song settings. The latter are in `HYBRID_SONG_PARAMS` of the same file, tested by `src/engine/__tests__/amigaHybridSongEdits.test.tsx`.
 
 One table holds the patch parameters for the editor, the MIDI routes and the test: `src/engine/amigahybrid/amigaHybridParams.ts`. The test `src/components/instruments/curves/__tests__/amigaHybridEditor.test.tsx` compares it with `hy_limits.h`.
 
 Not applicable:
 - (a) Faceplate, for every row: the format is our own software synth, there is no hardware panel to draw.
+- (b) MIDI for the title and the instrument names: they are text.
 - Instrument kind 3 (rendered at load): the player is silent on it, it has no parameters.
 - Correction table flag (header 0x06 bit 1), block size (0x0A): follow from the file and the mix rate, not choices of their own.
 - Numbers of tracks, instruments, patterns and orders (0x10 to 0x14): they change with the song's data, step (6).
 - Pan has no effect in a four-channel song: the track table picks the Paula channel there. The knob stays usable.
 
-Plots: amplitude envelope, waveform of each oscillator, filter response, cutoff over time (plain and accented for acid), drive curve, LFO on pitch, cutoff and pulse width, glide, pitch envelope. No plot: volume, pan, tuning and sends (single levels); the sample section (its waveform comes with sample loading, step (6)); key follow (zero at C-4, the note the plots show).
+Plots: amplitude envelope, waveform of each oscillator, filter response, cutoff over time (plain and accented for acid), drive curve, LFO on pitch, cutoff and pulse width, glide, pitch envelope. Song effects: echoes of both delays, reverb level after each pass, chorus delay over time, soft limit transfer curve. No plot: reverb size, master level, song settings; volume, pan, tuning and sends (single levels); the sample section (its waveform comes with sample loading, step (6)); key follow (zero at C-4, the note the plots show).
 
 | # | Control (panel name) | Kind | Upstream line | Config key | Editor control | Faceplate control | MIDI route | Status |
 |---|----------------------|------|---------------|------------|----------------|-------------------|------------|--------|
@@ -107,31 +108,31 @@ Plots: amplitude envelope, waveform of each oscillator, filter response, cutoff 
 | 87 | Acid: acid, Decay | value | patch byte 16, 0 to 255 | `amigaHybrid.params[16]` | Knob "Decay" | not applicable (a) | `amigaHybrid.filterDecay` | exposed |
 | 88 | Acid: acid, Accent | value | patch byte 17, 0 to 255 | `amigaHybrid.params[17]` | Knob "Accent" | not applicable (a) | `amigaHybrid.accent` | exposed |
 | 89 | Acid: drive, Drive | value | patch byte 19, 0 to 255 | `amigaHybrid.params[19]` | Knob "Drive" | not applicable (a) | `amigaHybrid.drive` | exposed |
-| 90 | Effects: Delay 1 time left | value | effect byte 0 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 91 | Effects: Delay 1 time right | value | effect byte 1 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 92 | Effects: Delay 1 feedback | value | effect byte 2 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 93 | Effects: Delay 2 time left | value | effect byte 4 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 94 | Effects: Delay 2 time right | value | effect byte 5 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 95 | Effects: Delay 2 feedback | value | effect byte 6 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 96 | Effects: Reverb size | value | effect byte 8 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 97 | Effects: Reverb decay | value | effect byte 9 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 98 | Effects: Reverb damping | value | effect byte 10 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 99 | Effects: Chorus rate | value | effect byte 12 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 100 | Effects: Chorus depth | value | effect byte 13 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 101 | Effects: Chorus base delay | value | effect byte 14 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 102 | Effects: Master level | value | effect byte 16 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 103 | Effects: Soft limit knee | value | effect byte 17 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 104 | Effects: Delay 1 on | switch | header 0x19 bit 0 | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 105 | Effects: Delay 2 on | switch | header 0x19 bit 1 | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 106 | Effects: Reverb on | switch | header 0x19 bit 2 | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 107 | Effects: Chorus on | switch | header 0x19 bit 3 | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 108 | Effects: Soft limit on | switch | header 0x19 bit 4 | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 109 | Song: Four channels | value | header 0x06 bit 0 | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 110 | Song: Mix rate | value | header 0x08 (with block size 0x0A) | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 111 | Song: Target processor | value | header 0x0C | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 112 | Song: Target clock | value | header 0x0E | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 113 | Song: Restart position | value | header 0x16 | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 114 | Song: Ticks per row | value | header 0x18 | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 115 | Song: Samples per tick | value | header 0x1A | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 116 | Song: title | text | text block | block -1 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
-| 117 | Song: instrument names | text | text block | block -1 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 90 | Effects: Delay 1 time left | value | effect byte 0 | block 0 of hy_wasm_read_block | Knob "Time Left" | not applicable (a) | `amigaHybrid.delay1Left` | exposed |
+| 91 | Effects: Delay 1 time right | value | effect byte 1 | block 0 of hy_wasm_read_block | Knob "Time Right" | not applicable (a) | `amigaHybrid.delay1Right` | exposed |
+| 92 | Effects: Delay 1 feedback | value | effect byte 2 | block 0 of hy_wasm_read_block | Knob "Feedback" | not applicable (a) | `amigaHybrid.delay1Feedback` | exposed |
+| 93 | Effects: Delay 2 time left | value | effect byte 4 | block 0 of hy_wasm_read_block | Knob "Time Left" | not applicable (a) | `amigaHybrid.delay2Left` | exposed |
+| 94 | Effects: Delay 2 time right | value | effect byte 5 | block 0 of hy_wasm_read_block | Knob "Time Right" | not applicable (a) | `amigaHybrid.delay2Right` | exposed |
+| 95 | Effects: Delay 2 feedback | value | effect byte 6 | block 0 of hy_wasm_read_block | Knob "Feedback" | not applicable (a) | `amigaHybrid.delay2Feedback` | exposed |
+| 96 | Effects: Reverb size | value | effect byte 8 | block 0 of hy_wasm_read_block | Knob "Size" | not applicable (a) | `amigaHybrid.reverbSize` | exposed |
+| 97 | Effects: Reverb decay | value | effect byte 9 | block 0 of hy_wasm_read_block | Knob "Decay" | not applicable (a) | `amigaHybrid.reverbDecay` | exposed |
+| 98 | Effects: Reverb damping | value | effect byte 10 | block 0 of hy_wasm_read_block | Knob "Damping" | not applicable (a) | `amigaHybrid.reverbDamping` | exposed |
+| 99 | Effects: Chorus rate | value | effect byte 12 | block 0 of hy_wasm_read_block | Knob "Rate" | not applicable (a) | `amigaHybrid.chorusRate` | exposed |
+| 100 | Effects: Chorus depth | value | effect byte 13 | block 0 of hy_wasm_read_block | Knob "Depth" | not applicable (a) | `amigaHybrid.chorusDepth` | exposed |
+| 101 | Effects: Chorus base delay | value | effect byte 14 | block 0 of hy_wasm_read_block | Knob "Base Delay" | not applicable (a) | `amigaHybrid.chorusDelay` | exposed |
+| 102 | Effects: Master level | value | effect byte 16 | block 0 of hy_wasm_read_block | Knob "Master Level" | not applicable (a) | `amigaHybrid.masterLevel` | exposed |
+| 103 | Effects: Soft limit knee | value | effect byte 17 | block 0 of hy_wasm_read_block | Knob "Soft Limit Knee" | not applicable (a) | `amigaHybrid.softLimitKnee` | exposed |
+| 104 | Effects: Delay 1 on | switch | header 0x19 bit 0 | block -2 of hy_wasm_read_block | Toggle "Delay 1" | not applicable (a) | `amigaHybrid.delay1On` | exposed |
+| 105 | Effects: Delay 2 on | switch | header 0x19 bit 1 | block -2 of hy_wasm_read_block | Toggle "Delay 2" | not applicable (a) | `amigaHybrid.delay2On` | exposed |
+| 106 | Effects: Reverb on | switch | header 0x19 bit 2 | block -2 of hy_wasm_read_block | Toggle "Reverb" | not applicable (a) | `amigaHybrid.reverbOn` | exposed |
+| 107 | Effects: Chorus on | switch | header 0x19 bit 3 | block -2 of hy_wasm_read_block | Toggle "Chorus" | not applicable (a) | `amigaHybrid.chorusOn` | exposed |
+| 108 | Effects: Soft limit on | switch | header 0x19 bit 4 | block -2 of hy_wasm_read_block | Toggle "Soft Limit" | not applicable (a) | `amigaHybrid.softLimitOn` | exposed |
+| 109 | Song: Four channels | value | header 0x06 bit 0 | block -2 of hy_wasm_read_block | Toggle "Four Channels" | not applicable (a) | `amigaHybrid.fourChannels` | exposed |
+| 110 | Song: Mix rate | value | header 0x08 (with block size 0x0A) | block -2 of hy_wasm_read_block | CustomSelect "Mix Rate" | not applicable (a) | `amigaHybrid.mixRate` | exposed |
+| 111 | Song: Target processor | value | header 0x0C | block -2 of hy_wasm_read_block | CustomSelect "Target Processor" | not applicable (a) | `amigaHybrid.processor` | exposed |
+| 112 | Song: Target clock | value | header 0x0E | block -2 of hy_wasm_read_block | Knob "Target Clock" | not applicable (a) | `amigaHybrid.clock` | exposed |
+| 113 | Song: Restart position | value | header 0x16 | block -2 of hy_wasm_read_block | Knob "Restart Position" | not applicable (a) | `amigaHybrid.restart` | exposed |
+| 114 | Song: Ticks per row | value | header 0x18 | block -2 of hy_wasm_read_block | Knob "Ticks per Row" | not applicable (a) | `amigaHybrid.speed` | exposed |
+| 115 | Song: Samples per tick | value | header 0x1A | block -2 of hy_wasm_read_block | Knob "Tempo" | not applicable (a) | `amigaHybrid.tempo` | exposed |
+| 116 | Song: title | text | text block | block -1 of hy_wasm_read_block | song title of the project | not applicable (a) | not applicable (b) | exposed |
+| 117 | Song: instrument names | text | text block | block -1 of hy_wasm_read_block | name field of the instrument | not applicable (a) | not applicable (b) | exposed |

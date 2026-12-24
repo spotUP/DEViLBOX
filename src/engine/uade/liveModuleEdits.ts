@@ -32,6 +32,7 @@ export function applyEditedModuleToChipRam(song: TrackerSong): Promise<LiveModul
     for (const w of refusals) if (!lastRefusals.has(w)) notify.warning(w);
     lastRefusals = refusals;
     if (!edited) return null;
+    if (!UADEEngine.hasInstance()) return null; // stopped during the export: getInstance would start a new engine
     const result = await writeEditedModuleLive(song, edited, UADEEngine.getInstance());
     if (result.status === 'next-play' || result.status === 'unplaced') {
       console.warn(`[liveModuleEdits] ${result.status}: ${result.why}; the next play carries the edit`);

@@ -20,7 +20,7 @@ import { useAudioStore } from '@stores/useAudioStore';
 describe('master volume has one owner', () => {
   it('the parameter router writes the store, not the engine channel', () => {
     const src = readFileSync(join(process.cwd(), 'src/midi/performance/parameterRouter.ts'), 'utf-8');
-    const start = src.indexOf("if (param === 'masterFx.masterVolume')");
+    const start = src.indexOf("if (param === 'masterFx.masterVolume') {"); // the block, not the lane lookup's one-line return
     expect(start).toBeGreaterThan(-1);
     const branch = src
       .slice(start, src.indexOf('}', src.indexOf('return;', start)))

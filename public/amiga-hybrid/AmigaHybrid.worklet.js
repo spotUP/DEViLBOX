@@ -19,6 +19,7 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
     this.playing = false;
     this.preview = false;
     this.held = false;    // a preview key is down
+    this.key = null;      // the last one
     this.quiet = 0;       // silent frames since the last sound of a preview
     this.lastOrder = -1;
     this.lastRow = -1;
@@ -72,13 +73,16 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
           else this.playing = true;
           this.port.postMessage({ type: 'moduleLoaded' });
           break;
-        case 'swapModule': // a stopped song takes no swap: the next play loads the edited song
-          if (!this.playing || this.preview) break;
+        case 'swapModule': // a stopped song takes no swap: the next play loads the edited song; the keyboard's node keeps its song
+          if (!this.playing && !this.preview) break;
           // The same layout is written over the playing song, which plays on; another one is loaded and taken to the position.
           if (this.withFile(data.moduleData, (ptr, length) => m._hy_wasm_replace(ptr, length)) !== 0) {
             const order = m._hy_wasm_order(), row = m._hy_wasm_row();
             this.open(data.moduleData);
-            m._hy_wasm_set_pos(order, row);
+            if (this.preview) {
+              m._hy_wasm_set_pos(-1, 0);
+              if (this.held) m._hy_wasm_note_on(0, this.key.instrument, this.key.note, this.key.velocity);
+            } else m._hy_wasm_set_pos(order, row);
           }
           this.port.postMessage({ type: 'moduleSwapped' });
           break;
@@ -87,6 +91,7 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
           break;
         case 'noteOn':
           m._hy_wasm_note_on(0, data.instrument, data.note, data.velocity);
+          this.key = data;
           this.held = this.playing = true;
           this.quiet = 0;
           break;

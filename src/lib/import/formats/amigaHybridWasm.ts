@@ -12,6 +12,7 @@ export interface AmigaHybridWasmModule {
   _hy_wasm_encode_cell(grid: number, instruments: number, orders: number, cell: number): number;
   _hy_wasm_read_block(file: number, block: number, out: number): number;
   _hy_wasm_write_block(file: number, length: number, block: number, bytes: number): number;
+  _hy_wasm_add_text(file: number, length: number): number;
   HEAPU8: Uint8Array;
 }
 
@@ -101,6 +102,31 @@ export function writeHybridBlock(m: AmigaHybridWasmModule, file: Uint8Array, blo
     m.HEAPU8.set(bytes, src);
     return m._hy_wasm_write_block(at, file.length, block, src) ? null : m.HEAPU8.slice(at, at + file.length);
   });
+}
+
+const TITLE = 32, NAME = 24;
+
+/** The title and the instrument names of a file; no names in the file: null. */
+export function readHybridNames(m: AmigaHybridWasmModule, file: Uint8Array): string[] | null {
+  const text = readHybridBlock(m, file, -1);
+  const field = (at: number, size: number): string => new TextDecoder('latin1').decode(text.subarray(at, at + size)).replace(/\0.*$/s, '').trim();
+  return text.length ? [field(0, TITLE), ...Array.from({ length: (text.length - TITLE) / NAME }, (_, i) => field(TITLE + i * NAME, NAME))] : null;
+}
+
+/** The file with these names (title first), and those that had to be cut or hold letters the file cannot take. A file without a text block gets one. */
+export function withHybridNames(m: AmigaHybridWasmModule, file: Uint8Array, names: readonly string[]): { bytes: Uint8Array; changed: string[] } {
+  const before = readHybridNames(m, file);
+  let bytes = before ? file : withBytes(m, file, TITLE + names.length * NAME, (at) => m.HEAPU8.slice(at, at + m._hy_wasm_add_text(at, file.length)));
+  const text = readHybridBlock(m, bytes, -1);
+  names.forEach((name, i) => {
+    const at = i ? TITLE + (i - 1) * NAME : 0, size = i ? NAME : TITLE;
+    if (name === before?.[i] || at + size > text.length) return;
+    text.fill(0, at, at + size);
+    for (let c = 0; c < Math.min(size, name.length); c++) text[at + c] = name.charCodeAt(c) < 256 ? name.charCodeAt(c) : 63; // '?'
+  });
+  bytes = writeHybridBlock(m, bytes, -1, text) ?? file;
+  const saved = readHybridNames(m, bytes);
+  return { bytes, changed: names.filter((name, i) => name.trim() !== (saved?.[i] ?? '')) };
 }
 
 /** The file with the patches of the edited instruments, and the numbers of those the file could not take. */

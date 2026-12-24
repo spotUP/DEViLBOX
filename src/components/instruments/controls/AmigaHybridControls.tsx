@@ -10,11 +10,10 @@ import {
 } from '@/engine/amigahybrid/amigaHybridParams';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
-import { CustomSelect } from '@components/common/CustomSelect';
 import { resolveColor } from '@components/ui/controlColor';
-import { CurveCanvas } from '../curves/CurveCanvas';
 import { hybridPlots } from '../curves/amigaHybridCurves';
-import { PARAM_LABEL, ParamSection } from '../shared/ParamSection';
+import { ParamSection } from '../shared/ParamSection';
+import { AmigaHybridSongControls, HybridPlotRow, HybridSelect } from './AmigaHybridSongControls';
 
 export interface AmigaHybridControlsProps {
   config: AmigaHybridConfig;
@@ -39,8 +38,6 @@ const SECTIONS: ReadonlyArray<{ group: HybridGroup; title: string }> = [
 ];
 
 const HUES = ['cyan', 'violet'] as const;
-const noMarkerValue = () => 0;
-const SELECT_CLASS = 'bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1';
 
 export const AmigaHybridControls: React.FC<AmigaHybridControlsProps> = ({ config, onChange }) => {
   const configRef = useRef(config);
@@ -54,22 +51,21 @@ export const AmigaHybridControls: React.FC<AmigaHybridControlsProps> = ({ config
 
   const { kind, params, period } = config;
   const defs = HYBRID_PARAMS[kind];
-  const plots = hybridPlots(config, HUES.map((hue) => resolveColor(`var(--hue-${hue})`)));
+  const colors = HUES.map((hue) => resolveColor(`var(--hue-${hue})`));
+  const plots = hybridPlots(config, colors);
 
   const control = (def: HybridParam): React.ReactNode => {
     const value = hybridValue(params, def);
     if (def.bit !== undefined) return <Toggle key={def.key} label={def.label} value={value === 1} onChange={(on) => setValue(def, on ? 1 : 0)} />;
     if (def.options) {
       return (
-        <div key={def.key} className="flex flex-col gap-1 min-w-[110px]">
-          <span className={PARAM_LABEL}>{def.label}</span>
-          <CustomSelect
-            value={String(value)}
-            onChange={(v) => setValue(def, Number(v))}
-            options={def.options.map((label, i) => ({ value: String(i), label }))}
-            className={SELECT_CLASS}
-          />
-        </div>
+        <HybridSelect
+          key={def.key}
+          label={def.label}
+          value={value}
+          options={def.options.map((label, i) => ({ value: i, label }))}
+          onChange={(v) => setValue(def, v)}
+        />
       );
     }
     return (
@@ -97,28 +93,15 @@ export const AmigaHybridControls: React.FC<AmigaHybridControlsProps> = ({ config
         {SECTIONS.map(({ group, title }) => {
           const own = defs.filter((def) => def.group === group);
           if (!own.length) return null;
-          const list = plots[group];
           return (
             <ParamSection key={group} title={title}>
-              {list && (
-                <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${list.length}, minmax(0, 1fr))` }}>
-                  {list.map((plot) => (
-                    <CurveCanvas
-                      key={plot.curve.label}
-                      curve={plot.curve}
-                      series={plot.series}
-                      readout={plot.readout}
-                      accent={plot.series[0]?.color ?? ''}
-                      get={noMarkerValue}
-                    />
-                  ))}
-                </div>
-              )}
+              <HybridPlotRow plots={plots[group]} />
               <div className="flex flex-wrap items-end gap-3">{own.map(control)}</div>
             </ParamSection>
           );
         })}
       </div>
+      <AmigaHybridSongControls colors={colors} />
     </div>
   );
 };

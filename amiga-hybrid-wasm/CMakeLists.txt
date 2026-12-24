@@ -41,7 +41,7 @@ set_target_properties(AmigaHybrid PROPERTIES
 
 target_compile_options(AmigaHybrid PRIVATE -O2 -Wall -Wno-unused-variable -Wno-unused-function -Wno-sign-compare)
 
-set(EXPORTED_FUNCS "_malloc,_free,_hy_wasm_check,_hy_wasm_describe,_hy_wasm_decode_cells,_hy_wasm_encode_cell,_hy_wasm_load,_hy_wasm_replace,_hy_wasm_set_mute_mask,_hy_wasm_set_pos,_hy_wasm_note_on,_hy_wasm_note_off,_hy_wasm_render,_hy_wasm_order,_hy_wasm_row,_hy_wasm_mix_block,_hy_wasm_volume,_hy_wasm_read_block,_hy_wasm_write_block")
+set(EXPORTED_FUNCS "_malloc,_free,_hy_wasm_check,_hy_wasm_describe,_hy_wasm_decode_cells,_hy_wasm_encode_cell,_hy_wasm_load,_hy_wasm_replace,_hy_wasm_set_mute_mask,_hy_wasm_set_pos,_hy_wasm_note_on,_hy_wasm_note_off,_hy_wasm_render,_hy_wasm_order,_hy_wasm_row,_hy_wasm_mix_block,_hy_wasm_volume,_hy_wasm_read_block,_hy_wasm_write_block,_hy_wasm_add_text")
 
 target_link_options(AmigaHybrid PRIVATE
     "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]"

@@ -11,8 +11,8 @@
  */
 import type { CurveSeries } from '@/types/synthPanel';
 import {
-  hybridCutoffHz, hybridCutoffStep, hybridDrive, hybridLfoHz, hybridMixRate, hybridParam, hybridSeconds, hybridValue,
-  type AmigaHybridConfig, type HybridGroup,
+  hybridCutoffHz, hybridCutoffStep, hybridDelaySeconds, hybridDrive, hybridKnee, hybridLfoHz, hybridMixRate, hybridParam, hybridReverbDamping,
+  hybridReverbFeedback, hybridSeconds, hybridSongPeriod, hybridValue, type AmigaHybridConfig, type HybridGroup, type HybridSongBlocks, type HybridSongGroup,
 } from '@/engine/amigahybrid/amigaHybridParams';
 import type { ResolvedCurve } from './CurveCanvas';
 import { fmtHz, fmtMs, logFrequencies } from './commonCurveModels';
@@ -225,4 +225,46 @@ export function hybridPlots(config: AmigaHybridConfig, colors: readonly string[]
     ];
   }
   return plots;
+}
+
+/** The plots of the song's effects. A switched off effect draws what it would do. */
+export function hybridSongPlots({ effects: e, song }: HybridSongBlocks, colors: readonly string[]): Partial<Record<HybridSongGroup, HybridPlot[]>> {
+  const [first, second] = colors;
+  const period = hybridSongPeriod({ effects: e, song, orders: 1 });
+  const echoes = (at: number): HybridPlot[] => {
+    const times = [e[at], e[at + 1]].map((byte) => hybridDelaySeconds(byte, period));
+    const feedback = e[at + 2] / 256, end = Math.max(...times) * 6;
+    const line = (time: number): Points => {
+      const points: Points = [[0, 0]];
+      for (let n = 1; n <= 200 && n * time <= end; n++) points.push([n * time, 0], [n * time, feedback ** (n - 1)], [n * time, 0]);
+      return [...points, [end, 0]];
+    };
+    return [{
+      curve: curve('Echoes, Left and Right', [0, end], [0, 1.05]),
+      series: [{ points: line(times[0]), color: first }, { points: line(times[1]), color: second }],
+      readout: times.map((t) => fmtMs(t * 1000)).join(' / '),
+    }];
+  };
+  const feedback = hybridReverbFeedback(e[9]), damping = hybridReverbDamping(e[10]);
+  const passes = (gain: number): Points => linspace(0, 40, 41).map((n) => [n, gain ** n]);
+  const cycle = 1 / hybridLfoHz(e[12]), sample = 1000 / hybridMixRate(period), base = 2 + 4 * e[14];
+  const knee = hybridKnee(e[17]), room = 1 - knee;
+  return {
+    delay1: echoes(0),
+    delay2: echoes(4),
+    reverb: [{
+      curve: curve('Level After Each Pass, Low and High', [0, 40], [0, 1.05]),
+      series: [{ points: passes(feedback), color: first, fill: true }, { points: passes((feedback * (1 - damping)) / (1 + damping)), color: second }],
+      readout: `${Math.round(feedback * 100)}%`,
+    }],
+    chorus: [{
+      curve: curve('Delay Over Time', [0, cycle * 2], [0, (2 + 4 * 255 + 2 * 255) * sample]),
+      series: [{ points: [0, 1, 2, 3, 4].map((half) => [(half * cycle) / 2, (base + (half % 2) * 2 * e[13]) * sample]), color: first }],
+      readout: fmtHz(1 / cycle),
+    }],
+    output: [{
+      curve: curve('Soft Limit', [0, 2], [0, 1.05]),
+      series: [{ points: linspace(0, 2, 160).map((x) => [x, x <= knee ? x : knee + room * Math.tanh((x - knee) / room)]), color: first }],
+    }],
+  };
 }

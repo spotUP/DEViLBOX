@@ -25,7 +25,7 @@ interface MinimalStore {
 
 /** Type-only reference, erased at build: this module stays without imports. */
 interface InstrumentList { instruments: import('@/types/instrument').InstrumentConfig[] }
-type InstrumentListStore = { getState(): InstrumentList; setState(change: InstrumentList): void };
+type InstrumentListStore = { getState(): InstrumentList; setState(change: InstrumentList): void; subscribe(listener: () => void): () => void };
 
 let _trackerStore: MinimalStore | null = null;
 let _editorStore: MinimalStore | null = null;

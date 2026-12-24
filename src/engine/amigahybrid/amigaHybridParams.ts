@@ -181,3 +181,128 @@ export function hybridValueText(def: HybridParam, value: number, period: number)
     default: return percent;
   }
 }
+
+/* ---- the song: effect block and header ---- */
+
+export type HybridSongGroup = 'delay1' | 'delay2' | 'reverb' | 'chorus' | 'output' | 'song';
+type SongUnit = 'percent' | 'delay' | 'echo' | 'reverbDecay' | 'damping' | 'lfoRate' | 'samples' | 'depth' | 'level' | 'knee' | 'count' | 'clock' | 'tempo';
+
+export interface HybridSongParam {
+  key: string;
+  label: string;
+  group: HybridSongGroup;
+  /** Block of the file (readHybridBlock): 0 the effects, -2 the song settings. */
+  block: 0 | -2;
+  offset: number;
+  min: number;
+  max: number;
+  def: number;
+  unit: SongUnit;
+  bit?: number;
+  /** Two bytes, high byte first. */
+  word?: boolean;
+  /** A choice: the value in the file and its name. */
+  options?: ReadonlyArray<{ value: number; label: string }>;
+}
+
+/** The two parameter blocks of a song and the length of its order list. */
+export interface HybridSongBlocks { effects: number[]; song: number[]; orders: number }
+
+const effect = (offset: number, key: string, label: string, group: HybridSongGroup, unit: SongUnit, def = 0): HybridSongParam =>
+  ({ key, label, group, block: 0, offset, min: 0, max: 255, def, unit });
+const effectOn = (bit: number, key: string, label: string, group: HybridSongGroup): HybridSongParam =>
+  ({ key, label, group, block: -2, offset: 8, bit, min: 0, max: 1, def: 0, unit: 'count' });
+const setting = (offset: number, key: string, label: string, min: number, max: number, def: number, unit: SongUnit, more: Partial<HybridSongParam> = {}): HybridSongParam =>
+  ({ key, label, group: 'song', block: -2, offset, min, max, def, unit, ...more });
+const TEMPO_AT = 9;
+
+/** The controls of a song, in the order of the panel. No key is also a patch key: both are `amigaHybrid.<key>` for MIDI. */
+export const HYBRID_SONG_PARAMS: readonly HybridSongParam[] = [
+  effectOn(0, 'delay1On', 'Delay 1', 'delay1'),
+  effect(0, 'delay1Left', 'Time Left', 'delay1', 'delay'),
+  effect(1, 'delay1Right', 'Time Right', 'delay1', 'delay'),
+  effect(2, 'delay1Feedback', 'Feedback', 'delay1', 'echo'),
+  effectOn(1, 'delay2On', 'Delay 2', 'delay2'),
+  effect(4, 'delay2Left', 'Time Left', 'delay2', 'delay'),
+  effect(5, 'delay2Right', 'Time Right', 'delay2', 'delay'),
+  effect(6, 'delay2Feedback', 'Feedback', 'delay2', 'echo'),
+  effectOn(2, 'reverbOn', 'Reverb', 'reverb'),
+  effect(8, 'reverbSize', 'Size', 'reverb', 'percent'),
+  effect(9, 'reverbDecay', 'Decay', 'reverb', 'reverbDecay'),
+  effect(10, 'reverbDamping', 'Damping', 'reverb', 'damping'),
+  effectOn(3, 'chorusOn', 'Chorus', 'chorus'),
+  effect(12, 'chorusRate', 'Rate', 'chorus', 'lfoRate'),
+  effect(13, 'chorusDepth', 'Depth', 'chorus', 'depth'),
+  effect(14, 'chorusDelay', 'Base Delay', 'chorus', 'samples'),
+  effect(16, 'masterLevel', 'Master Level', 'output', 'level', 255),
+  effectOn(4, 'softLimitOn', 'Soft Limit', 'output'),
+  effect(17, 'softLimitKnee', 'Soft Limit Knee', 'output', 'knee', 128),
+  setting(0, 'fourChannels', 'Four Channels', 0, 1, 0, 'count', { bit: 0 }),
+  setting(1, 'mixRate', 'Mix Rate', 0, 1, 0, 'count', { options: [{ value: 0, label: '28604 Hz' }, { value: 1, label: '22030 Hz' }] }),
+  setting(2, 'processor', 'Target Processor', 2, 6, 6, 'count', { options: [2, 3, 4, 6].map((value) => ({ value, label: `680${value}0` })) }),
+  setting(3, 'clock', 'Target Clock', 700, 20000, 5000, 'clock', { word: true }),
+  setting(5, 'restart', 'Restart Position', 0, 65535, 0, 'count', { word: true }),
+  setting(7, 'speed', 'Ticks per Row', 1, 255, 6, 'count'),
+  setting(TEMPO_AT, 'tempo', 'Tempo', 32, 255, 125, 'tempo', { word: true }),
+];
+
+export const hybridSongParam = (key: string): HybridSongParam | undefined => HYBRID_SONG_PARAMS.find((p) => p.key === key);
+export const hybridSongPeriod = (blocks: HybridSongBlocks): 124 | 161 => (blocks.song[1] ? 161 : 124);
+/** The restart position ends at the last order. */
+export const hybridSongMax = (blocks: HybridSongBlocks, def: HybridSongParam): number => (def.key === 'restart' ? blocks.orders - 1 : def.max);
+/** A tick at 125 BPM is 20 ms: BPM of a tick of so many mixed samples, and the other way round. */
+const tempoSwap = (value: number, period: number): number => Math.round((hybridMixRate(period) * 2.5) / Math.max(1, value));
+
+export function hybridSongValue(blocks: HybridSongBlocks, def: HybridSongParam): number {
+  const bytes = def.block ? blocks.song : blocks.effects;
+  const byte = bytes[def.offset] ?? 0;
+  if (def.bit !== undefined) return (byte >> def.bit) & 1;
+  const value = def.word ? byte * 256 + (bytes[def.offset + 1] ?? 0) : byte;
+  return def.unit === 'tempo' ? tempoSwap(value, hybridSongPeriod(blocks)) : value;
+}
+
+/** The blocks with one control set, held inside its range, and with what must follow it. */
+export function withHybridSongValue(blocks: HybridSongBlocks, def: HybridSongParam, value: number): HybridSongBlocks {
+  const v = Math.min(hybridSongMax(blocks, def), Math.max(def.min, Math.round(value)));
+  const next = { ...blocks, effects: [...blocks.effects], song: [...blocks.song] };
+  const bytes = def.block ? next.song : next.effects;
+  const word = (at: number, w: number): void => { bytes[at] = w >> 8; bytes[at + 1] = w & 255; };
+  if (def.bit !== undefined) bytes[def.offset] = (bytes[def.offset] & ~(1 << def.bit)) | (v << def.bit);
+  else if (def.word) word(def.offset, def.unit === 'tempo' ? tempoSwap(v, hybridSongPeriod(blocks)) : v);
+  else bytes[def.offset] = v;
+  // A tick keeps its time at another rate.
+  if (def.key === 'mixRate' && v !== blocks.song[1]) {
+    const samples = blocks.song[TEMPO_AT] * 256 + blocks.song[TEMPO_AT + 1];
+    word(TEMPO_AT, Math.max(1, Math.round((samples * hybridSongPeriod(blocks)) / hybridSongPeriod(next))));
+  }
+  // The player counts a delay time of 0 as 1, and refuses 0 in a delay that is on.
+  for (const [bit, at] of [[0, 0], [1, 4]]) {
+    if ((next.song[8] >> bit) & 1) for (const time of [at, at + 1]) next.effects[time] = Math.max(1, next.effects[time]);
+  }
+  return next;
+}
+
+/* The laws of the effects (amiga-hybrid/core/hy_core.s). */
+export const hybridDelaySeconds = (byte: number, period: number): number => (128 * Math.max(1, byte)) / hybridMixRate(period);
+export const hybridReverbFeedback = (byte: number): number => (16384 + 62 * byte) / 32768;
+export const hybridReverbDamping = (byte: number): number => (103 * byte) / 32768;
+export const hybridKnee = (byte: number): number => (8192 + 96 * byte) / 32768;
+
+export function hybridSongValueText(def: HybridSongParam, value: number, period: number): string {
+  const v = Math.round(value);
+  const ms = (samples: number): string => `${((samples / hybridMixRate(period)) * 1000).toFixed(2)} ms`;
+  switch (def.unit) {
+    case 'delay': return `${Math.round(hybridDelaySeconds(v, period) * 1000)} ms`;
+    case 'echo': case 'percent': return `${Math.round((v / 256) * 100)}%`;
+    case 'level': return `${Math.round(((v + (v >> 7)) / 256) * 100)}%`;
+    case 'reverbDecay': return `${Math.round(hybridReverbFeedback(v) * 100)}%`;
+    case 'damping': return `${Math.round(hybridReverbDamping(v) * 100)}%`;
+    case 'knee': return `${Math.round(hybridKnee(v) * 100)}%`;
+    case 'lfoRate': return `${hybridLfoHz(v).toFixed(2)} Hz`;
+    case 'depth': return ms(2 * v);
+    case 'samples': return ms(2 + 4 * v);
+    case 'clock': return `${(v / 100).toFixed(2)} MHz`;
+    case 'tempo': return `${v} BPM`;
+    default: return String(v);
+  }
+}

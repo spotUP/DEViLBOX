@@ -1,0 +1,244 @@
+/**
+ * Amiga Hybrid: a knob on the panel reaches the ear. The effects and the song settings are written into the file the stores
+ * hold, a playing song and a held key get the edit, and the saved file carries it.
+ */
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { installWasmNodeFetches } from '@lib/import/__tests__/helpers/dwNodeFetch';
+import {
+  HYBRID_SONG_PARAMS, hybridSongMax, hybridSongParam, hybridSongValue, withHybridSongValue, type AmigaHybridConfig, type HybridSongBlocks,
+} from '@/engine/amigahybrid/amigaHybridParams';
+import { AmigaHybridEngine } from '@/engine/amigahybrid/AmigaHybridEngine';
+import { AmigaHybridKeyEngine } from '@/engine/amigahybrid/AmigaHybridKeyEngine';
+import { AmigaHybridControls } from '@components/instruments/controls/AmigaHybridControls';
+import { hybridSongPlots } from '@components/instruments/curves/amigaHybridCurves';
+import { getAmigaHybridWasm, writeHybridBlock, type AmigaHybridWasmModule } from '@/lib/import/formats/amigaHybridWasm';
+import { parseAmigaHybridFile } from '@/lib/import/formats/AmigaHybridParser';
+import { exportAmigaHybrid } from '@/lib/export/AmigaHybridExporter';
+import { readHybridSong, setHybridSongValue } from '@/lib/song/amigaHybridSongEdits';
+import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
+import { routeParameterToEngine } from '@/midi/performance/parameterRouter';
+import { useFormatStore } from '@/stores/useFormatStore';
+import { useInstrumentStore } from '@/stores/useInstrumentStore';
+import { useProjectStore } from '@/stores/useProjectStore';
+import { useTrackerStore } from '@/stores/useTrackerStore';
+import { useTransportStore } from '@/stores/useTransportStore';
+import type { TrackerSong } from '@/engine/TrackerReplayer';
+import { songBuffer, startWorklet, stereoOutputs } from './workletHarness';
+
+vi.mock('@components/controls/Knob', () => ({
+  Knob: (p: { paramKey?: string; min: number; label?: string; onChange: (v: number) => void }) =>
+    <button data-knob={p.paramKey} onClick={() => p.onChange(p.min)}>{p.label}</button>,
+}));
+
+/** The replayer as it is once the song has played: the edit route sends nothing without one. */
+const replayer = vi.hoisted(() => ({ song: null as unknown }));
+vi.mock('@engine/TrackerReplayer', () => {
+  const peek = () => (replayer.song ? { getSong: () => replayer.song } : null);
+  return { peekTrackerReplayer: peek, getTrackerReplayer: peek };
+});
+vi.mock('@/utils/audio-context', async (original) => ({ ...(await original<object>()), getDevilboxAudioContext: () => ({ createGain: () => ({ gain: { value: 1 }, connect() {}, disconnect() {} }) }) }));
+
+const DIR = 'public/data/songs/amiga-hybrid';
+const SONG = `${DIR}/test-song.hyb`, EFFECTS = `${DIR}/test-song-effects.hyb`, FOUR = `${DIR}/test-song-four-channels.hyb`;
+let m: AmigaHybridWasmModule;
+let restoreFetch = (): void => {};
+
+beforeAll(async () => {
+  restoreFetch = installWasmNodeFetches([['amiga-hybrid', 'AmigaHybrid']]);
+  m = await getAmigaHybridWasm();
+});
+afterAll(() => restoreFetch());
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+});
+afterEach(() => { replayer.song = null; useTransportStore.setState({ isPlaying: false }); cleanup(); vi.restoreAllMocks(); });
+
+const file = (): ArrayBuffer => useFormatStore.getState().amigaHybridFileData!;
+const blocks = (): HybridSongBlocks => readHybridSong(m, file());
+const value = (key: string): number => hybridSongValue(blocks(), hybridSongParam(key)!);
+const set = (key: string, v: number): Promise<void> => setHybridSongValue(hybridSongParam(key)!, v);
+const tracks = (f: ArrayBuffer): number[] => {
+  const v = new DataView(f);
+  return [...new Uint8Array(f, v.getUint32(0x20), v.getUint8(0x10))];
+};
+
+async function open(path: string): Promise<TrackerSong> {
+  const song = await parseAmigaHybridFile(songBuffer(path), 'test.hyb');
+  setGridBaseline(baselineOf(song.patterns)); // as applySong does
+  useFormatStore.setState({
+    amigaHybridFileData: song.amigaHybridFileData as ArrayBuffer, uadeEditableFileData: song.uadeEditableFileData as ArrayBuffer,
+    uadeEditableFileName: 'test.hyb', uadePatternLayout: song.uadePatternLayout, songFormat: 'AmigaHybrid',
+  } as never);
+  useTrackerStore.setState({ patterns: song.patterns, patternOrder: song.songPositions } as never);
+  useInstrumentStore.setState({ instruments: song.instruments, currentInstrumentId: 1 } as never);
+  useProjectStore.getState().setMetadata({ name: 'test' });
+  return song;
+}
+
+/** Loudness of `calls` blocks of the real worklet after `messages`. */
+async function heard(messages: unknown[], calls: number): Promise<number> {
+  const { proc, send } = await startWorklet('amiga-hybrid', 'AmigaHybrid');
+  for (const message of messages) await send(message);
+  let sum = 0;
+  for (let i = 0; i < calls; i++) {
+    const out = stereoOutputs(1);
+    proc.process([], out);
+    sum += out[0][0].reduce((s, v) => s + v * v, 0);
+  }
+  return Math.sqrt(sum / (calls * 128));
+}
+
+describe('the song controls', () => {
+  it('every one is on the panel, has a MIDI route, and writes a file the player takes', async () => {
+    await open(EFFECTS);
+    const config = useInstrumentStore.getState().instruments[0].amigaHybrid!;
+    const { container, getAllByText } = render(<AmigaHybridControls config={config} onChange={() => {}} />);
+    await waitFor(() => expect(container.querySelector('[data-knob="amigaHybrid.masterLevel"]')).toBeTruthy());
+    for (const def of HYBRID_SONG_PARAMS) {
+      expect(getAllByText(def.label).length, def.key).toBeGreaterThan(0);
+      if (def.bit === undefined && !def.options) expect(container.querySelector(`[data-knob="amigaHybrid.${def.key}"]`), def.key).toBeTruthy();
+    }
+    for (const def of HYBRID_SONG_PARAMS.filter((d) => d.key !== 'fourChannels')) {
+      const top = def.options ? def.options[def.options.length - 1].value : hybridSongMax(blocks(), def);
+      for (const [n, want] of [[0, def.options ? def.options[0].value : def.min], [1, top]] as const) {
+        routeParameterToEngine(`amigaHybrid.${def.key}`, n);
+        // The player has no delay time 0 in a delay that is on.
+        await vi.waitFor(() => expect(value(def.key), `${def.key} at ${n}`).toBe(def.unit === 'delay' && n === 0 ? Math.max(value(def.key), 0) && 1 : want));
+      }
+    }
+    expect(Buffer.from(useFormatStore.getState().uadeEditableFileData!).equals(Buffer.from(file())), 'play and save hold the same').toBe(true);
+  });
+
+  it('two knobs moved at once both land', async () => {
+    await open(EFFECTS);
+    await Promise.all([set('reverbSize', 11), set('chorusRate', 22)]);
+    expect([value('reverbSize'), value('chorusRate')]).toEqual([11, 22]);
+  });
+
+  it('a delay with no time gets the shortest one when it is switched on', async () => {
+    await open(SONG);
+    await set('delay1On', 0);
+    await set('delay1Left', 0);
+    expect(value('delay1Left')).toBe(0);
+    await set('delay1On', 1);
+    expect([value('delay1On'), value('delay1Left')]).toEqual([1, 1]);
+  });
+
+  it('another mix rate keeps the tempo, and the instruments show their times at it', async () => {
+    await open(SONG);
+    const before = value('tempo');
+    await set('mixRate', 1);
+    expect([value('mixRate'), value('tempo')]).toEqual([1, before]);
+    expect(new Set(useInstrumentStore.getState().instruments.map((i) => i.amigaHybrid?.period))).toEqual(new Set([161]));
+  });
+
+  it('four channels puts the tracks on channels 0 to 3, and back on their side', async () => {
+    await open(SONG);
+    expect(tracks(file()).some((t) => t > 3), 'the song has panned tracks').toBe(true);
+    const count = tracks(file()).length;
+    await set('fourChannels', 1);
+    expect([value('fourChannels'), tracks(file())]).toEqual([1, Array.from({ length: count }, (_, i) => i & 3)]);
+    await set('fourChannels', 0);
+    expect(tracks(file())).toEqual(Array.from({ length: count }, (_, i) => [0, 255, 255, 0][i & 3]));
+  });
+
+  it('a refused block leaves the file with its tracks', () => {
+    const source = new Uint8Array(songBuffer(FOUR));
+    const { song } = readHybridSong(m, source.slice().buffer);
+    song[0] ^= 1;
+    song[7] = 0; // no ticks per row
+    expect(writeHybridBlock(m, source, -2, song)).toBeNull();
+  });
+
+  it('the plots move with every effect value but the reverb size and the master level', async () => {
+    await open(EFFECTS);
+    const b = blocks();
+    for (const def of HYBRID_SONG_PARAMS) {
+      if (def.block || ['reverbSize', 'masterLevel'].includes(def.key)) continue;
+      const at = (v: number): string => JSON.stringify(hybridSongPlots(withHybridSongValue(b, def, v), ['a', 'b'])[def.group as 'delay1']![0].series);
+      expect(at(200), def.key).not.toBe(at(20));
+    }
+  });
+});
+
+describe('names', () => {
+  it('a title and instrument names are saved in a file that had none, and come back', async () => {
+    const song = await parseAmigaHybridFile(songBuffer(SONG), 'test.hyb');
+    song.name = 'Räksmörgås';
+    song.instruments[1].name = 'Bass';
+    const out = await exportAmigaHybrid(song);
+    expect(out.warnings).toEqual([]);
+    const back = await parseAmigaHybridFile(out.data, 'other.hyb');
+    expect([back.name, back.instruments.map((i) => i.name)]).toEqual(['Räksmörgås', ['', 'Bass', '', '', '', '', '']]);
+    expect(Buffer.from((await exportAmigaHybrid(back)).data).equals(Buffer.from(out.data))).toBe(true);
+
+    back.instruments[0].name = 'A name of more than twenty-four letters';
+    const cut = await exportAmigaHybrid(back);
+    expect(cut.warnings).toEqual([expect.stringMatching(/was not saved in full/)]);
+    expect((await parseAmigaHybridFile(cut.data, 'x.hyb')).instruments[0].name).toBe('A name of more than twent'.slice(0, 24));
+  });
+});
+
+describe('from the knob to the ear', () => {
+  const panel = (): ReturnType<typeof render> => render(<AmigaHybridControls
+    config={useInstrumentStore.getState().instruments[0].amigaHybrid!}
+    onChange={(u: Partial<AmigaHybridConfig>) => {
+      const own = useInstrumentStore.getState().instruments[0];
+      useInstrumentStore.getState().updateInstrument(own.id, { amigaHybrid: { ...own.amigaHybrid!, ...u } });
+    }}
+  />);
+
+  it.each(['masterLevel', 'volume'])('%s turned down reaches the playing song and makes it quieter', async (key) => {
+    replayer.song = await open(EFFECTS);
+    const swapModule = vi.fn<(song: ArrayBuffer) => void>();
+    vi.spyOn(AmigaHybridEngine, 'hasInstance').mockReturnValue(true);
+    vi.spyOn(AmigaHybridEngine, 'getInstance').mockReturnValue({ swapModule } as unknown as AmigaHybridEngine);
+    useTransportStore.setState({ isPlaying: true });
+    const { container } = panel();
+    await waitFor(() => expect(container.querySelector(`[data-knob="amigaHybrid.${key}"]`)).toBeTruthy());
+    fireEvent.click(container.querySelector(`[data-knob="amigaHybrid.${key}"]`)!);
+    await vi.waitFor(() => expect(swapModule).toHaveBeenCalled(), { timeout: 20000 });
+    const start = { type: 'loadModule', moduleData: songBuffer(EFFECTS) };
+    const swap = { type: 'swapModule', moduleData: swapModule.mock.calls.at(-1)![0] };
+    const plain = await heard([start], 600), turned = await heard([start, swap], 600);
+    expect(plain).toBeGreaterThan(0.005);
+    expect(turned).toBeLessThan(plain);
+  }, 60000);
+
+  it('a held key follows a knob, a key let go does not', async () => {
+    await open(SONG);
+    const posted: Array<{ type: string; moduleData?: ArrayBuffer }> = [];
+    vi.spyOn(AmigaHybridKeyEngine.prototype as unknown as { initialize: () => void }, 'initialize').mockImplementation(() => {});
+    vi.spyOn(AmigaHybridKeyEngine.prototype, 'ready').mockResolvedValue(undefined);
+    const engine = new (AmigaHybridKeyEngine as unknown as new () => AmigaHybridKeyEngine)();
+    Object.assign(engine, { workletNode: { port: { postMessage: (x: { type: string }) => posted.push(x) }, disconnect() {} } });
+    const turn = (v: number): void => {
+      const own = useInstrumentStore.getState().instruments[0];
+      const params = [...own.amigaHybrid!.params];
+      params[0] = v;
+      useInstrumentStore.getState().updateInstrument(own.id, { amigaHybrid: { ...own.amigaHybrid!, params } });
+    };
+    engine.noteOn(0, 49, 64);
+    await vi.waitFor(() => expect(posted.map((p) => p.type)).toEqual(['loadModule', 'noteOn']));
+    turn(0);
+    await vi.waitFor(() => expect(posted.map((p) => p.type)).toEqual(['loadModule', 'noteOn', 'swapModule']));
+    engine.noteOff();
+    turn(90);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(posted.map((p) => p.type)).toEqual(['loadModule', 'noteOn', 'swapModule', 'noteOff']);
+
+    const quiet = await heard(posted.slice(0, 3), 100);
+    expect(await heard(posted.slice(0, 2), 100)).toBeGreaterThan(0.004);
+    expect(quiet).toBeLessThan(0.0005);
+  });
+
+  it('a held key sounds on after a change the player must open the song for', async () => {
+    await open(SONG);
+    const original = file();
+    await set('softLimitOn', value('softLimitOn') ? 0 : 1);
+    const start = [{ type: 'loadModule', moduleData: original, previewOnly: true }, { type: 'noteOn', instrument: 1, note: 49, velocity: 64 }];
+    expect(await heard([...start, { type: 'swapModule', moduleData: file() }], 80)).toBeGreaterThan(0.004);
+  });
+});

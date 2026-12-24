@@ -10,14 +10,16 @@ import type { InstrumentConfig } from '@/types/instrument';
 import type { Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import type { HybridKind } from '@/engine/amigahybrid/amigaHybridParams';
-import { decodeHybridCells, describeAmigaHybrid, encodeHybridCell, getAmigaHybridWasm, HYBRID_CELL, readHybridBlock } from './amigaHybridWasm';
+import { decodeHybridCells, describeAmigaHybrid, encodeHybridCell, getAmigaHybridWasm, HYBRID_CELL, readHybridBlock, readHybridNames } from './amigaHybridWasm';
 
-const TITLE = 32, NAME = 24;
 const PAULA_HZ = 3546895;
 
 export function isAmigaHybridFormat(bytes: Uint8Array): boolean {
   return bytes.length >= 4 && bytes[0] === 0x48 && bytes[1] === 0x59 && bytes[2] === 0x42 && bytes[3] === 0x31; // HYB1
 }
+
+/** The title of a song whose file has none. */
+export const hybridFileTitle = (filename: string): string => (filename.split('/').pop() ?? filename).replace(/\.hyb$/i, '');
 
 function gridCell(g: Uint8Array, at = 0): TrackerCell {
   return { note: g[at], instrument: g[at + 1], volume: g[at + 2], effTyp: g[at + 3], eff: g[at + 4], effTyp2: 0, eff2: g[at + 5] };
@@ -27,8 +29,7 @@ export async function parseAmigaHybridFile(buffer: ArrayBuffer | Uint8Array, fil
   const file = new Uint8Array(buffer).slice();
   const m = await getAmigaHybridWasm();
   const h = describeAmigaHybrid(m, file);
-  const text = (at: number, length: number): string =>
-    h.textOffset ? new TextDecoder('latin1').decode(file.subarray(h.textOffset + at, h.textOffset + at + length)).replace(/\0.*$/s, '').trim() : '';
+  const names = readHybridNames(m, file);
 
   const patterns = h.patterns.map(({ offset, rows }, p): Pattern => {
     const cells = decodeHybridCells(m, file.subarray(offset, offset + rows * h.tracks * HYBRID_CELL));
@@ -48,7 +49,7 @@ export async function parseAmigaHybridFile(buffer: ArrayBuffer | Uint8Array, fil
 
   const instruments = Array.from({ length: h.instruments }, (_, i) => ({
     id: i + 1,
-    name: text(TITLE + i * NAME, NAME),
+    name: names?.[i + 1] ?? '',
     type: 'synth' as const,
     synthType: 'AmigaHybridSynth' as const,
     effects: [], volume: 0, pan: 0,
@@ -78,7 +79,7 @@ export async function parseAmigaHybridFile(buffer: ArrayBuffer | Uint8Array, fil
   };
 
   return {
-    name: text(0, TITLE) || (filename.split('/').pop() ?? filename).replace(/\.hyb$/i, ''),
+    name: names?.[0] || hybridFileTitle(filename),
     format: 'AmigaHybrid' as TrackerFormat,
     patterns,
     instruments,
