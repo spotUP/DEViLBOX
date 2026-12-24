@@ -39,6 +39,9 @@ export class WavetableSynth implements DevilboxSynth, VoiceReadable {
 
   // The voice triggered last: the live curve markers read its gain (envelope level) and the filter cutoff
   private lastVoice: WavetableVoice | null = null;
+  /** The filter envelope as it was last scheduled; null while the envelope does not move the filter. */
+  private filterContour: { at: number; env: EnvelopeTimes; from: number; to: number } | null = null;
+  private filterReleaseAt = 0;
   private disposed = false;
 
   constructor(config: WavetableConfig) {
@@ -96,6 +99,15 @@ export class WavetableSynth implements DevilboxSynth, VoiceReadable {
     return cutoff + (this.filterPeak() - cutoff) * (this.config.filterEnvelope.sustain / 100);
   }
 
+  /** Close the filter from where it is at `time`. All voices share it, so it stays open until the last key is up. */
+  private releaseFilter(time: number): void {
+    if (!this.filterContour || this.voices.size > 0) return;
+    this.filterReleaseAt = time;
+    const { from, to } = this.filterContour;
+    holdContour(this.filter.frequency, this.filterContour, time, from, to);
+    this.filter.frequency.linearRampToValueAtTime(this.config.filter.cutoff, time + this.config.filterEnvelope.release / 1000);
+  }
+
   /** A stopped oscillator never starts again, so a released voice is replaced by a new one once it has rung out. */
   private recycle(voice: WavetableVoice, releasedAt: number): void {
     const wait = Math.max(0, releasedAt - audioNow()) * 1000 + voice.envelopeTimes().release * 1000 + 150;
@@ -140,6 +152,7 @@ export class WavetableSynth implements DevilboxSynth, VoiceReadable {
       this.lastVoice = voice;
 
       // Filter envelope modulation (manual scheduling)
+      this.filterContour = null;
       if (this.config.filter.envelopeAmount !== 0) {
         const baseFreq = this.config.filter.cutoff;
         const maxFreq = this.filterPeak();
@@ -151,6 +164,10 @@ export class WavetableSynth implements DevilboxSynth, VoiceReadable {
         this.filter.frequency.setValueAtTime(baseFreq, now);
         this.filter.frequency.linearRampToValueAtTime(maxFreq, now + filterAttack);
         this.filter.frequency.linearRampToValueAtTime(sustainFreq, now + filterAttack + filterDecay);
+        this.filterContour = {
+          at: now, from: baseFreq, to: maxFreq,
+          env: { attack: filterAttack, decay: filterDecay, sustain: this.config.filterEnvelope.sustain / 100 },
+        };
       }
     }
   }
@@ -178,6 +195,7 @@ export class WavetableSynth implements DevilboxSynth, VoiceReadable {
     if (voice) {
       voice.triggerRelease(now);
       this.voices.delete(midiNote);
+      this.releaseFilter(now);
 
       this.recycle(voice, now);
     }
@@ -193,6 +211,7 @@ export class WavetableSynth implements DevilboxSynth, VoiceReadable {
       this.recycle(voice, now);
       this.voices.delete(midiNote);
     }
+    this.releaseFilter(now);
   }
 
   /**
@@ -313,6 +332,12 @@ export class WavetableSynth implements DevilboxSynth, VoiceReadable {
       const now = this.audioContext.currentTime;
       this.filter.frequency.cancelScheduledValues(now);
       this.filter.frequency.setValueAtTime(this.filterRest(), now);
+      this.filterContour = {
+        at: -Infinity, from: filter.cutoff, to: this.filterPeak(),
+        env: { attack: 0, decay: 0, sustain: this.config.filterEnvelope.sustain / 100 },
+      };
+      // The sequencer scheduled this release ahead, and the line above took it away.
+      if (this.filterReleaseAt > now) this.releaseFilter(this.filterReleaseAt);
     }
     // A voice is wired for its unison count and for a moving or a still table; held notes keep theirs.
     if (this.config.unison.voices !== was.unison.voices || this.config.morphModSource !== was.morphModSource
@@ -534,16 +559,16 @@ class WavetableVoice {
 interface EnvelopeTimes { attack: number; decay: number; sustain: number }
 
 /**
- * Stop the envelope in `param` at the level it has at `time`. That level is worked out, not read: a sequencer schedules
+ * Stop the envelope in `param`, which moves between `from` and `to`, at the level it has at `time`. That level is worked out, not read: a sequencer schedules
  * the release ahead, when `param.value` is still the level before the note.
  */
-function holdContour(param: AudioParam, contour: { at: number; env: EnvelopeTimes } | null, time: number): void {
+function holdContour(param: AudioParam, contour: { at: number; env: EnvelopeTimes } | null, time: number, from = 0, to = 1): void {
   if (!contour) return;
   const { attack, decay, sustain } = contour.env;
   const t = time - contour.at;
   const level = t <= 0 ? 0 : t < attack ? t / attack : t < attack + decay ? 1 + (sustain - 1) * ((t - attack) / decay) : sustain;
   param.cancelScheduledValues(time);
-  param.linearRampToValueAtTime(level, time);
+  param.linearRampToValueAtTime(from + (to - from) * level, time);
 }
 
 /** Curve points between two neighbouring frames. */

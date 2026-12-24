@@ -5,6 +5,8 @@
  * Frame data is stored as normalized Float32Array (-1 to 1).
  */
 
+import { getFurnaceWavetable } from './furnaceWavetablePresets';
+
 export interface WavetableFrame {
   real: Float32Array;
   imag: Float32Array;
@@ -246,11 +248,36 @@ export const WAVETABLE_PRESETS: WavetablePreset[] = [
   },
 ];
 
+const furnaceTables = new Map<string, WavetablePreset>();
+
+/** A Furnace table as a still one-frame wavetable. The synth plays sine partials only, so each harmonic keeps its level, not its phase. */
+function furnaceTable(id: string): WavetablePreset | undefined {
+  const known = furnaceTables.get(id);
+  if (known) return known;
+  const wave = getFurnaceWavetable(id);
+  if (!wave) return undefined;
+  const { data } = wave;
+  const imag = new Float32Array(WAVETABLE_SIZE);
+  for (let harmonic = 1; harmonic < data.length / 2; harmonic++) {
+    let cos = 0;
+    let sin = 0;
+    data.forEach((value, i) => {
+      const angle = (2 * Math.PI * harmonic * i) / data.length;
+      cos += value * Math.cos(angle);
+      sin += value * Math.sin(angle);
+    });
+    imag[harmonic] = (2 * Math.hypot(cos, sin)) / (data.length * wave.max);
+  }
+  const table: WavetablePreset = { id, name: wave.name, category: 'Digital', frames: [{ real: new Float32Array(WAVETABLE_SIZE), imag }] };
+  furnaceTables.set(id, table);
+  return table;
+}
+
 /**
- * Get wavetable preset by ID
+ * Get wavetable preset by ID, from the list above or the Furnace tables
  */
 export function getWavetablePreset(id: string): WavetablePreset | undefined {
-  return WAVETABLE_PRESETS.find((p) => p.id === id);
+  return WAVETABLE_PRESETS.find((p) => p.id === id) ?? furnaceTable(id);
 }
 
 /**

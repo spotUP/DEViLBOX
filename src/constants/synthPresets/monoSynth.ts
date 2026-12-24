@@ -8,9 +8,9 @@ export const MONO_SYNTH_PRESETS: SynthPreset[] = [
     category: 'bass',
     config: {
       oscillator: { type: 'sawtooth' },
-      envelope: { attack: 0.005, decay: 0.2, sustain: 0.4, release: 0.1 },
+      envelope: { attack: 5, decay: 200, sustain: 40, release: 100 },
       filter: { type: 'lowpass', frequency: 800, Q: 12 },
-      filterEnvelope: { attack: 0.001, decay: 0.3, sustain: 0.1, release: 0.2, baseFrequency: 200, octaves: 4 },
+      filterEnvelope: { attack: 1, decay: 300, sustain: 10, release: 200, baseFrequency: 200, octaves: 4 },
     },
   },
   {
@@ -20,9 +20,9 @@ export const MONO_SYNTH_PRESETS: SynthPreset[] = [
     category: 'bass',
     config: {
       oscillator: { type: 'sine' },
-      envelope: { attack: 0.01, decay: 0.1, sustain: 1.0, release: 0.3 },
+      envelope: { attack: 10, decay: 100, sustain: 100, release: 300 },
       filter: { type: 'lowpass', frequency: 400, Q: 1 },
-      filterEnvelope: { attack: 0.01, decay: 0.1, sustain: 1.0, release: 0.3, baseFrequency: 100, octaves: 1 },
+      filterEnvelope: { attack: 10, decay: 100, sustain: 100, release: 300, baseFrequency: 100, octaves: 1 },
     },
   },
   {
@@ -32,9 +32,9 @@ export const MONO_SYNTH_PRESETS: SynthPreset[] = [
     category: 'bass',
     config: {
       oscillator: { type: 'sawtooth' },
-      envelope: { attack: 0.01, decay: 0.3, sustain: 0.8, release: 0.2 },
+      envelope: { attack: 10, decay: 300, sustain: 80, release: 200 },
       filter: { type: 'lowpass', frequency: 1200, Q: 4 },
-      filterEnvelope: { attack: 0.01, decay: 0.5, sustain: 0.3, release: 0.3, baseFrequency: 150, octaves: 3 },
+      filterEnvelope: { attack: 10, decay: 500, sustain: 30, release: 300, baseFrequency: 150, octaves: 3 },
     },
   },
   {
@@ -44,9 +44,9 @@ export const MONO_SYNTH_PRESETS: SynthPreset[] = [
     category: 'lead',
     config: {
       oscillator: { type: 'square' },
-      envelope: { attack: 0.001, decay: 0.15, sustain: 0.0, release: 0.05 },
+      envelope: { attack: 1, decay: 150, sustain: 0, release: 50 },
       filter: { type: 'lowpass', frequency: 3000, Q: 6 },
-      filterEnvelope: { attack: 0.001, decay: 0.2, sustain: 0.0, release: 0.1, baseFrequency: 500, octaves: 5 },
+      filterEnvelope: { attack: 1, decay: 200, sustain: 0, release: 100, baseFrequency: 500, octaves: 5 },
     },
   },
   {
@@ -56,9 +56,9 @@ export const MONO_SYNTH_PRESETS: SynthPreset[] = [
     category: 'lead',
     config: {
       oscillator: { type: 'sawtooth' },
-      envelope: { attack: 0.005, decay: 0.3, sustain: 0.6, release: 0.15 },
+      envelope: { attack: 5, decay: 300, sustain: 60, release: 150 },
       filter: { type: 'lowpass', frequency: 1500, Q: 15 },
-      filterEnvelope: { attack: 0.005, decay: 0.4, sustain: 0.2, release: 0.2, baseFrequency: 300, octaves: 5 },
+      filterEnvelope: { attack: 5, decay: 400, sustain: 20, release: 200, baseFrequency: 300, octaves: 5 },
     },
   },
   {
@@ -68,9 +68,9 @@ export const MONO_SYNTH_PRESETS: SynthPreset[] = [
     category: 'bass',
     config: {
       oscillator: { type: 'triangle' },
-      envelope: { attack: 0.01, decay: 0.4, sustain: 0.6, release: 0.2 },
+      envelope: { attack: 10, decay: 400, sustain: 60, release: 200 },
       filter: { type: 'lowpass', frequency: 600, Q: 3 },
-      filterEnvelope: { attack: 0.01, decay: 0.5, sustain: 0.4, release: 0.3, baseFrequency: 100, octaves: 2 },
+      filterEnvelope: { attack: 10, decay: 500, sustain: 40, release: 300, baseFrequency: 100, octaves: 2 },
     },
   },
   {
@@ -80,9 +80,9 @@ export const MONO_SYNTH_PRESETS: SynthPreset[] = [
     category: 'lead',
     config: {
       oscillator: { type: 'square' },
-      envelope: { attack: 0.005, decay: 0.2, sustain: 0.7, release: 0.2 },
+      envelope: { attack: 5, decay: 200, sustain: 70, release: 200 },
       filter: { type: 'lowpass', frequency: 4000, Q: 8 },
-      filterEnvelope: { attack: 0.01, decay: 0.3, sustain: 0.5, release: 0.2, baseFrequency: 800, octaves: 3 },
+      filterEnvelope: { attack: 10, decay: 300, sustain: 50, release: 200, baseFrequency: 800, octaves: 3 },
     },
   },
   {
@@ -92,9 +92,9 @@ export const MONO_SYNTH_PRESETS: SynthPreset[] = [
     category: 'lead',
     config: {
       oscillator: { type: 'sawtooth' },
-      envelope: { attack: 0.002, decay: 0.1, sustain: 0.9, release: 0.1 },
+      envelope: { attack: 2, decay: 100, sustain: 90, release: 100 },
       filter: { type: 'lowpass', frequency: 2000, Q: 18 },
-      filterEnvelope: { attack: 0.002, decay: 0.6, sustain: 0.4, release: 0.15, baseFrequency: 400, octaves: 6 },
+      filterEnvelope: { attack: 2, decay: 600, sustain: 40, release: 150, baseFrequency: 400, octaves: 6 },
     },
   },
   {
@@ -104,9 +104,9 @@ export const MONO_SYNTH_PRESETS: SynthPreset[] = [
     category: 'bass',
     config: {
       oscillator: { type: 'square' },
-      envelope: { attack: 0.005, decay: 0.3, sustain: 0.3, release: 0.15 },
+      envelope: { attack: 5, decay: 300, sustain: 30, release: 150 },
       filter: { type: 'lowpass', frequency: 500, Q: 10 },
-      filterEnvelope: { attack: 0.001, decay: 0.15, sustain: 0.0, release: 0.1, baseFrequency: 100, octaves: 5 },
+      filterEnvelope: { attack: 1, decay: 150, sustain: 0, release: 100, baseFrequency: 100, octaves: 5 },
     },
   },
 ];

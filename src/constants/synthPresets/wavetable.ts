@@ -8,7 +8,7 @@ export const WAVETABLE_PRESETS: SynthPreset[] = [
     description: 'Slowly morphing wavetable pad',
     category: 'pad',
     config: {
-      wavetableId: 'basic',
+      wavetableId: 'analog-sweep',
       morphPosition: 30,
       morphModSource: 'lfo',
       morphModAmount: 60,
@@ -25,13 +25,13 @@ export const WAVETABLE_PRESETS: SynthPreset[] = [
     description: 'Sharp digital wavetable lead',
     category: 'lead',
     config: {
-      wavetableId: 'basic',
+      wavetableId: 'digital-harmonics',
       morphPosition: 50,
       morphModSource: 'envelope',
       morphModAmount: 40,
       morphLFORate: 1,
       unison: { voices: 2, detune: 10, stereoSpread: 40 },
-      envelope: { attack: 10, decay: 300, sustain: 60, release: 150 },
+      envelope: { attack: 10, decay: 300, sustain: 66, release: 150 },
       filter: { type: 'lowpass', cutoff: 8000, resonance: 25, envelopeAmount: 30 },
       filterEnvelope: { attack: 5, decay: 250, sustain: 40, release: 120 },
     } as Partial<WavetableConfig>,
@@ -42,7 +42,7 @@ export const WAVETABLE_PRESETS: SynthPreset[] = [
     description: 'Short percussive wavetable pluck',
     category: 'pluck',
     config: {
-      wavetableId: 'basic',
+      wavetableId: 'analog-sweep',
       morphPosition: 70,
       morphModSource: 'envelope',
       morphModAmount: 80,
@@ -59,7 +59,7 @@ export const WAVETABLE_PRESETS: SynthPreset[] = [
     description: 'Warm wavetable keyboard sound',
     category: 'key',
     config: {
-      wavetableId: 'basic',
+      wavetableId: '32x32piano',
       morphPosition: 20,
       morphModSource: 'none',
       morphModAmount: 0,
@@ -76,7 +76,7 @@ export const WAVETABLE_PRESETS: SynthPreset[] = [
     description: 'Bright shimmering texture',
     category: 'pad',
     config: {
-      wavetableId: 'basic',
+      wavetableId: 'digital-harmonics',
       morphPosition: 80,
       morphModSource: 'lfo',
       morphModAmount: 30,
@@ -93,7 +93,7 @@ export const WAVETABLE_PRESETS: SynthPreset[] = [
     description: 'Thick wavetable bass',
     category: 'bass',
     config: {
-      wavetableId: 'basic',
+      wavetableId: 'saw-stack',
       morphPosition: 10,
       morphModSource: 'envelope',
       morphModAmount: 50,
@@ -110,7 +110,7 @@ export const WAVETABLE_PRESETS: SynthPreset[] = [
     description: 'Wide morphing stereo texture',
     category: 'pad',
     config: {
-      wavetableId: 'basic',
+      wavetableId: 'analog-sweep',
       morphPosition: 0,
       morphModSource: 'lfo',
       morphModAmount: 100,
@@ -127,7 +127,7 @@ export const WAVETABLE_PRESETS: SynthPreset[] = [
     description: 'In-your-face digital lead',
     category: 'lead',
     config: {
-      wavetableId: 'basic',
+      wavetableId: 'analog-sweep',
       morphPosition: 60,
       morphModSource: 'envelope',
       morphModAmount: 70,

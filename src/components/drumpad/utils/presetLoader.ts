@@ -3,7 +3,6 @@
  * Supports filtering by current synth type so the browser shows relevant presets first.
  */
 
-import { TONE_KNOB_SYNTH_TYPES, toneSecondsPresetToConfig } from '@engine/tone/toneSynthKnobs';
 import type { PresetIndex, PresetCollection, PresetMetadata, PresetCategory } from '../types/preset';
 import type { SynthType } from '@typedefs/instrument/base';
 
@@ -14,7 +13,6 @@ import { V2_PRESETS } from '@constants/v2Presets';
 import { TB303_PRESETS } from '@constants/tb303Presets';
 import { DUB_SIREN_PRESETS } from '@constants/dubSirenPresets';
 import { SYNARE_PRESETS } from '@constants/synarePresets';
-import { WAVETABLE_PRESETS } from '@constants/wavetablePresets';
 import { HARMONIC_PRESETS } from '@constants/harmonicPresets';
 import { FURNACE_CHIP_PRESETS } from '@constants/furnaceChipPresets';
 import { FURNACE_PRESETS } from '@constants/furnacePresets';
@@ -84,8 +82,7 @@ function createCollectionFromInstrumentPresets(
 // Map SynthType → the InstrumentConfig property key for its sub-config
 const SYNTH_CONFIG_KEY: Record<string, string> = {
   TB303: 'tb303', DubSiren: 'dubSiren', SpaceLaser: 'spaceLaser',
-  SuperSaw: 'superSaw', PolySynth: 'polySynth', MonoSynth: 'monoSynth',
-  FMSynth: 'fmSynth', ToneAM: 'toneAM', Organ: 'organ',
+  SuperSaw: 'superSaw', PolySynth: 'polySynth', Organ: 'organ',
   DrumMachine: 'drumMachine', PWMSynth: 'pwmSynth', StringMachine: 'stringMachine',
   FormantSynth: 'formantSynth', WobbleBass: 'wobbleBass', HarmonicSynth: 'harmonicSynth',
   ChipSynth: 'chipSynth', Synare: 'synare', Wavetable: 'wavetable', GTUltraSynth: 'gtUltra',
@@ -119,7 +116,7 @@ function createCollectionFromSynthPresets(
       name: sp.name,
       synthType,
       // Nest synth-specific config under the correct key, or spread flat as fallback
-      ...(configKey ? { [configKey]: sp.config } : TONE_KNOB_SYNTH_TYPES.has(synthType) ? toneSecondsPresetToConfig(sp.config) : sp.config),
+      ...(configKey ? { [configKey]: sp.config } : sp.config),
       effects: [],
       volume: -10,
       pan: 0,
@@ -233,7 +230,6 @@ export function buildPresetIndex(): PresetIndex {
   ];
 
   const modern: PresetCollection[] = [
-    createCollectionFromInstrumentPresets('Wavetable', WAVETABLE_PRESETS, 'modern'),
     createCollectionFromInstrumentPresets('Harmonic', HARMONIC_PRESETS, 'modern'),
     createCollectionFromInstrumentPresets('Pink Trombone', PINK_TROMBONE_FACTORY_PRESETS, 'modern'),
     createCollectionFromInstrumentPresets('DX7', DX7_FACTORY_PRESETS, 'modern'),

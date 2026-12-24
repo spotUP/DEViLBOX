@@ -588,7 +588,7 @@ export const SAMPLE_PACK_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     wavetable: {
-      wavetableId: 'bell-32x32',
+      wavetableId: '32x32bell',
       morphPosition: 0,
       morphModSource: 'none',
       morphModAmount: 0,
@@ -603,11 +603,11 @@ export const SAMPLE_PACK_PRESETS: InstrumentPreset['config'][] = [
     name: 'Wavetable Brass',
     type: 'synth',
     synthType: 'Wavetable',
-    volume: -10,
+    volume: -7,
     pan: 0,
     effects: [],
     wavetable: {
-      wavetableId: 'brass-32x32',
+      wavetableId: '32x32brass',
       morphPosition: 0,
       morphModSource: 'none',
       morphModAmount: 0,
@@ -626,7 +626,7 @@ export const SAMPLE_PACK_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     wavetable: {
-      wavetableId: 'choir-32x32',
+      wavetableId: '32x32choir',
       morphPosition: 0,
       morphModSource: 'none',
       morphModAmount: 0,
@@ -645,7 +645,7 @@ export const SAMPLE_PACK_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     wavetable: {
-      wavetableId: 'm4-bass01',
+      wavetableId: 'analog-sweep',
       morphPosition: 0,
       morphModSource: 'envelope',
       morphModAmount: 50,
