@@ -1,0 +1,230 @@
+/**
+ * Amiga Hybrid while it plays: the cost meter gives the percentages of plan section 11.4 for the songs named there, every
+ * track has its own scope, and play from the cursor starts at that row. The real wasm and worklet run.
+ */
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { installWasmNodeFetches } from '@lib/import/__tests__/helpers/dwNodeFetch';
+import { describeAmigaHybrid, getAmigaHybridWasm, readHybridBlock, withHybridSample, writeHybridBlock, type AmigaHybridWasmModule } from '@/lib/import/formats/amigaHybridWasm';
+import { parseAmigaHybridFile } from '@/lib/import/formats/AmigaHybridParser';
+import { exportAmigaHybrid } from '@/lib/export/AmigaHybridExporter';
+import { hybridParam, withHybridValue, type HybridKind } from '@/engine/amigahybrid/amigaHybridParams';
+import { hybridLoadPercent, useAmigaHybridLoad } from '@/engine/amigahybrid/amigaHybridCost';
+import { WASM_ENGINES } from '@/engine/replayer/wasmEngineRegistry';
+import { AmigaHybridSongControls } from '@components/instruments/controls/AmigaHybridSongControls';
+import { useFormatStore } from '@/stores/useFormatStore';
+import type { TrackerSong } from '@/engine/TrackerReplayer';
+import { ROOT, loadSharedWorkletScripts, songBuffer, startWorklet, stereoOutputs, type WorkletMsg } from './workletHarness';
+
+interface Player extends AmigaHybridWasmModule {
+  _hy_wasm_load(file: number, length: number, rate: number): number;
+  _hy_wasm_mix_block(out: number): number;
+  _hy_wasm_set_pos(order: number, row: number): void;
+  _hy_wasm_note_on(track: number, instrument: number, note: number, volume: number): void;
+  _hy_wasm_load_counts(out: number): void;
+}
+type Posted = WorkletMsg & { songPos?: number; row?: number; tracks?: number; counts?: number[] | null };
+
+const SONGS = 'public/data/songs/amiga-hybrid';
+const SONG = `${SONGS}/test-song.hyb`, EFFECTS = `${SONGS}/test-song-effects.hyb`, FOUR = `${SONGS}/test-song-four-channels.hyb`;
+const plan = readFileSync(resolve(ROOT, 'thoughts/shared/plans/2026-12-23-amiga-hybrid-synth-format.md'), 'utf8');
+let player: Player;
+let restoreFetch = (): void => {};
+beforeAll(async () => {
+  restoreFetch = installWasmNodeFetches([['amiga-hybrid', 'AmigaHybrid']]);
+  player = (await getAmigaHybridWasm()) as Player;
+});
+afterAll(() => restoreFetch());
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+/** `count` voices of a kind, with these patch values on top of a steady tone. */
+interface Voices { kind: HybridKind; count: number; patch: Record<string, number> }
+
+/** The percentage the meter shows while these voices sound. */
+async function meter(voices: Voices[], switches: number, slowRate = false): Promise<number> {
+  const song = await parseAmigaHybridFile(songBuffer(EFFECTS), 'test.hyb');
+  const tracks = voices.reduce((n, v) => n + v.count, 0);
+  for (const p of song.patterns) {
+    const blank = p.channels[0].rows.map(() => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 }));
+    while (p.channels.length < tracks) p.channels.push({ ...p.channels[0], id: `${p.id}-${p.channels.length}`, channelMeta: undefined, rows: structuredClone(blank) });
+  }
+  let file: Uint8Array = (await exportAmigaHybrid(song)).data;
+  const instruments = voices.map((v) => describeAmigaHybrid(player, file).patches.findIndex((p) => p.kind === v.kind) + 1);
+  voices.forEach((v, i) => {
+    expect(instruments[i]).toBeGreaterThan(0);
+    if (v.kind === 0) file = withHybridSample(player, file, instruments[i], Int8Array.from({ length: 60000 }, (_, n) => (n % 64) * 4 - 128), 22030)!;
+    let params = [...readHybridBlock(player, file, instruments[i])].fill(0, 4);
+    for (const [key, value] of Object.entries({ volume: 255, sustain: 255, ...(v.kind === 0 ? { baseNote: 49 } : {}), ...v.patch })) {
+      params = withHybridValue(params, hybridParam(v.kind, key)!, value);
+    }
+    file = writeHybridBlock(player, file, instruments[i], Uint8Array.from(params))!;
+    expect(file, `patch of kind ${v.kind}`).not.toBeNull();
+  });
+  const settings = Uint8Array.from(readHybridBlock(player, file, -2));
+  settings[1] = slowRate ? 1 : 0;
+  settings[8] = switches;
+  file = writeHybridBlock(player, file, -2, settings)!;
+  expect(file, 'song settings').not.toBeNull();
+
+  const at = player._malloc(Math.max(file.length, 4096));
+  player.HEAPU8.set(file, at);
+  expect(player._hy_wasm_load(at, file.length, 48000)).toBe(0);
+  player._hy_wasm_set_pos(-1, 0);
+  let track = 0;
+  voices.forEach((v, i) => { for (let n = 0; n < v.count; n++) player._hy_wasm_note_on(track++, instruments[i], 49, 64); });
+  player._hy_wasm_mix_block(at);
+  player._hy_wasm_load_counts(at);
+  for (let i = 0; i < 8; i++) player._hy_wasm_mix_block(at);
+  player._hy_wasm_load_counts(at);
+  const counts = Array.from(new Int32Array(player.HEAPU8.buffer, at, 31));
+  player._free(at);
+  return hybridLoadPercent(counts)!;
+}
+
+const synth = { filterOn: 1, cutoff: 200, oscillator2On: 1, sendDelay1: 128 };
+const DEMO: Voices[] = [{ kind: 1, count: 4, patch: synth }, { kind: 0, count: 4, patch: {} }];
+const COMPETITION: Voices[] = [
+  { kind: 1, count: 8, patch: synth },
+  { kind: 2, count: 2, patch: { cutoff: 128, drive: 255, sendDelay1: 128 } },
+  { kind: 0, count: 8, patch: { interpolation: 1, sendDelay1: 128 } },
+];
+const MOVING = COMPETITION.map((v) => (v.kind === 1 ? { ...v, patch: { ...v.patch, lfoToPitch: 20, lfoRate: 100 } } : v));
+
+describe('the cost meter gives plan section 11.4', () => {
+  it.each([
+    ['Demo soundtrack: 4 synth voices', DEMO, 1],
+    ['Competition song: 8 synth', COMPETITION, 15],
+    ['The same competition song, the pitch', MOVING, 15],
+  ] as const)('%s', async (row, voices, switches) => {
+    const line = plan.split('\n').find((l) => l.startsWith(`| ${row}`));
+    expect(line).toBeDefined();
+    const [, , , fast, slow] = line!.split('|').map((c) => c.trim());
+    for (const [cell, slowRate] of [[fast, false], [slow, true]] as const) {
+      const [plain, half] = [...cell.matchAll(/([\d.]+) %/g)].map((m) => m[1]);
+      const percent = await meter([...voices], switches, slowRate);
+      // The plan divides by a whole number of cycles per sample (2269 for 2269.6): the last digit may differ by one.
+      expect(Math.abs(percent - Number(plain)), `${percent} for ${cell}`).toBeLessThan(0.1);
+      expect(Math.abs(percent * 1.5 - Number(half)), `${percent * 1.5} for ${cell}`).toBeLessThan(0.1);
+    }
+  });
+
+  it('a song without voices costs only the fixed work', async () => {
+    expect((await meter([{ kind: 1, count: 0, patch: {} }], 0)).toFixed(1)).toBe(((100 * 71) / 1748).toFixed(1));
+  });
+
+  it('is shown in the song settings, named as calculated', async () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    useFormatStore.setState({ amigaHybridFileData: songBuffer(EFFECTS) });
+    const { container, findByText } = render(<AmigaHybridSongControls colors={[]} />);
+    await findByText('Processor Load');
+    expect(container.textContent).toContain('not measured');
+    act(() => useAmigaHybridLoad.setState({ percent: 62.1 }));
+    await waitFor(() => expect(container.textContent).toContain('Calculated62.1 %Calculated, times 1.593.2 %'));
+    act(() => useAmigaHybridLoad.setState({ percent: null }));
+    expect(container.textContent).toContain('Calculated-');
+    useFormatStore.setState({ amigaHybridFileData: null });
+  });
+});
+
+async function worklet(): Promise<{ send: (m: unknown) => Promise<void>; play: (calls: number) => Float32Array; posted: Posted[] }> {
+  loadSharedWorkletScripts();
+  const { proc, send, posted } = await startWorklet('amiga-hybrid', 'AmigaHybrid');
+  return {
+    send, posted: posted as Posted[],
+    /** The middle of left and right. */
+    play: (calls) => {
+      const all = new Float32Array(calls * 128);
+      for (let i = 0; i < calls; i++) {
+        const out = stereoOutputs(1);
+        proc.process([], out);
+        for (let n = 0; n < 128; n++) all[i * 128 + n] = (out[0][0][n] + out[0][1][n]) / 2;
+      }
+      return all;
+    },
+  };
+}
+const load = (path: string): object => ({ type: 'loadModule', moduleData: songBuffer(path) });
+const energy = (a: ArrayLike<number>): number => Array.from(a).reduce((s, v) => s + v * v, 0);
+const scopes = (posted: Posted[]): number[][] => {
+  const chunks = posted.filter((p) => p.type === 'oscData');
+  return chunks[0].channels!.map((_, c) => chunks.flatMap((p) => Array.from(p.channels![c])));
+};
+
+describe('one scope per track', () => {
+  it.each([SONG, FOUR])('%s: a track heard alone is what its scope shows, the others are flat', async (path) => {
+    const tracks = songBufferTracks(path);
+    let heard = 0;
+    for (let track = 0; track < tracks; track++) {
+      const w = await worklet();
+      await w.send({ type: 'setMuteMask', mask: 1 << track });
+      await w.send(load(path));
+      expect(w.posted.find((p) => p.type === 'tracks')?.tracks).toBe(tracks);
+      const out = w.play(800);
+      const shown = scopes(w.posted);
+      expect(shown.length).toBe(tracks);
+      shown.forEach((s, c) => { if (c !== track) expect(energy(s), `track ${c + 1} is muted`).toBe(0); });
+      const own = shown[track], sound = out.subarray(0, own.length);
+      if (energy(own) === 0) continue;
+      heard++;
+      // The output averages where a frame spans two samples of the player, the scope takes the nearest: noise differs there.
+      const step = 3546895 / w.posted.find((p) => p.type === 'load')!.counts![30] / 48000;
+      const whole = (_: number, i: number): boolean => Math.floor(i * step + 1e-6) === Math.floor((i + 1) * step - 1e-6);
+      const a = own.filter(whole), b = sound.filter(whole);
+      expect(a.length).toBeGreaterThan(own.length / 4);
+      const dot = a.reduce((s, v, i) => s + v * b[i], 0);
+      expect(dot / Math.sqrt(energy(a) * energy(b)), `track ${track + 1}`).toBeGreaterThan(0.95);
+    }
+    expect(heard).toBeGreaterThan(2);
+  });
+
+  it('a held key of the keyboard sends no scopes, tracks or load', async () => {
+    const w = await worklet();
+    await w.send({ ...load(SONG), previewOnly: true });
+    await w.send({ type: 'noteOn', instrument: 1, note: 49, velocity: 64 });
+    w.play(400);
+    expect(w.posted.filter((p) => ['tracks', 'oscData', 'load'].includes(p.type!))).toEqual([]);
+  });
+
+  it('the load is posted while the song plays, and taken back when it stops', async () => {
+    const w = await worklet();
+    await w.send(load(EFFECTS));
+    w.play(400);
+    const loads = w.posted.filter((p) => p.type === 'load');
+    expect(loads.length).toBe(2);
+    expect(hybridLoadPercent(loads[1].counts!)).toBeGreaterThan(5);
+    await w.send({ type: 'stop' });
+    expect(w.posted.filter((p) => p.type === 'load').at(-1)?.counts).toBeNull();
+  });
+});
+
+const songBufferTracks = (path: string): number => new Uint8Array(songBuffer(path))[0x10];
+
+describe('play from the cursor', () => {
+  it('starts at that row, and sounds the same whatever played before', async () => {
+    const at = { type: 'seekToRow', songPos: 1, row: 4 };
+    const fresh = await worklet();
+    await fresh.send(load(EFFECTS));
+    await fresh.send(at);
+    const want = fresh.play(300);
+    expect(fresh.posted.find((p) => p.type === 'position')).toMatchObject({ songPos: 1, row: 4 });
+    expect(energy(want)).toBeGreaterThan(0);
+
+    const used = await worklet();
+    await used.send(load(EFFECTS));
+    const top = used.play(300);
+    await used.send(at);
+    expect(Buffer.from(used.play(300).buffer).equals(Buffer.from(want.buffer)), 'no note or echo of the old place').toBe(true);
+    expect(Buffer.from(top.buffer).equals(Buffer.from(want.buffer))).toBe(false);
+  });
+
+  it('is wired: the registry turns a start row into the engine call', () => {
+    const engine = WASM_ENGINES.find((e) => e.key === 'AmigaHybrid')!;
+    const seekToRow = vi.fn();
+    const target = engine.startTargetOf!({} as TrackerSong, 1, 4, 48000);
+    engine.startAt!({ seekToRow } as never, target as never);
+    expect(seekToRow).toHaveBeenCalledWith(1, 4);
+  });
+});

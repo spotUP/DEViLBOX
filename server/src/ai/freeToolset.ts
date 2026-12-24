@@ -14,6 +14,7 @@ import { createMcpServer, type BrowserCaller } from '../mcp/mcpServer';
 import { PRIVATE_EFFECTS_DOC, PRIVATE_EFFECTS_TOPIC } from './privateEffectBlocks';
 import { COMMAND_STREAM_DOC, COMMAND_STREAM_TOPIC } from './commandStreamEffects';
 import { AMIGA_STANDARD_DOC, AMIGA_STANDARD_TOPIC } from './amigaStandardEffects';
+import { AMIGA_HYBRID_DOC, AMIGA_HYBRID_TOPIC } from './amigaHybridEffects';
 import { NEO_GEO_COMPOSING_DOC, NEO_GEO_COMPOSING_TOPIC } from './neoGeoComposing';
 import { GENESIS_COMPOSING_DOC, GENESIS_COMPOSING_TOPIC } from './genesisComposing';
 import { GAME_BOY_COMPOSING_DOC, GAME_BOY_COMPOSING_TOPIC } from './gameBoyComposing';
@@ -111,6 +112,7 @@ export async function createFreeToolset(callBrowser: BrowserCaller, options: Too
         if (args?.topic === PRIVATE_EFFECTS_TOPIC) return { ok: true, content: PRIVATE_EFFECTS_DOC };
         if (args?.topic === COMMAND_STREAM_TOPIC) return { ok: true, content: COMMAND_STREAM_DOC };
         if (args?.topic === AMIGA_STANDARD_TOPIC) return { ok: true, content: AMIGA_STANDARD_DOC };
+        if (args?.topic === AMIGA_HYBRID_TOPIC) return { ok: true, content: AMIGA_HYBRID_DOC };
         return { ok: true, content: describeTools(tools) };
       }
       try {

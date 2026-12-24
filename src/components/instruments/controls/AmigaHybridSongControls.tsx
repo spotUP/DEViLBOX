@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   HYBRID_SONG_PARAMS, hybridSongMax, hybridSongPeriod, hybridSongValue, hybridSongValueText, type HybridSongGroup, type HybridSongParam,
 } from '@/engine/amigahybrid/amigaHybridParams';
+import { useAmigaHybridLoad } from '@/engine/amigahybrid/amigaHybridCost';
 import { getAmigaHybridWasm, type AmigaHybridWasmModule } from '@/lib/import/formats/amigaHybridWasm';
 import { readHybridSong, setHybridSongValue } from '@/lib/song/amigaHybridSongEdits';
 import { useFormatStore } from '@stores/useFormatStore';
@@ -55,6 +56,24 @@ const SECTIONS: ReadonlyArray<{ group: HybridSongGroup; title: string }> = [
   { group: 'output', title: 'Output' },
   { group: 'song', title: 'Song' },
 ];
+
+const percentText = (percent: number | null): string => (percent === null ? '-' : `${percent.toFixed(1)} %`);
+
+const ProcessorLoad: React.FC = () => {
+  const percent = useAmigaHybridLoad((s) => s.percent);
+  const rows = [['Calculated', percent], ['Calculated, times 1.5', percent === null ? null : percent * 1.5]] as const;
+  return (
+    <ParamSection title="Processor Load">
+      {rows.map(([label, value]) => (
+        <div key={label} className="flex items-center justify-between">
+          <span className={PARAM_LABEL}>{label}</span>
+          <span className={`font-mono text-xs ${value !== null && value > 100 ? 'text-accent-error' : 'text-text-primary'}`}>{percentText(value)}</span>
+        </div>
+      ))}
+      <p className="text-[10px] text-text-muted">Share of a 68060 at 50 MHz while the song plays. Calculated from instruction timings, not measured.</p>
+    </ParamSection>
+  );
+};
 
 export const AmigaHybridSongControls: React.FC<{ colors: readonly string[] }> = ({ colors }) => {
   const file = useFormatStore((s) => s.amigaHybridFileData);
@@ -106,6 +125,7 @@ export const AmigaHybridSongControls: React.FC<{ colors: readonly string[] }> = 
             <div className="flex flex-wrap items-end gap-3">{HYBRID_SONG_PARAMS.filter((def) => def.group === group).map(control)}</div>
           </ParamSection>
         ))}
+        <ProcessorLoad />
       </div>
     </>
   );

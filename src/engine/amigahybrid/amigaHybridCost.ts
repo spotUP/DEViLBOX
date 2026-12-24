@@ -1,0 +1,60 @@
+/**
+ * amigaHybridCost.ts - what an Amiga Hybrid song costs a 68060 at 50 MHz, in percent of its time.
+ *
+ * The core counts how often each mix loop ran; amiga-hybrid/cost-table.json holds the calculated cycles of each loop. The
+ * sum is plan section 11.4 (thoughts/shared/plans/2026-12-23-amiga-hybrid-synth-format.md): calculated, never measured.
+ */
+import { create } from 'zustand';
+import costTable from '../../../amiga-hybrid/cost-table.json';
+
+const CPU = '68060', CLOCK = 50_000_000, PAULA_HZ = 3_546_895;
+
+/** Clearing the stereo bus, cycles per sample: the 2 of plan section 11.3, which the cost table does not name. */
+const CLEAR_STEREO = 2;
+
+/** The core's loop counters in their order (hy_core.s, ran_*). */
+const LOOPS = [
+  'directPlain', 'directInterpolated', 'sourcePlain', 'sourceInterpolated', 'sourceOneOscillator', 'sourceTwoOscillators', 'sourcePulse',
+  'postGain', 'postDrive', 'postFilter', 'postFilterBand', 'postFilterHigh', 'postFilterDrive', 'postFilterBandDrive', 'postFilterHighDrive', 'acid',
+] as const;
+const EFFECTS = ['Delay 1', 'Delay 2', 'Reverb, half rate', 'Chorus'] as const;
+const CONTROL = ['control', 'controlFilter', 'controlMoving', 'controlFilterMoving'] as const;
+
+const loops = costTable.loops as unknown as Record<string, { total: Record<string, number> } | undefined>;
+const sums = costTable.sums as unknown as Record<string, { cycles: Record<string, number> }>;
+const guesses = costTable.guesses as unknown as Record<string, { cycles: number }>;
+const loop = (name: string): number => loops[name]!.total[CPU];
+const sum = (name: string): number => sums[name].cycles[CPU];
+
+/** With four channels a voice goes to one bus: its own loop where the table has one, else the same loop with one add less. */
+function voiceLoop(name: string, four: boolean): number {
+  if (!four || name.startsWith('source')) return loop(name);
+  return loops[`${name}Mono`]?.total[CPU] ?? loop(name) - loop('monoSaving');
+}
+
+/** Cycles per output sample from the numbers of _hy_wasm_load_counts; null before anything was mixed. */
+export function hybridCyclesPerSample(counts: readonly number[]): number | null {
+  const samples = counts[0];
+  if (samples <= 0) return null;
+  const ran = counts.slice(1, 17), effects = counts.slice(17, 21), sent = counts[21];
+  const control = counts.slice(22, 26), [keepMono, acidSent, fourFlag, correction] = counts.slice(26, 30);
+  const four = fourFlag === 1;
+  let cycles = sent * loop('sendLoop') + keepMono * loop('keepMono');
+  LOOPS.forEach((name, i) => { cycles += ran[i] * voiceLoop(name, four); });
+  EFFECTS.forEach((name, i) => { cycles += effects[i] * sum(name); });
+  CONTROL.forEach((name, i) => { cycles += control[i] * guesses[name].cycles; });
+  // An acid voice with a send stores one mono result; its gains and adds are the postGain loop, which is counted.
+  cycles -= acidSent * loop('monoSaving') * (four ? 1 : 2);
+  const output = four ? sum('Output stage, four channels') + sum('Clear the four buses')
+    : sum(correction ? 'Output stage, 14-bit with correction table' : 'Output stage, 14-bit') + CLEAR_STEREO;
+  return cycles / samples + output + guesses.chipRam.cycles + guesses.tick.cycles;
+}
+
+/** Percent of the 68060 the song used while these samples were made. */
+export function hybridLoadPercent(counts: readonly number[]): number | null {
+  const cycles = hybridCyclesPerSample(counts), period = counts[30];
+  return cycles === null ? null : (100 * cycles * PAULA_HZ) / (CLOCK * period);
+}
+
+/** The cost of the playing song; null while none plays. */
+export const useAmigaHybridLoad = create<{ percent: number | null }>(() => ({ percent: null }));

@@ -108,6 +108,7 @@ Call `get_mcp_help { topic }` and follow the text it returns. The topic text is 
 | Amiga native mapped to standard ids | 46 formats | `amiga-standard-effects` | - | Done. Per format, the standard ids its importer writes (grep of the parser). 17 formats write no literal id and 12 more also set ids from a table: see the gaps file. |
 | Format-private effect blocks | 24 formats | `format-private-effects` | - | Done for the 18 formats that have an `*EffectGlyphs.ts` table. 9 own-set formats have no table. Parameter meaning is documented only for Tony Williams and JayTrax. |
 | Command-stream | 15 formats | `command-stream-effects` | - | Done for Riff Raff, Howie Davies, Hippel CoSo, Sound Programming Language, Ron Klaren. The other members have no table. See [`FORMAT_COMMAND_STREAM_GRID.md`](FORMAT_COMMAND_STREAM_GRID.md). |
+| Amiga Hybrid | .hyb | `amiga-hybrid-effects` | - | Done: commands 01 to 0E and 10 to 12, with the parameter numbers. |
 | No effects | 71 formats | - | - | Notes and instruments only. |
 
 Open gaps per format: `thoughts/spot/2026-11-12_effect-mapping-gaps.md`. Full inventory with every format's family: `thoughts/spot/2026-11-12_format-effects-inventory.md` (local, git-ignored). `get_command_list` returns keyboard commands, not effect commands.

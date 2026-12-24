@@ -628,6 +628,8 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     needsDirectRouting: true,
     staticRef: null,
     dynamicResolver: async () => (await import('@/engine/amigahybrid/AmigaHybridEngine')).AmigaHybridEngine as unknown as WASMSingletonStatic,
+    startTargetOf: (_song, songPos, row) => positionRowTarget(songPos, row),
+    startAt: seekToPositionRow,
   },
   {
     // Any UADE eagleplayer on the shared Musashi host (eagleplayer-wasm:

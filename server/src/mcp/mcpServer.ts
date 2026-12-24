@@ -14,6 +14,7 @@ import { callBrowser as relayCallBrowser } from './wsRelay';
 import { PRIVATE_EFFECTS_DOC, PRIVATE_EFFECTS_TOPIC } from '../ai/privateEffectBlocks';
 import { COMMAND_STREAM_DOC, COMMAND_STREAM_TOPIC } from '../ai/commandStreamEffects';
 import { AMIGA_STANDARD_DOC, AMIGA_STANDARD_TOPIC } from '../ai/amigaStandardEffects';
+import { AMIGA_HYBRID_DOC, AMIGA_HYBRID_TOPIC } from '../ai/amigaHybridEffects';
 import { NEO_GEO_COMPOSING_DOC, NEO_GEO_COMPOSING_TOPIC } from '../ai/neoGeoComposing';
 import { NES_COMPOSING_DOC, NES_COMPOSING_TOPIC } from '../ai/nesComposing';
 import { GENESIS_COMPOSING_DOC, GENESIS_COMPOSING_TOPIC } from '../ai/genesisComposing';
@@ -2365,7 +2366,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser, allowTool }: {
     'List all available MCP tools grouped by category with brief descriptions. Use this to discover what DEViLBOX can do. Optionally filter by category.',
     {
       category: z.string().optional().describe('Filter by category name (e.g., "transport", "mixer", "pattern", "synth", "modland", "hvsc", "performance")'),
-      topic: z.string().optional().describe('Return a help topic instead of the tool list. Topics: "neo-geo-composing" (effect commands that reach the YM2610 chip), "nes-composing" (effect commands of the 2A03 and the NES expansion chips), "genesis-composing" (effect commands that reach the YM2612 and SN76489 in a tracker-made song), "game-boy-composing" (effect commands that reach the Game Boy APU in a tracker-made song), "pc-tracker-composing" (cell effects of MOD, XM, S3M, IT style songs), "format-private-effects" (effect ids of formats with their own effect set), "command-stream-effects" (effect ids of command-stream formats such as Riff Raff and Ron Klaren), "amiga-standard-effects" (standard effect ids that Amiga native importers write)'),
+      topic: z.string().optional().describe('Return a help topic instead of the tool list. Topics: "neo-geo-composing" (effect commands that reach the YM2610 chip), "nes-composing" (effect commands of the 2A03 and the NES expansion chips), "genesis-composing" (effect commands that reach the YM2612 and SN76489 in a tracker-made song), "game-boy-composing" (effect commands that reach the Game Boy APU in a tracker-made song), "pc-tracker-composing" (cell effects of MOD, XM, S3M, IT style songs), "format-private-effects" (effect ids of formats with their own effect set), "command-stream-effects" (effect ids of command-stream formats such as Riff Raff and Ron Klaren), "amiga-standard-effects" (standard effect ids that Amiga native importers write), "amiga-hybrid-effects" (pattern commands of Amiga Hybrid .hyb songs)'),
     },
     async (p) => {
       if (p.topic === NEO_GEO_COMPOSING_TOPIC) return textResult(NEO_GEO_COMPOSING_DOC);
@@ -2376,6 +2377,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser, allowTool }: {
       if (p.topic === PRIVATE_EFFECTS_TOPIC) return textResult(PRIVATE_EFFECTS_DOC);
       if (p.topic === COMMAND_STREAM_TOPIC) return textResult(COMMAND_STREAM_DOC);
       if (p.topic === AMIGA_STANDARD_TOPIC) return textResult(AMIGA_STANDARD_DOC);
+      if (p.topic === AMIGA_HYBRID_TOPIC) return textResult(AMIGA_HYBRID_DOC);
       const categories: Record<string, Array<{ tool: string; description: string }>> = {
         'Song & Project': [
           { tool: 'get_song_info', description: 'Song state: BPM, speed, channels, patterns, order' },

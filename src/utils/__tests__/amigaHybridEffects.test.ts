@@ -1,0 +1,24 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, it, expect } from 'vitest';
+import { AMIGA_HYBRID_COMMANDS, AMIGA_HYBRID_DOC, AMIGA_HYBRID_TOPIC } from '../../../server/src/ai/amigaHybridEffects';
+
+const read = (p: string): string => readFileSync(resolve(__dirname, '../../..', p), 'utf8');
+
+describe('Amiga Hybrid command help topic', () => {
+  it('has every command of the player once: 01 to 0E and 10 to 12', () => {
+    expect(AMIGA_HYBRID_COMMANDS.map(([n]) => n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18]);
+  });
+  it('numbers the parameters as the player does', () => {
+    expect(AMIGA_HYBRID_DOC).toContain('- 0C bit 1: Filter (filter)');
+    expect(AMIGA_HYBRID_DOC).toContain('- 80: Time Left (delay 1)');
+    expect(AMIGA_HYBRID_DOC).toContain('- 90: Master Level (output)');
+  });
+  it('docs file equals the single source, and both servers serve the topic', () => {
+    expect(read('docs/formats/amiga-hybrid-effects.md')).toBe(AMIGA_HYBRID_DOC);
+    for (const server of ['server/src/mcp/mcpServer.ts', 'server/src/ai/freeToolset.ts']) {
+      expect(read(server)).toContain('p.topic === AMIGA_HYBRID_TOPIC'.replace('p.', server.includes('mcp') ? 'p.' : 'args?.'));
+    }
+    expect(AMIGA_HYBRID_TOPIC).toBe('amiga-hybrid-effects');
+  });
+});

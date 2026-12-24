@@ -1,0 +1,150 @@
+# Amiga Hybrid pattern commands (.hyb)
+
+One command per cell. In set_cell and set_cells: effTyp = command, eff = first parameter byte, eff2 = second parameter byte.
+effTyp2 stays 0: there is no second effect column. "eff:eff2" is one 16-bit number, eff x 256 + eff2.
+
+Note 1 to 96, 97 is note off. Volume column 0x10 to 0x50 is volume 0 to 64; 0 is no volume.
+
+## Commands
+
+- effTyp 1 (0x01): slide up. eff:eff2 = step in 1/64 semitone, added on every tick; the note stays there.
+- effTyp 2 (0x02): slide down. eff:eff2 = step in 1/64 semitone, taken off on every tick; the note stays there.
+- effTyp 3 (0x03): slide to note. eff:eff2 = step in 1/64 semitone per tick towards the note of the cell; without a sounding note the note starts normally.
+- effTyp 4 (0x04): vibrato. eff = rate, added to the phase on every tick (256 is one cycle); eff2 = depth; sine.
+- effTyp 5 (0x05): arpeggio. the ticks go round note, note + eff, note + eff2, in semitones.
+- effTyp 6 (0x06): volume slide. on every tick eff is added and eff2 taken off; held from 0 to 64.
+- effTyp 7 (0x07): set pan. eff = 0; eff2 = pan, 0 left, 128 centre, 255 right; does nothing in a song with four channels.
+- effTyp 8 (0x08): note cut. eff = 0; eff2 = tick on which the note is cut.
+- effTyp 9 (0x09): note delay. eff = 0; eff2 = tick on which the whole cell is played.
+- effTyp 10 (0x0A): sample offset. eff:eff2 x 256 bytes into the sample; sample instruments only; behind the end it goes to the end.
+- effTyp 11 (0x0B): jump to order. eff:eff2 = order position, below the number of orders.
+- effTyp 12 (0x0C): pattern break. eff = 0; eff2 = row of the next pattern.
+- effTyp 13 (0x0D): ticks per row. eff = 0; eff2 = 1 to 255.
+- effTyp 14 (0x0E): samples per tick. eff:eff2 = 1 or more; the tempo at the mix rate of the song.
+- effTyp 16 (0x10): set parameter. eff = parameter number (list below), eff2 = value, held inside the range of the parameter.
+- effTyp 17 (0x11): slide parameter. eff = parameter number, eff2 = signed step (0x80 to 0xFF go down) on every tick; held from 0 to the limit.
+- effTyp 18 (0x12): acid note. eff = 0; eff2 = 1 accent, 2 slide, 3 both; read when the note of the cell starts.
+
+There is no command 0x0F. No command has a memory: a parameter of 0 is 0, not the last value. Command 0 with a parameter, a
+number not listed, or a parameter out of the range above is refused by the player: the cell is not saved and the export names it.
+
+## Parameter numbers of commands 0x10 and 0x11
+
+00 to 2F change the instrument parameters of the track, until the next instrument number in that track loads them again. They
+do nothing before the track has an instrument. 80 and up change the effects of the whole song. Other numbers do nothing.
+A byte with bits holds several switches: write all of them at once.
+
+### Sample instrument
+
+- 00: Volume (voice)
+- 01: Pan (voice)
+- 02: Transpose (voice)
+- 03: Fine Tune (voice)
+- 04: Delay 1 (sends)
+- 05: Delay 2 (sends)
+- 06: Reverb (sends)
+- 07: Chorus (sends)
+- 08: Attack (amplitude)
+- 09: Decay (amplitude)
+- 0A: Sustain (amplitude)
+- 0B: Release (amplitude)
+- 0C bit 0: Linear Interpolation (sample)
+- 0C bit 1: Filter (filter)
+- 0C bit 2: Drive (drive)
+- 0D: Base Note (sample)
+- 0E: Filter Type (filter): 0 Low Pass, 1 Band Pass, 2 High Pass
+- 0F: Cutoff (filter)
+- 10: Resonance (filter)
+- 11: Amount (filter envelope)
+- 12: Attack (filter envelope)
+- 13: Decay (filter envelope)
+- 14: Sustain (filter envelope)
+- 15: Release (filter envelope)
+- 16: Key Follow (filter)
+- 17: Amount (drive)
+- 18: Rate (lfo)
+- 19: Shape (lfo): 0 Sine, 1 Triangle, 2 Saw, 3 Square
+- 1A: To Pitch (lfo)
+- 1B: To Cutoff (lfo)
+
+### Synth instrument
+
+- 00: Volume (voice)
+- 01: Pan (voice)
+- 02: Transpose (voice)
+- 03: Fine Tune (voice)
+- 04: Delay 1 (sends)
+- 05: Delay 2 (sends)
+- 06: Reverb (sends)
+- 07: Chorus (sends)
+- 08: Attack (amplitude)
+- 09: Decay (amplitude)
+- 0A: Sustain (amplitude)
+- 0B: Release (amplitude)
+- 0C bit 0: Oscillator 2 (oscillator 2)
+- 0C bit 1: Filter (filter)
+- 0C bit 2: Drive (drive)
+- 0D: Wave (oscillator 1): 0 Saw, 1 Pulse, 2 Triangle, 3 Sine, 4 Noise
+- 0E: Pulse Width (oscillator 1)
+- 0F: Wave (oscillator 2): 0 Saw, 1 Square, 2 Triangle, 3 Sine, 4 Noise
+- 10: Pitch (oscillator 2)
+- 11: Detune (oscillator 2)
+- 12: Level (oscillator 2)
+- 13: Glide Time (pitch)
+- 14: Filter Type (filter): 0 Low Pass, 1 Band Pass, 2 High Pass
+- 15: Cutoff (filter)
+- 16: Resonance (filter)
+- 17: Amount (filter envelope)
+- 18: Attack (filter envelope)
+- 19: Decay (filter envelope)
+- 1A: Sustain (filter envelope)
+- 1B: Release (filter envelope)
+- 1C: Key Follow (filter)
+- 1D: Amount (drive)
+- 1E: Rate (lfo)
+- 1F: Shape (lfo): 0 Sine, 1 Triangle, 2 Saw, 3 Square
+- 20: To Pitch (lfo)
+- 21: To Cutoff (lfo)
+- 22: To Pulse Width (lfo)
+- 23: Envelope Amount (pitch)
+- 24: Envelope Decay (pitch)
+
+### Acid instrument
+
+- 00: Volume (voice)
+- 01: Pan (voice)
+- 02: Transpose (voice)
+- 03: Fine Tune (voice)
+- 04: Delay 1 (sends)
+- 05: Delay 2 (sends)
+- 06: Reverb (sends)
+- 07: Chorus (sends)
+- 08: Attack (amplitude)
+- 09: Decay (amplitude)
+- 0A: Sustain (amplitude)
+- 0B: Release (amplitude)
+- 0C: Wave (oscillator 1): 0 Saw, 1 Square
+- 0D: Cutoff (acid)
+- 0E: Resonance (acid)
+- 0F: Envelope Modulation (acid)
+- 10: Decay (acid)
+- 11: Accent (acid)
+- 12: Slide Time (pitch)
+- 13: Drive (drive)
+
+### Song effects
+
+- 80: Time Left (delay 1)
+- 81: Time Right (delay 1)
+- 82: Feedback (delay 1)
+- 84: Time Left (delay 2)
+- 85: Time Right (delay 2)
+- 86: Feedback (delay 2)
+- 88: Size (reverb)
+- 89: Decay (reverb)
+- 8A: Damping (reverb)
+- 8C: Rate (chorus)
+- 8D: Depth (chorus)
+- 8E: Base Delay (chorus)
+- 90: Master Level (output)
+- 91: Soft Limit Knee (output)

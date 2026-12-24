@@ -4,10 +4,15 @@
  * amiga-hybrid-wasm/: the 68k core of the Amiga player on Musashi.
  * _hy_wasm_render() writes interleaved stereo float (LRLR...).
  *
+ * Per track audio goes to the scopes and VU meters through worklets/channel-stream.js.
+ *
  * loadModule with previewOnly holds the song still: only noteOn makes sound (the keyboard's node).
  */
 
 const REFUSED = { '-2': 'the song is too large', '-3': 'the 68k player did not answer' };
+
+const SCOPES = 32;      // SCOPES of amiga_hybrid_wasm.c
+const LOAD_COUNTS = 31; // ints of _hy_wasm_load_counts
 
 class AmigaHybridProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -23,6 +28,9 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
     this.quiet = 0;       // silent frames since the last sound of a preview
     this.lastOrder = -1;
     this.lastRow = -1;
+    this.stream = null;   // the scopes of the tracks
+    this.views = [];      // one Int16Array per track in the wasm heap
+    this.sinceLoad = 0;   // frames since the last 'load' message
     this.port.onmessage = (event) => { this.handleMessage(event.data); };
   }
 
@@ -54,6 +62,37 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
     this.lastOrder = this.lastRow = -1;
   }
 
+  /** A song opened: its tracks for the scopes. A preview has none. */
+  showTracks() {
+    this.stream?.discontinue();
+    this.views = [];
+    this.sinceLoad = 0;
+    if (!this.preview) this.port.postMessage({ type: 'tracks', tracks: Math.min(SCOPES, this.module._hy_wasm_tracks()) });
+  }
+
+  /** The song stands still: the cost meter has nothing to show. */
+  endLoad() {
+    if (!this.preview) this.port.postMessage({ type: 'load', counts: null });
+  }
+
+  /** Scopes and cost meter of the frames just made. */
+  report(n) {
+    const m = this.module, heap = m.HEAPU8.buffer;
+    if (globalThis.DevilboxChannelStream) {
+      this.stream ||= new globalThis.DevilboxChannelStream(this.port, sampleRate);
+      if (!this.views.length || this.views[0].buffer !== heap) {
+        this.views = Array.from({ length: Math.min(SCOPES, m._hy_wasm_tracks()) },
+          (_, track) => new Int16Array(heap, m._hy_wasm_scope(track), this.bufferSize));
+      }
+      this.stream.writeInt16(this.views, n);
+    }
+    this.sinceLoad += n;
+    if (this.sinceLoad < sampleRate / 2) return;
+    this.sinceLoad = 0;
+    m._hy_wasm_load_counts(this.countPtr);
+    this.port.postMessage({ type: 'load', counts: Array.from(new Int32Array(heap, this.countPtr, LOAD_COUNTS)) });
+  }
+
   async handleMessage(data) {
     try {
       if (data.type === 'init') { await this.initModule(data.wasmBinary, data.jsCode); return; }
@@ -71,6 +110,7 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
           this.preview = !!data.previewOnly;
           if (this.preview) m._hy_wasm_set_pos(-1, 0);
           else this.playing = true;
+          this.showTracks();
           this.port.postMessage({ type: 'moduleLoaded' });
           break;
         case 'swapModule': // a stopped song takes no swap: the next play loads the edited song; the keyboard's node keeps its song
@@ -83,8 +123,14 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
               m._hy_wasm_set_pos(-1, 0);
               if (this.held) m._hy_wasm_note_on(0, this.key.instrument, this.key.note, this.key.velocity);
             } else m._hy_wasm_set_pos(order, row);
+            this.showTracks();
           }
           this.port.postMessage({ type: 'moduleSwapped' });
+          break;
+        case 'seekToRow': // play from the cursor
+          m._hy_wasm_seek(data.songPos | 0, data.row | 0);
+          this.lastOrder = this.lastRow = -1;
+          this.stream?.discontinue();
           break;
         case 'setMuteMask': // bit N set = track N+1 audible; the wasm keeps it across loads
           m._hy_wasm_set_mute_mask(data.mask >>> 0);
@@ -101,6 +147,8 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
           break;
         case 'stop':
           this.playing = false;
+          this.stream?.discontinue();
+          this.endLoad();
           this.port.postMessage({ type: 'stopped' });
           break;
       }
@@ -120,7 +168,8 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
     }
     this.module = await globalThis.AmigaHybridFactory({ wasmBinary });
     this.outPtr = this.module._malloc(this.bufferSize * 2 * 4);
-    if (!this.outPtr) throw new Error('malloc failed for the output buffer');
+    this.countPtr = this.module._malloc(LOAD_COUNTS * 4);
+    if (!this.outPtr || !this.countPtr) throw new Error('malloc failed for the output buffer');
     this.port.postMessage({ type: 'ready' });
   }
 
@@ -139,6 +188,7 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
     }
     if (rendered < n) { // the 68k player stopped answering
       this.playing = false;
+      this.endLoad();
       this.port.postMessage({ type: 'error', message: 'Amiga Hybrid: the 68k player stopped' });
       return true;
     }
@@ -148,6 +198,7 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
       if (this.quiet > sampleRate) this.playing = false;
       return true;
     }
+    this.report(n);
     const songPos = this.module._hy_wasm_order(), row = this.module._hy_wasm_row();
     if (songPos !== this.lastOrder || row !== this.lastRow) {
       this.lastOrder = songPos; this.lastRow = row;

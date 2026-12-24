@@ -40,6 +40,23 @@ enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF 
 #define HV_INSTRUMENT 114u
 #define HV_VOLUME 132u
 #define EFFECT_PARAMS 0x80u
+#define HV_KIND 0x48u
+#define HV_GLIDEFROM 0x4Eu
+#define HV_GLIDE 0x54u
+#define HV_PENV 0x58u
+#define HV_PATCH 0x8Cu
+#define KIND_SYNTH 2 /* hv_kind is the kind of the file + 1 */
+#define KIND_ACID 3
+#define HS_LEFT 0xC4u     /* samples of the block behind this slice */
+#define HS_COUNT 0xC6u    /* samples of this slice */
+#define HS_SENDMASK 0x11Cu
+#define HS_CARRY 0x124u   /* where on the bus the slice starts */
+#define HS_BUS 0x424u
+#define SEND_BUS 0x90u    /* four channels: from one bus to the next */
+#define SLICE 32
+#define STATE_LOOPS 8
+#define STATE_EFFECT_SAMPLES 124
+#define MOVE_CARRY 0x3E2Eu /* move.w hs_carry(a6),d7: behind the last voice of a slice */
 #define MULU_VOLUME 0xC0EAu /* mulu.w d16(a2),d0: where control: turns the volume into gain */
 
 static uint32_t g_work, g_state, g_out, g_length;
@@ -52,6 +69,16 @@ static double g_phase;             /* where in it, in samples */
 static int g_order, g_row;         /* the song position at its end */
 static int g_making, g_slices, g_cost;
 static double g_owed;              /* slices this call should have made */
+
+#define SCOPES 32
+#define VIEW 128
+enum { COUNT_SAMPLES, COUNT_CONTROL, COUNT_KEEP_MONO = COUNT_CONTROL + 4, COUNT_ACID_SENT, COUNTS };
+#define CORE_COUNTS 21
+static int16_t g_scope[2][SCOPES][MAX_BLOCK]; /* the block that sounds and the one being made */
+static int16_t g_view[SCOPES][VIEW];
+static int g_sounding, g_voice = -1;
+static int32_t g_bus[4][SLICE];               /* the bus before the voice that is mixed now */
+static uint32_t g_count[COUNTS], g_core_count[CORE_COUNTS];
 
 static void begin(uint32_t entry, const uint32_t *a, int an, const uint32_t *d, int dn) {
   int i;
@@ -85,6 +112,7 @@ static uint32_t call(uint32_t entry, uint32_t a0, uint32_t a1, uint32_t d0, uint
 
 static void begin_block(void) {
   const uint32_t a[5] = {g_work, g_out, g_out + MAX_BLOCK, g_out + 2 * MAX_BLOCK, g_out + 3 * MAX_BLOCK};
+  memset(g_scope[!g_sounding], 0, sizeof g_scope[0]);
   begin(HY_MIX_BLOCK, a, 5, NULL, 0);
   g_making = 1;
   g_slices = 0;
@@ -123,35 +151,109 @@ static void take_block(void) {
   }
   g_order = ah_rd16(g_state + STATE_ORDER);
   g_row = ah_rd16(g_state + STATE_ROW);
+  g_sounding = !g_sounding;
   g_making = 0;
 }
 
-/* A muted track reads volume 0 where its gain is made: it plays on unheard, sends included.
- * shortcut: the mask reaches tracks 1 to 32, widen it when a song has more. */
-static int read16(uint32_t addr, uint32_t ppc, uint16_t *v) {
-  const uint32_t at = addr - (g_work + VOICES + HV_VOLUME);
-  if (at >= (uint32_t)g_tracks * VOICE_SIZE || at % VOICE_SIZE || at / VOICE_SIZE > 31) return 0;
-  if (g_mask >> (at / VOICE_SIZE) & 1) return 0;
-  if (ah_rd16(ppc) != MULU_VOLUME) return 0;
-  *v = 0;
-  return 1;
+/* ---- what the core does while it mixes: mute, one scope per track, and the voices the cost meter counts ---- */
+
+/* The bus moved since the last voice: what that track added, its louder side. */
+static void voice_ends(void) {
+  const int count = ah_rd16(g_work + HS_COUNT), carry = ah_rd16(g_work + HS_CARRY);
+  const int first = g_block - ah_rd16(g_work + HS_LEFT) - count;
+  int i, c;
+  for (i = 0; i < count && i < SLICE; i++) {
+    int32_t best = 0;
+    for (c = 0; c < (g_four ? 4 : 2); c++) {
+      const uint32_t at = g_four ? (uint32_t)c * SEND_BUS + (uint32_t)(carry + i) * 4 : (uint32_t)(carry + i) * 8 + (uint32_t)c * 4;
+      const int32_t now = (int32_t)ah_rd32(g_work + HS_BUS + at);
+      const int32_t added = (int32_t)((uint32_t)now - (uint32_t)g_bus[c][i]);
+      g_bus[c][i] = now;
+      if ((added < 0 ? -(double)added : added) > (best < 0 ? -(double)best : best)) best = added;
+    }
+    if (g_voice < 0 || g_voice >= SCOPES || first + i < 0 || first + i >= g_block) continue;
+    best /= 2048; /* the bus holds a sample of 16 bits 2048 times */
+    g_scope[!g_sounding][g_voice][first + i] = (int16_t)(best > 32767 ? 32767 : best < -32768 ? -32768 : best);
+  }
 }
 
-void hy_wasm_set_mute_mask(uint32_t mask) {
-  static const AhHooks hooks = {read16, NULL, NULL, NULL};
-  g_mask = mask;
-  ah_set_hooks(mask == 0xFFFFFFFFu ? NULL : &hooks);
+/* The cost table prices the control work of a voice, and a kept mono result, by these (cost-table.json, plan 11.1). */
+static void count_voice(uint32_t voice) {
+  const unsigned char *patch = ah_ram + voice + HV_PATCH;
+  const int count = ah_rd16(g_work + HS_COUNT), kind = ah_rd16(voice + HV_KIND);
+  const int shaped = kind == KIND_ACID || patch[12] & 6, filter = kind == KIND_ACID || patch[12] & 2;
+  const int moves = kind == KIND_SYNTH && (patch[32] || (patch[35] && ah_rd32(voice + HV_PENV)) || (ah_rd16(voice + HV_GLIDEFROM) && ah_rd32(voice + HV_GLIDE)));
+  g_count[COUNT_CONTROL + (filter ? 1 : 0) + (moves ? 2 : 0)] += count;
+  if (!shaped || !(ah_rd32(voice + HV_PATCH + 4) & ah_rd32(g_work + HS_SENDMASK))) return;
+  g_count[COUNT_KEEP_MONO] += count;
+  if (kind == KIND_ACID) g_count[COUNT_ACID_SENT] += count;
+}
+
+/* The core reads the volume of a voice just before it adds that voice to the bus, and hs_carry into d7 behind the last one.
+ * A muted track reads volume 0 where its gain is made: it plays on unheard, sends included.
+ * shortcut: mask and scopes reach tracks 1 to 32, widen them when a song has more. */
+static int read16(uint32_t addr, uint32_t ppc, uint16_t *v) {
+  const uint32_t at = addr - (g_work + VOICES + HV_VOLUME);
+  if (at < (uint32_t)g_tracks * VOICE_SIZE && at % VOICE_SIZE == 0 && ah_rd16(ppc) == MULU_VOLUME) {
+    voice_ends();
+    g_voice = (int)(at / VOICE_SIZE);
+    count_voice(addr - HV_VOLUME);
+    if (g_voice >= SCOPES || g_mask >> g_voice & 1) return 0;
+    *v = 0;
+    return 1;
+  }
+  if (addr == g_work + HS_CARRY && ah_rd16(ppc) == MOVE_CARRY) {
+    voice_ends();
+    memset(g_bus, 0, sizeof g_bus); /* the core clears the bus for the next slice */
+    g_voice = -1;
+    g_count[COUNT_SAMPLES] += ah_rd16(g_work + HS_COUNT);
+  }
+  return 0;
+}
+
+void hy_wasm_set_mute_mask(uint32_t mask) { g_mask = mask; }
+
+int hy_wasm_tracks(void) { return g_loaded ? g_tracks : 0; }
+
+/* What a track (from 0) played in the last render, 16 bits, one sample per output frame up to 128. */
+const int16_t *hy_wasm_scope(int track) { return g_view[track & (SCOPES - 1)]; }
+
+static void forget_counts(void) {
+  memset(g_count, 0, sizeof g_count);
+  memset(g_core_count, 0, sizeof g_core_count);
+  memset(g_scope, 0, sizeof g_scope);
+  memset(g_bus, 0, sizeof g_bus);
+  g_voice = -1;
+}
+
+/* The work since the last call, in samples: all samples; the core's 16 loop counters; its four effect counters and the
+ * samples sent; voices by control work (plain, filter, moving pitch, both); mono results kept; acid voices with a send.
+ * Then four channels, correction table, and Paula's period. amigaHybridCost.ts prices them. */
+void hy_wasm_load_counts(int *out) {
+  int i, n = 0;
+  out[n++] = (int)g_count[COUNT_SAMPLES];
+  for (i = 0; i < CORE_COUNTS; i++) {
+    const uint32_t now = g_loaded ? ah_rd32(g_state + (i < 16 ? STATE_LOOPS + (uint32_t)i * 4 : STATE_EFFECT_SAMPLES + (uint32_t)(i - 16) * 4)) : 0;
+    out[n++] = (int)(now - g_core_count[i]);
+    g_core_count[i] = now;
+  }
+  for (i = COUNT_CONTROL; i < COUNTS; i++) out[n++] = (int)g_count[i];
+  out[n++] = g_four;
+  out[n++] = ah_ram[SONG + 7] >> 1 & 1;
+  out[n++] = g_period;
+  memset(g_count, 0, sizeof g_count);
 }
 
 const char *hy_wasm_check(const unsigned char *file, unsigned long length) { return hy_validate(file, length); }
 
 /* Loads a song from its start. 0, or -1 refused by the validator, -2 too large, -3 the core did not answer. */
 int hy_wasm_load(const unsigned char *file, unsigned long length, int sampleRate) {
+  static const AhHooks hooks = {read16, NULL, NULL, NULL};
   g_loaded = g_making = 0;
   if (hy_validate(file, length)) return -1;
   if (length > AH_RAM_SIZE - SONG - STACK_SIZE) return -2;
   ah_reset(sampleRate);
-  hy_wasm_set_mute_mask(g_mask);
+  ah_set_hooks(&hooks);
   ah_wr16(RETURN_ADDR, 0x4E72); /* stop #$2700 */
   ah_wr16(RETURN_ADDR + 2, 0x2700);
   _Static_assert(CORE + sizeof g_hy_core <= SONG, "the core reaches into the song");
@@ -176,6 +278,7 @@ int hy_wasm_load(const unsigned char *file, unsigned long length, int sampleRate
   g_order = g_row = 0;
   g_owed = 0;
   g_cost = 1;
+  forget_counts();
   memset(g_now, 0, sizeof g_now);
   return 0;
 }
@@ -221,6 +324,18 @@ void hy_wasm_set_pos(int order, int row) {
   if (g_loaded) call(HY_SET_POS, g_work, 0, (uint32_t)order, (uint32_t)row, 0);
 }
 
+/* Play from a position as a song just loaded would: no note, echo or block of the old place sounds on. */
+void hy_wasm_seek(int order, int row) {
+  finish_block();
+  if (!g_loaded) return;
+  memset(ah_ram + g_work, 0, g_out - g_work);
+  call(HY_INIT, SONG, g_work, 0, 0, 0);
+  hy_wasm_set_pos(order, row);
+  g_making = 0;
+  g_phase = g_block;
+  forget_counts();
+}
+
 /* track from 0, instrument from 1, note 1-96, volume 0-64 */
 void hy_wasm_note_on(int track, int instrument, int note, int volume) {
   finish_block();
@@ -240,6 +355,7 @@ int hy_wasm_render(float *out, int frames) {
   const double step = AH_PAULA_HZ / g_period / g_rate;
   for (int n = 0; n < frames; n++) {
     double left = 0, right = 0, need = step;
+    int c, i = 0;
     while (need > 1e-9) {
       if (g_phase >= g_block) {
         if (!g_making) begin_block();
@@ -249,7 +365,7 @@ int hy_wasm_render(float *out, int frames) {
         begin_block();
         g_owed = 0;
       }
-      const int i = (int)g_phase;
+      i = (int)g_phase;
       double part = i + 1 - g_phase;
       if (part > need) part = need;
       left += g_now[i * 2] * part;
@@ -260,6 +376,8 @@ int hy_wasm_render(float *out, int frames) {
     }
     out[n * 2] = (float)(left / step);
     out[n * 2 + 1] = (float)(right / step);
+    /* shortcut: a scope takes the nearest sample, average as above when a scope must be exact. */
+    if (n < VIEW) for (c = 0; c < g_tracks && c < SCOPES; c++) g_view[c][n] = g_scope[g_sounding][c][i];
   }
   /* The next block's share of this call, a quarter ahead of need. */
   if (!g_making) begin_block();

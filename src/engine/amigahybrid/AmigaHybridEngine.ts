@@ -6,6 +6,8 @@
  */
 
 import { PositionCallbacks, type EnginePositionUpdate } from '@engine/wasm/PositionCallbacks';
+import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
+import { hybridLoadPercent, useAmigaHybridLoad } from './amigaHybridCost';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import {
   WASMSingletonBase,
@@ -60,6 +62,18 @@ export class AmigaHybridEngine extends WASMSingletonBase {
         case 'moduleLoaded':
           this.settleModuleLoad();
           break;
+        case 'tracks':
+          // The channel VU meters and the scopes read this store: one entry per track.
+          useOscilloscopeStore.getState().setChipInfo(data.tracks, 0, Array.from({ length: data.tracks }, (_, c) => `Channel ${c + 1}`));
+          break;
+        case 'oscData':
+          if (Array.isArray(data.channels)) {
+            useOscilloscopeStore.getState().updateChannelData(data.channels, data.frame ?? 0, data.sampleRate ?? 0);
+          }
+          break;
+        case 'load':
+          useAmigaHybridLoad.setState({ percent: data.counts ? hybridLoadPercent(data.counts) : null });
+          break;
         case 'position':
           this._positions.emit(data);
           break;
@@ -91,6 +105,11 @@ export class AmigaHybridEngine extends WASMSingletonBase {
     this.workletNode?.port.postMessage({ type: 'swapModule', moduleData: song });
   }
 
+  /** Play on from a song position and row (play from the cursor). */
+  seekToRow(songPos: number, row: number): void {
+    this.workletNode?.port.postMessage({ type: 'seekToRow', songPos, row });
+  }
+
   play(): void { /* the song starts on load */ }
 
   /** Bit N set = track N+1 audible - the mixer's solo/mute. */
@@ -108,6 +127,8 @@ export class AmigaHybridEngine extends WASMSingletonBase {
   override dispose(): void {
     this._positions.clear();
     super.dispose();
-    if (AmigaHybridEngine.instance === this) AmigaHybridEngine.instance = null;
+    if (AmigaHybridEngine.instance !== this) return;
+    AmigaHybridEngine.instance = null;
+    useAmigaHybridLoad.setState({ percent: null });
   }
 }
