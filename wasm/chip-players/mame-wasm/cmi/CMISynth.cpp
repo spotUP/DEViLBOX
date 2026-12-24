@@ -1189,6 +1189,17 @@ public:
         }
     }
 
+    /** Starts the wave of every held voice again, as the RSTB pulse of the channel card does. */
+    void phaseReset() {
+        for (int i = 0; i < MAX_POLY; i++) {
+            auto& v = m_voices[i];
+            if (!v.active || v.in_release) continue;
+            v.sample_phase = 0.0;
+            v.set_wave_addr_lsb(0);
+            v.set_wave_addr_msb(0x80 | v.ws);
+        }
+    }
+
     void allNotesOff() {
         for (int i = 0; i < MAX_POLY; i++) {
             m_voices[i].active = false;
@@ -1382,6 +1393,7 @@ EMSCRIPTEN_BINDINGS(CMISynth) {
         .function("noteOn", &CMISynth::noteOn)
         .function("noteOff", &CMISynth::noteOff)
         .function("allNotesOff", &CMISynth::allNotesOff)
+        .function("phaseReset", &CMISynth::phaseReset)
         .function("setParameter", &CMISynth::setParameter)
         .function("loadSample", &CMISynth::loadSample)
         .function("loadSampleAll", &CMISynth::loadSampleAll)

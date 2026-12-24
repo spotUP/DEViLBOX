@@ -45,6 +45,9 @@ class SN76477Processor extends MameChipProcessor {
       case 'setAmplitude':
         if (this.synth) this.synth.setAmplitude(data.value);
         return true;
+      case 'setNoteDuty':
+        if (this.synth) this.synth.setNoteDuty(data.value);
+        return true;
       case 'setVCOMode':
         if (this.synth) this.synth.setVCOMode(data.value);
         return true;

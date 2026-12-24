@@ -197,6 +197,11 @@ export class ASCSynth extends MAMEBaseSynth {
     if (!this.workletNode || this._disposed) return;
     this.workletNode.port.postMessage({ type, value });
   }
+
+  /** Wave of the held note, 0-7 */
+  protected override writeWavetableSelect(index: number): void {
+    this.post({ type: 'setWaveform', value: index });
+  }
 }
 
 export default ASCSynth;

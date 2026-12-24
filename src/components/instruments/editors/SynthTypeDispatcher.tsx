@@ -2800,12 +2800,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                   instrumentId={instrument.id}
                   macros={macros}
                   onChange={handleMacrosChange}
-                  chipCapabilities={{
-                    hasWavetable: chipCaps.hasWavetable,
-                    hasFM: chipCaps.hasFM,
-                    hasNoise: chipCaps.hasNoise,
-                    hasPanning: chipCaps.hasPanning,
-                  }}
+                  chipCapabilities={chipCaps}
                 />
               </Suspense>
 

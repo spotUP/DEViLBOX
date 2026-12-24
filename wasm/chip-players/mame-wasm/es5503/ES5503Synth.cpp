@@ -337,6 +337,14 @@ public:
         }
     }
 
+    /** Starts the wave of every held voice again, as clearing the halt bit does (register 0xa0). */
+    void phaseReset() {
+        for (int i = 0; i < MAX_OSCILLATORS; i++) {
+            auto& osc = m_oscillators[i];
+            if (osc.midiNote >= 0 && !osc.releasing && !(osc.control & 1)) osc.accumulator = 0;
+        }
+    }
+
     void allNotesOff() {
         for (int i = 0; i < MAX_OSCILLATORS; i++) {
             m_oscillators[i].releasing = true;
@@ -778,6 +786,7 @@ EMSCRIPTEN_BINDINGS(ES5503Synth_bindings) {
         .function("noteOn", &devilbox::ES5503Synth::noteOn)
         .function("noteOff", &devilbox::ES5503Synth::noteOff)
         .function("allNotesOff", &devilbox::ES5503Synth::allNotesOff)
+        .function("phaseReset", &devilbox::ES5503Synth::phaseReset)
         .function("controlChange", &devilbox::ES5503Synth::controlChange)
         .function("pitchBend", &devilbox::ES5503Synth::pitchBend)
         .function("programChange", &devilbox::ES5503Synth::programChange)

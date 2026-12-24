@@ -456,6 +456,13 @@ public:
         }
     }
 
+    /** Starts the wave of every held voice again, with the key on register of the chip. */
+    void phaseReset() {
+        for (int i = 0; i < NUM_CHANNELS; i++) {
+            if (m_chan[i].midi_active && !m_chan[i].in_release) control_w(i >> 4, 1 << (i & 15));
+        }
+    }
+
     void allNotesOff() {
         for (int i = 0; i < NUM_CHANNELS; i++) {
             m_chan[i].midi_active = false;
@@ -704,6 +711,7 @@ EMSCRIPTEN_BINDINGS(ZSG2Synth) {
         .function("noteOn", &ZSG2Synth::noteOn)
         .function("noteOff", &ZSG2Synth::noteOff)
         .function("allNotesOff", &ZSG2Synth::allNotesOff)
+        .function("phaseReset", &ZSG2Synth::phaseReset)
         .function("setParameter", &ZSG2Synth::setParameter)
         .function("controlChange", &ZSG2Synth::controlChange)
         .function("pitchBend", &ZSG2Synth::pitchBend)

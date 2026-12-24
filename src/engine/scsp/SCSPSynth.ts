@@ -161,6 +161,11 @@ export class SCSPSynth extends MAMEBaseSynth {
   setMasterVolume(val: number): void {
     this.setParameterById(SCSPParam.MASTER_VOLUME, val);
   }
+
+  /** Feedback 0-7 of the held note */
+  protected override setFMFeedback(feedback: number): void {
+    this.post({ type: 'setFeedback', value: feedback });
+  }
 }
 
 export default SCSPSynth;

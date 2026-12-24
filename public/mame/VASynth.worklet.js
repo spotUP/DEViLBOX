@@ -14,6 +14,12 @@ class VASynthProcessor extends MameChipProcessor {
   synthClass = 'VASynth';
   deleteSynthOnCleanup = true;
 
+  handleChipMessage(data) {
+    if (data.type !== 'setWaveform') return false;
+    if (this.synth) this.synth.setWaveform(data.value);
+    return true;
+  }
+
 }
 
 registerProcessor('vasynth-processor', VASynthProcessor);

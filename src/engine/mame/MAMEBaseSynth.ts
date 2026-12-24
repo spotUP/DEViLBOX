@@ -568,7 +568,9 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
   /**
    * Write phase reset
    */
-  protected writePhaseReset(): void {}
+  protected writePhaseReset(): void {
+    this.post({ type: 'phaseReset' });
+  }
 
   // ===========================================================================
   // FM Operator Control (override in FM synths)
@@ -712,6 +714,7 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
   protected resetMacros(): void {
     this.macros.forEach(macro => {
       macro.position = 0;
+      macro.holding = false;
       macro.released = false;
     });
 
@@ -736,6 +739,7 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
       // Jump to release point if set
       if (macro.release >= 0 && macro.release < macro.data.length) {
         macro.position = macro.release;
+        macro.holding = false;
       }
     });
 
@@ -773,8 +777,8 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
       if (pos >= macro.data.length) pos = macro.data.length - 1;
       const val = macro.data[pos];
 
-      // Apply macro value
-      this.applyMacroValue(type, val);
+      // A Phase Reset held at its last step would restart the wave on every tick
+      if (!(macro.holding && type === MacroType.PHASE_RESET)) this.applyMacroValue(type, val);
 
       // Advance position
       pos++;
@@ -784,6 +788,7 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
           pos = macro.loop;
         } else {
           pos = macro.data.length - 1;  // Stay at last value
+          macro.holding = true;
         }
       }
       macro.position = pos;

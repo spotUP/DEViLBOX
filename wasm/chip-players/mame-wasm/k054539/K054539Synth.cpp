@@ -302,6 +302,13 @@ public:
         m_channels[ch].active = false;
     }
 
+    /** Starts the wave of every held voice again, as a key on written to a playing channel does. */
+    void phaseReset() {
+        for (int i = 0; i < NUM_CHANNELS; i++) {
+            if (m_channels[i].active) keyOn(i);
+        }
+    }
+
     void allNotesOff() {
         for (int ch = 0; ch < NUM_CHANNELS; ch++) {
             m_channels[ch].active = false;
@@ -578,6 +585,7 @@ EMSCRIPTEN_BINDINGS(k054539_synth) {
         .function("pitchBend", &K054539Synth::pitchBend)
         .function("noteOff", &K054539Synth::noteOff)
         .function("allNotesOff", &K054539Synth::allNotesOff)
+        .function("phaseReset", &K054539Synth::phaseReset)
         .function("setParameter", &K054539Synth::setParameter)
         .function("process", &K054539Synth::processJS)
         .function("isInitialized", &K054539Synth::isInitialized);

@@ -106,6 +106,13 @@ public:
         }
     };
 
+    // Held notes start again at the beginning of their sample
+    void phaseReset() {
+        for (Voice& v : m_voice) {
+            if (v.playing()) v.osc.acc = v.osc.start;
+        }
+    }
+
     // Bends every sounding voice, in semitones
     void pitchBend(float semitones) {
         m_bend = std::pow(2.0, semitones / 12.0);
@@ -621,6 +628,7 @@ EMSCRIPTEN_BINDINGS(ICS2115Synth) {
         .function("noteOn", &ICS2115Synth::noteOn)
         .function("pitchBend", &ICS2115Synth::pitchBend)
         .function("noteOff", &ICS2115Synth::noteOff)
+        .function("phaseReset", &ICS2115Synth::phaseReset)
         .function("allNotesOff", &ICS2115Synth::allNotesOff)
         .function("writeRegister", &ICS2115Synth::writeRegister)
         .function("setParameter", &ICS2115Synth::setParameter)

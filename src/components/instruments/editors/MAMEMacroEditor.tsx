@@ -19,7 +19,12 @@
 import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import { Trash2, ChevronDown } from 'lucide-react';
 import { getToneEngine } from '@engine/ToneEngine';
-import { MacroType } from '@engine/mame/MAMEMacroTypes';
+import {
+  DEFAULT_CHIP_CAPABILITIES,
+  MacroType,
+  getOfferedMacroTypes,
+  type MAMEChipCapabilities,
+} from '@engine/mame/MAMEMacroTypes';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { resolveColor, withAlpha } from '@components/ui/controlColor';
 import { useThemeRevision } from '@hooks/useThemeRevision';
@@ -52,12 +57,7 @@ interface MAMEMacroEditorProps {
   instrumentId: number;
   macros: MacroData[];
   onChange: (macros: MacroData[]) => void;
-  chipCapabilities?: {
-    hasWavetable?: boolean;
-    hasFM?: boolean;
-    hasNoise?: boolean;
-    hasPanning?: boolean;
-  };
+  chipCapabilities?: MAMEChipCapabilities;
 }
 
 // ============================================================================
@@ -440,32 +440,14 @@ export function MAMEMacroEditor({
   instrumentId,
   macros,
   onChange,
-  chipCapabilities = {},
+  chipCapabilities = DEFAULT_CHIP_CAPABILITIES,
 }: MAMEMacroEditorProps) {
   const [presetMenuOpen, setPresetMenuOpen] = useState<number | null>(null);
 
   const { } = useInstrumentColors('#00d4aa');
 
   // Determine which macro types to show based on chip capabilities
-  const availableMacroTypes = useMemo(() => {
-    const types: MacroType[] = [MacroType.VOLUME, MacroType.ARPEGGIO, MacroType.PITCH];
-
-    if (chipCapabilities.hasWavetable) {
-      types.push(MacroType.WAVETABLE);
-    }
-    if (chipCapabilities.hasNoise) {
-      types.push(MacroType.DUTY);
-    }
-    if (chipCapabilities.hasPanning) {
-      types.push(MacroType.PANNING);
-    }
-    if (chipCapabilities.hasFM) {
-      types.push(MacroType.ALG, MacroType.FB);
-    }
-    types.push(MacroType.PHASE_RESET);
-
-    return types;
-  }, [chipCapabilities]);
+  const availableMacroTypes = useMemo(() => getOfferedMacroTypes(chipCapabilities), [chipCapabilities]);
 
   // Get macro by type or create default
   const getMacro = useCallback((type: MacroType): MacroData => {

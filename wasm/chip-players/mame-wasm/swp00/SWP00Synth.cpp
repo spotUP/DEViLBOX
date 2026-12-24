@@ -824,6 +824,18 @@ public:
         }
     }
 
+    /** Starts the wave of every held voice again, as a key on does: envelope and filter start again too. */
+    void phaseReset() {
+        for (int i = 0; i < MAX_POLY; i++) {
+            if (!m_voice_active[i] || m_voice_in_release[i]) continue;
+            m_streaming[i].keyon();
+            m_envelope[i].keyon();
+            m_filter[i].keyon();
+            m_lfo[i].keyon();
+            m_mixer[i].keyon();
+        }
+    }
+
     void allNotesOff() {
         for(int i = 0; i < MAX_POLY; i++) {
             m_voice_active[i] = false;
@@ -1034,6 +1046,7 @@ EMSCRIPTEN_BINDINGS(SWP00Synth) {
         .function("noteOn", &SWP00Synth::noteOn)
         .function("noteOff", &SWP00Synth::noteOff)
         .function("allNotesOff", &SWP00Synth::allNotesOff)
+        .function("phaseReset", &SWP00Synth::phaseReset)
         .function("setParameter", &SWP00Synth::setParameter)
         .function("controlChange", &SWP00Synth::controlChange)
         .function("pitchBend", &SWP00Synth::pitchBend)

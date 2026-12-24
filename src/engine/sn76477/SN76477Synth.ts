@@ -308,6 +308,11 @@ export class SN76477Synth extends MAMEBaseSynth {
     if (!this.workletNode || this._disposed) return;
     this.workletNode.port.postMessage({ type, value });
   }
+
+  /** Pulse width of the held note, 0-7 (4 = 50 percent) */
+  protected override writeDuty(duty: number): void {
+    this.post({ type: 'setNoteDuty', value: duty });
+  }
 }
 
 export default SN76477Synth;

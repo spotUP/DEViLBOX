@@ -158,6 +158,9 @@ export class MameChipProcessor extends AudioWorkletProcessor {
       case 'setVolume':
         if (this.synth && this.synth.setVolume) this.synth.setVolume(data.value);
         break;
+      case 'phaseReset':
+        if (this.synth && this.synth.phaseReset) this.synth.phaseReset();
+        break;
       case 'setMode':
         if (this.synth && this.synth.setMode) this.synth.setMode(data.value);
         break;

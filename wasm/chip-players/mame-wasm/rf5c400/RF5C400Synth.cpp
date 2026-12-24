@@ -149,6 +149,13 @@ public:
         }
     }
 
+    /** Starts the wave of every held voice again, as a key on written to a playing channel does. */
+    void phaseReset() {
+        for (int i = 0; i < 32; i++) {
+            if (m_channelNote[i] != 0) m_channel[i].pos = channelStart(m_channel[i]) << 16;
+        }
+    }
+
     void allNotesOff() {
         for (int i = 0; i < 32; i++) {
             m_channelNote[i] = 0;
@@ -547,6 +554,7 @@ EMSCRIPTEN_BINDINGS(RF5C400Module) {
         .function("pitchBend", &RF5C400Synth::pitchBend)
         .function("noteOff", &RF5C400Synth::noteOff)
         .function("allNotesOff", &RF5C400Synth::allNotesOff)
+        .function("phaseReset", &RF5C400Synth::phaseReset)
         .function("setParameter", &RF5C400Synth::setParameter)
         .function("process", &RF5C400Synth::process);
 }

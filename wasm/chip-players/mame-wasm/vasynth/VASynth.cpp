@@ -273,6 +273,7 @@ struct Voice {
     bool active;
 
     // Oscillators
+    int osc1Wave;       // Wave of this note, -1 = the instrument's wave
     float osc1Phase;
     float osc2Phase;
     float osc1Freq;
@@ -291,6 +292,7 @@ struct Voice {
         midiNote = -1;
         velocity = 0;
         active = false;
+        osc1Wave = -1;
         osc1Phase = 0;
         osc2Phase = 0;
         osc1Freq = 0;
@@ -378,6 +380,7 @@ public:
         v->osc1Freq = freq;
         v->osc2Freq = freq * std::pow(2.0f, osc2Detune_ / 12.0f);
 
+        v->osc1Wave = -1;
         v->osc1Phase = 0;
         v->osc2Phase = 0.3f;  // offset for detune character
 
@@ -402,6 +405,24 @@ public:
             if (voices_[i].active && voices_[i].midiNote == note) {
                 voices_[i].ampEnv.release();
                 voices_[i].filterEnv.release();
+            }
+        }
+    }
+
+    // Oscillator 1 wave of the held notes only; the next note plays the instrument's wave
+    void setWaveform(int index) {
+        const int wave = std::max(0, std::min(4, index));
+        for (Voice& v : voices_) {
+            if (v.active && v.ampEnv.stage != RCEnvelope::RELEASE) v.osc1Wave = wave;
+        }
+    }
+
+    // Held notes start their waves again, as in noteOn
+    void phaseReset() {
+        for (Voice& v : voices_) {
+            if (v.active && v.ampEnv.stage != RCEnvelope::RELEASE) {
+                v.osc1Phase = 0;
+                v.osc2Phase = 0.3f;
             }
         }
     }
@@ -443,7 +464,7 @@ public:
                 }
 
                 // Generate oscillators
-                float osc1 = generateOsc(osc1Wave_, voice.osc1Phase);
+                float osc1 = generateOsc(voice.osc1Wave >= 0 ? voice.osc1Wave : osc1Wave_, voice.osc1Phase);
                 float osc2 = generateOsc(osc2Wave_, voice.osc2Phase);
 
                 // Mix oscillators
@@ -753,6 +774,8 @@ EMSCRIPTEN_BINDINGS(VASynthModule) {
         .function("noteOn", &VASynth::noteOn)
         .function("noteOff", &VASynth::noteOff)
         .function("allNotesOff", &VASynth::allNotesOff)
+        .function("setWaveform", &VASynth::setWaveform)
+        .function("phaseReset", &VASynth::phaseReset)
         .function("process", &VASynth::process)
         .function("setParameter", &VASynth::setParameter)
         .function("setVolume", &VASynth::setVolume)

@@ -43,9 +43,11 @@ namespace devilbox {
 using u8 = uint8_t;
 using u16 = uint16_t;
 using u32 = uint32_t;
+using u64 = uint64_t;
 using s8 = int8_t;
 using s16 = int16_t;
 using s32 = int32_t;
+using s64 = int64_t;
 
 // SCSP Constants
 static constexpr int SCSP_SLOTS = 32;
@@ -88,16 +90,16 @@ enum class EGState { ATTACK, DECAY1, DECAY2, RELEASE };
 struct SCSPSlot {
     // Sample parameters
     u32 sampleAddr = 0;      // Sample start address in RAM
-    u32 loopStart = 0;       // Loop start offset
-    u32 loopEnd = 0;         // Loop end offset
+    u32 loopStart = 0;       // Loop start (LSA), in samples from sampleAddr
+    u32 loopEnd = 0;         // Loop end (LEA), in samples from sampleAddr
     bool loop = false;       // Loop enable
     bool pcm8bit = false;    // 8-bit mode (vs 16-bit)
 
     // Pitch
     int octave = 0;          // Octave (-8 to +7)
     u16 fns = 0;             // Frequency number (10-bit)
-    u32 curAddr = 0;         // Current address (24.8 fixed point)
-    u32 step = 0;            // Pitch step (24.8 fixed point)
+    u64 curAddr = 0;         // Position in samples from sampleAddr (16 fraction bits)
+    u32 step = 0;            // Samples per output sample (16 fraction bits)
 
     // Envelope
     EGState egState = EGState::RELEASE;
@@ -122,7 +124,8 @@ struct SCSPSlot {
     // State
     bool active = false;
     bool keyOn = false;
-    s16 prevSample = 0;      // For interpolation
+    s16 out[2] = {0, 0};     // Last two outputs, newest first (the modulation input)
+    u8 mdl = 0;              // Modulation level (MDL) of the slot on itself, 0 = off
     int midiNote = 0;
 };
 
@@ -216,8 +219,7 @@ public:
         SCSPSlot& s = m_slots[slot];
 
         // Compute playback step from MIDI note frequency.
-        // Default waveform is DEFAULT_WAVE_SAMPLES samples (DEFAULT_WAVE_BYTES bytes) per cycle.
-        // step (24.8 fixed point) = freq * bytesPerCycle / sampleRate * 256
+        // Default waveform is DEFAULT_WAVE_SAMPLES samples per cycle.
         s.midiNote = midiNote;
         computeSlotStep(s);
 
@@ -230,8 +232,9 @@ public:
         s.egDL = 16;  // Sustain level
 
         // Reset playback position
-        s.curAddr = s.sampleAddr << 8;
-        s.prevSample = 0;
+        s.curAddr = 0;
+        s.out[0] = s.out[1] = 0;
+        s.mdl = 0;
 
         // Start envelope
         s.egState = EGState::ATTACK;
@@ -306,6 +309,19 @@ public:
         }
     }
 
+    /**
+     * Feedback 0-7 of the held notes: each slot takes its own output as modulation
+     * input (MDXSL and MDYSL on itself). 0 is off. 1 to 7 are hardware MDL steps 5 to 11,
+     * each twice as deep as the one before. Those steps are for a 1024-sample wave; the built-in wave has
+     * 256 samples, so the same depth is two steps lower.
+     */
+    void setFeedback(int feedback) {
+        const int fb = clamp_value(feedback, 0, 7);
+        for (SCSPSlot& s : m_slots) {
+            if (s.keyOn) s.mdl = fb > 0 ? static_cast<u8>(fb + 2) : 0;
+        }
+    }
+
     void programChange(int program) {
         // Could load preset configurations
     }
@@ -364,7 +380,7 @@ private:
         for (int slot = 0; slot < SCSP_SLOTS; slot++) {
             m_slots[slot].sampleAddr = 0;
             m_slots[slot].loopStart = 0;
-            m_slots[slot].loopEnd = DEFAULT_WAVE_BYTES;
+            m_slots[slot].loopEnd = DEFAULT_WAVE_SAMPLES;
             m_slots[slot].loop = true;
             m_slots[slot].pcm8bit = false;
         }
@@ -426,7 +442,7 @@ private:
     void computeSlotStep(SCSPSlot& s) {
         double bendFactor = pow(2.0, (m_pitchBend / 8192.0) * (2.0 / 12.0));
         double freq = 440.0 * pow(2.0, (s.midiNote - 69.0) / 12.0);
-        s.step = static_cast<u32>(freq * bendFactor * DEFAULT_WAVE_BYTES * 256.0 / m_sampleRate);
+        s.step = static_cast<u32>(std::lround(freq * bendFactor * DEFAULT_WAVE_SAMPLES * 65536.0 / m_sampleRate));
         if (s.step == 0) s.step = 1;
     }
 
@@ -437,7 +453,9 @@ private:
         return -1;
     }
 
-    s16 readSample(SCSPSlot& s, u32 addr) {
+    // index counts samples: a 16-bit sample is two bytes, so its address is always even from SA on
+    s16 readSample(const SCSPSlot& s, u32 index) const {
+        const u32 addr = s.sampleAddr + (s.pcm8bit ? index : index * 2);
         if (s.pcm8bit) {
             // 8-bit sample (signed)
             if (addr < m_sampleRAM.size()) {
@@ -489,6 +507,19 @@ private:
         return s.egVolume >> EG_SHIFT;
     }
 
+    // Sample index moved by the slot's own output, as MAME's SCSP does it (average of
+    // two outputs, scaled by MDL). The hardware reads past the loop; here the wave
+    // repeats, because only one cycle of it is in the RAM.
+    u32 modulatedAddress(const SCSPSlot& s, u32 index) const {
+        const s32 length = static_cast<s32>(s.loopEnd) - static_cast<s32>(s.loopStart);
+        if (length <= 0) return index;
+        const s32 samples = (((s.out[0] + s.out[1]) / 2) * 1024) >> (0x1A - s.mdl);
+        const s32 start = static_cast<s32>(s.loopStart);
+        s32 offset = (static_cast<s32>(index) - start + samples) % length;
+        if (offset < 0) offset += length;
+        return static_cast<u32>(start + offset);
+    }
+
     void processSlot(int slotIdx, float* outputL, float* outputR, int numSamples) {
         SCSPSlot& s = m_slots[slotIdx];
 
@@ -496,16 +527,20 @@ private:
         float panR = m_panR[s.pan & 0x1F];
 
         for (int i = 0; i < numSamples; i++) {
-            // Get current sample position
-            u32 addr = s.curAddr >> 8;
-            int frac = s.curAddr & 0xFF;
-
-            // Read samples for interpolation
-            s16 samp0 = readSample(s, addr);
-            s16 samp1 = readSample(s, addr + (s.pcm8bit ? 1 : 2));
+            // The sample at the position and the one after it, which is the loop start at the end of the loop
+            u32 index = static_cast<u32>(s.curAddr >> 16);
+            u32 next = index + 1;
+            if (s.loop && next >= s.loopEnd) next = s.loopStart;
+            const int frac = s.curAddr & 0xFFFF;
+            if (s.mdl) {
+                index = modulatedAddress(s, index);
+                next = modulatedAddress(s, next);
+            }
+            const s32 samp0 = readSample(s, index);
+            const s32 samp1 = readSample(s, next);
 
             // Linear interpolation
-            s32 sample = samp0 + ((samp1 - samp0) * frac >> 8);
+            s32 sample = samp0 + static_cast<s32>((static_cast<s64>(samp1 - samp0) * frac) >> 16);
 
             // Update envelope
             int egVol = updateEnvelope(s);
@@ -514,6 +549,8 @@ private:
             // Apply envelope and total level
             sample = (sample * egVol) >> 10;
             sample = (sample * (255 - s.totalLevel)) >> 8;
+            s.out[1] = s.out[0];
+            s.out[0] = static_cast<s16>(sample);
 
             // Convert to float and add to output
             float fsample = sample / 32768.0f;
@@ -524,10 +561,12 @@ private:
             s.curAddr += s.step;
 
             // Check loop/end
-            u32 endAddr = (s.sampleAddr + s.loopEnd) << 8;
-            if (s.curAddr >= endAddr) {
+            const u64 end = static_cast<u64>(s.loopEnd) << 16;
+            if (s.curAddr >= end) {
                 if (s.loop) {
-                    s.curAddr = (s.sampleAddr + s.loopStart) << 8;
+                    // What went past the end is kept, or every cycle would be late and the note flat
+                    const u64 start = static_cast<u64>(s.loopStart) << 16;
+                    s.curAddr = end > start ? start + (s.curAddr - end) % (end - start) : start;
                 } else {
                     s.active = false;
                     break;
@@ -575,6 +614,7 @@ EMSCRIPTEN_BINDINGS(SCSPSynth_bindings) {
         .function("controlChange", &devilbox::SCSPSynth::controlChange)
         .function("pitchBend", &devilbox::SCSPSynth::pitchBend)
         .function("programChange", &devilbox::SCSPSynth::programChange)
+        .function("setFeedback", &devilbox::SCSPSynth::setFeedback)
         .function("process", &devilbox::SCSPSynth::processJS);
 }
 #endif

@@ -343,6 +343,21 @@ public:
         }
     }
 
+    /** Starts the wave of every held voice again, as a key on written to a playing slot does: the envelope starts again too. */
+    void phaseReset() {
+        for (int g = 0; g < NUM_GROUPS; g++) {
+            if (!m_slots[g].active || m_slots[g].env_state == ENV_RELEASE) continue;
+            for (int op = 0; op < 4; op++) {
+                YMF271Slot* slot = &m_slots[g + op * 12];
+                init_envelope(slot);
+                init_lfo(slot);
+                calculate_step(slot);
+                slot->active = 1;
+                slot->stepptr = 0;
+            }
+        }
+    }
+
     void allNotesOff() {
         for (int i = 0; i < NUM_SLOTS; i++) {
             m_slots[i].active = 0;
@@ -1043,6 +1058,7 @@ EMSCRIPTEN_BINDINGS(ymf271_synth) {
         .function("setOperatorParam", &YMF271Synth::setOperatorParam)
         .function("noteOff", &YMF271Synth::noteOff)
         .function("allNotesOff", &YMF271Synth::allNotesOff)
+        .function("phaseReset", &YMF271Synth::phaseReset)
         .function("setParameter", &YMF271Synth::setParameter)
         .function("getParameter", &YMF271Synth::getParameter)
         .function("process", &YMF271Synth::processJS)

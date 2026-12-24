@@ -291,6 +291,21 @@ public:
         m_noise_clock_res = clamp(m_noise_clock_res, NOISE_MIN_CLOCK_RES, NOISE_MAX_CLOCK_RES);
     }
 
+    /**
+     * Pulse width of the sounding note in 8 steps, 18 to 74 percent (step 4 is 50).
+     * The next note uses the pitch control voltage again. 100 percent, the end of the
+     * chip's range, is left out: the VCO stands still there.
+     */
+    void setNoteDuty(int step) {
+        m_note_duty = VCO_MIN_DUTY_CYCLE / 100.0 + 0.08 * std::max(0, std::min(7, step));
+    }
+
+    /** Restart the VCO cycle: the external voltage pin forces the VCO capacitor low. */
+    void phaseReset() {
+        m_vco_cap_voltage = VCO_CAP_VOLTAGE_MIN;
+        m_vco_out_ff = 0;
+    }
+
     /** Set VCO duty cycle (0.18 to 1.0, where 0.5 is 50%) */
     void setVCODutyCycle(double duty) {
         duty = clamp(duty, VCO_MIN_DUTY_CYCLE / 100.0, 1.0);
@@ -437,6 +452,7 @@ public:
 
         m_current_note = midiNote;
         m_velocity = velocity;
+        m_note_duty = 0;
 
         // Convert MIDI note to VCO frequency
         double freq = 440.0 * pow(2.0, (midiNote - 69) / 12.0);
@@ -857,6 +873,7 @@ private:
     }
 
     double computeVCODutyCycle() const {
+        if (m_note_duty > 0) return m_note_duty;
         double ret = 0.5;
         if (m_vco_voltage > 0 && m_pitch_voltage != VCO_DUTY_CYCLE_50) {
             ret = std::max(0.5 * (m_pitch_voltage / m_vco_voltage), VCO_MIN_DUTY_CYCLE / 100.0);
@@ -999,6 +1016,7 @@ private:
     double m_amplitude_res;
     double m_feedback_res;
     double m_pitch_voltage;
+    double m_note_duty = 0;  // Duty of the sounding note, 0 = from the pitch voltage
 
     // Internal state
     double m_one_shot_cap_voltage;
@@ -1041,6 +1059,8 @@ EMSCRIPTEN_BINDINGS(SN76477Synth_bindings) {
         // MIDI interface
         .function("noteOn", &devilbox::SN76477Synth::noteOn)
         .function("noteOff", &devilbox::SN76477Synth::noteOff)
+        .function("setNoteDuty", &devilbox::SN76477Synth::setNoteDuty)
+        .function("phaseReset", &devilbox::SN76477Synth::phaseReset)
         .function("allNotesOff", &devilbox::SN76477Synth::allNotesOff)
         .function("controlChange", &devilbox::SN76477Synth::controlChange)
         .function("pitchBend", &devilbox::SN76477Synth::pitchBend)

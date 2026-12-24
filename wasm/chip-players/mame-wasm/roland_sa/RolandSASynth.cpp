@@ -404,6 +404,14 @@ public:
         }
     }
 
+    /** Starts the wave of every held voice again, as flag bit 1 of a part does to its phase accumulator (IC9). */
+    void phaseReset() {
+        for (int i = 0; i < (int)NUM_VOICES; i++) {
+            if (!m_voices[i].active || m_voices[i].releasing) continue;
+            for (auto& part : m_parts[i]) part.sub_phase = 0;
+        }
+    }
+
     void allNotesOff() {
         for (int i = 0; i < (int)NUM_VOICES; i++) {
             if (m_voices[i].active) {
@@ -763,6 +771,7 @@ EMSCRIPTEN_BINDINGS(RolandSA) {
         .function("noteOn", &RolandSASynth::noteOn)
         .function("noteOff", &RolandSASynth::noteOff)
         .function("allNotesOff", &RolandSASynth::allNotesOff)
+        .function("phaseReset", &RolandSASynth::phaseReset)
         .function("setParameter", &RolandSASynth::setParameter)
         .function("setVolume", &RolandSASynth::setVolume)
         .function("programChange", &RolandSASynth::programChange)

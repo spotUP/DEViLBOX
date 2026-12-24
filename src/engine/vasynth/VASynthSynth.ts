@@ -208,6 +208,11 @@ export class VASynthSynth extends MAMEBaseSynth {
     if (!this.workletNode || this._disposed) return;
     this.workletNode.port.postMessage({ type, value });
   }
+
+  /** Oscillator 1 wave of the held note, 0-4 */
+  protected override writeWavetableSelect(index: number): void {
+    this.post({ type: 'setWaveform', value: index });
+  }
 }
 
 export default VASynthSynth;

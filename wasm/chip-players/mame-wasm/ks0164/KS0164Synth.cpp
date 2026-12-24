@@ -201,6 +201,7 @@ public:
         regs[1] = (startSamp >> 16) & 0xFF;
         regs[2] = (startSamp) & 0xFFFF;
         regs[3] = 0; // fractional part
+        m_voiceStart[vi] = startSamp;
 
         // Loop position (regs 9-B)
         bool hasLoop = (desc.flags & 0x0008) != 0;
@@ -253,6 +254,16 @@ public:
                 // We'll handle this in our own envelope instead of hardware envelope
                 // to keep it simple and controllable
             }
+        }
+    }
+
+    /** Starts the wave of every held voice again, by writing its position registers (1 to 3). */
+    void phaseReset() {
+        for (int i = 0; i < MAX_VOICES; i++) {
+            if (!m_voiceActive[i] || m_voiceReleasing[i]) continue;
+            m_sregs[i][1] = (m_voiceStart[i] >> 16) & 0xFF;
+            m_sregs[i][2] = m_voiceStart[i] & 0xFFFF;
+            m_sregs[i][3] = 0;
         }
     }
 
@@ -444,6 +455,7 @@ private:
     bool     m_voiceReleasing[MAX_VOICES];
     float    m_voiceEnv[MAX_VOICES];
     float    m_voiceVelocity[MAX_VOICES];
+    uint32_t m_voiceStart[MAX_VOICES] = {};  // Sample position the note began at
 
     // Parsed sample descriptors
     SampleDescriptor m_samples[MAX_SAMPLES];
@@ -668,6 +680,7 @@ EMSCRIPTEN_BINDINGS(KS0164Synth) {
         .function("noteOn", &KS0164Synth::noteOn)
         .function("noteOff", &KS0164Synth::noteOff)
         .function("allNotesOff", &KS0164Synth::allNotesOff)
+        .function("phaseReset", &KS0164Synth::phaseReset)
         .function("setParameter", &KS0164Synth::setParameter)
         .function("controlChange", &KS0164Synth::controlChange)
         .function("pitchBend", &KS0164Synth::pitchBend)

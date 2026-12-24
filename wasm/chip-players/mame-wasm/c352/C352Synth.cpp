@@ -285,6 +285,13 @@ public:
         }
     }
 
+    /** Starts the wave of every held voice again, as a key on written to a busy voice does. */
+    void phaseReset() {
+        for (int i = 0; i < NUM_VOICES; i++) {
+            if (m_voices[i].flags & C352_FLG_BUSY) keyOn(i);
+        }
+    }
+
     void allNotesOff() {
         for (int i = 0; i < NUM_VOICES; i++) {
             m_voices[i].flags &= ~C352_FLG_BUSY;
@@ -479,6 +486,7 @@ EMSCRIPTEN_BINDINGS(c352_synth) {
         .function("pitchBend", &C352Synth::pitchBend)
         .function("noteOff", &C352Synth::noteOff)
         .function("allNotesOff", &C352Synth::allNotesOff)
+        .function("phaseReset", &C352Synth::phaseReset)
         .function("setParameter", &C352Synth::setParameter)
         .function("process", &C352Synth::processJS)
         .function("isInitialized", &C352Synth::isInitialized);

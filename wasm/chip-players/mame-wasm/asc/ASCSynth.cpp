@@ -217,6 +217,21 @@ public:
         }
     }
 
+    // Wave of the held notes only; the next note plays the instrument's wave
+    void setWaveform(int index) {
+        const int wave = std::max(0, std::min(NUM_PRESETS - 1, index));
+        for (Voice& v : voices_) {
+            if (v.active && v.env.stage != ENV_RELEASE) v.wavetableIdx = wave;
+        }
+    }
+
+    // Held notes start their wave again
+    void phaseReset() {
+        for (Voice& v : voices_) {
+            if (v.active && v.env.stage != ENV_RELEASE) v.phase = 0;
+        }
+    }
+
     void allNotesOff() {
         for (int i = 0; i < NUM_VOICES; i++) {
             if (voices_[i].active) {
@@ -514,6 +529,8 @@ EMSCRIPTEN_BINDINGS(ASCModule) {
         .function("noteOn", &ASCSynth::noteOn)
         .function("noteOff", &ASCSynth::noteOff)
         .function("allNotesOff", &ASCSynth::allNotesOff)
+        .function("setWaveform", &ASCSynth::setWaveform)
+        .function("phaseReset", &ASCSynth::phaseReset)
         .function("process", &ASCSynth::process)
         .function("setParameter", &ASCSynth::setParameter)
         .function("setVolume", &ASCSynth::setVolume)

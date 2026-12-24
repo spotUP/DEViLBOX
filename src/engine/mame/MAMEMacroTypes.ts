@@ -46,6 +46,7 @@ export interface MacroState {
   loop: number;         // Loop point (-1 = no loop)
   release: number;      // Release point (-1 = no release)
   position: number;     // Current playback position
+  holding?: boolean;    // At its last step with no loop: the value was already sent once
   active: boolean;      // Whether macro is currently running
   released: boolean;    // Whether note has been released
 }
@@ -213,6 +214,8 @@ export interface MAMEChipCapabilities {
   hasWavetable: boolean;
   hasPCM: boolean;
   hasNoise: boolean;
+  hasDuty: boolean;        // Pulse width can be set per note
+  hasPhaseReset: boolean;  // A sounding wave can be started again
 
   // Envelope
   hasADSR: boolean;
@@ -246,6 +249,8 @@ export const DEFAULT_CHIP_CAPABILITIES: MAMEChipCapabilities = {
   hasWavetable: false,
   hasPCM: false,
   hasNoise: false,
+  hasDuty: false,
+  hasPhaseReset: false,
   hasADSR: true,
   hasSSG: false,
   hasPanning: false,
@@ -273,7 +278,8 @@ export const CHIP_CAPABILITIES: Record<string, Partial<MAMEChipCapabilities>> = 
   SCSP: {
     numVoices: 32,
     numOperators: 4,
-    hasFM: true,
+    hasFM: true, // Free slot routing: the chip has no algorithm numbers
+    hasFeedback: true,
     hasPCM: true,
     hasADSR: true,
     hasPitchLFO: true,
@@ -285,6 +291,7 @@ export const CHIP_CAPABILITIES: Record<string, Partial<MAMEChipCapabilities>> = 
   },
   C352: {
     numVoices: 32,
+    hasPhaseReset: true,
     hasPCM: true,
     hasADSR: true,
     hasPanning: true,
@@ -293,6 +300,7 @@ export const CHIP_CAPABILITIES: Record<string, Partial<MAMEChipCapabilities>> = 
   },
   ES5503: {
     numVoices: 32,
+    hasPhaseReset: true,
     hasWavetable: true,
     hasADSR: true,
     hasPanning: true,
@@ -301,6 +309,7 @@ export const CHIP_CAPABILITIES: Record<string, Partial<MAMEChipCapabilities>> = 
   },
   YMF271: {
     numVoices: 12,
+    hasPhaseReset: true,
     numOperators: 4,
     hasFM: true,
     hasAlgorithm: true,
@@ -326,6 +335,7 @@ export const CHIP_CAPABILITIES: Record<string, Partial<MAMEChipCapabilities>> = 
   },
   K054539: {
     numVoices: 8,
+    hasPhaseReset: true,
     hasPCM: true,
     hasADSR: true,
     hasPanning: true,
@@ -335,7 +345,7 @@ export const CHIP_CAPABILITIES: Record<string, Partial<MAMEChipCapabilities>> = 
   },
   ICS2115: {
     numVoices: 32,
-    hasWavetable: true,
+    hasPhaseReset: true,
     hasPCM: true,
     hasADSR: true,
     hasPanning: true,
@@ -344,6 +354,7 @@ export const CHIP_CAPABILITIES: Record<string, Partial<MAMEChipCapabilities>> = 
   },
   RF5C400: {
     numVoices: 32,
+    hasPhaseReset: true,
     hasPCM: true,
     hasADSR: true,
     hasPanning: true,
@@ -352,6 +363,7 @@ export const CHIP_CAPABILITIES: Record<string, Partial<MAMEChipCapabilities>> = 
   },
   CMI: {
     numVoices: 8,
+    hasPhaseReset: true,
     hasPCM: true,
     hasADSR: true,
     hasPanning: true,
@@ -361,6 +373,8 @@ export const CHIP_CAPABILITIES: Record<string, Partial<MAMEChipCapabilities>> = 
   SN76477: {
     numVoices: 1,
     hasNoise: true,
+    hasDuty: true,
+    hasPhaseReset: true,
     hasVibrato: true,
   },
   TMS36XX: {
@@ -410,6 +424,7 @@ export const CHIP_CAPABILITIES: Record<string, Partial<MAMEChipCapabilities>> = 
   VASynth: {
     numVoices: 16,
     hasWavetable: true,
+    hasPhaseReset: true,
     hasADSR: true,
     hasPanning: true,
     hasStereo: true,
@@ -422,6 +437,7 @@ export const CHIP_CAPABILITIES: Record<string, Partial<MAMEChipCapabilities>> = 
   ASC: {
     numVoices: 4,
     hasWavetable: true,
+    hasPhaseReset: true,
     hasStereo: true,
   },
   FZ: {
@@ -439,18 +455,21 @@ export const CHIP_CAPABILITIES: Record<string, Partial<MAMEChipCapabilities>> = 
   },
   ZSG2: {
     numVoices: 48,
+    hasPhaseReset: true,
     hasPCM: true,
     hasStereo: true,
     hasPanning: true,
   },
   KS0164: {
     numVoices: 32,
+    hasPhaseReset: true,
     hasPCM: true,
     hasStereo: true,
     hasPanning: true,
   },
   SWP00: {
     numVoices: 32,
+    hasPhaseReset: true,
     hasPCM: true,
     hasADSR: true,
     hasPitchLFO: true,
@@ -466,6 +485,7 @@ export const CHIP_CAPABILITIES: Record<string, Partial<MAMEChipCapabilities>> = 
     hasStereo: true,
     hasPanning: true,
   },
+  RolandSA: { hasPhaseReset: true },
   RolandGP: {
     numVoices: 28,
     hasPCM: true,
@@ -481,4 +501,18 @@ export const CHIP_CAPABILITIES: Record<string, Partial<MAMEChipCapabilities>> = 
 export function getChipCapabilities(chipName: string): MAMEChipCapabilities {
   const overrides = CHIP_CAPABILITIES[chipName] || {};
   return { ...DEFAULT_CHIP_CAPABILITIES, ...overrides };
+}
+
+/**
+ * Macro types the editor offers for a chip: only those the chip can receive.
+ */
+export function getOfferedMacroTypes(caps: MAMEChipCapabilities): MacroType[] {
+  const types: MacroType[] = [MacroType.VOLUME, MacroType.ARPEGGIO, MacroType.PITCH];
+  if (caps.hasWavetable) types.push(MacroType.WAVETABLE);
+  if (caps.hasDuty) types.push(MacroType.DUTY);
+  if (caps.hasPanning) types.push(MacroType.PANNING);
+  if (caps.hasAlgorithm) types.push(MacroType.ALG);
+  if (caps.hasFeedback) types.push(MacroType.FB);
+  if (caps.hasPhaseReset) types.push(MacroType.PHASE_RESET);
+  return types;
 }
