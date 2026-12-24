@@ -340,6 +340,15 @@ class UADEProcessor extends AudioWorkletProcessor {
         if (fs && this._songBasename) fs.writeFile('/uade/' + this._songBasename, this._lastData);
         break;
       }
+      case 'replaceCompanion': {
+        // The player reads the bank again with the song file, at the loop and on the next play.
+        if (!this._companionFiles.has(data.filename)) break;
+        const bytes = new Uint8Array(data.data);
+        this._companionFiles.set(data.filename, bytes);
+        const fs = this._wasm && this._wasm.FS;
+        if (fs) fs.writeFile('/uade/' + data.filename, bytes);
+        break;
+      }
 
       case 'writeMemory': {
         const { requestId, addr, data: writeData } = data;

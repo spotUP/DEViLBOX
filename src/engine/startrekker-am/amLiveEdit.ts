@@ -36,7 +36,10 @@ export async function applyAMEditToSong(instr: number, config: StartrekkerAMConf
   useFormatStore.setState({ uadeCompanionFiles: new Map(companions).set(name, bank.buffer) });
   const { UADEEngine } = await import('@/engine/uade/UADEEngine');
   if (!UADEEngine.hasInstance()) return;
-  if (!await writeAMBlockToChipRam(bank, instr, UADEEngine.getInstance())) {
+  const engine = UADEEngine.getInstance();
+  // Before the chip RAM write: a loop between the two already reads the edited bank
+  engine.replaceCompanion(name, bank);
+  if (!await writeAMBlockToChipRam(bank, instr, engine)) {
     console.warn(`[amLiveEdit] ${name}: chip RAM does not hold the bank once; the next play carries the edit`);
   }
 }

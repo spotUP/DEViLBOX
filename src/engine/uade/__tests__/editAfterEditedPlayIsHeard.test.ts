@@ -283,4 +283,54 @@ describe('edits in a song that plays on UADE from chip RAM', () => {
     file[RECORDS + 15] = field; file[SAMPLES + 2] = pcm;
     expect(new Uint8Array(kept), 'the song file differs by the two edits only').toEqual(file);
   }, 240_000);
+
+  it('of an AM instrument, whose bank is a file beside the song, are kept as well', async () => {
+    const file = 'public/data/songs/startrekker-am/shortsong1.mod';
+    await importSong(file, [file + '.nt']);
+    const { useFormatStore } = await import('@/stores/useFormatStore');
+    const { liveTrackerSong } = await import('@/lib/song/liveSong');
+    const { playingDescriptor } = await import('@/engine/replayer/liveCellEdits');
+    const { engineLoadArgs } = await import('@/engine/replayer/NativeEngineRouting');
+    const { applyAMEditToSong } = await import('@/engine/startrekker-am/amLiveEdit');
+    const { ntBlockOffset, NT_HEADER_SIZE, NT_INSTR_SIZE } = await import('@/engine/startrekker-am/stamNtBlock');
+    const { findOnceInChipRam } = await import('../liveModuleWrite');
+    const song = liveTrackerSong();
+    const SONG_SECONDS = song.songPositions.length * 64 * 6 / 50; // 64 rows of 6 ticks at 50 Hz, the longest without a tempo command
+    expect(playingDescriptor(song)?.key).toMatch(/^UADE/);
+    const { engine, proc } = await engineOnWorklet();
+    vi.spyOn(UADEEngine, 'getInstance').mockReturnValue(engine);
+    vi.spyOn(UADEEngine, 'hasInstance').mockReturnValue(true);
+    const { data, args } = await engineLoadArgs(song, playingDescriptor(song)!, false);
+    await engine.loadTune(data, ...(args as []));
+    engine.play();
+    render(proc, 1);
+
+    const bankFile = () => new Uint8Array([...useFormatStore.getState().uadeCompanionFiles!].find(([n]) => n.endsWith('.nt'))![1]);
+    const opened = bankFile().slice();
+    const n = song.instruments.findIndex((i) => i.synthType === 'StartrekkerAMSynth') + 1;
+    const am = song.instruments[n - 1]!.startrekkerAM!;
+    const at = ntBlockOffset(n);
+    const block = async () => {
+      const base = await findOnceInChipRam(engine, opened.subarray(0, NT_HEADER_SIZE + NT_INSTR_SIZE));
+      return base === null ? null : engine.readMemory(base + at, NT_INSTR_SIZE);
+    };
+    await applyAMEditToSong(n, { ...am, attackTarget: am.attackTarget ^ 0x55, vibAmplitude: am.vibAmplitude ^ 0x11 });
+    const edited = bankFile().slice(at, at + NT_INSTR_SIZE);
+    expect(edited).not.toEqual(opened.slice(at, at + NT_INSTR_SIZE));
+    expect(await block(), 'before the loop').toEqual(edited);
+
+    // This player wraps inside chip RAM and never reports a song end, so the core reads no file here.
+    const open = vi.spyOn((proc as unknown as { _wasm: { FS: { open: (path: unknown) => unknown } } })._wasm.FS, 'open');
+    const bankReads = () => open.mock.calls.filter(([path]) => String(path).endsWith('.nt')).length;
+    render(proc, SONG_SECONDS * 2);
+    expect(await block(), 'after the song wrapped').toEqual(edited);
+    expect(bankReads()).toBe(0);
+
+    // The next play reads the bank file, the same file a restart at a reported song end reads.
+    engine.stop();
+    engine.play();
+    render(proc, 1);
+    expect(await block(), 'after stop and play').toEqual(edited);
+    expect(bankReads(), 'the bank was read again').toBeGreaterThan(0);
+  }, 240_000);
 });

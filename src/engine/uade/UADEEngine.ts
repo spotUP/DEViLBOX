@@ -1306,6 +1306,12 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
     this.workletNode?.port.postMessage({ type: 'replaceSongFile', data: copy.buffer }, [copy.buffer]);
   }
 
+  /** replaceSongFile for a companion of the loaded song; a name the song was not loaded with is ignored. */
+  replaceCompanion(filename: string, bytes: Uint8Array): void {
+    const copy = bytes.slice();
+    this.workletNode?.port.postMessage({ type: 'replaceCompanion', filename, data: copy.buffer }, [copy.buffer]);
+  }
+
   /** Enable or disable Paula write logging (fires-and-forgets; no response). */
   enablePaulaLog(enable: boolean): void {
     this.workletNode?.port.postMessage({ type: 'enablePaulaLog', enable });
