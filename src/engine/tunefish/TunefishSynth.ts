@@ -13,6 +13,7 @@ import {
   TunefishParam,
   DEFAULT_TUNEFISH,
   tunefishConfigToParams,
+  tunefishReverbSlot,
   TUNEFISH_CONFIG_PARAM,
 } from '@typedefs/tunefishInstrument';
 import { afterVoiceSetup } from '@engine/wasm/afterVoiceSetup';
@@ -38,6 +39,8 @@ export class TunefishSynth implements DevilboxSynth {
   private numParams: number = TunefishParam.PARAM_COUNT;
   /** The instrument brought its own config (saved or preset-imported), so it is sent on ready even after the full array. */
   private readonly _hasConfig: boolean;
+  /** An imported program chose its effect slots, so the config leaves them alone. */
+  private _ownEffectSlots = false;
 
   constructor(initialConfig?: Partial<TunefishInstrumentConfig>) {
     this.config = { ...DEFAULT_TUNEFISH, ...initialConfig };
@@ -123,6 +126,7 @@ export class TunefishSynth implements DevilboxSynth {
   /** Set a parameter by index (for XRNS parameter arrays) */
   setParameter(index: number, value: number): void {
     if (index < 0 || index >= this.numParams) return;
+    if (index >= TunefishParam.EFFECT_1 && index <= TunefishParam.EFFECT_10) this._ownEffectSlots = true;
 
     if (this.workletNode) {
       this.workletNode.port.postMessage({
@@ -136,6 +140,7 @@ export class TunefishSynth implements DevilboxSynth {
 
   /** Set all parameters from array (for XRNS import) */
   setParameters(params: number[]): void {
+    if (params.length > TunefishParam.EFFECT_1) this._ownEffectSlots = true;
     const paramsObj: Record<number, number> = {};
     for (let i = 0; i < Math.min(params.length, this.numParams); i++) {
       paramsObj[i] = params[i];
@@ -161,19 +166,8 @@ export class TunefishSynth implements DevilboxSynth {
   /** Set a single parameter by name (DevilboxSynth interface) */
   set(paramName: string, value: number): void {
     const key = paramName as keyof TunefishInstrumentConfig;
-    const index = this.getParamIndex(key);
-    if (index < 0) return;
-
-    this.config[key] = value;
-
-    if (this.workletNode) {
-      this.workletNode.port.postMessage({
-        type: 'setParameter',
-        data: { index, value },
-      });
-    } else {
-      this._pendingParams.push({ index, value });
-    }
+    if (this.getParamIndex(key) < 0) return;
+    this.setParams({ [key]: value });
   }
 
   /** Set multiple parameters at once */
@@ -187,6 +181,7 @@ export class TunefishSynth implements DevilboxSynth {
         params[index] = value;
       }
     }
+    if (updates.reverbWet !== undefined && !this._ownEffectSlots) Object.assign(params, tunefishReverbSlot(this.config));
 
     if (Object.keys(params).length > 0) {
       if (this.workletNode) {
@@ -206,7 +201,7 @@ export class TunefishSynth implements DevilboxSynth {
 
   applyConfig(config: TunefishInstrumentConfig): void {
     this.config = { ...config };
-    const params = tunefishConfigToParams(config);
+    const params = { ...tunefishConfigToParams(config), ...(this._ownEffectSlots ? {} : tunefishReverbSlot(config)) };
     // Only send what changed: redundant messages glitch the audio, and the first call sends everything
     const changed: Record<number, number> = {};
     let any = false;

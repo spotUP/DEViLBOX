@@ -38,6 +38,12 @@ static void setDefaultParams(eTfInstrument& instr) {
     for (int i = 0; i < TF_PARAM_COUNT; i++) {
         instr.params[i] = 0.5f;  // Default to center
     }
+
+    // An effect slot is a choice, not an amount: 0.5 picks the reverb, which doubles its dry signal, so ten slots at the
+    // centre made a patch 1024 times too loud. 0 is an empty slot.
+    for (int i = TF_EFFECT_1; i <= TF_EFFECT_10; i++) {
+        instr.params[i] = 0.0f;
+    }
     
     // Generator params (oscillator)
     // Note: TF_GLOBAL_GAIN uses special mapping: 0-0.5 = (val*2)^2, 0.5-1.0 = (val-0.5)*20+1

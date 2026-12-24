@@ -34,6 +34,8 @@ export const TunefishParam = {
   HP_FILTER_ON: 23,
   HP_FILTER_CUTOFF: 24,
   HP_FILTER_RESONANCE: 25,
+  EFFECT_1: 74,
+  EFFECT_10: 83,
   DISTORT_AMOUNT: 84,
   CHORUS_RATE: 85,
   CHORUS_DEPTH: 86,
@@ -303,6 +305,14 @@ export function tunefishConfigToParams(config: TunefishInstrumentConfig): Record
     params[TUNEFISH_CONFIG_PARAM[key]] = config[key];
   }
   return params;
+}
+
+/**
+ * First effect slot of an instrument that brings no slots of its own: the reverb while its Wet is up, else empty.
+ * A slot holds effect number / 10 (tf4fx.hpp FX_*: 0 none, 5 reverb).
+ */
+export function tunefishReverbSlot(config: TunefishInstrumentConfig): Record<number, number> {
+  return { [TunefishParam.EFFECT_1]: config.reverbWet > 0 ? 0.5 : 0 };
 }
 
 /**
