@@ -20,7 +20,7 @@ import { isDevilboxSynth } from '@typedefs/synth';
 import type { TrackerCell, Pattern } from '@typedefs';
 import { SONG_LANE_PATTERN_ID, blendLane, interpolateAutomationValue, isBlended } from '@typedefs/automation';
 import type { AutomationCurve } from '@typedefs/automation';
-import { routeParameterToEngine, rampMasterFxParameter, DUB_MOVE_KINDS } from '@/midi/performance/parameterRouter';
+import { fireParamLiveSubscribers, routeParameterToEngine, rampMasterFxParameter, showLaneOnKnobs, DUB_MOVE_KINDS } from '@/midi/performance/parameterRouter';
 import { parseMasterFxParam } from './automation/MasterFxAutomationParams';
 import { isWholeSongSynth } from './wholeSongSynths';
 import { applyWholeSongAutomation } from './wholeSongAutomation';
@@ -102,6 +102,10 @@ export class AutomationPlayer {
   private heldThisRow = new Set<string>();
   /** Tone.js instances a lane holds away from their stored config, with their instrument id. */
   private heldInstances = new Map<object, number>();
+  /** What lanes sent by name to the other synths: these keep no stored config of their own to go back to. */
+  private sentByName = new Map<LiveInstrument, { instrumentId: number; parameters: Set<string> }>();
+  /** Lanes the knobs on screen follow, all of the instrument selected then. */
+  private shown = { instrumentId: null as number | null, lanes: new Set<string>() };
   /** Channels whose mixer pan a lane moved. */
   private pannedChannels = new Set<number>();
   /** The instrument last named on each channel since playback started: a held note sounds on it through the empty rows. */
@@ -221,15 +225,16 @@ export class AutomationPlayer {
       // The effect's id names its instrument: the channel may be sounding another one on this row.
       const { instruments } = useInstrumentStore.getState();
       const owner = findInstrumentFx(instruments, parseInstrumentFxParam(parameter)?.effectId ?? '')?.instrument.id;
-      if (owner === undefined || (!followsKnob && overrideManager.isOverridden(parameter, owner))) return;
+      if (owner === undefined || overrideManager.isOverridden(parameter, owner, followsKnob)) return;
       holdInstrumentFxLane(getToneEngine(), instruments, parameter, value);
       return;
     }
-    if (!followsKnob && overrideManager.isOverridden(parameter, instrumentId)) {
+    if (overrideManager.isOverridden(parameter, instrumentId, followsKnob)) {
       return; // Manual control takes precedence
     }
     if (parameter.startsWith(MACRO_PREFIX)) {
       setMacroLane(instrumentId, parameter, value, followsKnob);
+      this.showOnKnobs(instrumentId, parameter, value);
       return;
     }
 
@@ -238,6 +243,9 @@ export class AutomationPlayer {
     // ── Mixer targets (channel-level, applies at ToneEngine mixer) ──
     if (parameter.startsWith('mixer.')) {
       if (channelIndex === undefined) return;
+      // The knob names the channel it turns; the filter knobs turn every channel at once.
+      const knob = shortName === 'pan' ? `mixer.pan.ch${channelIndex}` : parameter;
+      if (overrideManager.isOverridden(knob, undefined, followsKnob)) return;
       try {
         switch (shortName) {
           case 'volume': {
@@ -249,6 +257,7 @@ export class AutomationPlayer {
           case 'pan':
             engine.setMixerChannelPan(channelIndex, value * 2 - 1); // 0-1 → -1 to 1
             this.pannedChannels.add(channelIndex);
+            fireParamLiveSubscribers(knob, value);
             break;
           case 'mute':
             engine.setChannelMute(channelIndex, value >= 0.5);
@@ -359,7 +368,10 @@ export class AutomationPlayer {
     }
 
     // Keys a whole-song replayer declares go to that replayer, not to a synth.
-    if (applyWholeSongAutomation(instrumentId, parameter, value)) return;
+    if (applyWholeSongAutomation(instrumentId, parameter, value)) {
+      this.showOnKnobs(instrumentId, parameter, value);
+      return;
+    }
 
     // Try composite key first (instrumentId<<16 | channelIndex), then fall back to instrumentId<<16 | 0xFFFF (-1)
     let instrument = null;
@@ -396,16 +408,43 @@ export class AutomationPlayer {
       const sum = overLane(instrument, parameter, value, followsKnob);
       if (config && holdToneParameter(instrument, config, parameter, sum)) {
         this.heldInstances.set(instrument, instrumentId);
+        this.showOnKnobs(instrumentId, parameter, value);
         return;
       }
       if (parameter.startsWith(KNOB_LANE_PREFIX)) {
         if (stored) holdKnobLane(engine, stored, parameter, value);
+        this.showOnKnobs(instrumentId, parameter, value);
         return;
       }
       this.sendByName(instrument, parameter, sum);
+      const sent = this.sentByName.get(instrument) ?? { instrumentId, parameters: new Set<string>() };
+      sent.parameters.add(parameter);
+      this.sentByName.set(instrument, sent);
+      // A Tone.js sampler ignores a value sent by name: nothing is heard, so no knob turns.
+      if (stored?.synthType !== 'Sampler' && stored?.synthType !== 'Player') this.showOnKnobs(instrumentId, parameter, value);
     } catch (error) {
       console.error(`Failed to apply automation for ${parameter}:`, error);
     }
+  }
+
+  /** Tell the knobs of the selected instrument where a lane stands. Another instrument's lane has no knob on screen. */
+  private showOnKnobs(instrumentId: number, parameter: string, value: number): void {
+    const { instruments, currentInstrumentId } = useInstrumentStore.getState();
+    if (instrumentId !== currentInstrumentId) return;
+    const instrument = instruments.find((i) => i.id === instrumentId);
+    if (!instrument) return;
+    this.shown.instrumentId = instrumentId;
+    this.shown.lanes.add(parameter);
+    showLaneOnKnobs(parameter, instrument, value);
+  }
+
+  /** The knobs that followed a lane stand at the stored settings of the instrument selected now. */
+  private restKnobs(): void {
+    if (this.shown.lanes.size === 0) return;
+    const { instruments, currentInstrumentId } = useInstrumentStore.getState();
+    const instrument = instruments.find((i) => i.id === currentInstrumentId);
+    if (instrument) for (const lane of this.shown.lanes) showLaneOnKnobs(lane, instrument, null);
+    this.shown = { instrumentId: null, lanes: new Set() };
   }
 
   /** Every synth that is not a Tone.js one takes a parameter by its short name. */
@@ -571,6 +610,7 @@ export class AutomationPlayer {
   public processPatternRow(row: number, timing?: { time: number; duration: number }, songRow?: number): void {
     if (!this.currentPattern) return;
     this.heldThisRow.clear();
+    if (this.shown.lanes.size > 0 && this.shown.instrumentId !== useInstrumentStore.getState().currentInstrumentId) this.restKnobs();
     if (timing && !this.running) {
       this.running = true;
       startModulationAt((songRow ?? row) * timing.duration, timing.time);
@@ -625,7 +665,7 @@ export class AutomationPlayer {
       const next = timing && parseMasterFxParam(parameter) && row + 1 < this.currentPattern.length
         ? this.laneValue(parameter, -1, null, row + 1, songRow === undefined ? undefined : songRow + 1, true)
         : null;
-      this.applyGlobal(parameter, lane.value, next?.value ?? lane.value, timing);
+      this.applyGlobal(parameter, lane.value, next?.value ?? lane.value, timing, lane.blended);
     }
 
     for (const [key, target] of this.held) {
@@ -634,7 +674,10 @@ export class AutomationPlayer {
   }
 
   /** Send one Global lane value: ramped over the row for a master effect, stepped for anything else. */
-  private applyGlobal(parameter: string, value: number, next: number, timing?: { time: number; duration: number }): void {
+  private applyGlobal(
+    parameter: string, value: number, next: number, timing?: { time: number; duration: number }, followsKnob = false,
+  ): void {
+    if (getManualOverrideManager().isOverridden(parameter, undefined, followsKnob)) return;
     try {
       if (parameter.startsWith('global.')) this.applyParameter(0, parameter, value, -1);
       else if (timing && parseMasterFxParam(parameter)) rampMasterFxParameter(parameter, value, next, timing.time, timing.duration);
@@ -715,8 +758,13 @@ export class AutomationPlayer {
 
   /** Playback stopped or jumped: every knob, fader and wheel gets back what its lanes moved. */
   public releaseLanes(): void {
+    getManualOverrideManager().clearAll();
     for (const [key, target] of [...this.held]) this.letGo(key, target);
-    for (const ch of this.pannedChannels) getToneEngine().setMixerChannelPan(ch, (readLaneBase('mixer.pan', ch, null) ?? 0.5) * 2 - 1);
+    for (const ch of this.pannedChannels) {
+      const pan = readLaneBase('mixer.pan', ch, null) ?? 0.5;
+      getToneEngine().setMixerChannelPan(ch, pan * 2 - 1);
+      fireParamLiveSubscribers(`mixer.pan.ch${ch}`, pan);
+    }
     this.pannedChannels.clear();
     endAllLanes();
     this.running = false;
@@ -727,6 +775,14 @@ export class AutomationPlayer {
       } catch { /* the instance was replaced and disposed while it played */ }
     }
     this.heldInstances.clear();
+    for (const [instance, { instrumentId, parameters }] of this.sentByName) {
+      for (const parameter of parameters) {
+        const stored = readLaneBase(parameter, -1, instrumentId);
+        if (stored !== null) this.sendByName(instance, parameter, stored);
+      }
+    }
+    this.sentByName.clear();
+    this.restKnobs();
     releaseKnobLanes();
     releaseInstrumentFxLanes(useInstrumentStore.getState().instruments);
     this.heardInstrument.clear();

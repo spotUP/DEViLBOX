@@ -20,7 +20,7 @@ import { getManualOverrideManager } from '../../engine/ManualOverrideManager';
 import { isToneParameterSynth, normalizedFor, toneKnobLanes, toneParameterEdit, toneParameterMoves, toneParameterValue } from '../../engine/tone/toneParameterPath';
 import { knobLane, knobLanes, readAt, type KnobLane } from '../../lib/automation/layoutLanes';
 import { holdToneParameter, releaseToneParameters } from '../../engine/tone/SynthParameterUpdates';
-import { getNKSParametersForSynth } from './synthParameterMaps';
+import { getEngineParam, getNKSParametersForSynth } from './synthParameterMaps';
 import { STANDALONE_ROUTES } from './standalonePages';
 import { getChannelFilterManager } from '../../engine/ChannelFilterManager';
 import { useDJStore } from '../../stores/useDJStore';
@@ -1289,9 +1289,76 @@ const _effectThrottleTimestamps = new Map<string, number>();
 
 const withoutPrefix = (name: string): string => name.slice(name.indexOf('.') + 1);
 
-/** A knob in the performer's hand: its lane stands down for a while, and an armed recording writes the move. */
+/** Lanes no instrument owns, or that a control of their own turns: no instrument lane stands behind these knobs. */
+const NOT_AN_INSTRUMENT_KNOB = /^(masterFx|global|dub|transport|mixer|dj|sid303)\./;
+
+/** The lanes that move what this knob turns, each with the instrument it belongs to (none: a channel or master lane). */
+function lanesOfKnob(param: string, instrumentId?: number): Array<{ lane: string; owner?: number }> {
+  if (/^mixer\.(pan\.ch\d+|filterPosition|filterResonance)$/.test(param)) return [{ lane: param }];
+  if (param === 'masterFx.masterVolume') return [{ lane: 'global.masterVolume' }];
+  const slot = /^masterFx\.slot(\d+)\.wet$/.exec(param);
+  if (slot) {
+    const effect = useAudioStore.getState().masterEffects[Number(slot[1])];
+    return effect ? [{ lane: `masterFx.${effect.id}.wet` }] : [];
+  }
+  if (parseMasterFxParam(param)) return [{ lane: param }];
+  if (param !== 'mixer.volume' && NOT_AN_INSTRUMENT_KNOB.test(param)) return [];
+  const store = useInstrumentStore.getState();
+  const id = instrumentId ?? store.currentInstrumentId;
+  const instrument = store.instruments.find((i) => i.id === id);
+  if (!instrument) return [];
+  const named = getNKSParametersForSynth(instrument.synthType).filter((p) => (
+    p.id === param || withoutPrefix(p.id) === withoutPrefix(param) || getEngineParam(p) === param));
+  // A tracker hex column writes the bare name; the override keeps that name beside the lane's own.
+  return (named.length ? named.map((p) => p.id) : [param]).map((lane) => ({ lane, owner: instrument.id }));
+}
+
+/** Knobs a pointer holds now: these end their own override, a MIDI turn needs the timed one. */
+let knobsInHand = 0;
+
+/** A pointer took a knob: the song leaves its parameter alone until the returned function is called. */
+export function takeKnobInHand(param: string): () => void {
+  const manager = getManualOverrideManager();
+  const lanes = lanesOfKnob(param);
+  for (const { lane, owner } of lanes) manager.hold(lane, owner);
+  knobsInHand++;
+  return () => {
+    // The last turn lands first: later it would start the override again and sound over the lane.
+    flushConfigUpdates();
+    flushSynthUpdates();
+    knobsInHand--;
+    for (const { lane, owner } of lanes) manager.release(lane, owner);
+  };
+}
+
+const laneKeys = new Map<string, readonly string[]>();
+
+/** The names the knobs of a synth know a lane by: the lane id, the bare name, and the engine name of the knob bank. */
+function knobNamesOfLane(synthType: SynthType, lane: string): readonly string[] {
+  const cacheKey = `${synthType}|${lane}`;
+  let names = laneKeys.get(cacheKey);
+  if (!names) {
+    const listed = getNKSParametersForSynth(synthType).find((p) => p.id === lane || withoutPrefix(p.id) === lane);
+    const engine = listed && getEngineParam(listed);
+    // The Pan knobs turn the mixer channel, which is not the pan inside an instrument.
+    names = [...new Set([lane, withoutPrefix(lane), ...(engine && engine !== 'mixer.pan' ? [engine] : [])])];
+    laneKeys.set(cacheKey, names);
+  }
+  return names;
+}
+
+/** Lane playback moved a parameter of the instrument on screen (`value`), or let go of it (null: back to the stored knob). */
+export function showLaneOnKnobs(lane: string, instrument: InstrumentConfig, value: number | null): void {
+  for (const name of knobNamesOfLane(instrument.synthType, lane)) {
+    const shown = value ?? knobValue(name, instrument);
+    if (shown !== null) fireParamLiveSubscribers(name, shown);
+  }
+}
+
+/** A knob in the performer's hand: its lane stands down while it moves, and an armed recording writes the move. */
 function noteKnobMove(param: string, value: number, instrumentId?: number): void {
-  if (/^(masterFx|global|dub|transport|mixer)\./.test(param)) return;
+  for (const { lane, owner } of lanesOfKnob(param, instrumentId)) getManualOverrideManager().touch(lane, value, owner);
+  if (NOT_AN_INSTRUMENT_KNOB.test(param)) return;
   const store = useInstrumentStore.getState();
   const id = instrumentId ?? store.currentInstrumentId;
   const instrument = store.instruments.find((i) => i.id === id);
@@ -1510,8 +1577,11 @@ export function routeParameterToEngine(
 
   // The channel under the cursor: the instrument's own pan is not read while a song plays.
   if (param === 'mixer.pan') {
+    const timed = source === 'live' && knobsInHand === 0; // read now: the write below may land after the release
     void Promise.all([import('../../stores/useMixerStore'), import('../../stores/useCursorStore')]).then(([{ useMixerStore }, { useCursorStore }]) => {
-      useMixerStore.getState().setChannelPan(useCursorStore.getState().cursor.channelIndex, normalizedValue * 2 - 1);
+      const channel = useCursorStore.getState().cursor.channelIndex;
+      if (timed) getManualOverrideManager().touch(`mixer.pan.ch${channel}`, normalizedValue);
+      useMixerStore.getState().setChannelPan(channel, normalizedValue * 2 - 1);
     });
     return;
   }

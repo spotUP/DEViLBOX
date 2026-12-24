@@ -1,8 +1,13 @@
 /**
  * ManualOverrideManager - Tracks manual knob overrides for automation
- * When a parameter is manually controlled via knobs, it overrides automation
- * until a timeout expires (one pattern cycle of inactivity)
+ * A knob in the hand overrides the song; the song takes over again when the movement stops (owner, 2026-12-24).
+ * A pointer says when it lets go (hold / release). A MIDI knob has no release: its override ends KNOB_REST_MS
+ * after the last movement. The wheel and the pressure rest in a held position, so they keep one pattern.
  */
+import { performanceRest } from '@/lib/automation/performanceLanes';
+
+/** A MIDI knob that sent nothing for this long is not being turned. */
+const KNOB_REST_MS = 400;
 
 /** Any automation parameter name (NKS param id suffix) */
 type ParameterName = string;
@@ -10,6 +15,9 @@ type ParameterName = string;
 interface OverrideEntry {
   timestamp: number;
   value: number;
+  /** A pointer has hold of the knob: no timeout. */
+  held?: boolean;
+  restMs: number;
 }
 
 type RecordCallback = (parameter: string, value: number, instrumentId?: number) => void;
@@ -46,12 +54,32 @@ class ManualOverrideManager {
    * Called when user touches a knob
    */
   public setOverride(parameter: ParameterName, value: number, instrumentId?: number): void {
-    for (const key of overrideKeys(parameter, instrumentId)) this.overrides.set(key, { timestamp: Date.now(), value });
+    this.touch(parameter, value, instrumentId);
 
     // Notify recording callback if set (for automation recording)
     if (this.recordCallback) {
       this.recordCallback(parameter, value, instrumentId);
     }
+  }
+
+  /** As setOverride, for a target that is not recorded from here. */
+  public touch(parameter: ParameterName, value: number, instrumentId?: number): void {
+    const restMs = performanceRest(parameter) === null ? KNOB_REST_MS : this.patternLengthMs;
+    for (const key of overrideKeys(parameter, instrumentId)) {
+      this.overrides.set(key, { timestamp: Date.now(), value, restMs, held: this.overrides.get(key)?.held });
+    }
+  }
+
+  /** A pointer took the knob: the song stands down until release(), also while the hand rests. */
+  public hold(parameter: ParameterName, instrumentId?: number): void {
+    for (const key of overrideKeys(parameter, instrumentId)) {
+      this.overrides.set(key, { timestamp: Date.now(), value: this.overrides.get(key)?.value ?? 0, restMs: KNOB_REST_MS, held: true });
+    }
+  }
+
+  /** The pointer let go: the song takes over at once. */
+  public release(parameter: ParameterName, instrumentId?: number): void {
+    this.clearOverride(parameter, instrumentId);
   }
 
   /**
@@ -64,14 +92,17 @@ class ManualOverrideManager {
   /**
    * Check if a parameter is currently overridden
    * Returns true if override is active (not expired)
+   * `followsKnob`: an add or multiply lane moves with a turned knob, so only a pointer holding the knob stops it.
    */
-  public isOverridden(parameter: ParameterName, instrumentId?: number): boolean {
+  public isOverridden(parameter: ParameterName, instrumentId?: number, followsKnob = false): boolean {
     const key = overrideKeys(parameter, instrumentId)[0];
     const entry = this.overrides.get(key);
     if (!entry) return false;
+    if (entry.held) return true;
+    if (followsKnob) return false;
 
     const elapsed = Date.now() - entry.timestamp;
-    if (elapsed > this.patternLengthMs) {
+    if (elapsed > entry.restMs) {
       // Override expired, remove it
       this.overrides.delete(key);
       return false;
@@ -112,8 +143,8 @@ class ManualOverrideManager {
     if (!entry) return 0;
 
     const elapsed = Date.now() - entry.timestamp;
-    const remaining = Math.max(0, this.patternLengthMs - elapsed);
-    return remaining / this.patternLengthMs;
+    if (entry.held) return 1;
+    return Math.max(0, entry.restMs - elapsed) / entry.restMs;
   }
 
   /**
@@ -125,7 +156,7 @@ class ManualOverrideManager {
     this.cleanupInterval = setInterval(() => {
       const now = Date.now();
       for (const [param, entry] of this.overrides.entries()) {
-        if (now - entry.timestamp > this.patternLengthMs) {
+        if (!entry.held && now - entry.timestamp > entry.restMs) {
           this.overrides.delete(param);
         }
       }

@@ -20,6 +20,7 @@ vi.mock('@/engine/ChannelFilterManager', () => ({
 }));
 
 import { AutomationPlayer } from '../AutomationPlayer';
+import { getManualOverrideManager } from '../ManualOverrideManager';
 import { routeParameterToEngine } from '@/midi/performance/parameterRouter';
 import type { AutomationCurve } from '@/types/automation';
 import type { Pattern } from '@/types/tracker';
@@ -38,7 +39,10 @@ function playLane(value: number): void {
 }
 
 describe('a channel filter lane has the range of the MIDI filter knob', () => {
-  beforeEach(() => setPosition.mockClear());
+  beforeEach(() => {
+    setPosition.mockClear();
+    getManualOverrideManager().clearAll(); // the knob turn of the case before holds the lane off for a moment
+  });
 
   it.each([[0, -1], [0.5, 0], [1, 1]])('lane %s sets position %s, as the knob does', (value, position) => {
     playLane(value);

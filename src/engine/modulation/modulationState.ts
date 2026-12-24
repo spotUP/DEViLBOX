@@ -64,7 +64,7 @@ export function storedKnob(parameter: string, config: InstrumentConfig): number 
 
 const laneInForce = (lane: LaneValue | undefined, parameter: string, id: number): number | null =>
   // A hand on the knob wins over a lane that sets the value; a lane that adds or scales moves with the knob.
-  lane && (lane.followsKnob || !getManualOverrideManager().isOverridden(parameter, id)) ? lane.value : null;
+  lane && !getManualOverrideManager().isOverridden(parameter, id, lane.followsKnob) ? lane.value : null;
 
 function cyclesNow(id: number, source: Exclude<ModulationSource, { kind: 'macro' }>, now: number): number {
   const k = key(id, source.id);

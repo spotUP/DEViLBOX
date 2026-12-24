@@ -9,7 +9,7 @@ import { PIXEL_KNOB_SIZE, installPixelKnobStrips, pixelKnobFrame } from './pixel
 import { resolveControlTone, type ControlTone } from '@components/ui/controlColor';
 import { createPortal } from 'react-dom';
 import { haptics } from '@/utils/haptics';
-import { routedParamValue, subscribeToParamLiveValue } from '@/midi/performance/parameterRouter';
+import { routedParamValue, subscribeToParamLiveValue, takeKnobInHand } from '@/midi/performance/parameterRouter';
 import { wakeMaster } from '@engine/audio/masterIdle';
 import { knobKeyStep, roundKnobKeyValue } from './knobKeyStep';
 import { CONTROL_KEYS_ATTR } from '@/lib/keyboard/isTextEntryTarget';
@@ -355,6 +355,14 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
    */
   const activePointerRef = useRef<number | null>(null);
 
+  /** Gives the parameter back to the song: set while a pointer holds a knob with a `paramKey`. */
+  const letGoRef = useRef<(() => void) | null>(null);
+  const letGo = useCallback(() => {
+    letGoRef.current?.();
+    letGoRef.current = null;
+  }, []);
+  useEffect(() => letGo, [letGo]);
+
   const endDrag = useCallback(() => {
     clearLongPressTimer();
     activePointerRef.current = null;
@@ -371,7 +379,8 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
       onChangeRef.current(pendingValueRef.current);
       pendingValueRef.current = null;
     }
-  }, [clearLongPressTimer]);
+    letGo();
+  }, [clearLongPressTimer, letGo]);
 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     if (disabled) return;
@@ -392,6 +401,8 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
       /* jsdom/happy-dom and very old browsers have no pointer capture */
     }
     activePointerRef.current = e.pointerId;
+    letGo(); // a second finger on the same knob
+    if (paramKey) letGoRef.current = takeKnobInHand(paramKey);
 
     setIsDragging(true);
     dragStartY.current = e.clientY;
@@ -405,7 +416,7 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
     dragDirection.current = null; // Reset - will be determined on first move
     const ownerDoc = knobRef.current?.ownerDocument ?? document;
     ownerDoc.body.style.cursor = 'ns-resize';
-  }, [disabled, handleTap, handleLongPressStart]);
+  }, [disabled, handleTap, handleLongPressStart, paramKey, letGo]);
 
   const handlePointerMove = useCallback((e: React.PointerEvent) => {
     if (activePointerRef.current !== e.pointerId) return;
@@ -633,6 +644,7 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
       // The router sends its own 0-1 input. On a logarithmic knob that is not the knob position,
       // so show the value the route writes, at its place on the knob.
       subscribe = (cb) => subscribeToParamLiveValue(key, (n) => {
+        if (activePointerRef.current !== null) return; // the hand on the knob wins
         const v = logarithmicRef.current ? routedParamValue(key, n) : undefined;
         if (v === undefined) return cb(n);
         const shown = Math.max(minRef.current, Math.min(maxRef.current, v));
@@ -713,7 +725,7 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
           {/* Value arc */}
           {bipolar ? (
             // Bipolar: draw from center to value
-            (displayNorm !== 0.5 || imperativeSubscribe) && (
+            (displayNorm !== 0.5 || fastKey) && (
               <path
                 ref={arcRef}
                 d={describeArc(

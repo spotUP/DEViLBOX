@@ -315,6 +315,14 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
     return knobValue(param, currentInstrument) ?? turned;
   };
 
+  /** The name playback announces this knob's value under. The Pan knob is the channel's, the wet knob the effect's. */
+  const liveKey = (param: string): string | undefined => {
+    if (isDJ || !param) return undefined;
+    if (param === 'mixer.pan') return `mixer.pan.ch${cursorChannel}`;
+    const slot = /^masterFx\.slot(\d+)\.wet$/.exec(param);
+    return slot ? masterEffects[Number(slot[1])] && `masterFx.${masterEffects[Number(slot[1])].id}.wet` : param;
+  };
+
   // Build context-aware knob assignments:
   // - Synth params from NKS2 (auto-mapped to current instrument)
   // - Always include mixer controls (filter, volume)
@@ -457,7 +465,9 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
               const isBipolar = param === 'mixer.pan' || param === 'mixer.filterPosition' || param.endsWith('.crossfader');
               return (
                 <Knob
-                  key={`${param}-${index}`}
+                  // Another instrument or channel is another knob: it must not start where a lane left this one.
+                  key={`${param}-${index}-${currentInstrument?.id}-${liveKey(param)}`}
+                  paramKey={liveKey(param)}
                   value={currentValue}
                   min={0}
                   max={1}
