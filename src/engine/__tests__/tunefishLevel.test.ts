@@ -44,6 +44,7 @@ const tunefishRig = (): Promise<Rig> => makeCustomRig(
 
 /** One key held for two seconds, then released: the peak while held, and the peak of the fourth second. */
 async function play(config: Partial<TunefishInstrumentConfig> | undefined, edit?: (s: TunefishSynth) => void): Promise<{ held: number; tail: number }> {
+  vi.spyOn(performance, 'now').mockReturnValue(1000); // the voices take their start phases from the clock
   sent = [];
   const synth = new TunefishSynth(config);
   await synth.ready();
