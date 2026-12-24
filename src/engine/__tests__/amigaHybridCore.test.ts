@@ -18,12 +18,12 @@ const CLI = resolve(ROOT, 'musashi-host/tools/build/hy_cli');
 
 const SONG = 0x40000, SAMPLE = 0x50000, WORK = 0x60000;
 const OUT = [0x70000, 0x71000, 0x72000, 0x73000];
-const ENTRY = { size: 0, init: 4, mixBlock: 8, noteOn: 12, noteOff: 16, state: 28 };
+const ENTRY = { size: 0, init: 4, mixBlock: 8, noteOn: 12, noteOff: 16, setParam: 20, setPos: 24, state: 28 };
 const BLOCK = 572, SLICE = 32;
 const MIX_RATE = 3546895 / 124;
 const GUARD = 0x55;
 /** Offsets in hy_core.s: hs_filter, hs_voices, and the voice record hv_*. */
-const FILTER = 0x74, VOICES = 0x1c8, VOICE_SIZE = 180;
+const FILTER = 0xb8, VOICES = 0x20c, VOICE_SIZE = 188;
 const HV = { on: 0, gainl: 4, step: 28, step2: 36, amp: 48, width: 92, ladder: 100, ladderStep: 104, ladderDrive: 112 };
 /** The loop statistics of the public state, from offset 8. */
 const LOOPS = ['directPlain', 'directInterpolated', 'sourcePlain', 'sourceInterpolated', 'sourceOneOscillator', 'sourceTwoOscillators',
@@ -54,7 +54,7 @@ const PLAIN: Patch = { volume: 255, pan: 128, sustain: 255, base: BASE, cutoff: 
 interface Voice { sample: number[]; loop: number; rate?: number; kind?: number; pan?: number; note?: number; patch?: Patch; synth?: SynthPatch; acid?: AcidPatch }
 
 let dir = '';
-let core: Buffer;
+let core: Buffer | undefined;
 
 function run(ram: Buffer, calls: number[][]): { ram: Buffer; regs: string[][] } {
   writeFileSync(join(dir, 'in'), ram);
@@ -66,7 +66,7 @@ function run(ram: Buffer, calls: number[][]): { ram: Buffer; regs: string[][] } 
 /** Memory with the core and a song: voice i is instrument i + 1 on track i, looping its last `loop` bytes. */
 function song(voices: Voice[], block = BLOCK, coreAt = 0x1000): Buffer {
   const ram = Buffer.alloc(0x200000);
-  core.copy(ram, coreAt);
+  core?.copy(ram, coreAt);
   ram.writeUInt16BE(124, SONG + 0x08);
   ram.writeUInt16BE(block, SONG + 0x0a);
   ram[SONG + 0x10] = ram[SONG + 0x11] = voices.length;
@@ -267,14 +267,16 @@ function acidModel(v: Voice, notes: AcidNote[], blocks: number, length = SLICE):
   return out;
 }
 
-describe.skipIf(!existsSync(VASM) || !existsSync(CLI))('Amiga hybrid core on the Musashi host', () => {
-  beforeAll(() => {
-    dir = mkdtempSync(join(tmpdir(), 'hy-core-'));
-    execFileSync(VASM, ['-quiet', '-m68020', '-no-opt', '-Fbin', '-o', join(dir, 'core'), resolve(ROOT, 'amiga-hybrid/core/hy_core.s')]);
-    core = readFileSync(join(dir, 'core'));
-  });
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+const TOOLS = existsSync(VASM) && existsSync(CLI);
+beforeAll(() => {
+  if (!TOOLS) return;
+  dir = mkdtempSync(join(tmpdir(), 'hy-core-'));
+  execFileSync(VASM, ['-quiet', '-m68020', '-no-opt', '-Fbin', '-o', join(dir, 'core'), resolve(ROOT, 'amiga-hybrid/core/hy_core.s')]);
+  core = readFileSync(join(dir, 'core'));
+});
+afterAll(() => { if (dir) rmSync(dir, { recursive: true, force: true }); });
 
+describe.skipIf(!TOOLS)('Amiga hybrid core on the Musashi host', () => {
   // 16-bit level = sample x 256 x gain / 2048, rounded down.
   // High byte = level / 256; low 6 bits = (level mod 256) / 4, rounded down.
   // Left gain 2048: level = sample x 256, so the low bits are 0.
@@ -638,5 +640,260 @@ describe.skipIf(!existsSync(VASM) || !existsSync(CLI))('Amiga hybrid core on the
       expect(l.slice(3, 8)).toEqual([3, 4, 5, 6, 7].map((n) => `d0d0d00${n}`));
       expect(l.slice(10)).toEqual(['0', '0', '0', 'a0a0a005', 'a0a0a006']);
     }
+  });
+});
+
+// ------------------------------------------------------------------ the song layer
+
+/** One cell: note, instrument, volume column, command with its two parameter bytes. */
+type Cell = [note?: number, instrument?: number, volume?: number, command?: number];
+const OFF = 97;
+const PLACE = { orders: 0x100, patterns: 0x140, effects: 0x180, cells: 0x3000 };
+/** The public state's trace fields in the work memory, and the position part of a trace. */
+const TRACE = 152, POSITION = 44, TRACES = 0x80000;
+const saw = Array.from({ length: 1024 }, (_, i) => (i % 64) * 3 - 96);
+const SAMPLE_VOICE: Voice = { sample: saw, loop: 1024 };
+const ACID_VOICE: Voice = { sample: [0], loop: 0, acid: { cutoff: 128, decay: 64, slide: 40 } };
+const SYNTH_VOICE: Voice = { sample: [0], loop: 0, synth: { wave1: SAW } };
+
+interface Score { patterns: Cell[][][]; orders?: number[]; restart?: number; speed?: number; tempo?: number }
+
+/** Memory with a playable song: patterns[p][row][track]. */
+function scored(voices: Voice[], { patterns, orders = patterns.map((_, i) => i), restart = 0, speed = 4, tempo = SLICE }: Score, length = SLICE): Buffer {
+  const ram = song(voices, length);
+  const f = ram.subarray(SONG);
+  f.write('HYB1', 0, 'latin1');
+  f.writeUInt16BE(1, 0x04);
+  f[0x0c] = 6;
+  [patterns.length, orders.length, restart].forEach((n, i) => f.writeUInt16BE(n, 0x12 + i * 2));
+  f[0x18] = speed;
+  f.writeUInt16BE(tempo, 0x1a);
+  f.writeUInt32BE(PLACE.orders, 0x24);
+  f.writeUInt32BE(PLACE.patterns, 0x28);
+  f.writeUInt32BE(PLACE.effects, 0x30);
+  f[PLACE.effects + 16] = 255;
+  orders.forEach((o, i) => f.writeUInt16BE(o, PLACE.orders + i * 2));
+  let at = PLACE.cells;
+  patterns.forEach((rows, i) => {
+    f.writeUInt32BE(at, PLACE.patterns + i * 8);
+    f.writeUInt16BE(rows.length, PLACE.patterns + i * 8 + 4);
+    for (const row of rows) for (let t = 0; t < voices.length; t++, at += 6) {
+      const [note = 0, instrument = 0, volume = 0, command = 0] = row[t] ?? [];
+      f.set([note, instrument, volume, command >> 16, command >> 8 & 255, command & 255], at);
+    }
+  });
+  return ram;
+}
+
+/** The same as a file that passes the validator. */
+function file(voices: Voice[], score: Score): Buffer {
+  const f = Buffer.from(scored(voices, score, BLOCK).subarray(SONG, SONG + SAMPLE - SONG + voices.length * 1025));
+  voices.forEach((v, i) => { if (v.acid || v.synth) { const at = 0x200 + i * 24; f.fill(0, at + 2, at + 4); f.fill(0, at + 8, at + 24); } });
+  f.writeUInt32BE(f.length, 0x38);
+  return f;
+}
+
+/** Play blocks and read the state after each tick, before its samples are mixed. */
+function play(ram: Buffer, voices: number, ticks: number, calls: number[][] = times(ticks, block())) {
+  const start = run(ram, [init()]).ram;
+  start.writeUInt32BE(TRACES, WORK + TRACE);
+  start.writeUInt32BE(ticks, WORK + TRACE + 4);
+  const r = run(start, calls);
+  const size = POSITION + voices * VOICE_SIZE;
+  const played = ticks - r.ram.readUInt32BE(WORK + TRACE + 4);
+  const states = Array.from({ length: played }, (_, i) => {
+    const s = r.ram.subarray(TRACES + i * size, TRACES + (i + 1) * size);
+    return {
+      order: s.readUInt16BE(0), row: s.readUInt16BE(2), tick: s.readUInt16BE(4), speed: s.readUInt16BE(6), tempo: s.readUInt16BE(8),
+      effects: [...s.subarray(12, 44)],
+      voices: Array.from({ length: voices }, (_v, t) => {
+        const v = s.subarray(POSITION + t * VOICE_SIZE);
+        return {
+          on: v.readUInt16BE(0), note: v.readUInt16BE(2), pan: v.readUInt16BE(14), pos: v.readUInt32BE(20), stage: v.readUInt16BE(52),
+          kind: v.readUInt16BE(72), accent: v.readUInt16BE(82), instrument: v.readUInt16BE(114), volume: v.readUInt16BE(132),
+          slide: v.readInt16BE(134), bend: v.readInt16BE(136), patch: [...v.subarray(140, 188)],
+        };
+      }),
+    };
+  });
+  return { states, ...r };
+}
+/** One track, one pattern: the voice at every tick. */
+const line = (voice: Voice, cells: Cell[], ticks: number, score: Partial<Score> = {}) =>
+  play(scored([voice], { patterns: [cells.map((c) => [c])], ...score }), 1, ticks).states.map((s) => s.voices[0]);
+
+describe.skipIf(!TOOLS)('Amiga hybrid core: song layer', () => {
+  it('plays the order list to its end, goes on at the restart position, and ticks on exact samples', () => {
+    const empty: Cell[][] = [[], []];
+    const ram = scored([SAMPLE_VOICE], { patterns: [empty, [[]]], orders: [1, 0, 1], restart: 1, speed: 2, tempo: 100 }, BLOCK);
+    const { states } = play(ram, 1, 99, [block(), block()]);
+    expect(states.length).toBe(12); // samples 0, 100, ... 1100 of 1144
+    expect(states.map((s) => [s.order, s.row, s.tick].join(' '))).toEqual(
+      ['0 0 0', '0 0 1', '1 0 0', '1 0 1', '1 1 0', '1 1 1', '2 0 0', '2 0 1', '1 0 0', '1 0 1', '1 1 0', '1 1 1']);
+  });
+
+  it('jump and break, alone and in one row; a break row the pattern does not have is row 0', () => {
+    const rows = (n: number, first: Cell[]) => [first, ...Array.from({ length: n - 1 }, (): Cell[] => [])];
+    const path = (patterns: Cell[][][]) => play(scored([SAMPLE_VOICE, SAMPLE_VOICE], { patterns, speed: 1 }), 2, 4)
+      .states.map((s) => `${s.order}:${s.row}`);
+    expect(path([rows(4, [[0, 0, 0, 0x0b0002]]), rows(4, []), rows(4, [])])).toEqual(['0:0', '2:0', '2:1', '2:2']);
+    expect(path([rows(4, [[0, 0, 0, 0x0c0002]]), rows(4, []), rows(4, [])])).toEqual(['0:0', '1:2', '1:3', '2:0']);
+    expect(path([rows(4, [[0, 0, 0, 0x0b0002], [0, 0, 0, 0x0c0003]]), rows(4, []), rows(4, [])])).toEqual(['0:0', '2:3', '0:0', '2:3']);
+    expect(path([rows(4, [[0, 0, 0, 0x0c0009]]), rows(4, []), rows(4, [])])).toEqual(['0:0', '1:0', '1:1', '1:2']);
+  });
+
+  it('speed and tempo act from their own row on', () => {
+    const { states } = play(scored([SAMPLE_VOICE], { patterns: [[[[0, 0, 0, 0x0d0002]], [[0, 0, 0, 0x0e0140]]]] }), 1, 5, times(12, block()));
+    expect(states.map((s) => [s.row, s.tick, s.speed, s.tempo])).toEqual([[0, 0, 2, 32], [0, 1, 2, 32], [1, 0, 2, 320]]);
+  });
+
+  it('slides the pitch up, down and to a note, on every tick', () => {
+    expect(line(SAMPLE_VOICE, [[49, 1, 0, 0x010040]], 4).map((v) => v.slide)).toEqual([64, 128, 192, 256]);
+    expect(line(SAMPLE_VOICE, [[49, 1, 0, 0x020140]], 4).map((v) => v.slide)).toEqual([-320, -640, -960, -1280]);
+    const far = line(SAMPLE_VOICE, [[49, 1, 0, 0x01ffff]], 2);
+    expect(far.map((v) => v.slide)).toEqual([6144, 6144]);
+    const to = line(SAMPLE_VOICE, [[49, 1], [51, 1, 0, 0x030030]], 8);
+    expect(to.map((v) => [v.note, v.slide])).toEqual([[49, 0], [49, 0], [49, 0], [49, 0], [51, -80], [51, -32], [51, 0], [51, 0]]);
+    expect(to[4].pos).toBeGreaterThan(to[3].pos); // not retriggered
+    expect(line(SAMPLE_VOICE, [[49, 0, 0, 0x030030], [49, 1, 0, 0x030030]], 5).map((v) => v.on)).toEqual([0, 0, 0, 0, 1]); // nothing to slide from
+  });
+
+  it('vibrato and arpeggio bend one tick at a time', () => {
+    expect(line(SAMPLE_VOICE, [[49, 1, 0, 0x044020], []], 5).map((v) => v.bend)).toEqual([0, 31, 0, -32, 0]);
+    expect(line(SAMPLE_VOICE, [[49, 1, 0, 0x050307], []], 5).map((v) => v.bend)).toEqual([0, 192, 448, 0, 0]);
+  });
+
+  it('a slide of an octave doubles the step, in all three kinds of voice', () => {
+    for (const voice of [SAMPLE_VOICE, SYNTH_VOICE, ACID_VOICE]) {
+      const step = (command: number) => {
+        const { ram } = play(scored([voice], { patterns: [[[[37, 1, 0, command]]]], speed: 9 }), 1, 1);
+        return ram.readUInt32BE(WORK + VOICES + HV.step);
+      };
+      expect(step(0x010300) / step(0)).toBeCloseTo(2, 3);
+    }
+  });
+
+  it('volume column, volume slide and pan', () => {
+    expect(line(SAMPLE_VOICE, [[49, 1, 11, 0x060200], [0, 0, 0, 0x060030], [0, 1]], 9).map((v) => v.volume)).toEqual([12, 14, 16, 18, 0, 0, 0, 0, 64]);
+    expect(line(SAMPLE_VOICE, [[49, 1, 64, 0x060200]], 2).map((v) => v.volume)).toEqual([64, 64]);
+    expect(line(SAMPLE_VOICE, [[49, 1, 0, 0x070020]], 1)[0].pan).toBe(0x20);
+    const gain = (volume: number) => play(scored([SAMPLE_VOICE], { patterns: [[[[49, 1, volume]]]] }), 1, 1).ram.readUInt16BE(WORK + VOICES + HV.gainl);
+    expect(gain(65)).toBe(gain(0));
+    expect(gain(33) / gain(0)).toBeCloseTo(0.5, 2);
+    expect(gain(1)).toBe(0);
+  });
+
+  it('cuts, delays and releases a note', () => {
+    expect(line(SAMPLE_VOICE, [[49, 1, 0, 0x080002]], 4).map((v) => v.on)).toEqual([1, 1, 0, 0]);
+    expect(line(SAMPLE_VOICE, [[49, 1, 0, 0x090002]], 4).map((v) => v.on)).toEqual([0, 0, 1, 1]);
+    expect(line(SAMPLE_VOICE, [[49, 1, 0, 0x090004]], 4).map((v) => v.on)).toEqual([0, 0, 0, 0]);
+    const [held, released] = [line(SAMPLE_VOICE, [[49, 1], []], 5), line(SAMPLE_VOICE, [[49, 1], [OFF]], 5)].map((l) => l[4].stage);
+    expect(held).not.toBe(4);
+    expect(released).toBe(4); // the release stage
+  });
+
+  it('starts inside the sample, never behind its end', () => {
+    expect(line(SAMPLE_VOICE, [[49, 1, 0, 0x0a0002]], 1)[0].pos).toBe(512);
+    expect(line(SAMPLE_VOICE, [[49, 1, 0, 0x0affff]], 1)[0].pos).toBe(1024);
+    expect(line(SYNTH_VOICE, [[49, 1, 0, 0x0a0002]], 1)[0].pos).toBe(0);
+  });
+
+  it('sets and slides working patch and effect bytes within their limits, and an instrument brings the patch back', () => {
+    const cutoff = SYNTH.wave1 + 8; // byte 21 of the subtractive patch
+    const swept = line(SYNTH_VOICE, [[49, 1, 0, 0x100000 | cutoff << 8 | 100], [0, 0, 0, 0x110000 | cutoff << 8 | 0xc0], [0, 1]], 9);
+    expect(swept.map((v) => v.patch[cutoff])).toEqual([100, 100, 100, 100, 36, 0, 0, 0, 255]);
+    expect(line(SYNTH_VOICE, [[49, 1, 0, 0x100dff]], 1)[0].patch[13]).toBe(4); // wave
+    expect(line(SYNTH_VOICE, [[49, 1, 0, 0x1030ff]], 1)[0].patch).toEqual(line(SYNTH_VOICE, [[49, 1]], 1)[0].patch); // no such number
+    const { states, ram } = play(scored([SYNTH_VOICE], { patterns: [[[[0, 0, 0, 0x109040]]]] }), 1, 1);
+    expect(states[0].effects[16]).toBe(0x40);
+    expect(ram.readUInt32BE(WORK + 8)).toBe(0x40); // hs_master
+  });
+
+  it('an acid note takes accent and slide from its command', () => {
+    const notes = line(ACID_VOICE, [[25, 1, 0, 0x120001], [30, 0, 0, 0x120002]], 5);
+    expect(notes.map((v) => v.accent)).toEqual([1, 1, 1, 1, 0]);
+    expect(notes[4].note).toBe(30);
+  });
+
+  it('an instrument without a note keeps its own note sounding and ends that of another', () => {
+    const cells = (instrument: number): Cell[][] => [[[49, 1]], [[0, instrument]]];
+    const last = (instrument: number) => play(scored([SAMPLE_VOICE, SYNTH_VOICE], { patterns: [cells(instrument)] }), 2, 5).states[4].voices[0];
+    expect(last(1)).toMatchObject({ on: 1, instrument: 1, kind: 1 });
+    expect(last(2)).toMatchObject({ on: 0, instrument: 2, kind: 2 });
+  });
+
+  it('a wavetable instrument, not built yet, stays silent instead of playing the one before', () => {
+    const wavetable: Voice = { sample: [0], loop: 0, kind: 3 };
+    const { states } = play(scored([SAMPLE_VOICE, wavetable], { patterns: [[[[49, 1]], [[49, 2]]]] }), 2, 5);
+    expect(states[4].voices[0]).toMatchObject({ on: 0, kind: 0 });
+  });
+
+  it('hy_set_param and hy_set_pos', () => {
+    const ram = scored([SYNTH_VOICE], { patterns: [[[[49, 1]], [], []], [[], []]], speed: 1 });
+    const setParam = (track: number, number: number, value: number) => [0x1000 + ENTRY.setParam, WORK, 0, 0, 0, 0, track, number, value];
+    const setPos = (order: number, row: number) => [0x1000 + ENTRY.setPos, WORK, 0, 0, 0, 0, order, row];
+    const r = play(ram, 1, 9, [setParam(0, 21, 9), block(), setParam(0, 21, 9), setParam(1, 21, 9), setParam(0, 0x30, 9), setPos(1, 1), block(), setPos(2, 0), block()]);
+    expect(r.regs.map((l) => l[0])).toEqual(['ffffffff', expect.any(String), '0', 'ffffffff', 'ffffffff', '0', expect.any(String), 'ffffffff', expect.any(String)]);
+    expect(r.states.map((s) => [s.order, s.row, s.voices[0].patch[21], s.voices[0].on])).toEqual([[0, 0, 255, 1], [1, 1, 9, 1]]); // then it stopped
+  });
+});
+
+describe.skipIf(!existsSync('/usr/bin/cc'))('Amiga hybrid song validator', () => {
+  let work = '', validator = '';
+  beforeAll(() => {
+    work = mkdtempSync(join(tmpdir(), 'hyvalidate-'));
+    validator = join(work, 'validate');
+    execFileSync('cc', ['-std=c89', '-pedantic', '-Wall', '-Wextra', '-Werror', '-fsanitize=address,undefined', '-DHY_VALIDATE_MAIN', '-o', validator,
+      resolve(ROOT, 'amiga-hybrid/core/hy_validate.c')]);
+  });
+  afterAll(() => rmSync(work, { recursive: true, force: true }));
+
+  const good = () => file([SAMPLE_VOICE, SYNTH_VOICE, ACID_VOICE], { patterns: [[[[49, 1], [49, 2], [25, 3, 0, 0x120003]], [[OFF]]]] });
+  const verdict = (f: Buffer) => {
+    writeFileSync(join(work, 'song'), f);
+    try {
+      return execFileSync(validator, [join(work, 'song')], { encoding: 'utf8', stdio: 'pipe' }).trim();
+    } catch (e) {
+      return (e as { stdout: string }).stdout.trim();
+    }
+  };
+  const with8 = (at: number, value: number) => { const f = good(); f[at] = value; return f; };
+  const with32 = (at: number, value: number) => { const f = good(); f.writeUInt32BE(value, at); return f; };
+
+  it('accepts a good song', () => expect(verdict(good())).toBe('ok'));
+
+  it('rejects a file cut anywhere, also when its header gives the new length', () => {
+    const f = good();
+    expect(verdict(f.subarray(0, f.length - 1))).toBe('file length differs from the header');
+    for (const length of [0, 63, 64, 0x101, 0x147, 0x190, 0x210, 0x2010, 0x3010, 0x10010]) {
+      const cut = Buffer.from(f.subarray(0, length));
+      if (length >= 64) cut.writeUInt32BE(length, 0x38);
+      expect(verdict(cut)).toMatch(/shorter than its header|outside the file/);
+    }
+  });
+
+  it('rejects offsets outside the file, also those that wrap', () => {
+    for (const at of [0x20, 0x24, 0x28, 0x2c, 0x30, 0x34, PLACE.patterns, 0x204, 0x208])
+      for (const value of [0x20, 0x7ffffff0, 0xffffffff]) expect(verdict(with32(at, value)), `${at} = ${value}`).toMatch(/outside the file/);
+    expect(verdict(with32(0x210, 0xffffff00))).toBe('loop outside the sample');
+  });
+
+  it('rejects nonzero reserved bytes', () => {
+    for (const at of [0x06, 0x0d, 0x19, 0x1c, 0x3f, PLACE.patterns + 7, 0x201, PLACE.effects + 3, PLACE.effects + 31])
+      expect(verdict(with8(at, 0x80)), String(at)).toMatch(/reserved/);
+    for (const at of [0x2000 + 28, 0x2030 + 37, 0x2060 + 20]) expect(verdict(with8(at, 1))).toBe('patch byte above its limit');
+  });
+
+  it('rejects a wave the voice does not have', () => {
+    const [synth, acid] = [0x2030 + SYNTH.wave1, 0x2060 + ACID.wave];
+    expect([verdict(with8(synth, 4)), verdict(with8(synth, 5))]).toEqual(['ok', 'patch byte above its limit']);
+    expect([verdict(with8(acid, 1)), verdict(with8(acid, 2))]).toEqual(['ok', 'patch byte above its limit']);
+  });
+
+  it('rejects cells the player cannot play', () => {
+    const cell = (c: Cell) => verdict(file([SAMPLE_VOICE], { patterns: [[[c]]] }));
+    expect([[98], [1, 2], [0, 0, 66], [0, 0, 0, 1], [0, 0, 0, 0x0b0001], [0, 0, 0, 0x0d0000], [0, 0, 0, 0x0e0000], [0, 0, 0, 0x0f0000], [0, 0, 0, 0x120004],
+      [0, 0, 0, 0x130000], [0, 0, 0, 0x080100]].map((c) => cell(c as Cell)).filter((v) => v === 'ok')).toEqual([]);
+    expect(cell([OFF, 1, 65, 0x0b0000])).toBe('ok');
   });
 });

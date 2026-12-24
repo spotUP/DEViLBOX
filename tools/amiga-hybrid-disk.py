@@ -6,14 +6,17 @@ buffers byte for byte with the same core on the Musashi host.
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --cpu 68020 --voices 8    slow machine: overruns expected
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind sample             the sample voice (plan step 4)
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind acid               the acid voice (plan step 6)
+  python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind song               the song layer (plan step 7), its own voices
   python3.11 tools/amiga-hybrid-disk.py --build-only OUT.adf
 
 PASS: the first 250 blocks equal, none changed while the disk copied it, the Paula pointers alternate between the two
-buffers once per block, and the overrun counter reads 0 (with --expect-overruns: above 0, blocks still equal).
+buffers once per block, and the overrun counter reads 0 (with --expect-overruns: above 0, blocks still equal). A song
+also passes the validator, has the same position, effect block and voice records at each of its first TICKS ticks, and
+plays every order position and then the restart position in them.
 Needs numpy (adf-boot-check.py), vasmm68k_mot and musashi-host/tools/build/hy_cli (sh musashi-host/tools/build_hy_cli.sh). Silent: the emulator
 gets SDL's dummy audio driver. The last result per machine goes to test-data/amiga-hybrid-disk.json.
 """
-import argparse, importlib.util, json, math, os, resource, shutil, struct, subprocess, sys, tempfile, time
+import argparse, importlib.util, json, math, os, re, resource, shutil, struct, subprocess, sys, tempfile, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLI = os.path.join(ROOT, "musashi-host/tools/build/hy_cli")
@@ -30,6 +33,8 @@ KINDS = ("sample", "synth", "acid")  # the kind byte of an instrument
 # The acid line in semitones, 7 blocks (0.14 s) a step: - rests, A accents, S slides into the note.
 LINE_BLOCKS, LINE = 7, """0 0A 12 0 3S 0 10A 12S 0 - 0A 7 5S 3 0 12A
 0 12A 0S 0 15A 12S 10 0 0A 0 7S 6S 5 3A 0 -2S""".split()
+TICKS, TRACE, POSITION, VOICE = 640, 152, 44, 188  # hs_trace in the work memory, a tick's position part, hv_sizeof
+SONG_BLOCKS = 700  # more than TICKS take
 MACHINES = {
     "68020": "",
     "68060": "cpu_model=68060;fpu_model=68060;cpu_compatible=false;cpu_24bit_addressing=false;cycle_exact=false;"
@@ -69,11 +74,98 @@ def acid_calls(voices):
     return calls, len(LINE) * LINE_BLOCKS
 
 
+# The test song: header speed 6, tempo one block, order list and patterns; one string per track, one cell per row.
+# A cell is note/instrument v volume : command and two parameter bytes, all optional; = is note off, - an empty cell.
+# Together the patterns use every command of plan section 10.
+ORDERS, RESTART = (0, 1, 2, 1, 3), 1
+PATTERNS = [
+    (16, """- - - - - - - -:0B0001 - - - - - - - -
+            49/2 - - - 49/2 - 49/2v30 49/2:0C0000 - - - - - - - -
+            - - 90/4 - - - 90/4 90/4v30 - - - - - - - -
+            - - - - - - - - - - - - - - - -
+            46/6v1:060200 -:060200 -:060200 -:060200 -:060200 -:060200 - = - - - - - - - -"""),
+    (16, """22/1:120001 22/1 34:120002 22 - 25/1 = 22/1:120001 22/1 - 34/1 32:120003 29:120002 = 22/1:120001 25/1
+            49/2 - - 49/2v30 61/3 - - 49/2 49/2 - 49/2 - 61/3 - 61/3v20 61/3:090003
+            90/4:0E023C 90/4v25 90/4:080002 90/4v25 90/4 90/4v25 90/4:080002 90/4v25 90/4 90/4v25 90/4:080002 90/4v25 90/4 90/4v25 90/4:080002 90/4v25
+            58/5:070040 - -:040C20 -:040C20 = - 61/5:0700C0 - 65/5 - 58:030030 -:030030 -:030030 -:040C30 -:060003 -:060003
+            58/6v30:050307 -:050307 -:050307 -:050307 -:050307 -:050307 -:050307 -:050307 58/6v30:050307 -:050307 -:050307 -:050307 -:050307 -:050307 -:050307 ="""),
+    (24, """18/1:100D50 18/1:110D02 30:110D02 18/1:110D02 - 21/1 = 18/1:120001 20/1 - 32/1 30:120003 27:120002 = 20/1:120001 22/1 - - - - - - - -
+            49/2 - - 49/2v30 61/3 - - 49/2 49/2 - 49/2 - 61/3 61/3v20 61/3v30 61/3:0C0000 - - - - - - - -
+            90/4 90/4v25 90/4:080002 90/4v25 90/4 90/4v25 90/4:080002 90/4v25 90/4 90/4v25 90/4:080002 90/4v25 90/4 90/4v25 90/4:090002 90/4v25 - - - - - - - -
+            54/5:010008 - - - 57/5:050407 -:050407 -:050407 -:050407 56/5:020004 - - - 59/5:050305 -:050305 -:050305 = - - - - - - - -
+            49/7:0A0400 - 49/7:0A0A00 - 49/7 - - - 51/7:0A0400 - 51/7:0A0A00 - 51/7 - - - - - - - - - - -"""),
+    (16, """22/1:120001 22/1 34:120002 22 - 25/1 = 22/1:120001 17/1 - 29/1 27:120003 24:120002 = 17/1:120001 20/1
+            49/2:0D000C - - 49/2v30 61/3 - - 49/2 49/2 - 49/2 - 61/3 61/3v30 61/3v45 61/3
+            90/4:0E011E 90/4v25 90/4 90/4v25 90/4 90/4v25 90/4 90/4v25 90/4 90/4v25 90/4 90/4v25 90/4 90/4v25 90/4 -:0D0006
+            65/5:040C18 -:040C18 -:040C18 -:040C18 63/5 - 61:030010 - 60/5:040C18 -:040C18 -:040C18 -:040C18 -:060002 -:060002 -:060002 =
+            53/6v40:109060 -:1190FF -:1190FF -:1190FF -:119001 -:119001 -:119001 -:119001 56/6v40:1090FF - - - -:010002 - -:020002 ="""),
+]
+
+
+def cell(text):
+    note, inst, vol, command = re.fullmatch(r"(\d+|=|-)?(?:/(\d+))?(?:v(\d+))?(?::([0-9A-F]{6}))?", text).groups()
+    return bytes([{"=": 97, "-": 0, None: 0}.get(note) if note in ("=", "-", None) else int(note), int(inst or 0),
+                  int(vol) + 1 if vol else 0]) + bytes.fromhex(command or "000000")
+
+
+def test_song():
+    """The whole file, plan section 8: acid bass, kick, snare, hat, lead, looped and single sample."""
+    saw = bytes(round(200 * ((i * 16 / 2048) % 1) - 100) & 0xFF for i in range(2048))
+    # A plucked string: every period of 128 bytes smooths the one before. The offsets of command 0A start later in it.
+    string = [((i * 7919) % 201 - 100) * 1.0 for i in range(128)]
+    while len(string) < 8192:
+        string.append((string[-128] + string[-127]) / 2)
+    pluck = bytes(round(v) & 0xFF for v in string)
+    adsr = lambda volume, *times: [volume, 128, 0, 0, 0, 0, 0, 0, *times]
+    synth = lambda volume, times, switches, wave, *rest: bytes(adsr(volume, *times) + [switches, wave, *rest]).ljust(48, b"\0")
+    instruments = [
+        (2, bytes(adsr(160, 1, 0, 255, 12) + [0, 120, 200, 90, 66, 170, 20, 140]).ljust(48, b"\0"), b"", 0),
+        (1, synth(255, (0, 80, 0, 20), 0, 3, 128, 0, 0, 0, 0, 0, 0, 255, 0, 0, 0, 0, 255, 0, 128, 0, 0, 0, 0, 0, 0, 40, 28), b"", 0),
+        (1, synth(170, (0, 62, 0, 20), 2, 4, 128, 0, 0, 0, 0, 0, 1, 170, 60, 0, 0, 0, 255, 0, 128, 0, 0, 0, 0, 0, 0, 0, 0), b"", 0),
+        (1, synth(100, (0, 40, 0, 20), 2, 4, 128, 0, 0, 0, 0, 0, 2, 220, 60, 0, 0, 0, 255, 0, 128, 0, 0, 0, 0, 0, 0, 0, 0), b"", 0),
+        (1, synth(100, (8, 70, 170, 60), 3, 1, 90, 0, 0, 9, 110, 0, 0, 150, 90, 60, 5, 70, 80, 60, 128, 0, 60, 0, 0, 0, 40, 0, 0), b"", 0),
+        (0, bytes(adsr(100, 20, 60, 200, 70) + [3, 49, 0, 130, 90, 40, 20, 70, 120, 60, 128, 0, 50, 0, 0, 10]).ljust(48, b"\0"), saw, 2048),
+        (0, bytes(adsr(160, 0, 0, 255, 60) + [1, 49]).ljust(48, b"\0"), pluck, 0),
+    ]
+    tracks = len(PATTERNS[0][1].splitlines())
+    parts, at = [], 0x40
+
+    def add(data):
+        nonlocal at
+        data += bytes(len(data) & 1)
+        parts.append(data)
+        at += len(data)
+        return at - len(data)
+
+    pans = add(bytes((128, 128, 150, 100, 160)))
+    orders = add(struct.pack(">%dH" % len(ORDERS), *ORDERS))
+    table = b""
+    for rows, text in PATTERNS:
+        columns = [[cell(c) for c in line.split()] for line in text.splitlines()]
+        assert len(columns) == tracks and all(len(c) == rows for c in columns), [len(c) for c in columns]
+        table += struct.pack(">IHH", add(b"".join(c[r] for r in range(rows) for c in columns)), rows, 0)
+    patterns = add(table)
+    table = b""
+    for kind, patch, data, loop in instruments:
+        patch_at = add(patch)
+        sample_at = add(data + (data[-loop:][:1] if loop else b"\0")) if data else 0
+        table += struct.pack(">BBHIIIII", kind, 0, 0 if kind else 33488, patch_at, sample_at, len(data), len(data) - loop if loop else 0, loop)
+    table_at = add(table)
+    effects = add(bytes(16) + bytes([255]) + bytes(15))
+    head = struct.pack(">4sHHHHBBHBBHHHBBH4x", b"HYB1", 1, 0, PERIOD, BLOCK, 6, 0, 5000, tracks, len(instruments), len(PATTERNS), len(ORDERS),
+                       RESTART, 6, 0, BLOCK)
+    head += struct.pack(">IIIIIIII", pans, orders, patterns, table_at, effects, 0, at, 0)
+    assert len(head) == 0x40
+    return head + b"".join(parts)
+
+
 def fixture(voices, kind):
     """The song (plan section 8: header, track pans, 16 instruments, patches, one sample), the calls of one round and its length.
 
     The instruments are 16 variants of one kind of voice: for the sample voice interpolation, no filter or low, band,
     high pass, drive; for the others see synth_patch and acid_patch. A round is the acid line, or a C major scale up and down, and every note takes the next variant."""
+    if kind == "song":
+        return test_song(), [], 0xFFFF
     n = 2048
     sample = bytes(round(200 * ((i * 16 / n) % 1) - 100) & 0xFF for i in range(n))  # 16 saw cycles
     pans = bytes((128, 100, 156)[v % 3] for v in range(voices))
@@ -116,11 +208,17 @@ def build(work, voices, kind):
     table = b"".join(struct.pack(">5H", *c) for c in calls) + struct.pack(">HH", length, 0)
     for name, data in (("song.bin", song), ("calls.bin", table)):
         open(os.path.join(work, name), "wb").write(data)
+    if kind == "song":
+        validator = os.path.join(work, "validate")
+        subprocess.run(["cc", "-DHY_VALIDATE_MAIN", "-o", validator, os.path.join(ROOT, "amiga-hybrid/core/hy_validate.c")], check=True)
+        subprocess.run([validator, os.path.join(work, "song.bin")], check=True)
     core = vasm(os.path.join(work, "core.bin"), os.path.join(ROOT, "amiga-hybrid/core/hy_core.s"), "-m68020", "-no-opt")
     img = vasm(os.path.join(work, "img.bin"), os.path.join(ROOT, "amiga-hybrid/disk/hy_disk.s"), "-m68020", "-I" + work,
-               "-I" + os.path.join(ROOT, "amiga-hybrid/amiga"), "-DIMG_BASE=%d" % IMG_BASE, "-DCHIP_BASE=%d" % CHIP_BASE, "-DCAPTURE_BLOCKS=%d" % BLOCKS)
+               "-I" + os.path.join(ROOT, "amiga-hybrid/amiga"), "-DIMG_BASE=%d" % IMG_BASE, "-DCHIP_BASE=%d" % CHIP_BASE, "-DCAPTURE_BLOCKS=%d" % BLOCKS,
+               "-DTRACE_TICKS=%d" % (TICKS if kind == "song" else 0))
     img += bytes(-len(img) % 512)
-    defs = dict(IMG_BASE=IMG_BASE, IMG_LEN=len(img), IMG_DISK=1024, BSS_BASE=IMG_BASE + len(img), BSS_LEN=0,
+    trace_len = TICKS * (POSITION + song[0x10] * VOICE) if kind == "song" else 0
+    defs = dict(IMG_BASE=IMG_BASE, IMG_LEN=len(img), IMG_DISK=1024, BSS_BASE=IMG_BASE + len(img), BSS_LEN=trace_len,
                 CHIP_BASE=CHIP_BASE, CHIP_LEN=CAPTURE + CAPTURE_LEN - CHIP_BASE, ENTRY=IMG_BASE)
     boot = bytearray(vasm(os.path.join(work, "boot.bin"), BOOT, "-m68000", *("-D%s=%d" % kv for kv in defs.items())).ljust(1024, b"\0"))
     total = sum(struct.unpack(">256I", boot))
@@ -128,28 +226,60 @@ def build(work, voices, kind):
         total = (total & 0xFFFFFFFF) + (total >> 32)
     struct.pack_into(">I", boot, 4, ~total & 0xFFFFFFFF)
     assert len(boot) == 1024 and 1024 + len(img) <= ADF_SIZE
-    return (bytes(boot) + img).ljust(ADF_SIZE, b"\0"), (core, song, calls, length)
+    return (bytes(boot) + img).ljust(ADF_SIZE, b"\0"), (core, song, calls, length, IMG_BASE + len(img), trace_len)
 
 
 def musashi(work, parts):
-    """The first BLOCKS blocks from the host, and its speed against real time."""
-    core, song, notes, length = parts
-    at_core, at_song, at_work, at_out = 0x1000, 0x40000, 0x50000, 0x60000
+    """The first BLOCKS blocks from the host, its speed against real time, and the trace of the first TICKS ticks of a song."""
+    core, song, notes, length, _, trace_len = parts
+    at_trace, blocks = 0xF0000, SONG_BLOCKS if trace_len else BLOCKS
+    at_core, at_song, at_work, at_out = 0x20000, 0x48000, 0x50000, 0x60000  # above every sample length, see trace_states
+    assert at_core + len(core) <= at_song and at_song + len(song) <= at_work
     ram, out = os.path.join(work, "ram"), os.path.join(work, "ram.out")
     m = bytearray(0x200000)
     m[at_core:at_core + len(core)], m[at_song:at_song + len(song)] = core, song
     open(ram, "wb").write(m)
     call = lambda *a: ",".join("%x" % x for x in a)
-    calls = [call(at_core + 4, at_song, at_work, 0, 0, 0)]
-    for b in range(BLOCKS):
+    subprocess.run([CLI, ram, ram, call(at_core + 4, at_song, at_work, 0, 0, 0)], check=True, stdout=subprocess.DEVNULL)
+    if trace_len:
+        m = bytearray(open(ram, "rb").read())
+        assert at_trace + trace_len < len(m) - 0x1000
+        struct.pack_into(">II", m, at_work + TRACE, at_trace, TICKS)
+        open(ram, "wb").write(m)
+    calls = []
+    for b in range(blocks):
         calls += [call(at_core + entry, at_work, 0, 0, 0, 0, track, inst, note)
                   for at, entry, track, note, inst in notes if at == b % length]
-        calls.append(call(at_core + MIX_BLOCK, at_work, *(at_out + (4 * b + c) * BLOCK for c in range(4))))
+        calls.append(call(at_core + MIX_BLOCK, at_work, *(at_out + (4 * min(b, BLOCKS) + c) * BLOCK for c in range(4))))
     t0 = resource.getrusage(resource.RUSAGE_CHILDREN).ru_utime
     subprocess.run([CLI, ram, out, *calls], check=True, stdout=subprocess.DEVNULL)
     used = resource.getrusage(resource.RUSAGE_CHILDREN).ru_utime - t0
-    speed = BLOCKS * BLOCK * PERIOD / CLOCK / used
-    return open(out, "rb").read()[at_out:at_out + CAPTURE_LEN], speed
+    speed = blocks * BLOCK * PERIOD / CLOCK / used
+    m = open(out, "rb").read()
+    assert not trace_len or struct.unpack_from(">I", m, at_work + TRACE + 4)[0] == 0, "SONG_BLOCKS is too short for the trace"
+    return m[at_out:at_out + CAPTURE_LEN], speed, trace_states(m[at_trace:at_trace + trace_len], parts, at_core, at_song)
+
+
+def trace_states(trace, parts, at_core, at_song):
+    """One bytes per tick, with the addresses of samples and wave tables counted from the song and the core."""
+    core, song = parts[:2]
+    trace, size = bytearray(trace), POSITION + song[0x10] * VOICE
+    for at in range(0, len(trace), size):
+        for record in range(at + POSITION, at + size, VOICE):
+            for field in (record + 16, record + 32):  # hv_sample = hv_table1, hv_end = hv_table2
+                v = struct.unpack_from(">I", trace, field)[0]
+                for base, data, mark in ((at_core, core, 1 << 30), (at_song, song, 1 << 31)):
+                    if base <= v < base + len(data):
+                        struct.pack_into(">I", trace, field, v - base + mark)
+    return [bytes(trace[at:at + size]) for at in range(0, len(trace), size)]
+
+
+def song_faults(states):
+    """The song must play its orders from 0 to the last and go on at the restart position."""
+    orders = [struct.unpack_from(">H", s)[0] for s in states]
+    path = [o for i, o in enumerate(orders) if i == 0 or orders[i - 1] != o]
+    want = [*range(len(ORDERS)), RESTART]
+    return [] if path[:len(want)] == want else ["order positions played: %s" % path]
 
 
 def pointer_faults(writes):
@@ -172,7 +302,7 @@ def main():
     ap.add_argument("--purpose", help="emulator window title")
     ap.add_argument("--cpu", choices=sorted(MACHINES), default="68060")
     ap.add_argument("--voices", type=int, default=1, choices=range(1, 256), metavar="1-255")
-    ap.add_argument("--kind", choices=KINDS, default="synth")
+    ap.add_argument("--kind", choices=(*KINDS, "song"), default="synth")
     ap.add_argument("--expect-overruns", action="store_true")
     ap.add_argument("--build-only", metavar="ADF")
     a = ap.parse_args()
@@ -185,7 +315,8 @@ def main():
             with open(a.build_only, "xb") as f:
                 f.write(disk)
             return print(a.build_only)
-        want, speed = musashi(work, parts)
+        a.voices = parts[1][0x10]
+        want, speed, states = musashi(work, parts)
 
         spec = importlib.util.spec_from_file_location("adf_boot_check", os.path.join(ROOT, "tools/adf-boot-check.py"))
         abc = importlib.util.module_from_spec(spec)
@@ -194,23 +325,31 @@ def main():
         open(adf, "wb").write(disk)
         os.environ.update(SDL_AUDIO_DRIVER="dummy", SDL_AUDIODRIVER="dummy", UPROUGH_CIALOG=log)
         t0 = time.time()
-        r = abc.check(adf, a.purpose, "a1200", None, False, MACHINES[a.cpu], "0x%x:%d,0x%x:16" % (CAPTURE, CAPTURE_LEN, RESULT))
+        r = abc.check(adf, a.purpose, "a1200", None, False, MACHINES[a.cpu], "0x%x:%d,0x%x:20" % (CAPTURE, CAPTURE_LEN, RESULT) + (",0x%x:%d" % parts[4:] if states else ""))
         rig_speed = abc.emulated_seconds(log) / (time.time() - t0)  # emulator start and disk included
         dumps = r.get("dumps", [])
-        if len(dumps) != 2:
+        if len(dumps) != (3 if states else 2):
             sys.exit("no dump: %s" % r.get("fail_reason"))
         got = open(dumps[0], "rb").read()
-        unsafe, seen, mixed, overruns = struct.unpack(">4I", open(dumps[1], "rb").read())
+        unsafe, seen, mixed, overruns, at_core = struct.unpack(">5I", open(dumps[1], "rb").read())
         size = 4 * BLOCK
         wrong = [b for b in range(BLOCKS) if got[b * size:(b + 1) * size] != want[b * size:(b + 1) * size]]
+        if states:
+            at_song = at_core + (len(parts[0]) + 3 & ~3)
+            rig_states = trace_states(open(dumps[2], "rb").read(), parts, at_core, at_song)
+            bad_ticks = [i for i, (x, y) in enumerate(zip(rig_states, states, strict=True)) if x != y]
         writes = abc.paula_writes(log, True)
         faults = [] if a.expect_overruns else pointer_faults(writes)
+        if states:
+            faults += ["tick %d: state differs from the host" % i for i in bad_ticks[:3]] + song_faults(states)
         ticks = [t for t, _ in writes[(0, "PTR")]]
         ok = r["verdict"] == "PASS" and not wrong and not unsafe and not faults and seen == BLOCKS and (overruns > 0) == a.expect_overruns
         row = dict(verdict="PASS" if ok else "FAIL", cpu=a.cpu, voices=a.voices, kind=a.kind, blocksCompared=BLOCKS, bytesCompared=len(want),
                    blocksDifferent=len(wrong), firstDifferent=wrong[:1], blocksUnsafe=unsafe, blocksMixed=mixed, overruns=overruns,
                    paulaFaults=faults, distinctBytes=len(set(want)), rig=r["verdict"], rigReason=r.get("fail_reason"),
                    musashiTimesRealtime=round(speed, 1), rigTimesRealtime=round(rig_speed, 2), lastPaulaWriteSeconds=round(ticks[-1] - ticks[0], 2), time=time.strftime("%Y-%m-%d %H:%M:%S"))
+        if states:
+            row.update(ticksCompared=len(states), ticksDifferent=len(bad_ticks), stateBytesPerTick=len(states[0]))
         res = json.load(open(RESULTS)) if os.path.exists(RESULTS) else {}
         res["%s, %d voices%s" % (a.cpu, a.voices, "" if a.kind == "sample" else ", " + a.kind)] = row
         json.dump(res, open(RESULTS, "w"), indent=1)

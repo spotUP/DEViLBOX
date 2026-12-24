@@ -3,10 +3,12 @@
 ; One position-independent binary: all assembly, integer only, 68020
 ; instructions, no hardware register, no operating system call.
 ; Plan: thoughts/shared/plans/2026-12-23-amiga-hybrid-synth-format.md
-; Built so far: steps 1 and 3 to 6 (sample voice and subtractive voice with all
-; their variants, acid voice, 14-bit plain split, hard clip, public state).
+; Built so far: steps 1 and 3 to 7 (sample voice and subtractive voice with all
+; their variants, acid voice, song layer, 14-bit plain split, hard clip, public
+; state).
 ;
-; Every entry keeps d2-d7/a2-a6. The song must have passed the validator.
+; Every entry keeps d2-d7/a2-a6. The song must have passed the validator
+; (hy_validate.c): the core does not check it again.
 ; No entry may be called while hy_mix_block runs on the same work memory.
 ; The tables come from tools/amiga-hybrid-tables.py.
 ;
@@ -26,8 +28,41 @@ sh_period       equ     $08
 sh_block        equ     $0a
 sh_tracks       equ     $10
 sh_instruments  equ     $11
+sh_orders       equ     $14
+sh_restart      equ     $16
+sh_speed        equ     $18
+sh_tempo        equ     $1a
 sh_tracktable   equ     $20
+sh_ordertable   equ     $24
+sh_patterntable equ     $28
 sh_insttable    equ     $2c
+sh_effects      equ     $30
+
+; pattern entry, plan section 8.4, and one cell of a pattern
+pt_data         equ     0
+pt_rows         equ     4
+PATTERN_SIZE    equ     8
+ce_note         equ     0
+ce_instrument   equ     1
+ce_volume       equ     2
+ce_command      equ     3
+ce_param        equ     4
+CELL_SIZE       equ     6
+CELL_NOTEOFF    equ     97
+
+; the commands the cell itself has to know, plan section 10
+CMD_SLIDETO     equ     $03
+CMD_DELAY       equ     $09
+CMD_ACID        equ     $12
+CMD_LAST        equ     $12
+
+; effect block, plan section 9.5
+EFFECT_PARAMS   equ     $80             ; number of its first parameter
+EFFECT_SIZE     equ     32
+ef_master       equ     16
+
+VOL_FULL        equ     64              ; volume column
+SLIDE_MOST      equ     96*64           ; a slide stops 96 semitones away
 
 ; instrument entry, plan section 8.5
 in_kind         equ     0
@@ -137,8 +172,12 @@ hv_ladder       rs.l    1               ; acid voice, read by its loop: resonanc
 hv_ladderstep   rs.l    1               ; step of the stages,
 hv_laddergains  rs.w    2               ; left and right gain,
 hv_ladderdrive  rs.w    1               ; level into the saturation
-hv_pad          rs.w    1
+hv_instrument   rs.w    1               ; the one in hv_patch, from 1; 0 = none
 hv_stages       rs.l    4               ; stages 2, 3, 4 and 1, two bits of room
+hv_volume       rs.w    1               ; volume column, 0-64
+hv_slide        rs.w    1               ; 1/64 semitones from the note, stays
+hv_bend         rs.w    1               ; the same, this tick only
+hv_vibrato      rs.w    1               ; phase, 256 = a cycle
 hv_patch        rs.b    PATCH_SIZE      ; working patch
 hv_sizeof       rs.b    0
 
@@ -179,6 +218,22 @@ ran_postDrive   rs.l    1
 ran_postFilter  rs.l    3               ; low, band, high
 ran_postFilterDrive rs.l 3
 ran_acid        rs.l    1
+hs_position     rs.b    0               ; public, hy_state + 72; from here to
+hs_order        rs.w    1               ; hs_trace is in the trace of a tick
+hs_row          rs.w    1
+hs_tick         rs.w    1               ; in the row; -1 = the row is due
+hs_speed        rs.w    1               ; ticks per row
+hs_tempo        rs.w    1               ; samples per tick
+hs_playing      rs.w    1               ; 0 = no ticks, the voices go on
+hs_effects      rs.b    EFFECT_SIZE     ; working copy of the effect block
+hs_trace        rs.l    1               ; where the next tick writes its trace
+hs_traces       rs.l    1               ; ticks still to trace, 0 = off
+hs_jump         rs.l    1               ; order position after this row, or -1
+hs_break        rs.w    1               ; row to start there, or -1
+hs_rows         rs.w    1               ; rows of this pattern
+hs_cells        rs.l    1               ; address of the cells of this row
+hs_tickleft     rs.w    1               ; samples to the next tick
+hs_pad          rs.w    1
 hs_left         rs.w    1               ; samples left in the block
 hs_count        rs.w    1               ; samples in this slice
 hs_todo         rs.w    1               ; samples this voice still has to read
@@ -196,13 +251,9 @@ hs_voices       rs.b    0               ; one record per track
         bra.w   hy_mix_block
         bra.w   hy_note_on
         bra.w   hy_note_off
-        bra.w   not_built               ; hy_set_param
-        bra.w   not_built               ; hy_set_pos
+        bra.w   hy_set_param
+        bra.w   hy_set_pos
         bra.w   hy_state
-
-not_built:
-        moveq   #-1,d0
-        rts
 
 ; a0 song -> d0 bytes of work memory
 hy_size:
@@ -213,13 +264,17 @@ hy_size:
         rts
 
 ; a0 work memory -> d0 address of the public state:
-; +0 blocks mixed, +4 overruns, +8 loop statistics from hs_ran (longwords)
+; +0 blocks mixed, +4 overruns, +8 loop statistics from hs_ran (longwords),
+; +72 position from hs_position (words), +84 working effect block,
+; +116 trace address, +120 ticks to trace (longwords, for tests: every tick
+; appends hs_position to hs_trace and all voice records)
 hy_state:
         move.l  a0,d0
         add.l   #hs_state,d0
         rts
 
-; a0 song, a1 work memory (longword aligned)
+; a0 song, a1 work memory (longword aligned). The song starts at order
+; position 0; one without an order list only plays hy_note_on.
 hy_init:
         bsr.s   hy_size
         lsr.l   #2,d0
@@ -246,11 +301,30 @@ hy_init:
         moveq   #0,d2
 .pan    move.b  (a2)+,d2
         move.w  d2,hv_pan(a0)
+        move.w  #VOL_FULL,hv_volume(a0)
         lea     hv_sizeof(a0),a0
         subq.w  #1,d0
         bne.s   .pan
         movem.l (sp)+,d2/a2
-        rts
+
+        movea.l a1,a0
+        movea.l hs_song(a0),a1
+        move.b  sh_speed(a1),hs_speed+1(a0)
+        move.w  sh_tempo(a1),hs_tempo(a0)
+        move.l  sh_effects(a1),d0
+        beq.s   .noeffects
+        adda.l  d0,a1
+        move.l  a0,-(sp)
+        lea     hs_effects(a0),a0
+        moveq   #EFFECT_SIZE/4-1,d0
+.effect move.l  (a1)+,(a0)+
+        dbf     d0,.effect
+        movea.l (sp)+,a0
+        bsr.w   set_master
+.noeffects
+        moveq   #0,d0
+        moveq   #0,d1
+        bra.w   hy_set_pos
 
 ; a0 work memory, d0.w track -> a1 voice record; d0 = -1 and ne: no such track
 find_track:
@@ -264,23 +338,12 @@ find_track:
 .none   moveq   #-1,d0
         rts
 
-; a0 work memory, d0.w track (from 0), d1.w instrument (from 1; 0 = keep the
-; working patch), d2.w note 1-96 + 256 accent + 512 slide into this note, both
-; for the acid voice only -> d0 = 0, or -1: not played
-hy_note_on:
-        movem.l d2-d4/a2-a3,-(sp)
-        bsr.s   find_track
-        bne.w   .bad
-        move.w  d2,d4
-        lsr.w   #8,d4
-        and.w   #$ff,d2
-        subq.w  #1,d2
-        cmp.w   #NOTES,d2
-        bhs.w   .bad
-        addq.w  #1,d2
-        tst.w   d1
-        beq.w   .play
-
+; a0 work memory, a1 voice, d1.w instrument from 1 -> its patch, kind and sample
+; are the voice's, d0 = 0; or -1: it cannot sound, nothing changed. Uses d1.
+load_instrument:
+        movem.l d2-d3/a2-a3,-(sp)
+        move.w  d1,d2
+        beq.w   .bad
         movea.l hs_song(a0),a2
         moveq   #0,d3
         move.b  sh_instruments(a2),d3
@@ -320,7 +383,7 @@ hy_note_on:
 
 .synth  addq.w  #1,d3
         cmp.w   #KIND_ACID,d3
-        bhi.w   .bad
+        bhi.s   .bad
         cmp.w   hv_kind(a1),d3
         beq.s   .again
         clr.w   hv_on(a1)               ; no glide from another kind of voice
@@ -337,6 +400,44 @@ hy_note_on:
         moveq   #PATCH_SIZE/4-1,d1
 .patch  move.l  (a2)+,(a3)+
         dbf     d1,.patch
+        move.w  d2,hv_instrument(a1)
+        move.w  #VOL_FULL,hv_volume(a1)
+        move.l  #NO_PITCH,hv_pitch(a1)
+        moveq   #0,d0
+.exit   movem.l (sp)+,d2-d3/a2-a3
+        rts
+.bad    moveq   #-1,d0
+        bra.s   .exit
+
+; Slides stop at SLIDE_MOST: d0.l -> d0.w, and the pitch sums stay in range.
+clamp_slide:
+        cmp.l   #SLIDE_MOST,d0
+        ble.s   .nothigh
+        move.l  #SLIDE_MOST,d0
+.nothigh
+        cmp.l   #-SLIDE_MOST,d0
+        bge.s   .notlow
+        move.l  #-SLIDE_MOST,d0
+.notlow rts
+
+; a0 work memory, d0.w track (from 0), d1.w instrument (from 1; 0 = keep the
+; working patch), d2.w note 1-96 + 256 accent + 512 slide into this note, both
+; for the acid voice only -> d0 = 0, or -1: not played
+hy_note_on:
+        movem.l d2-d4,-(sp)
+        bsr.w   find_track
+        bne.w   .bad
+        move.w  d2,d4
+        lsr.w   #8,d4
+        and.w   #$ff,d2
+        subq.w  #1,d2
+        cmp.w   #NOTES,d2
+        bhs.w   .bad
+        addq.w  #1,d2
+        tst.w   d1
+        beq.s   .play
+        bsr.w   load_instrument
+        bne.w   .bad
 
 .play   tst.w   hv_kind(a1)
         beq.w   .bad
@@ -369,7 +470,14 @@ hy_note_on:
         sub.w   d2,d3
         lsl.w   #6,d3
         add.w   hv_glidenow(a1),d3
+        add.w   hv_slide(a1),d3
+        ext.l   d3
+        move.l  d3,d0
+        bsr.w   clamp_slide
+        move.w  d0,d3
 .noglide
+        clr.w   hv_slide(a1)
+        clr.w   hv_vibrato(a1)
         move.w  d3,hv_glidefrom(a1)
         move.w  d3,hv_glidenow(a1)
         move.l  #ENV_FULL,d1
@@ -395,7 +503,7 @@ hy_note_on:
         move.w  d1,hv_amp+en_stage(a1)
         move.w  d1,hv_fenv+en_stage(a1)
         move.w  d1,hv_on(a1)
-.exit   movem.l (sp)+,d2-d4/a2-a3
+.exit   movem.l (sp)+,d2-d4
         rts
 .bad    moveq   #-1,d0
         bra.s   .exit
@@ -418,6 +526,460 @@ hy_note_off:
         move.w  #4,hv_amp+en_stage(a1)
         move.w  #4,hv_fenv+en_stage(a1)
 .exit   tst.l   d0
+        rts
+
+; ------------------------------------------------------------------ the song
+
+; a0 work memory, d0.w order position, d1.w row -> the song goes on there with
+; the next block, d0 = 0. No such position: the song stops, d0 = -1, and what
+; sounds goes on. No such row: row 0.
+hy_set_pos:
+        andi.l  #$ffff,d0
+        bsr.s   go_to
+        addq.w  #1,d0                   ; 1, or 0 without a position
+        move.w  d0,hs_playing(a0)
+        subq.w  #1,d0
+        ext.l   d0
+        move.w  #-1,hs_tick(a0)
+        clr.w   hs_tickleft(a0)
+        rts
+
+; a0 work memory, d0.l order position, d1.w row -> d0 = 0, or -1: no such
+; position, nothing changed. Uses d1/a1.
+go_to:
+        movem.l d2/a2,-(sp)
+        movea.l hs_song(a0),a1
+        moveq   #0,d2
+        move.w  sh_orders(a1),d2
+        cmp.l   d2,d0
+        bhs.s   .bad
+        move.w  d0,hs_order(a0)
+        movea.l a1,a2
+        adda.l  sh_ordertable(a1),a2
+        moveq   #0,d2
+        move.w  (a2,d0.l*2),d2          ; pattern
+        movea.l a1,a2
+        adda.l  sh_patterntable(a1),a2
+        lea     (a2,d2.l*PATTERN_SIZE),a2
+        cmp.w   pt_rows(a2),d1
+        blo.s   .row
+        moveq   #0,d1
+.row    move.w  d1,hs_row(a0)
+        move.w  pt_rows(a2),hs_rows(a0)
+        moveq   #CELL_SIZE,d0
+        mulu.w  hs_tracks(a0),d0        ; bytes per row
+        mulu.w  d1,d0
+        add.l   pt_data(a2),d0
+        add.l   a1,d0
+        move.l  d0,hs_cells(a0)
+        clr.w   hs_tick(a0)
+        moveq   #-1,d0
+        move.l  d0,hs_jump(a0)
+        move.w  d0,hs_break(a0)
+        moveq   #0,d0
+.exit   movem.l (sp)+,d2/a2
+        rts
+.bad    moveq   #-1,d0
+        bra.s   .exit
+
+; The row is over. A jump gives the order position, a break the row; both in
+; one row work together. a0 work memory; uses d0-d1/a1
+next_row:
+        moveq   #0,d1
+        move.w  hs_break(a0),d1
+        move.l  hs_jump(a0),d0
+        bpl.s   .there
+        moveq   #0,d0
+        move.w  hs_order(a0),d0
+        tst.w   d1
+        bpl.s   .next
+        move.w  hs_row(a0),d1
+        addq.w  #1,d1
+        cmp.w   hs_rows(a0),d1
+        blo.s   .go
+        moveq   #0,d1
+.next   addq.l  #1,d0
+.there  tst.w   d1
+        bpl.s   .go
+        moveq   #0,d1
+.go     bsr.w   go_to
+        beq.s   .done
+        movea.l hs_song(a0),a1          ; the end: loop
+        moveq   #0,d0
+        move.w  sh_restart(a1),d0
+        bra.w   go_to
+.done   rts
+
+; One tick of the song: the cells on the first tick of a row, the commands on
+; every tick. a6 work memory; uses everything else
+tick:
+        movea.l a6,a0
+        addq.w  #1,hs_tick(a6)
+        beq.s   .due                    ; the first after hy_set_pos
+        move.w  hs_tick(a6),d0
+        cmp.w   hs_speed(a6),d0
+        blo.s   .due
+        bsr.s   next_row
+.due    moveq   #0,d5
+        move.w  hs_tick(a6),d5
+        lea     hs_voices(a6),a2
+        movea.l hs_cells(a6),a3
+        moveq   #0,d6
+
+; a0 = a6 work memory, a1 = a2 voice, a3 cell, d5 tick, d6 track; every command
+; gets d3 = both parameter bytes, d4 = the second, and may use d0-d4/a1/a4-a5
+.track  movea.l a2,a1
+        clr.w   hv_bend(a2)
+        moveq   #0,d7
+        move.b  ce_command(a3),d7
+        tst.w   d5
+        bne.s   .command
+        cmp.w   #CMD_DELAY,d7
+        beq.s   .command
+        bsr.w   play_cell
+        movea.l a2,a1
+.command
+        cmp.w   #CMD_LAST,d7
+        bhi.s   .next
+        moveq   #0,d3
+        move.w  ce_param(a3),d3
+        moveq   #0,d4
+        move.b  d3,d4
+        move.w  tab_commands(pc,d7.w*2),d0
+        jsr     tab_commands(pc,d0.w)
+.next   lea     hv_sizeof(a2),a2
+        addq.l  #CELL_SIZE,a3
+        addq.w  #1,d6
+        cmp.w   hs_tracks(a6),d6
+        blo.s   .track
+
+        move.w  hs_tempo(a6),hs_tickleft(a6)
+        tst.l   hs_traces(a6)
+        bne.s   .trace
+        rts
+
+.trace  subq.l  #1,hs_traces(a6)
+        movea.l hs_trace(a6),a1
+        lea     hs_position(a6),a0
+        moveq   #(hs_trace-hs_position)/4-1,d0
+.position
+        move.l  (a0)+,(a1)+
+        dbf     d0,.position
+        lea     hs_voices(a6),a0
+.record move.l  (a0)+,(a1)+
+        cmpa.l  a2,a0                   ; a2 = the end of the last voice
+        bne.s   .record
+        move.l  a1,hs_trace(a6)
+        rts
+
+cmd_none:
+        rts
+
+tab_commands:
+        dc.w    cmd_none-tab_commands      ; 00
+        dc.w    cmd_up-tab_commands
+        dc.w    cmd_down-tab_commands
+        dc.w    cmd_slide_to-tab_commands
+        dc.w    cmd_vibrato-tab_commands   ; 04
+        dc.w    cmd_arpeggio-tab_commands
+        dc.w    cmd_volume_slide-tab_commands
+        dc.w    cmd_pan-tab_commands
+        dc.w    cmd_cut-tab_commands       ; 08
+        dc.w    cmd_delay-tab_commands
+        dc.w    cmd_offset-tab_commands
+        dc.w    cmd_jump-tab_commands
+        dc.w    cmd_break-tab_commands     ; 0C
+        dc.w    cmd_speed-tab_commands
+        dc.w    cmd_tempo-tab_commands
+        dc.w    cmd_none-tab_commands      ; 0F, no such command
+        dc.w    cmd_set-tab_commands       ; 10
+        dc.w    cmd_slide_param-tab_commands
+        dc.w    cmd_none-tab_commands      ; 12 acid note: play_cell reads it
+
+; Note, instrument and volume of a cell. Registers as in tick; uses d0-d2/a1
+play_cell:
+        movea.l a2,a1
+        moveq   #0,d1
+        move.b  ce_instrument(a3),d1
+        moveq   #0,d2
+        move.b  ce_note(a3),d2
+        beq.s   .patch
+        cmp.w   #CELL_NOTEOFF,d2
+        beq.s   .patch
+        cmp.b   #CMD_SLIDETO,ce_command(a3)
+        bne.s   .start
+        tst.w   hv_on(a2)               ; a slide needs a sound to start from
+        beq.s   .start
+        tst.w   d1
+        beq.s   .slide
+        cmp.w   hv_instrument(a2),d1
+        beq.s   .patch
+
+.start  cmp.b   #CMD_ACID,ce_command(a3)
+        bne.s   .plain
+        moveq   #(1<<NOTE_ACCENT)|(1<<NOTE_SLIDE),d0
+        and.b   ce_param+1(a3),d0
+        lsl.w   #8,d0
+        or.w    d0,d2
+.plain  move.w  d6,d0
+        bsr.w   hy_note_on
+        tst.l   d0
+        beq.s   .volume
+        bra.s   .silent
+
+; An instrument without a new note reloads the patch under the sounding note.
+; Another instrument than the note's ends it.
+.patch  tst.w   d1
+        beq.s   .patched
+        cmp.w   hv_instrument(a2),d1
+        beq.s   .same
+        clr.w   hv_on(a2)
+.same   bsr.w   load_instrument
+        bne.s   .silent
+.patched
+        tst.w   d2
+        beq.s   .volume
+        cmp.w   #CELL_NOTEOFF,d2
+        bne.s   .slide
+        move.w  d6,d0
+        bsr.w   hy_note_off
+        bra.s   .volume
+
+; The voice takes the new note, moved back to the pitch it has now;
+; cmd_slide_to brings it home.
+.slide  move.w  hv_note(a2),d0
+        sub.w   d2,d0
+        lsl.w   #6,d0
+        ext.l   d0
+        move.w  d2,hv_note(a2)
+        move.w  hv_slide(a2),d1
+        ext.l   d1
+        add.l   d1,d0
+        bsr.w   clamp_slide
+        move.w  d0,hv_slide(a2)
+        bra.s   .volume
+
+.silent clr.w   hv_on(a2)               ; an instrument that cannot sound
+        clr.w   hv_kind(a2)
+        clr.w   hv_instrument(a2)
+.volume moveq   #0,d0
+        move.b  ce_volume(a3),d0
+        beq.s   .exit
+        subq.w  #1,d0
+        move.w  d0,hv_volume(a2)
+.exit   rts
+
+cmd_down:
+        neg.l   d3
+cmd_up: move.w  hv_slide(a2),d0
+        ext.l   d0
+        add.l   d3,d0
+        bsr.w   clamp_slide
+        move.w  d0,hv_slide(a2)
+        rts
+
+cmd_slide_to:
+        move.w  hv_slide(a2),d0
+        ext.l   d0
+        bmi.s   .below
+        sub.l   d3,d0
+        bpl.s   .store
+        bra.s   .home
+.below  add.l   d3,d0
+        bmi.s   .store
+.home   moveq   #0,d0
+.store  move.w  d0,hv_slide(a2)
+        rts
+
+cmd_vibrato:
+        lsr.w   #8,d3
+        move.w  hv_vibrato(a2),d0
+        add.w   d0,d3
+        andi.w  #$ff,d3
+        move.w  d3,hv_vibrato(a2)
+        lea     tab_lfo(pc),a4          ; sine
+        move.w  (a4,d0.w*2),d0
+        muls.w  d4,d0
+        swap    d0
+        rol.l   #1,d0                   ; >> 15
+        move.w  d0,hv_bend(a2)
+        rts
+
+cmd_arpeggio:
+        move.l  d5,d0
+        divu.w  #3,d0
+        swap    d0
+        tst.w   d0
+        beq.s   .exit                   ; the note itself
+        subq.w  #1,d0
+        bne.s   .second
+        move.w  d3,d4
+        lsr.w   #8,d4
+.second lsl.w   #6,d4
+        move.w  d4,hv_bend(a2)
+.exit   rts
+
+cmd_volume_slide:
+        lsr.w   #8,d3
+        add.w   hv_volume(a2),d3
+        sub.w   d4,d3
+        bpl.s   .notlow
+        moveq   #0,d3
+.notlow cmp.w   #VOL_FULL,d3
+        ble.s   .store
+        moveq   #VOL_FULL,d3
+.store  move.w  d3,hv_volume(a2)
+        rts
+
+cmd_cut:
+        cmp.w   d4,d5
+        bne.s   cmd_exit
+        clr.w   hv_on(a2)
+cmd_exit:
+        rts
+
+cmd_delay:
+        cmp.w   d4,d5
+        beq.w   play_cell
+        rts
+
+; ONCE: the rest of the command runs on the first tick of the row only
+ONCE    macro
+        tst.w   d5
+        bne.s   cmd_exit
+        endm
+
+cmd_pan:
+        ONCE
+        move.w  d4,hv_pan(a2)
+        rts
+
+cmd_offset:
+        ONCE
+        cmp.w   #KIND_SAMPLE,hv_kind(a2)
+        bne.s   cmd_exit
+        lsl.l   #8,d3
+        cmp.l   hv_end(a2),d3
+        bls.s   .inside
+        move.l  hv_end(a2),d3           ; loops or ends at once
+.inside move.l  d3,hv_pos(a2)
+        clr.l   hv_frac(a2)
+        rts
+
+cmd_jump:
+        ONCE
+        move.l  d3,hs_jump(a6)
+        rts
+
+cmd_break:
+        ONCE
+        move.w  d4,hs_break(a6)
+        rts
+
+cmd_speed:
+        tst.w   d5
+        bne.s   .exit
+        tst.w   d4
+        beq.s   .exit
+        move.w  d4,hs_speed(a6)
+.exit   rts
+
+cmd_tempo:
+        tst.w   d5
+        bne.s   .exit
+        tst.w   d3
+        beq.s   .exit                   ; it would never end
+        move.w  d3,hs_tempo(a6)
+.exit   rts
+
+cmd_set:
+        tst.w   d5
+        bne.s   no_param
+        move.w  d3,d1
+        lsr.w   #8,d1
+        move.l  d4,d2
+        bsr.s   find_param
+        beq.s   store_param
+no_param:
+        rts
+
+cmd_slide_param:
+        move.w  d3,d1
+        lsr.w   #8,d1
+        bsr.s   find_param
+        bne.s   no_param
+        moveq   #0,d2
+        move.b  (a4),d2
+        extb.l  d4
+        add.l   d4,d2
+        bra.s   store_param
+
+; a0 work memory, d0.w track, d1.w parameter number, d2.w value -> d0 = 0, or
+; -1: no such track or number. The track means nothing for the effect block.
+hy_set_param:
+        movem.l d2/a4-a5,-(sp)
+        bsr.w   find_track
+        bne.s   .exit
+        andi.l  #$ffff,d2
+        bsr.s   find_param
+        bne.s   .exit
+        bsr.s   store_param
+        moveq   #0,d0
+.exit   movem.l (sp)+,d2/a4-a5
+        rts
+
+; a0 work memory, a1 voice, d1.w parameter number -> a4 its byte, a5 its limit,
+; d0 = 0; or -1 and ne: no such number. Uses only those.
+find_param:
+        lea     tab_limits(pc),a5
+        moveq   #0,d0
+        move.w  d1,d0
+        cmp.w   #PATCH_SIZE,d0
+        bhs.s   .effect
+        lea     hv_patch(a1,d0.w),a4
+        adda.w  d0,a5
+        move.w  hv_kind(a1),d0
+        beq.s   .bad                    ; no instrument yet
+        subq.w  #1,d0
+        mulu.w  #PATCH_SIZE,d0
+        adda.w  d0,a5
+        moveq   #0,d0
+        rts
+.effect sub.w   #EFFECT_PARAMS,d0
+        cmp.w   #EFFECT_SIZE,d0
+        bhs.s   .bad
+        lea     hs_effects(a0,d0.w),a4
+        lea     3*PATCH_SIZE(a5,d0.w),a5
+        moveq   #0,d0
+        rts
+.bad    moveq   #-1,d0
+        rts
+
+; d2.l value, held between 0 and the limit; a reserved byte has the limit 0.
+; Registers from find_param; uses d0-d2
+store_param:
+        tst.l   d2
+        bpl.s   .notlow
+        moveq   #0,d2
+.notlow moveq   #0,d0
+        move.b  (a5),d0
+        cmp.l   d0,d2
+        bls.s   .inside
+        move.l  d0,d2
+.inside move.b  d2,(a4)
+        move.l  #NO_PITCH,hv_pitch(a1)
+        cmp.w   #EFFECT_PARAMS+ef_master,d1
+        beq.s   set_master
+        rts
+
+; a0 work memory: master level of the effect block -> hs_master; uses d0-d1
+set_master:
+        moveq   #0,d0
+        move.b  hs_effects+ef_master(a0),d0
+        move.w  d0,d1
+        lsr.w   #7,d1
+        add.w   d1,d0                   ; 0-256
+        move.l  d0,hs_master(a0)
         rts
 
 ; ------------------------------------------------- control work, per slice
@@ -543,6 +1105,8 @@ control:
         add.w   d2,d1                   ; 0-256
         mulu.w  d1,d0
         lsr.l   #8,d0                   ; 0-32768
+        mulu.w  hv_volume(a2),d0
+        lsr.l   #6,d0                   ; the same
         move.w  hv_pan(a2),d1
         moveq   #0,d2
         move.b  pb_pan(a5),d2
@@ -621,6 +1185,10 @@ control:
         lsl.l   #6,d0
         move.b  hv_patch+pb_fine(a2),d1
         extb.l  d1
+        add.l   d1,d0
+        move.w  hv_slide(a2),d1
+        add.w   hv_bend(a2),d1
+        ext.l   d1
         add.l   d1,d0
         moveq   #0,d1
         move.b  pb_lfopitch(a5),d1
@@ -720,8 +1288,7 @@ control:
 
 ; Steps, tables, pulse width, level and noise of a subtractive voice.
 ; a2 voice, d0 pitch, d7 LFO; keeps d3, d7 and a5; uses d0-d2/d4/a0
-; hy_set_param must set hv_pitch to NO_PITCH when it changes a wave, the pitch
-; or detune of oscillator 2, or its switch.
+; A new wave, or a change of oscillator 2, needs hv_pitch = NO_PITCH.
 oscillators:
         cmp.l   hv_pitch(a2),d0
         beq.s   .samepitch
@@ -839,6 +1406,10 @@ acid_control:
         move.b  pb_fine(a5),d1
         extb.l  d1
         add.l   d1,d0
+        move.w  hv_slide(a2),d1
+        add.w   hv_bend(a2),d1
+        ext.l   d1
+        add.l   d1,d0
         move.w  hv_glidefrom(a2),d2
         beq.s   .noslide
         moveq   #0,d1
@@ -929,11 +1500,23 @@ hy_mix_block:
         movem.l a1-a4,hs_out(a6)
         move.w  hs_block(a6),hs_left(a6)
 
+; A slice ends at a tick, so ticks fall on exact samples.
 .slice  moveq   #SLICE,d0
+        tst.w   hs_playing(a6)
+        beq.s   .noticks
+        tst.w   hs_tickleft(a6)
+        bne.s   .notdue
+        bsr.w   tick
+        moveq   #SLICE,d0
+.notdue cmp.w   hs_tickleft(a6),d0
+        bls.s   .noticks
+        move.w  hs_tickleft(a6),d0
+.noticks
         cmp.w   hs_left(a6),d0
         ble.s   .sized
         move.w  hs_left(a6),d0
-.sized  sub.w   d0,hs_left(a6)
+.sized  sub.w   d0,hs_tickleft(a6)      ; means nothing without ticks
+        sub.w   d0,hs_left(a6)
         move.w  d0,hs_count(a6)
 
         lea     hs_bus(a6),a1

@@ -561,6 +561,20 @@ tab_ladderdrive:
 	dc.w	$0c6d,$0c87,$0ca1,$0cbc,$0cd7,$0cf1,$0d0d,$0d28,$0d44,$0d5f,$0d7b,$0d98,$0db4,$0dd1,$0dee,$0e0b
 	dc.w	$0e28,$0e46,$0e64,$0e82,$0ea1,$0ebf,$0ede,$0efd,$0f1d,$0f3c,$0f5c,$0f7d,$0f9d,$0fbe,$0fdf,$1000
 
+; highest value of every patch byte of the three kinds of voice, then of the effect block; 0 = reserved
+tab_limits:
+	dc.b	$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$07,$60,$02,$ff
+	dc.b	$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$03,$ff,$ff,$00,$00,$00,$00
+	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+	dc.b	$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$07,$04,$ff,$04
+	dc.b	$ff,$ff,$ff,$ff,$02,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$03
+	dc.b	$ff,$ff,$ff,$ff,$ff,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+	dc.b	$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$01,$ff,$ff,$ff
+	dc.b	$ff,$ff,$ff,$ff,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+	dc.b	$ff,$ff,$ff,$00,$ff,$ff,$ff,$00,$ff,$ff,$ff,$00,$ff,$ff,$ff,$00
+	dc.b	$ff,$ff,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+
 ; number of the oscillator table: 32 leading zero counts for saw, square, triangle, sine, noise
 tab_octave:
 	dc.b	$00,$00,$01,$02,$03,$04,$05,$06,$07,$08,$09,$09,$09,$09,$09,$09

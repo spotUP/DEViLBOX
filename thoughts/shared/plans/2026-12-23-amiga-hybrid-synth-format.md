@@ -1127,7 +1127,7 @@ project's build queue; tests are the affected files only.
 | 4 (done 2026-12-24; core `amiga-hybrid/core/hy_core.s`, tables `tools/amiga-hybrid-tables.py`, same test, disk and check as steps 1 and 3, notes below the table) | Control slices, envelopes, LFO, pitch tables; sample voice variants (interpolation, filter, drive) | A fixed test instrument plays a scale | Buffer equality as in step 3; closed-form tests: a constant input through the open low pass comes out at the same level, an envelope reaches sustain at the slice the table says |
 | 5 (done 2026-12-24; same files as step 4, disk kind `synth`, notes below the table) | Subtractive synth voice | Fixed test patch plays | Buffer equality; the loop statistics show the expected variant for each switch combination |
 | 6 (done 2026-12-24; same files as step 4, disk kind `acid`, notes below the table) | Acid voice with accent and slide | Fixed test line plays | Buffer equality; the ladder input stays in the table range for every cutoff and resonance byte (a test runs all 65536 pairs on the host) |
-| 7 | Song layer: validator, patterns, ticks, all commands of section 10, working patch copies | A hand-written test song plays to the end and loops | Per-tick dump of the track state equal on emulator rig and Musashi host; the validator rejects a truncated file, a bad offset and a nonzero reserved byte (three tests) |
+| 7 (done 2026-12-24; same files as step 4, disk kind `song`, plus `amiga-hybrid/core/hy_validate.c`, `hy_validate.h`, `hy_limits.h`; notes below the table) | Song layer: validator, patterns, ticks, all commands of section 10, working patch copies | A hand-written test song plays to the end and loops | Per-tick dump of the track state equal on emulator rig and Musashi host; the validator rejects a truncated file, a bad offset and a nonzero reserved byte (three tests) |
 | 8 | Sends and effects: delay 1, delay 2, reverb, chorus, soft limit; switches | Each effect audible alone | Impulse tests: delay echo at exactly time x 128 samples with the feedback ratio; with a switch off the effect's sample counter stays 0 and the output equals a song without that send |
 | 9 | Four-channel output mode, 22030 Hz rate, correction-table path (filled with the plain split until step 13) | The test song plays in all four combinations | Buffer equality in each; the correction path with the plain table gives the same bytes as the plain split |
 | 10 | DEViLBOX engine and editors: instrument kinds, effects editor, song settings, grid, save and load, cost meter, command help topic | A song can be written from an empty project and saved | Type-check passes; load, save, load gives identical bytes; a test walks the layout file and finds a control for every parameter (count stated); the dropped-worklet gate test passes; the meter test: a song with known voices shows the percentage of section 11.4 |
@@ -1318,6 +1318,60 @@ taken and each can still change without touching the inner loop:
 6. The filter envelope falls in a straight line, like the envelopes of step 4.
 7. Cutoff steps are coarse at the low end: the filter coefficient has 8 bits.
 8. A normal note restarts the phase and empties the filter.
+
+Step 7, measured 2026-12-24 (Amiberry, emulated 68060, 8 MB fast RAM; not real
+68060 timing): a hand-written song, 5 tracks, 7 instruments (acid, synth and
+sample voices), 4 patterns, order list of 5, restart position 1. It uses every
+command of section 10. Its first 640 ticks go through the whole order list and
+back to the restart position. Position, effect block and all voice records (984
+bytes per tick) equal on the rig and the Musashi host at 640 of 640 ticks; 250
+blocks compared, 0 different, 0 overruns.
+
+- Ticks fall on exact samples: a control slice ends early at a tick. The tick
+  runs before the first sample it belongs to.
+- **The validator** is `hy_validate` in `amiga-hybrid/core/hy_validate.c`: C89
+  without a library, for the Amiga loader and for DEViLBOX. It returns 0 or a
+  text. The highest value of every parameter byte is one table, written by
+  `tools/amiga-hybrid-tables.py` to `hy_tables.i` (the core clamps
+  `hy_set_param` and commands 0x10 and 0x11 with it) and to `hy_limits.h` (the
+  validator). A reserved byte has the limit 0, so nothing can set it.
+- `hy_set_pos` with a position behind the order list stops the song and returns
+  -1; sounding voices go on. This is also the stop call. A song without an
+  order list only plays `hy_note_on`.
+- `hy_state`: +72 order, row, tick, ticks per row, samples per tick, playing
+  (words); +84 working effect block (32 bytes); +116 and +120 trace address and
+  ticks to trace (longwords, for tests, 0 = off).
+- `hs_voices` is at offset 524, a voice record is 188 bytes. The core is 147 KB.
+- The master level of the effect block works. The other effect bytes are kept
+  and can be changed, but nothing reads them before step 8.
+- One tick of the test song, 5 tracks, counted on the Musashi host: 207
+  instructions on average (115 to 1006), 2.3 of them multiplications or
+  divisions. That is 0.4 instructions per sample. Cycles on a real 68060: not
+  measured (step 2). The volume column and the pitch slide add 9 instructions
+  per slice to the control work of a voice (counted in the source).
+
+Open questions of step 7. The plan does not define these; the simplest rule was
+taken and the file format does not depend on them:
+
+1. Slides 0x01, 0x02, 0x03, 0x06 and 0x11 run on every tick of the row, the
+   first one too. There is no effect memory: a parameter of 0 is 0.
+2. A pitch slide stays after its row until the next note, and stops 96
+   semitones from the note.
+3. Vibrato is a sine, 256 / p1 ticks per cycle, p2 / 64 semitones deep. Vibrato
+   and arpeggio end with their row.
+4. Slide to a note starts a normal note when nothing sounds or the instrument
+   changes.
+5. An instrument without a note reloads patch and volume under the sounding
+   note; another instrument than the note's ends the note.
+6. Delay (0x09) delays the whole cell; at or above the ticks per row the note
+   never comes. Cut (0x08) at tick 0 silences the note at once.
+7. Jump and break in one row work together. A break row the pattern does not
+   have is row 0. With several jumps in a row the last track wins.
+8. Pan (0x07) stays until the next pan command; an instrument does not reset it.
+9. A sample offset behind the end starts at the loop, or is silent without one.
+10. Speed and tempo from the header count only at the start of the song. The
+    loop keeps what the last pattern set.
+11. An instrument of kind 3 or without a sample silences its track.
 
 ## 13. What needs the owner's real A1200
 

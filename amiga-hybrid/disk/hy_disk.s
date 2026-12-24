@@ -1,9 +1,10 @@
-; hy_disk.s - test disk, plan steps 4 to 6: a scale or an acid line on one kind of voice
-; through the takeover layer. Built, run and checked by tools/amiga-hybrid-disk.py, which
-; also defines IMG_BASE, CHIP_BASE, CAPTURE_BLOCKS and the three binary files.
+; hy_disk.s - test disk, plan steps 4 to 7: a scale or an acid line on one kind of voice,
+; or a song, through the takeover layer. Built, run and checked by tools/amiga-hybrid-disk.py, which
+; also defines IMG_BASE, CHIP_BASE, CAPTURE_BLOCKS, TRACE_TICKS and the three binary files.
 ;
 ; Copies the first CAPTURE_BLOCKS blocks of the Paula buffers to chip RAM,
-; where the emulator can read them, then writes "PLAY" to $400.
+; where the emulator can read them, and the core traces the first TRACE_TICKS
+; ticks of the song behind the image. Then writes "PLAY" to $400.
 ; Background: green, red after the first overrun, purple = cannot run
 ; (needs a 68020, Kickstart 2 or better and the memory).
 
@@ -52,8 +53,14 @@ _start:
         movea.l a2,a0
         movea.l a3,a1
         jsr     4(a4)                   ; hy_init
+        movea.l a3,a0
+        jsr     28(a4)                  ; hy_state
+        movea.l d0,a0
+        move.l  #trace,116(a0)
+        move.l  #TRACE_TICKS,120(a0)
 
         move.l  a4,core_at
+        move.l  a4,RESULT+16
         lea     player,a0
         movea.l a3,a1
         lea     CHIP_BUFFERS,a3
@@ -97,8 +104,10 @@ _start:
         bls.s   .loop
         addq.l  #1,d6
         bra.s   .loop
-.done   move.l  #'PLAY',$400.w
-        bra.s   .loop
+.done   tst.l   120(a4)                 ; ticks still to trace
+        bne.w   .loop
+        move.l  #'PLAY',$400.w
+        bra.w   .loop
 
 cannot: move.w  #$0606,$dff180
         bra.s   cannot
@@ -153,6 +162,8 @@ data_end:
 DATA_LEN        equ     data_end-blob
         ds.b    4096
 stack_end:
+        cnop    0,512
+trace:                                  ; the image ends here, the boot block claims what follows
 
 CHIP_BUFFERS    equ     CHIP_BASE
 RESULT          equ     CHIP_BASE+$1400
