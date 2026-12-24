@@ -37,9 +37,9 @@
 import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
-import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
-import { createSamplerInstrument } from './AmigaUtils';
-import { xTrackerEncoder } from '@/engine/uade/encoders/XTrackerEncoder';
+import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
+import { createSamplerInstrument, createSamplerInstrumentFromWav } from './AmigaUtils';
+import { DMF_NOTE_OFFSET, decodeDMFPattern, dmfPatternHeaderSize, encodeDMFPattern, writeDMFCell } from '@/engine/uade/encoders/XTrackerEncoder';
 
 // ── Binary helpers (little-endian throughout) ────────────────────────────────
 
@@ -96,8 +96,8 @@ const PAT_NOTE_EFF   = 0x04;
 const PAT_VOL_EFF    = 0x02;
 
 // Note special values (after adding 24, stored as raw DMF note bytes):
-// DMF 1–108 → XM note = dmfNote + 24   (range 25–132)
-// DMF 129–236 → buffer note = (dmfNote & 0x7F) + 24
+// DMF 1–108 → grid note = dmfNote + 12 (the sample's own rate at grid 49 = C-4, as libopenmpt's grid names it)
+// DMF 129–236 → buffer note = (dmfNote & 0x7F) + 12
 // DMF 255 → note cut
 const DMF_NOTE_CUT   = 255;
 const DMF_NOTE_OFF_XM = 97; // TrackerReplayer XM key-off
@@ -304,17 +304,6 @@ function buildWAV16(pcmBytes: Uint8Array, sampleRate: number): ArrayBuffer {
   return buf;
 }
 
-/** WAV ArrayBuffer → base64 data URL */
-function wavToDataUrl(wavBuf: ArrayBuffer): string {
-  const bytes = new Uint8Array(wavBuf);
-  let binary = '';
-  const CHUNK = 8192;
-  for (let i = 0; i < bytes.length; i += CHUNK) {
-    binary += String.fromCharCode(...Array.from(bytes.subarray(i, Math.min(i + CHUNK, bytes.length))));
-  }
-  return `data:audio/wav;base64,${btoa(binary)}`;
-}
-
 // ── Tempo conversion helper ───────────────────────────────────────────────────
 
 /**
@@ -398,6 +387,16 @@ interface ChannelState {
   playDir:      boolean; // sample play direction (false = forward)
 }
 
+/** What one pattern hands on to the next in the file. */
+interface ConvertState {
+  realBPMmode: boolean;
+  beat: number;
+  tempoTicks: number;
+  tempoBPM: number;
+  internalTicks: number;
+  channelStates: ChannelState[];
+}
+
 function makeChannelState(): ChannelState {
   return {
     noteBuffer:  0,
@@ -428,6 +427,12 @@ const XM_S3MCMDEX      = 0x13;   // Sxx extended
 
 // ── Pattern conversion ────────────────────────────────────────────────────────
 
+/** Grid note of a raw DMF note (1-108). */
+const gridNote = (raw: number): number => Math.max(1, Math.min(96, raw + DMF_NOTE_OFFSET));
+
+const sameCell = (a: TrackerCell, b: TrackerCell): boolean =>
+  (['note', 'instrument', 'volume', 'effTyp', 'eff', 'effTyp2', 'eff2'] as const).every((k) => (a[k] ?? 0) === (b[k] ?? 0));
+
 interface ConvertedPattern {
   numRows: number;
   initialSpeed?: number;  // if tempo change on first row
@@ -449,14 +454,7 @@ interface ConvertedPattern {
 function convertDMFPattern(
   data: Uint8Array,
   fileVersion: number,
-  settings: {
-    realBPMmode: boolean;
-    beat: number;
-    tempoTicks: number;
-    tempoBPM: number;
-    internalTicks: number;
-    channelStates: ChannelState[];
-  },
+  settings: ConvertState,
   numGlobalChannels: number,
 ): ConvertedPattern | null {
   const v   = new DataView(data.buffer, data.byteOffset, data.byteLength);
@@ -669,12 +667,11 @@ function convertDMFPattern(
           if (pos >= data.length) break;
           const rawNote = u8(v, pos++);
           if (rawNote >= 1 && rawNote <= 108) {
-            // Normal note: DMF note + 24 → XM note range
-            cell.note = Math.max(1, Math.min(120, rawNote + 24));
+            cell.note = gridNote(rawNote);
             cs.lastNote = cell.note;
           } else if (rawNote >= 129 && rawNote <= 236) {
             // Buffer note: queued for portamento, not played immediately
-            cs.noteBuffer = Math.max(1, Math.min(120, (rawNote & 0x7F) + 24));
+            cs.noteBuffer = gridNote(rawNote & 0x7F);
             cell.note = 0; // not played this row
           } else if (rawNote === DMF_NOTE_CUT) {
             cell.note = NOTE_NOTECUT;
@@ -689,7 +686,7 @@ function convertDMFPattern(
         }
 
         // Playing a note resets play direction
-        if (cell.note >= 1 && cell.note <= 120) {
+        if (cell.note >= 1 && cell.note <= 96) {
           cs.playDir = false;
         }
 
@@ -782,8 +779,8 @@ function convertDMFPattern(
               // We approximate: shift note and ignore sub-semitone finetune
               const signedP2 = p2 < 128 ? p2 : p2 - 256;
               const fine = Math.round(signedP2 * 8 / 128);
-              if (cell.note >= 1 && cell.note <= 120) {
-                cell.note = Math.max(1, Math.min(120, cell.note + fine));
+              if (cell.note >= 1 && cell.note <= 96) {
+                cell.note = Math.max(1, Math.min(96, cell.note + fine));
               }
               eff2 = XM_NONE; // CMD_FINETUNE has no direct XM equivalent; skip
               break;
@@ -815,7 +812,7 @@ function convertDMFPattern(
               eff2 = XM_TONE_PORTA;
               break;
             case 7: // Scratch to Note
-              cell.note = Math.max(1, Math.min(120, p2 + 25));
+              cell.note = gridNote(p2 + 1);
               eff2 = XM_TONE_PORTA;
               p2   = 0xFF;
               break;
@@ -894,7 +891,7 @@ function convertDMFPattern(
         }
 
         // ── Slide note: no instrument → use portamento instead of retrigger ──
-        if (slideNote && cell.note >= 1 && cell.note <= 120) {
+        if (slideNote && cell.note >= 1 && cell.note <= 96) {
           if (eff2 === XM_NONE) {
             eff2 = XM_TONE_PORTA;
             p2   = 0xFF;
@@ -910,7 +907,7 @@ function convertDMFPattern(
 
         // Assign volume
         if (hasVolume) {
-          cell.volume = volValue;
+          cell.volume = 0x10 + volValue; // set volume, 0x10-0x50
         }
 
         // We have three effects; TrackerCell only has two effect slots.
@@ -932,11 +929,7 @@ function convertDMFPattern(
         }
 
         // Map internal note sentinel values to XM conventions
-        if (cell.note === NOTE_NOTECUT) {
-          cell.note = 254; // XM note cut (0xFE)
-        } else if (cell.note === NOTE_KEYOFF) {
-          cell.note = DMF_NOTE_OFF_XM; // XM key-off = 97
-        }
+        if (cell.note === NOTE_NOTECUT || cell.note === NOTE_KEYOFF) cell.note = DMF_NOTE_OFF_XM;
 
       } else {
         channelCounter[chn]--;
@@ -995,13 +988,12 @@ function parseXTrackerFileInternal(bytes: Uint8Array, filename: string): Tracker
   const numTracks   = Math.max(1, Math.min(32, pattChunk.data[2])); // 1..32
 
   // Extract per-pattern raw data sub-chunks
-  const headerSize = fileVersion < 3 ? 9 : 8;
+  const headerSize = dmfPatternHeaderSize(fileVersion);
   const patternRawData: Uint8Array[] = [];
   const dmfPatternFileAddrs: number[] = [];
-  const dmfPatternFileSizes: number[] = [];
   {
     let ppos = 3; // after DMFPatterns header
-    const pattBaseOffset = pattChunk.data.byteOffset; // absolute file offset of PATT payload
+    const pattBaseOffset = pattChunk.data.byteOffset - bytes.byteOffset; // absolute file offset of PATT payload
     for (let p = 0; p < numPatterns; p++) {
       if (ppos + headerSize > pattChunk.data.length) break;
       // patternLength is last 4 bytes of the header
@@ -1009,7 +1001,6 @@ function parseXTrackerFileInternal(bytes: Uint8Array, filename: string): Tracker
       const total = headerSize + patLength;
       if (ppos + total > pattChunk.data.length) break;
       dmfPatternFileAddrs.push(pattBaseOffset + ppos);
-      dmfPatternFileSizes.push(total);
       patternRawData.push(pattChunk.data.subarray(ppos, ppos + total));
       ppos += total;
     }
@@ -1075,9 +1066,9 @@ function parseXTrackerFileInternal(bytes: Uint8Array, filename: string): Tracker
       const length    = u32le(mi, mpos + 0);
       const loopStart = u32le(mi, mpos + 4);
       const loopEnd   = u32le(mi, mpos + 8);
-      const c3freq    = u16le(mi, mpos + 10);
-      const volume    = smpiChunk.data[mpos + 12];
-      const flags     = smpiChunk.data[mpos + 13];
+      const c3freq    = u16le(mi, mpos + 12);
+      const volume    = smpiChunk.data[mpos + 14];
+      const flags     = smpiChunk.data[mpos + 15];
       mpos += 16;
 
       // v8+ has 8-byte library filename (skip)
@@ -1116,9 +1107,7 @@ function parseXTrackerFileInternal(bytes: Uint8Array, filename: string): Tracker
 
       if (comp === SMP_COMP1) {
         // DMF Huffman decompression
-        const is16 = (info.flags & SMP_16BIT) !== 0;
-        const uncompLen = is16 ? info.length * 2 : info.length;
-        const decompressed = dmfUnpack(raw, uncompLen);
+        const decompressed = dmfUnpack(raw, info.length); // length is in bytes, 16-bit too
         samplePCM.push(decompressed);
       } else {
         // Uncompressed PCM
@@ -1141,7 +1130,7 @@ function parseXTrackerFileInternal(bytes: Uint8Array, filename: string): Tracker
     const vol64 = info.volume === 0 ? 64 : Math.min(64, Math.floor((info.volume + 1) / 4));
 
     // C3 speed: clamp to reasonable range
-    const c3freq = Math.max(1000, Math.min(45000, info.c3freq || 8363));
+    const c3freq = info.c3freq || 8363; // as stored, also above 45000 (Load_dmf.cpp:119)
 
     if (!pcm || pcm.length === 0) {
       instruments.push({
@@ -1166,32 +1155,10 @@ function parseXTrackerFileInternal(bytes: Uint8Array, filename: string): Tracker
         const maxFrames = Math.floor(pcm.length / 2);
         loopEndFrames   = Math.min(loopEndFrames, maxFrames);
       }
-      const hasLoop = loop && loopEndFrames > loopStartFrames;
-      const wavBuf  = buildWAV16(pcm, c3freq);
-      const dataUrl = wavToDataUrl(wavBuf);
-
-      instruments.push({
-        id,
-        name:      info.name.replace(/\0/g, '').trim() || '',
-        type:      'sample'  as const,
-        synthType: 'Sampler' as const,
-        effects:   [],
-        volume:    vol64 > 0 ? 20 * Math.log10(vol64 / 64) : -60,
-        pan:       0,
-        sample: {
-          audioBuffer: wavBuf,
-          url:         dataUrl,
-          baseNote:    'C3',
-          detune:      0,
-          loop:        hasLoop,
-          loopType:    hasLoop ? 'forward' as const : 'off' as const,
-          loopStart:   loopStartFrames,
-          loopEnd:     loopEndFrames > 0 ? loopEndFrames : Math.floor(pcm.length / 2),
-          sampleRate:  c3freq,
-          reverse:     false,
-          playbackRate: 1.0,
-        },
-      } as unknown as InstrumentConfig);
+      const loopEnd = loop && loopEndFrames > loopStartFrames ? loopEndFrames : 0;
+      instruments.push(
+        createSamplerInstrumentFromWav(id, info.name, buildWAV16(pcm, c3freq), pcm.length >> 1, vol64, c3freq, loopStartFrames, loopEnd, 0, true)
+      );
     } else {
       // 8-bit unsigned PCM (X-Tracker stores as unsigned, createSamplerInstrument accepts it)
       let loopStartFrames = 0;
@@ -1202,7 +1169,7 @@ function parseXTrackerFileInternal(bytes: Uint8Array, filename: string): Tracker
       }
       const loopEnd = (loop && loopEndFrames > loopStartFrames) ? loopEndFrames : 0;
       instruments.push(
-        createSamplerInstrument(id, info.name, pcm, vol64, c3freq, loopStartFrames, loopEnd)
+        createSamplerInstrument(id, info.name, pcm, vol64, c3freq, loopStartFrames, loopEnd, true)
       );
     }
   }
@@ -1210,7 +1177,7 @@ function parseXTrackerFileInternal(bytes: Uint8Array, filename: string): Tracker
   // ── Convert patterns ───────────────────────────────────────────────────────
   const numGlobalChannels = numTracks + 1; // +1 for global track
 
-  const settings = {
+  const settings: ConvertState = {
     realBPMmode:   false,
     beat:          0,
     tempoTicks:    32,   // X-Tracker default tick speed
@@ -1225,7 +1192,9 @@ function parseXTrackerFileInternal(bytes: Uint8Array, filename: string): Tracker
   );
 
   const convertedPatterns: ConvertedPattern[] = [];
+  const stateBefore: ConvertState[] = [];
   for (const rawPat of patternRawData) {
+    stateBefore.push(structuredClone(settings));
     const cp = convertDMFPattern(rawPat, fileVersion, settings, numGlobalChannels);
     convertedPatterns.push(cp ?? { numRows: 64, channels: [] });
   }
@@ -1249,7 +1218,7 @@ function parseXTrackerFileInternal(bytes: Uint8Array, filename: string): Tracker
     const channelDataArr: ChannelData[] = [];
 
     for (let ch = 0; ch <= numTracks; ch++) {
-      const cells: TrackerCell[] = cp?.channels[ch] ?? Array.from({ length: numRows }, (): TrackerCell => ({
+      const cells: TrackerCell[] = cp?.channels[ch]?.map((c) => ({ ...c })) ?? Array.from({ length: numRows }, (): TrackerCell => ({
         note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0,
       }));
 
@@ -1324,6 +1293,72 @@ function parseXTrackerFileInternal(bytes: Uint8Array, filename: string): Tracker
     ? seqLoopStart
     : 0;
 
+  // ── Writing a cell back ────────────────────────────────────────────────────
+  /** The module with `cell` stored, `module` itself when the file already holds it, or why it cannot be stored. */
+  const storeCell = (module: Uint8Array, position: number, row: number, channel: number, cell: TrackerCell): Uint8Array | string => {
+    const src = orderList[position];
+    const was = convertedPatterns[src]?.channels[channel]?.[row];
+    if (!was) return 'This row is not in the module';
+    if (sameCell(cell, was)) return module;
+    if (channel === 0) return 'The Global column shows the tempo X-Tracker works out; it cannot be changed here';
+    const stream = decodeDMFPattern(patternRawData[src], fileVersion);
+    if (!stream) return 'This pattern is damaged in the module';
+    const noByte = writeDMFCell(stream, channel, row, cell, was);
+    if (noByte) return noByte;
+    const written = encodeDMFPattern(stream);
+
+    // Read it back as the loader does: the cell must be as typed and no other cell may change, in this pattern or in
+    // the ones after it (a track hands its last note on to the next pattern in the file).
+    const state = structuredClone(stateBefore[src]);
+    for (let p = src; p < patternRawData.length; p++) {
+      if (p > src && JSON.stringify(state) === JSON.stringify(stateBefore[p])) break;
+      const now = convertDMFPattern(p === src ? written : patternRawData[p], fileVersion, state, numGlobalChannels);
+      for (let ch = 0; ch <= numTracks; ch++) {
+        const before = convertedPatterns[p].channels[ch] ?? [];
+        for (let r = 0; r < before.length; r++) {
+          const typed = p === src && ch === channel && r === row;
+          const after = now?.channels[ch]?.[r];
+          if (after && sameCell(after, typed ? cell : before[r])) continue;
+          if (!typed) return 'This would change another row: X-Tracker takes the last note of the track there';
+          if (cell.note >= 1 && cell.note <= 96 && !cell.instrument) return 'X-Tracker slides to a note without an instrument number: type the instrument too';
+          return 'X-Tracker effects cannot be typed here, only cleared together';
+        }
+      }
+    }
+
+    const at = dmfPatternFileAddrs[src];
+    const size = patternRawData[src].length;
+    const out = new Uint8Array(module.length + written.length - size);
+    out.set(module.subarray(0, at));
+    out.set(written, at);
+    out.set(module.subarray(at + size), at + written.length);
+    const chunkLengthAt = pattChunk.data.byteOffset - bytes.byteOffset - 4;
+    new DataView(out.buffer).setUint32(chunkLengthAt, pattChunk.data.length + written.length - size, true);
+    return out;
+  };
+
+  const dmfLayout = (): UADEPatternLayout => ({
+    formatId: 'dmf',
+    patternDataFileOffset: 0,
+    bytesPerCell: 0,
+    rowsPerPattern: 64,
+    numChannels: numTracks + 1,
+    numPatterns: patterns.length,
+    moduleSize: bytes.length,
+    // A cell has no fixed place in the packed stream: every edit goes through growCell.
+    encodeCell: () => new Uint8Array(0),
+    getCellFileOffset: () => -1,
+    effectPatches: (pattern, row, channel, cell) => {
+      const stored = storeCell(bytes, pattern, row, channel, cell);
+      return { patches: [], noteUnchanged: true, refusal: typeof stored === 'string' ? stored : null };
+    },
+    growCell: storeCell,
+    relayout: (module) => parseXTrackerFile(module, filename)?.uadePatternLayout,
+    // One stored pattern plays at every position of the order list that names it.
+    propagateSharedCells: true,
+    sharedCellKey: (pattern, row, channel) => `${orderList[pattern] ?? `p${pattern}`}:${channel}:${row}`,
+  });
+
   return {
     name:            songName,
     format:          'IT' as TrackerFormat,   // DMF effects map best to IT conventions
@@ -1336,18 +1371,6 @@ function parseXTrackerFileInternal(bytes: Uint8Array, filename: string): Tracker
     initialSpeed:    initSpeed,
     initialBPM:      initBPM,
     linearPeriods:   true,                    // X-Tracker uses linear slides
-    uadeVariableLayout: {
-      formatId: 'dmf',
-      numChannels: numTracks + 1,
-      numFilePatterns: patternRawData.length,
-      rowsPerPattern: 64,
-      moduleSize: bytes.length,
-      encoder: xTrackerEncoder,
-      filePatternAddrs: dmfPatternFileAddrs,
-      filePatternSizes: dmfPatternFileSizes,
-      trackMap: Array.from({ length: patterns.length }, (_, p) =>
-        Array.from({ length: numTracks + 1 }, (__, _ch) => p < patternRawData.length ? p : -1),
-      ),
-    } satisfies UADEVariablePatternLayout,
+    uadePatternLayout: dmfLayout(),
   };
 }

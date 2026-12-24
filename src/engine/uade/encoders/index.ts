@@ -113,6 +113,5 @@ import './ULTEncoder';
 import './UNICEncoder';
 import './XMEncoder';
 import './XMFEncoder';
-import './XTrackerEncoder';
 import './ZoundMonitorEncoder';
 import './MajorTomEncoder';

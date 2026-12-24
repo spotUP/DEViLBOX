@@ -1,101 +1,138 @@
 /**
- * XTrackerEncoder — Encodes TrackerCell back to X-Tracker DMF (.dmf) format.
+ * XTrackerEncoder - the pattern stream of an X-Tracker module (.dmf, "DDMF"), read and written byte for byte.
  *
- * DMF uses a complex per-channel RLE pattern format with a global track
- * for tempo/BPM commands and per-channel note/effect data.
- *
- * Since DMF patterns are heavily compressed with run-length counters and
- * complex effect transformations, this encoder uses UADEVariablePatternLayout
- * for full-pattern re-serialization.
- *
- * The encoding is simplified compared to the original DMF format:
- * - No run-length packing (counter byte always 0)
- * - Note effects use simplified INS_EFF/NOTE_EFF encoding
- * - Volume effects are translated back to DMF volume commands
+ * Layout from OpenMPT Load_dmf.cpp (ConvertDMFPattern) and the format document (Delusion Digital Music Format v4).
+ * A pattern is one stream for all tracks: per row one global-track entry, then one entry per track. An entry is
+ *   info, [counter if 0x80], [instrument if 0x40], [note if 0x20], [volume if 0x10],
+ *   [instrument effect if 0x08], [note effect if 0x04], [volume effect if 0x02]    (each effect: command, parameter)
+ * and a global entry is info, [counter if 0x80], [data if info & 0x3F]. After an entry with counter n its track has no
+ * entry for n rows. A typed cell therefore changes the pattern's length, so the module is grown (UADEPatternLayout.growCell).
  */
 
 import type { TrackerCell } from '@/types';
-import type { VariableLengthEncoder } from '../UADEPatternEncoder';
-import { registerVariableEncoder } from '../UADEPatternEncoder';
 
-// DMF note effect commands (InsEff / NoteEff / VolEff)
-// These are simplified reverse mappings from XM effects
+const COUNTER = 0x80;
+const INSTRUMENT = 0x40;
+const NOTE = 0x20;
+const VOLUME = 0x10;
+const EFFECTS = [0x08, 0x04, 0x02];
 
-/**
- * Reverse XM effect → DMF note effect.
- * Returns { noteEff, noteParam, volEff }
- */
-function reverseXMToDMF(
-  effTyp: number,
-  eff: number,
-): { noteEff: number; noteParam: number; volEff: number } {
-  let noteEff = 0, noteParam = 0, volEff = 0;
+/** Raw note 255: note off. */
+const RAW_NOTE_OFF = 255;
+const GRID_NOTE_OFF = 97;
+/** Grid note = raw note + 12: raw 1 (C-0) is OpenMPT note 25, and the grid is OpenMPT minus 12 (mapNote, OpenMPTConverter.ts). */
+export const DMF_NOTE_OFFSET = 12;
 
-  switch (effTyp) {
-    case 0x01: noteEff = 3; noteParam = eff; break; // Porta up
-    case 0x02: noteEff = 4; noteParam = eff; break; // Porta down
-    case 0x03: noteEff = 5; noteParam = eff; break; // Tone porta
-    case 0x04: noteEff = 6; noteParam = eff; break; // Vibrato
-    case 0x0A: volEff = 1; noteParam = eff; break;   // Volume slide
-    case 0x09: noteEff = 9; noteParam = eff; break;  // Sample offset
-    case 0x0B: noteEff = 11; noteParam = eff; break; // Position jump
-    case 0x0D: noteEff = 13; noteParam = eff; break; // Pattern break
-    case 0x08: noteEff = 8; noteParam = eff; break;  // Panning
-    default: break;
+interface DMFEntry {
+  info: number;
+  counter: number;
+  /** The bytes behind each set info bit; a global entry keeps its data byte under 0. */
+  fields: Map<number, number[]>;
+}
+
+export interface DMFPatternStream {
+  header: Uint8Array;
+  numRows: number;
+  /** tracks[0] is the global track. Row -> the entry that starts there. */
+  tracks: Array<Map<number, DMFEntry>>;
+}
+
+/** Bytes in front of a pattern's stream; its last four hold the stream length. */
+export const dmfPatternHeaderSize = (fileVersion: number): number => (fileVersion < 3 ? 9 : 8);
+
+/** Reads one pattern (header included). Null when its stream does not end where the header says. */
+export function decodeDMFPattern(data: Uint8Array, fileVersion: number): DMFPatternStream | null {
+  const headerSize = dmfPatternHeaderSize(fileVersion);
+  if (data.length < headerSize) return null;
+  const rowsAt = headerSize - 6;
+  const numRows = data[rowsAt] | (data[rowsAt + 1] << 8);
+  const tracks = Array.from({ length: data[0] + 1 }, () => new Map<number, DMFEntry>());
+  const nextRow = new Array<number>(tracks.length).fill(0);
+  let pos = headerSize;
+  for (let row = 0; row < numRows; row++) {
+    for (let track = 0; track < tracks.length; track++) {
+      if (nextRow[track] > row) continue;
+      const info = data[pos++];
+      const counter = info & COUNTER ? data[pos++] : 0;
+      const fields = new Map<number, number[]>();
+      const take = (bit: number, length: number): void => { fields.set(bit, Array.from(data.subarray(pos, pos + length))); pos += length; };
+      if (track === 0) {
+        if (info & 0x3f) take(0, 1);
+      } else {
+        for (const bit of [INSTRUMENT, NOTE, VOLUME]) if (info & bit) take(bit, 1);
+        for (const bit of EFFECTS) if (info & bit) take(bit, 2);
+      }
+      if (pos > data.length) return null;
+      tracks[track].set(row, { info, counter, fields });
+      nextRow[track] = row + counter + 1;
+    }
   }
+  return pos === data.length ? { header: data.slice(0, headerSize), numRows, tracks } : null;
+}
 
-  return { noteEff, noteParam, volEff };
+/** Writes a pattern back, header included, with the stream length it now has. */
+export function encodeDMFPattern(pattern: DMFPatternStream): Uint8Array {
+  const out: number[] = Array.from(pattern.header);
+  for (let row = 0; row < pattern.numRows; row++) {
+    for (const track of pattern.tracks) {
+      const entry = track.get(row);
+      if (!entry) continue;
+      out.push(entry.info);
+      if (entry.info & COUNTER) out.push(entry.counter);
+      for (const bit of [0, INSTRUMENT, NOTE, VOLUME, ...EFFECTS]) out.push(...(entry.fields.get(bit) ?? []));
+    }
+  }
+  const bytes = Uint8Array.from(out);
+  const headerSize = pattern.header.length;
+  new DataView(bytes.buffer).setUint32(headerSize - 4, bytes.length - headerSize, true);
+  return bytes;
+}
+
+function setCounter(entry: DMFEntry, counter: number): void {
+  entry.counter = counter;
+  entry.info = counter > 0 ? entry.info | COUNTER : entry.info & ~COUNTER;
+}
+
+/** The entry of a row, made by splitting the hold that covers it when it has none. */
+function entryAt(track: Map<number, DMFEntry>, row: number): DMFEntry {
+  const own = track.get(row);
+  if (own) return own;
+  let start = row - 1;
+  while (!track.has(start)) start--;
+  const holder = track.get(start)!;
+  const entry: DMFEntry = { info: 0, counter: 0, fields: new Map() };
+  setCounter(entry, start + holder.counter - row);
+  setCounter(holder, row - start - 1);
+  track.set(row, entry);
+  return entry;
+}
+
+function setField(entry: DMFEntry, bit: number, value: number | null): void {
+  if (value === null) { entry.fields.delete(bit); entry.info &= ~bit; }
+  else { entry.fields.set(bit, [value]); entry.info |= bit; }
 }
 
 /**
- * Encode one channel's rows into a simplified DMF note-channel format.
- * The output is a flat byte stream of per-row data, without RLE packing.
+ * Puts the fields of `cell` that differ from `was` (the cell as the file has it) into the pattern. Returns the reason when
+ * a value has no byte. The caller reads the result back: a value that means something else in this context shows there.
  */
-function encodeDMFChannel(rows: TrackerCell[], _channel: number): Uint8Array {
-  const parts: number[] = [];
-
-  for (let row = 0; row < rows.length; row++) {
-    const cell = rows[row];
-    const note = cell.note ?? 0;
-    const instr = cell.instrument ?? 0;
-    const vol = cell.volume ?? 0;
-    const { noteEff, noteParam, volEff } = reverseXMToDMF(cell.effTyp ?? 0, cell.eff ?? 0);
-
-    // DMF channel data: info byte + optional fields
-    // Info byte bits: 0x01=note, 0x02=instr, 0x04=insEff, 0x08=noteEff,
-    //                 0x10=volume, 0x20=insParam, 0x40=noteParam, 0x80=pack
-    let info = 0;
-    if (note !== 0) info |= 0x01;
-    if (instr !== 0) info |= 0x02;
-    if (noteEff !== 0) info |= 0x08;
-    if (vol !== 0 || volEff !== 0) info |= 0x10;
-    if (noteParam !== 0) info |= 0x40;
-
-    parts.push(info);
-
-    if (info & 0x01) {
-      // DMF note: xmNote directly (1-based)
-      parts.push(note === 97 ? 0xFF : note);
-    }
-    if (info & 0x02) parts.push(instr);
-    if (info & 0x08) parts.push(noteEff);
-    if (info & 0x10) {
-      // Volume: store as DMF volume (0-255, center=128)
-      parts.push(Math.min(255, vol * 4));
-    }
-    if (info & 0x40) parts.push(noteParam);
+export function writeDMFCell(pattern: DMFPatternStream, track: number, row: number, cell: TrackerCell, was: TrackerCell): string | null {
+  const entry = entryAt(pattern.tracks[track], row);
+  const { note, instrument, volume } = cell;
+  if (note !== was.note) {
+    if (note !== 0 && note !== GRID_NOTE_OFF && (note <= DMF_NOTE_OFFSET || note > 96)) return 'X-Tracker plays notes from C-1 to B-7';
+    setField(entry, NOTE, note === 0 ? null : note === GRID_NOTE_OFF ? RAW_NOTE_OFF : note - DMF_NOTE_OFFSET);
   }
-
-  return new Uint8Array(parts);
+  if (instrument !== was.instrument || (note !== was.note && instrument > 0)) setField(entry, INSTRUMENT, instrument || null);
+  if (volume !== was.volume) {
+    if (volume !== 0 && (volume < 0x10 || volume > 0x50)) return 'X-Tracker has only set volume in the volume column';
+    // Read back as (raw + 2) / 4. Raw 0 means no change, so silence is raw 1.
+    setField(entry, VOLUME, volume === 0 ? null : Math.max(1, Math.min(255, (volume - 0x10) * 4)));
+  }
+  // Effects the grid cannot show (a finetune) stay unless the whole cell is emptied.
+  const shown = (c: TrackerCell): boolean => !!(c.effTyp || c.eff || c.effTyp2 || c.eff2);
+  if (!shown(cell) && (shown(was) || !(note || instrument || volume))) {
+    for (const bit of EFFECTS) setField(entry, bit, null);
+  }
+  return null;
 }
-
-const xTrackerEncoder: VariableLengthEncoder = {
-  formatId: 'dmf',
-  encodePattern(rows: TrackerCell[], channel: number): Uint8Array {
-    return encodeDMFChannel(rows, channel);
-  },
-};
-
-registerVariableEncoder(xTrackerEncoder);
-
-export { xTrackerEncoder, encodeDMFChannel };
