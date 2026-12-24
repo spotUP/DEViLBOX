@@ -44,6 +44,7 @@ export function getCategoryForSynth(synthType: SynthType): SynthCategory | undef
  * - PxTone, Ixalance, Psycle, V2M, ZXTune, Aylet, Psgplay, GME, S98, TFM, QSF, GSF, ASAP, FMP, MDX, PMD:
  *   whole-song players of a song file (WHOLE_SONG_SYNTH_TYPES); no per-instrument key entry.
  * - PiyoPiyo, Organya: the same, but a key plays the open song's instrument (WHOLE_SONG_KEYBOARD_ENGINES).
+ * - MAMEMultiPCM: no emulator source in mame-wasm, so silent; the browser lists FurnaceMULTIPCM, the same chip.
  */
 export const UNCATALOGED_NAMES: Partial<Record<SynthType, string>> = {
   Oidos: 'Oidos', WaveSabreSynth: 'WaveSabre', VFX: 'Ensoniq VFX', AUPlugin: 'AU Plugin',
@@ -55,6 +56,7 @@ export const UNCATALOGED_NAMES: Partial<Record<SynthType, string>> = {
   JxsSynth: 'JayTrax', KdmWasmSynth: 'Ken Silverman KDM', PiyoPiyoSynth: 'PiyoPiyo', PxtoneSynth: 'PxTone', OrganyaSynth: 'Organya', IxalanceSynth: 'Ixalance', CpsycleSynth: 'Psycle', V2MSynth: 'Farbrausch V2M',
   ZxtuneSynth: 'ZXTune', AyletSynth: 'ZX Spectrum AY', PsgplaySynth: 'Atari ST SNDH', GmeSynth: 'Game Music Emu', S98Synth: 'S98', TFMSynth: 'TFM Music Maker', QsfSynth: 'Capcom QSound', GsfSynth: 'Game Boy Advance', AsapSynth: 'Atari POKEY',
   FmplayerSynth: 'FMP / PLAY6', MdxminiSynth: 'MDX', PmdminiSynth: 'PMD',
+  MAMEMultiPCM: 'MultiPCM',
 };
 
 const UNKNOWN_SYNTH_INFO: SynthInfo = { type: 'Synth' as any, categories: [], name: 'Unknown', shortName: '???', description: '', bestFor: [], icon: 'Music2', color: 'text-text-secondary' };

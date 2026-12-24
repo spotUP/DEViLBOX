@@ -26,8 +26,8 @@ const HAND_WRITTEN_MEMBERSHIP: Record<string, string[]> = {
   'chiptune-arcade': ['FurnaceBUBBLE', 'FurnaceC140', 'FurnaceES5506', 'FurnaceGA20', 'FurnaceK007232', 'FurnaceK053260', 'FurnaceMSM5232', 'FurnaceMSM6258', 'FurnaceMULTIPCM', 'FurnaceNAMCO', 'FurnaceOKI', 'FurnaceQSOUND', 'FurnaceRF5C68', 'FurnaceSEGAPCM', 'FurnaceX1_010', 'FurnaceYMZ280B'],
   'chiptune-other': ['Furnace', 'FurnacePCMDAC', 'FurnacePONG', 'FurnacePOWERNOISE', 'FurnacePV1000', 'FurnaceSCVTONE', 'FurnaceSM8521', 'FurnaceSU', 'FurnaceSUPERVISION', 'FurnaceT6W28', 'FurnaceUPD1771'],
   'buzzmachines': ['Buzz3o3', 'Buzz3o3DF', 'Buzz4FM2F', 'BuzzDTMF', 'BuzzDynamite6', 'BuzzFreqBomb', 'BuzzKick', 'BuzzKickXP', 'BuzzM3', 'BuzzM4', 'BuzzNoise', 'BuzzTrilok', 'Buzzmachine'],
-  'mame-synths': ['CEM3394', 'CZ101', 'D50', 'MAMECMI', 'MAMEDOC', 'MAMEES5503', 'MAMEFZPCM', 'MAMEKS0164', 'MAMEMultiPCM', 'MAMEPS1SPU', 'MAMERSA', 'MAMERolandGP', 'MAMESWP00', 'MAMESWP20', 'MAMESWP30', 'MAMEUPD933', 'MAMEVASynth', 'MAMEVFX', 'MAMEYMF271', 'MAMEYMOPQ', 'MAMEZSG2', 'SCSP'],
-  'mame-arcade': ['MAMEASC', 'MAMEAstrocade', 'MAMEC352', 'MAMEICS2115', 'MAMEK054539', 'MAMEMSM5232', 'MAMEMultiPCM', 'MAMERF5C400', 'MAMESN76477', 'MAMESNKWave', 'MAMETIA', 'MAMETMS36XX', 'MAMEZSG2'],
+  'mame-synths': ['CEM3394', 'CZ101', 'D50', 'MAMECMI', 'MAMEDOC', 'MAMEES5503', 'MAMEFZPCM', 'MAMEKS0164', 'MAMEPS1SPU', 'MAMERSA', 'MAMERolandGP', 'MAMESWP00', 'MAMESWP20', 'MAMESWP30', 'MAMEUPD933', 'MAMEVASynth', 'MAMEVFX', 'MAMEYMF271', 'MAMEYMOPQ', 'MAMEZSG2', 'SCSP'],
+  'mame-arcade': ['MAMEASC', 'MAMEAstrocade', 'MAMEC352', 'MAMEICS2115', 'MAMEK054539', 'MAMEMSM5232', 'MAMERF5C400', 'MAMESN76477', 'MAMESNKWave', 'MAMETIA', 'MAMETMS36XX', 'MAMEZSG2'],
   'juce-synths': ['Aeolus', 'CalfMono', 'FluidSynth', 'MdaDX10', 'MdaEPiano', 'MdaJX10', 'RaffoSynth', 'SetBfree', 'Sfizz', 'SunVoxSynth', 'SynthV1', 'TalNoizeMaker', 'ToneAM', 'ZynAddSubFX'],
   'open-firmware': ['Atek303', 'Bass303', 'Braids', 'Chordism', 'DfdAcid', 'Dubplate', 'Elements', 'Fm1Amb', 'Fm1Dub', 'KWasub', 'Lace', 'LoafBreaker', 'MiniTone303', 'Monk', 'Plaits', 'Rings', 'Tulle', 'VibeHost'],
   'scripted': ['SuperCollider'],
@@ -68,6 +68,6 @@ describe('synth browser categories derived from SYNTH_INFO', () => {
   it('keeps only types the browser leaves out in the uncataloged names (each with a reason in helpers.ts)', () => {
     const uncataloged = Object.keys(UNCATALOGED_NAMES);
     expect(uncataloged.filter((t) => t in SYNTH_INFO)).toEqual([]);
-    expect(uncataloged).toHaveLength(48);
+    expect(uncataloged).toHaveLength(49);
   });
 });

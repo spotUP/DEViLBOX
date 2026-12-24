@@ -50,8 +50,8 @@ describe('MAME chip wiring', () => {
     // Known-dead entries, pinned so this list can only shrink:
     // - MAMEAICA: wasm + worklet artifacts exist but there is no engine class
     //   and it is not offered in the picker.
-    // - MAMEMultiPCM: in the picker but mame-wasm has NO source for it —
-    //   wiring it means porting the emulator first.
+    // - MAMEMultiPCM: mame-wasm has NO source for it and it is not offered in the
+    //   picker; Furnace's MultiPCM is the working one.
     const KNOWN_UNWIRED = ['MAMEAICA', 'MAMEMultiPCM'];
     const ids = Object.keys(CHIP_SYNTH_DEFS).filter((k) => k.startsWith('MAME'));
     const unwired: string[] = [];
