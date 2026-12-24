@@ -178,8 +178,10 @@ export const DockedPanel: React.FC<DockedPanelProps> = ({ id, host, onClose, hom
   // A strip at home is a row (buttons at its left edge, then the panel); everywhere else the node has no box.
   const leftGroup = !moved && homeButtons(id) === 'left';
   useLayoutEffect(() => {
-    node.className = leftGroup ? 'flex shrink-0 min-w-0 [&>:last-child]:flex-1 [&>:last-child]:min-w-0' : 'contents';
-  }, [node, leftGroup]);
+    // The instrument panel scrolls inside, so it alone gives way when the window is too short for the column.
+    const shrink = id === 'instrument-knobs' ? 'min-h-0 shrink-[999]' : 'shrink-0';
+    node.className = leftGroup ? `flex ${shrink} min-w-0 [&>:last-child]:flex-1 [&>:last-child]:min-w-0` : 'contents';
+  }, [node, leftGroup, id]);
 
   return (
     <>

@@ -485,7 +485,8 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
       {/* Instrument Knob Panel (hidden in editor fullscreen mode) */}
       {!editorFullscreen && (
         <ResponsivePanel id="instrument-knobs" title="Instrument" phone="sheet" order={20}>
-          <div className="flex-shrink-0">
+          {/* Gives way before anything else in the column when the window is short; the panel scrolls inside. */}
+          <div className="min-h-0 shrink-[999] flex flex-col">
             <InstrumentKnobPanel />
           </div>
         </ResponsivePanel>
@@ -518,7 +519,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
 
       {/* Dock frame: the four dock zones (plan 2026-12-15-panel-docking) around the main content row.
           Empty zones render nothing, so the default layout is the row alone. */}
-      <div className="flex-1 min-h-0 min-w-0 flex flex-col" data-dock-frame="tracker">
+      <div className="flex-1 min-h-[min(240px,33vh)] min-w-0 flex flex-col" data-dock-frame="tracker">
       <DockZone zone="top" />
       {/* Main Content Area with Pattern Editor and Instrument Panel - Flexbox Layout */}
       {/* data-order-host: the retro looks frame this row. A :has(> [data-order-list]) selector here

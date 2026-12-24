@@ -549,10 +549,10 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
         // max-content width and long text or wide synth UIs push the panel screens wide.
         width: '100%',
         minWidth: 0,
-        ...(isTB303Height ? { height: `${TB303_EXPANDED_HEIGHT}px` } : {}),
+        ...(isTB303Height ? { height: '100%' } : {}),
       }}>
         {/* Horizontal layout — synth controls, inst FX, master FX side by side */}
-        <div className={`flex overflow-hidden ${stacked ? 'flex-col' : ''}`}>
+        <div className={`flex overflow-hidden ${stacked ? 'flex-col' : ''} ${isTB303Height ? 'flex-1 min-h-0' : ''}`}>
           {/* Synth controls — takes more space */}
           <div className={`${stacked ? '' : 'flex-[2]'} min-w-0 flex flex-col`}>
             <SectionHeader label={synthType === 'TB303' ? 'TB-303' : (targetInstrument ? getInstrumentSynthInfo(targetInstrument).name : 'Synth')} color={themeHue(getSynthColor(synthType))} actions={<FormatDocsHelp />} />
