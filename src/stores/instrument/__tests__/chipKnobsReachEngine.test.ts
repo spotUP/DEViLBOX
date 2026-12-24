@@ -25,6 +25,7 @@ vi.mock('@engine/d50/D50Synth', () => ({ D50Synth: recorder() }));
 vi.mock('@engine/cz101/CZ101Synth', () => ({ CZ101Synth: recorder() }));
 vi.mock('@engine/cem3394/CEM3394Synth', () => ({ CEM3394Synth: recorder() }));
 vi.mock('@engine/scsp/SCSPSynth', () => ({ SCSPSynth: recorder() }));
+vi.mock('@engine/es5503/ES5503Synth', () => ({ ES5503Synth: class extends recorder() { output = { gain: { value: 0 } }; } }));
 vi.mock('@engine/vfx/VFXSynth', () => ({ VFXSynth: recorder() }));
 vi.mock('@engine/mame/MAMEROMLoader', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -77,6 +78,11 @@ describe('saved knobs after a load', () => {
   it.each(['CZ101', 'CEM3394', 'SCSP', 'VFX', 'MAMEVFX', 'D50'] as const)('%s starts with its saved volume', (synthType) => {
     SynthRegistry.get(synthType)!.create(config(synthType, { volume: 0.125 }));
     expect(new Map(sent).get('volume')).toBe(0.125);
+  });
+
+  it('MAMEDOC starts with the knobs the song stored, and only those', () => {
+    SynthRegistry.get('MAMEDOC')!.create(config('MAMEDOC', { waveform: 3, volume: 0.125 }));
+    expect(sent).toEqual([['waveform', 3], ['volume', 0.125]]);
   });
 
   it('TR-707 keeps every saved knob once its ROM is in', async () => {

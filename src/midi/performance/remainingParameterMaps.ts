@@ -68,41 +68,6 @@ export const TR909_NKS_PARAMETERS: NKSParameter[] = [
 ];
 
 // ─────────────────────────────────────────────────────
-// MAME CMI (Fairlight CMI)
-// ─────────────────────────────────────────────────────
-
-export const MAMECMI_NKS_PARAMETERS: NKSParameter[] = [
-  // Page 0: Amp, Envelope, Filter
-  { id: 'mamecmi.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 0, ccNumber: 7, isAutomatable: true, accessibilityName: 'Master Volume' },
-  { id: 'mamecmi.attack', name: 'Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.01, unit: '%', formatString: '%.0f%%', page: 0, index: 1, ccNumber: 73, isAutomatable: true, accessibilityName: 'Amplitude Attack Time' },
-  { id: 'mamecmi.decay', name: 'Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, unit: '%', formatString: '%.0f%%', page: 0, index: 2, isAutomatable: true, accessibilityName: 'Amplitude Decay Time' },
-  { id: 'mamecmi.sustain', name: 'Sustain', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 3, isAutomatable: true, accessibilityName: 'Amplitude Sustain Level' },
-  { id: 'mamecmi.release', name: 'Release', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.2, unit: '%', formatString: '%.0f%%', page: 0, index: 4, ccNumber: 72, isAutomatable: true, accessibilityName: 'Amplitude Release Time' },
-  { id: 'mamecmi.vibRate', name: 'Vib Rate', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, unit: '%', formatString: '%.0f%%', page: 0, index: 5, isAutomatable: true, accessibilityName: 'Vibrato Rate' },
-  { id: 'mamecmi.vibDepth', name: 'Vib Depth', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.0, unit: '%', formatString: '%.0f%%', page: 0, index: 6, isAutomatable: true, accessibilityName: 'Vibrato Depth' },
-  { id: 'mamecmi.filterCutoff', name: 'Cutoff', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1.0, unit: '%', formatString: '%.0f%%', page: 0, index: 7, ccNumber: 74, isAutomatable: true, accessibilityName: 'Filter Cutoff Frequency' },
-];
-
-// ─────────────────────────────────────────────────────
-// MAME PCM/Sample Chips (shared)
-// Used by: MAMEFZPCM, MAMEHC55516, MAMEKS0164, MAMEMultiPCM,
-//   MAMEPS1SPU, MAMERolandGP, MAMES14001A, MAMESWP00,
-//   MAMESWP20, MAMEVLM5030, MAMEZSG2
-// ─────────────────────────────────────────────────────
-
-export const MAME_PCM_NKS_PARAMETERS: NKSParameter[] = [
-  // Page 0: Core sample playback controls
-  { id: 'mamepcm.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 0, ccNumber: 7, isAutomatable: true, accessibilityName: 'Master Volume' },
-  { id: 'mamepcm.pan', name: 'Pan', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 1, ccNumber: 10, isAutomatable: true, accessibilityName: 'Stereo Panning' },
-  { id: 'mamepcm.attack', name: 'Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.0, unit: '%', formatString: '%.0f%%', page: 0, index: 2, ccNumber: 73, isAutomatable: true, accessibilityName: 'Amplitude Attack Time' },
-  { id: 'mamepcm.release', name: 'Release', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.1, unit: '%', formatString: '%.0f%%', page: 0, index: 3, ccNumber: 72, isAutomatable: true, accessibilityName: 'Amplitude Release Time' },
-  { id: 'mamepcm.tune', name: 'Tune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 4, isAutomatable: true, accessibilityName: 'Sample Pitch Tune' },
-  { id: 'mamepcm.filterCutoff', name: 'Cutoff', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1.0, unit: '%', formatString: '%.0f%%', page: 0, index: 5, ccNumber: 74, isAutomatable: true, accessibilityName: 'Filter Cutoff Frequency' },
-  { id: 'mamepcm.resonance', name: 'Resonance', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.0, unit: '%', formatString: '%.0f%%', page: 0, index: 6, ccNumber: 71, isAutomatable: true, accessibilityName: 'Filter Resonance' },
-  { id: 'mamepcm.reverb', name: 'Reverb', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.0, unit: '%', formatString: '%.0f%%', page: 0, index: 7, isAutomatable: true, accessibilityName: 'Reverb Send Level' },
-];
-
-// ─────────────────────────────────────────────────────
 // Roland D-50 / Ensoniq VFX
 // ─────────────────────────────────────────────────────
 

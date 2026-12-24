@@ -10,7 +10,7 @@ import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 const heard = new Map<string, number>();
 const live = new Map<number, { set(key: string, value: number): void; get(key: string): number | undefined }>();
 vi.mock('@engine/ToneEngine', () => ({
-  getToneEngine: () => new Proxy({ instruments: live }, {
+  getToneEngine: () => new Proxy({ instruments: live, updateMAMEChipParam: (_id: number, key: string, value: number) => { heard.set(key, value); } }, {
     get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : () => undefined),
   }),
 }));

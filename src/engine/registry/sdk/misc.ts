@@ -296,6 +296,8 @@ const mameComplexDescs: SynthDescriptor[] = [
       // which works reliably. MAMESynth({type:'doc'}) via MAMEChips.wasm had no audio.
       const synth = new ES5503Synth();
       synth.output.gain.value = Math.pow(10, ((config.volume ?? -12) + 11.93) / 20);
+      // Only what the song stored: the defaults of the ES5503 panel would lower the level of the presets
+      for (const [key, value] of Object.entries(config.parameters ?? {})) if (typeof value === 'number') synth.setParam(key, value);
       return synth as unknown as Tone.ToneAudioNode;
     },
     onTriggerRelease: (synth, _note, time) => { (synth as any).triggerRelease(time); return true; },

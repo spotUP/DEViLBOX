@@ -14,7 +14,7 @@ import { ATEK303_PARAMS } from '@/engine/atek303/atek303Params';
 import { DFD_ACID_CHOICES, DFD_ACID_LIVE_PARAMS } from '@/engine/dfd-acid/dfdAcidParams';
 import { REBIRTH_808_LAYOUT, REBIRTH_909_LAYOUT, drumParamKey, type DrumKitLayout } from '@/engine/rebirthdrums/rebirthDrumLayout';
 import { INSERT_PARAMS } from '@/engine/uprough/effects/insertEffects';
-import { HELM_PARAMETER_ORDER } from '@/lib/helmPresetLoader';
+import { CHIP_SYNTH_DEFS } from '@/constants/chipParameters';
 
 const { SYNTHESIS, FILTER, ENVELOPE, LFO, EFFECTS, MODULATION, SEQUENCER, MIXER, OUTPUT } = NKSSection;
 
@@ -297,13 +297,62 @@ const SORCER_ROWS: Row[] = [
   ...knobs(EFFECTS, 0, 1, [[17, 'Compressor Threshold', 0], [18, 'Compressor Attack', 0], [19, 'Compressor Release', 0], [20, 'Compressor Makeup', 0]]),
 ];
 
+/** All OB-Xf parameters are 0-1 (juce-wasm/obxf/OBXfWASM.cpp, PARAM_DEFAULTS); the keys are its preset names (obxfParams.ts). */
+const OBXF_ROWS: Row[] = [
+  ...knobs(FILTER, 0, 1, [['FilterCutoff', 'Cutoff', 1], ['FilterResonance', 'Resonance', 0], ['FilterEnvAmount', 'Filter Envelope Amount', 0], ['FilterKeyFollow', 'Filter Key Follow', 0], ['FilterMode', 'Filter Mode', 0]]),
+  ...knobs(ENVELOPE, 0, 1, [['AmpEnvAttack', 'Attack', 0], ['AmpEnvRelease', 'Release', 0]]),
+  ...knobs(OUTPUT, 0, 1, [['Volume', 'Volume', 0.5]]),
+  ...knobs(ENVELOPE, 0, 1, [
+    ['AmpEnvDecay', 'Decay', 0], ['AmpEnvSustain', 'Sustain', 1],
+    ['FilterEnvAttack', 'Filter Attack', 0], ['FilterEnvDecay', 'Filter Decay', 0], ['FilterEnvSustain', 'Filter Sustain', 1], ['FilterEnvRelease', 'Filter Release', 0],
+  ]),
+  ...knobs(SYNTHESIS, 0, 1, [
+    ['Osc1Pitch', 'Oscillator 1 Pitch', 0.5], ['Osc2Pitch', 'Oscillator 2 Pitch', 0.5], ['Osc2Detune', 'Oscillator 2 Detune', 0], ['OscPW', 'Pulse Width', 0.5],
+    ['OscCrossmod', 'Cross Modulation', 0], ['OscBrightness', 'Brightness', 1], ['Portamento', 'Portamento', 0], ['UnisonDetune', 'Unison Detune', 0.25],
+  ]),
+  ...knobs(MIXER, 0, 1, [['Osc1Mix', 'Oscillator 1 Level', 1], ['Osc2Mix', 'Oscillator 2 Level', 0], ['RingModMix', 'Ring Modulation Level', 0], ['NoiseMix', 'Noise Level', 0]]),
+  ...knobs(LFO, 0, 1, [['LFO1Rate', 'LFO 1 Rate', 0.5], ['LFO1ModAmount1', 'LFO 1 Amount 1', 0], ['LFO1ModAmount2', 'LFO 1 Amount 2', 0], ['LFO2Rate', 'LFO 2 Rate', 0.5], ['VibratoRate', 'Vibrato Rate', 0.3]]),
+];
+
+// ── Sound chips: the rows are the chip's own parameter list ──────────────────
+
+const CHIP_SECTIONS: Array<[RegExp, NKSSection]> = [
+  [/^(Output|Master)$/, OUTPUT], [/^Filter$/, FILTER], [/Env/, ENVELOPE], [/^(LFO|Vibrato)$/, LFO],
+  [/^(Mixer|Levels)$/, MIXER], [/^(Effects|Chorus|Tremolo|Phaser)$/, EFFECTS], [/^FM$/, MODULATION],
+];
+
+/** Rows from CHIP_SYNTH_DEFS. Texts have no knob; `notReceived` names panel keys the chip ignores. */
+function chipRows(defName: string, notReceived: readonly string[] = []): Row[] {
+  const params = CHIP_SYNTH_DEFS[defName].parameters.filter((p) => p.type !== 'text' && p.type !== 'vowelEditor' && !notReceived.includes(p.key));
+  return params.map((p): Row => ({
+    key: p.key,
+    name: params.some((o) => o !== p && o.label === p.label) ? `${p.group} ${p.label}` : p.label,
+    section: CHIP_SECTIONS.find(([group]) => group.test(p.group))?.[1] ?? SYNTHESIS,
+    def: p.default,
+    min: p.min ?? p.options?.[0].value ?? 0,
+    max: p.max ?? p.options?.at(-1)?.value ?? 1,
+    whole: p.type !== 'knob' || p.formatValue === 'int' || (p.step ?? 0) >= 1,
+    choices: p.type === 'toggle' ? OFF_ON : p.options?.map((o) => o.label),
+  }));
+}
+
+/** Chips that have a panel but no engine: ps1spu, swp20, rolandgp and multipcm were never compiled. */
+const CHIPS_WITHOUT_ENGINE = ['MAMEPS1SPU', 'MAMESWP20', 'MAMERolandGP', 'MAMEMultiPCM'] as const satisfies readonly SynthType[];
+/** CEM3394 and MAMERSA have pages in synthParameterMaps.ts; MAMEAICA is no synth type. */
+const NO_CHIP_ROWS = new Set<string>([...CHIPS_WITHOUT_ENGINE, 'CEM3394', 'MAMERSA', 'MAMEAICA']);
+
+const CHIP_ROWS: Array<[type: SynthType, prefix: string, rows: Row[]]> = [
+  ...Object.keys(CHIP_SYNTH_DEFS).filter((t) => !NO_CHIP_ROWS.has(t)).map((t): [SynthType, string, Row[]] =>
+    [t as SynthType, t.toLowerCase(), chipRows(t, t === 'CZ101' ? ['stereo_width'] : [])]),
+  // The ES5503 under another name; it starts at full level (registry/sdk/misc.ts)
+  ['MAMEDOC', 'mamedoc', chipRows('MAMEES5503').map((r) => (r.key === 'volume' ? { ...r, def: 1 } : r))],
+];
+
 // ── Routes made from the rows ────────────────────────────────────────────────
 
 export interface StandaloneRoute {
   /** Where the value is kept in the instrument config; the store's live path carries it to the synth. */
-  path?: string;
-  /** Or the number of a bridge synth's parameter. */
-  paramId?: number;
+  path: string;
   transform: (normalized: number) => number;
 }
 
@@ -316,8 +365,6 @@ function toEngine({ min, max, whole: round, divide = 1 }: Row): (n: number) => n
 }
 const configRoutes = (prefix: string, rows: Row[], path = prefix): Array<[string, StandaloneRoute]> =>
   rows.map((r) => [`${prefix}.${r.key}`, { path: `${path}.${r.key}`, transform: toEngine(r) }]);
-const bridgeRoutes = (prefix: string, rows: Row[], idOf: (key: string | number) => number): Array<[string, StandaloneRoute]> =>
-  rows.map((r) => [`${prefix}.${r.key}`, { paramId: idOf(r.key), transform: toEngine(r) }]);
 
 const REBIRTH808_ROWS = drumRows(REBIRTH_808_LAYOUT);
 const REBIRTH909_ROWS = drumRows(REBIRTH_909_LAYOUT);
@@ -335,8 +382,10 @@ export const STANDALONE_ROUTES: ReadonlyArray<[id: string, route: StandaloneRout
   ...configRoutes('sonarPing', SONAR_PING_ROWS),
   ...configRoutes('radioRiser', RADIO_RISER_ROWS),
   ...configRoutes('subSwell', SUB_SWELL_ROWS),
-  ...bridgeRoutes('helm', HELM_ROWS, (key) => (HELM_PARAMETER_ORDER as readonly string[]).indexOf(String(key))),
-  ...bridgeRoutes('sorcer', SORCER_ROWS, Number),
+  ...configRoutes('helm', HELM_ROWS, 'parameters'),
+  ...configRoutes('sorcer', SORCER_ROWS, 'parameters'),
+  ...configRoutes('obxf', OBXF_ROWS, 'parameters'),
+  ...CHIP_ROWS.flatMap(([, prefix, rows]) => configRoutes(prefix, rows, 'parameters')),
 ];
 
 // ── Pages ────────────────────────────────────────────────────────────────────
@@ -372,6 +421,7 @@ export const NO_KNOB_PAGE: Partial<Record<SynthType, string>> = {
   RonKlarenSynth: 'has no engine of its own: the format plays on RonKlarenWasmSynth',
   Kontakt: 'an external plugin host: its controls belong to the loaded instrument',
   AUPlugin: 'an external plugin host: its controls belong to the loaded plugin',
+  ...Object.fromEntries(CHIPS_WITHOUT_ENGINE.map((t) => [t, 'the engine has no build of this chip'])),
 };
 
 const VFX_PAGE = page('mamevfx', VFX_ROWS);
@@ -403,4 +453,6 @@ export const STANDALONE_PAGES: Partial<Record<SynthType, NKSParameter[]>> = {
   SubSwell: page('subSwell', SUB_SWELL_ROWS),
   Helm: page('helm', HELM_ROWS),
   Sorcer: page('sorcer', SORCER_ROWS),
+  OBXf: page('obxf', OBXF_ROWS),
+  ...Object.fromEntries(CHIP_ROWS.map(([type, prefix, rows]) => [type, page(prefix, rows)])),
 };

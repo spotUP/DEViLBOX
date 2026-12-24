@@ -842,14 +842,6 @@ const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
   'tr808.cymbal.decay': { type: 'config', path: 'parameters.cymbal_decay', transform: (n) => n * 100 },
   'tr808.accent': { type: 'config', path: 'parameters.accent_level', transform: (n) => n * 100 },
   'tr808.volume': { type: 'config', path: 'parameters.master_volume', transform: (n) => n * 100 },
-  // ── Casio CZ-101: chip register ranges ──
-  'cz101.waveform1': { type: 'config', path: 'parameters.waveform1', transform: (n) => Math.round(n * 7) },
-  'cz101.waveform2': { type: 'config', path: 'parameters.waveform2', transform: (n) => Math.round(n * 7) },
-  'cz101.dco_rate': { type: 'config', path: 'parameters.dco_rate', transform: (n) => Math.round(n * 127) },
-  'cz101.dcw_rate': { type: 'config', path: 'parameters.dcw_rate', transform: (n) => Math.round(n * 127) },
-  'cz101.dcw_depth': { type: 'config', path: 'parameters.dcw_depth', transform: (n) => Math.round(n * 127) },
-  'cz101.dca_rate': { type: 'config', path: 'parameters.dca_rate', transform: (n) => Math.round(n * 127) },
-  'cz101.dco_depth': { type: 'config', path: 'parameters.dco_depth', transform: (n) => Math.round(n * 63) },
   // ── Roland D-50 ──
   'd50.volume': { type: 'config', path: 'parameters.volume' },
   // ── Roland SA piano (MKS-20 panel): the chip's own ranges ──
@@ -1098,9 +1090,7 @@ const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
   'masterFx.limiterCeiling': { type: 'config', path: '__masterFx__' },
 
   // ── Synths whose routes come from their knob page ────────────────
-  ...Object.fromEntries(STANDALONE_ROUTES.map(([id, { path, paramId, transform }]): [string, ParameterRoute] => [id, path !== undefined
-    ? { type: 'config', path, transform, storeOnly: true }
-    : { type: 'vstbridge', paramId: paramId!, transform }])),
+  ...Object.fromEntries(STANDALONE_ROUTES.map(([id, { path, transform }]): [string, ParameterRoute] => [id, { type: 'config', path, transform, storeOnly: true }])),
 };
 
 // ============================================================================

@@ -16,7 +16,6 @@ import { ELEMENTS_MODEL_NAMES, ELEMENTS_SOURCE_NAMES } from '@/engine/elements/E
 import { RINGS_MODEL_NAMES, RINGS_POLYPHONY_NAMES, RINGS_FX_NAMES, RINGS_SOURCE_NAMES } from '@/engine/rings/RingsSynth';
 import {
   TR808_NKS_PARAMETERS, TR909_NKS_PARAMETERS,
-  MAMECMI_NKS_PARAMETERS, MAME_PCM_NKS_PARAMETERS,
   D50_NKS_PARAMETERS, ZXTUNE_NKS_PARAMETERS,
   SOUNDMON_NKS_PARAMETERS, SIDMON_NKS_PARAMETERS,
   SONIC_ARRANGER_NKS_PARAMETERS,
@@ -688,87 +687,6 @@ export const BUZZDYNAMITE6_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'buzzdyn6.envDecay', name: 'Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.INT, min: 1, max: 255, defaultValue: 255, page: 0, index: 5, isAutomatable: true },
   { id: 'buzzdyn6.routing', name: 'Routing', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 0, max: 7, defaultValue: 0, page: 0, index: 6, isAutomatable: true },
   { id: 'buzzdyn6.amplification', name: 'Amplify', section: NKSSection.OUTPUT, type: NKSParameterType.INT, min: 1, max: 255, defaultValue: 32, page: 0, index: 7, isAutomatable: true },
-];
-
-// ============================================================================
-// MAME: Votrax SC-01 (formant speech synthesis)
-// ============================================================================
-export const VOTRAX_NKS_PARAMETERS: NKSParameter[] = [
-  { id: 'votrax.phoneme', name: 'Phoneme', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 0, max: 63, defaultValue: 0, page: 0, index: 0, isAutomatable: true },
-  { id: 'votrax.inflection', name: 'Inflection', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: ['Normal', 'Rise', 'Fall', 'Stress'], page: 0, index: 1, isAutomatable: true },
-  { id: 'votrax.f1Override', name: 'F1 Formant', section: NKSSection.FILTER, type: NKSParameterType.INT, min: -1, max: 15, defaultValue: -1, page: 0, index: 2, isAutomatable: true },
-  { id: 'votrax.f2Override', name: 'F2 Formant', section: NKSSection.FILTER, type: NKSParameterType.INT, min: -1, max: 15, defaultValue: -1, page: 0, index: 3, isAutomatable: true },
-  { id: 'votrax.f3Override', name: 'F3 Formant', section: NKSSection.FILTER, type: NKSParameterType.INT, min: -1, max: 15, defaultValue: -1, page: 0, index: 4, isAutomatable: true },
-  { id: 'votrax.stereoWidth', name: 'Stereo Wid', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 5, isAutomatable: true },
-  { id: 'votrax.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, unit: '%', formatString: '%.0f%%', page: 0, index: 6, isAutomatable: true },
-];
-
-// ============================================================================
-// MAME: TMS5220 Speak & Spell (LPC speech synthesis)
-// ============================================================================
-export const TMS5220_NKS_PARAMETERS: NKSParameter[] = [
-  { id: 'tms5220.chirpType', name: 'Chirp Type', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 2, defaultValue: 0, valueStrings: ['TMS5220', 'TMS5200', 'TI99'], page: 0, index: 0, isAutomatable: true },
-  { id: 'tms5220.pitchIndex', name: 'Pitch', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 0, max: 63, defaultValue: 32, page: 0, index: 1, isAutomatable: true },
-  { id: 'tms5220.energyIndex', name: 'Energy', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 0, max: 15, defaultValue: 10, page: 0, index: 2, isAutomatable: true },
-  { id: 'tms5220.k1Index', name: 'K1 Formant', section: NKSSection.FILTER, type: NKSParameterType.INT, min: 0, max: 31, defaultValue: 15, page: 0, index: 3, isAutomatable: true },
-  { id: 'tms5220.k2Index', name: 'K2 Formant', section: NKSSection.FILTER, type: NKSParameterType.INT, min: 0, max: 31, defaultValue: 15, page: 0, index: 4, isAutomatable: true },
-  { id: 'tms5220.noiseMode', name: 'Noise', section: NKSSection.SYNTHESIS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 0, page: 0, index: 5, isAutomatable: true },
-  { id: 'tms5220.brightness', name: 'Brightness', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 6, isAutomatable: true },
-  { id: 'tms5220.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, unit: '%', formatString: '%.0f%%', page: 0, index: 7, isAutomatable: true },
-];
-
-// ============================================================================
-// MAME: MEA8000 (Philips 4-formant speech synthesis)
-// ============================================================================
-export const MEA8000_NKS_PARAMETERS: NKSParameter[] = [
-  { id: 'mea8000.noiseMode', name: 'Noise Mode', section: NKSSection.SYNTHESIS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 0, page: 0, index: 0, isAutomatable: true },
-  { id: 'mea8000.f1Index', name: 'F1 Formant', section: NKSSection.FILTER, type: NKSParameterType.INT, min: 0, max: 7, defaultValue: 3, page: 0, index: 1, isAutomatable: true },
-  { id: 'mea8000.f2Index', name: 'F2 Formant', section: NKSSection.FILTER, type: NKSParameterType.INT, min: 0, max: 7, defaultValue: 4, page: 0, index: 2, isAutomatable: true },
-  { id: 'mea8000.f3Index', name: 'F3 Formant', section: NKSSection.FILTER, type: NKSParameterType.INT, min: 0, max: 7, defaultValue: 5, page: 0, index: 3, isAutomatable: true },
-  { id: 'mea8000.bwIndex', name: 'Bandwidth', section: NKSSection.FILTER, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: ['Wide', 'Medium', 'Narrow', 'V.Narrow'], page: 0, index: 4, isAutomatable: true },
-  { id: 'mea8000.amplitude', name: 'Amplitude', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, unit: '%', formatString: '%.0f%%', page: 0, index: 5, isAutomatable: true },
-  { id: 'mea8000.interpTime', name: 'Interp Time', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0.1, max: 10, defaultValue: 1, formatString: '%.1f', page: 0, index: 6, isAutomatable: true },
-  { id: 'mea8000.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, unit: '%', formatString: '%.0f%%', page: 0, index: 7, isAutomatable: true },
-];
-
-// ============================================================================
-// MAME: SP0250 (GI digital LPC speech)
-// ============================================================================
-export const SP0250_NKS_PARAMETERS: NKSParameter[] = [
-  { id: 'sp0250.vowel', name: 'Vowel', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 7, defaultValue: 0, valueStrings: ['AH', 'EE', 'IH', 'OH', 'OO', 'NN', 'ZZ', 'HH'], page: 0, index: 0, isAutomatable: true },
-  { id: 'sp0250.voiced', name: 'Voiced', section: NKSSection.SYNTHESIS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 1, page: 0, index: 1, isAutomatable: true },
-  { id: 'sp0250.brightness', name: 'Brightness', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 2, isAutomatable: true },
-  { id: 'sp0250.filterMix', name: 'Filter Mix', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 3, isAutomatable: true },
-  { id: 'sp0250.stereoWidth', name: 'Stereo Wid', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 4, isAutomatable: true },
-  { id: 'sp0250.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, unit: '%', formatString: '%.0f%%', page: 0, index: 5, isAutomatable: true },
-];
-
-// ============================================================================
-// MAME: UPD931 (NEC/Casio keyboard voice chip)
-// ============================================================================
-export const UPD931_NKS_PARAMETERS: NKSParameter[] = [
-  { id: 'upd931.waveA', name: 'Wave A', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 0, max: 7, defaultValue: 0, page: 0, index: 0, isAutomatable: true },
-  { id: 'upd931.waveB', name: 'Wave B', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 0, max: 7, defaultValue: 1, page: 0, index: 1, isAutomatable: true },
-  { id: 'upd931.modeA', name: 'Mode A', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: ['Always', 'Alternate', 'Attack', 'Sustain'], page: 0, index: 2, isAutomatable: true },
-  { id: 'upd931.modeB', name: 'Mode B', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: ['Always', 'Alternate', 'Attack', 'Sustain'], page: 0, index: 3, isAutomatable: true },
-  { id: 'upd931.mirror', name: 'Mirror', section: NKSSection.SYNTHESIS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 0, page: 0, index: 4, isAutomatable: true },
-  { id: 'upd931.invert', name: 'Invert', section: NKSSection.SYNTHESIS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 0, page: 0, index: 5, isAutomatable: true },
-  { id: 'upd931.keyScaling', name: 'Key Scale', section: NKSSection.MODULATION, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 0, page: 0, index: 6, isAutomatable: true },
-  { id: 'upd931.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, unit: '%', formatString: '%.0f%%', page: 0, index: 7, isAutomatable: true },
-];
-
-// ============================================================================
-// MAME: UPD933 (NEC/Casio CZ phase distortion chip)
-// ============================================================================
-export const UPD933_NKS_PARAMETERS: NKSParameter[] = [
-  { id: 'upd933.waveform1', name: 'Wave 1', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 7, defaultValue: 0, valueStrings: ['Saw', 'Square', 'Pulse', 'Silent', 'DblSine', 'Saw+Pls', 'Reso', 'DblPls'], page: 0, index: 0, isAutomatable: true },
-  { id: 'upd933.waveform2', name: 'Wave 2', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 7, defaultValue: 0, valueStrings: ['Saw', 'Square', 'Pulse', 'Silent', 'DblSine', 'Saw+Pls', 'Reso', 'DblPls'], page: 0, index: 1, isAutomatable: true },
-  { id: 'upd933.dcwDepth', name: 'DCW Depth', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 2, isAutomatable: true },
-  { id: 'upd933.dcaRate', name: 'DCA Rate', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 3, isAutomatable: true },
-  { id: 'upd933.dcwRate', name: 'DCW Rate', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 4, isAutomatable: true },
-  { id: 'upd933.dcoDepth', name: 'Pitch Env', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, unit: '%', formatString: '%.0f%%', page: 0, index: 5, isAutomatable: true },
-  { id: 'upd933.ringMod', name: 'Ring Mod', section: NKSSection.SYNTHESIS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 0, page: 0, index: 6, isAutomatable: true },
-  { id: 'upd933.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, unit: '%', formatString: '%.0f%%', page: 0, index: 7, isAutomatable: true },
 ];
 
 // ============================================================================
@@ -1959,41 +1877,9 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
 
   // MAME dedicated synth engines
   'CEM3394': CEM3394_NKS_PARAMETERS,
-  'SCSP': FURNACE_FM_NKS_PARAMETERS,
 
-  // MAME synths (FM-based)
-  'MAMEDOC': FURNACE_FM_NKS_PARAMETERS,
+  // The other chips: standalonePages.ts
   'MAMERSA': MAMERSA_NKS_PARAMETERS,
-  'MAMESWP30': FURNACE_FM_NKS_PARAMETERS,
-  'CZ101': FURNACE_FM_NKS_PARAMETERS,
-  'MAMEYMF271': FURNACE_FM_NKS_PARAMETERS,
-  'MAMEYMOPQ': FURNACE_FM_NKS_PARAMETERS,
-  'MAMEVASynth': MONOSYNTH_NKS_PARAMETERS,
-
-  // MAME synths (PCM/sample-based)
-  'MAMEC352': SAMPLER_NKS_PARAMETERS,
-  'MAMEES5503': SAMPLER_NKS_PARAMETERS,
-  'MAMEICS2115': SAMPLER_NKS_PARAMETERS,
-  'MAMEK054539': SAMPLER_NKS_PARAMETERS,
-  'MAMERF5C400': SAMPLER_NKS_PARAMETERS,
-  'MAMETR707': DRUMMACHINE_NKS_PARAMETERS,
-  'MAMESNKWave': FURNACE_PSG_NKS_PARAMETERS,
-
-  // MAME synths (PSG/simple oscillator)
-  'MAMEASC': FURNACE_PSG_NKS_PARAMETERS,
-  'MAMEAstrocade': FURNACE_PSG_NKS_PARAMETERS,
-  'MAMESN76477': NOISESYNTH_NKS_PARAMETERS,
-  'MAMETIA': FURNACE_PSG_NKS_PARAMETERS,
-  'MAMETMS36XX': FURNACE_PSG_NKS_PARAMETERS,
-  'MAMEMSM5232': FURNACE_PSG_NKS_PARAMETERS,
-
-  // MAME synths (speech synthesis) - dedicated parameter maps
-  'MAMEMEA8000': MEA8000_NKS_PARAMETERS,
-  'MAMESP0250': SP0250_NKS_PARAMETERS,
-  'MAMETMS5220': TMS5220_NKS_PARAMETERS,
-  'MAMEUPD931': UPD931_NKS_PARAMETERS,
-  'MAMEUPD933': UPD933_NKS_PARAMETERS,
-  'MAMEVotrax': VOTRAX_NKS_PARAMETERS,
 
   // Ported Zynthian Synths
   'CalfMono': CALFMONO_NKS_PARAMETERS,
@@ -2026,7 +1912,6 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   'TunefishSynth': TUNEFISH_NKS_PARAMETERS,
 
   // VSTBridge aliases
-  'OBXf': OBXD_NKS_PARAMETERS,
   'Amsynth': AMSYNTH_NKS_PARAMETERS,
 
   // Named WAM Synths
@@ -2039,22 +1924,6 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   // Drum machines
   'TR808': TR808_NKS_PARAMETERS,
   'TR909': TR909_NKS_PARAMETERS,
-
-  // MAME dedicated chips
-  'MAMECMI': MAMECMI_NKS_PARAMETERS,
-
-  // MAME PCM/sample chips
-  'MAMEFZPCM': MAME_PCM_NKS_PARAMETERS,
-  'MAMEHC55516': MAME_PCM_NKS_PARAMETERS,
-  'MAMEKS0164': MAME_PCM_NKS_PARAMETERS,
-  'MAMEMultiPCM': MAME_PCM_NKS_PARAMETERS,
-  'MAMEPS1SPU': MAME_PCM_NKS_PARAMETERS,
-  'MAMERolandGP': MAME_PCM_NKS_PARAMETERS,
-  'MAMES14001A': MAME_PCM_NKS_PARAMETERS,
-  'MAMESWP00': MAME_PCM_NKS_PARAMETERS,
-  'MAMESWP20': MAME_PCM_NKS_PARAMETERS,
-  'MAMEVLM5030': MAME_PCM_NKS_PARAMETERS,
-  'MAMEZSG2': MAME_PCM_NKS_PARAMETERS,
 
   // Roland D-50
   'D50': D50_NKS_PARAMETERS,

@@ -231,6 +231,9 @@ registerVSTBridge({
   synthClassName: 'SorcerSynth',
   moduleFactoryName: 'createSorcerModule',
   volumeOffsetDb: 32,
+  // config.parameters {parameter number: value} is re-applied on load
+  configKey: 'parameters',
+  paramMapping: Object.fromEntries(Array.from({ length: 21 }, (_, id) => [String(id), id])),
 });
 
 // ---------------------------------------------------------------------------

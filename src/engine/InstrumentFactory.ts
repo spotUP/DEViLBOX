@@ -557,6 +557,7 @@ export class InstrumentFactory {
       case 'MAMEDOC': {
         const docSynth = new ES5503Synth();
         docSynth.output.gain.value = Math.pow(10, ((config.volume ?? -12) + 11.93) / 20);
+        for (const [key, value] of Object.entries(config.parameters ?? {})) if (typeof value === 'number') docSynth.setParam(key, value);
         instrument = docSynth;
         break;
       }

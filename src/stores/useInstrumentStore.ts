@@ -112,7 +112,9 @@ import { applySynthTypeDefaults } from './instrument/synthTypeDefaults';
 import { getChipSynthDef } from '@constants/chipParameters';
 
 /** Panels that write config.parameters and take one key at a time through setParam, without a chip definition. */
-const SET_PARAM_PANEL_SYNTHS: ReadonlySet<string> = new Set(['D50', 'VFX', 'MAMEVFX']);
+const SET_PARAM_PANEL_SYNTHS: ReadonlySet<string> = new Set(['D50', 'VFX', 'MAMEVFX', 'MAMEDOC']);
+/** Bridge synths that keep their knobs in config.parameters (configKey in engine/vstbridge/synth-registry.ts). */
+const BRIDGE_PARAMETER_SYNTHS = new Set(['Helm', 'Sorcer', 'OBXf']);
 
 /**
  * Revoke blob URLs from an instrument's sample to prevent memory leaks.
@@ -825,6 +827,17 @@ export function routeEngineUpdate(
     const changed = Object.entries(inst.parameters ?? {}).filter(([key, value]) => before[key] !== value);
     if (changed.every(([key, value]) => key !== '_program' && typeof value === 'number')) {
       for (const [key, value] of changed) engine.updateMAMEChipParam(id, key, value as number);
+      return 'done'; // Handled
+    }
+  }
+
+  // Bridge synths: the changed knobs go to the running synth. A patch that drops a stored key is recreated below.
+  if (updates.parameters && !updates.synthType && BRIDGE_PARAMETER_SYNTHS.has(inst.synthType)) {
+    const before = prev?.parameters ?? {};
+    const after = inst.parameters ?? {};
+    const changed = Object.entries(after).filter(([key, value]) => before[key] !== value);
+    if (Object.keys(before).every((key) => key in after) && changed.every(([, value]) => typeof value === 'number')) {
+      if (changed.length) engine.updateComplexSynthParameters(id, Object.fromEntries(changed));
       return 'done'; // Handled
     }
   }
