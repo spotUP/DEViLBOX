@@ -8,11 +8,12 @@
  *   line is loaded and the track loop starts again from track 0 in the same tick.
  * - Sequencer.cpp:80-95: a trackstep line sets PT/TR of all eight tracks; PT < $80 starts that pattern from its
  *   first command, $80-$8F leaves the track where it is (goes on), $90 and up is not played.
- * - Sequencer.cpp:110-185: EFFE lines take no time (LOOP, SPEED, 7VOICE, FADE), EFFE 0000 stops.
+ * - Sequencer.cpp:110-185: EFFE lines take no time (LOOP, SPEED, 7VOICE, FADE), EFFE 0000 stops; SPEED and 7VOICE
+ *   change the seconds per tick.
  * - TFMXDecoder.cpp:583-597: a track with a wait counts it down, else reads commands (Pattern.cpp:25-76).
  * - Pattern.cpp:86-108 F0 next trackstep (after the last one: the first), :110 F1 loop, :137 F2 go to,
  *   :147 F3 wait, :155 F4 stop the track, :171/:180 F8/F9 go to and return.
- * - TFMXDecoder.cpp:452-462 and Sequencer.cpp:144-159: seconds per tick = (speed + 1) / rate.
+ * - TFMXDecoder.cpp:452-462 and Sequencer.cpp:144-185: seconds per tick = (speed + 1) / rate.
  */
 import type { TFMXNativeData } from '@/types/tfmxNative';
 
@@ -38,6 +39,15 @@ export interface TfmxWalk {
 
 const TRACKS = 8;
 const EVALS = 16; // RECURSE_LIMIT
+
+/** The player rate in Hz after trackstep command 7VOICE (EFFE 0003), whose second parameter is a signed percentage on
+ *  125 BPM, negative = leave the rate alone; Sequencer.cpp:170-185 with Decoder::setBPM's whole-number steps. */
+export function tfmxSevenVoiceRate(param2: number, rateHz: number): number {
+  if (param2 & 0x8000) return rateHz;
+  const percent = Math.max(-0x20, (param2 << 24) >> 24);
+  const bpm = Math.floor(12500 / (100 + percent));
+  return Math.floor((bpm * 512) / 5) / 256;
+}
 
 export function walkTfmxSong(buf: Uint8Array, native: Pick<TFMXNativeData, 'tracksteps' | 'patternPointers' | 'firstStep' | 'lastStep' | 'songTempos' | 'activeSubsong'>, maxTicks = 60000): TfmxWalk {
   const lines = new Map(native.tracksteps.map((s) => [s.stepIndex, s]));
@@ -78,6 +88,10 @@ export function walkTfmxSong(buf: Uint8Array, native: Pick<TFMXNativeData, 'trac
           speed = a;
           let rate = 0x81ff & b;
           if (rate !== 0 && rate < 0x200) { if (rate < 32) rate = 125; rateHz = rate / 256; }
+          walk.tempo.push([tick, (speed + 1) / rateHz]);
+        }
+        if (cmd === 3) {
+          rateHz = tfmxSevenVoiceRate(b, rateHz);
           walk.tempo.push([tick, (speed + 1) / rateHz]);
         }
         step++;

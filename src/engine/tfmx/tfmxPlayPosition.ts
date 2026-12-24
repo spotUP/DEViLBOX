@@ -220,7 +220,7 @@ export function createTfmxRowTimeline(maxAheadSec = 0.05): {
  * the native route (tfmxStepChannelRows on the step's tick); undefined when the step has no tick tables.
  */
 export function tfmxTimingChannelRows(
-  table: readonly { patternIndex: number; cumulativeJiffies: number }[],
+  table: readonly { patternIndex: number; row: number; cumulativeJiffies: number }[],
   at: number,
   jiffies: number,
   grid: Pick<TFMXNativeData, 'gridChannelRowTicks' | 'gridStepTicks' | 'gridJiffiesPerTick'>,
@@ -228,7 +228,7 @@ export function tfmxTimingChannelRows(
   const pattern = table[at].patternIndex;
   // shortcut: step start = its row 0 entry, exact while row 0 plays on decoder tick 0 (a step's first command); store the step start jiffy in the table if a step ever starts later
   let first = at;
-  while (first > 0 && table[first - 1].patternIndex === pattern) first--;
+  while (first > 0 && table[first].row > 0) first--; // not by pattern: a step can follow itself
   const jiffiesPerTick = grid.gridJiffiesPerTick?.[pattern];
   if (!jiffiesPerTick) return undefined;
   return tfmxStepChannelRows(grid, pattern, (jiffies - table[first].cumulativeJiffies) / jiffiesPerTick);

@@ -51,7 +51,7 @@ import { TFMX_DELAY_EFFTYP, TFMX_STOP_EFFTYP, TFMX_NOTE_EFFTYP, TFMX_MACRO_EFFTY
 import { encodeTFMXCell } from '@/engine/uade/encoders/TFMXEncoder';
 import { insertTFMXCommand } from '@/lib/export/tfmxInsertNote';
 import { placeTextLanes, rowTopsFromTicks } from '@/lib/tracker/rowHeights';
-import { walkTfmxSong, type TfmxWalkVisit } from '@/lib/tfmx/tfmxSongWalk';
+import { tfmxSevenVoiceRate, walkTfmxSong, type TfmxWalkVisit } from '@/lib/tfmx/tfmxSongWalk';
 import { TFMX_ROW_JIFFIES, tfmxJiffiesPerTick, tfmxRulerUnit } from '@/lib/tfmx/tfmxTimeAxis';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -796,7 +796,7 @@ export function parseTFMXFile(
   // (speed + 1) player calls; the player runs at rateHz. CIA tempo words (>= 0x10) set the rate to
   // bpm*2/5 Hz with speed 0, otherwise the rate is 50 Hz and the word is the speed. One tick is
   // therefore (speed + 1) * 50 / rateHz vertical-blank jiffies. EFFE0002 changes speed (and the
-  // rate, in Hz*256 like Decoder::setRate) as the step walk passes it.
+  // rate, in Hz*256 like Decoder::setRate) and EFFE0003 the rate as the step walk passes it.
   // Not modelled: variant.bpmSpeed5 (selected by module checksum in the decoder).
   let walkSpeed = tempo;
   let walkRateHz = 50;
@@ -973,6 +973,7 @@ export function parseTFMXFile(
           walkRateHz = arg2 / 256;
         }
       }
+      if (cmd === 0x0003) walkRateHz = tfmxSevenVoiceRate((buf[stepOff + 6] << 8) | buf[stepOff + 7], walkRateHz);
       // EFFE0001 = loop section, EFFE0002 = set tempo, EFFE0003/0004 = volume fade
       // A command line takes no time and has no pattern rows. It still gets an (empty) grid pattern, so
       // the grid position is the trackstep line: the position the track step matrix and the decoder count.
@@ -1225,20 +1226,31 @@ export function parseTFMXFile(
     });
   }
 
-  // Build TFMX timing table: cumulative 50 Hz jiffies -> (patternIndex, row). A row's time is its step's
-  // start plus its decoder tick (rowDecoderTicks); a step lasts stepTicks.
-  // Ticks convert to jiffies with the decoder's speed/rate (stepJiffiesPerTick).
+  // Build TFMX timing table: cumulative 50 Hz jiffies -> (patternIndex, row), in playing order: every pass of a step
+  // the song walk makes (EFFE 0001 plays steps again) stands at its own time, so a step's first entry is its first pass.
+  // A row's time is its pass's start plus its decoder tick (rowDecoderTicks). A command line takes no time: no entry.
   const tfmxTimingTable: { patternIndex: number; row: number; cumulativeJiffies: number }[] = [];
+  const exact = (jiffies: number) => Math.round(jiffies * 1e6) / 1e6; // drops the float residue, so times never step back
   let cumulativeJiffies = 0;
-  for (let patIdx = 0; patIdx < trackerPatterns.length; patIdx++) {
-    if (stepTicks[patIdx] === 0) continue; // a command line or all-stop step: takes no time, never the playing row
-    if (extraPasses.has(patIdx)) continue; // the table counts every step once
-    const ticks = rowDecoderTicks[patIdx] ?? [];
-    const perTick = stepJiffiesPerTick[patIdx] ?? 1;
-    for (let row = 0; row < ticks.length; row++) {
-      tfmxTimingTable.push({ patternIndex: patIdx, row, cumulativeJiffies: cumulativeJiffies + ticks[row] * perTick });
+  for (const visit of walk.visits) {
+    const patIdx = passPattern.get(visit);
+    if (patIdx !== undefined && visit.ticks > 0) {
+      const perTick = (visit.seconds * 50) / visit.ticks;
+      rowDecoderTicks[patIdx].forEach((tick, row) => {
+        tfmxTimingTable.push({ patternIndex: patIdx, row, cumulativeJiffies: exact(cumulativeJiffies + Math.min(tick, visit.ticks) * perTick) });
+      });
     }
-    cumulativeJiffies += (stepTicks[patIdx] ?? 1) * perTick;
+    cumulativeJiffies = exact(cumulativeJiffies + visit.seconds * 50);
+  }
+  // Steps behind the last one the song plays stand after its end.
+  const lastPlayed = tfmxTimingTable.reduce((last, entry) => Math.max(last, entry.patternIndex), -1);
+  for (let patIdx = lastPlayed + 1; patIdx < trackerPatterns.length; patIdx++) {
+    if (stepTicks[patIdx] === 0) continue;
+    const perTick = stepJiffiesPerTick[patIdx] ?? 1;
+    rowDecoderTicks[patIdx].forEach((tick, row) => {
+      tfmxTimingTable.push({ patternIndex: patIdx, row, cumulativeJiffies: cumulativeJiffies + tick * perTick });
+    });
+    cumulativeJiffies += stepTicks[patIdx] * perTick;
   }
 
   // 8. Determine initial BPM/speed from tempo value
