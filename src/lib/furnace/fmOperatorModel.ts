@@ -122,7 +122,7 @@ export const FM_OPERATOR_PARAMETER_LABELS: Record<FmOperatorParameter, string> =
   dam: 'Amplitude Depth',
   dvb: 'Vibrato Depth',
   egt: 'Fixed Frequency',
-  kvs: 'Velocity Sensitivity',
+  kvs: 'Level Follows Volume',
 };
 
 export interface SsgEnvelopeShape {

@@ -61,10 +61,10 @@ export interface FurnaceOperatorConfig {
   ssg?: number;      // SSG-EG mode 0-15
 
   // OPZ-specific (added from Furnace) - optional for backward compatibility
-  dam?: number;      // AM depth 0-7
-  dvb?: number;      // Vibrato depth 0-7
+  dam?: number;      // OPZ: reverb 0-7; ESFM: AM depth 0-1
+  dvb?: number;      // OPZ: fine tune 0-15; ESFM: vibrato depth 0-1
   egt?: boolean;     // Fixed frequency mode
-  kvs?: number;      // Key velocity sensitivity 0-3
+  kvs?: number;      // Level follows volume: 0 no, 1 yes, 2 automatic
 }
 
 export interface FurnaceMacro {

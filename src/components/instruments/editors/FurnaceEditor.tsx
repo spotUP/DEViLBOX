@@ -185,9 +185,11 @@ function getChipParameterRanges(chipType: number): ChipParameterRanges {
       dt: { min: -3, max: 3 },
       dt2: { min: 0, max: 3 },
       rs: { min: 0, max: 3 },
+      ksl: { min: 0, max: 3 }, // envelope shift on this chip (tx81z.cpp:645)
+      ws: { min: 0, max: 7 },
       hasD2R: true,
       hasSSG: false,
-      hasWS: false,
+      hasWS: true,
       hasDT2: true,
       isOPZ: true,
       opCount: 4,
@@ -967,16 +969,19 @@ interface OperatorKnobProps {
   onUpdate: (u: Partial<FurnaceOperatorConfig>) => void;
   paramKeyPrefix?: string;
   formatValue?: (value: number) => string;
+  /** For a chip that uses the field for something else than its name says. */
+  label?: string;
 }
 
 const OperatorKnob: React.FC<OperatorKnobProps> = ({
   parameter, value, min, max, tone, onUpdate, paramKeyPrefix, formatValue = formatInteger,
+  label = FM_OPERATOR_PARAMETER_LABELS[parameter],
 }) => {
   const suffix = OPERATOR_PARAM_KEY_SUFFIX[parameter];
   return (
     <div className="flex justify-center min-w-[72px]">
       <Knob
-        label={FM_OPERATOR_PARAMETER_LABELS[parameter]}
+        label={label}
         value={value}
         min={min}
         max={max}
@@ -1004,6 +1009,13 @@ const OperatorSwitch: React.FC<{
   />
 );
 
+/** The kvs field: 0 No, 1 Yes, 2 only the operators that reach the output (kvsConfig, insEdit.cpp:2018). */
+const LEVEL_FOLLOWS_VOLUME_OPTIONS = [
+  { value: '2', label: 'Automatic' },
+  { value: '1', label: 'Yes' },
+  { value: '0', label: 'No' },
+];
+
 const OperatorCard: React.FC<OperatorCardProps> = ({
   operatorNumber, op, onUpdate, ranges, isCarrier, hasFeedback, isSelected, paramKeyPrefix,
 }) => {
@@ -1012,6 +1024,11 @@ const OperatorCard: React.FC<OperatorCardProps> = ({
     : isCarrier ? 'border-accent-primary/40' : 'border-dark-border';
   const roleTone: ControlTone = isCarrier ? 'primary' : 'secondary';
   const knob = { onUpdate, paramKeyPrefix };
+  // OPL, OPLL and ESFM: the chips whose ksl field is key scale level (on OPZ it is the envelope shift).
+  const isOplFamily = ranges.ksl !== undefined && !ranges.isOPZ;
+  const isOPLL = isOplFamily && !ranges.hasWS;
+  // The OPLL carrier has a four-bit level (insEdit.cpp:4548); a larger one wraps on the chip.
+  const maxTl = isOPLL && operatorNumber === 2 ? 15 : ranges.tl.max;
 
   return (
     <div className={`bg-dark-bgSecondary p-3 rounded-lg border ${border} flex flex-col gap-3`}>
@@ -1028,8 +1045,8 @@ const OperatorCard: React.FC<OperatorCardProps> = ({
             <RoleBadge className="border-accent-secondary/50 text-accent-secondary">Feedback</RoleBadge>
           )}
         </div>
-        {/* The OPL family (the chips with key scale level) has no operator switch. */}
-        {!ranges.ksl && (
+        {/* The OPL family has no operator switch. */}
+        {!isOplFamily && (
           <Toggle
             label="Enabled"
             value={op.enabled}
@@ -1049,7 +1066,7 @@ const OperatorCard: React.FC<OperatorCardProps> = ({
         d2r={op.d2r ?? 0}
         rr={op.rr}
         sl={op.sl}
-        maxTl={ranges.tl.max}
+        maxTl={maxTl}
         maxRate={ranges.ar.max}
         color={resolveColor(toneColor(roleTone))}
         width="auto"
@@ -1057,7 +1074,7 @@ const OperatorCard: React.FC<OperatorCardProps> = ({
       />
 
       <OperatorGroup title="Level and Frequency">
-        <OperatorKnob {...knob} parameter="tl" value={op.tl} min={ranges.tl.min} max={ranges.tl.max} tone={roleTone} />
+        <OperatorKnob {...knob} parameter="tl" value={op.tl} min={ranges.tl.min} max={maxTl} tone={roleTone} />
         <OperatorKnob {...knob} parameter="mult" value={op.mult} min={ranges.mult.min} max={ranges.mult.max} tone="highlight" />
         {ranges.dt.max > ranges.dt.min && (
           <OperatorKnob {...knob} parameter="dt" value={op.dt} min={ranges.dt.min} max={ranges.dt.max} tone="highlight"
@@ -1070,7 +1087,8 @@ const OperatorCard: React.FC<OperatorCardProps> = ({
           <OperatorKnob {...knob} parameter="ws" value={op.ws ?? 0} min={ranges.ws?.min ?? 0} max={ranges.ws?.max ?? 7} tone="highlight" />
         )}
         {ranges.ksl && (
-          <OperatorKnob {...knob} parameter="ksl" value={op.ksl ?? 0} min={ranges.ksl.min} max={ranges.ksl.max} tone="neutral" />
+          <OperatorKnob {...knob} parameter="ksl" value={op.ksl ?? 0} min={ranges.ksl.min} max={ranges.ksl.max} tone="neutral"
+            label={ranges.isOPZ ? 'Envelope Shift' : undefined} />
         )}
       </OperatorGroup>
 
@@ -1089,10 +1107,16 @@ const OperatorCard: React.FC<OperatorCardProps> = ({
 
       <OperatorGroup title="Modulation">
         <OperatorSwitch parameter="am" value={op.am ?? false} onUpdate={onUpdate} />
-        {ranges.hasWS && (
+        {isOplFamily && (
           <>
             <OperatorSwitch parameter="vib" value={op.vib ?? false} onUpdate={onUpdate} />
-            <OperatorSwitch parameter="sus" value={op.sus ?? false} onUpdate={onUpdate} />
+            {isOPLL ? (
+              // OPLL keeps its sustain bit in bit 3 of the SSG field (opll.cpp:458).
+              <Toggle label={FM_OPERATOR_PARAMETER_LABELS.sus} value={((op.ssg ?? 0) & 8) !== 0}
+                onChange={(on) => onUpdate({ ssg: ((op.ssg ?? 0) & 7) | (on ? 8 : 0) })} tone="highlight" size="sm" />
+            ) : (
+              <OperatorSwitch parameter="sus" value={op.sus ?? false} onUpdate={onUpdate} />
+            )}
             <OperatorSwitch parameter="ksr" value={op.ksr ?? false} onUpdate={onUpdate} />
           </>
         )}
@@ -1105,10 +1129,21 @@ const OperatorCard: React.FC<OperatorCardProps> = ({
         {ranges.isOPZ && (
           <>
             <OperatorSwitch parameter="egt" value={op.egt ?? false} onUpdate={onUpdate} />
-            <OperatorKnob {...knob} parameter="dam" value={op.dam ?? 0} min={0} max={7} tone="neutral" />
-            <OperatorKnob {...knob} parameter="dvb" value={op.dvb ?? 0} min={0} max={7} tone="neutral" />
-            <OperatorKnob {...knob} parameter="kvs" value={op.kvs ?? 2} min={0} max={3} tone="neutral" />
+            <OperatorKnob {...knob} parameter="dam" value={op.dam ?? 0} min={0} max={7} tone="neutral" label="Reverb" />
+            <OperatorKnob {...knob} parameter="dvb" value={op.dvb ?? 0} min={0} max={15} tone="neutral" label="Fine Tune" />
           </>
+        )}
+        {!isOPLL && (
+          <label className="flex flex-col gap-1 text-[10px] text-text-muted">
+            {FM_OPERATOR_PARAMETER_LABELS.kvs}
+            <CustomSelect
+              value={String(op.kvs ?? 2)}
+              onChange={(v) => onUpdate({ kvs: parseInt(v, 10) })}
+              className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1"
+              title={FM_OPERATOR_PARAMETER_LABELS.kvs}
+              options={LEVEL_FOLLOWS_VOLUME_OPTIONS}
+            />
+          </label>
         )}
         {ranges.hasSSG && (
           <label className="flex flex-col gap-1 text-[10px] font-mono text-text-muted">
