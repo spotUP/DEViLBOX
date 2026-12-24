@@ -10,6 +10,10 @@
 import { setNuadeImportModule, setNuadeProbe, setNuadeVoiceCounter } from '@/engine/nuade/nuadeProbe';
 import { setGTUltraModuleLoader, type GTUltraModule } from '@/engine/gtultra/gtUltraModule';
 
+// Node 24 loads its web fetch classes at first use and reads process.versions.node there. Tests that blank
+// process.versions, so that wasm glue takes its web path, then broke at their first Response. Load them now.
+void new Response('');
+
 // The SID importer decodes in GTUltra.wasm (sidtosng.c); in node it loads from public/gtultra, once per test file.
 let gtultra: Promise<GTUltraModule> | null = null;
 setGTUltraModuleLoader(() => (gtultra ??= import('@/lib/import/formats/sidTraceScore').then((m) => m.loadGTUltraNode())));

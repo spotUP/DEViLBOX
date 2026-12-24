@@ -120,7 +120,7 @@ describe.each(ROWS)('$name: every keyed instrument has its own voice', { timeout
     const found: number[] = [];
     for (let i = 0; i < 16 && found.length < 2; i++) {
       const p = await player(row);
-      try { await p.down(i); } catch { break; } // past the last instrument
+      try { await p.down(i); } catch (e) { if (i === 0) throw e; break; } // past the last instrument
       p.level(900);
       if (p.level(400) > 0.003) found.push(i);
     }
