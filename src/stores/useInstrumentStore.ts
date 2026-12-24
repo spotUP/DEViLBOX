@@ -886,8 +886,9 @@ export function routeEngineUpdate(
     'SuperSaw', 'Organ', 'ChipSynth', 'PWMSynth',
     'StringMachine', 'FormantSynth', 'WobbleBass',
   ];
-  if (complexFactorySynths.includes(inst.synthType)) {
+  if (complexFactorySynths.includes(inst.synthType) || (inst.synthType === 'Wavetable' && updates.wavetable)) {
     const configKey = inst.synthType === 'WobbleBass' ? 'wobbleBass'
+      : inst.synthType === 'Wavetable' ? 'wavetable'
       : inst.synthType === 'SuperSaw' ? 'superSaw'
       : inst.synthType === 'FormantSynth' ? 'formantSynth'
       : inst.synthType === 'StringMachine' ? 'stringMachine'
@@ -905,8 +906,10 @@ export function routeEngineUpdate(
   // Standard Tone.js synths: update in-place instead of recreating
   const toneJsSynthTypes = ['Synth', 'FMSynth', 'ToneAM', 'MonoSynth', 'DuoSynth', 'PluckSynth',
     'MembraneSynth', 'MetalSynth', 'NoiseSynth'];
-  // A PolySynth plays the same options; only its own block (voice type, voice count) needs a rebuild.
-  if ((toneJsSynthTypes.includes(inst.synthType) || (inst.synthType === 'PolySynth' && !updates.polySynth)) &&
+  // A PolySynth plays the same options; only another voice type, voice count or steal mode needs a rebuild.
+  const samePolyVoices = !updates.polySynth || (!!prev && (['voiceType', 'voiceCount', 'stealMode'] as const)
+    .every((key) => prev.polySynth?.[key] === inst.polySynth?.[key]));
+  if ((toneJsSynthTypes.includes(inst.synthType) || (inst.synthType === 'PolySynth' && samePolyVoices)) &&
       touchesToneVoice(updates)) {
     engine.updateToneJsSynthInPlace(id, inst);
     return 'done'; // Handled — no invalidation needed

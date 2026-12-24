@@ -447,6 +447,14 @@ describe('PluckSynth', () => {
 });
 
 describe('MetalSynth and MembraneSynth', () => {
+  it('Metal: Release is heard on a note that ends before its decay (the metal voice has no sustain)', async () => {
+    const tail = async (release: number) => {
+      const r = await render(cfg('MetalSynth', { envelope: { attack: 1, decay: 1000, sustain: 0, release } }), 1, { hold: 0.1 });
+      return rms(r, 0.3, 0.6);
+    };
+    expect(await tail(1000)).toBeGreaterThan(10 * await tail(20));
+  });
+
   it('Metal: Harmonicity, Modulation Index, Octaves and Resonance reach the Tone voice (engine creation, live edit, registry)', () => {
     const made = engineMake('MetalSynth', { parameters: { harmonicity: 2.5, modulationIndex: 11, octaves: 3, resonance: 900 } });
     const n = made.node;

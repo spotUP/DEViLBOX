@@ -111,6 +111,8 @@ export interface ToneRigSettings {
   detuneCents: number;
   pitchEnvelope: PitchEnvelopeShape | null;
   lfo: ToneLfoSettings | null;
+  /** PolySynth: seconds a note takes to slide from the pitch of the note before it. */
+  glideS?: number;
 }
 
 const num = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
@@ -140,7 +142,23 @@ export function toneRigSettings(synthType: string, config: InstrumentConfig): To
     detuneCents: detune + Math.round(num(osc?.octave, 0)) * 1200,
     pitchEnvelope: pitchEnvelopeShape(config.pitchEnvelope),
     lfo: lfoSettingsOf(synthType, config),
+    ...(config.synthType === 'PolySynth' ? { glideS: Math.max(0, num(config.polySynth?.portamento, 0)) / 1000 } : {}),
   };
+}
+
+/** The pitch the voices of one instrument played last. The notes of a chord all slide from the note before the chord. */
+class LastPitch {
+  private at = -Infinity;
+  private hz = 0;
+  private before = 0;
+
+  /** A note of `hz` starts at `time`: the pitch it follows, 0 for the first one. */
+  next(hz: number, time: number): number {
+    if (Math.abs(time - this.at) > 0.001) this.before = this.hz;
+    this.at = time;
+    this.hz = hz;
+    return this.before;
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -323,7 +341,7 @@ export function touchesToneVoice(updates: Partial<Record<keyof InstrumentConfig,
   return !!(
     updates.oscillator || updates.envelope || updates.filter || updates.filterEnvelope || updates.pitchEnvelope || updates.lfo
     || updates.parameters || updates.modulationIndex !== undefined || updates.harmonicity !== undefined
-    || updates.modulationEnvelope || updates.modulation || updates.volume !== undefined
+    || updates.modulationEnvelope || updates.modulation || updates.polySynth || updates.volume !== undefined
   );
 }
 
@@ -389,6 +407,7 @@ export class ToneRig {
   private settings: ToneRigSettings = { detuneCents: 0, pitchEnvelope: null, lfo: null };
   private base: Tone.Signal | null = null;
   private pitch: Tone.Signal | null = null;
+  private slide: Tone.Signal | null = null;
   private lfo: Tone.LFO | null = null;
   private lfoPitch: Tone.Gain | null = null;
   private lfoVolume: Tone.Gain | null = null;
@@ -446,6 +465,20 @@ export class ToneRig {
     this.pitch.cancelAndHoldAtTime(time);
     if (env.releaseS > 0) this.pitch.linearRampToValueAtTime(0, time + env.releaseS);
     else this.pitch.setValueAtTime(0, time);
+  }
+
+  /** A note of `hz` starts at `time` after one of `fromHz`: slide between them. */
+  glide(fromHz: number, hz: number, time: number): void {
+    const seconds = this.settings.glideS ?? 0;
+    const cents = seconds > 0 && fromHz > 0 && hz > 0 ? 1200 * Math.log2(fromHz / hz) : 0;
+    if (!this.slide) {
+      if (cents === 0) return;
+      this.slide = new Tone.Signal({ context: this.host.context, value: 0 });
+      this.slide.connect(this.host.detune);
+    }
+    this.slide.cancelScheduledValues(time);
+    this.slide.setValueAtTime(cents, time);
+    if (cents !== 0) this.slide.linearRampToValueAtTime(0, time + seconds);
   }
 
   private linearVoiceGain(): number {
@@ -521,6 +554,7 @@ export class ToneRig {
     this.disposeLfo();
     this.base?.dispose(); this.base = null;
     this.pitch?.dispose(); this.pitch = null;
+    this.slide?.dispose(); this.slide = null;
   }
 }
 
@@ -535,6 +569,8 @@ type AnyCtor = new (...args: any[]) => any;
 /** The members of a Tone Monophonic voice the rig overrides or reads (the d.ts marks the envelope triggers protected). */
 interface VoiceInternals {
   dispose(): unknown;
+  toSeconds(time?: Tone.Unit.Time): number;
+  triggerAttack(note: Tone.Unit.Frequency, time?: Tone.Unit.Time, velocity?: number): unknown;
   _triggerEnvelopeAttack(time: number, velocity: number): void;
   _triggerEnvelopeRelease(time: number): void;
 }
@@ -543,13 +579,24 @@ interface VoiceInternals {
 function withToneRig<B extends AnyCtor>(Base: B): B {
   class RiggedVoice extends (Base as new (...args: unknown[]) => VoiceInternals & RigHost) {
     private _rig: ToneRig;
+    private readonly _lastPitch: LastPitch | undefined;
     constructor(...args: unknown[]) {
       super(...args);
-      const given = (args[0] as { rig?: ToneRigSettings } | undefined)?.rig;
-      this._rig = new ToneRig(this, given);
+      const given = args[0] as { rig?: ToneRigSettings; lastPitch?: LastPitch } | undefined;
+      this._rig = new ToneRig(this, given?.rig);
+      this._lastPitch = given?.lastPitch;
     }
     get rig(): ToneRigSettings { return this._rig.current; }
     set rig(settings: ToneRigSettings) { this._rig.apply(settings); }
+    triggerAttack(note: Tone.Unit.Frequency, time?: Tone.Unit.Time, velocity?: number): this {
+      const at = this.toSeconds(time);
+      super.triggerAttack(note, at, velocity);
+      if (this._lastPitch) {
+        const hz = Tone.Frequency(note).toFrequency();
+        this._rig.glide(this._lastPitch.next(hz, at), hz, at);
+      }
+      return this;
+    }
     _triggerEnvelopeAttack(time: number, velocity: number): void {
       super._triggerEnvelopeAttack(time, velocity);
       this._rig.attack(time);
@@ -614,7 +661,7 @@ function rigLfoRateHz(node: unknown): number {
  */
 export function createToneSynthNode(synthType: string, config: InstrumentConfig, create: CreateToneSynthOptions = {}): Tone.ToneAudioNode {
   if (!MODULATED_TYPES.has(synthType)) throw new Error(`[toneSynthKnobs] ${synthType} is not a modulated Tone synth`);
-  const options = toneVoiceOptions(synthType, config);
+  const options: Record<string, unknown> = { ...toneVoiceOptions(synthType, config), ...(config.synthType === 'PolySynth' ? { lastPitch: new LastPitch() } : {}) };
   const volume = getNormalizedVolume(synthType, config.volume);
   let node: SleepingSynth;
   let staticFilter: HeldFilter | undefined;

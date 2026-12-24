@@ -214,9 +214,31 @@ export function createWavetable(config: InstrumentConfig): WavetableSynth {
   return synth;
 }
 
+/** Mix gain at 100 Hz bandwidth: the default sound has the level it had when every formant was a fixed Q of 3. */
+const FORMANT_MIX = 4.86;
+/** Brightness 70, the default, leaves the vowel as it is; a step is 0.3 dB of everything above 2 kHz. */
+const formantShelfDb = (brightness: number): number => (brightness - 70) * 0.3;
+
+/** What the vowel, formant, morph and brightness controls ask of the filters. */
+function formantShape(sound: Partial<FormantSynthConfig>) {
+  const bandwidth = Math.max(10, sound.formants?.bandwidth ?? DEFAULT_FORMANT_SYNTH.formants.bandwidth);
+  const morph = { ...DEFAULT_FORMANT_SYNTH.vowelMorph, ...sound.vowelMorph };
+  const from = baseFormants(sound);
+  const to = VOWEL_FORMANTS[morph.target] ?? from;
+  const target = formantsBetween(from, to, morph.amount);
+  const rest = morph.mode === 'manual' ? target : [from.f1, from.f2, from.f3];
+  return {
+    filters: rest.map((frequency, i) => ({ frequency, Q: frequency / bandwidth, sweep: 1200 * Math.log2(target[i] / frequency) })),
+    mix: FORMANT_MIX * Math.sqrt(100 / bandwidth),
+    shelf: formantShelfDb(sound.brightness ?? DEFAULT_FORMANT_SYNTH.brightness),
+    mode: morph.mode,
+    rate: morph.rate,
+  };
+}
+
 export function createFormantSynth(config: InstrumentConfig): Tone.ToneAudioNode {
   const fmtConfig = config.formantSynth || DEFAULT_FORMANT_SYNTH;
-  let formants = morphedVowel(fmtConfig);
+  let shape = formantShape(fmtConfig);
 
   let envelope = {
     attack: (fmtConfig.envelope?.attack || 10) / 1000,
@@ -236,17 +258,28 @@ export function createFormantSynth(config: InstrumentConfig): Tone.ToneAudioNode
     });
     synth.maxPolyphony = 32;
 
-    // 3 parallel bandpass filters for formants with lower Q for more output, mixed together with boost
-    const mix = new Tone.Gain(2).connect(output);
-    const filters = [formants.f1, formants.f2, formants.f3].map((frequency) => {
-      const filter = new Tone.Filter({ type: 'bandpass', frequency, Q: 3 }).connect(mix);
+    // 3 parallel bandpass filters for the formants, mixed together with boost; the shelf is the brightness.
+    const shelf = new Tone.Filter({ type: 'highshelf', frequency: 2000, gain: shape.shelf }).connect(output);
+    const mix = new Tone.Gain(shape.mix).connect(shelf);
+    // The morph moves between the two vowels with the LFO or with the envelope of the notes; one of the two is open.
+    const lfo = new Tone.LFO({ frequency: shape.rate, min: 0, max: 1, phase: 270 }).start(Tone.immediate());
+    const contour = new Tone.Envelope(envelope);
+    const byLfo = new Tone.Gain(shape.mode === 'lfo' ? 1 : 0);
+    const byContour = new Tone.Gain(shape.mode === 'envelope' ? 1 : 0);
+    lfo.connect(byLfo);
+    contour.connect(byContour);
+    const sweeps = shape.filters.map(({ sweep }) => new Tone.Gain(sweep));
+    const filters = shape.filters.map(({ frequency, Q }, i) => {
+      const filter = new Tone.Filter({ type: 'bandpass', frequency, Q }).connect(mix);
+      byLfo.connect(sweeps[i]);
+      byContour.connect(sweeps[i]);
+      sweeps[i].connect(filter.detune);
       synth.connect(filter);
       return filter;
     });
     return {
-      synth,
-      filters,
-      dispose: () => [synth, ...filters, mix].forEach((node) => node.dispose()),
+      synth, filters, sweeps, mix, shelf, lfo, byLfo, byContour, contour,
+      dispose: () => [synth, ...filters, ...sweeps, byLfo, byContour, lfo, contour, mix, shelf].forEach((node) => node.dispose()),
     };
   };
   const graph = createSleepingGraph({
@@ -264,14 +297,16 @@ export function createFormantSynth(config: InstrumentConfig): Tone.ToneAudioNode
     get _activeVoices() { return (graph.current?.synth as unknown as { _activeVoices: unknown[] } | undefined)?._activeVoices ?? []; },
     triggerAttack: (note: string, time?: number, velocity?: number) => {
       heldNotes.add(note);
-      const { synth } = graph.wake();
+      const { synth, contour } = graph.wake();
       try { synth.triggerRelease(note, time); } catch { /* ignore */ }
       synth.triggerAttack(note, time, velocity);
+      contour.triggerAttack(time);
     },
     triggerRelease: (note: string, time?: number) => {
       heldNotes.delete(note);
       if (!graph.current) return;
       graph.current.synth.triggerRelease(note, time);
+      if (heldNotes.size === 0) graph.current.contour.triggerRelease(time);
       graph.sleepAfter(time ?? output.now());
     },
   };
@@ -288,6 +323,7 @@ export function createFormantSynth(config: InstrumentConfig): Tone.ToneAudioNode
       heldNotes.clear();
       if (!graph.current) return;
       graph.current.synth.releaseAll();
+      graph.current.contour.triggerRelease();
       graph.sleepAfter(output.now());
     },
     connect: (dest: Tone.InputNode) => output.connect(dest),
@@ -299,7 +335,7 @@ export function createFormantSynth(config: InstrumentConfig): Tone.ToneAudioNode
     applyConfig: (newConfig: Record<string, unknown>) => {
       const fc = newConfig || DEFAULT_FORMANT_SYNTH;
       const env = fc.envelope as Record<string, number>;
-      formants = morphedVowel(fc as Partial<FormantSynthConfig>);
+      shape = formantShape(fc as Partial<FormantSynthConfig>);
       envelope = {
         attack: env.attack / 1000,
         decay: env.decay / 1000,
@@ -308,9 +344,19 @@ export function createFormantSynth(config: InstrumentConfig): Tone.ToneAudioNode
       };
 
       if (!graph.current) return; // the next build takes the stored settings
-      graph.current.synth.set({ envelope });
-      const { filters } = graph.current;
-      [formants.f1, formants.f2, formants.f3].forEach((frequency, i) => filters[i].frequency.rampTo(frequency, 0.1));
+      const { synth, filters, sweeps, mix, shelf, lfo, byLfo, byContour, contour } = graph.current;
+      synth.set({ envelope });
+      contour.set(envelope);
+      shape.filters.forEach(({ frequency, Q, sweep }, i) => {
+        filters[i].frequency.rampTo(frequency, 0.1);
+        filters[i].Q.rampTo(Q, 0.1);
+        sweeps[i].gain.rampTo(sweep, 0.1);
+      });
+      mix.gain.rampTo(shape.mix, 0.1);
+      shelf.gain.linearRampTo(shape.shelf, 0.1);
+      lfo.frequency.value = shape.rate;
+      byLfo.gain.rampTo(shape.mode === 'lfo' ? 1 : 0, 0.1);
+      byContour.gain.rampTo(shape.mode === 'envelope' ? 1 : 0, 0.1);
     },
     volume: output.volume,
   } as unknown as Tone.ToneAudioNode, source);
@@ -382,11 +428,14 @@ type Formants = Record<'f1' | 'f2' | 'f3', number>;
 const formantsBetween = (from: Formants, to: Formants, percent: number): number[] =>
   (['f1', 'f2', 'f3'] as const).map((f) => from[f] * (to[f] / from[f]) ** (percent / 100));
 
-/** The vowel of a FormantSynth, moved toward its morph target by the morph amount. */
-function morphedVowel({ vowel, vowelMorph }: Partial<FormantSynthConfig>): Formants {
-  const from = VOWEL_FORMANTS[vowel ?? 'A'] ?? VOWEL_FORMANTS.A;
-  const [f1, f2, f3] = formantsBetween(from, (vowelMorph && VOWEL_FORMANTS[vowelMorph.target]) ?? from, vowelMorph?.amount ?? 0);
-  return { f1, f2, f3 };
+/**
+ * The formants a FormantSynth starts from. The formant knobs count once they differ from every vowel; until then the
+ * chosen vowel does, because a lane or an old song can change the vowel without the three frequencies.
+ */
+function baseFormants({ vowel, formants }: Partial<FormantSynthConfig>): Formants {
+  const own = { ...DEFAULT_FORMANT_SYNTH.formants, ...formants };
+  const isVowel = Object.values(VOWEL_FORMANTS).some((v) => v.f1 === own.f1 && v.f2 === own.f2 && v.f3 === own.f3);
+  return isVowel ? VOWEL_FORMANTS[vowel ?? 'A'] ?? VOWEL_FORMANTS.A : own;
 }
 
 /** `edit` over `base`, section by section, so an old or partial config keeps the values it does not name. */

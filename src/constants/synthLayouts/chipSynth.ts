@@ -43,7 +43,7 @@ export const CHIP_SYNTH_LAYOUT: SynthPanelLayout = {
           controls: [
             { type: 'knob', key: 'vibrato.speed', label: 'SPEED', min: 0, max: 20, formatValue: fmtHz },
             { type: 'knob', key: 'vibrato.depth', label: 'DEPTH', min: 0, max: 100, formatValue: fmtPct },
-            { type: 'knob', key: 'vibrato.delay', label: 'DELAY', formatValue: fmtMs },
+            { type: 'knob', key: 'vibrato.delay', label: 'DELAY', min: 0, max: 1000, formatValue: fmtMs },
           ],
         },
       ],

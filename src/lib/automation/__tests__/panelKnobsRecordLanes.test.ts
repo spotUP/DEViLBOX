@@ -99,11 +99,11 @@ it('every knob a running engine follows records a lane, and the rest have a stat
   expect({ knobs: knobs.length, laned: knobs.length - silent.length, reasons }).toMatchInlineSnapshot(`
     {
       "knobs": 1510,
-      "laned": 1279,
+      "laned": 1299,
       "reasons": {
         "a note takes it from the stored sound when it starts": 3,
         "no engine reads the instrument pan while it plays": 103,
-        "no part of the synth uses it": 33,
+        "no part of the synth uses it": 13,
         "one shared player renders the whole song": 30,
         "the Furnace update does not read this block": 28,
         "the synth reads it only when it is built": 1,
@@ -159,8 +159,8 @@ it('a Tone.js knob lane changes what the voice is told', () => {
 describe('refused knobs', () => {
   it('have no live update in the store either', () => {
     const wrong = knobs.filter((knob) => {
-      // One update carries the whole block of these two, dead knobs included.
-      if (knob.type === 'Wavetable' || knob.type === 'DrumMachine') return false;
+      // One update carries its whole block, dead knobs included.
+      if (knob.type === 'DrumMachine') return false;
       if (isToneParameterSynth(knob.type) || knob.path === 'pan' || !knobLaneRefusal(knob.type, knob.path)) return false;
       const before = instrumentOf(knob);
       const after = turned(before, knob, 0.6);
@@ -172,9 +172,16 @@ describe('refused knobs', () => {
     expect(wrong.map((knob) => `${knob.layout} ${knob.path}`)).toEqual([]);
   });
 
-  it('of the PolySynth change nothing in its voice options', () => {
+  it('of the PolySynth change nothing in its voice options; portamento does, in the running synth', () => {
     for (const knob of knobs.filter((k) => k.type === 'PolySynth' && k.path.startsWith('polySynth.'))) {
       const config = instrumentOf(knob);
+      if (knob.path === 'polySynth.portamento') {
+        const after = turned(config, knob, 0.6);
+        live.calls.length = 0;
+        routeEngineUpdate(getToneEngine(), 1, after, { polySynth: after.polySynth }, config);
+        expect(live.calls.length).toBeGreaterThan(0);
+        continue;
+      }
       expect(toneVoiceOptions('Synth', turned(config, knob, 0.6))).toEqual(toneVoiceOptions('Synth', turned(config, knob, 0.2)));
     }
   });

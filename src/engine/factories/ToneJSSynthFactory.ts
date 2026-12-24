@@ -292,8 +292,11 @@ const superSawEnvelope = (env: SuperSawConfig['envelope']) => ({
   attack: env.attack / 1000, decay: env.decay / 1000, sustain: env.sustain / 100, release: env.release / 1000,
 });
 
+/** The filter envelope of a SuperSaw or PWMSynth. */
+interface FilterContour { filter: { envelopeAmount: number }; filterEnvelope: SuperSawConfig['filterEnvelope'] }
+
 /** Full filter envelope amount moves the cutoff four octaves, up or down. */
-const superSawFilterOctaves = (sound: SuperSawConfig): number => sound.filter.envelopeAmount / 25;
+const superSawFilterOctaves = (sound: FilterContour): number => sound.filter.envelopeAmount / 25;
 
 /** `mix` blends the ensemble chorus over the unison saws, `stereoSpread` sets how far apart its two sides are. */
 const superSawChorus = (sound: SuperSawConfig) => ({
@@ -305,7 +308,7 @@ class EnvelopedFilter extends Tone.Filter {
   private readonly contour = new Tone.Envelope({ context: this.context });
   private readonly depth = new Tone.Gain({ context: this.context, gain: 0 });
 
-  shape(sound: SuperSawConfig): this {
+  shape(sound: FilterContour): this {
     this.contour.set(superSawEnvelope(sound.filterEnvelope));
     this.depth.gain.value = superSawFilterOctaves(sound) * 1200;
     return this;
@@ -315,6 +318,9 @@ class EnvelopedFilter extends Tone.Filter {
     this.contour.chain(this.depth, this.detune);
     return this;
   }
+
+  /** Move the cutoff by `cents` from `time` on, under the envelope. */
+  shift(cents: number, time: number): void { this.detune.setValueAtTime(cents, time); }
 
   attack(time: Tone.Unit.Time): void { this.contour.triggerAttack(time); }
   release(time: Tone.Unit.Time): void { this.contour.triggerRelease(time); }
@@ -1911,8 +1917,32 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
     } as unknown as Tone.ToneAudioNode, noise);
   }
 
+  // The vibrato waits `delay` ms after each key press, then comes in.
+  let vibratoSound = { ...DEFAULT_CHIP_SYNTH.vibrato, ...chipConfig.vibrato };
+  let liveVibrato: Tone.Vibrato | null = null;
+  let keyAt = 0;
+  const bringInVibrato = (fresh = false): void => {
+    const { depth, wet } = chipVibrato(vibratoSound);
+    const from = keyAt + vibratoSound.delay / 1000;
+    const now = Math.max(keyAt, synth.context.currentTime);
+    if (!synth.awakeVoice || !liveVibrato || wet === 0 || from <= now) return;
+    // A vibrato made for this note is still at rest.
+    if (fresh) liveVibrato.depth.setValueAtTime(0, 0);
+    liveVibrato.depth.cancelAndHoldAtTime(now);
+    liveVibrato.depth.linearRampToValueAtTime(0, Math.min(from, now + 0.01));
+    liveVibrato.depth.setValueAtTime(0, from);
+    liveVibrato.depth.linearRampToValueAtTime(depth, from + 0.05);
+  };
+  /** A key goes down at `time`; `play` starts its note. */
+  const pressKey = (time: number | undefined, play: () => void): void => {
+    const fresh = !synth.awakeVoice;
+    keyAt = time ?? synth.now();
+    play();
+    bringInVibrato(fresh);
+  };
+
   // Square/Triangle channels
-  const synth = sleepingPoly(config, {
+  const synth: SleepingSynth = sleepingPoly(config, {
     oscillator: {
       type: oscillatorType,
     },
@@ -1923,7 +1953,7 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
       release: chipConfig.envelope.release / 1000,
     },
   }, () => ({
-    vibrato: new Tone.Vibrato(vibrato.options),
+    vibrato: (liveVibrato = new Tone.Vibrato(vibrato.options)),
     sampleHold: createSampleHold(Number(sampleHold.options.rate)),
     bitCrusher: new Tone.BitCrusher(Number(bitCrusher.options.bits)),
   }));
@@ -1947,7 +1977,10 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
         if (lastArpNote) {
           synth.triggerRelease(lastArpNote, time);
         }
+        const fresh = !synth.awakeVoice;
         synth.triggerAttackRelease(note, duration, time, velocity);
+        // The steps play under the key that started them: only a vibrato made for this step has to wait again.
+        if (fresh) bringInVibrato(true);
         lastArpNote = note;
       },
       onNoteOff: (note: string, time?: number) => {
@@ -1975,7 +2008,7 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
     triggerAttackRelease: (note: string, duration: number, time?: number, velocity?: number) => {
       if (arpeggioEngine && arpeggioConfig?.enabled) {
         // Start arpeggiator instead of direct note
-        arpeggioEngine.start(note, velocity ?? 1);
+        pressKey(time, () => arpeggioEngine?.start(note, velocity ?? 1));
         // Schedule stop after duration
         if (duration && typeof duration === 'number') {
           // Audio-clock timeout, not a Transport event: the Transport is stopped
@@ -1989,16 +2022,16 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
       } else {
         // Release any existing voice for this note first to prevent voice leak
         try { synth.triggerRelease(note, time); } catch { /* ignore */ }
-        synth.triggerAttackRelease(note, duration, time, velocity);
+        pressKey(time, () => synth.triggerAttackRelease(note, duration, time, velocity));
       }
     },
     triggerAttack: (note: string, time?: number, velocity?: number) => {
       if (arpeggioEngine && arpeggioConfig?.enabled) {
-        arpeggioEngine.start(note, velocity ?? 1);
+        pressKey(time, () => arpeggioEngine?.start(note, velocity ?? 1));
       } else {
         // Release any existing voice for this note first to prevent voice leak
         try { synth.triggerRelease(note, time); } catch { /* ignore */ }
-        synth.triggerAttack(note, time, velocity);
+        pressKey(time, () => synth.triggerAttack(note, time, velocity));
       }
     },
     triggerRelease: (note: string, time?: number) => {
@@ -2036,7 +2069,9 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
       });
       bitCrusher.param('bits').value = Number(csc.bitDepth);
       sampleHold.set(chipSampleRate(csc.sampleRate));
-      vibrato.set(chipVibrato(csc.vibrato as Partial<ChipSynthConfig['vibrato']> | undefined));
+      vibratoSound = { ...DEFAULT_CHIP_SYNTH.vibrato, ...(csc.vibrato as Partial<ChipSynthConfig['vibrato']> | undefined) };
+      vibrato.set(chipVibrato(vibratoSound));
+      bringInVibrato();
       applyArpeggio(csc.arpeggio as typeof arpeggioConfig);
     },
     volume: synth.volume,
@@ -2069,8 +2104,26 @@ const pwmOscillators = (sound: Partial<PWMSynthConfig>): { oscillator: VoiceLaye
   };
 };
 
+/** The filter envelope and key tracking of `sound`; a config without them plays the defaults, as its panel shows. */
+const pwmFilterMotion = (sound: Partial<PWMSynthConfig>): FilterContour & { keyTracking: number } => ({
+  filter: { envelopeAmount: sound.filter?.envelopeAmount ?? DEFAULT_PWM_SYNTH.filter.envelopeAmount },
+  filterEnvelope: { ...DEFAULT_PWM_SYNTH.filterEnvelope, ...sound.filterEnvelope },
+  keyTracking: sound.filter?.keyTracking ?? DEFAULT_PWM_SYNTH.filter.keyTracking,
+});
+
 export function createPWMSynth(config: InstrumentConfig): Tone.ToneAudioNode {
   const pwmConfig = config.pwmSynth || DEFAULT_PWM_SYNTH;
+  let motion = pwmFilterMotion(pwmConfig);
+  let liveFilter: EnvelopedFilter | null = null;
+  let lastNote = 'C4';
+  const heldNotes = new Set<string>();
+  /** Full key tracking moves the cutoff as far as the key; C4 plays the cutoff knob. */
+  const trackKey = (time: number): void => liveFilter?.shift((Tone.Frequency(lastNote).toMidi() - 60) * motion.keyTracking, time);
+  const openFilter = (note: string, time: number): void => {
+    lastNote = note;
+    trackKey(time);
+    liveFilter?.attack(time);
+  };
 
   const synth = sleepingPoly(config, {
     ...pwmOscillators(pwmConfig),
@@ -2080,7 +2133,10 @@ export function createPWMSynth(config: InstrumentConfig): Tone.ToneAudioNode {
       sustain: (pwmConfig.envelope?.sustain ?? 70) / 100,
       release: (pwmConfig.envelope?.release || 300) / 1000,
     },
-  }, () => ({ filter: new Tone.Filter(filter.options), chorus: runningChorus(chorus.options) }));
+  }, () => {
+    liveFilter = new EnvelopedFilter(filter.options).shape(motion).follow();
+    return { filter: liveFilter, chorus: runningChorus(chorus.options) };
+  });
 
   // Add filter
   const filter = synth.holdFilter('filter', {
@@ -2100,17 +2156,29 @@ export function createPWMSynth(config: InstrumentConfig): Tone.ToneAudioNode {
 
   return registerVoiceSource({
     triggerAttackRelease: (note: string, duration: number, time?: number, velocity?: number) => {
-      try { synth.triggerRelease(note, time); } catch { /* ignore */ }
-      synth.triggerAttackRelease(note, duration, time, velocity);
+      const t = time ?? synth.now();
+      try { synth.triggerRelease(note, t); } catch { /* ignore */ }
+      synth.triggerAttackRelease(note, duration, t, velocity);
+      openFilter(note, t);
+      if (heldNotes.size === 0) liveFilter?.release(t + Tone.Time(duration).toSeconds());
     },
     triggerAttack: (note: string, time?: number, velocity?: number) => {
-      try { synth.triggerRelease(note, time); } catch { /* ignore */ }
-      synth.triggerAttack(note, time, velocity);
+      const t = time ?? synth.now();
+      try { synth.triggerRelease(note, t); } catch { /* ignore */ }
+      synth.triggerAttack(note, t, velocity);
+      heldNotes.add(note);
+      openFilter(note, t);
     },
     triggerRelease: (note: string, time?: number) => {
-      synth.triggerRelease(note, time);
+      const t = time ?? synth.now();
+      synth.triggerRelease(note, t);
+      if (heldNotes.delete(note) && heldNotes.size === 0 && synth.awakeVoice) liveFilter?.release(t);
     },
-    releaseAll: () => synth.releaseAll?.(),
+    releaseAll: () => {
+      synth.releaseAll?.();
+      heldNotes.clear();
+      if (synth.awakeVoice) liveFilter?.release(synth.now());
+    },
     connect: (dest: Tone.InputNode) => synth.connect(dest),
     disconnect: (dest?: Tone.InputNode) => synth.disconnect(dest),
     dispose: () => synth.dispose(),
@@ -2132,6 +2200,11 @@ export function createPWMSynth(config: InstrumentConfig): Tone.ToneAudioNode {
         frequency: flt.cutoff,
         Q: flt.resonance / 10,
       });
+      motion = pwmFilterMotion(pc as Partial<PWMSynthConfig>);
+      if (synth.awakeVoice) {
+        liveFilter?.shape(motion);
+        trackKey(synth.context.currentTime);
+      }
       chorus.set({
         frequency: pc.pwmRate as number,
         depth: (pc.pwmDepth as number) / 100,

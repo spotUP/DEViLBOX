@@ -31,15 +31,9 @@ const OTHER_PANEL: ReadonlySet<string> = new Set(['Odin2', 'Surge', 'Vital']);
 
 /** Panel knobs whose value no sound code reads, neither live nor at a build. */
 const UNUSED: Readonly<Record<string, RegExp>> = {
-  // The voices play the instrument's own envelope, not the copy in this block.
-  PolySynth: /^polySynth\.(portamento|envelope\.)/,
-  ChipSynth: /^chipSynth\.vibrato\.delay/,
-  PWMSynth: /^pwmSynth\.(filter\.envelopeAmount|filter\.keyTracking|filterEnvelope\.)/,
-  FormantSynth: /^formantSynth\.(vowelMorph\.rate|formants\.|brightness)/,
   Sampler: /^sample\.playbackRate/,
   Player: /^sample\.playbackRate/,
   GranularSynth: /^(filter\.|granular\.(?!(grainSize|grainOverlap|detune|playbackRate)$))/,
-  Wavetable: /^wavetable\.(morphModAmount|morphLFORate)/,
   DrumMachine: /^drumMachine\.(kick|snare)\.tone$/,
 };
 

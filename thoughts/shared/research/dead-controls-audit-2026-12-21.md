@@ -42,6 +42,52 @@ Leads, cause not confirmed:
 - PolySynth steal mode: no reader found by search in src/engine, not measured.
 - Listed as unused in layoutLanes.ts, not measured here: Sampler and Player `sample.playbackRate`, and most GranularSynth knobs. DrumMachine kick tone is listed and measured identical; snare tone is listed but the probe does not play the snare.
 
+Leads closed on 2026-12-24 (unreadknobs2). None of these three needed wiring; the probe settings hid them:
+- MetalSynth envelope release: read. The metal voice has no sustain, so release is heard only on a note that ends before
+  its decay is over. Test: "Metal: Release is heard on a note that ends before its decay" in toneSynthKnobs.test.ts.
+- TR808 accent level: read (`accentGain` in src/engine/io808/createIO808Instrument.ts), for accented hits only. Existing
+  test: "accent level acts on accented hits only" in tr808KnobsReachEngine.test.ts.
+- UpRoughSoftsynth: every knob is read. The parallel, sub and fx knobs act only while their switch (or Sub Reinforcement)
+  is on, some only for one kind of the effect. Test: everySoftsynthKnobIsRead.test.ts in src/engine/uprough/__tests__.
+
+New finding, open: Wavetable filter envelope release (`filterEnvelope.release`) has no reader. `triggerRelease` in
+src/engine/WavetableSynth.ts leaves the filter where it is. This confirms part of the first lead above.
+
+Preset loudness after the twenty knobs were wired, in dB against the old source (level over 1.5 s, presets that move
+more than 1 dB on any of three notes; `list` = the preset list of the synth, `factory` = factory presets). PolySynth,
+Wavetable and the tonal ChipSynth presets do not change; the ChipSynth noise presets differ by up to 3 dB on every render.
+
+| Synth | Preset | C3 | C4 | C5 |
+|---|---|---|---|---|
+| PWMSynth | list Hollow | -0.1 | +2.6 | -6.4 |
+| PWMSynth | list Resonant PWM | -0.4 | -1.6 | -2.6 |
+| PWMSynth | list Choir | +0.4 | -0.0 | +1.3 |
+| PWMSynth | list Mono PWM | -0.1 | -0.5 | -1.4 |
+| PWMSynth | list Thick | -0.1 | -1.4 | -1.2 |
+| FormantSynth | DEFAULT | +1.8 | +2.5 | -2.9 |
+| FormantSynth | list Vowel A | +1.8 | +2.5 | -2.9 |
+| FormantSynth | list Vowel E | +5.4 | +3.4 | +4.5 |
+| FormantSynth | list Vowel I | +6.5 | +6.6 | +2.1 |
+| FormantSynth | list Vowel O | +3.9 | +5.0 | +5.6 |
+| FormantSynth | list Vowel U | +5.2 | +4.6 | +1.9 |
+| FormantSynth | list A to E Morph | +1.7 | +1.0 | -1.6 |
+| FormantSynth | list Choir | +1.1 | +0.7 | -1.4 |
+| FormantSynth | list Robot | +6.8 | +2.3 | +7.1 |
+| FormantSynth | list Talking | +1.6 | +3.0 | +6.9 |
+| FormantSynth | list Whisper | +4.2 | +4.9 | +5.6 |
+| FormantSynth | list Square Vocal | +0.9 | +4.1 | -1.5 |
+| FormantSynth | list Vocal Bass | +6.2 | +2.6 | -0.8 |
+| FormantSynth | list Vocal Lead | +6.3 | +6.7 | +4.6 |
+| FormantSynth | list Alien | +5.2 | +12.2 | +4.0 |
+| FormantSynth | list Angelic | +1.4 | +0.9 | +1.7 |
+| FormantSynth | list Opera | +0.4 | +0.6 | -1.6 |
+| FormantSynth | list Wide Vowel | +1.7 | +1.8 | +0.2 |
+| FormantSynth | list Narrow Vowel | +5.6 | +6.2 | -0.6 |
+| FormantSynth | list Vowel Sweep | +2.0 | -2.5 | -7.2 |
+| FormantSynth | list Vocal Pluck | +4.7 | +5.3 | +6.4 |
+| FormantSynth | factory Robot Talk | +5.5 | +5.7 | +4.0 |
+| FormantSynth | factory Ethereal Choir | +1.9 | +0.6 | +1.8 |
+
 Not faults, or no verdict: WobbleBass LFO rate acts only with sync free. SuperSaw filter envelope release needs filter
 sustain above 0. TR909 and DrumMachine: only one drum was played. PluckSynth and NoiseSynth are random. Pan is not
 judged. Generic oscillator, envelope and filter fields on synths with their own editor are probably not drawn.

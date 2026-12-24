@@ -25,13 +25,14 @@ export const POLY_SYNTH_LAYOUT: SynthPanelLayout = {
       ],
     },
     {
+      // The voices play the instrument's own envelope; the copy in the polySynth block of an old file is not read.
       label: 'ENVELOPE',
-      curves: [toneAdsrCurve({ label: 'Amp envelope', attack: 'envelope.attack', decay: 'envelope.decay', sustain: 'envelope.sustain', release: 'envelope.release' })],
+      curves: [toneAdsrCurve({ label: 'Amp envelope', attack: '~envelope.attack', decay: '~envelope.decay', sustain: '~envelope.sustain', release: '~envelope.release' })],
       controls: [
-        { type: 'knob', key: 'envelope.attack', label: 'ATK', color: '#ff9900', min: 0, max: 2000, defaultValue: 50, formatValue: fmtMs },
-        { type: 'knob', key: 'envelope.decay', label: 'DEC', color: '#ff9900', min: 0, max: 2000, defaultValue: 500, formatValue: fmtMs },
-        { type: 'knob', key: 'envelope.sustain', label: 'SUS', color: '#ff9900', min: 0, max: 100, defaultValue: 0, formatValue: fmtPct },
-        { type: 'knob', key: 'envelope.release', label: 'REL', color: '#ff9900', min: 0, max: 5000, defaultValue: 100, formatValue: fmtMs },
+        { type: 'knob', key: '~envelope.attack', label: 'ATK', color: '#ff9900', min: 0, max: 2000, defaultValue: 10, formatValue: fmtMs },
+        { type: 'knob', key: '~envelope.decay', label: 'DEC', color: '#ff9900', min: 0, max: 2000, defaultValue: 200, formatValue: fmtMs },
+        { type: 'knob', key: '~envelope.sustain', label: 'SUS', color: '#ff9900', min: 0, max: 100, defaultValue: 50, formatValue: fmtPct },
+        { type: 'knob', key: '~envelope.release', label: 'REL', color: '#ff9900', min: 0, max: 5000, defaultValue: 1000, formatValue: fmtMs },
       ],
     },
   ],

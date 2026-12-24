@@ -93,7 +93,7 @@ describe('DOMSynthPanel draws a group 2 layout curve that follows its knob', () 
   });
 
   it('a single-section layout (PolySynth) shows its envelope curve without a tab click', () => {
-    const cfg = (attack: number) => ({ polySynth: { envelope: { attack, decay: 200, sustain: 50, release: 300 } } });
+    const cfg = (attack: number) => ({ polySynth: {}, envelope: { attack, decay: 200, sustain: 50, release: 300 } });
     const { rerender } = render(<DOMSynthPanel layout={POLY_SYNTH_LAYOUT} config={cfg(10)} onChange={() => {}} />);
     const before = strokes.slice(-1)[0];
     expect(before).toBeDefined();
