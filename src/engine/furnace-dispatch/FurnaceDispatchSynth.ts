@@ -1176,7 +1176,12 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
   }
 
   triggerRelease(note?: string | number, time?: number): void {
-    if (!this._isReady || this._disposed) return;
+    if (this._disposed) return;
+    if (!this._isReady) {
+      // triggerAttack holds an early note until the chip is ready; its release waits behind it, or the note hangs.
+      void this._isReadyPromise.then(() => { if (this._isReady) this.triggerRelease(note, time); });
+      return;
+    }
 
     if (note !== undefined) {
       // Release a specific note

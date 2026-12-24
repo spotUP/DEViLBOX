@@ -46,7 +46,7 @@ import { FurnaceDispatchPlatform } from '../FurnaceDispatchEngine';
 const calls = engine as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
 beforeEach(() => {
-  for (const k of ['createChip', 'noteOn', 'playsPlatform']) calls[k].mockClear();
+  for (const k of ['createChip', 'noteOn', 'noteOff', 'playsPlatform']) calls[k].mockClear();
 });
 
 describe('a keyboard note after the song destroyed its chip', () => {
@@ -73,5 +73,35 @@ describe('a keyboard note after the song destroyed its chip', () => {
 
     expect(calls.createChip).not.toHaveBeenCalled();
     expect(calls.noteOn).toHaveBeenCalledTimes(1);
+  });
+});
+
+// The attack was held until the chip was ready, the release was dropped: a short first key press never ended.
+describe('a key let go before the chip is ready', () => {
+  const order = (): string[] => [
+    ...calls.noteOn.mock.invocationCallOrder.map((n) => [n, 'on'] as const),
+    ...calls.noteOff.mock.invocationCallOrder.map((n) => [n, 'off'] as const),
+  ].sort((a, b) => a[0] - b[0]).map(([, what]) => what);
+
+  it('releases the held note after it was played', async () => {
+    const synth = new FurnaceDispatchSynth(FurnaceDispatchPlatform.GENESIS, { fromModule: true });
+    synth.triggerAttack('C5');
+    synth.triggerRelease('C5');
+    await synth.ready;
+    await Promise.resolve();
+
+    expect(order()).toEqual(['on', 'off']);
+  });
+
+  it('does so for a chip that has to be made again', async () => {
+    const synth = new FurnaceDispatchSynth(FurnaceDispatchPlatform.GENESIS, { fromModule: true });
+    await synth.ready;
+    calls.playsPlatform.mockReturnValueOnce(false);
+    synth.triggerAttack('C5');
+    synth.triggerRelease('C5');
+    await synth.ready;
+    await Promise.resolve();
+
+    expect(order()).toEqual(['on', 'off']);
   });
 });
