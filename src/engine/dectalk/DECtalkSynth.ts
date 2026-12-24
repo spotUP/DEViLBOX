@@ -1,3 +1,4 @@
+import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 import type { DevilboxSynth } from '@/types/synth';
 import { RetryableStart } from '@engine/wasm/RetryableStart';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
@@ -72,6 +73,8 @@ export class DECtalkSynth implements DevilboxSynth {
   private _playerGain: GainNode;
   private _config: DECtalkConfig;
   private _buffer: AudioBuffer | null = null;
+  /** A key waiting for its render: releaseAll waits behind it. Cleared before that runs. */
+  private _attack: Promise<void> | null = null;
   private _isPlaying = false;
   private _isRendering = false;
   /** The first render. One that fails is told to whoever waits, and the next wait renders again. */
@@ -213,9 +216,9 @@ export class DECtalkSynth implements DevilboxSynth {
   public triggerAttack(note: string | number, time?: number, velocity: number = 1): void {
     if (!this._buffer) {
       console.log('[DECtalk] triggerAttack: buffer not ready, rendering first...');
-      this._render().then(() => {
+      this._attack = this._render().then(() => {
         if (this._buffer) this.triggerAttack(note, time, velocity);
-      });
+      }).finally(() => { this._attack = null; });
       return;
     }
 
@@ -241,6 +244,7 @@ export class DECtalkSynth implements DevilboxSynth {
   }
 
   public releaseAll(): void {
+    if (this._attack) releaseAfterAttack(this._attack, () => this._stopSource());
     this._stopSource();
   }
 

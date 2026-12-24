@@ -100,7 +100,8 @@ export class RdPianoSynth implements DevilboxSynth {
   private _worklet: AudioWorkletNode | null = null;
   private config: RdPianoConfig;
   private isInitialized = false;
-  private pendingNotes: Array<{ note: number; velocity: number }> = [];
+  /** Keys pressed and released before the synth is ready, in order. */
+  private pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number }> = [];
   private loadedRomSets = new Set<number>();
   private currentPatch = 0;
   private romLoadError = false;
@@ -181,9 +182,7 @@ export class RdPianoSynth implements DevilboxSynth {
           // Also patch 0: the ROM set loaded first may belong to a patch chosen earlier
           void this.selectPatch(this.config.patch ?? 0);
           // Replay pending notes
-          for (const { note, velocity } of this.pendingNotes) {
-            this._worklet?.port.postMessage({ type: 'noteOn', note, velocity });
-          }
+          for (const message of this.pendingNotes) this._worklet?.port.postMessage(message);
           this.pendingNotes = [];
           console.log('[RdPiano] Synth ready');
         } else if (type === 'error') {
@@ -451,7 +450,7 @@ export class RdPianoSynth implements DevilboxSynth {
     if (this.romLoadError) return;
 
     if (!this.isInitialized) {
-      this.pendingNotes.push({ note: midiNote, velocity: vel });
+      this.pendingNotes.push({ type: 'noteOn', note: midiNote, velocity: vel });
       return;
     }
 
@@ -464,6 +463,11 @@ export class RdPianoSynth implements DevilboxSynth {
   }
 
   triggerRelease(frequency?: number | string, time?: number): void {
+    if (!this.isInitialized) {
+      if (frequency === undefined) this.pendingNotes = [];
+      else this.pendingNotes.push({ type: 'noteOff', note: noteToMidi(frequency) });
+      return;
+    }
     if (!this._worklet) return;
 
     if (frequency !== undefined) {
@@ -484,6 +488,7 @@ export class RdPianoSynth implements DevilboxSynth {
    * Release all voices (panic button, song stop, etc.)
    */
   releaseAll(): void {
+    this.pendingNotes = [];
     this._worklet?.port.postMessage({ type: 'allNotesOff' });
   }
 

@@ -74,7 +74,8 @@ export class VibeHostSynth implements DevilboxSynth {
   private config: VibeHostConfig;
   private _worklet: AudioWorkletNode | null = null;
   private _ready = false;
-  private _pending: { note: number; velocity: number }[] = [];
+  /** Keys pressed and released before the firmware runs, in order. */
+  private _pending: { type: 'noteOn' | 'noteOff'; note: number; velocity?: number }[] = [];
   private _params: VibeParamInfo[] = [];
   private _frameWaiters: ((f: VibeFrame) => void)[] = [];
   private _saveWaiters: ((files: Record<string, Uint8Array>) => void)[] = [];
@@ -135,7 +136,7 @@ export class VibeHostSynth implements DevilboxSynth {
       this._params = msg.params as VibeParamInfo[];
       this._ready = true;
       for (const [i, v] of Object.entries(this.config.params)) this.post({ type: 'setParam', index: Number(i), value: v });
-      for (const n of this._pending) this.post({ type: 'noteOn', ...n });
+      for (const n of this._pending) this.post(n);
       this._pending = [];
       if (useTransportStore.getState().isPlaying) this.sendTransport(true);
     } else if (msg.type === 'frame') {
@@ -252,14 +253,15 @@ export class VibeHostSynth implements DevilboxSynth {
     const note = typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(69 + 12 * Math.log2(frequency / 440));
     const vel = Math.max(1, Math.min(127, Math.round((velocity ?? 0.8) * 127)));
     if (this._ready) this.post({ type: 'noteOn', note, velocity: vel, time });
-    else this._pending.push({ note, velocity: vel });
+    else this._pending.push({ type: 'noteOn', note, velocity: vel });
     return this;
   }
 
   triggerRelease(frequency?: number | string, time?: number): this {
     if (frequency === undefined) { this.post({ type: 'allNotesOff', time }); this._pending = []; return this; }
     const note = typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(69 + 12 * Math.log2(frequency / 440));
-    this.post({ type: 'noteOff', note, time });
+    if (this._ready) this.post({ type: 'noteOff', note, time });
+    else this._pending.push({ type: 'noteOff', note });
     return this;
   }
 

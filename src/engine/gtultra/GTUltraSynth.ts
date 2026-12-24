@@ -1,6 +1,7 @@
 import { useGTUltraStore } from '../../stores/useGTUltraStore';
 import type { DevilboxSynth } from '../../types/synth';
 import * as Tone from 'tone';
+import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 import { noteToFrequency, noteToMidi } from '@/utils/audio-context';
 
 // startGTUltraEngine reads the instrument store: loaded on demand so this synth (reached from InstrumentFactory) stays out of the store import cycle.
@@ -61,6 +62,8 @@ export class GTUltraSynth implements DevilboxSynth {
   /** Set for a drum pad: its slot in the song is looked up (and filled) at every hit. */
   private _padId: number | undefined;
   private _waiting: PadHit | undefined;
+  /** The attack still on its way to the engine: a release waits for it (null = sent at once). */
+  private _attack: Promise<unknown> | null = null;
 
   /** Round-robin counter shared across all instances */
   private static _channelAlloc = 0;
@@ -118,9 +121,10 @@ export class GTUltraSynth implements DevilboxSynth {
     const engine = useGTUltraStore.getState().engine;
     if (!engine) {
       // Standalone (no GoatTracker view open): start the engine, then play this key
-      void startGTUltraEngine().then((e) => { if (e) this.triggerAttack(note, undefined, velocity, accent); });
+      this._attack = startGTUltraEngine().then((e) => { if (e) this.triggerAttack(note, undefined, velocity, accent); });
       return;
     }
+    this._attack = null;
 
     // TD-3 over MIDI on a SID 303 set: accent plays the set's accent slot (+1 of a normal slot), a key pressed while
     // another is held glides on the held note's channel (gt_play_test_note_slide: no gate-off, no new attack).
@@ -153,10 +157,12 @@ export class GTUltraSynth implements DevilboxSynth {
 
   triggerRelease(_note?: string | number, time?: number): void {
     if (this._waiting) { this._waiting.released = true; return; }
-    const engine = useGTUltraStore.getState().engine;
-    if (!engine || this._lastChannel < 0) return;
+    releaseAfterAttack(this._attack, () => {
+      const engine = useGTUltraStore.getState().engine;
+      if (!engine || this._lastChannel < 0) return;
 
-    engine.jamNoteOff(this._lastChannel, time);
+      engine.jamNoteOff(this._lastChannel, time);
+    });
   }
 
   releaseAll(): void {

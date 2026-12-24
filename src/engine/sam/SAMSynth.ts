@@ -1,3 +1,4 @@
+import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 // @ts-expect-error -- SamJs is a JavaScript library without types
@@ -15,6 +16,8 @@ export class SAMSynth implements DevilboxSynth {
   private _sam: InstanceType<typeof SamJs>;
   private _config: SamConfig;
   private _buffer: AudioBuffer | null = null;
+  /** A key waiting for its render: a release waits behind it. Cleared before that release runs. */
+  private _attack: Promise<void> | null = null;
   private _isRendering: boolean = false;
   private _isPlaying: boolean = false;
   private _ready: boolean = false;
@@ -217,9 +220,9 @@ export class SAMSynth implements DevilboxSynth {
 
     if (!this._buffer) {
       console.log('[SAM] triggerAttack: buffer not ready, rendering first...');
-      this._render().then(() => {
+      this._attack = this._render().then(() => {
         if (this._buffer) this.triggerAttack(note, undefined, velocity);
-      });
+      }).finally(() => { this._attack = null; });
       return;
     }
 
@@ -254,6 +257,7 @@ export class SAMSynth implements DevilboxSynth {
   }
 
   public triggerRelease(time?: number) {
+    if (this._attack) { releaseAfterAttack(this._attack, () => this.triggerRelease(time)); return; }
     if (this._config.singmode && this._isPlaying) {
       // Sing mode: fade out quickly and stop
       const t = time ?? this.audioContext.currentTime;
@@ -269,6 +273,7 @@ export class SAMSynth implements DevilboxSynth {
    * Release all / stop playback (panic button, song stop, etc.)
    */
   public releaseAll(): void {
+    if (this._attack) releaseAfterAttack(this._attack, () => this._stopSource());
     this._stopSource();
   }
 

@@ -7,6 +7,7 @@
 
 import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import { singleLoad } from '@engine/audio/loadOnce';
+import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { SteveTurnerEngine } from './SteveTurnerEngine';
@@ -42,6 +43,8 @@ export class SteveTurnerSynth implements DevilboxSynth {
   readonly output: GainNode;
   private instrumentIndex = 0;
   private config: SteveTurnerConfig | null = null;
+  /** The attack still on its way to the engine: a release waits for it (null = sent at once). */
+  private _attack: Promise<unknown> | null = null;
 
 
   constructor() {
@@ -76,7 +79,7 @@ export class SteveTurnerSynth implements DevilboxSynth {
     const stNote = Math.max(0, Math.min(83, midi - 24));
     const vel = Math.round(velocity * 127);
 
-    ensureEngineLoaded().then(async engine => {
+    this._attack = ensureEngineLoaded().then(async engine => {
       // No song running: the replayer needs the module to play the instrument (the song stays paused).
       const { useFormatStore } = await import('@/stores/useFormatStore');
       const song = useFormatStore.getState().steveTurnerFileData as ArrayBuffer | null;
@@ -90,9 +93,9 @@ export class SteveTurnerSynth implements DevilboxSynth {
   }
 
   triggerRelease(_note?: string | number, time?: number): void {
-    if (SteveTurnerEngine.hasInstance()) {
-      SteveTurnerEngine.getInstance().noteOff(time);
-    }
+    releaseAfterAttack(this._attack, () => {
+      if (SteveTurnerEngine.hasInstance()) SteveTurnerEngine.getInstance().noteOff(time);
+    });
   }
 
   triggerAttackRelease(note: string | number, _duration: number, _time?: number, velocity?: number): void {

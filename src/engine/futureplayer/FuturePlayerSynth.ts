@@ -7,6 +7,7 @@
  */
 
 import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
+import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { FuturePlayerEngine } from './FuturePlayerEngine';
@@ -37,6 +38,8 @@ export class FuturePlayerSynth implements DevilboxSynth {
   private _disposed = false;
   private _instrumentPtr = 0;  // raw binary offset for this instrument
   private _standalone: FuturePlayerConfig | null = null;
+  /** The attack still on its way to the engine: a release waits for it (null = sent at once). */
+  private _attack: Promise<unknown> | null = null;
 
   constructor() {
     this.audioContext = getDevilboxAudioContext();
@@ -50,10 +53,11 @@ export class FuturePlayerSynth implements DevilboxSynth {
 
   triggerAttack(note?: string | number, time?: number, velocity?: number): void {
     if (this._disposed) return;
+    this._attack = null;
 
     if (note !== undefined && this._instrumentPtr === 0 && this._standalone) {
       const midi = typeof note === 'string' ? noteToMidi(note) : note;
-      void this.standaloneKey(midi, Math.round((velocity ?? 0.8) * 127), time);
+      this._attack = this.standaloneKey(midi, Math.round((velocity ?? 0.8) * 127), time);
     } else if (note !== undefined && this._instrumentPtr > 0) {
       // Per-note instrument preview
       let midiNote: number;
@@ -94,7 +98,7 @@ export class FuturePlayerSynth implements DevilboxSynth {
 
   triggerRelease(_note?: string | number, time?: number): void {
     if (this._disposed) return;
-    this.engine.noteOff(time);
+    releaseAfterAttack(this._attack, () => this.engine.noteOff(time));
   }
 
   releaseAll(): void {

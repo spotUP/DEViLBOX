@@ -5,6 +5,7 @@
  * starts it on the keyboard player of HippelStEngine: a second copy of the song's player with its
  * sequencer parked, started by the player's own note-start code on the pattern note the key stands for.
  */
+import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
@@ -39,6 +40,8 @@ export class HippelStSynth implements DevilboxSynth {
   private engine: HippelStEngine;
   private _disposed = false;
   private _instrument = 0;
+  /** The attack still on its way to the engine: a release waits for it (null = sent at once). */
+  private _attack: Promise<unknown> | null = null;
   private static _engineConnected = false;
   private _ownsConnection = false;
   /** The image with this instrument's edits (instrument.hippelSt) written in; null = play the image unedited. */
@@ -87,7 +90,7 @@ export class HippelStSynth implements DevilboxSynth {
     if (this._disposed) return;
     const midi = typeof note === 'string' ? noteToMidi(note) : (note ?? 48);
     // keyLoad is a no-op for an image the keyboard player already holds
-    void this.image().then(async (image) => {
+    this._attack = this.image().then(async (image) => {
       if (!image || this._disposed) return;
       await this.engine.keyLoad(image);
       if (!this._disposed) this.engine.keyNote(this._instrument, hippelStNoteForKey(midi), time);
@@ -95,7 +98,7 @@ export class HippelStSynth implements DevilboxSynth {
   }
 
   triggerRelease(_note?: string | number, time?: number): void {
-    if (!this._disposed) this.engine.keyOff(time);
+    if (!this._disposed) releaseAfterAttack(this._attack, () => this.engine.keyOff(time));
   }
 
   releaseAll(): void { this.triggerRelease(); }

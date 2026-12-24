@@ -12,6 +12,7 @@
  * These can be extracted from an original D-50 unit.
  */
 
+import { afterVoiceSetup } from '@engine/wasm/afterVoiceSetup';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi, timeToSeconds } from '@/utils/audio-context';
 import { MAMEEngine, MAMESynthType } from '../MAMEEngine';
@@ -333,12 +334,17 @@ export class D50Synth implements DevilboxSynth {
     return this._currentPatch?.name || 'Init';
   }
 
+  /** A key pressed or released while the ROMs load waits for them, in order; without ROMs nothing runs. */
+  private whenRomsLoaded(action: () => void): void {
+    afterVoiceSetup(this.initPromise, () => this.isInitialized && this.romLoaded && this.handle !== 0, action);
+  }
+
   /**
    * Trigger a note on
    */
   triggerAttack(note: string | number, time?: number, velocity: number = 0.8): void {
     if (!this.isInitialized || !this.romLoaded) {
-      console.warn('[D50Synth] Not ready');
+      this.whenRomsLoaded(() => this.triggerAttack(note, time, velocity));
       return;
     }
     this.mameEngine.scheduleAt(this.handle, time, () => this.keyOn(note, velocity));
@@ -385,7 +391,10 @@ export class D50Synth implements DevilboxSynth {
    * Trigger a note off
    */
   triggerRelease(note: string | number, time?: number): void {
-    if (!this.isInitialized) return;
+    if (!this.isInitialized || !this.romLoaded) {
+      this.whenRomsLoaded(() => this.triggerRelease(note, time));
+      return;
+    }
     this.mameEngine.scheduleAt(this.handle, time, () => this.keyOff(note));
   }
 
@@ -408,7 +417,10 @@ export class D50Synth implements DevilboxSynth {
    * Release all active voices (panic button, song stop, etc.)
    */
   releaseAll(): void {
-    if (!this.isInitialized) return;
+    if (!this.isInitialized || !this.romLoaded) {
+      this.whenRomsLoaded(() => this.releaseAll());
+      return;
+    }
     this.mameEngine.cancelScheduled(this.handle);
     for (const voice of this.voices.filter(v => v.active)) {
       this.triggerRelease(voice.note);

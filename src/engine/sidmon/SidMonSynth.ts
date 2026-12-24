@@ -38,7 +38,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { SidMonEngine } from './SidMonEngine';
 import { Sd2Engine } from '../sidmon2/Sd2Engine';
 import { keyboardModuleOnNuade } from '@/engine/nuade/nuadeKeyboard';
-import { afterVoiceSetup } from '@/engine/wasm/afterVoiceSetup';
+import { afterVoiceSetup, releaseAfterAttack } from '@/engine/wasm/afterVoiceSetup';
 
 /** A keyboard key (MIDI) to the replayer's note index: grid note = key - 11 (xmConversions), index = grid note - 12. */
 export const sd2NoteForKey = (key: number): number => key - 11 - 12;
@@ -115,6 +115,9 @@ export class SidMonSynth implements DevilboxSynth {
     );
   }
 
+  /** The song instrument's attack still on its way to the engine: a release waits for it (null = sent at once). */
+  private _attack: Promise<unknown> | null = null;
+
   triggerAttack(note?: string | number, time?: number, velocity?: number): void {
     if (this._disposed) return;
     if (this._songSlot > 0) {
@@ -122,7 +125,7 @@ export class SidMonSynth implements DevilboxSynth {
       // that replayer: the key runs on a keyboard copy of its module, heard through this synth's output.
       const key = typeof note === 'string' ? noteToMidi(note) : (note ?? 48);
       const sd2 = Sd2Engine.getInstance();
-      void sd2.ready().then(() => {
+      this._attack = sd2.ready().then(() => {
         const copy = keyboardModuleOnNuade('sd2FileData');
         if (copy) {
           sd2.keyboardCopy(copy);
@@ -159,7 +162,7 @@ export class SidMonSynth implements DevilboxSynth {
 
   triggerRelease(_note?: string | number, time?: number): void {
     if (this._disposed) return;
-    if (this._songSlot > 0) { Sd2Engine.getInstance().noteOff(); return; }
+    if (this._songSlot > 0) { releaseAfterAttack(this._attack, () => Sd2Engine.getInstance().noteOff()); return; }
     if (this._playerHandle < 0) {
       afterVoiceSetup(this._setup, () => this._playerHandle >= 0, () => this.triggerRelease(_note, time));
       return;

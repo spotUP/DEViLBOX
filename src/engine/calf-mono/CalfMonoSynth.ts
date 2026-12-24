@@ -401,6 +401,10 @@ export class CalfMonoSynthImpl implements DevilboxSynth {
   }
 
   allNotesOff(time?: number): void {
+    if (!this.ready) {
+      afterVoiceSetup(this._initPromise, () => this.ready, () => this.allNotesOff(time));
+      return;
+    }
     this.node?.port.postMessage({ type: 'allNotesOff', time });
   }
 

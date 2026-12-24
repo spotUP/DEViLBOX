@@ -361,7 +361,9 @@ export class BuzzmachineGenerator implements DevilboxSynth {
    * Release all notes
    */
   public releaseAll(): void {
-    this.stop();
+    // Still loading: the release queues behind the waiting notes
+    if (this.workletNode) this.stop();
+    else this.triggerRelease();
   }
 
   // ============================================

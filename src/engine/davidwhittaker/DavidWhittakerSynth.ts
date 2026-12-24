@@ -86,7 +86,7 @@ export class DavidWhittakerSynth implements DevilboxSynth {
     this._attack = this.loadModule().then(() => { this.applyConfig(); this.engine.noteOn(this.sampleIndex, dwPeriodForKey(midi), time); });
   }
   triggerRelease(_note?: string | number, time?: number): void { releaseAfterAttack(this._attack, () => this.engine.noteOff(time)); }
-  releaseAll(): void { this.engine.noteOff(); }
+  releaseAll(): void { this.triggerRelease(); }
   dispose(): void {
     releaseEngineOutput(this.engine.output, this.output);
   }

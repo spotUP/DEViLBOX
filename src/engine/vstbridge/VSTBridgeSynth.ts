@@ -16,6 +16,7 @@ import type { InstrumentConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { ensureVSTBridgeLoaded, createVSTBridgeNode } from './vstbridge-loader';
 import type { VSTBridgeDescriptor, VSTBridgeParam } from './synth-registry';
+import { afterVoiceSetup } from '@engine/wasm/afterVoiceSetup';
 import { endWorklet } from '@engine/audio/endWorklet';
 
 /**
@@ -203,6 +204,11 @@ export class VSTBridgeSynth implements DevilboxSynth {
   }
 
   triggerRelease(frequency?: number | string, time?: number): this {
+    // Notes pressed while the plugin loads are sent at the end of the setup, after its presets: well after _isReady
+    if (!this._isReady || this._pendingNotes.length > 0) {
+      afterVoiceSetup(this._initPromise, () => this._isReady && this._pendingNotes.length === 0, () => this.triggerRelease(frequency, time));
+      return this;
+    }
     if (!this._worklet) return this;
 
     if (frequency !== undefined) {

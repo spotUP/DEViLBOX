@@ -109,8 +109,10 @@ export class MusicLineSynth implements DevilboxSynth {
    */
   releaseAll(): void {
     if (this._disposed) return;
-    this.engine.stop();
-    this.engine.previewStop();
+    releaseAfterAttack(this._attack, () => {
+      this.engine.stop();
+      this.engine.previewStop();
+    });
   }
 
   set(param: string, value: number): void {

@@ -11,6 +11,7 @@
  */
 
 import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
+import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { JamCrackerEngine } from './JamCrackerEngine';
@@ -31,6 +32,8 @@ export class JamCrackerSynth implements DevilboxSynth {
   private audioContext: AudioContext;
   private _disposed = false;
   private _instrumentIndex = 0;  // 0-based instrument for preview
+  /** The attack still on its way to the engine: a release waits for it (null = sent at once). */
+  private _attack: Promise<unknown> | null = null;
 
   constructor() {
     this.audioContext = getDevilboxAudioContext();
@@ -44,6 +47,7 @@ export class JamCrackerSynth implements DevilboxSynth {
 
   triggerAttack(note?: string | number, time?: number, velocity?: number): void {
     if (this._disposed) return;
+    this._attack = null;
 
     if (note !== undefined) {
       // Per-note instrument preview
@@ -60,7 +64,7 @@ export class JamCrackerSynth implements DevilboxSynth {
       const vol = Math.round((velocity ?? 0.8) * instVolume);
       const preview = this.loadPreview();
       if (preview) {
-        preview.then(() => this.engine.noteOn(0, jcNote, vol))
+        this._attack = preview.then(() => this.engine.noteOn(0, jcNote, vol))
           .catch((err: unknown) => console.warn('[JamCrackerSynth] preview module failed to load:', err));
       }
       // shortcut: with a JamCracker song loaded, a key plays the song's instrument of this index (an instrument added after load is silent until the song is re-exported)
@@ -96,7 +100,7 @@ export class JamCrackerSynth implements DevilboxSynth {
 
   triggerRelease(_note?: string | number, time?: number): void {
     if (this._disposed) return;
-    this.engine.noteOff(time);
+    releaseAfterAttack(this._attack, () => this.engine.noteOff(time));
   }
 
   releaseAll(): void {

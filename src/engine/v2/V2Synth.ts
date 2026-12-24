@@ -1,4 +1,5 @@
 import type { V2Config } from '@/types/instrument';
+import { afterVoiceSetup } from '@engine/wasm/afterVoiceSetup';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { DEFAULT_V2 } from '@/types/instrument';
 import type { DevilboxSynth } from '@/types/synth';
@@ -164,7 +165,11 @@ export class V2Synth implements DevilboxSynth {
   }
 
   public triggerRelease(noteOrTime?: string | number, time?: number) {
-    if (!this._initialized || !this._worklet) return;
+    if (!this._initialized) {
+      afterVoiceSetup(this._initPromise, () => this._initialized, () => this.triggerRelease(noteOrTime, time));
+      return;
+    }
+    if (!this._worklet) return;
     if (typeof noteOrTime === 'string') {
       const midiNote = noteToMidi(noteOrTime);
       this._activeNotes.delete(midiNote);
@@ -176,7 +181,11 @@ export class V2Synth implements DevilboxSynth {
   }
 
   public releaseAll(): void {
-    if (!this._initialized || !this._worklet) return;
+    if (!this._initialized) {
+      afterVoiceSetup(this._initPromise, () => this._initialized, () => this.releaseAll());
+      return;
+    }
+    if (!this._worklet) return;
     this._activeNotes.clear();
     this._worklet.port.postMessage({ type: 'allNotesOff', channel: 0 });
   }
@@ -186,8 +195,12 @@ export class V2Synth implements DevilboxSynth {
     const midiNote = typeof note === 'string' ? noteToMidi(note) : note;
     const d = typeof duration === 'number' ? duration : parseFloat(String(duration));
     // The worklet holds the release until its frame; untimed notes release from the audio clock
-    const start = Number.isFinite(time) ? (time as number) : (this._worklet?.context.currentTime ?? 0);
-    this._noteOff(0, midiNote, start + d);
+    const release = () => {
+      const start = Number.isFinite(time) ? (time as number) : (this._worklet?.context.currentTime ?? 0);
+      this._noteOff(0, midiNote, start + d);
+    };
+    if (this._initialized) release();
+    else afterVoiceSetup(this._initPromise, () => this._initialized, release);
   }
 
   public setParameter(_index: number, _value: number) {
