@@ -270,6 +270,7 @@ export type SynthType =
   | 'MedleySynth'     // Medley (.mso) instrument: keyboard voice of the nuade medley player (nuade-wasm patch 0002)
   | 'LMESynth'        // Leggless Music Editor (.lme) generated instrument: pulse wave made by the player every tick
   | 'SynTrackerSynth' // SynTracker (.synmod) synth slot: keyboard voice of the nuade SynTracker player (nuade-wasm patch 0010)
+  | 'RobHubbardSTSynth' // Rob Hubbard ST (.rho) instrument: a key plays a one-note copy of the song on nuade
   | 'MajorTomSynth'   // Major Tom (.arp) instrument: volume, waveform, note and period sequences over the song's waveforms
   | 'GlueMonSynth'    // GlueMon (.glue) instrument: a voice's looped wave, or a drum command of the player
   | 'AProSysSynth'    // AProSys (.aps) generated instrument: keyboard voice of the nuade AProSys player (nuade-wasm patch 0009)

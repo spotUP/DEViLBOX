@@ -42,6 +42,7 @@ import { StoneTrackerKeyEngine } from '@/engine/stonetracker/StoneTrackerKeyEngi
 import { MusicMakerKeyEngine } from '@/engine/musicmaker/MusicMakerKeyEngine';
 import { TFMKeyEngine } from '@/engine/tfm/TFMKeyEngine';
 import { EupminiKeyEngine } from '@/engine/eupmini/EupminiKeyEngine';
+import { RobHubbardSTKeyEngine } from '@/engine/robhubbardst/RobHubbardSTKeyEngine';
 
 /** What a whole-song engine must offer for keyboard preview. */
 export interface WholeSongKeyboardEngine {
@@ -79,6 +80,7 @@ export const WHOLE_SONG_KEYBOARD_ENGINES: Readonly<Record<string, () => WholeSon
   MusicMakerSynth: () => MusicMakerKeyEngine.getInstance(),
   TFMSynth: () => TFMKeyEngine.getInstance(),
   EupminiSynth: () => EupminiKeyEngine.getInstance(),
+  RobHubbardSTSynth: () => RobHubbardSTKeyEngine.getInstance(),
 };
 
 export function hasWholeSongKeyboard(synthType: string | null | undefined): boolean {

@@ -37,6 +37,8 @@ export const WHOLE_SONG_SYNTH_TYPES: ReadonlySet<string> = new Set([
   'SoundControlWasmSynth', 'SoundFactory2WasmSynth', 'SoundFxWasmSynth', 'SoundMonWasmSynth',
   // Voodoo Supreme songs play on VoodooEngine; the instrument is a label like the rest.
   'VoodooWasmSynth',
+  // Rob Hubbard ST songs play on UADE or nuade; the instrument's keys play a copy of the song.
+  'RobHubbardSTSynth',
   'SteveTurnerSynth', 'SunTronicSongSynth', 'SynthesisWasmSynth', 'TFMXModuleSynth',
   'UADEEditableSynth', 'V2MSynth', 'ZxtuneSynth', 'AyletSynth', 'PiyoPiyoSynth',
   'TFMSynth', 'PsgplaySynth', 'GmeSynth', 'S98Synth', 'StoneTrackerSynth', 'AmigaHybridSynth', 'MusicMakerSynth', 'EaglePlayerSynth', 'NuadeSynth', 'HippelStSongSynth',

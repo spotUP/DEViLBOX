@@ -66,6 +66,8 @@ const NATIVE_AUDITION_SYNTHS = new Set([
   'AProSysSynth',
   // A key starts the instrument on a parked second player of its format (nuade-wasm patches 0010-0012, 0019).
   'SynTrackerSynth', 'LMESynth', 'GlueMonSynth', 'MajorTomSynth',
+  // Rob Hubbard ST: a key plays a one-note copy of the song on a second nuade node (RobHubbardSTKeyEngine).
+  'RobHubbardSTSynth',
   // Ron Klaren plays on RonKlarenEngine; a key runs the instrument through the song's own track routine (rk_key),
   // so the keyboard sounds like the pattern. The parser's PCM is one waveform loop with no envelope or vibrato.
   'RonKlarenWasmSynth',

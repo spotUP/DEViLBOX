@@ -505,6 +505,7 @@ export const SYNTH_TYPE_TO_NKS: Record<SynthType, NKSTypeMapping> = {
   SynTrackerSynth: CHIP_OR_HOST,
   GlueMonSynth: CHIP_OR_HOST,
   MajorTomSynth: CHIP_OR_HOST,
+  RobHubbardSTSynth: CHIP_OR_HOST,
   AProSysSynth: CHIP_OR_HOST,
   SteveTurnerSynth: CHIP_OR_HOST,
   SidMon1Synth: CHIP_OR_HOST,

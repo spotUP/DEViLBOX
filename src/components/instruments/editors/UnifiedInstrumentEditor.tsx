@@ -262,7 +262,7 @@ export function getEditorMode(
   // A sound the player makes itself, or a silent record: the instrument's record is what the editor edits.
   if (instrument.aProSys && (synthType === 'AProSysSynth' || synthType === 'Synth')) return 'aprosys';
   if (synthType === 'AProSysSynth') return 'wasm-info';
-  if (synthType === 'LMESynth' || synthType === 'GlueMonSynth' || synthType === 'MajorTomSynth') return 'wasm-info';
+  if (synthType === 'LMESynth' || synthType === 'GlueMonSynth' || synthType === 'MajorTomSynth' || synthType === 'RobHubbardSTSynth') return 'wasm-info';
   if (synthType === 'MusicMakerSynth') return 'wasm-info';
   if (synthType === 'IxalanceSynth') return 'wasm-info';
   if (synthType === 'CpsycleSynth') return 'wasm-info';

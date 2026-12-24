@@ -171,6 +171,11 @@ const FORMAT_INFO: Record<string, { name: string; description: string; color: st
     description: 'Major Tom (Amiga). Every instrument runs a volume, a waveform, a note and a period sequence over 32-byte waves. A key plays it on the same player.',
     color: 'var(--color-success)',
   },
+  RobHubbardSTSynth: {
+    name: 'Rob Hubbard ST',
+    description: 'Rob Hubbard ST (Atari ST music on the Amiga). An instrument is a list of semitones; the song gives it a volume envelope, vibrato and noise. A key plays it on the same player with the first settings the song uses.',
+    color: 'var(--color-success)',
+  },
   UADESynth: {
     name: 'UADE',
     description: 'Unix Amiga Delitracker Emulator. Playback-only engine for 130+ exotic Amiga tracker formats — load a file to play, instruments are managed by the underlying replayer.',

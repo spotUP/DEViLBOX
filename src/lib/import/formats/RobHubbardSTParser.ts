@@ -207,7 +207,7 @@ export function parseRobHubbardSTFile(buffer: ArrayBuffer, filename: string, _mo
   };
 
   const instruments: InstrumentConfig[] = Array.from({ length: Math.max(1, maxInstrument) }, (_, i) => ({
-    id: i + 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
+    id: i + 1, name: '', type: 'synth' as const, synthType: 'RobHubbardSTSynth' as const, effects: [], volume: 0, pan: 0,
   } as InstrumentConfig));
 
   const songPositions = patterns.map((_, i) => i);
@@ -228,4 +228,131 @@ export function parseRobHubbardSTFile(buffer: ArrayBuffer, filename: string, _mo
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
   } as TrackerSong;
+}
+
+/** Notes a key has: grid note -> note byte, from the module's own period table (it only falls; what follows it does not). */
+function rhstKeyNotes(buf: Uint8Array): Map<number, number> {
+  const table = findPeriodTable(buf);
+  const notes = new Map<number, number>();
+  if (table === null) return notes;
+  for (let byte = 0, last = 0xffff; byte < 0x80; byte++) {
+    const period = u16BE(buf, table + byte * 2);
+    if (period === 0 || period > last) break;
+    last = period;
+    const note = rhstNoteToTrackerNote(buf, table, byte);
+    if (note > 0 && !notes.has(note)) notes.set(note, byte);
+  }
+  return notes;
+}
+
+/** The lowest and highest key with a sound (every note between them has one), or null without a period table. */
+export function rhstKeyRange(file: ArrayBuffer): { low: number; high: number } | null {
+  const notes = rhstKeyNotes(new Uint8Array(file));
+  if (notes.size === 0) return null;
+  const low = Math.min(...notes.keys());
+  let high = low;
+  while (notes.has(high + 1)) high++;
+  return { low, high };
+}
+
+/** What a voice has been told so far and keeps from note to note: the file's own command bytes. */
+interface VoiceCommands { at: number; entry: number; list: number; wait: number; duration: number; instrument: number; kept: Map<string, number[]> }
+
+/**
+ * The commands that make the sound of an instrument, as the song itself gives them: `$C0-$CF` is only a list of semitones,
+ * the envelope, vibrato and mixer are separate commands that a voice keeps. The voices are read in the order the player
+ * reads them, up to the first plain tone on the instrument (else its first note: a drum), and the commands in force there
+ * are returned with the voice, because only the second voice can play noise. Null: no sub-song plays the instrument.
+ */
+function rhstInstrumentCommands(buf: Uint8Array, t: number, instrument: number): { voice: number; commands: number[] } | null {
+  let first: { voice: number; commands: number[] } | null = null;
+  const songs = u32BE(buf, t) / 12;
+  for (let song = 0; song < songs; song++) {
+    let noise: number[] = [];
+    let ended = false;
+    const voices = Array.from({ length: NUM_VOICES }, (_, v): VoiceCommands => {
+      const list = t + u32BE(buf, t + song * 12 + v * 4);
+      return { at: t + u32BE(buf, list), entry: list, list, wait: 1, duration: 1, instrument: 0, kept: new Map() };
+    });
+    if (voices.some((v) => u32BE(buf, v.list) === 0 || v.at >= buf.length)) continue; // no track: not a song
+    const passed = new Set<number>(); // voices that have played their whole list once
+    for (let step = 0; !ended && passed.size < NUM_VOICES && step < MAX_DISPLAY_ROWS; step++) {
+      for (let v = 0; v < NUM_VOICES && !ended; v++) {
+        const voice = voices[v];
+        if (--voice.wait > 0) continue;
+        const once: number[] = [];
+        let bent = false;
+        for (let reads = 0; reads < MAX_BLOCK_BYTES; reads++) {
+          const p = voice.at;
+          if (p >= buf.length) { ended = true; break; }
+          const b = buf[p];
+          const bytes = [...buf.subarray(p, p + rhstCommandLength(b))];
+          voice.at += bytes.length;
+          if (b < 0x80) {
+            const envelope = voice.kept.get('envelope');
+            if (voice.instrument === instrument && envelope) {
+              const commands = [0xc0 + instrument, ...[...voice.kept.values()].flat(), ...noise, ...once];
+              const mixer = voice.kept.get('mixer')?.[0];
+              if (!bent && !once.length && mixer !== 0x8b && mixer !== 0x8c) return { voice: v, commands };
+              first ??= { voice: v, commands };
+            }
+            break;
+          }
+          if (b === 0x80 || b === 0x8f) break;
+          if (b === 0x8e) { ended = true; break; }
+          if (b === 0x87) {
+            voice.entry += 4;
+            if (u32BE(buf, voice.entry) === 0) { voice.entry = voice.list; passed.add(v); }
+            voice.at = t + u32BE(buf, voice.entry);
+          } else if (b >= 0x81 && b <= 0x83) voice.kept.set('vibrato', bytes);
+          else if (b === 0x88) voice.kept.set('depth', bytes);
+          else if (b >= 0x8a && b <= 0x8c) voice.kept.set('mixer', bytes);
+          else if (b === 0x89) noise = bytes;
+          else if (b === 0x8d || b === 0x91) once.push(b);
+          else if (b === 0x84 || b === 0x85 || b === 0x86 || b === 0x90) bent = true; // slide, portamento, tie: of the note
+          else if (b >= 0xc0 && b <= 0xcf) voice.instrument = b - 0xc0;
+          else if (b >= 0xd0 && b <= 0xdf) voice.kept.set('envelope', bytes);
+          else if (b >= 0xe0) voice.duration = b - 0xdf;
+        }
+        voice.wait = voice.duration;
+      }
+    }
+  }
+  return first;
+}
+
+/**
+ * A copy of the song in which one voice plays one note on an instrument (0-based) and holds it: the keyboard voice, for a
+ * player that has no note-on. The streams are added at the end of the file and sub-song 0 is pointed at them; the first
+ * track list is changed where it stands, since its offset also counts the sub-songs. The slowest speed is the player's
+ * own and only makes the step longer than the note's envelope: everything in a note runs per tick.
+ */
+export function rhstKeyCopy(file: ArrayBuffer, instrument: number, note: number): Uint8Array<ArrayBuffer> | 'no note' | 'not played' {
+  const buf = new Uint8Array(file);
+  const t = findRobHubbardSTSongTable(buf);
+  const byte = rhstKeyNotes(buf).get(note);
+  if (t === null || byte === undefined) return 'no note';
+  const sound = rhstInstrumentCommands(buf, t, instrument);
+  if (!sound) return 'not played';
+
+  const added: number[] = [];
+  const end = buf.length + (buf.length & 1);
+  const long = (v: number) => [v >>> 24, (v >>> 16) & 0xff, (v >>> 8) & 0xff, v & 0xff];
+  const hold = new Array<number>(255).fill(0x8f);
+  const lists = Array.from({ length: NUM_VOICES }, (_, v) => {
+    const block = end + added.length - t;
+    added.push(0xbf, 0xff, ...(v === sound.voice ? [...sound.commands, byte] : [0x80]), ...hold, 0x87);
+    if (added.length & 1) added.push(0x87);
+    return [...long(block), 0, 0, 0, 0];
+  });
+  const copy = new Uint8Array(end + added.length + (NUM_VOICES - 1) * 8);
+  copy.set(buf);
+  copy.set(added, end);
+  copy.set(lists[0], t + u32BE(buf, t));
+  for (let v = 1; v < NUM_VOICES; v++) {
+    const at = end + added.length + (v - 1) * 8;
+    copy.set(lists[v], at);
+    copy.set(long(at - t), t + v * 4);
+  }
+  return copy;
 }

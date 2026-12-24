@@ -68,6 +68,6 @@ describe('synth browser categories derived from SYNTH_INFO', () => {
   it('keeps only types the browser leaves out in the uncataloged names (each with a reason in helpers.ts)', () => {
     const uncataloged = Object.keys(UNCATALOGED_NAMES);
     expect(uncataloged.filter((t) => t in SYNTH_INFO)).toEqual([]);
-    expect(uncataloged).toHaveLength(50);
+    expect(uncataloged).toHaveLength(51);
   });
 });

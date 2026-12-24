@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * 2026-12-24: a key on an instrument of a Psycle, StoneTracker, MusicMaker, TFM Music Maker or Euphony song was silent,
+ * 2026-12-24: a key on an instrument of a Psycle, StoneTracker, MusicMaker, TFM Music Maker, Euphony or Rob Hubbard ST song was silent,
  * their players have no note-on. A key now plays a copy of the song that holds one note: WholeSongKeyboardSynth -> the key engine -> the real worklet and wasm.
  */
 import { describe, it, expect, beforeAll, vi } from 'vitest';
@@ -8,10 +8,13 @@ import { startWorklet, stereoOutputs, songBuffer, type JsTransform } from './wor
 import { actionamicsTransform } from '../actionamics/ActionamicsEngine';
 import { registerFormatStore } from '../../stores/storeAccess';
 import { musicMakerWorkletModule } from '../../lib/import/formats/MusicMakerParser';
+import { parseRobHubbardSTFile } from '../../lib/import/formats/RobHubbardSTParser';
+import { xmNoteToPeriod } from '../../lib/xmConversions';
 import { T0astEngine } from '../t0ast/T0astEngine';
 import { T0astKeyEngine } from '../t0ast/T0astKeyEngine';
 import { BeRoTrackerEngine } from '../berotracker/BeRoTrackerEngine';
 import { BeRoTrackerKeyEngine } from '../berotracker/BeRoTrackerKeyEngine';
+import { RobHubbardSTKeyEngine } from '../robhubbardst/RobHubbardSTKeyEngine';
 import { hasWholeSongKeyboard, WholeSongKeyboardSynth } from '../wholeSongKeyboard/WholeSongKeyboardSynth';
 
 const { told, context } = vi.hoisted(() => ({
@@ -60,6 +63,9 @@ const T0AST: Row = { type: 'T0astWasmSynth', dir: 't0ast', stem: 'T0ast', transf
 const BEROTRACKER: Row = { type: 'BeRoTrackerWasmSynth', dir: 'berotracker', stem: 'BeRoTracker', transform: actionamicsTransform, release: 4, floor: 5e-4,
   instruments: [3, 4, 5, 6, 9, ...Array.from({ length: 19 }, (_, i) => i + 14)],
   store: () => ({ beRoTrackerFileData: songBuffer(`${SONGS}/berotracker/wonderful-dream-landscapes.brt`) }) };
+const RHO = `${SONGS}/rob-hubbard-st/battleships.rho`;
+const ROB_HUBBARD_ST: Row = { type: 'RobHubbardSTSynth', dir: 'nuade', stem: 'Nuade', transform: actionamicsTransform, instruments: [1, 3, 4], pitch: () => crossings(),
+  store: () => ({ uadeEditableFileData: songBuffer(RHO) }) };
 /** Type, worklet folder and file, what the format store holds, the instruments to press. */
 const TABLE: Row[] = [
   { type: 'CpsycleSynth', dir: 'cpsycle', stem: 'Cpsycle', instruments: [5],
@@ -74,6 +80,7 @@ const TABLE: Row[] = [
   euphony('Mondschein/Mondschein.eup', 'Mondschein/fmtone2.fmb', 'Mondschein/piano.pmb'),
   euphony('Requiem/REQUIEM.eup', 'Requiem/fmp.fmb', 'Requiem/aochan.pmb'),
   euphony('Schumann - Traumerei/Traumerei.eup', 'Schumann - Traumerei/fmtone2.fmb', 'Schumann - Traumerei/piano.pmb'),
+  ROB_HUBBARD_ST,
   T0AST,
   { ...T0AST, instruments: [9], pitch: () => fundamental() },
   BEROTRACKER,
@@ -118,6 +125,13 @@ function fundamental(): number {
   const top = Math.max(...r);
   const lag = r.findIndex((v, i) => v > 0.95 * top && v >= r[i - 1] && v >= r[i + 1]);
   return 48000 / lag;
+}
+/** Waves per second over 0.96 s of the louder side: the mean frequency, also of a list of semitones that changes every tick. */
+function crossings(): number {
+  const sides: number[][] = [[], []];
+  while (sides[0].length < 46080) { const out = stereoOutputs(1); rig.proc.process([], out); sides[0].push(...out[0][0]); sides[1].push(...out[0][1]); }
+  const x = peak(sides[0]) >= peak(sides[1]) ? sides[0] : sides[1];
+  return x.filter((v, i) => i > 0 && v > 0 && x[i - 1] <= 0).length / (x.length / 48000);
 }
 const peak = (x: number[]) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 
@@ -183,6 +197,39 @@ describe('keys on whole-song players without a note-on', { timeout: 120_000 }, (
     expect(await press()).toBeLessThan(1e-4);
   });
 
+  // The player's wave is 8 bytes at four times the table period. An instrument is a list of semitones, one per tick, so its
+  // keys sound at the mean of them. The third voice's wave (instruments 1 and 3) crosses zero twice in a cycle.
+  it.each([[1, [0], 2], [3, [0, 4, 7], 2], [4, [0, 0, 0, 0, 12], 1]])('a key on Rob Hubbard ST instrument %i sounds at the pitch of the grid note', async (id, semitones, crossingsPerCycle) => {
+    row = ROB_HUBBARD_ST;
+    RobHubbardSTKeyEngine.getInstance().dispose(); // its node belongs to an earlier test's player
+    const store = row.store();
+    registerFormatStore({ getState: () => store });
+    expect(parseRobHubbardSTFile(songBuffer(RHO), 'battleships.rho').instruments.map((i) => i.synthType)).toEqual(Array(4).fill('RobHubbardSTSynth'));
+    const synth = new WholeSongKeyboardSynth(row.type);
+    synth.set('instrumentIndex', id - 1);
+    for (const [key, xmNote] of [['C3', 37], ['C4', 49]] as const) {
+      synth.triggerAttack(key, undefined, 1);
+      await landed();
+      const expected = crossingsPerCycle * 3546895 / (4 * xmNoteToPeriod(xmNote)) / 8 * semitones.reduce((s, k) => s + 2 ** (k / 12), 0) / semitones.length;
+      const played = crossings();
+      console.log(`[rho] instrument ${id} ${key}: ${played.toFixed(0)} Hz, expected ${expected.toFixed(0)} Hz`);
+      expect(Math.abs(played / expected - 1)).toBeLessThan(0.03);
+      synth.triggerRelease(key);
+      await landed();
+    }
+  });
+
+  it('a Rob Hubbard ST instrument the song never plays says so', () => {
+    row = ROB_HUBBARD_ST;
+    const store = row.store();
+    registerFormatStore({ getState: () => store });
+    told.length = 0;
+    const synth = new WholeSongKeyboardSynth(row.type);
+    synth.set('instrumentIndex', 1);
+    synth.triggerAttack('C3', undefined, 1);
+    expect(told).toEqual(['The song never plays instrument 2 and the file gives it no volume, so this key has no sound.']);
+  });
+
   it('a Psycle machine whose Windows plugin is missing says so once', async () => {
     row = TABLE[0];
     const store = row.store();
@@ -198,6 +245,7 @@ describe('keys on whole-song players without a note-on', { timeout: 120_000 }, (
     ['StoneTrackerSynth', 'C4', 'StoneTracker has only the notes C-1 to B-3'],
     ['MusicMakerSynth', 'C4', 'MusicMaker has only the notes C-1 to B-3'],
     ['TFMSynth', 'B0', 'TFM Music Maker has only the notes C-1 to B-7'],
+    ['RobHubbardSTSynth', 'B7', 'Rob Hubbard ST has only the notes C-0 to G#5'],
   ])('%s: a key outside the range says so', (type, note, range) => {
     row = TABLE.find((r) => r.type === type)!;
     const store = row.store();
