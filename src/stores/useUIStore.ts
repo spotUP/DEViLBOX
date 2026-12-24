@@ -346,6 +346,9 @@ interface UIStore {
   toggleChannelNames: () => void;
 }
 
+/** The running auto-revert of a timed status message. */
+let statusTimeout: ReturnType<typeof setTimeout> | null = null;
+
 export const useUIStore = create<UIStore>()(
   persist(
     immer((set, get) => ({
@@ -615,18 +618,14 @@ export const useUIStore = create<UIStore>()(
 
           // Always cancel any pending auto-revert timer when a new message is set,
           // so a previous timed message can't silently overwrite live progress updates.
-          const win = window as unknown as Record<string, unknown>;
-          if (win._statusTimeout) {
-            clearTimeout(win._statusTimeout as ReturnType<typeof setTimeout>);
-            win._statusTimeout = null;
-          }
+          if (statusTimeout) clearTimeout(statusTimeout);
+          statusTimeout = null;
 
           if (timeout > 0) {
-            win._statusTimeout = setTimeout(() => {
+            statusTimeout = setTimeout(() => {
               // We need to use the store's set method directly here as we're in a timeout
               const prevMsg = useUIStore.getState().prevStatusMessage;
               useUIStore.getState().setStatusMessage(prevMsg || 'All Right', false, 0);
-              win._statusTimeout = null;
             }, timeout);
           }
         }),

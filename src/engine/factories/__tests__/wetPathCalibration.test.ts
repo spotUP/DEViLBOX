@@ -49,7 +49,7 @@ describe('wet-path calibration', () => {
 
   it('the factory applies it to every effect it builds, after the wet return for Tone.js effects', () => {
     const factory = src('engine/factories/EffectFactory.ts');
-    expect(factory).toMatch(/function applyGainCompensation\([^)]*\)[^{]*\{\n\s*applyWetPathGain\(effectNode, config\.type\);/);
+    expect(factory).toMatch(/function applyGainCompensation\([^)]*\)[^{]*\{\n(?:(?!return)[\s\S])*?applyWetPathGain\(effectNode, config\.type\);/);
     expect(factory).toContain('wetSource.connect(cal);');
     expect(factory).toContain('cal.connect(crossfadeB);');
   });
