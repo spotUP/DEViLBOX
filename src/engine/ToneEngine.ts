@@ -169,6 +169,8 @@ import {
   disposeChannelOutputs as _disposeChannelOutputs,
   setChannelStripDestination as _setChannelStripDestination,
   setChannelStripDubTap as _setChannelStripDubTap,
+  setChannelStripInsert as _setChannelStripInsert,
+  type StripInsert,
   setChannelBaseDestination as _setChannelBaseDestination,
   setChannelAlignment as _setChannelAlignment,
   getChannelLevels as _getChannelLevels,
@@ -5966,6 +5968,7 @@ export class ToneEngine {
   }
   public setChannelStripDestination(channelIndex: number, destination: Tone.InputNode | null): void { _setChannelStripDestination(this._channelCtx, channelIndex, destination); }
   public setChannelStripDubTap(channelIndex: number, tap: Tone.InputNode | null): void { _setChannelStripDubTap(this._channelCtx, channelIndex, tap); }
+  public setChannelStripInsert(channelIndex: number, insert: StripInsert | null): void { _setChannelStripInsert(this._channelCtx, channelIndex, insert); }
   public setMixerChannelVolume(channelIndex: number, volumeDb: number): void { _setMixerChannelVolume(this._channelCtx, channelIndex, volumeDb); }
   /** The channel's pan as its knob shows it: on its strip, and on its slot when a player engine renders the channel. */
   public setMixerChannelPan(channelIndex: number, pan: number): void {

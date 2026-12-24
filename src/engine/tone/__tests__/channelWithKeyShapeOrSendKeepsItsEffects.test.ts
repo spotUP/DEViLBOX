@@ -14,7 +14,8 @@ import type { InstrumentEffectGroup, SlotInstruments } from '../ChannelRoutedEff
 /** Where the channel strip (the channel's Tone synths) plays its dub send. */
 const strip = vi.hoisted(() => ({ taps: new Map<number, AudioNode | null>() }));
 vi.mock('@/engine/ToneEngine', () => ({ getToneEngine: () => ({
-  setChannelStripDubTap(ch: number, node: AudioNode | null) { strip.taps.set(ch, node); }, masterEffectsInput: null }) }));
+  setChannelStripDubTap(ch: number, node: AudioNode | null) { strip.taps.set(ch, node); },
+  setChannelStripInsert() {}, masterEffectsInput: null }) }));
 vi.mock('@/hooks/drumpad/useMIDIPadRouting', () => ({ getDrumPadEngine: () => null }));
 
 const SR = 48000;

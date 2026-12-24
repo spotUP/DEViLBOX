@@ -8,6 +8,7 @@ import { getSendBusManager } from '../SendBusManager';
 import { AlignDelay } from './AlignDelay';
 import { SongSeparationStage } from '../songSeparation';
 import { connectAudio } from './connectAudio';
+import { getNativeAudioNode } from '@utils/audio-context';
 import { endWorklet } from '../audio/endWorklet';
 import { isChannelSilenced } from '@/lib/tracker/channelDim';
 
@@ -303,8 +304,52 @@ function rewire(ctx: ChannelRoutingContext, channelIndex: number, previous: Tone
   if (!out) return;
   const next = destinationOf(ctx, channelIndex);
   if (previous === next) return;
-  try { if (previous) out.channel.disconnect(previous); } catch { /* already gone with its effect */ }
-  out.channel.connect(next);
+  leaveFor(ctx, channelIndex, out.channel, previous);
+  joinTo(ctx, channelIndex, out.channel, next);
+}
+
+/** Nodes between a channel's fader and its place in the mix: the channel's dub shape (ChannelRoutedEffectsManager). */
+export interface StripInsert { input: AudioNode; output: AudioNode }
+
+/** Kept across strip rebuilds, as the destinations are. The dub send is taken in front of it: it has a shape of its own. */
+const stripInserts = new WeakMap<ChannelRoutingContext['channelOutputs'], Map<number, StripInsert>>();
+
+function stripExit(ctx: ChannelRoutingContext, channelIndex: number, channel: Tone.Channel): Tone.Channel | AudioNode {
+  return mapOf(stripInserts, ctx).get(channelIndex)?.output ?? channel;
+}
+
+function joinTo(ctx: ChannelRoutingContext, channelIndex: number, channel: Tone.Channel, destination: Tone.InputNode): void {
+  const insert = mapOf(stripInserts, ctx).get(channelIndex);
+  if (insert) connectAudio(insert.output, destination);
+  else channel.connect(destination);
+}
+
+/** Take the strip's exit off `destination`; its sends stay. */
+function leaveFor(ctx: ChannelRoutingContext, channelIndex: number, channel: Tone.Channel, destination: Tone.InputNode | null): void {
+  if (!destination) return;
+  const insert = mapOf(stripInserts, ctx).get(channelIndex);
+  try {
+    if (insert) insert.output.disconnect(getNativeAudioNode(destination) ?? destination as unknown as AudioNode);
+    else channel.disconnect(destination);
+  } catch { /* already gone with its effect */ }
+}
+
+/** Play the strip into the mix (and its send buses) through `insert`, or directly with null. */
+export function setChannelStripInsert(ctx: ChannelRoutingContext, channelIndex: number, insert: StripInsert | null): void {
+  const inserts = mapOf(stripInserts, ctx);
+  const previous = inserts.get(channelIndex) ?? null;
+  if (previous === insert) return;
+  const channel = ctx.channelOutputs.get(channelIndex)?.channel;
+  if (channel) {
+    leaveFor(ctx, channelIndex, channel, destinationOf(ctx, channelIndex));
+    if (previous) channel.disconnect(previous.input);
+  }
+  if (insert) inserts.set(channelIndex, insert);
+  else inserts.delete(channelIndex);
+  if (!channel) return;
+  if (insert) channel.connect(insert.input);
+  joinTo(ctx, channelIndex, channel, destinationOf(ctx, channelIndex));
+  getSendBusManager().attachSource('strip', channelIndex, stripExit(ctx, channelIndex, channel));
 }
 
 /** The strip's mixer output: a group's input, or the master with null. `panned`: the same place for a strip with a pan of its own. */
@@ -385,13 +430,15 @@ export function getChannelOutput(ctx: ChannelRoutingContext, channelIndex: numbe
     connectAudio(chainOutput, filterInput);
     connectAudio(filterOutput, channel);
     channel.connect(scope);
-    channel.connect(destinationOf(ctx, channelIndex));
+    const insert = mapOf(stripInserts, ctx).get(channelIndex);
+    if (insert) channel.connect(insert.input);
+    joinTo(ctx, channelIndex, channel, destinationOf(ctx, channelIndex));
     const dubTap = stripDubTapsOf(ctx).get(channelIndex);
     if (dubTap) channel.connect(dubTap);
 
     const align = new AlignDelay(join, chainInput);
     align.set(mapOf(alignSeconds, ctx).get(channelIndex) ?? 0);
-    getSendBusManager().attachSource('strip', channelIndex, channel);
+    getSendBusManager().attachSource('strip', channelIndex, stripExit(ctx, channelIndex, channel));
 
     ctx.channelOutputs.set(channelIndex, {
       align,
@@ -900,6 +947,8 @@ export function disposeChannelOutputs(ctx: ChannelRoutingContext): void {
 
   ctx.channelOutputs.forEach((channelOutput, channelIndex) => {
     getSendBusManager().detachSource('strip', channelIndex);
+    // The insert outlives the strip: left connected, it would also play into a destination the rebuilt strip has left.
+    mapOf(stripInserts, ctx).get(channelIndex)?.output.disconnect();
     channelOutput.align.dispose();
     channelOutput.separation?.dispose();
     try {

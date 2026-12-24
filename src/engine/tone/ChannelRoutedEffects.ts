@@ -76,6 +76,8 @@ export { DUB_OUTPUT_BASE, registerDubOutputBase, dubOutputBaseOf };
 
 /** Isolation slots an engine offers when it does not say (UADE, Hively, Furnace...). */
 const DEFAULT_ISOLATION_SLOTS = 4;
+/** A shape turned off fades out in ChannelShapeStage first; its nodes leave the strip after this. */
+const STRIP_SHAPE_FADE_MS = 60;
 
 /** One isolation slot to build: the channels it renders and the chain they share. */
 export interface PlannedIsolationSlot {
@@ -355,6 +357,10 @@ export type ChannelStripRouter = (channelIndex: number, destination: AudioNode |
 /** How an activation attempt ended: wired, no path yet, carried by the whole-mix tap, or no longer wanted. */
 type DubActivation = 'wired' | 'unavailable' | 'fallback' | 'cancelled';
 
+/** The engine module, loaded on demand (it imports this file). One shared promise: strip insert and dub tap ask for it at the same moment. */
+let toneEngineModule: Promise<typeof import('../ToneEngine')> | null = null;
+const loadToneEngine = () => (toneEngineModule ??= import('../ToneEngine'));
+
 export class ChannelRoutedEffectsManager {
   private slots: (IsolationSlot | null)[] = [];
   private masterEffectsInput: Tone.Gain;
@@ -439,6 +445,8 @@ export class ChannelRoutedEffectsManager {
   private toldWithoutOutput = new Set<string>();
   /** The dub shape of the channel's synths, between the channel strip and the send, while the slot shapes the samples. */
   private stripShapes = new Map<number, { input: GainNode; out: GainNode; stage: ChannelShapeStage }>();
+  /** The dub shape of the channel's synths in the main mix, behind the strip's fader; the slot or insert shapes the samples. */
+  private stripMixShapes = new Map<number, { input: GainNode; output: GainNode; stage: ChannelShapeStage }>();
 
   constructor(masterEffectsInput: Tone.Gain) {
     this.masterEffectsInput = masterEffectsInput;
@@ -795,6 +803,7 @@ export class ChannelRoutedEffectsManager {
     // The whole mix follows strip 1 when the engine gives no per-channel audio.
     if (ch === 0) { const { kind, value } = this.getEffectiveChannelShape(0); this.dubBus?.setWholeMixShape(kind, value); }
     void this._syncShapeInsert(ch);
+    this._shapeStripMix(ch);
     const fx = this.getPerChannelFx(ch);
     if (fx) this._applyShapeTo(ch, fx);
     else if (this.getEffectiveChannelShape(ch).kind !== 'off') this._ensureDubChannel(ch);
@@ -850,6 +859,43 @@ export class ChannelRoutedEffectsManager {
       this.stripShapes.set(ch, { input, out, stage });
       void this._tapStrip(ch, input);
     }
+  }
+
+  /** Shape the channel's synths in the main mix. They play into the strip, which no engine slot carries. */
+  private _shapeStripMix(ch: number): void {
+    const { kind, value } = this.getEffectiveChannelShape(ch);
+    let built = this.stripMixShapes.get(ch);
+    if (!built) {
+      const ctx = kind === 'off' ? undefined : getNativeAudioNode(this.masterEffectsInput)?.context;
+      if (!ctx) return;
+      const input = ctx.createGain();
+      const output = ctx.createGain();
+      built = { input, output, stage: new ChannelShapeStage(ctx, input, output, output.gain) };
+      this.stripMixShapes.set(ch, built);
+      void this._insertInStrip(ch, built);
+    }
+    built.stage.set(kind, value);
+    if (kind !== 'off') return;
+    // Out of the strip once the stage has faded to the plain sound, unless a shape came back meanwhile.
+    const fading = built;
+    setTimeout(() => {
+      if (this.stripMixShapes.get(ch) === fading && this.getEffectiveChannelShape(ch).kind === 'off') this._dropStripMixShape(ch);
+    }, STRIP_SHAPE_FADE_MS);
+  }
+
+  private _dropStripMixShape(ch: number): void {
+    const built = this.stripMixShapes.get(ch);
+    if (!built) return;
+    this.stripMixShapes.delete(ch);
+    void this._insertInStrip(ch, null).then(() => { built.stage.dispose(); built.input.disconnect(); built.output.disconnect(); });
+  }
+
+  /** Put the shape between the channel's Tone strip and the mix, or take it out with null (setChannelStripInsert). */
+  private async _insertInStrip(ch: number, insert: { input: GainNode; output: GainNode } | null): Promise<void> {
+    try {
+      const { getToneEngine } = await loadToneEngine();
+      getToneEngine().setChannelStripInsert(ch, insert);
+    } catch { /* engine not ready */ }
   }
 
   /** Get the per-channel effect chain for a tracker channel. */
@@ -1071,6 +1117,7 @@ export class ChannelRoutedEffectsManager {
   private async _syncAllShapeInserts(engine?: IsolationCapableEngine): Promise<void> {
     const channels = (getMixerStoreRefOrNull()?.getState() as { channels?: MixerChannelState[] } | undefined)?.channels ?? [];
     for (let ch = 0; ch < Math.min(channels.length, MAX_DUB_CHANNELS); ch++) {
+      this._shapeStripMix(ch);
       if ((channels[ch]?.dubShape ?? 'off') !== 'off') await this._syncShapeInsert(ch, engine);
     }
   }
@@ -1261,7 +1308,7 @@ export class ChannelRoutedEffectsManager {
   /** Send the channel's Tone strip into its dub send too, or stop with null (setChannelStripDubTap). */
   private async _tapStrip(channelIndex: number, gain: GainNode | null): Promise<void> {
     try {
-      const { getToneEngine } = await import('../ToneEngine');
+      const { getToneEngine } = await loadToneEngine();
       getToneEngine().setChannelStripDubTap(channelIndex, gain);
     } catch { /* engine not ready */ }
   }
@@ -2005,6 +2052,7 @@ export class ChannelRoutedEffectsManager {
     }
     // On dispose, also clear consumer requests (they won't survive a new manager)
     this.sidechainConsumers.clear();
+    for (const ch of [...this.stripMixShapes.keys()]) this._dropStripMixShape(ch);
     this._teardownDubWiring();
   }
 }
@@ -2141,7 +2189,7 @@ export async function settleChannelIsolationBeforeRender(): Promise<void> {
 async function rebuildForNewEngine(started: boolean): Promise<void> {
   try {
     const [{ useAudioStore }, { getToneEngine }, { scheduleWasmEffectRebuild }, { targetsChannels }] = await Promise.all([
-      import('../../stores/useAudioStore'), import('../ToneEngine'), import('../../stores/useMixerStore'), import('./sidechainKey'),
+      import('../../stores/useAudioStore'), loadToneEngine(), import('../../stores/useMixerStore'), import('./sidechainKey'),
     ]);
     await refreshChannelIsolation();
     const effects = useAudioStore.getState().masterEffects;
