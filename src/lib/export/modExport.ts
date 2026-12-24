@@ -12,19 +12,22 @@
  *     uses.
  *   - sample slots by instrument id (a song with empty slots keeps its gaps), with
  *     each sample's finetune and default volume.
+ *   - an instrument with its own note offset or fixed period (MOD has neither) moves its cells and
+ *     puts the rest in its finetune (moduleSlotPitch.ts).
  *   - MOD cell effTyp is the raw 0-F ProTracker effect nibble (MODParser assigns
  *     effTyp = rawEffect directly), so effTyp/eff round-trip verbatim.
  */
 
 import type { TrackerSong } from '@engine/TrackerReplayer';
 import type { InstrumentConfig, TrackerCell } from '@/types';
-import { cellPeriod } from '@/lib/amiga/periodNotes';
+import { PT_FIRST_NOTE, PT_LAST_NOTE, cellPeriod, noteToPeriod } from '@/lib/amiga/periodNotes';
 import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
 import { droppedRowsWarnings, leftOutInstrumentsWarning } from './moduleSampleInstruments';
 import { isWavBuffer, parseWavToAudioBuffer } from '@utils/audio/wavParser';
 import { bufferToAmigaPcm8 } from '@lib/audio/amigaPcm8';
 import { originalSampleIfUnchanged } from '@lib/import/InstrumentConverter';
 import { exportLoopPoints } from './exportLoopPoints';
+import { instrumentUse, outsideModWarning, slotPitch } from './moduleSlotPitch';
 import { buildPSKcChunk } from '@/lib/amiga/pskcColors';
 import { modChannelsForTag, modTagForChannels, SOUNDTRACKER_15, SOUNDTRACKER_15_LENGTH_OFFSET } from '@lib/import/formats/MODParser';
 
@@ -101,6 +104,15 @@ export async function exportSongToMOD(
   // ── Samples: extract 8-bit signed PCM + header fields per instrument slot ────
   interface SampleSlot { name: string; pcm: Int8Array; finetune: number; volume: number; loopStart: number; loopLen: number; }
   const slots: SampleSlot[] = [];
+  // Only an instrument with a note offset or fixed period of its own: every other cell keeps the period it has.
+  const pitches = new Map(song.instruments
+    .filter((i) => i.metadata?.modPlayback?.usePeriodPlayback && (i.metadata.modPlayback.relativeNote || i.metadata.modPlayback.fixedPeriod))
+    .map((i) => {
+      // Cells here are ProTracker-named, so note 25 is OpenMPT's 61 whatever the song came from.
+      const { rateAt61, shift, fixedNote } = slotPitch(i, 'MOD', song.format, 'mod', 0);
+      const semitones = 12 * Math.log2(rateAt61 * (i.sample?.sampleRate || 8363) / 8287);
+      return [i.id, { shift, fixedNote: fixedNote === undefined ? undefined : 25, finetune: Math.round(semitones * 8) }];
+    }));
   const leftOut: InstrumentConfig[] = [];
   for (let i = 0; i < MAX_SAMPLES; i++) {
     // Slot i+1 is the instrument with that id - not the i-th in the list.
@@ -139,7 +151,7 @@ export async function exportSongToMOD(
     slots.push({
       name: (inst?.name ?? '').slice(0, 22),
       pcm: evenPcm,
-      finetune: inst?.metadata?.modPlayback?.finetune ?? 0,
+      finetune: pitches.get(i + 1)?.finetune ?? inst?.metadata?.modPlayback?.finetune ?? 0,
       // An empty slot keeps the volume the file gave it (a sample-less slot with volume 64 is real).
       volume: evenPcm.length > 0 ? vol : (importMetadata?.modData?.emptySlotVolumes?.[i + 1] ?? 0),
       loopStart: loopStartBytes,
@@ -214,13 +226,24 @@ export async function exportSongToMOD(
 
   // ── Patterns: 4-byte ProTracker cells (sample split across byte0/byte2) ──────
   let pos = HEADER;
+  const { starts } = instrumentUse(patterns, song.songPositions, 'MOD');
+  let outsideMod = 0;
   for (let p = 0; p < numPatterns; p++) {
     const pat = patterns[p];
+    const running = starts.get(p) ?? [];
     // FLT8 writes each pattern as two 4-channel halves: channels 1-4, then 5-8.
     for (const [chFrom, chTo] of orderScale === 2 ? [[0, 4], [4, 8]] : [[0, NUM_CHANNELS]]) for (let row = 0; row < ROWS; row++) {
       for (let ch = chFrom; ch < chTo; ch++) {
         const cell: TrackerCell | undefined = pat?.channels[ch]?.rows[row];
-        const period = cellPeriod(cell);
+        if (cell?.instrument) running[ch] = cell.instrument;
+        const pitch = pitches.get(running[ch]);
+        let period = cellPeriod(cell);
+        // Not `period > 0`: a wave named by its heard pitch may lie above the period table and still move into it.
+        if (pitch && cell && cell.note >= 1 && cell.note <= 96) {
+          const note = (pitch.fixedNote ?? cell.note) + pitch.shift;
+          if (note < PT_FIRST_NOTE || note > PT_LAST_NOTE) outsideMod++;
+          period = noteToPeriod(Math.max(1, Math.min(72, note)));
+        }
         // The cell holds all 8 instrument bits (FLT8 files set the top ones); write them back as read.
         const sample = (cell?.instrument ?? 0) & 0xFF;
         let effect = (cell?.effTyp ?? 0) & 0x0F;
@@ -244,6 +267,8 @@ export async function exportSongToMOD(
       }
     }
   }
+
+  if (outsideMod > 0) warnings.push(outsideModWarning(outsideMod));
 
   // ── Sample PCM (8-bit signed) ───────────────────────────────────────────────
   for (const s of slots) {

@@ -19,10 +19,11 @@ const ENDLESS = 'public/data/songs/mcmd/- unknown/endless piracy crack intro.mcm
 const MOD = 'src/__tests__/fixtures/micro15-goto80.mod';
 
 /** Per instrument, the largest distance in cents between a note's sample rate in the editor and in the exported file. */
-async function centsOff(song: TrackerSong, format: 'mod' | 'xm' | 'it' | 's3m'): Promise<Record<number, number>> {
+async function centsOff(song: TrackerSong, format: 'mod' | 'xm' | 'it' | 's3m', writer: 'openmpt' | 'protracker' = 'openmpt'): Promise<Record<number, number>> {
   const { exportWithOpenMPT } = await import('../OpenMPTExporter');
   const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
-  const out = await exportWithOpenMPT(song.patterns, song.instruments, song.songPositions, { format, moduleName: 'x', songFormat: song.format });
+  const { exportSongToMOD } = await import('../modExport');
+  const out = writer === 'protracker' ? { data: (await exportSongToMOD(song)).blob } : await exportWithOpenMPT(song.patterns, song.instruments, song.songPositions, { format, moduleName: 'x', songFormat: song.format });
   expect(await osl.loadModule(await out.data.arrayBuffer())).toBeTruthy();
   const off: Record<number, number> = {};
   for (let p = 0; p < song.patterns.length; p++) {
@@ -50,4 +51,28 @@ for (const [name, load] of SONGS) it.each(['mod', 'xm', 'it', 's3m'] as const)(`
   const off = await centsOff(await load(), format);
   expect(Object.keys(off).length).toBeGreaterThan(2);
   for (const cents of Object.values(off)) expect(Math.abs(cents)).toBeLessThan(25);
+});
+
+// The ProTracker writer (nativeExportRouter 'mod': a layout-less Amiga song kept as format MOD).
+for (const [name, load] of SONGS) it(`${name} song keeps its pitch through the ProTracker writer`, async () => {
+  const off = await centsOff({ ...await load(), format: 'MOD' }, 'mod', 'protracker');
+  expect(Object.keys(off).length).toBeGreaterThan(2);
+  for (const cents of Object.values(off)) expect(Math.abs(cents)).toBeLessThan(25);
+});
+
+it('a note offset and a fixed period reach the ProTracker file, on cells without an instrument number too', async () => {
+  const { exportSongToMOD } = await import('../modExport');
+  const song = await parseMODFile(read(MOD), 'micro.mod');
+  const [offset, drum] = song.instruments.filter((i) => i.sample?.audioBuffer && i.id <= 31);
+  offset.metadata!.modPlayback = { ...offset.metadata!.modPlayback!, finetune: 0, relativeNote: 12, fixedPeriod: undefined };
+  drum.metadata!.modPlayback = { ...drum.metadata!.modPlayback!, finetune: 0, relativeNote: 0, fixedPeriod: 214 };
+  const rows = song.patterns[0].channels[0].rows;
+  const blank = { instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0, period: undefined };
+  rows[0] = { ...rows[0], ...blank, note: 13, instrument: offset.id };
+  rows[1] = { ...rows[1], ...blank, note: 15 };
+  rows[2] = { ...rows[2], ...blank, note: 13, instrument: drum.id };
+  rows[3] = { ...rows[3], ...blank, note: 30 };
+  const mod = new Uint8Array(await (await exportSongToMOD(song)).blob.arrayBuffer());
+  const again = (await parseMODFile(mod.buffer as ArrayBuffer, 'again.mod')).patterns[0].channels[0].rows;
+  expect([0, 1, 2, 3].map((r) => again[r].period)).toEqual([428, 381, 214, 214]);
 });
