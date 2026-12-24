@@ -89,7 +89,7 @@ export class ASCSynth extends MAMEBaseSynth {
     if (!this.workletNode || this._disposed) return;
     this.workletNode.port.postMessage({
       type: 'noteOff',
-      note: 0,
+      note: this.currentNote,
       time,
     });
   }

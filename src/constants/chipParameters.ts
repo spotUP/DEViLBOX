@@ -690,7 +690,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       { key: 'algorithm', label: 'Algorithm', group: 'FM', type: 'knob', min: 0, max: 15, step: 1, default: 0, formatValue: 'int' },
       { key: 'feedback', label: 'Feedback', group: 'FM', type: 'knob', min: 0, max: 7, step: 1, default: 0, formatValue: 'int' },
       { key: 'waveform', label: 'Waveform', group: 'FM', type: 'knob', min: 0, max: 6, step: 1, default: 0, formatValue: 'int' },
-      { key: 'tl', label: 'Total Level', group: 'Operator', type: 'knob', min: 0, max: 127, step: 1, default: 0, formatValue: 'int' },
+      { key: 'tl', label: 'Total Level', group: 'Operator', type: 'knob', min: 0, max: 127, step: 1, default: 8, formatValue: 'int' },
       { key: 'ar', label: 'Attack Rate', group: 'Envelope', type: 'knob', min: 0, max: 31, step: 1, default: 31, formatValue: 'int' },
       { key: 'd1r', label: 'Decay 1 Rate', group: 'Envelope', type: 'knob', min: 0, max: 31, step: 1, default: 0, formatValue: 'int' },
       { key: 'd2r', label: 'Decay 2 Rate', group: 'Envelope', type: 'knob', min: 0, max: 31, step: 1, default: 0, formatValue: 'int' },

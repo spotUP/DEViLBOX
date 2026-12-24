@@ -55,6 +55,7 @@ public:
         for (int i = 0; i < 32; i++) {
             m_channel[i] = Channel();
         }
+        setDefaultChannels();
         m_status = 0;
         m_extMemAddress = 0;
         m_extMemData = 0;
@@ -66,43 +67,29 @@ public:
         uint32_t maxSize = ROM_SIZE - offset;
         uint32_t copySize = std::min(size, maxSize);
         memcpy(&m_rom[offset], data, copySize);
-
-        // After loading ROM, initialize all channels with default sample configuration
-        initializeDefaultSamples();
+        m_romLoaded = true;
     }
 
     /**
-     * Initialize all channels with a default test waveform
-     * Creates a 1024-sample sawtooth wave at the start of ROM
+     * Point every channel at two cycles of a square wave. The wave lies outside the ROM, so a loaded ROM stays whole.
      */
-    void initializeDefaultSamples() {
-        // Generate a simple square wave (1024 samples, 16-bit)
-        // Using positive-only values to avoid sign-adjustment issues
-        const int WAVE_SIZE = 1024;
-        uint16_t* rom16 = reinterpret_cast<uint16_t*>(m_rom);
+    void setDefaultChannels() {
         for (int i = 0; i < WAVE_SIZE; i++) {
-            // Square wave: alternating high/low
-            rom16[i] = (i & (WAVE_PERIOD / 2)) ? 0x4000 : 0x0000;
+            // 0x2000 and -0x2000: the chip stores a negative sample with its lower 15 bits inverted
+            m_wave[i] = static_cast<int16_t>((i & (WAVE_PERIOD / 2)) ? 0x2000 : 0x9fff);
         }
 
-        // Configure all 32 channels to use this test sample
         for (int ch = 0; ch < 32; ch++) {
             Channel& c = m_channel[ch];
-            // RF5C400 uses 20-bit sample addresses (startH << 16 | startL)
-            c.startH = 0;               // Start high word
-            c.startL = 0;               // Start low word
+            c.defaultWave = true;
             c.endL = WAVE_SIZE - 1;     // End address (words)
-            c.endHloopH = 0;            // End high / Loop high
             c.loopL = WAVE_SIZE;        // Loop length (words)
-            c.freq = 0x1000;            // Default frequency
-            c.pan = 0x0F;               // Center pan
-            c.volume = 0xFF;            // Max volume
-            c.attack = 0x00;            // Fast attack
+            c.volume = TYPE_16 << 8;    // 16-bit samples
             c.decay = 0x100;            // No decay (0x00 is the fastest)
-            c.release = 0x7F;           // Medium release
         }
     }
 
+    static constexpr int WAVE_SIZE = 1024;   // The default wave, in words
     static constexpr int WAVE_PERIOD = 512;  // One cycle of the default wave, in words
 
     // Note interface for DEViLBOX
@@ -137,14 +124,13 @@ public:
         chan.step = ((freqReg & 0x1fff) << (freqReg >> 13)) * 4;
         chan.freq = freqReg;
 
-        // NOTE: Don't overwrite sample addresses - use the ones from initializeDefaultSamples()
-        // Only update volume and pan for the velocity
-        chan.volume = velocity | (TYPE_16 << 8); // 16-bit samples
+        // The low byte is an attenuation: 0 is the loudest, each step 0.28 dB down. The high byte is the sample format.
+        chan.volume = (chan.volume & 0xFF00) | (127 - std::min(velocity, 127));
         chan.pan = 0x2323; // Center: the pan table is silent from 0x47 up
 
         // Start envelope - use instant attack for testing (envLevel = 1.0)
         // In production, would use proper ADSR from channel.attack register
-        chan.pos = 0;
+        chan.pos = channelStart(chan) << 16;
         chan.envPhase = PHASE_ATTACK;
         chan.envLevel = 1.0;  // Instant attack for testing (was 0.0)
         chan.envStep = 0.0;   // No ramp needed since we start at max
@@ -243,6 +229,8 @@ private:
         uint64_t step = 0;
         uint16_t keyon = 0;
 
+        bool defaultWave = false;  // Plays the built-in wave, not the ROM
+
         uint8_t envPhase = 0;
         double envLevel = 0.0;
         double envStep = 0.0;
@@ -251,6 +239,8 @@ private:
 
     // ROM
     uint8_t m_rom[ROM_SIZE] = {0};
+    bool m_romLoaded = false;
+    int16_t m_wave[WAVE_SIZE] = {0};
 
     // Lookup tables
     int m_volumeTable[256] = {0};
@@ -341,6 +331,10 @@ private:
             m_rrTable[i] = 0.0;
     }
 
+    static uint64_t channelStart(const Channel& chan) {
+        return (static_cast<uint64_t>(chan.startH & 0xFF00) << 8) | chan.startL;
+    }
+
     inline uint8_t decode80(uint8_t val) {
         return (val & 0x80) ? ((val & 0x7f) + 0x1f) : val;
     }
@@ -362,10 +356,7 @@ private:
                 int ch = data & 0x1f;
                 switch (data & 0x60) {
                     case 0x60: // Key on
-                        m_channel[ch].pos =
-                            (static_cast<uint64_t>(m_channel[ch].startH & 0xFF00) << 8) |
-                            m_channel[ch].startL;
-                        m_channel[ch].pos <<= 16;
+                        m_channel[ch].pos = channelStart(m_channel[ch]) << 16;
 
                         m_channel[ch].envPhase = PHASE_ATTACK;
                         m_channel[ch].envLevel = 0.0;
@@ -413,6 +404,9 @@ private:
     void writeChannelRegister(int ch, int reg, uint16_t data) {
         Channel& chan = m_channel[ch];
 
+        // A channel given a sample address plays from the ROM
+        if (reg <= 0x05 && reg != 0x02) chan.defaultWave = false;
+
         switch (reg) {
             case 0x00: chan.startH = data; break;
             case 0x01: chan.startL = data; break;
@@ -440,7 +434,7 @@ private:
         for (int ch = 0; ch < 32; ch++) {
             Channel& chan = m_channel[ch];
 
-            uint64_t start = (static_cast<uint64_t>(chan.startH & 0xFF00) << 8) | chan.startL;
+            uint64_t start = channelStart(chan);
             uint64_t end = (static_cast<uint64_t>(chan.endHloopH & 0xFF) << 16) | chan.endL;
             uint64_t loop = (static_cast<uint64_t>(chan.endHloopH & 0xFF00) << 8) | chan.loopL;
             uint64_t pos = chan.pos;
@@ -457,7 +451,8 @@ private:
             if (chan.envPhase == PHASE_NONE) continue;
 
             // Read sample
-            int16_t tmp = readWord((pos >> 16) << 1);
+            // The default wave is silent until a ROM is loaded
+            int16_t tmp = !chan.defaultWave ? readWord((pos >> 16) << 1) : m_romLoaded ? m_wave[(pos >> 16) % WAVE_SIZE] : 0;
             int32_t sample;
 
             switch (type) {

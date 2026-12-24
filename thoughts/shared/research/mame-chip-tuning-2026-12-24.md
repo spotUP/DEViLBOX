@@ -77,12 +77,32 @@ old knob fault by a value.
 - No Roland ROM was available. The root pitches of real ROM waves are unknown, and every
   preset loops the first 256 samples.
 - C352 notes stop rising at one sixteenth of the output rate (3000 Hz at 48 kHz).
-- RF5C400 writes velocity as an attenuation, so velocity 127 is the quietest (level about
-  0.0014). Not changed: a fix raises the level by about 35 dB.
-- YMF271 note on rewrites the total level of all operators, so the Total Level knob acts only
-  on notes that already sound.
-- `loadROM` in C352, ICS2115 and RF5C400 writes the default wave over the start of a real ROM and
-  points every voice at it, so a loaded ROM is not heard through notes (read in the source, not run).
-- C352 note off releases the first active voice, not the voice of the note.
+- A real ROM carries no sample list the synths could read, so notes still play the built-in wave
+  after a ROM load. A voice plays from the ROM once it is given a sample address (C352
+  `configureVoice`, K054539 `configureChannel`, ICS2115 and RF5C400 `writeRegister`). The app
+  sends none of these by itself.
+- SWP00 plays the start of its ROM as one long sample: the MU50 sample directory is not read. No real
+  ROM was tried. Its volume offset is still 0, about 31 dB below the other PCM chips on a test wave.
+- The SWP00 Attack and Release knobs have no effect: every attack starts at full level, and note
+  off writes a fixed release speed. Read in the source, not changed.
 - The `controlChange` message of `public/mame/YMF271.worklet.js` still divides by 127. No
   sender was found in the source.
+
+## Follow-up: velocity, ROM, Total Level, note off (chiprest3)
+
+- Velocity: the RF5C400 volume register is an attenuation. Note on now writes 127 minus the
+  velocity. SWP00 had the same fault (global volume is an attenuation) and has the same fix.
+- ROM: the default wave of C352, ICS2115, RF5C400 and K054539 lies in its own buffer. `loadROM`
+  only copies data; the voices are set up in `initialize`. A voice leaves the default wave when it
+  gets a sample address. The chips stay silent until a ROM is loaded, as before.
+- YMF271: velocity is a separate attenuation on the carrier, added to the Total Level. The panel
+  default is now 8, the level the chip played at before. SWP00 Cutoff had the same fault.
+- Note off releases the voices of that note in C352, ICS2115, K054539 and YMF271 (the last two and
+  ICS2115 released the first or all voices). `C352Synth.ts` and `ASCSynth.ts` sent note 0.
+- K054539 played its default wave out of tune (its rate took A-4 as one step per sample).
+- The other synths of `wasm/chip-players/mame-wasm/` were read for the same four faults: none found.
+- RF5C400 level: -21.1 dB raw at velocity 127, so its volume offset is 21. Heard levels with offsets:
+  C352 -0.4, ICS2115 -0.3, K054539 2.2, YMF271 0.9, RF5C400 -0.1 dB.
+- SWP00 was silent with every ROM: the chip plays the samples before its address, and note on left the
+  address at 0. Its pitch was also clamped to one value per octave. Both are corrected, and the chip is
+  now in `CMakeLists.txt` (it had no build target).

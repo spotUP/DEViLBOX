@@ -172,6 +172,7 @@ struct YMF271Slot {
     uint8_t detune;
     uint8_t multiple;
     uint8_t tl;
+    uint8_t velocity_tl;
     uint8_t keyscale;
     uint8_t ar;
     uint8_t decay1rate, decay2rate;
@@ -309,14 +310,8 @@ public:
                     slot->block = (octave + 8) & 15;
                     slot->fns = static_cast<int>(std::min(4095.0, std::round(fns)));
 
-                    // Set TL for all operators
-                    if (op == 3) {
-                        // Carrier: velocity-scaled TL (lower = louder)
-                        slot->tl = 32 - static_cast<int>((velocity / 127.0f) * 24);
-                    } else {
-                        // Modulators: very low TL for strong modulation
-                        slot->tl = 8;
-                    }
+                    // Velocity takes level off the carrier, on top of its Total Level
+                    slot->velocity_tl = op == 3 ? 24 - static_cast<int>((velocity / 127.0f) * 24) : 0;
 
                     // Initialize envelope and LFO
                     init_envelope(slot);
@@ -326,6 +321,7 @@ public:
                     slot->active = 1;
                     slot->stepptr = 0;
                 }
+                m_group_note[g] = note;
                 return;
             }
         }
@@ -337,7 +333,7 @@ public:
         // Find and release matching notes
         for (int g = 0; g < NUM_GROUPS; g++) {
             int slot1 = g + (0 * 12);
-            if (m_slots[slot1].active) {
+            if (m_slots[slot1].active && m_group_note[g] == note) {
                 // Release all slots in group
                 for (int op = 0; op < 4; op++) {
                     int slotnum = g + (op * 12);
@@ -554,10 +550,11 @@ private:
     int m_lut_attenuation[16];
     int m_lut_total_level[128];
     int m_lut_env_volume[256];
+    int m_group_note[NUM_GROUPS] = {};  // MIDI note each group plays
 
     void reset_slot(YMF271Slot* slot) {
         std::memset(slot, 0, sizeof(YMF271Slot));
-        slot->tl = 127;
+        slot->tl = 8;  // The panel's default
         slot->ar = 31;
         slot->decay1rate = 0;
         slot->decay2rate = 0;
@@ -831,7 +828,7 @@ private:
         }
 
         int64_t env_volume = (m_lut_env_volume[255 - (slot->volume >> ENV_VOLUME_SHIFT)] * lfo_volume) >> 16;
-        int64_t volume = (env_volume * m_lut_total_level[slot->tl]) >> 16;
+        int64_t volume = (env_volume * m_lut_total_level[std::min(slot->tl + slot->velocity_tl, 127)]) >> 16;
 
         return volume;
     }

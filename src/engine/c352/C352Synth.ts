@@ -131,7 +131,7 @@ export class C352Synth extends MAMEBaseSynth {
     this.workletNode.port.postMessage({
       type: 'noteOff',
       time,
-      note: 0,
+      note: this.currentNote,
       voice: this.currentVoice,
     });
   }

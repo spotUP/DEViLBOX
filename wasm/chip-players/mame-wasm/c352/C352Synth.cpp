@@ -85,6 +85,9 @@ struct C352Voice {
     uint16_t wave_start;    // Sample start offset
     uint16_t wave_end;      // Sample end offset
     uint16_t wave_loop;     // Loop point offset
+
+    bool default_wave;      // Plays the built-in wave, not the ROM
+    int16_t note;           // MIDI note of the last noteOn, -1 for none
 };
 
 /**
@@ -139,6 +142,7 @@ public:
 
         // Reset all voices
         std::memset(m_voices, 0, sizeof(m_voices));
+        setDefaultVoices();
         m_random = 0x1234;
 
         m_isInitialized = true;
@@ -163,41 +167,22 @@ public:
     void loadROMJS(uint32_t offset, uintptr_t dataPtr, uint32_t size) {
         const uint8_t* data = reinterpret_cast<const uint8_t*>(dataPtr);
         loadROM(offset, data, size);
-
-        // After loading ROM, initialize all voices with default sample configuration
-        // This creates a simple sawtooth wave for testing
-        initializeDefaultSamples();
     }
 
     /**
-     * Initialize all voices with a default test waveform
-     * Creates one cycle of a sawtooth wave at the start of ROM
+     * Point every voice at one cycle of a sawtooth. The wave lies outside the ROM, so a loaded ROM stays whole.
      */
-    void initializeDefaultSamples() {
+    void setDefaultVoices() {
         for (int i = 0; i < WAVE_SIZE; i++) {
-            m_rom[i] = static_cast<uint8_t>((i * 2 - (WAVE_SIZE - 1)) * 8);
+            m_wave[i] = static_cast<uint8_t>((i * 2 - (WAVE_SIZE - 1)) * 8);
         }
 
-        // Configure all 32 voices to use this test sample
         for (int v = 0; v < NUM_VOICES; v++) {
             C352Voice* voice = &m_voices[v];
-            voice->wave_bank = 0;            // Bank 0
-            voice->wave_start = 0;           // Start at offset 0
+            voice->default_wave = true;
+            voice->note = -1;
             voice->wave_end = WAVE_SIZE - 1; // The last sample, played before the loop
-            voice->wave_loop = 0;            // Loop from start
-            voice->freq = 0x1000;            // Default frequency (middle C)
-            voice->flags = C352_FLG_LOOP;    // Enable looping
-
-            // Set default volume (max)
-            voice->vol_f = 0xFFFF;  // Max volume L/R
-            voice->vol_r = 0xFFFF;
-
-            // Initialize curr_vol to target values (skip volume ramping for test)
-            // This avoids the volume starting at 0 and slowly ramping up
-            voice->curr_vol[0] = 0xFF;  // Front Left
-            voice->curr_vol[1] = 0xFF;  // Front Right
-            voice->curr_vol[2] = 0xFF;  // Rear Left
-            voice->curr_vol[3] = 0xFF;  // Rear Right
+            voice->flags = C352_FLG_LOOP;
         }
     }
 
@@ -215,6 +200,7 @@ public:
         v->wave_loop = loop;
         v->freq = freq;
         v->flags = flags;
+        v->default_wave = false;
     }
 
     /**
@@ -282,6 +268,7 @@ public:
                 v->vol_f = (vol << 8) | vol;  // L/R equal
                 v->vol_r = (vol << 8) | vol;
 
+                v->note = note;
                 keyOn(i);
                 return;
             }
@@ -291,11 +278,9 @@ public:
     void noteOff(int note) {
         if (!m_isInitialized) return;
 
-        // Release first active voice
         for (int i = 0; i < NUM_VOICES; i++) {
-            if (m_voices[i].flags & C352_FLG_BUSY) {
+            if ((m_voices[i].flags & C352_FLG_BUSY) && m_voices[i].note == note) {
                 keyOff(i);
-                return;
             }
         }
     }
@@ -407,6 +392,7 @@ private:
     // Sample ROM
     uint8_t m_rom[MAX_ROM_SIZE];
     uint32_t m_rom_size;
+    uint8_t m_wave[WAVE_SIZE];
 
     uint8_t readROM(uint32_t addr) const {
         if (addr < m_rom_size) {
@@ -423,8 +409,8 @@ private:
             m_random = (m_random >> 1) ^ ((-(m_random & 1)) & 0xfff6);
             v.sample = m_random;
         } else {
-            // Read sample from ROM
-            int8_t s = static_cast<int8_t>(readROM(v.pos));
+            // The default wave is silent until a ROM is loaded
+            int8_t s = static_cast<int8_t>(v.default_wave ? (m_rom_size ? m_wave[v.pos % WAVE_SIZE] : 0) : readROM(v.pos));
 
             if (v.flags & C352_FLG_MULAW) {
                 v.sample = m_mulawtab[s & 0xff];

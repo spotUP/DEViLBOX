@@ -98,6 +98,9 @@ public:
             int ramp;       // 0 to RAMP_MAX
         } state;
 
+        bool defaultWave;   // Plays the built-in wave, not the ROM
+        int note;           // MIDI note of the last noteOn, -1 for none
+
         bool playing() const {
             return state.on && !osc_conf.bitflags.stop;
         }
@@ -115,6 +118,9 @@ private:
 
     Voice m_voice[NUM_VOICES];
     uint8_t* m_rom;
+    bool m_romLoaded = false;
+    static constexpr int WAVE_SIZE = 512;  // One cycle of the default wave
+    uint8_t m_wave[WAVE_SIZE + 1];
     int16_t m_ulaw[256];
     uint16_t m_volume[4096];
     uint16_t m_panlaw[256];
@@ -163,6 +169,8 @@ private:
     }
 
     uint8_t readSample(Voice& voice, uint32_t addr) const {
+        // The default wave is silent until a ROM is loaded
+        if (voice.defaultWave) return m_romLoaded ? m_wave[std::min<uint32_t>(addr, WAVE_SIZE)] : 0;
         uint32_t fullAddr = ((voice.osc.saddr << 20) | (addr & 0xfffff)) % ROM_SIZE;
         return m_rom[fullAddr];
     }
@@ -332,6 +340,7 @@ public:
             v.state.on = false;
             v.state.ramp = 0;
         }
+        setDefaultVoices();
     }
 
     void loadROM(uint32_t offset, uintptr_t dataPtr, uint32_t size) {
@@ -340,55 +349,27 @@ public:
         const uint8_t* data = reinterpret_cast<const uint8_t*>(dataPtr);
         uint32_t copySize = std::min(size, (uint32_t)(ROM_SIZE - offset));
         std::memcpy(m_rom + offset, data, copySize);
-
-        // After loading ROM, initialize all voices with default sample configuration
-        initializeDefaultSamples();
+        m_romLoaded = true;
     }
 
     /**
-     * Initialize all voices with a default test waveform
-     * Creates a 512-sample sawtooth wave at the start of ROM
+     * Point every voice at one cycle of a sawtooth. The wave lies outside the ROM, so a loaded ROM stays whole.
      */
-    void initializeDefaultSamples() {
-        if (!m_rom) return;
-
-        // Generate a simple sawtooth waveform (512 samples, 8-bit signed)
-        // IMPORTANT: Avoid 0x80 (-128) as it might be treated as special marker
+    void setDefaultVoices() {
         for (int i = 0; i < WAVE_SIZE; i++) {
-            // Sawtooth: ramp from -127 to +126 (avoiding -128/0x80 marker)
-            int val = (i - 256) >> 1;
-            if (val == -128) val = -127;  // Replace potential end marker
-            m_rom[i] = static_cast<int8_t>(val);
+            m_wave[i] = static_cast<uint8_t>((i - 256) >> 1);
         }
-        m_rom[WAVE_SIZE] = m_rom[0];  // The interpolator reads one sample past the end
+        m_wave[WAVE_SIZE] = m_wave[0];  // The interpolator reads one sample past the end
 
-        // Configure all 32 voices to use this test sample
         for (int v = 0; v < NUM_VOICES; v++) {
             Voice& voice = m_voice[v];
-            // ICS2115 uses 23-bit addresses with 12-bit fractional part
-            voice.osc.start = 0;                    // Start address
+            voice.defaultWave = true;
+            voice.note = -1;
             voice.osc.end = WAVE_SIZE << 12;        // End address (12-bit fractional)
-            voice.osc.fc = 0x1000;                  // Default frequency
-
-            // Set volume to maximum (increase for better test output)
-            voice.vol.acc = 0xffff << 10;           // Volume accumulator (max)
-            voice.vol.start = 0;
-            voice.vol.end = 0xffff << 10;
-            voice.vol.incr = 0;
-            voice.vol.pan = 128;                    // Center pan
-
-            // Enable looping
-            voice.osc_conf.value = 0;
             voice.osc_conf.bitflags.loop = 1;
-            voice.osc_conf.bitflags.ulaw = 0;       // Linear PCM
             voice.osc_conf.bitflags.eightbit = 1;   // The wave above is 8-bit
-            voice.osc_conf.bitflags.stop = 0;
-
-            voice.vol_ctrl.value = 0;
         }
     }
-
-    static constexpr int WAVE_SIZE = 512;  // One cycle of the default wave
 
     // MIDI-style note on
     void noteOn(int note, int velocity) {
@@ -418,10 +399,9 @@ public:
         double hz = 440.0 * std::pow(2.0, (note - 69) / 12.0);
         v.osc.fc = (uint16_t)std::min(65535.0, std::round(hz * WAVE_SIZE / m_sampleRate * 1024.0));
 
-        // NOTE: Don't overwrite sample addresses - use the ones from initializeDefaultSamples()
-        // Only reset accumulator and saddr
-        v.osc.acc = 0;
-        v.osc.saddr = 0;
+        // Play the sample the voice is set to, from its start
+        v.osc.acc = v.osc.start;
+        v.note = note;
 
         // Volume based on velocity
         uint16_t vol = (velocity * 0xff / 127) << 8;
@@ -445,9 +425,8 @@ public:
     }
 
     void noteOff(int note) {
-        // Find voice playing this note (simplified - just release all)
         for (int i = 0; i <= m_activeOsc; i++) {
-            if (m_voice[i].state.on) {
+            if (m_voice[i].state.on && m_voice[i].note == note) {
                 m_voice[i].osc_conf.bitflags.stop = true;
                 m_voice[i].vol_ctrl.bitflags.stop = true;
             }
@@ -467,6 +446,9 @@ public:
         if (voiceIdx >= NUM_VOICES) return;
 
         Voice& v = m_voice[voiceIdx];
+
+        // A voice given a sample address plays from the ROM
+        if ((reg >= 0x02 && reg <= 0x05) || reg == 0x0a || reg == 0x0b || reg == 0x11) v.defaultWave = false;
 
         switch (reg) {
             case 0x00: // Oscillator Configuration

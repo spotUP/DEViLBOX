@@ -85,6 +85,8 @@ struct K054539Channel {
     bool loop_enable;   // Loop enabled
     bool reverse;       // Reverse playback
     double gain;        // Channel gain multiplier
+    bool default_wave;  // Plays the built-in wave, not the ROM
+    int note;           // MIDI note of the last noteOn, -1 for none
 };
 
 /**
@@ -146,6 +148,7 @@ public:
             m_channels[i].val = 0;
             m_channels[i].pval = 0;
         }
+        setDefaultChannels();
 
         m_reverb_pos = 0;
         std::memset(m_reverb_ram, 0, sizeof(m_reverb_ram));
@@ -172,40 +175,32 @@ public:
     void loadROMJS(uint32_t offset, uintptr_t dataPtr, uint32_t size) {
         const uint8_t* data = reinterpret_cast<const uint8_t*>(dataPtr);
         loadROM(offset, data, size);
-
-        // After loading ROM, initialize all channels with default sample configuration
-        initializeDefaultSamples();
     }
 
-    /**
-     * Initialize all channels with a default test waveform
-     * Creates a 512-sample sawtooth wave at the start of ROM
-     */
-    void initializeDefaultSamples() {
-        // Generate a simple sawtooth waveform (512 samples, 8-bit signed PCM)
-        // IMPORTANT: Avoid 0x80 (-128) as it's the end-of-sample marker
-        const int WAVE_SIZE = 512;
-        for (int i = 0; i < WAVE_SIZE; i++) {
-            // Sawtooth: ramp from -127 to +126 (avoiding -128/0x80 end marker)
-            int val = (i - 256) >> 1;
-            if (val == -128) val = -127;  // Replace end marker with -127
-            m_rom[i] = static_cast<int8_t>(val);
-        }
+    static constexpr int WAVE_SIZE = 512;  // One cycle of the default wave
 
-        // Configure all 8 channels to use this test sample
+    /**
+     * Point every channel at one cycle of a sawtooth. The wave lies outside the ROM, so a loaded ROM stays whole.
+     */
+    void setDefaultChannels() {
+        for (int i = 0; i < WAVE_SIZE; i++) {
+            // From -127 up: -128 is the end marker
+            m_wave[i] = static_cast<uint8_t>(std::max((i - 256) >> 1, -127));
+        }
+        m_wave[WAVE_SIZE] = 0x80;
+
         for (int ch = 0; ch < NUM_CHANNELS; ch++) {
             K054539Channel* chan = &m_channels[ch];
-            chan->start_addr = 0;           // Start at offset 0
-            chan->loop_start = 0;           // Loop from start
-            chan->sample_type = 0;          // 8-bit signed PCM
-            chan->loop_enable = true;       // Enable looping
+            chan->default_wave = true;
+            chan->note = -1;
+            chan->start_addr = 0;
+            chan->loop_start = 0;
+            chan->sample_type = TYPE_8BIT_PCM;
+            chan->loop_enable = true;
             chan->reverse = false;
-            chan->delta = 0x10000;          // Default pitch (middle C)
-            chan->volume = 0x20;            // Medium volume (0x40 = max, 0 = silent)
-            chan->pan = 7;                  // Center pan (0-14, 7 = center)
-            chan->active = false;           // Mark as inactive so noteOn can find it
-            chan->pos = 0;
-            chan->pfrac = 0;
+            chan->delta = 0x10000;
+            chan->volume = 0x20;            // 0 is the loudest, 0x40 is -36 dB
+            chan->pan = 7;                  // Center (0-14)
         }
     }
 
@@ -222,6 +217,7 @@ public:
         chan->sample_type = sampleType;
         chan->loop_enable = loopEnable;
         chan->reverse = reverse;
+        chan->default_wave = false;
     }
 
     /**
@@ -261,7 +257,8 @@ public:
                 // Base pitch delta for middle C (note 60) at native sample rate
                 double freq = 440.0 * std::pow(2.0, (note - 69) / 12.0);
                 // Delta is 16.16 fixed point pitch increment
-                chan->delta = static_cast<int>((freq / 440.0) * 0x10000);
+                // The default wave is one cycle long; a sample of its own plays at one step per output sample for A-4
+                chan->delta = static_cast<int>(std::lround((chan->default_wave ? freq * WAVE_SIZE / m_sample_rate : freq / 440.0) * 0x10000));
 
                 // Set volume from velocity
                 chan->volume = 0x40 - static_cast<int>((velocity / 127.0) * 0x40);
@@ -272,6 +269,7 @@ public:
                 chan->val = 0;
                 chan->pval = 0;
                 chan->active = true;
+                chan->note = note;
 
                 return;
             }
@@ -281,11 +279,9 @@ public:
     void noteOff(int note) {
         if (!m_isInitialized) return;
 
-        // Release oldest active channel
         for (int ch = 0; ch < NUM_CHANNELS; ch++) {
-            if (m_channels[ch].active) {
+            if (m_channels[ch].active && m_channels[ch].note == note) {
                 m_channels[ch].active = false;
-                return;
             }
         }
     }
@@ -390,13 +386,13 @@ public:
                             cur_pos += pdelta;
 
                             cur_pval = cur_val;
-                            cur_val = static_cast<int16_t>(readROM(cur_pos) << 8);
+                            cur_val = static_cast<int16_t>(readSample(chan, cur_pos) << 8);
 
                             // Check for end marker
                             if (cur_val == static_cast<int16_t>(0x8000)) {
                                 if (chan->loop_enable) {
                                     cur_pos = chan->loop_start;
-                                    cur_val = static_cast<int16_t>(readROM(cur_pos) << 8);
+                                    cur_val = static_cast<int16_t>(readSample(chan, cur_pos) << 8);
                                 }
                                 if (cur_val == static_cast<int16_t>(0x8000)) {
                                     chan->active = false;
@@ -417,12 +413,12 @@ public:
                             cur_pos += pdelta;
 
                             cur_pval = cur_val;
-                            cur_val = static_cast<int16_t>(readROM(cur_pos) | (readROM(cur_pos + 1) << 8));
+                            cur_val = static_cast<int16_t>(readSample(chan, cur_pos) | (readSample(chan, cur_pos + 1) << 8));
 
                             if (cur_val == static_cast<int16_t>(0x8000)) {
                                 if (chan->loop_enable) {
                                     cur_pos = chan->loop_start;
-                                    cur_val = static_cast<int16_t>(readROM(cur_pos) | (readROM(cur_pos + 1) << 8));
+                                    cur_val = static_cast<int16_t>(readSample(chan, cur_pos) | (readSample(chan, cur_pos + 1) << 8));
                                 }
                                 if (cur_val == static_cast<int16_t>(0x8000)) {
                                     chan->active = false;
@@ -449,13 +445,13 @@ public:
                             cur_pos += pdelta;
 
                             cur_pval = cur_val;
-                            int byte_val = readROM(cur_pos >> 1);
+                            int byte_val = readSample(chan, cur_pos >> 1);
 
                             // Check for end marker
                             if (byte_val == 0x88) {
                                 if (chan->loop_enable) {
                                     cur_pos = chan->loop_start << 1;
-                                    byte_val = readROM(cur_pos >> 1);
+                                    byte_val = readSample(chan, cur_pos >> 1);
                                 }
                                 if (byte_val == 0x88) {
                                     chan->active = false;
@@ -537,9 +533,16 @@ private:
     // Sample ROM (up to 16MB)
     uint8_t m_rom[MAX_ROM_SIZE];
     uint32_t m_rom_size;
+    uint8_t m_wave[WAVE_SIZE + 1];
 
     // Reverb RAM (32KB)
     uint8_t m_reverb_ram[REVERB_SIZE];
+
+    uint8_t readSample(const K054539Channel* chan, uint32_t addr) const {
+        // The default wave is silent until a ROM is loaded
+        if (chan->default_wave) return m_rom_size ? m_wave[std::min<uint32_t>(addr, WAVE_SIZE)] : 0;
+        return readROM(addr);
+    }
 
     uint8_t readROM(uint32_t addr) const {
         if (addr < m_rom_size) {

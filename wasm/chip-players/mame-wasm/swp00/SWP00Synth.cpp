@@ -729,12 +729,12 @@ public:
         // SWP00 pitch register: mantissa.exponent format
         // Base pitch (middle C = note 60) corresponds to 1x playback speed
         double semitones = note - 60.0;
-        double pitchRatio = std::pow(2.0, semitones / 12.0) * m_pitchBendFactor;
+        double pitchRatio = std::pow(2.0, semitones / 12.0) * m_pitchBendFactor * 44100.0 / m_sampleRate;
 
         // Convert to SWP00 pitch format: eeee mmmm mmmm mmmm
         // step = (mantissa << (8 + exponent)) >> 4
         // For 1x: step should give 0x8000 pos_dec advance per sample at 44100Hz
-        // Simplest: encode as exponent=0, mantissa = ratio * 0x1000
+        // That is mantissa 0x800 at exponent 0
         int rawPitch;
         if(pitchRatio >= 1.0) {
             // Find suitable exponent
@@ -744,7 +744,7 @@ public:
                 adjusted /= 2.0;
                 exp++;
             }
-            int mantissa = (int)(adjusted * 0x1000);
+            int mantissa = (int)(adjusted * 0x800);
             if(mantissa > 0xfff) mantissa = 0xfff;
             rawPitch = (exp << 12) | (mantissa & 0xfff);
         } else {
@@ -755,7 +755,7 @@ public:
                 adjusted *= 2.0;
                 exp--;
             }
-            int mantissa = (int)(adjusted * 0x1000);
+            int mantissa = (int)(adjusted * 0x800);
             if(mantissa > 0xfff) mantissa = 0xfff;
             rawPitch = ((exp & 0xf) << 12) | (mantissa & 0xfff);
         }
@@ -776,6 +776,9 @@ public:
             if(stream.m_loop == 0 && stream.m_start == 0) {
                 // One-shot: set start = number of samples before loop point
                 stream.m_start = (u16)std::min(numSamples, (u32)0xffff);
+                // The chip plays the samples before its address, so the address is where they end
+                static constexpr u32 BYTES_PER_4[4] = { 8, 6, 4, 4 };
+                stream.m_address = (u32)stream.m_start * BYTES_PER_4[stream.m_format >> 6] / 4;
             }
         }
 
@@ -786,14 +789,14 @@ public:
         env.m_decay_speed = 0x00;  // No decay
         env.m_decay_level = 0x00;  // Stay at 0 attenuation
 
-        // Configure filter — wide open
-        filt.info_w_hi(0x27); // Low Q, high K
-        filt.info_w_lo(0xff);
+        // Configure filter — low Q, cutoff from the knob
+        filt.info_w_hi(0x27);
+        filt.info_w_lo(m_cutoff);
         filt.speed_w(0x00);
 
         // Configure mixer
-        // Global volume from velocity
-        u8 gloVol = (u8)(m_voice_velocity[vi] * 0x60); // Scale to reasonable range
+        // The global volume is an attenuation: 0 is the loudest, 0x60 is 36 dB down
+        u8 gloVol = (u8)((1.0f - m_voice_velocity[vi]) * 0x60);
         mix.glo_w(gloVol);
         mix.pan_w(0x77); // Center pan
         mix.dry_w(0x00); // Dry level = full (0 = no attenuation)
@@ -840,12 +843,12 @@ public:
         case 0: // VOLUME
             m_globalVolume = (u8)std::max(0.0, std::min(255.0, value));
             break;
-        case 1: // FILTER_CUTOFF — set for all active voices
+        case 1: // FILTER_CUTOFF — for sounding voices and the next notes
+            m_cutoff = (u8)(value * 255.0);
             for(int i = 0; i < MAX_POLY; i++) {
                 if(m_voice_active[i]) {
-                    u8 k_lo = (u8)(value * 255.0);
                     u8 k_hi = 0x27; // Default Q
-                    m_filter[i].info_w_lo(k_lo);
+                    m_filter[i].info_w_lo(m_cutoff);
                     m_filter[i].info_w_hi(k_hi);
                 }
             }
@@ -977,6 +980,7 @@ public:
 private:
     double m_sampleRate;
     u8     m_globalVolume;
+    u8     m_cutoff = 0xff;
     double m_pitchBendFactor;
     u32    m_sample_counter;
 
