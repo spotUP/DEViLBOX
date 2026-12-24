@@ -181,6 +181,8 @@ public:
         m_currentPreset = 0;
         m_noteCounter = 0;
         m_pitchBend = 0.0f;
+        m_speechNote = 60;
+        m_speechPitch = 1.0;
         m_brightness = 0.5f;
         m_formantShift = 0.0f;
         for (int v = 0; v < NUM_VOICES; v++) resetVoice(v);
@@ -313,8 +315,19 @@ public:
         }
     }
 
+    // The note stored frames are spoken at. Note 60 speaks them at their own pitch.
+    void setSpeechNote(int note) {
+        m_speechNote = note;
+        updateSpeechPitch();
+    }
+
+    void updateSpeechPitch() {
+        m_speechPitch = std::pow(2.0, (m_speechNote - 60 + m_pitchBend * 2.0) / 12.0);
+    }
+
     void pitchBend(float value) {
         m_pitchBend = value;
+        updateSpeechPitch();
         for (int v = 0; v < NUM_VOICES; v++) {
             if (m_voices[v].active && m_voices[v].midiNote >= 0) {
                 float freq = 440.0f * std::pow(2.0f, (m_voices[v].midiNote + m_pitchBend * 2.0f - 69) / 12.0f);
@@ -546,7 +559,7 @@ private:
             current_val = (m_romLfsr & 1) ? m_romCurrentEnergy : -(int32_t)m_romCurrentEnergy;
         } else {
             // Voiced: impulse train (NOT chirp — VLM5030 uses impulse)
-            current_val = (m_romPitchCount == 0) ? m_romCurrentEnergy : 0;
+            current_val = (m_romPitchCount < 1.0) ? m_romCurrentEnergy : 0;
         }
 
         // 10-pole lattice filter (MAME-exact)
@@ -559,9 +572,17 @@ private:
         m_romX[0] = u[0];
 
         m_romSampleCount--;
-        m_romPitchCount++;
-        if (m_romCurrentPitch > 0 && m_romPitchCount >= m_romCurrentPitch)
-            m_romPitchCount = 0;
+        if (m_romCurrentPitch > 0) {
+            m_romPitchCount += 1.0;
+            const double period = std::max(1.0, m_romCurrentPitch / m_speechPitch);
+            if (m_romPitchCount >= period) {
+                // Keep the fraction, so that a bent pitch stays in tune
+                m_romPitchCount -= period;
+                if (m_romPitchCount >= 1.0) m_romPitchCount = 0.0;
+            }
+        } else {
+            m_romPitchCount += 1.0;
+        }
 
         // MAME uses put_int_clamp(0, sampindex, u[0], 512) which means
         // output = u[0] / 512 clamped to ±1.0. But typical energy values
@@ -662,6 +683,8 @@ private:
     int m_currentPreset = 0;
     uint32_t m_noteCounter = 0;
     float m_pitchBend = 0.0f;
+    int m_speechNote = 60;
+    double m_speechPitch = 1.0;
 
     const uint8_t* m_romData = nullptr;
     int m_romSize = 0;
@@ -674,7 +697,7 @@ private:
     int m_romSampleCount = 0;
     int m_romFrameSize = 40;
     int m_romInterpCount = 0;
-    int m_romPitchCount = 0;
+    double m_romPitchCount = 0.0;
     int m_romSilentFrames = 0;
     uint16_t m_romLfsr = 0x7fff;
     int32_t m_romX[NUM_COEFFS] = {};
@@ -715,6 +738,7 @@ EMSCRIPTEN_BINDINGS(VLM5030Module) {
         .function("getParameter", &VLM5030Synth::getParameter)
         .function("controlChange", &VLM5030Synth::controlChange)
         .function("pitchBend", &VLM5030Synth::pitchBend)
+        .function("setSpeechNote", &VLM5030Synth::setSpeechNote)
         .function("programChange", &VLM5030Synth::programChange)
         .function("setVolume", &VLM5030Synth::setVolume)
         .function("setVowel", &VLM5030Synth::setVowel)

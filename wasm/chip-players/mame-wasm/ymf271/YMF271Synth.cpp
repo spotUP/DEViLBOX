@@ -22,6 +22,7 @@
 
 #include <cstdint>
 #include <cmath>
+#include <string>
 #include <cstring>
 #include <algorithm>
 #include <memory>
@@ -481,7 +482,28 @@ public:
 
     bool isInitialized() const { return m_isInitialized; }
 
+    // One operator of every group, in register units (this port has no detune). The rates count from the next note.
+    void setOperatorParam(int op, const std::string& param, int value) {
+        if (op < 0 || op > 3) return;
+        for (int g = 0; g < NUM_GROUPS; g++) {
+            YMF271Slot& slot = m_slots[g + op * 12];
+            if (param == "tl") slot.tl = clamp_value(value, 0, 127);
+            else if (param == "ar") slot.ar = clamp_value(value, 0, 31);
+            else if (param == "d1r") slot.decay1rate = clamp_value(value, 0, 31);
+            else if (param == "d2r") slot.decay2rate = clamp_value(value, 0, 31);
+            else if (param == "rr") slot.relrate = clamp_value(value, 0, 15);
+            else if (param == "mult") slot.multiple = clamp_value(value, 0, 15);
+            else if (param == "waveform") slot.waveform = clamp_value(value, 0, 6);
+        }
+    }
+
+    // Bends every sounding voice, in semitones
+    void pitchBend(float semitones) {
+        m_bend = std::pow(2.0, semitones / 12.0);
+    }
+
 private:
+    double m_bend = 1.0;
     int m_sample_rate;
     bool m_isInitialized;
     float m_master_volume;
@@ -641,7 +663,7 @@ private:
             st = st * multiple_table[slot->multiple] * static_cast<double>(SIN_LEN);
 
             // LFO phase modulation
-            st *= slot->lfo_phasemod;
+            st *= slot->lfo_phasemod * m_bend;
 
             st /= (536870912.0 / 65536.0);
 
@@ -970,6 +992,8 @@ EMSCRIPTEN_BINDINGS(ymf271_synth) {
         .constructor<>()
         .function("initialize", &YMF271Synth::initialize)
         .function("noteOn", &YMF271Synth::noteOn)
+        .function("pitchBend", &YMF271Synth::pitchBend)
+        .function("setOperatorParam", &YMF271Synth::setOperatorParam)
         .function("noteOff", &YMF271Synth::noteOff)
         .function("allNotesOff", &YMF271Synth::allNotesOff)
         .function("setParameter", &YMF271Synth::setParameter)

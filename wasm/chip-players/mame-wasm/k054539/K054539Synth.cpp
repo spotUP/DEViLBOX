@@ -356,7 +356,7 @@ public:
 
                 if (!chan->active) continue;
 
-                int delta = chan->delta;
+                int delta = static_cast<int>(std::lround(chan->delta * m_bend));
                 double cur_gain = chan->gain;
 
                 // Calculate volumes
@@ -515,7 +515,13 @@ public:
 
     bool isInitialized() const { return m_isInitialized; }
 
+    // Bends every sounding voice, in semitones
+    void pitchBend(float semitones) {
+        m_bend = std::pow(2.0, semitones / 12.0);
+    }
+
 private:
+    double m_bend = 1.0;
     int m_sample_rate;
     bool m_isInitialized;
     float m_master_volume;
@@ -566,6 +572,7 @@ EMSCRIPTEN_BINDINGS(k054539_synth) {
         .function("keyOn", &K054539Synth::keyOn)
         .function("keyOff", &K054539Synth::keyOff)
         .function("noteOn", &K054539Synth::noteOn)
+        .function("pitchBend", &K054539Synth::pitchBend)
         .function("noteOff", &K054539Synth::noteOff)
         .function("allNotesOff", &K054539Synth::allNotesOff)
         .function("setParameter", &K054539Synth::setParameter)

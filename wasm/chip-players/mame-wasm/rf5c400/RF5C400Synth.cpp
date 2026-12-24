@@ -210,7 +210,13 @@ public:
         }
     }
 
+    // Bends every sounding voice, in semitones
+    void pitchBend(float semitones) {
+        m_bend = std::pow(2.0, semitones / 12.0);
+    }
+
 private:
+    double m_bend = 1.0;
     static constexpr uint32_t ROM_SIZE = 32 * 1024 * 1024; // 32MB max
 
     struct Channel {
@@ -509,7 +515,7 @@ private:
             outputR += static_cast<int32_t>(sample * m_panTable[rvol]);
 
             // Update position
-            pos += chan.step;
+            pos += static_cast<uint64_t>(chan.step * m_bend + 0.5);
             if ((pos >> 16) > end) {
                 pos -= loop << 16;
                 pos &= 0xFFFFFF0000ULL;
@@ -538,6 +544,7 @@ EMSCRIPTEN_BINDINGS(RF5C400Module) {
         .function("loadROM", &RF5C400Synth::loadROM)
         .function("writeRegister", &RF5C400Synth::writeRegister)
         .function("noteOn", &RF5C400Synth::noteOn)
+        .function("pitchBend", &RF5C400Synth::pitchBend)
         .function("noteOff", &RF5C400Synth::noteOff)
         .function("allNotesOff", &RF5C400Synth::allNotesOff)
         .function("setParameter", &RF5C400Synth::setParameter)

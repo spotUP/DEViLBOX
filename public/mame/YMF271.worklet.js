@@ -14,8 +14,8 @@ class YMF271Processor extends MameChipProcessor {
           this.synth.setParameter(data.cc, data.value / 127.0);
         }
         return true;
-      case 'pitchBend':
-        // YMF271 doesn't have direct pitch bend
+      case 'setOperatorParam':
+        if (this.synth) this.synth.setOperatorParam(data.op, data.param, data.value);
         return true;
       case 'programChange':
         // Selects the algorithm

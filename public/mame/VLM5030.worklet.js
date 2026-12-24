@@ -27,9 +27,11 @@ class VLM5030Processor extends MameChipProcessor {
         this.loadROM(data.romData);
         return true;
       case 'speakWord':
+        this.synth?.setSpeechNote(data.note ?? 60);
         if (this.synth) this.synth.speakWord(data.wordIndex);
         return true;
       case 'speakAtAddress':
+        this.synth?.setSpeechNote(data.note ?? 60);
         if (this.synth) this.synth.speakAtAddress(data.byteAddr);
         return true;
       case 'stopSpeaking':
@@ -39,6 +41,7 @@ class VLM5030Processor extends MameChipProcessor {
         this.loadFrameBuffer(data.frameData, data.numFrames);
         return true;
       case 'speakFrameBuffer':
+        this.synth?.setSpeechNote(data.note ?? 60);
         if (this.synth) this.synth.speakFrameBuffer();
         return true;
     }

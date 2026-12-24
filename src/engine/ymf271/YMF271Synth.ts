@@ -85,6 +85,7 @@ export class YMF271Synth extends MAMEBaseSynth {
   protected readonly chipName = 'YMF271';
   protected readonly workletFile = 'YMF271.worklet.js';
   protected readonly processorName = 'ymf271-processor';
+  protected override readonly bendScale = { rest: 0, perSemitone: 1 };
 
   // YMF271-specific state
   private currentGroup: number = 0;

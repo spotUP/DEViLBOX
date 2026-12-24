@@ -438,8 +438,12 @@ public:
         }
     }
 
-    void pitchBend(int value) {
+    // -1 to 1 is 2 semitones down to 2 semitones up
+    void pitchBend(float value) {
         m_pitchBend = value;
+        for (size_t v = 0; v < std::size(m_voices); v++) {
+            if (m_voices[v].active) writePitch(static_cast<int>(v), m_voices[v].midiNote);
+        }
     }
 
     void setMode(int mode) {
@@ -627,18 +631,30 @@ private:
     // ========================================================================
     // Voice setup helpers
     // ========================================================================
-    void setupVoice(int voiceIdx, int midiNote, int velocity, const SAPreset& preset) {
-        size_t memOff = voiceIdx * 0x100;
-
+    // Writes the pitch of a note, with the bend, to every part of a voice
+    void writePitch(int voiceIdx, int midiNote) {
         // Convert MIDI note to pitch LUT index
         // The phase_exp_table maps 16-bit pitch values to phase increments
         // Middle C (60) should map to a reasonable playback speed
         // Pitch LUT index: higher = faster playback
-        float noteHz = 440.0f * powf(2.0f, (midiNote - 69) / 12.0f);
+        float noteHz = 440.0f * powf(2.0f, (midiNote + m_pitchBend * 2.0f - 69) / 12.0f);
         // At 20kHz sample rate, a 1:1 playback would need ~441 for 440Hz
         // The pitch LUT maps roughly logarithmically
         uint16_t pitchIdx = (uint16_t)std::max(0.0f, std::min(65535.0f,
             noteHz * 65536.0f / m_nativeRate));
+
+        for (int p = 0; p < (int)PARTS_PER_VOICE; p++) {
+            size_t partOff = voiceIdx * 0x100 + p * 0x10;
+            // Pitch (16-bit, big-endian in ctrl_mem)
+            m_ctrl_mem[partOff + 0] = (pitchIdx >> 8) & 0xFF;
+            m_ctrl_mem[partOff + 1] = pitchIdx & 0xFF;
+        }
+    }
+
+    void setupVoice(int voiceIdx, int midiNote, int velocity, const SAPreset& preset) {
+        size_t memOff = voiceIdx * 0x100;
+
+        writePitch(voiceIdx, midiNote);
 
         // Velocity scaling for envelope offset (louder = lower offset = louder)
         uint8_t velOffset = (uint8_t)((127 - velocity) / 2);
@@ -646,10 +662,6 @@ private:
         // Configure parts for this voice
         for (int p = 0; p < (int)preset.parts_used && p < (int)PARTS_PER_VOICE; p++) {
             size_t partOff = memOff + p * 0x10;
-
-            // Pitch (16-bit, big-endian in ctrl_mem)
-            m_ctrl_mem[partOff + 0] = (pitchIdx >> 8) & 0xFF;
-            m_ctrl_mem[partOff + 1] = pitchIdx & 0xFF;
 
             // Wave address loop
             m_ctrl_mem[partOff + 2] = preset.wave_addr_loop;
@@ -735,7 +747,7 @@ private:
     int32_t m_outputAccum = 0;
     float m_masterVolume = 0.8f;
     int m_currentPreset = 0;
-    int m_pitchBend = 0;
+    float m_pitchBend = 0.0f;
 };
 
 // ============================================================================

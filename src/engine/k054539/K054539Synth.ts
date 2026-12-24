@@ -1,5 +1,4 @@
 import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
-import { freqToK054539 } from '@engine/mame/MAMEPitchUtils';
 import { loadK054539ROMs } from '@engine/mame/MAMEROMLoader';
 
 /**
@@ -58,6 +57,7 @@ export class K054539Synth extends MAMEBaseSynth {
   protected readonly chipName = 'K054539';
   protected readonly workletFile = 'K054539.worklet.js';
   protected readonly processorName = 'k054539-processor';
+  protected override readonly bendScale = { rest: 0, perSemitone: 1 };
 
   // K054539-specific state
   private currentChannel: number = 0;
@@ -121,19 +121,6 @@ export class K054539Synth extends MAMEBaseSynth {
       time,
       note: this.currentNote,
       channel: this.currentChannel,
-    });
-  }
-
-  protected writeFrequency(freq: number): void {
-    if (!this.workletNode || this._disposed) return;
-
-    // K054539 uses delta value for pitch
-    const delta = freqToK054539(freq);
-
-    this.post({
-      type: 'setChannelPitch',
-      channel: this.currentChannel,
-      delta,
     });
   }
 

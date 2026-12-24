@@ -26,6 +26,7 @@
  * License: BSD-3-Clause (MAME license)
  */
 
+#include <algorithm>
 #include <cstdint>
 #include <cmath>
 #include <cstring>
@@ -332,7 +333,7 @@ public:
                 int16_t s = 0;
 
                 if (v.flags & C352_FLG_BUSY) {
-                    int32_t next_counter = v.counter + v.freq;
+                    int32_t next_counter = v.counter + std::min<int32_t>(0xffff, std::lround(v.freq * m_bend));
 
                     // Fetch new sample when counter overflows
                     if (next_counter & 0x10000) {
@@ -384,7 +385,13 @@ public:
 
     bool isInitialized() const { return m_isInitialized; }
 
+    // Bends every sounding voice, in semitones
+    void pitchBend(float semitones) {
+        m_bend = std::pow(2.0, semitones / 12.0);
+    }
+
 private:
+    double m_bend = 1.0;
     int m_sample_rate;
     bool m_isInitialized;
     float m_master_volume;
@@ -483,6 +490,7 @@ EMSCRIPTEN_BINDINGS(c352_synth) {
         .function("keyOn", &C352Synth::keyOn)
         .function("keyOff", &C352Synth::keyOff)
         .function("noteOn", &C352Synth::noteOn)
+        .function("pitchBend", &C352Synth::pitchBend)
         .function("noteOff", &C352Synth::noteOff)
         .function("allNotesOff", &C352Synth::allNotesOff)
         .function("setParameter", &C352Synth::setParameter)

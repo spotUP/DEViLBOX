@@ -103,7 +103,16 @@ public:
         }
     };
 
+    // Bends every sounding voice, in semitones
+    void pitchBend(float semitones) {
+        m_bend = std::pow(2.0, semitones / 12.0);
+    }
+
 private:
+    double m_bend = 1.0;
+
+    int32_t oscStep(const Voice& voice) const { return std::lround((voice.osc.fc << 2) * m_bend); }
+
     Voice m_voice[NUM_VOICES];
     uint8_t* m_rom;
     int16_t m_ulaw[256];
@@ -165,7 +174,7 @@ private:
         // Handle loop wrap for interpolation
         if (voice.state.on && voice.osc_conf.bitflags.loop &&
             !voice.osc_conf.bitflags.loop_bidir &&
-            (voice.osc.left < (voice.osc.fc << 2))) {
+            (voice.osc.left < oscStep(voice))) {
             nextaddr = voice.osc.start >> 12;
         } else {
             nextaddr = curaddr + 2;
@@ -215,10 +224,10 @@ private:
         if (voice.osc_conf.bitflags.stop) return;
 
         if (voice.osc_conf.bitflags.invert) {
-            voice.osc.acc -= voice.osc.fc << 2;
+            voice.osc.acc -= oscStep(voice);
             voice.osc.left = voice.osc.acc - voice.osc.start;
         } else {
-            voice.osc.acc += voice.osc.fc << 2;
+            voice.osc.acc += oscStep(voice);
             voice.osc.left = voice.osc.end - voice.osc.acc;
         }
 
@@ -627,6 +636,7 @@ EMSCRIPTEN_BINDINGS(ICS2115Synth) {
         .function("reset", &ICS2115Synth::reset)
         .function("loadROM", &ICS2115Synth::loadROM)
         .function("noteOn", &ICS2115Synth::noteOn)
+        .function("pitchBend", &ICS2115Synth::pitchBend)
         .function("noteOff", &ICS2115Synth::noteOff)
         .function("allNotesOff", &ICS2115Synth::allNotesOff)
         .function("writeRegister", &ICS2115Synth::writeRegister)

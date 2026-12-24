@@ -44,6 +44,7 @@ export class RF5C400Synth extends MAMEBaseSynth {
   protected readonly chipName = 'RF5C400';
   protected readonly workletFile = 'RF5C400.worklet.js';
   protected readonly processorName = 'rf5c400-processor';
+  protected override readonly bendScale = { rest: 0, perSemitone: 1 };
 
   // RF5C400-specific state
   private currentVoice: number = 0;

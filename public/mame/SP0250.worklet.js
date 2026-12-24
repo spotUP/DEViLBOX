@@ -30,6 +30,7 @@ class SP0250Processor extends MameChipProcessor {
         this.loadFrameBuffer(data.frameData, data.numFrames);
         return true;
       case 'speakFrameBuffer':
+        this.synth?.setSpeechNote(data.note ?? 60);
         if (this.synth) this.synth.speakFrameBuffer();
         return true;
       case 'stopSpeaking':

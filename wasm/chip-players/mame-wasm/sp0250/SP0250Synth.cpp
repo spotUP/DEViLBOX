@@ -202,6 +202,8 @@ public:
         m_currentPreset = 0;
         m_noteCounter = 0;
         m_pitchBend = 0.0f;
+        m_speechNote = 60;
+        m_speechPitch = 1.0;
         m_brightness = 0.5f;
 
         for (int v = 0; v < NUM_VOICES; v++) {
@@ -400,8 +402,19 @@ public:
         }
     }
 
+    // The note stored frames are spoken at. Note 60 speaks them at their own pitch.
+    void setSpeechNote(int note) {
+        m_speechNote = note;
+        updateSpeechPitch();
+    }
+
+    void updateSpeechPitch() {
+        m_speechPitch = std::pow(2.0, (m_speechNote - 60 + m_pitchBend * 2.0) / 12.0);
+    }
+
     void pitchBend(float value) {
         m_pitchBend = value;
+        updateSpeechPitch();
         // Update all active voice pitches
         for (int v = 0; v < NUM_VOICES; v++) {
             if (m_voices[v].active && m_voices[v].midiNote >= 0) {
@@ -683,7 +696,7 @@ private:
         // Excitation
         int16_t z0;
         if (m_fbVoiced)
-            z0 = (m_fbPitchCount == 0) ? m_fbAmp : 0;
+            z0 = (m_fbPitchCount < 1.0) ? m_fbAmp : 0;
         else
             z0 = (m_fbLfsr & 1) ? m_fbAmp : -m_fbAmp;
 
@@ -698,8 +711,13 @@ private:
 
         // Advance pitch counter
         if (m_fbVoiced && m_fbPitch > 0) {
-            if (++m_fbPitchCount >= m_fbPitch)
-                m_fbPitchCount = 0;
+            m_fbPitchCount += 1.0;
+            const double period = std::max(1.0, m_fbPitch / m_speechPitch);
+            if (m_fbPitchCount >= period) {
+                // Keep the fraction, so that a bent pitch stays in tune
+                m_fbPitchCount -= period;
+                if (m_fbPitchCount >= 1.0) m_fbPitchCount = 0.0;
+            }
         } else {
             m_fbPitchCount = 0;
         }
@@ -724,6 +742,8 @@ private:
     int m_currentPreset = 0;
     uint32_t m_noteCounter = 0;
     float m_pitchBend = 0.0f;
+    int m_speechNote = 60;
+    double m_speechPitch = 1.0;
 
     // Frame buffer state
     const uint8_t* m_fbData = nullptr;
@@ -737,7 +757,7 @@ private:
     float m_fbCurrentSample = 0.0f;
     float m_fbEnvLevel = 0.0f;
     uint16_t m_fbLfsr = 0x7fff;
-    int m_fbPitchCount = 0;
+    double m_fbPitchCount = 0.0;
     int16_t m_fbAmp = 0;
     uint8_t m_fbPitch = 0;
     bool m_fbVoiced = true;
@@ -766,6 +786,7 @@ EMSCRIPTEN_BINDINGS(SP0250Module) {
         .function("getParameter", &SP0250Synth::getParameter)
         .function("controlChange", &SP0250Synth::controlChange)
         .function("pitchBend", &SP0250Synth::pitchBend)
+        .function("setSpeechNote", &SP0250Synth::setSpeechNote)
         .function("programChange", &SP0250Synth::programChange)
         .function("writeFIFO", &SP0250Synth::writeFIFO)
         .function("setFilterCoeff", &SP0250Synth::setFilterCoeff)

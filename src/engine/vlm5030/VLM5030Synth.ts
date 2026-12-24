@@ -121,9 +121,9 @@ export class VLM5030Synth extends MAMEBaseSynth {
     if (data.type === 'ready' && this.romLoaded && !this._romSentToWasm) this._sendROMToWasm();
   }
 
-  speakWord(index: number): void {
+  speakWord(index: number, note = 60): void {
     if (!this._romSentToWasm || !this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({ type: 'speakWord', wordIndex: index });
+    this.workletNode.port.postMessage({ type: 'speakWord', wordIndex: index, note });
   }
 
   speakAtAddress(byteAddr: number): void {
@@ -141,7 +141,7 @@ export class VLM5030Synth extends MAMEBaseSynth {
 
     // ROM speech: play selected ROM phrase/word
     if (this._romSentToWasm) {
-      this._playRomSpeech(this._currentRomSpeech);
+      this._playRomSpeech(this._currentRomSpeech, this._singMode ? note : 60);
       return;
     }
 
@@ -220,7 +220,7 @@ export class VLM5030Synth extends MAMEBaseSynth {
     this._startSpeechAtNote(text, 60, 0.8);
   }
 
-  private async _startSpeechAtNote(text: string, _note: number, _velocity: number): Promise<void> {
+  private async _startSpeechAtNote(text: string, note: number, _velocity: number): Promise<void> {
     if (!this._isReady || !this.workletNode || this._disposed) return;
 
     this.stopSpeaking();
@@ -262,7 +262,7 @@ export class VLM5030Synth extends MAMEBaseSynth {
       { type: 'loadFrameBuffer', frameData: buffer, numFrames },
       [buffer]
     );
-    this.workletNode.port.postMessage({ type: 'speakFrameBuffer' });
+    this.workletNode.port.postMessage({ type: 'speakFrameBuffer', note });
 
     this._phonemeSpeechActive = true;
     const totalMs = numFrames * 25 + 100;
@@ -352,9 +352,9 @@ export class VLM5030Synth extends MAMEBaseSynth {
   }
 
   /** Play ROM speech — phrases (0..3) or individual words (4+) */
-  private _playRomSpeech(selection: number): void {
+  private _playRomSpeech(selection: number, note: number): void {
     // selection is 1-based (0 = TTS), word index is 0-based
-    this.speakWord(selection - 1);
+    this.speakWord(selection - 1, note);
   }
 
   setTextParam(key: string, value: string): void {
@@ -365,7 +365,7 @@ export class VLM5030Synth extends MAMEBaseSynth {
     }
   }
 
-  private _speakSingleVowel(_note: number, _velocity: number): void {
+  private _speakSingleVowel(note: number, _velocity: number): void {
     if (!this._isReady || !this.workletNode || this._disposed) return;
 
     const code = this._vowelSequence[this._vowelIndex % this._vowelSequence.length];
@@ -385,7 +385,7 @@ export class VLM5030Synth extends MAMEBaseSynth {
       // silence at end
       const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
       this.workletNode.port.postMessage({ type: 'loadFrameBuffer', frameData: buffer, numFrames }, [buffer]);
-      this.workletNode.port.postMessage({ type: 'speakFrameBuffer' });
+      this.workletNode.port.postMessage({ type: 'speakFrameBuffer', note });
       this._phonemeSpeechActive = true;
       this._phonemeSpeechTimer = setTimeout(() => {
         this._phonemeSpeechTimer = null; this._phonemeSpeechActive = false;

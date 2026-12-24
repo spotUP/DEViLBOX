@@ -166,7 +166,7 @@ export class SP0250Synth extends MAMEBaseSynth {
   }
 
   /** Start speech at a specific MIDI note using frame buffer with per-phoneme LPC coefficients */
-  private _startSpeechAtNote(text: string, _note: number, _velocity: number): void {
+  private _startSpeechAtNote(text: string, note: number, _velocity: number): void {
     if (!this._isReady || !this.workletNode || this._disposed) return;
 
     this.stopSpeaking();
@@ -218,7 +218,7 @@ export class SP0250Synth extends MAMEBaseSynth {
       { type: 'loadFrameBuffer', frameData: buffer, numFrames },
       [buffer]
     );
-    this.workletNode.port.postMessage({ type: 'speakFrameBuffer' });
+    this.workletNode.port.postMessage({ type: 'speakFrameBuffer', note });
 
     this._phonemeSpeechActive = true;
     const totalMs = numFrames * 25 + 100;
@@ -328,7 +328,7 @@ export class SP0250Synth extends MAMEBaseSynth {
   }
 
   /** Play a single vowel from the sequence at the given MIDI note */
-  private _speakSingleVowel(_note: number, _velocity: number): void {
+  private _speakSingleVowel(note: number, _velocity: number): void {
     if (!this._isReady || !this.workletNode || this._disposed) return;
 
     const code = this._vowelSequence[this._vowelIndex % this._vowelSequence.length];
@@ -363,7 +363,7 @@ export class SP0250Synth extends MAMEBaseSynth {
       data[off * 15] = 0xFF;
       const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
       this.workletNode.port.postMessage({ type: 'loadFrameBuffer', frameData: buffer, numFrames: totalFrames }, [buffer]);
-      this.workletNode.port.postMessage({ type: 'speakFrameBuffer' });
+      this.workletNode.port.postMessage({ type: 'speakFrameBuffer', note });
       this._phonemeSpeechActive = true;
       this._phonemeSpeechTimer = setTimeout(() => {
         this._phonemeSpeechTimer = null;

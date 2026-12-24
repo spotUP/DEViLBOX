@@ -44,6 +44,7 @@ export class ICS2115Synth extends MAMEBaseSynth {
   protected readonly chipName = 'ICS2115';
   protected readonly workletFile = 'ICS2115.worklet.js';
   protected readonly processorName = 'ics2115-processor';
+  protected override readonly bendScale = { rest: 0, perSemitone: 1 };
 
   // ICS2115-specific state
   private currentVoice: number = 0;

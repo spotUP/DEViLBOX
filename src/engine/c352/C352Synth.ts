@@ -69,6 +69,7 @@ export class C352Synth extends MAMEBaseSynth {
   protected readonly chipName = 'C352';
   protected readonly workletFile = 'C352.worklet.js';
   protected readonly processorName = 'c352-processor';
+  protected override readonly bendScale = { rest: 0, perSemitone: 1 };
 
   // C352-specific state
   private currentVoice: number = 0;
