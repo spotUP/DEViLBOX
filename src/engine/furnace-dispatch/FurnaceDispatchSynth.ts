@@ -26,6 +26,7 @@ import { FurnaceChipType } from '@engine/chips/FurnaceChipEngine';
 import { getToneEngine } from '@engine/ToneEngine';
 import { fitFmToChip } from './fmInstrument';
 import { chipChannelMutes, chipChannelFor, LIVE_VOICE_BASE_CHANNEL, type LiveChannelSource } from './chipChannel';
+import { alikeChannels, holdLive, letLiveGo, liveChannelFor, liveHolder } from './liveVoices';
 
 // DivInstrumentType constants (matching FurnaceInstrumentEncoder)
 const DIV_INS_FM = 1;
@@ -148,7 +149,10 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
   private chipKey: number;
   /** Furnace chipType of the uploaded instrument; picks OPNB SSG channels for the tone-mode reset. */
   private previewChipType: number | undefined;
-  private activeNotes: Map<number, { chan: number; key: number }> = new Map(); // midiNote -> chip channel
+  /** midiNote -> chip channel; `liveChip` = the chip a live note is held on (liveVoices.ts), unset for a song's note. */
+  private activeNotes: Map<number, { chan: number; key: number; liveChip?: number }> = new Map();
+  /** Set while the next notes are live ones: their chip, and their home channel with its equals. */
+  private live: { chip: number; channels: number[] } | undefined;
   // Volume normalization is handled per-chip by the worklet's POST_AMP table
   // (matching upstream Furnace 1:1). No JS-side offset on the shared gain node.
   private furnaceInstrumentIndex = 0; // Which Furnace instrument slot this synth uses
@@ -242,7 +246,9 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
     if (preview !== undefined) {
       // Same clamp as chipChannelFor: a preview channel past the chip's last channel plays on channel 0.
       const count = this.engine.getChannelCount(this.chipKey);
-      this.currentChannel = count > 0 && preview >= count ? 0 : preview;
+      const home = count > 0 && preview >= count ? 0 : preview;
+      if (this.live) this.setLiveHome(home);
+      else this.currentChannel = home;
     }
     this.previewChipType = configFurnace.chipType;
 
@@ -1121,9 +1127,8 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
         ? Math.round(12 * Math.log2(note / 440) + 69)
         : note);
 
-    // Find a channel to use (simple round-robin for the platform)
-    // For GB: channels 0-1 are pulse, 2 is wave, 3 is noise
-    // Use channel 0 for now (can be made smarter later)
+    // Chosen again here: another instrument may have taken the channel while this note waited for its chip.
+    if (this.live) this.currentChannel = liveChannelFor(this.live.chip, this.live.channels, this);
     const chan = this.currentChannel;
 
     const pt = this.platformType;
@@ -1132,8 +1137,8 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
     // in slot 0 may have been replaced by a preset load, and without
     // forcing, the dispatch skips copying params when the index matches.
     if ((window as any).FURNACE_DEBUG) console.log(`[FurnaceDispatchSynth] triggerAttack: note=${midiNote} chan=${chan} inst=${this.furnaceInstrumentIndex} platform=${pt} time=${_time?.toFixed(4)}`);
-    // Furnace keeps a PSG channel's tone/noise mode until a wave macro changes it (ay.cpp), and all of a
-    // chip's keyboard synths share one channel: after a noise instrument, a tone instrument with no wave
+    // Furnace keeps a PSG channel's tone/noise mode until a wave macro changes it (ay.cpp), and a
+    // chip's keyboard synths share its channels: after a noise instrument, a tone instrument with no wave
     // macro played noise. Reset to tone first; an instrument's own wave macro still sets it on the next tick.
     const toneMode = this.psgToneModeValue(pt, chan);
     if (toneMode !== undefined) this.engine.dispatch(DivCmd.STD_NOISE_MODE, chan, toneMode, 0, this.chipKey, _time);
@@ -1149,7 +1154,8 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
     // Track active note. The NOTE_ON replaced whatever the channel played, so drop that note's entry: a later
     // release of the old note must not send a NOTE_OFF that cuts this one.
     for (const [n, c] of this.activeNotes) if (c.chan === chan && c.key === this.chipKey) this.activeNotes.delete(n);
-    this.activeNotes.set(midiNote, { chan, key: this.chipKey });
+    this.activeNotes.set(midiNote, { chan, key: this.chipKey, liveChip: this.live?.chip });
+    if (this.live) holdLive(this.live.chip, chan, this);
   }
 
   /** STD_NOISE_MODE value that selects tone-only on a PSG channel, or undefined when the channel has no PSG mode. */
@@ -1193,16 +1199,26 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
 
       const held = this.activeNotes.get(midiNote);
       if (held !== undefined) {
-        this.engine.noteOff(held.chan, held.key, time);
+        this.letGo(held, time);
         this.activeNotes.delete(midiNote);
       }
     } else {
       // Release all active notes
       for (const [, held] of this.activeNotes) {
-        this.engine.noteOff(held.chan, held.key, time);
+        this.letGo(held, time);
       }
       this.activeNotes.clear();
     }
+  }
+
+  /** End one held note, unless another instrument's live note has taken its channel since. */
+  private letGo(held: { chan: number; key: number; liveChip?: number }, time?: number): void {
+    if (held.liveChip !== undefined) {
+      const holder = liveHolder(held.liveChip, held.chan);
+      if (holder && holder !== this) return;
+      letLiveGo(held.liveChip, held.chan, this);
+    }
+    this.engine.noteOff(held.chan, held.key, time);
   }
 
   releaseAll(): void {
@@ -1284,7 +1300,8 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
    * Play the next notes for a tracker channel (or a live voice slot, 100 and up).
    * A song channel inside a chip of this type plays on that chip's own channel,
    * so a song with two AY-3-8910 sends channels 3-5 to the second AY; any other
-   * channel maps onto the first chip as chipChannelFor does. Returns the chip channel.
+   * channel maps onto the first chip as chipChannelFor does. A live note whose channel another
+   * instrument holds takes a free channel of the same kind (liveVoices.ts). Returns the chip channel.
    */
   setSongChannel(channelIndex: number, furnace?: LiveChannelSource): number {
     // A module instrument plays on the chip that plays it in its song (a Neo Geo song's FM and SSG
@@ -1296,8 +1313,19 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
       ? this.engine.chipSpansOf(pt).find((s) => channelIndex >= s.offset && channelIndex < s.offset + s.numChannels)
       : undefined;
     this.chipKey = span?.key ?? pt;
-    this.setChannel(span ? channelIndex - span.offset : chipChannelFor(channelIndex, this.engine.getChannelCount(pt) || 3, furnace));
+    const chan = span ? channelIndex - span.offset : chipChannelFor(channelIndex, this.engine.getChannelCount(pt) || 3, furnace);
+    this.live = undefined;
+    if (channelIndex >= LIVE_VOICE_BASE_CHANNEL) this.setLiveHome(chan);
+    else this.setChannel(chan);
     return this.currentChannel;
+  }
+
+  /** Live notes start from this channel of the chip that sounds them (a stand-in chip has its own layout). */
+  private setLiveHome(home: number): void {
+    const chip = this.engine.chipSpansOf(chipKeyPlatform(this.chipKey))[0]?.key ?? this.chipKey;
+    const platform = chipKeyPlatform(chip);
+    this.live = { chip, channels: alikeChannels(platform, home, this.engine.getChannelCount(platform)) };
+    this.setChannel(liveChannelFor(chip, this.live.channels, this));
   }
 
   /**
@@ -1473,6 +1501,7 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
     this._disposed = true;
     this._offSamplesReplaced?.();
     this._offSamplesReplaced = null;
+    for (const { chan, liveChip } of this.activeNotes.values()) if (liveChip !== undefined) letLiveGo(liveChip, chan, this);
     this.activeNotes.clear();
 
     // The _nativeGain is the engine's shared gain node — don't fully disconnect it
