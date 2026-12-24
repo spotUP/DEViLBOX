@@ -45,7 +45,8 @@ import { VLM5030Synth } from '../../vlm5030/VLM5030Synth';
 import { HC55516Synth } from '../../hc55516/HC55516Synth';
 
 const VOLUME_OFFSETS: Record<string, number> = {
-  MAMEASC: 11, MAMEAstrocade: 18, MAMEC352: 17, MAMEES5503: 62,
+  MAMEASC: 11, MAMEAstrocade: 18, MAMEC352: 17,
+  MAMEES5503: 13.87, // 62 dB calibrated with the Volume knob at 1/255 of its range, minus those 48.13 dB
   MAMEICS2115: 35, MAMEK054539: 22, MAMEMEA8000: 12, MAMERF5C400: 0,
   MAMESN76477: 5, MAMESNKWave: 8, MAMESP0250: 26, MAMETMS36XX: 6,
   MAMEMSM5232: 6, MAMETIA: 4,

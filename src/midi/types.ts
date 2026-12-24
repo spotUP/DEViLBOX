@@ -315,9 +315,9 @@ export type MappableParameter =
   | 'sfizz.modWheel'
   | 'sfizz.polyphony'
   // CEM3394 analog
-  | 'cem3394.saw'
-  | 'cem3394.square'
-  | 'cem3394.triangle'
+  | 'cem3394.wave_select'
+  | 'cem3394.pulse_width'
+  | 'cem3394.cutoff'
   // TR-808 drum levels
   | 'tr808.kick'
   | 'tr808.snare'

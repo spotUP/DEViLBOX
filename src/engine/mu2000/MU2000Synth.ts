@@ -105,6 +105,8 @@ export interface MU2000Preset {
 export class MU2000Synth implements DevilboxSynth {
   readonly name = 'MU2000Synth';
   readonly output: GainNode;
+  /** The panel's Volume knob; `output` carries the instrument volume. */
+  private level: GainNode;
   private audioContext: AudioContext;
 
   private mameEngine: MAMEEngine;
@@ -121,6 +123,8 @@ export class MU2000Synth implements DevilboxSynth {
   constructor() {
     this.audioContext = getDevilboxAudioContext();
     this.output = this.audioContext.createGain();
+    this.level = this.audioContext.createGain();
+    this.level.connect(this.output);
     this.mameEngine = MAMEEngine.getInstance();
 
     // Initialize voice states
@@ -161,7 +165,7 @@ export class MU2000Synth implements DevilboxSynth {
     console.log('[MU2000Synth] Initialized with SWP30 handle:', this.handle);
 
     // Nothing else pulls audio from the chip: render it into this.output.
-    this.mameEngine.attachRenderer(this.handle, this.audioContext, this.output);
+    this.mameEngine.attachRenderer(this.handle, this.audioContext, this.level);
   }
 
   /**
@@ -362,6 +366,11 @@ export class MU2000Synth implements DevilboxSynth {
     };
   }
 
+  /** The panel's knobs. The driver writes no master volume the chip has, so the level is set after it. */
+  setParam(key: string, value: number): void {
+    if (key === 'volume') this.level.gain.value = Math.max(0, Math.min(1, value));
+  }
+
   set(param: string, value: number): void {
     switch (param) {
       case 'volume':
@@ -382,6 +391,7 @@ export class MU2000Synth implements DevilboxSynth {
       this.mameEngine.deleteInstance(this.handle);
       this.handle = 0;
     }
+    this.level.disconnect();
     this.output.disconnect();
   }
 }

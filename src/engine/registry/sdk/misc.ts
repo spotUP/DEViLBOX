@@ -290,12 +290,12 @@ const mameComplexDescs: SynthDescriptor[] = [
     loadMode: 'lazy',
     sharedInstance: true,
     useSynthBus: true,
-    volumeOffsetDb: 62,  // Same as MAMEES5503: ES5503Synth native output is very quiet
+    volumeOffsetDb: 11.93,  // as loud as MAMEES5503 at its default knob: this one leaves the chip at full level
     create: (config) => {
       // Route to ES5503Synth: same ES5503 DOC chip via dedicated worklet (ES5503.wasm),
       // which works reliably. MAMESynth({type:'doc'}) via MAMEChips.wasm had no audio.
       const synth = new ES5503Synth();
-      synth.output.gain.value = Math.pow(10, ((config.volume ?? -12) + 62) / 20);
+      synth.output.gain.value = Math.pow(10, ((config.volume ?? -12) + 11.93) / 20);
       return synth as unknown as Tone.ToneAudioNode;
     },
     onTriggerRelease: (synth, _note, time) => { (synth as any).triggerRelease(time); return true; },
@@ -307,9 +307,10 @@ const mameComplexDescs: SynthDescriptor[] = [
     loadMode: 'lazy',
     sharedInstance: true,
     useSynthBus: true,
-    volumeOffsetDb: 0,
+    volumeOffsetDb: 1.94, // makes up for the default Volume knob (0.8), which used to reach nothing
     create: (config) => {
       const synth = new RdPianoSynth(config.rdpiano || {});
+      applyChipParameters(synth, config);
       return synth as unknown as Tone.ToneAudioNode;
     },
     onTriggerRelease: (synth, _note, time) => { (synth as any).triggerRelease(time); return true; },
@@ -321,10 +322,11 @@ const mameComplexDescs: SynthDescriptor[] = [
     loadMode: 'lazy',
     sharedInstance: true,
     useSynthBus: true,
-    volumeOffsetDb: 0,
-    create: () => {
+    volumeOffsetDb: 1.94, // makes up for the default Volume knob (0.8), which used to reach nothing
+    create: (config) => {
       const synth = new MU2000Synth();
       void synth.init();
+      applyChipParameters(synth, config);
       return synth as unknown as Tone.ToneAudioNode;
     },
     onTriggerRelease: (synth, _note, time) => { (synth as any).triggerRelease(time); return true; },

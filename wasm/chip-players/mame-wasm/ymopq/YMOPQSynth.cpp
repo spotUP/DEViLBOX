@@ -44,6 +44,7 @@ enum YMOPQParam {
     PARAM_LFO_AM_SENS   = 4,
     PARAM_REVERB        = 5,
     PARAM_VOLUME        = 6,
+    PARAM_PAN           = 7,  // 0-127; the chip has a left and a right switch, so left / both / right
     // Per-operator params: base + opIndex * 100
     PARAM_OP_TOTAL_LEVEL = 10,  // +0,+100,+200,+300
     PARAM_OP_ATTACK_RATE = 11,
@@ -307,8 +308,8 @@ public:
             case 7:  // Volume
                 m_volume = (float)value / 127.0f;
                 break;
-            case 10: // Pan (simplified: adjust L/R output)
-                // Not easily mappable to per-channel pan in a global way
+            case 10: // Pan
+                setGlobalParam(PARAM_PAN, (float)value);
                 break;
             case 71: // Filter/Resonance -> Feedback
                 setGlobalParam(PARAM_FEEDBACK, (float)(value * 7 / 127));
@@ -490,14 +491,14 @@ private:
             case PARAM_ALGORITHM:
                 m_currentAlgorithm = std::min(std::max(v, 0), 7);
                 for (int ch = 0; ch < 8; ch++) {
-                    uint8_t reg = 0xC0 | m_currentAlgorithm | (m_currentFeedback << 3);
+                    uint8_t reg = m_outputBits | m_currentAlgorithm | (m_currentFeedback << 3);
                     m_chip->write(0x10 + ch, reg);
                 }
                 break;
             case PARAM_FEEDBACK:
                 m_currentFeedback = std::min(std::max(v, 0), 7);
                 for (int ch = 0; ch < 8; ch++) {
-                    uint8_t reg = 0xC0 | m_currentAlgorithm | (m_currentFeedback << 3);
+                    uint8_t reg = m_outputBits | m_currentAlgorithm | (m_currentFeedback << 3);
                     m_chip->write(0x10 + ch, reg);
                 }
                 break;
@@ -530,6 +531,13 @@ private:
                 break;
             case PARAM_VOLUME:
                 m_volume = std::max(0.0f, std::min(1.0f, value));
+                break;
+            case PARAM_PAN:
+                // Register 0x10 bit 6 = left, bit 7 = right
+                m_outputBits = v < 43 ? 0x40 : v > 84 ? 0x80 : 0xC0;
+                for (int ch = 0; ch < 8; ch++) {
+                    m_chip->write(0x10 + ch, m_outputBits | m_currentAlgorithm | (m_currentFeedback << 3));
+                }
                 break;
         }
     }
@@ -643,9 +651,9 @@ private:
         }
 
         for (int ch = 0; ch < 8; ch++) {
-            // Algorithm + Feedback + Pan (both L+R on)
+            // Algorithm + Feedback + left/right output (the pan knob, not part of a patch)
             m_chip->write(0x10 + ch,
-                0xC0 | ((patch.feedback & 0x07) << 3) | (patch.algorithm & 0x07));
+                m_outputBits | ((patch.feedback & 0x07) << 3) | (patch.algorithm & 0x07));
 
             // Reverb + PM sens + AM sens
             uint8_t rev = patch.reverb ? 0x80 : 0x00;
@@ -707,6 +715,7 @@ private:
     int m_currentAlgorithm = 5;
     int m_currentFeedback = 6;
     int m_currentPmSens = 0;
+    uint8_t m_outputBits = 0xC0;
     int m_currentAmSens = 0;
     bool m_currentReverb = false;
     FMOperator m_patchOps[4];

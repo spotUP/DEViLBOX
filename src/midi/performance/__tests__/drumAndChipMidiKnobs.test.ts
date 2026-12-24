@@ -19,8 +19,10 @@ import { useInstrumentStore } from '@/stores';
 import { useDrumPadStore } from '@/stores/useDrumPadStore';
 import { routeParameterToEngine, routeDrumPadModulation } from '../parameterRouter';
 import { TR808_NKS_PARAMETERS } from '../remainingParameterMaps';
+import { CEM3394_NKS_PARAMETERS } from '../synthParameterMaps';
 import { KNOB_BANKS } from '../../knobBanks';
 import { getDrumPadXYMapping } from '../../drumpadXYMap';
+import { CHIP_SYNTH_DEFS } from '@/constants/chipParameters';
 import { getInstrumentLayout } from '@/constants/synthLayouts';
 
 let frames: FrameRequestCallback[] = [];
@@ -36,23 +38,26 @@ function load(synthType: SynthType): void {
   });
 }
 const stored = () => useInstrumentStore.getState().instruments[0].parameters as Record<string, number>;
-const controls = (synthType: SynthType) =>
-  (getInstrumentLayout({ synthType } as InstrumentConfig)?.tabs ?? []).flatMap((t) => t.sections).flatMap((s) => s.controls);
+const controls = (synthType: SynthType): Array<{ key: string; max?: number }> => synthType === 'CEM3394'
+  ? CHIP_SYNTH_DEFS.CEM3394.parameters
+  : (getInstrumentLayout({ synthType } as InstrumentConfig)?.tabs ?? []).flatMap((t) => t.sections).flatMap((s) => s.controls);
 
 beforeEach(() => {
   frames = [];
   vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => frames.push(f));
 });
 
-const bank = (name: 'TR808' | 'CZ101') => KNOB_BANKS[name].map((k) => k.param as string).filter((p) => !p.startsWith('mixer.'));
+const bank = (name: 'TR808' | 'CZ101' | 'CEM3394') => KNOB_BANKS[name].map((k) => k.param as string).filter((p) => !/^(mixer|masterFx)\./.test(p));
 const ROUTES: Array<[SynthType, string, number]> = [
   ...bank('TR808').map((id): [SynthType, string, number] => ['TR808', id, 100]),
   ...TR808_NKS_PARAMETERS.map((p): [SynthType, string, number] => ['TR808', p.id, 100]),
   ...bank('CZ101').map((id): [SynthType, string, number] => ['CZ101', id, id.includes('waveform') ? 7 : id.endsWith('depth') && id.includes('dco') ? 63 : 127]),
   ['D50', 'd50.volume', 1],
+  ...CEM3394_NKS_PARAMETERS.map((p): [SynthType, string, number] => ['CEM3394', p.id, p.max]),
+  ...bank('CEM3394').map((id): [SynthType, string, number] => ['CEM3394', id, CEM3394_NKS_PARAMETERS.find((p) => p.id === id)!.max]),
 ];
 
-describe('MIDI knobs of the 808, CZ-101 and D-50', () => {
+describe('MIDI knobs of the 808, CZ-101, D-50 and CEM3394', () => {
   it.each(ROUTES)('%s %s turns one panel control over its full range', (synthType, id, max) => {
     load(synthType);
     routeParameterToEngine(id, 1, 1);
@@ -60,6 +65,7 @@ describe('MIDI knobs of the 808, CZ-101 and D-50', () => {
     const [key] = [...heard.keys()];
     expect(heard).toEqual(new Map([[key, max]]));
     expect(stored()).toEqual({ [key]: max });
+    if (synthType === 'CEM3394') expect(controls(synthType).find((c) => c.key === key)).toMatchObject({ max });
     if (key !== 'master_volume') expect(controls(synthType).map((c) => c.key)).toContain(key);
   });
 

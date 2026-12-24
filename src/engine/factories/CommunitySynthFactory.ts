@@ -7,6 +7,7 @@
 import * as Tone from 'tone';
 import type { FormantSynthConfig, InstrumentConfig } from '@typedefs/instrument';
 import type { DevilboxSynth } from '@typedefs/synth';
+import { resolveChipParameters } from '@/constants/chipParameters';
 import { WOBBLE_SYNC_CYCLES } from '@/lib/automation/laneSteps';
 import {
   DEFAULT_SYNARE,
@@ -1244,6 +1245,7 @@ export function createD50(config: InstrumentConfig): Tone.ToneAudioNode {
 export function createRdPiano(config: InstrumentConfig): Tone.ToneAudioNode {
   const rdpianoConfig = config.rdpiano || {};
   const synth = new RdPianoSynth(rdpianoConfig);
+  applyChipParameters(synth, { ...config, parameters: resolveChipParameters('MAMERSA', config.parameters) });
 
   synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('MAMERSA', config.volume));
 
@@ -1258,6 +1260,7 @@ export function createRdPiano(config: InstrumentConfig): Tone.ToneAudioNode {
 export function createMU2000(config: InstrumentConfig): Tone.ToneAudioNode {
   const synth = new MU2000Synth();
   void synth.init();
+  applyChipParameters(synth, { ...config, parameters: resolveChipParameters('MAMESWP30', config.parameters) });
 
   synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('MAMESWP30', config.volume));
 

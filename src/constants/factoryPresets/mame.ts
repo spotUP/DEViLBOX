@@ -53,6 +53,7 @@ export const MAME_PRESETS: InstrumentPreset['config'][] = [
     type: 'synth' as const,
     name: 'MKS-20 E.Piano 1',
     synthType: 'MAMERSA',
+    parameters: { preset: 6 },
     effects: [],
     volume: -10,
     pan: 0,

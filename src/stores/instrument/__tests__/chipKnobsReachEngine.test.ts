@@ -104,28 +104,38 @@ describe('saved knobs after a load', () => {
 
 describe('chip knob routes', () => {
   // Knobs that still send nothing to the chip: ledger row CHIP-KNOBS-WITHOUT-ROUTE. Take a knob out when it gets its route.
-  const WITHOUT_ROUTE = ['MAMEYMOPQ.pan'];
+  const WITHOUT_ROUTE: string[] = [];
+  // No class in the engine plays these two chips, so their panels cannot be heard (mameChipWiring.test.ts pins them too)
+  const WITHOUT_SYNTH = ['MAMEAICA', 'MAMEMultiPCM'];
+  const CLASS_NAMES: Record<string, string> = { MAMEFZPCM: 'FZ', MAMEVASynth: 'VASynth', MAMERSA: 'RdPiano', MAMESWP30: 'MU2000' };
   const CLASS_FILES = import.meta.glob<Record<string, { prototype: object }>>('/src/engine/*/*Synth.ts');
-  const chips = Object.keys(CHIP_SYNTH_DEFS).flatMap((id) => {
-    const name = `${({ MAMEFZPCM: 'FZ', MAMEVASynth: 'VASynth' } as Record<string, string>)[id] ?? id.replace(/^MAME/, '')}Synth`;
-    const file = Object.keys(CLASS_FILES).find((f) => f.endsWith(`/${name}.ts`));
-    return file && id !== 'CZ101' ? [{ id, name, file }] : []; // CZ-101 keeps its knobs in a patch, tested above
+  // CZ-101 keeps its knobs in a patch, tested above
+  const chips = Object.keys(CHIP_SYNTH_DEFS).filter((id) => id !== 'CZ101').map((id) => {
+    const name = `${CLASS_NAMES[id] ?? id.replace(/^MAME/, '')}Synth`;
+    return { id, name, file: Object.keys(CLASS_FILES).find((f) => f.endsWith(`/${name}.ts`)) };
+  });
+
+  it('every chip panel belongs to a synth, but for the known two', () => {
+    expect(chips.filter((c) => !c.file).map((c) => c.id).sort()).toEqual(WITHOUT_SYNTH);
   });
 
   it('every knob of every chip panel reaches its synth', async () => {
-    expect(chips.length).toBeGreaterThan(30);
     const missing: string[] = [];
     for (const { id, name, file } of chips) {
+      if (!file) continue;
       const proto = (await vi.importActual<Record<string, { prototype: object }>>(file))[name].prototype;
       for (const p of CHIP_SYNTH_DEFS[id].parameters) {
         if (p.type === 'text' || p.type === 'vowelEditor') continue;
         // A route is a message to the chip, or a field the synth keeps (Sing Mode, Use ROM Words)
         let reached = false;
+        const port = { postMessage: () => { reached = true; } };
         const synth = new Proxy(Object.assign(Object.create(proto) as object, {
           _isReady: true, _disposed: false, _pendingCalls: [], _speechKIndices: [],
-          workletNode: { port: { postMessage: () => { reached = true; } } },
-        }), { set: (t, k, v) => { reached = true; return Reflect.set(t, k, v); } }) as unknown as { setParam(k: string, v: number): void };
-        synth.setParam(p.key, p.default ?? p.min ?? 0);
+          workletNode: { port },
+          ...(name === 'RdPianoSynth' && { isInitialized: true, config: {}, loadedRomSets: new Set([0, 1, 2]), _worklet: { port } }),
+          ...(name === 'MU2000Synth' && { level: { gain: { set value(_: number) { reached = true; } } } }),
+        }), { set: (t, k, v) => { reached = true; return Reflect.set(t, k, v); } }) as unknown as { setParam?(k: string, v: number): void };
+        synth.setParam?.(p.key, p.default ?? p.min ?? 0);
         if (!reached) missing.push(`${id}.${p.key}`);
       }
     }

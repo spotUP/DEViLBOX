@@ -832,6 +832,15 @@ const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
   'cz101.dco_depth': { type: 'config', path: 'parameters.dco_depth', transform: (n) => Math.round(n * 63) },
   // ── Roland D-50 ──
   'd50.volume': { type: 'config', path: 'parameters.volume' },
+  // ── CEM3394: the chip's own units, Hz on a logarithmic knob ──
+  'cem3394.wave_select': { type: 'config', path: 'parameters.wave_select', transform: (n) => Math.round(n * 7) },
+  'cem3394.pulse_width': { type: 'config', path: 'parameters.pulse_width' },
+  'cem3394.mixer_balance': { type: 'config', path: 'parameters.mixer_balance' },
+  'cem3394.cutoff': { type: 'config', path: 'parameters.cutoff', transform: (n) => 20 * Math.pow(20000 / 20, n) },
+  'cem3394.resonance': { type: 'config', path: 'parameters.resonance' },
+  'cem3394.modulation': { type: 'config', path: 'parameters.modulation' },
+  'cem3394.vco_frequency': { type: 'config', path: 'parameters.vco_frequency', transform: (n) => 8 * Math.pow(12544 / 8, n) },
+  'cem3394.volume': { type: 'config', path: 'parameters.volume' },
   // ── MAME VFX (ES5506): VFXSynth.set(<key>) via the direct path, store via parameters.<key> ──
   'mamevfx.wave': { type: 'config', path: 'parameters.wave' },
   'mamevfx.wave_start': { type: 'config', path: 'parameters.wave_start' },

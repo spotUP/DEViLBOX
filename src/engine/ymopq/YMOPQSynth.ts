@@ -12,6 +12,7 @@ const YMOPQParam = {
   LFO_AM_SENS: 4,
   REVERB: 5,
   VOLUME: 6,
+  PAN: 7,
   // Per-operator params: base + opIndex * 100
   OP_TOTAL_LEVEL: 10,
   OP_ATTACK_RATE: 11,
@@ -161,12 +162,8 @@ export class YMOPQSynth extends MAMEBaseSynth {
   protected writePanning(pan: number): void {
     if (!this.workletNode || this._disposed) return;
 
-    // YMOPQ has L/R enable bits
-    this.workletNode.port.postMessage({
-      type: 'setPanning',
-      pan,
-      channel: this.currentChannel,
-    });
+    // The chip has a left and a right switch per channel: it takes left, both or right from the 0-127 value
+    this.setParameterById(YMOPQParam.PAN, pan / 2);
   }
 
   /**
@@ -334,6 +331,7 @@ export class YMOPQSynth extends MAMEBaseSynth {
       lfo_am_sens: YMOPQParam.LFO_AM_SENS,
       reverb: YMOPQParam.REVERB,
       volume: YMOPQParam.VOLUME,
+      pan: YMOPQParam.PAN,
     };
 
     const paramId = paramMap[param];

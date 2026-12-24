@@ -329,9 +329,9 @@ export const KNOB_BANKS: Record<KnobBankMode, KnobAssignment[]> = {
   ],
   // ── CEM3394 (analog synth chip) ───────────────────────────────────────────
   'CEM3394': [
-    { cc: 70, param: 'cem3394.saw', label: 'Saw' },
-    { cc: 71, param: 'cem3394.square', label: 'Square' },
-    { cc: 72, param: 'cem3394.triangle', label: 'Tri' },
+    { cc: 70, param: 'cem3394.wave_select', label: 'Wave' },
+    { cc: 71, param: 'cem3394.pulse_width', label: 'Pulse Width' },
+    { cc: 72, param: 'cem3394.cutoff', label: 'Cutoff' },
     { cc: 73, param: 'mixer.filterPosition', label: 'Filter' },
     { cc: 74, param: 'mixer.filterResonance', label: 'Reso' },
     { cc: 75, param: 'mixer.pan', label: 'Pan' },

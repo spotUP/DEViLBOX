@@ -775,13 +775,13 @@ export const UPD933_NKS_PARAMETERS: NKSParameter[] = [
 // MAME: CEM3394 (Curtis analog synth voice)
 // ============================================================================
 export const CEM3394_NKS_PARAMETERS: NKSParameter[] = [
-  { id: 'cem3394.waveSelect', name: 'Waveform', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 7, defaultValue: 2, valueStrings: ['Off', 'Tri', 'Saw', 'Tri+Saw', 'Pulse', 'Tri+Pls', 'Saw+Pls', 'All'], page: 0, index: 0, isAutomatable: true },
-  { id: 'cem3394.pulseWidth', name: 'Pulse Wid', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 1, isAutomatable: true },
-  { id: 'cem3394.filterCutoff', name: 'Cutoff', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, unit: '%', formatString: '%.0f%%', page: 0, index: 2, isAutomatable: true },
-  { id: 'cem3394.filterReso', name: 'Resonance', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, unit: '%', formatString: '%.0f%%', page: 0, index: 3, isAutomatable: true },
-  { id: 'cem3394.modAmount', name: 'Filter FM', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, unit: '%', formatString: '%.0f%%', page: 0, index: 4, isAutomatable: true },
-  { id: 'cem3394.mixerBalance', name: 'Mix Bal', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 5, isAutomatable: true },
-  { id: 'cem3394.vcoFreq', name: 'VCO Freq', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 6, isAutomatable: true },
+  { id: 'cem3394.wave_select', name: 'Waveform', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 7, defaultValue: 2, valueStrings: ['Off', 'Tri', 'Saw', 'Tri+Saw', 'Pulse', 'Tri+Pls', 'Saw+Pls', 'All'], page: 0, index: 0, isAutomatable: true },
+  { id: 'cem3394.pulse_width', name: 'Pulse Wid', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 1, isAutomatable: true },
+  { id: 'cem3394.cutoff', name: 'Cutoff', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 20, max: 20000, defaultValue: 2000, unit: 'Hz', formatString: '%.0f Hz', page: 0, index: 2, isAutomatable: true },
+  { id: 'cem3394.resonance', name: 'Resonance', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, unit: '%', formatString: '%.0f%%', page: 0, index: 3, isAutomatable: true },
+  { id: 'cem3394.modulation', name: 'Filter FM', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, unit: '%', formatString: '%.0f%%', page: 0, index: 4, isAutomatable: true },
+  { id: 'cem3394.mixer_balance', name: 'Mix Bal', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 5, isAutomatable: true },
+  { id: 'cem3394.vco_frequency', name: 'VCO Freq', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 8, max: 12544, defaultValue: 440, unit: 'Hz', formatString: '%.0f Hz', page: 0, index: 6, isAutomatable: true },
   { id: 'cem3394.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, unit: '%', formatString: '%.0f%%', page: 0, index: 7, isAutomatable: true },
 ];
 

@@ -359,7 +359,8 @@ export class ES5503Synth extends MAMEBaseSynth {
 
     const paramId = paramMap[param];
     if (paramId !== undefined) {
-      this.setParameterById(paramId, value);
+      // The chip's volume register is 0-255, the knob is 0-1
+      this.setParameterById(paramId, param === 'volume' ? value * 255 : value);
     }
   }
 

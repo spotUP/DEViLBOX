@@ -777,7 +777,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       { key: 'volume', label: 'Volume', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
       { key: 'vco_frequency', label: 'VCO Freq', group: 'VCO', type: 'knob', min: 8, max: 12544, step: 0.1, default: 440, unit: 'Hz', formatValue: 'hz', logarithmic: true },
       { key: 'modulation', label: 'Modulation', group: 'VCO', type: 'knob', min: 0, max: 1, step: 0.01, default: 0, formatValue: 'percent' },
-      { key: 'wave_select', label: 'Waveform', group: 'VCO', type: 'select', min: 0, max: 7, step: 1, default: 2, formatValue: 'int', options: [{ value: 0, label: 'Silent' }, { value: 1, label: 'Pulse' }, { value: 2, label: 'Sawtooth' }, { value: 3, label: 'Pulse+Saw' }, { value: 4, label: 'Triangle' }, { value: 5, label: 'Pulse+Tri' }, { value: 6, label: 'Saw+Tri' }, { value: 7, label: 'All' }] },
+      { key: 'wave_select', label: 'Waveform', group: 'VCO', type: 'select', min: 0, max: 7, step: 1, default: 2, formatValue: 'int', options: [{ value: 0, label: 'Silent' }, { value: 1, label: 'Triangle' }, { value: 2, label: 'Sawtooth' }, { value: 3, label: 'Triangle+Sawtooth' }, { value: 4, label: 'Pulse' }, { value: 5, label: 'Triangle+Pulse' }, { value: 6, label: 'Sawtooth+Pulse' }, { value: 7, label: 'All' }] },
       { key: 'pulse_width', label: 'Pulse Width', group: 'VCO', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
       { key: 'mixer_balance', label: 'Mixer Balance', group: 'Mixer', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
       { key: 'resonance', label: 'Resonance', group: 'Filter', type: 'knob', min: 0, max: 1, step: 0.01, default: 0, formatValue: 'percent' },
@@ -922,16 +922,18 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
 
   MAMERSA: {
     synthType: 'MAMERSA',
-    name: 'Roland D-50',
-    subtitle: 'Roland SA Linear Arithmetic (requires ROM)',
+    name: 'Roland SA Digital Piano',
+    subtitle: 'MKS-20 and MK-80 pianos, structured adaptive synthesis',
     color: '#6b7280',
     presetCount: 0,
     parameters: [
       { key: 'volume', label: 'Volume', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
-      { key: 'preset', label: 'Preset', group: 'Voice', type: 'knob', min: 0, max: 127, step: 1, default: 0, formatValue: 'int' },
+      { key: 'preset', label: 'Preset', group: 'Voice', type: 'select', min: 0, max: 15, default: 0, options: [
+        { value: 0, label: 'MKS-20: Piano 1' }, { value: 1, label: 'MKS-20: Piano 2' }, { value: 2, label: 'MKS-20: Piano 3' }, { value: 3, label: 'MKS-20: Harpsichord' }, { value: 4, label: 'MKS-20: Clavi' }, { value: 5, label: 'MKS-20: Vibraphone' }, { value: 6, label: 'MKS-20: E-Piano 1' }, { value: 7, label: 'MKS-20: E-Piano 2' }, { value: 8, label: 'MK-80: Classic' }, { value: 9, label: 'MK-80: Special' }, { value: 10, label: 'MK-80: Blend' }, { value: 11, label: 'MK-80: Contemporary' }, { value: 12, label: 'MK-80: A. Piano 1' }, { value: 13, label: 'MK-80: A. Piano 2' }, { value: 14, label: 'MK-80: Clavi' }, { value: 15, label: 'MK-80: Vibraphone' }
+      ] },
     ],
     romConfig: {
-      requiredZip: 'mks20.zip (Roland D-50 / MKS-20 ROMs: IC5, IC6, IC7)',
+      requiredZip: 'mks20.zip (Roland MKS-20 ROMs: IC5, IC6, IC7)',
       bankCount: 3,
       romType: 'rsa',
     },

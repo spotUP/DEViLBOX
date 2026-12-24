@@ -575,10 +575,10 @@ public:
             pOsc->accumulator = acc;
         }
 
-        // Apply output gain and clamp
+        // Apply output gain. No clamp: four notes pass 1.0 and the instrument volume comes after this
         for (int i = 0; i < numSamples; i++) {
-            outputL[i] = clamp(outputL[i] * m_output_gain, -1.0f, 1.0f);
-            outputR[i] = clamp(outputR[i] * m_output_gain, -1.0f, 1.0f);
+            outputL[i] *= m_output_gain;
+            outputR[i] *= m_output_gain;
         }
     }
 

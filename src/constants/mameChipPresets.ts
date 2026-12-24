@@ -946,24 +946,6 @@ export const MAME_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -8,
     pan: 0,
   },
-  {
-    type: 'synth',
-    name: 'CEM3394 Lead',
-    synthType: 'CEM3394',
-    parameters: { _program: 1, volume: 0.8 },
-    effects: [],
-    volume: -10,
-    pan: 0,
-  },
-  {
-    type: 'synth',
-    name: 'CEM3394 Pad',
-    synthType: 'CEM3394',
-    parameters: { _program: 2, volume: 0.8 },
-    effects: [],
-    volume: -12,
-    pan: 0,
-  },
 
   // ============================================
   // SCSP - Sega Saturn 32-voice sound processor

@@ -178,10 +178,8 @@ export class RdPianoSynth implements DevilboxSynth {
           // MCU initialized, synth is ready to play
           this.isInitialized = true;
           this.applyConfig();
-          // Select configured patch
-          if (this.config.patch != null && this.config.patch !== 0) {
-            void this.selectPatch(this.config.patch);
-          }
+          // Also patch 0: the ROM set loaded first may belong to a patch chosen earlier
+          void this.selectPatch(this.config.patch ?? 0);
           // Replay pending notes
           for (const { note, velocity } of this.pendingNotes) {
             this._worklet?.port.postMessage({ type: 'noteOn', note, velocity });
@@ -349,11 +347,12 @@ export class RdPianoSynth implements DevilboxSynth {
   async selectPatch(index: number): Promise<void> {
     if (index < 0 || index >= 16) return;
     const patch = RDPIANO_PATCHES[index];
+    this.config.patch = index;
 
     // Load ROM set if not already loaded
     if (!this.loadedRomSets.has(patch.romSet)) {
       const loaded = await this.loadROMSet(patch.romSet);
-      if (!loaded) return;
+      if (!loaded || this.config.patch !== index) return; // another patch was chosen while the ROMs loaded
     }
 
     this._worklet?.port.postMessage({
@@ -361,6 +360,18 @@ export class RdPianoSynth implements DevilboxSynth {
       patchIndex: index,
     });
     this.currentPatch = index;
+  }
+
+  /** The panel's knobs. */
+  setParam(key: string, value: number): void {
+    if (key === 'volume') {
+      this.setVolume(value);
+    } else if (key === 'preset') {
+      const patch = Math.round(value);
+      if (patch < 0 || patch >= RDPIANO_PATCHES.length) return;
+      if (this.isInitialized) void this.selectPatch(patch);
+      else this.config.patch = patch; // selected when the ROMs are in
+    }
   }
 
   setChorusEnabled(enabled: boolean): void {
