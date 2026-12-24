@@ -7,11 +7,13 @@
  * row only). The grid shows an entry on its first row and leaves the rest of its rows empty.
  *
  * noteX2 is a byte offset into the player's period word table (pumatracker.c k_periods, note_period), so the note it types
- * is the period PUMA_PERIODS[noteX2 / 2], named by periodToGridNote like every Amiga period cell.
+ * is the period PUMA_PERIODS[noteX2 / 2], named like every Amiga period cell. A built-in wave is 32 bytes long, so it
+ * sounds two octaves above that name: the grid shows the heard note (`waveShift`, pumaWaveShift). Samples keep the name.
  */
 
-import { periodToGridNote, periodToPitch } from '@/lib/amiga/periodNotes';
-import { noteValueToPitch } from '@/lib/tracker/noteValue';
+import { audibleShift } from '@/lib/amiga/audibleShift';
+import { periodToPitch } from '@/lib/amiga/periodNotes';
+import { noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
 
 /** pumatracker.c k_periods: index = noteX2 / 2. */
 export const PUMA_PERIODS: readonly number[] = [
@@ -21,19 +23,25 @@ export const PUMA_PERIODS: readonly number[] = [
   269,  254,  240,  226,  214,  202,  190,  180,  170,  160,  151,  143,  135,  127,  120,  113,
 ];
 
+/** Semitones the first waveform of an instrument sounds above its period's name: slots 0-9 are samples, 10-51 the looped 32-byte waves. */
+export function pumaWaveShift(waveform: number): number {
+  return waveform >= 10 && waveform < 52 ? audibleShift(32) : 0;
+}
+
 /** The grid note a stored note byte types (0 for no note, or for a period the grid cannot name). */
-export function pumaNoteToGrid(noteX2: number): number {
+export function pumaNoteToGrid(noteX2: number, waveShift = 0): number {
   if (!noteX2 || noteX2 & 1) return 0;
-  return periodToGridNote(PUMA_PERIODS[noteX2 >> 1] ?? 0);
+  const period = PUMA_PERIODS[noteX2 >> 1];
+  return period ? pitchToNoteValue(periodToPitch(period) + waveShift) : 0;
 }
 
 /** The note byte that plays a grid note (0 for no note); null when the player's table has no period for it. */
-export function pumaGridToNote(note: number): number | null {
+export function pumaGridToNote(note: number, waveShift = 0): number | null {
   if (!note) return 0;
   const pitch = noteValueToPitch(note);
   if (pitch === null) return null;
   for (let i = 1; i < PUMA_PERIODS.length; i++) {
-    if (periodToPitch(PUMA_PERIODS[i]) === pitch) return i * 2;
+    if (periodToPitch(PUMA_PERIODS[i]) + waveShift === pitch) return i * 2;
   }
   return null;
 }

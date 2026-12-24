@@ -11,8 +11,8 @@ import { encodeVariableBlock } from '@/engine/uade/UADEPatternEncoder';
 import { buildManiacsOfNoiseGrid, detectManiacsOfNoise, maniacsOfNoiseSubsongCount, MANIACS_OF_NOISE_ROWS_PER_PATTERN, MON_SLIDE_LENGTH_EFFECT, MON_SLIDE_NOTE_EFFECT, MON_VOLUME_BASE } from '../maniacsOfNoiseGrid';
 import type { TrackerCell } from '@/types';
 import { sharedCellEdits } from '@/lib/song/sharedCellEdits';
-import { periodToGridNote } from '@/lib/amiga/periodNotes';
-import { isPitchedNote } from '@/lib/tracker/noteValue';
+import { periodToPitch } from '@/lib/amiga/periodNotes';
+import { isPitchedNote, noteValueToPitch } from '@/lib/tracker/noteValue';
 
 const ROOT = resolve(__dirname, '../../../../../public/data/songs');
 const FIXTURES = [
@@ -84,11 +84,11 @@ describe.each(FIXTURES)('Maniacs of Noise grid: $name', ({ name, path }) => {
       const diff: number[] = [];
       out.data.forEach((b, i) => { if (b !== raw[i]) diff.push(i); });
       expect(diff).toEqual([offset]);
-      // Independent pitch check from the period table: the byte itself (typed note), scaled by the tuning.
+      // Independent pitch check from the period table: the byte itself (typed note), scaled by the tuning, plus the octaves of a looped wave.
       const pl = grid.placements.find(p => p.offset === offset)!;
       const m = grid.module;
       const at = m.base + m.layout.periodTable + out.data[offset] * 2;
-      expect(periodToGridNote((((raw[at] << 8) | raw[at + 1]) * pl.tuning) >> 10)).toBe(want);
+      expect(periodToPitch((((raw[at] << 8) | raw[at + 1]) * pl.tuning) >> 10) + pl.waveShift).toBe(noteValueToPitch(want));
       hit++;
       break;
     }

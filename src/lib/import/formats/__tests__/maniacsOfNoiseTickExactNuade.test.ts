@@ -2,7 +2,8 @@
  * Maniacs of Noise (.mon): the grid is what the player plays. Each song runs headless in the real player (nuade, id
  * 'maniacsofnoise') to the end of the grid and a second time round its loop. On every tick a voice reads its pattern the
  * grid has a cell exactly where the player played a note, a glide or a silence, from the same stored byte, and the
- * period, instrument and volume the player set are those of the cell (note + playTranspose).
+ * period, instrument and volume the player set are those of the cell (note + playTranspose). The note is the pitch heard:
+ * a wave of 16 / 32 / 64 bytes sounds 36 / 24 / 12 semitones above the name of its period.
  */
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -11,7 +12,7 @@ import { NuadeHeadless } from '@/engine/nuade/nuadeHeadless';
 import { periodToPitch } from '@/lib/amiga/periodNotes';
 import { NOTE_OFF_VALUE, noteValueToPitch } from '@/lib/tracker/noteValue';
 import { parseManiacsOfNoiseFile } from '../ManiacsOfNoiseParser';
-import { buildManiacsOfNoiseGrid, monCommandOf, MON_VOLUME_BASE } from '../maniacsOfNoiseGrid';
+import { buildManiacsOfNoiseGrid, maniacsOfNoiseWaveShift, monCommandOf, MON_VOLUME_BASE } from '../maniacsOfNoiseGrid';
 
 const DIR = process.env.MON_DIR ?? join(process.cwd(), 'public/data/songs/maniacs-of-noise');
 const RATE = 48000;
@@ -85,7 +86,7 @@ describe('Maniacs of Noise: the pattern grid is what the player plays', () => {
           if (!pl) { bad(v, `the player plays period ${s.getUint16(o + AT.notePeriod, true)}, no note in the grid`); continue; }
           const offset = glide ? at - 3 : at - 2;
           if (pl.offset !== offset) bad(v, `byte ${offset}, cell ${pl.offset}`);
-          const heard = periodToPitch(s.getUint16(o + AT.notePeriod, true));
+          const heard = periodToPitch(s.getUint16(o + AT.notePeriod, true)) + maniacsOfNoiseWaveShift(bytes, info.module, s.getInt32(o + AT.instrument, true));
           const shown = noteValueToPitch(cell.note)! + layout.playTranspose!(Math.floor(row / R), row % R, v);
           if (heard !== shown) bad(v, `note ${heard}, cell ${shown}`);
           const instrument = s.getInt32(o + AT.instrument, true) + 1;
@@ -106,4 +107,19 @@ describe('Maniacs of Noise: the pattern grid is what the player plays', () => {
     if (process.env.MON_DIR) console.log(`${name} [${version}]\n  ${report.join('\n  ')}\n  wrong ${wrong.length}\n  ${wrong.slice(0, 8).join('\n  ')}`);
     expect(wrong.slice(0, 20), `${wrong.length} of all`).toEqual([]);
   }, 300_000);
+
+  it.each([
+    ['gyroscope.mon', { 1: 12, 2: 12, 3: 36, 4: 24, 12: 24 }],
+    ['mysterworlds-endofgame.mon', { 12: 36 }],
+    ['unreal level 2.mon', { 1: 24, 2: 24, 5: 0, 7: 0 }],
+    ['dragonwars-combat.mon', { 1: 0, 2: 0 }],
+  ])('%s: only the short waves are named above their period, and their keys go down by as much', (name, shifts) => {
+    const bytes = new Uint8Array(readFileSync(join(process.cwd(), 'public/data/songs/maniacs-of-noise', name)));
+    const song = parseManiacsOfNoiseFile(bytes.slice().buffer, name);
+    const { module } = buildManiacsOfNoiseGrid(bytes, name)!;
+    for (const [id, shift] of Object.entries(shifts)) {
+      expect(maniacsOfNoiseWaveShift(bytes, module, Number(id) - 1), `instrument ${id}`).toBe(shift);
+      expect(shift + (song.instruments[Number(id) - 1].metadata?.modPlayback?.relativeNote ?? 0), `key ${id}`).toBe(0);
+    }
+  });
 });

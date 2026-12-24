@@ -414,6 +414,8 @@ export interface UADEVariablePatternLayout {
   playTranspose?: (pattern: number, row: number, channel: number) => number;
   /** Instrument numbers the player adds to the typed grid instrument at (pattern,row,channel) (PumaTracker order instrTranspose). */
   playInstrumentTranspose?: (pattern: number, row: number, channel: number) => number;
+  /** PumaTracker: semitones the typed grid instrument at (pattern,row,channel) sounds above the name of its period (the wave it loops). */
+  waveShift?: (pattern: number, row: number, channel: number, instrument: number) => number;
   stream?: { dataStart: number; pointersAt: number; count: number };
   /** Ben Daglish: the u16 track offset table (`base` + entry = a track's file offset), so a grown track can be moved to the file end and repointed. */
   trackTable?: { pointersAt: number; base: number };

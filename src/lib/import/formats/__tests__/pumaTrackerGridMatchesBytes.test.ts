@@ -6,7 +6,8 @@
  * The player (third-party/nuade/players/pumatracker/pumatracker.c read_track_entry) reads an entry at its first row only and
  * plays the period k_periods[noteX2 / 2]. This test reads the files with its own byte reader and checks every cell of the
  * grid against it: the entry row holds the entry, the rows after it are empty, and the note is the period's name
- * (byte 0x62 = k_periods[49] = 428 = C-2 = note 25).
+ * (byte 0x62 = k_periods[49] = 428 = C-2 = note 25), two octaves up when the instrument loops a built-in 32-byte wave: Paula
+ * repeats it as one cycle, so byte 0x62 is heard as C-4.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
@@ -17,6 +18,13 @@ import { periodToNote } from '@/lib/amiga/periodNotes';
 
 const DIR = 'public/data/songs/pumatracker';
 const ab = (f: string): ArrayBuffer => { const b = readFileSync(`${DIR}/${f}`); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; };
+
+/** Semitones per instrument: the first volume event is C0 <slot>, slots 0-9 are samples, the higher ones 32-byte waves. */
+function waveShifts(b: Uint8Array): number[] {
+  const out: number[] = [];
+  for (let i = 0; i + 8 < b.length; i++) if (String.fromCharCode(...b.subarray(i, i + 4)) === 'inst' && b[i + 4] === 0xC0) out.push(b[i + 5] >= 10 ? 24 : 0);
+  return out;
+}
 
 /** Independent reader: the entries of each track, at their first row; null on the rows an entry holds after its first. */
 function readTracks(b: Uint8Array): { orders: number; tracks: Array<Array<[number, number, number] | null>> } {
@@ -39,7 +47,9 @@ for (const F of ['st-castle.puma', 'liquid kids - lv1a.puma']) {
       const b = new Uint8Array(ab(F));
       const { orders, tracks } = readTracks(b);
       const song = await parsePumaTrackerFile(ab(F), F);
-      let notes = 0, empty = 0;
+      const shifts = waveShifts(b);
+      expect(shifts.length).toBe((b[16] << 8) | b[17]);
+      let notes = 0, empty = 0, waves = 0;
       for (let o = 0; o < orders; o++) {
         const pat = song.patterns[song.songPositions[o]];
         for (let ch = 0; ch < 4; ch++) {
@@ -54,7 +64,9 @@ for (const F of ['st-castle.puma', 'liquid kids - lv1a.puma']) {
             }
             const idx = e[0] / 2;
             // k_periods index 25 is 1712 = C-0 = note 1: from there up the index names the note directly.
-            if (idx >= 25) { expect(c.note, at).toBe(idx - 24); notes++; } else if (idx) expect(c.note, at).toBeLessThan(0);
+            const shift = shifts[(e[1] & 0x1F) - 1] ?? 0;
+            const pitch = idx - 24 + shift;
+            if (idx) { expect(c.note, at).toBe(pitch >= 1 ? pitch : pitch - 1); notes++; if (shift) waves++; }
             else expect(c.note, at).toBe(0);
             expect(c.instrument, at).toBe(e[1] & 0x1F);
             expect(c.effTyp2, at).toBe(0);
@@ -62,6 +74,7 @@ for (const F of ['st-castle.puma', 'liquid kids - lv1a.puma']) {
         }
       }
       expect(notes, 'the song has notes').toBeGreaterThan(50);
+      expect(waves, 'the song plays waves').toBeGreaterThan(50);
       expect(empty, 'continuation rows stay empty').toBeGreaterThan(100);
     });
 
@@ -71,7 +84,7 @@ for (const F of ['st-castle.puma', 'liquid kids - lv1a.puma']) {
       expect(periodToNote(428)).toBe(25);
       const octaves = new Map<number, number>();
       for (const p of song.patterns) for (const ch of p.channels) for (const c of ch.rows) if (c.note > 0) octaves.set(Math.floor((c.note - 1) / 12), (octaves.get(Math.floor((c.note - 1) / 12)) ?? 0) + 1);
-      expect(Math.max(...octaves.keys()), 'no note above octave 3').toBeLessThanOrEqual(3);
+      expect(Math.max(...octaves.keys()), 'no note above octave 5').toBeLessThanOrEqual(5);
     });
 
     it('an effect at channel 0 row 0 and the order speed both survive the grid and both exports', async () => {

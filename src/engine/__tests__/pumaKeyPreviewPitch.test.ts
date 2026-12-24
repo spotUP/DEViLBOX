@@ -3,7 +3,8 @@
  * pitch script ("insf") sets a D0 note offset that the note holds: st-castle instruments 1 and 3 play 12 semitones under
  * the grid note from note-on, st-castle 2 opens D0 0 for 2 ticks and then holds D0 -24 (12 under), lv1a 9, 10, 11 play 7
  * under and 12 plays 9 under. The parser now reads that offset into the
- * Sampler's modPlayback.relativeNote and keyboardPeriod adds it, so the key matches the song.
+ * Sampler's modPlayback.relativeNote and keyboardPeriod adds it, so the key matches the song. A 32-byte wave's grid note is
+ * the heard one, two octaves above its period, so its relativeNote is 24 lower still.
  * The lv1a offset instruments sit only in tracks the order list never plays (played: 4, 6, 7, 13, 14, 15; counted from
  * the grid and from the file's order + track bytes), so they get the parse check only; the song comparison runs on
  * st-castle 1, 2 and 3 with lv1a 4 as the script-free control.
@@ -27,18 +28,18 @@ const WINDOW = 3 * FPT;
 
 // held: ticks the pitch script plays before its held command (st-castle 2: D0 0 for 2 ticks, then D0 -24 held).
 const CASES: Array<{ file: string; ins: number; shift: number; held: number }> = [
-  { file: 'st-castle.puma', ins: 1, shift: -12, held: 0 },
-  { file: 'st-castle.puma', ins: 3, shift: -12, held: 0 },
-  { file: 'st-castle.puma', ins: 2, shift: -12, held: 2 },
-  { file: 'liquid kids - lv1a.puma', ins: 4, shift: 0, held: 0 },
+  { file: 'st-castle.puma', ins: 1, shift: -36, held: 0 },
+  { file: 'st-castle.puma', ins: 3, shift: -36, held: 0 },
+  { file: 'st-castle.puma', ins: 2, shift: -36, held: 2 },
+  { file: 'liquid kids - lv1a.puma', ins: 4, shift: -24, held: 0 },
 ];
 
 // Offset instruments no order plays: the parsed note-on offset only (no song note to compare against).
 const UNPLAYED: Array<{ file: string; ins: number; shift: number }> = [
-  { file: 'liquid kids - lv1a.puma', ins: 9, shift: -7 },
-  { file: 'liquid kids - lv1a.puma', ins: 10, shift: -7 },
-  { file: 'liquid kids - lv1a.puma', ins: 11, shift: -7 },
-  { file: 'liquid kids - lv1a.puma', ins: 12, shift: -9 },
+  { file: 'liquid kids - lv1a.puma', ins: 9, shift: -31 },
+  { file: 'liquid kids - lv1a.puma', ins: 10, shift: -31 },
+  { file: 'liquid kids - lv1a.puma', ins: 11, shift: -31 },
+  { file: 'liquid kids - lv1a.puma', ins: 12, shift: -33 },
 ];
 
 describe('PumaTracker key preview sounds the song pitch (pitch script note offset)', { timeout: 300_000 }, () => {

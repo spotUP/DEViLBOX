@@ -154,9 +154,9 @@ const GLUE = 'gluemon/memphis.glue';
 describe('SynTracker keys', () => {
   // Cells without an effect, on a voice where nothing ran before.
   it.each([
-    [SYN, 2, 2, 40, 5],
-    ['syntracker/grey day.synmod', 1, 0, 44, 2],
-    ['syntracker/syntheticremixes.synmod', 1, 0, 25, 5],
+    [SYN, 2, 2, 64, 5],
+    ['syntracker/grey day.synmod', 1, 0, 68, 2],
+    ['syntracker/syntheticremixes.synmod', 1, 0, 49, 5],
   ])('%s: a key sounds as the song plays the instrument (voice %i, row %i)', async (file, voice, row, note, id) => {
     const { song, bytes } = await load(file, parseSynTrackerFile);
     expect(song.patterns[song.songPositions[0]].channels[voice].rows[row]).toMatchObject({ note, instrument: id, effTyp: 0 });

@@ -350,6 +350,8 @@ async function openStoredSong(src: StoredSongSource): Promise<OpenResult> {
       useSongLoadStore.setState({ interactive: false });
       setSongLoadPhase('parse');
       const song = await src.song();
+      // The one note-name migration that has to wait for a decoder; the others ran in savedSongToApply.
+      await (await import('@/lib/persistence/migrations/moduleNoteNames')).migrateFredGrayNoteNames(song.patterns, song.instruments, song.engine, song.gridBaseline);
       setSongLoadPhase('apply');
       await applySong(song, src.source);
     }, { silent: src.silent, snapshotOutgoing: src.source !== 'tab' && src.source !== 'sync' });

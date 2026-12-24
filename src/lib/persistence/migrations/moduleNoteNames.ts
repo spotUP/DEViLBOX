@@ -5,7 +5,7 @@
  * Delta Music 1 grids name the period of its 32-byte waves too, 24 below the pitch heard, and every note under C-0 as C-0;
  * Sonix SNX and TINY grids and MaxTrax grids show the file's note number (11 above the pitch); GlueMon grids name the period, 24 below
  * the pitch its 32-byte waves sound; MCMD grids did the same for its 16- and 32-byte waves, and
- * Voodoo Supreme grids for its 32-byte synthesis voices, and Custom Made and AProSys grids for their 8- to 64-byte waves. A saved song keeps its module
+ * Voodoo Supreme grids for its 32-byte synthesis voices, and Custom Made, AProSys, SynTracker, PumaTracker and Maniacs of Noise grids for their 8- to 64-byte waves. A saved song keeps its module
  * bytes, so the old grid is told from a new one by comparing it with today's decode of those bytes: that
  * makes the step idempotent, and a grid that fits neither is left alone.
  */
@@ -20,6 +20,11 @@ import { parseSoundControlFile } from '@/lib/import/formats/SoundControlParser';
 import { isGlueMonFormat, parseGlueMonFile } from '@/lib/import/formats/GlueMonParser';
 import { isMcmdFormat, parseMcmdFile } from '@/lib/import/formats/MCMDParser';
 import { isAProSysModule, parseAProSysFile } from '@/lib/import/formats/AProSysParser';
+import { readPumaTracker } from '@/lib/import/formats/PumaTrackerParser';
+import { pumaGridToNote, pumaNoteToGrid } from '@/lib/import/formats/pumaTrackerTrack';
+import { isSynTrackerFormat, parseSynTrackerFile } from '@/lib/import/formats/SynTrackerParser';
+import { parseManiacsOfNoiseFile } from '@/lib/import/formats/ManiacsOfNoiseParser';
+import { detectManiacsOfNoise } from '@/lib/import/formats/maniacsOfNoiseGrid';
 import { isCustomMadeFormat, readCustomMade } from '@/lib/import/formats/CustomMadeParser';
 import { parseVoodooSupremeSynthesizerFile } from '@/lib/import/formats/VoodooSupremeSynthesizerParser';
 import { decodeSonixStreams } from '@/lib/import/formats/SonixMusicDriverParser';
@@ -32,6 +37,7 @@ import { getCellFileOffset, playedNoteOf, storedNoteFields, type UADEPatternLayo
 import { hashCell } from '@/lib/song/gridBaseline';
 import { periodToNote } from '@/lib/amiga/periodNotes';
 import { isPitchedNote, noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
+import type { FileSubsongs } from '@/lib/import/fileSubsongs';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types/instrument';
 import type { Pattern, TrackerCell } from '@/types/tracker';
@@ -48,6 +54,9 @@ export interface ModuleNoteBytes {
   sonixFileData?: Bytes;
   sonixSidecarFiles?: Array<{ path: string; data: ArrayBuffer }> | null;
   maxTraxFileData?: Bytes;
+  pumaTrackerFileData?: Bytes;
+  /** The tune the saved grid shows. */
+  fileSubsongs?: FileSubsongs | null;
 }
 
 interface SavedModule {
@@ -134,10 +143,11 @@ function savedCustomMade(bytes: Uint8Array): SavedModule | null {
     retune: true,
   };
 }
-/** AProSys: the old grid named the period of a wave. */
-function savedAProSys(bytes: Uint8Array): SavedModule {
-  const parse = (waveNames: boolean) => parseAProSysFile(bytes.slice().buffer, 'saved.aps', waveNames);
-  const [song, old] = [parse(true), parse(false)];
+/** AProSys and SynTracker: the old grid named the period of a wave, which `parse(false)` still does. */
+function savedPeriodNames(parse: (waveNames: boolean) => TrackerSong): SavedModule {
+  return periodNames(parse(true), parse(false));
+}
+function periodNames(song: TrackerSong, old: TrackerSong): SavedModule {
   const [layout, oldLayout] = [song, old].map((s) => s.uadePatternLayout as UADEPatternLayout);
   return {
     song,
@@ -147,11 +157,23 @@ function savedAProSys(bytes: Uint8Array): SavedModule {
       return (stored && playedNoteOf(layout, p, r, c, stored, cell.instrument || undefined)) ?? note;
     },
     retune: true,
+    lowOctave: true,
   };
 }
-/** Voodoo Supreme before 2026-12-23: the period's name, without the wave the voice loops (`transpose` of the note's record). */
-function savedVoodoo(bytes: Uint8Array): SavedModule | null {
-  const song = parseVoodooSupremeSynthesizerFile(bytes.slice().buffer as ArrayBuffer, 'saved.vss');
+/** PumaTracker before 2026-12-24: the period's name for waves too. */
+function savedPuma(bytes: Uint8Array): SavedModule {
+  const [song, old] = [true, false].map((waveNames) => readPumaTracker(bytes.slice().buffer, 'saved.puma', waveNames));
+  return {
+    song,
+    oldNote: (p, c, r) => noteAt(old, p, c, r),
+    move: (note, cell, p, c, r) => pumaNoteToGrid(pumaGridToNote(note) ?? 0, song.uadeVariableLayout?.waveShift?.(p, r, c, cell.instrument ?? 0)) || note,
+    retune: true,
+    lowOctave: true,
+  };
+}
+
+/** Voodoo Supreme before 2026-12-23, Maniacs of Noise before 2026-12-24: the period's name, without the wave the voice loops (`transpose` of the note's record). */
+function savedNoteBytes(song: TrackerSong): SavedModule | null {
   if (song.gridUnmatchedReason) return null;
   const shiftName = (note: number, by: number) => {
     const pitch = isPitchedNote(note) ? noteValueToPitch(note) : null;
@@ -159,12 +181,14 @@ function savedVoodoo(bytes: Uint8Array): SavedModule | null {
   };
   const at = new Map<string, { note: number; transpose: number }>();
   for (const n of song.uadeVariableLayout?.noteBytes ?? []) if (!n.col) at.set(`${n.pattern}:${n.channel}:${n.row}`, { note: n.note, transpose: n.transpose ?? 0 });
+  const waves = new Map(song.instruments.map((i) => [i.id, -(i.metadata?.modPlayback?.relativeNote ?? 0)]));
   return {
     song,
-    oldNote: (p, c, r) => { const n = at.get(`${p}:${c}:${r}`); return n ? shiftName(n.note, -n.transpose) : 0; },
+    oldNote: (p, c, r) => { const n = at.get(`${p}:${c}:${r}`); return n ? shiftName(n.note, -n.transpose) : noteAt(song, p, c, r); },
     // shortcut: a second note column takes the first column's voice sound; split it when a row holds a wave and a sample.
-    move: (note, _cell, p, c, r) => shiftName(note, at.get(`${p}:${c}:${r}`)?.transpose ?? 0),
+    move: (note, cell, p, c, r) => shiftName(note, at.get(`${p}:${c}:${r}`)?.transpose ?? waves.get(cell.instrument ?? 0) ?? 0),
     lowOctave: true,
+    retune: true,
   };
 }
 
@@ -216,6 +240,7 @@ function oldSc3xByte(note: number): number {
 /** The saved module and its old names; null for every other song. */
 function decodeSaved(engine: ModuleNoteBytes, patterns: Pattern[]): SavedModule | null {
   try {
+    if (engine.pumaTrackerFileData) return savedPuma(new Uint8Array(engine.pumaTrackerFileData).slice());
     if (engine.deltaMusic1FileData) return savedDm1(new Uint8Array(engine.deltaMusic1FileData).slice());
     if (engine.deltaMusic2FileData) {
       return savedDm2(new Uint8Array(engine.deltaMusic2FileData).slice(), patterns);
@@ -261,9 +286,11 @@ function decodeSaved(engine: ModuleNoteBytes, patterns: Pattern[]): SavedModule 
       }
       if (isGlueMonFormat(bytes)) return shifted(parseGlueMonFile(bytes.buffer, 'saved.glue'), -GLUE_NOTE_SHIFT);
       if (isMcmdFormat(bytes)) return savedMcmd(bytes);
-      if (isAProSysModule(bytes)) return savedAProSys(bytes);
+      if (isAProSysModule(bytes)) return savedPeriodNames((waveNames) => parseAProSysFile(bytes.slice().buffer, 'saved.aps', waveNames));
+      if (isSynTrackerFormat(bytes)) return savedPeriodNames((waveNames) => parseSynTrackerFile(bytes.slice().buffer, 'saved.synmod', waveNames));
+      if (detectManiacsOfNoise(bytes)) return savedNoteBytes(parseManiacsOfNoiseFile(bytes.slice().buffer, 'saved.mon', engine.fileSubsongs ?? undefined));
       if (isCustomMadeFormat(bytes.buffer)) return savedCustomMade(bytes);
-      const voodoo = savedVoodoo(bytes);
+      const voodoo = savedNoteBytes(parseVoodooSupremeSynthesizerFile(bytes.slice().buffer as ArrayBuffer, 'saved.vss'));
       if (voodoo) return voodoo;
       if (isPTMFormat(bytes.buffer)) return shifted(decodePTM(bytes.buffer, 'saved.ptm'), 12);
       if (isTCBTrackerFormat(bytes.buffer)) return shifted(decodeTCBTracker(bytes.buffer, 'saved.tcb'), 36);
@@ -307,7 +334,29 @@ export function migrateModuleNoteNames(
   patterns: Pattern[], instruments: InstrumentConfig[], engine: ModuleNoteBytes, baseline?: number[][] | null,
 ): void {
   const decoded = decodeSaved(engine, patterns);
-  if (!decoded) return;
+  if (decoded) renameNotes(decoded, patterns, instruments, engine, baseline);
+}
+
+/** Fred Gray before 2026-12-24: the period's name for waves too. Apart from migrateModuleNoteNames because its decoder loads a wasm module first. */
+export async function migrateFredGrayNoteNames(
+  patterns: Pattern[], instruments: InstrumentConfig[], engine: ModuleNoteBytes, baseline?: number[][] | null,
+): Promise<void> {
+  if (!engine.uadeEditableFileData) return;
+  const bytes = new Uint8Array(engine.uadeEditableFileData).slice();
+  const { isFredGrayFormat, parseFredGrayFile } = await import('@/lib/import/formats/FredGrayParser');
+  if (!isFredGrayFormat(bytes.buffer)) return;
+  try {
+    const song = await parseFredGrayFile(bytes.slice().buffer, 'saved.gray');
+    const old = await parseFredGrayFile(bytes.slice().buffer, 'saved.gray', false);
+    if (song && old) renameNotes(periodNames(song, old), patterns, instruments, engine, baseline);
+  } catch (e) {
+    console.warn('[migration] saved module not readable, note names kept as saved', e);
+  }
+}
+
+function renameNotes(
+  decoded: SavedModule, patterns: Pattern[], instruments: InstrumentConfig[], engine: ModuleNoteBytes, baseline?: number[][] | null,
+): void {
   const { song, oldNote, move } = decoded;
   if (engine.deltaMusic2FileData) {
     migrateDm2Speeds(patterns, song, baseline);

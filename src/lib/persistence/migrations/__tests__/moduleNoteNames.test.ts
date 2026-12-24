@@ -13,6 +13,10 @@ import { parseDeltaMusic2File } from '@/lib/import/formats/DeltaMusic2Parser';
 import { parseSoundControlFile } from '@/lib/import/formats/SoundControlParser';
 import { parseGlueMonFile } from '@/lib/import/formats/GlueMonParser';
 import { parseVoodooSupremeSynthesizerFile } from '@/lib/import/formats/VoodooSupremeSynthesizerParser';
+import { parseFredGrayFile } from '@/lib/import/formats/FredGrayParser';
+import { readPumaTracker } from '@/lib/import/formats/PumaTrackerParser';
+import { parseSynTrackerFile } from '@/lib/import/formats/SynTrackerParser';
+import { parseManiacsOfNoiseFile } from '@/lib/import/formats/ManiacsOfNoiseParser';
 import { parseMcmdFile } from '@/lib/import/formats/MCMDParser';
 import { decodeSonixStreams } from '@/lib/import/formats/SonixMusicDriverParser';
 import { parseMaxTraxFile } from '@/lib/import/formats/MaxTraxParser';
@@ -21,7 +25,7 @@ import { decodeTCBTracker } from '@/lib/import/formats/TCBTrackerParser';
 import { baselineOf, hashCell } from '@/lib/song/gridBaseline';
 import { noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
 import { dm2ByteToNote } from '@/engine/uade/encoders/DeltaMusic2Encoder';
-import { migrateModuleNoteNames, type ModuleNoteBytes } from '../moduleNoteNames';
+import { migrateFredGrayNoteNames, migrateModuleNoteNames, type ModuleNoteBytes } from '../moduleNoteNames';
 
 /** The name the code before 2026-12-23 gave a Sound Control 3.x byte. */
 const oldSoundControl = (b: number) => (b >> 4 === 0 || b >> 4 > 8 || (b & 15) > 9 ? 0 : Math.min(96, ((b >> 4) - 1) * 12 + Math.round(((b & 15) / 10) * 12) + 13));
@@ -260,6 +264,39 @@ it('Voodoo Supreme: only the notes of wave voices move, a voice that plays a sam
   for (let run = 0; run < 2; run++) {
     migrateModuleNoteNames(s.patterns, s.instruments, s.engine, s.baseline);
     expect(s.patterns).toEqual(s.song.patterns);
+  }
+});
+
+it.each([
+  ['syntracker/autumn melodies.synmod', (b: ArrayBuffer, waves: boolean) => parseSynTrackerFile(b, 'x.synmod', waves)],
+  ['maniacs-of-noise/gyroscope.mon', (b: ArrayBuffer, waves: boolean) => parseManiacsOfNoiseFile(b, 'x.mon', undefined, waves)],
+  ['pumatracker/st-castle.puma', (b: ArrayBuffer, waves: boolean) => readPumaTracker(b, 'x.puma', waves)],
+  ['pumatracker/liquid kids - lv1a.puma', (b: ArrayBuffer, waves: boolean) => readPumaTracker(b, 'x.puma', waves)],
+  ['fred-gray/eco.gray', async (b: ArrayBuffer, waves: boolean) => (await parseFredGrayFile(b, 'x.gray', waves))!],
+  ['fred-gray/victoryroad.gray', async (b: ArrayBuffer, waves: boolean) => (await parseFredGrayFile(b, 'x.gray', waves))!],
+] as const)('%s: a song saved under the names of the periods opens as a fresh load does, and an edited note moves along', async (file, parse) => {
+  const f = readFileSync(`public/data/songs/${file}`);
+  const bytes = () => new Uint8Array(f).slice().buffer;
+  const [song, old] = [await parse(bytes(), true), await parse(bytes(), false)];
+  const patterns = structuredClone(old.patterns), instruments = structuredClone(old.instruments), baseline = baselineOf(patterns);
+  expect(patterns).not.toEqual(song.patterns);
+  // An edit of the owner, a semitone up on the first note of a wave.
+  const want = structuredClone(song.patterns);
+  let edited = '';
+  patterns.forEach((p, pi) => p.channels.forEach((ch, c) => ch.rows.forEach((cell, r) => {
+    const now = want[pi].channels[c].rows[r];
+    if (edited || cell.note === now.note || cell.note < 1 || cell.instrument < 1) return;
+    cell.note++; now.note++; edited = `${pi} ${p.channels.slice(0, c).reduce((n, x) => n + x.rows.length, 0) + r}`;
+  })));
+  expect(edited).not.toBe('');
+  // The edited cell keeps its old hash, so it still counts as an edit.
+  const others = (b: number[][]) => b.map((hashes, pi) => hashes.map((h, i) => (`${pi} ${i}` === edited ? 0 : h)));
+  for (let run = 0; run < 2; run++) {
+    migrateModuleNoteNames(patterns, instruments, song as ModuleNoteBytes, baseline);
+    await migrateFredGrayNoteNames(patterns, instruments, song as ModuleNoteBytes, baseline);
+    expect(patterns.map((p) => p.channels)).toEqual(want.map((p) => p.channels));
+    expect(others(baseline)).toEqual(others(baselineOf(song.patterns)));
+    expect(instruments.map((i) => i.metadata?.modPlayback)).toEqual(song.instruments.map((i) => i.metadata?.modPlayback));
   }
 });
 

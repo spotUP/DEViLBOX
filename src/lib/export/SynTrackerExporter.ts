@@ -17,15 +17,7 @@
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { patchModuleByLayout } from './layoutPatch';
-import { encodeSynTrackerCell, writeSynTrackerSynths } from '@/lib/import/formats/SynTrackerParser';
-
-const PATTERN_BASE = 0x0A14;
-const ROWS_PER_PATTERN = 32;
-const BYTES_PER_CELL = 4;
-const BYTES_PER_PATTERN = ROWS_PER_PATTERN * BYTES_PER_CELL; // 128
-const POSITION_LIST_BASE = 0x0614;
-const POSITION_LIST_SIZE = 128; // bytes per channel
-const NUM_CHANNELS = 4;
+import { parseSynTrackerFile, writeSynTrackerSynths } from '@/lib/import/formats/SynTrackerParser';
 
 export function exportSynTrackerFile(song: TrackerSong): Uint8Array {
   const original = song.uadeEditableFileData;
@@ -34,34 +26,10 @@ export function exportSynTrackerFile(song: TrackerSong): Uint8Array {
   }
   // Only the cells edited since load are written (patchModuleByLayout). Writing every position's cells would let a later
   // position that shares a pattern block with an edited one overwrite the edit with its unedited copy.
-  const layout = song.uadePatternLayout;
+  const layout = song.uadePatternLayout ?? parseSynTrackerFile(original, 'song.synmod').uadePatternLayout;
   const source = new Uint8Array(original);
-  if (layout) {
-    const { bytes } = patchModuleByLayout(original, layout, song.patterns);
-    writeSynTrackerSynths(source, bytes, song.instruments);
-    return bytes;
-  }
-
-  const out = new Uint8Array(original.slice(0));
-  const positions = Math.min(song.patterns.length, POSITION_LIST_SIZE);
-  for (let pos = 0; pos < positions; pos++) {
-    const pattern = song.patterns[pos];
-    if (!pattern) continue;
-    for (let ch = 0; ch < NUM_CHANNELS; ch++) {
-      const channel = pattern.channels[ch];
-      if (!channel) continue;
-      // The channel's underlying pattern index comes from its position list in the file.
-      const patIdx = out[POSITION_LIST_BASE + ch * POSITION_LIST_SIZE + pos] ?? 0;
-      const patOff = PATTERN_BASE + patIdx * BYTES_PER_PATTERN;
-      for (let row = 0; row < ROWS_PER_PATTERN; row++) {
-        const cellOff = patOff + row * BYTES_PER_CELL;
-        if (cellOff + BYTES_PER_CELL > out.length) break;
-        const cell = channel.rows[row];
-        if (cell) out.set(encodeSynTrackerCell(cell), cellOff);
-      }
-    }
-  }
-
-  writeSynTrackerSynths(source, out, song.instruments);
-  return out;
+  if (!layout) return source.slice(); // too short to hold a pattern
+  const { bytes } = patchModuleByLayout(original, layout, song.patterns);
+  writeSynTrackerSynths(source, bytes, song.instruments);
+  return bytes;
 }

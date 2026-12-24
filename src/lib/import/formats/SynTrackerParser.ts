@@ -13,7 +13,8 @@
  *   0x0A14  patterns: 32 rows x 4 bytes (note, instrument, command letter, parameter)
  *
  * Note byte n (1..72) plays period k_periods[n + transpose - 1]; the grid cell holds the typed
- * note (the period of n), the position's transpose goes in the layout's playTranspose.
+ * note (the pitch n sounds: the name of its period, 24 semitones higher for a synth slot's 32-byte wave), the
+ * position's transpose goes in the layout's playTranspose.
  * The instrument byte and parameter are kept as the file has them; the command letter sits in its own
  * effTyp block (synTrackerEffectGlyphs.ts).
  *
@@ -24,7 +25,9 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, TrackerCell } from '@/types';
 import type { SynTrackerConfig, SynTrackerPhase } from '@/types/instrument';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
-import { periodToGridNote } from '@/lib/amiga/periodNotes';
+import { audibleShift } from '@/lib/amiga/audibleShift';
+import { periodToPitch } from '@/lib/amiga/periodNotes';
+import { isPitchedNote, pitchToNoteValue } from '@/lib/tracker/noteValue';
 import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 import { STK_FX_BASE } from './synTrackerEffectGlyphs';
 
@@ -55,13 +58,21 @@ const K_PERIODS = [
   302, 285, 269, 254, 240, 226, 214, 202, 190, 180, 169, 160, 151, 143, 134, 127, 120, 113,
 ];
 
-/** Grid note of each note byte; 0 where the grid cannot name the period (bytes 11, 12 and above 72). */
-const NOTE_OF_BYTE: number[] = Array.from({ length: 256 }, (_, b) => (b >= 1 && b <= K_PERIODS.length ? periodToGridNote(K_PERIODS[b - 1]) : 0));
-const BYTE_OF_NOTE = new Map<number, number>();
-NOTE_OF_BYTE.forEach((n, b) => { if (n !== 0 && !BYTE_OF_NOTE.has(n)) BYTE_OF_NOTE.set(n, b); });
+/** Semitones a synth slot (instruments 1-16) sounds above the name of its period: Paula loops its 32-byte wave as one cycle. */
+export function synTrackerWaveShift(instrument: number | undefined): number {
+  return instrument && instrument <= NUM_SYNTHS ? audibleShift(SYNTH_WAVE_BYTES) : 0;
+}
+
+/** Grid note a note byte plays, `waveShift` semitones above its period's name; 0 where the grid has no such note. */
+export function synTrackerByteToNote(byte: number, waveShift = 0): number {
+  return byte >= 1 && byte <= K_PERIODS.length ? pitchToNoteValue(periodToPitch(K_PERIODS[byte - 1]) + waveShift) : 0;
+}
 
 /** The note byte a grid note writes (0 when the player has no such note). */
-export function synTrackerNoteByte(note: number): number { return BYTE_OF_NOTE.get(note) ?? 0; }
+export function synTrackerNoteByte(note: number, waveShift = 0): number {
+  if (!isPitchedNote(note)) return 0;
+  return K_PERIODS.findIndex((_, i) => synTrackerByteToNote(i + 1, waveShift) === note) + 1;
+}
 
 function readString(data: Uint8Array, offset: number, maxLen: number): string {
   let end = offset;
@@ -70,16 +81,18 @@ function readString(data: Uint8Array, offset: number, maxLen: number): string {
   return String.fromCharCode(...data.slice(offset, end).filter((c) => c >= 0x20)).trim();
 }
 
-/** The 4 file bytes of a grid cell: note byte, instrument byte, command letter (ASCII), parameter. */
+/** The 4 file bytes of a stored cell (`note` = the note byte, see storeNote): note, instrument, command letter (ASCII), parameter. */
 export function encodeSynTrackerCell(cell: TrackerCell): Uint8Array {
   const typ = cell.effTyp ?? 0;
   // The effect column types letters as 10..35 (A..Z): the module stores them in ASCII.
   const command = typ >= 10 && typ <= 35 ? typ + 0x37 : typ & 0xff;
-  return Uint8Array.of(synTrackerNoteByte(cell.note ?? 0), (cell.instrument ?? 0) & 0xff, command, (cell.eff ?? 0) & 0xff);
+  const note = cell.note ?? 0;
+  return Uint8Array.of(note >= 1 && note <= K_PERIODS.length ? note : 0, (cell.instrument ?? 0) & 0xff, command, (cell.eff ?? 0) & 0xff);
 }
 
+/** The stored cell of 4 file bytes; its `note` is the note byte, which the layout's playedNote names. */
 export function decodeSynTrackerCell(raw: Uint8Array): TrackerCell {
-  return { note: NOTE_OF_BYTE[raw[0]], instrument: raw[1], volume: 0, effTyp: raw[2] ? STK_FX_BASE + raw[2] : 0, eff: raw[3], effTyp2: 0, eff2: 0 } as TrackerCell;
+  return { note: raw[0] <= K_PERIODS.length ? raw[0] : 0, instrument: raw[1], volume: 0, effTyp: raw[2] ? STK_FX_BASE + raw[2] : 0, eff: raw[3], effTyp2: 0, eff2: 0 } as TrackerCell;
 }
 
 /** File offset of an instrument's data (syntracker.c: sample_base + the record's data offset). */
@@ -162,7 +175,7 @@ export function writeSynTrackerSynths(original: Uint8Array, out: Uint8Array, ins
  * looped; the player morphs and filters that wave while a note sounds. An instrument without data in the file keeps
  * its slot only when the file names it, because composers write messages there.
  */
-function readInstrument(data: Uint8Array, view: DataView, i: number): InstrumentConfig | null {
+function readInstrument(data: Uint8Array, view: DataView, i: number, waveNames: boolean): InstrumentConfig | null {
   const name = readString(data, NAME_BASE + i * NAME_SIZE, NAME_SIZE);
   const rec = INSTRUMENT_BASE + i * INSTRUMENT_SIZE;
   const base = instrumentDataOffset(view, i);
@@ -187,6 +200,9 @@ function readInstrument(data: Uint8Array, view: DataView, i: number): Instrument
     end = Math.max(end, repeatEnd);
   }
   const inst = createSamplerInstrument(i + 1, name, data.subarray(start, end), volume, AMIGA_RATE_AT_C2, loopStart, loopEnd);
+  // The grid names the pitch a wave sounds, so its sampler plays that much lower.
+  const shift = waveNames ? synTrackerWaveShift(i + 1) : 0;
+  if (shift && inst.metadata?.modPlayback) inst.metadata.modPlayback.relativeNote = -shift;
   // The record opens the synth editor and gives a key the player's own voice (keyVoiceConfig); the start wave stays as
   // the sample that the list and a sample-only export (MOD, XM) read.
   const synTracker = decodeSynTrackerSynth(data, i);
@@ -208,7 +224,8 @@ export function isSynTrackerFormat(buffer: ArrayBuffer | Uint8Array, filename?: 
   return false;
 }
 
-export function parseSynTrackerFile(buffer: ArrayBuffer, filename: string): TrackerSong {
+/** `waveNames` false: the names of songs saved before 2026-12-24, which left the wave length out (moduleNoteNames.ts). */
+export function parseSynTrackerFile(buffer: ArrayBuffer, filename: string, waveNames = true): TrackerSong {
   const data = new Uint8Array(buffer);
   const view = new DataView(buffer);
   const baseName = filename.split('/').pop() ?? filename;
@@ -232,6 +249,23 @@ export function parseSynTrackerFile(buffer: ArrayBuffer, filename: string): Trac
     transposes.push(Array.from(data.slice(toff, toff + POSITION_LIST_SIZE), (t) => (t << 24) >> 24));
   }
 
+  // The instrument each voice plays at each row: a cell with column 0 or 255 keeps it (syntracker.c play_voice_row).
+  // shortcut: walked once in position order, without position jumps and later edits; follow them when a song keeps an instrument over one.
+  const playing = positionLists.map((list) => {
+    let instrument = 0;
+    return Array.from({ length: songLength * ROWS_PER_PATTERN }, (_, i) => {
+      const off = PATTERN_BASE + list[Math.floor(i / ROWS_PER_PATTERN)] * BYTES_PER_PATTERN + (i % ROWS_PER_PATTERN) * BYTES_PER_CELL;
+      const column = data[off + 1] ?? 0;
+      if (data[off] && column >= 1 && column <= NUM_INSTRUMENTS) instrument = column;
+      return instrument;
+    });
+  });
+  const shiftAt = (pattern: number, row: number, channel: number, instrument?: number): number => {
+    if (!waveNames) return 0;
+    const own = instrument && instrument <= NUM_INSTRUMENTS ? instrument : playing[channel]?.[pattern * ROWS_PER_PATTERN + row];
+    return synTrackerWaveShift(own);
+  };
+
   // Build combined multi-channel patterns from per-channel pattern data.
   // Each song position combines one per-channel pattern from each of the 4 channels.
   const patterns: TrackerSong['patterns'] = [];
@@ -251,7 +285,8 @@ export function parseSynTrackerFile(buffer: ArrayBuffer, filename: string): Trac
           continue;
         }
 
-        rows.push(decodeSynTrackerCell(data.subarray(cellOff, cellOff + BYTES_PER_CELL)));
+        const cell = decodeSynTrackerCell(data.subarray(cellOff, cellOff + BYTES_PER_CELL));
+        rows.push({ ...cell, note: synTrackerByteToNote(cell.note, shiftAt(pos, row, ch, cell.instrument)) });
       }
 
       channels.push({
@@ -273,13 +308,13 @@ export function parseSynTrackerFile(buffer: ArrayBuffer, filename: string): Trac
     });
   }
 
-  // A played note byte the grid cannot name (bytes 11, 12, above 72) would show as an empty cell where a note plays.
+  // A played note byte the grid cannot name (a sample's bytes 1 to 12, all above 72) would show as an empty cell where a note plays.
   const unnamed = patterns.some((p) => p.channels.some((c) => c.rows.some((r, row) => {
     const off = PATTERN_BASE + positionLists[Number(c.id.slice(8))][patterns.indexOf(p)] * BYTES_PER_PATTERN + row * BYTES_PER_CELL;
     return off < data.length && data[off] !== 0 && r.note === 0 && !(data[off + 1] >= 0x40 && data[off + 1] <= 0x4f);
   })));
 
-  const instruments = Array.from({ length: NUM_INSTRUMENTS }, (_, i) => readInstrument(data, view, i))
+  const instruments = Array.from({ length: NUM_INSTRUMENTS }, (_, i) => readInstrument(data, view, i, waveNames))
     .filter((inst): inst is InstrumentConfig => inst !== null);
 
   return {
@@ -307,6 +342,13 @@ export function parseSynTrackerFile(buffer: ArrayBuffer, filename: string): Trac
       moduleSize: buffer.byteLength,
       encodeCell: encodeSynTrackerCell,
       decodeCell: decodeSynTrackerCell,
+      // The stored note is the note byte; its grid name depends on the instrument that plays it. Null: no such note.
+      storeNote: (pattern: number, row: number, channel: number, gridNote: number, instrument?: number) => {
+        const note = synTrackerNoteByte(gridNote, shiftAt(pattern, row, channel, instrument));
+        return note ? { note } : null;
+      },
+      playedNote: (pattern: number, row: number, channel: number, stored: Partial<TrackerCell>, instrument?: number) =>
+        synTrackerByteToNote(stored.note ?? 0, shiftAt(pattern, row, channel, instrument)) || null,
       // Song position `pattern` plays, on channel `channel`, the pattern block its position list names.
       getCellFileOffset: (pattern: number, row: number, channel: number): number => {
         const patIdx = positionLists[channel]?.[pattern];

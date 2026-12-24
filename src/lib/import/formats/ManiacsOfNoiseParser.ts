@@ -14,7 +14,7 @@ import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder
 import { maniacsOfNoiseEncoder } from '@/engine/uade/encoders/ManiacsOfNoiseEncoder';
 import { fileSubsongsField, type FileSubsongs } from '../fileSubsongs';
 import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
-import { buildManiacsOfNoiseGrid, maniacsOfNoiseSample, MANIACS_OF_NOISE_ROWS_PER_PATTERN } from './maniacsOfNoiseGrid';
+import { buildManiacsOfNoiseGrid, maniacsOfNoiseSample, maniacsOfNoiseWaveShift, MANIACS_OF_NOISE_ROWS_PER_PATTERN } from './maniacsOfNoiseGrid';
 
 /**
  * Detect Maniacs of Noise format by filename prefix or extension.
@@ -37,7 +37,7 @@ export function isManiacsOfNoiseFormat(
   return false;
 }
 
-export function parseManiacsOfNoiseFile(buffer: ArrayBuffer, filename: string, tunes?: FileSubsongs): TrackerSong {
+export function parseManiacsOfNoiseFile(buffer: ArrayBuffer, filename: string, tunes?: FileSubsongs, waveNames = true): TrackerSong {
   if (!isManiacsOfNoiseFormat(buffer, filename)) throw new Error('Not a Maniacs of Noise module');
   const buf = new Uint8Array(buffer);
 
@@ -45,7 +45,7 @@ export function parseManiacsOfNoiseFile(buffer: ArrayBuffer, filename: string, t
   const moduleName = baseName.replace(/^mon\./i, '').replace(/\.mon$/i, '') || baseName;
 
   // A recognised module (maniacsOfNoiseGrid.ts) opens as an editable tick grid; anything else keeps the empty grid below.
-  const grid = buildManiacsOfNoiseGrid(buf, filename, tunes?.current ?? 0);
+  const grid = buildManiacsOfNoiseGrid(buf, filename, tunes?.current ?? 0, waveNames);
   if (grid) {
     const R = MANIACS_OF_NOISE_ROWS_PER_PATTERN;
     const played = new Map(grid.placements.map(pl => [pl.tick * 4 + pl.voice, pl.playTranspose]));
@@ -54,8 +54,14 @@ export function parseManiacsOfNoiseFile(buffer: ArrayBuffer, filename: string, t
       patterns: grid.patterns,
       instruments: Array.from({ length: Math.max(1, grid.instrumentCount) }, (_, i) => {
         const sample = maniacsOfNoiseSample(buf, grid.module, i);
-        // The grid note is the tuned period's pitch, so the sample sounds at its own rate on period 428.
-        if (sample) return createSamplerInstrument(i + 1, '', sample.pcm, 64, AMIGA_RATE_AT_C2, sample.loopStart, sample.loopEnd);
+        // The grid note is the tuned period's pitch, so the sample sounds at its own rate on period 428; a short wave is
+        // named waveShift above its period, so its key goes down by as much.
+        if (sample) {
+          const sampler = createSamplerInstrument(i + 1, '', sample.pcm, 64, AMIGA_RATE_AT_C2, sample.loopStart, sample.loopEnd);
+          const shift = waveNames ? maniacsOfNoiseWaveShift(buf, grid.module, i) : 0;
+          if (shift && sampler.metadata?.modPlayback) sampler.metadata.modPlayback.relativeNote = -shift;
+          return sampler;
+        }
         return {
           id: i + 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
         } as InstrumentConfig;
@@ -81,11 +87,11 @@ export function parseManiacsOfNoiseFile(buffer: ArrayBuffer, filename: string, t
         playTranspose: (p: number, r: number, ch: number) => played.get((p * R + r) * 4 + ch) ?? 0,
         holds: grid.holds.map(h => ({
           pattern: Math.floor(h.tick / R), channel: h.voice, row: h.tick % R, span: h.dur - 1, at: h.offset,
-          standalone: h.rest, transpose: h.transpose, soundTranspose: h.tuning, instrument: h.instrument,
+          standalone: h.rest, transpose: h.transpose, soundTranspose: h.tuning + h.waveShift * 0x10000, instrument: h.instrument,
         })),
         noteBytes: grid.placements.map(pl => ({
           pattern: Math.floor(pl.tick / R), channel: pl.voice, row: pl.tick % R,
-          offset: pl.offset, note: pl.note, base: pl.delta,
+          offset: pl.offset, note: pl.note, base: pl.delta - pl.waveShift, transpose: pl.waveShift,
         })),
         columnBytes: grid.placements.flatMap(pl => {
           const at = { pattern: Math.floor(pl.tick / R), channel: pl.voice, row: pl.tick % R };

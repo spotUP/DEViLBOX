@@ -10,10 +10,10 @@ import type { InstrumentConfig } from '@/types/instrument';
 import { getInstrumentStoreRef } from '@/stores/storeAccess';
 import { NuadeEngine } from '@/engine/nuade/NuadeEngine';
 import { NuadeSongKeySynth, type NuadeKeyFormat } from '@/engine/nuade/NuadeSongKeySynth';
-import { NUM_SYNTHS, decodeSynTrackerSynth, isSynTrackerFormat, writeSynTrackerSynths } from '@/lib/import/formats/SynTrackerParser';
+import { NUM_SYNTHS, decodeSynTrackerSynth, isSynTrackerFormat, synTrackerWaveShift, writeSynTrackerSynths } from '@/lib/import/formats/SynTrackerParser';
 
-/** The player's period table starts an octave below MIDI 0 (period 854 = MIDI 24 is its entry 36). */
-const PERIOD_INDEX_OF_MIDI_0 = 12;
+/** The player's period table starts an octave below MIDI 0 (period 854 = MIDI 24 is its entry 36); a wave sounds above that name. */
+const PERIOD_INDEX_OF_MIDI_0 = 12 - synTrackerWaveShift(1);
 
 /** The last edited copy: the engine skips a module it has already opened by buffer identity. */
 let lastEdited: ArrayBuffer | null = null;
@@ -50,6 +50,8 @@ export class SynTrackerSynth extends NuadeSongKeySynth {
 
   protected override startKey(module: ArrayBuffer, midi: number): void {
     const slot = this.slot(new Uint8Array(module));
-    if (slot >= 0) NuadeEngine.getInstance().keyOn(slot, midi + PERIOD_INDEX_OF_MIDI_0, this);
+    const index = midi + PERIOD_INDEX_OF_MIDI_0;
+    // Below the table the player has no note.
+    if (slot >= 0 && index >= 0) NuadeEngine.getInstance().keyOn(slot, index, this);
   }
 }

@@ -13,7 +13,9 @@
  * length * tempo); the other commands are described by monCommandOf(). A note plays the period
  * (periodTable[note + transpose] * instrument tuning) >> 10. The grid note is the typed note: the period of the stored
  * byte without the sequence's transpose, read through periodToPitch (428 = C-2, measured, not a base constant; the player's low periods are the octave below C-0); the
- * semitones the transpose adds are the placement's `playTranspose`.
+ * semitones the transpose adds are the placement's `playTranspose`. A voice that loops a wave of 64 bytes or less is named
+ * as it is heard, waveShift semitones above its period (audibleShift: 64 bytes 12, 32 bytes 24, 16 bytes 36); a sample
+ * keeps its period's name.
  *
  * Layers (docs/FORMAT_COMMAND_STREAM_GRID.md): blockRows carry every sequence and pattern a voice reaches byte-exact,
  * one carrier cell per byte (cutoff = 1, period = byte). The display grid is one row per interrupt tick of the subsong,
@@ -31,6 +33,7 @@
 import type { Pattern, TrackerCell } from '@/types';
 import { cellFieldsEqual } from '@/engine/uade/UADEPatternEncoder';
 import { periodToPitch } from '@/lib/amiga/periodNotes';
+import { audibleShift } from '@/lib/amiga/audibleShift';
 import { NOTE_OFF_VALUE, isPitchedNote, pitchToNoteValue } from '@/lib/tracker/noteValue';
 
 export const MANIACS_OF_NOISE_ROWS_PER_PATTERN = 64;
@@ -203,6 +206,19 @@ function firstWave(b: Uint8Array, m: ManiacsOfNoiseModule, list: number): { star
   return null;
 }
 
+/** The longest loop that is one wave cycle to the ear. */
+const LONGEST_WAVE = 64;
+
+/**
+ * Semitones instrument `n` (0-based, -1 = none selected) sounds above its period's name; 0 for a sample.
+ * shortcut: the first wave names every note; a wave list that changes its wave length while the note plays moves the pitch heard.
+ */
+export function maniacsOfNoiseWaveShift(b: Uint8Array, m: ManiacsOfNoiseModule, n: number): number {
+  const sound = n >= 0 ? maniacsOfNoiseSample(b, m, n) : null;
+  const loop = sound ? sound.loopEnd - sound.loopStart : 0;
+  return loop > 0 && loop <= LONGEST_WAVE ? audibleShift(loop) : 0;
+}
+
 export interface ManiacsOfNoisePlacement {
   voice: number; tick: number;
   /** File offset of the stored note byte. */
@@ -215,6 +231,8 @@ export interface ManiacsOfNoisePlacement {
   instrument: number;
   transpose: number;
   tuning: number;
+  /** Semitones the voice's wave adds to the period's name (maniacsOfNoiseWaveShift). */
+  waveShift: number;
   /** File offset of the Instrument argument in force (-1 = the voice's default instrument). */
   instrumentAt: number;
   /** Volume argument in force: its offset (-1 = none yet) and value. */
@@ -234,7 +252,7 @@ export interface ManiacsOfNoiseHold {
   unit: number;
   /** File offset of the pattern that holds the item. */
   pattern: number;
-  transpose: number; tuning: number;
+  transpose: number; tuning: number; waveShift: number;
   /** Grid instrument in force; `instrumentSet` = an Instrument command chose it. */
   instrument: number; instrumentSet: boolean;
 }
@@ -273,13 +291,14 @@ const heardPitch = (b: Uint8Array, m: ManiacsOfNoiseModule, byte: number, transp
   return period > 0 ? periodToPitch(period) : null;
 };
 
-/** The typed note of a stored byte, and the semitones the sequence's transpose adds to it when it plays; null = no pitch. */
-function typedNote(b: Uint8Array, m: ManiacsOfNoiseModule, byte: number, transpose: number, tuning: number): { note: number; playTranspose: number } | null {
-  const heard = heardPitch(b, m, byte, transpose, tuning);
-  if (heard === null) return null;
+/** The typed note of a stored byte (`waveShift` above its period's name), and the semitones the sequence's transpose adds to it when it plays; null = no pitch. */
+function typedNote(b: Uint8Array, m: ManiacsOfNoiseModule, byte: number, transpose: number, tuning: number, waveShift: number): { note: number; playTranspose: number } | null {
+  const played = heardPitch(b, m, byte, transpose, tuning);
+  if (played === null) return null;
+  const heard = played + waveShift;
   // A byte past the table is only a note with its transpose: the typed note is the one heard, less that transpose.
-  const own = byte < PERIOD_ENTRIES ? heardPitch(b, m, byte, 0, tuning) : heard - ((transpose << 24) >> 24);
-  const pitch = own !== null && pitchToNoteValue(own) !== 0 ? own : heard;
+  const own = byte < PERIOD_ENTRIES ? heardPitch(b, m, byte, 0, tuning) : played - ((transpose << 24) >> 24);
+  const pitch = own !== null && pitchToNoteValue(own + waveShift) !== 0 ? own + waveShift : heard;
   const note = pitchToNoteValue(pitch);
   return note === 0 ? null : { note, playTranspose: heard - pitch };
 }
@@ -302,8 +321,11 @@ interface Voice {
   instrumentAt: number; volumeAt: number; volume: number; slideAt: number;
 }
 
-/** Build the grid of a Maniacs of Noise module (`subsong`, 0-based); null when it is not one. */
-export function buildManiacsOfNoiseGrid(buf: Uint8Array, sourceFile: string, subsong = 0): ManiacsOfNoiseGrid | null {
+/**
+ * Build the grid of a Maniacs of Noise module (`subsong`, 0-based); null when it is not one. `waveNames` false names every
+ * note by its period, as grids saved before 2026-12-24 do (moduleNoteNames.ts).
+ */
+export function buildManiacsOfNoiseGrid(buf: Uint8Array, sourceFile: string, subsong = 0, waveNames = true): ManiacsOfNoiseGrid | null {
   const m = detectManiacsOfNoise(buf);
   if (!m) return null;
   const { version, stride } = m.layout;
@@ -355,10 +377,17 @@ export function buildManiacsOfNoiseGrid(buf: Uint8Array, sourceFile: string, sub
   const timelines: TrackerCell[][] = [[], [], [], []];
   const placements: ManiacsOfNoisePlacement[] = [];
   const holds: ManiacsOfNoiseHold[] = [];
+  const shifts = new Map<number, number>();
+  const shiftOf = (v: Voice): number => {
+    if (!waveNames || v.instrumentAt < 0) return 0;
+    let shift = shifts.get(v.instrumentNumber);
+    if (shift === undefined) shifts.set(v.instrumentNumber, (shift = maniacsOfNoiseWaveShift(buf, m, v.instrumentNumber)));
+    return shift;
+  };
   // A hold is recorded only when its ticks are exactly length * tempo (no swing), so a split keeps the total.
   const hold = (vi: number, v: Voice, tick: number, offset: number, rest: boolean, ins: number): void => {
     if (v.ticksLeft > 0 && v.ticksLeft === u8(offset + 1) * tempo) holds.push({
-      voice: vi, tick, dur: v.ticksLeft, offset, rest, unit: tempo, pattern: v.patternStart, transpose: v.transpose, tuning: ins,
+      voice: vi, tick, dur: v.ticksLeft, offset, rest, unit: tempo, pattern: v.patternStart, transpose: v.transpose, tuning: ins, waveShift: shiftOf(v),
       instrument: v.instrumentAt >= 0 ? v.instrumentNumber + 1 : 0, instrumentSet: v.instrumentAt >= 0,
     });
   };
@@ -415,7 +444,8 @@ export function buildManiacsOfNoiseGrid(buf: Uint8Array, sourceFile: string, sub
     const slide = glideAt >= 0 ? -1 : v.slideAt;
     const lengthAt = glideAt >= 0 ? glideAt : slide >= 0 ? slide + 1 : -1;
     v.slideAt = -1;
-    const typed = typedNote(buf, m, u8(offset), v.transpose, ins);
+    const waveShift = shiftOf(v);
+    const typed = typedNote(buf, m, u8(offset), v.transpose, ins, waveShift);
     if (!typed) return;
     const { note, playTranspose } = typed;
     const cell: TrackerCell = { ...emptyCell(), note, instrument: instrumentOf(v) };
@@ -424,7 +454,7 @@ export function buildManiacsOfNoiseGrid(buf: Uint8Array, sourceFile: string, sub
     if (lengthAt >= 0) { cell.effTyp2 = MON_SLIDE_LENGTH_EFFECT; cell.eff2 = u8(lengthAt); }
     timelines[vi][tick] = cell;
     placements.push({
-      voice: vi, tick, offset, note, playTranspose, delta: note - u8(offset), instrument: instrumentOf(v), transpose: v.transpose, tuning: ins,
+      voice: vi, tick, offset, note, playTranspose, delta: note - u8(offset), instrument: instrumentOf(v), transpose: v.transpose, tuning: ins, waveShift,
       instrumentAt: v.instrumentAt, volumeAt: v.volumeAt, volume: v.volume,
       slideNoteAt: slide, slideNote: slide >= 0 ? u8(slide) : 0, slideLengthAt: lengthAt, slideLength: lengthAt >= 0 ? u8(lengthAt) : 0,
     });
@@ -605,10 +635,10 @@ export function applyManiacsOfNoiseGridEdits(source: Uint8Array, edited: Pattern
     if (want === pl.note) w.bytes.add(current);
     else {
       let byte = -1;
-      if (want > 0) {
+      if (isPitchedNote(want)) {
         for (let d = 0; d < 256 && byte < 0; d++) {
           for (const b of [current - d, current + d]) {
-            if (b >= 0 && b < 256 && isNoteByte(m.layout.version, b) && typedNote(source, m, b, pl.transpose, pl.tuning)?.note === want) { byte = b; break; }
+            if (b >= 0 && b < 256 && isNoteByte(m.layout.version, b) && typedNote(source, m, b, pl.transpose, pl.tuning, pl.waveShift)?.note === want) { byte = b; break; }
           }
         }
       }
@@ -660,8 +690,9 @@ export function applyManiacsOfNoiseGridEdits(source: Uint8Array, edited: Pattern
     if (other && (instrumentCommand < 0 || !h.instrumentSet || ins > 256)) return no('the voice has no instrument command to switch back to');
     if (other && ins > base.instrumentCount) return no(`the song has no instrument ${ins}`);
     const tuning = other ? be16(source, m.instruments + (ins - 1) * INSTRUMENT_BYTES + 2) : h.tuning;
+    const waveShift = other ? maniacsOfNoiseWaveShift(source, m, ins - 1) : h.waveShift;
     let byte = -1;
-    for (let b = 0; b < 256 && byte < 0; b++) if (isNoteByte(version, b) && typedNote(source, m, b, h.transpose, tuning)?.note === cell.note) byte = b;
+    for (let b = 0; b < 256 && byte < 0; b++) if (isNoteByte(version, b) && typedNote(source, m, b, h.transpose, tuning, waveShift)?.note === cell.note) byte = b;
     if (byte < 0) return no('the note has no stored byte for this instrument');
     const s = splits.get(h.offset) ?? { hold: h, adds: new Map() };
     const add = { byte, instrument: other ? ins : 0 };

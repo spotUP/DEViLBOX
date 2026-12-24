@@ -808,11 +808,12 @@ async function dispatchNativeExport(song: TrackerSong): Promise<RawExportResult 
   // GlueMon (glueMonNoteToByte writes the index into the player's period table, which starts at C-1, and refuses a lower note by cell), and
   // Jesper Olsen (joEdit and joOldEdit write that same kind of index; the table reaches four octaves below), and
   // Delta Music 2 (noteToDm2Byte finds the note's index in the player's period table for the cell's instrument; a sample's byte 13 is the note c_1), and
-  // Voodoo Supreme (voodooByteFor looks the note up in the player's period table).
+  // Voodoo Supreme (voodooByteFor looks the note up in the player's period table), and
+  // Maniacs of Noise (applyManiacsOfNoiseGridEdits finds the byte whose period names the note, and refuses a note without one).
   // The project file (.dbx) stores the grid as it is. Every other native writer would drop such a note or write it an octave off: refuse the song instead.
   const exporter = NATIVE_EXPORTERS.find((e) => e.matches(song));
   const holdsLowOctave = exporter?.id === 'dbx' || (!!song.hippelFileData && (layoutFormatId === 'hippelCoSo' || layoutFormatId === 'tfmx7v'))
-    || layoutFormatId === 'futurePlayer' || layoutFormatId === 'customMade' || layoutFormatId === 'majortom' || layoutFormatId === 'infogrames' || layoutFormatId === 'lme' || layoutFormatId === 'silmarils' || layoutFormatId === 'robHubbardST' || layoutFormatId === 'jankoMrsicFlogel' || layoutFormatId === 'tronic' || layoutFormatId === 'steveBarrett' || layoutFormatId === 'dariusZendeh' || layoutFormatId === 'pumaTracker' || layoutFormatId === 'sunTronic' || layoutFormatId === 'ronKlaren' || layoutFormatId === 'synTracker' || layoutFormatId === 'fredGray' || layoutFormatId === 'glueMon' || layoutFormatId === 'jesperOlsen' || layoutFormatId === 'deltaMusic2' || layoutFormatId === 'uade_vss';
+    || layoutFormatId === 'futurePlayer' || layoutFormatId === 'customMade' || layoutFormatId === 'majortom' || layoutFormatId === 'infogrames' || layoutFormatId === 'lme' || layoutFormatId === 'silmarils' || layoutFormatId === 'robHubbardST' || layoutFormatId === 'jankoMrsicFlogel' || layoutFormatId === 'tronic' || layoutFormatId === 'steveBarrett' || layoutFormatId === 'dariusZendeh' || layoutFormatId === 'pumaTracker' || layoutFormatId === 'sunTronic' || layoutFormatId === 'ronKlaren' || layoutFormatId === 'synTracker' || layoutFormatId === 'fredGray' || layoutFormatId === 'glueMon' || layoutFormatId === 'jesperOlsen' || layoutFormatId === 'deltaMusic2' || layoutFormatId === 'uade_vss' || layoutFormatId === 'maniacsOfNoise';
   if (!holdsLowOctave) {
     const refusal = lowOctaveExportRefusal(song.patterns ?? [], layoutFormatId || format || 'This format');
     if (refusal) throw new Error(refusal);

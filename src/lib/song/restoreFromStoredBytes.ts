@@ -37,6 +37,7 @@
  */
 import type { Pattern } from '@/types/tracker';
 import type { SongToApply } from './applySong';
+import { migrateFredGrayNoteNames } from '@/lib/persistence/migrations/moduleNoteNames';
 import { cellIsEdited, extraBaselineOf, hashCell, type GridBaseline } from './gridBaseline';
 import { FILE_DATA_FIELDS } from '@/engine/formatFileDataFields';
 import { WASM_ENGINES } from '@/engine/replayer/wasmEngineRegistry';
@@ -121,6 +122,8 @@ export async function restoreFromStoredBytes(
 ): Promise<RestoreOutcome> {
   const kept = (reason: string): RestoreOutcome => ({ song, baseline: baseline ?? null, baselineExtra: baselineExtra ?? null, redecoded: false, reason });
   const eng = song.engine as Record<string, unknown>;
+  // Before the re-decode: the user's edited cells are kept, so they need today's names first.
+  await migrateFredGrayNoteNames(song.patterns, song.instruments, song.engine, baseline);
   const own = storedModuleOf(eng);
   const omd = song.originalModuleData;
   const { bytes, name } = own.bytes ? own : omd?.base64 ? {

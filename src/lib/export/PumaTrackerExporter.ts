@@ -20,8 +20,8 @@
  *   param(u8): effect parameter
  *
  * Note reverse mapping:
- *   Parser: cell.note = pumaNoteToGrid(noteX2), the period of the player's table (the order's noteTranspose is play-time,
- *   layout.playTranspose). Encoder: noteX2 = pumaGridToNote(cell.note), noteTranspose written back from layout.playTranspose.
+ *   Parser: cell.note = pumaNoteToGrid(noteX2, waveShift), the period of the player's table, two octaves up for a wave
+ *   (layout.waveShift); the order's noteTranspose is play-time, layout.playTranspose. Encoder: noteX2 = pumaGridToNote(cell.note, waveShift), noteTranspose written back from layout.playTranspose.
  *   An entry shows on its first row only; pumaEncodeTrack turns the rows back into entries (pumaTrackerTrack.ts).
  */
 
@@ -44,11 +44,11 @@ interface RawRow {
   param: number;
 }
 
-function encodeCell(cell: TrackerCell): RawRow {
+function encodeCell(cell: TrackerCell, waveShift: number): RawRow {
   const row: RawRow = { noteX2: 0, instrEffect: 0, param: 0 };
 
   // A note the player's period table cannot play is written as no note.
-  row.noteX2 = pumaGridToNote(cell.note ?? 0) ?? 0;
+  row.noteX2 = pumaGridToNote(cell.note ?? 0, waveShift) ?? 0;
 
   // Instrument: bits 4-0 (1-31), the typed instrument (the order instrTranspose is written separately)
   const instr = (cell.instrument ?? 0) & 0x1F;
@@ -179,12 +179,12 @@ function extractOriginalData(originalData: ArrayBuffer): {
  * equals what the stored bytes decode to is left as stored (so the order-borne speed survives). Never null today; kept for the
  * caller's fallback.
  */
-interface PumaEdit { cell: TrackerCell }
+interface PumaEdit { cell: TrackerCell; waveShift: number }
 
-function editRow(stored: readonly [number, number, number], { cell }: PumaEdit): [number, number, number] {
+function editRow(stored: readonly [number, number, number], { cell, waveShift }: PumaEdit): [number, number, number] {
   let [nx, ie, param] = stored;
   const note = cell.note ?? 0;
-  const nn = pumaGridToNote(note);
+  const nn = pumaGridToNote(note, waveShift);
   if (nn !== null) nx = nn;
   const g = cell.instrument ?? 0;
   const si = ie & 0x1F;
@@ -211,7 +211,7 @@ function patchPumaNotes(source: ArrayBuffer, layout: UADEVariablePatternLayout, 
     if (fp == null || fp < 0 || !songPositions.includes(pattern)) continue;
     let rows = edits.get(fp);
     if (!rows) edits.set(fp, (rows = new Map()));
-    rows.set(row, { cell });
+    rows.set(row, { cell, waveShift: layout.waveShift?.(pattern, row, channel, cell.instrument ?? 0) ?? 0 });
   }
   // A group's run length is its duration and the grid shows the group on its first row only. An edit of that row rewrites the
   // group's bytes; an edit of a later row of the group starts a new group there (from empty bytes), cutting the group short, so
@@ -320,7 +320,7 @@ export function exportPumaTrackerFile(song: TrackerSong): Uint8Array {
           ? { ...cell, effTyp: cell.effTyp2 ?? 0, eff: cell.eff2 ?? 0 }
           : cell;
 
-        rows.push(encodeCell(cellForEncode));
+        rows.push(encodeCell(cellForEncode, song.uadeVariableLayout?.waveShift?.(patIdx, row, ch, cell.instrument ?? 0) ?? 0));
       }
 
       // Deduplicate raw patterns

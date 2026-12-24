@@ -9,8 +9,8 @@
  * (nuade fredgray.c track()). nuade's replayer walks the first subsong that plays (nw_fg_walk) and reports every table
  * byte it reads; each read is one cell, at the row of its tick. There is no editor (the notes are tables a compiled
  * driver reads, the track offsets are code operands), so docs/FORMAT_TYPED_NOTE_GRID.md does not apply: the cell shows
- * the note the byte plays, periodToGridNote of the Paula period the replayer sets for it (track offset, note mask and
- * song transpose applied; the walk reports it). The stored byte is that note minus the cell's shift (storeNote /
+ * the note the byte sounds: the pitch of the Paula period the replayer sets for it (track offset, note mask and song
+ * transpose applied; the walk reports it), raised by audibleShift for the length of the wave the voice loops (soundShift). The stored byte is that note minus the cell's shift (storeNote /
  * playedNote). Saving writes each edited cell's byte back in place, so an unedited save is the loaded file.
  */
 
@@ -18,8 +18,9 @@ import { createSamplerInstrument } from './AmigaUtils';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
-import { fredGrayWalk, type FgWalk } from '@/engine/nuade/nuadeFredGrayWalk';
-import { periodToGridNote } from '@/lib/amiga/periodNotes';
+import { fredGrayWalk, type FgSound, type FgWalk } from '@/engine/nuade/nuadeFredGrayWalk';
+import { audibleShift } from '@/lib/amiga/audibleShift';
+import { periodToPitch } from '@/lib/amiga/periodNotes';
 import { noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
 
 const MAGIC_OFFSET = 0x24; // 36
@@ -75,7 +76,13 @@ function byteOfNote(note: number, stored: number, nibble: boolean, w: FgWalk): n
   return note;
 }
 
-export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string): Promise<TrackerSong | null> {
+/** The longest loop heard as one cycle: every wave table entry is 16 bytes, the drums and the per-tick noise are longer. */
+const LONGEST_CYCLE = 64;
+/** Semitones a sound is heard above the name of its period; 0 for a sample. */
+const soundShift = (sound: FgSound | undefined): number => (sound && sound.pcm.length <= LONGEST_CYCLE ? audibleShift(sound.pcm.length) : 0);
+
+/** `waveNames` false: the names of songs saved before 2026-12-24, which left the wave length out (moduleNoteNames.ts). */
+export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string, waveNames = true): Promise<TrackerSong | null> {
   const buf = new Uint8Array(buffer);
   if (!isFredGrayFormat(buf, filename)) throw new Error('Not a Fred Gray module');
 
@@ -128,7 +135,7 @@ export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string): 
     if (cells.has(key(pat, row, e.voice))) continue;
     const stored = noteOfByte(e.byte, e.nibble, w);
     const base = stored === NOTE_OFF ? 0 : stored;
-    const heard = periodToGridNote(e.period);
+    const heard = e.period > 0 ? pitchToNoteValue(periodToPitch(e.period) + (waveNames ? soundShift(w.sounds[e.sound]) : 0)) : 0;
     // shortcut: a pitch below the grid's lowest note (eco.gray voice 3 byte 2, one semitone under c_1) shows its stored
     // byte and stores it back as typed; upgrade when the grid grows a lower octave.
     const shift = heard !== 0 ? pitchOf(heard) - base : base !== 0 ? 0 : null;
@@ -152,7 +159,12 @@ export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string): 
   // replayer writes one (pointer, length) pair and the DMA repeats it. A key plays at the sound's envelope peak, the
   // loudest volume the replayer gives it (a sound never played above 0 keeps the full volume).
   const instruments: InstrumentConfig[] = w.sounds.length > 0
-    ? w.sounds.map((snd, i) => createSamplerInstrument(i + 1, '', snd.pcm, snd.volume || 64, 8287, 0, snd.pcm.length))
+    ? w.sounds.map((snd, i) => {
+      const inst = createSamplerInstrument(i + 1, '', snd.pcm, snd.volume || 64, 8287, 0, snd.pcm.length);
+      const shift = waveNames ? soundShift(snd) : 0;
+      if (shift && inst.metadata?.modPlayback) inst.metadata.modPlayback.relativeNote = -shift;
+      return inst;
+    })
     : [{ id: 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 64, pan: 0 } as InstrumentConfig];
   const cellAt = (pat: number, row: number, ch: number) => cells.get(key(pat, row, ch));
   const nibbleAt = new Set([...cells.values()].filter((c) => c.nibble).map((c) => c.at));

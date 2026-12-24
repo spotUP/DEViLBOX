@@ -28,7 +28,7 @@ import type { UADEChipRamInfo } from '@/types/instrument';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
 import { pumaTrackerEncoder } from '@/engine/uade/encoders/PumaTrackerEncoder';
-import { pumaNoteToGrid } from './pumaTrackerTrack';
+import { pumaNoteToGrid, pumaWaveShift } from './pumaTrackerTrack';
 
 // ── Binary helpers ────────────────────────────────────────────────────────────
 
@@ -259,10 +259,12 @@ function skipPitchScript(view: DataView, pos: number): number {
 /**
  * Parse a PumaTracker (.puma) file into a TrackerSong.
  */
-export async function parsePumaTrackerFile(
-  buffer: ArrayBuffer,
-  filename: string,
-): Promise<TrackerSong> {
+export async function parsePumaTrackerFile(buffer: ArrayBuffer, filename: string): Promise<TrackerSong> {
+  return readPumaTracker(buffer, filename);
+}
+
+/** `waveNames` false: the names before 2026-12-24, the period's name for waves too (the saved-song migration needs them). */
+export function readPumaTracker(buffer: ArrayBuffer, filename: string, waveNames = true): TrackerSong {
   const view  = new DataView(buffer);
   const bytes = new Uint8Array(buffer);
 
@@ -483,7 +485,9 @@ export async function parsePumaTrackerFile(
       );
       pumaSamplerInst.uadeChipRam = pumaChipRam;
       // Key preview plays the note the song sounds: keyboardPeriod applies relativeNote.
-      if (noteShifts[ins] && pumaSamplerInst.metadata?.modPlayback) pumaSamplerInst.metadata.modPlayback.relativeNote = noteShifts[ins];
+      // A wave's grid note is the heard one, so the key goes back down to the period that plays it.
+      const relativeNote = noteShifts[ins] - (waveNames ? pumaWaveShift(wfIdx) : 0);
+      if (relativeNote && pumaSamplerInst.metadata?.modPlayback) pumaSamplerInst.metadata.modPlayback.relativeNote = relativeNote;
       instruments.push(pumaSamplerInst);
     }
   }
@@ -504,6 +508,11 @@ export async function parsePumaTrackerFile(
     if (p === undefined) { p = patternOrder.push(ordIdx) - 1; patternByKey.set(key, p); }
     songPositions.push(p);
   });
+
+  // The player's instrument is (typed + instrTranspose) & 0x1F (pumatracker.c read_track_entry).
+  // shortcut: instrument 0 names the plain period; the player then keeps the wave the voice had, name that one when a song does it.
+  const waveShift = (pattern: number, _row: number, channel: number, instrument: number): number =>
+    waveNames ? pumaWaveShift(waveformIndices[((instrument + (orders[patternOrder[pattern]]?.channels[channel]?.instrTranspose ?? 0)) & 0x1F) - 1] ?? -1) : 0;
 
   const patterns: Pattern[] = patternOrder.map((ordIdx, patIdx) => {
     const order = orders[ordIdx];
@@ -533,8 +542,9 @@ export async function parsePumaTrackerFile(
 
         // ── Note conversion ──────────────────────────────────────────────
         // The typed note: the period the player's table holds at byte offset noteX2 (pumaTrackerTrack.ts), named like every
-        // Amiga period cell. The order's noteTranspose is added by the player; the layout's playTranspose reports it.
-        cell.note = pumaNoteToGrid(p.noteX2);
+        // Amiga period cell, or the note a wave is heard at. The order's noteTranspose is added by the player; the layout's
+        // playTranspose reports it.
+        cell.note = pumaNoteToGrid(p.noteX2, waveShift(patIdx, row, ch, p.instrEffect & 0x1F));
 
         // ── Instrument ──────────────────────────────────────────────────
         // The typed instrument (bits 4-0 of instrEffect); the order's instrTranspose is added by the player and reported by
@@ -666,6 +676,7 @@ export async function parsePumaTrackerFile(
     // The order's instrument transpose (player: (typed + instrTranspose) & 0x1F on a non-zero instrument); never in the grid.
     playInstrumentTranspose: (pattern: number, _row: number, channel: number): number =>
       orders[patternOrder[pattern]]?.channels[channel]?.instrTranspose ?? 0,
+    waveShift,
   };
 
   return {

@@ -31,6 +31,9 @@ const RATE = 48000;
 const STEP = 240;
 const read = (path: string): Uint8Array<ArrayBuffer> => new Uint8Array(readFileSync(join(SONGS, path)));
 
+/** SynTracker instruments 1-16 loop a 32-byte wave: the grid names them 24 above the player's note number (255 keeps the voice's instrument, a wave in this song). */
+const SYNTRACKER_WAVES = Object.fromEntries([...Array.from({ length: 16 }, (_, i) => i + 1), 255].map((id) => [id, -24]));
+
 type Parse = (buffer: ArrayBuffer, name: string) => TrackerSong | Promise<TrackerSong>;
 interface Played { song: TrackerSong; positions: string[]; wrongPosition: number; notes: number; heard: number }
 
@@ -112,7 +115,7 @@ describe('the row shown is the row the player reads', () => {
     ['davidhanney', 'david-hanney/tearaway_thomas.dh', parseDavidHanneyFile, 35, 0.95],
     ['mmdc', 'octamed-mmdc/captain planet and the planeteers - title.mmdc', parseMMDCFile, -1, 0.95, { 3: 9, 7: 12 }], // MMD0 sample transposes, mmdc.c:151
     ['musicalenlightenment', 'the-musical-enlightenment/64_conversion.tme', parseTMEFile, -1, 0.95],
-    ['syntracker', 'syntracker/autumn melodies.synmod', parseSynTrackerFile, 23, 0.95],
+    ['syntracker', 'syntracker/autumn melodies.synmod', parseSynTrackerFile, 23, 0.95, SYNTRACKER_WAVES],
     ['tomytracker', 'tomy-tracker/irrepressible intro.sg', parseTomyTrackerFile, -1, 0.95],
     ['tronic', 'tronic/locomotion.dp', parseTronicFile, -1, 0.95],
   ])('%s: the notes shown are the notes heard past the first pattern', async (id, path, parse, offset, share, transposes) => {
