@@ -108,7 +108,7 @@ import {
   buildPreset,
   createDefaultInstrument,
 } from './instrument/presetOps';
-import { applySynthTypeDefaults } from './instrument/synthTypeDefaults';
+import { applySynthTypeDefaults, dropWaveSabreStartVolume } from './instrument/synthTypeDefaults';
 import { getChipSynthDef } from '@constants/chipParameters';
 
 /** Panels that write config.parameters and take one key at a time through setParam, without a chip definition. */
@@ -1190,6 +1190,8 @@ export const useInstrumentStore = create<InstrumentStore>()(
         const instrument = state.instruments.find((inst) => inst.id === id);
         if (instrument) {
           noteSampleEdit(instrument, updates);
+          // Before the merge, so a volume in the updates wins
+          if (synthTypeChanging) dropWaveSabreStartVolume(instrument);
           // Explicitly exclude 'id' from updates to prevent ID from being changed
           const safeUpdates = Object.fromEntries(
             Object.entries(updates as Record<string, unknown>).filter(([k]) => k !== 'id')

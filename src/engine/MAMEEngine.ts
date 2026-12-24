@@ -26,6 +26,9 @@ const TYPE_MAP: Record<MAMESynthType, number> = {
   'upd933': 6
 };
 
+/** ROM_BANK_COUNT in chips/mame/mame_stubs.h: mame_set_rom ignores any other bank. */
+const ROM_BANK_COUNT = 5;
+
 /** Emscripten WASM module interface for MAME chip emulation */
 interface EmscriptenMAMEModule {
   wasmMemory: WebAssembly.Memory;
@@ -87,6 +90,8 @@ export class MAMEEngine {
   private module: EmscriptenMAMEModule | null = null;
   private isInitialized: boolean = false;
   private timed = new Map<number, TimedActionQueue>();
+  /** ROM in WASM memory per bank: the chips play from it, so it stays until the next one replaces it. */
+  private romPtrs = new Map<number, number>();
   // heapU8 intentionally removed — always use fresh Uint8Array(module.wasmMemory.buffer)
   // after each _malloc to handle WASM heap growth correctly.
 
@@ -208,16 +213,34 @@ export class MAMEEngine {
     return this.module._mame_read16(handle, offset);
   }
 
+  /** Copy bytes into WASM memory; the caller frees them. Returns 0 when there is no room. */
+  private copyIn(module: EmscriptenMAMEModule, data: Uint8Array): number {
+    const ptr = module._malloc(data.length);
+    if (!ptr) {
+      console.error(`[MAMEEngine] No memory for a ROM of ${data.length} bytes`);
+      return 0;
+    }
+    // Always create a fresh view after _malloc — heap may have grown, invalidating old views
+    new Uint8Array(module.wasmMemory.buffer).set(data, ptr);
+    return ptr;
+  }
+
   /**
    * Set a ROM bank
    */
   public setRom(bank: number, data: Uint8Array): void {
     if (!this.isInitialized || !this.module?.wasmMemory) return;
+    if (!Number.isInteger(bank) || bank < 0 || bank >= ROM_BANK_COUNT) {
+      console.warn(`[MAMEEngine] No ROM bank ${bank}: ROM not loaded`);
+      return;
+    }
 
-    const ptr = this.module._malloc(data.length);
-    // Always create a fresh view after _malloc — heap may have grown, invalidating old views
-    new Uint8Array(this.module.wasmMemory.buffer).set(data, ptr);
+    const ptr = this.copyIn(this.module, data);
+    if (!ptr) return;
     this.module._mame_set_rom(bank, ptr, data.length);
+    const replaced = this.romPtrs.get(bank);
+    if (replaced) this.module._free(replaced);
+    this.romPtrs.set(bank, ptr);
   }
 
   /**
@@ -239,17 +262,11 @@ export class MAMEEngine {
   public rsaLoadRoms(handle: number, ic5: Uint8Array, ic6: Uint8Array, ic7: Uint8Array): void {
     if (!this.isInitialized || handle === 0 || !this.module?.wasmMemory) return;
 
-    const ptr5 = this.module._malloc(ic5.length);
-    const ptr6 = this.module._malloc(ic6.length);
-    const ptr7 = this.module._malloc(ic7.length);
-
-    // Always create a fresh view after allocations — heap may have grown
-    const heap = new Uint8Array(this.module.wasmMemory.buffer);
-    heap.set(ic5, ptr5);
-    heap.set(ic6, ptr6);
-    heap.set(ic7, ptr7);
-
-    this.module._rsa_load_roms(handle, ptr5, ptr6, ptr7);
+    const module = this.module;
+    const ptrs = [ic5, ic6, ic7].map((rom) => this.copyIn(module, rom));
+    if (ptrs.every(Boolean)) module._rsa_load_roms(handle, ptrs[0], ptrs[1], ptrs[2]);
+    // load_roms decodes them into the chip's own tables, so nothing points here afterwards
+    for (const ptr of ptrs) if (ptr) module._free(ptr);
   }
 
   /**

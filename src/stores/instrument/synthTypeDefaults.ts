@@ -40,6 +40,16 @@ import { DEFAULT_TUNEFISH } from '@typedefs/tunefishInstrument';
 import { DEFAULT_OIDOS_INSTRUMENT } from '@typedefs/oidosInstrument';
 import { DEFAULT_WAVESABRE_INSTRUMENT, WAVESABRE_START_VOLUME_DB } from '@typedefs/wavesabreInstrument';
 import { waveSabreVariantOf } from '@engine/wavesabre/waveSabreVariant';
+import { DEFAULT_INSTRUMENT_VOLUME_DB } from '@engine/factories/volumeNormalization';
+
+/**
+ * Call before a switch away from the instrument's present type: an untouched WaveSabre start volume, raised for its quiet
+ * engine, goes back to the volume every other new instrument has. A volume the user moved stays.
+ */
+export function dropWaveSabreStartVolume(instrument: InstrumentConfig): void {
+  if (instrument.synthType === 'WaveSabreSynth' && waveSabreVariantOf(instrument) !== 'adultery'
+    && instrument.volume === WAVESABRE_START_VOLUME_DB) instrument.volume = DEFAULT_INSTRUMENT_VOLUME_DB;
+}
 
 /** Mutates `instrument` (an immer draft or a plain config) as a switch to `newType` does. */
 export function applySynthTypeDefaults(instrument: InstrumentConfig, pickedType: SynthType, isPresetLoad: boolean): void {
@@ -138,9 +148,12 @@ export function applySynthTypeDefaults(instrument: InstrumentConfig, pickedType:
   }
 
   // Auto-initialize WaveSabre config (Slaughter/Falcon variants)
-  if (newType === 'WaveSabreSynth' && !instrument.wavesabre) {
-    instrument.wavesabre = { ...DEFAULT_WAVESABRE_INSTRUMENT };
-    if (waveSabreVariantOf(instrument) !== 'adultery') instrument.volume = WAVESABRE_START_VOLUME_DB;
+  if (newType === 'WaveSabreSynth') {
+    const isNew = !instrument.wavesabre;
+    if (isNew) instrument.wavesabre = { ...DEFAULT_WAVESABRE_INSTRUMENT };
+    // The patch survives a visit to another type; the start volume has to come back with it
+    const untouched = !isPresetLoad && instrument.volume === DEFAULT_INSTRUMENT_VOLUME_DB;
+    if ((isNew || untouched) && waveSabreVariantOf(instrument) !== 'adultery') instrument.volume = WAVESABRE_START_VOLUME_DB;
   }
 
   // Auto-initialize Retromulator synth configs

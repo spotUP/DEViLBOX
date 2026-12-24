@@ -41,6 +41,9 @@ const SynthType = {
   UPD933: 6    // Casio CZ Phase Distortion
 };
 
+// ROM_BANK_COUNT in src/engine/chips/mame/mame_stubs.h: mame_set_rom ignores any other bank
+const ROM_BANK_COUNT = 5;
+
 class MAMEChipsProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -53,6 +56,9 @@ class MAMEChipsProcessor extends AudioWorkletProcessor {
     this.rightBuffer = null;
     this.leftPtr = 0;
     this.rightPtr = 0;
+
+    // ROM in WASM memory per bank: the chips play from it, so it stays until the next one replaces it
+    this.romPtrs = new Map();
 
     // Pending operations
     this.pendingOps = [];
@@ -200,14 +206,32 @@ class MAMEChipsProcessor extends AudioWorkletProcessor {
     }
   }
 
+  /** Copy bytes into WASM memory; the caller frees them. Returns 0 when there is no room. */
+  copyIn(mod, data) {
+    const bytes = new Uint8Array(data);
+    const ptr = mod._malloc(bytes.length);
+    if (!ptr) {
+      console.error(`[MAMEChips.worklet] No memory for a ROM of ${bytes.length} bytes`);
+      return 0;
+    }
+    new Uint8Array(mod.wasmMemory.buffer).set(bytes, ptr);
+    return ptr;
+  }
+
   setRom(bank, romData) {
     if (!this.isInitialized) return;
+    if (!Number.isInteger(bank) || bank < 0 || bank >= ROM_BANK_COUNT) {
+      console.warn(`[MAMEChips.worklet] No ROM bank ${bank}: ROM not loaded`);
+      return;
+    }
 
     const mod = this.wasmModule || this.wasmInstance.exports;
-    const ptr = mod._malloc(romData.byteLength);
-    const heap = new Uint8Array(mod.wasmMemory.buffer);
-    heap.set(new Uint8Array(romData), ptr);
+    const ptr = this.copyIn(mod, romData);
+    if (!ptr) return;
     mod._mame_set_rom(bank, ptr, romData.byteLength);
+    const replaced = this.romPtrs.get(bank);
+    if (replaced) mod._free(replaced);
+    this.romPtrs.set(bank, ptr);
 
     console.log(`[MAMEChips.worklet] ROM bank ${bank} loaded: ${romData.byteLength} bytes`);
   }
@@ -220,18 +244,13 @@ class MAMEChipsProcessor extends AudioWorkletProcessor {
 
     const mod = this.wasmModule || this.wasmInstance.exports;
 
-    const ptr5 = mod._malloc(ic5.byteLength);
-    const ptr6 = mod._malloc(ic6.byteLength);
-    const ptr7 = mod._malloc(ic7.byteLength);
+    const ptrs = [ic5, ic6, ic7].map((rom) => this.copyIn(mod, rom));
+    const loaded = ptrs.every(Boolean);
+    if (loaded) mod._rsa_load_roms(handle, ptrs[0], ptrs[1], ptrs[2]);
+    // load_roms decodes them into the chip's own tables, so nothing points here afterwards
+    for (const ptr of ptrs) if (ptr) mod._free(ptr);
 
-    const heap = new Uint8Array(mod.wasmMemory.buffer);
-    heap.set(new Uint8Array(ic5), ptr5);
-    heap.set(new Uint8Array(ic6), ptr6);
-    heap.set(new Uint8Array(ic7), ptr7);
-
-    mod._rsa_load_roms(handle, ptr5, ptr6, ptr7);
-
-    console.log('[MAMEChips.worklet] Roland SA ROMs loaded');
+    if (loaded) console.log('[MAMEChips.worklet] Roland SA ROMs loaded');
   }
 
   process(inputs, outputs, parameters) {
