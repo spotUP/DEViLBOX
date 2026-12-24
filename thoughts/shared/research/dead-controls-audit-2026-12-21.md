@@ -2,7 +2,7 @@
 date: 2026-12-21
 topic: Controls, lanes, MIDI maps and wiring that are offered but do nothing
 ledger: DEAD-CONTROLS-AUDIT (thoughts/spot/todos.md)
-status: PARTIAL. The per-synth measurement is still running; see "Coverage" and "Resume"
+status: PARTIAL. 28 of 297 synth types measured on 2026-12-24; see "Update" and "Resume"
 ---
 
 # Dead controls audit
@@ -14,6 +14,37 @@ Evidence labels:
 - **measured**: rendered offline, compared with an identical unedited render.
 - **chain**: followed in code from control to result, with file and line.
 - **static**: a name comparison only. A lead, not a verdict.
+
+## Update 2026-12-24 (deadctl2)
+
+**28 of 297 synth types have a measured verdict on the current source.** 31 were attempted: Oidos and OidosSynth were
+skipped (Oidos hung the earlier run), DrumKit was silent. This replaces the synth rows of the table below; findings
+5 and 6 there describe source that has since been fixed. Results: `test-data/dead-controls.jsonl` (git-ignored).
+
+Measured on more than one setting: notes held, next note, built with the value, and again with switches on and amounts
+up. "Dead" means sample-identical at both ends in every case, and the missing read was found in code. No product code
+was changed. The probe was checked against the factory before 9b9479b1cd: it reports the 8 dead SuperSaw knobs again.
+
+Confirmed dead (measured and read in code; `src/lib/automation/layoutLanes.ts` UNUSED lists the same knobs):
+
+| Synth | Controls | Cause |
+|---|---|---|
+| PolySynth | envelope attack, decay, sustain, release; portamento | The panel writes `polySynth.*`. `createPolySynth` (ToneJSSynthFactory.ts) plays the top-level envelope and takes only voice type and voice count from the block |
+| PWMSynth | filter envelope amount, key tracking; filter envelope attack, decay, sustain, release | `createPWMSynth` never reads them |
+| FormantSynth | F1, F2, F3, bandwidth, brightness, vowel morph rate | `morphedVowel` (CommunitySynthFactory.ts) reads only vowel, target and amount |
+| Wavetable | morph modulation amount, morph LFO rate | `getCurrentMorphPosition` (WavetableSynth.ts) returns the base position; no LFO exists |
+| ChipSynth | vibrato delay | `chipVibrato` (ToneJSSynthFactory.ts) reads only speed and depth |
+
+Leads, cause not confirmed:
+- Wavetable morph position, filter envelope decay and release, envelope decay and sustain: identical. The voice code does read envelope decay and sustain, so the probe may be at fault.
+- Organ key click: identical here, but the code reads it and superSawAndOrganKnobsAreHeard.test.ts covers it.
+- MetalSynth envelope release, TR808 accent level (the probe note has no accent), about 22 UpRoughSoftsynth parameters (perhaps other sound kinds or effects that are off).
+- PolySynth steal mode: no reader found by search in src/engine, not measured.
+- Listed as unused in layoutLanes.ts, not measured here: Sampler and Player `sample.playbackRate`, and most GranularSynth knobs. DrumMachine kick tone is listed and measured identical; snare tone is listed but the probe does not play the snare.
+
+Not faults, or no verdict: WobbleBass LFO rate acts only with sync free. SuperSaw filter envelope release needs filter
+sustain above 0. TR909 and DrumMachine: only one drum was played. PluckSynth and NoiseSynth are random. Pan is not
+judged. Generic oscillator, envelope and filter fields on synths with their own editor are probably not drawn.
 
 ## Coverage
 
@@ -143,12 +174,14 @@ invert, revert; Hively undo and redo; drum pad layers; position editing for Klys
 
 ## Resume
 
-The run goes on in groups of 10 and writes each synth as it finishes.
-Scratch folder: `/private/tmp/claude-501/s/713991601624/scratchpad/dead/`
-- `full.jsonl`: results. `full.rc` exists when the run is finished. `xy.jsonl` and `xy.rc`: drum pad axes of 68 synths.
-- Read with `python3 sum.py full.jsonl`. In each cell `h` is the held note, `n` the next note, `m` creation; zero means identical. Ignore `pan` rows and any synth whose unedited render already differs.
-- One synth: `DEAD_CONTROLS_OUT=<file> DEAD_CONTROLS_SYNTHS=<type> DEAD_CONTROLS_PARTS=lane,midi,xy,panel` with the test file through buildq.
-- Next: read those files, add verdicts here, then effects, dub deck and master chain by measurement.
+The sweep is resumable and stops by itself after 9 minutes (about 30 synths). Repeat until its log says `finished`.
+Wait until `/private/tmp/claude-501/s/230174831930/scratchpad/deadctl2.rc` exists, remove it and its `.log`, then in the repo run:
+
+`~/.claude/bin/buildq --light --purpose "deadctl2: sweep" --result /private/tmp/claude-501/s/230174831930/scratchpad/deadctl2.rc -- nice -n 19 npx tsx tools/dead-controls-sweep.ts --minutes 9`
+
+- Summary: `python3 test-data/dead-controls-summary.py test-data/dead-controls.jsonl`. One synth again: add `--only <type>`.
+- A synth over 180 seconds is stopped and recorded as `timeout`; `skipped`, `silent`, `fallback` and `crashed` are not verdicts.
+- Lanes, MIDI names and drum pads are not in this sweep (DEAD_CONTROLS_PARTS=lane,midi,xy). Then: instrument effects, dub deck, master chain.
 
 ## Appendix: static comparison of lane names with the synth's own file
 

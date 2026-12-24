@@ -92,12 +92,16 @@ describe.skipIf(!OUT)('dead control probe', () => {
     resolveWorkletsFromPublic();
     servePublicToFetch();
     globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) => setTimeout(() => cb(performance.now()), 0)) as never;
+    // As main.tsx does: the synth descriptors.
+    await import('@engine/registry/builtin');
+    await import('@engine/registry/sdk');
     const Tone = await import('tone');
     const { getToneEngine } = await import('@engine/ToneEngine');
     const { useInstrumentStore } = await import('@stores/useInstrumentStore');
     m = {
       Tone, engine: getToneEngine(), store: useInstrumentStore,
       ...(await import('@engine/InstrumentFactory')),
+      ...(await import('@engine/registry/SynthRegistry')),
       ...(await import('@/utils/audio-context')),
       ...(await import('@stores/instrument/presetOps')),
       buildInstrumentConfig: (await import('@stores/useInstrumentStore')).buildInstrumentConfig,
@@ -176,7 +180,9 @@ describe.skipIf(!OUT)('dead control probe', () => {
     const begun = existsSync(OUT! + '.begun') ? readFileSync(OUT! + '.begun', 'utf8').split('\n') : [];
     const types = (ONLY ?? Object.keys(m.SYNTH_INFO)) as SynthType[];
     const log = console.log;
-    console.log = console.warn = console.info = console.debug = console.error = () => undefined;
+    let unknownType = false;
+    console.log = console.info = console.debug = console.error = () => undefined;
+    console.warn = (text: unknown) => { if (String(text).startsWith('Unknown synth type')) unknownType = true; };
     for (const synth of types) {
       if (done.has(synth)) continue;
       const started = performance.now();
@@ -186,12 +192,15 @@ describe.skipIf(!OUT)('dead control probe', () => {
       appendFileSync(OUT! + '.begun', `${synth}\n`);
       try {
         const config = m.buildInstrumentConfig(ID, { ...m.getInitialConfig(synth), synthType: synth, type: 'synth', name: synth }) as InstrumentConfig;
+        // Without its loaded descriptor the factory plays a plain Tone.Synth instead, on which every own control looks dead.
+        await m.SynthRegistry.ensure(synth);
         const ref = await render(config, null);
+        if (unknownType) { unknownType = false; record({ status: 'fallback', error: 'the factory does not know this type and plays a plain Synth' }); continue; }
         const again = await render(config, null);
         const loud = Math.max(...[[0.04, 0.28], [0.32, 0.56], [0.62, 1.08]].map(([a, b]) => 10 * Math.log10(ref.audio.slice(a * RATE, b * RATE).reduce((s, v) => s + v * v, 0) / ((b - a) * RATE) + 1e-12)));
         if (!(loud > -85)) { record({ status: 'silent', loud: +loud.toFixed(1), error: ref.error }); continue; }
         const held = (x: Float32Array) => compare(ref.audio, x, 0.34, 0.55);
-        const next = (x: Float32Array) => compare(ref.audio, x, 0.62, 1.06);
+        const next = (x: Float32Array) => compare(ref.audio, x, 0.6, 1.06);
         const rows: Row[] = [];
         let truncated = 0;
         let noop: unknown;
@@ -225,9 +234,14 @@ describe.skipIf(!OUT)('dead control probe', () => {
               .map(([k, v]) => [k, typeof v === 'boolean' ? [!v] : [0, Math.max(1, v * 2)]]);
           const met = controls.reduce<Record<string, unknown>>((c, d) => {
             if (d.type === 'toggle' && /enabled|on$/i.test(d.key)) return setPath(c, pathOf(d.key), true);
-            if ((d.type === 'knob' || d.type === 'slider') && /amount|depth|envmod|octaves|mix/i.test(d.key)) return setPath(c, pathOf(d.key), (d.min ?? 0) + 0.7 * ((d.max ?? 1) - (d.min ?? 0)));
+            if ((d.type === 'knob' || d.type === 'slider') && /amount|depth|envmod|octaves|mix|sustain/i.test(d.key)) return setPath(c, pathOf(d.key), (d.min ?? 0) + 0.7 * ((d.max ?? 1) - (d.min ?? 0)));
             return c;
-          }, inst) as unknown as InstrumentConfig;
+          }, layout ? inst : targets.reduce<Record<string, unknown>>((c, [k]) => {
+            // No declared range here, so only a control that is at zero goes up.
+            const own = k.split('.').reduce<unknown>((o, part) => (o as Record<string, unknown> | undefined)?.[part], inst);
+            if (own === false && /enabled$/i.test(k)) return setPath(c, k, true);
+            return own === 0 && /amount|depth|envmod|octaves|mix|sustain|rate/i.test(k) ? setPath(c, k, 0.7) : c;
+          }, inst)) as unknown as InstrumentConfig;
           const update = (path: string, v: unknown) => () => {
             const now = m.store.getState().instruments[0];
             const root = path.split('.')[0];
@@ -241,18 +255,18 @@ describe.skipIf(!OUT)('dead control probe', () => {
             const own = first.split('.').reduce<any>((o, k) => o?.[k], base);
             const same = await render(base, update(first, own));
             const ref2 = same.recreated ? plain : same;
-            noop ??= { recreated: same.recreated, held: compare(plain.audio, same.audio, 0.34, 0.55), next: compare(plain.audio, same.audio, 0.62, 1.06) };
+            noop ??= { recreated: same.recreated, held: compare(plain.audio, same.audio, 0.34, 0.55), next: compare(plain.audio, same.audio, 0.6, 1.06) };
             const dead: Array<[string, unknown[]]> = [];
             for (const [path, values] of todo) {
               let heard = false;
               for (const v of values) {
                 if (!inTime()) { truncated++; heard = true; continue; }
                 const live = await render(base, update(path, v));
-                const row: Row = { part: layout ? 'panel' : 'leaf', key: path, value: v, held: compare(ref2.audio, live.audio, 0.34, 0.55), next: compare(ref2.audio, live.audio, 0.62, 1.06), recreated: live.recreated, error: live.error };
+                const row: Row = { part: layout ? 'panel' : 'leaf', key: path, value: v, held: compare(ref2.audio, live.audio, 0.34, 0.55), next: compare(ref2.audio, live.audio, 0.6, 1.06), recreated: live.recreated, error: live.error };
                 if (isMet) row.met = true;
                 if (live.recreated || row.next.band < 1) {
                   const built = await render(setPath(base as any, path, v) as unknown as InstrumentConfig, null);
-                  row.made = compare(plain.audio, built.audio, 0.04, 1.06);
+                  row.made = compare(plain.audio, built.audio, 0.02, 1.06);
                 }
                 if ((!live.recreated && Math.max(row.held.band, row.next.band) >= 1) || (row.made?.band ?? 0) >= 1) heard = true;
                 rows.push(row);
@@ -262,7 +276,7 @@ describe.skipIf(!OUT)('dead control probe', () => {
             return dead;
           };
           const dead = await measure(config, targets, false);
-          if (layout) await measure(met, dead, true);
+          await measure(met, dead, true);
         }
         if (PARTS.includes('midi')) for (const p of params) for (const v of [0, 1]) await probe('midi', p.id, v, () => m.routeParameterToEngine(p.id, v, ID));
         record({ status: 'ok', mode, loud: +loud.toFixed(1), truncated, noop, floor: { held: held(again.audio), next: next(again.audio) }, error: ref.error, rows });
