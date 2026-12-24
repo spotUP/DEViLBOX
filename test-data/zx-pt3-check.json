@@ -1,0 +1,547 @@
+{
+ "ay8910/AY-3-8910_Jam": {
+  "inputHash": "cee13c431872a7534f1a8340d7012956e538f2b0",
+  "pass": true,
+  "frames": 1500,
+  "sounding": [
+   1499,
+   1499,
+   907
+  ],
+  "hasNotes": [
+   true,
+   true,
+   true
+  ],
+  "pitch": [
+   {
+    "both": 1249,
+    "sound": 1499,
+    "pitchBad": 0,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0,
+    "envBoth": 1249
+   },
+   {
+    "both": 1499,
+    "sound": 1499,
+    "pitchBad": 0,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0
+   },
+   {
+    "both": 732,
+    "sound": 907,
+    "pitchBad": 0,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0
+   }
+  ],
+  "lag": 1,
+  "lossy": [
+   "noise period on some notes (changes do not fit 64 frames): 7"
+  ],
+  "tapBytes": 11959,
+  "hz": 50
+ },
+ "ay8910/AyMate": {
+  "inputHash": "23863e07dee68d87aafae3a73cf9411c78180d13",
+  "pass": true,
+  "frames": 1500,
+  "sounding": [
+   750,
+   348,
+   1500
+  ],
+  "hasNotes": [
+   true,
+   true,
+   true
+  ],
+  "pitch": [
+   {
+    "both": 750,
+    "sound": 750,
+    "pitchBad": 0,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0
+   },
+   {
+    "both": 348,
+    "sound": 348,
+    "pitchBad": 2,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0,
+    "first": "f1248 ref=738.9Hz got=697.1Hz (-101c)"
+   },
+   {
+    "both": 1230,
+    "sound": 1500,
+    "pitchBad": 0,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0,
+    "envBoth": 1224,
+    "envBad": 40,
+    "envFirst": "f0 env ref=230.9Hz/10 got=115.5Hz/10"
+   }
+  ],
+  "lag": 0,
+  "lossy": [
+   "envelope ratio macro that changes within a note (its last value plays from the start; PT3 sets the envelope once per row): 119"
+  ],
+  "tapBytes": 9726,
+  "hz": 60,
+  "jitter": {
+   "minGap": 9.140999999999622,
+   "maxGap": 23.994999999999322,
+   "maxOff": 4.814218812547094
+  }
+ },
+ "ay8910/Drifting in Colour": {
+  "inputHash": "f2a31af6bab2d9ec444904e0ce6f885fe60fd6b3",
+  "pass": false,
+  "frames": 1500,
+  "sounding": [
+   1134,
+   1255,
+   1491
+  ],
+  "hasNotes": [
+   true,
+   true,
+   true
+  ],
+  "pitch": [
+   {
+    "both": 949,
+    "sound": 1129,
+    "pitchBad": 168,
+    "volBad": 3,
+    "onlyRef": 45,
+    "onlyGot": 5,
+    "first": "f50 ref=260.1Hz got=253.6Hz (-44c)",
+    "noiseBad": 113
+   },
+   {
+    "both": 1253,
+    "sound": 1253,
+    "pitchBad": 10,
+    "volBad": 3,
+    "onlyRef": 233,
+    "onlyGot": 2,
+    "first": "f382 ref=75.1Hz got=166.9Hz (1383c)"
+   },
+   {
+    "both": 1394,
+    "sound": 1444,
+    "pitchBad": 195,
+    "volBad": 20,
+    "onlyRef": 7,
+    "onlyGot": 47,
+    "envBoth": 1180,
+    "envBad": 147,
+    "envFirst": "f7 env ref=122.7Hz/8 got=128.3Hz/8",
+    "first": "f22 ref=776.8Hz got=759.2Hz (-40c)"
+   }
+  ],
+  "lag": 0,
+  "lossy": [
+   "macro release tail (no free PT3 sample; note cut): 200",
+   "vibrato or E5 pitch on some notes (dropped so the module fits): 33",
+   "effect EC (not played; its row cuts do not fit the module): 268",
+   "effect ED (not played; its row cuts do not fit the module): 80",
+   "envelope shape macro that changes within a note (its last value plays from the start; PT3 sets the envelope once per row): 114",
+   "pitch macro on some notes (dropped so the module fits): 53",
+   "noise period on some notes (sample shared with the nearest one): 30",
+   "ornaments past 15 (dropped): 10",
+   "macro release tail (no free PT3 ornament; note cut): 36",
+   "volume or 0A change after the pattern end of a fading note (held): 74",
+   "effect 0A (not played; no PT3 command does this here): 67"
+  ],
+  "tapBytes": 21694,
+  "hz": 60,
+  "jitter": {
+   "minGap": 8.872999999994136,
+   "maxGap": 41.82700000001205,
+   "maxOff": 19.474928285529437
+  }
+ },
+ "ay8910/Flat Wave Society": {
+  "inputHash": "ba02dde0985844478a6cd485d204c731f437ec30",
+  "pass": true,
+  "frames": 1500,
+  "sounding": [
+   1482,
+   860,
+   250
+  ],
+  "hasNotes": [
+   true,
+   true,
+   true
+  ],
+  "pitch": [
+   {
+    "both": 1482,
+    "sound": 1482,
+    "pitchBad": 0,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0
+   },
+   {
+    "both": 860,
+    "sound": 860,
+    "pitchBad": 0,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0
+   },
+   {
+    "both": 195,
+    "sound": 250,
+    "pitchBad": 0,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0
+   }
+  ],
+  "lag": 0,
+  "lossy": [
+   "arpeggio on a note outside PT3 C-1..B-8 (steps move from the edge note): 19",
+   "vibrato or pitch macro a little off pitch (PT3 has 31 samples; the note plays the nearest one, at most 35 cents off): 48"
+  ],
+  "tapBytes": 15745,
+  "hz": 60,
+  "jitter": {
+   "minGap": 8.87000000000171,
+   "maxGap": 24.02800000001548,
+   "maxOff": 4.8130110073367485
+  }
+ },
+ "ay8910/Second_Addition": {
+  "inputHash": "d9b429d24b3118e1c9c98a9faa1aabe9ced9a7c6",
+  "pass": true,
+  "frames": 9000,
+  "sounding": [
+   7186,
+   9000,
+   8664
+  ],
+  "hasNotes": [
+   true,
+   true,
+   true
+  ],
+  "pitch": [
+   {
+    "both": 1815,
+    "sound": 7186,
+    "pitchBad": 0,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0
+   },
+   {
+    "both": 9000,
+    "sound": 9000,
+    "pitchBad": 0,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0,
+    "envBoth": 3048
+   },
+   {
+    "both": 8664,
+    "sound": 8664,
+    "pitchBad": 20,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0,
+    "envBoth": 5841,
+    "envBad": 70,
+    "envFirst": "f145 env ref=148.8Hz/10 got=6927.3Hz/10",
+    "first": "f157 ref=1669.6Hz got=1630.0Hz (-42c)"
+   }
+  ],
+  "lag": 0,
+  "lossy": [
+   "envelope shape macro that changes within a note (its last value plays from the start; PT3 sets the envelope once per row): 37",
+   "envelope ratio macro that changes within a note (its last value plays from the start; PT3 sets the envelope once per row): 10",
+   "vibrato or E5 pitch on some notes (dropped so the module fits): 1"
+  ],
+  "tapBytes": 21601,
+  "hz": 60,
+  "jitter": {
+   "minGap": 8.86800000000676,
+   "maxGap": 37.59300000001531,
+   "maxOff": 30.519216301819085
+  }
+ },
+ "ay8910/Vectrex_Torture": {
+  "inputHash": "fc12d1a2062f1ce240516f319efefcd12195c3ee",
+  "pass": false,
+  "frames": 9000,
+  "sounding": [
+   8250,
+   8516,
+   3944
+  ],
+  "hasNotes": [
+   true,
+   true,
+   true
+  ],
+  "pitch": [
+   {
+    "both": 2124,
+    "sound": 2124,
+    "pitchBad": 124,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 49,
+    "first": "f399 ref=450.7Hz got=439.8Hz (-42c)",
+    "envBoth": 112,
+    "envBad": 37,
+    "envFirst": "f1152 env ref=110.6Hz/12 got=108.2Hz/12"
+   },
+   {
+    "both": 2168,
+    "sound": 2198,
+    "pitchBad": 4,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 49,
+    "envBoth": 884,
+    "envBad": 116,
+    "envFirst": "f973 env ref=124.7Hz/9 got=121.5Hz/9",
+    "noiseBad": 6,
+    "first": "f2058 ref=67.0Hz got=65.7Hz (-35c)"
+   },
+   {
+    "both": 382,
+    "sound": 1055,
+    "pitchBad": 0,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0,
+    "noiseBad": 10
+   }
+  ],
+  "lag": 1,
+  "lossy": [
+   "tick rate change (F0/FD/FE): row lengths and samples follow it, arps keep the start rate: 1",
+   "pitch macro on some notes (dropped so the module fits): 10",
+   "vibrato or pitch macro a little off pitch (PT3 has 31 samples; the note plays the nearest one, at most 35 cents off): 61",
+   "vibrato or E5 pitch on some notes (dropped so the module fits): 12",
+   "noise period on some notes (sample shared with the nearest one): 10",
+   "vibrato or E5 pitch on some notes (sample shared with the nearest baked note): 7",
+   "auto-envelope with arpeggio (the envelope stays on one step; PT3 sets it once per row): 10",
+   "volume slide over a looping macro (loop cut): 2"
+  ],
+  "tapBytes": 10170,
+  "hz": 50
+ },
+ "ay8910/cardboardmywater": {
+  "inputHash": "df965fd4378910cfe50b5ce99d1af41ef0561e85",
+  "pass": true,
+  "frames": 1500,
+  "sounding": [
+   1500,
+   1404,
+   562
+  ],
+  "hasNotes": [
+   true,
+   true,
+   true
+  ],
+  "pitch": [
+   {
+    "both": 1500,
+    "sound": 1500,
+    "pitchBad": 0,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0,
+    "envBoth": 1404
+   },
+   {
+    "both": 1404,
+    "sound": 1404,
+    "pitchBad": 0,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0
+   },
+   {
+    "both": 0,
+    "sound": 562,
+    "pitchBad": 0,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0
+   }
+  ],
+  "lag": 0,
+  "lossy": [],
+  "tapBytes": 10178,
+  "hz": 60,
+  "jitter": {
+   "minGap": 8.872000000010871,
+   "maxGap": 23.284000000003857,
+   "maxOff": 4.998486991330132
+  }
+ },
+ "ay8910/demoscenetypebeat": {
+  "inputHash": "64ce7d4de577f93facd3de0d0d48dc72ca20d260",
+  "pass": true,
+  "frames": 1500,
+  "sounding": [
+   1500,
+   732,
+   348
+  ],
+  "hasNotes": [
+   true,
+   true,
+   true
+  ],
+  "pitch": [
+   {
+    "both": 597,
+    "sound": 1500,
+    "pitchBad": 0,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0
+   },
+   {
+    "both": 732,
+    "sound": 732,
+    "pitchBad": 0,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0,
+    "envBoth": 732
+   },
+   {
+    "both": 348,
+    "sound": 348,
+    "pitchBad": 0,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0
+   }
+  ],
+  "lag": 0,
+  "lossy": [],
+  "tapBytes": 13529,
+  "hz": 60,
+  "jitter": {
+   "minGap": 8.857999999989374,
+   "maxGap": 23.469000000005735,
+   "maxOff": 4.700350567045319
+  }
+ },
+ "ay8910/remark_music": {
+  "inputHash": "c3a5ea239d256c7fbeb0186bb30bd07f61fc643a",
+  "pass": true,
+  "frames": 1500,
+  "sounding": [
+   1499,
+   676,
+   1499
+  ],
+  "hasNotes": [
+   true,
+   true,
+   true
+  ],
+  "pitch": [
+   {
+    "both": 1366,
+    "sound": 1499,
+    "pitchBad": 0,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0,
+    "envBoth": 1190
+   },
+   {
+    "both": 656,
+    "sound": 676,
+    "pitchBad": 20,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0,
+    "first": "f1147 ref=1381.0Hz got=1351.7Hz (-37c)",
+    "envBoth": 72
+   },
+   {
+    "both": 1188,
+    "sound": 1499,
+    "pitchBad": 0,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0
+   }
+  ],
+  "lag": 1,
+  "lossy": [],
+  "tapBytes": 8928,
+  "hz": 50
+ },
+ "ay8910/vibe_zone": {
+  "inputHash": "dd8f6f5b3f6005b64678c3e528a01eb87c0216a8",
+  "pass": true,
+  "frames": 1500,
+  "sounding": [
+   1499,
+   635,
+   1499
+  ],
+  "hasNotes": [
+   true,
+   true,
+   true
+  ],
+  "pitch": [
+   {
+    "both": 1499,
+    "sound": 1499,
+    "pitchBad": 0,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0
+   },
+   {
+    "both": 635,
+    "sound": 635,
+    "pitchBad": 0,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0
+   },
+   {
+    "both": 1312,
+    "sound": 1499,
+    "pitchBad": 0,
+    "volBad": 0,
+    "onlyRef": 0,
+    "onlyGot": 0,
+    "envBoth": 1123
+   }
+  ],
+  "lag": 1,
+  "lossy": [],
+  "tapBytes": 9960,
+  "hz": 50
+ }
+}

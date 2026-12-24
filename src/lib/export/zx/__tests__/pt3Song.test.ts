@@ -402,6 +402,34 @@ describe('furnaceToPt3', () => {
     expect(new Set(periods).size).toBe(1);
     expect(periods[0]).not.toBe(0x80);
   });
+  describe('auto-envelope of an arpeggio under a vibrato (Vectrex_Torture ins5)', () => {
+    const STEPS = [0, 4, 7], AY_HZ = 1789772.5;
+    /** PT3 envelope period of each arpeggio step as ay.cpp writes it: (tone * 2) >> 4 on every tone change, at the PT3 clock. */
+    const furnace = (note: number): number[] => STEPS.map((s) => Math.round((autoEnvPeriod(Math.round(AY_HZ / (16 * 440 * 2 ** ((note + s - 57) / 12))), 1, 2) * ZX_PT3_CLOCK) / AY_HZ));
+    const convert = (note: number): { played: number[]; cut: boolean } => {
+      const mac = (code: number, data: number[], loop = 255) => ({ code, length: data.length, loop, release: 255, delay: 0, speed: 1, data });
+      const mod = tinyModule();
+      const rows = Array.from({ length: 4 }, (_, r) => ({ note: r === 0 ? note : -1, instrument: r === 0 ? 0 : -1, volume: -1, effects: r === 0 ? [{ type: 0x04, value: 0x41 }] : [] }));
+      Object.assign(mod, { instruments: [{ macros: [mac(0, [15]), mac(1, STEPS, 0), mac(3, [5]), mac(6, [8]), mac(7, [1]), mac(8, [2])] }] });
+      mod.patterns.set('0_0_0', { rows } as never);
+      const r = furnaceToPt3(mod), m = r.module;
+      const e = m.indexOf(0x18, 201), env = (m[e + 1] << 8) | m[e + 2];
+      const ptr = m[105 + 2] | (m[106 + 2] << 8);
+      return { played: STEPS.map((_, f) => env + ((m[ptr + 2 + 4 * f] << 26) >> 27)), cut: r.lossy.some((x) => x.startsWith('auto-envelope with arpeggio')) }; // bits 1-5: signed envelope offset
+    };
+    it('plays every step at the period Furnace writes, also when no step reaches the others with an offset of -16..15', () => {
+      // 53 / 42 / 35 lie within reach of the middle step; 79 / 62 / 53 only of a period between two steps.
+      expect(furnace(41)).toEqual([79, 62, 53]);
+      for (const note of [48, 41]) expect(convert(note)).toEqual({ played: furnace(note), cut: false });
+    });
+    it('splits the error over the outermost steps and reports it when they lie more than 31 periods apart', () => {
+      const want = furnace(36), { played, cut } = convert(36);
+      expect(want[0] - want[2]).toBeGreaterThan(31);
+      // One sample step holds 5 bits: two of the 35 periods are missing at each end.
+      expect(played.map((x, i) => x - want[i])).toEqual([-2, 0, 2]);
+      expect(cut).toBe(true);
+    });
+  });
   it('bakes a 0A volume slide and a later volume re-hit into the note sample', () => {
     // Drifting in Colour ch A: vol 15 + 0A0F on the note, vol 15 + 0A0F again two rows later without a note.
     const mod = Object.assign(tinyModule(), { instruments: [{ macros: [{ code: 0, length: 1, loop: -1, delay: 0, speed: 1, data: [15] }] }] });

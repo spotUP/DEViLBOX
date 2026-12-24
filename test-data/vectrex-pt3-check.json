@@ -1,6 +1,6 @@
 {
  "ay8910/AY-3-8910_Jam": {
-  "inputHash": "372d9897b4aa69e22913bcb706a48617c0d2be44",
+  "inputHash": "e5064fca5656a19c0b837847cca504f0d9804e68",
   "pass": true,
   "audible": 2998,
   "ticks": [
@@ -35,7 +35,7 @@
   "cartBytes": 9933
  },
  "ay8910/AyMate": {
-  "inputHash": "e78e7c897ea78869f8db2e02b9378ed684c2f136",
+  "inputHash": "843f5fc4f04191db62ae112e1ac929fcf27617ab",
   "pass": true,
   "audible": 2998,
   "ticks": [
@@ -65,13 +65,12 @@
   ],
   "first": [],
   "lossy": [
-   "envelope ratio macro that changes within a note (its last value plays from the start; PT3 sets the envelope once per row): 119",
-   "auto-envelope with arpeggio (the envelope stays on the row note; PT3 sets it once per row): 1"
+   "envelope ratio macro that changes within a note (its last value plays from the start; PT3 sets the envelope once per row): 119"
   ],
-  "cartBytes": 9458
+  "cartBytes": 9480
  },
  "ay8910/Drifting in Colour": {
-  "inputHash": "a91b7509e6792d4d71a914561663f10176083c33",
+  "inputHash": "c0648954c9e1a560d63ace99cc19500057a4f0f8",
   "pass": true,
   "audible": 2987,
   "ticks": [
@@ -114,7 +113,7 @@
   "cartBytes": 24815
  },
  "ay8910/Flat Wave Society": {
-  "inputHash": "f4e7a8061fbee81f271e5a76753fbe3b31f22c4c",
+  "inputHash": "e58e2205c76af371009ef6f84fb96a9d2db4c0e9",
   "pass": true,
   "audible": 2993,
   "ticks": [
@@ -150,7 +149,7 @@
   "cartBytes": 16937
  },
  "ay8910/Second_Addition": {
-  "inputHash": "d11658c0be425f34a4a7ea2cf2618449dfaff6d4",
+  "inputHash": "92f0e1f9eb14ed43044c5627bbfbcc862bece4c5",
   "pass": true,
   "audible": 2998,
   "ticks": [
@@ -187,7 +186,7 @@
   "cartBytes": 29170
  },
  "ay8910/Vectrex_Torture": {
-  "inputHash": "719750d2caa804e5f298a7a157bef66df7304886",
+  "inputHash": "9543609713d00073427fee612a36d742f9b5a6f6",
   "pass": true,
   "audible": 2986,
   "ticks": [
@@ -218,18 +217,18 @@
   "first": [],
   "lossy": [
    "tick rate change (F0/FD/FE): row lengths and samples follow it, arps keep the start rate: 1",
-   "pitch macro on some notes (dropped so the module fits): 4",
-   "vibrato or pitch macro a little off pitch (PT3 has 31 samples; the note plays the nearest one, at most 35 cents off): 67",
-   "vibrato or E5 pitch on some notes (dropped so the module fits): 19",
-   "noise period on some notes (sample shared with the nearest one): 14",
-   "auto-envelope with arpeggio (the envelope stays on the row note; PT3 sets it once per row): 19",
-   "vibrato or E5 pitch on some notes (sample shared with the nearest baked note): 1",
+   "pitch macro on some notes (dropped so the module fits): 10",
+   "vibrato or pitch macro a little off pitch (PT3 has 31 samples; the note plays the nearest one, at most 35 cents off): 61",
+   "vibrato or E5 pitch on some notes (dropped so the module fits): 13",
+   "noise period on some notes (sample shared with the nearest one): 10",
+   "vibrato or E5 pitch on some notes (sample shared with the nearest baked note): 6",
+   "auto-envelope with arpeggio (the envelope stays on one step; PT3 sets it once per row): 11",
    "volume slide over a looping macro (loop cut): 2"
   ],
-  "cartBytes": 8050
+  "cartBytes": 8144
  },
  "ay8910/cardboardmywater": {
-  "inputHash": "1fd9f72bc3c67455364524e6c59a356c5d566e1d",
+  "inputHash": "8df9dfa8a6f5bf0cebfd5e6248f60aa1974721cb",
   "pass": true,
   "audible": 2998,
   "ticks": [
@@ -262,7 +261,7 @@
   "cartBytes": 8080
  },
  "ay8910/demoscenetypebeat": {
-  "inputHash": "01436e9ca6232843dc460e1ddee9c9ff7e5c22b0",
+  "inputHash": "0e7cb78eed746c2c076239075932a060fad050d1",
   "pass": true,
   "audible": 2998,
   "ticks": [
@@ -292,10 +291,10 @@
   ],
   "first": [],
   "lossy": [],
-  "cartBytes": 11482
+  "cartBytes": 11481
  },
  "ay8910/remark_music": {
-  "inputHash": "5aa80a70306243ee5149c62add29f43238e3d779",
+  "inputHash": "7500c4e37150ca151681688a76097cdafd90e041",
   "pass": true,
   "audible": 2998,
   "ticks": [
@@ -328,7 +327,7 @@
   "cartBytes": 6902
  },
  "ay8910/vibe_zone": {
-  "inputHash": "666d10dba3d580919a22f4601df67cbfda5a9bad",
+  "inputHash": "de742c284c4b0756c4feb306abdd71bf252e2f91",
   "pass": true,
   "audible": 2998,
   "ticks": [

@@ -675,3 +675,30 @@ Method: `src/lib/export/__tests__/nesExpansionLockstep.test.ts` with `NES_LOCKST
 **smashtv pulse 1 volume, 748 frames:** 0 before this round's edits reached that path. Most likely importer commit 5893ab9e00 (ADSR macro kind); not proven.
 
 **Remaining limits:** 24 oby1_ingame saw notes lie under the driver's lowest note (period 3664 or 3651, Furnace 4095; 144 frames, at most 199 cents). Byte-Sized Bop: 16 / 6 / 10 / 26 slide frames on VRC7 channels 1-4 are one driver step (8 F-number units, at most 10 cents) off. carve_your_own_path: one on/off frame on channels 1-4 at 13624. A volume above the last value of an ended macro cannot be reached and is listed as lossy.
+
+## rom31 (2026-12-24): ZX and Vectrex PT3, Vectrex_Torture and Drifting in Colour
+
+Tool: `tools/zx-pt3-check.ts` (ZX tap in MAME against Furnace). Converter: `src/lib/export/zx/pt3Song.ts`, shared by the ZX and the Vectrex PT3 export.
+
+**Fault 1, envelope (fixed):** Furnace writes the auto-envelope period (`(tone * den / num) >> 4`, ay.cpp) at every tone change, so it follows the arpeggio. PT3 sets the envelope once per row, but its sample step has a signed envelope offset (b0 bits 1-5 with noise masked; `public/zx/pt3player.asm` CH_ENV, about line 1073). The converter baked only the vibrato in that offset and left the arpeggio out. It now bakes both, measured from the arpeggio step nearest the middle period.
+**Fault 2, choice of samples (fixed):** the search for the 31 samples weighed only wrong tone frames. It now also weighs frames in which a heard envelope is more than 35 cents off.
+
+Vectrex_Torture, 9,000 frames, before and after: channel A pitch 134 to 127, envelope 219 to 158, noise 24 to 16 frames.
+
+**What is left in Vectrex_Torture:**
+- Channel A pitch: vibrato and pitch macros need one sample per note and wave phase; the 31 samples are used up. The converter counts them: 10 notes without a pitch macro, 10 without a vibrato, 62 that share a sample at most 35 cents off. Frames 534-560 are a portamento under a held vibrato, up to 75 cents. Read from the frame dump, not proven note by note.
+- Envelope: the same 31 samples; the offset is limited to -16..15; a slide moves the period once per row only.
+- Noise: the noise period is part of the sample; 14 notes share the nearest one.
+
+**Drifting in Colour in PT3 (unchanged: channel pitch 168/10/195, envelope 147, noise 113 of 1,500 frames):** two limits, both counted by the converter.
+- 16 KB bank (ZX, 15,985 bytes): the row cuts EC (268) and ED (80) do not fit and are dropped. In the 32 KB Vectrex cartridge (21,504 bytes) they fit.
+- 31 samples and 15 ornaments, ZX / Vectrex: release tails 505 / 104 cut, vibratos 32 / 33 and pitch macros 27 / 53 dropped, noise period shared by 20 / 108 notes, 10 ornaments past 15. 114 / 158 notes change the envelope shape within the note; PT3 sets it once per row.
+
+**Route:** the ZX export plays every Furnace AY song with linear pitch by our own Z80 player (`packFurnaceAyTap`); both songs have 0 wrong ticks there (`test-data/zx-fur-check.json`). PT3 on the ZX is left for songs with period pitch. The Vectrex has only the PT3 player; the export dialog shows the list of dropped items as warnings.
+
+## rom32 (2026-12-24): PT3 envelope range under an arpeggio
+
+- ay.cpp for C-3 with arpeggio 0/4/7 and auto-envelope 1/2: periods 106/84/71, at the PT3 clock 105/83/70. The converter wrote the row at 83 with offsets +15/0/-13, so it played 98/83/70: +22 was cut at +15. Not rounding.
+- The offset is 5 bits signed (-16..15), and the accumulate bit cannot help: no accumulator value reaches all three steps of a 3-frame cycle spanning 35.
+- Fault: the row's period was always one of the steps. F-3 (79/62/53, span 26) fits from 65 but not from 62. `autoArp` now picks the middle when a step does not reach; `AutoEnv.off` carries the distance to the bake and to later envelope commands.
+- Left in Vectrex_Torture (153 envelope frames of 9,000): every note with other offsets than wanted plays a shared or dropped sample; 31 samples and 15 ornaments are all in use. Frames 973-983: 26xx slide, 1.18 PT3 periods per 2 frames at the ZX clock, whole numbers only in PT3.

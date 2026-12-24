@@ -89,8 +89,8 @@ interface Tuning { version: number; table: number; periods: number[]; noteOffset
 /** AY envelope period for an auto-envelope num/den on a tone period (ay.cpp tick: (freq * den / num) >> 4). */
 export const autoEnvPeriod = (tone: number, num: number, den: number): number => Math.floor(Math.floor((tone * den) / num) / 16);
 /** A live auto-envelope: num/den, the note's Furnace tone period (fur), the envelope slide's step per tick (add) and
- * the PT3 clock over the Furnace AY clock (k). */
-export interface AutoEnv { num: number; den: number; fur: number; add: number; k: number }
+ * the PT3 clock over the Furnace AY clock (k). off: semitones from the arpeggio step envStep picks to the note fur stands for. */
+export interface AutoEnv { num: number; den: number; fur: number; add: number; k: number; off?: number }
 /** PT3 envelope period for the period ay.cpp writes when the tone period is x times the note's: the floor happens in
  * Furnace units, then the clock conversion rounds to the nearest PT3 period. */
 export const autoEnvPt3 = (a: AutoEnv, x = 1): number => Math.round((autoEnvPeriod(Math.round(a.fur * x), a.num, a.den) + a.add) * a.k);
@@ -216,6 +216,19 @@ function vibPitch(v: Vib, T: number): number {
 }
 /** Period each ornament frame plays (the arpeggio step added to the note), and the frame the ornament loops to. */
 interface ArpBase { loop: number; base: number[] }
+/** Frame of the ornament step a row's auto-envelope period is written for: of the steps that repeat, the one whose period
+ *  lies nearest the middle of them all, so the sample's envelope offsets (-16..15) reach the others. */
+const envStep = (loop: number, periods: number[]): number => {
+  const tail = periods.slice(loop), mid = (Math.min(...tail) + Math.max(...tail)) / 2;
+  return loop + tail.reduce((a, x, i) => (Math.abs(x - mid) < Math.abs(tail[a] - mid) ? i : a), 0);
+};
+/** Semitones of that step in ornament bytes. */
+const envSemi = (orn: number[]): number => {
+  const semis = orn.slice(2).map((x) => (x << 24) >> 24);
+  return semis[envStep(orn[0], semis.map((x) => 2 ** (-x / 12)))];
+};
+/** Lossy item for notes whose envelope does not follow the arpeggio. */
+const ENV_ARP_LOSS = 'auto-envelope with arpeggio (the envelope stays on one step; PT3 sets it once per row)';
 function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneShift: number, mode = 1, basePeriod?: number, linear = true, slide?: VolSlide, vib?: Vib, exact?: number[], auto?: AutoEnv, arp?: ArpBase): number[] {
   const pick = (code: number): FurnaceMacro | undefined => macros.find((x) => x.code === code && x.length > 0);
   for (const mac of macros) if (mac.length > 0 && ![MACRO_VOL, MACRO_ARP, MACRO_NOISE, MACRO_WAVE, MACRO_PITCH, MACRO_PHASE_RESET, ...ENV_MACROS].includes(mac.code)) lossy.add(`macro code ${mac.code} (pitch or other)`);
@@ -352,6 +365,9 @@ function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneS
   // Phase reset (code 14) restarts the AY envelope; PT3 restarts it on each note, so only a reset after step 0 is lost.
   if (reset && reset.data.slice(1, reset.length).some((x) => x === 1) && w.some((x) => (x & 4) !== 0)) lossy.add('phase reset macro after the first step (envelope restart)');
   const out: number[] = [loop, idx.length];
+  // The period auto.fur stands for: the arpeggio step the row's envelope command is written for (envStep), or off it.
+  const envBase = arpAt ? arpAt.base[envStep(arpAt.loop, arpAt.base)] * 2 ** (-(auto?.off ?? 0) / 12) : basePeriod!;
+  let envCut = arp !== undefined && auto !== undefined && !arpAt; // the envelope cannot follow the arpeggio
   for (const [f, t] of idx.entries()) {
     const tone = (toneShift + bend[f]) & 0xffff;
     const toneOn = (w[t] & 1) !== 0, envOn = (w[t] & 4) !== 0;
@@ -363,11 +379,18 @@ function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneS
     // noise masked, bits 1-5 of the step are the player's signed envelope period offset (pt3player.asm CH_ENV).
     // shortcut: a step with noise on keeps the note's period (the bits hold the noise there), exact only with a player change.
     let eo = 0;
-    if (auto && per && !noiseOn) { raw = true; eo = Math.max(-16, Math.min(15, autoEnvPt3(auto, (baseAt(f) + per(f)) / baseAt(f)) - autoEnvPt3(auto))); raw = false; }
+    if (auto && per && !noiseOn) {
+      raw = true;
+      const want = autoEnvPt3(auto, (baseAt(f) + per(f)) / envBase) - autoEnvPt3(auto);
+      raw = false;
+      eo = Math.max(-16, Math.min(15, want));
+      if (arp && eo !== want) envCut = true;
+    }
     const b0 = (envOn ? 0 : 0x01) | (noiseOn ? ((31 - n[t]) & 31) << 1 : (eo & 31) << 1);
     const b1 = (Math.max(0, Math.min(15, vt)) & 15) | (toneOn ? 0 : 0x10) | (noiseOn ? 0 : 0x80);
     out.push(b0, b1, tone & 0xff, tone >> 8);
   }
+  if (envCut) lossy.add(ENV_ARP_LOSS);
   // A silent tail that the loop stays inside plays the same as one silent looping frame (keeps the 16 KB module small).
   let k = idx.length;
   while (k > 0 && (out[2 + (k - 1) * 4 + 1] & 15) === 0) k--;
@@ -752,6 +775,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   let lastBent = '';
   // Per bent sample frame: 1 when the unbent fallback plays it more than BENT_CENTS off. bentFrames sums those over the
   // frames each bent sample plays (bentOpen: sample, start frame, start position per channel).
+  const bentEnv = new Set<string>(); // bent bakes weighed with an envelope that is heard
   const bentBad = new Map<string, number[]>(), bentFrames = new Map<string, number>();
   const bentOpen: ([string, number, number] | undefined)[] = [];
   // Bent bakes by their own bytes -> the earlier bake of the same shape (bentNear) that plays closest to the true pitch
@@ -775,7 +799,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   };
   const noiseVariants = new Map<string, number[]>(); // sample bytes before bakeNoise -> sample indexes
   // Baked vibrato samples per instrument and per vibrato setting: [PT3 note, sample index].
-  const vibNear = new Map<Ins, Map<string, [number, number][]>>();
+  const vibNear = new Map<Ins, Map<string, [number, number, number][]>>(); // note, sample, AutoEnv.off
   // cut (a release tail): 0 when the tail has no free sample slot.
   /** Silent frames (envelope, tone and noise masked, volume 0), one by default, else as many and with the same loop as
    *  sample like, so its position runs on unheard; 0 when no sample slot is free. */
@@ -788,6 +812,8 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     return samples.length;
   };
   // The bake the last sampleFor call asked for, long enough to hold its whole cycle; null when 64 frames hold it.
+  // AutoEnv.off of the bake the last sampleFor call returned; null when that sample does not follow the ornament step by step.
+  let bakedOff: number | null = null;
   let truth: Truth | null = null, chained = 0, drift = 0;
   /** Frames of the n from truth frame `from` on that sample b, started at position pos, plays out of step. */
   const outOfStep = (tr: Truth, from: number, b: number[], pos: number, n: number): number => {
@@ -812,8 +838,9 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     chained++; samples.push(b); sampleKey.set(k, samples.length);
     return samples.length;
   };
-  const sampleFor = (ins: Ins, shift: number, psg: number, n: number, slide?: VolSlide, bend = true, cut = false, vib?: Vib, r6?: number[], auto?: AutoEnv, hz = tickHz, orn?: { bytes: number[]; semi: number }): number => {
+  const sampleFor = (ins: Ins, shift: number, psg: number, n: number, slide?: VolSlide, bend = true, cut = false, vib?: Vib, r6?: number[], auto?: AutoEnv, hz = tickHz, orn?: { bytes: number[]; semi: number }, envHeard = false): number => {
     if (bend) lastBent = '';
+    bakedOff = null;
     const mode = ins.macros.some((x) => x.code === MACRO_WAVE && x.length > 0) ? 1 : psg;
     const vibOn = vib !== undefined && (vib.pitch !== 0 || (vib.depth > 0 && vib.rate > 0));
     const pm = ins.macros.some((x) => x.code === MACRO_PITCH && x.length > 0);
@@ -821,6 +848,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     // The periods the ornament's steps play (semi: a release tail plays its note that many semitones off n).
     const periods = (orn ? orn.bytes.slice(2) : [0]).map((x) => pt3Period(tune, Math.max(0, Math.min(95, n + (linear ? (orn?.semi ?? 0) + ((x << 24) >> 24) : 0))), clock) + shift);
     const arp = bends && linear && orn && periods.some((x) => x !== periods[0]) ? { loop: orn.bytes[0], base: periods } : undefined;
+    if (arp) bakedOff = auto?.off ?? 0;
     const base = !bends ? undefined : arp ? pt3Period(tune, Math.max(0, Math.min(95, n)), clock) + shift : periods[0];
     const baseAt = (i: number): number => (arp ? arp.base[stepAt(arp.loop, arp.base.length, i + (vib?.skew ?? 0))] : base!) - shift;
     const exact: number[] = [];
@@ -849,10 +877,17 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     let k = b.join(',');
     if (bends) {
       lastBent = k;
-      if (!bentBad.has(k)) {
+      const weigh = !bentBad.has(k), weighEnv = envHeard && auto !== undefined && !bentEnv.has(k);
+      if (weigh || weighEnv) {
+        if (weighEnv) bentEnv.add(k);
+        // Without the bake the envelope stays on the row's period: a frame it is then off by counts like a frame of tone.
+        const row = auto ? autoEnvPt3(auto) : 0;
+        const envMiss = (x: number[], i: number): boolean => (x[3 + 4 * i] & 0x80) !== 0 && Math.abs(1200 * Math.log2(Math.max(1, row + ((x[2 + 4 * i] << 26) >> 27)) / Math.max(1, row))) > BENT_CENTS;
         const flat = bytesOf(ins.macros, new Lossy(), hz, shift, mode, undefined, linear, slide, undefined);
         const tone = (x: number[], i: number): number => (((x[4 + 4 * i] | (x[5 + 4 * i] << 8)) << 16) >> 16) + baseAt(i);
-        bentBad.set(k, [b[0], ...Array.from({ length: b[1] }, (_, i) => Number(Math.abs(1200 * Math.log2(Math.max(1, tone(flat, wrap(flat[0], flat[1], i))) / Math.max(1, tone(b, i)))) > BENT_CENTS))]);
+        bentBad.set(k, [b[0], ...Array.from({ length: b[1] }, (_, i) => Number(Math.abs(1200 * Math.log2(Math.max(1, tone(flat, wrap(flat[0], flat[1], i))) / Math.max(1, tone(b, i)))) > BENT_CENTS) + Number(weighEnv && envMiss(b, i)))]);
+      }
+      if (weigh) {
         const truePeriod = (i: number): number => shift + exact[wrap(plain[0], plain[1], i)], env = auto ? autoEnvPt3(auto) : 0;
         const shared = nearBake(b, baseAt, truePeriod, env);
         if (!nearestBake([shared], b, baseAt, truePeriod, 0, env)) bentOff.add(k);
@@ -874,8 +909,8 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     if (bends && (!bentKeep.has(k) || samples.length >= MAX_SAMPLES)) {
       // Vibrato/E5 bends by a fraction of the period, so the sample baked for a note k semitones away bends this one
       // by 2^(k/12) times the right amount: under an octave away that is closer than the unbent note.
-      const nearVib = vk ? vibNear.get(ins)?.get(vk)?.reduce<[number, number] | null>((a, c) => (Math.abs(c[0] - n) <= 3 && (!a || Math.abs(c[0] - n) < Math.abs(a[0] - n)) ? c : a), null) : null;
-      if (nearVib) { lossy.add('vibrato or E5 pitch on some notes (sample shared with the nearest baked note)'); truth = null; return nearVib[1]; }
+      const nearVib = vk ? vibNear.get(ins)?.get(vk)?.reduce<[number, number, number] | null>((a, c) => (Math.abs(c[0] - n) <= 3 && (!a || Math.abs(c[0] - n) < Math.abs(a[0] - n)) ? c : a), null) : null;
+      if (nearVib) { lossy.add('vibrato or E5 pitch on some notes (sample shared with the nearest baked note)'); truth = null; if (arp) bakedOff = nearVib[2]; return nearVib[1]; }
       lossy.add(pm ? 'pitch macro on some notes (dropped so the module fits)' : 'vibrato or E5 pitch on some notes (dropped so the module fits)');
       return sampleFor(ins, shift, psg, n, slide, false, cut, undefined, r6, undefined, hz);
     }
@@ -887,8 +922,8 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     if (samples.length >= MAX_SAMPLES) { lossy.add(`samples past ${MAX_SAMPLES} (sample ${MAX_SAMPLES} reused)`); return MAX_SAMPLES; }
     add();
     if (vk) {
-      const byIns = vibNear.get(ins) ?? new Map<string, [number, number][]>();
-      vibNear.set(ins, byIns.set(vk, [...(byIns.get(vk) ?? []), [n, samples.length]]));
+      const byIns = vibNear.get(ins) ?? new Map<string, [number, number, number][]>();
+      vibNear.set(ins, byIns.set(vk, [...(byIns.get(vk) ?? []), [n, samples.length, auto?.off ?? 0]]));
     }
     return samples.length;
   };
@@ -957,6 +992,11 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   // The PT3 rows of each order: the Furnace rows, cut where a delayed effect lands inside one and where a slide is too fast for one glissando (splitRow).
   const outRows: Array<Array<Array<FurnacePatternCell | undefined>>> = [];
   const cellAt = (ch: number, o: number, r: number): FurnacePatternCell | undefined => outRows[o]?.[r]?.[ch];
+  /** Whether a channel plays the envelope from this row: only then is the period another channel's auto-envelope writes heard. */
+  const envPlayed = (o: number, r: number): boolean => chan.some((c, ch) => {
+    const own = cellAt(ch, o, r)?.instrument ?? -1, wave = m.instruments[own >= 0 ? own : c.ins]?.macros.find((x) => x.code === MACRO_WAVE && x.length > 0);
+    return wave ? wave.data.slice(0, wave.length).some((x) => (x & 4) !== 0) : (c.mode & 4) !== 0;
+  });
   // Delayed row (EDxx), and delayed note cut (ECxx), note release (FCxx) or macro release (E7xx) per channel, by song tick
   // (playback.cpp: one timer of each kind per channel, a new one replaces it; the row runs before a cut on the same tick).
   const delayed: Array<{ t: number; cell: FurnacePatternCell } | undefined> = [], cuts: Array<{ t: number; note: number } | undefined> = [];
@@ -1101,7 +1141,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   const noiseFrom = (ch: number, t0: number): number[] => noise.r6.slice(t0, noise.starts[ch].find((x) => x > t0) ?? noise.r6.length);
   let rowIdx = 0, row = timeline[0], ticksAt = 0, frames = 0, curDelay = -1, firstDelay = -1;
   // smp: the sample the sounding note plays; hush: that sample while silent frames stand in for it (sample quiet), else 0.
-  const chan = [0, 1, 2].map(() => ({ smp: 0, hush: 0, quiet: 0, ins: -1, arp: -1, shift: 0, outSample: -1, outOrn: -1, playOrn: 0, n: 0, mode: 1, autoNum: 0, autoDen: 0, envOut: false,
+  const chan = [0, 1, 2].map(() => ({ smp: 0, hush: 0, quiet: 0, ins: -1, arp: -1, shift: 0, outSample: -1, outOrn: -1, playOrn: 0, n: 0, mode: 1, autoNum: 0, autoDen: 0, envOut: false, envOff: 0,
     // Furnace slide: note (nv), pitch in 1/128 note, target, speed per tick (0 = none), E1/E2 (target becomes the note).
     // engine.cpp reset: vibratoFine 4 with non-linear pitch (linearPitch 0), else 15.
     vib: { depth: 0, rate: 0, fine: Number(m.compatFlags?.linearPitch ?? 2) === 0 ? 4 : 15, pitch: 0 } as Vib, arpV: 0, arpLen: Math.max(1, s.arpLen || 1),
@@ -1200,6 +1240,19 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     // A slide scales the tone period by the slid position over the note's; the ornament offset stays on top.
     const fur = pos === undefined ? note : (note * posHz(toPos(st.n + tune.noteOffset))) / posHz(pos);
     return { num, den, fur: Math.max(0, Math.min(4095, Math.round(fur))), add: live ? Math.trunc(envSlide / 8) : 0, k: clock / srcClock };
+  };
+  /** The auto-envelope a bake with this ornament counts its envelope offsets from. The row's period is that of one arpeggio
+   *  step (envSemi) when the offsets (-16..15) reach the others from there, else the middle between the outermost steps.
+   *  off: the distance an envelope command already written has. */
+  const autoArp = (st: (typeof chan)[number], macros: FurnaceMacro[], orn: number[], off?: number): AutoEnv | undefined => {
+    const step = envSemi(orn), at = (semi: number): number => { const a = autoOf(st, macros, semi); return a ? autoEnvPt3(a) : 0; };
+    if (off === undefined) {
+      const semis = orn.slice(2 + orn[0]).map((x) => (x << 24) >> 24), lo = Math.min(...semis), hi = Math.max(...semis);
+      // shortcut: past the PT3 note range (shift) the period stays on a step; upgrade when a song plays such an arpeggio there.
+      off = st.shift !== 0 || (at(lo) - at(step) <= 15 && at(step) - at(hi) <= 16) ? 0 : -12 * Math.log2((2 ** (-lo / 12) + 2 ** (-hi / 12)) / 2) - step;
+    }
+    const a = autoOf(st, macros, step + off);
+    return a && { ...a, off };
   };
   const envBytes = (st: (typeof chan)[number], macros: FurnaceMacro[], onNote = true, arpOff = 0, pos?: number): number[] => {
     const shapeM = onNote ? heldVal(macros, MACRO_ENV_SHAPE) : null;
@@ -1568,7 +1621,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             const p = !old ? F : F < old[1] ? F : old[0] + ((F - old[1]) % (old[1] - old[0]));
             st.vib = { ...st.vib, start: ticksAt - spd - st.noteTick, phase: st.vpos, skew: F - p };
             if (!cont && cell.instrument < 0) {
-              const sample = old && st.ins >= 0 ? sampleFor(instrument(st.ins), st.shift, st.mode, st.n, st.baked, true, false, st.vib, st.r6, st.envOut ? autoOf(st, instrument(st.ins).macros) : undefined, row.hz, { bytes: ornaments[st.playOrn], semi: 0 }) : 0;
+              const sample = old && st.ins >= 0 ? sampleFor(instrument(st.ins), st.shift, st.mode, st.n, st.baked, true, false, st.vib, st.r6, st.envOut ? autoArp(st, instrument(st.ins).macros, ornaments[st.playOrn], st.envOff) : undefined, row.hz, { bytes: ornaments[st.playOrn], semi: 0 }) : 0;
               if (sample > 0) bentPlay(ch, frames - delay, lastBent, p);
               if (sample > 0) {
                 if (sample !== st.outSample) { ops.push(0xd0 + sample); st.outSample = sample; }
@@ -1630,7 +1683,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
           if (st.ins >= 0 && (note !== 0xd0 || cell.instrument >= 0)) {
             const ins = tail ?? instrument(st.ins);
             const orn = st.arp >= 0 ? arpWithMacro(ins, st.arpV, st.arp, st.arpLen) : ins.orn;
-            const sample = sampleFor(ins, st.shift, st.mode, st.n, st.baked, true, tail !== null, st.vib, st.r6, isNote ? autoOf(st, ins.macros) : undefined, row.hz, { bytes: ornaments[orn], semi: tail?.semi ?? 0 });
+            const sample = sampleFor(ins, st.shift, st.mode, st.n, st.baked, true, tail !== null, st.vib, st.r6, isNote ? autoArp(st, ins.macros, ornaments[orn]) : undefined, row.hz, { bytes: ornaments[orn], semi: tail?.semi ?? 0 }, isNote && envPlayed(o, r));
             if (cont && sample > 0) smpPos = stepAt(samples[sample - 1][0], samples[sample - 1][1], Math.max(0, frames - delay - st.noteFrame - (st.vib.skew ?? 0)));
             st.own = sample; st.truth = truth;
             bentPlay(ch, frames - delay, lastBent, cont ? smpPos : isNote ? 0 : frames - delay - st.noteFrame);
@@ -1645,15 +1698,15 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             else if (sampleUsesEnv(samples[sample - 1] ?? []) || (isNote && autoRatio(st, ins.macros).every((x) => x > 0))) {
               // shortcut: PT3 retriggers R13 on every envelope command; Furnace only when the shape value changes.
               // Repeating shapes (8, 10, 12, 14) can differ in phase per note; exact only with a player that sets the period alone.
-              // The envelope period is set once per note: it follows the step the ornament ends on (held), exact when the
-              // ornament settles on one step (a sustained arp macro), lossy when it keeps cycling.
-              const ob = ornaments[orn], tail = ob.slice(2 + ob[0]), held = (tail[0] << 24) >> 24;
-              if (tail.some((x) => x !== tail[0]) && (ins.macros.some((x) => (x.code === MACRO_AUTO_NUM || x.code === MACRO_AUTO_DEN) && x.length > 0) || st.autoNum > 0)) lossy.add('auto-envelope with arpeggio (the envelope stays on the row note; PT3 sets it once per row)');
+              // The envelope period is set once per note, for one step the ornament repeats (envSemi): exact when it settles on
+              // that step (a sustained arp macro) or when the sample's envelope offsets follow it, lossy when it keeps cycling.
+              const ob = ornaments[orn], tail = ob.slice(2 + ob[0]), held = envSemi(ob) + (bakedOff ?? 0);
+              if (bakedOff === null && tail.some((x) => x !== tail[0]) && (ins.macros.some((x) => (x.code === MACRO_AUTO_NUM || x.code === MACRO_AUTO_DEN) && x.length > 0) || st.autoNum > 0)) lossy.add(ENV_ARP_LOSS);
               ops.unshift(...envBytes(st, ins.macros, true, held), sample * 2, ...(orn !== st.outOrn ? [0x40 | orn] : []));
-              st.outSample = sample; st.outOrn = st.playOrn = orn; st.envOut = true; envSet = true;
+              st.outSample = sample; st.outOrn = st.playOrn = orn; st.envOut = true; st.envOff = bakedOff ?? 0; envSet = true;
             } else if (note === 0xd0 && st.envOut && cell.effects.some((e) => [0x22, 0x23, 0x24, 0x29].includes(e.type))) {
               // Envelope effect without a note: 0xB2..0xBF sets shape 1..14 and the period, keeping the sample.
-              const ob = ornaments[orn], eb = envBytes(st, ins.macros, false, (ob[2 + ob[0]] << 24) >> 24);
+              const eb = envBytes(st, ins.macros, false, envSemi(ornaments[orn]) + st.envOff);
               if (eb[0] - 0x10 <= 14) { ops.push(0xb1 + eb[0] - 0x10, eb[1], eb[2]); envSet = true; }
               else lossy.add('envelope shape 15 set without a note (PT3 0xB2..0xBF reaches 1..14)');
             } else if (sample !== st.outSample || orn !== st.outOrn || st.envOut) {
@@ -1680,7 +1733,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
         // ay.cpp writes the auto-envelope period on every tick the tone period changes: a slide moves the envelope too.
         // shortcut: PT3 gets the slid period once per row (row end) and retriggers R13; exact only with a player change.
         if (sst.pos !== pos0 && !envSet && !envLive && sst.envOut && sst.ins >= 0 && autoRatio(sst, instrument(sst.ins).macros).every((x) => x > 0)) {
-          const ob = ornaments[sst.outOrn], eb = envBytes(sst, instrument(sst.ins).macros, false, (ob[2 + ob[0]] << 24) >> 24, sst.pos);
+          const eb = envBytes(sst, instrument(sst.ins).macros, false, envSemi(ornaments[sst.outOrn]) + sst.envOff, sst.pos);
           if (eb[0] - 0x10 <= 14 && envPt3 !== env0) { ops.push(0xb1 + eb[0] - 0x10, eb[1], eb[2]); envSet = true; } else envPt3 = env0;
         }
         if (gl) { ops.push(gl.op); args.push(...gl.args); }
