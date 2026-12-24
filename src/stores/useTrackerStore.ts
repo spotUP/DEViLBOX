@@ -81,6 +81,7 @@ import { useFormatStore } from './useFormatStore';
 import { activeSongCapabilities } from '@/hooks/useSongCapabilities';
 import { limitCellPatch, type LimitedCellField } from '@/lib/formats/songCapabilities';
 import { orderSubsongsOf } from '@/lib/tracker/orderWalk';
+import { ORDER_TABLES } from '@/lib/export/orderTables';
 import { storedChipGrid } from '@/lib/tracker/storedChipGrid';
 import { useMixerStore } from './useMixerStore';
 import { useUIStore } from './useUIStore';
@@ -3166,7 +3167,8 @@ async function sendOrderToEngine(): Promise<void> {
 
 // Layouts of the whole-song formats whose export writes the edited order list; the others write the loaded one
 // (measured per format: thoughts/shared/research/order-edits-whole-song-2026-12-24.md).
-const ORDER_EXPORTING_LAYOUTS = new Set(['faceTheMusic', 'gameMusicCreator', 'soundfx', 'quadraComposer', 'jamCracker', 'tcbTracker', 'ims', 'amosMusicBank']);
+const ORDER_EXPORTING_LAYOUTS = new Set(['faceTheMusic', 'gameMusicCreator', 'soundfx', 'quadraComposer', 'jamCracker', 'tcbTracker', 'ims', 'amosMusicBank',
+  ...Object.keys(ORDER_TABLES)]);
 
 // The mark makes the next Play build the module with the edited order, which an order edit alone would not; a load clears
 // it with the grid's baseline. An engine without swapModule plays the edited order from the next Play.

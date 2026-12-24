@@ -32,8 +32,9 @@ import { gridIsEdited } from '@/lib/song/gridBaseline';
 import { storedChipGrid } from '@/lib/tracker/storedChipGrid';
 import { isPt3 } from '@/engine/pt3/pt3EditWasm';
 import { withOwnSampleFrames } from '@lib/import/formats/AmigaUtils';
-import { FILE_DATA_FIELDS, moduleHeldIn } from '@/engine/formatFileDataFields';
+import { FILE_DATA_FIELDS, heldModuleBytes, moduleHeldIn } from '@/engine/formatFileDataFields';
 import { writableA2mVersion } from './A2mExporter';
+import { ORDER_TABLES, writeOrder } from './orderTables';
 import { furnaceModuleExportAvailable } from './FurnaceModuleExporter';
 import { composedFurnaceChip, withFurnaceDefaults } from './furnaceChipSpec';
 import { instrumentsLeftOutOfModule } from './moduleSampleInstruments';
@@ -877,6 +878,16 @@ async function dispatchNativeExport(song: TrackerSong): Promise<RawExportResult 
     result = await rawOriginalBytes(baseName);
     // No writer exists for this format (amf, psm, ...): the original comes back, so say that the edits are not in it.
     if (result && gridIsEdited(song.patterns)) result.warnings.push('This format has no export writer: this is the original file, your edits are not included.');
+  }
+
+  // The writers above patch the cells of the loaded module and leave its order list: put an edited order in it.
+  const orderTable = layoutFormatId ?? '';
+  if (result && ORDER_TABLES[orderTable]) {
+    const loaded = heldModuleBytes(song);
+    if (loaded) {
+      const { bytes, refused } = writeOrder(await toUint8(result.data), new Uint8Array(loaded as ArrayBuffer), orderTable, song);
+      result = { ...result, data: bytes, warnings: refused ? [...result.warnings, refused] : result.warnings };
+    }
   }
 
   // A writer of only the module half (TFMX mdat, rjp/jpn/qpa ... + smp): the companions the song was opened with go
