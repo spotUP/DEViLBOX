@@ -76,6 +76,24 @@ describe('Ron Klaren blank template', () => {
     expect(await songRms(out.data)).toBeGreaterThan(1e-3);
   }, 60_000);
 
+  it('a note typed on the blank shows, once saved, with the rest that ends it and nothing else; cleared, the grid is empty again', async () => {
+    const shown = (song: ReturnType<typeof parse>) => song.patterns.flatMap((p, pi) => p.channels.flatMap((c, ch) =>
+      c.rows.flatMap((x, r) => (x.note ? [[pi, ch, r, x.instrument]] : []))));
+    const blank = parse(new Uint8Array(readFileSync(BLANK)), 'ronklaren-blank.rk');
+    setGridBaseline(baselineOf(blank.patterns));
+    Object.assign(blank.patterns[0].channels[1].rows[5], { note: 37, instrument: 6 });
+    const typed = parse((await exportRonKlaren(blank)).data, 'ronklaren-blank.rk');
+    expect(shown(typed)).toEqual([[0, 1, 5, 6], [0, 1, 6, 1]]);
+
+    setGridBaseline(baselineOf(typed.patterns));
+    Object.assign(typed.patterns[0].channels[1].rows[5], { note: 0, instrument: 0 });
+    const out = await exportRonKlaren(typed);
+    setGridBaseline(null);
+    expect(out.warnings).toEqual([]);
+    expect(shown(parse(out.data, 'ronklaren-blank.rk'))).toEqual([]);
+    expect(await songRms(out.data)).toBeLessThan(1e-4);
+  }, 60_000);
+
   it('unedited modules save byte-identical', async () => {
     for (const file of [BLANK, SONG]) {
       const data = new Uint8Array(readFileSync(file));

@@ -59,8 +59,8 @@ export function encodeRonKlarenCell(cell: TrackerCell, stored?: Uint8Array, shif
     // No stored command to keep (a new file): wait 1 (triggers note and waits 1*4-1=3 ticks)
     out[1] = storedWait ?? 1;
   } else {
-    // Empty cell: note 0, the command's duration kept
-    out[0] = 0;
+    // No note byte means "empty" (index 0 is a real note): the stored command stays. RonKlarenParser.ts clearNote takes a note out.
+    out[0] = storedWait === undefined ? 0 : stored![0];
     out[1] = storedWait ?? 0;
   }
 

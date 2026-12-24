@@ -4,9 +4,8 @@
  *
  * On each tick and voice the replayer's last started note (the typed note encoded, plus the layout's playTranspose,
  * clamped to the period table as the replayer does) and instrument are those of the last note row at or above the
- * row the engine's own position clock (RonKlarenEngine: tickGridPosition(ticks - 2)) puts the playhead on. A note row
- * shown empty (its instrument's envelope holds only zeros) must bring
- * the voice to silence in the replayer and never raise its volume.
+ * row the engine's own position clock (RonKlarenEngine: tickGridPosition(ticks - 2)) puts the playhead on. A note on
+ * an instrument whose envelope holds only zeros makes no sound but is a note like any other: no command shows as an empty row.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -20,8 +19,6 @@ import { parseRonKlarenFile } from '../RonKlarenParser';
 const DIR = resolve(__dirname, '../../../../../public/data/songs/ron-klaren');
 const FILES = readdirSync(DIR).filter((f) => /\.rk$|^rk\./i.test(f));
 const RATE = 48000;
-/** A silent note takes the old volume down at the envelope's next step, which the ADSR speed command delays by a few ticks. */
-const REST_TICKS = 4;
 /** nuade_tracker.c names period 856 (table index 36) note 12. */
 const playerNote = (index: number): number => Math.max(0, Math.min(69, index)) - 24;
 
@@ -44,9 +41,8 @@ describe('Ron Klaren grid = replayer, per tick and voice', () => {
     expect(h.start(0)).toBe(true);
     const songTicks = song.patterns.reduce((n, p) => n + p.length, 0) * song.initialSpeed;
     const mismatches: string[] = [];
-    const last: Array<{ index: number | null; instrument: number; since: number } | null> = [null, null, null, null];
-    const volumes = [0, 0, 0, 0];
-    let notes = 0, rests = 0;
+    const last: Array<{ index: number; instrument: number } | null> = [null, null, null, null];
+    let notes = 0, empty = 0;
     for (let t = 0; t < songTicks * 1.5; t++) {
       h.render(frameOf(t + 1) - frameOf(t), true);
       const pass = t - 1; // the replayer's first tick only sets up; it reads row 0 on the second
@@ -57,23 +53,23 @@ describe('Ron Klaren grid = replayer, per tick and voice', () => {
       for (let ch = 0; ch < 4; ch++) {
         const cell = song.patterns[pattern].channels[ch].rows[pos.row];
         if (pass % song.initialSpeed === 0 && layout.getCellFileOffset!(pattern, pos.row, ch) >= 0) {
-          const typed = cell.note ? layout.encodeCell(cell, undefined, ch, pattern, pos.row)[0] : -1;
-          if (cell.note && typed !== bytes[getCellFileOffset(layout, pattern, pos.row, ch)]) mismatches.push(`row ${pos.row} ch${ch} typed ${typed}`);
-          last[ch] = { index: cell.note ? typed + layout.entryTranspose!(pattern, pos.row, ch) : null, instrument: cell.instrument, since: pass };
-          if (cell.note) notes++; else rests++;
+          if (!cell.note) { empty++; continue; }
+          const typed = layout.encodeCell(cell, undefined, ch, pattern, pos.row)[0];
+          if (typed !== bytes[getCellFileOffset(layout, pattern, pos.row, ch)]) mismatches.push(`row ${pos.row} ch${ch} typed ${typed}`);
+          last[ch] = { index: typed + layout.entryTranspose!(pattern, pos.row, ch), instrument: cell.instrument };
+          notes++;
         }
         const want = last[ch];
         const now = state.voices[ch];
         const bad = !want ? now.instrument >= 0
-          : want.index !== null ? now.note !== playerNote(want.index) || now.instrument + 1 !== want.instrument
-            : pass > want.since + (now.volume <= volumes[ch] ? REST_TICKS : 0) && now.volume !== 0;
+          : now.note !== playerNote(want.index) || now.instrument + 1 !== want.instrument;
         if (bad) mismatches.push(`tick ${t} ch${ch} grid ${JSON.stringify(want)} player ${JSON.stringify(now)}`);
-        volumes[ch] = now.volume;
       }
     }
     h.close();
-    console.log(`${name}: ${songTicks} ticks, ${notes} notes, ${rests} silent notes, ${mismatches.length} mismatches`);
+    console.log(`${name}: ${songTicks} ticks, ${notes} notes, ${empty} empty note rows, ${mismatches.length} mismatches`);
     expect(mismatches.slice(0, 8)).toEqual([]);
+    expect(empty).toBe(0);
     expect(notes).toBeGreaterThan(100);
   }, 300_000);
 });

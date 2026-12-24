@@ -13,18 +13,18 @@ import { dedicatedEngineSynthType } from '@lib/import/parsers/withFallback';
 const SONG = resolve(__dirname, '../../../../public/data/songs/ron-klaren/astra 2.rk');
 
 describe('Ron Klaren keyboard and pattern play the same instrument', () => {
-  it('every note cell names a sounding instrument that keeps the replayer voice', () => {
+  it('every note cell names an instrument that keeps the replayer voice, and only the empty slot is silent', () => {
     const song = parseRonKlarenFile(new Uint8Array(readFileSync(SONG)), 'astra 2.rk')!;
-    let notes = 0;
+    let notes = 0, silent = 0;
     for (const p of song.patterns) for (const ch of p.channels) for (const cell of ch.rows) {
       if (cell.note <= 0) continue;
       notes++;
       const inst = song.instruments.find((i) => i.id === cell.instrument);
       expect(inst, `cell instrument ${cell.instrument}`).toBeDefined();
-      // The parser hides notes on all-zero-envelope instruments, so a shown note's instrument sounds.
-      expect(inst!.ronKlaren!.adsr.some((a) => a.point > 0)).toBe(true);
+      // A note on the empty slot (instrument 0 of the module, all envelope points 0) ends the note before it, so it is shown. Any other sounds.
+      if (inst!.ronKlaren!.adsr.every((a) => a.point === 0)) { silent++; expect(cell.instrument).toBe(1); }
       expect(dedicatedEngineSynthType(inst!)).toBe('RonKlarenWasmSynth');
     }
-    expect(notes).toBeGreaterThan(0);
+    expect(notes - silent).toBeGreaterThan(0);
   });
 });

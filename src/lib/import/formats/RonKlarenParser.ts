@@ -84,7 +84,7 @@ import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import type { RonKlarenConfig } from '@/types/instrument/exotic';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { RK_FX } from './commandStreamEffectGlyphs';
-import { addCellEffect, effectColumnsMeta, effectEditPatches } from './cellEffectSlots';
+import { addCellEffect, cellEffects, effectColumnsMeta, effectEditPatches } from './cellEffectSlots';
 import { encodeRonKlarenCell, ronKlarenGridNote, ronKlarenNoteIndex } from '@/engine/uade/encoders/RonKlarenEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
 import { audibleShift } from '@/lib/amiga/audibleShift';
@@ -387,6 +387,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     subSongInfoOffset,
     instrumentOffset,
     arpeggioOffset,
+    clearAdsrStateOnPortamento,
   } = scan;
 
   // ── Load sub-song track list offsets ────────────────────────────────────
@@ -824,8 +825,13 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
       w.events = w.events.filter((e) => e.tick < songTicks);
     });
   }
-  // A note on an instrument whose ADSR points are all 0 (instrument 0 in every module) is a rest: it shows empty.
+  // A note on an instrument whose ADSR points are all 0 (instrument 0 in every module) makes no sound, but it ends the note before it, so it
+  // shows with its stored note and instrument. One the grid has no name for shows its instrument only and does not hide the song's grid.
   const silent = (e: RkEvent): boolean => instruments[e.instrNum]?.adsr.every((a) => a.point === 0) ?? false;
+  // Played into a voice that is silent already, and with no command of its own, it ends nothing: a rest, shown empty (the New Song blank is
+  // made of these). The event before the first one is the last, which the loop plays before it.
+  const rest = (events: RkEvent[], i: number): boolean =>
+    events[i].noteIdx >= 0 && events[i].args.length === 0 && silent(events[i]) && silent(events[i - 1] ?? events[events.length - 1]);
   // Semitones from the stored note to the name in the grid. A wave: its audible shift. A recorded sample: the position-list entry's
   // transpose, so the cell names the period the sample plays at (owner decision 2026-12-19, docs/FORMAT_TYPED_NOTE_GRID.md).
   const nameShift = (index: number, transpose: number): number => {
@@ -846,8 +852,8 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
   const lines = walks.map((w): RkLine[] => {
     const line: RkLine[] = [];
     if (songRows === 0) return line;
-    for (const e of w.events) {
-      const note = e.noteIdx >= 0 && !silent(e);
+    for (const [i, e] of w.events.entries()) {
+      const note = e.noteIdx >= 0 && !rest(w.events, i);
       const cell: TrackerCell = { note: note ? ronKlarenGridNote(e.noteIdx, nameShift(e.instrNum, e.transpose)) : 0, instrument: note ? e.instrNum + 1 : 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
       const src: Array<{ typ: number; at: number }> = [];
       for (const a of e.args) if (addCellEffect(cell, a.typ, a.val)) src.push({ typ: a.typ, at: a.at });
@@ -987,13 +993,14 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     if (!e) return null;
     const playing = e.instrAt >= 0 ? buf[e.instrAt] : e.instrNum;
     const instr = cell.instrument >= 1 && cell.instrument <= instruments.length ? cell.instrument - 1 : playing;
-    if (silent({ ...e, instrNum: instr })) return null; // it would be a rest
     const shift = nameShift(instr, e.transpose);
     if (!playable(cell.note ?? 0, shift, e.transpose)) return null;
     const index = ronKlarenNoteIndex(cell.note, shift);
 
-    if (tick === e.tick) {
-      // Another place that plays this track put a note here already. The start of a portamento takes no note.
+    // A hold (clearNote: a portamento of increment 0) gives its command's place to the note.
+    const hold = tick === e.tick && e.at < 0 && buf[e.waitAt - 1] === 0;
+    if (tick === e.tick && !hold) {
+      // Another place that plays this track put a note here already. The start of a real portamento takes no note.
       if (e.at < 0 || instr !== playing) return null;
       const out = buf.slice();
       out[e.at] = index;
@@ -1003,20 +1010,29 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     const start = trackFileStarts[e.track];
     const end = start + trackDataArrays[e.track].length;
     const before = (tick - e.tick) / RK_WAIT_TICKS;
-    const head = [...buf.subarray(start, e.waitAt), before];
+    const head = hold ? [...buf.subarray(start, e.waitAt - 3)] : [...buf.subarray(start, e.waitAt), before];
     const tail = [...buf.subarray(e.waitAt + 1, end)];
     if (instr !== playing) {
       // The instrument to go back to must be the same wherever the track plays.
       const ownInstr = e.instrAt >= start && e.instrAt < end;
       if (!ownInstr && (subSongs.length > 1 || walks.some((w) => w.events.some((o) => o.waitAt === e.waitAt && o.instrNum !== e.instrNum)))) return null;
       head.push(0x82, instr);
-      // The replayer reads a SetInstrument after an arpeggio or portamento command, never before one.
-      let next = 0;
-      while (tail[next] === 0x80 || tail[next] === 0x81) next += tail[next] === 0x80 ? 2 : 4;
-      if (![0x82, 0x83, 0x85].includes(tail[next])) tail.splice(next, 0, 0x82, playing);
+      beforeNextNote(tail, 0x82, playing);
     }
-    const track = [...head, index, e.ticks / RK_WAIT_TICKS - before, ...tail];
+    return replaceTrack(buf, start, [...head, index, e.ticks / RK_WAIT_TICKS - before, ...tail]);
+  };
 
+  /** Select an instrument (0x82) or an ADSR speed (0x84) for the next note of a track rest, unless it selects its own or the song ends there. */
+  const beforeNextNote = (tail: number[], command: 0x82 | 0x84, value: number): void => {
+    // The replayer reads arpeggio, portamento, instrument, end, ADSR speed in that order; one out of order ends the track.
+    let next = 0;
+    while (tail[next] === 0x80 || tail[next] === 0x81) next += tail[next] === 0x80 ? 2 : 4;
+    if (command === 0x84 && tail[next] === 0x82) next += 2;
+    if (tail[next] !== command && tail[next] !== 0x83 && tail[next] !== 0x85) tail.splice(next, 0, command, value);
+  };
+
+  /** Write a track again at the end of the code hunk and point every position-list entry that plays it there; null when the file has another shape. */
+  const replaceTrack = (buf: Uint8Array, start: number, track: number[]): Uint8Array | null => {
     // The module is an Amiga executable with one code hunk; what follows the hunk (relocations) moves along.
     const longs = u32BE(buf, 28);
     const hunkEnd = AMIGA_HUNK_SIZE + longs * 4;
@@ -1037,6 +1053,52 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     }
     return out;
   };
+
+  /**
+   * Take a note out, so the one before it sounds on. The player has no empty row: a note byte always starts a note. The wait goes to the
+   * event before it in the track, the inverse of insertNote; where that cannot be (the first note of a track, a sum above 64 units, an
+   * arpeggio that stays), a portamento of increment 0 holds the voice as long: it starts no sample and leaves the period (parse_track_portamento).
+   */
+  const clearNote = (buf: Uint8Array, pattern: number, row: number, channel: number, cell: TrackerCell): Uint8Array | string => {
+    if (cell.note !== 0) return buf;
+    if (buf.length !== fileLen) return parseRonKlarenFile(buf, filename)?.uadePatternLayout?.growCell?.(buf, pattern, row, channel, cell) ?? buf;
+    const at = cellOffsetMap[pattern]?.[channel]?.[row] ?? -1;
+    if (at < 0 || parsedCells[pattern][channel][row].note === 0) return buf;
+    const events = walks[channel].events;
+    const i = events.findIndex((e) => e.at === at && e.tick === (pattern * ROWS_PER_TRACK + row) * rowTicks);
+    if (i < 0) return buf;
+    const e = events[i];
+    const start = trackFileStarts[e.track];
+    const tail = [...buf.subarray(e.waitAt + 1, start + trackDataArrays[e.track].length)];
+    const previous = events[i - 1];
+    const sameTrack = previous && previous.track === e.track && previous.waitAt >= start && previous.waitAt < at;
+    let commands = sameTrack ? previous.waitAt + 1 : start;
+    let arpeggio = -1, instrument = -1, speed = -1, merge = !!sameTrack;
+    for (let p = commands; p < at; p += 2) {
+      if (buf[p] === 0x80) arpeggio = buf[p + 1];
+      else if (buf[p] === 0x82) instrument = buf[p + 1];
+      else if (buf[p] === 0x84) speed = buf[p + 1];
+      else { commands = p + 2; merge = false; } // a note of wait 0 stays: it sets the period
+    }
+    const keepEffects = cellEffects(cell).length > 0;
+    // The held note keeps its instrument and speed (a SetInstrument silences it): what the cleared note selected goes to the next one.
+    if (instrument >= 0) beforeNextNote(tail, 0x82, instrument);
+    if (speed >= 0 && keepEffects) beforeNextNote(tail, 0x84, speed);
+    const units = e.ticks / RK_WAIT_TICKS;
+    const joined = sameTrack ? previous.ticks / RK_WAIT_TICKS + units : 0;
+    const keepArpeggio = arpeggio >= 0 && keepEffects;
+    let track: number[];
+    if (merge && !keepArpeggio && joined <= 64) {
+      track = [...buf.subarray(start, previous.waitAt), joined, ...tail];
+    } else if (clearAdsrStateOnPortamento) {
+      return 'this module restarts the envelope on every hold, so the note cannot be taken out here';
+    } else {
+      track = [...buf.subarray(start, commands), ...(keepArpeggio ? [0x80, arpeggio] : []), 0x81, buf[at], 0, units, ...tail];
+    }
+    return replaceTrack(buf, start, track) ?? 'the module is not one code hunk';
+  };
+
+  const getOffset = (pattern: number, row: number, channel: number): number => cellOffsetMap[pattern]?.[channel]?.[row] ?? -1;
 
   // Build uadePatternLayout with getCellFileOffset for track indirection
   const uadePatternLayout: UADEPatternLayout = {
@@ -1071,15 +1133,20 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
       if (!sameNote && noteRefused(pattern, row, channel, cell)) {
         return { patches: [], noteUnchanged: false, refusal: 'The Ron Klaren player has no such note for this instrument here' };
       }
-      const fx = effectEditPatches(cell, was, effectSourceMap[pattern][channel][row] ?? []);
+      const cleared = cell.note === 0 && was.note !== 0;
+      // Clearing the whole cell takes its commands out with the note (clearNote).
+      const fx = cleared && cellEffects(cell).length === 0 ? { patches: [], refusal: null } : effectEditPatches(cell, was, effectSourceMap[pattern][channel][row] ?? []);
       const patches = fx.refusal ? [] : fx.patches;
       const instrAt = instrSourceMap[pattern]?.[channel]?.[row] ?? -1;
       if (instrAt >= 0 && cell.instrument !== was.instrument && cell.instrument >= 1 && cell.instrument <= 256) patches.push([instrAt, cell.instrument - 1]);
+      // A rest typed over and cleared again: its own SetInstrument goes back to the silent instrument, so the running player stops the note.
+      if (cell.note === 0 && was.note === 0 && cell.instrument === 0 && instrAt >= 0 && instrAt === getOffset(pattern, row, channel) - 1) patches.push([instrAt, playedInstrMap[pattern][channel][row]]);
       // An instrument with another shift names the same period differently: the note byte follows, so the grid note stays.
-      return { patches, noteUnchanged: sameNote, refusal: fx.refusal };
+      return { patches, noteUnchanged: sameNote || cleared, refusal: fx.refusal };
     },
     insertNote,
-    // An inserted note moves its track to the end of the module: live edits need the offsets of the bytes that play.
+    growCell: clearNote,
+    // An inserted or cleared note moves its track to the end of the module: live edits need the offsets of the bytes that play.
     relayout: (module) => parseRonKlarenFile(module, filename)?.uadePatternLayout,
     // A recorded sample's cell holds the transpose already.
     playTranspose: (pattern, row, channel) => (instruments[playedInstrMap[pattern]?.[channel]?.[row] ?? -1]?.isSample ? 0 : transposeAt(pattern, row, channel)),

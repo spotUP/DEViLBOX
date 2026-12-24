@@ -62,6 +62,29 @@ describe('Ron Klaren live edit', () => {
     expect({ note: after >> 8, wait: after & 0xff }).toEqual({ note: raw + 2, wait });
   });
 
+  it('a note typed on a blank song, cleared and typed again reaches the replayer each time', async () => {
+    const BLANK = 'public/templates/ronklaren-blank.rk';
+    const { proc, send } = await startWorklet('ronklaren', 'RonKlaren');
+    await send({ type: 'loadModule', moduleData: songBuffer(BLANK) });
+    const mod = proc.module as RkModule;
+    const song = parseRonKlarenFile(new Uint8Array(songBuffer(BLANK)), 'ronklaren-blank.rk')!;
+    const engine = Object.create(RonKlarenEngine.prototype) as RonKlarenEngine;
+    (engine as unknown as { workletNode: { port: { postMessage(m: unknown): void } } }).workletNode = { port: { postMessage: (m) => { void send(m); } } };
+    vi.spyOn(RonKlarenEngine, 'hasInstance').mockReturnValue(true);
+    vi.spyOn(RonKlarenEngine, 'getInstance').mockReturnValue(engine);
+    const at = getCellFileOffset(song.uadePatternLayout!, 0, 5, 1);
+    const instrument = () => mod._rk_get_cell(proc.handle as number, at - 1) >> 8;
+    const empty = song.patterns[0].channels[1].rows[5];
+    expect(empty.note).toBe(0);
+    expect(instrument()).toBe(0);
+    for (const [cell, want] of [[{ ...empty, note: 37, instrument: 6 }, 5], [empty, 0], [{ ...empty, note: 39, instrument: 7 }, 6]] as const) {
+      await writeCellToChipRam(song, 0, 5, 1, cell);
+      await new Promise((res) => setTimeout(res, 0));
+      expect(instrument()).toBe(want);
+    }
+    vi.restoreAllMocks();
+  });
+
   it('plays a changed instrument from the edited row while the song plays', async () => {
     const song = parseRonKlarenFile(new Uint8Array(songBuffer(SONG)), 'astra 2.rk')!;
     const layout = song.uadePatternLayout!;

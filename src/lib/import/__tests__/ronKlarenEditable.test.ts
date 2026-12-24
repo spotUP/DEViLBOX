@@ -101,11 +101,13 @@ describe('Ron Klaren is editable', () => {
     expect(now.length).toBe(was.length);
     return now.flatMap((v, i) => (JSON.stringify(v) === JSON.stringify(was[i]) ? [] : [[c, i, v.note, v.instrument]]));
   });
+  /** Silent instruments (all envelope points 0) show in the grid too. */
+  const sounds = (song: ReturnType<typeof load>, id: number) => song.instruments.find((s) => s.id === id)!.ronKlaren!.adsr.some((a) => a.point > 0);
   /** A wait of the first pattern that follows a sounding note: the first row inside it. */
   const waitAfterNote = (c: number) => {
     const song = load();
     const rows = song.patterns[0].channels[c].rows;
-    const i = rows.findIndex((r, k) => r.note > 0 && getCellFileOffset(song.uadePatternLayout!, 0, k + 1, c) === -1);
+    const i = rows.findIndex((r, k) => r.note > 0 && sounds(song, r.instrument) && getCellFileOffset(song.uadePatternLayout!, 0, k + 1, c) === -1);
     expect(i).toBeGreaterThanOrEqual(0);
     return { i: i + 1, note: rows[i].note, instrument: rows[i].instrument };
   };
@@ -122,7 +124,9 @@ describe('Ron Klaren is editable', () => {
 
   it('a note typed inside a wait with another instrument leaves the instruments after it alone', async () => {
     const { i, note, instrument } = waitAfterNote(0);
-    const other = load().patterns.flatMap((p) => p.channels.flatMap((c) => c.rows)).find((r) => r.note > 0 && r.instrument !== instrument)!.instrument;
+    const song = load();
+    // A sounding one: for the silent instrument 1 this note would be period index -11, and a note byte is 0 to 127.
+    const other = song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows)).find((r) => r.note > 0 && r.instrument !== instrument && sounds(song, r.instrument))!.instrument;
     const { res, back } = await typeInWaits([{ c: 0, i, note: note + 1, instrument: other }]);
     expect(res.warnings).toEqual([]);
     const diff = changed(back);

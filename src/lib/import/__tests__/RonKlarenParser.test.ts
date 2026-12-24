@@ -50,7 +50,6 @@ describe('parseRonKlarenFile — grid time is replayer time', () => {
     expect(song.initialSpeed).toBe(8);
     expect(song.initialBPM).toBe(187); // the replayer ticks at 709379 / CIA value = ~75 Hz
     const cells = song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows));
-    // Notes on instrument 0 (ADSR all 0, silent) are rests and show empty, so the visible share is just under half.
     expect(cells.filter((c) => c.note).length / cells.length).toBeGreaterThan(0.45);
   });
   it('astra 2.rk: wait 1 notes keep the row at 4 ticks', () => {
