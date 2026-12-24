@@ -99,7 +99,7 @@ describe('worklet OscilloscopeMixin', () => {
     const reference = extractMixin(readFileSync(join(MAME_DIR, 'mameChipWorklet.js'), 'utf8'));
     for (const file of readdirSync(MAME_DIR).filter((f) => f.endsWith('.worklet.js'))) {
       const block = extractMixin(readFileSync(join(MAME_DIR, file), 'utf8'));
-      if (block === null) continue; // MAMEChips.worklet.js consumes without defining
+      if (block === null) continue; // takes the block from the shared base
       expect(block, file).toBe(reference);
     }
   });

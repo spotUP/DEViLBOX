@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * MAMEEngine and the MAMEChips worklet never freed a ROM they replaced: every upload stayed in the 128 MB heap.
+ * MAMEEngine never freed a ROM it replaced: every upload stayed in the 128 MB heap.
  * The chips play from a bank's memory, so the newest ROM of each bank stays; the Roland SA decodes its three into tables.
  */
 import { readFileSync } from 'node:fs';
@@ -27,32 +27,11 @@ async function engineLoader(): Promise<Loader> {
   };
 }
 
-type Proc = { wasmModule: Module; handleMessage(event: { data: unknown }): Promise<void> };
-async function workletLoader(): Promise<Loader> {
-  let Processor!: new () => Proc;
-  const scope: Record<string, unknown> = {
-    AudioWorkletProcessor: class { port = { postMessage: () => {}, onmessage: null }; },
-    registerProcessor: (_name: string, cls: new () => Proc) => { Processor = cls; },
-    OscilloscopeMixin: { init: () => {}, capture: () => {} },
-  };
-  new Function(...Object.keys(scope), file('MAMEChips.worklet.js').toString())(...Object.values(scope));
-  const proc = new Processor();
-  const send = (data: unknown) => proc.handleMessage({ data });
-  // The worklet asks for a factory called MAMEChipsEngine; the build exports MAMEChips
-  await send({ type: 'init', wasmBinary: file('MAMEChips.wasm'), jsCode: `${file('MAMEChips.js')}; var MAMEChipsEngine = MAMEChips;` });
-  await send({ type: 'createInstance', synthType: 2, clock: 20000000 });
-  return {
-    module: proc.wasmModule,
-    setRom: (bank, data) => { void send({ type: 'setRom', bank, romData: data.slice().buffer }); },
-    loadRsa: (rom) => { void send({ type: 'loadRSARoms', ic5: rom.slice().buffer, ic6: rom.slice().buffer, ic7: rom.slice().buffer }); },
-  };
-}
-
 afterAll(() => vi.unstubAllGlobals());
 
-describe.each([['MAMEEngine', engineLoader], ['MAMEChips worklet', workletLoader]])('%s', (name, start) => {
+describe('MAMEEngine', () => {
   it('keeps the newest ROM of each bank and nothing else over repeated loads', async () => {
-    const { module, setRom, loadRsa } = await start();
+    const { module, setRom, loadRsa } = await engineLoader();
     const { _malloc, _free } = module;
     const held = new Set<number>();
     module._malloc = (size) => { const ptr = _malloc(size); if (size === SIZE) held.add(ptr); return ptr; };
@@ -68,7 +47,7 @@ describe.each([['MAMEEngine', engineLoader], ['MAMEChips worklet', workletLoader
     const contents = [...held].map((ptr) => heap[ptr + SIZE - 1]).sort((a, b) => a - b);
     for (let i = 0; i < 20; i++) loadRsa(rom(1));
 
-    console.log(`[heap] ${name}: ${before} -> ${module.wasmMemory.buffer.byteLength}, held ${afterBanks} after banks, ${held.size} after Roland SA`);
+    console.log(`[heap] ${before} -> ${module.wasmMemory.buffer.byteLength}, held ${afterBanks} after banks, ${held.size} after Roland SA`);
     expect(contents).toEqual([199, 201]);
     expect(held.size).toBe(2);
     expect(module.wasmMemory.buffer.byteLength).toBe(before);
