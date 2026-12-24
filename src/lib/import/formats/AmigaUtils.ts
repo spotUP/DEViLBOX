@@ -31,6 +31,49 @@ export function amigaNoteToXM(amigaNote: number): number {
 
 // ── 8-bit signed → WAV ArrayBuffer ───────────────────────────────────────
 
+// Chrome also rejects WAV files with sample rates below ~3000 Hz.
+// Amiga synthesis waveforms at period 856 play at ~2072 Hz — too low.
+// Upsample by an integer factor so rate * factor >= MIN_WAV_RATE.
+const MIN_WAV_RATE = 8000;
+const upsampleFactorFor = (rate: number): number => (rate > 0 && rate < MIN_WAV_RATE ? Math.ceil(MIN_WAV_RATE / rate) : 1);
+
+/**
+ * The WAV of a sample with only the sample's own frames, at its own rate. pcm8ToWAV puts frames in between below
+ * 8000 Hz for the browser's decoder, but sampleRate and the loop points keep counting the sample's own frames, so
+ * every reader that takes WAV frames as sample bytes goes through here. Any other WAV (an edited or enhanced
+ * sample at another rate, another encoding) comes back as it is.
+ */
+export function ownFramesWav(wav: ArrayBuffer, sampleRate: number | undefined): ArrayBuffer {
+  const factor = upsampleFactorFor(sampleRate ?? 0);
+  if (!sampleRate || factor === 1 || wav.byteLength < 44) return wav;
+  const view = new DataView(wav);
+  const isOurs = view.getUint32(0) === 0x52494646 && view.getUint32(36) === 0x64617461 // 'RIFF', 'data'
+    && view.getUint16(22, true) === 1 && view.getUint16(34, true) === 16
+    && Math.abs(view.getUint32(24, true) - sampleRate * factor) < factor; // the header holds whole Hz
+  if (!isOurs) return wav;
+  const frames = Math.ceil(Math.min(view.getUint32(40, true), wav.byteLength - 44) / 2 / factor);
+  const own = new ArrayBuffer(44 + frames * 2);
+  new Uint8Array(own).set(new Uint8Array(wav, 0, 44));
+  const out = new DataView(own);
+  out.setUint32(4, own.byteLength - 8, true);
+  out.setUint32(24, sampleRate, true);
+  out.setUint32(28, sampleRate * 2, true);
+  out.setUint32(40, frames * 2, true);
+  for (let i = 0; i < frames; i++) out.setInt16(44 + i * 2, view.getInt16(44 + i * factor * 2, true), true);
+  return own;
+}
+
+/** The song with ownFramesWav applied to its samples; the same object when no sample needs it. */
+export function withOwnSampleFrames<T extends { instruments?: InstrumentConfig[] }>(song: T): T {
+  const instruments = song.instruments?.map((inst) => {
+    const wav = inst?.sample?.audioBuffer;
+    if (!inst?.sample || !wav) return inst;
+    const own = ownFramesWav(wav, inst.sample.sampleRate);
+    return own === wav ? inst : { ...inst, sample: { ...inst.sample, audioBuffer: own } };
+  });
+  return instruments?.some((inst, i) => inst !== song.instruments![i]) ? { ...song, instruments } : song;
+}
+
 /**
  * Create a WAV ArrayBuffer from raw 8-bit signed Amiga PCM data.
  * @param pcm     - Raw 8-bit signed PCM bytes
@@ -49,11 +92,7 @@ export function pcm8ToWAV(
   // waveform data to reach the minimum. This is semantically correct for
   // looping samples and harmless for one-shots.
   const MIN_SAMPLES = 512;
-  // Chrome also rejects WAV files with sample rates below ~3000 Hz.
-  // Amiga synthesis waveforms at period 856 play at ~2072 Hz — too low.
-  // Upsample by an integer factor so rate * factor >= MIN_RATE.
-  const MIN_RATE = 8000;
-  const upsampleFactor = rate < MIN_RATE ? Math.ceil(MIN_RATE / rate) : 1;
+  const upsampleFactor = upsampleFactorFor(rate);
   if (upsampleFactor > 1) {
     const upLen = pcm.length * upsampleFactor;
     const upPcm = new Uint8Array(upLen);

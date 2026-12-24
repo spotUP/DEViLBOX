@@ -7,6 +7,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
+import type { SampleConfig } from '@typedefs/instrument';
 import { samplePcm8 } from '@/lib/export/chipRamSamplePatch';
 import { AMIGA_RATE_AT_C2, createSamplerInstrument } from '../formats/AmigaUtils';
 import { parseManiacsOfNoiseFile } from '../formats/ManiacsOfNoiseParser';
@@ -562,7 +563,9 @@ describe.each(SONGS)('%s', (path, slots, rows) => {
 
 it('a sample below 8000 Hz gets no spikes between a negative and a positive byte', () => {
   const pcm = Uint8Array.from({ length: 512 }, (_, i) => (i % 2 ? 2 : 0xfe)); // -2, 2, -2 ...
-  const wave = samplePcm8(createSamplerInstrument(1, '', pcm, 64, AMIGA_RATE_AT_C2 / 2, 0, 0).sample)!;
+  // Without sampleRate samplePcm8 reads every frame of the WAV, the ones put in between too.
+  const { audioBuffer } = createSamplerInstrument(1, '', pcm, 64, AMIGA_RATE_AT_C2 / 2, 0, 0).sample!;
+  const wave = samplePcm8({ audioBuffer } as SampleConfig)!;
   expect(Math.max(...wave)).toBe(2);
   expect(Math.min(...wave)).toBe(-2);
 });

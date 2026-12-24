@@ -23,6 +23,7 @@ import { mapNoteToOpenMPT } from '@lib/import/wasm/OpenMPTConverter';
 import { bcdToRow } from '@/lib/tracker/flowRules';
 import { foldEffectColumnsForXM } from '@/lib/tracker/volumeColumn';
 import { writesAsModuleSample } from '@/lib/export/moduleSampleInstruments';
+import { ownFramesWav } from '@/lib/import/formats/AmigaUtils';
 import { capInstrumentName } from '@/lib/formats/songCapabilities';
 import { noteToMidi, xmNoteToToneJS } from '@/lib/xmConversions';
 import { getNormalizedVolume, instrumentOffsetDb } from '@engine/factories/volumeNormalization';
@@ -929,14 +930,14 @@ async function samplerPcm(bytes: Uint8Array): Promise<{ pcm: Float32Array; sampl
   }
 }
 
-/** The WAV bytes of a Sampler sample, read from the URL when the bytes are not in memory. */
+/** The WAV bytes of a Sampler sample (its own frames only), read from the URL when the bytes are not in memory. */
 async function samplerWavBytes(sample: SampleConfig): Promise<Uint8Array | null> {
   const source = samplerSource(sample);
   if (source === null) return null;
-  if (typeof source !== 'string') return new Uint8Array(source);
+  if (typeof source !== 'string') return new Uint8Array(ownFramesWav(source, sample.sampleRate));
   try {
     const response = await fetch(source);
-    return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
+    return response.ok ? new Uint8Array(ownFramesWav(await response.arrayBuffer(), sample.sampleRate)) : null;
   } catch {
     return null;
   }

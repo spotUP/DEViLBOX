@@ -11,6 +11,7 @@
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { TrackerCell } from '@/types';
+import { ownFramesWav } from '@/lib/import/formats/AmigaUtils';
 import { convertMDLCommand, parseMDLFile } from '@/lib/import/formats/MDLParser';
 
 export interface MDLExportResult {
@@ -91,10 +92,11 @@ const u32 = (n: number): number[] => [n & 0xFF, (n >> 8) & 0xFF, (n >> 16) & 0xF
 const rd16 = (d: Uint8Array, o: number): number => d[o] | (d[o + 1] << 8);
 
 export const sameInstr = (a: unknown, b: unknown): boolean => {
-  const x = a as { name?: string; volume?: number; sample?: { audioBuffer?: ArrayBuffer } };
+  const x = a as { name?: string; volume?: number; sample?: { audioBuffer?: ArrayBuffer; sampleRate?: number } };
   const y = b as typeof x;
   if (x.name !== y.name || x.volume !== y.volume) return false;
-  const p = x.sample?.audioBuffer, q = y.sample?.audioBuffer;
+  const own = (s: typeof x.sample) => s?.audioBuffer && ownFramesWav(s.audioBuffer, s.sampleRate);
+  const p = own(x.sample), q = own(y.sample);
   if (!p || !q) return !p === !q;
   return p.byteLength === q.byteLength && Buffer.compare(Buffer.from(p), Buffer.from(q)) === 0;
 };

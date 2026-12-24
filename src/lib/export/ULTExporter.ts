@@ -13,7 +13,7 @@
 import { PSA_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { TrackerCell } from '@/types';
-import { pcm8ToWAV } from '@/lib/import/formats/AmigaUtils';
+import { ownFramesWav, pcm8ToWAV } from '@/lib/import/formats/AmigaUtils';
 import { wavFrames } from './STXExporter';
 import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
 import { exportLoopPoints } from './exportLoopPoints';
@@ -207,7 +207,7 @@ export async function exportULT(input: TrackerSong): Promise<ULTExportResult> {
       if (oPcm) {
         audioChanged = is16
           ? frames.length !== (oPcm.length >> 1) || frames.some((f, i) => (f & 0xFF) !== oPcm[i * 2] || ((f >> 8) & 0xFF) !== oPcm[i * 2 + 1])
-          : !sameBytes(new Uint8Array(o!.audioBuffer!), new Uint8Array(pcm8ToWAV(oPcm, oSpeed * 2)));
+          : !sameBytes(new Uint8Array(ownFramesWav(o!.audioBuffer!, o!.sampleRate)), new Uint8Array(ownFramesWav(pcm8ToWAV(oPcm, oSpeed * 2), oSpeed * 2)));
       } else audioChanged = true;
     }
     if (audioChanged && frames) {

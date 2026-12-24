@@ -26,6 +26,7 @@ import { droppedRowsWarnings, leftOutInstrumentsWarning } from './moduleSampleIn
 import { isWavBuffer, parseWavToAudioBuffer } from '@utils/audio/wavParser';
 import { bufferToAmigaPcm8 } from '@lib/audio/amigaPcm8';
 import { originalSampleIfUnchanged } from '@lib/import/InstrumentConverter';
+import { ownFramesWav } from '@lib/import/formats/AmigaUtils';
 import { exportLoopPoints } from './exportLoopPoints';
 import { instrumentUse, outsideModWarning, slotPitch } from './moduleSlotPitch';
 import { buildPSKcChunk } from '@/lib/amiga/pskcColors';
@@ -51,8 +52,9 @@ export interface ModExportResult {
  * sample.sampleRate - the rate the MOD slot plays at, so pitch, length and loop frames stay as they are.
  */
 export async function extractPCM8(inst: InstrumentConfig | undefined): Promise<Int8Array> {
-  const buf = inst?.sample?.audioBuffer;
-  if (buf && buf.byteLength >= 44) {
+  const stored = inst?.sample?.audioBuffer;
+  if (stored && stored.byteLength >= 44) {
+    const buf = ownFramesWav(stored, inst?.sample?.sampleRate);
     const view = new DataView(buf);
     const dataLen = view.getUint32(40, true);
     const frames = Math.floor(dataLen / 2);

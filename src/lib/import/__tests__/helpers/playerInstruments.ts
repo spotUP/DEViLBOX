@@ -22,9 +22,7 @@ export function expectPlayerSample(song: TrackerSong, [id, bytes, loopStart, loo
   const inst = samplers(song).find((i) => i.id === id)!;
   expect(inst.name).toBe(name);
   const sample = inst.sample!;
-  // pcm8ToWAV puts frames in between for a rate below 8000 Hz; every step-th frame is the file's own.
-  const step = Math.max(1, Math.ceil(8000 / sample.sampleRate!));
-  const pcm = samplePcm8(sample)!.filter((_, i) => i % step === 0);
+  const pcm = samplePcm8(sample)!;
   expect(createHash('md5').update(new Uint8Array(pcm.buffer, pcm.byteOffset + from, bytes - from)).digest('hex')).toBe(md5);
   expect(sample.loop).toBe(loopBytes > 0);
   if (loopBytes > 0) expect([sample.loopStart, sample.loopEnd]).toEqual([loopStart, loopStart + loopBytes]);

@@ -31,6 +31,7 @@ import { lowOctaveExportRefusal } from '@/lib/tracker/noteValue';
 import { gridIsEdited } from '@/lib/song/gridBaseline';
 import { storedChipGrid } from '@/lib/tracker/storedChipGrid';
 import { isPt3 } from '@/engine/pt3/pt3EditWasm';
+import { withOwnSampleFrames } from '@lib/import/formats/AmigaUtils';
 import { FILE_DATA_FIELDS, moduleHeldIn } from '@/engine/formatFileDataFields';
 import { writableA2mVersion } from './A2mExporter';
 import { furnaceModuleExportAvailable } from './FurnaceModuleExporter';
@@ -829,7 +830,8 @@ async function dispatchNativeExport(song: TrackerSong): Promise<RawExportResult 
     if (refusal) throw new Error(refusal);
   }
 
-  let result: RawExportResult | null = exporter ? await exporter.run(song, baseName) : null;
+  // The native writers read a sample's WAV frames as its bytes: give them the sample's own frames.
+  let result: RawExportResult | null = exporter ? await exporter.run(withOwnSampleFrames(song), baseName) : null;
 
   // A format with a fixed cell layout and no exporter of its own (Dave Lowe, Sound Player ...): the module the song was loaded from with
   // each edited cell's bytes written where the layout puts it - the file Stop and Play would load, and the one a reload reads.

@@ -19,6 +19,7 @@
  */
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
+import { ownFramesWav } from '@/lib/import/formats/AmigaUtils';
 import { parseMusicLineFile } from '@/lib/import/formats/MusicLineParser';
 import type { Pattern } from '@/types';
 import type { InstrumentConfig } from '@/types/instrument';
@@ -97,6 +98,7 @@ function extractPcm(inst: InstrumentConfig): Uint8Array {
 
   if (!wavBuf || wavBuf.byteLength <= 44) return new Uint8Array(2);
 
+  wavBuf = ownFramesWav(wavBuf, sample.sampleRate);
   const view = new DataView(wavBuf);
   const numSamples = (wavBuf.byteLength - 44) >> 1; // 16-bit mono → N samples
   const out = new Uint8Array(numSamples);

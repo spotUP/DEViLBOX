@@ -21,6 +21,7 @@
  * unedited song stays byte-identical.
  */
 import type { InstrumentConfig, SampleConfig } from '@typedefs/instrument';
+import { ownFramesWav } from '@/lib/import/formats/AmigaUtils';
 import { exportLoopPoints } from './exportLoopPoints';
 
 /** 8-bit signed PCM of the instrument's sample (channel 0), from its WAV audioBuffer else its data URL. */
@@ -34,6 +35,7 @@ export function samplePcm8(sample: SampleConfig | undefined): Int8Array | null {
     wav = u8.buffer;
   }
   if (!wav || wav.byteLength < 44) return null;
+  wav = ownFramesWav(wav, sample?.sampleRate);
   const v = new DataView(wav);
   if (v.getUint32(0) !== 0x52494646) return null; // RIFF
   const channels = v.getUint16(22, true) || 1;
