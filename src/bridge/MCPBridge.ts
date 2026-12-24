@@ -226,7 +226,7 @@ import {
   getAutoDJExplain,
 } from './handlers/djHandlers';
 
-import { RELAY_WS_URL } from './relayEndpoint';
+import { RELAY_WS_URL, isLocalPage } from './relayEndpoint';
 import { createReloadGate } from '../lib/dev/engineReloadGate';
 import { whenBootRestoreDone } from '../lib/startup/bootRestore';
 
@@ -825,7 +825,7 @@ function scheduleReconnect(): void {
 export function initMCPBridge(): void {
   if (ws || disposed) return;
   // The relay serves developers only and refuses hosted pages. The agent link starts with AppLayout (useAgentLink).
-  if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return;
+  if (!isLocalPage()) return;
   connect();
 }
 

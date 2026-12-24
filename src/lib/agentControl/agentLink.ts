@@ -2,8 +2,11 @@
  * The link between the page and the agent helper (GF-9): address, messages and proofs, spelled once
  * for both sides. Threats and answers: thoughts/shared/plans/2026-12-22-agent-control-switch.md.
  *
- * Leaf module: the server bundles it. WebCrypto exists in the browser and in Node.
+ * Leaf module: the server bundles it. WebCrypto exists in Node and in a page over https or on localhost.
+ * The phone remote's page is neither, so plainSha256 stands in there.
  */
+import { plainHmac, plainPbkdf2, plainSha256 } from './plainSha256';
+
 export const AGENT_LINK_PORT = 4013;
 export const AGENT_LINK_HOST = `127.0.0.1:${AGENT_LINK_PORT}`;
 export const AGENT_LINK_URL = `ws://${AGENT_LINK_HOST}`;
@@ -50,19 +53,23 @@ export function sameHex(a: string, b: string): boolean {
 export const cleanCode = (code: string): string => code.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 export async function sha256(data: Bytes): Promise<Bytes> {
+  if (!crypto.subtle) return plainSha256(data);
   return new Uint8Array(await crypto.subtle.digest('SHA-256', data));
 }
 
 /** HMAC over a role and both random numbers: a proof is good for one side of one connection. */
 export async function prove(key: Bytes, role: 'page' | 'helper' | 'secret', nonces: string): Promise<string> {
+  if (!crypto.subtle) return toHex(plainHmac(key, utf8(`${role}|${nonces}`)));
   const k = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return toHex(new Uint8Array(await crypto.subtle.sign('HMAC', k, utf8(`${role}|${nonces}`))));
 }
 
+const CODE_KEY_ROUNDS = 200_000;
 /** Slow key from the short code, so that a recorded proof cannot be searched in the code's lifetime. */
 export async function codeKey(code: string, nonces: string): Promise<Bytes> {
+  if (!crypto.subtle) return plainPbkdf2(utf8(code), utf8(nonces), CODE_KEY_ROUNDS);
   const k = await crypto.subtle.importKey('raw', utf8(code), 'PBKDF2', false, ['deriveBits']);
-  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: utf8(nonces), iterations: 200_000 }, k, 256));
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: utf8(nonces), iterations: CODE_KEY_ROUNDS }, k, 256));
 }
 
 /** Hide or reveal 32 bytes under a proof of the same length. */

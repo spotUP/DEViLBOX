@@ -9,6 +9,8 @@
  * 3. MCP SUBPROCESS: Claude CLI spawns an MCP server subprocess which
  *    connects to ws://127.0.0.1:4003/mcp. Its BridgeRequests are forwarded
  *    to the browser, and responses are routed back.
+ * 4. DJ VIEW: holds /controller while its phone remote is on (phoneRemote.ts).
+ *    The phone itself never connects here.
  *
  * CLIENT mode: If port 4003 is already taken, connects as a WS client
  * (used by MCP subprocess when Express already owns the port).
@@ -23,6 +25,7 @@ import { randomUUID } from 'crypto';
 import http from 'http';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { BridgeRequest, BridgeResponse } from './protocol';
+import { servePhoneRemote, type PhoneRemoteOptions } from './phoneRemote';
 import { RELAY_REPLACED_CLOSE_CODE, RELAY_AGENT_ATTACHED } from './protocol';
 
 const PORT = Number(process.env.MCP_BRIDGE_PORT ?? 4003);
@@ -38,10 +41,6 @@ const pending = new Map<string, PendingResolve>();
 const mcpClients = new Set<WebSocket>();
 const mcpPending = new Map<string, WebSocket>();
 
-// Track controller clients (iPhone remote) and their pending requests
-const controllerClients = new Set<WebSocket>();
-const controllerPending = new Map<string, WebSocket>();
-
 let server: http.Server;
 let wss: WebSocketServer;
 let mode: 'server' | 'client' | 'none' = 'none';
@@ -54,7 +53,7 @@ export function acceptsConnection(origin: string | undefined): boolean {
   return !origin || LOCAL_ORIGIN.test(origin);
 }
 
-export function startRelay(): http.Server {
+export function startRelay(phoneRemote: PhoneRemoteOptions = {}): http.Server {
   server = http.createServer();
   wss = new WebSocketServer({
     server,
@@ -80,44 +79,8 @@ export function startRelay(): http.Server {
     }
 
     if (isController) {
-      // iPhone controller connection — forward requests to browser, route responses back
-      controllerClients.add(ws);
-      console.error('[mcp-bridge] Controller connected');
-
-      ws.on('message', (data) => {
-        let msg: BridgeRequest;
-        try {
-          msg = JSON.parse(data.toString()) as BridgeRequest;
-        } catch {
-          return;
-        }
-
-        if (msg.type !== 'call') return;
-
-        if (!browserSocket || browserSocket.readyState !== WebSocket.OPEN) {
-          ws.send(JSON.stringify({
-            id: msg.id,
-            type: 'error',
-            error: 'No browser connected. Open DEViLBOX in a browser.',
-          }));
-          return;
-        }
-
-        controllerPending.set(msg.id, ws);
-        browserSocket.send(data.toString());
-      });
-
-      ws.on('close', () => {
-        console.error('[mcp-bridge] Controller disconnected');
-        controllerClients.delete(ws);
-        for (const [id, client] of controllerPending) {
-          if (client === ws) controllerPending.delete(id);
-        }
-      });
-
-      ws.on('error', (err) => {
-        console.error('[mcp-bridge] Controller error:', err.message);
-      });
+      // The DJ view switched its phone remote on; closing this socket switches it off.
+      servePhoneRemote(ws, req.headers.origin, phoneRemote);
     } else if (isMcpClient) {
       // MCP subprocess connection — forward its requests to browser
       mcpClients.add(ws);
@@ -182,14 +145,6 @@ export function startRelay(): http.Server {
           return;
         }
 
-        // Check if this response belongs to a controller request
-        const ctrlClient = controllerPending.get(msg.id);
-        if (ctrlClient && ctrlClient.readyState === WebSocket.OPEN) {
-          controllerPending.delete(msg.id);
-          ctrlClient.send(data.toString());
-          return;
-        }
-
         // Check if this response belongs to an MCP subprocess request
         const mcpClient = mcpPending.get(msg.id);
         if (mcpClient && mcpClient.readyState === WebSocket.OPEN) {
@@ -221,13 +176,6 @@ export function startRelay(): http.Server {
           }
         }
         mcpPending.clear();
-        // Reject all pending controller requests
-        for (const [id, client] of controllerPending) {
-          if (client.readyState === WebSocket.OPEN) {
-            client.send(JSON.stringify({ id, type: 'error', error: 'Browser disconnected' }));
-          }
-        }
-        controllerPending.clear();
       });
 
       ws.on('error', (err) => {

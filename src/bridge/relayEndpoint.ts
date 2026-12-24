@@ -15,3 +15,5 @@ export const RELAY_PORT = 4003;
 export const RELAY_WS_URL = `ws://localhost:${RELAY_PORT}`;
 /** Health probe path: the relay answers without claiming the single browser slot. */
 export const RELAY_PROBE_URL = `${RELAY_WS_URL}/probe`;
+/** Whether this page was opened on the computer that runs the relay. */
+export const isLocalPage = (): boolean => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);

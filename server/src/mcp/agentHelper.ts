@@ -4,6 +4,9 @@
  *
  * Commands never arrive here. They come from the agent over this process's stdin (helper.ts); a client
  * of this socket can only be the page. Never log a code, a secret or a proof.
+ *
+ * The phone remote (phoneRemote.ts) uses the same pairing for its own socket. There the calls come from
+ * the paired page, and `onCall` decides about each one.
  */
 import { randomInt, randomUUID } from 'crypto';
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'fs';
@@ -45,6 +48,15 @@ export interface AgentHelperOptions {
   /** Name of the connected agent, shown to the user. */
   agentName?: () => string;
   now?: () => number;
+  /** The one address to listen on; this computer only when left out. */
+  host?: string;
+  /** Name of the pairing file in `dir`. */
+  pairingFile?: string;
+  maxPayload?: number;
+  /** Answer a call from the paired page; a rejection's text goes back to it. Without it such calls are ignored. */
+  onCall?: (call: BridgeRequest) => Promise<unknown>;
+  /** A page came, went, was paired or forgotten, or a code was tried. */
+  onChange?: () => void;
 }
 
 export class AgentHelper {
@@ -55,12 +67,14 @@ export class AgentHelper {
   private pending = new Map<string, Pending>();
   private readonly file: string;
   private readonly port: number;
+  private readonly host: string;
   private readonly origins: readonly string[];
   private readonly now: () => number;
 
   constructor(private readonly options: AgentHelperOptions) {
-    this.file = join(options.dir, 'agent-pairings.json');
+    this.file = join(options.dir, options.pairingFile ?? 'agent-pairings.json');
     this.port = options.port ?? AGENT_LINK_PORT;
+    this.host = options.host ?? '127.0.0.1';
     this.origins = options.origins ?? PAGE_ORIGINS;
     this.now = options.now ?? Date.now;
   }
@@ -71,9 +85,9 @@ export class AgentHelper {
     const server = http.createServer((_req, res) => { res.writeHead(404).end(); });
     const wss = new WebSocketServer({
       server,
-      maxPayload: 32 * 1024 * 1024,
+      maxPayload: this.options.maxPayload ?? 32 * 1024 * 1024,
       verifyClient: ({ origin, req }: { origin: string; req: http.IncomingMessage }) =>
-        this.origins.includes(origin) && req.headers.host === `127.0.0.1:${this.port}` && this.waiting.size < MAX_WAITING,
+        this.origins.includes(origin) && req.headers.host === `${this.host}:${this.port}` && this.waiting.size < MAX_WAITING,
     });
     wss.on('connection', (ws) => this.accept(ws));
     wss.on('error', () => { /* reported by the listen promise */ });
@@ -81,7 +95,7 @@ export class AgentHelper {
     try {
       await new Promise<void>((resolve, reject) => {
         server.once('error', reject);
-        server.listen(this.port, '127.0.0.1', resolve);
+        server.listen(this.port, this.host, resolve);
       });
     } catch (e) {
       this.server = null;
@@ -92,9 +106,9 @@ export class AgentHelper {
   }
 
   close(): void {
-    this.live?.ws.terminate();
-    for (const ws of this.waiting) ws.terminate();
+    this.dropAll();
     this.server?.close();
+    this.server?.closeAllConnections();
     this.server = null;
   }
 
@@ -103,6 +117,29 @@ export class AgentHelper {
     const value = Array.from({ length: CODE_LENGTH }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
     this.code = { value, expires: this.now() + CODE_LIFETIME_MS, triesLeft: CODE_TRIES };
     return value;
+  }
+
+  /** End the open code, so a pairing that is still being checked fails too, and drop every page. */
+  private dropAll(): void {
+    this.code = null;
+    this.live?.ws.terminate();
+    for (const ws of this.waiting) ws.terminate();
+  }
+
+  /** The code a page can still pair with. */
+  get openCode(): { value: string; expires: number } | null {
+    const code = this.code;
+    return code && code.expires > this.now() && code.triesLeft > 0 ? { value: code.value, expires: code.expires } : null;
+  }
+
+  get pairedCount(): number { return this.readPairings().length; }
+  get connected(): boolean { return this.live !== null; }
+
+  /** Forget every pairing and drop the connected page. */
+  forgetAll(): void {
+    this.writePairings([]);
+    this.dropAll();
+    this.options.onChange?.();
   }
 
   /** Run one allowed call in the page. */
@@ -170,7 +207,10 @@ export class AgentHelper {
       // Counted before the slow check, so tries sent side by side count too.
       code.triesLeft--;
       const key = await codeKey(code.value, nonces);
-      if (!sameHex(m.proof, await prove(key, 'page', nonces))) return refuse('wrong-code');
+      if (!sameHex(m.proof, await prove(key, 'page', nonces))) {
+        this.options.onChange?.();
+        return refuse('wrong-code');
+      }
       const secret = fromHex(randomHex(32))!;
       const [hash, proof, mask] = await Promise.all([sha256(secret), prove(key, 'helper', nonces), prove(key, 'secret', nonces)]);
       if (this.code !== code) return refuse('no-code');
@@ -188,13 +228,14 @@ export class AgentHelper {
       this.live = { ws, id };
       if (old) { this.failPending(); old.ws.close(AGENT_LINK_REPLACED); }
       send(message);
+      this.options.onChange?.();
     };
 
     ws.on('message', (data) => {
       let m: unknown;
       try { m = JSON.parse(String(data)); } catch { return ws.terminate(); }
       if (!m || typeof m !== 'object') return ws.terminate();
-      if (this.live?.ws === ws) return this.onLiveMessage(m as BridgeResponse | PageMessage);
+      if (this.live?.ws === ws) return this.onLiveMessage(ws, m as BridgeResponse | BridgeRequest | PageMessage);
       const next = step;
       step = null;
       if (!next) return ws.terminate();
@@ -206,15 +247,27 @@ export class AgentHelper {
       if (this.live?.ws !== ws) return;
       this.live = null;
       this.failPending();
+      this.options.onChange?.();
     });
   }
 
-  private onLiveMessage(m: BridgeResponse | PageMessage): void {
+  private onLiveMessage(from: WebSocket, m: BridgeResponse | BridgeRequest | PageMessage): void {
     if ('t' in m) {
       if (m.t !== 'forget' || !this.live) return;
       const { id, ws } = this.live;
       this.writePairings(this.readPairings().filter((p) => p.id !== id));
       ws.close();
+      return;
+    }
+    if (m.type === 'call') {
+      const { id } = m;
+      const answer = (r: Omit<BridgeResponse, 'id'>): void => {
+        if (this.live?.ws === from) from.send(JSON.stringify({ id, ...r } satisfies BridgeResponse));
+      };
+      this.options.onCall?.(m).then(
+        (data) => answer({ type: 'result', data }),
+        (e: unknown) => answer({ type: 'error', error: e instanceof Error ? e.message : 'The call failed.' }),
+      );
       return;
     }
     const waiting = this.pending.get(m.id);

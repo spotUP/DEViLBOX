@@ -1,415 +1,209 @@
 /**
- * ControllerApp — iPhone remote controller for DEViLBOX DJ mode.
+ * The phone remote page of the DJ view (controller.html): decks, crossfader, filters, Auto DJ and duck.
  *
- * Lightweight React app that connects via WebSocket to the desktop
- * and sends DJ control commands. No audio engines, WASM, or WebGL.
+ * A light page: no audio engine and no store. It can make only the calls in PHONE_CALLS; the server refuses
+ * every other. There is no microphone here: browsers give one only to a secure page, and this page
+ * comes over plain http from the computer on the local network.
  */
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Pause, Play, Square } from 'lucide-react';
+import { Button } from '@components/ui/Button';
+import * as link from './ControllerWebSocket';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import * as ws from './ControllerWebSocket';
-import { ControllerWebRTC } from './ControllerWebRTC';
-
-// ── Types ────────────────────────────────────────────────────────────────────
+const POLL_MS = 200;
 
 interface DeckState {
   isPlaying: boolean;
   trackName: string;
   effectiveBPM: number;
   elapsedMs: number;
-  durationMs: number;
-  volume: number;
-  eqLow: number;
-  eqMid: number;
-  eqHigh: number;
   eqLowKill: boolean;
   eqMidKill: boolean;
   eqHighKill: boolean;
-  filterPosition: number;
   musicalKey: string | null;
 }
 
 interface DJState {
   decks: { A: DeckState; B: DeckState };
   crossfaderPosition: number;
-  masterVolume: number;
   autoDJEnabled: boolean;
-  autoDJStatus: string;
 }
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
+const EMPTY_DECK: DeckState = {
+  isPlaying: false, trackName: '', effectiveBPM: 0, elapsedMs: 0,
+  eqLowKill: false, eqMidKill: false, eqHighKill: false, musicalKey: null,
+};
+
+/** A lost tap shows by itself: the next poll brings the old state back. */
+const send = (method: string, params?: Record<string, unknown>): Promise<unknown> => link.call(method, params).catch(() => undefined);
 
 function formatTime(ms: number): string {
   const s = Math.floor(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-// ── Components ──────────────────────────────────────────────────────────────
-
-const DeckPanel: React.FC<{ deck: DeckState; id: 'A' | 'B' }> = ({ deck, id }) => (
-  <div style={{ flex: 1, padding: 8, borderRight: id === 'A' ? '1px solid #333' : 'none' }}>
-    <div style={{ fontSize: 10, color: '#888', marginBottom: 2 }}>DECK {id}</div>
-    <div style={{ fontSize: 13, fontWeight: 'bold', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-      {deck.trackName || '—'}
-    </div>
-    <div style={{ fontSize: 11, color: '#aaa', display: 'flex', gap: 8, marginTop: 2 }}>
-      <span>{deck.effectiveBPM > 0 ? `${deck.effectiveBPM.toFixed(1)} BPM` : ''}</span>
-      <span>{deck.musicalKey ?? ''}</span>
-      <span style={{ marginLeft: 'auto' }}>{formatTime(deck.elapsedMs)}</span>
-    </div>
-    {/* Transport */}
-    <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-      <Btn label={deck.isPlaying ? '⏸' : '▶'} color={deck.isPlaying ? '#22c55e' : '#555'} onTap={() => ws.call('dj_toggle_play', { deckId: id })} />
-      <Btn label="■" color="#555" onTap={() => ws.call('dj_stop', { deckId: id })} />
-      <Btn label="SYNC" color="#3b82f6" onTap={() => ws.call('dj_sync', { deckId: id })} />
-    </div>
-    {/* EQ kills */}
-    <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
-      <KillBtn label="LO" active={deck.eqLowKill} onTap={() => ws.call('dj_eq_kill', { deckId: id, band: 'low', kill: !deck.eqLowKill })} />
-      <KillBtn label="MID" active={deck.eqMidKill} onTap={() => ws.call('dj_eq_kill', { deckId: id, band: 'mid', kill: !deck.eqMidKill })} />
-      <KillBtn label="HI" active={deck.eqHighKill} onTap={() => ws.call('dj_eq_kill', { deckId: id, band: 'high', kill: !deck.eqHighKill })} />
-    </div>
-  </div>
+const Tap: React.FC<{ on?: boolean; label?: string; onTap: () => void; children: React.ReactNode }> = ({ on, label, onTap, children }) => (
+  <Button size="lg" className={`flex-1 min-w-0 ${on ? 'btn-on' : ''}`} aria-label={label} aria-pressed={on} onClick={onTap}>{children}</Button>
 );
 
-const Btn: React.FC<{ label: string; color: string; onTap: () => void }> = ({ label, color, onTap }) => (
-  <button
-    onPointerDown={onTap}
-    style={{
-      flex: 1, padding: '8px 0', border: `1px solid ${color}`, borderRadius: 6,
-      background: `${color}22`, color, fontSize: 13, fontWeight: 'bold',
-      cursor: 'pointer', touchAction: 'manipulation',
-    }}
-  >
-    {label}
-  </button>
-);
+/** Acts while the finger is down. The captured pointer always brings the release. */
+const Hold: React.FC<{ onDown: () => void; onUp: () => void; children: React.ReactNode }> = ({ onDown, onUp, children }) => {
+  const [held, setHeld] = useState(false);
+  return (
+    <Button
+      size="lg"
+      className={`w-full touch-none ${held ? 'btn-on' : ''}`}
+      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setHeld(true); onDown(); }}
+      onLostPointerCapture={() => { setHeld(false); onUp(); }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {children}
+    </Button>
+  );
+};
 
-const KillBtn: React.FC<{ label: string; active: boolean; onTap: () => void }> = ({ label, active, onTap }) => (
-  <button
-    onPointerDown={onTap}
-    style={{
-      flex: 1, padding: '6px 0', borderRadius: 4, fontSize: 10, fontWeight: 'bold',
-      background: active ? '#ef4444' : '#222', color: active ? '#fff' : '#888',
-      border: `1px solid ${active ? '#ef4444' : '#444'}`, cursor: 'pointer', touchAction: 'manipulation',
-    }}
-  >
-    {label}
-  </button>
-);
-
-// ── Crossfader ──────────────────────────────────────────────────────────────
+const DeckPanel: React.FC<{ deck: DeckState; id: 'A' | 'B' }> = ({ deck, id }) => {
+  const kill = (band: 'low' | 'mid' | 'high', killed: boolean): void => { void send('dj_eq_kill', { deckId: id, band, kill: !killed }); };
+  return (
+    <section className="flex-1 min-w-0 p-2 flex flex-col gap-2" aria-label={`Deck ${id}`}>
+      <div>
+        <div className="text-[11px] text-text-muted">Deck {id}</div>
+        <div className="text-sm truncate">{deck.trackName || 'No track'}</div>
+        <div className="flex gap-2 text-[11px] font-mono text-text-secondary">
+          <span>{deck.effectiveBPM > 0 ? `${deck.effectiveBPM.toFixed(1)} BPM` : ''}</span>
+          <span>{deck.musicalKey ?? ''}</span>
+          <span className="ml-auto">{formatTime(deck.elapsedMs)}</span>
+        </div>
+      </div>
+      <div className="flex gap-1">
+        <Tap on={deck.isPlaying} label={deck.isPlaying ? `Pause deck ${id}` : `Play deck ${id}`} onTap={() => void send('dj_toggle_play', { deckId: id })}>
+          {deck.isPlaying ? <Pause size={18} /> : <Play size={18} />}
+        </Tap>
+        <Tap label={`Stop deck ${id}`} onTap={() => void send('dj_stop', { deckId: id })}><Square size={18} /></Tap>
+        <Tap label={`Sync deck ${id}`} onTap={() => void send('dj_sync', { deckId: id })}>Sync</Tap>
+      </div>
+      <div className="text-[11px] text-text-muted">Cut</div>
+      <div className="flex gap-1">
+        <Tap on={deck.eqLowKill} onTap={() => kill('low', deck.eqLowKill)}>Low</Tap>
+        <Tap on={deck.eqMidKill} onTap={() => kill('mid', deck.eqMidKill)}>Mid</Tap>
+        <Tap on={deck.eqHighKill} onTap={() => kill('high', deck.eqHighKill)}>High</Tap>
+      </div>
+    </section>
+  );
+};
 
 const Crossfader: React.FC<{ value: number }> = ({ value }) => {
-  const trackRef = useRef<HTMLDivElement>(null);
-  const dragging = useRef(false);
+  const [held, setHeld] = useState<number | null>(null);
+  const wanted = useRef<number | null>(null);
+  const busy = useRef(false);
 
-  const handleMove = useCallback((clientX: number) => {
-    if (!trackRef.current) return;
-    const rect = trackRef.current.getBoundingClientRect();
-    const pos = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    ws.call('dj_crossfader', { position: pos });
+  /** One call at a time, always with the newest position. */
+  const move = useCallback(async (position: number) => {
+    wanted.current = position;
+    if (busy.current) return;
+    busy.current = true;
+    while (wanted.current !== null) {
+      const next: number = wanted.current;
+      wanted.current = null;
+      await send('dj_crossfader', { position: next });
+    }
+    busy.current = false;
   }, []);
 
-  const onDown = useCallback((e: React.PointerEvent) => {
-    dragging.current = true;
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
-    handleMove(e.clientX);
-  }, [handleMove]);
-
-  const onMove = useCallback((e: React.PointerEvent) => {
-    if (dragging.current) handleMove(e.clientX);
-  }, [handleMove]);
-
-  const onUp = useCallback(() => { dragging.current = false; }, []);
-
-  return (
-    <div style={{ padding: '8px 12px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: '#666', marginBottom: 4 }}>
-        <span>A</span><span>CROSSFADER</span><span>B</span>
-      </div>
-      <div
-        ref={trackRef}
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={onUp}
-        style={{
-          position: 'relative', height: 36, background: '#222', borderRadius: 6,
-          border: '1px solid #444', touchAction: 'none', cursor: 'pointer',
-        }}
-      >
-        <div
-          style={{
-            position: 'absolute', top: 2, width: 40, height: 32, borderRadius: 4,
-            background: '#66ccff', left: `calc(${value * 100}% - 20px)`,
-            transition: dragging.current ? 'none' : 'left 0.05s',
-          }}
-        />
-      </div>
-    </div>
-  );
-};
-
-// ── PTT Button ──────────────────────────────────────────────────────────────
-
-const PTTButton: React.FC<{ duckEnabled: boolean; webrtc: ControllerWebRTC | null }> = ({ duckEnabled, webrtc }) => {
-  const [live, setLive] = useState(false);
-  const liveRef = useRef(false); // avoid stale closure in touch handlers
-
-  const onDown = useCallback(() => {
-    if (liveRef.current) return; // already live
-    liveRef.current = true;
-    setLive(true);
-    console.log('[PTT] DOWN — duck:', duckEnabled);
-    webrtc?.setMicEnabled(true);
-    if (duckEnabled) ws.call('dj_duck', {}).catch(() => {});
-  }, [duckEnabled, webrtc]);
-
-  const onUp = useCallback(() => {
-    if (!liveRef.current) return; // already released
-    liveRef.current = false;
-    setLive(false);
-    console.log('[PTT] UP — unduck:', duckEnabled);
-    webrtc?.setMicEnabled(false);
-    if (duckEnabled) ws.call('dj_unduck', {}).catch(() => {});
-  }, [duckEnabled, webrtc]);
-
-  return (
-    <button
-      onTouchStart={(e) => { e.preventDefault(); onDown(); }}
-      onTouchEnd={(e) => { e.preventDefault(); onUp(); }}
-      onTouchCancel={onUp}
-      onPointerDown={onDown}
-      onPointerUp={onUp}
-      onPointerLeave={onUp}
-      onPointerCancel={onUp}
-      style={{
-        width: '100%', padding: '18px 0', borderRadius: 8, fontSize: 18, fontWeight: 'bold',
-        border: 'none', cursor: 'pointer', touchAction: 'manipulation',
-        background: live ? '#22c55e' : '#333', color: live ? '#fff' : '#aaa',
-        boxShadow: live ? '0 0 20px rgba(34,197,94,0.4)' : 'none',
-        transition: 'all 0.05s',
-      }}
-    >
-      {live ? 'LIVE' : 'TALK'}
-    </button>
-  );
-};
-
-// ── Pairing Screen ──────────────────────────────────────────────────────────
-
-const PairingScreen: React.FC<{ onConnect: (host: string, roomCode?: string) => void }> = ({ onConnect }) => {
-  const [host, setHost] = useState('');
-  const [error, setError] = useState('');
-
-  // Try to auto-detect from URL params
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const h = params.get('host');
-    const room = params.get('room') || undefined;
-    if (h) {
-      setHost(h);
-      onConnect(h, room);
-    }
-  }, [onConnect]);
-
-  const handleConnect = () => {
-    if (!host) { setError('Enter the desktop IP'); return; }
-    setError('');
-    onConnect(host);  // No room code for manual entry — mic needs QR pairing
+  const follow = (e: React.PointerEvent<HTMLDivElement>): void => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const position = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    setHeld(position);
+    void move(position);
   };
+  const shown = held ?? value;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: 16, padding: 24 }}>
-      {/* Icon file, not DevilboxLogo: this bundle stays free of the theme store. */}
-      <img src="/icon.svg" alt="" width={72} height={72} />
-      <div style={{ fontSize: 24, fontWeight: 'bold' }}>DEViLBOX</div>
-      <div style={{ fontSize: 14, color: '#888' }}>Remote Controller</div>
-      <input
-        type="text"
-        placeholder="Desktop IP (e.g. 192.168.1.42)"
-        value={host}
-        onChange={(e) => setHost(e.target.value)}
-        style={{
-          width: '100%', maxWidth: 300, padding: '12px 16px', borderRadius: 8,
-          border: '1px solid #444', background: '#222', color: '#eee', fontSize: 16,
-          textAlign: 'center',
-        }}
-      />
-      <button
-        onClick={handleConnect}
-        style={{
-          width: '100%', maxWidth: 300, padding: '14px 0', borderRadius: 8,
-          border: 'none', background: '#3b82f6', color: '#fff', fontSize: 16,
-          fontWeight: 'bold', cursor: 'pointer',
-        }}
+    <div className="px-3 py-2">
+      <div className="flex justify-between text-[11px] text-text-muted mb-1"><span>A</span><span>Crossfader</span><span>B</span></div>
+      <div
+        role="slider"
+        aria-label="Crossfader"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(shown * 100)}
+        className="relative h-12 bg-dark-bgTertiary border border-dark-borderLight rounded touch-none"
+        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); follow(e); }}
+        onPointerMove={(e) => { if (held !== null) follow(e); }}
+        onLostPointerCapture={() => setHeld(null)}
       >
-        Connect
-      </button>
-      {error && <div style={{ color: '#ef4444', fontSize: 13 }}>{error}</div>}
+        <div className="absolute inset-y-1 w-10 -translate-x-1/2 rounded bg-accent-primary" style={{ left: `calc(20px + ${shown} * (100% - 40px))` }} />
+      </div>
     </div>
   );
 };
 
-// ── Main App ────────────────────────────────────────────────────────────────
+const NOTICE: Record<Exclude<link.PhoneLinkStatus, 'connected'>, string> = {
+  connecting: 'Connecting to DEViLBOX.',
+  waiting: 'DEViLBOX does not answer. Open the DJ view on the computer and switch the phone remote on.',
+  unpaired: 'This phone is not paired. In the DJ view on the computer choose Remote, then scan the code with this phone.',
+  replaced: 'Another phone or tab uses the remote now.',
+};
 
 export const ControllerApp: React.FC = () => {
-  const [connected, setConnected] = useState(false);
-  const [paired, setPaired] = useState(false);
+  const [status, setStatus] = useState<link.PhoneLinkStatus>('connecting');
+  const [problem, setProblem] = useState('');
   const [state, setState] = useState<DJState | null>(null);
-  const [duckEnabled, setDuckEnabled] = useState(false);
-  const [micStatus, setMicStatus] = useState<string>('');
-  const pollRef = useRef<ReturnType<typeof setInterval>>(undefined);
-  const webrtcRef = useRef<ControllerWebRTC | null>(null);
 
-  // Wake lock to prevent screen sleep
-  useEffect(() => {
-    let lock: WakeLockSentinel | null = null;
-    navigator.wakeLock?.request('screen').then(l => { lock = l; }).catch(() => {});
-    return () => { lock?.release(); };
-  }, []);
-
-  ws.setStatusCallback(setConnected);
-
-  const handleConnect = useCallback(async (host: string, roomCode?: string) => {
-    try {
-      await ws.connect(host, 4003);
-      setPaired(true);
-
-      // Start polling DJ state
-      pollRef.current = setInterval(async () => {
-        try {
-          const data = await ws.call('dj_get_state') as DJState;
-          setState(data);
-        } catch { /* ignore poll errors */ }
-      }, 200);
-
-      // Connect WebRTC for mic audio if room code provided
-      if (roomCode) {
-        try {
-          const rtc = new ControllerWebRTC();
-          rtc.onStatusChange = (s) => setMicStatus(s);
-          await rtc.connect(host, roomCode, 4002);
-          webrtcRef.current = rtc;
-          setMicStatus('connected');
-        } catch (err) {
-          console.warn('[Controller] WebRTC mic failed (controls still work):', err);
-          setMicStatus('failed');
-        }
-      }
-    } catch (err) {
-      console.error('[Controller] Connection failed:', err);
-    }
-  }, []);
+  useEffect(() => link.start((s, text) => { setStatus(s); setProblem(text); }), []);
 
   useEffect(() => {
-    return () => { if (pollRef.current) clearInterval(pollRef.current); };
-  }, []);
+    if (status !== 'connected') return;
+    let busy = false;
+    const poll = setInterval(() => {
+      if (busy) return;
+      busy = true;
+      void send('dj_get_state').then((data) => {
+        busy = false;
+        if (data) setState(data as DJState);
+      });
+    }, POLL_MS);
+    return () => clearInterval(poll);
+  }, [status]);
 
-  if (!paired) {
-    return <PairingScreen onConnect={handleConnect} />;
+  if (status !== 'connected') {
+    return (
+      <main className="h-full flex flex-col items-center justify-center gap-4 p-6 text-center bg-dark-bg text-text-primary">
+        {/* Icon file, not DevilboxLogo: this bundle stays free of the theme store. */}
+        <img src="/icon.svg" alt="" width={72} height={72} />
+        <h1 className="text-sm">DEViLBOX phone remote</h1>
+        {problem && <p className="text-sm text-accent-error" role="alert">{problem}</p>}
+        <p className="text-sm text-text-secondary">{NOTICE[status]}</p>
+        {status === 'replaced' && <Button variant="primary" size="lg" onClick={link.connect}>Use This Phone</Button>}
+      </main>
+    );
   }
 
-  const s = state;
-
+  const filter = (deckId: 'A' | 'B', position: number) => () => { void send('dj_filter', { deckId, position }); };
+  const autoDJ = state?.autoDJEnabled ?? false;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#111' }}>
-      {/* Status bar */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 12px', background: '#1a1a1a', borderBottom: '1px solid #333', fontSize: 11 }}>
-        <span style={{ color: '#888' }}>DEViLBOX Controller</span>
-        <span style={{ color: connected ? '#22c55e' : '#ef4444' }}>{connected ? '● Connected' : '● Disconnected'}</span>
+    <main className="h-full flex flex-col bg-dark-bg text-text-primary overflow-y-auto">
+      <div className="flex border-b border-dark-border">
+        <DeckPanel deck={state?.decks.A ?? EMPTY_DECK} id="A" />
+        <DeckPanel deck={state?.decks.B ?? EMPTY_DECK} id="B" />
       </div>
-
-      {/* Decks */}
-      <div style={{ display: 'flex', borderBottom: '1px solid #333' }}>
-        <DeckPanel deck={s?.decks.A ?? emptyDeck} id="A" />
-        <DeckPanel deck={s?.decks.B ?? emptyDeck} id="B" />
-      </div>
-
-      {/* Crossfader */}
-      <Crossfader value={s?.crossfaderPosition ?? 0.5} />
-
-      {/* FX Pads */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4, padding: '4px 12px' }}>
-        <FXPad label="HPF A" onDown={() => ws.call('dj_filter', { deckId: 'A', position: -0.8 })} onUp={() => ws.call('dj_filter', { deckId: 'A', position: 0 })} />
-        <FXPad label="LPF A" onDown={() => ws.call('dj_filter', { deckId: 'A', position: 0.8 })} onUp={() => ws.call('dj_filter', { deckId: 'A', position: 0 })} />
-        <FXPad label="HPF B" onDown={() => ws.call('dj_filter', { deckId: 'B', position: -0.8 })} onUp={() => ws.call('dj_filter', { deckId: 'B', position: 0 })} />
-        <FXPad label="LPF B" onDown={() => ws.call('dj_filter', { deckId: 'B', position: 0.8 })} onUp={() => ws.call('dj_filter', { deckId: 'B', position: 0 })} />
-      </div>
-
-      {/* Auto DJ */}
-      <div style={{ display: 'flex', gap: 6, padding: '6px 12px' }}>
-        <button
-          onPointerDown={() => s?.autoDJEnabled ? ws.call('dj_auto_dj_disable') : ws.call('dj_auto_dj_enable')}
-          style={{
-            flex: 1, padding: '10px 0', borderRadius: 6, fontSize: 12, fontWeight: 'bold',
-            border: 'none', cursor: 'pointer', touchAction: 'manipulation',
-            background: s?.autoDJEnabled ? '#22c55e' : '#333', color: s?.autoDJEnabled ? '#fff' : '#aaa',
-          }}
-        >
-          {s?.autoDJEnabled ? 'STOP AUTO DJ' : 'AUTO DJ'}
-        </button>
-        {s?.autoDJEnabled && (
-          <button
-            onPointerDown={() => ws.call('dj_auto_dj_skip')}
-            style={{
-              padding: '10px 16px', borderRadius: 6, fontSize: 12, fontWeight: 'bold',
-              border: '1px solid #444', background: '#222', color: '#aaa', cursor: 'pointer', touchAction: 'manipulation',
-            }}
-          >
-            SKIP
-          </button>
-        )}
-      </div>
-
-      {/* Spacer */}
-      <div style={{ flex: 1 }} />
-
-      {/* PTT + Duck */}
-      <div style={{ padding: '8px 12px 16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: '#888', cursor: 'pointer' }}>
-            <input type="checkbox" checked={duckEnabled} onChange={() => setDuckEnabled(!duckEnabled)} />
-            Duck music while talking
-          </label>
+      <Crossfader value={state?.crossfaderPosition ?? 0.5} />
+      <div className="px-3 py-2">
+        <div className="text-[11px] text-text-muted mb-1">Filter while held</div>
+        <div className="grid grid-cols-2 gap-1">
+          <Hold onDown={filter('A', -0.8)} onUp={filter('A', 0)}>High Pass A</Hold>
+          <Hold onDown={filter('B', -0.8)} onUp={filter('B', 0)}>High Pass B</Hold>
+          <Hold onDown={filter('A', 0.8)} onUp={filter('A', 0)}>Low Pass A</Hold>
+          <Hold onDown={filter('B', 0.8)} onUp={filter('B', 0)}>Low Pass B</Hold>
         </div>
-        {micStatus && <div style={{ fontSize: 10, color: micStatus === 'connected' ? '#22c55e' : '#888', marginBottom: 4 }}>Mic: {micStatus}</div>}
-        <PTTButton duckEnabled={duckEnabled} webrtc={webrtcRef.current} />
       </div>
-    </div>
+      <div className="flex gap-1 px-3 py-2">
+        <Tap on={autoDJ} onTap={() => void send(autoDJ ? 'dj_auto_dj_disable' : 'dj_auto_dj_enable')}>Auto DJ</Tap>
+        {autoDJ && <Tap onTap={() => void send('dj_auto_dj_skip')}>Skip Track</Tap>}
+      </div>
+      <div className="mt-auto px-3 pt-2 pb-6">
+        <Hold onDown={() => void send('dj_duck')} onUp={() => void send('dj_unduck')}>Lower Music While Held</Hold>
+      </div>
+    </main>
   );
-};
-
-// ── FX Pad (momentary) ──────────────────────────────────────────────────────
-
-const FXPad: React.FC<{ label: string; onDown: () => void; onUp: () => void }> = ({ label, onDown, onUp }) => {
-  const [pressed, setPressed] = useState(false);
-  return (
-    <button
-      onTouchStart={(e) => { e.preventDefault(); setPressed(true); onDown(); }}
-      onTouchEnd={(e) => { e.preventDefault(); setPressed(false); onUp(); }}
-      onTouchCancel={() => { setPressed(false); onUp(); }}
-      onPointerDown={() => { setPressed(true); onDown(); }}
-      onPointerUp={() => { setPressed(false); onUp(); }}
-      onPointerLeave={() => { if (pressed) { setPressed(false); onUp(); } }}
-      onPointerCancel={() => { if (pressed) { setPressed(false); onUp(); } }}
-      style={{
-        padding: '12px 0', borderRadius: 6, fontSize: 10, fontWeight: 'bold',
-        border: `1px solid ${pressed ? '#66ccff' : '#444'}`,
-        background: pressed ? '#66ccff22' : '#1a1a1a',
-        color: pressed ? '#66ccff' : '#888',
-        cursor: 'pointer', touchAction: 'manipulation',
-      }}
-    >
-      {label}
-    </button>
-  );
-};
-
-// ── Empty state ─────────────────────────────────────────────────────────────
-
-const emptyDeck: DeckState = {
-  isPlaying: false, trackName: '', effectiveBPM: 0, elapsedMs: 0, durationMs: 0,
-  volume: 1, eqLow: 0, eqMid: 0, eqHigh: 0, eqLowKill: false, eqMidKill: false,
-  eqHighKill: false, filterPosition: 0, musicalKey: null,
 };
