@@ -48,7 +48,7 @@ import { songTypingOctave } from './songTypingOctave';
 import { liveSongFormat } from './liveSong';
 import { orderSubsongsOf } from '@/lib/tracker/orderWalk';
 import { fillEffectColumnsFromData } from '@/lib/import/formats/cellEffectSlots';
-import { baselineOf, cellIsEdited, extraBaselineOf, setGridBaseline, type GridBaseline } from './gridBaseline';
+import { baselineOf, cellIsEdited, extraBaselineOf, markInstrumentEdited, setGridBaseline, type GridBaseline } from './gridBaseline';
 
 type FormatState = ReturnType<typeof useFormatStore.getState>;
 
@@ -89,6 +89,8 @@ export interface SongToApply {
   gridBaseline?: GridBaseline | null;
   /** Hashes of the further note columns beside gridBaseline; null/omitted with a gridBaseline: unknown (older save). */
   gridBaselineExtra?: GridBaseline | null;
+  /** The instruments hold edits the module bytes do not (gridBaseline.ts instrumentIsEdited). */
+  instrumentsEdited?: boolean;
 }
 
 /** A saved project's state beyond the song (see savedSong.ts). */
@@ -257,6 +259,8 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   useClipLauncherStore.getState().loadScenes(song.extras?.launcherScenes);
   if (song.gridBaseline === undefined) setGridBaseline(baselineOf(song.patterns), extraBaselineOf(song.patterns));
   else setGridBaseline(song.gridBaseline, song.gridBaselineExtra ?? null);
+  // The stored module is the loaded one: Play writes the restored instrument edits into it.
+  if (song.instrumentsEdited) markInstrumentEdited();
   tracker.setCurrentPattern(0);
 
   const format = useFormatStore.getState();

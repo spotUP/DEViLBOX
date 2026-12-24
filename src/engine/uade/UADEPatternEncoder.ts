@@ -20,6 +20,9 @@ import { isLowOctaveNote } from '@/lib/tracker/noteValue';
 
 // ─── Pattern Layout Descriptor ────────────────────────────────────────────────
 
+/** The row a player is on, and how many ticks it lasts. */
+export interface PlayingRow { songPos: number; row: number; ticks: number }
+
 export interface UADEPatternLayout {
   /** Format identifier (e.g., 'chuckBiscuits', 'soundfx', 'dsm') */
   formatId: string;
@@ -139,6 +142,12 @@ export interface UADEPatternLayout {
    * duration times the order list's speed). Set, the grid follow counts these instead of initialSpeed per row.
    */
   rowTicks?: readonly (readonly number[])[];
+
+  /**
+   * rowTicks of an edited copy of the module. `playing` is the row the player is on: what it read when that row and its
+   * step began (the row length, the voices' track positions) stays, everything after follows `bytes`.
+   */
+  rowTicksOf?: (bytes: Uint8Array, playing?: PlayingRow) => number[][];
 
   /**
    * The general form of noteOffset, for a format whose stored note is not the grid note minus a semitone offset

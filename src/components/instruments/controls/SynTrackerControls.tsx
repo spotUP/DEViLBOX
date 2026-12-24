@@ -25,7 +25,7 @@ export function toSynTrackerWave(w: Pick<WavetableData, 'data' | 'max'>): number
   });
 }
 
-type NumberKey = { [K in keyof SynTrackerConfig]: SynTrackerConfig[K] extends number ? K : never }[keyof SynTrackerConfig];
+type NumberKey = { [K in keyof SynTrackerConfig]-?: SynTrackerConfig[K] extends number ? K : never }[keyof SynTrackerConfig];
 
 interface SynTrackerControlsProps {
   config: SynTrackerConfig;

@@ -176,6 +176,8 @@ interface SavedProject {
   gridBaseline?: import('@/lib/song/gridBaseline').GridBaseline;
   /** Further note columns' hashes beside gridBaseline; absent in saves from before. */
   gridBaselineExtra?: import('@/lib/song/gridBaseline').GridBaseline;
+  /** The instruments hold edits the module bytes do not. */
+  instrumentsEdited?: boolean;
 }
 
 // ============================================================================
@@ -514,7 +516,7 @@ export async function applySavedProject(project: SavedProject, opts?: { fromReco
       const restored = await restoreFromStoredBytes(savedSongToApply(project), project.gridBaseline, undefined, project.gridBaselineExtra);
       console.log(`[restore] ${restored.redecoded ? 're-decoded from the stored module bytes' : `kept as saved (${restored.reason})`}`);
       redecoded = restored.redecoded;
-      return { ...restored.song, gridBaseline: restored.baseline, gridBaselineExtra: restored.baselineExtra };
+      return { ...restored.song, gridBaseline: restored.baseline, gridBaselineExtra: restored.baselineExtra, instrumentsEdited: project.instrumentsEdited };
     },
   });
   setOpenedShare(project.openedFromShare);

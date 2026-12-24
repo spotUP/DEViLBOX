@@ -46,12 +46,13 @@ export interface TickGrid {
 /** Played rows in play order: grid position and start tick of each; past endTick the player goes round from loopIndex (-1: holds the last row). */
 export interface PlayedRows { songPos: number[]; row: number[]; tick: number[]; endTick: number; loopIndex: number }
 
-function playedRowAt(ticks: number, p: PlayedRows): GridPosition {
+/** The played row at a tick: its index, and the tick this pass of it started (loops counted on); -1 without rows. */
+export function playedRowIndex(ticks: number, p: PlayedRows): { index: number; start: number } {
   const n = p.tick.length;
-  if (n === 0) return { songPos: 0, row: 0 };
+  if (n === 0) return { index: -1, start: 0 };
   let t = ticks;
   if (t >= p.endTick) {
-    if (p.loopIndex < 0) return { songPos: p.songPos[n - 1], row: p.row[n - 1] };
+    if (p.loopIndex < 0) return { index: n - 1, start: p.tick[n - 1] };
     const from = p.tick[p.loopIndex];
     t = from + (t - p.endTick) % Math.max(1, p.endTick - from);
   }
@@ -61,7 +62,12 @@ function playedRowAt(ticks: number, p: PlayedRows): GridPosition {
     const mid = (lo + hi + 1) >> 1;
     if (p.tick[mid] <= t) lo = mid; else hi = mid - 1;
   }
-  return { songPos: p.songPos[lo], row: p.row[lo] };
+  return { index: lo, start: ticks - (t - p.tick[lo]) };
+}
+
+function playedRowAt(ticks: number, p: PlayedRows): GridPosition {
+  const { index } = playedRowIndex(ticks, p);
+  return index < 0 ? { songPos: 0, row: 0 } : { songPos: p.songPos[index], row: p.row[index] };
 }
 
 export interface GridPosition { songPos: number; row: number }

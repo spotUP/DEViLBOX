@@ -113,6 +113,7 @@ export function decodeSynTrackerSynth(data: Uint8Array, i: number): SynTrackerCo
   const p = data.subarray(at + SYNTH_WAVE_BYTES, at + SYNTH_BLOCK_BYTES);
   const phases = (first: number) => [0, 1, 2, 3].map((n) => ({ duration: p[first + n * 2], amount: p[first + n * 2 + 1] }));
   return {
+    block: at,
     volume: view.getUint16(rec + 6),
     wave: Array.from({ length: SYNTH_WAVE_BYTES }, (_, n) => view.getInt8(at + n)),
     envelope: phases(0),

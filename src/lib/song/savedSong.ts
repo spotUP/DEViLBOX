@@ -69,6 +69,8 @@ export interface SavedSongFields {
   gridBaseline?: GridBaseline;
   /** Hashes of the further note columns beside gridBaseline (hashExtraNotes); absent in saves from before. */
   gridBaselineExtra?: GridBaseline;
+  /** The instruments hold edits the module bytes do not; absent in saves from before 2026-12-24. */
+  instrumentsEdited?: boolean;
 }
 
 /** Legacy .dbx automation: { [patternId]: { [channel]: { [param]: curve } } }. */
@@ -176,6 +178,7 @@ export function savedSongToApply(data: SavedSongFields): SongToApply {
     extras,
     gridBaseline: rad?.song ? null : data.gridBaseline ?? null,
     gridBaselineExtra: rad?.song ? null : data.gridBaselineExtra ?? null,
+    instrumentsEdited: data.instrumentsEdited,
   };
 }
 

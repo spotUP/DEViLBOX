@@ -17,7 +17,7 @@
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
-import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
+import type { PlayingRow, UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 import { APS_NOTE0, decodeAProSysCell, encodeAProSysCell } from '@/engine/uade/encoders/AProSysEncoder';
 import type { AProSysConfig } from '@/types/instrument';
@@ -48,9 +48,9 @@ export function isAProSysFormat(_buffer: ArrayBuffer | Uint8Array, filename?: st
 /** True when the bytes themselves are an AProSys module. */
 export function isAProSysModule(buf: Uint8Array): boolean { return readSections(buf) !== null; }
 
-interface Section { at: number; len: number }
+export interface Section { at: number; len: number }
 
-function readSections(buf: Uint8Array): Section[] | null {
+export function readSections(buf: Uint8Array): Section[] | null {
   if (buf.length < 8 || String.fromCharCode(...buf.subarray(0, 8)) !== MAGIC) return null;
   const out: Section[] = [];
   let p = 8;
@@ -265,13 +265,19 @@ export function parseAProSysFile(buffer: ArrayBuffer, filename: string, waveName
 
   // A row lasts the step's duration times the speed, in a byte; a started note's tempo entry replaces the duration from
   // its row to the end of the step (aprosys.c load_step, start_note).
-  const rowTicks = positions.map((p, i) => {
-    const step = stepOf(p);
-    let ticks = (buf[stepAt(step)] * speeds[i]!) & 0xff;
-    return Array.from({ length: rowsOf(step) }, (_, r) => {
+  const rowTicksOf = (bytes: Uint8Array, playing?: PlayingRow): number[][] => positions.map((p, i) => {
+    const at = stepAt(stepOf(p));
+    const now = playing?.songPos === i ? playing : null;
+    if (bytes[at + 1] === 0 && !now) return [0]; // a step of no rows is passed over
+    let ticks = now ? now.ticks : (bytes[at]! * speeds[i]!) & 0xff;
+    return Array.from({ length: Math.max(bytes[at + 1]!, now ? now.row + 1 : 0) }, (_, r) => {
+      if (now && r <= now.row) return ticks;
       for (let ch = 0; ch < NUM_CH; ch++) {
-        const off = cellOffset(p, r, ch);
-        if (off >= 0 && (buf[off] & 0x3f) !== NO_NOTE && buf[off + 2] & 0x40) ticks = ((buf[off + 2] & 0x3f) * speeds[i]!) & 0xff;
+        // The player reads the step's note on every row, and its track position (buf's) once, when the step starts.
+        const vc = voiceCell(stepOf(p), ch);
+        const off = tracks.at + (((buf[vc + 4]! << 8) | buf[vc + 5]!) + r) * 4;
+        if ((bytes[vc]! & 0x3f) === NO_NOTE || off + 4 > tracks.at + tracks.len) continue;
+        if ((bytes[off]! & 0x3f) !== NO_NOTE && bytes[off + 2]! & 0x40) ticks = ((bytes[off + 2]! & 0x3f) * speeds[i]!) & 0xff;
       }
       return ticks;
     });
@@ -352,7 +358,8 @@ export function parseAProSysFile(buffer: ArrayBuffer, filename: string, waveName
       storeNote,
       playedNote,
       playInstrumentTranspose,
-      rowTicks,
+      rowTicks: rowTicksOf(buf),
+      rowTicksOf,
     } satisfies UADEPatternLayout,
   };
 }

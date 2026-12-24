@@ -19,6 +19,7 @@ import type { IsolationCapableEngine } from '@engine/tone/ChannelRoutedEffects';
 import { registerIsolationEngineResolver } from '@engine/tone/ChannelRoutedEffects';
 import type { PlaybackCoordinator } from '@engine/PlaybackCoordinator';
 import type { TrackerSong } from '@engine/TrackerReplayer';
+import { PlayedRowsClock } from '@engine/replayer/playedRowsClock';
 import { GridFollow, songTickGrid } from '@engine/replayer/tickGridFollow';
 import { clipTransferables, type RowClip } from '@engine/rowPreview/rowClip';
 import type { RowTarget } from '@engine/rowPreview/rowTarget';
@@ -895,6 +896,11 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
     return () => this._channelCallbacks.delete(cb);
   }
 
+  private _rowClock: PlayedRowsClock | null = null;
+
+  /** An edit written into the playing module changed how long rows last: the grid follow counts on with the new lengths. */
+  rowLengthsChanged(song: TrackerSong): void { this._rowClock?.change(song); }
+
   /**
    * Wire this engine into a PlaybackCoordinator. Sets up:
    *
@@ -962,13 +968,16 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
       // and the grid ran on the TS scheduler's clock instead of UADE's.
       const playerClock = song.uadePlayerTickGrid === true;
       const playerGrid: TickGrid = { ...grid, loopFrom: song.restartPosition ?? 0, passTicks: song.uadePassTicks, firstTick: song.uadePlayerFirstTick };
+      const clock = playerClock && song.uadePatternLayout?.rowTicksOf ? new PlayedRowsClock(song) : null;
+      this._rowClock = clock;
+      cleanups.push(() => { if (this._rowClock === clock) this._rowClock = null; });
       const unsub = this.onPositionUpdate((update) => {
         if (!isPlaying()) return;
         let at: { songPos: number; row: number };
         if (playerClock) {
           const ticks = update.playerTickCount ?? 0;
           if (ticks <= 0) return;       // the player has not run yet
-          at = playerTickGridPosition(ticks, playerGrid);
+          at = clock ? clock.at(Math.max(0, ticks - 1 - (song.uadePlayerFirstTick ?? 0))) : playerTickGridPosition(ticks, playerGrid);
         } else {
           const tickCount = update.tickCount ?? 0;
           if (firstTick === null) {

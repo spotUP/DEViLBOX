@@ -287,6 +287,10 @@ export async function sendCellEditsToEngine(
       const { writeCellToChipRam } = await import('../uade/writeCellToChipRam');
       await Promise.all(edits.map(({ pattern, row, channel, cell }) =>
         writeCellToChipRam(song, pattern, row, channel, cell)));
+      if (song.uadePatternLayout?.rowTicksOf) {
+        const [{ UADEEngine }, { liveTrackerSong }] = await Promise.all([import('../uade/UADEEngine'), import('@/lib/song/liveSong')]);
+        if (UADEEngine.hasInstance()) UADEEngine.getInstance().rowLengthsChanged(liveTrackerSong());
+      }
       return;
     }
     case 'uade-module': {

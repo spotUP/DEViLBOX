@@ -83,7 +83,7 @@ let samplesEdited = false;
 export function markSampleEdited(): void { samplesEdited = true; }
 export function sampleIsEdited(): boolean { return samplesEdited; }
 // Instrument parameter edits (envelopes, macros) also force Play to rebuild the module from the exporter.
-// shortcut: not persisted in format snapshots, add to the useFormatStore snapshot when restore needs it.
+// Saved with the project (snapshotSong.ts) and set again by applySong.
 let instrumentsEdited = false;
 export function markInstrumentEdited(): void { instrumentsEdited = true; }
 export function instrumentIsEdited(): boolean { return instrumentsEdited; }

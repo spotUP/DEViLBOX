@@ -5,15 +5,17 @@
  */
 import { tickGridPosition, gridRowSpan, type TickGrid, type GridPosition, type PlayedRows } from '@/lib/tracker/tickGridPosition';
 import { playedRowsOf } from '@/lib/tracker/orderWalk';
+import { patchModuleByLayout } from '@/lib/export/layoutPatch';
 import { decodeActionamicsModule } from '@/lib/import/formats/ActionamicsModule';
 import type { RowTarget } from '@engine/rowPreview/rowTarget';
+import type { PlayingRow } from '@engine/uade/UADEPatternEncoder';
 import type { TrackerSong } from '@engine/TrackerReplayer';
 
 /** What a position listener gets: the grid row, plus the player tick it came from (0 when the player reported rows). */
 export interface GridFollowPosition extends GridPosition { ticks: number }
 
 export type TickGridSong = Pick<TrackerSong, 'initialSpeed' | 'songPositions' | 'patterns' | 'restartPosition'>
-  & Partial<Pick<TrackerSong, 'format' | 'songLength' | 'initialBPM' | 'instruments' | 'uadePatternLayout' | 'uadeVariableLayout' | 'uadePlayerFirstTick' | 'nuadeFileData' | 'actionamicsFileData'>>;
+  & Partial<Pick<TrackerSong, 'format' | 'songLength' | 'initialBPM' | 'instruments' | 'uadePatternLayout' | 'uadeVariableLayout' | 'uadePlayerFirstTick' | 'uadeEditableFileData' | 'nuadeFileData' | 'actionamicsFileData'>>;
 
 /** The played rows of a song whose layout carries each row's own length. */
 function timedRows(rowTicks: readonly (readonly number[])[], loopFrom: number): PlayedRows {
@@ -39,9 +41,16 @@ function firstOrderOf(song: TickGridSong): number | undefined {
   return bytes && decodeActionamicsModule(new Uint8Array(bytes))?.songs[0]?.start;
 }
 
+/** The row lengths of the song as it is now: a layout that can read them from an edited module gets the edited grid. */
+export function songRowTicks(song: TickGridSong, playing?: PlayingRow, layout = song.uadePatternLayout): readonly (readonly number[])[] | undefined {
+  const module = song.uadeEditableFileData ?? song.nuadeFileData;
+  if (!layout?.rowTicksOf || !song.uadePatternLayout || !module) return layout?.rowTicks ?? song.uadeVariableLayout?.rowTicks;
+  return layout.rowTicksOf(patchModuleByLayout(module, song.uadePatternLayout, song.patterns).bytes, playing);
+}
+
 /** The grid geometry a player tick count maps onto: the song as loaded (speed ticks per row, patterns in order). */
 export function songTickGrid(song: TickGridSong, measured?: { firstTick?: number; passTicks?: number }): TickGrid {
-  const rowTicks = song.uadePatternLayout?.rowTicks ?? song.uadeVariableLayout?.rowTicks;
+  const rowTicks = songRowTicks(song);
   // A MusicMaker row is two player ticks; its initialSpeed only makes the row's length a legal BPM (tempoForRowMs).
   const speed = song.format === 'MusicMaker' ? 2 : song.initialSpeed;
   return {

@@ -762,6 +762,8 @@ export interface SynTrackerPhase { duration: number; amount: number }
  * (third-party/nuade/players/syntracker/syntracker.c). Plain arrays, so a saved project keeps them.
  */
 export interface SynTrackerConfig {
+  /** File offset of the 64-byte block. Slots with the same block share all but the volume; absent in saves from before 2026-12-24. */
+  block?: number;
   /** Record volume (0-64) */
   volume: number;
   /** Start wave: 32 signed steps */

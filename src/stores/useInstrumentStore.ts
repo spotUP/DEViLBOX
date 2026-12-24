@@ -1212,6 +1212,13 @@ export const useInstrumentStore = create<InstrumentStore>()(
               other.aProSys = { ...other.aProSys, envelopes: shared.envelopes, samples: shared.samples };
             }
           }
+          // SynTracker: slots can point at one block of the file. All but the volume is that block, so they follow the edit.
+          const block = updates.synTracker && instrument.synTracker;
+          if (block && block.block !== undefined) {
+            for (const other of state.instruments) {
+              if (other.id !== instrument.id && other.synTracker?.block === block.block) other.synTracker = { ...block, volume: other.synTracker.volume };
+            }
+          }
         }
       });
 

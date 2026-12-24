@@ -3,14 +3,16 @@
  * instrument has a control here, each control can be reached by scrolling, and a turn of one changes its own bytes only.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { decodeAProSysInstrument } from '@/lib/import/formats/AProSysParser';
+import { decodeAProSysInstrument, parseAProSysFile, readSections } from '@/lib/import/formats/AProSysParser';
 import {
   INSTRUMENT_FIELDS, INSTRUMENT_SIZE, UNREAD_BYTES, SAMPLE_RECORD_SIZE, envelopeLevelField, envelopeTicksField,
   readField, reachableSampleRecords, sampleRecordControls, sampleRecordFields, writeField, type AProSysField,
 } from '@/lib/import/formats/aProSysInstrument';
+import { useFormatStore } from '@/stores/useFormatStore';
+import { useTrackerStore } from '@/stores/useTrackerStore';
 import { AProSysControls } from '../AProSysControls';
 
 beforeEach(() => {
@@ -87,6 +89,23 @@ describe('AProSysControls', () => {
         expect(now.length, `${table} ${f.label} = ${value}`).toBe(before.length);
         expect(now.every((el, n) => el === before[n]), `${table} ${f.label} = ${value}`).toBe(true);
       }
+    }
+  });
+
+  it('the tables of the loaded song have controls, and a turn of one writes the module', () => {
+    const song = parseAProSysFile(file.slice().buffer as ArrayBuffer, 'cliffs.aps');
+    const before = useFormatStore.getState();
+    useFormatStore.setState({ uadeEditableFileData: file.slice().buffer as ArrayBuffer, uadePatternLayout: song.uadePatternLayout });
+    useTrackerStore.setState({ patterns: song.patterns });
+    try {
+      render(<AProSysControls config={config} onChange={() => {}} />);
+      for (const title of ['Steps of the Song', 'Tracks of the Song', 'Arpeggio Table of the Song', 'Sample Data of the Song']) expect(screen.getByText(title)).toBeTruthy();
+      const length = within(screen.getByText('Row Length').parentElement!).getByRole('slider');
+      fireEvent.keyDown(length, { key: 'ArrowUp' });
+      const at = readSections(file)![1]!.at;
+      expect(new Uint8Array(useFormatStore.getState().uadeEditableFileData!)[at]).toBe(file[at]! + 1);
+    } finally {
+      useFormatStore.setState({ uadeEditableFileData: before.uadeEditableFileData, uadePatternLayout: before.uadePatternLayout });
     }
   });
 });

@@ -16,10 +16,12 @@ export interface AProSysField {
   bit: number;
   width: number;
   signed?: boolean;
+  /** The lowest value to set, when 0 would take no time at all */
+  min?: number;
   /** The value's names, for a value that is a choice */
   names?: Record<number, string>;
   /** What the value counts, when that limits it: pairs of the envelope table, or words of the sample data */
-  counts?: 'envelopePairs' | 'sampleWords';
+  counts?: 'envelopePairs' | 'sampleWords' | 'trackEntries';
 }
 
 export function readField(bytes: readonly number[], base: number, f: AProSysField): number {
@@ -76,6 +78,40 @@ export const INSTRUMENT_FIELDS = {
 
 /** Bytes of the instrument record that the player does not read. */
 export const UNREAD_BYTES = [2];
+
+// Tables of the song (aprosys.c load_step, play_row and start_note; aprosys_voice.c arpeggio_period)
+
+export const STEP_SIZE = 26;
+export const TRACK_ENTRY_SIZE = 4;
+
+export const STEP_FIELDS = [u8('Row Length', 0, { min: 1 }), u8('Rows', 1, { min: 1 })];
+/** One voice's part of a step. Bit 6 of its first byte is not read. */
+export const STEP_VOICE_FIELDS: AProSysField[][] = [0, 1, 2, 3].map((voice) => {
+  const at = 2 + voice * 6;
+  return [
+    { label: 'Note (63: silent)', bit: at * 8 + 2, width: 6 },
+    u8('Instrument', at + 1),
+    { label: 'Volume', bit: (at + 2) * 8 + 2, width: 6 },
+    { label: 'Volume Slide', bit: (at + 2) * 8, width: 2 },
+    u8('Arpeggio Offset', at + 3),
+    { label: 'First Track Entry', bit: (at + 4) * 8, width: 16, counts: 'trackEntries' },
+    { label: 'Restart Envelope 3', bit: at * 8, width: 1 },
+  ];
+});
+export const TRACK_FIELDS: AProSysField[] = [
+  { label: 'Note (63: none)', bit: 2, width: 6 },
+  u8('Instrument', 1),
+  { label: 'Volume or Row Length', bit: 18, width: 6 },
+  u8('Slide or Arpeggio Offset', 3),
+  { label: 'Key', bit: 0, width: 1 },
+  { label: 'Arpeggio', bit: 1, width: 1 },
+  { label: 'Instrument Moves the Sample Record', bit: 16, width: 1 },
+  { label: 'Sets Row Length', bit: 17, width: 1 },
+];
+export const ARPEGGIO_JUMP: AProSysField = { label: 'Jump', bit: 0, width: 1 };
+/** The rest of an arpeggio byte: a jump is signed and 7 bits, a note offset 6 bits (its bit 6 is not read). */
+export const arpeggioValueField = (jump: boolean): AProSysField =>
+  jump ? { label: 'Entries', bit: 1, width: 7, signed: true } : { label: 'Semitones', bit: 2, width: 6 };
 
 // Sample record
 
