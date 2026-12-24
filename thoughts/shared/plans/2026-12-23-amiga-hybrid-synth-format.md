@@ -586,9 +586,10 @@ before the bus, so the first turn adds zero to unused memory.
 45 cycles as before. The first draft had no place for the drive of section 9.4;
 one `swap` in place of two shifts and stages that keep two bits of room (24000
 for 6000, so the output shift goes) pay for its multiplication. No clamp is
-needed before the table: with the oscillator at 8192 at most, the drive at 1.0
-at most, the table output at 6000 at most and resonance at 4.0 at most, the
-table input stays below 8192 + 4 x 6000 = 32192 (tested for all 65536 pairs).
+needed before the table: with the oscillator at 8192 at most, the drive at 0.75
+at most, the table output at 24000 at most and the resonance factor at 3686 of
+65536 at most, the table input stays inside its 4096 entries (tested for all
+65536 pairs). The table is 24000 tanh(16 i / 4500) since 2026-12-24.
 This is a new ladder (Q6), not the device ladder `SYNTH_LADDER_DEV`.
 
 ### 5.7 Sends
@@ -933,11 +934,11 @@ oscillator 2 has a fixed square. Design choice of mine.
 |------|-----------|
 | 12 | wave: 0 saw, 1 square |
 | 13 | cutoff |
-| 14 | resonance |
-| 15 | envelope modulation |
-| 16 | decay |
-| 17 | accent amount |
-| 18 | slide time |
+| 14 | resonance: about 212 is the edge of oscillation, 255 is 1.2 times it (the saturation holds the level) |
+| 15 | envelope modulation, 32 steps per octave |
+| 16 | decay: time until under 1 % is left, exponential |
+| 17 | accent amount: loudness and cutoff |
+| 18 | slide time: time until under 1 % of the distance is left, exponential; 20 is 62 ms, as in a 303 |
 | 19 | drive (level into the saturation) |
 
 Accent and slide per note come from pattern command 0x12.
@@ -1139,7 +1140,7 @@ project's build queue; tests are the affected files only.
 | 7 (done 2026-12-24; same files as step 4, disk kind `song`, plus `amiga-hybrid/core/hy_validate.c`, `hy_validate.h`, `hy_limits.h`; notes below the table) | Song layer: validator, patterns, ticks, all commands of section 10, working patch copies | A hand-written test song plays to the end and loops | Per-tick dump of the track state equal on emulator rig and Musashi host; the validator rejects a truncated file, a bad offset and a nonzero reserved byte (three tests) |
 | 8 (done 2026-12-24; same files as step 4, disk kind `effects`; notes below the table) | Sends and effects: delay 1, delay 2, reverb, chorus, soft limit; switches | Each effect audible alone | Impulse tests: delay echo at exactly time x 128 samples with the feedback ratio; with a switch off the effect's sample counter stays 0 and the output equals a song without that send |
 | 9 (built 2026-12-24, core test rerun and the rig run of four channels at 22030 Hz still open; same files as step 4 plus `amiga-hybrid/core/hy_correction.i`, disk options `--four`, `--rate 22030`, `--correction`; notes below the table) | Four-channel output mode, 22030 Hz rate, correction-table path (filled with the plain split until step 13) | The test song plays in all four combinations | Buffer equality in each; the correction path with the plain table gives the same bytes as the plain split |
-| 10 (engine, load, play, save and note preview built 2026-12-24: `amiga-hybrid-wasm/`, `src/engine/amigahybrid/`, test `src/engine/__tests__/amigaHybridEngine.test.ts`; editors, effects, song settings, new song and cost meter open: ledger row AMIGA-HYBRID-STEP10-EDITORS) | DEViLBOX engine and editors: instrument kinds, effects editor, song settings, grid, save and load, cost meter, command help topic | A song can be written from an empty project and saved | Type-check passes; load, save, load gives identical bytes; a test walks the layout file and finds a control for every parameter (count stated); the dropped-worklet gate test passes; the meter test: a song with known voices shows the percentage of section 11.4 |
+| 10 (engine, load, play, save and note preview built 2026-12-24: `amiga-hybrid-wasm/`, `src/engine/amigahybrid/`, test `src/engine/__tests__/amigaHybridEngine.test.ts`; editors, effects, song settings, song shape, sample load, new song, cost meter, command help topic, play from the cursor and track scopes built 2026-12-24; open: type-check of the last part and the owner tests, ledger rows AMIGA-HYBRID-STEP10-*; of the meter in section 6 the peak of the song, the rows above 100 percent and other target processors are not built) | DEViLBOX engine and editors: instrument kinds, effects editor, song settings, grid, save and load, cost meter, command help topic | A song can be written from an empty project and saved | Type-check passes; load, save, load gives identical bytes; a test walks the layout file and finds a control for every parameter (count stated); the dropped-worklet gate test passes; the meter test: a song with known voices shows the percentage of section 11.4 |
 | 11 | System-friendly layer (audio.device, mixer task) | A player starts from Workbench in the emulator rig and quits cleanly | The rig runs it, then a second program allocates all four channels and succeeds |
 | 12 | Disk export and the demo system music backend | An exported disk boots and plays; the demo system builds with the player | Rig: block counter advances, overrun counter 0; the demo build exits 0 |
 | 13 | Real A1200 session with the owner (section 13) | Correction table measured and built in; timings in the cost file | The table file exists and the step 9 test still passes with the plain table selected; cost file has no empty "measured" cell for the 68060 |
@@ -1309,6 +1310,9 @@ through the next of 16 acid patches. 1 voice and 3 voices: 250 blocks compared,
   each multiplication, per sample, before wrongly predicted branches): 4.8
   steady, 5.4 accented, 5.7 while a slide runs. The 9 of section 11 stands
   until step 2, so 31 / 20 acid voices fit at 28604 Hz.
+  The laws of 2026-12-24 (exponential envelope and slide, accent capacitor,
+  bass make-up) add about 1.2 cycles per sample, counted in the source and not
+  measured: about 6.0, 6.6 and 7.2, still inside the 9.
 
 Open questions of step 6. The plan does not define these; the nearest rule was
 taken and each can still change without touching the inner loop:
@@ -1317,14 +1321,21 @@ taken and each can still change without touching the inner loop:
    doubles it. The test line peaks between 6 and 32 of 127.
 2. Drive runs from 1/8 to 1 times the full oscillator level into the
    saturation.
-3. Resonance 255 is the edge of oscillation at each cutoff, 4.0 at most, so
-   it never whistles by itself.
-4. Accent makes the note up to twice as loud, adds up to 127 cutoff steps (4
-   octaves) to the envelope and shortens the decay to 0.2 s at most. The rise
-   from one accent to the next of the real machine is not modelled.
-5. Slide is linear in pitch and takes the same time for any distance. It keeps
-   phase, envelopes and filter. After a note-off it is a normal note.
-6. The filter envelope falls in a straight line, like the envelopes of step 4.
+3. Resonance 255 is 1.2 times the edge of oscillation at each cutoff and byte
+   212 is the edge (changed 2026-12-24, before that 255 was the edge). The
+   voice gets up to twice as loud with resonance, because the ladder loses its
+   bass; a send gets the same.
+4. Accent makes the note up to twice as loud and shortens the decay to 0.2 s at
+   most. Changed 2026-12-24: it no longer adds to the envelope. It charges a
+   capacitor from the envelope (a 16th of the difference per slice, 18 ms) that
+   opens the cutoff by up to two octaves at full resonance and empties by a
+   128th per slice (0.14 s), so accents close to each other climb.
+5. Slide is exponential in pitch since 2026-12-24 (table `tab_fall`) and takes
+   the same time for any distance. It keeps phase, envelopes and filter. After
+   a note-off it is a normal note.
+6. The filter envelope is exponential since 2026-12-24 (`tab_fall`); in a
+   straight line it hardly moved within a note. The subtractive voice keeps the
+   straight lines of step 4.
 7. Cutoff steps are coarse at the low end: the filter coefficient has 8 bits.
 8. A normal note restarts the phase and empties the filter.
 

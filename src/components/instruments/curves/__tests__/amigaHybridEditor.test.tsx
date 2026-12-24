@@ -118,9 +118,10 @@ describe('the plots', () => {
 
   it('the ladder formula is the loop of the player', () => {
     const position = 170, resonance = 128, fs = 3546895 / 124, g = 1 - Math.exp(-(2 ** ((position - 255) / 32)));
-    // The feedback of the panel at this setting, read back from its level at 0 Hz: 1 / (1 + feedback).
+    // The feedback of the panel at this setting, read back from its level at 0 Hz: loudness / (1 + feedback).
+    const loudness = 1 + resonance / 256;
     const [[, floor]] = hybridLadder(position, resonance, 124, [1e-3]);
-    const feedback = 10 ** (-floor / 20) - 1;
+    const feedback = loudness * 10 ** (-floor / 20) - 1;
     expect(feedback).toBeGreaterThan(1);
     const s = [0, 0, 0, 0];
     const response = Array.from({ length: 8192 }, (_, n) => {
@@ -131,7 +132,7 @@ describe('the plots', () => {
     for (const hz of [100, 900, 4000]) {
       const w = (2 * Math.PI * hz) / fs;
       const re = response.reduce((t, v, n) => t + v * Math.cos(w * n), 0), im = response.reduce((t, v, n) => t - v * Math.sin(w * n), 0);
-      expect(hybridLadder(position, resonance, 124, [hz])[0][1], `${hz} Hz`).toBeCloseTo(20 * Math.log10(Math.hypot(re, im)), 2);
+      expect(hybridLadder(position, resonance, 124, [hz])[0][1], `${hz} Hz`).toBeCloseTo(20 * Math.log10(loudness * Math.hypot(re, im)), 2);
     }
   });
 });

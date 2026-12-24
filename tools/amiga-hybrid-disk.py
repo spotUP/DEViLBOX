@@ -144,7 +144,21 @@ def test_song(with_effects=False):
     ]
     if with_effects:
         instruments = [(kind, patch[:4] + bytes(send) + patch[8:], *rest) for (kind, patch, *rest), send in zip(instruments, SENDS, strict=True)]
-    tracks = len(PATTERNS[0][1].splitlines())
+    tracks, patterns = len(PATTERNS[0][1].splitlines()), []
+    for rows, text in PATTERNS:
+        text = text.replace(*EFFECT_CELLS) if with_effects else text
+        text = text.replace("0E023C", "0E%04X" % BLOCK).replace("0E011E", "0E%04X" % (BLOCK // 2))
+        columns = [[cell(c) for c in line.split()] for line in text.splitlines()]
+        assert len(columns) == tracks and all(len(c) == rows for c in columns), [len(c) for c in columns]
+        patterns.append((rows, columns))
+    return song_file((0, 1, 2, 3, 2) if FLAGS & 1 else (128, 128, 150, 100, 160), ORDERS, RESTART, patterns, instruments,
+                     EFFECTS if with_effects else bytes(16) + bytes([255]) + bytes(15), 0x1F if with_effects else 0)
+
+
+def song_file(pans, orders, restart, patterns, instruments, effects, switches, speed=6, tempo=0):
+    """The bytes of a song file, plan section 8. pans: one byte per track; patterns: (rows, per track a list of 6-byte
+    cells); instruments: (kind, patch, sample bytes, loop length); effects: the 32-byte block; switches: header byte
+    0x19; tempo: samples per tick, 0 = one block. Rate and output mode are the globals PERIOD, BLOCK and FLAGS."""
     parts, at = [], 0x40
 
     def add(data):
@@ -154,26 +168,22 @@ def test_song(with_effects=False):
         at += len(data)
         return at - len(data)
 
-    pans = add(bytes((0, 1, 2, 3, 2) if FLAGS & 1 else (128, 128, 150, 100, 160)))
-    orders = add(struct.pack(">%dH" % len(ORDERS), *ORDERS))
+    pans_at = add(bytes(pans))
+    orders_at = add(struct.pack(">%dH" % len(orders), *orders))
     table = b""
-    for rows, text in PATTERNS:
-        text = text.replace(*EFFECT_CELLS) if with_effects else text
-        text = text.replace("0E023C", "0E%04X" % BLOCK).replace("0E011E", "0E%04X" % (BLOCK // 2))
-        columns = [[cell(c) for c in line.split()] for line in text.splitlines()]
-        assert len(columns) == tracks and all(len(c) == rows for c in columns), [len(c) for c in columns]
+    for rows, columns in patterns:
         table += struct.pack(">IHH", add(b"".join(c[r] for r in range(rows) for c in columns)), rows, 0)
-    patterns = add(table)
+    patterns_at = add(table)
     table = b""
     for kind, patch, data, loop in instruments:
         patch_at = add(patch)
         sample_at = add(data + (data[-loop:][:1] if loop else b"\0")) if data else 0
         table += struct.pack(">BBHIIIII", kind, 0, 0 if kind else 33488, patch_at, sample_at, len(data), len(data) - loop if loop else 0, loop)
     table_at = add(table)
-    effects = add(EFFECTS if with_effects else bytes(16) + bytes([255]) + bytes(15))
-    head = struct.pack(">4sHHHHBBHBBHHHBBH4x", b"HYB1", 1, FLAGS, PERIOD, BLOCK, 6, 0, 5000, tracks, len(instruments), len(PATTERNS), len(ORDERS),
-                       RESTART, 6, 0x1F if with_effects else 0, BLOCK)
-    head += struct.pack(">IIIIIIII", pans, orders, patterns, table_at, effects, 0, at, 0)
+    effects_at = add(effects)
+    head = struct.pack(">4sHHHHBBHBBHHHBBH4x", b"HYB1", 1, FLAGS, PERIOD, BLOCK, 6, 0, 5000, len(pans), len(instruments), len(patterns), len(orders),
+                       restart, speed, switches, tempo or BLOCK)
+    head += struct.pack(">IIIIIIII", pans_at, orders_at, patterns_at, table_at, effects_at, 0, at, 0)
     assert len(head) == 0x40
     return head + b"".join(parts)
 

@@ -10,6 +10,7 @@ One table holds the patch parameters for the editor, the MIDI routes and the tes
 Not applicable:
 - (a) Faceplate, for every row: the format is our own software synth, there is no hardware panel to draw.
 - (b) MIDI for the title and the instrument names: they are text.
+- Processor Load (cost meter) and the scope and level meter of each track: they show the player, they set nothing, so they are not in the count. Meter: `AmigaHybridSongControls.tsx`, `amigaHybridCost.ts`; scopes: the `oscData` messages of the worklet; test `src/engine/__tests__/amigaHybridMeter.test.tsx`.
 - Instrument kind 3 (rendered at load): the player is silent on it, it has no parameters.
 - Correction table flag (header 0x06 bit 1), block size (0x0A): follow from the file and the mix rate, not choices of their own.
 - Numbers of tracks, patterns and orders (0x10 to 0x14): edited in the grid and the order list, written on save (AmigaHybridExporter.ts). The number of instruments is fixed by the file.

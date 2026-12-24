@@ -224,6 +224,8 @@ KIND_ACID       equ     3
 
 ; the other voices have no sample; their oscillators use those fields
 hv_table1       equ     hv_sample
+; the acid voice has no pulse width: the charge of its accents, 0 to ENV_FULL
+hv_charge       equ     hv_width
 hv_phase1       equ     hv_pos          ; 2^32 = a cycle; phase 2 comes next
 hv_phase2       equ     hv_frac
 hv_step1        equ     hv_step
@@ -510,6 +512,7 @@ load_instrument:
         cmp.w   hv_kind(a1),d3
         beq.s   .again
         clr.w   hv_on(a1)               ; no glide from another kind of voice
+        clr.l   hv_charge(a1)
         move.w  d3,hv_kind(a1)
 .again  move.w  #SYNTH_HZ,d1
         mulu.w  hs_scale(a0),d1         ; step at the base note x 32
@@ -1186,6 +1189,29 @@ fade:
         add.l   d2,d0
         rts
 
+; The same for the acid voice, whose level falls as a capacitor empties: by a
+; share of what is left. Uses d3/d4/a4
+fall:
+        lea     tab_fall(pc),a4
+        move.w  (a4,d1.l*2),d1
+        move.l  (a0),d4
+        move.l  d4,d3
+        swap    d3
+        mulu.w  d1,d3
+        mulu.w  d4,d1
+        clr.w   d1
+        swap    d1
+        add.l   d1,d3                   ; level x share >> 16
+        sub.l   d3,d4
+        move.l  d4,(a0)
+        swap    d4
+        muls.w  d4,d2
+        swap    d2
+        rol.l   #1,d2                   ; >> 15
+        ext.l   d2
+        add.l   d2,d0
+        rts
+
 ; Pitch d0 in 1/64 semitones above the base note, voice a2, d2 = least shift
 ; (it folds a pitch that is too high down by octaves) -> d0 step; uses d1, a0
 pitch_step:
@@ -1524,13 +1550,18 @@ acid_control:
         lea     tab_ladderdrive(pc),a0
         move.w  (a0,d0.l*2),hv_ladderdrive(a2)
 
-        moveq   #0,d5                   ; cutoff steps the envelope adds
-        move.b  pa_envmod(a5),d5
-        movem.w hv_gainl(a2),d1-d2
+        movem.w hv_gainl(a2),d1-d2      ; resonance takes the bass away: up to
+        moveq   #0,d5                   ; twice as loud for it, see .acidsend
+        move.b  pa_resonance(a5),d5
+        add.w   #256,d5                 ; 256-511
+        mulu.w  d5,d1
+        lsr.l   #8,d1
+        mulu.w  d5,d2
+        lsr.l   #8,d2
         tst.w   hv_accent(a2)
         beq.s   .soft
-        moveq   #0,d0                   ; louder by up to twice, brighter by
-        move.b  pa_accent(a5),d0        ; up to four octaves
+        moveq   #0,d0                   ; louder by up to twice
+        move.b  pa_accent(a5),d0
         move.w  d1,d4
         mulu.w  d0,d4
         lsr.l   #8,d4
@@ -1539,8 +1570,6 @@ acid_control:
         mulu.w  d0,d4
         lsr.l   #8,d4
         add.w   d4,d2
-        lsr.w   #1,d0
-        add.w   d0,d5
 .soft   movem.w d1-d2,hv_laddergains(a2)
 
         moveq   #0,d0
@@ -1563,7 +1592,7 @@ acid_control:
         moveq   #0,d1
         move.b  pa_slide(a5),d1
         lea     hv_glide(a2),a0
-        bsr.w   fade
+        bsr.w   fall
         move.w  d2,hv_glidenow(a2)
 .noslide
         cmp.l   hv_pitch(a2),d0
@@ -1578,7 +1607,7 @@ acid_control:
         move.l  a0,hv_table1(a2)
 .samepitch
 
-; cutoff + envelope x amount -> step of the stages and resonance
+; cutoff + envelope x amount + accent -> step of the stages and resonance
         moveq   #0,d1
         move.b  pa_decay(a5),d1
         tst.w   hv_accent(a2)
@@ -1588,9 +1617,35 @@ acid_control:
         moveq   #ACCENT_DECAY,d1
 .decay  moveq   #0,d0
         move.b  pa_cutoff(a5),d0
-        move.w  d5,d2
+        moveq   #0,d2
+        move.b  pa_envmod(a5),d2
         lea     hv_penv(a2),a0
-        bsr.w   fade
+        bsr.w   fall
+
+; An accent charges a capacitor from the envelope in 18 ms; it empties in 0.14 s,
+; so accents close to each other climb. Up to two octaves at full resonance.
+        move.l  hv_charge(a2),d1
+        moveq   #0,d2
+        tst.w   hv_accent(a2)
+        beq.s   .plain
+        move.l  hv_penv(a2),d2
+.plain  sub.l   d1,d2
+        ble.s   .leak
+        asr.l   #4,d2
+        bra.s   .charged
+.leak   asr.l   #7,d2
+.charged
+        add.l   d2,d1
+        move.l  d1,hv_charge(a2)
+        swap    d1                      ; 0-32767
+        moveq   #0,d2
+        move.b  pa_accent(a5),d2
+        mulu.w  d5,d2
+        lsr.l   #3,d2
+        mulu.w  d1,d2
+        moveq   #23,d1
+        lsr.l   d1,d2
+        add.l   d2,d0
         cmp.l   #255,d0
         ble.s   .cutoff
         move.w  #255,d0
@@ -2222,7 +2277,12 @@ hy_mix_block:
         mulu.w  #hv_sizeof,d0
         lea     (a2,d0.l),a3
 .voice  tst.w   hv_on(a2)
-        beq.w   .next
+        bne.s   .alive
+        move.l  hv_charge(a2),d0        ; empties between the notes too
+        lsr.l   #7,d0
+        sub.l   d0,hv_charge(a2)
+        bra.w   .next
+.alive
         lea     hv_patch(a2),a5
         bsr.w   control
         tst.l   d0
@@ -2735,6 +2795,11 @@ hy_mix_block:
         bra.s   .sendgain
 .acidsend
         lsr.w   #3,d2
+        moveq   #0,d0                   ; as in acid_control
+        move.b  hv_patch+pa_resonance(a2),d0
+        mulu.w  d2,d0
+        lsr.l   #8,d0
+        add.w   d0,d2
         tst.w   hv_accent(a2)
         beq.s   .sendgain
         moveq   #0,d0
