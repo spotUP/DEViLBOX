@@ -31,6 +31,7 @@ class OPL3Processor extends AudioWorkletProcessor {
       case 'noteOff': this.module._oplNoteOff(msg.note); break;
       case 'chNoteOn': this.module._oplChannelNoteOn(msg.ch, msg.note, msg.velocity); break;
       case 'chNoteOff': this.module._oplChannelNoteOff(msg.ch); break;
+      case 'allNotesOff': this.module._oplAllNotesOff(); break;
     }
   }
 
@@ -54,7 +55,7 @@ class OPL3Processor extends AudioWorkletProcessor {
       case 'allNotesOff':
         if (this.ready) {
           this.noteEvents.cancelFrom(msg.time ?? currentTime);
-          this.module._oplAllNotesOff();
+          if (this.noteEvents.push(msg, currentTime)) this.applyNote(msg);
         }
         break;
       case 'loadSbi':

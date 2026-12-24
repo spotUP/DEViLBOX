@@ -55,7 +55,7 @@ struct OidosParams {
     seed: u8,
     overtones: u8,
     decaylow: f32,
-    decaydiff: f32,
+    decayhigh: f32,
     harmonicity: f32,
     sharpness: f32,
     width: f32,
@@ -79,7 +79,7 @@ impl Default for OidosParams {
             seed: 50,
             overtones: 27,
             decaylow: 1.0,
-            decaydiff: 0.0,
+            decayhigh: 1.0,
             harmonicity: 1.0,
             sharpness: 4.5,
             width: 0.0043,
@@ -115,6 +115,7 @@ struct OidosVoice {
     f_add_low: f64,
     f_add_high: f64,
     gain: f64,
+    velocity: f32,
 }
 
 impl OidosVoice {
@@ -135,6 +136,7 @@ impl OidosVoice {
             f_add_low: 0.0,
             f_add_high: 0.0,
             gain: 1.0,
+            velocity: 1.0,
         }
     }
 
@@ -181,7 +183,7 @@ impl OidosVoice {
 
             let subtone = getrandom().abs();
             let reltone = subtone * params.overtones as f64;
-            let decay = params.decaylow as f64 + subtone * params.decaydiff as f64;
+            let decay = params.decaylow as f64 + subtone * (params.decayhigh - params.decaylow) as f64;
             let ampmul = decay.powf((1.0 / DECAY_TIME / sample_rate) as f64);
 
             let relfreq = 2f64.powf(reltone / 12.0);
@@ -264,11 +266,14 @@ impl OidosVoice {
         
         // Soft clipping / normalization (matches original produce_sample)
         let n = self.n_partials as f64;
-        let output = s * (self.gain / (n + (self.gain - 1.0) * s * s)).sqrt();
+        // Every gain's curve meets output = s / sqrt(n) at s * s = n. A gain below 1 follows that line from there on:
+        // its own curve goes to infinity at s * s = n / (1 - gain), and to NaN beyond.
+        let power = if self.gain < 1.0 { (s * s).min(n) } else { s * s };
+        let output = s * (self.gain / (n + (self.gain - 1.0) * power)).sqrt();
         
         self.time += 1;
         
-        (output * self.envelope as f64) as f32
+        (output * (self.envelope * self.velocity) as f64) as f32
     }
 }
 
@@ -299,7 +304,7 @@ impl OidosSynth {
             5 => self.params.sharpness = value * 5.0 - 4.0,
             6 => self.params.harmonicity = value * 2.0 - 1.0,
             7 => self.params.decaylow = value,
-            8 => self.params.decaydiff = value - self.params.decaylow, // decayhigh - decaylow
+            8 => self.params.decayhigh = value,
             9 => self.params.f_low = (value * 2.0 - 1.0) * TOTAL_SEMITONES,
             10 => self.params.f_slopelow = (1.0 - value).powf(3.0),
             11 => self.params.f_sweeplow = (value - 0.5).powf(3.0) * TOTAL_SEMITONES * 100.0,
@@ -315,7 +320,8 @@ impl OidosSynth {
 
     /// Note on (MIDI note number 0-127)
     #[wasm_bindgen]
-    pub fn note_on(&mut self, note: u8, _velocity: u8) {
+    /// `velocity` is 0 to 1, as OidosSynth.ts sends it (the original gets 0 to 127 and divides).
+    pub fn note_on(&mut self, note: u8, velocity: f32) {
         // Find free voice or steal oldest
         let mut voice_idx = None;
         for (i, v) in self.voices.iter().enumerate() {
@@ -327,6 +333,7 @@ impl OidosSynth {
         let idx = voice_idx.unwrap_or(0);
         
         self.voices[idx].init(&self.params, note, &self.random_data, self.sample_rate);
+        self.voices[idx].velocity = velocity.clamp(0.0, 1.0);
     }
 
     /// Note off

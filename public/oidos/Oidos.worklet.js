@@ -88,6 +88,7 @@ class OidosProcessor extends AudioWorkletProcessor {
     this.voiceCounter = 0;
     // Notes sent ahead with a `time` wait here for their frame (see shared/timedEventQueue.js)
     this.noteEvents = new TimedEventQueue();
+    this.held = new Set(); // keyed notes: the WASM has no all-notes-off
     
     this.port.onmessage = (e) => {
       const { type, data } = e.data;
@@ -98,10 +99,17 @@ class OidosProcessor extends AudioWorkletProcessor {
           this.initWasm(data.wasmBytes);
           break;
         case 'noteOn':
-          if (this.synth && this.noteEvents.push({ type, ...data }, currentTime)) this.synth.noteOn(data.note, data.velocity);
+          if (this.synth && this.noteEvents.push({ type, ...data }, currentTime)) this.applyNoteEvent({ type, ...data });
           break;
         case 'noteOff':
-          if (this.synth && this.noteEvents.push({ type, ...data }, currentTime)) this.synth.noteOff(data.note);
+          if (this.synth && this.noteEvents.push({ type, ...data }, currentTime)) this.applyNoteEvent({ type, ...data });
+          break;
+        case 'allNotesOff':
+          if (this.synth) {
+            // Cancels the notes scheduled at or after it: on Stop the replayer has already sent the coming rows
+            this.noteEvents.cancelFrom(data.time ?? currentTime);
+            if (this.noteEvents.push({ type, ...data }, currentTime)) this.applyNoteEvent({ type, ...data });
+          }
           break;
         case 'watchVoices':
           this.watchVoices = !!e.data.on;
@@ -160,6 +168,18 @@ class OidosProcessor extends AudioWorkletProcessor {
     this.synth.process(this.outputBuffer.subarray(from, from + len));
   }
 
+  applyNoteEvent(ev) {
+    if (ev.type === 'allNotesOff') {
+      for (const note of [...this.held]) this.applyNoteEvent({ type: 'noteOff', note });
+    } else if (ev.type === 'noteOn') {
+      this.held.add(ev.note);
+      this.synth.noteOn(ev.note, ev.velocity);
+    } else {
+      this.held.delete(ev.note);
+      this.synth.noteOff(ev.note);
+    }
+  }
+
   process(inputs, outputs, parameters) {
     if (!this.ready || !this.synth) {
       return true;
@@ -181,10 +201,7 @@ class OidosProcessor extends AudioWorkletProcessor {
     let done = 0;
     while (done < blockSize) {
       const now = currentTime + done / sampleRate;
-      this.noteEvents.drain(now, (ev) => {
-        if (ev.type === 'noteOn') this.synth.noteOn(ev.note, ev.velocity);
-        else this.synth.noteOff(ev.note);
-      });
+      this.noteEvents.drain(now, (ev) => this.applyNoteEvent(ev));
       const off = this.noteEvents.nextOffset(now, blockSize - done, sampleRate);
       const len = off > 0 ? off : blockSize - done;
       this.renderSegment(done, len);

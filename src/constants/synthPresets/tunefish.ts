@@ -26,7 +26,7 @@ export const TUNEFISH_PRESETS: SynthPreset[] = [
     name: 'Sub Bass',
     description: 'Deep fundamental bass',
     category: 'bass',
-    config: patch({ genBandwidth: 0.2, genNumHarmonics: 0.15, genDamp: 0.8, genVolume: 0.9, genOctave: 0.25, lpFilterOn: 1, lpFilterCutoff: 0.3, lpFilterResonance: 0.2 }),
+    config: patch({ genBandwidth: 0.2, genNumHarmonics: 0.15, genDamp: 0.8, genVolume: 0.9, genOctave: 0.25, lpFilterOn: 1, lpFilterCutoff: 0.3, lpFilterResonance: 0.2, globalGain: 1 }),
   },
   {
     id: 'tf-warm-pad',
@@ -54,7 +54,7 @@ export const TUNEFISH_PRESETS: SynthPreset[] = [
     name: 'Noise Sweep',
     description: 'Filtered noise texture',
     category: 'fx',
-    config: patch({ genVolume: 0.3, noiseAmount: 0.8, noiseFreq: 0.6, noiseBw: 0.7, lpFilterOn: 1, lpFilterCutoff: 0.5, lpFilterResonance: 0.5, delayLeft: 0.3, delayRight: 0.4, delayDecay: 0.5 }),
+    config: patch({ genVolume: 0.3, noiseAmount: 0.8, noiseFreq: 0.6, noiseBw: 0.7, lpFilterOn: 1, lpFilterCutoff: 0.5, lpFilterResonance: 0.5, delayLeft: 0.3, delayRight: 0.4, delayDecay: 0.5, globalGain: 0.5 }),
   },
   {
     id: 'tf-pluck',
@@ -68,14 +68,14 @@ export const TUNEFISH_PRESETS: SynthPreset[] = [
     name: 'Formant Voice',
     description: 'Vowel-shaped synthesis',
     category: 'pad',
-    config: patch({ genBandwidth: 0.5, genNumHarmonics: 0.6, genVolume: 0.7, formantMode: 0.5, formantWet: 0.8, reverbRoomsize: 0.4, reverbWet: 0.2 }),
+    config: patch({ genBandwidth: 0.5, genNumHarmonics: 0.6, genVolume: 1, formantMode: 0.5, formantWet: 0.8, reverbRoomsize: 0.4, reverbWet: 0.2, globalGain: 1 }),
   },
   {
     id: 'tf-fat-unison',
     name: 'Fat Unison',
     description: 'Thick unison saw lead',
     category: 'lead',
-    config: patch({ genBandwidth: 0.8, genNumHarmonics: 0.7, genDamp: 0.3, genVolume: 0.85, genUnisono: 0.5, genSpread: 0.7, genDetune: 0.08, genDrive: 0.2, lpFilterOn: 1, lpFilterCutoff: 0.65, lpFilterResonance: 0.3 }),
+    config: patch({ genBandwidth: 0.8, genNumHarmonics: 0.7, genDamp: 0.3, genVolume: 0.85, genUnisono: 0.5, genSpread: 0.7, genDetune: 0.08, genDrive: 0.2, lpFilterOn: 1, lpFilterCutoff: 0.65, lpFilterResonance: 0.3, globalGain: 0.5 }),
   },
   {
     id: 'tf-flanger-pad',

@@ -246,10 +246,10 @@ export class TunefishSynth implements DevilboxSynth {
     });
   }
 
-  allNotesOff(): void {
+  allNotesOff(time?: number): void {
     this.postKey({
       type: 'allNotesOff',
-      data: {},
+      data: { time },
     });
   }
 
@@ -299,8 +299,9 @@ export class TunefishSynth implements DevilboxSynth {
     this.noteOn(note, velocity, time);
   }
 
-  triggerRelease(note: string | number, time?: number): void {
-    this.noteOff(note, time);
+  triggerRelease(note?: string | number, time?: number): void {
+    if (note === undefined) this.allNotesOff(time);
+    else this.noteOff(note, time);
   }
 
   triggerAttackRelease(

@@ -2677,6 +2677,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         <Suspense fallback={<LoadingControls />}>
           <GeonkickControls
             config={geonkickConfig}
+            instrumentId={instrument.id}
             onChange={(updates) =>
               handleChange({ geonkick: { ...(latestInstrument.current.geonkick ?? geonkickConfig), ...updates } })
             }

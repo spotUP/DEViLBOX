@@ -38,7 +38,8 @@ import {
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 import { DEFAULT_TUNEFISH } from '@typedefs/tunefishInstrument';
 import { DEFAULT_OIDOS_INSTRUMENT } from '@typedefs/oidosInstrument';
-import { DEFAULT_WAVESABRE_INSTRUMENT } from '@typedefs/wavesabreInstrument';
+import { DEFAULT_WAVESABRE_INSTRUMENT, WAVESABRE_START_VOLUME_DB } from '@typedefs/wavesabreInstrument';
+import { waveSabreVariantOf } from '@engine/wavesabre/waveSabreVariant';
 
 /** Mutates `instrument` (an immer draft or a plain config) as a switch to `newType` does. */
 export function applySynthTypeDefaults(instrument: InstrumentConfig, pickedType: SynthType, isPresetLoad: boolean): void {
@@ -139,6 +140,7 @@ export function applySynthTypeDefaults(instrument: InstrumentConfig, pickedType:
   // Auto-initialize WaveSabre config (Slaughter/Falcon variants)
   if (newType === 'WaveSabreSynth' && !instrument.wavesabre) {
     instrument.wavesabre = { ...DEFAULT_WAVESABRE_INSTRUMENT };
+    if (waveSabreVariantOf(instrument) !== 'adultery') instrument.volume = WAVESABRE_START_VOLUME_DB;
   }
 
   // Auto-initialize Retromulator synth configs

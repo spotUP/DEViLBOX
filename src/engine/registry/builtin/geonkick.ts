@@ -1,11 +1,9 @@
 /**
  * Geonkick — Quamplex percussion synthesizer (WASM port).
  *
- * Wraps the singleton GeonkickEngine via GeonkickSynth so the registry
- * can hand the same instance back to every channel that targets the
- * 'Geonkick' synth type. The MVP build is single-instrument
- * (GEONKICK_SINGLE) — a future expansion to the 16-piece kit will
- * unwrap that flag.
+ * One synth and one engine per instrument, shared by every channel that
+ * plays the instrument. The kernel is built for a single kick
+ * (GEONKICK_SINGLE), so two instruments must not share an engine.
  */
 
 import { SynthRegistry } from '../SynthRegistry';
@@ -21,7 +19,7 @@ const geonkickDesc: SynthDescriptor = {
   useSynthBus: true,
   controlsComponent: 'GeonkickControls',
   create: (config) => {
-    return new GeonkickSynth(config.geonkick);
+    return new GeonkickSynth(config.geonkick, config.id);
   },
   onTriggerAttack: (synth, note, time, velocity) => {
     (synth as GeonkickSynth).triggerAttack(note, time, velocity);

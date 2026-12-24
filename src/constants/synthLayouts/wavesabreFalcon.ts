@@ -78,7 +78,7 @@ export const FALCON_LAYOUT: SynthPanelLayout = {
           label: 'MASTER',
           columns: 4,
           controls: [
-            { type: 'knob', key: 'gain', label: 'GAIN', color: '#66ff99', min: 0, max: 1, defaultValue: 0.5, formatValue: fmtPct },
+            { type: 'knob', key: 'gain', label: 'GAIN', color: '#66ff99', min: 0, max: 1, defaultValue: 1, formatValue: fmtPct },
             { type: 'knob', key: 'voices', label: 'VOICES', color: '#ffcc33', min: 0, max: 1, defaultValue: 0, formatValue: (v) => `${Math.floor(v * 15) + 1}` },
             { type: 'knob', key: 'detune', label: 'DETUNE', color: '#ffcc33', min: 0, max: 1, defaultValue: 0.1, formatValue: fmtPct },
             { type: 'knob', key: 'spread', label: 'SPREAD', color: '#ffcc33', min: 0, max: 1, defaultValue: 0.5, formatValue: fmtPct },

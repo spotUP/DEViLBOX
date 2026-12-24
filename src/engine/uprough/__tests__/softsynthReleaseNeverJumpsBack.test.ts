@@ -88,3 +88,22 @@ describe('softsynth release never jumps back', () => {
     expect(voices[0]!.stops.length).toBe(1);
   });
 });
+
+/** On Stop the coming notes are already started ahead on the clock; triggerRelease leaves them, and every one-shot drum, alone. */
+describe('release-all on Stop', () => {
+  it('fades the sounding voices and drops the ones scheduled ahead', () => {
+    synth.triggerAttack('C2', 0);
+    synth.triggerAttack('E2', 5);
+    synth.releaseAll(1);
+    expect(voices[0]!.stops).toEqual([1.05]);
+    expect(voices[1]!.stops).toEqual([1]);
+  });
+
+  it('reaches a one-shot drum too', () => {
+    const kick = new UpRoughSoftsynth({ voice: 'kick', params: voiceDefaults(getSoftsynthVoice('kick')!), seed: 0 });
+    kick.triggerAttack('C2', 0);
+    kick.triggerAttack('C2', 5);
+    kick.releaseAll(1);
+    expect(voices.map((v) => v.stops)).toEqual([[1.05], [1]]);
+  });
+});

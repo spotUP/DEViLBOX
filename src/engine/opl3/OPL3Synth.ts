@@ -122,6 +122,11 @@ export class OPL3Synth implements DevilboxSynth {
     }
   }
 
+  /** Stop: every channel. In tracker mode triggerRelease without a note ends only the channel of setChannel. */
+  releaseAll(time?: number) {
+    this.send({ type: 'allNotesOff', time });
+  }
+
   triggerRelease(note?: string | number, time?: number) {
     if (this._channelIndex >= 0) {
       this.send({ type: 'chNoteOff', ch: this._channelIndex, time });

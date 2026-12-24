@@ -1,13 +1,13 @@
 /**
  * A Geonkick .gkick file goes through the preset registry: presetFormatFor picks the Geonkick format, the instrument
- * config carries the cleaned preset, and apply hands it to the shared engine. Engine is a stub. Fixture: a shipped preset.
+ * config carries the cleaned preset, and apply hands it to the instrument's own engine. Engine is a stub. Fixture: a shipped preset.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const applied: unknown[] = [];
-vi.mock('@engine/geonkick/GeonkickEngine', () => ({ GeonkickEngine: { getInstance: () => ({ ready: async () => undefined }) } }));
+vi.mock('@engine/geonkick/GeonkickEngine', () => ({ GeonkickEngine: { ofInstrument: () => ({ ready: async () => undefined }) } }));
 vi.mock('@engine/geonkick/GeonkickPresetLoader', () => ({ applyGeonkickPreset: (_e: unknown, p: unknown) => applied.push(p) }));
 
 import { presetFormatFor } from '../index';

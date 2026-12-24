@@ -7,7 +7,8 @@ function slaughter(overrides: Partial<SlaughterConfig>): { slaughter: SlaughterC
 }
 
 function falcon(overrides: Partial<FalconConfig>): { falcon: FalconConfig } {
-  return { falcon: { ...DEFAULT_FALCON_CONFIG, ...overrides } };
+  // Falcon is quiet: a one voice patch needs the full gain to come near the other synths.
+  return { falcon: { ...DEFAULT_FALCON_CONFIG, gain: 1, ...overrides } };
 }
 
 export const WAVESABRE_SLAUGHTER_PRESETS: SynthPreset[] = [
@@ -23,7 +24,7 @@ export const WAVESABRE_SLAUGHTER_PRESETS: SynthPreset[] = [
     name: 'Acid Bass',
     description: 'Classic acid squelch bass line',
     category: 'bass',
-    config: slaughter({ waveform: 0, cutoff: 0.25, resonance: 0.8, filterEnvAmount: 0.7, ampDecay: 0.2, ampSustain: 0.4, filterDecay: 0.15, filterSustain: 0.1 }),
+    config: slaughter({ waveform: 0, cutoff: 0.25, resonance: 0.8, filterEnvAmount: 0.7, ampDecay: 0.2, ampSustain: 0.4, filterDecay: 0.15, filterSustain: 0.1, gain: 0.84 }),
   },
   {
     id: 'ws-s-dirty-lead',
@@ -37,7 +38,7 @@ export const WAVESABRE_SLAUGHTER_PRESETS: SynthPreset[] = [
     name: 'Pulse Pad',
     description: 'Warm pulse wave pad with slow attack',
     category: 'pad',
-    config: slaughter({ waveform: 0.5, pulseWidth: 0.35, cutoff: 0.4, resonance: 0.15, filterEnvAmount: 0.2, ampAttack: 0.4, ampDecay: 0.5, ampSustain: 0.8, ampRelease: 0.5, voices: 0.375, detune: 0.15, spread: 0.7 }),
+    config: slaughter({ waveform: 0.5, pulseWidth: 0.35, cutoff: 0.4, resonance: 0.15, filterEnvAmount: 0.5, ampAttack: 0.4, ampDecay: 0.5, ampSustain: 0.8, ampRelease: 0.5, voices: 0.375, detune: 0.15, spread: 0.7, gain: 0.27 }),
   },
   {
     id: 'ws-s-noise-hit',
@@ -51,14 +52,14 @@ export const WAVESABRE_SLAUGHTER_PRESETS: SynthPreset[] = [
     name: 'Screamer',
     description: 'High-resonance aggressive lead',
     category: 'lead',
-    config: slaughter({ waveform: 0, cutoff: 0.35, resonance: 0.9, filterEnvAmount: 0.6, ampSustain: 0.9, filterDecay: 0.3, filterSustain: 0.2, gain: 0.5 }),
+    config: slaughter({ waveform: 0, cutoff: 0.35, resonance: 0.9, filterEnvAmount: 0.6, ampSustain: 0.9, filterDecay: 0.3, filterSustain: 0.2, gain: 1 }),
   },
   {
     id: 'ws-s-sub',
     name: 'Deep Sub',
     description: 'Filtered sub bass',
     category: 'bass',
-    config: slaughter({ waveform: 0.5, pulseWidth: 0.5, cutoff: 0.2, resonance: 0.1, filterEnvAmount: 0.1, ampSustain: 1.0, gain: 0.7 }),
+    config: slaughter({ waveform: 0.5, pulseWidth: 0.5, cutoff: 0.2, resonance: 0.1, filterEnvAmount: 0.5, ampSustain: 1.0, gain: 0.47 }),
   },
   {
     id: 'ws-s-pluck',
@@ -110,20 +111,20 @@ export const WAVESABRE_FALCON_PRESETS: SynthPreset[] = [
     name: 'FM Brass',
     description: 'Brassy FM stab',
     category: 'lead',
-    config: falcon({ osc1Waveform: 0, fmAmount: 0.45, fmCoarse: 0.0625, feedback: 0.1, attack1: 0.05, decay1: 0.2, sustain1: 0.7, attack2: 0.03, decay2: 0.15, sustain2: 0.5, voices: 0.25, detune: 0.05, spread: 0.4 }),
+    config: falcon({ osc1Waveform: 0, fmAmount: 0.45, fmCoarse: 0.0625, feedback: 0.1, attack1: 0.05, decay1: 0.2, sustain1: 0.7, attack2: 0.03, decay2: 0.15, sustain2: 0.5, voices: 0.25, detune: 0.05, spread: 0.4, gain: 0.84 }),
   },
   {
     id: 'ws-f-glassy',
     name: 'Glassy',
     description: 'Clean glassy FM tones',
     category: 'pad',
-    config: falcon({ osc1Waveform: 0, fmAmount: 0.2, fmCoarse: 0.1875, fmFine: 0.52, feedback: 0.0, attack1: 0.15, decay1: 0.4, sustain1: 0.6, release1: 0.5, voices: 0.375, detune: 0.12, spread: 0.6 }),
+    config: falcon({ osc1Waveform: 0, fmAmount: 0.2, fmCoarse: 0.1875, fmFine: 0.52, feedback: 0.0, attack1: 0.15, decay1: 0.4, sustain1: 0.6, release1: 0.5, voices: 0.375, detune: 0.12, spread: 0.6, gain: 0.75 }),
   },
   {
     id: 'ws-f-harsh-lead',
     name: 'Harsh Lead',
     description: 'Aggressive FM with high feedback',
     category: 'lead',
-    config: falcon({ osc1Waveform: 0, fmAmount: 0.8, fmCoarse: 0.0625, feedback: 0.6, sustain1: 0.9, sustain2: 0.8, gain: 0.4 }),
+    config: falcon({ osc1Waveform: 0, fmAmount: 0.8, fmCoarse: 0.0625, feedback: 0.6, sustain1: 0.9, sustain2: 0.8, gain: 1 }),
   },
 ];

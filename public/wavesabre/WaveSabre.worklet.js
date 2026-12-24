@@ -35,6 +35,7 @@ class WaveSabreProcessor extends AudioWorkletProcessor {
     this.synthType = SYNTH_FALCON; // Default
     // Notes sent ahead with a `time` wait here for their frame (see shared/timedEventQueue.js)
     this.noteEvents = new TimedEventQueue();
+    this.held = new Set(); // keyed notes: the WASM has no all-notes-off
     
     this.port.onmessage = (e) => {
       const { type, data } = e.data;
@@ -53,12 +54,19 @@ class WaveSabreProcessor extends AudioWorkletProcessor {
         case 'noteOn':
           console.log('[WaveSabre] noteOn:', data.note, 'vel:', data.velocity, 'ready:', this.ready);
           if (this.ready && this.wavesabre_note_on && this.noteEvents.push({ type, ...data }, currentTime)) {
-            this.wavesabre_note_on(this.synth, data.note, data.velocity, 0);
+            this.applyNoteEvent({ type, ...data });
           }
           break;
         case 'noteOff':
           if (this.ready && this.wavesabre_note_off && this.noteEvents.push({ type, ...data }, currentTime)) {
-            this.wavesabre_note_off(this.synth, data.note);
+            this.applyNoteEvent({ type, ...data });
+          }
+          break;
+        case 'allNotesOff':
+          if (this.ready) {
+            // Cancels the notes scheduled at or after it: on Stop the replayer has already sent the coming rows
+            this.noteEvents.cancelFrom(data.time ?? currentTime);
+            if (this.noteEvents.push({ type, ...data }, currentTime)) this.applyNoteEvent({ type, ...data });
           }
           break;
         case 'setParameter':
@@ -183,6 +191,18 @@ class WaveSabreProcessor extends AudioWorkletProcessor {
     }
   }
 
+  applyNoteEvent(ev) {
+    if (ev.type === 'allNotesOff') {
+      for (const note of [...this.held]) this.applyNoteEvent({ type: 'noteOff', note });
+    } else if (ev.type === 'noteOn') {
+      this.held.add(ev.note);
+      this.wavesabre_note_on(this.synth, ev.note, ev.velocity, 0);
+    } else {
+      this.held.delete(ev.note);
+      this.wavesabre_note_off(this.synth, ev.note);
+    }
+  }
+
   process(inputs, outputs, parameters) {
     if (!this.ready || !this.synth) {
       return true;
@@ -201,10 +221,7 @@ class WaveSabreProcessor extends AudioWorkletProcessor {
     let done = 0;
     while (done < blockSize) {
       const now = currentTime + done / sampleRate;
-      this.noteEvents.drain(now, (ev) => {
-        if (ev.type === 'noteOn') this.wavesabre_note_on(this.synth, ev.note, ev.velocity, 0);
-        else this.wavesabre_note_off(this.synth, ev.note);
-      });
+      this.noteEvents.drain(now, (ev) => this.applyNoteEvent(ev));
       const off = this.noteEvents.nextOffset(now, blockSize - done, sampleRate);
       const len = off > 0 ? off : blockSize - done;
       this.wavesabre_render(this.synth, this.outputPtrL + done * 4, this.outputPtrR + done * 4, len);

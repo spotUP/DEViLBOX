@@ -55,9 +55,14 @@ function findEngineFiles(): EngineFile[] {
 
 let engines: EngineFile[] = [];
 
+// Synths whose WASM module holds one sound: each instrument owns its engine, so they have no singleton slot.
+const ONE_PER_INSTRUMENT = new Set(['GeonkickEngine']);
+let singletons: EngineFile[] = [];
+
 describe('WASMSingletonBase subclasses — lifecycle contract', () => {
   beforeAll(() => {
     engines = findEngineFiles();
+    singletons = engines.filter((e) => !ONE_PER_INSTRUMENT.has(e.className));
   });
 
   it('finds a plausible number of subclasses (>= 50)', () => {
@@ -66,7 +71,7 @@ describe('WASMSingletonBase subclasses — lifecycle contract', () => {
 
   it('every subclass declares `static instance` (singleton slot)', () => {
     const missing: string[] = [];
-    for (const e of engines) {
+    for (const e of singletons) {
       // Accept either `private static instance: X | null = null;` or
       // `static instance: X | null = null;` — what matters is the slot exists.
       const re = /\bstatic\s+instance\s*[:=]/;
@@ -77,7 +82,7 @@ describe('WASMSingletonBase subclasses — lifecycle contract', () => {
 
   it('every subclass exposes `static getInstance()`', () => {
     const missing: string[] = [];
-    for (const e of engines) {
+    for (const e of singletons) {
       if (!/\bstatic\s+getInstance\s*\(/.test(e.src)) missing.push(e.className);
     }
     expect(missing, `missing getInstance: ${missing.join(', ')}`).toEqual([]);
@@ -85,7 +90,7 @@ describe('WASMSingletonBase subclasses — lifecycle contract', () => {
 
   it('every subclass exposes `static hasInstance()`', () => {
     const missing: string[] = [];
-    for (const e of engines) {
+    for (const e of singletons) {
       if (!/\bstatic\s+hasInstance\s*\(/.test(e.src)) missing.push(e.className);
     }
     expect(missing, `missing hasInstance: ${missing.join(', ')}`).toEqual([]);
@@ -93,7 +98,7 @@ describe('WASMSingletonBase subclasses — lifecycle contract', () => {
 
   it('every subclass has a private or protected constructor (singleton enforcement)', () => {
     const wrong: string[] = [];
-    for (const e of engines) {
+    for (const e of singletons) {
       // Look for a constructor in the class body. Must be `private` or
       // `protected`. If it's `public` or omitted, it's a singleton leak.
       const ctorMatch = e.src.match(/^(\s*)(private|protected|public)?\s*constructor\s*\(/m);

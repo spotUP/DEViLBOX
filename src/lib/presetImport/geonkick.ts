@@ -38,10 +38,10 @@ export const geonkickPresetFormat: PresetFormat = {
       import('@engine/geonkick/GeonkickEngine'),
       import('@engine/geonkick/GeonkickPresetLoader'),
     ]);
-    // One shared engine for every Geonkick instrument, as in GeonkickControls.loadPreset
-    const engine = GeonkickEngine.getInstance();
-    await engine.ready();
-    applyGeonkickPreset(engine, geonkick.preset as Parameters<typeof applyGeonkickPreset>[1]);
+    // Without an engine the instrument has not sounded yet: its synth applies the stored preset when it is made
+    const engine = GeonkickEngine.ofInstrument(target.instrumentId);
+    await engine?.ready();
+    if (engine) applyGeonkickPreset(engine, geonkick.preset as Parameters<typeof applyGeonkickPreset>[1]);
     target.update({ geonkick });
     return null;
   },

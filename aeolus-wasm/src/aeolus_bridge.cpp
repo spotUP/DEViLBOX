@@ -231,11 +231,9 @@ EXPORT void aeolus_all_notes_off(void *handle)
     AeolusEngine *e = (AeolusEngine *)handle;
     if (!e || !e->initialized) return;
 
+    // Key by key: Division::update(keys) only reaches ranks whose stop just changed, so held keys sounded on
     for (int i = 0; i < NNOTES; i++) {
-        e->keys[i] = 0;
-    }
-    for (int d = 0; d < NUM_DIVISIONS; d++) {
-        e->divisions[d]->update(e->keys);
+        if (e->keys[i]) aeolus_note_off(handle, i + 36);
     }
 }
 

@@ -8,7 +8,7 @@ import type { SynthType } from '@typedefs/instrument/base';
 import type { InstrumentConfig, PolySynthConfig } from '@typedefs/instrument';
 import type { SynthPreset } from '@constants/synthPresets/types';
 import { polySynthPatch } from '@constants/polySynthPatch';
-import type { WaveSabreInstrumentConfig } from '@typedefs/wavesabreInstrument';
+import { WAVESABRE_START_VOLUME_DB, type WaveSabreInstrumentConfig } from '@typedefs/wavesabreInstrument';
 
 // ── InstrumentPreset-format sources (full InstrumentConfig) ─────────────────
 import { DECTALK_PRESETS } from '@constants/dectalkPresets';
@@ -100,7 +100,7 @@ export function synthPresetToInstrumentFields(synthType: SynthType, config: Synt
   if (synthType === 'WaveSabreSynth') {
     const patch = config as Partial<WaveSabreInstrumentConfig>;
     const variant = patch.slaughter ? 'slaughter' : 'falcon';
-    return { wavesabre: { ...patch, synthType: variant }, xrns: { synthType: `wavesabre-${variant}` } };
+    return { wavesabre: { ...patch, synthType: variant }, xrns: { synthType: `wavesabre-${variant}` }, volume: WAVESABRE_START_VOLUME_DB };
   }
   const key = SYNTH_CONFIG_KEY[synthType];
   return (key ? { [key]: config } : config) as Partial<InstrumentConfig>;
@@ -132,9 +132,9 @@ function createCollectionFromSynthPresets(
       type: 'synth' as const,
       name: sp.name,
       synthType,
-      ...synthPresetToInstrumentFields(synthType, sp.config),
       effects: [],
       volume: -10,
+      ...synthPresetToInstrumentFields(synthType, sp.config),
       pan: 0,
     }
   }));

@@ -41,6 +41,7 @@ interface PresetManifest {
 
 interface GeonkickControlsProps {
   config: GeonkickConfig;
+  instrumentId: number;
   onChange: (updates: Partial<GeonkickConfig>) => void;
 }
 
@@ -229,7 +230,7 @@ function readPresetBool(preset: PresetJson | undefined, path: string, fallback: 
 
 /* ── Component ──────────────────────────────────────────────────────────── */
 
-export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onChange }) => {
+export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, instrumentId, onChange }) => {
   const configRef = useRef(config);
   useEffect(() => {
     configRef.current = config;
@@ -276,10 +277,10 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
       setError(null);
       try {
         const preset = await fetchPresetJson(entry.file);
-        const engine = GeonkickEngine.getInstance();
-        await engine.ready();
+        const engine = GeonkickEngine.ofInstrument(instrumentId);
+        await engine?.ready();
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        applyGeonkickPreset(engine, preset as any);
+        if (engine) applyGeonkickPreset(engine, preset as any);
         onChange({
           preset,
           name: `${selectedBundle} / ${entry.name}`,
@@ -290,13 +291,12 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
         setLoading(false);
       }
     },
-    [onChange, selectedBundle],
+    [instrumentId, onChange, selectedBundle],
   );
 
   const audition = useCallback(() => {
-    const engine = GeonkickEngine.getInstance();
-    engine.triggerNote(69, 127);
-  }, []);
+    GeonkickEngine.ofInstrument(instrumentId)?.triggerNote(69, 127);
+  }, [instrumentId]);
 
   /* ── Envelope read/write ──────────────────────────────────────────────── */
 
@@ -313,16 +313,16 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
     (pts: EnvelopePoint[]) => {
       if (!currentEnvChoice) return;
       const cfg = configRef.current;
-      const engine = GeonkickEngine.getInstance();
+      const engine = GeonkickEngine.ofInstrument(instrumentId);
 
       // Send to engine immediately
       if (currentEnvChoice.group === 'kick' && currentEnvChoice.kickType !== undefined) {
-        engine.setKickEnvelope(
+        engine?.setKickEnvelope(
           currentEnvChoice.kickType as GeonkickKickEnvelope,
           pts.map((p) => ({ x: p.x, y: p.y, controlPoint: false })),
         );
       } else if (currentEnvChoice.group === 'osc' && currentEnvChoice.oscEnvType !== undefined) {
-        engine.setOscillatorEnvelope(
+        engine?.setOscillatorEnvelope(
           selectedOsc,
           currentEnvChoice.oscEnvType as GeonkickOscEnvelope,
           pts.map((p) => ({ x: p.x, y: p.y, controlPoint: false })),
@@ -348,7 +348,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
         onChange({ preset: newPreset });
       }
     },
-    [currentEnvChoice, selectedOsc, onChange],
+    [currentEnvChoice, instrumentId, selectedOsc, onChange],
   );
 
   /* ── Scalar parameter helpers ─────────────────────────────────────────── */
@@ -356,14 +356,14 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
   const updatePresetValue = useCallback(
     (path: string, value: unknown, engineCall: (engine: GeonkickEngine) => void) => {
       const cfg = configRef.current;
-      const engine = GeonkickEngine.getInstance();
-      engineCall(engine);
+      const engine = GeonkickEngine.ofInstrument(instrumentId);
+      if (engine) engineCall(engine);
       if (cfg.preset) {
         const newPreset = setPresetValue(cfg.preset, path, value);
         onChange({ preset: newPreset });
       }
     },
-    [onChange],
+    [instrumentId, onChange],
   );
 
   /* ── Render ───────────────────────────────────────────────────────────── */

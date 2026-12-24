@@ -36,6 +36,15 @@ const processors = new Map<string, new (o: object) => Processor>();
 let workletPort: Port | null = null;                       // the port the processor under construction takes
 
 const newPort = (post: (m: Msg) => void): Port => ({ onmessage: null, postMessage: post, start() {}, close() {} });
+/** A page port that also takes listeners (Calf Mono waits for its worklet with one). */
+const withListeners = (port: Port): Port => {
+  type Listener = (e: { data: Msg }) => void;
+  const listeners = new Set<Listener>();
+  let own: Listener | null = null;
+  return Object.defineProperty(Object.assign(port, {
+    addEventListener: (_type: string, l: Listener) => { listeners.add(l); }, removeEventListener: (_type: string, l: Listener) => { listeners.delete(l); },
+  }), 'onmessage', { get: () => (e: { data: Msg }) => { own?.(e); for (const l of [...listeners]) l(e); }, set: (l: Listener | null) => { own = l; } });
+};
 let heard: string[] = [];                                  // the messages the worklets got
 
 function addModule(url: string): void {
@@ -54,7 +63,7 @@ class FakeWorkletNode {
   context = audio.ctx;
   parameters = new Map();
   constructor(_ctx: unknown, name: string, options: { outputChannelCount?: number[]; numberOfOutputs?: number; processorOptions?: object } = {}) {
-    const own: Port = newPort((data) => queueMicrotask(() => { heard.push(String(data?.type)); inner.onmessage?.({ data }); }));
+    const own: Port = withListeners(newPort((data) => queueMicrotask(() => { heard.push(String(data?.type)); inner.onmessage?.({ data }); })));
     const inner: Port = newPort((data) => {
       if (data?.type === 'error') errors.push(String(data.message ?? data.error));
       queueMicrotask(() => own.onmessage?.({ data }));
@@ -205,7 +214,7 @@ engine('pxtone/PxtoneKeyEngine', NOTES, store({ pxtoneFileData: 'piston-collage/
 
 ROWS.GeonkickEngine = [async () => {
   const { GeonkickEngine } = await import('@/engine/geonkick/GeonkickEngine');
-  const e = GeonkickEngine.getInstance();
+  const e = new GeonkickEngine();
   return { ready: () => e.ready(), attack: () => e.triggerNote(60), release: () => e.releaseNote(60) };
 }];
 ROWS.SawteethSynth = [0, 1, 2, 3].map((instrument) => async () => {
@@ -240,4 +249,155 @@ describe('a key let go before the first rendered sample', () => {
     expect(make, `a held key sounds (${errors.join()})`).not.toBeNull();
     expect(tapped!.tail, 'the tail of the tapped key').toBeLessThanOrEqual(Math.max(QUIET, held.tail * 2));
   }, 120_000);
+});
+
+/** All Geonkick instruments shared one engine, which holds one kick: the last preset loaded played on all of them. */
+describe('two Geonkick instruments', () => {
+  const versions = Object.getOwnPropertyDescriptor(process, 'versions')!;
+  beforeEach(() => { Object.defineProperty(process, 'versions', { value: {}, configurable: true }); });
+  afterEach(() => { Object.defineProperty(process, 'versions', versions); });
+  const preset = (name: string) => JSON.parse(readFileSync(resolve(ROOT, `public/geonkick/presets/DSoS/${name}.gkick`), 'utf8')) as Record<string, unknown>;
+  /** The mix of all nodes. */
+  const mix = (seconds: number): Float32Array => {
+    const out = new Float32Array(Math.round((seconds * SR) / BLOCK) * BLOCK);
+    for (let at = 0; at < out.length; at += BLOCK, clock += BLOCK) for (const { proc } of nodes) {
+      const o = [[new Float32Array(BLOCK), new Float32Array(BLOCK)]];
+      proc.process([[]], o, {});
+      o[0][0].forEach((v, i) => { out[at + i] += v; });
+    }
+    return out;
+  };
+  const difference = (a: Float32Array, b: Float32Array) => a.reduce((m, v, i) => Math.max(m, Math.abs(v - b[i])), 0);
+
+  it('each keep their own kick, and one that goes leaves the other playing', async () => {
+    const { GeonkickSynth } = await import('@/engine/geonkick/GeonkickSynth');
+    const { GeonkickEngine } = await import('@/engine/geonkick/GeonkickEngine');
+    const make = async (id: number, name: string) => {
+      const synth = new GeonkickSynth({ preset: preset(name) }, id);
+      const before = heard.length;
+      await until(() => heard.slice(before).includes('enableGroup'));
+      await settle(50);
+      return synth;
+    };
+    const hit = async (synth: { triggerAttack(n: string): void }) => { synth.triggerAttack('A4'); await settle(30); return mix(0.4); };
+    freshContext();
+    const alone = await hit(await make(1, 'Kick'));
+    freshContext();
+    const first = await make(1, 'Kick');
+    const second = await make(2, 'Hi-Hat');
+    const beside = await hit(first);
+    const peak = alone.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    console.log(`[MEASURED] Geonkick kick alone peak ${peak.toFixed(3)}, difference beside a hi-hat instrument ${difference(alone, beside).toFixed(4)}`);
+    expect(peak).toBeGreaterThan(AUDIBLE);
+    expect(difference(alone, beside)).toBeLessThan(peak / 1000);
+    expect(GeonkickEngine.ofInstrument(1)).not.toBe(GeonkickEngine.ofInstrument(2));
+    second.dispose();
+    expect(GeonkickEngine.ofInstrument(2)).toBeNull();
+    expect(GeonkickEngine.ofInstrument(1)?.isDisposed).toBe(false);
+  });
+});
+
+/**
+ * Stop: ToneEngine.releaseAll calls releaseAll(now), or triggerRelease(undefined, now) on a class without it. Some classes
+ * read that as a release of one note, and some worklets dropped it or let notes sent ahead start after it.
+ */
+describe('release-all on Stop', () => {
+  const versions = Object.getOwnPropertyDescriptor(process, 'versions')!;
+  beforeEach(() => { Object.defineProperty(process, 'versions', { value: {}, configurable: true }); });
+  afterEach(() => { Object.defineProperty(process, 'versions', versions); vi.restoreAllMocks(); });
+
+  type Stoppable = { triggerAttack(n: string, t?: number, v?: number): void; triggerRelease(...a: unknown[]): void; releaseAll?(t?: number): void; setChannel?(c: number): void; setPatchRegisters?(r: number[]): void; packRegisters?(): number[] };
+  const RUN: Record<string, () => Stoppable> = {};
+  const more = import.meta.glob<object>('../{openwurli,opl3,dx7,fluidsynth,calf-mono}/*Synth.ts', { eager: true });
+  for (const [path, mod] of [...Object.entries(synths), ...Object.entries(more)]) {
+    const Synth = classes(mod).find((c) => 'triggerAttack' in c.prototype);
+    if (Synth && !('releaseAll' in Synth.prototype && !/Raffo|AMSynth|OPL3/.test(path))) RUN[label(path)] = () => new Synth() as Stoppable;
+  }
+  RUN.WaveSabreSynth = () => new (Object.values(wavesabre)[0] as { WaveSabreSynth: Cls }).WaveSabreSynth('falcon') as Stoppable;
+
+  const DX7_ROM = resolve(ROOT, 'public/roms/dx7/DX7-V1-8.OBJ');
+  if (!existsSync(DX7_ROM)) delete RUN.DX7Synth;
+  /** Seconds a firmware renders before it takes a key. */
+  const BOOT: Record<string, number> = { DX7Synth: 4 };
+
+  /** Classes without releaseAll that are not run here, and why. */
+  const NOT_RUN: Record<string, string> = {
+    ...Object.fromEntries(['ActivisionPro', 'Dss', 'FaceTheMusic', 'FredReplayer', 'FutureComposer', 'Gmc', 'Oktalyzer', 'QuadraComposer', 'SoundControl', 'SoundFactory2', 'SoundFx', 'Synthesis', 'Voodoo']
+      .map((n) => [`${n}Synth`, 'triggerAttack does nothing'])),
+    SuperColliderSynth: 'one voice, its release takes no note', SymphonieSynth: 'release stops the engine', ActionamicsSynth: 'release stops the engine',
+    SteveTurnerSynth: 'one preview voice', SoundMonSynth: 'one preview voice',
+    VSTBridgeSynth: 'needs a plugin descriptor', VibeHostSynth: 'needs a hosted plugin', GeonkickSynth: 'own test below', DX7Synth: 'needs the firmware ROM, which is not in the repository',
+  };
+  it('every synth without releaseAll is run here or named with its reason', () => {
+    const sources = import.meta.glob<string>('../*/*Synth.ts', { eager: true, query: '?raw', import: 'default' });
+    const without = Object.entries(sources).filter(([, src]) => /^ {2}(public |async )*triggerAttack\(/m.test(src) && !src.includes('releaseAll')).map(([path]) => label(path));
+    expect(without.length).toBeGreaterThan(20);
+    expect(without.filter((n) => !(n in RUN) && !(n in NOT_RUN))).toEqual([]);
+  });
+
+  const quiet = () => { if (!process.env.KEYOFF_DEBUG) for (const m of ['log', 'warn', 'error', 'info'] as const) vi.spyOn(console, m).mockImplementation(() => {}); };
+  const stop = (s: Stoppable, t: number) => { if (s.releaseAll) s.releaseAll(t); else s.triggerRelease(undefined, t); };
+  /** Two held notes; `all`: a third just before the stop and a fourth 0.6 s ahead, then release-all. Otherwise the first and the third, each let go by its own release. */
+  async function run(name: string, all: boolean): Promise<{ sound: number; next: number; tail: number }> {
+    freshContext();
+    heard = [];
+    const s = RUN[name]();
+    void (s as unknown as Keys).init?.();
+    const key = (note: string, channel: number, time?: number) => {
+      s.setChannel?.(channel);
+      if (s.setChannel && s.packRegisters) s.setPatchRegisters?.(s.packRegisters());
+      s.triggerAttack(note, time, 1);
+    };
+    key('C4', 0);
+    await until(() => heard.some((t) => /noteOn/i.test(t)));
+    await settle(50);
+    if (BOOT[name]) { render(BOOT[name]); key('C4', 0); }
+    if (all) key('G4', 1);
+    await settle(30);
+    const sound = render(0.3), now = clock / SR;
+    if (all) { key('E4', 2, now + 0.005); key('C5', 3, now + 0.6); stop(s, now + 0.01); }
+    else if (s.triggerRelease.length < 2) s.triggerRelease(now + 0.01);
+    else {
+      s.triggerRelease('C4', now + 0.01);
+      key('E4', 2, now + 0.005);
+      s.triggerRelease('E4', now + 0.01);
+    }
+    await settle(30);
+    render(0.55);
+    const next = render(0.6);
+    render(2);
+    return { sound, next, tail: render(0.5) };
+  }
+  it.each(Object.keys(RUN))('%s: no held note and no note sent ahead sounds on', async (name) => {
+    quiet();
+    const one = await run(name, false), all = await run(name, true);
+    if (process.env.KEYOFF_DEBUG) process.stdout.write(`STOP ${name} one ${one.sound.toFixed(4)} ${one.next.toFixed(5)} ${one.tail.toFixed(5)} | all ${all.sound.toFixed(4)} ${all.next.toFixed(5)} ${all.tail.toFixed(5)} ${errors.join()}\n`);
+    expect(all.sound, `the keys sound (${errors.join()})`).toBeGreaterThan(AUDIBLE);
+    // Three notes were let go against one, so up to three times its release tail
+    expect(all.next, 'after the stop, where the note sent ahead would start').toBeLessThanOrEqual(Math.max(QUIET, one.next * 3));
+    expect(all.tail, 'three seconds after the stop').toBeLessThanOrEqual(Math.max(QUIET, one.tail * 3));
+  }, 120_000);
+
+  it('GeonkickSynth: a kick sent ahead does not start', async () => {
+    quiet();
+    const { GeonkickSynth } = await import('@/engine/geonkick/GeonkickSynth');
+    freshContext();
+    heard = [];
+    const s = new GeonkickSynth({ preset: JSON.parse(readFileSync(resolve(ROOT, 'public/geonkick/presets/DSoS/Kick.gkick'), 'utf8')) as Record<string, unknown> }, 1);
+    await until(() => heard.includes('enableGroup'));
+    await settle(50);
+    const peak = async (halt: boolean) => { const now = clock / SR; s.triggerAttack('A4', now + 0.3); if (halt) s.triggerRelease(undefined, now + 0.01); await settle(30); render(0.25); return render(1); };
+    expect(await peak(false)).toBeGreaterThan(AUDIBLE);
+    render(4);
+    expect(await peak(true)).toBeLessThanOrEqual(QUIET);
+  });
+
+  it('SunVoxModularSynth: drops the rows sent ahead, then lets the note go', async () => {
+    const { SunVoxModularSynth } = await import('@/engine/sunvox-modular/SunVoxModularSynth');
+    const sent: string[] = [];
+    const engine = { sendMessage: (m: Msg) => sent.push(`${m.type} ${m.handle} ${m.moduleId}`), noteOff: (h: number, m: number, t: number) => sent.push(`noteOff ${h} ${m} ${t}`) };
+    const s = Object.assign(Object.create(SunVoxModularSynth.prototype) as object, { engine, _handle: 2, _noteTargetSvId: 5, _settingUp: false, _disposed: false }) as unknown as Stoppable;
+    stop(s, 1.5);
+    expect(sent).toEqual(['cancelNotes 2 5', 'noteOff 2 5 1.5']);
+  });
 });

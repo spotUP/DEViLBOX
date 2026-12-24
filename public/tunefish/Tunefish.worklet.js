@@ -53,8 +53,9 @@ class TunefishProcessor extends AudioWorkletProcessor {
           break;
         case 'allNotesOff':
           if (this.ready && this.tunefish_all_notes_off) {
-            this.noteEvents.cancelFrom((data && data.time) ?? currentTime);
-            this.tunefish_all_notes_off(this.synth);
+            // Cancels the notes scheduled at or after it: on Stop the replayer has already sent the coming rows
+            this.noteEvents.cancelFrom(data.time ?? currentTime);
+            if (this.noteEvents.push({ type, ...data }, currentTime)) this.tunefish_all_notes_off(this.synth);
           }
           break;
         case 'setParameter':
@@ -151,6 +152,7 @@ class TunefishProcessor extends AudioWorkletProcessor {
       const now = currentTime + done / sampleRate;
       this.noteEvents.drain(now, (ev) => {
         if (ev.type === 'noteOn') this.tunefish_note_on(this.synth, ev.note, ev.velocity);
+        else if (ev.type === 'allNotesOff') this.tunefish_all_notes_off(this.synth);
         else this.tunefish_note_off(this.synth, ev.note);
       });
       const off = this.noteEvents.nextOffset(now, blockSize - done, sampleRate);

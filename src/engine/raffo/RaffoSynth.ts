@@ -355,6 +355,13 @@ export class RaffoSynthEngine implements DevilboxSynth {
     return this;
   }
 
+  /** Stop: every held note and every note sent ahead. triggerRelease ends only the current note. */
+  releaseAll(time?: number): void {
+    this._currentNote = -1;
+    this.pendingNotes.length = 0;
+    if (this.isInitialized) this._worklet?.port.postMessage({ type: 'allNotesOff', time });
+  }
+
   set(param: string, value: number): void {
     const index = CONFIG_KEYS.indexOf(param as keyof RaffoSynthConfig);
     if (index >= 0) {

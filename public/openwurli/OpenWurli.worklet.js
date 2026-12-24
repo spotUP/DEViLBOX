@@ -41,7 +41,7 @@ class OpenWurliProcessor extends AudioWorkletProcessor {
       case 'allNotesOff':
         if (this.ready) {
           this.noteEvents.cancelFrom(msg.time ?? currentTime);
-          this.module._owAllNotesOff();
+          if (this.noteEvents.push(msg, currentTime)) this.module._owAllNotesOff();
         }
         break;
       case 'setParam':
@@ -167,6 +167,7 @@ class OpenWurliProcessor extends AudioWorkletProcessor {
       const now = currentTime + done / sampleRate;
       this.noteEvents.drain(now, (ev) => {
         if (ev.type === 'noteOn') this.module._owNoteOn(ev.note, ev.velocity);
+        else if (ev.type === 'allNotesOff') this.module._owAllNotesOff();
         else this.module._owNoteOff(ev.note);
       });
       const off = this.noteEvents.nextOffset(now, numSamples - done, sampleRate);

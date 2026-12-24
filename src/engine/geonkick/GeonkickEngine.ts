@@ -1,5 +1,5 @@
 /**
- * GeonkickEngine.ts — singleton WASM wrapper for the Geonkick percussion synth.
+ * GeonkickEngine.ts — WASM wrapper, one engine per instrument, for the Geonkick percussion synth.
  *
  * Geonkick bakes each kick sample offline via its synth engine, then reads
  * from the baked buffer when a note is triggered. The worklet handles the
@@ -11,7 +11,6 @@
  * -length point lists) and preset loading come in a follow-up.
  */
 
-import { getDevilboxAudioContext } from '@/utils/audio-context';
 import {
   WASMSingletonBase,
   createWASMAssetsCache,
@@ -91,34 +90,24 @@ function serializeEnvelopePoints(points: GeonkickEnvelopePoint[]): Float32Array 
 }
 
 export class GeonkickEngine extends WASMSingletonBase {
-  private static instance: GeonkickEngine | null = null;
+  private static byInstrument = new Map<number, GeonkickEngine>();
   private static cache: WASMAssetsCache = createWASMAssetsCache();
+  private readonly instrumentId?: number;
 
   /** A synth, not a song's player: the preset import reads it without a song. */
   override get outlivesSong(): boolean { return true; }
 
-  private constructor() {
+  /** The kernel holds one kick, so each GeonkickSynth makes its own engine. The editor finds it by instrument id. */
+  constructor(instrumentId?: number) {
     super();
+    this.instrumentId = instrumentId;
+    if (instrumentId !== undefined) GeonkickEngine.byInstrument.set(instrumentId, this);
     this.initialize(GeonkickEngine.cache);
   }
 
-  static getInstance(): GeonkickEngine {
-    const currentCtx = getDevilboxAudioContext();
-    if (
-      !GeonkickEngine.instance ||
-      GeonkickEngine.instance._disposed ||
-      GeonkickEngine.instance.audioContext !== currentCtx
-    ) {
-      if (GeonkickEngine.instance && !GeonkickEngine.instance._disposed) {
-        GeonkickEngine.instance.dispose();
-      }
-      GeonkickEngine.instance = new GeonkickEngine();
-    }
-    return GeonkickEngine.instance;
-  }
-
-  static hasInstance(): boolean {
-    return !!GeonkickEngine.instance && !GeonkickEngine.instance._disposed;
+  /** The engine the instrument plays, or null while it has none: its synth applies the stored preset when it is made. */
+  static ofInstrument(instrumentId: number): GeonkickEngine | null {
+    return GeonkickEngine.byInstrument.get(instrumentId) ?? null;
   }
 
   protected getLoaderConfig(): WASMLoaderConfig {
@@ -173,6 +162,11 @@ export class GeonkickEngine extends WASMSingletonBase {
       note: note | 0,
       time,
     });
+  }
+
+  /** Release every held note and drop the notes sent ahead. */
+  releaseAllNotes(time?: number): void {
+    this.postKey({ type: 'allNotesOff', time });
   }
 
   /** Set the kick length in seconds (0.05..4.0). Triggers a rebake. */
@@ -410,8 +404,8 @@ export class GeonkickEngine extends WASMSingletonBase {
     } catch {
       /* ignore */
     }
-    if (GeonkickEngine.instance === this) {
-      GeonkickEngine.instance = null;
+    if (this.instrumentId !== undefined && GeonkickEngine.byInstrument.get(this.instrumentId) === this) {
+      GeonkickEngine.byInstrument.delete(this.instrumentId);
     }
   }
 }

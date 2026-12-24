@@ -11,6 +11,7 @@ class SfizzProcessor extends AudioWorkletProcessor {
     super();
     // Notes sent ahead with a `time` wait here for their frame (see shared/timedEventQueue.js)
     this.noteEvents = new TimedEventQueue();
+    this.held = new Set(); // keyed notes: all-notes-off lets go only these, a note-off can start a release sample
     this.engine = null;
     this.module = null;
     this.outputPtrL = 0;
@@ -64,7 +65,10 @@ class SfizzProcessor extends AudioWorkletProcessor {
 
       case 'allNotesOff':
         // Cancels the notes scheduled at or after it: on Stop the replayer has already sent the coming rows
-        this.noteEvents.cancelFrom(data.time ?? currentTime);
+        if (this.engine) {
+          this.noteEvents.cancelFrom(data.time ?? currentTime);
+          if (this.noteEvents.push(data, currentTime)) this.applyNoteEvent(data);
+        }
         break;
 
       case 'cc':
@@ -430,7 +434,10 @@ class SfizzProcessor extends AudioWorkletProcessor {
   }
 
   applyNoteEvent(ev) {
+    if (ev.type === 'noteOn') this.held.add(ev.note);
+    else if (ev.type === 'noteOff') this.held.delete(ev.note);
     switch (ev.type) {
+      case 'allNotesOff': for (const note of [...this.held]) this.applyNoteEvent({ type: 'noteOff', note }); break;
       case 'noteOn': this.module._sfizz_bridge_note_on(this.engine, ev.delay || 0, ev.note, ev.velocity); break;
       case 'noteOff': this.module._sfizz_bridge_note_off(this.engine, ev.delay || 0, ev.note, ev.velocity || 0); break;
     }

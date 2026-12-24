@@ -148,7 +148,7 @@ describe('a failed worklet module load', () => {
 
   // One waiter per engine that starts by itself: told of the failure, and ready on the next wait.
   it.each<[string, () => () => Promise<unknown>]>([
-    ['Geonkick', () => () => GeonkickEngine.getInstance().ready()],
+    ['Geonkick', () => { const e = new GeonkickEngine(); return () => e.ready(); }],
     ['SunVox', () => () => SunVoxEngine.getInstance().ready()],
     ['SunTronicResampler', () => () => SunTronicSongEngine.getInstance().ready()],
     ['GTUltra', () => {

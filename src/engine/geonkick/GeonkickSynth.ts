@@ -1,12 +1,9 @@
 /**
- * GeonkickSynth — DevilboxSynth wrapper around the singleton GeonkickEngine.
+ * GeonkickSynth — DevilboxSynth wrapper around its own GeonkickEngine.
  *
- * The wrapper exists so the SynthRegistry can hand out a fresh instance
- * per channel even though the underlying WASM engine is one-per-AudioContext
- * (Geonkick is currently built with -DGEONKICK_SINGLE = single-instrument
- * kit). All wrappers share the engine; loading a preset on one wrapper
- * affects every channel using the synth. The registry sets `sharedInstance`
- * so the channel router only ever creates one wrapper anyway.
+ * Geonkick is built with -DGEONKICK_SINGLE: one engine holds one kick, so every
+ * instrument has an engine to itself. The registry sets `sharedInstance`, so all
+ * channels that play the instrument use the one synth.
  */
 
 import { noteToMidi } from '@/utils/audio-context';
@@ -22,8 +19,8 @@ export class GeonkickSynth implements DevilboxSynth {
   private engine: GeonkickEngine;
   private _disposed = false;
 
-  constructor(config?: GeonkickConfig) {
-    this.engine = GeonkickEngine.getInstance();
+  constructor(config?: GeonkickConfig, instrumentId?: number) {
+    this.engine = new GeonkickEngine(instrumentId);
     this.output = this.engine.output;
 
     if (config?.preset) {
@@ -49,8 +46,8 @@ export class GeonkickSynth implements DevilboxSynth {
 
   triggerRelease(note?: string | number, time?: number): void {
     if (this._disposed) return;
-    const midi = note !== undefined ? noteToMidi(note) : 69;
-    this.engine.releaseNote(midi, time);
+    if (note === undefined) this.engine.releaseAllNotes(time);
+    else this.engine.releaseNote(noteToMidi(note), time);
   }
 
   triggerAttackRelease(
@@ -85,8 +82,8 @@ export class GeonkickSynth implements DevilboxSynth {
   }
 
   dispose(): void {
-    // Engine is a singleton shared across channels — never dispose it
-    // from a per-instrument wrapper, only mark this wrapper as inactive.
+    if (this._disposed) return;
     this._disposed = true;
+    this.engine.dispose();
   }
 }

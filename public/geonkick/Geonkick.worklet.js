@@ -28,6 +28,7 @@ class GeonkickProcessor extends AudioWorkletProcessor {
 
     // Notes scheduled ahead wait here until their frame (see public/shared/timedEventQueue.js)
     this.noteEvents = new TimedEventQueue();
+    this.held = new Set(); // keyed notes: the WASM has no all-notes-off
 
     this.port.onmessage = (event) => this.handleMessage(event.data);
   }
@@ -45,6 +46,12 @@ class GeonkickProcessor extends AudioWorkletProcessor {
     switch (data.type) {
       case 'noteOn':
       case 'noteOff':
+        if (this.noteEvents.push(data, currentTime)) this.applyNoteEvent(data);
+        break;
+
+      case 'allNotesOff':
+        // Cancels the notes scheduled at or after it: on Stop the replayer has already sent the coming rows
+        this.noteEvents.cancelFrom(data.time ?? currentTime);
         if (this.noteEvents.push(data, currentTime)) this.applyNoteEvent(data);
         break;
       case 'setLength':
@@ -213,6 +220,12 @@ class GeonkickProcessor extends AudioWorkletProcessor {
 
   applyNoteEvent(ev) {
     if (!this.initialized || !this.handle) return;
+    if (ev.type === 'allNotesOff') {
+      for (const note of [...this.held]) this.applyNoteEvent({ type: 'noteOff', note });
+      return;
+    }
+    if (ev.type === 'noteOn') this.held.add(ev.note);
+    else this.held.delete(ev.note);
     if (ev.type === 'noteOn') this.wasm._gk_wasm_key_pressed(this.handle, 1, ev.note | 0, ev.velocity | 0);
     else this.wasm._gk_wasm_key_pressed(this.handle, 0, ev.note | 0, 0);
   }

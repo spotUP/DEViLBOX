@@ -146,12 +146,25 @@ export class UpRoughSoftsynth implements DevilboxSynth {
     const midi = note === undefined ? undefined : this.midiOf(note);
     for (const entry of this.playing) {
       if (entry.released || entry.startAt > t || (midi !== undefined && entry.midi !== midi)) continue;
-      entry.released = true;
-      const param = entry.gain.gain;
-      if (typeof param.cancelAndHoldAtTime === 'function') param.cancelAndHoldAtTime(t);
-      else { param.cancelScheduledValues(t); param.setValueAtTime(param.value, t); }
-      param.linearRampToValueAtTime(0, t + RELEASE_FADE_SEC);
-      entry.src.stop(t + RELEASE_FADE_SEC);
+      this.fadeOut(entry, t);
+    }
+  }
+
+  private fadeOut(entry: Playing, t: number): void {
+    entry.released = true;
+    const param = entry.gain.gain;
+    if (typeof param.cancelAndHoldAtTime === 'function') param.cancelAndHoldAtTime(t);
+    else { param.cancelScheduledValues(t); param.setValueAtTime(param.value, t); }
+    param.linearRampToValueAtTime(0, t + RELEASE_FADE_SEC);
+    entry.src.stop(t + RELEASE_FADE_SEC);
+  }
+
+  /** Stop: fades what sounds, the one-shot drums too, and drops the notes scheduled ahead (a stop before the start plays nothing). */
+  releaseAll(time?: number): void {
+    const t = time ?? this.ctx.currentTime;
+    for (const entry of this.playing) {
+      if (entry.startAt > t) entry.src.stop(t);
+      else if (!entry.released) this.fadeOut(entry, t);
     }
   }
 

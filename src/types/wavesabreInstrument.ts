@@ -209,9 +209,16 @@ export const DEFAULT_SLAUGHTER_CONFIG: SlaughterConfig = {
   spread: 0.5,
 };
 
+/**
+ * Instrument volume (dB) a new Falcon or Slaughter and every preset starts with: their engines are about 12 dB quieter
+ * than the other synths. Not a type-wide volumeOffsetDb: that would also raise saved songs and Renoise imports.
+ */
+export const WAVESABRE_START_VOLUME_DB = 0;
+
+/** Patch of a new instrument. DEFAULT_FALCON_CONFIG keeps its quiet gain: a saved instrument without a patch plays it. */
 export const DEFAULT_WAVESABRE_INSTRUMENT: WaveSabreInstrumentConfig = {
   synthType: 'falcon',
-  falcon: { ...DEFAULT_FALCON_CONFIG },
+  falcon: { ...DEFAULT_FALCON_CONFIG, gain: 1 },
   slaughter: { ...DEFAULT_SLAUGHTER_CONFIG },
 };
 

@@ -237,6 +237,13 @@ export class OidosSynth implements DevilboxSynth {
     });
   }
 
+  allNotesOff(time?: number): void {
+    this.postKey({
+      type: 'allNotesOff',
+      data: { time },
+    });
+  }
+
   private noteToMidi(note: string): number {
     const match = note.match(/^([A-Ga-g])([#b]?)(-?\d+)$/);
     if (!match) return 60;
@@ -256,8 +263,9 @@ export class OidosSynth implements DevilboxSynth {
     this.noteOn(note, velocity, time);
   }
 
-  triggerRelease(note: string | number, time?: number): void {
-    this.noteOff(note, time);
+  triggerRelease(note?: string | number, time?: number): void {
+    if (note === undefined) this.allNotesOff(time);
+    else this.noteOff(note, time);
   }
 
   triggerAttackRelease(
