@@ -771,6 +771,11 @@ describe('furnaceToFamistudio', () => {
     const song = music({ 0: { 0: { ...A4, ...fx(0xec, 0x03) } } });
     expect(has(song.music, [0x48, 3])).toBe(true);
   });
+  // carve_your_own_path: EC02 on the last row of the song was dropped, so the notes rang one frame longer before the repeat.
+  it('cuts a note on the last row of the song, but not when the cut is due after it', () => {
+    const last = (ticks: number): boolean => has(music({ 0: { 0: A4, 15: fx(0xec, ticks) } }).music, [0x48, ticks]);
+    expect([last(2), last(6)]).toEqual([true, false]);
+  });
   it('maps E5 fine pitch to 0x4e', () => {
     const song = music({ 0: { 0: { ...A4, ...fx(0xe5, 0xa0) } } });
     expect(song.music.includes(0x4e)).toBe(true);

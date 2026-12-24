@@ -1308,6 +1308,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     }
     /** End of the pass row i belongs to: look-aheads stop there, as the first pass always did. */
     const lim = (i: number): number => (i < n1 ? n1 : seq.length);
+    /** Frame of the row after row i; the last row of a pass ends where the song repeats. */
+    const nextFrame = (i: number): number => (i + 1 < lim(i) ? seq[i + 1].frame : Math.ceil((i < n1 ? songEndT : loopEndT) - 0.5));
     /** Frames from row i to the next note on this channel (+600 when none follows in i's pass): the span a lossy row excuses. */
     const noteSpan = (i: number): { from: number; to: number } => {
       let j = i + 1;
@@ -1437,7 +1439,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
       const v = p1Vol >= 0 ? p1Vol : p1Slid ? Math.round(fds && ch === 5 ? now / 2 : now) : top;
       return [...volOp(Math.max(0, Math.min(top, v))), ...b.slideOps];
     };
-    let ri = 0, loopTarget = -1, loopPassAt = 0, p1Vol = -1, p1FdsC = 32, retry = false, run: (Mark & { to: number }) | null = null;
+    let ri = 0, loopTarget = -1, loopPassAt = 0, loopRowsAt = 0, p1Vol = -1, p1FdsC = 32, retry = false, run: (Mark & { to: number }) | null = null;
     const converge = (mk: Mark & { to: number }): void => {
       out.length = mk.at; ev.length = mk.ev; efx.length = mk.efx; pitchLossy.length = mk.pl; empty = 0;
       for (const [k, id] of envKey) if (id >= mk.envs) envKey.delete(k);
@@ -1481,6 +1483,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           // A volume op ends the driver's slide, so one that runs at the loop target is sent again.
           if (restoreVol) out.push(...loopVolOps(b, seq[loopRi].frame));
         }
+        if (pass2) loopRowsAt = out.length;
       }
       for (let r = 0; r < orderLen[o]; r++, ri++) {
         const q = pass2 ? pass1[ri - n1 + loopRi] : null;
@@ -1658,11 +1661,19 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           // reached pitch to the new note (carve_your_own_path triangle pattern 1 rows 12-13: B-4 G-5 0308, then A-5).
           const portaFrom = !slideFx && n > 0 && portaLeft ? portaLeft[0] : 0;
           if (portaFrom) [slideFx, slideVal] = [0x03, portaLeft![1]];
+          const portaRuns = !!portaLeft;
           if (n > 0 || slideFx) portaLeft = null;
           // A 03 to a new note: Furnace slides without a note-on, so the instrument macros run on from where they are, unless
           // resetMacroOnPorta restarts them (oby1_ingame pulse2 order 10 row 30: duty macro back at step 0), then the slide attacks.
           const portaNote = slideFx === 0x03 && n > 0 && curNote > 0 && n !== (portaFrom || curNote) && slideVal > 0;
           const macRst = portaNote && m.compatFlags?.resetMacroOnPorta === true;
+          // A 03 to the note the last slide reached (or rounded to, slideRem units off): Furnace only sets the porta target again
+          // (playback.cpp "change the portamento target"), no note-on, so the macros run on (Famitune1 VRC6 pulse 2 order 4 row 12:
+          // 0312 to the D#4 half a semitone past 0106; an attack played volume 10 where Furnace holds 7).
+          // buggyPortaAfterSlide starts no porta on an unchanged pattern note: kept as an attack.
+          const portaHeld = slideFx === 0x03 && n > 0 && n === curNote && slideVal > 0 && keyOnBefore && !portaRuns && Number.isNaN(nReal)
+            && curInsIdx === insWas && !m.compatFlags?.resetMacroOnPorta && !m.compatFlags?.buggyPortaAfterSlide;
+          const heldLands = portaHeld && Math.abs(slideRem) <= slideVal * slideUnit; // the first porta tick covers the rest
           const src = n > 0 ? n : curNote;
           const rem = n > 0 ? 0 : slideRem; // a note sets the pitch to the note
           if (n > 0 || slideFx) slideRem = 0;
@@ -1960,7 +1971,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // shortcut: the running envelope keeps the old note's step offsets; exact while the arp holds a zero step, upgrade if a song shows a looping one.
             const fp = fineRaw - 128;
             const arpSteps = pid < 0 && linear && (tonal || (expWave && !curIns?.macros.some((mc) => mc.code === MACRO_PITCH && mc.length > 0))) && (fp || fineUnderArp)
-              ? (arpXY !== 0 ? { vals: arp00(), loop: 0 } : n > 0 && (!portaNote || macRst) ? insArp : n === 0 && fineUnderArp ? arpFrom(insArp!, seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0) - insArpAt) : null) : null;
+              ? (arpXY !== 0 ? { vals: arp00(), loop: 0 } : n > 0 && ((!portaNote && !portaHeld) || macRst) ? insArp : n === 0 && fineUnderArp ? arpFrom(insArp!, seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0) - insArpAt) : null) : null;
             if (arpSteps && arpSteps.vals.some((v) => v !== 0)) {
               const sn = src || 46, fineAt = (k: number): number => expWave ? expOffset(k, fp) : perClamped(k, fp) - pulsePeriod(k);
               const F = fineAt(sn), d = arpSteps.vals.map((v) => fineAt(Math.max(1, Math.min(96, sn + v))) - F);
@@ -2024,7 +2035,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           // drops a pending 0x48 on the next attack, so the cut is sent on the row where it lands (see below).
           if (withCuts && cutTicks > 0) {
             const at = seq[ri].frame + Math.round(cutTicks * perTick);
-            if ((m.compatFlags?.delayBehavior ?? 2) === 2 || (ri + 1 < lim(ri) && at < seq[ri + 1].frame)) pendCut = at;
+            if ((m.compatFlags?.delayBehavior ?? 2) === 2 || at < nextFrame(ri)) pendCut = at;
           }
           if (cell.volume >= 0) {
             if (ch === DPCM_CH) lossy.add('volume column on DPCM');
@@ -2142,6 +2153,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 // A porta note does not restart the instrument's arp macro (Furnace sends no note-on, the driver's 0x43 keeps the envelopes).
                 if (!macRst && insArpWas && curInsIdx === insWas) { insArp = insArpWas; insArpAt = arpWas; }
                 mag = linear ? linStep(from, to, slideVal * slideUnit / 128) : 2 * slideVal * perFrame;
+              } else if (portaHeld) {
+                noAttack = true;
+                if (insArpWas) { insArp = insArpWas; insArpAt = arpWas; }
               }
             } else if (slideFx === 0x01 || slideFx === 0x02) {
               if (slideVal > 0) {
@@ -2387,6 +2401,16 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             const portaSpeed = slideFx === 0x03 ? slideVal : slideFx === 0xe1 || slideFx === 0xe2 ? (slideVal >> 4) * 4 : 0;
             const rowTick = !m.compatFlags?.noSlidesOnFirstTick && to !== from && mag > 127.5
               && (linear ? portaSpeed * slideUnit >= Math.abs(to - from) * 128 : portaSpeed >= Math.abs(pFrom(from) - pFrom(to)));
+            // A no-attack slide keeps the previous slide envelope's end offset: zero it with a one-step envelope (the
+            // next note row's 0x4a hands back the instrument envelope with the offset kept at 0).
+            // A relative step holds -64..63 (encodeEnvelope clamps): one [-242] step left the engine at 178 (turtle_byte
+            // pulse1 frame 403, measured famistudio_pitch_env_value), so cancel in steps of at most 64.
+            const cancelCarry = (): void => {
+              if (!noAttack || !envCarry || vibOn !== -1) return;
+              const cancel: number[] = [];
+              for (let left = -envCarry; left !== 0; left -= cancel[cancel.length - 1]) cancel.push(Math.max(-64, Math.min(63, left)));
+              vibOn = envId(encodeEnvelope(cancel, -1, -1, 'pitch', true)); ops.push(0x49, { env: vibOn }); envCarry = 0; ovr = null;
+            };
             if (envTo) { /* sent as a pitch envelope above */ } else if (rowTick) {
               if (noAttack) tail.push(0x43);
               rowByte = to >= 13 && to <= 75 ? [to - 12] : [0x40, to];
@@ -2400,18 +2424,13 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               // one_sided_love triangle frame 295 (148 -> 132): Furnace steps 3,3,4,3,3 periods, no constant FamiStudio step does.
               if (curveErr > 0 && !(Math.abs(to - from) > 2) && mag <= 127.5) { lossy.add('pitch slide curve not reachable with a constant FamiStudio step'); markPitchLossy(); }
               slide = [step & 0xff, from, to];
-              // A no-attack slide keeps the previous slide envelope's end offset: zero it with a one-step envelope (the
-              // next note row's 0x4a hands back the instrument envelope with the offset kept at 0).
-              // A relative step holds -64..63 (encodeEnvelope clamps): one [-242] step left the engine at 178 (turtle_byte
-              // pulse1 frame 403, measured famistudio_pitch_env_value), so cancel in steps of at most 64.
-              if (noAttack && envCarry && vibOn === -1) {
-                const cancel: number[] = [];
-                for (let left = -envCarry; left !== 0; left -= cancel[cancel.length - 1]) cancel.push(Math.max(-64, Math.min(63, left)));
-                vibOn = envId(encodeEnvelope(cancel, -1, -1, 'pitch', true)); ops.push(0x49, { env: vibOn }); envCarry = 0; ovr = null;
-              }
+              cancelCarry();
               rowByte = null;
               if (n > 0) hasNotes = true;
-            } else if (slideVal > 0) { lossy.add('slide shorter than a semitone'); markPitchLossy(); }
+            } else {
+              if (portaHeld) { cancelCarry(); tail.push(0x43); }
+              if (slideVal > 0 && !heldLands) { lossy.add('slide shorter than a semitone'); markPitchLossy(); }
+            }
           }
           if (pidSlideTo) landed = pidSlideTo; // the slide rides in the pitch-macro envelope (above): Furnace's note is the target
           if (slide || envTo || landed) curNote = slide ? slide[2] : envTo || landed;
@@ -2425,8 +2444,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           }
         }
         // Send the pending cut on the row it lands in (Future_Re-ference triangle EC03 on rows 3 apart at 1.5 frames per row).
-        if (pendCut >= 0 && (pendCut < seq[ri].frame || ri + 1 >= lim(ri))) pendCut = -1;
-        else if (pendCut >= 0 && pendCut < seq[ri + 1].frame) { ops.push(0x48, Math.min(255, pendCut - seq[ri].frame)); pendCut = -1; }
+        // shortcut: a cut that runs past the last row of a pass is dropped; needs a cut at the loop target of its own when a song does that.
+        if (pendCut >= 0 && (pendCut < seq[ri].frame || (ri + 1 >= lim(ri) && pendCut >= nextFrame(ri)))) pendCut = -1;
+        else if (pendCut >= 0 && pendCut < nextFrame(ri)) { ops.push(0x48, Math.min(255, pendCut - seq[ri].frame)); pendCut = -1; }
         if (slide) { tail.push(...(noAttack ? [0x43] : []), 0x50, ...slide); }
         const cont = slideCont.get(ri);
         if (cont !== undefined && vibOn === slideEnv && slideEnv >= 0) { tail.push(0x49, { env: cont }); vibOn = slideEnv = cont; }
@@ -2462,6 +2482,11 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     if (!withLoop && slideOps.join() !== loopSlide) lossy.add('volume slide 0Axy running on one pass of the loop target only');
     if (loopTarget < 0 && run) converge(run);
     if (loopTarget < 0) loopTarget = loopPassAt;
+    // The driver steps envelopes once per console frame (famistudio_ca65.s, famistudio_update @env_process), so off the console's rate a
+    // note's steps are resampled for its own sub-frame phase. A loop that is not whole frames long moves that phase on every pass, and the
+    // stream holds two passes: from the third on, notes play the second pass's phases (Famitune1, 56 Hz, 6582.86 frames: frame 13176).
+    if (macroRate !== 1 && hasNotes && ch !== DPCM_CH && !wholeShift(loopEndT - songEndT) && (!withLoop || out.length > loopRowsAt))
+      lossy.add(`tick rate ${s.hz} Hz: macros, arpeggios and vibrato can be one song tick early or late when the song repeats`);
     flush();
     if (resetLoop && !withLoop && ch === DPCM_CH) out.push(...CHIP_RESET);
     else if (resetLoop && !withLoop && p1St && (lastVol !== p1Vol || volSlid)) out.push(...loopVolOps(p1St, seq[loopRi].frame));

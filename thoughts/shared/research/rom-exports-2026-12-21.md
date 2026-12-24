@@ -877,3 +877,35 @@ State when written: code changed, no queued test or trace had run yet. "Expected
   period, Furnace evenly in pitch. It is in the export's loss list.
 - Read the traces with `python3 /private/tmp/claude-501/s/230174831930/scratchpad/rom38/an.py <json>`.
 
+## rom40 (2026-12-24): Famitune1, Rise pulse 2, oby1
+
+- **Famitune1.** Frame 9 was the check (56 Hz ticks put one frame late, corrected in rom38). `nesExpansionLockstep.test.ts` now also counts
+  `offTick`: ROM frames that equal no song tick within one tick of their time. Before the fix: 19 / 47 / 20 of 13,822 frames.
+- **Converter fault.** Order 4 row 12, VRC6 pulse 2: 0312 to D#4 after 0106 had come within half a semitone of it. The converter rounded
+  the reached pitch to D#4, saw no distance to slide and sent a plain note, which restarted the volume macro. Furnace sends no note-on
+  while a porta runs (playback.cpp, "change the portamento target"). Fixed as `portaHeld` in `famistudioSong.ts`.
+- **Rise pulse 2, frames 14393 to 14420.** No difference: the channel is silent on both sides, and from 14420 the periods are equal.
+  The export's warning is a prediction by the converter (`lateOvr`), not a driver limit.
+- **oby1_ingame.** 11,501 frames, no difference on the three VRC6 channels.
+- **Open: Famitune1 after the loop.** From frame 13,166 the envelopes run up to about one song tick (18 ms) early or late. The loop pass is
+  not dropped (16,308 bytes, no entry in the loss list), so its start phases are the next thing to trace.
+- **Small limit.** Triangle, order 13 row 12 (frames 5426 and 12009): the 03 has 88 of 128 units left at 72 per tick, so Furnace needs two
+  ticks; the ROM plays the target at once. It is in the loss list.
+- Status: the tests and the whole-song trace of the fix were still queued when this was written (ledger row ROM40).
+
+## rom41 (2026-12-24): the four older expansion differences
+
+Whole songs, Furnace's dispatch against the ROM in Mesen2, expansion channels only.
+
+- **one_sided_love (MMC5, 10,517 frames) and smashtv (VRC6, 10,817 frames):** no frame differs in on/off, pitch, volume or tone. Fixed by earlier work.
+- **carve_your_own_path (N163, 16,827 frames):** the volume slide at 16803-16823 is right. One other frame was wrong on channels 1-4: 13623, the last
+  frame before the song repeats, rang on. Order 65 row 63 has EC02; the converter dropped every note cut on the last row of a pass because
+  it compared the cut with the next row, and there is none. `nextFrame` in `famistudioSong.ts` now uses the frame where the song repeats. After: 0.
+  Channel 6 keeps 752 frames over 3 cents (driver pitch step, in the loss list). The other 20 convertible songs keep the same bytes.
+- **Famitune1 (56 Hz), corrects "Open: Famitune1 after the loop" above.** The loop pass is right: frames 0-13,165 have 0 differences. One pass is
+  6,144 ticks = 6,582.86 frames, so frame 13,166 starts the third pass, which needs a third sub-frame phase. The ROM replays the second pass's
+  bytes. The phase returns after 7 passes and the music area has 76 bytes left. Engine limit: `famistudio_update` steps the envelopes once per
+  console frame (`famistudio_ca65.s`, `@update_envelopes`, line 4224); the tempo gates only the rows. 126 / 120 / 146 frames remain. This
+  was not in the loss list; it is now ("... one song tick early or late when the song repeats").
+- **Open, read from the code only:** the compatibility flag `oneTickCut` (Furnace adds a one-tick gap before each note) is not read by the
+  converter and not reported. No song in public/data/songs/furnace/nes sets it. A cut that runs past the last row of a pass is still dropped.

@@ -22,6 +22,16 @@ describe('FamiStudio export: loop pass and mid-song tempo', () => {
     expect(song.sizes.streams[0]).toBeGreaterThan(1400); // pulse 1 with its loop pass (1663 bytes; 1019 without)
   }, 300_000);
 
+  // The loop pass is 6582.86 frames long, so the third pass needs macro steps at a third phase; the stream holds two passes
+  // (whole-song trace: 0 differences up to frame 13,165, 126 / 120 / 146 frames on the VRC6 channels in the 656 after it).
+  it('names the macro steps that shift when a song off the console rate repeats, and only then', async () => {
+    const m = await parse('Famitune1.fur');
+    const shifts = (hz: number): number =>
+      furnaceToFamistudio({ ...m, subsongs: m.subsongs.map((x) => ({ ...x, hz })) }, 0, 0x2000).lossy.filter((l) => l.includes('when the song repeats')).length;
+    // 6,144 ticks: 6582.86 frames at 56 Hz, 7680 at 48 Hz (every pass has the same phases).
+    expect([shifts(56), shifts(48), shifts(60)]).toEqual([1, 0, 0]);
+  }, 300_000);
+
   // Byte-Sized Bop: FD68 on order 8 slows the rows by 155/104; ignoring it put every later row on the wrong frame.
   it('Byte-Sized Bop applies the FDxx virtual tempo change', async () => {
     const song = await convert('Byte-Sized Bop.fur');

@@ -90,7 +90,22 @@ function voices(chip: Chip, ticks: Tick[], channels: number): Voice[][] {
   });
 }
 
-interface Result { chip: Chip; frames: number; lag: number; channels: Array<{ sounding: number; onOff: number; pitch: number; /** pitch differs from the console frame and both its neighbours */ wrong: number; cents: number; vol: number; tone: number; first?: string }>; lossy: string[]; want: Voice[][]; got: Voice[][] }
+/** Frames of `got` that sound like none of the song ticks within one tick of their time (`ratio` ticks per frame), taken in order. Off 60 Hz
+ *  a frame may hold the tick before or after its own; the frame comparison calls that a difference, this one does not. */
+function framesOffTick(ticks: Voice[], got: Voice[], ratio: number): number[] {
+  const key = (v: Voice | undefined): string => (v ? `${v.pitch} ${v.vol} ${v.tone}` : '');
+  const off: number[] = [];
+  let reach: number[] | null = null;
+  got.forEach((v, t) => {
+    const near = [-1, 0, 1, 2].map((d) => Math.floor(t * ratio) + d).filter((k) => k >= 0 && Math.abs(k - t * ratio) <= 1 && k < ticks.length);
+    const prev: number[] | null = reach, next = near.filter((k) => key(ticks[k]) === key(v) && (!prev || prev.some((p) => k >= p && k <= p + 2)));
+    if (!next.length) off.push(t);
+    reach = next.length ? next : null;
+  });
+  return off;
+}
+
+interface Result { chip: Chip; frames: number; lag: number; channels: Array<{ sounding: number; onOff: number; pitch: number; /** pitch differs from the console frame and both its neighbours */ wrong: number; cents: number; vol: number; tone: number; first?: string; /** frames whose sound is no song tick next to them, in order */ offTick: number; firstOffTick?: string }>; lossy: string[]; want: Voice[][]; got: Voice[][]; wantTicks: Voice[][] }
 
 async function compare(rel: string, chip: Chip, seconds: number): Promise<Result> {
   const bytes = readSong(rel);
@@ -113,6 +128,9 @@ async function compare(rel: string, chip: Chip, seconds: number): Promise<Result
   const ref: Tick[] = Array.from({ length: frames }, () => []);
   const events = batchesToNesEvents(batches), t0 = events[0]?.sample ?? 0;
   for (const e of events) if (e.kind !== 'control' && e.chip === chip) ref[Math.ceil((e.sample - t0) / perFrame - 0.52)]?.push([e.addr, e.value]);
+  const songHz = m.subsongs[0].hz;
+  const tickRef: Tick[] = Array.from({ length: Math.ceil((frames + 60) * songHz / (song.pal ? 50 : 60)) }, () => []);
+  for (const e of events) if (e.kind !== 'control' && e.chip === chip) tickRef[Math.round((e.sample - t0) * songHz / 44100)]?.push([e.addr, e.value]);
   const nmi = rom[meta.prgOffset + 0x7ffa] | (rom[meta.prgOffset + 0x7ffb] << 8);
   const bus = mesen(rom, frames + 60, Math.ceil(frames / 20) + 60, [...APU_RANGES, ...RANGES[chip]], { tickAddress: nmi, region: song.pal ? undefined : 'Ntsc' }).writes;
   const channels = { vrc6: 3, mmc5: 2, n163: 8, vrc7: 6 }[chip];
@@ -123,9 +141,10 @@ async function compare(rel: string, chip: Chip, seconds: number): Promise<Result
     ? Math.abs(1200 * Math.log2(b.pitch / a.pitch)) > 3 && Math.abs(b.pitch - a.pitch) > 8 / a.tone.length : a.pitch !== b.pitch;
   const on = (v: Voice[][]): number => v.findIndex((f) => f.some(Boolean));
   const lag = on(got) - on(want);
-  const out: Result = { chip, frames, lag, channels: [], lossy: song.lossy, want, got };
+  const wantTicks = voices(chip, chip === 'n163' ? mergeN163(tickRef, n163ChannelsOf(m).furnace) : tickRef, channels);
+  const out: Result = { chip, frames, lag, channels: [], lossy: song.lossy, want, got, wantTicks };
   for (let c = 0; c < channels; c++) {
-    const s: Result['channels'][number] = { sounding: 0, onOff: 0, pitch: 0, wrong: 0, cents: 0, vol: 0, tone: 0 };
+    const s: Result['channels'][number] = { sounding: 0, onOff: 0, pitch: 0, wrong: 0, cents: 0, vol: 0, tone: 0, offTick: 0 };
     for (let t = 0; t < frames; t++) {
       const a = want[t][c], b = got[t + lag]?.[c] ?? null;
       if (a) s.sounding++;
@@ -143,6 +162,10 @@ async function compare(rel: string, chip: Chip, seconds: number): Promise<Result
       }
       if (bad) s.first ??= `frame ${t} ${bad}: want ${JSON.stringify(a)} got ${JSON.stringify(b)}`;
     }
+    const off = framesOffTick(wantTicks.map((f) => f[c]), want.map((_, t) => got[t + lag]?.[c] ?? null), songHz / (song.pal ? 50 : 60));
+    s.offTick = off.length;
+    const at = off[0], k = Math.round((at ?? 0) * songHz / (song.pal ? 50 : 60));
+    if (off.length) s.firstOffTick = `frames ${off.slice(0, 40).join(' ')}: ticks ${k - 1}-${k + 1} ${JSON.stringify([-1, 0, 1].map((d) => wantTicks[k + d]?.[c]))} got ${JSON.stringify(got[at + lag]?.[c])}`;
     out.channels.push(s);
   }
   return out;
@@ -158,6 +181,20 @@ const SONGS: Array<[string, Chip, number]> = [
   ['furnace/nes/Rise_against_the_ashes_to_the_new_dawn.fur', 'vrc6', 475],
 ];
 
+describe('song ticks against console frames at 56 Hz', () => {
+  const voice = (pitch: number, vol: number): Voice => ({ pitch, vol, tone: '7' });
+  const ticks = Array.from({ length: 28 }, (_, k) => voice(400 - k, 15 - (k % 8)));
+  const played = (shift: number): Voice[] => Array.from({ length: 28 }, (_, t) => ticks[Math.max(0, Math.round(t * 56 / 60) + shift)]);
+  it('accepts a frame that holds the neighbouring tick, and no wrong sound', () => {
+    const rom = played(0);
+    rom[9] = ticks[9]; // frame 9 is tick 8.4
+    expect(framesOffTick(ticks, rom, 56 / 60)).toEqual([]);
+    rom[9] = voice(ticks[8]!.pitch, ticks[9]!.vol); // pitch of one tick with the volume of the next
+    expect(framesOffTick(ticks, rom, 56 / 60)).toEqual([9]);
+    expect(framesOffTick(ticks, played(3), 56 / 60).length).toBeGreaterThan(20);
+  });
+});
+
 describe.skipIf(!fs.existsSync(MESEN))('NES cartridge expansion chips against the Furnace chip code', () => {
   beforeAll(setupDispatchCapture, 120000);
   it('halves the N163 frequency of a 16-sample wave with length compensation (carve_your_own_path channel 6)', async () => {
@@ -165,6 +202,12 @@ describe.skipIf(!fs.existsSync(MESEN))('NES cartridge expansion chips against th
     const res = await compare('furnace/nes/carve_your_own_path.fur', 'n163', 80);
     expect(res.channels[5].sounding).toBeGreaterThan(100);
     expect(res.channels.map((c) => c.wrong)).toEqual(Array(8).fill(0));
+  }, 300000);
+  it('keeps the volume macro running when a 03 lands on the pitch already reached (Famitune1, 56 Hz)', async () => {
+    // 32 s: order 4 row 12 is at frame 1723; an attack there played volume 10 where Furnace holds 7.
+    const res = await compare('furnace/nes/Famitune1.fur', 'vrc6', 32);
+    expect(res.channels[1].sounding).toBeGreaterThan(300);
+    expect(res.channels.slice(0, 3).map((c) => c.offTick)).toEqual([0, 0, 0]);
   }, 300000);
   it('plays Furnace\'s F-numbers on the VRC7 (Byte-Sized Bop)', async () => {
     const res = await compare('furnace/nes/Byte-Sized Bop.fur', 'vrc7', 20);
@@ -213,7 +256,7 @@ describe.skipIf(!fs.existsSync(MESEN))('NES cartridge expansion chips against th
   const report = process.env.NES_LOCKSTEP_FULL;
   it.runIf(report)('whole songs, report', async () => {
     const all: Record<string, unknown> = {};
-    for (const [rel, chip, seconds] of SONGS.filter(([f]) => f.includes(process.env.NES_LOCKSTEP_ONLY ?? ''))) {
+    for (const [rel, chip, seconds] of SONGS.filter(([f]) => new RegExp(process.env.NES_LOCKSTEP_ONLY ?? '').test(f))) {
       try { all[rel] = await compare(rel, chip, seconds); } catch (e) { all[rel] = String((e as Error).message).slice(0, 400); }
       fs.writeFileSync(report!, JSON.stringify(all, null, 1));
     }
