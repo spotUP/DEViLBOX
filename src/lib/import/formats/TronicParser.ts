@@ -27,25 +27,35 @@ import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { decodeTronicCell, encodeTronicCell } from '@/engine/uade/encoders/TronicEncoder';
 import { noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 
 const NUM_CHANNELS = 4;
 const ROWS = 16;
 const PATTERN_BYTES = 64;
 const INSTRUMENT_BYTES = 0x58;
+const SAMPLE_TABLE_BYTES = 32;
 const MAX_MODULE_SIZE = 0x10000;
 const MAX_BLOCK_SIZE = 0x7fff;
 /** Period-table index 49 (428) is pitch C-2 (25); indices 1..72 are chromatic, 13..24 the octave below C-0. */
 const INDEX_TO_GRID = 24;
 const MAX_NOTE_INDEX = 72;
+/** A waveform-list byte that names the step to go to next. */
+const WAVEFORM_JUMP = 0xff;
 
 interface TronicLayout {
   sequences: Array<{ at: number; restart: number; length: number }>;
   instrumentCount: number;
+  /** File offsets: the instruments' record offsets, their records, the waveform offsets, the waveforms. */
+  instrumentTable: number;
+  records: number;
+  waveformIndex: number;
+  waveforms: number;
   patterns: number;
   patternBytes: number;
 }
 
 const u16 = (b: Uint8Array, o: number) => (b[o] << 8) | b[o + 1];
+const s16 = (b: Uint8Array, o: number) => (u16(b, o) << 16) >> 16;
 const u32 = (b: Uint8Array, o: number) => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
 
 /** tronic_module_parse: the module's blocks, or null when it is not a Tronic module. */
@@ -73,13 +83,51 @@ function parseLayout(b: Uint8Array): TronicLayout | null {
   const table = block();
   if (!table || (table.size & 1) || table.size < 4) return null;
   if (u16(b, table.at) !== INSTRUMENT_BYTES || u16(b, table.at + 2) !== 2 * INSTRUMENT_BYTES) return null;
-  const records = u16(b, table.at + table.size - 2) + INSTRUMENT_BYTES;
-  if (records > MAX_BLOCK_SIZE || cursor + records > b.length) return null;
-  cursor += records;
-  if (!block() || !block() || cursor + 4 > b.length) return null;
+  const records = cursor;
+  const recordBytes = u16(b, table.at + table.size - 2) + INSTRUMENT_BYTES;
+  if (recordBytes > MAX_BLOCK_SIZE || cursor + recordBytes > b.length) return null;
+  cursor += recordBytes;
+  const waveformIndex = block();
+  const waveforms = waveformIndex && block();
+  if (!waveforms || cursor + 4 > b.length) return null;
   const patternBytes = u32(b, cursor);
   if (cursor + 4 + patternBytes > b.length || cursor + 4 + patternBytes + 32 > b.length) return null;
-  return { sequences, instrumentCount: table.size / 2, patterns: cursor + 4, patternBytes };
+  return {
+    sequences, instrumentCount: table.size / 2, instrumentTable: table.at, records,
+    waveformIndex: waveformIndex.at, waveforms: waveforms.at, patterns: cursor + 4, patternBytes,
+  };
+}
+
+/**
+ * tronic_instrument_pcm: the sample or waveform instrument `index` (0-based) starts a note with; null when it has none.
+ * A waveform list gives its first waveform, looped. The volume envelope, vibrato, arpeggio and the rest of the list are
+ * the player's and not part of the sample.
+ */
+function readInstrument(b: Uint8Array, mod: TronicLayout, index: number): InstrumentConfig | null {
+  const at = mod.records + u16(b, mod.instrumentTable + 2 * index);
+  if (at + INSTRUMENT_BYTES > b.length) return null;
+  const bytes = u16(b, at) * 2;
+  let start: number;
+  let loopStart = 0;
+  let loopBytes = bytes;
+  if (b[at + 0x26] & 0x80) {
+    const sampleTable = mod.patterns + mod.patternBytes;
+    const entry = sampleTable + 4 * b[at + 0x27];
+    if (entry + 4 > b.length) return null;
+    start = sampleTable + SAMPLE_TABLE_BYTES + u32(b, entry);
+    // The note plays the sample once, then its repeat; a repeat of one word is the Amiga's "no loop".
+    loopStart = s16(b, at + 2);
+    loopBytes = u16(b, at + 4) * 2;
+    if (loopBytes <= 2 || loopStart < 0 || loopStart + loopBytes > bytes) loopStart = loopBytes = 0;
+  } else {
+    const steps = at + 0x28;
+    const waveform = b[steps] === WAVEFORM_JUMP ? b[steps + b[steps + 1]] : b[steps];
+    const entry = mod.waveformIndex + 2 * waveform;
+    if (waveform === WAVEFORM_JUMP || entry + 2 > b.length) return null;
+    start = mod.waveforms + s16(b, entry);
+  }
+  if (bytes === 0 || start < 0 || start + bytes > b.length) return null;
+  return createSamplerInstrument(index + 1, '', b.slice(start, start + bytes), 64, AMIGA_RATE_AT_C2, loopStart, loopStart + loopBytes);
 }
 
 export function isTronicFormat(buffer: ArrayBuffer | Uint8Array): boolean {
@@ -142,7 +190,7 @@ export async function parseTronicFile(buffer: ArrayBuffer, filename: string): Pr
     })),
   }));
 
-  const instruments: InstrumentConfig[] = Array.from({ length: mod.instrumentCount }, (_, i) => ({
+  const instruments: InstrumentConfig[] = Array.from({ length: mod.instrumentCount }, (_, i) => readInstrument(b, mod, i) ?? ({
     id: i + 1,
     name: '',
     type: 'synth' as const,

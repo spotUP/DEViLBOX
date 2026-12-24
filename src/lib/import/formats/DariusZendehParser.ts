@@ -19,6 +19,7 @@ import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { decodeDariusZendehCell, encodeDariusZendehCell } from '@/engine/uade/encoders/DariusZendehEncoder';
 import { dzLayout } from '@/engine/nuade/nuadeDzLayout';
 import { periodToNote } from '@/lib/amiga/periodNotes';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 
 const END_MARK = 0xff;
 const ROW_BYTES = 4;
@@ -27,6 +28,16 @@ const MAX_STEPS = 1024;
 const SLIDE_BIT = 0x80;
 
 const u16 = (b: Uint8Array, o: number) => (o + 1 < b.length ? (b[o] << 8) | b[o + 1] : 0);
+
+/** dz_instrument_pcm: the sample of table entry `index` (0-based), cut at the file's end; null when it has none. */
+function readInstrument(b: Uint8Array, layout: NonNullable<Awaited<ReturnType<typeof dzLayout>>>, index: number): InstrumentConfig | null {
+  const at = layout.instrumentTable + index * (layout.wideInstruments ? 8 : 4);
+  const offset = layout.wideInstruments ? u16(b, at) * 0x10000 + u16(b, at + 2) : u16(b, at);
+  const bytes = u16(b, at + (layout.wideInstruments ? 6 : 2)) * 2;
+  const start = layout.sampleBase + offset;
+  if (bytes === 0 || start >= b.length) return null;
+  return createSamplerInstrument(index + 1, '', b.slice(start, start + bytes), 64, AMIGA_RATE_AT_C2, 0, 0);
+}
 
 type Step = Array<{ pattern: number; transpose: number }>;
 
@@ -103,7 +114,7 @@ export async function parseDariusZendehFile(buffer: ArrayBuffer, filename: strin
 
   let instrumentCount = 0;
   for (const p of patterns) for (const c of p.channels) for (const r of c.rows) instrumentCount = Math.max(instrumentCount, r.instrument);
-  const instruments: InstrumentConfig[] = Array.from({ length: instrumentCount }, (_, i) => ({
+  const instruments: InstrumentConfig[] = Array.from({ length: instrumentCount }, (_, i) => readInstrument(b, layout, i) ?? ({
     id: i + 1,
     name: '',
     type: 'synth' as const,

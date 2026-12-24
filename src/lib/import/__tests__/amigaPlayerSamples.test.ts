@@ -10,25 +10,35 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { SampleConfig } from '@typedefs/instrument';
 import { samplePcm8 } from '@/lib/export/chipRamSamplePatch';
 import { AMIGA_RATE_AT_C2, createSamplerInstrument } from '../formats/AmigaUtils';
+import { parseDariusZendehFile } from '../formats/DariusZendehParser';
 import { parseManiacsOfNoiseFile } from '../formats/ManiacsOfNoiseParser';
 import { parseMultiMediaSoundFile } from '../formats/MultiMediaSoundParser';
 import { parsePSAFile } from '../formats/PSAParser';
+import { parsePaulSummersFile } from '../formats/PaulSummersParser';
 import { parsePeterVerswyvelenPackerFile } from '../formats/PeterVerswyvelenPackerParser';
+import { parseSCUMMFile } from '../formats/SCUMMParser';
+import { buildScummGrid } from '../formats/SCUMMGrid';
 import { parseSilmarilsFile } from '../formats/SilmarilsParser';
 import { parseSpecialFXFile } from '../formats/SpecialFXParser';
 import { parseSpeedyA1File } from '../formats/SpeedyA1SystemParser';
 import { parseTomyTrackerFile } from '../formats/TomyTrackerParser';
+import { parseTronicFile } from '../formats/TronicParser';
+import { noteToPeriod } from '@/lib/amiga/periodNotes';
 import { expectPlayerSample, samplers, songFile, type PlayerRow } from './helpers/playerInstruments';
 
-const PARSERS: Record<string, (buffer: ArrayBuffer, filename: string) => TrackerSong | Promise<TrackerSong>> = {
+const PARSERS: Record<string, (buffer: ArrayBuffer, filename: string) => TrackerSong | null | Promise<TrackerSong | null>> = {
+  'darius-zendeh': parseDariusZendehFile,
   'maniacs-of-noise': parseManiacsOfNoiseFile,
   'multimedia-sound': parseMultiMediaSoundFile,
+  'paul-summers': parsePaulSummersFile,
   'peter-verswyvelen': parsePeterVerswyvelenPackerFile,
   'professional-sound-artists': parsePSAFile,
+  'scumm': parseSCUMMFile,
   'silmarils': parseSilmarilsFile,
   'special-fx': parseSpecialFXFile,
   'speedy-a1-system': parseSpeedyA1File,
   'tomy-tracker': parseTomyTrackerFile,
+  'tronic': parseTronicFile,
 };
 
 /** File, instrument slots, the player's samples among them. */
@@ -549,12 +559,74 @@ const SONGS: Array<[string, number, PlayerRow[]]> = [
     [8, 6058, 0, 0, '00ecb0bd6769ce80c7f37c3eaecef26a', 'JP8-Brass1'],
     [9, 13202, 8478, 4724, '3f754b6660e3d3ca827dd49084bc5d8e', 'Janet'],
   ]],
+  ['tronic/crystal.dp', 12, [
+    [1, 32, 0, 32, 'fb5352e26200f8e0d889e77559d42631', ''],
+    [2, 2096, 0, 0, 'd636d873f0bda307cfb77046490876b9', ''],
+    [3, 2626, 0, 0, '0377b6da2ca1852185879181e0d964b3', ''],
+    [4, 32, 0, 32, '56528c828b656befe4869eebe38c52a5', ''],
+    [5, 16, 0, 16, 'ef482632c9391906b9f5e4baf16d5753', ''],
+    [6, 16, 0, 16, 'f29e83c501589ed8b1b3fdccaf5219b5', ''],
+    [7, 16, 0, 16, 'e56cb12bceed4ba76f3a0e9a44cd8fbe', ''],
+    [8, 16, 0, 16, '813bef9ba543a1cee93897e755beadc6', ''],
+    [9, 16, 0, 16, 'ad5e35791f44e40b50f3e5ed8e110517', ''],
+    [10, 32, 0, 32, '36122f7a731aefd70434639a3d11193c', ''],
+    [11, 32, 0, 32, '36122f7a731aefd70434639a3d11193c', ''],
+  ]],
+  ['tronic/locomotion.dp', 10, [
+    [1, 32, 0, 32, '408049593dde2a509f12171481d3cf23', ''],
+    [2, 16, 0, 16, '883bade600849d06c1f8562345855e20', ''],
+    [3, 16, 0, 16, '46bb910b29f8109bc149862c35b64783', ''],
+    [4, 16, 0, 16, 'b086b0494e38e862c0e8a6f75f126b05', ''],
+    [5, 16, 0, 16, 'd9d0c92002189b77b9b7504c3654dcdd', ''],
+    [6, 32, 0, 32, '12027d101b519d92026db457b41e741e', ''],
+    [7, 3076, 0, 0, 'cbd1e9169e71230264617b576c2be800', ''],
+    [8, 3214, 0, 0, 'dd6f3d7309924154ee858772184fd75d', ''],
+    [9, 32, 0, 32, '1e96e7f132eb9d61b65431600090e402', ''],
+  ]],
+  ['scumm/zaktitle.scumm', 11, [
+    [1, 4034, 0, 0, '61d8ab99ab73128d9db22c9f323dbf8e', ''],
+    [2, 4034, 0, 0, '61d8ab99ab73128d9db22c9f323dbf8e', ''],
+    [3, 7998, 0, 0, 'd6244ad391a87322fbeb5d7173d3d924', ''],
+    [5, 3088, 0, 0, 'ff2078b666ef6a4520c19dc14d655c9c', ''],
+    [6, 3574, 3144, 430, '70e7f78b911c4b9dc89b3bfdc8ed6be2', ''],
+    [7, 3574, 3144, 430, '70e7f78b911c4b9dc89b3bfdc8ed6be2', ''],
+    [8, 1830, 0, 0, 'fb08a535e22d6e12bcb792ebe942fbe3', ''],
+    [9, 1830, 0, 0, 'fb08a535e22d6e12bcb792ebe942fbe3', ''],
+    [10, 3088, 0, 0, 'ff2078b666ef6a4520c19dc14d655c9c', ''],
+    [11, 3574, 3144, 430, '70e7f78b911c4b9dc89b3bfdc8ed6be2', ''],
+    [12, 3574, 3144, 430, '70e7f78b911c4b9dc89b3bfdc8ed6be2', ''],
+  ]],
+  ['paul-summers/everton fc - jingles.snk', 6, [
+    [1, 2282, 0, 0, 'eca1fd87e5796c06c17018058ba14dfe', ''],
+    [2, 5908, 0, 0, '05e06c8bdc4bad9c6a2f4644e7693ca0', ''],
+    [3, 6502, 0, 0, 'edcbbdf392145d1ae537d7df81a93963', ''],
+    [4, 2096, 0, 0, 'cb66e802c9a28e049fecf82ebbed4e16', ''],
+    [5, 11074, 0, 0, 'ce8ba94ed637209aaa4dbf392b820e2f', ''],
+    [6, 15762, 0, 0, '492c8cfcc61faa57695be6309263abc5', ''],
+  ]],
+  ['darius-zendeh/crash and burn.dz', 14, [
+    [1, 2, 0, 0, 'c4103f122d27677c9db144cae1394a66', ''],
+    [2, 3264, 0, 0, 'bfbf6e7dc65995ba7a816b0065b21ec2', ''],
+    [3, 5440, 0, 0, '17f78fdcbf5152cb81c0030954092aaf', ''],
+    [4, 7876, 0, 0, 'd2fbcd27f66186e5e99f4a9542eca720', ''],
+    [5, 5370, 0, 0, 'c5acf6720097c39e697d3a8a633e4150', ''],
+    [6, 11174, 0, 0, 'e8291f0eea78339e8d2d6fd35ffef2f0', ''],
+    [7, 11774, 0, 0, '033a5e1ee361a41b33175b416c37de7a', ''],
+    [8, 7876, 0, 0, '78ba2f90e66ed505c9c450edc50c1f31', ''],
+    [9, 1226, 0, 0, '3f0e8fbe5ae090e0d2241fb0fcc8154b', ''],
+    [10, 1828, 0, 0, 'a6b60da3dd52f2d84ac85404c672e2fa', ''],
+    [11, 9630, 0, 0, '12ae27a14abb1da33be8eba6b7e4f89c', ''],
+    [12, 1294, 0, 0, '145e620e7c770f4b5a4bde7aa2d364dd', ''],
+    [13, 14192, 0, 0, 'fa5ddcdb2615d6068ed5b40a7c2fa8bf', ''],
+    [14, 8952, 0, 0, 'f1f0785d211cfa3bf2958666dd7dad39', ''],
+  ]],
 ];
 
 describe.each(SONGS)('%s', (path, slots, rows) => {
   it('instruments hold the samples the player plays', async () => {
     const [folder] = path.split('/');
     const song = await PARSERS[folder](songFile(path).slice().buffer, path.split('/').pop()!);
+    if (!song) return expect.fail('not parsed');
     expect(song.instruments.length).toBe(slots);
     expect(samplers(song).map((i) => i.id)).toEqual(rows.map((row) => row[0]));
     for (const row of rows) expectPlayerSample(song, row);
@@ -568,4 +640,18 @@ it('a sample below 8000 Hz gets no spikes between a negative and a positive byte
   const wave = samplePcm8({ audioBuffer } as SampleConfig)!;
   expect(Math.max(...wave)).toBe(2);
   expect(Math.min(...wave)).toBe(-2);
+});
+
+it('a SCUMM key sounds the pitch the song plays the same cell with', () => {
+  const file = songFile('scumm/zaktitle.scumm');
+  const song = parseSCUMMFile(file.slice().buffer, 'zaktitle.scumm');
+  const cents = buildScummGrid(file)!.placements.map((p) => {
+    const play = song.instruments.find((i) => i.id === p.event.instrument + 1)!.metadata!.modPlayback!;
+    return { id: p.event.instrument + 1, off: 1200 * Math.log2(play.periodMultiplier / noteToPeriod(p.note) / (3546895 / p.period)) };
+  });
+  // Instruments 5 and 10 bend: their events hold periods between two notes, so one key cannot match every one.
+  const steady = cents.filter((c) => c.id !== 5 && c.id !== 10);
+  expect(steady.length).toBeGreaterThan(100);
+  expect(Math.max(...steady.map((c) => Math.abs(c.off)))).toBeLessThan(15);
+  expect(Math.max(...cents.map((c) => Math.abs(c.off)))).toBeLessThan(70);
 });

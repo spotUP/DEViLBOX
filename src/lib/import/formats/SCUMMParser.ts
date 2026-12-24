@@ -7,9 +7,47 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern } from '@/types';
 import { emptyCell } from './SeanConnollyGrid';
-import { SCUMM_ROWS_PER_PATTERN, buildScummGrid, scummTables } from './SCUMMGrid';
+import { SCUMM_ROWS_PER_PATTERN, buildScummGrid, scummTables, type ScummPlacement } from './SCUMMGrid';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
+import { noteToPeriod } from '@/lib/amiga/periodNotes';
 
 const NUM_CHANNELS = 4;
+/** The driver's entry point; the word at 2 is the samples' distance from it. */
+const ENTRY = 4;
+const RECORD_BYTES = 32;
+
+/**
+ * How far the song's periods for this instrument lie from the grid's: the middle one of its notes. Each event holds its
+ * own period and the songs tune their samples with it, so a key without this would be up to half a semitone off.
+ */
+function tuningOf(placements: ScummPlacement[]): number {
+  const ratios = placements.filter((p) => p.note > 0).map((p) => noteToPeriod(p.note) / p.period).sort((a, c) => a - c);
+  return ratios[ratios.length >> 1] ?? 1;
+}
+
+/** scumm_instrument_pcm: the sample of instrument `id` (1-based); null when the record names none inside the file. */
+function readInstrument(buf: Uint8Array, records: number, id: number, placements: ScummPlacement[]): InstrumentConfig | null {
+  const u16 = (o: number) => (buf[o] << 8) | buf[o + 1];
+  const s16 = (o: number) => (u16(o) << 16) >> 16;
+  const at = records + (id - 1) * RECORD_BYTES;
+  if (at < 0 || at + RECORD_BYTES > buf.length) return null;
+  const samples = ENTRY + s16(2);
+  const start = (samples + s16(at + 0x14)) & ~1;
+  const bytes = u16(at + 0x18) & ~1;
+  if (bytes === 0 || start < 0 || start + bytes > buf.length) return null;
+  // The sample plays once, then the loop sample repeats: part of the same data when it lies in or right behind the first.
+  const loopStart = ((samples + s16(at + 0x16)) & ~1) - start;
+  const loopBytes = u16(at + 0x10) & ~1;
+  const loops = loopBytes > 2 && loopStart >= 0 && loopStart <= bytes && start + loopStart + loopBytes <= buf.length;
+  const loopEnd = loops ? loopStart + loopBytes : 0;
+  const tuning = tuningOf(placements);
+  const config = createSamplerInstrument(id, '', buf.slice(start, start + Math.max(bytes, loopEnd)), 64,
+    Math.round(AMIGA_RATE_AT_C2 * tuning), loops ? loopStart : 0, loopEnd);
+  // A period-played Sampler takes its pitch from periodMultiplier; the sample rate alone does not move it.
+  const modPlayback = config.metadata?.modPlayback;
+  if (modPlayback) modPlayback.periodMultiplier *= tuning;
+  return config;
+}
 
 export function isSCUMMFormat(buffer: ArrayBuffer | Uint8Array): boolean {
   const data = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
@@ -32,13 +70,15 @@ export function parseSCUMMFile(buffer: ArrayBuffer, filename: string): TrackerSo
   const name = filename.split('/').pop()!.replace(/\.[^.]+$/, '').replace(/^[^.]+\./, '');
   const grid = buildScummGrid(buf);
   const patterns = grid?.patterns ?? [emptyPattern()];
-  const used = new Set((grid?.placements ?? []).map((p) => p.event.instrument + 1));
-  const version = grid ? null : scummTables(buf)?.version;
+  const placements = grid?.placements ?? [];
+  const used = new Set(placements.map((p) => p.event.instrument + 1));
+  const tables = scummTables(buf);
+  const version = grid ? null : tables?.version;
   return {
     name: `${name} [SCUMM]`,
     format: 'MOD' as TrackerFormat,
     patterns,
-    instruments: [...used].sort((a, c) => a - c).map((id) => ({
+    instruments: [...used].sort((a, c) => a - c).map((id) => (tables && readInstrument(buf, tables.records, id, placements.filter((p) => p.event.instrument + 1 === id))) ?? ({
       id, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
     } as InstrumentConfig)),
     songPositions: patterns.map((_, i) => i),

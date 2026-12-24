@@ -12,9 +12,22 @@ import { paulSummersEncoder } from '@/engine/uade/encoders/PaulSummersEncoder';
 import { chooseFileSubsong, fileSubsongFormatByKey, fileSubsongsField, type FileSubsongs } from '../fileSubsongs';
 import { buildPaulSummersGrid, detectPaulSummers, PAUL_SUMMERS_FIRST_TUNE, PAUL_SUMMERS_ROWS_PER_PATTERN } from './paulSummersGrid';
 import { EFFECT_SLOTS } from './paulRobothamGrid';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 
 export function isPaulSummersFormat(buffer: ArrayBuffer | Uint8Array): boolean {
   return detectPaulSummers(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer)) !== null;
+}
+
+const RANGE_BYTES = 14;
+
+/** ps_instrument_pcm: the one-shot sample of the range at `at` (s32 distance from the range, u16 words at 6), cut at the file's end. */
+function readInstrument(buf: Uint8Array, at: number, id: number): InstrumentConfig | null {
+  if (at + RANGE_BYTES > buf.length) return null;
+  const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  const start = (at + view.getInt32(at)) & ~1; // Paula ignores bit 0 of the address
+  const bytes = view.getUint16(at + 6) * 2;
+  if (bytes === 0 || start < 0 || start >= buf.length) return null;
+  return createSamplerInstrument(id, '', buf.slice(start, start + bytes), 64, AMIGA_RATE_AT_C2, 0, 0);
 }
 
 /** Parse a Paul Summers module; `subsong` = the 0-based tune the user picked, else the first that sounds is shown. */
@@ -35,8 +48,8 @@ export async function parsePaulSummersFile(buffer: ArrayBuffer, filename: string
   const R = PAUL_SUMMERS_ROWS_PER_PATTERN;
 
   // The samples are the player's instrument ranges; the grid's instrument numbers index them.
-  const rangeCount = grid.rangeTables.reduce((n, t) => n + t.count, 0);
-  const instruments: InstrumentConfig[] = Array.from({ length: Math.max(1, rangeCount) }, (_, i) => ({
+  const ranges = grid.rangeTables.flatMap((t) => Array.from({ length: t.count }, (_, i) => t.at + 2 + i * RANGE_BYTES));
+  const instruments: InstrumentConfig[] = Array.from({ length: Math.max(1, ranges.length) }, (_, i) => (i < ranges.length ? readInstrument(buf, ranges[i], i + 1) : null) ?? ({
     id: i + 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
   } as InstrumentConfig));
 
