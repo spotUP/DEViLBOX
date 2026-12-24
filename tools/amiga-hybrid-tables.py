@@ -6,7 +6,7 @@
 Every formula is here and nowhere else. Checked by src/engine/__tests__/amigaHybridCore.test.ts.
 The three time tables count control slices of the 28604 Hz mode: 18 per block of 572 samples.
 """
-import math, os
+import cmath, math, os
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "amiga-hybrid/core/hy_tables.i")
 SLICES = 3546895 / 124 / 572 * 18  # per second, 900.1
@@ -54,6 +54,21 @@ def oscillators():
     return picks + [count] * 32, words
 
 
+# Acid voice, plan section 5.6. The stages have two bits of room, so 24000 is the 6000 of the plan.
+LADDER = [round(256 * (1 - math.exp(-2 ** ((i - 255) / 32)))) for i in BYTES]  # the filter's frequencies, as one-pole steps
+
+
+def edge(g):
+    """The resonance x 1024 at which four stages of step g / 256 and the one sample of delay start to oscillate, 4.0 at most:
+    the inverse of the loop's gain at the frequency it turns around."""
+    stage = lambda w: g / 256 / (1 - (1 - g / 256) * cmath.exp(-1j * w))
+    low, high = 1e-9, math.pi
+    for _ in range(60):
+        w = (low + high) / 2
+        low, high = (w, high) if 4 * cmath.phase(stage(w)) - w > -math.pi else (low, w)
+    return min(4096, math.floor(1024 / abs(stage(low)) ** 4))
+
+
 OCTAVE, OSCILLATORS = oscillators()
 TABLES = [
     ("tab_pitch", "w", "2^(i/768) x 32768: one octave in 1/64 semitones", [round(32768 * 2 ** (i / 768)) for i in range(768)]),
@@ -64,8 +79,12 @@ TABLES = [
     ("tab_lforate", "l", "phase per slice: 0.05 to 25.6 Hz", [round(0.05 * 512 ** (i / 255) / SLICES * 2 ** 32) for i in BYTES]),
     ("tab_env", "l", "envelope step per slice: the full range in 1 + 9000 x (i/255)^2 slices", [math.ceil(ENV_FULL / (1 + round(9000 * (i / 255) ** 2))) for i in BYTES]),
     ("tab_shape", "w", "saturation: tanh of -4 to 4; the label is the middle", [round(32767 * math.tanh(i / 512)) for i in range(-2048, 2048)]),
+    ("tab_ladderstep", "w", "acid voice: step of the four stages x 256, the frequencies of tab_cutoff", LADDER),
+    ("tab_ladderedge", "w", "acid voice: resonance x 1024 for byte 255, where the ladder starts to oscillate", [edge(g) for g in LADDER]),
+    ("tab_ladderdrive", "w", "acid voice: level into the saturation x 4096, 1/8 to 1", [round(4096 * 8 ** (i / 255 - 1)) for i in BYTES]),
     ("tab_octave", "b", "number of the oscillator table: 32 leading zero counts for saw, square, triangle, sine, noise", OCTAVE),
-    ("tab_waves", "w", "oscillator tables, 2048 words each; last, because they are out of reach of pc-relative code", OSCILLATORS),
+    ("tab_waves", "w", "oscillator tables, 2048 words each; from here on out of reach of pc-relative code", OSCILLATORS),
+    ("tab_ladder", "l", "acid voice: saturation, 24000 tanh of input / 6000 for -32768 to 32752; the label is the middle", [round(24000 * math.tanh(i * 16 / 6000)) for i in range(-2048, 2048)]),
 ]
 
 with open(OUT, "w") as f:
@@ -73,7 +92,7 @@ with open(OUT, "w") as f:
     for name, size, what, values in TABLES:
         digits = {"b": 2, "w": 4, "l": 8}[size]
         rows = ["\tdc.%s\t%s\n" % (size, ",".join("$%0*x" % (digits, v & (16 ** digits - 1)) for v in values[i:i + 16])) for i in range(0, len(values), 16)]
-        if name == "tab_shape":
+        if name in ("tab_shape", "tab_ladder"):
             rows.insert(len(rows) // 2, name + ":\n")
         else:
             rows.insert(0, name + ":\n")

@@ -5,6 +5,7 @@ buffers byte for byte with the same core on the Musashi host.
   python3.11 tools/amiga-hybrid-disk.py --purpose "<session>: hybrid disk"      68060 with fast RAM
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --cpu 68020 --voices 8    slow machine: overruns expected
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind sample             the sample voice (plan step 4)
+  python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind acid               the acid voice (plan step 6)
   python3.11 tools/amiga-hybrid-disk.py --build-only OUT.adf
 
 PASS: the first 250 blocks equal, none changed while the disk copied it, the Paula pointers alternate between the two
@@ -25,7 +26,10 @@ IMG_BASE, CHIP_BASE = 0x100000, 0x40000
 RESULT, CAPTURE = CHIP_BASE + 0x1400, CHIP_BASE + 0x2000  # hy_disk.s
 CAPTURE_LEN = BLOCKS * 4 * BLOCK
 ADF_SIZE = 901120
-KINDS = ("sample", "synth")  # the kind byte of an instrument
+KINDS = ("sample", "synth", "acid")  # the kind byte of an instrument
+# The acid line in semitones, 7 blocks (0.14 s) a step: - rests, A accents, S slides into the note.
+LINE_BLOCKS, LINE = 7, """0 0A 12 0 3S 0 10A 12S 0 - 0A 7 5S 3 0 12A
+0 12A 0S 0 15A 12S 10 0 0A 0 7S 6S 5 3A 0 -2S""".split()
 MACHINES = {
     "68020": "",
     "68060": "cpu_model=68060;fpu_model=68060;cpu_compatible=false;cpu_24bit_addressing=false;cycle_exact=false;"
@@ -45,11 +49,31 @@ def synth_patch(i, voices):
                   (0, 12, 0, 0, -12)[i % 5] & 0xFF, 20])
 
 
+def acid_patch(i, voices):
+    """Variant i of the acid voice: saw or square, and cutoff, resonance, envelope, decay and drive that change with it."""
+    up = min(i, 16 - i)  # opens to the middle of the line and closes again
+    return bytes([min(255, 440 // voices), 128, 0, 0, 0, 0, 0, 0, 1, 0, 255, 12, i >> 2 & 1, 112 + 6 * up, 170 + 10 * up, 70 + 5 * up,
+                  60 + i % 4 * 8, 170, 20, (60, 140, 255, 200)[i & 3]])
+
+
+def acid_calls(voices):
+    calls = []
+    for k, step in enumerate(LINE):
+        if step == "-":
+            continue
+        slide, following = "S" in step, LINE[(k + 1) % len(LINE)]
+        note = 25 + int(step.rstrip("AS")) + (("A" in step) << 8) + (slide << 9)
+        calls += [(k * LINE_BLOCKS, NOTE_ON, v, note + (0, 12, 7)[v % 3], 0 if slide else (k // 2 + v) % 16 + 1) for v in range(voices)]
+        if "S" not in following:
+            calls += [(k * LINE_BLOCKS + 4, NOTE_OFF, v, 0, 0) for v in range(voices)]
+    return calls, len(LINE) * LINE_BLOCKS
+
+
 def fixture(voices, kind):
-    """The song (plan section 8: header, track pans, 16 instruments, patches, one sample) and the calls of one round.
+    """The song (plan section 8: header, track pans, 16 instruments, patches, one sample), the calls of one round and its length.
 
     The instruments are 16 variants of one kind of voice: for the sample voice interpolation, no filter or low, band,
-    high pass, drive; for the subtractive voice see synth_patch. A round is a C major scale up and down, and every note takes the next variant."""
+    high pass, drive; for the others see synth_patch and acid_patch. A round is the acid line, or a C major scale up and down, and every note takes the next variant."""
     n = 2048
     sample = bytes(round(200 * ((i * 16 / n) % 1) - 100) & 0xFF for i in range(n))  # 16 saw cycles
     pans = bytes((128, 100, 156)[v % 3] for v in range(voices))
@@ -69,13 +93,17 @@ def fixture(voices, kind):
                        max(0, filt - 1), 110, 200, 80, 15, 70, 60, 60, 128, 90, 200, 1, 6, 12])
         if kind == "synth":
             patch = synth_patch(i, voices)
+        elif kind == "acid":
+            patch = acid_patch(i, voices)
         struct.pack_into(">BBHIIIII", song, at_inst + 24 * i, KINDS.index(kind), 0, round(261.63 * 128), at_patch + 48 * i, at_sample, n, 0, n)
         song[at_patch + 48 * i:at_patch + 48 * i + len(patch)] = patch
+    if kind == "acid":
+        return bytes(song) + sample + sample[:1], *acid_calls(voices)
     calls = []
     for k, semitones in enumerate(SCALE):
         calls += [(k * NOTE_BLOCKS, NOTE_ON, v, 49 + semitones, (k + v) % 16 + 1) for v in range(voices)]
         calls += [(k * NOTE_BLOCKS + 11, NOTE_OFF, v, 0, 0) for v in range(voices)]
-    return bytes(song) + sample + sample[:1], calls
+    return bytes(song) + sample + sample[:1], calls, len(SCALE) * NOTE_BLOCKS
 
 
 def vasm(out, src, *args):
@@ -84,8 +112,8 @@ def vasm(out, src, *args):
 
 
 def build(work, voices, kind):
-    song, calls = fixture(voices, kind)
-    table = b"".join(struct.pack(">5H", *c) for c in calls) + struct.pack(">HH", len(SCALE) * NOTE_BLOCKS, 0)
+    song, calls, length = fixture(voices, kind)
+    table = b"".join(struct.pack(">5H", *c) for c in calls) + struct.pack(">HH", length, 0)
     for name, data in (("song.bin", song), ("calls.bin", table)):
         open(os.path.join(work, name), "wb").write(data)
     core = vasm(os.path.join(work, "core.bin"), os.path.join(ROOT, "amiga-hybrid/core/hy_core.s"), "-m68020", "-no-opt")
@@ -100,12 +128,12 @@ def build(work, voices, kind):
         total = (total & 0xFFFFFFFF) + (total >> 32)
     struct.pack_into(">I", boot, 4, ~total & 0xFFFFFFFF)
     assert len(boot) == 1024 and 1024 + len(img) <= ADF_SIZE
-    return (bytes(boot) + img).ljust(ADF_SIZE, b"\0"), (core, song, calls)
+    return (bytes(boot) + img).ljust(ADF_SIZE, b"\0"), (core, song, calls, length)
 
 
 def musashi(work, parts):
     """The first BLOCKS blocks from the host, and its speed against real time."""
-    core, song, notes = parts
+    core, song, notes, length = parts
     at_core, at_song, at_work, at_out = 0x1000, 0x40000, 0x50000, 0x60000
     ram, out = os.path.join(work, "ram"), os.path.join(work, "ram.out")
     m = bytearray(0x200000)
@@ -115,7 +143,7 @@ def musashi(work, parts):
     calls = [call(at_core + 4, at_song, at_work, 0, 0, 0)]
     for b in range(BLOCKS):
         calls += [call(at_core + entry, at_work, 0, 0, 0, 0, track, inst, note)
-                  for at, entry, track, note, inst in notes if at == b % (len(SCALE) * NOTE_BLOCKS)]
+                  for at, entry, track, note, inst in notes if at == b % length]
         calls.append(call(at_core + MIX_BLOCK, at_work, *(at_out + (4 * b + c) * BLOCK for c in range(4))))
     t0 = resource.getrusage(resource.RUSAGE_CHILDREN).ru_utime
     subprocess.run([CLI, ram, out, *calls], check=True, stdout=subprocess.DEVNULL)

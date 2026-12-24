@@ -23,12 +23,12 @@ const BLOCK = 572, SLICE = 32;
 const MIX_RATE = 3546895 / 124;
 const GUARD = 0x55;
 /** Offsets in hy_core.s: hs_filter, hs_voices, and the voice record hv_*. */
-const FILTER = 0x70, VOICES = 0x1c4, VOICE_SIZE = 148;
-const HV = { on: 0, gainl: 4, step: 28, step2: 36, amp: 48, width: 92 };
+const FILTER = 0x74, VOICES = 0x1c8, VOICE_SIZE = 180;
+const HV = { on: 0, gainl: 4, step: 28, step2: 36, amp: 48, width: 92, ladder: 100, ladderStep: 104, ladderDrive: 112 };
 /** The loop statistics of the public state, from offset 8. */
 const LOOPS = ['directPlain', 'directInterpolated', 'sourcePlain', 'sourceInterpolated', 'sourceOneOscillator', 'sourceTwoOscillators',
   'sourcePulse', 'postGain', 'postDrive', 'postFilter', 'postFilterBand', 'postFilterHigh', 'postFilterDrive', 'postFilterBandDrive',
-  'postFilterHighDrive'];
+  'postFilterHighDrive', 'acid'];
 const BASE = 49;
 const LOW = 0, BAND = 1, HIGH = 2;
 
@@ -44,11 +44,14 @@ const SYNTH = {
   wave1: 13, width: 14, wave2: 15, pitch2: 16, detune2: 17, level2: 18, glide: 19, lfoWidth: 34, pitchEnvelope: 35, pitchDecay: 36,
 };
 type SynthPatch = Partial<Record<keyof typeof SYNTH, number>>;
+/** Patch bytes of the acid voice from byte 12 on; bytes 0 to 11 are those of every kind. */
+const ACID = { wave: 12, cutoff: 13, resonance: 14, envelope: 15, decay: 16, accent: 17, slide: 18, drive: 19 };
+type AcidPatch = Partial<Record<keyof typeof ACID, number>>;
 const SAW = 0, PULSE = 1, TRIANGLE = 2, SINE = 3, NOISE = 4;
 /** Full level from the first slice to the last. */
 const PLAIN: Patch = { volume: 255, pan: 128, sustain: 255, base: BASE, cutoff: 255, filterSustain: 255 };
 
-interface Voice { sample: number[]; loop: number; rate?: number; kind?: number; pan?: number; note?: number; patch?: Patch; synth?: SynthPatch }
+interface Voice { sample: number[]; loop: number; rate?: number; kind?: number; pan?: number; note?: number; patch?: Patch; synth?: SynthPatch; acid?: AcidPatch }
 
 let dir = '';
 let core: Buffer;
@@ -70,17 +73,19 @@ function song(voices: Voice[], block = BLOCK, coreAt = 0x1000): Buffer {
   ram.writeUInt32BE(0x40, SONG + 0x20);
   ram.writeUInt32BE(0x200, SONG + 0x2c);
   voices.forEach((v, i) => {
-    const at = SONG + 0x200 + i * 24, patch = 0x800 + i * 48, data = SAMPLE - SONG + i * 256;
+    const at = SONG + 0x200 + i * 24, patch = 0x2000 + i * 48, data = SAMPLE - SONG + i * 256;
     ram[SONG + 0x40 + i] = v.pan ?? 128;
-    ram[at] = v.kind ?? (v.synth ? 1 : 0);
+    ram[at] = v.kind ?? (v.acid ? 2 : v.synth ? 1 : 0);
     ram.writeUInt16BE(v.rate ?? 28604, at + 2);
     [patch, data, v.sample.length, v.sample.length - v.loop, v.loop].forEach((n, k) => ram.writeUInt32BE(n, at + 4 + k * 4));
     for (const [name, value] of Object.entries({ ...PLAIN, ...v.patch })) {
       const byte = PATCH[name as keyof typeof PATCH];
+      if (v.acid && byte >= PATCH.switches) continue;
       if (!v.synth) ram[SONG + patch + byte] = value & 255;
       else if (name !== 'base') ram[SONG + patch + byte + (byte > PATCH.base ? 6 : 0)] = value & 255;
     }
     for (const [name, value] of Object.entries(v.synth ?? {})) ram[SONG + patch + SYNTH[name as keyof typeof SYNTH]] = value & 255;
+    for (const [name, value] of Object.entries(v.acid ?? {})) ram[SONG + patch + ACID[name as keyof typeof ACID]] = value & 255;
     Buffer.from(Int8Array.from([...v.sample, v.loop ? v.sample[v.sample.length - v.loop] : 0]).buffer).copy(ram, SONG + data);
   });
   return ram;
@@ -200,6 +205,68 @@ function model(v: Voice, source: number[]): number[][] {
   return [out[0], out[0], out[1], out[1]];
 }
 
+/** Notes of an acid line, by block; a missing note number is a note-off. */
+interface AcidNote { block: number; note?: number; accent?: boolean; slide?: boolean }
+const acidCall = (n: AcidNote) => (n.note === undefined ? noteOff(0) : noteOn(0, 1, n.note + (n.accent ? 256 : 0) + (n.slide ? 512 : 0)));
+
+/** An acid line in the core: its left and right output as signed 14-bit levels. */
+function acidLine(v: Voice, notes: AcidNote[], blocks: number, length = SLICE): number[][] {
+  expect(blocks * length).toBeLessThanOrEqual(0x1000);
+  const calls = [init()];
+  for (let b = 0; b < blocks; b++) {
+    calls.push(...notes.filter((n) => n.block === b).map(acidCall), [0x1000 + ENTRY.mixBlock, WORK, ...OUT.map((o) => o + b * length)]);
+  }
+  const { ram } = run(song([v], length), calls);
+  return [0, 1].map((side) => Array.from({ length: blocks * length }, (_, i) => ram.readInt8(OUT[side] + i) * 64 + ram[OUT[2 + side] + i]));
+}
+
+/** The same line by plan sections 5.6 and 9.4, for a voice at full level that is never let go. */
+function acidModel(v: Voice, notes: AcidNote[], blocks: number, length = SLICE): number[][] {
+  const { wave = SAW, cutoff = 0, resonance = 0, envelope = 0, decay = 0, accent = 0, slide = 0, drive = 0 } = v.acid ?? {};
+  const { transpose = 0, fine = 0 } = v.patch ?? {};
+  const pitches = tableOf('tab_pitch'), env = tableOf('tab_env'), limits = tableOf('tab_ladderedge'), drives = tableOf('tab_ladderdrive');
+  const waves = new Map<number, number[]>();
+  const FULL = 255 * 0x808080;
+  let phase = 0, y = [0, 0, 0, 0], filterLevel = 0, slideLevel = 0, slideFrom = 0, slideNow = 0, note = 0, accented = false;
+  const out: number[][] = [[], []];
+  const scaled = (amount: number, level: number) => Math.floor((amount * Math.floor(level / 65536)) / 32768);
+  for (let b = 0; b < blocks; b++) {
+    for (const n of notes.filter((x) => x.block === b)) {
+      const to = n.note ?? 0;
+      if (n.slide && note) slideFrom = (note - to) * 64 + slideNow;
+      else [phase, y, filterLevel, slideFrom] = [0, [0, 0, 0, 0], FULL, 0];
+      [slideNow, slideLevel, note, accented] = [slideFrom, FULL, to, !!n.accent];
+    }
+    for (let from = 0; from < length; from += SLICE) {
+      if (slideFrom) {
+        slideLevel = Math.max(0, slideLevel - env[slide]);
+        slideNow = scaled(slideFrom, slideLevel);
+      }
+      const pitch = (note - BASE + transpose) * 64 + fine + slideNow, octave = Math.floor(pitch / 768);
+      // C-4 is 33488 / 128 Hz; the mantissa is the top 16 bits of the step
+      const mantissa = Math.floor((33488 * Math.floor((124 * 19375) / 64)) / 2 ** 15);
+      const step = Math.floor(mantissa * pitches[pitch - octave * 768] * 2 ** (octave - 5));
+      const key = Math.floor(Math.log2(step));
+      const table = waves.get(key) ?? tableFor(wave, step);
+      waves.set(key, table);
+      filterLevel = Math.max(0, filterLevel - env[accented ? Math.min(decay, 36) : decay]);
+      const at = Math.min(255, cutoff + scaled(envelope + (accented ? accent >> 1 : 0), filterLevel));
+      const g = Math.max(1, Math.round(256 * (1 - Math.exp(-(2 ** ((at - 255) / 32))))));
+      const k = (limits[at] * (resonance + (resonance >> 7))) >> 8;
+      const gain = 1024 + (accented ? (1024 * accent) >> 8 : 0);
+      for (let i = from; i < Math.min(length, from + SLICE); i++) {
+        const input = Math.floor((table[Math.floor(phase / 2 ** 21)] * drives[drive] - y[3] * k) / 65536);
+        expect(Math.abs(input)).toBeLessThan(2048);
+        let x = Math.round(24000 * Math.tanh((input * 16) / 6000));
+        for (let s = 0; s < 4; s++) x = y[s] += Math.floor(((x - y[s]) * g) / 256);
+        phase = (phase + step) % 2 ** 32;
+        for (const side of out) side.push(Math.max(-32768, Math.min(32767, Math.floor((x * gain) / 2048))) >> 2);
+      }
+    }
+  }
+  return out;
+}
+
 describe.skipIf(!existsSync(VASM) || !existsSync(CLI))('Amiga hybrid core on the Musashi host', () => {
   beforeAll(() => {
     dir = mkdtempSync(join(tmpdir(), 'hy-core-'));
@@ -277,6 +344,8 @@ describe.skipIf(!existsSync(VASM) || !existsSync(CLI))('Amiga hybrid core on the
   });
 
   const synth = (synthPatch: SynthPatch, patch: Patch = {}, note = 60): Voice => ({ sample: [], loop: 0, note, patch, synth: synthPatch });
+  const acid = (acidPatch: AcidPatch, patch: Patch = {}, note = 40): Voice => ({ sample: [], loop: 0, note, patch, acid: acidPatch });
+  const RICH: AcidPatch = { cutoff: 120, resonance: 200, envelope: 90, decay: 30, accent: 160, slide: 12, drive: 150 };
   /** The block of a voice against the model, with the steps the core uses; the step test checks those. */
   const equalsModel = (v: Voice) => {
     const { step, step2 } = after(v, 1);
@@ -327,6 +396,7 @@ describe.skipIf(!existsSync(VASM) || !existsSync(CLI))('Amiga hybrid core on the
         }
       }
     }
+    expect(ran(acid({}))).toEqual({ acid: N });
     // a sample that ends after 4 samples: the loop ran 4 samples
     expect(ran({ sample: [1, 2, 3, 4], loop: 0 })).toEqual({ directPlain: 4 });
   });
@@ -398,6 +468,90 @@ describe.skipIf(!existsSync(VASM) || !existsSync(CLI))('Amiga hybrid core on the
     expect(r.ram.readUInt32BE(WORK + VOICES + HV.step)).toBe(after(two[1], 1).step);
     const back = run(song(two), [init(), noteOn(0, 2, BASE), block(), noteOn(0, 1, BASE), block()]);
     expect([...back.ram.subarray(OUT[0], OUT[0] + BLOCK)]).toEqual(repeat(leftHigh));
+  });
+
+  it('the acid voice equals the model for waves, filter settings, drive and pitch', () => {
+    const equal = (v: Voice, notes: AcidNote[], blocks: number, length?: number) =>
+      expect(acidLine(v, notes, blocks, length), JSON.stringify(v)).toEqual(acidModel(v, notes, blocks, length));
+    for (const wave of [SAW, PULSE]) for (const cutoff of [0, 90, 170, 255]) for (const resonance of [0, 127, 128, 255]) {
+      equal(acid({ wave, cutoff, resonance, drive: 200 }), [{ block: 0, note: 45 }], 24);
+    }
+    for (const drive of [0, 100, 255]) for (const envelope of [0, 60, 255]) for (const decay of [0, 20, 90]) {
+      equal(acid({ ...RICH, drive, envelope, decay }), [{ block: 0, note: 33 }], 40);
+    }
+    for (const note of [1, 25, 60, 96]) equal(acid(RICH, { transpose: note > 60 ? -3 : 5, fine: 9 }), [{ block: 0, note }], 24);
+    // whole blocks, whose last slice is short: phase, stages and envelope go on
+    equal(acid(RICH), [{ block: 0, note: 40, accent: true }, { block: 3, note: 52, slide: true }], 7, BLOCK);
+  });
+
+  it('accents and slides of the acid voice equal the model', () => {
+    const line: AcidNote[] = [{ block: 0, note: 40 }, { block: 20, note: 52, slide: true }, { block: 26, note: 38, slide: true, accent: true },
+      { block: 60, note: 45, accent: true }, { block: 80, note: 45 }, { block: 100, note: 33, slide: true }];
+    for (const wave of [SAW, PULSE]) for (const accent of [0, 160, 255]) for (const slide of [0, 12, 60]) {
+      const v = acid({ ...RICH, wave, accent, slide, decay: 60 });
+      expect(acidLine(v, line, 120), JSON.stringify(v)).toEqual(acidModel(v, line, 120));
+    }
+    const loudest = (n: AcidNote) => Math.max(...acidLine(acid({ ...RICH, envelope: 0, accent: 255, cutoff: 150 }), [n], 60)[0].slice(1000).map(Math.abs));
+    expect(loudest({ block: 0, note: 40, accent: true }) / loudest({ block: 0, note: 40 })).toBeGreaterThan(1.8);
+  });
+
+  it('a slide keeps the envelopes, but not out of a released note or another kind of voice', () => {
+    const v = acid({ ...RICH, slide: 10 }, { attack: 40, release: 60 });
+    const level = after(v, 5).level;
+    const slid = after(v, 5, [acidCall({ block: 0, note: 52, slide: true }), block()]);
+    expect(slid.level).toBeGreaterThan(level);
+    expect(12 * Math.log2(slid.step / after(v, 1).step)).toBeCloseTo(12 / 15, 1);
+    for (const more of [[acidCall({ block: 0, note: 52 })], [noteOff(0), acidCall({ block: 0, note: 52, slide: true })]]) {
+      const again = after(v, 5, [...more, block()]);
+      expect(again.level).toBe(after(v, 1).level);
+      expect(12 * Math.log2(again.step / after(v, 1).step)).toBeCloseTo(12, 2);
+    }
+    const two = [synth({}), v];
+    const r = run(song(two, SLICE), [init(), noteOn(0, 1, 60), block(), noteOn(0, 2, 40 + 512), block()]);
+    expect(r.ram.readUInt32BE(WORK + VOICES + HV.step)).toBe(after(v, 1).step);
+    // the other kinds do not know the two bits
+    expect(after(synth({ glide: 10 }), 3, [noteOn(0, 0, 72 + 768), block()])).toEqual(after(synth({ glide: 10 }), 3, [noteOn(0, 0, 72), block()]));
+  });
+
+  it('the input of the ladder stays in its table for every cutoff and resonance', () => {
+    const edge = tableOf('tab_ladderedge'), up = tableOf('tab_ladder');
+    const below = readFileSync(resolve(ROOT, 'amiga-hybrid/core/hy_tables.i'), 'utf8').split('\ntab_ladder:\n')[0].split('\n\n').pop() ?? '';
+    const ladder = [...[...below.matchAll(/\$([0-9a-f]+)/g)].map((m) => parseInt(m[1], 16) | 0), ...up];
+    expect([ladder.length, up.length, up[0], Math.min(...ladder), Math.max(...ladder)]).toEqual([4096, 2048, 0, -23999, 23999]);
+    const seen = new Set<number>();
+    for (let from = 0; from < 65536; from += 255) {
+      const pairs = Array.from({ length: Math.min(255, 65536 - from) }, (_, i) => from + i);
+      const voices = pairs.map((p) => acid({ cutoff: p >> 8, resonance: p & 255, drive: 255 }));
+      const { ram } = run(song(voices, SLICE), [init(), ...voices.map((_, i) => noteOn(i, i + 1, 40)), block()]);
+      let worst = 0, wrong = 0;
+      pairs.forEach((p, i) => {
+        const at = WORK + VOICES + i * VOICE_SIZE, r = p & 255, k = ram.readUInt32BE(at + HV.ladder);
+        if (k !== (edge[p >> 8] * (r + (r >> 7))) >> 8 || ram.readUInt32BE(at + HV.ladderStep) > 256) wrong++;
+        // the largest wave at the drive in use, and the largest value a stage can hold times the resonance
+        worst = Math.max(worst, 8192 * ram.readUInt16BE(at + HV.ladderDrive) + 24000 * k);
+        seen.add(p);
+      });
+      expect(wrong, `from ${from}`).toBe(0);
+      expect(worst, `from ${from}`).toBeLessThan(2048 * 65536);
+    }
+    expect(seen.size).toBe(65536);
+  }, 600_000);
+
+  it('full resonance rings at the edge of oscillation and dies out below it', () => {
+    // the linear loop: four stages and one sample of delay, after an impulse
+    const step = tableOf('tab_ladderstep'), edge = tableOf('tab_ladderedge');
+    for (const at of [120, 180, 220, 255]) for (const [part, grows] of [[0.95, false], [1.05, true]] as const) {
+      if (grows && edge[at] === 4096) continue;
+      const y = [0, 0, 0, 0];
+      let early = 0, late = 0;
+      for (let i = 0; i < 20000; i++) {
+        let x = (i ? 0 : 1) - (y[3] * edge[at] * part) / 1024;
+        for (let s = 0; s < 4; s++) x = y[s] += ((x - y[s]) * step[at]) / 256;
+        if (i < 2000) early = Math.max(early, Math.abs(y[3]));
+        if (i >= 18000) late = Math.max(late, Math.abs(y[3]));
+      }
+      expect(late > early, `cutoff ${at}, ${part}`).toBe(grows);
+    }
   });
 
   it('a constant passes the open low pass and keeps its level', () => {
@@ -476,7 +630,7 @@ describe.skipIf(!existsSync(VASM) || !existsSync(CLI))('Amiga hybrid core on the
   });
 
   it('refuses notes it cannot play and keeps the registers', () => {
-    const none: Voice[] = [known, { ...known, kind: 2 }, { ...known, rate: 0 }, { ...known, sample: [], loop: 0 }];
+    const none: Voice[] = [known, { ...known, kind: 3 }, { ...known, rate: 0 }, { ...known, sample: [], loop: 0 }];
     const calls = [[4, 1, BASE], [0, 0, BASE], [0, 5, BASE], [0, 1, 0], [0, 1, 97], [0, 2, BASE], [0, 3, BASE], [0, 4, BASE]];
     const r = run(song(none), [init(), ...calls.map(([t, i, n]) => noteOn(t, i, n)), noteOff(4), noteOn(0, 1, 96), noteOn(0, 0, 1), noteOff(0)]);
     expect(r.regs.slice(1).map((l) => l[0])).toEqual([...times(9, []).map(() => 'ffffffff'), '0', '0', '0']);

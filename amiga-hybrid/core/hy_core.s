@@ -3,8 +3,8 @@
 ; One position-independent binary: all assembly, integer only, 68020
 ; instructions, no hardware register, no operating system call.
 ; Plan: thoughts/shared/plans/2026-12-23-amiga-hybrid-synth-format.md
-; Built so far: steps 1 and 3 to 5 (sample voice and subtractive voice with all
-; their variants, 14-bit plain split, hard clip, public state).
+; Built so far: steps 1 and 3 to 6 (sample voice and subtractive voice with all
+; their variants, acid voice, 14-bit plain split, hard clip, public state).
 ;
 ; Every entry keeps d2-d7/a2-a6. The song must have passed the validator.
 ; No entry may be called while hy_mix_block runs on the same work memory.
@@ -73,6 +73,20 @@ ps_glide        equ     19
 ps_lfowidth     equ     34
 ps_penvamount   equ     35
 ps_penvdecay    equ     36
+
+; patch bytes of an acid voice, plan section 9.4
+pa_wave         equ     12              ; 0 saw, 1 square
+pa_cutoff       equ     13
+pa_resonance    equ     14
+pa_envmod       equ     15
+pa_decay        equ     16
+pa_accent       equ     17
+pa_slide        equ     18
+pa_drive        equ     19
+ACCENT_DECAY    equ     36              ; longest decay of an accented note, 0.2 s
+NOTE_ACCENT     equ     0               ; bits of the high byte of hy_note_on's d2
+NOTE_SLIDE      equ     1
+
 WAVE_PULSE      equ     1               ; oscillator 1; the square of oscillator 2
 WAVE_NOISE      equ     4
 SW_OSC2         equ     0
@@ -114,18 +128,25 @@ hv_type         rs.w    1               ; filter type of this slice
 hv_level2       rs.w    1               ; oscillator 2, 0-128
 hv_glidefrom    rs.w    1               ; pitch above the note when it started
 hv_glidenow     rs.w    1               ; and in this slice
-hv_pad          rs.w    1
+hv_accent       rs.w    1               ; acid voice: 1 = this note is accented
 hv_glide        rs.l    1               ; ENV_FULL to 0
 hv_penv         rs.l    1               ; pitch envelope, ENV_FULL to 0
 hv_width        rs.l    1               ; pulse width, 2^32 = a cycle
 hv_seed         rs.l    1               ; noise
+hv_ladder       rs.l    1               ; acid voice, read by its loop: resonance,
+hv_ladderstep   rs.l    1               ; step of the stages,
+hv_laddergains  rs.w    2               ; left and right gain,
+hv_ladderdrive  rs.w    1               ; level into the saturation
+hv_pad          rs.w    1
+hv_stages       rs.l    4               ; stages 2, 3, 4 and 1, two bits of room
 hv_patch        rs.b    PATCH_SIZE      ; working patch
 hv_sizeof       rs.b    0
 
 KIND_SAMPLE     equ     1
 KIND_SYNTH      equ     2
+KIND_ACID       equ     3
 
-; a subtractive voice has no sample; its oscillators use those fields
+; the other voices have no sample; their oscillators use those fields
 hv_table1       equ     hv_sample
 hv_phase1       equ     hv_pos          ; 2^32 = a cycle; phase 2 comes next
 hv_phase2       equ     hv_frac
@@ -157,6 +178,7 @@ ran_postGain    rs.l    1
 ran_postDrive   rs.l    1
 ran_postFilter  rs.l    3               ; low, band, high
 ran_postFilterDrive rs.l 3
+ran_acid        rs.l    1
 hs_left         rs.w    1               ; samples left in the block
 hs_count        rs.w    1               ; samples in this slice
 hs_todo         rs.w    1               ; samples this voice still has to read
@@ -243,11 +265,15 @@ find_track:
         rts
 
 ; a0 work memory, d0.w track (from 0), d1.w instrument (from 1; 0 = keep the
-; working patch), d2.w note 1-96 -> d0 = 0, or -1: not played
+; working patch), d2.w note 1-96 + 256 accent + 512 slide into this note, both
+; for the acid voice only -> d0 = 0, or -1: not played
 hy_note_on:
-        movem.l d2-d3/a2-a3,-(sp)
+        movem.l d2-d4/a2-a3,-(sp)
         bsr.s   find_track
         bne.w   .bad
+        move.w  d2,d4
+        lsr.w   #8,d4
+        and.w   #$ff,d2
         subq.w  #1,d2
         cmp.w   #NOTES,d2
         bhs.w   .bad
@@ -265,9 +291,9 @@ hy_note_on:
         movea.l a2,a3
         adda.l  sh_insttable(a2),a3
         adda.l  d1,a3
-        cmp.b   #KIND_SYNTH-1,in_kind(a3) ; the acid voice is not built
-        beq.s   .synth
-        bhi.w   .bad
+        moveq   #0,d3
+        move.b  in_kind(a3),d3
+        bne.s   .synth
         tst.l   in_length(a3)
         beq.w   .bad
         moveq   #0,d1
@@ -292,10 +318,13 @@ hy_note_on:
 .once   move.l  d1,hv_end(a1)
         bra.s   .patched
 
-.synth  cmp.w   #KIND_SYNTH,hv_kind(a1)
+.synth  addq.w  #1,d3
+        cmp.w   #KIND_ACID,d3
+        bhi.w   .bad
+        cmp.w   hv_kind(a1),d3
         beq.s   .again
         clr.w   hv_on(a1)               ; no glide from another kind of voice
-        move.w  #KIND_SYNTH,hv_kind(a1)
+        move.w  d3,hv_kind(a1)
 .again  move.w  #SYNTH_HZ,d1
         mulu.w  hs_scale(a0),d1         ; step at the base note x 32
         bsr.w   normalise
@@ -310,15 +339,33 @@ hy_note_on:
         dbf     d1,.patch
 
 .play   tst.w   hv_kind(a1)
-        beq.s   .bad
+        beq.w   .bad
+        moveq   #1<<NOTE_ACCENT,d3
+        and.w   d4,d3
+        move.w  d3,hv_accent(a1)
         moveq   #0,d3                   ; glide from where the voice is now
+        cmp.w   #KIND_ACID,hv_kind(a1)
+        beq.s   .acid
+        moveq   #0,d4                   ; every note starts again
         cmp.w   #KIND_SYNTH,hv_kind(a1)
         bne.s   .noglide
         tst.b   hv_patch+ps_glide(a1)
         beq.s   .noglide
         tst.w   hv_on(a1)
         beq.s   .noglide
-        move.w  hv_note(a1),d3
+        bra.s   .glide
+
+; A slide needs a note that is still held; else it is a note of its own.
+.acid   and.w   #1<<NOTE_SLIDE,d4
+        beq.s   .noglide
+        tst.w   hv_on(a1)
+        beq.s   .noslide
+        cmp.w   #4,hv_amp+en_stage(a1)
+        bne.s   .glide
+.noslide
+        moveq   #0,d4
+        bra.s   .noglide
+.glide  move.w  hv_note(a1),d3
         sub.w   d2,d3
         lsl.w   #6,d3
         add.w   hv_glidenow(a1),d3
@@ -327,22 +374,28 @@ hy_note_on:
         move.w  d3,hv_glidenow(a1)
         move.l  #ENV_FULL,d1
         move.l  d1,hv_glide(a1)
-        move.l  d1,hv_penv(a1)
         move.w  d2,hv_note(a1)
+        move.l  #NO_PITCH,hv_pitch(a1)
         moveq   #0,d0
+        tst.w   d4
+        bne.s   .exit                   ; slide: envelopes, phase and ladder go on
+        move.l  d1,hv_penv(a1)
         move.l  d0,hv_pos(a1)
         move.l  d0,hv_frac(a1)
         move.l  d0,hv_lfo(a1)
         move.l  d0,hv_low(a1)
         move.l  d0,hv_band(a1)
+        move.l  d0,hv_stages(a1)
+        move.l  d0,hv_stages+4(a1)
+        move.l  d0,hv_stages+8(a1)
+        move.l  d0,hv_stages+12(a1)
         move.l  d0,hv_amp+en_level(a1)
         move.l  d0,hv_fenv+en_level(a1)
         moveq   #1,d1
         move.w  d1,hv_amp+en_stage(a1)
         move.w  d1,hv_fenv+en_stage(a1)
-        move.l  #NO_PITCH,hv_pitch(a1)
         move.w  d1,hv_on(a1)
-.exit   movem.l (sp)+,d2-d3/a2-a3
+.exit   movem.l (sp)+,d2-d4/a2-a3
         rts
 .bad    moveq   #-1,d0
         bra.s   .exit
@@ -475,7 +528,8 @@ control:
         beq.w   .exit
 
 ; level x volume x pan. Full level is 2048, or 8192 after a filter without
-; drive, whose loop leaves two bits of room.
+; drive, whose loop leaves two bits of room, or 1024 for the acid voice, whose
+; accent can double it.
         clr.w   d0
         swap    d0
         move.w  d0,d1
@@ -508,6 +562,9 @@ control:
         moveq   #0,d3
 .panned mulu.w  d0,d2
         mulu.w  d0,d3
+        moveq   #12,d4
+        cmp.w   #KIND_ACID,hv_kind(a2)
+        beq.s   .unity
         moveq   #11,d4
         move.b  pb_switches(a5),d0
         and.b   #(1<<SW_FILTER)|(1<<SW_DRIVE),d0
@@ -523,6 +580,8 @@ control:
         move.w  hv_kind(a2),d6
         subq.w  #KIND_SAMPLE,d6
         beq.s   .lfo
+        cmp.w   #KIND_ACID-KIND_SAMPLE,d6
+        beq.w   acid_control
         addq.l  #SYNTH_SHIFT,a5
 
 ; LFO -> d7, -32767 to 32767
@@ -741,6 +800,97 @@ oscillators:
         move.l  d0,hv_width(a2)
         rts
 
+; The rest of the control work of an acid voice: accent, pitch and slide, then
+; what its loop reads from hv_ladder on.
+; a2 voice, a4 tab_env, a5 patch -> d0 = 1; uses d0-d2/d4-d5/a0
+acid_control:
+        moveq   #0,d0
+        move.b  pa_drive(a5),d0
+        lea     tab_ladderdrive(pc),a0
+        move.w  (a0,d0.l*2),hv_ladderdrive(a2)
+
+        moveq   #0,d5                   ; cutoff steps the envelope adds
+        move.b  pa_envmod(a5),d5
+        movem.w hv_gainl(a2),d1-d2
+        tst.w   hv_accent(a2)
+        beq.s   .soft
+        moveq   #0,d0                   ; louder by up to twice, brighter by
+        move.b  pa_accent(a5),d0        ; up to four octaves
+        move.w  d1,d4
+        mulu.w  d0,d4
+        lsr.l   #8,d4
+        add.w   d4,d1
+        move.w  d2,d4
+        mulu.w  d0,d4
+        lsr.l   #8,d4
+        add.w   d4,d2
+        lsr.w   #1,d0
+        add.w   d0,d5
+.soft   movem.w d1-d2,hv_laddergains(a2)
+
+        moveq   #0,d0
+        move.w  hv_note(a2),d0
+        moveq   #SYNTH_BASE,d1
+        sub.l   d1,d0
+        move.b  pb_transpose(a5),d1
+        extb.l  d1
+        add.l   d1,d0
+        lsl.l   #6,d0
+        move.b  pb_fine(a5),d1
+        extb.l  d1
+        add.l   d1,d0
+        move.w  hv_glidefrom(a2),d2
+        beq.s   .noslide
+        moveq   #0,d1
+        move.b  pa_slide(a5),d1
+        lea     hv_glide(a2),a0
+        bsr.w   fade
+        move.w  d2,hv_glidenow(a2)
+.noslide
+        cmp.l   hv_pitch(a2),d0
+        beq.s   .samepitch
+        move.l  d0,hv_pitch(a2)
+        moveq   #1,d2                   ; below half the mix rate
+        bsr.w   pitch_step
+        move.l  d0,hv_step1(a2)
+        moveq   #1,d1
+        and.b   pa_wave(a5),d1
+        bsr.w   wave_table
+        move.l  a0,hv_table1(a2)
+.samepitch
+
+; cutoff + envelope x amount -> step of the stages and resonance
+        moveq   #0,d1
+        move.b  pa_decay(a5),d1
+        tst.w   hv_accent(a2)
+        beq.s   .decay
+        cmp.w   #ACCENT_DECAY,d1
+        bls.s   .decay
+        moveq   #ACCENT_DECAY,d1
+.decay  moveq   #0,d0
+        move.b  pa_cutoff(a5),d0
+        move.w  d5,d2
+        lea     hv_penv(a2),a0
+        bsr.w   fade
+        cmp.l   #255,d0
+        ble.s   .cutoff
+        move.w  #255,d0
+.cutoff moveq   #0,d1
+        lea     tab_ladderstep(pc),a0
+        move.w  (a0,d0.l*2),d1
+        move.l  d1,hv_ladderstep(a2)
+        moveq   #0,d1
+        move.b  pa_resonance(a5),d1
+        move.w  d1,d2
+        lsr.w   #7,d2
+        add.w   d2,d1                   ; 0-256
+        lea     tab_ladderedge(pc),a0
+        mulu.w  (a0,d0.l*2),d1
+        lsr.l   #8,d1
+        move.l  d1,hv_ladder(a2)
+        moveq   #1,d0
+        rts
+
 ; ---------------------------------------------------------------- one block
 
 ; One side of one sample in the output stage, plan section 5.9.
@@ -808,6 +958,7 @@ hy_mix_block:
 .sounds movem.l d5-d6,hs_filter(a6)
         cmp.w   #KIND_SYNTH,hv_kind(a2)
         beq.w   .oscillators
+        bhi.w   .ladder
         move.w  hs_count(a6),hs_todo(a6)
         lea     hv_gainl(a2),a5
         lea     hs_bus(a6),a1           ; straight to the bus, or
@@ -1359,6 +1510,74 @@ hy_mix_block:
 .filtered
         movea.l (sp)+,a2
         movem.l d1-d2,hv_low(a2)
+
+        bra.w   .next
+
+; An acid voice: oscillator, saturation and four stages in one loop, straight
+; to the bus. No clamp: 24000 x resonance + 8192 x level stays below 32768.
+; a1, d5, d6, d7 the stages.
+.ladder moveq   #0,d3
+        move.w  hs_count(a6),d3
+        add.l   d3,ran_acid(a6)
+        lea     hs_bus(a6),a1
+        movem.l a2-a3/a6,-(sp)
+        lea     hv_ladder(a2),a5
+        movea.l hv_table1(a2),a0
+        movea.l hv_step1(a2),a6
+        move.l  hv_phase1(a2),d1
+        lea     (a1,d3.l*8),a4
+        movea.l a1,a3
+        movem.l hv_stages(a2),d5-d7/a1
+        movea.l a3,a2
+        lea     tab_waves(pc),a3
+        adda.l  #tab_ladder-tab_waves,a3
+        moveq   #21,d4
+        move.l  d1,d2
+        lsr.l   d4,d2
+
+; cost table: acid
+.acid
+        move.w  (a0,d2.l*2),d0
+        muls.w  12(a5),d0
+        move.l  d7,d3
+        muls.l  (a5),d3
+        sub.l   d3,d0
+        swap    d0
+        add.l   a6,d1
+        move.l  d1,d2
+        lsr.l   d4,d2
+        move.l  (a3,d0.w*4),d0
+        move.l  d0,d3
+        sub.l   a1,d3
+        muls.l  4(a5),d3
+        asr.l   #8,d3
+        adda.l  d3,a1
+        move.l  a1,d3
+        sub.l   d5,d3
+        muls.l  4(a5),d3
+        asr.l   #8,d3
+        add.l   d3,d5
+        move.l  d5,d3
+        sub.l   d6,d3
+        muls.l  4(a5),d3
+        asr.l   #8,d3
+        add.l   d3,d6
+        move.l  d6,d3
+        sub.l   d7,d3
+        muls.l  4(a5),d3
+        asr.l   #8,d3
+        add.l   d3,d7
+        move.l  d7,d3
+        move.w  d3,d0
+        muls.w  8(a5),d3
+        muls.w  10(a5),d0
+        add.l   d3,(a2)+
+        add.l   d0,(a2)+
+        cmpa.l  a4,a2
+        bne.s   .acid
+        movem.l (sp)+,a2-a3/a6
+        move.l  d1,hv_phase1(a2)
+        movem.l d5-d7/a1,hv_stages(a2)
 
 .next   lea     hv_sizeof(a2),a2
         cmpa.l  a3,a2

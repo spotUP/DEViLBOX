@@ -94,7 +94,7 @@ describe('Amiga hybrid cost table', () => {
   it('the core runs exactly the listed loops', () => {
     const core = readFileSync(resolve(ROOT, 'amiga-hybrid/core/hy_core.s'), 'utf8');
     const parts = core.split(/^; cost table: /m).slice(1);
-    expect(parts.map((p) => p.split('\n')[0]).sort()).toEqual(['directInterpolated', 'directPlain', 'postDrive', 'postFilter',
+    expect(parts.map((p) => p.split('\n')[0]).sort()).toEqual(['acid', 'directInterpolated', 'directPlain', 'postDrive', 'postFilter',
       'postFilterBand', 'postFilterBandDrive', 'postFilterDrive', 'postFilterHigh', 'postFilterHighDrive', 'postGain', 'sourceInterpolated',
       'sourceOneOscillator', 'sourcePlain', 'sourcePulse', 'sourceTwoOscillators']);
     for (const part of parts) {
@@ -119,14 +119,15 @@ describe('Amiga hybrid cost table', () => {
       const cell = planRow('11.2', row)[1].split('+').reduce((n, part) => n + parseInt(part.trim(), 10), 0);
       expect(cell, row).toBe(sum(row));
     }
-    const { control, controlFilter, tick, chipRam } = table.guesses;
+    const { control, controlFilter, controlMoving, controlFilterMoving, tick, chipRam } = table.guesses;
     const fixed14 = sum('Output stage, 14-bit') + chipRam.cycles + 2 + tick.cycles;
     const fixed4 = sum('Output stage, four channels') + chipRam.cycles + 4 + tick.cycles;
     expect(planRow('11.3', '14-bit stereo, plain split')[5]).toBe(String(fixed14));
     expect(planRow('11.3', 'Four 8-bit channels')[5]).toBe(String(fixed4));
 
-    for (const [row, c] of [['without filter', control], ['with filter', controlFilter]] as const) {
-      expect(planRow('11.1', `Add: control work, every active voice ${row}`).slice(1), row).toEqual([
+    for (const [row, c] of [['every active voice without filter', control], ['every active voice with filter', controlFilter],
+      ['synth voice without filter, pitch moves every slice', controlMoving], ['synth voice with filter, pitch moves every slice', controlFilterMoving]] as const) {
+      expect(planRow('11.1', `Add: control work, ${row}`).slice(1), row).toEqual([
         String(c.cycles), 'estimate until step 2', `${(c.cycles / 17.48).toFixed(2)} %`, `${(c.cycles / 22.69).toFixed(2)} %`]);
     }
 
@@ -136,6 +137,7 @@ describe('Amiga hybrid cost table', () => {
     const send = sum('Add: first send (keep the mono result 1, send 5)');
     const cases: [string, number, number][] = [
       ['14-bit, no effects, synth voices (two oscillators, filter)', fixed14, synth],
+      ['14-bit, no effects, synth voices (two oscillators, filter), pitch moves every slice', fixed14, sum('Synth, two oscillators, filter') + controlFilterMoving.cycles],
       ['14-bit, no effects, acid voices', fixed14, sum('Acid') + controlFilter.cycles],
       ['14-bit, no effects, interpolated sample voices', fixed14, sum('Sample, interpolated') + control.cycles],
       ['14-bit, no effects, plain sample voices', fixed14, sum('Sample, plain') + control.cycles],
@@ -146,11 +148,12 @@ describe('Amiga hybrid cost table', () => {
       expect(planRow('11.4', row).slice(1), row).toEqual([cell(1748, fixed, voice), cell(2269, fixed, voice)]);
     }
     const oneSend = synth + send, delay = sum('Delay 1');
+    const competition = fixed14 + 8 * oneSend + 2 * (sum('Acid') + send + controlFilter.cycles) + 8 * (sum('Sample, interpolated') + SAMPLE_SEND + control.cycles) + sum('All four sends on');
     const songs: [string, number][] = [
       ['Demo soundtrack: 4 synth voices with a delay send, 4 plain sample voices, delay 1',
         fixed14 + 4 * oneSend + 4 * (sum('Sample, plain') + control.cycles) + delay],
-      ['Competition song: 8 synth and 2 acid voices each with one send, 8 interpolated sample voices each with one send, all four effects',
-        fixed14 + 8 * oneSend + 2 * (sum('Acid') + send + controlFilter.cycles) + 8 * (sum('Sample, interpolated') + SAMPLE_SEND + control.cycles) + sum('All four sends on')],
+      ['Competition song: 8 synth and 2 acid voices each with one send, 8 interpolated sample voices each with one send, all four effects', competition],
+      ['The same competition song, the pitch of all 8 synth voices moves every slice', competition + 8 * (controlFilterMoving.cycles - controlFilter.cycles)],
     ];
     const share = (n: number, budget: number) => `${((100 * n) / budget).toFixed(1)} %`;
     for (const [row, n] of songs) {

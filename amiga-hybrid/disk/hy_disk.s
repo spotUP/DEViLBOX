@@ -1,4 +1,4 @@
-; hy_disk.s - test disk, plan steps 4 and 5: a scale on one kind of voice
+; hy_disk.s - test disk, plan steps 4 to 6: a scale or an acid line on one kind of voice
 ; through the takeover layer. Built, run and checked by tools/amiga-hybrid-disk.py, which
 ; also defines IMG_BASE, CHIP_BASE, CAPTURE_BLOCKS and the three binary files.
 ;
