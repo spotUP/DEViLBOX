@@ -6491,12 +6491,12 @@ famistudio_advance_channel:
     jmp @read_byte
 .endif
 
-@opcode_nes_sweep: ; DEViLBOX: Furnace 13xy/14xy on pulse (byte = $4001/$4005 value), 19xx on triangle (byte = $4008 linearCount)
+@opcode_nes_sweep: ; DEViLBOX: Furnace 13xy/14xy on pulse (byte = $4001/$4005 value), 19xx on triangle (byte = $4008 linearCount), song loop chip reset on DPCM (byte = $4015 value)
     lda (@channel_data_ptr),y
     iny
     cpx #2
     beq @nes_sweep_tri
-    bcs @nes_sweep_done ; not a 2A03 pulse or triangle
+    bcs @nes_chip_reset ; not a 2A03 pulse or triangle
     cpx #0
     bne @nes_sweep_p2
     sta FAMISTUDIO_APU_PL1_SWEEP
@@ -6515,6 +6515,23 @@ famistudio_advance_channel:
     lda #$ff ; Furnace 19xx sets prevFreq=-1: $400B rewritten (counter reload)
     sta famistudio_pulse1_prev,x
 @nes_sweep_done:
+    jmp @read_byte
+@nes_chip_reset: ; DEViLBOX: the reset Furnace does where a song loops (nes.cpp reset(), loopModality 0/1): $4015 = 0, then $1F
+    cpx #4
+    bne @nes_sweep_done
+    pha
+    lda #0
+    sta FAMISTUDIO_APU_SND_CHN
+    sta FAMISTUDIO_APU_DMC_FREQ ; apu_turn_on() clears the DMC, so $1F starts one byte there, not the song's last sample again
+    sta FAMISTUDIO_APU_DMC_START
+    sta FAMISTUDIO_APU_DMC_LEN
+    lda #$ff ; $4015 = 0 cleared the length counters: write $4003/$4007/$400F again in this update ($400B always is, or by its held compare)
+    sta famistudio_pulse1_prev+0
+    sta famistudio_pulse1_prev+1
+    sta famistudio_pulse1_prev+2
+    sta famistudio_noise_prev
+    pla
+    sta FAMISTUDIO_APU_SND_CHN
     jmp @read_byte
 
 @opcode_invalid:

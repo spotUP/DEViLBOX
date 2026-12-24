@@ -157,9 +157,6 @@ export class SpaceEchoEffect extends Tone.ToneAudioNode {
   
   private reverb: Tone.Reverb;
   private reverbGain: Tone.Gain;
-  /** True while the input feeds the reverb. Modes 1-4 have no reverb, and a fed convolver costs
-   *  about as much as the whole rest of the echo even with its gain at 0. */
-  private reverbFed = false;
   private echoGain: Tone.Gain;
 
   /** When the last eased delay time glide ends, in context seconds. */
@@ -220,7 +217,8 @@ export class SpaceEchoEffect extends Tone.ToneAudioNode {
     // 2. Reverb
     // The shared reverb: Tone.Reverb's sound from one worklet (leanReverb.ts). It renders its response itself.
     this.reverb = createReverb({ decay: 2.5, preDelay: 0.01 });
-    this.reverbGain = new Tone.Gain(this._options.reverbVolume);
+    // Closed from the start in the echo-only modes: the reverb is fed there too and must not be heard.
+    this.reverbGain = new Tone.Gain(this._options.mode >= 5 ? this._options.reverbVolume : 0);
 
     this.echoGain = new Tone.Gain(this._options.echoVolume);
 
@@ -276,7 +274,9 @@ export class SpaceEchoEffect extends Tone.ToneAudioNode {
     this.input.connect(this.head1);
     this.input.connect(this.head2);
     this.input.connect(this.head3);
-    // The reverb is fed by setMode, only in the modes that have it.
+    // Fed in every mode, heard in modes 5-12 only (reverbGain): a live switch to a reverb mode must bring the tail of
+    // what played before it. The reverb rests by itself when its input and its tail are silent (Convolver.worklet.js).
+    this.input.connect(this.reverb);
 
     this.head1.connect(this.head1Gain);
     this.head2.connect(this.head2Gain);
@@ -363,6 +363,7 @@ export class SpaceEchoEffect extends Tone.ToneAudioNode {
   }
 
   setMode(mode: number) {
+    const reverbWasOn = this._options.mode >= 5;
     this._options.mode = mode;
     const h1 = [1, 5, 8, 10, 11].includes(mode);
     const h2 = [2, 4, 6, 8, 9, 11].includes(mode);
@@ -380,23 +381,8 @@ export class SpaceEchoEffect extends Tone.ToneAudioNode {
     this.head2Gain.gain.rampTo(h2 ? headGain : 0, 0.1);
     this.head3Gain.gain.rampTo(h3 ? headGain : 0, 0.1);
 
-    const reverbOn = mode >= 5;
-    this.reverbGain.gain.rampTo(reverbOn ? this._options.reverbVolume : 0, 0.1);
-    if (reverbOn) {
-      if (!this.reverbFed) { this.input.connect(this.reverb); this.reverbFed = true; }
-    } else if (this.reverbFed) {
-      // Unfeed after the 0.1 s fade above, so the switch stays click free.
-      setTimeout(() => {
-        if (this.disposed || this._options.mode >= 5 || !this.reverbFed) return;
-        this.input.disconnect(this.reverb);
-        this.reverbFed = false;
-      }, 200);
-    }
-  }
-
-  /** True while the reverb convolver gets signal (modes 5-12, and 0.2 s after leaving them). */
-  get reverbRuns(): boolean {
-    return this.reverbFed;
+    // Echo only to echo only: no ramp. Tone starts a ramp from 0 at 1e-7, which would let the fed reverb through.
+    if (reverbWasOn || mode >= 5) this.reverbGain.gain.rampTo(mode >= 5 ? this._options.reverbVolume : 0, 0.1);
   }
 
   /**

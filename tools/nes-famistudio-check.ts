@@ -207,7 +207,9 @@ function dpcmFrames(writes: Array<Array<[number, number]>>, mem?: DpcmMem): Dpcm
   return writes.map((tick) => {
     let start = false, sig: string | undefined, dac: number | undefined, sAddr = 0, sLen = 0;
     // $4015 bit 4 with no sample length ever written is the init enable, not a sample start.
-    for (const [a, v] of tick) { if (a === 0x4011) dac = v & 0x7f; else if (a === 0x4010) { rate = v & 15; loop = (v & 0x40) !== 0; } else if (a === 0x4012) addr = v; else if (a === 0x4013) { len = v; loaded = true; pcm = false; } else if (a === 0x4015) { play = (v & 16) !== 0 && loaded; if (play) { start = true; sAddr = addr; sLen = len; } } else if (a === 0x4018) { start = true; pcm = true; } else if (a === 0x401a && !mem) cur = refDpcmBlocks[v]; else if (a === 0x401b && mem?.banks) { const k = mem.banks.indexOf(v); cur = { addr: mem.addr, data: mem.data.subarray(k * 0x2000, (k + 1) * 0x2000) }; } }
+    // Reference: Furnace writes $4015 = 0 only in its reset (nes.cpp softReset()), which also clears the DMC (apu_turn_on(), not in
+    // the VGM): the $1F after it starts one byte at $C000, not the last sample again. The ROM writes that clear itself.
+    for (const [a, v] of tick) { if (a === 0x4011) dac = v & 0x7f; else if (a === 0x4010) { rate = v & 15; loop = (v & 0x40) !== 0; } else if (a === 0x4012) addr = v; else if (a === 0x4013) { len = v; loaded = true; pcm = false; } else if (a === 0x4015) { if (!mem && v === 0) { rate = len = addr = 0; loop = false; } play = (v & 16) !== 0 && loaded; if (play) { start = true; sAddr = addr; sLen = len; } } else if (a === 0x4018) { start = true; pcm = true; } else if (a === 0x401a && !mem) cur = refDpcmBlocks[v]; else if (a === 0x401b && mem?.banks) { const k = mem.banks.indexOf(v); cur = { addr: mem.addr, data: mem.data.subarray(k * 0x2000, (k + 1) * 0x2000) }; } }
     // Hash after the whole tick: Furnace emits the bank switch (0xffff0004 -> VGM 0xC2 block) after the $4015 start it belongs to,
     // but its DMC reads dpcmMem through dpcmBank at fetch time, so the start plays from the new bank (Future_Re-ference frame 2853).
     if (start && !pcm) sig = dpcmSig(cur, sAddr, sLen);
@@ -226,6 +228,8 @@ function firstOn(st: ChState[][], d: DpcmFrame[]): number {
   const tone = [[null], [null], [{} as ChState]] as ChState[][];
   const len0 = dpcmFrames([[[0x4013, 0], [0x4015, 0x1f]], [], []]), pcm = dpcmFrames([[[0x4018, 1]], [], []]);
   if (firstOn(tone, len0) !== 2 || firstOn(tone, pcm) !== 0) throw new Error('firstOn self-check failed');
+  const reset = dpcmFrames([[[0x4010, 4], [0x4012, 2], [0x4013, 28], [0x4015, 0x1f]], [[0x4015, 0], [0x4015, 0x1f]]]);
+  if (!reset[1].start || reset[1].len !== 0 || reset[1].rate !== 0) throw new Error('chip reset self-check failed');
   // a bank block later in the same tick as the start is the bank the start plays from
   const blocks = refDpcmBlocks.length;
   refDpcmBlocks.push({ addr: 0xc000, data: Buffer.from([1, 1]) }, { addr: 0xc000, data: Buffer.from([2, 2]) });

@@ -94,6 +94,8 @@ const VRC6_SAW_INS = 26; // Furnace instrument type DIV_INS_VRC6_SAW
 export const NES_SYSTEM = 0x06; // Furnace file system id (FurnaceSongParser.ts:172)
 const CHANNELS = 5; // square 1, square 2, triangle, noise, DPCM (FamiStudio 2A03 order = Furnace order)
 const DPCM_CH = 4;
+/** DPCM channel op: the $4015 = $00, $1F Furnace writes where a song with loopModality 0/1 loops (nes.cpp reset()). */
+const CHIP_RESET = [0x60, 0x1f];
 const NOISE_CH = 3;
 const MAX_INSTRUMENTS = 256; // player.s FAMISTUDIO_USE_INSTRUMENT_EXTENDED_RANGE: index 64-255 via opcode $54 nn (insOp)
 /** Instrument change bytes: 0x80|(n<<1) holds 0-63; past that the extended-instrument opcode $54 + index byte (famistudio_ca65.s @opcode_extended_instrument). */
@@ -1338,12 +1340,12 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const resetLoop = (m.compatFlags?.loopModality ?? 2) !== 2;
     const saveSt = () => ({ envMode, lenIdx, triLin, furVol, furRaw, baked, bake, slideOps, slVol, slStep, slFrame, curIns, fdsMac, furDuty, dutyMac,
       vibPos, vibFrame, arpPos, arpFrame, pendCut, dpcmHeld, curInsIdx, curNote, vibXY, slideEnv, envFine, envFp, envCarry, slideRem, ovr: ovr && { ...ovr }, arpXY, keyOff, noteArp, insArp, insArpAt,
-      fineRaw, pmAt, heldSlide, portaLeft, fdsGain, hwSweep, hwLin, stuck, volRun });
+      fineRaw, pmAt, heldSlide, portaLeft, fdsGain, hwSweep, hwLin, stuck, volRun, pcmMode });
     let p1St: ReturnType<typeof saveSt> | null = null;
     /** Restore a saveSt() state dF frames / dTk ticks / dT row times later. */
     const loadSt = (b: ReturnType<typeof saveSt>, dF: number, dTk: number, dT: number): void => {
       ({ envMode, lenIdx, triLin, furVol, furRaw, baked, dpcmHeld, slideOps, slVol, slStep, curIns, furDuty, vibPos, arpPos, curInsIdx, curNote, vibXY,
-        slideEnv, envFine, envFp, envCarry, slideRem, arpXY, keyOff, noteArp, insArp, fineRaw, heldSlide, portaLeft, fdsGain, hwSweep, hwLin, stuck } = b);
+        slideEnv, envFine, envFp, envCarry, slideRem, arpXY, keyOff, noteArp, insArp, fineRaw, heldSlide, portaLeft, fdsGain, hwSweep, hwLin, stuck, pcmMode } = b);
       volRun = b.volRun && { ...b.volRun, frame: b.volRun.frame + dF };
       slFrame = b.slFrame + dF; vibFrame = b.vibFrame + dTk; arpFrame = b.arpFrame + dTk; insArpAt = b.insArpAt + dF;
       pendCut = b.pendCut < 0 ? -1 : b.pendCut + dF;
@@ -1389,6 +1391,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           }
           if (ch < 2 && b.hwSweep !== hwSweep) out.push(0x60, b.hwSweep);
           if (ch === 2 && b.hwLin !== hwLin) out.push(0x60, b.hwLin);
+          if (ch === DPCM_CH) out.push(...CHIP_RESET);
           loadSt(b, seq[ri].frame - seq[loopRi].frame, seq[ri].tk - seq[loopRi].tk, seq[ri].t - seq[loopRi].t);
         }
       }
@@ -1486,7 +1489,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             if (keyOff && arpXY !== 0 && !cell.effects.some((e) => e.type === 0x00)) { arpXY = 0; fxChanged = true; }
             keyOff = false;
           }
-          if (nv === 253) { rowByte = [0x00]; dpcmHeld = 0; }
+          // nes.cpp NOTE_OFF writes $4015 = $0F in DPCM mode only: with nothing held in PCM mode there is nothing to stop, so the
+          // chip reset of the loop keeps its $1F on that row. Songs without the reset can enter the loop target with a sample held.
+          if (nv === 253) { if (!(ch === DPCM_CH && resetLoop && pcmMode && dpcmHeld === 0)) rowByte = [0x00]; dpcmHeld = 0; }
           // DPCM release: nes.cpp NOTE_OFF_ENV / ENV_RELEASE only release macros; the sample keeps playing (only NOTE_OFF stops it).
           else if (nv === 254 || nv === 255) { if (ch !== DPCM_CH) rowByte = [0x45]; }
           else if (nv >= 0) {
@@ -2340,6 +2345,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     if (loopTarget < 0 && run) converge(run);
     if (loopTarget < 0) loopTarget = loopPassAt;
     flush();
+    if (resetLoop && !withLoop && ch === DPCM_CH) out.push(...CHIP_RESET);
     const packed = compressRefs(out, ev, efx, loopTarget);
     out.length = 0; out.push(...packed.out);
     efx.length = 0; efx.push(...packed.efx);

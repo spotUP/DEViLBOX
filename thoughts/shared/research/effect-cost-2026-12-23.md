@@ -188,6 +188,12 @@ Now `setMode` connects the input to the reverb only in modes 5 to 12, and discon
   0.07 of peak. Pin `Math.random` and discard the first render of a page.
 - Test: `src/engine/effects/__tests__/spaceEchoReverbOnlyWhenHeard.test.ts` (counts the connections to the reverb).
 
+**Superseded 2026-12-24 (owner: "Tail must be there").** The reverb is fed in every mode again; `reverbGain` is 0 in modes 1 to 4,
+so a live switch to a reverb mode brings the tail. The saving above was measured on the native `ConvolverNode`. The reverb is
+now the one-node worklet, which rests by itself. Same method as "Cost" below, 2.5 s response, before = 0 (not fed): one echo
+0.0022 of real time (5.9 us per block, worst 0.008), two echoes 0.0049, five 0.0145. It rests 2.93 s after the input ends.
+Tests: `spaceEchoReverbOnlyWhenHeard.test.ts`, `src/engine/dub/__tests__/spaceEchoReverbRestsOnIdleBus.test.ts`.
+
 ### Not ported, with the reason
 
 The brief expected gain from moving tape, dB-gain filter, EQ3, compressor and distortion into one worklet. Measured,
