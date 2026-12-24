@@ -78,6 +78,11 @@ static size_t loop_arena_cap(int len) { return (size_t)8 * 1024 * 1024 + (size_t
 #include "nuade/players/fredgray.h"
 #include "nuade/players/fcbsi.h"
 #include "nuade/players/majortom.h"
+#include "nuade/players/tomytracker.h"
+#include "nuade/players/fashiontracker.h"
+#include "nuade/players/dsc.h"
+#include "nuade/players/earache.h"
+#include "nuade/players/fred_np.h"
 /* the readers of the step table and the pattern stream are not in the public header */
 #include "../../third-party/nuade/players/suntronic/sun_internal.h"
 
@@ -361,13 +366,26 @@ EMSCRIPTEN_KEEPALIVE int nw_loop_wrap(void) {
 /* An edited module that keeps the size and layout goes into the playing song's module memory and is heard at the next
  * tick. 0, with nothing changed, when it does not fit or the player has no in-place edit (then: nw_loop_open).
  * Only players whose sources were read for every value they copy out of the module are here:
- * SynTracker (voices copy the synth parameters; stk_replace_module parses them again) and AProSys (copies nothing). */
+ * SynTracker (voices copy the synth parameters; stk_replace_module parses them again), AProSys (copies nothing), and
+ * patch 0020: TomyTracker, FashionTracker, DSC, EarAche (parsed values must stay the same) and Fred (parsed again, so it
+ * allocates: in the song's own arena). */
 EMSCRIPTEN_KEEPALIVE int nw_module_replace(const uint8_t *data, int len) {
   if (!s_song || !data || len <= 0) return 0;
   StkPlayer *stk = stk_from_nuade(s_song);
   if (stk) return stk_replace_module(stk, data, (size_t)len) ? 1 : 0;
   ApsPlayer *aps = aps_from_nuade(s_song);
-  return aps && aps_replace_module(aps, data, (size_t)len) ? 1 : 0;
+  if (aps) return aps_replace_module(aps, data, (size_t)len) ? 1 : 0;
+  TmyPlayer *tmy = tmy_from_nuade(s_song);
+  if (tmy) return tmy_replace_module(tmy, data, (size_t)len) ? 1 : 0;
+  FtPlayer *ft = ft_from_nuade(s_song);
+  if (ft) return ft_replace_module(ft, data, (size_t)len) ? 1 : 0;
+  DscPlayer *dsc = dsc_from_nuade(s_song);
+  if (dsc) return dsc_replace_module(dsc, data, (size_t)len) ? 1 : 0;
+  EaPlayer *ea = ea_from_nuade(s_song);
+  if (ea) return NW_IN(s_song, ea_replace_module(ea, data, (size_t)len)) ? 1 : 0;
+  FredModule *fred = fred_from_nuade(s_song);
+  if (!fred || (size_t)len != fred->original_size) return 0;
+  return NW_IN(s_song, fred_replace_module(fred, data, (size_t)len)) ? 1 : 0;
 }
 
 EMSCRIPTEN_KEEPALIVE int nw_start(int subsong) {

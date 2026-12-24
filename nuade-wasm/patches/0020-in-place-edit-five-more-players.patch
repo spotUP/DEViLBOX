@@ -1,0 +1,258 @@
+diff --color -ru a/include/nuade/players/dsc.h b/include/nuade/players/dsc.h
+--- a/include/nuade/players/dsc.h
++++ b/include/nuade/players/dsc.h
+@@ -85,6 +85,11 @@
+ DscPlayer* dsc_create(const uint8_t* data, size_t size);
+ void dsc_destroy(DscPlayer* player);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0020): `data` replaces the bytes of the module that is playing and
++// is heard from the next tick on; the position and the voices stay. False, with nothing changed, when the size, the header,
++// the playing song entry or the split into subsongs differs.
++bool dsc_replace_module(DscPlayer* player, const uint8_t* data, size_t size);
++
+ int dsc_subsong_count(const DscPlayer* player);
+ 
+ // (Re)start subsong `subsong` (0-based). The player drives `voices` (Paula channel n = voice n).
+diff --color -ru a/include/nuade/players/earache.h b/include/nuade/players/earache.h
+--- a/include/nuade/players/earache.h
++++ b/include/nuade/players/earache.h
+@@ -95,6 +95,11 @@
+ EaPlayer* ea_create(const uint8_t* data, size_t size);
+ void ea_destroy(EaPlayer* player);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0020): `data` replaces the bytes of the module that is playing and
++// is heard from the next tick on; the position and the voices stay. False, with nothing changed, when the size, the header or
++// the position table differs.
++bool ea_replace_module(EaPlayer* player, const uint8_t* data, size_t size);
++
+ // (Re)start the song from its first position; the player drives `voices` (Paula channel n = voice n).
+ bool ea_start(EaPlayer* player, NuadeVoices* voices);
+ 
+diff --color -ru a/include/nuade/players/fashiontracker.h b/include/nuade/players/fashiontracker.h
+--- a/include/nuade/players/fashiontracker.h
++++ b/include/nuade/players/fashiontracker.h
+@@ -54,6 +54,7 @@
+ typedef struct FtModule {
+     uint8_t* data;      // the file, zeros up to the last sample start, then the Paula tail (nuade_paula_padded_copy)
+     uint32_t size;      // bytes of `data` before the Paula tail
++    uint32_t file_size; // bytes of the file at the start of `data`
+     uint32_t link_base; // the address the module's code was linked at; table addresses are relative to it
+     uint32_t sample_lengths; // offsets of the tables: long per sample
+     uint32_t sample_starts;
+@@ -94,6 +95,11 @@
+ // Parses the module (the eagleplayer's InitPlayer); null if it is not a valid module.
+ FtPlayer* ft_create(const uint8_t* data, size_t size);
+ void ft_destroy(FtPlayer* player);
++
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0020): `data` replaces the bytes of the module that is playing and
++// is heard from the next tick on; the position and the voices stay. False, with nothing changed, when the size, a table's
++// place or the order count differs.
++bool ft_replace_module(FtPlayer* player, const uint8_t* data, size_t size);
+ 
+ // (Re)start the song from its beginning; the player drives `voices` (Paula channel n = voice n).
+ bool ft_start(FtPlayer* player, NuadeVoices* voices);
+diff --color -ru a/include/nuade/players/tomytracker.h b/include/nuade/players/tomytracker.h
+--- a/include/nuade/players/tomytracker.h
++++ b/include/nuade/players/tomytracker.h
+@@ -117,6 +117,11 @@
+ TmyPlayer* tmy_create(const uint8_t* data, size_t size);
+ void tmy_destroy(TmyPlayer* player);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0020): `data` replaces the bytes of the module that is playing and
++// is heard from the next tick on; the position and the voices stay. False, with nothing changed, when the size or the sample
++// block's place differs, the module is not valid or the playing order is past its end.
++bool tmy_replace_module(TmyPlayer* player, const uint8_t* data, size_t size);
++
+ // (Re)start the song from its beginning; the player drives `voices` (Paula channel n = voice n).
+ bool tmy_start(TmyPlayer* player, NuadeVoices* voices);
+ 
+diff --color -ru a/players/dsc/dsc.c b/players/dsc/dsc.c
+--- a/players/dsc/dsc.c
++++ b/players/dsc/dsc.c
+@@ -14,6 +14,7 @@
+ #include "nuade_paula.h"
+ #include "nuade_paula_channel.h"
+ #include <stdlib.h>
++#include <string.h>
+ 
+ #define HEADER_SIZE 0x0C
+ #define ENTRY_SIZE 6
+@@ -245,6 +246,27 @@
+         free(player->data);
+         free(player);
+     }
++}
++
++// Lines, entries and sounds are read from the module bytes at each use. play_line waits for the exact last line of the
++// playing entry and counts its repeats down, so that entry must stay; an entry without repeats ends a subsong.
++bool dsc_replace_module(DscPlayer* player, const uint8_t* data, size_t size) {
++    const DscModule* m = &player->module;
++    if (size != m->size || !dsc_probe(data, size) || memcmp(data, m->data, HEADER_SIZE) != 0) {
++        return false;
++    }
++    const uint32_t playing = m->entries + player->song.entry * ENTRY_SIZE;
++    if (memcmp(data + playing, m->data + playing, ENTRY_SIZE) != 0) {
++        return false;
++    }
++    const DscModule edited = { .data = data, .size = m->size, .entries = m->entries };
++    for (uint32_t i = 0; i < m->entry_count; i++) {
++        if ((entry_at(&edited, i).repeats == 0) != (entry_at(m, i).repeats == 0)) {
++            return false;
++        }
++    }
++    memcpy(player->data, data, size);
++    return true;
+ }
+ 
+ int dsc_subsong_count(const DscPlayer* player) {
+diff --color -ru a/players/earache/earache.c b/players/earache/earache.c
+--- a/players/earache/earache.c
++++ b/players/earache/earache.c
+@@ -9,6 +9,7 @@
+ #include "nuade_base.h"
+ #include "nuade_paula_channel.h"
+ #include <stdlib.h>
++#include <string.h>
+ 
+ #define MAX_VOLUME_TABLE_BYTE 0x40u
+ #define VOLUME_TABLE_RESTART 0xFFu
+@@ -46,6 +47,23 @@
+         free(player->bytes);
+         free(player);
+     }
++}
++
++// Rows, instruments and tables are read from the module bytes at each use; a sounding voice keeps the values its note
++// took. The playing row range and next entry come from the position table, so that table must stay.
++bool ea_replace_module(EaPlayer* player, const uint8_t* data, size_t size) {
++    const EaModule* m = &player->module;
++    EaModule edited;
++    if (size != m->size || !ea_module_parse(&edited, data, size) || edited.base != m->base
++        || memcmp(&edited.header, &m->header, sizeof(EaHeader)) != 0) {
++        return false;
++    }
++    const size_t positions = m->base + m->header.positions;
++    if (memcmp(data + positions, m->bytes + positions, m->header.instruments - m->header.positions) != 0) {
++        return false;
++    }
++    memcpy(player->bytes, data, size);
++    return true;
+ }
+ 
+ // InitSound: the first tick fetches the first position entry.
+diff --color -ru a/players/fashiontracker/fashiontracker.c b/players/fashiontracker/fashiontracker.c
+--- a/players/fashiontracker/fashiontracker.c
++++ b/players/fashiontracker/fashiontracker.c
+@@ -125,6 +125,7 @@
+         return false;
+     }
+     m->size = (uint32_t)size;
++    m->file_size = (uint32_t)size;
+     if (!scan_tables(m) || m->order_count == 0) {
+         return false;
+     }
+@@ -169,6 +170,23 @@
+     }
+     free(player->module.data);
+     free(player);
++}
++
++// Everything but the table places is read from the module bytes at each use, inside the bounds of the copy.
++bool ft_replace_module(FtPlayer* player, const uint8_t* data, size_t size) {
++    const FtModule* m = &player->module;
++    if (size != m->file_size || !ft_probe(data, size)) {
++        return false;
++    }
++    FtModule edited = { .data = (uint8_t*)data, .size = (uint32_t)size };
++    if (!scan_tables(&edited) || edited.link_base != m->link_base || edited.sample_lengths != m->sample_lengths
++        || edited.sample_starts != m->sample_starts || edited.sample_loop_flags != m->sample_loop_flags
++        || edited.instruments != m->instruments || edited.patterns != m->patterns
++        || edited.order_list != m->order_list || edited.order_count != m->order_count) {
++        return false;
++    }
++    memcpy(m->data, data, size);
++    return true;
+ }
+ 
+ static FtCell cell_at(const FtModule* m, uint32_t pattern, uint32_t voice, uint32_t row) {
+diff --color -ru a/players/fred_np/fred_replayer.c b/players/fred_np/fred_replayer.c
+--- a/players/fred_np/fred_replayer.c
++++ b/players/fred_np/fred_replayer.c
+@@ -1815,7 +1815,20 @@
+     }
+ 
+     int tempo = module->current_tempo ? module->current_tempo : 1;
++    // DEViLBOX (nuade-wasm/patches/0020): a sample that keeps its size keeps its memory, so a voice playing it goes on
++    // undisturbed; nuade_voice_play below restarts at a whole sample frame and would be heard as a phase step.
++    for (int i = 0; i < module->inst_num && i < next->inst_num; i++) {
++        FredInstrument* a = &module->instruments[i];
++        FredInstrument* b = &next->instruments[i];
++        if (a->sample_addr && b->sample_addr && a->sample_size == b->sample_size) {
++            __typeof__(a->sample_addr) kept = a->sample_addr;
++            memcpy(kept, b->sample_addr, a->sample_size);
++            a->sample_addr = b->sample_addr;
++            b->sample_addr = kept;
++        }
++    }
+     bool sample_lost[4] = { false };
++    bool sample_moved[4] = { false };
+     for (int ch = 0; ch < 4; ch++) {
+         FredChannelInfo* c = &module->channels[ch];
+         FredMixChannel* mc = &module->mix_channels[ch];
+@@ -1835,8 +1848,10 @@
+             int i = (int)(c->instrument - module->instruments);
+             c->instrument = (i >= 0 && i < next->inst_num) ? &next->instruments[i] : nullptr;
+         }
++        const int8_t* before = mc->sample_data;
+         if (mc->sample_data != c->synth_sample)
+             sample_lost[ch] = !remap_channel_sample(mc, module, next);
++        sample_moved[ch] = mc->sample_data != before;
+     }
+ 
+     // Swap the song data; `next` takes the old data with it.
+@@ -1862,7 +1877,7 @@
+         const FredMixChannel* mc = &module->mix_channels[ch];
+         if (module->voices != nullptr && sample_lost[ch])
+             nuade_voice_stop(module->voices, (uint32_t)ch); // it still reads the old copy, freed below
+-        if (module->voices == nullptr || !mc->active || mc->sample_data == nullptr)
++        if (module->voices == nullptr || !mc->active || mc->sample_data == nullptr || !sample_moved[ch])
+             continue;
+         NuadeVoiceState state;
+         nuade_voice_get_state(module->voices, (uint32_t)ch, &state);
+diff --color -ru a/players/tomytracker/tomytracker.c b/players/tomytracker/tomytracker.c
+--- a/players/tomytracker/tomytracker.c
++++ b/players/tomytracker/tomytracker.c
+@@ -321,6 +321,33 @@
+     free(player);
+ }
+ 
++// Cells, order list and instruments are read from the module bytes at each use. The probe proves every instrument the
++// song starts by itself; one a voice still holds from before the edit is checked here.
++bool tmy_replace_module(TmyPlayer* player, const uint8_t* data, size_t size) {
++    const TmyModule* m = &player->module;
++    if (size != m->size || !tmy_probe(data, size)) {
++        return false;
++    }
++    const TmyModule edited = { .data = data, .size = (uint32_t)size };
++    if (module_samples_offset(&edited) != module_samples_offset(m)
++        || player->song.order >= module_order_count(&edited)) {
++        return false;
++    }
++    for (uint32_t i = 0; i < TMY_VOICES; i++) {
++        const uint8_t held = player->song.voices[i].instrument;
++        if (held == 0) {
++            continue;
++        }
++        const Instrument in = module_instrument(&edited, held);
++        if (!sample_readable(&edited, in.start, in.length_words)
++            || !sample_readable(&edited, in.loop_start, in.loop_length_words)) {
++            return false;
++        }
++    }
++    memcpy(player->owned, data, size);
++    return true;
++}
++
+ static void write_volume(TmyVoice* v) {
+     v->paula.volume = (uint8_t)(v->volume & VOLUME_MASK);
+ }
