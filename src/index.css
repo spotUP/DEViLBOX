@@ -2489,7 +2489,9 @@ html[data-theme="modern-light"]:not([data-format-device], [data-format-treatment
   display: flex;
   flex-direction: column;
   height: 100%;
-  overflow: hidden;
+  overflow-x: hidden;
+  /* A panel taller than the window scrolls here; `hidden` cut off its lower knobs. */
+  overflow-y: auto;
 }
 
 /* Synth cards of the synth browser (Add Instrument, Built-in; Browse Synth Types) in Modern Dark: each card is a
