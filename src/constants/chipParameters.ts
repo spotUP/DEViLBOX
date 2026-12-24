@@ -931,6 +931,16 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       { key: 'preset', label: 'Preset', group: 'Voice', type: 'select', min: 0, max: 15, default: 0, options: [
         { value: 0, label: 'MKS-20: Piano 1' }, { value: 1, label: 'MKS-20: Piano 2' }, { value: 2, label: 'MKS-20: Piano 3' }, { value: 3, label: 'MKS-20: Harpsichord' }, { value: 4, label: 'MKS-20: Clavi' }, { value: 5, label: 'MKS-20: Vibraphone' }, { value: 6, label: 'MKS-20: E-Piano 1' }, { value: 7, label: 'MKS-20: E-Piano 2' }, { value: 8, label: 'MK-80: Classic' }, { value: 9, label: 'MK-80: Special' }, { value: 10, label: 'MK-80: Blend' }, { value: 11, label: 'MK-80: Contemporary' }, { value: 12, label: 'MK-80: A. Piano 1' }, { value: 13, label: 'MK-80: A. Piano 2' }, { value: 14, label: 'MK-80: Clavi' }, { value: 15, label: 'MK-80: Vibraphone' }
       ] },
+      // The effects of librdpiano (juce-wasm/rdpiano/RdPianoSynth.cpp setParameter); defaults = DEFAULT_RDPIANO
+      { key: 'chorusEnabled', label: 'Chorus', group: 'Chorus', type: 'toggle', min: 0, max: 1, default: 1 },
+      { key: 'chorusRate', label: 'Chorus Rate', group: 'Chorus', type: 'knob', min: 0, max: 14, step: 1, default: 5, formatValue: 'int' },
+      { key: 'chorusDepth', label: 'Chorus Depth', group: 'Chorus', type: 'knob', min: 0, max: 14, step: 1, default: 14, formatValue: 'int' },
+      { key: 'tremoloEnabled', label: 'Tremolo', group: 'Tremolo', type: 'toggle', min: 0, max: 1, default: 0 },
+      { key: 'tremoloRate', label: 'Tremolo Rate', group: 'Tremolo', type: 'knob', min: 0, max: 14, step: 1, default: 6, formatValue: 'int' },
+      { key: 'tremoloDepth', label: 'Tremolo Depth', group: 'Tremolo', type: 'knob', min: 0, max: 14, step: 1, default: 6, formatValue: 'int' },
+      { key: 'efxEnabled', label: 'Phaser', group: 'Phaser', type: 'toggle', min: 0, max: 1, default: 0 },
+      { key: 'phaserRate', label: 'Phaser Rate', group: 'Phaser', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.4, formatValue: 'percent' },
+      { key: 'phaserDepth', label: 'Phaser Depth', group: 'Phaser', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
     ],
     romConfig: {
       requiredZip: 'mks20.zip (Roland MKS-20 ROMs: IC5, IC6, IC7)',

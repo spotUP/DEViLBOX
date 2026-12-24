@@ -786,6 +786,23 @@ export const CEM3394_NKS_PARAMETERS: NKSParameter[] = [
 ];
 
 // ============================================================================
+// MAME: Roland SA piano (MKS-20 and MK-80 voices, librdpiano effects)
+// ============================================================================
+export const MAMERSA_NKS_PARAMETERS: NKSParameter[] = [
+  { id: 'mamersa.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, page: 0, index: 0, isAutomatable: true },
+  { id: 'mamersa.preset', name: 'Voice', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 0, max: 15, defaultValue: 0, page: 0, index: 1, isAutomatable: true },
+  { id: 'mamersa.chorusEnabled', name: 'Chorus', section: NKSSection.EFFECTS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 1, page: 0, index: 2, isAutomatable: true },
+  { id: 'mamersa.chorusRate', name: 'Chorus Rate', section: NKSSection.EFFECTS, type: NKSParameterType.INT, min: 0, max: 14, defaultValue: 5, page: 0, index: 3, isAutomatable: true },
+  { id: 'mamersa.chorusDepth', name: 'Chorus Depth', section: NKSSection.EFFECTS, type: NKSParameterType.INT, min: 0, max: 14, defaultValue: 14, page: 0, index: 4, isAutomatable: true },
+  { id: 'mamersa.tremoloEnabled', name: 'Tremolo', section: NKSSection.EFFECTS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 0, page: 0, index: 5, isAutomatable: true },
+  { id: 'mamersa.tremoloRate', name: 'Tremolo Rate', section: NKSSection.EFFECTS, type: NKSParameterType.INT, min: 0, max: 14, defaultValue: 6, page: 0, index: 6, isAutomatable: true },
+  { id: 'mamersa.tremoloDepth', name: 'Tremolo Depth', section: NKSSection.EFFECTS, type: NKSParameterType.INT, min: 0, max: 14, defaultValue: 6, page: 0, index: 7, isAutomatable: true },
+  { id: 'mamersa.efxEnabled', name: 'Phaser', section: NKSSection.EFFECTS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 0, page: 1, index: 0, isAutomatable: true },
+  { id: 'mamersa.phaserRate', name: 'Phaser Rate', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.4, page: 1, index: 1, isAutomatable: true },
+  { id: 'mamersa.phaserDepth', name: 'Phaser Depth', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, page: 1, index: 2, isAutomatable: true },
+];
+
+// ============================================================================
 // VSTBridge: Vital (top 8 params from 774)
 // ============================================================================
 export const VITAL_NKS_PARAMETERS: NKSParameter[] = [
@@ -1946,7 +1963,7 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
 
   // MAME synths (FM-based)
   'MAMEDOC': FURNACE_FM_NKS_PARAMETERS,
-  'MAMERSA': POLYSYNTH_NKS_PARAMETERS,
+  'MAMERSA': MAMERSA_NKS_PARAMETERS,
   'MAMESWP30': FURNACE_FM_NKS_PARAMETERS,
   'CZ101': FURNACE_FM_NKS_PARAMETERS,
   'MAMEYMF271': FURNACE_FM_NKS_PARAMETERS,

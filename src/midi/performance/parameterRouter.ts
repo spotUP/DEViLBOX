@@ -832,6 +832,18 @@ const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
   'cz101.dco_depth': { type: 'config', path: 'parameters.dco_depth', transform: (n) => Math.round(n * 63) },
   // ── Roland D-50 ──
   'd50.volume': { type: 'config', path: 'parameters.volume' },
+  // ── Roland SA piano (MKS-20 panel): the chip's own ranges ──
+  'mamersa.volume': { type: 'config', path: 'parameters.volume' },
+  'mamersa.preset': { type: 'config', path: 'parameters.preset', transform: (n) => Math.round(n * 15) },
+  'mamersa.chorusEnabled': { type: 'config', path: 'parameters.chorusEnabled', transform: (n) => Math.round(n) },
+  'mamersa.chorusRate': { type: 'config', path: 'parameters.chorusRate', transform: (n) => Math.round(n * 14) },
+  'mamersa.chorusDepth': { type: 'config', path: 'parameters.chorusDepth', transform: (n) => Math.round(n * 14) },
+  'mamersa.tremoloEnabled': { type: 'config', path: 'parameters.tremoloEnabled', transform: (n) => Math.round(n) },
+  'mamersa.tremoloRate': { type: 'config', path: 'parameters.tremoloRate', transform: (n) => Math.round(n * 14) },
+  'mamersa.tremoloDepth': { type: 'config', path: 'parameters.tremoloDepth', transform: (n) => Math.round(n * 14) },
+  'mamersa.efxEnabled': { type: 'config', path: 'parameters.efxEnabled', transform: (n) => Math.round(n) },
+  'mamersa.phaserRate': { type: 'config', path: 'parameters.phaserRate' },
+  'mamersa.phaserDepth': { type: 'config', path: 'parameters.phaserDepth' },
   // ── CEM3394: the chip's own units, Hz on a logarithmic knob ──
   'cem3394.wave_select': { type: 'config', path: 'parameters.wave_select', transform: (n) => Math.round(n * 7) },
   'cem3394.pulse_width': { type: 'config', path: 'parameters.pulse_width' },

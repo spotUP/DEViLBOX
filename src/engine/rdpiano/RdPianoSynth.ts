@@ -371,7 +371,15 @@ export class RdPianoSynth implements DevilboxSynth {
       if (patch < 0 || patch >= RDPIANO_PATCHES.length) return;
       if (this.isInitialized) void this.selectPatch(patch);
       else this.config.patch = patch; // selected when the ROMs are in
-    }
+    } else if (key === 'chorusEnabled') this.setChorusEnabled(value >= 0.5);
+    else if (key === 'chorusRate') this.setChorusRate(value);
+    else if (key === 'chorusDepth') this.setChorusDepth(value);
+    else if (key === 'efxEnabled') this.setEfxEnabled(value >= 0.5);
+    else if (key === 'phaserRate') this.setPhaserRate(value);
+    else if (key === 'phaserDepth') this.setPhaserDepth(value);
+    else if (key === 'tremoloEnabled') this.setTremoloEnabled(value >= 0.5);
+    else if (key === 'tremoloRate') this.setTremoloRate(value);
+    else if (key === 'tremoloDepth') this.setTremoloDepth(value);
   }
 
   setChorusEnabled(enabled: boolean): void {
