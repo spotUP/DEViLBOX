@@ -84,6 +84,7 @@ def main():
     if not os.path.exists(man_copy):
         shutil.copyfile(os.path.join(PUB, "manifest.json"), man_copy)
     src = json.load(open(os.path.join(PUB, "manifest.json")))["templates"]
+    src.pop("AmigaHybrid", None)  # not a build_adf.py disk: tools/amiga-hybrid-disk.py --publish
     vpath = os.path.join(out, "rebuild-verdicts.json")
     rows = json.load(open(vpath)) if os.path.exists(vpath) else {}
     keys = [a.only] if a.only else list(src)

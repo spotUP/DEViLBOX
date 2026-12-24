@@ -22,6 +22,7 @@ import { isSidMon1Format } from '../../import/formats/SidMon1Parser';
 import { isRJPFormat } from '../../import/formats/RichardJosephParser';
 import { isSunTronicV13Format, sunTronicCompanionPaths } from '../../import/formats/SunTronicV13';
 import { romScrollText } from '../romScrollText';
+import { hybridOverloads } from '@/engine/amigahybrid/amigaHybridCost';
 
 export interface AdfTemplateEntry {
   adf: string;
@@ -88,6 +89,7 @@ export function adfTemplateFor(m: Uint8Array, filename?: string, manifest?: AdfM
   if (base.startsWith('max.')) return 'Maximum_Effect';
   // Sound-FX: 'SONG' tag at $3c (the .sfx / sfx.* name alone is not enough, DefleMask sfx.dmf shares the prefix).
   if (ascii(m, 60, 'SONG') && (base.endsWith('.sfx') || base.startsWith('sfx.'))) return 'Sound-FX';
+  if (ascii(m, 0, 'HYB1')) return 'AmigaHybrid';
   if (ascii(m, 0, 'THX')) return 'AbyssHighestExperience';
   if (ascii(m, 0, 'FC14') || ascii(m, 0, 'SMOD') || ascii(m, 0, 'FC13')) return 'FutureComposer1.4';
   if (ascii(m, 0, 'BeEp')) return 'JamCracker';
@@ -299,7 +301,9 @@ export async function buildAdf(
   data.set(adfTitleBytes(baseName, entry.titleSlot.bytes), entry.titleSlot.diskOffset);
   if (entry.authorSlot) data.set(adfTextBytes(author.trim(), entry.authorSlot.bytes, 0x20), entry.authorSlot.diskOffset);
   if (entry.scrollSlot) data.set(adfScrollBytes(baseName, format, entry.scrollSlot.bytes), entry.scrollSlot.diskOffset);
-  return { data, filename: `${adfSongName(baseName) || 'song'}.adf`, warnings: adfHeapWarnings(entry, companion), template: name, machine: MACHINE_NAME[entry.target] };
+  const warnings = adfHeapWarnings(entry, companion);
+  if (name === 'AmigaHybrid' && await hybridOverloads(module)) warnings.push('Parts of the song need more than 100 percent of a 68060 at 50 MHz (calculated). They will stutter on the Amiga.');
+  return { data, filename: `${adfSongName(baseName) || 'song'}.adf`, warnings, template: name, machine: MACHINE_NAME[entry.target] };
 }
 
 /** The live song as a bootable disk, through the same native export the Export dialog and the MCP tool use. Null when there is no native export. */
@@ -326,7 +330,8 @@ export async function exportLiveSongAdf(): Promise<AdfResult | null> {
     : (all.find((c) => isSmp(c.name)) ?? (others.length === 1 ? others[0] : undefined))?.data;
   const { useProjectStore } = await import('@/stores/useProjectStore');
   const author = useProjectStore.getState().metadata.author;
-  return buildAdf(native.data, native.filename, manifest, async (f) => new Uint8Array(await (await fetch(`${base}${f}`)).arrayBuffer()), companion, author === 'Unknown' ? '' : author);
+  const disk = await buildAdf(native.data, native.filename, manifest, async (f) => new Uint8Array(await (await fetch(`${base}${f}`)).arrayBuffer()), companion, author === 'Unknown' ? '' : author);
+  return { ...disk, warnings: [...native.warnings, ...disk.warnings] };
 }
 
 /** True when the live song's native export has a player on an Amiga disk (the Export dialog shows the Amiga Disk button only then). */

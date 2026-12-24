@@ -5,6 +5,7 @@
  * sum is plan section 11.4 (thoughts/shared/plans/2026-12-23-amiga-hybrid-synth-format.md): calculated, never measured.
  */
 import { create } from 'zustand';
+import { getAmigaHybridWasm } from '@/lib/import/formats/amigaHybridWasm';
 import costTable from '../../../amiga-hybrid/cost-table.json';
 
 const CPU = '68060', CLOCK = 50_000_000, PAULA_HZ = 3_546_895;
@@ -54,6 +55,35 @@ export function hybridCyclesPerSample(counts: readonly number[]): number | null 
 export function hybridLoadPercent(counts: readonly number[]): number | null {
   const cycles = hybridCyclesPerSample(counts), period = counts[30];
   return cycles === null ? null : (100 * cycles * PAULA_HZ) / (CLOCK * period);
+}
+
+const RATE = 48000, WINDOW = RATE / 2, COUNTS = 31, SETTLED = 20;
+
+/** Does any half second of the song need more than the whole processor, as the meter would show it? It plays the song to the end, silent. */
+export async function hybridOverloads(file: Uint8Array): Promise<boolean> {
+  const m = await getAmigaHybridWasm();
+  const at = m._malloc(Math.max(file.length, WINDOW * 8));
+  if (!at) throw new Error('Amiga Hybrid: out of memory');
+  try {
+    m.HEAPU8.set(file, at);
+    if (m._hy_wasm_load(at, file.length, RATE) !== 0) return false;
+    const played = new Set<number>();
+    // shortcut: ten seconds without a new row end the song, compare the whole player state when a song loops one pattern for longer.
+    for (let old = 0; old < SETTLED; old++) {
+      const rows = played.size;
+      for (let i = 0; i < 10; i++) {
+        if (m._hy_wasm_render(at, WINDOW / 10) !== WINDOW / 10) return false;
+        played.add(m._hy_wasm_order() * 256 + m._hy_wasm_row());
+      }
+      if (played.size > rows) old = -1;
+      m._hy_wasm_load_counts(at);
+      if ((hybridLoadPercent(Array.from(new Int32Array(m.HEAPU8.buffer, at, COUNTS))) ?? 0) > 100) return true;
+      await new Promise((resolve) => setTimeout(resolve)); // the page stays alive
+    }
+    return false;
+  } finally {
+    m._free(at);
+  }
 }
 
 /** The cost of the playing song; null while none plays. */

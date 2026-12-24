@@ -6718,6 +6718,45 @@
         "tool": "3d8d54a3cc0b16fc8c571d55834679fef0c1ae946cb5932a2c3eafb1eeb02745",
         "player": "d5fc92fa5075ffc6f71054bf56d0032095b08f736e8a60667a14954836e67129"
       }
+    },
+    "AmigaHybrid": {
+      "adf": "AmigaHybrid.adf",
+      "adfSha256": "fc785704648e2e32258291e0d24f664f27c91b2bc1f75855fbf57b0fa665efe3",
+      "target": "a1200",
+      "cpu": "68020",
+      "moduleSlot": {
+        "diskOffset": 197632,
+        "maxBytes": 703488
+      },
+      "moduleLengthWord": {
+        "diskOffset": 1028,
+        "bytes": 4,
+        "endian": "big"
+      },
+      "titleSlot": {
+        "diskOffset": 1036,
+        "bytes": 29,
+        "note": "ASCII, space padded; on the disk only, no screen shows it"
+      },
+      "chipArenaBytes": 580192,
+      "memory": {
+        "IMG_BASE": "0x100000",
+        "IMG_LEN": "0x30000",
+        "IMG_DISK": "0x400",
+        "BSS_BASE": "0x130000",
+        "BSS_LEN": "0x0",
+        "CHIP_BASE": "0x40000",
+        "CHIP_LEN": "0x8DA60",
+        "ENTRY": "0x100000"
+      },
+      "provenWith": {
+        "name": "ladder-weather.hyb",
+        "bytes": 33056
+      },
+      "sources": {
+        "tool": "a4a75ba106f396f37402d440f2244f851b26370d7b795de6a3a4488ba24459b7",
+        "player": "0f3cf4ff2f504a354fb63aa6cdb90226423e5b9b90a6b8ef3e99c9ec9d8f2602"
+      }
     }
   }
 }

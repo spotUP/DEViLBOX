@@ -10,17 +10,20 @@ buffers byte for byte with the same core on the Musashi host.
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind effects            the same song through the effects (plan step 8)
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind song --four --rate 22030     four 8-bit channels, 22030 Hz (plan step 9)
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind song --correction  14-bit through the correction table
+  python3.11 tools/amiga-hybrid-disk.py --purpose ... --adf FILE.adf            a disk the app exported (plan step 12)
+  python3.11 tools/amiga-hybrid-disk.py --publish public/amiga-adf              the template of the app's disk export
   python3.11 tools/amiga-hybrid-disk.py --build-only OUT.adf                    with --song-only the song file alone
 
 PASS: the first 250 blocks equal, none changed while the disk copied it, the Paula pointers alternate between the two
 buffers once per block, and the overrun counter reads 0 (with --expect-overruns: above 0, blocks still equal). A song
 also passes the validator, has the same position, effect block and voice records at each of its first TICKS ticks, and
-plays every order position and then the restart position in them. Paula's volumes
+plays every order position and then the restart position in them. A disk from --adf must hold the current core; its song has
+no trace, only the blocks are compared. Paula's volumes
 are those of the output mode; with --four they follow the master level of the song.
 Needs numpy (adf-boot-check.py), vasmm68k_mot and musashi-host/tools/build/hy_cli (sh musashi-host/tools/build_hy_cli.sh). Silent: the emulator
 gets SDL's dummy audio driver. The last result per machine goes to test-data/amiga-hybrid-disk.json.
 """
-import argparse, importlib.util, json, math, os, re, resource, shutil, struct, subprocess, sys, tempfile, time
+import argparse, hashlib, importlib.util, json, math, os, re, resource, shutil, struct, subprocess, sys, tempfile, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLI = os.path.join(ROOT, "musashi-host/tools/build/hy_cli")
@@ -35,6 +38,9 @@ CAPTURE_LEN = BLOCKS * 4 * BLOCK
 RATES = {28604: (124, 572), 22030: (161, 440)}  # Hz: Paula period, samples in a block
 FLAGS = 0  # of the song header: 1 four 8-bit channels, 2 correction table
 ADF_SIZE = 901120
+IMG_DISK, SONG_LEN, SONG_DISK, SONG_NAME = 1024, 1028, 1032, (1036, 29)  # disk offsets, the head of hy_disk.s
+MAX_BLOCK = max(block for _, block in RATES.values())
+SOURCES = [os.path.join(ROOT, "amiga-hybrid", f) for f in ("core/hy_core.s", "core/hy_tables.i", "core/hy_correction.i", "amiga/hy_amiga.s", "disk/hy_disk.s")]
 KINDS = ("sample", "synth", "acid")  # the kind byte of an instrument
 SONGS = ("song", "effects")  # the test song dry and through the effects
 # The acid line in semitones, 7 blocks (0.14 s) a step: - rests, A accents, S slides into the note.
@@ -232,38 +238,97 @@ def vasm(out, src, *args):
     return open(out, "rb").read()
 
 
-def build(work, voices, kind):
+def use_song(song):
+    """The globals of the rate and output mode, from the song's header."""
+    global BLOCK, PERIOD, CAPTURE_LEN, FLAGS
+    FLAGS, PERIOD, BLOCK = struct.unpack_from(">HHH", song, 6)
+    CAPTURE_LEN = BLOCKS * 4 * BLOCK
+
+
+def build_core(work):
+    return vasm(os.path.join(work, "core.bin"), SOURCES[0], "-m68020", "-no-opt")
+
+
+def read_disk(work, path):
+    """The parts of a disk the app exported."""
+    disk, core = open(path, "rb").read(), build_core(work)
+    length, at = struct.unpack_from(">II", disk, SONG_LEN)
+    song = disk[at:at + length]
+    if len(disk) != ADF_SIZE or song[:4] != b"HYB1" or core not in disk[IMG_DISK:at]:
+        sys.exit("%s: no hybrid song, or not the current core" % path)
+    use_song(song)
+    return disk, (core, song, [], 0xFFFF, 0, 0)
+
+
+def source_hashes():
+    """What the published template is built from; tools/amiga-adf-staleness.py compares it with the manifest."""
+    digest = lambda files: hashlib.sha256(b"".join(hashlib.sha256(open(f, "rb").read()).digest() for f in files)).hexdigest()
+    return dict(tool=digest([BOOT, SOURCES[-1]]), player=digest(SOURCES[:-1]))
+
+
+def publish(work, folder):
+    """AmigaHybrid.adf without a song, and its entry in the manifest build_adf.py writes for the other players."""
+    proof = os.path.join(ROOT, "public/data/songs/amiga-hybrid/ladder-weather.hyb")
+    disk, _ = build(work, b"", [], 0xFFFF, 0)
+    at = struct.unpack_from(">I", disk, SONG_DISK)[0]
+    chip = CAPTURE - CHIP_BASE + BLOCKS * 4 * MAX_BLOCK
+    path = os.path.join(folder, "manifest.json")
+    manifest = json.load(open(path))
+    manifest["templates"]["AmigaHybrid"] = {
+        "adf": "AmigaHybrid.adf", "adfSha256": hashlib.sha256(disk).hexdigest(), "target": "a1200", "cpu": "68020",
+        "moduleSlot": {"diskOffset": at, "maxBytes": ADF_SIZE - at},
+        "moduleLengthWord": {"diskOffset": SONG_LEN, "bytes": 4, "endian": "big"},
+        "titleSlot": {"diskOffset": SONG_NAME[0], "bytes": SONG_NAME[1], "note": "ASCII, space padded; on the disk only, no screen shows it"},
+        "chipArenaBytes": chip,
+        "memory": {k: "0x%X" % v for k, v in dict(IMG_BASE=IMG_BASE, IMG_LEN=at - IMG_DISK, IMG_DISK=IMG_DISK, BSS_BASE=IMG_BASE + at - IMG_DISK,
+                                                  BSS_LEN=0, CHIP_BASE=CHIP_BASE, CHIP_LEN=chip, ENTRY=IMG_BASE).items()},
+        "provenWith": {"name": os.path.basename(proof), "bytes": os.path.getsize(proof)},
+        "sources": source_hashes(),
+    }
+    open(os.path.join(folder, "AmigaHybrid.adf"), "wb").write(disk)
+    with open(path, "w") as f:
+        f.write(json.dumps(manifest, indent=2) + "\n")
+    print("AmigaHybrid.adf: room for a song of %d bytes" % (ADF_SIZE - at))
+
+
+def test_disk(work, voices, kind):
     song, calls, length = fixture(voices, kind)
-    table = b"".join(struct.pack(">5H", *c) for c in calls) + struct.pack(">HH", length, 0)
-    for name, data in (("song.bin", song), ("calls.bin", table)):
-        open(os.path.join(work, name), "wb").write(data)
     if kind in SONGS:
+        open(os.path.join(work, "song.bin"), "wb").write(song)
         validator = os.path.join(work, "validate")
         subprocess.run(["cc", "-DHY_VALIDATE_MAIN", "-o", validator, os.path.join(ROOT, "amiga-hybrid/core/hy_validate.c")], check=True)
         subprocess.run([validator, os.path.join(work, "song.bin")], check=True)
-    core = vasm(os.path.join(work, "core.bin"), os.path.join(ROOT, "amiga-hybrid/core/hy_core.s"), "-m68020", "-no-opt")
-    img = vasm(os.path.join(work, "img.bin"), os.path.join(ROOT, "amiga-hybrid/disk/hy_disk.s"), "-m68020", "-I" + work,
+    return build(work, song, calls, length, TICKS if kind in SONGS else 0)
+
+
+def build(work, song, calls, length, ticks):
+    table = b"".join(struct.pack(">5H", *c) for c in calls) + struct.pack(">HH", length, 0)
+    open(os.path.join(work, "calls.bin"), "wb").write(table)
+    core = build_core(work)
+    img = vasm(os.path.join(work, "img.bin"), SOURCES[-1], "-m68020", "-I" + work,
                "-I" + os.path.join(ROOT, "amiga-hybrid/amiga"), "-DIMG_BASE=%d" % IMG_BASE, "-DCHIP_BASE=%d" % CHIP_BASE, "-DCAPTURE_BLOCKS=%d" % BLOCKS,
-               "-DTRACE_TICKS=%d" % (TICKS if kind in SONGS else 0))
-    img += bytes(-len(img) % 512)
-    trace_len = TICKS * (POSITION + song[0x10] * VOICE) if kind in SONGS else 0
-    defs = dict(IMG_BASE=IMG_BASE, IMG_LEN=len(img), IMG_DISK=1024, BSS_BASE=IMG_BASE + len(img), BSS_LEN=trace_len,
-                CHIP_BASE=CHIP_BASE, CHIP_LEN=CAPTURE + CAPTURE_LEN - CHIP_BASE, ENTRY=IMG_BASE)
+               "-DTRACE_TICKS=%d" % ticks)
+    img = bytearray(img + bytes(-len(img) % 512))
+    struct.pack_into(">I", img, SONG_LEN - IMG_DISK, len(song))
+    assert struct.unpack_from(">I", img, SONG_DISK - IMG_DISK)[0] == IMG_DISK + len(img)
+    trace_len = ticks * (POSITION + song[0x10] * VOICE) if ticks else 0
+    defs = dict(IMG_BASE=IMG_BASE, IMG_LEN=len(img), IMG_DISK=IMG_DISK, BSS_BASE=IMG_BASE + len(img), BSS_LEN=trace_len,
+                CHIP_BASE=CHIP_BASE, CHIP_LEN=CAPTURE + BLOCKS * 4 * MAX_BLOCK - CHIP_BASE, ENTRY=IMG_BASE)
     boot = bytearray(vasm(os.path.join(work, "boot.bin"), BOOT, "-m68000", *("-D%s=%d" % kv for kv in defs.items())).ljust(1024, b"\0"))
     total = sum(struct.unpack(">256I", boot))
     while total >> 32:
         total = (total & 0xFFFFFFFF) + (total >> 32)
     struct.pack_into(">I", boot, 4, ~total & 0xFFFFFFFF)
-    assert len(boot) == 1024 and 1024 + len(img) <= ADF_SIZE
-    return (bytes(boot) + img).ljust(ADF_SIZE, b"\0"), (core, song, calls, length, IMG_BASE + len(img), trace_len)
+    assert len(boot) == IMG_DISK and IMG_DISK + len(img) + len(song) <= ADF_SIZE
+    return (bytes(boot) + img + song).ljust(ADF_SIZE, b"\0"), (core, song, calls, length, IMG_BASE + len(img), trace_len)
 
 
 def musashi(work, parts):
     """The first BLOCKS blocks from the host, its speed against real time, and the trace of the first TICKS ticks of a song."""
     core, song, notes, length, _, trace_len = parts
     at_trace, blocks = 0x12D000, SONG_BLOCKS if trace_len else BLOCKS
-    at_core, at_song, at_work, at_out = 0x20000, 0x50000, 0x58000, 0xA0800  # above every sample length, see trace_states
-    assert at_core + len(core) <= at_song and at_song + len(song) <= at_work and at_out + (BLOCKS + 1) * 4 * BLOCK <= at_trace
+    at_core, at_song, at_out = 0x20000, 0x50000, 0xA0800  # above every sample length, see trace_states
+    at_work = max(0x58000, at_song + len(song) + 3 & ~3)
     ram, out = os.path.join(work, "ram"), os.path.join(work, "ram.out")
     m = bytearray(0x200000)
     m[at_core:at_core + len(core)], m[at_song:at_song + len(song)] = core, song
@@ -271,7 +336,9 @@ def musashi(work, parts):
     call = lambda *a: ",".join("%x" % x for x in a)
     size = subprocess.run([CLI, ram, ram, call(at_core, at_song, 0, 0, 0, 0), call(at_core + 4, at_song, at_work, 0, 0, 0)],
                           check=True, capture_output=True, text=True).stdout.split()[0]
-    assert at_work + int(size, 16) <= at_out
+    at_out = max(at_out, at_work + int(size, 16) + 3 & ~3)
+    end = at_out + (BLOCKS + 1) * 4 * BLOCK
+    assert at_core + len(core) <= at_song and end <= (at_trace if trace_len else len(m) - 0x1000), "the song is too large for the host's 2 MB"
     if trace_len:
         m = bytearray(open(ram, "rb").read())
         assert at_trace + trace_len < len(m) - 0x1000
@@ -355,6 +422,8 @@ def main():
     ap.add_argument("--rate", type=int, choices=sorted(RATES), default=28604)
     ap.add_argument("--four", action="store_true", help="four 8-bit channels instead of 14-bit stereo")
     ap.add_argument("--correction", action="store_true", help="14-bit through the correction table")
+    ap.add_argument("--adf", metavar="FILE", help="run this disk, exported by the app, instead of a test disk")
+    ap.add_argument("--publish", metavar="DIR", help="write the template and its manifest entry there")
     a = ap.parse_args()
     PERIOD, BLOCK = RATES[a.rate]
     CAPTURE_LEN, FLAGS = BLOCKS * 4 * BLOCK, a.four | a.correction << 1
@@ -362,11 +431,13 @@ def main():
         with open(a.song_only, "xb") as f:
             f.write(fixture(a.voices, a.kind)[0])
         return
-    if not a.build_only and not a.purpose:
+    if not a.build_only and not a.publish and not a.purpose:
         ap.error("--purpose is needed to run the disk")
     work, dumps = tempfile.mkdtemp(prefix="hydisk-"), []
     try:
-        disk, parts = build(work, a.voices, a.kind)
+        if a.publish:
+            return publish(work, a.publish)
+        disk, parts = read_disk(work, a.adf) if a.adf else test_disk(work, a.voices, a.kind)
         if a.build_only:
             with open(a.build_only, "xb") as f:
                 f.write(disk)
@@ -409,7 +480,9 @@ def main():
             row.update(ticksCompared=len(states), ticksDifferent=len(bad_ticks), stateBytesPerTick=len(states[0]))
         res = json.load(open(RESULTS)) if os.path.exists(RESULTS) else {}
         mode = (", four channels" if a.four else "") + (", correction table" if a.correction else "") + (", 22030 Hz" if a.rate == 22030 else "")
-        res["%s, %d voices%s" % (a.cpu, a.voices, "" if a.kind == "sample" else ", " + a.kind) + mode] = row
+        if a.adf:
+            row.update(kind="exported disk", flags=FLAGS, rate=round(CLOCK / PERIOD), song=os.path.basename(a.adf))
+        res["%s, exported %s" % (a.cpu, os.path.basename(a.adf)) if a.adf else "%s, %d voices%s" % (a.cpu, a.voices, "" if a.kind == "sample" else ", " + a.kind) + mode] = row
         json.dump(res, open(RESULTS, "w"), indent=1)
         print(json.dumps(row, indent=1))
         sys.exit(0 if ok else 1)

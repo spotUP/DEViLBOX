@@ -8,6 +8,7 @@ This recomputes both and lists every template that is stale.
 Usage: amiga-adf-staleness.py
 """
 import hashlib
+import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -15,6 +16,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'third-party' / 'amiga-adf'))
 import build_adf  # noqa: E402
+
+spec = importlib.util.spec_from_file_location('amiga_hybrid_disk', ROOT / 'tools' / 'amiga-hybrid-disk.py')
+hybrid = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(hybrid)
 
 PUB = ROOT / 'public' / 'amiga-adf'
 
@@ -26,14 +31,14 @@ def main():
         adf = PUB / t['adf']
         if not adf.exists() or hashlib.sha256(adf.read_bytes()).hexdigest() != t['adfSha256']:
             stale.append(f'{player}: {t["adf"]} missing or differs from manifest adfSha256')
-        now = build_adf.source_hashes(t.get('player', player))
+        now = hybrid.source_hashes() if player == 'AmigaHybrid' else build_adf.source_hashes(t.get('player', player))
         for k, v in now.items():
             if t['sources'].get(k) != v:
                 stale.append(f'{player}: {k} sources changed since the template was built')
     for line in stale:
         print(line, file=sys.stderr)
     if stale:
-        print('rebuild with build_adf.py --publish public/amiga-adf (and re-prove on the target)', file=sys.stderr)
+        print('rebuild with build_adf.py --publish public/amiga-adf, AmigaHybrid with tools/amiga-hybrid-disk.py --publish public/amiga-adf (and re-prove on the target)', file=sys.stderr)
         return 1
     print(f'[OK] {len(man["templates"])} ADF templates up to date')
     return 0

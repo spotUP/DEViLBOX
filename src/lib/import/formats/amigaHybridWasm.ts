@@ -16,6 +16,11 @@ export interface AmigaHybridWasmModule {
   _hy_wasm_reshape(file: number, shape: number, cells: number, out: number): number;
   _hy_wasm_sample(file: number, instrument: number, out: number): void;
   _hy_wasm_set_sample(file: number, length: number, instrument: number, rate: number, sample: number, size: number): number;
+  _hy_wasm_load(file: number, length: number, rate: number): number;
+  _hy_wasm_render(out: number, frames: number): number;
+  _hy_wasm_order(): number;
+  _hy_wasm_row(): number;
+  _hy_wasm_load_counts(out: number): void;
   HEAPU8: Uint8Array;
 }
 

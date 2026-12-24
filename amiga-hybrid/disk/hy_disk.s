@@ -1,30 +1,54 @@
-; hy_disk.s - test disk, plan steps 4 to 7: a scale or an acid line on one kind of voice,
-; or a song, through the takeover layer. Built, run and checked by tools/amiga-hybrid-disk.py, which
-; also defines IMG_BASE, CHIP_BASE, CAPTURE_BLOCKS, TRACE_TICKS and the three binary files.
+; hy_disk.s - boot disk: a song through the takeover layer. The template of the app's Amiga disk export
+; (public/amiga-adf/AmigaHybrid.adf), and the test disks of plan steps 4 to 9, which add calls of the core.
+; Built, run and checked by tools/amiga-hybrid-disk.py, which also defines IMG_BASE, CHIP_BASE,
+; CAPTURE_BLOCKS, TRACE_TICKS and the two binary files.
+;
+; The song lies on the disk behind the image, so a small song does not boot slower for the room a large one has.
+; Whoever fills the slot writes the song's length in song_len.
 ;
 ; Copies the first CAPTURE_BLOCKS blocks of the Paula buffers to chip RAM,
 ; where the emulator can read them, and the core traces the first TRACE_TICKS
 ; ticks of the song behind the image. Then writes "PLAY" to $400.
 ; Background: green, red after the first overrun, purple = cannot run
-; (needs a 68020, Kickstart 2 or better and the memory).
+; (needs a song, a 68020, Kickstart 2 or better and the memory, or the disk cannot be read).
 
 ExecSuperState  equ     -150
 ExecAllocMem    equ     -198
+ExecDoIO        equ     -456
 ExecCacheClearU equ     -636
+IO_COMMAND      equ     28
+IO_ERROR        equ     31
+IO_LENGTH       equ     36
+IO_DATA         equ     40
+IO_OFFSET       equ     44
+CMD_READ        equ     2
+TD_MOTOR        equ     9
+IMG_DISK        equ     1024            ; the image follows the boot block
 
         section image,code
         org     IMG_BASE
 _start:
-        movea.l 4.w,a6
+        bra.w   start
+        cnop    0,4
+song_len:  dc.l 0                       ; +4
+song_disk: dc.l trace-_start+IMG_DISK   ; +8
+song_name: dcb.b 29,' '                 ; +12, for whoever reads the disk: no screen shows it
+        cnop    0,4
+
+; a5 = the IOStdReq of the drive we booted from
+start:  movea.l 4.w,a6
         cmp.w   #37,20(a6)              ; lib_Version
         blo.w   cannot
         btst    #1,297(a6)              ; AttnFlags: 68020
         beq.w   cannot
 
 ; Core, song and work memory go to fast RAM when there is any.
-        lea     song,a0
-        jsr     blob                    ; hy_size
-        add.l   #DATA_LEN,d0
+        move.l  song_len,d6
+        beq.w   cannot
+        add.l   #511,d6
+        and.w   #-512,d6
+        move.l  d6,d0
+        add.l   #CORE_LEN,d0
         moveq   #0,d1
         jsr     ExecAllocMem(a6)
         tst.l   d0
@@ -32,11 +56,33 @@ _start:
         movea.l d0,a4
         lea     blob,a0
         movea.l a4,a1
-        move.l  #DATA_LEN/4,d0
+        move.l  #CORE_LEN/4,d0
 .copy   move.l  (a0)+,(a1)+
         subq.l  #1,d0
         bne.s   .copy
+        movea.l a1,a2                   ; a2 = song
+
+        movea.l a5,a1                   ; trackdisk of Kickstart 2 reads to any memory
+        move.w  #CMD_READ,IO_COMMAND(a1)
+        move.l  a2,IO_DATA(a1)
+        move.l  d6,IO_LENGTH(a1)
+        move.l  song_disk,IO_OFFSET(a1)
+        jsr     ExecDoIO(a6)
+        tst.b   IO_ERROR(a5)
+        bne.w   cannot
+        movea.l a5,a1
+        move.w  #TD_MOTOR,IO_COMMAND(a1)
+        clr.l   IO_LENGTH(a1)
+        jsr     ExecDoIO(a6)
         jsr     ExecCacheClearU(a6)
+
+        movea.l a2,a0
+        jsr     (a4)                    ; hy_size
+        moveq   #0,d1
+        jsr     ExecAllocMem(a6)
+        tst.l   d0
+        beq.w   cannot
+        movea.l d0,a3                   ; work memory
 
         jsr     ExecSuperState(a6)      ; no way back
         lea     stack_end,sp
@@ -46,10 +92,6 @@ _start:
         move.w  #$7fff,$9c(a6)          ; INTREQ
         move.w  #$0200,$100(a6)         ; BPLCON0
 
-        movea.l a4,a2
-        adda.l  #song-blob,a2
-        movea.l a4,a3
-        adda.l  #DATA_LEN,a3            ; work memory
         movea.l a2,a0
         movea.l a3,a1
         jsr     4(a4)                   ; hy_init
@@ -67,12 +109,12 @@ _start:
         bsr.w   hy_start
         movea.l hl_vars+hl_state,a4
 
+        moveq   #0,d5
+        move.w  sh_block(a2),d5
         lea     CAPTURE,a3
         lea     RESULT,a2
         moveq   #0,d7                   ; blocks seen
         moveq   #0,d6                   ; blocks that may have changed under the copy
-        moveq   #0,d5
-        move.w  song+sh_block,d5
 .loop   movem.l d6-d7,(a2)              ; +0 unsafe, +4 seen, +8 mixed, +12 overruns
         move.l  (a4),8(a2)
         move.l  4(a4),d1
@@ -156,14 +198,11 @@ calls:  incbin  "calls.bin"
         cnop    0,4
 blob:   incbin  "core.bin"              ; the core is first: a4 = core
         cnop    0,4
-song:   incbin  "song.bin"
-        cnop    0,4
-data_end:
-DATA_LEN        equ     data_end-blob
+CORE_LEN        equ     *-blob
         ds.b    4096
 stack_end:
         cnop    0,512
-trace:                                  ; the image ends here, the boot block claims what follows
+trace:                                  ; the image ends here, the boot block claims what follows; the song on the disk
 
 CHIP_BUFFERS    equ     CHIP_BASE
 RESULT          equ     CHIP_BASE+$1400
