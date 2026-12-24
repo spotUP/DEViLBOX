@@ -363,6 +363,7 @@ automatic master effects, which are off by default.
 ### Left
 
 - `scratchBus.ts`: one ConvolverNode per DJ deck, fed only while the deck's scratch send is up. No tracker song uses it.
+  Moved to the worklet 2026-12-24 (reverbrest); see the ledger row REVERB-FAST.
 - `TourEngine.ts`: tour only, dropped at its end.
 - SpaceEcho is the dearest effect left (157 in 113 songs): three modulated delays, a wow oscillator and a hiss source that
   always run, so it never rests. Mode 4 does not use head 1, but taking head 1 out would start it with an empty tape on

@@ -234,15 +234,20 @@ describe('a convolution outside the reverb effect (club rooms, pad reverbs)', ()
     return buffer;
   };
 
-  it.each([false, true])('sounds as a ConvolverNode, also after a change of room (kernel loaded: %s)', async (loaded) => {
+  it.each(['loaded', 'late', 'missing'])('sounds as a ConvolverNode, also after a change of room (kernel %s)', async (kernel) => {
+    const loaded = kernel === 'loaded';
     const { createConvolution, loadKernel } = await import('@/engine/audio/convolution');
     const raw = new OfflineAudioContext(4, RATE * 2, RATE);
     if (loaded) expect(await loadKernel(raw)).not.toBeNull();
+    if (kernel === 'missing') vi.spyOn(raw.audioWorklet, 'addModule').mockRejectedValue(new Error('no worklet here'));
+    const nodes = watchReverbNodes();
     const native = vi.spyOn(raw, 'createConvolver');
     const ours = createConvolution(raw, room(raw, 5));
     expect(native).toHaveBeenCalledTimes(loaded ? 0 : 1);
     ours.setResponse(room(raw, 9));
+    await loadKernel(raw);
     await realDelay(200);
+    expect(nodes.made).toBe(kernel === 'missing' ? 0 : 1);
     const theirs = raw.createConvolver();
     theirs.buffer = room(raw, 9);
 
@@ -272,7 +277,7 @@ describe('a convolution outside the reverb effect (club rooms, pad reverbs)', ()
         apart = Math.max(apart, Math.abs(a[i] - b[i]));
       }
     }
-    console.log(`convolution ${loaded ? 'worklet' : 'native'}: difference ${dB(apart / peak).toFixed(1)} dB`);
+    console.log(`convolution, kernel ${kernel}: difference ${dB(apart / peak).toFixed(1)} dB`);
     expect(peak).toBeGreaterThan(0.001);
     expect(dB(apart / peak)).toBeLessThan(-75);
     ours.dispose();

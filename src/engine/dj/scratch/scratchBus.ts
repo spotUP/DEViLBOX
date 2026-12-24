@@ -17,6 +17,7 @@
  * preset, gesture echo and ambience stages are gone (one path; P13 cleanup).
  */
 
+import { createConvolution } from '@engine/audio/convolution';
 import { scratchRoomResponse } from './scratchRoom';
 
 /**
@@ -130,9 +131,8 @@ export function createScratchBus(ctx: BaseAudioContext, destination: AudioNode, 
   // Room stage: dry x (1 - r) + convolved x r.
   const roomDry = ctx.createGain();
   const roomWet = ctx.createGain();
-  const convolver = ctx.createConvolver();
-  convolver.buffer = opts.reverbIR ?? createScratchRoomIR(ctx);
-  convolver.normalize = false; // the reference's gains: the response carries its own direct part
+  // Normalised, 2.6 dB below the reference's own gain: the level this bus has always played its room at.
+  const convolution = createConvolution(ctx, opts.reverbIR ?? createScratchRoomIR(ctx));
   const roomSum = ctx.createGain();
 
   const lp = BUTTERWORTH_4.map((q) => {
@@ -152,7 +152,7 @@ export function createScratchBus(ctx: BaseAudioContext, destination: AudioNode, 
   // wet only (a deck's send): the room hears the whole stage, the dry path only the echoes
   if (wetOnly) delayWet.connect(roomDry); else delaySum.connect(roomDry);
   roomDry.connect(roomSum);
-  delaySum.connect(convolver); convolver.connect(roomWet); roomWet.connect(roomSum);
+  delaySum.connect(convolution.input); convolution.output.connect(roomWet); roomWet.connect(roomSum);
   roomSum.connect(lp[0]!); lp[0]!.connect(lp[1]!); lp[1]!.connect(headroom); headroom.connect(output);
   output.connect(destination);
 
@@ -162,13 +162,14 @@ export function createScratchBus(ctx: BaseAudioContext, destination: AudioNode, 
   delayDry.gain.value = 1; delayWet.gain.value = m;
   roomDry.gain.value = 1 - r; roomWet.gain.value = r;
 
-  const nodes: AudioNode[] = [input, ...hp, presence, driveIn, shaper, delayDry, delayWet, delay, damp, loopSat, feedback, loopSum, delaySum, roomDry, roomWet, convolver, roomSum, ...lp, headroom, output];
+  const nodes: AudioNode[] = [input, ...hp, presence, driveIn, shaper, delayDry, delayWet, delay, damp, loopSat, feedback, loopSum, delaySum, roomDry, roomWet, roomSum, ...lp, headroom, output];
 
   return {
     input,
     output,
     level: output.gain,
     dispose() {
+      convolution.dispose();
       for (const n of nodes) { try { n.disconnect(); } catch { /* already */ } }
     },
   };

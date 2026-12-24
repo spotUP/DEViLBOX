@@ -55,8 +55,8 @@ export interface Convolution {
 
 /**
  * A normalising ConvolverNode's sound (wet only) from the convolution worklet, for about a tenth of its cost. It plays
- * from the moment it is made: where the kernel is not loaded yet (call loadKernel early) or cannot run, or if it dies,
- * a ConvolverNode does the work.
+ * from the moment it is made: until the kernel has loaded, where it cannot run, or if it dies, a ConvolverNode does the
+ * work.
  */
 export function createConvolution(raw: BaseAudioContext, response: AudioBuffer): Convolution {
   const input = raw.createGain();
@@ -64,6 +64,7 @@ export function createConvolution(raw: BaseAudioContext, response: AudioBuffer):
   let current = response;
   let worklet: AudioWorkletNode | null = null;
   let native: ConvolverNode | null = null;
+  let disposed = false;
 
   const playNatively = () => {
     native = raw.createConvolver();
@@ -72,10 +73,9 @@ export function createConvolution(raw: BaseAudioContext, response: AudioBuffer):
     native.connect(output);
   };
 
-  const wasm = loadedKernels.get(raw);
-  if (wasm) {
+  const playInWorklet = (wasm: ArrayBuffer) => {
     try {
-      const node = createConvolutionNode(raw, wasm, playedResponse(response), 1);
+      const node = createConvolutionNode(raw, wasm, playedResponse(current), 1);
       node.parameters.get('wet')!.value = 1;
       node.onprocessorerror = () => {
         if (worklet !== node) return;
@@ -87,9 +87,21 @@ export function createConvolution(raw: BaseAudioContext, response: AudioBuffer):
       input.connect(node);
       node.connect(output);
       worklet = node;
-    } catch { /* the ConvolverNode below plays */ }
-  }
+    } catch { /* the ConvolverNode plays */ }
+  };
+
+  const loaded = loadedKernels.get(raw);
+  if (loaded) playInWorklet(loaded);
   if (!worklet) playNatively();
+  // Made before the kernel was there (a DJ deck builds its bus at once): the worklet takes over the input when it comes.
+  // The ConvolverNode stays on the output, so what it already heard rings out.
+  if (!loaded) void loadKernel(raw).then((wasm) => {
+    if (!wasm || disposed) return;
+    playInWorklet(wasm);
+    if (!worklet || !native) return;
+    input.disconnect(native);
+    native = null;
+  });
 
   return {
     input,
@@ -102,6 +114,7 @@ export function createConvolution(raw: BaseAudioContext, response: AudioBuffer):
       } else if (native) native.buffer = next;
     },
     dispose() {
+      disposed = true;
       input.disconnect();
       endWorklet(worklet);
       worklet = null;
