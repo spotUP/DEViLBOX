@@ -3,58 +3,24 @@ import { SilverStickers } from '@components/mobile-mock/SilverStickers';
 import React, { useRef, useLayoutEffect, useState, useEffect, useCallback, memo } from 'react';
 import { Lightbulb } from 'lucide-react';
 import type { TB303Config } from '@typedefs/instrument';
-import { DEFAULT_TB303 } from '@typedefs/instrument';
-import { TB303_PRESETS, matchTB303Preset } from '@constants/tb303Presets';
 import { Knob } from '@components/controls/Knob';
 import { KnobFaceContext, useKnobFace } from '@components/controls/knobFace';
 import { tb303KnobTone } from './TB303ClassicKnobs';
 // Toggle import removed — no longer used in reference-matching layout
 import { getToneEngine } from '@engine/ToneEngine';
 import { wideCutoffHz, wideEnvModPercent } from '@engine/db303/wideRange';
-import { useMIDIStore } from '@stores';
 import { clsx } from 'clsx';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { useDB303Panel, CUTOFF_MIN, CUTOFF_MAX, DECAY_MIN, DECAY_MAX, SLIDE_MIN, SLIDE_MAX, LFO_RATE_MIN, LFO_RATE_MAX } from './useDB303Panel';
+import type { DB303PanelProps, TB303Tab } from './useDB303Panel';
 import { useVisualizationAnimation } from '@/hooks/useVisualizationAnimation';
 import { CURRENT_VERSION } from '@generated/changelog';
 import { clearPlot, plotDisplay, plotInk, plotInkAlpha } from '@components/visualization/plotDisplay';
-import { byName } from '@lib/presets/presetGroups';
 import { useThemeStore } from '@stores/useThemeStore';
 import { SILVER_THEME_ID } from '@components/mobile-mock/mobileMockFlag';
 
 /** The tab words as printed on the Silver 303 panel (owner 2026-12-23: mixed case in the Silver themes only). */
 const SILVER_TAB_PRINT: Partial<Record<string, string>> = { osc: 'Osc', mojo: 'Mojo', devilfish: 'Devilfish' };
-
-interface JC303StyledKnobPanelProps {
-  config: TB303Config;
-  onChange: (updates: Partial<TB303Config>) => void;
-  onPresetLoad?: (preset: Record<string, unknown>) => void;
-  isBuzz3o3?: boolean;
-  instrumentId?: number;
-  /** Optional action buttons rendered in the top-right corner of the panel */
-  headerActions?: React.ReactNode;
-  /** When set, only controls whose paramKey is listed stay enabled; every other control renders disabled (never removed). Used by hosts with fewer fields than DB303, e.g. the ProTrekkr 303 units. */
-  enabledParams?: ReadonlySet<string>;
-  /** Renames control paramKeys (MIDI routing + live knob updates) for hosts that route elsewhere, e.g. cutoff -> sid303.cutoff. */
-  paramKeys?: Readonly<Record<string, string>>;
-  /** Render Waveform as a Saw/Pulse switch instead of the blend knob, for hosts with only two waveforms (the SID 303). */
-  waveformSwitch?: boolean;
-  /** Resonance double-click value; DB303 0. Hosts whose resonance knob is centered (SID 303 voice: 0.5 = the song as written) pass 0.5. */
-  resonanceDefault?: number;
-  /** Panel title for hosts that are not DB303 (e.g. "SID 303 (DevilSID)"); hides the DB-303/JC-303 engine pick, which does not apply there. */
-  title?: string;
-  /** The host's own preset list, shown in the PRESET menu instead of the DB303 presets. */
-  presetMenu?: { value: string; options: React.ComponentProps<typeof CustomSelect>['options']; onSelect: (value: string) => void };
-}
-
-// Calibration constants from db303 source truth
-const CUTOFF_MIN = 314;
-const CUTOFF_MAX = 2394;
-const DECAY_MIN = 200;
-const DECAY_MAX = 2000;
-const SLIDE_MIN = 2;
-const SLIDE_MAX = 360;
-const LFO_RATE_MIN = 0.05;
-const LFO_RATE_MAX = 20;
 
 // 303 Quick Tips - actionable acid sound design wisdom
 const TB303_QUICK_TIPS = [
@@ -82,7 +48,7 @@ const TB303_QUICK_TIPS = [
 
 /** Combined scope: filter response curve (always) + live waveform (when playing).
  *  Single canvas avoids z-index / layering issues between two transparent canvases. */
-const DB303Scope: React.FC<{ config: TB303Config; instrumentId: number }> = memo(({ config, instrumentId }) => {
+export const DB303Scope: React.FC<{ config: TB303Config; instrumentId: number }> = memo(({ config, instrumentId }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
@@ -280,10 +246,6 @@ const DB303DiagnosticsOverlay: React.FC<{ instrumentId: number }> = ({ instrumen
   );
 };
 
-type TB303Tab = 'osc' | 'mojo' | 'lfo' | 'devilfish' | 'fx';
-/** Pages in KNOB_303_PAGES order: 0=Main, 1=MOJO, 2=DevilFish, 3=Korg, 4=LFO, 5=FX, 6=Oscillator. */
-const TAB_KNOB_PAGE: Record<TB303Tab, number> = { osc: 6, mojo: 1, devilfish: 2, lfo: 4, fx: 5 };
-
 // Panel size follows its content: the classic row ends at x 735 (Level knob 670 + 65), mirrored by
 // the 40 px left margin. Every tab row is laid out to fit inside it (px-6 padding).
 const PANEL_WIDTH = 775;
@@ -295,55 +257,16 @@ export const JC303_PANEL_HEIGHT = TAB_CONTENT_TOP + TAB_CONTENT_HEIGHT + TIPS_BA
 // Tailwind shadow classes stay on the element; format looks drop them (--ft-soft-shadow, treatment-tokens.css).
 const SOFT_SHADOW = 'var(--ft-soft-shadow, var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow))';
 
-export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
-  config: rawConfig,
-  onChange,
-  onPresetLoad,
-  isBuzz3o3 = false,
-  instrumentId,
-  headerActions,
-  enabledParams,
-  paramKeys,
-  resonanceDefault = 0,
-  waveformSwitch,
-  title,
-  presetMenu,
-}) => {
-  const off = (key?: string) => !!enabledParams && (!key || !enabledParams.has(key));
-  const pk = (key: string) => paramKeys?.[key] ?? key;
+export const JC303StyledKnobPanel: React.FC<DB303PanelProps> = memo((props) => {
+  const { onChange, isBuzz3o3 = false, instrumentId, headerActions, resonanceDefault = 0, waveformSwitch, title, presetMenu } = props;
+  // Handlers and state are shared with the phone panel (DB303PhonePanel): one copy, in the hook.
+  const {
+    off, pk, config, effectiveTab, setActiveTab, shownPreset, selectPreset, presetOptions,
+    updateFilter, updateFilterEnvelope, updateAccent, updateDevilFish, updateOscillatorParam, updateSlide, updateSlideMode,
+    updateTuning, updateLfo, updateChorus, updateDelay, updatePhaser, updateOverdrive,
+  } = useDB303Panel(props);
   // A look may draw the knobs (see controls/knobFace.ts); null in every normal theme.
   const knobFace = useKnobFace();
-  // Defensive defaults — guard against partially-loaded configs from persistence
-  const config: TB303Config = {
-    ...DEFAULT_TB303,
-    ...rawConfig,
-    oscillator: { ...DEFAULT_TB303.oscillator, ...rawConfig.oscillator },
-    filter: { ...DEFAULT_TB303.filter, ...rawConfig.filter },
-    filterEnvelope: { ...DEFAULT_TB303.filterEnvelope, ...rawConfig.filterEnvelope },
-    accent: { ...DEFAULT_TB303.accent, ...rawConfig.accent },
-    slide: { ...DEFAULT_TB303.slide, ...rawConfig.slide },
-  };
-
-  const [activeTab, setActiveTabRaw] = useState<TB303Tab>('osc');
-  // Only a click on a tab turns the knob row to that tab's page: an opening panel leaves it on Main.
-  const setKnobPage = useMIDIStore(s => s.setKnobPage);
-  // The preset list shows the preset last loaded on this instrument, else the one the config still matches.
-  const [loadedPreset, setLoadedPreset] = useState<{ id?: number; name: string }>();
-  const shownPreset = (loadedPreset && loadedPreset.id === instrumentId ? loadedPreset.name : matchTB303Preset(rawConfig)) ?? '';
-
-  // Clamp tab if isBuzz3o3 hides LFO/FX
-  const effectiveTab = (isBuzz3o3 && (activeTab === 'lfo' || activeTab === 'fx')) ? 'osc' : activeTab;
-  const setActiveTab = (tab: TB303Tab) => {
-    // Prevent setting hidden tabs in Buzz3o3 mode
-    if (isBuzz3o3 && (tab === 'lfo' || tab === 'fx')) return;
-    setActiveTabRaw(tab);
-    setKnobPage(TAB_KNOB_PAGE[tab]);
-  };
-
-  // Use ref for config to prevent stale closures in throttled callbacks
-  const configRef = useRef(config);
-  useEffect(() => { configRef.current = config; });
-
   // Cycling quick tips
   const [tipIndex, setTipIndex] = useState(() => Math.floor(Math.random() * TB303_QUICK_TIPS.length));
   const [tipFading, setTipFading] = useState(false);
@@ -358,82 +281,6 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
     const interval = setInterval(() => cycleTip(1), 12000);
     return () => clearInterval(interval);
   }, [cycleTip]);
-
-  // Update helpers - all receiving 0-1 from knobs
-  const updateFilter = (key: string, value: number) => {
-    onChange({ filter: { ...configRef.current.filter, [key]: value } });
-  };
-
-  const updateFilterEnvelope = (key: string, value: number) => {
-    const updates: Partial<TB303Config> = {
-      filterEnvelope: { ...configRef.current.filterEnvelope, [key]: value }
-    };
-    
-    // CRITICAL: When changing decay, also update devilFish.normalDecay
-    // The WASM uses normalDecay (not filterEnvelope.decay) for the actual filter envelope
-    if (key === 'decay') {
-      updates.devilFish = {
-        ...DEFAULT_TB303.devilFish,
-        ...(configRef.current.devilFish || {}),
-        normalDecay: value
-      } as TB303Config['devilFish'];
-    }
-    
-    onChange(updates);
-  };
-
-  const updateAccent = (key: string, value: number) => {
-    onChange({ accent: { ...configRef.current.accent, [key]: value } });
-  };
-
-  const updateDevilFish = (key: string, value: number | boolean | string) => {
-    const currentDF = configRef.current.devilFish || {
-      enabled: true, normalDecay: 0.5, accentDecay: 0.5, vegDecay: 0.5, vegSustain: 0,
-      softAttack: 0, filterTracking: 0, filterFmDepth: 0, sweepSpeed: 'normal' as const,
-      accentSweepEnabled: true, highResonance: false, muffler: 'off' as const,
-    };
-    onChange({ devilFish: { ...currentDF, [key]: value } as TB303Config['devilFish'] });
-  };
-
-  const updateOscillatorParam = (key: string, value: number | string) => {
-    onChange({ oscillator: { ...configRef.current.oscillator, [key]: value } });
-  };
-
-  const updateSlide = (time: number) => {
-    onChange({ slide: { ...configRef.current.slide, time } });
-  };
-
-  const updateTuning = (tuning: number) => {
-    onChange({ tuning });
-  };
-
-  const updateLfo = (updates: Record<string, number | boolean>) => {
-    const currentLfo = configRef.current.lfo || {
-      waveform: 0, rate: 0, contour: 0, pitchDepth: 0, pwmDepth: 0, filterDepth: 0, stiffDepth: 0
-    };
-    onChange({ lfo: { ...currentLfo, ...updates } as TB303Config['lfo'] });
-  };
-
-  const updateChorus = (updates: Record<string, number | boolean>) => {
-    const currentChorus = configRef.current.chorus || { enabled: false, mode: 1, mix: 0.3 };
-    onChange({ chorus: { ...currentChorus, ...updates } as TB303Config['chorus'] });
-  };
-
-  const updateDelay = (key: string, value: number | boolean) => {
-    const currentDelay = configRef.current.delay || { enabled: false, time: 3, feedback: 0, tone: 0.5, mix: 0, stereo: 0.75 };
-    // Auto-enable delay when any param is adjusted (reference has no enable toggle)
-    onChange({ delay: { ...currentDelay, enabled: true, [key]: value } as TB303Config['delay'] });
-  };
-
-  const updatePhaser = (key: string, value: number | boolean) => {
-    const currentPhaser = configRef.current.phaser || { enabled: false, rate: 0.5, depth: 0.7, feedback: 0, mix: 0 };
-    onChange({ phaser: { ...currentPhaser, [key]: value } as TB303Config['phaser'] });
-  };
-
-  const updateOverdrive = (key: string, value: number) => {
-    const currentOD = configRef.current.overdrive || { amount: 0 };
-    onChange({ overdrive: { ...currentOD, [key]: value } as TB303Config['overdrive'] });
-  };
 
   // Absolute positioning helpers for Row 1
   const style = (x: number, y: number, width: number, height: number) => ({
@@ -657,7 +504,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                   <span className="text-[8px] font-bold text-accent-error/60">SLIDE</span>
                   <div className="flex gap-1">
                     {(['linear', 'exponential'] as const).map(m => (
-                      <button key={m} aria-pressed={config.slide?.mode === m} disabled={off()} onClick={() => onChange({ slide: { ...configRef.current.slide, mode: m } })}
+                      <button key={m} aria-pressed={config.slide?.mode === m} disabled={off()} onClick={() => updateSlideMode(m)}
                         className={clsx("px-1.5 py-0.5 text-[9px] font-bold rounded border transition-all",
                           config.slide?.mode === m ? "bg-accent-error text-text-inverse border-accent-error" : "bg-dark-bg/50 text-accent-error/50 border-accent-error/25 hover:border-accent-error/50"
                         )}>
@@ -825,7 +672,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
           </div>}
           <div className="flex flex-col">
             <label className="text-[8px] font-bold text-text-muted mb-1">PRESET</label>
-            <CustomSelect value={presetMenu?.value ?? shownPreset} onChange={(v) => { if (presetMenu) { presetMenu.onSelect(v); return; } const p = TB303_PRESETS.find(pr => pr.name === v); if (p) { setLoadedPreset({ id: instrumentId, name: v }); if (onPresetLoad) { onPresetLoad(p); } else if (p.tb303) { onChange(p.tb303 as Partial<TB303Config>); } } }} className="bg-[#111] text-[10px] text-accent-primary border border-dark-borderLight/5 rounded px-2 py-1 outline-none focus:border-accent-primary transition-colors max-w-[160px]" placeholder="Load Preset..." options={presetMenu?.options ?? [...TB303_PRESETS].sort(byName).map((p) => ({ value: p.name ?? '', label: `${p.name ?? ''}${p.effects?.length ? ` [${p.effects.length} FX]` : ''}` }))} />
+            <CustomSelect value={presetMenu?.value ?? shownPreset} onChange={selectPreset} className="bg-[#111] text-[10px] text-accent-primary border border-dark-borderLight/5 rounded px-2 py-1 outline-none focus:border-accent-primary transition-colors max-w-[160px]" placeholder="Load Preset..." options={presetMenu?.options ?? presetOptions} />
           </div>
         </div>
         {/* Waveform Scope + Filter Response */}
