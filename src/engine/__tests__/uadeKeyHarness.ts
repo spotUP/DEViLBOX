@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { forgetAudioGlobals } from './forgetAudioGlobals';
 import { installRealWebAudio, resolveWorkletsFromPublic, servePublicToFetch, audioLoadsSettled } from '@/test/audio/realWebAudio';
 import type { InstrumentConfig } from '@typedefs/instrument';
+import { ownFramesWav } from '@/lib/import/formats/AmigaUtils';
 import { startWorklet, songBuffer, stereoOutputs } from './workletHarness';
 
 export const SR = 48000; // the UADE worklet's and the fundamentalHz helper's rate
@@ -17,10 +18,10 @@ export interface Shape {
   pcm: ArrayBuffer; loopStart: number; loopLength: number;
 }
 
-/** Frames of a Sampler instrument's WAV, as signed 8-bit units. */
+/** Frames of a Sampler instrument's WAV, as signed 8-bit units, at the sample's own rate: the loop points count those. */
 export function instrumentBytes(inst: InstrumentConfig): { bytes: Int16Array; loopStart: number; loopEnd: number; loop: boolean } | null {
-  const ab = inst.sample?.audioBuffer;
-  if (!ab) return null;
+  if (!inst.sample?.audioBuffer) return null;
+  const ab = ownFramesWav(inst.sample.audioBuffer, inst.sample.sampleRate); // a wave of a low rate is stored with frames added
   const dv = new DataView(ab);
   let off = 12, dataOff = -1, dataLen = 0;
   while (off < ab.byteLength - 8) {

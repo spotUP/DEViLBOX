@@ -25,10 +25,11 @@
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
-import type { InstrumentConfig, TrackerCell } from '@/types';
+import type { TrackerCell } from '@/types';
 import type { UADEVariablePatternLayout, VariableLengthEncoder } from '@/engine/uade/UADEPatternEncoder';
 import { registerVariableEncoder } from '@/engine/uade/UADEPatternEncoder';
 import { periodToNote } from '@/lib/amiga/periodNotes';
+import { samplerInstrumentsOf, type NuadeSongSample } from '@/engine/nuade/nuadeSongSamples';
 
 const TAG = 'E.M.S. V6';
 const SUBSONG_COUNT_OFFSET = 0x0c;
@@ -184,7 +185,14 @@ export const emsV6Encoder: VariableLengthEncoder = {
 };
 registerVariableEncoder(emsV6Encoder);
 
-export function parseEMSv6File(buffer: ArrayBuffer, filename: string): TrackerSong {
+/**
+ * How much faster than at the Paula period of the note the player's mixer reads a sample: step = ((3579264 / period) << 14) /
+ * (24128 >> 4) as 16.16 per output byte at 24128 Hz, so 4 * 3579264 / period bytes a second (emsv6_mixer.c).
+ */
+const SAMPLE_TUNING = 4 * 3579264 / 3546895;
+
+/** `samples`: the song's sounds as the player reads them (nuadeSongSamples), by instrument number from 0. */
+export function parseEMSv6File(buffer: ArrayBuffer, filename: string, samples: (NuadeSongSample | null)[] | null = null): TrackerSong {
   const b = new Uint8Array(buffer);
   if (!isEMSv6Format(b)) throw new Error('Not an EMS v6 module');
 
@@ -269,15 +277,7 @@ export function parseEMSv6File(buffer: ArrayBuffer, filename: string): TrackerSo
     },
   }));
 
-  const instruments: InstrumentConfig[] = Array.from({ length: INSTRUMENTS }, (_, i) => ({
-    id: i + 1,
-    name: '',
-    type: 'synth' as const,
-    synthType: 'Synth' as const,
-    effects: [],
-    volume: 0,
-    pan: 0,
-  } as InstrumentConfig));
+  const instruments = samplerInstrumentsOf(Array.from({ length: INSTRUMENTS }, (_, i) => samples?.[i] ?? null), () => SAMPLE_TUNING);
 
   // Per-byte carriers: every file pattern's command stream verbatim (the block the encoder writes back).
   const filePatternAddrs: number[] = [];

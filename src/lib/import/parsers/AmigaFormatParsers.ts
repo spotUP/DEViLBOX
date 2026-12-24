@@ -3140,8 +3140,16 @@ export async function tryRouteFormat(
   }
 
   // ── EMS (Editeur Musical Sequentiel; EMS.* prefix) ────────────────────────
-  // Native parser decodes the 64-row patterns; EMS v6 shares the extension and falls through to UADE.
-  if (matchesExt(filename, ['ems'])) {
+  // EMS v6 shares the extension and has its own parser; both read the notes as the player does, UADE handles audio.
+  if (matchesExt(filename, ['ems', 'emsv6'])) {
+    const { isEMSv6Format, parseEMSv6File } = await import('@lib/import/formats/EMSv6Parser');
+    if (isEMSv6Format(new Uint8Array(buffer))) {
+      const { nuadeSongSamples } = await import('@/engine/nuade/nuadeSongSamples');
+      const samples = await nuadeSongSamples(new Uint8Array(buffer), originalFileName, 'emsv6', companionFiles);
+      return withNativeThenUADE('emsv6', ctx,
+        (buf: Uint8Array | ArrayBuffer, name: string) => parseEMSv6File(buf as ArrayBuffer, name, samples),
+        'EMSv6Parser', { injectUADE: true });
+    }
     const { isEMSFormat, parseEMSFile } = await import('@lib/import/formats/EMSParser');
     return withNativeThenUADE('ems', ctx,
       (buf: Uint8Array | ArrayBuffer, name: string) => {

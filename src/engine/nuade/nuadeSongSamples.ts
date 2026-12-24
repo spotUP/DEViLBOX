@@ -42,9 +42,18 @@ export async function nuadeSongSamples(
   }
 }
 
-/** One instrument per sample, numbered from 1; a number without PCM is an empty slot. */
-export function samplerInstrumentsOf(samples: (NuadeSongSample | null)[]): InstrumentConfig[] {
-  return samples.map((s, i) => (s
-    ? createSamplerInstrument(i + 1, '', s.pcm, 64, AMIGA_RATE_AT_C2, s.loopStart, s.loopStart + s.loopFrames)
-    : { id: i + 1, name: '', type: 'synth', synthType: 'Synth', effects: [], volume: 0, pan: 0 } as InstrumentConfig));
+/**
+ * One instrument per sample, numbered from 1; a number without PCM is an empty slot. `tuningOf` gives, per sample index,
+ * how much faster than at the Paula period of the grid note the player reads the sample.
+ */
+export function samplerInstrumentsOf(samples: (NuadeSongSample | null)[], tuningOf: (index: number) => number = () => 1): InstrumentConfig[] {
+  return samples.map((s, i) => {
+    if (!s) return { id: i + 1, name: '', type: 'synth', synthType: 'Synth', effects: [], volume: 0, pan: 0 } as InstrumentConfig;
+    const tuning = tuningOf(i);
+    const config = createSamplerInstrument(i + 1, '', s.pcm, 64, Math.round(AMIGA_RATE_AT_C2 * tuning), s.loopStart, s.loopStart + s.loopFrames);
+    // A period-played Sampler takes its pitch from periodMultiplier; the sample rate alone does not move it.
+    const modPlayback = config.metadata?.modPlayback;
+    if (modPlayback) modPlayback.periodMultiplier *= tuning;
+    return config;
+  });
 }
