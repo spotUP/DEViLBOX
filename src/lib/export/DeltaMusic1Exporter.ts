@@ -31,6 +31,8 @@ const MAX_CHANNELS = 4;
 const ROWS_PER_BLOCK = 16;
 const BYTES_PER_CELL = 4;
 const BYTES_PER_BLOCK = ROWS_PER_BLOCK * BYTES_PER_CELL; // 64
+/** The original replayer halves the length with a signed shift: a longer sample plays garbage. */
+const MAX_SAMPLE_BYTES = 0x7ffe;
 const HEADER_SIZE = 104; // 4 magic + 4*4 track + 4 block + 20*4 instr lengths
 
 // -- Export result type ------------------------------------------------------
@@ -112,9 +114,9 @@ export async function exportDeltaMusic1(
 
     // Get sample data (PCM bytes) if available
     let sampleBytes = new Uint8Array(0);
-    let sampleLenWords = 0;
-    let repeatStartWords = 0;
-    let repeatLenWords = 0;
+    // Units of the original replayer (see DeltaMusic1Parser): length and repeat start in bytes, repeat length in words.
+    let repeatStart = 0;
+    let repeatLenWords = 1; // 1 = no loop
 
     // A synth's `sample` is the one wave the editor draws; the pool in its config holds them all.
     if (inst.sample?.audioBuffer && (isSample || !dm1Cfg?.sampleData)) {
@@ -122,18 +124,19 @@ export async function exportDeltaMusic1(
       const wav = new DataView(inst.sample.audioBuffer);
       // Find data chunk size (assume standard WAV: data at offset 40, size at 40, PCM at 44)
       const dataLen = wav.getUint32(40, true);
-      const frames = Math.floor(dataLen / 2);
-      sampleBytes = new Uint8Array(frames);
+      const allFrames = Math.floor(dataLen / 2);
+      const frames = Math.min(allFrames, MAX_SAMPLE_BYTES);
+      if (frames < allFrames) warnings.push(`Instrument ${i + 1}: sample cut from ${allFrames} to ${frames} bytes, the longest Delta Music 1 plays.`);
+      sampleBytes = new Uint8Array(frames + (frames & 1)); // Paula plays whole words
       for (let j = 0; j < frames; j++) {
         const s16 = wav.getInt16(44 + j * 2, true);
         sampleBytes[j] = (s16 >> 8) & 0xff;
       }
-      sampleLenWords = Math.ceil(frames / 2);
-
       const { loopStart, loopEnd } = exportLoopPoints(inst.sample, frames);
-      if (loopEnd > loopStart) {
-        repeatStartWords = Math.floor(loopStart / 2);
-        repeatLenWords = Math.ceil((loopEnd - loopStart) / 2);
+      const start = loopStart & ~1, end = Math.min(loopEnd, frames);
+      if (end > start) {
+        repeatStart = start;
+        repeatLenWords = Math.ceil((end - start) / 2);
       }
     } else if (!isSample && dm1Cfg?.table) {
       // Synth instrument: generate waveform data from table
@@ -149,26 +152,16 @@ export async function exportDeltaMusic1(
       // The wave pool the parser kept (or a default's), else silence (no source to rebuild from)
       sampleBytes = new Uint8Array(Math.max(neededBytes, dm1Cfg.sampleData?.length ?? 0));
       dm1Cfg.sampleData?.forEach((b, j) => { sampleBytes[j] = b & 0xff; });
-      sampleLenWords = Math.ceil(sampleBytes.length / 2);
-      if (sampleLenWords === 0) sampleLenWords = 16; // minimum
-      if (sampleBytes.length === 0) sampleBytes = new Uint8Array(sampleLenWords * 2);
-      repeatStartWords = 0;
-      repeatLenWords = sampleLenWords;
     }
 
     // If no sample data and no config, this is an empty slot
-    if (sampleLenWords === 0 && !dm1Cfg) {
+    if (sampleBytes.length === 0 && !dm1Cfg) {
       instrumentSlots.push({ headerBytes: new Uint8Array(0), sampleData: new Uint8Array(0), totalLength: 0 });
       continue;
     }
 
-    // Ensure sampleLenWords is non-zero if we have config
-    if (sampleLenWords === 0 && dm1Cfg) {
-      sampleLenWords = 16;
-      sampleBytes = new Uint8Array(sampleLenWords * 2);
-      repeatStartWords = 0;
-      repeatLenWords = sampleLenWords;
-    }
+    // An instrument with a config but no sample gets one silent wave
+    if (sampleBytes.length === 0) sampleBytes = new Uint8Array(DM1_WAVE_BYTES);
 
     // Build the instrument header
     const headerSize = isSample ? 30 : 78;
@@ -212,13 +205,13 @@ export async function exportDeltaMusic1(
     for (let a = 0; a < 8; a++) {
       header[16 + a] = (arpeggio[a] ?? 0) & 0xff;
     }
-    // sampleLength, uint16 BE at 24-25. For a synth the player loops this many BYTES of the pool: one wave.
-    const lengthField = isSample ? sampleLenWords : dm1Cfg?.waveLength ?? DM1_WAVE_BYTES;
+    // sampleLength in bytes, uint16 BE at 24-25. For a synth the player loops this many BYTES of the pool: one wave.
+    const lengthField = isSample ? sampleBytes.length : dm1Cfg?.waveLength ?? DM1_WAVE_BYTES;
     header[24] = (lengthField >> 8) & 0xff;
     header[25] = lengthField & 0xff;
-    // repeatStart in words, uint16 BE at 26-27
-    header[26] = (repeatStartWords >> 8) & 0xff;
-    header[27] = repeatStartWords & 0xff;
+    // repeatStart in bytes, uint16 BE at 26-27 (a synth's repeat fields are never read)
+    header[26] = (repeatStart >> 8) & 0xff;
+    header[27] = repeatStart & 0xff;
     // repeatLength in words, uint16 BE at 28-29
     header[28] = (repeatLenWords >> 8) & 0xff;
     header[29] = repeatLenWords & 0xff;

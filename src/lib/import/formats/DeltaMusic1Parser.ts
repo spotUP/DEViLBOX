@@ -139,8 +139,8 @@ interface DM1Instrument {
   isSample: boolean;
   tableDelay: number;
   arpeggio: number[];     // 8 bytes
-  sampleLength: number;   // in words (16-bit units)
-  repeatStart: number;    // in words
+  sampleLength: number;   // in bytes
+  repeatStart: number;    // in bytes
   repeatLength: number;   // in words
   table: number[] | null; // 48-byte synth waveform sequence table; null when isSample
   sampleData: Int8Array | null;
@@ -263,8 +263,8 @@ export function readDeltaMusic1(buffer: ArrayBuffer, filename: string): TrackerS
   //   byte  isSample      (14)   0 = synth, non-zero = PCM sample
   //   byte  tableDelay    (15)
   //   byte[8] arpeggio    (16-23)
-  //   uint16 BE sampleLength  (24-25)  in words
-  //   uint16 BE repeatStart   (26-27)  in words
+  //   uint16 BE sampleLength  (24-25)  in bytes
+  //   uint16 BE repeatStart   (26-27)  in bytes
   //   uint16 BE repeatLength  (28-29)  in words
   //   [byte[48] table -- only when !isSample] (30-77)
   //   sampleData[instrumentLength - headerSize]
@@ -398,7 +398,9 @@ export function readDeltaMusic1(buffer: ArrayBuffer, filename: string): TrackerS
     }
     if (inst.isSample) {
       // PCM sample instrument.
-      // sampleLength, repeatStart, repeatLength are stored in words (16-bit units).
+      // Units of the original replayer (uade players/DeltaMusic1.3): the length is halved for AUDxLEN (0x35c) and the
+      // repeat start is added to the sample's address (0x1ea), so both are bytes; the repeat length goes to AUDxLEN
+      // as it is (0x1e2), so it is words, and 1 is no loop.
       // sampleData contains the raw PCM bytes (instrumentLength - 30 bytes).
       const pcmLen = inst.sampleData.length;
       const pcmUint8 = new Uint8Array(pcmLen);
@@ -406,11 +408,9 @@ export function readDeltaMusic1(buffer: ArrayBuffer, filename: string): TrackerS
         pcmUint8[j] = inst.sampleData[j] & 0xff;
       }
 
-      // Loop condition: repeatLength > 1 (from DeltaMusic10Worker.cs Samples getter)
       const hasLoop = inst.repeatLength > 1;
-      // Convert word offsets to byte offsets
-      const loopStart = hasLoop ? inst.repeatStart * 2 : 0;
-      const loopEnd   = hasLoop ? (inst.repeatStart + inst.repeatLength) * 2 : 0;
+      const loopStart = hasLoop ? inst.repeatStart : 0;
+      const loopEnd   = hasLoop ? inst.repeatStart + inst.repeatLength * 2 : 0;
 
       const samplerInst = createSamplerInstrument(id, '', pcmUint8, inst.volume, PCM_BASE_RATE, loopStart, loopEnd);
       // PCM slots also carry uadeChipRam so the editor can export the module.
