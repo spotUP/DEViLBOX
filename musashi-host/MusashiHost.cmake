@@ -41,4 +41,11 @@ function(musashi_host_add target)
   target_include_directories(${target} PRIVATE ${gen} ${MUSASHI_DIR} ${MUSASHI_HOST_DIR}/src ${PAULA_RUNTIME_DIR})
   # Musashi options (no PMMU, TRAP callback): src/m68kconf_host.h
   target_compile_definitions(${target} PRIVATE MUSASHI_CNF="m68kconf_host.h")
+  if(EMSCRIPTEN)
+    # Musashi arms setjmp around every instruction (address errors). Emscripten's
+    # default setjmp calls each one through JavaScript; wasm exceptions do not.
+    # Every object linked together must agree, so it is set on the whole target.
+    target_compile_options(${target} PRIVATE "SHELL:-s SUPPORT_LONGJMP=wasm")
+    target_link_options(${target} PRIVATE "SHELL:-s SUPPORT_LONGJMP=wasm")
+  endif()
 endfunction()
