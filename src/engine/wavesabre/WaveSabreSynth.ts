@@ -104,16 +104,9 @@ export class WaveSabreSynth implements DevilboxSynth {
             data: { chunk: this._pendingChunk },
           });
           this._pendingChunk = null;
-          this._pendingParams = []; // Chunk includes params, don't send separately
+          this.sendPendingParams(); // the instrument's own edits, on top of the chunk
         } else if (this._pendingParams.length > 0) {
-          // Send individual params if no chunk
-          for (const { index, value } of this._pendingParams) {
-            this.workletNode?.port.postMessage({
-              type: 'setParameter',
-              data: { index, value },
-            });
-          }
-          this._pendingParams = [];
+          this.sendPendingParams();
         } else {
           this.applyConfig(this.config);
         }
@@ -153,6 +146,13 @@ export class WaveSabreSynth implements DevilboxSynth {
         synthType: this.synthType,
       },
     });
+  }
+
+  private sendPendingParams(): void {
+    for (const { index, value } of this._pendingParams) {
+      this.workletNode?.port.postMessage({ type: 'setParameter', data: { index, value } });
+    }
+    this._pendingParams = [];
   }
 
   async ready(): Promise<void> {

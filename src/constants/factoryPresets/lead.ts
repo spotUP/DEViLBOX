@@ -1,5 +1,6 @@
 import type { InstrumentPreset } from '../../types/instrument';
 import { VOWEL_FORMANTS } from '../../types/instrument';
+import { polySynthPatch } from '../polySynthPatch';
 
 // ============================================================================
 // LEAD PRESETS (15)
@@ -247,7 +248,7 @@ export const LEAD_PRESETS: InstrumentPreset['config'][] = [
     type: 'synth' as const,
     name: 'Poly Brass',
     synthType: 'PolySynth',
-    polySynth: {
+    ...polySynthPatch({
       voiceCount: 6,
       voiceType: 'Synth',
       stealMode: 'oldest',
@@ -255,7 +256,7 @@ export const LEAD_PRESETS: InstrumentPreset['config'][] = [
       envelope: { attack: 50, decay: 400, sustain: 70, release: 200 },
       filter: { type: 'lowpass', frequency: 2000, Q: 1, rolloff: -12 },
       portamento: 0,
-    },
+    }),
     effects: [],
     volume: -10,
     pan: 0,

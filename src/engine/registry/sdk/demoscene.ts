@@ -7,8 +7,7 @@
 
 import { SynthRegistry } from '../SynthRegistry';
 import type { SynthDescriptor } from '../SynthDescriptor';
-import { WaveSabreSynth } from '../../wavesabre/WaveSabreSynth';
-import { OidosSynth } from '../../oidos/OidosSynth';
+import { createOidos, createWaveSabre } from '../../demosceneSynths';
 import { TunefishSynth } from '../../tunefish/TunefishSynth';
 
 function applyVolumeAfterInit(synth: { ensureInitialized: () => Promise<void>; output?: { gain: { value: number } } }, volDb: number): void {
@@ -27,21 +26,8 @@ const descs: SynthDescriptor[] = [
     loadMode: 'lazy',
     useSynthBus: true,
     create: (config) => {
-      let wsType: 'falcon' | 'slaughter' | 'adultery' = 'falcon';
-      if (config.xrns?.synthType?.includes('adultery')) wsType = 'adultery';
-      else if (config.xrns?.synthType?.includes('slaughter')) wsType = 'slaughter';
-      const synth = new WaveSabreSynth(wsType);
-      const volDb = config.volume ?? -12;
-      let chunkApplied = false;
-      if (config.xrns?.parameterChunk) {
-        chunkApplied = synth.setChunk(config.xrns.parameterChunk);
-      }
-      if (!chunkApplied && config.xrns?.parameters) {
-        for (let i = 0; i < config.xrns.parameters.length; i++) {
-          synth.setParameter?.(i, config.xrns.parameters[i]);
-        }
-      }
-      applyVolumeAfterInit(synth, volDb);
+      const synth = createWaveSabre(config);
+      applyVolumeAfterInit(synth, config.volume ?? -12);
       return synth;
     },
   },
@@ -52,12 +38,7 @@ const descs: SynthDescriptor[] = [
     loadMode: 'lazy',
     useSynthBus: true,
     create: (config) => {
-      const synth = new OidosSynth();
-      if (config.xrns?.parameters) {
-        for (let i = 0; i < config.xrns.parameters.length; i++) {
-          synth.setParameter?.(i, config.xrns.parameters[i]);
-        }
-      }
+      const synth = createOidos(config);
       applyVolumeAfterInit(synth, config.volume ?? -12);
       return synth;
     },

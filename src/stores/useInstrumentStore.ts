@@ -50,6 +50,8 @@ import { getToneEngine } from '@engine/ToneEngine';
 import { pushGTUltraInstrument } from './useGTUltraStore';
 import { getDevilboxAudioContext } from '@utils/audio-context';
 import { touchesToneVoice } from '@engine/tone/toneSynthKnobs';
+import { polySynthPatch } from '@/constants/polySynthPatch';
+import { waveSabrePatchOf } from '@engine/wavesabre/waveSabreVariant';
 import { dx7SysexFromBase64 } from '@engine/dx7/dx7sysex';
 import { peekTrackerReplayer } from '@engine/TrackerReplayer';
 import { getAutomationPlayer } from '@engine/AutomationPlayer';
@@ -674,15 +676,14 @@ export function routeEngineUpdate(
     return 'done'; // Handled
   }
 
-  if (inst.synthType === 'OidosSynth' && inst.oidos && updates.oidos) {
-    engine.updateComplexSynthParameters(id, inst.oidos);
+  if (inst.synthType === 'OidosSynth' && inst.oidos?.synth && updates.oidos) {
+    engine.updateComplexSynthParameters(id, inst.oidos.synth);
     return 'done'; // Handled
   }
 
   if (inst.wavesabre && updates.wavesabre) {
     // WaveSabre variants — extract the sub-config for the active variant
-    const variant = inst.wavesabre.slaughter ? inst.wavesabre.slaughter
-      : inst.wavesabre.falcon ? inst.wavesabre.falcon : null;
+    const variant = waveSabrePatchOf(inst);
     if (variant) {
       engine.updateComplexSynthParameters(id, variant);
       return 'done'; // Handled
@@ -2409,7 +2410,8 @@ export const useInstrumentStore = create<InstrumentStore>()(
           const nestedKey = ({ TB303: 'tb303', PolySynth: 'polySynth', Wavetable: 'wavetable', ChipSynth: 'chipSynth' } as const)[
             synthType as 'TB303' | 'PolySynth' | 'Wavetable' | 'ChipSynth'
           ];
-          if (nestedKey) (inst[nestedKey] as unknown) = config;
+          if (synthType === 'PolySynth') Object.assign(inst, polySynthPatch(config));
+          else if (nestedKey) (inst[nestedKey] as unknown) = config;
           else Object.assign(inst, config);
 
           // Update metadata

@@ -5,8 +5,10 @@
 
 import type { PresetIndex, PresetCollection, PresetMetadata, PresetCategory } from '../types/preset';
 import type { SynthType } from '@typedefs/instrument/base';
-import type { InstrumentConfig } from '@typedefs/instrument';
+import type { InstrumentConfig, PolySynthConfig } from '@typedefs/instrument';
 import type { SynthPreset } from '@constants/synthPresets/types';
+import { polySynthPatch } from '@constants/polySynthPatch';
+import type { WaveSabreInstrumentConfig } from '@typedefs/wavesabreInstrument';
 
 // ── InstrumentPreset-format sources (full InstrumentConfig) ─────────────────
 import { DECTALK_PRESETS } from '@constants/dectalkPresets';
@@ -93,6 +95,13 @@ const SYNTH_CONFIG_KEY: Record<string, string> = {
 
 /** A SynthPreset's config as InstrumentConfig fields: under the key the engine reads, flat for the Tone core synths and the SID banks. */
 export function synthPresetToInstrumentFields(synthType: SynthType, config: SynthPreset['config']): Partial<InstrumentConfig> {
+  if (synthType === 'PolySynth') return polySynthPatch(config as Partial<PolySynthConfig>) as Partial<InstrumentConfig>;
+  // The variant marker selects the synth and its editor panel
+  if (synthType === 'WaveSabreSynth') {
+    const patch = config as Partial<WaveSabreInstrumentConfig>;
+    const variant = patch.slaughter ? 'slaughter' : 'falcon';
+    return { wavesabre: { ...patch, synthType: variant }, xrns: { synthType: `wavesabre-${variant}` } };
+  }
   const key = SYNTH_CONFIG_KEY[synthType];
   return (key ? { [key]: config } : config) as Partial<InstrumentConfig>;
 }

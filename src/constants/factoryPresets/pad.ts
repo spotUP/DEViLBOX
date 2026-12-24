@@ -1,5 +1,6 @@
 import type { InstrumentPreset } from '../../types/instrument';
 import { VOWEL_FORMANTS } from '../../types/instrument';
+import { polySynthPatch } from '../polySynthPatch';
 
 // ============================================================================
 // PAD PRESETS (4)
@@ -83,7 +84,7 @@ export const PAD_PRESETS: InstrumentPreset['config'][] = [
     type: 'synth' as const,
     name: 'Poly Soft Strings',
     synthType: 'PolySynth',
-    polySynth: {
+    ...polySynthPatch({
       voiceCount: 8,
       voiceType: 'Synth',
       stealMode: 'oldest',
@@ -91,7 +92,7 @@ export const PAD_PRESETS: InstrumentPreset['config'][] = [
       envelope: { attack: 500, decay: 1000, sustain: 80, release: 1200 },
       filter: { type: 'lowpass', frequency: 2000, Q: 1, rolloff: -12 },
       portamento: 0,
-    },
+    }),
     effects: [],
     volume: -14,
     pan: 0,

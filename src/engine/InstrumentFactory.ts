@@ -68,9 +68,7 @@ import { BuzzmachineType } from './buzzmachines/BuzzmachineEngine';
 import { VSTBridgeSynth } from './vstbridge/VSTBridgeSynth';
 import { SYNTH_REGISTRY } from './vstbridge/synth-registry';
 import { SynthRegistry } from './registry/SynthRegistry';
-import { WaveSabreSynth } from './wavesabre/WaveSabreSynth';
-import type { WaveSabreSynthType } from '@typedefs/wavesabreInstrument';
-import { OidosSynth } from './oidos/OidosSynth';
+import { createOidos, createWaveSabre } from './demosceneSynths';
 import { TunefishSynth } from './tunefish/TunefishSynth';
 import { SunVoxModularSynth } from './sunvox-modular/SunVoxModularSynth';
 import { createIO808Instrument } from './io808/createIO808Instrument';
@@ -1147,30 +1145,8 @@ export class InstrumentFactory {
 
       // WaveSabre demoscene synths (Falcon, Slaughter)
       case 'WaveSabreSynth': {
-        let wsType: WaveSabreSynthType;
-        if (config.xrns?.synthType?.includes('adultery')) {
-          wsType = 'adultery';
-        } else if (config.xrns?.synthType?.includes('slaughter')) {
-          wsType = 'slaughter';
-        } else {
-          wsType = 'falcon';
-        }
-        console.log(`[InstrumentFactory] Creating WaveSabreSynth: type=${wsType} id=${config.id} name=${config.name} hasChunk=${!!config.xrns?.parameterChunk}`);
-        const wsSynth = new WaveSabreSynth(wsType);
+        const wsSynth = createWaveSabre(config);
         const wsVolDb = config.volume ?? -12;
-        // Apply XRNS chunk (full preset state) if available - preferred over individual params
-        let chunkApplied = false;
-        if (config.xrns?.parameterChunk) {
-          console.log(`[InstrumentFactory] Applying XRNS chunk to WaveSabre (${config.xrns.parameterChunk.length} chars)`);
-          chunkApplied = wsSynth.setChunk(config.xrns.parameterChunk);
-        }
-        if (!chunkApplied && config.xrns?.parameters) {
-          // Fall back to individual parameters if no chunk or chunk failed
-          console.log(`[InstrumentFactory] Applying ${config.xrns.parameters.length} XRNS params to WaveSabre`);
-          for (let i = 0; i < config.xrns.parameters.length; i++) {
-            wsSynth.setParameter?.(i, config.xrns.parameters[i]);
-          }
-        }
         wsSynth.ensureInitialized().then(() => {
           console.log(`[InstrumentFactory] WaveSabre initialized, output=${!!wsSynth.output}`);
           if (wsSynth.output) {
@@ -1185,14 +1161,8 @@ export class InstrumentFactory {
 
       // Oidos demoscene synth
       case 'OidosSynth': {
-        const oidosSynth = new OidosSynth();
+        const oidosSynth = createOidos(config);
         const oidosVolDb = config.volume ?? -12;
-        // Apply XRNS parameters if available
-        if (config.xrns?.parameters) {
-          for (let i = 0; i < config.xrns.parameters.length; i++) {
-            oidosSynth.setParameter?.(i, config.xrns.parameters[i]);
-          }
-        }
         oidosSynth.ensureInitialized().then(() => {
           if (oidosSynth.output) {
             oidosSynth.output.gain.value = Math.pow(10, oidosVolDb / 20);
