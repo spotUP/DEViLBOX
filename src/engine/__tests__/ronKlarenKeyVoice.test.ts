@@ -54,7 +54,7 @@ describe('Ron Klaren key voice', () => {
     settle();
     const keyRms = rms(m, h, buf, frames);
 
-    m._rk_key(h, 0, 0);
+    m._rk_key(h, INST, 0);
     rms(m, h, buf, 2048);
     const releaseRms = rms(m, h, buf, frames);
 

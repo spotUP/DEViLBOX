@@ -53,6 +53,7 @@ import { TunefishSynth } from '@/engine/tunefish/TunefishSynth';
 import { VFXSynth } from '@/engine/vfx/VFXSynth';
 import { WaveSabreSynth } from '@/engine/wavesabre/WaveSabreSynth';
 import { playOnKeyboardCopy, releaseOnKeyboardCopy } from '@/engine/wholeSongKeyboard/configKeyboardCopy';
+import { InstrumentKeys } from '../wasm/afterVoiceSetup';
 
 const ON = ['noteOn'], OFF = ['noteOff', 'allNotesOff', 'stop'];
 /** What the engine hears, one entry per run of the same kind. */
@@ -231,7 +232,7 @@ for (const [path, mod] of [...Object.entries(direct), ...Object.entries(template
     const loaded = deferred();
     const e = Object.assign(Object.create(cls.prototype) as Engine, {
       workletNode: path in template ? worklet(hear) : null, _initPromise: loaded.promise, _resolveInit: () => {},
-      _keyGen: 0, _keyModule: loaded.promise, _keySource: null, _hasModule: false, _attack: null,
+      _keyGen: 0, _keyModule: loaded.promise, _keySource: null, _hasModule: false, _attack: null, keys: new InstrumentKeys('test'),
     });
     return {
       attack: () => { if (e.triggerNote) e.triggerNote(60); else e.noteOn(1, 428, 64); },

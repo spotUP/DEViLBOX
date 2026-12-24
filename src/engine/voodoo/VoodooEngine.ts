@@ -14,7 +14,7 @@ import {
   type WASMAssetsCache,
   type WASMLoaderConfig,
 } from '@engine/wasm/WASMSingletonBase';
-import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
+import { InstrumentKeys } from '@engine/wasm/afterVoiceSetup';
 
 function voodooTransform(code: string): string {
   return code
@@ -122,9 +122,9 @@ export class VoodooEngine extends WASMChannelOutputsEngine {
   private _keyModule: Promise<void> | null = null;
   /** The song bytes _keyModule loaded; null = the template. */
   private _keySource: ArrayBuffer | null = null;
-  private _keyGen = 0;
-  /** The key still waiting for its module: its release follows it. */
-  private _attack: Promise<void> | null = null;
+  private readonly keys = new InstrumentKeys('[VoodooEngine] key module');
+  /** Each keyed instrument has its own voice in vs_key. */
+  get keyVoicePerInstrument(): boolean { return true; }
 
   /** The keyboard voice and the instrument editor use the open song's instruments. With no Voodoo song open they
    *  use the shipped template (a copy of the real song voo8.vss). */
@@ -142,22 +142,16 @@ export class VoodooEngine extends WASMChannelOutputsEngine {
     return loading;
   }
 
-  /** Keyboard key (C vs_key on voice 0, the song's own track routine with the instrument's song
+  /** Keyboard key (C vs_key, a voice per instrument, the song's own track routine with the instrument's song
    *  setup; the period picks the nearest entry of the replayer's period table). The first key
    *  freezes the song; a volume edit is heard on the next key. Velocity is unused. */
   noteOn(instrument: number, period: number, _velocity: number): void {
-    const gen = ++this._keyGen;
-    const key = () => {
-      if (gen !== this._keyGen) return;
-      this._attack = null;
-      this.workletNode?.port.postMessage({ type: 'noteOn', instrument, period });
-    };
-    this._attack = this.ensureModule().then(key, (err) => console.error('[VoodooEngine] key module', err));
+    this.keys.down(instrument, this.ensureModule(), () => this.workletNode?.port.postMessage({ type: 'noteOn', instrument, period }));
   }
 
-  noteOff(): void {
-    const gen = this._keyGen;
-    releaseAfterAttack(this._attack, () => { if (gen === this._keyGen) this.workletNode?.port.postMessage({ type: 'noteOff' }); });
+  /** Lets go of one instrument's key, or of every key without `instrument`. */
+  noteOff(_atTime?: number, instrument?: number): void {
+    this.keys.up(instrument, (i) => this.workletNode?.port.postMessage({ type: 'noteOff', instrument: i }));
   }
 
   play(): void {

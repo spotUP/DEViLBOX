@@ -60,11 +60,11 @@ class VoodooProcessor extends AudioWorkletProcessor {
       case 'pause': this.playing = !this.playing; break;
       case 'setSubsong': if (this.handle) { this.subsong = data.subsong; this.keyUsed = false; this.module._vs_select_subsong(this.handle, data.subsong); } break;
       case 'noteOn':
-        // Keyboard voice (vs_key on voice 0, 0-based instrument, Amiga period): the first key freezes the song.
+        // Keyboard (vs_key, a voice per 0-based instrument, Amiga period): the first key freezes the song.
         if (this.handle && this.module._vs_key(this.handle, data.instrument, data.period) === 1) { this.keyUsed = true; this.playing = true; }
         break;
       case 'noteOff':
-        if (this.handle && this.keyUsed) this.module._vs_key(this.handle, 0, 0);
+        if (this.handle && this.keyUsed) this.module._vs_key(this.handle, data.instrument ?? -1, 0); // no instrument: every key
         break;
       case 'getInstrumentCount':
         if (this.handle) this.port.postMessage({ type: 'instrumentCount', count: this.module._vs_get_instrument_count(this.handle) });

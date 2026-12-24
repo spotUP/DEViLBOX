@@ -283,7 +283,10 @@ struct VsModule {
     int          key_setup_count;
     uint8_t      key_capturing;      // 0 off, 1 at notes, 2 at note cuts
     uint8_t      key_wrapped;        // bit per voice that has run a goto
-    bool         key_active;         // song paused, voice 0 plays the key track
+    bool         key_active;         // song paused, the voices play the key track
+    int          key_inst[4];        // the instrument whose key holds the voice, -1 = none
+    uint32_t     key_order[4];       // when the key was struck, from key_count
+    uint32_t     key_count;
     uint8_t      key_track[2];
     VsTrackData  key_td;
 };
@@ -1768,9 +1771,12 @@ static void process_voice(VsModule* m, VsVoiceInfo* v, VsMixChannel* c) {
 
 static void play_tick(VsModule* m) {
     if (m->key_active) {
-        // Song paused: only voice 0 runs; its key track never advances past the note.
-        m->voices[0].tick_counter = 2;
-        process_voice(m, &m->voices[0], &m->channels[0]);
+        // Song paused: only the held keys run; the key track never advances past the note.
+        for (int i = 0; i < 4; i++) {
+            if (m->key_inst[i] < 0) continue;
+            m->voices[i].tick_counter = 2;
+            process_voice(m, &m->voices[i], &m->channels[i]);
+        }
         return;
     }
 
@@ -1807,16 +1813,25 @@ static int key_pick(const VsModule* m, int inst) {
     return m->key_setup_count > 0 ? 0 : -1;
 }
 
+// The voice of a key: the instrument's own, else a free one, else the one struck longest ago.
+static int vs_key_voice(const VsModule* m, int inst) {
+    for (int i = 0; i < 4; i++) if (m->key_inst[i] == inst) return i;
+    for (int i = 0; i < 4; i++) if (m->key_inst[i] < 0) return i;
+    int oldest = 0;
+    for (int i = 1; i < 4; i++) if (m->key_order[i] < m->key_order[oldest]) oldest = i;
+    return oldest;
+}
+
 int vs_key(VsModule* m, int inst, int period) {
     if (!m || !m->current_song) return 0;
-    VsVoiceInfo* v = &m->voices[0];
-    VsMixChannel* c = &m->channels[0];
 
     if (period <= 0) {
-        if (m->key_active) {
-            v->master_volume = 0;
-            v->final_volume  = 0;
-            paula_set_volume(c, 0);
+        for (int i = 0; m->key_active && i < 4; i++) {
+            if (m->key_inst[i] < 0 || (inst >= 0 && m->key_inst[i] != inst)) continue;
+            m->key_inst[i] = -1;
+            m->voices[i].master_volume = 0;
+            m->voices[i].final_volume  = 0;
+            paula_set_volume(&m->channels[i], 0);
         }
         return 1;
     }
@@ -1825,10 +1840,20 @@ int vs_key(VsModule* m, int inst, int period) {
     if (s < 0) return 0;
 
     if (!m->key_active)
-        for (int i = 1; i < 4; i++) paula_set_volume(&m->channels[i], 0);
+        for (int i = 0; i < 4; i++) {
+            paula_set_volume(&m->channels[i], 0);
+            m->key_inst[i] = -1;
+        }
+
+    if (inst < 0) inst = 0;
+    int k = vs_key_voice(m, inst);
+    m->key_inst[k]  = inst;
+    m->key_order[k] = ++m->key_count;
+    VsVoiceInfo* v = &m->voices[k];
+    VsMixChannel* c = &m->channels[k];
 
     *v = m->key_setup[s].voice;
-    v->channel_number = 0;
+    v->channel_number = k;
     v->transpose = 0;
     v->portamento_increment = 0;   // a slide of the note before the capture is not part of the instrument
     stack_init(&v->stack);

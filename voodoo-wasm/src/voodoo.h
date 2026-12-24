@@ -33,8 +33,8 @@ float vs_get_instrument_param(const VsModule* module, int inst, const char* para
 void vs_set_instrument_param(VsModule* module, int inst, const char* param, float value);
 size_t vs_export(const VsModule* module, uint8_t* out, size_t max_size);
 
-// Keyboard voice: voice 0 plays one note with the instrument's song setup; the song pauses.
-// period 0 releases. Returns 1 on success.
+// Keyboard: each keyed instrument plays one note on its own voice with its song setup, 4 at most; the song pauses.
+// period 0 releases the key of inst, every key with inst -1. Returns 1 on success.
 int vs_key(VsModule* module, int inst, int period);
 int vs_key_active(const VsModule* module);
 

@@ -12,6 +12,7 @@ import { registerFormatStore } from '@/stores/storeAccess';
 import { xmNoteToMidi } from '@/lib/xmConversions';
 import { VOODOO_PERIODS, voodooNoteForIndex } from '@/lib/import/formats/voodooSupremeGrid';
 import { VoodooEngine } from '../voodoo/VoodooEngine';
+import { InstrumentKeys } from '../wasm/afterVoiceSetup';
 import { WholeSongKeyboardSynth, aimWholeSongKeyboard } from '../wholeSongKeyboard/WholeSongKeyboardSynth';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 
@@ -65,6 +66,8 @@ class Worklet {
     } else if (msg.type === 'noteOn') {
       this.keys.push({ instrument: msg.instrument!, period: msg.period! });
       this.m._vs_key(this.handle, msg.instrument!, msg.period!);
+    } else if (msg.type === 'noteOff') {
+      this.m._vs_key(this.handle, msg.instrument ?? -1, 0);
     }
   }
   render(): Float32Array {
@@ -101,7 +104,7 @@ describe('Voodoo Supreme song instruments on the keyboard', () => {
     wasm = await loadWasm();
     worklet = new Worklet(wasm);
     const engine = Object.assign(Object.create(VoodooEngine.prototype) as VoodooEngine, {
-      workletNode: { port: worklet }, output: { connect: () => {}, disconnect: () => {} }, _keyModule: null, _keySource: null, _keyGen: 0,
+      workletNode: { port: worklet }, output: { connect: () => {}, disconnect: () => {} }, _keyModule: null, _keySource: null, keys: new InstrumentKeys('test'),
     });
     vi.spyOn(VoodooEngine, 'getInstance').mockReturnValue(engine);
   });
@@ -136,6 +139,10 @@ describe('Voodoo Supreme song instruments on the keyboard', () => {
       const out = worklet.render();
       const level = rms(out);
       levels.push(level);
+      // Each instrument has its own voice: end this one before the next is measured.
+      synth.triggerRelease();
+      await settle();
+      for (let i = 0; i < 20; i++) worklet.render();
       const { period } = worklet.keys.at(-1)!;
       const shift = inst.metadata?.keyNoteShift ?? 0;
       const index = VOODOO_PERIODS.reduce((best, p, i) => (Math.abs(p - period) < Math.abs(VOODOO_PERIODS[best] - period) ? i : best), 0);

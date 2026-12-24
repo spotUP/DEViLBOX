@@ -19,3 +19,34 @@ export function releaseAfterAttack(attack: Promise<unknown> | null, release: () 
   if (attack) void attack.then(release, release);
   else release();
 }
+
+/** The keys of an engine with a voice per instrument. A key waits for its module, and its release follows it. */
+export class InstrumentKeys {
+  private readonly held = new Map<number, { attack: Promise<void> | null }>();
+  private readonly errorLabel: string;
+
+  constructor(errorLabel: string) { this.errorLabel = errorLabel; }
+
+  /** `strike` runs once `ready` resolves, unless a newer key of the instrument came first. */
+  down(instrument: number, ready: Promise<void>, strike: () => void): void {
+    const key: { attack: Promise<void> | null } = { attack: null };
+    this.held.set(instrument, key);
+    key.attack = ready.then(() => {
+      if (this.held.get(instrument) !== key) return;
+      key.attack = null;
+      strike();
+    }, (err) => console.error(this.errorLabel, err));
+  }
+
+  /** Without `instrument`: every key. A newer key of the instrument is not ended by the release of the one before it. */
+  up(instrument: number | undefined, release: (instrument: number) => void): void {
+    for (const [i, key] of [...this.held]) {
+      if (instrument !== undefined && i !== instrument) continue;
+      releaseAfterAttack(key.attack, () => {
+        if (this.held.get(i) !== key) return;
+        this.held.delete(i);
+        release(i);
+      });
+    }
+  }
+}

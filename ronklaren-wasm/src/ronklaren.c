@@ -308,9 +308,11 @@ typedef struct RkModule {
     // Static arpeggio table for default
     int8_t default_arpeggio[12];
 
-    // Keyboard voice (rk_key): the first key freezes the song; voice 0 then plays key_track.
+    // Keyboard (rk_key): the first key freezes the song; each held key then plays key_track on its own voice.
     bool key_active;
-    bool key_held;
+    int key_inst[4];       // the instrument whose key holds the voice, -1 = none
+    uint32_t key_order[4]; // when the key was struck, from key_count
+    uint32_t key_count;
     uint8_t key_track[4];
 } RkModule;
 
@@ -1492,7 +1494,6 @@ static void initialize_sound(RkModule* m, int song_number) {
     m->sub_song_number = (uint16_t)(song_number + 1);
     m->has_ended = false;
     m->key_active = false;
-    m->key_held = false;
 
     for (int i = 0; i < 4; i++) {
         m->end_reached[i] = false;
@@ -1513,11 +1514,12 @@ static void initialize_sound(RkModule* m, int song_number) {
 
 static void play_tick(RkModule* m) {
     if (m->key_active) {
-        // Keyboard voice: the held note runs the song's per-tick effects (ADSR, vibrato, arpeggio,
+        // Keyboard: each held note runs the song's per-tick effects (ADSR, vibrato, arpeggio,
         // phasing) without reading further track data.
-        if (m->key_held) {
-            apply_hardware(&m->voices[0], m);
-            effect_handler(&m->voices[0], m);
+        for (int i = 0; i < 4; i++) {
+            if (m->key_inst[i] < 0) continue;
+            apply_hardware(&m->voices[i], m);
+            effect_handler(&m->voices[i], m);
         }
         return;
     }
@@ -1956,20 +1958,34 @@ static bool rk_instrument_empty(const RkInstrument* in) {
     return true;
 }
 
+// The voice of a key: the instrument's own, else a free one, else the one struck longest ago.
+static int rk_key_voice(const RkModule* m, int inst) {
+    for (int i = 0; i < 4; i++) if (m->key_inst[i] == inst) return i;
+    for (int i = 0; i < 4; i++) if (m->key_inst[i] < 0) return i;
+    int oldest = 0;
+    for (int i = 1; i < 4; i++) if (m->key_order[i] < m->key_order[oldest]) oldest = i;
+    return oldest;
+}
+
 int rk_key(RkModule* module, int instrument, int period) {
     if (!module || module->num_instruments <= 0) return 0;
-    RkVoiceInfo* vi = &module->voices[0];
 
     if (period <= 0) {
         // Ron Klaren has no note-off: a song note sounds until the next one, so a release cuts.
         if (!module->key_active) return 0;
-        module->key_held = false;
-        channel_mute(&module->channels[0]);
+        for (int i = 0; i < 4; i++) {
+            if (module->key_inst[i] < 0 || (instrument >= 0 && module->key_inst[i] != instrument)) continue;
+            module->key_inst[i] = -1;
+            channel_mute(&module->channels[i]);
+        }
         return 1;
     }
 
     if (!module->key_active) {
-        for (int i = 0; i < 4; i++) channel_mute(&module->channels[i]);
+        for (int i = 0; i < 4; i++) {
+            channel_mute(&module->channels[i]);
+            module->key_inst[i] = -1;
+        }
         module->key_active = true;
         module->has_ended = false;
     }
@@ -1979,6 +1995,10 @@ int rk_key(RkModule* module, int instrument, int period) {
     for (int i = 1; i < 70; i++)
         if (abs((int)rk_periods[i] - period) < abs((int)rk_periods[note] - period)) note = i;
     if (instrument < 0) instrument = 0;
+    int k = rk_key_voice(module, instrument);
+    module->key_inst[k] = instrument;
+    module->key_order[k] = ++module->key_count;
+    RkVoiceInfo* vi = &module->voices[k];
     if (instrument >= module->num_instruments) instrument = module->num_instruments - 1;
     // An empty slot (all envelope points 0, slot 0 of every real song, the one a new instrument
     // picks) plays the lowest filled one, so a new song's instrument sounds.
@@ -1997,7 +2017,6 @@ int rk_key(RkModule* module, int instrument, int period) {
     vi->arpeggio_values = module->default_arpeggio;
     vi->arpeggio_position = 0;
     parse_track_data(vi, module);
-    module->key_held = true;
     return 1;
 }
 
