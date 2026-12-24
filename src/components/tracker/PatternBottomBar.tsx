@@ -63,7 +63,7 @@ export const PatternBottomBar: React.FC = () => {
   const setFit = useSettingsStore(s => s.setFitAllChannelsTracker);
 
   return (
-    <div data-pattern-footer className="flex-shrink-0 flex flex-wrap xl:flex-nowrap items-center gap-x-3 gap-y-1 px-2 min-h-[26px] bg-ft2-bg border-t border-dark-border select-none">
+    <div data-pattern-footer className="flex-shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1 px-2 min-h-[26px] bg-ft2-bg border-t border-dark-border select-none">
       {/* Edit Step */}
       <div className="flex items-center gap-1" title="Edit step — rows to advance after entering a note">
         <span className="text-[9px] font-mono text-ft2-textDim uppercase">Step</span>

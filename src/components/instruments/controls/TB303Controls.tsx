@@ -7,9 +7,7 @@
 
 import React from 'react';
 import type { TB303Config } from '@typedefs/instrument';
-import { JC303StyledKnobPanel } from './JC303StyledKnobPanel';
-import { DB303PhonePanel } from './DB303PhonePanel';
-import { useBreakpoint } from '@hooks/useBreakpoint';
+import { DB303ResponsivePanel } from './DB303ResponsivePanel';
 import { BUZZ3O3_PARAMS } from '@engine/buzzmachines/buzz3o3Params';
 
 interface TB303ControlsProps {
@@ -35,11 +33,8 @@ export const TB303Controls: React.FC<TB303ControlsProps> = ({
   isBuzz3o3 = false,
   title,
 }) => {
-  // A phone in portrait gets the panel laid out for its width; same hook, same controls (DB303PhonePanel).
-  const { isPhone, width, height } = useBreakpoint();
-  const Panel = isPhone && height >= width ? DB303PhonePanel : JC303StyledKnobPanel;
   return (
-        <Panel
+        <DB303ResponsivePanel
           config={config}
           onChange={onChange}
           onPresetLoad={onPresetLoad}

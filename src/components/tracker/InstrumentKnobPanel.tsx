@@ -17,7 +17,9 @@ import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Plus } from 'lucide-
 import { Button } from '@components/ui/Button';
 import { Badge } from '@components/ui/Badge';
 import { themeHue } from '@components/ui/controlColor';
-import { JC303StyledKnobPanel, JC303_PANEL_HEIGHT } from '@components/instruments/controls/JC303StyledKnobPanel';
+import { JC303_PANEL_HEIGHT } from '@components/instruments/controls/JC303StyledKnobPanel';
+import { DB303ResponsivePanel } from '@components/instruments/controls/DB303ResponsivePanel';
+import { usePhonePortrait } from '@hooks/useBreakpoint';
 import { ScrollLockContainer } from '@components/ui/ScrollLockContainer';
 import { Knob } from '@components/controls/Knob';
 import { resolveParamKey } from '@components/controls/resolveParamKey';
@@ -353,8 +355,8 @@ const SectionHeader: React.FC<{
   actions?: React.ReactNode;
 }> = memo(({ label, badge, color, actions }) => (
   <div
-    className="flex items-center gap-1.5 px-2 border-b border-dark-border flex-shrink-0 select-none"
-    style={{ height: `${SECTION_HEADER_HEIGHT}px` }}
+    className="flex flex-wrap items-center gap-1.5 px-2 border-b border-dark-border flex-shrink-0 select-none"
+    style={{ minHeight: `${SECTION_HEADER_HEIGHT}px` }}
   >
     {color && (
       <span data-ui="swatch" className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />
@@ -394,6 +396,7 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
 
   const { controlledInstrumentId } = useMIDIStore();
   const masterEffects = useAudioStore(s => s.masterEffects);
+  const stacked = usePhonePortrait();
   const contentRef = useRef<HTMLDivElement>(null);
   const instFxRef = useRef<InstrumentEffectsPanelHandle>(null);
   const masterFxRef = useRef<MasterEffectsPanelHandle>(null);
@@ -463,7 +466,7 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
   ), []);
 
   const masterFxActions = useMemo(() => (
-    <div className="flex items-center gap-1">
+    <div className="flex flex-wrap items-center gap-1">
       <Button variant="compact" onClick={() => masterFxRef.current?.togglePresetMenu()} title="Master effect presets">
         Presets
       </Button>
@@ -489,7 +492,9 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
 
 
   // ─── Inline panel with collapse/expand animation ───────────────────────────
-  const isTB303Height = isTB303;
+  // A phone in portrait stacks the three columns; its sheet scrolls, so the panel takes the height it needs.
+  const isTB303Height = isTB303 && !stacked;
+  const fxColumn = `${stacked ? 'border-t' : 'flex-1 border-l'} min-w-0 flex flex-col border-dark-border`;
 
   return (
     <div
@@ -498,7 +503,7 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
         position: 'relative',
         width: '100%',
         height: knobPanelCollapsed ? `${COLLAPSED_HEIGHT}px` : (isTB303Height ? `${TB303_EXPANDED_HEIGHT}px` : 'auto'),
-        maxHeight: knobPanelCollapsed ? `${COLLAPSED_HEIGHT}px` : (isTB303Height ? undefined : '50vh'),
+        maxHeight: knobPanelCollapsed ? `${COLLAPSED_HEIGHT}px` : (isTB303Height || stacked ? undefined : '50vh'),
         background: 'var(--color-bg-tertiary)',
         borderTop: '1px solid var(--color-border-light)',
         overflow: knobPanelCollapsed ? 'hidden' : (isTB303Height ? 'hidden' : 'auto'),
@@ -547,14 +552,14 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
         ...(isTB303Height ? { height: `${TB303_EXPANDED_HEIGHT}px` } : {}),
       }}>
         {/* Horizontal layout — synth controls, inst FX, master FX side by side */}
-        <div className="flex overflow-hidden">
+        <div className={`flex overflow-hidden ${stacked ? 'flex-col' : ''}`}>
           {/* Synth controls — takes more space */}
-          <div className="flex-[2] min-w-0 flex flex-col">
+          <div className={`${stacked ? '' : 'flex-[2]'} min-w-0 flex flex-col`}>
             <SectionHeader label={synthType === 'TB303' ? 'TB-303' : (targetInstrument ? getInstrumentSynthInfo(targetInstrument).name : 'Synth')} color={themeHue(getSynthColor(synthType))} actions={<FormatDocsHelp />} />
             <div className={isTB303Height ? 'flex-1 min-h-0 overflow-auto' : 'overflow-x-auto'}>
               {isTB303 && targetInstrument.tb303 ? (
                 <ScrollLockContainer className="w-full">
-                  <JC303StyledKnobPanel
+                  <DB303ResponsivePanel
                     key={targetInstrument.id}
                     config={targetInstrument.tb303}
                     onChange={handleTB303ConfigChange}
@@ -569,7 +574,7 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
           </div>
 
           {/* Instrument FX — tabbed when multiple effects */}
-          <div className="flex-1 min-w-0 flex flex-col border-l border-dark-border">
+          <div className={fxColumn}>
             <SectionHeader label="Inst FX" badge={fxCount > 0 ? String(fxCount) : undefined} actions={instFxActions} />
             <TabbedFxPane effects={targetInstrument.effects || []}>
               <Suspense fallback={<FxLoadingFallback />}>
@@ -587,7 +592,7 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
           </div>
 
           {/* Master FX — tabbed when multiple effects */}
-          <div className="flex-1 min-w-0 flex flex-col border-l border-dark-border">
+          <div className={fxColumn}>
             <SectionHeader label="Master FX" actions={masterFxActions} />
             <TabbedFxPane effects={masterEffects}>
               <Suspense fallback={<FxLoadingFallback />}>

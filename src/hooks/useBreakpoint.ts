@@ -246,4 +246,10 @@ export function useIsTouchDevice(): boolean {
   return isTouch;
 }
 
+/** A phone held upright: the layout signal of the bottom tab bar and of the DB303 phone panel. */
+export function usePhonePortrait(): boolean {
+  const { isPhone, width, height } = useBreakpoint();
+  return isPhone && height >= width;
+}
+
 export default useBreakpoint;

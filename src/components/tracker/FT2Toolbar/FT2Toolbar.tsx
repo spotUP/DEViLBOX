@@ -37,7 +37,7 @@ import { PlatformLogos } from './PlatformLogos';
 import { ChevronDown } from 'lucide-react';
 import { DropdownButton } from '@components/common/ContextMenu';
 import { MainMenu, fileMenuItems, shareMenuItems, waitingRepliesLabel } from '@components/layout/MainMenu';
-import { useTopBarHidden } from '@components/layout/useTopBarHidden';
+import { useSideRailShown, useTopBarHidden } from '@components/layout/useTopBarHidden';
 import { CalmGroup, useCalmLayout, useMoreControls } from '@components/ui/CalmLayout';
 
 
@@ -442,8 +442,10 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(() => {
   const handleLoad = () => setShowFileBrowser(true);
   const handleReviewReply = () => void reviewNextReply();
   const waitingLabel = waitingRepliesLabel(newReplies);
-  // Phone and narrow window: the fixed top bar is hidden, so its Menu is shown here instead.
+  // Phone and narrow window: the fixed top bar is hidden, so its Menu is shown here instead. Not beside the
+  // side rail: the rail's Menu has every entry of this one (owner 2026-12-24).
   const topBarHidden = useTopBarHidden();
+  const railShown = useSideRailShown();
   // Modern Dark only: rarely used fields go behind More when the row is too narrow for all of them.
   const [toolbarRow, setToolbarRow] = useState<HTMLDivElement | null>(null);
   const more = useMoreControls('sm', 'default', toolbarRow);
@@ -453,7 +455,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(() => {
   // Position in the one row. Undo and Redo are in the Menu only. No second button row.
   const actionButtons = (
     <>
-      {topBarHidden && <MainMenu size="sm" />}
+      {topBarHidden && !railShown && <MainMenu size="sm" />}
       <CalmGroup label="Transport" flat hideLabel>
       <div className="ft2-section shrink-0">
       {/* Transport buttons never take focus: keys belong to the pattern editor, and a focused button shows the focus ring on the next key press. */}

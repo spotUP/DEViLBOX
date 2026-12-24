@@ -10,7 +10,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { TB303Config } from '@typedefs/instrument';
 import { Button } from '@components/ui/Button';
-import { JC303StyledKnobPanel } from '@components/instruments/controls/JC303StyledKnobPanel';
+import { DB303ResponsivePanel } from '@components/instruments/controls/DB303ResponsivePanel';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { ParamSection, PARAM_LABEL as LABEL } from '@components/instruments/shared';
@@ -94,32 +94,32 @@ export const ProTrekkr303Editor: React.FC<ProTrekkr303EditorProps> = ({ unit }) 
   return (
       <div className="flex flex-col gap-2 p-3 overflow-auto bg-dark-bg text-text-primary">
         {/* Full DB303 panel; key remounts its live-subscribed knobs per unit. */}
-        <JC303StyledKnobPanel key={unit} config={panelConfig} onChange={onPanelChange} enabledParams={PTK303_PANEL_PARAMS}
+        <DB303ResponsivePanel key={unit} config={panelConfig} onChange={onPanelChange} enabledParams={PTK303_PANEL_PARAMS}
           headerActions={<Button size="sm" title="Copy the tune knob of the other unit"
             onClick={() => setPtk303Field('303.tune', unit, val('303.tune', 1 - unit))}>Tune To Other Unit</Button>} />
         <ParamSection className="!flex-row flex-wrap items-center !gap-4">
           <span className={LABEL}>{`303 Unit ${unit + 1}, Bank ${BANKS[bank]}, Pattern ${(pattern % 8) + 1}`}</span>
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <span className={LABEL}>Bank</span>
             {BANKS.map((b, i) => (
               <Button key={b} size="sm" variant={i === bank ? 'primary' : 'default'}
                 onClick={() => setPtk303Field('303.selectedpattern', unit, i * 8 + (pattern % 8))}>{b}</Button>
             ))}
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <span className={LABEL}>Pattern</span>
             {Array.from({ length: 8 }, (_, n) => (
               <Button key={n} size="sm" variant={n === pattern % 8 ? 'primary' : 'default'}
                 onClick={() => setPtk303Field('303.selectedpattern', unit, bank * 8 + n)}>{n + 1}</Button>
             ))}
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <span className={LABEL}>Pattern Steps</span>
             <Button size="sm" onClick={() => setLength(length - 1)}>-</Button>
             <span className="font-mono text-xs w-6 text-center">{length}</span>
             <Button size="sm" onClick={() => setLength(length + 1)}>+</Button>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <span className={LABEL}>Scale</span>
             <Button size="sm" onClick={() => setScale(scale - 1)}>-</Button>
             <span className="font-mono text-xs w-6 text-center">{scale}</span>

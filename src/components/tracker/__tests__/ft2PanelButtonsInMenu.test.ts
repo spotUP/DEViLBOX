@@ -40,7 +40,7 @@ describe('FT2 panel buttons', () => {
   it('has one Menu: the list lives in the top bar, the panel shows it only where the bar is hidden', () => {
     expect(toolbar).not.toContain('hamburgerMenuItems');
     expect(toolbar).not.toMatch(/id: '(load|save|export|new|help)'/);
-    expect(panel).toContain('{topBarHidden && <MainMenu size="sm" />}');
+    expect(panel).toContain('{topBarHidden && !railShown && <MainMenu size="sm" />}');
     expect(mainMenu).toMatch(/<Menu size=\{14\} \/> Menu/);
   });
 

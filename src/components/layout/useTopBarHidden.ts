@@ -9,3 +9,12 @@ export function useTopBarHidden(): boolean {
   const { isPhone, isMobile, isCoarsePointer } = useResponsiveSafe();
   return !!(isPhone || isMobile || isCoarsePointer);
 }
+
+/**
+ * True where the side rail (MobileTabBar) is on screen: tablets and phones in landscape. The rail has the
+ * app's Menu, so no other Menu button is shown there. A phone in portrait has the bottom bar instead.
+ */
+export function useSideRailShown(): boolean {
+  const { isPhone, isCoarsePointer, width, height } = useResponsiveSafe();
+  return isPhone ? width > height : !!isCoarsePointer;
+}

@@ -4,12 +4,15 @@
  */
 
 import React, { useState, useRef, useCallback } from 'react';
-import { Menu, X, Settings, Download, HelpCircle, Sliders, Zap, FolderOpen, Save, FilePlus, Trash2, List, Music, Grid3x3, Clock, Smartphone, LogIn, LogOut, User, LayoutGrid, Radio, Disc3, Monitor, Columns, Grid2x2, Music4, Fingerprint, Share2, Undo2, Redo2, Crosshair, Repeat } from 'lucide-react';
+import { Menu, X, Check, Settings, Download, HelpCircle, Sliders, Zap, FolderOpen, List, Music, Grid3x3, Clock, Smartphone, LogIn, LogOut, User, LayoutGrid, Radio, Disc3, Monitor, Columns, Grid2x2, Music4, Fingerprint, Share2, Undo2, Redo2, Crosshair, Repeat } from 'lucide-react';
 import { useXyPadStore } from '@stores/useXyPadStore';
 import { shareCurrentSong } from '@lib/share/shareService';
 import { useHistoryStore } from '@stores/useHistoryStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { playPattern } from '@engine/keyboard/commands/transport';
+import { useFT2ToolbarActions } from '@stores/useFT2ToolbarActions';
+import type { MenuItem, MenuItemType } from '@components/common/ContextMenu';
+import { useMainMenuItems } from './MainMenu';
 import { haptics } from '@/utils/haptics';
 import { MIDIToolbarDropdown } from '@components/midi/MIDIToolbarDropdown';
 import { AddToHomeScreenModal } from '@components/dialogs/AddToHomeScreenModal';
@@ -27,9 +30,6 @@ interface MobileMenuProps {
   onShowMasterFX?: () => void;
   onShowPatterns?: () => void;
   onLoad?: () => void;
-  onSave?: () => void;
-  onNew?: () => void;
-  onClear?: () => void;
   onShowInstruments?: () => void;
   onShowPatternOrder?: () => void;
   onShowDrumpads?: () => void;
@@ -98,6 +98,39 @@ const ViewSwitcher: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   );
 };
 
+/** Entries of the shared Menu that have a row of their own here. Every other entry is drawn from the shared list. */
+const OWN_ROWS: Record<string, true> = { load: true, 'play-pattern': true, share: true, undo: true, redo: true, export: true, help: true };
+
+/** Rows for entries of the shared Menu; a submenu becomes a heading with its rows. */
+const SharedRows: React.FC<{ items: MenuItemType[]; onPick: (item: MenuItem) => void }> = ({ items, onPick }) => (
+  <>
+    {items.map((item) => {
+      if (item.type === 'divider') return null;
+      if (item.submenu) {
+        return (
+          <React.Fragment key={item.id}>
+            <h3 className="text-xs font-medium text-text-muted mb-2 px-3 mt-6">{item.label}</h3>
+            <SharedRows items={item.submenu} onPick={onPick} />
+          </React.Fragment>
+        );
+      }
+      return (
+        <button
+          key={item.id}
+          onClick={() => onPick(item)}
+          disabled={item.disabled}
+          title={item.title}
+          aria-pressed={item.checked}
+          className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <span className={`w-5 flex justify-center ${item.danger ? 'text-accent-error' : 'text-accent-primary'}`}>{item.checked ? <Check size={20} /> : item.icon}</span>
+          <span className={item.danger ? 'text-accent-error' : 'text-text-primary'}>{item.label}</span>
+        </button>
+      );
+    })}
+  </>
+);
+
 export const MobileMenu: React.FC<MobileMenuProps> = ({
   onShowSettings,
   onShowExport,
@@ -105,9 +138,6 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
   onShowMasterFX,
   onShowPatterns,
   onLoad,
-  onSave,
-  onNew,
-  onClear,
   onShowInstruments,
   onShowPatternOrder,
   onShowDrumpads,
@@ -120,7 +150,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
   const isOpen = open ?? ownOpen;
   const setIsOpen = onOpenChange ?? setOwnOpen;
   const caps = useSongCapabilities();
-  // Clear and Pattern Order edit the pattern grid; a stream song (raw SID, SC68) has none.
+  // Pattern Order edits the pattern grid; a stream song (raw SID, SC68) has none.
   const noGridReason = caps.reason('pattern-grid') ?? undefined;
   const [showInstallModal, setShowInstallModal] = useState(false);
   const [showPasskeys, setShowPasskeys] = useState(false);
@@ -143,6 +173,12 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
   const activeView = useUIStore((s) => s.activeView);
   const canUndo = useHistoryStore((s) => s.canUndo());
   const canRedo = useHistoryStore((s) => s.canRedo());
+  // The rest of the shared Menu: up to its first divider the file, share and play entries, then everything else.
+  const { items, dialogs } = useMainMenuItems();
+  // Null until the tracker toolbar was shown once (a phone keeps it in a sheet); the phone's transport bar plays the song there.
+  const canPlaySong = useFT2ToolbarActions((s) => s.playSong !== null);
+  const shared = items.filter((i) => i.type === 'divider' || (!OWN_ROWS[i.id] && (i.id !== 'play-song' || canPlaySong)));
+  const firstDivider = shared.findIndex((i) => i.type === 'divider');
   const handleMenuClick = (action?: () => void) => {
     haptics.light();
     if (action) action();
@@ -205,16 +241,6 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
                 </button>
               )}
 
-              {onSave && (
-                <button
-                  onClick={() => handleMenuClick(onSave)}
-                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left"
-                >
-                  <Save size={20} className="text-accent-primary" />
-                  <span className="text-text-primary font-medium">Save / Download</span>
-                </button>
-              )}
-
               {/* The FT2 panel's Share, Undo and Redo: the phone has no panel row for them. */}
               <button
                 onClick={() => handleMenuClick(() => void shareCurrentSong())}
@@ -251,28 +277,6 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
                 <span className="text-text-primary font-medium">Redo</span>
               </button>
 
-              {onNew && (
-                <button
-                  onClick={() => handleMenuClick(onNew)}
-                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left"
-                >
-                  <FilePlus size={20} className="text-accent-primary" />
-                  <span className="text-text-primary font-medium">New</span>
-                </button>
-              )}
-
-              {onClear && (
-                <button
-                  onClick={() => handleMenuClick(onClear)}
-                  disabled={noGridReason !== undefined}
-                  title={noGridReason}
-                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <Trash2 size={20} className="text-accent-warning" />
-                  <span className="text-text-primary font-medium">Clear</span>
-                </button>
-              )}
-
               {onShowExport && (
                 <button
                   onClick={() => handleMenuClick(onShowExport)}
@@ -282,6 +286,11 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
                   <span className="text-text-primary font-medium">Export / Import</span>
                 </button>
               )}
+
+              <SharedRows items={shared.slice(0, firstDivider)} onPick={(item) => handleMenuClick(item.onClick)} />
+
+              <h3 className="text-xs font-medium text-text-muted mb-2 px-3 mt-6">Song and Tools</h3>
+              <SharedRows items={shared.slice(firstDivider)} onPick={(item) => handleMenuClick(item.onClick)} />
 
               {/* View / Panels */}
               <h3 className="text-xs font-bold text-text-muted uppercase mb-2 px-3 mt-6">
@@ -463,6 +472,8 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
           </div>
         </>
       )}
+
+      {dialogs}
 
       {/* Add to Home Screen Modal */}
       <AddToHomeScreenModal

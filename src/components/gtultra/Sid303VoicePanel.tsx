@@ -7,7 +7,7 @@
  * per-set controls address that voice only.
  */
 import React, { useCallback, useRef, useState } from 'react';
-import { JC303StyledKnobPanel } from '@components/instruments/controls/JC303StyledKnobPanel';
+import { DB303ResponsivePanel } from '@components/instruments/controls/DB303ResponsivePanel';
 import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { useGTUltraStore, type GTChipEngine } from '@stores/useGTUltraStore';
@@ -55,7 +55,7 @@ export const Sid303VoicePanel: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-2 text-[10px] font-mono text-text-muted">
+      <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-text-muted">
         <CustomSelect value={chipEngine} onChange={(v) => { void setSid303ChipEngine(v as GTChipEngine).catch((e: unknown) => notify.error(`Engine switch not saved: ${e instanceof Error ? e.message : String(e)}`)); }} title="Sound chip core for this song"
           options={CHIP_ENGINE_OPTIONS} />
         {chipEngine === 'devilsid' && chipSet && (
@@ -70,7 +70,7 @@ export const Sid303VoicePanel: React.FC = () => {
         ))}
       </div>
       {/* key remounts the live-subscribed knobs per chip and after a song load re-centers them */}
-      <JC303StyledKnobPanel key={`${sid}-${voice}-${resets}`} config={config} onChange={onPanelChange}
+      <DB303ResponsivePanel key={`${sid}-${voice}-${resets}`} config={config} onChange={onPanelChange}
         enabledParams={sid303EnabledParams(chipEngine, chipSet)} paramKeys={SID303_VOICE_PARAM_KEYS} waveformSwitch resonanceDefault={0.5}
         presetMenu={{ value: shownSid303Preset(sid, voice), options: SID303_PRESET_OPTIONS, onSelect: (name) => { loadSid303Preset(name, sid, voice); } }}
         title={`SID 303 (${CHIP_ENGINE_OPTIONS.find((o) => o.value === chipEngine)?.label ?? chipEngine})`} />

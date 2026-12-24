@@ -4,6 +4,7 @@
  *
  * It sits in the fixed top bar (NavBar) in every view. Where that bar is hidden (phone, narrow
  * window) the tracker toolbar shows this same component, so there is one list and never two on screen.
+ * Beside the side rail (tablet) the rail's Menu shows the same entries instead.
  * Nothing here may depend on the tracker toolbar being mounted: the bar is also shown in the DJ, VJ,
  * drum pad and launcher views.
  */
@@ -72,7 +73,11 @@ export const waitingRepliesLabel = (newReplies: number): string =>
 
 const TRACKER_ONLY = 'Switch to the Tracker view to use this';
 
-export const MainMenu: React.FC<{ size?: 'sm' | 'md' }> = ({ size = 'md' }) => {
+/**
+ * The entries of the Menu and the dialogs they open. One list for the Menu button below and for the touch
+ * Menu (MobileMenu). Render `dialogs` where it stays mounted after the list closes.
+ */
+export function useMainMenuItems(): { items: MenuItemType[]; dialogs: React.ReactNode } {
   const activeView = useUIStore((s) => s.activeView);
   const isPlaying = useTransportStore((s) => s.isPlaying);
   const editorMode = useFormatStore((s) => s.editorMode);
@@ -209,18 +214,8 @@ export const MainMenu: React.FC<{ size?: 'sm' | 'md' }> = ({ size = 'md' }) => {
     { id: 'nibbles', label: 'Nibbles', icon: <Gamepad2 size={14} />, onClick: () => setShowNibbles(true) },
   ];
 
-  return (
+  const dialogs = (
     <>
-      <DropdownButton
-        items={items}
-        zIndex={200}
-        dataUi="main-menu"
-        title="Menu: load, save, export and everything else"
-        className={`inline-flex items-center justify-center gap-1.5 font-normal transition-colors focus:outline-none btn ${size === 'md' ? 'btn-md h-7 focus-visible:ring-1 focus-visible:ring-accent-primary' : 'btn-sm'}`}
-      >
-        <Menu size={14} /> Menu
-      </DropdownButton>
-
       <UpRoughGenerateDialog isOpen={showUpRoughGenerate} onClose={() => setShowUpRoughGenerate(false)} />
       <Fm1DubGenerateDialog isOpen={showFm1DubGenerate} onClose={() => setShowFm1DubGenerate(false)} />
 
@@ -281,6 +276,26 @@ export const MainMenu: React.FC<{ size?: 'sm' | 'md' }> = ({ size = 'md' }) => {
           </div>
         </div>
       </Modal>
+    </>
+  );
+
+  return { items, dialogs };
+}
+
+export const MainMenu: React.FC<{ size?: 'sm' | 'md' }> = ({ size = 'md' }) => {
+  const { items, dialogs } = useMainMenuItems();
+  return (
+    <>
+      <DropdownButton
+        items={items}
+        zIndex={200}
+        dataUi="main-menu"
+        title="Menu: load, save, export and everything else"
+        className={`inline-flex items-center justify-center gap-1.5 font-normal transition-colors focus:outline-none btn ${size === 'md' ? 'btn-md h-7 focus-visible:ring-1 focus-visible:ring-accent-primary' : 'btn-sm'}`}
+      >
+        <Menu size={14} /> Menu
+      </DropdownButton>
+      {dialogs}
     </>
   );
 };
