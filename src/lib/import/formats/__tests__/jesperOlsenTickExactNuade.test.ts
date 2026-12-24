@@ -2,9 +2,9 @@
  * Jesper Olsen: the grid is what the real player reads, tick by tick, and every edit lands in the module.
  *
  * The oracle is nuade's C port of the replay routines (third-party/nuade/players/jesperolsen), its state read after every
- * tick: jo_c.c for the LollyPop song, jo_a.c (A2) for the Guldkornsexpressen game music. The Georg Glaxo song (driver G)
- * is compared row by row on nuade's own row clock: nuade counts its rows with the LollyPop routine (about 7.5 ticks a row),
- * the module's own player with 3 ticks a row, so the ticks themselves are not proven here.
+ * tick: jo_c.c for the LollyPop and the Georg Glaxo song, jo_a.c (A2) for the Guldkornsexpressen game music.
+ * NUADE-GEORG-GLAXO-TEMPO: nuade played Georg Glaxo with the LollyPop routine, about 7.5 ticks a row in place of 3, until
+ * nuade-wasm/patches/0025. Its Paula registers are compared with JoPlayer, whose writes are those of UADE.
  *
  * Fails on the parser of before 2026-12-23: its notes had the voice transpose in the cell, a removed note was dropped
  * without a word, and the Guldkornsexpressen song had no grid at all.
@@ -20,7 +20,8 @@ import { exportJesperOlsen } from '@/lib/export/JesperOlsenExporter';
 import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
 import { isPitchedNote, noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
 import { parseJesperOlsenFile } from '../JesperOlsenParser';
-import { buildJoGrid, type JoGrid } from '../jesperOlsenGrid';
+import { buildJoGrid } from '../jesperOlsenGrid';
+import { JoPlayer } from '../JesperOlsenModule';
 import { buildJoOldGrid } from '../jesperOlsenOldGrid';
 import { joEffectsOf, joEmptyCell, joSetEffects, type JoEffect } from '../jesperOlsenCells';
 import { JO_FX, JO_OLD_FX } from '../jesperOlsenEffectGlyphs';
@@ -64,10 +65,10 @@ function playedIndex(song: TrackerSong, g: number, ch: number): number {
   return (typed + song.uadePatternLayout!.playTranspose!(g >> 6, g & 63, ch)) & 0x7f;
 }
 
-/** Records of the four voices of jo_c.c, on every tick up to the song end; `rowTicks`: the tick nuade reads each grid row on. */
-async function compareRecords(bytes: Uint8Array, name: string, rowTicks: (grid: JoGrid) => number[]): Promise<{ ticks: number; notes: number; expected: number; wrong: string[] }> {
-  const song = parse(bytes, name), grid = buildJoGrid(bytes, 0), due = rowTicks(grid);
-  const ticks = due === grid.rowTicks ? grid.endTick : due[due.length - 1] + 1;
+/** Records of the four voices of jo_c.c, on every tick up to the song end. The Georg Glaxo routine keeps the transpose out of the note. */
+async function compareRecords(bytes: Uint8Array, name: string, transposeApart: boolean): Promise<{ ticks: number; notes: number; expected: number; wrong: string[] }> {
+  const song = parse(bytes, name), grid = buildJoGrid(bytes, 0), due = grid.rowTicks;
+  const ticks = grid.endTick;
   const rowOf = new Map(due.map((t, g) => [t, g]));
   const wrong: string[] = [];
   const held = [-1, -1, -1, -1];
@@ -81,7 +82,7 @@ async function compareRecords(bytes: Uint8Array, name: string, rowTicks: (grid: 
       if (read && read.a < 0x7e) { held[ch] = playedIndex(song, g!, ch); notes++; }
       if (read && read.a >= 0x7e) held[ch] = -1;
       if (held[ch] < 0) continue;
-      const got = [s.getUint8(at + 36) & 0x7f, s.getUint8(at + 7)], want = [held[ch], read?.transpose ?? got[1]];
+      const got = [(s.getUint8(at + 36) + (transposeApart ? s.getUint8(at + 7) : 0)) & 0x7f, s.getUint8(at + 7)], want = [held[ch], read?.transpose ?? got[1]];
       if (String(got) !== String(want)) wrong.push(`tick ${tick} voice ${ch}: player ${got}, grid ${want}`);
     }
   });
@@ -89,9 +90,36 @@ async function compareRecords(bytes: Uint8Array, name: string, rowTicks: (grid: 
   return { ticks, notes, expected, wrong };
 }
 
-const compareLollypop = (bytes: Uint8Array) => compareRecords(bytes, LOLLYPOP, (grid) => grid.rowTicks);
-/** nuade adds the tempo byte $22 to an 8-bit counter that starts at $ff (jo_c.c), as the LollyPop routine does: row g is read at its wrap g + 1. */
-const compareGlaxo = (bytes: Uint8Array) => compareRecords(bytes, GLAXO, (grid) => grid.rowTicks.map((_, g) => Math.ceil((256 * g + 1) / 0x22) - 1));
+const compareLollypop = (bytes: Uint8Array) => compareRecords(bytes, LOLLYPOP, false);
+const compareGlaxo = (bytes: Uint8Array) => compareRecords(bytes, GLAXO, true);
+
+/** The Paula registers of nuade after every tick against those JoPlayer has written: sample, length, period, volume, DMA. */
+async function compareRegisters(bytes: Uint8Array, name: string, ticks: number): Promise<{ compared: number; wrong: string[] }> {
+  const PAULA = 472, SIZE = 28; // NuadePaulaChannel of the four channels in the state, wasm32
+  const player = new JoPlayer(bytes);
+  player.start(1);
+  const regs = Array.from({ length: 4 }, () => ({ LC: -1, LEN: -1, PER: -1, VOL: -1, dma: false }));
+  let read = 0, base: number | undefined, compared = 0;
+  const wrong: string[] = [];
+  await eachTick(bytes, name, 0, ticks, (tick, s) => {
+    player.tick();
+    for (; read < player.writes.length; read++) {
+      const { ch, reg, value } = player.writes[read];
+      if (reg !== 'DMACON') regs[ch][reg] = value;
+      else regs.forEach((r, c) => { if (value & (1 << c)) r.dma = (value & 0x8000) !== 0; });
+    }
+    regs.forEach((r, ch) => {
+      const at = PAULA + SIZE * ch;
+      if (r.PER < 0) return;
+      base ??= s.getUint32(at, true) - r.LC;
+      const got = [s.getUint32(at, true) - base, s.getUint16(at + 4, true), s.getUint16(at + 6, true), s.getUint8(at + 8), s.getUint8(at + 9)];
+      const want = [r.LC, r.LEN, r.PER, r.VOL, Number(r.dma)];
+      compared++;
+      if (String(got) !== String(want)) wrong.push(`tick ${tick} channel ${ch}: nuade ${got}, module's player ${want}`);
+    });
+  });
+  return { compared, wrong };
+}
 
 /** The four voices of jo_a.c (A2), on every tick of the subsong up to its end or its jump back. */
 async function compareOld(bytes: Uint8Array, subsong: number): Promise<{ ticks: number; notes: number; wrong: string[] }> {
@@ -204,7 +232,21 @@ describe('Jesper Olsen: the grid against the real player, tick by tick', () => {
     }
   }, 240000);
 
-  it('Georg Glaxo: every row in the order and with the notes the player reads, as written and after every row is edited', async () => {
+  it('Georg Glaxo: nuade writes the Paula registers of the module\'s own player on every tick, at 3 ticks a row', async () => {
+    const bytes = load(GLAXO), grid = buildJoGrid(bytes, 0);
+    expect(new Set(grid.rowTicks.slice(1).map((t, g) => t - grid.rowTicks[g]))).toEqual(new Set([3]));
+    const run = await compareRegisters(bytes, GLAXO, grid.endTick);
+    expect(run.wrong.slice(0, 8)).toEqual([]);
+    expect(run.compared).toBeGreaterThan(grid.endTick);
+  }, 240000);
+
+  it('LollyPop: the same registers on every tick', async () => {
+    const bytes = load(LOLLYPOP);
+    const run = await compareRegisters(bytes, LOLLYPOP, buildJoGrid(bytes, 0).endTick);
+    expect(run.wrong.slice(0, 8)).toEqual([]);
+  }, 240000);
+
+  it('Georg Glaxo: every note on its tick, as written and after every row is edited', async () => {
     const bytes = load(GLAXO);
     const plain = await compareGlaxo(bytes);
     expect(plain.wrong.slice(0, 8)).toEqual([]);

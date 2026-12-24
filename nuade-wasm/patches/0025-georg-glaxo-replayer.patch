@@ -1,0 +1,201 @@
+diff --color -ruN a/include/nuade/players/jesperolsen.h b/include/nuade/players/jesperolsen.h
+--- a/include/nuade/players/jesperolsen.h
++++ b/include/nuade/players/jesperolsen.h
+@@ -133,6 +133,7 @@
+     bool dma_on[JO_VOICES];       // channels started at the end of this tick
+     NuadePaulaChannel paula[JO_VOICES];
+     JoSongEnd end;
++    bool georg_glaxo; // the module's own replayer is the one of Georg Glaxo, not of Lollypop
+ } JoC;
+ 
+ // The module's voice record: everything the replayer keeps per voice
+diff --color -ruN a/players/jesperolsen/jo_c.c b/players/jesperolsen/jo_c.c
+--- a/players/jesperolsen/jo_c.c
++++ b/players/jesperolsen/jo_c.c
+@@ -12,6 +12,11 @@
+ // the voice then runs three small programs of (field, value) pairs, mixes its volume from four levels through a
+ // multiplication table, and writes sample pointer, volume and period. Samples restart through DMA off at the
+ // trigger tick and DMA on at the end of the next one.
++//
++// Georg Glaxo has an earlier version of the routine (DEViLBOX, nuade-wasm/patches/0025). Its tempo byte is two tick
++// counts, used in turn (0x22: a row step every 3 ticks), not a value added to an accumulator; the transpose is added
++// when the period is made; a trigger knows no tie; the base note and the pitch offset last one tick; samples are never
++// 8SVX files; and a start leaves the pitch fields of the record as the module has them.
+ 
+ #include "jo_internal.h"
+ #include <string.h>
+@@ -296,7 +301,7 @@
+         v->volume_a = entry.volume;
+         v->volume_b = 0x3f;
+         v->volume_c = 0x3f;
+-        v->note = JoNote_Silent;
++        v->note = c->georg_glaxo ? 0 : JoNote_Silent;
+         v->duration = 1;
+         v->pattern_position = 0;
+         v->repeat = 0;
+@@ -305,10 +310,12 @@
+         v->transpose = 0;
+         v->slide_sum = 0;
+         v->slide = 0;
+-        v->tempo = 0xff;
+-        v->pitch_b = 0;
+-        v->no_pitch_a = false;
+-        v->tie = false;
++        v->tempo = c->georg_glaxo ? 0 : 0xff;
++        if (!c->georg_glaxo) {
++            v->pitch_b = 0;
++            v->no_pitch_a = false;
++            v->tie = false;
++        }
+         v->started = false;
+     }
+ }
+@@ -338,8 +345,30 @@
+     return count;
+ }
+ 
++// The two replayers read the same modules and nothing in a module names its own. The tempo bytes tell them apart: every
++// voice of the Georg Glaxo songs has 0x22 (3 ticks a step), those of Lollypop go from 0x24 up.
++#define GEORG_GLAXO_SPEED 0x22
++
++static bool is_georg_glaxo(const JoModule* m) {
++    bool found = false;
++    for (int list = 1; list <= jo_c_subsong_count(m); list++) {
++        uint32_t at = list_offset(m, list);
++        for (int n = 0; n < 4 * JO_VOICES && jom_u16(m, at) != JoWord_End; n++, at += LIST_ENTRY_SIZE) {
++            const ListEntry entry = read_list_entry(m, at);
++            if (entry.track == 0) {
++                continue;
++            }
++            if (entry.speed != GEORG_GLAXO_SPEED) {
++                return false;
++            }
++            found = true;
++        }
++    }
++    return found;
++}
++
+ void jo_c_start(JoC* c, const JoModule* m, int subsong) {
+-    *c = (JoC) { 0 };
++    *c = (JoC) { .georg_glaxo = is_georg_glaxo(m) };
+     start_list(c, m, 0);
+     start_list(c, m, subsong + 1);
+     bool has_track[JO_VOICES];
+@@ -380,6 +409,20 @@
+     p->counter = (int8_t)p->reload;
+ }
+ 
++// Georg Glaxo: the low nibble (0..7) and the high nibble (0..7) of the tempo byte count down in turn; bit 7 tells which
++// one is next. A step is due when the count runs out.
++static bool tempo_step_due(Voice* v) {
++    const bool second = (v->speed & 0x80) != 0;
++    const int8_t left = (int8_t)(uint8_t)(v->tempo - (second ? 0x10 : 1));
++    if (left >= 0) {
++        v->tempo = (uint8_t)left;
++        return false;
++    }
++    v->tempo = v->speed & (second ? 0x07 : 0x70);
++    v->speed ^= 0x80;
++    return true;
++}
++
+ // Starts the instrument of a note row: loads its programs and stops the channel for the restart
+ static void trigger(JoC* c, const JoModule* m, Voice* v) {
+     const Instrument instrument = voice_instrument(m, v);
+@@ -388,6 +431,14 @@
+         v->programs[i] = instrument.programs[i];
+     }
+     v->slide_sum = 0;
++    if (c->georg_glaxo) {
++        if (instrument.no_dma_stop) { // here the flag stops the DMA at once and not at the next tick
++            nuade_paula_channel_dma_off(&c->paula[v->channel]);
++        } else {
++            c->dma_off_next[v->channel] = true;
++        }
++        return;
++    }
+     if (instrument.tie) {
+         if (v->tie) {
+             return;
+@@ -413,9 +464,12 @@
+         if (!row.tied) {
+             trigger(c, m, v);
+         }
+-        v->note = (uint8_t)(row.first + v->transpose);
++        v->note = row.first;
+         v->duration = row.second;
+-        v->slide_sum = 0;
++        if (!c->georg_glaxo) {
++            v->note = (uint8_t)(row.first + v->transpose);
++            v->slide_sum = 0;
++        }
+         v->started = true;
+     } else {
+         v->row_duration = row.second;
+@@ -475,6 +529,18 @@
+     }
+ }
+ 
++// The same in Georg Glaxo: a block of a multi wave sample is as long as the loop part, and the start knows no blocks
++static void write_sample_georg_glaxo(const JoModule* m, const Voice* v, const Instrument* instrument,
++                                     NuadePaulaChannel* paula, bool start) {
++    if (start) {
++        jo_set_sample(m, paula, instrument->wave, instrument->length);
++        return;
++    }
++    const uint32_t block
++        = instrument->multi_wave ? jom_offset16((uint16_t)(2u * (uint16_t)(v->wave * instrument->loop_length))) : 0;
++    jo_set_sample(m, paula, instrument->loop_start + block, instrument->loop_length);
++}
++
+ // The replayer's multiplication table: level a (0..63) times level b (0..63) over 63, 64 entries per level
+ static uint8_t table_product(uint16_t index) {
+     return index < 64 * 64 ? (uint8_t)((index >> 6) * (index & 0x3f) / 63) : 0;
+@@ -502,17 +568,23 @@
+     const Instrument instrument = voice_instrument(m, v);
+     c->dma_on[v->channel] = true;
+     const bool starting = v->new_note;
+-    if (starting) {
+-        v->new_note = false;
++    if (starting || c->georg_glaxo) {
+         v->pitch_a = 0;
+         v->base_note = 0;
+         v->fixed_pitch = false;
++    }
++    if (starting) {
++        v->new_note = false;
+         v->row_duration = 0xff;
+-        if (instrument.reset_wave) {
++        if (instrument.reset_wave && !c->georg_glaxo) {
+             v->wave = 0;
+         }
+     }
+-    write_sample(m, v, &instrument, paula, starting);
++    if (c->georg_glaxo) {
++        write_sample_georg_glaxo(m, v, &instrument, paula, starting);
++    } else {
++        write_sample(m, v, &instrument, paula, starting);
++    }
+     for (size_t i = 0; i < nuade_sizeof_array(v->programs); i++) {
+         run_program(m, v, (int)i);
+     }
+@@ -524,7 +596,8 @@
+     level = scaled(level, instrument.volume);
+     paula->volume = level;
+ 
+-    const uint8_t note = v->fixed_pitch ? v->base_note : (uint8_t)(v->base_note + v->note);
++    const uint8_t transpose = c->georg_glaxo ? v->transpose : 0; // Lollypop has it in the note
++    const uint8_t note = v->fixed_pitch ? v->base_note : (uint8_t)(v->base_note + transpose + v->note);
+     const int pitch_a = v->no_pitch_a ? 0 : v->pitch_a;
+     paula->period = (uint16_t)(k_periods[note & 0x7f] - v->pitch_b - pitch_a - v->slide_sum);
+ }
+@@ -542,7 +615,7 @@
+         if (v == nullptr || v->track_position == 0) {
+             continue;
+         }
+-        if (jo_accumulate(&v->tempo, v->speed)) {
++        if (c->georg_glaxo ? tempo_step_due(v) : jo_accumulate(&v->tempo, v->speed)) {
+             v->duration = (uint8_t)((v->duration & 0x7f) - 1);
+             if (v->duration == 0) {
+                 step_track(c, m, v);

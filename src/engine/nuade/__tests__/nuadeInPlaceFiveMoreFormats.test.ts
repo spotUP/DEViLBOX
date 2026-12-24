@@ -3,7 +3,8 @@
  * playing module (nw_module_replace, nuade-wasm/patches/0020) instead of opening and catching up a second song.
  * So does one in the eleven formats of patches/0022 (Anders Oland to Synth Pack)
  * and the six of patches/0023 (Sonix to Maximum Effect)
- * and the six of patches/0024 (Pierre Adane to MCMD, the end of SONGS).
+ * and the six of patches/0024 (Pierre Adane to MCMD)
+ * and the one of patches/0026 (Thomas Hermann, the end of SONGS).
  *
  * Real Nuade.worklet.js and Nuade.wasm, compared sample by sample: up to the edited note the output is that of the
  * untouched song, from there on that of the edited song played from its start.
@@ -550,6 +551,23 @@ function mcmd(v: DataView): Edit[] {
   return out;
 }
 
+/** A pointer table per voice, one pattern per position; rows of a note (index and octave nibble, 0xc0 and up a command), an instrument and flags. */
+const thomasHermann = (start: number) => (v: DataView): Edit[] => {
+  const out = new Map<number, Edit>();
+  for (let step = 0; step < 9; step++) {
+    const position = (start + step) & 0xff;
+    for (let voice = 0; voice < 4; voice++) {
+      const pattern = v.getUint32(0x40 + voice * 0x400 + position * 4) - v.getUint32(0x2e);
+      for (let row = 0; row <= v.getUint8(0x29); row++) {
+        const at = pattern + row * 3;
+        const note = v.getUint8(at);
+        if (note < 0xc0) out.set(at, [at, [note < 0xb0 ? note + 0x10 : note - 0x10]]);
+      }
+    }
+  }
+  return [...out.values()];
+};
+
 interface Extra {
   companion?: string;
   /** A directory beside the song; every file in it goes to the player. */
@@ -559,9 +577,10 @@ interface Extra {
   before?: number;
   /**
    * The pitch of the later notes cannot be heard, so the notes of the voices are traced instead of the output.
-   * bob4e: they restart only the envelopes, on a one-shot sample that has ended (its patterns ask for a sample once).
-   * The two nobuddiesland rips: 0xfc bytes stand where a null waveform pointer belongs, so the voices play a flat
-   * waveform; UADE plays the same (correlation 0.996, tools/nuade/nuade-compare.json).
+   * Measured: with a changed later note, loaded fresh, the player reports that note at its time and the output does not
+   * change (bob4e: silent after 16.2 s). The instruments of the two nobuddiesland songs hold 0xfc bytes in the pitch,
+   * arpeggio and waveform fields, and the output is a constant level; UADE agrees on jigsaw (correlation 0.996,
+   * tools/nuade/nuade-compare.json).
    */
   silentPitch?: boolean;
 }
@@ -620,6 +639,8 @@ const SONGS: [player: string, file: string, notes: (v: DataView) => Edit[], extr
   ['mcmd', 'mcmd/ep-trmonsterbusiness.mcmd', mcmd],
   ['mcmd', 'mcmd/Zymox/ep-bbsintro91.mcmd', mcmd],
   ['mcmd', 'mcmd/Zymox/ep-crenchantedland.mcmd', mcmd],
+  ['thomashermann', 'thomas-hermann/Thomas Hermann/thm.blueangel69', thomasHermann(0x11), { companion: 'smp.blueangel69' }],
+  ['thomashermann', 'thomas-hermann/Thomas Hermann/thm.nightdawn', thomasHermann(0xff), { companion: 'smp.nightdawn' }],
 ];
 
 interface Nw {

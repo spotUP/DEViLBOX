@@ -68,7 +68,7 @@ export const NUADE_VERDICTS: Readonly<Record<string, NuadeVerdict>> = {
   jasonbrooke: {"uadeEnvelopeCorrelation":0.9837,"endAgrees":true,"defaultEngine":"nuade"},
   jasonpage: {"uadeEnvelopeCorrelation":0.9591,"endAgrees":true,"defaultEngine":"nuade"},
   jeroentel: {"uadeEnvelopeCorrelation":0.9683,"endAgrees":true,"defaultEngine":"nuade"},
-  jesperolsen: {"uadeEnvelopeCorrelation":0.5509,"endAgrees":true,"defaultEngine":"uade","heldBecause":"JO.GeorgGlaxo title: correlation 0.137 < 0.9; guldkornsexpressen ingame.jo: no correlation (less than 1 s of music to compare before a song end); mean correlation 0.551 < 0.95"},
+  jesperolsen: {"uadeEnvelopeCorrelation":0.9708,"endAgrees":true,"defaultEngine":"uade","heldBecause":"guldkornsexpressen ingame.jo: no correlation (less than 1 s of music to compare before a song end)"},
   krishatlelid: {"uadeEnvelopeCorrelation":0.7635,"endAgrees":true,"defaultEngine":"uade","heldBecause":"hatlelid_smallest.kh: correlation 0.534 < 0.9; hatlelid_smallest.kh: lag 140 ms > 100; mean correlation 0.763 < 0.95"},
   legglessmusiceditor: {"uadeEnvelopeCorrelation":0.6274,"endAgrees":true,"defaultEngine":"uade","heldBecause":"the punisher gameover.lme: correlation 0.627 < 0.9; mean correlation 0.627 < 0.95"},
   majortom: {"uadeEnvelopeCorrelation":0.9454,"endAgrees":true,"defaultEngine":"uade","heldBecause":"mean correlation 0.945 < 0.95"},

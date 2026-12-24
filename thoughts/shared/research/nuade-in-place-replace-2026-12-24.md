@@ -4,7 +4,7 @@ Ledger row: NUADE-IN-PLACE-OTHER-FORMATS. Brief: `thoughts/spot/briefs/nuadeinpl
 
 ## Result
 
-Update, later on 2026-12-24: 28 formats are switched on (five in patch 0020, eleven in patch 0022, six in patch 0023, six in patch 0024, see the second to fourth round below). 22 candidates of section 3 remain. The bullets below are the state before that.
+Update, later on 2026-12-24: 29 formats are switched on (five in patch 0020, eleven in patch 0022, six in patch 0023, six in patch 0024, one in patch 0026, see the second to fifth round below). 21 candidates of section 3 remain. The bullets below are the state before that.
 
 - No format was switched on. The allow list is C code inside the WASM: `nw_module_replace` in `nuade-wasm/src/nuade_wasm.c` calls only `stk_replace_module` and `aps_replace_module` and returns 0 for every other player. Each new format needs C code and a WASM build, which the brief excludes.
 - No TypeScript change is needed. `public/nuade/Nuade.worklet.js` (`replaceModule`) already tries the replace for every format and falls back to the reload when it gets 0.
@@ -180,7 +180,9 @@ Patch `nuade-wasm/patches/0024-in-place-edit-six-more-players.patch`, calls in `
 
 Test: the same file, 15 more songs. 159 of 159 green. In bob4e and the two nobuddiesland songs the pitch of the later notes cannot be heard (they are reported at their time), so there the test compares the notes the player reports.
 
-## Written, fifth round (agent nuadeinplace5, 2026-12-24): Thomas Hermann, NOT YET BUILT OR TESTED
+## Switched on, fifth round (agent nuadeinplace5, 2026-12-24): Thomas Hermann
+
+Built (n5build.rc 0) and proven by agent nuadeinplace6: nuadeInPlaceFiveMoreFormats.test.ts, nuadeEditsTheModuleInPlace.test.ts, jesperOlsenTickExactNuade.test.ts and nuadeCompareTooling.test.ts all pass on that Nuade.wasm (nuadeinplace6.rc 0).
 
 Patch 0026, `thm_replace_module`. Rows and transpositions are read from the module at every row. The header, the pattern pointers and the instruments (cached or tied to the sample placement) must stay; the edited module is built and proved with the sample file in use, as a load does. Songs in the test: blueangel69 and nightdawn. 21 candidates remain once it is green.
 

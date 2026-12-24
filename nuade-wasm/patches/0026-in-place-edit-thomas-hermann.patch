@@ -1,0 +1,72 @@
+diff --color -ruN a/include/nuade/players/thomashermann.h b/include/nuade/players/thomashermann.h
+--- a/include/nuade/players/thomashermann.h
++++ b/include/nuade/players/thomashermann.h
+@@ -157,6 +157,11 @@
+ bool thm_instrument_pcm(const ThmPlayer* player, uint32_t number, const int8_t** data, uint32_t* frames,
+                         uint32_t* loop_start, uint32_t* loop_frames);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0026): `data` replaces the bytes of the module that is playing and
++// is heard from the next row read on; the position and the voices stay. False, with nothing changed, when it is not a
++// module of the same size with the same header, pattern pointers and instruments, or when a load would refuse it.
++bool thm_replace_module(ThmPlayer* player, const uint8_t* data, size_t size);
++
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ ThmPlayer* thm_from_nuade(NuadeSong* song);
+ 
+diff --color -ruN a/players/thomashermann/thm_internal.h b/players/thomashermann/thm_internal.h
+--- a/players/thomashermann/thm_internal.h
++++ b/players/thomashermann/thm_internal.h
+@@ -65,6 +65,8 @@
+ // Parse the module, load the sample file and prove the songs; null (with *status) when it cannot play it.
+ ThmModule* thm_module_load(const uint8_t* data, size_t size, const char* path, const NuadeIo* io, ThmStatus* status);
+ void thm_module_free(ThmModule* module);
++// See thm_replace_module.
++bool thm_module_replace(ThmModule* module, const uint8_t* data, size_t size);
+ 
+ ThmSubsong thm_module_subsong(const ThmModule* module, uint32_t subsong);
+ uint8_t thm_module_instrument_count(const ThmModule* module);
+diff --color -ruN a/players/thomashermann/thm_module.c b/players/thomashermann/thm_module.c
+--- a/players/thomashermann/thm_module.c
++++ b/players/thomashermann/thm_module.c
+@@ -563,6 +563,27 @@
+     return true;
+ }
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0026). The rows and the transpositions are read from the module
++// at every row; the header, the pattern pointers and the instruments must stay. The edited module is built and proved
++// with the sample file in use, as a load does, so an edit that a load refuses is refused here.
++
++bool thm_module_replace(ThmModule* module, const uint8_t* data, size_t size) {
++    if (data == nullptr || size != module->module_size || !check_module(data, size)
++        || !nuade_same_bytes(module->chip, data, size, 0, TRANSPOSE_LIST)
++        || !nuade_same_bytes(module->chip, data, size, INSTRUMENT_POINTERS,
++                             INSTRUMENT_RECORDS + (THM_MAX_INSTRUMENTS + 1) * THM_INSTRUMENT_SIZE)) {
++        return false;
++    }
++    ThmStatus status;
++    ThmModule* edited = build_module(data, size, module->chip + size, module->chip_size - size, &status);
++    const bool modelled = edited != nullptr && lay_out_module(edited) && module_is_modelled(edited, true);
++    thm_module_free(edited);
++    if (modelled) {
++        memcpy(module->chip, data, size);
++    }
++    return modelled;
++}
++
+ // The eagleplayer's check, its file name rule and everything the module alone makes the port refuse; only the
+ // sample file is left to the open (a missing "smp." file cannot be seen without io).
+ 
+diff --color -ruN a/players/thomashermann/thomashermann.c b/players/thomashermann/thomashermann.c
+--- a/players/thomashermann/thomashermann.c
++++ b/players/thomashermann/thomashermann.c
+@@ -56,6 +56,10 @@
+     }
+ }
+ 
++bool thm_replace_module(ThmPlayer* player, const uint8_t* data, size_t size) {
++    return thm_module_replace(player->module, data, size);
++}
++
+ uint32_t thm_subsong_count(const ThmPlayer* player) {
+     return player->module->subsong_count;
+ }

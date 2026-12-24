@@ -104,6 +104,7 @@ static size_t loop_arena_cap(int len) { return (size_t)8 * 1024 * 1024 + (size_t
 #include "nuade/players/riffraff.h"
 #include "nuade/players/synthdream.h"
 #include "nuade/players/mcmd.h"
+#include "nuade/players/thomashermann.h"
 /* the readers of the step table and the pattern stream are not in the public header */
 #include "../../third-party/nuade/players/suntronic/sun_internal.h"
 
@@ -394,7 +395,7 @@ EMSCRIPTEN_KEEPALIVE int nw_loop_wrap(void) {
  * and Ashley Hogg. Patch 0023: Sonix, SunTronic, Richard Joseph, Scott Johnston, Special FX and Maximum Effect; where
  * a pattern is a stream of commands, an edit that would move a later command is refused as well.
  * Patch 0024: Pierre Adane, OctaMED MMDC, Infogrames, Riff Raff, Synth Dream (all of them check in allocated memory)
- * and MCMD; the same holds for their patterns.
+ * and MCMD; the same holds for their patterns. Patch 0026: Thomas Hermann (builds the edited module to check it).
  * They all read the song from the module on every tick and refuse a moved table. */
 EMSCRIPTEN_KEEPALIVE int nw_module_replace(const uint8_t *data, int len) {
   if (!s_song || !data || len <= 0) return 0;
@@ -456,6 +457,8 @@ EMSCRIPTEN_KEEPALIVE int nw_module_replace(const uint8_t *data, int len) {
   if (sdr) return NW_IN(s_song, sdr_replace_module(sdr, data, (size_t)len)) ? 1 : 0;
   McmdPlayer *mcmd = mcmd_from_nuade(s_song);
   if (mcmd) return mcmd_replace_module(mcmd, data, (size_t)len) ? 1 : 0;
+  ThmPlayer *thm = thm_from_nuade(s_song);
+  if (thm) return NW_IN(s_song, thm_replace_module(thm, data, (size_t)len)) ? 1 : 0;
   FredModule *fred = fred_from_nuade(s_song);
   if (!fred || (size_t)len != fred->original_size) return 0;
   return NW_IN(s_song, fred_replace_module(fred, data, (size_t)len)) ? 1 : 0;
