@@ -59,6 +59,8 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
   protected _pendingCalls: Array<{ method: string; args: unknown[] }> = [];
   protected _isReady = false;
   protected _disposed = false;
+  /** Why the engine did not start, else null. */
+  private _engineError: unknown = null;
 
   // Chip info (subclasses set these)
   protected abstract readonly chipName: string;
@@ -197,7 +199,14 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
    * Wait for synth to be initialized
    */
   public async ensureInitialized(): Promise<void> {
-    return this._initPromise;
+    await this._initPromise;
+    // Thrown here and not in initialize(): the chips with a ROM catch there and would call it a missing ROM
+    if (this._engineError !== null) throw this._engineError;
+  }
+
+  /** The engine itself did not start: no ROM upload can give it sound. */
+  public get engineFailed(): boolean {
+    return this._engineError !== null;
   }
 
   /**
@@ -229,6 +238,7 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
       await readyPromise;
     } catch (err) {
       console.error(`[${this.chipName}] Initialization failed:`, err);
+      if (!this._disposed) this._engineError = err;
     }
   }
 
@@ -1064,19 +1074,24 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
 
   /**
    * Load sample data into chip RAM (for PCM chips)
+   * @param offset Byte address in the chip RAM
+   * @param data Signed samples; 16-bit samples are big-endian (SCSP)
    */
   loadSample(offset: number, data: Uint8Array): void {
     if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'loadSample',
-      offset,
-      data: data.buffer,
-      size: data.length,
-    }, [data.buffer.slice(0)]);
+    // A copy: `data` can be a view on a part of a larger buffer, and the caller keeps its own
+    const bytes = data.slice().buffer;
+    this.workletNode.port.postMessage({ type: 'loadSample', offset, data: bytes, size: data.length }, [bytes]);
   }
 
   /**
-   * Configure a voice/slot for sample playback
+   * Configure a voice/slot for sample playback (SCSP). A note takes the lowest free slot, so configure
+   * every slot that may sound; 256 samples are one cycle of the note.
+   * @param sampleAddr Start of the sample in the chip RAM, in bytes
+   * @param loopStart Loop start, in samples (not bytes) from sampleAddr
+   * @param loopEnd Loop end, in samples (not bytes) from sampleAddr: the first sample not played.
+   *   Without a loop the note ends here
+   * @param format 0 = 16-bit samples (default), 1 = 8-bit samples
    */
   configureSlot(
     slot: number,

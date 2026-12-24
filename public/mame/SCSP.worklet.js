@@ -13,7 +13,8 @@ class SCSPProcessor extends MameChipProcessor {
         if (this.synth && this.module) {
           // Copy sample data to WASM memory
           const samplePtr = this.module._malloc(data.size);
-          const sampleArray = new Uint8Array(this.module.HEAPU8.buffer, samplePtr, data.size);
+          // wasmMemory, not HEAPU8: this build does not export its heap views
+          const sampleArray = new Uint8Array(this.module.wasmMemory.buffer, samplePtr, data.size);
           sampleArray.set(new Uint8Array(data.data));
           this.synth.loadSample(data.offset, samplePtr, data.size);
           this.module._free(samplePtr);
@@ -24,7 +25,8 @@ class SCSPProcessor extends MameChipProcessor {
         return true;
       case 'configureSlot':
         if (this.synth) {
-          this.synth.configureSlot(data.slot, data.sampleAddr, data.loopStart, data.loopEnd, data.loop, data.is8bit);
+          // format: 0 = 16-bit, 1 = 8-bit; loop points in samples
+          this.synth.configureSlot(data.slot, data.sampleAddr, data.loopStart, data.loopEnd, data.loop, data.format === 1);
         }
         return true;
     }

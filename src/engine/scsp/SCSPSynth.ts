@@ -97,38 +97,6 @@ export class SCSPSynth extends MAMEBaseSynth {
     this.currentSlot = Math.max(0, Math.min(31, slot));
   }
 
-  /**
-   * Load sample data into SCSP RAM
-   * @param offset Offset in RAM (0-524287)
-   * @param data Sample data (Uint8Array)
-   */
-  loadSample(offset: number, data: Uint8Array): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'loadSample',
-      offset,
-      data: data.buffer,
-      size: data.length
-    }, [data.buffer.slice(0)]);
-  }
-
-  /**
-   * Configure a slot for sample playback
-   * @param format 0=PCM16, 1=PCM8
-   */
-  configureSlot(slot: number, sampleAddr: number, loopStart: number, loopEnd: number, loop: boolean, format?: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'configureSlot',
-      slot,
-      sampleAddr,
-      loopStart,
-      loopEnd,
-      loop,
-      format: format ?? 0
-    });
-  }
-
   // ===========================================================================
   // Parameter Interface
   // ===========================================================================
