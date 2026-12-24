@@ -12,7 +12,7 @@
  * file offset $2000: bank 0 tail, then bank 1, 2, ... ($4000-$7FFF each, MBC5); `order_banks` (vendored driver)
  * names the bank each order's four patterns live in.
  */
-import { compatFlagLosses } from '../furnaceCompatLosses';
+import { compatFlagLosses, straightenJumps } from '../furnaceCompatLosses';
 import type { FurnaceModule, FurnaceWavetable } from '../../import/formats/FurnaceSongParser';
 import type { FurnaceInstrument, FurnaceMacro } from '../../import/formats/furnace/FurnaceInstrumentParser';
 import type { FurnacePatternCell } from '../../import/formats/furnace/FurnacePatternParser';
@@ -318,12 +318,15 @@ function mapEffect(type: number, value: number, kind: Kind, jumpTarget: (order: 
   }
 }
 
-export function furnaceToHuge(m: FurnaceModule, subsong = 0): HugeSong {
+export function furnaceToHuge(mIn: FurnaceModule, subsong = 0): HugeSong {
+  const { m, lossy: jumpLoss } = straightenJumps(mIn, subsong, 4);
   // Pass 1 without start-volume variants counts the plain instruments; the variants then get only the slots left over,
   // so they can never push a plain instrument past hUGE's 15 slots (that plays instrument 0, a wrong sound).
   const base = convert(m, subsong, { duty: 0, wave: 0, noise: 0 });
   const room: Record<Kind, number> = { duty: 15 - base.used.duty, wave: 15 - base.used.wave, noise: 15 - base.used.noise };
-  return convert(m, subsong, room).song;
+  const { song } = convert(m, subsong, room);
+  song.lossy.push(...jumpLoss);
+  return song;
 }
 
 function convert(m: FurnaceModule, subsong: number, room: Record<Kind, number>): { song: HugeSong; used: Record<Kind, number> } {
@@ -331,7 +334,7 @@ function convert(m: FurnaceModule, subsong: number, room: Record<Kind, number>):
   const curves: number[][] = [], curveKey = new Map<string, number>(); // driver tone-porta curves (3xx bit 7)
   const s = m.subsongs[subsong];
   if (!s) throw new Error(`subsong ${subsong} missing`);
-  for (const l of compatFlagLosses(m, subsong, 4, ['compatibleArpeggio', 'arpNonPorta', 'brokenShortcutSlides', 'ignoreDuplicateSlides', 'stopPortaOnNoteOff', 'e1e2StopOnSameNote', 'e1e2AlsoTakePriority', 'brokenSpeedSel', 'limitSlides', 'legacyVolumeSlides', 'noteOffResetsSlides', 'targetResetsSlides', 'continuousVibrato', 'oneTickCut', 'newInsTriggersInPorta', 'arp0Reset', 'noSlidesOnFirstTick', 'buggyPortaAfterSlide', 'rowResetsArpPos', 'resetArpPhaseOnNewNote', 'pitchSlideSpeed', 'delayBehavior', 'jumpTreatment', 'ignoreJumpAtEnd', 'loopModality'])) lossy.add(l);
+  for (const l of compatFlagLosses(m, subsong, 4, ['compatibleArpeggio', 'arpNonPorta', 'brokenShortcutSlides', 'ignoreDuplicateSlides', 'stopPortaOnNoteOff', 'e1e2StopOnSameNote', 'e1e2AlsoTakePriority', 'brokenSpeedSel', 'limitSlides', 'legacyVolumeSlides', 'noteOffResetsSlides', 'targetResetsSlides', 'continuousVibrato', 'oneTickCut', 'newInsTriggersInPorta', 'arp0Reset', 'noSlidesOnFirstTick', 'buggyPortaAfterSlide', 'rowResetsArpPos', 'resetArpPhaseOnNewNote', 'pitchSlideSpeed', 'delayBehavior', 'loopModality'])) lossy.add(l);
   const linear = Number(m.compatFlags?.linearPitch ?? 0) > 0, tuning = m.tuning;
   // Tick rate: VBlank when it is the Furnace GB default, else the timer at 4096 / (256 - TMA) Hz (16-4096 Hz).
   const timerTma = Math.abs(s.hz - VBLANK_HZ) <= 0.5 ? 0 : 256 - Math.min(255, Math.max(1, Math.round(4096 / s.hz)));

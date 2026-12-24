@@ -1,7 +1,7 @@
 // Furnace song -> Banjo (Joe Kennedy, MIT, third-party/banjo) song data for one SN76489.
 // Byte-for-byte port of the SN76489 path of third-party/banjo/json2sms.py, with labels
 // resolved to absolute Z80 addresses so the result drops into the prebuilt player.
-import { compatFlagLosses } from '../furnaceCompatLosses';
+import { compatFlagLosses, straightenJumps } from '../furnaceCompatLosses';
 import type { FurnaceModule } from '../../import/formats/FurnaceSongParser';
 import type { FurnaceInstrument, FurnaceMacro } from '../../import/formats/furnace/FurnaceInstrumentParser';
 import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePatternParser';
@@ -231,13 +231,14 @@ export function convertPattern(
   return out;
 }
 
-export function furnaceToBanjo(m: FurnaceModule, subsong: number, layout: BanjoLayout): BanjoSong {
+export function furnaceToBanjo(mIn: FurnaceModule, subsong: number, layout: BanjoLayout): BanjoSong {
+  const { m, lossy: jumpLoss } = straightenJumps(mIn, subsong, CHANNELS); // ORDER_JUMP and ORDER_NEXT always start at row 0
   if (!banjoSystemsSupported(m.systems)) {
     throw new Error(`Banjo export needs a Master System song (one SN76489); systems are ${m.systems.map((x) => x.toString(16)).join(',')}`);
   }
   const lossy = new Lossy();
   const s = m.subsongs[subsong];
-  for (const l of compatFlagLosses(m, subsong, s.orders.length, ['compatibleArpeggio', 'arpNonPorta', 'brokenShortcutSlides', 'ignoreDuplicateSlides', 'stopPortaOnNoteOff', 'e1e2StopOnSameNote', 'e1e2AlsoTakePriority', 'brokenSpeedSel', 'limitSlides', 'legacyVolumeSlides', 'noteOffResetsSlides', 'targetResetsSlides', 'continuousVibrato', 'oneTickCut', 'newInsTriggersInPorta', 'arp0Reset', 'noSlidesOnFirstTick', 'buggyPortaAfterSlide', 'rowResetsArpPos', 'resetArpPhaseOnNewNote', 'pitchSlideSpeed', 'delayBehavior', 'jumpTreatment', 'ignoreJumpAtEnd', 'loopModality'])) lossy.add(l);
+  for (const l of [...jumpLoss, ...compatFlagLosses(m, subsong, s.orders.length, ['compatibleArpeggio', 'arpNonPorta', 'brokenShortcutSlides', 'ignoreDuplicateSlides', 'stopPortaOnNoteOff', 'e1e2StopOnSameNote', 'e1e2AlsoTakePriority', 'brokenSpeedSel', 'limitSlides', 'legacyVolumeSlides', 'noteOffResetsSlides', 'targetResetsSlides', 'continuousVibrato', 'oneTickCut', 'newInsTriggersInPorta', 'arp0Reset', 'noSlidesOnFirstTick', 'buggyPortaAfterSlide', 'rowResetsArpPos', 'resetArpPhaseOnNewNote', 'pitchSlideSpeed', 'delayBehavior', 'loopModality', 'linearPitch'])]) lossy.add(l);
   // No timeBase here: the parser already multiplied the speeds (fur.cpp) and Furnace .fur playback does not scale 09/0F/ED by it.
   if (s.speedPattern && s.speedPattern.length > 2) lossy.add(`speed pattern of ${s.speedPattern.length} steps (first two kept)`);
   const speed1 = s.speedPattern?.length ? s.speedPattern[0] : s.speed1;

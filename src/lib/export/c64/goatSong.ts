@@ -8,7 +8,7 @@
  * tick rate (`hz`, played from a CIA timer) and the chip clock (clockSel: NTSC or
  * PAL machine and note table). Everything else is reported in `lossy`.
  */
-import { compatFlagLosses } from '../furnaceCompatLosses';
+import { compatFlagLosses, straightenJumps } from '../furnaceCompatLosses';
 import type { FurnaceModule } from '../../import/formats/FurnaceSongParser';
 import type { FurnaceInstrument, FurnaceMacro } from '../../import/formats/furnace/FurnaceInstrumentParser';
 import { expandProcMacro } from '../nes/famistudioSong';
@@ -219,13 +219,14 @@ function instrumentOf(ins: FurnaceInstrument | undefined, idx: number, tables: G
   return g;
 }
 
-export function furnaceToGoatTracker(m: FurnaceModule, subsong: number): GoatSong {
+export function furnaceToGoatTracker(mIn: FurnaceModule, subsong: number): GoatSong {
+  const { m, lens, loop, lossy: jumpLoss } = straightenJumps(mIn, subsong, 3, true); // the order list has no jump but the one at its end
   if (!goatSystemsSupported(m.systems)) {
     throw new Error(`C64 export needs a song with one SID chip; systems are ${m.systems.map((x) => x.toString(16)).join(',')}`);
   }
   const s = m.subsongs[subsong];
   const lossy = new Lossy();
-  for (const l of compatFlagLosses(m, subsong, 3, ['compatibleArpeggio', 'arpNonPorta', 'brokenShortcutSlides', 'ignoreDuplicateSlides', 'stopPortaOnNoteOff', 'e1e2StopOnSameNote', 'e1e2AlsoTakePriority', 'brokenSpeedSel', 'limitSlides', 'legacyVolumeSlides', 'noteOffResetsSlides', 'targetResetsSlides', 'continuousVibrato', 'newInsTriggersInPorta', 'arp0Reset', 'noSlidesOnFirstTick', 'buggyPortaAfterSlide', 'rowResetsArpPos', 'resetArpPhaseOnNewNote', 'delayBehavior', 'jumpTreatment', 'ignoreJumpAtEnd', 'loopModality'])) lossy.add(l);
+  for (const l of [...jumpLoss, ...compatFlagLosses(m, subsong, 3, ['compatibleArpeggio', 'arpNonPorta', 'brokenShortcutSlides', 'ignoreDuplicateSlides', 'stopPortaOnNoteOff', 'e1e2StopOnSameNote', 'e1e2AlsoTakePriority', 'brokenSpeedSel', 'limitSlides', 'legacyVolumeSlides', 'noteOffResetsSlides', 'targetResetsSlides', 'continuousVibrato', 'newInsTriggersInPorta', 'arp0Reset', 'noSlidesOnFirstTick', 'buggyPortaAfterSlide', 'rowResetsArpPos', 'resetArpPhaseOnNewNote', 'delayBehavior', 'loopModality', 'linearPitch'])]) lossy.add(l);
   const tables: GTSongData['tables'] = [0, 1, 2, 3].map(() => ({ left: [] as number[], right: [] as number[] }));
   if (m.instruments.length > GT_MAX_INSTR - 1) lossy.add('instruments past 63', m.instruments.length - (GT_MAX_INSTR - 1));
   const downRows = new Set<number>();
@@ -326,7 +327,7 @@ export function furnaceToGoatTracker(m: FurnaceModule, subsong: number): GoatSon
     const end = () => { if (key) noteTicks.set(key, Math.max(noteTicks.get(key) ?? 0, rows * Math.max(tempo, tempo2))); };
     for (let o = 0; o < s.ordersLen; o++) {
       const src = m.patterns.get(`${subsong}_${ch}_${s.orders[ch]?.[o] ?? 0}`);
-      for (let r = 0; r < s.patLen; r++) {
+      for (let r = 0; r < lens[o]; r++) {
         const cell = src?.rows[r];
         const nv = cell ? convertFurnaceNoteValue(cell) : -1;
         if (cell && cell.instrument >= 0) ins = cell.instrument;
@@ -425,16 +426,17 @@ export function furnaceToGoatTracker(m: FurnaceModule, subsong: number): GoatSon
     floorProgs.set(key, pos);
     return pos;
   };
-  const slices = Math.ceil(s.patLen / GT_MAX_ROWS);
   for (let ch = 0; ch < 3; ch++) {
+    let loopPos = 0;
     for (let o = 0; o < s.ordersLen; o++) {
-      const pat = s.orders[ch]?.[o] ?? 0;
+      const pat = s.orders[ch]?.[o] ?? 0, slices = Math.ceil(lens[o] / GT_MAX_ROWS);
+      if (o === loop) loopPos = orderlists[ch].length;
       for (let sl = 0; sl < slices; sl++) {
         const first = ch === 0 && o === 0 && sl === 0;
         // Effects carry state (last note, arpeggio), so every play is built and patterns are shared by their rows.
         const rows: number[][] = [];
         const src = m.patterns.get(`${subsong}_${ch}_${pat}`);
-        for (let r = sl * GT_MAX_ROWS; r < Math.min(s.patLen, (sl + 1) * GT_MAX_ROWS); r++) {
+        for (let r = sl * GT_MAX_ROWS; r < Math.min(lens[o], (sl + 1) * GT_MAX_ROWS); r++) {
           const cell = src?.rows[r];
           let note = GT_REST, ins = 0, cmd = 0, data = 0;
           if (cell) {
@@ -454,7 +456,7 @@ export function furnaceToGoatTracker(m: FurnaceModule, subsong: number): GoatSon
             if (cell.volume >= 0) lossy.add('volume column');
             let arpSeen = false;
             for (const e of cell.effects) {
-              if (e.type < 0) continue;
+              if (e.type < 0 || e.type === 0x0b || e.type === 0x0d) continue; // jumps are in the order list
               const t = e.type, v = Math.max(0, e.value), name = t.toString(16).padStart(2, '0');
               let c = 0, d = 0;
               if (t === 0x00) {
@@ -500,7 +502,7 @@ export function furnaceToGoatTracker(m: FurnaceModule, subsong: number): GoatSon
         orderlists[ch].push(gi);
       }
     }
-    orderlists[ch].push(GT_LOOPSONG, 0);
+    orderlists[ch].push(GT_LOOPSONG, loopPos);
   }
   const pitchPos = pitchPending.map((k, i) => pitchProgram(k, pitchPending.length - i));
   for (const rows of patterns) for (const r of rows) if (r[2] === 8 && r[3] < 0) { r[3] = pitchPos[-r[3] - 1]; if (!r[3]) r[2] = 0; }

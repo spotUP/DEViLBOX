@@ -12,7 +12,7 @@
  * Scope now: 2A03 (2 pulse, triangle, noise) + DPCM. Expansion chips are reported lossy.
  */
 
-import { compatFlagLosses, ignoresNextOrder, rowJump } from '../furnaceCompatLosses';
+import { compatFlagLosses, ignoresNextOrder, rowJump, straightenJumps } from '../furnaceCompatLosses';
 import type { FurnaceModule } from '../../import/formats/FurnaceSongParser';
 import type { FurnaceInstrument, FurnaceMacro } from '../../import/formats/furnace/FurnaceInstrumentParser';
 import type { FurnacePatternCell } from '../../import/formats/furnace/FurnacePatternParser';
@@ -666,7 +666,8 @@ export function convertLegacySamples(m: FurnaceModule): FurnaceModule {
 
 const DPCM_DROPPED = 'DPCM samples past the 8 KB area (dropped)';
 export function furnaceToFamistudio(mIn: FurnaceModule, subsong = 0, dpcmCap = 0x2000): FamistudioSong {
-  const m = convertLegacySamples(withEmpty2A03(mIn));
+  // The song plays from row 0 of each order, so jumps to other rows become orders of their own.
+  const { m, lossy: jumpLoss } = straightenJumps(convertLegacySamples(withEmpty2A03(mIn)), subsong, Infinity);
   // The loop pass (end-of-song state at the loop target) is tried first in each music area and kept on as many channels
   // as fit with nothing else dropped: it never moves a song to another area. Then note cuts cost 2 bytes per row, a held 01/02 slide
   // 3 extra bytes per note; when the song is over the cap, drop cuts first, then held slides (the notes then play
@@ -681,6 +682,7 @@ export function furnaceToFamistudio(mIn: FurnaceModule, subsong = 0, dpcmCap = 0
     for (;;) {
       const stat: PhaseStat = { over: false, uses: new Map(), copies: new Map() };
       const song = convert(m, subsong, dpcmCap, cuts, held, b, loop, noPhase, stat, phaseArp, banked, dpcmBanks);
+      song.lossy.push(...jumpLoss);
       const multi = [...stat.copies].filter(([, c]) => c.size > 1).sort((x, y) => (stat.uses.get(x[0]) ?? 0) - (stat.uses.get(y[0]) ?? 0));
       if (!stat.over || !multi.length) {
         if (noPhase.size) song.lossy.push(`macro start phase copies dropped for ${noPhase.size} instruments (256-instrument cap)`);
@@ -844,7 +846,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   const lossy = new Lossy();
   const pitchLossy: PitchLossySpan[] = [];
   const s = m.subsongs[subsong];
-  for (const l of compatFlagLosses(m, subsong, s.orders.length, ['compatibleArpeggio', 'arpNonPorta', 'brokenShortcutSlides', 'ignoreDuplicateSlides', 'stopPortaOnNoteOff', 'e1e2StopOnSameNote', 'e1e2AlsoTakePriority', 'brokenSpeedSel', 'legacyVolumeSlides', 'noteOffResetsSlides', 'newInsTriggersInPorta', 'arp0Reset'])) lossy.add(l);
+  for (const l of compatFlagLosses(m, subsong, s.orders.length, ['compatibleArpeggio', 'arpNonPorta', 'brokenShortcutSlides', 'ignoreDuplicateSlides', 'stopPortaOnNoteOff', 'e1e2StopOnSameNote', 'e1e2AlsoTakePriority', 'brokenSpeedSel', 'legacyVolumeSlides', 'noteOffResetsSlides', 'newInsTriggersInPorta', 'arp0Reset', 'oldSampleOffset'])) lossy.add(l);
   // Period offsets (fine pitch, vibrato, pitch macro, slides) are taken against the note table buildFamistudioRom
   // retunes to the song's A-4, so they use the same tuning (one_sided_love, A-4 = 445: offsets were 1 off at 440).
   // PAL/Dendy songs round every period on their own clock's grid, then map to NTSC (see roundOnClock).

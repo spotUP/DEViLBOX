@@ -11,7 +11,7 @@
  * slide effects are not converted and are reported lossy.
  */
 
-import { compatFlagLosses, ignoresNextOrder, rowJump } from '../furnaceCompatLosses';
+import { compatFlagLosses, ignoresNextOrder, rowJump, straightenJumps } from '../furnaceCompatLosses';
 import type { FurnaceModule } from '../../import/formats/FurnaceSongParser';
 import type { FurnaceMacro } from '../../import/formats/furnace/FurnaceInstrumentParser';
 import type { FurnacePatternCell } from '../../import/formats/furnace/FurnacePatternParser';
@@ -517,7 +517,10 @@ export function furnaceToPt3(m: FurnaceModule, subsong = 0, title = '', author =
   const prev = FRAME_HZ, prevCap = MODULE_CAP;
   FRAME_HZ = playerHz;
   MODULE_CAP = cap;
-  try { return furnaceToPt3At(m, subsong, title, author, clock); } finally { FRAME_HZ = prev; MODULE_CAP = prevCap; }
+  try {
+    const flat = straightenJumps(m, subsong, CHANNELS), song = furnaceToPt3At(flat.m, subsong, title, author, clock);
+    return { ...song, lossy: [...song.lossy, ...flat.lossy] };
+  } finally { FRAME_HZ = prev; MODULE_CAP = prevCap; }
 }
 
 function furnaceToPt3At(m: FurnaceModule, subsong: number, title: string, author: string, clock: number): Pt3Song {
@@ -697,7 +700,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   };
   const s = m.subsongs[subsong];
   if (!s) throw new Error(`subsong ${subsong} missing`);
-  for (const l of compatFlagLosses(m, subsong, CHANNELS, ['compatibleArpeggio', 'arpNonPorta', 'brokenShortcutSlides', 'ignoreDuplicateSlides', 'stopPortaOnNoteOff', 'e1e2StopOnSameNote', 'e1e2AlsoTakePriority', 'brokenSpeedSel', 'limitSlides', 'legacyVolumeSlides', 'continuousVibrato', 'oneTickCut', 'arp0Reset', 'noSlidesOnFirstTick', 'buggyPortaAfterSlide', 'rowResetsArpPos', 'resetArpPhaseOnNewNote', 'loopModality'])) lossy.add(l);
+  for (const l of compatFlagLosses(m, subsong, CHANNELS, ['compatibleArpeggio', 'arpNonPorta', 'brokenShortcutSlides', 'ignoreDuplicateSlides', 'stopPortaOnNoteOff', 'e1e2StopOnSameNote', 'e1e2AlsoTakePriority', 'brokenSpeedSel', 'limitSlides', 'legacyVolumeSlides', 'continuousVibrato', 'oneTickCut', 'arp0Reset', 'noSlidesOnFirstTick', 'buggyPortaAfterSlide', 'rowResetsArpPos', 'resetArpPhaseOnNewNote', 'loopModality', 'oldSampleOffset'])) lossy.add(l);
   if (m.systems[0] !== AY8910 && m.systems[0] !== AY8930) throw new Error(`first chip is system ${m.systems[0]}, not an AY`);
   if (m.systems[0] === AY8930) lossy.add('AY8930 enhanced mode (played as AY-3-8910)');
   const srcClock = furnaceAyClock(m.chipFlags?.[0], m.systems[0] === AY8930);

@@ -1,6 +1,7 @@
 // Furnace SNES song -> Terrific Audio Driver (TAD) project parts: MML text, sample files and
 // project `brr_samples` entries. A format writer only: no playback, no compiling (that is the
 // vendored tad-compiler, tadCompilerWasm.ts). Anything TAD cannot express becomes a warning.
+import { allFlagsBut, ignoresNextOrder, nativeFlagLosses, rowJump } from '../furnaceCompatLosses';
 import { MACRO_OPEN_KIND } from '@/lib/furnace/macroUnits';
 import type { FurnaceNativeData, FurnaceModuleSample, FurnaceRow } from '@/types/tracker';
 import type { FurnaceSNESConfig } from '@/types/instrument/furnace';
@@ -302,6 +303,8 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
   const snes = snesChannels(native);
   if (!sub || !snes) return { mml: '', samples: [], warnings: ['The song has no SNES chip.'] };
   const nCh = sub.channels.length;
+  warnings.push(...nativeFlagLosses(native, input.subsong, snes.first + snes.count, input.instruments,
+    allFlagsBut('compatibleArpeggio', 'rowResetsArpPos', 'resetArpPhaseOnNewNote', 'pitchSlideSpeed', 'linearPitch', 'oldSampleOffset', 'oneTickCut', 'jumpTreatment', 'ignoreJumpAtEnd')));
   const cell = (ch: number, pos: number, row: number): FurnaceRow | undefined =>
     sub.channels[ch]?.patterns.get(sub.orders[ch]?.[pos] ?? -1)?.rows[row];
 
@@ -352,7 +355,8 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
   const firBlender = new SnesFirBlender(gEcho.fir);
   while (rows.length < ROW_GUARD) {
     visited.set(`${pos}:${row}`, rows.length);
-    let jump: number | null = null, brk: number | null = null, stop = false;
+    const jumpFx: Array<{ type: number; value: number }> = [];
+    let stop = false;
     const firFx: Array<{ cmd: number; val: number }> = [];
     let arpSpd: number | undefined;
     for (let ch = 0; ch < nCh; ch++) {
@@ -382,8 +386,7 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
         else if (e.cmd === 0xfd && e.val > 0) tempoN = e.val;
         else if (e.cmd === 0xfe && e.val > 0) tempoD = e.val;
         else if (e.cmd === 0xf0) hz = Math.max(1, e.val * 2 / 5);
-        else if (e.cmd === 0x0b) jump = e.val;
-        else if (e.cmd === 0x0d) brk = e.val;
+        else if (e.cmd === 0x0b || e.cmd === 0x0d) jumpFx.push({ type: e.cmd, value: e.val });
         else if (e.cmd === 0xff) stop = true;
       }
     }
@@ -402,7 +405,8 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
     if (gEcho.live) maxDelay = Math.max(maxDelay, gEcho.delay);
     rows.push({ pos, row, ticks: (speeds[speedIdx++ % speeds.length] || 1) * k, noise, rate: rowRate, timer: rowTimer, echo: gEcho, firSteps, arpSpd });
     if (stop) break;
-    if (jump !== null || brk !== null) { pos = jump ?? pos + 1; row = brk ?? 0; }
+    const jump = rowJump(jumpFx, Number(native.compatFlags?.jumpTreatment ?? 0), ignoresNextOrder(native, input.subsong, pos));
+    if (jump.order !== -1) { pos = jump.order === -2 ? pos + 1 : jump.order; row = jump.row; }
     else if (++row >= sub.patLen) { pos++; row = 0; }
     if (pos >= sub.ordersLen) { if (sfx) break; pos = 0; }
     if (row >= sub.patLen) row = 0;

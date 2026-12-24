@@ -9,6 +9,7 @@
 import type { FurnaceModuleSong } from '../FurnaceModuleExporter';
 import { cellToFile, FILE_NOTE_OFF } from '../FurnaceModuleExporter';
 import { effectNotationOf } from '../../tracker/effectNotation';
+import { allFlagsBut, moduleSongFlagLosses, rowJump } from '../furnaceCompatLosses';
 import { arpNote, runMacro } from '../tad/tadSongWriter';
 import type { FurnaceModuleSample } from '@/types/tracker';
 
@@ -123,7 +124,10 @@ export interface WalkOptions {
 export function walkFurnaceTicks(song: BeeperSong, opt: WalkOptions, onTick: (chans: readonly WalkChan[], hz: number) => void, warnings: string[]): void {
   const insIndex = new Map(song.instruments.map((i, n) => [i.id, n] as const));
   const dropped = new Set<string>();
-  const slideSpeed = 4; // compat flag pitchSlideSpeed, written as 4 by FurnaceModuleExporter
+  const flag = (k: string, d: number): number => Number(song.compatFlags?.[k] ?? d);
+  const slideSpeed = flag('pitchSlideSpeed', 4) || 4;
+  // The two beeper chips play no sample from an offset, so oldSampleOffset changes nothing there.
+  warnings.push(...moduleSongFlagLosses(song, opt.channels, allFlagsBut('pitchSlideSpeed', 'jumpTreatment', 'ignoreJumpAtEnd', 'oldSampleOffset')));
   let hz = song.hz ?? song.initialBPM * 2 / 5;
   let speeds = [song.initialSpeed, song.speed2 ?? song.initialSpeed];
   let speedPhase = 0;
@@ -173,17 +177,25 @@ export function walkFurnaceTicks(song: BeeperSong, opt: WalkOptions, onTick: (ch
   };
 
   let order = 0;
-  let guard = 0;
-  while (order < song.songPositions.length && guard++ < 4096) {
+  let startRow = 0;
+  const seen = new Set<string>();
+  walk: for (let guard = 0; guard < 4096; guard++) {
     const pat = song.patterns[song.songPositions[order]];
     if (!pat) break;
-    let jump = -1;
-    let breakRow = -1;
-    for (let r = 0; r < pat.length; r++) {
+    let jump = { order: -1, row: 0 };
+    for (let r = startRow < pat.length ? startRow : 0; r < pat.length; r++) {
+      const at = `${order}:${r}`;
+      if (seen.has(at)) {
+        if (order || r) warnings.push(`The song loops back to order ${order}${r ? ` row ${r}` : ''}; the ${opt.player} loops to the start`);
+        break walk;
+      }
+      seen.add(at);
+      const rowFx: Array<{ type: number; value: number }> = [];
       pat.channels.forEach((chan, ch) => {
         const cell = chan.rows[r];
         if (!cell) return;
         const fc = cellToFile(cell, insIndex, `Pattern ${song.songPositions[order]} channel ${ch + 1} row ${r}`, [], effectNotationOf(chan.channelMeta), []);
+        rowFx.push(...fc.fx.map((f) => ({ type: f.type, value: f.val }))); // jumps act from every channel
         if (ch >= opt.channels) {
           if (fc.note >= 0) dropped.add(`channel ${ch + 1} notes`);
           return;
@@ -209,21 +221,19 @@ export function walkFurnaceTicks(song: BeeperSong, opt: WalkOptions, onTick: (ch
           else if (type === 0xe5) c.fine = val - 0x80;
           else if (type === 0x0f && val > 0) speeds = [val, val];
           else if (type === 0xf0 && val > 0) hz = val * 2 / 5;
-          else if (type === 0x0b) jump = val;
-          else if (type === 0x0d) breakRow = r;
-          else if (!opt.fx?.(ch, type, val)) dropped.add(`effect ${type.toString(16).toUpperCase().padStart(2, '0')}xx`);
+          else if (type !== 0x0b && type !== 0x0d && !opt.fx?.(ch, type, val)) dropped.add(`effect ${type.toString(16).toUpperCase().padStart(2, '0')}xx`);
         }
         if (c.target >= 0 && c.slide === 0) c.target = -1;
         if (!rowArp && effectNotationOf(chan.channelMeta) === 'tracker') c.arpFx = null; // tracker 00xy lasts one row
       });
       const ticks = speeds[speedPhase++ & 1];
       for (let t = 0; t < ticks; t++) tick();
-      if (jump >= 0 || breakRow >= 0) break;
+      jump = rowJump(rowFx, flag('jumpTreatment', 0), flag('ignoreJumpAtEnd', 0) !== 0 && order >= song.songPositions.length - 1);
+      if (jump.order !== -1) break;
     }
-    if (jump >= 0) {
-      if (jump <= order) { if (jump !== 0) warnings.push(`The song loops back to order ${jump}; the ${opt.player} loops to the start`); break; }
-      order = jump;
-    } else order++;
+    order = jump.order >= 0 ? jump.order : order + 1;
+    if (order >= song.songPositions.length) order = 0;
+    startRow = jump.row;
   }
   if (dropped.size) warnings.push(`Dropped, the ${opt.player} cannot play: ${[...dropped].join(', ')}`);
 }

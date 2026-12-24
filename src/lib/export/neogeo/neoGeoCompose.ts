@@ -6,6 +6,7 @@
  * lintNeoGeoSong rejects what furtool crashes on or drops silently, per channel kind. The rules
  * come from furtool.py (ngdevkit 0.5+202611061802); keep them in step when the driver grows.
  */
+import { allFlagsBut, moduleSongFlagLosses } from '../furnaceCompatLosses';
 import { EMPTY_CELL } from '@/types/tracker';
 import type { Pattern, TrackerCell, ChannelData } from '@/types/tracker';
 import type { InstrumentConfig, FurnaceConfig, FurnaceAmigaConfig } from '@/types/instrument';
@@ -315,6 +316,8 @@ export function lintNeoGeoSong(song: FurnaceModuleSong): string[] {
       });
     });
   });
+  // furtool skips the module's compatibility flags. ADPCM has no start offset there, so oldSampleOffset changes nothing.
+  out.push(...moduleSongFlagLosses(song, NEO_CHANNELS, allFlagsBut('oldSampleOffset')));
   const e0 = tempoProblem(song, Math.round(song.initialBPM ?? 150));
   if (e0) out.push(`Initial BPM ${song.initialBPM}: ${e0}`);
   if (opPatches.size > 1) out.push(`FM 2 operator channels use different algorithm/feedback (${[...opPatches].join('; ')}); the chip has one per channel`);

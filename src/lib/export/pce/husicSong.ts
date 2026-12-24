@@ -149,7 +149,7 @@ function toHusic(m: FurnaceModule, subsong: number, player: Uint8Array, layout: 
   }
   const lossy = new Lossy();
   const s = m.subsongs[subsong];
-  for (const l of compatFlagLosses(m, subsong, CHANNELS, ['compatibleArpeggio', 'arpNonPorta', 'brokenShortcutSlides', 'ignoreDuplicateSlides', 'stopPortaOnNoteOff', 'e1e2StopOnSameNote', 'e1e2AlsoTakePriority', 'brokenSpeedSel', 'limitSlides', 'legacyVolumeSlides', 'noteOffResetsSlides', 'continuousVibrato', 'oneTickCut', 'newInsTriggersInPorta', 'arp0Reset', 'noSlidesOnFirstTick', 'buggyPortaAfterSlide', 'rowResetsArpPos', 'resetArpPhaseOnNewNote', 'loopModality'])) lossy.add(l);
+  for (const l of compatFlagLosses(m, subsong, CHANNELS, ['compatibleArpeggio', 'arpNonPorta', 'brokenShortcutSlides', 'ignoreDuplicateSlides', 'stopPortaOnNoteOff', 'e1e2StopOnSameNote', 'e1e2AlsoTakePriority', 'brokenSpeedSel', 'limitSlides', 'legacyVolumeSlides', 'noteOffResetsSlides', 'continuousVibrato', 'oneTickCut', 'newInsTriggersInPorta', 'arp0Reset', 'noSlidesOnFirstTick', 'buggyPortaAfterSlide', 'rowResetsArpPos', 'resetArpPhaseOnNewNote', 'loopModality', 'oldSampleOffset'])) lossy.add(l);
   const hz = s.hz > 0 ? s.hz : 60;
   const delayBehavior = Number((m.compatFlags as Record<string, unknown> | undefined)?.delayBehavior ?? 2);
   const flag = (k: string) => Number((m.compatFlags as Record<string, unknown> | undefined)?.[k] ?? 0) > 0;
