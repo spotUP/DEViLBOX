@@ -21,6 +21,7 @@
 import * as Tone from 'tone';
 import { RingModEffect } from '../effects/RingModEffect';
 import { BittaEffect } from '../effects/BittaEffect';
+import { watchBuiltInEffect } from '../factories/effectLoadNotice';
 import { makeTapeSatCurve } from '@/lib/dub/tapeSatCurve';
 import { buildModulatedDelay } from './modulatedDelay';
 import {
@@ -139,7 +140,7 @@ export class ChannelShapeStage {
         };
       }
       case 'ringMod': {
-        const fx = new RingModEffect({ frequency: value, mix: 1, wet: 1 });
+        const fx = watchBuiltInEffect(new RingModEffect({ frequency: value, mix: 1, wet: 1 }), 'RingMod', 'Channel Ring Modulator');
         Tone.connect(input as unknown as Tone.OutputNode, fx.input);
         Tone.connect(fx.output, output as unknown as Tone.InputNode);
         return {
@@ -148,7 +149,7 @@ export class ChannelShapeStage {
         };
       }
       case 'lofi': {
-        const fx = new BittaEffect({ crush: value, mix: 1, wet: 1 });
+        const fx = watchBuiltInEffect(new BittaEffect({ crush: value, mix: 1, wet: 1 }), 'Bitta', 'Channel Lo-fi');
         Tone.connect(input as unknown as Tone.OutputNode, fx.input);
         Tone.connect(fx.output, output as unknown as Tone.InputNode);
         return {

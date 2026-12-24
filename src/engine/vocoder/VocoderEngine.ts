@@ -19,6 +19,7 @@ import { createReverb } from '@/engine/effects/leanReverb';
 import { useVocoderStore, type CarrierType, type VocoderFXParams } from '@/stores/useVocoderStore';
 import { VocoderCore, CARRIER_NAME_TO_INT } from './VocoderCore';
 import { AutoTuneEffect, type AutoTuneScale } from '@/engine/effects/AutoTuneEffect';
+import { watchBuiltInEffect } from '../factories/effectLoadNotice';
 
 export interface RealAutoTuneOptions {
   key?: number;          // 0..11 (C..B)
@@ -331,13 +332,13 @@ export class VocoderEngine {
    */
   setRealAutoTuneEnabled(enabled: boolean, opts: RealAutoTuneOptions = {}): void {
     if (enabled && !this.autoTune) {
-      this.autoTune = new AutoTuneEffect({
+      this.autoTune = watchBuiltInEffect(new AutoTuneEffect({
         key: opts.key ?? 0,
         scale: opts.scale ?? 'major',
         strength: opts.strength ?? 1.0,
         speed: opts.speed ?? 0.7,
         wet: 1.0,
-      });
+      }), 'AutoTune', 'Vocoder Auto-Tune');
       // Re-route: autoTuneInsert → autoTune → outputGain
       try { this.autoTuneInsert.disconnect(this.outputGain); } catch { /* ok */ }
       Tone.connect(this.autoTuneInsert, this.autoTune.input as unknown as Tone.InputNode);

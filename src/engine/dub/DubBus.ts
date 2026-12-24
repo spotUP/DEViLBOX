@@ -37,6 +37,7 @@ import { Fil4EqEffect } from '../effects/Fil4EqEffect';
 import { CalfPhaserEffect } from '../effects/CalfPhaserEffect';
 import { RingModEffect } from '../effects/RingModEffect';
 import { BittaEffect } from '../effects/BittaEffect';
+import { watchBuiltInEffect } from '../factories/effectLoadNotice';
 import { generateIR, CLUB_IR_PRESETS } from './generateIR';
 import { PerChannelDubFx } from './PerChannelDubFx';
 import { ChannelShapeStage } from './ChannelShapeStage';
@@ -1237,8 +1238,8 @@ export class DubBus {
     try {
       const plate: MadProfessorPlateEffect | DattorroPlateEffect =
         stage === 'madprofessor'
-          ? new MadProfessorPlateEffect({ wet: 1 })
-          : new DattorroPlateEffect({ wet: 1 });
+          ? watchBuiltInEffect(new MadProfessorPlateEffect({ wet: 1 }), 'MadProfessorPlate', 'Dub Bus Plate (Mad Professor)')
+          : watchBuiltInEffect(new DattorroPlateEffect({ wet: 1 }), 'DattorroPlate', 'Dub Bus Plate (Dattorro)');
       const send = this.context.createGain();
       send.gain.value = Math.max(0, Math.min(1, mix));
       Tone.connect(this.stereoMerge, send);
@@ -2112,15 +2113,15 @@ export class DubBus {
     this.masterConvolverWet.connect(convolverSum);
     // ToneArm (wow/flutter) is in the master insert chain; VinylNoiseEffect is
     // post-master (see vinylOutputNode setup below). Params start at 0.
-    this.toneArmEffect = new ToneArmEffect({
+    this.toneArmEffect = watchBuiltInEffect(new ToneArmEffect({
       wow: 0, coil: 0, flutter: 0, riaa: 0, stylus: 0, hiss: 0, pops: 0, rpm: 33.333, wet: 1,
-    });
-    this.vinylEffect = new VinylNoiseEffect({
+    }), 'ToneArm', 'Dub Bus Tone Arm');
+    this.vinylEffect = watchBuiltInEffect(new VinylNoiseEffect({
       hiss: 0, dust: 0, age: 0, speed: 0,
       riaa: 0, stylusResonance: 0, wornStylus: 0, pinch: 0,
       innerGroove: 0, ghostEcho: 0, dropout: 0, warp: 0, eccentricity: 0,
       wet: 1,
-    });
+    }), 'VinylNoise', 'Dub Bus Vinyl');
     // Master insert chain ends at toneArm → masterInsertEnvelope.
     // Vinyl is applied POST-MASTER (after this.master receives both dry +
     // reverb return) so the complete mix gets vinyl-degraded together.
@@ -2212,7 +2213,7 @@ export class DubBus {
     this.phaserOutput.gain.value = isComb ? 0 : sweepBranchNorm('phaser', this.settings.phaserFeedback ?? 0);
     // Phaser — CalfPhaser WASM. Constructed with mix=1 so it outputs
     // effect-only (no dry pass-through; we don't want to double-feed dry).
-    this.phaser = new CalfPhaserEffect({
+    this.phaser = watchBuiltInEffect(new CalfPhaserEffect({
       rate: this.settings.phaserRate,
       depth: this.settings.phaserDepth,
       stages: this.settings.phaserStages,
@@ -2220,7 +2221,7 @@ export class DubBus {
       stereoPhase: 90,
       mix: 1.0,
       wet: 1.0,
-    });
+    }), 'CalfPhaser', 'Dub Bus Phaser');
     // Topology: hpf3 → sweepInput → sweepDelay → combOutput ─┐
     //                                ↓ (feedback branch)       ├→ sweepOutput → tapeSat
     //                     sweepFeedback → sweepFeedbackHpf     │
@@ -2277,7 +2278,7 @@ export class DubBus {
     // Return EQ — 4-band WASM parametric inserted between midScoop and LPF.
     // Always 100% wet (series insert). Bands start flat unless a character
     // preset enables them. Band 2 is the primary "sweep" band.
-    this.returnEQ = new Fil4EqEffect();
+    this.returnEQ = watchBuiltInEffect(new Fil4EqEffect(), 'Fil4EQ', 'Dub Bus Return Equalizer');
     this.returnEQ.setB1Freq(this.settings.returnEqB1Freq);
     this.returnEQ.setB1Gain(this.settings.returnEqB1Gain);
     this.returnEQ.setB1Q(this.settings.returnEqB1Q);
@@ -2305,21 +2306,21 @@ export class DubBus {
     this.postEchoSatWet.gain.value = this.settings.postEchoSatEnabled ? 1 : 0;
 
     // Ring modulator — parallel send. Carrier × input creates metallic textures.
-    this.ringMod = new RingModEffect({
+    this.ringMod = watchBuiltInEffect(new RingModEffect({
       frequency: this.settings.ringModFreq,
       waveform:  this.settings.ringModWaveform,
       mix:       this.settings.ringModMix,
       wet:       1.0,
-    });
+    }), 'RingMod', 'Dub Bus Ring Modulator');
     this.ringModSend = this.context.createGain();
     this.ringModSend.gain.value = this.settings.ringModEnabled ? this.settings.ringModAmount : 0;
 
     // Lo-fi / voltage starve — Bitta WASM bitcrusher
-    this.lofi = new BittaEffect({
+    this.lofi = watchBuiltInEffect(new BittaEffect({
       crush: this.settings.lofiBits,
       mix:   1.0,
       wet:   1.0,
-    });
+    }), 'Bitta', 'Dub Bus Lo-fi');
     this.lofiSend = this.context.createGain();
     this.lofiSend.gain.value = this.settings.lofiEnabled ? 1 : 0;
     this.lofiBypass = this.context.createGain();
@@ -2422,7 +2423,7 @@ export class DubBus {
     // disabled because DubBus already runs SpaceEcho as its dedicated
     // tape-head chain.
     this._springWetCache = this.settings.springWet;
-    this.spring = new AelapseEffect({
+    this.spring = watchBuiltInEffect(new AelapseEffect({
       delayActive:    false,
       springsActive:  true,
       springsDryWet:  this.settings.springWet,
@@ -2437,7 +2438,7 @@ export class DubBus {
       wet:            1.0,   // dry/wet happens via springsDryWet; Aelapse
                              // top-level wet stays at 1 so the chain passes
                              // through fully processed audio.
-    });
+    }), 'Aelapse', 'Dub Bus Spring Reverb');
 
     // Per-channel dry reverb send — bypasses echo, feeds spring directly.
     // Each channel can have its own reverb send level independent of the
@@ -8949,6 +8950,8 @@ export class DubBus {
     try { this.phaser.dispose(); } catch { /* ok */ }
     try { this.ringMod.dispose(); } catch { /* ok */ }
     try { this.lofi.dispose(); } catch { /* ok */ }
+    try { this.toneArmEffect?.dispose(); } catch { /* ok */ }
+    try { this.vinylEffect?.dispose(); } catch { /* ok */ }
     // SID dub synths
     if (this._sidSynths) {
       this._sidSynths.dispose();

@@ -18,6 +18,7 @@ import { AnotherDelayEffect } from '../effects/AnotherDelayEffect';
 import { RETapeEchoEffect } from '../effects/RETapeEchoEffect';
 import { TapeEcho2Effect } from '../effects/TapeEcho2Effect';
 import { TapeDelayEffect, TAPE_ECHO_PARAMS, type TapeEchoParam } from '../effects/TapeDelayEffect';
+import { watchBuiltInEffect } from '../factories/effectLoadNotice';
 import { TAPE_ECHO_PRESETS, type TapeEchoPreset } from '../../constants/tapeEchoPresets';
 import type { DubBusSettings } from '../../types/dub';
 import { DEFAULT_DUB_BUS, RE201_DELAY_MODES } from '../../types/dub';
@@ -162,7 +163,7 @@ export class RE201Adapter implements DubEchoEngine {
     this.busIntensity = settings.echoIntensity;
     this.delayMode = settings.re201DelayMode ?? DEFAULT_DUB_BUS.re201DelayMode;
     this.rateMs = settings.echoRateMs;
-    this.fx = new RE201Effect({
+    this.fx = watchBuiltInEffect(new RE201Effect({
       delayMode: this.delayMode, // RE201_DELAY_MODES
       repeatRate: this.msToRepeatRate(settings.echoRateMs),
       intensity: re201Intensity(this.busIntensity, this.delayMode),
@@ -172,7 +173,7 @@ export class RE201Adapter implements DubEchoEngine {
       treble: 0.3,
       inputLevel: 1.0,       // unity gain — DubBus handles levels
       wet: settings.echoWet,
-    });
+    }), 'RE201', 'Dub Bus Echo (RE-201)');
     this.fx.setWetPathGain(trimGain('re201'));
   }
 
@@ -227,7 +228,7 @@ export class AnotherDelayAdapter implements DubEchoEngine {
   get output() { return this.fx.output; }
 
   constructor(settings: DubBusSettings) {
-    this.fx = new AnotherDelayEffect({
+    this.fx = watchBuiltInEffect(new AnotherDelayEffect({
       delayTime: settings.echoRateMs,
       feedback: settings.echoIntensity * 0.55,  // conservative — DubBus spring extends tail naturally
       gain: 1.0,
@@ -242,7 +243,7 @@ export class AnotherDelayAdapter implements DubEchoEngine {
       damping: 0.35,
       width: 1,
       wet: settings.echoWet,
-    });
+    }), 'AnotherDelay', 'Dub Bus Echo (Another Delay)');
     this.fx.setWetPathGain(trimGain('anotherDelay'));
   }
 
@@ -303,7 +304,7 @@ export class RETapeEchoAdapter implements DubEchoEngine {
   get output() { return this.fx.output; }
 
   constructor(settings: DubBusSettings) {
-    this.fx = new RETapeEchoEffect({
+    this.fx = watchBuiltInEffect(new RETapeEchoEffect({
       mode: 3,
       repeatRate: this.msToRepeatRate(settings.echoRateMs),
       intensity: reTapeEchoIntensity(settings.echoIntensity),
@@ -313,7 +314,7 @@ export class RETapeEchoAdapter implements DubEchoEngine {
       dirt: 0.15,
       playheadFilter: 1,  // enable 4kHz lowpass — tames BBD treble ringing
       wet: settings.echoWet,
-    });
+    }), 'RETapeEcho', 'Dub Bus Echo (RE Tape Echo)');
     this.fx.setWetPathGain(trimGain('reTapeEcho'));
   }
 
@@ -386,13 +387,13 @@ export class TapeEcho2Adapter implements DubEchoEngine {
   constructor(settings: DubBusSettings) {
     this.rateMs = settings.echoRateMs;
     this.mode = Math.max(1, Math.min(12, Math.round(settings.echoMode ?? 4)));
-    this.fx = new TapeEcho2Effect({
+    this.fx = watchBuiltInEffect(new TapeEcho2Effect({
       mode: tapeEcho2PlayingMode(this.mode, this.rateMs),
       intensity: tapeEcho2Intensity(settings.echoIntensity),
       mix: 1,       // wet only inside the DSP; the bus owns the dry path
       dryLevel: 0,
       wet: settings.echoWet,
-    });
+    }), 'TapeEcho2', 'Dub Bus Echo (Tape Echo 2)');
     this.fx.setDelayMs(this.rateMs);
     this.fx.setWetPathGain(trimGain('tapeEcho2'));
   }
@@ -478,11 +479,11 @@ export class TapeDelayAdapter implements DubEchoEngine {
   constructor(settings: DubBusSettings) {
     this.rateMs = settings.echoRateMs;
     this.mode = settings.echoMode ?? DEFAULT_DUB_BUS.echoMode;
-    this.fx = new TapeDelayEffect({
+    this.fx = watchBuiltInEffect(new TapeDelayEffect({
       ...tapeDelayParams(this.rateMs, settings.echoIntensity, this.mode),
       dry: 0,
       wet: settings.echoWet,
-    });
+    }), 'TapeDelay', 'Dub Bus Echo (Tape Echo)');
     this.fx.setWetPathGain(tapeDelayWetGain(this.mode));
   }
 
