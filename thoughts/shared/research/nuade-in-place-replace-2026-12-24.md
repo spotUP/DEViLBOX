@@ -4,7 +4,7 @@ Ledger row: NUADE-IN-PLACE-OTHER-FORMATS. Brief: `thoughts/spot/briefs/nuadeinpl
 
 ## Result
 
-Update, later on 2026-12-24: 29 formats are switched on (five in patch 0020, eleven in patch 0022, six in patch 0023, six in patch 0024, one in patch 0026, see the second to fifth round below). 21 candidates of section 3 remain. The bullets below are the state before that.
+Update, later on 2026-12-24: 34 formats are switched on (five in patch 0020, eleven in patch 0022, six in patch 0023, six in patch 0024, one in patch 0026, five in patch 0027, see the second to sixth round below). 16 candidates of section 3 remain. The bullets below are the state before that.
 
 - No format was switched on. The allow list is C code inside the WASM: `nw_module_replace` in `nuade-wasm/src/nuade_wasm.c` calls only `stk_replace_module` and `aps_replace_module` and returns 0 for every other player. Each new format needs C code and a WASM build, which the brief excludes.
 - No TypeScript change is needed. `public/nuade/Nuade.worklet.js` (`replaceModule`) already tries the replace for every format and falls back to the reload when it gets 0.
@@ -189,6 +189,23 @@ Patch 0026, `thm_replace_module`. Rows and transpositions are read from the modu
 Music Maker, read but not written: events are 3 bytes, read live through `song->block` (mm_event.c), but `mm_song_open` (mm_song.c) copies the song out of the file (an SDAT chunk behind a 4-byte long, or a whole .sdata file) and caches tempo, tracks, lists and the 3-byte steps of each pattern. A replace needs the song's offset in the file, the same bytes everywhere else, and the same event kinds: 0xF0 and up is a command, 0xF3 skips 6 extra bytes, a prefix command and a glide take two events, 0xFE and 0xFF end patterns.
 
 Remaining before the fifth round, 22, by number of local songs: musicmaker 10, thomashermann 5, medley 4, paulshields 4, speedysystem 3, ems 3, beathoven 3, then two each: musicalenlightenment, stevebarrett, quartet, pumatracker, professionalsoundartists, paulsummers, paulrobotham, jamcracker, howiedavies, gluemon, fcbsi, then one each: wallybeben, speedya1system, mikedavies, markcooksey_old.
+
+## Written and built, sixth round (agent nuadeinplace6, 2026-12-24): 5 formats of section 3
+
+Patch 0027, one WASM build (n6build.rc 0). Tests green: nuadeInPlaceFiveMoreFormats.test.ts.
+
+| Format | An edit may change | Must stay |
+|---|---|---|
+| ems | every cell of the patterns | the bytes before 0x13a (positions and instruments are decoded at load). The first word of each sample is cleared again, as a load does |
+| speedysystem | every cell (a position is expanded from the module at every row) | marker, speed, pattern pointers, sample table, and what the headers inside the samples say |
+| medley | the byte pairs of the tracks; the edited module must pass the coverage check of a load | tables, songs, instruments, waves |
+| paulshields | notes, rests, durations and command parameters, in all three layouts | command bytes and their places, header, sample table, order lists |
+| musicmaker | events: a note for another note, and all parameters (4 and 8 voices, FORM and .sdata) | the command bytes (0xf0 and up), pattern ends, position lists, everything outside the song chunk |
+
+Songs in the test: je taime, ballade; pauker_rap_2; combat, imploder4; jug-hiscore (long layout), amigasoccer-1 (short), amnios-highscore (old); easystyleofmsx, house2, moveback.sdata.
+`public/data/songs/speedy-system/SnareDrum.ss` is no Speedy System song (no SPEEDY-SYSTEM header), and `pauker rap 2.ss` is a second copy, so that format has one local song.
+
+Remaining after this round, 16: beathoven 3 songs (its relocated code hunk is not read in full), then two each: musicalenlightenment, stevebarrett, quartet, pumatracker, professionalsoundartists, paulsummers, paulrobotham, jamcracker, howiedavies, gluemon, fcbsi, then one each: wallybeben, speedya1system, mikedavies, markcooksey_old.
 
 ## Next step (one WASM build)
 

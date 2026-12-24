@@ -1,0 +1,570 @@
+diff --color -ruN a/include/nuade/players/ems.h b/include/nuade/players/ems.h
+--- a/include/nuade/players/ems.h	2026-12-24 15:11:22
++++ b/include/nuade/players/ems.h	2026-12-24 15:11:23
+@@ -139,6 +139,11 @@
+ bool ems_instrument_pcm(const EmsPlayer* player, int inst, const int8_t** data, uint32_t* bytes, uint32_t* loop_start,
+                         uint32_t* loop_bytes);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0027): `data` replaces the bytes of the module that is playing and is heard
++// from the next row read on; the position and the voices stay. False, with nothing changed, when it does not fit: another
++// size, or a change outside the patterns.
++bool ems_replace_module(EmsPlayer* player, const uint8_t* data, size_t size);
++
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ EmsPlayer* ems_from_nuade(NuadeSong* song);
+ 
+diff --color -ruN a/include/nuade/players/medley.h b/include/nuade/players/medley.h
+--- a/include/nuade/players/medley.h	2026-12-24 15:11:22
++++ b/include/nuade/players/medley.h	2026-12-24 15:11:23
+@@ -217,6 +217,11 @@
+ int mdl_sample_count(MdlPlayer* player);
+ bool mdl_sample_pcm(MdlPlayer* player, int n, const int8_t** data, uint32_t* length, uint32_t* loop_length);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0027): `data` replaces the bytes of the module that is playing and is heard
++// from the next row read on; the position and the voices stay. False, with nothing changed, when it does not fit: another
++// size, or a change outside the patterns.
++bool mdl_replace_module(MdlPlayer* player, const uint8_t* data, size_t size);
++
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ MdlPlayer* mdl_from_nuade(NuadeSong* song);
+ 
+diff --color -ruN a/include/nuade/players/musicmaker.h b/include/nuade/players/musicmaker.h
+--- a/include/nuade/players/musicmaker.h	2026-12-24 15:11:22
++++ b/include/nuade/players/musicmaker.h	2026-12-24 15:11:23
+@@ -226,6 +226,8 @@
+ 
+ struct MmPlayer {
+     MmVariant variant;
++    uint8_t* file; // the bytes the song was opened from, for mm_replace_module
++    size_t file_size;
+     MmSong song;
+     MmInstruments instruments;
+     Mm4 four;
+@@ -271,6 +273,11 @@
+ 
+ // The song title (the 20 bytes after the "SE" signature).
+ const char* mm_title(const MmPlayer* player);
++
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0027): `data` replaces the bytes of the module that is playing and is heard
++// from the next row read on; the position and the voices stay. False, with nothing changed, when it does not fit: another
++// size, or a change outside the patterns.
++bool mm_replace_module(MmPlayer* player, const uint8_t* data, size_t size);
+ 
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ MmPlayer* mm_from_nuade(NuadeSong* song);
+diff --color -ruN a/include/nuade/players/paulshields.h b/include/nuade/players/paulshields.h
+--- a/include/nuade/players/paulshields.h	2026-12-24 15:11:22
++++ b/include/nuade/players/paulshields.h	2026-12-24 15:11:23
+@@ -107,6 +107,7 @@
+     int32_t instruments;               // PshKind_Old: table of instrument records
+     uint64_t used_instruments;         // PshKind_Old: bit n is set when the song selects instrument record n
+     PshVoiceHeader voices[PSH_VOICES]; // by Paula channel
++    uint16_t* marks; // psh_module_replace: psh_check_song marks the bytes an edit may change; else null
+ } PshModule;
+ 
+ typedef struct PshVoice {
+@@ -180,6 +181,11 @@
+ // number without data.
+ bool psh_sample_pcm(const PshPlayer* player, uint32_t number, const int8_t** data, uint32_t* length,
+                     uint32_t* loop_start, uint32_t* loop_length);
++
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0027): `data` replaces the bytes of the module that is playing and is heard
++// from the next row read on; the position and the voices stay. False, with nothing changed, when it does not fit: another
++// size, or a change outside the patterns.
++bool psh_replace_module(PshPlayer* player, const uint8_t* data, size_t size);
+ 
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ PshPlayer* psh_from_nuade(NuadeSong* song);
+diff --color -ruN a/include/nuade/players/speedysystem.h b/include/nuade/players/speedysystem.h
+--- a/include/nuade/players/speedysystem.h	2026-12-24 15:11:22
++++ b/include/nuade/players/speedysystem.h	2026-12-24 15:11:23
+@@ -116,6 +116,11 @@
+ bool ss_sample_pcm(const SsPlayer* player, int sample, const int8_t** data, uint32_t* frames, uint32_t* loop_start,
+                    uint32_t* loop_frames);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0027): `data` replaces the bytes of the module that is playing and is heard
++// from the next row read on; the position and the voices stay. False, with nothing changed, when it does not fit: another
++// size, or a change outside the patterns.
++bool ss_replace_module(SsPlayer* player, const uint8_t* data, size_t size);
++
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ SsPlayer* ss_from_nuade(NuadeSong* song);
+ 
+diff --color -ruN a/players/ems/ems.c b/players/ems/ems.c
+--- a/players/ems/ems.c	2026-12-24 15:11:22
++++ b/players/ems/ems.c	2026-12-24 15:11:23
+@@ -346,6 +346,28 @@
+     return p;
+ }
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0027): only the cells are read from the image during play; the position
++// list and the instruments were decoded from the bytes before the patterns, which must stay. A load clears the first word
++// of every sample.
++
++bool ems_replace_module(EmsPlayer* player, const uint8_t* data, size_t size) {
++    EmsModule* m = &player->module;
++    Header header;
++    if (size != m->size || !parse_header(data, size, &header)
++        || !nuade_same_bytes(m->data, data, size, 0, PATTERNS_OFFSET)) {
++        return false;
++    }
++    memcpy(m->data, data, size);
++    for (int i = 0; i < EMS_INSTRUMENTS; i++) {
++        if (m->instruments[i].sample != nullptr) {
++            const ptrdiff_t at = (const uint8_t*)m->instruments[i].sample - m->data;
++            m->data[at] = 0;
++            m->data[at + 1] = 0;
++        }
++    }
++    return true;
++}
++
+ void ems_destroy(EmsPlayer* player) {
+     if (player == nullptr) {
+         return;
+diff --color -ruN a/players/medley/mdl_internal.h b/players/medley/mdl_internal.h
+--- a/players/medley/mdl_internal.h	2026-12-24 15:11:22
++++ b/players/medley/mdl_internal.h	2026-12-24 15:11:23
+@@ -127,5 +127,9 @@
+ // memory, whatever the timing (see mdl_coverage.c). Sets module->unmapped for the first thing it cannot prove.
+ bool mdl_module_covered(MdlModule* module);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0027): false, with nothing changed, when `data` differs outside the tracks
++// or a load would refuse it.
++bool mdl_module_replace(MdlModule* module, const uint8_t* data, size_t size);
++
+ extern const uint16_t mdl_period_table[MDL_PERIOD_COUNT];
+ extern const MdlArpeggio mdl_arpeggio_table[MDL_ARPEGGIO_COUNT];
+diff --color -ruN a/players/medley/mdl_module.c b/players/medley/mdl_module.c
+--- a/players/medley/mdl_module.c	2026-12-24 15:11:22
++++ b/players/medley/mdl_module.c	2026-12-24 15:11:23
+@@ -4,6 +4,7 @@
+ #include "mdl_internal.h"
+ #include "nuade_paula_channel.h"
+ #include "nuade_utils.h"
++#include <stdlib.h>
+ #include <string.h>
+ 
+ #define MDL_MAGIC 0x4d534f42u // "MSOB"
+@@ -276,4 +277,58 @@
+         return song->instrument[voice];
+     }
+     return song->default_instrument != 0 ? song->default_instrument : 1;
++}
++
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0027): a track is read from the module at every step, in pairs of bytes,
++// so any pair may change. The tables, the song records (copied at the start), the instruments (copied into the voices) and
++// the waves must stay.
++
++// Where the structure that starts at `at` ends at the latest: the next thing a table points to, the next table, or the
++// end of the file.
++
++static uint32_t mdl_structure_end(MdlModule* module, uint32_t at) {
++    uint32_t end = module->size;
++    for (uint32_t t = 0; t < MdlTable_Count; t++) {
++        const uint32_t table = module->base[t] - 2; // the count word in front of the entries
++        if (table > at && table < end) {
++            end = table;
++        }
++        for (uint32_t i = 0; i <= module->bytes[module->base[t] - 1]; i++) {
++            const uint32_t target = mdl_table_target(module, (MdlTable)t, (uint8_t)i);
++            if (target > at && target < end) { // MDL_NO_OFFSET is never below the end
++                end = target;
++            }
++        }
++    }
++    return end;
++}
++
++bool mdl_module_replace(MdlModule* module, const uint8_t* data, size_t size) {
++    MdlModule next = { 0 };
++    if (data == nullptr || size != module->size || !mdl_module_open(&next, data, size)) {
++        return false;
++    }
++    uint16_t* marks = calloc(size, sizeof(*marks));
++    next.bytes = nuade_paula_padded_copy(data, size);
++    bool fits = marks != nullptr && next.bytes != nullptr;
++    if (fits) {
++        MdlModule was = *module; // the readers note reads outside the file in their module
++        for (uint32_t i = 0; i <= was.bytes[was.base[MdlTable_Track] - 1]; i++) {
++            const uint32_t at = mdl_table_target(&was, MdlTable_Track, (uint8_t)i);
++            if (at == MDL_NO_OFFSET || at >= was.size) {
++                continue;
++            }
++            const uint32_t end = mdl_structure_end(&was, at);
++            for (uint32_t b = at + MDL_TRACK_HEADER_BYTES; b < end; b++) {
++                nuade_mark_edit(marks, size, b, 0);
++            }
++        }
++        fits = nuade_edit_fits(marks, was.bytes, data, size) && mdl_module_covered(&next);
++    }
++    if (fits) {
++        memcpy(module->bytes, data, size);
++    }
++    free(marks);
++    free(next.bytes);
++    return fits;
+ }
+diff --color -ruN a/players/medley/medley.c b/players/medley/medley.c
+--- a/players/medley/medley.c	2026-12-24 15:11:22
++++ b/players/medley/medley.c	2026-12-24 15:11:23
+@@ -63,6 +63,10 @@
+     }
+ }
+ 
++bool mdl_replace_module(MdlPlayer* player, const uint8_t* data, size_t size) {
++    return mdl_module_replace(&player->module, data, size);
++}
++
+ bool mdl_probe(const uint8_t* data, size_t size) {
+     MdlPlayer* player = mdl_create(data, size);
+     mdl_destroy(player);
+diff --color -ruN a/players/musicmaker/mm_file.c b/players/musicmaker/mm_file.c
+--- a/players/musicmaker/mm_file.c	2026-12-24 15:11:22
++++ b/players/musicmaker/mm_file.c	2026-12-24 15:11:23
+@@ -155,3 +155,13 @@
+     }
+     return true;
+ }
++
++bool mm_file_song(const uint8_t* data, size_t size, MmBlock* song) {
++    const NuadeSongSource source = { .data = data, .size = size };
++    Parts parts = { 0 };
++    if (!split_file(&source, &parts) && (parts.iff || parts.song.data == nullptr)) {
++        return false; // a bare song fails on its missing name alone
++    }
++    *song = parts.song;
++    return true;
++}
+diff --color -ruN a/players/musicmaker/mm_internal.h b/players/musicmaker/mm_internal.h
+--- a/players/musicmaker/mm_internal.h	2026-12-24 15:11:22
++++ b/players/musicmaker/mm_internal.h	2026-12-24 15:11:23
+@@ -43,6 +43,9 @@
+ bool mm_song_identify(const MmBlock* song, MmVariant* variant);
+ bool mm_song_open(MmSong* song, const MmBlock* data, MmVariant variant);
+ void mm_song_close(MmSong* song);
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0027): whether `edited` differs only in events that stay notes or keep their
++// command. mm_song_open located the patterns by those first bytes, and a command can take more than one event.
++bool mm_song_edit_fits(const MmSong* song, const MmBlock* edited);
+ uint32_t mm_song_pattern(const MmSong* song, uint16_t number);
+ 
+ // 8V, pair mixed by the 68000 routines: the channel period a voice of `period` is mixed at (its own when above the
+@@ -62,3 +65,6 @@
+ 
+ bool mm_file_open(const NuadeSongSource* source, bool external, MmSong* song, MmInstruments* instruments,
+                   MmVariant* variant);
++
++// The song inside a file, without the checks on its name and instruments; false for a FORM without a song.
++bool mm_file_song(const uint8_t* data, size_t size, MmBlock* song);
+diff --color -ruN a/players/musicmaker/mm_song.c b/players/musicmaker/mm_song.c
+--- a/players/musicmaker/mm_song.c	2026-12-24 15:11:22
++++ b/players/musicmaker/mm_song.c	2026-12-24 15:11:23
+@@ -12,6 +12,7 @@
+ //                 routines), the pause (word), tempo, start and loop, and the position lists of the tracks
+ 
+ #include "mm_internal.h"
++#include "nuade_utils.h"
+ #include <stdlib.h>
+ #include <string.h>
+ 
+@@ -43,6 +44,7 @@
+ 
+ #define END_OF_PATTERNS 0xFE
+ #define END_OF_PATTERN 0xFF
++#define FIRST_COMMAND 0xF0 // the first byte of an event: a note or rest below, a command from here up
+ 
+ bool mm_song_identify(const MmBlock* song, MmVariant* variant) {
+     if (song->size < SONG_HEADER_SIZE || mm_u8(song, 0) != SONG_SIGNATURE_0 || mm_u8(song, 1) != SONG_SIGNATURE_1) {
+@@ -191,6 +193,29 @@
+         return false;
+     }
+     return true;
++}
++
++bool mm_song_edit_fits(const MmSong* s, const MmBlock* edited) {
++    const MmBlock* b = &s->block;
++    if (edited->size != b->size || !nuade_same_bytes(b->data, edited->data, b->size, 0, s->pattern_fallback)) {
++        return false;
++    }
++    uint32_t at = s->pattern_fallback;
++    while (at < b->size && mm_u8(b, at) != END_OF_PATTERNS) { // the walk of index_patterns
++        while (at < b->size && mm_u8(b, at) != END_OF_PATTERN) {
++            const uint8_t was = mm_u8(b, at);
++            const uint8_t is = mm_u8(edited, at);
++            if (was != is && (was >= FIRST_COMMAND || is >= FIRST_COMMAND)) {
++                return false;
++            }
++            at += MM_EVENT_SIZE;
++        }
++        if (at < b->size && mm_u8(edited, at) != END_OF_PATTERN) {
++            return false;
++        }
++        at++;
++    }
++    return nuade_same_bytes(b->data, edited->data, b->size, at, b->size);
+ }
+ 
+ void mm_song_close(MmSong* s) {
+diff --color -ruN a/players/musicmaker/musicmaker.c b/players/musicmaker/musicmaker.c
+--- a/players/musicmaker/musicmaker.c	2026-12-24 15:11:22
++++ b/players/musicmaker/musicmaker.c	2026-12-24 15:11:23
+@@ -4,7 +4,9 @@
+ #include "mm4.h"
+ #include "mm8.h"
+ #include "mm_internal.h"
++#include "nuade_utils.h"
+ #include <stdlib.h>
++#include <string.h>
+ 
+ bool mm_probe(const uint8_t* data, size_t size, const char* filename) {
+     const NuadeSongSource source = { .data = data, .size = size, .path = filename, .io = nullptr };
+@@ -28,14 +30,37 @@
+         free(p);
+         return nullptr;
+     }
++    p->file = malloc(source->size);
++    if (p->file == nullptr) {
++        mm_destroy(p);
++        return nullptr;
++    }
++    memcpy(p->file, source->data, source->size);
++    p->file_size = source->size;
+     return p;
+ }
+ 
++bool mm_replace_module(MmPlayer* player, const uint8_t* data, size_t size) {
++    MmBlock song;
++    if (data == nullptr || size != player->file_size || !mm_file_song(data, size, &song)) {
++        return false;
++    }
++    const size_t at = (size_t)(song.data - data);
++    if (!nuade_same_bytes(player->file, data, size, 0, at) || !mm_song_edit_fits(&player->song, &song)
++        || !nuade_same_bytes(player->file, data, size, at + song.size, size)) {
++        return false;
++    }
++    memcpy(player->file, data, size);
++    memcpy(player->song.storage, song.data, song.size);
++    return true;
++}
++
+ void mm_destroy(MmPlayer* player) {
+     if (player == nullptr) {
+         return;
+     }
+     mm8_stop(&player->eight);
++    free(player->file);
+     mm_song_close(&player->song);
+     mm_instruments_close(&player->instruments);
+     free(player);
+diff --color -ruN a/players/paulshields/paulshields.c b/players/paulshields/paulshields.c
+--- a/players/paulshields/paulshields.c	2026-12-24 15:11:22
++++ b/players/paulshields/paulshields.c	2026-12-24 15:11:23
+@@ -18,6 +18,10 @@
+     return p;
+ }
+ 
++bool psh_replace_module(PshPlayer* player, const uint8_t* data, size_t size) {
++    return psh_module_replace(&player->module, data, size);
++}
++
+ void psh_destroy(PshPlayer* p) {
+     if (p == nullptr) {
+         return;
+diff --color -ruN a/players/paulshields/ps_check.c b/players/paulshields/ps_check.c
+--- a/players/paulshields/ps_check.c	2026-12-24 15:11:22
++++ b/players/paulshields/ps_check.c	2026-12-24 15:11:23
+@@ -4,13 +4,25 @@
+ // into the middle of its code or onto an address register it left in an undefined state. A module whose voices reach
+ // such a command is refused, so that UADE plays it.
+ 
++#include "nuade_utils.h"
+ #include "ps_internal.h"
+ #include <stdlib.h>
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0027): the bytes [from, to) are a note, a duration or a parameter. Command
++// bytes get no mark. A duration that changes its length gives the edited song other marks, which refuses it.
++
++static void mark_edit(const PshModule* m, int64_t from, int64_t to) {
++    for (int64_t at = from; m->marks != nullptr && at < to; at++) {
++        nuade_mark_edit(m->marks, m->size, (size_t)at, 0);
++    }
++}
++
+ // A pattern duration: one byte, or a zero and a big-endian word.
+ 
+ static int64_t skip_duration(const PshModule* m, int64_t at) {
+-    return psh_u8(m, at) == 0 ? at + 3 : at + 1;
++    const int64_t end = psh_u8(m, at) == 0 ? at + 3 : at + 1;
++    mark_edit(m, at, end);
++    return end;
+ }
+ 
+ // A sample command of the short and long layouts needs an entry in the sample table.
+@@ -25,24 +37,28 @@
+     for (int guard = 0; guard < (int)m->size + PSH_COMMAND_LIMIT && at < (int64_t)m->size; guard++) {
+         switch ((PshPatternCommand)psh_u8(m, at++)) {
+             case PshPatternCommand_Note:
++                mark_edit(m, at, at + 1);
+                 at = skip_duration(m, at + 1);
+                 break;
+             case PshPatternCommand_Sample:
+                 if (!sample_exists(m, at)) {
+                     return false;
+                 }
++                mark_edit(m, at, at + 1);
+                 at++;
+                 break;
+             case PshPatternCommand_VolumeOverride:
+             case PshPatternCommand_DirectPitchEnvelope:
+             case PshPatternCommand_VolumeEnvelope:
+             case PshPatternCommand_NotePitchEnvelope:
++                mark_edit(m, at, at + 1);
+                 at++;
+                 break;
+             case PshPatternCommand_Rest:
+                 at = skip_duration(m, at);
+                 break;
+             case PshPatternCommand_Slide:
++                mark_edit(m, at, at + 2);
+                 at = skip_duration(m, at + 2);
+                 break;
+             case PshPatternCommand_NextPattern:
+@@ -68,6 +84,9 @@
+ static bool check_old_pattern(PshModule* m, int64_t at) {
+     for (int guard = 0; guard < (int)m->size + PSH_COMMAND_LIMIT && at < (int64_t)m->size; guard++) {
+         const uint8_t byte = psh_u8(m, at++);
++        if (byte <= PshOldPatternCommand_Rest) {
++            mark_edit(m, at - 1, at); // a note and a rest are as long as each other
++        }
+         if (byte < PshOldPatternCommand_Rest) {
+             at = skip_duration(m, at);
+             continue;
+@@ -77,17 +96,20 @@
+                 at = skip_duration(m, at);
+                 break;
+             case PshOldPatternCommand_Slide:
++                mark_edit(m, at, at + 2);
+                 at = skip_duration(m, at + 2);
+                 break;
+             case PshOldPatternCommand_VolumeOverride:
+             case PshOldPatternCommand_VolumeOverrideAlias:
+             case PshOldPatternCommand_LevelOnly:
++                mark_edit(m, at, at + 1);
+                 at++;
+                 break;
+             case PshOldPatternCommand_Instrument:
+                 if (!instrument_exists(m, at)) {
+                     return false;
+                 }
++                mark_edit(m, at, at + 1);
+                 m->used_instruments |= UINT64_C(1) << (psh_u8(m, at) / PSH_OLD_INSTRUMENT_SIZE);
+                 at++;
+                 break;
+diff --color -ruN a/players/paulshields/ps_internal.h b/players/paulshields/ps_internal.h
+--- a/players/paulshields/ps_internal.h	2026-12-24 15:11:22
++++ b/players/paulshields/ps_internal.h	2026-12-24 15:11:23
+@@ -76,6 +76,10 @@
+ bool psh_module_load(PshModule* m, const uint8_t* data, size_t size);
+ void psh_module_free(PshModule* m);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0027): false, with nothing changed, when `data` differs in more than notes,
++// rests, durations and command parameters, or when a load would refuse it.
++bool psh_module_replace(PshModule* m, const uint8_t* data, size_t size);
++
+ uint8_t psh_u8(const PshModule* m, int64_t offset);
+ uint16_t psh_u16(const PshModule* m, int64_t offset);
+ 
+diff --color -ruN a/players/paulshields/ps_module.c b/players/paulshields/ps_module.c
+--- a/players/paulshields/ps_module.c	2026-12-24 15:11:22
++++ b/players/paulshields/ps_module.c	2026-12-24 15:11:23
+@@ -352,6 +352,32 @@
+     m->chip = nullptr;
+ }
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0027): the voices read the patterns from the image, at an offset they keep, so
++// every command must stay where it is. The header, the sample table and the order lists carry no mark and must stay.
++
++bool psh_module_replace(PshModule* m, const uint8_t* data, size_t size) {
++    PshModule next;
++    if (data == nullptr || size != m->size || !psh_module_load(&next, data, size)) {
++        return false;
++    }
++    uint16_t* marks = calloc(2 * size, sizeof(*marks));
++    bool fits = marks != nullptr && next.layout == m->layout && next.sample_base == m->sample_base;
++    if (fits) {
++        m->marks = marks;
++        next.marks = marks + size;
++        fits = psh_check_song(m) && psh_check_song(&next) && memcmp(marks, marks + size, size * sizeof(*marks)) == 0
++               && nuade_edit_fits(marks, m->chip, data, size);
++        m->marks = nullptr;
++    }
++    if (fits) {
++        memcpy(m->chip, data, size);
++        m->used_instruments = next.used_instruments;
++    }
++    psh_module_free(&next);
++    free(marks);
++    return fits;
++}
++
+ bool psh_probe(const uint8_t* data, size_t size) {
+     PshModule m;
+     if (!psh_module_load(&m, data, size)) {
+diff --color -ruN a/players/speedysystem/speedysystem.c b/players/speedysystem/speedysystem.c
+--- a/players/speedysystem/speedysystem.c	2026-12-24 15:11:22
++++ b/players/speedysystem/speedysystem.c	2026-12-24 15:11:23
+@@ -14,8 +14,10 @@
+ #include "nuade_base.h"
+ #include "nuade_paula_channel.h"
+ #include "nuade_tracker.h"
++#include "nuade_utils.h"
+ #include "ss_internal.h"
+ #include <stdlib.h>
++#include <string.h>
+ 
+ #define MAX_VOLUME 64
+ #define VOLUME_STEP 8
+@@ -43,6 +45,32 @@
+     free(p);
+     free(image);
+     return nullptr;
++}
++
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0027): every row expands its position from the image again, so any cell
++// may change. The marker, the speed, the pattern pointers and the sample table come before `tables_end` and must stay, and
++// so must what the headers inside the samples said.
++
++static bool same_sample(const SsSample* a, const SsSample* b) {
++    return a->valid == b->valid && a->start == b->start && a->start_len_words == b->start_len_words
++           && a->has_repeat == b->has_repeat && a->repeat == b->repeat && a->repeat_len_words == b->repeat_len_words;
++}
++
++bool ss_replace_module(SsPlayer* player, const uint8_t* data, size_t size) {
++    const SsModule* m = &player->module;
++    const size_t tables_end = (size_t)m->base + SS_TABLES_SIZE;
++    SsModule next;
++    if (data == nullptr || size != m->size || !nuade_same_bytes(player->image, data, size, 0, tables_end)
++        || !ss_module_parse(&next, data, size)) {
++        return false;
++    }
++    for (unsigned i = 0; i < SS_SAMPLES; i++) {
++        if (!same_sample(&m->samples[i], &next.samples[i])) {
++            return false;
++        }
++    }
++    memcpy(player->image, data, size);
++    return true;
+ }
+ 
+ void ss_destroy(SsPlayer* player) {
+diff --color -ruN a/players/speedysystem/ss_internal.h b/players/speedysystem/ss_internal.h
+--- a/players/speedysystem/ss_internal.h	2026-12-24 15:11:22
++++ b/players/speedysystem/ss_internal.h	2026-12-24 15:11:23
+@@ -18,6 +18,7 @@
+ 
+ #define SS_ROWS 16
+ #define SS_POSITIONS 256
++#define SS_TABLES_SIZE (0x1000 + 50 * 8) // from the marker: four pattern pointer tables, then the sample table
+ 
+ // Cells
+ 

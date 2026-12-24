@@ -4,7 +4,8 @@
  * So does one in the eleven formats of patches/0022 (Anders Oland to Synth Pack)
  * and the six of patches/0023 (Sonix to Maximum Effect)
  * and the six of patches/0024 (Pierre Adane to MCMD)
- * and the one of patches/0026 (Thomas Hermann, the end of SONGS).
+ * and the one of patches/0026 (Thomas Hermann)
+ * and the five of patches/0027 (EMS to Music Maker, the end of SONGS).
  *
  * Real Nuade.worklet.js and Nuade.wasm, compared sample by sample: up to the edited note the output is that of the
  * untouched song, from there on that of the edited song played from its start.
@@ -568,6 +569,118 @@ const thomasHermann = (start: number) => (v: DataView): Edit[] => {
   return [...out.values()];
 };
 
+/** ProTracker cells: 64 rows of 4 voices from 0x13a, in the patterns the position list at 6 names. */
+function ems(v: DataView): Edit[] {
+  const patterns = new Set(Array.from({ length: v.getUint16(2) }, (_, i) => v.getUint8(6 + i)));
+  const cells = [...patterns].flatMap((pattern) => Array.from({ length: 256 }, (_, i) => 0x13a + pattern * 1024 + i * 4));
+  // Another period of the same song is one the player knows.
+  const periods = [...new Set(cells.map((at) => v.getUint16(at)))].filter((period) => period > 0);
+  return cells
+    .filter((at) => v.getUint16(at) > 0)
+    .map((at) => [at, word(periods[(periods.indexOf(v.getUint16(at)) + 1) % periods.length]!)]);
+}
+
+/** 256 positions with a pattern pointer per voice; 3-byte cells of octave and note nibbles, with 2-byte codes 0x90 and 0x92 for runs of cells. */
+function speedySystem(v: DataView): Edit[] {
+  let base = 0x12;
+  while (v.getUint32(base) !== 0x1190) base += 2;
+  const out = new Map<number, Edit>();
+  for (let position = 0; position < 256; position++) {
+    for (let voice = 0; voice < 4; voice++) {
+      let at = base + v.getInt32(base + voice * 0x400 + position * 4);
+      for (let row = 0; row < 16 && at >= base && at + 3 < v.byteLength;) {
+        const byte = v.getUint8(at);
+        if (byte === 0x90 || byte === 0x92) {
+          row += Math.max(1, v.getUint8(at + 1));
+          at += 2;
+          continue;
+        }
+        const note = byte & 0xf;
+        if (byte < 0x50 && byte > 0xf && note > 0 && note < 13) out.set(at, [at, [note < 12 ? byte + 1 : byte - 1]]);
+        at += 3;
+        row++;
+      }
+    }
+  }
+  return [...out.values()];
+}
+
+/** Tables of self-relative pointers to songs, tracks, instruments and waves; a track is a 16-byte header and pairs of note or command and a parameter. */
+function medley(v: DataView): Edit[] {
+  const bases = [4, 8, 12, 16].map((at) => at + v.getUint32(at));
+  const targets = bases.map((base) =>
+    Array.from({ length: v.getUint8(base - 1) + 1 }, (_, i) => base + i * 4).flatMap((at) => (v.getUint32(at) ? [at + v.getUint32(at)] : [])));
+  const starts = [...targets.flat(), ...bases.map((base) => base - 2), v.byteLength];
+  return targets[1]!.flatMap((track) => {
+    const out: Edit[] = [];
+    const end = Math.min(...starts.filter((start) => start > track));
+    for (let at = track + 0x10; at + 1 < end; at += 2) {
+      const note = v.getUint8(at);
+      if (note > 0 && note < 0x7e) out.push([at, [note + 1]]);
+    }
+    return out;
+  });
+}
+
+/** Four order lists of pattern offsets; a pattern is a run of commands with a note behind command 0, in the old layout (header at 0x202) a run of notes and commands from 0x80. */
+const paulShields = (voices: number) => (v: DataView): Edit[] => {
+  const old = voices === 0x202;
+  // Parameter bytes of the order codes 0xffe8, 0xffec, ...; 0 ends the list.
+  const orders = old ? [0, 0, 4, 4, 2, 2] : [4, 2, 0, 0, 4, 2];
+  const ends = old ? [0x90] : [0x0c, 0x3c, 0x2c, 0x30];
+  const [rest, slide] = old ? [0x80, 0x84] : [0x10, 0x20];
+  const plain = old ? [0x94, 0x98, 0x9c, 0xa4] : [];
+  const duration = (at: number) => at + (v.getUint8(at) === 0 ? 3 : 1);
+  const out = new Map<number, Edit>();
+  for (let voice = 0; voice < 4; voice++) {
+    let order = v.getUint16(voices + voice * 4 + 2);
+    for (;;) {
+      const entry = v.getUint16(order);
+      order += 2;
+      if (entry >= 0xffe8) {
+        const skip = orders[(entry - 0xffe8) / 4]!;
+        if (skip === 0) break;
+        order += skip;
+        continue;
+      }
+      if (entry & 0x8000) order += 2;
+      for (let at = entry & 0x7fff; !ends.includes(v.getUint8(at));) {
+        const command = v.getUint8(at++);
+        if (old ? command < 0x80 : command === 0) {
+          const note = old ? at - 1 : at;
+          out.set(note, [note, [v.getUint8(note) + 1]]);
+          at = duration(note + 1);
+        } else if (command === rest) at = duration(at);
+        else if (command === slide) at = duration(at + 2);
+        else if (!plain.includes(command)) at++;
+      }
+    }
+  }
+  return [...out.values()];
+};
+
+/** The song chunk: position lists of words (999 ends one), then patterns of 3-byte events; 0xff ends a pattern, 0xfe or the end of the file the last one. */
+const musicMaker = (song: number, voices: 4 | 8) => (v: DataView): Edit[] => {
+  const marker = song + (voices === 4 ? 0x16 : 0x1a);
+  let at = song + 0x1e + (v.getUint8(marker) === 0xfe ? v.getUint16(song + (voices === 4 ? 0x1e : 0x1c)) : 0);
+  let lists: number = voices;
+  if (voices === 8) {
+    at += 0xe2 + 8;
+    lists = Array.from({ length: 8 }, (_, track) => (v.getUint8(song + 0x17) >> track) & 1).reduce((a, b) => a + b);
+  }
+  for (; lists > 0; at += 2) if (v.getUint16(at) === 0x3e7) lists--;
+  const out: Edit[] = [];
+  while (at < v.byteLength && v.getUint8(at) !== 0xfe) {
+    for (; at + 2 < v.byteLength && v.getUint8(at) !== 0xff; at += 3) {
+      const first = v.getUint8(at);
+      const note = v.getUint8(at + 1);
+      if (first > 0 && first < 0xf0) out.push([at + 1, [(note & 0x3f) > 1 ? note - 1 : note + 1]]);
+    }
+    at++;
+  }
+  return out;
+};
+
 interface Extra {
   companion?: string;
   /** A directory beside the song; every file in it goes to the player. */
@@ -641,6 +754,17 @@ const SONGS: [player: string, file: string, notes: (v: DataView) => Edit[], extr
   ['mcmd', 'mcmd/Zymox/ep-crenchantedland.mcmd', mcmd],
   ['thomashermann', 'thomas-hermann/Thomas Hermann/thm.blueangel69', thomasHermann(0x11), { companion: 'smp.blueangel69' }],
   ['thomashermann', 'thomas-hermann/Thomas Hermann/thm.nightdawn', thomasHermann(0xff), { companion: 'smp.nightdawn' }],
+  ['ems', 'ems/je taime.ems', ems],
+  ['ems', 'ems/ballade.song.ems', ems],
+  ['speedysystem', 'speedy-system/pauker_rap_2.ss', speedySystem],
+  ['medley', 'medley/combat.mso', medley],
+  ['medley', 'medley/imploder4.mso', medley],
+  ['paulshields', 'paul-shields/jug-hiscore.ps', paulShields(0x204)],
+  ['paulshields', 'paul-shields/amigasoccer-1.ps', paulShields(0xa4)],
+  ['paulshields', 'paul-shields/amnios-highscore.ps', paulShields(0x202)],
+  ['musicmaker', 'music-maker-4v/easystyleofmsx.mm4', musicMaker(0x18, 4)],
+  ['musicmaker', 'musicmaker-v8/house2.mm8', musicMaker(0x18, 8)],
+  ['musicmaker', 'musicmaker-v8/old/- unknown/moveback.sdata', musicMaker(0, 4), { companion: 'moveback.ip' }],
 ];
 
 interface Nw {
