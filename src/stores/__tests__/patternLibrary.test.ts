@@ -15,8 +15,8 @@ import { useHistoryStore } from '../useHistoryStore';
 import { useFormatStore } from '../useFormatStore';
 import { useCursorStore } from '../useCursorStore';
 import { usePatternLibraryStore } from '../usePatternLibraryStore';
-import { readStoredPatterns, removeStoredPattern } from '@/lib/patternLibrary/patternLibraryDB';
-import { bundleToJson, parseBundle, sameInstrument } from '@/lib/patternLibrary/patternLibrary';
+import { readStoredPatterns, removeStoredPattern, storePatterns } from '@/lib/patternLibrary/patternLibraryDB';
+import { bundleToJson, filterPatterns, parseBundle, sameInstrument } from '@/lib/patternLibrary/patternLibrary';
 import { resetStore } from './_harness';
 
 const lib = () => usePatternLibraryStore.getState();
@@ -198,5 +198,47 @@ describe('pattern library', () => {
     useNotificationStore.getState().notifications.at(-1)!.action!.run();
     await vi.waitFor(async () => expect(await readStoredPatterns()).toHaveLength(1));
     expect(lib().entries.map((e) => e.name)).toEqual(['Main riff']);
+  });
+
+  it('a kind chosen at saving is stored, filtered on, and can be changed', async () => {
+    songWithNotes();
+    const beat = (await lib().saveCurrent('Beat', 'drums'))!;
+    await lib().saveCurrent('Line', 'bass');
+    await lib().saveCurrent('Plain');
+    const names = (kind: string, query = '') => filterPatterns(lib().entries, query, kind).map((e) => e.name).sort();
+    expect(names('all')).toEqual(['Beat', 'Line', 'Plain']);
+    expect([names('drums'), names('bass'), names('melody'), names('other')]).toEqual([['Beat'], ['Line'], [], ['Plain']]);
+    expect(names('drums', 'line')).toEqual([]);
+
+    const storedKind = async () => (await readStoredPatterns()).find((p) => p.id === beat.id)?.kind;
+    expect(await storedKind()).toBe('drums');
+    await lib().setKind(beat.id, 'melody');
+    expect([names('drums'), names('melody'), await storedKind()]).toEqual([[], ['Beat'], 'melody']);
+    await lib().setKind(beat.id, undefined);
+    expect([names('other'), await storedKind()]).toEqual([['Beat', 'Plain'], undefined]);
+  });
+
+  it('an entry stored before kinds existed loads and counts as Other', async () => {
+    songWithNotes();
+    const { kind: _kind, ...old } = (await lib().saveCurrent('Old'))!;
+    expect('kind' in old).toBe(false);
+    await storePatterns([old]);
+    await lib().load();
+    expect(filterPatterns(lib().entries, '', 'all')).toHaveLength(1);
+    expect(filterPatterns(lib().entries, '', 'other')).toHaveLength(1);
+  });
+
+  it('a bundle carries the kind, and one without or with an unknown kind still imports', async () => {
+    songWithNotes();
+    const entry = (await lib().saveCurrent('Beat', 'drums'))!;
+    await removeStoredPattern(entry.id);
+    const doc = JSON.parse(bundleToJson([entry, entry, entry, entry]));
+    delete doc.patterns[1].kind;
+    doc.patterns[2].kind = 'polka';
+    doc.patterns[3].kind = 7;
+    expect(await lib().importBundle(bundleFile(JSON.stringify(doc)))).toBe(4);
+    const kinds = (await readStoredPatterns()).map((p) => p.kind);
+    expect(kinds.filter((k) => k === 'drums')).toHaveLength(1);
+    expect(kinds.filter((k) => k === undefined)).toHaveLength(3);
   });
 });

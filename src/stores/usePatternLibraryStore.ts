@@ -16,7 +16,7 @@ import { activeSongCapabilities } from '@hooks/useSongCapabilities';
 import { freeSampleSlots, sampleSlotLimitNow } from '@engine/libopenmpt/sampleSlots';
 import {
   buildLibraryPattern, bundleToJson, insertRefusal, parseBundle, planInstruments, remapCells,
-  BUNDLE_EXTENSION, type LibraryPattern,
+  BUNDLE_EXTENSION, type LibraryPattern, type PatternKind,
 } from '@/lib/patternLibrary/patternLibrary';
 import { readStoredPatterns, removeStoredPattern, storePatterns } from '@/lib/patternLibrary/patternLibraryDB';
 
@@ -31,10 +31,12 @@ interface PatternLibraryState {
   setPanelOpen: (open: boolean) => void;
   load: () => Promise<void>;
   /** Saves the selected block, or the whole current pattern when nothing is selected. */
-  saveCurrent: (name: string) => Promise<LibraryPattern | null>;
+  saveCurrent: (name: string, kind?: PatternKind) => Promise<LibraryPattern | null>;
   /** Puts the entry in the song as one undo step. False (with the reason shown) when the song cannot take it. */
   insert: (id: string, mode: InsertMode) => boolean;
   rename: (id: string, name: string) => Promise<void>;
+  /** Undefined takes the kind away ("Other"). */
+  setKind: (id: string, kind: PatternKind | undefined) => Promise<void>;
   /** Deletes; the notice carries Undo. */
   remove: (id: string) => Promise<void>;
   startPreview: (id: string) => void;
@@ -97,12 +99,12 @@ export const usePatternLibraryStore = create<PatternLibraryState>((set, get) => 
 
   load: () => readStoredPatterns().then((entries) => set({ entries, loaded: true })).catch(failed('The pattern library could not be read')),
 
-  saveCurrent: async (name) => {
+  saveCurrent: async (name, kind) => {
     const tracker = useTrackerStore.getState();
     const pattern = tracker.patterns[tracker.currentPatternIndex];
     if (!pattern) return null;
     const entry = buildLibraryPattern(pattern, useCursorStore.getState().selection, useInstrumentStore.getState().instruments, {
-      id: crypto.randomUUID(), name: name.trim() || pattern.name || 'Pattern', createdAt: Date.now(),
+      id: crypto.randomUUID(), name: name.trim() || pattern.name || 'Pattern', kind, createdAt: Date.now(),
       from: useProjectStore.getState().metadata.name,
     });
     try { await storePatterns([entry]); } catch (err) { failed('The pattern was not saved')(err); return null; }
@@ -124,6 +126,13 @@ export const usePatternLibraryStore = create<PatternLibraryState>((set, get) => 
     if (!entry || !name.trim() || name.trim() === entry.name) return;
     const renamed = { ...entry, name: name.trim() };
     await storePatterns([renamed]).then(() => set((s) => ({ entries: s.entries.map((e) => (e.id === id ? renamed : e)) })), failed('The pattern was not renamed'));
+  },
+
+  setKind: async (id, kind) => {
+    const entry = get().entries.find((e) => e.id === id);
+    if (!entry || kind === entry.kind) return;
+    const changed = { ...entry, kind };
+    await storePatterns([changed]).then(() => set((s) => ({ entries: s.entries.map((e) => (e.id === id ? changed : e)) })), failed('The kind was not changed'));
   },
 
   remove: async (id) => {

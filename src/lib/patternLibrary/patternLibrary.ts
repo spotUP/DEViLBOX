@@ -16,10 +16,23 @@ export const PATTERN_LIBRARY_SCHEMA = 1;
 export const BUNDLE_FORMAT = 'devilbox-pattern-bundle';
 export const BUNDLE_EXTENSION = '.dbpat';
 
+/** The kinds a user can give a saved pattern, in menu order. */
+export const PATTERN_KINDS = [
+  { value: 'drums', label: 'Drums' },
+  { value: 'bass', label: 'Bass' },
+  { value: 'melody', label: 'Melody' },
+] as const;
+export type PatternKind = (typeof PATTERN_KINDS)[number]['value'];
+
+/** The kind, or undefined ("Other") for none and for one this app does not know. */
+export const knownKind = (value: unknown): PatternKind | undefined => PATTERN_KINDS.find((k) => k.value === value)?.value;
+
 export interface LibraryPattern {
   schema: number;
   id: string;
   name: string;
+  /** Chosen by the user, never guessed. Absent: shown as "Other". */
+  kind?: PatternKind;
   /** Milliseconds since 1970. */
   createdAt: number;
   /** Name of the song it was saved from. */
@@ -30,10 +43,16 @@ export interface LibraryPattern {
   instruments: InstrumentConfig[];
 }
 
+/** The entries the panel lists. `kind` is a pattern kind, 'other' (no kind) or 'all'. */
+export function filterPatterns(entries: readonly LibraryPattern[], query: string, kind: string): LibraryPattern[] {
+  const text = query.trim().toLowerCase();
+  return entries.filter((e) => e.name.toLowerCase().includes(text) && (kind === 'all' || (knownKind(e.kind) ?? 'other') === kind));
+}
+
 /** The whole pattern, or the selected block of it, with the instruments its cells use. */
 export function buildLibraryPattern(
   pattern: Pattern, selection: BlockSelection | null, instruments: readonly InstrumentConfig[],
-  info: { id: string; name: string; from: string; createdAt: number },
+  info: { id: string; name: string; kind?: PatternKind; from: string; createdAt: number },
 ): LibraryPattern {
   const ch0 = selection ? Math.min(selection.startChannel, selection.endChannel) : 0;
   const ch1 = selection ? Math.max(selection.startChannel, selection.endChannel) : pattern.channels.length - 1;
@@ -205,5 +224,5 @@ export function parseBundle(text: string): LibraryPattern[] {
     const problem = patternProblem(p);
     if (problem) throw new Error(`The bundle is broken: pattern ${i + 1} ${problem}. Nothing was added.`);
   });
-  return patterns as LibraryPattern[];
+  return (patterns as LibraryPattern[]).map((p) => ({ ...p, kind: knownKind(p.kind) }));
 }
