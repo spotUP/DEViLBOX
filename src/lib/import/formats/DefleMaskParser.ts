@@ -6,7 +6,7 @@ import type {
 import { DEFAULT_FURNACE } from '../../../types/instrument';
 
 /**
- * DefleMask Module (.dmf) / Patch (.dmp) / Wavetable (.dmw) Parser
+ * DefleMask Module (.dmf) Parser
  * Clean-room implementation supporting versions 3-27.
  *
  * DefleMask Format Overview:
@@ -95,24 +95,13 @@ export class DefleMaskParser {
   };
 
   /**
-   * Parse a DefleMask file (.dmf, .dmp, or .dmw)
+   * Parse a DefleMask module (.dmf)
    */
-  public static parse(buffer: ArrayBuffer, type: 'dmf' | 'dmp' | 'dmw'): DMFModule | { name: string; config: FurnaceConfig } | number[] {
+  public static parse(buffer: ArrayBuffer): DMFModule {
     const reader = new BinaryReader(buffer);
     const magic = reader.readMagic(16);
-
-    if (type === 'dmf') {
-      if (!magic.startsWith('.DelekDefleMask.')) throw new Error('Invalid DMF magic');
-      return this.parseDMF(reader, magic);
-    } else if (type === 'dmp') {
-      reader.seek(0);
-      return this.parseDMP(reader);
-    } else if (type === 'dmw') {
-      reader.seek(0);
-      return this.parseDMW(reader);
-    }
-
-    throw new Error(`Unknown format: ${type}`);
+    if (!magic.startsWith('.DelekDefleMask.')) throw new Error('Invalid DMF magic');
+    return this.parseDMF(reader, magic);
   }
 
   /**
@@ -360,73 +349,6 @@ export class DefleMaskParser {
     }
 
     return op;
-  }
-
-  /**
-   * Parse a DefleMask Patch (.dmp)
-   */
-  public static parseDMP(reader: BinaryReader): { name: string; config: FurnaceConfig } {
-    // Version byte - read to advance position
-    reader.readUint8();
-    const systemId = reader.readUint8();
-    const instrumentType = reader.readUint8(); // 0 = FM, 1 = STD
-
-    const config: FurnaceConfig = {
-      ...DEFAULT_FURNACE,
-      chipType: this.SYSTEM_MAP[systemId] ?? 0,
-      operators: [],
-      macros: [],
-      opMacros: [],
-      wavetables: []
-    };
-
-    const name = 'DefleMask Instrument';
-
-    if (instrumentType === 0) {
-      // FM Instrument (DMP format uses different field order from DMF)
-      config.algorithm = reader.readUint8();
-      config.feedback = reader.readUint8();
-
-      for (let i = 0; i < 4; i++) {
-        const op: FurnaceOperatorConfig = {
-          enabled: true,
-          mult: reader.readUint8(),
-          tl: reader.readUint8(),
-          ar: reader.readUint8(),
-          dr: reader.readUint8(),
-          d2r: 0,
-          sl: reader.readUint8(),
-          rr: reader.readUint8(),
-          dt: reader.readInt8(),
-          dt2: 0,
-          rs: reader.readUint8(),
-          am: false,
-          ksr: false,
-          ksl: 0,
-          sus: false,
-          vib: false,
-          ws: 0,
-          ssg: 0
-        };
-        config.operators.push(op);
-      }
-    } else {
-      // STD Instrument (PSG/Wavetable) — DMP uses simplified macro format
-      const defaultSystem: SystemDef = { id: systemId, name: '', chipType: 0, fmChannels: 0, psgChannels: 0, totalChannels: 0 };
-      this.readMacros(reader, config, 24, defaultSystem);
-    }
-
-    return { name, config };
-  }
-
-  private static parseDMW(reader: BinaryReader): number[] {
-    // DefleMask Wavetable (.dmw)
-    // 32 or 64 or 128 bytes of 8-bit PCM
-    const data: number[] = [];
-    while (!reader.isEOF()) {
-      data.push(reader.readUint8());
-    }
-    return data;
   }
 
   /**

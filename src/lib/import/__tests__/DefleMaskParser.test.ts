@@ -24,7 +24,7 @@ describe('DefleMaskParser', () => {
     const buf = makeDMFBuffer(24);
     // parse may throw on incomplete structure, but not on bad magic
     expect(() => {
-      try { DefleMaskParser.parse(buf, 'dmf'); } catch (e) {
+      try { DefleMaskParser.parse(buf); } catch (e) {
         // If it throws, must NOT be a magic error
         if (e instanceof Error) expect(e.message).not.toMatch(/Invalid DMF magic/i);
       }
@@ -33,7 +33,7 @@ describe('DefleMaskParser', () => {
 
   it('throws on invalid DMF magic (all zeros)', () => {
     const buf = new ArrayBuffer(256);
-    expect(() => DefleMaskParser.parse(buf, 'dmf')).toThrow();
+    expect(() => DefleMaskParser.parse(buf)).toThrow();
   });
 
   it('throws on invalid DMF magic (wrong signature)', () => {
@@ -41,11 +41,11 @@ describe('DefleMaskParser', () => {
     const bytes = new Uint8Array(buf);
     const wrong = 'WRONG_MAGIC!!!!';
     for (let i = 0; i < wrong.length; i++) bytes[i] = wrong.charCodeAt(i);
-    expect(() => DefleMaskParser.parse(buf, 'dmf')).toThrow();
+    expect(() => DefleMaskParser.parse(buf)).toThrow();
   });
 
   it('rejects buffer shorter than 16 bytes', () => {
     const buf = new ArrayBuffer(8);
-    expect(() => DefleMaskParser.parse(buf, 'dmf')).toThrow();
+    expect(() => DefleMaskParser.parse(buf)).toThrow();
   });
 });

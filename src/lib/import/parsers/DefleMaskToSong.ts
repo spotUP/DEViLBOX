@@ -8,13 +8,13 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, ChannelData } from '@/types';
 import type { InstrumentConfig } from '@/types/instrument';
-import { DefleMaskParser, type DMFModule, type DMFNote } from '@lib/import/formats/DefleMaskParser';
+import { DefleMaskParser, type DMFNote } from '@lib/import/formats/DefleMaskParser';
 
 /**
  * Parse a DefleMask .dmf file and return a TrackerSong.
  */
 export function parseDefleMaskToTrackerSong(buffer: ArrayBuffer, fileName: string): TrackerSong {
-  const dmf = DefleMaskParser.parse(buffer, 'dmf') as DMFModule;
+  const dmf = DefleMaskParser.parse(buffer);
 
   const numChannels = dmf.channelCount;
   const numRows = dmf.patternRows;

@@ -67,7 +67,6 @@ import { instrumentLockFormatId, instrumentNameLimit, capInstrumentName, type So
 import { notify } from './useNotificationStore';
 import { checkFormatViolation, getActiveFormatLimits, isViolationConfirmed } from '@/lib/formatCompatibility';
 import { FurnaceParser } from '@/lib/import/formats/FurnaceParser';
-import { DefleMaskParser } from '@/lib/import/formats/DefleMaskParser';
 import { deepMerge, ensureCompleteInstrumentConfig } from '@/lib/migration';
 import { getDefaultSonixParams } from '@engine/sonix/sonixInstrument';
 import { WaveformProcessor } from '@/lib/audio/WaveformProcessor';
@@ -260,8 +259,6 @@ interface InstrumentStore {
   /** Parse a .fui. With targetId the patch replaces that instrument's Furnace config in place; without it a new instrument is added. */
   loadFurnaceInstrument: (buffer: ArrayBuffer, targetId?: number) => void;
   /** Parse a .dmp. Same targetId semantics as loadFurnaceInstrument. */
-  loadDefleMaskInstrument: (buffer: ArrayBuffer, targetId?: number) => void;
-  loadDefleMaskWavetable: (buffer: ArrayBuffer) => void;
 
   // Transformation (MOD/XM import)
   transformInstrument: (
@@ -2268,64 +2265,6 @@ export const useInstrumentStore = create<InstrumentStore>()(
         });
       } catch (error) {
         console.error('[InstrumentStore] Failed to load Furnace instrument:', error);
-      }
-    },
-
-    loadDefleMaskInstrument: (buffer, targetId) => {
-      if (refuseSynth('Furnace')) return;
-      try {
-        const result = DefleMaskParser.parse(buffer, 'dmp') as { name: string; config: FurnaceConfig };
-        const { name, config } = result;
-        if (targetId !== undefined) {
-          set((state) => {
-            const inst = state.instruments.find((x) => x.id === targetId);
-            if (!inst) return;
-            inst.furnace = config;
-            // A stale raw Furnace blob would override the freshly parsed config in the hardware editor.
-            delete inst.rawBinaryData;
-            if (name) inst.name = capName(name);
-          });
-          return;
-        }
-        const newId = takeNewIds(get().instruments.map((i) => i.id), 1)?.[0];
-        if (newId === undefined) return;
-
-        set((state) => {
-          const newInstrument: InstrumentConfig = {
-            id: newId,
-            name: capName(name || 'DefleMask Patch'),
-            type: 'synth',
-            synthType: 'Furnace', // We use the Furnace engine for DMF playback
-            furnace: config,
-            effects: [],
-            volume: -6,
-            pan: 0,
-          };
-          state.instruments.push(newInstrument);
-          state.currentInstrumentId = newId;
-        });
-      } catch (error) {
-        console.error('[InstrumentStore] Failed to load DefleMask instrument:', error);
-      }
-    },
-
-    loadDefleMaskWavetable: (buffer) => {
-      try {
-        const waveData = DefleMaskParser.parse(buffer, 'dmw') as number[];
-        const currentId = get().currentInstrumentId;
-        if (!currentId) return;
-
-        set((state) => {
-          const inst = state.instruments.find((i) => i.id === currentId);
-          if (inst?.synthType === 'Furnace' && inst.furnace) {
-            inst.furnace.wavetables.push({
-              id: inst.furnace.wavetables.length,
-              data: waveData,
-            });
-          }
-        });
-      } catch (error) {
-        console.error('[InstrumentStore] Failed to load DefleMask wavetable:', error);
       }
     },
 

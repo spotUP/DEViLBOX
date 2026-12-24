@@ -337,7 +337,7 @@ async function loadWithNativeParser(
       };
     } else if (ext === '.dmf') {
       console.log('[ModuleLoader] Parsing DefleMask file...');
-      const dmfModule = DefleMaskParser.parse(buffer, 'dmf') as DMFModule;
+      const dmfModule = DefleMaskParser.parse(buffer);
       const result = convertDefleMaskToDevilbox(dmfModule);
       console.log('[ModuleLoader] DefleMask parse complete:', {
         instruments: result.instruments.length,
