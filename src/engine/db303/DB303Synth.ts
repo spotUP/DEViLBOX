@@ -11,6 +11,7 @@ import {
 import { tb303OverdriveToParams } from './overdriveParams';
 import { wideCutoffHz, wideEnvModPercent } from './wideRange';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { afterVoiceSetup } from '../wasm/afterVoiceSetup';
 
 /**
  * DB303 Parameter Names
@@ -283,8 +284,15 @@ export class DB303Synth implements DevilboxSynth {
   // Track current MIDI note for pitchBend-based setFrequency
   private _currentMidiNote: number = 69; // A4
 
+  /** Run a key once the worklet reports ready. True when it waits: keys sent earlier keep their order. */
+  private keyWaits(key: () => void): boolean {
+    if (this.workletNode && !this._resolveInit) return false;
+    afterVoiceSetup(this._initPromise, () => !!this.workletNode, key);
+    return true;
+  }
+
   triggerAttack(note: string | number, time?: number, velocity: number = 1, accent: boolean = false, slide: boolean = false, hammer: boolean = false): void {
-    if (!this.workletNode || this._disposed) return;
+    if (this._disposed || this.keyWaits(() => this.triggerAttack(note, time, velocity, accent, slide, hammer)) || !this.workletNode) return;
 
     const midiNote = typeof note === 'string'
       ? noteToMidi(note)
@@ -341,7 +349,7 @@ export class DB303Synth implements DevilboxSynth {
   }
 
   triggerRelease(time?: number): void {
-    if (!this.workletNode || this._disposed) return;
+    if (this._disposed || this.keyWaits(() => this.triggerRelease(time)) || !this.workletNode) return;
 
     const safeTime = time ?? audioNow();
 
@@ -355,7 +363,7 @@ export class DB303Synth implements DevilboxSynth {
   }
 
   releaseAll(): void {
-    if (!this.workletNode || this._disposed) return;
+    if (this._disposed || this.keyWaits(() => this.releaseAll()) || !this.workletNode) return;
     this.workletNode.port.postMessage({ type: 'allNotesOff' });
   }
 

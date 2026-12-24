@@ -17,6 +17,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { WasmVoiceHub, registerVoiceHub } from '@/engine/voiceStatus/wasmVoiceStatus';
 import { loadNativePatch, captureNativeState } from '@/engine/common/NativePatchLoader';
 import { CALFMONO_NATIVE_FACTORY_PRESETS } from './calfMonoNativePresets';
+import { afterVoiceSetup } from '../wasm/afterVoiceSetup';
 export { CALFMONO_NATIVE_FACTORY_PRESETS };
 
 // Parameter indices MUST match the C++ enum in calf_mono_standalone.h:60-74
@@ -381,13 +382,19 @@ export class CalfMonoSynthImpl implements DevilboxSynth {
   getNode(): AudioNode | null { return this.node; }
 
   triggerAttack(note: string | number, time?: number, velocity = 0.8): void {
-    if (!this.ready || !this.node) return;
+    if (!this.ready || !this.node) {
+      afterVoiceSetup(this._initPromise, () => this.ready, () => this.triggerAttack(note, time, velocity));
+      return;
+    }
     const midi = typeof note === 'string' ? noteToMidi(note) : note;
     this.node.port.postMessage({ type: 'noteOn', note: midi, velocity: Math.round(velocity * 127), time });
   }
 
   triggerRelease(note?: string | number, time?: number): void {
-    if (!this.ready || !this.node) return;
+    if (!this.ready || !this.node) {
+      afterVoiceSetup(this._initPromise, () => this.ready, () => this.triggerRelease(note, time));
+      return;
+    }
     if (note === undefined) { this.allNotesOff(time); return; }
     const midi = typeof note === 'string' ? noteToMidi(note) : note;
     this.node.port.postMessage({ type: 'noteOff', note: midi, time });

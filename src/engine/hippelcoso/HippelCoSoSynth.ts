@@ -20,6 +20,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import type { HippelCoSoConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { HippelCoSoEngine } from './HippelCoSoEngine';
+import { afterVoiceSetup } from '../wasm/afterVoiceSetup';
 
 export class HippelCoSoSynth implements DevilboxSynth {
   readonly name = 'HippelCoSoSynth';
@@ -29,6 +30,8 @@ export class HippelCoSoSynth implements DevilboxSynth {
   private audioContext: AudioContext;
   private _disposed = false;
   private _playerHandle = -1;
+  /** The instrument upload in flight: a key pressed before it finishes plays once it does (as FCSynth). */
+  private _setup: Promise<void> | null = null;
 
   private static _engineConnectedToSynth = false;
   private _ownsEngineConnection = false;
@@ -50,7 +53,12 @@ export class HippelCoSoSynth implements DevilboxSynth {
     await this.engine.ready();
   }
 
-  async setInstrument(config: HippelCoSoConfig): Promise<void> {
+  setInstrument(config: HippelCoSoConfig): Promise<void> {
+    this._setup = this.loadInstrument(config);
+    return this._setup;
+  }
+
+  private async loadInstrument(config: HippelCoSoConfig): Promise<void> {
     await this.engine.ready();
 
     // Destroy old player if we have one
@@ -84,7 +92,11 @@ export class HippelCoSoSynth implements DevilboxSynth {
   }
 
   triggerAttack(note?: string | number, time?: number, velocity?: number): void {
-    if (this._disposed || this._playerHandle < 0) return;
+    if (this._disposed) return;
+    if (this._playerHandle < 0) {
+      afterVoiceSetup(this._setup, () => this._playerHandle >= 0, () => this.triggerAttack(note, time, velocity));
+      return;
+    }
 
     let midiNote: number;
     if (typeof note === 'string') {
@@ -107,7 +119,11 @@ export class HippelCoSoSynth implements DevilboxSynth {
   }
 
   triggerRelease(_note?: string | number, time?: number): void {
-    if (this._disposed || this._playerHandle < 0) return;
+    if (this._disposed) return;
+    if (this._playerHandle < 0) {
+      afterVoiceSetup(this._setup, () => this._playerHandle >= 0, () => this.triggerRelease(_note, time));
+      return;
+    }
     this.engine.sendMessage({ type: 'noteOff', handle: this._playerHandle, atTime: time });
   }
 

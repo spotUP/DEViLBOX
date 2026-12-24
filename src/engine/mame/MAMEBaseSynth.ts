@@ -275,6 +275,8 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
       this.setParam(call.args[0] as string, call.args[1] as number);
     } else if (call.method === 'triggerAttack') {
       this.triggerAttack(call.args[0] as string | number, call.args[1] as number | undefined, call.args[2] as number);
+    } else if (call.method === 'triggerRelease') {
+      this.triggerRelease(call.args[0] as number | undefined);
     }
   }
 
@@ -334,6 +336,11 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
    */
   triggerRelease(time?: number): void {
     if (this._disposed) return;
+    // The attack is waiting too: a release dropped here leaves the note hanging once the chip is ready
+    if (!this._isReady || !this.workletNode) {
+      this._pendingCalls.push({ method: 'triggerRelease', args: [time] });
+      return;
+    }
 
     // Scheduled release: the worklet keys off at the audio-clock time, held at
     // least MIN_GATE_TIME after the note's own start time. No wall-clock wait.
@@ -376,8 +383,11 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
 
     // The chip key-off is sent now, stamped with its audio-clock time; the
     // worklet applies it at that frame. Held at least MIN_GATE_TIME.
-    if (!this._isReady || !this.workletNode) return;
     const now = getDevilboxAudioContext().currentTime;
+    if (!this._isReady || !this.workletNode) {
+      this._pendingCalls.push({ method: 'triggerRelease', args: [(time ?? now) + d] });
+      return;
+    }
     const releaseAt = Math.max((time ?? now) + d, this.noteStartAudioTime + MAMEBaseSynth.MIN_GATE_TIME / 1000);
     // Send noteOff directly with the captured note, not this.currentNote
     // which may point to a newer note by now
@@ -399,6 +409,8 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
    * Release all notes
    */
   releaseAll(): void {
+    // Keys still waiting for the chip are cancelled as well
+    this._pendingCalls = this._pendingCalls.filter((c) => c.method !== 'triggerAttack' && c.method !== 'triggerRelease');
     if (!this.workletNode || this._disposed) return;
     this.workletNode.port.postMessage({ type: 'allNotesOff' });
     this.noteStartAudioTime = 0; // a note scheduled ahead is cancelled too

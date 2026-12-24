@@ -17,6 +17,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { SunVoxEngine } from './SunVoxEngine';
 import type { SunVoxControl } from './SunVoxEngine';
 import { sunVoxNoteForKey } from '@/lib/song/sunvoxTimeline';
+import { afterVoiceSetup } from '../wasm/afterVoiceSetup';
 
 export class SunVoxSynth implements DevilboxSynth {
   readonly name = 'SunVoxSynth';
@@ -28,6 +29,8 @@ export class SunVoxSynth implements DevilboxSynth {
   private _handle = -1;
   private _moduleId = -1;
   private _loadPromise: Promise<void> | null = null;
+  /** setModule under way: the handle exists before the module, and a key then is not song mode's play. */
+  private _loadingModule = false;
 
   // Cached control values from the last setControl call, keyed by ctlId string.
   private _controlValues: Map<string, number> = new Map();
@@ -47,12 +50,14 @@ export class SunVoxSynth implements DevilboxSynth {
    * Creates an engine handle on first call.
    */
   async setModule(data: ArrayBuffer): Promise<void> {
+    this._loadingModule = true;
     const p = (async () => {
       await this.engine.ready();
       if (this._handle < 0) {
         this._handle = await this.engine.createHandle(this.audioContext.sampleRate);
       }
       this._moduleId = await this.engine.loadSynth(this._handle, data);
+      this._loadingModule = false;
     })();
     this._loadPromise = p;
     await p;
@@ -108,9 +113,16 @@ export class SunVoxSynth implements DevilboxSynth {
 
   // ── DevilboxSynth interface ───────────────────────────────────────────────
 
+  private _noVoiceYet(): boolean {
+    return this._handle < 0 || (this._moduleId < 0 && this._loadingModule);
+  }
+
   triggerAttack(note?: string | number, time?: number, velocity?: number): void {
     if (this._disposed) return;
-    if (this._handle < 0) return;
+    if (this._noVoiceYet()) {
+      afterVoiceSetup(this._loadPromise, () => !this._noVoiceYet(), () => this.triggerAttack(note, time, velocity));
+      return;
+    }
 
     // Song mode (no module loaded)
     if (this._moduleId < 0) {
@@ -143,7 +155,10 @@ export class SunVoxSynth implements DevilboxSynth {
 
   triggerRelease(_note?: string | number, time?: number): void {
     if (this._disposed) return;
-    if (this._handle < 0) return;
+    if (this._noVoiceYet()) {
+      afterVoiceSetup(this._loadPromise, () => !this._noVoiceYet(), () => this.triggerRelease(_note, time));
+      return;
+    }
 
     if (this._moduleId < 0) {
       // Song mode

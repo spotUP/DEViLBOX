@@ -19,6 +19,7 @@ import { DEFAULT_SUNVOX } from '@/types/instrument/defaults';
 import { markSelfSavedSunVoxPatch } from './selfSavedPatches';
 import { setSunVoxSongGraph } from './songNoteRoutes';
 import { sunVoxNoteForKey } from '@/lib/song/sunvoxTimeline';
+import { afterVoiceSetup } from '../wasm/afterVoiceSetup';
 
 /** Shared song-mode handle: all SunVoxModularSynth instances for the same song reuse this */
 let _sharedSongHandle = -1;
@@ -157,6 +158,8 @@ export class SunVoxModularSynth implements DevilboxSynth {
   private _disposed = false;
   private _handle = -1;
   private _initPromise: Promise<void>;
+  /** The handle and note target exist before the graph is built: keys wait for all of it, in order. */
+  private _settingUp = true;
   private _epoch = 0; // epoch at creation — stale instances won't touch shared handle
   private _usesSharedHandle = false;
 
@@ -190,6 +193,8 @@ export class SunVoxModularSynth implements DevilboxSynth {
     } else {
       this._initPromise = this._buildGraph(patchConfig);
     }
+    const ready = (): void => { this._settingUp = false; };
+    void this._initPromise.then(ready, ready);
   }
 
   /** Song mode: share a single WASM handle across all instances */
@@ -523,7 +528,14 @@ export class SunVoxModularSynth implements DevilboxSynth {
 
   // ── DevilboxSynth interface ─────────────────────────────────────────────
 
+  /** Run a key once the graph is built. True when it waits. */
+  private _keyWaits(key: () => void): boolean {
+    if (this._settingUp) afterVoiceSetup(this._initPromise, () => true, key);
+    return this._settingUp;
+  }
+
   triggerAttack(note?: string | number, time?: number, velocity?: number): void {
+    if (this._keyWaits(() => this.triggerAttack(note, time, velocity))) return;
     if (this._disposed || this._handle < 0 || this._noteTargetSvId < 0) return;
 
     let midiNote: number;
@@ -536,6 +548,7 @@ export class SunVoxModularSynth implements DevilboxSynth {
   }
 
   triggerRelease(_note?: string | number, time?: number): void {
+    if (this._keyWaits(() => this.triggerRelease(_note, time))) return;
     if (this._disposed || this._handle < 0 || this._noteTargetSvId < 0) return;
     this.engine.noteOff(this._handle, this._noteTargetSvId, time);
   }

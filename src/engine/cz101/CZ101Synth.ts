@@ -24,6 +24,7 @@ import { CZ101_TONE_NAME_PARAM, CZ101_TONE_PARAM, czToneFromBase64, decodeCzTone
 import { CZWaveform, CZWindow } from './cz101Types';
 import type { CZEnvelopeStage, CZLine, CZPatch } from './cz101Types';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { afterVoiceSetup } from '../wasm/afterVoiceSetup';
 
 export { CZWaveform, CZWindow };
 export type { CZEnvelopeStage, CZLine, CZPatch };
@@ -291,13 +292,21 @@ export class CZ101Synth implements DevilboxSynth {
     return this.programIndex;
   }
 
+  /** The worklet drops keys until its WASM is up, so a node alone is not ready. */
+  private isStarting(): boolean {
+    return !this.workletNode || (!!this.initPromise && !this.isInitialized);
+  }
+
   /**
    * Trigger a note on
    */
   triggerAttack(note: string | number, time?: number, velocity: number = 0.8): void {
     // Numbers above 127 are frequencies in Hz (the engine's convention for chip synths)
     const midiNote = typeof note === 'string' || note > 127 ? noteToMidi(note) : note;
-    if (!this.workletNode) return;
+    if (this.isStarting()) {
+      afterVoiceSetup(this.initPromise, () => !this.isStarting(), () => this.triggerAttack(note, time, velocity));
+      return;
+    }
 
     const patch = this.effectivePatch();
     const lines: CZLine[] = [patch.line1];
@@ -348,7 +357,10 @@ export class CZ101Synth implements DevilboxSynth {
    */
   triggerRelease(note?: string | number, time?: number): void {
     const midiNote = note === undefined ? undefined : (typeof note === 'string' ? noteToMidi(note) : note);
-    if (!this.workletNode) return;
+    if (!this.workletNode || this.isStarting()) {
+      afterVoiceSetup(this.initPromise, () => !this.isStarting(), () => this.triggerRelease(note, time));
+      return;
+    }
 
     // All Notes Off cancels the rows already sent for later (on Stop); the key-offs below follow it
     if (midiNote === undefined) this.workletNode.port.postMessage({ type: 'cancelFrom', time });

@@ -12,6 +12,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { loadOnce } from '@engine/audio/loadOnce';
 import type { WAMConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
+import { afterVoiceSetup } from '../wasm/afterVoiceSetup';
 
 // ── WAM 2.0 SDK inline (from wam-sdk-master/src/) ──────────────────────
 
@@ -396,7 +397,10 @@ export class WAMSynth implements DevilboxSynth {
    * through the effect so you hear the processed tone.
    */
   triggerAttack(frequency: number | string, time?: number, velocity = 1): this {
-    if (!this._isInitialized || !this._wamInstance) return this;
+    if (!this._isInitialized || !this._wamInstance) {
+      afterVoiceSetup(this._initPromise, () => this._isInitialized, () => this.triggerAttack(frequency, time, velocity));
+      return this;
+    }
 
     const midiNote = noteToMidi(frequency);
     const vel = Math.round(velocity * 127);
@@ -452,7 +456,10 @@ export class WAMSynth implements DevilboxSynth {
    * For effect plugins: stops the internal oscillator for this note.
    */
   triggerRelease(frequency?: number | string, time?: number): this {
-    if (!this._isInitialized || !this._wamInstance) return this;
+    if (!this._isInitialized || !this._wamInstance) {
+      afterVoiceSetup(this._initPromise, () => this._isInitialized, () => this.triggerRelease(frequency, time));
+      return this;
+    }
 
     const triggerTime = time ?? this._audioContext.currentTime;
 
