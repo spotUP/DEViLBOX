@@ -98,8 +98,8 @@ it('every knob a running engine follows records a lane, and the rest have a stat
   }
   expect({ knobs: knobs.length, laned: knobs.length - silent.length, reasons }).toMatchInlineSnapshot(`
     {
-      "knobs": 1510,
-      "laned": 1299,
+      "knobs": 1511,
+      "laned": 1300,
       "reasons": {
         "a note takes it from the stored sound when it starts": 3,
         "no engine reads the instrument pan while it plays": 103,

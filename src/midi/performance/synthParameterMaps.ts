@@ -46,8 +46,6 @@ export const TB303_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'tb303.delay.time', name: 'Delay Time', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.375, unit: 'ms', formatString: '%.0f', page: 1, index: 1, ccNumber: 85, isAutomatable: true, accessibilityName: 'Delay Time' },
   { id: 'tb303.delay.feedback', name: 'Delay Fdbk', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.4, unit: '%', formatString: '%.0f%%', page: 1, index: 2, ccNumber: 86, isAutomatable: true, accessibilityName: 'Delay Feedback Amount' },
   { id: 'tb303.delay.mix', name: 'Delay Mix', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, unit: '%', formatString: '%.0f%%', page: 1, index: 3, ccNumber: 87, isAutomatable: true, accessibilityName: 'Delay Wet Dry Mix' },
-  { id: 'tb303.reverb.size', name: 'Reverb Size', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 1, index: 4, ccNumber: 91, isAutomatable: true, accessibilityName: 'Reverb Room Size' },
-  { id: 'tb303.reverb.mix', name: 'Reverb Mix', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.2, unit: '%', formatString: '%.0f%%', page: 1, index: 5, ccNumber: 92, isAutomatable: true, accessibilityName: 'Reverb Wet Dry Mix' },
 ];
 
 // ============================================================================
@@ -247,7 +245,7 @@ export const POLYSYNTH_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'polysynth.envelope.sustain', name: 'Sustain', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 6, isAutomatable: true },
   { id: 'polysynth.envelope.release', name: 'Release', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 5, defaultValue: 0.5, unit: 's', formatString: '%.2f', page: 0, index: 7, isAutomatable: true },
   // Page 1: Voices & Volume
-  { id: 'polysynth.maxPolyphony', name: 'Voices', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 1, max: 32, defaultValue: 8, page: 1, index: 0, isAutomatable: true },
+  { id: 'polysynth.maxPolyphony', name: 'Voices', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 1, max: 16, defaultValue: 8, page: 1, index: 0, isAutomatable: true },
   { id: 'polysynth.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 1, index: 1, isAutomatable: true },
 ];
 
@@ -303,7 +301,7 @@ export const METALSYNTH_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'metalsynth.resonance', name: 'Resonance', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 7000, defaultValue: 4000, unit: 'Hz', formatString: '%.0f', page: 0, index: 3, isAutomatable: true },
   { id: 'metalsynth.octaves', name: 'Octaves', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0.5, max: 4, defaultValue: 1.5, formatString: '%.1f', page: 0, index: 4, isAutomatable: true },
   { id: 'metalsynth.envelope.attack', name: 'Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 0.1, defaultValue: 0.001, unit: 's', formatString: '%.3f', page: 0, index: 5, isAutomatable: true },
-  { id: 'metalsynth.envelope.decay', name: 'Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0.01, max: 4, defaultValue: 1.4, unit: 's', formatString: '%.2f', page: 0, index: 6, isAutomatable: true },
+  { id: 'metalsynth.envelope.decay', name: 'Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0.01, max: 2, defaultValue: 1.4, unit: 's', formatString: '%.2f', page: 0, index: 6, isAutomatable: true },
   { id: 'metalsynth.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 7, isAutomatable: true },
 ];
 
@@ -336,8 +334,7 @@ export const PLUCKSYNTH_NKS_PARAMETERS: NKSParameter[] = [
 export const SAMPLER_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'sampler.attack', name: 'Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 2, defaultValue: 0, unit: 's', formatString: '%.3f', page: 0, index: 0, isAutomatable: true },
   { id: 'sampler.release', name: 'Release', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 5, defaultValue: 0.3, unit: 's', formatString: '%.2f', page: 0, index: 1, isAutomatable: true },
-  { id: 'sampler.baseUrl', name: 'Sample', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 0, defaultValue: 0, page: 0, index: 2, isAutomatable: false },
-  { id: 'sampler.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 3, isAutomatable: true },
+  { id: 'sampler.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 2, isAutomatable: true },
 ];
 
 // ============================================================================
@@ -470,9 +467,9 @@ export const WOBBLEBASS_NKS_PARAMETERS: NKSParameter[] = [
 export const STRINGMACHINE_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'stringmachine.ensemble', name: 'Ensemble', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 0, isAutomatable: true },
   { id: 'stringmachine.detune', name: 'Detune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 50, defaultValue: 15, unit: 'ct', formatString: '%.0f', page: 0, index: 1, isAutomatable: true },
-  { id: 'stringmachine.voices', name: 'Voices', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 2, max: 8, defaultValue: 4, page: 0, index: 2, isAutomatable: true },
+  { id: 'stringmachine.voices', name: 'Voices', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 2, max: 6, defaultValue: 4, page: 0, index: 2, isAutomatable: true },
   { id: 'stringmachine.filter.cutoff', name: 'Cutoff', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 20, max: 10000, defaultValue: 3000, unit: 'Hz', formatString: '%.0f', page: 0, index: 3, isAutomatable: true },
-  { id: 'stringmachine.envelope.attack', name: 'Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 3, defaultValue: 0.3, unit: 's', formatString: '%.2f', page: 0, index: 4, isAutomatable: true },
+  { id: 'stringmachine.envelope.attack', name: 'Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0.01, max: 2, defaultValue: 0.3, unit: 's', formatString: '%.2f', page: 0, index: 4, isAutomatable: true },
   { id: 'stringmachine.envelope.release', name: 'Release', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 5, defaultValue: 1, unit: 's', formatString: '%.2f', page: 0, index: 5, isAutomatable: true },
   { id: 'stringmachine.chorus', name: 'Chorus', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 6, isAutomatable: true },
   { id: 'stringmachine.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 7, isAutomatable: true },
@@ -485,11 +482,9 @@ export const FORMANTSYNTH_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'formantsynth.vowel', name: 'Vowel', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 4, defaultValue: 0, valueStrings: ['A', 'E', 'I', 'O', 'U'], page: 0, index: 0, isAutomatable: true },
   { id: 'formantsynth.formant1', name: 'Formant 1', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 200, max: 2000, defaultValue: 800, unit: 'Hz', formatString: '%.0f', page: 0, index: 1, isAutomatable: true },
   { id: 'formantsynth.formant2', name: 'Formant 2', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 500, max: 4000, defaultValue: 1200, unit: 'Hz', formatString: '%.0f', page: 0, index: 2, isAutomatable: true },
-  { id: 'formantsynth.nasality', name: 'Nasality', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, unit: '%', formatString: '%.0f%%', page: 0, index: 3, isAutomatable: true },
-  { id: 'formantsynth.vibrato', name: 'Vibrato', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.2, unit: '%', formatString: '%.0f%%', page: 0, index: 4, isAutomatable: true },
-  { id: 'formantsynth.envelope.attack', name: 'Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 2, defaultValue: 0.1, unit: 's', formatString: '%.2f', page: 0, index: 5, isAutomatable: true },
-  { id: 'formantsynth.envelope.release', name: 'Release', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 3, defaultValue: 0.5, unit: 's', formatString: '%.2f', page: 0, index: 6, isAutomatable: true },
-  { id: 'formantsynth.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 7, isAutomatable: true },
+  { id: 'formantsynth.envelope.attack', name: 'Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 2, defaultValue: 0.1, unit: 's', formatString: '%.2f', page: 0, index: 3, isAutomatable: true },
+  { id: 'formantsynth.envelope.release', name: 'Release', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 3, defaultValue: 0.5, unit: 's', formatString: '%.2f', page: 0, index: 4, isAutomatable: true },
+  { id: 'formantsynth.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 5, isAutomatable: true },
 ];
 
 // ============================================================================
@@ -535,7 +530,7 @@ export const FURNACE_FM_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'furnace.fmOp0DR', name: 'Op1 DR', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, page: 1, index: 2, isAutomatable: true },
   { id: 'furnace.fmOp0SL', name: 'Op1 SL', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 3, isAutomatable: true },
   { id: 'furnace.fmOp0RR', name: 'Op1 RR', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 4, isAutomatable: true },
-  { id: 'furnace.fmOp0DT', name: 'Op1 DT', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 5, isAutomatable: true },
+  { id: 'furnace.fmOp0DT', name: 'Op1 DT', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 3 / 7 /* stored 3 of 0..7 is no detune */, page: 1, index: 5, isAutomatable: true },
   { id: 'furnace.fmOp0MULT', name: 'Op1 Mult', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.07, page: 1, index: 6, isAutomatable: true },
   // Page 2: Operator 2
   { id: 'furnace.fmOp1TL', name: 'Op2 TL', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 0, isAutomatable: true },
@@ -543,7 +538,7 @@ export const FURNACE_FM_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'furnace.fmOp1DR', name: 'Op2 DR', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, page: 2, index: 2, isAutomatable: true },
   { id: 'furnace.fmOp1SL', name: 'Op2 SL', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 3, isAutomatable: true },
   { id: 'furnace.fmOp1RR', name: 'Op2 RR', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 4, isAutomatable: true },
-  { id: 'furnace.fmOp1DT', name: 'Op2 DT', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 2, index: 5, isAutomatable: true },
+  { id: 'furnace.fmOp1DT', name: 'Op2 DT', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 3 / 7 /* stored 3 of 0..7 is no detune */, page: 2, index: 5, isAutomatable: true },
   { id: 'furnace.fmOp1MULT', name: 'Op2 Mult', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.07, page: 2, index: 6, isAutomatable: true },
   // Page 3: Operators 3 & 4
   { id: 'furnace.fmOp2TL', name: 'Op3 TL', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 0, isAutomatable: true },
@@ -794,14 +789,10 @@ export const HARMONICSYNTH_NKS_PARAMETERS: NKSParameter[] = [
 // PINK TROMBONE (Vocal Synth)
 // ============================================================================
 export const PINKTROMBONE_NKS_PARAMETERS: NKSParameter[] = [
-  { id: 'pinktrombone.frequency', name: 'Frequency', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 0, isAutomatable: true },
-  { id: 'pinktrombone.intensity', name: 'Intensity', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 1, isAutomatable: true },
-  { id: 'pinktrombone.velum', name: 'Velum', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.01, unit: '%', formatString: '%.0f%%', page: 0, index: 2, isAutomatable: true },
-  { id: 'pinktrombone.tongueIndex', name: 'Tongue Pos', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 3, isAutomatable: true },
-  { id: 'pinktrombone.tongueDiameter', name: 'Tongue Dia', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 4, isAutomatable: true },
-  { id: 'pinktrombone.tipPosition', name: 'Tip Pos', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 5, isAutomatable: true },
-  { id: 'pinktrombone.tipDiameter', name: 'Tip Dia', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 6, isAutomatable: true },
-  { id: 'pinktrombone.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 7, isAutomatable: true },
+  { id: 'pinktrombone.velum', name: 'Velum', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.01, unit: '%', formatString: '%.0f%%', page: 0, index: 0, isAutomatable: true },
+  { id: 'pinktrombone.tongueIndex', name: 'Tongue Pos', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 1, isAutomatable: true },
+  { id: 'pinktrombone.tongueDiameter', name: 'Tongue Dia', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 2, isAutomatable: true },
+  { id: 'pinktrombone.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 3, isAutomatable: true },
 ];
 
 // ============================================================================
@@ -840,11 +831,6 @@ export const CALFMONO_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'calfmono.lfoRate', name: 'LFO Rate', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, page: 2, index: 0, isAutomatable: true },
   { id: 'calfmono.lfo1Trig', name: 'LFO Trigger', section: NKSSection.LFO, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 0, page: 2, index: 1, isAutomatable: true },
   { id: 'calfmono.vel2amp', name: 'Vel>Amp', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 2, isAutomatable: true },
-  { id: 'calfmono.lfoShape', name: 'LFO Shape', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 2, index: 3, isAutomatable: true },
-  { id: 'calfmono.lfoToOsc', name: 'LFO>Osc', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 2, index: 4, isAutomatable: true },
-  { id: 'calfmono.lfoToPw', name: 'LFO>PW', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 2, index: 5, isAutomatable: true },
-  { id: 'calfmono.lfoToFilter', name: 'LFO>Filter', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 2, index: 6, isAutomatable: true },
-  { id: 'calfmono.lfoToAmp', name: 'LFO>Amp', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 2, index: 7, isAutomatable: true },
 ];
 
 // ============================================================================
@@ -916,10 +902,6 @@ export const SYNTHV1_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'synthv1.chorusWet', name: 'Chorus', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 3, index: 1, isAutomatable: true },
   { id: 'synthv1.delayWet', name: 'Delay', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 3, index: 2, isAutomatable: true },
   { id: 'synthv1.reverbWet', name: 'Reverb', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 3, index: 3, isAutomatable: true },
-  { id: 'synthv1.out1Panning', name: 'Pan', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: -1, max: 1, defaultValue: 0, page: 3, index: 4, ccNumber: 10, isAutomatable: true },
-  { id: 'synthv1.out1Width', name: 'Width', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1, page: 3, index: 5, isAutomatable: true },
-  { id: 'synthv1.out1Volume', name: 'Master Vol', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, page: 3, index: 6, isAutomatable: true },
-  { id: 'synthv1.def1Pitchbend', name: 'Pitch Bend', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.1, page: 3, index: 7, isAutomatable: true },
 ];
 
 // ============================================================================
@@ -957,11 +939,8 @@ export const TALNOIZEMAKER_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'tal.lfo1Destination', name: 'LFO Dest', section: NKSSection.LFO, type: NKSParameterType.SELECTOR, min: 0, max: 4, defaultValue: 0, page: 3, index: 0, isAutomatable: true },
   { id: 'tal.reverbWet', name: 'Reverb', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 3, index: 1, isAutomatable: true },
   { id: 'tal.delayWet', name: 'Delay', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 3, index: 2, isAutomatable: true },
-  { id: 'tal.chorusWet', name: 'Chorus', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 3, index: 3, isAutomatable: true },
-  { id: 'tal.masterTune', name: 'Master Tune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: -1, max: 1, defaultValue: 0, page: 3, index: 4, isAutomatable: true },
-  { id: 'tal.ringMod', name: 'Ring Mod', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 3, index: 5, isAutomatable: true },
-  { id: 'tal.noiseVolume', name: 'Noise', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 3, index: 6, isAutomatable: true },
-  { id: 'tal.filterDrive', name: 'Filter Drive', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 3, index: 7, isAutomatable: true },
+  { id: 'tal.masterTune', name: 'Master Tune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: -1, max: 1, defaultValue: 0, page: 3, index: 3, isAutomatable: true },
+  { id: 'tal.filterDrive', name: 'Filter Drive', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 3, index: 4, isAutomatable: true },
 ];
 
 // ============================================================================
@@ -991,10 +970,6 @@ export const SETBFREE_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'setBfree.overdriveEnable', name: 'Overdrive', section: NKSSection.EFFECTS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 0, page: 2, index: 1, isAutomatable: true },
   { id: 'setBfree.overdriveCharacter', name: 'OD Character', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, page: 2, index: 2, isAutomatable: true },
   { id: 'setBfree.reverbMix', name: 'Reverb', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, page: 2, index: 3, isAutomatable: true },
-  { id: 'setBfree.leslieHornLevel', name: 'Horn Level', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, page: 2, index: 4, isAutomatable: true },
-  { id: 'setBfree.leslieDrumLevel', name: 'Drum Level', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, page: 2, index: 5, isAutomatable: true },
-  { id: 'setBfree.leslieHornSpeed', name: 'Horn Speed', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 6, isAutomatable: true },
-  { id: 'setBfree.leslieDrumSpeed', name: 'Drum Speed', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 7, isAutomatable: true },
 ];
 
 // ============================================================================
@@ -1031,12 +1006,8 @@ export const ZYNADDSUBFX_NKS_PARAMETERS: NKSParameter[] = [
   // Page 3: Effects
   { id: 'zyn.distortionWet', name: 'Distortion', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 3, index: 0, isAutomatable: true },
   { id: 'zyn.distortionDrive', name: 'Dist Drive', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 1, isAutomatable: true },
-  { id: 'zyn.delayWet', name: 'Delay', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 3, index: 2, isAutomatable: true },
-  { id: 'zyn.delayTime', name: 'Delay Time', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, page: 3, index: 3, isAutomatable: true },
-  { id: 'zyn.delayFeedback', name: 'Delay Fdbk', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.4, page: 3, index: 4, isAutomatable: true },
-  { id: 'zyn.eqLow', name: 'EQ Low', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: -1, max: 1, defaultValue: 0, page: 3, index: 5, isAutomatable: true },
-  { id: 'zyn.eqMid', name: 'EQ Mid', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: -1, max: 1, defaultValue: 0, page: 3, index: 6, isAutomatable: true },
-  { id: 'zyn.eqHigh', name: 'EQ High', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: -1, max: 1, defaultValue: 0, page: 3, index: 7, isAutomatable: true },
+  { id: 'zyn.eqLow', name: 'EQ Low', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: -1, max: 1, defaultValue: 0, page: 3, index: 2, isAutomatable: true },
+  { id: 'zyn.eqHigh', name: 'EQ High', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: -1, max: 1, defaultValue: 0, page: 3, index: 3, isAutomatable: true },
 ];
 
 // ============================================================================
@@ -1437,17 +1408,7 @@ export const OIDOS_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'oidos.filterHigh', name: 'Filter High', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 3, isAutomatable: true },
   { id: 'oidos.attack', name: 'Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.01, page: 1, index: 4, ccNumber: 73, isAutomatable: true },
   { id: 'oidos.release', name: 'Release', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, page: 1, index: 5, ccNumber: 72, isAutomatable: true },
-  { id: 'oidos.bSpread', name: 'B Spread', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 6, isAutomatable: true },
-  { id: 'oidos.bLow', name: 'B Low', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 7, isAutomatable: true },
   // Page 2: Additional
-  { id: 'oidos.bHigh', name: 'B High', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 0, isAutomatable: true },
-  { id: 'oidos.filterQ', name: 'Filter Q', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 1, isAutomatable: true },
-  { id: 'oidos.freqScale', name: 'Freq Scale', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 2, isAutomatable: true },
-  { id: 'oidos.noiseAmount', name: 'Noise', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 2, index: 3, isAutomatable: true },
-  { id: 'oidos.noiseBand', name: 'Noise Band', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 4, isAutomatable: true },
-  { id: 'oidos.stereoSpread', name: 'Stereo', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 5, isAutomatable: true },
-  { id: 'oidos.vibratoDepth', name: 'Vibrato', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 2, index: 6, isAutomatable: true },
-  { id: 'oidos.vibratoRate', name: 'Vib Rate', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, page: 2, index: 7, isAutomatable: true },
 ];
 
 // ============================================================================

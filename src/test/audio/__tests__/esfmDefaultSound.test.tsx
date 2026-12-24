@@ -157,6 +157,8 @@ describe('operator controls of the FM chips', () => {
     ['FurnaceOPLL', 'OPLL', 'Vibrato'],
     ['FurnaceOPLL', 'OPLL', 'Key Scale Rate'],
     ['FurnaceOPLL', 'OPLL', 'Sustain'],
+    ['FurnaceOPLL', 'OPLL', 'Operator 1 Half Sine'],
+    ['FurnaceOPLL', 'OPLL', 'Operator 2 Half Sine'],
     ['FurnaceOPN', 'YM2612', 'Level Follows Volume'],
     ['FurnaceOPM', 'YM2151', 'Level Follows Volume'],
     ['FurnaceESFM', 'ESFM', 'Level Follows Volume'],
@@ -182,6 +184,8 @@ describe('operator controls of the FM chips', () => {
       cleanup();
       stubCanvas();
       const furnace = getDefaultFurnaceConfig(synthType)!;
+      // The editor shows the controls of the chip the instrument plays on, which is the synth type in the store.
+      d.store.useInstrumentStore.setState({ instruments: [d.store.buildInstrumentConfig(7, { synthType, furnace })] });
       render(<d.Editor config={furnace} instrumentId={7} onChange={() => {}} />);
       return (label: string) => screen.queryAllByText(label).length;
     };
@@ -192,4 +196,38 @@ describe('operator controls of the FM chips', () => {
     // The OPLL carrier level has four bits.
     expect(screen.getAllByRole('slider', { name: 'Total Level' }).map((k) => k.getAttribute('aria-valuemax'))).toEqual(['63', '15']);
   });
+});
+
+describe('a controller on an FM operator', () => {
+  /** The chip register at `address` with a key held and `param` set to `value`. */
+  async function registerAfter(platform: number, synthType: SynthType, param: string, value: number, address: number): Promise<number> {
+    const ctx = new OfflineAudioContext(2, 13230, 44100);
+    const resumeRender = letEnginesStart(ctx);
+    d.setContext(ctx as unknown as AudioContext);
+    const synth = new d.Synth(platform);
+    synth.setFurnaceInstrumentIndex(513);
+    await synth.uploadInstrumentFromConfig({ ...getDefaultFurnaceConfig(synthType)! }, 'patch');
+    await synth.ready;
+    d.Engine.getInstance().getOrCreateSharedGain()?.connect(ctx.destination);
+    let read = -1;
+    void ctx.suspend(0.02).then(async () => { synth.triggerAttack('C3', 0.02, 0.8); await chipAnswer(platform); await resumeRender(); });
+    void ctx.suspend(0.1).then(async () => { synth.set(param, value); await chipAnswer(platform); await resumeRender(); });
+    void ctx.suspend(0.2).then(async () => { read = (await chipAnswer(platform))[address]; await resumeRender(); });
+    await ctx.startRendering();
+    synth.dispose();
+    return read;
+  }
+
+  // Register 80h holds sustain level (high four bits) and release rate, 60h of the OPL attack (high) and decay.
+  it.each<[SynthType, 'YM2612' | 'OPL3', string, number, number]>([
+    ['FurnaceOPN', 'YM2612', 'fmOp0SL', 0x80, 4],
+    ['FurnaceOPN', 'YM2612', 'fmOp0RR', 0x80, 0],
+    ['FurnaceOPL', 'OPL3', 'fmOp0AR', 0x60, 4],
+  ])('%s on %s: %s covers the whole range once', async (synthType, platform, param, address, shift) => {
+    const chip: number[] = [];
+    for (const value of [0, 0.25, 0.5, 0.75, 1]) {
+      chip.push(((await registerAfter(d.Platform[platform], synthType, param, value, address)) >> shift) & 15);
+    }
+    expect(chip).toEqual([0, 4, 8, 11, 15]);
+  }, 120_000);
 });

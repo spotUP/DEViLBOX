@@ -167,7 +167,7 @@ function configToBuffer(config: FurnaceConfig, synthType?: SynthType): Uint8Arra
     buf[off+5]  = op.d2r;
     buf[off+6]  = op.sl;
     buf[off+7]  = op.rr;
-    buf[off+8]  = ((op.dt ?? 0) + 128) & 0xFF; // signed → unsigned
+    buf[off+8]  = op.dt & 7; // Furnace's own value, 3 = no detune
     buf[off+9]  = op.dt2 ?? 0;
     buf[off+10] = op.rs ?? 0;
     buf[off+11] = op.am ? 1 : 0;
@@ -296,7 +296,7 @@ function bufferToConfig(data: Uint8Array, existingConfig: FurnaceConfig): Furnac
       d2r: data[off+5],
       sl: data[off+6],
       rr: data[off+7],
-      dt: (data[off+8] << 24) >> 24, // sign-extend from byte
+      dt: data[off+8] & 7,
       dt2: data[off+9],
       rs: data[off+10],
       am: data[off+11] !== 0,

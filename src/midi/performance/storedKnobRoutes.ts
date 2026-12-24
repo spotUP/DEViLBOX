@@ -1,0 +1,160 @@
+/**
+ * Where the knobs of the older pages are stored, for the knobs whose page id is not the key of a control on the synth's
+ * panel (those need no row: `routeOf` in parameterRouter.ts finds the panel control and its range).
+ *
+ * The ids stay as they are, because lanes in saved songs carry them. The ranges are those of the synth's editor. Every
+ * row is `storeOnly` unless said otherwise: the store hands the value to the running synth in the synth's own units.
+ */
+import {
+  DEFAULT_DELTAMUSIC1, DEFAULT_DELTAMUSIC2, DEFAULT_DIGMUG, DEFAULT_FC, DEFAULT_FUTUREPLAYER, DEFAULT_HIPPEL_COSO,
+  DEFAULT_SONIC_ARRANGER, DEFAULT_STARTREKKER_AM, DEFAULT_STEVE_TURNER, DEFAULT_SYMPHONIE,
+} from '../../types/instrument/defaults';
+import type { InstrumentConfig } from '../../types/instrument';
+import { FM_KNOB_FIELDS, fmOperatorKnob, type FmKnobField } from '../../lib/furnace/fmOperatorModel';
+import { furnaceEditorChipType } from '../../lib/furnace/furnaceEditorChipType';
+
+type Stored = number | boolean | string;
+export interface StoredKnobRoute {
+  path: string;
+  /** The value to store for a 0-1 turn; `stored` is what the instrument holds now. */
+  valueAt: (turn: number, stored: unknown) => Stored;
+  storeOnly?: true;
+}
+type Entry = [id: string, route: StoredKnobRoute];
+/** Key on the page, range in the config, and the config key where it is another one. */
+type Range = [key: string, min: number, max: number, configKey?: string];
+
+const inRange = (min: number, max: number) => (turn: number): number => min + turn * (max - min);
+const whole = (min: number, max: number) => (turn: number): number => Math.round(min + turn * (max - min));
+const choice = (...values: Stored[]) => (turn: number): Stored => values[Math.round(turn * (values.length - 1))];
+const nibble = (shift: 0 | 4) => (turn: number, stored: unknown): number =>
+  (Number(stored ?? 0) & (0xf0 >> shift)) | (Math.round(turn * 15) << shift);
+
+const rows = (prefix: string, block: string, scale: typeof whole, ranges: Range[]): Entry[] =>
+  ranges.map(([key, min, max, configKey = key]) => [`${prefix}.${key}`, { path: `${block}.${configKey}`, valueAt: scale(min, max), storeOnly: true }]);
+const same = (max: number, keys: string[]): Range[] => keys.map((key) => [key, 0, max]);
+
+const WAVEFORMS = choice('sine', 'square', 'sawtooth', 'triangle');
+
+const fmStoredRoute = (chipType: number, operator: number, field: FmKnobField): StoredKnobRoute | null => {
+  const knob = fmOperatorKnob(chipType, operator, field);
+  return knob?.path ? { path: `furnace.${knob.path}`, valueAt: knob.stored, storeOnly: true } : null;
+};
+
+/**
+ * Where an FM operator knob is stored depends on the chip of the instrument. Undefined: `id` is no such knob. Null: this
+ * instrument holds no such setting, and the synth's set() decides what the turn does.
+ */
+export function fmOperatorRoute(id: string, instrument: InstrumentConfig): StoredKnobRoute | null | undefined {
+  const [, operator, field] = /^furnace\.fmOp([0-3])([A-Z]+)$/.exec(id) ?? [];
+  if (!field) return undefined;
+  const { synthType, furnace } = instrument;
+  const route = fmStoredRoute(furnaceEditorChipType(synthType, furnace?.chipType ?? 0), Number(operator), field.toLowerCase() as FmKnobField);
+  if (!route?.path.startsWith('furnace.esfm.')) return route;
+  // An operator with a fixed frequency keeps the low byte of that frequency in the detune, and the chip ignores a detune.
+  const own = furnace?.esfm?.operators[Number(operator)];
+  return own && !own.fixed ? route : null;
+}
+
+export const STORED_KNOB_ROUTES: Entry[] = [
+  ...rows('tb303', 'tb303', inRange, [['tuning', -1, 1], ['waveform', 0, 1, 'oscillator.waveformBlend'], ['delay.time', 0, 1], ['delay.feedback', 0, 1], ['delay.mix', 0, 1]]),
+  ['dubsiren.oscillator.type', { path: 'dubSiren.oscillator.type', valueAt: WAVEFORMS, storeOnly: true }],
+  ['dubsiren.lfo.type', { path: 'dubSiren.lfo.type', valueAt: WAVEFORMS, storeOnly: true }],
+  ['spacelaser.laser.sweepCurve', { path: 'spaceLaser.laser.sweepCurve', valueAt: choice('exponential', 'linear'), storeOnly: true }],
+  ['synare.oscillator2.enabled', { path: 'synare.oscillator2.enabled', valueAt: choice(false, true), storeOnly: true }],
+  ...rows('synare', 'synare', inRange, [['oscillator2.detune', -24, 24]]),
+  ['sam.singMode', { path: 'sam.singmode', valueAt: choice(false, true), storeOnly: true }],
+  // Byte offsets of a DX7 voice (VCED); operator 6 comes first in it
+  ...rows('dx7', 'dx7', whole, [
+    ['algorithm', 0, 31, 'vced.134'], ['feedback', 0, 7, 'vced.135'],
+    ['op1Level', 0, 99, 'vced.121'], ['op2Level', 0, 99, 'vced.100'], ['op3Level', 0, 99, 'vced.79'],
+    ['op4Level', 0, 99, 'vced.58'], ['op5Level', 0, 99, 'vced.37'], ['op6Level', 0, 99, 'vced.16'],
+    ['lfoSpeed', 0, 99, 'vced.137'], ['lfoDelay', 0, 99, 'vced.138'], ['lfoPMD', 0, 99, 'vced.139'], ['lfoAMD', 0, 99, 'vced.140'],
+    ['lfoWaveform', 0, 5, 'vced.142'], ['transpose', 0, 48, 'vced.144'], ['program', 0, 31],
+  ]),
+  ...rows('polysynth', 'polySynth', whole, [['maxPolyphony', 1, 16, 'voiceCount']]),
+  ['chipsynth.duty', { path: 'chipSynth.pulse.duty', valueAt: choice(12.5, 25, 50, 75), storeOnly: true }],
+  ...rows('chipsynth', 'chipSynth', inRange, [['vibrato', 0, 100, 'vibrato.depth']]),
+  ...rows('stringmachine', 'stringMachine', whole, [['voices', 2, 6, 'ensemble.voices']]),
+  ...rows('formantsynth', 'formantSynth', inRange, [['formant1', 200, 2000, 'formants.f1'], ['formant2', 500, 4000, 'formants.f2']]),
+  ...rows('granular', 'granular', inRange, [['overlap', 0, 100, 'grainOverlap']]),
+  ...rows('wavetable', 'wavetable', inRange, [['tablePosition', 0, 100, 'morphPosition'], ['morphSpeed', 0.1, 20, 'morphLFORate']]),
+  // Envelope times in ms, as in the instrument; the page shows seconds
+  ...rows('harmonic', 'harmonicSynth', inRange, [
+    ['filterCutoff', 20, 20000, 'filter.cutoff'], ['filterResonance', 0, 30, 'filter.resonance'],
+    ['attack', 0, 2000, 'envelope.attack'], ['decay', 0, 2000, 'envelope.decay'], ['sustain', 0, 100, 'envelope.sustain'], ['release', 0, 5000, 'envelope.release'],
+  ]),
+  ...rows('monique', 'monique', inRange, [['filter1Reso', 0, 1, 'filter1Resonance'], ['filter1Dist', 0, 1, 'filter1Distortion']]),
+  ...rows('zyn', 'zynaddsubfx', inRange, same(1, ['eqLow', 'eqHigh'])),
+  ...rows('tulle', 'tulle', inRange, same(1, ['position', 'spray', 'scan', 'size', 'density', 'attack', 'decay', 'release', 'cutoff', 'resonance', 'delaySend', 'reverbSend', 'volume'])),
+  ...rows('bass303', 'bass303', inRange, same(1, ['cutoff', 'resonance', 'envMod', 'decay', 'accent', 'slide', 'drive', 'wave', 'tune', 'driveType', 'accentDecay', 'softAttack', 'ampDecay', 'lowCut', 'shaper', 'volume'])),
+  ...rows('waveSabre', 'wavesabre.slaughter', inRange, same(1, ['waveform', 'pulseWidth', 'cutoff', 'resonance', 'filterType', 'filterEnvAmount', 'ampAttack', 'ampDecay', 'ampSustain', 'ampRelease', 'filterAttack', 'filterDecay', 'filterSustain'])),
+  ...rows('oidos', 'oidos.synth', whole, [['seed', 0, 100], ['modes', 1, 100], ['fat', 1, 100], ['overtones', 0, 100]]),
+  ...rows('oidos', 'oidos.synth', inRange, [
+    ...same(1, ['width', 'decayLow', 'decayHigh', 'gain', 'attack', 'release']),
+    ['sharpness', -80, 20], ['harmonicity', -1, 1], ['filterLow', -120, 120], ['filterHigh', -120, 120],
+  ]),
+
+  ...rows('furnace', 'furnace', whole, [
+    ['fmALG', 0, 7, 'algorithm'], ['fmFB', 0, 7, 'feedback'],
+  ]),
+  // As on an OPN chip; `fmOperatorRoute` has the route for the chip of an instrument
+  ...[0, 1, 2, 3].flatMap((op) => FM_KNOB_FIELDS.map((field): Entry => [`furnace.fmOp${op}${field.toUpperCase()}`, fmStoredRoute(0, op, field)!])),
+
+  // ── Song formats: the ranges of their editors ─────────────────────────────────────────────────────────────────────
+  ...rows('sidmon', 'sidMon', whole, [['vibDelay', 0, 255], ['vibSpeed', 0, 63], ['vibDepth', 0, 63], ['arpSpeed', 0, 15], ['filterCutoff', 0, 255], ['filterResonance', 0, 15]]),
+  ...rows('sidmon1', 'sidmon1', whole, [
+    ...same(255, ['attackSpeed', 'decaySpeed', 'sustain', 'releaseSpeed', 'phaseShift', 'phaseSpeed']), ...same(64, ['attackMax', 'decayMin', 'releaseMin']),
+    ['finetune', 0, 1005], ['pitchFall', -128, 127],
+  ]),
+  ...rows('digmug', 'digMug', whole, [['waveBlend', 0, 63], ['waveSpeed', 0, 63], ['vibratoSpeed', 0, 63, 'vibSpeed'], ['vibratoDepth', 0, 63, 'vibDepth'], ['arpSpeed', 0, 15]]),
+  ...rows('fc', 'fc', whole, [
+    ['synthSpeed', 0, 15], ['vibSpeed', 0, 63], ['vibDepth', 0, 63],
+    ...same(255, ['vibDelay', 'atkLength', 'decLength', 'relLength']), ...same(64, ['atkVolume', 'decVolume', 'sustVolume']),
+  ]),
+  ...rows('fred', 'fred', whole, [
+    ['envelopeVol', 0, 64], ['attackSpeed', 1, 255], ['attackVolume', 0, 64, 'attackVol'], ['decaySpeed', 1, 255], ['decayVolume', 0, 64, 'decayVol'],
+    ['sustainTime', 0, 255], ['releaseSpeed', 1, 255], ['releaseVolume', 0, 64, 'releaseVol'], ['vibratoDelay', 0, 255], ['vibratoSpeed', 0, 63], ['vibratoDepth', 0, 63],
+    ['arpeggioSpeed', 1, 255], ['arpeggioLimit', 0, 16], ['pulseSpeed', 1, 255], ['pulseDelay', 0, 255], ['relative', 256, 4096],
+  ]),
+  ...rows('hippelcoso', 'hippelCoso', whole, [['volSpeed', 1, 16], ['vibratoSpeed', -128, 127, 'vibSpeed'], ['vibratoDepth', 0, 255, 'vibDepth'], ['vibratoDelay', 0, 255, 'vibDelay']]),
+  ...rows('robhubbard', 'robHubbard', whole, [['sampleVolume', 0, 64], ['divider', 0, 255], ['vibratoIdx', 0, 255]]),
+  ...rows('steveturner', 'steveTurner', whole, [
+    ...same(255, ['env1Duration', 'env2Duration', 'oscLoop', 'vibratoDelay', 'vibratoSpeed', 'vibratoMaxDepth', 'initDelay', 'priority']),
+    ['env1Delta', -128, 127], ['env2Delta', -128, 127], ['oscDelta', -128, 127], ['decayDelta', -128, 127], ['oscCount', 0, 65535], ['pitchShift', 0, 7], ['chain', 0, 32],
+  ]),
+  ...rows('davidwhittaker', 'davidWhittaker', whole, [['defaultVolume', 0, 64], ['vibratoSpeed', 0, 255], ['vibratoDepth', 0, 255]]),
+  ...rows('symphonie', 'symphonie', whole, [['tune', -48, 48], ['fineTune', -128, 127], ['multiChannel', 0, 3], ['sampledFrequency', 4000, 48000]]),
+  ['symphonie.noDsp', { path: 'symphonie.noDsp', valueAt: choice(false, true), storeOnly: true }],
+  ...rows('deltamusic1', 'deltaMusic1', whole, [
+    ...same(255, ['attackStep', 'attackDelay', 'decayStep', 'decayDelay', 'releaseStep', 'releaseDelay', 'vibratoWait', 'vibratoStep', 'vibratoLength', 'portamento']),
+    ['sustain', 0, 65535], ['bendRate', -128, 127], ['tableDelay', 0, 127],
+  ]),
+  ...rows('deltamusic2', 'deltaMusic2', whole, [['pitchBend', 0, 65535]]),
+  // The editor reaches 65535 for speed, level and portamento; the synth's own knob stops at 255, where they are playable
+  ...rows('sonicarranger', 'sonicArranger', whole, [...same(255, ['vibratoSpeed', 'vibratoLevel', 'vibratoDelay', 'portamentoSpeed']), ['fineTuning', -128, 127], ['effect', 0, 17], ['effectArg1', 0, 127]]),
+  ...rows('jamcracker', 'jamCracker', whole, [['phaseDelta', 0, 255]]),
+  ...rows('futureplayer', 'futurePlayer', whole, [
+    ...same(255, ['attackRate', 'attackPeak', 'decayRate', 'sustainLevel', 'sustainTarget', 'releaseRate', 'pitchMod1Delay', 'pitchMod2Delay', 'sampleMod1Delay']),
+    ['sustainRate', 0, 127], ...same(7, ['pitchMod1Shift', 'pitchMod2Shift', 'sampleMod1Shift']),
+  ]),
+  ...rows('startrekker', 'startrekkerAM', whole, [['waveform', 0, 3], ['attackTarget', -256, 256], ['attackRate', 0, 256], ['decayTarget', -256, 256], ['decayRate', 0, 256], ['sustainCount', 0, 999], ['releaseRate', 0, 256], ['vibratoAmplitude', -256, 256, 'vibAmplitude'], ['attack2Target', -256, 256], ['attack2Rate', 0, 256], ['vibratoFreqStep', -256, 256, 'vibFreqStep'], ['periodShift', 0, 15]]),
+  ...rows('gtultra', 'gtUltra', whole, [['firstwave', 0, 255], ['vibdelay', 0, 255], ['gatetimer', 0, 255]]),
+  // One byte holds attack and decay, one sustain and release
+  ['gtultra.attack', { path: 'gtUltra.ad', valueAt: nibble(4), storeOnly: true }],
+  ['gtultra.decay', { path: 'gtUltra.ad', valueAt: nibble(0), storeOnly: true }],
+  ['gtultra.sustain', { path: 'gtUltra.sr', valueAt: nibble(4), storeOnly: true }],
+  ['gtultra.release', { path: 'gtUltra.sr', valueAt: nibble(0), storeOnly: true }],
+  // Not storeOnly: set() moves the voices that are sounding, the store the instrument
+  ...rows('hively', 'hively', whole, [
+    ['filterSpeed', 0, 63], ['filterLower', 0, 63, 'filterLowerLimit'], ['filterUpper', 0, 63, 'filterUpperLimit'],
+    ['vibratoSpeed', 0, 63], ['vibratoDepth', 0, 15], ['squareSpeed', 0, 63],
+  ]).map(([id, { path, valueAt }]): Entry => [id, { path, valueAt }]),
+];
+
+/** What a knob starts from when the instrument has no block of its synth yet, as the synth's editor does. */
+export const EMPTY_BLOCK_START: Readonly<Record<string, object>> = {
+  deltaMusic1: DEFAULT_DELTAMUSIC1, deltaMusic2: DEFAULT_DELTAMUSIC2, digMug: DEFAULT_DIGMUG, fc: DEFAULT_FC, futurePlayer: DEFAULT_FUTUREPLAYER,
+  hippelCoso: DEFAULT_HIPPEL_COSO, sonicArranger: DEFAULT_SONIC_ARRANGER, startrekkerAM: DEFAULT_STARTREKKER_AM, steveTurner: DEFAULT_STEVE_TURNER,
+  symphonie: DEFAULT_SYMPHONIE,
+};

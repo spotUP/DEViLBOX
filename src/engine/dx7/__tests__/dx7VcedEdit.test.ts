@@ -1,4 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { STORED_KNOB_ROUTES } from '@/midi/performance/storedKnobRoutes';
+import { DX7Synth } from '../DX7Synth';
 import { mergeVced, nameToVced, vcedDelta, vcedName } from '../dx7VcedEdit';
 
 describe('DX7 VCED edit helpers', () => {
@@ -19,5 +21,13 @@ describe('DX7 VCED edit helpers', () => {
     expect(bytes['150']).toBe(32);
     expect(vcedName(bytes)).toBe('Brass');
     expect(vcedName({})).toBe('');
+  });
+  it('an operator level knob writes the output level byte of its own operator, the same one the store writes', () => {
+    for (const [op, byte] of [[1, 121], [2, 100], [3, 79], [4, 58], [5, 37], [6, 16]]) {
+      const setVcedParam = vi.fn();
+      DX7Synth.prototype.set.call({ setVcedParam } as unknown as DX7Synth, `op${op}Level`, 80);
+      expect(setVcedParam.mock.calls).toEqual([[byte, 80]]);
+      expect(STORED_KNOB_ROUTES.find(([id]) => id === `dx7.op${op}Level`)![1].path).toBe(`dx7.vced.${byte}`);
+    }
   });
 });

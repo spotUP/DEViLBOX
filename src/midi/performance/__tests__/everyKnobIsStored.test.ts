@@ -4,7 +4,7 @@
  * finish after an import and would leave a waiting store write for the next test.
  */
 import { it, expect, vi } from 'vitest';
-import type { SynthType } from '@typedefs/instrument';
+import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 
 const live = new Map<number, Record<string, unknown>>();
 vi.mock('@engine/ToneEngine', () => ({
@@ -16,7 +16,9 @@ import { createDefaultInstrument } from '@/stores/instrument/presetOps';
 import { applySynthTypeDefaults } from '@/stores/instrument/synthTypeDefaults';
 import { SYNTH_LAYOUTS } from '@/constants/synthLayouts';
 import { SYNTH_PARAMETER_MAPS } from '../synthParameterMaps';
-import { routeParameterToEngine } from '../parameterRouter';
+import { FurnaceDispatchSynth } from '@engine/furnace-dispatch/FurnaceDispatchSynth';
+import { FurnaceDispatchPlatform as P } from '@engine/furnace-dispatch/FurnaceDispatchEngine';
+import { knobLaneMoves, knobValue, ownKnobLanes, routeParameterToEngine } from '../parameterRouter';
 import { NKSParameterType, type NKSParameter } from '../types';
 
 let frames: FrameRequestCallback[] = [];
@@ -28,27 +30,19 @@ const keyOf = (p: NKSParameter) => p.id.slice(p.id.indexOf('.') + 1);
 /**
  * Known faults, by the first type that has the page: how many of its knobs only call set() on the live synth, so a turn
  * is not in the saved song (and does nothing where set() lacks the key). Lower a number when knobs get a route in
- * STANDALONE_ROUTES or PARAMETER_ROUTES; never raise one.
+ * STORED_KNOB_ROUTES; never raise one. KlysSynth is no fault: its set() edits the stored instrument itself, and is a mock
+ * here.
  */
 const NOT_STORED: Record<string, number> = {
-  TB303: 14, DubSiren: 15, SpaceLaser: 15, Synare: 16, V2: 24, Sam: 2, DX7: 16, OPL3: 16, Geonkick: 13, OpenWurli: 5,
-  PolySynth: 1, MetalSynth: 1, Sampler: 2, DrumMachine: 8, ChipSynth: 5, PWMSynth: 1, StringMachine: 3,
-  FormantSynth: 4, GranularSynth: 8, Wavetable: 8, BuzzM3: 8, BuzzDynamite6: 8, BuzzKick: 6, BuzzKickXP: 8,
-  BuzzTrilok: 3, BuzzFreqBomb: 7, BuzzDTMF: 4, Furnace: 24, FurnaceNES: 4, FurnaceGB: 5, FurnaceC64: 7, BuzzM4: 8,
-  Vital: 8, Odin2: 8, Surge: 8, Monique: 8, HarmonicSynth: 8, PinkTrombone: 8, DECtalk: 3, ChiptuneModule: 3,
-  CalfMono: 24, RaffoSynth: 24, SynthV1: 32, TalNoizeMaker: 32, SetBfree: 24, ZynAddSubFX: 32, Sfizz: 10, MdaDX10: 16,
-  Tulle: 13, Bass303: 16, MdaEPiano: 12, MdaJX10: 24, Oidos: 24, WaveSabreSynth: 16, SoundMonSynth: 8, SidMonSynth: 7,
-  SidMon1Synth: 13, DigMugSynth: 6, FCSynth: 10, FredSynth: 16, TFMXSynth: 2, HippelCoSoSynth: 4, RobHubbardSynth: 4,
-  SteveTurnerSynth: 15, DavidWhittakerSynth: 4, SymphonieSynth: 8, DeltaMusic1Synth: 14, DeltaMusic2Synth: 2,
-  SonicArrangerSynth: 8, JamCrackerSynth: 4, FuturePlayerSynth: 14, OctaMEDSynth: 1, StartrekkerAMSynth: 12,
-  GTUltraSynth: 7, HivelySynth: 8, UADESynth: 2, KlysSynth: 28, TR909: 16, D50: 15, ZxtuneSynth: 3, PreTrackerSynth: 1,
-  AsapSynth: 2, PxtoneSynth: 1, OrganyaSynth: 3,
+  TB303: 1, Geonkick: 13, MetalSynth: 1, DrumMachine: 4, ChipSynth: 3, StringMachine: 2, GranularSynth: 2, BuzzM3: 7,
+  BuzzDynamite6: 8, BuzzKick: 5, BuzzKickXP: 7, BuzzTrilok: 2, BuzzFreqBomb: 6, BuzzDTMF: 3, Furnace: 1,
+  FurnaceNES: 3, FurnaceGB: 4, FurnaceC64: 6, BuzzM4: 7, Vital: 7, Odin2: 8, Surge: 7, Monique: 2, ChiptuneModule: 3,
+  WaveSabreSynth: 13, SoundMonSynth: 7, SidMon1Synth: 2, TFMXSynth: 1, RobHubbardSynth: 1, DavidWhittakerSynth: 1,
+  SymphonieSynth: 2, JamCrackerSynth: 2, HivelySynth: 1, UADESynth: 1, KlysSynth: 28, TR909: 10, ZxtuneSynth: 2,
+  AsapSynth: 1, OrganyaSynth: 2,
 };
 /** Knobs that store more than the panel of the synth can show: the store path and the reach of the knob. */
-const PAST_THE_PANEL = [
-  'metalsynth.envelope.decay 10..4000, panel 0..2000',
-  'stringmachine.envelope.attack 0..3000, panel 10..2000',
-];
+const PAST_THE_PANEL: string[] = [];
 const leaves = (o: unknown, pre = '', out: Record<string, unknown> = {}): Record<string, unknown> => {
   if (o && typeof o === 'object' && !ArrayBuffer.isView(o)) for (const [k, v] of Object.entries(o)) leaves(v, pre ? `${pre}.${k}` : k, out);
   else out[pre] = o;
@@ -92,6 +86,99 @@ it('stores each knob of every page, within the range of the panel, except the fa
       }
     }
   }
-  expect(Object.entries(notStored).filter(([t, n]) => n > (NOT_STORED[t] ?? 0))).toEqual([]);
+  expect(notStored).toEqual(NOT_STORED);
   expect(pastThePanel.sort()).toEqual(PAST_THE_PANEL);
 }, 60000);
+
+/** Turns one knob through the router; what the running synth's set() was given comes back in `set`. */
+function turned(type: SynthType, id: string, to: number, change: (i: InstrumentConfig) => void = () => {}) {
+  const set = vi.fn();
+  const late = frames; frames = []; late.forEach((f) => f(0)); // writes the knobs of an earlier test left waiting
+  live.clear();
+  live.set((1 << 16) | 0xffff, { set });
+  const fresh = createDefaultInstrument(1);
+  applySynthTypeDefaults(fresh, type, false);
+  change(fresh);
+  useInstrumentStore.setState({ instruments: [structuredClone(fresh)], currentInstrumentId: 1 });
+  const before = useInstrumentStore.getState().instruments[0];
+  routeParameterToEngine(id, to, 1);
+  const run = frames; frames = []; run.forEach((f) => f(0));
+  return { before, after: useInstrumentStore.getState().instruments[0], set };
+}
+
+/** The chip command of the live synth, [operator, value]; null when it sends none. */
+function commandOf(platformType: number, param: string, value: number): [number, number] | null {
+  const dispatch = vi.fn();
+  FurnaceDispatchSynth.prototype.set.call(
+    { currentChannel: 0, chipKey: platformType, platformType, engine: { dispatch } } as unknown as FurnaceDispatchSynth, param, value);
+  return dispatch.mock.calls.length ? [dispatch.mock.calls[0][2], dispatch.mock.calls[0][3]] : null;
+}
+
+/** The stored operator each command operator reaches: `orderedOps` and the FM_* cases in Furnace's engine/platform. */
+const DISPLAY_ORDER = [0, 2, 1, 3];
+const CHIPS: Array<[SynthType, number, number[]]> = [
+  ['Furnace', P.GENESIS, DISPLAY_ORDER], ['FurnaceOPN', P.GENESIS, DISPLAY_ORDER], ['FurnaceOPNA', P.YM2608, DISPLAY_ORDER], ['FurnaceOPNB', P.YM2610, DISPLAY_ORDER],
+  ['FurnaceOPM', P.ARCADE, DISPLAY_ORDER], ['FurnaceOPZ', P.OPZ, DISPLAY_ORDER],
+  ['FurnaceOPL', P.OPL3, [0, 1]], ['FurnaceOPLL', P.OPLL, [0, 1]], ['FurnaceVRC7', P.VRC7, [0, 1]], ['FurnaceESFM', P.ESFM, [0, 1, 2, 3]],
+];
+
+it.each(CHIPS)('%s: an FM operator knob stores the operator and the value the live chip gets, and reads them back', (type, platform, order) => {
+  const wrong: string[] = [];
+  for (const field of ['TL', 'AR', 'DR', 'SL', 'RR', 'DT', 'MULT']) {
+    for (const op of [0, 1, 2, 3]) {
+      const id = `furnace.fmOp${op}${field}`;
+      for (const to of [0, 0.3, 0.8, 1]) {
+        const { before, after } = turned(type, id, to);
+        const [was, is] = [leaves(before), leaves(after)];
+        const command = commandOf(platform, `fmOp${op}${field}`, to);
+        const esfmDetune = type === 'FurnaceESFM' && field === 'DT';
+        const path = `furnace.${esfmDetune ? 'esfm.' : ''}operators.${order[op]}.${field.toLowerCase()}`;
+        const expected = { ...was };
+        const heard = command && op < order.length;
+        if (heard) expected[path] = command[1] - (esfmDetune ? 0x80 : 0);
+        for (const k of new Set([...Object.keys(is), ...Object.keys(expected)])) {
+          if (is[k] !== expected[k]) wrong.push(`${id} ${to}: ${k} is ${String(is[k])}, not ${String(expected[k])}`);
+        }
+        if (!heard) continue;
+        // The way back: the lane value of the stored knob gives the same command again
+        const shown = knobValue(id, after);
+        if (shown === null || commandOf(platform, `fmOp${op}${field}`, shown)?.[1] !== command[1]) wrong.push(`${id} ${to}: shows ${String(shown)}`);
+        const onPage = SYNTH_PARAMETER_MAPS[type]!.some((p) => p.id === id);
+        const moves = is[path] === was[path] || !onPage ? [] : [{ param: id, value: shown }];
+        if (JSON.stringify(knobLaneMoves(before, after)) !== JSON.stringify(moves)) wrong.push(`${id} ${to}: records ${JSON.stringify(knobLaneMoves(before, after))}`);
+      }
+    }
+  }
+  expect(wrong).toEqual([]);
+});
+
+it('no other instrument field is written with an ESFM detune, and a fixed operator keeps its frequency', () => {
+  expect(Object.keys(turned('FurnaceESFM', 'furnace.fmOp2DT', 1).after.furnace!.esfm!)).toEqual(['noise', 'operators']);
+  const fixed = turned('FurnaceESFM', 'furnace.fmOp2DT', 1, (i) => { i.furnace!.esfm!.operators[2].fixed = true; });
+  expect(fixed.after).toEqual(fixed.before);
+});
+
+it('an instrument still held as the bytes of a .fur file also gets the turn on the running synth', () => {
+  expect(turned('FurnaceOPN', 'furnace.fmOp1TL', 0.5).set).not.toHaveBeenCalled();
+  const { set, after } = turned('FurnaceOPN', 'furnace.fmOp1TL', 0.5, (i) => { i.furnace!.rawBinaryData = new Uint8Array([0x49, 0x4e, 0x53, 0x32, 0]); });
+  expect(set).toHaveBeenCalledWith('fmOp1TL', 0.5);
+  expect(after.furnace!.operators[2].tl).toBe(64);
+});
+
+it('an edit of a stored knob with another range records the 0-1 lane value, not the clipped setting', () => {
+  const { before, after } = turned('DX7', 'dx7.op1Level', 0.5);
+  expect(knobLaneMoves(before, after)).toEqual([{ param: 'dx7.op1Level', value: expect.closeTo(0.5, 1) }]);
+  expect(ownKnobLanes(after).map((l) => l.path.join('.'))).not.toContain('dx7.vced.121');
+});
+
+it('starts the FM detune knobs at no detune, which is stored as 3', () => {
+  for (const id of ['furnace.fmOp0DT', 'furnace.fmOp1DT']) {
+    const knob = SYNTH_PARAMETER_MAPS.Furnace!.find((p) => p.id === id)!;
+    const fresh = createDefaultInstrument(1);
+    applySynthTypeDefaults(fresh, 'Furnace', false);
+    useInstrumentStore.setState({ instruments: [fresh], currentInstrumentId: 1 });
+    routeParameterToEngine(id, knob.defaultValue, 1);
+    const run = frames; frames = []; run.forEach((f) => f(0));
+    expect(useInstrumentStore.getState().instruments[0].furnace!.operators[DISPLAY_ORDER[Number(id.at(-3))]].dt).toBe(3);
+  }
+});

@@ -43,7 +43,7 @@ export interface FurnaceOperatorConfig {
   d2r: number;       // Decay 2 Rate / Sustain Rate 0-31
   sl: number;        // Sustain Level 0-15
   rr: number;        // Release Rate 0-15
-  dt: number;        // Detune -3 to +3 (signed)
+  dt: number;        // Detune as Furnace stores it: 0-7, 3 = none (see @lib/furnace/fmOperatorModel)
   dt2?: number;      // Detune 2 / Coarse tune 0-3 (OPM/OPZ)
   rs?: number;       // Rate Scaling 0-3
 

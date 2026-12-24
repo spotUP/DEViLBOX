@@ -70,7 +70,7 @@ describe.each(CHIPS)('$label preset list', ({ synthType, label }) => {
         expect(o.tl).toBeGreaterThanOrEqual(0); expect(o.tl).toBeLessThanOrEqual(127);
         for (const k of ['ar', 'dr', 'd2r'] as const) { expect(o[k]).toBeGreaterThanOrEqual(0); expect(o[k]).toBeLessThanOrEqual(31); }
         for (const k of ['sl', 'rr', 'mult'] as const) { expect(o[k]).toBeGreaterThanOrEqual(0); expect(o[k]).toBeLessThanOrEqual(15); }
-        expect(o.dt).toBeGreaterThanOrEqual(-3); expect(o.dt).toBeLessThanOrEqual(3);
+        expect(o.dt).toBeGreaterThanOrEqual(0); expect(o.dt).toBeLessThanOrEqual(6); // stored detune, 3 = none
       }
       // a carrier that is silent (tl 127 or ar 0) would make the voice mute
       const cars = fmCarrierStorageIndices(f.algorithm, 4).map((i: number) => f.operators[i]);

@@ -6,6 +6,7 @@
  */
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import { DEFAULT_FURNACE, type FurnaceConfig, type InstrumentConfig } from '@/types/instrument';
+import { fmDetuneFromRegister } from '@lib/furnace/fmOperatorModel';
 import { buildPmdGrid, pmdHeader, PMD_ROWS_PER_PATTERN, type PmdInstrument } from './PMDGrid';
 import { emptyCell } from './SeanConnollyGrid';
 
@@ -49,9 +50,8 @@ function toInstrument(file: Uint8Array, source: PmdInstrument, id: number): Inst
     furnace.algorithm = v[24] & 7;
     furnace.feedback = (v[24] >> 3) & 7;
     furnace.operators = [0, 1, 2, 3].map((op) => {
-      const detune = (v[op] >> 4) & 7;
       return {
-        enabled: true, mult: v[op] & 15, dt: detune > 3 ? -(detune & 3) : detune, tl: v[4 + op] & 0x7f,
+        enabled: true, mult: v[op] & 15, dt: fmDetuneFromRegister(v[op] >> 4), tl: v[4 + op] & 0x7f,
         rs: v[8 + op] >> 6, ar: v[8 + op] & 31, am: (v[12 + op] & 0x80) !== 0, dr: v[12 + op] & 31,
         d2r: v[16 + op] & 31, sl: v[20 + op] >> 4, rr: v[20 + op] & 15,
       };

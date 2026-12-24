@@ -23,14 +23,20 @@ import { OPNB_VOICE_KINDS, isOpnbChipType, opnbFirstChannel, opnbVoiceKind, with
 import { TabStrip } from '@components/ui/TabStrip';
 import { resolveColor, toneColor, type ControlTone } from '@components/ui/controlColor';
 import {
+  CHIP_ESFM,
   FM_FEEDBACK_OPERATOR,
   FM_OPERATOR_PARAMETER_LABELS,
   SSG_ENVELOPE_SHAPES,
   describeFmAlgorithm,
   fmAlgorithmCount,
+  fmDetuneFromSigned,
+  fmDetuneToSigned,
+  fmMaxTotalLevel,
   fmOperatorDisplayOrder,
   formatSignedValue,
+  getChipParameterRanges,
   isFmCarrier,
+  type ChipParameterRanges,
   type FmOperatorParameter,
 } from '@lib/furnace/fmOperatorModel';
 import { Cpu, Activity, Zap, Waves, Volume2, Music, Settings, FileUp, Plus, Trash2, ChevronUp, ChevronDown } from 'lucide-react';
@@ -49,173 +55,11 @@ import { WavetableListEditor, type WavetableData } from './WavetableEditor';
 import { ScrollLockContainer } from '@components/ui/ScrollLockContainer';
 import { EnvelopeVisualization, WaveformThumbnail, FMAlgorithmDiagram } from '@components/instruments/shared';
 import { getToneEngine } from '@engine/ToneEngine';
+import { furnaceEditorChipType } from '@/lib/furnace/furnaceEditorChipType';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 
 import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 import { useThemeRevision } from '@hooks/useThemeRevision';
-// ============================================================================
-// CHIP-SPECIFIC PARAMETER RANGES (from Furnace insEdit.cpp)
-// ============================================================================
-
-interface ChipParameterRanges {
-  tl: { min: number; max: number };
-  ar: { min: number; max: number };
-  dr: { min: number; max: number };
-  d2r: { min: number; max: number };
-  rr: { min: number; max: number };
-  sl: { min: number; max: number };
-  mult: { min: number; max: number };
-  dt: { min: number; max: number };
-  dt2?: { min: number; max: number };
-  rs: { min: number; max: number };
-  ksl?: { min: number; max: number };
-  ws?: { min: number; max: number };
-  hasD2R: boolean;
-  hasSSG: boolean;
-  hasWS: boolean;
-  hasDT2: boolean;
-  isOPZ: boolean;
-  /** ESFM: no algorithm; every operator routes itself. Amplitude and vibrato depth are one bit per operator. */
-  isESFM?: boolean;
-  opCount: number;
-}
-
-const CHIP_ESFM = 49;
-
-function getChipParameterRanges(chipType: number): ChipParameterRanges {
-  // OPN/OPN2/OPNA/OPNB (YM2612, YM2608, YM2610)
-  if ([0, 13, 14].includes(chipType)) {
-    return {
-      tl: { min: 0, max: 127 },
-      ar: { min: 0, max: 31 },
-      dr: { min: 0, max: 31 },
-      d2r: { min: 0, max: 31 },
-      rr: { min: 0, max: 15 },
-      sl: { min: 0, max: 15 },
-      mult: { min: 0, max: 15 },
-      dt: { min: -3, max: 3 },
-      rs: { min: 0, max: 3 },
-      hasD2R: true,
-      hasSSG: true,
-      hasWS: false,
-      hasDT2: false,
-      isOPZ: false,
-      opCount: 4,
-    };
-  }
-
-  // OPM (YM2151)
-  if (chipType === 1) {
-    return {
-      tl: { min: 0, max: 127 },
-      ar: { min: 0, max: 31 },
-      dr: { min: 0, max: 31 },
-      d2r: { min: 0, max: 31 },
-      rr: { min: 0, max: 15 },
-      sl: { min: 0, max: 15 },
-      mult: { min: 0, max: 15 },
-      dt: { min: -3, max: 3 },
-      dt2: { min: 0, max: 3 },
-      rs: { min: 0, max: 3 },
-      hasD2R: true,
-      hasSSG: false,
-      hasWS: false,
-      hasDT2: true,
-      isOPZ: false,
-      opCount: 4,
-    };
-  }
-
-  // OPL/OPL2/OPL3 (YMF262, YM3812), ESFM (same operator registers)
-  if ([2, 23, 26, CHIP_ESFM].includes(chipType)) {
-    return {
-      tl: { min: 0, max: 63 },
-      ar: { min: 0, max: 15 },
-      dr: { min: 0, max: 15 },
-      d2r: { min: 0, max: 0 }, // OPL has no D2R
-      rr: { min: 0, max: 15 },
-      sl: { min: 0, max: 15 },
-      mult: { min: 0, max: 15 },
-      dt: { min: 0, max: 0 }, // OPL has no detune
-      rs: { min: 0, max: 0 }, // OPL uses KSL instead
-      ksl: { min: 0, max: 3 },
-      ws: { min: 0, max: 7 },
-      hasD2R: false,
-      hasSSG: false,
-      hasWS: true,
-      hasDT2: false,
-      isOPZ: false,
-      isESFM: chipType === CHIP_ESFM,
-      opCount: 4,
-    };
-  }
-
-  // OPLL (YM2413)
-  if (chipType === 11) {
-    return {
-      tl: { min: 0, max: 63 }, // Modulator: 63, Carrier: 15
-      ar: { min: 0, max: 15 },
-      dr: { min: 0, max: 15 },
-      d2r: { min: 0, max: 0 },
-      rr: { min: 0, max: 15 },
-      sl: { min: 0, max: 15 },
-      mult: { min: 0, max: 15 },
-      dt: { min: 0, max: 0 },
-      rs: { min: 0, max: 0 },
-      ksl: { min: 0, max: 3 },
-      hasD2R: false,
-      hasSSG: false,
-      hasWS: false,
-      hasDT2: false,
-      isOPZ: false,
-      opCount: 2,
-    };
-  }
-
-  // OPZ (YM2414)
-  if (chipType === 22) {
-    return {
-      tl: { min: 0, max: 127 },
-      ar: { min: 0, max: 31 },
-      dr: { min: 0, max: 31 },
-      d2r: { min: 0, max: 31 },
-      rr: { min: 0, max: 15 },
-      sl: { min: 0, max: 15 },
-      mult: { min: 0, max: 15 },
-      dt: { min: -3, max: 3 },
-      dt2: { min: 0, max: 3 },
-      rs: { min: 0, max: 3 },
-      ksl: { min: 0, max: 3 }, // envelope shift on this chip (tx81z.cpp:645)
-      ws: { min: 0, max: 7 },
-      hasD2R: true,
-      hasSSG: false,
-      hasWS: true,
-      hasDT2: true,
-      isOPZ: true,
-      opCount: 4,
-    };
-  }
-
-  // Default (OPN-style)
-  return {
-    tl: { min: 0, max: 127 },
-    ar: { min: 0, max: 31 },
-    dr: { min: 0, max: 31 },
-    d2r: { min: 0, max: 31 },
-    rr: { min: 0, max: 15 },
-    sl: { min: 0, max: 15 },
-    mult: { min: 0, max: 15 },
-    dt: { min: -3, max: 3 },
-    rs: { min: 0, max: 3 },
-    hasD2R: true,
-    hasSSG: true,
-    hasWS: false,
-    hasDT2: false,
-    isOPZ: false,
-    opCount: 4,
-  };
-}
-
 // ============================================================================
 // FM ALGORITHM DIAGRAM (from Furnace drawAlgorithm)
 // ============================================================================
@@ -342,9 +186,10 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
 
   // ESFM is chip id 49 on a new instrument and instrument type 55 on an import (49 is another chip there).
   const isEsfm = synthType === 'FurnaceESFM' || !!config.esfm;
-  const chipName = getChipName(isEsfm ? CHIP_ESFM : config.chipType);
-  const category = isEsfm ? 'FM' : getChipCategory(config.chipType);
-  const paramRanges = useMemo(() => getChipParameterRanges(isEsfm ? CHIP_ESFM : config.chipType), [isEsfm, config.chipType]);
+  const chipType = isEsfm ? CHIP_ESFM : furnaceEditorChipType(synthType, config.chipType);
+  const chipName = getChipName(chipType);
+  const category = isEsfm ? 'FM' : getChipCategory(chipType);
+  const paramRanges = useMemo(() => getChipParameterRanges(chipType), [chipType]);
   const hasOpMacros = config.opMacroArrays?.some(arr => arr && arr.length > 0) ?? false;
 
   // config.operators is in Furnace storage order; the editor shows operators 1-4 as on the chip.
@@ -359,7 +204,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
   const macroStorageIndex = macroOperator === null ? null : displayOrder[macroOperator - 1] ?? null;
 
   // YM2610 / YM2610B: one chip, four voice kinds. Only the FM kind has operators.
-  const neoKind = isOpnbChipType(config.chipType) ? opnbVoiceKind(config.divInsType) : null;
+  const neoKind = isOpnbChipType(chipType) ? opnbVoiceKind(config.divInsType) : null;
   const showFmPanels = category === "FM" && (!neoKind || neoKind.id === 'fm');
   // Neo Geo voices take nullsound's limits per voice kind; other chips take their synth's profile.
   const voiceProfile = neoKind ? NEOGEO_MACRO_PROFILES[neoKind.id] : macroProfile;
@@ -375,7 +220,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
     if (!kind) return;
     const updates: Partial<FurnaceConfig> = {
       divInsType: kind.divInsType,
-      previewChannel: opnbFirstChannel(config.chipType, kind.divInsType),
+      previewChannel: opnbFirstChannel(chipType, kind.divInsType),
     };
     if (kind.id === 'ssg') updates.macros = withSsgDefaultMacros(configRef.current.macros).macros;
     pushLiveUpdate(updates);
@@ -420,7 +265,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
         <MacroListEditor
           macros={config.macros}
           onChange={(macros) => onChange({ macros: macros as FurnaceMacro[] })}
-          chipType={config.chipType}
+          chipType={chipType}
           hideTypes={studioLanesShown ? STUDIO_MACRO_TYPES : undefined}
           labels={isSnes ? SNES_MACRO_LABELS : voiceProfile?.labels}
           ranges={voiceProfile?.ranges}
@@ -438,7 +283,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
             newOpArrays[macroStorageIndex] = macros as FurnaceMacro[];
             onChange({ opMacroArrays: newOpArrays });
           }}
-          chipType={config.chipType}
+          chipType={chipType}
         />
       )}
     </>
@@ -603,32 +448,48 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
                   />
                 </div>
               </div>
-              <div className="pt-3 border-t border-dark-border">
-                <PanelTitle>Low Frequency Oscillator</PanelTitle>
-                <div className="flex flex-wrap gap-4 mt-2">
-                  <Knob
-                    label="Pitch Sensitivity"
-                    value={config.fms ?? 0}
-                    min={0}
-                    max={7}
-                    onChange={(v) => pushLiveUpdate({ fms: Math.round(v) })}
-                    size="md"
-                    tone="highlight"
-                    paramKey="furnace.fms"
-                    formatValue={formatInteger}
-                  />
-                  <Knob
-                    label="Amplitude Sensitivity"
-                    value={config.ams ?? 0}
-                    min={0}
-                    max={3}
-                    onChange={(v) => pushLiveUpdate({ ams: Math.round(v) })}
-                    size="md"
-                    tone="highlight"
-                    formatValue={formatInteger}
-                  />
+              {chipType === 11 ? (
+                // The OPLL has no sensitivity settings: Furnace keeps the half-sine bits in these two fields (opll.cpp:461).
+                <div className="pt-3 border-t border-dark-border">
+                  <PanelTitle>Half Sine Waves</PanelTitle>
+                  <div className="flex flex-wrap gap-4 mt-2">
+                    <Toggle label="Operator 1 Half Sine" value={((config.ams ?? 0) & 1) !== 0} disabled={!!config.opllPreset}
+                      onChange={(on) => pushLiveUpdate({ ams: on ? 1 : 0 })} tone="highlight" size="sm" />
+                    <Toggle label="Operator 2 Half Sine" value={((config.fms ?? 0) & 1) !== 0} disabled={!!config.opllPreset}
+                      onChange={(on) => pushLiveUpdate({ fms: on ? 1 : 0 })} tone="highlight" size="sm" />
+                  </div>
+                  {!!config.opllPreset && (
+                    <p className="text-[10px] text-text-muted mt-2">This instrument plays preset {config.opllPreset} of the chip, which has its own waveforms.</p>
+                  )}
                 </div>
-              </div>
+              ) : (
+                <div className="pt-3 border-t border-dark-border">
+                  <PanelTitle>Low Frequency Oscillator</PanelTitle>
+                  <div className="flex flex-wrap gap-4 mt-2">
+                    <Knob
+                      label="Pitch Sensitivity"
+                      value={config.fms ?? 0}
+                      min={0}
+                      max={7}
+                      onChange={(v) => pushLiveUpdate({ fms: Math.round(v) })}
+                      size="md"
+                      tone="highlight"
+                      paramKey="furnace.fms"
+                      formatValue={formatInteger}
+                    />
+                    <Knob
+                      label="Amplitude Sensitivity"
+                      value={config.ams ?? 0}
+                      min={0}
+                      max={3}
+                      onChange={(v) => pushLiveUpdate({ ams: Math.round(v) })}
+                      size="md"
+                      tone="highlight"
+                      formatValue={formatInteger}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           </div>}
 
@@ -696,12 +557,12 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
 
       {/* CHIP-SPECIFIC PANELS */}
       {/* Game Boy Panel (chipType 5) */}
-      {config.chipType === 5 && (
+      {chipType === 5 && (
         <GBPanel config={config} onChange={pushLiveUpdate} />
       )}
 
       {/* C64/SID Panel (chipType 10) */}
-      {config.chipType === 10 && (
+      {chipType === 10 && (
         <C64Panel config={config} onChange={pushLiveUpdate} />
       )}
 
@@ -714,20 +575,20 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
       )}
 
       {/* Amiga Panel (when amiga config present) */}
-      {config.amiga && config.chipType !== 24 && (
+      {config.amiga && chipType !== 24 && (
         <AmigaPanel config={config} onChange={pushLiveUpdate} />
       )}
-      {config.amiga && config.chipType !== 24 && config.amiga.useSample && config.amiga.initSample >= 0 && (
+      {config.amiga && chipType !== 24 && config.amiga.useSample && config.amiga.initSample >= 0 && (
         <FurnaceModuleSampleEditor instrumentId={instrumentId} index={config.amiga.initSample} />
       )}
 
       {/* N163 Panel (chipType 8 or n163 config present) */}
-      {(config.chipType === 8 || config.n163) && (
+      {(chipType === 8 || config.n163) && (
         <N163Panel config={config} onChange={pushLiveUpdate} />
       )}
 
       {/* FDS Panel (chipType 16 or fds config present) */}
-      {(config.chipType === 16 || config.fds) && (
+      {(chipType === 16 || config.fds) && (
         <FDSPanel config={config} onChange={pushLiveUpdate} />
       )}
 
@@ -747,7 +608,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
       )}
 
       {/* ES5506 Panel (chipType 21 or es5506 config present) */}
-      {(config.chipType === 21 || config.es5506) && (
+      {(chipType === 21 || config.es5506) && (
         <ES5506Panel config={config} onChange={pushLiveUpdate} />
       )}
 
@@ -762,7 +623,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
       {/* PSG / PULSE PANEL (for other PSG chips) */}
       {isNes && <NESPanel config={config} />}
       {showAyPanel && <AYPanel config={config} onChange={onChange} showNoise={neoKind?.id !== 'ssg'} />}
-      {category === "PSG" && !isNes && !showAyPanel && ![5, 10, 24].includes(config.chipType) && (
+      {category === "PSG" && !isNes && !showAyPanel && ![5, 10, 24].includes(chipType) && (
         <PSGPanel config={config} onChange={pushLiveUpdate} />
       )}
 
@@ -822,7 +683,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
 
       {/* WAVETABLE PANEL */}
       {/* Game Boy always shows it: hUGEDriver plays up to 16 waves and a new instrument has none yet. */}
-      {(category === "Wavetable" || config.wavetables.length > 0 || config.chipType === 5) && (
+      {(category === "Wavetable" || config.wavetables.length > 0 || chipType === 5) && (
         <div className="bg-dark-bgSecondary p-4 rounded-lg border border-dark-border animate-in fade-in slide-in-from-top-2">
           <div className="flex items-center gap-2 mb-4">
             <Waves size={16} className="text-accent-highlight" />
@@ -869,7 +730,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
               <MacroListEditor
                 macros={config.macros}
                 onChange={(macros) => onChange({ macros: macros as FurnaceMacro[] })}
-                chipType={config.chipType}
+                chipType={chipType}
                 types={STUDIO_MACRO_TYPES}
                 labels={voiceProfile?.labels}
                 ranges={voiceProfile?.ranges}
@@ -1027,8 +888,9 @@ const OperatorCard: React.FC<OperatorCardProps> = ({
   // OPL, OPLL and ESFM: the chips whose ksl field is key scale level (on OPZ it is the envelope shift).
   const isOplFamily = ranges.ksl !== undefined && !ranges.isOPZ;
   const isOPLL = isOplFamily && !ranges.hasWS;
-  // The OPLL carrier has a four-bit level (insEdit.cpp:4548); a larger one wraps on the chip.
-  const maxTl = isOPLL && operatorNumber === 2 ? 15 : ranges.tl.max;
+  const maxTl = fmMaxTotalLevel(ranges, operatorNumber);
+  // An OPZ operator with a fixed frequency reads detune as the block, multiplier and fine tune as one frequency number.
+  const isFixedFrequency = ranges.isOPZ && !!op.egt;
 
   return (
     <div className={`bg-dark-bgSecondary p-3 rounded-lg border ${border} flex flex-col gap-3`}>
@@ -1075,10 +937,19 @@ const OperatorCard: React.FC<OperatorCardProps> = ({
 
       <OperatorGroup title="Level and Frequency">
         <OperatorKnob {...knob} parameter="tl" value={op.tl} min={ranges.tl.min} max={maxTl} tone={roleTone} />
-        <OperatorKnob {...knob} parameter="mult" value={op.mult} min={ranges.mult.min} max={ranges.mult.max} tone="highlight" />
+        {isFixedFrequency ? (
+          <OperatorKnob {...knob} parameter="mult" value={((op.mult & 15) << 4) | ((op.dvb ?? 0) & 15)} min={0} max={255} tone="highlight"
+            label="Frequency Number" onUpdate={(u) => onUpdate({ mult: (u.mult ?? 0) >> 4, dvb: (u.mult ?? 0) & 15 })} />
+        ) : (
+          <OperatorKnob {...knob} parameter="mult" value={op.mult} min={ranges.mult.min} max={ranges.mult.max} tone="highlight" />
+        )}
         {ranges.dt.max > ranges.dt.min && (
-          <OperatorKnob {...knob} parameter="dt" value={op.dt} min={ranges.dt.min} max={ranges.dt.max} tone="highlight"
-            formatValue={formatSignedValue} />
+          isFixedFrequency ? (
+            <OperatorKnob {...knob} parameter="dt" value={op.dt & 7} min={0} max={7} tone="highlight" label="Frequency Block" />
+          ) : (
+            <OperatorKnob {...knob} parameter="dt" value={fmDetuneToSigned(op.dt)} min={ranges.dt.min} max={ranges.dt.max} tone="highlight"
+              onUpdate={(u) => onUpdate({ dt: fmDetuneFromSigned(u.dt ?? 0) })} formatValue={formatSignedValue} />
+          )
         )}
         {ranges.hasDT2 && (
           <OperatorKnob {...knob} parameter="dt2" value={op.dt2 ?? 0} min={ranges.dt2?.min ?? 0} max={ranges.dt2?.max ?? 3} tone="highlight" />
@@ -1130,7 +1001,9 @@ const OperatorCard: React.FC<OperatorCardProps> = ({
           <>
             <OperatorSwitch parameter="egt" value={op.egt ?? false} onUpdate={onUpdate} />
             <OperatorKnob {...knob} parameter="dam" value={op.dam ?? 0} min={0} max={7} tone="neutral" label="Reverb" />
-            <OperatorKnob {...knob} parameter="dvb" value={op.dvb ?? 0} min={0} max={15} tone="neutral" label="Fine Tune" />
+            {!isFixedFrequency && (
+              <OperatorKnob {...knob} parameter="dvb" value={op.dvb ?? 0} min={0} max={15} tone="neutral" label="Fine Tune" />
+            )}
           </>
         )}
         {!isOPLL && (

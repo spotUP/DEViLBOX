@@ -63,7 +63,7 @@ ${NEO_GEO_RECIPES.map((e) => `- ${e.code} (effTyp ${e.effTyp}): ${e.does} Voice 
 The YM2610 has no filter, no echo and no reverb. Its voices: 4 FM channels (4 operators, 8 algorithms, feedback, one LFO), 3 SSG square channels with one shared noise source and a hardware envelope, 6 ADPCM-A sample channels, 1 ADPCM-B sample channel.
 
 - Echo: clone the lead (clone_instrument), put the clone on a free FM channel, write the same notes a few rows later with a low Cxx (for example C1C). Measured.
-- Chorus or width: a second FM channel with the same notes and operator dt of the opposite sign.
+- Chorus or width: a second FM channel with the same notes and operator dt on the other side of 3 (dt 2 against dt 4; 3 is no detune).
 - Filter sweep: 12xx to 15xx on a modulator operator, or 11xx feedback steps, while the note holds.
 - Movement in a pad: 10xy with the instrument fms or ams above 0.
 - Chord on one channel: 0xy on every row of the note.

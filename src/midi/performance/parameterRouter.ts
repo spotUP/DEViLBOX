@@ -19,10 +19,12 @@ import { parseMasterFxParam, findMasterFxParamDef, denormalizeMasterFx, masterFx
 import type { EffectConfig, InstrumentConfig } from '../../types/instrument';
 import { getManualOverrideManager } from '../../engine/ManualOverrideManager';
 import { isToneParameterSynth, normalizedFor, toneKnobLanes, toneParameterEdit, toneParameterMoves, toneParameterValue } from '../../engine/tone/toneParameterPath';
-import { knobLane, knobLanes, readAt, type KnobLane } from '../../lib/automation/layoutLanes';
+import { knobLane, knobLanes, panelControl, readAt, type KnobLane, type PanelControlValue } from '../../lib/automation/layoutLanes';
 import { holdToneParameter, releaseToneParameters } from '../../engine/tone/SynthParameterUpdates';
 import { getEngineParam, getNKSParametersForSynth } from './synthParameterMaps';
 import { STANDALONE_ROUTES } from './standalonePages';
+import { waveSabreVariantOf } from '../../engine/wavesabre/waveSabreVariant';
+import { EMPTY_BLOCK_START, STORED_KNOB_ROUTES, fmOperatorRoute } from './storedKnobRoutes';
 import { getChannelFilterManager } from '../../engine/ChannelFilterManager';
 import { useDJStore } from '../../stores/useDJStore';
 type DJEngineModule = typeof import('../../engine/dj/DJEngine');
@@ -69,6 +71,8 @@ interface ConfigRoute {
   transform?: (normalized: number) => number;
   /** The synth's set() has no such 0-1 key: only the store's live path carries the value, in engine units. */
   storeOnly?: true;
+  /** In place of `transform` for a panel control, whose value can be a switch state or a choice by name. */
+  valueAt?: PanelControlValue['valueAt'];
 }
 
 interface EffectRoute {
@@ -1071,6 +1075,9 @@ const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
   'masterFx.masterVolume':   { type: 'config', path: '__masterFx__' },
   'masterFx.limiterCeiling': { type: 'config', path: '__masterFx__' },
 
+  // ── Page knobs whose value the config keeps under another name or in other units ──
+  ...Object.fromEntries(STORED_KNOB_ROUTES.map(([id, route]): [string, ParameterRoute] => [id, { type: 'config', ...route }])),
+
   // ── Synths whose routes come from their knob page ────────────────
   ...Object.fromEntries(STANDALONE_ROUTES.map(([id, { path, transform }]): [string, ParameterRoute] => [id, { type: 'config', path, transform, storeOnly: true }])),
 };
@@ -1144,7 +1151,7 @@ function sendDirectToSynth(instrumentId: number, param: string, value: number): 
  */
 function buildNestedUpdate(
   path: string,
-  value: number,
+  value: number | boolean | string,
   instrument: Record<string, unknown>
 ): Record<string, unknown> {
   const parts = path.split('.');
@@ -1152,50 +1159,6 @@ function buildNestedUpdate(
   // Simple top-level property (e.g., 'volume', 'pan')
   if (parts.length === 1) {
     return { [parts[0]]: value };
-  }
-
-  // Build the nested update by walking down from the instrument's existing data
-  function buildLevel(partIndex: number, current: Record<string, unknown>): unknown {
-    if (partIndex === parts.length - 1) {
-      // Leaf: return the value
-      return value;
-    }
-
-    const key = parts[partIndex];
-    const nextKey = parts[partIndex + 1];
-    const isNextArrayIndex = /^\d+$/.test(nextKey);
-
-    if (isNextArrayIndex) {
-      // Array case: e.g., 'operators.0.tl'
-      const arrayIndex = parseInt(nextKey);
-      const rawArr = current?.[key];
-      const currentArray = Array.isArray(rawArr) ? [...rawArr] as Record<string, unknown>[] : [] as Record<string, unknown>[];
-      const arrayElement: Record<string, unknown> = currentArray[arrayIndex] ? { ...currentArray[arrayIndex] } : {};
-
-      // Recurse past the index
-      const leafKey = parts[partIndex + 2];
-      if (leafKey !== undefined) {
-        arrayElement[leafKey] = buildLevel(partIndex + 3, arrayElement);
-        // If partIndex + 3 >= parts.length, that buildLevel returned value
-        if (partIndex + 3 >= parts.length) {
-          arrayElement[leafKey] = value;
-        }
-      }
-
-      currentArray[arrayIndex] = arrayElement;
-      return { ...current, [key]: currentArray };
-    }
-
-    // Object case: recurse
-    const childCurrent = (current?.[key] || {}) as Record<string, unknown>;
-    const childUpdate = buildLevel(partIndex + 1, childCurrent);
-
-    // If child is the final value (leaf returned from recursion), set it
-    if (partIndex + 1 === parts.length - 1) {
-      return { ...current, [key]: { ...childCurrent, [parts[partIndex + 1]]: childUpdate } };
-    }
-
-    return { ...current, [key]: childUpdate };
   }
 
   // Start from the first key
@@ -1226,8 +1189,14 @@ function buildNestedUpdate(
     return { [rootKey]: { ...rootCurrent, [arrayKey]: currentArray } };
   }
 
-  // Generic deep case (shouldn't normally be needed, but safe fallback)
-  return buildLevel(0, instrument) as Record<string, unknown>;
+  // Deeper, e.g. 'furnace.esfm.operators.0.dt'
+  const write = (node: unknown, [key, ...rest]: string[]): unknown => {
+    if (key === undefined) return value;
+    const copy = (Array.isArray(node) ? [...node] : { ...(node as object | undefined) }) as Record<string, unknown>;
+    copy[key] = write(copy[key], rest);
+    return copy;
+  };
+  return { [rootKey]: write(rootCurrent, parts.slice(1)) };
 }
 
 // ============================================================================
@@ -1375,6 +1344,35 @@ function noteKnobMove(param: string, value: number, instrumentId?: number): void
   if (lane) getManualOverrideManager().setOverride(lane.id, value, instrument.id);
 }
 
+/** The named route of a knob. An FM operator knob has one per chip, and none where the instrument has no such setting. */
+function namedRoute(id: string, instrument: InstrumentConfig | undefined): ParameterRoute | undefined {
+  const fm = instrument && fmOperatorRoute(id, instrument);
+  if (fm === undefined) return PARAMETER_ROUTES[id];
+  return fm ? { type: 'config', ...fm } : undefined;
+}
+
+/**
+ * The route of a knob on this instrument. A knob without a named route is stored where the synth's own panel stores the
+ * control with the same key, in the panel's range; else under the engine name of the knob; else, for a volume no panel
+ * shows, as the instrument volume. Undefined: the synth has no stored place for it, and only its set() can take the turn.
+ */
+function routeOf(param: string, instrument: InstrumentConfig | undefined): { name: string; route: ParameterRoute } | undefined {
+  // The WaveSabre page is the Slaughter's; on the other two synths only the knobs their own panel has are stored.
+  const otherWaveSabre = param.startsWith('waveSabre.') && instrument && waveSabreVariantOf(instrument) !== 'slaughter';
+  const named = namedRoute(param, instrument);
+  if (named && !otherWaveSabre) return { name: param, route: named };
+  // KlysSynth.set() edits the stored instrument itself.
+  if (!instrument || instrument.synthType === 'KlysSynth') return undefined;
+  const knob = getNKSParametersForSynth(instrument.synthType).find((p) => p.id === param || getEngineParam(p) === param);
+  if (!knob) return undefined;
+  const control = panelControl(instrument, withoutPrefix(knob.id)) ?? panelControl(instrument, knob.id);
+  if (control) return { name: param, route: { type: 'config', path: control.path, valueAt: control.valueAt, storeOnly: true } };
+  if (otherWaveSabre) return undefined;
+  const engineName = getEngineParam(knob);
+  const name = engineName !== 'mixer.pan' && namedRoute(engineName, instrument) ? engineName : withoutPrefix(knob.id) === 'volume' ? 'mixer.volume' : null;
+  return name ? { name, route: PARAMETER_ROUTES[name] } : undefined;
+}
+
 const readPath = (config: InstrumentConfig, path: string): unknown =>
   path.split('.').reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], config);
 
@@ -1382,13 +1380,17 @@ const readPath = (config: InstrumentConfig, path: string): unknown =>
 export function ownKnobLanes(instrument: InstrumentConfig): KnobLane[] {
   if (isToneParameterSynth(instrument.synthType)) return toneKnobLanes(instrument.synthType);
   const named = new Set(getNKSParametersForSynth(instrument.synthType).map(({ id }) => {
-    const route = PARAMETER_ROUTES[id] ?? PARAMETER_ROUTES[withoutPrefix(id)];
+    const route = namedRoute(id, instrument) ?? PARAMETER_ROUTES[withoutPrefix(id)];
     return route?.type === 'config' ? route.path : null;
   }));
   return knobLanes(instrument).filter(({ path }) => !named.has(path.join('.')));
 }
 
 const inKnobRange = ({ min, max }: KnobLane, stored: number): number => Math.max(0, Math.min(1, (stored - min) / (max - min)));
+
+/** The 0-1 turn that stores `stored` through this route. */
+const laneValueOf = ({ valueAt, transform = (v: number) => v }: ConfigRoute, stored: number): number =>
+  normalizedFor(valueAt ? (v) => Number(valueAt(v, stored)) : transform, stored);
 
 /** The 0-1 lane value of an instrument knob as it is stored now; null when the config holds no such knob. */
 export function knobValue(param: string, config: InstrumentConfig): number | null {
@@ -1401,10 +1403,10 @@ export function knobValue(param: string, config: InstrumentConfig): number | nul
     const value = readAt(config, own.path);
     return typeof value === 'number' ? inKnobRange(own, value) : null;
   }
-  const route = PARAMETER_ROUTES[param] ?? PARAMETER_ROUTES[withoutPrefix(param)];
+  const route = routeOf(param, config)?.route ?? PARAMETER_ROUTES[withoutPrefix(param)];
   if (route?.type !== 'config') return null;
   const stored = readPath(config, route.path);
-  return typeof stored === 'number' ? normalizedFor(route.transform ?? ((v) => v), stored) : null;
+  return typeof stored === 'number' ? laneValueOf(route, stored) : null;
 }
 
 function macroMoves(prev: InstrumentConfig, next: InstrumentConfig): Array<{ param: string; value: number }> {
@@ -1417,11 +1419,11 @@ export function knobLaneMoves(prev: InstrumentConfig, next: InstrumentConfig): A
   const moves = prev.modulators === next.modulators ? [] : macroMoves(prev, next);
   if (isToneParameterSynth(next.synthType)) return [...moves, ...toneParameterMoves(prev, next)];
   for (const { id } of getNKSParametersForSynth(next.synthType)) {
-    const route = PARAMETER_ROUTES[id] ?? PARAMETER_ROUTES[withoutPrefix(id)];
+    const route = namedRoute(id, next) ?? PARAMETER_ROUTES[withoutPrefix(id)];
     if (route?.type !== 'config') continue;
     const after = readPath(next, route.path);
     if (typeof after !== 'number' || after === readPath(prev, route.path)) continue;
-    moves.push({ param: id, value: normalizedFor(route.transform ?? ((v) => v), after) });
+    moves.push({ param: id, value: laneValueOf(route, after) });
   }
   for (const lane of ownKnobLanes(next)) {
     const after = readAt(next, lane.path);
@@ -1570,18 +1572,20 @@ export function routeParameterToEngine(
     }
   }
 
-  const route = PARAMETER_ROUTES[param];
-  if (!route) {
-    // Fallback: try sending directly to the current synth engine.
+  const instrumentStore = useInstrumentStore.getState();
+  const targetId = instrumentId ?? instrumentStore.currentInstrumentId;
+  const instrument = instrumentStore.instruments.find(i => i.id === targetId);
+  const routed = routeOf(param, instrument);
+  if (!routed) {
+    // No stored place for this knob: only the running synth can take it.
     // Strips namespace prefix (e.g. 'hively.filterSpeed' → 'filterSpeed')
-    const instrumentStore = useInstrumentStore.getState();
-    const targetId = instrumentId ?? instrumentStore.currentInstrumentId;
     if (targetId !== undefined && targetId !== null) {
       const shortParam = param.includes('.') ? param.split('.').pop()! : param;
       sendDirectToSynth(targetId, shortParam, normalizedValue);
     }
     return;
   }
+  const { route, name: routeName } = routed;
 
   // The channel under the cursor: the instrument's own pan is not read while a song plays.
   if (param === 'mixer.pan') {
@@ -1603,10 +1607,6 @@ export function routeParameterToEngine(
     return;
   }
 
-  const instrumentStore = useInstrumentStore.getState();
-  const targetId = instrumentId ?? instrumentStore.currentInstrumentId;
-  const instrument = instrumentStore.instruments.find(i => i.id === targetId);
-
   if (!instrument) {
     // Normal during startup — MIDI CC arrives before instruments are loaded
     return;
@@ -1627,14 +1627,15 @@ export function routeParameterToEngine(
       // Namespaced keys like 'mixer.volume' → 'volume', 'synare.tune' → 'tune'.
       // NOTE: Do NOT use route.path here — path is the store's nested config path
       // (e.g. 'tb303.accent.amount') which differs from the synth param name ('accent').
-      const dotIdx = param.indexOf('.');
-      const synthParam = dotIdx >= 0 ? param.substring(dotIdx + 1) : param;
+      const synthParam = withoutPrefix(routeName);
       // Synths expect 0-1 normalized values — they do their own internal
       // conversion (Hz, dB, etc.). Don't send the route transform output.
       // Exception: a `parameters.<key>` route is a panel key, and set() takes that key in panel units.
       // A sample instrument's level is in dB and trims the note's own: setInstrumentVolume writes it.
       const sampleInstrument = instrument.synthType === 'Sampler' || instrument.synthType === 'Player';
-      if (route.storeOnly || (param === 'mixer.volume' && sampleInstrument)) {
+      // An instrument of a .fur file is uploaded as the bytes of the file, so there the store does not reach the chip.
+      const playsFileBytes = route.path.startsWith('furnace.') && !!instrument.furnace?.rawBinaryData;
+      if ((route.storeOnly && !playsFileBytes) || (routeName === 'mixer.volume' && sampleInstrument)) {
         // The store update below reaches the synth.
       } else if (route.path.startsWith('parameters.')) {
         sendDirectToSynth(instrument.id, route.path.slice('parameters.'.length), value);
@@ -1645,12 +1646,14 @@ export function routeParameterToEngine(
       // the TRANSFORMED value (dB, Hz, etc.) for Tone.js compatibility.
       // Build on the edits still waiting for the next frame, or a second knob in the same frame drops the first.
       const pending = _pendingConfigUpdates.get(instrument.id);
-      const base = { ...instrument, ...pending };
+      const block = route.path.split('.')[0];
+      const base = { ...(EMPTY_BLOCK_START[block] && { [block]: EMPTY_BLOCK_START[block] }), ...instrument, ...pending };
       // An imported sample's envelope is a note about the file and never sounded: its first edit starts at no fades.
       if (sampleInstrument && route.path.startsWith('envelope.') && !instrument.metadata?.keyEnvelope && !pending?.envelope) {
         base.envelope = { decay: 0, sustain: 100, ...instrument.envelope, attack: 0, release: 0 };
       }
-      const update = buildNestedUpdate(route.path, value, base as unknown as Record<string, unknown>);
+      const stored = route.valueAt?.(normalizedValue, readPath(base as InstrumentConfig, route.path)) ?? value;
+      const update = buildNestedUpdate(route.path, stored, base as unknown as Record<string, unknown>);
       scheduleConfigUpdate(instrument.id, update as Record<string, unknown>);
       break;
     }

@@ -4,6 +4,7 @@ import { DEFAULT_FURNACE } from '../types/instrument';
 import { getDevilboxAudioContext, audioNow, noteToFrequency } from '../utils/audio-context';
 import { FurnaceChipEngine, FurnaceChipType } from './chips/FurnaceChipEngine';
 import { FurnaceRegisterMapper } from '../lib/import/formats/FurnaceRegisterMapper';
+import { fmDetuneToRegister } from '../lib/furnace/fmOperatorModel';
 import { FurnacePitchUtils } from '../lib/import/formats/FurnacePitchUtils';
 import { getToneEngine } from './ToneEngine';
 import { reportSynthError } from '../stores/useSynthErrorStore';
@@ -531,7 +532,8 @@ export class FurnaceSynth implements DevilboxSynth {
     const chan = this.channelIndex;
     const op = this.config.operators[opIndex];
     if (!op) return;
-    const dtNative = this.furnaceDtToOPN2(op.dt);
+    // A fixed-frequency OPZ operator keeps its raw frequency block in dt (tx81z.cpp).
+    const dtNative = this.config.chipType === FurnaceChipType.OPZ && op.egt ? op.dt & 7 : fmDetuneToRegister(op.dt);
 
     if (this.config.chipType === FurnaceChipType.OPN2) { // OPN2 (0)
       const part = chan < 3 ? 0 : 1;
@@ -647,11 +649,6 @@ export class FurnaceSynth implements DevilboxSynth {
   /**
    * Convert Furnace DT to OPN2 native format
    */
-  private furnaceDtToOPN2(dt: number): number {
-    if (dt >= 0) return dt & 3;
-    return (4 + Math.abs(dt)) & 7;
-  }
-
   private updateFrequency(freq: number): void {
     const chanOffset = (this.channelIndex % 3);
     const part = this.channelIndex < 3 ? 0 : 1;

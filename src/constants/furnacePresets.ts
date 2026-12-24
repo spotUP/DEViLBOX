@@ -1,4 +1,5 @@
 import type { InstrumentPreset } from '@typedefs/instrument';
+import { fmDetuneFromSigned } from '@lib/furnace/fmOperatorModel';
 
 /**
  * Furnace Engine Factory Presets
@@ -6,7 +7,7 @@ import type { InstrumentPreset } from '@typedefs/instrument';
  * Organized by chip category for easy browsing.
  */
 
-// Helper to create operator with defaults
+// Helper to create operator with defaults. Preset tables write detune signed (-3..3, 0 = none); the operator gets the stored value.
 export const op = (overrides: Partial<{
   enabled: boolean; am: boolean; ar: number; dr: number; mult: number;
   rr: number; sl: number; tl: number; dt2: number; rs: number; dt: number;
@@ -14,8 +15,8 @@ export const op = (overrides: Partial<{
   vib: boolean; ws: number;
 }> = {}) => ({
   enabled: true, am: false, ar: 31, dr: 0, mult: 1, rr: 15, sl: 0, tl: 0,
-  dt2: 0, rs: 0, dt: 0, d2r: 0, ssg: 0, ksl: 0, ksr: false, sus: false,
-  vib: false, ws: 0, ...overrides,
+  dt2: 0, rs: 0, d2r: 0, ssg: 0, ksl: 0, ksr: false, sus: false,
+  vib: false, ws: 0, ...overrides, dt: fmDetuneFromSigned(overrides.dt ?? 0),
 });
 
 export const disabledOp = () => op({ enabled: false, tl: 127, ar: 0, rr: 0 });

@@ -42,6 +42,10 @@ const NOTE_START_ONLY: Readonly<Record<string, RegExp>> = {
   Sampler: /^sample\.detune/, Player: /^sample\.detune/, GranularSynth: /^granular\.playbackRate/,
 };
 
+/** The config path of a panel control: a key with `~` counts from the instrument, any other from the panel's block. */
+const pathOfControl = (layout: SynthPanelLayout, key: string): string =>
+  (key.startsWith('~') ? key.slice(1) : [layout.configKey, key].filter(Boolean).join('.'));
+
 /** Why the running synth cannot follow this knob, or null when it can. */
 export function knobLaneRefusal(synthType: string, path: string): string | null {
   if (isWholeSongSynth(synthType)) return 'one shared player renders the whole song';
@@ -55,6 +59,39 @@ export function knobLaneRefusal(synthType: string, path: string): string | null 
   return null;
 }
 
+/** Where a panel control keeps its value, and that value for a 0-1 turn. `stored` is the value it replaces: its kind stays. */
+export interface PanelControlValue {
+  path: string;
+  valueAt: (turn: number, stored: unknown) => number | boolean | string;
+}
+
+/** The panel control with this key, or undefined when the panel the synth shows has none. */
+export function panelControl(instrument: LayoutOwner, key: string): PanelControlValue | undefined {
+  const layout = OTHER_PANEL.has(instrument.synthType) ? null : getInstrumentLayout(instrument);
+  if (!layout) return undefined;
+  const control = [...(layout.sections ?? []), ...(layout.tabs ?? []).flatMap((tab) => tab.sections)]
+    .flatMap((section) => section.controls)
+    .find((c) => c.key === key || c.key === `~${key}`);
+  if (!control) return undefined;
+  const path = pathOfControl(layout, control.key);
+  switch (control.type) {
+    case 'toggle':
+      return { path, valueAt: (turn, stored) => (typeof stored === 'number' ? Number(turn >= 0.5) : turn >= 0.5) };
+    case 'switch3way':
+      return { path, valueAt: (turn) => Math.round(turn * 2) };
+    case 'select':
+      return { path, valueAt: (turn, stored) => {
+        const { value } = control.options[Math.round(turn * (control.options.length - 1))];
+        return typeof stored === 'number' ? Number(value) : value;
+      } };
+    default: {
+      const { min = 0, max = 1 } = control;
+      const whole = control.type === 'knob' && control.step !== undefined && Number.isInteger(control.step) && Number.isInteger(min);
+      return { path, valueAt: (turn) => (whole ? Math.round(min + turn * (max - min)) : min + turn * (max - min)) };
+    }
+  }
+}
+
 const lanesOfLayout = new WeakMap<SynthPanelLayout, { synthType: string; lanes: KnobLane[] }>();
 
 /** The lanes of an instrument's panel knobs, in panel order. */
@@ -66,7 +103,7 @@ export function knobLanes(instrument: LayoutOwner): KnobLane[] {
   const tabs = layout.tabs ?? [{ label: '', sections: layout.sections ?? [] }];
   const knobs = tabs.flatMap((tab) => tab.sections.flatMap((section) => section.controls.flatMap((control) => {
     if (control.type !== 'knob' && control.type !== 'slider') return [];
-    const path = control.key.startsWith('~') ? control.key.slice(1) : [layout.configKey, control.key].filter(Boolean).join('.');
+    const path = pathOfControl(layout, control.key);
     const names = [control.label, `${section.label} ${control.label}`, `${tab.label} ${section.label} ${control.label}`];
     return [{ control, path, names, section: section.label }];
   })));

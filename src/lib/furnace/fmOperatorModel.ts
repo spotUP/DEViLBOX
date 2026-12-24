@@ -147,8 +147,247 @@ export const SSG_ENVELOPE_SHAPES: ReadonlyArray<SsgEnvelopeShape> = [
   { value: 15, label: 'Rise, Hold Low' },
 ];
 
+/**
+ * Operator detune (`FurnaceOperatorConfig.dt`) holds Furnace's own value: 0..7, where 3 is no
+ * detune, 0..2 are -3..-1 and 4..6 are +1..+3. 7 is the chip's second "no detune" setting, which
+ * Furnace labels +4. Everything signed (preset tables, knobs) and every register value goes
+ * through the functions below. An OPZ operator with a fixed frequency (`egt`) keeps the raw
+ * frequency block 0..7 in the same field.
+ */
+export const FM_DETUNE_NONE = 3;
+
+/** Chip register bits (DT1) for each stored value: Furnace `dtTable`, engine/platform/fmsharedbase.h. */
+const FM_DETUNE_REGISTER: ReadonlyArray<number> = [7, 6, 5, 0, 1, 2, 3, 4];
+
+/** Stored value for a signed detune, -3..+4 with 0 for none. */
+export function fmDetuneFromSigned(signed: number): number {
+  return Math.max(0, Math.min(7, Math.round(signed) + FM_DETUNE_NONE));
+}
+
+/** Signed detune of a stored value. The chip uses the low three bits only. */
+export function fmDetuneToSigned(stored: number): number {
+  return (stored & 7) - FM_DETUNE_NONE;
+}
+
+/** Register bits (DT1, 0..7) that Furnace writes for a stored value. */
+export function fmDetuneToRegister(stored: number): number {
+  return FM_DETUNE_REGISTER[stored & 7];
+}
+
+/** Stored value for register bits read from a chip voice (MDX, PMD). */
+export function fmDetuneFromRegister(bits: number): number {
+  return FM_DETUNE_REGISTER.indexOf(bits & 7);
+}
+
 /** Signed display for detune values: "+2", "0", "-1". */
 export function formatSignedValue(value: number): string {
   const rounded = Math.round(value);
   return rounded > 0 ? `+${rounded}` : String(rounded);
+}
+
+/** What each operator field can hold on a chip (Furnace gui/insEdit.cpp). `dt` is the signed detune, stored as 0..7. */
+export interface ChipParameterRanges {
+  tl: { min: number; max: number };
+  ar: { min: number; max: number };
+  dr: { min: number; max: number };
+  d2r: { min: number; max: number };
+  rr: { min: number; max: number };
+  sl: { min: number; max: number };
+  mult: { min: number; max: number };
+  dt: { min: number; max: number };
+  dt2?: { min: number; max: number };
+  rs: { min: number; max: number };
+  ksl?: { min: number; max: number };
+  ws?: { min: number; max: number };
+  hasD2R: boolean;
+  hasSSG: boolean;
+  hasWS: boolean;
+  hasDT2: boolean;
+  isOPZ: boolean;
+  /** ESFM: no algorithm; every operator routes itself. Amplitude and vibrato depth are one bit per operator. */
+  isESFM?: boolean;
+  opCount: number;
+}
+
+export const CHIP_ESFM = 49;
+
+/** Operator ranges of a DEViLBOX chip id (0 OPN, 1 OPM, 2 OPL, 11 OPLL, 22 OPZ, 49 ESFM). */
+export function getChipParameterRanges(chipType: number): ChipParameterRanges {
+  // OPN/OPN2/OPNA/OPNB (YM2612, YM2608, YM2610)
+  if ([0, 13, 14].includes(chipType)) {
+    return {
+      tl: { min: 0, max: 127 },
+      ar: { min: 0, max: 31 },
+      dr: { min: 0, max: 31 },
+      d2r: { min: 0, max: 31 },
+      rr: { min: 0, max: 15 },
+      sl: { min: 0, max: 15 },
+      mult: { min: 0, max: 15 },
+      dt: { min: -3, max: 4 },
+      rs: { min: 0, max: 3 },
+      hasD2R: true,
+      hasSSG: true,
+      hasWS: false,
+      hasDT2: false,
+      isOPZ: false,
+      opCount: 4,
+    };
+  }
+
+  // OPM (YM2151)
+  if (chipType === 1) {
+    return {
+      tl: { min: 0, max: 127 },
+      ar: { min: 0, max: 31 },
+      dr: { min: 0, max: 31 },
+      d2r: { min: 0, max: 31 },
+      rr: { min: 0, max: 15 },
+      sl: { min: 0, max: 15 },
+      mult: { min: 0, max: 15 },
+      dt: { min: -3, max: 4 },
+      dt2: { min: 0, max: 3 },
+      rs: { min: 0, max: 3 },
+      hasD2R: true,
+      hasSSG: false,
+      hasWS: false,
+      hasDT2: true,
+      isOPZ: false,
+      opCount: 4,
+    };
+  }
+
+  // OPL/OPL2/OPL3 (YMF262, YM3812), ESFM (same operator registers)
+  if ([2, 23, 26, CHIP_ESFM].includes(chipType)) {
+    return {
+      tl: { min: 0, max: 63 },
+      ar: { min: 0, max: 15 },
+      dr: { min: 0, max: 15 },
+      d2r: { min: 0, max: 0 }, // OPL has no D2R
+      rr: { min: 0, max: 15 },
+      sl: { min: 0, max: 15 },
+      mult: { min: 0, max: 15 },
+      dt: { min: 0, max: 0 }, // OPL has no detune
+      rs: { min: 0, max: 0 }, // OPL uses KSL instead
+      ksl: { min: 0, max: 3 },
+      ws: { min: 0, max: 7 },
+      hasD2R: false,
+      hasSSG: false,
+      hasWS: true,
+      hasDT2: false,
+      isOPZ: false,
+      isESFM: chipType === CHIP_ESFM,
+      opCount: 4,
+    };
+  }
+
+  // OPLL (YM2413)
+  if (chipType === 11) {
+    return {
+      tl: { min: 0, max: 63 }, // Modulator: 63, Carrier: 15
+      ar: { min: 0, max: 15 },
+      dr: { min: 0, max: 15 },
+      d2r: { min: 0, max: 0 },
+      rr: { min: 0, max: 15 },
+      sl: { min: 0, max: 15 },
+      mult: { min: 0, max: 15 },
+      dt: { min: 0, max: 0 },
+      rs: { min: 0, max: 0 },
+      ksl: { min: 0, max: 3 },
+      hasD2R: false,
+      hasSSG: false,
+      hasWS: false,
+      hasDT2: false,
+      isOPZ: false,
+      opCount: 2,
+    };
+  }
+
+  // OPZ (YM2414)
+  if (chipType === 22) {
+    return {
+      tl: { min: 0, max: 127 },
+      ar: { min: 0, max: 31 },
+      dr: { min: 0, max: 31 },
+      d2r: { min: 0, max: 31 },
+      rr: { min: 0, max: 15 },
+      sl: { min: 0, max: 15 },
+      mult: { min: 0, max: 15 },
+      dt: { min: -3, max: 4 },
+      dt2: { min: 0, max: 3 },
+      rs: { min: 0, max: 3 },
+      ksl: { min: 0, max: 3 }, // envelope shift on this chip (tx81z.cpp:645)
+      ws: { min: 0, max: 7 },
+      hasD2R: true,
+      hasSSG: false,
+      hasWS: true,
+      hasDT2: true,
+      isOPZ: true,
+      opCount: 4,
+    };
+  }
+
+  // Default (OPN-style)
+  return {
+    tl: { min: 0, max: 127 },
+    ar: { min: 0, max: 31 },
+    dr: { min: 0, max: 31 },
+    d2r: { min: 0, max: 31 },
+    rr: { min: 0, max: 15 },
+    sl: { min: 0, max: 15 },
+    mult: { min: 0, max: 15 },
+    dt: { min: -3, max: 4 },
+    rs: { min: 0, max: 3 },
+    hasD2R: true,
+    hasSSG: true,
+    hasWS: false,
+    hasDT2: false,
+    isOPZ: false,
+    opCount: 4,
+  };
+}
+
+/**
+ * Largest Total Level of an operator, numbered as displayed. The OPLL carrier has a four-bit level
+ * (insEdit.cpp:4548); a larger one wraps on the chip.
+ */
+export function fmMaxTotalLevel(ranges: ChipParameterRanges, operatorNumber: number): number {
+  const isOPLL = ranges.ksl !== undefined && !ranges.hasWS;
+  return isOPLL && operatorNumber === 2 ? 15 : ranges.tl.max;
+}
+
+/** The operator settings that have a knob on the controller page and in automation lanes (`fmOp0TL`...). */
+export const FM_KNOB_FIELDS = ['tl', 'ar', 'dr', 'sl', 'rr', 'dt', 'mult'] as const;
+export type FmKnobField = (typeof FM_KNOB_FIELDS)[number];
+
+export interface FmOperatorKnob {
+  /** The value of Furnace's chip command for a 0-1 turn. Total Level is an attenuation: turn 1 is the loudest. */
+  command: (turn: number) => number;
+  /** Where a `FurnaceConfig` holds the setting. Null: an OPL instrument has two operators, so there is none to store. */
+  path: string | null;
+  /** The value the config holds for a 0-1 turn. */
+  stored: (turn: number) => number;
+}
+
+/**
+ * What the knob of an operator sets, live and in the instrument. `operator` is the number in the knob id and in the
+ * chip command: display order on the four-operator chips (`orderedOps` in Furnace's engine/platform), register order
+ * on ESFM and the two-operator chips. Null: the chip has no such setting.
+ */
+export function fmOperatorKnob(chipType: number, operator: number, field: FmKnobField): FmOperatorKnob | null {
+  const ranges = getChipParameterRanges(chipType);
+  const isOPLL = ranges.opCount === 2;
+  const twoOperators = isOPLL || (ranges.hasWS && !ranges.isOPZ && !ranges.isESFM);
+  // The OPLL takes every operator number above 0 for its carrier (opll.cpp).
+  if (operator > (isOPLL ? 1 : 3)) return null;
+  // ESFM detune is a signed byte of its own operator block, sent with 0x80 added (esfm.cpp:979).
+  const esfmDetune = field === 'dt' && ranges.isESFM;
+  const max = field === 'tl' ? fmMaxTotalLevel(ranges, operator + 1) : esfmDetune ? 255 : ranges[field].max - ranges[field].min;
+  if (max === 0) return null;
+  const command = (turn: number): number => Math.round((field === 'tl' ? 1 - turn : turn) * max);
+  const index = twoOperators || ranges.isESFM ? operator : FM_FOUR_OPERATOR_DISPLAY_ORDER[operator];
+  return {
+    command,
+    path: twoOperators && operator > 1 ? null : `${esfmDetune ? 'esfm.' : ''}operators.${index}.${field}`,
+    stored: esfmDetune ? (turn) => command(turn) - 0x80 : command,
+  };
 }

@@ -16,6 +16,7 @@ import type { Pattern, TrackerCell, ChannelData } from '@/types';
 import type { InstrumentConfig, FurnaceConfig } from '@/types/instrument';
 import { DEFAULT_FURNACE, DEFAULT_DRUMKIT } from '@/types/instrument';
 import { encodeWav } from '@lib/import/WavEncoder';
+import { fmDetuneFromRegister } from '@lib/furnace/fmOperatorModel';
 import { mdxPdxNameFromHead } from './MDXPdxName';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 
@@ -347,7 +348,7 @@ function opmVoiceToInstrument(voice: OPMVoice, id: number, name: string): Instru
     d2r: op.d2r,
     sl: op.d1l,
     rr: op.rr,
-    dt: op.dt1 > 3 ? -(op.dt1 & 3) : op.dt1, // DT1: 0-3 positive, 4-7 negative
+    dt: fmDetuneFromRegister(op.dt1),
     dt2: op.dt2,
     rs: op.ks,
     am: op.amsEn === 1,

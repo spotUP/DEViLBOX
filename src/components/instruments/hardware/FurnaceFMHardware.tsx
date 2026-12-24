@@ -11,6 +11,7 @@
 import React, { useRef, useEffect, useMemo, useCallback } from 'react';
 import { SDLHardwareWrapper, type SDLModule } from './SDLHardwareWrapper';
 import type { FurnaceConfig, SynthType } from '@typedefs/instrument';
+import { fmDetuneFromSigned, fmDetuneToSigned } from '@lib/furnace/fmOperatorModel';
 
 interface FurnaceFMHardwareProps {
   config: FurnaceConfig;
@@ -96,7 +97,7 @@ function configToBuffer(config: FurnaceConfig): Uint8Array {
     buf[off + 5] = op.d2r & 0xFF;
     buf[off + 6] = op.sl & 0xFF;
     buf[off + 7] = op.rr & 0xFF;
-    buf[off + 8] = op.dt & 0xFF;  // signed, but stored as uint8
+    buf[off + 8] = fmDetuneToSigned(op.dt) & 0xFF;  // the module's knob is signed
     buf[off + 9] = (op.dt2 ?? 0) & 0xFF;
     buf[off + 10] = (op.rs ?? 0) & 0xFF;
     buf[off + 11] = op.am ? 1 : 0;
@@ -152,7 +153,7 @@ export const FurnaceFMHardware: React.FC<FurnaceFMHardwareProps> = ({ config, on
         case OP_PARAM.D2R:     op.d2r = value; break;
         case OP_PARAM.SL:      op.sl = value; break;
         case OP_PARAM.RR:      op.rr = value; break;
-        case OP_PARAM.DT:      op.dt = value; break;
+        case OP_PARAM.DT:      op.dt = fmDetuneFromSigned(value); break;
         case OP_PARAM.DT2:     op.dt2 = value; break;
         case OP_PARAM.RS:      op.rs = value; break;
         case OP_PARAM.AM:      op.am = value !== 0; break;

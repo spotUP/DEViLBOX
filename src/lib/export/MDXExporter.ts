@@ -18,6 +18,7 @@
 import type { TrackerSong } from '../../engine/TrackerReplayer';
 import type { Pattern, TrackerCell } from '../../types/tracker';
 import type { InstrumentConfig } from '../../types/instrument';
+import { FM_DETUNE_NONE, fmDetuneToRegister } from '../furnace/fmOperatorModel';
 
 // MML command bytes
 const MDX_CMD = {
@@ -486,7 +487,7 @@ function extractOPMPatch(inst: InstrumentConfig): OPMPatch {
       operators: [0, 1, 2, 3].map((i) => {
         const op = fc.operators[i];
         return {
-          dt1: op.dt ?? 0,
+          dt1: fmDetuneToRegister(op.dt ?? FM_DETUNE_NONE),
           mul: op.mult ?? 1,
           tl: op.tl ?? (i === 3 ? 0 : 127), // Carrier audible, modulators silent
           ks: op.rs ?? 0,

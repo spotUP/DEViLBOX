@@ -1,6 +1,7 @@
 import type { FurnaceConfig, FurnaceOperatorConfig } from '@typedefs/instrument';
 import { FurnaceChipEngine, FurnaceChipType } from '@engine/chips/FurnaceChipEngine';
 import { getWavetableForChip } from '@constants/furnaceWavetablePresets';
+import { FM_DETUNE_NONE, fmDetuneToRegister } from '@lib/furnace/fmOperatorModel';
 
 /**
  * Slot register offsets of the OPN family (YM2203/2608/2610/2612), indexed by Furnace STORAGE
@@ -64,7 +65,7 @@ export class FurnaceRegisterMapper {
 
       // 0x30: DT (bits 4-6), MULT (bits 0-3)
       // DT in Furnace: -3 to +3 mapped to OPN2 native values
-      const dtNative = this.furnaceDtToOPN2(op.dt);
+      const dtNative = fmDetuneToRegister(op.dt);
       engine.write(chip, regBase | (0x30 + opOff), ((dtNative & 7) << 4) | (op.mult & 0x0F));
 
       // 0x40: Total Level (0-127)
@@ -131,7 +132,7 @@ export class FurnaceRegisterMapper {
       const opOff = opOffsets[i] + chan;
 
       // 0x40: DT1 (4-6), MULT (0-3)
-      const dtNative = this.furnaceDtToOPN2(op.dt ?? 0);
+      const dtNative = fmDetuneToRegister(op.dt ?? FM_DETUNE_NONE);
       engine.write(chip, 0x40 + opOff, ((dtNative & 7) << 4) | ((op.mult ?? 1) & 0x0F));
 
       // 0x60: TL (0-6)
@@ -606,7 +607,7 @@ export class FurnaceRegisterMapper {
       const opOff = opOffsets[i] + chanOffset;
 
       // DT + MULT
-      const dtNative = this.furnaceDtToOPN2(op.dt);
+      const dtNative = fmDetuneToRegister(op.dt);
       engine.write(chip, regBase | (0x30 + opOff), ((dtNative & 7) << 4) | (op.mult & 0x0F));
 
       // Total Level
@@ -661,7 +662,7 @@ export class FurnaceRegisterMapper {
       const opOff = opOffsets[i] + chanOffset;
 
       // DT + MULT
-      const dtNative = this.furnaceDtToOPN2(op.dt);
+      const dtNative = fmDetuneToRegister(op.dt);
       engine.write(chip, 0x30 + opOff, ((dtNative & 7) << 4) | (op.mult & 0x0F));
 
       // Total Level
@@ -720,7 +721,7 @@ export class FurnaceRegisterMapper {
     config.operators.forEach((op: FurnaceOperatorConfig, i: number) => {
       const opOff = opOffsets[i] + chanOffset;
 
-      const dtNative = this.furnaceDtToOPN2(op.dt);
+      const dtNative = fmDetuneToRegister(op.dt);
       engine.write(chip, regBase | (0x30 + opOff), ((dtNative & 7) << 4) | (op.mult & 0x0F));
       engine.write(chip, regBase | (0x40 + opOff), op.tl & 0x7F);
       engine.write(chip, regBase | (0x50 + opOff), (((op.rs ?? 0) & 3) << 6) | (op.ar & 0x1F));
@@ -899,7 +900,7 @@ export class FurnaceRegisterMapper {
       const opOff = opOffsets[i] + chan;
 
       // 0x40: DT1 (4-6), MULT (0-3)
-      const dtNative = this.furnaceDtToOPN2(op.dt ?? 0);
+      const dtNative = op.egt ? (op.dt & 7) : fmDetuneToRegister(op.dt ?? FM_DETUNE_NONE);
       engine.write(chip, 0x40 + opOff, ((dtNative & 7) << 4) | ((op.mult ?? 1) & 0x0F));
 
       // 0x60: TL (0-6)
@@ -1317,13 +1318,6 @@ export class FurnaceRegisterMapper {
     const slot1 = [0x00, 0x01, 0x02, 0x08, 0x09, 0x0A, 0x10, 0x11, 0x12];
     const slot2 = [0x03, 0x04, 0x05, 0x0B, 0x0C, 0x0D, 0x13, 0x14, 0x15];
     return [slot1[chan], slot2[chan]];
-  }
-
-  private static furnaceDtToOPN2(dt: number): number {
-    // Furnace DT: -3 to +3
-    // OPN2 DT: 0-3 (pos), 4-7 (neg)
-    if (dt >= 0) return dt & 3;
-    return (4 + Math.abs(dt)) & 7;
   }
 
   /**

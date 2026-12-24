@@ -25,6 +25,7 @@ import type { FurnaceConfig } from '@typedefs/instrument';
 import { FurnaceChipType } from '@engine/chips/FurnaceChipEngine';
 import { getToneEngine } from '@engine/ToneEngine';
 import { fitFmToChip } from './fmInstrument';
+import { FM_DETUNE_NONE, fmMaxTotalLevel, fmOperatorKnob, getChipParameterRanges, type FmKnobField } from '@lib/furnace/fmOperatorModel';
 import { chipChannelMutes, chipChannelFor, LIVE_VOICE_BASE_CHANNEL, type LiveChannelSource } from './chipChannel';
 import { alikeChannels, holdLive, letLiveGo, liveChannelFor, liveHolder } from './liveVoices';
 
@@ -854,10 +855,10 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
         { enabled: true, mult: 1, tl: 0, ar: 15, dr: 6, d2r: 0, sl: 2, rr: 8, dt: 0, am: false },
       ] : [
         // 4-op FM: two modulators + two carriers
-        { enabled: true, mult: 2, tl: 40, ar: 31, dr: 8, d2r: 2, sl: 4, rr: 6, dt: 0, am: false },
-        { enabled: true, mult: 1, tl: 50, ar: 28, dr: 6, d2r: 2, sl: 4, rr: 6, dt: 0, am: false },
-        { enabled: true, mult: 1, tl: 0, ar: 31, dr: 10, d2r: 4, sl: 2, rr: 6, dt: 0, am: false },
-        { enabled: true, mult: 1, tl: 0, ar: 31, dr: 8, d2r: 3, sl: 3, rr: 5, dt: 0, am: false },
+        { enabled: true, mult: 2, tl: 40, ar: 31, dr: 8, d2r: 2, sl: 4, rr: 6, dt: FM_DETUNE_NONE, am: false },
+        { enabled: true, mult: 1, tl: 50, ar: 28, dr: 6, d2r: 2, sl: 4, rr: 6, dt: FM_DETUNE_NONE, am: false },
+        { enabled: true, mult: 1, tl: 0, ar: 31, dr: 10, d2r: 4, sl: 2, rr: 6, dt: FM_DETUNE_NONE, am: false },
+        { enabled: true, mult: 1, tl: 0, ar: 31, dr: 8, d2r: 3, sl: 3, rr: 5, dt: FM_DETUNE_NONE, am: false },
       ],
       macros: [],
       opMacros: Array.from({ length: insType === DIV_INS_OPL ? 2 : 4 }, () => ({})),
@@ -1400,6 +1401,7 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
   set(param: string, value: number): void {
     const ch = this.currentChannel;
     const pt = this.chipKey;   // routing only: every use below is a dispatch target
+    const chipType = PLATFORM_TO_CHIPTYPE[this.platformType] ?? 0;
 
     // FM operator params: fmOp0TL, fmOp1AR, fmOp2DR, etc.
     const opMatch = param.match(/^fmOp(\d+)(TL|AR|DR|SL|RR|DT|MULT)$/);
@@ -1413,12 +1415,10 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
       };
       const cmd = cmdMap[opParam];
       if (cmd !== undefined) {
-        // TL is inverted (0=max, 127=min), others are direct
-        const maxVal = opParam === 'TL' ? 127 : opParam === 'AR' ? 31 : opParam === 'MULT' ? 15 : 31;
-        const mapped = opParam === 'TL'
-          ? Math.round((1 - value) * maxVal)
-          : Math.round(value * maxVal);
-        this.engine.dispatch(cmd, ch, op, mapped, pt);
+        // The chip masks a value above the field's range, so it wraps round to 0: the rule takes the range of this chip.
+        const knob = fmOperatorKnob(chipType, op, opParam.toLowerCase() as FmKnobField);
+        if (!knob) return; // this chip has no such setting
+        this.engine.dispatch(cmd, ch, op, knob.command(value), pt);
       }
       return;
     }
@@ -1443,7 +1443,7 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
 
       // ── FM Operator shortcuts (op0 = carrier) ──
       case 'fmTL':
-        this.engine.dispatch(DivCmd.FM_TL, ch, 0, Math.round((1 - value) * 127), pt);
+        this.engine.dispatch(DivCmd.FM_TL, ch, 0, Math.round((1 - value) * fmMaxTotalLevel(getChipParameterRanges(chipType), 1)), pt);
         break;
 
       // ── C64/SID ──

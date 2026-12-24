@@ -192,17 +192,24 @@ export function toneParameterEdit(
   return Object.fromEntries(address.paths.map((path) => [path[0], (next as Node)[path[0]]])) as Partial<InstrumentConfig>;
 }
 
-/** The 0-1 input that `forward` turns into `target`, for a monotonic `forward`. */
+/** The 0-1 input that `forward` turns into `target`, for a monotonic `forward`; the middle of the step where it has steps. */
 export function normalizedFor(forward: (normalized: number) => number, target: number): number {
+  if (forward(0) === target) return 0;
+  if (forward(1) === target) return 1;
   const rising = forward(1) >= forward(0);
-  let lo = 0;
-  let hi = 1;
-  for (let i = 0; i < 40; i++) {
-    const mid = (lo + hi) / 2;
-    if ((forward(mid) < target) === rising) lo = mid;
-    else hi = mid;
-  }
-  return Math.round(((lo + hi) / 2) * 1e6) / 1e6;
+  const edge = (before: (value: number) => boolean): number => {
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) / 2;
+      if (before(forward(mid))) lo = mid;
+      else hi = mid;
+    }
+    return (lo + hi) / 2;
+  };
+  const start = edge((value) => (rising ? value < target : value > target));
+  const end = edge((value) => (rising ? value <= target : value >= target));
+  return Math.round(((start + end) / 2) * 1e6) / 1e6;
 }
 
 /** The 0-1 lane value of what the config stores for `name`; null when the config holds no such value. */
