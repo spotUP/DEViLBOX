@@ -8,12 +8,15 @@ buffers byte for byte with the same core on the Musashi host.
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind acid               the acid voice (plan step 6)
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind song               the song layer (plan step 7), its own voices
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind effects            the same song through the effects (plan step 8)
-  python3.11 tools/amiga-hybrid-disk.py --build-only OUT.adf
+  python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind song --four --rate 22030     four 8-bit channels, 22030 Hz (plan step 9)
+  python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind song --correction  14-bit through the correction table
+  python3.11 tools/amiga-hybrid-disk.py --build-only OUT.adf                    with --song-only the song file alone
 
 PASS: the first 250 blocks equal, none changed while the disk copied it, the Paula pointers alternate between the two
 buffers once per block, and the overrun counter reads 0 (with --expect-overruns: above 0, blocks still equal). A song
 also passes the validator, has the same position, effect block and voice records at each of its first TICKS ticks, and
-plays every order position and then the restart position in them.
+plays every order position and then the restart position in them. Paula's volumes
+are those of the output mode; with --four they follow the master level of the song.
 Needs numpy (adf-boot-check.py), vasmm68k_mot and musashi-host/tools/build/hy_cli (sh musashi-host/tools/build_hy_cli.sh). Silent: the emulator
 gets SDL's dummy audio driver. The last result per machine goes to test-data/amiga-hybrid-disk.json.
 """
@@ -29,6 +32,8 @@ NOTE_BLOCKS, SCALE = 15, (0, 2, 4, 5, 7, 9, 11, 12, 12, 11, 9, 7, 5, 4, 2, 0)
 IMG_BASE, CHIP_BASE = 0x100000, 0x40000
 RESULT, CAPTURE = CHIP_BASE + 0x1400, CHIP_BASE + 0x2000  # hy_disk.s
 CAPTURE_LEN = BLOCKS * 4 * BLOCK
+RATES = {28604: (124, 572), 22030: (161, 440)}  # Hz: Paula period, samples in a block
+FLAGS = 0  # of the song header: 1 four 8-bit channels, 2 correction table
 ADF_SIZE = 901120
 KINDS = ("sample", "synth", "acid")  # the kind byte of an instrument
 SONGS = ("song", "effects")  # the test song dry and through the effects
@@ -118,7 +123,8 @@ EFFECT_CELLS = ("- - - -:010002 - -:020002", "-:1082C8 -:1189F8 -:108282 -:01000
 
 
 def test_song(with_effects=False):
-    """The whole file, plan section 8: acid bass, kick, snare, hat, lead, looped and single sample."""
+    """The whole file, plan section 8: acid bass, kick, snare, hat, lead, looped and single sample.
+    Its two tempo commands are one block and half a block at any rate."""
     saw = bytes(round(200 * ((i * 16 / 2048) % 1) - 100) & 0xFF for i in range(2048))
     # A plucked string: every period of 128 bytes smooths the one before. The offsets of command 0A start later in it.
     string = [((i * 7919) % 201 - 100) * 1.0 for i in range(128)]
@@ -148,11 +154,12 @@ def test_song(with_effects=False):
         at += len(data)
         return at - len(data)
 
-    pans = add(bytes((128, 128, 150, 100, 160)))
+    pans = add(bytes((0, 1, 2, 3, 2) if FLAGS & 1 else (128, 128, 150, 100, 160)))
     orders = add(struct.pack(">%dH" % len(ORDERS), *ORDERS))
     table = b""
     for rows, text in PATTERNS:
         text = text.replace(*EFFECT_CELLS) if with_effects else text
+        text = text.replace("0E023C", "0E%04X" % BLOCK).replace("0E011E", "0E%04X" % (BLOCK // 2))
         columns = [[cell(c) for c in line.split()] for line in text.splitlines()]
         assert len(columns) == tracks and all(len(c) == rows for c in columns), [len(c) for c in columns]
         table += struct.pack(">IHH", add(b"".join(c[r] for r in range(rows) for c in columns)), rows, 0)
@@ -164,7 +171,7 @@ def test_song(with_effects=False):
         table += struct.pack(">BBHIIIII", kind, 0, 0 if kind else 33488, patch_at, sample_at, len(data), len(data) - loop if loop else 0, loop)
     table_at = add(table)
     effects = add(EFFECTS if with_effects else bytes(16) + bytes([255]) + bytes(15))
-    head = struct.pack(">4sHHHHBBHBBHHHBBH4x", b"HYB1", 1, 0, PERIOD, BLOCK, 6, 0, 5000, tracks, len(instruments), len(PATTERNS), len(ORDERS),
+    head = struct.pack(">4sHHHHBBHBBHHHBBH4x", b"HYB1", 1, FLAGS, PERIOD, BLOCK, 6, 0, 5000, tracks, len(instruments), len(PATTERNS), len(ORDERS),
                        RESTART, 6, 0x1F if with_effects else 0, BLOCK)
     head += struct.pack(">IIIIIIII", pans, orders, patterns, table_at, effects, 0, at, 0)
     assert len(head) == 0x40
@@ -180,13 +187,13 @@ def fixture(voices, kind):
         return test_song(kind == "effects"), [], 0xFFFF
     n = 2048
     sample = bytes(round(200 * ((i * 16 / n) % 1) - 100) & 0xFF for i in range(n))  # 16 saw cycles
-    pans = bytes((128, 100, 156)[v % 3] for v in range(voices))
+    pans = bytes(v % 4 if FLAGS & 1 else (128, 100, 156)[v % 3] for v in range(voices))
     at_inst = 0x40 + 256
     at_patch = at_inst + 16 * 24
     at_sample = at_patch + 16 * 48
     song = bytearray(at_sample)
     song[0:4] = b"HYB1"
-    struct.pack_into(">HHHH", song, 4, 1, 0, PERIOD, BLOCK)
+    struct.pack_into(">HHHH", song, 4, 1, FLAGS, PERIOD, BLOCK)
     song[0x10], song[0x11] = voices, 16
     struct.pack_into(">I", song, 0x20, 0x40)
     struct.pack_into(">I", song, 0x2C, at_inst)
@@ -244,8 +251,8 @@ def build(work, voices, kind):
 def musashi(work, parts):
     """The first BLOCKS blocks from the host, its speed against real time, and the trace of the first TICKS ticks of a song."""
     core, song, notes, length, _, trace_len = parts
-    at_trace, blocks = 0x125000, SONG_BLOCKS if trace_len else BLOCKS
-    at_core, at_song, at_work, at_out = 0x20000, 0x48000, 0x50000, 0x98800  # above every sample length, see trace_states
+    at_trace, blocks = 0x12D000, SONG_BLOCKS if trace_len else BLOCKS
+    at_core, at_song, at_work, at_out = 0x20000, 0x50000, 0x58000, 0xA0800  # above every sample length, see trace_states
     assert at_core + len(core) <= at_song and at_song + len(song) <= at_work and at_out + (BLOCKS + 1) * 4 * BLOCK <= at_trace
     ram, out = os.path.join(work, "ram"), os.path.join(work, "ram.out")
     m = bytearray(0x200000)
@@ -311,7 +318,22 @@ def pointer_faults(writes):
     return bad
 
 
+def volume_faults(writes, states):
+    """14-bit: 64 for the high bytes, 1 for the low bits. Four channels: the master level, which the trace of a song holds.
+    paula_writes shows 64 as 63, so this cannot tell those two apart."""
+    masters = {s[12 + 16] for s in states} | {255}
+    levels = {min((m + (m >> 7)) >> 2, 63) for m in masters}
+    bad = []
+    for c in range(4):
+        got = {v for _, v in writes.get((c, "VOL"), [])}
+        want = levels if FLAGS & 1 else {1 if c > 1 else 63}
+        if not got or not got <= want or FLAGS & 1 and len(levels) > 1 and len(got) < 2:
+            bad.append("channel %d: volumes %s, not of %s" % (c, sorted(got), sorted(want)))
+    return bad
+
+
 def main():
+    global BLOCK, PERIOD, CAPTURE_LEN, FLAGS
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--purpose", help="emulator window title")
     ap.add_argument("--cpu", choices=sorted(MACHINES), default="68060")
@@ -319,7 +341,17 @@ def main():
     ap.add_argument("--kind", choices=(*KINDS, *SONGS), default="synth")
     ap.add_argument("--expect-overruns", action="store_true")
     ap.add_argument("--build-only", metavar="ADF")
+    ap.add_argument("--song-only", metavar="FILE")
+    ap.add_argument("--rate", type=int, choices=sorted(RATES), default=28604)
+    ap.add_argument("--four", action="store_true", help="four 8-bit channels instead of 14-bit stereo")
+    ap.add_argument("--correction", action="store_true", help="14-bit through the correction table")
     a = ap.parse_args()
+    PERIOD, BLOCK = RATES[a.rate]
+    CAPTURE_LEN, FLAGS = BLOCKS * 4 * BLOCK, a.four | a.correction << 1
+    if a.song_only:
+        with open(a.song_only, "xb") as f:
+            f.write(fixture(a.voices, a.kind)[0])
+        return
     if not a.build_only and not a.purpose:
         ap.error("--purpose is needed to run the disk")
     work, dumps = tempfile.mkdtemp(prefix="hydisk-"), []
@@ -356,16 +388,18 @@ def main():
         faults = [] if a.expect_overruns else pointer_faults(writes)
         if states:
             faults += ["tick %d: state differs from the host" % i for i in bad_ticks[:3]] + song_faults(states)
+        faults += volume_faults(writes, states)
         ticks = [t for t, _ in writes[(0, "PTR")]]
         ok = r["verdict"] == "PASS" and not wrong and not unsafe and not faults and seen == BLOCKS and (overruns > 0) == a.expect_overruns
-        row = dict(verdict="PASS" if ok else "FAIL", cpu=a.cpu, voices=a.voices, kind=a.kind, blocksCompared=BLOCKS, bytesCompared=len(want),
+        row = dict(verdict="PASS" if ok else "FAIL", cpu=a.cpu, voices=a.voices, kind=a.kind, flags=FLAGS, rate=a.rate, blocksCompared=BLOCKS, bytesCompared=len(want),
                    blocksDifferent=len(wrong), firstDifferent=wrong[:1], blocksUnsafe=unsafe, blocksMixed=mixed, overruns=overruns,
                    paulaFaults=faults, distinctBytes=len(set(want)), rig=r["verdict"], rigReason=r.get("fail_reason"),
                    musashiTimesRealtime=round(speed, 1), rigTimesRealtime=round(rig_speed, 2), lastPaulaWriteSeconds=round(ticks[-1] - ticks[0], 2), time=time.strftime("%Y-%m-%d %H:%M:%S"))
         if states:
             row.update(ticksCompared=len(states), ticksDifferent=len(bad_ticks), stateBytesPerTick=len(states[0]))
         res = json.load(open(RESULTS)) if os.path.exists(RESULTS) else {}
-        res["%s, %d voices%s" % (a.cpu, a.voices, "" if a.kind == "sample" else ", " + a.kind)] = row
+        mode = (", four channels" if a.four else "") + (", correction table" if a.correction else "") + (", 22030 Hz" if a.rate == 22030 else "")
+        res["%s, %d voices%s" % (a.cpu, a.voices, "" if a.kind == "sample" else ", " + a.kind) + mode] = row
         json.dump(res, open(RESULTS, "w"), indent=1)
         print(json.dumps(row, indent=1))
         sys.exit(0 if ok else 1)

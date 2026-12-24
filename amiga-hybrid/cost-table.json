@@ -783,22 +783,136 @@
       ],
       "total": { "68060": 18, "68040": 47, "68030": 100, "68020": 107 }
     },
+    "correctedSide": {
+      "name": "Output stage, 14-bit with correction table, one side",
+      "written": true,
+      "instructions": [
+        { "op": "move.l (a0)+,d0", "class": "load" },
+        { "op": "asr.l #8,d0", "class": "asr" },
+        { "op": "muls.l d7,d0", "class": "mulsL" },
+        { "op": "asr.l #8,d0", "class": "asr" },
+        { "op": "asr.l #5,d0", "class": "asr" },
+        { "op": "cmp.l d1,d0", "class": "alu" },
+        { "op": "bgt.w .high", "class": "branchNot" },
+        { "op": "cmp.l a6,d0", "class": "alu" },
+        { "op": "blt.w .low", "class": "branchNot" },
+        { "op": "move.w (a5,d0.l*2),d0", "class": "loadIndexed" },
+        { "op": "lsl.l #8,d3", "class": "shift" },
+        { "op": "move.b d0,d3", "class": "move" },
+        { "op": "lsr.w #8,d0", "class": "shift" },
+        { "op": "lsl.l #8,d2", "class": "shift" },
+        { "op": "move.b d0,d2", "class": "move" },
+        { "op": "move.l d2,(a1)+", "class": "store" }
+      ],
+      "total": { "68060": 17, "68040": 47, "68030": 102, "68020": 110 }
+    },
     "outputChannel": {
       "name": "Output stage, four 8-bit channels, one channel",
-      "written": false,
+      "written": true,
       "instructions": [
-        { "op": "read", "class": "load" },
-        { "op": "swap", "class": "swap" },
-        { "op": "shift", "class": "asr" },
-        { "op": "compare", "class": "alu" },
-        { "op": "branch, not taken", "class": "branchNot" },
-        { "op": "compare", "class": "alu" },
-        { "op": "branch, not taken", "class": "branchNot" },
-        { "op": "shift the longword", "class": "shift" },
-        { "op": "insert the byte", "class": "move" },
-        { "op": "write", "class": "store" }
+        { "op": "move.l (a0)+,d0", "class": "load" },
+        { "op": "asr.l d7,d0", "class": "shiftReg" },
+        { "op": "cmp.l a5,d0", "class": "alu" },
+        { "op": "bgt.w .high", "class": "branchNot" },
+        { "op": "cmp.l a6,d0", "class": "alu" },
+        { "op": "blt.w .low", "class": "branchNot" },
+        { "op": "lsl.l #8,d2", "class": "shift" },
+        { "op": "move.b d0,d2", "class": "move" }
       ],
-      "total": { "68060": 10, "68040": 17, "68030": 34, "68020": 38 }
+      "total": { "68060": 8, "68040": 15, "68030": 29, "68020": 30 }
+    },
+    "outputWrite": {
+      "name": "Output stage, four 8-bit channels, longword and loop step, four samples of one channel",
+      "written": true,
+      "instructions": [
+        { "op": "move.l d2,(a1)+", "class": "store" },
+        { "op": "subq.w #1,d6", "class": "alu" },
+        { "op": "bne.w .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 2, "68040": 4, "68030": 11, "68020": 12 }
+    },
+    "clearFour": {
+      "name": "Clear the four buses, four longwords per turn",
+      "written": true,
+      "instructions": [
+        { "op": "clr.l (a0)+", "class": "clear" },
+        { "op": "clr.l (a0)+", "class": "clear" },
+        { "op": "clr.l (a0)+", "class": "clear" },
+        { "op": "clr.l (a0)+", "class": "clear" },
+        { "op": "cmpa.l a5,a0", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 5, "68040": 7, "68030": 30, "68020": 34 }
+    },
+    "directPlainMono": {
+      "name": "Four channels: plain sample without post stage",
+      "written": true,
+      "instructions": [
+        { "op": "move.b (a0,d0.l),d2", "class": "loadIndexed" },
+        { "op": "add.l d5,d1", "class": "alu" },
+        { "op": "addx.l d6,d0", "class": "alu" },
+        { "op": "lsl.w #8,d2", "class": "shift" },
+        { "op": "muls.w d4,d2", "class": "mulsW" },
+        { "op": "add.l d2,(a1)+", "class": "addToMemory" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 8, "68040": 27, "68030": 60, "68020": 62 }
+    },
+    "directInterpolatedMono": {
+      "name": "Four channels: interpolated sample without post stage",
+      "written": true,
+      "instructions": [
+        { "op": "move.b (a0,d0.l),d2", "class": "loadIndexed" },
+        { "op": "move.b 1(a0,d0.l),d3", "class": "loadIndexed" },
+        { "op": "move.l d1,d7", "class": "move" },
+        { "op": "add.l d5,d1", "class": "alu" },
+        { "op": "addx.l d6,d0", "class": "alu" },
+        { "op": "ext.w d2", "class": "ext" },
+        { "op": "ext.w d3", "class": "ext" },
+        { "op": "sub.w d2,d3", "class": "alu" },
+        { "op": "swap d7", "class": "swap" },
+        { "op": "lsr.w #8,d7", "class": "shift" },
+        { "op": "muls.w d7,d3", "class": "mulsW" },
+        { "op": "lsl.w #8,d2", "class": "shift" },
+        { "op": "add.w d3,d2", "class": "alu" },
+        { "op": "muls.w (a5),d2", "class": "mulsWMem" },
+        { "op": "add.l d2,(a1)+", "class": "addToMemory" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 18, "68040": 57, "68030": 122, "68020": 125 }
+    },
+    "postGainMono": {
+      "name": "Four channels, post loop: gain",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a1)+,d3", "class": "load" },
+        { "op": "muls.w (a5),d3", "class": "mulsWMem" },
+        { "op": "add.l d3,(a2)+", "class": "addToMemory" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 5, "68040": 21, "68030": 53, "68020": 56 }
+    },
+    "postDriveMono": {
+      "name": "Four channels, post loop: drive and gain",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a3,d0.l*2),d1", "class": "loadIndexed" },
+        { "op": "muls.w (a5),d1", "class": "mulsWMem" },
+        { "op": "move.w (a1)+,d0", "class": "load" },
+        { "op": "muls.w d4,d0", "class": "mulsW" },
+        { "op": "asr.l d2,d0", "class": "shiftReg" },
+        { "op": "cmp.l d5,d0", "class": "alu" },
+        { "op": "bgt.w .high", "class": "branchNot" },
+        { "op": "cmp.l d6,d0", "class": "alu" },
+        { "op": "blt.w .low", "class": "branchNot" },
+        { "op": "add.l d1,(a2)+", "class": "addToMemory" },
+        { "op": "cmpa.l a4,a2", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 13, "68040": 51, "68030": 107, "68020": 110 }
     },
     "outputLoop": {
       "name": "Output stage, loop step",
@@ -882,9 +996,17 @@
       "parts": ["outputSide", "outputSide", "outputLoop"],
       "cycles": { "68060": 37, "68040": 95, "68030": 202, "68020": 216 }
     },
+    "Output stage, 14-bit with correction table": {
+      "parts": ["correctedSide", "correctedSide", "outputLoop"],
+      "cycles": { "68060": 35, "68040": 95, "68030": 206, "68020": 222 }
+    },
     "Output stage, four channels": {
-      "parts": ["outputChannel", "outputChannel", "outputChannel", "outputChannel", "outputLoop"],
-      "cycles": { "68060": 41, "68040": 69, "68030": 138, "68020": 154 }
+      "parts": ["outputChannel", "outputChannel", "outputChannel", "outputChannel", "outputWrite"],
+      "cycles": { "68060": 34, "68040": 64, "68030": 127, "68020": 132 }
+    },
+    "Clear the four buses": {
+      "parts": ["clearFour"],
+      "cycles": { "68060": 5, "68040": 7, "68030": 30, "68020": 34 }
     }
   }
 }

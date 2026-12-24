@@ -3,7 +3,7 @@
 ; The only code that knows Paula and interrupts. Owns the level 4 vector and
 ; the four audio channels; needs supervisor mode and a 68020 or better.
 ; Plan: thoughts/shared/plans/2026-12-23-amiga-hybrid-synth-format.md, 4.1, 4.3.
-; Built so far: step 3 (14-bit stereo). No stop routine: the disk never exits.
+; Built so far: 14-bit stereo and four 8-bit channels, any period. No stop routine: the disk never exits.
 
 CUSTOM          equ     $dff000
 VHPOSR          equ     $006
@@ -22,8 +22,10 @@ HY_SIZE         equ     0
 HY_INIT         equ     4
 HY_MIX_BLOCK    equ     8
 HY_STATE        equ     28
+HY_MASTER       equ     100             ; public state: working master level
 
 ; song header
+sh_flags        equ     $06             ; bit 0: four 8-bit channels
 sh_period       equ     $08
 sh_block        equ     $0a
 
@@ -36,6 +38,8 @@ hl_next         rs.l    1               ; buffer to mix into at the next block
 hl_after        rs.l    1               ; the other one
 hl_block        rs.l    1               ; bytes per channel in a block
 hl_busy         rs.w    1               ; high byte: the mixer is running
+hl_four         rs.w    1               ; not 0: four 8-bit channels
+hl_volume       rs.w    1               ; their volume for the block mixed last
 hl_sizeof       rs.b    0
 
 ; a0 core, a1 work memory after hy_init, a2 song,
@@ -52,6 +56,9 @@ hy_start:
         moveq   #0,d2
         move.w  sh_block(a2),d2
         move.l  d2,hl_block(a5)
+        moveq   #1,d0
+        and.w   sh_flags(a2),d0
+        move.w  d0,hl_four(a5)
         move.l  a3,hl_after(a5)
         lea     (a3,d2.l*4),a4
         move.l  a4,hl_next(a5)
@@ -71,11 +78,17 @@ hy_start:
         movem.l (sp)+,a2-a3
 
 ; Channel 0 left and 1 right carry the high bytes at volume 64, 2 right and
-; 3 left the low 6 bits at volume 1.
+; 3 left the low 6 bits at volume 1. Four 8-bit channels all have the master level.
         lea     AUD0LC(a6),a0
         move.l  d2,d3
         lsr.w   #1,d3
         move.l  #$40400101,d0           ; volumes, channel 0 in the top byte
+        tst.w   hl_four(a5)
+        beq.s   .split
+        moveq   #0,d0
+        move.w  hl_volume(a5),d0
+        mulu.l  #$01010101,d0
+.split
         moveq   #4-1,d1
 .chan   move.l  a3,(a0)
         move.w  d3,AUD_LEN(a0)
@@ -110,14 +123,24 @@ wait_lines:
         bne.s   wait_lines
         rts
 
-; a1 buffer, a5 variables: mix one block into it. Trashes d0-d1/a0-a4.
+; a1 buffer, a5 variables: mix one block into it, and the Paula volume for its
+; master level, 0-64. Trashes d0-d1/a0-a4.
 hy_mix:
         move.l  hl_block(a5),d0
         lea     (a1,d0.l),a2
         lea     (a2,d0.l),a3
         lea     (a3,d0.l),a4
         movea.l hl_work(a5),a0
-        jmp     ([hl_core,a5],HY_MIX_BLOCK)
+        jsr     ([hl_core,a5],HY_MIX_BLOCK)
+        movea.l hl_state(a5),a0
+        moveq   #0,d0
+        move.b  HY_MASTER(a0),d0
+        move.w  d0,d1
+        lsr.w   #7,d1
+        add.w   d1,d0
+        lsr.w   #2,d0
+        move.w  d0,hl_volume(a5)
+        rts
 
 ; Paula has just started a block and taken its pointers, so the pointers
 ; written here are for the block after it.
@@ -133,6 +156,14 @@ hy_level4:
         bne.s   .late
         st      hl_busy(a5)
 
+        tst.w   hl_four(a5)
+        beq.s   .split
+        move.w  hl_volume(a5),d0        ; the block that has just started
+        move.w  d0,AUD0LC+AUD_VOL(a6)
+        move.w  d0,AUD0LC+$10+AUD_VOL(a6)
+        move.w  d0,AUD0LC+$20+AUD_VOL(a6)
+        move.w  d0,AUD0LC+$30+AUD_VOL(a6)
+.split
         movea.l hl_next(a5),a1
         move.l  hl_after(a5),hl_next(a5)
         move.l  a1,hl_after(a5)
@@ -147,7 +178,7 @@ hy_level4:
         move.l  d1,AUD0LC+$30(a6)
 
         move.w  #$2200,sr               ; vertical blank and audio get through
-        bsr.s   hy_mix
+        bsr.w   hy_mix
         move.w  #$2400,sr
         clr.b   hl_busy(a5)
 .out    movem.l (sp)+,d0-d1/a0-a6

@@ -671,17 +671,32 @@ longword per four samples:
   bits, so a larger factor would wrap a full bus. (The first draft shifted by
   5 at the end, unity 1024, and wrapped from 8 full voices in phase; step 1
   has a test with 16.)
-- Correction table (Q13): the split (7 cycles) becomes one read of a
-  two-byte entry from a table indexed by the 14-bit level, 32 KB. Same
-  instruction count, not written out, and the read may wait up to 3 cycles for
-  its index (5.1); the table is four times the data cache, so loud
-  wideband music misses the cache often. **Guess: 0 to 30 cycles per sample
-  more.** Step 2 measures it.
+- Correction table (Q13, flag bit 1): the level goes to 14 bits and one read of
+  a two-byte entry replaces the split; the table has 16384 entries, 32 KB
+  (`hy_correction.i`). Built in step 9: 17 per side, **35 calculated** for the
+  whole stage. The table is four times the data cache, so loud wideband music
+  misses the cache often. **Guess: 0 to 30 cycles per sample more.** Step 2
+  measures it. Until step 13 the table holds the plain split. The limiter
+  works at 16 bits as in the plain split.
 
-Four 8-bit channels, per channel: read 1, `swap` 1, shift 1, clamp 4, pack
-2, write 1 = 10; four channels 40, loop 1: **41 calculated**, plus the same
-**guess 28** for chip RAM. Total 69. Master level is the Paula volume
-register.
+Four 8-bit channels (flag bit 0), written in step 9, one channel after the
+other, per sample:
+
+```
+        move.l  (a0)+,d0        ; 1  from the bus of the channel
+        asr.l   d7,d0           ; 1  to 8 bits
+        cmp.l   a5,d0           ; 1
+        bgt.w   .high           ; 1
+        cmp.l   a6,d0           ; 1
+        blt.w   .low            ; 1
+        lsl.l   #8,d2           ; 1
+        move.b  d0,d2           ; 1
+; after four samples: move.l d2,(a1)+, subq.w and bne, 0.5 per sample
+```
+
+8.5 per channel, **34 calculated** for four (the draft said 41), plus the same
+**guess 28** for chip RAM. Total 62. Master level is the Paula volume register,
+(level + level / 128) / 4, so 0 to 64. The player writes it once per block.
 
 ### 5.10 Control rate and fixed work
 
@@ -689,7 +704,7 @@ register.
 |------|-------------------|------|
 | Per active voice: envelopes, LFO, glide, coefficient lookup, gains, loop choice, register load, wrongly predicted loop ends | 6 without filter, 9 with filter (about 190 and 290 per slice of 32 samples); 10 and 12 for a synth voice whose pitch moves every slice | **estimate** from the instructions counted in step 4, until step 2 measures the real machine |
 | Song tick, interrupt entry, buffer swap | 4 | **guess** |
-| Clearing the mix bus | 2 in 14-bit mode, 4 in four-channel mode | calculated |
+| Clearing the mix bus | 2 in 14-bit mode, 5 in four-channel mode | calculated |
 
 The first draft put all control work for 16 voices at 9 cycles per sample.
 That was too low; the second draft used 4 per voice, still too low by step 4's
@@ -1038,8 +1053,8 @@ An effect that is switched off costs nothing.
 | Mode | Output stage | Chip RAM wait | Bus clear | Tick and interrupt | Total | Share at 28604 Hz | Share at 22030 Hz |
 |------|--------------|---------------|-----------|--------------------|-------|-------------------|-------------------|
 | 14-bit stereo, plain split | 37 calculated | 28 guess | 2 calculated | 4 guess | 71 | 4.06 % | 3.13 % |
-| 14-bit stereo, correction table | 37 calculated | 28 guess | 2 calculated | 4 guess | 71, plus 0 to 30 guess for cache misses | 4.06 to 5.78 % | 3.13 to 4.45 % |
-| Four 8-bit channels | 41 calculated | 28 guess | 4 calculated | 4 guess | 77 | 4.41 % | 3.39 % |
+| 14-bit stereo, correction table | 35 calculated | 28 guess | 2 calculated | 4 guess | 69, plus 0 to 30 guess for cache misses | 3.95 to 5.66 % | 3.04 to 4.36 % |
+| Four 8-bit channels | 34 calculated | 28 guess | 5 calculated | 4 guess | 71 | 4.06 % | 3.13 % |
 
 ### 11.4 How many voices fit in one frame, 68060 at 50 MHz
 
@@ -1103,7 +1118,9 @@ so upper bounds). Not measured; DEViLBOX shows these targets as "estimated".
 | Chorus | 37.25 | 113.75 | 243.5 | 252.5 |
 | All four sends on | 156.5 | 474 | 1002 | 1054 |
 | Output stage, 14-bit | 37 | 95 | 202 | 216 |
-| Output stage, four channels | 41 | 69 | 138 | 154 |
+| Output stage, 14-bit with correction table | 35 | 95 | 206 | 222 |
+| Output stage, four channels | 34 | 64 | 127 | 132 |
+| Clear the four buses | 5 | 7 | 30 | 34 |
 
 ## 12. Build steps, in order
 
@@ -1121,7 +1138,7 @@ project's build queue; tests are the affected files only.
 | 6 (done 2026-12-24; same files as step 4, disk kind `acid`, notes below the table) | Acid voice with accent and slide | Fixed test line plays | Buffer equality; the ladder input stays in the table range for every cutoff and resonance byte (a test runs all 65536 pairs on the host) |
 | 7 (done 2026-12-24; same files as step 4, disk kind `song`, plus `amiga-hybrid/core/hy_validate.c`, `hy_validate.h`, `hy_limits.h`; notes below the table) | Song layer: validator, patterns, ticks, all commands of section 10, working patch copies | A hand-written test song plays to the end and loops | Per-tick dump of the track state equal on emulator rig and Musashi host; the validator rejects a truncated file, a bad offset and a nonzero reserved byte (three tests) |
 | 8 (done 2026-12-24; same files as step 4, disk kind `effects`; notes below the table) | Sends and effects: delay 1, delay 2, reverb, chorus, soft limit; switches | Each effect audible alone | Impulse tests: delay echo at exactly time x 128 samples with the feedback ratio; with a switch off the effect's sample counter stays 0 and the output equals a song without that send |
-| 9 | Four-channel output mode, 22030 Hz rate, correction-table path (filled with the plain split until step 13) | The test song plays in all four combinations | Buffer equality in each; the correction path with the plain table gives the same bytes as the plain split |
+| 9 (built 2026-12-24, core test rerun and the rig run of four channels at 22030 Hz still open; same files as step 4 plus `amiga-hybrid/core/hy_correction.i`, disk options `--four`, `--rate 22030`, `--correction`; notes below the table) | Four-channel output mode, 22030 Hz rate, correction-table path (filled with the plain split until step 13) | The test song plays in all four combinations | Buffer equality in each; the correction path with the plain table gives the same bytes as the plain split |
 | 10 | DEViLBOX engine and editors: instrument kinds, effects editor, song settings, grid, save and load, cost meter, command help topic | A song can be written from an empty project and saved | Type-check passes; load, save, load gives identical bytes; a test walks the layout file and finds a control for every parameter (count stated); the dropped-worklet gate test passes; the meter test: a song with known voices shows the percentage of section 11.4 |
 | 11 | System-friendly layer (audio.device, mixer task) | A player starts from Workbench in the emulator rig and quits cleanly | The rig runs it, then a second program allocates all four channels and succeeds |
 | 12 | Disk export and the demo system music backend | An exported disk boots and plays; the demo system builds with the player | Rig: block counter advances, overrun counter 0; the demo build exits 0 |
@@ -1411,6 +1428,37 @@ taken and the file format does not depend on them:
    memory size. The soft limit works on the final mix only.
 9. Starting the song again does not empty the delay and reverb lines.
 
+Step 9, 2026-12-24: on the emulated 68060 the test song plays with 250 of 250
+blocks and 640 of 640 ticks equal to Musashi and no overrun: four channels at
+28604 Hz, 14-bit at 22030 Hz, and the correction path at both rates. Four
+channels at 22030 Hz has run on Musashi only; its rig run is open (Mac full).
+On Musashi the correction path gives the bytes of the plain split for both test
+songs at both rates. The first rig runs passed without testing anything: hy_init
+read the flags from the wrong address, so every mode played as plain 14-bit, on
+both sides of the comparison. Equality with Musashi cannot show that; the core
+tests now check which path runs.
+
+- In four-channel mode the byte of a track in the track table is its Paula
+  channel, 0 to 3. Voices write one gain instead of two: 4 cycles per sample
+  less, 5 less with drive.
+- The effects come back left on channel 0 and right on channel 1.
+- `hs_voices` moved to offset 1636. The core is 191 KB, 32 KB of it the
+  correction table.
+- **Step 10 must know:** the mix block does not apply the master level in
+  four-channel mode. The caller sets it as the Paula volume, per block.
+- 14-bit output without the correction flag is byte for byte that of step 8.
+
+Open questions of step 9; the simplest rule was taken:
+
+1. The master level has 65 steps in four-channel mode and changes only at the
+   start of a block, because it is the Paula volume.
+2. The pan command and the pan of a patch are ignored in four-channel mode.
+3. Flag bit 1 (correction table) is ignored in four-channel mode.
+4. The soft limit works on each of the four channels by itself.
+5. Envelopes and LFOs step once per 32 samples, so at 22030 Hz they run 0.77
+   times as fast; filter cutoffs also scale with the rate. A song keeps the
+   rate it was written for.
+
 ## 13. What needs the owner's real A1200
 
 1. **Timing (step 2).** Real cycles per loop, the chip RAM write wait, the
@@ -1469,8 +1517,7 @@ taken and the file format does not depend on them:
 11. **Emulator speed in the browser** for a heavy song is unmeasured.
 12. **Sound against the existing softsynth:** the new integer voices will not
     match the old float voices; "resembles" is the owner's ear (Q6).
-13. **Loops marked "instruction list only"** (four-channel output, chorus,
-    reverb allpass) are less certain than the loops written out.
+13. **Loops marked "instruction list only"** are less certain than the loops written out.
 14. **Scope:** three voice types, four send effects, two output modes, two
     rates, two layers, an editor, an export and a demo backend. Step 1 is
     small on purpose so the one-source route is proven before the rest.

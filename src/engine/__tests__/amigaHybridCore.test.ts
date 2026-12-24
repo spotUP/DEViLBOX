@@ -15,6 +15,7 @@ import { ROOT } from './workletHarness';
 
 const VASM = '/opt/homebrew/bin/vasmm68k_mot';
 const CLI = resolve(ROOT, 'musashi-host/tools/build/hy_cli');
+const PYTHON = '/opt/homebrew/bin/python3.11';
 
 const SONG = 0x40000, SAMPLE = 0x50000, WORK = 0x60000;
 const OUT = [0x70000, 0x71000, 0x72000, 0x73000];
@@ -23,7 +24,7 @@ const BLOCK = 572, SLICE = 32;
 const MIX_RATE = 3546895 / 124;
 const GUARD = 0x55;
 /** Offsets in hy_core.s: hs_filter, hs_voices, and the voice record hv_*. */
-const FILTER = 0xcc, VOICES = 0x544, VOICE_SIZE = 188;
+const FILTER = 0xcc, VOICES = 0x664, VOICE_SIZE = 188;
 const HV = { on: 0, gainl: 4, step: 28, step2: 36, amp: 48, width: 92, ladder: 100, ladderStep: 104, ladderDrive: 112 };
 /** The loop statistics of the public state, from offset 8. */
 const LOOPS = ['directPlain', 'directInterpolated', 'sourcePlain', 'sourceInterpolated', 'sourceOneOscillator', 'sourceTwoOscillators',
@@ -1011,6 +1012,205 @@ describe.skipIf(!TOOLS)('Amiga hybrid core: sends and effects', () => {
     const even = played(BLOCK);
     for (const tempo of [286, 33, 7, 3, 1]) expect(played(tempo), `tempo ${tempo}`).toEqual(even);
   });
+});
+
+/** Header flags, and the two mix rates of plan section 5: Paula period and samples in a block. */
+const FOUR = 1, CORRECTED = 2;
+const RATES = [{ hertz: 28604, period: 124, length: 572 }, { hertz: 22030, period: 161, length: 440 }];
+/** The bytes of the four Paula channels over `blocks` blocks of the song in `ram`, in one output mode. */
+function paula(ram: Buffer, flags: number, blocks = 3, { period, length } = RATES[0]) {
+  const own = Buffer.from(ram);
+  own.writeUInt16BE(flags, SONG + 0x06);
+  own.writeUInt16BE(period, SONG + 0x08);
+  own.writeUInt16BE(length, SONG + 0x0a);
+  for (const o of FX_OUT) own.fill(GUARD, o - 4, o + blocks * length + 4);
+  const r = run(own, [[0x1000 + ENTRY.init, SONG, FX_WORK],
+    ...Array.from({ length: blocks }, (_, b) => [0x1000 + ENTRY.mixBlock, FX_WORK, ...FX_OUT.map((o) => o + b * length)])]);
+  for (const o of FX_OUT) for (const at of [o - 4, o + blocks * length]) expect([...r.ram.subarray(at, at + 4)]).toEqual(times(4, []).map(() => GUARD));
+  return { channels: FX_OUT.map((o) => [...r.ram.subarray(o, o + blocks * length)]), sent: r.ram.readUInt32BE(FX_WORK + RAN_SEND) };
+}
+const held = (track: number, tracks: number): Cell[] => Array.from({ length: tracks }, (_, t): Cell => (t === track ? [49, t + 1] : []));
+const together = (tracks: number): Score => ({ patterns: [[Array.from({ length: tracks }, (_, t): Cell => [49, t + 1]), [], [], []]], speed: 255, tempo: BLOCK });
+
+describe.skipIf(!TOOLS)('Amiga hybrid core: output modes', () => {
+  const wave = Array.from({ length: 64 }, (_, i) => Math.round(100 * Math.sin(i * Math.PI / 32)));
+  const kinds: [string, Voice][] = [
+    ...[0, 1, 4, 5].map((switches): [string, Voice] => [`sample ${switches}`, { sample: wave, loop: 64, patch: { switches, drive: 60 } }]),
+    ...[LOW, BAND, HIGH].flatMap((type) => [2, 6].map((switches): [string, Voice] =>
+      [`synth filter ${type} ${switches}`, { sample: [0], loop: 0, synth: { wave1: SAW }, patch: { switches, type, cutoff: 200, drive: 60 } }])),
+    ...[0, 4].map((switches): [string, Voice] => [`synth ${switches}`, { sample: [0], loop: 0, synth: { wave1: SAW }, patch: { switches, drive: 200 } }]),
+    ['acid', { sample: [0], loop: 0, acid: { cutoff: 150, resonance: 100, decay: 120, drive: 60 } }],
+  ];
+
+  it('four channels: every kind of voice, with and without a send, plays on the channel of its track and as in 14-bit', () => {
+    kinds.forEach(([name, voice], i) => {
+      for (const delay1 of [0, 255]) {
+        const v = { ...voice, patch: { ...voice.patch, delay1 } }, channel = i % 4;
+        const ram = (pan: number) => {
+          const m = scored([{ ...v, pan }], together(1), BLOCK);
+          m[SONG + 0x19] = DELAY1;
+          m.set([255, 255, 0], SONG + PLACE.effects); // its echo comes after the last block here
+          return m;
+        };
+        const stereo = paula(ram(128), 0), four = paula(ram(channel), FOUR);
+        expect(new Set(stereo.channels[0]).size, name).toBeGreaterThan(5);
+        expect(four.sent, name).toBe(delay1 ? 3 * BLOCK : 0);
+        four.channels.forEach((bytes, c) => expect(bytes, `${name} send ${delay1} channel ${c}`).toEqual(c === channel ? stereo.channels[0] : bytes.map(() => 0)));
+      }
+    });
+  });
+
+  it('four channels: voices on different channels do not touch each other, voices on one channel add up', () => {
+    const voices = [0, 1, 2, 3].map((pan): Voice => ({ ...kinds[[0, 4, 10, 12][pan]][1], pan }));
+    const all = paula(scored(voices, together(4), BLOCK), FOUR).channels;
+    voices.forEach((_, t) => {
+      const alone = paula(scored(voices, { ...together(4), patterns: [[held(t, 4), [], [], []]] }, BLOCK), FOUR).channels;
+      expect(alone.map((bytes) => bytes.some(Boolean))).toEqual([0, 1, 2, 3].map((c) => c === t));
+      expect(alone[t]).toEqual(all[t]);
+    });
+    const quarter: Voice = { sample: wave.map((v) => v & ~3), loop: 64, pan: 2, patch: { volume: 128 } };
+    const loud = paula(scored([quarter, quarter], together(2), BLOCK), FOUR).channels[2].map((b) => (b << 24) >> 24);
+    const one = paula(scored([quarter], together(1), BLOCK), FOUR).channels[2].map((b) => (b << 24) >> 24);
+    loud.forEach((v, i) => expect(Math.abs(v - 2 * one[i])).toBeLessThanOrEqual(1));
+  });
+
+  it('four channels: pan has no effect', () => {
+    const panned = (value: number, pan: number) => {
+      const m = scored([{ ...kinds[0][1], pan, patch: { pan: value } }], { ...together(1), patterns: [[[[49, 1, 0, 0x070000 + value]], [], [], []]] }, BLOCK);
+      return [paula(m, 0).channels[0], paula(m, FOUR).channels];
+    };
+    const [left, right] = [panned(10, 1), panned(250, 1)];
+    expect(left[0]).not.toEqual(right[0]);
+    expect(left[1]).toEqual(right[1]);
+  });
+
+  it('four channels: the effects come back left on channel 0 and right on channel 1, as in 14-bit', () => {
+    for (const { name, bit, send, settings } of EFFECTS) {
+      const ram = (pan: number) => {
+        const m = scored([{ ...IMPULSE, pan, patch: send }], together(1), BLOCK);
+        m[SONG + 0x19] = bit;
+        for (const [key, bytes] of Object.entries(settings)) m.set(bytes, SONG + PLACE.effects + FX[key as keyof typeof FX]);
+        return m;
+      };
+      const stereo = paula(ram(128), 0).channels, four = paula(ram(2), FOUR).channels;
+      expect(four[2], name).toEqual(four[2].map((_, i) => (i ? 0 : 100)));
+      expect(four[3], name).toEqual(four[3].map(() => 0));
+      for (const side of [0, 1]) {
+        expect(four[side].slice(1).some(Boolean), name).toBe(true);
+        expect(four[side].slice(1), `${name} side ${side}`).toEqual(stereo[side].slice(1));
+      }
+    }
+  });
+
+  it('four channels: the song sounds the same however the ticks cut the block', () => {
+    const played = (tempo: number) => {
+      const m = scored([{ ...IMPULSE, pan: 2, patch: { delay1: 255, delay2: 90, reverb: 200 } }, { ...kinds[0][1], pan: 3 }],
+        { patterns: [[held(0, 2).map((c, t): Cell => (t ? [49, 2] : c)), ...Array.from({ length: 63 }, (): Cell[] => [])]], speed: 255, tempo }, BLOCK);
+      m[SONG + 0x19] = DELAY1 + DELAY2 + REVERB;
+      m.set([1, 3, 128, 0, 2, 1, 200, 0, 0, 200, 60], SONG + PLACE.effects);
+      return paula(m, FOUR).channels;
+    };
+    const even = played(BLOCK);
+    expect(even.every((bytes) => bytes.some(Boolean))).toBe(true);
+    for (const tempo of [286, 33, 7, 3, 1]) expect(played(tempo), `tempo ${tempo}`).toEqual(even);
+  });
+
+  it('the plain correction table gives the bytes of the plain split, and four channels its high bytes, from quiet to clipping', () => {
+    const levels: Set<number>[] = [];
+    for (const [voices, volume] of [[1, 3], [1, 255], [3, 200], [16, 255]]) for (const [soft, knee] of [[0, 0], [SOFT_LIMIT, 0], [SOFT_LIMIT, 150]]) {
+      const ram = (pan: number) => {
+        const m = scored(Array.from({ length: voices }, (): Voice => ({ sample: saw, loop: 1024, pan, patch: { volume } })), together(voices), BLOCK);
+        m[SONG + 0x19] = soft;
+        m[SONG + PLACE.effects + FX.knee] = knee;
+        return m;
+      };
+      const name = `${voices} voices at ${volume}, limit ${soft} knee ${knee}`;
+      const plain = paula(ram(128), 0).channels;
+      expect(paula(ram(128), CORRECTED).channels, name).toEqual(plain);
+      for (const flags of [FOUR, FOUR + CORRECTED]) expect(paula(ram(1), flags).channels[1], name).toEqual(plain[0]);
+      levels.push(new Set(plain[0]));
+    }
+    expect(levels.at(-3)?.has(127) && levels.at(-3)?.has(128)).toBe(true); // the loudest one clips
+    expect(levels.at(-1)).not.toEqual(levels.at(-3)); // and the knee changes it
+  });
+
+  it('the correction table is read only with its flag, one entry per 14-bit level', () => {
+    const ram = scored([{ sample: saw, loop: 1024, patch: { volume: 200 } }], together(1), BLOCK);
+    const plain = Buffer.alloc(0x8000);
+    for (let i = 0; i < 0x4000; i++) plain.writeUInt16BE((((i - 0x2000) >> 6) & 255) << 8 | (i & 63), i * 2);
+    const at = ram.indexOf(plain);
+    expect(at).toBeGreaterThan(0);
+    const before = paula(ram, 0).channels;
+    for (let i = 0; i < plain.length; i++) ram[at + i] ^= i & 1 ? 63 : 255;
+    expect(paula(ram, 0).channels).toEqual(before);
+    expect(paula(ram, CORRECTED).channels).toEqual(before.map((bytes, c) => bytes.map((b) => b ^ (c < 2 ? 255 : 63))));
+  });
+
+  it('a note has the same pitch at both rates', () => {
+    for (const [name, voice] of [kinds[0], kinds[4], kinds[12]]) {
+      const steps = RATES.map(({ period }) => {
+        const m = song([voice], SLICE);
+        m.writeUInt16BE(period, SONG + 0x08);
+        return run(m, [init(), noteOn(0, 1, 60), block()]).ram.readUInt32BE(WORK + VOICES + HV.step);
+      });
+      expect(steps[1] / steps[0] / (161 / 124), name).toBeCloseTo(1, 3);
+    }
+  });
+
+  /** A four-channel song as 14-bit stereo with every track in the centre, where a side has the gain of a channel, and
+   *  only the instruments of the tracks on `channel` heard. Every command stays, since some move the whole song. */
+  const alone = (ram: Buffer, channel: number) => {
+    const m = Buffer.from(ram), at = (offset: number) => SONG + m.readUInt32BE(SONG + offset);
+    const tracks = m[SONG + 0x10], pans = [...m.subarray(at(0x20), at(0x20) + tracks)], heard = new Set<number>();
+    m.fill(128, at(0x20), at(0x20) + tracks);
+    for (let p = 0; p < m.readUInt16BE(SONG + 0x12); p++) {
+      const cells = SONG + m.readUInt32BE(at(0x28) + p * 8), count = m.readUInt16BE(at(0x28) + p * 8 + 4) * tracks;
+      for (let i = 0; i < count; i++) {
+        const cell = cells + i * 6;
+        if (pans[i % tracks] === channel) heard.add(m[cell + 1]);
+        if (m[cell + 3] === 7) m[cell + 5] = 128; // the pan command
+      }
+    }
+    for (let i = 0; i < m[SONG + 0x11]; i++) if (!heard.has(i + 1)) m[SONG + m.readUInt32BE(at(0x2c) + i * 24 + 4) + PATCH.volume] = 0;
+    return m;
+  };
+
+  it.skipIf(!existsSync(PYTHON))('the test song of the disk plays in both modes at both rates; the correction path changes no byte', () => {
+    for (const rate of RATES) {
+      let dry: number[][] = [];
+      for (const kind of ['song', 'effects']) {
+        const played = (flags: number, options: string[]) => {
+          const path = join(dir, `${kind}-${rate.hertz}-${flags}`);
+          execFileSync(PYTHON, [resolve(ROOT, 'tools/amiga-hybrid-disk.py'), '--song-only', path, '--kind', kind, '--rate', String(rate.hertz), ...options]);
+          const f = readFileSync(path), ram = Buffer.alloc(0x200000);
+          expect([f.readUInt16BE(6), f.readUInt16BE(8), f.readUInt16BE(10)]).toEqual([flags, rate.period, rate.length]);
+          core?.copy(ram, 0x1000);
+          f.copy(ram, SONG);
+          return { ram, channels: paula(ram, flags, 200, rate).channels };
+        };
+        const name = `${kind} ${rate.hertz}`;
+        const plain = played(0, []).channels, { ram, channels: four } = played(FOUR, ['--four']);
+        expect(played(CORRECTED, ['--correction']).channels, name).toEqual(plain);
+        for (const bytes of plain) expect(new Set(bytes).size, name).toBeGreaterThan(20);
+        // What a channel must hold comes from the song: the high bytes of its own tracks alone in 14-bit. No fixed count of
+        // levels fits: at 28604 Hz the bass alone spans 14-bit levels -638 to 333, so its high bytes are -10 to 5, only 16 values.
+        if (kind === 'song') {
+          dry = four;
+          four.forEach((bytes, c) => {
+            const [left, , low] = paula(alone(ram, c), 0, 200, rate).channels;
+            expect(new Set(left.map((b, i) => b << 6 | low[i])).size, `${name} channel ${c}`).toBeGreaterThan(20);
+            expect(bytes, `${name} channel ${c}`).toEqual(left);
+          });
+        } else { // the effects come back on the first two channels only
+          for (const c of [0, 1]) expect(four[c], `${name} channel ${c}`).not.toEqual(dry[c]);
+          expect(four.slice(2), name).toEqual(dry.slice(2));
+        }
+        // the low six bits of a 14-bit pair never pass 63, a voice does
+        for (const bytes of plain.slice(2)) expect(Math.max(...bytes), name).toBeLessThan(64);
+        for (const bytes of four.slice(2)) expect(Math.max(...bytes), name).toBeGreaterThan(63);
+      }
+    }
+  }, 60_000);
 });
 
 describe.skipIf(!existsSync('/usr/bin/cc'))('Amiga hybrid song validator', () => {

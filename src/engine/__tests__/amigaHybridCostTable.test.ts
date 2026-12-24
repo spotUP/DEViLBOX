@@ -93,19 +93,54 @@ describe('Amiga hybrid cost table', () => {
     }
   });
 
+  /** The instructions of assembler text, its conditional parts chosen by the macro arguments. */
+  const assembled = (text: string, args: string[]) => {
+    const ops: string[] = [], on: boolean[] = [];
+    for (const raw of text.split('\n')) {
+      const line = raw.replace(/;.*/, '').replace(/\\([12])/g, (_, n: string) => args[Number(n) - 1]).trim();
+      const test = line.match(/^if(n?)c\s+'(.*)','(.*)'$/);
+      if (test) on.push((test[2] === test[3]) === !test[1]);
+      else if (line === 'else') on.push(!on.pop());
+      else if (line === 'endc') on.pop();
+      else if (line && on.every(Boolean)) {
+        const op = line.replace(/^\.\w+\s*/, '').replace(/\s+/, ' ');
+        if (op) ops.push(op);
+      }
+    }
+    return ops;
+  };
+  /** Branch targets by what they are for; the core has the loop name in them. */
+  const target = (op: string) => op.replace(/ \.\w*?(?:_?(high|low)\d?)?$/, (_, l?: string) => ` .${l ?? 'loop'}`);
+
   it('the core runs exactly the listed loops', () => {
     const core = readFileSync(resolve(ROOT, 'amiga-hybrid/core/hy_core.s'), 'utf8');
     const parts = core.split(/^; cost table: /m).slice(1);
-    expect(parts.map((p) => p.split('\n')[0]).sort()).toEqual(['acid', 'chorusTaps', 'chorusWrite', 'clearSend', 'delay', 'directInterpolated', 'directPlain', 'postDrive', 'postFilter',
-      'postFilterBand', 'postFilterBandDrive', 'postFilterDrive', 'postFilterHigh', 'postFilterHighDrive', 'postGain',
+    expect(parts.map((p) => p.split('\n')[0]).sort()).toEqual(['acid', 'chorusTaps', 'chorusWrite', 'clearFour', 'clearSend', 'delay', 'directInterpolated',
+      'directInterpolatedMono', 'directPlain', 'directPlainMono', 'postDrive', 'postDriveMono', 'postFilter',
+      'postFilterBand', 'postFilterBandDrive', 'postFilterDrive', 'postFilterHigh', 'postFilterHighDrive', 'postGain', 'postGainMono',
       'reverbAllpass', 'reverbComb', 'reverbInput', 'sendLoop', 'sourceInterpolated',
       'sourceOneOscillator', 'sourcePlain', 'sourcePulse', 'sourceTwoOscillators']);
+    /** The second gain of a stereo loop, which its mono form does not have. */
+    const second = /^(move\.w d\d,d[04]|muls\.w (2|10)\(a5\),d\d|add\.l d[04],\(a2\)\+)$/;
+    let mono = 0;
     for (const part of parts) {
-      // The macros build each loop twice; the listed one is without the send.
-      const [name, ...lines] = part.replace(/^\s+ifc\s.*\n(?:(?!\s+(?:else|endc)).*\n)*(?:\s+else\n)?((?:(?!\s+endc).*\n)*)\s+endc\n/gm, '$1').replace(/\\1/g, '').split('\n');
-      const ops = lines.map((l) => l.replace(/;.*/, '').trim().replace(/\s+/, ' ')).filter((l) => l && !l.startsWith('.'));
-      const listed = table.loops[name].instructions.map((i) => i.op.replace(/ \.(loop|high|low)$/, (_, l: string) => ` .${name}${l === 'loop' ? '' : `_${l}`}`));
-      expect(ops.slice(0, listed.length), name).toEqual(listed);
+      const [name] = part.split('\n', 1), text = part.slice(name.length);
+      const filter = name.startsWith('postFilter');
+      const listed = table.loops[name].instructions.map((i) => target(i.op));
+      const starts = (args: string[], n: number) => assembled(text, args).slice(0, n).map(target);
+      expect(starts(filter ? ['Dry', 'Stereo'] : ['', ''], listed.length), name).toEqual(listed);
+      if (!filter && name !== 'acid') continue;
+      mono++;
+      const less = listed.filter((op) => !second.test(op));
+      expect(less.length, name).toBe(listed.length - 3);
+      expect(starts(filter ? ['Dry', 'Mono'] : ['Mono', ''], less.length), `${name} mono`).toEqual(less);
+    }
+    expect(mono).toBe(7);
+    // The output loops are macros; the write of a longword stands after four of them.
+    for (const [macro, name, registers] of [['CORRECTED', 'correctedSide', ['1', 'd2', 'd3']], ['CHANNEL', 'outputChannel', ['1', '', '']]] as const) {
+      const body = core.split(new RegExp(`^${macro}\\s+macro\\n`, 'm'))[1].split(/^\s+endm/m)[0].replace(/\\3/g, registers[2]);
+      const listed = table.loops[name].instructions.filter((i) => i.class !== 'store').map((i) => target(i.op));
+      expect(assembled(body, [...registers]).map(target), name).toEqual(listed);
     }
   });
 
@@ -125,8 +160,9 @@ describe('Amiga hybrid cost table', () => {
     }
     const { control, controlFilter, controlMoving, controlFilterMoving, tick, chipRam } = table.guesses;
     const fixed14 = sum('Output stage, 14-bit') + chipRam.cycles + 2 + tick.cycles;
-    const fixed4 = sum('Output stage, four channels') + chipRam.cycles + 4 + tick.cycles;
+    const fixed4 = sum('Output stage, four channels') + chipRam.cycles + sum('Clear the four buses') + tick.cycles;
     expect(planRow('11.3', '14-bit stereo, plain split')[5]).toBe(String(fixed14));
+    expect(planRow('11.3', '14-bit stereo, correction table')[1]).toBe(`${sum('Output stage, 14-bit with correction table')} calculated`);
     expect(planRow('11.3', 'Four 8-bit channels')[5]).toBe(String(fixed4));
 
     for (const [row, c] of [['every active voice without filter', control], ['every active voice with filter', controlFilter],
