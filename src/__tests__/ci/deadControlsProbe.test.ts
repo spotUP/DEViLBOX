@@ -233,7 +233,8 @@ describe.skipIf(!OUT)('dead control probe', () => {
           };
           const targets: Array<[string, unknown[]]> = layout
             ? controls.map((c) => [pathOf(c.key), controlValues(c)])
-            : Object.entries(inst).filter(([k]) => !NOT_SOUND.has(k)).flatMap(([k, v]) => leaves(v, k)).slice(0, 80)
+            // The Furnace editor writes the chip's own record only, not the general oscillator, envelope and filter.
+            : Object.entries(inst).filter(([k]) => !NOT_SOUND.has(k) && (mode !== 'furnace' || k === 'furnace')).flatMap(([k, v]) => leaves(v, k)).slice(0, 80)
               .map(([k, v]) => [k, typeof v === 'boolean' ? [!v] : [0, Math.max(1, v * 2)]]);
           const met = controls.reduce<Record<string, unknown>>((c, d) => {
             if (d.type === 'toggle' && /enabled|on$/i.test(d.key)) return setPath(c, pathOf(d.key), true);
