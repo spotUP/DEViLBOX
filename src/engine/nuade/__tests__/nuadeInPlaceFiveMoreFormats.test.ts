@@ -2,10 +2,13 @@
  * NUADE-IN-PLACE-OTHER-FORMATS: a note edit in a TomyTracker, FashionTracker, DSC, EarAche or Fred song goes into the
  * playing module (nw_module_replace, nuade-wasm/patches/0020) instead of opening and catching up a second song.
  * So does one in the eleven formats of patches/0022 (Anders Oland to Synth Pack)
- * and the six of patches/0023 (Sonix to Maximum Effect, the end of SONGS).
+ * and the six of patches/0023 (Sonix to Maximum Effect)
+ * and the six of patches/0024 (Pierre Adane to MCMD, the end of SONGS).
  *
  * Real Nuade.worklet.js and Nuade.wasm, compared sample by sample: up to the edited note the output is that of the
  * untouched song, from there on that of the edited song played from its start.
+ * Three songs hold no note whose pitch can be heard ahead of the playhead (`silentPitch`): there the notes the player
+ * reports for its voices are compared the same way, next to the output.
  * Cell places are those each player reads (third-party/nuade/players/<player>/).
  */
 import { readdirSync } from 'node:fs';
@@ -419,6 +422,134 @@ function maximumEffect(v: DataView): Edit[] {
   return [...out.values()];
 }
 
+/** The periods Pierre Adane's tracks are written in. */
+const PA_PERIODS = [
+  0x358, 0x328, 0x2fa, 0x2d0, 0x2a6, 0x280, 0x25c, 0x23a, 0x21a, 0x1fc, 0x1e0, 0x1c5,
+  0x1ac, 0x194, 0x17d, 0x168, 0x153, 0x140, 0x12e, 0x11d, 0x10d, 0x0fe, 0x0f0, 0x0e2,
+  0x0d6, 0x0ca, 0x0be, 0x0b4, 0x0aa, 0x0a0, 0x097, 0x08f, 0x087, 0x07f, 0x078, 0x071,
+];
+
+/** Four lists of track offsets; a track is 64 rows of entries [0xff rows] period, instrument + effect, parameter. */
+function pierreAdane(v: DataView): Edit[] {
+  const out = new Map<number, Edit>();
+  const length = v.getUint16(6) - v.getUint16(4);
+  for (let list = 0; list < 4; list++) {
+    for (let entry = 0; entry < length; entry += 2) {
+      let at = v.getUint16(v.getUint16(list * 2) + entry);
+      if (at === 0) break;
+      for (let row = 0, rows = 1; row < 64 && at + 4 <= v.byteLength; row += rows, at += 4) {
+        if (v.getUint8(at) === 0xff) {
+          rows = Math.max(1, v.getUint8(at + 1));
+          at += 2;
+        }
+        const note = PA_PERIODS.indexOf(v.getUint16(at));
+        if (note >= 0) out.set(at, [at, word(PA_PERIODS[upTo(note, 35)]!)]);
+      }
+    }
+  }
+  return [...out.values()];
+}
+
+/** Packed MED blocks: tracks, lines - 1, then runs of literal bytes (< 0x80) or zeros; three bytes per cell, the note first. */
+function octamedMmdc(v: DataView): Edit[] {
+  const out: Edit[] = [];
+  for (let block = 0; block < v.getUint16(v.getUint32(8) + 0x1f8); block++) {
+    let at = v.getUint32(v.getUint32(0x10) + block * 4);
+    const size = v.getUint8(at) * (v.getUint8(at + 1) + 1) * 3;
+    at += 2;
+    for (let produced = 0; produced < size;) {
+      const run = v.getUint8(at++);
+      if (run >= 0x80) {
+        produced += 0x100 - run;
+        continue;
+      }
+      for (let i = 0; i <= run; i++, at++, produced++) {
+        const byte = v.getUint8(at);
+        if (produced % 3 === 0 && (byte & 0x3f) > 0) out.push([at, [(byte & 0xc0) | upTo(byte & 0x3f, 0x3f)]]);
+      }
+    }
+  }
+  return out;
+}
+
+/** Four track lists of pattern numbers up to 0xff; in a pattern a byte below 0x80 is a note, one from 0xe0 a command & 7. */
+function infogrames(v: DataView): Edit[] {
+  const base = v.getInt16(v.getUint16(0) - 2);
+  const out = new Map<number, Edit>();
+  for (let voice = 0; voice < 4; voice++) {
+    for (let track = base + v.getInt16(base + 6 + voice * 2); v.getUint8(track) !== 0xff; track++) {
+      let at = base + v.getInt16(base + 16 + v.getUint8(track) * 2);
+      for (let byte = v.getUint8(at); byte !== 0xff; byte = v.getUint8(++at)) {
+        if (byte > 0 && byte < 0x80) out.set(at, [at, [upTo(byte, 0x7f)]]);
+        if (byte >= 0xe0 && (byte & 7) < 3) at++;
+      }
+    }
+  }
+  return [...out.values()];
+}
+
+/** Pattern pointers in the program's one hunk (file offset 0x20): a note byte and its rate, or a command from 0x80 with `args` bytes. */
+const riffRaff = (patterns: number, args: number[]) => (v: DataView): Edit[] => {
+  const hunk = 0x20;
+  const out = new Map<number, Edit>();
+  for (let link = patterns, first = Infinity; link < first; link += 4) {
+    const pattern = v.getUint32(hunk + link);
+    if (pattern <= patterns || pattern >= v.byteLength - hunk) break;
+    first = Math.min(first, pattern);
+    for (let at = hunk + pattern; v.getUint8(at) !== 0xff;) {
+      const byte = v.getUint8(at);
+      if (byte < 0x80) out.set(at, [at, [byte > 1 ? byte - 1 : byte + 1]]);
+      at += byte < 0x80 ? 2 : 1 + (args[byte - 0x80] ?? 0);
+    }
+  }
+  return [...out.values()];
+};
+const RIFF_LOOPING = [1, 2, 2, 1, 0, 0, 1, 1, 2, 0, 1];
+const RIFF_ONE_SHOT = [1, 0, 0, 2, 2, 1, 0, 0, 1, 1, 2, 0, 1];
+
+/** Four tracks of 12-byte entries up to a byte from 0xfe; a stream of command words with their parameters and modifiers, up to 0xff. */
+function synthDream(v: DataView): Edit[] {
+  const WORDS = [0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 5, 3, 4, 1, 6, 6]; // by command
+  const DURATION_FIRST = [5, 10, 11, 12, 14, 16, 17];
+  const NOTE_FIRST = [2, 8, 9, 13];
+  const parameters = (modifier: number) => (modifier === 0x26 || modifier === 0x28 ? 0 : 4);
+  const isModifier = (value: number) => value >= 0x24 && value <= 0x2e;
+  const out = new Map<number, Edit>();
+  for (let voice = 0; voice < 4; voice++) {
+    for (let entry = v.getUint32(0xc + voice * 4); v.getUint8(entry) < 0xfe; entry += 12) {
+      let at = v.getUint32(entry);
+      while (v.getUint8(at) !== 0xff) {
+        const value = v.getUint16(at);
+        const command = value / 2;
+        if (isModifier(value)) {
+          at += 4 + parameters(value);
+        } else {
+          const note = at + (DURATION_FIRST.includes(command) ? 4 : 2);
+          if (note > at + 2 || NOTE_FIRST.includes(command)) out.set(note, [note, word(upTo(v.getUint16(note), 60))]);
+          at += 2 + WORDS[command]! * 2;
+        }
+        while (isModifier(v.getUint16(at))) at += 2 + parameters(v.getUint16(at));
+      }
+    }
+  }
+  return [...out.values()];
+}
+
+/** Two tables of 64-byte sequences behind the header, then the patterns: rows of a note (1 ends the pattern) and an info byte. */
+function mcmd(v: DataView): Edit[] {
+  const out: Edit[] = [];
+  const size = v.getUint16(12);
+  const patterns = 0x12 + 64 * (v.getUint16(4) + v.getUint16(6));
+  for (let pattern = 0; pattern < v.getUint16(8); pattern++) {
+    for (let at = patterns + pattern * size, row = 0; row < size; row += 2) {
+      const byte = v.getUint8(at + row);
+      if ((byte & 0x7f) === 1) break;
+      if ((byte & 0x7f) > 1) out.push([at + row, [byte + ((byte & 0x7f) > 2 ? -1 : 1)]]);
+    }
+  }
+  return out;
+}
+
 interface Extra {
   companion?: string;
   /** A directory beside the song; every file in it goes to the player. */
@@ -426,6 +557,13 @@ interface Extra {
   subsong?: number;
   /** Quanta played before the edit, for a song too short for BEFORE. */
   before?: number;
+  /**
+   * The pitch of the later notes cannot be heard, so the notes of the voices are traced instead of the output.
+   * bob4e: they restart only the envelopes, on a one-shot sample that has ended (its patterns ask for a sample once).
+   * The two nobuddiesland rips: 0xfc bytes stand where a null waveform pointer belongs, so the voices play a flat
+   * waveform; UADE plays the same (correlation 0.996, tools/nuade/nuade-compare.json).
+   */
+  silentPitch?: boolean;
 }
 
 const SONGS: [player: string, file: string, notes: (v: DataView) => Edit[], extra?: Extra][] = [
@@ -467,11 +605,27 @@ const SONGS: [player: string, file: string, notes: (v: DataView) => Edit[], extr
   ['specialfx', 'special-fx/Matthew Cannon/elf title.jd', specialFx(0x19ef6)],
   ['specialfx', 'special-fx/Jonathan Dunn/wildwheels title.jd', specialFx(0x16e80)],
   ['maximumeffect', 'maximum-effect/MAX.DinosaurDetective music1', maximumEffect, { companion: 'SMP.DinosaurDetective music1' }],
+  ['pierreadane', 'pierre-adane-packer/Pierre-Eric Loriaux/Pang/pang - ingame 01.pap', pierreAdane, { companion: 'smp.set' }],
+  ['pierreadane', 'pierre-adane-packer/Pierre-Eric Loriaux/Ivanhoe/ivanhoe - level1 (forest).pap', pierreAdane, { companion: 'smp.set' }],
+  ['mmdc', 'octamed-mmdc/Richard Joseph/knightmare - title.mmdc', octamedMmdc],
+  ['mmdc', 'octamed-mmdc/Ratt/captain planet and the planeteers - title.mmdc', octamedMmdc],
+  ['infogrames', 'infogrames/bob4e.dum', infogrames, { companion: 'bob4.ins', silentPitch: true }],
+  ['infogrames', 'infogrames/ranx.dum', infogrames, { companion: 'ranx.ins' }],
+  ['infogrames', 'infogrames/advantage tennis-intro.dum', infogrames, { companion: 'advantage tennis-intro.ins' }],
+  ['riffraff', 'riff-raff/bombfusion.riff', riffRaff(0xa76, RIFF_ONE_SHOT)],
+  ['riffraff', 'riff-raff/sidewinder2.riff', riffRaff(0xa10, RIFF_LOOPING)],
+  ['synthdream', 'synth-dream/sdr.nobuddiesland jigsaw', synthDream, { companion: 'smp.nobuddiesland jigsaw', silentPitch: true }],
+  ['synthdream', 'synth-dream/sdr.monsterbusiness 1', synthDream, { companion: 'smp.set' }],
+  ['synthdream', 'synth-dream/sdr.nobuddiesland end 2', synthDream, { companion: 'smp.nobuddiesland end 2', silentPitch: true }],
+  ['mcmd', 'mcmd/ep-trmonsterbusiness.mcmd', mcmd],
+  ['mcmd', 'mcmd/Zymox/ep-bbsintro91.mcmd', mcmd],
+  ['mcmd', 'mcmd/Zymox/ep-crenchantedland.mcmd', mcmd],
 ];
 
 interface Nw {
   _nw_position(): number;
   _nw_player_id(): number;
+  _nw_snapshot(frame: number, out: number): number;
   _nw_loop_open(...a: number[]): number;
   _nw_module_replace(ptr: number, len: number): number;
   _malloc(n: number): number;
@@ -480,14 +634,21 @@ interface Nw {
   UTF8ToString(p: number): string;
 }
 
+/** nw_snapshot: a 10-word header, then 5 words for each voice, the note first. */
+const SNAPSHOT_HEAD = 10;
+const SNAPSHOT_VOICE = 5;
+const SNAPSHOT_WORDS = SNAPSHOT_HEAD + 64 * SNAPSHOT_VOICE;
+
 describe('a note edit goes into the playing module', () => {
   let rig: { proc: WorkletProc; send: (m: unknown) => Promise<void>; posted: WorkletMsg[] };
   let nw: Nw;
   let opens = 0;
+  let snapshot = 0;
   beforeAll(async () => {
     loadSharedWorkletScripts();
     rig = await startWorklet('nuade', 'Nuade');
     nw = (rig.proc as unknown as { module: Nw }).module;
+    snapshot = nw._malloc(SNAPSHOT_WORDS * 4);
     const open = nw._nw_loop_open;
     nw._nw_loop_open = (...a) => { opens++; return open(...a); };
   }, 60_000);
@@ -495,13 +656,17 @@ describe('a note edit goes into the playing module', () => {
   const play = (quanta: number) => {
     const heard: Float32Array[] = [];
     const at: number[] = [];
+    const shown: Float32Array[] = [];
     for (let q = 0; q < quanta; q++) {
       const out = stereoOutputs(9);
       rig.proc.process([], out);
       heard.push(Float32Array.of(...out[0]![0]!, ...out[0]![1]!));
       at.push(nw._nw_position());
+      nw._nw_snapshot(at[q]!, snapshot);
+      const words = new Int32Array(nw.HEAPU8.buffer, snapshot, SNAPSHOT_WORDS);
+      shown.push(Float32Array.from({ length: 4 }, (_, voice) => words[SNAPSHOT_HEAD + voice * SNAPSHOT_VOICE]!));
     }
-    return { heard, at };
+    return { heard, at, shown };
   };
   const start = async (bytes: ArrayBuffer, player: string, file: string, { companion, folder, subsong }: Extra = {}): Promise<void> => {
     const dir = `public/data/songs/${file.slice(0, file.lastIndexOf('/'))}`;
@@ -523,6 +688,7 @@ describe('a note edit goes into the playing module', () => {
 
   describe.each(SONGS)('%s: %s', (player, file, notes, extra) => {
     const before = extra?.before ?? BEFORE;
+    const trace = extra?.silentPitch ? 'shown' : 'heard';
     const song = () => songBuffer(`public/data/songs/${file}`);
     let plain: ReturnType<typeof play>;
     beforeAll(async () => {
@@ -546,7 +712,7 @@ describe('a note edit goes into the playing module', () => {
         new Uint8Array(edited).set(bytes, at);
         await start(edited, player, file, extra);
         const run = play(before + AFTER);
-        first = differ(run.heard, plain.heard);
+        first = differ(run[trace], plain[trace]);
         if (first > before + Math.min(before, SECOND / 5) && first < before + AFTER - SECOND) wanted = run;
       }
       expect(wanted, 'a note ahead of the playhead').toBeDefined();
@@ -559,7 +725,8 @@ describe('a note edit goes into the playing module', () => {
       expect(rig.posted.filter((m) => m.type === 'swapDone')).toHaveLength(1);
       expect(rig.posted.filter((m) => m.type === 'error')).toEqual([]);
       expect(got.at).toEqual(plain.at.slice(before));
-      expect(differ(got.heard, plain.heard.slice(before)), 'the first changed quantum').toBe(first - before);
+      expect(differ(got[trace], plain[trace].slice(before)), 'the first changed quantum').toBe(first - before);
+      expect(differ(got[trace], wanted![trace].slice(before)), 'the edited notes play').toBe(-1);
       expect(differ(got.heard, wanted!.heard.slice(before)), 'the edited song plays').toBe(-1);
     }, 120_000);
 

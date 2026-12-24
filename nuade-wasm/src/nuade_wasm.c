@@ -98,6 +98,12 @@ static size_t loop_arena_cap(int len) { return (size_t)8 * 1024 * 1024 + (size_t
 #include "nuade/players/scottjohnston.h"
 #include "nuade/players/specialfx.h"
 #include "nuade/players/maximumeffect.h"
+#include "nuade/players/pierreadane.h"
+#include "nuade/players/mmdc.h"
+#include "nuade/players/infogrames.h"
+#include "nuade/players/riffraff.h"
+#include "nuade/players/synthdream.h"
+#include "nuade/players/mcmd.h"
 /* the readers of the step table and the pattern stream are not in the public header */
 #include "../../third-party/nuade/players/suntronic/sun_internal.h"
 
@@ -387,6 +393,8 @@ EMSCRIPTEN_KEEPALIVE int nw_loop_wrap(void) {
  * of Noise and Synth Pack (read again to check them, so they allocate), and David Hanney, Desire, Dynamic Synthesizer
  * and Ashley Hogg. Patch 0023: Sonix, SunTronic, Richard Joseph, Scott Johnston, Special FX and Maximum Effect; where
  * a pattern is a stream of commands, an edit that would move a later command is refused as well.
+ * Patch 0024: Pierre Adane, OctaMED MMDC, Infogrames, Riff Raff, Synth Dream (all of them check in allocated memory)
+ * and MCMD; the same holds for their patterns.
  * They all read the song from the module on every tick and refuse a moved table. */
 EMSCRIPTEN_KEEPALIVE int nw_module_replace(const uint8_t *data, int len) {
   if (!s_song || !data || len <= 0) return 0;
@@ -436,6 +444,18 @@ EMSCRIPTEN_KEEPALIVE int nw_module_replace(const uint8_t *data, int len) {
   if (jd) return NW_IN(s_song, jd_replace_module(jd, data, (size_t)len)) ? 1 : 0;
   MxePlayer *mxe = mxe_from_nuade(s_song);
   if (mxe) return NW_IN(s_song, mxe_replace_module(mxe, data, (size_t)len)) ? 1 : 0;
+  PaPlayer *pa = pa_from_nuade(s_song);
+  if (pa) return NW_IN(s_song, pa_replace_module(pa, data, (size_t)len)) ? 1 : 0;
+  MmdcPlayer *mmdc = mmdc_from_nuade(s_song);
+  if (mmdc) return NW_IN(s_song, mmdc_replace_module(mmdc, data, (size_t)len)) ? 1 : 0;
+  IgPlayer *ig = ig_from_nuade(s_song);
+  if (ig) return NW_IN(s_song, ig_replace_module(ig, data, (size_t)len)) ? 1 : 0;
+  RrPlayer *rr = rr_from_nuade(s_song);
+  if (rr) return NW_IN(s_song, rr_replace_module(rr, data, (size_t)len)) ? 1 : 0;
+  SdrPlayer *sdr = sdr_from_nuade(s_song);
+  if (sdr) return NW_IN(s_song, sdr_replace_module(sdr, data, (size_t)len)) ? 1 : 0;
+  McmdPlayer *mcmd = mcmd_from_nuade(s_song);
+  if (mcmd) return mcmd_replace_module(mcmd, data, (size_t)len) ? 1 : 0;
   FredModule *fred = fred_from_nuade(s_song);
   if (!fred || (size_t)len != fred->original_size) return 0;
   return NW_IN(s_song, fred_replace_module(fred, data, (size_t)len)) ? 1 : 0;

@@ -4,7 +4,7 @@ Ledger row: NUADE-IN-PLACE-OTHER-FORMATS. Brief: `thoughts/spot/briefs/nuadeinpl
 
 ## Result
 
-Update, later on 2026-12-24: 22 formats are switched on (five in patch 0020, eleven in patch 0022, six in patch 0023, see the second and third round below). 28 candidates of section 3 remain. The bullets below are the state before that.
+Update, later on 2026-12-24: 28 formats are switched on (five in patch 0020, eleven in patch 0022, six in patch 0023, six in patch 0024, see the second to fourth round below). 22 candidates of section 3 remain. The bullets below are the state before that.
 
 - No format was switched on. The allow list is C code inside the WASM: `nw_module_replace` in `nuade-wasm/src/nuade_wasm.c` calls only `stk_replace_module` and `aps_replace_module` and returns 0 for every other player. Each new format needs C code and a WASM build, which the brief excludes.
 - No TypeScript change is needed. `public/nuade/Nuade.worklet.js` (`replaceModule`) already tries the replace for every format and falls back to the reload when it gets 0.
@@ -165,7 +165,28 @@ Patch `nuade-wasm/patches/0023-in-place-edit-six-more-players.patch`, calls in `
 
 Test: the same file, 13 more songs. Proof: 114 of 114 tests passed (38 songs), Nuade.wasm built 2026-12-24 13:27. While the Special FX check still refused every edit (it compared the shared silence as if it lay in the module), its songs failed the test with "no second song was opened: expected 1 to be 0", so the test does see a format that is not in place.
 
-Remaining 28, by number of local songs: pierreadane 26, mmdc 16, riffraff 11, musicmaker 10, synthdream 8, infogrames 6, thomashermann 5, mcmd 5, medley 4, paulshields 4, speedysystem 3, ems 3, beathoven 3, then two each: musicalenlightenment, stevebarrett, quartet, pumatracker, professionalsoundartists, paulsummers, paulrobotham, jamcracker, howiedavies, gluemon, fcbsi, then one each: wallybeben, speedya1system, mikedavies, markcooksey_old.
+## Switched on, fourth round (agent nuadeinplace4, 2026-12-24): 6 formats of section 3
+
+Patch `nuade-wasm/patches/0024-in-place-edit-six-more-players.patch`, calls in `nw_module_replace`. The five formats other than mcmd check in allocated memory. For most of them the check walks the song with the old bytes and marks what each byte may become (`nuade_mark_edit`, `nuade_edit_fits` in `nuade_utils.h`); a byte the walk does not reach must stay. Every other edit takes the old path.
+
+| Format | What may change in place |
+|---|---|
+| pierreadane | track words; the header with the instruments and the track lists must stay, and no row length word (first byte 0xff) may appear, go or change |
+| mmdc | literal bytes of the packed blocks; run headers must stay, so a note on an empty (packed) cell takes the old path |
+| infogrames | a note for another note, and the numbers of commands; command kinds, track lists, envelopes and header must stay. The timer comes from a checksum over the whole file: a song in the player's list of known songs is refused (none of the three local songs that were checked is in it) |
+| riffraff | note, rate and command parameter bytes; command bytes and tables must stay |
+| synthdream | command parameters and the transpose of a track entry; command words, tables and instruments must stay, and the edited song must pass the same proof as at open |
+| mcmd | pattern rows; header, sequences and tracks must stay |
+
+Test: the same file, 15 more songs. 159 of 159 green. In bob4e and the two nobuddiesland songs the pitch of the later notes cannot be heard (they are reported at their time), so there the test compares the notes the player reports.
+
+## Written, fifth round (agent nuadeinplace5, 2026-12-24): Thomas Hermann, NOT YET BUILT OR TESTED
+
+Patch 0026, `thm_replace_module`. Rows and transpositions are read from the module at every row. The header, the pattern pointers and the instruments (cached or tied to the sample placement) must stay; the edited module is built and proved with the sample file in use, as a load does. Songs in the test: blueangel69 and nightdawn. 21 candidates remain once it is green.
+
+Music Maker, read but not written: events are 3 bytes, read live through `song->block` (mm_event.c), but `mm_song_open` (mm_song.c) copies the song out of the file (an SDAT chunk behind a 4-byte long, or a whole .sdata file) and caches tempo, tracks, lists and the 3-byte steps of each pattern. A replace needs the song's offset in the file, the same bytes everywhere else, and the same event kinds: 0xF0 and up is a command, 0xF3 skips 6 extra bytes, a prefix command and a glide take two events, 0xFE and 0xFF end patterns.
+
+Remaining before the fifth round, 22, by number of local songs: musicmaker 10, thomashermann 5, medley 4, paulshields 4, speedysystem 3, ems 3, beathoven 3, then two each: musicalenlightenment, stevebarrett, quartet, pumatracker, professionalsoundartists, paulsummers, paulrobotham, jamcracker, howiedavies, gluemon, fcbsi, then one each: wallybeben, speedya1system, mikedavies, markcooksey_old.
 
 ## Next step (one WASM build)
 

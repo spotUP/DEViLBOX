@@ -1,0 +1,509 @@
+diff --color -ruN a/include/nuade/players/infogrames.h b/include/nuade/players/infogrames.h
+--- a/include/nuade/players/infogrames.h	2026-12-24 14:03:28
++++ b/include/nuade/players/infogrames.h	2026-12-24 14:03:28
+@@ -134,6 +134,11 @@
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ IgPlayer* ig_from_nuade(NuadeSong* song);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0024): `data` replaces the bytes of the module that is playing and
++// is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a module
++// of the same size with the same tables whose pattern commands keep their kind.
++bool ig_replace_module(IgPlayer* player, const uint8_t* data, size_t size);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --color -ruN a/include/nuade/players/mcmd.h b/include/nuade/players/mcmd.h
+--- a/include/nuade/players/mcmd.h	2026-12-24 14:03:28
++++ b/include/nuade/players/mcmd.h	2026-12-24 14:03:28
+@@ -147,6 +147,11 @@
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ McmdPlayer* mcmd_from_nuade(NuadeSong* song);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0024): `data` replaces the bytes of the module that is playing and
++// is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a module
++// of the same size with the same tables whose patterns end on the same row.
++bool mcmd_replace_module(McmdPlayer* player, const uint8_t* data, size_t size);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --color -ruN a/include/nuade/players/mmdc.h b/include/nuade/players/mmdc.h
+--- a/include/nuade/players/mmdc.h	2026-12-24 14:03:28
++++ b/include/nuade/players/mmdc.h	2026-12-24 14:03:28
+@@ -217,6 +217,11 @@
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ MmdcPlayer* mmdc_from_nuade(NuadeSong* song);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0024): `data` replaces the bytes of the module that is playing and
++// is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a module
++// of the same size with the same tables whose blocks are packed in the same runs.
++bool mmdc_replace_module(MmdcPlayer* player, const uint8_t* data, size_t size);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --color -ruN a/include/nuade/players/pierreadane.h b/include/nuade/players/pierreadane.h
+--- a/include/nuade/players/pierreadane.h	2026-12-24 14:03:28
++++ b/include/nuade/players/pierreadane.h	2026-12-24 14:03:28
+@@ -133,6 +133,11 @@
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ PaPlayer* pa_from_nuade(NuadeSong* song);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0024): `data` replaces the bytes of the module that is playing and
++// is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a module
++// of the same size with the same tables whose track entries keep their length.
++bool pa_replace_module(PaPlayer* player, const uint8_t* data, size_t size);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --color -ruN a/include/nuade/players/riffraff.h b/include/nuade/players/riffraff.h
+--- a/include/nuade/players/riffraff.h	2026-12-24 14:03:28
++++ b/include/nuade/players/riffraff.h	2026-12-24 14:03:28
+@@ -168,6 +168,7 @@
+ 
+ struct RrPlayer {
+     RrModule module;
++    size_t file_size; // of the hunk file the module was loaded from
+     char title[RR_TITLE_BYTES];
+     RrFade fade;
+     bool enabled[RR_VOICES];
+@@ -213,6 +214,11 @@
+ 
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ RrPlayer* rr_from_nuade(NuadeSong* song);
++
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0024): `data` replaces the bytes of the module that is playing and
++// is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a module
++// of the same size with the same tables whose pattern commands stay the same.
++bool rr_replace_module(RrPlayer* player, const uint8_t* data, size_t size);
+ 
+ #ifdef __cplusplus
+ }
+diff --color -ruN a/include/nuade/players/synthdream.h b/include/nuade/players/synthdream.h
+--- a/include/nuade/players/synthdream.h	2026-12-24 14:03:28
++++ b/include/nuade/players/synthdream.h	2026-12-24 14:03:28
+@@ -192,6 +192,11 @@
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ SdrPlayer* sdr_from_nuade(NuadeSong* song);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0024): `data` replaces the bytes of the module that is playing and
++// is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a module
++// of the same size with the same tables whose stream commands stay the same.
++bool sdr_replace_module(SdrPlayer* player, const uint8_t* data, size_t size);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --color -ruN a/players/infogrames/infogrames.c b/players/infogrames/infogrames.c
+--- a/players/infogrames/infogrames.c	2026-12-24 14:03:28
++++ b/players/infogrames/infogrames.c	2026-12-24 14:03:28
+@@ -3,6 +3,7 @@
+ // every voice then derives volume and period from its envelopes and writes its Paula channel.
+ 
+ #include "ig_internal.h"
++#include <stdlib.h>
+ #include <string.h>
+ 
+ // Pattern byte classes
+@@ -318,4 +319,56 @@
+     }
+     const IgVoice* v = &player->song.voices[voice];
+     return (IgVoiceState) { .note = v->display_note, .instrument = v->display_instrument };
++}
++
++// The bytes of a pattern an edit may change: a note for another note, the number in a step, sample or envelope command,
++// and the argument of an extended one. The reads are those of fetch_note and run_command.
++
++static void mark_pattern(const IgFile* song, int32_t at, uint16_t* marks) {
++    while (at >= 0 && (uint32_t)at < song->size) {
++        const uint8_t byte = ig_u8(song, at);
++        const bool note = (byte & NOTE_COMMAND_BIT) == 0;
++        const bool extended = (byte & ~COMMAND_NUMBER_MASK) == (0xFF & ~COMMAND_NUMBER_MASK);
++        nuade_mark_edit(marks, song->size, (size_t)at++,
++                        note ? NOTE_COMMAND_BIT : extended ? 0xFF : (uint8_t)~COMMAND_NUMBER_MASK);
++        if (!extended) {
++            continue;
++        }
++        const uint8_t command = byte & EXTENDED_COMMAND_MASK;
++        if (byte == END_MARK || command > ExtendedCommand_Nothing) {
++            return;
++        }
++        if (command != ExtendedCommand_Nothing) {
++            nuade_mark_edit(marks, song->size, (size_t)at++, 0);
++        }
++    }
++}
++
++// The patterns are read from the module while they play; the header was read once, and the voices hold envelope records,
++// so all else stays. The timer comes from a checksum over the whole file: a song whose timer an edit would change is
++// refused.
++
++bool ig_replace_module(IgPlayer* player, const uint8_t* data, size_t size) {
++    const IgFile* song = &player->module;
++    if (size != song->size || !ig_probe(data, size) || ig_song_tick_length(data, size) != player->tick_length) {
++        return false;
++    }
++    uint16_t* marks = calloc(size, sizeof(*marks));
++    if (marks == nullptr) {
++        return false;
++    }
++    const IgSongHeader* header = &player->song.header;
++    for (int voice = 0; voice < IG_VOICES; voice++) {
++        int32_t track = header->track_lists[voice];
++        while (track >= 0 && (uint32_t)track < size && ig_u8(song, track) != END_MARK) {
++            const int32_t entry = ig_u8(song, track++);
++            mark_pattern(song, header->base + ig_s16(song, header->pattern_offsets + 2 * entry), marks);
++        }
++    }
++    const bool ok = nuade_edit_fits(marks, song->data, data, size);
++    if (ok) {
++        memcpy(song->data, data, size);
++    }
++    free(marks);
++    return ok;
+ }
+diff --color -ruN a/players/mcmd/mcmd.c b/players/mcmd/mcmd.c
+--- a/players/mcmd/mcmd.c	2026-12-24 14:03:28
++++ b/players/mcmd/mcmd.c	2026-12-24 14:03:28
+@@ -708,3 +708,22 @@
+     *loop_length = loops ? (uint32_t)loop_bytes : 0;
+     return true;
+ }
++
++// Patterns and track rows are read from the module on every row. The sequences, samples and the subsong are held by the
++// voices, so they stay; so does the row where a pattern ends, which the voices' positions rest on.
++
++bool mcmd_replace_module(McmdPlayer* player, const uint8_t* data, size_t size) {
++    const McmdModule* m = &player->module;
++    McmdModule fresh = { 0 };
++    if (size != m->size || !layout_module(&fresh, data, size) || !nuade_same_bytes(m->data, data, size, 0, m->patterns)
++        || !nuade_same_bytes(m->data, data, size, m->subsongs, size)) {
++        return false;
++    }
++    for (uint32_t at = m->patterns; at < m->tracks; at += ROW_SIZE) {
++        if (((m->data[at] & NOTE_MASK) == NOTE_PATTERN_END) != ((data[at] & NOTE_MASK) == NOTE_PATTERN_END)) {
++            return false;
++        }
++    }
++    memcpy(m->data, data, size);
++    return true;
++}
+diff --color -ruN a/players/mmdc/mmdc.c b/players/mmdc/mmdc.c
+--- a/players/mmdc/mmdc.c	2026-12-24 14:03:28
++++ b/players/mmdc/mmdc.c	2026-12-24 14:03:28
+@@ -9,6 +9,7 @@
+ 
+ #include "mmdc_module.h"
+ #include "nuade_paula_channel.h"
++#include "nuade_utils.h"
+ #include <stdlib.h>
+ #include <string.h>
+ 
+@@ -651,4 +652,42 @@
+         return (MmdcCell) { 0 };
+     }
+     return mmdc_block_cell(&player->image, &player->module.blocks[shape.block], line, voice);
++}
++
++// The cells are read from the packed blocks while they play, all else was read once. The bytes of a literal run are
++// free; the run headers and the runs of zeros, which have no bytes of their own, stay.
++
++static void mark_block(const MmdcImage* image, const MmdcBlock* block, uint16_t* marks) {
++    MmdcLineReader reader;
++    mmdc_line_reader_start(&reader, image, block);
++    uint32_t produced = (uint32_t)block->tracks * MMDC_CELL_SIZE * block->lines;
++    uint32_t at = reader.pos;
++    while (produced > 0) {
++        const uint8_t header = mmdc_u8(image, at);
++        const uint32_t run = (header < 0x80 ? header : (uint8_t)~header) + 1u;
++        nuade_mark_edit(marks, image->size, at++, 0xFF);
++        for (uint32_t i = 0; i < run && i < produced && header < 0x80; i++) {
++            nuade_mark_edit(marks, image->size, at++, 0);
++        }
++        produced -= run < produced ? run : produced;
++    }
++}
++
++bool mmdc_replace_module(MmdcPlayer* player, const uint8_t* data, size_t size) {
++    if (size != player->image.size || !mmdc_probe(data, size)) {
++        return false;
++    }
++    uint16_t* marks = calloc(size, sizeof(*marks));
++    if (marks == nullptr) {
++        return false;
++    }
++    for (uint32_t i = 0; i < player->module.song.block_count; i++) {
++        mark_block(&player->image, &player->module.blocks[i], marks);
++    }
++    const bool ok = nuade_edit_fits(marks, player->memory, data, size);
++    if (ok) {
++        memcpy(player->memory, data, size);
++    }
++    free(marks);
++    return ok;
+ }
+diff --color -ruN a/players/pierreadane/pa_module.c b/players/pierreadane/pa_module.c
+--- a/players/pierreadane/pa_module.c	2026-12-24 14:03:28
++++ b/players/pierreadane/pa_module.c	2026-12-24 14:03:28
+@@ -335,3 +335,44 @@
+     free(player->samples.data);
+     free(player);
+ }
++
++// The words of a track are read one after another; one whose first byte is the length marker makes its entry a word
++// longer, so none may appear or go, and the rows it sets must stay.
++
++static bool track_words_keep_length(const uint8_t* was, const uint8_t* is, uint32_t from, uint32_t to) {
++    for (uint32_t at = from & ~1u; at + 1 < to; at += 2) {
++        const bool marker = was[at] == TRACK_LENGTH_MARKER || is[at] == TRACK_LENGTH_MARKER;
++        if (marker && (was[at] != is[at] || was[at + 1] != is[at + 1])) {
++            return false;
++        }
++    }
++    return true;
++}
++
++// The voices keep the values of the instrument they play and the samples are laid out from the instrument table, so the
++// header with that table and the track lists must stay.
++
++bool pa_replace_module(PaPlayer* player, const uint8_t* data, size_t size) {
++    const uint8_t* was = player->module_copy;
++    uint8_t* copy = size == player->module.size ? malloc(size) : nullptr;
++    if (copy == nullptr) {
++        return false;
++    }
++    memcpy(copy, data, size);
++    PaModule fresh = { .data = copy, .size = (uint32_t)size };
++    bool ok = module_ok(&fresh) && fresh.instrument_count == player->module.instrument_count;
++    if (ok) {
++        module_patch(copy, &fresh);
++        const uint32_t tables = INSTRUMENT_BYTES * (fresh.instrument_count + 1);
++        const uint32_t lists = pa_module_list_start(&fresh, 0);
++        const uint32_t last = pa_module_list_start(&fresh, LIST_COUNT - 1);
++        const uint32_t lists_end = last + last - pa_module_list_start(&fresh, LIST_COUNT - 2);
++        ok = nuade_same_bytes(was, copy, size, 0, tables) && nuade_same_bytes(was, copy, size, lists, lists_end)
++             && track_words_keep_length(was, copy, tables, lists);
++    }
++    if (ok) {
++        memcpy(player->module_copy, copy, size);
++    }
++    free(copy);
++    return ok;
++}
+diff --color -ruN a/players/riffraff/riffraff.c b/players/riffraff/riffraff.c
+--- a/players/riffraff/riffraff.c	2026-12-24 14:03:28
++++ b/players/riffraff/riffraff.c	2026-12-24 14:03:28
+@@ -12,6 +12,7 @@
+ 
+ #include "nuade_base.h"
+ #include "nuade_paula_channel.h"
++#include "nuade_utils.h"
+ #include <stdlib.h>
+ #include <string.h>
+ 
+@@ -412,6 +413,7 @@
+         free(player);
+         return nullptr;
+     }
++    player->file_size = size;
+     const RrModule* module = &player->module;
+     for (uint32_t i = 0; i < RR_TITLE_BYTES - 1; i++) {
+         uint8_t c = 0;
+@@ -477,4 +479,69 @@
+ RrVoiceState rr_voice_state(const RrPlayer* player, uint32_t voice) {
+     const RrVoice* state = &player->voices[voice];
+     return (RrVoiceState) { .period = state->period, .instrument = state->instrument };
++}
++
++// The bytes of a pattern an edit may change: a note for another note, its duration, and the parameters of a command.
++
++static void rr_mark_pattern(const RrModule* m, uint32_t at, uint16_t* marks) {
++    uint8_t byte = 0;
++    while (rr_module_u8(m, at, &byte)) {
++        const bool note = byte < RR_COMMAND_BASE;
++        nuade_mark_edit(marks, m->size, at++, note ? RR_COMMAND_BASE : 0xFF);
++        if (byte == RR_PATTERN_END) {
++            return;
++        }
++        const uint32_t args = note ? 1 : rr_command_info(m->version->driver, byte).arg_bytes;
++        for (uint32_t i = 0; i < args; i++) {
++            nuade_mark_edit(marks, m->size, at++, 0);
++        }
++    }
++}
++
++static void rr_mark_track_list(const RrModule* m, uint32_t at, uint16_t* marks) {
++    uint8_t byte = 0;
++    while (rr_module_u8(m, at++, &byte) && !rr_module_track_list_ends(m, byte)) {
++        uint32_t pattern = 0;
++        if (m->version->driver != RrDriver_OneShot && byte == RR_TRACK_TRANSPOSE) {
++            nuade_mark_edit(marks, m->size, at, 0);
++        } else if (rr_module_pattern(m, byte, &pattern)) {
++            rr_mark_pattern(m, pattern, marks);
++        }
++        at++; // the transpose or the repeat count
++    }
++}
++
++// The song is read from the image on every tick. The edited file is loaded and checked as at open; its image is taken
++// over when nothing but pattern bytes and transposes differs.
++
++bool rr_replace_module(RrPlayer* player, const uint8_t* data, size_t size) {
++    const RrModule* m = &player->module;
++    RrModule fresh;
++    if (size != player->file_size || !rr_module_load(&fresh, data, size)) {
++        return false;
++    }
++    uint16_t* marks = calloc(m->size, sizeof(*marks));
++    bool ok = marks != nullptr && rr_module_validate(&fresh) && fresh.version == m->version && fresh.size == m->size
++              && memcmp(fresh.reloc, m->reloc, m->size) == 0;
++    if (ok) {
++        rr_mark_pattern(m, m->base[RrRole_StartPattern], marks);
++        for (uint32_t subsong = 0; subsong < m->header.subsong_count; subsong++) {
++            RrSongStart song = { 0 };
++            if (!rr_module_song_start(m, subsong, &song)) {
++                continue;
++            }
++            for (uint32_t v = 0; v < RR_VOICES; v++) {
++                if (song.enabled[v]) {
++                    rr_mark_track_list(m, song.track_list[v], marks);
++                }
++            }
++        }
++        ok = nuade_edit_fits(marks, m->image, fresh.image, m->size);
++    }
++    if (ok) {
++        memcpy(player->module.image, fresh.image, m->size);
++    }
++    free(marks);
++    rr_module_free(&fresh);
++    return ok;
+ }
+diff --color -ruN a/players/synthdream/synthdream.c b/players/synthdream/synthdream.c
+--- a/players/synthdream/synthdream.c	2026-12-24 14:03:28
++++ b/players/synthdream/synthdream.c	2026-12-24 14:03:28
+@@ -4,6 +4,7 @@
+ // or pitch table, slide the pitch or hold the sample); every tick then steps the note's volume, arpeggio, pitch and
+ // waveform tables and writes the voice's Paula registers.
+ 
++#include "nuade_utils.h"
+ #include "sdr_internal.h"
+ #include <stdlib.h>
+ #include <string.h>
+@@ -697,4 +698,85 @@
+     }
+     const SdrVoice* v = &p->voices[voice];
+     return (SdrVoiceState) { .note = v->display_note, .instrument = v->display_instrument };
++}
++
++static uint32_t mark_words(SdrMemory* memory, uint16_t* marks, uint32_t at, uint32_t words, uint8_t fixed_bits) {
++    const uint32_t end = at + 2 * words;
++    for (; at < end; at++) {
++        nuade_mark_edit(marks, memory->module_size, at, fixed_bits);
++    }
++    return end;
++}
++
++static uint32_t modifier_words(uint16_t word) {
++    return word == SdrModifier_HoldOff || word == SdrModifier_HoldOn ? 0 : 2;
++}
++
++// The words of a stream an edit may change: the parameters of its commands, not the command words. The reads are those
++// of run_commands.
++
++static void mark_commands(SdrMemory* memory, uint16_t* marks, uint32_t at) {
++    while (at < memory->module_size && sdr_u8(memory, at) != STREAM_END) {
++        uint16_t word = sdr_u16(memory, at);
++        at = mark_words(memory, marks, at, 1, 0xFF);
++        if (!is_command_word(word)) {
++            return;
++        }
++        uint32_t words = 0;
++        if (word < FIRST_MODIFIER) {
++            const SdrCommandForm* form = &command_forms[word / 2];
++            words = (uint32_t)form->duration + form->note + form->note_cut + form->instrument + (form->glide ? 3 : 0);
++        } else {
++            at = mark_words(memory, marks, at, 1, 0xFF); // skipped by run_modifier
++            words = modifier_words(word);
++        }
++        at = mark_words(memory, marks, at, words, 0);
++        for (word = sdr_u16(memory, at); at < memory->module_size && is_modifier_word(word);
++             word = sdr_u16(memory, at)) {
++            at = mark_words(memory, marks, at, 1, 0xFF);
++            if (!is_command_word(word)) {
++                return;
++            }
++            at = mark_words(memory, marks, at, modifier_words(word), 0);
++        }
++    }
++    nuade_mark_edit(marks, memory->module_size, at, 0xFF);
++}
++
++static void mark_track(SdrMemory* memory, uint16_t* marks, uint32_t at) {
++    while (at < memory->module_size && sdr_track_first_byte(memory, at) < TRACK_LOOP) {
++        mark_commands(memory, marks, sdr_read_track_entry(memory, at).commands);
++        nuade_mark_edit(marks, memory->module_size, at + 4, 0); // the transpose
++        at += SDR_TRACK_ENTRY_BYTES;
++    }
++}
++
++// The voices copy the record of the instrument they play and hold offsets into the streams, so the records, the tables
++// and every command word stay. The edited song has to pass the same proof as at open.
++
++bool sdr_replace_module(SdrPlayer* player, const uint8_t* data, size_t size) {
++    if (size != player->memory.module_size) {
++        return false;
++    }
++    uint16_t* marks = calloc(size, sizeof(*marks));
++    if (marks == nullptr) {
++        return false;
++    }
++    SdrMemory memory = player->memory; // the walk may set `stray`: that must not reach the player's memory
++    for (uint32_t subsong = 0; subsong < (uint32_t)player->subsong_count; subsong++) {
++        for (uint32_t voice = 0; voice < SDR_VOICES; voice++) {
++            mark_track(&memory, marks, sdr_read_track_offset(&memory, subsong, voice));
++        }
++    }
++    bool ok = nuade_edit_fits(marks, player->memory.module, data, size);
++    free(marks);
++    if (ok && memcmp(player->memory.module, data, size) != 0) {
++        SdrPlayer fresh = *player;
++        fresh.memory.module = (uint8_t*)(uintptr_t)data; // only read by the proof
++        ok = sdr_prove_module(&fresh);
++    }
++    if (ok) {
++        memcpy(player->memory.module, data, size);
++    }
++    return ok;
+ }
+diff --color -ruN a/src/nuade_utils.h b/src/nuade_utils.h
+--- a/src/nuade_utils.h	2026-12-24 14:03:28
++++ b/src/nuade_utils.h	2026-12-24 14:03:28
+@@ -32,6 +32,25 @@
+     return true;
+ }
+ 
++// The bytes of a module an edit may change (DEViLBOX, nuade-wasm/patches/0024): one mark per byte, all 0 at first, which
++// means the byte must stay. A walk over the song marks each byte it reads with the bits that must stay the same; a byte
++// read in two ways keeps the bits of both.
++static inline void nuade_mark_edit(uint16_t* marks, size_t size, size_t at, uint8_t fixed_bits) {
++    if (at < size) {
++        marks[at] |= (uint16_t)(0x100u | fixed_bits);
++    }
++}
++
++static inline bool nuade_edit_fits(const uint16_t* marks, const uint8_t* was, const uint8_t* is, size_t size) {
++    for (size_t i = 0; i < size; i++) {
++        const uint8_t changed = was[i] ^ is[i];
++        if (changed != 0 && (marks[i] == 0 || (changed & marks[i] & 0xFFu) != 0)) {
++            return false;
++        }
++    }
++    return true;
++}
++
+ static inline int nuade_strncasecmp(const char* a, const char* b, size_t n) {
+     for (size_t i = 0; i < n; i++) {
+         const int ca = (a[i] >= 'A' && a[i] <= 'Z') ? a[i] - 'A' + 'a' : (unsigned char)a[i];
