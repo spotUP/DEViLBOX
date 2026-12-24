@@ -117,6 +117,10 @@ import type {
 // ============================================================================
 
 export interface InstrumentMetadata {
+  /** The volume (dB) this sample instrument loaded with, kept once the user moves its volume. */
+  loadedVolume?: number;
+  /** The user set the attack or release: notes of this sample instrument fade by its envelope. */
+  keyEnvelope?: boolean;
   /** The bank this slot belongs to, in a format that stores synths and samples in two separate banks. Set by the parser from the file's own tables, never from the sound type. */
   bank?: 'synth' | 'sample';
   /** The format's own empty sound, which its songs play to silence a voice. Set by the parser from the file's bytes. */

@@ -31,6 +31,7 @@ import { periodToNoteIndex, getPeriodExtended, _registerToneEngineRef } from './
 import { AmigaFilter } from './effects/AmigaFilter';
 import { shimAudioListenerParams } from './tone/firefoxAudioListenerShim';
 import { installNativeContextWorklets } from './tone/nativeContextWorklets';
+import { installReleaseConstantOnDispose } from './tone/releaseConstantOnDispose';
 import { getChannelFilterManager } from './ChannelFilterManager';
 import { applyLoopToPlayer, playsPingPong, sampleLoops, sampleVoiceLoading, setSampleNote, startPlayerNote, stopPlayerKeepLoop } from './tone/samplePlayerLoop';
 import { registerChannelMeterSink } from './tone/channelMeterFeed';
@@ -549,6 +550,7 @@ export class ToneEngine {
     // Freeverb, JCReverb) through standardized-audio-context, which rejects a
     // native context; without this they stay silent.
     installNativeContextWorklets();
+    installReleaseConstantOnDispose();
     // Dev: census every node and edge (MCP get_audio_worklet_profile) before
     // Tone wires its destination, so the census sees that edge too.
     if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) installNodeCensus();
