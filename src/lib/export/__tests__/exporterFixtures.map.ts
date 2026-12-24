@@ -69,6 +69,7 @@ export const LAYOUT_FIXTURES: Record<string, string> = {
   mdl: 'public/data/songs/digi-trakker/rohadtjo.mdl',
   ult: 'public/data/songs/ultra-tracker/seasons.ult',
   stoneTracker: 'public/data/songs/stonetracker/hypnosphere.spm',
+  amigaHybrid: 'public/data/songs/amiga-hybrid/test-song.hyb',
   daveLowe: 'public/data/songs/dave-lowe/incredibleshrinkingsphere.dl',
   jeroenTel: 'public/data/songs/jeroen-tel/stormlord title.jt',
   paulRobotham: 'public/data/songs/paul-robotham/dawnpatrol-sad.dat',

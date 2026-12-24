@@ -1128,6 +1128,14 @@
       "cells": 220494,
       "bytes": 220494
     },
+    "amigaHybrid": {
+      "exporter": "AmigaHybridExporter.exportAmigaHybrid",
+      "tier": "byte-exact",
+      "status": "byte-exact",
+      "matchPct": 1,
+      "cells": 360,
+      "bytes": 360
+    },
     "stoneTracker": {
       "exporter": "StoneTrackerExporter.exportStoneTracker",
       "tier": "byte-exact",

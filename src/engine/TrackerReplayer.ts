@@ -158,6 +158,7 @@ export type TrackerFormat =
   | 'PiyoPiyo' // Studio Pixel PiyoPiyo (.pmd)
   | 'TFM'  // TFM Music Maker (.tfe, ZX Spectrum TurboFM, 2x YM2203)
   | 'StoneTracker' // StoneTracker (.spm song + .sps sample bank, Amiga, 8 tracks)
+  | 'AmigaHybrid' // Amiga Hybrid (.hyb, samples and synth voices mixed on a 68020)
   | 'MusicMaker' // MusicMaker V8 (.sdata + .ip, Amiga, 4 or 8 voices)
   | 'KSS'  // MSX KSS (AY/SCC/OPLL/Y8950)
   | 'SNDH' // Atari ST SNDH/SC68 (YM2149 68000 code)
@@ -458,6 +459,8 @@ export interface TrackerSong {
   stoneTrackerFileData?: ArrayBuffer;
   /** The SPS sample bank beside it (DeltaHuffman packed or not) */
   stoneTrackerSampleData?: ArrayBuffer;
+  /** Whole Amiga Hybrid song (.hyb) for AmigaHybridEngine (our 68k player in WASM) */
+  amigaHybridFileData?: ArrayBuffer;
   /** Module for NuadeEngine: nuade (emoon/nuade) plays it; which player runs is nuadePlayerId */
   nuadeFileData?: ArrayBuffer;
   /** The nuade player id (NUADE_FORMATS key), forced at load */

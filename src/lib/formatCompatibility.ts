@@ -304,7 +304,7 @@ export function loadedFormatLimits(): FormatConstraints | null {
       fmt.organyaFileData || fmt.sawteethFileData || fmt.eupFileData || fmt.sc68FileData || fmt.zxtuneFileData ||
       fmt.pumaTrackerFileData || fmt.protracker4FileData || fmt.artOfNoiseFileData || fmt.qsfFileData || fmt.gsfFileData || fmt.bdFileData ||
       fmt.sd2FileData || fmt.symphonieFileData || fmt.v2mFileData || fmt.ayFileData || fmt.piyoPiyoFileData ||
-      fmt.tfmFileData || fmt.sndhFileData || fmt.hippelStFileData || fmt.gmeFileData || fmt.s98FileData || fmt.stoneTrackerFileData || fmt.musicMakerFileData || fmt.eaglePlayerFileData || fmt.nuadeFileData
+      fmt.tfmFileData || fmt.sndhFileData || fmt.hippelStFileData || fmt.gmeFileData || fmt.s98FileData || fmt.stoneTrackerFileData || fmt.amigaHybridFileData || fmt.musicMakerFileData || fmt.eaglePlayerFileData || fmt.nuadeFileData
     );
     if (!hasNative) return null;
 

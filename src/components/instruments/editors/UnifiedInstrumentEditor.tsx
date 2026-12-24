@@ -169,7 +169,7 @@ function flattenedFormatEditorMode(
 /** Get the editor mode for an instrument (exported for the dispatch test) */
 // eslint-disable-next-line react-refresh/only-export-components
 export function getEditorMode(
-  instrument: Pick<InstrumentConfig, 'synthType' | 'xrns' | 'ronKlaren' | 'synTracker' | 'aProSys' | 'jamCracker' | 'fred' | 'deltaMusic2'>,
+  instrument: Pick<InstrumentConfig, 'synthType' | 'xrns' | 'ronKlaren' | 'synTracker' | 'aProSys' | 'amigaHybrid' | 'jamCracker' | 'fred' | 'deltaMusic2'>,
 ): EditorMode {
   const { synthType } = instrument;
   if (synthType === 'Sampler' || synthType === 'UADEEditableSynth') {
@@ -256,6 +256,7 @@ export function getEditorMode(
   if (synthType === 'GmeSynth') return 'wasm-info';
   if (synthType === 'S98Synth') return 'wasm-info';
   if (synthType === 'StoneTrackerSynth') return 'wasm-info';
+  if (synthType === 'AmigaHybridSynth') return instrument.amigaHybrid ? 'amigahybrid' : 'wasm-info';
   if (synthType === 'EaglePlayerSynth') return 'wasm-info';
   if (synthType === 'NuadeSynth') return 'wasm-info';
   // A sound the player makes itself, or a silent record: the instrument's record is what the editor edits.

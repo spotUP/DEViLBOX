@@ -38,7 +38,7 @@ const AMIGA_MODES = new Set(['hively', 'musicline', 'jamcracker', 'tfmx', 'maxtr
 /** TrackerFormat values of Amiga songs: the only clue when the song has no file name or an unregistered one. */
 const AMIGA_SONG_FORMATS = new Set([
   'HVL', 'AHX', 'ML', '8 Voices', 'OKT', 'MED', 'DIGI', 'DBM', 'FC', 'SFX', 'SMON', 'SIDMON2', 'FRED', 'DMUG', 'UADE',
-  'StoneTracker', 'MusicMaker', 'JamCracker', 'FuturePlayer', 'SteveTurner', 'PreTracker', 'TFMX',
+  'StoneTracker', 'AmigaHybrid', 'MusicMaker', 'JamCracker', 'FuturePlayer', 'SteveTurner', 'PreTracker', 'TFMX',
 ]);
 const CHIP_MODES = new Set(['furnace', 'goattracker', 'sidfactory2', 'cheesecutter', 'klystrack', 'sc68']);
 

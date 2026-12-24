@@ -9,7 +9,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const ENGINES = ['public/eagleplayer/EaglePlayer.wasm', 'public/stonetracker/StoneTracker.wasm'];
+const ENGINES = ['public/eagleplayer/EaglePlayer.wasm', 'public/stonetracker/StoneTracker.wasm', 'public/amiga-hybrid/AmigaHybrid.wasm'];
 
 describe('engines on the Musashi host', () => {
   it.each(ENGINES)('%s runs 68k instructions without calling JavaScript', async (path) => {

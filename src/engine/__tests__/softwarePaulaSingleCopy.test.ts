@@ -47,7 +47,7 @@ describe('software Paula has one source', () => {
   });
 
   it('engines on the Musashi host take their Paula from it', () => {
-    for (const f of ['stonetracker-wasm/CMakeLists.txt', 'eagleplayer-wasm/CMakeLists.txt']) {
+    for (const f of ['stonetracker-wasm/CMakeLists.txt', 'amiga-hybrid-wasm/CMakeLists.txt', 'eagleplayer-wasm/CMakeLists.txt']) {
       const text = readFileSync(resolve(ROOT, f), 'utf8');
       expect(text, f).toMatch(/musashi-host\/MusashiHost\.cmake/);
       expect(text, f).not.toMatch(/paula_soft/);

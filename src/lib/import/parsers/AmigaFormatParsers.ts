@@ -781,6 +781,12 @@ export async function tryRouteFormat(
     return parseCinter4File(bytes, filename);
   }
 
+  // ── Amiga Hybrid (.hyb): AmigaHybridEngine plays the file, the parser reads the grid with the same wasm ──
+  if (matchesExt(filename, ['hyb'])) {
+    const { isAmigaHybridFormat, parseAmigaHybridFile } = await import('@lib/import/formats/AmigaHybridParser');
+    if (isAmigaHybridFormat(new Uint8Array(buffer))) return parseAmigaHybridFile(buffer, originalFileName);
+  }
+
   // ── StoneTracker (SPM.<tune> / <tune>.spm + the SPS sample bank) ─────────
   // StoneTrackerEngine plays the authors' player on a 68020 core; the parser
   // draws the grid. The bank arrives as a companion (companionResolver pairs

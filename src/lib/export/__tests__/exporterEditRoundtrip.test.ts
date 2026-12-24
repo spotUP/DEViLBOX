@@ -177,7 +177,7 @@ async function measure(id: string): Promise<Row> {
 const results: Record<string, Row> = {};
 // benDaglish, davidWhittaker and digitalMugician draw their grid from a WASM walk at import; the faked worker scope makes each bundle fetch its .wasm, so every one is served here. Quartet decodes its PSG instruments in WASM.
 // Dtl parses in WASM too, and The Player 4.0 packs through P40aEdit, which the app imports from the site root; Node loads the same bundle by path.
-installWasmNodeFetches([['bd', 'Bd'], ['davidwhittaker', 'DavidWhittaker'], ['digmug', 'DigMugEdit'], ['quartet', 'Quartet'], ['dtl', 'Dtl'], ['p40a', 'P40aEdit']]);
+installWasmNodeFetches([['amiga-hybrid', 'AmigaHybrid'], ['bd', 'Bd'], ['davidwhittaker', 'DavidWhittaker'], ['digmug', 'DigMugEdit'], ['quartet', 'Quartet'], ['dtl', 'Dtl'], ['p40a', 'P40aEdit']]);
 const runAll = (async () => {
   await loadP40aCodec(async () => (await import('../../../../public/p40a/P40aEdit.js')).default({ locateFile: (f: string) => join(process.cwd(), 'public/p40a', f) }));
   for (const id of ids) results[id] = await measure(id);

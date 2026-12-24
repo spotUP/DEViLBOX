@@ -118,7 +118,7 @@ function reexportKeepsPosition(): boolean {
   try {
     const song = peekTrackerReplayer()?.getSong();
     const formatId = song?.uadePatternLayout?.formatId;
-    return !!(song?.hippelFileData || song?.sonixFileData || song?.voices8FileData || formatId === 'synTracker' || formatId === 'aProSys');
+    return !!(song?.hippelFileData || song?.sonixFileData || song?.voices8FileData || formatId === 'synTracker' || formatId === 'aProSys' || formatId === 'amigaHybrid');
   } catch { return false; /* replayer not initialized */ }
 }
 
@@ -300,6 +300,26 @@ async function reexportToWasmEngine(instrumentEdited: boolean): Promise<void> {
           } else await applyEditedModuleToChipRam(live);
         } catch (err) {
           console.warn('[TrackerStore] Instrument record live edit failed:', err);
+        }
+      })();
+    } else if (song.uadePatternLayout?.formatId === 'amigaHybrid') {
+      // Amiga Hybrid: grid edits take the descriptor's liveSwap route; a patch edit goes as the exported song, which the
+      // player takes in place, held notes included (hy_wasm_replace).
+      if (!instrumentEdited || !useTransportStore.getState().isPlaying) return;
+      await (async () => {
+        try {
+          const [{ WASM_ENGINES }, { applyEditedModuleToEngine }, { liveTrackerSong }] = await Promise.all([
+            import('@/engine/replayer/wasmEngineRegistry'),
+            import('@/engine/replayer/engineModuleSwap'),
+            import('@/lib/song/liveSong'),
+          ]);
+          const desc = WASM_ENGINES.find((d) => d.key === 'AmigaHybrid');
+          const live = liveTrackerSong();
+          if (!desc) return;
+          _wasmReexportInterval = REEXPORT_IN_PLACE_INTERVAL_MS;
+          await applyEditedModuleToEngine(live, desc, live.amigaHybridFileData);
+        } catch (err) {
+          console.warn('[TrackerStore] Amiga Hybrid live swap failed:', err);
         }
       })();
     } else if (song.voices8FileData) {

@@ -95,6 +95,7 @@ registerEditableFormat({ formatId: "graoumfTracker2_gtk4", label: "Graoumf Track
 registerEditableFormat({ formatId: "graoumfTracker2_gtk5", label: "Graoumf Tracker 2", patternCodec: { kind: "fixed" } });
 registerEditableFormat({ formatId: "hippelCoSo", label: "Hippel-CoSo", patternCodec: { kind: "variable" }, exporter: { module: "HippelCoSoExporter", fn: "exportAsHippelCoSo", byLayout: true }, newSong: { template: "templates/hippelCoSo.hipc", name: "Jochen Hippel CoSo" } });
 registerEditableFormat({ formatId: "stoneTracker", label: "StoneTracker", patternCodec: { kind: "variable" }, exporter: { module: "StoneTrackerExporter", fn: "exportStoneTracker", ext: "spm", byLayout: true } });
+registerEditableFormat({ formatId: "amigaHybrid", label: "Amiga Hybrid", patternCodec: { kind: "fixed" }, exporter: { module: "AmigaHybridExporter", fn: "exportAmigaHybrid", ext: "hyb", byLayout: true } });
 registerEditableFormat({ formatId: "daveLowe", label: "Dave Lowe", patternCodec: { kind: "variable" }, exporter: { module: "DaveLoweExporter", fn: "exportDaveLowe", ext: "dl", byLayout: true } });
 registerEditableFormat({ formatId: "speedySystem", label: "", patternCodec: { kind: "variable" }, exporter: { module: "SpeedySystemExporter", fn: "exportSpeedySystem", ext: "ss", byLayout: true } });
 registerEditableFormat({ formatId: "jeroenTel", label: "Jeroen Tel", patternCodec: { kind: "fixed" }, exporter: { module: "JeroenTelExporter", fn: "exportJeroenTel", ext: "jt", byLayout: true } });
@@ -242,6 +243,7 @@ const WITH_SYNTH: Record<string, SynthType[]> = {
   jxs: ['JxsSynth', 'JxsWasmSynth'],
   kdm: ['KdmWasmSynth'],
   organya: ['OrganyaSynth'],
+  amigaHybrid: ['AmigaHybridSynth'],
   piyoPiyo: ['PiyoPiyoSynth'],
   monotone: ['MonotoneWasmSynth'],
   musicAssembler: ['MusicAssemblerSynth'],

@@ -2172,6 +2172,16 @@ export const FORMAT_REGISTRY: FormatDefinition[] = [
     nativeParser: { module: '@lib/import/formats/StoneTrackerParser', parseFn: 'parseStoneTrackerFile', detectFn: 'isStoneTrackerFormat' },
   },
   {
+    key: 'amigaHybrid',
+    label: 'Amiga Hybrid',
+    description: "Amiga Hybrid (.hyb, 'HYB1' magic) — samples, subtractive and acid voices of our own 68020 player, in wasm",
+    family: 'amiga-native',
+    matchMode: 'extension',
+    extRegex: /\.hyb$/i,
+    nativeOnly: true,
+    nativeParser: { module: '@lib/import/formats/AmigaHybridParser', parseFn: 'parseAmigaHybridFile', detectFn: 'isAmigaHybridFormat' },
+  },
+  {
     key: 'tfmMusicMaker',
     label: 'TFM Music Maker',
     description: 'TFM Music Maker (.tfe, ZX Spectrum TurboFM) — ZXTune player + 2x ymfm YM2203 in wasm',

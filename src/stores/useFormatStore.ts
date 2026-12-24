@@ -207,6 +207,7 @@ export interface FormatStore {
   /** S98 register log for S98Engine (ymfm) */
   s98FileData: ArrayBuffer | null;
   stoneTrackerFileData: ArrayBuffer | null;
+  amigaHybridFileData: ArrayBuffer | null;
   musicMakerFileData: ArrayBuffer | null;
   stoneTrackerSampleData: ArrayBuffer | null;
   /** Module + player id for NuadeEngine (nuadeFormats.ts) */
@@ -820,6 +821,7 @@ export const useFormatStore = create<FormatStore>()(
     maxTraxScore: 0,
     s98FileData: null,
     stoneTrackerFileData: null,
+    amigaHybridFileData: null,
     musicMakerFileData: null,
     stoneTrackerSampleData: null,
     nuadeFileData: null,
@@ -1626,6 +1628,7 @@ export const useFormatStore = create<FormatStore>()(
         state.positionTable = (song as { positionTable?: import('@/types/tracker').PositionTable }).positionTable ?? null;
         state.s98FileData = (song as any).s98FileData ?? null;
         state.stoneTrackerFileData = (song as any).stoneTrackerFileData ?? null;
+        state.amigaHybridFileData = (song as { amigaHybridFileData?: ArrayBuffer }).amigaHybridFileData ?? null;
         state.musicMakerFileData = (song as any).musicMakerFileData ?? null;
         state.stoneTrackerSampleData = (song as any).stoneTrackerSampleData ?? null;
         state.nuadeFileData = (song as any).nuadeFileData ?? null;
@@ -2001,6 +2004,7 @@ export const useFormatStore = create<FormatStore>()(
       state.maxTraxScore = 0;
       state.s98FileData = null;
       state.stoneTrackerFileData = null;
+      state.amigaHybridFileData = null;
       state.musicMakerFileData = null;
       state.stoneTrackerSampleData = null;
       state.nuadeFileData = null;

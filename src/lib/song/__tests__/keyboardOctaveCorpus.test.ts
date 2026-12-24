@@ -264,6 +264,7 @@ zoundmonitor/AJ/AJSong/AJSong | 3
 const UNMEASURED: Record<string, string> = {
   '8 Voices': 'its editor WASM module loads only in a browser',
   'ace-tracker': 'not playable yet',
+  'amiga-hybrid': 'its reader WASM module loads over fetch; amigaHybridEngine.test.ts checks its pitch',
   'appetizer': 'the corpus file is not a supported song',
   'audio-sculpture': 'needs a running audio engine (AudioWorklet) to open',
   'ay-strc': 'its player WASM module loads over fetch; strcGridMatchesAylet.test.ts checks its pitch',
@@ -309,7 +310,7 @@ const UNMEASURED: Record<string, string> = {
 
 /** Registry formats whose file names match none of the measured songs: no song of theirs is checked here. */
 const REGISTRY_UNMEASURED = new Set(`
-adpcmMono alcatrazPacker amosMusicBank andrewParton ansiMusic axs ayStructured beRoTracker bladePacker buz
+adpcmMono alcatrazPacker amigaHybrid amosMusicBank andrewParton ansiMusic axs ayStructured beRoTracker bladePacker buz
 asap-native cinemaware cinter4 digi digitalSymphony dmf dsm dtl dtm easyTrax emsv6 famitracker fmTracker fmp goatTracker
 iceTracker imagoOrpheus inStereo1 inStereoAmbiguous infogrames itp j2b janneSalmijarvi karlMorton kimChristensen
 kris laxity magneticFieldsPacker martinWalker med medley mo3 monotone moshPacker musicMaker ned nickPellingPacker

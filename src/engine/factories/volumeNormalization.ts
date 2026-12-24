@@ -104,6 +104,7 @@ export const VOLUME_NORMALIZATION_OFFSETS: Record<string, number> = {
   'S98Synth': 0,        // S98 on ymfm — volume managed internally
   'TFMSynth': 0,        // TFM Music Maker — volume managed internally
   'StoneTrackerSynth': 0, // StoneTracker — volume managed internally
+  'AmigaHybridSynth': 0, // Amiga Hybrid — volume managed internally
   'NuadeSynth': 0,       // nuade — volume managed internally
   'EaglePlayerSynth': 0, // eagleplayers on the Musashi host — volume managed internally
   'MusicMakerSynth': 0,  // MusicMaker V8 — volume managed internally

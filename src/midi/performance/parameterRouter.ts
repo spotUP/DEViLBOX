@@ -9,6 +9,7 @@
  * per-parameter as needed.
  */
 
+import { hybridParam, withHybridValue } from '@/engine/amigahybrid/amigaHybridParams';
 import { useInstrumentStore } from '../../stores/useInstrumentStore';
 import { modulatorsOf, turnMacroParameter } from '../../stores/instrumentModulators';
 import { MACRO_PREFIX, macroParameter, type MacroSource } from '../../types/instrument/modulators';
@@ -520,6 +521,19 @@ function routeAtek303Knob(field: string, normalized: number, instrumentId?: numb
     const raw = def.lo + n * (def.hi - def.lo);
     scheduleConfigUpdate(id, { atek303: { ...instrument.atek303, ...pending, [field]: def.steps ? Math.round(raw) : raw } });
   });
+}
+
+/** `amigaHybrid.<key>`: a parameter of an Amiga Hybrid patch, looked up in the table of the instrument's kind. */
+function routeAmigaHybridKnob(key: string, normalized: number, instrumentId?: number): void {
+  const store = useInstrumentStore.getState();
+  const id = instrumentId ?? store.currentInstrumentId;
+  const current = store.instruments.find(i => i.id === id)?.amigaHybrid;
+  const def = current && hybridParam(current.kind, key);
+  if (!current || !def || id === null || id === undefined) return;
+  // Start from a pending (not yet flushed) write, so two knobs moved inside one frame both land.
+  const pending = _pendingConfigUpdates.get(id)?.amigaHybrid as Partial<typeof current> | undefined;
+  const value = def.min + Math.min(1, Math.max(0, normalized)) * (def.max - def.min);
+  scheduleConfigUpdate(id, { amigaHybrid: { ...current, ...pending, params: withHybridValue(pending?.params ?? current.params, def, value) } });
 }
 
 function routeParamTableKnob(param: string, normalized: number, instrumentId?: number): void {
@@ -1555,6 +1569,11 @@ export function routeParameterToEngine(
 
   if (param.startsWith('plaits.')) {
     routePlaitsKnob(param.slice(7), normalizedValue, instrumentId);
+    return;
+  }
+
+  if (param.startsWith('amigaHybrid.')) {
+    routeAmigaHybridKnob(param.slice(12), normalizedValue, instrumentId);
     return;
   }
 

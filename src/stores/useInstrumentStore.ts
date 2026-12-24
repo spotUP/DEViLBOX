@@ -933,7 +933,7 @@ export function routeEngineUpdate(
  *  sample-edit propagation, a SynTracker or AProSys record's hand-over to the playing module, native preset preprocessing, and the rebuild for an XML preset or a SunVox patch
  *  (knob moves in the SunVox graph go to the module, so `sunvox` here is always a picked patch). */
 const REALTIME_FORWARD_KEYS = [
-  'sample', 'zynaddsubfxXmlPreset', 'sunvox', 'synTracker', 'aProSys',
+  'sample', 'zynaddsubfxXmlPreset', 'sunvox', 'synTracker', 'aProSys', 'amigaHybrid',
   'synthv1NativePatch', 'calfMonoNativePatch', 'talNativePatch', 'raffoNativePatch', 'setbfreeNativePatch',
 ];
 /** Edits whose synth is rebuilt from the config (invalidateInstrument) when routeEngineUpdate has no live route:
@@ -1212,6 +1212,13 @@ export const useInstrumentStore = create<InstrumentStore>()(
               other.aProSys = { ...other.aProSys, envelopes: shared.envelopes, samples: shared.samples };
             }
           }
+          // Amiga Hybrid: instruments can share one patch of the file, so they follow the edit.
+          const patch = updates.amigaHybrid && instrument.amigaHybrid;
+          if (patch) {
+            for (const other of state.instruments) {
+              if (other.id !== instrument.id && other.amigaHybrid?.patch === patch.patch) other.amigaHybrid = { ...patch };
+            }
+          }
           // SynTracker: slots can point at one block of the file. All but the volume is that block, so they follow the edit.
           const block = updates.synTracker && instrument.synTracker;
           if (block && block.block !== undefined) {
@@ -1239,7 +1246,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         if (!synthTypeChanging && !isPresetLoad && Object.keys(updates).every((k) => k === 'gtUltra' || k === 'name')) return;
       }
       // Its exporter writes the record, so the next play and the save carry the edit.
-      if (updates.synTracker || updates.aProSys) markInstrumentEdited();
+      if (updates.synTracker || updates.aProSys || updates.amigaHybrid) markInstrumentEdited();
       propagateSampleEditToSong(id, editedInstrument?.sample, sampleEdit, !!editedInstrument?.uadeChipRam && editedInstrument.synthType === 'Sampler');
       // A loop-only edit reaches the keyboard voice's Players where they stand, so a held note follows
       // it; only a Player that cannot take it (a Sampler that never looped) is rebuilt below.

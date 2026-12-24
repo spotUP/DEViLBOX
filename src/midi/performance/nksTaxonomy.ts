@@ -535,6 +535,7 @@ export const SYNTH_TYPE_TO_NKS: Record<SynthType, NKSTypeMapping> = {
   S98Synth: CHIP_OR_HOST,
   TFMSynth: CHIP_OR_HOST,
   StoneTrackerSynth: CHIP_OR_HOST,
+  AmigaHybridSynth: CHIP_OR_HOST,
   NuadeSynth: CHIP_OR_HOST,
   EaglePlayerSynth: CHIP_OR_HOST,
   MusicMakerSynth: CHIP_OR_HOST,

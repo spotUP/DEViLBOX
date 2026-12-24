@@ -1,0 +1,137 @@
+# Amiga Hybrid (.hyb) parameter audit - 2026-12-24
+
+Upstream: our own format and player, `amiga-hybrid/core/hy_core.s`; format in `thoughts/shared/plans/2026-12-23-amiga-hybrid-synth-format.md`, sections 9 and 10.
+Sources read: the plan's parameter tables, `amiga-hybrid/core/hy_limits.h` (highest value of every byte), `hy_validate.c`, `tools/amiga-hybrid-tables.py`.
+
+Result: 89 of 117 controls exposed. All 89 patch parameters of the three instrument kinds are; the 28 effect and song settings are step (5).
+
+One table holds the patch parameters for the editor, the MIDI routes and the test: `src/engine/amigahybrid/amigaHybridParams.ts`. The test `src/components/instruments/curves/__tests__/amigaHybridEditor.test.tsx` compares it with `hy_limits.h`.
+
+Not applicable:
+- (a) Faceplate, for every row: the format is our own software synth, there is no hardware panel to draw.
+- Instrument kind 3 (rendered at load): the player is silent on it, it has no parameters.
+- Correction table flag (header 0x06 bit 1), block size (0x0A): follow from the file and the mix rate, not choices of their own.
+- Numbers of tracks, instruments, patterns and orders (0x10 to 0x14): they change with the song's data, step (6).
+- Pan has no effect in a four-channel song: the track table picks the Paula channel there. The knob stays usable.
+
+Plots: amplitude envelope, waveform of each oscillator, filter response, cutoff over time (plain and accented for acid), drive curve, LFO on pitch, cutoff and pulse width, glide, pitch envelope. No plot: volume, pan, tuning and sends (single levels); the sample section (its waveform comes with sample loading, step (6)); key follow (zero at C-4, the note the plots show).
+
+| # | Control (panel name) | Kind | Upstream line | Config key | Editor control | Faceplate control | MIDI route | Status |
+|---|----------------------|------|---------------|------------|----------------|-------------------|------------|--------|
+| 1 | Sample: voice, Volume | value | patch byte 0, 0 to 255 | `amigaHybrid.params[0]` | Knob "Volume" | not applicable (a) | `amigaHybrid.volume` | exposed |
+| 2 | Sample: voice, Pan | value | patch byte 1, 0 to 255 | `amigaHybrid.params[1]` | Knob "Pan" | not applicable (a) | `amigaHybrid.pan` | exposed |
+| 3 | Sample: voice, Transpose | value | patch byte 2, -128 to 127 | `amigaHybrid.params[2]` | Knob "Transpose" | not applicable (a) | `amigaHybrid.transpose` | exposed |
+| 4 | Sample: voice, Fine Tune | value | patch byte 3, -128 to 127 | `amigaHybrid.params[3]` | Knob "Fine Tune" | not applicable (a) | `amigaHybrid.fineTune` | exposed |
+| 5 | Sample: sends, Delay 1 | value | patch byte 4, 0 to 255 | `amigaHybrid.params[4]` | Knob "Delay 1" | not applicable (a) | `amigaHybrid.sendDelay1` | exposed |
+| 6 | Sample: sends, Delay 2 | value | patch byte 5, 0 to 255 | `amigaHybrid.params[5]` | Knob "Delay 2" | not applicable (a) | `amigaHybrid.sendDelay2` | exposed |
+| 7 | Sample: sends, Reverb | value | patch byte 6, 0 to 255 | `amigaHybrid.params[6]` | Knob "Reverb" | not applicable (a) | `amigaHybrid.sendReverb` | exposed |
+| 8 | Sample: sends, Chorus | value | patch byte 7, 0 to 255 | `amigaHybrid.params[7]` | Knob "Chorus" | not applicable (a) | `amigaHybrid.sendChorus` | exposed |
+| 9 | Sample: amplitude, Attack | value | patch byte 8, 0 to 255 | `amigaHybrid.params[8]` | Knob "Attack" | not applicable (a) | `amigaHybrid.attack` | exposed |
+| 10 | Sample: amplitude, Decay | value | patch byte 9, 0 to 255 | `amigaHybrid.params[9]` | Knob "Decay" | not applicable (a) | `amigaHybrid.decay` | exposed |
+| 11 | Sample: amplitude, Sustain | value | patch byte 10, 0 to 255 | `amigaHybrid.params[10]` | Knob "Sustain" | not applicable (a) | `amigaHybrid.sustain` | exposed |
+| 12 | Sample: amplitude, Release | value | patch byte 11, 0 to 255 | `amigaHybrid.params[11]` | Knob "Release" | not applicable (a) | `amigaHybrid.release` | exposed |
+| 13 | Sample: sample, Linear Interpolation | switch | patch byte 12 bit 0, 0 to 1 | `amigaHybrid.params[12]` | Toggle "Linear Interpolation" | not applicable (a) | `amigaHybrid.interpolation` | exposed |
+| 14 | Sample: sample, Base Note | value | patch byte 13, 0 to 96 | `amigaHybrid.params[13]` | Knob "Base Note" | not applicable (a) | `amigaHybrid.baseNote` | exposed |
+| 15 | Sample: filter, Filter | switch | patch byte 12 bit 1, 0 to 1 | `amigaHybrid.params[12]` | Toggle "Filter" | not applicable (a) | `amigaHybrid.filterOn` | exposed |
+| 16 | Sample: filter, Filter Type | choice | patch byte 14, 0 to 2 | `amigaHybrid.params[14]` | CustomSelect "Filter Type" | not applicable (a) | `amigaHybrid.filterType` | exposed |
+| 17 | Sample: filter, Cutoff | value | patch byte 15, 0 to 255 | `amigaHybrid.params[15]` | Knob "Cutoff" | not applicable (a) | `amigaHybrid.cutoff` | exposed |
+| 18 | Sample: filter, Resonance | value | patch byte 16, 0 to 255 | `amigaHybrid.params[16]` | Knob "Resonance" | not applicable (a) | `amigaHybrid.resonance` | exposed |
+| 19 | Sample: filter, Key Follow | value | patch byte 22, 0 to 255 | `amigaHybrid.params[22]` | Knob "Key Follow" | not applicable (a) | `amigaHybrid.keyFollow` | exposed |
+| 20 | Sample: filterEnvelope, Amount | value | patch byte 17, -128 to 127 | `amigaHybrid.params[17]` | Knob "Amount" | not applicable (a) | `amigaHybrid.filterEnvelopeAmount` | exposed |
+| 21 | Sample: filterEnvelope, Attack | value | patch byte 18, 0 to 255 | `amigaHybrid.params[18]` | Knob "Attack" | not applicable (a) | `amigaHybrid.filterAttack` | exposed |
+| 22 | Sample: filterEnvelope, Decay | value | patch byte 19, 0 to 255 | `amigaHybrid.params[19]` | Knob "Decay" | not applicable (a) | `amigaHybrid.filterDecay` | exposed |
+| 23 | Sample: filterEnvelope, Sustain | value | patch byte 20, 0 to 255 | `amigaHybrid.params[20]` | Knob "Sustain" | not applicable (a) | `amigaHybrid.filterSustain` | exposed |
+| 24 | Sample: filterEnvelope, Release | value | patch byte 21, 0 to 255 | `amigaHybrid.params[21]` | Knob "Release" | not applicable (a) | `amigaHybrid.filterRelease` | exposed |
+| 25 | Sample: drive, Drive | switch | patch byte 12 bit 2, 0 to 1 | `amigaHybrid.params[12]` | Toggle "Drive" | not applicable (a) | `amigaHybrid.driveOn` | exposed |
+| 26 | Sample: drive, Amount | value | patch byte 23, 0 to 255 | `amigaHybrid.params[23]` | Knob "Amount" | not applicable (a) | `amigaHybrid.drive` | exposed |
+| 27 | Sample: lfo, Shape | choice | patch byte 25, 0 to 3 | `amigaHybrid.params[25]` | CustomSelect "Shape" | not applicable (a) | `amigaHybrid.lfoShape` | exposed |
+| 28 | Sample: lfo, Rate | value | patch byte 24, 0 to 255 | `amigaHybrid.params[24]` | Knob "Rate" | not applicable (a) | `amigaHybrid.lfoRate` | exposed |
+| 29 | Sample: lfo, To Pitch | value | patch byte 26, 0 to 255 | `amigaHybrid.params[26]` | Knob "To Pitch" | not applicable (a) | `amigaHybrid.lfoToPitch` | exposed |
+| 30 | Sample: lfo, To Cutoff | value | patch byte 27, 0 to 255 | `amigaHybrid.params[27]` | Knob "To Cutoff" | not applicable (a) | `amigaHybrid.lfoToCutoff` | exposed |
+| 31 | Subtractive: voice, Volume | value | patch byte 0, 0 to 255 | `amigaHybrid.params[0]` | Knob "Volume" | not applicable (a) | `amigaHybrid.volume` | exposed |
+| 32 | Subtractive: voice, Pan | value | patch byte 1, 0 to 255 | `amigaHybrid.params[1]` | Knob "Pan" | not applicable (a) | `amigaHybrid.pan` | exposed |
+| 33 | Subtractive: voice, Transpose | value | patch byte 2, -128 to 127 | `amigaHybrid.params[2]` | Knob "Transpose" | not applicable (a) | `amigaHybrid.transpose` | exposed |
+| 34 | Subtractive: voice, Fine Tune | value | patch byte 3, -128 to 127 | `amigaHybrid.params[3]` | Knob "Fine Tune" | not applicable (a) | `amigaHybrid.fineTune` | exposed |
+| 35 | Subtractive: sends, Delay 1 | value | patch byte 4, 0 to 255 | `amigaHybrid.params[4]` | Knob "Delay 1" | not applicable (a) | `amigaHybrid.sendDelay1` | exposed |
+| 36 | Subtractive: sends, Delay 2 | value | patch byte 5, 0 to 255 | `amigaHybrid.params[5]` | Knob "Delay 2" | not applicable (a) | `amigaHybrid.sendDelay2` | exposed |
+| 37 | Subtractive: sends, Reverb | value | patch byte 6, 0 to 255 | `amigaHybrid.params[6]` | Knob "Reverb" | not applicable (a) | `amigaHybrid.sendReverb` | exposed |
+| 38 | Subtractive: sends, Chorus | value | patch byte 7, 0 to 255 | `amigaHybrid.params[7]` | Knob "Chorus" | not applicable (a) | `amigaHybrid.sendChorus` | exposed |
+| 39 | Subtractive: amplitude, Attack | value | patch byte 8, 0 to 255 | `amigaHybrid.params[8]` | Knob "Attack" | not applicable (a) | `amigaHybrid.attack` | exposed |
+| 40 | Subtractive: amplitude, Decay | value | patch byte 9, 0 to 255 | `amigaHybrid.params[9]` | Knob "Decay" | not applicable (a) | `amigaHybrid.decay` | exposed |
+| 41 | Subtractive: amplitude, Sustain | value | patch byte 10, 0 to 255 | `amigaHybrid.params[10]` | Knob "Sustain" | not applicable (a) | `amigaHybrid.sustain` | exposed |
+| 42 | Subtractive: amplitude, Release | value | patch byte 11, 0 to 255 | `amigaHybrid.params[11]` | Knob "Release" | not applicable (a) | `amigaHybrid.release` | exposed |
+| 43 | Subtractive: oscillator1, Wave | choice | patch byte 13, 0 to 4 | `amigaHybrid.params[13]` | CustomSelect "Wave" | not applicable (a) | `amigaHybrid.oscillator1Wave` | exposed |
+| 44 | Subtractive: oscillator1, Pulse Width | value | patch byte 14, 0 to 255 | `amigaHybrid.params[14]` | Knob "Pulse Width" | not applicable (a) | `amigaHybrid.pulseWidth` | exposed |
+| 45 | Subtractive: oscillator2, Oscillator 2 | switch | patch byte 12 bit 0, 0 to 1 | `amigaHybrid.params[12]` | Toggle "Oscillator 2" | not applicable (a) | `amigaHybrid.oscillator2On` | exposed |
+| 46 | Subtractive: oscillator2, Wave | choice | patch byte 15, 0 to 4 | `amigaHybrid.params[15]` | CustomSelect "Wave" | not applicable (a) | `amigaHybrid.oscillator2Wave` | exposed |
+| 47 | Subtractive: oscillator2, Pitch | value | patch byte 16, -128 to 127 | `amigaHybrid.params[16]` | Knob "Pitch" | not applicable (a) | `amigaHybrid.oscillator2Pitch` | exposed |
+| 48 | Subtractive: oscillator2, Detune | value | patch byte 17, -128 to 127 | `amigaHybrid.params[17]` | Knob "Detune" | not applicable (a) | `amigaHybrid.oscillator2Detune` | exposed |
+| 49 | Subtractive: oscillator2, Level | value | patch byte 18, 0 to 255 | `amigaHybrid.params[18]` | Knob "Level" | not applicable (a) | `amigaHybrid.oscillator2Level` | exposed |
+| 50 | Subtractive: pitch, Glide Time | value | patch byte 19, 0 to 255 | `amigaHybrid.params[19]` | Knob "Glide Time" | not applicable (a) | `amigaHybrid.glide` | exposed |
+| 51 | Subtractive: pitch, Envelope Amount | value | patch byte 35, -128 to 127 | `amigaHybrid.params[35]` | Knob "Envelope Amount" | not applicable (a) | `amigaHybrid.pitchEnvelopeAmount` | exposed |
+| 52 | Subtractive: pitch, Envelope Decay | value | patch byte 36, 0 to 255 | `amigaHybrid.params[36]` | Knob "Envelope Decay" | not applicable (a) | `amigaHybrid.pitchEnvelopeDecay` | exposed |
+| 53 | Subtractive: filter, Filter | switch | patch byte 12 bit 1, 0 to 1 | `amigaHybrid.params[12]` | Toggle "Filter" | not applicable (a) | `amigaHybrid.filterOn` | exposed |
+| 54 | Subtractive: filter, Filter Type | choice | patch byte 20, 0 to 2 | `amigaHybrid.params[20]` | CustomSelect "Filter Type" | not applicable (a) | `amigaHybrid.filterType` | exposed |
+| 55 | Subtractive: filter, Cutoff | value | patch byte 21, 0 to 255 | `amigaHybrid.params[21]` | Knob "Cutoff" | not applicable (a) | `amigaHybrid.cutoff` | exposed |
+| 56 | Subtractive: filter, Resonance | value | patch byte 22, 0 to 255 | `amigaHybrid.params[22]` | Knob "Resonance" | not applicable (a) | `amigaHybrid.resonance` | exposed |
+| 57 | Subtractive: filter, Key Follow | value | patch byte 28, 0 to 255 | `amigaHybrid.params[28]` | Knob "Key Follow" | not applicable (a) | `amigaHybrid.keyFollow` | exposed |
+| 58 | Subtractive: filterEnvelope, Amount | value | patch byte 23, -128 to 127 | `amigaHybrid.params[23]` | Knob "Amount" | not applicable (a) | `amigaHybrid.filterEnvelopeAmount` | exposed |
+| 59 | Subtractive: filterEnvelope, Attack | value | patch byte 24, 0 to 255 | `amigaHybrid.params[24]` | Knob "Attack" | not applicable (a) | `amigaHybrid.filterAttack` | exposed |
+| 60 | Subtractive: filterEnvelope, Decay | value | patch byte 25, 0 to 255 | `amigaHybrid.params[25]` | Knob "Decay" | not applicable (a) | `amigaHybrid.filterDecay` | exposed |
+| 61 | Subtractive: filterEnvelope, Sustain | value | patch byte 26, 0 to 255 | `amigaHybrid.params[26]` | Knob "Sustain" | not applicable (a) | `amigaHybrid.filterSustain` | exposed |
+| 62 | Subtractive: filterEnvelope, Release | value | patch byte 27, 0 to 255 | `amigaHybrid.params[27]` | Knob "Release" | not applicable (a) | `amigaHybrid.filterRelease` | exposed |
+| 63 | Subtractive: drive, Drive | switch | patch byte 12 bit 2, 0 to 1 | `amigaHybrid.params[12]` | Toggle "Drive" | not applicable (a) | `amigaHybrid.driveOn` | exposed |
+| 64 | Subtractive: drive, Amount | value | patch byte 29, 0 to 255 | `amigaHybrid.params[29]` | Knob "Amount" | not applicable (a) | `amigaHybrid.drive` | exposed |
+| 65 | Subtractive: lfo, Shape | choice | patch byte 31, 0 to 3 | `amigaHybrid.params[31]` | CustomSelect "Shape" | not applicable (a) | `amigaHybrid.lfoShape` | exposed |
+| 66 | Subtractive: lfo, Rate | value | patch byte 30, 0 to 255 | `amigaHybrid.params[30]` | Knob "Rate" | not applicable (a) | `amigaHybrid.lfoRate` | exposed |
+| 67 | Subtractive: lfo, To Pitch | value | patch byte 32, 0 to 255 | `amigaHybrid.params[32]` | Knob "To Pitch" | not applicable (a) | `amigaHybrid.lfoToPitch` | exposed |
+| 68 | Subtractive: lfo, To Cutoff | value | patch byte 33, 0 to 255 | `amigaHybrid.params[33]` | Knob "To Cutoff" | not applicable (a) | `amigaHybrid.lfoToCutoff` | exposed |
+| 69 | Subtractive: lfo, To Pulse Width | value | patch byte 34, 0 to 255 | `amigaHybrid.params[34]` | Knob "To Pulse Width" | not applicable (a) | `amigaHybrid.lfoToPulseWidth` | exposed |
+| 70 | Acid: voice, Volume | value | patch byte 0, 0 to 255 | `amigaHybrid.params[0]` | Knob "Volume" | not applicable (a) | `amigaHybrid.volume` | exposed |
+| 71 | Acid: voice, Pan | value | patch byte 1, 0 to 255 | `amigaHybrid.params[1]` | Knob "Pan" | not applicable (a) | `amigaHybrid.pan` | exposed |
+| 72 | Acid: voice, Transpose | value | patch byte 2, -128 to 127 | `amigaHybrid.params[2]` | Knob "Transpose" | not applicable (a) | `amigaHybrid.transpose` | exposed |
+| 73 | Acid: voice, Fine Tune | value | patch byte 3, -128 to 127 | `amigaHybrid.params[3]` | Knob "Fine Tune" | not applicable (a) | `amigaHybrid.fineTune` | exposed |
+| 74 | Acid: sends, Delay 1 | value | patch byte 4, 0 to 255 | `amigaHybrid.params[4]` | Knob "Delay 1" | not applicable (a) | `amigaHybrid.sendDelay1` | exposed |
+| 75 | Acid: sends, Delay 2 | value | patch byte 5, 0 to 255 | `amigaHybrid.params[5]` | Knob "Delay 2" | not applicable (a) | `amigaHybrid.sendDelay2` | exposed |
+| 76 | Acid: sends, Reverb | value | patch byte 6, 0 to 255 | `amigaHybrid.params[6]` | Knob "Reverb" | not applicable (a) | `amigaHybrid.sendReverb` | exposed |
+| 77 | Acid: sends, Chorus | value | patch byte 7, 0 to 255 | `amigaHybrid.params[7]` | Knob "Chorus" | not applicable (a) | `amigaHybrid.sendChorus` | exposed |
+| 78 | Acid: amplitude, Attack | value | patch byte 8, 0 to 255 | `amigaHybrid.params[8]` | Knob "Attack" | not applicable (a) | `amigaHybrid.attack` | exposed |
+| 79 | Acid: amplitude, Decay | value | patch byte 9, 0 to 255 | `amigaHybrid.params[9]` | Knob "Decay" | not applicable (a) | `amigaHybrid.decay` | exposed |
+| 80 | Acid: amplitude, Sustain | value | patch byte 10, 0 to 255 | `amigaHybrid.params[10]` | Knob "Sustain" | not applicable (a) | `amigaHybrid.sustain` | exposed |
+| 81 | Acid: amplitude, Release | value | patch byte 11, 0 to 255 | `amigaHybrid.params[11]` | Knob "Release" | not applicable (a) | `amigaHybrid.release` | exposed |
+| 82 | Acid: oscillator1, Wave | choice | patch byte 12, 0 to 1 | `amigaHybrid.params[12]` | CustomSelect "Wave" | not applicable (a) | `amigaHybrid.acidWave` | exposed |
+| 83 | Acid: pitch, Slide Time | value | patch byte 18, 0 to 255 | `amigaHybrid.params[18]` | Knob "Slide Time" | not applicable (a) | `amigaHybrid.glide` | exposed |
+| 84 | Acid: acid, Cutoff | value | patch byte 13, 0 to 255 | `amigaHybrid.params[13]` | Knob "Cutoff" | not applicable (a) | `amigaHybrid.cutoff` | exposed |
+| 85 | Acid: acid, Resonance | value | patch byte 14, 0 to 255 | `amigaHybrid.params[14]` | Knob "Resonance" | not applicable (a) | `amigaHybrid.resonance` | exposed |
+| 86 | Acid: acid, Envelope Modulation | value | patch byte 15, 0 to 255 | `amigaHybrid.params[15]` | Knob "Envelope Modulation" | not applicable (a) | `amigaHybrid.envelopeModulation` | exposed |
+| 87 | Acid: acid, Decay | value | patch byte 16, 0 to 255 | `amigaHybrid.params[16]` | Knob "Decay" | not applicable (a) | `amigaHybrid.filterDecay` | exposed |
+| 88 | Acid: acid, Accent | value | patch byte 17, 0 to 255 | `amigaHybrid.params[17]` | Knob "Accent" | not applicable (a) | `amigaHybrid.accent` | exposed |
+| 89 | Acid: drive, Drive | value | patch byte 19, 0 to 255 | `amigaHybrid.params[19]` | Knob "Drive" | not applicable (a) | `amigaHybrid.drive` | exposed |
+| 90 | Effects: Delay 1 time left | value | effect byte 0 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 91 | Effects: Delay 1 time right | value | effect byte 1 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 92 | Effects: Delay 1 feedback | value | effect byte 2 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 93 | Effects: Delay 2 time left | value | effect byte 4 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 94 | Effects: Delay 2 time right | value | effect byte 5 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 95 | Effects: Delay 2 feedback | value | effect byte 6 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 96 | Effects: Reverb size | value | effect byte 8 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 97 | Effects: Reverb decay | value | effect byte 9 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 98 | Effects: Reverb damping | value | effect byte 10 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 99 | Effects: Chorus rate | value | effect byte 12 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 100 | Effects: Chorus depth | value | effect byte 13 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 101 | Effects: Chorus base delay | value | effect byte 14 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 102 | Effects: Master level | value | effect byte 16 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 103 | Effects: Soft limit knee | value | effect byte 17 | block 0 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 104 | Effects: Delay 1 on | switch | header 0x19 bit 0 | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 105 | Effects: Delay 2 on | switch | header 0x19 bit 1 | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 106 | Effects: Reverb on | switch | header 0x19 bit 2 | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 107 | Effects: Chorus on | switch | header 0x19 bit 3 | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 108 | Effects: Soft limit on | switch | header 0x19 bit 4 | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 109 | Song: Four channels | value | header 0x06 bit 0 | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 110 | Song: Mix rate | value | header 0x08 (with block size 0x0A) | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 111 | Song: Target processor | value | header 0x0C | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 112 | Song: Target clock | value | header 0x0E | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 113 | Song: Restart position | value | header 0x16 | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 114 | Song: Ticks per row | value | header 0x18 | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 115 | Song: Samples per tick | value | header 0x1A | block -2 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 116 | Song: title | text | text block | block -1 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |
+| 117 | Song: instrument names | text | text block | block -1 of hy_wasm_read_block | none yet | not applicable (a) | none yet | missing, step (5) |

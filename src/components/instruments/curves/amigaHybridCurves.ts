@@ -1,0 +1,228 @@
+/**
+ * amigaHybridCurves.ts - what the Amiga Hybrid knobs do, as plot lines. Every law is the player's own
+ * (amiga-hybrid/core/hy_core.s, tables from tools/amiga-hybrid-tables.py):
+ * - envelope: linear, a stage takes the table time for the full range, so a shorter distance takes less;
+ * - control: cutoff position = cutoff + envelope * amount * 2 + LFO * depth, held in 0 to 255;
+ * - FILTERS: low += f * band; high = input - low - damping * band; band += f * high (damping: DAMPING);
+ * - acid_control, LADDER: four one-pole stages behind a saturation, resonance times the edge of oscillation (edge());
+ *   an accent adds half its amount to the envelope and holds the decay at byte 36;
+ * - DRIVE: tanh(drive * input); acid voice: 24000 tanh(8192 * level * input / 6000);
+ * - fade: glide and pitch envelope fall to 0 in a straight line in the table time.
+ */
+import type { CurveSeries } from '@/types/synthPanel';
+import {
+  hybridCutoffHz, hybridCutoffStep, hybridDrive, hybridLfoHz, hybridMixRate, hybridParam, hybridSeconds, hybridValue,
+  type AmigaHybridConfig, type HybridGroup,
+} from '@/engine/amigahybrid/amigaHybridParams';
+import type { ResolvedCurve } from './CurveCanvas';
+import { fmtHz, fmtMs, logFrequencies } from './commonCurveModels';
+import { linspace, zResponsePoints } from './wasmSubtractiveModels';
+
+type Points = Array<[number, number]>;
+export interface HybridPlot { curve: ResolvedCurve; series: CurveSeries[]; readout?: string }
+
+const ACCENT_DECAY = 36;
+const HOLD = 0.3; // seconds the drawn key stays down after the decay
+const clampPosition = (p: number): number => Math.min(255, Math.max(0, p));
+
+/** A key held until the sustain level, then let go: [seconds, level 0 to 1]. */
+export function hybridEnvelope(attack: number, decay: number, sustain: number, release: number, period: number): Points {
+  const s = sustain / 255;
+  const top = hybridSeconds(attack, period);
+  const held = top + (1 - s) * hybridSeconds(decay, period);
+  return [[0, 0], [top, 1], [held, s], [held + HOLD, s], [held + HOLD + s * hybridSeconds(release, period), 0]];
+}
+
+/** Level of the envelope points at a time. */
+function levelAt(points: Points, t: number): number {
+  const i = points.findIndex(([x]) => x >= t);
+  if (i <= 0) return i < 0 ? 0 : points[0][1];
+  const [x0, y0] = points[i - 1], [x1, y1] = points[i];
+  return x1 === x0 ? y1 : y0 + ((y1 - y0) * (t - x0)) / (x1 - x0);
+}
+
+const DAMPING = [[256, 92], [256, 104], [240, 160]] as const;
+
+/** The state variable filter as z coefficients. type: 0 low, 1 band, 2 high pass. */
+export function hybridFilterCoefficients(type: number, position: number, resonance: number): { b: number[]; a: number[] } {
+  const f = hybridCutoffStep(position);
+  const [from, to] = DAMPING[type] ?? DAMPING[0];
+  const q = (from + ((to - from) * resonance) / 255) / 256;
+  return { b: [[0, f * f, 0], [f, -f, 0], [1, -2, 1]][type] ?? [0, f * f, 0], a: [1, f * f + q * f - 2, 1 - q * f] };
+}
+
+/** One ladder stage at w radians per sample: magnitude and phase of g / (1 - (1 - g) e^-jw). */
+function stage(g: number, w: number): { gain: number; phase: number } {
+  const re = 1 - (1 - g) * Math.cos(w), im = (1 - g) * Math.sin(w);
+  return { gain: g / Math.hypot(re, im), phase: -Math.atan2(im, re) };
+}
+
+/** The feedback where the four stages start to oscillate (tools/amiga-hybrid-tables.py edge). */
+function ladderEdge(g: number): number {
+  let low = 1e-9, high = Math.PI;
+  for (let i = 0; i < 60; i++) {
+    const w = (low + high) / 2;
+    if (4 * stage(g, w).phase - w > -Math.PI) low = w; else high = w;
+  }
+  return Math.min(4, 1 / stage(g, low).gain ** 4);
+}
+
+/** The acid voice's filter for small signals: [Hz, dB]. */
+export function hybridLadder(position: number, resonance: number, period: number, freqs: readonly number[]): Points {
+  const g = 1 - Math.exp(-hybridCutoffStep(position));
+  const feedback = (resonance / 255) * ladderEdge(g);
+  return freqs.map((hz) => {
+    const w = (2 * Math.PI * hz) / hybridMixRate(period);
+    const one = stage(g, w);
+    const gain = one.gain ** 4, turn = 4 * one.phase - w; // the feedback comes back one sample late
+    const closed = gain / Math.hypot(1 + feedback * gain * Math.cos(turn), feedback * gain * Math.sin(turn));
+    return [hz, 20 * Math.log10(Math.max(closed, 1e-6))];
+  });
+}
+
+/** LFO shapes, phase in cycles; tab_lfo. */
+function lfo(shape: number, phase: number): number {
+  const p = phase - Math.floor(phase);
+  if (shape === 1) return 1 - 4 * Math.abs(((p + 0.25) % 1) - 0.5);
+  if (shape === 2) return 2 * p - 1;
+  return shape === 3 ? (p < 0.5 ? 1 : -1) : Math.sin(2 * Math.PI * p);
+}
+
+/** One oscillator, phase in cycles, without the band limit of the tables. wave: 0 saw, 1 pulse, 2 triangle, 3 sine, 4 noise. */
+export function hybridWave(wave: number, phase: number, width = 128): number {
+  const p = phase - Math.floor(phase);
+  if (wave === 1) return p < Math.min(255, Math.max(1, width)) / 256 ? 1 : -1;
+  if (wave === 2) return lfo(1, p);
+  if (wave === 3) return lfo(0, p);
+  if (wave === 4) { const n = Math.sin((Math.floor(phase * 64) + 1) * 12.9898) * 43758.5453; return 2 * (n - Math.floor(n)) - 1; } // a picture of noise
+  return 2 * p - 1;
+}
+
+const curve = (label: string, xDomain: [number, number], yDomain: [number, number], xScale: 'linear' | 'log' = 'linear'): ResolvedCurve =>
+  ({ label, xDomain, yDomain, height: 72, xScale, series: () => [] });
+
+/** The plots of each section. `colors`: theme colours of the first and second line. */
+export function hybridPlots(config: AmigaHybridConfig, colors: readonly string[]): Partial<Record<HybridGroup, HybridPlot[]>> {
+  const { kind, period, params } = config;
+  if (kind === 3) return {};
+  const v = (key: string): number => {
+    const def = hybridParam(kind, key);
+    return def ? hybridValue(params, def) : 0;
+  };
+  const [first, second] = colors;
+  const seconds = (key: string): number => hybridSeconds(v(key), period);
+  const freqs = logFrequencies(200, 20, hybridMixRate(period) / 2.02);
+  const spectrum = [20, hybridMixRate(period) / 2] as [number, number];
+
+  const amp = hybridEnvelope(v('attack'), v('decay'), v('sustain'), v('release'), period);
+  const plots: Partial<Record<HybridGroup, HybridPlot[]>> = {
+    amplitude: [{
+      curve: curve('Amplitude Envelope', [0, amp[4][0]], [0, 1.05]),
+      series: [{ points: amp, color: first, fill: true }],
+      readout: `${fmtMs(seconds('attack') * 1000)} / ${Math.round((v('sustain') / 255) * 100)}%`,
+    }],
+  };
+
+  // Glide: a jump of one octave. The whole distance takes the time, whatever the distance is.
+  const slide = seconds('glide');
+  const glide: HybridPlot = {
+    curve: curve('Glide Over One Octave', [0, slide * 1.25], [0, 13]),
+    series: [{ points: [[0, 0], [slide, 12], [slide * 1.25, 12]], color: second }],
+    readout: fmtMs(slide * 1000),
+  };
+
+  if (kind === 2) {
+    const reach = (accented: boolean): Points => {
+      const amount = v('envelopeModulation') + (accented ? v('accent') >> 1 : 0);
+      const time = hybridSeconds(accented ? Math.min(ACCENT_DECAY, v('filterDecay')) : v('filterDecay'), period);
+      return linspace(0, seconds('filterDecay') * 1.1, 160).map((t) => [t, clampPosition(v('cutoff') + amount * Math.max(0, 1 - t / time))]);
+    };
+    const level = 8 ** (v('drive') / 255 - 1);
+    plots.oscillator1 = [{
+      curve: curve('Waveform', [0, 2], [-1.1, 1.1]),
+      series: [{ points: linspace(0, 2, 400).map((p) => [p, hybridWave(v('acidWave'), p)]), color: first }],
+    }];
+    plots.pitch = [glide];
+    plots.acid = [
+      {
+        curve: curve('Filter Response', spectrum, [-48, 24], 'log'),
+        series: [{ points: hybridLadder(v('cutoff'), v('resonance'), period, freqs), color: first, fill: true }],
+        readout: fmtHz(hybridCutoffHz(v('cutoff'), period)),
+      },
+      {
+        curve: curve('Cutoff Over Time, With Accent', [0, seconds('filterDecay') * 1.1], [0, 262]),
+        series: [{ points: reach(false), color: first, fill: true }, { points: reach(true), color: second }],
+        readout: fmtMs(seconds('filterDecay') * 1000),
+      },
+    ];
+    plots.drive = [{
+      curve: curve('Saturation', [-1, 1], [-1.05, 1.05]),
+      series: [{ points: linspace(-1, 1, 120).map((x) => [x, Math.tanh((8192 * level * x) / 6000)]), color: first }],
+    }];
+    return plots;
+  }
+
+  const cutoff = v('cutoff');
+  const { b, a } = hybridFilterCoefficients(v('filterType'), cutoff, v('resonance'));
+  const flat: Points = [[spectrum[0], 0], [spectrum[1], 0]];
+  plots.filter = [{
+    curve: curve('Filter Response', spectrum, [-48, 18], 'log'),
+    series: [{ points: v('filterOn') ? zResponsePoints(b, a, hybridMixRate(period)) : flat, color: first, fill: true }],
+    readout: v('filterOn') ? fmtHz(hybridCutoffHz(cutoff, period)) : 'Off',
+  }];
+
+  const env = hybridEnvelope(v('filterAttack'), v('filterDecay'), v('filterSustain'), v('filterRelease'), period);
+  const end = env[4][0], amount = v('filterEnvelopeAmount');
+  plots.filterEnvelope = [{
+    curve: curve('Cutoff Over Time', [0, end], [0, 262]),
+    series: [{ points: linspace(0, end, 240).map((t) => [t, clampPosition(cutoff + levelAt(env, t) * amount * 2)]), color: first, fill: true }],
+    readout: `${fmtHz(hybridCutoffHz(cutoff, period))} to ${fmtHz(hybridCutoffHz(cutoff + amount * 2, period))}`,
+  }];
+
+  const gain = hybridDrive(v('drive'));
+  plots.drive = [{
+    curve: curve('Drive', [-1, 1], [-1.05, 1.05]),
+    series: [{ points: linspace(-1, 1, 160).map((x) => [x, v('driveOn') ? Math.tanh(gain * x) : x]), color: first }],
+    readout: v('driveOn') ? `x${gain.toFixed(1)}` : 'Off',
+  }];
+
+  const hz = hybridLfoHz(v('lfoRate'));
+  const wave = (key: string, color: string): CurveSeries =>
+    ({ points: linspace(0, 2, 800).map((t) => [t, (lfo(v('lfoShape'), t * hz) * v(key)) / 255]), color });
+  plots.lfo = [{
+    curve: curve('Pitch And Cutoff Movement, 2 s', [0, 2], [-1.05, 1.05]),
+    series: [wave('lfoToPitch', first), wave('lfoToCutoff', second)],
+    readout: `${hz.toFixed(2)} Hz`,
+  }];
+
+  if (kind === 1) {
+    plots.lfo.push({
+      curve: curve('Pulse Width Movement, 2 s', [0, 2], [0, 1]),
+      series: [{
+        points: linspace(0, 2, 800).map((t) => [t, Math.min(255, Math.max(1, v('pulseWidth') + lfo(v('lfoShape'), t * hz) * v('lfoToPulseWidth'))) / 256]),
+        color: first,
+      }],
+    });
+    plots.oscillator1 = [{
+      curve: curve('Waveform', [0, 2], [-1.1, 1.1]),
+      series: [{ points: linspace(0, 2, 400).map((p) => [p, hybridWave(v('oscillator1Wave'), p, v('pulseWidth'))]), color: first }],
+    }];
+    const ratio = 2 ** ((v('oscillator2Pitch') + v('oscillator2Detune') / 64) / 12);
+    const level = v('oscillator2On') ? v('oscillator2Level') / 255 : 0;
+    plots.oscillator2 = [{
+      curve: curve('Waveform, Two Cycles Of Oscillator 1', [0, 2], [-1.1, 1.1]),
+      series: [{ points: linspace(0, 2, 600).map((p) => [p, level * hybridWave(v('oscillator2Wave'), p * ratio)]), color: second }],
+      readout: level ? `x${ratio.toFixed(2)}` : 'Off',
+    }];
+    const fall = seconds('pitchEnvelopeDecay'), from = v('pitchEnvelopeAmount'), span = Math.max(12, Math.abs(from)) * 1.05;
+    plots.pitch = [
+      glide,
+      {
+        curve: curve('Pitch Envelope', [0, fall * 1.25], [-span, span]),
+        series: [{ points: [[0, from], [fall, 0], [fall * 1.25, 0]], color: first }],
+        readout: fmtMs(fall * 1000),
+      },
+    ];
+  }
+  return plots;
+}

@@ -834,6 +834,12 @@
       "slotClean": true,
       "detail": ""
     },
+    "amigaHybrid": {
+      "verdict": "pass",
+      "edited": "note",
+      "slotClean": true,
+      "detail": ""
+    },
     "stoneTracker": {
       "verdict": "pass",
       "edited": "note",

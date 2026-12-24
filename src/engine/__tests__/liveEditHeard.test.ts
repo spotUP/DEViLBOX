@@ -250,6 +250,7 @@ export const UNMEASURED: Record<string, string> = {
   t0ast: 'no corpus song (test-data/t0ast is git-ignored Modland) and it plays in the T0ast worklet; its LIVE_EDIT and ADD_ON_EMPTY_ROW rows are measured by t0astLiveEditHeard.test.ts (OWN_TEST, OWN_ADD_TEST)',
   iceTracker: 'the registry match is an instrument file, no corpus module',
   stoneTracker: 'the song needs its sample bank companion file, not in the corpus folder',
+  amigaHybrid: 'its reader WASM loads over fetch; its rows are measured by amigaHybridEngine.test.ts (OWN_TEST, OWN_ADD_TEST)',
   emsv6: 'import runs the UADE scan (parseUADEFile), the node run has no UADE engine instance',
   dariusZendeh: 'import runs the UADE scan (parseUADEFile), the node run has no UADE engine instance',
   tronic: 'import runs the UADE scan (parseUADEFile), the node run has no UADE engine instance',
@@ -300,9 +301,11 @@ const OWN_TEST: Record<string, string> = {
   mdx: 'src/engine/__tests__/replayerSongSwap.test.ts',
   sawteeth: 'src/engine/__tests__/replayerSongSwap.test.ts',
   stoneTracker: 'src/engine/__tests__/replayerSongSwap.test.ts',
+  amigaHybrid: 'src/engine/__tests__/amigaHybridEngine.test.ts',
 };
 /** UNMEASURED formats whose ADD_ON_EMPTY_ROW row a test of their own measures (live and through the exporter). */
 const OWN_ADD_TEST: Record<string, string> = {
+  amigaHybrid: 'src/engine/__tests__/amigaHybridEngine.test.ts',
   t0ast: 'src/engine/__tests__/t0astLiveEditHeard.test.ts',
   goatTracker: 'src/engine/__tests__/goatTrackerLiveEditHeard.test.ts',
 };

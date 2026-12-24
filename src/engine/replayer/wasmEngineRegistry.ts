@@ -616,6 +616,20 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     dynamicResolver: async () => (await import('@/engine/stonetracker/StoneTrackerEngine')).StoneTrackerEngine as unknown as WASMSingletonStatic,
   },
   {
+    // Amiga Hybrid (.hyb): our own 68k player on Musashi (amiga-hybrid-wasm); the grid is read by the same wasm.
+    key: 'AmigaHybrid',
+    synthType: 'AmigaHybridSynth',
+    suppressNotes: true,
+    fileDataKey: 'amigaHybridFileData',
+    liveSwap: true,
+    loadMethod: 'loadTune',
+    supportsPause: false,
+    supportsResume: false,
+    needsDirectRouting: true,
+    staticRef: null,
+    dynamicResolver: async () => (await import('@/engine/amigahybrid/AmigaHybridEngine')).AmigaHybridEngine as unknown as WASMSingletonStatic,
+  },
+  {
     // Any UADE eagleplayer on the shared Musashi host (eagleplayer-wasm:
     // UADE's own sound core `score` drives the format's player). Which
     // player comes from the song's eaglePlayerId (eaglePlayerFormats.ts).

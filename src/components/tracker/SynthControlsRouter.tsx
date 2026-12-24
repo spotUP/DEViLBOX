@@ -166,6 +166,9 @@ const LoafBreakerControls = lazy(() =>
 const Fm1AmbControls = lazy(() =>
   import('@components/instruments/controls/Fm1AmbControls').then(m => ({ default: m.Fm1AmbControls }))
 );
+const AmigaHybridControls = lazy(() =>
+  import('@components/instruments/controls/AmigaHybridControls').then(m => ({ default: m.AmigaHybridControls }))
+);
 const MonkControls = lazy(() =>
   import('@components/instruments/controls/MonkControls').then(m => ({ default: m.MonkControls }))
 );
@@ -505,6 +508,10 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
     if (synthType === 'LoafBreaker') {
       const cfg = { ...DEFAULT_LOAFBREAKER, ...(instrument.loafbreaker || {}) };
       return <LoafBreakerControls config={cfg} onChange={(u) => onUpdate({ loafbreaker: { ...cfg, ...u } })} />;
+    }
+    if (synthType === 'AmigaHybridSynth' && instrument.amigaHybrid) {
+      const cfg = instrument.amigaHybrid;
+      return <AmigaHybridControls config={cfg} onChange={(u) => onUpdate({ amigaHybrid: { ...cfg, ...u } })} />;
     }
     if (synthType === 'Monk') {
       const cfg = { ...DEFAULT_MONK, ...(instrument.monk || {}) };

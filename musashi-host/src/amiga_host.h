@@ -17,7 +17,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifndef AH_RAM_SIZE                    /* a host whose player wants more defines it, up to 8 MB */
 #define AH_RAM_SIZE   0x200000u        /* chip RAM, mirrored nowhere */
+#endif
 #define AH_PAULA_HZ   3546895.0        /* PAL colour clock */
 #define AH_CIA_HZ     709379.0         /* PAL E clock */
 #define AH_CPU_HZ     28375160.0       /* 8 x colour clock (68020 card class) */

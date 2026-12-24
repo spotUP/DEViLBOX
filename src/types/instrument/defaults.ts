@@ -419,6 +419,7 @@ export interface InstrumentConfig {
   ronKlaren?: RonKlarenConfig;
   synTracker?: SynTrackerConfig;
   aProSys?: AProSysConfig;
+  amigaHybrid?: import('@engine/amigahybrid/amigaHybridParams').AmigaHybridConfig;
   // SunTronic V1.3 (native wavetable soft-synth, decoded from the embedded replayer)
   sunTronic?: import('../sunTronicInstrument').SunTronicConfig;
   // Geonkick (percussion synthesizer; Quamplex GPL-3 WASM port)

@@ -1,0 +1,396 @@
+/*
+ * amiga_hybrid_wasm.c - host of the Amiga hybrid player in wasm
+ *
+ * The sound comes from the 68k core amiga-hybrid/core/hy_core.s on Musashi.
+ * This file is what the Amiga loader is on the Amiga: it checks the file,
+ * gives the core its memory, asks for one block at a time and sets Paula's
+ * volumes. The core fills four Paula buffers; Paula holds each sample until the
+ * next one, and render() averages that staircase over each output sample.
+ *
+ * A block is 20 ms of work for the 68k. It is made ahead, in slices spread over
+ * the calls that play the block before it, so no single audio call pays for it.
+ */
+#include <string.h>
+
+#include "amiga_host.h"
+#include "m68kcpu.h"
+#include "hy_core_bin.h"
+/* The validator itself: encode_cell uses its static rule for one cell. */
+#include "hy_validate.c"
+
+#define RETURN_ADDR 0x400u
+#define CORE 0x1000u
+#define SONG 0x40000u
+#define STACK_TOP (AH_RAM_SIZE - 16)
+#define STACK_SIZE 0x1000u
+#define MAX_BLOCK 572
+#define SLICE_CYCLES 4000
+#define MAX_SLICES 100000 /* 100 times the dearest block: the core does not come back */
+
+enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF = 16, HY_SET_PARAM = 20, HY_SET_POS = 24, HY_STATE = 28 };
+
+/* hy_core.s: the public state, and the record of one track */
+#define STATE_ORDER 72
+#define STATE_ROW 74
+#define STATE_SPEED 78
+#define STATE_TEMPO 80
+#define STATE_MASTER 100
+#define VOICES 0x664u
+#define VOICE_SIZE 188u
+#define HV_INSTRUMENT 114u
+#define HV_VOLUME 132u
+#define EFFECT_PARAMS 0x80u
+#define MULU_VOLUME 0xC0EAu /* mulu.w d16(a2),d0: where control: turns the volume into gain */
+
+static uint32_t g_work, g_state, g_out, g_length;
+static int g_block, g_period, g_four, g_loaded, g_tracks;
+static double g_rate;
+static uint32_t g_mask = 0xFFFFFFFFu;
+
+static float g_now[MAX_BLOCK * 2]; /* the block that sounds, left and right */
+static double g_phase;             /* where in it, in samples */
+static int g_order, g_row;         /* the song position at its end */
+static int g_making, g_slices, g_cost;
+static double g_owed;              /* slices this call should have made */
+
+static void begin(uint32_t entry, const uint32_t *a, int an, const uint32_t *d, int dn) {
+  int i;
+  for (i = 0; i < an; i++) m68k_set_reg((m68k_register_t)(M68K_REG_A0 + i), a[i]);
+  for (i = 0; i < dn; i++) m68k_set_reg((m68k_register_t)(M68K_REG_D0 + i), d[i]);
+  ah_wr32(STACK_TOP - 4, RETURN_ADDR);
+  m68k_set_reg(M68K_REG_SP, STACK_TOP - 4);
+  m68ki_cpu.stopped = 0;
+  m68k_set_reg(M68K_REG_PC, CORE + entry);
+}
+
+/* One slice; 1 when the routine has returned (the CPU met the STOP at RETURN_ADDR). */
+static int slice(void) {
+  m68k_execute(SLICE_CYCLES);
+  return m68ki_cpu.stopped != 0;
+}
+
+static int finish(void) {
+  int n;
+  for (n = 0; n < MAX_SLICES; n++)
+    if (slice()) return 1;
+  g_loaded = 0; /* the core hangs: silence, not a frozen audio thread */
+  return 0;
+}
+
+static uint32_t call(uint32_t entry, uint32_t a0, uint32_t a1, uint32_t d0, uint32_t d1, uint32_t d2) {
+  const uint32_t a[2] = {a0, a1}, d[3] = {d0, d1, d2};
+  begin(entry, a, 2, d, 3);
+  return finish() ? m68k_get_reg(NULL, M68K_REG_D0) : 0;
+}
+
+static void begin_block(void) {
+  const uint32_t a[5] = {g_work, g_out, g_out + MAX_BLOCK, g_out + 2 * MAX_BLOCK, g_out + 3 * MAX_BLOCK};
+  begin(HY_MIX_BLOCK, a, 5, NULL, 0);
+  g_making = 1;
+  g_slices = 0;
+}
+
+/* The core is between two calls after this: it may be called, and its song changed. */
+static void finish_block(void) {
+  if (!g_making) return;
+  while (g_making == 1) {
+    if (slice()) g_making = 2;
+    else if (++g_slices > MAX_SLICES) { g_loaded = 0; g_making = 0; }
+  }
+}
+
+/* Plan section 4 and step 9: in the 14-bit mode channels 0 and 1 play the high
+ * bytes at volume 64 and 3 and 2 the low six bits at volume 1; with four
+ * channels every one plays at the master level. */
+int hy_wasm_volume(int channel) {
+  if (!g_four) return channel < 2 ? 64 : 1;
+  const int m = ah_ram[g_state + STATE_MASTER];
+  return (m + (m >> 7)) >> 2;
+}
+
+static void take_block(void) {
+  int i, c, volume[4];
+  finish_block();
+  if (!g_loaded) return;
+  g_cost = g_slices + 1;
+  for (c = 0; c < 4; c++) volume[c] = hy_wasm_volume(c);
+  for (i = 0; i < g_block; i++) {
+    int v[4];
+    for (c = 0; c < 4; c++) v[c] = (int8_t)ah_ram[g_out + c * MAX_BLOCK + i] * volume[c];
+    /* Paula: 0 and 3 left, 1 and 2 right, halved as every Amiga host here (amiga_host.h) */
+    g_now[i * 2] = (float)(v[0] + v[3]) / 16384.0f;
+    g_now[i * 2 + 1] = (float)(v[1] + v[2]) / 16384.0f;
+  }
+  g_order = ah_rd16(g_state + STATE_ORDER);
+  g_row = ah_rd16(g_state + STATE_ROW);
+  g_making = 0;
+}
+
+/* A muted track reads volume 0 where its gain is made: it plays on unheard, sends included.
+ * shortcut: the mask reaches tracks 1 to 32, widen it when a song has more. */
+static int read16(uint32_t addr, uint32_t ppc, uint16_t *v) {
+  const uint32_t at = addr - (g_work + VOICES + HV_VOLUME);
+  if (at >= (uint32_t)g_tracks * VOICE_SIZE || at % VOICE_SIZE || at / VOICE_SIZE > 31) return 0;
+  if (g_mask >> (at / VOICE_SIZE) & 1) return 0;
+  if (ah_rd16(ppc) != MULU_VOLUME) return 0;
+  *v = 0;
+  return 1;
+}
+
+void hy_wasm_set_mute_mask(uint32_t mask) {
+  static const AhHooks hooks = {read16, NULL, NULL, NULL};
+  g_mask = mask;
+  ah_set_hooks(mask == 0xFFFFFFFFu ? NULL : &hooks);
+}
+
+const char *hy_wasm_check(const unsigned char *file, unsigned long length) { return hy_validate(file, length); }
+
+/* Loads a song from its start. 0, or -1 refused by the validator, -2 too large, -3 the core did not answer. */
+int hy_wasm_load(const unsigned char *file, unsigned long length, int sampleRate) {
+  g_loaded = g_making = 0;
+  if (hy_validate(file, length)) return -1;
+  if (length > AH_RAM_SIZE - SONG - STACK_SIZE) return -2;
+  ah_reset(sampleRate);
+  hy_wasm_set_mute_mask(g_mask);
+  ah_wr16(RETURN_ADDR, 0x4E72); /* stop #$2700 */
+  ah_wr16(RETURN_ADDR + 2, 0x2700);
+  _Static_assert(CORE + sizeof g_hy_core <= SONG, "the core reaches into the song");
+  memcpy(ah_ram + CORE, g_hy_core, sizeof g_hy_core);
+  memcpy(ah_ram + SONG, file, length);
+  g_length = (uint32_t)length;
+  g_four = file[7] & 1;
+  g_period = (int)w16(file + 8);
+  g_block = (int)w16(file + 10);
+  g_tracks = file[0x10];
+  g_rate = sampleRate;
+  g_loaded = 1;
+  const uint32_t size = call(HY_SIZE, SONG, 0, 0, 0, 0);
+  if (!g_loaded || !size) return -3;
+  g_work = (SONG + g_length + 15) & ~15u;
+  g_out = (g_work + size + 15) & ~15u;
+  if (size > AH_RAM_SIZE || g_out + 4 * MAX_BLOCK > AH_RAM_SIZE - STACK_SIZE) { g_loaded = 0; return -2; }
+  call(HY_INIT, SONG, g_work, 0, 0, 0);
+  g_state = call(HY_STATE, g_work, 0, 0, 0, 0);
+  if (!g_loaded || g_state < g_work || g_state >= g_out) { g_loaded = 0; return -3; }
+  g_phase = g_block; /* the first render takes the first block */
+  g_order = g_row = 0;
+  g_owed = 0;
+  g_cost = 1;
+  memset(g_now, 0, sizeof g_now);
+  return 0;
+}
+
+/* Header fields the playing song can take: restart (0x16), ticks per row (0x18), samples per tick (0x1A). */
+static int same_layout(const unsigned char *a, const unsigned char *b) {
+  int i;
+  for (i = 0; i < HEADER; i++)
+    if (a[i] != b[i] && i != 0x16 && i != 0x17 && i != 0x18 && i != 0x1A && i != 0x1B) return 0;
+  return 1;
+}
+
+/* The bytes a new song has at `at` go to the core's working copy, which it made when the note or the song started. A byte
+ * that did not change stays as a pattern command left it. */
+static void set_changed(const unsigned char *file, uint32_t at, int size, uint32_t track, uint32_t param) {
+  int i;
+  for (i = 0; i < size && g_loaded; i++)
+    if (file[at + i] != ah_ram[SONG + at + i]) call(HY_SET_PARAM, g_work, 0, track, param + (uint32_t)i, file[at + i]);
+}
+
+/* An edited file in place of the one that plays, which plays on: the core reads its cells from the song, and a sounding
+ * note takes the changed parameters. 0, -1 refused, -2 another layout (load it). */
+int hy_wasm_replace(const unsigned char *file, unsigned long length) {
+  int track;
+  if (hy_validate(file, length)) return -1;
+  if (!g_loaded || length != g_length || !same_layout(file, ah_ram + SONG)) return -2;
+  finish_block();
+  for (track = 0; track < g_tracks; track++) {
+    const uint32_t i = ah_rd16(g_work + VOICES + (uint32_t)track * VOICE_SIZE + HV_INSTRUMENT);
+    if (i) set_changed(file, w32(file + w32(file + 0x2C) + (i - 1) * 24 + 4), PATCH, (uint32_t)track, 0);
+  }
+  set_changed(file, w32(file + 0x30), EFFECTS, 0, EFFECT_PARAMS);
+  if (file[0x18] != ah_ram[SONG + 0x18]) ah_wr16(g_state + STATE_SPEED, file[0x18]);
+  if (w16(file + 0x1A) != ah_rd16(SONG + 0x1A)) ah_wr16(g_state + STATE_TEMPO, (uint16_t)w16(file + 0x1A));
+  memcpy(ah_ram + SONG, file, length);
+  return g_loaded ? 0 : -2;
+}
+
+/* order -1: the song stops, its voices go on */
+void hy_wasm_set_pos(int order, int row) {
+  finish_block();
+  if (g_loaded) call(HY_SET_POS, g_work, 0, (uint32_t)order, (uint32_t)row, 0);
+}
+
+/* track from 0, instrument from 1, note 1-96, volume 0-64 */
+void hy_wasm_note_on(int track, int instrument, int note, int volume) {
+  finish_block();
+  if (!g_loaded || track < 0 || track >= g_tracks || instrument < 1 || instrument > ah_ram[SONG + 0x11] || note < 1 || note > 96) return;
+  call(HY_NOTE_ON, g_work, 0, (uint32_t)track, (uint32_t)instrument, (uint32_t)note);
+  ah_wr16(g_work + VOICES + (uint32_t)track * VOICE_SIZE + HV_VOLUME, (uint16_t)(volume < 0 ? 0 : volume > 64 ? 64 : volume));
+}
+
+void hy_wasm_note_off(int track) {
+  finish_block();
+  if (g_loaded && track >= 0 && track < g_tracks) call(HY_NOTE_OFF, g_work, 0, (uint32_t)track, 0, 0);
+}
+
+/* `frames` stereo pairs at the output rate; the frames made. */
+int hy_wasm_render(float *out, int frames) {
+  if (!g_loaded) return 0;
+  const double step = AH_PAULA_HZ / g_period / g_rate;
+  for (int n = 0; n < frames; n++) {
+    double left = 0, right = 0, need = step;
+    while (need > 1e-9) {
+      if (g_phase >= g_block) {
+        if (!g_making) begin_block();
+        take_block();
+        if (!g_loaded) return n;
+        g_phase -= g_block;
+        begin_block();
+        g_owed = 0;
+      }
+      const int i = (int)g_phase;
+      double part = i + 1 - g_phase;
+      if (part > need) part = need;
+      left += g_now[i * 2] * part;
+      right += g_now[i * 2 + 1] * part;
+      g_phase += part;
+      if (i + 1 - g_phase < 1e-9) g_phase = i + 1;
+      need -= part;
+    }
+    out[n * 2] = (float)(left / step);
+    out[n * 2 + 1] = (float)(right / step);
+  }
+  /* The next block's share of this call, a quarter ahead of need. */
+  if (!g_making) begin_block();
+  g_owed += 1.25 * g_cost * frames * step / g_block;
+  while (g_making == 1 && g_owed > 0) {
+    if (slice()) g_making = 2;
+    else if (++g_slices > MAX_SLICES) { g_loaded = g_making = 0; }
+    g_owed -= 1;
+  }
+  return frames;
+}
+
+/* The order and row at the end of the block that sounds. */
+int hy_wasm_order(void) { return g_loaded ? g_order : -1; }
+int hy_wasm_row(void) { return g_loaded ? g_row : -1; }
+
+/* One block exactly as the core leaves it, 4 x block bytes, for the comparison
+ * with the Musashi reference (tests). Not to be mixed with render(). */
+int hy_wasm_mix_block(unsigned char *out) {
+  if (!g_loaded) return 0;
+  if (!g_making) begin_block();
+  finish_block();
+  g_making = 0;
+  for (int c = 0; c < 4; c++) memcpy(out + c * g_block, ah_ram + g_out + c * MAX_BLOCK, g_block);
+  return g_loaded ? g_block : 0;
+}
+
+/* ---- the file for the grid; every routine wants a file hy_wasm_check passed ---- */
+
+/* out: flags, period, tracks, instruments, patterns, orders, restart, speed, tempo, text offset, track table offset; then
+ * the order list; per pattern its data offset and rows; per instrument its kind and patch offset. Returns the count; out NULL only counts. */
+int hy_wasm_describe(const unsigned char *f, int *out) {
+  const int instruments = f[0x11], patterns = (int)w16(f + 0x12), orders = (int)w16(f + 0x14);
+  int i, n = 0;
+  if (!out) return 11 + orders + 2 * patterns + 2 * instruments;
+  out[n++] = (int)w16(f + 0x06);
+  out[n++] = (int)w16(f + 0x08);
+  out[n++] = f[0x10];
+  out[n++] = instruments;
+  out[n++] = patterns;
+  out[n++] = orders;
+  out[n++] = (int)w16(f + 0x16);
+  out[n++] = f[0x18];
+  out[n++] = (int)w16(f + 0x1A);
+  out[n++] = (int)w32(f + 0x34);
+  out[n++] = (int)w32(f + 0x20);
+  for (i = 0; i < orders; i++) out[n++] = (int)w16(f + w32(f + 0x24) + i * 2);
+  for (i = 0; i < patterns; i++) {
+    const unsigned char *p = f + w32(f + 0x28) + i * 8;
+    out[n++] = (int)w32(p);
+    out[n++] = (int)w16(p + 4);
+  }
+  for (i = 0; i < instruments; i++) {
+    out[n++] = f[w32(f + 0x2C) + i * 24];
+    out[n++] = (int)w32(f + w32(f + 0x2C) + i * 24 + 4);
+  }
+  return n;
+}
+
+/* A cell as the grid shows it: the file's six bytes, its volume 1-65 as the volume column's $10-$50. */
+void hy_wasm_decode_cells(const unsigned char *cells, int count, unsigned char *grid) {
+  for (int i = 0; i < count * 6; i++) grid[i] = i % 6 == 2 && cells[i] ? cells[i] + 15 : cells[i];
+}
+
+/* Back; 0 when the player has no such cell (a command typed halfway). */
+int hy_wasm_encode_cell(const unsigned char *grid, int instruments, int orders, unsigned char *cell) {
+  memcpy(cell, grid, 6);
+  if (grid[2]) {
+    if (grid[2] < 0x10) return 0;
+    cell[2] = grid[2] - 15;
+  }
+  return !bad_cell(cell, (unsigned)instruments, (unsigned long)orders);
+}
+
+/* ---- the parameters of a file, for the editors ---- */
+
+/* 1 and up: the patch of that instrument. The song block is packed: four channels (0/1), 22030 Hz (0/1), target
+ * processor, target clock (two bytes), restart (two), ticks per row, effect switches, samples per tick (two). */
+enum { BLOCK_SONG = -2, BLOCK_TEXT = -1, BLOCK_EFFECTS = 0, SONG_BYTES = 11 };
+
+static const unsigned char song_fields[] = {0x0C, 0x0E, 0x0F, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B};
+
+static unsigned long block_at(const unsigned char *f, int block, int *size) {
+  *size = 0;
+  if (block == BLOCK_TEXT && w32(f + 0x34)) *size = 32 + f[0x11] * 24;
+  if (block == BLOCK_TEXT) return w32(f + 0x34);
+  if (block == BLOCK_EFFECTS) { *size = EFFECTS; return w32(f + 0x30); }
+  if (block < 1 || block > f[0x11]) return 0;
+  *size = PATCH;
+  return w32(f + w32(f + 0x2C) + (block - 1) * 24 + 4);
+}
+
+/* The bytes of a block; its size, 0 when the file has none. out NULL only measures. */
+int hy_wasm_read_block(const unsigned char *f, int block, unsigned char *out) {
+  int size;
+  unsigned i;
+  const unsigned long at = block_at(f, block, &size);
+  if (block == BLOCK_SONG) {
+    if (!out) return SONG_BYTES;
+    out[0] = f[0x07] & 1;
+    out[1] = w16(f + 0x08) == 161;
+    for (i = 0; i < sizeof song_fields; i++) out[2 + i] = f[song_fields[i]];
+    return SONG_BYTES;
+  }
+  if (out) memcpy(out, f + at, size);
+  return size;
+}
+
+/* Writes a block of the size read_block gives into the file. 0, or -1: the player would refuse that file, which is left as it was. */
+int hy_wasm_write_block(unsigned char *f, unsigned long length, int block, const unsigned char *in) {
+  unsigned char old[32 + 255 * 24], head[HEADER];
+  int size;
+  unsigned i;
+  unsigned long at;
+  if (hy_validate(f, length)) return -1;
+  at = block_at(f, block, &size);
+  if (block == BLOCK_SONG) {
+    memcpy(head, f, HEADER);
+    f[0x07] = (unsigned char)((f[0x07] & ~1) | (in[0] & 1));
+    f[0x08] = 0;
+    f[0x09] = in[1] ? 161 : 124;
+    f[0x0A] = (unsigned char)((in[1] ? 440 : 572) >> 8);
+    f[0x0B] = (unsigned char)(in[1] ? 440 : 572);
+    for (i = 0; i < sizeof song_fields; i++) f[song_fields[i]] = in[2 + i];
+    if (!hy_validate(f, length)) return 0;
+    memcpy(f, head, HEADER);
+    return -1;
+  }
+  if (!size) return -1;
+  memcpy(old, f + at, size);
+  memcpy(f + at, in, size);
+  if (!hy_validate(f, length)) return 0;
+  memcpy(f + at, old, size);
+  return -1;
+}

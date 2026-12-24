@@ -36,6 +36,11 @@ const FORMAT_INFO: Record<string, { name: string; description: string; color: st
     description: 'PxTone by Pixel (Cave Story engine). Wavetable, PCM, noise, and OGGV voice types with multi-point volume envelopes.',
     color: 'var(--color-error)',
   },
+  AmigaHybridSynth: {
+    name: 'Amiga Hybrid',
+    description: 'Our own player for the 68020: samples, subtractive voices and acid voices, mixed in software with delay, reverb and chorus. An instrument of a loaded song opens its own editor; this one has no patch.',
+    color: 'var(--color-accent)',
+  },
   OrganyaSynth: {
     name: 'Organya',
     description: 'Cave Story music format by Pixel. 8 melody + 8 drum channels using 100 built-in wavetable instruments.',

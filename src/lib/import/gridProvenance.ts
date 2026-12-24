@@ -169,6 +169,8 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   mdx: 'pass',
   sawteeth: 'pass',
   stoneTracker: 'pass',
+  // amigaHybridEngine.test.ts: the real worklet plays the edited file on, over the playing one.
+  amigaHybrid: 'pass',
   // ayStructured (ZXAY STRC): strcEditHeard.test.ts, the register log of the real player.
   ayStructured: 'pass',
   // OpenMPT-soundlib imports, measured 2026-11-25 (liveEditHeard.test.ts): chip-ram replayers hear the edit,
@@ -406,6 +408,8 @@ export const LIVE_WHILE_PLAYING: Record<string, LiveEditStatus> = {
   tfmMusicMaker: 'pass',
   sawteeth: 'pass',
   stoneTracker: 'pass',
+  // amigaHybridEngine.test.ts: the real worklet plays the edited file on, over the playing one.
+  amigaHybrid: 'pass',
   pmd: 'pass',
 };
 
@@ -429,6 +433,8 @@ export const LIVE_EDIT_WHY: Record<string, string> = {
  */
 export type AddOnEmptyRow = 'pass' | 'some' | 'fail' | 'n/a';
 export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
+  // amigaHybridEngine.test.ts: the note is in the saved file and in the sound of the playing song.
+  amigaHybrid: 'pass',
   // ayStructured (ZXAY STRC): strcEditHeard.test.ts, the register log of the real player.
   ayStructured: 'pass',
   // OpenMPT-soundlib imports, measured 2026-11-25 (liveEditHeard.test.ts): chip-ram replayers hear the edit,
@@ -837,7 +843,7 @@ export const DIRECT_GRIDS: readonly string[] = [
   'soundPlayer', 'customMade', 'peterVerswyvelenPacker', 'tronic', 'anders0land', 'robHubbardST', 'artAndMagic', 'goatTracker',
   // SID-Wizard: sidwiz_bridge.cpp swm_decode reads the stored patterns and orderlists; edits go back through swm_set_cell/swm_encode and SID-Maker (sidWizardEditReachesPsid.test.ts).
   'sidWizard',
-  'sidFactory2', 'cheesecutter', 'stoneTracker', 'tfmMusicMaker', 'composer667', 'fmTracker',
+  'sidFactory2', 'cheesecutter', 'stoneTracker', 'amigaHybrid', 'tfmMusicMaker', 'composer667', 'fmTracker',
   'imagoOrpheus', 'cdfm67', 'easyTrax', 'karlMorton', 'xmf', 'madTracker2', 'psm', 'unic', 'mtm',
   '669', 'far', 'plm', 'ult', 'rtm', 'dsm', 'dtm', 'stm', 'stx', 'nru', 'ptm', 'gdm', 'stk', 'stp',
   'mdl', 'amf', 'j2b', 'mo3', 'itp', 'nst', 'wow', 'kt', 'xrns', 'mod', 'xm', 'it', 's3m',

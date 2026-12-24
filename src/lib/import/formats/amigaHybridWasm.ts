@@ -1,0 +1,134 @@
+/**
+ * amigaHybridWasm.ts - the main-thread side of public/amiga-hybrid/AmigaHybrid.wasm: check, read and write .hyb files.
+ *
+ * The file is read and written in C (amiga-hybrid-wasm/src/amiga_hybrid_wasm.c) with the same validator the player uses.
+ */
+export interface AmigaHybridWasmModule {
+  _malloc(n: number): number;
+  _free(p: number): void;
+  _hy_wasm_check(file: number, length: number): number;
+  _hy_wasm_describe(file: number, out: number): number;
+  _hy_wasm_decode_cells(cells: number, count: number, grid: number): void;
+  _hy_wasm_encode_cell(grid: number, instruments: number, orders: number, cell: number): number;
+  _hy_wasm_read_block(file: number, block: number, out: number): number;
+  _hy_wasm_write_block(file: number, length: number, block: number, bytes: number): number;
+  HEAPU8: Uint8Array;
+}
+
+export interface AmigaHybridSong {
+  fourChannels: boolean;
+  /** Paula period of the mix: 124 (28604 Hz) or 161 (22030 Hz). */
+  period: number;
+  tracks: number;
+  instruments: number;
+  restart: number;
+  /** Ticks per row. */
+  speed: number;
+  /** Mixed samples per tick. */
+  tempo: number;
+  /** File offset of the title and the instrument names, 0 when the file has none. */
+  textOffset: number;
+  orders: number[];
+  patterns: Array<{ offset: number; rows: number }>;
+  /** Kind of each instrument (0 sample, 1 subtractive, 2 acid, 3 rendered) and the file offset of its patch. */
+  patches: Array<{ kind: number; offset: number }>;
+}
+
+/** Bytes of one cell in the file; the grid form has the same six fields. */
+export const HYBRID_CELL = 6;
+
+let loading: Promise<AmigaHybridWasmModule> | null = null;
+
+export function getAmigaHybridWasm(): Promise<AmigaHybridWasmModule> {
+  loading ??= (async () => {
+    const base = `${import.meta.env.BASE_URL || '/'}amiga-hybrid/AmigaHybrid`;
+    const [js, wasmBinary] = await Promise.all([
+      fetch(`${base}.js`).then((r) => r.text()),
+      fetch(`${base}.wasm`).then((r) => r.arrayBuffer()),
+    ]);
+    const factory = new Function(js + '; return createAmigaHybrid;')() as (o: Record<string, unknown>) => Promise<AmigaHybridWasmModule>;
+    return factory({ wasmBinary, print: () => {}, printErr: () => {} });
+  })().catch((err) => { loading = null; throw err; });
+  return loading;
+}
+
+/** `bytes` in wasm memory while `use` runs, with `room` bytes behind them for an answer. */
+function withBytes<T>(m: AmigaHybridWasmModule, bytes: Uint8Array, room: number, use: (at: number, answer: number) => T): T {
+  const answer = (bytes.length + 3) & ~3;
+  const at = m._malloc(answer + room);
+  if (!at) throw new Error('Amiga Hybrid: out of memory');
+  try {
+    m.HEAPU8.set(bytes, at);
+    return use(at, at + answer);
+  } finally {
+    m._free(at);
+  }
+}
+
+/** The song data of a .hyb file. Throws the validator's reason when the player would refuse the file. */
+export function describeAmigaHybrid(m: AmigaHybridWasmModule, file: Uint8Array): AmigaHybridSong {
+  const count = withBytes(m, file, 0, (at) => {
+    const why = m._hy_wasm_check(at, file.length);
+    if (why) throw new Error(`Amiga Hybrid: ${new TextDecoder().decode(m.HEAPU8.slice(why, m.HEAPU8.indexOf(0, why)))}`);
+    return m._hy_wasm_describe(at, 0);
+  });
+  const v = withBytes(m, file, count * 4, (at, out) => {
+    m._hy_wasm_describe(at, out);
+    return new Int32Array(m.HEAPU8.slice(out, out + count * 4).buffer);
+  });
+  const [flags, period, tracks, instruments, patterns, orders, restart, speed, tempo, textOffset] = v;
+  const orderAt = 11, patternAt = orderAt + orders, patchAt = patternAt + patterns * 2;
+  return {
+    fourChannels: (flags & 1) !== 0, period, tracks, instruments, restart, speed, tempo, textOffset,
+    orders: [...v.slice(orderAt, patternAt)],
+    patterns: Array.from({ length: patterns }, (_, i) => ({ offset: v[patternAt + i * 2], rows: v[patternAt + i * 2 + 1] })),
+    patches: Array.from({ length: instruments }, (_, i) => ({ kind: v[patchAt + i * 2], offset: v[patchAt + i * 2 + 1] })),
+  };
+}
+
+/** A block of the file: 1 and up the patch of that instrument, 0 the effect block, -1 the names, -2 the song settings. */
+export function readHybridBlock(m: AmigaHybridWasmModule, file: Uint8Array, block: number): Uint8Array {
+  const size = withBytes(m, file, 0, (at) => m._hy_wasm_read_block(at, block, 0));
+  return withBytes(m, file, size, (at, out) => {
+    m._hy_wasm_read_block(at, block, out);
+    return m.HEAPU8.slice(out, out + size);
+  });
+}
+
+/** The file with one block replaced; null when the validator refuses the values. */
+export function writeHybridBlock(m: AmigaHybridWasmModule, file: Uint8Array, block: number, bytes: ArrayLike<number>): Uint8Array | null {
+  return withBytes(m, file, bytes.length, (at, src) => {
+    m.HEAPU8.set(bytes, src);
+    return m._hy_wasm_write_block(at, file.length, block, src) ? null : m.HEAPU8.slice(at, at + file.length);
+  });
+}
+
+/** The file with the patches of the edited instruments, and the numbers of those the file could not take. */
+export function withHybridPatches(
+  m: AmigaHybridWasmModule, file: Uint8Array, instruments: ReadonlyArray<{ id: number; amigaHybrid?: { params: number[] } }>,
+): { bytes: Uint8Array; refused: number[] } {
+  let bytes = file;
+  const refused: number[] = [];
+  for (const { id, amigaHybrid } of instruments) {
+    if (!amigaHybrid) continue;
+    const stored = readHybridBlock(m, bytes, id);
+    if (stored.length && stored.every((b, i) => b === amigaHybrid.params[i])) continue;
+    const next = stored.length === amigaHybrid.params.length ? writeHybridBlock(m, bytes, id, amigaHybrid.params) : null;
+    if (next) bytes = next; else refused.push(id);
+  }
+  return { bytes, refused };
+}
+
+/** File cells to grid fields: note, instrument, volume column, command, first and second parameter. */
+export function decodeHybridCells(m: AmigaHybridWasmModule, cells: Uint8Array): Uint8Array {
+  return withBytes(m, cells, cells.length, (at, out) => {
+    m._hy_wasm_decode_cells(at, cells.length / HYBRID_CELL, out);
+    return m.HEAPU8.slice(out, out + cells.length);
+  });
+}
+
+/** Grid fields to one file cell; null when the player has no such cell. */
+export function encodeHybridCell(m: AmigaHybridWasmModule, grid: Uint8Array, instruments: number, orders: number): Uint8Array | null {
+  return withBytes(m, grid, HYBRID_CELL, (at, out) =>
+    m._hy_wasm_encode_cell(at, instruments, orders, out) ? m.HEAPU8.slice(out, out + HYBRID_CELL) : null);
+}
