@@ -47,6 +47,12 @@ public:
 	u16 snd_r(offs_t offset);
 	void snd_w(offs_t offset, u16 data);
 
+	// DEViLBOX host: there is no MAME scheduler here, so the host pulls one 44100 Hz frame at a time.
+	// Output is the mixer's digital output pair 0. The DAC pair needs a MEG program, which only the
+	// unit's firmware uploads, so the MEG is not run.
+	void host_frame(s32 &left, s32 &right) { sample_step(); left = m_melo[0]; right = m_melo[1]; }
+	void host_wave_bank(int bank) { m_wave_cache.m_bank = bank; }
+
 protected:
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;

@@ -2,7 +2,7 @@
  * MU2000Synth - Yamaha MU-2000 XG/GM2 Synthesizer
  * Based on the Yamaha SWP30 rompler/DSP chip from MAME
  *
- * This is a 128-voice wavetable synthesizer with:
+ * This is a 64-voice wavetable synthesizer with:
  * - 16-bit/44.1kHz sample playback
  * - 4MB wave ROM (requires loading)
  * - 2-pole resonant filters per voice
@@ -17,6 +17,7 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi, timeToSeconds } from '@/utils/audio-context';
 import { MAMEEngine, MAMESynthType } from '../MAMEEngine';
+import { SWP30_RESET_SAMPLE, SWP30_WAVE_BANK, swp30KeyOff, swp30KeyOn, swp30Pitch, type Swp30Sample } from './swp30Registers';
 
 // XG/GM2 Voice categories
 export const MU2000Category = {
@@ -38,32 +39,6 @@ export const MU2000Category = {
   SOUND_EFFECTS: 15
 } as const;
 export type MU2000Category = typeof MU2000Category[keyof typeof MU2000Category];
-
-// SWP30 Register offsets (from MAME swp30.h)
-const SWP30_REG = {
-  // Per-voice registers (offset by voice * 0x40)
-  START_H: 0x00,       // Sample start address high
-  START_L: 0x02,       // Sample start address low
-  LOOP_H: 0x04,        // Loop point high
-  LOOP_L: 0x06,        // Loop point low
-  ADDRESS_H: 0x08,     // Current address high
-  ADDRESS_L: 0x0A,     // Current address low
-  PITCH: 0x0C,         // Pitch (fixed point)
-  FILTER_1_A: 0x10,    // Filter 1 cutoff/resonance
-  LEVEL_1: 0x12,       // Level 1
-  FILTER_2_A: 0x14,    // Filter 2 cutoff/resonance
-  LEVEL_2: 0x16,       // Level 2
-  FILTER_B: 0x18,      // Filter B coefficient
-  ATTACK: 0x20,        // Attack time
-  DECAY1: 0x22,        // Decay 1 time
-  DECAY2: 0x24,        // Decay 2 time (sustain level encoded)
-  RELEASE: 0x26,       // Release time
-  PAN: 0x30,           // Pan position
-  VOLUME: 0x32,        // Voice volume
-  // Global registers
-  REVERB_SEND: 0x1002,
-  CHORUS_SEND: 0x1004,
-};
 
 // Voice allocation state
 interface VoiceState {
@@ -114,6 +89,7 @@ export class MU2000Synth implements DevilboxSynth {
   private isInitialized = false;
   private initPromise: Promise<void> | null = null;
   private romLoaded = false;
+  private sample: Swp30Sample | null = null;
 
   // Default clock for SWP30: 33.8688 MHz
   private static readonly CLOCK = 33868800;
@@ -175,36 +151,15 @@ export class MU2000Synth implements DevilboxSynth {
     if (!this.isInitialized) await this.init();
 
     const romData = new Uint8Array(data);
-    this.mameEngine.setRom(0, romData);
+    this.mameEngine.setRom(SWP30_WAVE_BANK, romData);
     this.romLoaded = true;
 
     console.log(`[MU2000Synth] Wave ROM loaded: ${romData.length} bytes`);
   }
 
-  /**
-   * Convert MIDI note to SWP30 pitch value
-   * The SWP30 uses a 14-bit pitch value with fixed-point representation
-   */
-  private midiNoteToPitch(midiNote: number, pitchBend: number = 0): number {
-    // Base frequency calculation
-    // MIDI note 60 (C4) = 261.63 Hz
-    // SWP30 pitch is relative to sample rate and base frequency
-    const baseNote = 60;
-    const semitones = midiNote - baseNote + (pitchBend / 8192);
-
-    // Pitch value encoding (14-bit)
-    // The exact formula depends on sample format and rate
-    const pitchMultiplier = Math.pow(2, semitones / 12);
-    return Math.floor(0x2000 * pitchMultiplier) & 0xFFFF;
-  }
-
-  /**
-   * Convert velocity to SWP30 volume
-   */
-  private velocityToVolume(velocity: number): number {
-    // Volume is typically logarithmic
-    // SWP30 uses 8-bit volume with exponential curve
-    return Math.floor(velocity * 2);
+  /** Choose the sample in the wave ROM that the next notes play. */
+  setSample(sample: Swp30Sample): void {
+    this.sample = sample;
   }
 
   /**
@@ -273,21 +228,9 @@ export class MU2000Synth implements DevilboxSynth {
     voice.active = true;
     voice.startTime = performance.now();
 
-    // Calculate voice register base offset
-    const voiceBase = voiceIndex * 0x40;
-
-    // Set pitch
-    const pitch = this.midiNoteToPitch(midiNote);
-    this.writeReg(voiceBase + SWP30_REG.PITCH, pitch);
-
-    // Set volume
-    const volume = this.velocityToVolume(voice.velocity);
-    this.writeReg(voiceBase + SWP30_REG.VOLUME, volume);
-
-    // Reset envelope (trigger attack phase)
-    // The SWP30 auto-starts when sample address is written
-    this.writeReg(voiceBase + SWP30_REG.ADDRESS_H, 0);
-    this.writeReg(voiceBase + SWP30_REG.ADDRESS_L, 0);
+    const sample = this.sample ?? SWP30_RESET_SAMPLE;
+    const pitch = swp30Pitch(midiNote - sample.rootNote, this.audioContext.sampleRate);
+    swp30KeyOn((register, value) => this.writeReg(register, value), voiceIndex, sample, pitch, voice.velocity / 127);
   }
 
   /**
@@ -331,12 +274,7 @@ export class MU2000Synth implements DevilboxSynth {
     const voice = this.voices[voiceIndex];
     voice.active = false;
 
-    // Trigger release phase by writing to release register
-    // The envelope will handle the fade-out
-    const voiceBase = voiceIndex * 0x40;
-
-    // For now, just set volume to 0 (proper envelope would use release time)
-    this.writeReg(voiceBase + SWP30_REG.VOLUME, 0);
+    swp30KeyOff((register, value) => this.writeReg(register, value), voiceIndex, voice.velocity / 127);
   }
 
   /**

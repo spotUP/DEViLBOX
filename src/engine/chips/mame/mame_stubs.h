@@ -37,8 +37,10 @@ enum { CLEAR_LINE = 0, ASSERT_LINE = 1 };
 enum { STREAM_SYNCHRONOUS = 1 };
 enum { AS_PROGRAM = 0, AS_DATA = 1, AS_IO = 2, AS_REVERB = 2 };
 
-// Global banks for stubs to access
-extern uint8_t* g_rom_banks[4];
+// Global banks for stubs to access. Banks 0-3 are the ES5506's four sample spaces, bank 4 is the SWP30 wave ROM.
+enum { ROM_BANK_COUNT = 5, ROM_BANK_SWP30_WAVE = 4 };
+extern uint8_t* g_rom_banks[ROM_BANK_COUNT];
+extern uint32_t g_rom_sizes[ROM_BANK_COUNT];
 
 // Forward Decls
 class device_t;
@@ -173,7 +175,7 @@ public:
         int m_bank = 0;
         u16 read_word(offs_t addr) { 
             uint8_t* base = g_rom_banks[m_bank];
-            if (!base) return 0;
+            if (!base || u64(addr)*2 + 2 > g_rom_sizes[m_bank]) return 0;
             if (Endian == ENDIANNESS_BIG)
                 return (base[addr*2] << 8) | base[addr*2 + 1];
             else
@@ -181,7 +183,7 @@ public:
         }
         u32 read_dword(offs_t addr) {
             uint8_t* base = g_rom_banks[m_bank];
-            if (!base) return 0;
+            if (!base || u64(addr)*4 + 4 > g_rom_sizes[m_bank]) return 0;
             if (Endian == ENDIANNESS_BIG)
                 return (base[addr*4] << 24) | (base[addr*4+1] << 16) | (base[addr*4+2] << 8) | base[addr*4+3];
             else
@@ -197,7 +199,7 @@ public:
         }
         void write_dword(offs_t addr, u32 data) {
             uint8_t* base = g_rom_banks[m_bank];
-            if (!base) return;
+            if (!base || u64(addr)*4 + 4 > g_rom_sizes[m_bank]) return;
             if (Endian == ENDIANNESS_BIG) {
                 base[addr*4] = (data >> 24) & 0xff;
                 base[addr*4+1] = (data >> 16) & 0xff;
@@ -212,7 +214,7 @@ public:
         }
         void write_word(offs_t addr, u16 data) {
             uint8_t* base = g_rom_banks[m_bank];
-            if (!base) return;
+            if (!base || u64(addr)*2 + 2 > g_rom_sizes[m_bank]) return;
             if (Endian == ENDIANNESS_BIG) {
                 base[addr*2] = (data >> 8) & 0xff;
                 base[addr*2+1] = data & 0xff;
@@ -237,12 +239,37 @@ public:
 
 class address_map {
 public:
-    address_map& operator()(offs_t start, offs_t end) { return *this; }
-    address_map& select(offs_t mask) { return *this; }
-    template<typename T> address_map& r(T func) { return *this; }
-    template<typename T> address_map& w(T func) { return *this; }
-    template<typename T, typename U> address_map& rw(T rfunc, U wfunc) { return *this; }
+    // Records the handlers a device's map() installs, so the host can route a 16-bit bus access through them.
+    // A handler signature with no overload here fails to compile instead of being dropped.
+    address_map& operator()(offs_t start, offs_t end) { m_entries.push_back({start, end, 0, nullptr, nullptr}); return *this; }
+    address_map& select(offs_t mask) { m_entries.back().select = mask; return *this; }
+    template<class C> address_map& r(u16 (C::*f)(offs_t)) { m_entries.back().read = [f](void *d, offs_t o) { return (static_cast<C*>(d)->*f)(o); }; return *this; }
+    template<class C> address_map& r(u16 (C::*f)()) { m_entries.back().read = [f](void *d, offs_t) { return (static_cast<C*>(d)->*f)(); }; return *this; }
+    template<class C> address_map& r(u64 (C::*f)(offs_t)) { return *this; } // 64-bit program space, not on the 16-bit bus
+    template<class C> address_map& w(void (C::*f)(offs_t, u16)) { m_entries.back().write = [f](void *d, offs_t o, u16 v) { (static_cast<C*>(d)->*f)(o, v); }; return *this; }
+    template<class C> address_map& w(void (C::*f)(u16)) { m_entries.back().write = [f](void *d, offs_t, u16 v) { (static_cast<C*>(d)->*f)(v); }; return *this; }
+    template<typename T, typename U> address_map& rw(T rfunc, U wfunc) { r(rfunc); return w(wfunc); }
+
+    // `word` counts 16-bit registers. As in MAME, a later entry wins and the handler offset keeps the select bits.
+    u16 read16(void *device, offs_t word) const {
+        for (auto e = m_entries.rbegin(); e != m_entries.rend(); ++e)
+            if (e->read && e->covers(word * 2)) return e->read(device, (word * 2 - e->start) >> 1);
+        return 0;
+    }
+    void write16(void *device, offs_t word, u16 data) const {
+        for (auto e = m_entries.rbegin(); e != m_entries.rend(); ++e)
+            if (e->write && e->covers(word * 2)) { e->write(device, (word * 2 - e->start) >> 1, data); return; }
+    }
     address_map& ram() { return *this; }
+
+private:
+    struct entry {
+        offs_t start, end, select;
+        std::function<u16(void*, offs_t)> read;
+        std::function<void(void*, offs_t, u16)> write;
+        bool covers(offs_t byte) const { return (byte & ~select) >= start && (byte & ~select) <= end; }
+    };
+    std::vector<entry> m_entries;
 };
 
 class address_space_config {

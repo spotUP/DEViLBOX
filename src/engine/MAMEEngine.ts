@@ -36,6 +36,7 @@ interface EmscriptenMAMEModule {
   _mame_write(handle: number, offset: number, value: number): void;
   _mame_write16(handle: number, offset: number, value: number): void;
   _mame_read(handle: number, offset: number): number;
+  _mame_read16(handle: number, offset: number): number;
   _mame_set_rom(bank: number, ptr: number, length: number): void;
   _mame_add_midi_event(handle: number, ptr: number, length: number): void;
   _mame_render(handle: number, leftPtr: number, rightPtr: number, numSamples: number): void;
@@ -199,6 +200,12 @@ export class MAMEEngine {
   public read(handle: number, offset: number): number {
     if (!this.isInitialized || handle === 0 || !this.module) return 0;
     return this.module._mame_read(handle, offset);
+  }
+
+  /** Read a 16-bit register (SWP30 only; 0 for the other chips). */
+  public read16(handle: number, offset: number): number {
+    if (!this.isInitialized || handle === 0 || !this.module) return 0;
+    return this.module._mame_read16(handle, offset);
   }
 
   /**

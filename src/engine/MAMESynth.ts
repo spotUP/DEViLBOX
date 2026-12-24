@@ -2,6 +2,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToFrequency } from '@/utils/audio-context';
 import { MAMEEngine } from './MAMEEngine';
 import { loadES5503ROMs } from './mame/MAMEROMLoader';
+import { SWP30_RESET_SAMPLE, swp30KeyOff, swp30KeyOn, swp30Pitch } from './mu2000/swp30Registers';
 
 export type MAMESynthType = 'vfx' | 'doc' | 'rsa' | 'swp30';
 
@@ -16,6 +17,7 @@ interface MAMEVoice {
   active: boolean;
   voiceIndex: number;
   startTime: number;
+  velocity: number;
 }
 
 /**
@@ -44,7 +46,7 @@ export class MAMESynth implements DevilboxSynth {
     
     // Initialize voice pool
     for (let i = 0; i < this.numHardwareVoices; i++) {
-      this.voices.push({ note: '', active: false, voiceIndex: i, startTime: 0 });
+      this.voices.push({ note: '', active: false, voiceIndex: i, startTime: 0, velocity: 0 });
     }
 
     this.initEngine();
@@ -210,6 +212,7 @@ export class MAMESynth implements DevilboxSynth {
     voice.note = note;
     voice.active = true;
     voice.startTime = Date.now();
+    voice.velocity = velocity;
 
     const vIdx = voice.voiceIndex;
 
@@ -265,10 +268,9 @@ export class MAMESynth implements DevilboxSynth {
         this.engine.write(this.handle, mem_offset + 5, 0x7F); // Max speed ramp up
       }
     } else if (this.config.type === 'swp30') {
-      // Yamaha SWP30 (AWM2) - 64 registers per channel
-      const chan_base = vIdx << 6;
-      const pitch = Math.floor((freq * 1024) / 44100); // Very rough guess
-      this.engine.write16(this.handle, chan_base | 0x0a, pitch);
+      const semitones = 12 * Math.log2(freq / noteToFrequency('C4'));
+      const pitch = swp30Pitch(semitones, getDevilboxAudioContext().sampleRate);
+      swp30KeyOn((register, value) => this.engine.write16(this.handle, register, value), vIdx, SWP30_RESET_SAMPLE, pitch, velocity);
     }
   }
 
@@ -296,6 +298,8 @@ export class MAMESynth implements DevilboxSynth {
         // Ramp envelope down
         this.engine.write(this.handle, mem_offset + 5, 0xFF); // Max speed ramp down (bit 7 set)
       }
+    } else if (this.config.type === 'swp30') {
+      swp30KeyOff((register, value) => this.engine.write16(this.handle, register, value), vIdx, voice.velocity);
     }
   }
 

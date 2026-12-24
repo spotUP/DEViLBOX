@@ -19,7 +19,8 @@
 #include "upd933.cpp"
 
 // Global banks for stubs to access
-uint8_t* g_rom_banks[4] = { nullptr, nullptr, nullptr, nullptr };
+uint8_t* g_rom_banks[ROM_BANK_COUNT] = {};
+uint32_t g_rom_sizes[ROM_BANK_COUNT] = {};
 
 /**
  * Proxy classes to expose protected MAME methods
@@ -55,9 +56,21 @@ class swp30_device_proxy : public swp30_device {
 public:
     swp30_device_proxy(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
         : swp30_device(mconfig, tag, owner, clock) {}
-    void start() { device_start(); }
+    void start() { device_start(); host_wave_bank(ROM_BANK_SWP30_WAVE); map(m_bus); }
     void reset() { device_reset(); }
-    void update(sound_stream &stream) { sound_stream_update(stream); }
+    // 1<<21 is one voice at no attenuation: the chip's own DAC scale (adc_step >>4, then 1<<17).
+    void update(sound_stream &stream) {
+        for (int i = 0; i < stream.samples(); i++) {
+            s32 left, right;
+            host_frame(left, right);
+            stream.put_int(0, i, left, 1 << 21);
+            stream.put_int(1, i, right, 1 << 21);
+        }
+    }
+    u16 bus_read(offs_t word) { return m_bus.read16(static_cast<swp30_device*>(this), word); }
+    void bus_write(offs_t word, u16 data) { m_bus.write16(static_cast<swp30_device*>(this), word, data); }
+private:
+    address_map m_bus;
 };
 
 class segapcm_device_proxy : public segapcm_device {
@@ -185,7 +198,7 @@ void mame_write(int handle, uint32_t offset, uint8_t data) {
         if (inst->type == TYPE_VFX) ((es5506_device*)inst->device)->write(offset, data);
         else if (inst->type == TYPE_DOC) ((es5503_device*)inst->device)->write(offset, data);
         else if (inst->type == TYPE_RSA) ((roland_sa_device*)inst->device)->write(offset, data);
-        else if (inst->type == TYPE_SWP30) ((swp30_device*)inst->device)->snd_w(offset, data);
+        else if (inst->type == TYPE_SWP30) ((swp30_device_proxy*)inst->device)->bus_write(offset, data);
         else if (inst->type == TYPE_SEGAPCM) ((segapcm_device*)inst->device)->write(offset, data);
         else if (inst->type == TYPE_GA20) ((iremga20_device*)inst->device)->write(offset, data);
         else if (inst->type == TYPE_UPD933) ((upd933_device*)inst->device)->write(data); // UPD933 uses serial writes
@@ -198,10 +211,11 @@ void mame_write16(int handle, uint32_t offset, uint16_t data) {
         auto* inst = g_instances[handle];
         if (inst->type == TYPE_VFX) {
             auto* dev = (es5506_device*)inst->device;
-            dev->write(offset, data & 0xFF);
-            dev->write(offset + 1, (data >> 8) & 0xFF);
+            // The ES5506 latch is big-endian: the byte at the lower offset is the high one.
+            dev->write(offset, (data >> 8) & 0xFF);
+            dev->write(offset + 1, data & 0xFF);
         } else if (inst->type == TYPE_SWP30) {
-            ((swp30_device*)inst->device)->snd_w(offset, data);
+            ((swp30_device_proxy*)inst->device)->bus_write(offset, data);
         }
     }
 }
@@ -212,12 +226,20 @@ uint8_t mame_read(int handle, uint32_t offset) {
         auto* inst = g_instances[handle];
         if (inst->type == TYPE_VFX) return ((es5506_device*)inst->device)->read(offset);
         else if (inst->type == TYPE_DOC) return ((es5503_device*)inst->device)->read(offset);
-        else if (inst->type == TYPE_SWP30) return ((swp30_device*)inst->device)->snd_r(offset);
+        else if (inst->type == TYPE_SWP30) return ((swp30_device_proxy*)inst->device)->bus_read(offset);
         else if (inst->type == TYPE_SEGAPCM) return ((segapcm_device*)inst->device)->read(offset);
         else if (inst->type == TYPE_GA20) return ((iremga20_device*)inst->device)->read(offset);
         else if (inst->type == TYPE_UPD933) return ((upd933_device*)inst->device)->read();
     }
     return 0;
+}
+
+// 16-bit register read; only the SWP30 has a 16-bit bus here.
+EMSCRIPTEN_KEEPALIVE
+uint16_t mame_read16(int handle, uint32_t offset) {
+    auto it = g_instances.find(handle);
+    if (it == g_instances.end() || it->second->type != TYPE_SWP30) return 0;
+    return ((swp30_device_proxy*)it->second->device)->bus_read(offset);
 }
 
 EMSCRIPTEN_KEEPALIVE
@@ -249,8 +271,9 @@ void mame_render(int handle, float* outL, float* outR, uint32_t numSamples) {
 // Global ROM loading
 EMSCRIPTEN_KEEPALIVE
 void mame_set_rom(int bank, uint8_t* data, uint32_t size) {
-    if (bank >= 0 && bank < 4) {
+    if (bank >= 0 && bank < ROM_BANK_COUNT) {
         g_rom_banks[bank] = data;
+        g_rom_sizes[bank] = size;
         for (auto const& [handle, inst] : g_instances) {
             if (inst->type == TYPE_DOC) {
                 auto* doc = (es5503_device_proxy*)inst->device;
