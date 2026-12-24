@@ -7,34 +7,42 @@ import type { InstrumentConfig } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import type { TrackerCell } from '@/types';
 import { tonyWilliamsEncoder } from '@/engine/uade/encoders/TonyWilliamsEncoder';
-import { walkTonyWilliams, twSongInfo, readTwBlock, twInstrLo, type TwCmdProfile } from './tonyWilliamsWalk';
+import { walkTonyWilliams, twSongInfo, readTwBlock, twInstrLo, TW_GEN2_INSTR_ENTRY, type TwWalk } from './tonyWilliamsWalk';
 import { buildTwGrid, TW_ROWS_PER_PATTERN } from './tonyWilliamsGrid';
 import { createSamplerInstrument } from './AmigaUtils';
 
 const TW_INSTR_ENTRY = 12;
-/** Amiga C-3 sample rate, as every sibling sampler parser uses. */
+/** Rate of the grid's C-2 at period 428, as every sibling sampler parser uses. */
 const TW_SAMPLE_RATE = 8287;
+const TW_C2_PERIOD = 428;
 
 /**
  * One sample instrument per table entry a D0-DF command selects (id = entry + 1, the id the grid shows).
  * Entry: long sample ptr + word length (words), long loop ptr + word loop length (words); pointers are offsets from
  * the player's a5 (`base`). The sample plays once, then its loop: a loop that starts inside or right behind the sample
  * is kept and the instrument reaches to the loop's end. Any other loop (the shared silent-loop stub) means no loop.
+ * Generation 2 entries are 16 bytes with the same first 12, and its driver plays the grid's C-2 at its own period.
  * The file carries no names, so none are invented.
  */
-function buildTwSampleInstruments(bytes: Uint8Array, table: number, blockRows: TrackerCell[][], lo: number, base: number, cmds: TwCmdProfile | null | undefined): InstrumentConfig[] {
+function buildTwSampleInstruments(bytes: Uint8Array, walk: TwWalk): InstrumentConfig[] {
+  const { instrumentTable: table, pointerBase: base, cmds, dialect, periodAtC2 } = walk.info;
+  const lo = twInstrLo(dialect);
+  const entry = dialect === 2 ? TW_GEN2_INSTR_ENTRY : TW_INSTR_ENTRY;
+  // The driver's own period goes in the detune (as Mark Cooksey's): a key plays the grid note's table period and takes no
+  // pitch from the WAV rate, and a rate below 8000 Hz makes pcm8ToWAV resample, so the export wrote other PCM bytes.
+  const detune = 1200 * Math.log2(TW_C2_PERIOD / (periodAtC2 || TW_C2_PERIOD));
   if (table < 0) return [];
   const used = new Set<number>();
-  for (const rows of blockRows) for (const c of rows) {
-    const op = c.period ?? 0;
-    if (cmds?.get(op)?.instr) used.add(c.pan ?? 0);
+  // from what the voices run, not from walk.blocks: a voice on its loop can select one there (narc-ingame1 song 1)
+  for (const { cmd: { op, args } } of walk.events) {
+    if (cmds?.get(op)?.instr) used.add(args[0] ?? 0);
     else if (op >= lo && op <= 0xdf && !cmds?.get(op)) used.add(op - lo);
   }
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const out: InstrumentConfig[] = [];
   for (const idx of [...used].sort((a, b) => a - b)) {
-    const o = table + idx * TW_INSTR_ENTRY;
-    if (o + TW_INSTR_ENTRY > bytes.length) continue;
+    const o = table + idx * entry;
+    if (o + entry > bytes.length) continue;
     const ptr = base + view.getUint32(o);
     let len = view.getUint16(o + 4) * 2;
     const loopPtr = base + view.getUint32(o + 6);
@@ -48,6 +56,7 @@ function buildTwSampleInstruments(bytes: Uint8Array, table: number, blockRows: T
     }
     if (len === 0 || ptr + len > bytes.length) continue;
     const inst = createSamplerInstrument(idx + 1, '', bytes.slice(ptr, ptr + len), 64, TW_SAMPLE_RATE, loopStart, loopEnd);
+    inst.sample!.detune = detune;
     // The generic chip-RAM sample path (chipRamSamplePatch.ts): PCM at `ptr` (len bytes allocated), and the table
     // entry's length / loop fields. The module base is UADE's to say at play time; file offsets are what the patch needs.
     inst.uadeChipRam = {
@@ -89,7 +98,7 @@ export async function parseTonyWilliamsFile(buffer: ArrayBuffer, filename: strin
     blockRawBytes.push(bytes.slice(a, end));
     sizes.push(end - a);
   }
-  const instruments = buildTwSampleInstruments(bytes, walk.info.instrumentTable, blockRows, twInstrLo(walk.info.dialect), walk.info.pointerBase, walk.info.cmds);
+  const instruments = buildTwSampleInstruments(bytes, walk);
   const baseName = filename.replace(/^.*\//, '').replace(/\.[^.]+$/, '');
   const result: TrackerSong = {
     // Cells play by ProTracker periods (byte 0 = 856 = C-1, the player's table at 0x634): an Amiga-period format, as

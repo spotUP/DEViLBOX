@@ -262,6 +262,15 @@ export function desireFirstAudible(b: Uint8Array, t: DesireTables): number {
 export const desireTuneAudible = (b: Uint8Array, t: DesireTables, tune: number): boolean =>
   tune < t.songs && [0, 1, 2, 3].some((v) => walkDesireVoice(b, t, v, tune + DESIRE_FIRST_TUNE).events.some((e) => e.note > 0));
 
+/** The instruments (0-based) the tunes of the module play a note with. */
+export function desirePlayedInstruments(b: Uint8Array, t: DesireTables): Set<number> {
+  const played = new Set<number>();
+  for (let tune = 0; tune < t.songs; tune++) for (let v = 0; v < VOICES; v++) {
+    for (const e of walkDesireVoice(b, t, v, tune + DESIRE_FIRST_TUNE).events) if (e.note && e.inst >= 0) played.add(e.inst);
+  }
+  return played;
+}
+
 /** Build the grid of tune `subsong` (0-based); null when the module has no such tune or its tables are not found. */
 export function buildDesireGrid(b: Uint8Array, sourceFile: string, subsong: number): DesireGrid | null {
   const tables = locateDesire(b);

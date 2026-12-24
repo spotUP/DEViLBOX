@@ -28,7 +28,7 @@ export function relocateTonyWilliams(original: Uint8Array, requested: TwSplice[]
   const b = original;
   const len = b.length;
   const info0 = twSongInfo(b, 0);
-  if (!info0 || info0.instrumentTable < 0) return { error: 'song structure not recognised' };
+  if (!info0 || info0.instrumentTable < 0 || info0.dialect === 2) return { error: 'song structure not recognised' };
   const { base, songs, instrumentTable, pointerBase } = info0;
   // a table shorter than INSTRUMENTS (int ice hockey-2: 7) ends where the next thing the code loads begins
   let instruments = INSTRUMENTS;

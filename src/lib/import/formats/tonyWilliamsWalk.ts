@@ -90,6 +90,8 @@ export interface TwSongInfo {
   songs: number;
   lists: number[];
   instrumentTable: number;
+  /** generation 2: what the note routine writes for note byte 12 (grid C-2); the other drivers play 428 there */
+  periodAtC2?: number;
   /** frames per stream step: high byte of the song record's 5th word (init 0x934 -> a5@(18); the 50 Hz IRQ steps the voices when a5@(19) counts down to 0) */
   speed: number;
   dialect: TwDialect;
@@ -148,6 +150,27 @@ function scanA5(b: Uint8Array): number {
 }
 
 const GEN2_ID = 'Sound Images Generation 2';
+/** Bytes of one generation 2 instrument entry (`aslw #4,d0`): the 12 of the other drivers, a transpose word, a fine pitch word. */
+export const TW_GEN2_INSTR_ENTRY = 16;
+
+/** Target of the brief-extension `pc@(d8,Xn)` whose extension word is at `o`. */
+const pcIndexed = (b: Uint8Array, o: number): number => o + (((b[o + 1] ?? 0) << 24) >> 24);
+
+/** Generation 2 instrument select (0xe4a): `subiw #192,d0; aslw #4,d0; lea pc@(table,d0.w),a2`. */
+function scanGen2Instruments(b: Uint8Array): number {
+  for (let i = 0; i + 10 <= Math.min(b.length, 0x4000); i += 2) {
+    if (u16(b, i) === 0x0440 && u16(b, i + 2) === 0x00c0 && u16(b, i + 4) === 0xe940 && u16(b, i + 6) === 0x45fb) return pcIndexed(b, i + 8);
+  }
+  return -1;
+}
+
+/** Generation 2 note routine (0x4b8): `aslw #4,d0; addw a0@(fine),d0; addw d0,d0; movew pc@(periods,d0.w),a0@(d)`, 16 periods a semitone. */
+function scanGen2Period(b: Uint8Array): number | undefined {
+  for (let i = 0; i + 12 <= Math.min(b.length, 0x4000); i += 2) {
+    if (u16(b, i) === 0xe940 && u16(b, i + 2) === 0xd068 && u16(b, i + 6) === 0xd040 && u16(b, i + 8) === 0x317b) return u16(b, pcIndexed(b, i + 10) + 12 * 16 * 2);
+  }
+  return undefined;
+}
 
 /** Generation 2: the song-start code `move.w (a1)+,d0; beq; lea pc@(table),a2` names the voice-list table. */
 function twGen2Info(b: Uint8Array, song: number): TwSongInfo | null {
@@ -163,7 +186,7 @@ function twGen2Info(b: Uint8Array, song: number): TwSongInfo | null {
       lists.push(off);
     }
     // the tick adds 137 to an accumulator and steps the voices each time it passes 250: speed 2 at BPM 137
-    return { base, songs: 1, lists, instrumentTable: -1, speed: 2, dialect: 2, pointerBase: 0, voices: 3, bpm: 137 };
+    return { base, songs: 1, lists, instrumentTable: scanGen2Instruments(b), periodAtC2: scanGen2Period(b), speed: 2, dialect: 2, pointerBase: scanA5(b), voices: 3, bpm: 137 };
   }
   return null;
 }
@@ -550,7 +573,7 @@ export function walkTonyWilliams(input: ArrayBuffer | Uint8Array, song = 0): TwW
 
 /**
  * Generation 2 walk. Notes, 0x83 (hold) and 0x84 (rest) end a step and wait the sticky duration; 0x85 sets the
- * transpose; 0x89 n .. 0x8a plays its body n times. A voice ends at a block that ends in 0x8b (the driver's jump,
+ * transpose, and so does an instrument select, from its entry (both write a0@(68), the later one counts); 0x89 n .. 0x8a plays its body n times. A voice ends at a block that ends in 0x8b (the driver's jump,
  * used here as an endless loop), 0x82 or 0x81, or at a 0 list word (the word after it is the loop target).
  */
 function walkGen2(b: Uint8Array, info: TwSongInfo): TwWalk | null {
@@ -585,6 +608,7 @@ function walkGen2(b: Uint8Array, info: TwSongInfo): TwWalk | null {
         events.push({ tick, channel: ch, block: start, cmd, pitch: op < 0x80 ? (op + transpose) & 0x3f : -1, transpose });
         if (op >= 0xe0) dur = op - 0xdf;
         else if (op === 0x85) transpose = (cmd.args[0] ?? 0) << 24 >> 24;
+        else if (op >= 0xc0 && info.instrumentTable >= 0) transpose = (b[info.instrumentTable + (op - 0xc0) * TW_GEN2_INSTR_ENTRY + 13] ?? 0) << 24 >> 24;
         else if (op < 0x80 || op === 0x83 || op === 0x84) tick += dur;
         else if (op === 0x89) { loopAt = i; count = cmd.args[0] ?? 0; }
         else if (op === 0x8a && loopAt >= 0 && --count > 0) i = loopAt;

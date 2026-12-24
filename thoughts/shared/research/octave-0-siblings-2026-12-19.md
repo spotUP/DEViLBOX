@@ -47,7 +47,18 @@ Numbers are pitches as the period names them (1 = C-0, 25 = C-2), low..median..h
 - **Maniacs of Noise**: gyroscope ins 2 (64 bytes) 8..13..16, ins 1 29..44, ins 3 (16 bytes) 29..46, ins 4-12 (32 bytes) 17..23. Mysterworlds ins 12 (16 bytes) 14..28. Unreal flying (32 and 64 bytes) 6..45. Unreal level 2 ins 1 (32 bytes) -12, ins 2 (32 bytes) 27..46, the rest recorded samples. Conspiracy and dragonwars have only recorded samples. Needs a rule per instrument.
 - **SynTracker**: every wave is 32 bytes. Autumn 4..47 (bass -12..18), billich -10..45, glowing -12..44, grey -5..44, nuclear -5..44, relax -4..44. Curious thoughts goes below the lowest grid note, so its grid is not shown at all; the +24 names would let it show. Noname-tekkno has samples only.
 
-## Left: PumaTracker (read 2026-12-23, nothing edited)
+## Fixed 2026-12-24 (commits a005233729, 701551702b)
+
+Closes the list above and the PumaTracker section below. In all five, the grid, key, typed note, export and saved songs share one shift per instrument. Samples keep the period's name.
+
+- **PumaTracker** (`pumaWaveShift`): built-in 32-byte waves go up 24. Liquid kids ins 4, position 0: B-0 now B-2; samples 7, 13, 14, 15 unchanged.
+- **Delta Music 1** (`dm1WaveShift`): 32-byte waves go up 24. Samples (crusaders1 ins 6, triplex1 ins 2-4) unchanged.
+- **Fred Gray** (`FredGrayParser.ts`): 16-byte waves go up 36. Blacklamp D#3 now D#6; eco ins 3 (376-byte loop) unchanged.
+- **Maniacs of Noise** (`maniacsOfNoiseWaveShift`): 64 bytes 12, 32 bytes 24, 16 bytes 36, by the instrument's first wave. Conspiracy and dragonwars hold samples only, unchanged.
+- **SynTracker** (`synTrackerWaveShift`): instruments 1-16 (32 bytes) go up 24, samples unchanged.
+- Limits: a Maniacs of Noise edit that changes only the instrument keeps the note byte, so the name can move after a reload. PumaTracker instrument 0 keeps the plain period name.
+
+## Superseded: PumaTracker before the fix (read 2026-12-23)
 
 Volume script C0 number >= 10 selects a built-in 32-byte wave; samples 0..9 loop whole when shorter than 0x50 words, longer ones play once. The name depends on the cell's instrument plus the order's instrument transpose. `PumaTrackerEncoder.ts`, `pumaTrackerTrack.ts` and `PumaTrackerExporter.ts` have neither the position nor the sound at hand, so they need that input first. About 14 test files touch it.
 

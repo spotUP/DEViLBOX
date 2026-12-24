@@ -62,6 +62,44 @@ describe('Tony Williams player variants', () => {
     expect(diff.length).toBe(1);
     expect(edited[diff[0]!]).toBe(raw[diff[0]!]! + 1);
   });
+  it('warinthegulf: the instruments the song plays have their samples at the driver\'s pitch, with the transpose of their entry', async () => {
+    const raw = new Uint8Array(readFileSync(GEN2));
+    const song = await parseTonyWilliamsFile(raw.slice().buffer, 'warinthegulf.tw');
+    // select at 0xe4a: entries of 16 bytes at 0xe7c, sample pointers from a5 = 0x28
+    const loops: Record<number, [number, number]> = { 10: [0x9c84 - 0x7568, 0x58f * 2], 13: [0xbd76 - 0xa7a2, 0xa60 * 2] };
+    expect(song.instruments.map((i) => i.id)).toEqual([1, 2, 4, 5, 7, 8, 9, 10, 13]);
+    for (const inst of song.instruments) {
+      const e = new DataView(raw.buffer, 0xe7c + (inst.id - 1) * 16);
+      const wav = new Uint8Array(inst.sample!.audioBuffer!);
+      const at = 0x28 + e.getUint32(0), len = Math.min(64, e.getUint16(4) * 2);
+      // the WAV holds the signed bytes as 16-bit frames behind its 44-byte header
+      expect([...wav.subarray(44, 44 + len * 2)].filter((_, i) => i & 1), `instrument ${inst.id}`).toEqual([...raw.subarray(at, at + len)]);
+      expect(new DataView(wav.buffer).getUint32(24, true)).toBe(8287);
+      // note byte 12 (grid C-2, 428) reads period 448 from the driver's table at 0x4de
+      expect(new DataView(raw.buffer).getUint16(0x4de + 12 * 16 * 2)).toBe(448);
+      expect(inst.sample!.detune).toBeCloseTo(1200 * Math.log2(428 / 448), 3);
+      const loop = loops[inst.id];
+      expect([inst.sample!.loopStart, inst.sample!.loopEnd]).toEqual(loop ? [loop[0], loop[0] + loop[1]] : [0, e.getUint16(4) * 2]);
+      expect(inst.sample!.loop).toBe(!!loop);
+    }
+    const walk = walkTonyWilliams(raw)!;
+    const inForce = new Map<number, number>();
+    const heard = new Map<number, Set<number>>();
+    for (const e of walk.events) {
+      if (e.cmd.op >= 0xc0 && e.cmd.op <= 0xdf) inForce.set(e.channel, e.cmd.op - 0xc0 + 1);
+      else if (e.cmd.op === 0x85) inForce.delete(e.channel);
+      else if (e.pitch >= 0 && inForce.has(e.channel)) heard.set(inForce.get(e.channel)!, (heard.get(inForce.get(e.channel)!) ?? new Set()).add(e.transpose));
+    }
+    for (const [id, transposes] of heard) expect([...transposes], `instrument ${id}`).toEqual([(raw[0xe7c + (id - 1) * 16 + 13]! << 24) >> 24]);
+    expect(heard.size).toBeGreaterThan(3);
+  });
+  it('narc-ingame1 song 1: an instrument selected only behind a loop has its sample', async () => {
+    const raw = new Uint8Array(readFileSync('public/data/songs/sound-images/Tony Williams/narc-ingame1.tw'));
+    const song = await parseTonyWilliamsFile(raw.slice().buffer, 'narc-ingame1.tw', 1);
+    const used = new Set(song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows.filter((r) => r.note > 0 && r.instrument > 0).map((r) => r.instrument))));
+    expect(used.has(5)).toBe(true);
+    expect([...used].filter((id) => !song.instruments.some((i) => i.id === id && i.sample?.audioBuffer))).toEqual([]);
+  });
   it('nevermind (dialect 3): 0x87 is one transpose for every voice, building site keeps it per voice', () => {
     const D = 'public/data/songs/sound-images/Tony Williams/';
     const nev = new Uint8Array(readFileSync(D + 'nevermind title.tw'));

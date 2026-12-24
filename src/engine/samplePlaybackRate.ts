@@ -33,7 +33,9 @@ export function samplePlaybackRate(inst: InstrumentConfig | undefined, xmNote: n
     const period = mod.fixedPeriod || cellPeriod({ note: xmNote + shift, period: storedPeriod }, finetune)
       || cellPeriod({ note: xmNote }, finetune) * 2 ** (-shift / 12);
     if (period <= 0) return 1;
-    return (mod.periodMultiplier || AMIGA_PAL_CLOCK) / period / (inst.sample?.sampleRate || 8363);
+    // A cell without its own period sits detuned from the table, as a key does (keyboardPeriod).
+    const detune = storedPeriod ? 1 : 2 ** ((inst.sample?.detune ?? 0) / 1200);
+    return detune * (mod.periodMultiplier || AMIGA_PAL_CLOCK) / period / (inst.sample?.sampleRate || 8363);
   }
   return 2 ** ((noteToMidi(xmNote) - noteToMidi(inst.sample?.baseNote ?? 'C4')) / 12);
 }

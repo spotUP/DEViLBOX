@@ -51,7 +51,7 @@ export function sameSample(inst: InstrumentConfig, sh: Shape): boolean {
 export async function isolatedVoice(file: string, companions: Record<string, string> | undefined, voice: number, secs: number): Promise<Float32Array> {
   const w = await startWorklet('uade', 'UADE', uadeTransform);
   const list = Object.entries(companions ?? {}).map(([filename, p]) => ({ filename, buffer: songBuffer('public/data/songs/' + p) }));
-  await w.send({ type: 'load', buffer: songBuffer('public/data/songs/' + file), filenameHint: file.split('/')[1], skipScan: true, subsong: 0, companions: list });
+  await w.send({ type: 'load', buffer: songBuffer('public/data/songs/' + file), filenameHint: file.split('/').pop(), skipScan: true, subsong: 0, companions: list });
   await w.send({ type: 'setMuteMask', mask: 1 << voice });
   await w.send({ type: 'play' });
   const quanta = Math.floor((48000 * secs) / 128);

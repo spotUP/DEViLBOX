@@ -27,7 +27,7 @@ export interface UadeImport {
  * Open `relPath` (under public/data/songs) through parseModuleToSong with `UADEEngine.getInstance` replaced by
  * a forwarder to a fresh UADE worklet. `companions` are companion files by file name (smp.*, .ins, ...).
  */
-export async function importThroughUade(relPath: string, companions?: Record<string, string>): Promise<UadeImport> {
+export async function importThroughUade(relPath: string, companions?: Record<string, string>, subsong = 0): Promise<UadeImport> {
   const { proc, send, posted } = await startWorklet('uade', 'UADE', transform);
   let pendingRead = 0;
   let lastPaulaSamples: unknown[] = [];
@@ -65,6 +65,6 @@ export async function importThroughUade(relPath: string, companions?: Record<str
   const name = relPath.split('/').pop()!;
   const comp = companions ? new Map(Object.entries(companions).map(([n, p]) => [n, songBuffer('public/data/songs/' + p)])) : undefined;
   const file = new File([songBuffer('public/data/songs/' + relPath)], name);
-  const song = await parseModuleToSong(file, 0, undefined, undefined, comp, engine as never);
+  const song = await parseModuleToSong(file, subsong, undefined, undefined, comp, engine as never);
   return { song, proc, send, posted, getInstanceSpy, paulaSamples: lastPaulaSamples };
 }

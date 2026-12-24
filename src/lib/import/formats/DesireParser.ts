@@ -33,13 +33,16 @@ import type { InstrumentConfig } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { fileSubsongsField } from '@/lib/import/fileSubsongs';
 import { createSamplerInstrument } from './AmigaUtils';
-import { buildDesireGrid, desireFirstAudible, DESIRE_FIRST_TICK, DESIRE_FIRST_TUNE, DESIRE_ROWS_PER_PATTERN, locateDesire } from './desireGrid';
+import { buildDesireGrid, desireFirstAudible, desirePlayedInstruments, DESIRE_FIRST_TICK, DESIRE_FIRST_TUNE, DESIRE_ROWS_PER_PATTERN, locateDesire } from './desireGrid';
 import { EFFECT_SLOTS } from './paulRobothamGrid';
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
 /** Minimum file size enforced by the Check2 routine (ble.b Return if <= 2500). */
 const MIN_FILE_SIZE = 2501;
+
+/** What Paula plays for a length register of 0. */
+const PAULA_ZERO_LENGTH_WORDS = 65536;
 
 // ── Binary helpers ──────────────────────────────────────────────────────────
 
@@ -159,9 +162,14 @@ export function parseDesireFile(buffer: ArrayBuffer, filename: string, subsong?:
 
   // ── Samples: every entry of the replayer's instrument tables, so each number in the grid can be selected ──
 
+  let playedSet: Set<number> | null = null;
+  const played = (): Set<number> => (playedSet ??= desirePlayedInstruments(buf, tables));
   const instruments: InstrumentConfig[] = Array.from({ length: tables.samples }, (_, i) => {
     const start = (u16BE(buf, tables.sampleOffsets + i * 2) << tables.sampleShift) + tables.sampleSkip;
-    const length = (u16BE(buf, tables.sampleLengths + i * 2) - tables.lengthTrim) * 2;
+    // The replayer writes the length word to AUDxLEN as it is, and Paula plays 65536 words for a 0 (batmanreturns: the
+    // first pass of instrument 8 is the rest of the module's samples). A 0 no tune plays is an empty slot.
+    const words = (u16BE(buf, tables.sampleLengths + i * 2) - tables.lengthTrim) & 0xffff;
+    const length = (words || (played().has(i) ? PAULA_ZERO_LENGTH_WORDS : 0)) * 2;
     if (length > 0 && start < buf.length) return createSamplerInstrument(i + 1, '', buf.slice(start, start + length), 64, 8287, 0, 0);
     return { id: i + 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig;
   });
