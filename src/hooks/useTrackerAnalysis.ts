@@ -247,36 +247,8 @@ export function useTrackerAnalysis(): void {
       if (analysisState === 'idle' && !isCurrentlyCapturing()) {
         console.log(`[TrackerAnalysis] Starting capture for ${fileHash}`);
 
-        // Seek to ~25% into the song so we capture the main body, not the intro.
-        // Done async before capture starts; waits 300ms for BPM/speed commands to settle.
-        void (async () => {
-          try {
-            const { useTrackerStore } = await import('@/stores/useTrackerStore');
-            const { patternOrder, currentPositionIndex } = useTrackerStore.getState();
-            const targetPos = Math.floor(patternOrder.length * 0.25);
-            const alreadyPastIntro = currentPositionIndex / Math.max(1, patternOrder.length) > 0.1;
-            if (patternOrder.length > 4 && targetPos > 0 && !alreadyPastIntro) {
-              const { getTrackerReplayer } = await import('@/engine/TrackerReplayer');
-              const replayer = getTrackerReplayer();
-              if (replayer) {
-                replayer.seekTo(targetPos, 0);
-                // Poll until the engine reports it has reached targetPos, then
-                // wait one more tick for BPM/speed commands to settle.
-                // Timeout after 500ms to avoid hanging on stalled engines.
-                const deadline = Date.now() + 500;
-                while (replayer.getCurrentPosition() !== targetPos && Date.now() < deadline) {
-                  await new Promise(r => setTimeout(r, 16));
-                }
-                // One extra tick for speed/BPM Fxx to propagate
-                await new Promise(r => setTimeout(r, 32));
-              }
-            }
-          } catch { /* non-fatal — proceed from current position */ }
-          // The seek wait above is async: the song may have changed (its capture
-          // was stopped for the old one) or another run already started.
-          if (lastFileHash.current !== fileHash || isCurrentlyCapturing()) return;
-          startCapture(fileHash, handleCaptureComplete);
-        })();
+        // Listens to what plays: never moves the song (a seek here started every new song a quarter of the way in).
+        startCapture(fileHash, handleCaptureComplete);
       }
     } else {
       // Playback stopped - finish early if we have enough data
