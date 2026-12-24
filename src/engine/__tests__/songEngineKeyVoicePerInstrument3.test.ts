@@ -1,11 +1,11 @@
 // @vitest-environment node
 /**
  * A key held on one instrument of a song keeps sounding while a key of another instrument is struck and let go (see
- * songEngineKeyVoicePerInstrument.test.ts, Quadra Composer). Voodoo Supreme and Ron Klaren also played every key on one voice.
+ * songEngineKeyVoicePerInstrument.test.ts, Quadra Composer). Voodoo Supreme, Ron Klaren and ProTrekkr also played every key on one voice.
  * The keyboard synth and the engine class run against the engine's real worklet and WASM.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadSharedWorkletScripts, songBuffer, startWorklet, stereoOutputs } from './workletHarness';
+import { loadSharedWorkletScripts, songBuffer, startWorklet, stereoOutputs, type JsTransform } from './workletHarness';
 
 vi.mock('@/utils/audio-context', async (orig) => {
   const node = () => ({ gain: { value: 1 }, connect: () => {}, disconnect: () => {} });
@@ -14,51 +14,83 @@ vi.mock('@/utils/audio-context', async (orig) => {
 });
 
 import * as setup from '@/engine/wasm/afterVoiceSetup';
+import { actionamicsTransform } from '@/engine/actionamics/ActionamicsEngine';
+import { ProTrekkrEngine } from '@/engine/protrekkr/ProTrekkrEngine';
+import { ProTrekkrSynth } from '@/engine/protrekkr/ProTrekkrSynth';
 import { RonKlarenEngine } from '@/engine/ronklaren/RonKlarenEngine';
 import { VoodooEngine } from '@/engine/voodoo/VoodooEngine';
 import { WholeSongKeyboardSynth } from '@/engine/wholeSongKeyboard/WholeSongKeyboardSynth';
+import { useFormatStore } from '@/stores/useFormatStore';
 
-const ROWS = [
-  { name: 'Voodoo Supreme', dir: 'voodoo', stem: 'Voodoo', type: 'VoodooWasmSynth', engine: VoodooEngine, song: 'voodoo/voo8.vss' },
-  { name: 'Ron Klaren', dir: 'ronklaren', stem: 'RonKlaren', type: 'RonKlarenWasmSynth', engine: RonKlarenEngine, song: 'ron-klaren/astra 2.rk' },
+interface Keys { down(i: number, note: string): void; up(i: number, note: string): void; allUp(): void }
+interface Row { name: string; dir: string; stem: string; engine: object; song: string; transform?: JsTransform; keys: () => Keys }
+
+/** One synth for all instruments of the song. */
+const wholeSong = (type: string) => (): Keys => {
+  const synth = new WholeSongKeyboardSynth(type);
+  return {
+    down: (i, note) => { synth.set('instrumentIndex', i); synth.triggerAttack(note, undefined, 1); },
+    up: (i, note) => { synth.set('instrumentIndex', i); synth.triggerRelease(note); },
+    allUp: () => synth.releaseAll(),
+  };
+};
+/** One synth per instrument, as ToneEngine builds them; `unit303`: instruments 0 and 1 are the 303 units. */
+const proTrekkr = (unit303 = false) => (): Keys => {
+  const synths = new Map<number, ProTrekkrSynth>();
+  const of = (i: number) => synths.get(i) ?? synths.set(i, new ProTrekkrSynth(i + 1, unit303 ? (i as 0 | 1) : undefined)).get(i)!;
+  return { down: (i, note) => of(i).triggerAttack(note), up: (i, note) => of(i).triggerRelease(note), allUp: () => of(0).releaseAll() };
+};
+/** Instruments of primitive.ptk that play on one track: "lead", which holds its sound, and "crash". */
+const HELD = 12, SAME_TRACK = 5;
+const PTK = { dir: 'protrekkr', stem: 'ProTrekkr', engine: ProTrekkrEngine, transform: actionamicsTransform };
+
+const ROWS: Row[] = [
+  { name: 'Voodoo Supreme', dir: 'voodoo', stem: 'Voodoo', keys: wholeSong('VoodooWasmSynth'), engine: VoodooEngine, song: 'voodoo/voo8.vss' },
+  { name: 'Ron Klaren', dir: 'ronklaren', stem: 'RonKlaren', keys: wholeSong('RonKlarenWasmSynth'), engine: RonKlarenEngine, song: 'ron-klaren/astra 2.rk' },
+  { name: 'ProTrekkr', ...PTK, song: 'protrekkr/primitive.ptk', keys: proTrekkr() },
 ];
 
+const rms = (samples: Float32Array): number => Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
+
 /** A fresh player with the row's song, and its keys through the product's classes. */
-async function player(row: (typeof ROWS)[number]) {
+async function player(row: Row) {
   vi.restoreAllMocks();
   loadSharedWorkletScripts();
   delete (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope;
   // The glue reads the page address, which Node has not.
-  const w = await startWorklet(row.dir, row.stem, (code) => code.replace('self.location.href', "''"));
-  await w.send({ type: 'loadModule', moduleData: songBuffer(`public/data/songs/${row.song}`) });
+  const w = await startWorklet(row.dir, row.stem, row.transform ?? ((code) => code.replace('self.location.href', "''")));
+  const moduleData = songBuffer(`public/data/songs/${row.song}`);
+  await w.send({ type: 'loadModule', moduleData });
+  useFormatStore.setState({ protrekkrFileData: row.engine === ProTrekkrEngine ? moduleData : null });
   expect(w.posted.map((m) => m.type)).toContain('moduleLoaded');
   const sent: Promise<void>[] = [];
-  vi.spyOn(row.engine.prototype as unknown as { initialize(): Promise<void> }, 'initialize').mockResolvedValue(undefined);
+  vi.spyOn((row.engine as { prototype: object }).prototype as { initialize(): Promise<void> }, 'initialize').mockResolvedValue(undefined);
   const engine = Object.assign(new (row.engine as unknown as new () => object)(), {
-    ensureModule: async () => {},
+    ensureModule: async () => {}, _resolveInit: null,
     workletNode: { port: { postMessage: (m: unknown) => { sent.push(w.send(m)); } }, connect() {}, disconnect() {} },
   });
   vi.spyOn(row.engine as unknown as { getInstance(): unknown }, 'getInstance').mockReturnValue(engine);
-  const synth = new WholeSongKeyboardSynth(row.type);
+  const keys = row.keys();
   const settled = async (act: () => void) => {
     act();
     await new Promise((r) => setTimeout(r, 0));
     await Promise.all(sent);
   };
-  const level = (blocks: number): number => {
-    let sum = 0;
+  const render = (blocks: number): Float32Array => {
+    const all = new Float32Array(blocks * 256);
     for (let b = 0; b < blocks; b++) {
       const out = stereoOutputs(1);
       w.proc.process([], out);
-      for (const side of out[0]) for (const v of side) sum += v * v;
+      out[0].forEach((side, n) => all.set(side, b * 256 + n * 128));
     }
-    return Math.sqrt(sum / (blocks * 256));
+    return all;
   };
+  const level = (blocks: number): number => rms(render(blocks));
   return {
-    down: (i: number, note = 'C4') => settled(() => { synth.set('instrumentIndex', i); synth.triggerAttack(note, undefined, 1); }),
-    up: (i: number, note = 'C4') => settled(() => { synth.set('instrumentIndex', i); synth.triggerRelease(note); }),
-    allUp: () => settled(() => synth.releaseAll()),
-    level,
+    down: (i: number, note = 'C4') => settled(() => keys.down(i, note)),
+    up: (i: number, note = 'C4') => settled(() => keys.up(i, note)),
+    allUp: () => settled(() => keys.allUp()),
+    level, render,
     /** The level once a tail has died away. */
     rest: () => { level(1500); return level(200); },
   };
@@ -124,6 +156,49 @@ describe.each(ROWS)('$name: every keyed instrument has its own voice', { timeout
     expect(p.level(50)).toBeGreaterThan(0.002);
     await p.allUp();
     expect(p.rest()).toBeLessThan(alone * 0.02);
+  });
+});
+
+describe('ProTrekkr keys', { timeout: 120000 }, () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('fast taps, more than the track has voices, never take the voice of a held key', async () => {
+    const row = ROWS.find((r) => r.name === 'ProTrekkr')!;
+    let p = await player(row);
+    await p.down(HELD);
+    p.level(900);
+    const alone = p.level(400);
+    p = await player(row);
+    await p.down(HELD);
+    for (let n = 0; n < 12; n++) { await p.down(SAME_TRACK, 'E4'); p.level(4); await p.up(SAME_TRACK, 'E4'); }
+    p.level(850);
+    const after = p.level(400);
+    console.log(`[MEASURED] ProTrekkr taps: alone ${alone.toFixed(5)}, after ${after.toFixed(5)}`);
+    expect(after / alone).toBeGreaterThan(0.9);
+    await p.up(HELD);
+    expect(p.rest()).toBeLessThan(alone * 0.02);
+  });
+
+  it('a key held on one 303 unit sounds on after a key of the other', async () => {
+    const row: Row = { name: 'ProTrekkr 303', ...PTK, song: 'protrekkr-2/unit5 (303s units test).ptk', keys: proTrekkr(true) };
+    /** The sound from two to four seconds on, with these units keyed; unit 1 is only tapped. */
+    const sound = async (...units: number[]) => {
+      const p = await player(row);
+      // Load first, so that the replayer's clock runs alike in every take.
+      ProTrekkrEngine.getInstance().previewLoad(useFormatStore.getState().protrekkrFileData!);
+      await p.up(0);
+      if (units.includes(0)) await p.down(0);
+      p.level(100);
+      if (units.includes(1)) { await p.down(1, 'E4'); p.level(100); await p.up(1, 'E4'); } else p.level(100);
+      p.level(550);
+      return p.render(750);
+    };
+    const idle = await sound(), held = await sound(0), tapped = await sound(1), both = await sound(0, 1);
+    // The units add up over the player's faint idle signal, which every take holds once.
+    const lost = rms(both.map((v, n) => v - tapped[n] - held[n] + idle[n]));
+    console.log(`[MEASURED] ProTrekkr 303: held unit ${rms(held).toFixed(5)}, changed by the other's key ${lost.toFixed(5)}`);
+    expect(rms(held)).toBeGreaterThan(0.0005);
+    expect(lost / rms(held)).toBeLessThan(0.01);
   });
 });
 

@@ -121,7 +121,7 @@ describe('ProTrekkr pitch', () => {
       m._ptk_render(out, 2048);
       m._ptk_render(out, 4096);
       const h = m.HEAPF32.slice(out >> 2, (out >> 2) + 8192);
-      m._ptk_key_off();
+      m._ptk_key_off(-1);
       for (let i = 0; i < 6; i++) m._ptk_render(out, 4096);
       return fundamental(Float32Array.from({ length: 4096 }, (_, i) => h[2 * i] + h[2 * i + 1]));
     };

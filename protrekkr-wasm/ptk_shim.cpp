@@ -80,11 +80,13 @@ float g_bpm;                        // the song's own start values: effects chan
 int g_tpb, g_shuffle;
 
 int g_home[128];                    // keyboard: the track an instrument is played on
-int g_key_track = -1, g_key_voice = -1;
+struct KeyVoice { int track, voice; };
+KeyVoice g_keys[128];               // the voice each instrument's held key plays, track -1: no key
+uint32_t g_voice_age[MAX_TRACKS][kKeyVoices], g_key_count = 0; // when a key last took the voice
 // voices (track, voice) let go before the replayer started their note: it starts a note with the next frame it plays
 std::vector<std::pair<int, int>> g_off_waits;
 int g_home303[2] = {0, 0}; // the track a 303 unit plays on: the last effect 0x31/0x32 in the song
-int g_key_303 = -1;        // the 303 unit a key plays, -1: none
+bool g_key_303[2] = {false, false}; // the 303 units a key plays
 
 void apply_mute() {
   for (int t = 0; t < MAX_TRACKS; ++t) Chan_Mute_State[t] = (g_muted >> t) & 1;
@@ -98,7 +100,7 @@ int open_file() {
   std::memset(g_starts, 0, sizeof(g_starts));
   std::memset(g_tracks, 0, sizeof(g_tracks));
   g_log.clear();
-  g_key_track = g_key_voice = -1;
+  std::fill(g_keys, g_keys + 128, KeyVoice{-1, 0});
   g_off_waits.clear();
   Song_Position = Pattern_Line = 0;
   if (!synthw_protrekkr_open("", g_file.data(), g_file.size(), 0, &g_info)) return 0;
@@ -302,30 +304,56 @@ EMSCRIPTEN_KEEPALIVE int ptk_key_open(const uint8_t* data, int size) {
   return 1;
 }
 
-EMSCRIPTEN_KEEPALIVE void ptk_key_off() {
-#if defined(PTK_303)
-  if (g_key_303 >= 0) {
-    // as Note_Off_303 does it
-    tb303engine[g_key_303].RampVolume = 0.0f;
-    tb303engine[g_key_303].Note_Off = TRUE;
-    g_key_303 = -1;
-  }
-#endif
-  if (g_key_track < 0) return;
-  if (Cut_Stage[g_key_track][g_key_voice]) g_off_waits.emplace_back(g_key_track, g_key_voice);
-  else voice_off(g_key_track, g_key_voice);
-  g_key_track = -1;
+// The instrument whose held key plays this voice, -1: none.
+static int key_of_voice(int track, int voice) {
+  for (int i = 0; i < 128; ++i) if (g_keys[i].track == track && g_keys[i].voice == voice) return i;
+  return -1;
 }
 
+// A voice for a new key: a free one, else the longest-sounding one let go, else the oldest held key's, which it ends.
+static int take_key_voice(int track) {
+  int voice = std::max(0, Get_Free_Sub_Channel(track, kKeyVoices));
+  if (key_of_voice(track, voice) >= 0) {
+    const auto order = [&](int v) { return std::make_pair(key_of_voice(track, v) >= 0, g_voice_age[track][v]); };
+    for (int v = 0; v < kKeyVoices; ++v) if (order(v) < order(voice)) voice = v;
+    const int robbed = key_of_voice(track, voice);
+    if (robbed >= 0) g_keys[robbed].track = -1;
+  }
+  g_voice_age[track][voice] = ++g_key_count;
+  return voice;
+}
+
+EMSCRIPTEN_KEEPALIVE void ptk_key_off_303(int unit) {
+#if defined(PTK_303)
+  if (unit < 0 || unit > 1 || !g_key_303[unit]) return;
+  // as Note_Off_303 does it
+  tb303engine[unit].RampVolume = 0.0f;
+  tb303engine[unit].Note_Off = TRUE;
+  g_key_303[unit] = false;
+#endif
+}
+
+// Lets go of one instrument's key; -1: every key, the 303 units' too.
+EMSCRIPTEN_KEEPALIVE void ptk_key_off(int instr) {
+  for (int i = 0; i < 128; ++i) {
+    KeyVoice& key = g_keys[i];
+    if (key.track < 0 || (instr >= 0 && i != instr)) continue;
+    if (Cut_Stage[key.track][key.voice]) g_off_waits.emplace_back(key.track, key.voice);
+    else voice_off(key.track, key.voice);
+    key.track = -1;
+  }
+  if (instr < 0) { ptk_key_off_303(0); ptk_key_off_303(1); }
+}
+
+// Every instrument has its own key: a new one ends only the instrument's last.
 EMSCRIPTEN_KEEPALIVE void ptk_key_on(int instr, int note, float volume) {
   if (instr < 0 || instr >= 128 || note < 0 || note >= kNoteOff) return;
-  ptk_key_off();
-  g_key_track = g_home[instr];
-  g_key_voice = std::max(0, Get_Free_Sub_Channel(g_key_track, kKeyVoices));
-  g_off_waits.erase(std::remove(g_off_waits.begin(), g_off_waits.end(), std::make_pair(g_key_track, g_key_voice)), g_off_waits.end());
-  sp_Tvol_Mod[g_key_track] = 1.0f;
-  Schedule_Instrument(g_key_track, g_key_voice, note, instr, 0, FALSE, FALSE, 1, volume,
-                      Song_Position, Pattern_Line);
+  ptk_key_off(instr);
+  const int track = g_home[instr], voice = take_key_voice(track);
+  g_keys[instr] = {track, voice};
+  g_off_waits.erase(std::remove(g_off_waits.begin(), g_off_waits.end(), std::make_pair(track, voice)), g_off_waits.end());
+  sp_Tvol_Mod[track] = 1.0f;
+  Schedule_Instrument(track, voice, note, instr, 0, FALSE, FALSE, 1, volume, Song_Position, Pattern_Line);
 }
 
 // A key on a 303 unit: one note of the unit, as Fire303 starts it and Go303 plays a step, on the
@@ -333,7 +361,7 @@ EMSCRIPTEN_KEEPALIVE void ptk_key_on(int instr, int note, float volume) {
 EMSCRIPTEN_KEEPALIVE void ptk_key_on_303(int unit, int note, float volume) {
 #if defined(PTK_303)
   if (unit < 0 || unit > 1) return;
-  ptk_key_off();
+  ptk_key_off_303(unit);
   if (unit == 0) track3031 = g_home303[0]; else track3032 = g_home303[1];
   gear303& e = tb303engine[unit];
   para303& p = tb303[unit];
@@ -350,7 +378,7 @@ EMSCRIPTEN_KEEPALIVE void ptk_key_on_303(int unit, int note, float volume) {
   e.tbNoteOn(note, &p);
   p.flag[pat][0] = keep0; p.flag[pat][last] = keepLast;
   e.tbPattern = 255;
-  g_key_303 = unit;
+  g_key_303[unit] = true;
 #endif
 }
 

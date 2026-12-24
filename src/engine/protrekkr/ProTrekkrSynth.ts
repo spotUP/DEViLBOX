@@ -27,7 +27,6 @@ export class ProTrekkrSynth implements DevilboxSynth {
   private engine: ProTrekkrEngine;
   readonly output: GainNode;
   readonly name = 'ProTrekkrSynth';
-  private loadedFor: ArrayBuffer | null = null;
   private instrumentNumber: number;
   private unit303: 0 | 1 | undefined;
 
@@ -53,9 +52,7 @@ export class ProTrekkrSynth implements DevilboxSynth {
   /** The loaded song's bytes become the engine's keyboard copy (once per song). */
   private loadModule(): void {
     const data = useFormatStore.getState().protrekkrFileData;
-    if (!data || data === this.loadedFor) return;
-    this.engine.previewLoad(data.slice(0));
-    this.loadedFor = data;
+    if (!data || !this.engine.previewLoad(data)) return;
     // The voice opens the original file; the store holds the edits made since, the same push as an edit.
     for (const inst of getInstrumentStoreRefOrNull()?.getState().instruments ?? []) {
       if (inst.synthType === 'ProTrekkrSynth' && inst.parameters) this.engine.setInstrumentParams(inst.id - 1, inst.parameters);
@@ -74,7 +71,7 @@ export class ProTrekkrSynth implements DevilboxSynth {
     if (this.unit303 !== undefined) this.engine.noteOn(this.instrumentNumber, ptk303ToneForKey(midi), velocity, time, this.unit303);
     else this.engine.noteOn(this.instrumentNumber, protrekkrNoteForKey(midi), velocity, time);
   }
-  triggerRelease(_note?: string | number, time?: number): void { this.engine.noteOff(time); }
+  triggerRelease(_note?: string | number, time?: number): void { this.engine.noteOff(time, this.instrumentNumber, this.unit303); }
   releaseAll(): void { this.engine.noteOff(); }
   dispose(): void {
     releaseEngineOutput(this.engine.output, this.output);

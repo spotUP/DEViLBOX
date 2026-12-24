@@ -59,7 +59,7 @@ export interface ProTrekkrModule {
   _ptk_log_ptr(): number;
   _ptk_key_open(ptr: number, size: number): number;
   _ptk_key_on(instrument: number, note: number, volume: number): void;
-  _ptk_key_off(): void;
+  _ptk_key_off(instrument: number): void;
   /** Song fields (master, reverb, track FX, samples, MIDI, 303): id by name, index per field. Edits survive restarts and save. */
   _ptk_field_count(): number;
   _ptk_field_name(id: number): number;

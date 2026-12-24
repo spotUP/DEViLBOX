@@ -67,11 +67,16 @@ class ProTrekkrProcessor extends AudioWorkletProcessor {
       case 'previewLoad': this.previewReady = this.previewLoad(data.buffer); break;
       case 'noteOn':
         await this.previewReady;
-        if (this.previewOn) { this.pqlen = 0; this.pfrac = 0; if (data.unit303 !== undefined) this.previewModule._ptk_key_on_303(data.unit303, data.note, data.volume); else this.previewModule._ptk_key_on(data.instrument - 1, data.note, data.volume); }
+        if (!this.previewOn) break;
+        // The queue goes on: another instrument's key may be sounding in it.
+        if (data.unit303 !== undefined) this.previewModule._ptk_key_on_303(data.unit303, data.note, data.volume);
+        else this.previewModule._ptk_key_on(data.instrument - 1, data.note, data.volume);
         break;
       case 'noteOff':
         await this.previewReady;
-        if (this.previewOn) this.previewModule._ptk_key_off();
+        if (!this.previewOn) break;
+        if (data.unit303 !== undefined) this.previewModule._ptk_key_off_303(data.unit303);
+        else this.previewModule._ptk_key_off((data.instrument ?? 0) - 1);   // no instrument: every key
         break;
       case 'setCell': {
         // Live edit: the cell's 42 raw bytes; the shim keeps it across restart (song end, stop).

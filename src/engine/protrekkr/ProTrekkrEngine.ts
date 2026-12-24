@@ -183,16 +183,23 @@ export class ProTrekkrEngine extends WASMChannelOutputsEngine {
     this.workletNode?.port.postMessage({ type: 'setField', name, index, value });
   }
 
-  /** Hand the worklet the song's bytes for its keyboard copy of the module. */
-  previewLoad(buffer: ArrayBuffer): void {
+  /** The song bytes the worklet's keyboard copy of the module holds. */
+  private _previewSource: ArrayBuffer | null = null;
+  /** Hand the worklet the song's bytes for its keyboard copy of the module. All instruments share the copy: false
+   *  when it holds this song already, since loading it again would end the keys that sound. */
+  previewLoad(buffer: ArrayBuffer): boolean {
+    if (buffer === this._previewSource) return false;
+    this._previewSource = buffer;
     this.postKey({ type: 'previewLoad', buffer });
+    return true;
   }
   /** One key: the 1-based instrument (the cell's instrument byte) at the replayer's raw note number, volume 0..1. */
   /** `unit303`: play the note on that 303 unit (`note` is then the unit's tone, C-2 = 0) instead of `instrument`. */
   noteOn(instrument: number, note: number, volume: number, atTime?: number, unit303?: 0 | 1): void {
     this.postKey({ type: 'noteOn', atTime, instrument, note, volume, unit303 });
   }
-  noteOff(atTime?: number): void { this.postKey({ type: 'noteOff', atTime }); }
+  /** Lets go of the key of `instrument` (1-based) or of `unit303`, of every key without them. */
+  noteOff(atTime?: number, instrument?: number, unit303?: 0 | 1): void { this.postKey({ type: 'noteOff', atTime, instrument, unit303 }); }
 
   /** Live edit: a cell's 42 raw bytes into the playing song (ptk_set_cell, kept across the restart at song end). */
   setCell(pattern: number, row: number, track: number, bytes: Uint8Array): void {
