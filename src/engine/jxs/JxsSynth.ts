@@ -57,7 +57,7 @@ export class JxsSynth implements DevilboxSynth {
     this.loadModule();
     this.engine.noteOn(this.instrumentNumber, jxsNoteForKey(typeof note === 'string' ? noteToMidi(note) : note), time);
   }
-  triggerRelease(_note?: string | number, time?: number): void { this.engine.noteOff(time); }
+  triggerRelease(_note?: string | number, time?: number): void { this.engine.noteOff(time, this.instrumentNumber); }
   releaseAll(): void { this.engine.noteOff(); }
   dispose(): void {
     releaseEngineOutput(this.engine.output, this.output);

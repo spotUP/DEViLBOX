@@ -162,8 +162,9 @@ export class Sd2Engine extends WASMSingletonBase {
     this.postKey({ type: 'noteOn', instrument, note, velocity });
   }
 
-  noteOff(): void {
-    this.postKey({ type: 'noteOff' });
+  /** Releases the key of `instrument` (0-based), every key without it: each keyed instrument has its own voice. */
+  noteOff(instrument?: number): void {
+    this.postKey({ type: 'noteOff', instrument });
   }
 
   async save(): Promise<ArrayBuffer | null> {

@@ -24,6 +24,7 @@ class JxsProcessor extends AudioWorkletProcessor {
     this.drained = false;
     // Keyboard preview: a second copy of the module (voice 0 only), rendered apart from the song at 44.1 kHz.
     this.previewOn = false;   // the copy is made in the WASM
+    this.keyHeld = false;     // a keyboard key is down
     this.previewKey = null;   // the module bytes the copy was made from
     this.previewPtr = 0;      // stereo frames the copy renders into
     this.pq = new Float32Array(1024);
@@ -74,8 +75,8 @@ class JxsProcessor extends AudioWorkletProcessor {
       case 'pause': this.playing = !this.playing; break;
       case 'setMuteMask': this.muteMask = data.mutedVoices >>> 0; break;
       case 'previewLoad': this.previewLoad(data.buffer); break;
-      case 'noteOn': if (this.previewOn) { this.pqlen = 0; this.pfrac = 0; this.module._jxs_preview_note(data.instrument, data.note); } break;
-      case 'noteOff': if (this.previewOn) this.module._jxs_preview_stop(); break;
+      case 'noteOn': if (this.previewOn) { if (!this.keyHeld) { this.pqlen = 0; this.pfrac = 0; } this.keyHeld = true; this.module._jxs_preview_note(data.instrument, data.note); } break;
+      case 'noteOff': if (this.previewOn) this.keyHeld = !!this.module._jxs_preview_stop(data.instrument ?? 0); break;
       case 'dispose': this.cleanup(); break;
     }
   }
@@ -92,10 +93,11 @@ class JxsProcessor extends AudioWorkletProcessor {
     this.previewOn = m._jxs_preview_open(ptr, bytes.length) === 1;
     m._free(ptr);
     this.previewKey = this.previewOn ? buffer : null;
+    this.keyHeld = false;
     this.pqlen = 0; this.pfrac = 0;
   }
 
-  /** Keyboard voice: the preview copy's voice 0, resampled and added to both sides. */
+  /** Keyboard voice: the preview copy's keyed voices, resampled and added to both sides. */
   addPreview(outputL, outputR, n) {
     if (!this.previewOn || !this.previewPtr) return;
     const m = this.module;

@@ -193,7 +193,10 @@ typedef struct Sd2Module {
     float frames_per_tick;
     float frames_until_tick;
     uint32_t channel_mask;
-    bool preview;                // keyboard note on voice 0: the sequencer stands still
+    bool preview;                // keyboard notes on voices of their own: the sequencer stands still
+    int key_instrument[4];   // the key each voice holds: instrument + 1, 0 = none
+    uint32_t key_age[4];
+    uint32_t key_count;
     bool ended;
 } Sd2Module;
 
@@ -1496,15 +1499,16 @@ static void mix_voices(Sd2Module* mod, float* stereo, size_t frames) {
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// A keyboard note: voice 0 alone, through the replayer's own per-tick Effect and mixer.
+// Keyboard notes: the keyed voices alone, through the replayer's own per-tick Effect and mixer.
 static size_t sd2_render_preview_internal(Sd2Module* mod, float* stereo, size_t frames) {
     uint32_t saved_mask = mod->channel_mask;
-    mod->channel_mask = 1;
+    mod->channel_mask = 0;
+    for (int v = 0; v < 4; v++) if (mod->key_instrument[v]) mod->channel_mask |= 1u << v;
 
     size_t pos = 0;
     while (pos < frames) {
         if (mod->frames_until_tick <= 0.0f) {
-            do_effect(mod, &mod->voices[0], &mod->voice_render[0]);
+            for (int v = 0; v < 4; v++) if (mod->key_instrument[v]) do_effect(mod, &mod->voices[v], &mod->voice_render[v]);
             mod->frames_until_tick += mod->frames_per_tick;
         }
 
@@ -1967,14 +1971,30 @@ int sd2_get_instrument_count(const Sd2Module* mod) {
     return mod->instrument_count;
 }
 
+// The voice a key plays on: the one its instrument holds, else a free one (left pair first), else the oldest.
+static int sd2_key_voice(const Sd2Module* mod, int instrument) {
+    static const int order[4] = { 0, 3, 1, 2 };
+    int free_voice = -1, oldest = 0;
+    for (int i = 0; i < 4; i++) {
+        int v = order[i];
+        if (mod->key_instrument[v] == instrument + 1) return v;
+        if (free_voice < 0 && !mod->key_instrument[v]) free_voice = v;
+        if (mod->key_age[v] < mod->key_age[oldest]) oldest = v;
+    }
+    return free_voice >= 0 ? free_voice : oldest;
+}
+
 void sd2_preview_note_on(Sd2Module* mod, int instrument, int note, int velocity) {
     if (mod == nullptr) return;
     if (instrument < 0 || instrument >= mod->instrument_count) return;
     if (note < 1 || note >= (int)PERIODS_COUNT) return;
     (void)velocity; // volume is the instrument's envelope, as in the song
 
-    VoiceInfo* vi = &mod->voices[0];
-    VoiceRender* vr = &mod->voice_render[0];
+    int voice = sd2_key_voice(mod, instrument);
+    VoiceInfo* vi = &mod->voices[voice];
+    VoiceRender* vr = &mod->voice_render[voice];
+    mod->key_instrument[voice] = instrument + 1;
+    mod->key_age[voice] = ++mod->key_count;
 
     // The row start of a pattern cell "note, instrument" (get_note2 + play_voice), no transposes.
     vi->current_note = (uint16_t)note;
@@ -1985,22 +2005,29 @@ void sd2_preview_note_on(Sd2Module* mod, int instrument, int note, int velocity)
     vi->instrument_transpose = 0;
     play_voice(mod, vi, vr);
 
-    // The replayer runs Effect in the tick that starts the note.
+    // The replayer runs Effect in the tick that starts the note. A key already held keeps its own tick time.
+    bool others = false;
+    for (int v = 0; v < 4; v++) if (v != voice && mod->key_instrument[v]) others = true;
+    if (mod->preview && others) do_effect(mod, vi, vr);
+    else mod->frames_until_tick = 0.0f;
     mod->preview = true;
-    mod->frames_until_tick = 0.0f;
 }
 
-void sd2_preview_note_off(Sd2Module* mod) {
-    if (mod == nullptr) return;
-    VoiceInfo* vi = &mod->voices[0];
-    VoiceRender* vr = &mod->voice_render[0];
+bool sd2_preview_note_off(Sd2Module* mod, int instrument) {
+    if (mod == nullptr) return false;
 
-    // Cut the voice, as the next note does; the song resumes.
+    // Cut the voice, as the next note does; the song resumes after the last key.
     mod->preview = false;
-    vi->envelope_state = EnvelopeState_Release;
-    vr->volume = 0;
-    vi->sample_volume = 0;
-    voice_render_mute(vr);
+    for (int v = 0; v < 4; v++) {
+        if (!mod->key_instrument[v]) continue;
+        if (instrument >= 0 && mod->key_instrument[v] != instrument + 1) { mod->preview = true; continue; }
+        mod->key_instrument[v] = 0;
+        mod->voices[v].envelope_state = EnvelopeState_Release;
+        mod->voices[v].sample_volume = 0;
+        mod->voice_render[v].volume = 0;
+        voice_render_mute(&mod->voice_render[v]);
+    }
+    return mod->preview;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

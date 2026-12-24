@@ -1,7 +1,7 @@
 /**
  * AmigaHybridKeyEngine.ts - the keyboard voice of Amiga Hybrid songs (.hyb).
  *
- * A second worklet node holds the open song still and plays the key's instrument on its first track, so the playing song
+ * A second worklet node holds the open song still and plays each keyed instrument on a track of its own, so the playing song
  * on AmigaHybridEngine is not touched.
  */
 import { getDevilboxAudioContext } from '@/utils/audio-context';
@@ -15,10 +15,8 @@ import { AmigaHybridEngine } from './AmigaHybridEngine';
 export class AmigaHybridKeyEngine extends AmigaHybridEngine implements WholeSongKeyboardEngine {
   readonly takesNotes = true;
   private static keyInstance: AmigaHybridKeyEngine | null = null;
-  /** Bumped by every key: only the last one starts. */
-  private key = 0;
-  /** The key still waiting for the wasm: its release follows it. */
-  private attack: Promise<void> | null = null;
+  /** Each instrument's last key: it starts when the wasm is there, its release follows it, a newer key replaces it. */
+  private attacks = new Map<number, Promise<void>>();
   /** The file the node holds. */
   private file: ArrayBuffer | null = null;
   /** The patches the node holds, as text to compare. */
@@ -35,7 +33,11 @@ export class AmigaHybridKeyEngine extends AmigaHybridEngine implements WholeSong
     return !!AmigaHybridKeyEngine.keyInstance && !AmigaHybridKeyEngine.keyInstance._disposed;
   }
 
-  private sounding = false;
+  /** Every keyed instrument has its own voice in the replayer. */
+  get keyVoicePerInstrument(): boolean { return true; }
+
+  /** The instruments whose key is down. */
+  private sounding = new Set<number>();
   private updating = false;
   private unfollow: Array<() => void> = [];
 
@@ -54,12 +56,12 @@ export class AmigaHybridKeyEngine extends AmigaHybridEngine implements WholeSong
 
   /** A held key follows the panel. Several store writes in one go send one song. */
   private readonly update = (): void => {
-    if (!this.sounding || this.updating) return;
+    if (!this.sounding.size || this.updating) return;
     this.updating = true;
     void getAmigaHybridWasm()
       .then((m) => {
         this.updating = false;
-        if (this.sounding && !this._disposed) this.sendSong(m, 'swapModule');
+        if (this.sounding.size && !this._disposed) this.sendSong(m, 'swapModule');
       })
       .catch((err) => {
         this.updating = false;
@@ -69,33 +71,40 @@ export class AmigaHybridKeyEngine extends AmigaHybridEngine implements WholeSong
 
   /** 0-based instrument, XM note, velocity 0-64. */
   noteOn(instrument: number, xmNote: number, velocity: number): void {
-    const key = ++this.key;
     if (!(getFormatStoreRefOrNull()?.getState() as { amigaHybridFileData?: ArrayBuffer | null } | undefined)?.amigaHybridFileData) return;
-    this.attack = Promise.all([getAmigaHybridWasm(), this.ready()])
+    const attack: Promise<void> = Promise.all([getAmigaHybridWasm(), this.ready()])
       .then(([m]) => {
-        if (key !== this.key || this._disposed) return;
-        this.attack = null;
-        this.sendSong(m, 'loadModule');
+        if (this.attacks.get(instrument) !== attack || this._disposed) return;
+        this.sendSong(m, this.sounding.size ? 'swapModule' : 'loadModule'); // a load would end the held keys
         this.workletNode?.port.postMessage({ type: 'noteOn', instrument: instrument + 1, note: xmNote, velocity });
-        this.sounding = true;
+        this.sounding.add(instrument);
         if (!this.unfollow.length) {
           this.unfollow = [getFormatStoreRefOrNull(), getInstrumentStoreRefOrNull()].flatMap((s) => (s ? [s.subscribe(this.update) as () => void] : []));
         }
       })
       .catch((err) => console.error('[AmigaHybridKeyEngine] the key has no sound:', err));
+    this.attacks.set(instrument, attack);
   }
 
-  noteOff(): void {
-    const key = this.key;
-    releaseAfterAttack(this.attack, () => {
-      if (key !== this.key) return;
-      this.sounding = false;
-      this.workletNode?.port.postMessage({ type: 'noteOff' });
+  /** Releases the key of `instrument`, every key without it. */
+  noteOff(_atTime?: number, instrument?: number): void {
+    if (instrument === undefined) {
+      for (const played of this.attacks.keys()) this.noteOff(undefined, played);
+      return;
+    }
+    const attack = this.attacks.get(instrument);
+    if (!attack) return;
+    releaseAfterAttack(attack, () => {
+      if (this.attacks.get(instrument) !== attack) return;
+      this.attacks.delete(instrument);
+      this.sounding.delete(instrument);
+      this.workletNode?.port.postMessage({ type: 'noteOff', instrument: instrument + 1 });
     });
   }
 
   override dispose(): void {
-    this.sounding = false;
+    this.sounding.clear();
+    this.attacks.clear();
     for (const stop of this.unfollow.splice(0)) stop();
     super.dispose();
     if (AmigaHybridKeyEngine.keyInstance === this) AmigaHybridKeyEngine.keyInstance = null;

@@ -182,7 +182,8 @@ export class JxsEngine extends WASMChannelOutputsEngine {
   noteOn(instrument: number, note: number, atTime?: number): void {
     this.postKey({ type: 'noteOn', atTime, instrument, note });
   }
-  noteOff(atTime?: number): void { this.postKey({ type: 'noteOff', atTime }); }
+  /** Releases the key of `instrument` (1-based), every key without it: each keyed instrument has its own voice. */
+  noteOff(atTime?: number, instrument?: number): void { this.postKey({ type: 'noteOff', atTime, instrument }); }
 
   onPositionUpdate(cb: (update: JxsPositionUpdate) => void): () => void {
     this._positionCallbacks.add(cb);

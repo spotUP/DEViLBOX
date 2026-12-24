@@ -131,7 +131,7 @@ const RIGS: Record<string, MakeRig> = {
     hybridWasm.ready = wasm.promise;
     useFormatStore.setState({ amigaHybridFileData: new ArrayBuffer(1) } as never);
     const e = Object.assign(Object.create(AmigaHybridKeyEngine.prototype) as Pick<AmigaHybridKeyEngine, 'noteOn' | 'noteOff'>, {
-      key: 0, attack: null, file: null, patches: '', unfollow: [() => {}], workletNode: worklet(hear), ready: async () => {},
+      sounding: new Set(), attacks: new Map(), file: null, patches: '', unfollow: [() => {}], workletNode: worklet(hear), ready: async () => {},
     });
     return {
       attack: () => e.noteOn(0, 49, 64), release: () => e.noteOff(),

@@ -23,8 +23,8 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
     this.bufferSize = 128;
     this.playing = false;
     this.preview = false;
-    this.held = false;    // a preview key is down
-    this.key = null;      // the last one
+    this.keys = [];       // the preview key each track holds, null when it holds none
+    this.keyCount = 0;
     this.quiet = 0;       // silent frames since the last sound of a preview
     this.lastOrder = -1;
     this.lastRow = -1;
@@ -70,6 +70,18 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
     if (!this.preview) this.port.postMessage({ type: 'tracks', tracks: Math.min(SCOPES, this.module._hy_wasm_tracks()) });
   }
 
+  /** The track of a key: the one its instrument holds, else a free one, else the one with the oldest key. */
+  keyTrack(instrument) {
+    let free = -1, oldest = 0;
+    for (let t = 0; t < this.module._hy_wasm_tracks(); t++) {
+      const key = this.keys[t];
+      if (key?.instrument === instrument) return t;
+      if (!key) { if (free < 0) free = t; }
+      else if (key.age < (this.keys[oldest]?.age ?? Infinity)) oldest = t;
+    }
+    return free >= 0 ? free : oldest;
+  }
+
   /** The song stands still: the cost meter has nothing to show. */
   endLoad() {
     if (!this.preview) this.port.postMessage({ type: 'load', counts: null });
@@ -106,6 +118,7 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
       switch (data.type) {
         case 'loadModule':
           this.playing = false;
+          this.keys = [];
           this.open(data.moduleData);
           this.preview = !!data.previewOnly;
           if (this.preview) m._hy_wasm_set_pos(-1, 0);
@@ -121,7 +134,8 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
             this.open(data.moduleData);
             if (this.preview) {
               m._hy_wasm_set_pos(-1, 0);
-              if (this.held) m._hy_wasm_note_on(0, this.key.instrument, this.key.note, this.key.velocity);
+              this.keys.length = Math.min(this.keys.length, m._hy_wasm_tracks());
+              this.keys.forEach((key, track) => { if (key) m._hy_wasm_note_on(track, key.instrument, key.note, key.velocity); });
             } else m._hy_wasm_set_pos(order, row);
             this.showTracks();
           }
@@ -135,15 +149,20 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
         case 'setMuteMask': // bit N set = track N+1 audible; the wasm keeps it across loads
           m._hy_wasm_set_mute_mask(data.mask >>> 0);
           break;
-        case 'noteOn':
-          m._hy_wasm_note_on(0, data.instrument, data.note, data.velocity);
-          this.key = data;
-          this.held = this.playing = true;
+        case 'noteOn': { // each keyed instrument on a track of its own
+          const track = this.keyTrack(data.instrument);
+          m._hy_wasm_note_on(track, data.instrument, data.note, data.velocity);
+          this.keys[track] = { instrument: data.instrument, note: data.note, velocity: data.velocity, age: ++this.keyCount };
+          this.playing = true;
           this.quiet = 0;
           break;
-        case 'noteOff':
-          this.held = false;
-          m._hy_wasm_note_off(0);
+        }
+        case 'noteOff': // without an instrument: every key
+          this.keys.forEach((key, track) => {
+            if (!key || (data.instrument !== undefined && key.instrument !== data.instrument)) return;
+            m._hy_wasm_note_off(track);
+            this.keys[track] = null;
+          });
           break;
         case 'stop':
           this.playing = false;
@@ -194,7 +213,7 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
     }
     if (this.preview) {
       // An echo may be silent for a moment; after a second without sound the preview costs nothing.
-      this.quiet = this.held || peak > 0.001 ? 0 : this.quiet + n;
+      this.quiet = this.keys.some(Boolean) || peak > 0.001 ? 0 : this.quiet + n;
       if (this.quiet > sampleRate) this.playing = false;
       return true;
     }

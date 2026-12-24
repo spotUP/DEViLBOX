@@ -162,7 +162,7 @@ export class SidMonSynth implements DevilboxSynth {
 
   triggerRelease(_note?: string | number, time?: number): void {
     if (this._disposed) return;
-    if (this._songSlot > 0) { releaseAfterAttack(this._attack, () => Sd2Engine.getInstance().noteOff()); return; }
+    if (this._songSlot > 0) { releaseAfterAttack(this._attack, () => Sd2Engine.getInstance().noteOff(this._songSlot - 1)); return; }
     if (this._playerHandle < 0) {
       afterVoiceSetup(this._setup, () => this._playerHandle >= 0, () => this.triggerRelease(_note, time));
       return;

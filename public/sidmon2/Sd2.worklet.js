@@ -197,8 +197,7 @@ class Sd2Processor extends AudioWorkletProcessor {
 
       case 'noteOff':
         if (this.module && typeof this.module._sd2_note_off === 'function') {
-          this.module._sd2_note_off();
-          this.previewActive = false;
+          this.previewActive = !!this.module._sd2_note_off(data.instrument ?? -1);
         }
         break;
 

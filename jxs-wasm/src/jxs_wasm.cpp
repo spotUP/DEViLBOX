@@ -87,6 +87,8 @@ EMSCRIPTEN_KEEPALIVE void jxs_close(void) {
  * song's own State. The song is frozen (no rows advance); the replayer's own strike, instrument update and
  * effects run, so a key sounds as the song plays that instrument. ---- */
 static State* g_pv = nullptr;
+static int g_key[16];            // the key each voice holds: its instrument, 0 = none
+static unsigned g_key_age[16], g_key_count;
 
 /* 1 when the preview copy is ready. Replaces any earlier copy. */
 EMSCRIPTEN_KEEPALIVE int jxs_preview_open(const uint8_t* data, int size) {
@@ -100,22 +102,45 @@ EMSCRIPTEN_KEEPALIVE int jxs_preview_open(const uint8_t* data, int size) {
     g_pv = nullptr;
     return 0;
   }
-  for (int c = 0; c < 16; ++c) g_pv->ch[c].instr = 0;
+  for (int c = 0; c < 16; ++c) {
+    g_pv->ch[c].instr = 0;
+    g_pv->echoamt[c] = g_pv->echoamt[0];   // an instrument sounds the same on every keyed voice
+    g_key[c] = 0;
+    g_key_age[c] = 0;
+  }
   g_pv->frozen = true;
   return 1;
 }
 
-/* Play `note` (the grid's note number) of instrument `instrument` (1..I) on voice 0. */
+/* Play `note` (the grid's note number) of instrument `instrument` (1..I) on a voice of its own: the one the
+ * instrument holds, else a free one, else the oldest. */
 EMSCRIPTEN_KEEPALIVE void jxs_preview_note(int instrument, int note) {
   if (!g_pv || instrument < 1 || instrument > g_pv->song.I) return;
-  Channel& h = g_pv->ch[0];
+  int own = -1, free_voice = -1, oldest = 0;
+  for (int c = 0; c < g_pv->N; ++c) {
+    if (g_key[c] == instrument) own = c;
+    if (free_voice < 0 && !g_key[c]) free_voice = c;
+    if (g_key_age[c] < g_key_age[oldest]) oldest = c;
+  }
+  const int voice = own >= 0 ? own : free_voice >= 0 ? free_voice : oldest;
+  g_key[voice] = instrument;
+  g_key_age[voice] = ++g_key_count;
+  Channel& h = g_pv->ch[voice];
   h.instr = 0;
   h.sample = nullptr;
   strike(*g_pv, h, note, instrument);
 }
 
-EMSCRIPTEN_KEEPALIVE void jxs_preview_stop(void) {
-  if (g_pv) g_pv->ch[0].instr = 0;
+/* Release the key of `instrument` (1..I), every key when it is 0. 1 while another key is held. */
+EMSCRIPTEN_KEEPALIVE int jxs_preview_stop(int instrument) {
+  int held = 0;
+  for (int c = 0; g_pv && c < 16; ++c) {
+    if (!g_key[c]) continue;
+    if (instrument && g_key[c] != instrument) { held = 1; continue; }
+    g_pv->ch[c].instr = 0;
+    g_key[c] = 0;
+  }
+  return held;
 }
 
 /* Stereo float frames of the preview (silence while no note sounds). */

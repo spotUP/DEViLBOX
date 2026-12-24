@@ -125,15 +125,16 @@ EXPORT void sd2_note_on(int instrument, int note, int velocity) {
     /* Validate note (1-72 range) */
     if (note < 1 || note > 72) note = 25; /* default to C-3 */
 
-    /* Set up voice 0 for preview using sd2_preview_note_on */
+    /* The key plays on a voice of its own */
     sd2_preview_note_on(g_module, inst_idx, note, velocity);
     g_preview_active = 1;
 }
 
-EXPORT void sd2_note_off(void) {
-    if (!g_module) return;
-    sd2_preview_note_off(g_module);
-    g_preview_active = 0;
+/* instrument -1: every key. 1 while another key is held. */
+EXPORT int sd2_note_off(int instrument) {
+    if (!g_module) return 0;
+    g_preview_active = sd2_preview_note_off(g_module, instrument) ? 1 : 0;
+    return g_preview_active;
 }
 
 EXPORT int sd2_render_preview(float *buf, int frames) {

@@ -38,7 +38,8 @@ void sd2_set_cell(Sd2Module* module, int track_idx, int row,
 // Instrument preview API
 int sd2_get_instrument_count(const Sd2Module* module);
 void sd2_preview_note_on(Sd2Module* module, int instrument, int note, int velocity);
-void sd2_preview_note_off(Sd2Module* module);
+// Releases the key of `instrument` (0-based), every key when it is negative. True while another key is held.
+bool sd2_preview_note_off(Sd2Module* module, int instrument);
 
 // Serialize module to binary (caller must free *out_data)
 uint32_t sd2_serialize(const Sd2Module* module, uint8_t** out_data);
