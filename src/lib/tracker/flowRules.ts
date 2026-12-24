@@ -15,6 +15,8 @@ export interface FlowRules {
   dxxBcd: boolean;
   /** EEx pattern delay runs (the row repeats x more times). */
   patternDelay: boolean;
+  /** Bxx counts positions from 1, and B00 and BFF go to the next one. Absent: Bxx counts from 0. */
+  jumpFrom1?: boolean;
   /** Cells that keep the format's own effect numbers: a cell effect as the flow command the walks know. Absent: cells hold those already. */
   native?: (typ: number, param: number) => FlowEffect;
 }
@@ -51,8 +53,21 @@ function psycleFlowEffect(typ: number, param: number): FlowEffect {
   return [0, 0];
 }
 
+/**
+ * SynTracker (third-party/nuade/players/syntracker/syntracker.c apply_effect); effTyp is 0x600 + the command letter.
+ * S sets the ticks per row (any value, 0 does nothing), B jumps to a position, B00 to the next one. No other letter
+ * moves the song.
+ * shortcut: the player ignores a B past the last position, this rule does not know the song length; pass it when a song has one.
+ */
+function synTrackerFlowEffect(typ: number, param: number): FlowEffect {
+  if (typ === 0x653) return [PSA_FX.speed, param];
+  if (typ === 0x642) return param === 0 ? [0xd, 0] : [0xb, param];
+  return [0, 0];
+}
+
 const NATIVE_FLOW: Readonly<Record<string, FlowRules['native']>> = {
   ems: emsFlowEffect, davidHanney: noFlowEffect, fashionTracker: noFlowEffect,
+  synTracker: synTrackerFlowEffect,
 };
 
 /** The own-number rule of a layout's cells, for readers that know only the format id (the grid worker). */
@@ -66,11 +81,11 @@ export type FlowSong = Pick<TrackerSong, 'format'> & Partial<Pick<TrackerSong, '
  * F00 is ignored where libopenmpt plays the song (OpenMPT Snd_fx.cpp SetSpeed:
  * `if(param > 0)`; the XM stop is MODPLUG_TRACKER-only, not in libopenmpt):
  * MOD (also NoiseTracker / Startrekker and The Player 4, UADE pt_speednull), XM, S3M A00, IT A00,
- * DigiBooster 1 (Load_digi.cpp reads ProTracker's numbers).
+ * DigiBooster 1 (Load_digi.cpp reads ProTracker's numbers). Digital Sound Studio ignores it too (dss.c dss_eff_set_speed).
  * ProTracker 4.1 MODs play in libpt4 (pt_RpSetSpeedStop) and HVL / AHX in
  * hively (replay.c: F00 -> SongEndReached): they stop. Other formats keep the stop.
  */
-const F00_IGNORED: ReadonlySet<string> = new Set(['MOD', 'XM', 'S3M', 'IT', 'DIGI']);
+const F00_IGNORED: ReadonlySet<string> = new Set(['MOD', 'XM', 'S3M', 'IT', 'DIGI', 'DSS']);
 
 /** Note-number formats whose Dxx is BCD in the original player: FT2 ft2_replayer.c patternBreak, OpenMPT Load_s3m.cpp 'C', hively replay.c 0xd. */
 const DXX_BCD_NOTE_FORMATS: ReadonlySet<string> = new Set(['XM', 'S3M', 'AHX', 'HVL']);
@@ -86,13 +101,16 @@ export function flowRules(song: FlowSong): FlowRules {
     f00Stops: pt41 || !F00_IGNORED.has(song.format),
     dxxBcd: (amiga && !native) || DXX_BCD_NOTE_FORMATS.has(song.format),
     patternDelay: amiga || PATTERN_DELAY_NOTE_FORMATS.has(song.format),
+    ...(song.format === 'DSS' ? { jumpFrom1: true } : {}), // dss.c dss_eff_position_jump; the importer keeps the argument as typed
     ...(native ? { native } : {}),
   };
 }
 
 /** A cell's effect as the walks and the replayer read it. */
 export function flowEffect(rules: FlowRules, typ: number, param: number): FlowEffect {
-  return rules.native ? rules.native(typ, param) : [typ, param];
+  if (rules.native) return rules.native(typ, param);
+  if (rules.jumpFrom1 && typ === 0xb) return param === 0 || param === 0xff ? [0xd, 0] : [0xb, param - 1];
+  return [typ, param];
 }
 
 /** The Dxx row the rules read from a typed parameter. */

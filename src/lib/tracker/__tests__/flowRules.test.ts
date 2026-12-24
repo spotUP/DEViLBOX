@@ -4,8 +4,11 @@ import { resolve } from 'node:path';
 import { flowRules, breakRow } from '../flowRules';
 import { orderSubsongsOf, orderSubsongStarts, playedRowsOf, timeOrderPositions, type WalkedSong } from '../orderWalk';
 import { songStateAtMs } from '../timeToPosition';
+import { parseDigiBoosterFile } from '@/lib/import/formats/DigiBoosterParser';
 import { parseEMSFile } from '@/lib/import/formats/EMSParser';
 import { parseMODFile } from '@/lib/import/formats/MODParser';
+import { parseDigitalSoundStudioFile } from '@/lib/import/formats/DigitalSoundStudioParser';
+import { parseSynTrackerFile } from '@/lib/import/formats/SynTrackerParser';
 import { parseS3MFile } from '@/lib/import/formats/S3MParser';
 import type { Pattern, TrackerCell } from '@/types/tracker';
 import { TrackerReplayer, type TrackerSong } from '@/engine/TrackerReplayer';
@@ -208,6 +211,41 @@ describe('flowRules', () => {
       expect(timeOrderPositions(s).positions.map((p) => p.index), name).toEqual(Array.from({ length: orders }, (_, i) => i));
       expect(s.initialSpeed).toBe(7);
       expect(orderSubsongStarts(s), name).toEqual([0]);
+    }
+  });
+
+  const load = (dir: string, name: string): ArrayBuffer => new Uint8Array(readFileSync(resolve('public/data/songs', dir, name))).buffer;
+
+  // Player seconds: third-party/nuade/players/{syntracker,dss} rendered headless until the song goes round (2026-12-24).
+  it('SynTracker real songs: S sets the ticks per row, B jumps, so the shown length is the player\'s', () => {
+    for (const [name, seconds, loopTo] of [['billich (it-03).synmod', 63.98, 13], ['curious thoughts.synmod', 65.7, 1]] as const) {
+      const s = parseSynTrackerFile(load('syntracker', name), name);
+      const walk = timeOrderPositions(s);
+      expect(Math.abs(walk.positions.at(-1)!.end - seconds), name).toBeLessThan(0.15);
+      expect(walk.loopTo, name).toEqual({ pos: loopTo, row: 0 });
+      expect(orderSubsongStarts(s), name).toEqual([0]);
+    }
+  });
+
+  it('SynTracker: B00 goes to the next position, S00 does nothing, in walk and seek', () => {
+    const own = (cells: Record<number, TrackerCell>) => ({ ...song('MOD', cells), uadePatternLayout: { formatId: 'synTracker' } }) as unknown as WalkedSong;
+    expect(both(own({ 2: fx(0x653, 0), 4: fx(0x642, 0) }))).toEqual({ walkOrders: 2, firstRows: 5, seek: [1, 0] });
+  });
+
+  it('Digital Sound Studio real song: BFF goes to the next position, B counts from 1', () => {
+    const s = parseDigitalSoundStudioFile(new Uint8Array(load('digital-sound-studio', 'doxtro3.dss')), 'doxtro3.dss')!;
+    const walk = timeOrderPositions(s);
+    expect(walk.positions.map((p) => p.index)).toEqual(Array.from({ length: 15 }, (_, i) => i));
+    expect(Math.abs(walk.positions.at(-1)!.end - 54.7)).toBeLessThan(0.15);
+    expect(walk.loopTo).toEqual({ pos: 5, row: 0 });
+    expect(both(song('DSS', { 2: fx(0xF, 0), 4: fx(0xB, 0) }))).toEqual({ walkOrders: 2, firstRows: 5, seek: [1, 0] });
+  });
+
+  it('EEx pattern delay is in the tempo seconds (the Song Metadata length), as in the header length', () => {
+    const real = parseDigiBoosterFile(load('digibooster', 'the day after.digi'), 'the day after.digi');
+    for (const s of [real, song('MOD', { 4: fx(0xE, 0xE3) })]) {
+      const walk = timeOrderPositions(s);
+      expect(walk.tempoSeconds.reduce((n, t) => n + t.seconds, 0)).toBeCloseTo(walk.positions.at(-1)!.end, 6);
     }
   });
 });

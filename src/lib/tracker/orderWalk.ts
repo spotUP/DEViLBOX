@@ -51,7 +51,7 @@ export interface OrderWalk {
   positions: TrackerOrderPosition[];
   /** Per played position, the start time of each played row: index i = pattern row startRow + i. */
   rowTimes: number[][];
-  /** Seconds spent at each speed / tick-tempo pair. */
+  /** Seconds spent at each speed / tick-tempo pair, EEx delay included: together the length of the walk. */
   tempoSeconds: Array<{ speed: number; bpm: number; seconds: number }>;
   /** Fxx speed / tempo commands met on the walk. */
   tempoCommands: number;
@@ -205,7 +205,7 @@ export function timeOrderPositions(
       tick += speed * (1 + delay);
       const g = Math.floor(r / TEMPO_GROUP_ROWS);
       if (g !== group.key || bpm !== group.bpm) { flushGroup(); group.key = g; group.bpm = bpm; }
-      group.ticks += speed; group.rows++; group.seconds += rowDt;
+      group.ticks += speed; group.rows++; group.seconds += rowDt * (1 + delay);
       if (loopTo !== null) break; // E6x: the loop goes back before any break or jump of the row
       if (jump !== null || brk !== null) {
         if (jump !== null) {

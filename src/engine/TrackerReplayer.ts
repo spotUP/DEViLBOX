@@ -137,6 +137,7 @@ export type TrackerFormat =
   | 'OKT'   // Oktalyzer
   | 'MED'   // OctaMED / MED
   | 'DIGI'  // DigiBooster
+  | 'DSS'   // Digital Sound Studio (own WASM player)
   | 'DBM'   // DigiBooster Pro (.dbm)
   | 'FC'    // Future Composer 1.3/1.4
   // FlodJS-enhanced native parsers

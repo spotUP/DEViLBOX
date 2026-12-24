@@ -40,7 +40,7 @@
  */
 
 import { songNameFromFilename } from '../songNameFromFilename';
-import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
+import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import { createSamplerInstrument } from './AmigaUtils';
 import type { UADEChipRamInfo } from '@/types/instrument';
@@ -556,7 +556,7 @@ export function parseDigitalSoundStudioFile(bytes: Uint8Array, filename: string)
 
     return {
       name: `${moduleName} [Digital Sound Studio]`,
-      format: 'DSS' as TrackerFormat,
+      format: 'DSS',
       patterns: trackerPatterns,
       instruments,
       songPositions: positions.map(p => p),
