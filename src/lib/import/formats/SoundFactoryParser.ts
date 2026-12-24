@@ -65,6 +65,7 @@
  * Extensions: .psf
  */
 
+import { fileSubsongsField, type FileSubsongs } from '@/lib/import/fileSubsongs';
 import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
@@ -366,8 +367,18 @@ function fetchInstrument(opcodes: Uint8Array, offset: number): PSFInstrument {
  * Parse a Sound Factory (.psf) file and return a TrackerSong.
  * Returns null if the file cannot be parsed.
  */
-export function parseSoundFactoryFile(bytes: Uint8Array, filename: string): TrackerSong | null {
-  return parseSoundFactoryWithEffects(bytes, filename)?.song ?? null;
+export function parseSoundFactoryFile(bytes: Uint8Array, filename: string, tunes?: FileSubsongs): TrackerSong | null {
+  const song = parseSoundFactoryWithEffects(bytes, filename, tunes?.current ?? 0)?.song;
+  return song ? { ...song, ...(tunes ? fileSubsongsField(tunes) : {}) } : null;
+}
+
+/** Subsongs in the file: the voice masks in use, as the player counts them (soundfactory.c song_infos); 0 when it is another format. */
+export function soundFactorySubsongCount(bytes: Uint8Array): number {
+  return isSoundFactoryFormat(bytes) ? bytes.subarray(4, 20).filter((mask) => mask !== 0).length : 0;
+}
+
+export function soundFactorySubsongAudible(bytes: Uint8Array, subsong: number): boolean {
+  return parseSoundFactoryWithEffects(bytes, 'probe.psf', subsong)?.voiceEvents.some((events) => events.some((e) => e.isNote)) ?? false;
 }
 
 /** The parse plus, per voice, the file offset of every effect operand cell (global row -> slot offsets, -1 none). */
@@ -410,7 +421,8 @@ export interface SoundFactoryParse {
   effectCounts: Map<number, { seen: number; placed: number }>;
 }
 
-export function parseSoundFactoryWithEffects(bytes: Uint8Array, filename: string): SoundFactoryParse | null {
+/** @param subsong  The song to draw, numbered from 0 over the voice masks in use (the player's sub_song). */
+export function parseSoundFactoryWithEffects(bytes: Uint8Array, filename: string, subsong = 0): SoundFactoryParse | null {
   if (!isSoundFactoryFormat(bytes)) return null;
 
   const moduleLength = u32BE(bytes, 0);
@@ -453,7 +465,8 @@ export function parseSoundFactoryWithEffects(bytes: Uint8Array, filename: string
     });
   }
 
-  if (songInfoList.length === 0) return null;
+  const chosenSong = songInfoList[subsong];
+  if (!chosenSong) return null;
 
   // ── Load opcode stream ─────────────────────────────────────────────────
   const opcodeLen = moduleLength > HEADER_SIZE ? moduleLength - HEADER_SIZE : 0;
@@ -679,8 +692,7 @@ export function parseSoundFactoryWithEffects(bytes: Uint8Array, filename: string
     return null;
   }
 
-  // ── Build patterns from first sub-song ───────────────────────────────
-  const song0 = songInfoList[0];
+  // ── Build patterns from the chosen sub-song ──────────────────────────
   const NUM_CHANNELS = 4;
   const ROWS_PER_PATTERN = 64;
   const AMIGA_PAN = [-50, 50, 50, -50]; // LRRL
@@ -688,7 +700,7 @@ export function parseSoundFactoryWithEffects(bytes: Uint8Array, filename: string
   // Step grid (soundFactoryGrid.ts): 1 row = 1 song step on one fixed clock, notes off the step carry a delay,
   // a second note in a row goes to note column 2. File offsets stay parallel to the rows for getCellFileOffset.
   const MAX_ROWS = 16384; // safety cap to prevent browser freeze
-  const run = runSequencer(song0.opcodeStartOffsets, song0.enabledChannels);
+  const run = runSequencer(chosenSong.opcodeStartOffsets, chosenSong.enabledChannels);
   const fits = run !== null && Math.ceil(run.ticks / sfMainStep(run.events)) <= MAX_ROWS;
   const gridUnmatchedReason = fits ? undefined
     : 'This Sound Factory song neither ends nor repeats within the length the grid can hold, so no notes are shown.';

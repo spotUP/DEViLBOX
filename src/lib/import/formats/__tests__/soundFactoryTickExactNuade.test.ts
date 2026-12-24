@@ -16,6 +16,7 @@ import { getColumnField, maxNoteColumns } from '@/lib/tracker/noteColumns';
 import { parseSoundFactoryWithEffects } from '../SoundFactoryParser';
 import { SF_FX_ROW_OFFSET } from '../soundFactoryGrid';
 import { soundFactoryGridNote } from '../soundFactoryPitch';
+import { withSwappedVoicesAsSecondSubsong } from './soundFactoryTwoSubsongs';
 
 const DIR = resolve(__dirname, '../../../../../public/data/songs/soundfactory');
 const FILES = readdirSync(DIR).filter((f) => /\.psf$/i.test(f));
@@ -25,9 +26,11 @@ const FRAMES = RATE / 50;
 describe('Sound Factory grid = replayer, per tick and voice', () => {
   it('finds the corpus', () => expect(FILES.length).toBe(3));
 
-  it.each(FILES)('%s', async (name) => {
-    const bytes = new Uint8Array(readFileSync(resolve(DIR, name)));
-    const parse = parseSoundFactoryWithEffects(bytes, name)!;
+  // Every corpus song has one subsong: the second one here is the same song with its voices swapped in pairs.
+  it.each([...FILES.map((name) => [name, 0] as const), ...FILES.map((name) => [name, 1] as const)])('%s, subsong %i', async (name, subsong) => {
+    const file = new Uint8Array(readFileSync(resolve(DIR, name)));
+    const bytes = subsong ? withSwappedVoicesAsSecondSubsong(file) : file;
+    const parse = parseSoundFactoryWithEffects(bytes, name, subsong)!;
     const { song } = parse;
     expect(song.gridUnmatchedReason).toBeUndefined();
     const step = song.initialSpeed;
@@ -37,7 +40,7 @@ describe('Sound Factory grid = replayer, per tick and voice', () => {
     const h = await NuadeHeadless.create(RATE);
     h.clearFiles();
     h.open(bytes, name, 'soundfactory');
-    expect(h.start(0)).toBe(true);
+    expect(h.start(subsong)).toBe(true);
     const mismatches: string[] = [];
     const held: Array<{ note: number; slot: number } | null> = [null, null, null, null];
     let notes = 0, transposed = 0;

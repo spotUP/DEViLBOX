@@ -116,6 +116,13 @@ const FORMATS: Record<string, FileSubsongFormat> = {
     count: async (bytes) => (await import('./formats/SilmarilsParser')).silmarilsSubsongCount(new Uint8Array(bytes)),
     audible: async (bytes, subsong) => (await import('./formats/SilmarilsParser')).silmarilsSubsongAudible(new Uint8Array(bytes), subsong),
   },
+  // Sound Factory (.psf): one subsong per voice mask in use; the player numbers them from 0.
+  soundFactory: {
+    key: 'soundFactory',
+    fileDataField: 'soundFactoryFileData',
+    count: async (bytes) => (await import('./formats/SoundFactoryParser')).soundFactorySubsongCount(new Uint8Array(bytes)),
+    audible: async (bytes, subsong) => (await import('./formats/SoundFactoryParser')).soundFactorySubsongAudible(new Uint8Array(bytes), subsong),
+  },
   // Paul Summers (.snk): the song table's entries 1..N; tune i here is entry i + 1 (PAUL_SUMMERS_FIRST_TUNE).
   paulSummers: {
     key: 'paulSummers',

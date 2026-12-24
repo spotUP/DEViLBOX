@@ -71,13 +71,13 @@ function patchInstruments(source: Uint8Array, instruments: readonly InstrumentCo
   return out;
 }
 
-/** Write `edited` over the loaded .psf bytes `source`; `instruments` (optional) patch the instrument records. */
-export function writeSoundFactory(sourceBytes: Uint8Array, edited: readonly Pattern[], instruments: readonly InstrumentConfig[] = []): SfEditResult {
+/** Write `edited`, the grid of `subsong`, over the loaded .psf bytes `source`; `instruments` (optional) patch the instrument records. */
+export function writeSoundFactory(sourceBytes: Uint8Array, edited: readonly Pattern[], instruments: readonly InstrumentConfig[] = [], subsong = 0): SfEditResult {
   sfWriterStats.calls++;
   const source = instruments.length > 0 ? patchInstruments(sourceBytes, instruments) : sourceBytes;
   const warnings: string[] = [];
   const res: SfEditResult = { data: source, patched: 0, warnings };
-  const parse = parseSoundFactoryWithEffects(source, 'edit.psf');
+  const parse = parseSoundFactoryWithEffects(source, 'edit.psf', subsong);
   const stream = tokenizeSoundFactory(source);
   if (!parse || !stream) { warnings.push('source is not a Sound Factory module; nothing written'); return res; }
   const { tokens, tokenAt } = stream;

@@ -1106,10 +1106,11 @@ export async function tryRouteFormat(
   // ── Sound Factory (.psf) — Native parser extracts samples; UADE handles audio.
   if (matchesExt(filename, ['psf'])) {
     const { isSoundFactoryFormat, parseSoundFactoryFile } = await import('@lib/import/formats/SoundFactoryParser');
+    const psfTunes = await chooseFileSubsong(fileSubsongFormatByKey('soundFactory')!, buffer, originalFileName, requestedSubsong);
     return withNativeThenUADE('soundFactory', ctx,
       (buf: Uint8Array | ArrayBuffer, name: string) => {
         const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
-        if (isSoundFactoryFormat(u8)) return parseSoundFactoryFile(u8, name);
+        if (isSoundFactoryFormat(u8)) return parseSoundFactoryFile(u8, name, psfTunes);
         return null;
       },
       'SoundFactoryParser', { injectUADE: true });

@@ -86,9 +86,8 @@ class SoundFactory2Processor extends AudioWorkletProcessor {
       case 'stop':
         this.playing = false;
         this.framesPlayed = 0;
-        this.subsong = 0;
         this.startTick = 0;
-        if (this.handle) this.module._sf_select_subsong(this.handle, 0);
+        if (this.handle) this.module._sf_select_subsong(this.handle, this.subsong); // rewinds the song that is open
         this.port.postMessage({ type: 'stopped' });
         break;
       case 'pause': this.playing = !this.playing; break;
