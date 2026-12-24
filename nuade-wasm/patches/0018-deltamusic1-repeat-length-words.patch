@@ -1,0 +1,35 @@
+--- a/players/deltamusic1/deltamusic1.c	2026-12-24 01:37:26
++++ b/players/deltamusic1/deltamusic1.c	2026-12-24 01:37:26
+@@ -518,8 +518,12 @@
+             if (inst->is_sample) {
+                 ch_play_sample(channel, inst, 0, inst->sample_length);
+ 
+-                if (inst->repeat_length > 1)
+-                    ch_set_loop(channel, inst->repeat_start, inst->repeat_length);
++                // The replayer writes the repeat length to AUDxLEN as it is: words, 1 = no loop
++                if (inst->repeat_length > 1 && inst->repeat_start < inst->sample_length) {
++                    const uint32_t loop = inst->repeat_length * 2U;
++                    const uint32_t room = (uint32_t)inst->sample_length - inst->repeat_start;
++                    ch_set_loop(channel, inst->repeat_start, loop < room ? loop : room);
++                }
+             } else {
+                 channel->retrigger_sound = true;
+             }
+@@ -1049,11 +1053,13 @@
+         if (!first_table_wave(inst->table, &start))
+             return false;
+         *loop_length = inst->sample_length;
+-    } else if (inst->repeat_length > 1) {
+-        // the voice plays up to the end of the loop when there is one
+-        played = (uint32_t)inst->repeat_start + inst->repeat_length;
++    } else if (inst->repeat_length > 1 && inst->repeat_start < inst->sample_length) {
++        // the voice plays up to the end of the loop when there is one; the repeat length counts words
++        const uint32_t loop = inst->repeat_length * 2U;
++        const uint32_t room = (uint32_t)inst->sample_length - inst->repeat_start;
+         *loop_start = inst->repeat_start;
+-        *loop_length = inst->repeat_length;
++        *loop_length = loop < room ? loop : room;
++        played = *loop_start + *loop_length;
+     }
+     if (start >= inst->sample_data_size)
+         return false;

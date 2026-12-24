@@ -687,8 +687,12 @@ static void dm1_calculate_frequency(Dm1Module* m, int channel_number, Dm1Channel
             if (inst->is_sample) {
                 ch_play_sample(channel, inst->number, inst->sample_data, 0, inst->sample_length);
 
-                if (inst->repeat_length > 1)
-                    ch_set_loop(channel, inst->repeat_start, inst->repeat_length);
+                // The replayer writes the repeat length to AUDxLEN as it is: words, 1 = no loop
+                if (inst->repeat_length > 1 && inst->repeat_start < inst->sample_length) {
+                    const uint32_t loop = inst->repeat_length * 2u;
+                    const uint32_t room = (uint32_t)inst->sample_length - inst->repeat_start;
+                    ch_set_loop(channel, inst->repeat_start, loop < room ? loop : room);
+                }
             } else {
                 channel->retrigger_sound = true;
             }
