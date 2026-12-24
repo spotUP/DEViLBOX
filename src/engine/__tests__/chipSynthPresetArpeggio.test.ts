@@ -29,6 +29,9 @@ vi.mock('tone', () => {
     now() { return 0; }
     dispose() { return this; }
   }
+  class Vibrato extends Gain {
+    depth = { setValueAtTime() {}, cancelAndHoldAtTime() {}, linearRampToValueAtTime() {} };
+  }
   class PolySynth {
     volume = { value: 0, setValueAtTime(v: number) { this.value = v; } };
     toSeconds(t?: number) { return t ?? 0; }
@@ -48,7 +51,7 @@ vi.mock('tone', () => {
     dispose() {}
   }
   return {
-    Clock, Gain, ToneAudioNode: Gain, PolySynth, BitCrusher, Vibrato: Gain,
+    Clock, Gain, ToneAudioNode: Gain, PolySynth, BitCrusher, Vibrato,
     Synth: class {},
     Filter: class {}, // base class of the SuperSaw filter in the same factory file
     NoiseSynth: class {},

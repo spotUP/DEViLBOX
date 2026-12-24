@@ -10,7 +10,6 @@
  */
 
 import { hybridParam, hybridSongParam, withHybridValue } from '@/engine/amigahybrid/amigaHybridParams';
-import { setHybridSongValue } from '@/lib/song/amigaHybridSongEdits';
 import { useInstrumentStore } from '../../stores/useInstrumentStore';
 import { modulatorsOf, turnMacroParameter } from '../../stores/instrumentModulators';
 import { MACRO_PREFIX, macroParameter, type MacroSource } from '../../types/instrument/modulators';
@@ -528,7 +527,8 @@ function routeAtek303Knob(field: string, normalized: number, instrumentId?: numb
 function routeAmigaHybridKnob(key: string, normalized: number, instrumentId?: number): void {
   const songDef = hybridSongParam(key);
   if (songDef) {
-    setHybridSongValue(songDef, normalized, true).catch((err: unknown) => console.error('[parameterRouter] Amiga Hybrid song edit failed:', err));
+    // On demand: the song edits import the instrument store, which imports this file.
+    import('@/lib/song/amigaHybridSongEdits').then((m) => m.setHybridSongValue(songDef, normalized, true)).catch((err: unknown) => console.error('[parameterRouter] Amiga Hybrid song edit failed:', err));
     return;
   }
   const store = useInstrumentStore.getState();

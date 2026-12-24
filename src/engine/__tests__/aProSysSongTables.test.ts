@@ -128,6 +128,9 @@ describe('AProSys song tables on nuade', () => {
     useTrackerStore.getState().setCell(ch, row, { note });
     const withNote = currentAProSysBytes()!.slice();
     expect(diffAt(withNote, raw).length).toBeGreaterThan(0);
+    // The note goes to the engine by itself. On a slow machine that send ends before the step edit, on a fast one the two join.
+    expect(diffAt(await sent(), withNote)).toEqual([]);
+    swapped.length = 0;
     useTransportStore.setState({ isPlaying: true });
 
     const rows = raw[sectionAt(1) + STEP_SIZE + 1]!;
