@@ -17,8 +17,9 @@
 import type { TFMXNativeData } from '@/types/tfmxNative';
 
 /** `played`: per track, how often the decoder has run it since a trackstep line last gave it a pattern, when this
- *  visit starts (once per tick, and once more in the tick a later track ends the step): where a held track goes on. */
-export interface TfmxWalkVisit { step: number; tick: number; ticks: number; seconds: number; played: number[] }
+ *  visit starts (once per tick, and once more in the tick a later track ends the step): where a held track goes on.
+ *  `patterns`: that pattern, -1 for a track without one. */
+export interface TfmxWalkVisit { step: number; tick: number; ticks: number; seconds: number; played: number[]; patterns: number[] }
 /** One uninterrupted run of one pattern on one track: from where the trackstep (or a go-to) starts it to where
  *  it is replaced, stopped or the walk ends. It can pass several trackstep lines ($80 "goes on"). */
 export interface TfmxWalkBlock { track: number; pattern: number; transpose: number; tick: number; ticks: number; visit: number; visits: number; commands: number; loops: boolean }
@@ -43,7 +44,7 @@ export function walkTfmxSong(buf: Uint8Array, native: Pick<TFMXNativeData, 'trac
   const word = native.songTempos[native.activeSubsong] ?? 0;
   let speed = word >= 0x10 ? 0 : word, rateHz = word >= 0x10 ? (word * 2) / 5 : 50;
   const walk: TfmxWalk = { ticks: 0, seconds: 0, visits: [], blocks: [], events: [], tempo: [[0, (speed + 1) / rateHz]], end: 'tick limit' };
-  const tr = Array.from({ length: TRACKS }, () => ({ pt: 0xff, tp: 0, offset: -1, step: 0, wait: 0, loops: -1, infinite: false, savedOffset: -1, savedStep: 0, block: -1, played: 0 }));
+  const tr = Array.from({ length: TRACKS }, () => ({ pt: 0xff, tp: 0, offset: -1, step: 0, wait: 0, loops: -1, infinite: false, savedOffset: -1, savedStep: 0, block: -1, played: 0, given: -1 }));
   const passes = new Map<number, number>();
   let step = native.firstStep, seqLoops = -1, tick = 0, done = false, next = false;
   const seen = new Set<number>();
@@ -83,17 +84,18 @@ export function walkTfmxSong(buf: Uint8Array, native: Pick<TFMXNativeData, 'trac
         continue;
       }
       closeVisit();
-      const visit: TfmxWalkVisit = { step, tick, ticks: 0, seconds: 0, played: [] };
+      const visit: TfmxWalkVisit = { step, tick, ticks: 0, seconds: 0, played: [], patterns: [] };
       walk.visits.push(visit);
       line.voices.forEach((v, t) => {
         if (t >= TRACKS) return;
         tr[t].pt = v.patternByte; tr[t].tp = v.transpose;
         if (v.patternByte < 0x80) {
-          Object.assign(tr[t], { offset: native.patternPointers[v.patternByte] ?? -1, step: 0, wait: 0, loops: -1, infinite: false, played: 0 });
+          Object.assign(tr[t], { offset: native.patternPointers[v.patternByte] ?? -1, step: 0, wait: 0, loops: -1, infinite: false, played: 0, given: v.patternByte });
           openBlock(t, v.patternByte);
-        } else if (v.patternByte >= 0x90) closeBlock(t);
+        } else if (v.patternByte >= 0x90) { closeBlock(t); tr[t].given = -1; }
       });
       visit.played = tr.map((k) => k.played);
+      visit.patterns = tr.map((k) => k.given);
       return;
     }
     done = true; walk.end = 'stop';

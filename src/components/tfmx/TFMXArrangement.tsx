@@ -46,7 +46,9 @@ export const TFMXArrangement: React.FC<TFMXArrangementProps> = ({ width, height,
   const walk = useMemo(() => walkTfmxSong(new Uint8Array(fileData), native), [fileData, native]);
   const unit = native.gridTicksPerRow ?? tfmxRulerUnit(walk);
   const visitRef = useRef(0);
-  const found = tfmxFollowVisit(walk, native.gridSteps[position] ?? -1, visitRef.current);
+  const found = tfmxFollowVisit(walk, native.gridSteps[position] ?? -1, visitRef.current,
+    // A step with a grid pattern per pass: only the passes this pattern shows.
+    native.gridPasses && ((i) => native.gridPasses?.[i]?.pattern === position));
   if (found >= 0) visitRef.current = found;
   const visit = walk.visits[found];
   const tick = visit ? visit.tick + Math.min(native.gridRowTicks[position]?.[row] ?? 0, Math.max(0, visit.ticks - 1)) : 0;

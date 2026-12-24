@@ -895,7 +895,7 @@ export async function startNativeEngines(
             const { uadePatternLayout: layout, tfmxNative } = useFormatStore.getState();
             if (!layout || !tfmxNative) return;
             const patterns = useTrackerStore.getState().patterns;
-            const at = tfmxGridPositionAt(layout, tfmxNative, (p) => patterns[p]?.length ?? 0, u.step, u.patternOffset, u.wait ?? -1);
+            const at = tfmxGridPositionAt(layout, tfmxNative, (p) => patterns[p]?.length ?? 0, u.step, u.patternOffset, u.wait ?? -1, u.elapsedMs);
             if (!at) return;
             const ms = u.elapsedMs ?? 0;
             if (u.step !== stepStart.step) stepStart = { step: u.step, ms };

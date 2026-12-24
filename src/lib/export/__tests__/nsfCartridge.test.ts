@@ -57,6 +57,25 @@ describe('NSF on an NES cartridge', () => {
     f.set([0xa6, 0x11, 0xbd, 0xff, 0x8f, 0x8d, 0x02, 0x40, 0x60], 0x86);
     expect(buildNsfCartridge(player(), parseNsf(f), 'x').warnings).toEqual(['These songs depend on memory that is not in the file and may sound wrong: 2.']);
   });
+  // INIT $8020: a sample of 97 bytes at the slowest rate, and start it. PLAY: LDA $4015 / AND #mask / STA $4002 / LDA #$1F / STA $4015 / RTS.
+  // The 11th PLAY reads the status in the byte's time in which the sample can end.
+  const echoesStatus = (mask: number): Uint8Array => {
+    const f = nsf();
+    f[0x0a] = 0x20;
+    f.set([0xa9, 0x06, 0x8d, 0x13, 0x40, 0xa9, 0x1f, 0x8d, 0x15, 0x40, 0x60], 0xa0);
+    f.set([0xad, 0x15, 0x40, 0x29, mask, 0x8d, 0x02, 0x40, 0xa9, 0x1f, 0x8d, 0x15, 0x40, 0x60], 0x86);
+    return f;
+  };
+  it('warns, with the count, about a song that writes back the sample status it read, and only then', () => {
+    const { warnings, rom } = buildNsfCartridge(player(), parseNsf(echoesStatus(0xff)), 'x');
+    expect(rom.length).toBeGreaterThan(0);
+    expect(warnings).toHaveLength(1);
+    const [, differ, all] = warnings[0].match(/up to (\d+) of (\d+) sound writes can differ/)!.map(Number);
+    expect(all).toBe(2 + 3000 * 2);
+    expect(differ).toBeGreaterThan(0);
+    expect(differ).toBeLessThan(3000);
+    expect(buildNsfCartridge(player(), parseNsf(echoesStatus(0x0f)), 'x').warnings).toEqual([]);
+  });
   it('drops a Shift-JIS title, so the file name is shown', () => {
     expect(parseNsf(nsf({ title: [0x83, 0x65, 0x83, 0x4e] })).title).toBe('');
   });

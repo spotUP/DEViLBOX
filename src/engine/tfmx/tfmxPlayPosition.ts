@@ -54,17 +54,34 @@ export function tfmxFirstCells(numChannels: number, rows: number, offsetAt: (row
   return cells;
 }
 
+/**
+ * The grid pattern of the pass of `step` that plays `elapsedMs` into the song (the decoder's own clock, which a seek and a
+ * module reload keep), or -1. The decoder reports no pass number; it goes on counting when the song starts again.
+ */
+export function tfmxPassPattern(grid: Pick<TFMXNativeData, 'gridSteps' | 'gridPasses'>, step: number, elapsedMs = 0): number {
+  const passes = grid.gridPasses ?? [], song = passes[passes.length - 1]?.end ?? 0;
+  let pattern = grid.gridSteps.indexOf(step), nearest = Infinity;
+  for (const pass of passes) {
+    if (pass.step !== step) continue;
+    const away = Math.abs((elapsedMs / 1000) % song - (pass.start + pass.end) / 2);
+    const distance = Math.min(away, song - away);
+    if (distance < nearest) { nearest = distance; pattern = pass.pattern; }
+  }
+  return pattern;
+}
+
 export function tfmxGridPositionAt(
   layout: Pick<UADEPatternLayout, 'getCellFileOffset' | 'numChannels'>,
-  grid: Pick<TFMXNativeData, 'gridSteps' | 'gridRowTicks' | 'gridChannelRowTicks' | 'gridStackOffsets'>,
+  grid: Pick<TFMXNativeData, 'gridSteps' | 'gridPasses' | 'gridRowTicks' | 'gridChannelRowTicks' | 'gridStackOffsets'>,
   /** Rows of a grid pattern (the tracker pattern's length). */
   rowCount: (pattern: number) => number,
   step: number,
   offset: number,
   /** Ticks the voice still waits on the command (decoder tr.pattern.wait); -1 when unknown. */
   wait: number,
+  elapsedMs?: number,
 ): TFMXGridPosition | null {
-  const pattern = grid.gridSteps.indexOf(step);
+  const pattern = tfmxPassPattern(grid, step, elapsedMs);
   if (pattern < 0 || !layout.getCellFileOffset) return null;
   const rows = rowCount(pattern);
   const getOffset = layout.getCellFileOffset;

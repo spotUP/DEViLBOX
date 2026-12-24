@@ -104,15 +104,17 @@ export function parseNsf(file: Uint8Array): NsfFile {
 
 const STORES = new Set([0x8d, 0x8e, 0x8c, 0x9d, 0x99]); // STA/STX/STY abs, STA abs,X, STA abs,Y
 const METERED = new Set([0x4000, 0x4004, 0x4008, 0x400c, 0x5000, 0x5004]);
+/** CPU cycles per sample bit, by the low four bits of $4010. */
+const NTSC_RATES = [428, 380, 340, 320, 286, 254, 226, 214, 190, 160, 142, 128, 106, 84, 72, 54], PAL_RATES = [398, 354, 316, 298, 276, 236, 210, 198, 176, 148, 132, 118, 98, 78, 66, 50];
 const START_CALLS = 3000, OTHER_CALLS = 200, MAX_SONGS = 99, INIT_CYCLES = 6_000_000, PLAY_CYCLES = 400_000, HALF_FRAME = 14_915;
 
-interface Sites { metered: Map<number, boolean>; foreign: Map<number, boolean>; problem?: string; readsGap?: boolean }
+interface Sites { metered: Map<number, boolean>; foreign: Map<number, boolean>; problem?: string; readsGap?: boolean; readsSampleBit?: boolean }
 
 const LENGTHS = [10, 254, 20, 2, 40, 4, 80, 6, 160, 8, 60, 10, 14, 12, 26, 14, 12, 16, 24, 18, 48, 20, 96, 22, 192, 24, 72, 26, 16, 28, 32, 30];
 
 /**
  * The note length counters behind reads of $4015 (four channels) and $5015 (the two MMC5 pulses): a driver may wait on them.
- * shortcut: the sample-playing bit always reads 0, model it when a driver that waits for a sample to end turns up.
+ * shortcut: the sample-playing bit reads 0 unless `sampleBit` is given (the warning below), model it when a driver that waits for a sample to end turns up.
  */
 class LengthCounters {
   private left: number[]; private enabled = 0; private halt: boolean[];
@@ -132,14 +134,14 @@ class LengthCounters {
 }
 
 /** Runs one song and returns its APU writes; collects the store sites (address of the opcode -> every write was of that kind). */
-function trace(nsf: NsfFile, image: Uint8Array, song: number, calls: number, sites: Sites, stubs?: { at: number; code: Uint8Array }): number[] {
+function trace(nsf: NsfFile, image: Uint8Array, song: number, calls: number, sites: Sites, stubs?: { at: number; code: Uint8Array }, sampleBit?: 'early' | 'late'): number[] {
   const ram = new Uint8Array(0x8000), log: number[] = [], mmc5 = (nsf.chips & MMC5) !== 0;
   if (stubs) ram.set(stubs.code, stubs.at);
   const own = new LengthCounters(4, 0x4000), extra = new LengthCounters(2, 0x5000);
   // The clock counts bus accesses (one per CPU cycle) and restarts with each call, so a stub's few cycles cannot move a status read.
-  let inInit = true, vblank = 0, bus = 0;
+  let inInit = true, vblank = 0, bus = 0, now = 0, sampleEnd = 0;
   const halfFrame = (): void => { own.clock(); extra.clock(); extra.clock(); }; // the MMC5 pair counts at 240 Hz
-  const tick = (): void => { if (++bus === HALF_FRAME) { bus = 0; halfFrame(); } };
+  const tick = (): void => { now++; if (++bus === HALF_FRAME) { bus = 0; halfFrame(); } };
   const problem = (text: string): void => { sites.problem ??= text; };
   const note = (map: Map<number, boolean>, hit: boolean): void => { const pc = cpu.opPC; if (hit) map.set(pc, map.get(pc) ?? true); else if (map.has(pc)) map.set(pc, false); };
   const plain = new Set<number>(); // sites that also wrote somewhere a NOP would lose
@@ -149,7 +151,7 @@ function trace(nsf: NsfFile, image: Uint8Array, song: number, calls: number, sit
       if (a >= 0x8000) { if (nsf.gaps[a - 0x8000]) sites.readsGap = true; if (a >= 0xfffa) problem('its data reaches the interrupt vectors at $FFFA'); return image[a - 0x8000]; }
       if (a < 0x2000) return ram[a & 0x7ff];
       if (a < 0x4000) return (a & 7) === 2 ? (vblank ^= 0x80) : 0;
-      if (a === 0x4015) return own.status();
+      if (a === 0x4015) { if (sampleEnd) sites.readsSampleBit = true; return own.status() | (sampleBit && now < sampleEnd ? 16 : 0); }
       if (mmc5 && a === 0x5015) return extra.status();
       if (mmc5 && a === 0x5205) return (ram[0x5205] * ram[0x5206]) & 0xff;
       if (mmc5 && a === 0x5206) return (ram[0x5205] * ram[0x5206]) >> 8;
@@ -164,7 +166,12 @@ function trace(nsf: NsfFile, image: Uint8Array, song: number, calls: number, sit
         log.push((a << 8) | v);
         (a < 0x5000 ? own : extra).write(a, v);
         if (a < 0x5000) ram[a] = v;
+        if (a === 0x4015 && !(v & 16)) sampleEnd = 0;
         if (a === 0x4015 && v & 16) {
+          // The bit falls when the last byte is fetched. The first is fetched at once, the second when the running output byte
+          // ends, somewhere within one byte's time (it runs from power-on), and then one per byte's time.
+          const later = ram[0x4013] * 16 - (sampleBit === 'late' ? 0 : 1);
+          if (now >= sampleEnd) sampleEnd = ram[0x4010] & 0x40 ? Infinity : now + Math.max(0, later) * 8 * (nsf.pal ? PAL_RATES : NTSC_RATES)[ram[0x4010] & 15];
           const at = 0xc000 + ram[0x4012] * 64;
           if (at + ram[0x4013] * 16 + 1 > 0xfffa) problem('a sample reaches the interrupt vectors at $FFFA');
         }
@@ -191,7 +198,7 @@ function trace(nsf: NsfFile, image: Uint8Array, song: number, calls: number, sit
   for (let i = 0; i < calls && !sites.problem; i++) {
     cpu.setA(0); cpu.setX(0); cpu.setY(0);
     const before = cpu.getSP();
-    bus = 0; halfFrame(); halfFrame();
+    bus = 0; now = Math.max(now, (i + 1) * (nsf.pal ? 33_247 : 29_780)); halfFrame(); halfFrame();
     cpu.callSubroutine(nsf.play, PLAY_CYCLES);
     if (cpu.getSP() < before) problem('its PLAY does not return');
   }
@@ -220,6 +227,13 @@ export function buildNsfCartridge(player: NsfPlayer, nsf: NsfFile, name: string)
     });
     if (unsure.includes(nsf.start)) throw refuse('its music depends on memory that is not in the file');
     if (unsure.length) warnings.push(`These songs depend on memory that is not in the file and may sound wrong: ${unsure.map((s) => s + 1).join(', ')}.`);
+  }
+  // A song that writes back the $4015 status it read while a sample plays: when the sample bit falls depends on a phase that no
+  // file sets. Writes that differ between the earliest and the latest moment can differ from an NSF player's.
+  if (sites.readsSampleBit) {
+    const [early, late] = (['early', 'late'] as const).map((bit) => trace(nsf, nsf.image, nsf.start, START_CALLS, { metered: new Map(), foreign: new Map() }, undefined, bit));
+    const differ = Math.max(early.length, late.length) - early.filter((w, k) => w === late[k]).length;
+    if (differ) warnings.push(`The song writes back the sound status it reads while a sample plays: up to ${differ} of ${early.length} sound writes can differ from an NSF player.`);
   }
   const rom = player.bytes.slice(), host = (addr: number): number => player.hostOffset + addr - 0x8000;
   const inImage = (pc: number): boolean => pc >= 0x8000 && pc < 0xfff8 && STORES.has(image[pc - 0x8000]);

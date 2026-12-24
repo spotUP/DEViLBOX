@@ -176,11 +176,10 @@ describe.skipIf(NAMES.length === 0)('TFMX text is never squeezed', { timeout: 90
     expect(bad.length, bad.slice(0, 12).join('\n')).toBe(0);
     expect(total.rows).toBeGreaterThan(0);
     if (NAMES.length === 148) {
-      // Kept exact so that a change shows. The 5: "masterblazer race" holds one pattern on track 4 through steps that
-      // are played several times (EFFE 0001), so each pass of a step plays other commands of it, and the grid has one
-      // pattern per step: the first pass. Ledger: TFMX-STEP-PASS-PATTERNS.
+      // Kept exact so that a change shows. "masterblazer race" holds one pattern on track 4 through steps that are played
+      // several times (EFFE 0001): each pass that plays other commands has a grid pattern of its own (it had 5 missing).
       // (Was 8 missing: held rows counted every step once; and 42 twice: two tracks playing one pattern on one voice.)
-      expect({ missing: total.missing, twice: total.twice }).toEqual({ missing: 5, twice: 0 });
+      expect({ missing: total.missing, twice: total.twice }).toEqual({ missing: 0, twice: 0 });
     }
   });
 

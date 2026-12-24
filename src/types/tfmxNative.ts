@@ -241,6 +241,10 @@ export interface TFMXNativeData {
    *  the grid position is the row of `tracksteps`: one song position for every view. Maps the step
    *  the decoder plays to the grid. */
   gridSteps: number[];
+  /** Every pass the song makes of a trackstep, in playing order (the visits of walkTfmxSong): the grid pattern that shows
+   *  it and its time in the song, in seconds. Only in a song where a step stands in `gridSteps` more than once, because
+   *  a later pass (EFFE 0001) plays commands of a held track that the first does not. */
+  gridPasses?: { step: number; pattern: number; start: number; end: number }[];
   /** gridRowTicks[gridPattern][row] = the tick (from the step's start) the row starts at in the pattern's longest
    *  column (gridChannelRowTicks): the pattern's own rows, for the gutter, the cursor row and the timing table. */
   gridRowTicks: number[][];

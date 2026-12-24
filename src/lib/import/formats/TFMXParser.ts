@@ -51,7 +51,7 @@ import { TFMX_DELAY_EFFTYP, TFMX_STOP_EFFTYP, TFMX_NOTE_EFFTYP, TFMX_MACRO_EFFTY
 import { encodeTFMXCell } from '@/engine/uade/encoders/TFMXEncoder';
 import { insertTFMXCommand } from '@/lib/export/tfmxInsertNote';
 import { placeTextLanes, rowTopsFromTicks } from '@/lib/tracker/rowHeights';
-import { walkTfmxSong } from '@/lib/tfmx/tfmxSongWalk';
+import { walkTfmxSong, type TfmxWalkVisit } from '@/lib/tfmx/tfmxSongWalk';
 import { TFMX_ROW_JIFFIES, tfmxJiffiesPerTick, tfmxRulerUnit } from '@/lib/tfmx/tfmxTimeAxis';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -843,9 +843,12 @@ export function parseTFMXFile(
   let ticksPerRow = tfmxRulerUnit(walk);
   // Where each track is in its pattern when the song first comes to a step. An EFFE 1 line plays steps again and a
   // held track plays on through every pass, so the steps' own lengths added up in file order fall short of it.
-  // shortcut: one grid pattern per step shows the first pass, a held track's commands of later passes are not shown, upgrade when a step has a grid pattern per pass
-  const playedAt = new Map<number, number[]>();
-  for (const visit of walk.visits) if (!playedAt.has(visit.step)) playedAt.set(visit.step, visit.played);
+  const visitsOf = new Map<number, TfmxWalkVisit[]>();
+  for (const visit of walk.visits) visitsOf.set(visit.step, [...(visitsOf.get(visit.step) ?? []), visit]);
+  const passPattern = new Map<TfmxWalkVisit, number>(); // the grid pattern that shows each pass of a step
+  const extraPasses = new Set<number>(); // grid patterns of later passes
+  const passOffsets = (layout: StepLayout): Set<number> =>
+    new Set(layout.voiceTicks.flatMap((byTick) => [...byTick.values()].flatMap((cmds) => cmds.map((cmd) => cmd.fileOffset))));
   // The rows of one step, column by column, on one time axis (owner 2026-12-20). Every column has a row on each
   // ruler line (every `unit` ticks from the step's start), and the rows of its commands (`placed`, placeTFMXRows). A
   // row's text is drawn at its tick, at full height (rowHeights.ts), so a tick is the same height in every column.
@@ -989,7 +992,7 @@ export function parseTFMXFile(
       } else if (hi === TFMX_TRACK_HOLD) {
         // Hold: the track plays its pattern on from where the last step left it
         const c = carried[ch];
-        if (c) c.from = playedAt.get(stepIdx)?.[ch] ?? c.from;
+        if (c) c.from = visitsOf.get(stepIdx)?.[0].played[ch] ?? c.from;
         voicePatNums.push(c?.patNum ?? -1);
       } else {
         voicePatNums.push(hi);
@@ -1019,87 +1022,116 @@ export function parseTFMXFile(
     // restarts on the new step in the same tick), so the grid holds only the commands that play in this
     // step: a track before the ending one still runs that tick, a track after it does not. A held track
     // shows its pattern from the tick it had reached.
-    const timings = voicePatNums.map((patNum, t) => {
-      if (patNum < 0 || !(patternPointers[patNum] > 0 && patternPointers[patNum] < buf.length)) return null;
-      const from = carried[t]?.from ?? 0;
-      const timing = tfmxTrackTiming(buf, patternPointers, patternPointers[patNum], from + 4096);
-      if (from === 0) return { ...timing, voice: -1 };
-      // The voice a held track last named before this step.
-      let voice = -1;
-      for (let i = 0; i + 1 < timing.runs.length && timing.runs[i + 1] < from; i += 2) {
-        const named = tfmxCommandVoice(buf, timing.runs[i], sevenVoice);
-        if (named >= 0) voice = named;
-      }
-      const firstTick = new Map<number, number>();
-      for (const [offset, tick] of timing.firstTick) if (tick >= from) firstTick.set(offset, tick - from);
-      const runs: number[] = [];
-      let held: readonly [number, number] | undefined; // the command whose wait reaches into this step: [offset, tick]
-      for (let i = 0; i + 1 < timing.runs.length; i += 2) {
-        if (timing.runs[i + 1] >= from) runs.push(timing.runs[i], timing.runs[i + 1] - from);
-        else if (tfmxCommandTicks(buf, timing.runs[i]) > 0) held = [timing.runs[i], timing.runs[i + 1] - from];
-      }
-      return { endTick: timing.endTick >= from ? timing.endTick - from : -1, firstTick, runs, voice, held, endless: timing.endless };
-    });
-    const ends = timings.map((t) => t?.endTick ?? -1).filter((t) => t >= 0);
-    const endTick = ends.length > 0 ? Math.min(...ends) : Infinity;
-    const endTrack = timings.findIndex((t) => t?.endTick === endTick);
-    const voiceTicks: Map<number, DecodedTFMXCommand[]>[] = Array.from({ length: NUM_CHANNELS }, () => new Map());
-    const waitBefore = new Map<number, number>();
-    let lastTick = 0;
-    // Each track's commands on the ticks the decoder reads them (tfmxTrackTiming.runs): a loop (F1) or jump
-    // (F2/F8) plays its commands again, so they are laid out again, pass by pass, to the step's end. A later pass
-    // is a copy of the same stored command (loopCopies): shown like the first, an edit of any copy writes that one command.
-    // A step no track ends is laid out to the last tick a command first runs. There every track has stopped, and
-    // the song is over, or loops for ever: the decoder sees that on the tick after and starts the song again
-    // (TFMXDecoder::run, countInfinite), so such a step has that one tick more (mdat.gemz-gemz4, mdat.turrican aliens).
-    const columns = voicePatNums.map((_, track) => track);
-    const endless = timings.some((t) => t?.endless);
-    const lastFirst = Math.max(0, ...timings.flatMap((t) => (t ? [...t.firstTick.values()] : []))) + (endless ? 1 : 0);
-    for (let track = 0; track < NUM_CHANNELS; track++) {
-      const patNum = voicePatNums[track] ?? -1;
-      const timing = timings[track];
-      if (!timing || patNum < 0 || patNum >= decodedPatterns.length) continue;
-      let column = timing.voice;
-      if (column < 0) {
-        column = track;
-        for (const cmd of decodedPatterns[patNum]) {
-          const first = tfmxCommandVoice(buf, cmd.fileOffset, sevenVoice);
-          if (first >= 0) { column = first; break; }
+    // `froms`: the tick each track has reached in its pattern when the pass starts (0 for a pattern the step starts).
+    const layoutPass = (patNums: readonly number[], froms: readonly number[]): StepLayout => {
+      const timings = patNums.map((patNum, t) => {
+        if (patNum < 0 || !(patternPointers[patNum] > 0 && patternPointers[patNum] < buf.length)) return null;
+        const from = froms[t];
+        const timing = tfmxTrackTiming(buf, patternPointers, patternPointers[patNum], from + 4096);
+        if (from === 0) return { ...timing, voice: -1 };
+        // The voice a held track last named before this step.
+        let voice = -1;
+        for (let i = 0; i + 1 < timing.runs.length && timing.runs[i + 1] < from; i += 2) {
+          const named = tfmxCommandVoice(buf, timing.runs[i], sevenVoice);
+          if (named >= 0) voice = named;
+        }
+        const firstTick = new Map<number, number>();
+        for (const [offset, tick] of timing.firstTick) if (tick >= from) firstTick.set(offset, tick - from);
+        const runs: number[] = [];
+        let held: readonly [number, number] | undefined; // the command whose wait reaches into this step: [offset, tick]
+        for (let i = 0; i + 1 < timing.runs.length; i += 2) {
+          if (timing.runs[i + 1] >= from) runs.push(timing.runs[i], timing.runs[i + 1] - from);
+          else if (tfmxCommandTicks(buf, timing.runs[i]) > 0) held = [timing.runs[i], timing.runs[i + 1] - from];
+        }
+        return { endTick: timing.endTick >= from ? timing.endTick - from : -1, firstTick, runs, voice, held, endless: timing.endless };
+      });
+      const ends = timings.map((t) => t?.endTick ?? -1).filter((t) => t >= 0);
+      const endTick = ends.length > 0 ? Math.min(...ends) : Infinity;
+      const endTrack = timings.findIndex((t) => t?.endTick === endTick);
+      const voiceTicks: Map<number, DecodedTFMXCommand[]>[] = Array.from({ length: NUM_CHANNELS }, () => new Map());
+      const waitBefore = new Map<number, number>();
+      let lastTick = 0;
+      // Each track's commands on the ticks the decoder reads them (tfmxTrackTiming.runs): a loop (F1) or jump
+      // (F2/F8) plays its commands again, so they are laid out again, pass by pass, to the step's end. A later pass
+      // is a copy of the same stored command (loopCopies): shown like the first, an edit of any copy writes that one command.
+      // A step no track ends is laid out to the last tick a command first runs. There every track has stopped, and
+      // the song is over, or loops for ever: the decoder sees that on the tick after and starts the song again
+      // (TFMXDecoder::run, countInfinite), so such a step has that one tick more (mdat.gemz-gemz4, mdat.turrican aliens).
+      const columns = patNums.map((_, track) => track);
+      const endless = timings.some((t) => t?.endless);
+      const lastFirst = Math.max(0, ...timings.flatMap((t) => (t ? [...t.firstTick.values()] : []))) + (endless ? 1 : 0);
+      for (let track = 0; track < NUM_CHANNELS; track++) {
+        const patNum = patNums[track] ?? -1;
+        const timing = timings[track];
+        if (!timing || patNum < 0 || patNum >= decodedPatterns.length) continue;
+        let column = timing.voice;
+        if (column < 0) {
+          column = track;
+          for (const cmd of decodedPatterns[patNum]) {
+            const first = tfmxCommandVoice(buf, cmd.fileOffset, sevenVoice);
+            if (first >= 0) { column = first; break; }
+          }
+        }
+        columns[track] = column;
+        const seen = new Set<number>();
+        let timed = -1;
+        for (let i = 0; i + 1 < timing.runs.length; i += 2) {
+          const offset = timing.runs[i], tick = timing.runs[i + 1];
+          if (tick > endTick || (tick === endTick && track > endTrack) || (endTrack < 0 && tick > lastFirst)) break;
+          const voice = tfmxCommandVoice(buf, offset, sevenVoice);
+          if (voice >= 0) column = voice;
+          // A jump to bytes no pattern holds has no decoded command: nothing is shown for it.
+          const stored = commandAt.get(offset);
+          if (stored) {
+            const cmd = seen.has(offset) ? { ...stored } : stored;
+            if (cmd !== stored) loopCopies.add(cmd);
+            seen.add(offset);
+            const byTick = voiceTicks[column];
+            const at = byTick.get(tick);
+            if (at) at.push(cmd); else byTick.set(tick, [cmd]);
+            lastTick = Math.max(lastTick, tick);
+            if (!waitBefore.has(offset)) waitBefore.set(offset, timed);
+          }
+          if (tfmxCommandTicks(buf, offset) > 0) timed = offset;
         }
       }
-      columns[track] = column;
-      const seen = new Set<number>();
-      let timed = -1;
-      for (let i = 0; i + 1 < timing.runs.length; i += 2) {
-        const offset = timing.runs[i], tick = timing.runs[i + 1];
-        if (tick > endTick || (tick === endTick && track > endTrack) || (endTrack < 0 && tick > lastFirst)) break;
-        const voice = tfmxCommandVoice(buf, offset, sevenVoice);
-        if (voice >= 0) column = voice;
-        // A jump to bytes no pattern holds has no decoded command: nothing is shown for it.
-        const stored = commandAt.get(offset);
-        if (stored) {
-          const cmd = seen.has(offset) ? { ...stored } : stored;
-          if (cmd !== stored) loopCopies.add(cmd);
-          seen.add(offset);
-          const byTick = voiceTicks[column];
-          const at = byTick.get(tick);
-          if (at) at.push(cmd); else byTick.set(tick, [cmd]);
-          lastTick = Math.max(lastTick, tick);
-          if (!waitBefore.has(offset)) waitBefore.set(offset, timed);
-        }
-        if (tfmxCommandTicks(buf, offset) > 0) timed = offset;
-      }
-    }
+      const stepLen = endTrack >= 0 ? endTick : (endless ? lastFirst : lastTick) + 1;
+      return { voiceTicks, lastTick, timings, stepLen, waitBefore, endTick, endTrack, columns };
+    };
+    // Its rows are laid out below, when the whole song is known.
+    const pushPass = (layout: StepLayout): { pattern: number; offsets: Set<number> } => {
+      const pattern = trackerPatterns.length;
+      stepLayouts[pattern] = layout;
+      pushEmptyStep(stepIdx, layout.stepLen);
+      return { pattern, offsets: passOffsets(layout) };
+    };
+    const ownFroms = voicePatNums.map((_, t) => carried[t]?.from ?? 0);
+    const own = layoutPass(voicePatNums, ownFroms);
+    const { endTick, endTrack } = own;
     for (let track = 0; track < NUM_CHANNELS; track++) {
       const c = carried[track];
       if (c && endTrack >= 0) c.from += endTick + (track < endTrack ? 1 : 0);
     }
 
-    const stepLen = endTrack >= 0 ? endTick : (endless ? lastFirst : lastTick) + 1;
-    const layout: StepLayout = { voiceTicks, lastTick, timings, stepLen, waitBefore, endTick, endTrack, columns };
-    stepLayouts[trackerPatterns.length] = layout;
-    // Its rows are laid out below, when the whole song is known.
-    pushEmptyStep(stepIdx, stepLen);
+    // A step EFFE 0001 plays again shows a later pass in a grid pattern of its own when a held track plays commands
+    // there that no pattern of the step holds (owner 2026-12-24). It comes straight after the step's first pattern.
+    const shown = [pushPass(own)];
+    const patternOfPass = new Map([[`${voicePatNums}|${ownFroms}`, shown[0].pattern]]);
+    for (const [i, visit] of (visitsOf.get(stepIdx) ?? []).entries()) {
+      if (i === 0) { passPattern.set(visit, shown[0].pattern); continue; }
+      const holds = voicePatNums.map((_, t) => buf[stepOff + t * 2] === TFMX_TRACK_HOLD);
+      const patNums = voicePatNums.map((patNum, t) => (holds[t] ? visit.patterns[t] : patNum));
+      const froms = patNums.map((patNum, t) => (holds[t] && patNum >= 0 ? visit.played[t] : 0));
+      const key = `${patNums}|${froms}`;
+      let pattern = patternOfPass.get(key);
+      if (pattern === undefined) {
+        const layout = layoutPass(patNums, froms), offsets = passOffsets(layout);
+        let at = shown.find((pass) => [...offsets].every((offset) => pass.offsets.has(offset)));
+        if (!at) { at = pushPass(layout); shown.push(at); extraPasses.add(at.pattern); }
+        patternOfPass.set(key, pattern = at.pattern);
+      }
+      passPattern.set(visit, pattern);
+    }
   }
 
   // Ensure at least one pattern
@@ -1200,6 +1232,7 @@ export function parseTFMXFile(
   let cumulativeJiffies = 0;
   for (let patIdx = 0; patIdx < trackerPatterns.length; patIdx++) {
     if (stepTicks[patIdx] === 0) continue; // a command line or all-stop step: takes no time, never the playing row
+    if (extraPasses.has(patIdx)) continue; // the table counts every step once
     const ticks = rowDecoderTicks[patIdx] ?? [];
     const perTick = stepJiffiesPerTick[patIdx] ?? 1;
     for (let row = 0; row < ticks.length; row++) {
@@ -1503,6 +1536,10 @@ export function parseTFMXFile(
     macroPointerTableOffset: macroPtrTable,
     trackstepOffset: trackstepOff,
     gridSteps,
+    gridPasses: extraPasses.size === 0 ? undefined : walk.visits.map((visit, i) => {
+      const start = walk.visits.slice(0, i).reduce((sum, v) => sum + v.seconds, 0);
+      return { step: visit.step, pattern: passPattern.get(visit) ?? gridSteps.indexOf(visit.step), start, end: start + visit.seconds };
+    }),
     gridRowTicks,
     gridTicksPerRow: ticksPerRow,
     gridDelays: gridStacks.map(stackDelays),

@@ -118,6 +118,7 @@ export function liveTrackerSong(overrides: Partial<TrackerSong> = {}): TrackerSo
     uadeVariableLayout: fmt.uadeVariableLayout ?? undefined,
     nativeSamplePlayback: fmt.nativeSamplePlayback || undefined,
     tfmxTimingTable: fmt.tfmxTimingTable ?? undefined,
+    tfmxNative: fmt.tfmxNative ?? undefined, // gridPasses: where play starts in a later pass of a step (tfmxStartFrame)
     sndhSubtune: fmt.sndhSubtune ?? undefined,
     gmeTrack: fmt.gmeTrack ?? undefined,
     // Same as nuadeSubsongs: a restored session has no import to read the header.

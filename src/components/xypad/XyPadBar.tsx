@@ -235,7 +235,7 @@ const PadLayer: React.FC<{ byKey: boolean; onClose: () => void }> = ({ byKey, on
       onContextMenu={(e) => e.preventDefault()}
       onPointerMove={move}
       onPointerDown={(e) => {
-        if (byKey) { setHold(!hold); return; }
+        if (byKey) return; // the key plays the pad; only the Hold button locks an effect
         e.currentTarget.setPointerCapture?.(e.pointerId);
         pointer.current = e.pointerId;
         steer(e);

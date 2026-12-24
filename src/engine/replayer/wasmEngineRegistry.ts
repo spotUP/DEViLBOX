@@ -165,6 +165,12 @@ const GRID_FRAME_SEEK = {
  */
 export function tfmxStartFrame(song: TrackerSong, songPos: number, row: number, sampleRate: number): number | null {
   const pattern = song.songPositions[songPos] ?? songPos;
+  // The table counts every step once: a song that shows passes of a step has its real times in gridPasses.
+  const grid = song.tfmxNative, pass = grid?.gridPasses?.find((p) => p.pattern === pattern);
+  if (grid && pass) {
+    const seconds = pass.start + ((grid.gridRowTicks[pattern]?.[row] ?? 0) * (grid.gridJiffiesPerTick?.[pattern] ?? 1)) / 50;
+    return Math.round(Math.min(seconds, pass.end) * sampleRate);
+  }
   // A trackstep command line takes no time (no table entry): play starts on the next line that plays.
   const at = song.tfmxTimingTable?.find((e) => e.patternIndex === pattern && e.row === row)
     ?? song.tfmxTimingTable?.find((e) => e.patternIndex > pattern);

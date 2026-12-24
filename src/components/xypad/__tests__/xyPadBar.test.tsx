@@ -1,9 +1,9 @@
 /**
  * The effect pad's bar and key: the key turns the window into the pad and can never stay stuck on,
- * the key stays text in a text field, click switches Hold, target and saved sets reach the store.
+ * the key stays text in a text field, only the Hold button locks it, target and saved sets reach the store.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 
 // The sound is tested in src/engine/xypad/__tests__; here the session must not build audio.
 vi.mock('@/engine/xypad/padSession', () => ({ startPadSession: () => {} }));
@@ -19,6 +19,7 @@ import { DEFAULT_PAD_KEY, DEFAULT_PAD_SETS, DEFAULT_PAD_SLOTS, DEFAULT_PAD_SPACE
 const state = () => useXyPadStore.getState();
 const keyDown = (target: Window | Element = window) => fireEvent.keyDown(target, { key: DEFAULT_PAD_KEY, code: 'Backquote' });
 const keyUp = () => fireEvent.keyUp(window, { key: DEFAULT_PAD_KEY, code: 'Backquote' });
+const clickHold = () => fireEvent.click(within(screen.getByTestId('pad-layer')).getByRole('button', { name: 'Hold' }));
 const status = () => screen.getByTestId('pad-status').textContent;
 
 beforeEach(() => {
@@ -138,25 +139,35 @@ describe('effect pad bar', () => {
     keyUp();
   });
 
-  it('a click while the key is down switches Hold, and the effect stays after the key is let go', () => {
+  it('a click while the key is down does not switch Hold on: letting the key go ends the effect', () => {
     render(<XyPadBar />);
     keyDown();
     fireEvent.pointerDown(screen.getByTestId('pad-layer'));
-    expect(state().hold).toBe(true);
-    keyUp();
-    expect(state().touch).not.toBeNull();
-    expect(status()).toBe('Held');
-    fireEvent.click(screen.getByRole('button', { name: 'Hold' }));
+    fireEvent.pointerUp(screen.getByTestId('pad-layer'));
     expect(state().hold).toBe(false);
+    expect(state().touch).not.toBeNull();
+    keyUp();
     expect(state().touch).toBeNull();
     expect(status()).toBe('Dry');
   });
 
-  it('Hold switched off by a click while the key is still down keeps playing until the key is let go', () => {
+  it('the Hold button keeps the effect after the key is let go', () => {
     render(<XyPadBar />);
     keyDown();
-    fireEvent.pointerDown(screen.getByTestId('pad-layer'));
-    fireEvent.pointerDown(screen.getByTestId('pad-layer'));
+    clickHold();
+    keyUp();
+    expect(state().touch).not.toBeNull();
+    expect(status()).toBe('Held');
+    fireEvent.click(screen.getByRole('button', { name: 'Hold' }));
+    expect(state().touch).toBeNull();
+    expect(status()).toBe('Dry');
+  });
+
+  it('Hold switched off with its button while the key is still down keeps playing until the key is let go', () => {
+    render(<XyPadBar />);
+    keyDown();
+    clickHold();
+    clickHold();
     expect(state().hold).toBe(false);
     expect(state().touch).not.toBeNull();
     keyUp();
@@ -224,7 +235,7 @@ describe('effect pad bar', () => {
   it('Escape ends a stuck key, a held effect and the touch layer', () => {
     render(<XyPadBar />);
     keyDown();
-    fireEvent.pointerDown(screen.getByTestId('pad-layer'));
+    clickHold();
     escape(); // key still down, Hold on
     expect(state()).toMatchObject({ touch: null, hold: false });
     expect(screen.queryByTestId('pad-layer')).toBeNull();
@@ -233,7 +244,7 @@ describe('effect pad bar', () => {
     keyUp();
 
     keyDown();
-    fireEvent.pointerDown(screen.getByTestId('pad-layer'));
+    clickHold();
     keyUp();
     expect(status()).toBe('Held');
     escape();
@@ -273,9 +284,9 @@ describe('effect pad bar', () => {
     expect(screen.getByTestId('pad-slot-mark-0').style.background).toContain('--hue-');
     expect(screen.getByTestId('pad-slot-mark-2').style.background).toBe('');
     expect(screen.queryByTestId('pad-hold-mark')).toBeNull();
-    fireEvent.pointerDown(screen.getByTestId('pad-layer'));
+    clickHold();
     expect(screen.getByTestId('pad-hold-mark')).toBeTruthy();
-    fireEvent.pointerDown(screen.getByTestId('pad-layer'));
+    clickHold();
     keyUp();
   });
 

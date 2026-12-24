@@ -67,9 +67,10 @@ export function tfmxLanes(walk: Pick<TfmxWalk, 'events'>): Map<number, TfmxWalkE
 /** The visit a player that was in visit `from` is in when it reports trackstep line `step`: the same visit while
  *  the line has not changed, else the next visit of that line, else (the song started again) the first one.
  *  -1 when the song never plays that line. */
-export function tfmxFollowVisit(walk: TfmxWalk, step: number, from: number): number {
+export function tfmxFollowVisit(walk: TfmxWalk, step: number, from: number, shown?: (visit: number) => boolean): number {
   const { visits } = walk;
-  if (visits[from]?.step === step) return from;
-  for (let i = Math.max(0, from + 1); i < visits.length; i++) if (visits[i].step === step) return i;
-  return visits.findIndex((v) => v.step === step);
+  const fits = (i: number) => visits[i]?.step === step && (!shown || shown(i));
+  if (fits(from)) return from;
+  for (let i = Math.max(0, from + 1); i < visits.length; i++) if (fits(i)) return i;
+  return visits.findIndex((_, i) => fits(i));
 }
