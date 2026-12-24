@@ -8,6 +8,8 @@
 
 import { getToneEngine } from './ToneEngine';
 import { getTrackerReplayer } from './TrackerReplayer';
+import { applyMasterTuning, masterTuningRatio } from './masterTuning';
+import { useSettingsStore } from '@stores/useSettingsStore';
 import { useTransportStore } from '@stores/useTransportStore';
 import { computeTempoPitchSplit } from './dj/computeKeyLockShift';
 import { applyNativeEnginePitch, setPitchEnginesChangedListener } from './replayer/nativeEnginePitch';
@@ -28,9 +30,9 @@ export class PatternScheduler {
     const { trackerKeyLock, globalPitch } = useTransportStore.getState();
     const split = computeTempoPitchSplit(globalPitch, trackerKeyLock);
     sliderRates.tempo = split.tempoMultiplier;
-    sliderRates.pitch = split.pitchMultiplier;
+    const pitchRate = split.pitchMultiplier * masterTuningRatio();
+    sliderRates.pitch = pitchRate;
     const tempoRate = split.tempoMultiplier * scratchRate;
-    const pitchRate = split.pitchMultiplier;
 
     const engine = getToneEngine();
     const replayer = getTrackerReplayer();
@@ -44,7 +46,7 @@ export class PatternScheduler {
     engine.setGlobalPlaybackRate(pitchRate);
     replayer.updateAllPlaybackRates();
 
-    // Pitch: synth detune (cents)
+    // Pitch: synth detune (cents). Without the master tuning: Tone's A4 carries it for these synths.
     engine.setGlobalDetune(split.detuneCents);
 
     // Pitch: the synth-bus resampler (WASM/native engines and DevilboxSynths
@@ -154,9 +156,17 @@ export function installPitchStateSync(): () => void {
       getPatternScheduler().reapplyGlobalPitch();
     }
   });
+  // Stored tuning first, without building the engine: its constructor reads the ratio.
+  applyMasterTuning(useSettingsStore.getState().masterTuning);
+  const offTuning = useSettingsStore.subscribe((state, prev) => {
+    if (state.masterTuning === prev.masterTuning) return;
+    applyMasterTuning(state.masterTuning);
+    getPatternScheduler().reapplyGlobalPitch();
+  });
   setPitchEnginesChangedListener(() => getPatternScheduler().reapplyGlobalPitch());
   uninstallPitchStateSync = () => {
     off();
+    offTuning();
     setPitchEnginesChangedListener(null);
     uninstallPitchStateSync = null;
   };

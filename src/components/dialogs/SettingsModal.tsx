@@ -8,6 +8,7 @@ import { X, Keyboard, Search } from 'lucide-react';
 import { useUIStore } from '@stores/useUIStore';
 import { themes, hardcoreThemes, THEME_TOKEN_GROUPS } from '@stores/useThemeStore';
 import { type SIDEngineType } from '@stores/useSettingsStore';
+import { MASTER_TUNING_DEFAULT, MASTER_TUNING_MAX, MASTER_TUNING_MIN } from '@engine/masterTuning';
 import { SID_ENGINES } from '@engine/deepsid/DeepSIDEngineManager';
 import { useModlandContributionModal } from '@stores/useModlandContributionModal';
 import { Toggle } from '@components/controls/Toggle';
@@ -251,6 +252,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                     options={[{ value: '', label: 'None' }, ...FORMAT_THEME_KEYS.map((key) => ({ value: key, label: key }))]}
                   />
                 </SettingRow>
+                <SettingRow label="Keep format theme">
+                  <Toggle label="" value={s.keepFormatTheme} onChange={s.setKeepFormatTheme} size="sm" />
+                </SettingRow>
 
                 {/* Custom Theme Editor */}
                 {s.currentThemeId === 'custom' && s.customThemeColors && (
@@ -425,6 +429,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
           {showTab('audio') && (
             <>
               <SettingsSection id="engine" title="Engine">
+                <SettingRow label="Master Tuning" description="The pitch of A4 for synths, samples, Furnace, Hively and libopenmpt songs. Does not reach C64 SID songs, songs played by their own Amiga or chip replayer, plugins, drum pad samples or DJ decks">
+                  <Knob value={s.masterTuning} min={MASTER_TUNING_MIN} max={MASTER_TUNING_MAX} step={1} defaultValue={MASTER_TUNING_DEFAULT} size="sm"
+                    formatValue={(hz) => `${Math.round(hz)} Hz`} onChange={s.setMasterTuning} />
+                </SettingRow>
                 <SettingRow label="Sample Interpolation" description="On: smooth (clean). Off: none (crunchy). Reaches libopenmpt playback only">
                   <Toggle label="" value={s.linearInterpolation} onChange={s.setLinearInterpolation} size="sm" />
                 </SettingRow>

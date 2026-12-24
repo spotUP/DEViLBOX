@@ -94,7 +94,6 @@ interface TransportStore extends TransportState {
   setGrooveSteps: (steps: number) => void;
   getGrooveTemplate: () => GrooveTemplate;
   setCurrentGlobalRow: (row: number) => void;
-  seekToGlobalRow: (row: number) => void;
   setCurrentRowPerChannel: (rows: number[]) => void;
   cancelPendingRowUpdate: () => void; // Clear pending throttle timer on seek
 
@@ -575,11 +574,6 @@ export const useTransportStore = create<TransportStore>()(
     setCurrentGlobalRow: (row) =>
       set((state) => {
         state.currentGlobalRow = row;
-      }),
-
-    seekToGlobalRow: (row) =>
-      set((state) => {
-        state.currentGlobalRow = Math.max(0, row);
       }),
 
     setCurrentRowPerChannel: (rows) =>

@@ -58,7 +58,6 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
     editStep,
     insertMode,
     multiRecEnabled,
-    multiEditEnabled,
     recReleaseEnabled,
   } = useEditorStore(useShallow((state) => ({
     currentOctave: state.currentOctave,
@@ -66,7 +65,6 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
     editStep: state.editStep,
     insertMode: state.insertMode,
     multiRecEnabled: state.multiRecEnabled,
-    multiEditEnabled: state.multiEditEnabled,
     recReleaseEnabled: state.recReleaseEnabled,
   })));
 
@@ -99,15 +97,12 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
 
   // FT2: Get the channel to use for note entry (multi-channel allocation)
   const getTargetChannel = useCallback(() => {
-    const editMode = recordMode && !isPlaying;
-    const recMode = recordMode && isPlaying;
-
-    if ((multiEditEnabled && editMode) || (multiRecEnabled && recMode)) {
+    if (multiRecEnabled && recordMode && isPlaying) {
       return findBestChannel();
     }
 
     return cursorRef.current.channelIndex;
-  }, [recordMode, isPlaying, multiEditEnabled, multiRecEnabled, findBestChannel, cursorRef]);
+  }, [recordMode, isPlaying, multiRecEnabled, findBestChannel, cursorRef]);
 
   // Preview note with attack (called on keydown)
   const previewNote = useCallback(

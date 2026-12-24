@@ -13,6 +13,7 @@ import { useDJStore } from '@/stores/useDJStore';
 import { DJCueEngine } from '@/engine/dj/DJCueEngine';
 import * as Tone from 'tone';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { Toggle } from '@components/controls/Toggle';
 import { getMainOutputDeviceId, setMainOutputDevice, supportsMainOutputDevice } from '@/engine/audio/mainOutputDevice';
 import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
@@ -32,6 +33,7 @@ export const HeadphoneSetupDialog: React.FC<HeadphoneSetupDialogProps> = ({ isOp
   const [error, setError] = useState<string | null>(null);
   const [, setPermissionGranted] = useState(false);
 
+  const splitOutput = useDJStore((s) => s.cueMode === 'split-stereo');
   const supportsMultiOutput = DJCueEngine.supportsSetSinkId();
   const [mainOutputId, setMainOutputId] = useState(getMainOutputDeviceId);
 
@@ -167,6 +169,18 @@ export const HeadphoneSetupDialog: React.FC<HeadphoneSetupDialogProps> = ({ isOp
 
         {/* Content */}
         <div className="p-4">
+          <div
+            className="mb-3 flex items-center justify-between"
+            title="Main mix in the left channel, headphone cue in the right channel, for a splitter cable"
+          >
+            <span className="text-xs text-text-primary">Split output</span>
+            <Toggle
+              label="Split output"
+              hideLabel
+              value={splitOutput}
+              onChange={(on) => useDJStore.getState().setCueMode(on ? 'split-stereo' : 'none')}
+            />
+          </div>
           {!supportsMultiOutput && (
             <div className="mb-3 p-2 rounded bg-accent-warning/10 border border-accent-warning/30 text-accent-warning text-xs">
               <div className="flex items-start gap-1.5">

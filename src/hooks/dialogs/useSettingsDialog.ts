@@ -152,13 +152,15 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
     if (light) void showSilverLight(light);
     else setTheme(id);
   };
-  // Try-out of a format theme without loading a song of that format; the next loaded song sets its own.
+  const keepFormatTheme = useThemeStore((s) => s.keepFormatTheme);
+  const setKeepFormatTheme = useThemeStore((s) => s.setKeepFormatTheme);
+  // Try-out of a format theme without loading a song of that format; the next loaded song sets its own unless keepFormatTheme is on.
   const formatThemeKey = useThemeStore((s) => activeFormatThemeKey(s.activeFormatKeys) ?? '');
   const tryFormatTheme = (key: string) => {
     const store = useThemeStore.getState();
     if (silverLight) store.setTheme(store.previousThemeId);
     if (key) store.setFormatThemesEnabled(true);
-    store.setActiveFormat(key ? [key] : null);
+    store.pickFormatTheme(key ? [key] : null);
   };
 
   // ── Store: useSettingsStore ──────────────────────────────────────────────
@@ -168,6 +170,8 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
   const setWelcomeDialogEnabled = useSettingsStore((s) => s.setWelcomeDialogEnabled);
   const autoAdvanceSubsongs = useSettingsStore((s) => s.autoAdvanceSubsongs);
   const setAutoAdvanceSubsongs = useSettingsStore((s) => s.setAutoAdvanceSubsongs);
+  const masterTuning = useSettingsStore((s) => s.masterTuning);
+  const setMasterTuning = useSettingsStore((s) => s.setMasterTuning);
   const linearInterpolation = useSettingsStore((s) => s.linearInterpolation);
   const setLinearInterpolation = useSettingsStore((s) => s.setLinearInterpolation);
   const useBLEP = useSettingsStore((s) => s.useBLEP);
@@ -222,14 +226,10 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
   const setAsidEnabled = useSettingsStore((s) => s.setAsidEnabled);
   const asidDeviceId = useSettingsStore((s) => s.asidDeviceId);
   const setAsidDeviceId = useSettingsStore((s) => s.setAsidDeviceId);
-  const asidDeviceAddress = useSettingsStore((s) => s.asidDeviceAddress);
-  const setAsidDeviceAddress = useSettingsStore((s) => s.setAsidDeviceAddress);
   const sidHardwareMode = useSettingsStore((s) => s.sidHardwareMode);
   const setSidHardwareMode = useSettingsStore((s) => s.setSidHardwareMode);
   const webusbClockRate = useSettingsStore((s) => s.webusbClockRate);
   const setWebusbClockRate = useSettingsStore((s) => s.setWebusbClockRate);
-  const webusbStereo = useSettingsStore((s) => s.webusbStereo);
-  const setWebusbStereo = useSettingsStore((s) => s.setWebusbStereo);
 
   // ── Store: useAudioStore ─────────────────────────────────────────────────
   const sampleBusGain = useAudioStore((s) => s.sampleBusGain);
@@ -371,12 +371,13 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
     currentThemeId, setTheme, customThemeColors, copyThemeToCustom,
     hardcoreMode, setHardcoreMode, hardcoreSkinId, setHardcoreSkin, previousThemeId,
     formatThemesEnabled, setFormatThemesEnabled, silverWornFinish, setSilverWornFinish,
-    silverLight, pickTheme, formatThemeKey, tryFormatTheme,
+    silverLight, pickTheme, formatThemeKey, tryFormatTheme, keepFormatTheme, setKeepFormatTheme,
     setCustomColor, resetCustomTheme,
     // Settings store
     welcomeJingleEnabled, setWelcomeJingleEnabled,
     welcomeDialogEnabled, setWelcomeDialogEnabled,
     autoAdvanceSubsongs, setAutoAdvanceSubsongs,
+    masterTuning, setMasterTuning,
     linearInterpolation, setLinearInterpolation,
     useBLEP, setUseBLEP, stereoSeparation, stereoSeparationMode, modplugSeparation,
     headphonesMode, setHeadphonesMode,
@@ -393,9 +394,8 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
     patternEdgeFade, setPatternEdgeFade, patternEdgeFadeAmount, setPatternEdgeFadeAmount,
     sidEngine, setSidEngine,
     asidEnabled, setAsidEnabled, asidDeviceId, setAsidDeviceId,
-    asidDeviceAddress, setAsidDeviceAddress,
     sidHardwareMode, setSidHardwareMode,
-    webusbClockRate, setWebusbClockRate, webusbStereo, setWebusbStereo,
+    webusbClockRate, setWebusbClockRate,
     // Audio store
     sampleBusGain, setSampleBusGain, synthBusGain, setSynthBusGain, autoGain, setAutoGain,
     // Editor store

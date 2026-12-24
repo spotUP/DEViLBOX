@@ -11,6 +11,7 @@
  */
 import { useTransportStore } from '@/stores/useTransportStore';
 import { useDJStore } from '@/stores/useDJStore';
+import { masterTuningRatio } from '@/engine/masterTuning';
 
 const DECK_IDS = ['A', 'B', 'C'] as const;
 type DeckId = (typeof DECK_IDS)[number];
@@ -42,7 +43,7 @@ export async function handOverToDJ(): Promise<void> {
   const { getToneEngine } = await import('@/engine/ToneEngine');
   const engine = getToneEngine();
   engine.releaseAll();
-  engine.setGlobalPlaybackRate(1.0);
+  engine.setGlobalPlaybackRate(masterTuningRatio());
   engine.setGlobalDetune(0);
   useTransportStore.getState().setGlobalPitch(0);
 }

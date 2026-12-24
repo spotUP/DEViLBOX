@@ -20,6 +20,7 @@ import { useTransportStore } from '@/stores';
 import { useUIStore } from '@/stores/useUIStore';
 import { useAudioStore } from '@/stores/useAudioStore';
 import { getToneEngine } from '@/engine/ToneEngine';
+import { masterTuningRatio } from '@/engine/masterTuning';
 import { handOverToDJ } from '@/lib/playback/oneProgrammeAtATime';
 import { DJDeck } from './DJDeck';
 import { AnchoredPopover } from '@components/ui/AnchoredPopover';
@@ -235,7 +236,7 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
       // if not reset here, the tracker view plays at wrong pitch/BPM.
       if (!keepAudio) {
         const engine = getToneEngine();
-        engine.setGlobalPlaybackRate(1.0);
+        engine.setGlobalPlaybackRate(masterTuningRatio());
         engine.setGlobalDetune(0);
         engine.releaseAll();
 

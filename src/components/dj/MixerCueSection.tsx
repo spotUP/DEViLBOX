@@ -24,7 +24,7 @@ interface CueState {
 export const MixerCueSection: React.FC = () => {
   const layout = useDJLayoutContext();
   const compact = layout.mixer.compact;
-  const { pflA, pflB, cueVolume, cueMix, cueDeviceId, cueDeviceName } = useDJStore(
+  const { pflA, pflB, cueVolume, cueMix, cueDeviceId, cueDeviceName, splitOutput } = useDJStore(
     useShallow((s) => ({
       pflA: s.decks.A.pflEnabled,
       pflB: s.decks.B.pflEnabled,
@@ -32,6 +32,7 @@ export const MixerCueSection: React.FC = () => {
       cueMix: s.cueMix,
       cueDeviceId: s.cueDeviceId,
       cueDeviceName: s.cueDeviceName,
+      splitOutput: s.cueMode === 'split-stereo',
     })),
   );
 
@@ -46,7 +47,7 @@ export const MixerCueSection: React.FC = () => {
   const handlePFLToggle = useCallback((deck: 'A' | 'B' | 'C') => {
     const state = useDJStore.getState();
     // Auto-prompt setup if no headphone device is configured
-    if (!state.cueDeviceId && !state.headphoneSetupDone) {
+    if (!state.cueDeviceId && !state.headphoneSetupDone && state.cueMode !== 'split-stereo') {
       setShowSetup(true);
       return;
     }
@@ -62,7 +63,8 @@ export const MixerCueSection: React.FC = () => {
     useDJStore.getState().setCueMix(value);
   }, []);
 
-  const isConfigured = !!cueDeviceId;
+  const isConfigured = !!cueDeviceId || splitOutput;
+  const outputName = splitOutput ? 'Split output' : cueDeviceName || 'Headphones';
 
   return (
     <>
@@ -137,8 +139,8 @@ export const MixerCueSection: React.FC = () => {
         <div className="flex flex-col items-center w-full gap-0.5">
           {isConfigured ? (
             <>
-              <div className="text-[8px] font-mono text-accent-success truncate max-w-full px-1" title={cueDeviceName || ''}>
-                {cueDeviceName || 'Headphones'}
+              <div className="text-[8px] font-mono text-accent-success truncate max-w-full px-1" title={outputName}>
+                {outputName}
               </div>
               <button data-ui="button"
                 onClick={() => setShowSetup(true)}

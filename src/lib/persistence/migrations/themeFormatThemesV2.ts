@@ -13,10 +13,13 @@
  * v5 drops the Settings "Theme mode" (owner 2026-12-21): Modern Dark and Modern
  * Light are themes of their own. Modern in light mode becomes Modern Light;
  * every other theme shows as designed.
+ *
+ * v6 adds the switch "Keep format theme" (off) and the loaded song's own format
+ * beside the shown one; until now the two were the same.
  */
 import { migrateThemeStoreV1 } from './themeHardcoreV1';
 
-export const THEME_STORE_VERSION = 5;
+export const THEME_STORE_VERSION = 6;
 export const MODERN_LIGHT_THEME_ID = 'modern-light';
 
 /** zustand persist `migrate`: returns the stored state at THEME_STORE_VERSION. */
@@ -27,5 +30,6 @@ export function migrateThemeStore(persisted: unknown, version: number): unknown 
   if (themeMode === 'light') {
     for (const key of ['currentThemeId', 'previousThemeId']) if (rest[key] === 'modern') rest[key] = MODERN_LIGHT_THEME_ID;
   }
-  return version < 3 ? { ...rest, formatThemesEnabled: version < 2 ? true : rest.formatThemesEnabled !== false } : rest;
+  if (version < 3) rest.formatThemesEnabled = version < 2 ? true : rest.formatThemesEnabled !== false;
+  return { ...rest, keepFormatTheme: false, songFormatKeys: rest.activeFormatKeys ?? null };
 }

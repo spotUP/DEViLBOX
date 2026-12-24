@@ -10,6 +10,7 @@
 
 import { effectDisplayName } from '@constants/unifiedEffects';
 import { Toggle } from '@components/controls/Toggle';
+import { Knob } from '@components/controls/Knob';
 import React, { useCallback, useEffect, useMemo, useState, Suspense, lazy } from 'react';
 import { useDrumPadStore } from '@/stores/useDrumPadStore';
 import type { DrumPad, OutputBus, VelocityCurve, SampleData } from '@/types/drumpad';
@@ -87,6 +88,7 @@ export const PadEditor: React.FC<PadEditorProps> = ({ padId, onClose, initialSho
   const programs = useDrumPadStore((s) => s.programs);
   const currentProgramId = useDrumPadStore((s) => s.currentProgramId);
   const updatePad = useDrumPadStore((s) => s.updatePad);
+  const setPadDubSend = useDrumPadStore((s) => s.setPadDubSend);
   const clearPad = useDrumPadStore((s) => s.clearPad);
   const loadSampleToPad = useDrumPadStore((s) => s.loadSampleToPad);
 
@@ -273,15 +275,16 @@ export const PadEditor: React.FC<PadEditorProps> = ({ padId, onClose, initialSho
           />
         </Field>
 
-        <Field label={`Dub send (${Math.round((pad.dubSend ?? 0) * 100)}%)`}>
-          <input
-            type="range"
+        <Field label="Dub send">
+          <Knob
+            value={pad.dubSend ?? 0}
             min={0}
-            max={100}
-            step={1}
-            value={Math.round((pad.dubSend ?? 0) * 100)}
-            onChange={(e) => updatePad(pad.id, { dubSend: Number(e.target.value) / 100 })}
-            className="w-full accent-accent-primary"
+            max={1}
+            step={0.01}
+            defaultValue={0}
+            onChange={(v) => setPadDubSend(pad.id, v)}
+            size="sm"
+            formatValue={(v) => `${Math.round(v * 100)}%`}
           />
         </Field>
       </div>

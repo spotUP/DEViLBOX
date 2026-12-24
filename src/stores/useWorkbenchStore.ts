@@ -128,7 +128,6 @@ interface WorkbenchStore {
   minimapVisible: boolean;
   uiSoundVolume: number;
   snapToGrid: boolean;
-  gridSize: number;
 
   // 3D tilt state (not persisted — resets to flat on page load)
   isTilted: boolean;
@@ -163,7 +162,6 @@ interface WorkbenchStore {
   // Settings
   setMinimapVisible: (visible: boolean) => void;
   setSnapToGrid: (snap: boolean) => void;
-  setGridSize: (size: number) => void;
   setUiSoundVolume: (vol: number) => void;
   setTilted: (tilted: boolean) => void;
   setTiltPreset: (preset: TiltPreset) => void;
@@ -196,7 +194,6 @@ export const useWorkbenchStore = create<WorkbenchStore>()(
       minimapVisible: true,
       uiSoundVolume: 0.3,
       snapToGrid: false,
-      gridSize: 40,
       isTilted: false,
       tiltPreset: 'desk' as TiltPreset,
       exposeActive: false,
@@ -362,9 +359,6 @@ export const useWorkbenchStore = create<WorkbenchStore>()(
       setSnapToGrid: (snap) =>
         set((state) => { state.snapToGrid = snap; }),
 
-      setGridSize: (size) =>
-        set((state) => { state.gridSize = Math.max(10, size); }),
-
       setUiSoundVolume: (vol) =>
         set((state) => { state.uiSoundVolume = Math.max(0, Math.min(1, vol)); }),
 
@@ -446,7 +440,6 @@ export const useWorkbenchStore = create<WorkbenchStore>()(
         workspaces: state.workspaces,
         minimapVisible: state.minimapVisible,
         snapToGrid: state.snapToGrid,
-        gridSize: state.gridSize,
         uiSoundVolume: state.uiSoundVolume,
       }),
     }

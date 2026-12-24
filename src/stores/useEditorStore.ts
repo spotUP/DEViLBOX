@@ -66,7 +66,6 @@ interface EditorStore {
 
   // Multi-channel recording
   multiRecEnabled: boolean;
-  multiEditEnabled: boolean;
   multiRecChannels: boolean[];
   multiKeyJazz: boolean;
   recQuantEnabled: boolean;
@@ -125,7 +124,6 @@ interface EditorStore {
 
   // Actions — multi-channel recording
   setMultiRecEnabled: (enabled: boolean) => void;
-  setMultiEditEnabled: (enabled: boolean) => void;
   toggleMultiRecChannel: (channelIndex: number) => void;
   setMultiKeyJazz: (enabled: boolean) => void;
   setRecQuantEnabled: (enabled: boolean) => void;
@@ -180,7 +178,6 @@ export const useEditorStore = create<EditorStore>()(
     pasteMode: 'overwrite' as PasteMode,
 
     multiRecEnabled: false,
-    multiEditEnabled: false,
     multiRecChannels: Array(MAX_CHANNELS).fill(true),
     multiKeyJazz: false,
     recQuantEnabled: false,
@@ -310,9 +307,6 @@ export const useEditorStore = create<EditorStore>()(
 
     setMultiRecEnabled: (enabled) =>
       set((state) => { state.multiRecEnabled = enabled; }),
-
-    setMultiEditEnabled: (enabled) =>
-      set((state) => { state.multiEditEnabled = enabled; }),
 
     toggleMultiRecChannel: (channelIndex) =>
       set((state) => {

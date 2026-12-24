@@ -108,7 +108,6 @@ export function readMacroSlotHelper(
 
 export interface MultiRecState {
   multiRecEnabled: boolean;
-  multiEditEnabled: boolean;
   multiRecChannels: boolean[];
   keyOnTab: number[];
   keyOffTime: number[];
@@ -119,7 +118,7 @@ export function findBestChannelHelper(
   numChannels: number,
   cursorChannel: number,
 ): number {
-  if (!state.multiRecEnabled && !state.multiEditEnabled) {
+  if (!state.multiRecEnabled) {
     return cursorChannel;
   }
 

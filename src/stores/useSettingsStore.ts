@@ -41,9 +41,7 @@ interface SettingsStore {
   sidHardwareMode: 'off' | 'asid' | 'webusb';  // Hardware output transport
   asidEnabled: boolean;          // Enable ASID hardware output (legacy, kept for compat)
   asidDeviceId: string | null;   // Selected MIDI device ID
-  asidDeviceAddress: number;     // ASID device address (0x4D for USB-SID-Pico)
   webusbClockRate: number;       // 0=default, 1=PAL, 2=NTSC, 3=DREAN
-  webusbStereo: boolean;         // Mono (false) or stereo (true)
 
   // Audio Settings
   performanceQuality: 'high' | 'medium' | 'low';
@@ -110,9 +108,7 @@ interface SettingsStore {
   setSidHardwareMode: (mode: 'off' | 'asid' | 'webusb') => void;
   setAsidEnabled: (enabled: boolean) => void;
   setAsidDeviceId: (deviceId: string | null) => void;
-  setAsidDeviceAddress: (address: number) => void;
   setWebusbClockRate: (rate: number) => void;
-  setWebusbStereo: (stereo: boolean) => void;
   setPerformanceQuality: (quality: 'high' | 'medium' | 'low') => void;
   setUseBLEP: (enabled: boolean) => void;
   setStereoSeparation: (percent: number) => void;
@@ -252,9 +248,7 @@ export const useSettingsStore = create<SettingsStore>()(
       sidHardwareMode: 'off' as const,
       asidEnabled: false,
       asidDeviceId: null,
-      asidDeviceAddress: 0x4D,  // USB-SID-Pico default address
       webusbClockRate: 1,       // PAL by default
-      webusbStereo: false,      // Mono by default
 
     // Actions
     setLinearInterpolation: (linearInterpolation) =>
@@ -320,19 +314,9 @@ export const useSettingsStore = create<SettingsStore>()(
         state.asidDeviceId = asidDeviceId;
       }),
       
-    setAsidDeviceAddress: (asidDeviceAddress) =>
-      set((state) => {
-        state.asidDeviceAddress = asidDeviceAddress;
-      }),
-
     setWebusbClockRate: (webusbClockRate) =>
       set((state) => {
         state.webusbClockRate = webusbClockRate;
-      }),
-
-    setWebusbStereo: (webusbStereo) =>
-      set((state) => {
-        state.webusbStereo = webusbStereo;
       }),
 
     setPerformanceQuality: (performanceQuality) =>

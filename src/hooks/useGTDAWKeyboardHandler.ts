@@ -95,31 +95,16 @@ export function useGTDAWKeyboardHandler(active: boolean): void {
         e.preventDefault();
         const pd = state.patternData.get(dawSelectedPattern);
         if (!pd) return;
-        const sel = state.dawSelection;
         const bytesPerCell = 4;
         const clipboard: Array<{ relRow: number; note: number; instrument: number }> = [];
 
-        if (sel) {
-          const minRow = Math.min(sel.startRow, sel.endRow);
-          const maxRow = Math.max(sel.startRow, sel.endRow);
-          for (let row = minRow; row <= maxRow; row++) {
-            const off = row * bytesPerCell;
-            if (off >= pd.data.length) break;
-            const noteVal = pd.data[off];
-            const instVal = pd.data[off + 1];
-            if (noteVal > 0 && noteVal <= 96) {
-              clipboard.push({ relRow: row - minRow, note: noteVal, instrument: instVal });
-            }
-          }
-        } else {
-          // No selection: copy single cell at cursor
-          const off = cursor.row * bytesPerCell;
-          if (off < pd.data.length) {
-            const noteVal = pd.data[off];
-            const instVal = pd.data[off + 1];
-            if (noteVal > 0 && noteVal <= 96) {
-              clipboard.push({ relRow: 0, note: noteVal, instrument: instVal });
-            }
+        // Copy the cell at the cursor
+        const off = cursor.row * bytesPerCell;
+        if (off < pd.data.length) {
+          const noteVal = pd.data[off];
+          const instVal = pd.data[off + 1];
+          if (noteVal > 0 && noteVal <= 96) {
+            clipboard.push({ relRow: 0, note: noteVal, instrument: instVal });
           }
         }
         state.setDawClipboard(clipboard);
@@ -131,37 +116,19 @@ export function useGTDAWKeyboardHandler(active: boolean): void {
         e.preventDefault();
         const pd = state.patternData.get(dawSelectedPattern);
         if (!pd || !engine) return;
-        const sel = state.dawSelection;
         const bytesPerCell = 4;
         const clipboard: Array<{ relRow: number; note: number; instrument: number }> = [];
 
-        if (sel) {
-          const minRow = Math.min(sel.startRow, sel.endRow);
-          const maxRow = Math.max(sel.startRow, sel.endRow);
-          for (let row = minRow; row <= maxRow; row++) {
-            const off = row * bytesPerCell;
-            if (off >= pd.data.length) break;
-            const noteVal = pd.data[off];
-            const instVal = pd.data[off + 1];
-            if (noteVal > 0 && noteVal <= 96) {
-              clipboard.push({ relRow: row - minRow, note: noteVal, instrument: instVal });
-            }
-            // Clear the cell
-            engine.setPatternCell(dawSelectedPattern, row, 0, 0);
-            engine.setPatternCell(dawSelectedPattern, row, 1, 0);
+        const off = cursor.row * bytesPerCell;
+        if (off < pd.data.length) {
+          const noteVal = pd.data[off];
+          const instVal = pd.data[off + 1];
+          if (noteVal > 0 && noteVal <= 96) {
+            clipboard.push({ relRow: 0, note: noteVal, instrument: instVal });
           }
-        } else {
-          const off = cursor.row * bytesPerCell;
-          if (off < pd.data.length) {
-            const noteVal = pd.data[off];
-            const instVal = pd.data[off + 1];
-            if (noteVal > 0 && noteVal <= 96) {
-              clipboard.push({ relRow: 0, note: noteVal, instrument: instVal });
-            }
-          }
-          engine.setPatternCell(dawSelectedPattern, cursor.row, 0, 0);
-          engine.setPatternCell(dawSelectedPattern, cursor.row, 1, 0);
         }
+        engine.setPatternCell(dawSelectedPattern, cursor.row, 0, 0);
+        engine.setPatternCell(dawSelectedPattern, cursor.row, 1, 0);
         state.setDawClipboard(clipboard);
         state.refreshPatternData(dawSelectedPattern);
         return;

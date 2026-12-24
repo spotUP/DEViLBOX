@@ -9,7 +9,7 @@ import * as Tone from 'tone';
 import { DeckEngine, type DeckId } from './DeckEngine';
 import { fireScratchEffect } from './scratch/scratchActionMap';
 import { DJMixerEngine, type CrossfaderCurve } from './DJMixerEngine';
-import { DJCueEngine } from './DJCueEngine';
+import { DJCueEngine, type CueMode } from './DJCueEngine';
 import { useDJStore } from '@/stores/useDJStore';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { AudioFileInfo } from './DeckAudioPlayer';
@@ -63,6 +63,7 @@ export class DJEngine {
   }
 
   private _unsubCrossfader: (() => void) | null = null;
+  private _unsubCueMode: (() => void) | null = null;
 
   constructor() {
     // Create cue engine for headphone monitoring
@@ -112,6 +113,8 @@ export class DJEngine {
     void this.cueEngine.init().catch(err => {
       console.warn('[DJEngine] Cue engine init failed:', err);
     });
+    if (store.cueMode === 'split-stereo') this.applyCueMode(store.cueMode);
+    this._unsubCueMode = useDJStore.subscribe((s) => s.cueMode, (mode) => this.applyCueMode(mode));
 
     // Tab visibility handler — resume AudioContext when user returns to tab
     // (audio worklets keep running in background, but AudioContext may suspend)
@@ -352,11 +355,20 @@ export class DJEngine {
   // CLEANUP
   // ==========================================================================
 
+  /** Split output on: main left, cue right on one output. Off: the chosen headphone device plays the cue again. */
+  private applyCueMode(mode: CueMode): void {
+    const split = mode === 'split-stereo';
+    this.cueEngine.setSplitStereo(split, this.mixer.getOutputNode());
+    if (!split) void this.cueEngine.setCueDevice(useDJStore.getState().cueDeviceId);
+  }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
     this._unsubCrossfader?.();
     this._unsubCrossfader = null;
+    this._unsubCueMode?.();
+    this._unsubCueMode = null;
 
     if (this._visibilityHandler) {
       document.removeEventListener('visibilitychange', this._visibilityHandler);

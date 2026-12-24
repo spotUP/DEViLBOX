@@ -19,6 +19,7 @@ vi.mock('../DJMixerEngine', () => ({
   DJMixerEngine: class {
     inputA = {}; inputB = {}; inputC = {};
     setCueEngine() {}
+    getOutputNode() { return {}; }
     getMasterGain() { return { connect() {} }; }
     setCrossfader(p: number) { mixerCalls.push(p); mixerState.position = p; }
     getCrossfader() { return mixerState.position; }
@@ -27,8 +28,11 @@ vi.mock('../DJMixerEngine', () => ({
     dispose() {}
   },
 }));
+const cueCalls = vi.hoisted(() => [] as string[]);
 vi.mock('../DJCueEngine', () => ({
-  DJCueEngine: class { getMasterTap() { return {}; } setMasterDelaySink() {} init() { return Promise.resolve(); } dispose() {} },
+  DJCueEngine: class { getMasterTap() { return {}; } setMasterDelaySink() {} init() { return Promise.resolve(); } dispose() {}
+    setSplitStereo(on: boolean) { cueCalls.push(on ? 'split on' : 'split off'); }
+    setCueDevice(id: string | null) { cueCalls.push(`device ${id}`); return Promise.resolve(); } },
 }));
 vi.mock('../DJMicEngine', () => ({ DJMicEngine: class { dispose() {} } }));
 vi.mock('../DeckEngine', () => ({
@@ -81,5 +85,17 @@ describe('the mixer follows the store crossfader', () => {
     getDJEngine();
     useDJStore.getState().setCrossfader(0.25);
     expect(mixerCalls.at(-1)).toBe(0.25);
+  });
+});
+
+describe('the cue engine follows the store cue mode', () => {
+  it('split output on re-routes the cue; off gives it back to the chosen headphone device', () => {
+    getDJEngine();
+    cueCalls.length = 0;
+    useDJStore.getState().setCueDevice('headphones');
+    useDJStore.getState().setCueMode('split-stereo');
+    expect(cueCalls).toEqual(['split on']);
+    useDJStore.getState().setCueMode('none');
+    expect(cueCalls).toEqual(['split on', 'split off', 'device headphones']);
   });
 });

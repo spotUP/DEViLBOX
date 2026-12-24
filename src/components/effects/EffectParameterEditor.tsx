@@ -9,7 +9,7 @@
 import { effectDisplayName } from '@constants/unifiedEffects';
 import React, { useMemo } from 'react';
 import type { EffectConfig } from '../../types/instrument';
-import { X, Volume2, AlertTriangle } from 'lucide-react';
+import { X, Volume2 } from 'lucide-react';
 import { NeuralParameterMapper } from '@engine/effects/NeuralParameterMapper';
 import { VisualEffectEditorWrapper, getVisualEffectEditor, ENCLOSURE_SHADOW } from './VisualEffectEditors';
 import { Knob } from '@components/controls/Knob';
@@ -135,9 +135,7 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
   // Pre/post waveform overlay
   const { pre, post } = useEffectAnalyser(effect.id, 'waveform');
 
-  // Split parameters into implemented and unimplemented
   const implementedParams = parameters.filter(p => p.implemented !== false);
-  const unimplementedParams = parameters.filter(p => p.implemented === false);
 
   return (
     <div
@@ -219,33 +217,6 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
                   label={param.name}
                   size="sm"
                   tone="primary"
-                  formatValue={(v) => `${Math.round(v)}${param.unit}`}
-                />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Unimplemented Parameters (show as disabled) */}
-        {unimplementedParams.length > 0 && (
-          <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark opacity-50">
-            <div className="flex items-center gap-2 mb-4">
-              <AlertTriangle size={14} className="text-accent-warning" />
-              <h3 className="text-[11px] font-black text-accent-warning/80 uppercase tracking-[0.15em]">
-                Coming Soon
-              </h3>
-            </div>
-            <div className="flex flex-wrap justify-around gap-4">
-              {unimplementedParams.map((param) => (
-                <Knob
-                  key={param.key}
-                  value={getParameterValue(param)}
-                  min={param.min}
-                  max={param.max}
-                  onChange={() => {}} // Disabled
-                  label={param.name}
-                  size="sm"
-                  tone="neutral"
                   formatValue={(v) => `${Math.round(v)}${param.unit}`}
                 />
               ))}

@@ -11,7 +11,8 @@ import { getNormalizedVolume } from '../../factories/volumeNormalization';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { DEFAULT_SAMPLE_BASE_NOTE } from '@typedefs/instrument';
 import { sampleFades, setSampleNote, startPlayerNote } from '../../tone/samplePlayerLoop';
-import { centsRatio } from '../../../utils/audio/cyclePitch';
+import { centsRatio, detunedNote } from '../../../utils/audio/cyclePitch';
+import { masterTuningRatio } from '../../masterTuning';
 import { periodToNoteIndex, getPeriodExtended } from '../../effects/PeriodTables';
 
 /**
@@ -45,13 +46,13 @@ function handlePeriodPlayback(
     const frequency = modPlayback.periodMultiplier / finetunedPeriod;
     const sampleRate = config.sample?.sampleRate || 8363;
     const playbackRate = frequency / sampleRate;
-    player.playbackRate = playbackRate;
+    player.playbackRate = playbackRate * masterTuningRatio();
   } else {
     // Keyboard playback — calculate rate from note
     const baseNote = config.sample?.baseNote || DEFAULT_SAMPLE_BASE_NOTE;
     const baseFreq = Tone.Frequency(baseNote).toFrequency();
     const targetFreq = Tone.Frequency(note).toFrequency();
-    player.playbackRate = (targetFreq / baseFreq) * centsRatio(config.sample?.detune);
+    player.playbackRate = (targetFreq / baseFreq) * centsRatio(config.sample?.detune) * masterTuningRatio();
   }
 
   startPlayerNote(player, time);
@@ -124,7 +125,7 @@ const samplerDescs: SynthDescriptor[] = [
         const fades = sampleFades(opts.config);
         sampler.attack = fades?.attack ?? 0;
         sampler.release = fades?.release ?? 0.1;
-        sampler.triggerAttack(note, time, velocity);
+        sampler.triggerAttack(detunedNote(note, 0), time, velocity);
       } catch {
         // Sampler may throw if async loading hasn't completed
       }

@@ -990,7 +990,6 @@ interface MixerStoreActions {
   addChannelInsertEffect: (ch: number, effect: EffectConfig) => void;
   removeChannelInsertEffect: (ch: number, effectIndex: number) => void;
   toggleChannelInsertEffect: (ch: number, effectIndex: number) => void;
-  moveChannelInsertEffect: (ch: number, fromIndex: number, toIndex: number) => void;
   updateChannelInsertEffect: (ch: number, effectIndex: number, updates: Partial<EffectConfig>) => void;
 
   // Dub bus send
@@ -1249,7 +1248,6 @@ export const useMixerStore = create<MixerStore>()(
     addChannelInsertEffect(channel, effect): void { get().addChainEffect({ kind: 'channel', channel }, effect); },
     removeChannelInsertEffect(channel, effectIndex): void { get().removeChainEffect({ kind: 'channel', channel }, effectIndex); },
     toggleChannelInsertEffect(channel, effectIndex): void { get().toggleChainEffect({ kind: 'channel', channel }, effectIndex); },
-    moveChannelInsertEffect(channel, from, to): void { get().moveChainEffect({ kind: 'channel', channel }, from, to); },
     updateChannelInsertEffect(channel, effectIndex, updates): void { get().updateChainEffect({ kind: 'channel', channel }, effectIndex, updates); },
 
     addChainEffect(t, effect): void {

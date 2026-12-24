@@ -389,7 +389,15 @@ interface ThemeStore {
   /** Drafts page preview only, never restored from storage. `original`: every theme as designed; `dark` / `light`: the generated variant where a theme is not in that mode. */
   themeMode: ThemeMode;
   setThemeMode: (mode: ThemeMode) => void;
+  /** The loaded song's format. Shown at once unless `keepFormatTheme` holds the shown one. */
   setActiveFormat: (keys: readonly string[] | null) => void;
+  /** Show a format theme by hand (Settings > Format theme), whatever `keepFormatTheme` says. */
+  pickFormatTheme: (keys: readonly string[] | null) => void;
+  /** On: song loads and reloads leave the shown format theme alone. Off (default): it follows the song. */
+  keepFormatTheme: boolean;
+  setKeepFormatTheme: (keep: boolean) => void;
+  /** Format ids of the loaded song, also while `keepFormatTheme` holds another theme. */
+  songFormatKeys: readonly string[] | null;
   /** True while a view that always shows the user's theme (DJ, drum pad) is open. Runtime only. */
   defaultThemeOnly: boolean;
 }
@@ -509,6 +517,8 @@ export const useThemeStore = create<ThemeStore>()(
       silverWornFinish: false,
       setSilverWornFinish: (worn: boolean) => set({ silverWornFinish: worn }),
       activeFormatKeys: null,
+      keepFormatTheme: false,
+      songFormatKeys: null,
       defaultThemeOnly: false,
       themeMode: 'original',
 
@@ -523,6 +533,16 @@ export const useThemeStore = create<ThemeStore>()(
       },
 
       setActiveFormat: (keys: readonly string[] | null) => {
+        set({ songFormatKeys: keys?.length ? keys : null });
+        if (!get().keepFormatTheme) get().pickFormatTheme(keys);
+      },
+
+      setKeepFormatTheme: (keep: boolean) => {
+        set({ keepFormatTheme: keep });
+        if (!keep) get().pickFormatTheme(get().songFormatKeys);
+      },
+
+      pickFormatTheme: (keys: readonly string[] | null) => {
         const next = keys?.length ? keys : null;
         if ((next?.join('\n') ?? null) === (get().activeFormatKeys?.join('\n') ?? null)) return;
         set({ activeFormatKeys: next });

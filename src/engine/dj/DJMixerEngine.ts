@@ -290,6 +290,11 @@ export class DJMixerEngine {
     if (Math.abs(this.cueSyncDelay.delayTime.value - want) > 0.002) this.cueSyncDelay.delayTime.value = want;
   }
 
+  /** The node that feeds the speakers (split output re-routes it). */
+  getOutputNode(): AudioNode {
+    return this.cueSyncDelay;
+  }
+
   /** Get the master gain node (for PFL/cue routing) */
   getMasterGain(): Tone.Gain {
     return this.masterGain;

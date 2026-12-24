@@ -1,5 +1,6 @@
 import * as Tone from 'tone';
 import { freqToMidi } from '../../engine/mame/MAMEPitchUtils';
+import { masterTuningRatio } from '../../engine/masterTuning';
 
 /** Nearest note + cents of a single-cycle sample whose cycle is `cycleLength` frames at `sampleRate`. */
 export function cyclePitch(sampleRate: number, cycleLength: number): { baseNote: string; detune: number } {
@@ -13,7 +14,9 @@ export function centsRatio(cents: number | undefined): number {
   return 2 ** ((cents || 0) / 1200);
 }
 
-/** Note shifted by `cents`, as Hz for Tone.Sampler (it honours the sub-semitone remainder); unchanged when cents is 0. */
+/** Note shifted by `cents` and the master tuning, as Hz for Tone.Sampler (it honours the sub-semitone remainder, but reads
+ *  Hz against Tone's own A4, so the tuning must be added here); unchanged when both are neutral. */
 export function detunedNote(note: string, cents: number | undefined): string | number {
-  return cents ? Tone.Frequency(note).toFrequency() * centsRatio(cents) : note;
+  const ratio = centsRatio(cents) * masterTuningRatio();
+  return ratio === 1 ? note : Tone.Frequency(note).toFrequency() * ratio;
 }

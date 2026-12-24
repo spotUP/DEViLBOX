@@ -208,14 +208,16 @@ import { getLiveEffectNodes, getRoutedEffectAnalysers } from './tone/liveEffectN
 import { connectAudio } from './tone/connectAudio';
 import { StereoSeparationNode } from './StereoSeparationNode';
 import { xmNoteToNoteName } from './replayer/PeriodTables';
+import { masterTuningRatio } from './masterTuning';
 
 // Module-level frequency cache: avoids creating transient Tone.Frequency objects on every call.
+// Always at A4 = 440 Hz: the master tuning is applied where the frequency reaches a synth.
 // Note name strings (e.g. "C4", "D#3") are finite and reused, so this cache stays small.
 const _freqCache = new Map<string, number>();
 function cachedFrequency(note: string): number {
   let freq = _freqCache.get(note);
   if (freq === undefined) {
-    freq = Tone.Frequency(note).toFrequency();
+    freq = Tone.Frequency(note).toFrequency() / masterTuningRatio();
     _freqCache.set(note, freq);
   }
   return freq;
@@ -371,7 +373,7 @@ export class ToneEngine {
   private wasmInstance: WebAssembly.Exports | null = null;
 
   // Global playback rate multiplier for pitch shifting (DJ slider, etc.)
-  private globalPlaybackRate: number = 1.0;
+  private globalPlaybackRate: number = masterTuningRatio();
   // Global detune in cents for pitch shifting synths (Wxx effect / DJ slider)
   private globalDetuneCents: number = 0;
 
@@ -720,6 +722,7 @@ export class ToneEngine {
       () => this._isPlaying,
     );
     wakeOnActions(this, wakeMaster, masterActionIsIntent);
+    if (masterTuningRatio() !== 1) this.setSynthBusPitchRate(masterTuningRatio());
   }
 
   /**
@@ -3287,9 +3290,10 @@ export class ToneEngine {
         if (freqParam) {
           try {
             // Set to previous frequency first (no ramp)
-            freqParam.setValueAtTime(lastNote.frequency, time);
+            const tuning = isDevilboxSynth(instrument) ? 1 : masterTuningRatio();
+            freqParam.setValueAtTime(lastNote.frequency * tuning, time);
             // Then exponentially approach target frequency (RC circuit style)
-            freqParam.setTargetAtTime(targetFreq, time, ToneEngine.SLIDE_TIME_CONSTANT);
+            freqParam.setTargetAtTime(targetFreq * tuning, time, ToneEngine.SLIDE_TIME_CONSTANT);
           } catch {
             // Silently ignore if frequency manipulation fails
             // The note will still play at the target frequency
@@ -3635,14 +3639,14 @@ export class ToneEngine {
           // Use the sample's original rate (8363 Hz for MOD), NOT the audio context rate
           const sampleRate = config.sample?.sampleRate || 8363;
           const playbackRate = frequency / sampleRate;
-          player.playbackRate = playbackRate;
+          player.playbackRate = playbackRate * masterTuningRatio();
         } else {
           // No period provided (keyboard playback) - calculate playback rate from note
           const baseNote = config.sample?.baseNote || DEFAULT_SAMPLE_BASE_NOTE;
           const baseFreq = cachedFrequency(baseNote);
           const targetFreq = cachedFrequency(note);
           const playbackRate = (targetFreq / baseFreq) * centsRatio(config.sample?.detune);
-          player.playbackRate = playbackRate;
+          player.playbackRate = playbackRate * masterTuningRatio();
         }
 
         startPlayerNote(player, safeTime);
@@ -6345,15 +6349,16 @@ export class ToneEngine {
 
     const safeTime = this.getSafeTime() ?? Tone.now();
 
+    const hz = frequency * masterTuningRatio(); // a DevilboxSynth above is tuned on the synth bus instead
     // Tone synths: the sounding voices behind any factory wrapper (each held PolySynth voice, or the mono synth).
     for (const voice of soundingToneVoices(instrument)) {
       const v = voice as { frequency?: unknown; oscillator?: { frequency?: unknown }; voice0?: { oscillator?: { frequency?: unknown } } };
       const freqParam = (v.frequency ?? v.oscillator?.frequency ?? v.voice0?.oscillator?.frequency) as Tone.Param<'frequency'> | undefined;
       if (!freqParam || typeof freqParam.setValueAtTime !== 'function') continue;
       if (rampTime && typeof freqParam.exponentialRampToValueAtTime === 'function') {
-        freqParam.exponentialRampToValueAtTime(Math.max(0.01, frequency), safeTime + rampTime);
+        freqParam.exponentialRampToValueAtTime(Math.max(0.01, hz), safeTime + rampTime);
       } else {
-        freqParam.setValueAtTime(frequency, safeTime);
+        freqParam.setValueAtTime(hz, safeTime);
       }
     }
   }

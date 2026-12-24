@@ -32,8 +32,6 @@ export class DJCueEngine {
   private masterDelaySink: ((sec: number) => void) | null = null;
   // Split-stereo mode
   private merger: ChannelMergerNode | null = null;
-  private mainSplitGain: GainNode | null = null;
-  private cueSplitGain: GainNode | null = null;
 
   // PFL state
   private pflA = false;
@@ -94,8 +92,7 @@ export class DJCueEngine {
       this.cueMode = 'multi-output';
       await this.initMultiOutput();
     } else {
-      // Could init split-stereo here, but it requires re-routing the entire
-      // audio graph. For now, mark as 'none' and let the user explicitly enable.
+      // The user turns split output on in Headphone Setup (setSplitStereo).
       this.cueMode = 'none';
     }
     return this.cueMode;
@@ -190,7 +187,9 @@ export class DJCueEngine {
     if (this.cueMode !== 'multi-output' || !el) return;
     const ctx = Tone.getContext().rawContext as AudioContext & { sinkId?: string | object };
     const mainSinkId = typeof ctx.sinkId === 'string' ? ctx.sinkId : '';
-    if (await cueDeviceIsMainOutput(deviceId, mainSinkId)) {
+    const isMainOutput = await cueDeviceIsMainOutput(deviceId, mainSinkId);
+    if (this.getCueMode() !== 'multi-output') return; // split output was turned on meanwhile
+    if (isMainOutput) {
       el.pause();
       this.stopCueContext();
       return;
@@ -219,26 +218,33 @@ export class DJCueEngine {
   // SPLIT-STEREO MODE
   // ==========================================================================
 
-  /** Initialize split-stereo: main→L, cue→R */
-  initSplitStereo(mainSource: Tone.ToneAudioNode): void {
-    const ctx = Tone.getContext().rawContext;
-
-    this.merger = ctx.createChannelMerger(2);
-    this.mainSplitGain = ctx.createGain();
-    this.cueSplitGain = ctx.createGain();
-
-    // Main → left channel (input 0)
-    mainSource.connect(this.mainSplitGain as unknown as Tone.ToneAudioNode);
-    this.mainSplitGain.connect(this.merger, 0, 0);
-
-    // Cue → right channel (input 1)
-    this.cueMixer.connect(this.cueSplitGain as unknown as AudioNode);
-    this.cueSplitGain.connect(this.merger, 0, 1);
-
-    // Merger → destination
-    this.merger.connect(ctx.destination);
-
-    this.cueMode = 'split-stereo';
+  /**
+   * One stereo output carries both signals: main in the left channel, cue in
+   * the right (a splitter cable feeds speakers and headphones). A merger input
+   * is mono, so each signal is summed to mono on its own side.
+   */
+  setSplitStereo(on: boolean, mainOutput: AudioNode): void {
+    if (on === !!this.merger) return;
+    const destination = Tone.getDestination().input;
+    if (on) {
+      const merger = Tone.getContext().rawContext.createChannelMerger(2) as ChannelMergerNode;
+      this.merger = merger;
+      Tone.disconnect(mainOutput, destination);
+      Tone.connect(mainOutput, merger, 0, 0);
+      Tone.connect(this.cueMixer, merger, 0, 1);
+      Tone.connect(merger, destination);
+      this.cueMode = 'split-stereo';
+      this.audioElement?.pause();
+      this.stopCueContext();
+      return;
+    }
+    const merger = this.merger as ChannelMergerNode;
+    Tone.disconnect(mainOutput, merger);
+    Tone.disconnect(this.cueMixer, merger);
+    merger.disconnect();
+    this.merger = null;
+    Tone.connect(mainOutput, destination);
+    this.cueMode = this.audioElement ? 'multi-output' : 'none';
   }
 
   // ==========================================================================
@@ -336,14 +342,6 @@ export class DJCueEngine {
     if (this.merger) {
       this.merger.disconnect();
       this.merger = null;
-    }
-    if (this.mainSplitGain) {
-      this.mainSplitGain.disconnect();
-      this.mainSplitGain = null;
-    }
-    if (this.cueSplitGain) {
-      this.cueSplitGain.disconnect();
-      this.cueSplitGain = null;
     }
     this.cueGain.dispose();
     this.masterTap.dispose();
