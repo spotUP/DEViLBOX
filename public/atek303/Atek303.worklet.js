@@ -29,6 +29,11 @@ class Atek303Processor extends AudioWorkletProcessor {
     };
   }
 
+  /** For worklets/idle-gate.js: the voice holds no note (get_tele 3) and no event is ahead. */
+  canRest() {
+    return this.noteEvents.events.length === 0 && (!this.engine || this.module._atek303_get_tele(this.engine, 3) === 0);
+  }
+
   async handleMessage(data) {
     switch (data.type) {
       case 'init':

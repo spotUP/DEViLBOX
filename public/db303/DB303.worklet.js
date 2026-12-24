@@ -279,6 +279,9 @@ class DB303Processor extends AudioWorkletProcessor {
     this.initializing = false;
     this.eventQueue = []; // Queue for sample-accurate events
     this.lastPeakL = 0; // Track peak from actual process() output
+    this.delayLevel = 0;      // see decayDelayLevel
+    this.delayFeedback = 0.6; // until one is set: the binary's own is about 0.5 (measured)
+    this.delayTimeSent = 0;
     this.processPath = 'unknown'; // Which process branch is used
 
     // Post-synth drive stage (Soft/RAT) — runs on worklet output, independent
@@ -308,6 +311,24 @@ class DB303Processor extends AudioWorkletProcessor {
     };
   }
   
+  /**
+   * For worklets/idle-gate.js: no key down, no event ahead, no glide a rest would leave for the next note, and no
+   * echo left in the delay. The binary feeds the delay at mix 0 too, so the output alone does not show that one.
+   */
+  canRest() {
+    return this.currentNote < 0 && this.eventQueue.length === 0 && this.delayLevel < 1e-6
+      && Object.values(this.smoothedParams).every((s) => s.current === s.target);
+  }
+
+  /**
+   * Upper bound of what the delay still holds. Measured on the binary: one repeat is delayTime * 0.125 s (3 until a
+   * time is set) and loses a factor of at least feedback * 0.95.
+   */
+  decayDelayLevel(frames) {
+    const repeat = Math.max(3, this.delayTimeSent, this.smoothedParams.delayTime.current) * 0.125 * sampleRate;
+    this.delayLevel = this.currentNote >= 0 ? 1 : this.delayLevel * Math.pow(0.95 * this.delayFeedback, frames / repeat);
+  }
+
   // Update smoothed parameters - called each process() block
   updateSmoothedParams() {
     if (!this.synth) return;
@@ -333,6 +354,8 @@ class DB303Processor extends AudioWorkletProcessor {
     // Drive-stage params live in the worklet (not WASM) — handle them before
     // any init queueing so they are never lost while WASM loads.
     if (data.type === 'setParameter') {
+      if (data.paramId === 'delayFeedback') this.delayFeedback = Math.max(0, Math.min(1, parseFloat(data.value) || 0));
+      if (data.paramId === 'delayTime') this.delayTimeSent = parseFloat(data.value) || 0;
       if (data.paramId === 'slideTime') {
         this.userSlideTime = parseFloat(data.value);
         if (this.bent) return; // applied when the bend ends, so bends stay instant
@@ -955,6 +978,7 @@ class DB303Processor extends AudioWorkletProcessor {
     const outputR = output[1] || output[0];
     const blockLength = outputL.length;
     const numSamples = Math.min(blockLength, this.bufferSize);
+    this.decayDelayLevel(numSamples);
 
     // Get HEAPF32 for reading output
     const heapF32 = this.module.HEAPF32 || (this.module.wasmMemory && new Float32Array(this.module.wasmMemory.buffer));
@@ -998,6 +1022,7 @@ class DB303Processor extends AudioWorkletProcessor {
             outputR[processedSamples + i] = heapF32[ptrIndex + i * 2 + 1];
             const absL = sL < 0 ? -sL : sL;
             if (absL > this.lastPeakL) this.lastPeakL = absL;
+            if (absL > this.delayLevel) this.delayLevel = absL;
           }
         } else {
           this.processPath = 'outputPtr';
@@ -1010,6 +1035,7 @@ class DB303Processor extends AudioWorkletProcessor {
               outputR[processedSamples + i] = this.outputBufferR[i];
               const absL = sL < 0 ? -sL : sL;
               if (absL > this.lastPeakL) this.lastPeakL = absL;
+              if (absL > this.delayLevel) this.delayLevel = absL;
             }
           }
         }

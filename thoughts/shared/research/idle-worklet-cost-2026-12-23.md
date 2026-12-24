@@ -2,7 +2,7 @@
 date: 2026-12-23
 topic: Idle cost of the per-instance synth worklets
 tags: [audio, worklet, wasm, performance, idle]
-status: measured; OpenWurli, Helm and AMSynth rest; the free-running synths need a decision
+status: measured; OpenWurli, Helm, AMSynth, TB303 and Atek303 rest; the other free-running synths are not gated
 ---
 
 # Idle cost of the per-instance synth worklets
@@ -74,6 +74,8 @@ Sfizz, VibeHost, Buzzmachine, SunVox, MAMEChips.worklet.js and the shared engine
 | OpenWurli | 463 | 0.4 | 467 to 485 | in its bridge, see below |
 | Helm | 35 | 0.24 | 49 to 54 | `public/worklets/idle-gate.js` |
 | AMSynth | 5.9 | 0.31 | 24 to 26 | `public/worklets/idle-gate.js` |
+| TB303 (DB303) | 213 (180 without parameters) | 0.13 to 0.17 | 225 | the gate, plus `canRest()` in its worklet; next note at another phase |
+| Atek303 | 74.5 | 0.20 | 75 | the gate, plus `canRest()` in its worklet; next note at another phase |
 
 - The gate has a stricter rule for instruments than for effects: output below -120 dBFS for 4 s, no key down, no event
   scheduled ahead. The nine VSTBridge synths share one processor name, so they are listed by synth class.
@@ -90,24 +92,41 @@ Sfizz, VibeHost, Buzzmachine, SunVox, MAMEChips.worklet.js and the shared engine
 
 These sound at another phase after a pause, so an early-out would not be output-identical. Largest first.
 
-- TB303 (DB303): 29 fresh, 180 after its first note, about 7 % of a core for every 303 in a song that has played once.
-  The WASM is a binary without source here. The oscillator runs free, and its output never reaches exact zero.
-- Atek303: 80 after its first note, 2.5 fresh. Our build; `at_voice_t.idle` exists but is never set again.
 - OPL3 54, Monique 44, DfdAcid 36, Elements 21, Rings 16, Fm1Amb 15, MSM5232 14, Aeolus 13, SetBfree 11, KWasub 10.
 - Odin2 19.5, Vital 11, OBXf 2.6: identical with the default patch, not with random patches (pause difference 0.07, 0.6
   and 0.2): their LFOs run free. Not gated.
 
-Decision needed: may the free-running phase stop while such a synth is silent? The next note would start the oscillator
-or LFO at another phase than it does today. Today's phase already depends on when the instrument was created and
-on the time since the last note, so no song fixes it. If yes, the gate's instrument list can take TB303, Atek303, DfdAcid, Odin2, Vital
-and OBXf by name, with no WASM build; TB303 and Atek303 save the most. TB303 falls
-below -120 dBFS 5.7 s after the last note and Atek303 after 0.6 s; OPL3, MSM5232 and KWasub never did, so the gate would not catch them.
+The owner decided on 2026-12-24 that a free-running phase may stop for TB303 and Atek303 only.
+Of the others, OPL3, MSM5232 and KWasub never fall below -120 dBFS, so the gate would not catch them.
+
+### The two 303s (2026-12-25)
+
+- Rule: the gate's usual one (below -120 dBFS for 4 s, any message wakes), with `canRest()` in place of the gate's own
+  list of held keys. DB303 releases with `gateOff`, which has no note number, so that list would never empty.
+- DB303 also waits for its delay. The binary feeds the delay at mix 0 too, so a rest would keep a hidden echo until the
+  mix is raised (measured 1.2e-2 instead of 2e-7). The worklet keeps an upper bound of the delay's content. It
+  also waits for knob glides to finish; the delay time takes about 12 s.
+- With default delay settings DB303 rests within 10 s of the last note. With no parameter ever sent it takes slightly
+  longer. A long delay with high feedback rests later: feedback 0.9 can take over 30 s.
+- Sound against the old source: a pattern with rests, slides, accents and cutoff moves is bit-identical up to the first
+  4 s of silence. After a real rest the phase differs, so samples cannot match. For comparison, the old source is
+  measured against itself with the note 1 ms later:
+
+| Phrase after a 20 s rest | Largest sample difference | RMS difference | Old source, note 1 ms later |
+|---|---|---|---|
+| DB303 (peak 0.36) | 0.39 | -0.12 dB | 0.40, -0.05 dB |
+| Atek303 (peak 0.79) | 0.52 | +0.01 dB | 1.27, -0.01 dB |
+
+- Atek303 resets its phase only at the very first note after creation (`idle` is set only at init). The rest does not
+  touch `idle`, so no further reset happens. Its slow drift pauses during a rest.
+- Not measured: the cost of a never-played 303 after the gate closes, and the saving in a live browser.
 
 ## Tests
 
 Passed (commit 5d71454cb1).
 `src/__tests__/ci/idleInstrumentsRest.test.ts` (real worklets and WASM: identity with a twin kept awake, tail and
-scheduled note included; forty resting instances cost less than one playing) and `src/engine/__tests__/idleGate.test.ts`.
+scheduled note included; forty resting instances cost less than one playing) and `src/engine/__tests__/idleGate.test.ts`. The 303 cases were added on 2026-12-25: 37 tests in 6 files pass; on the old
+gate list, or without the `canRest()` rules, 6 of the 8 new cases fail (the other 2 are the pattern identity).
 
 ## Remaining engines, measured 2026-12-24
 

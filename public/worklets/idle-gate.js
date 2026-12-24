@@ -20,7 +20,8 @@
  * only those whose output after a pause is the output without it. A synth with
  * a free-running oscillator, LFO or noise source would come back at another
  * phase; which ones do is measured in
- * thoughts/shared/research/idle-worklet-cost-2026-12-23.md.
+ * thoughts/shared/research/idle-worklet-cost-2026-12-23.md. The two 303s are
+ * the exception: their oscillator stops while they rest (owner, 2026-12-24).
  */
 if (!globalThis.__dbxIdleGate) {
   const GATED = new Set([
@@ -45,7 +46,7 @@ if (!globalThis.__dbxIdleGate) {
   const LONG_QUIET_QUANTA = { 'clouds-warps-processor': 3750, 'granular-freeze-processor': 3750, 'vocoder-processor': 3750 };
 
   // By processor name; the VSTBridge synths share one processor, so those go by synth class.
-  const GATED_INSTRUMENTS = new Set(['amsynth-processor', 'HelmSynth']);
+  const GATED_INSTRUMENTS = new Set(['amsynth-processor', 'HelmSynth', 'db303-processor', 'atek303-processor']);
   // -120 dBFS for 4 s: a tail rings out fully, and a long echo may pause between repeats.
   const INSTRUMENT_SILENT = 1e-6;
   const INSTRUMENT_QUIET_QUANTA = 1500;
@@ -100,7 +101,10 @@ if (!globalThis.__dbxIdleGate) {
     return Disposable;
   };
 
-  /** An instrument idles only with no key down (a slow attack is silent too) and no scheduled event still to come. */
+  /**
+   * An instrument idles only with no key down (a slow attack is silent too) and no scheduled event still to come.
+   * A monophonic synth whose releases do not name every key answers for itself with canRest().
+   */
   const gateInstrument = (name, cls) => {
     const process = cls.prototype.process;
     class Instrument extends cls {
@@ -126,7 +130,7 @@ if (!globalThis.__dbxIdleGate) {
     Instrument.prototype.process = function (inputs, outputs, parameters) {
       if (this.__quiet >= INSTRUMENT_QUIET_QUANTA && currentTime > this.__lastEvent) { zero(outputs); return true; }
       const keep = process.call(this, inputs, outputs, parameters);
-      if (this.__gated && this.__held.size === 0 && silent(outputs, INSTRUMENT_SILENT)) this.__quiet++;
+      if (this.__gated && (this.canRest ? this.canRest() : this.__held.size === 0) && silent(outputs, INSTRUMENT_SILENT)) this.__quiet++;
       else this.__quiet = 0;
       return keep;
     };
