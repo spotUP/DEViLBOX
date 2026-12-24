@@ -35,10 +35,11 @@
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
-import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
+import type { Pattern, TrackerCell } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
 import { jankoMrsicFlogelEncoder } from '@/engine/uade/encoders/JankoMrsicFlogelEncoder';
+import { samplerInstrumentsOf, type NuadeSongSample } from '@/engine/nuade/nuadeSongSamples';
 
 const MIN_FILE_SIZE = 64;
 
@@ -96,12 +97,12 @@ const MAX_PERIODS = 128;
 type Action = 'a' | 'b' | 'skip' | 'note' | 'stop';
 const MODE_ACTIONS: readonly Action[] = ['a', 'b', 'skip', 'note', 'skip', 'note', 'note', 'a', 'stop'];
 
-/** Replayer versions by FNV-1a hash of the code (relocated words normalised), from jmf_module.c. */
+/** Replayer versions by FNV-1a hash of the code (relocated words normalised), from jmf_module.c. Wave B plays at the table period << waveBPeriodShift. */
 const DRIVERS = [
-  { signature: 0xecc20970a8471127n, length: 0x418, noteOffset: -5, tickDivisor: 4 },
-  { signature: 0xf13485b92949e709n, length: 0x3e0, noteOffset: 0, tickDivisor: 6 },
-  { signature: 0x4b3501abac6de87bn, length: 0x3fa, noteOffset: 4, tickDivisor: 4 },
-  { signature: 0xa4efc89637a2bc21n, length: 0x406, noteOffset: 0, tickDivisor: 6 },
+  { signature: 0xecc20970a8471127n, length: 0x418, noteOffset: -5, tickDivisor: 4, waveBPeriodShift: 0 },
+  { signature: 0xf13485b92949e709n, length: 0x3e0, noteOffset: 0, tickDivisor: 6, waveBPeriodShift: 0 },
+  { signature: 0x4b3501abac6de87bn, length: 0x3fa, noteOffset: 4, tickDivisor: 4, waveBPeriodShift: 0 },
+  { signature: 0xa4efc89637a2bc21n, length: 0x406, noteOffset: 0, tickDivisor: 6, waveBPeriodShift: 4 },
 ] as const;
 
 function u16(buf: Uint8Array, off: number): number {
@@ -162,6 +163,8 @@ export interface JankoEvent { row: number; offset: number; note: number; wave: 1
 export interface JankoModule {
   /** Period table (image offsets) of the note lookup, its length and the driver's note offset and ticks per step. */
   periodTable: number; periodCount: number; noteOffset: number; tickDivisor: number;
+  /** Wave B plays at the table period shifted left by this. */
+  waveBPeriodShift: number;
   /** Per subsong, the stream start (image offset) of each of the three voices. */
   streams: number[][];
 }
@@ -205,7 +208,7 @@ export function analyseJankoMrsicFlogel(file: Uint8Array): JankoModule | null {
     at += 4;
     streams.push(voices);
   }
-  return { periodTable, periodCount, noteOffset: driver.noteOffset, tickDivisor: driver.tickDivisor, streams };
+  return { periodTable, periodCount, noteOffset: driver.noteOffset, tickDivisor: driver.tickDivisor, waveBPeriodShift: driver.waveBPeriodShift, streams };
 }
 
 /** Period-table index a note byte plays, or -1 outside the table. */
@@ -271,7 +274,8 @@ function carrierRows(img: Uint8Array, m: JankoModule, s: JankoStream): TrackerCe
   return rows;
 }
 
-export function parseJankoMrsicFlogelFile(buffer: ArrayBuffer, filename: string): TrackerSong {
+/** `samples`: wave A and wave B of the module (nuadeSongSamples); without them the instruments are empty. */
+export function parseJankoMrsicFlogelFile(buffer: ArrayBuffer, filename: string, samples?: (NuadeSongSample | null)[] | null): TrackerSong {
   const buf = new Uint8Array(buffer);
   if (!isJankoMrsicFlogelFormat(buf)) throw new Error('Not a Janko Mrsic-Flogel module');
 
@@ -342,9 +346,8 @@ export function parseJankoMrsicFlogelFile(buffer: ArrayBuffer, filename: string)
     noteBytes,
   } : undefined;
 
-  const instruments: InstrumentConfig[] = [1, 2].map((id) => ({
-    id, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
-  } as InstrumentConfig));
+  const instruments = samplerInstrumentsOf([samples?.[0] ?? null, samples?.[1] ?? null],
+    (wave) => (wave === 1 ? 2 ** -(m?.waveBPeriodShift ?? 0) : 1));
 
   const songPositions = patterns.map((_, i) => i);
   return {

@@ -50,11 +50,12 @@ describe('SynthPack: the pattern grid is what the player plays', () => {
         if (before.getInt32(AT.row, true) !== r) wrong.push(`row ${done}: player row ${before.getInt32(AT.row, true)}, grid ${r}`);
         if (s.getInt32(AT.speed, true) !== song.initialSpeed) wrong.push(`row ${done}: speed ${s.getInt32(AT.speed, true)}`);
         for (let c = 0; c < 4; c++) {
-          const o = AT.voices + c * AT.voiceSize;
+          const column = [0, 1, 3, 2][c]; // SpLongState holds columns; a grid channel is a Paula channel (sp_long_slot_channel)
+          const o = AT.voices + column * AT.voiceSize;
           const cell = song.patterns[p].channels[c].rows[r];
           const off = layout.getCellFileOffset!(p, r, c);
           const at = `row ${done} (pattern ${p} row ${r}) voice ${c}`;
-          const masked = !(bytes[0x0c + 4 * before.getInt32(AT.position, true) + 3] & (1 << c));
+          const masked = !(bytes[0x0c + 4 * before.getInt32(AT.position, true) + 3] & (1 << column));
           if (masked) { if (off >= 0) wrong.push(`${at}: masked, cell ${off}`); continue; }
           const next = s.getUint32(o + VOICE.events, true);
           if (off < 0) {

@@ -9,9 +9,9 @@
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
-import type { InstrumentConfig } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { decodeSynthPackCell, encodeSynthPackCell } from '@/engine/uade/encoders/SynthPackEncoder';
+import { samplerInstrumentsOf, type NuadeSongSample } from '@/engine/nuade/nuadeSongSamples';
 
 const MAGIC = 'OBISYNTHPACK';
 const MIN_FILE_SIZE = MAGIC.length;
@@ -42,6 +42,8 @@ export function isSynthPackFormat(
 }
 
 const NUM_CH = 4;
+/** The note column that Paula channel `c` plays: columns 2 and 3 are swapped (sp_longs.c sp_long_slot_channel). */
+const COLUMN = [0, 1, 3, 2];
 const POSITIONS_AT = 0x0c;
 const POSITIONS = 64;
 const LINES_AT = 0x10c;
@@ -62,8 +64,8 @@ function walkPosition(buf: Uint8Array, position: number): WalkedPosition {
   const line = LINES_AT + 16 * buf[o + 1];
   const at: number[][] = Array.from({ length: rows }, () => [-1, -1, -1, -1]);
   for (let c = 0; c < NUM_CH; c++) {
-    if (!(buf[o + 3] & (1 << c))) continue; // a masked voice plays nothing
-    const list = NOTES_AT + 2 * buf[line + 4 * c];
+    if (!(buf[o + 3] & (1 << COLUMN[c]))) continue; // a masked voice plays nothing
+    const list = NOTES_AT + 2 * buf[line + 4 * COLUMN[c]];
     let e = NOTES_AT + ((buf[list] << 8) | buf[list + 1]);
     for (let r = 0; r < rows && e + EVENT <= buf.length; r++) {
       if (buf[e + 4] !== r) continue;
@@ -79,7 +81,7 @@ function walkPosition(buf: Uint8Array, position: number): WalkedPosition {
  * sp_longs.c, sp_voice.c). One grid pattern per position; the first position is the first one with a start mark (voices
  * byte 0xF0). Control below 0x80 plays the position that many times more. Lists shared by several positions or columns
  * map to the same bytes, so an edit reaches every use. Longs layout only (u16 0x0100 at 0x50c); the Words layout is not
- * walked.
+ * walked. A grid channel is a Paula channel, so mute, pan and meters of the engine meet the notes they belong to.
  */
 function walkSong(buf: Uint8Array): WalkedSong {
   const field = (p: number, i: number) => buf[POSITIONS_AT + 4 * p + i];
@@ -111,8 +113,12 @@ function setNoteOffset(set: Uint8Array, instrument: number): number {
   return header < set.length ? s8(set[header]) : 0;
 }
 
-/** `set`: the companion sample set (smp.set). Without it the transpose of its instruments is not in `playTranspose`. */
-export function parseSynthPackFile(buffer: ArrayBuffer, filename: string, set?: ArrayBuffer): TrackerSong {
+/**
+ * `set`: the companion sample set (smp.set). Without it the transpose of its instruments is not in `playTranspose`.
+ * `samples`: the sounds of that set (nuadeSongSamples); without them the instruments are empty. A sound is not tuned by
+ * the set's note offset, because `playTranspose` already reports it.
+ */
+export function parseSynthPackFile(buffer: ArrayBuffer, filename: string, set?: ArrayBuffer, samples?: (NuadeSongSample | null)[] | null): TrackerSong {
   const buf = new Uint8Array(buffer);
   if (!isSynthPackFormat(buf, filename)) throw new Error('Not a SynthPack module');
 
@@ -122,15 +128,12 @@ export function parseSynthPackFile(buffer: ArrayBuffer, filename: string, set?: 
   const song = longs ? walkSong(buf) : null;
   const setBytes = set && new Uint8Array(set);
 
-  const instruments: InstrumentConfig[] = [{
-    id: 1, name: '', type: 'synth' as const,
-    synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
-  } as InstrumentConfig];
+  const instruments = samplerInstrumentsOf(samples?.length ? samples : [null]);
   const empty = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
   const shown = song?.positions ?? [{ rows: 64, line: 0, at: Array.from({ length: 64 }, () => [-1, -1, -1, -1]), ticks: 6 }];
   const order = song?.order ?? [0];
   // The pattern line's shifts of a column: byte 1 moves the instrument, byte 2 the note.
-  const shift = (p: number, c: number, byte: 1 | 2) => (shown[p]?.line ? s8(buf[shown[p].line + 4 * c + byte]) : 0);
+  const shift = (p: number, c: number, byte: 1 | 2) => (shown[p]?.line ? s8(buf[shown[p].line + 4 * COLUMN[c] + byte]) : 0);
 
   const patterns = shown.map((pos, k) => ({
     id: `pattern-${k}`, name: `Pattern ${k}`, length: pos.rows,

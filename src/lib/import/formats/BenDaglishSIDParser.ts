@@ -36,12 +36,12 @@
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern } from '@/types';
+import { noteToPeriod } from '@/lib/amiga/periodNotes';
+import { samplerInstrumentsOf, type NuadeSongSample } from '@/engine/nuade/nuadeSongSamples';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { benDaglishSIDEncoder } from '@/engine/uade/encoders/BenDaglishSIDEncoder';
 import { bdsLayout } from '@/engine/nuade/nuadeBdsLayout';
 import { buildBdsGrid, BDS_ROWS_PER_PATTERN } from './benDaglishSIDGrid';
-// SID synthesis format — no PCM samples to extract
-// createSamplerInstrument not needed for this format
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -53,6 +53,50 @@ function u32BE(buf: Uint8Array, off: number): number {
   return (
     ((buf[off] << 24) | (buf[off + 1] << 16) | (buf[off + 2] << 8) | buf[off + 3]) >>> 0
   );
+}
+
+// ── Instruments ─────────────────────────────────────────────────────────────
+
+const INSTRUMENT_COMMANDS = 16;
+const MAP_VOICE_STRIDE = 8;
+const VOICES = 3;
+const INSTRUMENT_BYTES = 9;
+const HUNK_PLAY = 12; // hunk offset of the long that holds the tick routine's offset
+const HUNK_INIT = 20; // and of the init routine's
+
+/** Hunk offset of the first match of `pattern` (words, null = any) from `from` on, or -1. */
+function findWords(hunk: Uint8Array, from: number, pattern: (number | null)[]): number {
+  for (let at = from; at + 2 * pattern.length <= hunk.length; at += 2) {
+    if (pattern.every((w, i) => w === null || ((hunk[at + 2 * i] << 8) | hunk[at + 2 * i + 1]) === w)) return at;
+  }
+  return -1;
+}
+
+/**
+ * The sounds of the 16 instrument commands, as bds_driver.c select_instrument and set_pitch play them. `samples` is
+ * indexed by instrument record; the map the song starts with leads from a command to its record. A shorter copy of the
+ * wave is played per octave with the same 12 periods, so the octave 0 wave sounds every note when it is read faster by
+ * (Paula period of grid note 1, played note 0) / (the driver's period of note 0).
+ * Empty slots: a command the voices map to different records, a muted record, and the late driver's one-shot samples
+ * (they play at a period of their own, and no late song is here to check that against).
+ * shortcut: an order list can remap a command in mid song; the instrument keeps the sound the song starts with.
+ */
+function bdsInstruments(buf: Uint8Array, hunkStart: number, samples: (NuadeSongSample | null)[]): InstrumentConfig[] {
+  const hunk = buf.subarray(hunkStart);
+  // The two table references as bds_module.c locate_tables finds them.
+  const mapUse = findWords(hunk, u32BE(hunk, HUNK_INIT), [0x43f9, null, null, 0x45f9, null, null, 0x303c, 0x0017]);
+  const periodUse = findWords(hunk, u32BE(hunk, HUNK_PLAY), [0x41fa, null, 0x3230, 0x1000, 0x4240]);
+  if (mapUse < 0 || periodUse < 0) return samplerInstrumentsOf(Array<null>(INSTRUMENT_COMMANDS).fill(null));
+  const map = u32BE(hunk, mapUse + 8);
+  const periods = periodUse + 2 + (((hunk[periodUse + 2] << 24) >> 16) | hunk[periodUse + 3]);
+  const tuning = noteToPeriod(1) / ((hunk[periods] << 8) | hunk[periods + 1]);
+  return samplerInstrumentsOf(Array.from({ length: INSTRUMENT_COMMANDS }, (_, command) => {
+    if (command >= MAP_VOICE_STRIDE) return null; // reads into the map of the next voice
+    const records = Array.from({ length: VOICES }, (_v, voice) => hunk[map + MAP_VOICE_STRIDE * voice + command]);
+    if (records.some((r) => r !== records[0])) return null;
+    const sample = samples[records[0] / INSTRUMENT_BYTES];
+    return sample && sample.loopFrames > 0 ? sample : null;
+  }), () => tuning);
 }
 
 // ── Format detection ────────────────────────────────────────────────────────
@@ -120,10 +164,12 @@ export function isBenDaglishSIDFormat(buffer: ArrayBuffer, filename?: string): b
  *
  * @param buffer   Raw file bytes (ArrayBuffer)
  * @param filename Original filename (used to derive module name)
+ * @param samples  The waves of the module's instrument records (nuadeSongSamples); without them the instruments are empty
  */
 export async function parseBenDaglishSIDFile(
   buffer: ArrayBuffer,
   filename: string,
+  samples?: (NuadeSongSample | null)[] | null,
 ): Promise<TrackerSong> {
   const buf = new Uint8Array(buffer);
 
@@ -160,15 +206,9 @@ export async function parseBenDaglishSIDFile(
 
   // ── Instruments: the 16 instrument commands (0x80..0x8F) of the tracks ────
 
-  const instruments: InstrumentConfig[] = Array.from({ length: 16 }, (_, i) => ({
-    id: i + 1,
-    name: '',
-    type: 'synth' as const,
-    synthType: 'Synth' as const,
-    effects: [],
-    volume: 0,
-    pan: 0,
-  } as InstrumentConfig));
+  const instruments = layout && samples
+    ? bdsInstruments(buf, layout.hunkStart, samples)
+    : samplerInstrumentsOf(Array<null>(INSTRUMENT_COMMANDS).fill(null));
 
   const blankRow = () => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
   const rows = grid?.timeline[0].length ?? BDS_ROWS_PER_PATTERN;

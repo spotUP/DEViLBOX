@@ -2172,9 +2172,11 @@ export async function tryRouteFormat(
   // ── Janko Mrsic-Flogel (JMF.* prefix) ────────────────────────────────────
   if (matchesExt(filename, ['jmf'])) {
     const { isJankoMrsicFlogelFormat, parseJankoMrsicFlogelFile } = await import('@lib/import/formats/JankoMrsicFlogelParser');
+    const { nuadeSongSamples } = await import('@/engine/nuade/nuadeSongSamples');
+    const samples = isJankoMrsicFlogelFormat(buffer) ? await nuadeSongSamples(new Uint8Array(buffer), originalFileName, 'jankomrsicflogel', companionFiles) : null;
     const jmfCtx = { ...ctx, originalFileName: toUADEPrefixName(originalFileName, ['jmf']) };
     return withNativeThenUADE('jankoMrsicFlogel', jmfCtx,
-      (buf: Uint8Array | ArrayBuffer, name: string) => { if (isJankoMrsicFlogelFormat(buf as ArrayBuffer)) return parseJankoMrsicFlogelFile(buf as ArrayBuffer, name); return null; },
+      (buf: Uint8Array | ArrayBuffer, name: string) => { if (isJankoMrsicFlogelFormat(buf as ArrayBuffer)) return parseJankoMrsicFlogelFile(buf as ArrayBuffer, name, samples); return null; },
       'JankoMrsicFlogelParser', { injectUADE: true });
   }
 
@@ -2349,9 +2351,11 @@ export async function tryRouteFormat(
   // the Musashi host (EaglePlayerEngine, eaglePlayerFormats.ts).
   if (matchesExt(filename, ['bds'])) {
     const { isBenDaglishSIDFormat, parseBenDaglishSIDFile } = await import('@lib/import/formats/BenDaglishSIDParser');
+    const { nuadeSongSamples } = await import('@/engine/nuade/nuadeSongSamples');
+    const samples = isBenDaglishSIDFormat(buffer, originalFileName) ? await nuadeSongSamples(new Uint8Array(buffer), originalFileName, 'bendaglishsid', companionFiles) : null;
     const { withEaglePlayer } = await import('./withEaglePlayer');
     return withEaglePlayer('BenDaglishSID', ctx,
-      (buf, name) => (isBenDaglishSIDFormat(buf, name) ? parseBenDaglishSIDFile(buf, name) : null),
+      (buf, name) => (isBenDaglishSIDFormat(buf, name) ? parseBenDaglishSIDFile(buf, name, samples) : null),
       toUADEPrefixName(originalFileName, ['bds']));
   }
 
@@ -2540,9 +2544,11 @@ export async function tryRouteFormat(
   // ── Maximum Effect (MAX.* prefix) ────────────────────────────────────────────
   if (matchesExt(filename, ['max'])) {
     const { isMaximumEffectFormat, parseMaximumEffectFile } = await import('@lib/import/formats/MaximumEffectParser');
+    const { nuadeSongSamples } = await import('@/engine/nuade/nuadeSongSamples');
+    const samples = isMaximumEffectFormat(buffer) ? await nuadeSongSamples(new Uint8Array(buffer), originalFileName, 'maximumeffect', companionFiles) : null;
     return withNativeThenUADE('maximumEffect', ctx,
       // A MAX.<name> file the player refuses goes to the parser too: it returns the notice instead of UADE's scanned cells.
-      (buf: Uint8Array | ArrayBuffer, name: string) => (/(^|\/)max\./i.test(name) || isMaximumEffectFormat(buf) ? parseMaximumEffectFile(buf as ArrayBuffer, name) : null),
+      (buf: Uint8Array | ArrayBuffer, name: string) => (/(^|\/)max\./i.test(name) || isMaximumEffectFormat(buf) ? parseMaximumEffectFile(buf as ArrayBuffer, name, samples) : null),
       'MaximumEffectParser', { injectUADE: true });
   }
 
@@ -2878,8 +2884,10 @@ export async function tryRouteFormat(
   if (matchesExt(filename, ['osp'])) {
     const { isSynthPackFormat, parseSynthPackFile } = await import('@lib/import/formats/SynthPackParser');
     const set = [...(companionFiles ?? [])].find(([name]) => /(^|\/)smp\.set$/i.test(name))?.[1];
+    const { nuadeSongSamples } = await import('@/engine/nuade/nuadeSongSamples');
+    const samples = set && isSynthPackFormat(buffer, originalFileName) ? await nuadeSongSamples(new Uint8Array(buffer), originalFileName, 'synthpack', companionFiles) : null;
     return withNativeThenUADE('synthPack' as any, ctx,
-      (buf: Uint8Array | ArrayBuffer, name: string) => { if (isSynthPackFormat(buf as ArrayBuffer, name)) return parseSynthPackFile(buf as ArrayBuffer, name, set); return null; },
+      (buf: Uint8Array | ArrayBuffer, name: string) => { if (isSynthPackFormat(buf as ArrayBuffer, name)) return parseSynthPackFile(buf as ArrayBuffer, name, set, samples); return null; },
       'SynthPackParser', { injectUADE: true });
   }
 
@@ -3131,9 +3139,11 @@ export async function tryRouteFormat(
   // Native parser decodes IFF chunks + pattern data; UADE handles audio.
   if (matchesExt(filename, ['dh'])) {
     const { isDavidHanneyFormat, parseDavidHanneyFile } = await import('@lib/import/formats/DavidHanneyParser');
+    const { nuadeSongSamples } = await import('@/engine/nuade/nuadeSongSamples');
+    const samples = isDavidHanneyFormat(buffer) ? await nuadeSongSamples(new Uint8Array(buffer), originalFileName, 'davidhanney', companionFiles) : null;
     return withNativeThenUADE('davidHanney', ctx,
       (buf: Uint8Array | ArrayBuffer, name: string) => {
-        if (isDavidHanneyFormat(buf)) return parseDavidHanneyFile(buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer, name);
+        if (isDavidHanneyFormat(buf)) return parseDavidHanneyFile(buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer, name, samples);
         return null;
       },
       'DavidHanneyParser', { injectUADE: true });

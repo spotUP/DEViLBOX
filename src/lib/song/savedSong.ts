@@ -13,6 +13,7 @@ import { migrateOktalyzerCells, migrateOktalyzerOrder } from '@/lib/persistence/
 import { migrateModuleCommands } from '@/lib/persistence/migrations/moduleCommands';
 import { migratePtmVolumes } from '@/lib/persistence/migrations/ptmVolumes';
 import { migrateRadSong } from '@/lib/persistence/migrations/radSong';
+import { migrateSynthPackChannels } from '@/lib/persistence/migrations/synthPackChannels';
 import type { AutomationCurve } from '@typedefs/automation';
 import type { EffectConfig, InstrumentConfig } from '@typedefs/instrument';
 import type { Pattern } from '@/types';
@@ -121,6 +122,8 @@ export function savedSongToApply(data: SavedSongFields): SongToApply {
   migrateModuleNoteNames(patterns, instruments as InstrumentConfig[], engine, data.gridBaseline);
   // Oktalyzer grids saved with the file's sample numbers and a wrong command table.
   migrateOktalyzerCells(patterns, instruments as InstrumentConfig[], (engine as { oktalyzerFileData?: ArrayBuffer }).oktalyzerFileData, data.gridBaseline);
+  // SynthPack grids saved with channels 3 and 4 in the file's column order.
+  migrateSynthPackChannels(patterns, engine, data.gridBaseline, data.gridBaselineExtra);
   // PTM grids saved with the file's volumes where the volume column counts from 0x10.
   migratePtmVolumes(patterns, engine, data.gridBaseline);
   // KDM instrument numbers, S3M / IT Sxy and long speeds, MED 8 / E / FFF.

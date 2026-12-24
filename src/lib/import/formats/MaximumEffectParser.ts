@@ -17,9 +17,10 @@
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
-import type { InstrumentConfig, TrackerCell } from '@/types';
+import type { TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { decodeMaximumEffectCell, encodeMaximumEffectCell, MXE_PERIODS } from '@/engine/uade/encoders/MaximumEffectEncoder';
+import { samplerInstrumentsOf, type NuadeSongSample } from '@/engine/nuade/nuadeSongSamples';
 import { addCellEffect, effectEditPatches } from './cellEffectSlots';
 
 const MAGIC_MXTX = 0x4D585458; // 'MXTX'
@@ -192,7 +193,8 @@ function commandPatches(b: Uint8Array, event: MxeEvent | null, cell: TrackerCell
   return { patches, refusal: null };
 }
 
-export function parseMaximumEffectFile(buffer: ArrayBuffer, filename: string): TrackerSong {
+/** `samples`: the sounds of the companion file SMP.<name> or SMP.set (nuadeSongSamples); without them the instruments are empty. */
+export function parseMaximumEffectFile(buffer: ArrayBuffer, filename: string, samples?: (NuadeSongSample | null)[] | null): TrackerSong {
   const b = new Uint8Array(buffer);
   const walk = walkMaximumEffect(b);
   const baseName = filename.split('/').pop() ?? filename;
@@ -208,9 +210,8 @@ export function parseMaximumEffectFile(buffer: ArrayBuffer, filename: string): T
   }
   const eventAt = (p: number, r: number, c: number): MxeEvent | null => events[starts[p] + r]?.[c] ?? null;
 
-  const instruments = Array.from({ length: (walk?.maxInstrument ?? 0) + 1 }, (_, i) => ({
-    id: i + 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
-  } as InstrumentConfig));
+  const instrumentCount = Math.max((walk?.maxInstrument ?? 0) + 1, samples?.length ?? 0);
+  const instruments = samplerInstrumentsOf(Array.from({ length: instrumentCount }, (_, i) => samples?.[i] ?? null));
   const patterns = starts.map((start, p) => {
     const rows = events.slice(start, starts[p + 1] ?? events.length);
     return {

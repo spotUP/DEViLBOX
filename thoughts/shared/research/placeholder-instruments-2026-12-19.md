@@ -195,3 +195,53 @@ STATE: uncommitted, not heard by the owner. Compared with a native dump of each 
 | MultiMediaSound | 1 | 9 of 31 slots |
 
 Left as they are: Silmarils (a script in the song sets the note base, the sample slots and the instrument number; needs `sil_script.c` ported), Sound Images (`parseSoundImagesFile` has no caller, the song comes from the UADE scan), Special FX for the Atari ST (YM2149, no samples).
+
+## Verdicts, batch 4 (2026-12-24, agent groupdinst)
+
+STATE: uncommitted, not heard by the owner. This settles section D. Compared with a native dump of each C player: 51 samples in 5 songs, no difference in bytes or loops (none of these formats has sample names).
+
+| Format | Songs | Instruments with a sample |
+|---|---|---|
+| Tronic | 2 | 11 of 12, 9 of 10. A waveform instrument gets the first waveform of its list, looped. The empty slot has length 0. |
+| SCUMM | 1 | 11 of 11 used ones. Pitch per instrument from the middle deviation of its notes from the grid (the song tunes them 15 to 40 cents off). Instruments 5 and 10 bend, so a key is up to 49 cents from a single event. |
+| PaulSummers | 1 (two copies) | 6 of 6. The player's period table lies up to 23 cents below the grid's, so a key is that much sharper than the song. |
+| DariusZendeh | 1 | 14 of 14 (number 1 is a silent 2-byte sample). The song repeats a sample until the row's stop flag; the key plays it once, as nuade exports it. |
+
+Left as it is: Rob Hubbard ST. It is a YM2149 player on Paula and exports no samples. An instrument number ($C0-$CF) selects a semitone list, not a sound; the sound is a 4-word wave fixed per voice (`tones` in `robhubbardst.c` hardware_init). In `battleships.rho` instrument 1 plays on channels 2 and 3, which have different waves, so no single sample belongs to it.
+
+Not in any sample: volume envelopes, vibrato, arpeggios and the later waveforms of a Tronic list. SCUMM files of a driver version without a decoded grid still open without instruments.
+
+## Verdicts, batch 5 (2026-12-24, agent groupbcinst)
+
+STATE: uncommitted, not heard by the owner. Groups B and C. Sounds come from the C player of each format (`nuadeSongSamples`), companion files through the existing load route. Test: `src/lib/import/__tests__/amigaPlayerSamplesBC.test.ts` (result: ledger row SILENT-KEYS-GROUPS-BC).
+
+| Format | Songs | Instruments with a sample |
+|---|---|---|
+| Infogrames | 1 | 13 of 13. Already done before this batch (481cfe29a7), only the test is new. |
+| MaximumEffect | 1 | 4 of 4, from `SMP.set` |
+| SynthPack | 1 | 54 of 64 slots, from `smp.set`. The note offset of a set entry is in the layout's `playTranspose`, not in the sample rate. |
+| BenDaglishSID | 1 | 7. Instrument 3 plays a muted record in the song too and stays empty. Rate times 1712/240, from the driver's period table. |
+| JankoMrsicFlogel | 1 | 2 of 2. Wave B plays at 16 times the table period in this driver version. |
+| DavidHanney | 1 | 15 of 15, the player's sounds 1 to 15. Sound 0 has no instrument number (0 in the grid is no instrument). |
+| MajorTom, GlueMon | 1 each | Own synths (`MajorTomSynth`, `GlueMonSynth`) before this batch (259f7894af). |
+
+Not done: PierreAdane (Ivanhoe is not on disk).
+
+Not in any sample: envelopes, vibrato, arpeggios and wave sweeps. In Terramex the order list of voice 1 remaps commands 0 and 6 during the song; the instruments keep the sound of the start. The one-shot samples of later Ben Daglish SID drivers stay empty: no such song on disk proves them.
+
+## Verdicts, batch 6 (2026-12-24, agent groupeinst)
+
+STATE: uncommitted, tests queued and not yet run, not reachable from the app (see below). Group E. All 14 detectors ran over 65760 files of the repository (`public/data/songs`, `test-data`, `src`, `thoughts`, `tools`, `third-party/nuade`, `server`; files over 3 MB skipped). Only EMSv6 has a song.
+
+| Format | Songs | Verdict |
+|---|---|---|
+| EMSv6 | 1 (`ems/perception.ems`) | 9 of 9 instruments, through `nuadeSongSamples`, as an optional third argument of `parseEMSv6File`. Test: `src/lib/import/__tests__/amigaPlayerSamplesE.test.ts`. |
+| ADPCMmono, AlcatrazPacker, BladePacker, Cinemaware, Laxity, MFP, MagneticFieldsPacker, MoshPacker, NTSP, OnEscapee, TimeTracker, UFO | 0 | Skipped: no song. The one Laxity hit is a PNG that passes by its `pt.` prefix. |
+| TitanicsPacker | 0 | Skipped: no song. Its weak detector accepts 1938 files, none of them with a TITS. name; those looked at belong to other formats. |
+
+EMSv6:
+
+- The records hold patch data with an `EINS` tag, neither `8SVX` nor `SYN`. The original player (third-party/uade-3.05/players/EMS-6, 0x3b30-0x3c12) and the C port (`e6_module_sample`) both play such a record raw and once. The true sound is therefore a noise click of 2 to 6 ms, in the song and on a key.
+- Rate: the mixer reads 4 * 3579264 / period bytes a second (emsv6_mixer.c), four times the Paula rate of the note, so the tuning is 4 * 3579264 / 3546895. Measured in nuade with a 25-byte sine in place of the record: note 32 (period 285) gives 1990 Hz, predicted 2009 Hz.
+- The grid names the note by its period (428 = C-2), but the sound is two octaves above that period's Paula rate. Notes were left alone.
+- NOT WIRED: the `ems` branch of `AmigaFormatParsers.ts` asks only `isEMSFormat` (EMS 1.24). A v6 song falls through to the UADE scan, and no load route calls `parseEMSv6File`, so neither these instruments nor its editable grid reach the app. Wiring it replaces the grid shown for perception.ems, which the brief excluded.

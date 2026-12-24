@@ -14,8 +14,9 @@
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
-import type { InstrumentConfig, TrackerCell } from '@/types';
+import type { TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
+import { samplerInstrumentsOf, type NuadeSongSample } from '@/engine/nuade/nuadeSongSamples';
 
 const FIRST_CHUNK = 4;
 const CHUNK_HEADER = 8;
@@ -28,7 +29,8 @@ const NOTE_TABLE_BIAS = 2;
 const NOTE_TO_GRID = 25;
 const GRID_NOTE_OFF = 97;
 const DEFAULT_SPEED = 6;
-const INSTRUMENT_COUNT = 16;
+/** Instrument bytes 1..15 of a cell. The player has a sound 0 too, but 0 in the grid means no instrument. */
+const INSTRUMENT_COUNT = 15;
 
 function u16BE(buf: Uint8Array, off: number): number {
   return ((buf[off] << 8) | buf[off + 1]) >>> 0;
@@ -102,7 +104,11 @@ export function encodeDavidHanneyCell(cell: TrackerCell, stored?: Uint8Array): U
   return out;
 }
 
-export function parseDavidHanneyFile(buffer: ArrayBuffer, filename: string): TrackerSong {
+/**
+ * `samples`: the player's built-in sounds 0..15 (nuadeSongSamples), sound n for instrument byte n; without them the
+ * instruments are empty.
+ */
+export function parseDavidHanneyFile(buffer: ArrayBuffer, filename: string, samples?: (NuadeSongSample | null)[] | null): TrackerSong {
   const buf = new Uint8Array(buffer);
   if (!isDavidHanneyFormat(buf)) throw new Error('Not a David Hanney module');
 
@@ -155,15 +161,7 @@ export function parseDavidHanneyFile(buffer: ArrayBuffer, filename: string): Tra
   const songPositions: number[] = [];
   for (let o = 0; o < orderCount; o++) songPositions.push(blockIndex.get(buf[sequ.data + o]) ?? 0);
 
-  const instruments: InstrumentConfig[] = Array.from({ length: INSTRUMENT_COUNT }, (_, i) => ({
-    id: i + 1,
-    name: '',
-    type: 'synth' as const,
-    synthType: 'Synth' as const,
-    effects: [],
-    volume: 0,
-    pan: 0,
-  } as InstrumentConfig));
+  const instruments = samplerInstrumentsOf(Array.from({ length: INSTRUMENT_COUNT }, (_, i) => samples?.[i + 1] ?? null));
 
   const layout: UADEPatternLayout = {
     formatId: 'davidHanney',
