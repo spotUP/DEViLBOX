@@ -206,12 +206,12 @@ export class YMOPQSynth extends MAMEBaseSynth {
 
   protected setFMSensitivity(fms: number): void {
     if (!this.workletNode || this._disposed) return;
-    this.setParameterById(YMOPQParam.LFO_PM_SENS, fms / 7.0);
+    this.setParameterById(YMOPQParam.LFO_PM_SENS, fms);
   }
 
   protected setAMSensitivity(ams: number): void {
     if (!this.workletNode || this._disposed) return;
-    this.setParameterById(YMOPQParam.LFO_AM_SENS, ams / 3.0);
+    this.setParameterById(YMOPQParam.LFO_AM_SENS, ams);
   }
 
   // ===========================================================================
@@ -220,37 +220,37 @@ export class YMOPQSynth extends MAMEBaseSynth {
 
   setOperatorTL(op: number, tl: number): void {
     if (!this.workletNode || this._disposed) return;
-    this.setParameterById((op + 1) * 100 + YMOPQParam.OP_TOTAL_LEVEL, tl / 127);
+    this.setParameterById((op + 1) * 100 + YMOPQParam.OP_TOTAL_LEVEL, tl);
   }
 
   setOperatorAR(op: number, ar: number): void {
     if (!this.workletNode || this._disposed) return;
-    this.setParameterById((op + 1) * 100 + YMOPQParam.OP_ATTACK_RATE, ar / 31);
+    this.setParameterById((op + 1) * 100 + YMOPQParam.OP_ATTACK_RATE, ar);
   }
 
   setOperatorDR(op: number, dr: number): void {
     if (!this.workletNode || this._disposed) return;
-    this.setParameterById((op + 1) * 100 + YMOPQParam.OP_DECAY_RATE, dr / 31);
+    this.setParameterById((op + 1) * 100 + YMOPQParam.OP_DECAY_RATE, dr);
   }
 
   setOperatorSL(op: number, sl: number): void {
     if (!this.workletNode || this._disposed) return;
-    this.setParameterById((op + 1) * 100 + YMOPQParam.OP_SUSTAIN_LEVEL, sl / 15);
+    this.setParameterById((op + 1) * 100 + YMOPQParam.OP_SUSTAIN_LEVEL, sl);
   }
 
   setOperatorRR(op: number, rr: number): void {
     if (!this.workletNode || this._disposed) return;
-    this.setParameterById((op + 1) * 100 + YMOPQParam.OP_RELEASE_RATE, rr / 15);
+    this.setParameterById((op + 1) * 100 + YMOPQParam.OP_RELEASE_RATE, rr);
   }
 
   setOperatorMult(op: number, mult: number): void {
     if (!this.workletNode || this._disposed) return;
-    this.setParameterById((op + 1) * 100 + YMOPQParam.OP_MULTIPLE, mult / 15);
+    this.setParameterById((op + 1) * 100 + YMOPQParam.OP_MULTIPLE, mult);
   }
 
   setOperatorDetune(op: number, dt: number): void {
     if (!this.workletNode || this._disposed) return;
-    this.setParameterById((op + 1) * 100 + YMOPQParam.OP_DETUNE, dt / 7);
+    this.setParameterById((op + 1) * 100 + YMOPQParam.OP_DETUNE, dt);
   }
 
   // ===========================================================================
