@@ -395,6 +395,14 @@ async function build(spec: Spec): Promise<string> {
           points: rows.map((row) => ({ row, value: Math.round(value(at(row)) * 10000) / 10000 })),
         });
       }));
+      // Effect knobs of the voices (VoiceSample.lanes), on the channel of the lane that plays the sample. Lane bars are song bars.
+      for (const { parameter, lane, turns, value } of voice?.fxLanes ?? []) {
+        const rows = [...new Set([0, ...turns.map((turn) => turn - sectionRow - p * ROWS).filter((row) => row > 0 && row < ROWS - 1), ROWS - 1])].sort((a, b) => a - b);
+        automationCurves.push({
+          id: `${id}-${parameter}`, patternId: id, channelIndex: channels.length - Object.keys(spec.voices!.lanes).length + lane, parameter, mode: 'curve', interpolation: 'linear', enabled: true,
+          points: rows.map((row) => ({ row, value: Math.round(value(sectionRow + at(row)) * 10000) / 10000 })),
+        });
+      }
       const drumCurve = (channel: number, parameter: string, points: Array<{ row: number; value: number }>) => automationCurves.push({
         id: `${id}-drum${channel}-${parameter.split('.')[1]}`, patternId: id, channelIndex: lines.length + channel, parameter, mode: 'curve', interpolation: 'linear', enabled: true, points,
       });

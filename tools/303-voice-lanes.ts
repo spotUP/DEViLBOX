@@ -1,6 +1,6 @@
 /**
  * Voice and scratch lanes of a 303 demo song: recordings of the pack
- * public/data/samples/packs/scratch-originals, trimmed and carried inside the
+ * public/data/samples/packs/scratch-originals (or "<pack>/<file>"), trimmed and carried inside the
  * song as Sampler instruments, placed by hand in the spec ("voices").
  * A Sampler note of a song plays through the libopenmpt module
  * (OpenMPTEditBridge.writeSamplerSlot), so the cells use XM commands:
@@ -13,8 +13,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { EffectConfig, InstrumentConfig } from '../src/types/instrument';
 import type { TrackerCell } from '../src/types/tracker';
+import { instrumentFxDefs, instrumentFxParamId } from '../src/engine/automation/InstrumentFxAutomationParams';
+import { normalizeMasterFx } from '../src/engine/automation/MasterFxAutomationParams';
 
-const PACK = path.resolve(import.meta.dirname, '../public/data/samples/packs/scratch-originals');
+const PACKS = path.resolve(import.meta.dirname, '../public/data/samples/packs');
+const PACK = path.join(PACKS, 'scratch-originals');
 const ROWS = 64;
 const NOTE_C4 = 49; // the sample at its own pitch (baseNote C4)
 export const VOICE_RATE = 22050;
@@ -38,6 +41,12 @@ export interface VoiceSample {
   sound: Sound;
   /** Instrument volume in dB. */
   volume: number;
+  /**
+   * Effect knobs that move through the song: "<effect type>.<knob>" ("Filter:2.frequency" = the second Filter of the chain),
+   * each a list of [bar from 1, value in the knob's own unit]: straight lines between, held before the first and after the last.
+   * A sample with lanes has an output of its own in the song (groupInstrumentEffects), so it counts as one more effect chain.
+   */
+  lanes?: Record<string, Array<[number, number]>>;
 }
 export interface VoiceHit {
   /** [bar from 1, step 0-15]. */
@@ -71,9 +80,9 @@ export interface VoiceSpec {
 /** Passed by the owner's ear on 2026-12-23, before the plan rules of 2026-12-24 (planFaults): built as they are, never held to them. */
 export const PASSED_BEFORE_PLAN_RULES = ['Rob Threezy - Chicago On Acid (Voices)', 'Armando - Downfall (Voices)'];
 
-/** The pack recording as mono at half its rate (the pack is 44.1 kHz PCM, 16 or 24 bit). */
+/** The recording (a scratch-originals file, or "<pack>/<file>") as mono at half its rate (the pack is 44.1 kHz PCM, 16 or 24 bit). */
 export function packSample(file: string): Float32Array {
-  const b = readFileSync(path.join(PACK, file));
+  const b = readFileSync(file.includes('/') ? path.join(PACKS, file) : path.join(PACK, file));
   let at = 12, channels = 2, bytes = 3, rate = 44100;
   while (b.toString('latin1', at, at + 4) !== 'data') {
     if (b.toString('latin1', at, at + 4) === 'fmt ') { channels = b.readUInt16LE(at + 10); rate = b.readUInt32LE(at + 12); bytes = b.readUInt16LE(at + 22) / 8; }
@@ -163,6 +172,11 @@ export function isDry(sound: Sound, bpm: number): boolean {
 
 /** The words of a pack recording by its catalogue phrase; one entry for a scratch, a single word or a file without a record. */
 function phraseWords(file: string): string[] {
+  // The vocal packs name a file by its words; "Vocal 01 (1.7 s)" and "Breath 1" have none.
+  if (file.includes('/')) {
+    const name = path.basename(file, '.wav').replace(/^Chop - /, '');
+    return /^(Vocal|Breath) \d/.test(name) ? [file] : name.toLowerCase().replace(/,/g, '').split(' ');
+  }
   const records = Object.values(JSON.parse(readFileSync(path.join(PACK, 'scratch_bank_metadata.json'), 'utf8'))) as Array<{ packFile: string; literal_phrase: string; category: string }>;
   const record = records.find((r) => r.packFile === file);
   if (!record || record.category === 'PRE_RENDERED_SCRATCH') return [file];
@@ -240,6 +254,33 @@ export function planFaults(spec: VoiceSpec, bpm: number): string[] {
   return faults;
 }
 
+/**
+ * The effect lanes of the samples (VoiceSample.lanes) as the player reads them: a 0-1 value per song row.
+ * Throws on a knob the player has no lane for (instrumentFxDefs, the list holdInstrumentFxLane reads): it would ignore the curve without a word.
+ */
+export function voiceFxLanes(spec: VoiceSpec, instruments: readonly InstrumentConfig[]) {
+  return spec.samples.flatMap((s, n) => Object.entries(s.lanes ?? {}).map(([name, points]) => {
+    const [, type, nth = '1', key] = /^(\w+?)(?::(\d))?\.(\w+)$/.exec(name) ?? [];
+    const effect = (instruments[n].effects ?? []).filter((e) => e.type === type)[Number(nth) - 1];
+    const def = effect && instrumentFxDefs(effect).find((d) => d.key === key);
+    if (!effect || !def) throw new Error(`voices: ${s.name} has no effect knob "${name}" that a lane can move`);
+    if (points.length === 0 || points.some(([bar, v], i) => v < def.min || v > def.max || (i > 0 && bar <= points[i - 1][0]))) throw new Error(`voices: ${s.name}, lane "${name}": bars must rise and values stay within ${def.min} to ${def.max}`);
+    const at = points.map(([bar, v]) => [(bar - 1) * 16, normalizeMasterFx(def, v)] as const);
+    return {
+      parameter: instrumentFxParamId(effect.id, key),
+      /** The lane channel that plays the sample. */
+      lane: Math.max(0, Object.values(spec.lanes).findIndex((hits) => hits.some((h) => h.play === s.name))),
+      turns: at.map(([row]) => row),
+      value: (row: number): number => {
+        const i = at.findIndex(([r]) => r > row);
+        if (i === 0) return at[0][1];
+        if (i < 0) return at[at.length - 1][1];
+        return at[i - 1][1] + (at[i][1] - at[i - 1][1]) * (row - at[i - 1][0]) / (at[i][0] - at[i - 1][0]);
+      },
+    };
+  }));
+}
+
 function chain(sound: Sound, id: number, bpm: number): EffectConfig[] {
   return CHAINS[sound].map((step, n) => {
     const [type, wet, parameters] = typeof step === 'function' ? step(bpm) : step;
@@ -299,6 +340,7 @@ export function voiceLanes(spec: VoiceSpec, firstId: number, bpm: number) {
   const spans = spec.room === undefined ? [] : starts.filter((s) => s.hook).map((s) => [s.row, Math.ceil(hookEnd(s))] as const);
   return {
     instruments,
+    fxLanes: voiceFxLanes(spec, instruments),
     /** Factor on the 303's volume knob at a song row, and the rows where it turns (a one-row ramp in and out). */
     roomAt: (row: number) => (spans.some(([from, to]) => row >= from && row < to) ? spec.room! : 1),
     roomTurns: spans.flatMap(([from, to]) => [from - 1, from, to - 1, to]),

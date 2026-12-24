@@ -13,7 +13,8 @@ import { samplerSampleGain } from '@/engine/libopenmpt/OpenMPTEditBridge';
 import { instrumentOffsetDb } from '@/engine/factories/volumeNormalization';
 // Registers the Sampler with its level offset, as the app does; without it the offset reads 0.
 import '@/engine/registry/builtin/sampler';
-import { PASSED_BEFORE_PLAN_RULES, planFaults, type VoiceSpec } from '../../../../tools/303-voice-lanes';
+import { PASSED_BEFORE_PLAN_RULES, planFaults, voiceFxLanes, type VoiceSpec } from '../../../../tools/303-voice-lanes';
+import { findInstrumentFx, instrumentFxDefs, parseInstrumentFxParam } from '@/engine/automation/InstrumentFxAutomationParams';
 
 const load = (file = '303-Demo.dbx') => {
   const bytes = readFileSync(join(process.cwd(), 'public/data/songs/devilbox', file));
@@ -42,7 +43,7 @@ describe('303-Demo.dbx', () => {
 interface VoiceHit { at: [number, number]; play?: string; vol?: number; pitch?: number; offset?: number; cut?: number; fx?: [number, number] }
 interface Voices {
   hook: string; room: number;
-  samples: Array<{ name: string; file: string; word?: string; from: number; to: number; sound: string; reverse?: boolean }>;
+  samples: Array<{ name: string; file: string; word?: string; from: number; to: number; sound: string; reverse?: boolean; lanes?: Record<string, Array<[number, number]>> }>;
   lanes: Record<string, VoiceHit[]>;
 }
 /** A whole play of the hook: its first piece (a chopped phrase has one instrument per word), with no command on it. */
@@ -110,7 +111,9 @@ function placementFaults(voices: Voices, sections: BaseSpec['sections'], bpm: nu
 // RMS in dBFS of drums plus 303 over the beats where a voice plays, per kit and drum character: tools/303-voice-level-measure.ts
 // (offline render, 2026-12-23). The kick peak was the anchor before; a 909 kick peaks 9.6 dB under an 808 kick while the music is
 // only 3 dB lower, so the voices of the 909 songs came out too low (owner on Downfall: "the voices are a bit too low").
-const MUSIC_RMS: Record<string, number> = { 'TR808/chicago808': -15.4, 'TR808/dubby': -14.0, 'TR909/warehouse': -17.1, 'TR909/dubby': -18.1 };
+// london909: mean of six lanes in three songs (I Feel Love -15.2 / -14.4, Mercury Stairs -17.8 / -14.9, Acperience -17.3 / -16.4);
+// distorted: Kiln Fever -16.6 / -16.5 (tools/303-voice-level-measure.ts, wetRms - overMusic, 2026-12-24).
+const MUSIC_RMS: Record<string, number> = { 'TR808/chicago808': -15.4, 'TR808/dubby': -14.0, 'TR909/warehouse': -17.1, 'TR909/dubby': -18.1, 'TR909/london909': -16.0, 'TR909/distorted': -16.6 };
 const VOICE_SPECS = join(process.cwd(), 'tools/303-voice-songs');
 
 describe('placementFaults', () => {
@@ -177,6 +180,18 @@ describe('planFaults', () => {
   });
 });
 
+describe('voiceFxLanes', () => {
+  const spec = JSON.parse(readFileSync(join(VOICE_SPECS, 'kiln-fever-voices.json'), 'utf8')) as { voices: VoiceSpec };
+  const instruments = load('303-own/Kiln Fever (Voices).dbx').instruments.filter((i) => i.synthType === 'Sampler');
+  const withLane = (lanes: Record<string, Array<[number, number]>>): VoiceSpec => ({ ...spec.voices, samples: spec.voices.samples.map((s) => (s.lanes ? { ...s, lanes } : s)) });
+
+  it('refuses a knob the player cannot move, and a value outside the knob', () => {
+    expect(voiceFxLanes(spec.voices, instruments as never).length).toBe(3);
+    expect(() => voiceFxLanes(withLane({ 'Reverb.decay': [[1, 2], [9, 6]] }), instruments as never)).toThrow(/no effect knob/);
+    expect(() => voiceFxLanes(withLane({ 'FeedbackDelay.feedback': [[1, 0.4], [9, 4]] }), instruments as never)).toThrow();
+  });
+});
+
 describe.each(readdirSync(VOICE_SPECS).filter((f) => f.endsWith('.json')))('voices song %s', (specFile) => {
   const spec = JSON.parse(readFileSync(join(VOICE_SPECS, specFile), 'utf8')) as { base: string; name: string; voices: Voices };
   const baseSpec = JSON.parse(readFileSync(join(process.cwd(), 'tools', spec.base), 'utf8')) as BaseSpec;
@@ -224,6 +239,37 @@ describe.each(readdirSync(VOICE_SPECS).filter((f) => f.endsWith('.json')))('voic
     expect(types.has('Phaser')).toBe(false);
     // Echo times are seconds, not synced: a synced time only follows the tempo on a rebuild.
     for (const e of samplers.flatMap((i) => i.effects)) if (e.type === 'FeedbackDelay') expect(e.parameters.bpmSync ?? 0, e.id).toBe(0);
+  });
+
+  // The player ignores a lane it cannot resolve without a word (AutomationPlayer.applyParameter): prove every name here.
+  it('moves only effect knobs the player knows, on the lane channel of their sample, and keeps to four outputs when it has effect lanes', () => {
+    const curves = (raw(`${folder}/${spec.name}.dbx`).automationCurves as Array<{ parameter: string; channelIndex: number; points: Array<{ value: number }> }>).filter((c) => c.parameter.startsWith('instrumentFx.'));
+    const laned = spec.voices.samples.filter((s) => s.lanes);
+    expect(curves.length > 0).toBe(laned.length > 0);
+    const moving = new Set<string>();
+    for (const curve of curves) {
+      const { effectId, key } = parseInstrumentFxParam(curve.parameter)!;
+      const found = findInstrumentFx(song.instruments as never, effectId);
+      expect(found, curve.parameter).not.toBeNull();
+      expect(instrumentFxDefs(found!.effect).some((d) => d.key === key), curve.parameter).toBe(true);
+      const hits = Object.values(spec.voices.lanes)[curve.channelIndex - alt.patterns[0].channels.length];
+      expect(hits.some((h) => h.play === found!.instrument.name), `${curve.parameter} is not on the channel that plays ${found!.instrument.name}`).toBe(true);
+      for (const p of curve.points) { expect(p.value).toBeGreaterThanOrEqual(0); expect(p.value).toBeLessThanOrEqual(1); }
+      if (new Set(curve.points.map((p) => p.value)).size > 1) moving.add(curve.parameter);
+    }
+    // Every lane of the spec is in the song and moves somewhere.
+    expect(moving.size).toBe(laned.reduce((n, s) => n + Object.keys(s.lanes!).length, 0));
+    // Lane bars are song bars: at the first row of the bar of each point the curve holds that point's value (a lane read from
+    // bar 1 again in every section stayed flat).
+    const all = raw(`${folder}/${spec.name}.dbx`) as { patternOrder?: number[]; patterns: Array<{ id: string }>; automationCurves: Array<{ patternId: string; parameter: string; points: Array<{ row: number; value: number }> }> };
+    for (const lane of voiceFxLanes(spec.voices as VoiceSpec, samplers as never)) for (const row of lane.turns) {
+      const curve = all.automationCurves.find((c) => c.parameter === lane.parameter && c.patternId === song.patterns[Math.floor(row / 64)].id);
+      expect(curve?.points.find((p) => p.row === row % 64)?.value, `${lane.parameter} at bar ${row / 16 + 1}`).toBeCloseTo(lane.value(row), 3);
+    }
+    if (!laned.length) return;
+    // An instrument with a laned effect gets an output of its own (groupInstrumentEffects).
+    const sounds = spec.voices.samples.map((s) => s.sound);
+    expect(new Set(sounds).size + laned.filter((s) => sounds.filter((x) => x === s.sound).length > 1).length).toBeLessThanOrEqual(4);
   });
 
   it('carries a reversed sample backwards', () => {
