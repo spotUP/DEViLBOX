@@ -19,7 +19,7 @@ import { getChannelEffectsManager } from '../engine/ChannelEffectsManager';
 import { createBatchedSet } from '@/utils/batchedSet';
 import { generateEffectId, withUniqueEffectIds } from './instrument/effectsChainOps';
 import { getSendBusManager } from '../engine/SendBusManager';
-import { getChannelRoutedEffectsManager } from '../engine/tone/ChannelRoutedEffects';
+import { getChannelRoutedEffectsManager, type InstrumentEffectGroup } from '../engine/tone/ChannelRoutedEffects';
 import { getActiveDubBus } from '../engine/dub/DubBus';
 import { dubSendBaselines } from '@/lib/dub/channelSendBaseline';
 import { CHANNEL_SHAPES, channelShapeNormFromValue, channelShapeValueFromNorm, clampChannelShapeValue, isChannelShapeKind, type ChannelShapeKind } from '@/lib/dub/channelShape';
@@ -80,6 +80,24 @@ export async function rebuildWasmEffectsNow(): Promise<void> {
   await startWasmEffectRebuild();
 }
 
+type PlacedPatterns = readonly { channels: readonly { rows: readonly { instrument?: number }[] }[] }[];
+/** The instrument groups of the last rebuild; their masks say on which channels the patterns used them then. */
+let _slottedInstruments: readonly InstrumentEffectGroup[] = [];
+let _watchingPlacements = false;
+
+/**
+ * A channel slot leaves an instrument's notes to the instrument's own slot only on channels where the patterns used it
+ * at the last rebuild. Typed on another channel with a slot, the instrument stayed without its effects: rebuild then.
+ */
+function rebuildOnNewPlacement(patterns: PlacedPatterns, before: PlacedPatterns): void {
+  if (_slottedInstruments.length === 0 || patterns === before) return;
+  const mgr = getChannelRoutedEffectsManager();
+  const placed = patterns.some((pattern, p) => pattern !== before[p] && pattern.channels.some((channel, ch) =>
+    channel !== before[p]?.channels[ch] && mgr?.getSlotForChannel(ch) && channel.rows.some(({ instrument }) =>
+      !!instrument && _slottedInstruments.some((g) => (g.channelMask & (1 << ch)) === 0 && g.ids.includes(instrument)))));
+  if (placed) scheduleWasmEffectRebuild();
+}
+
 function startWasmEffectRebuild(): Promise<void> {
   _wasmRebuildRunning = true;
   _wasmRebuildCurrent = (async () => {
@@ -89,6 +107,7 @@ function startWasmEffectRebuild(): Promise<void> {
         // lives (engine running, isolation slots).
         const { engine } = await refreshChannelIsolation();
         if (!engine) {
+          _slottedInstruments = [];
           console.log('[MixerStore] scheduleWasmEffectRebuild: channels cannot be isolated - effects aimed at channels stay on the whole mix');
           // Empty the slots first: with no engine they cannot play, and while
           // they still claim routed master effects the chain rebuild below asks
@@ -175,6 +194,12 @@ function startWasmEffectRebuild(): Promise<void> {
           const routes = slotRoutes(state, engine.getAudioContext()?.sampleRate ?? 48000, mixCells, panned);
           await mgr.rebuild(channelEffects, engine, routedEffects, { routes, groupInput: (id) => getToneEngine().mixerGroupInput(id), pannedInput: (group) => getToneEngine().pannedSlotInput(group) }, instrumentEffects);
         }
+        _slottedInstruments = instrumentEffects;
+        if (!_watchingPlacements) {
+          _watchingPlacements = true;
+          useTrackerStore.subscribe((s, prev) => rebuildOnNewPlacement(s.patterns, prev.patterns));
+        }
+        rebuildOnNewPlacement(useTrackerStore.getState().patterns, patterns); // edits made while the slots were built
         const channelsWithoutSlot = [...(mgr.channelsWithoutSlot ?? [])];
         if (channelsWithoutSlot.join() !== useMixerStore.getState().channelsWithoutSlot.join()) useMixerStore.setState({ channelsWithoutSlot });
       } catch (e) {

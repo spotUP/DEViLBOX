@@ -1327,6 +1327,9 @@ export class ChannelRoutedEffectsManager {
       if (effectNodes.length > 0 || planned.route || planned.instruments?.gain !== undefined) built.push({ planned, effectNodes, nodeConfigs, insertNodeCount, enabledEffects });
     }
 
+    // A new module slot parses the worklet's stored song bytes, which lag a live edit by the bridge's debounce: without
+    // this the slot missed the very cell that asked for it.
+    await (await import('../libopenmpt/OpenMPTEditBridge')).flush();
     // From here to the end of the loop nothing awaits: old slots out, new in.
     this.teardown(engine);
     this.slotsWorklet = workletNode;

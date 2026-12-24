@@ -29,7 +29,7 @@ async function loadModule(): Promise<GTModule> {
   return factory({ wasmBinary: readFileSync(join(DIR, 'GTUltra.wasm')), locateFile: () => '/x', print: () => {}, printErr: () => {} });
 }
 
-interface Window { rms: number; freq: number }
+interface Window { rms: number; freq: number; cutoffs: number[]; regs: string }
 
 /** Plays (or not) the song with only channel 0 audible; optional jam on channel 0 from window 10 to 20 (100 ms windows). */
 async function run(song: string, jam: boolean, play = true): Promise<Window[]> {
@@ -52,15 +52,22 @@ async function run(song: string, jam: boolean, play = true): Promise<Window[]> {
     if (jam && t === 20) c('gt_release_note', null, ['number'])(0);
     const blocks = Math.round((0.1 * SR) / BLOCK);
     let sum = 0;
+    const cutoffs: number[] = [];
     for (let i = 0; i < blocks; i++) {
       render(L, R, BLOCK);
       for (const v of new Float32Array(m.HEAPU8.buffer, L, BLOCK)) sum += v * v;
+      const f = regs(0);
+      cutoffs.push((m.HEAPU8[f + 0x15] & 7) | (m.HEAPU8[f + 0x16] << 3));
     }
     const r = regs(0);
-    out.push({ rms: Math.sqrt(sum / (blocks * BLOCK)), freq: m.HEAPU8[r] | (m.HEAPU8[r + 1] << 8) });
+    out.push({ rms: Math.sqrt(sum / (blocks * BLOCK)), freq: m.HEAPU8[r] | (m.HEAPU8[r + 1] << 8), cutoffs, regs: m.HEAPU8.slice(r, r + 25).join(' ') });
   }
   return out;
 }
+
+/** The filter cutoff steps while the key is held, repeats dropped. */
+const sweep = (windows: Window[]): number[] =>
+  windows.slice(10, 20).flatMap((w) => w.cutoffs).filter((c, i, all) => i === 0 || c !== all[i - 1]);
 
 describe('GT Ultra jam during playback', () => {
   it('a held jam key keeps its note on a channel the song plays, and the song comes back after key-up', async () => {
@@ -70,18 +77,26 @@ describe('GT Ultra jam during playback', () => {
     const jamAlone = await run(song, true, false);
 
     // The held jam sounds exactly as with the song stopped: same pitch and level on voice 1 for the whole hold
-    // (before the fix the song's next row replaced it). Instrument 1 is a SID 303 note that decays in about 250 ms.
+    // (before the fix the song's next row replaced it). Instrument 1 is a SID 303 note
+    // that its own filter envelope closes in about 200 ms, so no fixed level: the song file sets that length.
     for (let t = 10; t < 20; t++) {
       expect(jam[t].freq, `window ${t}`).toBe(jamAlone[t].freq);
-      // the attack windows start from the song note's envelope level, so only the decayed tail is compared by level
-      if (t < 13) expect(jam[t].rms, `window ${t}`).toBeGreaterThan(0.01);
+      // the jam attack starts from the song note's envelope level and may be louder, never quieter
+      if (t < 13) expect(jam[t].rms, `window ${t}`).toBeGreaterThan(jamAlone[t].rms * 0.8);
       else expect(Math.abs(jam[t].rms - jamAlone[t].rms), `window ${t}`).toBeLessThan(0.005);
     }
 
-    // After key-up the song plays its own notes again: from the second row-window on, level and pitch match the reference.
+    expect(jamAlone[10].rms).toBeGreaterThan(0.01);
+    // The filter runs the whole envelope of the jam note, step for step, and no song row restarts it.
+    const alone = sweep(jamAlone).slice(1); // first step: the filter at rest before the note starts
+    expect(alone.length).toBeGreaterThan(3);
+    expect(sweep(jam).slice(-alone.length)).toEqual(alone);
+
+    // After key-up the song plays its own notes again: all 25 SID registers and the level match the reference.
+    // The oscillator phase differs, so a rest (window 26, level 0.005) is compared with the same 0.005 allowance as above.
     for (let t = 24; t < 40; t++) {
-      expect(jam[t].freq, `window ${t}`).toBe(ref[t].freq);
-      expect(jam[t].rms, `window ${t}`).toBeGreaterThan(ref[t].rms * 0.8);
+      expect(jam[t].regs, `window ${t}`).toBe(ref[t].regs);
+      expect(jam[t].rms, `window ${t}`).toBeGreaterThan(ref[t].rms * 0.8 - 0.005);
     }
   }, 120000);
 });
