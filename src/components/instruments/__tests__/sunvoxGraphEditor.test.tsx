@@ -131,7 +131,7 @@ describe('the SunVox graph editor', () => {
     expect(stored().sunvox?.noteTargetModuleId).toBe(1);
     // The loaded MetaModule is the instrument: a note reaches it (was silent: no note target).
     (fake.synths.get(ID) as SunVoxModularSynth).triggerAttack('C4');
-    expect(fake.calls.filter((c) => c.fn === 'noteOn').map((c) => c.args.slice(1, 3)), 'sentinel: note sent').toEqual([[1, 60]]);
+    expect(fake.calls.filter((c) => c.fn === 'noteOn').map((c) => c.args.slice(1, 3)), 'sentinel: note sent').toEqual([[1, 49]]); // SunVox counts from 1: C-4 = 4 * 12 + 1
 
     // A6: the editor shows the engine graph; add a module through the shelf, then move its knob in the rack.
     fireEvent.click(await screen.findByRole('button', { name: 'rack' }));
