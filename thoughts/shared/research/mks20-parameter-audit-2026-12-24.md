@@ -55,5 +55,5 @@ Result: 12 of 26 rows exposed (all 12 controls that the engine has: 11 chip para
 
 - The editor knobs of all chip synths (`ChipSynthControls`) carry no `paramKey`; the `mamersa.*` routes are reached from the panel knobs (`paramKey`) and the MIDI parameter list (`MAMERSA_NKS_PARAMETERS`, which replaces the wrong generic poly-synth list).
 - Plots (synth-port step 7): no envelope, filter or oscillator parameter exists (ROM piano); chorus, tremolo and phaser have rate and depth only, with laws inside `spaced.cpp` / `phaser.cpp` tables. No plot added; the editor scope views remain.
-- `D50Hardware.tsx` is no longer mapped to any synth type (the `D50` type has no entry in `DEDICATED_UI_MAP`). Kept: `src/constants/synthLayouts/d50.ts` names it as its reference.
+- `D50Hardware.tsx` is mapped to the `D50` type since 2026-12-24 (ledger D50-PANEL-DELETE); it is no longer used for this synth.
 - Test: `src/components/instruments/hardware/__tests__/mks20PanelReachesEngine.test.tsx`.
