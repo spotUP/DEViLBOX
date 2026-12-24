@@ -1,6 +1,10 @@
-import type { SynthPanelLayout } from '@/types/synthPanel';
+import type { ControlDescriptor, SynthPanelLayout } from '@/types/synthPanel';
+import { AEOLUS_STOPS, type AeolusStop } from '@/engine/aeolus/aeolusStops';
 
 const fmtPct = (v: number) => `${Math.round(v * 100)}%`;
+
+const stopToggles = (stops: readonly AeolusStop[]): ControlDescriptor[] =>
+  stops.map(({ key, name }) => ({ type: 'toggle', key, label: name, labels: ['OFF', 'ON'] }));
 
 export const AEOLUS_LAYOUT: SynthPanelLayout = {
   name: 'Aeolus Organ',
@@ -13,14 +17,7 @@ export const AEOLUS_LAYOUT: SynthPanelLayout = {
         {
           label: 'GREAT STOPS',
           controls: [
-            { type: 'toggle', key: 'greatStop0', label: "Princ 8'", labels: ['OFF', 'ON'] },
-            { type: 'toggle', key: 'greatStop1', label: "Oct 4'", labels: ['OFF', 'ON'] },
-            { type: 'toggle', key: 'greatStop2', label: "15th 2'", labels: ['OFF', 'ON'] },
-            { type: 'toggle', key: 'greatStop3', label: 'Mixture', labels: ['OFF', 'ON'] },
-            { type: 'toggle', key: 'greatStop4', label: "Flute 8'", labels: ['OFF', 'ON'] },
-            { type: 'toggle', key: 'greatStop5', label: "Brd 16'", labels: ['OFF', 'ON'] },
-            { type: 'toggle', key: 'greatStop6', label: "Trpt 8'", labels: ['OFF', 'ON'] },
-            { type: 'toggle', key: 'greatStop7', label: "Clar 4'", labels: ['OFF', 'ON'] },
+            ...stopToggles(AEOLUS_STOPS.great),
           ],
         },
         {
@@ -38,14 +35,7 @@ export const AEOLUS_LAYOUT: SynthPanelLayout = {
         {
           label: 'SWELL STOPS',
           controls: [
-            { type: 'toggle', key: 'swellStop0', label: "Ged 8'", labels: ['OFF', 'ON'] },
-            { type: 'toggle', key: 'swellStop1', label: "Salic 8'", labels: ['OFF', 'ON'] },
-            { type: 'toggle', key: 'swellStop2', label: 'V.Celeste', labels: ['OFF', 'ON'] },
-            { type: 'toggle', key: 'swellStop3', label: "Oboe 8'", labels: ['OFF', 'ON'] },
-            { type: 'toggle', key: 'swellStop4', label: "Gems 4'", labels: ['OFF', 'ON'] },
-            { type: 'toggle', key: 'swellStop5', label: "Rohr 4'", labels: ['OFF', 'ON'] },
-            { type: 'toggle', key: 'swellStop6', label: "Tromp 8'", labels: ['OFF', 'ON'] },
-            { type: 'toggle', key: 'swellStop7', label: "Clrn 4'", labels: ['OFF', 'ON'] },
+            ...stopToggles(AEOLUS_STOPS.swell),
           ],
         },
         {
@@ -63,11 +53,7 @@ export const AEOLUS_LAYOUT: SynthPanelLayout = {
         {
           label: 'PEDAL STOPS',
           controls: [
-            { type: 'toggle', key: 'pedalStop0', label: "Sub 16'", labels: ['OFF', 'ON'] },
-            { type: 'toggle', key: 'pedalStop1', label: "Princ 8'", labels: ['OFF', 'ON'] },
-            { type: 'toggle', key: 'pedalStop2', label: "Tromp 8'", labels: ['OFF', 'ON'] },
-            { type: 'toggle', key: 'pedalStop3', label: "Oct 4'", labels: ['OFF', 'ON'] },
-            { type: 'toggle', key: 'pedalStop4', label: "Brd 8'", labels: ['OFF', 'ON'] },
+            ...stopToggles(AEOLUS_STOPS.pedal),
           ],
         },
         {

@@ -71,14 +71,6 @@ interface ConfigRoute {
   storeOnly?: true;
 }
 
-interface VSTBridgeRoute {
-  type: 'vstbridge';
-  /** WASM parameter index */
-  paramId: number;
-  /** Transform normalized 0-1 value to WASM value */
-  transform?: (normalized: number) => number;
-}
-
 interface EffectRoute {
   type: 'effect';
   /** Effect type to find on the instrument */
@@ -97,7 +89,7 @@ interface ChannelFilterRoute {
   transform?: (normalized: number) => number;
 }
 
-type ParameterRoute = ConfigRoute | VSTBridgeRoute | EffectRoute | ChannelFilterRoute;
+type ParameterRoute = ConfigRoute | EffectRoute | ChannelFilterRoute;
 
 // ============================================================================
 // Dub Studio routing
@@ -1084,16 +1076,6 @@ const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
 };
 
 // ============================================================================
-// VSTBridge helper
-// ============================================================================
-
-function getVSTBridgeSynth(instrumentId: number): unknown {
-  const engine = getToneEngine();
-  const key = (instrumentId << 16) | 0xFFFF;
-  return engine.instruments.get(key);
-}
-
-// ============================================================================
 // Throttle for direct synth calls — prevent audio glitches from rapid MIDI CC
 // ============================================================================
 
@@ -1673,14 +1655,6 @@ export function routeParameterToEngine(
       break;
     }
 
-    case 'vstbridge': {
-      const synth = getVSTBridgeSynth(instrument.id);
-      if (synth && typeof synth === 'object' && 'setParameter' in (synth as Record<string, unknown>)) {
-        (synth as { setParameter: (id: number, v: number) => void }).setParameter(route.paramId, value);
-      }
-      break;
-    }
-
     case 'effect': {
       const fx = instrument.effects.find((e) => e.type === route.effectType);
       if (fx) {
@@ -1713,21 +1687,6 @@ export function routeCCToEngine(
 }
 
 /**
- * Route a VSTBridge parameter directly by index.
- * Used for auto-profiled synths that bypass the route table.
- */
-export function routeVSTBridgeParam(
-  instrumentId: number,
-  vstParamId: number,
-  value: number,
-): void {
-  const synth = getVSTBridgeSynth(instrumentId);
-  if (synth && typeof synth === 'object' && 'setParameter' in (synth as Record<string, unknown>)) {
-    (synth as { setParameter: (id: number, v: number) => void }).setParameter(vstParamId, value);
-  }
-}
-
-/**
  * Check if a parameter has a known route.
  */
 export function hasRoute(param: string): boolean {
@@ -1739,13 +1698,6 @@ export function hasRoute(param: string): boolean {
  */
 export function getRouteKeys(): string[] {
   return Object.keys(PARAMETER_ROUTES);
-}
-
-/**
- * Register a dynamic route at runtime (for auto-profiled VSTBridge/WAM synths).
- */
-export function registerRoute(param: string, route: ParameterRoute): void {
-  PARAMETER_ROUTES[param] = route;
 }
 
 // ============================================================================

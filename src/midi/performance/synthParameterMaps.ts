@@ -358,7 +358,7 @@ export const SAM_NKS_PARAMETERS: NKSParameter[] = [
 export const SUPERSAW_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'supersaw.detune', name: 'Detune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 100, defaultValue: 30, unit: 'ct', formatString: '%.0f', page: 0, index: 0, isAutomatable: true },
   { id: 'supersaw.mix', name: 'Mix', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 1, isAutomatable: true },
-  { id: 'supersaw.voices', name: 'Voices', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 1, max: 7, defaultValue: 7, page: 0, index: 2, isAutomatable: true },
+  { id: 'supersaw.voices', name: 'Voices', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 3, max: 9, defaultValue: 7, page: 0, index: 2, isAutomatable: true },
   { id: 'supersaw.filter.cutoff', name: 'Cutoff', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 20, max: 20000, defaultValue: 8000, unit: 'Hz', formatString: '%.0f', page: 0, index: 3, isAutomatable: true },
   { id: 'supersaw.filter.resonance', name: 'Resonance', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, unit: '%', formatString: '%.0f%%', page: 0, index: 4, isAutomatable: true },
   { id: 'supersaw.envelope.attack', name: 'Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 2, defaultValue: 0.01, unit: 's', formatString: '%.2f', page: 0, index: 5, isAutomatable: true },
@@ -1475,41 +1475,6 @@ export const WAVESABRE_NKS_PARAMETERS: NKSParameter[] = [
 ];
 
 // ============================================================================
-// TUNEFISH 4 (Additive Synth, Demoscene)
-// ============================================================================
-export const TUNEFISH_NKS_PARAMETERS: NKSParameter[] = [
-  // Page 0: Generator
-  { id: 'tunefish.globalGain', name: 'Gain', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, page: 0, index: 0, ccNumber: 7, isAutomatable: true },
-  { id: 'tunefish.genBandwidth', name: 'Bandwidth', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 1, isAutomatable: true },
-  { id: 'tunefish.genNumHarmonics', name: 'Harmonics', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 2, isAutomatable: true },
-  { id: 'tunefish.genDamp', name: 'Damp', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 3, isAutomatable: true },
-  { id: 'tunefish.genVolume', name: 'Gen Vol', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, page: 0, index: 4, isAutomatable: true },
-  { id: 'tunefish.genDetune', name: 'Detune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 0, index: 5, isAutomatable: true },
-  { id: 'tunefish.genFreq', name: 'Frequency', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 6, isAutomatable: true },
-  { id: 'tunefish.noiseAmount', name: 'Noise', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 0, index: 7, isAutomatable: true },
-  // Page 1: Filter
-  { id: 'tunefish.lpFilterCutoff', name: 'LP Cutoff', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, page: 1, index: 0, ccNumber: 74, isAutomatable: true },
-  { id: 'tunefish.lpFilterResonance', name: 'LP Reso', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, page: 1, index: 1, ccNumber: 71, isAutomatable: true },
-  { id: 'tunefish.hpFilterCutoff', name: 'HP Cutoff', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 2, isAutomatable: true },
-  { id: 'tunefish.distortAmount', name: 'Distortion', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 3, isAutomatable: true },
-  { id: 'tunefish.ampAttack', name: 'Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.01, page: 1, index: 4, ccNumber: 73, isAutomatable: true },
-  { id: 'tunefish.ampDecay', name: 'Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, page: 1, index: 5, isAutomatable: true },
-  { id: 'tunefish.ampSustain', name: 'Sustain', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, page: 1, index: 6, isAutomatable: true },
-  { id: 'tunefish.ampRelease', name: 'Release', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, page: 1, index: 7, ccNumber: 72, isAutomatable: true },
-  // Page 2: Effects
-  { id: 'tunefish.delayLeft', name: 'Delay L', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 2, index: 0, isAutomatable: true },
-  { id: 'tunefish.delayRight', name: 'Delay R', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 2, index: 1, isAutomatable: true },
-  { id: 'tunefish.delayDecay', name: 'Delay Decay', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, page: 2, index: 2, isAutomatable: true },
-  { id: 'tunefish.reverbRoomsize', name: 'Rev Size', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 3, isAutomatable: true },
-  { id: 'tunefish.reverbWet', name: 'Reverb', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 2, index: 4, isAutomatable: true },
-  { id: 'tunefish.chorusRate', name: 'Chorus Rate', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, page: 2, index: 5, isAutomatable: true },
-  { id: 'tunefish.chorusDepth', name: 'Chorus Depth', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 6, isAutomatable: true },
-  { id: 'tunefish.chorusWet', name: 'Chorus', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 2, index: 7, isAutomatable: true },
-  // Page 3: Formant. The synth has five vowels, stored as 0, 0.25 ... 1 (route in standalonePages.ts).
-  { id: 'tunefish.formantMode', name: 'Formant Vowel', section: NKSSection.EFFECTS, type: NKSParameterType.SELECTOR, min: 0, max: 4, defaultValue: 0, valueStrings: ['A', 'E', 'I', 'O', 'U'], page: 3, index: 0, isAutomatable: true },
-];
-
-// ============================================================================
 // DX7 (Yamaha DX7 FM — cycle-accurate WASM)
 // ============================================================================
 export const DX7_NKS_PARAMETERS: NKSParameter[] = [
@@ -1875,7 +1840,6 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   'Oidos': OIDOS_NKS_PARAMETERS,
   'OidosSynth': OIDOS_NKS_PARAMETERS,
   'WaveSabreSynth': WAVESABRE_NKS_PARAMETERS,
-  'TunefishSynth': TUNEFISH_NKS_PARAMETERS,
 
   // VSTBridge aliases
 

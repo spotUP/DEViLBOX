@@ -15,6 +15,8 @@ import { DFD_ACID_CHOICES, DFD_ACID_LIVE_PARAMS } from '@/engine/dfd-acid/dfdAci
 import { REBIRTH_808_LAYOUT, REBIRTH_909_LAYOUT, drumParamKey, type DrumKitLayout } from '@/engine/rebirthdrums/rebirthDrumLayout';
 import { INSERT_PARAMS } from '@/engine/uprough/effects/insertEffects';
 import { CHIP_SYNTH_DEFS } from '@/constants/chipParameters';
+import { AEOLUS_STOPS, type AeolusStop } from '@/engine/aeolus/aeolusStops';
+import { DEFAULT_TUNEFISH, type TunefishInstrumentConfig } from '@typedefs/tunefishInstrument';
 
 const { SYNTHESIS, FILTER, ENVELOPE, LFO, EFFECTS, MODULATION, SEQUENCER, MIXER, OUTPUT } = NKSSection;
 
@@ -46,7 +48,7 @@ const choice = (section: NKSSection, key: string, name: string, def: number, cho
 
 const OFF_ON = ['Off', 'On'] as const;
 /** The usual controller numbers, for the first row of a page that has the name. */
-const CC: Record<string, number> = { cutoff: 74, resonance: 71, attack: 73, release: 72, volume: 7 };
+const CC: Record<string, number> = { cutoff: 74, resonance: 71, 'low pass cutoff': 74, 'low pass resonance': 71, attack: 73, release: 72, volume: 7 };
 
 function page(prefix: string, rows: Row[]): NKSParameter[] {
   return rows.map((r, i) => ({
@@ -395,15 +397,14 @@ const AMSYNTH_ROWS: Row[] = [
   choice(SYNTHESIS, 'portamentoMode', 'Portamento Mode', 0, ['Always', 'Legato']), choice(SYNTHESIS, 'keyboardMode', 'Keyboard Mode', 0, ['Poly', 'Mono', 'Legato']),
 ];
 
-/** The stops aeolus-wasm/src/aeolus_bridge.cpp plays, with its names. The config holds more stops that the wasm ignores. */
+const stopRows = (division: string, stops: readonly AeolusStop[]): Row[] =>
+  stops.map(({ key, name, on }) => choice(SYNTHESIS, key, `${division} ${name}`, on, OFF_ON));
 const AEOLUS_ROWS: Row[] = [
   ...knobs(OUTPUT, 0, 1, [['volume', 'Volume', 0.8], ['greatExpression', 'Great Expression', 1], ['swellExpression', 'Swell Expression', 0.7]]),
   choice(MODULATION, 'tremulantOn', 'Tremulant', 0, OFF_ON),
   ...knobs(MODULATION, 0, 1, [['tremulantSpeed', 'Tremulant Speed', 0.5], ['tremulantDepth', 'Tremulant Depth', 0.5]]),
   ...knobs(EFFECTS, 0, 1, [['reverbAmount', 'Reverb', 0.3], ['reverbSize', 'Reverb Size', 0.5]]),
-  ...["Principal 8'", "Octave 4'", "Fifteenth 2'", 'Mixture III', "Flute 8'", "Bourdon 16'", "Trumpet 8'"].map((n, i) => choice(SYNTHESIS, `greatStop${i}`, `Great ${n}`, i === 0 || i === 4 ? 1 : 0, OFF_ON)),
-  ...["Gedackt 8'", "Salicional 8'", 'Voix Celeste', "Oboe 8'"].map((n, i) => choice(SYNTHESIS, `swellStop${i}`, `Swell ${n}`, i < 2 ? 1 : 0, OFF_ON)),
-  ...["Subbass 16'", "Principalbass 8'", "Trompete 8'"].map((n, i) => choice(SYNTHESIS, `pedalStop${i}`, `Pedal ${n}`, i === 0 ? 1 : 0, OFF_ON)),
+  ...stopRows('Great', AEOLUS_STOPS.great), ...stopRows('Swell', AEOLUS_STOPS.swell), ...stopRows('Pedal', AEOLUS_STOPS.pedal),
   ...knobs(SYNTHESIS, 415, 466, [['tuning', 'Tuning', 440]]),
 ];
 
@@ -440,19 +441,43 @@ const BUZZ_3O3_ROWS: Row[] = [
   ...knobs(FILTER, 0, 1, [['devilFish.filterTracking', 'Filter Tracking', 0]]),
 ];
 
-/** The InStereo! 1.0 instrument fields, with the ranges of its panel (InStereo2Controls.tsx). */
-const INSTEREO1_ROWS: Row[] = [
+/** The InStereo! instrument fields, with the ranges of the panel both versions share (InStereo2Controls.tsx). */
+const inStereoRows = (vibratoLevel: number): Row[] => [
   ...whole(OUTPUT, [['volume', 'Volume', 64, 0, 64]]),
   ...whole(SYNTHESIS, [['waveformLength', 'Waveform Length', 256, 2, 256], ['portamentoSpeed', 'Portamento Speed', 0, 0, 255]]),
-  ...whole(MODULATION, [['vibratoDelay', 'Vibrato Delay', 0, 0, 255], ['vibratoSpeed', 'Vibrato Speed', 0, 0, 255], ['vibratoLevel', 'Vibrato Level', 128, 0, 255]]),
+  ...whole(MODULATION, [['vibratoDelay', 'Vibrato Delay', 0, 0, 255], ['vibratoSpeed', 'Vibrato Speed', 0, 0, 255], ['vibratoLevel', 'Vibrato Level', vibratoLevel, 0, 255]]),
   ...whole(ENVELOPE, [['adsrLength', 'Envelope Length', 0, 0, 127], ['adsrRepeat', 'Envelope Repeat', 0, 0, 127], ['sustainPoint', 'Sustain Point', 0, 0, 127], ['sustainSpeed', 'Sustain Speed', 0, 0, 255]]),
   ...whole(LFO, [['amfLength', 'Pitch Table Length', 0, 0, 127], ['amfRepeat', 'Pitch Table Repeat', 0, 0, 127]]),
   choice(SYNTHESIS, 'egMode', 'Waveform Generator Mode', 0, ['Disabled', 'Calculated', 'Free']),
   ...whole(SYNTHESIS, [['egStartLen', 'Waveform Generator Start', 0, 0, 255], ['egStopRep', 'Waveform Generator Stop', 0, 0, 255], ['egSpeedUp', 'Waveform Generator Speed Up', 0, 0, 255], ['egSpeedDown', 'Waveform Generator Speed Down', 0, 0, 255]]),
 ];
 
-/** The rest of the Tunefish page is in synthParameterMaps.ts. The synth reads the five vowels as 0, 0.25 ... 1. */
-const TUNEFISH_VOWEL_ROWS: Row[] = [choice(EFFECTS, 'formantMode', 'Formant Vowel', 0, ['A', 'E', 'I', 'O', 'U'], 4)];
+const INSTEREO1_ROWS = inStereoRows(128);
+const INSTEREO2_ROWS = inStereoRows(0);
+
+const tunefishKnobs = (section: NKSSection, rows: Array<[keyof TunefishInstrumentConfig, string]>): Row[] =>
+  knobs(section, 0, 1, rows.map(([key, name]) => [key, name, DEFAULT_TUNEFISH[key]]));
+/**
+ * Keys of TunefishInstrumentConfig. The envelopes of the engine are not in that config, so they have no knob here.
+ * A filter, the chorus and the vowel are heard only with their own On, Level or Amount above 0. The synth reads the
+ * five vowels as 0, 0.25 ... 1.
+ */
+const TUNEFISH_ROWS: Row[] = [
+  ...tunefishKnobs(OUTPUT, [['globalGain', 'Volume']]),
+  ...tunefishKnobs(SYNTHESIS, [
+    ['genBandwidth', 'Bandwidth'], ['genNumHarmonics', 'Harmonics'], ['genDamp', 'Damp'], ['genVolume', 'Generator Volume'],
+    ['genDetune', 'Detune'], ['genFreq', 'Frequency'], ['noiseAmount', 'Noise'],
+  ]),
+  ...tunefishKnobs(FILTER, [['lpFilterCutoff', 'Low Pass Cutoff'], ['lpFilterResonance', 'Low Pass Resonance'], ['hpFilterCutoff', 'High Pass Cutoff']]),
+  ...tunefishKnobs(EFFECTS, [['distortAmount', 'Distortion']]),
+  choice(FILTER, 'lpFilterOn', 'Low Pass Filter', 0, OFF_ON), choice(FILTER, 'hpFilterOn', 'High Pass Filter', 0, OFF_ON),
+  ...tunefishKnobs(FILTER, [['hpFilterResonance', 'High Pass Resonance']]),
+  ...tunefishKnobs(EFFECTS, [
+    ['formantWet', 'Formant Amount'], ['delayLeft', 'Delay Left'], ['delayRight', 'Delay Right'], ['delayDecay', 'Delay Decay'],
+    ['reverbRoomsize', 'Reverb Size'], ['reverbWet', 'Reverb'], ['chorusRate', 'Chorus Rate'], ['chorusDepth', 'Chorus Depth'], ['chorusGain', 'Chorus Level'],
+  ]),
+  choice(EFFECTS, 'formantMode', 'Formant Vowel', 0, ['A', 'E', 'I', 'O', 'U'], 4),
+];
 
 // ── Routes made from the rows ────────────────────────────────────────────────
 
@@ -499,7 +524,8 @@ export const STANDALONE_ROUTES: ReadonlyArray<[id: string, route: StandaloneRout
   ...configRoutes('buzz4fm2f', BUZZ_4FM2F_ROWS, 'buzzmachine.parameters'),
   ...configRoutes('buzz3o3', BUZZ_3O3_ROWS, 'tb303'),
   ...configRoutes('inStereo1', INSTEREO1_ROWS),
-  ...configRoutes('tunefish', TUNEFISH_VOWEL_ROWS),
+  ...configRoutes('inStereo2', INSTEREO2_ROWS),
+  ...configRoutes('tunefish', TUNEFISH_ROWS),
   ...CHIP_ROWS.flatMap(([, prefix, rows]) => configRoutes(prefix, rows, 'parameters')),
 ];
 
@@ -580,5 +606,7 @@ export const STANDALONE_PAGES: Partial<Record<SynthType, NKSParameter[]>> = {
   Buzz3o3: page('buzz3o3', BUZZ_3O3_ROWS),
   Buzz3o3DF: page('buzz3o3', BUZZ_3O3_ROWS),
   InStereo1Synth: page('inStereo1', INSTEREO1_ROWS),
+  InStereo2Synth: page('inStereo2', INSTEREO2_ROWS),
+  TunefishSynth: page('tunefish', TUNEFISH_ROWS),
   ...Object.fromEntries(CHIP_ROWS.map(([type, prefix, rows]) => [type, page(prefix, rows)])),
 };

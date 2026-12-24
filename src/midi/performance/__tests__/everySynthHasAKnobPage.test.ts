@@ -14,6 +14,9 @@ vi.mock('@engine/ToneEngine', () => ({
   }),
 }));
 
+// Server rendering has no knob face; the Aeolus test reads the stop names only
+vi.mock('@components/controls/Knob', () => ({ Knob: () => null }));
+
 import { useInstrumentStore } from '@/stores';
 import { WHOLE_SONG_SYNTH_TYPES } from '@/engine/wholeSongSynths';
 import { SYNTH_TYPE_TO_NKS } from '../nksTaxonomy';
@@ -39,13 +42,18 @@ import { MELODICA_PARAMETER_ORDER, TONEWHEEL_PARAMETER_ORDER } from '@/engine/vs
 import { DEFAULT_AMSYNTH } from '@/engine/amsynth/AMSynthSynth';
 import { DEFAULT_AEOLUS } from '@/engine/aeolus/AeolusSynth';
 import { BUZZMACHINE_INFO, BuzzmachineType } from '@/engine/buzzmachines/BuzzmachineEngine';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { AeolusControls } from '@/components/instruments/controls/AeolusControls';
+import { AEOLUS_LAYOUT } from '@/constants/synthLayouts/aeolus';
+import { DEFAULT_TUNEFISH } from '@typedefs/tunefishInstrument';
 import { AMSYNTH_LAYOUT } from '@/constants/synthLayouts/amsynth';
 import { TUNEFISH_LAYOUT } from '@/constants/synthLayouts/tunefish';
 import { SYNTH_REGISTRY } from '@/engine/vstbridge/synth-registry';
 import { CHIP_SYNTH_DEFS } from '@/constants/chipParameters';
 import { VL1_LAYOUT } from '@/constants/synthLayouts/vl1';
 import { FLUIDSYNTH_LAYOUT } from '@/constants/synthLayouts/fluidsynth';
-import { DEFAULT_NARRATOR, DEFAULT_OSC_BASS, DEFAULT_CRUSH_BASS, DEFAULT_SONAR_PING, DEFAULT_RADIO_RISER, DEFAULT_SUB_SWELL, DEFAULT_V2_SPEECH, DEFAULT_INSTEREO1, DEFAULT_TB303 } from '@typedefs/instrument';
+import { DEFAULT_NARRATOR, DEFAULT_OSC_BASS, DEFAULT_CRUSH_BASS, DEFAULT_SONAR_PING, DEFAULT_RADIO_RISER, DEFAULT_SUB_SWELL, DEFAULT_V2_SPEECH, DEFAULT_INSTEREO1, DEFAULT_INSTEREO2, DEFAULT_TB303 } from '@typedefs/instrument';
 
 interface Known { min?: number; max?: number; def?: number }
 const wasm = async (read: (js: string, bin: Buffer) => Promise<{ params: Array<{ min: number; max: number; def: number }> }>, file: string) =>
@@ -113,7 +121,7 @@ const OWN: Partial<Record<SynthType, () => Record<string, Known> | Promise<Recor
       .flatMap((s) => s.controls).map((c) => [c.key, c as Known]));
     return Object.fromEntries(Object.entries(DEFAULT_AMSYNTH).map(([k, def]) => [k, { min: panel.get(k)?.min, max: panel.get(k)?.max, def: Number(def) }]));
   },
-  // Only the keys that have an index in the wasm; the config holds more stops than it plays
+  // Only the keys that have an index in the wasm; wind pressure and the couplers have none
   Aeolus: () => {
     const source = readFileSync('src/engine/aeolus/AeolusSynth.ts', 'utf8').replace(/\/\/.*$/gm, '');
     const keys = [...source.split('CONFIG_KEYS: (keyof AeolusConfig)[] = [')[1].split('];')[0].matchAll(/'(\w+)'/g)].map((m) => m[1]);
@@ -125,13 +133,24 @@ const OWN: Partial<Record<SynthType, () => Record<string, Known> | Promise<Recor
     .map((p) => [String(p.index), { min: p.minValue, max: p.maxValue, def: p.defaultValue }])),
   Buzz3o3: oomek,
   Buzz3o3DF: oomek,
-  InStereo1Synth: () => defaults(DEFAULT_INSTEREO1),
+  InStereo1Synth: () => inStereo(DEFAULT_INSTEREO1),
+  InStereo2Synth: () => inStereo(DEFAULT_INSTEREO2),
+  TunefishSynth: () => defaults(DEFAULT_TUNEFISH),
   // Only the keys the synth keeps; it ignores the rest of its panel
   CZ101: () => {
     const received = readFileSync('src/engine/cz101/CZ101Synth.ts', 'utf8').split('KNOB_KEYS: ReadonlySet<string> = new Set([')[1].split(']')[0];
     return Object.fromEntries(Object.entries(chip('CZ101')).filter(([k]) => k === 'volume' || received.includes(`'${k}'`)));
   },
   MAMEDOC: () => ({ ...chip('MAMEES5503'), volume: { min: 0, max: 1, def: 1 } }),
+};
+/** The ranges are those of the panel both versions share. */
+const inStereo = (values: object): Record<string, Known> => {
+  const panel = readFileSync('src/components/instruments/controls/InStereo2Controls.tsx', 'utf8');
+  return Object.fromEntries(Object.entries(values).filter(([, def]) => typeof def === 'number').map(([k, def]) => {
+    const knob = [...panel.matchAll(/<Knob\b[^>]*?>/gs)].map((m) => m[0]).find((m) => new RegExp(`'${k}'`).test(m));
+    const limit = (n: string) => { const m = knob?.match(new RegExp(`\\b${n}=\\{(-?[\\d.]+)\\}`)); return m ? Number(m[1]) : undefined; };
+    return [k, { min: limit('min'), max: limit('max'), def }];
+  }));
 };
 /** A chip's own list; chipKnobsReachEngine.test.ts proves that each entry reaches its synth. */
 const chip = (type: string): Record<string, Known> => Object.fromEntries((CHIP_SYNTH_DEFS[type]?.parameters ?? [])
@@ -230,9 +249,24 @@ describe('knob pages', () => {
     const read = (o: unknown, path: string[]) => path.reduce<unknown>((v, k) => (v as Record<string, unknown> | undefined)?.[k], o);
     const [block, ...rest] = route.path.split('.');
     expect(read(useInstrumentStore.getState().instruments[0], [block, ...rest])).toBe(top);
-    // InStereo1Synth reads the stored instrument again at each note, so nothing is sent to it
-    if (synthType !== 'InStereo1Synth') expect(read(applied.at(-1), rest)).toBe(top);
+    // The InStereo synths read the stored instrument again at each note, so nothing is sent to them
+    if (synthType !== 'InStereo1Synth' && synthType !== 'InStereo2Synth') expect(read(applied.at(-1), rest)).toBe(top);
     expect(set).not.toHaveBeenCalled();
+  });
+
+  it('shows exactly the Aeolus stops the wasm plays, with its names', () => {
+    const played = [...readFileSync('aeolus-wasm/src/aeolus_stops.h', 'utf8').matchAll(/_stopname,\s*"([^"]+)"/g)].map((m) => m[1]);
+    expect(played).toHaveLength(14);
+    const keys = [['great', 7], ['swell', 4], ['pedal', 3]].flatMap(([d, n]) => Array.from({ length: n as number }, (_, i) => `${d}Stop${i}`));
+    const isStop = (key: string) => /Stop\d$/.test(key);
+    const panel = AEOLUS_LAYOUT.tabs!.flatMap((t) => t.sections).flatMap((s) => s.controls).filter((c) => isStop(c.key));
+    expect(panel.map((c) => [c.key, c.label])).toEqual(keys.map((k, i) => [k, played[i]]));
+    expect(Object.keys(DEFAULT_AEOLUS).filter(isStop)).toEqual(keys);
+    const page = SYNTH_PARAMETER_MAPS.Aeolus!.filter((p) => isStop(p.id));
+    expect(page.map((p) => [keyOf(p), p.name.replace(/^(Great|Swell|Pedal) /, '')])).toEqual(keys.map((k, i) => [k, played[i]]));
+    const html = renderToStaticMarkup(createElement(AeolusControls, { config: DEFAULT_AEOLUS, onChange: () => {} } as never)).replaceAll('&#x27;', "'");
+    for (const name of played) expect(html).toContain(name);
+    for (const silent of ["Clarion 4'", "Gemshorn 4'", "Trompette 8'", "Clairon 4'", "Bourdon 8'"]) expect(html).not.toContain(silent);
   });
 
   it('lets the Tunefish vowel be chosen in the editor and from a controller', () => {

@@ -228,7 +228,7 @@ export type SynthType =
   | 'SetBfree'         // setBfree - Hammond B3 tonewheel organ + Leslie (60 params)
   | 'SynthV1'          // SynthV1 - Dual-page 4-osc poly subtractive (100 params)
   | 'TalNoizeMaker'    // TAL-NoiseMaker - Virtual analog (80 params)
-  | 'Aeolus'           // Aeolus - Pipe organ emulator (35 params)
+  | 'Aeolus'           // Aeolus - Pipe organ emulator (14 stops)
   | 'FluidSynth'       // FluidSynth - SF2 SoundFont player (15 params)
   | 'Sfizz'            // Sfizz - SFZ sample player (12 params)
   | 'ZynAddSubFX'      // ZynAddSubFX - ADD/SUB/PAD mega-synth (70 params)

@@ -423,7 +423,6 @@ export interface NKS2SynthProfile {
  */
 export type NKS2RouteType =
   | 'config'       // Update instrument config via useInstrumentStore.updateInstrument()
-  | 'vstbridge'    // Send to VSTBridge WASM via setParameter(id, value)
   | 'wam'          // Send to WAM plugin via audioNode.parameterMap
   | 'tonejs'       // Set Tone.js synth property via instrument.set()
   | 'effect';      // Update effect parameter via useInstrumentStore.updateEffect()
@@ -431,7 +430,6 @@ export type NKS2RouteType =
 export interface NKS2ParameterRoute {
   type: NKS2RouteType;
   configPath?: string;        // For 'config': dot-path into instrument config (e.g., 'tb303.filter.cutoff')
-  vstParamId?: number;        // For 'vstbridge': WASM parameter index
   wamParamId?: string;        // For 'wam': WAM parameter identifier
   tonePath?: string;          // For 'tonejs': Tone.js property path
   effectType?: string;        // For 'effect': effect type to find

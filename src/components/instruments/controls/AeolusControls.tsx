@@ -1,50 +1,19 @@
 /**
  * AeolusControls.tsx - Aeolus pipe organ controls
- * Matches AeolusConfig which uses greatStop0-7, swellStop0-7, pedalStop0-4
+ * The stops are those of the wasm (aeolusStops.ts)
  */
 
 import React, { useRef, useEffect, useCallback } from 'react';
 import { Knob } from '@components/controls/Knob';
 import type { AeolusConfig } from '@/engine/aeolus/AeolusSynth';
 import { DEFAULT_AEOLUS } from '@/engine/aeolus/AeolusSynth';
+import { AEOLUS_STOPS, type AeolusStop } from '@/engine/aeolus/aeolusStops';
 
 import { Button } from '../../ui/Button';
 interface AeolusControlsProps {
   config: AeolusConfig;
   onChange: (config: AeolusConfig) => void;
 }
-
-type StopDef = { key: keyof AeolusConfig; label: string };
-
-const GREAT_STOPS: StopDef[] = [
-  { key: 'greatStop0', label: "Principal 8'" },
-  { key: 'greatStop1', label: "Octave 4'" },
-  { key: 'greatStop2', label: "Fifteenth 2'" },
-  { key: 'greatStop3', label: 'Mixture' },
-  { key: 'greatStop4', label: "Flute 8'" },
-  { key: 'greatStop5', label: "Bourdon 16'" },
-  { key: 'greatStop6', label: "Trumpet 8'" },
-  { key: 'greatStop7', label: "Clarion 4'" },
-];
-
-const SWELL_STOPS: StopDef[] = [
-  { key: 'swellStop0', label: "Gedackt 8'" },
-  { key: 'swellStop1', label: "Salicional 8'" },
-  { key: 'swellStop2', label: 'Voix Celeste' },
-  { key: 'swellStop3', label: "Oboe 8'" },
-  { key: 'swellStop4', label: "Gemshorn 4'" },
-  { key: 'swellStop5', label: "Rohrflöte 4'" },
-  { key: 'swellStop6', label: "Trompette 8'" },
-  { key: 'swellStop7', label: "Clairon 4'" },
-];
-
-const PEDAL_STOPS: StopDef[] = [
-  { key: 'pedalStop0', label: "Subbass 16'" },
-  { key: 'pedalStop1', label: "Principal 8'" },
-  { key: 'pedalStop2', label: "Trompete 8'" },
-  { key: 'pedalStop3', label: "Octave 4'" },
-  { key: 'pedalStop4', label: "Bourdon 8'" },
-];
 
 const StopToggle: React.FC<{ label: string; active: boolean; onChange: (on: boolean) => void }> = ({ label, active, onChange }) => (
   <Button variant="default" size="sm"
@@ -58,7 +27,7 @@ const StopToggle: React.FC<{ label: string; active: boolean; onChange: (on: bool
 );
 
 const StopBank: React.FC<{
-  title: string; stops: StopDef[];
+  title: string; stops: readonly AeolusStop[];
   config: Required<AeolusConfig>;
   onUpdate: (key: keyof AeolusConfig, value: number) => void;
 }> = ({ title, stops, config, onUpdate }) => (
@@ -66,8 +35,8 @@ const StopBank: React.FC<{
     <h3 className="font-bold uppercase tracking-tight text-sm mb-2 text-accent-warning">{title}</h3>
     <div className="flex flex-wrap gap-2">
       {stops.map(s => (
-        <StopToggle key={s.key} label={s.label} active={config[s.key] === 1}
-          onChange={(on) => onUpdate(s.key, on ? 1 : 0)} />
+        <StopToggle key={s.key} label={s.name} active={config[s.key as keyof AeolusConfig] === 1}
+          onChange={(on) => onUpdate(s.key as keyof AeolusConfig, on ? 1 : 0)} />
       ))}
     </div>
   </div>
@@ -85,9 +54,9 @@ export const AeolusControls: React.FC<AeolusControlsProps> = ({ config, onChange
 
   return (
     <div className="flex flex-col gap-3 p-4 max-w-2xl mx-auto">
-      <StopBank title="Great" stops={GREAT_STOPS} config={merged} onUpdate={updateParam} />
-      <StopBank title="Swell" stops={SWELL_STOPS} config={merged} onUpdate={updateParam} />
-      <StopBank title="Pedal" stops={PEDAL_STOPS} config={merged} onUpdate={updateParam} />
+      <StopBank title="Great" stops={AEOLUS_STOPS.great} config={merged} onUpdate={updateParam} />
+      <StopBank title="Swell" stops={AEOLUS_STOPS.swell} config={merged} onUpdate={updateParam} />
+      <StopBank title="Pedal" stops={AEOLUS_STOPS.pedal} config={merged} onUpdate={updateParam} />
 
       {/* Couplers */}
       <div className="p-3 rounded-xl border bg-dark-bgTertiary border-accent-warning/20 break-inside-avoid">

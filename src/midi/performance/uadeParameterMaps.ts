@@ -269,27 +269,6 @@ export const SONICARRANGER_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'sonicarranger.effectDelay', name: 'Eff Delay', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.0, unit: '%', formatString: '%.0f%%', page: 1, index: 7, ccNumber: 115, isAutomatable: true, accessibilityName: 'Effect Delay' },
 ];
 
-// ============================================================================
-// 16. InStereo2Synth + InStereo1Synth — InStereo2Config
-// ============================================================================
-export const INSTEREO_NKS_PARAMETERS: NKSParameter[] = [
-  // Page 0: Volume, Portamento, Vibrato & Envelope Gate
-  { id: 'instereo.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 0, ccNumber: 7, isAutomatable: true, accessibilityName: 'Channel Volume' },
-  { id: 'instereo.portamentoSpeed', name: 'Porta Speed', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.0, unit: '%', formatString: '%.0f%%', page: 0, index: 1, ccNumber: 5, isAutomatable: true, accessibilityName: 'Portamento Speed' },
-  { id: 'instereo.vibratoDelay', name: 'Vibrato Delay', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.0, unit: '%', formatString: '%.0f%%', page: 0, index: 2, ccNumber: 102, isAutomatable: true, accessibilityName: 'Vibrato Delay' },
-  { id: 'instereo.vibratoSpeed', name: 'Vibrato Speed', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.0, unit: '%', formatString: '%.0f%%', page: 0, index: 3, ccNumber: 103, isAutomatable: true, accessibilityName: 'Vibrato Speed' },
-  { id: 'instereo.vibratoLevel', name: 'Vib Level', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.0, unit: '%', formatString: '%.0f%%', page: 0, index: 4, ccNumber: 104, isAutomatable: true, accessibilityName: 'Vibrato Level' },
-  { id: 'instereo.sustainPoint', name: 'Sus Point', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 5, ccNumber: 105, isAutomatable: true, accessibilityName: 'Sustain Point' },
-  { id: 'instereo.sustainSpeed', name: 'Sus Speed', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 6, ccNumber: 106, isAutomatable: true, accessibilityName: 'Sustain Speed' },
-  { id: 'instereo.egMode', name: 'EG Mode', section: NKSSection.ENVELOPE, type: NKSParameterType.SELECTOR, min: 0, max: 2, defaultValue: 0, valueStrings: ['Normal', 'Loop', 'One-Shot'], page: 0, index: 7, ccNumber: 107, isAutomatable: true, accessibilityName: 'Envelope Generator Mode' },
-  // Page 1: ADSR/AMF Tables & EG Speed
-  { id: 'instereo.adsrLength', name: 'ADSR Len', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 1, index: 0, ccNumber: 108, isAutomatable: true, accessibilityName: 'ADSR Table Length' },
-  { id: 'instereo.adsrRepeat', name: 'ADSR Rpt', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.0, unit: '%', formatString: '%.0f%%', page: 1, index: 1, ccNumber: 109, isAutomatable: true, accessibilityName: 'ADSR Table Repeat' },
-  { id: 'instereo.amfLength', name: 'AMF Length', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 1, index: 2, ccNumber: 110, isAutomatable: true, accessibilityName: 'Amplitude Modulation Function Length' },
-  { id: 'instereo.amfRepeat', name: 'AMF Repeat', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.0, unit: '%', formatString: '%.0f%%', page: 1, index: 3, ccNumber: 111, isAutomatable: true, accessibilityName: 'Amplitude Modulation Function Repeat' },
-  { id: 'instereo.egSpeedUp', name: 'EG Spd Up', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 1, index: 4, ccNumber: 112, isAutomatable: true, accessibilityName: 'Envelope Generator Speed Up' },
-  { id: 'instereo.egSpeedDown', name: 'EG Spd Down', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 1, index: 5, ccNumber: 113, isAutomatable: true, accessibilityName: 'Envelope Generator Speed Down' },
-];
 
 // ============================================================================
 // 17. JamCrackerSynth — JamCrackerConfig
@@ -413,7 +392,6 @@ export const UADE_PARAMETER_MAP: Record<string, NKSParameter[]> = {
   'DeltaMusic1Synth': DELTAMUSIC1_NKS_PARAMETERS,
   'DeltaMusic2Synth': DELTAMUSIC2_NKS_PARAMETERS,
   'SonicArrangerSynth': SONICARRANGER_NKS_PARAMETERS,
-  'InStereo2Synth': INSTEREO_NKS_PARAMETERS,
   'JamCrackerSynth': JAMCRACKER_NKS_PARAMETERS,
   'FuturePlayerSynth': FUTUREPLAYER_NKS_PARAMETERS,
   'OctaMEDSynth': OCTAMED_NKS_PARAMETERS,
