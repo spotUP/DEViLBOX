@@ -174,8 +174,13 @@ export class JxsEngine extends WASMChannelOutputsEngine {
     this.workletNode?.port.postMessage({ type: 'setMuteMask', mutedVoices: ~this._muteMask & 0xffff });
   }
 
-  /** Hand the worklet the song's bytes for its keyboard copy of the module. */
+  /** The song the keyboard copy was made from. */
+  private _previewSource: ArrayBuffer | null = null;
+  /** Hand the worklet the song's bytes for its keyboard copy of the module. All instruments share the copy: a song it
+   *  holds already is not loaded again, since that would end the keys that sound. */
   previewLoad(buffer: ArrayBuffer): void {
+    if (buffer === this._previewSource) return;
+    this._previewSource = buffer;
     this.postKey({ type: 'previewLoad', buffer });
   }
   /** One key: the 1-based instrument (the cell's instrument byte) at the grid's note number. */

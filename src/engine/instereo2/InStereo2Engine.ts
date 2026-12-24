@@ -138,11 +138,14 @@ export class InStereo2Engine extends WASMChannelOutputsEngine {
   previewLoad(buffer: ArrayBuffer): void {
     this.postKey({ type: 'previewLoad', buffer });
   }
+  /** Each `key` (the instrument's id in the song) has its own voice (public/shared/keyVoices.js). */
+  readonly keyVoicePerInstrument = true;
   /** One key: the replayer's instrument number (1-63 synth, 64-127 sample) at its note (index into its period table, 1-108). */
-  noteOn(instrument: number, note: number, atTime?: number): void {
-    this.postKey({ type: 'noteOn', atTime, instrument, note });
+  noteOn(instrument: number, note: number, atTime?: number, key?: number): void {
+    this.postKey({ type: 'noteOn', atTime, instrument, note, key });
   }
-  noteOff(atTime?: number): void { this.postKey({ type: 'noteOff', atTime }); }
+  /** Lets go of `key`, of every key without it. */
+  noteOff(atTime?: number, key?: number): void { this.postKey({ type: 'noteOff', atTime, key }); }
 
   onSongEnd(callback: () => void): void { this._songEndCallback = callback; }
 

@@ -14,9 +14,16 @@ import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 
 export type ConfigExporter = (song: TrackerSong) => Promise<{ data: Blob | Uint8Array | ArrayBuffer }>;
 
+interface KeyEngine {
+  /** Without `key`: every key. */
+  noteOff(time?: number, key?: number): void;
+  /** Each instrument (`key`: its store id) has its own voice; without it a new key replaces the held one. */
+  readonly keyVoicePerInstrument?: boolean;
+}
+
 export interface KeyboardCopy {
   /** The engine whose keyboard copy this is (one copy per engine, shared by its synths). */
-  engine: { previewLoad(buffer: ArrayBuffer): void; noteOff(time?: number): void };
+  engine: KeyEngine & { previewLoad(buffer: ArrayBuffer): void };
   /** The loaded song's module of this format, when one is loaded. */
   songData: ArrayBuffer | null | undefined;
   /** The instrument store id of the synth's instrument. */
@@ -37,15 +44,29 @@ const BANK_PRESET_VOICE_TYPE: Readonly<Partial<Record<string, SynthType>>> = {
 /** What each engine's keyboard copy holds now: the song's bytes or the instrument config object. */
 const held = new WeakMap<object, unknown>();
 const building = new WeakMap<InstrumentConfig, Promise<ArrayBuffer | null>>();
-/** Per engine, bumped by every key: a key whose copy is still being built when a newer key arrives must not start late. */
-const keyGen = new WeakMap<object, number>();
-/** Per engine, the key still waiting for its config copy: its release follows it. */
-const waiting = new WeakMap<object, Promise<void>>();
+/** Per engine and voice, the newest key and, while it waits for its config copy, its attack: a key whose copy is still
+ *  being built when a newer key of the voice arrives must not start late, and a release follows its attack. */
+const newestKeys = new WeakMap<object, Map<number, { attack: Promise<void> | null }>>();
 
-/** Releases the engine's key, behind a key still waiting for its config copy. */
-export function releaseOnKeyboardCopy(engine: { noteOff(time?: number): void }, time?: number): void {
-  const gen = keyGen.get(engine);
-  releaseAfterAttack(waiting.get(engine) ?? null, () => { if (keyGen.get(engine) === gen) engine.noteOff(time); });
+function keysOf(engine: object): Map<number, { attack: Promise<void> | null }> {
+  let keys = newestKeys.get(engine);
+  if (!keys) { keys = new Map(); newestKeys.set(engine, keys); }
+  return keys;
+}
+
+/** Releases the key of `instrumentId` (every key without it), behind a key still waiting for its config copy. An
+ *  engine with one key voice has one key to release. */
+export function releaseOnKeyboardCopy(engine: KeyEngine, time?: number, instrumentId?: number): void {
+  const keys = keysOf(engine), perInstrument = engine.keyVoicePerInstrument;
+  const voices = !perInstrument ? [0] : instrumentId !== undefined ? [instrumentId] : [...keys.keys()];
+  for (const voice of voices) {
+    const key = keys.get(voice);
+    releaseAfterAttack(key?.attack ?? null, () => {
+      if (keys.get(voice) !== key) return;
+      if (perInstrument) engine.noteOff(time, voice);
+      else engine.noteOff(time);
+    });
+  }
 }
 
 export function previewSong(inst: InstrumentConfig): TrackerSong {
@@ -84,9 +105,9 @@ async function buildFromConfig(k: KeyboardCopy, inst: InstrumentConfig): Promise
  * is now (its edited parameters). A copy still being built plays when ready (the key's start time is then dropped).
  */
 export function playOnKeyboardCopy(k: KeyboardCopy, play: (fromConfig: boolean, inst?: InstrumentConfig) => void): void {
-  const gen = (keyGen.get(k.engine) ?? 0) + 1;
-  keyGen.set(k.engine, gen);
-  waiting.delete(k.engine);
+  const keys = keysOf(k.engine), voice = k.engine.keyVoicePerInstrument ? k.instrumentId : 0;
+  const key: { attack: Promise<void> | null } = { attack: null };
+  keys.set(voice, key);
   const inst = getInstrumentStoreRefOrNull()?.getState().instruments.find((i) => i.id === k.instrumentId);
   if (k.songData) {
     if (held.get(k.engine) !== k.songData) {
@@ -100,14 +121,13 @@ export function playOnKeyboardCopy(k: KeyboardCopy, play: (fromConfig: boolean, 
   if (held.get(k.engine) === inst) { play(true, inst); return; }
   let pending = building.get(inst);
   if (!pending) { pending = buildFromConfig(k, inst); building.set(inst, pending); }
-  waiting.set(k.engine, pending.then((buffer) => {
-    const newest = keyGen.get(k.engine) === gen;
-    if (newest) waiting.delete(k.engine);
+  key.attack = pending.then((buffer) => {
+    key.attack = null;
     if (!buffer) return;
     if (held.get(k.engine) !== inst) {
       k.engine.previewLoad(buffer.slice(0));
       held.set(k.engine, inst);
     }
-    if (newest) play(true, inst);
-  }));
+    if (keys.get(voice) === key) play(true, inst);
+  });
 }

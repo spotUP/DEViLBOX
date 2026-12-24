@@ -22,7 +22,6 @@ export class JxsSynth implements DevilboxSynth {
   private engine: JxsEngine;
   readonly output: GainNode;
   readonly name = 'JxsSynth';
-  private loadedFor: ArrayBuffer | null = null;
   private instrumentNumber: number;
 
 
@@ -47,9 +46,7 @@ export class JxsSynth implements DevilboxSynth {
   /** The loaded song's bytes become the engine's keyboard copy (once per song). */
   private loadModule(): void {
     const data = useFormatStore.getState().jxsFileData;
-    if (!data || data === this.loadedFor) return;
-    this.engine.previewLoad(data.slice(0));
-    this.loadedFor = data;
+    if (data) this.engine.previewLoad(data);
   }
 
   triggerAttack(note?: string | number, time?: number, _velocity?: number): void {

@@ -2,14 +2,15 @@
  * InStereo2.worklet.js — AudioWorklet processor for InStereo2 WASM replayer
  * Whole-song replayer with per-channel output for oscilloscope.
  */
+import { KeyVoices } from '../shared/keyVoices.js';
+
 class InStereo2Processor extends AudioWorkletProcessor {
   constructor() {
     super();
     this.module = null;
     this.handle = 0;
-    this.previewHandle = 0;   // a second copy of the module that plays keyboard notes, whether or not the song plays
-    this.previewPtr = 0;      // mono buffer the preview renders into
-    this.previewKey = null;   // the module bytes the preview copy was made from
+    this.keyVoices = null;    // copies of the module that play keyboard notes, whether or not the song plays
+    this.previewPtr = 0;      // mono buffer the key voices render into
     this.chPtrs = [0, 0, 0, 0];
     this.interleavedPtr = 0;
     this.interleavedBuf = null;
@@ -50,9 +51,9 @@ class InStereo2Processor extends AudioWorkletProcessor {
         } catch (error) { this.port.postMessage({ type: 'error', message: error.message }); }
         break;
       }
-      case 'previewLoad': this.previewLoad(data.buffer); break;
-      case 'noteOn': if (this.previewHandle) this.module._is2_preview_note(this.previewHandle, data.instrument, data.note); break;
-      case 'noteOff': if (this.previewHandle) this.module._is2_preview_stop(this.previewHandle); break;
+      case 'previewLoad': this.keyVoices?.load(data.buffer); break;
+      case 'noteOn': this.keyVoices?.noteOn(data.key ?? data.instrument, data.instrument, data.note); break;
+      case 'noteOff': this.keyVoices?.noteOff(data.key); break;
       case 'play': this.playing = true; if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => this.module._is2_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n), this.bufferSize); this.lastPosPattern = -1; this.lastPosRow = -1; break;
       case 'stop':
         this.playing = false;
@@ -62,7 +63,7 @@ class InStereo2Processor extends AudioWorkletProcessor {
       case 'pause': this.playing = !this.playing; break;
       case 'setSubsong': if (this.handle) this.module._is2_select_subsong(this.handle, data.subsong); break;
       case 'setChannelMask': if (this.handle) this.module._is2_set_channel_mask(this.handle, data.mask); break;
-      case 'setTrackCell': { if (this.handle && this.module._is2_set_cell) { this.module._is2_set_cell(this.handle, data.index, data.note, data.instrument, data.arpeggio, data.effect, data.effectArg); } break; }      case 'setInstrumentParam': {        var h = data.preview ? this.previewHandle : this.handle;        if (h && this.module._is2_set_instrument_param) {          var pLen = this.module.lengthBytesUTF8(data.param) + 1;          var pPtr = this.module._malloc(pLen);          this.module.stringToUTF8(data.param, pPtr, pLen);          this.module._is2_set_instrument_param(h, data.instrument, pPtr, data.value);          this.module._free(pPtr);        }        break;      }      case 'dispose': this.cleanup(); break;
+      case 'setTrackCell': { if (this.handle && this.module._is2_set_cell) { this.module._is2_set_cell(this.handle, data.index, data.note, data.instrument, data.arpeggio, data.effect, data.effectArg); } break; }      case 'setInstrumentParam': {        if (data.preview) { this.keyVoices?.setParam(data.instrument, data.param, data.value); break; }        var h = this.handle;        if (h && this.module._is2_set_instrument_param) {          var pLen = this.module.lengthBytesUTF8(data.param) + 1;          var pPtr = this.module._malloc(pLen);          this.module.stringToUTF8(data.param, pPtr, pLen);          this.module._is2_set_instrument_param(h, data.instrument, pPtr, data.value);          this.module._free(pPtr);        }        break;      }      case 'dispose': this.cleanup(); break;
     }
   }
 
@@ -112,6 +113,7 @@ class InStereo2Processor extends AudioWorkletProcessor {
       this.interleavedPtr = this.module._malloc(this.bufferSize * 2 * 4);
       for (let i = 0; i < 4; i++) this.chPtrs[i] = this.module._malloc(frameBytes);
       this.previewPtr = this.module._malloc(frameBytes);
+      this.keyVoices = new KeyVoices(this.module, 'is2', sampleRate);
       if (!this.interleavedPtr) { this.port.postMessage({ type: 'error', message: 'malloc failed for output buffer' }); return; }
       this.updateBufferViews();
       this.initialized = true;
@@ -134,23 +136,8 @@ class InStereo2Processor extends AudioWorkletProcessor {
     }
   }
 
-  /** Make the preview copy of the module (the replayer plays the keys itself, apart from the song). */
-  previewLoad(buffer) {
-    if (!this.module || !buffer) return;
-    if (this.previewKey === buffer && this.previewHandle) return;
-    if (this.previewHandle) { this.module._is2_destroy(this.previewHandle); this.previewHandle = 0; }
-    const bytes = new Uint8Array(buffer);
-    const ptr = this.module._malloc(bytes.length);
-    if (!ptr) return;
-    this.module.HEAPU8.set(bytes, ptr);
-    this.previewHandle = this.module._is2_create(ptr, bytes.length, sampleRate);
-    this.module._free(ptr);
-    this.previewKey = buffer;
-    if (this.previewHandle) this.module._is2_preview_stop(this.previewHandle);
-  }
-
   cleanup() {
-    if (this.module && this.previewHandle) { this.module._is2_destroy(this.previewHandle); this.previewHandle = 0; this.previewKey = null; }
+    this.keyVoices?.drop(() => true); this.keyVoices = null;
     if (this.module && this.handle) { this.module._is2_destroy(this.handle); this.handle = 0; }
     if (this.module) {
       if (this.interleavedPtr) { this.module._free(this.interleavedPtr); this.interleavedPtr = 0; }
@@ -158,20 +145,6 @@ class InStereo2Processor extends AudioWorkletProcessor {
       for (let i = 0; i < 4; i++) { if (this.chPtrs[i]) { this.module._free(this.chPtrs[i]); this.chPtrs[i] = 0; } }
     }
     this.interleavedBuf = null; this.chBufs = null; this.module = null; this.initialized = false; this.playing = false; this.lastHeapBuffer = null;
-  }
-
-  /** Keyboard voice: the preview copy's channel 0, added to both sides (the song pans its channels hard). */
-  addPreview(outputL, outputR, numSamples) {
-    if (!this.previewHandle || !this.previewPtr) return;
-    const m = this.module;
-    m._is2_render_multi(this.previewHandle, this.previewPtr, 0, 0, 0, numSamples);
-    const heap = m.HEAPF32 || new Float32Array(m.wasmMemory.buffer);
-    const base = this.previewPtr >> 2;
-    for (let i = 0; i < numSamples; i++) {
-      const v = heap[base + i];
-      outputL[i] += v;
-      outputR[i] += v;
-    }
   }
 
   process(inputs, outputs) {
@@ -186,7 +159,7 @@ class InStereo2Processor extends AudioWorkletProcessor {
     const songPlays = this.handle && this.playing;
     if (!songPlays) {
       outputL.fill(0); outputR.fill(0);
-      this.addPreview(outputL, outputR, numSamples);
+      this.keyVoices?.add(this.previewPtr, outputL, outputR, numSamples);
       return true;
     }
 
@@ -231,7 +204,7 @@ class InStereo2Processor extends AudioWorkletProcessor {
       }
     }
 
-    this.addPreview(outputL, outputR, rendered > 0 ? rendered : numSamples);
+    this.keyVoices?.add(this.previewPtr, outputL, outputR, rendered > 0 ? rendered : numSamples);
     if (this.module._is2_has_ended(this.handle)) this.port.postMessage({ type: 'songEnd' });
     return true;
   }
