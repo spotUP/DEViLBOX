@@ -694,12 +694,13 @@ register.
 
 | Item | Cycles per sample | Mark |
 |------|-------------------|------|
-| Per active voice: envelopes, LFO, glide, coefficient lookup, gains, loop choice, register load, wrongly predicted loop ends | 4 (about 120 per slice of 32 samples) | **guess** |
+| Per active voice: envelopes, LFO, glide, coefficient lookup, gains, loop choice, register load, wrongly predicted loop ends | 6 without filter, 9 with filter (about 190 and 290 per slice of 32 samples) | **estimate** from the instructions counted in step 4, until step 2 measures the real machine |
 | Song tick, interrupt entry, buffer swap | 4 | **guess** |
 | Clearing the mix bus | 2 in 14-bit mode, 4 in four-channel mode | calculated |
 
 The first draft put all control work for 16 voices at 9 cycles per sample.
-That was too low; this draft uses 4 per voice.
+That was too low; the second draft used 4 per voice, still too low by step 4's
+count.
 
 ## 6. DEViLBOX side (Q9, Q3)
 
@@ -1013,7 +1014,8 @@ here is measured.
 | Add: first send (keep the mono result 1, send 5) | 6 | calculated | 0.34 % | 0.26 % |
 | Add: first send on a sample voice without filter (it leaves its direct loop) | 9 | calculated | 0.51 % | 0.40 % |
 | Add: each further send | 5 | calculated | 0.29 % | 0.22 % |
-| Add: control work, every active voice | 4 | guess | 0.23 % | 0.18 % |
+| Add: control work, every active voice without filter | 6 | estimate until step 2 | 0.34 % | 0.26 % |
+| Add: control work, every active voice with filter | 9 | estimate until step 2 | 0.51 % | 0.40 % |
 
 ### 11.2 Per effect
 
@@ -1042,7 +1044,8 @@ An effect that is switched off costs nothing.
 
 ### 11.4 How many voices fit in one frame, 68060 at 50 MHz
 
-Calculated: (cycles per sample - fixed work - effects) / (voice + 4). The
+Calculated: (cycles per sample - fixed work - effects) / (voice + control
+work: 6, or 9 with filter; the acid voice counts as one with filter). The
 second figure in each cell divides the whole machine by 1.5 first, the
 safety factor against cache misses and everything not measured (the factor itself is
 a **guess**). Pairing of instructions on the 68060 should pull the truth
@@ -1050,25 +1053,27 @@ toward the first figure.
 
 | Case | 28604 Hz | 22030 Hz |
 |------|----------|----------|
-| 14-bit, no effects, synth voices (two oscillators, filter) | 37 / 24 | 48 / 32 |
-| 14-bit, no effects, acid voices | 34 / 22 | 44 / 29 |
-| 14-bit, no effects, interpolated sample voices | 64 / 42 | 84 / 55 |
-| 14-bit, no effects, plain sample voices | 104 / 68 | 137 / 90 |
-| 14-bit, all four send effects, synth voices each with one send | 29 / 18 | 40 / 25 |
-| Four 8-bit channels, no effects, synth voices | 40 / 26 | 53 / 35 |
+| 14-bit, no effects, synth voices (two oscillators, filter) | 33 / 21 | 43 / 28 |
+| 14-bit, no effects, acid voices | 31 / 20 | 40 / 26 |
+| 14-bit, no effects, interpolated sample voices | 59 / 39 | 78 / 51 |
+| 14-bit, no effects, plain sample voices | 93 / 60 | 122 / 80 |
+| 14-bit, all four send effects, synth voices each with one send | 27 / 16 | 36 / 23 |
+| Four 8-bit channels, no effects, synth voices | 36 / 23 | 47 / 31 |
 
-Step 0 result: **no voice count drops.** The base times were right. The
+Step 0 result: **no voice count drops** (the counts dropped later, on
+2026-12-24, when the control work went from 4 to 6 and 9). The base times were
+right. The
 address waits of page 10-10, which the first draft did not know, would have
 cost 1 cycle per sample voice, 3 per oscillator and 6 per acid voice in the
 first draft's instruction order (two-oscillator synth voices 33 instead of 37
-at 28604 Hz); the reordered loops avoid them.
+at 28604 Hz, with control work 4); the reordered loops avoid them.
 
 Two whole songs, as examples (14-bit, calculated):
 
 | Song | Cycles | 28604 Hz | 22030 Hz |
 |------|--------|----------|----------|
-| Demo soundtrack: 4 synth voices with a delay send, 4 plain sample voices, delay 1 | 366 | 20.9 % (31.4 % times 1.5) | 16.1 % (24.2 %) |
-| Competition song: 8 synth and 2 acid voices each with one send, 8 interpolated sample voices each with one send, all four effects | 1019 | 58.3 % (87.4 % times 1.5) | 44.9 % (67.4 %) |
+| Demo soundtrack: 4 synth voices with a delay send, 4 plain sample voices, delay 1 | 394 | 22.5 % (33.8 % times 1.5) | 17.4 % (26.0 %) |
+| Competition song: 8 synth and 2 acid voices each with one send, 8 interpolated sample voices each with one send, all four effects | 1085 | 62.1 % (93.1 % times 1.5) | 47.8 % (71.7 %) |
 
 ### 11.5 Other targets
 
@@ -1110,7 +1115,7 @@ project's build queue; tests are the affected files only.
 | 2 | Timing program for the real A1200 (needs the owner, section 13): each loop of step 0 for 50 blocks, timed with a CIA timer; chip RAM write time; correction-table cache cost. Runs beside the later steps; nothing waits for it | A result file from the real machine | A script reads the result file into the "measured" column of the cost data file and reports each loop's ratio to the calculated figure |
 | 3 (done 2026-12-24; layer `amiga-hybrid/amiga/hy_amiga.s`, disk `amiga-hybrid/disk/hy_disk.s`, check `tools/amiga-hybrid-disk.py`, results `test-data/amiga-hybrid-disk.json`, notes below the table) | Amiga takeover layer: buffers, interrupt, overrun counter; a boot disk that plays one sample in a loop | The disk plays in the emulator rig | The rig dumps the first 250 blocks of the Paula buffers; a script compares them byte for byte with the Musashi output of step 1's test. Overrun counter read back as 0. Emulator speed in the browser logged as a multiple of realtime |
 | 4 (done 2026-12-24; core `amiga-hybrid/core/hy_core.s`, tables `tools/amiga-hybrid-tables.py`, same test, disk and check as steps 1 and 3, notes below the table) | Control slices, envelopes, LFO, pitch tables; sample voice variants (interpolation, filter, drive) | A fixed test instrument plays a scale | Buffer equality as in step 3; closed-form tests: a constant input through the open low pass comes out at the same level, an envelope reaches sustain at the slice the table says |
-| 5 | Subtractive synth voice | Fixed test patch plays | Buffer equality; the loop statistics show the expected variant for each switch combination |
+| 5 (done 2026-12-24; same files as step 4, disk kind `synth`, notes below the table) | Subtractive synth voice | Fixed test patch plays | Buffer equality; the loop statistics show the expected variant for each switch combination |
 | 6 | Acid voice with accent and slide | Fixed test line plays | Buffer equality; the ladder input stays in the table range for every cutoff and resonance byte (a test runs all 65536 pairs on the host) |
 | 7 | Song layer: validator, patterns, ticks, all commands of section 10, working patch copies | A hand-written test song plays to the end and loops | Per-tick dump of the track state equal on emulator rig and Musashi host; the validator rejects a truncated file, a bad offset and a nonzero reserved byte (three tests) |
 | 8 | Sends and effects: delay 1, delay 2, reverb, chorus, soft limit; switches | Each effect audible alone | Impulse tests: delay echo at exactly time x 128 samples with the feedback ratio; with a switch off the effect's sample counter stays 0 and the output equals a song without that send |
@@ -1163,7 +1168,7 @@ the 16 variants of the sample voice. 250 blocks compared, 0 different,
 - **Voices that fit** at 28604 Hz, 14-bit, no effects, rule of section 11.4
   (whole machine / divided by 1.5). Loop cycles are calculated, not measured:
 
-  | Sample voice | Cycles per sample | Control work 4 (cost table) | Control work 6, with filter 9 |
+  | Sample voice | Cycles per sample | Control work 4 (the old guess) | Control work 6, with filter 9 |
   |---|---|---|---|
   | plain | 12 | 104 / 68 | 93 / 60 |
   | interpolated | 22 | 64 / 42 | 59 / 39 |
@@ -1180,12 +1185,11 @@ the 16 variants of the sample voice. 250 blocks compared, 0 different,
   with both; 6 to 11 of them are multiplications. With 2 cycles for each of
   those that is 5 to 8 cycles per sample, before divisions and wrongly
   predicted branches; 6 and 9 above add **a guess** for them. `cost-table.json`
-  still says 4: the figures of section 11 and the owner's budget rest on it, so
-  it changes on purpose, not here (see risk 2).
+  and section 11 use 6 and 9 since step 5, as an estimate until step 2.
 - Resonance is capped by the lowest damping: 92 low pass, 104 band pass, 160
   high pass, of 256; the worst measured gain stays at or below 4. The high pass
   damping starts at 240.
-- Not built: `hy_set_param`, `hy_set_pos`, glide.
+- Not built: `hy_set_param`, `hy_set_pos`.
 
 Open questions of step 4. The plan does not define these; the nearest rule was
 taken and each can still change without touching an inner loop:
@@ -1206,6 +1210,63 @@ taken and each can still change without touching an inner loop:
 8. A note with instrument 0 keeps the working patch.
 9. A voice at the resonance cap can reach four times full level, so the bus can
    wrap with 8 such voices instead of the 32 of risk 9.
+
+Step 5, measured 2026-12-24 (Amiberry, emulated 68060, 8 MB fast RAM; not real
+68060 timing): the same scale, each note through the next of 16 variants of the
+subtractive voice. 1 voice and 8 voices: 250 blocks compared, 0 different,
+0 overruns each. The sample voice with 8 voices still passes.
+
+- Built: saw, pulse, triangle, sine and noise; oscillator 2 with its own wave,
+  pitch, detune and level; pulse width with LFO; pitch envelope; glide; and the
+  filter, drive, envelopes and LFO of step 4.
+- **Loop statistics:** `hy_state` + 8 holds 15 longwords, the samples each loop
+  ran, in the order of `hs_ran` in `hy_core.s`. `hs_voices` is now at offset
+  452; a voice record is 148 bytes.
+- The core is 130 KB: 27 oscillator tables of 4 KB, one per octave and wave
+  (10 saw, 9 square, 6 triangle, 1 sine, 1 noise). It needs no table building
+  at the start.
+- **Voices that fit** at 28604 Hz, 14-bit, no effects, control work 6 and 9
+  (whole machine / divided by 1.5). Calculated, not measured:
+
+  | Subtractive voice | Cycles per sample | Voices |
+  |---|---|---|
+  | one oscillator | 15 | 79 / 52 |
+  | two oscillators | 23 | 57 / 37 |
+  | pulse, with or without oscillator 2 | 27 | 50 / 33 |
+  | one oscillator, filter | 33 | 39 / 26 |
+  | two oscillators, filter | 41 | 33 / 21 |
+  | pulse, with or without oscillator 2, filter | 45 | 31 / 20 |
+
+- **6 and 9 are too low for a voice whose pitch moves.** Counted on the Musashi
+  host as in step 4, instructions plus one cycle for each multiplication, per
+  sample, before divisions and wrongly predicted branches:
+
+  | Subtractive voice | Steady pitch | Pitch moves every slice |
+  |---|---|---|
+  | one oscillator | 5.5 | 6.9 |
+  | two oscillators | 5.8 | 8.4 |
+  | two oscillators, filter | 7.9 | 10.6 |
+  | everything on (pulse, oscillator 2, filter, drive, pitch envelope) | not counted | 11.8 |
+
+  A moving pitch also does one division per oscillator and slice.
+
+Open questions of step 5. The plan does not define these; the nearest rule was
+taken and each can still change without touching an inner loop:
+
+1. Level: one oscillator peaks at a quarter of full scale (section 5.6), so a
+   synth voice is 12 dB below a full-level sample at the same volume byte.
+2. The base note is C-4 = 261.63 Hz.
+3. Each oscillator table serves one octave and never folds, so the top octave
+   of harmonics is missing at the low end of each. Below 28 Hz a saw stops at
+   512 harmonics.
+4. Noise is the same at every pitch: it jumps in its table every slice, since
+   a repeating table would be a tone.
+5. Phases restart at every note.
+6. Glide only when the voice still sounds, linear, and it takes the same time
+   for any distance. It and the pitch envelope use the times of the envelopes.
+7. Pulse width stays within 1 to 255 of 256.
+8. A wave byte above 4 reads outside the tables. The validator of step 7 must
+   reject it.
 
 ## 13. What needs the owner's real A1200
 
@@ -1232,11 +1293,11 @@ taken and each can still change without touching an inner loop:
 1. **Nothing is measured.** The instruction times are from the manuals
    (step 0), but cache misses, bus waits and pairing are not in the sums.
    Step 2 closes this.
-2. **Control work per voice (4 cycles) is a guess.** It weighs as much as
-   10 percent of a synth voice and more than a third of a plain sample
-   voice. Step 4 counted it for the sample voice: 5 to 8 cycles before
-   divisions and wrongly predicted branches, so 4 is too low. Section 11 is
-   too hopeful by that much until the cost table is changed.
+2. **Control work per voice (6 cycles, 9 with filter) is an estimate.** It
+   weighs a fifth of a filtered synth voice and half of a plain sample voice.
+   It is counted instructions plus a guess for divisions and wrongly
+   predicted branches. A synth voice whose pitch moves every slice needs more:
+   7 to 12 before divisions (step 5 notes). Step 2 measures it.
 3. **Chip RAM bus speed differs per accelerator card;** 28 cycles per
    longword is a guess. If it is several times worse, the output stage is
    the largest fixed cost in both modes.

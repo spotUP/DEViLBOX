@@ -24,6 +24,8 @@ const table = JSON.parse(readFileSync(resolve(ROOT, 'amiga-hybrid/cost-table.jso
 const plan = readFileSync(resolve(ROOT, 'thoughts/shared/plans/2026-12-23-amiga-hybrid-synth-format.md'), 'utf8');
 const TARGETS = ['68060', '68040', '68030', '68020'];
 const M = '68060';
+/** First send of a sample voice without filter: it leaves its direct loop, plan section 11.1. */
+const SAMPLE_SEND = 9;
 const written = Object.entries(table.loops).filter(([, l]) => l.written);
 
 /** The cells of the plan row whose first cell is `name`, inside section `section`. */
@@ -93,7 +95,8 @@ describe('Amiga hybrid cost table', () => {
     const core = readFileSync(resolve(ROOT, 'amiga-hybrid/core/hy_core.s'), 'utf8');
     const parts = core.split(/^; cost table: /m).slice(1);
     expect(parts.map((p) => p.split('\n')[0]).sort()).toEqual(['directInterpolated', 'directPlain', 'postDrive', 'postFilter',
-      'postFilterBand', 'postFilterBandDrive', 'postFilterDrive', 'postFilterHigh', 'postFilterHighDrive', 'sourceInterpolated', 'sourcePlain']);
+      'postFilterBand', 'postFilterBandDrive', 'postFilterDrive', 'postFilterHigh', 'postFilterHighDrive', 'postGain', 'sourceInterpolated',
+      'sourceOneOscillator', 'sourcePlain', 'sourcePulse', 'sourceTwoOscillators']);
     for (const part of parts) {
       const [name, ...lines] = part.split('\n');
       const ops = lines.map((l) => l.replace(/;.*/, '').trim().replace(/\s+/, ' ')).filter((l) => l && !l.startsWith('.'));
@@ -116,26 +119,43 @@ describe('Amiga hybrid cost table', () => {
       const cell = planRow('11.2', row)[1].split('+').reduce((n, part) => n + parseInt(part.trim(), 10), 0);
       expect(cell, row).toBe(sum(row));
     }
-    const { control, tick, chipRam } = table.guesses;
+    const { control, controlFilter, tick, chipRam } = table.guesses;
     const fixed14 = sum('Output stage, 14-bit') + chipRam.cycles + 2 + tick.cycles;
     const fixed4 = sum('Output stage, four channels') + chipRam.cycles + 4 + tick.cycles;
     expect(planRow('11.3', '14-bit stereo, plain split')[5]).toBe(String(fixed14));
     expect(planRow('11.3', 'Four 8-bit channels')[5]).toBe(String(fixed4));
 
+    for (const [row, c] of [['without filter', control], ['with filter', controlFilter]] as const) {
+      expect(planRow('11.1', `Add: control work, every active voice ${row}`).slice(1), row).toEqual([
+        String(c.cycles), 'estimate until step 2', `${(c.cycles / 17.48).toFixed(2)} %`, `${(c.cycles / 22.69).toFixed(2)} %`]);
+    }
+
     const cell = (budget: number, fixed: number, voice: number) =>
-      [budget, budget / 1.5].map((b) => Math.floor((b - fixed) / (voice + control.cycles))).join(' / ');
-    const synth = sum('Synth, two oscillators, filter');
+      [budget, budget / 1.5].map((b) => Math.floor((b - fixed) / voice)).join(' / ');
+    const synth = sum('Synth, two oscillators, filter') + controlFilter.cycles;
     const send = sum('Add: first send (keep the mono result 1, send 5)');
     const cases: [string, number, number][] = [
       ['14-bit, no effects, synth voices (two oscillators, filter)', fixed14, synth],
-      ['14-bit, no effects, acid voices', fixed14, sum('Acid')],
-      ['14-bit, no effects, interpolated sample voices', fixed14, sum('Sample, interpolated')],
-      ['14-bit, no effects, plain sample voices', fixed14, sum('Sample, plain')],
+      ['14-bit, no effects, acid voices', fixed14, sum('Acid') + controlFilter.cycles],
+      ['14-bit, no effects, interpolated sample voices', fixed14, sum('Sample, interpolated') + control.cycles],
+      ['14-bit, no effects, plain sample voices', fixed14, sum('Sample, plain') + control.cycles],
       ['14-bit, all four send effects, synth voices each with one send', fixed14 + sum('All four sends on'), synth + send],
       ['Four 8-bit channels, no effects, synth voices', fixed4, synth - table.loops.monoSaving.total[M]],
     ];
     for (const [row, fixed, voice] of cases) {
       expect(planRow('11.4', row).slice(1), row).toEqual([cell(1748, fixed, voice), cell(2269, fixed, voice)]);
+    }
+    const oneSend = synth + send, delay = sum('Delay 1');
+    const songs: [string, number][] = [
+      ['Demo soundtrack: 4 synth voices with a delay send, 4 plain sample voices, delay 1',
+        fixed14 + 4 * oneSend + 4 * (sum('Sample, plain') + control.cycles) + delay],
+      ['Competition song: 8 synth and 2 acid voices each with one send, 8 interpolated sample voices each with one send, all four effects',
+        fixed14 + 8 * oneSend + 2 * (sum('Acid') + send + controlFilter.cycles) + 8 * (sum('Sample, interpolated') + SAMPLE_SEND + control.cycles) + sum('All four sends on')],
+    ];
+    const share = (n: number, budget: number) => `${((100 * n) / budget).toFixed(1)} %`;
+    for (const [row, n] of songs) {
+      expect(planRow('11.4', row).slice(1), row).toEqual([String(n),
+        `${share(n, 1748)} (${share(1.5 * n, 1748)} times 1.5)`, `${share(n, 2269)} (${share(1.5 * n, 2269)})`]);
     }
     for (const row of Object.keys(table.sums).filter((r) => !r.startsWith('Delay 2'))) {
       const cells = planRow('11.5', row).slice(1).map(Number);

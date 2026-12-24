@@ -1,5 +1,5 @@
-; hy_disk.s - test disk, plan step 4: a scale on the sample voice through the
-; takeover layer. Built, run and checked by tools/amiga-hybrid-disk.py, which
+; hy_disk.s - test disk, plan steps 4 and 5: a scale on one kind of voice
+; through the takeover layer. Built, run and checked by tools/amiga-hybrid-disk.py, which
 ; also defines IMG_BASE, CHIP_BASE, CAPTURE_BLOCKS and the three binary files.
 ;
 ; Copies the first CAPTURE_BLOCKS blocks of the Paula buffers to chip RAM,
@@ -45,8 +45,10 @@ _start:
         move.w  #$7fff,$9c(a6)          ; INTREQ
         move.w  #$0200,$100(a6)         ; BPLCON0
 
-        lea     song-blob(a4),a2
-        lea     DATA_LEN(a4),a3         ; work memory
+        movea.l a4,a2
+        adda.l  #song-blob,a2
+        movea.l a4,a3
+        adda.l  #DATA_LEN,a3            ; work memory
         movea.l a2,a0
         movea.l a3,a1
         jsr     4(a4)                   ; hy_init

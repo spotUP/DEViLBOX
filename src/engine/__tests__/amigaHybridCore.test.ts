@@ -1,7 +1,7 @@
 /**
  * The Amiga hybrid player's 68k core (amiga-hybrid/core/hy_core.s), assembled
  * and run on the Musashi host. Expected bytes are worked out by hand, or by the
- * closed forms and the short model of the sample voice below.
+ * closed forms and the short model of the voices below.
  *
  * Needs vasmm68k_mot and musashi-host/tools/build/hy_cli
  * (sh musashi-host/tools/build_hy_cli.sh); skipped without them.
@@ -16,15 +16,19 @@ import { ROOT } from './workletHarness';
 const VASM = '/opt/homebrew/bin/vasmm68k_mot';
 const CLI = resolve(ROOT, 'musashi-host/tools/build/hy_cli');
 
-const SONG = 0x10000, SAMPLE = 0x20000, WORK = 0x30000;
-const OUT = [0x40000, 0x41000, 0x42000, 0x43000];
+const SONG = 0x40000, SAMPLE = 0x50000, WORK = 0x60000;
+const OUT = [0x70000, 0x71000, 0x72000, 0x73000];
 const ENTRY = { size: 0, init: 4, mixBlock: 8, noteOn: 12, noteOff: 16, state: 28 };
 const BLOCK = 572, SLICE = 32;
 const MIX_RATE = 3546895 / 124;
 const GUARD = 0x55;
 /** Offsets in hy_core.s: hs_filter, hs_voices, and the voice record hv_*. */
-const FILTER = 0x34, VOICES = 0x188, VOICE_SIZE = 120;
-const HV = { on: 0, gainl: 4, step: 28, amp: 48 };
+const FILTER = 0x70, VOICES = 0x1c4, VOICE_SIZE = 148;
+const HV = { on: 0, gainl: 4, step: 28, step2: 36, amp: 48, width: 92 };
+/** The loop statistics of the public state, from offset 8. */
+const LOOPS = ['directPlain', 'directInterpolated', 'sourcePlain', 'sourceInterpolated', 'sourceOneOscillator', 'sourceTwoOscillators',
+  'sourcePulse', 'postGain', 'postDrive', 'postFilter', 'postFilterBand', 'postFilterHigh', 'postFilterDrive', 'postFilterBandDrive',
+  'postFilterHighDrive'];
 const BASE = 49;
 const LOW = 0, BAND = 1, HIGH = 2;
 
@@ -35,10 +39,16 @@ const PATCH = {
   filterRelease: 21, follow: 22, drive: 23, lfoRate: 24, lfoShape: 25, lfoPitch: 26, lfoCutoff: 27,
 };
 type Patch = Partial<Record<keyof typeof PATCH, number>>;
+/** Patch bytes only the subtractive voice has; its filter to LFO bytes are those above, 6 further on. */
+const SYNTH = {
+  wave1: 13, width: 14, wave2: 15, pitch2: 16, detune2: 17, level2: 18, glide: 19, lfoWidth: 34, pitchEnvelope: 35, pitchDecay: 36,
+};
+type SynthPatch = Partial<Record<keyof typeof SYNTH, number>>;
+const SAW = 0, PULSE = 1, TRIANGLE = 2, SINE = 3, NOISE = 4;
 /** Full level from the first slice to the last. */
 const PLAIN: Patch = { volume: 255, pan: 128, sustain: 255, base: BASE, cutoff: 255, filterSustain: 255 };
 
-interface Voice { sample: number[]; loop: number; rate?: number; kind?: number; pan?: number; note?: number; patch?: Patch }
+interface Voice { sample: number[]; loop: number; rate?: number; kind?: number; pan?: number; note?: number; patch?: Patch; synth?: SynthPatch }
 
 let dir = '';
 let core: Buffer;
@@ -62,10 +72,15 @@ function song(voices: Voice[], block = BLOCK, coreAt = 0x1000): Buffer {
   voices.forEach((v, i) => {
     const at = SONG + 0x200 + i * 24, patch = 0x800 + i * 48, data = SAMPLE - SONG + i * 256;
     ram[SONG + 0x40 + i] = v.pan ?? 128;
-    ram[at] = v.kind ?? 0;
+    ram[at] = v.kind ?? (v.synth ? 1 : 0);
     ram.writeUInt16BE(v.rate ?? 28604, at + 2);
     [patch, data, v.sample.length, v.sample.length - v.loop, v.loop].forEach((n, k) => ram.writeUInt32BE(n, at + 4 + k * 4));
-    for (const [name, value] of Object.entries({ ...PLAIN, ...v.patch })) ram[SONG + patch + PATCH[name as keyof typeof PATCH]] = value & 255;
+    for (const [name, value] of Object.entries({ ...PLAIN, ...v.patch })) {
+      const byte = PATCH[name as keyof typeof PATCH];
+      if (!v.synth) ram[SONG + patch + byte] = value & 255;
+      else if (name !== 'base') ram[SONG + patch + byte + (byte > PATCH.base ? 6 : 0)] = value & 255;
+    }
+    for (const [name, value] of Object.entries(v.synth ?? {})) ram[SONG + patch + SYNTH[name as keyof typeof SYNTH]] = value & 255;
     Buffer.from(Int8Array.from([...v.sample, v.loop ? v.sample[v.sample.length - v.loop] : 0]).buffer).copy(ram, SONG + data);
   });
   return ram;
@@ -82,6 +97,7 @@ function after(v: Voice, slices: number, more: number[][] = []) {
   const at = WORK + VOICES;
   return {
     on: ram.readUInt16BE(at + HV.on), gain: ram.readUInt16BE(at + HV.gainl), step: ram.readUInt32BE(at + HV.step),
+    step2: ram.readUInt32BE(at + HV.step2), width: ram.readUInt32BE(at + HV.width),
     level: ram.readUInt32BE(at + HV.amp), frequency: ram.readUInt32BE(WORK + FILTER),
   };
 }
@@ -117,16 +133,56 @@ function tableOf(name: string): number[] {
 }
 const DAMPING = [[256, 92], [256, 104], [240, 160]];
 
-/** One block of a looped voice at full level, centre pan, by plan sections 5.3 and 5.5. */
-function model(v: Voice, step: number): number[][] {
+/** The source of a looped sample, plan section 5.3. */
+function sampleSource(v: Voice, step: number): number[] {
+  return Array.from({ length: BLOCK }, (_, i) => {
+    const n = v.sample.length, at = Math.floor((i * step) / 65536) % n, frac = ((i * step) % 65536) >> 8;
+    return v.sample[at] * 256 + ((v.patch?.switches ?? 0) & 1 ? (v.sample[(at + 1) % n] - v.sample[at]) * frac : 0);
+  });
+}
+
+/** Harmonics of the oscillator tables in tab_waves, in order. */
+const HARMONICS = [
+  [1, 2, 4, 8, 16, 32, 64, 128, 256, 512], [1, 4, 8, 16, 32, 64, 128, 256, 512], [1, 4, 8, 16, 32, 64], [1], [Infinity],
+];
+const waveTable = (n: number) => tableOf('tab_waves').slice(n * 2048, n * 2048 + 2048).map((x) => (x << 16) >> 16);
+/** The richest table of a wave that has nothing above half the mix rate for any step of this octave. */
+function tableFor(wave: number, step: number): number[] {
+  const limit = 2 ** (30 - Math.floor(Math.log2(step)));
+  const rich = wave === NOISE ? 0 : HARMONICS[wave].filter((h) => h <= limit).length - 1;
+  return waveTable(HARMONICS.slice(0, wave).flat().length + rich);
+}
+
+/** The source of a subtractive voice, plan section 5.4. */
+function synthSource(v: Voice, step: number, step2: number): number[] {
+  const { wave1 = SAW, width = 0, wave2 = SAW, level2 = 0 } = v.synth ?? {};
+  const two = (v.patch?.switches ?? 0) & 1;
+  const one = tableFor(wave1 === PULSE ? SAW : wave1, step), second = two ? tableFor(wave2, step2) : [];
+  const shift = Math.max(1, Math.min(255, width)) * 2 ** 24;
+  let a = 0, b = 0, seed = 0;
+  const random = () => { seed = Number((BigInt(seed) * 1664525n + 1013904223n) % 2n ** 32n); return seed; };
+  return Array.from({ length: BLOCK }, (_, i) => {
+    if (i % SLICE === 0) {
+      if (wave1 === NOISE) a = random();
+      if (wave2 === NOISE) b = random();
+    }
+    let x = one[Math.floor(a / 2 ** 21)];
+    if (wave1 === PULSE) x -= one[Math.floor(((a + shift) % 2 ** 32) / 2 ** 21)];
+    if (two) x += (second[Math.floor(b / 2 ** 21)] * Math.floor((level2 + (level2 >> 7)) / 2)) >> 7;
+    a = (a + step) % 2 ** 32;
+    b = (b + step2) % 2 ** 32;
+    return x;
+  });
+}
+
+/** One block of a voice at full level, centre pan, by plan section 5.5. */
+function model(v: Voice, source: number[]): number[][] {
   const { switches = 0, type = LOW, cutoff = 255, resonance = 0, drive = 0 } = v.patch ?? {};
   const f = Math.round(256 * 2 ** ((cutoff - 255) / 32));
   const q = Math.round(DAMPING[type][0] + ((DAMPING[type][1] - DAMPING[type][0]) * resonance) / 255);
   const out: number[][] = [[], []];
   let low = 0, band = 0;
-  for (let i = 0; i < BLOCK; i++) {
-    const n = v.sample.length, at = Math.floor((i * step) / 65536) % n, frac = ((i * step) % 65536) >> 8;
-    let x = v.sample[at] * 256 + (switches & 1 ? (v.sample[(at + 1) % n] - v.sample[at]) * frac : 0);
+  for (let x of source) {
     if (switches & 2) {
       low += (f * band) >> 8;
       const high = x - low - ((q * band) >> 8);
@@ -216,8 +272,132 @@ describe.skipIf(!existsSync(VASM) || !existsSync(CLI))('Amiga hybrid core on the
     for (const interpolate of [0, 1]) for (const drive of [0, 4]) for (const type of [-1, LOW, BAND, HIGH]) {
       const patch = { switches: interpolate + drive + (type < 0 ? 0 : 2), type: Math.max(type, 0), cutoff: 200, resonance: 150, drive: 120 };
       const v: Voice = { sample: wave, loop: wave.length, rate: 21453, patch };
-      expect(mix([v]).out, JSON.stringify(patch)).toEqual(model(v, STEP));
+      expect(mix([v]).out, JSON.stringify(patch)).toEqual(model(v, sampleSource(v, STEP)));
     }
+  });
+
+  const synth = (synthPatch: SynthPatch, patch: Patch = {}, note = 60): Voice => ({ sample: [], loop: 0, note, patch, synth: synthPatch });
+  /** The block of a voice against the model, with the steps the core uses; the step test checks those. */
+  const equalsModel = (v: Voice) => {
+    const { step, step2 } = after(v, 1);
+    expect(mix([v]).out, JSON.stringify(v)).toEqual(model(v, synthSource(v, step, step2)));
+  };
+
+  it('every wave of both oscillators equals the model, low and high', () => {
+    for (const note of [12, 60, 90]) {
+      for (const wave1 of [SAW, PULSE, TRIANGLE, SINE, NOISE]) equalsModel(synth({ wave1, width: 77 }, {}, note));
+      for (const wave1 of [SAW, PULSE, NOISE]) for (const wave2 of [SAW, PULSE, TRIANGLE, SINE, NOISE]) {
+        equalsModel(synth({ wave1, width: 200, wave2, pitch2: -5, detune2: 9, level2: 180 }, { switches: 1 }, note));
+      }
+    }
+  });
+
+  it('every source and post loop of the subtractive voice equals the model', () => {
+    for (const wave1 of [SAW, PULSE]) for (const two of [0, 1]) for (const drive of [0, 4]) for (const type of [-1, LOW, BAND, HIGH]) {
+      const switches = two + drive + (type < 0 ? 0 : 2);
+      equalsModel(synth({ wave1, width: 60, wave2: TRIANGLE, pitch2: 7, detune2: -3, level2: 255 },
+        { switches, type: Math.max(type, 0), cutoff: 190, resonance: 160, drive: 140 }));
+    }
+  });
+
+  it('goes on in the next block without a jump', () => {
+    const v = synth({ wave1: PULSE, width: 128, wave2: SINE, pitch2: 12, level2: 100 }, { switches: 1 });
+    const { step, step2 } = after(v, 1);
+    const at = WORK + VOICES + 20; // hv_phase1, hv_phase2
+    const { ram } = run(song([v]), [init(), noteOn(0, 1, 60), ...times(3, block())]);
+    expect([ram.readUInt32BE(at), ram.readUInt32BE(at + 4)]).toEqual([step, step2].map((n) => (n * 3 * BLOCK) % 2 ** 32));
+  });
+
+  it('the loop statistics show the expected loops for each switch combination', () => {
+    const ran = (v: Voice) => {
+      const r = run(song([v]), [init(), noteOn(0, 1, BASE), ...times(2, block()), [0x1000 + ENTRY.state, WORK]]);
+      const state = parseInt(r.regs[4][0], 16) + 8;
+      return Object.fromEntries(LOOPS.map((name, i) => [name, r.ram.readUInt32BE(state + i * 4)]).filter(([, n]) => n));
+    };
+    const N = 2 * BLOCK;
+    for (const drive of [0, 4]) for (const type of [-1, LOW, BAND, HIGH]) {
+      const patch = { switches: drive + (type < 0 ? 0 : 2), type: Math.max(type, 0) };
+      const post = type < 0 ? (drive ? 'postDrive' : '') : `postFilter${['', 'Band', 'High'][type]}${drive ? 'Drive' : ''}`;
+      for (const bit of [0, 1]) {
+        const p = { ...patch, switches: patch.switches + bit }, kind = bit ? 'Interpolated' : 'Plain';
+        expect(ran({ ...known, patch: p })).toEqual(post ? { [`source${kind}`]: N, [post]: N } : { [`direct${kind}`]: N });
+        for (const wave1 of [SAW, PULSE, TRIANGLE, SINE, NOISE]) {
+          const source = wave1 === PULSE ? 'sourcePulse' : bit ? 'sourceTwoOscillators' : 'sourceOneOscillator';
+          expect(ran(synth({ wave1 }, p))).toEqual({ [source]: N, [post || 'postGain']: N });
+        }
+      }
+    }
+    // a sample that ends after 4 samples: the loop ran 4 samples
+    expect(ran({ sample: [1, 2, 3, 4], loop: 0 })).toEqual({ directPlain: 4 });
+  });
+
+  it('the oscillator tables have their harmonics, nothing above, and fit two reads and oscillator 2 in a word', () => {
+    const amplitude = (t: number[], h: number) => {
+      let re = 0, im = 0;
+      t.forEach((x, i) => { re += x * Math.cos((2 * Math.PI * h * i) / 2048); im += x * Math.sin((2 * Math.PI * h * i) / 2048); });
+      return Math.hypot(re, im) / 1024;
+    };
+    expect(tableOf('tab_waves').length).toBe(2048 * HARMONICS.flat().length);
+    const steep = 2048 * Math.PI; // saw and square: 8192 x pi / 4
+    const level = [(h: number) => (2 / Math.PI / h) * steep, (h: number) => (h & 1 ? (4 / Math.PI / h) * steep : 0),
+      (h: number) => (h & 1 ? (8 / Math.PI ** 2 / h ** 2) * 8192 : 0), () => 8192];
+    let n = 0;
+    for (let wave = SAW; wave <= SINE; wave++) for (const top of HARMONICS[wave]) {
+      const t = waveTable(n++);
+      expect(Math.max(...t.map(Math.abs)), `wave ${wave}, ${top}`).toBeLessThanOrEqual(8192);
+      for (const h of [1, 2, 3, top - 1, top].filter((x) => x > 0 && x <= top)) expect(Math.abs(amplitude(t, h) - level[wave](h)), `wave ${wave}, ${top}, ${h}`).toBeLessThan(1);
+      for (const h of [top + 1, top + 2, 2 * top + 1, 1023].filter((x) => x > top)) expect(amplitude(t, h), `wave ${wave}, ${top}, ${h}`).toBeLessThan(1);
+    }
+    const noise = waveTable(n);
+    expect(Math.max(...noise.map(Math.abs))).toBeLessThanOrEqual(8192);
+    expect(Math.abs(noise.reduce((a, b) => a + b, 0) / 2048)).toBeLessThan(400);
+  });
+
+  it('every note of a subtractive voice has the step of its pitch', () => {
+    const exact = (semitones: number) => 2 ** 32 * (440 / MIX_RATE) * 2 ** ((semitones - 9) / 12); // from C-4
+    const close = (got: number, semitones: number) => expect(Math.abs(got / exact(semitones) - 1), `${semitones}`).toBeLessThan(0.0002);
+    for (let note = 1; note <= 96; note++) close(after(synth({}, {}, note), 1).step, note - BASE);
+    const v = after(synth({ pitch2: -19, detune2: 32 }, { switches: 1, transpose: 3, fine: -16 }, 40), 1);
+    close(v.step, 40 + 3 - 0.25 - BASE);
+    close(v.step2, 40 + 3 - 0.25 - 19 + 0.5 - BASE);
+    // the ends of every range: still a step, still below half the mix rate
+    for (const end of [-128, 127]) {
+      const far = after(synth({ pitch2: end, detune2: end, pitchEnvelope: end, pitchDecay: 255 }, { switches: 1, transpose: end, fine: end }, end < 0 ? 1 : 96), 1);
+      for (const step of [far.step, far.step2]) {
+        expect(step).toBeGreaterThan(0);
+        expect(step).toBeLessThan(2 ** 31);
+      }
+    }
+  });
+
+  it('pitch envelope, glide and pulse width move as the tables say', () => {
+    const semitones = (v: Voice, slices: number, more: number[][] = []) => 12 * Math.log2(after(v, slices, more).step / after(synth({}, {}, 60), 1).step);
+    // byte 10 is 15 slices, as for the envelope; the level falls before it is used
+    const falling = synth({ pitchEnvelope: 24, pitchDecay: 10 });
+    expect(semitones(falling, 1)).toBeCloseTo(24 * (14 / 15), 1);
+    expect(semitones(falling, 10)).toBeCloseTo(24 * (5 / 15), 1);
+    expect(semitones(falling, 15)).toBeCloseTo(0, 2);
+    const glide = synth({ glide: 10 });
+    expect(semitones(glide, 1)).toBeCloseTo(0, 2); // the first note does not glide
+    const up = [noteOn(0, 0, 72)];
+    expect(semitones(glide, 3, [...up, ...times(5, block())])).toBeCloseTo(12 - 12 * (10 / 15), 1);
+    expect(semitones(glide, 3, [...up, ...times(15, block())])).toBeCloseTo(12, 2);
+    // a note during the glide starts where the voice is: 8 of 12 down, then to 60
+    expect(semitones(glide, 3, [...up, ...times(5, block()), noteOn(0, 1, 60), block()])).toBeCloseTo(4 * (14 / 15), 1);
+    expect(semitones(synth({}), 3, [...up, block()])).toBeCloseTo(12, 2);
+
+    const width = (s: SynthPatch) => after(synth({ wave1: PULSE, ...s }, { lfoShape: 3, lfoRate: 255 }), 5).width / 2 ** 24;
+    expect([0, 1, 128, 255].map((w) => width({ width: w }))).toEqual([1, 1, 128, 255]);
+    expect(width({ width: 100, lfoWidth: 50 })).toBeCloseTo(150, 1);
+    expect(width({ width: 250, lfoWidth: 255 })).toBe(255);
+  });
+
+  it('an instrument of another kind on the same track starts clean', () => {
+    const two = [known, synth({ glide: 200 })];
+    const r = run(song(two, SLICE), [init(), noteOn(0, 1, BASE), block(), noteOn(0, 2, 60), block()]);
+    expect(r.ram.readUInt32BE(WORK + VOICES + HV.step)).toBe(after(two[1], 1).step);
+    const back = run(song(two), [init(), noteOn(0, 2, BASE), block(), noteOn(0, 1, BASE), block()]);
+    expect([...back.ram.subarray(OUT[0], OUT[0] + BLOCK)]).toEqual(repeat(leftHigh));
   });
 
   it('a constant passes the open low pass and keeps its level', () => {
@@ -296,7 +476,7 @@ describe.skipIf(!existsSync(VASM) || !existsSync(CLI))('Amiga hybrid core on the
   });
 
   it('refuses notes it cannot play and keeps the registers', () => {
-    const none: Voice[] = [known, { ...known, kind: 1 }, { ...known, rate: 0 }, { ...known, sample: [], loop: 0 }];
+    const none: Voice[] = [known, { ...known, kind: 2 }, { ...known, rate: 0 }, { ...known, sample: [], loop: 0 }];
     const calls = [[4, 1, BASE], [0, 0, BASE], [0, 5, BASE], [0, 1, 0], [0, 1, 97], [0, 2, BASE], [0, 3, BASE], [0, 4, BASE]];
     const r = run(song(none), [init(), ...calls.map(([t, i, n]) => noteOn(t, i, n)), noteOff(4), noteOn(0, 1, 96), noteOn(0, 0, 1), noteOff(0)]);
     expect(r.regs.slice(1).map((l) => l[0])).toEqual([...times(9, []).map(() => 'ffffffff'), '0', '0', '0']);

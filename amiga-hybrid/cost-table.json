@@ -116,7 +116,8 @@
     }
   },
   "guesses": {
-    "control": { "cycles": 4, "what": "Control work of one active voice, 68060" },
+    "control": { "cycles": 6, "what": "Control work of one active voice without filter, 68060; estimate from counted instructions until step 2 measures the real machine" },
+    "controlFilter": { "cycles": 9, "what": "The same for a voice with filter (or the ladder of the acid voice); estimate until step 2" },
     "tick": { "cycles": 4, "what": "Song tick, interrupt entry, buffer swap, 68060" },
     "chipRam": { "cycles": 28, "what": "Bus wait of one chip RAM longword per sample, 50 MHz" }
   },

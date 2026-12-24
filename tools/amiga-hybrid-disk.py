@@ -4,6 +4,7 @@ buffers byte for byte with the same core on the Musashi host.
 
   python3.11 tools/amiga-hybrid-disk.py --purpose "<session>: hybrid disk"      68060 with fast RAM
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --cpu 68020 --voices 8    slow machine: overruns expected
+  python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind sample             the sample voice (plan step 4)
   python3.11 tools/amiga-hybrid-disk.py --build-only OUT.adf
 
 PASS: the first 250 blocks equal, none changed while the disk copied it, the Paula pointers alternate between the two
@@ -24,6 +25,7 @@ IMG_BASE, CHIP_BASE = 0x100000, 0x40000
 RESULT, CAPTURE = CHIP_BASE + 0x1400, CHIP_BASE + 0x2000  # hy_disk.s
 CAPTURE_LEN = BLOCKS * 4 * BLOCK
 ADF_SIZE = 901120
+KINDS = ("sample", "synth")  # the kind byte of an instrument
 MACHINES = {
     "68020": "",
     "68060": "cpu_model=68060;fpu_model=68060;cpu_compatible=false;cpu_24bit_addressing=false;cycle_exact=false;"
@@ -31,11 +33,23 @@ MACHINES = {
 }
 
 
-def fixture(voices):
+def synth_patch(i, voices):
+    """Variant i of the subtractive voice: oscillator 2, no filter or low, band, high pass, drive; the wave of
+    oscillator 1 and the slow extras (pitch envelope, glide, pulse width LFO) change with it."""
+    filt, drive = i >> 1 & 3, i >> 3
+    wave1 = (0, 1, 1, 0, 2, 0, 0, 1, 1, 1, 0, 0, 3, 1, 4, 2)[i]
+    noise = wave1 == 4
+    return bytes([max(1, 110 // voices) if drive else min(255, 440 // voices), 128, 0, 0, 0, 0, 0, 0, 10, 60, 170, 40,
+                  i & 1 | (filt > 0) << 1 | drive << 2, wave1, 90, i // 2 % 4, 12 if i & 2 else 0, 9, 200, 30 if i % 3 == 1 else 0,
+                  max(0, filt - 1), 110, 200, 80, 15, 70, 60, 60, 128, 90, 200, 1, 0 if noise else 6, 12, 60,
+                  (0, 12, 0, 0, -12)[i % 5] & 0xFF, 20])
+
+
+def fixture(voices, kind):
     """The song (plan section 8: header, track pans, 16 instruments, patches, one sample) and the calls of one round.
 
-    The instruments are one sound in the 16 variants of the sample voice: interpolation, no filter or low, band, high
-    pass, drive. A round is a C major scale up and down, and every note takes the next variant."""
+    The instruments are 16 variants of one kind of voice: for the sample voice interpolation, no filter or low, band,
+    high pass, drive; for the subtractive voice see synth_patch. A round is a C major scale up and down, and every note takes the next variant."""
     n = 2048
     sample = bytes(round(200 * ((i * 16 / n) % 1) - 100) & 0xFF for i in range(n))  # 16 saw cycles
     pans = bytes((128, 100, 156)[v % 3] for v in range(voices))
@@ -53,7 +67,9 @@ def fixture(voices):
         filt = i >> 1 & 3
         patch = bytes([max(1, 110 // voices), 128, 0, 0, 0, 0, 0, 0, 10, 60, 170, 40, i & 1 | (filt > 0) << 1 | (i >> 3) << 2, 49,
                        max(0, filt - 1), 110, 200, 80, 15, 70, 60, 60, 128, 90, 200, 1, 6, 12])
-        struct.pack_into(">BBHIIIII", song, at_inst + 24 * i, 0, 0, round(261.63 * 128), at_patch + 48 * i, at_sample, n, 0, n)
+        if kind == "synth":
+            patch = synth_patch(i, voices)
+        struct.pack_into(">BBHIIIII", song, at_inst + 24 * i, KINDS.index(kind), 0, round(261.63 * 128), at_patch + 48 * i, at_sample, n, 0, n)
         song[at_patch + 48 * i:at_patch + 48 * i + len(patch)] = patch
     calls = []
     for k, semitones in enumerate(SCALE):
@@ -67,8 +83,8 @@ def vasm(out, src, *args):
     return open(out, "rb").read()
 
 
-def build(work, voices):
-    song, calls = fixture(voices)
+def build(work, voices, kind):
+    song, calls = fixture(voices, kind)
     table = b"".join(struct.pack(">5H", *c) for c in calls) + struct.pack(">HH", len(SCALE) * NOTE_BLOCKS, 0)
     for name, data in (("song.bin", song), ("calls.bin", table)):
         open(os.path.join(work, name), "wb").write(data)
@@ -90,7 +106,7 @@ def build(work, voices):
 def musashi(work, parts):
     """The first BLOCKS blocks from the host, and its speed against real time."""
     core, song, notes = parts
-    at_core, at_song, at_work, at_out = 0x1000, 0x8000, 0x10000, 0x20000
+    at_core, at_song, at_work, at_out = 0x1000, 0x40000, 0x50000, 0x60000
     ram, out = os.path.join(work, "ram"), os.path.join(work, "ram.out")
     m = bytearray(0x200000)
     m[at_core:at_core + len(core)], m[at_song:at_song + len(song)] = core, song
@@ -128,6 +144,7 @@ def main():
     ap.add_argument("--purpose", help="emulator window title")
     ap.add_argument("--cpu", choices=sorted(MACHINES), default="68060")
     ap.add_argument("--voices", type=int, default=1, choices=range(1, 256), metavar="1-255")
+    ap.add_argument("--kind", choices=KINDS, default="synth")
     ap.add_argument("--expect-overruns", action="store_true")
     ap.add_argument("--build-only", metavar="ADF")
     a = ap.parse_args()
@@ -135,7 +152,7 @@ def main():
         ap.error("--purpose is needed to run the disk")
     work, dumps = tempfile.mkdtemp(prefix="hydisk-"), []
     try:
-        disk, parts = build(work, a.voices)
+        disk, parts = build(work, a.voices, a.kind)
         if a.build_only:
             with open(a.build_only, "xb") as f:
                 f.write(disk)
@@ -162,12 +179,12 @@ def main():
         faults = [] if a.expect_overruns else pointer_faults(writes)
         ticks = [t for t, _ in writes[(0, "PTR")]]
         ok = r["verdict"] == "PASS" and not wrong and not unsafe and not faults and seen == BLOCKS and (overruns > 0) == a.expect_overruns
-        row = dict(verdict="PASS" if ok else "FAIL", cpu=a.cpu, voices=a.voices, blocksCompared=BLOCKS, bytesCompared=len(want),
+        row = dict(verdict="PASS" if ok else "FAIL", cpu=a.cpu, voices=a.voices, kind=a.kind, blocksCompared=BLOCKS, bytesCompared=len(want),
                    blocksDifferent=len(wrong), firstDifferent=wrong[:1], blocksUnsafe=unsafe, blocksMixed=mixed, overruns=overruns,
                    paulaFaults=faults, distinctBytes=len(set(want)), rig=r["verdict"], rigReason=r.get("fail_reason"),
                    musashiTimesRealtime=round(speed, 1), rigTimesRealtime=round(rig_speed, 2), lastPaulaWriteSeconds=round(ticks[-1] - ticks[0], 2), time=time.strftime("%Y-%m-%d %H:%M:%S"))
         res = json.load(open(RESULTS)) if os.path.exists(RESULTS) else {}
-        res["%s, %d voices" % (a.cpu, a.voices)] = row
+        res["%s, %d voices%s" % (a.cpu, a.voices, "" if a.kind == "sample" else ", " + a.kind)] = row
         json.dump(res, open(RESULTS, "w"), indent=1)
         print(json.dumps(row, indent=1))
         sys.exit(0 if ok else 1)

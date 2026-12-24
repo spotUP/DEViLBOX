@@ -3,8 +3,8 @@
 ; One position-independent binary: all assembly, integer only, 68020
 ; instructions, no hardware register, no operating system call.
 ; Plan: thoughts/shared/plans/2026-12-23-amiga-hybrid-synth-format.md
-; Built so far: steps 1, 3 and 4 (sample voice with all its variants, 14-bit
-; plain split, hard clip, public state).
+; Built so far: steps 1 and 3 to 5 (sample voice and subtractive voice with all
+; their variants, 14-bit plain split, hard clip, public state).
 ;
 ; Every entry keeps d2-d7/a2-a6. The song must have passed the validator.
 ; No entry may be called while hy_mix_block runs on the same work memory.
@@ -18,6 +18,8 @@ MASTER_UNITY    equ     256
 ENV_FULL        equ     255*$808080     ; the high word is 32767
 NO_PITCH        equ     $7fffffff
 NOTES           equ     96
+SYNTH_BASE      equ     49              ; C-4
+SYNTH_HZ        equ     33488           ; 261.63 Hz x 128
 
 ; song header, plan section 8.1
 sh_period       equ     $08
@@ -57,6 +59,23 @@ pb_lfoshape     equ     25
 pb_lfopitch     equ     26
 pb_lfocutoff    equ     27
 PATCH_SIZE      equ     48
+
+; patch bytes of a subtractive voice. 20 to 33 are bytes 14 to 27 of the sample
+; voice, so the shared control code reads them through a pointer moved by 6.
+SYNTH_SHIFT     equ     6
+ps_wave1        equ     13
+ps_width        equ     14
+ps_wave2        equ     15
+ps_pitch2       equ     16
+ps_detune2      equ     17
+ps_level2       equ     18
+ps_glide        equ     19
+ps_lfowidth     equ     34
+ps_penvamount   equ     35
+ps_penvdecay    equ     36
+WAVE_PULSE      equ     1               ; oscillator 1; the square of oscillator 2
+WAVE_NOISE      equ     4
+SW_OSC2         equ     0
 SW_INTERPOLATE  equ     0
 SW_FILTER       equ     1
 SW_DRIVE        equ     2
@@ -76,7 +95,7 @@ hv_gainl        rs.w    1               ; 0-32767; the loops read these three
 hv_gainr        rs.w    1
 hv_drive        rs.w    1
 hv_shift        rs.w    1               ; pitch: step at the base note is
-hv_mant         rs.w    1               ; mant x 32768 >> (shift - 33)
+hv_mant         rs.w    1               ; mant x 32768 >> (shift - 64)
 hv_pan          rs.w    1               ; start pan of the track, 0-255
 hv_sample       rs.l    1               ; address of the 8-bit sample
 hv_pos          rs.l    1               ; position, whole bytes
@@ -90,8 +109,29 @@ hv_amp          rs.b    en_sizeof
 hv_fenv         rs.b    en_sizeof
 hv_low          rs.l    1               ; filter states
 hv_band         rs.l    1
+hv_kind         rs.w    1               ; 0 = no instrument yet, else kind + 1
+hv_type         rs.w    1               ; filter type of this slice
+hv_level2       rs.w    1               ; oscillator 2, 0-128
+hv_glidefrom    rs.w    1               ; pitch above the note when it started
+hv_glidenow     rs.w    1               ; and in this slice
+hv_pad          rs.w    1
+hv_glide        rs.l    1               ; ENV_FULL to 0
+hv_penv         rs.l    1               ; pitch envelope, ENV_FULL to 0
+hv_width        rs.l    1               ; pulse width, 2^32 = a cycle
+hv_seed         rs.l    1               ; noise
 hv_patch        rs.b    PATCH_SIZE      ; working patch
 hv_sizeof       rs.b    0
+
+KIND_SAMPLE     equ     1
+KIND_SYNTH      equ     2
+
+; a subtractive voice has no sample; its oscillators use those fields
+hv_table1       equ     hv_sample
+hv_phase1       equ     hv_pos          ; 2^32 = a cycle; phase 2 comes next
+hv_phase2       equ     hv_frac
+hv_step1        equ     hv_step
+hv_table2       equ     hv_end
+hv_step2        equ     hv_loop
 
 ; work memory
                 rsreset
@@ -105,6 +145,18 @@ hs_out          rs.l    4               ; next longword of Paula channel 0-3
 hs_state        rs.b    0               ; public, see hy_state
 hs_blocks       rs.l    1               ; blocks mixed
 hs_overruns     rs.l    1               ; written by the layer, plan section 4.3
+hs_ran          rs.b    0               ; samples each loop ran, in this order
+ran_directPlain rs.l    1
+ran_directInterpolated rs.l 1
+ran_sourcePlain rs.l    1
+ran_sourceInterpolated rs.l 1
+ran_sourceOneOscillator rs.l 1
+ran_sourceTwoOscillators rs.l 1
+ran_sourcePulse rs.l    1
+ran_postGain    rs.l    1
+ran_postDrive   rs.l    1
+ran_postFilter  rs.l    3               ; low, band, high
+ran_postFilterDrive rs.l 3
 hs_left         rs.w    1               ; samples left in the block
 hs_count        rs.w    1               ; samples in this slice
 hs_todo         rs.w    1               ; samples this voice still has to read
@@ -139,7 +191,7 @@ hy_size:
         rts
 
 ; a0 work memory -> d0 address of the public state:
-; +0 blocks mixed, +4 overruns (longwords)
+; +0 blocks mixed, +4 overruns, +8 loop statistics from hs_ran (longwords)
 hy_state:
         move.l  a0,d0
         add.l   #hs_state,d0
@@ -213,8 +265,9 @@ hy_note_on:
         movea.l a2,a3
         adda.l  sh_insttable(a2),a3
         adda.l  d1,a3
-        tst.b   in_kind(a3)             ; only the sample voice is built
-        bne.w   .bad
+        cmp.b   #KIND_SYNTH-1,in_kind(a3) ; the acid voice is not built
+        beq.s   .synth
+        bhi.w   .bad
         tst.l   in_length(a3)
         beq.w   .bad
         moveq   #0,d1
@@ -222,15 +275,10 @@ hy_note_on:
         beq.w   .bad
 
         mulu.w  hs_scale(a0),d1         ; step at the base note, 18.30
-        moveq   #-1,d3
-.norm   addq.w  #1,d3
-        add.l   d1,d1
-        bcc.s   .norm
-        roxr.l  #1,d1
-        swap    d1
-        move.w  d1,hv_mant(a1)
-        add.w   #13+33,d3
+        bsr.w   normalise
+        add.w   #13+64,d3
         move.w  d3,hv_shift(a1)
+        move.w  #KIND_SAMPLE,hv_kind(a1)
 
         move.l  a2,d1
         add.l   in_sample(a3),d1
@@ -242,15 +290,44 @@ hy_note_on:
         move.l  in_loopstart(a3),d1
         add.l   d3,d1
 .once   move.l  d1,hv_end(a1)
+        bra.s   .patched
 
+.synth  cmp.w   #KIND_SYNTH,hv_kind(a1)
+        beq.s   .again
+        clr.w   hv_on(a1)               ; no glide from another kind of voice
+        move.w  #KIND_SYNTH,hv_kind(a1)
+.again  move.w  #SYNTH_HZ,d1
+        mulu.w  hs_scale(a0),d1         ; step at the base note x 32
+        bsr.w   normalise
+        add.w   #4+64,d3
+        move.w  d3,hv_shift(a1)
+
+.patched
         adda.l  in_patch(a3),a2
         lea     hv_patch(a1),a3
         moveq   #PATCH_SIZE/4-1,d1
 .patch  move.l  (a2)+,(a3)+
         dbf     d1,.patch
 
-.play   tst.l   hv_end(a1)
+.play   tst.w   hv_kind(a1)
         beq.s   .bad
+        moveq   #0,d3                   ; glide from where the voice is now
+        cmp.w   #KIND_SYNTH,hv_kind(a1)
+        bne.s   .noglide
+        tst.b   hv_patch+ps_glide(a1)
+        beq.s   .noglide
+        tst.w   hv_on(a1)
+        beq.s   .noglide
+        move.w  hv_note(a1),d3
+        sub.w   d2,d3
+        lsl.w   #6,d3
+        add.w   hv_glidenow(a1),d3
+.noglide
+        move.w  d3,hv_glidefrom(a1)
+        move.w  d3,hv_glidenow(a1)
+        move.l  #ENV_FULL,d1
+        move.l  d1,hv_glide(a1)
+        move.l  d1,hv_penv(a1)
         move.w  d2,hv_note(a1)
         moveq   #0,d0
         move.l  d0,hv_pos(a1)
@@ -269,6 +346,17 @@ hy_note_on:
         rts
 .bad    moveq   #-1,d0
         bra.s   .exit
+
+; d1 not 0 -> hv_mant of voice a1 = its top 16 bits, d3 = its leading zeros
+normalise:
+        moveq   #-1,d3
+.shift  addq.w  #1,d3
+        add.l   d1,d1
+        bcc.s   .shift
+        roxr.l  #1,d1
+        swap    d1
+        move.w  d1,hv_mant(a1)
+        rts
 
 ; a0 work memory, d0.w track -> d0 = 0, or -1: no such track
 hy_note_off:
@@ -324,9 +412,60 @@ envelope:
         move.l  d0,(a0)
         rts
 
+; Adds d2.w (1/64 semitones) x a level that falls from ENV_FULL to 0 to the
+; pitch d0. a0 level, d1 time byte, a4 tab_env -> d2 what was added; uses d4
+fade:
+        move.l  (a0),d4
+        sub.l   (a4,d1.l*4),d4
+        bpl.s   .on
+        moveq   #0,d4
+.on     move.l  d4,(a0)
+        swap    d4
+        muls.w  d4,d2
+        swap    d2
+        rol.l   #1,d2                   ; >> 15
+        ext.l   d2
+        add.l   d2,d0
+        rts
+
+; Pitch d0 in 1/64 semitones above the base note, voice a2, d2 = least shift
+; (it folds a pitch that is too high down by octaves) -> d0 step; uses d1, a0
+pitch_step:
+        add.l   #64*768,d0              ; never negative
+        divu.w  #768,d0
+        move.w  hv_shift(a2),d1
+        sub.w   d0,d1
+        cmp.w   d2,d1
+        bge.s   .octave
+        move.w  d2,d1
+.octave clr.w   d0
+        swap    d0
+        lea     tab_pitch(pc),a0
+        move.w  (a0,d0.l*2),d0
+        mulu.w  hv_mant(a2),d0
+        lsr.l   d1,d0
+        bne.s   .moves
+        moveq   #1,d0                   ; the run length divides by it
+.moves  rts
+
+; d0 step, d1.l wave (0 saw, 1 square, 2 triangle, 3 sine, 4 noise) -> a0 the
+; table without harmonics above half the mix rate; uses d0, d1
+wave_table:
+        bfffo   d0{0:32},d0
+        lsl.w   #5,d1
+        add.w   d0,d1
+        lea     tab_octave(pc),a0
+        move.b  (a0,d1.l),d1
+        moveq   #12,d0
+        lsl.l   d0,d1
+        lea     tab_waves(pc),a0
+        adda.l  d1,a0
+        rts
+
 ; a2 voice, a5 its patch -> d0 = 0: the voice has ended. Sets hv_step, the
-; gains and hv_drive; for a filter d5 = frequency, d6 = damping.
-; Uses d0-d7/a0-a1/a4
+; gains, hv_drive, hv_type and what the oscillators need; for a filter
+; d5 = frequency, d6 = damping.
+; Uses d0-d7/a0-a1/a4-a5
 control:
         lea     tab_env(pc),a4
         lea     hv_amp(a2),a0
@@ -380,10 +519,21 @@ control:
         move.w  d2,hv_gainl(a2)
         move.w  d3,hv_gainr(a2)
 
+; from here d6 = 0: sample voice, 1: subtractive voice
+        move.w  hv_kind(a2),d6
+        subq.w  #KIND_SAMPLE,d6
+        beq.s   .lfo
+        addq.l  #SYNTH_SHIFT,a5
+
 ; LFO -> d7, -32767 to 32767
-        moveq   #0,d7
+.lfo    moveq   #0,d7
         tst.w   pb_lfopitch(a5)         ; both depths
+        bne.s   .lforuns
+        tst.w   d6
         beq.s   .nolfo
+        tst.b   ps_lfowidth-SYNTH_SHIFT(a5)
+        beq.s   .nolfo
+.lforuns
         moveq   #0,d0
         move.b  pb_lforate(a5),d0
         lea     tab_lforate(pc),a0
@@ -400,14 +550,17 @@ control:
 ; pitch in 1/64 semitones above the base note -> step
         moveq   #0,d3
         move.w  hv_note(a2),d3
+        moveq   #SYNTH_BASE,d0
+        tst.w   d6
+        bne.s   .based
         moveq   #0,d0
         move.b  pb_base(a5),d0
-        sub.l   d0,d3                   ; semitones, for the key follow too
-        move.b  pb_transpose(a5),d0
+.based  sub.l   d0,d3                   ; semitones, for the key follow too
+        move.b  hv_patch+pb_transpose(a2),d0
         extb.l  d0
         add.l   d3,d0
         lsl.l   #6,d0
-        move.b  pb_fine(a5),d1
+        move.b  hv_patch+pb_fine(a2),d1
         extb.l  d1
         add.l   d1,d0
         moveq   #0,d1
@@ -417,41 +570,47 @@ control:
         rol.l   #1,d1                   ; >> 15
         ext.l   d1
         add.l   d1,d0
+        tst.w   d6
+        bne.s   .synth
         cmp.l   hv_pitch(a2),d0
-        beq.s   .samepitch
+        beq.s   .pitched
         move.l  d0,hv_pitch(a2)
-        add.l   #33*768,d0              ; never negative
-        divu.w  #768,d0
-        move.w  hv_shift(a2),d1
-        sub.w   d0,d1
         moveq   #6,d2                   ; 1024.0 at most
-        cmp.w   d2,d1
-        bge.s   .octave
-        move.w  d2,d1
-.octave clr.w   d0
-        swap    d0
-        lea     tab_pitch(pc),a0
-        move.w  (a0,d0.l*2),d0
-        mulu.w  hv_mant(a2),d0
-        lsr.l   d1,d0
-        bne.s   .moves
-        moveq   #1,d0                   ; the run length divides by it
-.moves  move.l  d0,hv_step(a2)
-.samepitch
+        bsr.w   pitch_step
+        move.l  d0,hv_step(a2)
+        bra.s   .pitched
 
-        btst    #SW_DRIVE,pb_switches(a5)
+.synth  move.b  ps_penvamount-SYNTH_SHIFT(a5),d2
+        beq.s   .nopenv
+        ext.w   d2
+        lsl.w   #6,d2
+        moveq   #0,d1
+        move.b  ps_penvdecay-SYNTH_SHIFT(a5),d1
+        lea     hv_penv(a2),a0
+        bsr.w   fade
+.nopenv move.w  hv_glidefrom(a2),d2
+        beq.s   .noglide
+        moveq   #0,d1
+        move.b  ps_glide-SYNTH_SHIFT(a5),d1
+        lea     hv_glide(a2),a0
+        bsr.w   fade
+        move.w  d2,hv_glidenow(a2)
+.noglide
+        bsr.w   oscillators
+.pitched
+        btst    #SW_DRIVE,hv_patch+pb_switches(a2)
         beq.s   .nodrive
         moveq   #0,d0
         move.b  pb_drive(a5),d0
         lea     tab_drive(pc),a0
         move.w  (a0,d0.l*2),d0
-        btst    #SW_FILTER,pb_switches(a5)
+        btst    #SW_FILTER,hv_patch+pb_switches(a2)
         beq.s   .drive
         lsl.w   #2,d0                   ; the filter's two bits of room
 .drive  move.w  d0,hv_drive(a2)
 .nodrive
         moveq   #1,d0
-        btst    #SW_FILTER,pb_switches(a5)
+        btst    #SW_FILTER,hv_patch+pb_switches(a2)
         beq.s   .exit
 
 ; cutoff + envelope x amount + LFO x depth + key follow -> d5; d6
@@ -491,6 +650,7 @@ control:
         move.w  (a0,d0.l*2),d5
         moveq   #0,d0
         move.b  pb_type(a5),d0
+        move.w  d0,hv_type(a2)
         lsl.w   #8,d0
         move.b  pb_resonance(a5),d0
         lea     tab_damping(pc),a0
@@ -498,6 +658,88 @@ control:
         move.w  (a0,d0.l*2),d6
         moveq   #1,d0
 .exit   rts
+
+; Steps, tables, pulse width, level and noise of a subtractive voice.
+; a2 voice, d0 pitch, d7 LFO; keeps d3, d7 and a5; uses d0-d2/d4/a0
+; hy_set_param must set hv_pitch to NO_PITCH when it changes a wave, the pitch
+; or detune of oscillator 2, or its switch.
+oscillators:
+        cmp.l   hv_pitch(a2),d0
+        beq.s   .samepitch
+        move.l  d0,hv_pitch(a2)
+        move.l  d0,d4
+        moveq   #1,d2                   ; below half the mix rate
+        bsr.w   pitch_step
+        move.l  d0,hv_step1(a2)
+        moveq   #0,d1
+        move.b  hv_patch+ps_wave1(a2),d1
+        cmp.b   #WAVE_PULSE,d1
+        bne.s   .table1
+        moveq   #0,d1                   ; a pulse is two reads of the saw
+.table1 bsr.w   wave_table
+        move.l  a0,hv_table1(a2)
+        move.l  a0,hv_table2(a2)        ; a pulse reads it at level 0
+        btst    #SW_OSC2,hv_patch+pb_switches(a2)
+        beq.s   .samepitch
+        move.b  hv_patch+ps_pitch2(a2),d0
+        extb.l  d0
+        lsl.l   #6,d0
+        add.l   d4,d0
+        move.b  hv_patch+ps_detune2(a2),d1
+        extb.l  d1
+        add.l   d1,d0
+        bsr.w   pitch_step
+        move.l  d0,hv_step2(a2)
+        moveq   #0,d1
+        move.b  hv_patch+ps_wave2(a2),d1
+        bsr.w   wave_table
+        move.l  a0,hv_table2(a2)
+.samepitch
+        moveq   #0,d0
+        btst    #SW_OSC2,hv_patch+pb_switches(a2)
+        beq.s   .level
+        move.b  hv_patch+ps_level2(a2),d0
+        move.w  d0,d1
+        lsr.w   #7,d1
+        add.w   d1,d0
+        lsr.w   #1,d0
+.level  move.w  d0,hv_level2(a2)
+
+; Noise jumps to another place of its table every slice: a table that repeats
+; at the pitch of the note is a tone.
+        move.l  hv_seed(a2),d0
+        cmp.b   #WAVE_NOISE,hv_patch+ps_wave1(a2)
+        bne.s   .nonoise1
+        mulu.l  #1664525,d0
+        add.l   #1013904223,d0
+        move.l  d0,hv_phase1(a2)
+.nonoise1
+        cmp.b   #WAVE_NOISE,hv_patch+ps_wave2(a2)
+        bne.s   .nonoise2
+        mulu.l  #1664525,d0
+        add.l   #1013904223,d0
+        move.l  d0,hv_phase2(a2)
+.nonoise2
+        move.l  d0,hv_seed(a2)
+
+        moveq   #0,d0
+        move.b  hv_patch+ps_width(a2),d0
+        lsl.l   #8,d0
+        moveq   #0,d1
+        move.b  hv_patch+ps_lfowidth(a2),d1
+        muls.w  d7,d1
+        asr.l   #7,d1
+        add.l   d1,d0
+        cmp.l   #1*256,d0               ; 1 to 255 of 256: a pulse never stops
+        bge.s   .wide
+        move.w  #1*256,d0
+.wide   cmp.l   #255*256,d0
+        ble.s   .width
+        move.w  #255*256,d0
+.width  swap    d0
+        clr.w   d0
+        move.l  d0,hv_width(a2)
+        rts
 
 ; ---------------------------------------------------------------- one block
 
@@ -564,6 +806,8 @@ hy_mix_block:
         clr.w   hv_on(a2)
         bra.w   .next
 .sounds movem.l d5-d6,hs_filter(a6)
+        cmp.w   #KIND_SYNTH,hv_kind(a2)
+        beq.w   .oscillators
         move.w  hs_count(a6),hs_todo(a6)
         lea     hv_gainl(a2),a5
         lea     hs_bus(a6),a1           ; straight to the bus, or
@@ -618,7 +862,8 @@ hy_mix_block:
         bne.w   .scratch
         lea     (a1,d3.l*8),a4
         btst    #SW_INTERPOLATE,hv_patch+pb_switches(a2)
-        bne.s   .directInterpolated
+        bne.s   .interpolated
+        add.l   d3,ran_directPlain(a6)
         move.w  hv_gainl(a2),d4
         move.w  hv_gainr(a2),d7
 
@@ -636,6 +881,9 @@ hy_mix_block:
         cmpa.l  a4,a1
         bne.s   .directPlain
         bra.w   .ran
+
+.interpolated
+        add.l   d3,ran_directInterpolated(a6)
 
 ; cost table: directInterpolated
 .directInterpolated
@@ -664,7 +912,8 @@ hy_mix_block:
 .scratch
         lea     (a1,d3.l*2),a4
         btst    #SW_INTERPOLATE,hv_patch+pb_switches(a2)
-        bne.s   .sourceInterpolated
+        bne.s   .scratchInterpolated
+        add.l   d3,ran_sourcePlain(a6)
 
 ; cost table: sourcePlain
 .sourcePlain
@@ -676,6 +925,9 @@ hy_mix_block:
         cmpa.l  a4,a1
         bne.s   .sourcePlain
         bra.w   .ran
+
+.scratchInterpolated
+        add.l   d3,ran_sourceInterpolated(a6)
 
 ; cost table: sourceInterpolated
 .sourceInterpolated
@@ -700,7 +952,7 @@ hy_mix_block:
         move.l  d1,hv_frac(a2)
         tst.w   hs_todo(a6)
         bne.w   .run
-        bra.s   .post
+        bra.w   .post
 
 .ended  clr.w   hv_on(a2)
         moveq   #(1<<SW_FILTER)|(1<<SW_DRIVE),d0
@@ -710,15 +962,137 @@ hy_mix_block:
 .pad    clr.w   (a1)+
         subq.w  #1,d0
         bne.s   .pad
+        bra.w   .post
 
-.post   move.b  hv_patch+pb_switches(a2),d0
+; A subtractive voice: the oscillators into the scratch block. The table
+; indexes are made one sample ahead.
+.oscillators
+        lea     hv_gainl(a2),a5
+        movea.l hv_table1(a2),a0
+        lea     hs_scratch(a6),a1
+        moveq   #0,d3
+        move.w  hs_count(a6),d3
+        lea     (a1,d3.l*2),a4
+        moveq   #21,d7
+        movem.l hv_phase1(a2),d0-d1
+        move.l  d0,d2
+        lsr.l   d7,d2
+        move.l  hv_step1(a2),d5
+        cmp.b   #WAVE_PULSE,hv_patch+ps_wave1(a2)
+        beq.s   .pulse
+        btst    #SW_OSC2,hv_patch+pb_switches(a2)
+        bne.s   .two
+        add.l   d3,ran_sourceOneOscillator(a6)
+        add.l   d5,d0
+
+; cost table: sourceOneOscillator
+.sourceOneOscillator
+        move.w  (a0,d2.l*2),d3
+        move.l  d0,d2
+        lsr.l   d7,d2
+        move.w  d3,(a1)+
+        add.l   d5,d0
+        cmpa.l  a4,a1
+        bne.s   .sourceOneOscillator
+        sub.l   d5,d0
+        move.l  d0,hv_phase1(a2)
+        bra.w   .post
+
+.two    add.l   d3,ran_sourceTwoOscillators(a6)
+        move.l  hv_step2(a2),d6
+        move.w  hv_level2(a2),d4
+        move.l  d1,d3
+        lsr.l   d7,d3
+        move.l  a2,-(sp)
+        movea.l hv_table2(a2),a2
+
+; cost table: sourceTwoOscillators
+.sourceTwoOscillators
+        move.w  (a2,d3.l*2),d3
+        muls.w  d4,d3
+        asr.l   #7,d3
+        move.w  (a0,d2.l*2),d2
+        add.w   d3,d2
+        add.l   d6,d1
+        move.l  d1,d3
+        lsr.l   d7,d3
+        move.w  d2,(a1)+
+        add.l   d5,d0
+        move.l  d0,d2
+        lsr.l   d7,d2
+        cmpa.l  a4,a1
+        bne.s   .sourceTwoOscillators
+        movea.l (sp)+,a2
+        movem.l d0-d1,hv_phase1(a2)
+        bra.s   .post
+
+.pulse  add.l   d3,ran_sourcePulse(a6)
+        movem.l a2-a3/a5-a6,-(sp)
+        move.w  hv_level2(a2),d4
+        move.l  d1,d3
+        lsr.l   d7,d3
+        movea.l d5,a5
+        movea.l hv_step2(a2),a6
+        movea.l hv_width(a2),a3
+        movea.l hv_table2(a2),a2
+        move.l  d0,d5
+        add.l   a3,d5
+        lsr.l   d7,d5
+
+; cost table: sourcePulse
+.sourcePulse
+        move.w  (a2,d3.l*2),d3
+        muls.w  d4,d3
+        asr.l   #7,d3
+        move.w  (a0,d2.l*2),d2
+        sub.w   (a0,d5.l*2),d2
+        add.w   d3,d2
+        add.l   a6,d1
+        move.l  d1,d3
+        lsr.l   d7,d3
+        move.w  d2,(a1)+
+        add.l   a5,d0
+        move.l  d0,d2
+        lsr.l   d7,d2
+        move.l  d0,d5
+        add.l   a3,d5
+        lsr.l   d7,d5
+        cmpa.l  a4,a1
+        bne.s   .sourcePulse
+        movem.l (sp)+,a2-a3/a5-a6
+        movem.l d0-d1,hv_phase1(a2)
+
+.post   moveq   #0,d7
+        move.w  hs_count(a6),d7
+        move.b  hv_patch+pb_switches(a2),d0
         btst    #SW_FILTER,d0
-        bne.s   .filter
+        bne.w   .filter
         btst    #SW_DRIVE,d0
-        beq.w   .next
+        bne.s   .shape
+        cmp.w   #KIND_SYNTH,hv_kind(a2)
+        bne.w   .next                   ; a sample went straight to the bus
+        add.l   d7,ran_postGain(a6)
+        move.l  a2,-(sp)
+        lea     hs_scratch(a6),a1
+        lea     (a1,d7.l*2),a4
+        lea     hs_bus(a6),a2
+
+; cost table: postGain
+.postGain
+        move.w  (a1)+,d3
+        move.w  d3,d4
+        muls.w  (a5),d3
+        muls.w  2(a5),d4
+        add.l   d3,(a2)+
+        add.l   d4,(a2)+
+        cmpa.l  a4,a1
+        bne.s   .postGain
+        movea.l (sp)+,a2
+        bra.w   .next
 
 ; The loop writes the sample it read one turn before; the first turn adds
 ; zero to the two longwords before the bus.
+.shape  add.l   d7,ran_postDrive(a6)
         move.l  a2,-(sp)
         move.l  a3,-(sp)
         move.w  hv_drive(a2),d4
@@ -726,8 +1100,6 @@ hy_mix_block:
         move.l  hs_low(a6),d6
         moveq   #0,d1
         moveq   #0,d3
-        moveq   #0,d7
-        move.w  hs_count(a6),d7
         lea     hs_scratch(a6),a1
         lea     hs_unused(a6),a2
         lea     hs_bus(a6),a4
@@ -759,18 +1131,23 @@ hy_mix_block:
         movea.l (sp)+,a2
         bra.w   .next
 
-.filter move.l  a2,-(sp)
-        moveq   #0,d7
-        move.w  hs_count(a6),d7
+.filter moveq   #0,d4
+        move.w  hv_type(a2),d4
+        btst    #SW_DRIVE,d0
+        beq.s   .counted
+        addq.l  #3,d4
+.counted
+        add.l   d7,ran_postFilter(a6,d4.l*4)
+        move.l  a2,-(sp)
         movem.l hs_filter(a6),d5-d6
         movem.l hv_low(a2),d1-d2
         lea     hs_scratch(a6),a1
         btst    #SW_DRIVE,d0
         bne.w   .filterdrive
         lea     (a1,d7.l*2),a4
-        move.b  hv_patch+pb_type(a2),d0
+        move.w  hv_type(a2),d0
         lea     hs_bus(a6),a2
-        subq.b  #1,d0
+        subq.w  #1,d0
         beq.w   .postFilterBand
         bgt.w   .postFilterHigh
 
@@ -858,7 +1235,7 @@ hy_mix_block:
 .filterdrive
         move.l  a3,-(sp)
         move.l  a6,-(sp)
-        move.b  hv_patch+pb_type(a2),d4
+        move.w  hv_type(a2),d4
         lea     hs_bus(a6),a2
         lea     (a2,d7.l*8),a4
         lea     tab_shape(pc),a3
@@ -867,7 +1244,7 @@ hy_mix_block:
         move.w  (a1)+,d0
         ext.l   d0
         move.l  d2,d3
-        subq.b  #1,d4
+        subq.w  #1,d4
         beq.w   .postFilterBandDrive
         bgt.w   .postFilterHighDrive
 
