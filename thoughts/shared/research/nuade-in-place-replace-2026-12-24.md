@@ -4,6 +4,8 @@ Ledger row: NUADE-IN-PLACE-OTHER-FORMATS. Brief: `thoughts/spot/briefs/nuadeinpl
 
 ## Result
 
+Update, later on 2026-12-24: 16 formats are switched on (five in patch 0020, eleven in patch 0022, see "Switched on, second round"). 34 candidates of section 3 remain. The bullets below are the state before that.
+
 - No format was switched on. The allow list is C code inside the WASM: `nw_module_replace` in `nuade-wasm/src/nuade_wasm.c` calls only `stk_replace_module` and `aps_replace_module` and returns 0 for every other player. Each new format needs C code and a WASM build, which the brief excludes.
 - No TypeScript change is needed. `public/nuade/Nuade.worklet.js` (`replaceModule`) already tries the replace for every format and falls back to the reload when it gets 0.
 - One WASM build can switch on five formats first: `fred_np`, `tomytracker`, `fashiontracker`, `dsc`, `earache`.
@@ -132,6 +134,21 @@ The player does not read the edited bytes again. The way in is the one Fred uses
 | instereo2 | instereo2.h:222-238 | synthesis | synthesis.h:233-257 |
 
 Several of these have setters in nuade (for example `sfx_set_cell`, `sm_set_cell`, `qc_set_cell`, `okt_set_cell`, `dss_set_cell`, `syn_set_cell`, `sa_set_cell`). Those could serve cell edits through `nw_cell_write`, which returns "not supported" today. That is another route and was not studied.
+
+## Switched on, second round (agent nuadeinplace2, 2026-12-24): 11 formats of section 3
+
+All eleven were read in full; none writes into its module memory. Each `<id>_replace_module` is in `nuade-wasm/patches/0022-in-place-edit-eleven-more-players.patch`; the calls are in `nw_module_replace`. Each builds the new module, compares the parsed header and the offset tables, and copies the bytes only when they are equal. Otherwise it returns 0 and the edit takes the old path (second song, silent catch-up).
+
+| Format | Limit beyond "same size, same tables" |
+|---|---|
+| andersoland, ashleyhogg, coredesign, desire, dynamicsynthesizer, maniacsofnoise, markcooksey, markii | none |
+| davidhanney | song header, chunk lengths, row counts and the current sequence entry must stay |
+| legglessmusiceditor | refused when the rest of a playing pattern would not read as valid events |
+| synthpack | positions, pattern lines and list offsets must stay; with note lists also the row of each event, so adding or moving a note takes the old path |
+
+Test: `src/engine/nuade/__tests__/nuadeInPlaceFiveMoreFormats.test.ts` (same harness as the first five; its listers give the pattern layout of each format). The Ashley Hogg song is one pattern of two notes, so its edit comes after 20 quanta, not after 3 s.
+
+Proof: 75 of 75 tests passed (25 songs, 15 of them in these eleven formats), Nuade.wasm built 2026-12-24 12:17. In each song a note ahead of the playhead changes without a second song, and every sample before it equals the untouched song.
 
 ## Next step (one WASM build)
 

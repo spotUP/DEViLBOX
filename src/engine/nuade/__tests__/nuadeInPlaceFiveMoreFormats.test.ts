@@ -1,6 +1,7 @@
 /**
  * NUADE-IN-PLACE-OTHER-FORMATS: a note edit in a TomyTracker, FashionTracker, DSC, EarAche or Fred song goes into the
  * playing module (nw_module_replace, nuade-wasm/patches/0020) instead of opening and catching up a second song.
+ * So does one in the eleven formats of patches/0022 (Anders Oland to Synth Pack, the second half of SONGS).
  *
  * Real Nuade.worklet.js and Nuade.wasm, compared sample by sample: up to the edited note the output is that of the
  * untouched song, from there on that of the edited song played from its start.
@@ -89,7 +90,204 @@ function fred(v: DataView): Edit[] {
   return out;
 }
 
-const SONGS: [player: string, file: string, notes: (v: DataView) => Edit[]][] = [
+/**
+ * The eleven formats below keep their tables at places the player finds in the replayer code of each file; the numbers
+ * in SONGS are what the player's own loader found in that file.
+ */
+const upTo = (note: number, last: number) => note < last ? note + 1 : note - 1;
+
+/** Anders Oland: the "mdt" chunk holds the pattern table and the events. */
+function andersOland(v: DataView): Edit[] {
+  const base = v.getUint32(4) + 8, patterns = base + v.getInt16(base + 10);
+  const end = base - 8 + v.getUint32(base - 4);
+  const out: Edit[] = [];
+  let first = end; // the table runs up to the lowest pattern
+  for (let entry = patterns; entry < first; entry += 4) {
+    const start = patterns + v.getUint32(entry);
+    first = Math.min(first, start);
+    for (let at = start; at < end && v.getUint8(at) !== 0xff;) {
+      const flags = v.getUint8(at), long = (flags & 0xc0) !== 0;
+      const has = long ? !(v.getUint8(at + 1) & 0x80) : !(flags & 0x20);
+      const noteAt = at + (long ? 2 : 1);
+      if (has) out.push([noteAt, [(v.getUint8(noteAt) & 0x80) | upTo(v.getUint8(noteAt) & 0x7f, 40)]]);
+      at = noteAt + (has ? 1 : 0);
+    }
+  }
+  return out;
+}
+
+/** Ashley Hogg: one pattern of notes with an instrument. */
+const ashleyHogg = (pattern: number) => (v: DataView): Edit[] => {
+  const out: Edit[] = [];
+  for (let at = pattern; v.getUint8(at) < 0x80;) {
+    const code = v.getUint8(at);
+    if (code < 0x60) out.push([at, [code + 1]]);
+    at += code === 0x62 ? 1 : code === 0x60 ? 3 : 2;
+  }
+  return out;
+};
+
+/** Core Design: the tables are given as offsets in memory, 0x20 less than in the file. */
+const coreDesign = (songs: number, offsets: number, base: number) => (v: DataView): Edit[] => {
+  const out: Edit[] = [];
+  const starts = new Set<number>();
+  for (let at = offsets; ; at += 2) {
+    const start = v.getInt16(at + 0x20);
+    if (start < 0 || base + start >= songs || starts.has(start)) break;
+    starts.add(start);
+  }
+  for (const start of starts) {
+    for (let at = base + start + 0x20; v.getUint8(at) !== 0xff;) {
+      const code = v.getUint8(at);
+      if (code < 0x7e) out.push([at, [upTo(code, 60)]]);
+      at += code >= 0x80 ? (code < 0xc0 || code === 0xc2 ? 1 : 3) : code === 0x7e ? 4 : 2;
+    }
+  }
+  return out;
+};
+
+/** David Hanney: "BLKn" chunks of rows, a row is note, instrument and effect of four voices. */
+function davidHanney(v: DataView): Edit[] {
+  const out: Edit[] = [];
+  for (let at = 4; at + 8 <= v.byteLength; at += 8 + v.getUint32(at + 4)) {
+    if (v.getUint32(at) >>> 8 !== 0x424c4b) continue;
+    for (let cell = at + 10; cell < at + 10 + v.getUint16(at + 8) * 12; cell += 3) {
+      const note = v.getUint8(cell);
+      if (note >= 3) out.push([cell, [note + 1]]);
+    }
+  }
+  return out;
+}
+
+/** Desire: the order table points at the tracks of commands and notes; `first` is the entry of the first voice. */
+const desire = (orders: number, first: number) => (v: DataView): Edit[] => {
+  const args: Record<number, number> = { 0x80: 1, 0x81: 1, 0x84: 1, 0x85: 5, 0x86: 1, 0x87: 2, 0x88: 1, 0x8a: 1, 0x8b: 1, 0x8c: 1, 0x8f: 2 };
+  const out: Edit[] = [];
+  const tracks = new Set([0, 1, 2, 3].map((voice) => v.getUint16(orders + (first + voice) * 2)));
+  for (const track of tracks) {
+    for (let at = track; at < track + 0x100 && v.getUint8(at) !== 0x8d; at++) {
+      const code = v.getUint8(at);
+      if (code >= 0x80) at += args[code] ?? 0;
+      else if (code > 0) out.push([at, [upTo(code, 60)]]);
+    }
+  }
+  return out;
+};
+
+/** Dynamic Synthesizer: 48 words a pattern, numbered from 1 in the track lists. */
+const dynamicSynthesizer = (tracks: number, end: number, first: number) => (v: DataView): Edit[] => {
+  const out: Edit[] = [];
+  for (const pattern of new Set(new Uint8Array(v.buffer, tracks, end - tracks))) {
+    if (!pattern) continue;
+    const start = first + (pattern - 1) * 0x60;
+    for (let at = start; at < start + 0x60; at += 2) {
+      const note = v.getUint8(at);
+      if (note > 0 && note < 0x80) out.push([at, [upTo(note, 60)]]);
+    }
+  }
+  return out;
+};
+
+/** Leggless Music Editor: events of words, led by a word of flags. */
+function leggless(v: DataView): Edit[] {
+  const table = 0x28 + v.getUint32(0x2c), data = 0x28 + v.getUint32(0x30);
+  const out: Edit[] = [];
+  for (let n = table; n < data; n += 4) {
+    const start = data + v.getUint32(n);
+    for (let at = start; ;) {
+      const flags = v.getUint16(at);
+      if (flags & 0x8000 && at !== start) break;
+      at += 2;
+      if (flags & 1) { at += 2; continue; }
+      if (flags & 2) at += 2;
+      if (flags & 0x10) at += 4 + (v.getUint16(at) - 1) * 2;
+      if (flags & 4) at += 6;
+      out.push([at + 2, word(upTo(v.getUint16(at + 2), 36))]);
+      at += 4;
+    }
+  }
+  return out;
+}
+
+/** Maniacs of Noise: the notes of the first subsong's four tracks. */
+const maniacs = (songs: number, gyroscope: boolean) => (v: DataView): Edit[] => {
+  const patterns = new Set<number>();
+  for (let voice = 0; voice < 4; voice++) {
+    if (v.getUint16(songs + voice * 2) === 0) continue; // an unused voice
+    for (let at = songs + v.getUint16(songs + voice * 2); at + 2 <= v.byteLength; at += 2) {
+      const entry = v.getUint16(at);
+      if (entry >> 8 === 0xf5 || entry >> 8 === 0xf6) break;
+      if (entry < 0xf000) patterns.add(songs + entry);
+    }
+  }
+  const args = gyroscope ? { 0xfe: 1, 0xfd: 1, 0xfc: 2, 0xfb: 3 } : { 0x81: 1, 0x82: 1, 0x83: 2, 0x84: 3, 0x85: 1, 0x86: 2, 0x87: 1, 0x88: 1, 0x89: 1 };
+  const out: Edit[] = [];
+  for (const pattern of patterns) {
+    for (let at = pattern; v.getUint8(at) !== (gyroscope ? 0xff : 0x80); at++) {
+      const code = v.getUint8(at), skip = (args as Record<number, number>)[code];
+      if (skip === undefined && code > 0 && code < 0x80) out.push([at, [upTo(code, 60)]]);
+      at += skip ?? 1;
+    }
+  }
+  return out;
+};
+
+/** Mark Cooksey: the streams of the first subsong's four voices, and every sequence they call. */
+const markCooksey = (subsongs: number, sequences: number) => (v: DataView): Edit[] => {
+  const args: Record<number, number> = { 0x60: 3, 0x63: 1, 0x64: 2, 0x65: 3, 0x69: 1, 0x6b: 0 };
+  const out: Edit[] = [];
+  const seen = new Set<number>();
+  const streams = [0, 4, 8, 12].filter((n) => v.getUint32(subsongs + n) !== 0).map((n) => subsongs + n + v.getUint32(subsongs + n));
+  for (const stream of streams) { // grows while it is walked
+    for (let at = stream; !seen.has(at);) {
+      seen.add(at);
+      const code = v.getUint8(at) & 0x7f;
+      if (code === 0x64 || code === 0x65) {
+        const entry = sequences + v.getUint8(at + 1) * 2;
+        streams.push(entry + v.getInt16(entry));
+      }
+      if (code >= 0x66 && code <= 0x68) break;
+      if (code >= 0x60) { at += 1 + (args[code] ?? 0); continue; }
+      out.push([at, [(v.getUint8(at) & 0x80) | upTo(code, 48)]]);
+      at += 4;
+    }
+  }
+  return out;
+};
+
+/** Mark II: the sequences of the first song rows, 32 steps each. */
+const markII = (rows: number, sequences: number) => (v: DataView): Edit[] => {
+  const out: Edit[] = [];
+  const used = new Set(Array.from({ length: 12 * 4 }, (_, i) => v.getUint8(rows + i * 2)));
+  for (const sequence of used) {
+    for (let at = sequences + sequence * 0x80; at < sequences + (sequence + 1) * 0x80; at += 4) {
+      const note = v.getUint8(at + 1);
+      if (note > 0 && note < 0x80) out.push([at + 1, [upTo(note, 60)]]);
+    }
+  }
+  return out;
+};
+
+/** Synth Pack with note lists: events of note, volume, instrument, effect, row and parameter. */
+function synthPack(v: DataView): Edit[] {
+  let end = 0;
+  for (let at = 0x50c; at < 0x60c; at += 2) end = Math.max(end, v.getUint16(at));
+  const out: Edit[] = [];
+  for (let at = 0x60c; at < 0x50c + end; at += 6) {
+    const note = v.getUint8(at);
+    if (note > 0 && v.getUint8(at + 1) !== 0) out.push([at, [upTo(note, 60)]]);
+  }
+  return out;
+}
+
+interface Extra {
+  companion?: string;
+  subsong?: number;
+  /** Quanta played before the edit, for a song too short for BEFORE. */
+  before?: number;
+}
+
+const SONGS: [player: string, file: string, notes: (v: DataView) => Edit[], extra?: Extra][] = [
   ['tomytracker', 'tomy-tracker/inconvenient intro.sg', tomyTracker],
   ['tomytracker', 'tomy-tracker/irrepressible intro.sg', tomyTracker],
   ['fashiontracker', 'fashion-tracker/ivory tover ii.ex', fashionTracker],
@@ -100,6 +298,21 @@ const SONGS: [player: string, file: string, notes: (v: DataView) => Edit[]][] = 
   ['fred_np', 'fredmon/fireworks ii.fred', fred],
   ['fred_np', 'fredmon/fuzzball-title.fred', fred],
   ['fred_np', 'fredmon/rebels.fred', fred],
+  ['andersoland', 'anders-oland/primemover_01.hot', andersOland],
+  ['andersoland', 'anders-oland/primemover_09.hot', andersOland],
+  ['ashleyhogg', 'ashley-hogg/ash.nobby_the_aardvark', ashleyHogg(0x952), { before: 20 }],
+  ['coredesign', 'core-design/dynamite_dux.core', coreDesign(0x1348, 0x158e, 0xb78)],
+  ['coredesign', 'core-design/rick dangerous.core', coreDesign(0xef8, 0x10f6, 0xaec)],
+  ['davidhanney', 'david-hanney/tearaway_thomas.dh', davidHanney],
+  ['desire', 'desire/batmanreturns.dsr', desire(0x974, 0x41), { subsong: 1 }],
+  ['dynamicsynthesizer', 'dynamic-synthesizer/dns.ptc', dynamicSynthesizer(0xdac, 0xeec, 0x1a8c), { companion: 'smp.ptc' }],
+  ['legglessmusiceditor', 'leggless-music-editor/the punisher gameover.lme', leggless],
+  ['maniacsofnoise', 'maniacs-of-noise/gyroscope.mon', maniacs(0x838, true)],
+  ['maniacsofnoise', 'maniacs-of-noise/dragonwars-combat.mon', maniacs(0xcee, false)],
+  ['markcooksey', 'mark-cooksey/mighty bombjack.mc', markCooksey(0x6a4, 0x3b1c)],
+  ['markcooksey', 'mark-cooksey/grand_national-title.mc', markCooksey(0x602, 0x1e20)],
+  ['markii', 'mark-ii/astarrsonix.mk2', markII(0x5ba, 0xcfa)],
+  ['synthpack', 'synth-pack/centerbase_soft.osp', synthPack, { companion: 'smp.set' }],
 ];
 
 interface Nw {
@@ -136,8 +349,9 @@ describe('a note edit goes into the playing module', () => {
     }
     return { heard, at };
   };
-  const start = async (bytes: ArrayBuffer, player: string, file: string): Promise<void> => {
-    await rig.send({ type: 'loadModule', bytes: bytes.slice(0), playerId: player, fileName: file.split('/').pop(), companions: [] });
+  const start = async (bytes: ArrayBuffer, player: string, file: string, { companion, subsong }: Extra = {}): Promise<void> => {
+    const companions = companion ? [{ name: companion, data: songBuffer(`public/data/songs/${file.split('/')[0]}/${companion}`) }] : [];
+    await rig.send({ type: 'loadModule', bytes: bytes.slice(0), playerId: player, fileName: file.split('/').pop(), subsong, companions });
     await rig.send({ type: 'play' });
     rig.posted.length = 0;
     opens = 0;
@@ -151,20 +365,21 @@ describe('a note edit goes into the playing module', () => {
     return done;
   };
 
-  describe.each(SONGS)('%s: %s', (player, file, notes) => {
+  describe.each(SONGS)('%s: %s', (player, file, notes, extra) => {
+    const before = extra?.before ?? BEFORE;
     const song = () => songBuffer(`public/data/songs/${file}`);
     let plain: ReturnType<typeof play>;
     beforeAll(async () => {
-      await start(song(), player, file);
+      await start(song(), player, file, extra);
       expect(nw.UTF8ToString(nw._nw_player_id())).toBe(player);
-      plain = play(BEFORE + AFTER);
+      plain = play(before + AFTER);
       expect(plain.heard.some((q) => q.some((s) => s !== 0)), 'the song sounds').toBe(true);
     }, 60_000);
 
     it('plays the changed note, and every sample before it as in the untouched song', async () => {
       const all = notes(new DataView(song()));
       expect(all.length).toBeGreaterThan(0);
-      // A note that is first played between 0.2 s after the edit and 1 s before the end of the run.
+      // A note that is first played between 0.2 s (less in a short song) after the edit and 1 s before the end of the run.
       let wanted: ReturnType<typeof play> | undefined;
       let edited: ArrayBuffer = song();
       let first = -1;
@@ -173,30 +388,30 @@ describe('a note edit goes into the playing module', () => {
         const [at, bytes] = all[Math.floor((n * all.length) / tries)]!;
         edited = song();
         new Uint8Array(edited).set(bytes, at);
-        await start(edited, player, file);
-        const run = play(BEFORE + AFTER);
+        await start(edited, player, file, extra);
+        const run = play(before + AFTER);
         first = differ(run.heard, plain.heard);
-        if (first > BEFORE + SECOND / 5 && first < BEFORE + AFTER - SECOND) wanted = run;
+        if (first > before + Math.min(before, SECOND / 5) && first < before + AFTER - SECOND) wanted = run;
       }
       expect(wanted, 'a note ahead of the playhead').toBeDefined();
 
-      await start(song(), player, file);
-      play(BEFORE);
+      await start(song(), player, file, extra);
+      play(before);
       await rig.send({ type: 'swapModule', bytes: edited.slice(0) });
       const got = play(AFTER);
       expect(opens, 'no second song was opened').toBe(0);
       expect(rig.posted.filter((m) => m.type === 'swapDone')).toHaveLength(1);
       expect(rig.posted.filter((m) => m.type === 'error')).toEqual([]);
-      expect(got.at).toEqual(plain.at.slice(BEFORE));
-      expect(differ(got.heard, plain.heard.slice(BEFORE)), 'the first changed quantum').toBe(first - BEFORE);
-      expect(differ(got.heard, wanted!.heard.slice(BEFORE)), 'the edited song plays').toBe(-1);
+      expect(got.at).toEqual(plain.at.slice(before));
+      expect(differ(got.heard, plain.heard.slice(before)), 'the first changed quantum').toBe(first - before);
+      expect(differ(got.heard, wanted!.heard.slice(before)), 'the edited song plays').toBe(-1);
     }, 120_000);
 
     it('cannot be heard when the same bytes are written again and again', async () => {
-      await start(song(), player, file);
+      await start(song(), player, file, extra);
       const same = new Uint8Array(song());
       const heard: Float32Array[] = [];
-      for (let q = 0; q < BEFORE + AFTER; q += 7) {
+      for (let q = 0; q < before + AFTER; q += 7) {
         expect(replace(same)).toBe(1);
         heard.push(...play(7).heard);
       }
@@ -204,15 +419,15 @@ describe('a note edit goes into the playing module', () => {
     }, 60_000);
 
     it('refuses a module of another size or format, and plays on', async () => {
-      await start(song(), player, file);
-      play(BEFORE);
+      await start(song(), player, file, extra);
+      play(before);
       const bytes = new Uint8Array(song());
       const longer = new Uint8Array(bytes.length + 4);
       longer.set(bytes);
       expect(replace(longer), 'another size').toBe(0);
       expect(replace(bytes.slice(0, -4)), 'another size').toBe(0);
       expect(replace(new Uint8Array(bytes.length)), 'another format').toBe(0);
-      expect(differ(play(AFTER).heard, plain.heard.slice(BEFORE))).toBe(-1);
+      expect(differ(play(AFTER).heard, plain.heard.slice(before))).toBe(-1);
     }, 60_000);
   });
 });

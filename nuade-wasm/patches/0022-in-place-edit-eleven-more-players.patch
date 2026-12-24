@@ -1,0 +1,669 @@
+diff --color -ruN orig/include/nuade/players/andersoland.h work/include/nuade/players/andersoland.h
+--- a/include/nuade/players/andersoland.h
++++ b/include/nuade/players/andersoland.h
+@@ -52,6 +52,7 @@
+     uint32_t loop_starts;
+     uint32_t loop_lengths;
+     uint32_t subsong_count;
++    uint32_t file_size; // of the file as given: `size` may include padding for the samples (patch 0022)
+ } AoModule;
+ 
+ typedef struct AoVoice {
+@@ -116,6 +117,11 @@
+ // Parses the module (the eagleplayer's InitPlayer); null if it is not a valid module.
+ AoPlayer* ao_create(const uint8_t* data, size_t size);
+ void ao_destroy(AoPlayer* player);
++
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0022): `data` replaces the bytes of the module that is playing
++// and is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a
++// module of the same size with the same tables.
++bool ao_replace_module(AoPlayer* player, const uint8_t* data, size_t size);
+ 
+ int ao_subsong_count(const AoPlayer* player);
+ 
+diff --color -ruN orig/include/nuade/players/ashleyhogg.h work/include/nuade/players/ashleyhogg.h
+--- a/include/nuade/players/ashleyhogg.h
++++ b/include/nuade/players/ashleyhogg.h
+@@ -240,6 +240,11 @@
+ AhCreateResult ah_create(const uint8_t* data, size_t size, const char* path, const NuadeIo* io);
+ void ah_destroy(AhPlayer* player);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0022): `data` replaces the bytes of the module that is playing
++// and is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a
++// module of the same size and family with the same tables. The sample file stays.
++bool ah_replace_module(AhPlayer* player, const uint8_t* data, size_t size);
++
+ int ah_subsong_count(const AhPlayer* player);
+ 
+ // (Re)start a subsong (0-based) from its beginning; the player drives `voices` (Paula channel n = voice n).
+diff --color -ruN orig/include/nuade/players/coredesign.h work/include/nuade/players/coredesign.h
+--- a/include/nuade/players/coredesign.h
++++ b/include/nuade/players/coredesign.h
+@@ -100,6 +100,7 @@
+     CdHeader header;
+     CdVersion version;
+     CdTables tables;
++    uint32_t file_size; // of the file as given: `memory` is its hunk (patch 0022)
+ } CdModule;
+ 
+ typedef enum CdEnvelope {
+@@ -163,6 +164,11 @@
+ // Loads the executable (the eagleplayer's InitPlayer) and locates the driver's tables in its code.
+ CdCreateResult cd_create(const uint8_t* data, size_t size);
+ void cd_destroy(CdPlayer* player);
++
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0022): `data` replaces the bytes of the module that is playing
++// and is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a
++// module of the same size with the same header and tables.
++bool cd_replace_module(CdPlayer* player, const uint8_t* data, size_t size);
+ 
+ int cd_subsong_count(const CdPlayer* player);
+ 
+diff --color -ruN orig/include/nuade/players/davidhanney.h work/include/nuade/players/davidhanney.h
+--- a/include/nuade/players/davidhanney.h
++++ b/include/nuade/players/davidhanney.h
+@@ -159,6 +159,11 @@
+ DhPlayer* dh_create(const uint8_t* data, size_t size);
+ void dh_destroy(DhPlayer* player);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0022): `data` replaces the bytes of the module that is playing
++// and is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a
++// module of the same size, with the same chunks, INFO and pattern lengths.
++bool dh_replace_module(DhPlayer* player, const uint8_t* data, size_t size);
++
+ // (Re)start the song from its beginning; the player drives `voices` (Paula channel n = voice n).
+ bool dh_start(DhPlayer* player, NuadeVoices* voices);
+ 
+diff --color -ruN orig/include/nuade/players/desire.h work/include/nuade/players/desire.h
+--- a/include/nuade/players/desire.h
++++ b/include/nuade/players/desire.h
+@@ -167,6 +167,11 @@
+ DsrCreateResult dsr_create(const uint8_t* data, size_t size);
+ void dsr_destroy(DsrPlayer* player);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0022): `data` replaces the bytes of the module that is playing
++// and is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a
++// module of the same size and version with the same tables.
++bool dsr_replace_module(DsrPlayer* player, const uint8_t* data, size_t size);
++
+ int dsr_subsong_count(const DsrPlayer* player);
+ 
+ // (Re)start a subsong (0-based) from its beginning; the player drives `voices` (Paula channel n = voice n).
+diff --color -ruN orig/include/nuade/players/dynamicsynthesizer.h work/include/nuade/players/dynamicsynthesizer.h
+--- a/include/nuade/players/dynamicsynthesizer.h
++++ b/include/nuade/players/dynamicsynthesizer.h
+@@ -214,6 +214,11 @@
+ DnsCreateResult dns_create(const uint8_t* data, size_t size, const char* path, const NuadeIo* io);
+ void dns_destroy(DnsPlayer* player);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0022): `data` replaces the bytes of the module that is playing
++// and is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a
++// module of the same size and version with the same tables. The sample file stays.
++bool dns_replace_module(DnsPlayer* player, const uint8_t* data, size_t size);
++
+ int dns_subsong_count(const DnsPlayer* player);
+ 
+ // (Re)start a subsong (0-based) from its beginning; the player drives `voices` (Paula channel n = voice n).
+diff --color -ruN orig/include/nuade/players/legglessmusiceditor.h work/include/nuade/players/legglessmusiceditor.h
+--- a/include/nuade/players/legglessmusiceditor.h
++++ b/include/nuade/players/legglessmusiceditor.h
+@@ -184,6 +184,11 @@
+ LmePlayer* lme_create(const uint8_t* data, size_t size);
+ void lme_destroy(LmePlayer* player);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0022): `data` replaces the bytes of the module that is playing
++// and is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a
++// module of the same size with the same tables and position lists, or a voice stands inside an event of it.
++bool lme_replace_module(LmePlayer* player, const uint8_t* data, size_t size);
++
+ uint32_t lme_subsong_count(const LmePlayer* player);
+ 
+ // (Re)start a subsong; the player drives `voices` (Paula channel n = voice n).
+diff --color -ruN orig/include/nuade/players/maniacsofnoise.h work/include/nuade/players/maniacsofnoise.h
+--- a/include/nuade/players/maniacsofnoise.h
++++ b/include/nuade/players/maniacsofnoise.h
+@@ -165,6 +165,11 @@
+ MonPlayer* mon_create(const uint8_t* data, size_t size);
+ void mon_destroy(MonPlayer* player);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0022): `data` replaces the bytes of the module that is playing
++// and is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a
++// module of the same size and layout with the same song records.
++bool mon_replace_module(MonPlayer* player, const uint8_t* data, size_t size);
++
+ int mon_subsong_count(const MonPlayer* player);
+ 
+ // (Re)start a subsong (0-based) from its beginning; false when the subsong does not exist.
+diff --color -ruN orig/include/nuade/players/markcooksey.h work/include/nuade/players/markcooksey.h
+--- a/include/nuade/players/markcooksey.h
++++ b/include/nuade/players/markcooksey.h
+@@ -117,6 +117,11 @@
+ McPlayer* mc_create(const uint8_t* data, size_t size);
+ void mc_destroy(McPlayer* player);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0022): `data` replaces the bytes of the module that is playing
++// and is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a
++// module of the same size with the same tables.
++bool mc_replace_module(McPlayer* player, const uint8_t* data, size_t size);
++
+ int mc_subsong_count(const McPlayer* player);
+ 
+ // (Re)start a subsong from its beginning; the player drives `voices` (Paula channel n = voice n).
+diff --color -ruN orig/include/nuade/players/markii.h work/include/nuade/players/markii.h
+--- a/include/nuade/players/markii.h
++++ b/include/nuade/players/markii.h
+@@ -124,6 +124,11 @@
+ Mk2Player* mk2_create(const uint8_t* data, size_t size);
+ void mk2_destroy(Mk2Player* player);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0022): `data` replaces the bytes of the module that is playing
++// and is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a
++// module of the same size and version with the same rows and blocks.
++bool mk2_replace_module(Mk2Player* player, const uint8_t* data, size_t size);
++
+ // (Re)start the song: the eagleplayer's InitSound, which plays the first step.
+ bool mk2_start(Mk2Player* player, NuadeVoices* voices);
+ 
+diff --color -ruN orig/include/nuade/players/synthpack.h work/include/nuade/players/synthpack.h
+--- a/include/nuade/players/synthpack.h
++++ b/include/nuade/players/synthpack.h
+@@ -198,6 +198,11 @@
+ SpCreateResult sp_create(const uint8_t* data, size_t size, const char* path, const NuadeIo* io);
+ void sp_destroy(SpPlayer* player);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0022): `data` replaces the bytes of the module that is playing
++// and is heard from the next tick on; the position and the voices stay. False, with nothing changed, when it is not a
++// song of the same size and layout with the same positions, pattern lines and note lists. The sample set stays.
++bool sp_replace_module(SpPlayer* player, const uint8_t* data, size_t size);
++
+ int sp_subsong_count(const SpPlayer* player);
+ 
+ // (Re)start a subsong (0-based) from its beginning; the player drives `voices` (Paula channel n = voice n).
+diff --color -ruN orig/players/andersoland/andersoland.c work/players/andersoland/andersoland.c
+--- a/players/andersoland/andersoland.c
++++ b/players/andersoland/andersoland.c
+@@ -250,6 +250,7 @@
+         return false;
+     }
+     m->size = (uint32_t)size;
++    m->file_size = (uint32_t)size;
+     m->samples = chunks->msm + CHUNK_HEADER_SIZE;
+ 
+     const uint32_t mdt_data = chunks->mdt + CHUNK_HEADER_SIZE;
+@@ -791,4 +792,34 @@
+     }
+     const AoVoice* v = &player->song.voices[voice];
+     return (AoVoiceState) { .note = v->note, .instrument = v->instrument };
++}
++
++static bool same_layout(const AoModule* a, const AoModule* b) {
++    return a->size == b->size && a->samples == b->samples && a->track_lists == b->track_lists
++           && a->loop_points == b->loop_points && a->subsong_params == b->subsong_params && a->patterns == b->patterns
++           && a->instruments == b->instruments && a->envelopes == b->envelopes && a->effects == b->effects
++           && a->sample_starts == b->sample_starts && a->sample_lengths == b->sample_lengths
++           && a->loop_starts == b->loop_starts && a->loop_lengths == b->loop_lengths
++           && a->subsong_count == b->subsong_count;
++}
++
++bool ao_replace_module(AoPlayer* player, const uint8_t* data, size_t size) {
++    AoModule* m = &player->module;
++    if (size != m->file_size) {
++        return false;
++    }
++    AoPlayer* fresh = ao_create(data, size);
++    if (fresh == nullptr) {
++        return false;
++    }
++    // The pattern offsets start at `patterns` and end where the first pattern starts.
++    const bool same
++        = same_layout(m, &fresh->module)
++          && nuade_same_bytes(m->data, data, size, m->track_lists, m->track_lists + 4 * BYTES_PER_LONG)
++          && nuade_same_bytes(m->data, data, size, m->patterns, (size_t)m->patterns + module_u32(m, m->patterns));
++    if (same) {
++        memcpy(m->data, data, size);
++    }
++    ao_destroy(fresh);
++    return same;
+ }
+diff --color -ruN orig/players/ashleyhogg/ah_module.c work/players/ashleyhogg/ah_module.c
+--- a/players/ashleyhogg/ah_module.c
++++ b/players/ashleyhogg/ah_module.c
+@@ -403,3 +403,38 @@
+     return (int)(player->family == AhFamily_New ? player->new_family.tables.subsong_count
+                                                 : player->old_family.tables.subsong_count);
+ }
++
++bool ah_replace_module(AhPlayer* player, const uint8_t* data, size_t size) {
++    AhMemory* m = &player->module;
++    if (size != m->size || !ah_probe(data, size)) {
++        return false;
++    }
++    const AhMemory edited = { .data = (uint8_t*)data, .size = m->size, .capacity = m->size };
++    if ((probe_new(&edited) ? AhFamily_New : AhFamily_Old) != player->family) {
++        return false;
++    }
++    if (player->family == AhFamily_New) {
++        const AhNewTables* t = &player->new_family.tables;
++        AhNew fresh = { 0 };
++        if (!ah_new_locate(&fresh, &edited) || memcmp(&fresh.tables, t, sizeof(*t)) != 0 // offsets only, no padding
++            || !nuade_same_bytes(m->data, data, size, t->songs, t->songs + 4 * (size_t)t->subsong_count)) {
++            return false;
++        }
++    } else {
++        const AhOldTables* t = &player->old_family.tables;
++        const AhOldVersion* v = &player->old_family.version;
++        AhOld fresh = { 0 };
++        // The copy is padded for the longest sample, the pattern offsets end where the first pattern starts.
++        if (!ah_old_locate(&fresh, &edited) || memcmp(&fresh.tables, t, sizeof(*t)) != 0
++            || fresh.version.music_on_all_voices != v->music_on_all_voices
++            || fresh.version.restart_offset != v->restart_offset || fresh.version.fade_command != v->fade_command
++            || ah_old_samples_end(&fresh, &edited) > m->capacity
++            || !nuade_same_bytes(m->data, data, size, t->songs, t->songs + 16 * (size_t)t->subsong_count)
++            || !nuade_same_bytes(m->data, data, size, t->pattern_offsets,
++                                 (size_t)t->pattern_base + ah_u32(m, t->pattern_offsets))) {
++            return false;
++        }
++    }
++    memcpy(m->data, data, size);
++    return true;
++}
+diff --color -ruN orig/players/coredesign/cd_module.c work/players/coredesign/cd_module.c
+--- a/players/coredesign/cd_module.c
++++ b/players/coredesign/cd_module.c
+@@ -297,6 +297,7 @@
+ 
+ bool cd_module_load(CdModule* module, const uint8_t* data, size_t size) {
+     memset(module, 0, sizeof(*module));
++    module->file_size = (uint32_t)size;
+     if (!load_hunk(&module->memory, data, size)) {
+         return false;
+     }
+diff --color -ruN orig/players/coredesign/coredesign.c work/players/coredesign/coredesign.c
+--- a/players/coredesign/coredesign.c
++++ b/players/coredesign/coredesign.c
+@@ -2,7 +2,9 @@
+ // Core Design player: the entry points of the player (create, start, tick, display) around the driver in cd_driver.c.
+ 
+ #include "cd_internal.h"
++#include "nuade_utils.h"
+ #include <stdlib.h>
++#include <string.h>
+ 
+ #define MAX_SUBSONGS 256 // the driver takes the subsong number as a byte
+ #define MAX_STRING 255
+@@ -117,4 +119,29 @@
+         *loop_length = size;
+     }
+     return true;
++}
++
++bool cd_replace_module(CdPlayer* player, const uint8_t* data, size_t size) {
++    const CdModule* m = &player->module;
++    CdModule fresh;
++    if (size != m->file_size || !cd_module_load(&fresh, data, size)) {
++        return false;
++    }
++    const uint8_t* old_bytes = m->memory.data;
++    const uint8_t* new_bytes = fresh.memory.data;
++    const uint32_t bytes = m->memory.size;
++    const CdTables* t = &m->tables;
++    // The songs' track offsets end where the first track starts, the pattern offsets where the first pattern starts.
++    // The three structs hold no padding.
++    const bool same = fresh.memory.size == bytes && memcmp(&fresh.header, &m->header, sizeof(m->header)) == 0
++                      && memcmp(&fresh.version, &m->version, sizeof(m->version)) == 0
++                      && memcmp(&fresh.tables, t, sizeof(*t)) == 0
++                      && nuade_same_bytes(old_bytes, new_bytes, bytes, t->songs, cd_read_song_track(&m->memory, t, 0, 0))
++                      && nuade_same_bytes(old_bytes, new_bytes, bytes, t->pattern_offsets,
++                                          cd_read_pattern(&m->memory, t, 0));
++    if (same) {
++        memcpy(player->module.memory.data, new_bytes, bytes);
++    }
++    cd_module_free(&fresh);
++    return same;
+ }
+diff --color -ruN orig/players/davidhanney/davidhanney.c work/players/davidhanney/davidhanney.c
+--- a/players/davidhanney/davidhanney.c
++++ b/players/davidhanney/davidhanney.c
+@@ -587,3 +587,30 @@
+     *loops = true;
+     return true;
+ }
++
++bool dh_replace_module(DhPlayer* player, const uint8_t* data, size_t size) {
++    const DhModule* m = &player->module;
++    if (size != m->size || !dh_probe(data, size)) {
++        return false;
++    }
++    const DhModule fresh = { .data = (uint8_t*)data, .size = m->size };
++    for (int64_t offset = FIRST_CHUNK; offset + CHUNK_HEADER <= (int64_t)size;) {
++        const uint32_t tag = module_u32(m, offset);
++        const uint32_t length = module_u32(m, offset + 4);
++        const int64_t body = offset + CHUNK_HEADER;
++        if (tag != module_u32(&fresh, offset) || length != module_u32(&fresh, offset + 4)) {
++            return false;
++        }
++        // A player holds the instruments and the row count of its pattern.
++        if ((tag == TAG_INFO && !nuade_same_bytes(m->data, data, size, (size_t)body, (size_t)body + length))
++            || (tag >> 8 == TAG_PATTERN >> 8 && module_u16(m, body) != module_u16(&fresh, body))) {
++            return false;
++        }
++        offset = body + length;
++    }
++    if (sequence_pattern(player, player->position) != module_u8(&fresh, player->sequence_base + player->position)) {
++        return false;
++    }
++    memcpy(player->module.data, data, size);
++    return true;
++}
+diff --color -ruN orig/players/desire/desire.c work/players/desire/desire.c
+--- a/players/desire/desire.c
++++ b/players/desire/desire.c
+@@ -3,6 +3,7 @@
+ 
+ #include "dsr_internal.h"
+ #include <stdlib.h>
++#include <string.h>
+ 
+ #define MAX_INSTRUMENTS 256 // the instrument number is a byte
+ 
+@@ -94,4 +95,23 @@
+     *data = (const int8_t*)m->data + ins.sample;
+     *length = size;
+     return true;
++}
++
++bool dsr_replace_module(DsrPlayer* player, const uint8_t* data, size_t size) {
++    const DsrModule* m = &player->module;
++    DsrModule fresh;
++    if (size != m->memory.size || !dsr_module_locate(&fresh, data, size)) {
++        return false;
++    }
++    const DsrVersion* a = &m->version;
++    const DsrVersion* b = &fresh.version;
++    const bool same = a->has_effect == b->has_effect && a->effect_mute_ticks == b->effect_mute_ticks
++                      && a->effect_resets_envelope == b->effect_resets_envelope && a->fade_step == b->fade_step
++                      && a->sample_shift == b->sample_shift && a->sample_skip == b->sample_skip
++                      && a->length_trim == b->length_trim && fresh.subsongs == m->subsongs
++                      && memcmp(&fresh.tables, &m->tables, sizeof(m->tables)) == 0; // offsets only, no padding
++    if (same) {
++        memcpy(player->module.owned, data, size);
++    }
++    return same;
+ }
+diff --color -ruN orig/players/dynamicsynthesizer/dynamicsynthesizer.c work/players/dynamicsynthesizer/dynamicsynthesizer.c
+--- a/players/dynamicsynthesizer/dynamicsynthesizer.c
++++ b/players/dynamicsynthesizer/dynamicsynthesizer.c
+@@ -136,3 +136,34 @@
+     *length = first;
+     return true;
+ }
++
++static bool same_version(const DnsVersion* a, const DnsVersion* b) {
++    return a->sequencer == b->sequencer && a->tick_length == b->tick_length && a->voices_first == b->voices_first
++           && a->new_position_skips_voices == b->new_position_skips_voices && a->end_is_exact == b->end_is_exact
++           && a->note_clears_sample_base == b->note_clears_sample_base
++           && a->age_counts_in_dma_step == b->age_counts_in_dma_step && a->silent_age == b->silent_age
++           && a->ages_start_silent == b->ages_start_silent && a->retrigger_releases == b->retrigger_releases
++           && a->note_off_guard == b->note_off_guard && a->note_unmaps_tracks == b->note_unmaps_tracks
++           && a->dma_note_state == b->dma_note_state && a->volume_mask == b->volume_mask
++           && a->volume_shift == b->volume_shift && a->song_offset_mask == b->song_offset_mask;
++}
++
++bool dns_replace_module(DnsPlayer* player, const uint8_t* data, size_t size) {
++    const DnsModule* m = &player->module;
++    DnsModule fresh;
++    if (size != m->memory.size || !dns_module_locate(&fresh, data, size)) {
++        return false;
++    }
++    // The track tables hold offsets only. The pattern pointers end where the first pattern starts.
++    const bool same = same_version(&m->version, &fresh.version) && fresh.periods == m->periods
++                      && fresh.songs == m->songs && fresh.instruments == m->instruments
++                      && fresh.first_pattern == m->first_pattern && fresh.pattern_table == m->pattern_table
++                      && fresh.pattern_count == m->pattern_count && fresh.rows == m->rows
++                      && memcmp(fresh.tracks, m->tracks, sizeof(m->tracks)) == 0 && fresh.link_base == m->link_base
++                      && fresh.subsongs == m->subsongs
++                      && nuade_same_bytes(m->memory.data, data, size, m->pattern_table, m->first_pattern);
++    if (same) {
++        memcpy(player->module.owned, data, size);
++    }
++    return same;
++}
+diff --color -ruN orig/players/legglessmusiceditor/legglessmusiceditor.c work/players/legglessmusiceditor/legglessmusiceditor.c
+--- a/players/legglessmusiceditor/legglessmusiceditor.c
++++ b/players/legglessmusiceditor/legglessmusiceditor.c
+@@ -9,6 +9,7 @@
+ #include "lme_internal.h"
+ #include "nuade_base.h"
+ #include "nuade_paula_channel.h"
++#include "nuade_utils.h"
+ #include <stdlib.h>
+ #include <string.h>
+ 
+@@ -497,4 +498,55 @@
+ LmeVoiceState lme_voice_state(const LmePlayer* player, int voice) {
+     const LmeVoice* v = &player->voices[voice];
+     return (LmeVoiceState) { .period = v->shown_period, .instrument = v->shown_instrument };
++}
++
++// Whether every voice can read the rest of its pattern: the validation reads patterns from their start only.
++static bool voices_read_on(const LmePlayer* player, const LmeModule* module) {
++    for (int i = 0; i < LME_VOICES; i++) {
++        const LmeVoice* voice = &player->voices[i];
++        uint32_t at = voice->pattern_pos;
++        LmeRead read = voice->in_pattern ? LmeRead_Event : LmeRead_PatternEnd;
++        while (read == LmeRead_Event) {
++            LmeEvent event = { 0 };
++            uint16_t period;
++            read = lme_read_event(module, &at, false, &event);
++            if (read != LmeRead_Event || event.stop) {
++                continue;
++            }
++            if ((event.has_instrument
++                 && (event.instrument >= module->instrument_count || !lme_instrument_ok(module, event.instrument)))
++                || !lme_note_period(event.note, voice->transpose, &period)) {
++                return false;
++            }
++        }
++        if (read != LmeRead_PatternEnd) {
++            return false;
++        }
++    }
++    return true;
++}
++
++bool lme_replace_module(LmePlayer* player, const uint8_t* data, size_t size) {
++    LmeModule* m = &player->module;
++    if (size != m->size) {
++        return false;
++    }
++    LmePlayer* fresh = lme_create(data, size);
++    if (fresh == nullptr) {
++        return false;
++    }
++    const LmeModule* f = &fresh->module;
++    // The header, the instruments' place and the position lists, up to the pattern events.
++    const bool same = f->subsong_count == m->subsong_count && f->instruments == m->instruments
++                      && f->instrument_count == m->instrument_count && f->pattern_table == m->pattern_table
++                      && f->pattern_count == m->pattern_count && f->pattern_data == m->pattern_data
++                      && f->samples == m->samples && nuade_same_bytes(m->bytes, data, size, 0, m->instruments)
++                      && nuade_same_bytes(m->bytes, data, size, m->pattern_table, m->pattern_data)
++                      && voices_read_on(player, f);
++    if (same) {
++        memcpy(player->bytes, data, size);
++        m->grid_ticks = f->grid_ticks;
++    }
++    lme_destroy(fresh);
++    return same;
+ }
+diff --color -ruN orig/players/maniacsofnoise/maniacsofnoise.c work/players/maniacsofnoise/maniacsofnoise.c
+--- a/players/maniacsofnoise/maniacsofnoise.c
++++ b/players/maniacsofnoise/maniacsofnoise.c
+@@ -4,6 +4,7 @@
+ // the voice replayers of all versions share, is here too.
+ 
+ #include "mon_internal.h"
++#include "nuade_utils.h"
+ #include <stdlib.h>
+ #include <string.h>
+ 
+@@ -200,4 +201,21 @@
+     }
+     const MonVoice* v = &player->voices[voice];
+     return (MonVoiceState) { .note = v->display_note, .instrument = v->display_instrument };
++}
++
++bool mon_replace_module(MonPlayer* player, const uint8_t* data, size_t size) {
++    MonModule* m = &player->module;
++    MonModule fresh;
++    if (size != m->size || !mon_locate(data, size, &fresh)) {
++        return false;
++    }
++    if (fresh.layout != m->layout || fresh.base != m->base || fresh.songs != m->songs
++        || fresh.subsong_count != m->subsong_count || fresh.instruments != m->instruments
++        || !nuade_same_bytes(m->bytes, data, size, m->songs,
++                             m->songs + (size_t)m->subsong_count * m->layout->song_stride)) {
++        return false;
++    }
++    memcpy(player->chip, data, size);
++    m->instrument_count = fresh.instrument_count;
++    return true;
+ }
+diff --color -ruN orig/players/markcooksey/markcooksey.c work/players/markcooksey/markcooksey.c
+--- a/players/markcooksey/markcooksey.c
++++ b/players/markcooksey/markcooksey.c
+@@ -31,6 +31,7 @@
+ #include "nuade_tracker.h"
+ #include "nuade_utils.h"
+ #include <stdlib.h>
++#include <string.h>
+ 
+ // McModule layout. The replayer starts with an entry table of `bra.w`; its position tells the build.
+ #define MAGIC_HEADER 0xD040D040u // add.w d0,d0 twice
+@@ -659,4 +660,29 @@
+ McVoiceState mc_voice_state(const McPlayer* player, int voice) {
+     const McVoice* v = &player->voices[voice];
+     return (McVoiceState) { .note = v->shown_note, .instrument = v->instrument_number };
++}
++
++bool mc_replace_module(McPlayer* player, const uint8_t* data, size_t size) {
++    const McModule* m = &player->module;
++    if (size != m->size) {
++        return false;
++    }
++    McPlayer* fresh = mc_create(data, size);
++    if (fresh == nullptr) {
++        return false;
++    }
++    const McModule* f = &fresh->module;
++    // The sequence offsets end where the first sequence starts.
++    const bool same
++        = f->flavor == m->flavor && f->subsongs == m->subsongs && f->subsong_count == m->subsong_count
++          && f->sequences == m->sequences && f->instruments == m->instruments && f->periods == m->periods
++          && f->samples == m->samples && f->state == m->state && f->voice_stride == m->voice_stride
++          && nuade_same_bytes(m->data, data, size, m->subsongs,
++                              m->subsongs + (size_t)m->subsong_count * SUBSONG_RECORD_SIZE)
++          && nuade_same_bytes(m->data, data, size, m->sequences, pc_relative_target(m, m->sequences));
++    if (same) {
++        memcpy(player->module.data, data, size);
++    }
++    mc_destroy(fresh);
++    return same;
+ }
+diff --color -ruN orig/players/markii/markii.c work/players/markii/markii.c
+--- a/players/markii/markii.c
++++ b/players/markii/markii.c
+@@ -10,6 +10,7 @@
+ #include "nuade_base.h"
+ #include "nuade_paula_channel.h"
+ #include <stdlib.h>
++#include <string.h>
+ 
+ #define MK2_DRY_RUN_TICKS 2000000u
+ #define MK2_DRY_RUN_LOOPS 2u
+@@ -340,4 +341,25 @@
+     *data = (const int8_t*)player->chip + start;
+     *length = (uint32_t)bytes;
+     return true;
++}
++
++bool mk2_replace_module(Mk2Player* player, const uint8_t* data, size_t size) {
++    if (size != player->module.size) {
++        return false;
++    }
++    Mk2Player* fresh = mk2_create(data, size);
++    if (fresh == nullptr) {
++        return false;
++    }
++    const Mk2Song* a = &player->song;
++    const Mk2Song* b = &fresh->song;
++    const bool same = fresh->module.layout == player->module.layout && a->sequence_start == b->sequence_start
++                      && a->sample_start == b->sample_start && a->data_start == b->data_start && a->rows == b->rows
++                      && a->block_size == b->block_size;
++    if (same) {
++        memcpy(player->chip, data, size);
++        player->initial = fresh->initial;
++    }
++    mk2_destroy(fresh);
++    return same;
+ }
+diff --color -ruN orig/players/synthpack/synthpack.c work/players/synthpack/synthpack.c
+--- a/players/synthpack/synthpack.c
++++ b/players/synthpack/synthpack.c
+@@ -202,3 +202,28 @@
+                                                         : sp_word_channel_voice(&player->words, (unsigned)voice);
+     return (SpVoiceState) { .note = v->note, .instrument = v->note >= 0 ? v->instrument : -1 };
+ }
++
++bool sp_replace_module(SpPlayer* player, const uint8_t* data, size_t size) {
++    SpLayout layout;
++    if (size != player->song.size || !sp_song_layout(data, size, &layout) || layout != player->layout) {
++        return false;
++    }
++    // The sequencer holds a position; in the layout with note lists a voice also holds its next event, so the offsets
++    // of the lists and the row of each event stay.
++    const uint8_t* old_bytes = player->song.data;
++    const uint32_t lists = SP_NOTES_OFFSET + (layout == SpLayout_Longs ? sp_u16(&player->song, SP_NOTES_OFFSET) : 0);
++    if (!nuade_same_bytes(old_bytes, data, size, 0, lists)) {
++        return false;
++    }
++    for (size_t row = (size_t)lists + 4; layout == SpLayout_Longs && row < size; row += SP_EVENT_SIZE) {
++        if (old_bytes[row] != data[row]) {
++            return false;
++        }
++    }
++    const SpMemory edited = { .data = (uint8_t*)data, .size = player->song.size };
++    if (!sp_validate(sp_layout_rules(layout), &edited, &player->set, player->subsong_count)) {
++        return false;
++    }
++    memcpy(player->song.data, data, size);
++    return true;
++}
+diff --color -ruN orig/src/nuade_utils.h work/src/nuade_utils.h
+--- a/src/nuade_utils.h
++++ b/src/nuade_utils.h
+@@ -4,6 +4,7 @@
+ 
+ #pragma once
+ 
++#include <stdbool.h>
+ #include <stdint.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -20,6 +21,17 @@
+ }
+ 
+ // Case-insensitive (ASCII) compare of at most `n` characters, like POSIX strncasecmp, which not every platform has.
++// Whether the bytes [from, to) of two modules of `size` bytes are the same; the part past the end is not compared, and
++// an empty range is the same (DEViLBOX, nuade-wasm/patches/0022: an edited module may not move a table).
++static inline bool nuade_same_bytes(const uint8_t* a, const uint8_t* b, size_t size, size_t from, size_t to) {
++    for (size_t i = from; i < to && i < size; i++) {
++        if (a[i] != b[i]) {
++            return false;
++        }
++    }
++    return true;
++}
++
+ static inline int nuade_strncasecmp(const char* a, const char* b, size_t n) {
+     for (size_t i = 0; i < n; i++) {
+         const int ca = (a[i] >= 'A' && a[i] <= 'Z') ? a[i] - 'A' + 'a' : (unsigned char)a[i];
