@@ -11,7 +11,7 @@
  *     Music, InStereo, Synthesis) takes the replayer's own track index and
  *     row (trackIndexCellEdits), never the grid's pattern number;
  *   - a registry engine with `gridCellEdits` takes each cell through its
- *     setCell(pattern, row, channel, note, instrument, effTyp, eff, volume);
+ *     setCell(pattern, row, channel, note, instrument, effTyp, eff, volume, effTyp2, eff2);
  *   - a `liveSwap` engine (David Whittaker) takes the whole edited module and plays on from the position it was at
  *     (engineModuleSwap.ts);
  *   - an eagleplayer song whose format re-encodes its whole module from
@@ -45,7 +45,7 @@ export interface LiveCellEdit {
 
 /** The setCell shape every `gridCellEdits` engine implements, in the grid's terms. */
 interface GridCellEngine {
-  setCell(pattern: number, row: number, channel: number, note: number, instrument: number, effTyp: number, eff: number, volume: number): void;
+  setCell(pattern: number, row: number, channel: number, note: number, instrument: number, effTyp: number, eff: number, volume: number, effTyp2?: number, eff2?: number): void;
 }
 
 /** The registry descriptor that plays `song` (what startNativeEngines starts), or null. */
@@ -253,6 +253,7 @@ export async function sendCellEditsToEngine(
           cell.note ?? 0, cell.instrument ?? 0,
           cell.effTyp ?? 0, cell.eff ?? 0,
           cell.volume ?? 0,
+          cell.effTyp2 ?? 0, cell.eff2 ?? 0,
         );
       }
       return;

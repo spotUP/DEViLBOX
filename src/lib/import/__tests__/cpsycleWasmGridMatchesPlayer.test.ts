@@ -1,7 +1,7 @@
 /**
  * The Psycle grid (cpsycle_grid.c, PATD chunks unpacked by the vendored beerz77 decoder) is the
  * music the cpsycle sequencer plays: every entry the sequencer plays (row-log hook in
- * sequencer.c execute_line) has the grid's note and machine at its pattern, row and track, and
+ * sequencer.c execute_line) has the grid's note, machine and commands at its pattern, row and track, and
  * every grid note on a played row is played. A save with no edit reopens to the same grid, and an
  * edited note survives save and reopen. Real songs (Psycle 1.x PSY3 files).
  */
@@ -39,13 +39,19 @@ describe('Psycle wasm grid matches the cpsycle sequencer', () => {
       m._free(ptr);
       expect(count).toBeGreaterThan(100);
       const bad: string[] = [];
+      let commands = 0;
       const played = new Map<string, Set<number>>();
       for (let i = 0; i < count; i++) {
-        const [pat, row, track, note, mach] = log.subarray(i * size, i * size + 5);
+        const [pat, row, track, note, mach, inst, cmd, param] = log.subarray(i * size, i * size + 8);
         const cell = grid.patterns[pat]?.[row]?.[track];
         if (!cell) { bad.push(`pattern ${pat} row ${row} track ${track} not in the grid`); continue; }
         const ins = mach === 255 ? 0 : mach + 1;
         if (cell.note !== trackerNote(note) || cell.instrument !== ins) bad.push(`pattern ${pat} row ${row} track ${track}: grid ${cell.note}/${cell.instrument} played ${trackerNote(note)}/${ins}`);
+        // a tweak or MIDI row: its note byte and parameter index are the second command
+        const special = note > 120 && note < 255 ? [note, inst] : [0, 0];
+        const want = [cmd, param, ...special], shown = [cell.effTyp, cell.eff, cell.effTyp2, cell.eff2];
+        if (cmd || param || special[0]) commands++;
+        if (shown.join() !== want.join()) bad.push(`pattern ${pat} row ${row} track ${track}: grid commands ${shown} played ${want}`);
         const k = `${pat}:${row}`;
         if (!played.has(k)) played.set(k, new Set());
         played.get(k)!.add(track);
@@ -54,6 +60,8 @@ describe('Psycle wasm grid matches the cpsycle sequencer', () => {
         const [pat, row] = k.split(':').map(Number);
         grid.patterns[pat][row].forEach((c, t) => { if (c.note !== 0 && !tracks.has(t)) bad.push(`pattern ${pat} row ${row} track ${t}: grid note ${c.note} not played`); });
       }
+      console.log(`[psycle] ${name}: ${count} entries, ${commands} with commands`);
+      expect(commands).toBeGreaterThan(0);
       expect(played.size).toBeGreaterThan(50);
       expect(bad.slice(0, 5)).toEqual([]);
     });
@@ -72,9 +80,26 @@ describe('Psycle wasm grid matches the cpsycle sequencer', () => {
       expect(back.patterns[p][row][0].instrument).toBe(1);
       expect(back.order).toEqual(grid.order);
     });
+
+    it(`${name}: a command and a tweak row survive save and reopen, a note replaces a tweak`, async () => {
+      const grid = await cpsycleGrid(bytes);
+      const edited = grid.patterns.map((p) => p.map((r) => r.map((c) => ({ ...c }))));
+      const p = grid.order[0];
+      Object.assign(edited[p][1][0], { note: 49, instrument: 2, effTyp: 0xfc, eff: 0x40, effTyp2: 0, eff2: 0 });
+      Object.assign(edited[p][2][0], { note: 0, instrument: 1, effTyp: 0x12, eff: 0x34, effTyp2: 121, eff2: 7 });
+      Object.assign(edited[p][3][0], { note: 0, instrument: 0, effTyp: 0xff, eff: 150, effTyp2: 0, eff2: 0 });
+      const saved = await cpsycleEdited(bytes, gridAsPatterns(edited, grid.channels));
+      expect(saved.warnings).toEqual([]);
+      const back = await cpsycleGrid(saved.data);
+      expect(back.patterns).toEqual(edited);
+      edited[p][2][0].note = 60; // the tweak is still in the second column: one of the two is lost, and said so
+      const both = await cpsycleEdited(saved.data, gridAsPatterns(edited, grid.channels));
+      expect(both.warnings).toHaveLength(1);
+      expect((await cpsycleGrid(both.data)).patterns[p][2][0]).toMatchObject({ note: 60, effTyp2: 0, eff2: 0 });
+    });
   }
 });
 
-function gridAsPatterns(patterns: { note: number; instrument: number }[][][], channels: number) {
+function gridAsPatterns(patterns: { note: number; instrument: number; effTyp?: number; eff?: number; effTyp2?: number; eff2?: number }[][][], channels: number) {
   return patterns.map((rows) => ({ channels: Array.from({ length: channels }, (_, ch) => ({ rows: rows.map((r) => r[ch]) })) }));
 }

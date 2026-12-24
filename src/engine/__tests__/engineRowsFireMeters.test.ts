@@ -40,6 +40,28 @@ vi.mock('@/stores/useNotificationStore', () => ({ notify: { success: vi.fn(), er
 
 const SONG = 'public/data/songs/ben-daglish-sid/terramex.bds';
 
+describe('engine-reported tempo', () => {
+  it('shows a Psycle song\'s own tempo command in the transport while it plays, and not on a DJ deck', async () => {
+    const file = readFileSync('public/data/songs/psycle/acidate.psy');
+    const { parsePsycleFile } = await import('@/lib/import/formats/CpsycleParser');
+    const { useTransportStore } = await import('@/stores/useTransportStore');
+    const replayer = new TrackerReplayer();
+    replayer.loadSong(await parsePsycleFile(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer, 'acidate.psy'));
+    const r = replayer as unknown as { playing: boolean; isDJDeck: boolean; engineTempoReported(speed: number, bpm: number): void };
+    const shown = () => { const { speed, bpm } = useTransportStore.getState(); return { speed, bpm }; };
+    r.playing = true;
+    r.engineTempoReported(3, 125);
+    r.engineTempoReported(6, 250);
+    expect(shown()).toEqual({ speed: 6, bpm: 250 });
+    r.isDJDeck = true;
+    r.engineTempoReported(3, 140);
+    r.isDJDeck = false;
+    r.playing = false;
+    r.engineTempoReported(3, 150);
+    expect(shown()).toEqual({ speed: 6, bpm: 250 });
+  });
+});
+
 describe('engine-reported rows drive the channel meters', () => {
   it('terramex.bds: one flash per note the engine plays, none from scheduler rows or level jumps', { timeout: 120000 }, async () => {
     const bytes = new Uint8Array(readFileSync(SONG));

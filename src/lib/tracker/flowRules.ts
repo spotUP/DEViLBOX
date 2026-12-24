@@ -39,6 +39,17 @@ function emsFlowEffect(typ: number, param: number): FlowEffect {
  */
 const noFlowEffect = (): FlowEffect => [0, 0];
 
+/**
+ * Psycle (cpsycle sequencer.c execute_global_commands): F3 jumps to an order, F2 breaks to a line of the next order.
+ * shortcut: tempo (FF, FE 0n) and loop (FE Bn) commands are not walked, and a tweak row whose value starts with F2 or F3
+ * reads as a jump; walk them when the time shown for a Psycle song has to be exact.
+ */
+function psycleFlowEffect(typ: number, param: number): FlowEffect {
+  if (typ === 0xf3) return [0xb, param];
+  if (typ === 0xf2) return [0xd, param];
+  return [0, 0];
+}
+
 const NATIVE_FLOW: Readonly<Record<string, FlowRules['native']>> = {
   ems: emsFlowEffect, davidHanney: noFlowEffect, fashionTracker: noFlowEffect,
 };
@@ -48,7 +59,7 @@ export function nativeFlowOf(formatId: string | undefined): FlowRules['native'] 
   return formatId === undefined ? undefined : NATIVE_FLOW[formatId];
 }
 
-export type FlowSong = Pick<TrackerSong, 'format'> & Partial<Pick<TrackerSong, 'uadePatternLayout'>>;
+export type FlowSong = Pick<TrackerSong, 'format'> & Partial<Pick<TrackerSong, 'uadePatternLayout' | 'psycleFileData'>>;
 
 /**
  * F00 is ignored where libopenmpt plays the song (OpenMPT Snd_fx.cpp SetSpeed:
@@ -69,7 +80,7 @@ const PATTERN_DELAY_NOTE_FORMATS: ReadonlySet<string> = new Set(['XM', 'S3M', 'I
 export function flowRules(song: FlowSong): FlowRules {
   const amiga = songUsesAmigaPeriods(song.format);
   const pt41 = song.uadePatternLayout?.formatId === 'pt41';
-  const native = nativeFlowOf(song.uadePatternLayout?.formatId);
+  const native = song.psycleFileData ? psycleFlowEffect : nativeFlowOf(song.uadePatternLayout?.formatId);
   return {
     f00Stops: pt41 || !F00_IGNORED.has(song.format),
     dxxBcd: (amiga && !native) || DXX_BCD_NOTE_FORMATS.has(song.format),

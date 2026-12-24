@@ -16,6 +16,8 @@ class CpsycleProcessor extends AudioWorkletProcessor {
     this.lastHeapBuffer = null;
     this.initializing = false;
     this.lastPosted = -1; // the row last told to the main thread
+    this.lastBpm = 0; // the tempo last told to it
+    this.lastLines = 0;
 
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
@@ -79,6 +81,12 @@ class CpsycleProcessor extends AudioWorkletProcessor {
           this.module._cpsycle_stop();
           this.lastPosted = -1;
           this.port.postMessage({ type: 'stopped' });
+        }
+        break;
+
+      case 'setCell':
+        if (this.module) {
+          this.module._cpsycle_set_cell(data.pattern, data.row, data.channel, data.note, data.instrument, data.effTyp, data.eff, data.effTyp2, data.eff2);
         }
         break;
 
@@ -221,9 +229,16 @@ class CpsycleProcessor extends AudioWorkletProcessor {
     this.lastHeapBuffer = null;
   }
 
-  /** Tell the main thread the replayer's own row, once per change; the pattern editor follows it. */
+  /** Tell the main thread the replayer's own row and tempo, once per change; the pattern editor follows it. */
   postPosition(songPos, row) {
     const at = songPos * 65536 + row;
+    // With every row, not only on a change: the main thread drops what arrives before the song counts as running.
+    const bpm = this.module._cpsycle_get_bpm(), linesPerBeat = this.module._cpsycle_get_lines_per_beat();
+    if (at !== this.lastPosted || bpm !== this.lastBpm || linesPerBeat !== this.lastLines) {
+      this.lastBpm = bpm;
+      this.lastLines = linesPerBeat;
+      this.port.postMessage({ type: 'tempo', bpm, linesPerBeat });
+    }
     if (at === this.lastPosted) return;
     this.lastPosted = at;
     this.port.postMessage({ type: 'position', songPos, row });

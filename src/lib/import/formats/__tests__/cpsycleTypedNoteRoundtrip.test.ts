@@ -1,5 +1,5 @@
 /**
- * Psycle typed-note round trip (docs/FORMAT_TYPED_NOTE_GRID.md): notes typed in the grid of a real PSY3 .psy song are
+ * Psycle typed-note round trip (docs/FORMAT_TYPED_NOTE_GRID.md): notes and a command typed in the grid of a real PSY3 .psy song are
  * saved by the product's native export (exportNativeSong, cpsycle route -> exportAsCpsycle -> cps_edit_save) and
  * read back in their cells after a reload through parsePsycleFile; every untouched cell reads back equal. One edit
  * changes an existing note, the other types a note into an empty cell of another channel.
@@ -40,18 +40,18 @@ describe('Psycle typed note round trip', () => {
     expect(a).not.toBeNull();
     const e = a!;
     let b: { ch: number; r: number } | null = null;
-    cells.forEach((c, ch) => c.forEach((cell, r) => { if (!b && ch !== e.ch && cell.note === 0 && cell.instrument === 0) b = { ch, r }; }));
+    cells.forEach((c, ch) => c.forEach((cell, r) => { if (!b && ch !== e.ch && cell.note === 0 && cell.instrument === 0 && !cell.effTyp && !cell.effTyp2) b = { ch, r }; }));
     expect(b).not.toBeNull();
     const f = b!;
 
     const typedA = cells[e.ch][e.r].note + 1;
-    const typedB = { note: 49, instrument: cells[e.ch][e.r].instrument }; // C-4 on the machine the song already uses
+    const typedB = { note: 49, instrument: cells[e.ch][e.r].instrument, effTyp: 0xfc, eff: 0x80 }; // C-4 on the machine the song already uses
     song.patterns[p].channels[e.ch].rows[e.r].note = typedA;
     Object.assign(song.patterns[p].channels[f.ch].rows[f.r], typedB);
 
     const got = rows(await load(await save(song)));
     expect(got[p][e.ch][e.r].note).toBe(typedA);
-    expect({ note: got[p][f.ch][f.r].note, instrument: got[p][f.ch][f.r].instrument }).toEqual(typedB);
+    expect({ note: got[p][f.ch][f.r].note, instrument: got[p][f.ch][f.r].instrument, effTyp: got[p][f.ch][f.r].effTyp, eff: got[p][f.ch][f.r].eff }).toEqual(typedB);
     got[p][e.ch][e.r] = before[p][e.ch][e.r];
     got[p][f.ch][f.r] = before[p][f.ch][f.r];
     expect(got).toEqual(before);

@@ -386,6 +386,17 @@ export function setEngineRowListener(cb: ((row: number, songPos?: number, channe
   _engineRowListener = cb;
 }
 
+/** The tempo a running engine reports (songs with tempo commands only the engine reads); a stopped engine's late report is dropped. */
+export function reportEngineTempo(key: string, speed: number, bpm: number): void {
+  if (_runningEngineKeys.has(key)) _engineTempoListener?.(speed, bpm);
+}
+
+let _engineTempoListener: ((speed: number, bpm: number) => void) | null = null;
+/** Every tempo a running engine reports (TrackerReplayer shows it in the transport); null clears. */
+export function setEngineTempoListener(cb: ((speed: number, bpm: number) => void) | null): void {
+  _engineTempoListener = cb;
+}
+
 /**
  * Unsubscribers for the position callbacks registered on engine start. The
  * engines are singletons: a callback left registered stays for the life of the
@@ -978,6 +989,10 @@ export async function startNativeEngines(
           // Also connect meters on first play
           try { getToneEngine().connectMeters(); } catch { /* ok */ }
           console.log(`[NativeEngineRouting] ${desc.key} position sync wired`);
+        }
+        const tempoSource = instance as unknown as { onTempoUpdate?: (cb: (t: { speed: number; bpm: number }) => void) => () => void };
+        if (tempoSource.onTempoUpdate) {
+          trackSubscription(tempoSource.onTempoUpdate((t) => reportEngineTempo(desc.key, t.speed, t.bpm)));
         }
 
         openEngineRouting(desc, instance, separationInputTone, isDJDeck, routedNativeEngines);

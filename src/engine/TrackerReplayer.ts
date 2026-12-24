@@ -105,6 +105,7 @@ import {
   runningEngineStartSeams,
   setNativePatternLoop,
   setEngineRowListener,
+  setEngineTempoListener,
   engineSubscriptionCount,
 } from './replayer/NativeEngineRouting';
 import { setRowsCarryNotes, ChannelMeterFeed } from './tone/channelMeterFeed';
@@ -1545,6 +1546,16 @@ export class TrackerReplayer {
     this._lastEngineMeterRows = [];
     setRowsCarryNotes(on);
     setEngineRowListener(on ? (row, songPos, channelRows) => this.engineRowReported(row, songPos ?? this.songPos, channelRows) : null);
+    setEngineTempoListener(on ? (speed, bpm) => this.engineTempoReported(speed, bpm) : null);
+  }
+
+  /** The engine's own tempo command: the transport shows it, and settleStartTempo puts the song's start tempo back on stop. */
+  private engineTempoReported(speed: number, bpm: number): void {
+    if (!this.playing || this.isDJDeck || (speed === this.speed && bpm === this.bpm)) return;
+    this.speed = speed;
+    this.bpm = bpm;
+    this.putTransportSpeed(speed);
+    this.putTransportBPM(bpm);
   }
 
   /** One engine position report: the row's notes flash when the engine reaches a row it was not on. */

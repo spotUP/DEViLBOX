@@ -1,5 +1,5 @@
 /**
- * CpsycleExporter.ts - the loaded PSY3 .psy file with the grid's notes and machines saved into it.
+ * CpsycleExporter.ts - the loaded PSY3 .psy file with the grid's notes, machines and commands saved into it.
  * The re-pack runs in wasm (cpsycle_grid.c cps_edit_save); this file only hands the grid over.
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';

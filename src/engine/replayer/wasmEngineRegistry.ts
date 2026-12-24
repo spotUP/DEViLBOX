@@ -439,6 +439,7 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     synthType: 'CpsycleSynth',
     suppressNotes: true,
     fileDataKey: 'psycleFileData',
+    gridCellEdits: true,
     loadMethod: 'loadTune',
     supportsPause: false,
     supportsResume: false,

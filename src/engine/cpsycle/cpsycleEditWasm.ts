@@ -20,7 +20,7 @@ export interface CpsycleEditModule {
   _cps_grid_pattern_count(): number;
   _cps_grid_pattern_rows(p: number): number;
   _cps_grid_pattern(p: number): number;
-  _cps_edit_set(p: number, row: number, ch: number, note: number, ins: number): number;
+  _cps_edit_set(p: number, row: number, ch: number, note: number, ins: number, cmd: number, param: number, special: number, aux: number): number;
   _cps_edit_key(note: number, ins: number): number;
   _cps_edit_save(): number;
   _cps_edit_saved_ptr(): number;
@@ -37,8 +37,9 @@ export interface CpsycleEditModule {
 }
 export type CreateCpsycleEdit = (opts?: { locateFile?: (f: string) => string }) => Promise<CpsycleEditModule>;
 
-/** Ints per grid cell in cpsycle_grid.c: tracker note, machine + 1, sampler instrument byte, command, parameter. */
-const CELL_INTS = 5;
+/** Ints per grid cell in cpsycle_grid.c: tracker note, machine + 1, sampler instrument byte, command, parameter,
+ * note byte of a tweak or MIDI row, its instrument byte. */
+const CELL_INTS = 7;
 
 const mod = singleLoad<CpsycleEditModule>();
 
@@ -100,8 +101,8 @@ export async function cpsycleGrid(bytes: Uint8Array, create?: CreateCpsycleEdit)
       const h = m.HEAP32;
       return Array.from({ length: rows }, (_, r) => Array.from({ length: channels }, (_, c): TrackerCell => {
         const o = base + (r * channels + c) * CELL_INTS;
-        // shortcut: sampler instrument byte and command/parameter are not shown; they stay in the file on save
-        return { note: h[o], instrument: h[o + 1], volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
+        // shortcut: a note's sampler instrument byte is not shown and stays in the file on save; show it when the grid has a column for it
+        return { note: h[o], instrument: h[o + 1], volume: 0, effTyp: h[o + 3], eff: h[o + 4], effTyp2: h[o + 5], eff2: h[o + 6] };
       }));
     });
     return { channels, order, patterns };
@@ -110,10 +111,13 @@ export async function cpsycleGrid(bytes: Uint8Array, create?: CreateCpsycleEdit)
   }
 }
 
-/** The .psy file with every grid cell's note and instrument written back; unchanged cells keep their bytes. */
+/** The effect fields may be missing: a missing one keeps the file's byte. */
+interface PsycleCell { note: number; instrument: number; effTyp?: number; eff?: number; effTyp2?: number; eff2?: number }
+
+/** The .psy file with every grid cell's note, machine and commands written back; unchanged cells keep their bytes. */
 export async function cpsycleEdited(
   bytes: Uint8Array,
-  patterns: ReadonlyArray<{ channels: ReadonlyArray<{ rows: ReadonlyArray<{ note: number; instrument: number }> }> }>,
+  patterns: ReadonlyArray<{ channels: ReadonlyArray<{ rows: ReadonlyArray<PsycleCell> }> }>,
   create?: CreateCpsycleEdit,
 ): Promise<{ data: Uint8Array; warnings: string[] }> {
   const m = await cpsycleEditModule(create);
@@ -121,8 +125,9 @@ export async function cpsycleEdited(
   try {
     const warnings: string[] = [];
     patterns.forEach((pat, p) => pat.channels.forEach((chan, ch) => chan.rows.forEach((cell, r) => {
-      const rc = m._cps_edit_set(p, r, ch, cell.note, cell.instrument);
+      const rc = m._cps_edit_set(p, r, ch, cell.note, cell.instrument, cell.effTyp ?? -1, cell.eff ?? -1, cell.effTyp2 ?? -1, cell.eff2 ?? -1);
       if (rc === -2) warnings.push(`Pattern ${p} row ${r} channel ${ch + 1}: note ${cell.note} has no Psycle encoding, kept as loaded`);
+      if (rc === -3) warnings.push(`Pattern ${p} row ${r} channel ${ch + 1}: the second command is not saved, Psycle holds one (79 to FE) only on a row without a note`);
     })));
     const size = m._cps_edit_save();
     if (size < 0) throw new Error(`Psycle save failed (${size})`);

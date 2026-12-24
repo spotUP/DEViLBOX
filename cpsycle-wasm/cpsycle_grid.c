@@ -7,15 +7,16 @@
  * Psycle grid (lines x song tracks x 5 bytes: note, inst, mach, cmd, param) that
  * psy_audio_convert_legacypattern turns into the player's event list.
  *
- * Edits change only the note and machine bytes whose decoded value differs; save re-packs
+ * Edits change only the bytes whose decoded value differs (cpsycle_put_cell in cpsycle_harness.c); save re-packs
  * each changed pattern with beerz77comp2 and splices the PATD chunk back into the file
  * bytes (the PSY3 saver is not part of this build). Every other byte stays as loaded.
  *
- * Grid cell (5 ints): tracker note (0 empty, 1..120 = note 0..119, 97 = release), machine + 1
- * (0 = none), sampler instrument byte (255 = none), command, parameter.
+ * Grid cell (7 ints): tracker note (0 empty, 1..120 = note 0..119, 97 = release), machine + 1
+ * (0 = none), sampler instrument byte (255 = none), command, parameter, then the note byte of a
+ * tweak, MIDI or unknown row (121..254, else 0) and its instrument byte (the parameter index).
  *
  * Row log: the sequencer hook (sequencer.c) records every played entry as
- * (pattern slot, row, track, raw note, raw machine) for the grid-matches-player test.
+ * (pattern slot, row, track, raw note, raw machine, instrument byte, command, parameter) for the grid-matches-player test.
  */
 #include <stdint.h>
 #include <stdlib.h>
@@ -31,12 +32,15 @@
 #include "song.h"
 
 #define EXPORT EMSCRIPTEN_KEEPALIVE
-#define CELL_INTS 5
+#define CELL_INTS 7
 #define MAX_PATD 1024
 
 extern int cpsycle_init(const uint8_t *data, uint32_t size);
 extern void cpsycle_stop(void);
 extern psy_audio_Song *cpsycle_current_song(void);
+extern int cpsycle_note_to_tracker(int n);
+extern int cpsycle_special_note(int n);
+extern int cpsycle_put_cell(unsigned char *b, int note, int ins, int cmd, int param, int special, int aux);
 extern void (*psy_audio_sequencer_rowlog_hook)(const psy_audio_Pattern *, const psy_audio_PatternEntry *);
 
 typedef struct {
@@ -63,29 +67,18 @@ static uint8_t *g_saved = NULL;
 static uint32_t rd32(uint32_t p) { return (uint32_t)g_file[p] | ((uint32_t)g_file[p + 1] << 8) | ((uint32_t)g_file[p + 2] << 16) | ((uint32_t)g_file[p + 3] << 24); }
 static void wr32(uint8_t *d, uint32_t v) { d[0] = v; d[1] = v >> 8; d[2] = v >> 16; d[3] = v >> 24; }
 
-static int note_to_tracker(int n) {
-	if (n == psy_audio_NOTECOMMANDS_RELEASE) return 97;
-	if (n < 120) return n + 1;
-	return 0; /* empty, tweaks and other commands stay in the file, not on the grid */
-}
-
-static int tracker_to_note(int t) {
-	if (t == 0) return 255;
-	if (t == 97) return psy_audio_NOTECOMMANDS_RELEASE;
-	if (t >= 1 && t <= 120) return t - 1;
-	return -1;
-}
-
 static unsigned char *cell_bytes(PatD *p, int row, int ch) { return p->raw + ((size_t)row * g_channels + ch) * EVENT_SIZE; }
 
 static void fill_cell(PatD *p, int row, int ch) {
 	unsigned char *b = cell_bytes(p, row, ch);
 	int32_t *c = p->cells + ((size_t)row * g_channels + ch) * CELL_INTS;
-	c[0] = note_to_tracker(b[0]);
+	c[0] = cpsycle_note_to_tracker(b[0]);
 	c[1] = b[2] == 255 ? 0 : b[2] + 1;
 	c[2] = b[1];
 	c[3] = b[3];
 	c[4] = b[4];
+	c[5] = cpsycle_special_note(b[0]);
+	c[6] = c[5] ? b[1] : 0;
 }
 
 void EXPORT cps_grid_close(void) {
@@ -167,26 +160,20 @@ int EXPORT cps_grid_pattern_count(void) {
 int EXPORT cps_grid_pattern_rows(int idx) { PatD *p = pat_by_index(idx); return p ? p->lines : 0; }
 int32_t *EXPORT cps_grid_pattern(int idx) { PatD *p = pat_by_index(idx); return p ? p->cells : NULL; }
 
-/* 0 set or unchanged; -1 out of range; -2 note has no Psycle encoding */
-int EXPORT cps_edit_set(int idx, int row, int ch, int note, int ins) {
+/* 0 set or unchanged; the negative codes of cpsycle_put_cell */
+int EXPORT cps_edit_set(int idx, int row, int ch, int note, int ins, int cmd, int param, int special, int aux) {
 	PatD *p = pat_by_index(idx);
-	unsigned char *b;
-	int32_t *c;
-	if (!p || row < 0 || row >= p->lines || ch < 0 || ch >= g_channels || ins < 0 || ins > 256) return -1;
+	unsigned char *b, before[EVENT_SIZE];
+	int rc;
+	if (!p || row < 0 || row >= p->lines || ch < 0 || ch >= g_channels) return -1;
 	b = cell_bytes(p, row, ch);
-	c = p->cells + ((size_t)row * g_channels + ch) * CELL_INTS;
-	if (note != c[0]) {
-		int n = tracker_to_note(note);
-		if (n < 0) return -2;
-		b[0] = (unsigned char)n;
+	memcpy(before, b, EVENT_SIZE);
+	rc = cpsycle_put_cell(b, note, ins, cmd, param, special, aux);
+	if (memcmp(before, b, EVENT_SIZE) != 0) {
 		p->dirty = 1;
+		fill_cell(p, row, ch);
 	}
-	if (ins != c[1]) {
-		b[2] = ins == 0 ? 255 : (unsigned char)(ins - 1);
-		p->dirty = 1;
-	}
-	fill_cell(p, row, ch);
-	return 0;
+	return rc;
 }
 
 /* Leaves one note in the song, for the keyboard: machine `ins` - 1 with the sampler instrument byte of the first note the
@@ -255,8 +242,8 @@ int EXPORT cps_edit_save(void) {
 
 uint8_t *EXPORT cps_edit_saved_ptr(void) { return g_saved; }
 
-/* row log: slot, row, track, note, mach */
-#define LOG_REC 5
+/* row log: slot, row, track, note, mach, inst, cmd, param */
+#define LOG_REC 8
 #define LOG_MAX 200000
 static int32_t *g_log = NULL;
 static int g_log_n = 0;
@@ -278,6 +265,9 @@ static void rowlog(const psy_audio_Pattern *pattern, const psy_audio_PatternEntr
 	r[2] = (int32_t)entry->track;
 	r[3] = ev ? ev->note : 255;
 	r[4] = ev ? ev->mach : 255;
+	r[5] = ev && ev->inst != psy_audio_NOTECOMMANDS_INST_EMPTY ? ev->inst : 255;
+	r[6] = ev ? ev->cmd : 0;
+	r[7] = ev ? ev->parameter : 0;
 	g_log_n++;
 }
 

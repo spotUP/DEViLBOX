@@ -219,6 +219,26 @@ Formats: protrekkr.
 - effTyp 65 (0x41), grid 41xx: 303 unit 1 volume. Parameter: volume = value / 255 (ramped).
 - effTyp 66 (0x42), grid 42xx: 303 unit 2 volume. Parameter: volume = value / 255 (ramped).
 
+### Psycle (any other number goes to the row's machine)
+
+Formats: cpsycle.
+
+- effTyp 121 (0x79), grid 79xx: second column: tweak. Parameter: parameter index; the first column holds the 16-bit value.
+- effTyp 122 (0x7A), grid 7Axx: second column: old tweak. Parameter: parameter index; the first column holds the 16-bit value.
+- effTyp 123 (0x7B), grid 7Bxx: second column: MIDI controller. Parameter: parameter meaning not documented.
+- effTyp 124 (0x7C), grid 7Cxx: second column: tweak slide. Parameter: parameter index; the first column holds the 16-bit value.
+- effTyp 240 (0xF0), grid F0xx: arpeggio. Parameter: parameter meaning not documented.
+- effTyp 241 (0xF1), grid F1xx: gate. Parameter: parameter meaning not documented.
+- effTyp 242 (0xF2), grid F2xx: break to line. Parameter: line of the next order position.
+- effTyp 243 (0xF3), grid F3xx: jump to order. Parameter: order position.
+- effTyp 248 (0xF8), grid F8xx: set panning. Parameter: parameter meaning not documented.
+- effTyp 250 (0xFA), grid FAxx: retrigger, continued. Parameter: parameter meaning not documented.
+- effTyp 251 (0xFB), grid FBxx: retrigger. Parameter: parameter meaning not documented.
+- effTyp 252 (0xFC), grid FCxx: set volume. Parameter: parameter meaning not documented.
+- effTyp 253 (0xFD), grid FDxx: note delay. Parameter: parameter meaning not documented.
+- effTyp 254 (0xFE), grid FExx: extended. Parameter: 01-0F = lines per beat, B0 = loop start, B1-BF = loop back 1-15 times, D1-DF = the row lasts 1-15 rows, D0 = no row delay, F0-FF = fine row delay.
+- effTyp 255 (0xFF), grid FFxx: set tempo. Parameter: beats per minute.
+
 ### Rob Hubbard
 
 Formats: robHubbard.

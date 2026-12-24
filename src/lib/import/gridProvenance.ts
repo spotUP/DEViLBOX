@@ -419,7 +419,7 @@ export const LIVE_WHILE_PLAYING_WHY: Record<string, string> = {
   digi: 'UADE refuses the file (DigiBooster plays through the native engine only)',
   pt3: 'not a G19 row (liveEditHeard runs UADE); note edits poke the running Bulba player module in aylet memory and patch the saved module, measured by pt3LiveEditLands.test.ts (D-Juice Plaintive, row 1 ch 0: 47 -> 52 heard as AY tone period). Instrument/volume/effect columns and notes on empty lines are not routed',
   mmdc: 'not a G19 row (direct grid, mmdcGridMatchesPlayer.test.ts); plays on nuade by engine swap, edit heard while playing measured by nuadeEditsAreHeard.test.ts (mmdc case: voice 2 +2 semitones from the edited row, 1.55 s)',
-  cpsycle: 'heard at the next play: both corpus songs (acidate, 8bit05) render silence in the WASM player, which has no native Windows plugins, so a swap could not be measured',
+  cpsycle: 'the cell goes into the running player (psycleTempoAndSampleRate.test.ts, measured on a tempo command); the sound of a note edit is not measured: both corpus songs (acidate, 8bit05) render silence in the WASM player, which has no native Windows plugins',
 };
 
 /** Why a LIVE_EDIT row is 'fail' (plan unit in thoughts/shared/plans/2026-10-06-fix-all-open.md, G19). */

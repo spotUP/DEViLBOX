@@ -41,8 +41,7 @@ export function isPsycleFormat(data: ArrayBuffer): boolean {
 /**
  * The song's beats per minute and lines per beat as the transport's BPM and speed: a row lasts exactly what cpsycle plays,
  * 60 / (bpm * lines) s. The BPM is the song's own where 24 / lines is a whole speed, as in ProTrekkrParser.
- * shortcut: tempo commands inside the song are not followed: the grid shows no Psycle commands and saves none, so an Fxx
- * cell would be an edit that is lost. Follow them when cpsycle_grid.c's command column is shown and written back.
+ * Tempo commands inside the song (FF, FE 0n) arrive while it plays: the worklet posts the sequencer's tempo (CpsycleEngine).
  */
 export function psycleTransportTempo(bpm: number, linesPerBeat: number): { speed: number; bpm: number } {
   if (24 % linesPerBeat === 0) return { speed: 24 / linesPerBeat, bpm };
@@ -93,6 +92,8 @@ export async function parsePsycleFile(
       pan: 0,
       instrumentId: null,
       color: null,
+      // Psycle's own command numbers, two hex digits each; tweak and MIDI rows show their note byte and parameter index in the second column
+      channelMeta: { importedFromMOD: false, effectCols: cells.some((row) => row[ch].effTyp2) ? 2 : 1, effectNotation: 'furnace' as const },
       rows: cells.map((row) => { const c = row[ch]; if (c.instrument > maxIns) maxIns = c.instrument; return c; }),
     })),
     importMetadata: {
