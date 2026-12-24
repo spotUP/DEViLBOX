@@ -1342,38 +1342,42 @@ void sawteeth_preview_resync(int ins) {
   }
 }
 
-/* Add all active voices into interleaved stereo out (LRLR...). Returns the
-   number of voices that were active. The caller zeroes out first. */
+/* Add one voice into interleaved stereo out (LRLR...). Returns 1 when the voice
+   was active, else 0. The caller zeroes out first. */
+int sawteeth_preview_render_voice(int h, float *out, int num_samples) {
+  if (h < 0 || h >= ST_MAX_PREVIEWS) return 0;
+  st_preview_t *p = &g_previews[h];
+  if (!p->used || !p->active) return 0;
+  int done = 0;
+  while (done < num_samples && p->active) {
+    if (p->pos >= p->sps) {
+      p->amp = clampf(p->amp + p->amp_step, 0.0f, 1.0f);
+      if (p->amp_step < 0 && p->amp <= 0.0f) { p->active = false; break; }
+      ins_ply_set_amp(&p->ip, p->amp * p->vel);
+      ins_ply_set_freq(&p->ip, g_engine.n2f[p->note]);
+      ins_ply_set_cut_off(&p->ip, 1.0f);
+      ins_ply_next(&p->ip, p->buf, p->sps, g_engine.n2f, g_engine.r2f);
+      p->pos = 0;
+    }
+    int avail = p->sps - p->pos;
+    int need = num_samples - done;
+    int n = avail < need ? avail : need;
+    for (int i = 0; i < n; i++) {
+      float sv = p->buf[p->pos + i];
+      if (sv != sv || sv > 2.0f || sv < -2.0f) sv = 0.0f;
+      sv *= 0.5f;   /* single voice: same headroom as a two-channel song mix */
+      out[(done + i) * 2]     += sv;
+      out[(done + i) * 2 + 1] += sv;
+    }
+    p->pos += n;
+    done += n;
+  }
+  return 1;
+}
+
+/* Add all active voices into out. Returns the number of voices that were active. */
 int sawteeth_preview_render(float *out, int num_samples) {
   int voices = 0;
-  for (int h = 0; h < ST_MAX_PREVIEWS; h++) {
-    st_preview_t *p = &g_previews[h];
-    if (!p->used || !p->active) continue;
-    voices++;
-    int done = 0;
-    while (done < num_samples && p->active) {
-      if (p->pos >= p->sps) {
-        p->amp = clampf(p->amp + p->amp_step, 0.0f, 1.0f);
-        if (p->amp_step < 0 && p->amp <= 0.0f) { p->active = false; break; }
-        ins_ply_set_amp(&p->ip, p->amp * p->vel);
-        ins_ply_set_freq(&p->ip, g_engine.n2f[p->note]);
-        ins_ply_set_cut_off(&p->ip, 1.0f);
-        ins_ply_next(&p->ip, p->buf, p->sps, g_engine.n2f, g_engine.r2f);
-        p->pos = 0;
-      }
-      int avail = p->sps - p->pos;
-      int need = num_samples - done;
-      int n = avail < need ? avail : need;
-      for (int i = 0; i < n; i++) {
-        float sv = p->buf[p->pos + i];
-        if (sv != sv || sv > 2.0f || sv < -2.0f) sv = 0.0f;
-        sv *= 0.5f;   /* single voice: same headroom as a two-channel song mix */
-        out[(done + i) * 2]     += sv;
-        out[(done + i) * 2 + 1] += sv;
-      }
-      p->pos += n;
-      done += n;
-    }
-  }
+  for (int h = 0; h < ST_MAX_PREVIEWS; h++) voices += sawteeth_preview_render_voice(h, out, num_samples);
   return voices;
 }

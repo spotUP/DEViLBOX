@@ -267,5 +267,6 @@ void sawteeth_preview_note_on(int handle, int note, int velocity);
 void sawteeth_preview_note_off(int handle);
 void sawteeth_preview_resync(int ins);
 int  sawteeth_preview_render(float *out, int num_samples);
+int  sawteeth_preview_render_voice(int handle, float *out, int num_samples);
 
 #endif /* SAWTEETH_H */

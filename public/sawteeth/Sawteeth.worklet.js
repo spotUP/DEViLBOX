@@ -27,6 +27,7 @@ class SawteethProcessor extends AudioWorkletProcessor {
     this.previewModule = null; // see previewHost()
     this.previewPtr = 0;
     this.previewBuf = null;
+    this.previewResamplers = []; // by voice handle; a voice has one from its creation to its end
     const silentL = new Float32Array(this.bufferSize), silentR = new Float32Array(this.bufferSize);
     this.grid = null; // { rowTicks, rows, restartRow } of the pattern grid; null = the song has none (keyboard preview)
     this.lastPosted = -1;
@@ -305,6 +306,7 @@ class SawteethProcessor extends AudioWorkletProcessor {
         const m = this.previewHost();
         const handle = m && typeof m._sawteeth_preview_create === 'function'
           ? m._sawteeth_preview_create(data.ins | 0) : -1;
+        if (handle >= 0) this.previewResamplers[handle] = newResampler();
         this.port.postMessage({ type: 'playerCreated', requestId: data.requestId, handle });
         break;
       }
@@ -325,6 +327,7 @@ class SawteethProcessor extends AudioWorkletProcessor {
         if (this.previewModule && typeof this.previewModule._sawteeth_preview_free === 'function') {
           this.previewModule._sawteeth_preview_free(data.handle);
         }
+        this.previewResamplers[data.handle] = undefined;
         break;
 
       case 'dispose':
@@ -549,16 +552,20 @@ class SawteethProcessor extends AudioWorkletProcessor {
     return n;
   }
 
-  renderPreviews(outL, outR, n) {
+  /** Each preview voice on the output of its handle (outputs[1 + handle]), so every instrument keeps its own volume and effects. */
+  renderPreviews(outputs, n) {
     const m = this.previewHost();
-    if (!m || !this.previewPtr || typeof m._sawteeth_preview_render !== 'function') return;
+    if (!m || !this.previewPtr || typeof m._sawteeth_preview_render_voice !== 'function') return;
     const heapF32 = m.HEAPF32 || (m.wasmMemory && new Float32Array(m.wasmMemory.buffer));
     if (!heapF32) return;
     if (!this.previewBuf || this.previewBuf.buffer !== heapF32.buffer) {
       this.previewBuf = new Float32Array(heapF32.buffer, this.previewPtr, this.bufferSize * 2);
     }
-    this.previewResampler ||= newResampler();
-    this.resampleInto(this.previewResampler, this.previewBuf, outL, outR, n, (frames) => m._sawteeth_preview_render(this.previewPtr, frames));
+    this.previewResamplers.forEach((resampler, voice) => {
+      const out = outputs[1 + voice];
+      if (!resampler || !out || out.length < 2) return;
+      this.resampleInto(resampler, this.previewBuf, out[0], out[1], n, (frames) => m._sawteeth_preview_render_voice(voice, this.previewPtr, frames));
+    });
   }
 
   /** Tell the main thread the replayer's own row, once per change; the pattern editor follows it. */
@@ -607,10 +614,9 @@ class SawteethProcessor extends AudioWorkletProcessor {
         }
       }
     }
-    // Keyboard preview voices leave on their own output (outputs[1]), so the
+    // Keyboard preview voices leave on their own outputs (outputs[1] and up), so the
     // song output is never doubled by them.
-    const preview = outputs[1];
-    if (preview && preview.length >= 2) this.renderPreviews(preview[0], preview[1], numSamples);
+    this.renderPreviews(outputs, numSamples);
     return true;
   }
 }

@@ -64,6 +64,9 @@ export const ST_PARAM = {
   LOOP: 10,
 } as const;
 
+/** ST_MAX_PREVIEWS in sawteeth.c */
+const PREVIEW_VOICES = 16;
+
 export class SawteethEngine extends WASMSingletonBase {
   private static instance: SawteethEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
@@ -107,8 +110,9 @@ export class SawteethEngine extends WASMSingletonBase {
     const ctx = this.audioContext;
 
     this.workletNode = new AudioWorkletNode(ctx, 'sawteeth-processor', {
-      outputChannelCount: [2, 2],
-      numberOfOutputs: 2,
+      // output 0 is the song, output 1 + handle a preview voice
+      outputChannelCount: Array<number>(1 + PREVIEW_VOICES).fill(2),
+      numberOfOutputs: 1 + PREVIEW_VOICES,
     });
 
     this.workletNode.port.onmessage = (event) => {
@@ -174,27 +178,14 @@ export class SawteethEngine extends WASMSingletonBase {
     this.workletNode.connect(this.output, 0);
   }
 
-  private _previewTarget: AudioNode | null = null;
-
-  /**
-   * The worklet's second output carries all preview voices mixed. It feeds one
-   * synth output at a time (the synth that played last), so the mix is not
-   * heard once per synth.
-   */
-  routePreviewTo(target: AudioNode): void {
-    if (!this.workletNode || this._previewTarget === target) return;
-    if (this._previewTarget) {
-      try { this.workletNode.disconnect(this._previewTarget, 1); } catch { /* already gone */ }
-    }
-    this.workletNode.connect(target, 1);
-    this._previewTarget = target;
+  /** Feed a preview voice to its synth's output. Every voice has a worklet output of its own. */
+  routePreviewTo(handle: number, target: AudioNode): void {
+    this.workletNode?.connect(target, 1 + handle);
   }
 
-  /** Stop feeding target (synth disposed). */
-  unroutePreview(target: AudioNode): void {
-    if (this._previewTarget !== target) return;
-    try { this.workletNode?.disconnect(target, 1); } catch { /* already gone */ }
-    this._previewTarget = null;
+  /** Stop feeding target (synth disposed): the handle goes to the next voice made. */
+  unroutePreview(handle: number, target: AudioNode): void {
+    try { this.workletNode?.disconnect(target, 1 + handle); } catch { /* already gone */ }
   }
 
   async loadTune(buffer: ArrayBuffer, grid: SawteethGridClock | null = null): Promise<void> {

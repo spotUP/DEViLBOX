@@ -8,8 +8,8 @@
  * Song playback does NOT come through here: the whole-song engine plays the
  * tune, and TrackerReplayer sets suppressNotes for Sawteeth (wasmEngineRegistry),
  * so pattern notes never reach triggerAttack. Only typed keys and MCP
- * trigger_note do. Preview voices leave the worklet on its second output, wired
- * to this synth's output; the first output (the song) stays on the engine.
+ * trigger_note do. Each preview voice leaves the worklet on an output of its own,
+ * wired to this synth's output; the first output (the song) stays on the engine.
  */
 
 import type { DevilboxSynth } from '@/types/synth';
@@ -52,6 +52,7 @@ export class SawteethSynth implements DevilboxSynth {
           return;
         }
         this._handle = handle;
+        if (handle >= 0) this.engine.routePreviewTo(handle, this.output);
         // No voice (no tune loaded): allow a later note to try again.
         if (handle < 0) this._setup = null;
       });
@@ -61,7 +62,6 @@ export class SawteethSynth implements DevilboxSynth {
 
   triggerAttack(note?: string | number, _time?: number, velocity?: number): void {
     if (this._disposed) return;
-    this.engine.routePreviewTo(this.output);
     if (this._handle >= 0) {
       const midi = typeof note === 'string' ? noteToMidi(note) : typeof note === 'number' ? note : 48;
       const vel = Math.max(64, Math.round((velocity ?? 1) * 127));
@@ -87,9 +87,11 @@ export class SawteethSynth implements DevilboxSynth {
   dispose(): void {
     if (this._disposed) return;
     this._disposed = true;
-    if (this._handle >= 0) this.engine.destroyPreviewPlayer(this._handle);
+    if (this._handle >= 0) {
+      this.engine.unroutePreview(this._handle, this.output);
+      this.engine.destroyPreviewPlayer(this._handle);
+    }
     this._handle = -1;
-    this.engine.unroutePreview(this.output);
     this.output.disconnect();
   }
 }
