@@ -2,33 +2,40 @@
  * quartetPsgGrid.ts - the Quartet PSG (.sqt, Atari ST YM-2149) tracker grid, read from the module's own voice streams.
  *
  * A .sqt file is a self-contained 68000 program (UADE wanted_team/Quartet_PSG calls it: init = file offset 0, play = 4).
- * Offset 0 is BRA.W to init. Init loads the song base with `lea pc@(d16),a0` (41FA), in one of two forms:
+ * Offset 0 is BRA.W to init. Init loads the song base with `lea pc@(d16),a0` (41FA), in one of three forms:
  *   pair   lea song0,a0; tst.w d0; beq; lea song1,a0                  (horror zombies from crypt.sqt)
  *   table  lea table,a0; asl.w #1,d0; adda.w a0@(0,d0.w),a0           (warlock_the_avenger.sqt; word offsets from table)
+ *   table  lea table,a0; add.w d0,d0; move.w a0@(0,d0.w),d0; lea a6@(0,d0.w),a0   (flimbo's quest.sqt; word offsets from a6)
+ * a6 is the module base every word table counts from (`lea pc@(d16),a6`, 4DFA): file offset 0, but 16 in flimbo's quest and
+ * -62 in time machine.
  * Song: 16-byte header (word at +4 = row step in sub-ticks, the gcd of the durations), then three voice streams back to
  * back: voice 0 starts at base+16, each next voice right after the previous voice's 'F' record.
- * Stream (play routine, 4 sub-ticks per play call): 12-byte big-endian records, command word first.
+ * Stream (play routine, 4 sub-ticks per play call; a slide moves by rate * 4 once per call): 12-byte big-endian records, command word first.
  *   'P' 0x50  +2 duration (sub-ticks), +4 long frequency F, +8 unused: note on
- *   'R' 0x52  +2 duration: rest (note-off cell when a note sounds)  'S' 0x53  +2 duration, +4 long target F, +8 long rate: slide, no retrigger
- *             (rate 0 onto the sounding F is a tie that holds the note; the grid shows no cell for it)
+ *   'R' 0x52  +2 duration: rest, no new note; the sounding one runs out by its own length and volume sequence (note-off cell)  'S' 0x53  +2 duration, +4 long target F, +8 long rate: slide, no retrigger
+ *             (rate 0 onto the sounding F is a tie that holds the note; the grid shows no cell for it). The cell shows the
+ *             speed as two effects, I and J: the high and low byte of the signed rate (every song's fits 16 bits).
  *   'V' 0x56  +8 long, only the low word (+10..+11) is read: it is 4 * instrument number, no time, no volume. Bytes +2..+9
  *             are never read by the player (editor leftovers) and stay byte-exact.
  *   'l' 0x6c  loop start                    'L' 0x4c  +8 word count: loop body runs count + 1 times
  *   'F' 0x46  back to the stream start (voice end)
  * Pitch: the replayer turns F into a YM period = 3579545 * 8 / F; on the ST's 2 MHz YM the tone is F / 229.09 Hz, and all
- * stored frequencies sit on that equal-tempered table. The grid note is the nearest MIDI note (octave unverified by ear).
+ * stored frequencies are the Quartet editor's own (quartetEditorFreq). The grid note is the nearest MIDI note (octave unverified by ear).
  *
  * Layers (docs/FORMAT_COMMAND_STREAM_GRID.md): `blockRows` carry every voice stream byte-exact, one carrier cell per two
  * bytes (cutoff = 2, period = byte 0, pan = byte 1). The display grid is carrier-less, one row per header step.
  * A record reached by several loop passes is listed once per pass in `placements`.
  *
- * Instruments (decode: thoughts/spot/2026-11-13-quartet-v-decode.md): at note-on the player reads the word table of file
+ * Instruments (decode: thoughts/spot/2026-11-13-quartet-v-decode.md): at note-on the player reads the word table of a6
  * offsets (init-adjacent code `lea table,a2` = 45fa disp, followed by 3472 1000) at the voice's V number and copies the
  * 14-byte definition it points to. The grid's instrument column = V number + 1; a note before any V is instrument 0 (id 1).
  */
 import type { Pattern, TrackerCell } from '@/types';
 import { cellFieldsEqual } from '@/engine/uade/UADEPatternEncoder';
 import { midiToNoteValue, noteValueToMidi, NOTE_OFF_VALUE } from '@/lib/tracker/noteValue';
+import { joEffectsOf, joSetEffects } from './jesperOlsenCells';
+import { quartetEditorFreq } from './quartetStGrid';
+import { QST_FX } from './quartetStEffectGlyphs';
 
 export const QUARTET_ROWS_PER_PATTERN = 64;
 const VOICES = 3;
@@ -51,12 +58,19 @@ export function quartetFreqToNote(freq: number): number {
   return midiToNoteValue(Math.round(69 + 12 * Math.log2(freq / FREQ_PER_HZ / 440)));
 }
 
-/** Stored frequency long for a grid note; re-imports to the same note. */
+const NOTE_AT_64K = quartetFreqToNote(0x10000);
+
+/** The frequency long the Quartet editor stores for a grid note; re-imports to the same note. */
 export function quartetNoteToFreq(note: number): number | null {
-  const midi = noteValueToMidi(note);
-  if (midi === null) return null;
-  const f = Math.round(FREQ_PER_HZ * 440 * Math.pow(2, (midi - 69) / 12));
-  return f > 0 && f <= 0xffffffff ? f : null;
+  if (noteValueToMidi(note) === null) return null;
+  const f = quartetEditorFreq(note - NOTE_AT_64K);
+  return quartetFreqToNote(f) === note ? f : null;
+}
+
+/** File offset a6 points to: the module's word tables hold offsets from here. */
+function moduleBase(buf: Uint8Array): number {
+  for (let p = 0; p + 4 <= buf.length && p < 0x1000; p += 2) if (u16(buf, p) === 0x4dfa) return p + 2 + s16(buf, p + 2);
+  return 0;
 }
 
 /** File offsets of the songs the init routine can select, in subsong order; [] when the code shape is not recognised. */
@@ -67,11 +81,14 @@ export function quartetSongBases(buf: Uint8Array): number[] {
   for (let p = init; p >= 0 && p + 16 < buf.length && p < init + 0x40; p += 2) {
     if (u16(buf, p) !== 0x41fa) continue;
     const a = p + 2 + s16(buf, p + 2);
-    if (u16(buf, p + 4) === 0xe340 && u16(buf, p + 6) === 0xd0f0) {
-      // word offsets from the table; the table ends where the first song starts
+    const fromTable = u16(buf, p + 4) === 0xe340 && u16(buf, p + 6) === 0xd0f0;
+    const fromBase = u16(buf, p + 4) === 0xd040 && u16(buf, p + 6) === 0x3030 && u16(buf, p + 10) === 0x41f6;
+    if (fromTable || fromBase) {
+      // word offsets from the table or from a6; the table ends where the first song starts
+      const from = fromTable ? a : moduleBase(buf);
       const out: number[] = [];
       for (let i = 0; a + i * 2 + 2 <= buf.length; i++) {
-        const t = a + s16(buf, a + i * 2);
+        const t = from + s16(buf, a + i * 2);
         // entries ascend; the first one that does not is padding after the real table (warlock: 5 songs, then 0xe96 repeated)
         if (!valid(t) || t <= a + i * 2 || (out.length && (a + i * 2 >= Math.min(...out) || t <= out[out.length - 1]))) break;
         out.push(t);
@@ -125,22 +142,33 @@ export interface QuartetPlacement {
   vOffset: number | null;
   /** instrument column value: V number + 1 */
   instrument: number;
+  /** slide speed the cell shows; null for a note and for a tie, which has none of its own */
+  rate: number | null;
+}
+
+/** The signed slide speed a cell's I and J effects stand for, or null when it has none or another effect. */
+function slideSpeed(cell: TrackerCell): number | null {
+  const effects = new Map(joEffectsOf(cell));
+  const hi = effects.get(QST_FX.slideHigh), lo = effects.get(QST_FX.slideLow);
+  if (effects.size === 0 || effects.size !== joEffectsOf(cell).length || effects.size !== Number(hi !== undefined) + Number(lo !== undefined)) return null;
+  return ((((hi ?? 0) & 0xff) << 24) >> 16) | ((lo ?? 0) & 0xff);
 }
 
 export interface QuartetInstrumentDef { number: number; offset: number; name: string }
 
 const INSTR_LEN = 14;
 
-/** The word table of instrument-definition file offsets; entries run until an odd or out-of-file entry or the first definition. */
+/** File offsets of the instrument definitions, from the player's word table; entries run until an odd or out-of-file entry or the first definition. */
 export function quartetInstrumentOffsets(buf: Uint8Array): number[] {
   for (let p = 0; p + 8 <= buf.length && p < 0x2000; p += 2) {
     if (u16(buf, p) !== 0x45fa || u16(buf, p + 4) !== 0x3472 || u16(buf, p + 6) !== 0x1000) continue;
     const a = p + 2 + s16(buf, p + 2);
+    const from = moduleBase(buf);
     const out: number[] = [];
     let lowest = Infinity;
     for (let i = 0; a + i * 2 + 2 <= buf.length && a + i * 2 < lowest; i++) {
-      const o = u16(buf, a + i * 2);
-      if ((o & 1) || o + INSTR_LEN > buf.length) break;
+      const o = from + u16(buf, a + i * 2);
+      if ((o & 1) || o < 0 || o + INSTR_LEN > buf.length) break;
       out.push(o);
       lowest = Math.min(lowest, o);
     }
@@ -178,6 +206,21 @@ export interface QuartetGrid {
   subsongs: number;
 }
 
+interface LoopEntry { at: number; left: number }
+
+/**
+ * Each voice's loop stack. The init routine of warlock the avenger (0x11c) loads a1 with the rest stream after it has set voice A's
+ * stack from it, so voices B and C get the same stack (0xa3c + 600) and count each other's loop passes down.
+ */
+function loopStacks(buf: Uint8Array): LoopEntry[][] {
+  const a: LoopEntry[] = [], b: LoopEntry[] = [];
+  for (let p = 0; p < 0x400; p += 2) {
+    // move.l a1,58(a0); lea rest(pc),a1; move.l a1,50(a0)
+    if (u16(buf, p) === 0x2149 && u16(buf, p + 2) === 58 && u16(buf, p + 4) === 0x43fa && u16(buf, p + 8) === 0x2149 && u16(buf, p + 10) === 50) return [a, b, b];
+  }
+  return [a, b, []];
+}
+
 export function buildQuartetGrid(buf: Uint8Array, sourceFile: string, subsong = 0): QuartetGrid | null {
   const bases = quartetSongBases(buf);
   const base = bases[Math.min(Math.max(0, subsong), bases.length - 1)];
@@ -195,68 +238,81 @@ export function buildQuartetGrid(buf: Uint8Array, sourceFile: string, subsong = 
   const curF: Array<number | null> = spans.map(() => null);
   const lastPl: Array<QuartetPlacement | null> = spans.map(() => null);
 
-  // One pass of a voice stream from sub-tick t0; returns the sub-tick it ends on.
-  const runPass = (v: number, t0: number): number => {
-    const { start, end } = spans[v];
-    const loops: Array<{ at: number; done: number }> = [];
-    let t = t0, p = start, steps = 0;
-    while (p + REC <= end && steps++ < MAX_STEPS && t / step < MAX_ROWS) {
-      const cmd = u16(buf, p);
-      if (cmd === CMD.F) break;
-      if (cmd === CMD.LOOP_START) { loops.push({ at: p + REC, done: 0 }); p += REC; continue; }
-      if (cmd === CMD.LOOP_END) {
-        const top = loops[loops.length - 1];
-        if (top && top.done < u16(buf, p + 8)) { top.done++; p = top.at; continue; }
-        loops.pop(); p += REC; continue;
-      }
-      if (cmd === CMD.V) {
-        curV[v] = { offset: p, number: u16(buf, p + 10) >> 2 };
-        usedNumbers.add(curV[v]!.number);
-        p += REC; continue;
-      }
-      const freq = u32(buf, p + 4);
-      // S at rate 0 onto the sounding frequency is a tie, not a note: no cell; it follows the tied note's cell on edit
-      if (cmd === CMD.S && s32(buf, p + 8) === 0 && freq === curF[v] && lastPl[v]) {
-        placements.push({ ...lastPl[v]!, offset: p, slide: true });
-        t += u16(buf, p + 2); p += REC; continue;
-      }
-      if (cmd === CMD.P || cmd === CMD.S) {
-        curF[v] = freq;
-        const row = Math.floor(t / step);
+  const stacks = loopStacks(buf);
+  const streams = spans.map(({ start }) => ({ p: start, t: 0, passStart: 0, steps: 0, depth: 0, passLen: null as number | null }));
+
+  // The record a voice stands on. Its pass ends at 'F', which goes back to the stream start.
+  const runRecord = (v: number): void => {
+    const s = streams[v];
+    const cmd = u16(buf, s.p);
+    if (cmd === CMD.F || s.p + REC > buf.length || s.steps++ >= MAX_STEPS || s.t / step >= MAX_ROWS) {
+      s.passLen ??= s.t;
+      if (s.t <= s.passStart || s.t / step >= MAX_ROWS) s.t = Infinity; // nothing more to come
+      s.p = spans[v].start; s.passStart = s.t; s.steps = 0;
+      return;
+    }
+    if (cmd === CMD.LOOP_START) { s.p += REC; stacks[v][s.depth++] = { at: s.p, left: 0 }; return; }
+    if (cmd === CMD.LOOP_END) {
+      const top = s.depth > 0 ? stacks[v][s.depth - 1] : null;
+      const left = top ? (top.left || u16(buf, s.p + 8) + 1) - 1 : 0;
+      if (top && left) { top.left = left; s.p = top.at; return; }
+      if (top) s.depth--;
+      s.p += REC; return;
+    }
+    if (cmd === CMD.V) {
+      curV[v] = { offset: s.p, number: u16(buf, s.p + 10) >> 2 };
+      usedNumbers.add(curV[v]!.number);
+      s.p += REC; return;
+    }
+    const freq = u32(buf, s.p + 4);
+    // S at rate 0 onto the sounding frequency is a tie, not a note: no cell; it follows the tied note's cell on edit
+    if (cmd === CMD.S && s32(buf, s.p + 8) === 0 && freq === curF[v] && lastPl[v]) {
+      placements.push({ ...lastPl[v]!, offset: s.p, slide: true, rate: null });
+      s.t += u16(buf, s.p + 2); s.p += REC; return;
+    }
+    if (cmd === CMD.P || cmd === CMD.S) {
+      curF[v] = freq;
+      const row = Math.floor(s.t / step);
+      const line = timelines[v];
+      while (line.length <= row) line.push(emptyCell());
+      if (!line[row].note) {
+        const note = quartetFreqToNote(u32(buf, s.p + 4));
+        const instrument = (curV[v]?.number ?? 0) + 1;
+        if (!curV[v]) usedNumbers.add(0);
+        line[row] = { ...emptyCell(), note, instrument };
+        if (cmd === CMD.S) joSetEffects(line[row], [[QST_FX.slideHigh, buf[s.p + 10]], [QST_FX.slideLow, buf[s.p + 11]]]);
+        lastPl[v] = { voice: v, row, offset: s.p, note, slide: cmd === CMD.S, vOffset: curV[v]?.offset ?? null, instrument, rate: cmd === CMD.S ? s32(buf, s.p + 8) : null };
+        placements.push(lastPl[v]!);
+      } else lastPl[v] = null;
+    }
+    if (cmd === CMD.R) {
+      // A rest after a sounding note starts no new note (note-on is skipped in state 'R'); the instrument's own length ends the sound: note-off.
+      if (curF[v] !== null) {
+        const row = Math.floor(s.t / step);
         const line = timelines[v];
         while (line.length <= row) line.push(emptyCell());
-        if (!line[row].note) {
-          const note = quartetFreqToNote(u32(buf, p + 4));
-          const instrument = (curV[v]?.number ?? 0) + 1;
-          if (!curV[v]) usedNumbers.add(0);
-          line[row] = { ...emptyCell(), note, instrument, effTyp: cmd === CMD.S ? 3 : 0 };
-          lastPl[v] = { voice: v, row, offset: p, note, slide: cmd === CMD.S, vOffset: curV[v]?.offset ?? null, instrument };
-          placements.push(lastPl[v]!);
-        } else lastPl[v] = null;
+        if (!line[row].note) line[row] = { ...emptyCell(), note: NOTE_OFF_VALUE };
       }
-      if (cmd === CMD.R) {
-        // A rest after a sounding note silences the voice (play routine skips the tone write in state 'R'): note-off.
-        if (curF[v] !== null) {
-          const row = Math.floor(t / step);
-          const line = timelines[v];
-          while (line.length <= row) line.push(emptyCell());
-          if (!line[row].note) line[row] = { ...emptyCell(), note: NOTE_OFF_VALUE };
-        }
-        curF[v] = null; lastPl[v] = null;
-      }
-      if (cmd === CMD.P || cmd === CMD.S || cmd === CMD.R) t += u16(buf, p + 2);
-      p += REC;
+      curF[v] = null; lastPl[v] = null;
     }
-    return t;
+    if (cmd === CMD.P || cmd === CMD.S || cmd === CMD.R) s.t += u16(buf, s.p + 2);
+    s.p += REC;
   };
 
-  const passLen = spans.map((_, v) => runPass(v, 0));
-  const ticks = Math.max(step, ...passLen);
-  // a voice that ends restarts its own stream ('F'), so shorter voices loop until the longest pass is full
-  spans.forEach((_, v) => {
-    let t = passLen[v];
-    while (passLen[v] > 0 && t < ticks) { const e = runPass(v, t); if (e <= t) break; t = e; }
+  // A voice without any 'P' is replaced by the player's built-in rest stream (init): it plays nothing and sets no length.
+  const sounding = spans.map(({ start, end }) => {
+    for (let p = start; p < end; p += REC) if (u16(buf, p) === CMD.P) return true;
+    return false;
   });
+  // The player's order: sub-tick by sub-tick, voice A first. A voice that ends starts again until the longest first pass is full.
+  const playing = streams.flatMap((_, v) => (sounding[v] ? [v] : []));
+  const lengthSoFar = (): number => Math.max(step, ...playing.map(v => streams[v].passLen ?? Infinity));
+  while (playing.length) {
+    const next = playing.reduce((a, v) => (streams[v].t < streams[a].t ? v : a));
+    if (streams[next].t >= lengthSoFar()) break;
+    runRecord(next);
+  }
+  const ticks = lengthSoFar();
   const table = quartetInstrumentOffsets(buf);
   const instruments: QuartetInstrumentDef[] = [...usedNumbers].sort((a, b) => a - b)
     .filter(n => n < table.length)
@@ -291,7 +347,7 @@ export interface QuartetEditResult { data: Uint8Array; patched: number; warnings
 
 /**
  * Write the grid's note edits into the module: a changed note becomes the stored frequency long of its 'P' / 'S' record.
- * A changed instrument rewrites the low word of the governing 'V' record (number * 4). Cells played from the same record must agree; any other changed cell is reported, not written.
+ * A changed slide speed (I, J) becomes the rate long of its 'S' record. A changed instrument rewrites the low word of the governing 'V' record (number * 4). Cells played from the same record must agree; any other changed cell is reported, not written.
  */
 export function applyQuartetGridEdits(source: Uint8Array, edited: Pattern[], subsong = 0): QuartetEditResult {
   const out = new Uint8Array(source);
@@ -301,12 +357,15 @@ export function applyQuartetGridEdits(source: Uint8Array, edited: Pattern[], sub
     edited[Math.floor(row / QUARTET_ROWS_PER_PATTERN)]?.channels[voice]?.rows[row % QUARTET_ROWS_PER_PATTERN];
   const warnings: string[] = [];
   const wanted = new Map<number, Set<number>>();
+  const wantedRate = new Map<number, Set<number>>();
   const wantedV = new Map<number, Set<number>>();
   const tableLen = quartetInstrumentOffsets(source).length;
-  const placed = new Set<string>();
+  /** `voice:row` of every stored note; true where the cell's slide speed is written too */
+  const placed = new Map<string, boolean>();
   for (const pl of base.placements) {
-    placed.add(`${pl.voice}:${pl.row}`);
+    const key = `${pl.voice}:${pl.row}`;
     const cell = cellAt(pl.voice, pl.row);
+    placed.set(key, placed.get(key) || (!!cell && pl.rate !== null && slideSpeed(cell) !== null));
     if (!cell) continue;
     if ((cell.instrument ?? 0) !== pl.instrument) {
       const n = (cell.instrument ?? 0) - 1;
@@ -316,6 +375,11 @@ export function applyQuartetGridEdits(source: Uint8Array, edited: Pattern[], sub
         if (!wantedV.has(pl.vOffset)) wantedV.set(pl.vOffset, new Set());
         wantedV.get(pl.vOffset)!.add(n);
       }
+    }
+    const speed = pl.rate === null ? null : slideSpeed(cell);
+    if (speed !== null && speed !== pl.rate) {
+      if (!wantedRate.has(pl.offset)) wantedRate.set(pl.offset, new Set());
+      wantedRate.get(pl.offset)!.add(speed);
     }
     if (cell.note === pl.note) continue;
     const f = (cell.note ?? 0) > 0 ? quartetNoteToFreq(cell.note ?? 0) : null;
@@ -328,6 +392,12 @@ export function applyQuartetGridEdits(source: Uint8Array, edited: Pattern[], sub
     if (set.size !== 1) { warnings.push(`record at ${offset}: cells that play it were edited to different notes; not written`); continue; }
     const f = [...set][0];
     out[offset + 4] = (f >>> 24) & 0xff; out[offset + 5] = (f >>> 16) & 0xff; out[offset + 6] = (f >>> 8) & 0xff; out[offset + 7] = f & 0xff;
+    patched++;
+  }
+  for (const [offset, set] of wantedRate) {
+    if (set.size !== 1) { warnings.push(`record at ${offset}: cells that play it were given different slide speeds; not written`); continue; }
+    const rate = [...set][0], sign = rate < 0 ? 0xff : 0;
+    out.set([sign, sign, (rate >> 8) & 0xff, rate & 0xff], offset + 8);
     patched++;
   }
   // all notes played under one V record share its instrument; the cells that read it must agree
@@ -350,9 +420,13 @@ export function applyQuartetGridEdits(source: Uint8Array, edited: Pattern[], sub
   edited.forEach((pat, p) => pat.channels.forEach((chn, v) => chn.rows.forEach((cell, r) => {
     const row = p * QUARTET_ROWS_PER_PATTERN + r;
     const was = base.patterns[p]?.channels[v]?.rows[r] ?? emptyCell();
-    if (placed.has(`${v}:${row}`)) { if (!cellFieldsEqual({ ...cell, note: was.note, instrument: was.instrument }, was)) stray++; }
+    const speedWritten = placed.get(`${v}:${row}`);
+    if (speedWritten !== undefined) {
+      const { effTyp, eff, effTyp2, eff2 } = speedWritten ? was : cell;
+      if (!cellFieldsEqual({ ...cell, note: was.note, instrument: was.instrument, effTyp, eff, effTyp2, eff2 }, was)) stray++;
+    }
     else if (!cellFieldsEqual(cell, was)) stray++;
   })));
-  if (stray > 0) warnings.push(`${stray} edited cell(s) change more than a stored note; not written (the stream would change length)`);
+  if (stray > 0) warnings.push(`${stray} edited cell(s) change more than a stored note, instrument or slide speed; not written (the stream would change length)`);
   return { data: out, patched, warnings };
 }

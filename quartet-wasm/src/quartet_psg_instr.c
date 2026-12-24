@@ -3,7 +3,7 @@
  *
  * A .sqt is a 68000 program; at note-on it copies a 14-byte definition into the voice and runs a
  * per-frame routine over it (horror zombies from crypt.sqt: note-on 0x52a, frame 0x63e). This file
- * runs that frame routine with the note period as 0 and logs, per frame, the YM volume and the
+ * runs that frame routine with the note period as 0 and logs, per frame that is heard, the YM volume and the
  * period offset, so the importer can turn them into Furnace AY macros. Field decode:
  * thoughts/spot/2026-11-13-quartet-v-decode.md.
  *
@@ -27,6 +27,23 @@ static int vol_table(const uint8_t *b, int len) {
   return -1;
 }
 
+/* a6, the base the module's word tables count from: `lea pc@(d16),fp`. File offset 0 in most modules, 16 in flimbo's
+ * quest, -62 in time machine. */
+static int module_base(const uint8_t *b, int len) {
+  for (int p = 0; p + 4 <= len && p < 0x1000; p += 2)
+    if (u16(b, p) == 0x4dfa) return p + 2 + (int16_t)u16(b, p + 2);
+  return 0;
+}
+
+/* A later player (flimbo's quest, 0x712) plays every song note one volume step lower than its sequence says:
+ * `cmpi.b #1,26(a4); beq; tst.b d0; beq; subq.b #1,d0`. State 1 is its sound effects, a note is state 2. */
+static int plays_one_lower(const uint8_t *b, int len) {
+  static const uint8_t code[] = { 0x0c, 0x2c, 0, 1, 0, 0x1a, 0x67, 6, 0x4a, 0, 0x67, 2, 0x53, 0 };
+  for (int p = 0; p + (int)sizeof code <= len && p < 0x2000; p += 2)
+    if (!memcmp(b + p, code, sizeof code)) return 1;
+  return 0;
+}
+
 typedef struct { int len, c14, c15, c16, dir, rc, ptr, period, vol; } State;
 
 /*
@@ -43,25 +60,30 @@ int qpsg_decode_instrument(const uint8_t *b, int len, int def, int32_t *out) {
   if (vt < 0) return -1;
   int vi = vt + 2 * (int8_t)d[10];
   if (vi < 0 || vi + 2 > len) return -1;
-  int seq = u16(b, vi);
-  if (seq >= len) return -1;
+  int seq = module_base(b, len) + u16(b, vi);
+  if (seq < 0 || seq >= len) return -1;
 
   const int hold = d[12] & 1, flip = d[12] & 2, step = (int16_t)u16(d, 4);
   State s = { d[0], d[1], d[11], d[13], (int8_t)d[8], d[9], seq, 0, b[seq] };
   State seen[MAX_FRAMES];
-  int n = 0, loop = -1;
+  int n = 0, loop = -1, lower = plays_one_lower(b, len);
+  int heard = 0; /* the play call that starts a note runs one frame of it before it writes the YM */
   int32_t *vol = out + 4, *pit = out + 4 + MAX_FRAMES;
 
   for (;;) {
-    State key = s;
-    if (hold) { key.len = 0; key.rc = 0; } /* hold never reads them */
-    for (int i = 0; i < n; i++) if (!memcmp(&seen[i], &key, sizeof key)) { loop = i; break; }
-    if (loop >= 0 || n == MAX_FRAMES) break;
-    seen[n] = key;
-    vol[n] = s.vol < 0 ? 0 : s.vol & 15; /* -1: the voice was silenced */
-    pit[n] = (int16_t)s.period;
-    n++;
-    if (s.vol < 0) break; /* silenced last frame */
+    if (heard) {
+      State key = s;
+      if (hold) { key.len = 0; key.rc = 0; } /* hold never reads them */
+      for (int i = 0; i < n; i++) if (!memcmp(&seen[i], &key, sizeof key)) { loop = i; break; }
+      if (loop >= 0 || n == MAX_FRAMES) break;
+      seen[n] = key;
+      vol[n] = s.vol < 0 ? 0 : s.vol & 15; /* -1: the voice was silenced */
+      if (lower && vol[n]) vol[n]--;
+      pit[n] = (int16_t)s.period;
+      n++;
+      if (s.vol < 0) break; /* silenced last frame */
+    }
+    heard = 1;
 
     /* the frame routine */
     if (s.len == 0 && !hold) { s.vol = -1; continue; }

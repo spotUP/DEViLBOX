@@ -642,7 +642,7 @@ export const WALK_GRIDS: Record<string, string> = {
   sidmon1: 'src/engine/__tests__/sidmon1GridMatchesUade.test.ts',
   ronKlaren: 'src/lib/import/formats/__tests__/ronKlarenTickExactNuade.test.ts',
   soundFactory: 'src/lib/import/formats/__tests__/soundFactoryTickExactNuade.test.ts',
-  // All three Quartet forms: this test is Quartet ST; PCM is quartetTickExactNuade, PSG quartetPsgGridMatchesUade (note-ons only).
+  // All three Quartet forms: this test is Quartet ST; PCM is quartetTickExactNuade, PSG quartetPsgTickExactUade.
   quartet: 'src/lib/import/formats/__tests__/quartetStTickExactUade.test.ts',
   fred: 'src/lib/import/__tests__/fredEditorGridMatchesPlayer.test.ts',
   robHubbard: 'src/engine/__tests__/robHubbardGridIsPlayersWalk.test.ts',

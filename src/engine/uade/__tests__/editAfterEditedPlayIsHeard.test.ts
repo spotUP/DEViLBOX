@@ -250,4 +250,37 @@ describe('edits in a song that plays on UADE from chip RAM', () => {
     engine.play();
     expect(await edits(), 'after stop and play').toEqual([openedNote - 1, field, pcm]);
   }, 240_000);
+
+  it('are kept in a module whose player writes sample addresses into it at the start', async () => {
+    await importSong('public/data/songs/future-composer-bsi/song.bsi');
+    const { liveTrackerSong } = await import('@/lib/song/liveSong');
+    const { playingDescriptor } = await import('@/engine/replayer/liveCellEdits');
+    const { engineLoadArgs } = await import('@/engine/replayer/NativeEngineRouting');
+    const song = liveTrackerSong();
+    const { engine, proc } = await engineOnWorklet();
+    const { data, args } = await engineLoadArgs(song, playingDescriptor(song)!, false);
+    await engine.loadTune(data, ...(args as []));
+    engine.play();
+    const editor = new UADEChipEditor(engine);
+    const base = await editor.getModuleBase();
+    const at = (offset: number, length: number) => engine.readMemory(base + offset, length);
+    const RECORDS = 0x4408, SAMPLES = 0x47fc; // the player's init: 64 records of 16 bytes, the sample address first
+    const file = new Uint8Array(data as ArrayBuffer).slice();
+    const pointer = [...await at(RECORDS, 4)];
+    expect(pointer, 'the player wrote the address').not.toEqual([...file.subarray(RECORDS, RECORDS + 4)]);
+
+    const field = file[RECORDS + 15]! ^ 0x01, pcm = file[SAMPLES + 2]! ^ 0x01;
+    await editor.writeU8(base + RECORDS + 15, field);
+    engine.setInstrumentSample(base + SAMPLES + 2, new Uint8Array([pcm]));
+    await editor.writeU8(base + RECORDS + 3, pointer[3]!); // an address: never into the file
+
+    engine.stop(); // the next play reads the song file again, as the loop does
+    engine.play();
+    render(proc, 1);
+    expect([(await at(RECORDS + 15, 1))[0], (await at(SAMPLES + 2, 1))[0]], 'after stop and play').toEqual([field, pcm]);
+    expect([...await at(RECORDS, 4)]).toEqual(pointer);
+    const kept = (proc as unknown as { _lastData: Uint8Array })._lastData;
+    file[RECORDS + 15] = field; file[SAMPLES + 2] = pcm;
+    expect(new Uint8Array(kept), 'the song file differs by the two edits only').toEqual(file);
+  }, 240_000);
 });

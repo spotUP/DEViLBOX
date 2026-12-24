@@ -47,6 +47,7 @@ class UADEProcessor extends AudioWorkletProcessor {
     this._songFiles = new Set();         // /uade-relative paths written for the loaded song (module + companions)
     this._songBasename = null;           // module file name of the loaded song
     this._moduleAt = -1;                 // chip RAM address of the module (_moduleAddress)
+    this._pointerBytes = new Set();      // file offsets the player filled with addresses (_moduleAddress)
     this._stderrTail = [];             // last UADE stderr lines, reported with a refused load
 
     // Float32 output buffers allocated in WASM heap
@@ -895,7 +896,22 @@ class UADEProcessor extends AudioWorkletProcessor {
       const base = ((a << 24) | (b << 16) | (c << 8) | d) >>> 0;
       this._wasm._uade_wasm_read_memory(base, ptr, data.byteLength);
       const there = this._wasm.HEAPU8.subarray(ptr, ptr + data.byteLength);
-      return data.every((v, i) => v === there[i]) ? base : -1;
+      // A player may write addresses into its module at init (FutureComposer-BSI: the sample address in each of its 64
+      // instrument records). Every other byte has to be the file's.
+      const pointers = new Set();
+      const isPointer = (p) => {
+        if (p < 0 || p + 4 > data.byteLength) return false;
+        const to = ((there[p] << 24) | (there[p + 1] << 16) | (there[p + 2] << 8) | there[p + 3]) >>> 0;
+        return to >= base && to <= base + data.byteLength;
+      };
+      for (let i = 0; i < data.byteLength; i++) {
+        if (data[i] === there[i]) continue;
+        const longs = [(i & ~1) - 2, i & ~1].filter(isPointer);
+        if (!longs.length) return -1;
+        for (const p of longs) for (let k = 0; k < 4; k++) pointers.add(p + k);
+      }
+      this._pointerBytes = pointers;
+      return base;
     } finally { this._wasm._free(ptr); }
   }
 
@@ -907,6 +923,8 @@ class UADEProcessor extends AudioWorkletProcessor {
   _keepInSongFile(addr, bytes, fileOffset) {
     const at = fileOffset ?? (this._moduleAt >= 0 ? addr - this._moduleAt : -1);
     if (!this._lastData || at < 0 || at + bytes.length > this._lastData.length) return -1;
+    // The file holds no address there: the player makes it again at the next start.
+    if (fileOffset === undefined && bytes.some((_, i) => this._pointerBytes.has(at + i))) return -1;
     this._lastData.set(bytes, at);
     const fs = this._wasm.FS;
     if (fs && this._songBasename) {

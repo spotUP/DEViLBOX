@@ -32,20 +32,21 @@ describe('Quartet PSG instrument macros (quartet-wasm)', () => {
     expect(ins.wave).toBe(1);
     expect(ins.octaveDown).toBe(false);
     // length byte 0xf0: 240 frames sounding, then the frame routine silences the voice; no loop
-    expect(ins.volume.length).toBe(buf[def] + 2);
+    expect(ins.volume.length).toBe(buf[def] + 1);
     expect(ins.volume[ins.volume.length - 1]).toBe(0);
     expect(ins.loop).toBe(-1);
     // volume sequence 8 from the word table at 0x916, one step per 6 frames (speed byte +11);
-    // the note-on writes seq[0] and the first step reads seq[0] again
+    // the note-on writes seq[0], the first step reads seq[0] again, and the note-on call already runs the first frame
+    // (quartetPsgTickExactUade.test.ts)
     const seq = u16(0x916 + 2 * buf[def + 10]);
     expect(seq).toBe(0x9a7);
     const speed = buf[def + 11];
-    expect(ins.volume.slice(0, speed + 1)).toEqual(Array(speed + 1).fill(buf[seq] & 15));
-    expect(ins.volume[2 * speed]).toBe(buf[seq + 1] & 15);
+    expect(ins.volume.slice(0, 2 * speed - 1)).toEqual(Array(2 * speed - 1).fill(buf[seq] & 15));
+    expect(ins.volume[2 * speed - 1]).toBe(buf[seq + 1] & 15);
     // direction 0xff: period grows by the step word (1) every rate (3) frames, reset each restart (+1 = 4 frames)
     const step = u16(def + 4), rate = buf[def + 13], interval = buf[def + 1];
     expect([step, rate, interval]).toEqual([1, 3, 4]);
-    expect(ins.period.slice(0, 9)).toEqual([0, 0, 0, 1, 1, 0, 1, 1, 1]);
+    expect(ins.period.slice(0, 8)).toEqual([0, 0, 1, 1, 0, 1, 1, 1]);
     // the rate counter is not reset by a restart, so a 4-frame restart window can hold two moves of a 3-frame rate
     expect(Math.max(...ins.period)).toBe(2 * step);
   });

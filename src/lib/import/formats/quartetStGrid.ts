@@ -71,10 +71,12 @@ const EDITOR_FREQ: Readonly<Record<number, number>> = {
   8: 0x1965e, 15: 0x260de, 18: 0x2d412, 20: 0x32cbc, 21: 0x35d12, 22: 0x39046, 25: 0x43ce2, 27: 0x4c1bc,
 };
 
+/** The frequency long the editor stores k semitones above $10000 (Quartet PSG songs hold the same values). */
+export const quartetEditorFreq = (k: number): number => EDITOR_FREQ[k] ?? Math.floor(65536 * 2 ** (k / 12));
+
 /** The frequency long the editor stores for a grid note, or null when the player has no pitch for it. */
 export function quartetStNoteToFreq(note: number): number | null {
-  const k = note - NOTE_AT_64K;
-  const freq = EDITOR_FREQ[k] ?? Math.floor(65536 * 2 ** (k / 12));
+  const freq = quartetEditorFreq(note - NOTE_AT_64K);
   return quartetStFreqToNote(freq) === note ? freq : null;
 }
 
