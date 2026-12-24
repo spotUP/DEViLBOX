@@ -62,7 +62,7 @@ export function parseHowieDaviesFile(buffer: ArrayBuffer, filename: string, samp
   // Instrument n + 1 is the driver's sample record n, as the grid's instrument column names it.
   const instruments: InstrumentConfig[] = samples?.length
     ? samplerInstrumentsOf(samples)
-    : [{ id: 1, name: 'HD Sample', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig];
+    : [{ id: 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig];
 
   const displayName = authorName ? `${moduleName} — ${authorName} [HowieDavies]` : `${moduleName} [HowieDavies]`;
 

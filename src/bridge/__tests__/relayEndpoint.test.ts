@@ -1,5 +1,7 @@
 /**
- * The status badges probe the relay where the bridge connects to it.
+ * The status badges probe the relay where the bridge connects to it, and only
+ * on a local page: the relay refuses the hosted page on purpose, which the
+ * badges showed as the error "MCP relay unreachable" (owner, 2026-12-24).
  *
  * On the HTTPS live page the badges opened `ws://devilbox.uprough.net:4003/probe`
  * every 15 s and the browser refused each one as Mixed Content (40+ console
@@ -30,17 +32,29 @@ describe('the relay address', () => {
 describe('the status badges', () => {
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-  it('probe the bridge address, not the page host', { timeout: 30000 }, async () => {
+  const renderAt = async (url: string) => {
     const opened: string[] = [];
-    class FakeSocket { onopen: (() => void) | null = null; onerror: (() => void) | null = null; constructor(url: string) { opened.push(url); } close() {} }
+    class FakeSocket { onopen: (() => void) | null = null; onerror: (() => void) | null = null; constructor(u: string) { opened.push(u); queueMicrotask(() => this.onopen?.()); } close() {} }
+    const health = vi.fn(async () => new Response('ok', { status: 200 }));
     vi.stubGlobal('WebSocket', FakeSocket);
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('ok', { status: 200 })));
-    // The live page: a public HTTPS host, where ws://<host> is Mixed Content.
-    (window as unknown as { happyDOM?: { setURL(u: string): void } }).happyDOM?.setURL('https://devilbox.uprough.net/');
+    vi.stubGlobal('fetch', health);
+    (window as unknown as { happyDOM?: { setURL(u: string): void } }).happyDOM?.setURL(url);
     const { ServerStatusBadges } = await import('@/components/layout/ServerStatusBadges');
-    render(React.createElement(ServerStatusBadges));
-    await vi.waitFor(() => expect(opened.length).toBeGreaterThan(0));
+    const view = render(React.createElement(ServerStatusBadges));
+    await view.findByTitle('All services OK');
+    return { opened, view };
+  };
+
+  it('probe the bridge address on a local page', { timeout: 30000 }, async () => {
+    const { opened, view } = await renderAt('http://localhost:5174/');
     expect(opened).toEqual([RELAY_PROBE_URL]);
-    for (const url of opened) expect(url).not.toContain(window.location.hostname === 'localhost' ? 'nohost' : window.location.hostname);
+    expect(view.queryByTitle('WS: MCP relay connected')).not.toBeNull();
+  });
+
+  it('leave the relay out on the hosted page, which it refuses on purpose', { timeout: 30000 }, async () => {
+    const { opened, view } = await renderAt('https://devilbox.uprough.net/');
+    expect(opened).toEqual([]);
+    expect(view.queryByTitle(/^WS:/)).toBeNull();
+    expect(view.queryByTitle(/^API:/)).not.toBeNull();
   });
 });

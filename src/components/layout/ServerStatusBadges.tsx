@@ -12,7 +12,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { useAudioStore } from '@stores/useAudioStore';
-import { RELAY_PROBE_URL } from '@/bridge/relayEndpoint';
+import { RELAY_PROBE_URL, isLocalPage } from '@/bridge/relayEndpoint';
 
 // ── Types ─────────────────────────────────────────────────────────────
 
@@ -41,7 +41,9 @@ async function checkExpressHealth(): Promise<ServiceState> {
   }
 }
 
-function checkWebSocket(): Promise<ServiceState> {
+/** The relay refuses the hosted page on purpose (MCPBridge does not connect there either), so there it is no service to report. */
+function checkWebSocket(): Promise<ServiceState | null> {
+  if (!isLocalPage()) return Promise.resolve(null);
   return new Promise((resolve) => {
     try {
       // The address the bridge itself connects to (relayEndpoint.ts). Probing
@@ -103,7 +105,7 @@ export const ServerStatusBadges: React.FC = () => {
 
   const [services, setServices] = useState<ServiceState[]>([
     { label: 'API', status: 'checking', detail: 'Checking...' },
-    { label: 'WS', status: 'checking', detail: 'Checking...' },
+    ...(isLocalPage() ? [{ label: 'WS', status: 'checking' as const, detail: 'Checking...' }] : []),
     getAudioState(contextState),
   ]);
   const [expanded, setExpanded] = useState(false);
@@ -116,16 +118,9 @@ export const ServerStatusBadges: React.FC = () => {
       checkWebSocket(),
     ]);
     setServices((prev) => {
-      const audio = getAudioState(useAudioStore.getState().contextState);
+      const next = [apiState, ...(wsState ? [wsState] : []), getAudioState(useAudioStore.getState().contextState)];
       // Only update if something actually changed
-      if (
-        prev[0].status === apiState.status &&
-        prev[1].status === wsState.status &&
-        prev[2].status === audio.status
-      ) {
-        return prev;
-      }
-      return [apiState, wsState, audio];
+      return next.every((s, i) => s.status === prev[i].status) ? prev : next;
     });
   }, []);
 
@@ -143,8 +138,9 @@ export const ServerStatusBadges: React.FC = () => {
   useEffect(() => {
     setServices((prev) => {
       const audio = getAudioState(contextState);
-      if (prev[2].status === audio.status && prev[2].detail === audio.detail) return prev;
-      return [prev[0], prev[1], audio];
+      const last = prev[prev.length - 1];
+      if (last.status === audio.status && last.detail === audio.detail) return prev;
+      return [...prev.slice(0, -1), audio];
     });
   }, [contextState]);
 
