@@ -20,7 +20,7 @@ class YMF271Processor extends MameChipProcessor {
       case 'programChange':
         // Selects the algorithm
         if (this.synth) {
-          this.synth.setParameter(1, data.program / 15.0);
+          this.synth.setParameter(1, data.program);
         }
         return true;
     }

@@ -385,7 +385,7 @@ export class SP0250Synth extends MAMEBaseSynth {
 
     this.workletNode.port.postMessage({
       type: 'noteOn',
-      note: _note,
+      note,
       velocity: Math.floor(_velocity * 127),
     });
 

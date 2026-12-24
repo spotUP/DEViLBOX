@@ -139,7 +139,7 @@ export class YMF271Synth extends MAMEBaseSynth {
     this.post({
       type: 'setParameter',
       paramId: YMF271Param.ALGORITHM,
-      value: alg / 15.0,
+      value: alg,
     });
   }
 
@@ -151,7 +151,7 @@ export class YMF271Synth extends MAMEBaseSynth {
     this.post({
       type: 'setParameter',
       paramId: YMF271Param.FEEDBACK,
-      value: fb / 7.0,
+      value: fb,
     });
   }
 
@@ -163,7 +163,7 @@ export class YMF271Synth extends MAMEBaseSynth {
     this.workletNode.port.postMessage({
       type: 'setParameter',
       paramId: YMF271Param.PMS,
-      value: fms / 7.0,
+      value: fms,
     });
   }
 
@@ -175,7 +175,7 @@ export class YMF271Synth extends MAMEBaseSynth {
     this.workletNode.port.postMessage({
       type: 'setParameter',
       paramId: YMF271Param.AMS,
-      value: ams / 3.0,
+      value: ams,
     });
   }
 
@@ -310,14 +310,14 @@ export class YMF271Synth extends MAMEBaseSynth {
    * Set LFO frequency
    */
   setLFOFrequency(freq: number): void {
-    this.setParameterById(YMF271Param.LFO_FREQ, freq / 255.0);
+    this.setParameterById(YMF271Param.LFO_FREQ, freq);
   }
 
   /**
    * Set LFO waveform (0-3)
    */
   setLFOWaveform(wave: number): void {
-    this.setParameterById(YMF271Param.LFO_WAVE, wave / 3.0);
+    this.setParameterById(YMF271Param.LFO_WAVE, wave);
   }
 
   // ===========================================================================
@@ -380,31 +380,31 @@ export class YMF271Synth extends MAMEBaseSynth {
   }
 
   setWaveform(wave: number): void {
-    this.setParameterById(YMF271Param.WAVEFORM, wave / 6.0);
+    this.setParameterById(YMF271Param.WAVEFORM, wave);
   }
 
   setAttackRate(ar: number): void {
-    this.setParameterById(YMF271Param.AR, ar / 31.0);
+    this.setParameterById(YMF271Param.AR, ar);
   }
 
   setDecay1Rate(d1r: number): void {
-    this.setParameterById(YMF271Param.D1R, d1r / 31.0);
+    this.setParameterById(YMF271Param.D1R, d1r);
   }
 
   setDecay2Rate(d2r: number): void {
-    this.setParameterById(YMF271Param.D2R, d2r / 31.0);
+    this.setParameterById(YMF271Param.D2R, d2r);
   }
 
   setReleaseRate(rr: number): void {
-    this.setParameterById(YMF271Param.RR, rr / 15.0);
+    this.setParameterById(YMF271Param.RR, rr);
   }
 
   setTotalLevel(tl: number): void {
-    this.setParameterById(YMF271Param.TL, tl / 127.0);
+    this.setParameterById(YMF271Param.TL, tl);
   }
 
   setMultiple(mul: number): void {
-    this.setParameterById(YMF271Param.MULTIPLE, mul / 15.0);
+    this.setParameterById(YMF271Param.MULTIPLE, mul);
   }
 
   setMasterVolume(val: number): void {

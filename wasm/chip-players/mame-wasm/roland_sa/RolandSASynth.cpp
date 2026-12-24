@@ -107,24 +107,29 @@ struct MIDIVoice {
 // ============================================================================
 struct SAPreset {
     uint8_t wave_addr_high;    // Upper wave ROM address
-    uint8_t wave_addr_loop;    // Loop point
-    uint8_t attack_speed;      // Envelope attack speed
-    uint8_t release_speed;     // Envelope release speed
+    uint8_t attack_speed;      // Envelope attack speed (exponential, 8 steps double it)
+    uint8_t release_speed;     // Envelope release speed (the same scale, with bit 7 for down)
     uint8_t env_offset;        // Volume offset
     uint8_t parts_used;        // How many parts per voice (1-10)
     const char* name;
 };
 
 // Presets derived from typical Roland SA piano ROM layouts
+// One cycle of every wave, in pages of 128 samples: the loop register counts from the start of the wave.
+// shortcut: no Roland ROM is at hand to read root pitches from, so its waves loop their first 256 samples to stay in
+// tune; give each preset its own loop and root pitch once the ROMs are here
+static constexpr int WAVE_LOOP_PAGES = 2;
+static constexpr int LOUDEST_OFFSET = 239;
+
 static const SAPreset sa_presets[] = {
-    { 0x00, 0xF0, 60, 0x8A, 0x00, 2, "Piano 1" },
-    { 0x10, 0xF0, 55, 0x88, 0x00, 2, "Piano 2" },
-    { 0x20, 0xF8, 50, 0x85, 0x00, 1, "E.Piano" },
-    { 0x30, 0xFC, 40, 0x84, 0x00, 1, "Organ" },
-    { 0x40, 0xF0, 30, 0x82, 0x00, 2, "Strings" },
-    { 0x50, 0xF8, 45, 0x86, 0x00, 1, "Choir" },
-    { 0x60, 0xF0, 55, 0x8C, 0x00, 1, "Harpsichord" },
-    { 0x70, 0xF0, 50, 0x88, 0x00, 1, "Vibes" },
+    { 0x00, 120, 0xE2, 0x00, 2, "Piano 1" },
+    { 0x10, 120, 0xE1, 0x00, 2, "Piano 2" },
+    { 0x20, 116, 0xE0, 0x00, 1, "E.Piano" },
+    { 0x30, 112, 0xE4, 0x00, 1, "Organ" },
+    { 0x40, 92, 0xE0, 0x00, 2, "Strings" },
+    { 0x50, 96, 0xE0, 0x00, 1, "Choir" },
+    { 0x60, 124, 0xE4, 0x00, 1, "Harpsichord" },
+    { 0x70, 116, 0xE0, 0x00, 1, "Vibes" },
 };
 static constexpr int NUM_PRESETS = 8;
 
@@ -346,8 +351,8 @@ public:
         // Generate a simple sawtooth waveform in the first 256 samples of wave memory
         const int WAVE_SIZE = 256;
         for (int i = 0; i < WAVE_SIZE && i < 65536; i++) {
-            // Sawtooth: ramp from 0 to 1023 (10-bit)
-            samples_delta[i] = (i * 4) & 0x3FF;
+            // Sawtooth: ramp from 0 to 510 (the chip reads 9 bits)
+            samples_delta[i] = i * 2;
             samples_delta_sign[i] = false;
         }
     }
@@ -633,15 +638,12 @@ private:
     // ========================================================================
     // Writes the pitch of a note, with the bend, to every part of a voice
     void writePitch(int voiceIdx, int midiNote) {
-        // Convert MIDI note to pitch LUT index
-        // The phase_exp_table maps 16-bit pitch values to phase increments
-        // Middle C (60) should map to a reasonable playback speed
-        // Pitch LUT index: higher = faster playback
+        // phase_exp_table is exponential: index i steps 2^(7 + i / 4096) phase units per native sample. One wave
+        // sample is 512 units, so index 4096 * log2(4 * samples per native sample) plays the wanted rate.
         float noteHz = 440.0f * powf(2.0f, (midiNote + m_pitchBend * 2.0f - 69) / 12.0f);
-        // At 20kHz sample rate, a 1:1 playback would need ~441 for 440Hz
-        // The pitch LUT maps roughly logarithmically
+        float samplesPerTick = noteHz * WAVE_LOOP_PAGES * 128 / m_nativeRate;
         uint16_t pitchIdx = (uint16_t)std::max(0.0f, std::min(65535.0f,
-            noteHz * 65536.0f / m_nativeRate));
+            std::round(4096.0f * std::log2(4.0f * samplesPerTick))));
 
         for (int p = 0; p < (int)PARTS_PER_VOICE; p++) {
             size_t partOff = voiceIdx * 0x100 + p * 0x10;
@@ -656,15 +658,15 @@ private:
 
         writePitch(voiceIdx, midiNote);
 
-        // Velocity scaling for envelope offset (louder = lower offset = louder)
-        uint8_t velOffset = (uint8_t)((127 - velocity) / 2);
+        // The offset adds to the envelope, and both are levels: higher is louder, 16 steps are 6 dB
+        uint8_t velOffset = (uint8_t)(LOUDEST_OFFSET - (127 - velocity) / 2);
 
         // Configure parts for this voice
         for (int p = 0; p < (int)preset.parts_used && p < (int)PARTS_PER_VOICE; p++) {
             size_t partOff = memOff + p * 0x10;
 
             // Wave address loop
-            m_ctrl_mem[partOff + 2] = preset.wave_addr_loop;
+            m_ctrl_mem[partOff + 2] = WAVE_LOOP_PAGES;
 
             // Wave address high (offset each part slightly for richness)
             m_ctrl_mem[partOff + 3] = preset.wave_addr_high + p;

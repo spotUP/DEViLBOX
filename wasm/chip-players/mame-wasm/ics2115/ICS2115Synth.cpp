@@ -354,13 +354,13 @@ public:
 
         // Generate a simple sawtooth waveform (512 samples, 8-bit signed)
         // IMPORTANT: Avoid 0x80 (-128) as it might be treated as special marker
-        const int WAVE_SIZE = 512;
         for (int i = 0; i < WAVE_SIZE; i++) {
             // Sawtooth: ramp from -127 to +126 (avoiding -128/0x80 marker)
             int val = (i - 256) >> 1;
             if (val == -128) val = -127;  // Replace potential end marker
             m_rom[i] = static_cast<int8_t>(val);
         }
+        m_rom[WAVE_SIZE] = m_rom[0];  // The interpolator reads one sample past the end
 
         // Configure all 32 voices to use this test sample
         for (int v = 0; v < NUM_VOICES; v++) {
@@ -381,11 +381,14 @@ public:
             voice.osc_conf.value = 0;
             voice.osc_conf.bitflags.loop = 1;
             voice.osc_conf.bitflags.ulaw = 0;       // Linear PCM
+            voice.osc_conf.bitflags.eightbit = 1;   // The wave above is 8-bit
             voice.osc_conf.bitflags.stop = 0;
 
             voice.vol_ctrl.value = 0;
         }
     }
+
+    static constexpr int WAVE_SIZE = 512;  // One cycle of the default wave
 
     // MIDI-style note on
     void noteOn(int note, int velocity) {
@@ -411,14 +414,9 @@ public:
         Voice& v = m_voice[voiceIdx];
 
         // Calculate frequency control from MIDI note
-        // Base: middle C (note 60) = 261.63 Hz
-        // FC = freq * 1024 / sample_rate_per_voice
-        // where sample_rate_per_voice = base_clock / ((active_osc + 1) * 32)
-        // For standalone: assume 33.8688 MHz clock, 32 voices
-        // sample_rate ≈ 33075 Hz per voice
-        float freq = 440.0f * std::pow(2.0f, (note - 69) / 12.0f);
-        float effectiveSampleRate = 33075.0f;  // Typical ICS2115 rate
-        v.osc.fc = (uint16_t)(freq * 1024.0f / effectiveSampleRate);
+        // FC 1024 is one sample per output sample, and one cycle is WAVE_SIZE samples
+        double hz = 440.0 * std::pow(2.0, (note - 69) / 12.0);
+        v.osc.fc = (uint16_t)std::min(65535.0, std::round(hz * WAVE_SIZE / m_sampleRate * 1024.0));
 
         // NOTE: Don't overwrite sample addresses - use the ones from initializeDefaultSamples()
         // Only reset accumulator and saddr
@@ -432,8 +430,11 @@ public:
         v.vol.end = 0xff << (10 + 8);
         v.vol.incr = 0;
 
-        // Clear config
+        // Clear the config, but keep the sample format of the voice
+        const bool ulaw = v.osc_conf.bitflags.ulaw, eightbit = v.osc_conf.bitflags.eightbit;
         v.osc_conf.value = 0;
+        v.osc_conf.bitflags.ulaw = ulaw;
+        v.osc_conf.bitflags.eightbit = eightbit;
         v.osc_conf.bitflags.loop = true;
 
         v.vol_ctrl.value = 0;

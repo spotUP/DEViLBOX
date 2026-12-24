@@ -13,14 +13,11 @@ import { startWorklet, stereoOutputs } from '@/engine/__tests__/workletHarness';
 import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
 import { ASCSynth } from '@engine/asc/ASCSynth';
 import { AstrocadeSynth } from '@engine/astrocade/AstrocadeSynth';
-import { C352Synth } from '@engine/c352/C352Synth';
 import { CEM3394Synth } from '@engine/cem3394/CEM3394Synth';
 import { ES5503Synth } from '@engine/es5503/ES5503Synth';
 import { HC55516Synth } from '@engine/hc55516/HC55516Synth';
-import { ICS2115Synth } from '@engine/ics2115/ICS2115Synth';
 import { K054539Synth } from '@engine/k054539/K054539Synth';
 import { MEA8000Synth } from '@engine/mea8000/MEA8000Synth';
-import { RF5C400Synth } from '@engine/rf5c400/RF5C400Synth';
 import { RolandSASynth } from '@engine/roland_sa/RolandSASynth';
 import { S14001ASynth } from '@engine/s14001a/S14001ASynth';
 import { SCSPSynth } from '@engine/scsp/SCSPSynth';
@@ -89,6 +86,7 @@ const cents = (a: number, b: number) => 1200 * Math.log2(a / b);
 const rms = (s: Float32Array) => Math.sqrt(s.reduce((sum, v) => sum + v * v, 0) / s.length);
 
 // The four forms a chip's pitchBend() takes are all here. TR707, FZ, KS0164, SWP00 and ZSG2 are silent without ROMs.
+// C352, ICS2115, RF5C400 and YMF271 slide in chipsPlayInTune.test.ts.
 const CHIPS: Array<[string, new () => object]> = [
   ['ASC', ASCSynth], ['Astrocade', AstrocadeSynth], ['CEM3394', CEM3394Synth], ['ES5503', ES5503Synth], ['HC55516', HC55516Synth],
   ['MEA8000', MEA8000Synth], ['S14001A', S14001ASynth], ['SCSP', SCSPSynth], ['SN76477', SN76477Synth], ['SNKWave', SNKWaveSynth],
@@ -102,12 +100,8 @@ const sine16 = (size: number, period: number) => Int16Array.from({ length: size 
 const rom = (data: Uint8Array | Int16Array, more: object = { offset: 0 }) => ({ type: 'loadROM', data: data.buffer, size: data.byteLength, ...more });
 const k054539Rom = sine8(4096, 64);
 k054539Rom[2048] = 0x80; // the end mark
-const voiceRegister = (reg: number, data: number) => ({ type: 'writeRegister', voice: 0, reg, data });
-const channelRegister = (offset: number, data: number) => ({ type: 'writeRegister', offset, data });
 
 const SAMPLE_CHIPS: Array<[string, new () => object, number, object[]]> = [
-  ['C352', C352Synth, 93, [rom(sine8(64, 64)), { type: 'configureVoice', voice: 0, bank: 0, start: 0, end: 63, loop: 0, freq: 0, flags: 2 }]],
-  ['ICS2115', ICS2115Synth, 93, [rom(sine16(2048, 32)), voiceRegister(4, 0), voiceRegister(5, 64 << 8)]],
   ['K054539', K054539Synth, 57, [rom(k054539Rom)]],
 ];
 
@@ -144,32 +138,7 @@ describe('a pitch effect on a MAME chip synth', () => {
     expect(Math.abs(cents(await play(true), await play(false)) - 700)).toBeLessThan(10);
   });
 
-  // Every note starts at one fixed rate (RF5C400Synth.writeKeyOn), so a slide is compared with the unbent note.
-  it('RF5C400 slides its sample seven semitones up', async () => {
-    // The chip drops the fraction of the position at each loop, as MAME does: a long loop keeps that error small
-    const setup = [rom(sine16(4096, 64)), channelRegister(0x401, 248), channelRegister(0x403, 1271),
-      channelRegister(0x405, 1024), channelRegister(0x40c, 0x100)];
-    const play = async (bend: boolean) => {
-      const { synth, render } = await start('RF5C400', RF5C400Synth, setup);
-      synth.triggerAttack(60, 0, 1);
-      if (bend) synth.setFrequency(hz(67));
-      return pitch(render(24064)); // it needs half a second to reach its loop
-    };
-    expect(Math.abs(cents(await play(true), await play(false)) - 700)).toBeLessThan(10);
-  });
-
-  // Its FM tone repeats at a fraction of the note, a different one per note: compare with the unbent note.
-  it('YMF271 slides seven semitones up', async () => {
-    const play = async (bend: boolean) => {
-      const { synth, render } = await start('YMF271', YMF271Synth);
-      synth.triggerAttack(69, 0, 1);
-      if (bend) synth.setFrequency(hz(76));
-      return pitch(render());
-    };
-    expect(Math.abs(cents(await play(true), await play(false)) - 700)).toBeLessThan(5);
-  });
-
-  // Its idle parts hum louder than one note does, so the sound is compared sample by sample.
+  // This ROM is noise to the chip (it scrambles the address lines), so the sound is compared sample by sample.
   it('RolandSA slides to the sound of the target note, and starts a note bent', async () => {
     const roms = [0, 1, 2].map((romId) => rom(sine16(0x10000, 16), { romId }));
     const play = async (from: number, to?: number) => {

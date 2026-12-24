@@ -300,13 +300,14 @@ public:
                     int slotnum = g + (op * 12);
                     YMF271Slot* slot = &m_slots[slotnum];
 
-                    // Convert frequency to block/fns
-                    int block = 4;
-                    int fns = static_cast<int>((freq * 2048.0 * pow_table[8 + block]) / m_sample_rate);
-                    fns = clamp_value(fns, 0, 2047);
+                    // calculate_step plays 2 * fns * pow_table[block] / 2^29 cycles per sample. pow_table holds the
+                    // octaves from block 8 (0.5) up, wrapping to block 0: take the lowest one the 12-bit fns fits in.
+                    double fns = freq / m_sample_rate * 268435456.0 * 2.0;
+                    int octave = 0;
+                    while (octave < 15 && std::round(fns) > 4095.0) { fns /= 2.0; octave++; }
 
-                    slot->block = block;
-                    slot->fns = fns;
+                    slot->block = (octave + 8) & 15;
+                    slot->fns = static_cast<int>(std::min(4095.0, std::round(fns)));
 
                     // Set TL for all operators
                     if (op == 3) {
@@ -353,7 +354,9 @@ public:
         }
     }
 
+    // Master volume is 0 to 1; every other value is the register value the panel shows, set on all operators
     void setParameter(int paramId, float value) {
+        const int reg = static_cast<int>(std::lround(value));
         auto param = static_cast<YMF271Param>(paramId);
         switch (param) {
             case YMF271Param::MASTER_VOLUME:
@@ -361,76 +364,104 @@ public:
                 break;
             case YMF271Param::ALGORITHM:
                 for (int i = 0; i < NUM_SLOTS; i++) {
-                    m_slots[i].algorithm = static_cast<int>(value * 15) & 0x0f;
+                    m_slots[i].algorithm = clamp_value(reg, 0, 15);
                 }
                 break;
             case YMF271Param::FEEDBACK:
                 for (int i = 0; i < NUM_SLOTS; i++) {
-                    m_slots[i].feedback = static_cast<int>(value * 7) & 0x07;
+                    m_slots[i].feedback = clamp_value(reg, 0, 7);
                 }
                 break;
             case YMF271Param::WAVEFORM:
                 for (int i = 0; i < NUM_SLOTS; i++) {
-                    m_slots[i].waveform = static_cast<int>(value * 6) & 0x07;
+                    m_slots[i].waveform = clamp_value(reg, 0, 6);
                 }
                 break;
             case YMF271Param::TL:
                 for (int i = 0; i < NUM_SLOTS; i++) {
-                    m_slots[i].tl = static_cast<int>(value * 127) & 0x7f;
+                    m_slots[i].tl = clamp_value(reg, 0, 127);
                 }
                 break;
             case YMF271Param::AR:
                 for (int i = 0; i < NUM_SLOTS; i++) {
-                    m_slots[i].ar = static_cast<int>(value * 31) & 0x1f;
+                    m_slots[i].ar = clamp_value(reg, 0, 31);
                 }
                 break;
             case YMF271Param::D1R:
                 for (int i = 0; i < NUM_SLOTS; i++) {
-                    m_slots[i].decay1rate = static_cast<int>(value * 31) & 0x1f;
+                    m_slots[i].decay1rate = clamp_value(reg, 0, 31);
                 }
                 break;
             case YMF271Param::D2R:
                 for (int i = 0; i < NUM_SLOTS; i++) {
-                    m_slots[i].decay2rate = static_cast<int>(value * 31) & 0x1f;
+                    m_slots[i].decay2rate = clamp_value(reg, 0, 31);
                 }
                 break;
             case YMF271Param::RR:
                 for (int i = 0; i < NUM_SLOTS; i++) {
-                    m_slots[i].relrate = static_cast<int>(value * 15) & 0x0f;
+                    m_slots[i].relrate = clamp_value(reg, 0, 15);
                 }
                 break;
             case YMF271Param::D1L:
                 for (int i = 0; i < NUM_SLOTS; i++) {
-                    m_slots[i].decay1lvl = static_cast<int>(value * 15) & 0x0f;
+                    m_slots[i].decay1lvl = clamp_value(reg, 0, 15);
                 }
                 break;
             case YMF271Param::MULTIPLE:
                 for (int i = 0; i < NUM_SLOTS; i++) {
-                    m_slots[i].multiple = static_cast<int>(value * 15) & 0x0f;
+                    m_slots[i].multiple = clamp_value(reg, 0, 15);
+                }
+                break;
+            case YMF271Param::DETUNE:
+                for (int i = 0; i < NUM_SLOTS; i++) {
+                    m_slots[i].detune = clamp_value(reg, 0, 7);
                 }
                 break;
             case YMF271Param::LFO_FREQ:
                 for (int i = 0; i < NUM_SLOTS; i++) {
-                    m_slots[i].lfoFreq = static_cast<int>(value * 255) & 0xff;
+                    m_slots[i].lfoFreq = clamp_value(reg, 0, 255);
                 }
                 break;
             case YMF271Param::LFO_WAVE:
                 for (int i = 0; i < NUM_SLOTS; i++) {
-                    m_slots[i].lfowave = static_cast<int>(value * 3) & 0x03;
+                    m_slots[i].lfowave = clamp_value(reg, 0, 3);
                 }
                 break;
             case YMF271Param::PMS:
                 for (int i = 0; i < NUM_SLOTS; i++) {
-                    m_slots[i].pms = static_cast<int>(value * 7) & 0x07;
+                    m_slots[i].pms = clamp_value(reg, 0, 7);
                 }
                 break;
             case YMF271Param::AMS:
                 for (int i = 0; i < NUM_SLOTS; i++) {
-                    m_slots[i].ams = static_cast<int>(value * 3) & 0x03;
+                    m_slots[i].ams = clamp_value(reg, 0, 3);
                 }
                 break;
             default:
                 break;
+        }
+    }
+
+    // The value setParameter left in the first slot
+    float getParameter(int paramId) const {
+        switch (static_cast<YMF271Param>(paramId)) {
+            case YMF271Param::MASTER_VOLUME: return m_master_volume;
+            case YMF271Param::ALGORITHM: return m_slots[0].algorithm;
+            case YMF271Param::FEEDBACK: return m_slots[0].feedback;
+            case YMF271Param::WAVEFORM: return m_slots[0].waveform;
+            case YMF271Param::TL: return m_slots[0].tl;
+            case YMF271Param::AR: return m_slots[0].ar;
+            case YMF271Param::D1R: return m_slots[0].decay1rate;
+            case YMF271Param::D2R: return m_slots[0].decay2rate;
+            case YMF271Param::RR: return m_slots[0].relrate;
+            case YMF271Param::D1L: return m_slots[0].decay1lvl;
+            case YMF271Param::MULTIPLE: return m_slots[0].multiple;
+            case YMF271Param::DETUNE: return m_slots[0].detune;
+            case YMF271Param::LFO_FREQ: return m_slots[0].lfoFreq;
+            case YMF271Param::LFO_WAVE: return m_slots[0].lfowave;
+            case YMF271Param::PMS: return m_slots[0].pms;
+            case YMF271Param::AMS: return m_slots[0].ams;
+            default: return 0.0f;
         }
     }
 
@@ -482,7 +513,7 @@ public:
 
     bool isInitialized() const { return m_isInitialized; }
 
-    // One operator of every group, in register units (this port has no detune). The rates count from the next note.
+    // One operator of every group, in register units The rates count from the next note.
     void setOperatorParam(int op, const std::string& param, int value) {
         if (op < 0 || op > 3) return;
         for (int g = 0; g < NUM_GROUPS; g++) {
@@ -493,6 +524,7 @@ public:
             else if (param == "d2r") slot.decay2rate = clamp_value(value, 0, 31);
             else if (param == "rr") slot.relrate = clamp_value(value, 0, 15);
             else if (param == "mult") slot.multiple = clamp_value(value, 0, 15);
+            else if (param == "dt") slot.detune = clamp_value(value, 0, 7);
             else if (param == "waveform") slot.waveform = clamp_value(value, 0, 6);
         }
     }
@@ -651,6 +683,23 @@ private:
         }
     }
 
+    // MAME's YMF271 leaves detune as a TODO, "should be same as on other Yamaha chips": this is the OPM/OPN table, by
+    // keycode, in units of 2^-20 cycle per sample of the 44100 Hz chip. Detune 1-3 raises the pitch, 5-7 lowers it.
+    double detune_offset(const YMF271Slot* slot) {
+        static const uint8_t table[32][3] = {
+            { 0, 1, 2 }, { 0, 1, 2 }, { 0, 1, 2 }, { 0, 1, 2 }, { 1, 2, 2 }, { 1, 2, 3 }, { 1, 2, 3 }, { 1, 2, 3 },
+            { 1, 2, 4 }, { 1, 3, 4 }, { 1, 3, 4 }, { 1, 3, 5 }, { 2, 4, 5 }, { 2, 4, 6 }, { 2, 4, 6 }, { 2, 5, 7 },
+            { 2, 5, 8 }, { 3, 6, 8 }, { 3, 6, 9 }, { 3, 7, 10 }, { 4, 8, 11 }, { 4, 8, 12 }, { 4, 9, 13 }, { 5, 10, 14 },
+            { 5, 11, 16 }, { 6, 12, 17 }, { 6, 13, 19 }, { 7, 14, 20 }, { 8, 16, 22 }, { 8, 16, 22 }, { 8, 16, 22 }, { 8, 16, 22 },
+        };
+        const int amount = slot->detune & 3;
+        if (amount == 0) return 0.0;
+        // Blocks 8 to 15 lie below block 0
+        const int keycode = slot->block < 8 ? get_internal_keycode(slot->block, slot->fns) : 0;
+        const double offset = table[keycode][amount - 1] * 512.0 * 44100.0 / m_sample_rate;
+        return (slot->detune & 4) ? -offset : offset;
+    }
+
     void calculate_step(YMF271Slot* slot) {
         double st;
 
@@ -660,6 +709,7 @@ private:
         } else {
             // Internal waveform (FM)
             st = static_cast<double>(2 * slot->fns) * pow_table[slot->block];
+            st += detune_offset(slot);
             st = st * multiple_table[slot->multiple] * static_cast<double>(SIN_LEN);
 
             // LFO phase modulation
@@ -997,6 +1047,7 @@ EMSCRIPTEN_BINDINGS(ymf271_synth) {
         .function("noteOff", &YMF271Synth::noteOff)
         .function("allNotesOff", &YMF271Synth::allNotesOff)
         .function("setParameter", &YMF271Synth::setParameter)
+        .function("getParameter", &YMF271Synth::getParameter)
         .function("process", &YMF271Synth::processJS)
         .function("isInitialized", &YMF271Synth::isInitialized);
 }

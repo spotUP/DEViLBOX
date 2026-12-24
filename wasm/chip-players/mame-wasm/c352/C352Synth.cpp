@@ -171,14 +171,11 @@ public:
 
     /**
      * Initialize all voices with a default test waveform
-     * Creates a 256-sample sawtooth wave at the start of ROM
+     * Creates one cycle of a sawtooth wave at the start of ROM
      */
     void initializeDefaultSamples() {
-        // Generate a simple sawtooth waveform (256 samples)
-        const int WAVE_SIZE = 256;
         for (int i = 0; i < WAVE_SIZE; i++) {
-            // Sawtooth: ramp from -128 to +127
-            m_rom[i] = static_cast<uint8_t>((i - 128) & 0xFF);
+            m_rom[i] = static_cast<uint8_t>((i * 2 - (WAVE_SIZE - 1)) * 8);
         }
 
         // Configure all 32 voices to use this test sample
@@ -186,7 +183,7 @@ public:
             C352Voice* voice = &m_voices[v];
             voice->wave_bank = 0;            // Bank 0
             voice->wave_start = 0;           // Start at offset 0
-            voice->wave_end = WAVE_SIZE;     // End at 256 samples
+            voice->wave_end = WAVE_SIZE - 1; // The last sample, played before the loop
             voice->wave_loop = 0;            // Loop from start
             voice->freq = 0x1000;            // Default frequency (middle C)
             voice->flags = C352_FLG_LOOP;    // Enable looping
@@ -264,6 +261,10 @@ public:
         m_voices[voice].counter = 0xffff;
     }
 
+    // One cycle of the default wave. The chip reads at most one sample per output sample, so a short cycle is needed.
+    // shortcut: notes stop rising at sample rate / 16 (3000 Hz at 48 kHz), use a shorter wave for higher ones
+    static constexpr int WAVE_SIZE = 16;
+
     void noteOn(int note, int velocity) {
         if (!m_isInitialized || velocity == 0) return;
 
@@ -272,10 +273,9 @@ public:
             if (!(m_voices[i].flags & C352_FLG_BUSY)) {
                 C352Voice* v = &m_voices[i];
 
-                // Calculate frequency from MIDI note
-                // Base frequency for middle C at native pitch
-                double freq_ratio = std::pow(2.0, (note - 60) / 12.0);
-                v->freq = static_cast<uint16_t>(0x1000 * freq_ratio);
+                // 0x10000 is one sample per output sample, and one cycle is WAVE_SIZE samples
+                double hz = 440.0 * std::pow(2.0, (note - 69) / 12.0);
+                v->freq = static_cast<uint16_t>(std::min(65535.0, std::round(hz * WAVE_SIZE / m_sample_rate * 65536.0)));
 
                 // Set volume from velocity
                 uint8_t vol = static_cast<uint8_t>((velocity / 127.0f) * 255);

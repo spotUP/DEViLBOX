@@ -406,7 +406,7 @@ export class VLM5030Synth extends MAMEBaseSynth {
 
     this.workletNode.port.postMessage({
       type: 'noteOn',
-      note: _note,
+      note,
       velocity: Math.floor(_velocity * 127),
     });
 

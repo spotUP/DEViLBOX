@@ -82,7 +82,7 @@ public:
         uint16_t* rom16 = reinterpret_cast<uint16_t*>(m_rom);
         for (int i = 0; i < WAVE_SIZE; i++) {
             // Square wave: alternating high/low
-            rom16[i] = (i & 256) ? 0x4000 : 0x0000;
+            rom16[i] = (i & (WAVE_PERIOD / 2)) ? 0x4000 : 0x0000;
         }
 
         // Configure all 32 channels to use this test sample
@@ -91,17 +91,19 @@ public:
             // RF5C400 uses 20-bit sample addresses (startH << 16 | startL)
             c.startH = 0;               // Start high word
             c.startL = 0;               // Start low word
-            c.endL = WAVE_SIZE * 2;     // End address (bytes)
+            c.endL = WAVE_SIZE - 1;     // End address (words)
             c.endHloopH = 0;            // End high / Loop high
-            c.loopL = 0;                // Loop from start
+            c.loopL = WAVE_SIZE;        // Loop length (words)
             c.freq = 0x1000;            // Default frequency
             c.pan = 0x0F;               // Center pan
             c.volume = 0xFF;            // Max volume
             c.attack = 0x00;            // Fast attack
-            c.decay = 0x00;             // No decay
+            c.decay = 0x100;            // No decay (0x00 is the fastest)
             c.release = 0x7F;           // Medium release
         }
     }
+
+    static constexpr int WAVE_PERIOD = 512;  // One cycle of the default wave, in words
 
     // Note interface for DEViLBOX
     void noteOn(int note, int velocity) {
@@ -124,9 +126,12 @@ public:
         Channel& chan = m_channel[ch];
 
         // Calculate frequency from MIDI note
-        float freq = 440.0f * powf(2.0f, (note - 69) / 12.0f);
-        float baseFreq = m_nativeSampleRate / 2.0f; // Assume 1:1 at ~22kHz
-        uint16_t freqReg = static_cast<uint16_t>((freq / baseFreq) * 0x1000);
+        // The register is a 3-bit exponent and a 13-bit mantissa; a value of 0x4000 is one word per native sample
+        double hz = 440.0 * std::pow(2.0, (note - 69) / 12.0);
+        double value = hz * WAVE_PERIOD / m_nativeSampleRate * 0x4000;
+        int exponent = 0;
+        while (exponent < 7 && std::round(value) > 0x1fff) { value /= 2.0; exponent++; }
+        uint16_t freqReg = static_cast<uint16_t>((exponent << 13) | static_cast<int>(std::min(8191.0, std::round(value))));
 
         // Calculate step (same as MAME: ((data & 0x1fff) << (data >> 13)) * 4)
         chan.step = ((freqReg & 0x1fff) << (freqReg >> 13)) * 4;
@@ -135,7 +140,7 @@ public:
         // NOTE: Don't overwrite sample addresses - use the ones from initializeDefaultSamples()
         // Only update volume and pan for the velocity
         chan.volume = velocity | (TYPE_16 << 8); // 16-bit samples
-        chan.pan = 0x4747; // Center pan
+        chan.pan = 0x2323; // Center: the pan table is silent from 0x47 up
 
         // Start envelope - use instant attack for testing (envLevel = 1.0)
         // In production, would use proper ADSR from channel.attack register
