@@ -10,6 +10,7 @@ import { preprocessEmscriptenJS } from '@/engine/mame/mame-wasm-loader';
 import { GTUltraEngine } from '@/engine/gtultra/GTUltraEngine';
 import { SID_PEAKS, SIDDubSynths } from '../SIDDubSynths';
 import { chipSoundPeak, midiOfNoteByte, type HeldSound, type ShotSound } from '../chipDubSynths';
+import { MIN_REFERENCE, SILENT_PROGRAMME_PEAK } from '@/lib/dub/programmeLevel';
 
 const RATE = 48000;
 const BLOCK = 128;
@@ -122,7 +123,8 @@ describe('SID dub sounds are loud enough to hear over a C64 song', () => {
   });
 
   it('the slam is as loud as the WebAudio slam, not a quarter of it', () => {
-    expect(chipSoundPeak('slam')).toBeCloseTo(0.14, 5); // no music: presence 0.14 of full scale
+    // slamSpring's own level (DubBus): no music counts as a loud module, presence 0.14 over the peak the move was set at.
+    expect(chipSoundPeak('slam')).toBeCloseTo(MIN_REFERENCE.peak * 0.14 / SILENT_PROGRAMME_PEAK, 5);
   });
 
   it('the bass is as loud as the resonant WebAudio bass', () => {
