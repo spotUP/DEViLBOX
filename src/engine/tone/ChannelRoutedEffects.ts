@@ -89,7 +89,10 @@ export interface PlannedIsolationSlot {
   route?: SlotRoute;
   /** An instrument slot: it carries these instruments' notes only, and `channels` is empty. */
   instruments?: InstrumentEffectGroup;
-  /** The channel slot an instrument slot plays into, so instrument effects come before the channel's. Absent: the master input. */
+  /**
+   * The slot this one plays into: an instrument slot into its channel's, so instrument effects come before the channel's;
+   * a channel's own slot into the one that runs a master effect on several channels. Absent: the master input.
+   */
   into?: PlannedIsolationSlot;
 }
 
@@ -193,7 +196,8 @@ const NO_CHANNELS: ReadonlySet<number> = new Set();
  * A channel in a mixer group or with a send needs a slot even without effects;
  * sends are per channel, so such a channel shares with none.
  *
- * `own`: channels that need a slot of their own without any effect (ownSlotChannels).
+ * `own`: channels that need a slot of their own without any effect (ownSlotChannels). When such a channel shares a
+ * master effect with others, its own slot plays into the shared one, which stops rendering it.
  */
 export function planIsolationSlots(
   channelEffects: ReadonlyMap<number, EffectConfig[]>,
@@ -225,6 +229,14 @@ export function planIsolationSlots(
       const slot: PlannedIsolationSlot = { channels: [channelIndex], channelMask: bit, inserts: [], routed, ...(route && { route }) };
       shared.set(key, slot);
       plan.push(slot);
+    }
+  }
+  for (const into of shared.values()) {
+    if (into.channels.length < 2) continue;
+    // shortcut: with every channel moved out, the shared slot still costs one silent module instance; upgrade with a slot that has no engine output.
+    for (const ch of into.channels.filter(c => own.has(c))) {
+      into.channelMask &= ~(1 << ch);
+      plan.push({ channels: [ch], channelMask: 1 << ch, inserts: [], routed: [], into });
     }
   }
   return plan;
@@ -327,7 +339,7 @@ interface IsolationSlot {
   /** Set on an instrument slot, with the mask it was planned with (a tap or shape insert takes a channel out of it). */
   instruments?: InstrumentEffectGroup;
   plannedMask: number;
-  /** Slot index the instrument slot plays into; undefined is the master input. */
+  /** Slot index this slot plays into; undefined is the master input. */
   into?: number;
   /** Behind the inserts, in front of an aimed master effect: what the channel's sends carry. */
   sendPoint: Tone.ToneAudioNode | { input: AudioNode; output: AudioNode } | AudioNode;
@@ -423,8 +435,10 @@ export class ChannelRoutedEffectsManager {
   private slottedInstruments: readonly InstrumentEffectGroup[] = [];
   /** Channels the last plan wanted alone, fitted or not: asking for these again changes nothing. */
   private ownChannels: ReadonlySet<number> = NO_CHANNELS;
-  /** Channels the user was told have no free output. */
-  private toldWithoutOutput = new Set<number>();
+  /** What the user was told in this song: "<what> <channel>". */
+  private toldWithoutOutput = new Set<string>();
+  /** The dub shape of the channel's synths, between the channel strip and the send, while the slot shapes the samples. */
+  private stripShapes = new Map<number, { input: GainNode; out: GainNode; stage: ChannelShapeStage }>();
 
   constructor(masterEffectsInput: Tone.Gain) {
     this.masterEffectsInput = masterEffectsInput;
@@ -560,7 +574,7 @@ export class ChannelRoutedEffectsManager {
     if (!workletNode || !audioContext) return false;
 
     // The channel already left the main mix through a slot: a second slot would play it twice, so key on that one.
-    const held = this.getSlotForChannel(channelIndex);
+    const held = this._ownSlotOf(channelIndex) ?? this.getSlotForChannel(channelIndex);
     if (held && held.channels.length > 1) return this._allocateSidechainCopyTap(channelIndex, engine);
     const source = held?.outputGain ?? this.shapeInserts.get(channelIndex)?.tap;
     if (source) {
@@ -809,10 +823,33 @@ export class ChannelRoutedEffectsManager {
 
   private _applyShapeTo(ch: number, fx: import('../dub/PerChannelDubFx').PerChannelDubFx): void {
     const { kind, value } = this.getEffectiveChannelShape(ch);
-    // The slot this send is taken from has shaped the channel already.
-    // shortcut: a synth on the same channel then sends unshaped; upgrade by shaping the channel strip.
-    if (fx === this.perChannelFx.get(ch) && this.dubSendFeeds.get(ch) === 'slot') { fx.setShape('off', 0); return; }
-    fx.setShape(kind, value);
+    // The slot this send is taken from has shaped the samples already; the channel's synths come from its strip.
+    if (fx !== this.perChannelFx.get(ch)) { fx.setShape(kind, value); return; } // a chain on the bus: no strip send
+    const inSlot = this.dubSendFeeds.get(ch) === 'slot';
+    fx.setShape(inSlot ? 'off' : kind, inSlot ? 0 : value);
+    this._shapeStripSend(ch, inSlot ? kind : 'off', value);
+  }
+
+  /** Shape what the channel strip adds to the send; Off takes the stage out again. */
+  private _shapeStripSend(ch: number, kind: ChannelShapeKind, value: number): void {
+    const gain = this.channelDubGains[ch];
+    const built = this.stripShapes.get(ch);
+    if (built && (kind === 'off' || !gain)) {
+      this.stripShapes.delete(ch);
+      const free = () => { built.stage.dispose(); built.input.disconnect(); built.out.disconnect(); };
+      if (gain && this.dubSendFeeds.has(ch)) void this._tapStrip(ch, gain).then(free);
+      else free();
+    } else if (built) {
+      built.stage.set(kind, value);
+    } else if (gain && kind !== 'off') {
+      const input = gain.context.createGain();
+      const out = gain.context.createGain();
+      const stage = new ChannelShapeStage(gain.context, input, out, out.gain);
+      out.connect(gain);
+      stage.set(kind, value);
+      this.stripShapes.set(ch, { input, out, stage });
+      void this._tapStrip(ch, input);
+    }
   }
 
   /** Get the per-channel effect chain for a tracker channel. */
@@ -846,8 +883,9 @@ export class ChannelRoutedEffectsManager {
   /**
    * Channels that need a slot of their own even without inserts: two of key and shape together, or either one on a
    * channel where an instrument with effects plays. `sends` adds the open dub sends of such channels.
+   * `shared`: channels in a slot with others, where a shape has no place.
    */
-  private _ownSlotChannels(effects: Iterable<EffectConfig[]>, sends: boolean): Set<number> {
+  private _ownSlotChannels(effects: Iterable<EffectConfig[]>, sends: boolean, shared: ReadonlySet<number>): Set<number> {
     const keyed = new Set(this.sidechainConsumers.keys());
     for (const config of [...effects].flat()) {
       const source = Number(config.sidechainSource ?? config.parameters?.sidechainSource ?? -1);
@@ -855,25 +893,40 @@ export class ChannelRoutedEffectsManager {
     }
     const own = new Set<number>();
     for (let ch = 0; ch < MAX_DUB_CHANNELS; ch++) {
-      const uses = Number(keyed.has(ch)) + Number(this.getEffectiveChannelShape(ch).kind !== 'off');
-      if (uses === 2 || (this._hasInstrumentEffects(ch) && (uses > 0 || (sends && this.channelDubSendValues[ch] > 0)))) own.add(ch);
+      const shaped = this.getEffectiveChannelShape(ch).kind !== 'off';
+      const uses = Number(keyed.has(ch)) + Number(shaped);
+      if (uses === 2 || (shaped && shared.has(ch)) || (this._hasInstrumentEffects(ch) && (uses > 0 || (sends && this.channelDubSendValues[ch] > 0)))) own.add(ch);
     }
     return own;
   }
 
   /** A key, shape or send was turned on while the song plays: rebuild once if the channel now needs its own slot. */
   private _askOwnSlot(ch: number): void {
-    if (this.ownChannels.has(ch) || this.getSlotForChannel(ch) || !this._ownSlotChannels([], true).has(ch)) return;
+    const shared = new Set((this.getSlotForChannel(ch)?.channels.length ?? 0) > 1 ? [ch] : []);
+    if (this.ownChannels.has(ch) || this._ownSlotOf(ch) || !this._ownSlotChannels([], true, shared).has(ch)) return;
     this.ownChannels = new Set([...this.ownChannels, ch]);
     scheduleWasmEffectRebuild();
   }
 
-  /** One message naming the channels whose effects found no free output, not repeated while it stays so. */
-  private _tellWithoutOutput(channels: readonly number[]): void {
-    const fresh = channels.filter(ch => !this.toldWithoutOutput.has(ch)).sort((a, b) => a - b);
+  /** One message naming the channels that found no free output, each channel once per song. */
+  private _tellWithoutOutput(channels: readonly number[], what: 'effects' | 'send' | 'shape' = 'effects'): void {
+    const fresh = channels.filter(ch => !this.toldWithoutOutput.has(`${what} ${ch}`)).sort((a, b) => a - b);
     if (fresh.length === 0) return;
-    for (const ch of fresh) this.toldWithoutOutput.add(ch);
-    notify.warning(`The player of this song has no free output left, so some effects are not heard on channel ${fresh.map(ch => ch + 1).join(', ')}.`);
+    for (const ch of fresh) this.toldWithoutOutput.add(`${what} ${ch}`);
+    const names = fresh.map(ch => ch + 1).join(', ');
+    const result = {
+      effects: `some effects are not heard on channel ${names}`,
+      send: `the dub send leaves out the instrument effects on channel ${names}`,
+      shape: `the dub shape is heard only in the dub send on channel ${names}`,
+    }[what];
+    notify.warning(`The player of this song has no free output left, so ${result}.`);
+  }
+
+  /** Shaped channels that got neither a slot of their own nor an insert at the last rebuild. */
+  private _tellShapesOnSend(): void {
+    const channels = (getMixerStoreRefOrNull()?.getState() as { channels?: MixerChannelState[] } | undefined)?.channels ?? [];
+    this._tellWithoutOutput(channels.slice(0, MAX_DUB_CHANNELS).flatMap((c, ch) =>
+      (c.dubShape ?? 'off') !== 'off' && !this.shapeInserts.has(ch) && !this._ownSlotOf(ch)?.shapeStage ? [ch] : []), 'shape');
   }
 
   /**
@@ -994,7 +1047,7 @@ export class ChannelRoutedEffectsManager {
     for (const i of this.shapeInserts.values()) used.add(i.slotIndex);
     let slotIndex = -1;
     for (let i = 0; i < (engine.maxIsolationSlots?.() ?? DEFAULT_ISOLATION_SLOTS); i++) if (!used.has(i)) { slotIndex = i; break; }
-    if (slotIndex < 0) { console.warn(`[ChannelRoutedEffects] No free isolation slot for ch${ch + 1}'s shape insert; it stays on the send`); return; }
+    if (slotIndex < 0) { console.warn(`[ChannelRoutedEffects] No free isolation slot for ch${ch + 1}'s shape insert; it stays on the send`); this._tellWithoutOutput([ch], 'shape'); return; }
     const tap = ctx.createGain();
     const out = ctx.createGain();
     const stage = new ChannelShapeStage(ctx, tap, out, out.gain);
@@ -1035,6 +1088,7 @@ export class ChannelRoutedEffectsManager {
     }
     this.dubLifecycle.clear();
     this.dubSendFeeds.clear();
+    for (const ch of [...this.stripShapes.keys()]) this._shapeStripSend(ch, 'off', 0);
     for (const slot of this.slots) if (slot?.sendOut) { slot.sendOut.disconnect(); }
     this.channelDubPendingActivation.clear();
     this.channelDubRetried.clear();
@@ -1189,7 +1243,7 @@ export class ChannelRoutedEffectsManager {
     this.channelDubPendingActivation.delete(channelIndex);
     // The channel's synths play into its Tone strip, not the engine's dub
     // output: feed the strip in as well, or a synth channel sends silence.
-    await this._tapStrip(channelIndex, gain);
+    await this._tapStrip(channelIndex, this.stripShapes.get(channelIndex)?.input ?? gain);
 
     // Register with DubBus so echoThrow can find the tap — with the fader's
     // gain as the baseline, so a release lands on the fader, not on
@@ -1250,6 +1304,7 @@ export class ChannelRoutedEffectsManager {
     }
     try { this._ownSlotOf(channelIndex)?.sendOut?.disconnect(gain); } catch { /* ok */ }
     this.dubSendFeeds.delete(channelIndex);
+    this._shapeStripSend(channelIndex, 'off', 0);
     await this._tapStrip(channelIndex, null);
 
     try {
@@ -1348,6 +1403,7 @@ export class ChannelRoutedEffectsManager {
       if (!gain) continue;
       try {
         if (!this._feedDubSend(ch, gain, worklet)) continue;
+        void this._tapStrip(ch, this.stripShapes.get(ch)?.input ?? gain); // a send stored in the song was never opened by hand
         this.dubLifecycle.setDesired(ch, true);
         this.dubLifecycle.finish(ch, true);
         // Re-register with DubBus (channelTaps map is cleared on bus dispose)
@@ -1432,28 +1488,22 @@ export class ChannelRoutedEffectsManager {
     // them down made every play start the channels' effects cold (2026-10-22).
     this.slottedInstruments = engine.supportsInstrumentSlots?.() ? instrumentEffects : [];
     const slotCount = engine.maxIsolationSlots?.() ?? DEFAULT_ISOLATION_SLOTS;
-    const planFor = (sends: boolean) => {
-      this.ownChannels = this._ownSlotChannels([...channelEffects.values(), ...routedEffects.values()], sends);
-      const channels = planIsolationSlots(channelEffects, routedEffects, routing?.routes, this.ownChannels);
+    const effects = [...channelEffects.values(), ...routedEffects.values()];
+    const shared = new Set(planIsolationSlots(channelEffects, routedEffects, routing?.routes).flatMap(p => p.channels.length > 1 ? p.channels : []));
+    const wanted = this._ownSlotChannels(effects, true, shared);
+    const planFor = (own: ReadonlySet<number>) => {
+      const channels = planIsolationSlots(channelEffects, routedEffects, routing?.routes, own);
       // Taps and shape inserts on channels outside the plan take free slots after it: leave room for them.
       const outside = [...new Set([...this.sidechainConsumers.keys(), ...this.shapeInserts.keys()])].filter(ch => !channels.some(p => p.channels.includes(ch)));
-      return { plan: [...channels, ...planInstrumentSlots(channels, this.slottedInstruments)], capacity: Math.max(slotCount - outside.length, 0) };
+      return { plan: [...channels, ...planInstrumentSlots(channels, this.slottedInstruments)], capacity: Math.max(slotCount - outside.length, 0), own };
     };
-    let { plan, capacity } = planFor(true);
-    // An effect in the mix comes before the same effect in a dub send.
-    if (plan.length > capacity) {
-      const wanted = this.ownChannels;
-      ({ plan, capacity } = planFor(false));
-      this.ownChannels = wanted;
-    }
-    if (this.reattachSlots(engine, workletNode, plan)) { this._refeedDubSends(workletNode); return; }
-
-    let slotIdx = 0;
-    // Sidechain-keyed effects in the slots, wired once every slot is assigned
-    // so their taps take free slots. Built without this, a routed
-    // SidechainCompressor ignored its source channel and keyed on the channel
-    // it sat on - "routing it to a channel kills it" (2026-09-29).
-    const sidechainWiring: Array<{ node: Tone.ToneAudioNode; source: number }> = [];
+    // An effect in the mix comes before the same effect in a dub send, and before a shape on one of several channels
+    // under a master effect: such a channel left without its slot would miss the master effect too.
+    let fit = planFor(wanted);
+    if (fit.plan.length > fit.capacity) fit = planFor(this._ownSlotChannels(effects, false, shared));
+    if (fit.plan.length > fit.capacity) fit = planFor(new Set([...fit.own].filter(ch => !shared.has(ch))));
+    const { plan, capacity } = fit;
+    this.ownChannels = wanted;
     const left = plan.slice(capacity);
     this.channelsWithoutSlot = left.flatMap(p => p.channels);
     if (left.length > 0) {
@@ -1464,9 +1514,16 @@ export class ChannelRoutedEffectsManager {
     const unheard = new Set(left.flatMap(p => p.instruments
       ? Array.from({ length: MAX_DUB_CHANNELS }, (_, ch) => ch).filter(ch => (p.channelMask & p.instruments!.channelMask & (1 << ch)) !== 0)
       : p.route?.pan && p.inserts.length + p.routed.length === 0 ? [] : p.channels));
-    this.toldWithoutOutput = new Set([...this.toldWithoutOutput].filter(ch => unheard.has(ch) || this.sidechainConsumers.has(ch)));
     this._tellWithoutOutput([...unheard]);
+    this._tellWithoutOutput([...wanted].filter(ch => !fit.own.has(ch) && !unheard.has(ch) && this._hasInstrumentEffects(ch) && this.channelDubSendValues[ch] > 0), 'send');
+    if (this.reattachSlots(engine, workletNode, plan)) { this._refeedDubSends(workletNode); this._tellShapesOnSend(); return; }
 
+    let slotIdx = 0;
+    // Sidechain-keyed effects in the slots, wired once every slot is assigned
+    // so their taps take free slots. Built without this, a routed
+    // SidechainCompressor ignored its source channel and keyed on the channel
+    // it sat on - "routing it to a channel kills it" (2026-09-29).
+    const sidechainWiring: Array<{ node: Tone.ToneAudioNode; source: number }> = [];
     // Create every slot's effects BEFORE any channel leaves the main mix.
     // addIsolation mutes the channels in the main module at once; creating
     // the effects after it (WASM effects take a while each) left them silent
@@ -1517,7 +1574,7 @@ export class ChannelRoutedEffectsManager {
       const channelIndex = planned.channels[0];
       const into = planned.into && slotOf.get(planned.into);
       const label = instruments ? `instrument ${instruments.ids.join('+')}` : `ch${planned.channels.map(c => c + 1).join('+')}`;
-      const without = built.flatMap(b => b.planned.into === planned ? b.planned.instruments!.ids : []);
+      const without = built.flatMap(b => b.planned.into === planned ? b.planned.instruments?.ids ?? [] : []);
 
       // Tell worklet to create isolation module for this channel
       if (instruments) engine.addIsolation(slotIdx, channelMask, { only: instruments.ids });
@@ -1561,7 +1618,7 @@ export class ChannelRoutedEffectsManager {
         ? assembleMasterFxGraph(routedNodes.map((node, i) => ({ node: node as Tone.ToneAudioNode, config: nodeConfigs[insertNodeCount + i] })), 0)
         : null;
       const chain: IsolationSlot['effectNodes'] = [...effectNodes.slice(0, insertNodeCount), ...(graph ? [graph.input] : [])];
-      // shortcut: a slot shared by several channels has no per-channel point, so their shape stays on the send; upgrade by giving each channel its own slot.
+      // A slot shared by several channels has no per-channel point: a shaped channel plays into it from its own slot.
       const shapeOut = planned.channels.length === 1 ? audioContext.createGain() : null;
       const shapeStage = shapeOut ? new ChannelShapeStage(audioContext, outputGain, shapeOut, shapeOut.gain) : null;
       if (shapeStage) { const { kind, value } = this.getEffectiveChannelShape(planned.channels[0]); shapeStage.set(kind, value); }
@@ -1666,6 +1723,7 @@ export class ChannelRoutedEffectsManager {
 
     // Shape inserts take the slots left over, as the sidechain taps do.
     await this._syncAllShapeInserts(engine);
+    this._tellShapesOnSend();
 
     // Request diagnostic from worklet after a short delay to let messages settle
     const activeSlots = slotIdx + this.sidechainTaps.size + this.shapeInserts.size;
@@ -1785,8 +1843,9 @@ export class ChannelRoutedEffectsManager {
   /** Channels with a pan of their own: each needs a slot, for a player engine mixes its channels itself. */
   pannedChannels(): ReadonlySet<number> { return new Set(this.slotPans.keys()); }
 
-  /** A new song: channels at the centre need no slot any more. */
+  /** A new song: channels at the centre need no slot any more, and what has no free output is told again. */
   forgetCentredSlotPans(): void {
+    this.toldWithoutOutput.clear();
     for (const [ch, pan] of [...this.slotPans]) if (pan === 0) this.slotPans.delete(ch);
   }
 
@@ -1827,9 +1886,11 @@ export class ChannelRoutedEffectsManager {
       // Which instruments a slot plays, and where it plays them, is fixed when it is made.
       if (slot.instruments?.ids.join() !== w.instruments?.ids.join() || slot.into !== (w.into && wanted.indexOf(w.into))) return false;
       if (JSON.stringify(slot.route) !== JSON.stringify(w.route)) return false;
-      // A send tap and a panner belong to one channel.
-      if (slot.sendOut && slot.channels.join() !== w.channels.join()) return false;
+      // A send tap, a panner and a slot in front of a shared one belong to one channel.
+      if ((slot.sendOut || (slot.into !== undefined && !slot.instruments)) && slot.channels.join() !== w.channels.join()) return false;
       if ((w.route?.sends || w.route?.pan) && slot.channels[0] !== w.channels[0]) return false;
+      // Only a slot made for one channel has a shape stage.
+      if ((w.channels.length === 1) !== !!slot.shapeStage && [...slot.channels, ...w.channels].some(ch => this.getEffectiveChannelShape(ch).kind !== 'off')) return false;
       if (effects.some(e => e.sidechainSource !== undefined || e.parameters?.sidechainSource !== undefined)) return false;
       if (untargeted(slot.effectConfigs) !== untargeted(effects)) return false;
     }

@@ -27,6 +27,7 @@ describe('SID per-voice dub chain', () => {
     Object.assign(mgr, {
       perChannelFx: new Map(),
       shapeInserts: new Map(),
+      slots: [],
       dubBus: { getSidPerChannelFx: (v: number) => (v === 0 ? sidFx : null), getWholeMixFx: () => null, setWholeMixShape() {} },
     });
 
