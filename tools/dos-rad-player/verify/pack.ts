@@ -4,8 +4,9 @@ import { packDosRad, packDosA2m, packDosAdl, adlTuneExt, adlPlayerFile, sciPatch
 const [, , song, out, title, author] = process.argv;
 const driver = (name: string) => readFileSync(new URL(`../../../public/dos/${name}`, import.meta.url));
 const patch = join(dirname(song), sciPatchName(basename(song)));
+const samples = song.replace(/\.d01$/i, '.s01'), subsong = Number(process.env.SUBSONG ?? 0);
 const bank = (ext: string) => ext === 'rol' ? driver('standard.bnk') : ext === 'ksm' ? driver('insts.dat') : ext === 'sci' && existsSync(patch) ? readFileSync(patch)
-  : ext === 'adl' || ext === 'sig' ? new Uint8Array([Number(process.env.SUBSONG ?? 0)]) : undefined;
+  : ext === 'adl' || ext === 'sig' ? new Uint8Array([subsong]) : ext === 'd01' ? new Uint8Array([subsong, ...readFileSync(samples)]) : undefined;
 const tune = readFileSync(song), text = { title, author }, ext = adlTuneExt(song);
 writeFileSync(out, ext ? packDosAdl(driver(adlPlayerFile(ext)), tune, ext, text, bank(ext))
   : /\.a2[mt]$/i.test(song) ? packDosA2m(driver('a2mplay.exe'), tune, text) : packDosRad(driver('radplay.com'), tune, text));

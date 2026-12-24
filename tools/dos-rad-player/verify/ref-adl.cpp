@@ -1,13 +1,15 @@
 // Reference: the vendored AdPlug HSC, LDS, D00, CMF, LAA and ROL players, the small tracker players of adlplay3.exe and bbmp's EdLib player, logging every OPL write per tick plus the PIT divisor the
 // tick rate needs. CMF and LAA wait from event to event, ROL and EDL may tick slowly: each wait is split into timer periods of at most 1/60 s, and
-// `tick` counts those periods. usage: ref-adl <song.hsc|.lds|.ld0|.d00|.cmf|.laa|.edl|.rol|.amd|.xms|.sa2|.sat|.dfm|.cff|.mad|.bam|.mkj|.jbm|.xsm|.mtk|.dmo|.s3m|.ksm|.xad|.sci|.imf|.wlf|.pis|.mtr|.plx|.m|.dtm|.fmk|.sdb|.agd|.sqx|.hsq|.ha2|.adl|.fmf|.ftf|.as3m|.adlib|.sig|.sng> <ticks>
+// `tick` counts those periods. usage: ref-adl <song.hsc|.lds|.ld0|.d00|.cmf|.laa|.edl|.rol|.amd|.xms|.sa2|.sat|.dfm|.cff|.mad|.bam|.mkj|.jbm|.xsm|.mtk|.dmo|.s3m|.ksm|.xad|.sci|.imf|.wlf|.pis|.mtr|.plx|.m|.dtm|.fmk|.sdb|.agd|.sqx|.hsq|.ha2|.adl|.fmf|.ftf|.as3m|.adlib|.sig|.sng|.d01> <ticks>
 // (a .rol takes the standard.bnk beside it, a .ksm the insts.dat, a .sci the patch.003 whose name starts with the same three letters)
-// A .sig holds several too: SUBSONG=<number> picks one, 0 without it.
+// A .sig or .d01 holds several too: SUBSONG=<number> picks one, 0 without it.
 // An .adl holds several tunes: SUBSONG=<number> picks one; ticks "tune" prints the one the app opens (adplug_wasm.cpp chooseDefaultSubsong).
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <new>
+#include <string>
+#include <vector>
 #include "hsc.h"
 #include "lds.h"
 #include "d00.h"
@@ -60,6 +62,16 @@ struct LogOpl : Copl {
   }
   void init() {}
 };
+// Sample starts and stops of a .d01, with an Adler-32 of the bytes that play.
+static std::vector<unsigned char> samples;
+void refLine(const std::string &s) {
+  int start, length, tc;
+  if (quiet) return;
+  if (sscanf(s.c_str(), "P %d %d %d", &start, &length, &tc) != 3) { printf("%d %s\n", tick, s.c_str()); return; }
+  unsigned a = 1, b = 0;
+  for (int i = 0; i < length; i++) { a = (a + samples[start + i]) % 65521; b = (b + a) % 65521; }
+  printf("%d P %d %d %d %08x\n", tick, start, length, tc, b << 16 | a);
+}
 // Seconds between the first and the last key-on in the first 10 s, or -1 without one.
 static double keyOnSpan(CPlayer *p) {
   double t = 0, first = -1, last = -1;
@@ -128,6 +140,7 @@ static CPlayer *pickTracker(const char *name, const char *ext, Copl *o) {
   if (is("sdb") || is("agd") || is("sqx") || is("hsq") || is("ha2")) return new CheradPlayer(o);
   if (is("adl")) return new CadlPlayer(o);
   if (is("sng")) return new CfmcLoader(o);
+  if (is("d01")) return bbmpD01Factory(o);
   if (is("fmf") || is("ftf") || is("sig") || is("lem")) return bbmpAdlibFactory(o);
   return 0;
 }
@@ -136,11 +149,16 @@ int main(int c, char **v) {
   CProvider_Filesystem fp;
   const char *ext = strrchr(v[1], '.') + 1;
   bool laa = !strcasecmp(ext, "laa") || !strcasecmp(ext, "sci"), cmf = !strcasecmp(ext, "cmf"), rol = !strcasecmp(ext, "rol"), edl = !strcasecmp(ext, "edl"), fmk = !strcasecmp(ext, "fmk"), pixel = !strcasecmp(ext, "fmf") || !strcasecmp(ext, "ftf") || !strcasecmp(ext, "sig") || !strcasecmp(ext, "lem");
-  const bool sig = !strcasecmp(ext, "sig"), tuneOnly = !strcmp(v[2], "tune");
-  quiet = tuneOnly || sig; // loading a .sig starts its first song: only the picked one is logged
+  const bool d01 = !strcasecmp(ext, "d01"), sig = d01 || !strcasecmp(ext, "sig"), tuneOnly = !strcmp(v[2], "tune");
+  quiet = tuneOnly || sig; // loading a .sig or .d01 starts its first song: only the picked one is logged
   CPlayer *tracker = pickTracker(v[1], ext, &opl);
   CPlayer *p = tracker ? tracker : rol ? new CrolPlayer(&opl) : edl ? bbmpEdlFactory(&opl) : (*ext | 32) == 'h' ? (CPlayer *)new ChscPlayer(&opl) : laa ? new CmidPlayer(&opl) : cmf ? pickCmf(v[1], &opl) : (*ext | 32) == 'l' ? (CPlayer *)new CldsPlayer(&opl) : new Cd00Player(&opl);
   if (!p->load(v[1], fp)) { fprintf(stderr, "load failed\n"); return 1; }
+  if (d01) {
+    std::string name = v[1];
+    name[name.size() - 3] = 's';
+    if (FILE *f = fopen(name.c_str(), "rb")) { for (int ch; (ch = fgetc(f)) != EOF;) samples.push_back(ch); fclose(f); }
+  }
   if (tuneOnly) { printf("%d\n", openedTune(p)); return 0; }
   const int subsong = getenv("SUBSONG") && (sig || !strcasecmp(ext, "adl")) ? atoi(getenv("SUBSONG")) : 0;
   if (sig || !strcasecmp(ext, "adl")) { quiet = false; p->rewind(subsong); }

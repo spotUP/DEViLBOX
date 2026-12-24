@@ -3,7 +3,7 @@
  * (public/dos/radplay.com), Adlib Tracker II songs a2mplay.exe, and HSC, LDS, D00, CMF and LAA songs adlplay.exe, EdLib work files
  * (EDL), Visual Composer songs (ROL) and id Software music (IMF, WLF) adlplay2.exe, twelve small tracker formats adlplay3.exe, and Ken Silverman (KSM), XAD and
  * AdLib Scream Tracker 3 songs adlplay4.exe. Beni Tracker, Master Tracker, Palladix, Ultima 6, DeFy AdLib Tracker, FM-Kingtracker, Herad and
- * Westwood songs use adlplay6.exe, and Pixel Painters (FMF, FTF), Sound Images Generation 2 (SIG) and Faust Music Creator (SNG) songs adlplay7.exe. Sierra songs (SCI) use adlplay.exe. The driver reads its tail: "DBXR", title\0, author\0, message\0, then the tune.
+ * Westwood songs use adlplay6.exe, and Pixel Painters (FMF, FTF), Sound Images Generation 2 (SIG) and Faust Music Creator (SNG) songs adlplay7.exe. EdLib songs with samples (D01) use adlplay8.exe, which plays the .s01 on a Sound Blaster. Sierra songs (SCI) use adlplay.exe. The driver reads its tail: "DBXR", title\0, author\0, message\0, then the tune.
  * Design: thoughts/shared/research/2026-12-12-rom-opl-dos-design.md.
  */
 /** A .COM is one 64 KB segment; the driver keeps its stack at FFFCh, so leave it 4 KB. */
@@ -91,17 +91,17 @@ type Player5Ext = typeof PLAYER5_EXTS[number];
 const isPlayer5Ext = (ext: string): ext is Player5Ext => (PLAYER5_EXTS as readonly string[]).includes(ext);
 
 /**
- * adlplay.exe to adlplay7.exe play these AdPlug formats; HSC, LDS and IMF files carry no signature, so the file name decides.
+ * adlplay.exe to adlplay8.exe play these AdPlug formats; HSC, LDS and IMF files carry no signature, so the file name decides.
  *
  * Not in the list, so refused: RAW, RAC, DRO and SNGPlay .sng. They are recordings of register writes, and an export is
  * song data for a real driver, never a register stream.
  * The one exception is IMF / WLF (owner decision 2026-12-23): it holds register writes too, but it is the file the
  * original games stored on their disks and played with their own driver, so it goes on the disk unchanged. .adlib is the same music with a header that names the song and the game.
  */
-export type AdlTuneExt = 'hsc' | 'lds' | 'ld0' | 'd00' | 'cmf' | 'laa' | 'edl' | 'rol' | 'imf' | 'wlf' | 'adlib' | 'sci' | 'ksm' | 'xad' | 's3m' | 'as3m' | 'fmf' | 'ftf' | 'sig' | 'lem' | 'sng' | TrackerExt | Player5Ext;
+export type AdlTuneExt = 'hsc' | 'lds' | 'ld0' | 'd00' | 'cmf' | 'laa' | 'edl' | 'rol' | 'imf' | 'wlf' | 'adlib' | 'sci' | 'ksm' | 'xad' | 's3m' | 'as3m' | 'fmf' | 'ftf' | 'sig' | 'lem' | 'sng' | 'd01' | TrackerExt | Player5Ext;
 
 export function adlTuneExt(fileName: string | null | undefined): AdlTuneExt | null {
-  const ext = /\.(hsc|lds|ld0|d00|cmf|laa|edl|rol|imf|wlf|adlib|sci|ksm|xad|s3m|as3m|fmf|ftf|sig|lem|sng|amd|xms|sa2|sat|dfm|cff|mad|bam|mkj|jbm|xsm|mtk|dmo|pis|mtr|plx|m|dtm|fmk|sdb|agd|sqx|hsq|ha2|adl)$/i.exec(fileName ?? '');
+  const ext = /\.(hsc|lds|ld0|d00|cmf|laa|edl|rol|imf|wlf|adlib|sci|ksm|xad|s3m|as3m|fmf|ftf|sig|lem|sng|d01|amd|xms|sa2|sat|dfm|cff|mad|bam|mkj|jbm|xsm|mtk|dmo|pis|mtr|plx|m|dtm|fmk|sdb|agd|sqx|hsq|ha2|adl)$/i.exec(fileName ?? '');
   return ext ? ext[1].toLowerCase() as AdlTuneExt : null;
 }
 
@@ -110,6 +110,7 @@ export function adlPlayerFile(ext: AdlTuneExt): string {
   if (isTrackerExt(ext)) return 'adlplay3.exe';
   if (ext === 'adl') return 'adlplay6.exe';
   if (ext === 'fmf' || ext === 'ftf' || ext === 'sig' || ext === 'lem' || ext === 'sng') return 'adlplay7.exe';
+  if (ext === 'd01') return 'adlplay8.exe';
   if (isPlayer5Ext(ext)) return 'adlplay5.exe';
   if (ext === 'ksm' || ext === 'xad' || ext === 's3m' || ext === 'as3m') return 'adlplay4.exe';
   return ext === 'edl' || ext === 'rol' || ext === 'imf' || ext === 'wlf' || ext === 'adlib' ? 'adlplay2.exe' : 'adlplay.exe';
@@ -315,6 +316,18 @@ function assertLem(tune: Uint8Array): void {
 /** Other AdLib programs use .sng too: SNGPlay files are register recordings, and AdLib Tracker songs keep their instruments in a second file. */
 const isFaustSong = (tune: Uint8Array): boolean => String.fromCharCode(...tune.subarray(0, 4)) === 'FMC!';
 
+const EDLIB_ID = [0x4A, 0x43, 0x48, 0x26, 0x02, 0x66];
+const hasEdlibId = (bytes: Uint8Array): boolean => EDLIB_ID.every((b, i) => bytes[i] === b);
+const D01_SAMPLES_MAX_BYTES = 0x10000;
+
+/** The checks of Cd01Player::load (bbmp_players.cpp). The bank is the song number in one byte, then the .s01, which must fit one DMA page. */
+function assertD01(tune: Uint8Array, bank: Uint8Array | undefined): void {
+  if (tune.length < 0x77 || !hasEdlibId(tune) || tune[6] !== 0x80 || !tune[9]) throw new Error('Not an EdLib song with samples.');
+  const samples = bank?.subarray(1);
+  if (!samples || samples.length < 0x40 || !hasEdlibId(samples)) throw new Error('The sample file (.s01) of this EdLib song is missing.');
+  if (samples.length > D01_SAMPLES_MAX_BYTES) throw new Error(`The sample file of this EdLib song is too large (${samples.length} of ${D01_SAMPLES_MAX_BYTES} bytes).`);
+}
+
 /**
  * HSC-Tracker, LOUDNESS, EdLib, CMF, LucasArts, Visual Composer, id Software and small tracker songs: the player + tail + tune length + file
  * extension + the original bytes. ROL, SCI and KSM songs only name or number their
@@ -348,9 +361,10 @@ export function packDosAdl(driver: Uint8Array, tune: Uint8Array, ext: AdlTuneExt
   if (ext === 'fmf' || ext === 'ftf') assertPixelPainters(tune, ext);
   if (ext === 'sig') assertSig(tune);
   if (ext === 'lem') assertLem(tune);
+  if (ext === 'd01') assertD01(tune, bank);
   if (ext === 'sng' && !isFaustSong(tune)) throw new Error('Not a Faust Music Creator song.');
   // .as3m is a Scream Tracker 3 song under another name, and .adlib plays at the 700 Hz of a .wlf (imf.cpp getrate). The player reads the song 4 bytes on, so a one letter extension (Ultima 6 .m) is filled up with zeros.
-  return packDosExe(driver, tune, ascii(ext === 'as3m' ? 's3m' : ext === 'adlib' ? 'wlf' : ext, 3).concat(0, 0, 0).slice(0, 4), text, ext === 'rol' || ext === 'sci' || ext === 'ksm' || ext === 'adl' || ext === 'sig' ? bank : undefined);
+  return packDosExe(driver, tune, ascii(ext === 'as3m' ? 's3m' : ext === 'adlib' ? 'wlf' : ext, 3).concat(0, 0, 0).slice(0, 4), text, ext === 'rol' || ext === 'sci' || ext === 'ksm' || ext === 'adl' || ext === 'sig' || ext === 'd01' ? bank : undefined);
 }
 
 function packDosExe(driver: Uint8Array, tune: Uint8Array, format: number[], text: DosComText, bank?: Uint8Array): Uint8Array {
@@ -406,17 +420,20 @@ export async function exportDosCom(text: DosComText): Promise<{ data: Uint8Array
     const patchName = sciPatchName(adplugFileName ?? '');
     const patch = [...uadeCompanionFiles ?? []].find(([name]) => findsSciPatch(patchName, name))?.[1];
     if (adlExt === 'sci' && !patch) throw new Error(`The instrument file ${patchName} of this Sierra song is not loaded. Open the song together with it, then export again.`);
+    const samplesName = (adplugFileName ?? '').replace(/^.*[\\/]/, '').replace(/\.d01$/i, '.s01');
+    const samples = adlExt === 'd01' ? [...uadeCompanionFiles ?? []].find(([name]) => name.replace(/^.*[\\/]/, '').toLowerCase() === samplesName.toLowerCase())?.[1] : undefined;
+    if (adlExt === 'd01' && !samples) throw new Error(`The sample file ${samplesName} of this EdLib song is not loaded. Open the song together with it, then export again.`);
     const [{ liveTrackerSong }, { gridIsEdited }, driver, bank] = await Promise.all([
       import('@/lib/song/liveSong'),
       import('@/lib/song/gridBaseline'),
       fetchDriver(adlPlayerFile(adlExt)),
-      adlExt === 'rol' ? fetchDriver('standard.bnk') : adlExt === 'ksm' ? fetchDriver('insts.dat') : adlExt === 'adl' || adlExt === 'sig' ? new Uint8Array([fileSubsongs?.current ?? 0]) : patch && new Uint8Array(patch),
+      adlExt === 'rol' ? fetchDriver('standard.bnk') : adlExt === 'ksm' ? fetchDriver('insts.dat') : adlExt === 'adl' || adlExt === 'sig' ? new Uint8Array([fileSubsongs?.current ?? 0]) : samples ? new Uint8Array([fileSubsongs?.current ?? 0, ...new Uint8Array(samples)]) : patch && new Uint8Array(patch),
     ]);
     // shortcut: no writer exists for the adlplay formats, so the loaded bytes are used; use the writer here once there is one.
     const warning = gridIsEdited(liveTrackerSong().patterns) ? 'The program plays the song as loaded. Edits made in the pattern grid are not included.' : undefined;
     return { data: packDosAdl(driver, loaded, adlExt, text, bank), ext: 'EXE', warning };
   }
-  if (!loaded || !isA2mTune(loaded)) throw new Error('DOS export needs a Reality AdLib Tracker, Adlib Tracker II, HSC-Tracker, LOUDNESS, EdLib, CMF, LucasArts, Visual Composer, id Software (IMF), Sierra, Ken Silverman, XAD, AdLib Scream Tracker 3, Beni Tracker, Master Tracker, Palladix, Ultima 6, DeFy AdLib Tracker, FM-Kingtracker, Herad, Westwood, Pixel Painters, Sound Images Generation 2, Faust Music Creator or other AdLib tracker song.');
+  if (!loaded || !isA2mTune(loaded)) throw new Error('DOS export needs a Reality AdLib Tracker, Adlib Tracker II, HSC-Tracker, LOUDNESS, EdLib, CMF, LucasArts, Visual Composer, id Software (IMF), Sierra, Ken Silverman, XAD, AdLib Scream Tracker 3, Beni Tracker, Master Tracker, Palladix, Ultima 6, DeFy AdLib Tracker, FM-Kingtracker, Herad, Westwood, Pixel Painters, Sound Images Generation 2, Faust Music Creator, EdLib with samples (D01) or other AdLib tracker song.');
   // The edited song when the writer supports the file version; otherwise the loaded bytes.
   const [{ liveTrackerSong }, { writeA2m, writableA2mVersion }] = await Promise.all([import('@/lib/song/liveSong'), import('@lib/export/A2mExporter')]);
   const tune = writableA2mVersion(adplugFileData ?? undefined) > 0 ? (await writeA2m(liveTrackerSong({ adplugFileData: adplugFileData ?? undefined }))).bytes : loaded;

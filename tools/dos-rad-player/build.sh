@@ -31,7 +31,7 @@ nice -n 19 clang++ -target i386-unknown-none-elf -m16 -march=i386 -Oz -std=c++11
   -c "$here/a2mplay.cpp" -o "$out/a2mplay.o"
 node "$here/link-flat.mjs" "$out/a2mplay.o" "$root/public/dos/a2mplay.exe" --exe
 
-# HSC, LDS, D00, CMF, LAA and SCI (adlplay), ROL, EDL and IMF (adlplay2), the small tracker formats (adlplay3), KSM, XAD and S3M (adlplay4), PIS, MTR, PLX, Ultima 6, DTM, FMK and Herad (adlplay5), Westwood ADL (adlplay6), FMF, FTF, SIG, LEM and Faust Music Creator (adlplay7), each a segment of its own: AdPlug's players over the same libc, heap and glue (a2mplay.cpp with ADL set).
+# HSC, LDS, D00, CMF, LAA and SCI (adlplay), ROL, EDL and IMF (adlplay2), the small tracker formats (adlplay3), KSM, XAD and S3M (adlplay4), PIS, MTR, PLX, Ultima 6, DTM, FMK and Herad (adlplay5), Westwood ADL (adlplay6), FMF, FTF, SIG, LEM Faust Music Creator (adlplay7) and EdLib with samples (adlplay8), each a segment of its own: AdPlug's players over the same libc, heap and glue (a2mplay.cpp with ADL set).
 for f in hsc.cpp hsc.h lds.cpp lds.h d00.cpp d00.h cmf.cpp cmf.h cmfmcsop.cpp cmfmcsop.h mid.cpp mid.h mididata.h load_helper.h strnlen.h rol.cpp rol.h imf.cpp imf.h composer.cpp composer.h \
   protrack.cpp protrack.h amd.cpp amd.h sa2.cpp sa2.h dfm.cpp dfm.h cff.cpp cff.h mad.cpp mad.h bam.cpp bam.h mkj.cpp mkj.h xsm.cpp xsm.h \
   mtk.cpp mtk.h jbm.cpp jbm.h s3m.cpp s3m.h dmo.cpp dmo.h \
@@ -52,8 +52,15 @@ sed "s/<cstdint>/<stdint.h>/" "$bbmp/adlib/sig_cr_tables.h" > "$out/sig_cr_table
 { sed -e '/^#include "common.h"/d' -e 's/static_cast<uint64_t>(r)/static_cast<uint32_t>(r)/' -e 's/kModOp/kSigModOp/g; s/kCarOp/kSigCarOp/g' -e '/^\/\/ The ticks a song lasts/,$d' "$bbmp/adlib/sig_cr.cpp"; echo '} }'; } > "$out/sig.inc"
 # LEM: bbmp's lem_cr.cpp without its command line program.
 { sed -e '/^#include "common.h"/d' -e 's/kModOp/kLemModOp/g; s/kCarOp/kLemCarOp/g' -e '/^int playLemCr/,$d' "$bbmp/adlib/lem_cr.cpp"; echo '}'; } > "$out/lem.inc"
-for f in adlplay adlplay2 adlplay3 adlplay4 adlplay5 adlplay6 adlplay7; do
-  case $f in adlplay) def= ;; adlplay2) def=-DROL_EDL ;; adlplay3) def=-DTRACKERS ;; adlplay4) def=-DKSM_XAD ;; adlplay5) def=-DMORE ;; adlplay7) def=-DPIXEL ;; *) def="-DMORE -DWESTWOOD" ;; esac
+# D01: bbmp's d01_cr.cpp without its command line program, its mixer (the Sound Blaster plays the samples, sbdsp.h) and the pattern grid's
+# event callback. All numbers fit 32 bits. sounding(): a chip voice is still in its order list.
+{ sed -e '/^#include/d' -e 's/long long/int/g; s/\([0-9]\)LL/\1/g' -e '/^  std::function<void/d' -e '/^    if (onEvent) {$/,/^    }$/d' \
+  -e '/^  \/\/ The sample voice, added/,/^  }$/d' -e 's/if (log_) log_->line("P off");/sbOff();/' -e 's/if (log_) log_->line("P " .*$/sbStart(start_, length_, tc);/' \
+  -e 's/for (int op : {kCarOp\[c\], kModOp\[c\]}) {/for (int op : (const uint8_t[2]){kCarOp[c], kModOp[c]}) {/' \
+  -e 's/^  double hz() const override.*/&\n  bool sounding() const { for (int t = 0; t < 9; t++) if (tr_[t].active) return true; return false; }/' \
+  -e '/^\/\/ The path with its last extension/,$d' "$bbmp/adlib/d01_cr.cpp"; echo '} }'; } > "$out/d01.inc"
+for f in adlplay adlplay2 adlplay3 adlplay4 adlplay5 adlplay6 adlplay7 adlplay8; do
+  case $f in adlplay) def= ;; adlplay2) def=-DROL_EDL ;; adlplay3) def=-DTRACKERS ;; adlplay4) def=-DKSM_XAD ;; adlplay5) def=-DMORE ;; adlplay7) def=-DPIXEL ;; adlplay8) def=-DD01SB ;; *) def="-DMORE -DWESTWOOD" ;; esac
   nice -n 19 clang++ -DADL $def -target i386-unknown-none-elf -m16 -march=i386 -Oz -std=c++11 -ffreestanding -fno-exceptions -fno-rtti \
   -fno-pic -fno-stack-protector -fno-asynchronous-unwind-tables -fno-threadsafe-statics -mno-sse -mno-mmx \
   -fno-omit-frame-pointer -fdata-sections -w -nostdinc -isystem "$(clang -print-resource-dir)/include" -I"$here/shim" -I"$out" -I"$here" \

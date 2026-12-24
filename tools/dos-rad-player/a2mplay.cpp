@@ -19,6 +19,8 @@
 // A seventh time with -DADL -DMORE -DWESTWOOD (public/dos/adlplay6.exe) for Westwood .adl, which is past 64 KB with the others. An .adl file holds several tunes: the number of the one to play follows it as a bank of one byte.
 // An eighth time with -DADL -DPIXEL (public/dos/adlplay7.exe) for the Pixel Painters songs .fmf and .ftf and Sound Images Generation 2 .sig and Sound Interface System .lem, by bbmp's
 // replayers, and Faust Music Creator .sng. A .sig file holds several songs: the number of the one to play follows it as a bank of one byte.
+// A ninth time with -DADL -DD01SB (public/dos/adlplay8.exe) for EdLib songs with samples (.d01), by bbmp's replayer. The tune is followed by a bank:
+// the number of the song to play in one byte, then the .s01 with the samples, which play on a Sound Blaster (sbdsp.h).
 #include <stdint.h>
 #include <stddef.h>
 #include "libc.h"
@@ -227,6 +229,24 @@ struct OplLog {
 #include "lem.inc"
 #include "protrack.cpp"
 #include "fmc.cpp"
+#elif defined(D01SB)
+// d01.inc (cut out by build.sh) is bbmp's d01_cr.cpp; its sample starts go to the Sound Blaster.
+#include <vector>
+#include "player.h"
+#include "sbdsp.h"
+namespace adlib {
+struct Song {
+  virtual ~Song() {}
+  virtual bool tick() = 0;
+  virtual double hz() const = 0;
+};
+struct OplLog {
+  void write(int, int) {}
+  void tickStart() {}
+  void tickEnd(bool) {}
+};
+}
+#include "d01.inc"
 #elif defined(WESTWOOD)
 #include "adl.cpp"
 #undef override
@@ -387,6 +407,40 @@ struct LemPlayer : CPlayer {
   }
   void rewind(int) override { delete song; song = new adlib::Lem(file, *opl, 0); }
   bool update() override { return song->tick(); }
+  float getrefresh() override { return (float)song->hz(); }
+  std::string gettype() override { return std::string(); }
+};
+#endif
+
+#ifdef D01SB
+// As Cd01Player (bbmp_players.cpp).
+struct D01Player : CPlayer {
+  std::vector<uint8_t> file, samples;
+  adlib::D01 *song = 0;
+  int number = -1;
+  explicit D01Player(Copl *o) : CPlayer(o) {}
+  bool load(const std::string &, const CFileProvider &) override {
+    file = std::vector<uint8_t>(tuneStream.data, tuneStream.data + tuneStream.size);
+    if (file.size() < 0x77 || !adlib::hasId(file) || file[6] != 0x80 || !file[9]) return false;
+    samples = std::vector<uint8_t>(bankStream.data + 1, bankStream.data + bankStream.size);
+    // The songs the app offers are those that last more than two seconds.
+    struct NoOpl : Copl { void write(int, int) {} void init() {} } none;
+    int left = *bankStream.data;
+    for (int s = 0; s < file[9] && number < 0; s++) {
+      adlib::D01 probe(file, 0, s, 1, none, 0);
+      int n = 0;
+      while (n < 2 * adlib::timerRate(file) && probe.tick()) n++;
+      if (n == 2 * adlib::timerRate(file) && !left--) number = s;
+    }
+    if (number < 0) return false;
+    if (!sbOpen(samples.data(), samples.size(), bankStream.data + bankStream.size))
+      message = "NO SOUND BLASTER FOUND: THE SAMPLES OF THIS SONG ARE MISSING.   ";
+    rewind(0);
+    return true;
+  }
+  void rewind(int) override { sbOff(); delete song; song = new adlib::D01(file, &samples, number, 1, *opl, 0); }
+  // False from the tick on in which every voice has jumped back, but the voices play on from there by themselves.
+  bool update() override { return song->tick() || song->sounding(); }
   float getrefresh() override { return (float)song->hz(); }
   std::string gettype() override { return std::string(); }
 };
@@ -558,6 +612,11 @@ extern "C" void radMain() {
   else player = new CfmcLoader(opl);
   // FTF ticks 16.4 times a second, slower than the PC timer can: wait in periods of at most 1/60 s.
   maxPeriod = 19886;
+#elif defined(D01SB)
+  atEnd = true;
+  openBank();
+  player = new D01Player(opl);
+  maxPeriod = 19886;
 #elif defined(WESTWOOD)
   player = new CadlPlayer(opl);
   maxPeriod = 19886;
@@ -626,6 +685,9 @@ extern "C" void radMain() {
   setDivisor();
 #ifdef ADL
   runUntilKey(usesOpl3);
+#ifdef D01SB
+  sbClose();
+#endif
 #else
   runUntilKey(true);
 #endif

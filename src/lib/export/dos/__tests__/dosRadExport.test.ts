@@ -344,6 +344,43 @@ describe('packDosAdl', () => {
     expect(packDosAdl(exe, xad, 'xad', text).length).toBeGreaterThan(exe.length);
   });
 
+  it('packs EdLib songs with samples together with their .s01 for adlplay8.exe, and names a missing one', async () => {
+    const text = { title: '', author: '' };
+    const dir = resolve(root, 'public/data/songs/ad-lib/EdLib D01/JCH');
+    const player = new Uint8Array(readFileSync(resolve(root, 'public/dos', adlPlayerFile('d01'))));
+    const read = (name: string) => new Uint8Array(readFileSync(resolve(dir, name)));
+    expect(adlPlayerFile('d01')).toBe('adlplay8.exe');
+    for (const name of ['crooner', 'gorgeous', 'the alibi']) {
+      const tune = read(`${name}.d01`), samples = read(`${name}.s01`);
+      const out = packDosAdl(player, tune, 'd01', text, new Uint8Array([0, ...samples]));
+      const at = out.length - samples.length - 1;
+      expect(out.subarray(at + 1)).toEqual(samples);
+      expect(new DataView(out.buffer, out.byteOffset).getUint32(at - 4, true)).toBe(samples.length + 1);
+      expect(out.subarray(at - 4 - tune.length, at - 4)).toEqual(tune);
+    }
+    const tune = read('crooner.d01'), samples = read('crooner.s01');
+    expect(() => packDosAdl(player, tune, 'd01', text)).toThrow(/sample file .* is missing/);
+    expect(() => packDosAdl(player, samples, 'd01', text, new Uint8Array([0, ...samples]))).toThrow(/Not an EdLib song/);
+    const large = new Uint8Array(0x10002);
+    large.set(samples, 1);
+    expect(() => packDosAdl(player, tune, 'd01', text, large)).toThrow(/too large/);
+
+    const { useFormatStore } = await import('@stores');
+    vi.stubGlobal('fetch', async (url: string) => new Response(readFileSync(resolve(root, 'public/dos', String(url).split('/').pop()!.split('?')[0]))));
+    const open = (files: Map<string, ArrayBuffer>) => useFormatStore.setState({ radFileData: null, adplugFileData: tune.slice().buffer, adplugFileName: 'crooner.d01', uadeCompanionFiles: files, fileSubsongs: null });
+    try {
+      open(new Map());
+      await expect(exportDosCom(text)).rejects.toThrow(/crooner\.s01/);
+      open(new Map([['JCH/CROONER.S01', samples.slice().buffer]]));
+      const { data, ext } = await exportDosCom(text);
+      expect(ext).toBe('EXE');
+      expect(data.subarray(-samples.length)).toEqual(samples);
+    } finally {
+      vi.unstubAllGlobals();
+      useFormatStore.setState({ adplugFileData: null, adplugFileName: null, uadeCompanionFiles: null });
+    }
+  });
+
   it('enables export by file name, because HSC and LDS have no signature', () => {
     const tune = new ArrayBuffer(8);
     for (const name of ['a.hsc', 'B.LDS', 'c.ld0', 'd.D00', 'e.cmf', 'f.LAA', 'g.edl', 'h.ROL', 'i.amd', 'j.SA2', 'k.dmo', 'l.adl', 'stones.m', 'm.PLX']) expect(dosComExportAvailable(null, tune, name)).toBe(true);

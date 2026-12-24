@@ -589,4 +589,17 @@ Loss kinds before, in songs of 10: effect 03 6; vibrato cycle over 64 frames 6 (
 - .adlib plays in `adlplay2.exe` (IMF at 700 Hz with a title header), Faust Music Creator .sng and Sound Images .sig in `adlplay7.exe`. The song file is appended unchanged.
 - `verify.sh`, 3,000 ticks, against native AdPlug or bbmp: .adlib 38 of 39, Faust 7 of 7, .sig 4 of 4 and also with subsongs 1 and 2; 0 writes differ, silent after the key. `loader.adlib` is refused, as in AdPlug. Not run in DOSBox.
 - .adlib is a register-write format, exported under the owner's exception for IMF/WLF.
-- Left: dtl 15 (needs a sample player), fmt 3, lem 3, d01 3, vib 1, cal 1, Nick Jones mus 1, snm 1, AdLib Tracker sng 1 (needs a second file).
+- Left: dtl 15 (needs a sample player), fmt 3, lem 3, d01 3 (done 2026-12-24, below), vib 1, cal 1, Nick Jones mus 1, snm 1, AdLib Tracker sng 1 (needs a second file).
+
+### EdLib songs with samples (.d01) to MS-DOS, 2026-12-24
+
+- `public/dos/adlplay8.exe` (`-DADL -DD01SB`): bbmp's `d01_cr.cpp`, the replayer of the app, with the song and its `.s01` appended. Its tenth track plays Sound Blaster samples through `tools/dos-rad-player/sbdsp.h`: 8-bit single-cycle DMA (DSP 40h, 14h), the song's own time constant, card settings from the BLASTER variable (A220 I5 D1 without one). Without a card the music plays and the scroller says that the samples are missing.
+- All three local songs play samples. `verify.sh` against the app's own player, whole song past its loop, 0 lines differ (AdLib writes, timer divisors, sample start tick, offset, length, time constant, checksum of the bytes the DMA chip reads):
+
+| Song | Loops at tick | Ticks compared | Log lines | Sample starts |
+|---|---|---|---|---|
+| crooner | 3,872 | 12,001 | 298,820 | 291 |
+| gorgeous | 3,077 | 12,001 | 339,914 | 433 |
+| the alibi | 13,067 | 15,001 | 724,750 | 1,141 |
+
+- The card in that check is an emulation written for `dosharness.py`. A silent DOSBox-X run started the program, but its log gave no card lines, so no independent proof of the sample driver exists yet.
