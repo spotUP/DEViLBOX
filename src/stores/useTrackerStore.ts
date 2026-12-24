@@ -50,10 +50,10 @@ import { buzLinkedEdits } from '@/lib/import/formats/buzGrid';
 import { sharedCellEdits } from '@/lib/song/sharedCellEdits';
 import { sunVoxEventWrites, sunVoxLinkedEdits, sunVoxPatternEvent, type SunVoxEventWrite } from '@/lib/song/sunvoxTimeline';
 import { isCoSo } from '@/engine/hippel/rebuildHippelModule';
-import { moduleHeldIn } from '@/engine/formatFileDataFields';
+import { moduleHeldIn, heldModuleBytes } from '@/engine/formatFileDataFields';
 import { cosoIndexForXM } from '@lib/import/formats/HippelCoSoParser';
 import { exportedEditRefusal } from '@lib/import/formats/exportedEditRefusal';
-import { emptyRowRefusal } from '@/lib/import/emptyRowRefusal';
+import { cellStoreRefusal, emptyRowRefusal, fieldStoreRefusal, formatOfHeldModule } from '@/lib/import/emptyRowRefusal';
 import { useHistoryStore, type HistoryAction, type PatternChange, type InstrumentChange } from './useHistoryStore';
 // Late-bound access to the sibling stores that used to form an import cycle
 // with this file. storeAccess is a leaf — it imports nothing — so the three
@@ -398,6 +398,14 @@ export function layoutEditRefusal(pattern: number, channel: number, row: number,
   const stored = patterns[pattern]?.channels[channel]?.rows[row];
   const noPlace = emptyRowRefusal(fmt.uadePatternLayout, fmt.uadeVariableLayout, pattern, channel, row, cell.note ?? 0, (was ?? stored)?.note ?? 0);
   if (noPlace) return noPlace;
+  const formatId = fmt.uadePatternLayout?.formatId ?? fmt.uadeVariableLayout?.formatId ?? formatOfHeldModule(fmt) ?? fmt.activeFormatId;
+  const noField = fieldStoreRefusal(formatId, cell, was ?? stored);
+  if (noField) return noField;
+  const original = moduleHeldIn(fmt, 'uadeEditableFileData') ?? fmt.nuadeFileData ?? fmt.eaglePlayerFileData ?? fmt.pmdFileData;
+  // 669, Farandole and others keep their module in a field of its own.
+  const module = original ?? heldModuleBytes(fmt);
+  const noStore = cellStoreRefusal(fmt.uadePatternLayout, fmt.uadeVariableLayout, pattern, channel, row, cell, was ?? stored, module ? new Uint8Array(module) : null);
+  if (noStore) return noStore;
   const after = !stored || stored === cell ? patterns : patterns.map((p, pi) => pi !== pattern ? p : {
     ...p, channels: p.channels.map((ch, ci) => ci !== channel ? ch : { ...ch, rows: ch.rows.map((c, ri) => ri === row ? cell : c) }),
   });
@@ -408,7 +416,6 @@ export function layoutEditRefusal(pattern: number, channel: number, row: number,
     return exportedEditRefusal('musicMaker', musicMaker, linked, pattern, channel, row);
   }
   if (storedChipGrid(fmt) === 'strc') return exportedEditRefusal('ayStructured', fmt.ayFileData, after, pattern, channel, row);
-  const original = moduleHeldIn(fmt, 'uadeEditableFileData') ?? fmt.nuadeFileData ?? fmt.eaglePlayerFileData ?? fmt.pmdFileData;
   return exportedEditRefusal(fmt.uadeVariableLayout?.formatId, original, after, pattern, channel, row, fmt.fileSubsongs?.current ?? 0);
 }
 

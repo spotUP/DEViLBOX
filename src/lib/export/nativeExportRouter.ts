@@ -368,7 +368,7 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
   // SynTracker keeps format 'MOD' for UADE routing; dispatch on its magic so it doesn't fall through to the MOD exporter.
   // exportSynTrackerFile writes the edited cells back into a copy of the original module (byte-exact for unedited).
   { id: 'synTracker', matches: isSynTracker,
-    run: async (s, baseName) => { const { exportSynTrackerFile } = await import('./SynTrackerExporter'); return { data: exportSynTrackerFile(s), filename: `${baseName}.synmod`, warnings: [] }; } },
+    run: async (s, baseName) => { const { exportSynTrackerFile } = await import('./SynTrackerExporter'); const warnings: string[] = []; return { data: exportSynTrackerFile(s, warnings), filename: `${baseName}.synmod`, warnings }; } },
   // MaxTrax keeps format 'MOD'; dispatch on the MXTX magic. Use the live edited MaxTraxData from the store when present
   // (preserves edits); fall back to re-parsing the original bytes only when no edited model exists.
   { id: 'maxTrax', matches: isMaxTrax,
@@ -685,9 +685,13 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       if (source && bridge.ownsSongData(source) && bridge.getFormat() === format) {
         await bridge.syncSongStructure(s);
         await bridge.syncInstrumentNames(s.instruments);
-        const data = bridge.hasEdits() || bridge.isDirty() ? await bridge.serialize() : source;
+        const edited = bridge.hasEdits() || bridge.isDirty();
+        const data = edited ? await bridge.serialize() : source;
         const { droppedRowsWarnings } = await import('./moduleSampleInstruments');
-        if (data) return { data, filename: `${baseName}.${format}`, warnings: droppedRowsWarnings(s.patterns, format) };
+        // soundlib loads Velvet Studio and others too and saves them as one of these three; its effect conversion drops values.
+        const converted = edited && !isModuleOf(format, source)
+          ? [`The song was not loaded from ${format.toUpperCase()}: with the edit it was saved as ${format.toUpperCase()}, and some effects can be lost.`] : [];
+        if (data) return { data, filename: `${baseName}.${format}`, warnings: [...converted, ...droppedRowsWarnings(s.patterns, format)] };
       }
       const { exportWithOpenMPT } = await import('./OpenMPTExporter');
       return exportWithOpenMPT(s.patterns, s.instruments, s.songPositions, { format, moduleName: s.name, initialBPM: s.initialBPM, initialSpeed: s.initialSpeed, songFormat: s.format });
@@ -763,6 +767,12 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       return normalizeLayoutOutput(await exportFn(s), baseName, entry.ext);
     } },
 ];
+
+/** Whether `source` carries the signature of an XM, IT or S3M module. */
+export function isModuleOf(format: 'xm' | 'it' | 's3m', source: ArrayBuffer | Uint8Array): boolean {
+  const [at, tag] = ({ xm: [0, 'Extended Module: '], it: [0, 'IMPM'], s3m: [44, 'SCRM'] } as const)[format];
+  return String.fromCharCode(...new Uint8Array(source).subarray(at, at + tag.length)) === tag;
+}
 
 /** The dedicated serializer a song takes, or null. Pure: it never serializes. */
 export function selectNativeExporter(song: TrackerSong): { id: string } | null {
@@ -848,7 +858,8 @@ async function dispatchNativeExport(song: TrackerSong): Promise<RawExportResult 
     result = {
       data: patched.bytes,
       filename: `${baseName}.${ext}`,
-      warnings: patched.refused.map((r) => `pattern ${r.pattern} voice ${r.channel + 1}: the edited stream (${r.encoded} bytes) does not fit its ${r.slot}-byte slot; not saved`),
+      warnings: [...patched.refused.map((r) => `pattern ${r.pattern} voice ${r.channel + 1}: the edited stream (${r.encoded} bytes) does not fit its ${r.slot}-byte slot; not saved`),
+        ...patched.unwritten.map((u) => `pattern ${u.pattern} voice ${u.channel + 1}: the format cannot store this pattern as edited; the edits are not saved`)],
     };
   }
 

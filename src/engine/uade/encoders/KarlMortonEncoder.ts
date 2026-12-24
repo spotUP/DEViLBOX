@@ -39,7 +39,7 @@
 
 import type { TrackerCell } from '@/types';
 import type { VariableLengthEncoder } from '../UADEPatternEncoder';
-import { registerVariableEncoder } from '../UADEPatternEncoder';
+import { registerVariableEncoder, refuseNotesOutside } from '../UADEPatternEncoder';
 
 const KM_NOTE_OFFSET = 36; // XM note = kmNote + 36
 
@@ -98,6 +98,7 @@ function reverseKMEffect(effTyp: number, eff: number): { cmd: number; param: num
 
 export const karlMortonEncoder: VariableLengthEncoder = {
   formatId: 'karlMorton',
+  refuseCell: refuseNotesOutside(37, 72), // stored 1..36 (OpenMPT Load_mus_km.cpp), 0 = none
 
   encodePattern(rows: TrackerCell[]): Uint8Array {
     const buf: number[] = [];

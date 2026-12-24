@@ -132,8 +132,8 @@ export function encodeSymphonieProCell(cell: TrackerCell): Uint8Array {
         return applyByteExactCarriers(out, cell);
 
       default:
-        // Unknown effect — emit empty event
-        return applyByteExactCarriers(out, cell);
+        // No command for this effect: the key-on event below, with its "no note" byte (an all-zero event is a key-on of note 0).
+        break;
     }
   }
 

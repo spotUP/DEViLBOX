@@ -908,7 +908,7 @@ function createEmptyCell(): TrackerCell {
  *   0x40 = fx_SpeedPart        → XM 0x0F Speed (ticks per row for this channel)
  *   0x42 = fx_SpeedAll         → XM 0x0F Tempo (global BPM / speed)
  */
-function mapMLEffect(effectNum: number, effectPar: number): { effTyp: number; eff: number } {
+export function mapMLEffect(effectNum: number, effectPar: number): { effTyp: number; eff: number } {
   switch (effectNum) {
     case 0x01: return { effTyp: 0x01, eff: effectPar };                    // SlideUp → portamento up
     case 0x02: return { effTyp: 0x02, eff: effectPar };                    // SlideDown → portamento down

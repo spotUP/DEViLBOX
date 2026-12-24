@@ -147,6 +147,8 @@ function encodeSnxVoiceStream(rows: TrackerCell[], _channel: number): Uint8Array
 
   // End of track marker
   words.push(0xFFFF);
+  // The player's own check (isSnxFormat) rejects a file with a voice stream that does not open with a control word 0x80-0x84.
+  if (words[0] < 0x8000 || (words[0] > 0x84FF && words[0] !== 0xFFFF)) words.unshift(0x8000);
 
   // Convert words to bytes (big-endian uint16)
   const out = new Uint8Array(words.length * 2);
@@ -230,6 +232,8 @@ function encodeTinyVoiceStream(rows: TrackerCell[], _channel: number): Uint8Arra
   }
 
   words.push(0xFFFF);
+  // ... and by a control word 0x80-0x82 (isTinyFormat): name the default instrument when a note comes first.
+  if (words[3] < 0x8000) words.splice(3, 0, 0x8100);
 
   const out = new Uint8Array(words.length * 2);
   for (let w = 0; w < words.length; w++) {

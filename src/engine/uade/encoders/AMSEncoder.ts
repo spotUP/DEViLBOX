@@ -101,6 +101,8 @@ function reverseAMSEffect(effTyp: number, eff: number): { effect: number; param:
 
 export const amsEncoder: VariableLengthEncoder = {
   formatId: 'ams',
+  // The file interleaves all channels per row: one channel's rows are never the whole block (the exporter writes edits).
+  canEncode: () => false,
 
   /**
    * Encode rows for a single channel in AMS packed format.

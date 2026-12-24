@@ -116,6 +116,8 @@ function reverseS3MEffect(effTyp: number, eff: number): { cmd: number; param: nu
 
 export const s3mEncoder: VariableLengthEncoder = {
   formatId: 's3m',
+  // The file interleaves all channels per row: one channel's rows are never the whole block (the exporter writes edits).
+  canEncode: () => false,
 
   encodePattern(rows: TrackerCell[], channel: number): Uint8Array {
     const buf: number[] = [];

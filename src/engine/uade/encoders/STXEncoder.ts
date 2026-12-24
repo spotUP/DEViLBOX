@@ -60,6 +60,8 @@ function reverseSTMEffect(effTyp: number, eff: number): { stmIdx: number; param:
 
 export const stxEncoder: VariableLengthEncoder = {
   formatId: 'stx',
+  // The file interleaves all channels per row: one channel's rows are never the whole block (the exporter writes edits).
+  canEncode: () => false,
 
   /**
    * Encode rows for a single channel in STX (S3M packed) format.

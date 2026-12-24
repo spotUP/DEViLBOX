@@ -93,6 +93,8 @@ function reverseGDMEffect(effTyp: number, eff: number): { gdmCmd: number; param:
 function makeGdmEncoder(gridOffset: number): VariableLengthEncoder {
   return {
   formatId: 'gdm',
+  // The file interleaves all channels per row: one channel's rows are never the whole block (the exporter writes edits).
+  canEncode: () => false,
 
   encodePattern(rows: TrackerCell[], channel: number): Uint8Array {
     const buf: number[] = [];

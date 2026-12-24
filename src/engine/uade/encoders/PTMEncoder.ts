@@ -41,6 +41,8 @@ export function ptmRawEffect(effTyp: number, eff: number): [number, number] | nu
 
 export const ptmEncoder: VariableLengthEncoder = {
   formatId: 'ptm',
+  // The file interleaves all channels per row: one channel's rows are never the whole block (the exporter writes edits).
+  canEncode: () => false,
 
   /**
    * Encode rows for a single channel in PTM packed format.

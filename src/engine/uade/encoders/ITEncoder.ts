@@ -125,6 +125,8 @@ function reverseITEffect(effTyp: number, eff: number): { cmd: number; param: num
 
 export const itEncoder: VariableLengthEncoder = {
   formatId: 'it',
+  // The file interleaves all channels per row: one channel's rows are never the whole block (the exporter writes edits).
+  canEncode: () => false,
 
   encodePattern(rows: TrackerCell[], channel: number): Uint8Array {
     const buf: number[] = [];

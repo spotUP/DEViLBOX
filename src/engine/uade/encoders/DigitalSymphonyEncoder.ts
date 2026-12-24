@@ -22,7 +22,7 @@
 
 import type { TrackerCell } from '@/types';
 import type { VariableLengthEncoder } from '../UADEPatternEncoder';
-import { registerVariableEncoder } from '../UADEPatternEncoder';
+import { registerVariableEncoder, refuseNotesOutside } from '../UADEPatternEncoder';
 
 /**
  * Reverse-map XM effects back to DSym command + param.
@@ -116,6 +116,7 @@ function reverseEffect(effTyp: number, eff: number, effTyp2: number, _eff2: numb
 
 export const digitalSymphonyEncoder: VariableLengthEncoder = {
   formatId: 'digitalSymphony',
+  refuseCell: refuseNotesOutside(13, 75, 97), // 6-bit note, 0 = none, 1 = C-1; 97 is stored as the key-off command
 
   encodePattern(rows: TrackerCell[]): Uint8Array {
     // Each track is exactly 64 rows × 4 bytes = 256 bytes

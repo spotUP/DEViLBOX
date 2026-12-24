@@ -25,7 +25,7 @@
 
 import type { TrackerCell } from '@/types';
 import type { VariableLengthEncoder } from '../UADEPatternEncoder';
-import { registerVariableEncoder } from '../UADEPatternEncoder';
+import { registerVariableEncoder, refuseNotesOutside } from '../UADEPatternEncoder';
 
 const NOTE_KEYOFF = 97;
 
@@ -146,6 +146,7 @@ function encodeIMFPatternChannel(rows: TrackerCell[], channel: number): Uint8Arr
 
 const imagoOrpheusEncoder: VariableLengthEncoder = {
   formatId: 'imf',
+  refuseCell: refuseNotesOutside(13, 96, NOTE_KEYOFF),
   encodePattern(rows: TrackerCell[], channel: number): Uint8Array {
     return encodeIMFPatternChannel(rows, channel);
   },

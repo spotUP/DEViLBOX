@@ -31,6 +31,8 @@ function cellToEntry(cell: TrackerCell): PumaRow {
 
 export const pumaTrackerEncoder: VariableLengthEncoder = {
   formatId: 'pumaTracker',
+  // A display note's byte depends on the wave its instrument plays there (layout.waveShift), which only the exporter knows.
+  canEncode: (rows) => rows.some((cell) => cell.cutoff !== undefined),
 
   encodePattern(rows: TrackerCell[]): Uint8Array {
     if (rows.length === 0) return new Uint8Array(0);

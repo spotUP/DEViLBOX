@@ -155,19 +155,19 @@ function buildPartRawData(pattern: Pattern): Uint8Array {
 }
 
 /** Reverse of mapMLEffect() in MusicLineParser.ts. */
-function unmapMLEffect(effTyp: number, eff: number): { effectNum: number; effectPar: number } {
+export function unmapMLEffect(effTyp: number, eff: number): { effectNum: number; effectPar: number } {
+  // The inverse of mapMLEffect (MusicLineParser.ts).
   switch (effTyp) {
-    case 0x01: return { effectNum: 1, effectPar: eff };
-    case 0x02: return { effectNum: 2, effectPar: eff };
-    case 0x0C: return { effectNum: 3, effectPar: eff };
+    case 0x01: return { effectNum: 0x01, effectPar: eff }; // slide up
+    case 0x02: return { effectNum: 0x02, effectPar: eff }; // slide down
+    case 0x03: return { effectNum: 0x03, effectPar: eff }; // portamento
+    case 0x0C: return { effectNum: 0x10, effectPar: eff }; // volume
     case 0x0A: {
-      const hi = (eff >> 4) & 0x0F;
-      const lo = eff & 0x0F;
-      if (hi > 0) return { effectNum: 4, effectPar: hi };
-      if (lo > 0) return { effectNum: 5, effectPar: lo };
-      return { effectNum: 0, effectPar: 0 };
+      const hi = (eff >> 4) & 0x0F, lo = eff & 0x0F;
+      if (hi > 0) return { effectNum: 0x11, effectPar: hi }; // volume slide up
+      return lo > 0 ? { effectNum: 0x12, effectPar: lo } : { effectNum: 0, effectPar: 0 };
     }
-    case 0x0B: return { effectNum: 6, effectPar: 0 };
+    case 0x0F: return { effectNum: 0x42, effectPar: eff }; // speed, all voices
     default:   return { effectNum: 0, effectPar: 0 };
   }
 }

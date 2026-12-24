@@ -34,7 +34,7 @@
 
 import type { TrackerCell } from '@/types';
 import type { VariableLengthEncoder } from '../UADEPatternEncoder';
-import { registerVariableEncoder } from '../UADEPatternEncoder';
+import { registerVariableEncoder, refuseNotesOutside } from '../UADEPatternEncoder';
 
 // XM note → Amiga period (ProTracker period table, same as AmigaUtils)
 const AMIGA_PERIODS = [
@@ -72,6 +72,7 @@ function cmdWord(cmd: number, param: number): number {
 
 export const amosMusicBankEncoder: VariableLengthEncoder = {
   formatId: 'amosMusicBank',
+  refuseCell: refuseNotesOutside(13, 48), // the 36 periods 856..113
 
   encodePattern(rows: TrackerCell[]): Uint8Array {
     const buf: number[] = [];

@@ -240,7 +240,7 @@ export function parseAProSysFile(buffer: ArrayBuffer, filename: string, waveName
   // the name that counts on from the table, and no such note can be typed.
   const playedNote = (p: number, r: number, ch: number, stored: Partial<TrackerCell>, instrument?: number): number | null => {
     const base = stepNote(p, ch);
-    if (base === null || stored.note === undefined) return null;
+    if (base === null || !stored.note) return null; // stored 0 is no note
     const note = stored.note + base;
     return note < APS_NOTE0 + PERIOD_COUNT ? note + waveShift(p, r, ch, instrument) : note;
   };

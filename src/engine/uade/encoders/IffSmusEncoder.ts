@@ -121,13 +121,11 @@ export const iffSmusEncoder: VariableLengthEncoder = {
         let j = i;
         while (j < rows.length) {
           const next = rows[j];
-          if ((next.note ?? 0) !== 0) break;
-          // Still check for instrument-only rows
-          if ((next.instrument ?? 0) !== 0) break;
+          // A note or an instrument starts its own event, but this row always takes one row itself (else the loop never advances).
+          if (j > i && ((next.note ?? 0) !== 0 || (next.instrument ?? 0) !== 0)) break;
           duration++;
           j++;
         }
-        if (duration === 0) duration = 1;
 
         // Rest event: type = 128, data = duration index
         const durIdx = ticksToDurationIndex(duration);

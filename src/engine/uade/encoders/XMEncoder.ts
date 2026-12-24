@@ -21,6 +21,8 @@ import { registerVariableEncoder } from '../UADEPatternEncoder';
 
 export const xmEncoder: VariableLengthEncoder = {
   formatId: 'xm',
+  // The file interleaves all channels per row: one channel's rows are never the whole block (the exporter writes edits).
+  canEncode: () => false,
 
   encodePattern(rows: TrackerCell[], _channel: number): Uint8Array {
     const buf: number[] = [];

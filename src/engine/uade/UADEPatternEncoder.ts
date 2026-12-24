@@ -216,7 +216,10 @@ export function encodeStoredCell(
   const note = cell.note ?? 0;
   // storeNote takes the grid value itself, so the octave below C-0 (negative values) goes through it too.
   const storable = (note >= 1 && note <= 96) || (!!layout.storeNote && isLowOctaveNote(note));
-  if (!transposesNotes(layout) || !storable) return layout.encodeCell(cell, stored, channel, pattern, row);
+  if (!transposesNotes(layout) || !storable) {
+    const bytes = layout.encodeCell(cell, stored, channel, pattern, row);
+    return bytes.length > 0 ? bytes : null; // no bytes: the encoder has none for this cell (Sound Factory)
+  }
   const fields = storedNoteFields(layout, pattern, row, channel, note, cell.instrument || undefined);
   if (!fields) return null;
   const bytes = layout.encodeCell({ ...cell, ...fields }, stored, channel, pattern, row);
@@ -241,6 +244,16 @@ export function playedNoteOf(layout: UADEPatternLayout, pattern: number, row: nu
   if (layout.playedNote) return layout.playedNote(pattern, row, channel, stored, instrument);
   const offset = layout.noteOffset ? layout.noteOffset(pattern, row, channel, instrument) : 0;
   return offset === null || stored.note === undefined ? null : stored.note + offset;
+}
+
+/**
+ * The grid note a cell's stored bytes show. A layout with playedNote reads its own carrier fields, where a stored 0 may be a
+ * real note (Darius Zendeh: index 0 of the period table), so only a noteOffset layout can tell "no note" from the raw note.
+ */
+export function storedCellNote(layout: UADEPatternLayout, pattern: number, row: number, channel: number, bytes: Uint8Array, instrument?: number): number {
+  const stored = layout.decodeCell!(bytes);
+  if (!layout.playedNote && !(layout.noteOffset && stored.note >= 1 && stored.note <= 96)) return stored.note;
+  return playedNoteOf(layout, pattern, row, channel, stored, instrument) ?? 0;
 }
 
 // ─── Cell Offset Calculation ──────────────────────────────────────────────────
@@ -344,6 +357,17 @@ export interface VariableLengthEncoder {
    * encoding would blank the block's slot. Absent: always true.
    */
   canEncode?(rows: TrackerCell[]): boolean;
+
+  /**
+   * Why the format cannot store `cell` on `channel` (a note outside its range, an instrument where the bytes always carry a
+   * note), or null when it can. The grid refuses such an edit with this text, so encodePattern never has to substitute a note.
+   */
+  refuseCell?(cell: TrackerCell, channel: number): string | null;
+}
+
+/** refuseCell of a format whose grid notes first..last have a byte; `alsoStored`: a note-off value it can store. */
+export function refuseNotesOutside(first: number, last: number, alsoStored?: number): (cell: TrackerCell) => string | null {
+  return ({ note }) => !note || note === alsoStored || (note >= first && note <= last) ? null : 'The format has no such note';
 }
 
 /** Dave Lowe shared tick timeline (daveLoweTimeline.ts): see UADEVariablePatternLayout.sectionTimeline. */

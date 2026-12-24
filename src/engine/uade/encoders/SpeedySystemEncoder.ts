@@ -16,7 +16,7 @@
 
 import type { TrackerCell } from '@/types';
 import { SS_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
-import { registerVariableEncoder, type VariableLengthEncoder } from '../UADEPatternEncoder';
+import { registerVariableEncoder, refuseNotesOutside, type VariableLengthEncoder } from '../UADEPatternEncoder';
 
 export const SS_ROWS = 16;
 const FILL_END = 0x90;
@@ -115,6 +115,7 @@ export function unpackSpeedySystemPattern(buf: Uint8Array, offset: number): { ro
 
 export const speedySystemEncoder: VariableLengthEncoder = {
   formatId: 'speedySystem',
+  refuseCell: refuseNotesOutside(NOTE_FIRST, NOTE_FIRST + 47),
   encodePattern: (rows) => packSpeedySystemRows(rows),
 };
 

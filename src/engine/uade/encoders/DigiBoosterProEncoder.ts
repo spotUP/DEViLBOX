@@ -92,6 +92,8 @@ function xmNoteToDBM(xmNote: number): number {
 
 export const digiBoosterProEncoder: VariableLengthEncoder = {
   formatId: 'digiBoosterPro',
+  // The file interleaves all channels per row: one channel's rows are never the whole block (the exporter writes edits).
+  canEncode: () => false,
 
   /**
    * Encode all rows across all channels for one pattern.

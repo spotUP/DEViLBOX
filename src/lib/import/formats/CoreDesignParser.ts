@@ -557,10 +557,12 @@ export function parseCoreDesignFile(buffer: ArrayBuffer, filename: string): Trac
             : 'This instrument is not in one of the eight instrument slots here.' };
         }
       }
-      // A note that the cell shows already is not written. A new one that this event cannot hold (a rest, or a note
-      // the module's period table does not have) is reported unplaced by the note path.
+      // A note that the cell shows already is not written. A new one on a rest is reported unplaced by the note path.
       if (sameNote) return { patches, noteUnchanged: true };
       const idx = ev.kind === 'note' ? grid.indexOfNote(cell.note ?? 0) : -1;
+      if (idx < 0 && ev.kind === 'note' && cell.note >= 1 && cell.note <= 96) {
+        return { patches: [], noteUnchanged: true, refusal: 'The period table of this module has no such note.' };
+      }
       if (idx < 0) return { patches, noteUnchanged: false };
       patches.push([ev.at, idx]);
       return { patches, noteUnchanged: true };

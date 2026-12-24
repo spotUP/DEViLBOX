@@ -19,7 +19,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { patchModuleByLayout } from './layoutPatch';
 import { parseSynTrackerFile, writeSynTrackerSynths } from '@/lib/import/formats/SynTrackerParser';
 
-export function exportSynTrackerFile(song: TrackerSong): Uint8Array {
+export function exportSynTrackerFile(song: TrackerSong, warnings: string[] = []): Uint8Array {
   const original = song.uadeEditableFileData;
   if (!original) {
     throw new Error('SynTracker export requires the original file data (uadeEditableFileData)');
@@ -29,7 +29,8 @@ export function exportSynTrackerFile(song: TrackerSong): Uint8Array {
   const layout = song.uadePatternLayout ?? parseSynTrackerFile(original, 'song.synmod').uadePatternLayout;
   const source = new Uint8Array(original);
   if (!layout) return source.slice(); // too short to hold a pattern
-  const { bytes } = patchModuleByLayout(original, layout, song.patterns);
+  const { bytes, unplaced } = patchModuleByLayout(original, layout, song.patterns);
+  if (unplaced.length > 0) warnings.push(`${unplaced.length} edit(s) on rows the module has no place for were not saved`);
   writeSynTrackerSynths(source, bytes, song.instruments);
   return bytes;
 }

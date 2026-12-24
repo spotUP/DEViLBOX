@@ -82,6 +82,12 @@ function reversePSM16Effect(effTyp: number, eff: number): { cmd: number; param: 
 export const psmEncoder: VariableLengthEncoder = {
   formatId: 'psm',
 
+  /** One flag bit (0x80) covers note and instrument together and every note byte is a note (0 = grid note 24; OpenMPT Load_psm.cpp). */
+  refuseCell(cell) {
+    if (!cell.note) return cell.instrument ? 'The format stores an instrument only together with a note' : null;
+    return cell.note < 24 ? 'The format has no such note' : null;
+  },
+
   /**
    * Encode rows for a single channel in PSM16 packed format.
    * Each row emits: [chnFlag, ...fields] for non-empty cells, plus 0x00 end-of-row.
@@ -96,7 +102,7 @@ export const psmEncoder: VariableLengthEncoder = {
       const vol = cell.volume ?? 0;
       const { cmd, param } = reversePSM16Effect(cell.effTyp ?? 0, cell.eff ?? 0);
 
-      const hasNote = note !== 0 || instr !== 0;
+      const hasNote = note >= 24; // refuseCell keeps the others out of the grid
       const hasVol = vol !== 0;
       const hasEffect = cmd !== 0 || param !== 0;
 
@@ -110,8 +116,7 @@ export const psmEncoder: VariableLengthEncoder = {
 
         if (hasNote) {
           // note: xmNote - 24 (reverse of parser: note + 24)
-          const rawNote = note > 0 ? Math.max(0, Math.min(255, note - 24)) : 0;
-          buf.push(rawNote);
+          buf.push(Math.min(255, note - 24));
           buf.push(instr & 0xFF);
         }
 

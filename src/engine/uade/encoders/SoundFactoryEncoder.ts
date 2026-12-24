@@ -38,11 +38,10 @@ export function encodeSoundFactoryCell(
 
   if (xmNote > 0 && xmNote <= 96) {
     const noteByte = noteToOpcode(xmNote, cell.instrument ?? 0);
-    if (noteByte >= 0 && noteByte <= 0x7F) {
-      out[0] = noteByte;
-    } else {
-      out[0] = 0; // clamp
-    }
+    // No opcode plays it on this instrument: no bytes, so the grid refuses the edit (encodeStoredCell).
+    const edited = cell.period === undefined || cell.pan === undefined;
+    if (edited && (noteByte < 0 || noteByte > 0x7F)) return new Uint8Array(0);
+    out[0] = noteByte;
     // Duration = 1 tick (default for newly encoded notes)
     out[1] = 0;
     out[2] = 1;

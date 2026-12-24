@@ -30,7 +30,7 @@
 import { noteValueToPitch } from '@/lib/tracker/noteValue';
 import type { TrackerCell } from '@/types';
 import type { VariableLengthEncoder } from '../UADEPatternEncoder';
-import { registerVariableEncoder } from '../UADEPatternEncoder';
+import { refuseNotesOutside, registerVariableEncoder } from '../UADEPatternEncoder';
 
 /** A Face The Music track event in the replayer's own terms (what ftm_set_cell takes). */
 export interface FtmCellFields {
@@ -108,6 +108,7 @@ export function encodeFtmEventStream(rows: readonly TrackerCell[], defaultSpacin
 export function faceTheMusicEncoderFor(defaultSpacings: readonly number[]): VariableLengthEncoder {
   return {
     formatId: 'faceTheMusic',
+    refuseCell: refuseNotesOutside(13, 46, 97), // note bits 1-34, 35 = release
     encodePattern(rows: TrackerCell[], channel: number): Uint8Array {
       // Carrier path (byte-exact): rows produced by FaceTheMusicParser's
       // blockRows are per-byte carriers of the channel's event stream

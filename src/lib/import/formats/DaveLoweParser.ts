@@ -435,6 +435,13 @@ const pushCmd = (out: number[], word: number, ptr: number): void => {
   out.push(0x00, word, (ptr >>> 24) & 0xFF, (ptr >>> 16) & 0xFF, (ptr >>> 8) & 0xFF, ptr & 0xFF);
 };
 
+/** The period word of a cell's note; 0 when the period table has none. The authored period survives while the note is the one it was named from. */
+function periodOfCell(cell: TrackerCell): number {
+  const authored = cell.period ?? 0;
+  if (authored > CMD_NOTE_THRESHOLD && amigaNoteToXM(periodToNoteIndex(authored)) === cell.note) return authored;
+  return MOD_PERIODS[(cell.note ?? 0) - 13] ?? 0; // grid note 13 = C-1 = index 0
+}
+
 /**
  * Encode tracker rows back to DL command stream binary.
  * Groups consecutive note rows, rest rows, etc. into commands. The instrument column and the DL_FX_VOL_ENV effect
@@ -500,12 +507,7 @@ function encodeRowsToStream(rows: TrackerCell[], _channel: number, step = 1, tab
       while (i + duration < end && !hasCommand(rows[i + duration])) {
         duration++;
       }
-      // Convert XM note to period
-      const periodIdx = note - 13; // XM note 13 = C-1 = period index 0
-      const tablePeriod = (periodIdx >= 0 && periodIdx < MOD_PERIODS.length) ? MOD_PERIODS[periodIdx] : 0;
-      // the authored period survives while the note is the one it was named from
-      const authored = cell.period ?? 0;
-      const period = authored > CMD_NOTE_THRESHOLD && amigaNoteToXM(periodToNoteIndex(authored)) === note ? authored : tablePeriod;
+      const period = periodOfCell(cell);
       if (period > 0) {
         emitCommands(cell);
         // Write period word + duration word
@@ -543,6 +545,7 @@ function encodeRowsToStream(rows: TrackerCell[], _channel: number, step = 1, tab
 export const daveLoweEncoderForStep = (step: number, tables?: DLCommandTables): VariableLengthEncoder => ({
   formatId: 'daveLowe',
   encodePattern: (rows, channel) => encodeRowsToStream(rows, channel, step, tables),
+  refuseCell: (cell) => !cell.note || cell.note === NOTE_OFF || periodOfCell(cell) > 0 ? null : 'The format has no such note',
 });
 
 export const daveLoweEncoder: VariableLengthEncoder = daveLoweEncoderForStep(1);

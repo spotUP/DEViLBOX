@@ -689,7 +689,7 @@ export async function parseSoundMonFile(
       const effect = sampleByte & 0x0F;
       const param = raw[2];
 
-      const note = bpNoteToNote(noteRaw);
+      const note = noteRaw === 0 ? 0 : bpNoteToNote(noteRaw); // byte 0 is no note (Soundmon2.2.s bpnext), not index 35
       // Byte-exact carrier (a field the SoundMon grid loop never sets, so it stays private
       // to the round-trip/chip-RAM path): the raw note byte, which several bytes share a name
       // for (SoundMonNotes: everything below C-0 reads as C-0). The sample|effect byte and param byte

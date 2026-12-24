@@ -122,6 +122,8 @@ function encodeRTMChannel(rows: TrackerCell[], channel: number): Uint8Array {
 
 const rtmEncoder: VariableLengthEncoder = {
   formatId: 'rtm',
+  // The file interleaves all channels per row: one channel's rows are never the whole block (the exporter writes edits).
+  canEncode: () => false,
   encodePattern(rows: TrackerCell[], channel: number): Uint8Array {
     return encodeRTMChannel(rows, channel);
   },

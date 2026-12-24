@@ -23,6 +23,7 @@ export async function exportDaveLowe(song: TrackerSong): Promise<DaveLoweExportR
   let data = r.bytes;
   const warnings: string[] = [];
   const moved = new Set<number>();
+  for (const u of r.unwritten) warnings.push(`Pattern ${u.pattern + 1}, channel ${u.channel + 1}: the edit has no section to go to; not saved`);
   for (const x of r.refused) {
     const fp = x.fp;
     const refs = layout.sectionRefs?.at[fp];

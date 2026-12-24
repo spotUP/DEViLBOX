@@ -16,7 +16,7 @@ export interface LayoutPatchResult {
   bytes: Uint8Array;
   /** Bytes that changed. */
   patched: number;
-  /** Edited cells with a note that the layout has no place for. */
+  /** Edited cells that the layout has no place for. */
   unplaced: Array<{ pattern: number; row: number; channel: number }>;
   /** Edited cells growCell could not put in, with its reason. */
   growRefused: Array<{ pattern: number; row: number; channel: number; reason: string }>;
@@ -33,7 +33,8 @@ export function patchModuleByLayout(source: ArrayBuffer | Uint8Array, layout: UA
     if (fx?.noteUnchanged) continue;
     const offset = getCellFileOffset(layout, pattern, row, channel);
     if (offset < 0 || offset + layout.bytesPerCell > buf.length) {
-      if ((cell.note ?? 0) !== 0) unplaced.push({ pattern, row, channel });
+      // Whatever was typed here is left out, a note or not (growCell below may still place it).
+      if (cell.note || (!fx?.patches.length && !fx?.refusal && (cell.instrument || cell.effTyp || cell.eff || cell.effTyp2 || cell.eff2))) unplaced.push({ pattern, row, channel });
       continue;
     }
     const stored = layout.encodeOverStored ? buf.slice(offset, offset + layout.bytesPerCell) : undefined;
@@ -49,7 +50,8 @@ export function patchModuleByLayout(source: ArrayBuffer | Uint8Array, layout: UA
     const edited = new Map(editedCells(patterns).map((e) => [`${e.pattern}:${e.row}:${e.channel}`, e.cell]));
     for (let i = unplaced.length - 1; i >= 0; i--) {
       const u = unplaced[i];
-      const grown = layout.insertNote(buf, u.pattern, u.row, u.channel, edited.get(`${u.pattern}:${u.row}:${u.channel}`)!);
+      const cell = edited.get(`${u.pattern}:${u.row}:${u.channel}`)!;
+      const grown = cell.note ? layout.insertNote(buf, u.pattern, u.row, u.channel, cell) : null;
       if (grown) { buf = grown; patched++; unplaced.splice(i, 1); }
     }
   }
@@ -58,7 +60,11 @@ export function patchModuleByLayout(source: ArrayBuffer | Uint8Array, layout: UA
     let fresh = layout;
     for (const { pattern, row, channel, cell } of editedCells(patterns)) {
       const next = fresh.growCell!(buf, pattern, row, channel, cell);
-      if (typeof next === 'string') { growRefused.push({ pattern, row, channel, reason: next }); continue; }
+      if (typeof next === 'string') {
+        growRefused.push({ pattern, row, channel, reason: next });
+        if (!cell.note) unplaced = unplaced.filter((u) => u.pattern !== pattern || u.row !== row || u.channel !== channel); // named with its reason
+        continue;
+      }
       if (next === buf) continue;
       buf = next; patched++;
       unplaced = unplaced.filter((u) => u.pattern !== pattern || u.row !== row || u.channel !== channel);
@@ -89,6 +95,8 @@ export function patchModuleByLayout(source: ArrayBuffer | Uint8Array, layout: UA
  * own exporter knows (G5). The one writer for the next play (editedModuleForPlay) and the live chip-RAM route (liveModuleEdits).
  */
 export interface VariableLayoutPatchResult {
+  /** Edited channels whose block the encoder cannot write from the grid, or that have no block: their edits are left out. */
+  unwritten: Array<{ pattern: number; channel: number }>;
   bytes: Uint8Array;
   patched: number;
   /** `fp`: the block; `bytes`: its encoding, for an exporter that moves a grown block. */
@@ -99,6 +107,7 @@ export function patchModuleByVariableLayout(source: ArrayBuffer | Uint8Array, la
   const buf = new Uint8Array(source instanceof Uint8Array ? source : new Uint8Array(source)).slice();
   // each edited block once: its file pattern, the grid rows it re-encodes from, and a cell that names it
   const blocks = new Map<number, { rows: TrackerCell[]; pattern: number; channel: number }>();
+  const unwritten: VariableLayoutPatchResult['unwritten'] = [];
   const tl = layout.sectionTimeline;
   for (const { pattern, row, channel } of editedCells(patterns)) {
     if (tl) {
@@ -110,7 +119,8 @@ export function patchModuleByVariableLayout(source: ArrayBuffer | Uint8Array, la
       continue;
     }
     const fp = layout.trackMap[pattern]?.[channel];
-    if (fp == null || fp < 0 || blocks.has(fp)) continue;
+    if (fp == null || fp < 0) { if (!unwritten.some((u) => u.pattern === pattern && u.channel === channel)) unwritten.push({ pattern, channel }); continue; }
+    if (blocks.has(fp)) continue;
     blocks.set(fp, { rows: patterns[pattern].channels[channel].rows, pattern, channel });
   }
   const refused: VariableLayoutPatchResult['refused'] = [];
@@ -118,9 +128,11 @@ export function patchModuleByVariableLayout(source: ArrayBuffer | Uint8Array, la
   for (const [fp, { rows, pattern, channel }] of blocks) {
     const addr = layout.filePatternAddrs[fp];
     const size = layout.filePatternSizes[fp];
-    if (addr == null || size == null || addr + size > buf.length) continue;
-    if (layout.encoder.canEncode && !layout.encoder.canEncode(rows)) continue;
+    if (addr == null || size == null || addr + size > buf.length) { unwritten.push({ pattern, channel }); continue; }
+    if (layout.encoder.canEncode && !layout.encoder.canEncode(rows)) { unwritten.push({ pattern, channel }); continue; }
     const encoded = encodeVariableBlock(layout, fp, rows, channel);
+    // An encoder of stored command bytes finds none in a display grid: nothing was packed, so the block is not blanked.
+    if (encoded.length === 0) { unwritten.push({ pattern, channel }); continue; }
     if (encoded.length > size) {
       refused.push({ pattern, channel, encoded: encoded.length, slot: size, fp, bytes: encoded });
       continue;
@@ -129,7 +141,7 @@ export function patchModuleByVariableLayout(source: ArrayBuffer | Uint8Array, la
     padded.set(encoded);
     for (let i = 0; i < size; i++) if (buf[addr + i] !== padded[i]) { buf[addr + i] = padded[i]; patched++; }
   }
-  return { bytes: buf, patched, refused };
+  return { bytes: buf, patched, refused, unwritten };
 }
 
 /**

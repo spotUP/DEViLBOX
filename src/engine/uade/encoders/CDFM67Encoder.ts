@@ -17,7 +17,7 @@
 
 import type { TrackerCell } from '@/types';
 import type { VariableLengthEncoder } from '../UADEPatternEncoder';
-import { registerVariableEncoder } from '../UADEPatternEncoder';
+import { registerVariableEncoder, refuseNotesOutside } from '../UADEPatternEncoder';
 
 const NUM_PCM_CHANNELS = 4;
 const NUM_FM_INSTRS = 32;
@@ -117,6 +117,11 @@ function encodeC67Pattern(allChannelRows: TrackerCell[][], numRows: number): Uin
 
 const cdfm67Encoder: VariableLengthEncoder = {
   formatId: 'c67',
+  /** One command holds note and instrument together (OpenMPT Load_c67.cpp); FM voices play octaves 0-7 from note 1, PCM voices from note 25. */
+  refuseCell(cell, channel) {
+    if (!cell.note) return cell.instrument ? 'The format stores an instrument only together with a note' : null;
+    return refuseNotesOutside(channel >= NUM_PCM_CHANNELS ? 1 : 25, channel >= NUM_PCM_CHANNELS ? 96 : 120)(cell);
+  },
   encodePattern(rows: TrackerCell[], channel: number): Uint8Array {
     // C67 patterns must be encoded with all channels at once.
     // When called per-channel, we just encode this single channel's data.
