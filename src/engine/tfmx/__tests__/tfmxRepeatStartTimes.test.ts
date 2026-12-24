@@ -33,6 +33,7 @@ describe('TFMX play from here', () => {
     ['turrican 2 level 1-desert', 2, 12, [8, 138.24]], // steps repeat
     ['masterblazer race', 9, 16, [13, 46.08]], // steps repeat
     ['turrican 2 level 1-desert', 0, 60, [1, 0]], // no repeats
+    ['turrican 2 level 1-desert', 30, 60, [1, 0]], // steps 68-79, of which 68 goes to step 8 (EFFE 0001)
     // the 7 voice command (EFFE 0003) sets the player rate as well
     ['apidya (title)', 0, 16, [1, 0]],
     ['turrican 3 intro', 0, 65, [1, 0]],

@@ -27,6 +27,8 @@ describe('the chosen TFMX song', () => {
   it.each([
     ['turrican 2 level 1-desert', 0],
     ['turrican 2 level 1-desert', 2],
+    // steps 68-79, of which the first goes to step 8, outside the slot
+    ['turrican 2 level 1-desert', 30],
     // behind a slot the decoder leaves out of its list
     ['turrican 2 level 2-cave', 9],
     ['m.u.d.s', 30],
@@ -37,6 +39,14 @@ describe('the chosen TFMX song', () => {
     session.render(BLOCK);
     expect(session.tracks()![0]).toBe(song.tfmxNative!.gridSteps[song.tfmxTimingTable![0].patternIndex]);
   }, 60000);
+
+  it('a slot that is only a stop command takes no time (turrican intro, slot 3)', () => {
+    const name = 'turrican intro';
+    if (!existsSync(`${SONGS}/mdat.${name}`)) return;
+    const song = parseTFMXFile(read(`mdat.${name}`).slice().buffer as ArrayBuffer, `mdat.${name}`, 3);
+    expect(song.tfmxNative!.gridSteps).toEqual([50]);
+    expect(song.tfmxTimingTable).toEqual([]);
+  });
 
   it('starts at 50 Hz after a dry run in which a 7 voice step changed the rate (bundesliga manager-title)', async () => {
     const name = 'bundesliga manager-title';

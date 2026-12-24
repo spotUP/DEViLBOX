@@ -66,6 +66,7 @@ const TFMX_TRACKSTEP_UNPACKED = 0x800;
 const TFMX_PATTERN_PTR_UNPACKED = 0x400;
 const TFMX_MACRO_PTR_UNPACKED = 0x600;
 const TFMX_TRACKSTEP_ENTRY_SIZE = 16;
+const TFMX_TRACK_STEPS_MAX = 512; // TFMXDecoder.h TRACK_STEPS_MAX
 const TFMX_TRACK_END = 0xFF;
 const TFMX_TRACK_HOLD = 0x80;
 const NUM_CHANNELS = 8;
@@ -730,26 +731,23 @@ export function parseTFMXFile(
   }
 
   // 6b. Build native trackstep entries for the TFMX editor
-  const nativeTracksteps: TFMXTrackstepEntry[] = [];
-  for (let stepIdx = firstStep; stepIdx <= lastStep; stepIdx++) {
+  const readTrackstep = (stepIdx: number): TFMXTrackstepEntry | null => {
     const stepOff = trackstepOff + stepIdx * TFMX_TRACKSTEP_ENTRY_SIZE;
-    if (stepOff + TFMX_TRACKSTEP_ENTRY_SIZE > buf.length) break;
+    if (stepOff + TFMX_TRACKSTEP_ENTRY_SIZE > buf.length) return null;
 
     const firstWord = (buf[stepOff] << 8) | buf[stepOff + 1];
     if (firstWord === 0xEFFE) {
       const cmd = (buf[stepOff + 2] << 8) | buf[stepOff + 3];
       const param = (buf[stepOff + 4] << 8) | buf[stepOff + 5];
       const param2 = (buf[stepOff + 6] << 8) | buf[stepOff + 7];
-      nativeTracksteps.push({
+      return {
         stepIndex: stepIdx,
         voices: [],
         isEFFE: true,
         effeCommand: cmd,
         effeParam: param,
         effeParam2: param2,
-      });
-      if (cmd === 0x0000) break; // stop
-      continue;
+      };
     }
 
     const voices: TFMXVoiceAssignment[] = [];
@@ -765,12 +763,28 @@ export function parseTFMXFile(
       });
     }
 
-    nativeTracksteps.push({
+    return {
       stepIndex: stepIdx,
       voices,
       isEFFE: false,
-    });
+    };
+  };
+  const nativeTracksteps: TFMXTrackstepEntry[] = [];
+  for (let stepIdx = firstStep; stepIdx <= lastStep; stepIdx++) {
+    const line = readTrackstep(stepIdx);
+    if (!line) break;
+    nativeTracksteps.push(line);
+    if (line.isEFFE && line.effeCommand === 0x0000) break; // stop
   }
+  // EFFE 0001 can lead to a step outside firstStep..lastStep (mdat.turrican 2 level 1-desert, song 31: step 68 goes to
+  // step 8). The decoder plays any step, so the walk gets them all; a step it reads outside the slot's own lines
+  // stands after the step that led to it.
+  const allTracksteps = Array.from({ length: TFMX_TRACK_STEPS_MAX }, (_, stepIdx) => readTrackstep(stepIdx)).filter((line) => line !== null);
+  const walk = walkTfmxSong(buf, { tracksteps: allTracksteps, patternPointers, firstStep, lastStep, songTempos, activeSubsong: clampedSong });
+  walk.steps.forEach((stepIdx, i) => {
+    const line = nativeTracksteps.some((s) => s.stepIndex === stepIdx) ? null : readTrackstep(stepIdx);
+    if (line) nativeTracksteps.splice(nativeTracksteps.findIndex((s) => s.stepIndex === walk.steps[i - 1]) + 1, 0, line);
+  });
 
   // 7. Build tracker patterns from trackstep entries
   // Each trackstep entry assigns a TFMX pattern to each of the 4 channels.
@@ -839,7 +853,6 @@ export function parseTFMXFile(
   for (const cmds of decodedPatterns) for (const cmd of cmds) commandAt.set(cmd.fileOffset, cmd);
   // One ruler row in pattern ticks, the same in every column of every step (owner 2026-12-20, one time axis): the
   // most used wait of the commands the song plays (tfmxTimeAxis.ts). Read from the song's bytes alone.
-  const walk = walkTfmxSong(buf, { tracksteps: nativeTracksteps, patternPointers, firstStep, lastStep, songTempos, activeSubsong: clampedSong });
   let ticksPerRow = tfmxRulerUnit(walk);
   // Where each track is in its pattern when the song first comes to a step. An EFFE 1 line plays steps again and a
   // held track plays on through every pass, so the steps' own lengths added up in file order fall short of it.
@@ -956,15 +969,14 @@ export function parseTFMXFile(
     pushGridPattern(Array.from({ length: NUM_CHANNELS }, () => [emptyTFMXCell()]));
   };
 
-  for (let stepIdx = firstStep; stepIdx <= lastStep; stepIdx++) {
+  for (const { stepIndex: stepIdx } of nativeTracksteps) {
     const stepOff = trackstepOff + stepIdx * TFMX_TRACKSTEP_ENTRY_SIZE;
-    if (stepOff + TFMX_TRACKSTEP_ENTRY_SIZE > buf.length) break;
 
     // Check for $EFFE command line (no track data — the entire line is a command)
     const firstWord = (buf[stepOff] << 8) | buf[stepOff + 1];
     if (firstWord === 0xEFFE) {
       const cmd = (buf[stepOff + 2] << 8) | buf[stepOff + 3];
-      if (cmd === 0x0000) break; // EFFE0000 = stop player
+      if (cmd === 0x0000) continue; // EFFE0000 = stop player
       if (cmd === 0x0002) {
         walkSpeed = (buf[stepOff + 4] << 8) | buf[stepOff + 5];
         let arg2 = 0x81ff & ((buf[stepOff + 6] << 8) | buf[stepOff + 7]);
@@ -1135,8 +1147,8 @@ export function parseTFMXFile(
     }
   }
 
-  // Ensure at least one pattern
-  if (trackerPatterns.length === 0) pushEmptyStep(-1, 1);
+  // Ensure at least one pattern. A slot that is only a stop command plays nothing and takes no time.
+  if (trackerPatterns.length === 0) pushEmptyStep(nativeTracksteps[0]?.stepIndex ?? -1, 0);
 
   // The rows of every column over the whole song (placeTFMXRows). A step that takes no time is drawn one row high.
   const placeRows = (unit: number, mode: TFMXRowMode) => {

@@ -29,6 +29,8 @@ export interface TfmxWalk {
   ticks: number;
   seconds: number;
   visits: TfmxWalkVisit[];
+  /** Every trackstep line the song reads, command lines too, in the order it first reads them. */
+  steps: number[];
   blocks: TfmxWalkBlock[];
   events: TfmxWalkEvent[];
   /** [tick, seconds per tick] from that tick on. */
@@ -53,7 +55,7 @@ export function walkTfmxSong(buf: Uint8Array, native: Pick<TFMXNativeData, 'trac
   const lines = new Map(native.tracksteps.map((s) => [s.stepIndex, s]));
   const word = native.songTempos[native.activeSubsong] ?? 0;
   let speed = word >= 0x10 ? 0 : word, rateHz = word >= 0x10 ? (word * 2) / 5 : 50;
-  const walk: TfmxWalk = { ticks: 0, seconds: 0, visits: [], blocks: [], events: [], tempo: [[0, (speed + 1) / rateHz]], end: 'tick limit' };
+  const walk: TfmxWalk = { ticks: 0, seconds: 0, visits: [], steps: [], blocks: [], events: [], tempo: [[0, (speed + 1) / rateHz]], end: 'tick limit' };
   const tr = Array.from({ length: TRACKS }, () => ({ pt: 0xff, tp: 0, offset: -1, step: 0, wait: 0, loops: -1, infinite: false, savedOffset: -1, savedStep: 0, block: -1, played: 0, given: -1 }));
   const passes = new Map<number, number>();
   let step = native.firstStep, seqLoops = -1, tick = 0, done = false, next = false;
@@ -69,6 +71,7 @@ export function walkTfmxSong(buf: Uint8Array, native: Pick<TFMXNativeData, 'trac
   const loadStep = () => {
     for (let guard = 0; guard < EVALS; guard++) {
       if (step > 0x1ff) step = native.firstStep;
+      if (!seen.has(step)) walk.steps.push(step);
       seen.add(step);
       const line = lines.get(step);
       if (!line) { done = true; walk.end = 'stop'; return; }

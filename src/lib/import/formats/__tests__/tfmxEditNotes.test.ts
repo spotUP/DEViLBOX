@@ -132,6 +132,32 @@ describe('TFMX note edits', { timeout: 120000 }, () => {
 
   });
 
+  // Song 31 of this file is steps 68-79; step 68 goes to step 8 (EFFE 0001), whose patterns the grid left out.
+  it('a note in a step the song goes to outside its own steps is written to a pattern of that step', async () => {
+    const name = 'mdat.turrican 2 level 1-desert';
+    const file = new Uint8Array(readFileSync(`public/data/songs/tfmx/${name}`));
+    const song = parseTFMXFile(file.slice().buffer as ArrayBuffer, name, 30);
+    song.tfmxFileData = file.slice().buffer as ArrayBuffer;
+    setGridBaseline(baselineOf(song.patterns));
+    const p = song.tfmxNative!.gridSteps.indexOf(8);
+    expect(p, 'step 8 is in the grid').toBeGreaterThan(-1);
+    const cells = song.patterns[p].channels.flatMap((channel, ch) => channel.rows.map((cell, row) => ({ cell, ch, row, off: song.uadePatternLayout!.getCellFileOffset!(p, row, ch) })));
+    const { cell, ch, row, off } = cells.find((c) => c.off >= 0 && c.cell.note > 1 && c.cell.note < 97)!;
+    // the command stands in a pattern that the bytes of step 8 name
+    const u32 = (at: number) => new DataView(file.buffer, file.byteOffset).getUint32(at);
+    const trackstep = (u32(0x1d0) || 0x800) + 8 * 16, pointers = u32(0x1d4) || 0x400;
+    const starts = [0, 2, 4, 6, 8, 10, 12, 14].map((i) => file[trackstep + i]).filter((pattern) => pattern < 0x80).map((pattern) => u32(pointers + pattern * 4));
+    const lengths = starts.map((start) => { let end = start; while (![0xf0, 0xf4].includes(file[end])) end += 4; return end - start; });
+    expect(starts.some((start, i) => off >= start && off <= start + lengths[i])).toBe(true);
+
+    song.patterns[p].channels[ch].rows[row] = { ...cell, note: cell.note - 1, period: undefined, pan: undefined, cutoff: undefined, resonance: undefined };
+    const out = new Uint8Array(await (await exportTFMX(song)).data.arrayBuffer());
+    expect(out.length).toBe(file.length);
+    expect([...out.keys()].filter((i) => out[i] !== file[i])).toEqual([off]);
+    expect(out[off] & 0x3f).toBe((file[off] & 0x3f) - 1);
+    expect(parseTFMXFile(out.slice().buffer as ArrayBuffer, name, 30).patterns[p].channels[ch].rows[row].note).toBe(cell.note - 1);
+  });
+
   it('a cleared note is written as the one-jiffy wait F3 00 and reads back as an empty cell', async () => {
     const native = (await parseTFMXFile(bytes.slice(0), 'mdat.hbtitle')).tfmxNative!;
     const joined = (p: number, ch: number, row: number) => (native.gridStackOffsets?.[p] ?? []).some((_, i, s) => i % 3 === 0 && s[i + 1] === ch && s[i + 2] === row);

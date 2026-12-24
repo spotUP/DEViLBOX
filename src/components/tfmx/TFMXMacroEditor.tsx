@@ -305,14 +305,13 @@ export const TFMXMacroEditor: React.FC<Props> = ({ height = 360, initialMacroInd
     if (patternsUsing.size === 0) return false;
     // Walk visible (non-EFFE) tracksteps for the active subsong, find one whose
     // voice references one of those patterns
-    const activeSteps = native.tracksteps
-      .filter(s => !s.isEFFE && s.stepIndex >= native.firstStep && s.stepIndex <= native.lastStep);
-    for (let i = 0; i < activeSteps.length; i++) {
-      const step = activeSteps[i];
+    for (const step of native.tracksteps) {
+      if (step.isEFFE) continue;
       for (const v of step.voices) {
         if (v.patternNum >= 0 && !v.isStop && patternsUsing.has(v.patternNum)) {
-          // i is the song position index relative to subsong start
-          useTrackerStore.getState().setCurrentPosition(i, false);
+          const position = native.gridSteps.indexOf(step.stepIndex);
+          if (position < 0) continue;
+          useTrackerStore.getState().setCurrentPosition(position, false);
           return true;
         }
       }
