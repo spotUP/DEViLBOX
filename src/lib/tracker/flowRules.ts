@@ -41,8 +41,9 @@ const noFlowEffect = (): FlowEffect => [0, 0];
 
 /**
  * Psycle (cpsycle sequencer.c execute_global_commands): F3 jumps to an order, F2 breaks to a line of the next order.
- * shortcut: tempo (FF, FE 0n) and loop (FE Bn) commands are not walked, and a tweak row whose value starts with F2 or F3
- * reads as a jump; walk them when the time shown for a Psycle song has to be exact.
+ * Song time (tempo, loops, row delay) is walked in psycleWalk.ts.
+ * shortcut: this mapping sees no second column, so a tweak row whose value starts with F2 or F3 reads as a jump; pass the
+ * whole cell when a reader outside the walks needs it exact.
  */
 function psycleFlowEffect(typ: number, param: number): FlowEffect {
   if (typ === 0xf3) return [0xb, param];

@@ -13,6 +13,7 @@
  */
 import { PSA_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { breakRow, flowEffect, flowRules, type FlowRules } from '@/lib/tracker/flowRules';
+import { isPsycleSong, psycleRows } from '@/lib/tracker/psycleWalk';
 import type { TrackerSong } from '@engine/TrackerReplayer';
 import type { TrackerCell } from '@/types/tracker';
 
@@ -50,6 +51,14 @@ export function songStateAtMs(song: TimedSong, ms: number, rules: FlowRules = MO
   let row = 0;
   const last = Math.min(song.songLength, song.songPositions.length);
   let at: SongState = { songPos: 0, pattPos: 0, speed, bpm };
+  if (isPsycleSong(song)) {
+    for (const r of psycleRows(song)) {
+      at = { songPos: r.pos, pattPos: r.row, speed: r.speed, bpm: r.bpm };
+      if (remaining < r.seconds * 1000) break;
+      remaining -= r.seconds * 1000;
+    }
+    return at;
+  }
   // Replayer state: pBreakPos is shared by Dxx and E6x and reset only at an order change.
   let pBreakPos = 0;
   let pBreakFlag = false;

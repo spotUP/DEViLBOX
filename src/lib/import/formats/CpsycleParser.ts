@@ -103,6 +103,7 @@ export async function parsePsycleFile(
       originalChannelCount: numChannels,
       originalPatternCount: grid.patterns.length,
       originalInstrumentCount: maxIns,
+      psycleTempo: played,
     },
   }));
 

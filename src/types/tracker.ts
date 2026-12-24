@@ -530,6 +530,8 @@ export interface ImportMetadata {
   /** PreTracker: single-channel track number (1-based, 0 = empty) and order transpose per channel of this position. */
   prtTrackMap?: number[];
   prtTransposeMap?: number[];
+  /** Psycle: the tempo the song starts at; the transport's speed and BPM do not tell its lines per beat (psycleWalk.ts). */
+  psycleTempo?: { bpm: number; linesPerBeat: number };
 
   // MOD/XM specific metadata
   modData?: {

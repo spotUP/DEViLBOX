@@ -11,6 +11,7 @@ import type { TrackerOrderPosition } from '@/engine/dj/autodj/types';
 import { PSA_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { breakRow, flowEffect, flowRules } from '@/lib/tracker/flowRules';
 import type { PlayedRows } from '@/lib/tracker/tickGridPosition';
+import { isPsycleSong, psycleRows } from '@/lib/tracker/psycleWalk';
 
 /** What the walk reads of a song. */
 export type WalkedSong = Pick<TrackerSong, 'format' | 'patterns' | 'songPositions' | 'songLength' | 'initialSpeed' | 'initialBPM'> & Partial<Pick<TrackerSong, 'uadePatternLayout' | 'playedPositions'>>;
@@ -62,6 +63,38 @@ export interface OrderWalk {
   endTick: number;
 }
 
+/** The walk of a Psycle song: its commands are not ProTracker's (psycleWalk.ts). */
+function timePsyclePositions(song: WalkedSong, opts: { startPos?: number; stopAt?: ReadonlySet<number> }): OrderWalk {
+  const walk: OrderWalk = { positions: [], rowTimes: [], tempoSeconds: [], tempoCommands: 0, rowTicks: [], endTick: 0 };
+  const rows = psycleRows(song, opts.startPos);
+  let t = 0;
+  let step = rows.next();
+  for (; !step.done; step = rows.next()) {
+    const r = step.value;
+    if (opts.stopAt?.has(r.pos)) return walk;
+    let p = walk.positions.at(-1);
+    // a loop or a jump starts a new played segment, as in the walk below
+    if (!p || p.index !== r.pos || p.startRow + p.rows !== r.row) {
+      p = { index: r.pos, patternIndex: song.songPositions[r.pos], start: t, end: t, rows: 0, startRow: r.row };
+      walk.positions.push(p);
+      walk.rowTimes.push([]);
+      walk.rowTicks.push([]);
+    }
+    walk.rowTimes.at(-1)!.push(t);
+    walk.rowTicks.at(-1)!.push(walk.endTick);
+    t += r.seconds;
+    walk.endTick += r.speed * r.stretch;
+    p.rows++;
+    p.end = t;
+    walk.tempoCommands += r.tempoCommands;
+    const tempo = walk.tempoSeconds.find((s) => s.speed === r.speed && s.bpm === r.bpm);
+    if (tempo) tempo.seconds += r.seconds;
+    else walk.tempoSeconds.push({ speed: r.speed, bpm: r.bpm, seconds: r.seconds });
+  }
+  walk.loopTo = step.value;
+  return walk;
+}
+
 /**
  * Walk the order list as the replayer plays it and time every played row:
  * Fxx speed / tempo, Dxx pattern break (BCD on Amiga-period formats, as the
@@ -79,6 +112,7 @@ export function timeOrderPositions(
   /** startPos: the order position play starts at (a subsong's start). stopAt: positions already played by another subsong - reaching one ends the walk (OpenMPT GetLength). */
   opts: { startPos?: number; stopAt?: ReadonlySet<number>; noExtended?: boolean } = {},
 ): OrderWalk {
+  if (isPsycleSong(song)) return timePsyclePositions(song, opts);
   const positions: TrackerOrderPosition[] = [];
   const rowTimes: number[][] = [];
   const rowTicks: number[][] = [];
