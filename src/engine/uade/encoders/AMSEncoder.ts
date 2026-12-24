@@ -25,6 +25,12 @@ import type { TrackerCell } from '@/types';
 import type { VariableLengthEncoder } from '../UADEPatternEncoder';
 import { registerVariableEncoder } from '../UADEPatternEncoder';
 
+/**
+ * AMS 2.x note byte minus grid note. The byte is OpenMPT's note + 1 and a grid note is OpenMPT's note - 12 (mapNote), so
+ * the grid shows and the edit bridge plays the note the module holds.
+ */
+export const AMS2_GRID_OFFSET = 13;
+
 const NOTE_KEYOFF = 97;
 
 /**
@@ -161,9 +167,8 @@ export const amsEncoder: VariableLengthEncoder = {
         let noteVal = 0;
         if (note === NOTE_KEYOFF) {
           noteVal = 1;
-        } else if (note >= 1 && note <= 120) {
-          // AMS 2.x: noteVal = xmNote + 2 - 1 = xmNote + 1
-          noteVal = note + 1;
+        } else if (note >= 1 && note <= 96) {
+          noteVal = note + AMS2_GRID_OFFSET;
         }
 
         const moreCommandsBit = hasCommands ? 0x80 : 0;

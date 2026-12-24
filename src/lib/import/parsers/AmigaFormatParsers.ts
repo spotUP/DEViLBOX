@@ -1566,7 +1566,15 @@ export async function tryRouteFormat(
   // PC format — OpenMPT.  Two magic variants:
   //   "Extreme"    → AMS 1.x (Extreme's Tracker)
   //   "AMShdr\x1A" → AMS 2.x (Velvet Studio 2.00–2.02)
+  // Velvet Studio keeps its own pattern layout, so an edited song is saved as AMS; libopenmpt still plays it. Extreme's Tracker
+  // has no writer: it stays the soundlib's song, and the export says that it is saved as Impulse Tracker.
   if (matchesExt(filename, ['ams'])) {
+    const { parseAMSFile } = await import('@lib/import/formats/AMSParser');
+    const native = parseAMSFile(new Uint8Array(buffer), originalFileName);
+    if (native && (native as { metadata?: { amsOrderAt?: number } }).metadata?.amsOrderAt !== undefined) {
+      native.libopenmptFileData = buffer.slice(0);
+      return native;
+    }
     const { parseWithOpenMPT } = await import('@lib/import/wasm/OpenMPTConverter');
     const song = await parseWithOpenMPT(buffer, originalFileName, foreign);
     song.libopenmptFileData = buffer.slice(0);

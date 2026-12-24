@@ -741,11 +741,9 @@ export function parseMEDFile(buffer: ArrayBuffer, filename: string): TrackerSong
       }
     }
     if (cell.effTyp !== was.effTyp || cell.eff !== was.eff) {
-      const [e, p] = mapXMEffectToMED(cell.effTyp ?? 0, cell.eff ?? 0);
+      const [e, p] = medCommandFor(cell.effTyp ?? 0, cell.eff ?? 0, isMMD1Plus ? 0x1F : 0x0F, tempoCtx);
       if (isMMD1Plus) { raw[2] = e; raw[3] = p; }
-      // MMD0 has room for commands 0-F only; 1x masked to 4 bits would be another command.
-      else if (e > 0x0F) { raw[1] &= 0xF0; raw[2] = 0; }
-      else { raw[1] = (raw[1] & 0xF0) | (e & 0x0F); raw[2] = p; }
+      else { raw[1] = (raw[1] & 0xF0) | e; raw[2] = p; }
     }
     return raw;
   };
@@ -791,6 +789,25 @@ function medTempoToBPM(tempo: number, ctx: MEDTempoCtx): number {
     return 158;
   }
   return Math.round(tempo / 0.264);
+}
+
+/**
+ * The command and parameter that this song reads as the grid effect. The tempo and volume parameters depend on the song's
+ * flags (tempoCtx), so the general mapping is checked with the song's own reading; a tempo between two parameters takes the nearest.
+ * `last`: the highest command the cell has room for (MMD0: 4 bits; 1x masked to 4 bits would be another command).
+ */
+function medCommandFor(effTyp: number, eff: number, last: number, ctx: MEDTempoCtx): [number, number] {
+  const reads = (c: number, p: number): boolean => { const m = mapMEDEffect(c, p, ctx); return m.effTyp === effTyp && m.eff === eff; };
+  const [e, p] = mapXMEffectToMED(effTyp, eff);
+  if (e <= last && reads(e, p)) return [e, p];
+  for (let c = 0; c <= last; c++) for (let q = 0; q <= 0xFF; q++) if (reads(c, q)) return [c, q];
+  if (effTyp === 0x0F && eff > 0) {
+    let best = 3;
+    const miss = (q: number): number => Math.abs(mapMEDEffect(0xF, q, ctx).eff - eff);
+    for (let q = 4; q <= 0xF0; q++) if (miss(q) < miss(best)) best = q;
+    return [0xF, best];
+  }
+  return e <= last ? [e, p] : [0, 0];
 }
 
 function mapMEDEffect(cmd: number, param: number, ctx: MEDTempoCtx): { effTyp: number; eff: number } {

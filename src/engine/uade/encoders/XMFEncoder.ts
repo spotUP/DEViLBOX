@@ -21,9 +21,12 @@ function reverseXMFEffect(effTyp: number, eff: number): { xmfEff: number; param:
 
   switch (effTyp) {
     case 0x0B: return { xmfEff: 0x0B, param: Math.max(0, eff - 1) }; // position jump (parser incremented)
-    case 0x0E: return { xmfEff: (eff >> 4) | 0xE0, param: eff & 0x0F }; // extended: 0xExy
+    // The file holds volume 0-255 (OpenMPT TranslateXMFEffect: type 4 reads a multiple of 4 as volume / 4, the others all of it).
+    case 0x0C: return { xmfEff: 0x0C, param: Math.min(0xFF, eff * 4) };
+    case 0x10: return { xmfEff: 0x0C, param: eff }; // the grid's volume 0-255
     case PSA_FX.speed: return { xmfEff: 0x0F, param: eff };
-    default:   return { xmfEff: effTyp, param: eff };
+    // A command above 0x12 makes the loader give up on the pattern, 0x10-0x12 have other meanings: only 0-F are written.
+    default:   return effTyp <= 0x0F ? { xmfEff: effTyp, param: eff } : { xmfEff: 0, param: 0 };
   }
 }
 

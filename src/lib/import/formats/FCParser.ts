@@ -20,7 +20,7 @@ import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import type { FCConfig, UADEChipRamInfo } from '@/types/instrument';
 import { createSamplerInstrument } from './AmigaUtils';
-import { createFCEncoder } from '@/engine/uade/encoders/FCEncoder';
+import { createFCEncoder, FC_GRID_OFFSET } from '@/engine/uade/encoders/FCEncoder';
 import { decodeFCFreqMacro } from '@/engine/uade/chipRamEncoders';
 
 // ── Utility functions ─────────────────────────────────────────────────────
@@ -1291,11 +1291,11 @@ export function parseFCFile(buffer: ArrayBuffer, filename: string, moduleBase = 
     // A grid pattern is a sequence position; its four channels play shared FC patterns (typed notes, transposed only at play time).
     propagateSharedCells: true,
     positionBoundFields: () => ['instrument', 'volume', 'effTyp', 'eff', 'effTyp2', 'eff2'],
-    // Grid note = typed byte + 13 = decode space (byte + 37) - 24; null where the grid holds a sounded pitch with no typed note.
+    // The encoder and decodeCell work on grid notes (typed byte + 13); null where the grid holds a sounded pitch with no typed note.
     noteOffset: (pattern, row, channel) => {
       if (!sequences[pattern]) return null;
       const key = `${pattern}:${row}:${channel}`;
-      return untypedCells.has(key) ? null : -24;
+      return untypedCells.has(key) ? null : 0;
     },
     playTranspose: (pattern, _row, channel) => sequences[pattern]?.transpose[channel] ?? 0,
     decodeCell: (bytes: Uint8Array): TrackerCell => {
@@ -1303,12 +1303,12 @@ export function parseFCFile(buffer: ArrayBuffer, filename: string, moduleBase = 
       const noteByte = bytes[0];
       const val      = bytes[1];
 
-      // Note: 0=empty, 0x49=note-off (97), 1-72 → raw + 37
+      // Note: 0=empty, 0x49=note-off (97), 1-72 → grid note
       let note = 0;
       if (noteByte === 0x49) {
         note = 97; // note off
       } else if (noteByte >= 1 && noteByte <= 72) {
-        note = noteByte + 37;
+        note = noteByte + FC_GRID_OFFSET;
       }
 
       // Instrument: val bits[0-5] = FC vol macro index → trackerInstrId

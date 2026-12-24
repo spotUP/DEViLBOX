@@ -14,6 +14,9 @@ vi.mock('@engine/audio/workletKeepalive', () => ({ connectKeepalive: vi.fn() }))
 
 import { createWASMAssetsCache, loadWASMAssets, WASMSingletonBase, type WASMAssetsCache } from '../WASMSingletonBase';
 import { DB303Synth } from '../../db303/DB303Synth';
+import { KlysEngine } from '../../klystrack/KlysEngine';
+import { MusicLineEngine } from '../../musicline/MusicLineEngine';
+import { UADEEngine } from '../../uade/UADEEngine';
 
 const config = { dir: 'x', workletFile: 'X.worklet.js', wasmFile: 'X.wasm', jsFile: 'X.js' };
 const loadError = () => Object.assign(new Error("Unable to load a worklet's module."), { name: 'AbortError' });
@@ -111,5 +114,16 @@ describe('a failed worklet module load', () => {
     const engine = new Engine();
     expect(await settled(engine.ready())).toBe('failed');
     expect(await settled(engine.ready())).toBe('ready');
+  });
+
+  // Each of these waited forever: the start had failed, and nobody told the one who waits.
+  it.each([
+    ['opening a song on UADE', () => UADEEngine.getInstance().load(new ArrayBuffer(8), 'song.dz')],
+    ['starting MusicLine', () => MusicLineEngine.getInstance().ready()],
+    ['exporting a klystrack song', () => KlysEngine.getInstance().serializeSong()],
+    ['exporting a klystrack song with added instruments', () => KlysEngine.getInstance().serializeSongWith([], new Uint8Array(256))],
+  ])('%s fails when the engine file is missing', async (_what, wait) => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404 })));
+    expect(await settled(wait())).toBe('failed');
   });
 });

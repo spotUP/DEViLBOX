@@ -144,8 +144,8 @@ function translateXMFEffect(rawCmd: number, rawParam: number, type: number): Eff
     case 0x02: outCmd = CMD_PORTA_DOWN; break;
     case 0x03: outCmd = CMD_TONE_PORTA; break;
     case 0x04: outCmd = CMD_VIBRATO;    break;
-    case 0x05: outCmd = CMD_TONE_PORTA; break;  // Tone porta + vol slide
-    case 0x06: outCmd = CMD_VIBRATO;    break;  // Vibrato + vol slide
+    case 0x05: outCmd = 0x05;           break;  // Tone porta + vol slide
+    case 0x06: outCmd = 0x06;           break;  // Vibrato + vol slide
     case 0x07: outCmd = CMD_TREMOLO;    break;
     case 0x08: outCmd = CMD_PAN;        break;
     case 0x09: outCmd = CMD_OFFSET;     break;

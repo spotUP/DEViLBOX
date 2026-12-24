@@ -213,7 +213,7 @@ export abstract class WASMSingletonBase {
   protected _resolveInit: (() => void) | null = null;
   /** Set while the last initialize() has failed: fails the ready promise, and the next ready() starts again. */
   private _retryInit: (() => void) | null = null;
-  private _failInit: ((err: unknown) => void) | null = null;
+  protected _failInit: ((err: unknown) => void) | null = null;
   protected _disposed = false;
 
   protected constructor() {

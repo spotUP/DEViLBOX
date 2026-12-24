@@ -442,6 +442,13 @@ function periodOfCell(cell: TrackerCell): number {
   return MOD_PERIODS[(cell.note ?? 0) - 13] ?? 0; // grid note 13 = C-1 = index 0
 }
 
+const envOf = (c: TrackerCell): number => (c.effTyp === DL_FX_VOL_ENV ? (c.eff ?? 0) : 0);
+// a cleared second effect column drops the row's raw commands
+const cmdsOf = (c: TrackerCell): number[] => (c.effTyp2 !== undefined && DL_COMMAND_EFFECT_TYPES.has(c.effTyp2) ? (c.dlCmds ?? []) : []);
+/** Whether the row is an event of the stream (a note, a rest word or a command); every other row is part of the duration before it. */
+const hasCommand = (c: TrackerCell): boolean =>
+  (c.note ?? 0) > 0 || (c.instrument ?? 0) > 0 || envOf(c) > 0 || c.dlRawDuration !== undefined || cmdsOf(c).length > 0;
+
 /**
  * Encode tracker rows back to DL command stream binary.
  * Groups consecutive note rows, rest rows, etc. into commands. The instrument column and the DL_FX_VOL_ENV effect
@@ -466,11 +473,6 @@ function encodeRowsToStream(rows: TrackerCell[], _channel: number, step = 1, tab
 
   const out: number[] = [];
   let running = 0;
-  const envOf = (c: TrackerCell): number => (c.effTyp === DL_FX_VOL_ENV ? (c.eff ?? 0) : 0);
-  // a cleared second effect column drops the row's raw commands
-  const cmdsOf = (c: TrackerCell): number[] => (c.effTyp2 !== undefined && DL_COMMAND_EFFECT_TYPES.has(c.effTyp2) ? (c.dlCmds ?? []) : []);
-  const hasCommand = (c: TrackerCell): boolean =>
-    (c.note ?? 0) > 0 || (c.instrument ?? 0) > 0 || envOf(c) > 0 || c.dlRawDuration !== undefined || cmdsOf(c).length > 0;
   const emitCommands = (c: TrackerCell): void => {
     // portamento / vibrato / filter commands (DL_RAW_COMMAND_ARGS) go back verbatim, the first dlCmdsLead bytes
     // before the instrument and envelope pointers. shortcut: a raw command between the two pointers moves after both.
@@ -541,11 +543,25 @@ function encodeRowsToStream(rows: TrackerCell[], _channel: number, step = 1, tab
   return new Uint8Array(out);
 }
 
+/**
+ * Every command of the stream stands before a note word or a rest word, both with a duration: there is no event inside a held
+ * note. An instrument or envelope typed there would need a rest, which cuts the note.
+ */
+function refuseInsideHeldNote(cell: TrackerCell, { rows, row, was }: { rows: readonly TrackerCell[]; row: number; was?: TrackerCell }): string | null {
+  if (cell.note || !hasCommand(cell) || (was && hasCommand(was))) return null;
+  for (let r = row - 1; r >= 0; r--) {
+    if (!hasCommand(rows[r])) continue;
+    return rows[r].note && rows[r].note !== NOTE_OFF ? 'The format cannot change the instrument or the envelope while a note is held' : null;
+  }
+  return null;
+}
+
 /** The encoder of a song whose grid row is `step` ticks: row gaps are multiplied back to the authored durations. */
 export const daveLoweEncoderForStep = (step: number, tables?: DLCommandTables): VariableLengthEncoder => ({
   formatId: 'daveLowe',
   encodePattern: (rows, channel) => encodeRowsToStream(rows, channel, step, tables),
-  refuseCell: (cell) => !cell.note || cell.note === NOTE_OFF || periodOfCell(cell) > 0 ? null : 'The format has no such note',
+  refuseCell: (cell, _channel, at) => (cell.note && cell.note !== NOTE_OFF && periodOfCell(cell) <= 0
+    ? 'The format has no such note' : at ? refuseInsideHeldNote(cell, at) : null),
 });
 
 export const daveLoweEncoder: VariableLengthEncoder = daveLoweEncoderForStep(1);

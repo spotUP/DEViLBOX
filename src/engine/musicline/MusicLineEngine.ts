@@ -47,7 +47,6 @@ export class MusicLineEngine extends WASMSingletonBase {
   private static instance: MusicLineEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
 
-  private _rejectInit: ((err: Error) => void) | null = null;
   private _loadPromise: Promise<MusicLineSongInfo> | null = null;
   private _resolveLoad: ((info: MusicLineSongInfo) => void) | null = null;
   /** Channels the loaded song's play mode plays (musicLinePlayedChannels); 0 = unknown. */
@@ -66,17 +65,7 @@ export class MusicLineEngine extends WASMSingletonBase {
 
   private constructor() {
     super();
-    // Replace the base init promise with one that carries a reject handle,
-    // so upstream errors surface on ready().
-    this._initPromise = new Promise<void>((resolve, reject) => {
-      this._resolveInit = resolve;
-      this._rejectInit = reject;
-    });
-    this.initialize(MusicLineEngine.cache).catch((err) => {
-      this._rejectInit?.(err instanceof Error ? err : new Error(String(err)));
-      this._rejectInit = null;
-      this._resolveInit = null;
-    });
+    void this.initialize(MusicLineEngine.cache);
   }
 
   static getInstance(): MusicLineEngine {

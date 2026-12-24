@@ -11,6 +11,7 @@
  * A value AMS cannot hold is dropped and reported in `warnings`, never silently.
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
+import { AMS2_GRID_OFFSET } from '@/engine/uade/encoders/AMSEncoder';
 import type { TrackerCell } from '@/types';
 import { decodeExtEffect, decodeModEffect, parseAMSFile, parseAMSPattern } from '@/lib/import/formats/AMSParser';
 import { sameInstr } from './MDLExporter';
@@ -65,7 +66,7 @@ function encodeRow(cells: Array<TrackerCell | undefined>, warn: (m: string) => v
     if (hasNote) {
       let nv = 0;
       if (note === KEYOFF) nv = 1;
-      else if (note >= 1 && note <= 120) nv = note + 1;
+      else if (note >= 1 && note <= 96) nv = note + AMS2_GRID_OFFSET;
       else if (note !== 0) warn(`note ${note} is outside AMS's range and was dropped`);
       ev.push(nv | (cmds.length ? 0x80 : 0), instr & 0xFF);
     }
@@ -111,14 +112,15 @@ export async function exportAMS(song: TrackerSong): Promise<AMSExportResult> {
   if (!srcBuf) throw new Error('AMS export needs the module the song was loaded from');
   const src = new Uint8Array(srcBuf);
   const name = (song.uadeEditableFileName ?? 'module.ams').split('/').pop() ?? 'module.ams';
-  const orderAt = (song as unknown as { metadata?: { amsOrderAt?: number } }).metadata?.amsOrderAt;
+  // From the bytes, not the song: the parser's metadata does not live in the stores the export reads.
+  const loaded = parseAMSFile(src, name);
+  const orderAt = (loaded as { metadata?: { amsOrderAt?: number } } | null)?.metadata?.amsOrderAt;
   if (orderAt === undefined) {
     return { data: src.slice(), filename: name, warnings: ['Extreme\'s Tracker (AMS 1.x) cannot be re-packed; the module was saved as loaded and edits were not written'] };
   }
   const warned = new Map<string, number>();
   const warn = (m: string): void => { warned.set(m, (warned.get(m) ?? 0) + 1); };
 
-  const loaded = parseAMSFile(src, name);
   if (loaded) {
     const ins = song.instruments ?? [];
     if (song.name !== loaded.name) warn('song name edits are not written to AMS; the module keeps its loaded name');

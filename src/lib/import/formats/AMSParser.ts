@@ -12,11 +12,12 @@
  * Reference: https://github.com/Patosc/VelvetStudio/commits/master
  */
 
+import { createWavFile, arrayBufferToBase64 } from '../InstrumentConverter';
 import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
-import { amsEncoder } from '@/engine/uade/encoders/AMSEncoder';
+import { amsEncoder, AMS2_GRID_OFFSET } from '@/engine/uade/encoders/AMSEncoder';
 
 // ── Binary helpers (little-endian throughout) ─────────────────────────────────
 
@@ -143,85 +144,6 @@ function amsUnpack(packed: Uint8Array, packChar: number, decompSize: number): Ui
   return dest;
 }
 
-// ── WAV encoding helpers ───────────────────────────────────────────────────────
-
-function pcm8ToWAV(pcm: Uint8Array, sampleRate: number): ArrayBuffer {
-  const numSamples = pcm.length;
-  const dataSize = numSamples * 2; // upconvert 8-bit → 16-bit
-  const fileSize = 44 + dataSize;
-  const buf = new ArrayBuffer(fileSize);
-  const view = new DataView(buf);
-
-  const writeStr = (off: number, s: string) => {
-    for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
-  };
-
-  writeStr(0, 'RIFF');
-  view.setUint32(4, fileSize - 8, true);
-  writeStr(8, 'WAVE');
-  writeStr(12, 'fmt ');
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true); // PCM
-  view.setUint16(22, 1, true); // mono
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * 2, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  writeStr(36, 'data');
-  view.setUint32(40, dataSize, true);
-
-  let off = 44;
-  for (let i = 0; i < numSamples; i++) {
-    const s8v = (pcm[i] as number) < 128 ? (pcm[i] as number) : (pcm[i] as number) - 256;
-    view.setInt16(off, s8v * 256, true);
-    off += 2;
-  }
-  return buf;
-}
-
-function pcm16leToWAV(pcm: Uint8Array, sampleRate: number): ArrayBuffer {
-  const numFrames = Math.floor(pcm.length / 2);
-  const dataSize = numFrames * 2;
-  const fileSize = 44 + dataSize;
-  const buf = new ArrayBuffer(fileSize);
-  const view = new DataView(buf);
-
-  const writeStr = (off: number, s: string) => {
-    for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
-  };
-
-  writeStr(0, 'RIFF');
-  view.setUint32(4, fileSize - 8, true);
-  writeStr(8, 'WAVE');
-  writeStr(12, 'fmt ');
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * 2, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  writeStr(36, 'data');
-  view.setUint32(40, dataSize, true);
-
-  const dst = new Uint8Array(buf, 44);
-  dst.set(pcm.subarray(0, numFrames * 2));
-
-  return buf;
-}
-
-function wavToDataUrl(wavBuf: ArrayBuffer): string {
-  const bytes = new Uint8Array(wavBuf);
-  let binary = '';
-  const CHUNK = 8192;
-  for (let i = 0; i < bytes.length; i += CHUNK) {
-    binary += String.fromCharCode(
-      ...Array.from(bytes.subarray(i, Math.min(i + CHUNK, bytes.length))),
-    );
-  }
-  return `data:audio/wav;base64,${btoa(binary)}`;
-}
-
 /** Build an InstrumentConfig with sample data. Returns null on bad input. */
 function buildSampleInstrument(
   id: number,
@@ -233,7 +155,7 @@ function buildSampleInstrument(
   length: number,
   loopStart: number,
   loopEnd: number,
-  hasLoop: boolean,
+  loopType: 'off' | 'forward' | 'pingpong',
   sampleRate: number,
   volume: number,         // 0..127
   pan: number,            // 0..240 (0=no pan)
@@ -278,14 +200,11 @@ function buildSampleInstrument(
   }
 
   // Build WAV
-  const loopActive = hasLoop && loopEnd > loopStart;
-  let wavBuf: ArrayBuffer;
-  if (is16bit) {
-    wavBuf = pcm16leToWAV(finalPcm, sampleRate);
-  } else {
-    wavBuf = pcm8ToWAV(finalPcm, sampleRate);
-  }
-  const dataUrl = wavToDataUrl(wavBuf);
+  const loopActive = loopType !== 'off' && loopEnd > loopStart;
+  const pcm16 = new Int16Array(is16bit ? finalPcm.length >> 1 : finalPcm.length);
+  for (let i = 0; i < pcm16.length; i++) pcm16[i] = is16bit ? finalPcm[2 * i]! | (finalPcm[2 * i + 1]! << 8) : finalPcm[i]! << 8;
+  const wavBuf = createWavFile(pcm16, sampleRate, loopActive ? { start: loopStart, end: loopEnd } : undefined);
+  const dataUrl = `data:audio/wav;base64,${arrayBufferToBase64(wavBuf)}`;
 
   const totalFrames = is16bit ? Math.floor(finalPcm.length / 2) : finalPcm.length;
   const loopEndFinal = loopActive ? Math.min(loopEnd, totalFrames) : totalFrames;
@@ -304,7 +223,7 @@ function buildSampleInstrument(
       baseNote: 'C4',
       detune: 0,
       loop: loopActive,
-      loopType: loopActive ? ('forward' as const) : ('off' as const),
+      loopType: loopActive ? loopType : ('off' as const),
       loopStart: loopActive ? loopStart : 0,
       loopEnd: loopActive ? loopEndFinal : totalFrames,
       sampleRate,
@@ -347,9 +266,12 @@ function buildSampleInstrument(
 //       if effect < 0x10 + len(effTrans) → extended effect via effTrans[]
 //
 // NOTE_MIN = 1 in OpenMPT, XM note 1..120 correspond to tracker notes C-0..B-9.
-// We use 1-based XM notes throughout (0 = empty, 97 = note-off).
+// The grid uses 1-based XM notes, one octave below OpenMPT's numbers (0 = empty, 97 = note-off).
 
 const NOTE_KEYOFF = 97;
+// shortcut: a note below C-0 or above B-7 is shown as the nearest grid note (as mapNote does) and an edit elsewhere in its
+// pattern writes that one; upgrade when a song uses such notes.
+const gridNote = (n: number): number => Math.max(1, Math.min(96, n));
 
 // Effect translation table for AMS extended effects (indices 0x10..0x1C correspond
 // to OpenMPT CMD_* values — we map them to simple numeric codes for storage).
@@ -573,9 +495,9 @@ export function parseAMSPattern(
         if (noteVal === 1) {
           cell.note = NOTE_KEYOFF;
         } else if (newVersion && noteVal >= 2 && noteVal <= 121) {
-          cell.note = noteVal - 2 + 1; // NOTE_MIN = 1
+          cell.note = gridNote(noteVal - AMS2_GRID_OFFSET);
         } else if (!newVersion && noteVal >= 12 && noteVal <= 108) {
-          cell.note = noteVal + 12 + 1; // NOTE_MIN = 1 + extra octave
+          cell.note = gridNote(noteVal + 1); // an octave above AMS 2.x
         }
         cell.instr = readByte();
       }
@@ -625,18 +547,16 @@ export function parseAMSPattern(
   return rows;
 }
 
-// ── MOD2XMFineTune ────────────────────────────────────────────────────────────
-//
-// AMS stores finetune in low nibble of panFinetune.
-// MOD finetune: 0..15, where >7 is negative (two's complement in 4-bit).
-// OpenMPT: MOD2XMFineTune maps 0..F → 0, 16, 32, ..., 112, -128, -112, ..., -16
-// Then adjusts C5 speed via TransposeToFrequency.
-// We approximate by converting finetune to cents.
+// ── Sample pitch ──────────────────────────────────────────────────────────────
 
-function mod2xmFinetuneCents(rawFine: number): number {
-  const nibble = rawFine & 0x0f;
-  const signed = nibble > 7 ? nibble - 16 : nibble;
-  return signed * (100 / 8); // each step = 12.5 cents
+/**
+ * The rate a sample plays at on its middle C, as ConvertToMPT computes it (OpenMPT Load_ams.cpp, both sample headers): twice
+ * the stored rate, scaled by the relative tone and the signed finetune nibble (MOD2XMFineTune: 16/128 semitone a step).
+ */
+function amsC5Speed(storedRate: number, panFinetune: number, relativeTone: number): number {
+  const finetune = ((panFinetune & 0x0f) << 28) >> 24;
+  const scale = Math.round(2 ** ((relativeTone * 128 + finetune) / (12 * 128)) * 8363);
+  return Math.floor((Math.imul((storedRate || 8363) * 2, scale) >>> 0) / 8363);
 }
 
 // ── Format detection ──────────────────────────────────────────────────────────
@@ -897,16 +817,11 @@ function parseAMS1(bytes: Uint8Array, filename: string): TrackerSong | null {
     const pcm  = samplePCM[s];
     const packChar = packChars[s] ?? 0;
 
-    // C5 speed: AMS stores half the real rate (×2), then adjusted for finetune
-    let c5Speed = hdr.sampleRate > 0 ? hdr.sampleRate * 2 : 8363 * 2;
-    const finetuneCents = mod2xmFinetuneCents(hdr.panFinetune & 0x0f);
-
-    // Apply finetune via detune offset (we store in sample.detune)
-    // The sampleRate is already included; detune is just stored separately.
+    const c5Speed = amsC5Speed(hdr.sampleRate, hdr.panFinetune, 0);
 
     const pan = hdr.panFinetune & 0xf0; // high nibble × 16
 
-    const hasLoop = hdr.loopStart < hdr.loopEnd;
+    const loopType = hdr.loopStart < hdr.loopEnd ? 'forward' : 'off';
     const loopStart = Math.min(hdr.loopStart, hdr.length);
     const loopEnd   = Math.min(hdr.loopEnd,   hdr.length);
 
@@ -933,16 +848,11 @@ function parseAMS1(bytes: Uint8Array, filename: string): TrackerSong | null {
       hdr.length,
       loopStart,
       loopEnd,
-      hasLoop,
+      loopType,
       c5Speed,
       hdr.volume,
       pan,
     );
-
-    // Apply finetune detune
-    if (finetuneCents !== 0 && (inst as unknown as Record<string, unknown>)['sample']) {
-      ((inst as unknown as Record<string, unknown>)['sample'] as Record<string, unknown>)['detune'] = finetuneCents;
-    }
 
     instruments.push(inst);
   }
@@ -1163,6 +1073,7 @@ function parseAMS2(bytes: Uint8Array, filename: string): TrackerSong | null {
   }
 
   interface AMS2Instrument {
+    id:           number;    // 1-based slot, the number pattern cells use
     name:         string;
     numSamples:   number;
     sampleAssign: number[];  // 120 entries
@@ -1172,7 +1083,9 @@ function parseAMS2(bytes: Uint8Array, filename: string): TrackerSong | null {
     firstSampleIdx: number;  // 0-based global sample index of first sample
   }
 
+  // Only instruments with samples: a shadow instrument number counts these (firstSample in OpenMPT's loader).
   const instruments2: AMS2Instrument[] = [];
+  const emptySlots: { id: number; name: string }[] = [];
   let globalSampleIdx = 0;
 
   // sampleSettings[globalSampleIdx] = shadow/pack info
@@ -1190,7 +1103,10 @@ function parseAMS2(bytes: Uint8Array, filename: string): TrackerSong | null {
     if (pos >= bytes.length) break;
     const numSamples = u8(bytes, pos++);
 
-    if (numSamples === 0) continue;
+    if (numSamples === 0) {
+      emptySlots.push({ id: ins + 1, name: instrName });
+      continue;
+    }
 
     // Read sample assignment (120 or 96 notes)
     const sampleAssign = new Array<number>(120).fill(0);
@@ -1268,6 +1184,7 @@ function parseAMS2(bytes: Uint8Array, filename: string): TrackerSong | null {
     }
 
     instruments2.push({
+      id:             ins + 1,
       name:           instrName,
       numSamples,
       sampleAssign,
@@ -1455,59 +1372,41 @@ function parseAMS2(bytes: Uint8Array, filename: string): TrackerSong | null {
   // instrument, using the first (or primary) sample of that instrument.
   // This matches how other trackers represent multi-sample instruments.
 
-  const instrumentConfigs: InstrumentConfig[] = [];
-  let instId = 1;
+  const emptyInstrument = ({ id, name }: { id: number; name: string }): InstrumentConfig => ({
+    id,
+    name,
+    type:      'sample' as const,
+    synthType: 'Sampler' as const,
+    effects:   [],
+    volume:    -60,
+    pan:       0,
+  } as unknown as InstrumentConfig);
+  const instrumentConfigs = emptySlots.map(emptyInstrument);
 
   for (const instr of instruments2) {
-    if (instr.numSamples === 0) {
-      instrumentConfigs.push({
-        id:        instId++,
-        name:      instr.name || '',
-        type:      'sample' as const,
-        synthType: 'Sampler' as const,
-        effects:   [],
-        volume:    -60,
-        pan:       0,
-      } as unknown as InstrumentConfig);
-      continue;
-    }
-
     // Use first sample as the primary sample for this instrument
     const smpIdx = instr.firstSampleIdx;
     const hdr    = instr.sampleHdrs[0];
     const smpName = (instr.sampleNames[0] || instr.name || '');
 
     if (!hdr) {
-      instrumentConfigs.push({
-        id:        instId++,
-        name:      instr.name || '',
-        type:      'sample' as const,
-        synthType: 'Sampler' as const,
-        effects:   [],
-        volume:    -60,
-        pan:       0,
-      } as unknown as InstrumentConfig);
+      instrumentConfigs.push(emptyInstrument(instr));
       continue;
     }
 
     const pcm = samplePCM[smpIdx];
 
-    // C5 speed: c4speed * 2, adjusted for relative tone + finetune
-    // We use a simplified approximation: base rate * 2, detune applied separately
-    let c5Speed = hdr.c4speed > 0 ? hdr.c4speed * 2 : 8363 * 2;
-    const finetuneCents = mod2xmFinetuneCents(hdr.panFinetune & 0x0f);
-    // Apply relativeTone as semitone shift: each semitone = 100 cents
-    const relToneCents = hdr.relativeTone * 100;
+    const c5Speed = amsC5Speed(hdr.c4speed, hdr.panFinetune, hdr.relativeTone);
 
     const pan = hdr.panFinetune & 0xf0;
-    const hasLoop = hdr.smpLoop && hdr.loopStart < hdr.loopEnd;
+    const loopType = !hdr.smpLoop || hdr.loopStart >= hdr.loopEnd ? 'off' : hdr.smpBidi ? 'pingpong' : 'forward';
     const loopStart = Math.min(hdr.loopStart, hdr.length);
     const loopEnd   = Math.min(hdr.loopEnd,   hdr.length);
     const packChar  = packCharList[smpIdx] ?? 0;
 
     if (!pcm || pcm.length === 0 || hdr.length === 0) {
       instrumentConfigs.push({
-        id:        instId,
+        id:        instr.id,
         name:      instr.name || smpName,
         type:      'sample' as const,
         synthType: 'Sampler' as const,
@@ -1515,12 +1414,11 @@ function parseAMS2(bytes: Uint8Array, filename: string): TrackerSong | null {
         volume:    hdr.volume > 0 ? 20 * Math.log10(hdr.volume / 127) : -60,
         pan:       pan !== 0 ? Math.round(((pan - 128) / 128) * 50) : 0,
       } as unknown as InstrumentConfig);
-      instId++;
       continue;
     }
 
     const inst = buildSampleInstrument(
-      instId,
+      instr.id,
       instr.name || smpName,
       pcm,
       hdr.is16bit,
@@ -1529,21 +1427,15 @@ function parseAMS2(bytes: Uint8Array, filename: string): TrackerSong | null {
       hdr.length,
       loopStart,
       loopEnd,
-      hasLoop,
+      loopType,
       c5Speed,
       hdr.volume,
       pan,
     );
 
-    // Apply pitch adjustments
-    const totalDetune = finetuneCents + relToneCents;
-    if (totalDetune !== 0 && (inst as unknown as Record<string, unknown>)['sample']) {
-      ((inst as unknown as Record<string, unknown>)['sample'] as Record<string, unknown>)['detune'] = totalDetune;
-    }
-
     instrumentConfigs.push(inst);
-    instId++;
   }
+  instrumentConfigs.sort((a, b) => a.id - b.id);
 
   // ── Build patterns ────────────────────────────────────────────────────────────
   const patterns: Pattern[] = [];

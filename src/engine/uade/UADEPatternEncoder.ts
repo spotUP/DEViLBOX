@@ -361,8 +361,9 @@ export interface VariableLengthEncoder {
   /**
    * Why the format cannot store `cell` on `channel` (a note outside its range, an instrument where the bytes always carry a
    * note), or null when it can. The grid refuses such an edit with this text, so encodePattern never has to substitute a note.
+   * `at`: the channel's rows, the row edited and its cell before the edit (`rows` can already hold the new one).
    */
-  refuseCell?(cell: TrackerCell, channel: number): string | null;
+  refuseCell?(cell: TrackerCell, channel: number, at?: { rows: readonly TrackerCell[]; row: number; was?: TrackerCell }): string | null;
 }
 
 /** refuseCell of a format whose grid notes first..last have a byte; `alsoStored`: a note-off value it can store. */

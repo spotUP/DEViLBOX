@@ -56,6 +56,8 @@ interface FieldStore {
   /** The effect types the file has a code for, first and second effect column (absent = no limit known here). */
   effTyp?: readonly number[];
   effTyp2?: readonly number[];
+  /** The highest value the effect parameter has bits for. */
+  maxEff?: number;
   /** Effect types that are bits of a note's bytes. */
   onNote?: readonly number[];
   /** The notes the file has a value for. */
@@ -88,6 +90,7 @@ const FIELD_STORE: Readonly<Record<string, FieldStore>> = {
   pumaTracker: { effTyp: [1, 2, 12] }, // the speed belongs to the order list
   musicLine: { effTyp: [1, 2, 3, 10, 12, 15], effTyp2: [1, 2, 3, 10, 12, 15] },
   tme: { effTyp: [0, 1, 2, 3], effTyp2: [12] },
+  davidHanney: { maxEff: 0x0F }, // one byte: command nibble and parameter nibble
   dss: { notes: [1, 48] }, // the period table has 48 entries
   digiBooster: { writesRows: true }, // packed patterns are packed again with the row in them
   // The block pool takes instrument and effects; an instrument byte is staged for the next note, so a row without one never shows it.
@@ -107,6 +110,9 @@ export function fieldStoreRefusal(formatId: string | null | undefined, cell: Tra
   if (!rule) return null;
   const note = cell.note ?? 0, sameNote = note === (was?.note ?? 0);
   if (rule.notes && !sameNote && isNote(note) && (note < rule.notes[0] || note > rule.notes[1])) return 'The format has no such note';
+  if (rule.maxEff !== undefined && (cell.eff ?? 0) !== (was?.eff ?? 0) && (cell.eff ?? 0) > rule.maxEff) {
+    return `The format stores effect values up to ${rule.maxEff.toString(16).toUpperCase().padStart(2, '0')}`;
+  }
   if (note && !sameNote) return null;
   for (const [name, , column] of typedAlone(cell, was)) {
     const how = rule[name];
@@ -165,13 +171,15 @@ const isNote = (note: number): boolean => note >= 1 && note <= 96;
 /**
  * Why the format's cell bytes cannot hold `cell`, or null when they can: the bytes would read back as another note than the one
  * typed (a note outside the range), or as a note where the cell has none. `module`: the loaded bytes, for encoders that keep part of them.
+ * `rows`: the channel's rows, for streams where the rows before decide what this one can hold.
  */
 export function cellStoreRefusal(
   layout: UADEPatternLayout | null | undefined, variable: UADEVariablePatternLayout | null | undefined,
   pattern: number, channel: number, row: number, cell: TrackerCell, was: TrackerCell | undefined, module: Uint8Array | null,
+  rows?: readonly TrackerCell[],
 ): string | null {
   const writesRows = !!FIELD_STORE[(layout ?? variable)?.formatId ?? '']?.writesRows;
-  if (variable) return variable.encoder.refuseCell?.(cell, channel) ?? (cell.note || writesRows ? null : lostInStream(variable, channel, cell, was));
+  if (variable) return variable.encoder.refuseCell?.(cell, channel, rows && { rows, row, was }) ?? (cell.note || writesRows ? null : lostInStream(variable, channel, cell, was));
   if (!layout || layout.writeCell) return null; // writeCell places its own bytes
   const offset = getCellFileOffset(layout, pattern, row, channel);
   const patched = layout.effectPatches?.(pattern, row, channel, cell);

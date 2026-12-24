@@ -9,8 +9,8 @@
  *     bit 7: portamento enable (next row's val = portamento speed)
  *
  * Note mapping:
- *   Parser: xmNote = (periodIdx & 0x7F) + 37  (periodIdx includes transpose)
- *   Encoder: raw note = xmNote - 37  (writes un-transposed; UADE replayer applies transpose)
+ *   Grid note = typed byte + FC_GRID_OFFSET, without the transpose (the replayer applies it): bytes 1-72 are grid notes
+ *   14-85. A note outside them has no byte; the grid refuses it because the cell reads back empty.
  *
  * Instrument mapping:
  *   The encoder receives an instrumentIdToFCIndex reverse map built by the parser.
@@ -19,6 +19,9 @@
 
 import type { TrackerCell } from '@/types';
 import { registerPatternEncoder } from '../UADEPatternEncoder';
+
+/** Grid note minus stored FC note byte. */
+export const FC_GRID_OFFSET = 13;
 
 /**
  * Create an FC cell encoder with the given instrument reverse map.
@@ -33,7 +36,7 @@ export function createFCEncoder(instrReverseMap: Map<number, number>): (cell: Tr
     if (xmNote === 97) {
       out[0] = 0x49; // note off
     } else if (xmNote > 0 && xmNote <= 96) {
-      const raw = xmNote - 37;
+      const raw = xmNote - FC_GRID_OFFSET;
       if (raw >= 1 && raw <= 72) {
         out[0] = raw;
       }

@@ -802,10 +802,11 @@ function buildPattern(rawData: Uint8Array | undefined, _patIdx: number, partNum:
         // XM note numbers:         1=C-0, 13=C-1, 25=C-2.
         // ML note 25 → XM note 13 (C-1): mlNote - 12.
         cell.note = Math.max(1, noteRaw - 12);
-        // 0x00 and 0xFF are "no instrument change" sentinels; valid range 1–127
-        if (instrRaw > 0 && instrRaw !== 0xFF) {
-          cell.instrument = instrRaw;
-        }
+      }
+      // 0x00 and 0xFF are "no instrument change" sentinels; valid range 1–127. The replayer reads this byte on rows
+      // without a note too (CPlayInst::CheckInst: it changes the instrument of the sounding voice).
+      if (instrRaw > 0 && instrRaw !== 0xFF) {
+        cell.instrument = instrRaw;
       }
 
       // Effects: 5 slots × 2 bytes at bytes 2-11.

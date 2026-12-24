@@ -489,7 +489,8 @@ export class KlysEngine extends WASMSingletonBase {
     };
   }
 
-  serializeSong(): Promise<ArrayBuffer> {
+  async serializeSong(): Promise<ArrayBuffer> {
+    await this.ready(); // a message posted before the worklet exists is lost, and the export would wait forever
     return new Promise((resolve, reject) => {
       this._resolveSerialize = resolve;
       this._rejectSerialize = reject;
@@ -501,7 +502,8 @@ export class KlysEngine extends WASMSingletonBase {
    * Serialize the song with standalone instruments appended to its table and pattern-step instrument numbers passed
    * through `remap` (256 entries). The live song is untouched; with no song loaded the empty one is used.
    */
-  serializeSongWith(extra: KlysEngineInstrument[], remap: Uint8Array): Promise<ArrayBuffer> {
+  async serializeSongWith(extra: KlysEngineInstrument[], remap: Uint8Array): Promise<ArrayBuffer> {
+    await this.ready();
     return new Promise((resolve, reject) => {
       this._resolveSerialize = resolve;
       this._rejectSerialize = reject;

@@ -223,7 +223,6 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
   private static deckInstance: UADEEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
 
-  private _rejectInit: ((err: Error) => void) | null = null;
   private _initProgress = 0;
   private _initPhase = '';
   private _onInitProgress: ((progress: number, phase: string) => void) | null = null;
@@ -294,11 +293,6 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
 
   private constructor() {
     super();
-    // Override base init promise with one that carries a reject handle.
-    this._initPromise = new Promise<void>((resolve, reject) => {
-      this._resolveInit = resolve;
-      this._rejectInit = reject;
-    });
     this.initialize(UADEEngine.cache);
   }
 
@@ -389,7 +383,6 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
           if (this._resolveInit) {
             this._resolveInit();
             this._resolveInit = null;
-            this._rejectInit = null;
           }
           break;
 
@@ -420,10 +413,9 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
             this._poisoned = true;
           }
           // Reject init promise if still pending (WASM init failed)
-          if (this._rejectInit) {
-            this._rejectInit(new Error(data.message));
+          if (this._resolveInit) {
+            this._failInit?.(new Error(data.message));
             this._resolveInit = null;
-            this._rejectInit = null;
           }
           if (this._rejectLoad) {
             this._rejectLoad(new Error(data.message));

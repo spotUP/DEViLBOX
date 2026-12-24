@@ -424,7 +424,7 @@ export function layoutEditRefusal(pattern: number, channel: number, row: number,
   const original = moduleHeldIn(fmt, 'uadeEditableFileData') ?? fmt.nuadeFileData ?? fmt.eaglePlayerFileData ?? fmt.pmdFileData;
   // 669, Farandole and others keep their module in a field of its own.
   const module = original ?? heldModuleBytes(fmt);
-  const noStore = cellStoreRefusal(fmt.uadePatternLayout, fmt.uadeVariableLayout, pattern, channel, row, cell, was ?? stored, module ? new Uint8Array(module) : null);
+  const noStore = cellStoreRefusal(fmt.uadePatternLayout, fmt.uadeVariableLayout, pattern, channel, row, cell, was ?? stored, module ? new Uint8Array(module) : null, patterns[pattern]?.channels[channel]?.rows);
   if (noStore) return noStore;
   const after = !stored || stored === cell ? patterns : patterns.map((p, pi) => pi !== pattern ? p : {
     ...p, channels: p.channels.map((ch, ci) => ci !== channel ? ch : { ...ch, rows: ch.rows.map((c, ri) => ri === row ? cell : c) }),
