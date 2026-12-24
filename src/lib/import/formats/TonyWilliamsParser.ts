@@ -100,6 +100,16 @@ export async function parseTonyWilliamsFile(buffer: ArrayBuffer, filename: strin
   }
   const instruments = buildTwSampleInstruments(bytes, walk);
   const baseName = filename.replace(/^.*\//, '').replace(/\.[^.]+$/, '');
+  // Rows differ in length in two drivers: one sleeps through every fourth call (int ice hockey-2), so its tick n comes at call
+  // n + floor(n / 3); Generation 2 adds 137 to an accumulator per call, from 249, and steps the voices at 250.
+  const gen2 = walk.info.dialect === 2;
+  const unevenRows = gen2 || walk.info.liveCalls === 3;
+  const callOfStep = (step: number): number => {
+    if (gen2) return Math.ceil((250 * step + 1) / 137) - 1;
+    const tick = step * walk.info.speed;
+    return walk.info.liveCalls === 3 ? tick + Math.floor(tick / 3) : tick;
+  };
+  const rowStart = (pattern: number, row: number): number => callOfStep(pattern * TW_ROWS_PER_PATTERN + row);
   const result: TrackerSong = {
     // Cells play by ProTracker periods (byte 0 = 856 = C-1, the player's table at 0x634): an Amiga-period format, as
     // the sibling command-stream parsers name it, so typing octave, key periods and replayer mode follow the periods.
@@ -111,14 +121,11 @@ export async function parseTonyWilliamsFile(buffer: ArrayBuffer, filename: strin
     uadePlayerTickGrid: true,
     // The player's song restart spends one init frame before row 0 plays again: one pass is rows*speed+1 ticks,
     // so without the wrap every onset after a loop lands a tick late (a row late where it sits on the row's last frame).
-    uadePassTicks: walk.ticks * walk.info.speed + 1,
+    uadePassTicks: (gen2 ? callOfStep(walk.ticks) : walk.ticks * walk.info.speed) + 1,
     uadeEditableFileData: buffer.slice(0), uadeEditableFileName: filename,
   };
-  // Where the driver sleeps through every fourth call (int ice hockey-2) its tick n comes at call n + floor(n / 3), so rows differ in length
-  const callOf = (tick: number): number => walk.info.liveCalls === 3 ? tick + Math.floor(tick / 3) : tick;
-  const rowStart = (pattern: number, row: number): number => callOf((pattern * TW_ROWS_PER_PATTERN + row) * walk.info.speed);
   const layout: UADEVariablePatternLayout = {
-    rowTicks: walk.info.liveCalls === 3 ? grid.patterns.map((p, pi) => p.channels[0]!.rows.map((_, r) => rowStart(pi, r + 1) - rowStart(pi, r))) : undefined,
+    rowTicks: unevenRows ? grid.patterns.map((p, pi) => p.channels[0]!.rows.map((_, r) => rowStart(pi, r + 1) - rowStart(pi, r))) : undefined,
     formatId: 'tonyWilliams', numChannels: walk.channels, numFilePatterns: addrs.length,
     rowsPerPattern: grid.patterns.map((p) => p.length), moduleSize: buffer.byteLength,
     encoder: tonyWilliamsEncoder, filePatternAddrs: addrs, filePatternSizes: sizes,

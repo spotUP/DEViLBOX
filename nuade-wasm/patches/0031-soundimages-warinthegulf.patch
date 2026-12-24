@@ -1,0 +1,658 @@
+diff --color -ruN a/players/soundimages/nuade_player.cmake b/players/soundimages/nuade_player.cmake
+--- a/players/soundimages/nuade_player.cmake	2026-12-24 19:33:29
++++ b/players/soundimages/nuade_player.cmake	2026-12-24 19:33:30
+@@ -1 +1 @@
+-set(NUADE_PLAYER_SOURCES soundimages.c si_images.c si_module.c si_walk.c soundimages_nuade.c)
++set(NUADE_PLAYER_SOURCES soundimages.c si_gen2.c si_images.c si_module.c si_walk.c soundimages_nuade.c)
+diff --color -ruN a/players/soundimages/si_gen2.c b/players/soundimages/si_gen2.c
+--- a/players/soundimages/si_gen2.c	1970-01-01 01:00:00
++++ b/players/soundimages/si_gen2.c	2026-12-24 19:34:54
+@@ -0,0 +1,453 @@
++// SPDX-License-Identifier: MIT
++// Sound Images Generation 2: the driver of War in the Gulf, the one module of the format that carries it. It shares no
++// code with the drivers of soundimages.c: three voices, 16-byte sample entries, a fine-tuned period table and a tempo
++// accumulator. Offsets are bytes from the start of the module; the driver counts its addresses from its register a5.
++
++#include "si_internal.h"
++
++#include "nuade_paula_channel.h"
++#include "nuade_utils.h"
++#include <stdlib.h>
++#include <string.h>
++
++// DeliTracker's default tick: the CIA timer at 50 Hz.
++#define TICK_LENGTH 14187
++
++#define MODULE_BYTES 53854u
++#define A5 0x28
++#define VOLUME_TABLE 0x16E // the index is not limited: a higher volume reads the code behind the 15 entries
++#define PERIOD_TABLE 0x4DE // 16 fine-tuned words per semitone
++#define PERIOD_WORDS 576   // behind them are the voice records
++#define SONG_TABLE 0xB2A   // one entry, then the lists and the sequences
++#define SONG_DATA_END 0xE4A
++#define SAMPLE_TABLE 0xE7C
++#define SAMPLE_BYTES 16u
++#define SAMPLE_COUNT 13u
++#define SAMPLE_TABLE_END 0xF4C
++
++// The bytes that are the same in every edit of the song: code, tables, variables and sample entries.
++#define IDENTITY_HASH 0x88044AE7C340DBCAULL
++
++#define TEMPO_ADD 137 // the accumulator gains this every tick and a step runs each time it reaches TEMPO_LIMIT
++#define TEMPO_LIMIT 250
++#define MASTER_VOLUME_FULL 16
++#define RECORD_VOLUME 15 // behind the 15 entries of the volume table: the code there plays as full volume
++#define RECORD_NOTE_LENGTH 16
++#define FADE_SPEED 0x50 // what command 0x8c puts in the speed and the counter
++
++// The eagleplayer watches the lists of the second voice only: its end is the end of the song.
++#define SONG_END_VOICE 1
++
++// The most bytes a voice reads in one step; more means the song loops without a note.
++#define MAX_READ_STEPS 4096
++
++typedef struct Voice {
++    NuadePaulaChannel paula;
++    uint32_t sample, repeat; // offsets in the module, 0 before the first instrument
++    uint16_t length_words, repeat_words;
++    uint16_t period;
++    uint16_t fine; // the instrument's place in a semitone's 16 periods
++    int64_t list, stream, loop_stream;
++    uint8_t duration, note_length;
++    uint8_t volume, volume_base, transpose;
++    uint8_t attack_step, attack_count, attack_left, attack_wait, attack_rate;
++    uint8_t decay_step, decay_count, decay_left, decay_wait, decay_rate;
++    uint8_t vibrato_delay, vibrato_depth, vibrato_rate, vibrato_left;
++    uint8_t loop_count;
++    bool active, legato, vibrato_up, start_pending;
++    uint32_t shown_period;
++    int instrument, shown_instrument;
++} Voice;
++
++struct Si2Player {
++    uint8_t* memory; // the module with NUADE_PAULA_MAX_SAMPLE_BYTES of zeros behind it
++    Voice voices[SI2_VOICES];
++    uint8_t request, song;
++    uint8_t fade_speed, fade_counter;
++    uint16_t master_volume;
++    uint16_t tempo;
++    bool looped, broken;
++};
++
++bool si2_probe(const uint8_t* data, size_t size) {
++    if (size != MODULE_BYTES) {
++        return false;
++    }
++    uint64_t hash = 0xCBF29CE484222325ULL;
++    for (size_t i = 0; i < SAMPLE_TABLE_END; i++) {
++        if (i == SONG_TABLE) {
++            i = SONG_DATA_END;
++        }
++        hash = (hash ^ data[i]) * 0x100000001B3ULL;
++    }
++    return hash == IDENTITY_HASH;
++}
++
++Si2Player* si2_create(const uint8_t* data, size_t size) {
++    Si2Player* player = calloc(1, sizeof(*player));
++    if (player == nullptr) {
++        return nullptr;
++    }
++    player->memory = nuade_paula_padded_copy(data, size);
++    if (player->memory == nullptr) {
++        free(player);
++        return nullptr;
++    }
++    return player;
++}
++
++void si2_destroy(Si2Player* player) {
++    if (player != nullptr) {
++        free(player->memory);
++        free(player);
++    }
++}
++
++bool si2_start(Si2Player* player, uint32_t subsong) {
++    if (subsong != 0) {
++        return false;
++    }
++    // The variables of the module are zero, and so are the voice records but for these two fields.
++    uint8_t* memory = player->memory;
++    *player = (Si2Player) { .memory = memory, .request = 1 };
++    for (uint32_t i = 0; i < SI2_VOICES; i++) {
++        player->voices[i].volume_base = RECORD_VOLUME;
++        player->voices[i].note_length = RECORD_NOTE_LENGTH;
++    }
++    return true;
++}
++
++// Reads of the lists and sequences. Outside of the song data the driver would play its code, its variables or samples.
++
++static uint8_t fetch8(Si2Player* player, int64_t* cursor) {
++    if (*cursor < SONG_TABLE || *cursor >= SONG_DATA_END) {
++        player->broken = true;
++        return 0;
++    }
++    return player->memory[(*cursor)++];
++}
++
++// The 68000 stops with an address error at an odd word.
++static uint16_t fetch16(Si2Player* player, int64_t* cursor) {
++    if ((*cursor & 1) != 0) {
++        player->broken = true;
++        return 0;
++    }
++    const uint8_t high = fetch8(player, cursor);
++    return (uint16_t)(high << 8 | fetch8(player, cursor));
++}
++
++static int64_t song_offset(uint16_t offset) {
++    return SONG_TABLE + (int64_t)(int16_t)offset;
++}
++
++static const int8_t* sample_pointer(const Si2Player* player, uint32_t offset) {
++    return offset == 0 ? nullptr : (const int8_t*)(player->memory + (offset & ~1u));
++}
++
++// The stop command and the end of the fade. The driver asks for song 1 again, which starts at the next tick; the DMA
++// of notes started in the same step still comes on.
++
++static void stop_song(Si2Player* player) {
++    for (uint32_t i = 0; i < SI2_VOICES; i++) {
++        nuade_paula_channel_dma_off(&player->voices[i].paula);
++        player->voices[i].active = false;
++    }
++    player->fade_speed = 0;
++    player->fade_counter = 0;
++    player->song = 0;
++    player->request = 1;
++}
++
++static void start_requested_song(Si2Player* player) {
++    if (player->song != 0 || player->request == 0) {
++        return;
++    }
++    player->song = player->request;
++    player->request = 0;
++    player->tempo = TEMPO_LIMIT - 1;
++    player->fade_speed = 0;
++    player->fade_counter = 0;
++    player->master_volume = MASTER_VOLUME_FULL;
++    int64_t entry = SONG_TABLE;
++    for (uint32_t i = 0; i < SI2_VOICES; i++) {
++        const uint16_t list = fetch16(player, &entry);
++        if (list == 0) {
++            continue;
++        }
++        // The other fields keep what the last song left in them.
++        Voice* voice = &player->voices[i];
++        voice->list = song_offset(list);
++        voice->stream = song_offset(fetch16(player, &voice->list));
++        voice->legato = false;
++        voice->vibrato_up = false;
++        voice->vibrato_depth = 0;
++        voice->transpose = 0;
++        voice->duration = 1;
++        voice->active = true;
++    }
++}
++
++static void select_instrument(Si2Player* player, Voice* voice, uint8_t index) {
++    if (index >= SAMPLE_COUNT) {
++        player->broken = true; // the table ends and the samples begin
++        return;
++    }
++    const uint8_t* entry = player->memory + SAMPLE_TABLE + index * SAMPLE_BYTES;
++    voice->sample = nuade_read_be32(entry) + A5;
++    voice->length_words = nuade_read_be16(entry + 4);
++    voice->repeat = nuade_read_be32(entry + 6) + A5;
++    voice->repeat_words = nuade_read_be16(entry + 10);
++    voice->transpose = entry[13];
++    voice->fine = nuade_read_be16(entry + 14);
++    voice->instrument = index;
++}
++
++// A note: the period reaches Paula at the next step. For a voice that is not legato the DMA goes off and the volume to 0
++// now, the DMA comes on at the next tick and the volume at the next step.
++
++static void start_note(Si2Player* player, Voice* voice, uint8_t note) {
++    const uint32_t index = ((note + voice->transpose) & 63u) * 16u + voice->fine;
++    if (index >= PERIOD_WORDS) {
++        player->broken = true;
++        return;
++    }
++    voice->period = nuade_read_be16(player->memory + PERIOD_TABLE + 2 * index);
++    voice->shown_period = voice->period;
++    voice->shown_instrument = voice->instrument;
++    if (!voice->legato) {
++        nuade_paula_channel_dma_off(&voice->paula);
++        voice->paula.volume = 0;
++        voice->paula.lc = sample_pointer(player, voice->sample);
++        voice->paula.len_words = voice->length_words;
++        voice->start_pending = true;
++        voice->volume = voice->volume_base;
++        voice->attack_left = voice->attack_count;
++        voice->decay_left = voice->decay_count;
++    }
++    voice->vibrato_left = voice->vibrato_rate;
++}
++
++// The next sequence of the voice's list. A zero word is the list's end and the word behind it the list to go on with.
++
++static void next_sequence(Si2Player* player, Voice* voice) {
++    uint16_t sequence = fetch16(player, &voice->list);
++    if (sequence == 0 && !player->broken) {
++        if (voice == &player->voices[SONG_END_VOICE]) {
++            player->looped = true;
++        }
++        voice->list = song_offset(fetch16(player, &voice->list));
++        sequence = fetch16(player, &voice->list);
++        // shortcut: a list that is only an end is refused, the original never leaves it; no song has one
++        player->broken = player->broken || sequence == 0;
++    }
++    voice->stream = song_offset(sequence);
++}
++
++// A command byte below 0xa0. True if it ends the step.
++
++static bool run_command(Si2Player* player, Voice* voice, uint8_t command) {
++    int64_t* at = &voice->stream;
++    switch (command) {
++        case 0x80:
++            next_sequence(player, voice);
++            return false;
++        case 0x81:
++            voice->list = song_offset(fetch16(player, at));
++            next_sequence(player, voice);
++            return false;
++        case 0x82:
++            stop_song(player);
++            return true;
++        case 0x84: // a rest
++            voice->volume = 0;
++            voice->duration = voice->note_length;
++            return true;
++        case 0x83: // the last note goes on
++            voice->duration = voice->note_length;
++            return true;
++        case 0x85:
++            voice->transpose = fetch8(player, at);
++            return false;
++        case 0x86:
++            voice->vibrato_delay = fetch8(player, at);
++            voice->vibrato_depth = fetch8(player, at);
++            voice->vibrato_rate = fetch8(player, at);
++            return false;
++        case 0x87:
++            voice->legato = true;
++            return false;
++        case 0x88:
++            voice->legato = false;
++            return false;
++        case 0x89:
++            voice->loop_count = fetch8(player, at);
++            voice->loop_stream = *at;
++            return false;
++        case 0x8A:
++            if (--voice->loop_count != 0) {
++                *at = voice->loop_stream;
++            }
++            return false;
++        case 0x8B:
++            *at += *at & 1;
++            *at = A5 + (int64_t)(int16_t)fetch16(player, at);
++            return false;
++        case 0x8C:
++            player->fade_speed = FADE_SPEED;
++            player->fade_counter = FADE_SPEED;
++            return false;
++        default: // the original jumps through the words behind its command table
++            player->broken = true;
++            return true;
++    }
++}
++
++static void read_sequence(Si2Player* player, Voice* voice) {
++    for (uint32_t steps = 0; !player->broken; steps++) {
++        if (steps == MAX_READ_STEPS) {
++            player->broken = true;
++            return;
++        }
++        const uint8_t byte = fetch8(player, &voice->stream);
++        if (player->broken) {
++            return;
++        }
++        if (byte < 0x80) {
++            start_note(player, voice, byte);
++            voice->duration = voice->note_length;
++            return;
++        }
++        if (byte >= 0xE0) {
++            voice->note_length = (uint8_t)(byte - 0xDF);
++        } else if (byte >= 0xC0) {
++            select_instrument(player, voice, byte & 0x1F);
++        } else if (byte >= 0xB0) {
++            voice->volume_base = byte & 0x0F;
++            const uint8_t attack = fetch8(player, &voice->stream);
++            const uint8_t decay = fetch8(player, &voice->stream);
++            const uint8_t rates = fetch8(player, &voice->stream);
++            voice->attack_step = attack >> 4;
++            voice->attack_count = attack & 0x0F;
++            voice->decay_step = decay >> 4;
++            voice->decay_count = decay & 0x0F;
++            voice->attack_wait = voice->attack_rate = rates >> 4;
++            voice->decay_wait = voice->decay_rate = rates & 0x0F;
++        } else if (byte >= 0xA0) {
++            voice->volume_base = byte & 0x0F;
++        } else if (run_command(player, voice, byte)) {
++            return;
++        }
++    }
++}
++
++static void run_envelope(Voice* voice) {
++    if (voice->attack_left != 0) {
++        if (--voice->attack_wait == 0) {
++            voice->attack_wait = voice->attack_rate;
++            voice->attack_left--;
++            voice->volume = (uint8_t)(voice->volume + voice->attack_step);
++        }
++    } else if (voice->decay_left != 0) {
++        if (--voice->decay_wait == 0) {
++            voice->decay_wait = voice->decay_rate;
++            voice->decay_left--;
++            voice->volume = voice->volume < voice->decay_step ? 0 : (uint8_t)(voice->volume - voice->decay_step);
++        }
++    }
++}
++
++static void run_vibrato(Voice* voice) {
++    if (voice->vibrato_depth == 0) {
++        return;
++    }
++    voice->period = (uint16_t)(voice->vibrato_up ? voice->period + voice->vibrato_depth
++                                                 : voice->period - voice->vibrato_depth);
++    if (--voice->vibrato_left == 0) {
++        voice->vibrato_left = (uint8_t)(2 * voice->vibrato_rate);
++        voice->vibrato_up = !voice->vibrato_up;
++    }
++}
++
++static void step_voice(Si2Player* player, Voice* voice) {
++    if (!voice->active) {
++        return;
++    }
++    voice->paula.period = voice->period;
++    const uint32_t volume = ((uint32_t)voice->volume * player->master_volume & 0xFFFF) >> 4;
++    voice->paula.volume = (uint8_t)nuade_read_be16(player->memory + VOLUME_TABLE + 2 * volume);
++    if (--voice->duration == 0) {
++        read_sequence(player, voice);
++        return;
++    }
++    run_envelope(voice);
++    // The byte before the sequence pointer is the note, or the command that ended the step.
++    const uint8_t last = player->memory[voice->stream - 1];
++    if (last == 0x83 || (uint8_t)(voice->note_length - voice->duration) >= voice->vibrato_delay) {
++        run_vibrato(voice);
++    }
++}
++
++static void run_fade(Si2Player* player) {
++    if (player->fade_speed == 0 || --player->fade_counter != 0) {
++        return;
++    }
++    player->fade_counter = player->fade_speed;
++    if (--player->master_volume == 0) {
++        stop_song(player);
++    }
++}
++
++SiTickResult si2_tick(Si2Player* player, NuadeVoices* voices) {
++    player->looped = false;
++    // The notes of the last step. The DMA start raises the voice's interrupt, whose handler writes the repeat.
++    for (uint32_t i = 0; i < SI2_VOICES; i++) {
++        Voice* voice = &player->voices[i];
++        if (voice->start_pending) {
++            voice->start_pending = false;
++            nuade_paula_channel_dma_on(&voice->paula);
++            voice->paula.lc = sample_pointer(player, voice->repeat);
++            voice->paula.len_words = voice->repeat_words;
++        }
++    }
++    start_requested_song(player);
++    player->tempo += TEMPO_ADD;
++    if (player->tempo >= TEMPO_LIMIT) {
++        player->tempo -= TEMPO_LIMIT;
++        for (uint32_t i = 0; i < SI2_VOICES && !player->broken; i++) {
++            step_voice(player, &player->voices[i]);
++        }
++        run_fade(player);
++    }
++    for (uint32_t i = 0; i < SI2_VOICES; i++) {
++        nuade_paula_channel_sync(&player->voices[i].paula, i, voices);
++    }
++    return (SiTickResult) { .length = TICK_LENGTH, .looped = player->looped, .ended = player->broken };
++}
++
++SiVoiceState si2_voice_state(const Si2Player* player, uint32_t voice) {
++    if (voice >= SI2_VOICES) {
++        return (SiVoiceState) { 0 };
++    }
++    return (SiVoiceState) { .period = player->voices[voice].shown_period,
++                            .instrument = player->voices[voice].shown_instrument };
++}
++
++uint32_t si2_sample_count(void) {
++    return SAMPLE_COUNT;
++}
++
++static SiSample sample_entry(const Si2Player* player, uint32_t index) {
++    const uint8_t* entry = player->memory + SAMPLE_TABLE + index * SAMPLE_BYTES;
++    return (SiSample) { .offset = (int64_t)nuade_read_be32(entry) + A5,
++                        .length_words = nuade_read_be16(entry + 4),
++                        .loop_offset = (int64_t)nuade_read_be32(entry + 6) + A5,
++                        .loop_length_words = nuade_read_be16(entry + 10) };
++}
++
++bool si2_sample_pcm(const Si2Player* player, uint32_t index, const int8_t** data, uint32_t* frames,
++                    uint32_t* loop_start, uint32_t* loop_frames) {
++    return index < SAMPLE_COUNT
++        && si_sample_export(sample_entry(player, index), player->memory, MODULE_BYTES, data, frames, loop_start,
++                            loop_frames);
++}
+diff --color -ruN a/players/soundimages/si_internal.h b/players/soundimages/si_internal.h
+--- a/players/soundimages/si_internal.h	2026-12-24 19:33:29
++++ b/players/soundimages/si_internal.h	2026-12-24 19:33:30
+@@ -120,3 +120,23 @@
+ } SiRecord;
+ 
+ SiRecord si_module_record(const SiModule* module, uint32_t voice);
++
++// A sample table entry as PCM: the sample and, when it lies in the same data, its repeat. False if it leaves the module.
++bool si_sample_export(SiSample sample, const uint8_t* memory, size_t size, const int8_t** data, uint32_t* frames,
++                      uint32_t* loop_start, uint32_t* loop_frames);
++
++// Generation 2 (si_gen2.c): a driver of its own with three voices and one song.
++
++#define SI2_VOICES 3u
++
++typedef struct Si2Player Si2Player;
++
++bool si2_probe(const uint8_t* data, size_t size);
++Si2Player* si2_create(const uint8_t* data, size_t size); // for data si2_probe accepts; null: out of memory
++void si2_destroy(Si2Player* player);
++bool si2_start(Si2Player* player, uint32_t subsong);
++SiTickResult si2_tick(Si2Player* player, NuadeVoices* voices);
++SiVoiceState si2_voice_state(const Si2Player* player, uint32_t voice);
++uint32_t si2_sample_count(void);
++bool si2_sample_pcm(const Si2Player* player, uint32_t index, const int8_t** data, uint32_t* frames,
++                    uint32_t* loop_start, uint32_t* loop_frames);
+diff --color -ruN a/players/soundimages/soundimages.c b/players/soundimages/soundimages.c
+--- a/players/soundimages/soundimages.c	2026-12-24 19:33:29
++++ b/players/soundimages/soundimages.c	2026-12-24 19:33:30
+@@ -1049,16 +1049,11 @@
+     return player->module.layout.sample_count;
+ }
+ 
+-bool si_sample_pcm(const SiPlayer* player, uint32_t index, const int8_t** data, uint32_t* frames, uint32_t* loop_start,
+-                   uint32_t* loop_frames) {
+-    const SiModule* module = &player->module;
+-    if (index >= module->layout.sample_count) {
+-        return false;
+-    }
+-    const SiSample sample = si_module_sample(module, index);
++bool si_sample_export(SiSample sample, const uint8_t* memory, size_t size, const int8_t** data, uint32_t* frames,
++                      uint32_t* loop_start, uint32_t* loop_frames) {
+     const int64_t start = sample.offset & ~(int64_t)1;
+     int64_t bytes = (int64_t)sample.length_words * 2;
+-    if (bytes == 0 || start < 0 || start >= (int64_t)module->size) {
++    if (bytes == 0 || start < 0 || start >= (int64_t)size) {
+         return false;
+     }
+     *loop_start = 0;
+@@ -1074,10 +1069,18 @@
+             bytes = loop - start + loop_bytes;
+         }
+     }
+-    if (bytes > (int64_t)module->size - start) {
++    if (bytes > (int64_t)size - start) {
+         return false;
+     }
+-    *data = (const int8_t*)(module->memory + start);
++    *data = (const int8_t*)(memory + start);
+     *frames = (uint32_t)bytes;
+     return true;
++}
++
++bool si_sample_pcm(const SiPlayer* player, uint32_t index, const int8_t** data, uint32_t* frames, uint32_t* loop_start,
++                   uint32_t* loop_frames) {
++    const SiModule* module = &player->module;
++    return index < module->layout.sample_count
++        && si_sample_export(si_module_sample(module, index), module->memory, module->size, data, frames, loop_start,
++                            loop_frames);
+ }
+diff --color -ruN a/players/soundimages/soundimages_nuade.c b/players/soundimages/soundimages_nuade.c
+--- a/players/soundimages/soundimages_nuade.c	2026-12-24 19:33:29
++++ b/players/soundimages/soundimages_nuade.c	2026-12-24 19:33:30
+@@ -5,18 +5,35 @@
+ 
+ #include "nuade_tracker.h"
+ #include <nuade/players/soundimages.h>
++#include "si_internal.h"
+ #include <stdio.h>
++#include <stdlib.h>
+ 
++// One of the two is set: the driver family of the module.
++typedef struct SiSongData {
++    SiPlayer* player;
++    Si2Player* gen2;
++} SiSongData;
++
+ static NuadeProbe soundimages_probe(const uint8_t* data, size_t size, const char* filename) {
+     (void)filename;
+-    return si_probe(data, size) ? NuadeProbe_Supported : NuadeProbe_Unsupported;
++    return si_probe(data, size) || si2_probe(data, size) ? NuadeProbe_Supported : NuadeProbe_Unsupported;
+ }
+ 
+ static NuadePlayerOpenResult soundimages_open(const NuadeSongSource* source) {
+     NuadePlayerOpenResult result = { 0 };
+-    const SiCreateResult created = si_create(source->data, source->size);
+-    if (created.player == nullptr) {
+-        if (created.status == SiStatus_OutOfMemory) {
++    SiSongData* song = calloc(1, sizeof(*song));
++    SiStatus status = SiStatus_OutOfMemory;
++    if (song != nullptr && si2_probe(source->data, source->size)) {
++        song->gen2 = si2_create(source->data, source->size);
++    } else if (song != nullptr) {
++        const SiCreateResult created = si_create(source->data, source->size);
++        song->player = created.player;
++        status = created.status;
++    }
++    if (song == nullptr || (song->player == nullptr && song->gen2 == nullptr)) {
++        free(song);
++        if (status == SiStatus_OutOfMemory) {
+             result.error.status = NuadeStatus_OutOfMemory;
+             snprintf(result.error.message, sizeof(result.error.message), "out of memory");
+         } else {
+@@ -26,25 +43,30 @@
+         }
+         return result;
+     }
+-    result.user_data = created.player;
++    result.user_data = song;
+     result.info = (NuadeSongInfo) { .voice_count = SI_VOICES,
+-                                    .subsong_count = si_song_count(created.player),
++                                    .subsong_count = song->gen2 != nullptr ? 1 : si_song_count(song->player),
+                                     .default_subsong = 0,
+                                     .timebase_hz = SI_TIMEBASE_HZ };
+     return result;
+ }
+ 
+ static void soundimages_close(void* user_data) {
+-    si_destroy((SiPlayer*)user_data);
++    SiSongData* song = (SiSongData*)user_data;
++    si_destroy(song->player);
++    si2_destroy(song->gen2);
++    free(song);
+ }
+ 
+ static bool soundimages_start(void* user_data, uint32_t subsong, uint32_t sample_rate, NuadeVoices* voices) {
+     (void)sample_rate;
+-    return si_start((SiPlayer*)user_data, subsong, voices);
++    const SiSongData* song = (const SiSongData*)user_data;
++    return song->gen2 != nullptr ? si2_start(song->gen2, subsong) : si_start(song->player, subsong, voices);
+ }
+ 
+ static NuadeTickResult soundimages_tick(void* user_data, NuadeVoices* voices) {
+-    const SiTickResult tick = si_tick((SiPlayer*)user_data, voices);
++    const SiSongData* song = (const SiSongData*)user_data;
++    const SiTickResult tick = song->gen2 != nullptr ? si2_tick(song->gen2, voices) : si_tick(song->player, voices);
+     NuadeTickFlags flags = NuadeTick_None;
+     if (tick.looped) {
+         flags |= NuadeTick_Looped;
+@@ -56,27 +78,32 @@
+ }
+ 
+ static void soundimages_metadata(void* user_data, const NuadeMetadataSink* sink) {
+-    sink->set_tag(sink->ctx, NUADE_META_FORMAT, si_format_name((const SiPlayer*)user_data));
++    const SiSongData* song = (const SiSongData*)user_data;
++    sink->set_tag(sink->ctx, NUADE_META_FORMAT,
++                  song->gen2 != nullptr ? "Sound Images Generation 2" : si_format_name(song->player));
+ }
+ 
+ static uint32_t soundimages_voice_info(void* user_data, NuadeVoiceInfo* out, uint32_t cap) {
+-    const SiPlayer* player = (const SiPlayer*)user_data;
++    const SiSongData* song = (const SiSongData*)user_data;
+     const uint32_t n = cap < SI_VOICES ? cap : SI_VOICES;
+     for (uint32_t i = 0; i < n; i++) {
+-        const SiVoiceState v = si_voice_state(player, i);
++        const SiVoiceState v = song->gen2 != nullptr ? si2_voice_state(song->gen2, i) : si_voice_state(song->player, i);
+         out[i] = (NuadeVoiceInfo) { .note = nuade_period_to_note(v.period), .instrument = v.instrument };
+     }
+     return n;
+ }
+ 
+ static uint32_t soundimages_sample_count(void* user_data) {
+-    return si_sample_count((const SiPlayer*)user_data);
++    const SiSongData* song = (const SiSongData*)user_data;
++    return song->gen2 != nullptr ? si2_sample_count() : si_sample_count(song->player);
+ }
+ 
+ static bool soundimages_sample_get(void* user_data, uint32_t n, NuadeExportSample* out) {
+     const int8_t* data;
+     uint32_t frames, loop_start, loop_frames;
+-    if (!si_sample_pcm((const SiPlayer*)user_data, n, &data, &frames, &loop_start, &loop_frames)) {
++    const SiSongData* song = (const SiSongData*)user_data;
++    if (song->gen2 != nullptr ? !si2_sample_pcm(song->gen2, n, &data, &frames, &loop_start, &loop_frames)
++                              : !si_sample_pcm(song->player, n, &data, &frames, &loop_start, &loop_frames)) {
+         return false;
+     }
+     *out = (NuadeExportSample) { .index = n,
+@@ -109,5 +136,5 @@
+     if (nuade_player(song) != &nuade_player_soundimages) {
+         return nullptr;
+     }
+-    return (SiPlayer*)nuade_player_data(song);
++    return ((SiSongData*)nuade_player_data(song))->player;
+ }

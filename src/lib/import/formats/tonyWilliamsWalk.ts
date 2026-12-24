@@ -572,15 +572,52 @@ export function walkTonyWilliams(input: ArrayBuffer | Uint8Array, song = 0): TwW
 }
 
 /**
+ * One voice of a Generation 2 song. Command 0x8b jumps to a stream address counted from a5: inside its own block it repeats
+ * the rest of the block, which is followed up to step `end` (0: once).
+ */
+function walkGen2Voice(b: Uint8Array, info: TwSongInfo, channel: number, entries: number[], blocks: number[], end: number): { events: TwEvent[]; ticks: number; jumpsBack: boolean } | null {
+  const events: TwEvent[] = [];
+  let tick = 0;
+  let dur = 1;
+  let transpose = 0;
+  let jumpsBack = false;
+  for (const start of entries) {
+    if (!blocks.includes(start)) blocks.push(start);
+    const cmds = readTwBlock(b, start, 2);
+    if (!cmds) return null;
+    let loopAt = -1;
+    let count = 0;
+    let jumpedAt = -1;
+    for (let i = 0; i < cmds.length; i++) {
+      const cmd = cmds[i]!;
+      const op = cmd.op;
+      if (jumpsBack && tick >= end) break;
+      events.push({ tick, channel, block: start, cmd, pitch: op < 0x80 ? (op + transpose) & 0x3f : -1, transpose });
+      if (op >= 0xe0) dur = op - 0xdf;
+      else if (op === 0x85) transpose = (cmd.args[0] ?? 0) << 24 >> 24;
+      else if (op >= 0xc0 && info.instrumentTable >= 0) transpose = (b[info.instrumentTable + (op - 0xc0) * TW_GEN2_INSTR_ENTRY + 13] ?? 0) << 24 >> 24;
+      else if (op < 0x80 || op === 0x83 || op === 0x84) tick += dur;
+      else if (op === 0x89) { loopAt = i; count = cmd.args[0] ?? 0; }
+      else if (op === 0x8a && loopAt >= 0 && --count > 0) i = loopAt;
+      else if (op === 0x8b) {
+        const address = info.pointerBase + s16(b, cmd.offset + cmd.length - 2);
+        const to = cmds.findIndex((c) => c.offset === address);
+        if (to >= 0 && tick > jumpedAt) { jumpsBack = true; jumpedAt = tick; i = to - 1; }
+      }
+      if (tick > TW_MAX_TICKS) return null;
+    }
+  }
+  return { events, ticks: tick, jumpsBack };
+}
+
+/**
  * Generation 2 walk. Notes, 0x83 (hold) and 0x84 (rest) end a step and wait the sticky duration; 0x85 sets the
  * transpose, and so does an instrument select, from its entry (both write a0@(68), the later one counts); 0x89 n .. 0x8a plays its body n times. A voice ends at a block that ends in 0x8b (the driver's jump,
  * used here as an endless loop), 0x82 or 0x81, or at a 0 list word (the word after it is the loop target).
  */
 function walkGen2(b: Uint8Array, info: TwSongInfo): TwWalk | null {
-  const events: TwEvent[] = [];
   const blocks: number[] = [];
   const voiceBlocks: number[][] = [];
-  let ticks = 0;
   for (let ch = 0; ch < info.voices; ch++) {
     const entries: number[] = [];
     const listAt = info.lists[ch] ?? -1;
@@ -593,29 +630,11 @@ function walkGen2(b: Uint8Array, info: TwSongInfo): TwWalk | null {
       if ((last[last.length - 1]?.op ?? 0x80) !== 0x80) break;
     }
     voiceBlocks.push(entries);
-    let tick = 0;
-    let dur = 1;
-    let transpose = 0;
-    for (const start of entries) {
-      if (!blocks.includes(start)) blocks.push(start);
-      const cmds = readTwBlock(b, start, 2);
-      if (!cmds) return null;
-      let loopAt = -1;
-      let count = 0;
-      for (let i = 0; i < cmds.length; i++) {
-        const cmd = cmds[i]!;
-        const op = cmd.op;
-        events.push({ tick, channel: ch, block: start, cmd, pitch: op < 0x80 ? (op + transpose) & 0x3f : -1, transpose });
-        if (op >= 0xe0) dur = op - 0xdf;
-        else if (op === 0x85) transpose = (cmd.args[0] ?? 0) << 24 >> 24;
-        else if (op >= 0xc0 && info.instrumentTable >= 0) transpose = (b[info.instrumentTable + (op - 0xc0) * TW_GEN2_INSTR_ENTRY + 13] ?? 0) << 24 >> 24;
-        else if (op < 0x80 || op === 0x83 || op === 0x84) tick += dur;
-        else if (op === 0x89) { loopAt = i; count = cmd.args[0] ?? 0; }
-        else if (op === 0x8a && loopAt >= 0 && --count > 0) i = loopAt;
-        if (tick > TW_MAX_TICKS) return null;
-      }
-    }
-    ticks = Math.max(ticks, tick);
   }
+  const played = voiceBlocks.map((_, ch) => walkGen2Voice(b, info, ch, voiceBlocks[ch]!, blocks, 0));
+  if (played.some((v) => !v)) return null;
+  const ticks = Math.max(...played.map((v) => v!.ticks));
+  // A voice that jumps back plays on until the song ends, where the longest voice does.
+  const events = played.flatMap((v, ch) => (v!.jumpsBack ? walkGen2Voice(b, info, ch, voiceBlocks[ch]!, blocks, ticks)! : v!).events);
   return { channels: info.voices, ticks: Math.max(1, ticks), events, info, blocks, voiceBlocks };
 }

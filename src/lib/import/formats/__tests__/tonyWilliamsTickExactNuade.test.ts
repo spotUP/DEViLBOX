@@ -27,10 +27,9 @@ import playerSamples from './fixtures/soundImagesPlayerSamples.json';
 const RATE = 48000;
 const TICK_FRAMES = RATE * 14187 / 709379; // the driver's 50 Hz vertical blank
 const DIR = 'public/data/songs/sound-images';
-/** Driver versions the C player has no image of; their grids are read by the same code but not proven here. */
-const UNKNOWN_DRIVER = ['warinthegulf'];
+/** The one song of the Generation 2 driver: three voices, 16 fine-tuned periods a semitone, a step on 137 of 250 ticks. */
+const GEN2 = '- unknown/warinthegulf.tw';
 const FILES = readdirSync(DIR, { recursive: true }).map(String).filter((f) => f.endsWith('.tw')).sort();
-const baseName = (f: string): string => f.split('/').pop()!.replace(/\.tw$/, '');
 
 /** nuade_period_to_note: the player's name for a period (856 = 12); it reads bent and out-of-table periods too. */
 const playerNote = (period: number): number => (period === 0 ? -1 : Math.max(0, 12 + Math.round(12 * Math.log2(856 / period))));
@@ -39,6 +38,12 @@ function periodTable(b: Uint8Array): number[] {
   const u16 = (o: number): number => (b[o]! << 8) | b[o + 1]!;
   for (let i = 0; i < 0x1000; i += 2) if (u16(i) === 856 && u16(i + 2) === 808) return Array.from({ length: 128 }, (_, k) => u16(i + 2 * k));
   throw new Error('no period table');
+}
+
+/** Generation 2: the words at 0x4de, 16 a semitone; the instrument entry (16 bytes from 0xe7c) holds which of them at +14. */
+function gen2Period(b: Uint8Array, index: number, instrument: number): number {
+  const view = new DataView(b.buffer, b.byteOffset);
+  return view.getUint16(0x4de + 2 * (index * 16 + view.getUint16(0xe7c + 16 * instrument + 14)));
 }
 
 /** Period offset of the bend command in force at each note start, by voice and tick. */
@@ -62,10 +67,12 @@ interface Result { ticks: number; notes: number; bad: string[] }
 
 function compare(h: NuadeHeadless, bytes: Uint8Array, song: TrackerSong, sub: number): Result {
   if (!h.start(sub)) throw new Error(`subsong ${sub} does not start`);
-  const table = periodTable(bytes);
-  const bend = bends(bytes, sub);
+  const { info } = walkTonyWilliams(bytes, sub)!;
+  const gen2 = info.dialect === 2;
+  const table = gen2 ? [] : periodTable(bytes);
+  const bend = gen2 ? new Map<string, number>() : bends(bytes, sub);
   const layout = song.uadeVariableLayout!;
-  const noteMask = walkTonyWilliams(bytes, sub)!.info.noteMask!;
+  const noteMask = gen2 ? 63 : info.noteMask!;
   let step = 0;
   const held = Array.from({ length: song.numChannels }, () => ({ note: -1, instrument: -1 }));
   const out: Result = { ticks: 0, notes: 0, bad: [] };
@@ -76,7 +83,8 @@ function compare(h: NuadeHeadless, bytes: Uint8Array, song: TrackerSong, sub: nu
       if (x.instrument) held[ch]!.instrument = x.instrument - 1;
       if (!x.note) return false;
       const index = (x.note - 13 + layout.playTranspose!(pi, r, ch)) & noteMask;
-      held[ch]!.note = playerNote((table[index]! + (bend.get(`${ch}/${step}`) ?? 0)) & 0xffff);
+      const period = gen2 ? gen2Period(bytes, index, held[ch]!.instrument) : table[index]!;
+      held[ch]!.note = playerNote((period + (bend.get(`${ch}/${step}`) ?? 0)) & 0xffff);
       out.notes++;
       return true;
     });
@@ -105,9 +113,7 @@ async function open(file: string): Promise<{ h: NuadeHeadless; bytes: Uint8Array
 }
 
 describe('Sound Images grid against the player, tick by tick', () => {
-  const known = FILES.filter((f) => !UNKNOWN_DRIVER.includes(baseName(f)));
-
-  it.each(known)('%s: every subsong', async (file) => {
+  it.each(FILES)('%s: every subsong', async (file) => {
     const { h, bytes } = await open(file);
     try {
       const lines: string[] = [];
@@ -170,6 +176,24 @@ describe('Sound Images grid against the player, tick by tick', () => {
     // two driver ticks a row, no tick on every fourth call
     expect([0, 1, 2, 3, 4, 8].map((row) => gridRowSpan(songTickGrid(song), 0, row).from)).toEqual([0, 2, 5, 8, 10, 21]);
   });
+
+  it('warinthegulf: the playhead steps when the driver\'s accumulator does', async () => {
+    const song = await parseTonyWilliamsFile(songFile(`sound-images/${GEN2}`).slice().buffer, 'warinthegulf.tw', 0);
+    // from 249, 137 more every tick, a step at 250; the song ends on tick 7708
+    const steps: number[] = [];
+    for (let t = 0, sum = 249; t < 7708; t++) if ((sum += 137) >= 250) { sum -= 250; steps.push(t); }
+    const rows = song.patterns.flatMap((p, pi) => Array.from({ length: p.length }, (_, row) => gridRowSpan(songTickGrid(song), pi, row).from));
+    expect(rows).toEqual(steps);
+  });
+
+  it('warinthegulf: a voice that jumps back keeps its notes to the end of the song', async () => {
+    const song = await parseTonyWilliamsFile(songFile(`sound-images/${GEN2}`).slice().buffer, 'warinthegulf.tw', 0);
+    // voice 0 repeats its last block of 96 steps from step 3456 on (command 8B), the second voice ends at 4224
+    const notes = song.patterns.flatMap((p) => p.channels[0]!.rows.map((x) => x.note));
+    expect(notes.length).toBe(4224);
+    expect(notes.slice(3456, 3552).some((n) => n > 0)).toBe(true);
+    for (let at = 3552; at < 4224; at += 96) expect(notes.slice(at, at + 96)).toEqual(notes.slice(3456, 3552));
+  });
 });
 
 type LogModule = UADEModule & {
@@ -177,7 +201,8 @@ type LogModule = UADEModule & {
   _uade_wasm_get_paula_log4(out: number, max: number): number;
 };
 interface UadeStart { tick: number; address: number; words: number }
-interface UadeSong { periods: number[][]; volumes: number[][]; writes: UadeStart[][] }
+interface UadeWrite { frame: number; ch: number; reg: number; value: number }
+interface UadeSong { periods: number[][]; volumes: number[][]; writes: UadeStart[][]; log: UadeWrite[] }
 
 /** The Paula registers the 68k driver writes in UADE. It writes every period and volume at the end of each tick. */
 async function uadeRegisters(bytes: Uint8Array, name: string, sub: number, seconds: number): Promise<UadeSong> {
@@ -195,7 +220,7 @@ async function uadeRegisters(bytes: Uint8Array, name: string, sub: number, secon
   mod._uade_wasm_set_subsong(mod._uade_wasm_get_subsong_min() + sub);
   mod._uade_wasm_enable_paula_log(1);
   const lists = <T>(): T[][] => [[], [], [], []];
-  const out: UadeSong = { periods: lists(), volumes: lists(), writes: lists() };
+  const out: UadeSong = { periods: lists(), volumes: lists(), writes: lists(), log: [] };
   const high = [0, 0, 0, 0];
   for (let f = 0; f < 44100 * seconds; f += 64) {
     if (mod._uade_wasm_render(left, right, 64) <= 0) break;
@@ -204,6 +229,7 @@ async function uadeRegisters(bytes: Uint8Array, name: string, sub: number, secon
     const words = new Uint32Array(mod.HEAPU8.buffer, ring, n * 4);
     for (let i = 0; i < n; i++) {
       const [ch, reg, value] = [words[i * 4]! >>> 24, (words[i * 4]! >>> 16) & 0xff, words[i * 4]! & 0xffff];
+      out.log.push({ frame: words[i * 4 + 3]!, ch, reg, value });
       if (reg === 0) high[ch] = value;
       else if (reg === 1) out.writes[ch]!.push({ tick: out.periods[ch]!.length, address: high[ch]! * 65536 + value, words: 0 });
       else if (reg === 2) out.writes[ch]!.at(-1)!.words = value;
@@ -260,6 +286,62 @@ describe('chuckie egg 2 on the C player against its own 68k driver in UADE', () 
       expect(starts).toBeGreaterThan(5);
     } finally { h.close(); }
   }, 120000);
+});
+
+describe('warinthegulf on the C player against its own 68k driver in UADE', () => {
+  // This driver too sets DMACON before it clears INTREQ, so a repeat can come late or never: only its values are compared.
+  it('volume every tick, period, note and sample of every start, to the end of the song', async () => {
+    const { h, bytes } = await open(GEN2);
+    try {
+      const u = await uadeRegisters(bytes, 'warinthegulf.tw', 0, 160);
+      const view = new DataView(bytes.buffer, bytes.byteOffset);
+      // the sample entries: address and length in words, then the same for the repeat; addresses count from a5 = $28
+      const entry = (i: number, at: number): string => `${view.getUint32(0xe7c + 16 * i + at) + 0x28}/${view.getUint16(0xe7c + 16 * i + at + 4)}`;
+      const load = 0x26000; // where UADE's memory holds this module
+      const uadeTick = 44100 * 14188 / 709379; // UADE's CIA counts one more than the C player's
+      const tickOf = (w: UadeWrite): number => Math.floor((w.frame - u.log[0]!.frame + 200) / uadeTick);
+      expect(h.start(0)).toBe(true);
+      const bad: string[] = [];
+      const volume = [0, 0, 0];
+      const high = [0, 0, 0];
+      const address = [0, 0, 0];
+      const playing = [-1, -1, -1];
+      const due = [-1, -1, -1]; // the note whose period comes with the voice's next step
+      let [frame, at, starts, repeats] = [0, 0, 0, 0];
+      for (let t = 0; t < 7708; t++) {
+        const mid = Math.round((t + 0.5) * TICK_FRAMES);
+        h.render(mid - frame);
+        frame = mid;
+        const voices = h.snapshot(frame)!.voices;
+        for (; at < u.log.length && tickOf(u.log[at]!) <= t; at++) {
+          const { ch, reg, value } = u.log[at]!;
+          if (ch > 2) { bad.push(`tick ${t}: UADE writes voice ${ch}`); continue; }
+          if (reg === 0) high[ch] = value;
+          else if (reg === 1) address[ch] = high[ch]! * 65536 + value - load;
+          else if (reg === 2) {
+            const got = `${address[ch]}/${value}`;
+            const v = voices[ch]!;
+            if (got === entry(v.instrument, 0)) {
+              starts++;
+              playing[ch] = v.instrument;
+              due[ch] = v.note;
+            } else if (playing[ch]! >= 0 && got === entry(playing[ch]!, 6)) repeats++;
+            else bad.push(`tick ${t} voice ${ch} instrument ${v.instrument}, UADE plays ${got}`);
+          } else if (reg === 3 && due[ch]! >= 0) {
+            if (due[ch] !== playerNote(value)) bad.push(`tick ${t} voice ${ch} note ${due[ch]}, UADE period ${value}`);
+            due[ch] = -1;
+          } else if (reg === 4) volume[ch] = value;
+        }
+        volume.forEach((w, ch) => {
+          const got = Math.min(63, Math.round(voices[ch]!.volume * 64)); // UADE logs 64 as 63
+          if (got !== w) bad.push(`tick ${t} voice ${ch} volume ${got}, UADE ${w}`);
+        });
+      }
+      if (process.env.SI_LOG) console.log(`PROOF UADE warinthegulf: 7708 ticks, ${starts} starts, ${repeats} repeats`);
+      expect(bad).toEqual([]);
+      expect(starts).toBe(1119);
+    } finally { h.close(); }
+  }, 240000);
 });
 
 /** File to [instrument, bytes, loop start, loop bytes, md5]: the C player's own sample export (si_sample_pcm). */
