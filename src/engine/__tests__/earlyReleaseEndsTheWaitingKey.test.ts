@@ -33,8 +33,6 @@ import { useGTUltraStore } from '@/stores/useGTUltraStore';
 import { BuzzmachineEngine, BuzzmachineType } from '@/engine/buzzmachines/BuzzmachineEngine';
 import { BuzzmachineGenerator } from '@/engine/buzzmachines/BuzzmachineGenerator';
 import { CalfMonoSynthImpl } from '@/engine/calf-mono/CalfMonoSynth';
-import { D50Synth } from '@/engine/d50/D50Synth';
-import { MAMEEngine } from '@/engine/MAMEEngine';
 import { DavidWhittakerEngine } from '@/engine/davidwhittaker/DavidWhittakerEngine';
 import { DavidWhittakerSynth } from '@/engine/davidwhittaker/DavidWhittakerSynth';
 import { DECtalkSynth } from '@/engine/dectalk/DECtalkSynth';
@@ -176,16 +174,6 @@ const RIGS: Record<string, (hear: Hear) => Rig> = {
   },
   SAMSynth: (hear) => speech(SAMSynth, () => new SAMSynth({ singmode: true } as never), hear),
   V2SpeechSynth: (hear) => speech(V2SpeechSynth, () => new V2SpeechSynth({ singMode: true }), hear),
-  D50Synth: (hear) => {
-    const roms = deferred();
-    engine(MAMEEngine, { scheduleAt: (_h: number, _t: number, run: () => void) => run(), cancelScheduled() {} });
-    stub(D50Synth, 'init', () => roms.promise);
-    stub(D50Synth, 'keyOn', function () { Object.assign((this.voices as Fields[])[0]!, { active: true, note: 60 }); hear('noteOn'); });
-    stub(D50Synth, 'keyOff', () => hear('noteOff'));
-    const s = new D50Synth();
-    fields(s).initPromise = roms.promise;
-    return { synth: s, finish: () => { Object.assign(fields(s), { isInitialized: true, romLoaded: true, handle: 1 }); roms.resolve(); } };
-  },
 };
 
 /** Their single release waited already (or is none by design); only the panic ran ahead of the key. */

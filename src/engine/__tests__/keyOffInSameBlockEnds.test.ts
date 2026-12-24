@@ -158,7 +158,7 @@ const synthKey = (Synth: Cls, config: unknown, note: unknown = 'C4'): MakeKey =>
     release: () => { if (s.triggerRelease) s.triggerRelease(s.triggerRelease.length && Synth.name === 'PinkTromboneSynth' ? undefined : note); else s.noteOff!(note); },
   };
 };
-const synths = import.meta.glob<object>('../{tulle,atek303,braids,mda-epiano,setbfree,monk,mda-dx10,aeolus,sfizz,fm1dub,bass303,dubplate,tal-noizemaker,plaits,loafbreaker,mda-jx10,synthv1,lace,dfd-acid,elements,kwasub,fm1amb,rings,zynaddsubfx,minitone303,chordism,raffo,monique,amsynth,oidos,tunefish,pinktrombone,vl1}/*Synth.ts', { eager: true });
+const synths = import.meta.glob<object>('../{tulle,atek303,braids,mda-epiano,setbfree,monk,mda-dx10,aeolus,sfizz,fm1dub,bass303,dubplate,tal-noizemaker,plaits,loafbreaker,mda-jx10,synthv1,lace,dfd-acid,elements,kwasub,fm1amb,rings,zynaddsubfx,minitone303,chordism,raffo,monique,amsynth,oidos,tunefish,pinktrombone,vl1,d50}/*Synth.ts', { eager: true });
 for (const [path, mod] of Object.entries(synths)) {
   const Synth = classes(mod).find((c) => 'triggerAttack' in c.prototype || 'noteOn' in c.prototype);
   if (Synth) ROWS[label(path)] = ['C4', 'C3'].map((n) => synthKey(Synth, undefined, n));

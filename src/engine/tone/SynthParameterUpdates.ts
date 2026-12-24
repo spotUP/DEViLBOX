@@ -350,7 +350,7 @@ function loadSynthROMInto(instrument: unknown, synthType: string, bank: number, 
   ]);
 
   if (synthType === 'MAMERSA') {
-    // RdPianoSynth / D50Synth: loadROM(romId, data)
+    // RdPianoSynth: loadROM(romId, data)
     if (typeof synth.loadROM === 'function') {
       synth.loadROM(bank, data);
       synth.romLoaded = true;

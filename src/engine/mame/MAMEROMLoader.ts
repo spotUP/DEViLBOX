@@ -193,16 +193,15 @@ export const ES5503_ROM_CONFIG: ChipROMConfig = {
 
 /**
  * D50 ROM configuration (Roland D-50 Linear Arithmetic Synth)
- * Firmware + 2 PCM sample ROMs
+ * The two PCM sample ROMs, 256 KB each; the common dumps hold each one twice
  */
 export const D50_ROM_CONFIG: ChipROMConfig = {
   chipName: 'D50',
   basePath: '/roms/d50',
   zipFile: 'd50.zip',
   files: [
-    { name: 'd50_firmware.bin', offset: 0, size: 64 * 1024, required: true },
-    { name: 'd50_ic30.bin', offset: 64 * 1024, size: 512 * 1024, required: true },
-    { name: 'd50_ic29.bin', offset: 576 * 1024, size: 512 * 1024, required: true },
+    { name: 'd50_ic30.bin', offset: 0, size: 512 * 1024, required: true },
+    { name: 'd50_ic29.bin', offset: 512 * 1024, size: 512 * 1024, required: true },
   ],
 };
 
@@ -559,19 +558,21 @@ export async function loadES5503ROMs(): Promise<Uint8Array | null> {
 
 
 /**
- * Helper: Load D50 ROMs
- * Returns object with separate ROM buffers for D50's loadROMs() method, or null if not found.
+ * The D-50's two PCM ROMs out of a combined image, or null when it is too short. They are its last megabyte: an image
+ * cached before 2026-12-25 starts with 64 KB of firmware.
  */
-export async function loadD50ROMs(): Promise<{ firmware: Uint8Array; ic30: Uint8Array; ic29: Uint8Array } | null> {
-  const combinedROM = await loadChipROMs(D50_ROM_CONFIG);
-  if (!combinedROM) return null;
+export function splitD50ROMs(image: Uint8Array): { ic30: Uint8Array; ic29: Uint8Array } | null {
+  const chip = 512 * 1024;
+  if (image.length < 2 * chip) return null;
+  return { ic30: image.slice(-2 * chip, -chip), ic29: image.slice(-chip) };
+}
 
-  // Split the combined ROM into separate buffers
-  const firmware = combinedROM.slice(0, 64 * 1024);
-  const ic30 = combinedROM.slice(64 * 1024, 576 * 1024);
-  const ic29 = combinedROM.slice(576 * 1024, 1088 * 1024);
-
-  return { firmware, ic30, ic29 };
+/**
+ * Helper: Load the D50 PCM ROMs, or null if not found.
+ */
+export async function loadD50ROMs(): Promise<{ ic30: Uint8Array; ic29: Uint8Array } | null> {
+  const image = await loadChipROMs(D50_ROM_CONFIG);
+  return image && splitD50ROMs(image);
 }
 
 /**
@@ -814,7 +815,7 @@ export const ROM_CONFIG_BY_SYNTH_TYPE: Readonly<Record<string, ChipROMConfig>> =
  * Synth types whose engine takes the uploaded ROM files one bank per file (loadROM(bank, data)) rather
  * than as the combined image. They are still cached in the combined layout.
  */
-const BANKED_UPLOAD_SYNTH_TYPES: ReadonlySet<string> = new Set(['MAMERSA', 'D50', 'MAMEVFX']);
+const BANKED_UPLOAD_SYNTH_TYPES: ReadonlySet<string> = new Set(['MAMERSA', 'MAMEVFX']);
 
 /** True when the engine receives the uploaded ROM as one combined buffer at offset 0. */
 export function usesCombinedRomUpload(synthType: string): boolean {

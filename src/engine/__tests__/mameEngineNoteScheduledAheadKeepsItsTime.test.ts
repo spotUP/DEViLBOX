@@ -1,6 +1,6 @@
 /**
- * A note scheduled ahead keeps its time on the MAME chip synths (D50, VFX, MAMESynth). They dropped the `time`
- * argument and wrote chip registers on arrival, and D50/VFX triggerAttackRelease released with setTimeout, so a
+ * A note scheduled ahead keeps its time on the MAME chip synths (VFX, MAMESynth). They dropped the `time`
+ * argument and wrote chip registers on arrival, and VFX triggerAttackRelease released with setTimeout, so a
  * main-thread stall delivered pattern rows late and bunched (flam). The real MAMEEngine render loop runs against a
  * recording stand-in for the WASM module: each register write is stamped with the frame the render had reached.
  */
@@ -14,7 +14,6 @@ vi.mock('@/utils/audio-context', () => ({
   timeToSeconds: (n: string) => Number(n),
 }));
 import { MAMEEngine } from '@/engine/MAMEEngine';
-import { D50Synth } from '@/engine/d50/D50Synth';
 import { VFXSynth, VFX_PARAM_DEFAULTS } from '@/engine/vfx/VFXSynth';
 import { MU2000Synth } from '@/engine/mu2000/MU2000Synth';
 import { MAMESynth } from '@/engine/MAMESynth';
@@ -58,15 +57,6 @@ function run(engine: MAMEEngine, seconds: number, beforeBlock?: (seconds: number
   }
 }
 
-function wiredD50(engine: MAMEEngine) {
-  const synth = Object.create(D50Synth.prototype);
-  Object.assign(synth, {
-    mameEngine: engine, handle: HANDLE, isInitialized: true, romLoaded: true, audioContext: { get currentTime() { return ctxNow; } },
-    voices: Array.from({ length: 4 }, () => ({ note: 0, velocity: 0, active: false, partialMask: 0 })),
-  });
-  return synth as D50Synth;
-}
-
 function wiredMu2000(engine: MAMEEngine) {
   const synth = Object.create(MU2000Synth.prototype);
   Object.assign(synth, {
@@ -99,7 +89,7 @@ const near = (a: number, b: number) => Math.abs(a - b) <= 1 / RATE;
 
 beforeEach(() => { ctxNow = 0; });
 
-for (const [name, wire] of [['D50', wiredD50], ['VFX', wiredVfx], ['MU2000', wiredMu2000], ['MAMESynth', wiredMameSynth]] as const) {
+for (const [name, wire] of [['VFX', wiredVfx], ['MU2000', wiredMu2000], ['MAMESynth', wiredMameSynth]] as const) {
   describe(`note scheduled ahead keeps its time on ${name}`, () => {
     it('a note with a future time writes the chip at that frame, not on arrival', () => {
       const engine = wiredEngine();
@@ -138,7 +128,7 @@ for (const [name, wire] of [['D50', wiredD50], ['VFX', wiredVfx], ['MU2000', wir
   });
 }
 
-for (const [name, wire] of [['D50', wiredD50], ['MU2000', wiredMu2000]] as const) {
+for (const [name, wire] of [['MU2000', wiredMu2000]] as const) {
   describe(`triggerAttackRelease on ${name} releases at time plus duration`, () => {
     it('queues the release with the attack, with no timer', () => {
       const engine = wiredEngine();

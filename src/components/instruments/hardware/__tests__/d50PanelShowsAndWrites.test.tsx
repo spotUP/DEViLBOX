@@ -1,6 +1,6 @@
 // The Roland D-50 opened on the plain knob panel while its drawn front panel was connected to nothing (ledger
 // D50-PANEL-DELETE). The editor must open on the drawn panel, and each of its nine controls must write the value
-// the plain panel writes, over the same range. Of the nine, the engine takes only Volume.
+// the plain panel writes, over the same range. What each of them does to the sound: d50Synth.test.ts.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { UnifiedInstrumentEditor } from '../../editors/UnifiedInstrumentEditor';
@@ -58,7 +58,7 @@ describe('drawn front panel of the Roland D-50', () => {
   it('Volume reaches the output of the synth and has a MIDI route', () => {
     const setValueAtTime = vi.fn();
     const synth = Object.assign(Object.create(D50Synth.prototype) as object, {
-      output: { gain: { setValueAtTime }, context: { currentTime: 0 } },
+      panelVolume: { gain: { setValueAtTime }, context: { currentTime: 0 } },
     }) as unknown as D50Synth;
     const { getByRole } = render(<D50Hardware parameters={{}} onParamChange={(key, value) => synth.setParam(key, value)} />);
     fireEvent.keyDown(getByRole('slider', { name: 'Volume' }), { key: 'End' });

@@ -211,7 +211,7 @@ const classOf = (mod: object, method: string) =>
 const label = (path: string) => path.split('/').at(-1)!.replace('.ts', '');
 
 /** Synths that queue notes until their worklet answers. */
-const queued = import.meta.glob<object>('../{tulle,vl1,atek303,braids,mda-epiano,setbfree,monk,mda-dx10,aeolus,sfizz,fm1dub,bass303,dubplate,tal-noizemaker,plaits,loafbreaker,mda-jx10,synthv1,lace,dfd-acid,elements,kwasub,fm1amb,rings,zynaddsubfx,minitone303,chordism,raffo,monique,amsynth}/*Synth.ts', { eager: true });
+const queued = import.meta.glob<object>('../{tulle,vl1,atek303,braids,mda-epiano,setbfree,monk,mda-dx10,aeolus,sfizz,fm1dub,bass303,dubplate,tal-noizemaker,plaits,loafbreaker,mda-jx10,synthv1,lace,dfd-acid,elements,kwasub,fm1amb,rings,zynaddsubfx,minitone303,chordism,raffo,monique,amsynth,d50}/*Synth.ts', { eager: true });
 for (const [path, mod] of Object.entries(queued)) {
   const Synth = classOf(mod, 'triggerAttack');
   if (Synth) RIGS[label(path)] = (hear) => ({ ...ownNode(() => {
@@ -266,7 +266,7 @@ describe('a key on a synth that still loads', () => {
     return heard;
   }
 
-  it('covers every class of the audit', () => expect(Object.keys(RIGS).length).toBe(30 + 16 + 12 + 13));
+  it('covers every class of the audit', () => expect(Object.keys(RIGS).length).toBe(31 + 16 + 12 + 13));
 
   it.each(Object.keys(RIGS))('%s: a held key sounds once the synth is ready', async (name) => {
     expect(await play(name, false, (rig) => rig.finish())).toEqual(['on']);

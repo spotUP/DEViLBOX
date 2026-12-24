@@ -1279,9 +1279,9 @@ export function createVFX(config: InstrumentConfig): Tone.ToneAudioNode {
 
 export function createD50(config: InstrumentConfig): Tone.ToneAudioNode {
   const synth = new D50Synth();
-  void synth.init();
+  synth.applyParameters(config.parameters);
 
-  synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('MAMERSA', config.volume));
+  synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('D50', config.volume));
 
   return synth as unknown as Tone.ToneAudioNode;
 }

@@ -306,7 +306,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
     categories: ['mame-synths'],
     name: 'Roland D-50',
     shortName: 'D-50',
-    description: 'Roland D-50 virtual analog synthesizer',
+    description: 'Roland D-50 Linear Arithmetic synthesizer',
     bestFor: ['Digital', 'Pads', 'Strings', 'Vintage digital'],
     icon: 'Cpu',
     color: 'text-rose-500',

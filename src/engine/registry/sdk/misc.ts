@@ -273,12 +273,12 @@ const mameComplexDescs: SynthDescriptor[] = [
     loadMode: 'lazy',
     sharedInstance: true,
     useSynthBus: true,
-    volumeOffsetDb: 0,
+    // Measured 2026-12-25 (D50.wasm in node, 48 kHz, the starting patch, one key held 2 s): RMS -32.7 to -38.7 dBFS,
+    // peak -21; four keys peak at -12.9. +16 brings one key near the -16.5 of the other synths.
+    volumeOffsetDb: 16,
     create: (config) => {
       const synth = new D50Synth();
-      void synth.init();
-      const volume = config.parameters?.volume;
-      if (typeof volume === 'number') synth.setParam('volume', volume);
+      synth.applyParameters(config.parameters);
       return synth as unknown as Tone.ToneAudioNode;
     },
     onTriggerRelease: (synth, note, time) => { (synth as any).triggerRelease(note, time); return true; },
