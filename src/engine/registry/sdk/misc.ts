@@ -200,7 +200,7 @@ const juceWasmDescs: SynthDescriptor[] = [
     loadMode: 'lazy',
     sharedInstance: true,
     useSynthBus: true,
-    volumeOffsetDb: 19,
+    volumeOffsetDb: 20.94, // 19 dB calibrated at full chip level, plus the 1.94 dB the default Volume knob (0.8) takes off
     create: (config) => {
       const synth = new CEM3394Synth();
       applyChipParameters(synth, config);

@@ -44,6 +44,7 @@ import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
 import { TR707Synth, TR707Param } from '@engine/tr707/TR707Synth';
 import { getInstrumentLayout } from '@/constants/synthLayouts';
 import type { SynthType } from '@typedefs/instrument';
+import { CHIP_SYNTH_DEFS } from '@/constants/chipParameters';
 
 const keysOf = (synthType: SynthType): string[] =>
   (getInstrumentLayout({ synthType } as InstrumentConfig)?.tabs ?? [])
@@ -98,5 +99,41 @@ describe('saved knobs after a load', () => {
     expect(chip.size).toBe(13);
     expect([...chip.values()].sort()).toEqual(keys.map((_, i) => 0.01 * (i + 1)).sort());
     expect(chip.get(TR707Param.VOLUME)).toBe(0.01 * (keys.indexOf('volume') + 1));
+  });
+});
+
+describe('chip knob routes', () => {
+  // Knobs that still send nothing to the chip: ledger row CHIP-KNOBS-WITHOUT-ROUTE. Take a knob out when it gets its route.
+  const WITHOUT_ROUTE = ['MAMEYMOPQ.pan'];
+  const CLASS_FILES = import.meta.glob<Record<string, { prototype: object }>>('/src/engine/*/*Synth.ts');
+  const chips = Object.keys(CHIP_SYNTH_DEFS).flatMap((id) => {
+    const name = `${({ MAMEFZPCM: 'FZ', MAMEVASynth: 'VASynth' } as Record<string, string>)[id] ?? id.replace(/^MAME/, '')}Synth`;
+    const file = Object.keys(CLASS_FILES).find((f) => f.endsWith(`/${name}.ts`));
+    return file && id !== 'CZ101' ? [{ id, name, file }] : []; // CZ-101 keeps its knobs in a patch, tested above
+  });
+
+  it('every knob of every chip panel reaches its synth', async () => {
+    expect(chips.length).toBeGreaterThan(30);
+    const missing: string[] = [];
+    for (const { id, name, file } of chips) {
+      const proto = (await vi.importActual<Record<string, { prototype: object }>>(file))[name].prototype;
+      for (const p of CHIP_SYNTH_DEFS[id].parameters) {
+        if (p.type === 'text' || p.type === 'vowelEditor') continue;
+        // A route is a message to the chip, or a field the synth keeps (Sing Mode, Use ROM Words)
+        let reached = false;
+        const synth = new Proxy(Object.assign(Object.create(proto) as object, {
+          _isReady: true, _disposed: false, _pendingCalls: [], _speechKIndices: [],
+          workletNode: { port: { postMessage: () => { reached = true; } } },
+        }), { set: (t, k, v) => { reached = true; return Reflect.set(t, k, v); } }) as unknown as { setParam(k: string, v: number): void };
+        synth.setParam(p.key, p.default ?? p.min ?? 0);
+        if (!reached) missing.push(`${id}.${p.key}`);
+      }
+    }
+    expect(missing.sort()).toEqual(WITHOUT_ROUTE);
+  }, 60_000);
+
+  it('CEM3394 plays its default volume at the level it had before the knob worked', () => {
+    const volume = CHIP_SYNTH_DEFS.CEM3394.parameters.find((p) => p.key === 'volume')!;
+    expect(SynthRegistry.get('CEM3394')!.volumeOffsetDb! + 20 * Math.log10(volume.default!)).toBeCloseTo(19, 2);
   });
 });

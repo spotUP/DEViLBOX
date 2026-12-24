@@ -382,7 +382,6 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       { key: 'lfo_am_sens', label: 'LFO AM Sens', group: 'LFO', type: 'knob', min: 0, max: 3, step: 1, default: 0, formatValue: 'int' },
       { key: 'reverb', label: 'Reverb', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0, formatValue: 'percent' },
       { key: 'volume', label: 'Volume', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
-      { key: 'mod_wheel', label: 'Mod Wheel', group: 'Modulation', type: 'knob', min: 0, max: 127, step: 1, default: 0, formatValue: 'int' },
       { key: 'pan', label: 'Pan', group: 'Output', type: 'knob', min: 0, max: 127, step: 1, default: 64, formatValue: 'int' },
     ],
     operatorParams: [
@@ -783,7 +782,6 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       { key: 'mixer_balance', label: 'Mixer Balance', group: 'Mixer', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
       { key: 'resonance', label: 'Resonance', group: 'Filter', type: 'knob', min: 0, max: 1, step: 0.01, default: 0, formatValue: 'percent' },
       { key: 'cutoff', label: 'Cutoff', group: 'Filter', type: 'knob', min: 20, max: 20000, step: 1, default: 2000, unit: 'Hz', formatValue: 'hz', logarithmic: true },
-      { key: 'final_gain', label: 'Final Gain', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
     ],
   },
 

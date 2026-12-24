@@ -144,10 +144,6 @@ export class CEM3394Synth extends MAMEBaseSynth {
     this.setParameterById(CEM3394Param.WAVE_SELECT, val);
   }
 
-  setVolume(db: number): void {
-    this.setParameterById(CEM3394Param.FINAL_GAIN, db);
-  }
-
   // ===========================================================================
   // Parameter Interface
   // ===========================================================================

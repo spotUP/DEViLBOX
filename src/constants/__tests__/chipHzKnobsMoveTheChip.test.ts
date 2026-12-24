@@ -12,6 +12,7 @@ interface Chip {
   initialize(rate: number): void;
   noteOn(note: number, velocity: number): void;
   setParameter(id: number, value: number): void;
+  setVolume?(level: number): void;
   process(left: number, right: number, frames: number): void;
 }
 interface ChipModule { heap(): ArrayBuffer; _malloc(bytes: number): number; [cls: string]: unknown }
@@ -79,5 +80,49 @@ describe('chip knobs that set a frequency', () => {
     expect(def.default).toBeGreaterThanOrEqual(def.min!);
     expect(def.default).toBeLessThanOrEqual(def.max!);
     expect(def.max).toBeGreaterThan(1);
+  });
+});
+
+describe('CEM3394 volume', () => {
+  /** Level (RMS) of a 110 Hz note after `play` has set up the chip. */
+  async function level(play: (chip: Chip) => void): Promise<number> {
+    const m = await load('CEM3394');
+    const chip = new (m.CEM3394Synth as new () => Chip)();
+    chip.initialize(48000);
+    play(chip);
+    const l = m._malloc(FRAMES * 4), r = m._malloc(FRAMES * 4);
+    let sum = 0;
+    for (let block = 0; block < 187; block++) {
+      chip.process(l, r, FRAMES);
+      sum = new Float32Array(m.heap(), l, FRAMES).reduce((s, v) => s + v * v, sum);
+    }
+    return Math.sqrt(sum / (187 * FRAMES));
+  }
+  const FINAL_GAIN = 7;
+  const FULL = 0.1263; // -17.97 dB: every note at full velocity before the knob worked
+
+  it.each(['before', 'after'] as const)('the knob goes from silent to full in even steps, set %s the note', async (when) => {
+    for (const knob of [0, 0.01, 0.25, 0.5, 0.75, 1]) {
+      const got = await level((chip) => {
+        if (when === 'before') chip.setParameter(FINAL_GAIN, knob);
+        chip.noteOn(45, 127);
+        if (when === 'after') chip.setParameter(FINAL_GAIN, knob);
+      });
+      expect(got, `knob ${knob}`).toBeCloseTo(FULL * knob, 3);
+    }
+  });
+
+  it('a soft note stays soft when the knob is turned', async () => {
+    const soft = await level((chip) => { chip.noteOn(45, 64); chip.setParameter(FINAL_GAIN, 1); });
+    expect(soft).toBeCloseTo(FULL * (64 / 127) ** 2, 3);
+  });
+
+  it('a volume command sets the note level, a cut is silent and the next note is back', async () => {
+    expect(await level((chip) => { chip.noteOn(45, 127); chip.setVolume!(0); })).toBe(0);
+    const half = await level((chip) => { chip.noteOn(45, 127); chip.setVolume!(0.5); });
+    const soft = await level((chip) => chip.noteOn(45, 64));
+    expect(half / soft).toBeCloseTo((0.5 / (64 / 127)) ** 2, 2);
+    const next = await level((chip) => { chip.setParameter(FINAL_GAIN, 0.8); chip.noteOn(45, 127); chip.setVolume!(0); chip.noteOn(45, 127); });
+    expect(next).toBeCloseTo(FULL * 0.8, 3);
   });
 });

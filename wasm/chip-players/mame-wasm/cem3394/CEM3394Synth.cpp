@@ -57,7 +57,7 @@ enum class CEM3394Param {
     MIXER_BALANCE = 4,      // Internal/external balance
     FILTER_RESONANCE = 5,   // Filter resonance (0-1)
     FILTER_FREQUENCY = 6,   // Filter cutoff (Hz)
-    FINAL_GAIN = 7,         // Output volume (dB)
+    FINAL_GAIN = 7,         // Volume knob, linear 0-1 (as on the other chips)
 
     PARAM_COUNT = 8
 };
@@ -78,6 +78,7 @@ public:
         , m_hpf_k(0)
         , m_wave_select(0)
         , m_volume(0)
+        , m_final_gain(0.8)
         , m_mixer_internal(1.0)
         , m_mixer_external(0)
         , m_vco_position(0)
@@ -109,7 +110,6 @@ public:
         setPulseWidth(0.5);
         setFilterFrequency(2000.0);
         setFilterResonance(0.3);
-        setVolume(-6.0);  // -6 dB
 
         m_isInitialized = true;
     }
@@ -166,15 +166,15 @@ public:
         m_filter_modulation = clamp_value(mod, 0.0, 2.0);
     }
 
-    void setVolume(double db) {
-        // Convert dB to linear (0dB = 1.0, -90dB = 0.0)
-        if (db <= -90.0) {
-            m_volume = 0.0;
-        } else if (db >= 0.0) {
-            m_volume = 1.0;
-        } else {
-            m_volume = pow(10.0, db / 20.0);
-        }
+    // Level of the sounding note, 0-1 (velocity, volume commands and macros). The next note sets it again;
+    // the Volume knob is m_final_gain, which notes leave alone.
+    void setVolume(double level) {
+        level = clamp_value(level, 0.0, 1.0);
+        m_volume = level * level;  // Quadratic curve for more natural response
+    }
+
+    void setFinalGain(double gain) {
+        m_final_gain = clamp_value(gain, 0.0, 1.0);
     }
 
     // MIDI-style interface
@@ -193,8 +193,7 @@ public:
         setVCOFrequency(freq);
 
         // Velocity affects volume
-        double velGain = (velocity / 127.0);
-        m_volume = velGain * velGain;  // Quadratic curve for more natural response
+        setVolume(velocity / 127.0);
     }
 
     void noteOff(int midiNote) {
@@ -235,7 +234,7 @@ public:
                 setFilterFrequency(value);
                 break;
             case CEM3394Param::FINAL_GAIN:
-                setVolume(value);
+                setFinalGain(value);
                 break;
             default:
                 break;
@@ -256,6 +255,8 @@ public:
                 return static_cast<float>(m_filter_resonance);
             case CEM3394Param::FILTER_FREQUENCY:
                 return static_cast<float>(m_filter_frequency);
+            case CEM3394Param::FINAL_GAIN:
+                return static_cast<float>(m_final_gain);
             default:
                 return 0.0f;
         }
@@ -361,7 +362,7 @@ public:
             result = hpf(result);
 
             // Apply volume
-            result *= m_volume;
+            result *= m_volume * m_final_gain;
 
             // Output (mono to stereo)
             float sample = static_cast<float>(clamp_value(result, -1.0, 1.0));
@@ -442,7 +443,8 @@ private:
 
     // Synthesis state
     int m_wave_select;
-    double m_volume;
+    double m_volume;      // Note level
+    double m_final_gain;  // Volume knob
     double m_mixer_internal;
     double m_mixer_external;
     double m_vco_position;
