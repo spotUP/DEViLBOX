@@ -10,45 +10,28 @@ if (typeof performance === 'undefined') {
   };
 }
 
-let Module = null;
-let synth = null;
-let ready = false;
-
 // Synth types
 const SYNTH_FALCON = 0;
 const SYNTH_SLAUGHTER = 1;
 const SYNTH_ADULTERY = 2;
 
-// Wrapped WASM functions
-let wavesabre_set_sample_rate = null;
-let wavesabre_create_falcon = null;
-let wavesabre_create_slaughter = null;
-let wavesabre_create_adultery = null;
-let wavesabre_set_gmdls_data = null;
-let wavesabre_has_gmdls = null;
-let wavesabre_destroy = null;
-let wavesabre_set_param = null;
-let wavesabre_get_param = null;
-let wavesabre_set_chunk = null;
-let wavesabre_note_on = null;
-let wavesabre_note_off = null;
-let wavesabre_render = null;
-let wavesabre_get_voices = null;
-
-// Audio buffers
-let outputPtrL = 0;
-let outputPtrR = 0;
 const BUFFER_SIZE = 128;
 
 // Live voice report for the editor curves (src/engine/voiceStatus/wasmVoiceStatus.ts): 8 floats per sounding voice
 const MAX_REPORTED_VOICES = 64;
-let watchVoices = false;
-let voiceCounter = 0;
-let voicePtr = 0;
 
 class WaveSabreProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
+    // One engine per node: every node of a context shares this file's variables
+    this.Module = null;
+    this.synth = null;
+    this.ready = false;
+    this.outputPtrL = 0;
+    this.outputPtrR = 0;
+    this.watchVoices = false;
+    this.voiceCounter = 0;
+    this.voicePtr = 0;
     this.synthType = SYNTH_FALCON; // Default
     // Notes sent ahead with a `time` wait here for their frame (see shared/timedEventQueue.js)
     this.noteEvents = new TimedEventQueue();
@@ -58,7 +41,7 @@ class WaveSabreProcessor extends AudioWorkletProcessor {
       
       switch (type) {
         case 'watchVoices':
-          watchVoices = !!e.data.on;
+          this.watchVoices = !!e.data.on;
           break;
         case 'init':
           console.log('[WaveSabre] init received, synthType:', data.synthType || 'falcon');
@@ -68,45 +51,45 @@ class WaveSabreProcessor extends AudioWorkletProcessor {
           this.loadGmDls(data.dlsData);
           break;
         case 'noteOn':
-          console.log('[WaveSabre] noteOn:', data.note, 'vel:', data.velocity, 'ready:', ready);
-          if (ready && wavesabre_note_on && this.noteEvents.push({ type, ...data }, currentTime)) {
-            wavesabre_note_on(synth, data.note, data.velocity, 0);
+          console.log('[WaveSabre] noteOn:', data.note, 'vel:', data.velocity, 'ready:', this.ready);
+          if (this.ready && this.wavesabre_note_on && this.noteEvents.push({ type, ...data }, currentTime)) {
+            this.wavesabre_note_on(this.synth, data.note, data.velocity, 0);
           }
           break;
         case 'noteOff':
-          if (ready && wavesabre_note_off && this.noteEvents.push({ type, ...data }, currentTime)) {
-            wavesabre_note_off(synth, data.note);
+          if (this.ready && this.wavesabre_note_off && this.noteEvents.push({ type, ...data }, currentTime)) {
+            this.wavesabre_note_off(this.synth, data.note);
           }
           break;
         case 'setParameter':
-          if (ready && wavesabre_set_param) {
+          if (this.ready && this.wavesabre_set_param) {
             console.log('[WaveSabre] setParameter:', data.index, '=', data.value);
-            wavesabre_set_param(synth, data.index, data.value);
+            this.wavesabre_set_param(this.synth, data.index, data.value);
           }
           break;
         case 'setParameters':
-          if (ready && wavesabre_set_param && data.params) {
+          if (this.ready && this.wavesabre_set_param && data.params) {
             console.log('[WaveSabre] setParameters:', Object.keys(data.params).length, 'params');
             for (const [index, value] of Object.entries(data.params)) {
-              wavesabre_set_param(synth, parseInt(index), value);
+              this.wavesabre_set_param(this.synth, parseInt(index), value);
             }
           }
           break;
         case 'setChunk':
           // Load binary preset chunk (VST state from XRNS)
-          if (ready && wavesabre_set_chunk && data.chunk) {
+          if (this.ready && this.wavesabre_set_chunk && data.chunk) {
             const chunkBytes = new Uint8Array(data.chunk);
             console.log('[WaveSabre] setChunk:', chunkBytes.length, 'bytes');
-            const chunkPtr = Module._malloc(chunkBytes.length);
-            Module.HEAPU8.set(chunkBytes, chunkPtr);
-            wavesabre_set_chunk(synth, chunkPtr, chunkBytes.length);
-            Module._free(chunkPtr);
+            const chunkPtr = this.Module._malloc(chunkBytes.length);
+            this.Module.HEAPU8.set(chunkBytes, chunkPtr);
+            this.wavesabre_set_chunk(this.synth, chunkPtr, chunkBytes.length);
+            this.Module._free(chunkPtr);
             // Verify key params after chunk load (Osc volumes at indices 2, 7, 12)
-            if (wavesabre_get_param) {
-              const osc1Vol = wavesabre_get_param(synth, 2);
-              const osc2Vol = wavesabre_get_param(synth, 7);
-              const osc3Vol = wavesabre_get_param(synth, 12);
-              const masterVol = wavesabre_get_param(synth, 28);
+            if (this.wavesabre_get_param) {
+              const osc1Vol = this.wavesabre_get_param(this.synth, 2);
+              const osc2Vol = this.wavesabre_get_param(this.synth, 7);
+              const osc3Vol = this.wavesabre_get_param(this.synth, 12);
+              const masterVol = this.wavesabre_get_param(this.synth, 28);
               console.log('[WaveSabre] After chunk: Osc1Vol=' + osc1Vol.toFixed(3) + 
                           ' Osc2Vol=' + osc2Vol.toFixed(3) + 
                           ' Osc3Vol=' + osc3Vol.toFixed(3) +
@@ -136,47 +119,47 @@ class WaveSabreProcessor extends AudioWorkletProcessor {
       // Load module using Emscripten factory pattern
       const moduleFactory = new Function(wasmBytes.jsCode + '\nreturn createWaveSabreSynth;')();
       
-      Module = await moduleFactory({
+      this.Module = await moduleFactory({
         wasmBinary: wasmBytes.wasmBinary
       });
       
       // Wrap functions
-      wavesabre_set_sample_rate = Module.cwrap('wavesabre_set_sample_rate', null, ['number']);
-      wavesabre_create_falcon = Module.cwrap('wavesabre_create_falcon', 'number', []);
-      wavesabre_create_slaughter = Module.cwrap('wavesabre_create_slaughter', 'number', []);
-      wavesabre_create_adultery = Module.cwrap('wavesabre_create_adultery', 'number', []);
-      wavesabre_set_gmdls_data = Module.cwrap('wavesabre_set_gmdls_data', null, ['number', 'number']);
-      wavesabre_has_gmdls = Module.cwrap('wavesabre_has_gmdls', 'number', []);
-      wavesabre_destroy = Module.cwrap('wavesabre_destroy', null, ['number']);
-      wavesabre_set_param = Module.cwrap('wavesabre_set_param', null, ['number', 'number', 'number']);
-      wavesabre_get_param = Module.cwrap('wavesabre_get_param', 'number', ['number', 'number']);
-      wavesabre_set_chunk = Module.cwrap('wavesabre_set_chunk', null, ['number', 'number', 'number']);
-      wavesabre_note_on = Module.cwrap('wavesabre_note_on', null, ['number', 'number', 'number', 'number']);
-      wavesabre_note_off = Module.cwrap('wavesabre_note_off', null, ['number', 'number']);
-      wavesabre_get_voices = Module.cwrap('wavesabre_get_voices', 'number', ['number', 'number', 'number']);
-      wavesabre_render = Module.cwrap('wavesabre_render', null, ['number', 'number', 'number', 'number']);
+      this.wavesabre_set_sample_rate = this.Module.cwrap('wavesabre_set_sample_rate', null, ['number']);
+      this.wavesabre_create_falcon = this.Module.cwrap('wavesabre_create_falcon', 'number', []);
+      this.wavesabre_create_slaughter = this.Module.cwrap('wavesabre_create_slaughter', 'number', []);
+      this.wavesabre_create_adultery = this.Module.cwrap('wavesabre_create_adultery', 'number', []);
+      this.wavesabre_set_gmdls_data = this.Module.cwrap('wavesabre_set_gmdls_data', null, ['number', 'number']);
+      this.wavesabre_has_gmdls = this.Module.cwrap('wavesabre_has_gmdls', 'number', []);
+      this.wavesabre_destroy = this.Module.cwrap('wavesabre_destroy', null, ['number']);
+      this.wavesabre_set_param = this.Module.cwrap('wavesabre_set_param', null, ['number', 'number', 'number']);
+      this.wavesabre_get_param = this.Module.cwrap('wavesabre_get_param', 'number', ['number', 'number']);
+      this.wavesabre_set_chunk = this.Module.cwrap('wavesabre_set_chunk', null, ['number', 'number', 'number']);
+      this.wavesabre_note_on = this.Module.cwrap('wavesabre_note_on', null, ['number', 'number', 'number', 'number']);
+      this.wavesabre_note_off = this.Module.cwrap('wavesabre_note_off', null, ['number', 'number']);
+      this.wavesabre_get_voices = this.Module.cwrap('wavesabre_get_voices', 'number', ['number', 'number', 'number']);
+      this.wavesabre_render = this.Module.cwrap('wavesabre_render', null, ['number', 'number', 'number', 'number']);
       
       // Set sample rate
-      wavesabre_set_sample_rate(sampleRate);
+      this.wavesabre_set_sample_rate(sampleRate);
       
       // Create synth
       if (this.synthType === SYNTH_SLAUGHTER) {
-        synth = wavesabre_create_slaughter();
-        console.log('[WaveSabre] Created Slaughter synth, ptr:', synth);
+        this.synth = this.wavesabre_create_slaughter();
+        console.log('[WaveSabre] Created Slaughter synth, ptr:', this.synth);
       } else if (this.synthType === SYNTH_ADULTERY) {
-        synth = wavesabre_create_adultery();
-        console.log('[WaveSabre] Created Adultery synth, ptr:', synth);
+        this.synth = this.wavesabre_create_adultery();
+        console.log('[WaveSabre] Created Adultery synth, ptr:', this.synth);
       } else {
-        synth = wavesabre_create_falcon();
-        console.log('[WaveSabre] Created Falcon synth, ptr:', synth);
+        this.synth = this.wavesabre_create_falcon();
+        console.log('[WaveSabre] Created Falcon synth, ptr:', this.synth);
       }
       
       // Allocate output buffers in WASM memory
-      outputPtrL = Module._malloc(BUFFER_SIZE * 4);
-      outputPtrR = Module._malloc(BUFFER_SIZE * 4);
-      console.log('[WaveSabre] Allocated output buffers, L:', outputPtrL, 'R:', outputPtrR);
+      this.outputPtrL = this.Module._malloc(BUFFER_SIZE * 4);
+      this.outputPtrR = this.Module._malloc(BUFFER_SIZE * 4);
+      console.log('[WaveSabre] Allocated output buffers, L:', this.outputPtrL, 'R:', this.outputPtrR);
       
-      ready = true;
+      this.ready = true;
       this.port.postMessage({ type: 'ready', synthType: synthTypeName });
     } catch (err) {
       this.port.postMessage({ type: 'error', error: err.message });
@@ -184,16 +167,16 @@ class WaveSabreProcessor extends AudioWorkletProcessor {
   }
 
   loadGmDls(dlsData) {
-    if (!Module || !wavesabre_set_gmdls_data) {
+    if (!this.Module || !this.wavesabre_set_gmdls_data) {
       this.port.postMessage({ type: 'error', error: 'WASM not ready for GmDls' });
       return;
     }
     try {
       const dataBytes = new Uint8Array(dlsData);
-      const ptr = Module._malloc(dataBytes.length);
-      Module.HEAPU8.set(dataBytes, ptr);
-      wavesabre_set_gmdls_data(ptr, dataBytes.length);
-      Module._free(ptr);
+      const ptr = this.Module._malloc(dataBytes.length);
+      this.Module.HEAPU8.set(dataBytes, ptr);
+      this.wavesabre_set_gmdls_data(ptr, dataBytes.length);
+      this.Module._free(ptr);
       this.port.postMessage({ type: 'gmdlsLoaded' });
     } catch (err) {
       this.port.postMessage({ type: 'error', error: 'Failed to load GmDls: ' + err.message });
@@ -201,7 +184,7 @@ class WaveSabreProcessor extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs, parameters) {
-    if (!ready || !synth) {
+    if (!this.ready || !this.synth) {
       return true;
     }
 
@@ -213,22 +196,22 @@ class WaveSabreProcessor extends AudioWorkletProcessor {
     const blockSize = left.length;
 
     // Render in segments so a queued note event keys the synth at its own frame, not at the block start
-    const heapF32 = Module.HEAPF32;
+    const heapF32 = this.Module.HEAPF32;
     let maxSample = 0;
     let done = 0;
     while (done < blockSize) {
       const now = currentTime + done / sampleRate;
       this.noteEvents.drain(now, (ev) => {
-        if (ev.type === 'noteOn') wavesabre_note_on(synth, ev.note, ev.velocity, 0);
-        else wavesabre_note_off(synth, ev.note);
+        if (ev.type === 'noteOn') this.wavesabre_note_on(this.synth, ev.note, ev.velocity, 0);
+        else this.wavesabre_note_off(this.synth, ev.note);
       });
       const off = this.noteEvents.nextOffset(now, blockSize - done, sampleRate);
       const len = off > 0 ? off : blockSize - done;
-      wavesabre_render(synth, outputPtrL + done * 4, outputPtrR + done * 4, len);
+      this.wavesabre_render(this.synth, this.outputPtrL + done * 4, this.outputPtrR + done * 4, len);
 
       // Copy from WASM memory to output
-      const offsetL = (outputPtrL + done * 4) / 4;
-      const offsetR = (outputPtrR + done * 4) / 4;
+      const offsetL = (this.outputPtrL + done * 4) / 4;
+      const offsetR = (this.outputPtrR + done * 4) / 4;
       for (let i = 0; i < len; i++) {
         left[done + i] = heapF32[offsetL + i];
         right[done + i] = heapF32[offsetR + i];
@@ -238,11 +221,11 @@ class WaveSabreProcessor extends AudioWorkletProcessor {
       done += len;
     }
 
-    if (watchVoices && wavesabre_get_voices && ++voiceCounter >= 6) {
-      voiceCounter = 0;
-      if (!voicePtr) voicePtr = Module._malloc(MAX_REPORTED_VOICES * 8 * 4);
-      const n = wavesabre_get_voices(synth, voicePtr, MAX_REPORTED_VOICES);
-      const at = voicePtr >> 2;
+    if (this.watchVoices && this.wavesabre_get_voices && ++this.voiceCounter >= 6) {
+      this.voiceCounter = 0;
+      if (!this.voicePtr) this.voicePtr = this.Module._malloc(MAX_REPORTED_VOICES * 8 * 4);
+      const n = this.wavesabre_get_voices(this.synth, this.voicePtr, MAX_REPORTED_VOICES);
+      const at = this.voicePtr >> 2;
       this.port.postMessage({ type: 'voiceStatus', voices: heapF32.slice(at, at + n * 8) });
     }
 

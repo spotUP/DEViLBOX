@@ -308,11 +308,26 @@ export function tunefishConfigToParams(config: TunefishInstrumentConfig): Record
 }
 
 /**
- * First effect slot of an instrument that brings no slots of its own: the reverb while its Wet is up, else empty.
- * A slot holds effect number / 10 (tf4fx.hpp FX_*: 0 none, 5 reverb).
+ * The effects in the order of their slots, with the engine's effect number (tf4fx.hpp eTfFxMode) and when each is on.
+ * The order is the one the factory programs agree with most (third-party/tunefish/patches/tf4programs: of 138 ordered
+ * effect pairs, 105 run this way; formant is used once, in between distortion and EQ).
  */
-export function tunefishReverbSlot(config: TunefishInstrumentConfig): Record<number, number> {
-  return { [TunefishParam.EFFECT_1]: config.reverbWet > 0 ? 0.5 : 0 };
+const TUNEFISH_EFFECT_ORDER: ReadonlyArray<{ effect: number; isOn: (c: TunefishInstrumentConfig) => boolean }> = [
+  { effect: 3, isOn: (c) => c.chorusGain > 0 },
+  { effect: 4, isOn: (c) => c.flangerWet > 0 },
+  { effect: 1, isOn: (c) => c.distortAmount > 0 },
+  { effect: 6, isOn: (c) => c.formantWet > 0 },
+  { effect: 2, isOn: (c) => c.delayDecay > 0 },
+  { effect: 5, isOn: (c) => c.reverbWet > 0 },
+  { effect: 7, isOn: (c) => c.eqLow !== 0.5 || c.eqMid !== 0.5 || c.eqHigh !== 0.5 }, // 0.5 is a gain of 1
+];
+
+/**
+ * Effect slots of an instrument that brings none of its own. Each effect keeps its place and leaves it empty while off,
+ * so turning one on never restarts another (the engine rebuilds an effect whose slot changes, which cuts its tail).
+ */
+export function tunefishEffectSlots(config: TunefishInstrumentConfig): Record<number, number> {
+  return Object.fromEntries(TUNEFISH_EFFECT_ORDER.map(({ effect, isOn }, i) => [TunefishParam.EFFECT_1 + i, isOn(config) ? effect / 10 : 0]));
 }
 
 /**

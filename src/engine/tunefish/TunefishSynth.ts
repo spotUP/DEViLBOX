@@ -13,7 +13,7 @@ import {
   TunefishParam,
   DEFAULT_TUNEFISH,
   tunefishConfigToParams,
-  tunefishReverbSlot,
+  tunefishEffectSlots,
   TUNEFISH_CONFIG_PARAM,
 } from '@typedefs/tunefishInstrument';
 import { afterVoiceSetup } from '@engine/wasm/afterVoiceSetup';
@@ -81,6 +81,7 @@ export class TunefishSynth implements DevilboxSynth {
 
         // Send pending params (from XRNS import or early setParameters calls)
         const hadFullArray = this._pendingParams.length >= this.numParams;
+        this._prevParams = {}; // the engine drops what was sent before it was ready
         // Single changes made while the engine loaded go on top of the config, not instead of it
         if (!hadFullArray) this.applyConfig(this.config);
         for (const { index, value } of this._pendingParams) {
@@ -181,9 +182,10 @@ export class TunefishSynth implements DevilboxSynth {
         params[index] = value;
       }
     }
-    if (updates.reverbWet !== undefined && !this._ownEffectSlots) Object.assign(params, tunefishReverbSlot(this.config));
 
     if (Object.keys(params).length > 0) {
+      if (!this._ownEffectSlots) Object.assign(params, tunefishEffectSlots(this.config));
+      Object.assign(this._prevParams, params); // else applyConfig takes a value set here for unchanged
       if (this.workletNode) {
         this.workletNode.port.postMessage({
           type: 'setParameters',
@@ -201,7 +203,7 @@ export class TunefishSynth implements DevilboxSynth {
 
   applyConfig(config: TunefishInstrumentConfig): void {
     this.config = { ...config };
-    const params = { ...tunefishConfigToParams(config), ...(this._ownEffectSlots ? {} : tunefishReverbSlot(config)) };
+    const params = { ...tunefishConfigToParams(config), ...(this._ownEffectSlots ? {} : tunefishEffectSlots(config)) };
     // Only send what changed: redundant messages glitch the audio, and the first call sends everything
     const changed: Record<number, number> = {};
     let any = false;

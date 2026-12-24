@@ -3,29 +3,6 @@
 
 import { TimedEventQueue } from '../shared/timedEventQueue.js';
 
-let wasm = null;
-let synth = null;
-let ready = false;
-
-// Inline the WASM bindings for worklet context (no ES modules)
-let cachedUint8Memory0 = new Uint8Array();
-let cachedFloat32Memory0 = new Float32Array();
-let WASM_VECTOR_LEN = 0;
-
-function getUint8Memory0() {
-  if (cachedUint8Memory0.byteLength === 0) {
-    cachedUint8Memory0 = new Uint8Array(wasm.memory.buffer);
-  }
-  return cachedUint8Memory0;
-}
-
-function getFloat32Memory0() {
-  if (cachedFloat32Memory0.byteLength === 0) {
-    cachedFloat32Memory0 = new Float32Array(wasm.memory.buffer);
-  }
-  return cachedFloat32Memory0;
-}
-
 // wasm-bindgen 0.2.88 ABI (oidos-wasm is built with the Rust of the day, which refuses the older 0.2.83 that this glue was
 // first written for): a `&mut [f32]` argument is (ptr, len, heapIndex); the wasm copies the result back into the JS array
 // through the imports below and frees its own copy.
@@ -50,53 +27,53 @@ function takeObject(idx) {
   return ret;
 }
 
-function passArrayF32ToWasm0(arg, malloc) {
-  const ptr = malloc(arg.length * 4, 4) >>> 0;
-  getFloat32Memory0().set(arg, ptr / 4);
-  WASM_VECTOR_LEN = arg.length;
-  return ptr;
-}
-
 // OidosSynth wrapper class for worklet
 class OidosSynthWrapper {
-  constructor(sampleRate) {
+  constructor(wasm, sampleRate) {
+    this.wasm = wasm; // each node has its own instance, so its pointers mean nothing in another node's
+    this.memory = new Float32Array(wasm.memory.buffer);
     this.ptr = wasm.oidossynth_new(sampleRate);
     this.voiceReport = new Float32Array(16 * 8);
   }
 
+  passArray(arg) {
+    const ptr = this.wasm.__wbindgen_malloc(arg.length * 4, 4) >>> 0;
+    if (this.memory.byteLength === 0) this.memory = new Float32Array(this.wasm.memory.buffer); // the malloc grew the memory
+    this.memory.set(arg, ptr / 4);
+    return ptr;
+  }
+
   setParameter(index, value) {
-    wasm.oidossynth_set_parameter(this.ptr, index, value);
+    this.wasm.oidossynth_set_parameter(this.ptr, index, value);
   }
 
   noteOn(note, velocity) {
-    wasm.oidossynth_note_on(this.ptr, note, velocity);
+    this.wasm.oidossynth_note_on(this.ptr, note, velocity);
   }
 
   noteOff(note) {
-    wasm.oidossynth_note_off(this.ptr, note);
+    this.wasm.oidossynth_note_off(this.ptr, note);
   }
 
   process(output) {
-    const ptr0 = passArrayF32ToWasm0(output, wasm.__wbindgen_malloc);
-    const len0 = WASM_VECTOR_LEN;
-    wasm.oidossynth_process(this.ptr, ptr0, len0, addHeapObject(output));
+    const ptr0 = this.passArray(output);
+    this.wasm.oidossynth_process(this.ptr, ptr0, output.length, addHeapObject(output));
   }
 
   // Live voice report for the editor curves (src/engine/voiceStatus/wasmVoiceStatus.ts): 8 floats per sounding voice.
   getVoices() {
-    if (typeof wasm.oidossynth_get_voices !== 'function') return null;
-    const ptr0 = passArrayF32ToWasm0(this.voiceReport, wasm.__wbindgen_malloc);
-    const len0 = WASM_VECTOR_LEN;
-    const n = wasm.oidossynth_get_voices(this.ptr, ptr0, len0, addHeapObject(this.voiceReport)) >>> 0;
+    if (typeof this.wasm.oidossynth_get_voices !== 'function') return null;
+    const ptr0 = this.passArray(this.voiceReport);
+    const n = this.wasm.oidossynth_get_voices(this.ptr, ptr0, this.voiceReport.length, addHeapObject(this.voiceReport)) >>> 0;
     return this.voiceReport.slice(0, n * 8);
   }
 
   getActiveVoices() {
-    return wasm.oidossynth_get_active_voices(this.ptr) >>> 0;
+    return this.wasm.oidossynth_get_active_voices(this.ptr) >>> 0;
   }
 
   free() {
-    wasm.__wbg_oidossynth_free(this.ptr);
+    this.wasm.__wbg_oidossynth_free(this.ptr);
     this.ptr = 0;
   }
 }
@@ -104,6 +81,8 @@ class OidosSynthWrapper {
 class OidosProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
+    this.synth = null;
+    this.ready = false;
     this.outputBuffer = new Float32Array(128);
     this.watchVoices = false;
     this.voiceCounter = 0;
@@ -119,21 +98,21 @@ class OidosProcessor extends AudioWorkletProcessor {
           this.initWasm(data.wasmBytes);
           break;
         case 'noteOn':
-          if (synth && this.noteEvents.push({ type, ...data }, currentTime)) synth.noteOn(data.note, data.velocity);
+          if (this.synth && this.noteEvents.push({ type, ...data }, currentTime)) this.synth.noteOn(data.note, data.velocity);
           break;
         case 'noteOff':
-          if (synth && this.noteEvents.push({ type, ...data }, currentTime)) synth.noteOff(data.note);
+          if (this.synth && this.noteEvents.push({ type, ...data }, currentTime)) this.synth.noteOff(data.note);
           break;
         case 'watchVoices':
           this.watchVoices = !!e.data.on;
           break;
         case 'setParameter':
-          if (synth) synth.setParameter(data.index, data.value);
+          if (this.synth) this.synth.setParameter(data.index, data.value);
           break;
         case 'setParameters':
-          if (synth && data.params) {
+          if (this.synth && data.params) {
             for (const [index, value] of Object.entries(data.params)) {
-              synth.setParameter(parseInt(index), value);
+              this.synth.setParameter(parseInt(index), value);
             }
           }
           break;
@@ -147,7 +126,7 @@ class OidosProcessor extends AudioWorkletProcessor {
         wbg: {
           __wbindgen_copy_to_typed_array: (arg0, arg1, arg2) => {
             const target = heap[arg2];
-            new Uint8Array(target.buffer, target.byteOffset, target.byteLength).set(getUint8Memory0().subarray(arg0 >>> 0, (arg0 >>> 0) + arg1));
+            new Uint8Array(target.buffer, target.byteOffset, target.byteLength).set(new Uint8Array(instance.exports.memory.buffer).subarray(arg0 >>> 0, (arg0 >>> 0) + arg1));
           },
           __wbindgen_object_drop_ref: (arg0) => { takeObject(arg0); },
           __wbindgen_throw: (arg0, arg1) => {
@@ -155,7 +134,7 @@ class OidosProcessor extends AudioWorkletProcessor {
             let message;
             try {
               const decoder = new TextDecoder('utf-8', { ignoreBOM: true, fatal: true });
-              message = decoder.decode(getUint8Memory0().subarray(arg0, arg0 + arg1));
+              message = decoder.decode(new Uint8Array(instance.exports.memory.buffer).subarray(arg0, arg0 + arg1));
             } catch (e) {
               // Fallback: just report the error without decoding
               message = 'WASM error (TextDecoder unavailable)';
@@ -167,14 +146,8 @@ class OidosProcessor extends AudioWorkletProcessor {
 
       const module = new WebAssembly.Module(wasmBytes);
       const instance = new WebAssembly.Instance(module, imports);
-      wasm = instance.exports;
-      
-      // Reset memory caches
-      cachedUint8Memory0 = new Uint8Array();
-      cachedFloat32Memory0 = new Float32Array();
-      
-      synth = new OidosSynthWrapper(sampleRate);
-      ready = true;
+      this.synth = new OidosSynthWrapper(instance.exports, sampleRate);
+      this.ready = true;
       
       this.port.postMessage({ type: 'ready' });
     } catch (err) {
@@ -184,11 +157,11 @@ class OidosProcessor extends AudioWorkletProcessor {
 
   /** Render output frames [from, from + len) into outputBuffer */
   renderSegment(from, len) {
-    synth.process(this.outputBuffer.subarray(from, from + len));
+    this.synth.process(this.outputBuffer.subarray(from, from + len));
   }
 
   process(inputs, outputs, parameters) {
-    if (!ready || !synth) {
+    if (!this.ready || !this.synth) {
       return true;
     }
 
@@ -209,8 +182,8 @@ class OidosProcessor extends AudioWorkletProcessor {
     while (done < blockSize) {
       const now = currentTime + done / sampleRate;
       this.noteEvents.drain(now, (ev) => {
-        if (ev.type === 'noteOn') synth.noteOn(ev.note, ev.velocity);
-        else synth.noteOff(ev.note);
+        if (ev.type === 'noteOn') this.synth.noteOn(ev.note, ev.velocity);
+        else this.synth.noteOff(ev.note);
       });
       const off = this.noteEvents.nextOffset(now, blockSize - done, sampleRate);
       const len = off > 0 ? off : blockSize - done;
@@ -227,7 +200,7 @@ class OidosProcessor extends AudioWorkletProcessor {
     // about 60 reports a second while an editor curve watches
     if (this.watchVoices && ++this.voiceCounter >= 6) {
       this.voiceCounter = 0;
-      const voices = synth.getVoices();
+      const voices = this.synth.getVoices();
       if (voices) this.port.postMessage({ type: 'voiceStatus', voices });
     }
 

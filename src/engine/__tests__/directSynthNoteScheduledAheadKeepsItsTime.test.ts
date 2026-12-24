@@ -260,10 +260,9 @@ describe('note scheduled ahead keeps its time on FluidSynth', () => {
 // counter, so the frame a voice is keyed at is the frames rendered before it in the block.
 describe('note scheduled ahead keeps its time on JS-voice synths', () => {
   type Rec = { ev: string; at: number };
-  function loadJs(file: string, patchSrc?: (src: string) => string) {
+  function loadJs(file: string) {
     const dir = file.split('/')[1];
-    let src = inlineWorkletImports(readFileSync(resolve(ROOT, file), 'utf8'), dir);
-    if (patchSrc) src = patchSrc(src);
+    const src = inlineWorkletImports(readFileSync(resolve(ROOT, file), 'utf8'), dir);
     let Processor!: new (o?: unknown) => Proc;
     const scope: Record<string, unknown> = {
       AudioWorkletProcessor: class { port = { postMessage: () => {}, onmessage: null }; },
@@ -468,9 +467,8 @@ describe('note scheduled ahead keeps its time on JS-voice synths', () => {
         noteOn: (n: number) => keyed.push({ ev: 'on' + n, at: now + rendered / RATE }),
         noteOff: (n: number) => keyed.push({ ev: 'off' + n, at: now + rendered / RATE }),
       };
-      (g as Record<string, unknown>).__oidosSynth = fake;
-      const { proc, send } = loadJs('public/oidos/Oidos.worklet.js', (src) =>
-        src.replace('let synth = null;', 'let synth = globalThis.__oidosSynth;').replace('let ready = false;', 'let ready = true;'));
+      const { proc, send } = loadJs('public/oidos/Oidos.worklet.js');
+      Object.assign(proc, { synth: fake, ready: true });
       proc.renderSegment = (_from: number, len: number) => { rendered += len; };
       const origProcess = proc.process.bind(proc);
       proc.process = (i, o) => { rendered = 0; return origProcess(i, o); };
@@ -478,7 +476,6 @@ describe('note scheduled ahead keeps its time on JS-voice synths', () => {
       Object.assign(synth, { start: { isDone: true }, workletNode: { port: { postMessage: send } } });
       return { proc, keyed, synth };
     }
-    afterEach(() => { delete (g as Record<string, unknown>).__oidosSynth; });
     it('two rows delivered together as one burst key at their own frames', () => {
       const { proc, keyed, synth } = wiredOidos();
       burst(keyed, proc, () => {
@@ -545,25 +542,19 @@ describe('note scheduled ahead keeps its time on JS-voice synths', () => {
     const keyed: Rec[] = [];
     let rendered = 0;
     const at = () => now + rendered / RATE;
-    (g as Record<string, unknown>).__wasmFake = {
-      on: (_s: unknown, n: number) => keyed.push({ ev: 'on' + n, at: at() }),
-      off: (_s: unknown, n: number) => keyed.push({ ev: 'off' + n, at: at() }),
-      render: (_s: unknown, _l: number, _r: number, len: number) => { rendered += len; },
-      Module: { HEAPF32: new Float32Array(2048) },
-    };
-    const { proc, send } = loadJs(file, (src) =>
-      src.replace('let ready = false;', 'let ready = true;').replace('let synth = null;', 'let synth = {};')
-        .replace('let Module = null;', 'let Module = globalThis.__wasmFake.Module;')
-        .replace(`let ${prefix}${onName} = null;`, `let ${prefix}${onName} = globalThis.__wasmFake.on;`)
-        .replace(`let ${prefix}${offName} = null;`, `let ${prefix}${offName} = globalThis.__wasmFake.off;`)
-        .replace(`let ${prefix}${renderName} = null;`, `let ${prefix}${renderName} = globalThis.__wasmFake.render;`));
+    const { proc, send } = loadJs(file);
+    Object.assign(proc, {
+      ready: true, synth: {}, Module: { HEAPF32: new Float32Array(2048) },
+      [prefix + onName]: (_s: unknown, n: number) => keyed.push({ ev: 'on' + n, at: at() }),
+      [prefix + offName]: (_s: unknown, n: number) => keyed.push({ ev: 'off' + n, at: at() }),
+      [prefix + renderName]: (_s: unknown, _l: number, _r: number, len: number) => { rendered += len; },
+    });
     const origProcess = proc.process.bind(proc);
     proc.process = (i, o) => { rendered = 0; return origProcess(i, o); };
     const synth = Object.create(Synth.prototype);
     Object.assign(synth, { workletNode: { port: { postMessage: send } }, ...synthState });
     return { proc, keyed, synth };
   }
-  afterEach(() => { delete (g as Record<string, unknown>).__wasmFake; });
 
   describe('Tunefish', () => {
     bothCases(() => wiredGlobals('public/tunefish/Tunefish.worklet.js', 'tunefish_', 'note_on', 'note_off', 'render', TunefishSynth, { start: { isDone: true } }), ['on62', 'off62', 'on60']);
