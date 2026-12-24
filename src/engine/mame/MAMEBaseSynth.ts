@@ -57,6 +57,8 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
   protected workletNode: AudioWorkletNode | null = null;
   protected _initPromise!: Promise<void>;
   protected _pendingCalls: Array<{ method: string; args: unknown[] }> = [];
+  /** Where the next note starts in its sample, in samples (9xx); each note uses it up. */
+  private nextSampleOffset = 0;
   protected _isReady = false;
   protected _disposed = false;
   /** Why the engine did not start, else null. */
@@ -284,6 +286,7 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
     if (call.method === 'setParam') {
       this.setParam(call.args[0] as string, call.args[1] as number);
     } else if (call.method === 'triggerAttack') {
+      this.setSampleOffset(call.args[3] as number);
       this.triggerAttack(call.args[0] as string | number, call.args[1] as number | undefined, call.args[2] as number);
     } else if (call.method === 'triggerRelease') {
       this.triggerRelease(call.args[0] as number | undefined);
@@ -300,11 +303,13 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
   triggerAttack(note: string | number, time?: number, velocity: number = 1): void {
     if (this._disposed) return;
     if (this._romMissing && !this.romLoaded) this._promptForMissingRom();
+    const sampleOffset = this.nextSampleOffset;
+    this.nextSampleOffset = 0;
 
     // If worklet isn't ready yet, queue the note attack
     if (!this._isReady || !this.workletNode) {
       console.log(`[${this.chipName}] triggerAttack: not ready (ready=${this._isReady}, worklet=${!!this.workletNode}), queueing note ${note}`);
-      this._pendingCalls.push({ method: 'triggerAttack', args: [note, time, velocity] });
+      this._pendingCalls.push({ method: 'triggerAttack', args: [note, time, velocity, sampleOffset] });
       return;
     }
 
@@ -337,7 +342,8 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
     this.restoreBend();
     if (this.noteGain !== 1) this.writeNoteMix(1, this.notePan);
 
-    // Write to worklet
+    // Write to worklet. The offset carries the time of its note, so it waits in the queue just before it.
+    if (sampleOffset > 0) this.workletNode.port.postMessage({ type: 'setSampleOffset', offset: sampleOffset, time });
     this.writeKeyOn(this.currentNote, velocity, time);
   }
 
@@ -466,14 +472,10 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
   }
 
   /**
-   * Set sample offset (for PCM chips)
+   * Start the next note this many samples into its sample (9xx, for PCM chips). Call it before the note.
    */
   setSampleOffset(offset: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'setSampleOffset',
-      offset,
-    });
+    this.nextSampleOffset = offset;
   }
 
   /**

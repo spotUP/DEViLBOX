@@ -23,6 +23,7 @@
  * License: BSD-3-Clause (MAME license)
  */
 
+#include <utility>
 #include <cstdint>
 #include <cmath>
 #include <cstring>
@@ -141,8 +142,9 @@ struct streaming_block {
         m_last = 0;
     }
 
-    void keyon() {
-        m_pos = -m_start;
+    void keyon(u32 offset = 0) {
+        // The start register is the number of samples before the address, so a later start is a smaller one
+        m_pos = -(s32)(offset < m_start ? m_start - offset : m_start);
         m_pos_dec = (m_phase << 1) & 0x7ffe;
         m_dpcm_s0 = m_dpcm_s1 = 0;
         m_dpcm_pos = m_pos + 1;
@@ -710,7 +712,11 @@ public:
 
     // ── MIDI control ────────────────────────────────────────────────────
 
+    /** The next note starts this many samples into its sample (pattern effect 9xx). Past the end it starts at the start. */
+    void setSampleOffset(int offset) { m_sampleOffset = offset > 0 ? static_cast<uint32_t>(offset) : 0; }
+
     void noteOn(int note, int velocity) {
+        const uint32_t startOffset = std::exchange(m_sampleOffset, 0u);
         if(velocity == 0) { noteOff(note); return; }
 
         int vi = findFreeVoice(note);
@@ -805,7 +811,7 @@ public:
         mix.var_w(0xff); // Variation off
 
         // Key on — triggers all blocks
-        stream.keyon();
+        stream.keyon(startOffset);
         env.keyon();
         filt.keyon();
         lfo.keyon();
@@ -990,6 +996,7 @@ public:
     }
 
 private:
+    uint32_t m_sampleOffset = 0;  // Start of the next note, in samples
     double m_sampleRate;
     u8     m_globalVolume;
     u8     m_cutoff = 0xff;
@@ -1044,6 +1051,7 @@ EMSCRIPTEN_BINDINGS(SWP00Synth) {
         .function("setSampleRate", &SWP00Synth::setSampleRate)
         .function("getSampleRate", &SWP00Synth::getSampleRate)
         .function("noteOn", &SWP00Synth::noteOn)
+        .function("setSampleOffset", &SWP00Synth::setSampleOffset)
         .function("noteOff", &SWP00Synth::noteOff)
         .function("allNotesOff", &SWP00Synth::allNotesOff)
         .function("phaseReset", &SWP00Synth::phaseReset)

@@ -18,6 +18,7 @@
  * - Slow attack ramp for click reduction
  */
 
+#include <utility>
 #include <emscripten/bind.h>
 #include <cstdint>
 #include <cstring>
@@ -119,6 +120,7 @@ public:
     }
 
 private:
+    uint32_t m_sampleOffset = 0;  // Start of the next note, in samples
     double m_bend = 1.0;
 
     int32_t oscStep(const Voice& voice) const { return std::lround((voice.osc.fc << 2) * m_bend); }
@@ -378,8 +380,12 @@ public:
         }
     }
 
+    /** The next note starts this many samples into its sample (pattern effect 9xx). Past the end it starts at the start. */
+    void setSampleOffset(int offset) { m_sampleOffset = offset > 0 ? static_cast<uint32_t>(offset) : 0; }
+
     // MIDI-style note on
     void noteOn(int note, int velocity) {
+        const uint32_t startOffset = std::exchange(m_sampleOffset, 0u);
         if (!m_initialized || velocity == 0) {
             noteOff(note);
             return;
@@ -406,8 +412,11 @@ public:
         double hz = 440.0 * std::pow(2.0, (note - 69) / 12.0);
         v.osc.fc = (uint16_t)std::min(65535.0, std::round(hz * WAVE_SIZE / m_sampleRate * 1024.0));
 
-        // Play the sample the voice is set to, from its start
-        v.osc.acc = v.osc.start;
+        // Play the sample the voice is set to, from its start or from the offset. The address counts bytes, with
+        // 12 fraction bits, and a sample is two bytes unless the voice is set to 8 bits or u-law.
+        const int byteShift = (v.osc_conf.bitflags.eightbit || v.osc_conf.bitflags.ulaw) ? 12 : 13;
+        const uint64_t from = v.osc.start + (static_cast<uint64_t>(startOffset) << byteShift);
+        v.osc.acc = from < v.osc.end ? static_cast<uint32_t>(from) : v.osc.start;
         v.note = note;
 
         // Volume based on velocity
@@ -626,6 +635,7 @@ EMSCRIPTEN_BINDINGS(ICS2115Synth) {
         .function("reset", &ICS2115Synth::reset)
         .function("loadROM", &ICS2115Synth::loadROM)
         .function("noteOn", &ICS2115Synth::noteOn)
+        .function("setSampleOffset", &ICS2115Synth::setSampleOffset)
         .function("pitchBend", &ICS2115Synth::pitchBend)
         .function("noteOff", &ICS2115Synth::noteOff)
         .function("phaseReset", &ICS2115Synth::phaseReset)

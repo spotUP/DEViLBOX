@@ -59,9 +59,6 @@ export class K054539Synth extends MAMEBaseSynth {
   protected readonly processorName = 'k054539-processor';
   protected override readonly bendScale = { rest: 0, perSemitone: 1 };
 
-  // K054539-specific state
-  private currentChannel: number = 0;
-
   constructor() {
     super();
     this.initSynth();
@@ -110,7 +107,6 @@ export class K054539Synth extends MAMEBaseSynth {
       time,
       note,
       velocity: Math.floor(velocity * 127),
-      channel: this.currentChannel,
     });
   }
 
@@ -120,20 +116,12 @@ export class K054539Synth extends MAMEBaseSynth {
       type: 'noteOff',
       time,
       note: this.currentNote,
-      channel: this.currentChannel,
     });
   }
 
   // ===========================================================================
   // K054539-Specific Methods
   // ===========================================================================
-
-  /**
-   * Select which channel to control (0-7)
-   */
-  setChannel(channel: number): void {
-    this.currentChannel = Math.max(0, Math.min(7, channel));
-  }
 
   /**
    * Load sample ROM data

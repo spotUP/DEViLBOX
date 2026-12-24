@@ -91,9 +91,6 @@ export class YMOPQSynth extends MAMEBaseSynth {
   protected readonly processorName = 'ymopq-processor';
   protected override readonly bendScale = { rest: 0, perSemitone: 4096 };
 
-  // YMOPQ-specific state
-  private currentChannel: number = 0;
-
   constructor() {
     super();
     this.initSynth();
@@ -111,7 +108,6 @@ export class YMOPQSynth extends MAMEBaseSynth {
       note,
       velocity: Math.floor(velocity * 127),
       time,
-      channel: this.currentChannel,
     });
   }
 
@@ -121,7 +117,6 @@ export class YMOPQSynth extends MAMEBaseSynth {
       type: 'noteOff',
       note: this.currentNote,
       time,
-      channel: this.currentChannel,
     });
   }
 
@@ -215,10 +210,6 @@ export class YMOPQSynth extends MAMEBaseSynth {
   // ===========================================================================
   // YMOPQ-Specific Methods
   // ===========================================================================
-
-  setChannel(channel: number): void {
-    this.currentChannel = Math.max(0, Math.min(7, channel));
-  }
 
   setAlgorithm(value: number): void {
     this.setFMAlgorithm(value);

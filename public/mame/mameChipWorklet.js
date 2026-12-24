@@ -88,6 +88,7 @@ export class MameChipProcessor extends AudioWorkletProcessor {
     this.initialized = false;
     this.bufferSize = 128;
     this.lastHeapBuffer = null;
+    this.samplePtr = 0;
     this.deleteSynthOnCleanup = false;
     // The note's own level and position (volume and pan macros and effects), on top of the chip's knobs
     this.gainL = 1;
@@ -104,6 +105,28 @@ export class MameChipProcessor extends AudioWorkletProcessor {
   /** Chip-specific messages. Return true when handled. */
   handleChipMessage(_data) {
     return false;
+  }
+
+  /**
+   * Put a sample or ROM in WASM memory for a chip that keeps the pointer and plays from it. `load(ptr, size)` hands it
+   * over. It stays until the next one replaces it or the chip is cleaned up. Returns false when there is no room.
+   */
+  holdSample(data, load) {
+    if (!this.module.wasmMemory) {
+      console.error(`[${this.chip} Worklet] WASM memory not available`);
+      return false;
+    }
+    const bytes = new Uint8Array(data);
+    const ptr = this.module._malloc(bytes.length);
+    if (!ptr) {
+      console.error(`[${this.chip} Worklet] No memory for a sample of ${bytes.length} bytes`);
+      return false;
+    }
+    new Uint8Array(this.module.wasmMemory.buffer).set(bytes, ptr);
+    load(ptr, bytes.length);
+    if (this.samplePtr) this.module._free(this.samplePtr);
+    this.samplePtr = ptr;
+    return true;
   }
 
   /** Free chip-owned WASM allocations. */
@@ -157,6 +180,10 @@ export class MameChipProcessor extends AudioWorkletProcessor {
       // Convenience setters
       case 'setVolume':
         if (this.synth && this.synth.setVolume) this.synth.setVolume(data.value);
+        break;
+      case 'setSampleOffset':
+        // Chips without a sample start address have no such call
+        if (this.synth && this.synth.setSampleOffset) this.synth.setSampleOffset(data.offset);
         break;
       case 'phaseReset':
         if (this.synth && this.synth.phaseReset) this.synth.phaseReset();
@@ -235,6 +262,8 @@ export class MameChipProcessor extends AudioWorkletProcessor {
       this.module._free(this.outputPtrR);
       this.outputPtrR = 0;
     }
+    if (this.module && this.samplePtr) this.module._free(this.samplePtr);
+    this.samplePtr = 0;
     this.outputBufferL = null;
     this.outputBufferR = null;
     if (this.deleteSynthOnCleanup && this.synth) this.synth.delete();

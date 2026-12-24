@@ -21,31 +21,15 @@ class SWP00Processor extends MameChipProcessor {
         return true;
       case 'loadSample':
         if (this.synth && this.module && data.data) {
-          if (!this.module.wasmMemory) {
-            console.error('[SWP00 Worklet] WASM memory not available');
-            return true;
-          }
-          const bytes = new Uint8Array(data.data);
-          const ptr = this.module._malloc(bytes.length);
-          const heap = new Uint8Array(this.module.wasmMemory.buffer);
-          heap.set(bytes, ptr);
-          if (data.voice !== undefined && data.voice >= 0) {
-            this.synth.loadSample(data.voice, ptr, bytes.length);
-          } else {
-            this.synth.loadSampleAll(ptr, bytes.length);
-          }
-          this.module._free(ptr);
+          this.holdSample(data.data, (ptr, size) => {
+            if (data.voice !== undefined && data.voice >= 0) this.synth.loadSample(data.voice, ptr, size);
+            else this.synth.loadSampleAll(ptr, size);
+          });
         }
         return true;
       case 'loadROM':
         if (this.synth && this.module && data.data) {
-          if (!this.module.wasmMemory) return true;
-          const romBytes = new Uint8Array(data.data);
-          const romPtr = this.module._malloc(romBytes.length);
-          const romHeap = new Uint8Array(this.module.wasmMemory.buffer);
-          romHeap.set(romBytes, romPtr);
-          this.synth.loadROM(romPtr, romBytes.length);
-          // Don't free — ROM stays in WASM memory
+          this.holdSample(data.data, (ptr, size) => this.synth.loadROM(ptr, size));
         }
         return true;
       case 'getVoiceStatus':

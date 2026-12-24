@@ -26,6 +26,7 @@
  * License: BSD-3-Clause (MAME license)
  */
 
+#include <utility>
 #include <cstdint>
 #include <cmath>
 #include <cstring>
@@ -245,7 +246,11 @@ public:
         m_channels[ch].pan = clamp_value(pan, 0, 14);
     }
 
+    /** The next note starts this many samples into its sample (pattern effect 9xx). Past the end it starts at the start. */
+    void setSampleOffset(int offset) { m_sampleOffset = offset > 0 ? static_cast<uint32_t>(offset) : 0; }
+
     void noteOn(int note, int velocity) {
+        const uint32_t startOffset = std::exchange(m_sampleOffset, 0u);
         if (!m_isInitialized || velocity == 0) return;
 
         // Find free channel
@@ -264,7 +269,7 @@ public:
                 chan->volume = 0x40 - static_cast<int>((velocity / 127.0) * 0x40);
 
                 // Start playback
-                chan->pos = chan->start_addr;
+                chan->pos = startAddress(chan, startOffset);
                 chan->pfrac = 0;
                 chan->val = 0;
                 chan->pval = 0;
@@ -524,6 +529,7 @@ public:
     }
 
 private:
+    uint32_t m_sampleOffset = 0;  // Start of the next note, in samples
     double m_bend = 1.0;
     int m_sample_rate;
     bool m_isInitialized;
@@ -549,6 +555,24 @@ private:
         // The default wave is silent until a ROM is loaded
         if (chan->default_wave) return m_rom_size ? m_wave[std::min<uint32_t>(addr, WAVE_SIZE)] : 0;
         return readROM(addr);
+    }
+
+    /** The address `offset` samples into the sample, or its start when the data ends before that. */
+    uint32_t startAddress(const K054539Channel* chan, uint32_t offset) const {
+        const uint32_t start = static_cast<uint32_t>(chan->start_addr);
+        const int type = chan->sample_type & 0xc;
+        const uint32_t width = type == TYPE_16BIT_PCM ? 2 : 1;
+        const uint32_t bytes = type == TYPE_4BIT_DPCM ? offset / 2 : offset * width;
+        // The chip has no length register: an end marker in the data stops it
+        for (uint32_t i = 0; bytes && i <= bytes; i += width) {
+            const uint32_t addr = chan->reverse ? start - i : start + i;
+            if (!chan->default_wave && addr >= m_rom_size) return start;
+            const int low = readSample(chan, addr);
+            const bool end = type == TYPE_16BIT_PCM ? low == 0 && readSample(chan, addr + 1) == 0x80
+                           : low == (type == TYPE_4BIT_DPCM ? 0x88 : 0x80);
+            if (end) return start;
+        }
+        return chan->reverse ? start - bytes : start + bytes;
     }
 
     uint8_t readROM(uint32_t addr) const {
@@ -582,6 +606,7 @@ EMSCRIPTEN_BINDINGS(k054539_synth) {
         .function("keyOn", &K054539Synth::keyOn)
         .function("keyOff", &K054539Synth::keyOff)
         .function("noteOn", &K054539Synth::noteOn)
+        .function("setSampleOffset", &K054539Synth::setSampleOffset)
         .function("pitchBend", &K054539Synth::pitchBend)
         .function("noteOff", &K054539Synth::noteOff)
         .function("allNotesOff", &K054539Synth::allNotesOff)

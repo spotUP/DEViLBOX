@@ -46,9 +46,6 @@ export class ICS2115Synth extends MAMEBaseSynth {
   protected readonly processorName = 'ics2115-processor';
   protected override readonly bendScale = { rest: 0, perSemitone: 1 };
 
-  // ICS2115-specific state
-  private currentVoice: number = 0;
-
   constructor() {
     super();
     this.initSynth();
@@ -97,7 +94,6 @@ export class ICS2115Synth extends MAMEBaseSynth {
       time,
       note,
       velocity: Math.floor(velocity * 127),
-      voice: this.currentVoice,
     });
   }
 
@@ -107,20 +103,12 @@ export class ICS2115Synth extends MAMEBaseSynth {
       type: 'noteOff',
       time,
       note: this.currentNote,
-      voice: this.currentVoice,
     });
   }
 
   // ===========================================================================
   // ICS2115-Specific Methods
   // ===========================================================================
-
-  /**
-   * Select which voice to control (0-31)
-   */
-  setVoice(voice: number): void {
-    this.currentVoice = Math.max(0, Math.min(31, voice));
-  }
 
   /**
    * Load sample ROM data

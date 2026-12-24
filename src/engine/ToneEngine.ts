@@ -3370,7 +3370,8 @@ export class ToneEngine {
     accent?: boolean,
     slide?: boolean,
     channelIndex?: number,
-    hammer?: boolean
+    hammer?: boolean,
+    sampleOffset?: number // 9xx effect, for the MAME sample chips
   ): void {
     config = keyVoiceConfig(config);
     recordNoteTrigger('triggerNoteAttack', instrumentId, note, channelIndex);
@@ -3456,6 +3457,7 @@ export class ToneEngine {
       return;
     }
     modulationNoteOn(instrumentId, instrument, safeTime);
+    if (instrument instanceof MAMEBaseSynth) instrument.setSampleOffset(sampleOffset ?? 0);
 
     if (keyed && isDevilboxSynth(instrument)) claimEngineOutput(instrument.output as GainNode);
 
@@ -4327,6 +4329,7 @@ export class ToneEngine {
       return;
     }
     modulationNoteOn(instrumentId, instrument, safeTime);
+    if (instrument instanceof MAMEBaseSynth) instrument.setSampleOffset(sampleOffset ?? 0);
     
     if (channelIndex !== undefined) {
       // 1. Handle Past Note Actions (NNA)

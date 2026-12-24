@@ -87,9 +87,6 @@ export class YMF271Synth extends MAMEBaseSynth {
   protected readonly processorName = 'ymf271-processor';
   protected override readonly bendScale = { rest: 0, perSemitone: 1 };
 
-  // YMF271-specific state
-  private currentGroup: number = 0;
-
   constructor() {
     super();
     this.initSynth();
@@ -110,7 +107,6 @@ export class YMF271Synth extends MAMEBaseSynth {
       note,
       velocity: Math.floor(velocity * 127),
       time,
-      group: this.currentGroup,
     });
   }
 
@@ -123,7 +119,6 @@ export class YMF271Synth extends MAMEBaseSynth {
       type: 'noteOff',
       note: this.currentNote,
       time,
-      group: this.currentGroup,
     });
   }
 
@@ -190,7 +185,6 @@ export class YMF271Synth extends MAMEBaseSynth {
     if (!this.workletNode || this._disposed) return;
     this.workletNode.port.postMessage({
       type: 'setOperatorParam',
-      group: this.currentGroup,
       op,
       param: 'tl',
       value: tl,
@@ -204,7 +198,6 @@ export class YMF271Synth extends MAMEBaseSynth {
     if (!this.workletNode || this._disposed) return;
     this.workletNode.port.postMessage({
       type: 'setOperatorParam',
-      group: this.currentGroup,
       op,
       param: 'ar',
       value: ar,
@@ -218,7 +211,6 @@ export class YMF271Synth extends MAMEBaseSynth {
     if (!this.workletNode || this._disposed) return;
     this.workletNode.port.postMessage({
       type: 'setOperatorParam',
-      group: this.currentGroup,
       op,
       param: 'd1r',
       value: dr,
@@ -232,7 +224,6 @@ export class YMF271Synth extends MAMEBaseSynth {
     if (!this.workletNode || this._disposed) return;
     this.workletNode.port.postMessage({
       type: 'setOperatorParam',
-      group: this.currentGroup,
       op,
       param: 'd2r',
       value: d2r,
@@ -246,7 +237,6 @@ export class YMF271Synth extends MAMEBaseSynth {
     if (!this.workletNode || this._disposed) return;
     this.workletNode.port.postMessage({
       type: 'setOperatorParam',
-      group: this.currentGroup,
       op,
       param: 'rr',
       value: rr,
@@ -260,7 +250,6 @@ export class YMF271Synth extends MAMEBaseSynth {
     if (!this.workletNode || this._disposed) return;
     this.workletNode.port.postMessage({
       type: 'setOperatorParam',
-      group: this.currentGroup,
       op,
       param: 'mult',
       value: mult,
@@ -274,7 +263,6 @@ export class YMF271Synth extends MAMEBaseSynth {
     if (!this.workletNode || this._disposed) return;
     this.workletNode.port.postMessage({
       type: 'setOperatorParam',
-      group: this.currentGroup,
       op,
       param: 'dt',
       value: dt,
@@ -288,7 +276,6 @@ export class YMF271Synth extends MAMEBaseSynth {
     if (!this.workletNode || this._disposed) return;
     this.workletNode.port.postMessage({
       type: 'setOperatorParam',
-      group: this.currentGroup,
       op,
       param: 'waveform',
       value: wave,
@@ -298,13 +285,6 @@ export class YMF271Synth extends MAMEBaseSynth {
   // ===========================================================================
   // YMF271-Specific Methods
   // ===========================================================================
-
-  /**
-   * Select which group to control
-   */
-  setGroup(group: number): void {
-    this.currentGroup = Math.max(0, Math.min(11, group));
-  }
 
   /**
    * Set LFO frequency

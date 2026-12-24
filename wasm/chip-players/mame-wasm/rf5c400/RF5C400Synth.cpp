@@ -17,6 +17,7 @@
  * - Various Namco games
  */
 
+#include <utility>
 #include <emscripten/bind.h>
 #include <cstdint>
 #include <cstring>
@@ -93,7 +94,11 @@ public:
     static constexpr int WAVE_PERIOD = 512;  // One cycle of the default wave, in words
 
     // Note interface for DEViLBOX
+    /** The next note starts this many samples into its sample (pattern effect 9xx). Past the end it starts at the start. */
+    void setSampleOffset(int offset) { m_sampleOffset = offset > 0 ? static_cast<uint32_t>(offset) : 0; }
+
     void noteOn(int note, int velocity) {
+        const uint32_t startOffset = std::exchange(m_sampleOffset, 0u);
         if (velocity == 0) {
             noteOff(note);
             return;
@@ -130,7 +135,9 @@ public:
 
         // Start envelope - use instant attack for testing (envLevel = 1.0)
         // In production, would use proper ADSR from channel.attack register
-        chan.pos = channelStart(chan) << 16;
+        const uint64_t start = channelStart(chan);
+        const uint64_t end = (static_cast<uint64_t>(chan.endHloopH & 0xFF) << 16) | chan.endL;
+        chan.pos = (start + startOffset < end ? start + startOffset : start) << 16;
         chan.envPhase = PHASE_ATTACK;
         chan.envLevel = 1.0;  // Instant attack for testing (was 0.0)
         chan.envStep = 0.0;   // No ramp needed since we start at max
@@ -214,6 +221,7 @@ public:
     }
 
 private:
+    uint32_t m_sampleOffset = 0;  // Start of the next note, in samples
     double m_bend = 1.0;
     static constexpr uint32_t ROM_SIZE = 32 * 1024 * 1024; // 32MB max
 
@@ -551,6 +559,7 @@ EMSCRIPTEN_BINDINGS(RF5C400Module) {
         .function("loadROM", &RF5C400Synth::loadROM)
         .function("writeRegister", &RF5C400Synth::writeRegister)
         .function("noteOn", &RF5C400Synth::noteOn)
+        .function("setSampleOffset", &RF5C400Synth::setSampleOffset)
         .function("pitchBend", &RF5C400Synth::pitchBend)
         .function("noteOff", &RF5C400Synth::noteOff)
         .function("allNotesOff", &RF5C400Synth::allNotesOff)

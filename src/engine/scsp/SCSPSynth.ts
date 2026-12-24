@@ -42,9 +42,6 @@ export class SCSPSynth extends MAMEBaseSynth {
   protected readonly processorName = 'scsp-processor';
   protected override readonly bendScale = { rest: 0, perSemitone: 4096 };
 
-  // SCSP-specific state
-  private currentSlot: number = 0;
-
   constructor() {
     super();
     this.initSynth();
@@ -65,7 +62,6 @@ export class SCSPSynth extends MAMEBaseSynth {
       time,
       note,
       velocity: Math.floor(velocity * 127),
-      slot: this.currentSlot,
     });
   }
 
@@ -78,7 +74,6 @@ export class SCSPSynth extends MAMEBaseSynth {
       type: 'noteOff',
       time,
       note: this.currentNote,
-      slot: this.currentSlot,
     });
   }
 
@@ -89,13 +84,6 @@ export class SCSPSynth extends MAMEBaseSynth {
   // ===========================================================================
   // SCSP-Specific Methods
   // ===========================================================================
-
-  /**
-   * Select which slot/voice to control
-   */
-  setSlot(slot: number): void {
-    this.currentSlot = Math.max(0, Math.min(31, slot));
-  }
 
   // ===========================================================================
   // Parameter Interface

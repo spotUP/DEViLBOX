@@ -20,6 +20,7 @@
  * License: BSD-3-Clause (MAME license)
  */
 
+#include <utility>
 #include <cstdint>
 #include <cmath>
 #include <cstring>
@@ -1106,7 +1107,11 @@ public:
         }
     }
 
+    /** The next note starts this many samples into its sample (pattern effect 9xx). Past the end it starts at the start. */
+    void setSampleOffset(int offset) { m_sampleOffset = offset > 0 ? static_cast<uint32_t>(offset) : 0; }
+
     void noteOn(int midiNote, int velocity) {
+        const uint32_t startOffset = std::exchange(m_sampleOffset, 0u);
         if (velocity == 0) { noteOff(midiNote); return; }
 
         int vi = findFreeVoice(midiNote);
@@ -1153,7 +1158,8 @@ public:
         }
 
         // Reset voice state and start
-        v.sample_phase = 0;
+        // A single-cycle wave has no later start; a loaded sample has
+        v.sample_phase = v.sample_mode && startOffset < static_cast<uint32_t>(v.sample_length) ? startOffset : 0;
         v.ha0 = v.ha1 = v.hb0 = v.hb1 = v.hc0 = v.hc1 = 0;
         v.env = 0;
         v.env_acc = 0.0;
@@ -1360,6 +1366,7 @@ public:
     }
 
 private:
+    uint32_t m_sampleOffset = 0;  // Start of the next note, in samples
     double    m_sampleRate;
     CMI01A    m_voices[MAX_POLY];
     uint8_t   m_globalVolume;
@@ -1391,6 +1398,7 @@ EMSCRIPTEN_BINDINGS(CMISynth) {
         .constructor<>()
         .function("setSampleRate", &CMISynth::setSampleRate)
         .function("noteOn", &CMISynth::noteOn)
+        .function("setSampleOffset", &CMISynth::setSampleOffset)
         .function("noteOff", &CMISynth::noteOff)
         .function("allNotesOff", &CMISynth::allNotesOff)
         .function("phaseReset", &CMISynth::phaseReset)

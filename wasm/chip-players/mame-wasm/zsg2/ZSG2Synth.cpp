@@ -24,6 +24,7 @@
  * License: BSD-3-Clause (MAME license)
  */
 
+#include <utility>
 #include <cstdint>
 #include <cmath>
 #include <cstring>
@@ -388,7 +389,11 @@ public:
     // Maps MIDI notes to ZSG-2 channels with sample playback.
     // The ROM must be loaded first - samples are addressed via page + position.
 
+    /** The next note starts this many samples into its sample (pattern effect 9xx). Past the end it starts at the start. */
+    void setSampleOffset(int offset) { m_sampleOffset = offset > 0 ? static_cast<uint32_t>(offset) : 0; }
+
     void noteOn(int note, int velocity) {
+        const uint32_t startOffset = std::exchange(m_sampleOffset, 0u);
         if (velocity == 0) { noteOff(note); return; }
         if (!m_romData || m_memBlocks == 0) return;
 
@@ -442,6 +447,8 @@ public:
         // Key on
         ch.status |= STATUS_ACTIVE;
         ch.cur_pos = ch.start_pos - 1;
+        // The position counts blocks of four samples
+        if (startOffset / 4 < ch.end_pos - ch.start_pos) ch.cur_pos += startOffset / 4;
         ch.step_ptr = 0x10000;
     }
 
@@ -665,6 +672,7 @@ public:
     }
 
 private:
+    uint32_t m_sampleOffset = 0;  // Start of the next note, in samples
     double   m_sampleRate;
     ZChan    m_chan[NUM_CHANNELS];
     uint16_t m_gainTab[256];
@@ -709,6 +717,7 @@ EMSCRIPTEN_BINDINGS(ZSG2Synth) {
         .function("setSampleRate", &ZSG2Synth::setSampleRate)
         .function("getSampleRate", &ZSG2Synth::getSampleRate)
         .function("noteOn", &ZSG2Synth::noteOn)
+        .function("setSampleOffset", &ZSG2Synth::setSampleOffset)
         .function("noteOff", &ZSG2Synth::noteOff)
         .function("allNotesOff", &ZSG2Synth::allNotesOff)
         .function("phaseReset", &ZSG2Synth::phaseReset)

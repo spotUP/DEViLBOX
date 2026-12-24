@@ -23,6 +23,7 @@
  * License: BSD-3-Clause (MAME license)
  */
 
+#include <utility>
 #include <cstdint>
 #include <cmath>
 #include <cstring>
@@ -213,7 +214,11 @@ public:
 
     // ── MIDI control ─────────────────────────────────────────────────────
 
+    /** The next note starts this many samples into its sample (pattern effect 9xx). Past the end it starts at the start. */
+    void setSampleOffset(int offset) { m_sampleOffset = offset > 0 ? static_cast<uint32_t>(offset) : 0; }
+
     void noteOn(int note, int velocity) {
+        const uint32_t startOffset = std::exchange(m_sampleOffset, 0u);
         if (velocity == 0) { noteOff(note); return; }
 
         int vi = findFreeVoice(note);
@@ -234,7 +239,7 @@ public:
         v.pitch = static_cast<uint16_t>(std::round((1 << ADDR_FRAC_SHIFT) * pitchRatio));
 
         // Start playback
-        v.addr = v.addr_start;
+        v.addr = v.addr_start + startOffset < v.addr_end ? v.addr_start + startOffset : v.addr_start;
         v.addr_frac = 0;
         v.sample = v.sample_last = 0;
         v.flags = (1 << FLAG_PLAY) | (1 << FLAG_OUTPUT) | (1 << FLAG_LOOP);
@@ -407,6 +412,7 @@ public:
     }
 
 private:
+    uint32_t m_sampleOffset = 0;  // Start of the next note, in samples
     double   m_sampleRate;
     FZVoice  m_voices[MAX_POLY];
     uint8_t  m_globalVolume;
@@ -443,6 +449,7 @@ EMSCRIPTEN_BINDINGS(FZSynth) {
         .function("setSampleRate", &FZSynth::setSampleRate)
         .function("getSampleRate", &FZSynth::getSampleRate)
         .function("noteOn", &FZSynth::noteOn)
+        .function("setSampleOffset", &FZSynth::setSampleOffset)
         .function("noteOff", &FZSynth::noteOff)
         .function("allNotesOff", &FZSynth::allNotesOff)
         .function("setParameter", &FZSynth::setParameter)

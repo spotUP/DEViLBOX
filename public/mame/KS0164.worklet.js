@@ -9,7 +9,6 @@ import { MameChipProcessor } from './mameChipWorklet.js';
  */
 class KS0164Processor extends MameChipProcessor {
   chip = 'KS0164';
-  romPtr = 0;
 
   initializeSynth(data) {
     this.synth.setSampleRate(data.sampleRate);
@@ -22,26 +21,9 @@ class KS0164Processor extends MameChipProcessor {
         return true;
       case 'loadROM':
         if (this.synth && this.module && data.data) {
-          if (!this.module.wasmMemory) {
-            console.error('[KS0164 Worklet] WASM memory not available');
-            return true;
-          }
-          const romBytes = new Uint8Array(data.data);
-          // Free previous ROM if any
-          if (this.romPtr) {
-            this.module._free(this.romPtr);
-            this.romPtr = 0;
-          }
-          this.romPtr = this.module._malloc(romBytes.length);
-          if (!this.romPtr) {
-            console.error('[KS0164 Worklet] Failed to allocate ROM memory:', romBytes.length, 'bytes');
-            return true;
-          }
-          const romHeap = new Uint8Array(this.module.wasmMemory.buffer);
-          romHeap.set(romBytes, this.romPtr);
-          this.synth.loadROM(this.romPtr, romBytes.length);
+          if (!this.holdSample(data.data, (ptr, size) => this.synth.loadROM(ptr, size))) return true;
           const numSamples = this.synth.getNumSamples();
-          console.log(`[KS0164 Worklet] ROM loaded: ${romBytes.length} bytes, ${numSamples} samples found`);
+          console.log(`[KS0164 Worklet] ROM loaded: ${data.data.byteLength} bytes, ${numSamples} samples found`);
           this.port.postMessage({ type: 'romLoaded', numSamples });
         }
         return true;
@@ -57,10 +39,6 @@ class KS0164Processor extends MameChipProcessor {
         return true;
     }
     return false;
-  }
-
-  cleanupChip() {
-    if (this.module && this.romPtr) { this.module._free(this.romPtr); this.romPtr = 0; }
   }
 }
 

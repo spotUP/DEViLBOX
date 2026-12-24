@@ -22,6 +22,7 @@
  * License: BSD-3-Clause (MAME license)
  */
 
+#include <utility>
 #include <cstdint>
 #include <cmath>
 #include <cstring>
@@ -144,7 +145,11 @@ public:
 
     // ── MIDI control ────────────────────────────────────────────────────
 
+    /** The next note starts this many samples into its sample (pattern effect 9xx). Past the end it starts at the start. */
+    void setSampleOffset(int offset) { m_sampleOffset = offset > 0 ? static_cast<uint32_t>(offset) : 0; }
+
     void noteOn(int note, int velocity) {
+        const uint32_t startOffset = std::exchange(m_sampleOffset, 0u);
         if (velocity == 0) { noteOff(note); return; }
         if (!m_romData || m_numSamples == 0) return;
 
@@ -202,6 +207,10 @@ public:
         regs[2] = (startSamp) & 0xFFFF;
         regs[3] = 0; // fractional part
         m_voiceStart[vi] = startSamp;
+        if (startSamp + startOffset < endSamp) {
+            regs[1] = ((startSamp + startOffset) >> 16) & 0xFF;
+            regs[2] = (startSamp + startOffset) & 0xFFFF;
+        }
 
         // Loop position (regs 9-B)
         bool hasLoop = (desc.flags & 0x0008) != 0;
@@ -437,6 +446,7 @@ public:
     int getNumSamples() const { return m_numSamples; }
 
 private:
+    uint32_t m_sampleOffset = 0;  // Start of the next note, in samples
     double   m_sampleRate;
     float    m_globalVolume;
     float    m_globalAttack;
@@ -678,6 +688,7 @@ EMSCRIPTEN_BINDINGS(KS0164Synth) {
         .function("setSampleRate", &KS0164Synth::setSampleRate)
         .function("getSampleRate", &KS0164Synth::getSampleRate)
         .function("noteOn", &KS0164Synth::noteOn)
+        .function("setSampleOffset", &KS0164Synth::setSampleOffset)
         .function("noteOff", &KS0164Synth::noteOff)
         .function("allNotesOff", &KS0164Synth::allNotesOff)
         .function("phaseReset", &KS0164Synth::phaseReset)

@@ -26,6 +26,7 @@
  * License: BSD-3-Clause (MAME license)
  */
 
+#include <utility>
 #include <algorithm>
 #include <cstdint>
 #include <cmath>
@@ -228,7 +229,8 @@ public:
         v->counter = 0xffff;
 
         v->flags |= C352_FLG_BUSY;
-        v->flags &= ~(C352_FLG_KEYON | C352_FLG_LOOPHIST);
+        // LDIR too: a two-way loop leaves it set when its last note ended on the way back
+        v->flags &= ~(C352_FLG_KEYON | C352_FLG_LOOPHIST | C352_FLG_LDIR);
 
         // Initialize volumes to target values instead of 0 (skip slow ramp for testing)
         v->curr_vol[0] = v->vol_f >> 8;   // Front Left
@@ -251,7 +253,11 @@ public:
     // shortcut: notes stop rising at sample rate / 16 (3000 Hz at 48 kHz), use a shorter wave for higher ones
     static constexpr int WAVE_SIZE = 16;
 
+    /** The next note starts this many samples into its sample (pattern effect 9xx). Past the end it starts at the start. */
+    void setSampleOffset(int offset) { m_sampleOffset = offset > 0 ? static_cast<uint32_t>(offset) : 0; }
+
     void noteOn(int note, int velocity) {
+        const uint32_t startOffset = std::exchange(m_sampleOffset, 0u);
         if (!m_isInitialized || velocity == 0) return;
 
         // Find free voice
@@ -270,6 +276,10 @@ public:
 
                 v->note = note;
                 keyOn(i);
+                // The position runs to an exact match with wave_end, so it has to start inside the wave
+                const bool reverse = (v->flags & C352_FLG_REVLOOP) == C352_FLG_REVERSE;  // a two-way loop starts forward
+                const uint32_t length = (reverse ? v->wave_start - v->wave_end : v->wave_end - v->wave_start) & 0xffff;
+                if (startOffset < length) v->pos += reverse ? 0u - startOffset : startOffset;
                 return;
             }
         }
@@ -383,6 +393,7 @@ public:
     }
 
 private:
+    uint32_t m_sampleOffset = 0;  // Start of the next note, in samples
     double m_bend = 1.0;
     int m_sample_rate;
     bool m_isInitialized;
@@ -483,6 +494,7 @@ EMSCRIPTEN_BINDINGS(c352_synth) {
         .function("keyOn", &C352Synth::keyOn)
         .function("keyOff", &C352Synth::keyOff)
         .function("noteOn", &C352Synth::noteOn)
+        .function("setSampleOffset", &C352Synth::setSampleOffset)
         .function("pitchBend", &C352Synth::pitchBend)
         .function("noteOff", &C352Synth::noteOff)
         .function("allNotesOff", &C352Synth::allNotesOff)

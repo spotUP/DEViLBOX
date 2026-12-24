@@ -185,6 +185,7 @@ export type TrackerFormat =
  * Channel state - all the per-channel data needed for playback
  */
 export interface ChannelState {
+  sampleOffsetMemory?: number;   // Last 9xx parameter, for 900
   // Note state
   note: number;                  // Current note (period for MOD, note number for XM)
   period: number;                // Current period (after effects)
@@ -1874,6 +1875,7 @@ export class TrackerReplayer {
     // Parse effect for CXX volume detection
     const effect = row.effTyp ?? (row.effect ? parseInt(row.effect[0], 16) : 0);
     const param = row.eff ?? (row.effect ? parseInt(row.effect.substring(1), 16) : 0);
+    const sampleOffset = this.rowSampleOffset(ch, row, effect, param);
 
     // Instrument lookup
     const instNum = row.instrument ?? 0;
@@ -2012,7 +2014,7 @@ export class TrackerReplayer {
       // SynthEffectProcessor on its lane level, so the velocity leaves it out; a SoundFont or
       // SFZ player keeps it in the velocity.
       const synthType = ch.instrument?.synthType;
-      this.triggerNote(ch, time, 0, chIndex, accent, slideActive, effectiveSlide, hammer,
+      this.triggerNote(ch, time, sampleOffset, chIndex, accent, slideActive, effectiveSlide, hammer,
         isPerChannelNativeSynthType(synthType) && !noteVolumeIsVelocity(synthType), tie);
 
       // Update slide flag for next row
@@ -4264,7 +4266,19 @@ export class TrackerReplayer {
     return rowDuration * (is303Synth && !slidesIntoNext ? 0.8 : 1.05);
   }
 
-  private triggerNote(ch: ChannelState, time: number, _offset: number, channelIndex?: number, accent?: boolean, slideActive?: boolean, currentRowSlide?: boolean, hammer?: boolean, volumeOnLane = false, tie = false): void {
+  /** Where 9xx starts the note of this row, in samples. 900 repeats the last parameter of the channel. */
+  private rowSampleOffset(ch: ChannelState, row: TrackerCell, effect: number, param: number): number {
+    // Furnace and native formats number their effects differently: 9 is not a sample offset there
+    if (this.song?.furnaceNative || this.flow.native) return 0;
+    const columns = [[effect, param], [row.effTyp2, row.eff2], [row.effTyp3, row.eff3], [row.effTyp4, row.eff4],
+      [row.effTyp5, row.eff5], [row.effTyp6, row.eff6], [row.effTyp7, row.eff7], [row.effTyp8, row.eff8]];
+    const cell = columns.find(([typ]) => typ === 0x09);
+    if (!cell) return 0;
+    if (cell[1]) ch.sampleOffsetMemory = cell[1];
+    return (ch.sampleOffsetMemory ?? 0) * 256;
+  }
+
+  private triggerNote(ch: ChannelState, time: number, sampleOffset: number, channelIndex?: number, accent?: boolean, slideActive?: boolean, currentRowSlide?: boolean, hammer?: boolean, volumeOnLane = false, tie = false): void {
     // Skip note trigger if channel is muted.
     // slideActive = from PREVIOUS row's slide flag, determines pitch glide behavior
     // currentRowSlide = CURRENT row's slide flag, determines gate timing (sustain into next note)
@@ -4358,7 +4372,7 @@ export class TrackerReplayer {
       // A tied note sounds past this row: no gate end here, the last held row releases it (processHybridRow).
       if (tie) {
         engine.triggerNoteAttack(ch.instrument.id, noteName, safeTime, velocity, ch.instrument, ch.period,
-          accent, slideActive, channelIndex, hammer);
+          accent, slideActive, channelIndex, hammer, sampleOffset);
         return;
       }
       const noteDuration = this.synthGateSeconds(ch.instrument, currentRowSlide ?? false);
@@ -4374,7 +4388,7 @@ export class TrackerReplayer {
         slideActive, // slide: from PREVIOUS row's slide flag - controls pitch glide!
         channelIndex,   // channelIndex: pass tracker channel to chip engine
         ch.period,   // period for MOD playback
-        undefined,   // sampleOffset
+        sampleOffset, // 9xx
         0,           // nnaAction
         hammer       // TT-303 hammer: legato without pitch glide (synth sets slideTime=0)
       );

@@ -90,9 +90,6 @@ export class ES5503Synth extends MAMEBaseSynth {
   protected readonly processorName = 'es5503-processor';
   protected override readonly bendScale = { rest: 8192, perSemitone: 4096 };
 
-  // ES5503-specific state
-  private currentOsc: number = 0;
-
   constructor() {
     super();
     this.initSynth();
@@ -140,7 +137,6 @@ export class ES5503Synth extends MAMEBaseSynth {
       time,
       note,
       velocity: Math.floor(velocity * 127),
-      osc: this.currentOsc,
     });
   }
 
@@ -153,7 +149,6 @@ export class ES5503Synth extends MAMEBaseSynth {
       type: 'noteOff',
       time,
       note: this.currentNote,
-      osc: this.currentOsc,
     });
   }
 
@@ -165,20 +160,12 @@ export class ES5503Synth extends MAMEBaseSynth {
     this.post({
       type: 'setWaveform',
       value: index,
-      osc: this.currentOsc,
     });
   }
 
   // ===========================================================================
   // ES5503-Specific Methods
   // ===========================================================================
-
-  /**
-   * Select which oscillator to control
-   */
-  setOscillator(osc: number): void {
-    this.currentOsc = Math.max(0, Math.min(31, osc));
-  }
 
   /** Select built-in waveform (0-7). Use ES5503Waveform constants. */
   setWaveform(index: number): void {
