@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 const audio = vi.hoisted(() => ({ addModule: vi.fn() }));
 vi.mock('@/utils/audio-context', async (importOriginal) => {
   const node = () => ({ gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() });
-  const context = { sampleRate: 48000, destination: {}, createGain: node, audioWorklet: { addModule: audio.addModule } };
+  const context = { sampleRate: 48000, destination: {}, state: 'running', createGain: node, audioWorklet: { addModule: audio.addModule } };
   return { ...(await importOriginal<object>()), getDevilboxAudioContext: () => context };
 });
 vi.mock('@engine/audio/workletKeepalive', () => ({ connectKeepalive: vi.fn() }));
@@ -17,6 +17,21 @@ import { DB303Synth } from '../../db303/DB303Synth';
 import { KlysEngine } from '../../klystrack/KlysEngine';
 import { MusicLineEngine } from '../../musicline/MusicLineEngine';
 import { UADEEngine } from '../../uade/UADEEngine';
+import { GeonkickEngine } from '../../geonkick/GeonkickEngine';
+import { SunVoxEngine } from '../../sunvox/SunVoxEngine';
+import { SunTronicSongEngine } from '../../suntronic/SunTronicSongEngine';
+import { GTUltraEngine } from '../../gtultra/GTUltraEngine';
+import { CheeseCutterEngine } from '../../cheesecut/CheeseCutterEngine';
+import { SIDDubSynths } from '../../dub/SIDDubSynths';
+import { TunefishSynth } from '../../tunefish/TunefishSynth';
+import { WaveSabreSynth } from '../../wavesabre/WaveSabreSynth';
+import { OidosSynth } from '../../oidos/OidosSynth';
+import { PinkTromboneSynth } from '../../pinktrombone/PinkTromboneSynth';
+import { DX7Synth } from '../../dx7/DX7Synth';
+import { OPL3Synth } from '../../opl3/OPL3Synth';
+import { OpenWurliSynth } from '../../openwurli/OpenWurliSynth';
+import { VL1SynthEngine } from '../../vl1/VL1Synth';
+import { getDevilboxAudioContext } from '@/utils/audio-context';
 
 const config = { dir: 'x', workletFile: 'X.worklet.js', wasmFile: 'X.wasm', jsFile: 'X.js' };
 const loadError = () => Object.assign(new Error("Unable to load a worklet's module."), { name: 'AbortError' });
@@ -24,6 +39,8 @@ const loadError = () => Object.assign(new Error("Unable to load a worklet's modu
 /** The first `times` requests for the worklet file fail; a registered module defines its processor. */
 let failuresLeft = 0;
 let registered = false;
+/** The worklet file whose requests fail. */
+let failing = /\/(DB303|X)\.worklet\.js/;
 const sent: Array<{ type: string }> = [];
 
 class FakeWorkletNode {
@@ -34,7 +51,11 @@ class FakeWorkletNode {
       if (message.type === 'init') queueMicrotask(() => this.port.onmessage?.({ data: { type: 'ready' } }));
     },
   };
-  constructor() { if (!registered) throw new Error('The node name is not defined in AudioWorkletGlobalScope'); }
+  constructor(_context?: unknown, name?: string) {
+    // These two answer without an init message.
+    if (name === 'pink-trombone-processor' || name === 'vl1-processor') queueMicrotask(() => this.port.onmessage?.({ data: { type: 'ready' } }));
+    if (!registered) throw new Error('The node name is not defined in AudioWorkletGlobalScope');
+  }
   connect() { /* fake */ }
   disconnect() { /* fake */ }
 }
@@ -42,10 +63,11 @@ class FakeWorkletNode {
 beforeEach(() => {
   failuresLeft = 0;
   registered = false;
+  failing = /\/(DB303|X)\.worklet\.js/;
   sent.length = 0;
   audio.addModule.mockReset();
   audio.addModule.mockImplementation(async (url: string) => {
-    if (!/\/(DB303|X)\.worklet\.js/.test(url)) return;
+    if (!failing.test(url)) return;
     if (failuresLeft > 0) { failuresLeft--; throw loadError(); }
     registered = true;
   });
@@ -114,6 +136,49 @@ describe('a failed worklet module load', () => {
     const engine = new Engine();
     expect(await settled(engine.ready())).toBe('failed');
     expect(await settled(engine.ready())).toBe('ready');
+  });
+
+  // One waiter per engine that starts by itself: told of the failure, and ready on the next wait.
+  it.each<[string, () => () => Promise<unknown>]>([
+    ['Geonkick', () => () => GeonkickEngine.getInstance().ready()],
+    ['SunVox', () => () => SunVoxEngine.getInstance().ready()],
+    ['SunTronicResampler', () => () => SunTronicSongEngine.getInstance().ready()],
+    ['GTUltra', () => {
+      const engine = new GTUltraEngine(getDevilboxAudioContext());
+      return () => { engine.init().catch(() => undefined); return engine.ready; };
+    }],
+    ['CheeseCutter', () => () => {
+      const engine = CheeseCutterEngine.getInstance();
+      engine.init().catch(() => undefined);
+      return engine.ready();
+    }],
+    ['Tunefish', () => { const s = new TunefishSynth(); return () => s.ensureInitialized(); }],
+    ['WaveSabre', () => { const s = new WaveSabreSynth(); return () => s.ensureInitialized(); }],
+    ['Oidos', () => { const s = new OidosSynth(); return () => s.ensureInitialized(); }],
+    ['PinkTrombone', () => { const s = new PinkTromboneSynth(); return () => s.ensureInitialized(); }],
+    ['DX7', () => { const s = new DX7Synth(); return () => s.ensureInitialized(); }],
+    ['OPL3', () => { const s = new OPL3Synth(); return () => s.ensureInitialized(); }],
+    ['OpenWurli', () => { const s = new OpenWurliSynth(); return () => s.ensureInitialized(); }],
+    ['VL1', () => { const s = new VL1SynthEngine(); return () => s.ensureInitialized(); }],
+  ])('%s says it failed, and starts on the next wait', async (file, make) => {
+    failing = new RegExp(`/${file}\\.worklet\\.js`);
+    failuresLeft = Infinity;
+    const wait = make();
+    expect(await settled(wait())).toBe('failed');
+    failuresLeft = 0;
+    expect(await settled(wait())).toBe('ready');
+  });
+
+  // After GTUltra above: its worklet is loaded, so only the engine file is missing here.
+  it('the SID dub sounds say they failed, and start on the next call', async () => {
+    registered = true;
+    const synths = new SIDDubSynths();
+    const context = getDevilboxAudioContext();
+    const Ready = FakeWorkletNode.prototype;
+    vi.spyOn(Ready, 'connect').mockImplementationOnce(() => { throw loadError(); });
+    expect(await settled(synths.init(context))).toBe('failed');
+    expect(await settled(synths.init(context))).toBe('ready');
+    expect(synths.isReady).toBe(true);
   });
 
   // Each of these waited forever: the start had failed, and nobody told the one who waits.

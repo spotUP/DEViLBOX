@@ -1,5 +1,7 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { RetryableStart } from '@engine/wasm/RetryableStart';
+import { createWASMAssetsCache, loadWASMAssets } from '@engine/wasm/WASMSingletonBase';
 import type {
   FalconConfig,
   SlaughterConfig,
@@ -40,15 +42,16 @@ export class WaveSabreSynth implements DevilboxSynth {
   /** Live voice report for the editor curves' markers (wasmVoiceStatus.ts). */
   readonly voiceHub = new WasmVoiceHub((m) => this.workletNode?.port.postMessage(m));
   private readonly unregisterVoiceHub: () => void;
-  private static loadedContexts: WeakSet<AudioContext> = new WeakSet();
-  private static initPromises: WeakMap<AudioContext, Promise<void>> = new WeakMap();
+  private static cache = createWASMAssetsCache();
 
   public synthType: WaveSabreSynthType;
   public config: FalconConfig | SlaughterConfig;
   public audioContext: AudioContext;
   private _disposed: boolean = false;
-  private _initPromise: Promise<void>;
-  private _resolveInit: (() => void) | null = null;
+  private readonly start = new RetryableStart(() => this.initialize(), () => {
+    endWorklet(this.workletNode);
+    this.workletNode = null;
+  });
   private _pendingParams: Array<{ index: number; value: number }> = [];
   private _pendingChunk: ArrayBuffer | null = null;
 
@@ -65,119 +68,95 @@ export class WaveSabreSynth implements DevilboxSynth {
     // Falcon and Slaughter have their own curves, so their voices are reported under their own names
     this.unregisterVoiceHub = registerVoiceHub(synthType === 'slaughter' ? 'WaveSabreSlaughter' : 'WaveSabreFalcon', this.voiceHub);
 
-    this._initPromise = new Promise<void>((resolve) => {
-      this._resolveInit = resolve;
-    });
-
-    this.initialize();
+    this.start.begin();
   }
 
   private async initialize(): Promise<void> {
-    try {
-      const ctx = this.audioContext;
+    const ctx = this.audioContext;
 
-      // Load worklet module if not already loaded
-      if (!WaveSabreSynth.loadedContexts.has(ctx)) {
-        let initPromise = WaveSabreSynth.initPromises.get(ctx);
-        if (!initPromise) {
-          initPromise = ctx.audioWorklet.addModule('/wavesabre/WaveSabre.worklet.js');
-          WaveSabreSynth.initPromises.set(ctx, initPromise);
+    const { cache } = WaveSabreSynth;
+    await loadWASMAssets(ctx, cache, {
+      dir: 'wavesabre', workletFile: 'WaveSabre.worklet.js', wasmFile: 'WaveSabreSynth.wasm',
+      jsFile: 'WaveSabreSynth.js', transformJS: (code) => code,
+    });
+    if (this._disposed) return;
+
+    // Create worklet node
+    this.workletNode = new AudioWorkletNode(ctx, 'wavesabre-processor', {
+      numberOfInputs: 0,
+      numberOfOutputs: 1,
+      outputChannelCount: [2],
+    });
+
+    // Handle messages from worklet
+    this.workletNode.port.onmessage = (e) => {
+      if (this.voiceHub.handleMessage(e.data)) return;
+      const { type, error } = e.data;
+      if (type === 'ready') {
+        this.voiceHub.resume();
+        // For adultery, load GM DLS data before applying params
+        if (this.synthType === 'adultery') {
+          this.loadGmDlsAndApplyParams();
+        } else if (this._pendingChunk) {
+          // XRNS chunk takes priority - it contains the full preset state
+          this.workletNode?.port.postMessage({
+            type: 'setChunk',
+            data: { chunk: this._pendingChunk },
+          });
+          this._pendingChunk = null;
+          this._pendingParams = []; // Chunk includes params, don't send separately
+        } else if (this._pendingParams.length > 0) {
+          // Send individual params if no chunk
+          for (const { index, value } of this._pendingParams) {
+            this.workletNode?.port.postMessage({
+              type: 'setParameter',
+              data: { index, value },
+            });
+          }
+          this._pendingParams = [];
+        } else {
+          this.applyConfig(this.config);
         }
-        await initPromise;
-        WaveSabreSynth.loadedContexts.add(ctx);
+
+        this.start.done();
+      } else if (type === 'gmdlsLoaded') {
+        // Now apply pending XRNS params (which include SampleIndex)
+        if (this._pendingChunk) {
+          this.workletNode?.port.postMessage({
+            type: 'setChunk',
+            data: { chunk: this._pendingChunk },
+          });
+          this._pendingChunk = null;
+          this._pendingParams = [];
+        } else if (this._pendingParams.length > 0) {
+          for (const { index, value } of this._pendingParams) {
+            this.workletNode?.port.postMessage({
+              type: 'setParameter',
+              data: { index, value },
+            });
+          }
+          this._pendingParams = [];
+        }
+      } else if (type === 'error') {
+        console.error('[WaveSabreSynth] WASM error:', error);
+        this.start.fail(new Error(String(error)));
       }
+    };
 
-      // Create worklet node
-      this.workletNode = new AudioWorkletNode(ctx, 'wavesabre-processor', {
-        numberOfInputs: 0,
-        numberOfOutputs: 1,
-        outputChannelCount: [2],
-      });
+    // Connect to output
+    this.workletNode.connect(this.output);
 
-      // Handle messages from worklet
-      this.workletNode.port.onmessage = (e) => {
-        if (this.voiceHub.handleMessage(e.data)) return;
-        const { type, error } = e.data;
-        if (type === 'ready') {
-          this.voiceHub.resume();
-          // For adultery, load GM DLS data before applying params
-          if (this.synthType === 'adultery') {
-            this.loadGmDlsAndApplyParams();
-          } else if (this._pendingChunk) {
-            // XRNS chunk takes priority - it contains the full preset state
-            this.workletNode?.port.postMessage({
-              type: 'setChunk',
-              data: { chunk: this._pendingChunk },
-            });
-            this._pendingChunk = null;
-            this._pendingParams = []; // Chunk includes params, don't send separately
-          } else if (this._pendingParams.length > 0) {
-            // Send individual params if no chunk
-            for (const { index, value } of this._pendingParams) {
-              this.workletNode?.port.postMessage({
-                type: 'setParameter',
-                data: { index, value },
-              });
-            }
-            this._pendingParams = [];
-          } else {
-            this.applyConfig(this.config);
-          }
-
-          if (this._resolveInit) {
-            this._resolveInit();
-            this._resolveInit = null;
-          }
-        } else if (type === 'gmdlsLoaded') {
-          // Now apply pending XRNS params (which include SampleIndex)
-          if (this._pendingChunk) {
-            this.workletNode?.port.postMessage({
-              type: 'setChunk',
-              data: { chunk: this._pendingChunk },
-            });
-            this._pendingChunk = null;
-            this._pendingParams = [];
-          } else if (this._pendingParams.length > 0) {
-            for (const { index, value } of this._pendingParams) {
-              this.workletNode?.port.postMessage({
-                type: 'setParameter',
-                data: { index, value },
-              });
-            }
-            this._pendingParams = [];
-          }
-        } else if (type === 'error') {
-          console.error('[WaveSabreSynth] WASM error:', error);
-        }
-      };
-
-      // Connect to output
-      this.workletNode.connect(this.output);
-
-      // Load WASM + JS
-      const [wasmRes, jsRes] = await Promise.all([
-        fetch('/wavesabre/WaveSabreSynth.wasm'),
-        fetch('/wavesabre/WaveSabreSynth.js'),
-      ]);
-      const [wasmBinary, jsText] = await Promise.all([
-        wasmRes.arrayBuffer(),
-        jsRes.text(),  // Decode as text in main thread (worklet doesn't have TextDecoder)
-      ]);
-
-      this.workletNode.port.postMessage({
-        type: 'init',
-        data: {
-          wasmBytes: { wasmBinary, jsCode: jsText },
-          synthType: this.synthType,
-        },
-      });
-    } catch (err) {
-      console.error('[WaveSabreSynth] Failed to initialize:', err);
-    }
+    this.workletNode.port.postMessage({
+      type: 'init',
+      data: {
+        wasmBytes: { wasmBinary: cache.wasmBinary, jsCode: cache.jsCode },
+        synthType: this.synthType,
+      },
+    });
   }
 
   async ready(): Promise<void> {
-    return this._initPromise;
+    return this.start.ready();
   }
 
   /** Alias for ready() - used by InstrumentFactory */
@@ -371,6 +350,7 @@ export class WaveSabreSynth implements DevilboxSynth {
     this.unregisterVoiceHub();
     if (this._disposed) return;
     this._disposed = true;
+    this.start.stop();
 
     if (this.workletNode) {
       endWorklet(this.workletNode);

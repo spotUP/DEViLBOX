@@ -5,6 +5,8 @@
 
 import type { DevilboxSynth } from '@/types/synth';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { RetryableStart } from '@engine/wasm/RetryableStart';
+import { createWASMAssetsCache, loadWASMAssets } from '@engine/wasm/WASMSingletonBase';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import type { OplVoiceStatus } from './oplVoiceStatus';
 import { levelToTotalLevel } from './oplLevel';
@@ -16,11 +18,7 @@ export class OPL3Synth implements DevilboxSynth {
   readonly output: GainNode;
 
   private workletNode: AudioWorkletNode | null = null;
-  private static loadedContexts = new WeakSet<AudioContext>();
-  private static initPromises = new WeakMap<AudioContext, Promise<void>>();
-  private static wasmCache: { wasmBinary: ArrayBuffer; jsCode: string } | null = null;
-  private static wasmFetchPromise: Promise<{ wasmBinary: ArrayBuffer; jsCode: string }> | null = null;
-
+  private static cache = createWASMAssetsCache();
   /** Every live instance, and who watches their voices (the editor's curve markers). */
   private static instances = new Set<OPL3Synth>();
   private static voiceListeners = new Set<(status: OplVoiceStatus) => void>();
@@ -40,6 +38,10 @@ export class OPL3Synth implements DevilboxSynth {
 
   private audioContext: AudioContext;
   private _disposed = false;
+  private readonly start = new RetryableStart(() => this.initWorklet(), () => {
+    endWorklet(this.workletNode);
+    this.workletNode = null;
+  });
   private _ready = false;
   private _pendingMessages: Array<Record<string, unknown>> = [];
   private _channelIndex = -1; // -1 = keyboard mode, 0+ = tracker channel
@@ -53,84 +55,55 @@ export class OPL3Synth implements DevilboxSynth {
     this.output.gain.value = 0; // Muted until first note trigger
     OPL3Synth.instances.add(this);
     if (OPL3Synth.voiceListeners.size > 0) this.send({ type: 'watchVoices', on: true });
-    this._initPromise = this.initWorklet();
     this.setPatchRegisters(this.packRegisters());
+    this.setDetune(config?.detune ?? 0);
+    this.start.begin();
   }
-
-  private _initPromise: Promise<void>;
 
   /** Wait until the AudioWorklet + WASM are loaded and ready */
   async ensureInitialized(): Promise<void> {
-    await this._initPromise;
+    await this.start.ready();
   }
 
-  private async initWorklet() {
-    try {
-      const [, assets] = await Promise.all([
-        OPL3Synth.ensureModuleLoaded(this.audioContext),
-        OPL3Synth.fetchWasmAssets(),
-      ]);
+  private loadAssets(): Promise<void> {
+    return loadWASMAssets(this.audioContext, OPL3Synth.cache, {
+      dir: 'opl3', workletFile: 'OPL3.worklet.js', wasmFile: 'OPL3.wasm', jsFile: 'OPL3.js',
+      transformJS: (code) => code.replace(/import\.meta\.url/g, "'.'"),
+    });
+  }
 
-      this.workletNode = new AudioWorkletNode(this.audioContext, 'opl3-processor', {
-        numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2],
-      });
+  private async initWorklet(): Promise<void> {
+    await this.loadAssets();
+    if (this._disposed) return;
 
-      this.workletNode.port.onmessage = (e) => {
-        if (e.data.type === 'ready') {
-          this._ready = true;
-          for (const msg of this._pendingMessages) this.workletNode?.port.postMessage(msg);
-          this._pendingMessages = [];
-        } else if (e.data.type === 'voiceStatus') {
-          for (const cb of OPL3Synth.voiceListeners) cb({ channels: e.data.channels, lfo: e.data.lfo });
-        } else if (e.data.type === 'error') {
-          console.error('[OPL3]', e.data.message);
-        }
-      };
+    this.workletNode = new AudioWorkletNode(this.audioContext, 'opl3-processor', {
+      numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2],
+    });
 
-      this.workletNode.connect(this.output);
-      this.workletNode.port.postMessage({
-        type: 'init', sampleRate: this.audioContext.sampleRate,
-        wasmBinary: assets.wasmBinary, jsCode: assets.jsCode,
-      });
-    } catch (err) {
-      console.error('[OPL3] Init failed:', err);
-    }
+    this.workletNode.port.onmessage = (e) => {
+      if (e.data.type === 'ready') {
+        this._ready = true;
+        for (const msg of this._pendingMessages) this.workletNode?.port.postMessage(msg);
+        this._pendingMessages = [];
+        this.start.done();
+      } else if (e.data.type === 'voiceStatus') {
+        for (const cb of OPL3Synth.voiceListeners) cb({ channels: e.data.channels, lfo: e.data.lfo });
+      } else if (e.data.type === 'error') {
+        console.error('[OPL3]', e.data.message);
+        this.start.fail(new Error(String(e.data.message)));
+      }
+    };
+
+    this.workletNode.connect(this.output);
+    this.workletNode.port.postMessage({
+      type: 'init', sampleRate: this.audioContext.sampleRate,
+      wasmBinary: OPL3Synth.cache.wasmBinary, jsCode: OPL3Synth.cache.jsCode,
+    });
   }
 
   private send(msg: Record<string, unknown>) {
     if (this._ready && this.workletNode) this.workletNode.port.postMessage(msg);
     else this._pendingMessages.push(msg);
-  }
-
-  private static async ensureModuleLoaded(ctx: AudioContext): Promise<void> {
-    if (OPL3Synth.loadedContexts.has(ctx)) return;
-    let p = OPL3Synth.initPromises.get(ctx);
-    if (p) return p;
-    p = (async () => {
-      const baseUrl = import.meta.env.BASE_URL || '/';
-      await ctx.audioWorklet.addModule(`${baseUrl}opl3/OPL3.worklet.js`);
-      OPL3Synth.loadedContexts.add(ctx);
-    })();
-    OPL3Synth.initPromises.set(ctx, p);
-    return p;
-  }
-
-  private static async fetchWasmAssets(): Promise<{ wasmBinary: ArrayBuffer; jsCode: string }> {
-    if (OPL3Synth.wasmCache) return OPL3Synth.wasmCache;
-    if (OPL3Synth.wasmFetchPromise) return OPL3Synth.wasmFetchPromise;
-    OPL3Synth.wasmFetchPromise = (async () => {
-      const baseUrl = import.meta.env.BASE_URL || '/';
-      const [wasmResp, jsResp] = await Promise.all([
-        fetch(`${baseUrl}opl3/OPL3.wasm`), fetch(`${baseUrl}opl3/OPL3.js`),
-      ]);
-      const wasmBinary = await wasmResp.arrayBuffer();
-      let jsCode = await jsResp.text();
-      jsCode = jsCode.replace(/import\.meta\.url/g, "'.'");
-      const result = { wasmBinary, jsCode };
-      OPL3Synth.wasmCache = result;
-      return result;
-    })();
-    return OPL3Synth.wasmFetchPromise;
   }
 
   private _currentMidiNote = 69;
@@ -186,8 +159,19 @@ export class OPL3Synth implements DevilboxSynth {
     this._channelIndex = ch;
   }
 
+  private bendSemitones = 0;
+  /** The instrument's own tuning (OPL3Config.detune); the chip has one bend for all its voices, so both are sent as a sum. */
+  private detuneCents = 0;
+
   pitchBend(semitones: number) {
-    this.send({ type: 'pitchBend', semitones });
+    this.bendSemitones = semitones;
+    this.send({ type: 'pitchBend', semitones: semitones + this.detuneCents / 100 });
+  }
+
+  private setDetune(cents: number): void {
+    if (cents === this.detuneCents) return;
+    this.detuneCents = cents;
+    this.pitchBend(this.bendSemitones);
   }
 
   /**
@@ -248,6 +232,7 @@ export class OPL3Synth implements DevilboxSynth {
   applyPatch(params: Record<string, number>) {
     this.setState(params);
     this.setPatchRegisters(this.packRegisters());
+    this.setDetune(params.detune ?? 0);
   }
 
   /** The instrument's `opl3` config (the store's edit path, updateComplexSynthParameters, calls this on every knob and preset change). */
@@ -271,6 +256,7 @@ export class OPL3Synth implements DevilboxSynth {
   dispose() {
     if (this._disposed) return;
     this._disposed = true;
+    this.start.stop();
     OPL3Synth.instances.delete(this);
     if (this.workletNode) {
       endWorklet(this.workletNode);

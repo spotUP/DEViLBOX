@@ -4,6 +4,8 @@
  */
 import type { DevilboxSynth } from '@/types/synth';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { RetryableStart } from '@engine/wasm/RetryableStart';
+import { createWASMAssetsCache, loadWASMAssets } from '@engine/wasm/WASMSingletonBase';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { WasmVoiceHub, registerVoiceHub } from '@/engine/voiceStatus/wasmVoiceStatus';
 import {
@@ -22,14 +24,15 @@ export class TunefishSynth implements DevilboxSynth {
   /** Live voice report for the editor curves' markers (wasmVoiceStatus.ts). */
   readonly voiceHub = new WasmVoiceHub((m) => this.workletNode?.port.postMessage(m));
   private readonly unregisterVoiceHub: () => void;
-  private static loadedContexts: WeakSet<AudioContext> = new WeakSet();
-  private static initPromises: WeakMap<AudioContext, Promise<void>> = new WeakMap();
+  private static cache = createWASMAssetsCache();
 
   public config: TunefishInstrumentConfig;
   public audioContext: AudioContext;
   private _disposed: boolean = false;
-  private _initPromise: Promise<void>;
-  private _resolveInit: (() => void) | null = null;
+  private readonly start = new RetryableStart(() => this.initialize(), () => {
+    endWorklet(this.workletNode);
+    this.workletNode = null;
+  });
   private _pendingParams: Array<{ index: number; value: number }> = [];
   private numParams: number = TunefishParam.PARAM_COUNT;
   /** The instrument brought its own config (saved or preset-imported), so it is sent on ready even after the full array. */
@@ -42,96 +45,73 @@ export class TunefishSynth implements DevilboxSynth {
     this.output = this.audioContext.createGain();
     this.unregisterVoiceHub = registerVoiceHub('TunefishSynth', this.voiceHub);
 
-    this._initPromise = new Promise<void>((resolve) => {
-      this._resolveInit = resolve;
-    });
-
-    this.initialize();
+    this.start.begin();
   }
 
   private async initialize(): Promise<void> {
-    try {
-      const ctx = this.audioContext;
+    const ctx = this.audioContext;
 
-      // Load worklet module if not already loaded
-      if (!TunefishSynth.loadedContexts.has(ctx)) {
-        let initPromise = TunefishSynth.initPromises.get(ctx);
-        if (!initPromise) {
-          // Add cache-busting query param
-          initPromise = ctx.audioWorklet.addModule('/tunefish/Tunefish.worklet.js?v=' + Date.now());
-          TunefishSynth.initPromises.set(ctx, initPromise);
+    const { cache } = TunefishSynth;
+    await loadWASMAssets(ctx, cache, {
+      dir: 'tunefish', workletFile: 'Tunefish.worklet.js', wasmFile: 'TunefishSynth.wasm',
+      jsFile: 'TunefishSynth.js', transformJS: (code) => code,
+    });
+    if (this._disposed) return;
+
+    // Create worklet node
+    this.workletNode = new AudioWorkletNode(ctx, 'tunefish-processor', {
+      numberOfInputs: 0,
+      numberOfOutputs: 1,
+      outputChannelCount: [2],
+    });
+
+    // Handle messages from worklet
+    this.workletNode.port.onmessage = (e) => {
+      if (this.voiceHub.handleMessage(e.data)) return;
+      const { type, error, numParams } = e.data;
+      if (type === 'ready') {
+        this.voiceHub.resume();
+        if (numParams) {
+          this.numParams = numParams;
         }
-        await initPromise;
-        TunefishSynth.loadedContexts.add(ctx);
+
+        // Send pending params (from XRNS import or early setParameters calls)
+        const hadFullArray = this._pendingParams.length >= this.numParams;
+        // Single changes made while the engine loaded go on top of the config, not instead of it
+        if (!hadFullArray) this.applyConfig(this.config);
+        for (const { index, value } of this._pendingParams) {
+          this.workletNode?.port.postMessage({
+            type: 'setParameter',
+            data: { index, value },
+          });
+        }
+        this._pendingParams = [];
+
+        // The full array (XRNS / preset xrns.parameters) beats the default config, never an instrument's own config
+        if (hadFullArray && this._hasConfig) {
+          this.applyConfig(this.config);
+        }
+
+        this.start.done();
+      } else if (type === 'error') {
+        console.error('[TunefishSynth] WASM error:', error);
+        this.start.fail(new Error(String(error)));
       }
+    };
 
-      // Create worklet node
-      this.workletNode = new AudioWorkletNode(ctx, 'tunefish-processor', {
-        numberOfInputs: 0,
-        numberOfOutputs: 1,
-        outputChannelCount: [2],
-      });
+    // Connect to output
+    this.workletNode.connect(this.output);
 
-      // Handle messages from worklet
-      this.workletNode.port.onmessage = (e) => {
-        if (this.voiceHub.handleMessage(e.data)) return;
-        const { type, error, numParams } = e.data;
-        if (type === 'ready') {
-          this.voiceHub.resume();
-          if (numParams) {
-            this.numParams = numParams;
-          }
-
-          // Send pending params (from XRNS import or early setParameters calls)
-          const hadPendingParams = this._pendingParams.length > 0;
-          for (const { index, value } of this._pendingParams) {
-            this.workletNode?.port.postMessage({
-              type: 'setParameter',
-              data: { index, value },
-            });
-          }
-          this._pendingParams = [];
-
-          // The full array (XRNS / preset xrns.parameters) beats the default config, never an instrument's own config
-          if (!hadPendingParams || this._hasConfig) {
-            this.applyConfig(this.config);
-          }
-
-          if (this._resolveInit) {
-            this._resolveInit();
-            this._resolveInit = null;
-          }
-        } else if (type === 'error') {
-          console.error('[TunefishSynth] WASM error:', error);
-        }
-      };
-
-      // Connect to output
-      this.workletNode.connect(this.output);
-
-      // Load WASM + JS
-      const [wasmRes, jsRes] = await Promise.all([
-        fetch('/tunefish/TunefishSynth.wasm'),
-        fetch('/tunefish/TunefishSynth.js'),
-      ]);
-      const [wasmBinary, jsText] = await Promise.all([
-        wasmRes.arrayBuffer(),
-        jsRes.text(),  // Decode as text in main thread (worklet doesn't have TextDecoder)
-      ]);
-
-      this.workletNode.port.postMessage({
-        type: 'init',
-        data: {
-          wasmBytes: { wasmBinary, jsCode: jsText },
-        },
-      });
-    } catch (err) {
-      console.error('[TunefishSynth] Failed to initialize:', err);
-    }
+    this.workletNode.port.postMessage({
+      type: 'init',
+      data: {
+        wasmBytes: { wasmBinary: cache.wasmBinary, jsCode: cache.jsCode },
+      },
+    });
   }
 
   async ready(): Promise<void> {
-    return this._initPromise;
+    return this.start.ready();
   }
 
   /** Alias for ready() - used by InstrumentFactory */
@@ -343,6 +323,7 @@ export class TunefishSynth implements DevilboxSynth {
     this.unregisterVoiceHub();
     if (this._disposed) return;
     this._disposed = true;
+    this.start.stop();
 
     if (this.workletNode) {
       endWorklet(this.workletNode);

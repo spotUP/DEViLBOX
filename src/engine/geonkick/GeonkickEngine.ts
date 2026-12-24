@@ -94,19 +94,11 @@ export class GeonkickEngine extends WASMSingletonBase {
   private static instance: GeonkickEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
 
-  private _rejectInit: ((err: Error) => void) | null = null;
-
   /** A synth, not a song's player: the preset import reads it without a song. */
   override get outlivesSong(): boolean { return true; }
 
   private constructor() {
     super();
-    // Replace the base class's init promise with one that also holds a reject
-    // handle (so worklet errors during init can reject() the consumer's ready()).
-    this._initPromise = new Promise<void>((resolve, reject) => {
-      this._resolveInit = resolve;
-      this._rejectInit = reject;
-    });
     this.initialize(GeonkickEngine.cache);
   }
 
@@ -151,8 +143,7 @@ export class GeonkickEngine extends WASMSingletonBase {
         this._resolveInit = null;
       } else if (data.type === 'error') {
         console.error('[GeonkickEngine] worklet error:', data.message);
-        this._rejectInit?.(new Error(data.message));
-        this._rejectInit = null;
+        this._failInit?.(new Error(data.message));
       }
     };
 

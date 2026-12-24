@@ -18,6 +18,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { RetryableStart } from '@engine/wasm/RetryableStart';
 
 // ─── Param indices (must match VL1.worklet.js setParam) ──────────────────────
 
@@ -329,76 +330,68 @@ export class VL1SynthEngine implements DevilboxSynth {
 
   private static isWorkletLoaded = false;
   private static workletLoadPromise: Promise<void> | null = null;
-  private _initPromise: Promise<void>;
+  private readonly start = new RetryableStart(() => this.initialize(), () => {
+    endWorklet(this._worklet);
+    this._worklet = null;
+  });
+  private _disposed = false;
 
   constructor(config: Partial<VL1Config> = {}) {
     this.output = getDevilboxAudioContext().createGain();
     this.config = { ...DEFAULT_VL1, ...config };
-    this._initPromise = this.initialize();
+    this.start.begin();
   }
 
   public async ensureInitialized(): Promise<void> {
-    return this._initPromise;
+    return this.start.ready();
   }
 
   private async initialize(): Promise<void> {
-    try {
-      const rawContext = getDevilboxAudioContext();
-      const baseUrl = import.meta.env.BASE_URL || '/';
+    const rawContext = getDevilboxAudioContext();
+    const baseUrl = import.meta.env.BASE_URL || '/';
 
-      if (!VL1SynthEngine.isWorkletLoaded) {
-        if (!VL1SynthEngine.workletLoadPromise) {
-          VL1SynthEngine.workletLoadPromise = rawContext.audioWorklet.addModule(
-            `${baseUrl}vl1/VL1.worklet.js`
-          );
-        }
-        await VL1SynthEngine.workletLoadPromise;
-        VL1SynthEngine.isWorkletLoaded = true;
-      }
-
-      this._worklet = new AudioWorkletNode(rawContext, 'vl1-processor', {
-        outputChannelCount: [2],
-        numberOfOutputs: 1,
-        processorOptions: { sampleRate: rawContext.sampleRate },
-      });
-
-      // ensureInitialized() must not resolve before the worklet reports ready:
-      // applyConfig() and the param push are no-ops until then.
-      let markReady!: () => void;
-      let failReady!: (err: Error) => void;
-      const ready = new Promise<void>((resolve, reject) => { markReady = resolve; failReady = reject; });
-
-      this._worklet.port.onmessage = (event) => {
-        if (event.data.type === 'ready') {
-          console.log('[VL1Synth] Worklet ready');
-          this.isInitialized = true;
-          // A fresh worklet runs on its own hardcoded defaults (envelope sustain etc.
-          // that are silent), so push the FULL config. applyConfig() diffs against
-          // this.config, which already equals the config and would send nothing.
-          this.pushFullConfig();
-          for (const { note, velocity } of this.pendingNotes) {
-            this._worklet!.port.postMessage({ type: 'noteOn', note, velocity });
-          }
-          this.pendingNotes = [];
-          markReady();
-        } else if (event.data.type === 'error') {
-          console.error('[VL1Synth] Worklet error:', event.data.error);
-          failReady(new Error(`VL1 worklet error: ${event.data.error}`));
-        }
-      };
-
-      this._worklet.connect(this.output);
-
-      // Keepalive connection
-      try {
-        connectKeepalive(this._worklet, rawContext);
-      } catch { /* keepalive failed */ }
-
-      await ready;
-    } catch (error) {
-      console.error('Failed to initialize VL1Synth:', error);
-      throw error;
+    if (!VL1SynthEngine.isWorkletLoaded) {
+      VL1SynthEngine.workletLoadPromise ??= rawContext.audioWorklet.addModule(`${baseUrl}vl1/VL1.worklet.js`)
+        .finally(() => { VL1SynthEngine.workletLoadPromise = null; });
+      await VL1SynthEngine.workletLoadPromise;
+      VL1SynthEngine.isWorkletLoaded = true;
     }
+    if (this._disposed) return;
+
+    this._worklet = new AudioWorkletNode(rawContext, 'vl1-processor', {
+      outputChannelCount: [2],
+      numberOfOutputs: 1,
+      processorOptions: { sampleRate: rawContext.sampleRate },
+    });
+
+    // ensureInitialized() must not resolve before the worklet reports ready:
+    // applyConfig() and the param push are no-ops until then.
+
+    this._worklet.port.onmessage = (event) => {
+      if (event.data.type === 'ready') {
+        console.log('[VL1Synth] Worklet ready');
+        this.isInitialized = true;
+        // A fresh worklet runs on its own hardcoded defaults (envelope sustain etc.
+        // that are silent), so push the FULL config. applyConfig() diffs against
+        // this.config, which already equals the config and would send nothing.
+        this.pushFullConfig();
+        for (const { note, velocity } of this.pendingNotes) {
+          this._worklet!.port.postMessage({ type: 'noteOn', note, velocity });
+        }
+        this.pendingNotes = [];
+        this.start.done();
+      } else if (event.data.type === 'error') {
+        console.error('[VL1Synth] Worklet error:', event.data.error);
+        this.start.fail(new Error(`VL1 worklet error: ${event.data.error}`));
+      }
+    };
+
+    this._worklet.connect(this.output);
+
+    // Keepalive connection
+    try {
+      connectKeepalive(this._worklet, rawContext);
+    } catch { /* keepalive failed */ }
   }
 
   /** Send every parameter to the worklet, regardless of what was sent before. */
@@ -484,6 +477,8 @@ export class VL1SynthEngine implements DevilboxSynth {
   }
 
   dispose(): void {
+    this._disposed = true;
+    this.start.stop();
     if (this._worklet) {
       endWorklet(this._worklet);
       this._worklet = null;

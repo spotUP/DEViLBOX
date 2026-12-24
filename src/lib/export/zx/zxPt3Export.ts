@@ -77,8 +77,8 @@ export async function liveAyModule(fallback: AyScrambleTarget = 'zx128'): Promis
   ]);
   const song = liveTrackerSong();
   if (song.furnaceNative && song.furnaceFileData) {
-    const { exportNativeSong } = await import('../nativeExportRouter');
-    const file = await exportNativeSong(song);
+    const { exportNativeFile } = await import('../moduleExportService');
+    const file = await exportNativeFile();
     const module = file && await parseFurnaceSong(file.data.slice().buffer);
     if (module && module.systems.length === 1 && module.systems[0] === AY_CHIP) return { module, subsong: song.furnaceActiveSubsong ?? 0, warnings: file.warnings };
   }

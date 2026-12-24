@@ -36,7 +36,9 @@ export class CheeseCutterEngine {
   private _muteMask = 0;
   private _unsubSidModel: (() => void) | null = null;
   private readyResolve: (() => void) | null = null;
-  private readyPromise: Promise<void>;
+  private readyReject: ((err: unknown) => void) | null = null;
+  private readyPromise!: Promise<void>;
+  private startFailed = false;
   private _sidRegsCallback: ((regs: Uint8Array) => void) | null = null;
   private _onSidDiffs: ((diffs: Uint8Array) => void) | null = null;
   /** SID Hardware Output live: register diffs go to the board, software output muted. */
@@ -55,13 +57,25 @@ export class CheeseCutterEngine {
   }
 
   private constructor() {
-    this.readyPromise = new Promise(resolve => { this.readyResolve = resolve; });
+    this.newReadyPromise();
     // A SID Settings change, or a new song's stored model, reaches the playing engine.
     const push = () => this.setSidModel(ccSidModel());
     const unsubSettings = useSettingsStore.subscribe((s, p) => { if (s.sidChipModel !== p.sidChipModel) push(); });
     const unsubSong = useCheeseCutterStore.subscribe((s, p) => { if (s.sidModel !== p.sidModel) push(); });
     this._unsubSidModel = () => { unsubSettings(); unsubSong(); };
     this._unsubHardware = followSIDHardware((on) => this.setHardwareOutput(on));
+  }
+
+  private newReadyPromise(): void {
+    this.startFailed = false;
+    this.readyPromise = new Promise((resolve, reject) => { this.readyResolve = resolve; this.readyReject = reject; });
+    this.readyPromise.catch(() => { /* reported by init() or the worklet; whoever waits on ready() gets it too */ });
+  }
+
+  /** Whoever waits on ready() is told; the next init() starts again. */
+  private failStart(err: unknown): void {
+    this.startFailed = true;
+    this.readyReject?.(err);
   }
 
   /** Follows SID Hardware Output: diffs to the board and software muted while it is on. */
@@ -92,6 +106,20 @@ export class CheeseCutterEngine {
   async ready(): Promise<void> { return this.readyPromise; }
 
   async init(): Promise<void> {
+    if (this.startFailed) {
+      endWorklet(this.workletNode);
+      this.workletNode = null;
+      this.newReadyPromise();
+    }
+    try {
+      await this.start();
+    } catch (err) {
+      this.failStart(err);
+      throw err;
+    }
+  }
+
+  private async start(): Promise<void> {
     const audioCtx = getDevilboxAudioContext();
     if (!audioCtx) throw new Error('No AudioContext');
     this._audioContext = audioCtx;
@@ -109,6 +137,8 @@ export class CheeseCutterEngine {
           fetch(`${baseUrl}cheesecutter/CheeseCutter.wasm${CACHE_BUST}`),
           fetch(`${baseUrl}cheesecutter/CheeseCutter.js${CACHE_BUST}`),
         ]);
+        if (!wasmResp.ok) throw new Error(`Failed to load CheeseCutter.wasm: ${wasmResp.status}`);
+        if (!jsResp.ok) throw new Error(`Failed to load CheeseCutter.js: ${jsResp.status}`);
         const [wasmBinary, jsCodeRaw] = await Promise.all([
           wasmResp.arrayBuffer(),
           jsResp.text(),
@@ -116,6 +146,7 @@ export class CheeseCutterEngine {
         const jsCode = preprocessEmscriptenJS(jsCodeRaw, `${baseUrl}cheesecutter/`);
         return { wasmBinary, jsCode };
       })();
+      modulePromise.catch(() => { modulePromise = null; }); // the next init() fetches again
     }
 
     const { wasmBinary, jsCode } = await modulePromise;
@@ -147,6 +178,7 @@ export class CheeseCutterEngine {
         break;
       case 'error':
         console.error('[CheeseCutterEngine]', msg.error);
+        if (!this._ready) this.failStart(new Error(String(msg.error)));
         break;
       case 'playing':
         this._playing = true;

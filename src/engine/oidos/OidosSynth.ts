@@ -1,5 +1,7 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { RetryableStart } from '@engine/wasm/RetryableStart';
+import { createWASMAssetsCache, loadWASMAssets } from '@engine/wasm/WASMSingletonBase';
 import type { OidosConfig } from '@typedefs/oidosInstrument';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { WasmVoiceHub, registerVoiceHub } from '@/engine/voiceStatus/wasmVoiceStatus';
@@ -74,14 +76,15 @@ export class OidosSynth implements DevilboxSynth {
   /** Live voice report for the editor curves' markers (wasmVoiceStatus.ts). */
   readonly voiceHub = new WasmVoiceHub((m) => this.workletNode?.port.postMessage(m));
   private readonly unregisterVoiceHub: () => void;
-  private static loadedContexts: WeakSet<AudioContext> = new WeakSet();
-  private static initPromises: WeakMap<AudioContext, Promise<void>> = new WeakMap();
+  private static cache = createWASMAssetsCache();
 
   public config: OidosConfig = { ...DEFAULT_OIDOS_CONFIG };
   public audioContext: AudioContext;
   private _disposed: boolean = false;
-  private _initPromise: Promise<void>;
-  private _resolveInit: (() => void) | null = null;
+  private readonly start = new RetryableStart(() => this.initialize(), () => {
+    endWorklet(this.workletNode);
+    this.workletNode = null;
+  });
   private _pendingParams: Array<{ index: number; value: number }> = [];
 
   constructor() {
@@ -89,83 +92,61 @@ export class OidosSynth implements DevilboxSynth {
     this.output = this.audioContext.createGain();
     this.unregisterVoiceHub = registerVoiceHub('OidosSynth', this.voiceHub);
 
-    this._initPromise = new Promise<void>((resolve) => {
-      this._resolveInit = resolve;
-    });
-
-    this.initialize();
+    this.start.begin();
   }
 
   private async initialize(): Promise<void> {
-    try {
-      const ctx = this.audioContext;
+    const ctx = this.audioContext;
 
-      // Load worklet module if not already loaded for this context
-      if (!OidosSynth.loadedContexts.has(ctx)) {
-        let initPromise = OidosSynth.initPromises.get(ctx);
-        if (!initPromise) {
-          initPromise = ctx.audioWorklet.addModule('/oidos/Oidos.worklet.js');
-          OidosSynth.initPromises.set(ctx, initPromise);
+    const { cache } = OidosSynth;
+    await loadWASMAssets(ctx, cache, {
+      dir: 'oidos', workletFile: 'Oidos.worklet.js', wasmFile: 'Oidos.wasm',
+    });
+    if (this._disposed) return;
+
+    // Create worklet node
+    this.workletNode = new AudioWorkletNode(ctx, 'oidos-processor', {
+      numberOfInputs: 0,
+      numberOfOutputs: 1,
+      outputChannelCount: [2],
+    });
+
+    // Handle messages from worklet
+    this.workletNode.port.onmessage = (e) => {
+      if (this.voiceHub.handleMessage(e.data)) return;
+      const { type, error } = e.data;
+      if (type === 'ready') {
+        this.voiceHub.resume();
+        // Send any pending params
+        // Send pending params (from XRNS import)
+        // Changes made while the engine loaded go on top of the config, not instead of it
+        this.applyConfig(this.config);
+        for (const { index, value } of this._pendingParams) {
+          this.workletNode?.port.postMessage({
+            type: 'setParameter',
+            data: { index, value },
+          });
         }
-        await initPromise;
-        OidosSynth.loadedContexts.add(ctx);
+        this._pendingParams = [];
+
+        this.start.done();
+      } else if (type === 'error') {
+        console.error('[OidosSynth] WASM error:', error);
+        this.start.fail(new Error(String(error)));
       }
+    };
 
-      // Create worklet node
-      this.workletNode = new AudioWorkletNode(ctx, 'oidos-processor', {
-        numberOfInputs: 0,
-        numberOfOutputs: 1,
-        outputChannelCount: [2],
-      });
+    // Connect to output
+    this.workletNode.connect(this.output);
 
-      // Handle messages from worklet
-      this.workletNode.port.onmessage = (e) => {
-        if (this.voiceHub.handleMessage(e.data)) return;
-        const { type, error } = e.data;
-        if (type === 'ready') {
-          this.voiceHub.resume();
-          // Send any pending params
-          // Send pending params (from XRNS import)
-          const hadPendingParams = this._pendingParams.length > 0;
-          for (const { index, value } of this._pendingParams) {
-            this.workletNode?.port.postMessage({
-              type: 'setParameter',
-              data: { index, value },
-            });
-          }
-          this._pendingParams = [];
-
-          // Only apply initial config if no XRNS params were queued
-          if (!hadPendingParams) {
-            this.applyConfig(this.config);
-          }
-
-          if (this._resolveInit) {
-            this._resolveInit();
-            this._resolveInit = null;
-          }
-        } else if (type === 'error') {
-          console.error('[OidosSynth] WASM error:', error);
-        }
-      };
-
-      // Connect to output
-      this.workletNode.connect(this.output);
-
-      // Load WASM
-      const wasmResponse = await fetch('/oidos/Oidos.wasm');
-      const wasmBytes = await wasmResponse.arrayBuffer();
-      this.workletNode.port.postMessage({
-        type: 'init',
-        data: { wasmBytes },
-      });
-    } catch (err) {
-      console.error('[OidosSynth] Failed to initialize:', err);
-    }
+    this.workletNode.port.postMessage({
+      type: 'init',
+      data: { wasmBytes: cache.wasmBinary },
+    });
   }
 
   async ready(): Promise<void> {
-    return this._initPromise;
+    return this.start.ready();
   }
 
   /** Alias for ready() - used by InstrumentFactory */
@@ -296,6 +277,7 @@ export class OidosSynth implements DevilboxSynth {
     this.unregisterVoiceHub();
     if (this._disposed) return;
     this._disposed = true;
+    this.start.stop();
 
     if (this.workletNode) {
       endWorklet(this.workletNode);

@@ -2234,7 +2234,7 @@ export class ToneEngine {
       'FredSynth', 'HippelCoSoSynth', 'RobHubbardSynth', 'SteveTurnerSynth', 'HippelStSynth', 'MedleySynth', 'AProSysSynth', 'SynTrackerSynth', 'LMESynth', 'GlueMonSynth', 'MajorTomSynth', 'RonKlarenWasmSynth', 'StartrekkerAMSynth',
       'OctaMEDSynth', 'DavidWhittakerSynth', 'SunTronicSynth',
       'HivelySynth', 'KlysSynth', 'MAMEVASynth', 'UADESynth', 'UADEEditableSynth',
-      'WaveSabreSynth', 'OidosSynth', 'TunefishSynth', 'SunVoxModular',
+      'WaveSabreSynth', 'OidosSynth', 'TunefishSynth', 'SunVoxModular', 'VoodooWasmSynth',
       // Zynthian WASM synths — shared instances
       'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'VibeHost', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Dubplate', 'KWasub', 'LoafBreaker', 'Amsynth', 'RaffoSynth', 'CalfMono',
       'SetBfree', 'SynthV1', 'TalNoizeMaker', 'Aeolus', 'FluidSynth', 'Sfizz',

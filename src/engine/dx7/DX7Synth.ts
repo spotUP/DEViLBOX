@@ -6,6 +6,8 @@
 
 import type { DevilboxSynth } from '@/types/synth';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { RetryableStart } from '@engine/wasm/RetryableStart';
+import { createWASMAssetsCache, loadWASMAssets } from '@engine/wasm/WASMSingletonBase';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { DX7_LIBRARY_DIR } from './dx7Library';
 import { packDX7Voice } from './dx7sysex';
@@ -29,10 +31,7 @@ export class DX7Synth implements DevilboxSynth {
   private _trimTimer: ReturnType<typeof setTimeout> | undefined;
 
   private workletNode: AudioWorkletNode | null = null;
-  private static loadedContexts = new WeakSet<AudioContext>();
-  private static initPromises = new WeakMap<AudioContext, Promise<void>>();
-  private static wasmCache: { wasmBinary: ArrayBuffer; jsCode: string } | null = null;
-  private static wasmFetchPromise: Promise<{ wasmBinary: ArrayBuffer; jsCode: string }> | null = null;
+  private static cache = createWASMAssetsCache();
   private static patchManifest: DX7PatchManifest | null = null;
   private static manifestPromise: Promise<DX7PatchManifest | null> | null = null;
 
@@ -72,6 +71,10 @@ export class DX7Synth implements DevilboxSynth {
 
   private audioContext: AudioContext;
   private _disposed = false;
+  private readonly start = new RetryableStart(() => this.initWorklet(), () => {
+    endWorklet(this.workletNode);
+    this.workletNode = null;
+  });
   private _ready = false;
   private _wasmLoaded = false;
   private _pendingMessages: Array<Record<string, unknown>> = [];
@@ -79,8 +82,6 @@ export class DX7Synth implements DevilboxSynth {
   private _currentBankFile = '';
   private _currentVoice = 0;
   private _onPatchChange: ((bankFile: string, voiceIndex: number, voiceName: string) => void) | null = null;
-  private _resolveInit!: () => void;
-  private _initPromise: Promise<void>;
   private _vcedPresetName: string | undefined;
 
   private _libraryStart: { file: string; program: number } | undefined;
@@ -96,62 +97,62 @@ export class DX7Synth implements DevilboxSynth {
     this.trim = this.audioContext.createGain();
     this.trim.connect(this.output);
     this._vcedPresetName = vcedPreset;
-    this._initPromise = new Promise((resolve) => { this._resolveInit = resolve; });
     DX7Synth.instances.add(this);
     if (DX7Synth.voiceListeners.size > 0) this.send({ type: 'watchVoices', on: true });
-    this.initWorklet();
+    this.start.begin();
   }
 
   /** Wait for WASM + ROM to be fully initialized */
   async ensureInitialized(): Promise<void> {
-    return this._initPromise;
+    return this.start.ready();
   }
 
-  private async initWorklet() {
-    try {
-      const [, assets] = await Promise.all([
-        DX7Synth.ensureModuleLoaded(this.audioContext),
-        DX7Synth.fetchWasmAssets(),
-        DX7Synth.fetchPatchManifest(),
-      ]);
+  private loadAssets(): Promise<void> {
+    return loadWASMAssets(this.audioContext, DX7Synth.cache, {
+      dir: 'dx7', workletFile: 'DX7.worklet.js', wasmFile: 'DX7.wasm', jsFile: 'DX7.js',
+      transformJS: (code) => code.replace(/import\.meta\.url/g, "'.'"),
+    });
+  }
 
-      this.workletNode = new AudioWorkletNode(this.audioContext, 'dx7-processor', {
-        numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2],
-      });
+  private async initWorklet(): Promise<void> {
+    await Promise.all([this.loadAssets(), DX7Synth.fetchPatchManifest()]);
+    if (this._disposed) return;
 
-      this.workletNode.port.onmessage = (e) => {
-        const data = e.data;
-        if (data.type === 'ready') {
-          this._ready = true;
-          this._romLoaded = true;
-          for (const msg of this._pendingMessages) this.workletNode?.port.postMessage(msg);
-          this._pendingMessages = [];
-          // Load voices + patches, then resolve init when everything is ready
-          this._finishInit();
-        } else if (data.type === 'wasmLoaded') {
-          this._wasmLoaded = true;
-          this.tryAutoLoadRom();
-        } else if (data.type === 'error') {
-          console.error('[DX7]', data.message);
-        } else if (data.type === 'voiceStatus') {
-          for (const cb of DX7Synth.voiceListeners) cb({ voices: data.voices, lfo: data.lfo });
-        } else if (data.type === 'patchName') {
-          console.log(`[DX7] Patch ${data.index}: ${data.name}`);
-        } else if (data.type === 'debugInfo') {
-          console.log(`[DX7:DEBUG] State dump:`, data);
-        } else if (data.type === 'debugLoadResult') {
-          console.log(`[DX7:DEBUG] Load+check result:`, data);
-        }
-      };
+    this.workletNode = new AudioWorkletNode(this.audioContext, 'dx7-processor', {
+      numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2],
+    });
 
-      this.workletNode.connect(this.trim);
-      this.workletNode.port.postMessage({
-        type: 'init', sampleRate: this.audioContext.sampleRate,
-        wasmBinary: assets.wasmBinary, jsCode: assets.jsCode,
-      });
-    } catch (err) {
-      console.error('[DX7] Init failed:', err);
-    }
+    this.workletNode.port.onmessage = (e) => {
+      const data = e.data;
+      if (data.type === 'ready') {
+        this._ready = true;
+        this._romLoaded = true;
+        for (const msg of this._pendingMessages) this.workletNode?.port.postMessage(msg);
+        this._pendingMessages = [];
+        // Load voices + patches, then resolve init when everything is ready
+        this._finishInit();
+      } else if (data.type === 'wasmLoaded') {
+        this._wasmLoaded = true;
+        this.tryAutoLoadRom();
+      } else if (data.type === 'error') {
+        console.error('[DX7]', data.message);
+        if (!this._ready) this.start.fail(new Error(String(data.message)));
+      } else if (data.type === 'voiceStatus') {
+        for (const cb of DX7Synth.voiceListeners) cb({ voices: data.voices, lfo: data.lfo });
+      } else if (data.type === 'patchName') {
+        console.log(`[DX7] Patch ${data.index}: ${data.name}`);
+      } else if (data.type === 'debugInfo') {
+        console.log(`[DX7:DEBUG] State dump:`, data);
+      } else if (data.type === 'debugLoadResult') {
+        console.log(`[DX7:DEBUG] Load+check result:`, data);
+      }
+    };
+
+    this.workletNode.connect(this.trim);
+    this.workletNode.port.postMessage({
+      type: 'init', sampleRate: this.audioContext.sampleRate,
+      wasmBinary: DX7Synth.cache.wasmBinary, jsCode: DX7Synth.cache.jsCode,
+    });
   }
 
   /** Load first patch bank, then resolve ensureInitialized() */
@@ -177,7 +178,7 @@ export class DX7Synth implements DevilboxSynth {
       this._loadVcedPreset(this._vcedPresetName);
     }
 
-    this._resolveInit();
+    this.start.done();
   }
 
   /** Load a named VCED preset (156-byte single-voice patch) */
@@ -401,37 +402,6 @@ export class DX7Synth implements DevilboxSynth {
     else this._pendingMessages.push(msg);
   }
 
-  private static async ensureModuleLoaded(ctx: AudioContext): Promise<void> {
-    if (DX7Synth.loadedContexts.has(ctx)) return;
-    let p = DX7Synth.initPromises.get(ctx);
-    if (p) return p;
-    p = (async () => {
-      const baseUrl = import.meta.env.BASE_URL || '/';
-      await ctx.audioWorklet.addModule(`${baseUrl}dx7/DX7.worklet.js`);
-      DX7Synth.loadedContexts.add(ctx);
-    })();
-    DX7Synth.initPromises.set(ctx, p);
-    return p;
-  }
-
-  private static async fetchWasmAssets(): Promise<{ wasmBinary: ArrayBuffer; jsCode: string }> {
-    if (DX7Synth.wasmCache) return DX7Synth.wasmCache;
-    if (DX7Synth.wasmFetchPromise) return DX7Synth.wasmFetchPromise;
-    DX7Synth.wasmFetchPromise = (async () => {
-      const baseUrl = import.meta.env.BASE_URL || '/';
-      const [wasmResp, jsResp] = await Promise.all([
-        fetch(`${baseUrl}dx7/DX7.wasm`), fetch(`${baseUrl}dx7/DX7.js`),
-      ]);
-      const wasmBinary = await wasmResp.arrayBuffer();
-      let jsCode = await jsResp.text();
-      jsCode = jsCode.replace(/import\.meta\.url/g, "'.'");
-      const result = { wasmBinary, jsCode };
-      DX7Synth.wasmCache = result;
-      return result;
-    })();
-    return DX7Synth.wasmFetchPromise;
-  }
-
   private _currentMidiNote = 69;
 
   // `time` (AudioContext seconds) travels with the note: the worklet holds a note sent ahead until its frame,
@@ -550,6 +520,7 @@ export class DX7Synth implements DevilboxSynth {
   dispose() {
     if (this._disposed) return;
     this._disposed = true;
+    this.start.stop();
     DX7Synth.instances.delete(this);
     clearTimeout(this._trimTimer);
     if (this.workletNode) {

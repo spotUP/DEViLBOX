@@ -29,6 +29,8 @@ export const ALLOWED_CALLERS: readonly AllowedCaller[] = [
   { file: 'src/lib/song/openSong.ts', fn: 'route', callee: 'importModuleFile', count: 1, why: OPEN_SONG },
   { file: 'src/lib/song/openSong.ts', fn: 'openStoredSong', callee: 'applySong', count: 1, why: `${OPEN_SONG}: a song already in hand (restore, tab, sync, project load) is applied by the opener that owns the unload` },
   { file: 'src/lib/song/openSong.ts', fn: 'openDeckSong', callee: 'parseModuleToSong', count: 1, why: `${OPEN_SONG}: the deck target parses on the deck's own UADE engine and applies nothing` },
+  { file: 'src/dj-render/renderSong.ts', fn: 'renderSong', callee: 'applySong', count: 1, why: 'DJ song render owner: a hidden page of its own with empty stores, so there is no open song to unload' },
+  { file: 'src/engine/dj/DJPipeline.ts', fn: 'doSongRender', callee: 'parseModuleToSong', count: 1, why: 'DJ song render owner: reads the length of a DEViLBOX song whose bytes the deck loader already opened; applies nothing' },
   { file: 'src/lib/song/songBranches.ts', fn: 'importTrackerModuleUnloaded', callee: 'parseModuleToSong', count: 1, why: BRANCH },
   { file: 'src/lib/song/songBranches.ts', fn: 'importTrackerModuleUnloaded', callee: 'applySong', count: 1, why: BRANCH },
   { file: 'src/lib/song/songBranches.ts', fn: 'prepareModuleFile', callee: 'prepareModuleImport', count: 1, why: `${BRANCH}; prepareSong's one scan` },

@@ -29,6 +29,7 @@ import { PositionCallbacks, type EnginePositionUpdate } from '@engine/wasm/Posit
 import { pushChannelAudio } from '@/bridge/analysis/ChannelAudioTap';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { RetryableStart } from '@engine/wasm/RetryableStart';
 
 /** Per-channel scope window pushed to the visualizer (VU meters + scopes read
  *  the same store). 256 = the store's documented per-channel length. */
@@ -73,8 +74,10 @@ export class SunTronicSongEngine {
   readonly output: GainNode;
   private workletNode: AudioWorkletNode | null = null;
 
-  private _initPromise: Promise<void>;
-  private _resolveInit: (() => void) | null = null;
+  private readonly start = new RetryableStart(() => this.initialize(), () => {
+    endWorklet(this.workletNode);
+    this.workletNode = null;
+  });
   private _disposed = false;
   private _nodeReady = false;
 
@@ -108,9 +111,8 @@ export class SunTronicSongEngine {
   private constructor() {
     this.audioContext = getDevilboxAudioContext();
     this.output = this.audioContext.createGain();
-    this._initPromise = new Promise((resolve) => { this._resolveInit = resolve; });
     liveEngines.add(this);
-    void this.initialize();
+    this.start.begin();
   }
 
   static getInstance(): SunTronicSongEngine {
@@ -132,38 +134,31 @@ export class SunTronicSongEngine {
     return !!SunTronicSongEngine.instance && !SunTronicSongEngine.instance._disposed;
   }
 
-  ready(): Promise<void> { return this._initPromise; }
+  ready(): Promise<void> { return this.start.ready(); }
 
   private async initialize(): Promise<void> {
-    try {
-      const base = import.meta.env.BASE_URL || '/';
-      // Per-voice dub sends (DevilboxChannelOutputs) — loaded before the resampler.
-      try { await this.audioContext.audioWorklet.addModule(`${base}worklets/channel-outputs.js`); } catch { /* already loaded */ }
-      await this.audioContext.audioWorklet.addModule(`${base}suntronic/SunTronicResampler.worklet.js`);
-      if (this._disposed) return;
-      // Output 0 is the mix; 5..8 carry each Paula voice as a dub send.
-      this.workletNode = new AudioWorkletNode(this.audioContext, 'suntronic-resampler', channelOutputNodeOptions(4));
-      this.workletNode.port.onmessage = (e) => {
-        const d = e.data;
-        if (d.type === 'ready') {
-          this._nodeReady = true;
-          this._resolveInit?.();
-          this._resolveInit = null;
-        } else if (d.type === 'consumed') {
-          this.consumed = d.samples | 0;
-        } else if (d.type === 'underrun') {
-          // Pump fell behind (background tab / GC stall) — the next pump tick
-          // tops the ring back up. Logged, not fatal.
-          console.warn('[SunTronicSongEngine] worklet underrun — ring ran dry');
-        }
-      };
-      this.workletNode.connect(this.output, 0);
-      this.workletNode.port.postMessage({ type: 'init' });
-    } catch (err) {
-      console.error('[SunTronicSongEngine] init failed:', err);
-      this._resolveInit?.();
-      this._resolveInit = null;
-    }
+    const base = import.meta.env.BASE_URL || '/';
+    // Per-voice dub sends (DevilboxChannelOutputs) — loaded before the resampler.
+    try { await this.audioContext.audioWorklet.addModule(`${base}worklets/channel-outputs.js`); } catch { /* already loaded */ }
+    await this.audioContext.audioWorklet.addModule(`${base}suntronic/SunTronicResampler.worklet.js`);
+    if (this._disposed) return;
+    // Output 0 is the mix; 5..8 carry each Paula voice as a dub send.
+    this.workletNode = new AudioWorkletNode(this.audioContext, 'suntronic-resampler', channelOutputNodeOptions(4));
+    this.workletNode.port.onmessage = (e) => {
+      const d = e.data;
+      if (d.type === 'ready') {
+        this._nodeReady = true;
+        this.start.done();
+      } else if (d.type === 'consumed') {
+        this.consumed = d.samples | 0;
+      } else if (d.type === 'underrun') {
+        // Pump fell behind (background tab / GC stall) — the next pump tick
+        // tops the ring back up. Logged, not fatal.
+        console.warn('[SunTronicSongEngine] worklet underrun — ring ran dry');
+      }
+    };
+    this.workletNode.connect(this.output, 0);
+    this.workletNode.port.postMessage({ type: 'init' });
   }
 
   /**
@@ -172,7 +167,7 @@ export class SunTronicSongEngine {
    * playback begins here (play() just re-asserts it), matching Cinter4Engine.
    */
   async loadTune(moduleData: ArrayBuffer | Uint8Array, companions?: SunTronicCompanions, subsong = 0): Promise<void> {
-    await this._initPromise;
+    await this.ready();
     if (!this.workletNode) throw new Error('SunTronicSongEngine not initialized');
 
     const bytes = moduleData instanceof Uint8Array ? moduleData : new Uint8Array(moduleData);
@@ -341,8 +336,7 @@ export class SunTronicSongEngine {
   dispose(): void {
     this._disposed = true;
     liveEngines.delete(this);
-    this._resolveInit?.();
-    this._resolveInit = null;
+    this.start.stop();
     this.playing = false;
     this.stopPump();
     endWorklet(this.workletNode);

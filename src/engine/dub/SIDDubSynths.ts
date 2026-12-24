@@ -128,9 +128,7 @@ export const SID_SIREN_PRESETS: SIDSirenPreset[] = [
 
 export class SIDDubSynths {
   private engine: GTUltraEngine | null = null;
-  private _readyResolve!: () => void;
-  private _ready: Promise<void>;
-  private _initStarted = false;
+  private _start: Promise<void> | null = null;
   private _disposed = false;
   private _sirenInterval: ReturnType<typeof setInterval> | null = null;
   private _sirenPhase = 0;
@@ -138,17 +136,9 @@ export class SIDDubSynths {
   /** Exposed so DubBus can connect to its input. */
   private _outputGain: GainNode | null = null;
 
-  constructor() {
-    this._ready = new Promise(resolve => { this._readyResolve = resolve; });
-  }
-
   /** The GainNode to connect to DubBus.input and DubBus.return_. Available after init(). */
   get output(): GainNode | null {
     return this._outputGain;
-  }
-
-  get ready(): Promise<void> {
-    return this._ready;
   }
 
   get isReady(): boolean {
@@ -156,38 +146,33 @@ export class SIDDubSynths {
   }
 
   /**
-   * Lazy-load the GTUltra WASM engine. Safe to call multiple times —
-   * subsequent calls return the same ready promise.
+   * Lazy-load the GTUltra WASM engine. Safe to call multiple times: calls share one start.
+   * A start that fails rejects, and the next call starts again.
    */
-  async init(audioCtx: AudioContext): Promise<void> {
-    if (this._initStarted) return this._ready;
-    this._initStarted = true;
+  init(audioCtx: AudioContext): Promise<void> {
+    this._start ??= this.startEngine(audioCtx).catch((err: unknown) => {
+      this._start = null;
+      this.engine?.dispose();
+      this.engine = null;
+      this._outputGain?.disconnect();
+      this._outputGain = null;
+      throw err;
+    });
+    return this._start;
+  }
 
-    try {
-      // Create a gain node to tap the engine output before it reaches DubBus
-      this._outputGain = audioCtx.createGain();
-      this._outputGain.gain.value = 0.7; // until the first sound sets its own level
+  private async startEngine(audioCtx: AudioContext): Promise<void> {
+    // Taps the engine output before it reaches DubBus
+    this._outputGain = audioCtx.createGain();
+    this._outputGain.gain.value = 0.7; // until the first sound sets its own level
 
-      this.engine = new GTUltraEngine(audioCtx, {
-        onReady: () => {
-          this._setupInstruments();
-          this._readyResolve();
-        },
-        onError: (err: string) => {
-          console.error('[SIDDubSynths] GTUltra init failed:', err);
-        },
-      });
-
-      await this.engine.init(0); // 6581 model — the classic
-
-      // Route engine output through our gain node
-      this.engine.output.connect(this._outputGain);
-
-      return this._ready;
-    } catch (err) {
-      console.error('[SIDDubSynths] init error:', err);
-      this._readyResolve(); // Unblock waiters even on failure
-    }
+    const engine = this.engine = new GTUltraEngine(audioCtx, {
+      onReady: () => this._setupInstruments(),
+      onError: (err: string) => console.error('[SIDDubSynths] GTUltra error:', err),
+    });
+    engine.output.connect(this._outputGain);
+    await engine.init(0); // 6581 model — the classic
+    await engine.ready;
   }
 
   /** Program all instrument slots with dub effect patches. */

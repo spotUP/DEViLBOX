@@ -204,8 +204,13 @@ async function setup(): Promise<GTUltraEngine | null> {
 
   const startModel = sidModelIndexFor(useSettingsStore.getState().sidChipModel, useGTUltraStore.getState().sidModel);
   useGTUltraStore.setState({ sidModel: startModel });
-  await gtEngine.init(startModel);
-  await gtEngine.ready;
+  try {
+    await gtEngine.init(startModel);
+    await gtEngine.ready;
+  } catch (err) {
+    gtEngine.dispose();
+    throw err;
+  }
   if (disposed()) { gtEngine.dispose(); return null; }
   padSlotsUnsub?.();
   padSlotsUnsub = watchPadSlots();

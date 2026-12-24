@@ -17,7 +17,6 @@ import { getDevilboxAudioContext } from '@/utils/audio-context';
 import {
   WASMSingletonBase,
   createWASMAssetsCache,
-  loadWASMAssets,
   type WASMAssetsCache,
   type WASMLoaderConfig,
 } from '@engine/wasm/WASMSingletonBase';
@@ -91,7 +90,6 @@ export class SunVoxEngine extends WASMSingletonBase {
   private static instance: SunVoxEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
 
-  private _rejectInit: ((err: Error) => void) | null = null;
 
   // Promise queues for async responses — keyed by "type:handle" or just "type"
   private _handleQueue: Array<PendingResolvers<number>> = [];
@@ -120,12 +118,7 @@ export class SunVoxEngine extends WASMSingletonBase {
 
   private constructor() {
     super();
-    // Replace the base init promise with one that carries a reject handle.
-    this._initPromise = new Promise<void>((resolve, reject) => {
-      this._resolveInit = resolve;
-      this._rejectInit = reject;
-    });
-    this.initializeSunVox();
+    void this.initialize(SunVoxEngine.cache);
   }
 
   protected getLoaderConfig(): WASMLoaderConfig {
@@ -165,36 +158,23 @@ export class SunVoxEngine extends WASMSingletonBase {
   // ── Init ───────────────────────────────────────────────────────────────────
 
   /**
-   * Override of initialize() that resumes the AudioContext before loading the
+   * Resumes the AudioContext before loading the
    * worklet module. iOS won't complete addModule() on a suspended context, so
    * we poll up to 2s for 'running' before delegating to the shared loader.
    */
-  private async initializeSunVox(): Promise<void> {
-    try {
-      const context = this.audioContext;
-      if ((context.state as string) !== 'running') {
-        console.log('[SunVoxEngine] context suspended — resuming before addModule');
-        context.resume().catch(() => {});
-        for (let i = 0; i < 40 && (context.state as string) !== 'running'; i++) {
-          await new Promise(resolve => setTimeout(resolve, 50));
-        }
-        if ((context.state as string) !== 'running') {
-          console.warn('[SunVoxEngine] AudioContext still suspended — addModule may hang');
-        }
+  protected override async initialize(cache: WASMAssetsCache): Promise<void> {
+    const context = this.audioContext;
+    if ((context.state as string) !== 'running') {
+      console.log('[SunVoxEngine] context suspended — resuming before addModule');
+      context.resume().catch(() => {});
+      for (let i = 0; i < 40 && (context.state as string) !== 'running'; i++) {
+        await new Promise(resolve => setTimeout(resolve, 50));
       }
-      console.log('[SunVoxEngine] calling addModule, context.state:', context.state);
-
-      await loadWASMAssets(this.audioContext, SunVoxEngine.cache, this.getLoaderConfig());
-      this.createNode();
-      console.log('[SunVoxEngine] node created, init message sent');
-    } catch (err) {
-      console.error('[SunVoxEngine] Initialization failed:', err);
-      if (this._rejectInit) {
-        this._rejectInit(err instanceof Error ? err : new Error(String(err)));
-        this._rejectInit = null;
-        this._resolveInit = null;
+      if ((context.state as string) !== 'running') {
+        console.warn('[SunVoxEngine] AudioContext still suspended — addModule may hang');
       }
     }
+    await super.initialize(cache);
   }
 
   protected createNode(): void {
@@ -254,11 +234,8 @@ export class SunVoxEngine extends WASMSingletonBase {
 
       case 'ready':
         console.log('[SunVoxEngine] WASM ready');
-        if (this._resolveInit) {
-          this._resolveInit();
-          this._resolveInit = null;
-          this._rejectInit = null;
-        }
+        this._resolveInit?.();
+        this._resolveInit = null;
         break;
 
       case 'handle': {
@@ -391,12 +368,7 @@ export class SunVoxEngine extends WASMSingletonBase {
       case 'error': {
         const err = new Error(data.message ?? 'SunVox worklet error');
         console.error('[SunVoxEngine]', data.message);
-        // Reject _initPromise if still pending
-        if (this._rejectInit) {
-          this._rejectInit(err);
-          this._rejectInit = null;
-          this._resolveInit = null;
-        }
+        this._failInit?.(err); // no effect once the engine is ready
         // Reject any other pending resolvers
         this._rejectAll(err);
         break;
@@ -446,17 +418,12 @@ export class SunVoxEngine extends WASMSingletonBase {
 
   // ── Public API ─────────────────────────────────────────────────────────────
 
-  /** Wait for WASM initialization to complete. */
-  async ready(): Promise<void> {
-    return this._initPromise;
-  }
-
   /**
    * Create a new SunVox instance at the given sample rate.
    * Returns the handle (integer ≥ 0) used for subsequent calls.
    */
   async createHandle(sampleRate: number): Promise<number> {
-    await this._initPromise;
+    await this.ready();
     if (this._disposed || !this.workletNode) {
       throw new Error('[SunVoxEngine] Engine is disposed or not initialized');
     }
@@ -473,7 +440,7 @@ export class SunVoxEngine extends WASMSingletonBase {
 
   /** Load a .sunvox song file from an ArrayBuffer. Returns song metadata. */
   async loadSong(handle: number, buffer: ArrayBuffer): Promise<SunVoxSongMeta> {
-    await this._initPromise;
+    await this.ready();
     if (this._disposed || !this.workletNode) {
       throw new Error('[SunVoxEngine] Engine is disposed or not initialized');
     }
@@ -487,7 +454,7 @@ export class SunVoxEngine extends WASMSingletonBase {
 
   /** Read all patterns from a loaded .sunvox song. */
   async getPatterns(handle: number): Promise<SunVoxPatternData[]> {
-    await this._initPromise;
+    await this.ready();
     if (this._disposed || !this.workletNode) {
       throw new Error('[SunVoxEngine] Engine is disposed or not initialized');
     }
@@ -499,7 +466,7 @@ export class SunVoxEngine extends WASMSingletonBase {
 
   /** Save the current song to an ArrayBuffer. */
   async saveSong(handle: number): Promise<ArrayBuffer> {
-    await this._initPromise;
+    await this.ready();
     if (this._disposed || !this.workletNode) {
       throw new Error('[SunVoxEngine] Engine is disposed or not initialized');
     }
@@ -514,7 +481,7 @@ export class SunVoxEngine extends WASMSingletonBase {
    * Returns the module_id assigned by SunVox.
    */
   async loadSynth(handle: number, buffer: ArrayBuffer): Promise<number> {
-    await this._initPromise;
+    await this.ready();
     if (this._disposed || !this.workletNode) {
       throw new Error('[SunVoxEngine] Engine is disposed or not initialized');
     }
@@ -528,7 +495,7 @@ export class SunVoxEngine extends WASMSingletonBase {
 
   /** Save a specific module as a .sunsynth ArrayBuffer. */
   async saveSynth(handle: number, moduleId: number): Promise<ArrayBuffer> {
-    await this._initPromise;
+    await this.ready();
     if (this._disposed || !this.workletNode) {
       throw new Error('[SunVoxEngine] Engine is disposed or not initialized');
     }
@@ -541,7 +508,7 @@ export class SunVoxEngine extends WASMSingletonBase {
 
   /** Get the list of modules (synthesizers, effects) in a SunVox instance. */
   async getModules(handle: number): Promise<SunVoxModuleInfo[]> {
-    await this._initPromise;
+    await this.ready();
     if (this._disposed || !this.workletNode) {
       throw new Error('[SunVoxEngine] Engine is disposed or not initialized');
     }
@@ -553,7 +520,7 @@ export class SunVoxEngine extends WASMSingletonBase {
 
   /** Get the controls (parameters) of a specific module. */
   async getControls(handle: number, moduleId: number): Promise<SunVoxControl[]> {
-    await this._initPromise;
+    await this.ready();
     if (this._disposed || !this.workletNode) {
       throw new Error('[SunVoxEngine] Engine is disposed or not initialized');
     }
@@ -663,7 +630,7 @@ export class SunVoxEngine extends WASMSingletonBase {
   // ── Module CRUD (for modular editor) ──────────────────────────────────────
 
   async newModule(handle: number, moduleType: string): Promise<number> {
-    await this._initPromise;
+    await this.ready();
     if (this._disposed) throw new Error('[SunVoxEngine] not initialized');
     return new Promise<number>((resolve, reject) => {
       this._newModuleQueue.push({ resolve, reject });
@@ -672,7 +639,7 @@ export class SunVoxEngine extends WASMSingletonBase {
   }
 
   async removeModule(handle: number, moduleId: number): Promise<void> {
-    await this._initPromise;
+    await this.ready();
     if (this._disposed) throw new Error('[SunVoxEngine] not initialized');
     const key = `${handle}:${moduleId}`;
     return new Promise<void>((resolve, reject) => {
@@ -682,7 +649,7 @@ export class SunVoxEngine extends WASMSingletonBase {
   }
 
   async connectModules(handle: number, sourceId: number, destId: number): Promise<number> {
-    await this._initPromise;
+    await this.ready();
     if (this._disposed) throw new Error('[SunVoxEngine] not initialized');
     const key = `${handle}:${sourceId}:${destId}`;
     return new Promise<number>((resolve, reject) => {
@@ -692,7 +659,7 @@ export class SunVoxEngine extends WASMSingletonBase {
   }
 
   async disconnectModules(handle: number, sourceId: number, destId: number): Promise<number> {
-    await this._initPromise;
+    await this.ready();
     if (this._disposed) throw new Error('[SunVoxEngine] not initialized');
     const key = `${handle}:${sourceId}:${destId}`;
     return new Promise<number>((resolve, reject) => {
@@ -706,7 +673,7 @@ export class SunVoxEngine extends WASMSingletonBase {
   }
 
   async getModuleGraph(handle: number): Promise<SunVoxModuleGraphEntry[]> {
-    await this._initPromise;
+    await this.ready();
     if (this._disposed) throw new Error('[SunVoxEngine] not initialized');
     return new Promise<SunVoxModuleGraphEntry[]>((resolve, reject) => {
       this._moduleGraphQueue.set(handle, [...(this._moduleGraphQueue.get(handle) ?? []), { resolve, reject }]);
@@ -716,7 +683,7 @@ export class SunVoxEngine extends WASMSingletonBase {
 
   /** Get oscilloscope waveform data for a specific module (1024 int16 samples → float32). */
   async getModuleScope(handle: number, moduleId: number, channel = 0): Promise<Float32Array> {
-    await this._initPromise;
+    await this.ready();
     if (this._disposed || !this.workletNode) return new Float32Array(0);
     const key = `${handle}:${moduleId}`;
     return new Promise<Float32Array>((resolve, reject) => {
@@ -727,7 +694,7 @@ export class SunVoxEngine extends WASMSingletonBase {
 
   /** Get RMS levels for multiple modules in one round-trip (for VU meters). */
   async getModuleLevels(handle: number, moduleIds: number[]): Promise<Float32Array> {
-    await this._initPromise;
+    await this.ready();
     if (this._disposed || !this.workletNode || moduleIds.length === 0) return new Float32Array(0);
     return new Promise<Float32Array>((resolve, reject) => {
       this._moduleLevelsQueue.set(handle, { resolve, reject });

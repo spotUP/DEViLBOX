@@ -1,5 +1,6 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { RetryableStart } from '@engine/wasm/RetryableStart';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { SpeechSequencer } from '@/engine/speech/SpeechSequencer';
 import type { SpeechFrame } from '@/engine/speech/SpeechSequencer';
@@ -95,8 +96,11 @@ export class PinkTromboneSynth implements DevilboxSynth {
   private audioContext: AudioContext;
   private _workletNode: AudioWorkletNode | null = null;
   private _config: PinkTromboneConfig;
-  private _readyPromise: Promise<void>;
-  private _readyResolve!: () => void;
+  private readonly start = new RetryableStart(() => this._initWorklet(), () => {
+    endWorklet(this._workletNode);
+    this._workletNode = null;
+  });
+  private _disposed = false;
   private _speechSequencer: SpeechSequencer<TractShape>;
   private _isSpeaking = false;
   private _currentShape: TractShape | null = null;
@@ -109,10 +113,6 @@ export class PinkTromboneSynth implements DevilboxSynth {
     this.audioContext = getDevilboxAudioContext();
     this.output = this.audioContext.createGain();
     this._config = { ...DEFAULT_PINK_TROMBONE, ...config };
-
-    this._readyPromise = new Promise<void>((resolve) => {
-      this._readyResolve = resolve;
-    });
 
     PinkTromboneSynth._activeInstance = this;
 
@@ -129,41 +129,38 @@ export class PinkTromboneSynth implements DevilboxSynth {
       },
     );
 
-    this._initWorklet();
+    this.start.begin();
   }
 
   private async _initWorklet(): Promise<void> {
-    try {
-      if (!workletRegistered) {
-        await this.audioContext.audioWorklet.addModule('/pinktrombone/PinkTrombone.worklet.js');
-        workletRegistered = true;
-      }
-
-      this._workletNode = new AudioWorkletNode(this.audioContext, 'pink-trombone-processor', {
-        numberOfInputs: 0,
-        numberOfOutputs: 1,
-        outputChannelCount: [1],
-      });
-
-      this._workletNode.port.onmessage = (e) => {
-        if (e.data.type === 'ready') {
-          this._readyResolve();
-          this._applyAllParams();
-        }
-      };
-
-      this._workletNode.connect(this.output);
-    } catch (err) {
-      console.error('[PinkTrombone] Failed to init worklet:', err);
+    if (!workletRegistered) {
+      await this.audioContext.audioWorklet.addModule('/pinktrombone/PinkTrombone.worklet.js');
+      workletRegistered = true;
     }
+    if (this._disposed) return;
+
+    this._workletNode = new AudioWorkletNode(this.audioContext, 'pink-trombone-processor', {
+      numberOfInputs: 0,
+      numberOfOutputs: 1,
+      outputChannelCount: [1],
+    });
+
+    this._workletNode.port.onmessage = (e) => {
+      if (e.data.type === 'ready') {
+        this.start.done();
+        this._applyAllParams();
+      }
+    };
+
+    this._workletNode.connect(this.output);
   }
 
   public async ready(): Promise<void> {
-    return this._readyPromise;
+    return this.start.ready();
   }
 
   public async ensureInitialized(): Promise<void> {
-    return this._readyPromise;
+    return this.start.ready();
   }
 
   private _applyAllParams(): void {
@@ -379,6 +376,8 @@ export class PinkTromboneSynth implements DevilboxSynth {
   }
 
   public dispose(): void {
+    this._disposed = true;
+    this.start.stop();
     if (PinkTromboneSynth._activeInstance === this) PinkTromboneSynth._activeInstance = null;
     if (this._rafId) { cancelAnimationFrame(this._rafId); this._rafId = null; }
     if (this._isSpeaking) {

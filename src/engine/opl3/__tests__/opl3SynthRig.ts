@@ -29,7 +29,7 @@ export function installOpl3Globals(): void {
   g.fetch = async (url: string) => {
     const file = resolve(ROOT, 'public', url.replace(/^\//, ''));
     const buf = readFileSync(file);
-    return { arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), text: async () => buf.toString('utf8') };
+    return { ok: true, arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), text: async () => buf.toString('utf8') };
   };
   g.AudioWorkletNode = class {
     port: FakeNode['port'] = { postMessage: () => {}, onmessage: null };

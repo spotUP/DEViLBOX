@@ -27,7 +27,7 @@ let sent: unknown[];
 
 beforeEach(() => {
   vi.useFakeTimers();
-  (vi.spyOn(DX7Synth.prototype as unknown as { initWorklet: () => void }, 'initWorklet')).mockImplementation(() => {});
+  (vi.spyOn(DX7Synth.prototype as unknown as { initWorklet: () => Promise<void> }, 'initWorklet')).mockImplementation(async () => {});
   synth = new DX7Synth();
   sent = [];
   const peek = synth as unknown as Peek;

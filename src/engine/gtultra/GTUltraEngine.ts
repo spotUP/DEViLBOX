@@ -69,7 +69,9 @@ export class GTUltraEngine {
   /** Public so views can wire additional callbacks after init */
   callbacks: GTUltraCallbacks;
   private readyResolve: (() => void) | null = null;
-  private readyPromise: Promise<void>;
+  private readyReject: ((err: unknown) => void) | null = null;
+  private readyPromise!: Promise<void>;
+  private startFailed = false;
   private disposed = false;
   /** The GoatTracker song (subtune) shown, played and edited: play, order reads and order writes use it (switchSubsong sets it). */
   song = 0;
@@ -91,9 +93,22 @@ export class GTUltraEngine {
     this.context = context;
     this.callbacks = callbacks;
     this.outputNode = context.createGain();
-    this.readyPromise = new Promise((resolve) => {
+    this.newReadyPromise();
+  }
+
+  private newReadyPromise(): void {
+    this.startFailed = false;
+    this.readyPromise = new Promise((resolve, reject) => {
       this.readyResolve = resolve;
+      this.readyReject = reject;
     });
+    this.readyPromise.catch(() => { /* init() or onError reports it; whoever waits on ready gets it too */ });
+  }
+
+  /** Whoever waits on `ready` is told; the next init() starts again. No effect on an engine that is ready. */
+  private failStart(err: unknown): void {
+    this.startFailed = true;
+    this.readyReject?.(err);
   }
 
   get output(): GainNode {
@@ -105,6 +120,20 @@ export class GTUltraEngine {
   }
 
   async init(sidModel: number = 0): Promise<void> {
+    if (this.startFailed) {
+      endWorklet(this.workletNode);
+      this.workletNode = null;
+      this.newReadyPromise();
+    }
+    try {
+      await this.start(sidModel);
+    } catch (err) {
+      this.failStart(err);
+      throw err;
+    }
+  }
+
+  private async start(sidModel: number): Promise<void> {
     const baseUrl = import.meta.env.BASE_URL || '/';
 
     // Load worklet module (once per context)
@@ -137,6 +166,7 @@ export class GTUltraEngine {
         const jsCode = preprocessEmscriptenJS(jsCodeRaw, `${baseUrl}gtultra/`);
         return { wasmBinary, jsCode };
       })();
+      modulePromise.catch(() => { modulePromise = null; }); // the next init() fetches again
     }
 
     const { wasmBinary, jsCode } = await modulePromise;
@@ -170,9 +200,11 @@ export class GTUltraEngine {
     switch (msg.type) {
       case 'ready':
         this.readyResolve?.();
+        this.readyReject = null;
         this.callbacks.onReady?.();
         break;
       case 'error':
+        if (this.readyReject) this.failStart(new Error(String(msg.error)));
         this.callbacks.onError?.(msg.error as string);
         break;
       case 'oscData':

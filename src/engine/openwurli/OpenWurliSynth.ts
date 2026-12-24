@@ -7,6 +7,8 @@
 
 import type { DevilboxSynth } from '@/types/synth';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { RetryableStart } from '@engine/wasm/RetryableStart';
+import { createWASMAssetsCache, loadWASMAssets } from '@engine/wasm/WASMSingletonBase';
 import type { OpenWurliConfig } from '@typedefs/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 
@@ -23,13 +25,14 @@ export class OpenWurliSynth implements DevilboxSynth {
   readonly output: GainNode;
 
   private workletNode: AudioWorkletNode | null = null;
-  private static loadedContexts = new WeakSet<AudioContext>();
-  private static initPromises = new WeakMap<AudioContext, Promise<void>>();
+  private static cache = createWASMAssetsCache();
 
   private audioContext: AudioContext;
   private _disposed = false;
-  private _resolveInit: (() => void) | null = null;
-  private _initPromise: Promise<void>;
+  private readonly start = new RetryableStart(() => this.initWorklet(), () => {
+    endWorklet(this.workletNode);
+    this.workletNode = null;
+  });
   /** Messages (notes) sent before the worklet reported ready; the worklet drops them otherwise. */
   private _pendingMessages: Array<Record<string, unknown>> = [];
   private _pendingParams: Array<{ paramId: number; value: number }> = [];
@@ -40,16 +43,13 @@ export class OpenWurliSynth implements DevilboxSynth {
     this.output = this.audioContext.createGain();
     this.output.gain.value = 1.0;
 
-    this._initPromise = new Promise<void>(resolve => {
-      this._resolveInit = resolve;
-    });
-
-    void this.initWorklet(config);
+    if (config) this.applyConfig(config);
+    this.start.begin();
   }
 
-  /** Resolves once the worklet has loaded the WASM engine (or failed to). */
+  /** Resolves once the worklet has loaded the WASM engine. Rejects when it did not; the next call tries again. */
   async ensureInitialized(): Promise<void> {
-    return this._initPromise;
+    return this.start.ready();
   }
 
   private post(msg: Record<string, unknown>) {
@@ -57,98 +57,50 @@ export class OpenWurliSynth implements DevilboxSynth {
     else this._pendingMessages.push(msg);
   }
 
-  private async initWorklet(config?: OpenWurliConfig) {
-    try {
-      // Load worklet module + fetch WASM assets in parallel
-      const [, assets] = await Promise.all([
-        OpenWurliSynth.ensureModuleLoaded(this.audioContext),
-        OpenWurliSynth.fetchWasmAssets(),
-      ]);
+  private loadAssets(): Promise<void> {
+    return loadWASMAssets(this.audioContext, OpenWurliSynth.cache, {
+      dir: 'openwurli', workletFile: 'OpenWurli.worklet.js', wasmFile: 'OpenWurli.wasm', jsFile: 'OpenWurli.js',
+      transformJS: (code) => code.replace(/import\.meta\.url/g, "'.'"),
+    });
+  }
 
-      this.workletNode = new AudioWorkletNode(this.audioContext, 'openwurli-processor', {
-        numberOfInputs: 0,
-        numberOfOutputs: 1,
-        outputChannelCount: [2],
-      });
+  private async initWorklet(): Promise<void> {
+    await this.loadAssets();
+    if (this._disposed) return;
 
-      this.workletNode.port.onmessage = (e) => {
-        const msg = e.data;
-        if (msg.type === 'ready') {
-          this._ready = true;
-          // Flush pending params
-          for (const p of this._pendingParams) {
-            this.workletNode?.port.postMessage({ type: 'setParam', paramId: p.paramId, value: p.value });
-          }
-          this._pendingParams = [];
-          for (const m of this._pendingMessages) this.workletNode?.port.postMessage(m);
-          this._pendingMessages = [];
-          this._resolveInit?.();
-        } else if (msg.type === 'error') {
-          console.error('[OpenWurli]', msg.message);
-          this._resolveInit?.();
+    this.workletNode = new AudioWorkletNode(this.audioContext, 'openwurli-processor', {
+      numberOfInputs: 0,
+      numberOfOutputs: 1,
+      outputChannelCount: [2],
+    });
+
+    this.workletNode.port.onmessage = (e) => {
+      const msg = e.data;
+      if (msg.type === 'ready') {
+        this._ready = true;
+        // Flush pending params
+        for (const p of this._pendingParams) {
+          this.workletNode?.port.postMessage({ type: 'setParam', paramId: p.paramId, value: p.value });
         }
-      };
-
-      this.workletNode.connect(this.output);
-
-      // Send WASM binary + JS code to worklet for initialization
-      this.workletNode.port.postMessage({
-        type: 'init',
-        sampleRate: this.audioContext.sampleRate,
-        wasmBinary: assets.wasmBinary,
-        jsCode: assets.jsCode,
-      });
-
-      // Apply initial config
-      if (config) {
-        this.applyConfig(config);
+        this._pendingParams = [];
+        for (const m of this._pendingMessages) this.workletNode?.port.postMessage(m);
+        this._pendingMessages = [];
+        this.start.done();
+      } else if (msg.type === 'error') {
+        console.error('[OpenWurli]', msg.message);
+        this.start.fail(new Error(String(msg.message)));
       }
-    } catch (err) {
-      console.error('[OpenWurli] Init failed:', err);
-      this._resolveInit?.();
-    }
-  }
+    };
 
-  private static async ensureModuleLoaded(ctx: AudioContext): Promise<void> {
-    if (OpenWurliSynth.loadedContexts.has(ctx)) return;
+    this.workletNode.connect(this.output);
 
-    let promise = OpenWurliSynth.initPromises.get(ctx);
-    if (promise) return promise;
-
-    promise = (async () => {
-      const baseUrl = import.meta.env.BASE_URL || '/';
-      await ctx.audioWorklet.addModule(`${baseUrl}openwurli/OpenWurli.worklet.js`);
-      OpenWurliSynth.loadedContexts.add(ctx);
-    })();
-
-    OpenWurliSynth.initPromises.set(ctx, promise);
-    return promise;
-  }
-
-  /** Fetch WASM binary + JS code for sending to worklet */
-  private static wasmCache: { wasmBinary: ArrayBuffer; jsCode: string } | null = null;
-  private static wasmFetchPromise: Promise<{ wasmBinary: ArrayBuffer; jsCode: string }> | null = null;
-
-  private static async fetchWasmAssets(): Promise<{ wasmBinary: ArrayBuffer; jsCode: string }> {
-    if (OpenWurliSynth.wasmCache) return OpenWurliSynth.wasmCache;
-    if (OpenWurliSynth.wasmFetchPromise) return OpenWurliSynth.wasmFetchPromise;
-
-    OpenWurliSynth.wasmFetchPromise = (async () => {
-      const baseUrl = import.meta.env.BASE_URL || '/';
-      const [wasmResp, jsResp] = await Promise.all([
-        fetch(`${baseUrl}openwurli/OpenWurli.wasm`),
-        fetch(`${baseUrl}openwurli/OpenWurli.js`),
-      ]);
-      const wasmBinary = await wasmResp.arrayBuffer();
-      let jsCode = await jsResp.text();
-      // Strip import.meta.url references that don't work in worklet scope
-      jsCode = jsCode.replace(/import\.meta\.url/g, "'.'");
-      const result = { wasmBinary, jsCode };
-      OpenWurliSynth.wasmCache = result;
-      return result;
-    })();
-
-    return OpenWurliSynth.wasmFetchPromise;
+    // Send WASM binary + JS code to worklet for initialization
+    this.workletNode.port.postMessage({
+      type: 'init',
+      sampleRate: this.audioContext.sampleRate,
+      wasmBinary: OpenWurliSynth.cache.wasmBinary,
+      jsCode: OpenWurliSynth.cache.jsCode,
+    });
   }
 
   private sendParam(paramId: number, value: number) {
@@ -209,6 +161,7 @@ export class OpenWurliSynth implements DevilboxSynth {
   dispose() {
     if (this._disposed) return;
     this._disposed = true;
+    this.start.stop();
     if (this.workletNode) {
       endWorklet(this.workletNode);
       this.workletNode = null;
