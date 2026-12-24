@@ -643,3 +643,35 @@ Measured with `tools/zx-pt3-check.ts --frames 9000 --bad`; both songs still [FAI
 
 **Vectrex_Torture: 5.6 % and 5.1 % bad frames on channels 1 and 2, limit 5 %.**
 - The exporter itself reports 10 dropped pitch macros, 16 dropped vibrato or E5 notes and 61 notes on the nearest of the 31 samples. That fits the PT3 limits, but no bad frame was traced to a loss.
+
+## 2026-12-24, rom29: Second_Addition and Vectrex_Torture traced; VRC6 saw volumes
+
+**PT3, causes (all in `src/lib/export/zx/pt3Song.ts`, traced per frame):**
+- A fine pitch or vibrato offset was computed on the period of the row's note. The player adds it to the period of the arpeggio step (frame 1729, step +8: 152 Hz wanted, 146 Hz played). The offset is now baked per arpeggio step.
+- The long 03 on Second_Addition channel 3 used one constant period step, fitted on its first row: 779 cents behind at frame 7080. When a running portamento is more than 30 cents out it is replaced by glissandos per row, from the pitch reached.
+- The hardware envelope shape kept the first value of a macro that settles on another one (8, then 10). It now takes the settled value.
+- A slow 02 on Vectrex_Torture channel B kept a running glissando up to 30 cents off. A last build with a 10 cent limit is used when it fits and shares no more samples.
+
+**9,000 frames, wrong frames before and after:** Second_Addition pitch 626 / 870 to 0 / 20 (channels 1 and 3), envelope 1,542 to 70: passes. Vectrex_Torture pitch 120 / 110 to 134 / 4, envelope 187 to 219, noise 0 to 24: still fails. Its samples exceed the limit of 31, and arpeggio-correct offsets make them more distinct, so channel A and the noise got slightly worse.
+
+**VRC6 saw:** the driver scaled a 4-bit volume by 4, so the saw had 16 volume steps against Furnace's 64. `$55` in `third-party/famistudio/famistudio_ca65.s` now sets a 6-bit channel volume and the driver plays floor(volume * macro / 63), as vrc6.cpp does. The converter sends raw 0-63 macros in an instrument copy for the saw. All players were rebuilt; only the four VRC6 files changed.
+Not traced: smashtv pulse 1 volume (748 frames), oby1_ingame VRC6 differences, Byte-Sized Bop VRC7 pitch (104 frames), carve_your_own_path N163 within half a driver step.
+
+## 2026-12-24, rom30: NES expansion chips, whole songs against Furnace dev258
+
+Method: `src/lib/export/__tests__/nesExpansionLockstep.test.ts` with `NES_LOCKSTEP_FULL=<json>`; wrong frames per console frame, on/off, pitch, volume, tone.
+
+**The red smashtv saw test (`[68, 2424, 0]`): the export was right, the reference was wrong.** On a second play in the same engine, `furnace_seq_load_song` sends NOTE_OFF to every channel of the previous song, after `FurnaceDispatchEngine.startWithCoordinator` had already reset the chips. The first tick of the new play then lost its notes and the comparison lined up one frame off. The reset now comes after the song upload. The app had the same fault on every second play.
+
+**Causes in the converter (`src/lib/export/nes/famistudioSong.ts`):**
+- VRC7: 01/02/03/E1/E2/E5 were not sent at all (Byte-Sized Bop, order 5 row 116).
+- An EDxx longer than its row played at the next row, up to 6 frames early (Byte-Sized Bop order 8 row 96). It now moves to the last empty row before it is due, as Furnace does with delayBehavior 2.
+- VRC6 saw: fine pitch and slides were dropped (oby1_ingame E588: 5,142 frames; 0290 at frame 2221). The saw now takes the path of the pulses with period divider 14.
+- At a loop to the song start Furnace resets the chips (loopModality 0 and 1); the ROM kept a held note ringing. A stop is now written on that row. Limit: a loop to a later row is not covered.
+- VRC6 and MMC5 volume commands write the raw volume; after an ended volume macro nothing scales it again (vrc6.cpp, mmc5.cpp DIV_CMD_VOLUME). The driver kept scaling it by the last macro value (oby1_ingame saw, order 5 row 51: 17 for 33, 72 frames). Only without the song flag volMacroLinger: with it the ended macro stays on and keeps scaling (macroInt.cpp doMacro). A first version ignored the flag and broke one_sided_love (4,740 / 5,176 volume frames); that song now has its own test.
+- The VRC6 reference model of the test now clears its registers on the reset write to $F000, as the chip code does.
+
+**N163 slides (carve_your_own_path):** already right; 0 pitch frames of 16,827.
+**smashtv pulse 1 volume, 748 frames:** 0 before this round's edits reached that path. Most likely importer commit 5893ab9e00 (ADSR macro kind); not proven.
+
+**Remaining limits:** 24 oby1_ingame saw notes lie under the driver's lowest note (period 3664 or 3651, Furnace 4095; 144 frames, at most 199 cents). Byte-Sized Bop: 16 / 6 / 10 / 26 slide frames on VRC7 channels 1-4 are one driver step (8 F-number units, at most 10 cents) off. carve_your_own_path: one on/off frame on channels 1-4 at 13624. A volume above the last value of an ended macro cannot be reached and is listed as lossy.

@@ -66,7 +66,8 @@ function voices(chip: Chip, ticks: Tick[], channels: number): Voice[][] {
   const r = new Map<number, number>(chip === 'mmc5' ? [[0x5015, 3]] : []);
   const g = (a: number): number => r.get(a) ?? 0;
   return ticks.map((tick) => {
-    for (const [a, v] of tick) r.set(a, v);
+    // $F000 = 0 is only logged by the VRC6 chip reset (vrc6.cpp reset()), which silences the core without logging its channel registers.
+    for (const [a, v] of tick) { if (chip === 'vrc6' && a === 0xf000) r.clear(); r.set(a, v); }
     return Array.from({ length: channels }, (_, c): Voice => {
       if (chip === 'vrc6') {
         const b = 0x9000 + c * 0x1000, hi = g(b + 2), vol = g(b) & (c === 2 ? 0x3f : 15);
@@ -170,6 +171,39 @@ describe.skipIf(!fs.existsSync(MESEN))('NES cartridge expansion chips against th
     expect(res.want.some((f) => [0, 1].some((c) => (f[c]?.pitch ?? 0) > 0x7ff))).toBe(true);
     expect(res.channels.slice(0, 2).map((c) => c.wrong)).toEqual([0, 0]);
   }, 300000);
+  // The saw went out in 16 steps of 4 (volume 34 under a 63..0 macro played 36 for 34); Furnace plays floor(volume * macro / 63).
+  it('plays the VRC6 saw with its 64 volume steps (smashtv)', async () => {
+    const saw = (await compare('furnace/nes/smashtv.fur', 'vrc6', 60)).channels[2];
+    expect(saw.sounding).toBeGreaterThan(100);
+    expect([saw.onOff, saw.vol, saw.wrong]).toEqual([0, 0, 0]);
+  }, 300000);
+  // The saw dropped E588 and 0290 (8/128 semitone flat, note held at frame 2221), and the pulses rang on after the loop at frame 9601.
+  it('keeps scaling MMC5 volumes by a lingering volume macro (one_sided_love)', async () => {
+    const res = await compare('furnace/nes/one_sided_love.fur', 'mmc5', 30);
+    expect(res.channels[0].sounding).toBeGreaterThan(100);
+    expect(res.channels.map((c) => [c.onOff, c.pitch, c.vol, c.tone])).toEqual(Array(2).fill([0, 0, 0, 0]));
+  }, 300000);
+  it('plays the VRC6 saw slides and fine pitch, and falls silent at the loop (oby1_ingame)', async () => {
+    const res = await compare('furnace/nes/oby1_ingame.fur', 'vrc6', 200);
+    // The 144 saw frames are 24 notes under the driver's lowest note (period 3664; Furnace stops at the 12-bit limit 4095).
+    expect(res.channels.map((c) => [c.onOff, c.pitch, c.vol, c.tone])).toEqual([[0, 0, 0, 0], [0, 0, 0, 0], [0, 144, 0, 0]]);
+    expect(res.channels[2].cents).toBeLessThan(200);
+  }, 300000);
+  // 0202 (frame 3278) held the note, and ED05 / ED07 longer than their row (frame 4856) came 1 and 3 frames early.
+  it('slides VRC7 notes and waits out long note delays (Byte-Sized Bop)', async () => {
+    const res = await compare('furnace/nes/Byte-Sized Bop.fur', 'vrc7', 85);
+    expect(res.channels.map((c) => [c.onOff, c.vol, c.tone])).toEqual(Array(6).fill([0, 0, 0]));
+    // The driver bends in steps of 8 F-number units: a slide frame may be one step off.
+    expect(Math.max(...res.channels.map((c) => c.cents))).toBeLessThanOrEqual(10);
+  }, 300000);
+  it('plays the first tick of a song again on the second play (smashtv)', async () => {
+    const play = async (): Promise<number[][]> => (await captureBatches('furnace/nes/smashtv.fur', 1)).batches.slice(0, 8).map((b) => Array.from(b.pairs));
+    await play();
+    const again = await play();
+    // VRC6 key on: $9002 and $b002 with bit 7, never the 0 of a note off left over from loading the song.
+    const first = again[1];
+    for (const reg of [0x9002, 0xb002]) expect(first[first.lastIndexOf(reg) + 1] & 0x80).toBe(0x80);
+  }, 60000);
   const report = process.env.NES_LOCKSTEP_FULL;
   it.runIf(report)('whole songs, report', async () => {
     const all: Record<string, unknown> = {};

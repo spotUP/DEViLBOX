@@ -2252,7 +2252,44 @@ famistudio_get_note_pitch_vrc6_pulse:
 
 @compute_volume:
 
-    .if FAMISTUDIO_USE_VOLUME_TRACK    
+    .if FAMISTUDIO_EXP_VRC6 && (idx = FAMISTUDIO_VRC6_CH2_IDX)
+        ; DEViLBOX: the saw has 6-bit volumes. vrc6.cpp plays floor(C * G / 63): C = the top 6 bits of the volume track (opcode $55),
+        ; G = the 0-63 envelope. With p = C * G, floor(p / 63) = (p + (p >> 6) + 1) >> 6 for every p up to 63 * 63.
+        lda famistudio_env_value+env_offset+FAMISTUDIO_ENV_VOLUME_OFF
+        sta famistudio_r0
+        lda famistudio_chn_volume_track+idx
+        lsr
+        lsr
+        sta famistudio_r1
+        lda #0
+        ldx #8
+        lsr famistudio_r1
+    @saw_mul:
+        bcc @saw_mul_skip
+        clc
+        adc famistudio_r0
+    @saw_mul_skip:
+        ror a
+        ror famistudio_r1
+        dex
+        bne @saw_mul
+        sta famistudio_r0 ; p = r0:r1
+        ldx famistudio_r1
+        asl famistudio_r1
+        rol a
+        asl famistudio_r1
+        rol a ; p >> 6
+        stx famistudio_r1
+        sec
+        adc famistudio_r1
+        sta famistudio_r1
+        lda famistudio_r0
+        adc #0
+        asl famistudio_r1
+        rol a
+        asl famistudio_r1
+        rol a
+    .elseif FAMISTUDIO_USE_VOLUME_TRACK    
         lda famistudio_chn_volume_track+idx
         .if FAMISTUDIO_USE_VOLUME_SLIDES
             ; During a slide, the lower 4 bits are fraction.
@@ -2268,16 +2305,6 @@ famistudio_get_note_pitch_vrc6_pulse:
     .else
         lda famistudio_env_value+env_offset+FAMISTUDIO_ENV_VOLUME_OFF
     .endif
-
-.if FAMISTUDIO_EXP_VRC6 && (idx = FAMISTUDIO_VRC6_CH2_IDX)
-    ; VRC6 saw has 6-bits
-    ldx famistudio_vrc6_saw_volume
-    bmi @set_volume 
-    asl
-    ldx famistudio_vrc6_saw_volume
-    beq @set_volume
-    asl
-.endif
 
 @set_volume:
 
@@ -6131,10 +6158,14 @@ famistudio_advance_channel:
 .endif
 
 .if FAMISTUDIO_EXP_VRC6
-@opcode_vrc6_saw_volume:
+@opcode_vrc6_saw_volume: ; DEViLBOX: saw channel volume 0-63, sent times 4; like $70-$7f it clears a volume slide
     lda (@channel_data_ptr),y
     iny 
-    sta famistudio_vrc6_saw_volume
+    sta famistudio_chn_volume_track,x
+    lda #0
+    sta famistudio_chn_volume_slide_step,x
+    sta famistudio_chn_volume_slide_step_lo,x
+    sta famistudio_chn_volume_slide_frac,x
     jmp @read_byte
 .endif
 

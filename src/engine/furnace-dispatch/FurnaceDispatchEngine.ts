@@ -2361,9 +2361,8 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
       // The song's own pitch model / clock / tuning, before anything plays or resets.
       this.applySongDispatchSettings(opts.song.furnaceNative, chipIds);
 
-      // ── 3. Module samples + chip reset ─────────────────────────────────
-      // Must happen every play — switching songs leaves stale register state
-      // and samples in WASM. Reset re-initializes each chip's DSP.
+      // ── 3. Module samples ─────────────────────────────────
+      // Must happen every play — switching songs leaves stale samples in WASM.
       const moduleSamples = this.getModuleSamples();
       if (moduleSamples && moduleSamples.length > 0) {
         for (const chipId of chipIds) {
@@ -2375,20 +2374,6 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
       // the chip's default wave unless an instrument synth had happened to upload them
       // (No Geodudes on Mt Amber.dmf: wave RAM 0xff 0xfe 0xed... where Furnace writes the song's wave).
       for (const chipId of chipIds) this.uploadModuleWavetablesToPlatform(chipId, true);
-      // ALWAYS reset chips between songs — without this, stale register state
-      // from the previous song persists (wrong instruments, waveforms, envelopes).
-      // Pure synthesis chips (SID, GB, AY, etc.) have no samples but still need
-      // their registers cleared for the new song's instruments to take effect.
-      // forceIns only for a start away from the top, as Furnace's playSub does
-      // (engine.cpp: `if (goal>0 || goalRow>0) dispatch->forceIns()`): from the top it
-      // wrote every channel's instrument registers ahead of the song's first tick
-      // (Game Boy NRx2 = 0x08 on all channels, register lock-step against Furnace's VGM).
-      const seeking = opts.initialSongPos > 0 || opts.initialPattPos > 0;
-      for (const chipId of chipIds) {
-        this.reset(chipId);
-        if (seeking) this.forceIns(chipId);
-      }
-      _log(`[FurnaceDispatchEngine] reset ${chipIds.length} chips for new song`);
 
       // ── 4. Audio routing (one-shot) ────────────────────────────────────
       // routeNativeEngineOutput() handles this when a FurnaceDispatchSynth
@@ -2434,6 +2419,23 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
       if (!opts.isStillCurrent()) return { started: false };
       await uploadFurnaceToSequencer(opts.song.furnaceNative, opts.song.furnaceActiveSubsong ?? 0);
       if (!opts.isStillCurrent()) return { started: false };
+
+      // ALWAYS reset chips between songs — without this, stale register state
+      // from the previous song persists (wrong instruments, waveforms, envelopes).
+      // Pure synthesis chips (SID, GB, AY, etc.) have no samples but still need
+      // their registers cleared for the new song's instruments to take effect.
+      // After the sequencer upload: seqLoadSong sends NOTE_OFF on every channel of the song before, and a reset ahead of
+      // it left that note off pending, so every second play lost the notes of its first tick (smashtv, oby1_ingame).
+      // forceIns only for a start away from the top, as Furnace's playSub does
+      // (engine.cpp: `if (goal>0 || goalRow>0) dispatch->forceIns()`): from the top it
+      // wrote every channel's instrument registers ahead of the song's first tick
+      // (Game Boy NRx2 = 0x08 on all channels, register lock-step against Furnace's VGM).
+      const seeking = opts.initialSongPos > 0 || opts.initialPattPos > 0;
+      for (const chipId of chipIds) {
+        this.reset(chipId);
+        if (seeking) this.forceIns(chipId);
+      }
+      _log(`[FurnaceDispatchEngine] reset ${chipIds.length} chips for new song`);
 
       // ── 7. Position subscription ──────────────────────────────────────
       // Native worklet timestamps come through audioTime — the coordinator

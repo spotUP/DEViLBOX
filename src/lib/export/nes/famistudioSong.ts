@@ -42,6 +42,8 @@ const noteVal = (c: FurnacePatternCell): number => {
   return v < 0 && c.note >= 0 && c.note <= 12 && !(c.note === 0 && c.octave === 0) ? 0 : v;
 };
 
+const isEmptyCell = (c?: FurnacePatternCell): boolean => !c || (noteVal(c) < 0 && c.instrument < 0 && c.volume < 0 && !c.effects.length);
+
 export interface FamistudioMeta { musicAddr: number; musicCap: number; dpcmAddr: number; dpcmCap: number; prgOffset: number; tickAddr: number; titleAddr: number; authorAddr: number; textLen: number; chipAddr: number; chipLen: number; scrollAddr: number; scrollLen: number; nsubAddr: number; nmiAddr: number; sourceHash: string; /** Initial FamiTracker tempo accumulator word (player.s fs_tacc). */ taccAddr?: number
   /** player-n163-<n>w: fs_chn_bank, 32 bytes = PRG bank of each channel stream ($ff = stream in the fixed $8000 window). */ bankAddr?: number
   /** -D FME7=1 builds (FAMISTUDIO_USE_DPCM_BANKSWITCHING): PRG bank of each 8 KB DPCM bank, mapped at $C000 per sample; sample entries are 5 bytes. */ dpcmBanks?: number[]
@@ -499,6 +501,7 @@ const LAST_VOL_UNKNOWN = -2;
 /** + KEY_PHASE * (501 + start phase in 1/1000 frame): one instrument copy per distinct resampled macro set. */
 const KEY_PHASE = 2 ** 34; // above KEY_BAKE * 33 (FDS bakes raw channel volume 0-31)
 type PhaseStat = { over: boolean; uses: Map<number, number>; copies: Map<number, Set<number>> };
+const SAW_BAKE = 33; // bake number of an instrument copy for the VRC6 saw: raw 0-63 volumes, where the pulses take 0-15
 const KEY_BAKE = 2 ** 28; // instrument key = macro index + KEY_BAKE * (1 + baked channel volume; FDS: raw 0-31)
 const scaleVol = (vol: number, env: number, flags: { newVolumeScaling?: unknown; ceilVolumeScaling?: unknown } | undefined, range = 15): number => {
   const e = Math.min(range, env);
@@ -861,6 +864,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   const n163Shift = (ins: FurnaceInstrument | undefined): number => (n163Comp ? 12 * Math.log2((((ins?.n163?.waveLen ?? 32) & 0xfc) || 32) / 32) : 0);
   if (n163Ch && n163Ch.build !== n163Ch.furnace) lossy.add(`N163 ${n163Ch.furnace} channels played on the ${n163Ch.build}-channel player (other channel mix rate)`);
   const expTable = !!chip && EXP_TABLE_CHIPS.has(chip); // channels >= 5 take instruments from the expansion table
+  const chipName = fds ? 'FDS' : vrc7 ? 'VRC7' : 'N163'; // expansion chip with its own pitch units, for the loss list
   const NCH = vrc7 ? 11 : n163Ch ? CHANNELS + n163Ch.build : vrc6 || s5b ? 8 : mmc5 ? 7 : fds ? 6 : CHANNELS;
   // Volume column range per channel: the VRC6 saw is 0-63, every other channel (2A03, VRC6 / MMC5 pulse, 5B) 0-15.
   // FDS channel volume rides opcode $61 (famistudio_ca65.s @chan_scale: floor(C * env / 32), Furnace linear scaling);
@@ -876,7 +880,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   const floorCh = (ch: number): boolean => (n163 || vrc6) && ch >= 5;
   const volFlags = (ch: number): typeof m.compatFlags | undefined => (floorCh(ch) ? undefined : m.compatFlags);
   // Furnace volume (0-max) -> FamiStudio envelope units 0-15: the player ORs the envelope into the volume-track nibble, so a value past 15 indexes the next row.
-  const volUnits = (max: number): ((v: number) => number) | undefined => (max === 63 ? (v) => Math.round(v / 4) : max === 32 ? (v) => Math.min(32, v) : undefined); // FDS: raw 0-32 envelope
+  const volUnits = (max: number): ((v: number) => number) | undefined => (max === 63 ? (v) => Math.min(63, v) : max === 32 ? (v) => Math.min(32, v) : undefined); // FDS: raw 0-32 envelope
   if (mmc5) lossy.add('MMC5 PCM channel (FamiStudio engine has no MMC5 PCM; dropped)');
   for (const sys of m.systems.slice(chip ? 2 : 1)) lossy.add(`expansion chip system ${sys} (channels dropped; 2A03 only so far)`);
   if (m.subsongs.length > 1) lossy.add('other subsongs (only one exported)');
@@ -1165,8 +1169,15 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     // brokenOutVol (nes.cpp): a volume command under a running vol macro leaves outVol alone, and a note-on without a vol macro
     // keeps it, so the channel plays the old macro output (oby1_ingame pulse 2 order 21 row 0: vol 5 plays 8). stuck = that output.
     const stuckOk = m.compatFlags?.brokenOutVol === true && (ch === 0 || ch === 1 || ch === 3);
+    const saw = vrc6 && ch === 7;
+    // vrc6.cpp and mmc5.cpp DIV_CMD_VOLUME write the raw volume to the chip: once the volume macro has ended, nothing scales it again
+    // (oby1_ingame saw, order 5 row 51: v33 after a macro that ended on 34 plays 33, not 17).
+    // With volMacroLinger an ended macro holds its last value and keeps scaling, as the driver does (one_sided_love frame 21: v5 plays 2).
+    const rawVol = (vrc6 || mmc5) && ch >= 5 && m.compatFlags?.volMacroLinger === false;
+    /** Channel volume op: $70-$7F, or for the VRC6 saw the patched $55 (0-63 in the top 6 bits of the volume track). */
+    const volOp = (v: number): number[] => (saw ? [0x55, Math.min(63, v) << 2] : [0x70 | v]);
     let stuck = -1, volRun: { vol: number; vals: number[]; loop: number; release: number; frame: number } | null = null;
-    let envMode = 3, lenIdx = 0x1f, triLin = -1, furVol = 15, furRaw = volMax(ch), baked = false, lastSpd = -1;
+    let envMode = 3, lenIdx = 0x1f, triLin = -1, furVol = saw ? 63 : 15, furRaw = volMax(ch), baked = false, lastSpd = -1;
     let bake: { vol: number; vals: number[]; held: boolean; loop: number; release: number; frame: number } | null = null; // the baked note's channel volume and volume macro frames
     let slideOps: number[] = [];
     let slVol = volMax(ch), slStep = 0, slFrame = 0; // Furnace channel volume under a running 0Axy (volume units), its step per tick
@@ -1199,12 +1210,13 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     // Last $60 byte the driver holds: pulse sweep ($4001/$4005, $08 = off) or triangle linearCount (famistudio_tri_lin, $ff).
     let hwSweep = 0x08, hwLin = 0xff;
     const efx: Array<[number, number]> = [];
-    // VRC6 pulses and the 5B tones share the 2A03 pulse period (divider 16); the VRC6 saw (14) keeps no vibrato or slides
-    const tonal = ch < 3 || (!vrc7 && !n163 && !fds && (ch === 5 || ch === 6)) || (s5b && ch === 7); // VRC7 F-numbers / N163 frequencies are not 2A03 periods: no slide / vibrato math
-    // VRC6 pulses and 5B tones have a 12-bit period; the player gives them their own note table (retuneNoteTable).
+    // VRC6 pulses and the 5B tones share the 2A03 pulse period (divider 16), the VRC6 saw has 14 (oby1_ingame: its E588 and 0290 were
+    // dropped, so the saw played 8/128 semitone flat all song and held the note at frame 2221).
+    const tonal = ch < 3 || (!vrc7 && !n163 && !fds && (ch === 5 || ch === 6)) || ((s5b || vrc6) && ch === 7); // VRC7 F-numbers / N163 frequencies are not 2A03 periods, see expWave
+    // VRC6 and 5B tones have a 12-bit period; the player gives them their own note tables (retuneNoteTable).
     const tone12 = tonal && ch >= 5 && !mmc5, maxPer = tone12 ? 0xfff : 0x7ff;
     /** Period Furnace computes for note `k` + `u` 1/128 semitone, before the register clamp; perClamped: the value it writes. */
-    const per = (k: number, u = 0): number => romPeriod(furnaceTablePeriod(k, u, m.tuning || 440, clock, tone12 ? 0x1000 : 0x800, 16, linear), clock, pal) - 1;
+    const per = (k: number, u = 0): number => romPeriod(furnaceTablePeriod(k, u, m.tuning || 440, clock, tone12 ? 0x1000 : 0x800, saw ? 14 : 16, linear), clock, pal) - 1;
     const perClamped = (k: number, u = 0): number => Math.max(0, Math.min(maxPer, per(k, u)));
     /** The note table entry the driver plays. */
     const pulsePeriod = (k: number): number => Math.max(1, perClamped(k));
@@ -1215,10 +1227,11 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     // The FDS wave channel takes 04xy vibrato as a pitch envelope in frequency units (fdsPitchOffset); its slides and fine pitch are not converted yet.
     // N163 waves take 04xy and E5xx the same way in N163 frequency units, linear pitch only; their slides (01/02/03/E1/E2) always
     // go out as a pitch envelope, because one driver unit is 4 x channels table steps and a 0x50 slide has no fraction there.
-    const n163Wave = !!n163Ch && linear && ch >= 5;
-    const vibCh = tonal || (fds && ch === 5) || n163Wave;
+    // VRC7 channels likewise, in F-number units: 02xx was dropped there (Byte-Sized Bop order 5 row 116, 0202 on four channels held the note).
+    const expWave = (!!n163Ch || vrc7) && linear && ch >= 5;
+    const vibCh = tonal || (fds && ch === 5) || expWave;
     /** Driver pitch units for `u` 1/128 semitone on note index `kn` of an FDS / N163 wave channel. */
-    const expOffset = (kn: number, u: number): number => (n163Ch && n163Wave ? n163PitchOffset(kn, u, n163Ch.build) : fdsPitchOffset(kn, u, m.tuning || 440, clock));
+    const expOffset = (kn: number, u: number): number => (n163Ch && expWave ? n163PitchOffset(kn, u, n163Ch.build) : vrc7 ? vrc7PitchOffset(kn, u, m.tuning || 440) : fdsPitchOffset(kn, u, m.tuning || 440, clock));
     // tk: the Furnace engine tick that runs the row. Under a virtual tempo N/D the row counter steps N/D times per tick
     // (playback.cpp tempoAccum), so the row runs on the first tick whose count passes its start (rowEngTk, run tick by tick),
     // not round(t) (Bop pulse1 order 1 rows 64 -> 72 are 34 ticks apart, round(t) says 35). Per-tick state (vibratoPos) counts tk.
@@ -1231,6 +1244,22 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     // The loop pass (orders loopOrder..end again, after the song end): rows played with the end-of-song state.
     const n1 = seq.length, loopRi = orderLen.slice(0, loopOrder).reduce((a, b) => a + b, 0);
     for (let o = loopOrder; o < endOrder; o++) for (let r = 0; r < orderLen[o]; r++) { const t = rowFrameT[o][r] + songEndT - rowFrameT[loopOrder][0]; seq.push({ cell: cellAt(ch, o, r), frame: rowFrameAt(t, halfDown), t, tk: loopEngTk[o][r] }); }
+    // An EDxx note delay longer than its row: Furnace counts it on across the next rows (delayBehavior 2), the driver plays the note as
+    // soon as the next row starts. Play it from the last empty row before it is due, with the ticks that are left
+    // (Byte-Sized Bop order 8 row 96, rows of 4.3 ticks: ED05 and ED07 on VRC7 channels 3 and 4 came 1 and 3 frames early).
+    // shortcut: a row with contents before the due tick keeps the old early note; Furnace plays that row first.
+    if (ch !== DPCM_CH && Number(m.compatFlags?.delayBehavior ?? 2) === 2) for (let i = 0; i < seq.length; i++) {
+      const cell = seq[i].cell, ed = cell?.effects.filter((e) => e.type === 0xed).pop()?.value ?? 0;
+      if (!cell || ed <= 0) continue;
+      const due = seq[i].tk + ed;
+      let j = i;
+      while (j + 1 < (i < n1 ? n1 : seq.length) && seq[j + 1].tk <= due && isEmptyCell(seq[j + 1].cell)) j++;
+      if (j === i) continue;
+      const left = due - seq[j].tk, rest = cell.effects.filter((e) => e.type !== 0xed);
+      seq[j].cell = { ...cell, effects: left > 0 ? [...rest, { type: 0xed, value: left }] : rest };
+      seq[i].cell = undefined;
+      i = j;
+    }
     /** End of the pass row i belongs to: look-aheads stop there, as the first pass always did. */
     const lim = (i: number): number => (i < n1 ? n1 : seq.length);
     /** Frames from row i to the next note on this channel (+600 when none follows in i's pass): the span a lossy row excuses. */
@@ -1402,13 +1431,13 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           run ??= { at: out.length, ev: ev.length, efx: efx.length, pl: pitchLossy.length, envs: envs.length, ins: insMap.size, exp: expMap.size, lossy: lossy.save(), to: q.at };
         }
         const startEmpty = empty, startAt = out.length, startEfx = efx.length;
-        const cell = cellAt(ch, o, r);
+        const cell = seq[ri].cell;
         const ops: Array<number | { env: number }> = [];
         const insOps: number[] = [];
         const tail: Array<number | { env: number }> = [];
         let delay = 0, noAttack = false, envTo = 0, landed = 0, pidSlideTo = 0, slide: number[] | null = null, rowByte: number[] | null = null;
         const arpWas = insArpAt, insArpWas: { vals: number[]; loop: number } | null = insArp, insWas = curInsIdx;
-        if (vrc6 && ch === 7 && o === 0 && r === 0) ops.push(0x55, 1); // saw volume shift: full (x4), so 0-15 spans the saw's 0-60
+        if (saw && o === 0 && r === 0) { ops.push(...volOp(63)); lastVol = 63; } // the player starts the volume track at 15 / 15, 60 for the saw
         if (ch === 0) {
           const sp = (pass2 ? spdByte2 : spdByte)[o][r];
           const sb = spdOut ? spdOut[o][r] : sp !== lastSpd || (o === loopOrder && r === 0) ? sp : -1;
@@ -1449,9 +1478,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             else if (t === 0x20 && ch === DPCM_CH && noteVal(cell) >= 0 && noteVal(cell) < 253) continue; // 20xx with a note: rate of that note (dpcmNote)
             else if (t === 0x00 && ch !== DPCM_CH) { if (v !== arpXY || atLoop) fxChanged = true; arpXY = v; }
             else if (t === 0x04 && vibCh) { if (v !== vibXY || atLoop) fxChanged = true; vibXY = v; }
-            else if (SLIDE_FX.has(t) && (tonal || n163Wave || (fdsSlideCh && t !== 0x01 && t !== 0x02))) { slideFx = t; slideVal = v; }
+            else if (SLIDE_FX.has(t) && (tonal || expWave || (fdsSlideCh && t !== 0x01 && t !== 0x02))) { slideFx = t; slideVal = v; }
             else if (SLIDE_FX.has(t) && fds && ch === 5 && v > 0) lossy.add('FDS 01/02 slide not converted');
-            else if (t === 0xe5 && (tonal || n163Wave)) { fineRaw = v; fineHere = true; }
+            else if (t === 0xe5 && (tonal || expWave)) { fineRaw = v; fineHere = true; }
             // volSlide = Furnace chan.volSpeed (1/256 volume per tick, playback.cpp): 0Axy y wins over x; F3xx / F4xx are 64 times finer.
             else if (t === 0x0a && ch !== DPCM_CH && ch !== 2) volSlide = v & 15 ? -(v & 15) * 64 : (v >> 4) * 64;
             else if ((t === 0xf3 || t === 0xf4) && ch !== DPCM_CH && ch !== 2) volSlide = t === 0xf3 ? v : -v;
@@ -1513,7 +1542,6 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 n += Math.round(shift);
                 if (!Number.isInteger(shift)) lossy.add('N163 wave length not a power of two with length compensation (nearest semitone)');
               }
-              if (vrc6 && ch === 7) lossy.add('VRC6 saw volume played in 16 steps (Furnace has 64)');
               if (fds && ch === 5 && n > FDS_TOP_NOTE && n <= 96) lossy.add('FDS note above the 12-bit period range (table index 93)');
               // The driver plays note + arp step (famistudio_ca65.s, unchecked 8-bit add before the note table): a note past B-8
               // whose instrument arp (relative, no delay) brings every step back into the table is kept, not clamped first
@@ -1577,9 +1605,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           if (n > 0 || slideFx) slideRem = 0;
           // Fine pitch (E5xx, 80 = centre): Furnace chan.pitch = xx - 0x80, in 1/128 semitone with linear pitch (calcFreq:
           // round(period at base + pitch) - 1), else raw period units subtracted; sent as the period offset from the note's table entry.
-          if ((tonal || n163Wave) && (fineHere || (n > 0 && fineRaw !== 128) || fineSent !== 0)) { // fineSent NaN: loop target, offset unknown
+          if ((tonal || expWave) && (fineHere || (n > 0 && fineRaw !== 128) || fineSent !== 0)) { // fineSent NaN: loop target, offset unknown
             const fp = fineRaw - 128, sn = src || 46;
-            const fineOf = (f: number): number => clamp8(n163Wave ? expOffset(sn, f) : linear ? perClamped(sn, f) - pulsePeriod(sn) : -f);
+            const fineOf = (f: number): number => clamp8(expWave ? expOffset(sn, f) : linear ? perClamped(sn, f) - pulsePeriod(sn) : -f);
             // A running slide envelope's steps are absolute periods less the fine offset sent when it was built (envelope
             // `base`), so only a fine change moves it, by that change at the reached pitch: re-sending the fine for the
             // reached note on a later no-note row moved the rest of the slide (oby1_ingame pulse1 order 4 row 3: E590, 0280
@@ -1724,7 +1752,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               const mg = deep ? mergeVibratoPitch(vib, { vals: [0], loop: -1, relative: false }, lossy, vib.slice(0, len1)) : null;
               pid = mg ? pitchPid(mg.deltas, mg.loop, true) : pitchPid(vib, 0);
             }
-            if (!tonal && vib && curIns?.macros.some((mc) => mc.code === MACRO_PITCH && mc.length > 0)) lossy.add(`${fds ? 'FDS' : 'N163'} vibrato replaces the instrument pitch macro`);
+            if (!tonal && vib && curIns?.macros.some((mc) => mc.code === MACRO_PITCH && mc.length > 0)) lossy.add(`${chipName} vibrato replaces the instrument pitch macro`);
             // Instrument pitch macro (+ arp, + linear vibrato) as one relative envelope: frame f sends offAt(note the driver plays
             // that frame, macro + vibrato in 1/128 semitone) minus the frame before; null = out of the chip's range, stop there.
             // `cont`: the macro started f0 frames before this row (phase ph) and the driver's running offset is `prev`
@@ -1868,10 +1896,10 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // restarted it at step 0 on the landing frame (carve_your_own_path pulse2 frame 11785: 159, Furnace 158).
             // shortcut: the running envelope keeps the old note's step offsets; exact while the arp holds a zero step, upgrade if a song shows a looping one.
             const fp = fineRaw - 128;
-            const arpSteps = pid < 0 && linear && (tonal || (n163Wave && !curIns?.macros.some((mc) => mc.code === MACRO_PITCH && mc.length > 0))) && (fp || fineUnderArp)
+            const arpSteps = pid < 0 && linear && (tonal || (expWave && !curIns?.macros.some((mc) => mc.code === MACRO_PITCH && mc.length > 0))) && (fp || fineUnderArp)
               ? (arpXY !== 0 ? { vals: arp00(), loop: 0 } : n > 0 && (!portaNote || macRst) ? insArp : n === 0 && fineUnderArp ? arpFrom(insArp!, seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0) - insArpAt) : null) : null;
             if (arpSteps && arpSteps.vals.some((v) => v !== 0)) {
-              const sn = src || 46, fineAt = (k: number): number => n163Wave ? expOffset(k, fp) : perClamped(k, fp) - pulsePeriod(k);
+              const sn = src || 46, fineAt = (k: number): number => expWave ? expOffset(k, fp) : perClamped(k, fp) - pulsePeriod(k);
               const F = fineAt(sn), d = arpSteps.vals.map((v) => fineAt(Math.max(1, Math.min(96, sn + v))) - F);
               if (d.some((v) => v !== 0)) pid = pitchPid(d, arpSteps.loop);
             }
@@ -1929,7 +1957,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           if (cell.volume >= 0) {
             if (ch === DPCM_CH) lossy.add('volume column on DPCM');
             else if (fdsChanOp && ch === 5) { slVol = cell.volume; furRaw = Math.min(32, cell.volume); furVol = 15; if (lastVol !== 15) { ops.push(0x7f); lastVol = 15; } } // $61 below
-            else { if (cell.volume !== furRaw) stuck = -1; /* nes.cpp DIV_CMD_VOLUME is a no-op at the same volume */ slVol = cell.volume; furRaw = cell.volume; furVol = fds && ch === 5 ? (cell.volume >= 32 ? 15 : Math.min(14, Math.round(cell.volume / 2))) /* FDS 0-32: 15 plays the raw envelope */ : Math.min(15, volMax(ch) > 15 ? Math.round(cell.volume / (volMax(ch) === 63 ? 4 : 2)) : cell.volume); /* VRC6 saw volume is 0-63 */ if (baked && n === 0 && bake) {
+            else { const sameVol = cell.volume === furRaw; if (!sameVol) stuck = -1; /* nes.cpp DIV_CMD_VOLUME is a no-op at the same volume */ slVol = cell.volume; furRaw = cell.volume; furVol = fds && ch === 5 ? (cell.volume >= 32 ? 15 : Math.min(14, Math.round(cell.volume / 2))) /* FDS 0-32: 15 plays the raw envelope */ : Math.min(saw ? 63 : 15, cell.volume); if (baked && n === 0 && bake) {
               // The envelope holds bake x macro; Furnace now plays v x macro. Send the FamiStudio channel volume c (table =
               // floor(c * e / 15)) with the least error over the macro frames still to play (after a finished macro: v x L only,
               // L = its last value). Matching L alone while the macro runs silenced a decay to 0 (Future_Re-ference pulse 2).
@@ -1959,13 +1987,21 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               const { vals, loop, release } = volRun, at = Math.max(0, seq[ri].frame - volRun.frame - 1); // the row runs before this tick's macro step
               // macroInt: a finished macro (no loop, no release hold) clears has, so the command sets outVol as usual
               if (at < vals.length - 1 || loop >= 0 || release >= 0) stuck = scaleVol(volRun.vol, vals.length ? vals[at < vals.length ? at : loop >= 0 ? loop + ((at - loop) % (vals.length - loop)) : vals.length - 1] : 15, volFlags(ch));
-            } else if (!(baked && n === 0) && cell.volume !== lastVol) { ops.push(0x70 | furVol); lastVol = cell.volume; } }
+            } else if (rawVol && n === 0 && !baked && !slideOps.length && volRun && volRun.loop < 0 && volRun.release < 0 && seq[ri].frame - volRun.frame >= volRun.vals.length) {
+              // The driver keeps playing floor(c * L / max), L = the last macro value: the c that gives the raw volume.
+              const top = volMax(ch), L = volRun.vals[volRun.vals.length - 1] ?? top;
+              if (!sameVol) {
+                if (furVol > L) lossy.add('volume above the last value of an ended volume macro');
+                const c = furVol === 0 ? 0 : L > 0 ? Math.min(top, Math.ceil((furVol * top) / L)) : top;
+                if (c !== lastVol) { ops.push(...volOp(c)); lastVol = c; }
+              }
+            } else if (!(baked && n === 0) && cell.volume !== lastVol) { ops.push(...volOp(furVol)); lastVol = cell.volume; } }
           }
           if (volSlide !== null) {
             // Furnace keeps the slide running across rows until 0A00; FamiStudio's slide stops on a volume set, so it is re-sent after each one.
             // The patched 0x51 takes a 16-bit step in 1/4096 volume per frame (lo, hi) and the target (famistudio_ca65.s @opcode_volume_slide).
-            const s = Math.max(-32768, Math.min(32767, Math.round(volSlide * 16 * perFrame)));
-            slideOps = s ? [0x51, s & 0xff, (s >> 8) & 0xff, s > 0 ? 240 : 0] : [];
+            const s = Math.max(-32768, Math.min(32767, Math.round(volSlide * (saw ? 4 : 16) * perFrame)));
+            slideOps = s ? [0x51, s & 0xff, (s >> 8) & 0xff, s > 0 ? volMax(ch) === 63 ? 252 : 240 : 0] : [];
             ops.push(...(slideOps.length ? slideOps : [0x51, 0, 0, 0]));
             slStep = volSlide / 256;
             lastVol = -1;
@@ -1977,14 +2013,14 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // The floored volume table (famistudio_ca65.s, floor(c * e / 15)) already plays Furnace's linear floor scaling from
             // channel volume + raw macro, so only the other scalings bake. A baked v caps later louder volume rows at v
             // (infinity order 6 row 60 pulse 2: G-3 v14 then v15 under macro 13 played 12, Furnace 13).
-            const tableExact = volMax(ch) === 15 && !(fds && ch === 5) && (table2a03(ch) || floorCh(ch) || !volTablePatch);
+            const tableExact = (volMax(ch) === 15 || saw) && !(fds && ch === 5) && (table2a03(ch) || floorCh(ch) || !volTablePatch);
             baked = ch !== DPCM_CH && ch !== 2 && !!volMac && !tableExact && (fds && ch === 5 ? !fdsChanOp && furRaw < 32 : furVol < 15) && !slideOps.length;
             if (fds && ch === 5 && !fdsChanOp && !volMac && furRaw < 32 && (furRaw > 28 || furRaw & 1)) lossy.add(FDS_VOL_LOSSY); // channel volume 14 * 2 = 28 is the top below raw 32
-            const key0 = idx + (baked ? KEY_BAKE * (1 + (fds && ch === 5 ? furRaw : furVol)) : 0); // FDS: raw 0-32, scaled once in the 32 domain
+            const key0 = idx + (baked ? KEY_BAKE * (1 + (fds && ch === 5 ? furRaw : furVol)) : saw ? KEY_BAKE * (1 + SAW_BAKE) : 0); // FDS: raw 0-32, scaled once in the 32 domain
             // The loop pass gets phase copies like the first pass; it rejoins first-pass bytes only when the loop shifts the song tick phase by a whole frame (else the replay plays first-pass phases).
             const key = pass2 ? phaseKey(key0, idx, (seq[ri].t + delay * perTick) - Math.round(seq[ri].t + delay * perTick)) : phaseKey(key0, idx, seq[ri].t + delay * perTick - seq[ri].frame - Math.round(delay * perTick));
             if (baked) { const f = macroFrames(curIns!.macros.find((x) => x.code === MACRO_VOL && x.length > 0)!, 'vol', lossy, fds && ch === 5 ? undefined : volUnits(volMax(ch)), macroRate, m.version, keyPhase(key)); bake = { vol: fds && ch === 5 ? furRaw : furVol, vals: f.vals, held: f.loop >= 0 || f.release >= 0, loop: f.loop, release: f.release, frame: seq[ri].frame }; }
-            if (stuckOk) { if (volMac) { stuck = -1; volRun = baked ? bake : { vol: furVol, ...macroFrames(curIns!.macros.find((x) => x.code === MACRO_VOL && x.length > 0)!, 'vol', lossy, volUnits(volMax(ch)), macroRate, m.version, keyPhase(key)), frame: seq[ri].frame }; } else volRun = null; }
+            if (stuckOk || rawVol) { if (volMac) { stuck = -1; volRun = baked ? bake : { vol: furVol, ...macroFrames(curIns!.macros.find((x) => x.code === MACRO_VOL && x.length > 0)!, 'vol', lossy, volUnits(volMax(ch)), macroRate, m.version, keyPhase(key)), frame: seq[ri].frame }; } else volRun = null; }
             if (key !== lastIns) { insOps.push(...insOp(expTable && ch >= CHANNELS ? expInsNo(key) : insNo(key))); lastIns = key; }
             if ((ch < DPCM_CH && ch !== 2) || (mmc5 && ch >= 5)) {
               const dm = curIns?.macros.find((x) => x.code === MACRO_DUTY && x.length > 0);
@@ -1998,7 +2034,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               else { dutyMac = null; if (furDuty !== fsDuty) { ops.push(0x4f, furDuty); fsDuty = furDuty; } }
             }
             const fsVol = baked ? 15 : stuck >= 0 ? stuck : furVol;
-            if (baked ? lastVol !== 15 : lastVol !== -1 && lastVol !== fsVol) { ops.push(0x70 | fsVol); lastVol = fsVol; }
+            if (baked ? lastVol !== 15 : lastVol !== -1 && lastVol !== fsVol) { ops.push(...volOp(fsVol)); lastVol = fsVol; }
           }
           if (fdsChanOp && ch === 5 && (n > 0 || cell.volume >= 0)) {
             // $61 sets the player's FDS channel volume C (famistudio_ca65.s @chan_scale: floor(C * G / 32)). Send it only when
@@ -2015,16 +2051,16 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           }
           if (volSlide === null && slideOps.length && (cell.volume >= 0 || n > 0)) { ops.push(...slideOps); lastVol = -1; }
           // Slides: 0x50 step,from,to replaces the note byte (it attacks the note); 0x43 first keeps a held note from retriggering.
-          if ((tonal || fdsSlideCh || n163Wave) && src > 0 && slideFx && !pidSlideTo) {
-            const pFrom = fdsSlideCh ? (k: number): number => Math.min(4095, furnaceTableFreq(k, 0, m.tuning || 440, clock)) : n163Wave ? (k: number): number => expOffset(from, (k - from) * 128) : pulsePeriod;
+          if ((tonal || fdsSlideCh || expWave) && src > 0 && slideFx && !pidSlideTo) {
+            const pFrom = fdsSlideCh ? (k: number): number => Math.min(4095, furnaceTableFreq(k, 0, m.tuning || 440, clock)) : expWave ? (k: number): number => expOffset(from, (k - from) * 128) : pulsePeriod;
             // Furnace's value `u` 1/128 semitones past `from` (toward `to`): a 2A03 period, or the FDS frequency (rises with pitch).
             // `v`: vibrato in 1/128 semitone; Furnace adds slide, fine pitch and vibrato in pitch units and rounds the period once.
             const furAt = (u: number, v = 0): number => fdsSlideCh ? pFrom(from) + fdsPitchOffset(from, to > from ? u : -u, m.tuning || 440, clock)
-              : (n163Wave ? expOffset : per)(from, (to > from ? u : -u) + rem + v + fineRaw - 128); // N163: driver units above the start note
+              : (expWave ? expOffset : per)(from, (to > from ? u : -u) + rem + v + fineRaw - 128); // N163: driver units above the start note
             let from = src, to = src, mag = 0;
             // FamiStudio step = half-periods per frame. Linear pitch: Furnace moves `semi` semitones per tick, so the
             // FamiStudio step covers the same span in the same time (period-linear, so the curve differs on long slides).
-            const linStep = (a: number, b: number, semi: number): number => 2 * Math.max(n163Wave && a !== b ? 1 : 0, Math.abs(pFrom(a) - pFrom(b))) / Math.max(1, Math.abs(b - a) / semi * perTick);
+            const linStep = (a: number, b: number, semi: number): number => 2 * Math.max(expWave && a !== b ? 1 : 0, Math.abs(pFrom(a) - pFrom(b))) / Math.max(1, Math.abs(b - a) / semi * perTick);
             if (slideFx === 0x03) {
               if (portaNote) {
                 from = portaFrom || curNote; to = n; noAttack = !macRst;
@@ -2078,9 +2114,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             const limSl = m.compatFlags?.limitSlides === true;
             const totalUnits = nonLinSlide ? Infinity : slideFx === 0x01 ? ((limSl ? 97 : 120) - from) * 128
               : slideFx === 0x02 ? (from - (limSl ? 1 : -59)) * 128 : Math.abs(to - from) * 128;
-            const [step, curveErr] = to !== from && mag > 0 && linear && !n163Wave && mag <= 127.5
+            const [step, curveErr] = to !== from && mag > 0 && linear && !expWave && mag <= 127.5
               ? bestSlideStep({ rawFrom: 0, furAt, fromPeriod: pFrom(from), toPeriod: pFrom(to), unitsPerTick: units, totalUnits, dirUp: to > from, furPitch: fineRaw - 128, fsOffset: fineSent || 0, frames: Math.max(1, span(ri)), perTick, guess: mag })
-              : [-Math.sign(pFrom(from) - pFrom(to)) * Math.max(1, Math.min(127, Math.round(n163Wave ? mag / 2 : mag))), 0];
+              : [-Math.sign(pFrom(from) - pFrom(to)) * Math.max(1, Math.min(127, Math.round(expWave ? mag / 2 : mag))), 0];
             // Furnace slides pitch-linear; a FamiStudio 0x50 slide is period-linear with steps of at least half a period per
             // frame, so a long or slow slide overshoots or lags (turtle_byte pulse2 frame 403: 457 -> 469 played 429 -> 496).
             // When no other pitch override runs, play the start note and send Furnace's per-frame periods (row phase as the
@@ -2089,7 +2125,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // vibrato envelope if a song needs that.
             // A FamiStudio 0x50 slide stops on its target note period; Furnace's non-linear 01/02 does not (Future_Re-ference
             // triangle frame 3026: 02 30 159 -> 303, the 0x50 slide to the nearest note stopped at 301), so it takes the envelope.
-            const curveMiss = nonLinSlide || linear && to !== from && mag > 0 && (n163Wave || Math.abs(to - from) > 2 || mag > 127.5 || curveErr > 0);
+            const curveMiss = nonLinSlide || linear && to !== from && mag > 0 && (expWave || Math.abs(to - from) > 2 || mag > 127.5 || curveErr > 0);
             // The engine zeroes a relative pitch envelope's running offset only on a note attack (famistudio_do_note_attack
             // @reset_pitch_env); 0x49, 0x4a and a 0x43 note keep it. envCarry models that running offset: a slide envelope on
             // a no-attack 03 starts with a step that cancels it (turtle_byte pulse1 frame 403: 462 played 739), and a no-attack
@@ -2147,7 +2183,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // (carve_your_own_path pulse1 order 34 row 6: 0302 under arp macro [12, 0], 0488 19 frames later; the 0x50 fallback
             // played 151 / 160 for Furnace's 150 / 159).
             const arpRest = noAttack && !!insArp && insArp.loop < 0 && insArp.vals[insArp.vals.length - 1] === 0 && seq[ri].frame - insArpAt >= insArp.vals.length - 1;
-            const vibOk = linear && (tonal || n163Wave) && !nonLinSlide && arpXY === 0
+            const vibOk = linear && (tonal || expWave) && !nonLinSlide && arpXY === 0
               && !(delay > 0) && slideFrames(ri) !== Infinity && (!insArp?.vals.some((v) => v !== 0) || arpRest)
               && !curIns?.macros.some((mc) => mc.code === MACRO_PITCH && mc.length > 0);
             const vibIn = vibOk && vibOn !== -1 && (vibXY >> 4) > 0 && (vibXY & 15) > 0;
@@ -2215,7 +2251,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 // Furnace clamps the period to 0..2047 (nes.cpp) and holds it there; the envelope ends on the clamped offset and
                 // its held last value plays the rest (Rise triangle frame 1152: 02xx 241 -> 2047; dropping the envelope here
                 // played a 0x50 slide, +64 per frame). Steps past +-63 go out wide (encodeEnvelope).
-                const oc = n163Wave ? o : Math.max(-base, Math.min((fdsSlideCh ? 4095 : maxPer) - base, o));
+                const oc = expWave ? o : Math.max(-base, Math.min((fdsSlideCh ? 4095 : maxPer) - base, o));
                 d.push(oc - prev); prev = oc;
                 if (oc !== o) { clamped = true; break; }
                 if (open && u >= totalUnits) break;
@@ -2279,10 +2315,10 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               landed = to;
               if (n > 0) hasNotes = true;
             } else if (to !== from && mag > 0) {
-              if (n163Wave || (linear && Math.abs(to - from) > 2) || mag > 127.5) markPitchLossy();
-              if (n163Wave) lossy.add('N163 pitch slide too long for an envelope or under another pitch effect: played with a constant step (speed and curve differ)');
+              if (expWave || (linear && Math.abs(to - from) > 2) || mag > 127.5) markPitchLossy();
+              if (expWave) lossy.add(chipName + ' pitch slide too long for an envelope or under another pitch effect: played with a constant step (speed and curve differ)');
               else if (linear && Math.abs(to - from) > 2) lossy.add('pitch slide over 2 semitones: FamiStudio slides period-linear, Furnace linear pitch (curve differs mid-slide)');
-              if (mag > (n163Wave ? 254 : 127.5)) lossy.add('pitch slide faster than FamiStudio step 127 (slowed)');
+              if (mag > (expWave ? 254 : 127.5)) lossy.add('pitch slide faster than FamiStudio step 127 (slowed)');
               // one_sided_love triangle frame 295 (148 -> 132): Furnace steps 3,3,4,3,3 periods, no constant FamiStudio step does.
               if (curveErr > 0 && !(Math.abs(to - from) > 2) && mag <= 127.5) { lossy.add('pitch slide curve not reachable with a constant FamiStudio step'); markPitchLossy(); }
               slide = [step & 0xff, from, to];
@@ -2317,6 +2353,10 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
         const cont = slideCont.get(ri);
         if (cont !== undefined && vibOn === slideEnv && slideEnv >= 0) { tail.push(0x49, { env: cont }); vibOn = slideEnv = cont; }
         const row: Array<number | { env: number }> = [...ops, ...insOps, ...tail];
+        // loopModality 0/1: the chip reset at the song end silences the expansion chip and the song starts on fresh channels, while the
+        // driver holds the end-of-song note: stop it on row 0 (oby1_ingame VRC6 pulses rang from frame 9601). On the first pass it is silent anyway.
+        // shortcut: only a loop to the song start; after a later loop target Furnace may sound a held note again from its macros.
+        if (resetLoop && loopOrder === 0 && o === 0 && r === 0 && ch >= 5 && !rowByte && !slide) rowByte = [0x00];
         if (row.length || rowByte) {
           flush();
           for (const b of row) { if (typeof b === 'number') out.push(b); else { efx.push([out.length, b.env]); out.push(0, 0); } }
@@ -2379,7 +2419,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   const expRecs: Array<{ envs: number[]; tail: number[]; waves?: number[]; waveAt?: number; mod?: number }> = [];
   const insEntry = (pkey: number, exp: boolean): void => {
     const key = pkey % KEY_PHASE, ph = keyPhase(pkey);
-    const bake = Math.floor(key / KEY_BAKE) - 1, rest = key % KEY_BAKE;
+    const bakeNo = Math.floor(key / KEY_BAKE) - 1, sawIns = bakeNo === SAW_BAKE, bake = sawIns ? -1 : bakeNo, rest = key % KEY_BAKE;
     const fi = rest % 65536;
     const ins = m.instruments[fi];
     const pick = (code: number): FurnaceMacro | undefined => ins?.macros.find((x) => x.code === code && x.length > 0);
@@ -2390,14 +2430,13 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
       lossy.takeAllBut(probe, ARP_CUT);
       return envId(env);
     };
-    const volStep = volUnits(ins?.type === VRC6_SAW_INS ? 63 : fds && exp ? 32 : 15);
+    const volStep = sawIns ? volUnits(63) : ins?.type === VRC6_SAW_INS ? (v: number): number => Math.min(15, v) : volUnits(fds && exp ? 32 : 15);
     const bakedVol = (): number => {
       const fdsBake = fds && exp;
       const f = macroFrames(pick(MACRO_VOL)!, 'vol', lossy, fdsBake ? undefined : volStep, macroRate, m.version, ph);
-      const flags = vrc6 && ins?.type === VRC6_SAW_INS ? undefined : m.compatFlags; // vrc6.cpp floors the saw whatever the compat flags
-      return envId(encodeEnvelope(f.vals.map((v) => (fdsBake ? fdsVol(bake, v, m.compatFlags) : scaleVol(bake, v, flags))), f.loop, f.release, 'vol'));
+      return envId(encodeEnvelope(f.vals.map((v) => (fdsBake ? fdsVol(bake, v, m.compatFlags) : scaleVol(bake, v, m.compatFlags))), f.loop, f.release, 'vol'));
     };
-    const vol = bake >= 0 ? bakedVol() : fds && exp && !pick(MACRO_VOL) ? envId(encodeEnvelope([32], -1, -1, 'vol')) : slot(MACRO_VOL, 'vol', volStep); // FDS: no macro = fds.cpp gain 32
+    const vol = bake >= 0 ? bakedVol() : fds && exp && !pick(MACRO_VOL) ? envId(encodeEnvelope([32], -1, -1, 'vol')) : sawIns && !pick(MACRO_VOL) ? envId(encodeEnvelope([63], -1, -1, 'vol')) : slot(MACRO_VOL, 'vol', volStep); // FDS: no macro = fds.cpp gain 32; saw: 63
     if (!exp) {
       // Non-linear pitch: Furnace plays period = base - pitch2 (engine.cpp calcFreq), FamiStudio adds the envelope to the
       // period, so the macro goes out negated (Future_Re-ference triangle tom -21 played 85 for 127). Linear pitch is
@@ -2751,6 +2790,11 @@ export const vrc7NoteTableFreq = (n: number, a4: number): number => {
   const f = Math.floor(vrc7Freq(n, a4)), block = Math.min(7, 32 - Math.clz32(Math.floor(f / 343)));
   return Math.min(0x1ff, f >> block) << block;
 };
+
+/** VRC7 pitch offset in driver units for `u` 1/128 semitone on table index `idx`: the driver shifts pitch envelopes, fine pitch and
+ *  slides left by FAMISTUDIO_VRC7_PITCH_SHIFT (3), so a unit is one F-number step in block 3 and exact there and above. */
+export const vrc7PitchOffset = (idx: number, u: number, a4: number): number =>
+  Math.round((vrc7NoteTableFreq(idx + u / 128, a4) - vrc7NoteTableFreq(idx, a4)) / 8);
 
 /** Rewrite famistudio_vrc7_note_table (97 LSBs, then 97 MSBs) for the song's A-4 and Furnace's F-numbers. */
 function retuneVrc7NoteTable(rom: Uint8Array, a4: number): void {

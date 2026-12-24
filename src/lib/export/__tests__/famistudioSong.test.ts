@@ -973,7 +973,7 @@ describe('famistudio pattern references', () => {
 });
 
 describe('furnaceToFamistudio VRC6', () => {
-  it('emits 8 streams for 2A03+VRC6, with notes on the pulses and saw, duty 0x4f and the saw volume shift 0x55', () => {
+  it('emits 8 streams for 2A03+VRC6, with notes on the pulses and saw, duty 0x4f and the saw channel volume 0x55', () => {
     const base = nesModule({});
     const patterns = new Map<string, { rows: Cell[] }>();
     for (let ch = 0; ch < 8; ch++) patterns.set(`0_${ch}_0`, { rows: Array.from({ length: 16 }, (_, r) => ({ ...empty(), ...(r === 0 && ch >= 5 ? { note: 0, octave: 4, effects: ch === 5 ? [{ type: 0x12, value: 3 }] : [] } : {}) })) });
@@ -984,7 +984,33 @@ describe('furnaceToFamistudio VRC6', () => {
     expect(song.channelsWithNotes.slice(5)).toEqual([true, true, true]);
     expect(song.music[1] | (song.music[2] << 8)).toBeGreaterThan(0);
     expect(has(song.music, [0x4f, 3])).toBe(true);
-    expect(has(song.music, [0x55, 1])).toBe(true);
+    expect(has(song.music, [0x55, 63 << 2])).toBe(true);
     expect(furnaceToFamistudio(nesModule({})).chip).toBeUndefined();
+  });
+});
+
+describe('furnaceToFamistudio VRC7 slides and long note delays', () => {
+  const VRC7 = 5; // first VRC7 channel, after the five 2A03 ones
+  const vrc7Song = (cells: Record<number, Partial<Cell>>, speed = 6): ReturnType<typeof furnaceToFamistudio> => {
+    const base = nesModule({}, { speed1: speed, speed2: speed });
+    const patterns = new Map<string, { rows: Cell[] }>();
+    for (let ch = 0; ch < 11; ch++) patterns.set(`0_${ch}_0`, { rows: Array.from({ length: 16 }, (_, r) => ({ ...empty(), ...(ch === VRC7 ? cells[r] : {}) })) });
+    return furnaceToFamistudio({ ...base, systems: [6, 157], patterns, subsongs: [{ ...base.subsongs[0], orders: Array.from({ length: 11 }, () => [0]) }] } as unknown as FurnaceModule);
+  };
+  const note = { note: 0, octave: 4 };
+  // Byte-Sized Bop order 5 row 116: the VRC7 chord held still while Furnace bent it down.
+  it('bends a VRC7 note with 02xx', () => {
+    const plain = vrc7Song({ 0: note }), bent = vrc7Song({ 0: note, 4: { effects: [{ type: 0x02, value: 2 }] }, 8: { effects: [{ type: 0x02, value: 0 }] } });
+    expect(bent.chip).toBe('vrc7');
+    expect(has(plain.music, [0x49])).toBe(false);
+    expect(has(bent.music, [0x49])).toBe(true);
+    expect(bent.lossy.filter((l) => /slide/i.test(l))).toEqual([]);
+  });
+  // Byte-Sized Bop order 8 row 96: ED05 and ED07 on rows of about 4 ticks played at the next row, up to 6 frames early.
+  it('waits out an EDxx longer than its row, as Furnace does', () => {
+    const delay = (value: number): Partial<Cell> => ({ note: 7, octave: 4, effects: [{ type: 0xed, value }] });
+    expect(vrc7Song({ 0: note, 4: delay(5) }, 3).music).toEqual(vrc7Song({ 0: note, 5: delay(2) }, 3).music);
+    expect(vrc7Song({ 0: note, 4: delay(7) }, 3).music).toEqual(vrc7Song({ 0: note, 6: delay(1) }, 3).music);
+    expect(vrc7Song({ 0: note, 4: delay(2) }, 3).music).not.toEqual(vrc7Song({ 0: note, 5: delay(2) }, 3).music);
   });
 });
