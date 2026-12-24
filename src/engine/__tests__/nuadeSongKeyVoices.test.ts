@@ -26,17 +26,19 @@ vi.mock('@/utils/audio-context', async (orig) => {
   return { ...(await orig<object>()), getDevilboxAudioContext: () => ({ currentTime: 0, createGain: gain }) };
 });
 /** NuadeEngine's key calls on the real WASM, as public/nuade/Nuade.worklet.js makes them. */
-const wasm = vi.hoisted(() => ({ open: (_b: ArrayBuffer, _p: string, _n: string): void => {}, on: (_i: number, _n: number): void => {}, off: (): void => {}, opened: null as ArrayBuffer | null }));
+const wasm = vi.hoisted(() => ({ open: (_b: ArrayBuffer, _p: string, _n: string): void => {}, on: (_i: number, _n: number): void => {}, off: (): void => {}, opened: null as ArrayBuffer | null, opens: 0 }));
 vi.mock('@/engine/nuade/NuadeEngine', () => {
   const engine = {
     output: { connect() {}, disconnect() {}, gain: { value: 1 } },
     keyLoad: async (bytes: ArrayBuffer, playerId: string, name: string) => {
       if (wasm.opened === bytes) return;
       wasm.opened = bytes;
+      wasm.opens++;
       wasm.open(bytes, playerId, name);
     },
     keyOn: (i: number, n: number) => wasm.on(i, n),
     keyOff: () => wasm.off(),
+    get keyModuleOpens() { return wasm.opens; },
     swapModule: () => {},
   };
   return { NuadeEngine: { hasInstance: () => true, getInstance: () => engine } };
@@ -190,6 +192,32 @@ describe('SynTracker keys', () => {
     edit({ wave });
     // The player's tick runs on between keys, so a press starts at another phase.
     expect(likeness(await key(), before)).toBeGreaterThan(0.99);
+  });
+
+  it('a volume edit is heard on the held key; a change that touches no module byte does not restart it', async () => {
+    await load(STORM, parseSynTrackerFile);
+    const synth = new SynTrackerSynth();
+    synth.setInstrumentNumber(1);
+    const started = vi.spyOn(wasm, 'on');
+    synth.triggerAttack(48);
+    await vi.waitFor(() => expect(started).toHaveBeenCalledTimes(1));
+    const before = rms(onset(keySamples(RATE)).slice(0, 24000));
+    expect(before).toBeGreaterThan(0.01);
+
+    const { volume } = instrument(1).synTracker!;
+    useInstrumentStore.getState().updateInstrument(1, { synTracker: { ...instrument(1).synTracker!, volume: Math.round(volume / 4) } });
+    await vi.waitFor(() => expect(started).toHaveBeenCalledTimes(2));
+    const quiet = rms(onset(keySamples(RATE)).slice(0, 24000)) / before;
+    expect(quiet).toBeGreaterThan(0.1);
+    expect(quiet).toBeLessThan(0.4);
+
+    useInstrumentStore.getState().updateInstrument(1, { name: 'renamed' });
+    await new Promise((r) => setTimeout(r, 250));
+    expect(started).toHaveBeenCalledTimes(2);
+    started.mockRestore();
+    synth.triggerRelease();
+    synth.dispose();
+    keySamples(RATE * 2);
   });
 
   it('sample slots keep the sample voice; every synth slot of the song sounds', async () => {

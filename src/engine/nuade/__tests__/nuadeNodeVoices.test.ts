@@ -108,6 +108,22 @@ describe('NuadeEngine node is sized by the loaded song', () => {
     engine.keyOff();
   }, 60_000);
 
+  it('an edit of the key module in place (Medley editor) tells the synth whose key is down, and only while it is down', async () => {
+    const refreshHeldKey = vi.fn();
+    const bytes = songBuffer(KEY_SONG);
+    await engine.keyLoad(bytes, 'syntracker', 'a.synmod');
+    const opens = engine.keyModuleOpens;
+    engine.keyOn(1, 60, { refreshHeldKey });
+    engine.forgetKeyModule();
+    expect(refreshHeldKey).toHaveBeenCalledTimes(1);
+    await engine.keyLoad(bytes, 'syntracker', 'a.synmod');
+    await engine.keyLoad(bytes, 'syntracker', 'a.synmod');
+    expect(engine.keyModuleOpens).toBe(opens + 1);
+    engine.keyOff();
+    engine.forgetKeyModule();
+    expect(refreshHeldKey).toHaveBeenCalledTimes(1);
+  }, 60_000);
+
   it("the old song's synth going away does not cut the key of the new one", async () => {
     const oldSynth = {}, newSynth = {};
     await engine.keyLoad(songBuffer(KEY_SONG), 'syntracker', 'a.synmod');

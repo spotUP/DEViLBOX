@@ -3,8 +3,8 @@
  * the player. See NuadeSongKeySynth (nuade-wasm patch 0010).
  *
  * The editor changes the instruments' synTracker configs in the store, not the module bytes. Every key therefore writes
- * the configs into a copy of the module, and the key player opens that copy only when its bytes changed. An edit is
- * heard on the next key; a held key keeps its sound, because opening a module restarts the key player.
+ * the configs into a copy of the module, and the key player opens that copy only when its bytes changed. An edit
+ * starts a held key again on the new copy (MedleySynth.refreshHeldKey).
  */
 import type { InstrumentConfig, SynTrackerConfig } from '@/types/instrument';
 import { getInstrumentStoreRef } from '@/stores/storeAccess';

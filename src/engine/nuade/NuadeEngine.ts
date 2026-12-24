@@ -45,6 +45,9 @@ export interface NuadeLoaded {
   caps: number;
 }
 
+/** The keyboard synth whose key is down; an edit of its instrument reaches the held key through it. */
+export interface KeyOwner { refreshHeldKey?(): void }
+
 export class NuadeEngine extends WASMChannelOutputsEngine implements SubsongPlayer, RowClipPlayer {
   private static instance: NuadeEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
@@ -242,7 +245,10 @@ export class NuadeEngine extends WASMChannelOutputsEngine implements SubsongPlay
   private _keyModule: ArrayBuffer | null = null;
   private _keyFile: { bytes: ArrayBuffer; playerId: string; fileName: string } | null = null;
   /** The key that is down, and the synth that pressed it: every nuade keyboard synth shares the one key voice. */
-  private _heldKey: { instrument: number; sounding: number; owner: object | undefined } | null = null;
+  private _heldKey: { instrument: number; sounding: number; owner: KeyOwner | undefined } | null = null;
+  private _keyModuleOpens = 0;
+  /** Counts the modules opened for keys. Opening one ends the note that sounds. */
+  get keyModuleOpens(): number { return this._keyModuleOpens; }
   /**
    * Keyboard voice (nuade-wasm patch 0002, Medley): the worklet opens `bytes` on a second, parked player and plays keys
    * on it through the replayer's own note start, mixed into this engine's output. Sent once per module.
@@ -258,12 +264,16 @@ export class NuadeEngine extends WASMChannelOutputsEngine implements SubsongPlay
     const { bytes, playerId, fileName } = file;
     if (this._keyModule === bytes) return;
     this._keyModule = bytes;
+    this._keyModuleOpens++;
     const copy = bytes.slice(0);
     this.post({ type: 'keyLoad', bytes: copy, playerId, fileName }, [copy]);
   }
-  /** The key module's bytes were edited in place (Medley instrument editor): the next keyLoad sends them again. */
-  forgetKeyModule(): void { this._keyModule = null; }
-  keyOn(instrument: number, sounding: number, owner?: object): void {
+  /** The key module's bytes were edited in place (Medley instrument editor): the next keyLoad sends them again, and a held key starts again on them. */
+  forgetKeyModule(): void {
+    this._keyModule = null;
+    this._heldKey?.owner?.refreshHeldKey?.();
+  }
+  keyOn(instrument: number, sounding: number, owner?: KeyOwner): void {
     this._heldKey = { instrument, sounding, owner };
     this.post({ type: 'keyOn', instrument, sounding });
   }

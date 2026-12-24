@@ -8,7 +8,7 @@
  *
  * Heard at once:
  * - keyboard voice: MedleySynth sends the module to the worklet's parked key player on each attack, cached by buffer
- *   identity; forgetKeyModule makes the next key send the edited bytes.
+ *   identity; forgetKeyModule makes the next key send the edited bytes and starts a held key again on them.
  * - playing song: the 'engine-swap' route (applyEditedModuleToEngine) hands nuade the module, which runs it silently
  *   to the frame already played and plays on. The replayer copies an instrument at its next Instrument command.
  *   On UADE the changed bytes are written into the chip RAM the player reads (applyEditedModuleToChipRam).

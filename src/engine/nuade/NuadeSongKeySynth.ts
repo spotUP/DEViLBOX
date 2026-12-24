@@ -6,6 +6,7 @@
  * module test, its player and the note number its C key routine takes.
  */
 import { useFormatStore } from '@/stores/useFormatStore';
+import { getInstrumentStoreRefOrNull } from '@/stores/storeAccess';
 import { NuadeEngine } from '@/engine/nuade/NuadeEngine';
 import { MedleySynth } from '@/engine/medley/MedleySynth';
 
@@ -44,6 +45,19 @@ export function instrumentInModule(index: number, exists: (index: number) => boo
 
 export abstract class NuadeSongKeySynth extends MedleySynth {
   protected abstract readonly format: NuadeKeyFormat;
+  private _unwatch: (() => void) | null = null;
+
+  /** The editors change the instruments in the store: a held key follows them (keyBytes decides whether a byte changed). */
+  override triggerAttack(note?: string | number, time?: number, velocity?: number): void {
+    this._unwatch ??= getInstrumentStoreRefOrNull()?.subscribe(() => this.refreshHeldKey()) ?? null;
+    super.triggerAttack(note, time, velocity);
+  }
+
+  override dispose(): void {
+    this._unwatch?.();
+    this._unwatch = null;
+    super.dispose();
+  }
 
   /** The loaded song's module (it can play on UADE or on nuade), else the format's standalone module. */
   protected songModule(): ArrayBuffer | null {

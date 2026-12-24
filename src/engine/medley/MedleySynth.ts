@@ -21,6 +21,9 @@ import { loadMedleyStandaloneModule, medleySongModule, MEDLEY_STANDALONE_FILE_NA
 /** DEViLBOX grid note of a MIDI key: grid note 13 (C-1, period 856) is MIDI 24. */
 const GRID_NOTE_OF_MIDI_0 = -11;
 
+/** Shortest time between two restarts of a held key while its instrument is edited (a knob drag edits every frame). */
+const EDIT_RESTART_MS = 100;
+
 export class MedleySynth implements DevilboxSynth {
   readonly name: string = 'MedleySynth';
   readonly output: GainNode;
@@ -72,6 +75,9 @@ export class MedleySynth implements DevilboxSynth {
   /** The note of the latest press: the one voice sounds it, so the release of an earlier key of a chord is not its release. */
   private _note: string | number | undefined;
   private _releaseTimer: ReturnType<typeof setTimeout> | null = null;
+  private _editTimer: ReturnType<typeof setTimeout> | null = null;
+  /** NuadeEngine.keyModuleOpens when the held key started. */
+  private _startedOnOpen = 0;
 
   /** Milliseconds from now until audio-clock time `time` (0 when absent or past). */
   private delayMs(time?: number): number {
@@ -87,14 +93,35 @@ export class MedleySynth implements DevilboxSynth {
   triggerAttack(note?: string | number, _time?: number, _velocity?: number): void {
     if (this._disposed) return;
     this.clearReleaseTimer();
-    const press = ++this._press;
+    this._press++;
     this._released = false;
     this._note = note;
-    const midi = typeof note === 'string' ? noteToMidi(note) : (note ?? 48);
+    this.startPress(false);
+  }
+
+  /** Starts the latest press on the key module; with `onlyIfReopened`, only when a module was opened since it started. */
+  private startPress(onlyIfReopened: boolean): void {
+    const press = this._press;
+    const midi = typeof this._note === 'string' ? noteToMidi(this._note) : (this._note ?? 48);
     void this.loadKeyModule().then((module) => {
       if (!module || this._disposed || press !== this._press || this._released) return;
+      const opens = NuadeEngine.getInstance().keyModuleOpens;
+      if (onlyIfReopened && opens === this._startedOnOpen) return;
+      this._startedOnOpen = opens;
       this.startKey(module, midi);
     });
+  }
+
+  /**
+   * An instrument was edited: a held key starts again on the edited module. The replayers copy the instrument at the
+   * note start, so a sounding note cannot take the edit where it stands.
+   */
+  refreshHeldKey(): void {
+    if (this._disposed || this._released || this._editTimer !== null) return;
+    this._editTimer = setTimeout(() => {
+      this._editTimer = null;
+      if (!this._disposed && !this._released) this.startPress(true);
+    }, EDIT_RESTART_MS);
   }
 
   /** Releases at audio-clock `time` when given (triggerAttackRelease, MCP trigger_note duration), else now. */
@@ -126,6 +153,7 @@ export class MedleySynth implements DevilboxSynth {
 
   dispose(): void {
     this.clearReleaseTimer();
+    if (this._editTimer !== null) clearTimeout(this._editTimer);
     if (!this._disposed && NuadeEngine.hasInstance()) NuadeEngine.getInstance().keyOff(this);
     this._disposed = true;
     if (NuadeEngine.hasInstance()) releaseEngineOutput(NuadeEngine.getInstance().output, this.output);

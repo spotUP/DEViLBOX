@@ -10,6 +10,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const log: string[] = [];
+const engine = { opens: 0 };
 const ctx = { currentTime: 10, createGain: () => ({ gain: { value: 1 } }) };
 
 vi.mock('@/utils/audio-context', () => ({
@@ -33,6 +34,7 @@ vi.mock('@/engine/nuade/NuadeEngine', () => ({
       keyLoad: async () => { log.push('keyLoad'); },
       keyOn: (i: number, s: number) => { log.push(`keyOn ${i} ${s}`); },
       keyOff: () => { log.push('keyOff'); },
+      get keyModuleOpens() { return engine.opens; },
       output: { connect: () => {}, disconnect: () => {} },
     }),
   },
@@ -92,6 +94,36 @@ describe('MedleySynth key order', () => {
     s.triggerRelease('C3');
     expect(log.filter((l) => l !== 'keyLoad')).toEqual(['keyOn 8 37']);
     s.triggerRelease('E3');
+    expect(log.filter((l) => l !== 'keyLoad')).toEqual(['keyOn 8 37', 'keyOff']);
+  });
+
+  // Owner list 2026-12-20: an instrument edit was heard on the next key only.
+  it('an edit starts a held key again on the reopened module, once per burst of edits', async () => {
+    vi.useFakeTimers();
+    const s = new MedleySynth();
+    s.setInstrumentNumber(8);
+    s.triggerAttack('C3');
+    await vi.advanceTimersByTimeAsync(10);
+    for (let i = 0; i < 5; i++) { engine.opens++; s.refreshHeldKey(); }
+    await vi.advanceTimersByTimeAsync(300);
+    expect(log.filter((l) => l !== 'keyLoad')).toEqual(['keyOn 8 37', 'keyOn 8 37']);
+    s.triggerRelease('C3');
+    expect(log.at(-1)).toBe('keyOff');
+  });
+
+  it('an edit that changes no module byte, or comes with or after the release, starts nothing', async () => {
+    vi.useFakeTimers();
+    const s = new MedleySynth();
+    s.setInstrumentNumber(8);
+    s.triggerAttack('C3');
+    await vi.advanceTimersByTimeAsync(10);
+    s.refreshHeldKey();
+    await vi.advanceTimersByTimeAsync(300);
+    engine.opens++;
+    s.refreshHeldKey();
+    s.triggerRelease('C3');
+    s.refreshHeldKey();
+    await vi.advanceTimersByTimeAsync(300);
     expect(log.filter((l) => l !== 'keyLoad')).toEqual(['keyOn 8 37', 'keyOff']);
   });
 
