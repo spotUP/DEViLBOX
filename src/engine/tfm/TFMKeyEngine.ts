@@ -1,0 +1,59 @@
+/**
+ * TFMKeyEngine.ts - the keyboard voice of TFM Music Maker songs (.tfe).
+ *
+ * The player has no note-on: a key loads a copy of the song that holds only that note (tfmKeyCopy), and the release stops it.
+ * A second worklet node has its own wasm, so the playing song on TFMEngine is not touched.
+ */
+import { tfmKeyCopy } from '@/lib/import/formats/TFMMusicMakerParser';
+import { silentKeyNotice } from '../wholeSongKeyboard';
+import { getDevilboxAudioContext } from '@/utils/audio-context';
+import { getFormatStoreRefOrNull } from '@/stores/storeAccess';
+import type { WholeSongKeyboardEngine } from '../wholeSongKeyboard/WholeSongKeyboardSynth';
+import { TFMEngine } from './TFMEngine';
+
+export class TFMKeyEngine extends TFMEngine implements WholeSongKeyboardEngine {
+  readonly takesNotes = true;
+  private static keyInstance: TFMKeyEngine | null = null;
+  /** Bumped by every key and release: a key let go before the wasm is ready must not start. */
+  private key = 0;
+
+  static override getInstance(): TFMKeyEngine {
+    const held = TFMKeyEngine.keyInstance;
+    if (held && !held._disposed && held.audioContext === getDevilboxAudioContext()) return held;
+    if (held && !held._disposed) held.dispose();
+    return (TFMKeyEngine.keyInstance = new TFMKeyEngine());
+  }
+
+  static override hasInstance(): boolean {
+    return !!TFMKeyEngine.keyInstance && !TFMKeyEngine.keyInstance._disposed;
+  }
+
+  /** 0-based instrument, XM note, velocity 0-64 (the level of the output). */
+  noteOn(instrument: number, xmNote: number, velocity: number): void {
+    const key = ++this.key;
+    const song = (getFormatStoreRefOrNull()?.getState() as { tfmFileData?: ArrayBuffer | null } | undefined)?.tfmFileData;
+    const copy = song ? tfmKeyCopy(new Uint8Array(song), instrument + 1, xmNote) : null;
+    if (!copy) { // no such note: the key before it ends all the same
+      this.stop();
+      if (song) silentKeyNotice('TFM Music Maker range', 'TFM Music Maker has only the notes C-1 to B-7, so this key has no sound. Play in a lower or higher octave.');
+      return;
+    }
+    void this.ready()
+      .then(() => {
+        if (key !== this.key || this._disposed) return;
+        this.output.gain.value = velocity / 64;
+        this.workletNode?.port.postMessage({ type: 'loadModule', moduleData: copy.buffer });
+      })
+      .catch((err) => console.error('[TFMKeyEngine] the key has no sound:', err));
+  }
+
+  noteOff(): void {
+    this.key++;
+    this.stop();
+  }
+
+  override dispose(): void {
+    super.dispose();
+    if (TFMKeyEngine.keyInstance === this) TFMKeyEngine.keyInstance = null;
+  }
+}

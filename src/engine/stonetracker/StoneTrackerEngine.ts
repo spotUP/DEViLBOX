@@ -24,7 +24,7 @@ export class StoneTrackerEngine extends WASMSingletonBase {
 
   private readonly _positions = new PositionCallbacks();
 
-  private constructor() {
+  protected constructor() {
     super();
     this.initialize(StoneTrackerEngine.cache);
   }

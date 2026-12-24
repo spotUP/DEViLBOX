@@ -184,6 +184,8 @@ EMSCRIPTEN_KEEPALIVE int t0ast_grid_channels(void) { return g_grid.channels; }
 EMSCRIPTEN_KEEPALIVE int t0ast_grid_order_length(void) { return g_grid.orderLength; }
 EMSCRIPTEN_KEEPALIVE int t0ast_grid_order(int k) { return k >= 0 && k < 256 ? g_grid.order[k] : 0xFF; }
 EMSCRIPTEN_KEEPALIVE const int32_t* t0ast_grid_pattern(int p) { return gridPattern(g_grid, p); }
+/* The file's name of channel c's instrument (latin1), "" when it stores none. */
+EMSCRIPTEN_KEEPALIVE const char* t0ast_grid_instrument_name(int c) { return c >= 0 && c < 16 ? g_grid.names[c].c_str() : ""; }
 EMSCRIPTEN_KEEPALIVE void t0ast_grid_close(void) { g_grid = Song(); }
 
 /* The playing song's cells (pokes included) and the pattern the sequencer is in, for tests. */

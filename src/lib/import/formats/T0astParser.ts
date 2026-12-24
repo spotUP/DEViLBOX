@@ -35,7 +35,7 @@ export async function parseT0astFile(bytes: Uint8Array, filename: string, create
     length: ROWS,
     channels: Array.from({ length: channels }, (_, c) => ({
       id: `channel-${c}`, name: `Channel ${c + 1}`, muted: false, solo: false, collapsed: false,
-      volume: 100, pan: 0, instrumentId: null, color: null,
+      volume: 100, pan: 0, instrumentId: c + 1, color: null, // a cell stores no instrument: the channel is its instrument
       rows: Array.from({ length: ROWS }, (_, r) => ({ ...(grid.patterns.get(p)?.[r][c] ?? EMPTY) })),
     })),
     importMetadata: {
@@ -47,7 +47,9 @@ export async function parseT0astFile(bytes: Uint8Array, filename: string, create
     name: songNameFromFilename(filename),
     format: 'T0AST',
     patterns,
-    instruments: [],
+    instruments: grid.instrumentNames.slice(0, channels).map((name, c) => ({
+      id: c + 1, name, type: 'synth' as const, synthType: 'T0astWasmSynth' as const, effects: [], volume: 0, pan: 0,
+    })),
     songPositions: order,
     songLength: order.length,
     restartPosition: 0,

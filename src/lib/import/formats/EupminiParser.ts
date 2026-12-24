@@ -65,6 +65,37 @@ function bankFile(companions: Map<string, ArrayBuffer> | undefined, name: string
   return undefined;
 }
 
+/**
+ * The song with one note in it, held: XM note `note` with the voice of the song's first note that a sound device plays, for
+ * the keyboard. An EUP song has one instrument here, so its first voice stands for it. The program, controller and pitch bend
+ * events that note's channel got before it stay, as does its own velocity. Null for a note outside the grid's range, or a
+ * song without notes. Event sizes as in eupplayer.cpp: a note-on is 12 bytes, every other command 6.
+ */
+export function eupKeyCopy(data: ArrayBuffer, note: number): Uint8Array<ArrayBuffer> | null {
+  if (note < 1 || note > 96) return null;
+  const b = new Uint8Array(data);
+  const start = EUP_HEADER_SIZE + 6;
+  const channelOf = (at: number) => b[TRK_MIDI_CH + b[at + 1]];
+  const devices = [...b.subarray(FM_MIDI_CH, FM_MIDI_CH + 6), ...b.subarray(PCM_MIDI_CH, PCM_MIDI_CH + 8)].filter((c) => c !== 0xFF);
+  const isNote = (at: number) => b[at] >> 4 === 9 && (b[at + 6] & 0xF0) === 0x80;
+  const controls: number[] = [];
+  let at = start;
+  for (; at + 12 <= b.length && b[at] !== 0xFE && b[at] !== 0xFD; at += isNote(at) ? 12 : 6) {
+    if (isNote(at) && b[at + 1] < 32 && b[at + 5] > 0 && devices.includes(channelOf(at))) break;
+    if ([0xB, 0xC, 0xE].includes(b[at] >> 4) && b[at + 1] < 32) controls.push(at);
+  }
+  if (at + 12 > b.length || !isNote(at)) return null;
+  const now = (from: number, size: number) => { const e = [...b.subarray(from, from + size)]; e[2] = e[3] = 0; return e; };
+  const key = now(at, 12);
+  key[4] = note + 11;
+  key.fill(0xF, 7, 11); // the longest gate, 65535 steps
+  const bar = [0xF2, 0, 0x7F, 2, 0, 0]; // 383 steps: the song has to last as long as the gate
+  return new Uint8Array([
+    ...b.subarray(0, start), ...controls.filter((c) => channelOf(c) === channelOf(at)).flatMap((c) => now(c, 6)), ...key,
+    ...Array.from({ length: 172 }, () => bar).flat(), 0xFE, 0, 0, 0, 0, 0,
+  ]);
+}
+
 // ── Parser ────────────────────────────────────────────────────────────────────
 
 /**

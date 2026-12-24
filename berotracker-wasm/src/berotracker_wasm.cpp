@@ -22,6 +22,7 @@
 #include "bbmp-berotracker.cpp"
 #undef main
 
+#include <algorithm>
 #include <emscripten.h>
 
 namespace {
@@ -218,6 +219,16 @@ EMSCRIPTEN_KEEPALIVE int brt_key(int ins, int note, int vel) {
   c.row.vol = uint8_t(vel < 0 ? 0 : vel > 64 ? 64 : vel);
   e.rowWork(c, false);
   c.row = Cell();  // later ticks run no effect for the key
+  // A key lands inside a tick, a song's note never does. The mixer still holds this voice for the note before: its
+  // fade would end the new note. rowWork moved that note to a pool voice, which finishes the tick in its place; the
+  // new note joins the mix at the next tick.
+  auto& mix = e.mixList;
+  const auto at = std::find(mix.begin(), mix.end(), &c);
+  if (at != mix.end()) {
+    mix.erase(at);
+    for (auto& v : e.pool)
+      if (v.owner == 0 && v.length != 0 && std::find(mix.begin(), mix.end(), &v) == mix.end()) mix.push_back(&v);
+  }
   return 1;
 }
 EMSCRIPTEN_KEEPALIVE int brt_key_active(void) { return g_open && g_open->key ? 1 : 0; }
@@ -333,6 +344,16 @@ EMSCRIPTEN_KEEPALIVE int brt_grid_pattern_rows(int p) {
   return g_grid && p >= 0 && p < 240 && g_grid->pat[p].present ? g_grid->pat[p].rows : 0;
 }
 EMSCRIPTEN_KEEPALIVE const int32_t* brt_grid_pattern(int p) { return gridPattern(g_grid.get(), p); }
+/* What a cell's instrument number k (1..255) names: 1 an instrument, 2 a sample without an instrument
+ * (triggerInstrument plays it as such), 0 nothing. And its name in the file (latin1). */
+EMSCRIPTEN_KEEPALIVE int brt_grid_instrument_kind(int k) {
+  if (!g_grid || k < 1 || k > 255) return 0;
+  return g_grid->ins[k].present ? 1 : g_grid->smp[k].present ? 2 : 0;
+}
+EMSCRIPTEN_KEEPALIVE const char* brt_grid_instrument_name(int k) {
+  const int kind = brt_grid_instrument_kind(k);
+  return kind == 1 ? g_grid->ins[k].name.c_str() : kind == 2 ? g_grid->smp[k].name.c_str() : "";
+}
 EMSCRIPTEN_KEEPALIVE void brt_grid_close(void) { g_grid.reset(); }
 
 /* The playing song's cells (pokes included) and the pattern the sequencer is in, for tests. */

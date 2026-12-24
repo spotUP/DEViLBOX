@@ -4,6 +4,7 @@
  * This file only copies numbers in and out.
  */
 import type { TrackerCell } from '@/types';
+import { heapLatin1 } from '@/engine/wasm/heapLatin1';
 
 export interface BeRoTrackerEditModule {
   HEAPU8: Uint8Array;
@@ -19,6 +20,8 @@ export interface BeRoTrackerEditModule {
   _brt_grid_order(k: number): number;
   _brt_grid_pattern_rows(p: number): number;
   _brt_grid_pattern(p: number): number;
+  _brt_grid_instrument_kind(k: number): number;
+  _brt_grid_instrument_name(k: number): number;
   _brt_grid_close(): void;
   _brt_play_pattern(p: number): number;
   _brt_pattern_rows(p: number): number;
@@ -72,6 +75,8 @@ export interface BeRoTrackerGrid {
   order: number[];
   /** Pattern number -> rows x channels cells, for every pattern load() keeps (listed or not). */
   patterns: Map<number, TrackerCell[][]>;
+  /** What the cells' instrument numbers name; numbers the file leaves out are missing here. */
+  instruments: { id: number; name: string }[];
 }
 
 /** The file's order list and every decoded pattern, from the C++ loader. */
@@ -89,7 +94,11 @@ export async function beRoTrackerGrid(bytes: Uint8Array, create?: CreateBeRoTrac
     const rows = m._brt_grid_pattern_rows(p);
     if (rows > 0) patterns.set(p, readBeRoTrackerPattern(m, m._brt_grid_pattern(p), rows, channels));
   }
-  const grid = { channels, speed: m._brt_grid_speed(), bpm: m._brt_grid_bpm(), order, patterns };
+  const instruments: BeRoTrackerGrid['instruments'] = [];
+  for (let id = 1; id < 256; id++) {
+    if (m._brt_grid_instrument_kind(id)) instruments.push({ id, name: heapLatin1(m.HEAPU8, m._brt_grid_instrument_name(id)) });
+  }
+  const grid = { channels, speed: m._brt_grid_speed(), bpm: m._brt_grid_bpm(), order, patterns, instruments };
   m._brt_grid_close();
   return grid;
 }

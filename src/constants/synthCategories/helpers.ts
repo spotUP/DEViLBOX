@@ -8,7 +8,7 @@ import { SYNTH_INFO } from './synthInfo';
 import { SYNTH_CATEGORIES } from './categories';
 
 /** Whole-song players with no note entry in their WASM (sc68: a 68000 song driver; eupmini: the EUP
- *  sequencer). A key on them cannot sound, so the picker leaves them out; a loaded song still shows them. */
+ *  sequencer). A key on them cannot sound without a loaded song, so the picker leaves them out; a loaded song still shows them. */
 export const SONG_ONLY_SYNTH_TYPES: ReadonlySet<SynthType> = new Set<SynthType>(['Sc68Synth', 'EupminiSynth']);
 
 /** Kontakt plays only through the native bridge app, so the picker leaves it out (owner 2026-12-08);

@@ -120,6 +120,27 @@ export function compressTfm(header: Uint8Array, layout: Layout): Uint8Array {
   return new Uint8Array(out);
 }
 
+/**
+ * The song with one note in it, held: XM note `note` with TFM instrument `instrument` at full volume on FM channel 1, for
+ * the keyboard. Pattern 0 holds the note, pattern 1 is empty and loops. Null for a note the player has no value for.
+ */
+export function tfmKeyCopy(bytes: Uint8Array, instrument: number, note: number): Uint8Array<ArrayBuffer> | null {
+  if (note < 13 || note >= XM_KEY_OFF) return null;
+  const layout = hasSignature(bytes) ? V13 : V05;
+  const h = decompressTfm(bytes, layout);
+  if (!h) return null;
+  h.fill(0, layout.patterns); // 0 is an empty cell in every column
+  h[layout.patterns] = (note - 1) ^ 0xff;
+  h[layout.patterns + LINES] = 31;
+  h[layout.patterns + 2 * LINES] = instrument;
+  h.fill(255, layout.patternsSizes, layout.patternsSizes + 2);
+  h[layout.positionsCount] = 2;
+  h[layout.loopPosition] = 1;
+  h[layout.positions] = 0;
+  h[layout.positions + 1] = 1;
+  return new Uint8Array(compressTfm(h, layout));
+}
+
 const validDate = (h: Uint8Array, at: number): boolean => {
   const year = h[at] & 127;
   const month = 1 + (((h[at + 1] & 7) << 1) | (h[at] >> 7));

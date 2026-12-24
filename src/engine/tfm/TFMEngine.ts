@@ -23,7 +23,7 @@ export class TFMEngine extends WASMSingletonBase {
 
   private readonly _positions = new PositionCallbacks();
 
-  private constructor() {
+  protected constructor() {
     super();
     this.initialize(TFMEngine.cache);
   }

@@ -26,7 +26,7 @@ export class EupminiEngine extends WASMSingletonBase {
 
   private readonly _positions = new PositionCallbacks();
 
-  private constructor() {
+  protected constructor() {
     super();
     this.initialize(EupminiEngine.cache);
   }

@@ -48,7 +48,7 @@ export async function parseBeRoTrackerFile(bytes: Uint8Array, filename: string, 
       })),
       importMetadata: {
         sourceFormat: 'BeRoTracker', sourceFile: filename, importedAt: new Date().toISOString(),
-        originalChannelCount: channels, originalPatternCount: count, originalInstrumentCount: 0,
+        originalChannelCount: channels, originalPatternCount: count, originalInstrumentCount: grid.instruments.length,
       },
     };
   });
@@ -56,7 +56,10 @@ export async function parseBeRoTrackerFile(bytes: Uint8Array, filename: string, 
     name: songNameFromFilename(filename),
     format: 'BeRoTracker',
     patterns,
-    instruments: [],
+    // The file's own numbers, gaps kept: they are what the cells name.
+    instruments: grid.instruments.map(({ id, name }) => ({
+      id, name, type: 'synth' as const, synthType: 'BeRoTrackerWasmSynth' as const, effects: [], volume: 0, pan: 0,
+    })),
     songPositions: order,
     songLength: order.length,
     restartPosition: 0,

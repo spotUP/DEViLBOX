@@ -4,6 +4,7 @@
  * numbers in and out.
  */
 import type { TrackerCell } from '@/types';
+import { heapLatin1 } from '@/engine/wasm/heapLatin1';
 
 export interface T0astEditModule {
   HEAPU8: Uint8Array;
@@ -16,6 +17,7 @@ export interface T0astEditModule {
   _t0ast_grid_order_length(): number;
   _t0ast_grid_order(k: number): number;
   _t0ast_grid_pattern(p: number): number;
+  _t0ast_grid_instrument_name(c: number): number;
   _t0ast_grid_close(): void;
   _t0ast_play_pattern(p: number): number;
   _t0ast_play_pattern_index(): number;
@@ -60,7 +62,13 @@ export function readT0astPattern(m: T0astEditModule, ptr: number): TrackerCell[]
   }));
 }
 
-export interface T0astGrid { channels: number; order: number[]; patterns: Map<number, TrackerCell[][]> }
+export interface T0astGrid {
+  channels: number;
+  order: number[];
+  patterns: Map<number, TrackerCell[][]>;
+  /** The file's name of each channel's instrument, '' when it stores none. */
+  instrumentNames: string[];
+}
 
 /** The file's order list and patterns 0..highest named (the song's pattern slots, unplayed ones
  * too, so export writes them back as they are), decoded by the C++ loader. */
@@ -75,7 +83,9 @@ export async function t0astGrid(bytes: Uint8Array, create?: CreateT0astEdit): Pr
   const patterns = new Map<number, TrackerCell[][]>();
   const count = order.length > 0 ? Math.max(...order) + 1 : 1;
   for (let p = 0; p < count; p++) patterns.set(p, readT0astPattern(m, m._t0ast_grid_pattern(p)));
-  const grid = { channels: m._t0ast_grid_channels(), order, patterns };
+  const channels = m._t0ast_grid_channels();
+  const instrumentNames = Array.from({ length: channels }, (_, c) => heapLatin1(m.HEAPU8, m._t0ast_grid_instrument_name(c)));
+  const grid = { channels, order, patterns, instrumentNames };
   m._t0ast_grid_close();
   return grid;
 }

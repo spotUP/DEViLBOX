@@ -26,9 +26,9 @@ import { FaceTheMusicEngine } from '@/engine/facethemusic/FaceTheMusicEngine';
 import { SoundControlEngine } from '@/engine/soundcontrol/SoundControlEngine';
 import { SoundFactory2Engine } from '@/engine/soundfactory/SoundFactory2Engine';
 import { SynthesisEngine } from '@/engine/synthesis/SynthesisEngine';
-import { T0astEngine } from '@/engine/t0ast/T0astEngine';
+import { T0astKeyEngine } from '@/engine/t0ast/T0astKeyEngine';
 import { AxsEngine } from '@/engine/axs/AxsEngine';
-import { BeRoTrackerEngine } from '@/engine/berotracker/BeRoTrackerEngine';
+import { BeRoTrackerKeyEngine } from '@/engine/berotracker/BeRoTrackerKeyEngine';
 import { RonKlarenEngine } from '@/engine/ronklaren/RonKlarenEngine';
 import { VoodooEngine } from '@/engine/voodoo/VoodooEngine';
 import { BuzEngine } from '@/engine/buz/BuzEngine';
@@ -37,6 +37,11 @@ import { OrganyaKeyEngine } from '@/engine/organya/OrganyaKeyEngine';
 import { AmigaHybridKeyEngine } from '@/engine/amigahybrid/AmigaHybridKeyEngine';
 import { PiyoPiyoKeyEngine } from '@/engine/piyopiyo/PiyoPiyoKeyEngine';
 import { PxtoneKeyEngine } from '@/engine/pxtone/PxtoneKeyEngine';
+import { CpsycleKeyEngine } from '@/engine/cpsycle/CpsycleKeyEngine';
+import { StoneTrackerKeyEngine } from '@/engine/stonetracker/StoneTrackerKeyEngine';
+import { MusicMakerKeyEngine } from '@/engine/musicmaker/MusicMakerKeyEngine';
+import { TFMKeyEngine } from '@/engine/tfm/TFMKeyEngine';
+import { EupminiKeyEngine } from '@/engine/eupmini/EupminiKeyEngine';
 
 /** What a whole-song engine must offer for keyboard preview. */
 export interface WholeSongKeyboardEngine {
@@ -58,9 +63,9 @@ export const WHOLE_SONG_KEYBOARD_ENGINES: Readonly<Record<string, () => WholeSon
   SoundControlWasmSynth: () => SoundControlEngine.getInstance(),
   SoundFactory2WasmSynth: () => SoundFactory2Engine.getInstance(),
   SynthesisWasmSynth: () => SynthesisEngine.getInstance(),
-  T0astWasmSynth: () => T0astEngine.getInstance(),
+  T0astWasmSynth: () => T0astKeyEngine.getInstance(),
   AxsWasmSynth: () => AxsEngine.getInstance(),
-  BeRoTrackerWasmSynth: () => BeRoTrackerEngine.getInstance(),
+  BeRoTrackerWasmSynth: () => BeRoTrackerKeyEngine.getInstance(),
   RonKlarenWasmSynth: () => RonKlarenEngine.getInstance(),
   VoodooWasmSynth: () => VoodooEngine.getInstance(),
   BuzWasmSynth: () => BuzEngine.getInstance(),
@@ -69,6 +74,11 @@ export const WHOLE_SONG_KEYBOARD_ENGINES: Readonly<Record<string, () => WholeSon
   AmigaHybridSynth: () => AmigaHybridKeyEngine.getInstance(),
   PiyoPiyoSynth: () => PiyoPiyoKeyEngine.getInstance(),
   PxtoneSynth: () => PxtoneKeyEngine.getInstance(),
+  CpsycleSynth: () => CpsycleKeyEngine.getInstance(),
+  StoneTrackerSynth: () => StoneTrackerKeyEngine.getInstance(),
+  MusicMakerSynth: () => MusicMakerKeyEngine.getInstance(),
+  TFMSynth: () => TFMKeyEngine.getInstance(),
+  EupminiSynth: () => EupminiKeyEngine.getInstance(),
 };
 
 export function hasWholeSongKeyboard(synthType: string | null | undefined): boolean {

@@ -24,6 +24,8 @@ type EngineAccessor = {
   getEngine: () => { workletPort: MessagePort | null } | null;
   /** Load the format's template module when no song is loaded, so the editor has instruments. */
   prepare?: () => void;
+  /** The keyboard voice, when it is not the song's own engine: it takes the edits too. */
+  keyEngine?: () => { setInstrumentParam(instrument: number, param: string, value: number): void };
 };
 
 const noRequest = () => {};
@@ -63,7 +65,9 @@ const ENGINE_MAP: Record<string, () => Promise<EngineAccessor>> = {
   },
   T0astWasmSynth: async () => {
     const { T0astEngine } = await import('@/engine/t0ast/T0astEngine');
+    const { T0astKeyEngine } = await import('@/engine/t0ast/T0astKeyEngine');
     return {
+      keyEngine: () => T0astKeyEngine.getInstance(),
       getEngine: () => T0astEngine.hasInstance() ? getWorkletPort(T0astEngine.getInstance()) : null,
       prepare: () => { T0astEngine.getInstance().ensureModule().catch((err) => console.error('[T0astEngine] template', err)); },
     };
@@ -77,7 +81,9 @@ const ENGINE_MAP: Record<string, () => Promise<EngineAccessor>> = {
   },
   BeRoTrackerWasmSynth: async () => {
     const { BeRoTrackerEngine } = await import('@/engine/berotracker/BeRoTrackerEngine');
+    const { BeRoTrackerKeyEngine } = await import('@/engine/berotracker/BeRoTrackerKeyEngine');
     return {
+      keyEngine: () => BeRoTrackerKeyEngine.getInstance(),
       getEngine: () => BeRoTrackerEngine.hasInstance() ? getWorkletPort(BeRoTrackerEngine.getInstance()) : null,
       prepare: () => { BeRoTrackerEngine.getInstance().ensureModule().catch((err) => console.error('[BeRoTrackerEngine] template', err)); },
     };
@@ -217,6 +223,7 @@ export const WasmParamEditorWrapper: React.FC<WasmParamEditorWrapperProps> = ({
     const eng = accessorRef.current?.getEngine();
     if (!eng?.workletPort) return;
     eng.workletPort.postMessage({ type: 'setInstrumentParam', instrument: inst, param, value });
+    accessorRef.current?.keyEngine?.().setInstrumentParam(inst, param, value);
     // Optimistic update
     setParamCache(prev => {
       const next = new Map(prev);

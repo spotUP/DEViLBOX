@@ -11,11 +11,33 @@
  * PCM for them (whole-song-only engines, or empty slots): nothing to play,
  * nothing faked. `voices` is the count that must keep a synth voice.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import { parseModuleToSong } from '../parseModuleToSong';
 import { dedicatedEngineSynthType, KEYBOARD_VOICE_SYNTHS } from '../parsers/withFallback';
 import { songFile } from '@/test/songPath';
+
+// The browser loads the edit wasm of these two from BASE_URL; here it comes from public/.
+const { editModule } = vi.hoisted(() => ({
+  editModule: async (dir: string, stem: string) => {
+    const { readFileSync: read } = await import('fs');
+    const { resolve } = await import('path');
+    const at = (f: string) => resolve('public', dir, f);
+    const real = globalThis.fetch;
+    vi.stubGlobal('fetch', async (url: string | URL | Request, init?: RequestInit) => (String(url).endsWith(`${stem}.wasm`)
+      ? new Response(read(at(`${stem}.wasm`)), { status: 200, headers: { 'Content-Type': 'application/wasm' } })
+      : real(url, init)));
+    return (await import(/* @vite-ignore */ at(`${stem}.js`))).default({ locateFile: at });
+  },
+}));
+vi.mock('@/engine/t0ast/t0astEditWasm', async (orig) => {
+  const m = await orig<typeof import('@/engine/t0ast/t0astEditWasm')>();
+  return { ...m, t0astGrid: (b: Uint8Array) => m.t0astGrid(b, () => editModule('t0ast', 'T0astEdit')) };
+});
+vi.mock('@/engine/berotracker/beRoTrackerEditWasm', async (orig) => {
+  const m = await orig<typeof import('@/engine/berotracker/beRoTrackerEditWasm')>();
+  return { ...m, beRoTrackerGrid: (b: Uint8Array) => m.beRoTrackerGrid(b, () => editModule('berotracker', 'BeRoTrackerEdit')) };
+});
 
 const hasPcm = (i: { sample?: { audioBuffer?: ArrayBuffer; url?: string } | null }) =>
   (i.sample?.audioBuffer?.byteLength ?? 0) > 0 || !!i.sample?.url;
@@ -34,6 +56,10 @@ const CORPUS: Array<[string, string, number, number]> = [
   ['dynablaster.ast', 'Actionamics (no voice)', 0, 4],
   ['space_sound.syn', 'Synthesis (no voice)', 0, 1],
   ['crusaders1.dm', 'Delta Music 1', 0, 13],
+  ['house2.mm8', 'Music Maker 8V', 15, 0],
+  ['easystyleofmsx.mm4', 'Music Maker 4V', 12, 0],
+  ['BeRo - popcorn.t0ast', 'T0AST', 16, 0],
+  ['wonderful-dream-landscapes.brt', 'BeRoTracker', 24, 0],
 ];
 
 describe('dedicated-engine synth instruments keep a keyboard voice', () => {
@@ -45,6 +71,26 @@ describe('dedicated-engine synth instruments keep a keyboard voice', () => {
     const kept = noPcm.filter((i) => KEYBOARD_VOICE_SYNTHS.has(i.synthType) || i.synthType === 'FredSynth');
     expect(emptySamplers.length).toBe(silent);
     expect(kept.length).toBe(voices);
+  });
+
+  const open = (name: string) => parseModuleToSong(new File([readFileSync(songFile(name))], name));
+
+  it('T0AST: each channel names its own instrument, and the file stores no names', async () => {
+    const song = await open('BeRo - popcorn.t0ast');
+    expect(song.instruments.map((i) => i.id)).toEqual(Array.from({ length: 16 }, (_, i) => i + 1));
+    expect(new Set(song.instruments.map((i) => i.name))).toEqual(new Set(['']));
+    for (const p of song.patterns) expect(p.channels.map((c) => c.instrumentId)).toEqual(song.instruments.map((i) => i.id));
+  });
+
+  it('BeRoTracker: the instruments keep the numbers the cells name, gaps included', async () => {
+    const song = await open('wonderful-dream-landscapes.brt');
+    const ids = song.instruments.map((i) => i.id);
+    expect(ids).toEqual([3, 4, 5, 6, 9, ...Array.from({ length: 19 }, (_, i) => i + 14)]);
+    expect(new Set(song.instruments.map((i) => i.name))).toEqual(new Set(['']));
+    const named = new Set(song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows.map((r) => r.instrument))));
+    named.delete(0);
+    // 10, 11 and 12 are named by 15 cells and are not in the file: the replayer has nothing to play for them.
+    expect([...named].filter((n) => !ids.includes(n)).sort((a, b) => a - b)).toEqual([10, 11, 12]);
   });
 
   it('flattening rule: PCM -> Sampler, no PCM + voice -> keeps voice, no PCM + no voice -> Sampler', () => {

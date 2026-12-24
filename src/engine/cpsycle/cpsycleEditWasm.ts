@@ -20,6 +20,7 @@ export interface CpsycleEditModule {
   _cps_grid_pattern_rows(p: number): number;
   _cps_grid_pattern(p: number): number;
   _cps_edit_set(p: number, row: number, ch: number, note: number, ins: number): number;
+  _cps_edit_key(note: number, ins: number): number;
   _cps_edit_save(): number;
   _cps_edit_saved_ptr(): number;
   _cps_rowlog_enable(on: number): void;
@@ -107,6 +108,22 @@ export async function cpsycleEdited(
     if (size < 0) throw new Error(`Psycle save failed (${size})`);
     const ptr = m._cps_edit_saved_ptr();
     return { data: m.HEAPU8.slice(ptr, ptr + size), warnings };
+  } finally {
+    m._cps_grid_close();
+  }
+}
+
+/** The .psy file with one note left in it, for a key; or why there is none (the negative codes of cps_edit_key). */
+export async function cpsycleKeyCopy(bytes: Uint8Array, instrument: number, note: number): Promise<Uint8Array | number> {
+  const m = await cpsycleEditModule();
+  openGrid(m, bytes);
+  try {
+    const failed = m._cps_edit_key(note, instrument);
+    if (failed) return failed;
+    const size = m._cps_edit_save();
+    if (size < 0) throw new Error(`Psycle save failed (${size})`);
+    const ptr = m._cps_edit_saved_ptr();
+    return m.HEAPU8.slice(ptr, ptr + size);
   } finally {
     m._cps_grid_close();
   }

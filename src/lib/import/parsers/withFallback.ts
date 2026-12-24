@@ -89,6 +89,10 @@ export const KEYBOARD_VOICE_SYNTHS: ReadonlySet<string> = new Set([
   'DavidWhittakerSynth', 'SonicArrangerSynth', 'InStereo1Synth', 'InStereo2Synth',
   'StartrekkerAMSynth', 'DeltaMusic1Synth', 'DeltaMusic2Synth', 'FuturePlayerSynth',
   'SunTronicSynth', 'MedleySynth', 'AProSysSynth', 'SynTrackerSynth', 'LMESynth', 'GlueMonSynth', 'MajorTomSynth',
+  // Music Maker: a key plays the instrument on a one-note copy of the song (MusicMakerKeyEngine).
+  'MusicMakerSynth',
+  // T0AST, BeRoTracker: the note-on of the replayer in a second node (T0astKeyEngine, BeRoTrackerKeyEngine).
+  'T0astWasmSynth', 'BeRoTrackerWasmSynth',
 ]);
 
 /**

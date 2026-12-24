@@ -9,6 +9,7 @@ import { applyMainOutputDevice } from './audio/mainOutputDevice';
 import { AnalyserHolds } from '@/lib/audio/analyserHolds';
 import { WholeSongKeyboardSynth, aimWholeSongKeyboard, hasWholeSongKeyboard } from './wholeSongKeyboard/WholeSongKeyboardSynth';
 import { isWholeSongSynth } from './wholeSongSynths';
+import { keyOnWholeSongPlayer } from './wholeSongKeyboard';
 import { keyVoiceConfig } from './keyVoiceConfig';
 import { installWorkletProfiler, installNodeCensus } from './audio/workletProfiler';
 import { installIdleGate } from './audio/idleGate';
@@ -2234,7 +2235,7 @@ export class ToneEngine {
       'FredSynth', 'HippelCoSoSynth', 'RobHubbardSynth', 'SteveTurnerSynth', 'HippelStSynth', 'MedleySynth', 'AProSysSynth', 'SynTrackerSynth', 'LMESynth', 'GlueMonSynth', 'MajorTomSynth', 'RonKlarenWasmSynth', 'StartrekkerAMSynth',
       'OctaMEDSynth', 'DavidWhittakerSynth', 'SunTronicSynth',
       'HivelySynth', 'KlysSynth', 'MAMEVASynth', 'UADESynth', 'UADEEditableSynth',
-      'WaveSabreSynth', 'OidosSynth', 'TunefishSynth', 'SunVoxModular', 'VoodooWasmSynth',
+      'WaveSabreSynth', 'OidosSynth', 'TunefishSynth', 'SunVoxModular', 'VoodooWasmSynth', 'MusicMakerSynth', 'T0astWasmSynth', 'BeRoTrackerWasmSynth',
       // Zynthian WASM synths — shared instances
       'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'VibeHost', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Dubplate', 'KWasub', 'LoafBreaker', 'Amsynth', 'RaffoSynth', 'CalfMono',
       'SetBfree', 'SynthV1', 'TalNoizeMaker', 'Aeolus', 'FluidSynth', 'Sfizz',
@@ -3412,6 +3413,8 @@ export class ToneEngine {
       if (config.synthType === 'SuperCollider') {
         console.warn('[SC:ToneEngine] triggerNoteAttack: getInstrument returned null!');
       }
+      // A key on a whole-song player that cannot play one note: say so, never only silence.
+      if (keyed && isWholeSongSynth(config.synthType)) keyOnWholeSongPlayer('This format', config.synthType);
       return;
     }
 

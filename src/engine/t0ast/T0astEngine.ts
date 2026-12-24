@@ -37,7 +37,7 @@ export class T0astEngine extends WASMChannelOutputsEngine {
   private _songEndCallback: (() => void) | null = null;
   private _positionCallbacks = new Set<(update: T0astPositionUpdate) => void>();
 
-  private constructor() {
+  protected constructor() {
     super();
     this.initialize(T0astEngine.cache);
   }

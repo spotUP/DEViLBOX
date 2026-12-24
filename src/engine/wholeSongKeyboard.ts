@@ -11,10 +11,16 @@ import { notify } from '@stores/useNotificationStore';
 
 const told = new Set<string>();
 
-export function keyOnWholeSongPlayer(playerName: string): void {
-  if (told.has(playerName)) return;
-  told.add(playerName);
-  notify.info(`${playerName} plays the whole song with its own player, so a single instrument has no keyboard voice. Use Play to hear it.`);
+/** A notice about a key that has no sound, once per `key` and session. */
+export function silentKeyNotice(key: string, message: string): void {
+  if (told.has(key)) return;
+  told.add(key);
+  notify.info(message);
+}
+
+/** `key`: what is told once, when several players share the name. */
+export function keyOnWholeSongPlayer(playerName: string, key = playerName): void {
+  silentKeyNotice(key, `${playerName} plays the whole song with its own player, so a single instrument has no keyboard voice. Use Play to hear it.`);
 }
 
 /** For tests: forget which players were told. */

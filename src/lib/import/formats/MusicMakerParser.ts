@@ -730,6 +730,25 @@ export function musicMakerWorkletModule(fileData: ArrayBuffer | Uint8Array): Mus
 
 // ── Grid ──────────────────────────────────────────────────────────────────────
 
+/**
+ * The song with one note in it, held: XM note `note` on 0-based instrument `inst`, at full volume, for the keyboard. The
+ * envelope ($FA) and the loop bit are the ones the song's first note of that instrument has; a sample no note plays loops
+ * when it has a loop. Null for a note outside the player's table.
+ */
+export function musicMakerKeyModule(fileData: ArrayBuffer | Uint8Array, inst: number, note: number): MusicMakerWorkletModule | null {
+  const stored = musicMakerNoteByte(note);
+  if (stored < 0) return null;
+  const module = musicMakerWorkletModule(fileData);
+  const events = module.timelines.flatMap((tl) => tl.intro).sort((a, b) => a.t - b.t);
+  const first = events.find((e) => e.op === MM_OP.NOTE && !e.legato && e.inst === inst);
+  const envelope = first && events.filter((e) => e.op === MM_OP.HULL && e.value === inst && e.t <= first.t).pop();
+  const loop = first ? first.loop : !!module.instruments.lens[inst * 4 + (module.kind === 'ext' ? 3 : 1)];
+  const intro: MusicMakerEvent[] = [{ t: 1, op: MM_OP.NOTE, inst, note: stored, vol: 15, loop, legato: false, slide: null }];
+  if (envelope) intro.unshift({ t: 0, op: MM_OP.HULL, value: inst, value2: envelope.value2 });
+  const silent = { intro: [], cycle: [], introTicks: 0, cycleTicks: 0, positionTicks: [0] };
+  return { ...module, timelines: module.timelines.map((_, v) => (v === 0 ? { ...silent, intro } : silent)) };
+}
+
 const baseName = (n: string) => (n.split('/').pop() ?? n).split('\\').pop() ?? n;
 
 /** The song's stem for its side files: `<tune>.sdata` or prefix form `sdata.<tune>`. */

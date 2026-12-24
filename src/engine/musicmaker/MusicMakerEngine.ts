@@ -22,7 +22,7 @@ export class MusicMakerEngine extends WASMSingletonBase {
   private static instance: MusicMakerEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
 
-  private constructor() {
+  protected constructor() {
     super();
     void this.initialize(MusicMakerEngine.cache);
   }

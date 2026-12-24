@@ -1,0 +1,209 @@
+// @vitest-environment node
+/**
+ * 2026-12-24: a key on an instrument of a Psycle, StoneTracker, MusicMaker, TFM Music Maker or Euphony song was silent,
+ * their players have no note-on. A key now plays a copy of the song that holds one note: WholeSongKeyboardSynth -> the key engine -> the real worklet and wasm.
+ */
+import { describe, it, expect, beforeAll, vi } from 'vitest';
+import { startWorklet, stereoOutputs, songBuffer, type JsTransform } from './workletHarness';
+import { actionamicsTransform } from '../actionamics/ActionamicsEngine';
+import { registerFormatStore } from '../../stores/storeAccess';
+import { musicMakerWorkletModule } from '../../lib/import/formats/MusicMakerParser';
+import { T0astEngine } from '../t0ast/T0astEngine';
+import { T0astKeyEngine } from '../t0ast/T0astKeyEngine';
+import { BeRoTrackerEngine } from '../berotracker/BeRoTrackerEngine';
+import { BeRoTrackerKeyEngine } from '../berotracker/BeRoTrackerKeyEngine';
+import { hasWholeSongKeyboard, WholeSongKeyboardSynth } from '../wholeSongKeyboard/WholeSongKeyboardSynth';
+
+const { told, context } = vi.hoisted(() => ({
+  told: [] as string[],
+  context: { currentTime: 0, sampleRate: 48000, createGain: () => ({ gain: { value: 1 }, connect: () => {}, disconnect: () => {} }) },
+}));
+vi.mock('@stores/useNotificationStore', () => ({ notify: { info: (m: string) => told.push(m) } }));
+vi.mock('@/utils/audio-context', async (orig) => ({
+  ...(await orig<typeof import('@/utils/audio-context')>()), getDevilboxAudioContext: () => context,
+}));
+vi.mock('@engine/wasm/WASMSingletonBase', async (orig) => {
+  const real = await orig<typeof import('@engine/wasm/WASMSingletonBase')>();
+  class Base extends real.WASMSingletonBase {
+    protected createNode(): void {}
+    protected getLoaderConfig() { return { dir: '', workletFile: '', wasmFile: '', jsFile: '' }; }
+    protected async initialize(): Promise<void> { this.createNode(); }
+  }
+  abstract class Outputs extends real.WASMChannelOutputsEngine {
+    protected override async initialize(): Promise<void> { this.createNode(); }
+  }
+  return { ...real, WASMSingletonBase: Base, WASMChannelOutputsEngine: Outputs };
+});
+
+const SONGS = 'public/data/songs';
+/** A MusicMaker file as the format store holds it, and the instruments with a sample. */
+const musicMaker = (file: string) => {
+  const iff = songBuffer(`${SONGS}/${file}`);
+  const { samples } = musicMakerWorkletModule(iff).instruments;
+  // The worklet has no wasm and ignores the one the harness sends, so any will do.
+  return { type: 'MusicMakerSynth', dir: 'musicmaker', stem: 'MusicMaker', wasmStem: '../tfm/TFM', store: () => ({ musicMakerFileData: iff }),
+    instruments: samples.flatMap((s, i) => (s.length ? [i + 1] : [])), pitch: () => 1 / (rig.proc.voices as { outPeriod: number }[])[0].outPeriod };
+};
+const euphony = (song: string, fmBank: string, pcmBank: string) => ({ type: 'EupminiSynth', dir: 'eupmini', stem: 'Eupmini', instruments: [1], pitch: () => fundamental(),
+  store: () => ({ eupFileData: songBuffer(`${SONGS}/euphony/${song}`), eupFmBankData: songBuffer(`${SONGS}/euphony/${fmBank}`), eupPcmBankData: songBuffer(`${SONGS}/euphony/${pcmBank}`) }) });
+interface Row {
+  type: string; dir: string; stem: string; wasmStem?: string; transform?: JsTransform; instruments: number[]; store: () => Record<string, ArrayBuffer>;
+  /** Frequency, in any unit, of the note that sounds. */
+  pitch?: () => number;
+  /** Set when the player has a note-on and its instruments a release of their own: seconds until a tenth of the note is left. */
+  release?: number;
+  /** Least peak of a key (0.01): these files hold instruments that the song itself plays this quietly. */
+  floor?: number;
+}
+const T0AST: Row = { type: 'T0astWasmSynth', dir: 't0ast', stem: 'T0ast', transform: actionamicsTransform, instruments: Array.from({ length: 16 }, (_, i) => i + 1), release: 2, floor: 2e-4,
+  store: () => ({ t0astFileData: songBuffer(`${SONGS}/t0ast/BeRo - popcorn.t0ast`) }) };
+const BEROTRACKER: Row = { type: 'BeRoTrackerWasmSynth', dir: 'berotracker', stem: 'BeRoTracker', transform: actionamicsTransform, release: 4, floor: 5e-4,
+  instruments: [3, 4, 5, 6, 9, ...Array.from({ length: 19 }, (_, i) => i + 14)],
+  store: () => ({ beRoTrackerFileData: songBuffer(`${SONGS}/berotracker/wonderful-dream-landscapes.brt`) }) };
+/** Type, worklet folder and file, what the format store holds, the instruments to press. */
+const TABLE: Row[] = [
+  { type: 'CpsycleSynth', dir: 'cpsycle', stem: 'Cpsycle', instruments: [5],
+    store: () => ({ psycleFileData: songBuffer(`${SONGS}/psycle/8bit05.psy`) }) },
+  { type: 'StoneTrackerSynth', dir: 'stonetracker', stem: 'StoneTracker', instruments: Array.from({ length: 32 }, (_, i) => i + 1),
+    store: () => ({ stoneTrackerFileData: songBuffer(`${SONGS}/stonetracker/hypnosphere.spm`), stoneTrackerSampleData: songBuffer(`${SONGS}/stonetracker/hypnosphere.sps`) }) },
+  musicMaker('music-maker-4v/easystyleofmsx.mm4'),
+  musicMaker('musicmaker-v8/house2.mm8'),
+  musicMaker('musicmaker-v8/roetzmegoem.mm8'),
+  { type: 'TFMSynth', dir: 'tfm', stem: 'TFM', instruments: [1, 2, 3, 4, 5, 6, 7, 8, 9], pitch: () => fundamental(),
+    store: () => ({ tfmFileData: songBuffer(`${SONGS}/tfm-music-maker/rainstorm.tfe`) }) },
+  euphony('Mondschein/Mondschein.eup', 'Mondschein/fmtone2.fmb', 'Mondschein/piano.pmb'),
+  euphony('Requiem/REQUIEM.eup', 'Requiem/fmp.fmb', 'Requiem/aochan.pmb'),
+  euphony('Schumann - Traumerei/Traumerei.eup', 'Schumann - Traumerei/fmtone2.fmb', 'Schumann - Traumerei/piano.pmb'),
+  T0AST,
+  { ...T0AST, instruments: [9], pitch: () => fundamental() },
+  BEROTRACKER,
+  { ...BEROTRACKER, instruments: [30], pitch: () => fundamental() },
+  // The fade of instrument 6, still in the mixer when the next key came, ended the note of instrument 9 on about half the keys.
+  { ...BEROTRACKER, instruments: [6, 9, 6, 9, 6, 9, 6, 9] },
+];
+
+type Rig = Awaited<ReturnType<typeof startWorklet>>;
+let row = TABLE[0];
+let rig: Rig;
+let sent: Promise<void> = Promise.resolve();
+class FakeNode {
+  port = {
+    onmessage: null as ((e: { data: unknown }) => void) | null,
+    postMessage: (m: { type: string }) => {
+      sent = sent.then(async () => {
+        if (m.type !== 'init') return rig.send(m);
+        rig = await startWorklet(row.dir, row.stem, row.transform, row.wasmStem);
+        if (!rig.posted.some((p) => p.type === 'ready')) throw new Error(`${row.dir} did not start: ${JSON.stringify(rig.posted)}`);
+        this.port.onmessage?.({ data: { type: 'ready' } });
+      });
+    },
+  };
+  connect() {}
+  disconnect() {}
+}
+const landed = async () => { for (let i = 0; i < 20; i++) { await new Promise((r) => setTimeout(r, 5)); await sent; } };
+/** 0.5 s of the left and right output. */
+function render(): number[] {
+  const all: number[] = [];
+  for (let b = 0; b < 188; b++) { const out = stereoOutputs(1); rig.proc.process([], out); all.push(...out[0][0], ...out[0][1]); }
+  return all;
+}
+/** The fundamental of the next 4096 frames of the left output, by autocorrelation. */
+function fundamental(): number {
+  const x: number[] = [];
+  while (x.length < 4096) { const out = stereoOutputs(1); rig.proc.process([], out); x.push(...out[0][0]); }
+  const at = (lag: number) => { let s = 0, a = 0, b = 0; for (let i = 0; i < 2048; i++) { s += x[i] * x[i + lag]; a += x[i] ** 2; b += x[i + lag] ** 2; } return s / Math.sqrt(a * b); };
+  const r = Array.from({ length: 1600 }, (_, lag) => at(lag));
+  r.fill(0, 0, r.findIndex((v) => v < 0.5)); // the peak at lag 0 is no period
+  const top = Math.max(...r);
+  const lag = r.findIndex((v, i) => v > 0.95 * top && v >= r[i - 1] && v >= r[i + 1]);
+  return 48000 / lag;
+}
+const peak = (x: number[]) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+
+describe('keys on whole-song players without a note-on', { timeout: 120_000 }, () => {
+  beforeAll(() => {
+    vi.stubGlobal('AudioWorkletNode', FakeNode);
+    vi.stubGlobal('fetch', async (url: string) => {
+      const b = songBuffer(`public/${String(url).replace(/^\//, '')}`);
+      return { ok: true, arrayBuffer: async () => b, text: async () => new TextDecoder().decode(b) };
+    });
+  });
+
+  it.each(TABLE)('$type $#: a key sounds, another key sounds different, and the release ends it', async (r) => {
+    row = r;
+    const store = r.store();
+    registerFormatStore({ getState: () => store });
+    expect(hasWholeSongKeyboard(r.type)).toBe(true);
+    const synth = new WholeSongKeyboardSynth(r.type);
+    const silent: number[] = [], same: number[] = [], ringing: number[] = [], offPitch: string[] = [];
+    for (const id of r.instruments) {
+      synth.set('instrumentIndex', id - 1);
+      synth.triggerAttack('C3', undefined, 1);
+      await landed();
+      const low = render();
+      if (peak(low) < (r.floor ?? 0.01)) silent.push(id);
+      const c = r.pitch?.();
+      synth.triggerAttack('G3', undefined, 1);
+      await landed();
+      if (render().every((v, i) => v === low[i])) same.push(id);
+      const ratio = c ? r.pitch!() / c : 1.5;
+      if (Math.abs(ratio / 1.5 - 1) > 0.02) offPitch.push(`${id}: ${ratio.toFixed(3)}`);
+      synth.triggerRelease('G3');
+      await landed();
+      for (let s = 0; s < (r.release ?? 0); s += 0.5) render();
+      if (peak(render()) > (r.release ? peak(low) / 10 : 0)) ringing.push(id);
+    }
+    expect({ silent, same, ringing, offPitch }).toEqual({ silent: [], same: [], ringing: [], offPitch: [] });
+  });
+
+  it.each([
+    [T0AST, T0astEngine, T0astKeyEngine, 4, 'level'],
+    [BEROTRACKER, BeRoTrackerEngine, BeRoTrackerKeyEngine, 14, '0'],
+  ] as const)('$type: a key leaves the engine of the playing song alone, and an instrument edit is heard on the next key', async (r, song, keys, id, volume) => {
+    row = r;
+    keys.getInstance().dispose();
+    const store = r.store();
+    registerFormatStore({ getState: () => store });
+    const synth = new WholeSongKeyboardSynth(r.type);
+    synth.set('instrumentIndex', id - 1);
+    const press = async () => {
+      synth.triggerAttack('C3', undefined, 1);
+      await landed();
+      const p = peak(render());
+      synth.triggerRelease('C3');
+      await landed();
+      for (let s = 0; s < 4; s += 0.5) render();
+      return p;
+    };
+    expect(await press()).toBeGreaterThan(0.01);
+    expect(song.hasInstance()).toBe(false);
+    keys.getInstance().setInstrumentParam(id - 1, volume, 0);
+    await landed();
+    expect(await press()).toBeLessThan(1e-4);
+  });
+
+  it('a Psycle machine whose Windows plugin is missing says so once', async () => {
+    row = TABLE[0];
+    const store = row.store();
+    registerFormatStore({ getState: () => store });
+    told.length = 0;
+    const synth = new WholeSongKeyboardSynth('CpsycleSynth');
+    synth.set('instrumentIndex', 2);
+    for (let i = 0; i < 2; i++) { synth.triggerAttack('C4', undefined, 1); await landed(); synth.triggerRelease('C4'); }
+    expect(told).toEqual(['Psycle machine 3 is a Windows plugin that DEViLBOX does not have, so it makes no sound on the keyboard or in the song.']);
+  });
+
+  it.each([
+    ['StoneTrackerSynth', 'C4', 'StoneTracker has only the notes C-1 to B-3'],
+    ['MusicMakerSynth', 'C4', 'MusicMaker has only the notes C-1 to B-3'],
+    ['TFMSynth', 'B0', 'TFM Music Maker has only the notes C-1 to B-7'],
+  ])('%s: a key outside the range says so', (type, note, range) => {
+    row = TABLE.find((r) => r.type === type)!;
+    const store = row.store();
+    registerFormatStore({ getState: () => store });
+    told.length = 0;
+    new WholeSongKeyboardSynth(type).triggerAttack(note, undefined, 1);
+    expect(told).toEqual([`${range}, so this key has no sound. Play in a lower or higher octave.`]);
+  });
+});

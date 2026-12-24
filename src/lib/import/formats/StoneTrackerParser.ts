@@ -349,3 +349,33 @@ export function parseStoneTrackerFile(buffer: ArrayBuffer | Uint8Array, filename
     stoneTrackerSampleData: copy(bank),
   };
 }
+
+/**
+ * The song with one note left in it, for a key: song 1 plays `note` (grid note) with `sample` on the first row of track 1
+ * and nothing else. Two track patterns are added at the end (the note, and empty rows), the offsets of the stored ones point
+ * at the empty one. Null when the format has no such note (it has 36).
+ */
+export function stoneTrackerKeyCopy(bytes: Uint8Array, sample: number, note: number): Uint8Array<ArrayBuffer> | null {
+  const code = note - NOTE_OFFSET;
+  if (code < 1 || code > MAX_NOTE || sample < 1 || sample > 255) return null;
+  const nbSong = u16(bytes, 36), nbPattern = u16(bytes, 38), nbCtrl = u16(bytes, 40);
+  const rows = Math.max(1, u16(bytes, 42));
+  const empty: number[] = []; // $7F words: a row and the empty rows after it
+  for (let left = rows; left > 0; left -= 256) empty.push(0xff, Math.min(left, 256) - 1);
+  const emptyAt = bytes.length + (bytes.length & 1);
+  const noteAt = emptyAt + empty.length;
+  // The note row has its end-of-row bit set; the empty rows after it run over the pattern's end by one, which is never read.
+  const out = new Uint8Array(noteAt + 2 + empty.length);
+  out.set(bytes);
+  out.set(empty, emptyAt);
+  out.set([0x80 | code, sample, ...empty], noteAt);
+  const view = new DataView(out.buffer);
+  for (let i = 0; i < nbPattern + nbCtrl; i++) view.setUint32(48 + 4 * (nbSong + i), emptyAt);
+  // Song 1's lists: every track plays pattern 1 (empty), but for the first position of track 1, which plays pattern 0 (the note).
+  const song = u32(bytes, 48);
+  const voices = Math.max(1, Math.min(8, bytes[song + 32])), positions = u16(bytes, song + 34);
+  if (nbPattern < 2 || positions < 1) return null;
+  view.setUint32(48 + 4 * nbSong, noteAt);
+  for (let k = 0; k < voices * positions; k++) view.setUint16(song + 36 + 2 * k, k === 0 ? 0 : 1);
+  return out;
+}

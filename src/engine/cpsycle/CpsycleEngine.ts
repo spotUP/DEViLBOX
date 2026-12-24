@@ -17,7 +17,7 @@ export class CpsycleEngine extends WASMSingletonBase {
   private static instance: CpsycleEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
 
-  private constructor() {
+  protected constructor() {
     super();
     this.initialize(CpsycleEngine.cache);
   }

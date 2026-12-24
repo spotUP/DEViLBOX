@@ -189,6 +189,38 @@ int EXPORT cps_edit_set(int idx, int row, int ch, int note, int ins) {
 	return 0;
 }
 
+/* Leaves one note in the song, for the keyboard: machine `ins` - 1 with the sampler instrument byte of the first note the
+ * song plays on it, at the first row of the order. Every other cell is emptied, commands too. 0 ok; -1 no first pattern;
+ * -2 note has no Psycle encoding; -3 the song plays no note on this machine; -4 the machine is a plugin this build does not have
+ * (the loader put a dummy in its place), silent in the song too. */
+int EXPORT cps_edit_key(int note, int ins) {
+	PatD *first = g_order_len ? pat_by_index(g_order[0]) : NULL;
+	psy_audio_Machine *mach;
+	int i, inst = -1;
+	size_t at;
+	unsigned char *b;
+	if (!first || g_channels < 1) return -1;
+	if (note < 1 || note > 120) return -2;
+	for (i = 0; i < g_npat && inst < 0; i++)
+		for (at = 0; at < (size_t)g_pat[i].lines * g_channels; at++) {
+			b = g_pat[i].raw + at * EVENT_SIZE;
+			if (b[0] < 120 && b[2] != 255 && b[2] == ins - 1) { inst = b[1]; break; }
+		}
+	if (inst < 0) return -3;
+	mach = psy_audio_machines_at(&cpsycle_current_song()->machines, (uintptr_t)(ins - 1));
+	if (!mach || psy_audio_machine_type(mach) == psy_audio_DUMMY) return -4;
+	for (i = 0; i < g_npat; i++) {
+		for (at = 0; at < (size_t)g_pat[i].lines * g_channels; at++) {
+			b = g_pat[i].raw + at * EVENT_SIZE;
+			b[0] = b[1] = b[2] = 255; b[3] = b[4] = 0;
+		}
+		g_pat[i].dirty = 1;
+	}
+	b = cell_bytes(first, 0, 0);
+	b[0] = (unsigned char)(note - 1); b[1] = (unsigned char)inst; b[2] = (unsigned char)(ins - 1);
+	return 0;
+}
+
 /* new file size, or -1 */
 int EXPORT cps_edit_save(void) {
 	uint32_t out_size = g_file_size, src = 0, dst = 0;

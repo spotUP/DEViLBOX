@@ -37,7 +37,7 @@ export class BeRoTrackerEngine extends WASMChannelOutputsEngine {
   private _songEndCallback: (() => void) | null = null;
   private _positionCallbacks = new Set<(update: BeRoTrackerPositionUpdate) => void>();
 
-  private constructor() {
+  protected constructor() {
     super();
     this.initialize(BeRoTrackerEngine.cache);
   }
