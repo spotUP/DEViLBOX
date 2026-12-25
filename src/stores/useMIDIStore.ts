@@ -12,6 +12,7 @@ import { getCCMapManager } from '../midi/CCMapManager';
 import { getButtonMapManager } from '../midi/ButtonMapManager';
 import { midiToTrackerNote } from '../midi/types';
 import { deriveLiveNoteFlags } from '../midi/liveNoteFlags';
+import { liveKeysSlide } from '../engine/td3Step';
 import { controllerOwnsNote } from '../midi/controllerNoteOwnership';
 import { getToneEngine } from '../engine/ToneEngine';
 import { getManualOverrideManager } from '../engine/ManualOverrideManager';
@@ -557,7 +558,7 @@ export const useMIDIStore = create<MIDIStore>()(
                   // legato overlap = slide. Held count must be read BEFORE tracking
                   // the new note.
                   const heldBefore = activeMidiNotes.size - (activeMidiNotes.has(message.note) ? 1 : 0);
-                  const { accent, slide } = deriveLiveNoteFlags(message.velocity, heldBefore, midiPolyphonic);
+                  const { accent, slide } = deriveLiveNoteFlags(message.velocity, heldBefore, midiPolyphonic || !liveKeysSlide(targetInstrument));
 
                   activeMidiNotes.set(message.note, toneNote);
 

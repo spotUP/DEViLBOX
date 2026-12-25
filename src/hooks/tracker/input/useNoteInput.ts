@@ -4,12 +4,12 @@
  * octave selection, and edit step cycling — all behavior-aware per scheme.
  */
 
-import { isTd3LegatoSynth } from '@engine/td3Step';
+import { isTd3LegatoSynth, liveKeysSlide } from '@engine/td3Step';
 import { sid303FirstSlot } from '@/lib/gtultra/sid303';
 
 /** 303 legato on the keyboard: the 303-class synths, and GoatTracker instruments that are a SID 303 set slot. */
-const isLegatoInstrument = (i: { id: number; synthType?: string } | undefined): boolean =>
-  isTd3LegatoSynth(i?.synthType) || (i?.synthType === 'GTUltraSynth' && sid303FirstSlot(i.id) !== undefined);
+const isLegatoInstrument = (i: ({ id: number } & NonNullable<Parameters<typeof liveKeysSlide>[0]>) | undefined): boolean =>
+  (isTd3LegatoSynth(i?.synthType) && liveKeysSlide(i)) || (i?.synthType === 'GTUltraSynth' && sid303FirstSlot(i.id) !== undefined);
 import { columnPatchAt } from '@/lib/tracker/columnPatchAt';
 import { getColumnField } from '@/lib/tracker/noteColumns';
 import { tfmxTypedVolume } from '@/engine/tfmx/tfmxKeyNote';

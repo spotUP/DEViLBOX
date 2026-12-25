@@ -103,6 +103,15 @@ export function isTd3LegatoSynth(synthType: string | undefined): boolean {
 }
 
 /**
+ * The synth's own legato option (Atek303 Auto Legato, MiniTone303 Legato Slide): switched off, a key pressed while
+ * another is held starts a new note. The engine cannot decide this, because a key's slide reaches it as a TD-3 slide step.
+ */
+export function liveKeysSlide(i: { synthType?: string; atek303?: Record<string, number>; miniTone303?: Record<string, number> } | undefined): boolean {
+  const option = i?.synthType === 'Atek303' ? i.atek303?.autoLegato : i?.synthType === 'MiniTone303' ? i.miniTone303?.legato : undefined;
+  return option === undefined || option >= 0.5;
+}
+
+/**
  * A synth that takes the TD-3 step commands on its attack, in DB303's triggerAttack signature.
  * ToneEngine hands such a synth accent, slide and hammer instead of the generic velocity boost
  * and Tone.js frequency glide (applySlideAndAccent), which do nothing for a WASM voice.
