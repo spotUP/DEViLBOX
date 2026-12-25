@@ -85,7 +85,7 @@ export const VOLUME_NORMALIZATION_OFFSETS: Record<string, number> = {
   'Aeolus': -22,         // Pipe organ: +13.8 dB at the old +6 (dead-controls sweep)
   'FluidSynth': 4,       // SF2 player — depends on soundfont
   'Sfizz': 4,            // SFZ player — depends on samples
-  'ZynAddSubFX': 5,      // Mega-synth — can be loud
+  'ZynAddSubFX': -8,     // default instrument at the common median (zynStartsAtTheCommonLevel.test.ts)
   // MAME chip synths - calibrated 2026-02-07 via browser test runner
   'HivelySynth': 1,     // Measured: -11.0dB → target -10dB
   'JamCrackerSynth': 0, // JamCracker WASM replayer — volume managed internally
