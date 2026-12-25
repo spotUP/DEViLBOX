@@ -260,3 +260,33 @@ export function encodeMaxTrax(data: MaxTraxData): Uint8Array {
   out.set(data.tailRaw, p);
   return out;
 }
+
+/** Highest MIDI note a patch plays: max_trax/shared.asm CalcNote gives no period above it (PERIOD_LIMIT), whatever its octaves. */
+export function maxTraxHighestNote(tune: number): number {
+  const tuned = Math.trunc((tune * 256) / 24);
+  for (let note = 127; note >= 0; note--) {
+    const tone = (note << 8) + tuned - (45 << 8);
+    if (0x09fd77 - (Math.trunc((tone << 2) / 3) << 4) >= 0x06f73d) return note;
+  }
+  return -1;
+}
+
+/** The event of `maxTraxKeyModule` that ends the note, and the event that makes it due. */
+export const MAXTRAX_KEY_UP_INDEX = 2;
+export const MAXTRAX_KEY_UP: MaxTraxEvent = { command: 0xb0, data: 0, startTime: 0, stopTime: 123 << 8 }; // controller 123: AllNotesOff
+
+/**
+ * A copy of the song whose only score selects one patch and holds one note, for a key. The end of the note waits
+ * 0xffff ticks, the longest delay of an event: MAXTRAX_KEY_UP written over it lets the player run the patch's release.
+ */
+export function maxTraxKeyModule(data: MaxTraxData, patch: number, note: number): ArrayBuffer {
+  const headerRaw = data.headerRaw.slice();
+  headerRaw.set([0, 1], headerRaw.length - 2); // one score
+  const events: MaxTraxEvent[] = [
+    { command: 0xc0, data: 0, startTime: 0, stopTime: patch },
+    { command: note, data: 0xf0, startTime: 0, stopTime: 0xffff },
+    { ...MAXTRAX_KEY_UP, startTime: 0xffff },
+    { command: 0xff, data: 0, startTime: 0xffff, stopTime: 0 },
+  ];
+  return encodeMaxTrax({ ...data, headerRaw, scores: [{ events }] }).slice().buffer;
+}

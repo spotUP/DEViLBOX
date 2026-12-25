@@ -156,6 +156,7 @@ export function parseMaxTraxFile(buffer: ArrayBuffer, filename: string): Tracker
     const tune = Math.round(smp.tune / 24);
     inst.metadata!.modPlayback!.relativeNote = tune - 24;
     inst.sample!.detune = ((smp.tune - tune * 24) * 100) / 24;
+    inst.metadata!.maxTraxInstrument = id; // keyVoiceConfig: a key plays the bank's own envelopes and octaves
     instruments.push(inst);
   }
   // Fallback so the bank is never empty.

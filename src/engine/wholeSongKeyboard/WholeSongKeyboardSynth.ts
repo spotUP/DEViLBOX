@@ -45,6 +45,7 @@ import { EupminiKeyEngine } from '@/engine/eupmini/EupminiKeyEngine';
 import { RobHubbardSTKeyEngine } from '@/engine/robhubbardst/RobHubbardSTKeyEngine';
 import { PreTrackerKeyEngine } from '@/engine/pretracker/PreTrackerKeyEngine';
 import { MaKeyEngine } from '@/engine/ma/MaKeyEngine';
+import { MaxTraxKeyEngine } from '@/engine/maxtrax/MaxTraxKeyEngine';
 
 /** What a whole-song engine must offer for keyboard preview. */
 export interface WholeSongKeyboardEngine {
@@ -88,6 +89,7 @@ export const WHOLE_SONG_KEYBOARD_ENGINES: Readonly<Record<string, () => WholeSon
   RobHubbardSTSynth: () => RobHubbardSTKeyEngine.getInstance(),
   PreTrackerSynth: () => PreTrackerKeyEngine.getInstance(),
   MusicAssemblerSynth: () => MaKeyEngine.getInstance(),
+  MaxTraxSynth: () => MaxTraxKeyEngine.getInstance(),
 };
 
 export function hasWholeSongKeyboard(synthType: string | null | undefined): boolean {

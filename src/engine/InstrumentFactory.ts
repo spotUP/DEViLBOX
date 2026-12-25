@@ -22,7 +22,6 @@ import { GTUltraSynth } from './gtultra/GTUltraSynth';
 import { PAD_INSTRUMENT_BASE } from '../types/drumpad';
 import { KlysSynth } from './klystrack/KlysSynth';
 import { JamCrackerSynth } from './jamcracker/JamCrackerSynth';
-import { MaxTraxSynth } from './maxtrax/MaxTraxSynth';
 import { SoundMonSynth } from './soundmon/SoundMonSynth';
 import { ActionamicsSynth } from './actionamics/ActionamicsSynth';
 import { SunTronicSynth } from './suntronic/SunTronicSynth';
@@ -783,10 +782,6 @@ export class InstrumentFactory {
         instrument = jcSynth;
         break;
       }
-
-      case 'MaxTraxSynth':
-        instrument = new MaxTraxSynth();
-        break;
 
       case 'FuturePlayerSynth': {
         const fpSynth = new FuturePlayerSynth();

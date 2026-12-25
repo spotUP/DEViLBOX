@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * 2026-12-24: a key on an instrument of a Psycle, StoneTracker, MusicMaker, TFM Music Maker, Euphony, Rob Hubbard ST, PreTracker or Music Assembler song was silent,
+ * 2026-12-24: a key on an instrument of a Psycle, StoneTracker, MusicMaker, TFM Music Maker, Euphony, Rob Hubbard ST, PreTracker, Music Assembler or MaxTrax song was silent,
  * their players have no note-on. A key now plays a copy of the song that holds one note: WholeSongKeyboardSynth -> the key engine -> the real worklet and wasm.
  */
 import { describe, it, expect, beforeAll, vi } from 'vitest';
@@ -20,6 +20,11 @@ import { MaEngine } from '../ma/MaEngine';
 import { MaKeyEngine } from '../ma/MaKeyEngine';
 import { loadMaModule, MA_PAL_CLOCK, MA_PERIODS } from '../../lib/import/formats/maModule';
 import { MA_FILES } from './maOracle';
+import { MaxTraxEngine } from '../maxtrax/MaxTraxEngine';
+import { MaxTraxKeyEngine } from '../maxtrax/MaxTraxKeyEngine';
+import { parseMaxTraxFile } from '../../lib/import/formats/MaxTraxParser';
+import { decodeMaxTraxSamples, encodeMaxTrax, locateMaxTraxSampleInTailRaw, maxTraxHighestNote, parseMaxTrax } from '../../lib/import/formats/maxtrax/maxtraxFormat';
+import { keyVoiceConfig } from '../keyVoiceConfig';
 import { RobHubbardSTKeyEngine } from '../robhubbardst/RobHubbardSTKeyEngine';
 import { withoutWorkerLocation } from '@engine/wasm/WASMSingletonBase';
 import { hasWholeSongKeyboard, WholeSongKeyboardSynth } from '../wholeSongKeyboard/WholeSongKeyboardSynth';
@@ -87,6 +92,8 @@ const MA = MA_FILES.map((path) => {
   return { path, file, words, waves: m.instruments.flatMap((_, i) => (words(i) > 1 && words(i) <= 128 && m.instruments[i].attack > 0 ? [i + 1] : [])) };
 }).reduce((a, b) => (b.waves.length > a.waves.length ? b : a));
 const MUSIC_ASSEMBLER: Row = { type: 'MusicAssemblerSynth', dir: 'ma', stem: 'Ma', instruments: MA.waves, store: () => ({ maFileData: MA.file }) };
+const DARKSEED = `${SONGS}/maxtrax/darkseed (00).mxtx`;
+const MAXTRAX: Row = { type: 'MaxTraxSynth', dir: 'maxtrax', stem: 'Maxtrax', instruments: [1, 2, 3, 4, 5, 6, 7, 8, 9], release: 4, store: () => ({ maxTraxFileData: songBuffer(DARKSEED) }) };
 /** Type, worklet folder and file, what the format store holds, the instruments to press. */
 const TABLE: Row[] = [
   { type: 'CpsycleSynth', dir: 'cpsycle', stem: 'Cpsycle', instruments: [5],
@@ -104,6 +111,10 @@ const TABLE: Row[] = [
   ROB_HUBBARD_ST,
   PRETRACKER,
   MUSIC_ASSEMBLER,
+  MAXTRAX,
+  { ...MAXTRAX, instruments: [8], pitch: () => fundamental() },
+  { ...MAXTRAX, instruments: Array.from({ length: 13 }, (_, i) => i + 1), store: () => ({ maxTraxFileData: songBuffer(`${SONGS}/maxtrax/antmusic.mxtx`) }) },
+  { ...MAXTRAX, instruments: [1, 2, 3, 4, 5], store: () => ({ maxTraxFileData: songBuffer(`${SONGS}/maxtrax/contraptionzack-funkfest.mxtx`) }) },
   T0AST,
   { ...T0AST, instruments: [9], pitch: () => fundamental() },
   BEROTRACKER,
@@ -124,6 +135,8 @@ class FakeNode {
         if (m.type !== 'init') return rig.send(m);
         // As loadWASMAssets hands the glue over: T0AST, which starts first, leaves a scope that looks like a worker's.
         rig = await startWorklet(row.dir, row.stem, async (code) => withoutWorkerLocation(row.transform ? await row.transform(code) : code), row.wasmStem);
+        // The MaxTrax worklet starts its wasm without handing out the promise.
+        for (let i = 0; i < 200 && !rig.posted.length; i++) await new Promise((r) => setTimeout(r, 10));
         if (!rig.posted.some((p) => p.type === 'ready')) throw new Error(`${row.dir} did not start: ${JSON.stringify(rig.posted)}`);
         this.port.onmessage?.({ data: { type: 'ready' } });
       });
@@ -296,6 +309,108 @@ describe('keys on whole-song players without a note-on', { timeout: 120_000 }, (
     expect(off).toEqual([]);
   });
 
+  it('a MaxTrax key sounds at the pitch of the grid note, an octave higher 12 keys up', async () => {
+    row = MAXTRAX;
+    MaxTraxKeyEngine.getInstance().dispose();
+    const store = row.store();
+    registerFormatStore({ getState: () => store });
+    const synth = new WholeSongKeyboardSynth(row.type);
+    synth.set('instrumentIndex', 7); // one cycle of 32 bytes, tune 0: the player's log period for note 45 (A-2) is 1016
+    const heard: number[] = [];
+    for (const key of ['A2', 'A3']) {
+      synth.triggerAttack(key, undefined, 1);
+      await landed();
+      render();
+      heard.push(fundamental());
+      synth.triggerRelease(key);
+      await landed();
+    }
+    console.log(`[maxtrax] A-2 ${heard[0].toFixed(1)} Hz, A-3 ${heard[1].toFixed(1)} Hz, expected ${(3546895 / 1016 / 32).toFixed(1)} Hz`);
+    expect(Math.abs(heard[0] / (3546895 / 1016 / 32) - 1)).toBeLessThan(0.02);
+    expect(Math.abs(heard[1] / heard[0] / 2 - 1)).toBeLessThan(0.02);
+  });
+
+  it('a MaxTrax key leaves the song and its engine alone, and an instrument edit is heard on the next key', async () => {
+    row = MAXTRAX;
+    MaxTraxKeyEngine.getInstance().dispose();
+    const file = songBuffer(DARKSEED);
+    let store: Record<string, unknown> = { maxTraxFileData: file, maxTraxData: parseMaxTrax(file) };
+    registerFormatStore({ getState: () => store });
+    const synth = new WholeSongKeyboardSynth(row.type);
+    synth.set('instrumentIndex', 7);
+    const press = async () => {
+      synth.triggerAttack('A2', undefined, 1);
+      await landed();
+      render();
+      const hz = fundamental();
+      synth.triggerRelease('A2');
+      await landed();
+      return hz;
+    };
+    const asLoaded = await press();
+    expect(MaxTraxEngine.hasInstance()).toBe(false);
+    const data = store.maxTraxData as ReturnType<typeof parseMaxTrax>;
+    expect(Buffer.from(encodeMaxTrax(data)).equals(Buffer.from(file))).toBe(true);
+    const tailRaw = data.tailRaw.slice();
+    new DataView(tailRaw.buffer).setInt16(locateMaxTraxSampleInTailRaw(tailRaw, 7)!.headerBase + 2, 12 * 24); // tune up an octave
+    store = { ...store, maxTraxData: { ...data, tailRaw } };
+    expect(Math.abs((await press()) / asLoaded / 2 - 1)).toBeLessThan(0.02);
+  });
+
+  it('200 MaxTrax keys do not fill the memory of the player', async () => {
+    row = MAXTRAX;
+    MaxTraxKeyEngine.getInstance().dispose();
+    const store = row.store();
+    registerFormatStore({ getState: () => store });
+    const synth = new WholeSongKeyboardSynth(row.type);
+    synth.set('instrumentIndex', 7);
+    synth.triggerAttack('A2', undefined, 1);
+    await landed();
+    const size = () => (rig.proc as unknown as { getHeapU8(): Uint8Array }).getHeapU8().length;
+    const first = size();
+    for (let i = 0; i < 200; i++) {
+      synth.triggerAttack(i % 2 ? 'A2' : 'C3', undefined, 1);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    await landed();
+    console.log(`[maxtrax] player memory ${first} bytes, after 200 keys ${size()}`);
+    expect(size()).toBe(first);
+    expect(peak(render())).toBeGreaterThan(0.01);
+  });
+
+  it('an instrument of a loaded MaxTrax song takes the key engine at full volume, a copy of it or another song does not', () => {
+    const file = songBuffer(DARKSEED);
+    let store: Record<string, unknown> = { maxTraxFileData: file };
+    registerFormatStore({ getState: () => store });
+    const { instruments } = parseMaxTraxFile(file, 'darkseed (00).mxtx');
+    expect(instruments.map((i) => i.synthType)).toEqual(Array(9).fill('Sampler'));
+    const keyed = instruments.map(keyVoiceConfig);
+    expect(keyed.map((i) => i.synthType)).toEqual(Array(9).fill('MaxTraxSynth'));
+    expect(keyed.every((i) => i.metadata?.modPlayback === undefined)).toBe(true); // the player scales by the bank's volume itself
+    const copy = { ...instruments[0], id: 20 };
+    expect(keyVoiceConfig(copy)).toBe(copy);
+    store = {};
+    expect(keyVoiceConfig(instruments[0])).toBe(instruments[0]);
+  });
+
+  it('no MaxTrax song of the library plays a note above the highest key', () => {
+    // An octave of samples does not raise the limit: the player takes one only below its preferred period.
+    const above: string[] = [];
+    for (const name of ['antmusic', 'contraptionzack-funkfest', 'contraptionzack-march', 'darkseed (00)']) {
+      const data = parseMaxTrax(songBuffer(`${SONGS}/maxtrax/${name}.mxtx`));
+      const tune = new Map(decodeMaxTraxSamples(data).map((s) => [s.number, s.tune]));
+      for (const { events } of data.scores) {
+        const patch = new Map<number, number>();
+        for (const e of events) {
+          if (e.command === 0xc0) patch.set(e.data & 15, e.stopTime & 63);
+          const t = tune.get(patch.get(e.data & 15) ?? e.data & 15); // the player starts channel n on patch n
+          if (e.command < 0x80 && t !== undefined && e.command > maxTraxHighestNote(t)) above.push(`${name}: ${e.command}`);
+        }
+      }
+    }
+    expect(above).toEqual([]);
+  });
+
   // The player's wave is 8 bytes at four times the table period. An instrument is a list of semitones, one per tick, so its
   // keys sound at the mean of them. The third voice's wave (instruments 1 and 3) crosses zero twice in a cycle.
   it.each([[1, [0], 2], [3, [0, 4, 7], 2], [4, [0, 0, 0, 0, 12], 1]])('a key on Rob Hubbard ST instrument %i sounds at the pitch of the grid note', async (id, semitones, crossingsPerCycle) => {
@@ -345,6 +460,7 @@ describe('keys on whole-song players without a note-on', { timeout: 120_000 }, (
     ['MusicMakerSynth', 'C4', 'MusicMaker has only the notes C-1 to B-3'],
     ['TFMSynth', 'B0', 'TFM Music Maker has only the notes C-1 to B-7'],
     ['PreTrackerSynth', 'C6', 'PreTracker has only the notes C-1 to B-5'],
+    ['MaxTraxSynth', 'A#7', 'MaxTrax instrument 1 has only the notes C-0 to A-5'],
     ['MusicAssemblerSynth', 'C4', 'Music Assembler has only the notes C-0 to B-3'],
     ['RobHubbardSTSynth', 'B7', 'Rob Hubbard ST has only the notes C-0 to G#5'],
   ])('%s: a key outside the range says so', (type, note, range) => {

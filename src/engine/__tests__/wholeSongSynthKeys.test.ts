@@ -19,14 +19,12 @@ vi.mock('@/utils/audio-context', () => ({
   getDevilboxAudioContext: () => ({ createGain: () => ({ gain: { value: 1 }, connect() {}, disconnect() {} }) }),
 }));
 vi.mock('@/engine/klystrack/KlysEngine', () => ({ KlysEngine: { getInstance: engine } }));
-vi.mock('@/engine/maxtrax/MaxTraxEngine', () => ({ MaxTraxEngine: { getInstance: engine } }));
 vi.mock('@/engine/pretracker/PreTrackerEngine', () => ({ PreTrackerEngine: { getInstance: engine } }));
 vi.mock('@/engine/symphonie/SymphonieEngine', () => ({ SymphonieEngine: { getInstance: engine, hasInstance: () => true } }));
 vi.mock('@/engine/uade/UADEEngine', () => ({ UADEEngine: { getInstance: engine } }));
 vi.mock('@stores/useNotificationStore', () => ({ notify: { info: (m: string) => told.push(m) } }));
 
 import { KlysSynth } from '@/engine/klystrack/KlysSynth';
-import { MaxTraxSynth } from '@/engine/maxtrax/MaxTraxSynth';
 import { SymphonieSynth } from '@/engine/symphonie/SymphonieSynth';
 import { UADESynth } from '@/engine/uade/UADESynth';
 import { klysNoteFromMidi } from '@/engine/klystrack/klysInstrumentFields';
@@ -34,7 +32,6 @@ import { resetWholeSongKeyNotices } from '@/engine/wholeSongKeyboard';
 import { useFormatStore } from '@stores/useFormatStore';
 
 const players: Array<[string, () => { triggerAttack(n?: string | number): void; triggerRelease(n?: string | number): void }]> = [
-  ['MaxTraxSynth', () => new MaxTraxSynth()],
   ['SymphonieSynth', () => new SymphonieSynth()],
   ['UADESynth', () => new UADESynth()],
 ];

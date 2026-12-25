@@ -20,7 +20,7 @@ export class MaxTraxEngine extends WASMSingletonBase {
   private static cache: WASMAssetsCache = createWASMAssetsCache();
   private readonly _positions = new PositionCallbacks();
 
-  private constructor() {
+  protected constructor() {
     super();
     this.initialize(MaxTraxEngine.cache);
   }

@@ -104,7 +104,7 @@ describe('engine key hold reaches the master once', () => {
     'steveturner/SteveTurnerSynth', 'futureplayer/FuturePlayerSynth', 'jamcracker/JamCrackerSynth', 'tfmx/TFMXSynth',
     'sonic-arranger/SonicArrangerSynth', 'deltamusic1/DeltaMusic1Synth', 'deltamusic2/DeltaMusic2Synth',
     'digmug/DigMugSynth', 'instereo1/InStereo1Synth', 'instereo2/InStereo2Synth', 'jxs/JxsSynth', 'protrekkr/ProTrekkrSynth',
-    'musicline/MusicLineSynth', 'maxtrax/MaxTraxSynth', 'davidwhittaker/DavidWhittakerSynth', 'klystrack/KlysSynth',
+    'musicline/MusicLineSynth', 'davidwhittaker/DavidWhittakerSynth', 'klystrack/KlysSynth',
     'medley/MedleySynth',
     'sidmon/SidMonSynth', 'octamed/OctaMEDSynth', 'fc/FCSynth', 'fred/FredSynth', 'sidmon1/SidMon1Synth',
     'startrekker-am/StartrekkerAMSynth', 'robhubbard/RobHubbardSynth', 'hippelcoso/HippelCoSoSynth',

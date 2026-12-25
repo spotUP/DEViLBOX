@@ -128,6 +128,8 @@ export interface InstrumentMetadata {
   emptySound?: boolean;
   /** ProTrekkr: this slot is the song's built-in 303 unit (0 = 303 Unit 1, 1 = 303 Unit 2), not a synth instrument. */
   protrekkr303Unit?: 0 | 1;
+  /** MaxTrax: this instrument's number in the song's sample bank (1 = first). A key on it plays the bank's sound, envelopes and octaves included. */
+  maxTraxInstrument?: number;
   importedFrom?: 'MOD' | 'XM' | 'IT' | 'S3M' | 'FUR' | 'XRNS';
   originalEnvelope?: EnvelopePoints; // Preserved point-based volume envelope for FT2 processing
   panningEnvelope?: EnvelopePoints; // Preserved panning envelope for FT2 processing
