@@ -60,6 +60,7 @@ export function createVSTBridgeNode(
       sampleRate: rawContext.sampleRate,
       synthClassName: descriptor.synthClassName,
       moduleFactoryName: descriptor.moduleFactoryName,
+      bend: descriptor.bend,
     },
   });
 

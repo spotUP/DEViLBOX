@@ -93,7 +93,7 @@ function wiredVstBridge() {
     outputBufferL: new Float32Array(BLOCK), outputBufferR: new Float32Array(BLOCK), _wasmMemory: null, Module: {},
   });
   const synth = Object.create(VSTBridgeSynth.prototype);
-  Object.assign(synth, { _worklet: { port: { postMessage: send } }, _isReady: true, _pendingNotes: [] });
+  Object.assign(synth, { _worklet: { port: { postMessage: send } }, _isReady: true, _pendingNotes: [], _slide: 0 });
   return { proc, keyed, renders, synth };
 }
 

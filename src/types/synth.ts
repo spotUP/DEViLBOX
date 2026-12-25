@@ -43,8 +43,10 @@ export interface DevilboxSynth {
    * Set the oscillator frequency in Hz (for tracker effect commands like portamento/vibrato).
    * Synths that support mid-note pitch changes should implement this.
    * If not implemented, frequency effects are silently skipped.
+   * `noteHz` is the pitch of the note the effect works on. A synth that bends relative to its note needs it when
+   * several channels share the instance: the note it played last may belong to another channel.
    */
-  setFrequency?(hz: number, rampTime?: number): void;
+  setFrequency?(hz: number, rampTime?: number, noteHz?: number): void;
 }
 
 /**

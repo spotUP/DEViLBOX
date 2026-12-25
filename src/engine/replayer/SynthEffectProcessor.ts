@@ -171,6 +171,8 @@ export class SynthEffectProcessor {
 
   // Per-channel effect state (sparse — only replaced instrument channels)
   private channels = new Map<number, EffectChannelState>();
+  /** The pitch last sent to each instrument by each channel (`channel:instrument`). */
+  private sentPitches = new Map<string, number>();
 
   constructor(deps: SynthEffectDeps) {
     this.deps = deps;
@@ -208,7 +210,7 @@ export class SynthEffectProcessor {
     }
   }
 
-  /** Reset state (on stop/seek) */
+  /** Reset state (on stop/seek). `sentPitches` stays: the synths keep their bend, so the next note must return it. */
   reset(): void {
     this.channels.clear();
     this.lastRow = -1;
@@ -265,10 +267,13 @@ export class SynthEffectProcessor {
           // take setFrequency as a pitch bend (VST bridge, DX7, sfizz, OPL3 ...) keep the bend
           // across noteOn. So after a slide, vibrato or arpeggio the new note's own pitch is
           // sent, or the new note would start slid away from it.
-          if (state.sentFrequency > 0 && state.sentFrequency !== baseFreq) {
+          // Asked per instrument and kept over stop and seek: the synth holds the bend, not the channel.
+          const sent = this.sentPitches.get(pitchKey(ch, instId)) ?? 0;
+          if (sent > 0 && sent !== baseFreq) {
             this.sendFrequency(ch, state, baseFreq);
           } else {
             state.sentFrequency = baseFreq;
+            this.sentPitches.set(pitchKey(ch, instId), baseFreq);
           }
         }
       } else if (state.sentFrequency > 0 && state.sentFrequency !== state.currentFrequency) {
@@ -524,6 +529,7 @@ export class SynthEffectProcessor {
 
   private sendFrequency(ch: number, state: EffectChannelState, freq: number, rampTime?: number): void {
     state.sentFrequency = freq;
+    this.sentPitches.set(pitchKey(ch, state.instrumentId), freq);
     this.deps.applySynthFrequency(state.instrumentId, freq, ch, rampTime);
   }
 
@@ -661,6 +667,8 @@ function xmNoteToFreq(xmNote: number): number {
   const midiNote = xmNote + 11;
   return 440 * Math.pow(2, (midiNote - 69) / 12);
 }
+
+const pitchKey = (ch: number, instrumentId: number): string => `${ch}:${instrumentId}`;
 
 function createDefaultState(instrumentId: number): EffectChannelState {
   return {

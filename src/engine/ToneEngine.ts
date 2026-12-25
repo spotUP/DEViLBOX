@@ -6282,7 +6282,7 @@ export class ToneEngine {
         const baseFreq = this.getChannelLastNoteFrequency(channelIndex);
         if (baseFreq > 0) {
           const targetFreq = baseFreq * Math.pow(2, semitones / 12);
-          instrument.setFrequency(targetFreq, rampTime);
+          instrument.setFrequency(targetFreq, rampTime, baseFreq);
         }
       }
       return;
@@ -6362,7 +6362,8 @@ export class ToneEngine {
     // DevilboxSynth (WASM synths): use setFrequency if available
     if (isDevilboxSynth(instrument)) {
       if (instrument.setFrequency) {
-        instrument.setFrequency(frequency, rampTime);
+        const noteHz = channelIndex === undefined ? 0 : this.getChannelLastNoteFrequency(channelIndex);
+        instrument.setFrequency(frequency, rampTime, noteHz || undefined);
       }
       return;
     }

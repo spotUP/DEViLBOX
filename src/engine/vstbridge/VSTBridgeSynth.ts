@@ -51,6 +51,8 @@ export class VSTBridgeSynth implements DevilboxSynth {
   private _pendingNotes: Array<{ note: number; velocity: number }> = [];
   private _initialConfig: InstrumentConfig | undefined;
   private _currentMidiNote: number = 69;
+  /** Where a tracker effect holds the pitch, in semitones from its note. */
+  private _slide = 0;
   private _disposed = false;
 
   constructor(descriptor: VSTBridgeDescriptor, config?: InstrumentConfig) {
@@ -212,6 +214,9 @@ export class VSTBridgeSynth implements DevilboxSynth {
     this._currentMidiNote = midiNote;
 
     if (this._worklet && this._isReady) {
+      // The engine keeps a bend over noteOn, so a slide that was left behind ends here: a new note from any channel
+      // or the keyboard starts at its own pitch. The hand wheel stays where it is held.
+      this._sendSlide(0);
       this._worklet.port.postMessage({ type: 'noteOn', note: midiNote, velocity: vel, time });
     } else {
       this._pendingNotes.push({ note: midiNote, velocity: vel });
@@ -347,24 +352,36 @@ export class VSTBridgeSynth implements DevilboxSynth {
     this._worklet?.port.postMessage({ type: 'controlChange', cc, value });
   }
 
-  /** Send pitch bend (14-bit, 8192 = center) */
+  /** A controller from MIDI input: only the ones the engine plays, so a knob bank CC does not also change the patch. */
+  midiController(cc: number, value: number): void {
+    if (this._descriptor.midiControllers?.includes(cc)) this.controlChange(cc, value);
+  }
+
+  /** The hand wheel (14-bit, 8192 = center) */
   pitchBend(value: number): void {
     this._worklet?.port.postMessage({ type: 'pitchBend', value });
   }
 
   /**
    * Set oscillator frequency in Hz for tracker effect commands.
-   * Converts to MIDI pitch bend (±2 semitone range = standard).
+   * The worklet turns the distance from the note into the engine's own bend range (descriptor.bend).
    */
-  setFrequency(hz: number): void {
+  setFrequency(hz: number, _rampTime?: number, noteHz?: number): void {
     if (!this._worklet || hz <= 0) return;
-    const currentNoteHz = 440 * Math.pow(2, (this._currentMidiNote - 69) / 12);
-    const semitoneOffset = 12 * Math.log2(hz / currentNoteHz);
-    // Standard MIDI pitch bend range is ±2 semitones
-    const bendRange = 2;
-    const normalized = Math.max(-1, Math.min(1, semitoneOffset / bendRange));
-    const midiValue = Math.round(8192 + normalized * 8191);
-    this.pitchBend(midiValue);
+    const from = noteHz ?? 440 * Math.pow(2, (this._currentMidiNote - 69) / 12);
+    this._sendSlide(12 * Math.log2(hz / from));
+  }
+
+  private _sendSlide(semitones: number): void {
+    const slide = Math.abs(semitones) < 0.001 ? 0 : semitones;
+    if (slide === this._slide) return;
+    this._slide = slide;
+    this._worklet?.port.postMessage({ type: 'slide', semitones: slide });
+  }
+
+  /** The loaded patch bends this many semitones at full wheel (an engine that keeps it outside its parameters). */
+  setFullWheel(semitones: number): void {
+    this._worklet?.port.postMessage({ type: 'fullWheel', semitones });
   }
 
   /** Send program change */

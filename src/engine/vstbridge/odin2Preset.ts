@@ -5,6 +5,7 @@
  * (juce-wasm/odin2/Odin2WASM.cpp handleCommand), so the mod matrix, arpeggiator, step sequencer and
  * the oscillator/filter type selections all load.
  */
+import { odinPresetValues } from './odinState';
 import { ODIN2_PRESETS, type Odin2PresetEntry } from '@constants/odin2PresetIndex';
 
 /** Bundled preset a new Odin2 instrument starts on (factory Bass, [XR]). */
@@ -23,6 +24,8 @@ export function findOdin2Preset(id: string): Odin2PresetEntry | undefined {
 /** Minimal surface of VSTBridgeSynth the loader needs. */
 export interface Odin2CommandTarget {
   sendCommand(commandType: string, data?: Uint8Array): Promise<boolean>;
+  /** Told the wheel range of a loaded patch: tracker slides are counted in it, and the engine has no parameter for it. */
+  setFullWheel?(semitones: number): void;
 }
 
 /** Fetch a bundled preset file (lazy: only when picked). */
@@ -39,8 +42,15 @@ export async function fetchBundledOdin2Preset(entry: Odin2PresetEntry): Promise<
 }
 
 /** Send .odin bytes to the synth. Resolves true when the WASM accepted the state. */
-export function loadOdin2PresetBytes(synth: Odin2CommandTarget, bytes: Uint8Array): Promise<boolean> {
-  return synth.sendCommand('loadPreset', bytes);
+export async function loadOdin2PresetBytes(synth: Odin2CommandTarget, bytes: Uint8Array): Promise<boolean> {
+  const ok = await synth.sendCommand('loadPreset', bytes);
+  if (ok && synth.setFullWheel) {
+    const { params, selectors } = odinPresetValues(bytes);
+    // Older patches keep it among the parameters; the engine moves it when it loads them
+    const semitones = selectors['misc.pitchbend_amount'] ?? params.pitchbend_amount;
+    if (semitones !== undefined) synth.setFullWheel(semitones);
+  }
+  return ok;
 }
 
 /** Bundled preset by id: fetch, then the shared load path. */

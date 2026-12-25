@@ -45,6 +45,24 @@ export interface VSTBridgeDescriptor {
   paramMapping?: Record<string, number>;
   /** Config key on InstrumentConfig that holds this synth's config, e.g. 'monique' */
   configKey?: string;
+  /** How the engine turns its wheel into semitones; without it a tracker slide ends at +-2 semitones. */
+  bend?: VSTBridgeBend;
+  /** MIDI controllers the engine plays by itself (1 = mod wheel, 64 = sustain pedal), passed on from MIDI input. */
+  midiControllers?: readonly number[];
+}
+
+/** Measured on the shipped modules in __tests__/slidesReachTheirPitch.test.ts. */
+export interface VSTBridgeBend {
+  /** Semitones at full wheel, for an engine with a fixed range (or one VSTBridgeSynth.setFullWheel reports). */
+  semitones?: number;
+  /** Parameters that hold the range of the patch, up and down: semitones = value * scale + offset. */
+  rangeParams?: readonly [up: number, down: number];
+  scale?: number;
+  offset?: number;
+  /** The wheel input takes 14 bits only (juce::MidiMessage masks the rest), so a slide ends at the full wheel. */
+  limited?: boolean;
+  /** Parameter with the semitones of the hand wheel, for an engine whose wheel input ignores the range of the patch. */
+  handRangeParam?: number;
 }
 
 /** Global registry of VSTBridge synth descriptors */
@@ -69,6 +87,8 @@ registerVSTBridge({
   volumeOffsetDb: 11,
   panelComponent: 'VitalControls',
   commands: ['loadWavetable', 'loadPreset'],
+  // VitalWASM sends the wheel to the per-note bend (kLocalPitchBendRange, 48 semitones), past pitch_bend_range (445)
+  bend: { semitones: 48, handRangeParam: 445 },
 });
 
 // ---------------------------------------------------------------------------
@@ -86,6 +106,8 @@ registerVSTBridge({
   volumeOffsetDb: 13,
   panelComponent: 'Odin2Controls',
   commands: ['loadPreset', 'setValueTreeProperty'],
+  // The patch holds the range ("misc.pitchbend_amount", 12 by default); odin2Preset.ts reports a loaded one
+  bend: { semitones: 12, limited: true },
 });
 
 // ---------------------------------------------------------------------------
@@ -102,6 +124,8 @@ registerVSTBridge({
   volumeOffsetDb: 10,
   panelComponent: 'SurgeControls',
   commands: ['loadPatch', 'loadWavetable'],
+  // Scene A Pitch Bend Up / Down Range, 0-24; Surge maps an integer to 0.005 + 0.99 * n / 24
+  bend: { rangeParams: [296, 297], scale: 24 / 0.99, offset: -0.12121 },
 });
 
 // ---------------------------------------------------------------------------
@@ -118,6 +142,7 @@ registerVSTBridge({
   configKey: 'parameters',
   paramMapping: Object.fromEntries(TONEWHEEL_PARAMETER_ORDER.map((name, id) => [name, id])),
   volumeOffsetDb: 13,
+  bend: { semitones: 2 },
 });
 
 // ---------------------------------------------------------------------------
@@ -134,6 +159,7 @@ registerVSTBridge({
   configKey: 'parameters',
   paramMapping: Object.fromEntries(MELODICA_PARAMETER_ORDER.map((name, id) => [name, id])),
   volumeOffsetDb: 3,
+  bend: { semitones: 2 },
 });
 
 // ---------------------------------------------------------------------------
@@ -221,6 +247,8 @@ registerVSTBridge({
   // config.parameters {helm name: value} (parsers/helm.ts) is re-applied on load; ids follow HELM_PARAMETER_ORDER
   configKey: 'parameters',
   paramMapping: Object.fromEntries(HELM_PARAMETER_ORDER.map((name, id) => [name, id])),
+  bend: { rangeParams: [4, 4] }, // PB Range
+  midiControllers: [1],
 });
 
 // ---------------------------------------------------------------------------
@@ -239,6 +267,7 @@ registerVSTBridge({
   // config.parameters {parameter number: value} is re-applied on load
   configKey: 'parameters',
   paramMapping: Object.fromEntries(Array.from({ length: 21 }, (_, id) => [String(id), id])),
+  bend: { semitones: 2 },
 });
 
 // ---------------------------------------------------------------------------
@@ -262,6 +291,8 @@ registerVSTBridge({
   // config.parameters {OB-Xf preset name: value} is re-applied on load; ids follow OBXF_PARAMETER_ORDER
   configKey: 'parameters',
   paramMapping: OBXF_PARAM_ID,
+  bend: { rangeParams: [85, 86], scale: 48 }, // Bend Up, Bend Down
+  midiControllers: [1, 64],
 });
 
 

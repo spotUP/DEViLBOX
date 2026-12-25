@@ -107,6 +107,8 @@ export class OPL3Synth implements DevilboxSynth {
   }
 
   private _currentMidiNote = 69;
+  /** A tracker effect left the pitch away from its note. */
+  private _slid = false;
 
   triggerAttack(note: string | number, time?: number, velocity = 1) {
     if (!this._unmuted) {
@@ -115,6 +117,9 @@ export class OPL3Synth implements DevilboxSynth {
     }
     const midi = typeof note === 'string' ? noteToMidi(note) : note;
     this._currentMidiNote = midi;
+    // One bend for every channel: a slide left by another channel must not detune this note
+    if (this._slid) this.pitchBend(0);
+    this._slid = false;
     if (this._channelIndex >= 0) {
       this.send({ type: 'chNoteOn', ch: this._channelIndex, note: midi, velocity: Math.round(velocity * 127), time });
     } else {
@@ -183,9 +188,10 @@ export class OPL3Synth implements DevilboxSynth {
    * Set oscillator frequency in Hz for tracker effect commands.
    * Converts to semitone offset for OPL3 pitch bend.
    */
-  setFrequency(hz: number): void {
+  setFrequency(hz: number, _rampTime?: number, noteHz?: number): void {
     if (hz <= 0) return;
-    const currentNoteHz = 440 * Math.pow(2, (this._currentMidiNote - 69) / 12);
+    const currentNoteHz = noteHz ?? 440 * Math.pow(2, (this._currentMidiNote - 69) / 12);
+    this._slid = hz !== currentNoteHz;
     const semitoneOffset = 12 * Math.log2(hz / currentNoteHz);
     this.pitchBend(semitoneOffset);
   }

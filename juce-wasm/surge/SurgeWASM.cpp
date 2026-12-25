@@ -137,7 +137,8 @@ public:
 
     void pitchBend(int value) override {
         if (!synth_) return;
-        synth_->pitchBend(0, value);
+        // SurgeSynthesizer counts the wheel from -8192 to 8191; the shared interface sends 0-16383, centre 8192
+        synth_->pitchBend(0, value - 8192);
     }
 
     void programChange(int program) override {

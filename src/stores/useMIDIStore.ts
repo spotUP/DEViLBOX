@@ -203,10 +203,12 @@ export function routeTrackerPitchWheel(pitchBend: number): void {
 /** Synths that take raw MIDI (VibeHostSynth.midiIn: the firmware reads its own MIDI, as on the hub page) get every CC,
  *  aftertouch, program change, clock and START / CONTINUE / STOP of the MIDI target instrument; CCs still reach the
  *  knob-bank routing below. */
-function forwardRawMidi(status: number, d1: number, d2: number): void {
+export function forwardRawMidi(status: number, d1: number, d2: number): void {
   const target = getMidiTargetInstrument();
   if (!target) return;
   for (const s of getToneEngine().instancesOf(target.id)) {
+    // A VST bridge synth takes the mod wheel and the sustain pedal, where its engine plays them
+    if ((status & 0xF0) === 0xB0) (s as { midiController?(cc: number, value: number): void } | null)?.midiController?.(d1, d2);
     const fwd = (s as { midiIn?: unknown } | null)?.midiIn;
     if (typeof fwd !== 'function') continue;
     fwd.call(s, status, d1, d2);

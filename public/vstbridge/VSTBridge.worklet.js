@@ -33,6 +33,11 @@ class VSTBridgeProcessor extends AudioWorkletProcessor {
     this.synthClassName = opts.synthClassName || 'WASMSynth';
     this.moduleFactoryName = opts.moduleFactoryName || 'createModule';
 
+    // VSTBridgeBend of src/engine/vstbridge/synth-registry.ts
+    this.bend = opts.bend || { semitones: 2, limited: true };
+    this.wheel = 8192; // the hand wheel, 14 bits
+    this.slide = 0;    // the tracker effect, semitones from the note
+
     this.synth = null;
     this.isInitialized = false;
     this.pendingMessages = [];
@@ -88,8 +93,20 @@ class VSTBridgeProcessor extends AudioWorkletProcessor {
 
       case 'pitchBend':
         if (this.synth && this.isInitialized) {
-          this.synth.pitchBend(data.value);
+          this.wheel = data.value;
+          this.applyBend();
         }
+        break;
+
+      case 'slide':
+        if (this.synth && this.isInitialized) {
+          this.slide = data.semitones;
+          this.applyBend();
+        }
+        break;
+
+      case 'fullWheel':
+        this.bend = { ...this.bend, semitones: data.semitones };
         break;
 
       case 'programChange':
@@ -268,6 +285,24 @@ class VSTBridgeProcessor extends AudioWorkletProcessor {
         error: error.message,
       });
     }
+  }
+
+  /** Hand wheel and tracker slide share the engine's one wheel input; the slide is not held to the wheel's 14 bits. */
+  applyBend() {
+    const { semitones, rangeParams, scale = 1, offset = 0, limited, handRangeParam } = this.bend;
+    let value = this.wheel;
+    if (handRangeParam !== undefined) {
+      value = 8192 + (value - 8192) * this.synth.getParameter(handRangeParam) / semitones;
+    }
+    if (this.slide !== 0) {
+      const range = rangeParams
+        ? this.synth.getParameter(rangeParams[this.slide > 0 ? 0 : 1]) * scale + offset
+        : semitones;
+      // A patch with range 0 switches the wheel off, so no wheel value can slide it
+      if (range > 0.01) value += this.slide / range * 8192;
+    }
+    if (limited) value = Math.max(0, Math.min(16383, value));
+    this.synth.pitchBend(Math.round(value));
   }
 
   applyNoteEvent(ev) {
