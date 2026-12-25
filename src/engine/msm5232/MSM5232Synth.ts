@@ -11,7 +11,6 @@ const MSM5232Param = {
   DECAY_RATE: 3,    // 0-15
   NOISE_ENABLE: 4,  // 0/1
   STEREO_WIDTH: 5,  // 0.0-1.0
-  REVERB: 6,
   ARM_MODE: 7,      // 0=normal decay, 1=sustain until key off
 } as const;
 
@@ -117,7 +116,6 @@ export class MSM5232Synth extends MAMEBaseSynth {
       decay_rate: MSM5232Param.DECAY_RATE,
       noise_enable: MSM5232Param.NOISE_ENABLE,
       stereo_width: MSM5232Param.STEREO_WIDTH,
-      reverb: MSM5232Param.REVERB,
       arm_mode: MSM5232Param.ARM_MODE,
     };
 

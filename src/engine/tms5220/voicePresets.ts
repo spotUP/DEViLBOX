@@ -50,7 +50,7 @@ export const TMS5220_VOICE_PRESETS: TMS5220VoicePreset[] = [
   // pitch, excitation, noise, brightness and cabinet only.
   { id: 'chipmunk', name: 'Chipmunk', params: { pitch_index: 14, energy_index: 11, brightness: 0.65 } },
   { id: 'deep', name: 'Deep', params: { pitch_index: 46, energy_index: 12, brightness: 0.4 } },
-  { id: 'robot', name: 'Robot', params: { pitch_index: 32, energy_index: 9, chirp_type: 2, brightness: 0.6 } },
+  { id: 'robot', name: 'Robot', params: { pitch_index: 32, energy_index: 9, chirp_type: 1, brightness: 0.6 } },
   { id: 'alien', name: 'Alien', params: { pitch_index: 22, energy_index: 10, chirp_type: 1, brightness: 0.7 } },
   { id: 'whisper', name: 'Whisper', params: { noise_mode: 1, energy_index: 9 } },
   { id: 'bright', name: 'Bright', params: { pitch_index: 28, energy_index: 11, brightness: 0.8 } },

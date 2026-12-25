@@ -114,7 +114,7 @@ public:
         m_romSize = 0;
         m_numSamples = 0;
         m_globalVolume = 0.8f;
-        m_globalAttack = 0.005f;
+        m_globalAttack = 0.0f;
         m_globalRelease = 0.003f;
 
         std::memset(m_sregs, 0, sizeof(m_sregs));
@@ -180,7 +180,8 @@ public:
         // We need: effectiveStep * 0x10000 = final step value
         // Find shift and step such that (0x10000 | step_bits) << shift = effectiveStep * 0x10000
         // Or equivalently: effectiveStep = ((0x10000 | step_bits) << shift) / 0x10000
-        encodePitchRegister(effectiveStep, regs);
+        m_voiceStep[vi] = effectiveStep;
+        encodePitchRegister(effectiveStep * m_pitchBendFactor, regs);
 
         // Set sample positions (48-bit: page:addr_hi:addr_lo)
         // The address in regs is in sample units:
@@ -251,7 +252,7 @@ public:
         m_midiNote[vi] = note;
         m_voiceActive[vi] = true;
         m_voiceReleasing[vi] = false;
-        m_voiceEnv[vi] = 1.0f;
+        m_voiceEnv[vi] = m_globalAttack > 0.0f ? 0.0f : 1.0f;
         m_voiceVelocity[vi] = vel;
     }
 
@@ -293,8 +294,8 @@ public:
             case 0: // volume
                 m_globalVolume = static_cast<float>(std::max(0.0, std::min(1.0, value)));
                 break;
-            case 1: // attack
-                m_globalAttack = static_cast<float>(std::max(0.0001, value));
+            case 1: // attack in seconds, 0 = the sample's own start
+                m_globalAttack = static_cast<float>(std::max(0.0, value));
                 break;
             case 2: // release
                 m_globalRelease = static_cast<float>(std::max(0.0001, value));
@@ -312,6 +313,9 @@ public:
 
     void pitchBend(int value) {
         m_pitchBendFactor = std::pow(2.0, (value / 8192.0) * 2.0 / 12.0);
+        for (int i = 0; i < MAX_VOICES; i++) {
+            if (m_voiceActive[i]) encodePitchRegister(m_voiceStep[i] * m_pitchBendFactor, m_sregs[i]);
+        }
     }
 
     void programChange(int program) {
@@ -354,11 +358,11 @@ public:
                             m_midiNote[voice] = 0xFF;
                             continue;
                         }
-                        // Scale volume registers by envelope
-                        float vel = m_voiceVelocity[voice] * m_voiceEnv[voice];
-                        uint16_t vol = static_cast<uint16_t>(vel * m_globalVolume * 0x7FFF);
-                        regs[0x10] = vol;
-                        regs[0x12] = vol;
+                        writeEnvelopeVolume(voice);
+                    } else if (m_voiceEnv[voice] < 1.0f) {
+                        const float rise = m_globalAttack > 0.0f ? static_cast<float>(1.0 / (m_globalAttack * m_sampleRate)) : 1.0f;
+                        m_voiceEnv[voice] = std::min(1.0f, m_voiceEnv[voice] + rise);
+                        writeEnvelopeVolume(voice);
                     }
                 }
 
@@ -465,11 +469,20 @@ private:
     bool     m_voiceReleasing[MAX_VOICES];
     float    m_voiceEnv[MAX_VOICES];
     float    m_voiceVelocity[MAX_VOICES];
+    double   m_voiceStep[MAX_VOICES] = {};  // Pitch step of the note, without the bend
     uint32_t m_voiceStart[MAX_VOICES] = {};  // Sample position the note began at
 
     // Parsed sample descriptors
     SampleDescriptor m_samples[MAX_SAMPLES];
     int m_numSamples;
+
+    /** Scale the volume registers of a voice by its envelope. */
+    void writeEnvelopeVolume(int voice) {
+        const float vel = m_voiceVelocity[voice] * m_voiceEnv[voice];
+        const uint16_t vol = static_cast<uint16_t>(vel * m_globalVolume * 0x7FFF);
+        m_sregs[voice][0x10] = vol;
+        m_sregs[voice][0x12] = vol;
+    }
 
     // ── ROM memory access (big-endian, matching MAME) ───────────────────
 

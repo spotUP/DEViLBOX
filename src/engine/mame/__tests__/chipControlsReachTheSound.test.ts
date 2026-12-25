@@ -1,0 +1,154 @@
+// @vitest-environment node
+/**
+ * Controls that moved on the panel and changed nothing in the sound: pitch bend of the TIA and the KS0164, the KS0164
+ * attack, the TMS5220 chirp type. Each case drives the real synth class into its real worklet and shipped WASM.
+ * The MSM5232 reverb and the SP0250 filter mix had no function on the chip and are gone from the panel.
+ */
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/utils/audio-context', () => ({
+  getDevilboxAudioContext: () => ({ currentTime: 0, createGain: () => ({ connect: () => {}, gain: { value: 1 } }) }),
+}));
+import { startWorklet, stereoOutputs } from '@/engine/__tests__/workletHarness';
+import { CHIP_SYNTH_DEFS, resolveChipParameters } from '@constants/chipParameters';
+import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
+import { KS0164Synth } from '@engine/ks0164/KS0164Synth';
+import { MSM5232Synth } from '@engine/msm5232/MSM5232Synth';
+import { SP0250Synth } from '@engine/sp0250/SP0250Synth';
+import { TIASynth } from '@engine/tia/TIASynth';
+import { TMS5220Synth } from '@engine/tms5220/TMS5220Synth';
+import { TMS5220_VOICE_PRESETS } from '@engine/tms5220/voicePresets';
+
+const RATE = 48000;
+const hz = (note: number) => 440 * 2 ** ((note - 69) / 12);
+const cents = (a: number, b: number) => 1200 * Math.log2(a / b);
+const rms = (s: Float32Array) => Math.sqrt(s.reduce((sum, v) => sum + v * v, 0) / s.length);
+
+vi.spyOn(MAMEBaseSynth.prototype as unknown as { initSynth(): void }, 'initSynth').mockImplementation(() => {});
+
+interface Played {
+  triggerAttack(note: number, time?: number, velocity?: number): void;
+  setFrequency(freq: number): void;
+  setParam(key: string, value: number): void;
+  setTextParam(key: string, value: string): void;
+}
+
+/** A ROM with one looped sine of 64 samples: descriptor (start, loop, end, flags, base note), then big-endian words. */
+function ks0164Rom(): object {
+  const length = 8192, start = 0x8100, end = start + length * 2;
+  const data = new Uint8Array(end + 4);
+  data.set([0, start >> 8, start & 255, 0, start >> 8, start & 255, end >> 16, (end >> 8) & 255, end & 255, 2, 60], 0x8000);
+  const view = new DataView(data.buffer);
+  for (let i = 0; i < length; i++) view.setInt16(start + i * 2, Math.round(20000 * Math.sin((2 * Math.PI * i) / 64)));
+  return { type: 'loadROM', offset: 0, size: data.length, data: data.buffer };
+}
+
+async function start(chip: string, Synth: new () => object, setup: object[] = []) {
+  const { proc, send } = await startWorklet('mame', chip, (js) => js.replaceAll('import.meta.url', '"file:///chip.js"'));
+  for (const message of setup) await send(message);
+  const synth = Object.assign(new Synth(), {
+    _isReady: true, romLoaded: true, workletNode: { port: { postMessage: (m: unknown) => { void send(m); } } },
+  }) as unknown as Played;
+  const render = (samples = RATE / 4) => {
+    const sound = new Float32Array(samples - (samples % 128));
+    for (let i = 0; i < sound.length; i += 128) {
+      const out = stereoOutputs(1);
+      proc.process([], out);
+      sound.set(out[0][0], i);
+    }
+    return sound;
+  };
+  return { synth, render };
+}
+
+/** Pitch by autocorrelation: the first lag about as good as the best one. */
+function pitch(sound: Float32Array): number {
+  const s = sound.subarray(4000, 9300);
+  const match: number[] = [];
+  for (let lag = 40; lag < 1200; lag++) {
+    let both = 0, a = 0, b = 0;
+    for (let i = 0; i < 4000; i++) { both += s[i] * s[i + lag]; a += s[i] ** 2; b += s[i + lag] ** 2; }
+    match[lag] = both / Math.sqrt(a * b || 1);
+  }
+  const best = Math.max(...match.slice(41, 1199));
+  expect(best).toBeGreaterThan(0.5);
+  let lag = 41;
+  while (!(match[lag] > best * 0.97 && match[lag] >= match[lag - 1] && match[lag] >= match[lag + 1])) lag++;
+  const [l, m, r] = [match[lag - 1], match[lag], match[lag + 1]];
+  return RATE / (lag + (l - r) / (2 * (l - 2 * m + r) || 1));
+}
+
+describe('pitch bend', () => {
+  it.each<[string, new () => object, object[]]>([['TIA', TIASynth, []], ['KS0164', KS0164Synth, [ks0164Rom()]]])('bends a held note of the %s up, down and back', async (chip, Synth, setup) => {
+    const { synth, render } = await start(chip, Synth, setup);
+    synth.triggerAttack(60, 0, 1);
+    const rest = pitch(render());
+    const moved = [2, -2, 0].map((semitones) => { synth.setFrequency(hz(60 + semitones)); return cents(pitch(render()), rest); });
+    console.log(`[bend] ${chip} rest ${rest.toFixed(1)} Hz, cents ${moved.map((c) => c.toFixed(1)).join(' ')}`);
+    expect(Math.abs(moved[0] - 200)).toBeLessThan(8);
+    expect(Math.abs(moved[1] + 200)).toBeLessThan(8);
+    expect(Math.abs(moved[2])).toBeLessThan(8);
+  });
+});
+
+describe('KS0164 attack', () => {
+  const play = async (attack: number) => {
+    const { synth, render } = await start('KS0164', KS0164Synth, [ks0164Rom()]);
+    synth.setParam('attack', attack);
+    synth.triggerAttack(60, 0, 1);
+    return render();
+  };
+  it('fades the note in over the time on the knob', async () => {
+    const at = (s: Float32Array, ms: number) => rms(s.subarray((ms - 5) * 48, (ms + 5) * 48));
+    const plain = await play(0), slow = await play(0.1);
+    const parts = [10, 50, 90, 150].map((ms) => at(slow, ms) / at(plain, ms));
+    console.log(`[attack] ${parts.map((p) => p.toFixed(3)).join(' ')}`);
+    [0.1, 0.5, 0.9, 1].forEach((level, i) => expect(Math.abs(parts[i] - level)).toBeLessThan(0.03));
+  });
+  it('starts at 0: the sample begins at once, as it always did', async () => {
+    expect(resolveChipParameters('MAMEKS0164', undefined).attack).toBe(0);
+    const first = (await play(0)).subarray(0, 480);
+    expect(rms(first)).toBeGreaterThan(0.001);
+  });
+});
+
+describe('TMS5220 excitation', () => {
+  const sing = async (params: Record<string, number>) => {
+    const { synth, render } = await start('TMS5220', TMS5220Synth);
+    synth.setTextParam('vowelSequence', 'AA');
+    synth.setParam('vowelLoopSingle', 1);
+    for (const [key, value] of Object.entries(params)) synth.setParam(key, value);
+    synth.triggerAttack(60, 0, 1);
+    return render();
+  };
+  it('the chirp type changes the sound of the voice and not its pitch', async () => {
+    const [toy, later, saved] = [await sing({ chirp_type: 0 }), await sing({ chirp_type: 1 }), await sing({ chirp_type: 2 })];
+    const difference = rms(toy.map((v, i) => v - later[i])) / rms(toy);
+    console.log(`[chirp] level ${rms(toy).toFixed(4)} ${rms(later).toFixed(4)} difference ${difference.toFixed(3)}`);
+    expect(difference).toBeGreaterThan(0.1);
+    expect(Math.abs(cents(pitch(later), pitch(toy)))).toBeLessThan(10);
+    expect(saved).toEqual(later); // songs hold 2, the choice once named "TI99"
+  });
+  it('the pitch knob moves the voice: a lower index is a higher voice', async () => {
+    const [low, middle, high] = [pitch(await sing({ pitch_index: 38 })), pitch(await sing({ pitch_index: 32 })), pitch(await sing({ pitch_index: 24 }))];
+    console.log(`[pitch index] ${low.toFixed(1)} ${middle.toFixed(1)} ${high.toFixed(1)}`);
+    expect(high).toBeGreaterThan(middle * 1.1);
+    expect(low).toBeLessThan(middle / 1.1);
+  });
+  it('every voice preset picks a chirp the panel offers', () => {
+    const offered = CHIP_SYNTH_DEFS.MAMETMS5220.parameters.find((p) => p.key === 'chirp_type')!.options!.map((o) => o.value);
+    for (const preset of TMS5220_VOICE_PRESETS) expect(offered).toContain(preset.params.chirp_type ?? 0);
+  });
+});
+
+describe('controls the chip has no function for', () => {
+  it.each<[string, string, new () => object]>([['MAMEMSM5232', 'reverb', MSM5232Synth], ['MAMESP0250', 'filter_mix', SP0250Synth]])('%s offers no %s, and a song that saved one still loads', (type, key, Synth) => {
+    expect(CHIP_SYNTH_DEFS[type].parameters.map((p) => p.key)).not.toContain(key);
+    const posted: unknown[] = [];
+    const synth = Object.assign(new Synth(), { _isReady: true, workletNode: { port: { postMessage: (m: unknown) => posted.push(m) } } }) as unknown as Played;
+    synth.setParam(key, 0.7);
+    expect(posted).toEqual([]);
+    synth.setParam('volume', 0.7);
+    expect(posted).toHaveLength(1);
+  });
+});

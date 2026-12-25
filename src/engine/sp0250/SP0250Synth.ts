@@ -14,7 +14,6 @@ const SP0250Param = {
   VOICED: 2,
   BRIGHTNESS: 3,
   STEREO_WIDTH: 4,
-  FILTER_MIX: 5,
 } as const;
 
 /**
@@ -307,7 +306,6 @@ export class SP0250Synth extends MAMEBaseSynth {
       voiced: SP0250Param.VOICED,
       brightness: SP0250Param.BRIGHTNESS,
       stereo_width: SP0250Param.STEREO_WIDTH,
-      filter_mix: SP0250Param.FILTER_MIX,
     };
 
     const paramId = paramMap[param];

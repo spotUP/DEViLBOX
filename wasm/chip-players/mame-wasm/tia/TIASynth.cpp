@@ -319,7 +319,7 @@ public:
     // ========================================================================
 
     float processVoice(TIAVoice& v, int voiceIdx) {
-        v.phase_acc += rateRatio_;
+        v.phase_acc += rateRatio_ * pitchBendFactor_;  // AUDF has 32 steps: only the clock can bend in between
 
         float output = lastVoiceOutput_[voiceIdx];
         while (v.phase_acc >= 1.0) {

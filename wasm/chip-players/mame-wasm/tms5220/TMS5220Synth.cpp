@@ -127,6 +127,13 @@ static const int16_t chirptable[52] = {
     0x00, 0x00, 0x00, 0x00
 };
 
+// Chirp table of the TMS5220, TMS5200 and TMS5110A (TI_LATER_CHIRP in MAME tms5110r.hxx)
+static const int16_t later_chirptable[52] = {
+    0x00, 0x03, 0x0f, 0x28, 0x4c, 0x6c, 0x71, 0x50,
+    0x25, 0x26, 0x4c, 0x44, 0x1a, 0x32, 0x3b, 0x13,
+    0x37, 0x1a, 0x25, 0x1f, 0x1d
+};
+
 // Interpolation shift coefficients (from patent: { 0, 3, 3, 3, 2, 2, 1, 1 })
 static const int8_t interp_coeff[8] = { 0, 3, 3, 3, 2, 2, 1, 1 };
 
@@ -352,7 +359,6 @@ public:
             param_k_idx_[i] = -1;  // -1 = use preset value
         }
         param_energy_idx_ = -1;
-        param_pitch_idx_ = -1;
         param_noise_override_ = -1;
 
         for (int i = 0; i < NUM_VOICES; i++) voices_[i].reset();
@@ -598,7 +604,7 @@ public:
     void setParameter(int paramId, float value) {
         switch (paramId) {
             case PARAM_VOLUME: volume_ = std::clamp(value, 0.0f, 1.0f); break;
-            case PARAM_CHIRP_TYPE: /* chirp type not used for speech mode */ break;
+            case PARAM_CHIRP_TYPE: setChirpType((int)value); break;
             case PARAM_K1_INDEX: {
                 int idx = std::clamp((int)value, 0, 31);
                 param_k_idx_[0] = idx;
@@ -633,7 +639,6 @@ public:
             }
             case PARAM_PITCH_INDEX: {
                 int idx = std::clamp((int)value, 0, 31);
-                param_pitch_idx_ = idx;
                 for (int i = 0; i < NUM_VOICES; i++)
                     if (voices_[i].active)
                         voices_[i].target_pitch = pitch_table[idx];
@@ -689,7 +694,6 @@ public:
         // Clear parameter overrides — preset takes full control
         for (int i = 0; i < NUM_K; i++) param_k_idx_[i] = -1;
         param_energy_idx_ = -1;
-        param_pitch_idx_ = -1;
         param_noise_override_ = -1;
 
         const PhonemePreset& preset = phoneme_presets[currentPreset_];
@@ -740,7 +744,8 @@ public:
     }
 
     void setVolume(float vol) { volume_ = std::clamp(vol, 0.0f, 1.0f); }
-    void setChirpType(int type) { /* only original chirp supported for now */ }
+    /** 0 = Speak & Spell chirp, anything higher = the later chirp (songs may hold 2, once offered as "TI99"). */
+    void setChirpType(int type) { chirp_ = type >= 1 ? later_chirptable : chirptable; }
 
     // ========================================================================
     // Audio Processing
@@ -1042,9 +1047,9 @@ private:
         } else {
             // Voiced: use chirp table
             if (pitch_count_ >= 51)
-                excitation_data_ = (int8_t)chirptable[51];
+                excitation_data_ = (int8_t)chirp_[51];
             else
-                excitation_data_ = (int8_t)chirptable[pitch_count_];
+                excitation_data_ = (int8_t)chirp_[pitch_count_];
         }
 
         // === Update LFSR 20 times per sample ===
@@ -1174,7 +1179,7 @@ private:
             v.excitation_data = (v.RNG & 1) ? (int32_t)~0x3F : 0x40;
         } else {
             int idx = (v.pitch_count >= 51) ? 51 : v.pitch_count;
-            v.excitation_data = (int8_t)chirptable[idx];
+            v.excitation_data = (int8_t)chirp_[idx];
             int effective_pitch = (int)(v.current_pitch / pitchBendFactor_);
             if (effective_pitch < 1) effective_pitch = 1;
             v.pitch_count++;
@@ -1343,11 +1348,11 @@ private:
     float brightness_ = 1.0f;
     int currentPreset_ = 0;
     float pitchBendFactor_ = 1.0f;
+    const int16_t* chirp_ = chirptable;
 
     // Parameter overrides from knobs (-1 = use preset default)
     int param_k_idx_[NUM_K] = {-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
     int param_energy_idx_ = -1;
-    int param_pitch_idx_ = -1;
     int param_noise_override_ = -1;  // -1=preset, 0=voiced, 1=noise
 
     // Sing mode: runtime pitch offset applied during frame-buffer speech

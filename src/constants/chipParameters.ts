@@ -251,7 +251,6 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       { key: 'decay_rate', label: 'Decay Rate', group: 'Envelope', type: 'knob', min: 0, max: 15, step: 1, default: 8, formatValue: 'int' },
       { key: 'noise_enable', label: 'Noise', group: 'Voicing', type: 'toggle', min: 0, max: 1, default: 0 },
       { key: 'stereo_width', label: 'Stereo Width', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
-      { key: 'reverb', label: 'Reverb', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0, formatValue: 'percent' },
       { key: 'arm_mode', label: 'ARM Mode', group: 'Voicing', type: 'toggle', min: 0, max: 1, default: 1 },
     ],
   },
@@ -304,7 +303,6 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       { key: 'voiced', label: 'Voiced', group: 'Excitation', type: 'toggle', min: 0, max: 1, default: 1 },
       { key: 'brightness', label: 'Brightness', group: 'Formants', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
       { key: 'stereo_width', label: 'Stereo Width', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
-      { key: 'filter_mix', label: 'Filter Mix', group: 'Formants', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
     ],
   },
 
@@ -527,8 +525,8 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       // driver in a resonant plastic case. 0 = raw chip. Implemented by PARAM_CABINET
       // in mame-wasm/tms5220/TMS5220Synth.cpp.
       { key: 'cabinet', label: 'Cabinet', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0, formatValue: 'percent' },
-      { key: 'chirp_type', label: 'Chirp Type', group: 'Excitation', type: 'select', min: 0, max: 2, default: 0, formatValue: 'int', options: [
-        { value: 0, label: 'TMS5220' }, { value: 1, label: 'TMS5200' }, { value: 2, label: 'TI99' },
+      { key: 'chirp_type', label: 'Chirp Type', group: 'Excitation', type: 'select', min: 0, max: 1, default: 0, formatValue: 'int', options: [
+        { value: 0, label: 'Speak & Spell' }, { value: 1, label: 'TMS5220' },
       ]},
       { key: 'k1_index', label: 'K1 Index', group: 'Formants', type: 'knob', min: 0, max: 31, step: 1, default: 15, formatValue: 'int' },
       { key: 'k2_index', label: 'K2 Index', group: 'Formants', type: 'knob', min: 0, max: 31, step: 1, default: 15, formatValue: 'int' },
@@ -1106,7 +1104,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
     presetCount: 0,
     parameters: [
       { key: 'volume', label: 'Volume', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
-      { key: 'attack', label: 'Attack', group: 'Envelope', type: 'knob', min: 0.0001, max: 0.1, step: 0.001, default: 0.01, formatValue: 'seconds' },
+      { key: 'attack', label: 'Attack', group: 'Envelope', type: 'knob', min: 0, max: 0.1, step: 0.001, default: 0, formatValue: 'seconds' },
       { key: 'release', label: 'Release', group: 'Envelope', type: 'knob', min: 0.0001, max: 0.05, step: 0.001, default: 0.002, formatValue: 'seconds' },
     ],
     romConfig: {
