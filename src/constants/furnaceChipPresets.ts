@@ -4,6 +4,8 @@
  * Covers multiple instrument types (Bass, Lead, Pad, etc.) for major systems.
  */
 
+import { arp, fixed, macro, rep, vibrato } from './factoryPresets/sidPresets';
+import { shippedWave } from './furnaceWavetablePresets';
 import type { InstrumentPreset } from '@typedefs/instrument';
 import { FurnaceChipType } from '../engine/chips/FurnaceChipEngine';
 import { op, disabledOp } from './furnacePresets';
@@ -71,17 +73,17 @@ const OPN_VOICES = {
     { mult: 2, tl: 14, ar: 24, dr: 6, sl: 3, rr: 7, dt: -1 },
   ]),
 };
+
+// Macro slots (DIV_MACRO_*). A volume macro runs up to the chip's own top level.
+const VOL = 0, ARP = 1, DUTY = 2, WAVE = 3;
+const DIV_INS_NDS = 59;
+/** The Game Boy's own envelope: start level and ticks (1/64 s) per falling step, 0 = hold. */
+const gbEnvelope = (envVol: number, envLen: number) => ({ envVol, envDir: 0, envLen, soundLen: 64, softEnv: false, alwaysInit: true });
+/** A sample chip's voice that plays a wavetable instead of a sample. */
+const WAVE_VOICE = { initSample: -1, useNoteMap: false, useSample: false, useWave: true, waveLen: 32, noteMap: [] };
+
 export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
   // === NES (2A03) ===
-  {
-    name: 'NES Pulse Lead',
-    type: 'synth',
-    synthType: 'FurnaceNES',
-    volume: -8,
-    pan: 0,
-    effects: [],
-    furnace: { chipType: FurnaceChipType.NES }
-  },
   {
     name: 'NES Pulse 12.5%',
     type: 'synth',
@@ -89,7 +91,10 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -8,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.NES, nes: { dutyNoise: 0, envMode: 'env', envValue: 15, sweepEnabled: false, sweepPeriod: 0, sweepNegate: false, sweepShift: 0 } }
+    furnace: {
+      chipType: FurnaceChipType.NES,
+      macros: [macro(DUTY, [0]), macro(VOL, [15, 15, 14, 13, 12]), vibrato(3)]
+    }
   },
   {
     name: 'NES Pulse 25%',
@@ -98,7 +103,10 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -8,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.NES, nes: { dutyNoise: 1, envMode: 'env', envValue: 15, sweepEnabled: false, sweepPeriod: 0, sweepNegate: false, sweepShift: 0 } }
+    furnace: {
+      chipType: FurnaceChipType.NES,
+      macros: [macro(DUTY, [1]), macro(VOL, [15, 14, 13, 12, 11, 10, 10, 9], -1, 3)]
+    }
   },
   {
     name: 'NES Triangle Bass',
@@ -107,7 +115,11 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -6,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.NES }
+    furnace: {
+      chipType: FurnaceChipType.NES,
+      previewChannel: 2,
+      macros: [arp([12, 0], 1, -1), macro(VOL, [...rep(15, 22), 0])]
+    }
   },
   {
     name: 'NES Noise Drums',
@@ -116,7 +128,11 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -10,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.NES }
+    furnace: {
+      chipType: FurnaceChipType.NES,
+      previewChannel: 3,
+      macros: [macro(DUTY, [0]), macro(ARP, [fixed(60), fixed(72), fixed(78)]), macro(VOL, [15, 15, 13, 11, 9, 7, 5, 4, 3, 2, 1, 0])]
+    }
   },
   {
     name: 'MMC5 Expansion Init',
@@ -125,7 +141,10 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -8,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.MMC5 }
+    furnace: {
+      chipType: FurnaceChipType.MMC5,
+      macros: [macro(DUTY, [2]), macro(VOL, [15])]
+    }
   },
 
   // === GAME BOY ===
@@ -136,7 +155,11 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -8,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.GB }
+    furnace: {
+      chipType: FurnaceChipType.GB,
+      gb: gbEnvelope(15, 0),
+      macros: [macro(DUTY, [2])]
+    }
   },
   {
     name: 'GB Pulse 25%',
@@ -145,16 +168,11 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -8,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.GB }
-  },
-  {
-    name: 'GB Wave Bass',
-    type: 'synth',
-    synthType: 'FurnaceGB',
-    volume: -6,
-    pan: 0,
-    effects: [],
-    furnace: { chipType: FurnaceChipType.GB }
+    furnace: {
+      chipType: FurnaceChipType.GB,
+      gb: gbEnvelope(15, 3),
+      macros: [macro(DUTY, [1])]
+    }
   },
   {
     name: 'GB Noise Snare',
@@ -163,7 +181,11 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -10,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.GB }
+    furnace: {
+      chipType: FurnaceChipType.GB,
+      previewChannel: 3, gb: gbEnvelope(15, 1),
+      macros: [macro(DUTY, [0]), macro(ARP, [fixed(66), fixed(78), fixed(84)])]
+    }
   },
   {
     name: 'GB Wave Organ',
@@ -172,7 +194,10 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -10,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.GB }
+    furnace: {
+      chipType: FurnaceChipType.GB,
+      previewChannel: 2, wavetables: [shippedWave('32x32organ')]
+    }
   },
   {
     name: 'GB Noise HiHat',
@@ -181,28 +206,14 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -12,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.GB }
+    furnace: {
+      chipType: FurnaceChipType.GB,
+      previewChannel: 3, gb: gbEnvelope(15, 1),
+      macros: [macro(DUTY, [1]), macro(ARP, [fixed(100)])]
+    }
   },
 
   // === SEGA MASTER SYSTEM (PSG) ===
-  {
-    name: 'PSG Square Lead',
-    type: 'synth',
-    synthType: 'FurnacePSG',
-    volume: -8,
-    pan: 0,
-    effects: [],
-    furnace: { chipType: FurnaceChipType.PSG }
-  },
-  {
-    name: 'PSG Bass',
-    type: 'synth',
-    synthType: 'FurnacePSG',
-    volume: -6,
-    pan: 0,
-    effects: [],
-    furnace: { chipType: FurnaceChipType.PSG }
-  },
   {
     name: 'PSG Periodic Noise',
     type: 'synth',
@@ -210,39 +221,16 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -10,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.PSG }
+    furnace: {
+      chipType: FurnaceChipType.PSG,
+      previewChannel: 3,
+      macros: [macro(DUTY, [0]), macro(VOL, [15])]
+    }
   },
 
   // === PC ENGINE (HuC6280) ===
-  {
-    name: 'PCE Wave Lead',
-    type: 'synth',
-    synthType: 'FurnacePCE',
-    volume: -8,
-    pan: 0,
-    effects: [],
-    furnace: { chipType: FurnaceChipType.PCE }
-  },
-  {
-    name: 'PCE Bass',
-    type: 'synth',
-    synthType: 'FurnacePCE',
-    volume: -6,
-    pan: 0,
-    effects: [],
-    furnace: { chipType: FurnaceChipType.PCE }
-  },
 
   // === COMMODORE VIC-20 ===
-  {
-    name: 'VIC Pulse',
-    type: 'synth',
-    synthType: 'FurnaceVIC',
-    volume: -8,
-    pan: 0,
-    effects: [],
-    furnace: { chipType: FurnaceChipType.VIC }
-  },
   {
     name: 'VIC Noise',
     type: 'synth',
@@ -250,7 +238,11 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -10,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.VIC }
+    furnace: {
+      chipType: FurnaceChipType.VIC,
+      previewChannel: 3,
+      macros: [macro(VOL, [15, 14, 12, 10, 8, 6, 5, 4, 3, 2, 1, 0], -1, 2)]
+    }
   },
 
   // === ATARI TIA ===
@@ -261,7 +253,10 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -8,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.TIA }
+    furnace: {
+      chipType: FurnaceChipType.TIA,
+      macros: [macro(WAVE, [4]), macro(VOL, [15])]
+    }
   },
   {
     name: 'TIA Bass',
@@ -270,7 +265,10 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -6,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.TIA }
+    furnace: {
+      chipType: FurnaceChipType.TIA,
+      macros: [macro(WAVE, [6]), macro(VOL, [15, 14, 13, 12, 11, 10, 9, 8, 7, 6], -1, 3)]
+    }
   },
 
   // === FM (OPL) ===
@@ -292,25 +290,20 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     effects: [],
     furnace: { chipType: FurnaceChipType.OPL3, algorithm: 1, feedback: 2, ...twoOp({ mult: 1, tl: 8, ar: 10, dr: 3, sl: 2, rr: 6 }, { mult: 2, tl: 8, ar: 9, dr: 3, sl: 2, rr: 7 }) }
   },
-  {
-    name: 'OPL3 FM Brass',
-    type: 'synth',
-    synthType: 'FurnaceOPL',
-    volume: -10,
-    pan: 0,
-    effects: [],
-    furnace: { chipType: FurnaceChipType.OPL3, algorithm: 0, feedback: 4, ...twoOp({ mult: 1, tl: 25, ar: 12, dr: 5, sl: 5, rr: 6 }, { mult: 1, tl: 0, ar: 14, dr: 4, sl: 3, rr: 8 }) }
-  },
 
   // === AMIGA PAULA ===
   {
-    name: 'Amiga ST-01 Bass',
+    name: 'Amiga Wave Bass',
     type: 'synth',
     synthType: 'FurnaceAMIGA',
     volume: -6,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.AMIGA, amiga: { initSample: 0, useNoteMap: false, useSample: true, useWave: false, waveLen: 32, noteMap: [] } }
+    furnace: {
+      chipType: FurnaceChipType.AMIGA,
+      amiga: WAVE_VOICE, wavetables: [shippedWave('32x32bass2')],
+      macros: [macro(VOL, [64, 58, 52, 47, 42, 38, 34, 30], -1, 3)]
+    }
   },
   {
     name: 'Amiga Lead Strings',
@@ -319,7 +312,11 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -8,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.AMIGA, amiga: { initSample: 0, useNoteMap: false, useSample: true, useWave: false, waveLen: 32, noteMap: [] } }
+    furnace: {
+      chipType: FurnaceChipType.AMIGA,
+      amiga: WAVE_VOICE, wavetables: [shippedWave('32x32strings')],
+      macros: [macro(VOL, [40, 50, 58, 64], -1, 2), vibrato(3)]
+    }
   },
   {
     name: 'Amiga Poly Pad',
@@ -328,7 +325,11 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -10,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.AMIGA, amiga: { initSample: 0, useNoteMap: false, useSample: true, useWave: false, waveLen: 32, noteMap: [] } }
+    furnace: {
+      chipType: FurnaceChipType.AMIGA,
+      amiga: WAVE_VOICE, wavetables: [shippedWave('32x32choir')],
+      macros: [macro(VOL, [16, 24, 32, 40, 48, 56, 64], -1, 4)]
+    }
   },
 
   // === COMMODORE PET / PC SPEAKER ===
@@ -339,7 +340,10 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -10,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.PET }
+    furnace: {
+      chipType: FurnaceChipType.PET,
+      macros: [macro(WAVE, [0b00001111]), arp([12, 0], 3, -1), macro(VOL, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0])]
+    }
   },
   {
     name: 'PC Speaker Beeper',
@@ -348,7 +352,10 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -10,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.PCSPKR }
+    furnace: {
+      chipType: FurnaceChipType.PCSPKR,
+      macros: [macro(VOL, [...rep(1, 12), 0])]
+    }
   },
   {
     name: 'ZX Beeper QuadTone',
@@ -357,7 +364,10 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -10,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.ZXBEEPER }
+    furnace: {
+      chipType: FurnaceChipType.ZXBEEPER,
+      macros: [macro(DUTY, [64]), macro(VOL, [1])]
+    }
   },
   // === COMMODORE 64 — SID (generic C64) ===
   {
@@ -438,6 +448,7 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
         filterCutoff: 1024, filterResonance: 0,
         filterLP: false, filterBP: false, filterHP: false, filterCh3Off: false,
       },
+      macros: [arp([0, 4, 7])],
     }
   },
   {
@@ -574,9 +585,9 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
       c64: {
         triOn: false, sawOn: false, pulseOn: true, noiseOn: false,
         a: 0, d: 6, s: 12, r: 4,
-        duty: 2048,
+        duty: 1024,
         ringMod: false, oscSync: false,
-        toFilter: true, initFilter: true,
+        toFilter: false, initFilter: false,
         filterCutoff: 1400, filterResonance: 4,
         filterLP: true, filterBP: false, filterHP: false, filterCh3Off: false,
       },
@@ -651,7 +662,11 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -8,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.GBA_DMA }
+    furnace: {
+      chipType: FurnaceChipType.GBA_DMA,
+      amiga: WAVE_VOICE, wavetables: [shippedWave('32x32synthbass')],
+      macros: [macro(VOL, [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1])]
+    }
   },
   {
     name: 'GBA Lead Strings',
@@ -660,16 +675,11 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -10,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.GBA_DMA }
-  },
-  {
-    name: 'NDS Piano',
-    type: 'synth',
-    synthType: 'FurnaceNDS',
-    volume: -10,
-    pan: 0,
-    effects: [],
-    furnace: { chipType: FurnaceChipType.NDS }
+    furnace: {
+      chipType: FurnaceChipType.GBA_DMA,
+      amiga: WAVE_VOICE, wavetables: [shippedWave('32x32synthstrings')],
+      macros: [vibrato(3)]
+    }
   },
   {
     name: 'NDS Pad',
@@ -678,7 +688,11 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -12,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.NDS }
+    furnace: {
+      chipType: FurnaceChipType.NDS,
+      divInsType: DIV_INS_NDS, previewChannel: 8, amiga: { ...WAVE_VOICE, useWave: false },
+      macros: [macro(DUTY, [3, 4, 5, 6, 5, 4], 0, 6), macro(VOL, [40, 60, 80, 100, 115, 127], -1, 3)]
+    }
   },
 
   // === HANDHELDS ===
@@ -689,7 +703,11 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -10,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.VB }
+    furnace: {
+      chipType: FurnaceChipType.VB,
+      wavetables: [shippedWave('32x32synthlead')],
+      macros: [macro(VOL, [15, 15, 14, 13]), vibrato(3)]
+    }
   },
   {
     name: 'WonderSwan Wave',
@@ -698,7 +716,11 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -10,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.SWAN }
+    furnace: {
+      chipType: FurnaceChipType.SWAN,
+      wavetables: [shippedWave('32x16FunkyLead')],
+      macros: [macro(VOL, [15, 14, 13, 12], -1, 4)]
+    }
   },
   {
     name: 'Atari Lynx Pulse',
@@ -707,7 +729,10 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -10,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.LYNX }
+    furnace: {
+      chipType: FurnaceChipType.LYNX,
+      macros: [macro(DUTY, [1]), macro(VOL, [127, 118, 110, 102, 95], -1, 4)]
+    }
   },
   {
     name: 'Neo Geo Pocket Bass',
@@ -716,64 +741,13 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -8,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.T6W28 }
+    furnace: {
+      chipType: FurnaceChipType.T6W28,
+      macros: [arp([12, 0], 1, -1), macro(VOL, [15, 14, 13, 12, 11, 10, 9, 8, 7], -1, 3)]
+    }
   },
 
   // === ARCADE / PCM ===
-  {
-    name: 'QSound Fat Bass',
-    type: 'synth',
-    synthType: 'FurnaceQSOUND',
-    volume: -6,
-    pan: 0,
-    effects: [],
-    furnace: { chipType: FurnaceChipType.QSOUND }
-  },
-  {
-    name: 'Sega MultiPCM Strings',
-    type: 'synth',
-    synthType: 'FurnaceMULTIPCM',
-    volume: -10,
-    pan: 0,
-    effects: [],
-    furnace: { chipType: FurnaceChipType.MULTIPCM }
-  },
-  {
-    name: 'Sega PCM Lead',
-    type: 'synth',
-    synthType: 'FurnaceSEGAPCM',
-    volume: -8,
-    pan: 0,
-    effects: [],
-    furnace: { chipType: FurnaceChipType.SEGAPCM }
-  },
-  {
-    name: 'Namco C140 Drum',
-    type: 'synth',
-    synthType: 'FurnaceC140',
-    volume: -6,
-    pan: 0,
-    effects: [],
-    furnace: { chipType: FurnaceChipType.C140 }
-  },
-  {
-    name: 'OKI MSM6295 Kick',
-    type: 'synth',
-    synthType: 'FurnaceOKI',
-    volume: -4,
-    pan: 0,
-    effects: [],
-    furnace: { chipType: FurnaceChipType.OKI }
-  },
-  {
-    name: 'OKI MSM6258 Snare',
-    type: 'synth',
-    synthType: 'FurnaceMSM6258',
-    volume: -6,
-    pan: 0,
-    effects: [],
-    furnace: { chipType: FurnaceChipType.MSM6258 }
-  },
 
   // === FM / ADVANCED ===
   {

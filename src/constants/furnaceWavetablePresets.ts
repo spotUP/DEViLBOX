@@ -756,3 +756,10 @@ export function getWavetableForChip(
       return wave.data;
   }
 }
+
+/** A shipped wave as an instrument's own wavetable. */
+export function shippedWave(presetId: string, id = 0): { id: number; data: number[]; len: number; max: number } {
+  const wave = FURNACE_WAVETABLE_PRESETS.find((w) => w.id === presetId);
+  if (!wave) throw new Error(`No shipped wavetable ${presetId}`);
+  return { id, data: [...wave.data], len: wave.len, max: wave.max };
+}

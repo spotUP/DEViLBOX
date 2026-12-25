@@ -6,6 +6,7 @@
  */
 
 import { withSsgDefaultMacros, placeUserSample, placeUserSampleKit, isOpnbChipType, opnbVoiceKindOfChannel } from './opnbVoices';
+import { placeOwnWaves } from './ownWaves';
 import { livePreviewChannel } from './chipChannel';
 import { chipKeyPlatform } from './chipKey';
 import { maxVolumeOfChannel } from './channelVolume';
@@ -58,7 +59,22 @@ const PLATFORM_TO_INS_TYPE: Readonly<Record<number, number>> = {
   [FurnaceDispatchPlatform.NAMCO]: 31,
   [FurnaceDispatchPlatform.NES]: 34,
   [FurnaceDispatchPlatform.MMC5]: 34,
+  [FurnaceDispatchPlatform.SMS]: 0,
+  [FurnaceDispatchPlatform.PET]: 11,
+  [FurnaceDispatchPlatform.PCSPKR]: 21,
+  [FurnaceDispatchPlatform.SFX_BEEPER]: 21,
+  [FurnaceDispatchPlatform.LYNX]: 23,
+  [FurnaceDispatchPlatform.T6W28]: 44,
 };
+
+/** The chips that play wavetables (the sample chips here do so for an instrument with `amiga.useWave`). */
+const WAVE_PLATFORMS: ReadonlySet<number> = new Set([
+  FurnaceDispatchPlatform.GB, FurnaceDispatchPlatform.PCE, FurnaceDispatchPlatform.SCC, FurnaceDispatchPlatform.SCC_PLUS,
+  FurnaceDispatchPlatform.VBOY, FurnaceDispatchPlatform.SWAN, FurnaceDispatchPlatform.N163, FurnaceDispatchPlatform.FDS,
+  FurnaceDispatchPlatform.NAMCO, FurnaceDispatchPlatform.NAMCO_15XX, FurnaceDispatchPlatform.NAMCO_CUS30,
+  FurnaceDispatchPlatform.BUBSYS_WSG, FurnaceDispatchPlatform.X1_010, FurnaceDispatchPlatform.SOUND_UNIT,
+  FurnaceDispatchPlatform.AMIGA, FurnaceDispatchPlatform.GBA_DMA, FurnaceDispatchPlatform.SNES,
+]);
 
 /**
  * Map FurnaceDispatchPlatform → correct chipType for instrument encoding.
@@ -264,6 +280,9 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
 
     console.log(`[FurnaceDispatchSynth] Encoding and uploading instrument ${this.furnaceInstrumentIndex} "${name}" to platform ${this.platformType}`);
 
+    // What a replaced song list places again is this patch, not the one before it.
+    if (this._userSampleUpload) this._userSampleUpload = { config, name };
+
     const configFurnace = config as unknown as FurnaceConfig;
     // Same rule as a live note's channel (chipChannel.ts): the named preview channel, else the kind's first.
     const preview = livePreviewChannel(configFurnace);
@@ -341,6 +360,14 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
       this.placeAgainWhenSongSamplesChange(config, name);
       for (const key of this.chipKeys()) this.engine.uploadModuleSamplesToPlatform(key, true);
       source = { ...configFurnace, amiga: kit.amiga };
+    }
+    // A song's own instruments name waves of the song's list, which is already on the chip.
+    if (source.wavetables?.length && !this.fromModule && WAVE_PLATFORMS.has(this.platformType)) {
+      const own = placeOwnWaves(this.engine.getModuleWavetables(), source, this.furnaceInstrumentIndex);
+      this.engine.setModuleWavetables(own.list, true);
+      this.placeAgainWhenSongSamplesChange(config, name);
+      for (const key of this.chipKeys()) this.engine.uploadModuleWavetablesToPlatform(key, true);
+      source = own.config;
     }
     const fitted = fitFmToChip(this.injectChipRequiredMacros(source), correctChipType);
     const enriched = ownInsType === undefined ? fitted : { ...fitted, divInsType: ownVoiceInsType(fitted.divInsType, ownInsType) };

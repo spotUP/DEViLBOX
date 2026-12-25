@@ -1549,9 +1549,11 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
    * Store module-level wavetable data from a .fur file.
    * Called during song load so FurnaceDispatchSynth can upload them per-platform.
    */
-  setModuleWavetables(wavetables: Array<{ data: number[]; width: number; height: number }> | null): void {
+  setModuleWavetables(wavetables: Array<{ data: number[]; width: number; height: number }> | null, userPlacement = false): void {
     this._moduleWavetables = wavetables;
     this._wavetablesUploadedForPlatform.clear();
+    // As for samples below: instruments that had joined their own waves to the old list place them again.
+    if (!userPlacement) for (const placeAgain of [...this._userSampleOwners]) placeAgain();
   }
 
   /**
@@ -1570,8 +1572,8 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
   private _userSampleOwners = new Set<() => void>();
 
   /**
-   * For an instrument that joined its own samples to the module list (setModuleSamples with
-   * userPlacement): `placeAgain` runs each time the song's list replaces it. Returns the unsubscribe.
+   * For an instrument that joined its own samples or waves to the module list (setModuleSamples or
+   * setModuleWavetables with userPlacement): `placeAgain` runs each time the song's list replaces it. Returns the unsubscribe.
    */
   onModuleSamplesReplaced(placeAgain: () => void): () => void {
     this._userSampleOwners.add(placeAgain);

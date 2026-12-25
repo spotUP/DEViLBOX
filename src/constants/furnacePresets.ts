@@ -1,4 +1,6 @@
 import type { InstrumentPreset } from '@typedefs/instrument';
+import { arp, macro, vibrato } from './factoryPresets/sidPresets';
+import { shippedWave } from './furnaceWavetablePresets';
 import { fmDetuneFromSigned } from '@lib/furnace/fmOperatorModel';
 
 /**
@@ -20,6 +22,9 @@ export const op = (overrides: Partial<{
 });
 
 export const disabledOp = () => op({ enabled: false, tl: 127, ar: 0, rr: 0 });
+
+// Macro slots (DIV_MACRO_*). A volume macro runs up to the chip's own top level.
+const VOL = 0, DUTY = 2, WAVE = 3, EX2 = 6, EX3 = 7, ALG = 8;
 
 export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
   // ============================================
@@ -319,7 +324,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         disabledOp(),
         disabledOp(),
       ],
-      macros: [], opMacros: [], wavetables: []
+      macros: [macro(DUTY, [2]), macro(VOL, [15, 15, 14, 13, 12]), vibrato(3)], opMacros: [], wavetables: []
     }
   },
   {
@@ -339,7 +344,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         disabledOp(),
         disabledOp(),
       ],
-      macros: [], opMacros: [], wavetables: []
+      macros: [macro(DUTY, [1, 2]), arp([12, 0], 1, -1), macro(VOL, [15, 14, 12, 11, 10, 9, 8, 7, 6], -1, 2)], opMacros: [], wavetables: []
     }
   },
   {
@@ -350,7 +355,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 4,
+      chipType: 4, previewChannel: 2,
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -359,7 +364,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         disabledOp(),
         disabledOp(),
       ],
-      macros: [], opMacros: [], wavetables: []
+      macros: [macro(VOL, [15])], opMacros: [], wavetables: []
     }
   },
 
@@ -374,7 +379,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 5,
+      chipType: 5, gb: { envVol: 15, envDir: 0, envLen: 5, soundLen: 64, softEnv: false, alwaysInit: true },
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -383,7 +388,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         disabledOp(),
         disabledOp(),
       ],
-      macros: [], opMacros: [], wavetables: []
+      macros: [macro(DUTY, [2]), vibrato(3)], opMacros: [], wavetables: []
     }
   },
   {
@@ -394,7 +399,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 5,
+      chipType: 5, previewChannel: 2,
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -403,7 +408,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         disabledOp(),
         disabledOp(),
       ],
-      macros: [], opMacros: [], wavetables: []
+      macros: [], opMacros: [], wavetables: [shippedWave('32x16NamcoBass')]
     }
   },
   {
@@ -414,7 +419,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 5,
+      chipType: 5, gb: { envVol: 15, envDir: 0, envLen: 4, soundLen: 64, softEnv: false, alwaysInit: true },
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -423,7 +428,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         disabledOp(),
         disabledOp(),
       ],
-      macros: [], opMacros: [], wavetables: []
+      macros: [macro(DUTY, [1]), arp([0, 4, 7, 12])], opMacros: [], wavetables: []
     }
   },
 
@@ -447,7 +452,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         disabledOp(),
         disabledOp(),
       ],
-      macros: [], opMacros: [], wavetables: []
+      macros: [macro(VOL, [15, 15, 14, 13, 13]), vibrato(3)], opMacros: [], wavetables: []
     }
   },
   {
@@ -467,7 +472,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         disabledOp(),
         disabledOp(),
       ],
-      macros: [], opMacros: [], wavetables: []
+      macros: [arp([12, 0], 1, -1), macro(VOL, [15, 14, 13, 12, 11, 10, 9, 8, 7], -1, 2)], opMacros: [], wavetables: []
     }
   },
 
@@ -576,7 +581,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         filterCutoff: 1024, filterResonance: 0,
         filterLP: false, filterBP: false, filterHP: false, filterCh3Off: false,
       },
-      macros: [], opMacros: [], wavetables: []
+      macros: [arp([0, 3, 7])], opMacros: [], wavetables: []
     }
   },
   {
@@ -790,7 +795,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         filterCutoff: 1024, filterResonance: 0,
         filterLP: false, filterBP: false, filterHP: false, filterCh3Off: false,
       },
-      macros: [], opMacros: [], wavetables: []
+      macros: [arp([0, 4, 7, 12])], opMacros: [], wavetables: []
     }
   },
   {
@@ -877,7 +882,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         disabledOp(),
         disabledOp(),
       ],
-      macros: [], opMacros: [], wavetables: []
+      macros: [macro(WAVE, [5]), macro(EX2, [8]), macro(EX3, [1]), macro(ALG, [1])], opMacros: [], wavetables: []
     }
   },
   {
@@ -897,7 +902,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         disabledOp(),
         disabledOp(),
       ],
-      macros: [], opMacros: [], wavetables: []
+      macros: [macro(WAVE, [1]), macro(VOL, [15, 14, 13, 12, 11, 10], -1, 3)], opMacros: [], wavetables: []
     }
   },
 
@@ -921,7 +926,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         disabledOp(),
         disabledOp(),
       ],
-      macros: [], opMacros: [], wavetables: []
+      macros: [macro(VOL, [31, 31, 30, 29]), vibrato(3)], opMacros: [], wavetables: [shippedWave('32x32synthlead')]
     }
   },
   {
@@ -941,7 +946,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         disabledOp(),
         disabledOp(),
       ],
-      macros: [], opMacros: [], wavetables: []
+      macros: [macro(VOL, [31, 30, 29, 28, 27, 26, 25, 24], -1, 3)], opMacros: [], wavetables: [shippedWave('32x32KeygenBass')]
     }
   },
 
@@ -965,7 +970,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         disabledOp(),
         disabledOp(),
       ],
-      macros: [], opMacros: [], wavetables: []
+      macros: [macro(DUTY, [3]), macro(VOL, [15, 15, 14, 13]), vibrato(3)], opMacros: [], wavetables: []
     }
   },
   {
@@ -976,7 +981,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 9,
+      chipType: 9, divInsType: 26, previewChannel: 2,
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -985,7 +990,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         disabledOp(),
         disabledOp(),
       ],
-      macros: [], opMacros: [], wavetables: []
+      macros: [macro(VOL, [42, 40, 38, 36, 34, 32, 30, 28, 26], -1, 2)], opMacros: [], wavetables: []
     }
   },
 
@@ -1034,7 +1039,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         disabledOp(),
         disabledOp(),
       ],
-      macros: [], opMacros: [], wavetables: []
+      macros: [macro(WAVE, [1]), macro(VOL, [15])], opMacros: [], wavetables: []
     }
   },
 
@@ -1058,7 +1063,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         disabledOp(),
         disabledOp(),
       ],
-      macros: [], opMacros: [], wavetables: []
+      macros: [macro(WAVE, [0]), macro(DUTY, [20, 24, 28, 32, 36, 40, 36, 32, 28, 24], 0, 3)], opMacros: [], wavetables: []
     }
   },
 
@@ -1083,7 +1088,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         disabledOp(),
       ],
       macros: [], opMacros: [],
-      wavetables: [{ id: 0, data: [0,32,64,96,127,96,64,32,0,-32,-64,-96,-127,-96,-64,-32] }]
+      wavetables: [{ id: 0, data: [128, 160, 192, 224, 255, 224, 192, 160, 128, 96, 64, 32, 0, 32, 64, 96], max: 255 }]
     }
   },
 
@@ -1150,7 +1155,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 24,
+      chipType: 24, amiga: { initSample: -1, useNoteMap: false, useSample: false, useWave: true, waveLen: 32, noteMap: [] },
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -1159,7 +1164,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         disabledOp(),
         disabledOp(),
       ],
-      macros: [], opMacros: [], wavetables: []
+      macros: [macro(VOL, [30, 50, 70, 90, 110, 127], -1, 4)], opMacros: [], wavetables: [shippedWave('32x32choir')]
     }
   },
   {
@@ -1170,7 +1175,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 24,
+      chipType: 24, amiga: { initSample: -1, useNoteMap: false, useSample: false, useWave: true, waveLen: 32, noteMap: [] },
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -1179,7 +1184,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         disabledOp(),
         disabledOp(),
       ],
-      macros: [], opMacros: [], wavetables: []
+      macros: [macro(VOL, [127, 118, 110, 102, 94, 86, 78, 70], -1, 3)], opMacros: [], wavetables: [shippedWave('32x32bass2')]
     }
   },
 
@@ -1228,7 +1233,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         disabledOp(),
         disabledOp(),
       ],
-      macros: [], opMacros: [], wavetables: []
+      macros: [macro(VOL, [15])], opMacros: [], wavetables: []
     }
   },
 
@@ -1252,7 +1257,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         disabledOp(),
         disabledOp(),
       ],
-      macros: [], opMacros: [], wavetables: []
+      macros: [macro(VOL, [15, 15, 14, 13]), vibrato(3)], opMacros: [], wavetables: []
     }
   },
 

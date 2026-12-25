@@ -25,15 +25,15 @@ const DIV_INS_SID3 = 66;
 const TRI = 1, SAW = 2, PUL = 4, NOI = 8, SPECIAL = 16;
 
 /** A macro: `loop` is the step it loops back to (-1 = play once), `speed` the ticks per step. */
-function macro(code: number, data: number[], loop = -1, speed = 1, delay = 0): FurnaceMacro {
+export function macro(code: number, data: number[], loop = -1, speed = 1, delay = 0): FurnaceMacro {
   return { code, type: 0, data, loop, release: -1, mode: 0, speed, delay };
 }
-const rep = (value: number, count: number): number[] => new Array<number>(count).fill(value);
+export const rep = (value: number, count: number): number[] => new Array<number>(count).fill(value);
 /**
  * An absolute note in an arpeggio macro (the pitch no longer follows the key): drums and effects.
  * The engine adds 60 to a fixed step (engine.cpp calcArp), and its note number is MIDI + 48.
  */
-const fixed = (midi: number): number => (midi - 12) | 0x40000000;
+export const fixed = (midi: number): number => (midi - 12) | 0x40000000;
 /** One triangle cycle between lo and hi in 2 * half steps. */
 function triangle(lo: number, hi: number, half: number): number[] {
   const up = Array.from({ length: half }, (_, i) => Math.round(lo + ((hi - lo) * i) / half));
@@ -41,9 +41,9 @@ function triangle(lo: number, hi: number, half: number): number[] {
   return [...up, ...down];
 }
 /** Vibrato after `delay` ticks: the pitch macro is an offset from the note. */
-const vibrato = (depth: number, delay = 14): FurnaceMacro =>
+export const vibrato = (depth: number, delay = 14): FurnaceMacro =>
   macro(PITCH, [0, depth, 2 * depth, depth, 0, -depth, -2 * depth, -depth], 0, 1, delay);
-const arp = (notes: number[], speed = 1, loop = 0): FurnaceMacro => macro(ARP, notes, loop, speed);
+export const arp = (notes: number[], speed = 1, loop = 0): FurnaceMacro => macro(ARP, notes, loop, speed);
 
 // ── C64 (6581 / 8580) ────────────────────────────────────────────────────────
 

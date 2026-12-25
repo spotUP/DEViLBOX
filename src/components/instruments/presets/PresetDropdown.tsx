@@ -7,8 +7,9 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { ChevronDown, ChevronRight, Music, Tag } from 'lucide-react';
 import { FACTORY_PRESETS, getFactoryPresetGroupKey } from '@constants/factoryPresets';
 import { groupPresets, countPresets, presetGroupPath, type PresetBank, type PresetGroup } from '@lib/presets/presetGroups';
-import type { SynthType, InstrumentConfig, InstrumentPreset } from '@typedefs/instrument';
+import type { FurnaceConfig, SynthType, InstrumentConfig, InstrumentPreset } from '@typedefs/instrument';
 import { getSynthInfo } from '@constants/synthCategories';
+import { presetFurnace } from '@lib/furnace/presetFurnace';
 import { useClickOutside } from '@hooks/useClickOutside';
 import { usePresetStore } from '@stores/usePresetStore';
 
@@ -114,6 +115,8 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
     const { type: _type, synthType: _synthType, ...config } = preset;
     void _type; void _synthType;
     setSelectedName(preset.name);
+    // A Furnace preset is a whole patch: nothing of the patch before it may stay.
+    if (config.furnace) config.furnace = presetFurnace(synthType, config.furnace as Partial<FurnaceConfig>);
     onChange(config as Partial<InstrumentConfig>);
     setIsOpen(false);
   };
