@@ -6,6 +6,7 @@
  */
 
 import { afterVoiceSetup } from '../wasm/afterVoiceSetup';
+import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import type { DevilboxSynth } from '@/types/synth';
 import type { OctaMEDConfig } from '@/types/instrument';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
@@ -20,8 +21,6 @@ export class OctaMEDSynth implements DevilboxSynth {
   private _disposed = false;
   private _playerHandle = -1;
 
-  private static _engineConnectedToSynth = false;
-  private _ownsEngineConnection = false;
   private _initPromise: Promise<void> | null = null;
 
   constructor() {
@@ -30,11 +29,8 @@ export class OctaMEDSynth implements DevilboxSynth {
 
     this.engine = OctaMEDEngine.getInstance();
 
-    if (!OctaMEDSynth._engineConnectedToSynth) {
-      this.engine.output.connect(this.output);
-      OctaMEDSynth._engineConnectedToSynth = true;
-      this._ownsEngineConnection = true;
-    }
+    // The first synth holds the engine output while no song routes it (engineKeyHold).
+    holdEngineOutput(this.engine.output, this.output);
   }
 
   setInstrument(config: OctaMEDConfig): Promise<void> {
@@ -202,13 +198,7 @@ export class OctaMEDSynth implements DevilboxSynth {
       this._playerHandle = -1;
     }
 
-    if (this._ownsEngineConnection) {
-      try {
-        this.engine.output.disconnect(this.output);
-      } catch { /* may already be disconnected */ }
-      OctaMEDSynth._engineConnectedToSynth = false;
-      this._ownsEngineConnection = false;
-    }
+    releaseEngineOutput(this.engine.output, this.output);
   }
 
   private noteNameToMidi(name: string): number {

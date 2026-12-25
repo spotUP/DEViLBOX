@@ -32,6 +32,7 @@
  *   [30..]    pcmData
  */
 
+import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import type { DevilboxSynth } from '@/types/synth';
 import type { SidMonConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
@@ -52,8 +53,6 @@ export class SidMonSynth implements DevilboxSynth {
   private _disposed = false;
   private _playerHandle = -1;
 
-  private static _engineConnectedToSynth = false;
-  private _ownsEngineConnection = false;
   /** 1-based instrument of the loaded SidMon II module, 0 for a free-standing SidMon instrument. */
   private _songSlot = 0;
 
@@ -63,11 +62,8 @@ export class SidMonSynth implements DevilboxSynth {
 
     this.engine = SidMonEngine.getInstance();
 
-    if (!SidMonSynth._engineConnectedToSynth) {
-      this.engine.output.connect(this.output);
-      SidMonSynth._engineConnectedToSynth = true;
-      this._ownsEngineConnection = true;
-    }
+    // The first synth holds the engine output while no song routes it (engineKeyHold).
+    holdEngineOutput(this.engine.output, this.output);
   }
 
   /** Instrument of the loaded module this voice plays: keys then run the replayer's own voice. */
@@ -232,13 +228,7 @@ export class SidMonSynth implements DevilboxSynth {
       this._playerHandle = -1;
     }
 
-    if (this._ownsEngineConnection) {
-      try {
-        this.engine.output.disconnect(this.output);
-      } catch { /* may already be disconnected */ }
-      SidMonSynth._engineConnectedToSynth = false;
-      this._ownsEngineConnection = false;
-    }
+    releaseEngineOutput(this.engine.output, this.output);
   }
 }
 

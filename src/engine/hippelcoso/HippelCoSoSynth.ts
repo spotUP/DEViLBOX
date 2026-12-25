@@ -16,6 +16,7 @@
  *   [N+3..]   vseq data (signed bytes)
  */
 
+import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import type { DevilboxSynth } from '@/types/synth';
 import type { HippelCoSoConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
@@ -33,8 +34,6 @@ export class HippelCoSoSynth implements DevilboxSynth {
   /** The instrument upload in flight: a key pressed before it finishes plays once it does (as FCSynth). */
   private _setup: Promise<void> | null = null;
 
-  private static _engineConnectedToSynth = false;
-  private _ownsEngineConnection = false;
 
   constructor() {
     this.audioContext = getDevilboxAudioContext();
@@ -42,11 +41,8 @@ export class HippelCoSoSynth implements DevilboxSynth {
 
     this.engine = HippelCoSoEngine.getInstance();
 
-    if (!HippelCoSoSynth._engineConnectedToSynth) {
-      this.engine.output.connect(this.output);
-      HippelCoSoSynth._engineConnectedToSynth = true;
-      this._ownsEngineConnection = true;
-    }
+    // The first synth holds the engine output while no song routes it (engineKeyHold).
+    holdEngineOutput(this.engine.output, this.output);
   }
 
   async ensureInitialized(): Promise<void> {
@@ -179,13 +175,7 @@ export class HippelCoSoSynth implements DevilboxSynth {
       this._playerHandle = -1;
     }
 
-    if (this._ownsEngineConnection) {
-      try {
-        this.engine.output.disconnect(this.output);
-      } catch { /* may already be disconnected */ }
-      HippelCoSoSynth._engineConnectedToSynth = false;
-      this._ownsEngineConnection = false;
-    }
+    releaseEngineOutput(this.engine.output, this.output);
   }
 }
 

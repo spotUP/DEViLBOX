@@ -106,6 +106,8 @@ describe('engine key hold reaches the master once', () => {
     'digmug/DigMugSynth', 'instereo1/InStereo1Synth', 'instereo2/InStereo2Synth', 'jxs/JxsSynth', 'protrekkr/ProTrekkrSynth',
     'musicline/MusicLineSynth', 'maxtrax/MaxTraxSynth', 'davidwhittaker/DavidWhittakerSynth', 'klystrack/KlysSynth',
     'pretracker/PreTrackerSynth', 'medley/MedleySynth',
+    'sidmon/SidMonSynth', 'octamed/OctaMEDSynth', 'fc/FCSynth', 'fred/FredSynth', 'sidmon1/SidMon1Synth',
+    'startrekker-am/StartrekkerAMSynth', 'robhubbard/RobHubbardSynth', 'hippelcoso/HippelCoSoSynth',
   ])('%s holds its engine through engineKeyHold', (name) => {
     const src = readFileSync(join(process.cwd(), `src/engine/${name}.ts`), 'utf-8');
     expect(src).toContain('holdEngineOutput(');

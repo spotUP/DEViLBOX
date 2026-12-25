@@ -172,7 +172,7 @@ const EXPLICIT_MAP: Partial<Record<SynthType, DrumPadXYMapping>> = {
   MAMESN76477:  padFilter(),
   CEM3394:      rawXY('cutoff', 'Cutoff', 20, 20000, 'resonance', 'Reso', 0, 1, 'log'),
   SCSP:         padFilter(),
-  MAMECMI:      rawXY('filter_cutoff', 'Cutoff', 0, 255, 'envelope_rate', 'Env Rate', 0, 1),
+  MAMECMI:      rawXY('filter_cutoff', 'Cutoff', 0, 255, 'envelope_rate', 'Env Rate', 0, 255),
   MAMEVFX:      synthXY('cutoff', 'Cutoff', 0, 1, 'resonance', 'Reso', 0, 1),
   MAMEDOC:      padFilter(),
 

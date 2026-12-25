@@ -8,6 +8,7 @@
  * and in sidmon1-wasm/src/sidmon1_synth.c.
  */
 
+import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import type { DevilboxSynth } from '@/types/synth';
 import type { SidMon1Config } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
@@ -22,8 +23,6 @@ export class SidMon1Synth implements DevilboxSynth {
   private _disposed = false;
   private _playerHandle = -1;
 
-  private static _engineConnectedToSynth = false;
-  private _ownsEngineConnection = false;
 
   constructor() {
     this.audioContext = getDevilboxAudioContext();
@@ -31,11 +30,8 @@ export class SidMon1Synth implements DevilboxSynth {
 
     this.engine = SidMon1Engine.getInstance();
 
-    if (!SidMon1Synth._engineConnectedToSynth) {
-      this.engine.output.connect(this.output);
-      SidMon1Synth._engineConnectedToSynth = true;
-      this._ownsEngineConnection = true;
-    }
+    // The first synth holds the engine output while no song routes it (engineKeyHold).
+    holdEngineOutput(this.engine.output, this.output);
   }
 
   async ensureInitialized(): Promise<void> {
@@ -242,13 +238,7 @@ export class SidMon1Synth implements DevilboxSynth {
       this._playerHandle = -1;
     }
 
-    if (this._ownsEngineConnection) {
-      try {
-        this.engine.output.disconnect(this.output);
-      } catch { /* may already be disconnected */ }
-      SidMon1Synth._engineConnectedToSynth = false;
-      this._ownsEngineConnection = false;
-    }
+    releaseEngineOutput(this.engine.output, this.output);
   }
 }
 

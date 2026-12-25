@@ -20,6 +20,7 @@
  */
 
 import { afterVoiceSetup } from '../wasm/afterVoiceSetup';
+import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import type { DevilboxSynth } from '@/types/synth';
 import type { RobHubbardConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
@@ -34,8 +35,6 @@ export class RobHubbardSynth implements DevilboxSynth {
   private _disposed = false;
   private _playerHandle = -1;
 
-  private static _engineConnectedToSynth = false;
-  private _ownsEngineConnection = false;
 
   constructor() {
     this.audioContext = getDevilboxAudioContext();
@@ -43,11 +42,8 @@ export class RobHubbardSynth implements DevilboxSynth {
 
     this.engine = RobHubbardEngine.getInstance();
 
-    if (!RobHubbardSynth._engineConnectedToSynth) {
-      this.engine.output.connect(this.output);
-      RobHubbardSynth._engineConnectedToSynth = true;
-      this._ownsEngineConnection = true;
-    }
+    // The first synth holds the engine output while no song routes it (engineKeyHold).
+    holdEngineOutput(this.engine.output, this.output);
   }
 
   async ensureInitialized(): Promise<void> {
@@ -188,13 +184,7 @@ export class RobHubbardSynth implements DevilboxSynth {
       this._playerHandle = -1;
     }
 
-    if (this._ownsEngineConnection) {
-      try {
-        this.engine.output.disconnect(this.output);
-      } catch { /* may already be disconnected */ }
-      RobHubbardSynth._engineConnectedToSynth = false;
-      this._ownsEngineConnection = false;
-    }
+    releaseEngineOutput(this.engine.output, this.output);
   }
 }
 

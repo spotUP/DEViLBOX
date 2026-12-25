@@ -9,6 +9,7 @@
  * so it sounds and takes edits with or without a StarTrekker song loaded; only a song's PCM
  * instruments need the loaded song's module.
  */
+import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
@@ -30,18 +31,12 @@ export class StartrekkerAMSynth implements DevilboxSynth {
   private engine: StartrekkerAMEngine;
   private instrument = 0;
 
-  // One engine for every instrument's synth: only the first takes its output (as HippelCoSoSynth).
-  private static _engineConnectedToSynth = false;
-  private _ownsEngineConnection = false;
 
   constructor() {
     this.engine = StartrekkerAMEngine.getInstance();
     this.output = getDevilboxAudioContext().createGain();
-    if (!StartrekkerAMSynth._engineConnectedToSynth) {
-      this.engine.output.connect(this.output);
-      StartrekkerAMSynth._engineConnectedToSynth = true;
-      this._ownsEngineConnection = true;
-    }
+    // The first synth holds the engine output while no song routes it (engineKeyHold).
+    holdEngineOutput(this.engine.output, this.output);
   }
 
   async ensureInitialized(): Promise<void> { await this.engine.ready(); }
@@ -98,9 +93,6 @@ export class StartrekkerAMSynth implements DevilboxSynth {
   }
   set(_param: string, _value: number): void {}
   dispose(): void {
-    if (!this._ownsEngineConnection) return;
-    try { this.engine.output.disconnect(this.output); } catch { /* already disconnected */ }
-    StartrekkerAMSynth._engineConnectedToSynth = false;
-    this._ownsEngineConnection = false;
+    releaseEngineOutput(this.engine.output, this.output);
   }
 }

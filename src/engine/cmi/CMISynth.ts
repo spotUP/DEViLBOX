@@ -15,6 +15,11 @@ const CMIParam = {
   FILTER_TRACK: 7,
 } as const;
 
+/** Controls the panel and the presets hold as 0-255, while the engine takes 0-1 (CMISynth.cpp setParameter clamps to 1). */
+const UNIT_RANGE_PARAMS: ReadonlySet<number> = new Set([
+  CMIParam.ENVELOPE_RATE, CMIParam.ATTACK_TIME, CMIParam.RELEASE_TIME, CMIParam.FILTER_TRACK,
+]);
+
 /**
  * CMISynth — Fairlight CMI IIx Channel Card (CMI01A) Emulation
  *
@@ -180,7 +185,7 @@ export class CMISynth extends MAMEBaseSynth {
 
     const paramId = paramMap[param];
     if (paramId !== undefined) {
-      this.setParameterById(paramId, value);
+      this.setParameterById(paramId, UNIT_RANGE_PARAMS.has(paramId) ? value / 255 : value);
     }
   }
 

@@ -12,6 +12,7 @@
 
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
+import { controlNumber } from '@/utils/controlNumber';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { getUserSoundFont, type UserSoundFontRef } from '@engine/fluidsynth/userSoundFonts';
 import { decodeSfzBundle } from './sfzBundle';
@@ -439,8 +440,9 @@ export class SfizzSynthImpl extends SfizzSynthEngine {
       this.setPreset(config.sfzPreset);
     }
     const prev = this.getConfig() as Record<string, number | undefined>;
-    for (const [key, value] of Object.entries(config)) {
-      if (typeof value === 'number' && value !== prev[key]) {
+    for (const [key, raw] of Object.entries(config)) {
+      const value = controlNumber(raw);
+      if (value !== undefined && value !== prev[key]) {
         this.set(key, value);
       }
     }
