@@ -7,3 +7,17 @@ it('a synth panel taller than its window scrolls instead of hiding its lower kno
   expect(rules[0][1]).toMatch(/overflow-y:\s*auto/);
   expect(rules[0][1]).not.toMatch(/overflow:\s*hidden/);
 });
+
+it('the body of every synth editor scrolls, so no editor cuts off its lower controls', () => {
+  const source = readFileSync('src/components/instruments/editors/SynthTypeDispatcher.tsx', 'utf8');
+  const bodies = [...source.matchAll(/className=(?:"|\{`)(synth-editor-content[^"`]*)/g)].map((m) => m[1]);
+  expect(bodies.length).toBeGreaterThan(50);
+  expect(bodies.filter((classes) => !/\boverflow-y-auto\b/.test(classes))).toEqual([]);
+});
+
+it('the Web Audio Module panel grows with its content instead of clipping it to the window', () => {
+  const source = readFileSync('src/components/instruments/controls/WAMControls.tsx', 'utf8');
+  const root = source.match(/\n {2}return \(\n {4}<div className="([^"]*)"/)?.[1];
+  expect(root).toContain('min-h-full');
+  expect(root).not.toMatch(/overflow-hidden|(^| )h-full/);
+});

@@ -241,7 +241,7 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
     }, {});
 
   return (
-    <div className="flex flex-col h-full bg-dark-bgSecondary p-4 space-y-4 overflow-hidden">
+    <div className="flex flex-col min-h-full bg-dark-bgSecondary p-4 space-y-4">
       {/* Plugin Browser — hidden for named WAM synths which have a preconfigured URL */}
       {!isNamedWAM && (
         <div className="flex flex-col gap-2">

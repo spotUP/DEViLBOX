@@ -4581,7 +4581,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onVizModeChange={setVizMode}
           showHelpButton={false}
         />
-        <div className="synth-editor-content overflow-hidden">
+        <div className="synth-editor-content synth-editor-content--no-columns overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
             <WAMControls
               instrument={instrument}
