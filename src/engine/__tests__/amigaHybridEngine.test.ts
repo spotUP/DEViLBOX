@@ -16,6 +16,7 @@ import { getAmigaHybridWasm, readHybridBlock, writeHybridBlock, type AmigaHybrid
 import { parseAmigaHybridFile } from '@/lib/import/formats/AmigaHybridParser';
 import { exportAmigaHybrid } from '@/lib/export/AmigaHybridExporter';
 import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
+import { HYBRID_COMPRESSOR_START } from '@/engine/amigahybrid/amigaHybridParams';
 import type { TrackerCell } from '@/types';
 import { ROOT, songBuffer, startWorklet, stereoOutputs } from './workletHarness';
 
@@ -379,6 +380,68 @@ describe('blocks of the file', () => {
     song[8] ^= 16;
     expect(replace(writeHybridBlock(player, file, -2, song)!)).not.toBe(0);
   });
+});
+
+describe('the compressor pumps', () => {
+  const LADDER = `${SONGS}/ladder-weather.hyb`;
+  const BEAT = 24 * 550, RATE_124 = 28604; // samples a beat at the period of the song, and its own rate
+  const start = (): Map<number, number> => new Map(HYBRID_COMPRESSOR_START);
+  const dB = (ratio: number): number => 20 * Math.log10(ratio);
+
+  /** Eight beats from order 4, a kick on every one, with these compressor bytes. */
+  const render = (values: Map<number, number>): Float32Array => {
+    const file = new Uint8Array(songBuffer(LADDER)), bytes = readHybridBlock(player, file, 0);
+    for (const [at, value] of values) bytes[at] = value;
+    const edited = writeHybridBlock(player, file, 0, bytes)!;
+    const at = player._malloc(edited.length), out = player._malloc(4096), sound = new Float32Array(8 * BEAT * 2);
+    player.HEAPU8.set(edited, at);
+    expect(player._hy_wasm_load(at, edited.length, RATE_124)).toBe(0);
+    player._hy_wasm_set_pos(4, 0);
+    for (let i = 0; i < 8 * BEAT; i += 512) {
+      const n = Math.min(512, 8 * BEAT - i);
+      player._hy_wasm_render(out, n);
+      sound.set(player.HEAPF32.subarray(out >> 2, (out >> 2) + n * 2), i * 2);
+    }
+    player._free(at);
+    player._free(out);
+    return sound;
+  };
+  const rms = (sound: Float32Array, from = 0, count = sound.length / 2): number =>
+    Math.sqrt(sound.subarray(from * 2, (from + count) * 2).reduce((sum, v) => sum + v * v, 0) / (count * 2));
+
+  /** What the compressor takes off, in dB: the most in the 100 ms from a kick without a snare, and the least in the 60 ms before it. */
+  const reduction = (off: Float32Array, on: Float32Array, makeup: number): { kick: number; before: number } => {
+    const taken = (from: number): number => (6.0206 * makeup) / 64 - dB(rms(on, from, 572) / rms(off, from, 572));
+    const mean = (pick: (at: number) => number): number => [2, 4, 6].reduce((sum, beat) => sum + pick(beat * BEAT), 0) / 3;
+    return {
+      kick: mean((at) => Math.max(...[0, 1, 2, 3, 4].map((i) => taken(at + i * 572)))),
+      before: mean((at) => Math.min(...[1, 2, 3].map((i) => taken(at - i * 572)))),
+    };
+  };
+
+  it('the start setting takes at least 5 dB off on the kick, and lets go before the next one', () => {
+    const { kick, before } = reduction(render(new Map([[21, 0]])), render(start()), start().get(24)!);
+    expect(kick).toBeGreaterThan(5);
+    expect(kick).toBeLessThan(7.5);
+    expect(kick - before, 'the movement').toBeGreaterThan(3.5);
+  }, 60000);
+
+  it('a new song starts with it', () => {
+    const effects = readHybridBlock(player, new Uint8Array(songBuffer('public/templates/amigaHybrid.hyb')), 0);
+    expect([...start()].map(([at]) => [at, effects[at]])).toEqual([...start()]);
+  });
+
+  it('every control changes the sound from one end to the other', () => {
+    const off = render(new Map([[21, 0]]));
+    const at = (byte: number, value: number): { kick: number; before: number } =>
+      reduction(off, render(start().set(byte, value)), byte === 24 ? value : start().get(24)!);
+    const level = (value: number): number => dB(rms(render(start().set(24, value))));
+    expect(at(20, 255).kick - at(20, 0).kick, 'threshold').toBeGreaterThan(20);
+    expect(at(21, 255).kick - at(21, 1).kick, 'ratio').toBeGreaterThan(5);
+    expect(at(22, 0).kick - at(22, 255).kick, 'attack').toBeGreaterThan(3);
+    expect(at(23, 255).before - at(23, 0).before, 'release').toBeGreaterThan(5);
+    expect(level(255) - level(0), 'makeup').toBeGreaterThan(20);
+  }, 120000);
 });
 
 describe('the worklet', () => {

@@ -209,17 +209,17 @@ describe('ducking and the compressor', () => {
     await open(SONG);
     expect(blocks().effects.slice(18), 'a song from before has none of it').toEqual(Array(14).fill(0));
     await set('compressorOn', 1);
-    expect(values(COMPRESSOR)).toEqual([96, 192, 64, 80, 64]);
+    expect(values(COMPRESSOR)).toEqual([120, 224, 32, 56, 64]);
     await set('compressorRatio', 100);
     await set('compressorOn', 0);
-    expect([value('compressorOn'), ...values(COMPRESSOR)]).toEqual([0, 96, 0, 64, 80, 64]);
+    expect([value('compressorOn'), ...values(COMPRESSOR)]).toEqual([0, 120, 0, 32, 56, 64]);
     await set('compressorOn', 1);
     expect([value('compressorOn'), value('compressorRatio')]).toEqual([1, 100]);
 
     await open(SONG);
     await set('compressorMakeup', 10);
     await set('compressorRatio', 50); // the knob switches it on too
-    expect(values(COMPRESSOR)).toEqual([96, 50, 64, 80, 10]);
+    expect(values(COMPRESSOR)).toEqual([120, 50, 32, 56, 10]);
   });
 
   it('a duck source starts with an amount and a release, and ends at the last track', async () => {
@@ -258,7 +258,7 @@ describe('undo', () => {
     await undo('undoEdit', () => expect([value('stereoWidth'), value('compressorOn')]).toEqual([0, 1]));
     await undo('undoEdit', () => expect(first.equals(Buffer.from(file()))).toBe(true));
     expect(first.equals(Buffer.from(useFormatStore.getState().uadeEditableFileData!)), 'the file for saving too').toBe(true);
-    await undo('redoEdit', () => expect(value('compressorRatio')).toBe(192));
+    await undo('redoEdit', () => expect(value('compressorRatio')).toBe(224));
   }, 60000);
 
   it('takes back an edit of the patch', async () => {

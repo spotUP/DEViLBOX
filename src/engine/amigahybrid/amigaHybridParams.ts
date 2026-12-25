@@ -426,12 +426,13 @@ const DUCK_SOURCE = 18, COMPRESSOR_RATIO = 21;
 
 /**
  * What an effect that is switched on for the first time starts with, [effect byte, value]: every one of these that is still 0.
- * Ducking: the setting the owner chose by ear (2026-12-25). Compressor: measured on Ladder Weather and test-song (2026-12-25):
- * up to 5.9 and 8.3 dB of reduction, the loudness range goes from 2.5 to 2.4 and from 1.5 to 1.1 LU.
+ * Ducking: the setting the owner chose by ear (2026-12-25). Compressor: a clear pump, also by the owner (2026-12-25). On Ladder
+ * Weather it takes 5.8 dB off on the kick and 1.4 dB just before the next one, and the make-up of 6 dB gives the level back.
+ * public/templates/amigaHybrid.hyb holds the same five bytes, so a new song starts with it on.
  */
 export const HYBRID_DUCKING_START = [[27, 215], [19, 55]] as const;
-export const HYBRID_COMPRESSOR_START_RATIO = 192;
-export const HYBRID_COMPRESSOR_START = [[20, 96], [COMPRESSOR_RATIO, HYBRID_COMPRESSOR_START_RATIO], [22, 64], [23, 80], [24, 64]] as const;
+export const HYBRID_COMPRESSOR_START_RATIO = 224;
+export const HYBRID_COMPRESSOR_START = [[20, 120], [COMPRESSOR_RATIO, HYBRID_COMPRESSOR_START_RATIO], [22, 32], [23, 56], [24, 64]] as const;
 
 /** The controls of a song, in the order of the panel. No key is also a patch key: both are `amigaHybrid.<key>` for MIDI. */
 export const HYBRID_SONG_PARAMS: readonly HybridSongParam[] = [
