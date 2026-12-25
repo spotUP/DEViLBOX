@@ -18,18 +18,15 @@ export class FZSynth extends MAMEBaseSynth {
   }
 
   /**
-   * Loads one sine cycle of 100 samples as the sample of wave 0. The chip plays a sample at one step per output frame on
-   * C-4, so this sine sounds at 480 Hz there (48000 Hz output), about ten semitones high. Songs saved before the chip had
-   * a Wave control play it, so it stays; the built-in waves 1 and up are made in FZSynth.cpp and are in tune.
+   * Loads one sine cycle of 100 samples as the sample of wave 0, with the rate and note that put it in tune. Until
+   * 2026-12-25 the chip got neither and played it at 480 Hz on C-4 (48000 Hz output; 441 Hz at 44100 Hz).
    */
   protected async initialize(): Promise<void> {
     await super.initialize();
 
     try {
       // The FZ-1 uses 16-bit signed PCM (little-endian)
-      const sampleRate = 44100;
-      const frequency = 440;
-      const numSamples = Math.round(sampleRate / frequency); // ~100 samples per cycle
+      const numSamples = 100;
       const pcmBuffer = new ArrayBuffer(numSamples * 2); // 2 bytes per 16-bit sample
       const pcmData = new Int16Array(pcmBuffer);
 
@@ -39,7 +36,7 @@ export class FZSynth extends MAMEBaseSynth {
 
       // Load into all 8 voices
       this.workletNode!.port.postMessage(
-        { type: 'loadSample', data: pcmBuffer },
+        { type: 'loadSample', data: pcmBuffer, sampleRate: 440 * numSamples, baseNote: 69 },
         [pcmBuffer]
       );
 

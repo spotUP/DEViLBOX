@@ -20,9 +20,11 @@ class FZProcessor extends MameChipProcessor {
         return true;
       case 'loadSample':
         if (this.synth && this.module && data.data) {
+          // `sampleRate` samples per second sound as MIDI note `baseNote`
+          const { sampleRate: rate = 44100, baseNote = 60 } = data;
           this.holdSample(data.data, (ptr, size) => {
-            if (data.voice !== undefined && data.voice >= 0) this.synth.loadSample(data.voice, ptr, size);
-            else this.synth.loadSampleAll(ptr, size);
+            if (data.voice !== undefined && data.voice >= 0) this.synth.loadSample(data.voice, ptr, size, rate, baseNote);
+            else this.synth.loadSampleAll(ptr, size, rate, baseNote);
           });
         }
         return true;

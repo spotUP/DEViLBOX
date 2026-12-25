@@ -122,7 +122,7 @@ struct FZVoice {
     uint8_t  loop_trace = 1;
     uint16_t loop_xfade = 0;
 
-    uint16_t pitch = 0;
+    uint32_t pitch = 0;            // wider than the chip's 16 bits: a loaded sample can step more than 8 samples per frame
     const int16_t* wave = nullptr; // the built-in wave this note plays, null = the loaded sample
     int      zone = 0;             // its table
     uint32_t sample_end = 0;       // length of the loaded sample
@@ -182,6 +182,9 @@ struct FZVoice {
                 } else {
                     flags &= ~(1 << FLAG_PLAY);
                 }
+            } else if (flags & (1 << FLAG_LOOP)) {
+                // Not in the chip, which plays backwards once: Loop = Reverse repeats
+                addr = addr > loop_start ? addr - 1 : loop_end - 1;
             } else {
                 if (addr > addr_end)
                     addr--;
@@ -229,8 +232,10 @@ public:
         m_romSize = size / 2; // size in bytes → count of int16 samples
     }
 
-    void loadSample(int voice, uintptr_t dataPtr, int sizeBytes) {
+    /** `rate` samples per second sound as MIDI note `baseNote`. */
+    void loadSample(int voice, uintptr_t dataPtr, int sizeBytes, double rate, int baseNote) {
         if (voice < 0 || voice >= MAX_POLY) return;
+        setSamplePitch(rate, baseNote);
         // Load sample data for a specific voice — set up address range
         FZVoice& v = m_voices[voice];
         // Store in the global ROM buffer (voice addresses into it)
@@ -248,7 +253,8 @@ public:
         v.sample = v.sample_last = 0;
     }
 
-    void loadSampleAll(uintptr_t dataPtr, int sizeBytes) {
+    void loadSampleAll(uintptr_t dataPtr, int sizeBytes, double rate, int baseNote) {
+        setSamplePitch(rate, baseNote);
         m_romData = reinterpret_cast<const int16_t*>(dataPtr);
         m_romSize = sizeBytes / 2;
         for (int i = 0; i < MAX_POLY; i++) {
@@ -282,12 +288,8 @@ public:
         v.attack_rate = m_globalAttack;
         v.release_rate = m_globalRelease;
 
-        // Set pitch from MIDI note (middle C = note 60 = original pitch)
-        // FZ pitch register: 1 << ADDR_FRAC_SHIFT = original rate
-        double semitones = note - 60.0;
-        double pitchRatio = std::pow(2.0, semitones / 12.0);
-        v.pitch = static_cast<uint16_t>(std::round((1 << ADDR_FRAC_SHIFT) * pitchRatio));
-
+        // FZ pitch register: 1 << ADDR_FRAC_SHIFT = one sample per output frame
+        v.pitch = samplePitch(note);
         v.wave = nullptr;
         uint32_t end = v.sample_end;
         if (m_wave != SAMPLE) {
@@ -296,16 +298,17 @@ public:
             while (v.zone < ZONES - 1 && ZONE_PERIOD[v.zone] * hz > m_sampleRate) v.zone++;
             v.wave = m_waves[m_wave][v.zone];
             end = ZONE_PERIOD[v.zone];
-            v.pitch = static_cast<uint16_t>(std::round((1 << ADDR_FRAC_SHIFT) * end * hz / m_sampleRate));
+            v.pitch = static_cast<uint32_t>(std::round((1 << ADDR_FRAC_SHIFT) * end * hz / m_sampleRate));
         }
         v.addr_start = v.loop_start = 0;
         v.addr_end = v.loop_end = end;
 
-        // Start playback
-        v.addr = v.addr_start + startOffset < v.addr_end ? v.addr_start + startOffset : v.addr_start;
+        // Start playback. A built-in wave is one cycle, so it always loops forward
+        v.flags = (1 << FLAG_PLAY) | (1 << FLAG_OUTPUT) | (v.wave || !end ? 1 << FLAG_LOOP : loopFlags());
+        const uint32_t offset = startOffset < end ? startOffset : 0;
+        v.addr = v.flags & (1 << FLAG_REVERSE) ? end - 1 - offset : offset;
         v.addr_frac = 0;
         v.sample = v.sample_last = 0;
-        v.flags = (1 << FLAG_PLAY) | (1 << FLAG_OUTPUT) | (1 << FLAG_LOOP);
     }
 
     void noteOff(int note) {
@@ -347,17 +350,10 @@ public:
                 break;
             }
             case PARAM_LOOP_MODE:
-                // 0=off, 1=forward loop, 2=reverse
-                for (int i = 0; i < MAX_POLY; i++) {
-                    if (static_cast<int>(value) == 0)
-                        m_voices[i].flags &= ~((1 << FLAG_LOOP) | (1 << FLAG_REVERSE));
-                    else if (static_cast<int>(value) == 1) {
-                        m_voices[i].flags |= (1 << FLAG_LOOP);
-                        m_voices[i].flags &= ~(1 << FLAG_REVERSE);
-                    } else {
-                        m_voices[i].flags |= (1 << FLAG_LOOP) | (1 << FLAG_REVERSE);
-                    }
-                }
+                // 0=off, 1=forward loop, 2=reverse loop, for the loaded sample
+                m_loopMode = static_cast<int>(value);
+                for (FZVoice& v : m_voices)
+                    if (!v.wave) v.flags = (v.flags & ~((1 << FLAG_LOOP) | (1 << FLAG_REVERSE))) | loopFlags();
                 break;
             case PARAM_WAVE:
                 m_wave = static_cast<int>(std::max(0.0, std::min(WAVE_COUNT - 1.0, value)));
@@ -425,8 +421,7 @@ public:
 
                 // Sample playback (from MAME sound_stream_update)
                 if (v.flags & (1 << FLAG_PLAY)) {
-                    // shortcut: pitch bend moves the built-in waves only, songs on the loaded sample never had it
-                    v.addr_frac += v.wave ? static_cast<uint32_t>(v.pitch * m_pitchBendFactor + 0.5) : v.pitch;
+                    v.addr_frac += static_cast<uint32_t>(v.pitch * m_pitchBendFactor + 0.5);
                     if (v.addr_frac >= (1u << ADDR_FRAC_SHIFT)) {
                         v.sample_last = v.sample;
                         if (v.wave)
@@ -490,9 +485,27 @@ private:
 
     const int16_t* m_romData;
     int      m_romSize; // in samples (int16 count)
+    double   m_romRate = 44100.0; // samples per second that sound as m_romNote
+    int      m_romNote = 60;
+    int      m_loopMode = 1;
 
     int      m_wave = SAMPLE;
     int16_t  m_waves[WAVE_COUNT][ZONES][ZONE_PERIOD[0]] = {};
+
+    uint16_t loopFlags() const {
+        return m_loopMode == 0 ? 0 : (1 << FLAG_LOOP) | (m_loopMode == 1 ? 0 : 1 << FLAG_REVERSE);
+    }
+
+    void setSamplePitch(double rate, int baseNote) {
+        m_romRate = rate;
+        m_romNote = baseNote;
+        for (FZVoice& v : m_voices)
+            if (!v.wave) v.pitch = samplePitch(v.midi_note);
+    }
+
+    uint32_t samplePitch(int note) const {
+        return static_cast<uint32_t>(std::round((1 << ADDR_FRAC_SHIFT) * m_romRate / m_sampleRate * std::pow(2.0, (note - m_romNote) / 12.0)));
+    }
 
     void buildWaves() {
         for (int wave = SINE; wave < WAVE_COUNT; wave++) {

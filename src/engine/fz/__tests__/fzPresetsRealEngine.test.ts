@@ -20,26 +20,30 @@ import { CHIP_SYNTH_DEFS } from '@/constants/chipParameters';
 import { MAME_CHIP_PRESETS } from '@/constants/mameChipPresets';
 
 vi.spyOn(MAMEBaseSynth.prototype as unknown as { initSynth(): void }, 'initSynth').mockImplementation(() => {});
+vi.spyOn(MAMEBaseSynth.prototype as unknown as { initialize(): Promise<void> }, 'initialize').mockResolvedValue();
 
 const RATE = 48000;
 const hz = (note: number) => 440 * 2 ** ((note - 69) / 12);
 const rms = (s: Float32Array) => Math.sqrt(s.reduce((sum, v) => sum + v * v, 0) / s.length);
-/** The sample FZSynth.initialize() loads: one sine cycle in 100 samples. */
+/** One sine cycle in 100 samples. */
 const sineSample = () => Int16Array.from({ length: 100 }, (_, i) => Math.round(Math.sin((2 * Math.PI * i) / 100) * 32767)).buffer;
 
 interface Played {
   triggerAttack(note: number, time?: number, velocity?: number): void;
   triggerRelease(): void;
   setParam(key: string, value: number): void;
+  setFrequency(hz: number): void;
+  initialize(): Promise<void>;
   noteOnTime: number;
 }
 
-async function start(chip = 'FZ', Synth: new () => object = FZSynth, type = 'MAMEFZPCM') {
+async function start(chip = 'FZ', Synth: new () => object = FZSynth, type = 'MAMEFZPCM', rate = RATE) {
   const { proc, send } = await startWorklet('mame', chip, (js) => js.replaceAll('import.meta.url', '"file:///chip.js"'));
   const synth = Object.assign(new Synth(), {
     _isReady: true, workletNode: { port: { postMessage: (m: unknown) => { void send(m); } } },
   }) as unknown as Played;
-  if (chip === 'FZ') await send({ type: 'loadSample', data: sineSample() }); // as FZSynth.initialize does
+  if (rate !== RATE) (proc.synth as { setSampleRate(r: number): void }).setSampleRate(rate); // as an init with that rate does
+  if (chip === 'FZ') await synth.initialize(); // loads its default sample
   for (const p of CHIP_SYNTH_DEFS[type].parameters) synth.setParam(p.key, p.default); // as applyChipParameters does
   const render = (seconds: number): [Float32Array, Float32Array] => {
     const length = Math.ceil((seconds * RATE) / 128) * 128;
@@ -57,20 +61,20 @@ async function start(chip = 'FZ', Synth: new () => object = FZSynth, type = 'MAM
 }
 
 /** Share of the sound at one frequency (Hann window). */
-function level(s: Float32Array, f: number): number {
+function level(s: Float32Array, f: number, rate = RATE): number {
   let re = 0, im = 0;
   for (let i = 0; i < s.length; i++) {
     const w = s[i] * (1 - Math.cos((2 * Math.PI * i) / s.length));
-    re += w * Math.cos((2 * Math.PI * f * i) / RATE);
-    im += w * Math.sin((2 * Math.PI * f * i) / RATE);
+    re += w * Math.cos((2 * Math.PI * f * i) / rate);
+    im += w * Math.sin((2 * Math.PI * f * i) / rate);
   }
   return Math.hypot(re, im) / s.length;
 }
 /** Cents between the strongest frequency near `f` and `f` itself. */
-function centsOff(s: Float32Array, f: number): number {
+function centsOff(s: Float32Array, f: number, rate = RATE): number {
   let best = 0, most = 0;
   for (let c = -60; c <= 60; c++) {
-    const l = level(s, f * 2 ** (c / 1200));
+    const l = level(s, f * 2 ** (c / 1200), rate);
     if (l > most) { most = l; best = c; }
   }
   return best;
@@ -179,24 +183,90 @@ describe('the waves of the Casio FZ', () => {
     s.synth.setParam('wave', 0);
     s.synth.triggerAttack(60, 0, 1);
     s.render(0.1);
-    expect(Math.abs(centsOff(s.render(0.5)[0], RATE / 100))).toBeLessThanOrEqual(1);
+    expect(Math.abs(centsOff(s.render(0.5)[0], 441))).toBeLessThanOrEqual(1); // sent without a rate of its own: 44100 Hz is C-4
   });
 });
 
-describe('a song saved before the Wave control', () => {
-  // Digest of the output of public/mame/FZ.wasm at commit 8a27cdfc94: defaults without `wave`, keys 48 and 60, held then released
-  it('sounds sample for sample as before', async () => {
+describe('the loaded sample of the Casio FZ', () => {
+  /** The sound is this note: in tune within 2 cents, and most of its energy is there. */
+  const expectNote = (sound: Float32Array, f: number, rate = RATE) => {
+    const off = centsOff(sound, f, rate), share = level(sound, f, rate) / rms(sound);
+    console.log(`[sample] ${f.toFixed(1)} Hz at ${rate}: ${off} cents, share ${share.toFixed(2)}`);
+    expect(share).toBeGreaterThan(0.5); // 0.71 is a pure sine
+    expect(Math.abs(off)).toBeLessThanOrEqual(2);
+  };
+
+  it.each([44100, 48000, 96000])('plays C-4 in tune at an output rate of %i Hz', async (rate) => {
+    const { synth, render } = await start('FZ', FZSynth, 'MAMEFZPCM', rate);
+    synth.triggerAttack(60, 0, 1);
+    render(0.1);
+    expectNote(render(1)[0], hz(60), rate);
+  });
+
+  it('plays the keys 24 to 119 in tune', async () => {
+    for (const note of [24, 36, 48, 72, 84, 95, 96, 97, 108, 119]) {
+      const { synth, render } = await start();
+      synth.triggerAttack(note, 0, 1);
+      render(0.1);
+      expectNote(render(1)[0], hz(note));
+    }
+  });
+
+  it('follows pitch bend and slides, up and down and back', async () => {
+    const { synth, render, send } = await start();
+    synth.triggerAttack(60, 0, 1);
+    for (const [bend, note] of [[8192, 62], [-8192, 58], [0, 60]]) {
+      await send({ type: 'pitchBend', value: bend });
+      render(0.05);
+      expectNote(render(0.5)[0], hz(note));
+    }
+    for (const note of [67, 53]) {
+      synth.setFrequency(hz(note));
+      render(0.05);
+      expectNote(render(0.5)[0], hz(note));
+    }
+  });
+
+  // 0.1 s at 500 Hz, then 0.1 s at 1500 Hz
+  const twoTones = () => Int16Array.from({ length: 9600 }, (_, i) => Math.round(24000 * Math.sin((2 * Math.PI * (i < 4800 ? 500 : 1500) * i) / RATE))).buffer;
+  it.each([['Off', 0, [500, 1500, 0]], ['Forward', 1, [500, 1500, 500]], ['Reverse', 2, [1500, 500, 1500]]] as const)('Loop %s holds for every note', async (_name, mode, tones) => {
+    const { synth, render, release, send } = await start();
+    await send({ type: 'loadSample', data: twoTones(), sampleRate: RATE, baseNote: 60 });
+    synth.setParam('loop_mode', mode);
+    for (let note = 0; note < 2; note++) {
+      synth.triggerAttack(60, 0, 1);
+      const heard = tones.map(() => {
+        render(0.02);
+        const part = render(0.056)[0];
+        render(0.02);
+        if (rms(part) < 1e-4) return 0;
+        return level(part, 500) > level(part, 1500) ? 500 : 1500;
+      });
+      expect(heard, `note ${note + 1}`).toEqual(tones);
+      release();
+      render(0.1);
+    }
+  });
+});
+
+describe('the built-in waves', () => {
+  // Digest of the output of public/mame/FZ.wasm at commit c96789b404
+  it('sound sample for sample as before the loaded sample was put in tune', async () => {
     const { createHash } = await import('node:crypto');
     const digest = createHash('sha256');
-    for (const note of [48, 60]) {
-      const { synth, render, release } = await start();
+    for (let wave = 1; wave <= 11; wave++) for (const note of [24, 60, 108]) {
+      const { synth, render, release, send } = await start();
+      synth.setParam('wave', wave);
+      synth.setParam('loop_mode', wave % 3);
       synth.triggerAttack(note, 0, 1);
-      digest.update(new Uint8Array(render(0.3)[0].buffer));
-      release();
       digest.update(new Uint8Array(render(0.1)[0].buffer));
+      await send({ type: 'pitchBend', value: 3000 });
+      digest.update(new Uint8Array(render(0.1)[0].buffer));
+      release();
+      digest.update(new Uint8Array(render(0.05)[0].buffer));
     }
     const got = digest.digest('hex');
     console.log(`[digest] ${got}`);
-    expect(got).toBe('da24e7806c62b5cdde20ba282100c11f50f315c44a40803ed674f6b7ee8df52e');
+    expect(got).toBe('03432683c1f2742a179d536421c113849c092ed90940b3fe01bcb4af27997fc2');
   });
 });
