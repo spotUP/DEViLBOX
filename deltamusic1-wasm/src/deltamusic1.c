@@ -1306,12 +1306,11 @@ float dm1_get_instrument_param(const Dm1Module* module, int inst, const char* pa
     return -1.0f;
 }
 
-void dm1_set_instrument_param(Dm1Module* module, int inst, const char* param, float value) {
-    if (!module || inst < 0 || inst >= 20 || !param) return;
-    Dm1Instrument* in = module->backup_instruments[inst];
+/** One field of one instrument record. `arpeggio0`-`arpeggio7` and `table0`-`table47` are the bytes of its two tables. */
+static void dm1_set_param(Dm1Instrument* in, const char* param, float value) {
     if (!in) return;
-    uint8_t b = (uint8_t)value;
-    uint16_t v = (uint16_t)value;
+    uint8_t b = (uint8_t)(int)value;
+    uint16_t v = (uint16_t)(int)value;
 
     if (strcmp(param, "attackStep") == 0)      { in->attack_step = b; return; }
     if (strcmp(param, "attackDelay") == 0)     { in->attack_delay = b; return; }
@@ -1330,6 +1329,22 @@ void dm1_set_instrument_param(Dm1Module* module, int inst, const char* param, fl
     if (strcmp(param, "sampleLength") == 0)    { in->sample_length = v; return; }
     if (strcmp(param, "repeatStart") == 0)     { in->repeat_start = v; return; }
     if (strcmp(param, "repeatLength") == 0)    { in->repeat_length = v; return; }
+    if (strncmp(param, "arpeggio", 8) == 0) {
+        int i = atoi(param + 8);
+        if (param[8] && i >= 0 && i < 8) in->arpeggio[i] = b;
+        return;
+    }
+    if (strncmp(param, "table", 5) == 0 && param[5] >= '0' && param[5] <= '9') {
+        int i = atoi(param + 5);
+        if (in->table && i < 48) in->table[i] = b;
+    }
+}
+
+/** The record a (re)started song is set up from, and the copy the song plays now. */
+void dm1_set_instrument_param(Dm1Module* module, int inst, const char* param, float value) {
+    if (!module || inst < 0 || inst >= 20 || !param) return;
+    dm1_set_param(module->backup_instruments[inst], param, value);
+    dm1_set_param(module->playing_info.instruments[inst], param, value);
 }
 
 size_t dm1_export(const Dm1Module* module, uint8_t* out, size_t max_size) {

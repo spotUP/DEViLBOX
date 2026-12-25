@@ -82,7 +82,7 @@ class InStereo1Processor extends AudioWorkletProcessor {
       case 'pause': this.playing = !this.playing; break;
       case 'setSubsong': if (this.handle) { this.module._is1_select_subsong(this.handle, data.subsong); this.subsong = data.subsong; this.framesPlayed = 0; } break;
       case 'setChannelMask': this.muteMask = data.mask; if (this.handle) this.module._is1_set_channel_mask(this.handle, data.mask); break;
-            case 'setInstrumentParam': {        if (this.handle && this.module._is1_set_instrument_param) {          var pLen = this.module.lengthBytesUTF8(data.param) + 1;          var pPtr = this.module._malloc(pLen);          this.module.stringToUTF8(data.param, pPtr, pLen);          this.module._is1_set_instrument_param(this.handle, data.instrument, pPtr, data.value);          this.module._free(pPtr);        }        break;      }      case 'dispose': this.cleanup(); break;
+            case 'setInstrumentParam': {        if (data.preview) { this.keyVoices?.setParam(data.instrument, data.param, data.value); break; }        if (this.handle && this.module._is1_set_instrument_param) {          var pLen = this.module.lengthBytesUTF8(data.param) + 1;          var pPtr = this.module._malloc(pLen);          this.module.stringToUTF8(data.param, pPtr, pLen);          this.module._is1_set_instrument_param(this.handle, data.instrument, pPtr, data.value);          this.module._free(pPtr);        }        break;      }      case 'dispose': this.cleanup(); break;
     }
   }
 

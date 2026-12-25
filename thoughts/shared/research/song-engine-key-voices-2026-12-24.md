@@ -97,3 +97,15 @@ and DeltaMusic2 are done.
    song with synth instruments is found.
 2. T0ast, BeRoTracker, StartrekkerAM: read the players first.
 3. The song-copy group last. Organya and Cpsycle come first there.
+
+## Edits on a loaded song's instrument (Delta Music 1 and InStereo 1, 2026-12-25)
+
+The key plays the song's copy of the module, which holds the file's values. At each key the synth now sends the
+instrument's config to that copy (`deltaMusic1Params.ts`, `inStereo1Params.ts`, `applyPresetToPreview`). The panels
+send edits to the playing song with the right instrument number. `dm1_set_instrument_param` writes the playing record
+too, not only the record a restart reads, and takes `arpeggio0`-`arpeggio7` and `table0`-`table47`.
+
+Why the sweep called Delta Music 1 controls dead, from reading the player, not measured: the default attack lasts
+about 0.64 s, longer than the sweep holds a key, so volume, decay, sustain and release are not reached; vibrato wait and
+length need a vibrato step above 0; portamento has nothing to glide from on a single key.
+InStereo 1: the sweep edited the `inStereo2` record, which the instrument does not read (repaired in `deadControlsProbe.test.ts`).

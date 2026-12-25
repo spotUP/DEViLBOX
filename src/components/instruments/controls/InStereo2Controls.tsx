@@ -16,6 +16,8 @@ import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { SectionLabel, WaveformLineCanvas, BarChart } from '@components/instruments/shared';
+import { InStereo1Engine } from '@/engine/instereo1/InStereo1Engine';
+import { inStereo1Params } from '@/engine/instereo1/inStereo1Params';
 import { InStereo2Engine } from '@/engine/instereo2/InStereo2Engine';
 
 import { Button } from '../../ui/Button';
@@ -77,6 +79,10 @@ function makeArpCellChange(
 interface InStereo2ControlsProps {
   config: InStereo2Config;
   onChange: (updates: Partial<InStereo2Config>) => void;
+  /** The instrument's 0-based number in the song. */
+  instrumentIndex: number;
+  /** An InStereo! 1 instrument: its song plays in its own engine. */
+  inStereo1?: boolean;
 }
 
 type IS20Tab = 'synthesis' | 'envelope' | 'modulation' | 'arpeggio';
@@ -92,6 +98,8 @@ const EG_MODES = [
 export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
   config,
   onChange,
+  instrumentIndex,
+  inStereo1 = false,
 }) => {
   const [activeTab, setActiveTab] = useState<IS20Tab>('synthesis');
 
@@ -105,7 +113,11 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
     onChange({ ...configRef.current, [key]: value });
 
     // Push to running WASM engine
-    if (InStereo2Engine.hasInstance()) {
+    if (inStereo1) {
+      if (!InStereo1Engine.hasInstance()) return;
+      const engine = InStereo1Engine.getInstance();
+      for (const [param, v] of Object.entries(inStereo1Params({ ...configRef.current, [key]: value }))) engine.setInstrumentParam(instrumentIndex, param, v);
+    } else if (InStereo2Engine.hasInstance()) {
       // Map TS config keys to C param names (EG fields differ)
       const paramMap: Record<string, string> = {
         egStartLen: 'startLen',
@@ -114,9 +126,9 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
         egSpeedDown: 'speedDown',
       };
       const paramName = paramMap[key] ?? key;
-      InStereo2Engine.getInstance().setInstrumentParam(0, paramName, value);
+      InStereo2Engine.getInstance().setInstrumentParam(instrumentIndex, paramName, value);
     }
-  }, [onChange]);
+  }, [onChange, instrumentIndex, inStereo1]);
 
   // ── SYNTHESIS TAB ──────────────────────────────────────────────────────────
 

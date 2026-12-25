@@ -118,6 +118,8 @@ interface DeltaMusic1ControlsProps {
   onChange: (updates: Partial<DeltaMusic1Config>) => void;
   /** Present when this instrument was loaded via UADE's native DeltaMusic1 parser. */
   uadeChipRam?: UADEChipRamInfo;
+  /** The instrument's 0-based number in the song. */
+  instrumentIndex: number;
 }
 
 // ── Component ───────────────────────────────────────────────────────────────
@@ -126,6 +128,7 @@ export const DeltaMusic1Controls: React.FC<DeltaMusic1ControlsProps> = ({
   config,
   onChange,
   uadeChipRam,
+  instrumentIndex,
 }) => {
   const [activeTab, setActiveTab] = useState<DM1Tab>('envelope');
 
@@ -149,9 +152,9 @@ export const DeltaMusic1Controls: React.FC<DeltaMusic1ControlsProps> = ({
     onChange({ [key]: value } as Partial<DeltaMusic1Config>);
     // Push numeric params to the WASM engine for live playback
     if (typeof value === 'number' && DeltaMusic1Engine.hasInstance()) {
-      DeltaMusic1Engine.getInstance().setInstrumentParam(0, key as string, value);
+      DeltaMusic1Engine.getInstance().setInstrumentParam(instrumentIndex, key as string, value);
     }
-  }, [onChange]);
+  }, [onChange, instrumentIndex]);
 
   /**
    * Like `upd`, but also writes a single uint8 byte to chip RAM at
@@ -161,13 +164,13 @@ export const DeltaMusic1Controls: React.FC<DeltaMusic1ControlsProps> = ({
     (key: keyof DeltaMusic1Config, value: number, byteOffset: number) => {
       onChange({ [key]: value } as Partial<DeltaMusic1Config>);
       if (DeltaMusic1Engine.hasInstance()) {
-        DeltaMusic1Engine.getInstance().setInstrumentParam(0, key as string, value);
+        DeltaMusic1Engine.getInstance().setInstrumentParam(instrumentIndex, key as string, value);
       }
       if (uadeChipRam) {
         void getEditor().writeU8(uadeChipRam.instrBase + byteOffset, value & 0xFF);
       }
     },
-    [onChange, uadeChipRam, getEditor],
+    [onChange, uadeChipRam, getEditor, instrumentIndex],
   );
 
   /**
@@ -177,13 +180,13 @@ export const DeltaMusic1Controls: React.FC<DeltaMusic1ControlsProps> = ({
     (key: keyof DeltaMusic1Config, value: number, byteOffset: number) => {
       onChange({ [key]: value } as Partial<DeltaMusic1Config>);
       if (DeltaMusic1Engine.hasInstance()) {
-        DeltaMusic1Engine.getInstance().setInstrumentParam(0, key as string, value);
+        DeltaMusic1Engine.getInstance().setInstrumentParam(instrumentIndex, key as string, value);
       }
       if (uadeChipRam) {
         void getEditor().writeS8(uadeChipRam.instrBase + byteOffset, value);
       }
     },
-    [onChange, uadeChipRam, getEditor],
+    [onChange, uadeChipRam, getEditor, instrumentIndex],
   );
 
   /**
@@ -193,13 +196,13 @@ export const DeltaMusic1Controls: React.FC<DeltaMusic1ControlsProps> = ({
     (key: keyof DeltaMusic1Config, value: number, byteOffset: number) => {
       onChange({ [key]: value } as Partial<DeltaMusic1Config>);
       if (DeltaMusic1Engine.hasInstance()) {
-        DeltaMusic1Engine.getInstance().setInstrumentParam(0, key as string, value);
+        DeltaMusic1Engine.getInstance().setInstrumentParam(instrumentIndex, key as string, value);
       }
       if (uadeChipRam) {
         void getEditor().writeU16(uadeChipRam.instrBase + byteOffset, value & 0xFFFF);
       }
     },
-    [onChange, uadeChipRam, getEditor],
+    [onChange, uadeChipRam, getEditor, instrumentIndex],
   );
 
   /**
@@ -211,10 +214,11 @@ export const DeltaMusic1Controls: React.FC<DeltaMusic1ControlsProps> = ({
     const newTable = [...configRef.current.table];
     newTable[index] = clamped;
     onChange({ table: newTable });
+    if (DeltaMusic1Engine.hasInstance()) DeltaMusic1Engine.getInstance().setInstrumentParam(instrumentIndex, `table${index}`, clamped);
     if (uadeChipRam) {
       void getEditor().writeU8(uadeChipRam.instrBase + OFF_TABLE + index, clamped);
     }
-  }, [onChange, uadeChipRam, getEditor]);
+  }, [onChange, uadeChipRam, getEditor, instrumentIndex]);
 
   // ── ENVELOPE TAB ─────────────────────────────────────────────────────────
 
@@ -418,6 +422,7 @@ export const DeltaMusic1Controls: React.FC<DeltaMusic1ControlsProps> = ({
       // Treat values > 63 as signed (hex input gives unsigned 0-FF)
       arpData[row] = value > 127 ? value - 256 : (value > 63 ? value - 128 : value);
       upd('arpeggio', arpData);
+      if (DeltaMusic1Engine.hasInstance()) DeltaMusic1Engine.getInstance().setInstrumentParam(instrumentIndex, `arpeggio${row}`, arpData[row]);
       if (uadeChipRam) {
         void getEditor().writeBlock(
           uadeChipRam.instrBase + OFF_ARPEGGIO,
@@ -425,7 +430,7 @@ export const DeltaMusic1Controls: React.FC<DeltaMusic1ControlsProps> = ({
         );
       }
     };
-  }, [upd, uadeChipRam, getEditor]);
+  }, [upd, uadeChipRam, getEditor, instrumentIndex]);
 
   const renderArpeggio = () => (
     <div className="flex flex-col gap-3 p-3" style={{ height: 'calc(var(--app-vh) - 280px)' }}>

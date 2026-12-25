@@ -12,6 +12,7 @@ import { useFormatStore } from '@/stores/useFormatStore';
 import { playOnKeyboardCopy, releaseOnKeyboardCopy } from '@/engine/wholeSongKeyboard/configKeyboardCopy';
 import { DEFAULT_DELTAMUSIC1 } from '@/types/instrument/defaults';
 import { DeltaMusic1Engine } from './DeltaMusic1Engine';
+import { deltaMusic1Params } from './deltaMusic1Params';
 import { dm1NoteForKey } from './dm1KeyNote';
 import { dm1WaveShift } from '@/lib/import/formats/DeltaMusic1Notes';
 import { applyPresetToPreview, livePresetParams } from '@/engine/wholeSongKeyboard/presetBankParams';
@@ -54,6 +55,8 @@ export class DeltaMusic1Synth implements DevilboxSynth {
     }, (fromConfig, inst) => {
       const n = fromConfig ? 0 : this.instrumentIndex;
       if (n < 0) return;
+      // The song's copy holds the file's values: the instrument's edits go onto it.
+      if (!fromConfig) applyPresetToPreview(this.engine, n, deltaMusic1Params(inst?.deltaMusic1));
       applyPresetToPreview(this.engine, n, livePresetParams(this.presetParams, inst));
       this.engine.noteOn(n, dm1NoteForKey(midi, dm1WaveShift(inst?.deltaMusic1)), fromConfig ? undefined : time, this.instrumentId);
     });

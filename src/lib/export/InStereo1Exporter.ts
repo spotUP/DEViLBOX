@@ -379,7 +379,7 @@ export async function exportInStereo1(song: TrackerSong): Promise<InStereo1Expor
         waveformLength: is10.waveformLength ?? 256,
         repeatLength: 0,
         volume: is10.volume ?? 64,
-        portamentoSpeed: is10.portamentoSpeed > 0 ? is10.portamentoSpeed : 0,
+        portamentoSpeed: Math.min(Math.max(is10.portamentoSpeed ?? 0, 0), 127), // a signed byte in the module
         adsrEnabled: (is10.adsrLength ?? 0) > 0,
         adsrTableNumber: adsrIdx,
         adsrTableLength: is10.adsrLength ?? 0,

@@ -446,7 +446,7 @@ export function parseInStereo1File(bytes: Uint8Array, filename: string): Tracker
           vibratoDelay: instr.vibratoDelay,
           vibratoSpeed: instr.vibratoSpeed,
           vibratoLevel: instr.vibratoLevel,
-          adsrLength: instr.adsrEnabled ? Math.min(instr.adsrTableLength, 127) : 0,
+          adsrLength: instr.adsrEnabled ? Math.min(instr.adsrTableLength, 128) : 0,
           adsrRepeat: 0,
           sustainPoint: 0,
           sustainSpeed: 0,

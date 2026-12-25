@@ -166,6 +166,11 @@ export class InStereo1Engine extends WASMChannelOutputsEngine {
     this.workletNode?.port.postMessage({ type: 'setInstrumentParam', instrument, param, value });
   }
 
+  /** The same key on the keyboard copy only (the song is untouched). */
+  previewSetInstrumentParam(instrument: number, param: string, value: number): void {
+    this.workletNode?.port.postMessage({ type: 'setInstrumentParam', preview: true, instrument, param, value });
+  }
+
   override dispose(): void {
     super.dispose();
     this._positionCallbacks.clear();

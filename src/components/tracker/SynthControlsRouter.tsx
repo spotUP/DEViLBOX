@@ -693,11 +693,11 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
     }
     if (synthType === 'InStereo2Synth') {
       const cfg = deepMerge(DEFAULT_INSTEREO2, instrument.inStereo2 || {});
-      return <InStereo2Controls config={cfg} onChange={(u) => onUpdateLive('inStereo2', cfg, u)} />;
+      return <InStereo2Controls config={cfg} onChange={(u) => onUpdateLive('inStereo2', cfg, u)} instrumentIndex={instrument.id - 1} />;
     }
     if (synthType === 'InStereo1Synth') {
       const cfg = deepMerge(DEFAULT_INSTEREO1, instrument.inStereo1 || {});
-      return <InStereo2Controls config={cfg} onChange={(u) => onUpdateLive('inStereo1', cfg, u)} />;
+      return <InStereo2Controls config={cfg} onChange={(u) => onUpdateLive('inStereo1', cfg, u)} instrumentIndex={instrument.id - 1} inStereo1 />;
     }
     if (synthType === 'FCSynth') {
       const cfg = deepMerge(DEFAULT_FC, instrument.fc || {});
@@ -705,7 +705,7 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
     }
     if (synthType === 'DeltaMusic1Synth') {
       const cfg = deepMerge(DEFAULT_DELTAMUSIC1, instrument.deltaMusic1 || {});
-      return <DeltaMusic1Controls config={cfg} onChange={(u) => onUpdateLive('deltaMusic1', cfg, u)} uadeChipRam={instrument.uadeChipRam} />;
+      return <DeltaMusic1Controls config={cfg} onChange={(u) => onUpdateLive('deltaMusic1', cfg, u)} uadeChipRam={instrument.uadeChipRam} instrumentIndex={instrument.id - 1} />;
     }
     if (synthType === 'DeltaMusic2Synth') {
       const cfg = deepMerge(DEFAULT_DELTAMUSIC2, instrument.deltaMusic2 || {});

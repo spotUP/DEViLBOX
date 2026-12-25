@@ -234,7 +234,9 @@ describe.skipIf(!OUT)('dead control probe', () => {
         // Without it the probe measured a synth the app never makes: silent, or with only the general fields to turn.
         m.applySynthTypeDefaults(config, synth, false);
         // A format editor without a record starts from the format's default and stores the whole of it with the first edit.
-        const editor = m.getEditorMode(config).replace(/-/g, '').toLowerCase().replace(/^vl1synth$/, 'vl1');
+        const mode0 = m.getEditorMode(config).replace(/-/g, '').toLowerCase().replace(/^vl1synth$/, 'vl1');
+        // InStereo! 1 shares the InStereo! 2 panel and keeps its own record (SynthTypeDispatcher).
+        const editor = synth.startsWith('InStereo1') ? 'instereo1' : mode0;
         const [record0, start] = Object.entries({ ...m.EMPTY_BLOCK_START, tfmx: m.DEFAULT_TFMX, inStereo1: m.DEFAULT_INSTEREO1, inStereo2: m.DEFAULT_INSTEREO2 }).find(([k]) => k.toLowerCase() === editor) ?? [];
         if (record0) (config as unknown as Record<string, unknown>)[record0] ??= structuredClone(start);
         // The own-window synths keep that default beside their engine: DEFAULT_TULLE in engine/tulle.

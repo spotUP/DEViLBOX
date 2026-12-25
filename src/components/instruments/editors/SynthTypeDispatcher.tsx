@@ -1420,6 +1420,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         <Suspense fallback={<LoadingControls />}>
           <InStereo2Controls
             config={isConfig}
+            instrumentIndex={instrument.id - 1}
+            inStereo1={isIS1}
             onChange={(updates) => {
               const current = (latestInstrument.current as unknown as Record<string, unknown>)[configKey] as Record<string, unknown> || (configKey === 'inStereo1' ? DEFAULT_INSTEREO1 : DEFAULT_INSTEREO2);
               handleChange({ [configKey]: { ...current, ...updates } });
@@ -1470,6 +1472,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         <Suspense fallback={<LoadingControls />}>
           <DeltaMusic1Controls
             config={dm1Config}
+            instrumentIndex={instrument.id - 1}
             onChange={handleDeltaMusic1Change}
             uadeChipRam={instrument.uadeChipRam}
           />
