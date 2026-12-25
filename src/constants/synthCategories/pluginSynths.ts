@@ -36,7 +36,8 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     bestFor: ['Demoscene', '64k intros', 'General MIDI', 'Orchestral'],
     icon: 'Music',
     color: 'text-purple-400',
-    defaultConfig: { xrns: { synthType: 'wavesabre-adultery' } },
+    // Parameter 0 is the sample, 1-based, 0 = none (silent). 12 = 60PNO58 of public/wavesabre/gm.dls, a piano.
+    defaultConfig: { xrns: { synthType: 'wavesabre-adultery', parameters: [12] } },
   },
   OidosSynth: {
     type: 'OidosSynth',

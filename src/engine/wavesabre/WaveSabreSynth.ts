@@ -112,7 +112,8 @@ export class WaveSabreSynth implements DevilboxSynth {
           this.applyConfig(this.config);
         }
 
-        this.start.done();
+        // Adultery starts once its samples are in: a key before that has nothing to play
+        if (this.synthType !== 'adultery') this.start.done();
       } else if (type === 'gmdlsLoaded') {
         // Now apply pending XRNS params (which include SampleIndex)
         if (this._pendingChunk) {
@@ -131,6 +132,7 @@ export class WaveSabreSynth implements DevilboxSynth {
           }
           this._pendingParams = [];
         }
+        this.start.done();
       } else if (type === 'error') {
         console.error('[WaveSabreSynth] WASM error:', error);
         this.start.fail(new Error(String(error)));
@@ -183,6 +185,7 @@ export class WaveSabreSynth implements DevilboxSynth {
         });
       }
       this._pendingParams = [];
+      this.start.done();
     }
   }
 
