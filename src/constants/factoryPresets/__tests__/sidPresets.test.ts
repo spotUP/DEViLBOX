@@ -70,7 +70,7 @@ describe('SID preset banks in the preset menu', () => {
       const furnace = applied(preset).furnace!;
       expect(furnace, preset.name).toBeDefined();
       const sid3 = preset.synthType === 'FurnaceSID3';
-      const allowedBlocks = sid3 ? ['chipType', 'divInsType', 'macros'] : ['chipType', 'c64', 'macros'];
+      const allowedBlocks = sid3 ? ['chipType', 'divInsType', 'sid3', 'macros'] : ['chipType', 'c64', 'macros'];
       for (const key of Object.keys(furnace)) expect(allowedBlocks, `${preset.synthType} ${preset.name}: ${key}`).toContain(key);
       for (const key of Object.keys(furnace.c64 ?? {})) expect(C64_APPLIED.has(key), `${preset.name}: c64.${key}`).toBe(true);
       for (const m of furnace.macros ?? []) {
@@ -78,6 +78,15 @@ describe('SID preset banks in the preset menu', () => {
         expect(m.data.length).toBeGreaterThan(0);
         expect(m.data.length).toBeLessThanOrEqual(255);
       }
+    }
+  });
+
+  it('a SID3 preset keeps its voice in the record the panel edits, with no macro that holds a panel value', () => {
+    const panelMacros = new Set([2, 3, 6, 7, 8, 15, 16, 17, 19]); // width, wave, attack, decay, special wave, sustain, rate, release, mix
+    for (const preset of SID_PRESET_BANKS.FurnaceSID3) {
+      const { sid3, macros } = preset.furnace!;
+      expect(sid3, preset.name).toBeDefined();
+      expect((macros ?? []).filter((m) => panelMacros.has(m.code!) && m.data?.length === 1), preset.name).toEqual([]);
     }
   });
 

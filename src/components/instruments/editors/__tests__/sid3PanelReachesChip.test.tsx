@@ -172,6 +172,17 @@ describe('the SID3 panel', () => {
   });
 });
 
+describe('the N163 wave places per channel', () => {
+  const n163 = { wave: 0, wavePos: 0, waveLen: 32, waveMode: 0, perChPos: true, chPos: Array<number>(8).fill(0), chLen: Array<number>(8).fill(32) };
+  const at = (change: Partial<typeof n163>) => writes(P.N163, full({ ...presetFurnace('FurnaceN163', {}), n163: { ...n163, ...change } }));
+  it.each(['chPos', 'chLen'] as const)('%s of the played channel reaches the chip, that of another channel does not', (field) => {
+    const own = [...n163[field]], other = [...n163[field]];
+    own[0] = 64; other[1] = 64;
+    expect(at({ [field]: own })).not.toBe(at({}));
+    expect(at({ [field]: other })).toBe(at({}));
+  });
+});
+
 describe('the wave synth call', () => {
   it('leaves the rest of the instrument alone', () => {
     const ws: FurnaceWaveSynthConfig = { enabled: true, wave1: 0, wave2: 0, rateDivider: 1, effect: 1, oneShot: false, global: false, speed: 0, param1: 1, param2: 0, param3: 0, param4: 0 };

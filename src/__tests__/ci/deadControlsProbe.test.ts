@@ -12,6 +12,7 @@ import { installRealWebAudio, letEnginesStart, resolveWorkletsFromPublic, serveP
 import { fft } from '@/components/instruments/curves/spectrumMath';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 import type { ControlDescriptor } from '@/types/synthPanel';
+import { FURNACE_EDITOR_SOUNDS } from './furnaceEditorSounds';
 
 const OUT = process.env.DEAD_CONTROLS_OUT;
 const ONLY = process.env.DEAD_CONTROLS_SYNTHS?.split(',');
@@ -21,11 +22,13 @@ const SECONDS = 1.1;
 const EDIT_AT = 0.3;
 const NEXT_AT = 0.6;
 const ID = 1;
-const BUDGET_MS = 100_000;
+const RELEASE_AT = 0.56;
+/** Per synth; the sweep tool stops a synth at 180 s, so a longer budget is for a direct run. */
+const BUDGET_MS = 1000 * Number(process.env.DEAD_CONTROLS_SECONDS ?? 100);
 
 interface Diff { band: number; level: number; same: boolean }
 /** `made`: the synth built with the value (panel only). `met`: probed with every switch on and every amount up. */
-interface Row { part: string; key: string; value: unknown; held: Diff; next: Diff; made?: Diff; met?: true; recreated: boolean; error?: string }
+interface Row { sound?: string; part: string; key: string; value: unknown; held: Diff; next: Diff; made?: Diff; met?: true; recreated: boolean; error?: string }
 
 /** Largest third-octave difference (dB, bands within 40 dB of the loudest) and level difference between two windows. */
 function compare(a: Float32Array, b: Float32Array, from: number, to: number): Diff {
@@ -64,6 +67,7 @@ function compare(a: Float32Array, b: Float32Array, from: number, to: number): Di
 const setPath = (base: Record<string, unknown>, path: string, value: unknown): Record<string, unknown> => {
   const [head, ...rest] = path.split('.');
   const child = base[head];
+  if (Array.isArray(base)) return base.map((v, i) => (i !== Number(head) ? v : rest.length ? setPath(v as Record<string, unknown>, rest.join('.'), value) : value)) as unknown as Record<string, unknown>;
   return { ...base, [head]: rest.length ? setPath((child ?? {}) as Record<string, unknown>, rest.join('.'), value) : value };
 };
 
@@ -114,7 +118,7 @@ describe.skipIf(!OUT)('dead control probe', () => {
     };
   }, 600000);
 
-  async function render(config: InstrumentConfig, edit: (() => void) | null): Promise<{ audio: Float32Array; recreated: boolean; error?: string }> {
+  async function render(config: InstrumentConfig, edit: (() => void) | null, releaseAt = RELEASE_AT): Promise<{ audio: Float32Array; recreated: boolean; error?: string }> {
     const { Tone, engine, store } = m;
     const raw = new OfflineAudioContext(2, Math.round(SECONDS * RATE), RATE);
     const resumeRender = letEnginesStart(raw);
@@ -159,7 +163,7 @@ describe.skipIf(!OUT)('dead control probe', () => {
           await realDelay(8);
           recreated = engine.instruments.get(key) !== inst;
           engine.instruments.set(key, inst);
-        } else if (k === at(NEXT_AT) - 2) run(() => engine.triggerNoteRelease(ID, note, t, now()));
+        } else if (k === at(releaseAt)) run(() => engine.triggerNoteRelease(ID, note, t, now()));
         else if (k === at(NEXT_AT)) run(() => engine.triggerNoteAttack(ID, note, t, 0.8, now()));
         else acted = false;
         if (acted) await realDelay(6);
@@ -251,13 +255,13 @@ describe.skipIf(!OUT)('dead control probe', () => {
             const root = path.split('.')[0];
             m.store.getState().updateInstrument(ID, { [root]: (setPath(now, path, v) as any)[root] });
           };
-          const measure = async (base: InstrumentConfig, todo: Array<[string, unknown[]]>, isMet: boolean) => {
+          const measure = async (base: InstrumentConfig, todo: Array<[string, unknown[]]>, isMet: boolean, sound?: { name: string; releaseAt?: number }) => {
             if (!todo.length) return [];
-            const plain = await render(base, null);
+            const plain = await render(base, null, sound?.releaseAt);
             // The same write with the value it already has: what any edit does to the sound, apart from this control.
             const first = todo[0][0];
             const own = first.split('.').reduce<any>((o, k) => o?.[k], base);
-            const same = await render(base, update(first, own));
+            const same = await render(base, update(first, own), sound?.releaseAt);
             const ref2 = same.recreated ? plain : same;
             noop ??= { recreated: same.recreated, held: compare(plain.audio, same.audio, 0.34, 0.55), next: compare(plain.audio, same.audio, 0.6, 1.06) };
             const dead: Array<[string, unknown[]]> = [];
@@ -265,11 +269,12 @@ describe.skipIf(!OUT)('dead control probe', () => {
               let heard = false;
               for (const v of values) {
                 if (!inTime()) { truncated++; heard = true; continue; }
-                const live = await render(base, update(path, v));
+                const live = await render(base, update(path, v), sound?.releaseAt);
                 const row: Row = { part: layout ? 'panel' : 'leaf', key: path, value: v, held: compare(ref2.audio, live.audio, 0.34, 0.55), next: compare(ref2.audio, live.audio, 0.6, 1.06), recreated: live.recreated, error: live.error };
                 if (isMet) row.met = true;
+                if (sound) row.sound = sound.name;
                 if (live.recreated || row.next.band < 1) {
-                  const built = await render(setPath(base as any, path, v) as unknown as InstrumentConfig, null);
+                  const built = await render(setPath(base as any, path, v) as unknown as InstrumentConfig, null, sound?.releaseAt);
                   row.made = compare(plain.audio, built.audio, 0.02, 1.06);
                 }
                 if ((!live.recreated && Math.max(row.held.band, row.next.band) >= 1) || (row.made?.band ?? 0) >= 1) heard = true;
@@ -279,8 +284,14 @@ describe.skipIf(!OUT)('dead control probe', () => {
             }
             return dead;
           };
-          const dead = await measure(config, targets, false);
+          // A chip with its own sounds is measured through those: the general record also holds FM fields its editor does not show.
+          const dead = FURNACE_EDITOR_SOUNDS[synth] ? [] : await measure(config, targets, false);
           await measure(met, dead, true);
+          for (const sound of FURNACE_EDITOR_SOUNDS[synth] ?? []) {
+            // No macros from the first factory preset: they override the fields a sound sets.
+            const base = { ...config, furnace: { ...config.furnace, macros: [], ...sound.furnace } } as InstrumentConfig;
+            await measure(base, sound.controls.map(([k, v]) => [`furnace.${k}`, v]), false, sound);
+          }
         }
         if (PARTS.includes('midi')) for (const p of params) for (const v of [0, 1]) await probe('midi', p.id, v, () => m.routeParameterToEngine(p.id, v, ID));
         record({ status: 'ok', mode, loud: +loud.toFixed(1), truncated, noop, floor: { held: held(again.audio), next: next(again.audio) }, error: ref.error, rows });

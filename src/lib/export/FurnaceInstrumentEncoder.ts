@@ -24,6 +24,7 @@
  *   [...]     Wave synth data
  */
 
+import { n163ChannelWaves } from '@/lib/furnace/n163Channels';
 import type { FurnaceConfig, FurnaceMacro } from '@typedefs/instrument';
 import { readNoteMapEntry } from '@/lib/furnace/noteMap';
 
@@ -367,7 +368,7 @@ export function encodeFurnaceInstrument(config: FurnaceConfig, name: string = 'I
     writer.writeUint8(gb.envVol || 0);
     writer.writeUint8(gb.envDir || 0);
     writer.writeUint8(gb.envLen || 0);
-    writer.writeUint8(gb.soundLen || 0);
+    writer.writeUint8(gb.soundLen ?? 64); // 64 = no limit, the default of instrument.h; 0 cuts the note to a click
     writer.writeUint8(gb.softEnv ? 1 : 0);
     writer.writeUint8(gb.alwaysInit ? 1 : 0);
     writer.writeUint8(0); // doubleWave (not in our type, default 0)
@@ -483,6 +484,10 @@ export function encodeFurnaceInstrument(config: FurnaceConfig, name: string = 'I
     writer.writeUint32(n163.waveLen || 0);
     writer.writeUint8(n163.waveMode || 0);
     writer.writeUint8(n163.perChPos ? 1 : 0);
+    if (n163.perChPos) {
+      const { chPos, chLen } = n163ChannelWaves(n163);
+      for (const v of [...chPos, ...chLen]) writer.writeUint8(v);
+    }
   }
 
   if (insType === DIV_INS_FDS && config.fds) {

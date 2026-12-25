@@ -48,6 +48,7 @@ import { FurnaceMacroType } from '@typedefs/instrument';
 import { SNESPanel, SNESEchoPanel } from './SNESPanels';
 import { SID3Panel } from './SID3Panel';
 import { SNES_MACRO_LABELS } from '@/lib/furnace/snesDsp';
+import { n163ChannelWaves } from '@/lib/furnace/n163Channels';
 import { chipMacroProfile, NEOGEO_MACRO_PROFILES, macroCode } from '@/lib/furnace/chipMacroProfiles';
 import { WaveMorphPanel, appendMorphSequence, WAVE_LIST_MAX } from './wavetable';
 import { AYPanel } from './AYPanel';
@@ -640,12 +641,9 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
       {(synthType === 'FurnaceSID3' || config.sid3) && (<SID3Panel config={config} onChange={pushLiveUpdate} />)}
       {config.fixedDrums != null && (<OPLDrumPanel config={config} onChange={pushLiveUpdate} />)}
 
-      {/* PSG / PULSE PANEL (for other PSG chips) */}
+      {/* Other PSG chips have no record of their own: width, noise and volume shape are macros. */}
       {isNes && <NESPanel config={config} />}
       {showAyPanel && <AYPanel config={config} onChange={onChange} showNoise={neoKind?.id !== 'ssg'} />}
-      {category === "PSG" && !isNes && !showAyPanel && ![5, 10, 24].includes(chipType) && (
-        <PSGPanel config={config} onChange={pushLiveUpdate} />
-      )}
 
       {/* NES DPCM NOTE MAP */}
       {config.nes?.dpcmNoteMap && config.nes.dpcmMap && config.nes.dpcmMap.length > 0 && (
@@ -1070,7 +1068,8 @@ const OperatorCard: React.FC<OperatorCardProps> = ({
 // ============================================================================
 
 // Game Boy Panel - matches Furnace insEdit.cpp GB editor (lines 6991-7243)
-const GB_DEFAULTS = { envVol: 15, envDir: 0, envLen: 2, soundLen: 0, softEnv: false, alwaysInit: true };
+/** The record of a new Furnace Game Boy instrument (instrument.h): what the chip plays without a record. Length 64 is no limit. */
+const GB_DEFAULTS = { envVol: 15, envDir: 0, envLen: 2, soundLen: 64, softEnv: false, alwaysInit: false };
 
 const GBPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceConfig>) => void }> = ({ config, onChange }) => {
   const gb = useMemo(() => ({ ...GB_DEFAULTS, ...config.gb }), [config.gb]);
@@ -1167,7 +1166,6 @@ const GBPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceCo
       </div>
 
       {/* HW Sequence Editor */}
-      {gb.hwSeqEnabled && (
         <div className="col-span-1 md:col-span-2 bg-dark-bgSecondary p-4 rounded-lg border border-accent-primary/30">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
@@ -1231,7 +1229,6 @@ const GBPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceCo
             </div>
           )}
         </div>
-      )}
     </div>
   );
 };
@@ -1586,16 +1583,6 @@ const WaveSynthPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
             >
               Global
             </Button>
-            <Button variant="default" size="sm" data-ui="button" aria-pressed={ws.oneShot}
-              onClick={() => updateWS({ oneShot: !ws.oneShot })}
-              className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
-                ws.oneShot
-                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
-                  : 'bg-dark-bg border-dark-border text-text-muted'
-              }`}
-            >
-              One-Shot
-            </Button>
           </div>
         </div>
       )}
@@ -1919,86 +1906,6 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
   );
 };
 
-// PSG Panel - fixed to use actual config values
-const PSG_DEFAULTS = { duty: 50, width: 50, noiseMode: 'white' as const, attack: 0, decay: 8, sustain: 10, release: 5 };
-
-const PSGPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceConfig>) => void }> = ({ config, onChange }) => {
-  const psg = useMemo(() => ({ ...PSG_DEFAULTS, ...config.psg }), [config.psg]);
-
-  const updatePSG = useCallback((updates: Partial<typeof psg>) => {
-    onChange({ psg: { ...PSG_DEFAULTS, ...config.psg, ...updates } });
-  }, [config.psg, onChange]);
-
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 animate-in fade-in slide-in-from-top-2">
-      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-dark-border">
-        <div className="flex items-center gap-2 mb-4">
-          <Music size={16} className="text-accent-primary" />
-          <h3 className="font-mono text-xs font-bold text-text-primary uppercase">Pulse Control</h3>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <Knob label="DUTY" value={psg.duty} min={0} max={100}
-            onChange={(v) => updatePSG({ duty: Math.round(v) })}
-            size="md" color="#38bdf8" formatValue={(v) => `${Math.round(v)}%`} />
-          <Knob label="WIDTH" value={psg.width} min={0} max={100}
-            onChange={(v) => updatePSG({ width: Math.round(v) })}
-            size="md" color="#0ea5e9" formatValue={(v) => `${Math.round(v)}%`} />
-        </div>
-      </div>
-
-      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-dark-border">
-        <div className="flex items-center gap-2 mb-4">
-          <Activity size={16} className="text-accent-error" />
-          <h3 className="font-mono text-xs font-bold text-text-primary uppercase">Noise Mode</h3>
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="default" size="sm"
-            onClick={() => updatePSG({ noiseMode: 'white' })}
-            className={`py-2 font-mono text-[10px] rounded border transition-colors ${
-              psg.noiseMode === 'white'
-                ? 'bg-accent-primary border-accent-primary text-text-inverse'
-                : 'bg-dark-bg border-dark-border text-text-muted hover:bg-accent-error/10'
-            }`}
-          >
-            WHITE
-          </Button>
-          <Button variant="default" size="sm"
-            onClick={() => updatePSG({ noiseMode: 'periodic' })}
-            className={`py-2 font-mono text-[10px] rounded border transition-colors ${
-              psg.noiseMode === 'periodic'
-                ? 'bg-accent-primary border-accent-primary text-text-inverse'
-                : 'bg-dark-bg border-dark-border text-text-muted hover:bg-accent-error/10'
-            }`}
-          >
-            PERIODIC
-          </Button>
-        </div>
-      </div>
-
-      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-dark-border">
-        <div className="flex items-center gap-2 mb-4">
-          <Settings size={16} className="text-accent-success" />
-          <h3 className="font-mono text-xs font-bold text-text-primary uppercase">Envelope</h3>
-        </div>
-        <div className="flex justify-between gap-2">
-          <Knob label="ATK" value={psg.attack} min={0} max={15}
-            onChange={(v) => updatePSG({ attack: Math.round(v) })}
-            size="sm" color="#34d399" formatValue={(v) => String(Math.round(v))} />
-          <Knob label="DEC" value={psg.decay} min={0} max={15}
-            onChange={(v) => updatePSG({ decay: Math.round(v) })}
-            size="sm" color="#10b981" formatValue={(v) => String(Math.round(v))} />
-          <Knob label="SUS" value={psg.sustain} min={0} max={15}
-            onChange={(v) => updatePSG({ sustain: Math.round(v) })}
-            size="sm" color="#059669" formatValue={(v) => String(Math.round(v))} />
-          <Knob label="REL" value={psg.release} min={0} max={15}
-            onChange={(v) => updatePSG({ release: Math.round(v) })}
-            size="sm" color="#047857" formatValue={(v) => String(Math.round(v))} />
-        </div>
-      </div>
-    </div>
-  );
-};
-
 // PCM Panel - fixed to use actual config values
 const PCM_DEFAULTS = { sampleRate: 44100, loopStart: 0, loopEnd: 65535, loopPoint: 0, bitDepth: 8, loopEnabled: false };
 
@@ -2149,6 +2056,7 @@ const N163Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
     onChange({ n163: { ...N163_DEFAULTS, ...config.n163, ...updates } });
   }, [config.n163, onChange]);
 
+  const channelWaves = n163ChannelWaves(n163);
   const waveModes = ['Load on playback', 'Load when changed', 'Load on note-on', 'Manual write'];
 
   return (
@@ -2203,15 +2111,15 @@ const N163Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
               <span className="text-[9px] text-text-muted font-mono block mb-2">Per-Channel Wave Position / Length</span>
               <div className="grid grid-cols-8 gap-1">
                 {Array.from({ length: 8 }, (_, ch) => {
-                  const pos = n163.chPos?.[ch] ?? 0;
-                  const len = n163.chLen?.[ch] ?? 0;
+                  const pos = channelWaves.chPos[ch];
+                  const len = channelWaves.chLen[ch];
                   return (
                     <div key={ch} className="flex flex-col items-center gap-1 p-1 rounded bg-dark-bg border border-dark-border">
                       <span className="text-[8px] text-accent-success font-mono">CH{ch + 1}</span>
                       <input
                         type="number" value={pos} min={0} max={255}
                         onChange={(e) => {
-                          const arr = [...(n163.chPos ?? [0,0,0,0,0,0,0,0])];
+                          const arr = [...channelWaves.chPos];
                           arr[ch] = Math.max(0, Math.min(255, parseInt(e.target.value) || 0));
                           updateN163({ chPos: arr });
                         }}
@@ -2221,7 +2129,7 @@ const N163Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
                       <input
                         type="number" value={len} min={0} max={252} step={4}
                         onChange={(e) => {
-                          const arr = [...(n163.chLen ?? [0,0,0,0,0,0,0,0])];
+                          const arr = [...channelWaves.chLen];
                           arr[ch] = Math.max(0, Math.min(252, (parseInt(e.target.value) || 0) & ~3));
                           updateN163({ chLen: arr });
                         }}
@@ -2288,16 +2196,6 @@ const FDSPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
                 }`}
               >
                 Init Mod Table from Wave
-              </Button>
-              <Button variant="default" size="sm"
-                onClick={() => updateFDS({ compat: !fds.compat })}
-                className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
-                  fds.compat
-                    ? 'bg-accent-primary border-accent-primary text-text-inverse'
-                    : 'bg-dark-bg border-dark-border text-text-muted'
-                }`}
-              >
-                Compat Mode
               </Button>
             </div>
           </div>
@@ -2743,8 +2641,8 @@ const SID2Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
 
 function getChipCategory(id: number): "FM" | "PSG" | "Wavetable" | "PCM" | "Other" {
   if ([0, 1, 2, 11, 13, 14, 22, 23, 26, 47, 48].includes(id)) return "FM";
-  if ([3, 4, 5, 12, 15, 16, 17, 18, 33, 34, 35, 43, 44].includes(id)) return "PSG";
-  if ([6, 7, 8, 9, 19, 36, 37, 38].includes(id)) return "Wavetable";
+  if ([3, 4, 5, 12, 15, 17, 18, 33, 34, 35, 36, 43, 44].includes(id)) return "PSG";
+  if ([6, 7, 8, 9, 16, 19, 37, 38, 55].includes(id)) return "Wavetable";
   if ([10, 20, 21, 24, 25, 27, 28, 29, 30, 31, 32, 39, 40, 41, 42].includes(id)) return "PCM";
   return "Other";
 }

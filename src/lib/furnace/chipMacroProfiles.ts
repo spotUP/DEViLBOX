@@ -200,12 +200,113 @@ export const AY_MACRO_PROFILE: ChipMacroProfile = {
   note: 'PT3 keeps loops, speed and delay, not release points. Envelope macros use their first step per note on ZX.',
 };
 
-/** Profile for a Furnace synth type, or null when the chip has no native-player profile. */
+const range = (max: number): MacroRange => ({ min: 0, max, bipolar: false });
+const signed = (min: number, max: number): MacroRange => ({ min, max, bipolar: true });
+
+/** The macros every tone chip reads. */
+const TONE_LABELS = { [FurnaceMacroType.VOL]: 'Volume', [FurnaceMacroType.ARP]: 'Arpeggio', [FurnaceMacroType.PITCH]: 'Pitch' } as const;
+const toneRanges = (volume: number) => ({
+  [FurnaceMacroType.VOL]: range(volume), [FurnaceMacroType.ARP]: signed(-24, 24), [FurnaceMacroType.PITCH]: signed(-128, 127),
+});
+
+/**
+ * Chips without a native player: exactly the macros the chip core reads in its tick (`std.<name>.had` in
+ * third-party/furnace-master/src/engine/platform). The editor offered all 22 types on every chip, and those the core
+ * never reads did nothing.
+ */
+const SID_MACRO_PROFILE: ChipMacroProfile = { // c64.cpp
+  labels: {
+    ...TONE_LABELS, [FurnaceMacroType.DUTY]: 'Pulse Width', [FurnaceMacroType.WAVE]: 'Waveform (1 triangle, 2 saw, 4 pulse, 8 noise)',
+    [FurnaceMacroType.ALG]: 'Filter Cutoff', [FurnaceMacroType.EX1]: 'Filter Mode (1 low, 2 band, 4 high, 8 voice 3 off)', [FurnaceMacroType.EX2]: 'Filter Resonance',
+    [FurnaceMacroType.EX3]: 'Filter On', [FurnaceMacroType.EX4]: 'Special (1 gate, 2 sync, 4 ring, 8 test)',
+    [FurnaceMacroType.EX5]: 'Attack', [FurnaceMacroType.EX6]: 'Decay', [FurnaceMacroType.EX7]: 'Sustain', [FurnaceMacroType.EX8]: 'Release',
+  },
+  ranges: {
+    ...toneRanges(15), [FurnaceMacroType.DUTY]: range(4095), [FurnaceMacroType.WAVE]: range(15), [FurnaceMacroType.ALG]: range(2047),
+    [FurnaceMacroType.EX1]: range(15), [FurnaceMacroType.EX2]: range(15), [FurnaceMacroType.EX3]: range(1), [FurnaceMacroType.EX4]: range(15),
+    [FurnaceMacroType.EX5]: range(15), [FurnaceMacroType.EX6]: range(15), [FurnaceMacroType.EX7]: range(15), [FurnaceMacroType.EX8]: range(15),
+  },
+};
+const CHIP_CORE_MACRO_PROFILES: Readonly<Record<string, ChipMacroProfile>> = {
+  FurnaceC64: SID_MACRO_PROFILE,
+  FurnaceSID6581: SID_MACRO_PROFILE,
+  FurnaceSID8580: SID_MACRO_PROFILE,
+  FurnaceN163: { // n163.cpp
+    labels: { ...TONE_LABELS, [FurnaceMacroType.DUTY]: 'Wave Position', [FurnaceMacroType.WAVE]: 'Waveform', [FurnaceMacroType.EX1]: 'Wave Length' },
+    ranges: { ...toneRanges(15), [FurnaceMacroType.DUTY]: range(255), [FurnaceMacroType.WAVE]: range(255), [FurnaceMacroType.EX1]: range(252) },
+  },
+  FurnaceFDS: { // fds.cpp
+    labels: {
+      ...TONE_LABELS, [FurnaceMacroType.WAVE]: 'Waveform', [FurnaceMacroType.EX1]: 'Modulation Depth', [FurnaceMacroType.EX2]: 'Modulation Speed', [FurnaceMacroType.EX3]: 'Modulation Position',
+    },
+    ranges: { ...toneRanges(32), [FurnaceMacroType.WAVE]: range(255), [FurnaceMacroType.EX1]: range(63), [FurnaceMacroType.EX2]: range(4095), [FurnaceMacroType.EX3]: range(127) },
+  },
+  FurnaceVIC: { // vic20.cpp
+    labels: { ...TONE_LABELS, [FurnaceMacroType.DUTY]: 'On and Off', [FurnaceMacroType.WAVE]: 'Waveform' },
+    ranges: { ...toneRanges(15), [FurnaceMacroType.DUTY]: range(1), [FurnaceMacroType.WAVE]: range(15) },
+  },
+  FurnaceNAMCO: { // namcowsg.cpp; its noise, pan and rear pan macros belong to other models of the chip
+    labels: { ...TONE_LABELS, [FurnaceMacroType.WAVE]: 'Waveform' },
+    ranges: { ...toneRanges(15), [FurnaceMacroType.WAVE]: range(255) },
+  },
+  FurnacePCE: { // pce.cpp
+    labels: {
+      ...TONE_LABELS, [FurnaceMacroType.DUTY]: 'Noise (channels 5 and 6)', [FurnaceMacroType.WAVE]: 'Waveform',
+      [FurnaceMacroType.PAN_L]: 'Pan Left', [FurnaceMacroType.PAN_R]: 'Pan Right', [FurnaceMacroType.PHASE_RESET]: 'Phase Reset',
+    },
+    ranges: {
+      ...toneRanges(31), [FurnaceMacroType.DUTY]: range(1), [FurnaceMacroType.WAVE]: range(255),
+      [FurnaceMacroType.PAN_L]: range(15), [FurnaceMacroType.PAN_R]: range(15), [FurnaceMacroType.PHASE_RESET]: range(1),
+    },
+  },
+  FurnaceSCC: { // scc.cpp
+    labels: { ...TONE_LABELS, [FurnaceMacroType.WAVE]: 'Waveform' },
+    ranges: { ...toneRanges(15), [FurnaceMacroType.WAVE]: range(255) },
+  },
+  FurnaceSNES: { // snes.cpp
+    labels: {
+      ...TONE_LABELS, [FurnaceMacroType.DUTY]: 'Noise Frequency', [FurnaceMacroType.WAVE]: 'Waveform',
+      [FurnaceMacroType.PAN_L]: 'Pan Left', [FurnaceMacroType.PAN_R]: 'Pan Right',
+      [FurnaceMacroType.EX1]: 'Special (1 noise, 2 echo, 4 pitch modulation, 8 invert right, 16 invert left)',
+      [FurnaceMacroType.EX2]: 'Gain (0 to 127 direct, 128 fall, 160 fall by curve, 192 rise, 224 rise by curve)',
+    },
+    ranges: {
+      ...toneRanges(127), [FurnaceMacroType.DUTY]: range(31), [FurnaceMacroType.WAVE]: range(255),
+      [FurnaceMacroType.PAN_L]: range(127), [FurnaceMacroType.PAN_R]: range(127), [FurnaceMacroType.EX1]: range(31), [FurnaceMacroType.EX2]: range(255),
+    },
+  },
+  FurnaceSID3: { // sid3.cpp
+    labels: {
+      ...TONE_LABELS, [FurnaceMacroType.DUTY]: 'Pulse Width',
+      [FurnaceMacroType.WAVE]: 'Waveform (1 triangle, 2 saw, 4 pulse, 8 noise, 16 special; wave channel: wave number)',
+      [FurnaceMacroType.ALG]: 'Special Wave', [FurnaceMacroType.EX1]: 'Modulation (1 phase, 2 sync, 4 ring)',
+      [FurnaceMacroType.FB]: 'Phase Modulation Source', [FurnaceMacroType.FMS]: 'Ring Modulation Source', [FurnaceMacroType.AMS]: 'Sync Source',
+      [FurnaceMacroType.PAN_L]: 'Pan Left', [FurnaceMacroType.PAN_R]: 'Pan Right', [FurnaceMacroType.PHASE_RESET]: 'Phase Reset',
+      [FurnaceMacroType.EX2]: 'Attack', [FurnaceMacroType.EX3]: 'Decay', [FurnaceMacroType.EX4]: 'Sustain', [FurnaceMacroType.EX5]: 'Sustain Rate',
+      [FurnaceMacroType.EX6]: 'Release', [FurnaceMacroType.EX7]: 'Noise Feedback Bits', [FurnaceMacroType.EX8]: 'Wave Mix Mode',
+    },
+    ranges: {
+      ...toneRanges(255), [FurnaceMacroType.DUTY]: range(65535), [FurnaceMacroType.WAVE]: range(255), [FurnaceMacroType.ALG]: range(57),
+      [FurnaceMacroType.EX1]: range(7), [FurnaceMacroType.FB]: range(6), [FurnaceMacroType.FMS]: range(7), [FurnaceMacroType.AMS]: range(6),
+      [FurnaceMacroType.PAN_L]: range(255), [FurnaceMacroType.PAN_R]: range(255), [FurnaceMacroType.PHASE_RESET]: range(1),
+      [FurnaceMacroType.EX2]: range(255), [FurnaceMacroType.EX3]: range(255), [FurnaceMacroType.EX4]: range(255), [FurnaceMacroType.EX5]: range(255),
+      [FurnaceMacroType.EX6]: range(255), [FurnaceMacroType.EX7]: range(0x3fffffff), [FurnaceMacroType.EX8]: range(4),
+    },
+    valueNames: { [FurnaceMacroType.EX8]: ['8580 SID', 'Bitwise AND', 'Bitwise OR', 'Bitwise XOR', 'Sum of the Signals'] },
+  },
+  FurnaceVERA: { // vera.cpp
+    labels: { ...TONE_LABELS, [FurnaceMacroType.DUTY]: 'Pulse Width', [FurnaceMacroType.WAVE]: 'Waveform', [FurnaceMacroType.PAN_L]: 'Pan (1 right, 2 left, 3 both)' },
+    ranges: { ...toneRanges(63), [FurnaceMacroType.DUTY]: range(63), [FurnaceMacroType.WAVE]: range(3), [FurnaceMacroType.PAN_L]: range(3) },
+    valueNames: { [FurnaceMacroType.WAVE]: ['Pulse', 'Saw', 'Triangle', 'Noise'] },
+  },
+};
+
+/** Profile for a Furnace synth type, or null when the chip has none (every macro type is offered). */
 export function chipMacroProfile(synthType: string | undefined): ChipMacroProfile | null {
   if (synthType === 'FurnaceNES') return NES_MACRO_PROFILE;
   if (synthType === 'FurnaceGB') return GB_MACRO_PROFILE;
   if (synthType === 'FurnaceAY') return AY_MACRO_PROFILE;
-  return null;
+  return (synthType && CHIP_CORE_MACRO_PROFILES[synthType]) || null;
 }
 
 /** Macro slot: imported and preset macros carry `code`, editor-made ones `type` (the encoder reads code first). */

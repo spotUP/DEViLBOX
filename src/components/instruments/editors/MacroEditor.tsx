@@ -757,8 +757,9 @@ export const MacroListEditor: React.FC<MacroListEditorProps> = ({
     onChange(newMacros);
   };
 
-  // Types not yet added
+  // Types not yet added. No Furnace chip reads macros 20 and 21 (ex9 and ex10 in the engine).
   const availableTypes = Object.entries(typeNames)
+    .filter(([typeNum]) => parseInt(typeNum) !== FurnaceMacroType.FMS2 && parseInt(typeNum) !== FurnaceMacroType.AMS2)
     .filter(([typeNum]) => macroTypeShown(parseInt(typeNum), types, hideTypes))
     .filter(([typeNum]) => !macros.some(m => macroCode(m) === parseInt(typeNum)))
     .map(([typeNum, name]) => ({ type: parseInt(typeNum), name }));

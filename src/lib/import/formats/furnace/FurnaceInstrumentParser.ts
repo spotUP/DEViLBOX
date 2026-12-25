@@ -4,6 +4,7 @@
  * Handles both INS2/FINS (new) and INST (old) instrument formats.
  */
 
+import { n163ChannelWaves } from '@/lib/furnace/n163Channels';
 import { BinaryReader } from '../../../../utils/BinaryReader';
 import type { FurnaceConfig, FurnaceOperatorConfig } from '../../../../types/instrument';
 import { DEFAULT_FURNACE } from '../../../../types/instrument';
@@ -1610,8 +1611,8 @@ export function encodeInstrumentAsINS2(inst: FurnaceInstrument, formatVersion: n
     writeUint8(n.waveMode);
     writeUint8(n.perChanPos ? 1 : 0);
     if (n.perChanPos) { // the 16 bytes readFeatureN1 takes when the flag is set
-      for (let i = 0; i < 8; i++) writeUint8(n.chPos?.[i] ?? 0);
-      for (let i = 0; i < 8; i++) writeUint8(n.chLen?.[i] ?? 0);
+      const { chPos, chLen } = n163ChannelWaves(n);
+      for (const v of [...chPos, ...chLen]) writeUint8(v);
     }
     endFeature(lenPos);
   }

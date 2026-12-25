@@ -168,6 +168,9 @@ const PLATFORM_CHANNELS: Record<number, string[]> = {
   [FurnaceDispatchPlatform.DAVE]: ['CH1', 'CH2', 'CH3', 'NOI'],
 };
 
+/** Its volume is an output level of four steps, not an envelope. */
+const GB_WAVE_CHANNEL = 2;
+
 export interface FurnaceDispatchSynthOptions {
   /** The instrument came from a loaded module — see `moduleIns2Of`. */
   fromModule?: boolean;
@@ -191,6 +194,8 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
   private chipKey: number;
   /** Furnace chipType of the uploaded instrument; picks OPNB SSG channels for the tone-mode reset. */
   private previewChipType: number | undefined;
+  /** Start level of the Game Boy's hardware envelope, when the uploaded instrument uses it. */
+  private gbEnvelopeStart: number | undefined;
   /** midiNote -> chip channel; `liveChip` = the chip a live note is held on (liveVoices.ts), unset for a song's note. */
   private activeNotes: Map<number, { chan: number; key: number; liveChip?: number }> = new Map();
   /** Set while the next notes are live ones: their chip, and their home channel with its equals. */
@@ -372,6 +377,8 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
       source = own.config;
     }
     const fitted = fitFmToChip(this.injectChipRequiredMacros(source), correctChipType);
+    const { gb } = source;
+    this.gbEnvelopeStart = this.platformType === FurnaceDispatchPlatform.GB && gb && !gb.softEnv ? gb.envVol : undefined;
     const enriched = ownInsType === undefined ? fitted : { ...fitted, divInsType: ownVoiceInsType(fitted.divInsType, ownInsType) };
 
     // Encode from config using our encoder
@@ -1202,7 +1209,9 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
 
     // Set volume based on velocity
     const maxVol = maxVolumeOfChannel(chipKeyPlatform(this.chipKey), chan);
-    const vol = Math.round(velocity * maxVol);
+    // The Game Boy takes the volume command as the start level of its hardware envelope, in place of the instrument's own.
+    const fullVol = this.gbEnvelopeStart !== undefined && chan !== GB_WAVE_CHANNEL ? this.gbEnvelopeStart : maxVol;
+    const vol = Math.round(velocity * fullVol);
     this.engine.setVolume(chan, vol, this.chipKey, _time);
 
     this.engine.noteOn(chan, dispatchNoteOfMidi(midiNote), this.chipKey, _time);

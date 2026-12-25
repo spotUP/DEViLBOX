@@ -3836,6 +3836,12 @@ void furnace_dispatch_set_instrument_full(int handle, int insIndex, unsigned cha
         ins->n163.waveLen = *(int*)(chip + 8);
         ins->n163.waveMode = chip[12];
         ins->n163.perChanPos = chip[13] != 0;
+        if (ins->n163.perChanPos && chipOffset + 30 <= (unsigned int)dataLen) {
+          for (int i = 0; i < 8; i++) {
+            ins->n163.wavePosCh[i] = chip[14 + i];
+            ins->n163.waveLenCh[i] = chip[22 + i];
+          }
+        }
         break;
 
       case DIV_INS_FDS:

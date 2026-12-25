@@ -85,7 +85,6 @@ export const FURNACE_WAVESYNTH_LAYOUT: SynthPanelLayout = {
       label: 'FLAGS',
       controls: [
         { type: 'toggle', key: 'global', label: 'GLOBAL', labels: ['OFF', 'ON'] },
-        { type: 'toggle', key: 'oneShot', label: 'ONE-SHOT', labels: ['OFF', 'ON'] },
       ],
     },
   ],

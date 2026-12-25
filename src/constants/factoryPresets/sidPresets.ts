@@ -1,14 +1,14 @@
 /**
  * Preset banks for the SID synths: C64SID, FurnaceC64, FurnaceSID6581, FurnaceSID8580 (one recipe list, the filter
- * cutoff fitted per chip model) and FurnaceSID3 (macros only: the instrument encoder writes no SID3 block, so the
- * chip's own instrument defaults apply and every sound is shaped by macros).
+ * cutoff fitted per chip model) and FurnaceSID3 (the voice in the instrument's own SID3 record, which the panel edits;
+ * macros only for what moves).
  *
- * Only fields the engine applies are used: the c64 block as FurnaceInstrumentEncoder writes it and the macros the
+ * Only fields the engine applies are used: the c64 and sid3 blocks as FurnaceInstrumentEncoder writes it and the macros the
  * platforms read each tick (third-party/furnace-master/src/engine/platform/c64.cpp, sid3.cpp). Ring modulation and
  * hard sync are left out: they need a second voice, and a preset plays one.
  * Render check: __tests__/sidPresets.test.ts. Nobody has listened to these yet.
  */
-import type { InstrumentPreset, FurnaceMacro, FurnaceC64Config, SynthType } from '../../types/instrument';
+import type { InstrumentPreset, FurnaceMacro, FurnaceC64Config, FurnaceSID3Config, SynthType } from '../../types/instrument';
 import type { SynthPreset } from '../synthPresets/types';
 import { FurnaceChipType } from '../../engine/chips/FurnaceChipEngine';
 
@@ -18,8 +18,7 @@ export type SidBankSynthType = 'C64SID' | 'FurnaceC64' | 'FurnaceSID6581' | 'Fur
 type Preset = InstrumentPreset['config'];
 
 // Macro slots (DIV_MACRO_* order, the order the encoder writes them in)
-const ARP = 1, DUTY = 2, WAVE = 3, PITCH = 4, EX2 = 6, EX3 = 7, ALG = 8, PAN_L = 12, PAN_R = 13,
-  EX4 = 15, EX5 = 16, EX6 = 17, EX8 = 19;
+const ARP = 1, DUTY = 2, WAVE = 3, PITCH = 4, ALG = 8, PAN_L = 12, PAN_R = 13;
 
 const DIV_INS_SID3 = 66;
 const TRI = 1, SAW = 2, PUL = 4, NOI = 8, SPECIAL = 16;
@@ -230,18 +229,18 @@ const SID3_RECIPES: Sid3Recipe[] = [
 // Volume 0 dB: the SID3 output is about a third of the C64's at the same level.
 function sid3Preset(r: Sid3Recipe): Preset {
   const [a, d, s, sr, rel] = r.adsr;
-  // One-step macros set the voice at note-on: the encoder has no SID3 block to carry them.
-  const macros: FurnaceMacro[] = [
-    macro(EX2, [a]), macro(EX3, [d]), macro(EX4, [s]), macro(EX5, [sr]), macro(EX6, [rel]),
-    macro(EX8, [r.mix ?? 0]),
-    ...(r.special !== undefined ? [macro(ALG, [r.special])] : []),
-    ...(r.duty !== undefined ? [macro(DUTY, [r.duty])] : []),
-    ...(r.macros ?? []),
-  ];
-  if (!macros.some((m) => m.code === WAVE)) macros.push(macro(WAVE, [r.wave]));
+  // The voice goes in the record, never in one-step macros: a macro overrides the record on the first tick, and the
+  // panel edits the record, so its wave, envelope, mix and width controls did nothing on these presets.
+  const sid3: FurnaceSID3Config = {
+    triOn: (r.wave & TRI) !== 0, sawOn: (r.wave & SAW) !== 0, pulseOn: (r.wave & PUL) !== 0, noiseOn: (r.wave & NOI) !== 0,
+    specialWaveOn: (r.wave & SPECIAL) !== 0, specialWave: r.special ?? 0,
+    a, d, s, sr, r: rel, mixMode: r.mix ?? 0, duty: r.duty ?? 32768, dutyIsAbs: true, resetDuty: false,
+    ringMod: false, oscSync: false, phaseMod: false, ringModSource: 0, syncSource: 0, phaseModSource: 0,
+    oneBitNoise: false, separateNoisePitch: false, doWavetable: false, phaseInv: 0, feedback: 0, filters: [],
+  };
   return {
     type: 'synth' as const, name: r.name, synthType: 'FurnaceSID3' as const, volume: r.volume ?? 0, pan: 0, effects: [],
-    furnace: { chipType: FurnaceChipType.SID, divInsType: DIV_INS_SID3, macros },
+    furnace: { chipType: FurnaceChipType.SID, divInsType: DIV_INS_SID3, sid3, macros: r.macros ?? [] },
   };
 }
 

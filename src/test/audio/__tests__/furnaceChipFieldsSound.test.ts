@@ -9,7 +9,8 @@ import { cleanup, fireEvent, render as renderDom, screen } from '@testing-librar
 import { installRealWebAudio, letEnginesStart, realDelay, resolveWorkletsFromPublic, servePublicToFetch } from '../realWebAudio';
 import { SYNTH_TO_DISPATCH } from '@engine/furnace-dispatch/synthPlatforms';
 import { presetFurnace } from '@lib/furnace/presetFurnace';
-import type { FurnaceConfig, FurnaceMacro, FurnaceSID3Config, FurnaceWaveSynthConfig, SynthType } from '@typedefs/instrument';
+import { getInitialConfig } from '@stores/instrument/presetOps';
+import type { FurnaceC64Config, FurnaceConfig, FurnaceMacro, FurnaceSID3Config, FurnaceWaveSynthConfig, SynthType } from '@typedefs/instrument';
 
 type Deps = {
   setContext: typeof import('@/utils/audio-context').setDevilboxAudioContext;
@@ -33,8 +34,8 @@ beforeAll(async () => {
   };
 }, 120_000);
 
-/** C4 held to the end, on a fresh chip. */
-async function play(synthType: SynthType, change: Partial<FurnaceConfig>): Promise<Float32Array> {
+/** C4 held to the end, on a fresh chip; `beside` is a second instrument that holds G3 on the same chip. */
+async function play(synthType: SynthType, change: Partial<FurnaceConfig>, beside?: Partial<FurnaceConfig>): Promise<Float32Array> {
   const furnace: FurnaceConfig = { ...presetFurnace(synthType, {}), ...change };
   const ctx = new OfflineAudioContext(2, RATE * SECONDS, RATE);
   const resumeRender = letEnginesStart(ctx);
@@ -43,15 +44,26 @@ async function play(synthType: SynthType, change: Partial<FurnaceConfig>): Promi
   synth.setFurnaceInstrumentIndex(513);
   await Promise.race([synth.uploadInstrumentFromConfig(furnace as unknown as Record<string, unknown>, 'Test'), realDelay(8000)]);
   await Promise.race([synth.ready, realDelay(8000)]);
+  const second = beside && { synth: new d.Synth(SYNTH_TO_DISPATCH[synthType]), furnace: { ...presetFurnace(synthType, {}), ...beside } as FurnaceConfig };
+  if (second) {
+    second.synth.setFurnaceInstrumentIndex(514);
+    await Promise.race([second.synth.uploadInstrumentFromConfig(second.furnace as unknown as Record<string, unknown>, 'Second'), realDelay(8000)]);
+    await Promise.race([second.synth.ready, realDelay(8000)]);
+  }
   d.Engine.getInstance().getOrCreateSharedGain()?.connect(ctx.destination);
   void ctx.suspend(NOTE_ON).then(async () => {
     synth.setSongChannel(100, furnace);
     synth.triggerAttack('C4', NOTE_ON, 1);
+    if (second) {
+      second.synth.setSongChannel(101, second.furnace);
+      second.synth.triggerAttack('G3', NOTE_ON, 1);
+    }
     await realDelay(20);
     await resumeRender();
   });
   const out = await ctx.startRendering();
   const [l, r] = [out.getChannelData(0), out.getChannelData(1)];
+  second?.synth.dispose();
   synth.dispose();
   return l.map((v, i) => (v + r[i]) / 2);
 }
@@ -105,6 +117,27 @@ describe('the wave synth section', () => {
     }, 60_000);
 });
 
+describe('an N163 instrument with its own waves', () => {
+  it('plays the wave its Wave knob names', async () => {
+    const wavetables = [0, 1].map((id) => ({ id, max: 15, data: Array.from({ length: 32 }, (_, i) => (id ? (Math.floor(i / 2) % 2) * 15 : Math.floor(i / 2))) }));
+    const n163 = { wave: 0, wavePos: 0, waveLen: 32, waveMode: 3, perChPos: false };
+    const first = await play('FurnaceN163', { n163, wavetables }), second = await play('FurnaceN163', { n163: { ...n163, wave: 1 }, wavetables });
+    expect(level(first, 0.15, 0.55)).toBeGreaterThan(SILENT_DB);
+    expect(level(second, 0.15, 0.55)).toBeGreaterThan(SILENT_DB);
+    expect(apart(first, second)).toBeGreaterThan(2);
+  }, 60_000);
+});
+
+describe('a Game Boy instrument', () => {
+  it('starts its hardware envelope at the Envelope Volume', async () => {
+    const gb = { envVol: 15, envDir: 0, envLen: 0, soundLen: 64, softEnv: false, alwaysInit: false };
+    const loud = level(await play('FurnaceGB', { gb }), 0.15, 0.55), soft = level(await play('FurnaceGB', { gb: { ...gb, envVol: 5 } }), 0.15, 0.55);
+    console.info(`[gb] envelope start 15: ${loud.toFixed(1)} dB, 5: ${soft.toFixed(1)} dB`);
+    expect(soft).toBeGreaterThan(SILENT_DB);
+    expect(loud - soft).toBeGreaterThan(6);
+  }, 60_000);
+});
+
 describe('a SNES instrument with no sample chosen', () => {
   it.each(['Use Note Map', 'Use Wavetable'])('still sounds after %s', async (name) => {
     let change: Partial<FurnaceConfig> = {};
@@ -155,5 +188,43 @@ describe('a SID3 instrument', () => {
     expect(row.triangle).toBeGreaterThan(2);
     expect(row.filtered).toBeGreaterThan(2);
     expect(row.wavetable).toBeGreaterThan(SILENT_DB);
+  }, 60_000);
+});
+
+describe('a new SID3 instrument with its factory preset', () => {
+  it('is heard to change when the panel changes its waves and envelope', async () => {
+    const furnace = getInitialConfig('FurnaceSID3').furnace!;
+    const edit = (change: Partial<FurnaceSID3Config>) => play('FurnaceSID3', { ...furnace, sid3: { filters: [], ...furnace.sid3, ...change } as FurnaceSID3Config });
+    const saw = await edit({ sawOn: true, specialWaveOn: false }), noSaw = await edit({ sawOn: false, triOn: true, specialWaveOn: false });
+    const slow = await edit({ sawOn: true, specialWaveOn: false, a: 180 });
+    const row = { saw: level(saw, 0.15, 0.55), wave: apart(saw, noSaw), attack: level(saw, 0.05, 0.1) - level(slow, 0.05, 0.1) };
+    console.info(`[sid3 preset] ${JSON.stringify(row)}`);
+    expect(row.saw).toBeGreaterThan(SILENT_DB);
+    expect(row.wave).toBeGreaterThan(2);
+    expect(row.attack).toBeGreaterThan(3);
+  }, 60_000);
+});
+
+describe('controls that need a partner', () => {
+  it('Parameter 1 of the phase modulation wave synth is heard when Parameter 2 is above zero', async () => {
+    const waves = [0, 1].map((id) => ({ id, max: 15, data: Array.from({ length: 32 }, (_, i) => (id ? i >> 1 : i < 16 ? 15 : 0)) }));
+    const ws: FurnaceWaveSynthConfig = { enabled: true, wave1: 0, wave2: 1, rateDivider: 1, effect: 136, oneShot: false, global: false, speed: 7, param1: 4, param2: 200, param3: 0, param4: 0 };
+    const slow = await play('FurnaceN163', { wavetables: waves, ws }), fast = await play('FurnaceN163', { wavetables: waves, ws: { ...ws, param1: 64 } });
+    console.info(`[wave synth parameter 1] ${apart(slow, fast).toFixed(2)} dB apart`);
+    expect(apart(slow, fast)).toBeGreaterThan(1);
+  }, 60_000);
+
+  it('Oscillator Sync of a C64 voice is heard when voice 3 sounds, and does nothing alone', async () => {
+    const c64: FurnaceC64Config = {
+      triOn: false, sawOn: true, pulseOn: false, noiseOn: false, a: 0, d: 0, s: 15, r: 0, duty: 2048, ringMod: false, oscSync: false,
+      toFilter: false, initFilter: false, filterCutoff: 0, filterResonance: 0, filterLP: false, filterBP: false, filterHP: false, filterCh3Off: false,
+      dutyIsAbs: true, filterIsAbs: true, noTest: false, resetDuty: true,
+    };
+    const synced = { c64: { ...c64, oscSync: true } }, voice3 = { c64, previewChannel: 2 };
+    const alone = apart(await play('FurnaceC64', { c64 }), await play('FurnaceC64', synced));
+    const together = apart(await play('FurnaceC64', { c64 }, voice3), await play('FurnaceC64', synced, voice3));
+    console.info(`[c64 sync] alone ${alone.toFixed(2)} dB, with voice 3 ${together.toFixed(2)} dB`);
+    expect(alone).toBeLessThan(0.5);
+    expect(together).toBeGreaterThan(2);
   }, 60_000);
 });
