@@ -173,7 +173,8 @@ psy_dsp_big_beat_t psy_audio_player_realbpm(const psy_audio_Player*);
 INLINE void psy_audio_player_setticksperbeat(psy_audio_Player* self,
 	uintptr_t ticks)
 {
-	psy_audio_sequencer_set_extra_ticks_per_beat(&self->sequencer, ticks);
+	/* DEViLBOX: upstream set the extra ticks here */
+	psy_audio_sequencer_set_ticks_per_beat(&self->sequencer, ticks);
 	if (self->song) {
 		self->song->properties.tpb = ticks;
 	}

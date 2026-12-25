@@ -107,7 +107,7 @@ target_link_options(CpsycleEdit PRIVATE
     "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]"
     "SHELL:-s EXPORT_ES6=1"
     "SHELL:-s EXPORT_NAME='createCpsycleEdit'"
-    "SHELL:-s EXPORTED_FUNCTIONS=['_malloc','_free','_cpsycle_init','_cpsycle_stop','_cpsycle_render','_cpsycle_set_sample_rate','_cpsycle_get_bpm','_cpsycle_get_lines_per_beat','_cps_grid_open','_cps_grid_close','_cps_grid_channels','_cps_grid_order_length','_cps_grid_order','_cps_grid_pattern_count','_cps_grid_pattern_rows','_cps_grid_pattern','_cps_edit_set','_cps_edit_key','_cps_edit_save','_cps_edit_saved_ptr','_cps_rowlog_enable','_cps_rowlog_count','_cps_rowlog_record_size','_cps_rowlog_ptr']"
+    "SHELL:-s EXPORTED_FUNCTIONS=['_malloc','_free','_cpsycle_init','_cpsycle_stop','_cpsycle_render','_cpsycle_set_sample_rate','_cpsycle_get_bpm','_cpsycle_get_tick_share','_cpsycle_get_lines_per_beat','_cps_grid_open','_cps_grid_close','_cps_grid_channels','_cps_grid_order_length','_cps_grid_order','_cps_grid_pattern_count','_cps_grid_pattern_rows','_cps_grid_pattern','_cps_edit_set','_cps_edit_key','_cps_edit_save','_cps_edit_saved_ptr','_cps_rowlog_enable','_cps_rowlog_count','_cps_rowlog_record_size','_cps_rowlog_ptr']"
     "SHELL:-s EXPORTED_RUNTIME_METHODS=['HEAPU8','HEAP32','HEAPF32']"
     "SHELL:-s ALLOW_MEMORY_GROWTH=1"
     "SHELL:-s INITIAL_MEMORY=33554432"

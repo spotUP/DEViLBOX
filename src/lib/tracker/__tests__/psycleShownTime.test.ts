@@ -103,6 +103,42 @@ describe('the shown length of a Psycle song is the player\'s', () => {
     expect(Math.abs(shown(song) - player)).toBeLessThan(0.05);
   }, 600_000);
 
+  // No song with extra ticks is known: this is acidate.psy with the two header fields a newer Psycle writes (psy3loader.c, SNGI version 2).
+  const withTicks = (bytes: Uint8Array, ticksPerBeat: number, extra: number): Uint8Array => {
+    const at = bytes.findIndex((_, i) => String.fromCharCode(...bytes.subarray(i, i + 4)) === 'SNGI');
+    const old = new DataView(bytes.buffer, bytes.byteOffset);
+    expect(old.getUint32(at + 4, true)).toBe(0);
+    const size = old.getUint32(at + 8, true), end = at + 12 + size;
+    const out = new Uint8Array(bytes.length + 9);
+    out.set(bytes.subarray(0, end));
+    out.set(bytes.subarray(end), end + 9);
+    const v = new DataView(out.buffer);
+    v.setUint32(at + 4, 2, true);
+    v.setUint32(at + 8, size + 9, true);
+    v.setInt32(end + 1, ticksPerBeat, true); // the byte before it: no shared track names
+    v.setInt32(end + 5, extra, true);
+    return out;
+  };
+  // the player's rule: ticks / (ticks + extra x 8 lines per beat)
+  it.each([
+    { ticks: 24, extra: 0, slower: 1, edits: [] },
+    { ticks: 24, extra: 1, slower: 32 / 24, edits: [] },
+    { ticks: 48, extra: 3, slower: 72 / 48, edits: [] },
+    { ticks: 24, extra: 1, slower: 32 / 24, edits: [{ row: 4, effTyp: 0xff, eff: 60 }] },
+    { ticks: 24, extra: 1, slower: 32 / 24, edits: [{ row: 4, effTyp: 0xfe, eff: 0x03 }, { row: 20, effTyp: 0xf3, eff: 1 }] },
+  ])('plays $extra extra ticks on $ticks $slower times as long', async ({ ticks, extra, slower, edits }) => {
+    const plain = await built(edits);
+    const bytes = withTicks(plain, ticks, extra);
+    const player = await playerSeconds(bytes);
+    const song = await parse(bytes);
+    const base = await playerSeconds(plain);
+    console.log(`[psycletime] ${extra} extra on ${ticks}, ${edits.length} commands: shown ${shown(song).toFixed(3)} s, player ${player.toFixed(3)} s, without ${base.toFixed(3)} s`);
+    // a jump waits for the next newline, which extra ticks move to another row
+    if (!edits.some((e) => e.effTyp === 0xf3)) expect(player / base).toBeCloseTo(slower, 2);
+    expect(Math.abs(shown(song) - player)).toBeLessThan(0.05);
+    expect((song.initialSpeed * 2.5) / song.initialBPM).toBeCloseTo(0.06 * slower, 2);
+  }, 600_000);
+
   it('ends the count of a loop that never ends', async () => {
     // three lines per beat take the jump of row 5 after row 6, so each loop command starts the other again
     const song = await parse(await built([{ row: 0, effTyp: 0xfe, eff: 0x03 }, { row: 4, effTyp: 0xfe, eff: 0xb0 }, { row: 5, effTyp: 0xfe, eff: 0xb1 }, { row: 6, effTyp: 0xfe, eff: 0xb1 }]));

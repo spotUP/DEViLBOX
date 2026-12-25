@@ -684,6 +684,22 @@ void psy_audio_player_setsong(psy_audio_Player* self, psy_audio_Song* song)
 			&song->machines, psy_audiodriver_samplerate(self->driver));		
 		psy_audio_player_setbpm(self, psy_audio_song_bpm(self->song));
 		psy_audio_player_set_lpb(self, psy_audio_song_lpb(self->song));
+		{
+			/* DEViLBOX: the reset above set 24 ticks and no extra ones; upstream never
+			** took the song's own, so a song with extra ticks played too fast */
+			int32_t lpb = (int32_t)psy_audio_song_lpb(self->song);
+			int32_t tpb = (int32_t)psy_audio_song_tpb(self->song);
+			int32_t extra = (int32_t)psy_audio_song_extraticksperbeat(self->song);
+
+			if (tpb <= 0) {
+				tpb = 24;
+			}
+			if ((int64_t)extra * lpb + tpb <= 0) {
+				extra = 0; /* a damaged file: no tempo at all */
+			}
+			psy_audio_player_setticksperbeat(self, (uintptr_t)tpb);
+			psy_audio_player_setextraticksperbeat(self, (uintptr_t)extra);
+		}
 		psy_audio_player_set_octave(self, psy_audio_song_octave(self->song));
 		self->sequencer.metronome = restore_metronome;		
 		psy_audio_player_set_sampler_index(self,

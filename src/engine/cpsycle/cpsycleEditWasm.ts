@@ -33,6 +33,7 @@ export interface CpsycleEditModule {
   _cpsycle_stop(): void;
   _cpsycle_set_sample_rate(rate: number): void;
   _cpsycle_get_bpm(): number;
+  _cpsycle_get_tick_share(): number;
   _cpsycle_get_lines_per_beat(): number;
 }
 export type CreateCpsycleEdit = (opts?: { locateFile?: (f: string) => string }) => Promise<CpsycleEditModule>;
@@ -71,7 +72,8 @@ function openGrid(m: CpsycleEditModule, bytes: Uint8Array): void {
   if (rc !== 0) throw new Error(`Psycle song does not open in the cpsycle loader (${rc})`);
 }
 
-export interface CpsycleTempo { bpm: number; linesPerBeat: number }
+/** `tickShare`: the part of a tempo command the song's extra ticks per beat leave (`bpm` has it applied); absent without them. */
+export interface CpsycleTempo { bpm: number; linesPerBeat: number; tickShare?: number }
 
 /** The tempo cpsycle's sequencer starts the song at, PSY2 songs included. */
 export async function cpsycleTempo(bytes: Uint8Array): Promise<CpsycleTempo> {
@@ -82,7 +84,8 @@ export async function cpsycleTempo(bytes: Uint8Array): Promise<CpsycleTempo> {
   m._free(ptr);
   if (rc !== 0) throw new Error(`Psycle song does not open in the cpsycle loader (${rc})`);
   try {
-    return { bpm: m._cpsycle_get_bpm(), linesPerBeat: m._cpsycle_get_lines_per_beat() };
+    const tickShare = m._cpsycle_get_tick_share();
+    return { bpm: m._cpsycle_get_bpm(), linesPerBeat: m._cpsycle_get_lines_per_beat(), ...(tickShare !== 1 && { tickShare }) };
   } finally {
     m._cpsycle_stop();
   }

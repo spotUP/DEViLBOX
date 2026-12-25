@@ -228,11 +228,14 @@ int EXPORT cpsycle_get_sample_rate(void) {
 
 /* The tempo the sequencer runs at now, its tempo (FF) and lines per beat (FE 0n) commands included; a line lasts
  * 60 / (bpm * lines per beat) s. The delay of one row (FE Dn, FE Fn) is left out: it holds a row, it is not a tempo. */
-double EXPORT cpsycle_get_bpm(void) {
+/* The share of the tempo the song's extra ticks per beat leave: 1 without them. */
+double EXPORT cpsycle_get_tick_share(void) {
     const psy_audio_Sequencer *s = &g_player.sequencer;
-    if (!g_initialized) return 0.0;
-    return s->seqtime.bpm * psy_audio_sequencer_speed(&g_player.sequencer) / s->lpbspeed
-        / (s->rowdelay.active ? s->rowdelay.rowspeed : 1.0);
+    if (!g_initialized) return 1.0;
+    return psy_audio_sequencer_speed(s) / s->lpbspeed / (s->rowdelay.active ? s->rowdelay.rowspeed : 1.0);
+}
+double EXPORT cpsycle_get_bpm(void) {
+    return g_initialized ? g_player.sequencer.seqtime.bpm * cpsycle_get_tick_share() : 0.0;
 }
 int EXPORT cpsycle_get_lines_per_beat(void) {
     return g_initialized ? (int)(g_player.sequencer.lpb * g_player.sequencer.lpbspeed + 0.5) : 0;

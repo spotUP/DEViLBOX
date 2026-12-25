@@ -531,7 +531,7 @@ export interface ImportMetadata {
   prtTrackMap?: number[];
   prtTransposeMap?: number[];
   /** Psycle: the tempo the song starts at; the transport's speed and BPM do not tell its lines per beat (psycleWalk.ts). */
-  psycleTempo?: { bpm: number; linesPerBeat: number };
+  psycleTempo?: { bpm: number; linesPerBeat: number; tickShare?: number };
 
   // MOD/XM specific metadata
   modData?: {

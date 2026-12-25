@@ -10,12 +10,14 @@
  * every 1 / (lines per beat in force) beats, counted from the last jump. FE 0n makes that a different distance than a row,
  * so after FE 03 in a song of 8 lines a jump waits up to 2.7 rows. A tempo command moves the clock against the rows by the
  * part of the audio block it was read in, so after a slower tempo the newline falls just behind the row and a jump cuts it.
+ * Extra ticks per beat of the song slow every tempo by one share (tickShare) and set the newlines that much further apart.
  *
  * shortcut: that part of a block is taken as half a block; when several tempo changes cancel out, a later jump may be one
  * row off. Follow the blocks frame by frame if that ever shows.
  * shortcut: sequence track 1 only (the grid shows no other), and FE commands that add ticks to a beat are left out.
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
+import type { ImportMetadata } from '@/types/tracker';
 import { psycleTransportTempo } from '@/lib/import/formats/CpsycleParser';
 
 export type PsycleWalkSong = Pick<TrackerSong, 'patterns' | 'songPositions' | 'songLength' | 'initialSpeed' | 'initialBPM'>;
@@ -54,9 +56,10 @@ export function* psycleRows(song: PsycleWalkSong, startPos = 0): Generator<Psycl
   }
 
   // A project saved before the importer kept the start tempo: the transport's own, exact while 24 / lines is whole.
-  const start = song.patterns[0]?.importMetadata?.psycleTempo ?? { bpm: song.initialBPM, linesPerBeat: 24 / song.initialSpeed };
+  const start: NonNullable<ImportMetadata['psycleTempo']> = song.patterns[0]?.importMetadata?.psycleTempo ?? { bpm: song.initialBPM, linesPerBeat: 24 / song.initialSpeed };
   let { bpm, linesPerBeat } = start;
-  const newlineRows = () => start.linesPerBeat / linesPerBeat;
+  const tickShare = start.tickShare ?? 1;
+  const newlineRows = () => start.linesPerBeat / (linesPerBeat * tickShare);
   const loop = { active: false, count: 0, line: 0 };
   /** While a loop command plays its lines again: the line of that command. */
   let loopEnd = -1;
@@ -90,7 +93,7 @@ export function* psycleRows(song: PsycleWalkSong, startPos = 0): Generator<Psycl
       if (!cell || cell.effTyp2) continue;
       const v = cell.eff ?? 0;
       const n = v & 0x0f;
-      if (cell.effTyp === 0xff) { bpm = v; tempoCommands++; }
+      if (cell.effTyp === 0xff) { bpm = v * tickShare; tempoCommands++; }
       else if (cell.effTyp === 0xf3) { if (orderLine[v] !== undefined) jump = { to: orderLine[v], byLoop: false }; }
       else if (cell.effTyp === 0xf2) { if (pos + 1 < length) jump = { to: orderLine[pos + 1] + v, byLoop: false }; }
       else if (cell.effTyp !== 0xfe) continue;
