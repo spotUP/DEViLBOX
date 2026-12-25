@@ -31,6 +31,13 @@ export interface SongCover {
  * metadata.info, written to exported audio tags (ID3v2.4, WAV) and shown to
  * the OS media controls. Title and artist stay ProjectMetadata.name / author.
  */
+/** A font file the user picked for the cover, whole, so the song still has it on another computer. */
+export interface SongCoverFont {
+  /** The family name shown in the cover designer. */
+  name: string;
+  format: 'ttf' | 'otf' | 'woff' | 'woff2';
+  base64: string;
+}
 export interface SongInfo {
   album?: string;
   albumArtist?: string;
@@ -59,6 +66,8 @@ export interface SongInfo {
   /** ISO 639-2 code, e.g. 'eng', 'swe'. */
   language?: string;
   cover?: SongCover;
+  /** The user's own font of the cover; only while the cover is set in it. */
+  coverFont?: SongCoverFont;
 }
 
 export interface ProjectMetadata {

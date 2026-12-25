@@ -27,7 +27,7 @@ export const PatternZoomControl: React.FC<PatternZoomControlProps> = ({ scale, f
   const percent = clampZoomPercent(scale * 100);
   return (
     <div
-      className={'flex items-center gap-1.5 select-none ' + className}
+      className={'flex flex-wrap justify-end items-center gap-1.5 select-none ' + className}
       title={fit ? 'Pattern zoom: fit all channels is on, the slider shows its result' : 'Pattern zoom'}
     >
       <span className="text-[9px] font-mono text-text-muted">Zoom</span>

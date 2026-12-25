@@ -125,9 +125,9 @@ export function getSongInfo(): Record<string, unknown> {
 export function getProjectMetadata(): Record<string, unknown> {
   const project = useProjectStore.getState();
   const { info, ...rest } = project.metadata;
-  const { cover, ...fields } = info ?? {};
-  // The cover's bytes would flood the reply: its type and size only.
-  return { ...rest, ...fields, cover: cover ? { mime: cover.mime, bytes: Math.floor(cover.base64.length * 3 / 4) } : null, isDirty: project.isDirty };
+  const { cover, coverFont, ...fields } = info ?? {};
+  // The bytes of the cover and its font would flood the reply: type and size, and the font's name, only.
+  return { ...rest, ...fields, cover: cover ? { mime: cover.mime, bytes: Math.floor(cover.base64.length * 3 / 4) } : null, coverFont: coverFont?.name ?? null, isDirty: project.isDirty };
 }
 
 // ─── Pattern Data ──────────────────────────────────────────────────────────────

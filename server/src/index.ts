@@ -31,6 +31,7 @@ import bridgeRoutes from './routes/bridge';
 import devilboxPresetRoutes from './routes/devilbox-presets';
 import uproughRoutes from './routes/uprough';
 import genreRoutes from './routes/genre';
+import googleFontsRoutes from './routes/googleFonts';
 import modarchiveRoutes from './routes/modarchive';
 import hipRoutes from './routes/hip';
 import hipPlaylistsRoutes from './routes/hipPlaylists';
@@ -111,6 +112,7 @@ app.use('/api/bridge', bridgeRoutes);
 app.use('/api/devilbox-presets', devilboxPresetRoutes);
 app.use('/api/uprough', uproughRoutes);
 app.use('/api/genre', genreRoutes);
+app.use('/api/google-fonts', googleFontsRoutes);
 app.use('/api/modarchive', modarchiveRoutes);
 // Vote limits (per token and per IP) live in the hip service; k is never logged.
 app.use('/api/hip', hipRoutes);

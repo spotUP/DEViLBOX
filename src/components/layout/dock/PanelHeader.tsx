@@ -77,12 +77,16 @@ const WindowButtons: React.FC<Pick<PanelHeaderProps, 'id' | 'onPopOut' | 'onHide
   </div>
 );
 
-/** 20 px buttons plus the 1 px edge. `last:hidden`: a panel that renders nothing shows no buttons. */
+/**
+ * 20 px buttons plus the edge. `box-content`: the edge is added to the button room, so a look with a thicker
+ * edge (pixel looks: 2 px) never pushes the last button over it; `min-h`: pixel looks make the buttons 24 px high.
+ * `last:hidden`: a panel that renders nothing shows no buttons.
+ */
 const HOME_SHAPE: Record<HomeButtons, string> = {
-  left: 'w-[61px] items-start bg-dark-bgSecondary border-r border-dark-border last:hidden',
+  left: 'box-content w-[60px] items-start bg-dark-bgSecondary border-r border-dark-border last:hidden',
   // A side panel that is slid shut (HorizontalReveal, data-open=false) shows none either.
-  column: 'w-[21px] flex-col items-center bg-dark-bgSecondary border-r border-dark-border last:hidden [&:has(+[data-open=false])]:hidden',
-  row: 'h-[21px] items-center bg-dark-bgSecondary border-b border-dark-border last:hidden',
+  column: 'box-content w-5 flex-col items-center bg-dark-bgSecondary border-r border-dark-border last:hidden [&:has(+[data-open=false])]:hidden',
+  row: 'box-content min-h-5 items-center bg-dark-bgSecondary border-b border-dark-border last:hidden',
 };
 
 /**

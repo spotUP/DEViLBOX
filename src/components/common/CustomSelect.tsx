@@ -117,9 +117,11 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
       disabled={disabled}
       zIndex={zIndex}
     >
-      <span className="inline-flex items-center gap-1 whitespace-nowrap" title={title}>
-        {prefix && <span className="text-text-muted">{prefix}:</span>}
-        {selectedLabel}
+      {/* max-w-full + truncate: in a box narrower than the label (bitmap faces are about twice as wide) the label ends
+          in an ellipsis inside the box and the arrow stays, instead of running over the edge and the neighbour. */}
+      <span className="inline-flex max-w-full items-center gap-1 whitespace-nowrap" title={title}>
+        {prefix && <span className="shrink-0 text-text-muted">{prefix}:</span>}
+        <span className="truncate">{selectedLabel}</span>
         <ChevronDown size={12} className="text-text-secondary shrink-0" aria-hidden />
       </span>
     </DropdownButton>

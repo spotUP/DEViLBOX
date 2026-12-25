@@ -77,7 +77,6 @@ export const Toggle: React.FC<ToggleProps> = React.memo(({
           width,
           height,
           borderRadius: 3,
-          padding: 1,
           backgroundColor: value ? color : offBgColor,
           border: `1px solid ${value ? color : offBorderColor}`,
           cursor: disabled ? 'not-allowed' : 'pointer',
@@ -85,14 +84,10 @@ export const Toggle: React.FC<ToggleProps> = React.memo(({
       >
         <div
           className="toggle-thumb"
+          // Size and place come from the slot (.toggle-thumb in index.css), so a look that changes the slot keeps the thumb in it.
           style={{
-            width: height - 4,
-            height: height - 4,
             borderRadius: 2,
             backgroundColor: value ? 'var(--color-text-inverse)' : thumbOffColor,
-            // Track inner width = width - 4 (1px border + 1px padding each side); thumb = height - 4.
-            transform: `translateX(${value ? width - height : 0}px)`,
-            transition: 'transform 120ms ease-out, background-color 120ms',
           }}
         />
       </button>

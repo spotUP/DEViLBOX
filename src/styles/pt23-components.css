@@ -26,7 +26,7 @@
 @font-face { font-family: 'PT2Big'; src: url('/fonts/pt2-big.ttf') format('truetype'); font-display: swap; }
 [data-format-treatments~="panelBevel"] { --ft-font-large: 'PT2Big', 'PT2', monospace; --ft-font-large-scale: 2; }
 
-[data-format-treatments~="panelBevel"] body * {
+[data-format-treatments~="panelBevel"] body *:not(:where([data-drawn-picture] *)) {
   font-family: 'PT2', monospace !important;
   font-weight: 400 !important;
   letter-spacing: 0 !important;
@@ -221,7 +221,7 @@
 [data-format-treatments~="panelBevel"] .toggle-switch {
   background: var(--ft-control-bg) !important;
   border: 0 !important;
-  padding: 4px; /* the 2px inline border is gone: keep the thumb travel */
+  --toggle-gap: 2px; /* the inline border is gone: the thumb keeps its size */
   transition: none;
 }
 

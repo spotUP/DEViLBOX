@@ -19,12 +19,13 @@ const base: ProjectMetadata = {
 };
 
 describe('.dbx song metadata', () => {
-  it('keeps every detail and the cover', () => {
+  it('keeps every detail, the cover and its own font', () => {
     const info = {
       album: 'Megademo', albumArtist: 'Captain', releaseDate: '1990', genre: 'Chiptune', tags: 'amiga, demo',
       composer: 'Markus Kaarlonen', license: 'CC BY 4.0', website: 'https://example.org', lyrics: 'la la',
       trackNumber: '3/12', bpm: '125', musicalKey: 'Am', language: 'fin',
       cover: { mime: 'image/png', base64: 'iVBORw0KGgo=' },
+      coverFont: { name: 'Zz Own', format: 'woff2' as const, base64: 'd09GMg==' },
     };
     const m = roundTrip({ ...base, info });
     expect(m).toMatchObject({ name: 'Space Debris', author: 'Captain', description: 'Remix' });

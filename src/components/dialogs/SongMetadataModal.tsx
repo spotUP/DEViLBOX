@@ -4,7 +4,7 @@
  * (MP3/WAV ID3v2.4, FLAC/OGG Vorbis comments) and the OS media controls.
  */
 import React, { useRef, useState } from 'react';
-import { ImagePlus, Tags, Trash2 } from 'lucide-react';
+import { ImagePlus, Palette, Tags, Trash2 } from 'lucide-react';
 import { Modal } from '@components/ui/Modal';
 import { ModalHeader } from '@components/ui/ModalHeader';
 import { ModalFooter } from '@components/ui/ModalFooter';
@@ -14,6 +14,7 @@ import { useProjectStore } from '@stores/useProjectStore';
 import { SONG_INFO_FIELDS, coverFromFile } from '@/lib/song/songInfo';
 import { liveMetadataWithAutoDetails } from '@/lib/song/songAutoInfo';
 import type { SongInfo } from '@typedefs/project';
+import { CoverDesignerModal } from './coverDesigner/CoverDesignerModal';
 
 const INPUT = 'w-full bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-1.5 py-1 focus:outline-none focus:ring-1 focus:ring-accent-primary';
 const LABEL = 'block text-[10px] font-mono text-text-muted mb-0.5';
@@ -31,6 +32,7 @@ export const SongMetadataModal: React.FC<SongMetadataModalProps> = ({ isOpen, on
   const [author, setAuthor] = useState(initial.author);
   const [description, setDescription] = useState(initial.description);
   const [info, setInfo] = useState<SongInfo>(() => ({ ...initial.info }));
+  const [designing, setDesigning] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const setField = (key: keyof SongInfo, value: string) =>
@@ -54,6 +56,7 @@ export const SongMetadataModal: React.FC<SongMetadataModalProps> = ({ isOpen, on
       if (v) cleaned[key] = v;
     }
     if (info.cover) cleaned.cover = info.cover;
+    if (info.coverFont) cleaned.coverFont = info.coverFont;
     useProjectStore.getState().setMetadata({
       name: name.trim() || 'Untitled',
       author: author.trim() || 'Unknown',
@@ -64,6 +67,25 @@ export const SongMetadataModal: React.FC<SongMetadataModalProps> = ({ isOpen, on
   };
 
   const coverSrc = info.cover ? `data:${info.cover.mime};base64,${info.cover.base64}` : null;
+
+  // The designer takes this window's place and edits its fields; Save and Cancel stay here.
+  if (designing) {
+    return (
+      <CoverDesignerModal
+        isOpen={isOpen}
+        onClose={() => setDesigning(false)}
+        text={{ title: name, artist: author, label: info.label ?? '', year: info.releaseDate ?? '', note: info.greetings ?? '' }}
+        onTextChange={(key, value) => {
+          if (key === 'title') setName(value);
+          else if (key === 'artist') setAuthor(value);
+          else setField(key === 'year' ? 'releaseDate' : key === 'note' ? 'greetings' : 'label', value);
+        }}
+        onUseCover={(cover) => setInfo((prev) => ({ ...prev, cover }))}
+        songFont={info.coverFont}
+        onSongFontChange={(coverFont) => setInfo((prev) => ({ ...prev, coverFont }))}
+      />
+    );
+  }
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} size="xl" closeOnEnter={false}>
@@ -89,6 +111,9 @@ export const SongMetadataModal: React.FC<SongMetadataModalProps> = ({ isOpen, on
           />
           <Button variant="default" size="sm" icon={<ImagePlus size={12} />} onClick={() => fileRef.current?.click()}>
             {coverSrc ? 'Replace Cover' : 'Add Cover'}
+          </Button>
+          <Button variant="default" size="sm" icon={<Palette size={12} />} onClick={() => setDesigning(true)}>
+            Design Cover
           </Button>
           {coverSrc && (
             <Button variant="ghost" size="sm" icon={<Trash2 size={12} />}

@@ -35,7 +35,7 @@
 
 /* Application frame and text: pixel font at its native size, no smoothing. */
 [data-theme^="hardcore-"] body,
-[data-theme^="hardcore-"] body * {
+[data-theme^="hardcore-"] body *:not(:where([data-drawn-picture] *)) {
   font-family: var(--hc-font) !important;
   font-size: calc(8px * var(--hc-scale)) !important;
   font-weight: normal !important;

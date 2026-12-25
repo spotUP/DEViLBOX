@@ -117,7 +117,7 @@ export const PatternBottomBar: React.FC = () => {
       <div className="w-px h-3 bg-dark-border" />
 
       {/* Column Visibility Toggles */}
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <span className="text-[9px] font-mono text-ft2-textDim uppercase mr-1">Cols</span>
         {COLUMN_TOGGLES.filter(({ key }) => formatColumns[key] !== false).map(({ key, label, title }) => (
           <Button variant="default" size="sm"

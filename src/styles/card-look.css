@@ -24,6 +24,15 @@
 [data-format-treatments~="pixelFont"] body {
   text-transform: var(--ft-case, none);
 }
+/* A drawn cover is a picture: the saved file keeps the typed letter case, so the preview does too. */
+[data-format-treatments~="pixelFont"] body [data-drawn-picture] {
+  text-transform: none;
+}
+
+/* The 8 px faces fill their whole cell: at one cell per line, stacked dialog text touches (title on subtitle, notes of several lines). */
+[data-format-treatments~="pixelFont"] body [data-ui="modal"] :is(h2, h3, p) {
+  line-height: max(var(--ft-font-row, 12px), 12px) !important;
+}
 
 /*
  * One virtual screen pixel (owner 2026-12-13, SID editors: "we need to simulate using one pixel size ...
@@ -108,6 +117,28 @@
   padding-top: 0 !important;
   padding-bottom: 0 !important;
   box-sizing: border-box !important;
+}
+/* The switch at that height: wide enough for the thumb to travel its own width, 2 px (one bitmap stroke) clear of the slot. */
+[data-format-treatments~="pixelGrid"] body .toggle-switch {
+  width: 44px !important;
+  padding: 0 !important;
+  --toggle-gap: 2px;
+}
+/* ... and its box holds that wider slot: Toggle.tsx asks for the width of its own 28 / 34 px slot. */
+[data-format-treatments~="pixelGrid"] body .toggle-container {
+  min-width: min-content !important;
+}
+/*
+ * Knob label in a bitmap face (about 10 px per character, Inter about 6): a knob box squeezed by its row let the
+ * one-line label run onto the next knob (owner 2026-12-25, Commodore 64 look). The box never gets narrower than
+ * the longest word, and the label breaks between words.
+ */
+:is([data-format-treatments~="pixelFont"], [data-format-treatments~="panelBevel"], [data-format-device]) .knob-container {
+  min-width: min-content !important;
+}
+:is([data-format-treatments~="pixelFont"], [data-format-treatments~="panelBevel"], [data-format-device]) .knob-label {
+  white-space: normal;
+  text-align: center;
 }
 [data-format-treatments~="pixelGrid"] body .ft2-numeric-arrows {
   height: 24px;
@@ -368,8 +399,9 @@
 }
 
 /*
- * Painted knob (controls/Knob.tsx, controls/pixelKnobFrames.ts) in the looks that bevel their
- * parts (bevel, and ProTracker 2.3's panelBevel): the smooth SVG knob gives way to a filmstrip of hand-painted pixel frames. Each of
+ * Painted knob (controls/Knob.tsx, controls/pixelKnobFrames.ts) in every look drawn in pixels: bevel, ProTracker 2.3's
+ * panelBevel, the pixel grid (Commodore 64, Famicom: owner 2026-12-25 "the c64 theme uses knobs that are not pixeled")
+ * and the dot-matrix handhelds; not the vector screen. The smooth SVG knob gives way to a filmstrip of hand-painted pixel frames. Each of
  * the four layers is one palette ink: a mask of the whole strip (--knob-strip-*, frames
  * stacked top to bottom) filled with a token colour, moved up by whole frames (--knob-frame)
  * at a whole-pixel scale (--knob-px). Nothing rotates, and there is no filter and no
@@ -378,34 +410,34 @@
 .knob-pixel {
   display: none;
 }
-:is([data-format-treatments~="bevel"], [data-format-treatments~="panelBevel"]) .knob-body svg {
+:is([data-format-treatments~="bevel"], [data-format-treatments~="panelBevel"], [data-format-treatments~="pixelGrid"]:not([data-format-treatments~="vector"]), [data-format-treatments~="dotMatrix"]) .knob-body svg {
   visibility: hidden;
 }
-:is([data-format-treatments~="bevel"], [data-format-treatments~="panelBevel"]) .knob-pixel {
+:is([data-format-treatments~="bevel"], [data-format-treatments~="panelBevel"], [data-format-treatments~="pixelGrid"]:not([data-format-treatments~="vector"]), [data-format-treatments~="dotMatrix"]) .knob-pixel {
   display: block;
   position: absolute;
   pointer-events: none;
 }
-:is([data-format-treatments~="bevel"], [data-format-treatments~="panelBevel"]) .knob-pixel > i {
+:is([data-format-treatments~="bevel"], [data-format-treatments~="panelBevel"], [data-format-treatments~="pixelGrid"]:not([data-format-treatments~="vector"]), [data-format-treatments~="dotMatrix"]) .knob-pixel > i {
   position: absolute;
   inset: 0;
   mask-repeat: no-repeat;
   mask-size: 100% 3100%; /* 31 frames */
   mask-position: 0 calc(var(--knob-frame, 0) * var(--knob-px, 2px) * -15);
 }
-:is([data-format-treatments~="bevel"], [data-format-treatments~="panelBevel"]) .knob-pixel > i:nth-child(1) {
+:is([data-format-treatments~="bevel"], [data-format-treatments~="panelBevel"], [data-format-treatments~="pixelGrid"]:not([data-format-treatments~="vector"]), [data-format-treatments~="dotMatrix"]) .knob-pixel > i:nth-child(1) {
   background: var(--ft-knob-rim, var(--ft-bevel-light, var(--color-border-light)));
   mask-image: var(--knob-strip-l);
 }
-:is([data-format-treatments~="bevel"], [data-format-treatments~="panelBevel"]) .knob-pixel > i:nth-child(2) {
+:is([data-format-treatments~="bevel"], [data-format-treatments~="panelBevel"], [data-format-treatments~="pixelGrid"]:not([data-format-treatments~="vector"]), [data-format-treatments~="dotMatrix"]) .knob-pixel > i:nth-child(2) {
   background: var(--ft-knob-rim, var(--ft-bevel-dark, var(--color-border)));
   mask-image: var(--knob-strip-d);
 }
-:is([data-format-treatments~="bevel"], [data-format-treatments~="panelBevel"]) .knob-pixel > i:nth-child(3) {
+:is([data-format-treatments~="bevel"], [data-format-treatments~="panelBevel"], [data-format-treatments~="pixelGrid"]:not([data-format-treatments~="vector"]), [data-format-treatments~="dotMatrix"]) .knob-pixel > i:nth-child(3) {
   background: var(--ft-control-bg, var(--color-bg-secondary));
   mask-image: var(--knob-strip-f);
 }
-:is([data-format-treatments~="bevel"], [data-format-treatments~="panelBevel"]) .knob-pixel > i:nth-child(4) {
+:is([data-format-treatments~="bevel"], [data-format-treatments~="panelBevel"], [data-format-treatments~="pixelGrid"]:not([data-format-treatments~="vector"]), [data-format-treatments~="dotMatrix"]) .knob-pixel > i:nth-child(4) {
   background: var(--knob-pointer, var(--color-accent));
   mask-image: var(--knob-strip-p);
 }

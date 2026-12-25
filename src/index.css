@@ -325,6 +325,11 @@ pre.font-mono, code.font-mono, kbd.font-mono, samp.font-mono, textarea.font-mono
     min-width: 20px;
     font-size: 10px;
   }
+  /* Same cause as .btn-compact below: the explicit min-width switches off the flex minimum, and a squeezed row
+     (Settings tabs in a bitmap face) drew the text past the button. A button that asks to truncate still shrinks. */
+  .btn-sm:where(:not(.min-w-0, .truncate)) {
+    flex-shrink: 0;
+  }
 
   /* A left-aligned button is a list row: it may hold two lines, so no fixed height. Every variant: a ghost
      row has the class .btn-ghost, not .btn, and was cut to the 20px of .btn-sm. */
@@ -358,6 +363,8 @@ pre.font-mono, code.font-mono, kbd.font-mono, samp.font-mono, textarea.font-mono
     height: 18px;
     padding: 0 6px;
     min-width: 18px;
+    /* An explicit min-width switches off the flex minimum (the content): a squeezed row drew the one-line text over the next button (bitmap-font looks, 1024 px wide). The button keeps its width; the row scrolls or wraps. */
+    flex-shrink: 0;
     font-size: 10px;
     font-family: var(--theme-font-sans, 'Inter', sans-serif);
     font-weight: 400;
@@ -1249,16 +1256,32 @@ pre.font-mono, code.font-mono, kbd.font-mono, samp.font-mono, textarea.font-mono
     }
   }
 
+  /* The thumb fills the slot's inner height less one gap (--toggle-gap) on every side, and parks one gap from
+     either end: whatever height and border a look gives the slot, the gap is the same on top, bottom and outer end. */
   .toggle-switch {
+    --toggle-gap: 1px;
     display: flex;
-    align-items: center;
-    padding: 2px;
+    align-items: stretch;
+    box-sizing: border-box;
+    padding: 0;
     cursor: pointer;
     transition: background-color 0.15s, border-color 0.15s;
   }
 
   .toggle-thumb {
+    position: relative;
+    left: 0;
+    flex: none;
+    box-sizing: border-box;
+    margin: var(--toggle-gap);
+    aspect-ratio: 1;
     pointer-events: none;
+    transition: left 120ms ease-out, transform 120ms ease-out, background-color 120ms;
+  }
+
+  .toggle-on .toggle-thumb {
+    left: 100%;
+    transform: translateX(calc(-100% - 2 * var(--toggle-gap)));
   }
 
   /* 3-way switch styles */
@@ -2945,9 +2968,10 @@ button[class*="rounded"] {
  * pinned to the native cell, as hardcore.css does; weight, slant and tracking
  * would smear or shift the pixels too. Card looks (pixelFont) name their own
  * cell in --ft-font-px / --ft-font-row: some fonts are drawn for 16 px.
+ * The text inside [data-drawn-picture] (cover designer) is part of a picture and keeps its own fonts and sizes.
  */
 :is([data-format-treatments~="panelBevel"], [data-format-treatments~="pixelFont"], [data-format-device]) body,
-:is([data-format-treatments~="panelBevel"], [data-format-treatments~="pixelFont"], [data-format-device]) body * {
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="pixelFont"], [data-format-device]) body *:not(:where([data-drawn-picture] *)) {
   font-family: var(--theme-font-mono) !important;
   font-size: var(--ft-font-px, 8px) !important;
   line-height: var(--ft-font-row, 12px) !important;
