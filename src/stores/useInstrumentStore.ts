@@ -10,6 +10,7 @@ import { calfMonoConfigFromNativeValues } from '@engine/calf-mono/CalfMonoSynth'
 import { CALFMONO_NATIVE_FACTORY_PRESETS } from '@engine/calf-mono/calfMonoNativePresets';
 import { talConfigFromNativeValues } from '@engine/tal-noizemaker/TalNoizeMakerSynth';
 import { TAL_NATIVE_FACTORY_PRESETS } from '@engine/tal-noizemaker/talNativePresets';
+import { fromPresetConfig, slotFieldsOf } from '@/lib/presets/presetConfig';
 import { adoptCz101TonesFrom } from './cz101UserPatches';
 import { classifySampleEdit, propagateSampleEditToSong } from '@/lib/song/sampleEdit';
 import { keepAcrossHmr } from '@/lib/dev/keepAcrossHmr';
@@ -217,7 +218,10 @@ interface InstrumentStore {
   setCurrentInstrument: (id: number) => void;
   setPreviewInstrument: (instrument: InstrumentConfig | null) => void;
   getInstrument: (id: number) => InstrumentConfig | undefined;
-  updateInstrument: (id: number, updates: DeepPartial<InstrumentConfig>) => void;
+  /** `replace`: the updates are the whole instrument, so its blocks replace and do not merge (applyPreset). */
+  updateInstrument: (id: number, updates: DeepPartial<InstrumentConfig>, replace?: boolean) => void;
+  /** Puts a stored preset (usePresetStore) on the instrument in place of its sound: nothing of the sound before it stays. */
+  applyPreset: (id: number, preset: DeepPartial<InstrumentConfig>) => void;
   /** Realtime update for continuous controls (knobs/faders). Sends param changes
    *  to the audio engine immediately and batches the Zustand store write to avoid
    *  React re-render cascades that starve the audio worklet. */
@@ -1061,7 +1065,20 @@ export const useInstrumentStore = create<InstrumentStore>()(
       return get().instruments.find((inst) => inst.id === id);
     },
 
-    updateInstrument: (id, updates) => {
+    applyPreset: (id, preset) => {
+      const current = get().instruments.find((inst) => inst.id === id);
+      if (!current) return;
+      const given = fromPresetConfig(preset);
+      const synthType = given.synthType ?? current.synthType;
+      const sound = buildInstrumentConfig(id, { ...given, synthType });
+      applySynthTypeDefaults(sound, synthType, true);
+      const next = { ...sound, ...slotFieldsOf(current, sound, given) };
+      // An absent field has to be named, or the merge below leaves the one of the sound before it.
+      const cleared = Object.fromEntries(Object.keys(current).filter((key) => !(key in next)).map((key) => [key, undefined]));
+      get().updateInstrument(id, { ...cleared, ...next }, true);
+    },
+
+    updateInstrument: (id, updates, replace = false) => {
       const retyped = get().instruments.find((inst) => inst.id === id);
       if (updates.synthType && retyped && updates.synthType !== retyped.synthType && refuseSynth(updates.synthType)) return;
       if (updates.name && updates.name !== retyped?.name) updates = { ...updates, name: capName(updates.name) };
@@ -1069,18 +1086,18 @@ export const useInstrumentStore = create<InstrumentStore>()(
       if (updates.effects) updates = { ...updates, effects: withUniqueEffectIds(updates.effects as EffectConfig[], effectIdsBeside(get().instruments, id)) };
       // A native setBfree preset is the instrument's setbfree config: the editor and later knob moves read it from there.
       const bfreePreset = (updates as { setbfreeNativePatch?: string }).setbfreeNativePatch;
-      if (bfreePreset) {
+      if (bfreePreset && !(replace && updates.setbfree)) {
         const patch = SETBFREE_NATIVE_FACTORY_PRESETS.find((p) => p.name === bfreePreset);
         if (patch) updates = { ...updates, setbfree: setbfreeConfigFromNativeValues(patch.values) };
       }
       // Same for Calf Monosynth and TAL-NoiseMaker: the preset's values become instrument.calfMono / instrument.talNoizeMaker.
       const calfPreset = (updates as { calfMonoNativePatch?: string }).calfMonoNativePatch;
-      if (calfPreset) {
+      if (calfPreset && !(replace && updates.calfMono)) {
         const patch = CALFMONO_NATIVE_FACTORY_PRESETS.find((p) => p.name === calfPreset);
         if (patch) updates = { ...updates, calfMono: calfMonoConfigFromNativeValues(patch.values) };
       }
       const talPreset = (updates as { talNativePatch?: string }).talNativePatch;
-      if (talPreset) {
+      if (talPreset && !(replace && updates.talNoizeMaker)) {
         const patch = TAL_NATIVE_FACTORY_PRESETS.find((p) => p.name === talPreset);
         if (patch) updates = { ...updates, talNoizeMaker: talConfigFromNativeValues(patch.values) };
       }
@@ -1094,7 +1111,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
 
       // Check what's changing
       const synthTypeChanging = currentInstrument && updates.synthType && updates.synthType !== currentInstrument.synthType;
-      const isPresetLoad = updates.name && updates.synthType; // Loading a preset has both name and synthType
+      const isPresetLoad = replace || (updates.name && updates.synthType); // Loading a preset has both name and synthType
 
       // Check if any sound-affecting parameters are changing (not just name/volume/pan)
       const soundParamsChanging = !!(
@@ -1218,7 +1235,9 @@ export const useInstrumentStore = create<InstrumentStore>()(
           Object.keys(safeUpdates).forEach(key => {
             const value = safeUpdates[key];
             const typedKey = key as keyof InstrumentConfig;
-            if (value && typeof value === 'object' && !Array.isArray(value) && instrument[typedKey]) {
+            if (replace && value === undefined) {
+              delete instrument[typedKey];
+            } else if (!replace && value && typeof value === 'object' && !Array.isArray(value) && instrument[typedKey]) {
               // Merge nested objects - create new object to trigger re-render
               (instrument[typedKey] as Record<string, unknown>) = { ...(instrument[typedKey] as Record<string, unknown>), ...(value as Record<string, unknown>) };
             } else {
@@ -1229,7 +1248,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
 
           // When a new sample.url is provided (e.g. from preset), clear stale
           // parameters.sampleUrl so the engine doesn't use the old URL instead
-          if (updates.sample && (updates.sample as Record<string, unknown>).url) {
+          if (!replace && updates.sample && (updates.sample as Record<string, unknown>).url) {
             const params = instrument.parameters as Record<string, unknown> | undefined;
             if (params?.sampleUrl) {
               delete params.sampleUrl;

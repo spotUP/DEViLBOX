@@ -8,6 +8,7 @@ import { useInstrumentStore } from '@stores';
 import { usePresetStore, type PresetCategory as UserPresetCategory } from '@stores/usePresetStore';
 import { notify } from '@stores/useNotificationStore';
 import { PRESET_CATEGORIES, type PresetCategory, factoryPresetsByName } from '@constants/factoryPresets';
+import { fromPresetConfig } from '@lib/presets/presetConfig';
 import { byName } from '@lib/presets/presetGroups';
 import { visibleFactoryCategories } from '@constants/factoryPresets/visibleCategories';
 import { useAllowedSynthTypes } from '@hooks/useAllowedSynthTypes';
@@ -39,6 +40,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
   const currentInstrumentId = useInstrumentStore((s) => s.currentInstrumentId);
   const instruments = useInstrumentStore((s) => s.instruments);
   const updateInstrument = useInstrumentStore((s) => s.updateInstrument);
+  const applyPreset = useInstrumentStore((s) => s.applyPreset);
   const createInstrument = useInstrumentStore((s) => s.createInstrument);
   const setPreviewInstrument = useInstrumentStore((s) => s.setPreviewInstrument);
   const {
@@ -87,7 +89,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
   const selectedPreset = useMemo(() => {
     if (browseMode === 'user' && selectedUserPresetId) {
       const userPreset = userPresets.find(p => p.id === selectedUserPresetId);
-      return userPreset ? userPreset.config : null;
+      return userPreset ? fromPresetConfig(userPreset.config) : null;
     }
     if (browseMode === 'factory' && selectedPresetName) {
       return (PRESET_CATEGORIES[activeCategory] as InstrumentPreset['config'][]).find(p => p.name === selectedPresetName) || null;
@@ -235,9 +237,9 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
     addToRecent(presetId);
     const hasCurrentInstrument = currentInstrumentId !== null && instruments.some(i => i.id === currentInstrumentId);
     if (hasCurrentInstrument) {
-      updateInstrument(currentInstrumentId!, config);
+      applyPreset(currentInstrumentId!, config);
     } else {
-      createInstrument(config);
+      createInstrument(fromPresetConfig(config));
     }
     onClose();
   };
@@ -276,7 +278,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
       await Tone.start();
 
       const engine = getToneEngine();
-      const previewConfig = { ...config, id: 999, isLive: true } as InstrumentConfig;
+      const previewConfig = { ...fromPresetConfig(config), id: 999, isLive: true } as InstrumentConfig;
 
       // Ensure WASM synths are initialized before triggering
       await engine.ensureInstrumentReady(previewConfig);

@@ -20,6 +20,8 @@ import { writeNKSF } from '@/midi/performance/NKSFileFormat';
 import { pushToCloud } from '@/lib/cloudSync';
 import { SYNC_KEYS } from '@/hooks/useCloudSync';
 import { harvestNewPresets, presetFingerprint } from '@/lib/presets/harvestSongPresets';
+import { presetRefusal, toPresetConfig } from '@/lib/presets/presetConfig';
+import { notify } from './useNotificationStore';
 import { CURRENT_SCHEMA } from '@/lib/persistence/migrations';
 import { migrateUserPresetsV3 } from '@/lib/persistence/migrations/userPresetsV3';
 import { migrateUserPreset, migrateUserPresetsV4 } from '@/lib/persistence/migrations/userPresetsV4';
@@ -63,12 +65,13 @@ interface PresetStore {
   recentPresetIds: string[]; // Last 10 used presets
 
   // Actions
+  /** Returns the new id, or null when the preset could not be kept; the user has then been told why. */
   savePreset: (
     instrument: InstrumentConfig,
     name: string,
     category: PresetCategory,
     tags?: string[]
-  ) => string;
+  ) => string | null;
   deletePreset: (presetId: string) => void;
   updatePreset: (
     presetId: string,
@@ -95,7 +98,21 @@ interface PresetStore {
 
 export const usePresetStore = create<PresetStore>()(
   persist(
-    immer((set, get) => ({
+    immer((set, get) => {
+      /**
+       * Adds presets, or nothing. The storage write runs inside `set`, after the state has changed: when the browser
+       * storage is full it throws, and a preset left in the list would be gone after a reload and block every later write.
+       */
+      const addOrUndo = (add: (state: PresetStore) => void): void => {
+        const { userPresets, rippedPresets } = get();
+        try {
+          set(add);
+        } catch (error) {
+          try { set({ userPresets, rippedPresets }); } catch { /* the stored text is still the one from before */ }
+          throw error;
+        }
+      };
+      return {
       // Initial state
       userPresets: [],
       rippedPresets: [],
@@ -104,8 +121,11 @@ export const usePresetStore = create<PresetStore>()(
       // Save current instrument as preset
       savePreset: (instrument, name, category, tags = []) => {
         const presetId = `preset-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+        const config = toPresetConfig(instrument);
+        const refusal = presetRefusal(instrument.synthType, config);
+        if (refusal) { notify.error(refusal); return null; }
 
-        set((state) => {
+        try { addOrUndo((state) => {
           const newPreset: UserPreset = {
             id: presetId,
             name,
@@ -117,24 +137,14 @@ export const usePresetStore = create<PresetStore>()(
             origin: 'user',
             attribution: {},
             schemaVersion: CURRENT_SCHEMA,
-            config: {
-              name: instrument.name,
-              type: instrument.type,
-              synthType: instrument.synthType,
-              oscillator: instrument.oscillator,
-              envelope: instrument.envelope,
-              filter: instrument.filter,
-              filterEnvelope: instrument.filterEnvelope,
-              tb303: instrument.tb303,
-              wavetable: instrument.wavetable,
-              effects: instrument.effects ? [...instrument.effects] : [],
-              volume: instrument.volume,
-              pan: instrument.pan,
-              parameters: instrument.parameters,
-            },
+            config,
           };
           state.userPresets.push(newPreset);
-        });
+        }); } catch (error) {
+          console.error('[Preset] Not saved:', error);
+          notify.error('Preset not saved: the browser storage is full. Delete some presets and save again.');
+          return null;
+        }
 
         return presetId;
       },
@@ -186,7 +196,7 @@ export const usePresetStore = create<PresetStore>()(
         const fingerprints = new Set(existing.map((p) => presetFingerprint(p.config)));
         const additions = harvestNewPresets(instruments, sourceSong, fingerprints, Date.now());
         if (additions.length === 0) return 0;
-        set((state) => {
+        addOrUndo((state) => {
           state.rippedPresets.push(...additions.map((p) => ({ ...p, schemaVersion: CURRENT_SCHEMA })));
           const overflow = state.rippedPresets.length - RIPPED_PRESET_CAP;
           if (overflow > 0) state.rippedPresets.splice(0, overflow);
@@ -223,7 +233,7 @@ export const usePresetStore = create<PresetStore>()(
 
       // Import presets (for file loading)
       importPresets: (presets) =>
-        set((state) => {
+        addOrUndo((state) => {
           presets.map(migrateUserPreset).forEach((preset) => {
             // Check for duplicate IDs
             const existingIndex = state.userPresets.findIndex((p) => p.id === preset.id);
@@ -252,7 +262,7 @@ export const usePresetStore = create<PresetStore>()(
           attribution: p.attribution,
           schemaVersion: CURRENT_SCHEMA,
         }));
-        set((state) => { state.userPresets.push(...added); });
+        addOrUndo((state) => { state.userPresets.push(...added); });
         return added.map((p) => p.id);
       },
 
@@ -330,7 +340,7 @@ export const usePresetStore = create<PresetStore>()(
           for (const presetData of importedPresets) {
             const presetId = `preset-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
-            set((state) => {
+            addOrUndo((state) => {
               const newPreset: UserPreset = {
                 id: presetId,
                 ...presetData,
@@ -351,7 +361,8 @@ export const usePresetStore = create<PresetStore>()(
 
         return importedIds;
       },
-    })),
+      };
+    }),
     {
       name: 'devilbox-user-presets',
       version: 4,

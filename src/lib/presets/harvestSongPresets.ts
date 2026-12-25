@@ -7,11 +7,12 @@
  * skipped — they don't fit the synth-config preset dropdown (which applies
  * oscillator/envelope/filter config, not audio buffers) and would bloat storage.
  *
- * Pure, dependency-free (types only) so the filter/fingerprint/convert logic is
+ * Pure (no store) so the filter/fingerprint/convert logic is
  * unit-testable without the store. `usePresetStore.harvestFromSong` consumes it.
  */
 
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
+import { MAX_RIPPED_CHARS, presetRefusal, SONG_FILE_SYNTHS, toPresetConfig } from './presetConfig';
 
 /** synthTypes that are really sample playback — excluded even when type==='synth'. */
 const SAMPLE_SYNTH_TYPES: ReadonlySet<SynthType> = new Set<SynthType>([
@@ -30,7 +31,7 @@ const NON_IDENTITY_KEYS = new Set(['id', 'name', 'volume', 'pan']);
 export function isHarvestableSynth(inst: Pick<InstrumentConfig, 'type' | 'synthType'>): boolean {
   if (inst.type !== 'synth') return false;
   if (!inst.synthType) return false;
-  return !SAMPLE_SYNTH_TYPES.has(inst.synthType);
+  return !SAMPLE_SYNTH_TYPES.has(inst.synthType) && !SONG_FILE_SYNTHS.has(inst.synthType);
 }
 
 /** Deterministic stringify with sorted keys so fingerprints are order-independent. */
@@ -45,10 +46,11 @@ function stableStringify(value: unknown): string {
 /**
  * Voice fingerprint — same synth voice from different songs (or the same song
  * loaded twice) collapses to one preset. Ignores id/name/volume/pan so trivial
- * per-instance differences don't spawn duplicates.
+ * per-instance differences don't spawn duplicates. Taken of the stored form, so
+ * an instrument and the preset made of it match.
  */
 export function presetFingerprint(configLike: Partial<InstrumentConfig>): string {
-  return `${configLike.synthType ?? '?'}:${stableStringify(configLike)}`;
+  return `${configLike.synthType ?? '?'}:${stableStringify(toPresetConfig(configLike))}`;
 }
 
 /** Small stable string hash → short deterministic id (idempotent across reloads). */
@@ -74,23 +76,14 @@ export interface RippedPreset {
 }
 
 /**
- * Convert a harvestable instrument to a preset. Keeps the FULL config (minus id)
- * so synth-specific sub-configs (furnace/chipSynth/tb303/…) survive — losing them
- * would make chip/Furnace presets play as the wrong voice.
+ * Convert a harvestable instrument to a preset, with every sound setting
+ * (toPresetConfig, shared with the hand-saved presets).
  */
 export function toRippedPreset(
   inst: InstrumentConfig,
   sourceSong: string,
   now: number,
 ): RippedPreset {
-  const { id: _id, ...configNoId } = inst;
-  void _id;
-  // Cinter voices regenerate their PCM from the 12 params, so the baked WAV in
-  // `sample` is redundant in a preset — drop it to keep the preset small.
-  const params = inst.parameters as Record<string, unknown> | undefined;
-  if (params?.cinter === 1 && 'sample' in configNoId) {
-    delete (configNoId as { sample?: unknown }).sample;
-  }
   const fingerprint = presetFingerprint(inst);
   const cleanSong = sourceSong.replace(/\.[^/.]+$/, '').trim();
   const baseName = (inst.name || '').trim() || cleanSong || inst.synthType;
@@ -102,7 +95,7 @@ export function toRippedPreset(
     tags: ['ripped', cleanSong, inst.synthType].filter(Boolean),
     createdAt: now,
     updatedAt: now,
-    config: configNoId,
+    config: toPresetConfig(inst),
   };
 }
 
@@ -124,7 +117,8 @@ export function harvestNewPresets(
     const fp = presetFingerprint(inst);
     if (seen.has(fp)) continue;
     seen.add(fp);
-    out.push(toRippedPreset(inst, sourceSong, now));
+    const preset = toRippedPreset(inst, sourceSong, now);
+    if (presetRefusal(inst.synthType, preset.config, MAX_RIPPED_CHARS) === null) out.push(preset);
   }
   return out;
 }

@@ -9,6 +9,7 @@ import { FACTORY_PRESETS, getFactoryPresetGroupKey } from '@constants/factoryPre
 import { groupPresets, countPresets, presetGroupPath, type PresetBank, type PresetGroup } from '@lib/presets/presetGroups';
 import type { FurnaceConfig, SynthType, InstrumentConfig, InstrumentPreset } from '@typedefs/instrument';
 import { getSynthInfo } from '@constants/synthCategories';
+import { fromPresetConfig } from '@lib/presets/presetConfig';
 import { presetFurnace } from '@lib/furnace/presetFurnace';
 import { useClickOutside } from '@hooks/useClickOutside';
 import { usePresetStore } from '@stores/usePresetStore';
@@ -112,7 +113,7 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
       setIsOpen(false);
       return;
     }
-    const { type: _type, synthType: _synthType, ...config } = preset;
+    const { type: _type, synthType: _synthType, ...config } = fromPresetConfig(preset);
     void _type; void _synthType;
     setSelectedName(preset.name);
     // A Furnace preset is a whole patch: nothing of the patch before it may stay.

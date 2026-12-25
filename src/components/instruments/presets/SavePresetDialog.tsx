@@ -44,8 +44,8 @@ export const SavePresetDialog: React.FC<SavePresetDialogProps> = ({
   const handleSave = () => {
     if (!name.trim()) return;
 
-    // Save to local preset library
-    savePreset(instrument, name.trim(), category, tags);
+    // Save to local preset library; when it does not fit, the store says why and the dialog stays for the NKS export
+    if (savePreset(instrument, name.trim(), category, tags) === null) return;
 
     // Also export as .nksf if requested
     if (exportAsNKS) {
