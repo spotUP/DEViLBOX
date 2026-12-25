@@ -43,12 +43,13 @@ function stepOctave(delta: number): void {
   ed.setCurrentOctave(ed.currentOctave + delta);
 }
 
-/** The klystrack pattern step under the cursor: channel trackIndex is the pattern, trackRowOffset its first step. */
-function klysStepAtCursor(host: FormatKeyHost): { patternIdx: number; stepIdx: number } | null {
+/** The klystrack pattern step shown `rowDelta` rows from the cursor: channel trackIndex is the pattern, trackSteps its step per row. */
+function klysStepAtCursor(host: FormatKeyHost, rowDelta = 0): { patternIdx: number; stepIdx: number } | null {
   const pos = host.getCursor();
   const ch = host.channels[pos.channelIndex];
-  if (ch?.trackIndex == null) return null;
-  return { patternIdx: ch.trackIndex, stepIdx: (ch.trackRowOffset ?? 0) + pos.rowIndex };
+  const stepIdx = ch?.trackSteps?.[pos.rowIndex + rowDelta];
+  if (ch?.trackIndex == null || stepIdx == null) return null;
+  return { patternIdx: ch.trackIndex, stepIdx };
 }
 
 /**
@@ -122,9 +123,9 @@ function klystrackKey(e: KeyboardEvent, host: FormatKeyHost | null, dryRun: bool
     return act(() => {
       const back = e.key === 'Backspace';
       if (back && host.getCursor().rowIndex === 0) return;
-      const at = klysStepAtCursor(host);
+      const at = klysStepAtCursor(host, back ? -1 : 0);
       if (!at) return;
-      deleteKlysStep(at.patternIdx, back ? at.stepIdx - 1 : at.stepIdx);
+      deleteKlysStep(at.patternIdx, at.stepIdx);
       if (back) host.setCursor((p) => ({ ...p, rowIndex: p.rowIndex - 1 }));
     });
   }

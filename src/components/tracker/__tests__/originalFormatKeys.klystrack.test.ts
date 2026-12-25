@@ -29,7 +29,7 @@ function makeHost(row = 3): FormatKeyHost & { cursor: { channelIndex: number; ro
   const host = {
     cursor,
     columns: [{ key: 'note', type: 'note' }],
-    channels: [{ label: 'c', patternLength: 16, rows: [], trackIndex: 5, trackRowOffset: 8, firstRowNumber: 10 }],
+    channels: [{ label: 'c', patternLength: 16, rows: [], trackIndex: 5, trackSteps: Array.from({ length: 16 }, (_, r) => 8 + r), firstRowNumber: 10 }],
     isPlaying: () => false,
     playbackRow: () => 0,
     getCursor: () => cursor,
@@ -96,6 +96,21 @@ describe('klystrack original keys', () => {
     cmd.deleteKlysStep.mockClear();
     handleOriginalFormatKey(key('Backspace'), makeHost(0));
     expect(cmd.deleteKlysStep).not.toHaveBeenCalled();
+  });
+
+  it('step edits hit the step the row shows after a Loop Pattern has jumped back, and nothing on an empty row', () => {
+    const looped = (row: number) => {
+      const host = makeHost(row);
+      host.channels[0].trackSteps = [8, 9, 0, 1, null];
+      return host;
+    };
+    handleOriginalFormatKey(key('Insert'), looped(3));
+    expect(cmd.insertKlysStep).toHaveBeenLastCalledWith(5, 1);
+    handleOriginalFormatKey(key('Backspace'), looped(2));
+    expect(cmd.deleteKlysStep).toHaveBeenLastCalledWith(5, 9);
+    cmd.insertKlysStep.mockClear();
+    handleOriginalFormatKey(key('Insert'), looped(4));
+    expect(cmd.insertKlysStep).not.toHaveBeenCalled();
   });
 
   it('step edits do nothing outside edit mode', () => {

@@ -207,8 +207,10 @@ export function klysToFormatChannels(nativeData: KlysNativeData, window: KlysWin
   const result: FormatChannel[] = [];
   for (let ch = 0; ch < nativeData.channels; ch++) {
     const rows: FormatCell[] = [];
+    const trackSteps: (number | null)[] = [];
     for (let r = 0; r < window.length; r++) {
       const at = klysCellAt(nativeData, ch, window.start + r);
+      trackSteps.push(at ? at.stepIdx : null);
       const step = at ? nativeData.patterns[at.patternIdx].steps[at.stepIdx] : undefined;
       rows.push(step
         ? { note: step.note, instrument: step.instrument, ctrl: step.ctrl, volume: step.volume, command: step.command }
@@ -220,9 +222,9 @@ export function klysToFormatChannels(nativeData: KlysNativeData, window: KlysWin
       label: head ? `${ch + 1}: Pattern ${head.patternIdx}${transpose}` : `Channel ${ch + 1}`,
       patternLength: window.length,
       rows,
-      // Insert / delete step (originalFormatKeys): row 0 is step trackRowOffset of pattern trackIndex.
+      // Insert / delete step (originalFormatKeys): row r is step trackSteps[r] of pattern trackIndex.
       trackIndex: head?.patternIdx,
-      trackRowOffset: head?.stepIdx,
+      trackSteps,
       // The gutter numbers song rows like klystrack's pattern view (pattern.c), not rows of the window.
       firstRowNumber: window.start,
       isPatternChannel: true,
