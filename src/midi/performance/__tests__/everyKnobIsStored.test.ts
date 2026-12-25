@@ -217,10 +217,6 @@ it('a TR-909 knob for several drums keeps the rest of the kit', () => {
   expect(after.tr909).toEqual({ kick: { level: 60 }, tomLow: { decay: 30, tune: 25 }, tomMid: { tune: 25 }, tomHigh: { tune: 25 } });
 });
 
-it('SoundMon and Geonkick knobs still reach the running synth with the same 0-1 value', () => {
+it('SoundMon knobs still reach the running synth with the same 0-1 value', () => {
   expect(turned('SoundMonSynth', 'soundmon.lfoSpeed', 0.4).set).toHaveBeenCalledWith('lfoSpeed', 0.4);
-  const { after, set } = turned('Geonkick', 'geonkick.osc0Freq', 0.4);
-  expect(set).toHaveBeenCalledWith('osc0Freq', 0.4);
-  expect(after.geonkick?.knobs).toEqual({ osc0Freq: 0.4 });
-  expect(knobValue('geonkick.osc0Freq', after)).toBeCloseTo(0.4, 2);
 });

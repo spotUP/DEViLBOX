@@ -11,6 +11,7 @@ import {
 } from '../../types/instrument/defaults';
 import type { InstrumentConfig } from '../../types/instrument';
 import { FM_KNOB_FIELDS, fmOperatorKnob, type FmKnobField } from '../../lib/furnace/fmOperatorModel';
+import { GEONKICK_KNOBS, geonkickKnobAt } from '../../engine/geonkick/geonkickKnobs';
 import { odin2ToUnits } from '../../engine/vstbridge/odin2Units';
 import { d50WithOldKnob } from '../../engine/d50/d50Patch';
 import { D50_PARAMS, D50_PLAYING, d50ValueAt } from '../../engine/d50/d50Params';
@@ -23,6 +24,8 @@ export interface StoredKnobRoute {
   /** The value to store for a 0-1 turn; `stored` is what the instrument holds now. */
   valueAt: (turn: number, stored: unknown) => Stored;
   storeOnly?: true;
+  /** Not storeOnly, and the synth's set() takes the value of `valueAt`, not the 0-1 turn. */
+  setsUnits?: true;
 }
 type Entry = [id: string, route: StoredKnobRoute];
 /** Key on the page, range in the config, and the config key where it is another one. */
@@ -117,9 +120,8 @@ export const STORED_KNOB_ROUTES: Entry[] = [
   ...['osc1_vol', 'fil1_freq', 'fil1_res', 'env1_attack', 'env1_decay', 'env1_sustain', 'env1_release', 'master'].map((name): Entry =>
     [`odin2.${name}`, { path: `parameters.knobs.${name}`, valueAt: (turn) => odin2ToUnits(name, turn), storeOnly: true }]),
   // Not storeOnly: set() moves the running kick, and GeonkickSynth sets the stored values again after the preset
-  ...rows('geonkick', 'geonkick.knobs', inRange, same(1, [
-    'length', 'amplitude', 'limiter', 'filterCutoff', 'filterQ', 'distDrive', 'distVolume', 'osc0Freq', 'osc0Amp', 'osc1Freq', 'osc1Amp', 'osc2Freq', 'osc2Amp',
-  ])).map(([id, { path, valueAt }]): Entry => [id, { path, valueAt }]),
+  ...Object.entries(GEONKICK_KNOBS).map(([key, range]): Entry =>
+    [`geonkick.${key}`, { path: `geonkick.knobs.${key}`, valueAt: (turn) => geonkickKnobAt(range, turn), setsUnits: true }]),
   ...rows('oidos', 'oidos.synth', whole, [['seed', 0, 100], ['modes', 1, 100], ['fat', 1, 100], ['overtones', 0, 100]]),
   ...rows('oidos', 'oidos.synth', inRange, [
     ...same(1, ['width', 'decayLow', 'decayHigh', 'gain', 'attack', 'release']),

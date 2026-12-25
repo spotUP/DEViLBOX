@@ -11,6 +11,7 @@ import { Toggle } from '@components/controls/Toggle';
 import { Button } from '@components/ui/Button';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { knobsAfterPanelEdit } from '@engine/geonkick/GeonkickSynth';
+import { GEONKICK_KNOBS } from '@engine/geonkick/geonkickKnobs';
 import type { GeonkickConfig } from '@/types/instrument/exotic';
 import {
   GeonkickEngine,
@@ -578,8 +579,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
               <div className="flex gap-4 flex-wrap">
                 <Knob
                   value={readPresetNumber(preset, 'kick.ampl_env.length', 300) / 1000}
-                  min={0.05}
-                  max={4.0}
+                  {...GEONKICK_KNOBS.length}
                   onChange={(v) =>
                     updatePresetValue('kick.ampl_env.length', v * 1000, (e) => e.setLength(v))
                   }
@@ -589,8 +589,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
                 />
                 <Knob
                   value={readPresetNumber(preset, 'kick.limiter', 1.0)}
-                  min={0}
-                  max={1.5}
+                  {...GEONKICK_KNOBS.limiter}
                   onChange={(v) =>
                     updatePresetValue('kick.limiter', v, (e) => e.setLimiter(v))
                   }
@@ -600,8 +599,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
                 />
                 <Knob
                   value={readPresetNumber(preset, 'kick.ampl_env.amplitude', 1.0)}
-                  min={0}
-                  max={1}
+                  {...GEONKICK_KNOBS.amplitude}
                   onChange={(v) =>
                     updatePresetValue('kick.ampl_env.amplitude', v, (e) => e.setKickAmplitude(v))
                   }
@@ -635,21 +633,18 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
                 <Knob
                   paramKey="geonkick.filterCutoff"
                   value={readPresetNumber(preset, 'kick.filter.cutoff', 800)}
-                  min={20}
-                  max={20000}
+                  {...GEONKICK_KNOBS.filterCutoff}
                   onChange={(v) =>
                     updatePresetValue('kick.filter.cutoff', v, (e) => e.setFilterCutoff(v))
                   }
                   label="Cutoff"
                   color={knobColor}
-                  logarithmic
                   formatValue={(v) => `${Math.round(v)}Hz`}
                 />
                 <Knob
                   paramKey="geonkick.filterQ"
                   value={readPresetNumber(preset, 'kick.filter.factor', 10)}
-                  min={0.1}
-                  max={20}
+                  {...GEONKICK_KNOBS.filterQ}
                   onChange={(v) =>
                     updatePresetValue('kick.filter.factor', v, (e) => e.setFilterFactor(v))
                   }
@@ -708,8 +703,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
                 <Knob
                   paramKey="geonkick.distDrive"
                   value={readPresetNumber(preset, 'kick.distortion.drive', 1)}
-                  min={0}
-                  max={10}
+                  {...GEONKICK_KNOBS.distDrive}
                   onChange={(v) =>
                     updatePresetValue('kick.distortion.drive', v, (e) => e.setDistortionDrive(v))
                   }
@@ -719,8 +713,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
                 />
                 <Knob
                   value={readPresetNumber(preset, 'kick.distortion.volume', 0.5)}
-                  min={0}
-                  max={2}
+                  {...GEONKICK_KNOBS.distVolume}
                   onChange={(v) =>
                     updatePresetValue('kick.distortion.volume', v, (e) => e.setDistortionVolume(v))
                   }
@@ -776,8 +769,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
               <div className="flex gap-4 flex-wrap items-start">
                 <Knob
                   value={readPresetNumber(preset, `osc${selectedOsc}.ampl_env.amplitude`, 0.26)}
-                  min={0}
-                  max={1}
+                  {...GEONKICK_KNOBS.osc0Amp}
                   onChange={(v) =>
                     updatePresetValue(`osc${selectedOsc}.ampl_env.amplitude`, v, (e) =>
                       e.setOscillatorAmplitude(selectedOsc, v),
@@ -789,8 +781,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
                 />
                 <Knob
                   value={readPresetNumber(preset, `osc${selectedOsc}.freq_env.amplitude`, 800)}
-                  min={20}
-                  max={20000}
+                  {...GEONKICK_KNOBS.osc0Freq}
                   onChange={(v) =>
                     updatePresetValue(`osc${selectedOsc}.freq_env.amplitude`, v, (e) =>
                       e.setOscillatorFrequency(selectedOsc, v),
@@ -798,7 +789,6 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
                   }
                   label="Frequency"
                   color={knobColor}
-                  logarithmic
                   formatValue={(v) => `${Math.round(v)}Hz`}
                 />
                 <Knob

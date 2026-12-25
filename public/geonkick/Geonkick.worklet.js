@@ -12,6 +12,9 @@
 
 import { TimedEventQueue } from '../shared/timedEventQueue.js';
 
+/** A level of 0 is a level (`|| 1` made it full); only a missing one is unity. */
+const level = (value) => (Number.isFinite(value) ? value : 1);
+
 class GeonkickProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -58,7 +61,7 @@ class GeonkickProcessor extends AudioWorkletProcessor {
         w._gk_wasm_set_length(h, Number(data.seconds) || 0.3);
         break;
       case 'setLimiter':
-        w._gk_wasm_set_limiter(h, Number(data.value) || 1.0);
+        w._gk_wasm_set_limiter(h, level(data.value));
         break;
       case 'setFilterEnabled':
         w._gk_wasm_set_filter_enabled(h, data.enabled ? 1 : 0);
@@ -76,10 +79,10 @@ class GeonkickProcessor extends AudioWorkletProcessor {
         w._gk_wasm_set_distortion_enabled(h, data.enabled ? 1 : 0);
         break;
       case 'setDistortionDrive':
-        w._gk_wasm_set_distortion_drive(h, Number(data.drive) || 1);
+        w._gk_wasm_set_distortion_drive(h, level(data.drive));
         break;
       case 'setDistortionVolume':
-        w._gk_wasm_set_distortion_volume(h, Number(data.volume) || 1);
+        w._gk_wasm_set_distortion_volume(h, level(data.volume));
         break;
       case 'enableOsc':
         w._gk_wasm_enable_osc(h, data.oscIndex | 0, data.enabled ? 1 : 0);
@@ -88,10 +91,10 @@ class GeonkickProcessor extends AudioWorkletProcessor {
         w._gk_wasm_enable_group(h, data.groupIndex | 0, data.enabled ? 1 : 0);
         break;
       case 'setGroupAmplitude':
-        w._gk_wasm_set_group_amplitude(h, data.groupIndex | 0, Number(data.amplitude) || 1);
+        w._gk_wasm_set_group_amplitude(h, data.groupIndex | 0, level(data.amplitude));
         break;
       case 'setKickAmplitude':
-        w._gk_wasm_set_kick_amplitude(h, Number(data.amplitude) || 1);
+        w._gk_wasm_set_kick_amplitude(h, level(data.amplitude));
         break;
       case 'setOscFilterEnabled':
         w._gk_wasm_set_osc_filter_enabled(h, data.oscIndex | 0, data.enabled ? 1 : 0);
@@ -133,7 +136,7 @@ class GeonkickProcessor extends AudioWorkletProcessor {
         w._gk_wasm_set_osc_fm_k(h, data.oscIndex | 0, Number(data.k) || 0);
         break;
       case 'setDistortionInLimiter':
-        w._gk_wasm_set_distortion_in_limiter(h, Number(data.value) || 1);
+        w._gk_wasm_set_distortion_in_limiter(h, level(data.value));
         break;
       case 'setOscDistortionEnabled':
         w._gk_wasm_set_osc_distortion_enabled(h, data.oscIndex | 0, data.enabled ? 1 : 0);
@@ -142,10 +145,10 @@ class GeonkickProcessor extends AudioWorkletProcessor {
         w._gk_wasm_set_osc_distortion_type(h, data.oscIndex | 0, data.distortionType | 0);
         break;
       case 'setOscDistortionInLimiter':
-        w._gk_wasm_set_osc_distortion_in_limiter(h, data.oscIndex | 0, Number(data.value) || 1);
+        w._gk_wasm_set_osc_distortion_in_limiter(h, data.oscIndex | 0, level(data.value));
         break;
       case 'setOscDistortionOutLimiter':
-        w._gk_wasm_set_osc_distortion_out_limiter(h, data.oscIndex | 0, Number(data.value) || 1);
+        w._gk_wasm_set_osc_distortion_out_limiter(h, data.oscIndex | 0, level(data.value));
         break;
       case 'setOscDistortionDrive':
         w._gk_wasm_set_osc_distortion_drive(h, data.oscIndex | 0, Number(data.drive) || 0);

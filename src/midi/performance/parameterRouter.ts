@@ -73,6 +73,8 @@ interface ConfigRoute {
   transform?: (normalized: number) => number;
   /** The synth's set() has no such 0-1 key: only the store's live path carries the value, in engine units. */
   storeOnly?: true;
+  /** The synth's set() takes the value of `valueAt`, in engine units. */
+  setsUnits?: true;
   /** In place of `transform` for a panel control, whose value can be a switch state or a choice by name. */
   valueAt?: PanelControlValue['valueAt'];
 }
@@ -1664,7 +1666,7 @@ export function routeParameterToEngine(
       } else if (route.path.startsWith('parameters.')) {
         sendDirectToSynth(instrument.id, route.path.slice('parameters.'.length), value);
       } else {
-        sendDirectToSynth(instrument.id, synthParam, normalizedValue);
+        sendDirectToSynth(instrument.id, synthParam, route.setsUnits && route.valueAt ? Number(route.valueAt(normalizedValue, undefined)) : normalizedValue);
       }
       // Also update the store (throttled) for UI persistence — store uses
       // the TRANSFORMED value (dB, Hz, etc.) for Tone.js compatibility.
