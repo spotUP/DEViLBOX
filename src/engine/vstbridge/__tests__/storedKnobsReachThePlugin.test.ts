@@ -41,6 +41,7 @@ import { useInstrumentStore } from '@/stores';
 import { createDefaultInstrument } from '@/stores/instrument/presetOps';
 import { STORED_KNOB_ROUTES } from '@/midi/performance/storedKnobRoutes';
 import { ODIN2_PRESET_PARAM_KEY } from '../odin2Preset';
+import { ODIN2_PARAM_TABLE } from '../odin2ParamTable';
 import { VSTBridgeSynth } from '../VSTBridgeSynth';
 import type { VSTBridgeDescriptor } from '../synth-registry';
 
@@ -74,6 +75,23 @@ describe('stored plug-in knobs', () => {
     const config = { ...createDefaultInstrument(1), synthType: 'Odin2' as SynthType, parameters: { [ODIN2_PRESET_PARAM_KEY]: 'any', knobs: { fil1_res: 0.6 } } } as InstrumentConfig;
     await new VSTBridgeSynth({ id: 'Odin2' } as VSTBridgeDescriptor, config).ensureInitialized();
     expect(calls.port.filter((m) => m.type !== 'getParams')).toEqual([{ type: 'patch' }, { type: 'parameter', paramId: 7, value: 0.6 }]);
+  });
+
+  it('Odin2 knobs turned by MIDI are stored in the units of the engine, over their whole range', () => {
+    const knobs = STORED_KNOB_ROUTES.filter(([id]) => id.startsWith('odin2.'));
+    expect(knobs).toHaveLength(8);
+    for (const [id, { path, valueAt }] of knobs) {
+      const [min, max] = ODIN2_PARAM_TABLE[path.replace('parameters.knobs.', '')];
+      expect(valueAt(0, undefined), id).toBeCloseTo(min, 2);
+      expect(valueAt(1, undefined), id).toBeCloseTo(max, 2);
+    }
+  });
+
+  it('sets a knob that is stored under its engine id, as the Surge view stores them', async () => {
+    calls.port.length = 0;
+    const config = { ...createDefaultInstrument(1), synthType: 'Surge' as SynthType, parameters: { knobs: { 300: 0.25 } } } as unknown as InstrumentConfig;
+    await new VSTBridgeSynth({ id: 'Surge' } as VSTBridgeDescriptor, config).ensureInitialized();
+    expect(calls.port).toContainEqual({ type: 'parameter', paramId: 300, value: 0.25 });
   });
 
   it('hands a turn to the running plug-in without a rebuild; another patch still rebuilds', () => {

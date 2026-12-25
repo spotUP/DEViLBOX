@@ -11,6 +11,7 @@ import {
 } from '../../types/instrument/defaults';
 import type { InstrumentConfig } from '../../types/instrument';
 import { FM_KNOB_FIELDS, fmOperatorKnob, type FmKnobField } from '../../lib/furnace/fmOperatorModel';
+import { odin2ToUnits } from '../../engine/vstbridge/odin2Units';
 import { d50WithOldKnob } from '../../engine/d50/d50Patch';
 import { D50_PARAMS, D50_PLAYING, d50ValueAt } from '../../engine/d50/d50Params';
 import { furnaceEditorChipType } from '../../lib/furnace/furnaceEditorChipType';
@@ -113,8 +114,8 @@ export const STORED_KNOB_ROUTES: Entry[] = [
     ['osc1WaveFrame', 0, 256, 'osc_1_wave_frame'], ['filter1Cutoff', 8, 136, 'filter_1_cutoff'], ['filter1Reso', 0, 1, 'filter_1_resonance'],
     ['env1Attack', 0, 2.37842, 'env_1_attack'], ['env1Decay', 0, 2.37842, 'env_1_decay'], ['env1Sustain', 0, 1, 'env_1_sustain'], ['env1Release', 0, 2.37842, 'env_1_release'],
   ]),
-  // 0-1 as its set() always got, though the engine takes real units: another range would change the lanes of saved songs
-  ...rows('odin2', 'parameters.knobs', inRange, same(1, ['osc1_vol', 'fil1_freq', 'fil1_res', 'env1_attack', 'env1_decay', 'env1_sustain', 'env1_release', 'master'])),
+  ...['osc1_vol', 'fil1_freq', 'fil1_res', 'env1_attack', 'env1_decay', 'env1_sustain', 'env1_release', 'master'].map((name): Entry =>
+    [`odin2.${name}`, { path: `parameters.knobs.${name}`, valueAt: (turn) => odin2ToUnits(name, turn), storeOnly: true }]),
   // Not storeOnly: set() moves the running kick, and GeonkickSynth sets the stored values again after the preset
   ...rows('geonkick', 'geonkick.knobs', inRange, same(1, [
     'length', 'amplitude', 'limiter', 'filterCutoff', 'filterQ', 'distDrive', 'distVolume', 'osc0Freq', 'osc0Amp', 'osc1Freq', 'osc1Amp', 'osc2Freq', 'osc2Amp',

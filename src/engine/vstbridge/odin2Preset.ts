@@ -51,7 +51,7 @@ export async function loadBundledOdin2Preset(synth: Odin2CommandTarget, id: stri
 }
 
 /** Oscillator, filter and wave selectors live in the ValueTree, not in the parameter list. */
-export type Odin2SelectorTree = 'osc' | 'misc';
+export type Odin2SelectorTree = 'osc' | 'misc' | 'lfo' | 'fx' | 'mod';
 
 /** Set one ValueTree selector ("osc.osc1_type=3"); the engine switches the DSP like the plugin GUI does. */
 export function setOdin2Selector(synth: Odin2CommandTarget, tree: Odin2SelectorTree, property: string, value: number): Promise<boolean> {

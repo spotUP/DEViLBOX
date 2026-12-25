@@ -18,6 +18,7 @@
 #include "SurgeSynthEditor.h"
 
 static float g_scale = 1.0f;
+static bool g_fromHost = false; // a value the page hands in is not reported back
 static SurgeSynthProcessor* g_processor = nullptr;
 static juce::AudioProcessorEditor* g_editor = nullptr;
 static juce::Image* g_framebuffer = nullptr;
@@ -32,6 +33,7 @@ class ParamForwarder : public juce::AudioProcessorParameter::Listener
 public:
     void parameterValueChanged(int parameterIndex, float newValue) override
     {
+        if (g_fromHost) return;
         EM_ASM({
             if (typeof window !== 'undefined' && window._surgeUIParamCallback)
                 window._surgeUIParamCallback($0, $1);
@@ -62,6 +64,15 @@ static void surge_ui_init_common(float scale)
     auto& params = g_processor->getParameters();
     for (auto* p : params)
         p->addListener(g_paramForwarder);
+
+    // The host order is not Surge's own: macros come first and the rest goes by group. Tell the page the engine id
+    // (what setParameter of the Surge engine takes) of each; -1 for a macro and the bypass, which have none.
+    EM_ASM({ window._surgeParamIds = []; });
+    for (auto* p : params)
+    {
+        auto* own = dynamic_cast<SurgeParamToJuceParamAdapter*>(p);
+        EM_ASM({ window._surgeParamIds.push($0); }, own ? own->p->id : -1);
+    }
 
     g_editor = g_processor->createEditor();
     juce_wasm_dispatch_messages();
@@ -94,6 +105,8 @@ void surge_ui_tick()
 {
     if (!g_editor || !g_framebuffer) return;
     juce_wasm_dispatch_messages();
+    // Surge redraws changed controls from a timer. Timers need a thread and never fire here.
+    static_cast<SurgeSynthEditor*>(g_editor)->idle();
     juce::Graphics g(*g_framebuffer);
     g.fillAll(juce::Colours::black);
     if (g_scale != 1.0f)
@@ -174,7 +187,10 @@ EMSCRIPTEN_KEEPALIVE void surge_ui_set_param(int idx, float val)
     if (!g_processor) return;
     auto& params = g_processor->getParameters();
     if (idx >= 0 && idx < (int)params.size())
+    {
+        const juce::ScopedValueSetter<bool> guard(g_fromHost, true);
         params[idx]->setValue(val);
+    }
 }
 
 EMSCRIPTEN_KEEPALIVE float surge_ui_get_param(int idx)

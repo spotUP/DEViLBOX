@@ -1,6 +1,7 @@
 /** The shipped UI builds of the JUCE plug-ins: a value handed in is read back and drawn, a turned control is reported.
  *  UI_BUILD_ROOT points the test at another copy of public/ (the proof on an old build). */
 import { describe, it, expect } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { HELM_UI_PARAM_NAMES } from '@/lib/presetImport/tables/helmParams';
@@ -42,6 +43,91 @@ describe('Helm', () => {
     m._helm_ui_set_param(cutoff, 0.25);
     expect(m._helm_ui_get_param(cutoff)).toBeCloseTo(0.25, 5);
     expect(changedPixels(before, picture(m, 'helm'))).toBeGreaterThan(50);
+    expect(reported).toEqual([]);
+  }, 60000);
+});
+
+describe('Odin2', () => {
+  it('draws a value and a type that were set, without reporting them, and reports a type picked in the editor', async () => {
+    const m = await load('odin2/Odin2UI', 'createOdin2UIModule');
+    m._odin2_ui_init();
+    const reported: unknown[] = [];
+    win._odin2UIParamCallback = (index: number) => reported.push(index);
+    win._odin2UISelectorCallback = (tree: string, property: string, value: number) => reported.push([tree, property, value]);
+    const before = picture(m, 'odin2');
+    expect(changedPixels(before, picture(m, 'odin2'))).toBe(0);
+    const resonance = (win._odin2ParamIds as string[]).indexOf('fil1_res');
+    m._odin2_ui_set_param(resonance, 0.75);
+    expect(m._odin2_ui_get_param(resonance)).toBeCloseTo(0.75, 5);
+    const turned = picture(m, 'odin2');
+    expect(changedPixels(before, turned)).toBeGreaterThan(50);
+
+    const set = (tree: string, property: string, value: number) =>
+      m.ccall('odin2_ui_set_selector', 'number', ['string', 'string', 'number'], [tree, property, value]);
+    expect(win._odin2UISelectors).toHaveProperty(['osc.osc1_type']);
+    expect(set('osc', 'osc1_type', 3)).toBe(1);
+    expect(changedPixels(turned, picture(m, 'odin2'))).toBeGreaterThan(1000);
+    expect(set('osc', 'no_such_property', 3)).toBe(0);
+    expect(set('PARAM', 'value', 3)).toBe(0);
+    expect(reported).toEqual([]);
+
+    // The wave stepper of oscillator 1, on the analog plate a new Odin2 shows.
+    set('osc', 'osc1_type', (win._odin2UISelectors as Record<string, number>)['osc.osc1_type']);
+    m._odin2_ui_tick();
+    m._odin2_ui_on_mouse_down(170, 170, 0);
+    m._odin2_ui_on_mouse_up(170, 170, 0);
+    expect(reported).toContainEqual(['osc', 'osc1_analog_wave', expect.any(Number)]);
+  }, 120000);
+
+  // In a process of its own: the old build never came back from the click.
+  it('opens the menu of a filter arrow without stopping the page, and puts in the filter that is picked', () => {
+    const script = `
+      globalThis.window = globalThis;
+      const { readFileSync } = require('node:fs');
+      const file = ${JSON.stringify(resolve(ROOT, 'odin2/Odin2UI'))};
+      const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+      (async () => {
+        const create = new Function(readFileSync(file + '.js', 'utf8') + '; return createOdin2UIModule;')();
+        const m = await create({ wasmBinary: readFileSync(file + '.wasm'), print() {}, printErr() {} });
+        m._odin2_ui_init();
+        m._odin2_ui_tick();
+        const reported = [];
+        window._odin2UISelectorCallback = (tree, property) => reported.push(tree + '.' + property);
+        for (const [x, y] of [[750, 470], [800, 520]]) {
+          await wait(400); // a menu takes no click in its first quarter of a second
+          for (const step of ['move', 'down', 'up']) {
+            m['_odin2_ui_on_mouse_' + step](x, y, 0);
+            await wait(60);
+            m._odin2_ui_tick();
+          }
+        }
+        console.log(JSON.stringify(reported));
+        process.exit(0);
+      })();`;
+    const run = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', timeout: 60000 });
+    expect(run.signal, 'the click never came back').toBeNull();
+    expect(run.stdout).toMatch(/misc\.fil\d_type/);
+  }, 90000);
+});
+
+describe('Surge', () => {
+  it('starts, draws a value that was set without reporting it, and names every parameter by its engine id', async () => {
+    const m = await load('surge/SurgeUI', 'createSurgeUI');
+    m._surge_ui_init();
+    const drawn = picture(m, 'surge');
+    expect(new Set(new Uint32Array(drawn.buffer)).size).toBeGreaterThan(1000);
+    const reported: number[] = [];
+    win._surgeUIParamCallback = (index: number) => reported.push(index);
+    // The host list opens with eight macros and the engine list does not have them.
+    const ids = win._surgeParamIds as number[];
+    expect(ids).toHaveLength(m._surge_ui_get_param_count());
+    expect(ids.slice(0, 10)).toEqual([-1, -1, -1, -1, -1, -1, -1, -1, 0, 1]);
+    const real = ids.filter((id) => id >= 0);
+    expect(new Set(real).size).toBe(real.length);
+    const index = ids.indexOf(0);
+    m._surge_ui_set_param(index, 0.2);
+    expect(m._surge_ui_get_param(index)).toBeCloseTo(0.2, 5);
+    expect(changedPixels(drawn, picture(m, 'surge'))).toBeGreaterThan(500);
     expect(reported).toEqual([]);
   }, 60000);
 });

@@ -7,6 +7,7 @@ set(ODIN2_SRC "${ODIN2_ROOT}/Source")
 set(JUCE_MODULES "${ODIN2_UI_DIR}/../../third-party/surge-xt/libs/JUCE/modules")
 set(JUCE_WASM_CONFIG "${ODIN2_UI_DIR}/../juce-lib")
 set(JUCE_LIB "${JUCE_WASM_CONFIG}/build/libjuce-wasm.a")
+include("${JUCE_WASM_CONFIG}/RequireCurrentJuceLib.cmake")
 
 # ── Source files ──────────────────────────────────────────────────────────────
 

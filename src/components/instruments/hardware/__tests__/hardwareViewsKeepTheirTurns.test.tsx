@@ -30,6 +30,7 @@ import { MoniqueHardwareUI } from '../MoniqueHardwareUI';
 import { AmsynthHardwareUI } from '../AmsynthHardwareUI';
 import { DexedHardwareUI } from '../DexedHardwareUI';
 import { Odin2HardwareUI } from '../Odin2HardwareUI';
+import { SurgeHardwareUI } from '../SurgeHardwareUI';
 import { WAMControls } from '../../controls/WAMControls';
 import { WAMSynth } from '@engine/wam/WAMSynth';
 import { DX7Synth } from '@engine/dx7/DX7Synth';
@@ -84,26 +85,32 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-/** An Odin2 UI module: publishes its parameter names at init, then draws only what the parameters hold at that moment. */
+/** An Odin2 UI module: publishes its parameter names and selectors at init, draws what it is handed. */
 async function openOdin2() {
   const names = ['osc1_oct', 'fil1_freq', 'fil1_res'];
-  const params = [0, 0, 0];
-  let drawn: number[] = [];
+  const drawn = [0, 0, 0];
+  const selectors: Record<string, number> = { 'osc.osc1_type': 1, 'lfo.lfo1_wave': 0, 'fx.delay_selected': 1 };
+  const init = vi.fn(() => {
+    win._odin2ParamIds = [...names];
+    win._odin2UISelectors = { ...selectors };
+  });
   const own: Record<string, unknown> = {
     HEAPU8: new Uint8Array(64),
     _odin2_ui_get_width: () => 2,
     _odin2_ui_get_height: () => 2,
-    _odin2_ui_set_param: (index: number, value: number) => { params[index] = value; },
-    _odin2_ui_init: () => {
-      win._odin2ParamIds = [];
-      for (const name of names) (win._odin2ParamIds as string[]).push(name);
-      drawn = [...params];
+    _odin2_ui_set_param: (index: number, value: number) => { drawn[index] = value; },
+    _odin2_ui_init: init,
+    ccall: (_name: string, _returns: string, _types: string[], [tree, property, value]: [string, string, number]) => {
+      const key = `${tree}.${property}`;
+      if (!(key in selectors)) return 0;
+      selectors[key] = value;
+      return 1;
     },
   };
   win.createOdin2UIModule = () => Promise.resolve(new Proxy(own, { get: (t, p) => (p === 'then' ? undefined : p in t ? t[p as string] : () => 0) }));
   render(<Odin2HardwareUI instrumentId={ID} />);
   await waitFor(() => expect(win._odin2UIParamCallback).toBeTypeOf('function'));
-  return { drawn: () => Object.fromEntries(names.map((name, i) => [name, Number(drawn[i].toFixed(6))])) };
+  return { init, selectors, drawn: () => Object.fromEntries(names.map((name, i) => [name, Number(drawn[i].toFixed(6))])) };
 }
 
 /** An .odin file (JUCE ValueTree stream) that holds one parameter, base64. */
@@ -144,6 +151,41 @@ describe('a knob turned in a hardware view is saved with the song', () => {
     const parameters = { knobs: { osc1_oct: 1, fil1_res: 0.75 } } as unknown as InstrumentConfig['parameters'];
     act(() => useInstrumentStore.getState().updateInstrument(ID, { parameters }));
     await waitFor(() => expect(view.drawn()).toMatchObject({ osc1_oct: 0.625, fil1_res: 0.75 }));
+    expect(view.init).toHaveBeenCalledTimes(1);
+  });
+
+  it('Odin2: a changed type is saved, an open tab is not, and undo shows the old type', async () => {
+    const start = { synthType: 'Odin2', parameters: { selectors: { 'osc.osc1_type': 4 } } } as unknown as Partial<InstrumentConfig>;
+    put(start);
+    const view = await openOdin2();
+    expect(view.selectors['osc.osc1_type']).toBe(4);
+    const change = (...args: [string, string, number]) =>
+      act(() => { (win._odin2UISelectorCallback as (...a: [string, string, number]) => void)(...args); });
+    await change('lfo', 'lfo1_wave', 3);
+    await change('fx', 'delay_selected', 0);
+    expect((stored().parameters as Record<string, unknown>).selectors).toEqual({ 'osc.osc1_type': 4, 'lfo.lfo1_wave': 3 });
+    saveAndReopen();
+    const again = await openOdin2();
+    expect(again.selectors).toMatchObject({ 'osc.osc1_type': 4, 'lfo.lfo1_wave': 3 });
+    act(() => put(start));
+    await waitFor(() => expect(again.selectors['lfo.lfo1_wave']).toBe(0));
+  });
+
+  it('Surge: by engine id, not by the place in the host list; a macro has none', async () => {
+    put({ synthType: 'Surge' });
+    const view = <SurgeHardwareUI instrumentId={ID} />;
+    win._surgeParamIds = [-1, 300, 12];
+    const first = await open(view, 'surge', 'createSurgeUI', '_surgeUIParamCallback');
+    expect(first.setParam).not.toHaveBeenCalled();
+    await turn('_surgeUIParamCallback', 0, 0.5);
+    await turn('_surgeUIParamCallback', 1, 0.25);
+    expect((stored().parameters as Record<string, unknown>).knobs).toEqual({ '300': 0.25 });
+    saveAndReopen();
+    const again = await open(view, 'surge', 'createSurgeUI', '_surgeUIParamCallback');
+    expect(again.setParam.mock.calls).toEqual([[1, 0.25]]);
+    act(() => useInstrumentStore.getState().updateInstrument(ID, { parameters: { knobs: { '300': 0.25, '12': 0.75 } } as unknown as InstrumentConfig['parameters'] }));
+    await waitFor(() => expect(again.setParam).toHaveBeenLastCalledWith(2, 0.75));
+    delete win._surgeParamIds;
   });
 
   it('Monique', async () => {

@@ -128,3 +128,9 @@ if(EMSCRIPTEN)
         JUCE_MODULE_AVAILABLE_juce_dsp=1
     )
 endif()
+
+# Read by RequireCurrentJuceLib.cmake
+add_custom_command(TARGET juce-wasm POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E echo "${EMSCRIPTEN_VERSION}" > "${CMAKE_CURRENT_BINARY_DIR}/libjuce-wasm.compiler"
+    VERBATIM
+)

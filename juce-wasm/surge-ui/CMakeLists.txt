@@ -14,8 +14,10 @@ set(SURGE_LIBS "${SURGE_ROOT}/libs")
 set(JUCE_MODULES "${SURGE_LIBS}/JUCE/modules")
 set(LIBJUCE_WASM "${CMAKE_CURRENT_SOURCE_DIR}/../juce-lib/build/libjuce-wasm.a")
 set(JUCE_LIB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../juce-lib")
+include("${JUCE_LIB_DIR}/RequireCurrentJuceLib.cmake")
 
 # Pre-built libraries from the Surge CMake build
+# After an emscripten update build these again too, for the reason given in RequireCurrentJuceLib.cmake.
 set(SURGE_BUILD "${CMAKE_CURRENT_SOURCE_DIR}/build")
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -301,6 +303,7 @@ set(EXPORTED_RUNTIME_METHODS
     getValue
     setValue
     UTF8ToString
+    HEAPU8
 )
 
 list(JOIN EXPORTED_RUNTIME_METHODS "," EXPORTED_RUNTIME_STR)

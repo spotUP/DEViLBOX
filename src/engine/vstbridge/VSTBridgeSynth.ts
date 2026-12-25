@@ -24,7 +24,7 @@ import { afterVoiceSetup } from '@engine/wasm/afterVoiceSetup';
 import { endWorklet } from '@engine/audio/endWorklet';
 
 /**
- * Resolve a config key to a WASM parameter id: explicit descriptor mapping first,
+ * Resolve a config key to a WASM parameter id: explicit descriptor mapping first, a key of digits is the id itself,
  * else a normalized (lowercase alphanumeric) name match against the WASM parameter metadata.
  */
 export function resolveConfigParamId(
@@ -33,6 +33,7 @@ export function resolveConfigParamId(
   params: ReadonlyArray<{ id: number; name: string }>,
 ): number | undefined {
   if (mapping && key in mapping) return mapping[key];
+  if (/^\d+$/.test(key)) return Number(key);
   const normalizedKey = key.toLowerCase().replace(/[^a-z0-9]/g, '');
   return params.find((p) => p.name.toLowerCase().replace(/[^a-z0-9]/g, '') === normalizedKey)?.id;
 }
@@ -321,7 +322,7 @@ export class VSTBridgeSynth implements DevilboxSynth {
     for (const [key, value] of Object.entries(config)) {
       if (typeof value !== 'number') continue;
 
-      const selector = this._descriptor.id === 'Odin2' && /^(osc|misc)\.(\w+)$/.exec(key);
+      const selector = this._descriptor.id === 'Odin2' && /^(osc|misc|lfo|fx|mod)\.(\w+)$/.exec(key);
       if (selector) {
         void setOdin2Selector(this, selector[1] as Odin2SelectorTree, selector[2], value).then((ok) => {
           if (!ok) console.warn(`[VSTBridgeSynth] Odin2 rejected ${key}=${value}`);

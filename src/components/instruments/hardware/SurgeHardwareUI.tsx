@@ -9,7 +9,8 @@
  */
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
-import { getToneEngine } from '../../../engine/ToneEngine';
+import { useInstrumentStore } from '@stores/useInstrumentStore';
+import type { PatchEdits } from '@engine/vstbridge/patchKnobs';
 
 interface SurgeUIModule {
   _surge_ui_init: () => void;
@@ -65,7 +66,8 @@ interface SurgeHardwareUIProps {
 }
 
 export const SurgeHardwareUI: React.FC<SurgeHardwareUIProps> = ({
-  onParamChange: _onParamChange,
+  parameters,
+  onParamChange,
   instrumentId,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -73,6 +75,47 @@ export const SurgeHardwareUI: React.FC<SurgeHardwareUIProps> = ({
   const moduleRef = useRef<SurgeUIModule | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const onParamChangeRef = useRef(onParamChange);
+  onParamChangeRef.current = onParamChange;
+  const storedParameters = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.parameters);
+  const { knobs } = (storedParameters ?? parameters ?? {}) as PatchEdits;
+  /** Turned knobs, 0-1, by the engine's parameter id. */
+  const wanted = useRef<Record<string, number>>({});
+  wanted.current = knobs ?? {};
+  /** What the editor shows: the values handed to it plus the turns made on it. */
+  const held = useRef<Record<string, number>>({});
+  /** Read from the module at init: engine id by index (-1: none), and the values of a new Surge by engine id. */
+  const paramIds = useRef<number[]>([]);
+  const startValues = useRef<Record<string, number>>({});
+
+  /** Hands the editor every value it does not show yet; a knob no longer stored goes back to its start. */
+  const showWanted = useCallback(() => {
+    const m = moduleRef.current;
+    if (!m) return;
+    paramIds.current.forEach((id, index) => {
+      if (id < 0) return;
+      const value = wanted.current[id] ?? startValues.current[id];
+      if (held.current[id] === value) return;
+      held.current[id] = value;
+      m._surge_ui_set_param(index, value);
+    });
+  }, []);
+
+  useEffect(() => { if (loaded) showWanted(); }, [loaded, knobs, showWanted]);
+
+  /** The store hands the value to the running synth. */
+  const storeTurn = useCallback((id: number, value: number) => {
+    held.current[id] = value;
+    const store = useInstrumentStore.getState();
+    const instrument = store.instruments.find((i) => i.id === instrumentId);
+    if (!instrument) {
+      onParamChangeRef.current?.(String(id), value);
+      return;
+    }
+    const stored = (instrument.parameters ?? {}) as PatchEdits;
+    store.updateInstrument(instrument.id, { parameters: { knobs: { ...stored.knobs, [id]: value } } });
+  }, [instrumentId]);
 
   const canvasCoords = useCallback(
     (canvas: HTMLCanvasElement, e: MouseEvent | React.MouseEvent): [number, number] => {
@@ -143,6 +186,10 @@ export const SurgeHardwareUI: React.FC<SurgeHardwareUIProps> = ({
 
         moduleRef.current = m;
         m._surge_ui_init();
+        paramIds.current = (window as unknown as { _surgeParamIds?: number[] })._surgeParamIds ?? [];
+        startValues.current = Object.fromEntries(paramIds.current.map((id, index) => [id, m._surge_ui_get_param(index)]));
+        held.current = { ...startValues.current };
+        showWanted();
 
         const w = m._surge_ui_get_width();
         const h = m._surge_ui_get_height();
@@ -207,24 +254,11 @@ export const SurgeHardwareUI: React.FC<SurgeHardwareUIProps> = ({
           () => canvas.removeEventListener('wheel', onWheel)
         );
 
-        // Parameter callback: WASM UI knob → audio worklet
+        // Parameter callback: WASM UI knob -> the instrument. A macro has no engine id: the engine cannot take it.
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (window as any)._surgeUIParamCallback = (paramIndex: number, normalizedValue: number) => {
-          if (!instrumentId) return;
-          try {
-            const engine = getToneEngine();
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const instruments = (engine as any).instruments as Map<number, any>;
-            const key = (instrumentId << 16) | 0xFFFF;
-            const synth = instruments?.get(key);
-            if (synth?._worklet) {
-              synth._worklet.port.postMessage({
-                type: 'parameter',
-                paramId: paramIndex,
-                value: normalizedValue,
-              });
-            }
-          } catch { /* engine not ready */ }
+          const id = paramIds.current[paramIndex] ?? -1;
+          if (id >= 0) storeTurn(id, normalizedValue);
         };
         eventCleanups.push(() => {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -264,7 +298,7 @@ export const SurgeHardwareUI: React.FC<SurgeHardwareUIProps> = ({
         moduleRef.current = null;
       }
     };
-  }, [canvasCoords, getModifiers, instrumentId]);
+  }, [canvasCoords, getModifiers, instrumentId, showWanted, storeTurn]);
 
   if (error) {
     return (

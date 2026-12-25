@@ -24,6 +24,7 @@ set(EXPORTED_FUNCS
     "_odin2_ui_on_mouse_move"
     "_odin2_ui_on_mouse_wheel"
     "_odin2_ui_set_param"
+    "_odin2_ui_set_selector"
     "_odin2_ui_get_param"
     "_odin2_ui_get_param_count"
     "_odin2_ui_get_program"
@@ -58,4 +59,8 @@ target_link_options(Odin2UI PRIVATE
     "SHELL:-s USE_FREETYPE=1"
     -fexceptions
     -O2
+    # Calls that wait for the user freeze the page; Odin2UIBridge.cpp answers them ("Menus and questions")
+    "-Wl,--wrap=_ZN4juce9PopupMenu4showEiiiiPNS_21ModalComponentManager8CallbackE"
+    "-Wl,--wrap=_ZN4juce11AlertWindow15showOkCancelBoxENS_18MessageBoxIconTypeERKNS_6StringES4_S4_S4_PNS_9ComponentEPNS_21ModalComponentManager8CallbackE"
+    "-Wl,--wrap=_ZN4juce11AlertWindow14showMessageBoxENS_18MessageBoxIconTypeERKNS_6StringES4_S4_PNS_9ComponentE"
 )

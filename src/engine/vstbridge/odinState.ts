@@ -41,7 +41,7 @@ export interface OdinPresetValues {
 }
 
 /** Numeric ValueTree children whose properties are selectors (type and wave pickers). */
-const SELECTOR_TREES = ['osc', 'misc'];
+const SELECTOR_TREES = ['osc', 'misc', 'lfo', 'fx', 'mod'];
 
 export function odinPresetValues(bytes: Uint8Array): OdinPresetValues {
   const root = parseOdinState(bytes);
