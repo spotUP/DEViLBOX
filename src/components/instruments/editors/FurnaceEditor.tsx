@@ -49,7 +49,9 @@ import { SNESPanel, SNESEchoPanel } from './SNESPanels';
 import { SID3Panel } from './SID3Panel';
 import { SNES_MACRO_LABELS } from '@/lib/furnace/snesDsp';
 import { n163ChannelWaves } from '@/lib/furnace/n163Channels';
-import { chipMacroProfile, NEOGEO_MACRO_PROFILES, macroCode } from '@/lib/furnace/chipMacroProfiles';
+import {
+  chipMacroProfile, listedMacros, NEOGEO_MACRO_PROFILES, macroCode, storeListedMacros, unlistedOperatorMacros,
+} from '@/lib/furnace/chipMacroProfiles';
 import { WaveMorphPanel, appendMorphSequence, WAVE_LIST_MAX } from './wavetable';
 import { AYPanel } from './AYPanel';
 import { NESPanel } from './NESPanel';
@@ -193,7 +195,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
   const chipName = getChipName(chipType);
   const category = isEsfm ? 'FM' : getChipCategory(chipType);
   const paramRanges = useMemo(() => getChipParameterRanges(chipType), [chipType]);
-  const hasOpMacros = config.opMacroArrays?.some(arr => arr && arr.length > 0) ?? false;
+  const hasOpMacros = unlistedOperatorMacros(config, macroProfile).some((arr) => arr.length > 0);
 
   // config.operators is in Furnace storage order; the editor shows operators 1-4 as on the chip.
   const isOpll = chipType === 11;
@@ -273,8 +275,8 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
 
       {macroStorageIndex === null || !hasOpMacros ? (
         <MacroListEditor
-          macros={config.macros}
-          onChange={(macros) => onChange({ macros: macros as FurnaceMacro[] })}
+          macros={listedMacros(config, macroProfile)}
+          onChange={(macros) => onChange(storeListedMacros(configRef.current, macroProfile, macros))}
           chipType={chipType}
           hideTypes={studioLanesShown ? STUDIO_MACRO_TYPES : undefined}
           labels={isSnes ? SNES_MACRO_LABELS : voiceProfile?.labels}
@@ -287,10 +289,12 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
         />
       ) : (
         <MacroListEditor
-          macros={(config.opMacroArrays ?? [[], [], [], []])[macroStorageIndex] ?? []}
+          macros={unlistedOperatorMacros(config, macroProfile)[macroStorageIndex] ?? []}
           onChange={(macros) => {
             const newOpArrays = [...(configRef.current.opMacroArrays ?? [[], [], [], []])];
-            newOpArrays[macroStorageIndex] = macros as FurnaceMacro[];
+            const shown = unlistedOperatorMacros(configRef.current, macroProfile)[macroStorageIndex] ?? [];
+            const listed = (newOpArrays[macroStorageIndex] ?? []).filter((m) => !shown.includes(m));
+            newOpArrays[macroStorageIndex] = [...(macros as FurnaceMacro[]), ...listed];
             onChange({ opMacroArrays: newOpArrays });
           }}
           chipType={chipType}

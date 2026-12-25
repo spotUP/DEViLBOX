@@ -13,6 +13,7 @@ import { gtPresetBank } from '@lib/gtultra/gtPresets';
 import { trackInstrumentEditorControlsLoad } from '@/lib/perf/instrumentEditorOpenMarks';
 import type { InstrumentConfig, ReBirth303Config, ReBirth808Config, ReBirth909Config } from '@typedefs/instrument';
 import { DEFAULT_TB303 } from '@typedefs/instrument';
+import { getDefaultFurnaceConfig } from '@engine/factories/furnaceDefaultConfig';
 import type { GTUltraConfig } from '@typedefs/instrument/exotic';
 import {
   DEFAULT_FURNACE, DEFAULT_DUB_SIREN, DEFAULT_SPACE_LASER, DEFAULT_V2, DEFAULT_V2_SPEECH, DEFAULT_SYNARE, DEFAULT_REBIRTH303, DEFAULT_REBIRTH808, DEFAULT_REBIRTH909,
@@ -574,7 +575,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
   // Handle Furnace config updates (partial — for FurnaceControls)
   const handleFurnaceChange = useCallback((updates: Partial<typeof instrument.furnace>) => {
-    const currentFurnace = latestInstrument.current.furnace || DEFAULT_FURNACE;
+    const currentFurnace = latestInstrument.current.furnace
+      || getDefaultFurnaceConfig(latestInstrument.current.synthType) || DEFAULT_FURNACE;
     handleChange({
       furnace: { ...currentFurnace, ...updates },
     });
@@ -947,7 +949,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // FURNACE CHIP EDITOR
   // ============================================================================
   if (editorMode === 'furnace') {
-    const furnaceConfig = deepMerge(DEFAULT_FURNACE, instrument.furnace || {});
+    const furnaceConfig = deepMerge(DEFAULT_FURNACE, instrument.furnace || getDefaultFurnaceConfig(instrument.synthType) || {});
     // rawBinaryData lives at the instrument level, not inside furnace — copy it through
     if (instrument.rawBinaryData) {
       furnaceConfig.rawBinaryData = instrument.rawBinaryData;

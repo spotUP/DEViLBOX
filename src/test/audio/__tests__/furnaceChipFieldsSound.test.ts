@@ -205,7 +205,34 @@ describe('a new SID3 instrument with its factory preset', () => {
   }, 60_000);
 });
 
+describe('a new Furnace instrument without a preset', () => {
+  it.each<SynthType>(['FurnaceSID3', 'FurnaceLynx', 'FurnaceVRC7'])('sounds on %s with the default of its chip', async (synthType) => {
+    const db = level(await play(synthType, {}), 0.15, 0.55);
+    console.info(`[default] ${synthType} ${db.toFixed(1)} dB`);
+    expect(db).toBeGreaterThan(SILENT_DB);
+  }, 60_000);
+});
+
 describe('controls that need a partner', () => {
+  it('Separate Noise Pitch of a SID3 is heard with a noise arpeggio macro, and does nothing alone', async () => {
+    const sid3 = { ...presetFurnace('FurnaceSID3', {}).sid3!, sawOn: false, noiseOn: true, s: 255 };
+    const noise = (separateNoisePitch: boolean, slots: FurnaceMacro[][] = []) =>
+      play('FurnaceSID3', { macros: [], sid3: { ...sid3, separateNoisePitch }, opMacroArrays: [0, 1, 2, 3].map((op) => slots[op] ?? []) });
+    const arpeggio = [[], [], [], [macro(0, [24])]], pitch = [[macro(1, [100])]];
+    const plain = await noise(false), separate = await noise(true);
+    const row = {
+      level: level(plain, 0.15, 0.55), alone: apart(plain, separate),
+      arpeggio: apart(await noise(false, arpeggio), await noise(true, arpeggio)),
+      // sid3.h stores this macro and never uses it, so the editor does not offer it. Offer it when this fails.
+      pitch: apart(separate, await noise(true, pitch)),
+    };
+    console.info(`[sid3 noise] ${JSON.stringify(row)}`);
+    expect(row.level).toBeGreaterThan(SILENT_DB);
+    expect(row.alone).toBeLessThan(0.5);
+    expect(row.arpeggio).toBeGreaterThan(2);
+    expect(row.pitch).toBeLessThan(0.5);
+  }, 60_000);
+
   it('Parameter 1 of the phase modulation wave synth is heard when Parameter 2 is above zero', async () => {
     const waves = [0, 1].map((id) => ({ id, max: 15, data: Array.from({ length: 32 }, (_, i) => (id ? i >> 1 : i < 16 ? 15 : 0)) }));
     const ws: FurnaceWaveSynthConfig = { enabled: true, wave1: 0, wave2: 1, rateDivider: 1, effect: 136, oneShot: false, global: false, speed: 7, param1: 4, param2: 200, param3: 0, param4: 0 };

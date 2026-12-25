@@ -25,13 +25,20 @@
  * per tick with loop, speed and delay but no release; envelope macros keep
  * their first value per note. Pitch only reaches the Vectrex capture.
  */
-import { FurnaceMacroType, type FurnaceMacro } from '@/types/instrument/furnace';
+import { FurnaceMacroType, type FurnaceConfig, type FurnaceMacro } from '@/types/instrument/furnace';
 
 export interface MacroRange {
   min: number;
   max: number;
   bipolar: boolean;
 }
+
+/** First list code of the operator macro slots; global macros are 0-21, an operator has 20 slots. */
+export const OPERATOR_MACRO_CODES = 100;
+const SLOTS_PER_OPERATOR = 20;
+const operatorMacroCode = (operator: number, slot: number): number => OPERATOR_MACRO_CODES + operator * SLOTS_PER_OPERATOR + slot;
+/** sid3.cpp reads its noise arpeggio from `std.op[3].am`. */
+export const SID3_NOISE_ARPEGGIO = operatorMacroCode(3, 0);
 
 export interface ChipMacroProfile {
   /** Name per macro code; also the only codes offered by Add Macro. */
@@ -284,6 +291,8 @@ const CHIP_CORE_MACRO_PROFILES: Readonly<Record<string, ChipMacroProfile>> = {
       [FurnaceMacroType.PAN_L]: 'Pan Left', [FurnaceMacroType.PAN_R]: 'Pan Right', [FurnaceMacroType.PHASE_RESET]: 'Phase Reset',
       [FurnaceMacroType.EX2]: 'Attack', [FurnaceMacroType.EX3]: 'Decay', [FurnaceMacroType.EX4]: 'Sustain', [FurnaceMacroType.EX5]: 'Sustain Rate',
       [FurnaceMacroType.EX6]: 'Release', [FurnaceMacroType.EX7]: 'Noise Feedback Bits', [FurnaceMacroType.EX8]: 'Wave Mix Mode',
+      // Its noise pitch macro (op[0].ar) is not offered: calcNoiseFreq() in sid3.h stores the value and never uses it.
+      [SID3_NOISE_ARPEGGIO]: 'Noise Arpeggio (needs Separate Noise Pitch)',
     },
     ranges: {
       ...toneRanges(255), [FurnaceMacroType.DUTY]: range(65535), [FurnaceMacroType.WAVE]: range(255), [FurnaceMacroType.ALG]: range(57),
@@ -291,6 +300,7 @@ const CHIP_CORE_MACRO_PROFILES: Readonly<Record<string, ChipMacroProfile>> = {
       [FurnaceMacroType.PAN_L]: range(255), [FurnaceMacroType.PAN_R]: range(255), [FurnaceMacroType.PHASE_RESET]: range(1),
       [FurnaceMacroType.EX2]: range(255), [FurnaceMacroType.EX3]: range(255), [FurnaceMacroType.EX4]: range(255), [FurnaceMacroType.EX5]: range(255),
       [FurnaceMacroType.EX6]: range(255), [FurnaceMacroType.EX7]: range(0x3fffffff), [FurnaceMacroType.EX8]: range(4),
+      [SID3_NOISE_ARPEGGIO]: signed(-24, 24),
     },
     valueNames: { [FurnaceMacroType.EX8]: ['8580 SID', 'Bitwise AND', 'Bitwise OR', 'Bitwise XOR', 'Sum of the Signals'] },
   },
@@ -311,6 +321,33 @@ export function chipMacroProfile(synthType: string | undefined): ChipMacroProfil
 
 /** Macro slot: imported and preset macros carry `code`, editor-made ones `type` (the encoder reads code first). */
 export const macroCode = (m: FurnaceMacro): number => m.code ?? m.type;
+
+type MacroStore = Pick<FurnaceConfig, 'macros' | 'opMacroArrays'>;
+const isListed = (profile: ChipMacroProfile | null, code: number): boolean => profile?.labels[code] !== undefined;
+
+/** Operator macros the profile's list does not show under a name of their own; they stay in the operator tabs. */
+export function unlistedOperatorMacros(config: MacroStore, profile: ChipMacroProfile | null): FurnaceMacro[][] {
+  return (config.opMacroArrays ?? []).map((a, op) => (a ?? []).filter((m) => !isListed(profile, operatorMacroCode(op, macroCode(m)))));
+}
+
+/** The macros of the list: the global ones, then the operator slots the profile names. */
+export function listedMacros(config: MacroStore, profile: ChipMacroProfile | null): FurnaceMacro[] {
+  const named = (config.opMacroArrays ?? []).flatMap((a, op) => (a ?? [])
+    .map((m) => ({ ...m, code: operatorMacroCode(op, macroCode(m)) })).filter((m) => isListed(profile, m.code)));
+  return named.length ? [...config.macros, ...named] : config.macros;
+}
+
+/** The reverse of `listedMacros`: an edited list back into the fields of `config`. */
+export function storeListedMacros(config: MacroStore, profile: ChipMacroProfile | null, list: FurnaceMacro[]): MacroStore | Pick<MacroStore, 'macros'> {
+  if (!Object.keys(profile?.labels ?? {}).some((c) => Number(c) >= OPERATOR_MACRO_CODES)) return { macros: list };
+  const kept = unlistedOperatorMacros(config, profile);
+  const opMacroArrays = [0, 1, 2, 3].map((op) => [
+    ...(kept[op] ?? []),
+    ...list.filter((m) => macroCode(m) >= operatorMacroCode(op, 0) && macroCode(m) < operatorMacroCode(op + 1, 0))
+      .map((m) => ({ ...m, code: macroCode(m) - operatorMacroCode(op, 0), type: macroCode(m) - operatorMacroCode(op, 0) })),
+  ]);
+  return { macros: list.filter((m) => macroCode(m) < OPERATOR_MACRO_CODES), opMacroArrays };
+}
 
 /** First step of the macro in slot `code`, or undefined when the instrument has none. */
 export function macroFirstStep(macros: readonly FurnaceMacro[], code: number): number | undefined {

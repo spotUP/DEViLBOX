@@ -473,8 +473,10 @@ export function buildInstrumentConfig(id: number, config?: DeepPartial<Instrumen
   // the chip's default voice instead of nothing.
   if (newInstrument.synthType?.startsWith('Furnace')) {
     const chipDefault = getDefaultFurnaceConfig(newInstrument.synthType);
-    if (chipDefault) {
-      const given = newInstrument.furnace as Partial<FurnaceConfig> | undefined;
+    const given = newInstrument.furnace as Partial<FurnaceConfig> | undefined;
+    // A saved SID3 patch without a record stays as it is: the default's voice must not start to play in it.
+    const keepAsSaved = chipDefault?.sid3 && given && !given.sid3;
+    if (chipDefault && !keepAsSaved) {
       const operators = given?.operators
         ? given.operators.map((op, i) => ({ ...(chipDefault.operators[i] ?? chipDefault.operators[0]), ...op }))
         : chipDefault.operators;

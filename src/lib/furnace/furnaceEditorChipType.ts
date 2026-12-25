@@ -10,7 +10,7 @@ const FM_INSTRUMENT_TYPES = new Set([1, 13, 14, 19, 32, 33, 55]);
  * there, OPNB here), so an instrument on a chip synth takes the chip of that synth, the one that plays it.
  */
 export function furnaceEditorChipType(synthType: string | undefined, chipType: number): number {
-  const own = synthType === 'FurnaceVRC7' ? 11 : synthType && getDefaultFurnaceConfig(synthType)?.chipType;
+  const own = synthType && getDefaultFurnaceConfig(synthType)?.chipType;
   if (typeof own !== 'number') return chipType;
   if (FM_CHIP_IDS.has(own)) return FM_CHIP_IDS.has(chipType) || FM_INSTRUMENT_TYPES.has(chipType) ? own : chipType;
   return FURNACE_TYPE_MAP[chipType] === synthType ? own : chipType;

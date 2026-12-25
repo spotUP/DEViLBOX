@@ -281,14 +281,15 @@ export function encodeFurnaceInstrument(config: FurnaceConfig, name: string = 'I
   let stdOffset = 0;
   const waveMacro = config.macros?.find(m => (m.code ?? m.type) === 3);
   console.log(`[FurnaceEncoder] "${name}" macros: ${config.macros?.length ?? 0} total, wave macro: ${waveMacro ? `len=${waveMacro.data?.length}, data=[${waveMacro.data?.slice(0,4).join(',')}...]` : 'NONE'}`);
-  if (config.macros && config.macros.length > 0) {
+  // Operator macros live in the same block: an instrument that has only those needs it too.
+  if (config.macros?.length || config.opMacroArrays?.some((a) => a?.length)) {
     stdOffset = writer.getPosition();
 
     // Index macros by code (0-21). The 'code' field is the macro slot number.
     // Fallback to 'type' for backward compatibility (old saved projects may have
     // code=undefined with slot number accidentally stored in type).
     const macrosByCode: (FurnaceMacro | null)[] = new Array(22).fill(null);
-    for (const macro of config.macros) {
+    for (const macro of config.macros ?? []) {
       const code = macro.code ?? macro.type;
       if (code !== undefined && code >= 0 && code < 22) {
         macrosByCode[code] = macro;

@@ -45,12 +45,19 @@ describe('the Furnace editor', () => {
     ['FurnaceVERA', ['Pulse Width', 'Waveform'], ['Algorithm', 'Phase Reset']],
     ['FurnaceSID3', ['Volume', 'Pulse Width', 'Wave Mix Mode'], ['FM LFO Speed 2', 'AM LFO Speed 2']],
   ])('offers on %s the macros its chip reads', (synthType, present, absent) => {
-    // A SID3 has no default record: its presets carry the SID chip number.
-    show(synthType, { macros: [], ...(synthType === 'FurnaceSID3' ? { chipType: 10 } : {}) });
+    show(synthType, { macros: [] });
     fireEvent.click(screen.getByRole('button', { name: /Add Macro/ }));
     const names = screen.getAllByRole('button').map((b) => b.textContent?.trim());
     expect(present.filter((n) => !names.includes(n))).toEqual([]);
     expect(absent.filter((n) => names.includes(n))).toEqual([]);
+  });
+
+  it('adds the noise arpeggio of the SID3 to the operator slot its chip reads', () => {
+    const updates = show('FurnaceSID3');
+    fireEvent.click(screen.getByRole('button', { name: /Add Macro/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Noise Arpeggio/ }));
+    expect(updates.at(-1)?.macros).toEqual([]);
+    expect(updates.at(-1)?.opMacroArrays?.[3]).toMatchObject([{ code: 0 }]);
   });
 
   it('has no One-Shot in the wave synth, which Furnace stores and never reads', () => {

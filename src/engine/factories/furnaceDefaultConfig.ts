@@ -13,12 +13,14 @@ export function getDefaultFurnaceConfig(synthType: string): import('@typedefs/in
     'FurnaceAY': 12, 'FurnaceOPNA': 13, 'FurnaceOPNB': 14, 'FurnaceTIA': 15,
     'FurnaceFDS': 16, 'FurnaceMMC5': 17, 'FurnaceSAA': 18, 'FurnaceSWAN': 19,
     'FurnaceOKI': 20, 'FurnaceES5506': 21, 'FurnaceOPZ': 22, 'FurnaceY8950': 23,
-    'FurnaceSNES': 24, 'FurnaceLYNX': 25, 'FurnaceOPL4': 26, 'FurnaceSEGAPCM': 27,
+    'FurnaceSNES': 24, 'FurnaceLynx': 25, 'FurnaceOPL4': 26, 'FurnaceSEGAPCM': 27,
     'FurnaceYMZ280B': 28, 'FurnaceRF5C68': 29, 'FurnaceGA20': 30, 'FurnaceC140': 31,
     'FurnaceQSOUND': 32, 'FurnaceVIC': 33, 'FurnaceTED': 34, 'FurnaceSUPERVISION': 35,
     'FurnaceVERA': 36, 'FurnaceSM8521': 37, 'FurnaceBUBBLE': 38,
     'FurnaceK007232': 39, 'FurnaceK053260': 40, 'FurnaceX1_010': 41,
     'FurnaceUPD1771': 42, 'FurnaceT6W28': 43, 'FurnaceVB': 44,
+    // A VRC7 is an OPLL, and a SID3 carries the SID number of its presets; its instrument type tells them apart.
+    'FurnaceVRC7': 11, 'FurnaceSID3': 10,
     'FurnaceSID6581': 45, 'FurnaceSID8580': 46,
     // NEW Chips (47-72)
     'FurnaceOPN2203': 47, 'FurnaceOPNBB': 48, 'FurnaceESFM': 49,
@@ -92,6 +94,20 @@ export function getDefaultFurnaceConfig(synthType: string): import('@typedefs/in
       filterCh3Off: false,
     };
   }
+  if (synthType === 'FurnaceSID3') {
+    config.divInsType = 66; // DIV_INS_SID3
+    config.sid3 = {
+      triOn: false, sawOn: true, pulseOn: false, noiseOn: false, specialWaveOn: false, specialWave: 0,
+      a: 0, d: 64, s: 200, sr: 0, r: 40, mixMode: 0, duty: 32768, dutyIsAbs: true, resetDuty: false,
+      ringMod: false, oscSync: false, phaseMod: false, ringModSource: 0, syncSource: 0, phaseModSource: 0,
+      oneBitNoise: false, separateNoisePitch: false, doWavetable: false, phaseInv: 0, feedback: 0, filters: [],
+    };
+  }
+  // Sustain on both operators, as in Furnace's own OPLL default (nullInsOPLL, song.h): without it a held key dies away.
+  if (synthType === 'FurnaceVRC7') config.operators = config.operators.map((op) => ({ ...op, ssg: 8 }));
+  // The Mikey is silent until a duty macro writes its feedback register (lynx.cpp). The upload adds one to an empty
+  // macro list; here the editor and a saved file have it too.
+  if (synthType === 'FurnaceLynx') config.macros = [{ code: 2, type: 2, data: [1], loop: -1, release: -1, mode: 0 }];
 
   return config;
 }
