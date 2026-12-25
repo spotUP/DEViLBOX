@@ -19,7 +19,9 @@ function fakeEngine(engine: string) {
     ready: () => Promise.resolve(),
     previewLoad: (b: ArrayBuffer) => posts.push({ engine, msg: ['previewLoad', new Uint8Array(b)] }),
     setInstrumentParam: (...a: unknown[]) => posts.push({ engine, msg: ['param', ...a] }),
-    noteOn: (instrument: number) => posts.push({ engine, msg: ['noteOn', instrument] }),
+    // `own`: the values a David Whittaker instrument of no song sends with its key.
+    noteOn: (instrument: number, _pitch?: number, _time?: number, own?: { volume: number }) =>
+      posts.push({ engine, msg: ['noteOn', instrument, ...(typeof own === 'object' ? [own.volume] : [])] }),
     noteOff: () => posts.push({ engine, msg: ['noteOff'] }),
   };
 }
@@ -89,12 +91,10 @@ describe('picker replayer types play their format voice in an empty song', { tim
     const apb = readFileSync(resolve(__dirname, '../../../public/data/songs/david-whittaker/apb.dw'));
     vi.stubGlobal('fetch', () => Promise.resolve(new Response(apb)));
     const synth = InstrumentFactory.createInstrument(config) as unknown as Voice;
-    const first = await key(synth, 'dw');
-    expect(first).toContainEqual(['noteOn', 0]);
-    expect(first).toContainEqual(['param', 0, 'volume', 40]);
+    expect(await key(synth, 'dw')).toContainEqual(['noteOn', 0, 40]);
 
     synth.updateConfig!({ ...DEFAULT_DAVID_WHITTAKER, defaultVolume: 10 });
-    expect(await key(synth, 'dw')).toContainEqual(['param', 0, 'volume', 10]);
+    expect(await key(synth, 'dw')).toContainEqual(['noteOn', 0, 10]);
     vi.unstubAllGlobals();
   });
 });
