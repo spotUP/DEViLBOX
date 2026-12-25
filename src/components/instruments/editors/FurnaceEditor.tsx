@@ -462,7 +462,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
                     <p className="text-[10px] text-text-muted mt-2">This instrument plays preset {config.opllPreset} of the chip, which has its own waveforms.</p>
                   )}
                 </div>
-              ) : (
+              ) : ![2, 23, 26].includes(chipType) && ( // The OPL chips have no sensitivity registers.
                 <div className="pt-3 border-t border-dark-border">
                   <PanelTitle>Low Frequency Oscillator</PanelTitle>
                   <div className="flex flex-wrap gap-4 mt-2">
@@ -561,8 +561,8 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
         <GBPanel config={config} onChange={pushLiveUpdate} />
       )}
 
-      {/* C64/SID Panel (chipType 10) */}
-      {chipType === 10 && (
+      {/* C64/SID Panel (chip 10, and the 6581 and 8580 synths); a SID3 instrument has no such record */}
+      {[10, 45, 46].includes(chipType) && synthType !== 'FurnaceSID3' && (
         <C64Panel config={config} onChange={pushLiveUpdate} />
       )}
 
@@ -1817,7 +1817,8 @@ const OPLDrumPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furn
 const C64_DEFAULTS = {
   triOn: false, sawOn: true, pulseOn: false, noiseOn: false,
   a: 0, d: 8, s: 8, r: 4, duty: 2048, ringMod: false, oscSync: false,
-  toFilter: false, filterCutoff: 1024, filterResonance: 0, filterLP: false, filterBP: false, filterHP: false
+  toFilter: false, filterCutoff: 1024, filterResonance: 0, filterLP: false, filterBP: false, filterHP: false,
+  resetDuty: true, // as the encoder sends it
 };
 
 const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceConfig>) => void }> = ({ config, onChange }) => {

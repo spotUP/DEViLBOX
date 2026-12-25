@@ -81,3 +81,20 @@ describe('the half-sine waves of the OPLL', () => {
     expect(updates).toEqual([]);
   });
 });
+
+describe('controls the chip does not have, or has and did not show', () => {
+  it.each<SynthType>(['FurnaceOPL', 'FurnaceOPL4', 'FurnaceY8950'])('%s offers no sensitivity knobs', (synthType) => {
+    show(synthType);
+    expect(['Pitch Sensitivity', 'Amplitude Sensitivity'].map(count)).toEqual([0, 0]);
+  });
+
+  it('OPNA keeps its sensitivity knobs', () => {
+    show('FurnaceOPNA');
+    expect(['Pitch Sensitivity', 'Amplitude Sensitivity'].map(count)).toEqual([1, 1]);
+  });
+
+  it.each<SynthType>(['FurnaceC64', 'FurnaceSID6581', 'FurnaceSID8580'])('%s shows the SID envelope and pulse width', (synthType) => {
+    show(synthType);
+    expect(['ADSR Envelope', 'Pulse Width'].map(count)).toEqual([1, 1]);
+  });
+});

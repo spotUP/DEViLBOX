@@ -38,6 +38,29 @@ const DIV_INS_OPZ = 19;
 const DIV_INS_ESFM = 55;
 
 /**
+ * The Furnace instrument type (DIV_INS_*) of the tone and wavetable chips. `chipType` holds a DEViLBOX chip id or a
+ * Furnace type, and the two number ranges overlap: a PC Engine preset (4) went up as a sample instrument and was
+ * silent, a WonderSwan one (19) counted as OPZ and was never uploaded. The chip that plays the instrument decides.
+ */
+const PLATFORM_TO_INS_TYPE: Readonly<Record<number, number>> = {
+  [FurnaceDispatchPlatform.GB]: 2,
+  [FurnaceDispatchPlatform.PCE]: 5,
+  [FurnaceDispatchPlatform.TIA]: 8,
+  [FurnaceDispatchPlatform.SAA1099]: 9,
+  [FurnaceDispatchPlatform.VIC20]: 10,
+  [FurnaceDispatchPlatform.VRC6]: 12,
+  [FurnaceDispatchPlatform.FDS]: 15,
+  [FurnaceDispatchPlatform.VBOY]: 16,
+  [FurnaceDispatchPlatform.N163]: 17,
+  [FurnaceDispatchPlatform.SCC]: 18,
+  [FurnaceDispatchPlatform.SWAN]: 22,
+  [FurnaceDispatchPlatform.VERA]: 24,
+  [FurnaceDispatchPlatform.NAMCO]: 31,
+  [FurnaceDispatchPlatform.NES]: 34,
+  [FurnaceDispatchPlatform.MMC5]: 34,
+};
+
+/**
  * Map FurnaceDispatchPlatform → correct chipType for instrument encoding.
  * This ensures that when a generic config (e.g. DEFAULT_FURNACE with chipType=1)
  * is uploaded to a specific chip, the instrument type matches what the chip expects.
@@ -286,9 +309,11 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
     // initPlatform already sets up the correct instrument (sample, wavetable, etc.).
     // Uploading an FM instrument would overwrite it, causing silence.
     const correctChipType = PLATFORM_TO_CHIPTYPE[this.platformType];
+    // An instrument with sample settings keeps its type: on these chips type 4 means "plays a sample".
+    const ownInsType = configFurnace.amiga ? undefined : PLATFORM_TO_INS_TYPE[this.platformType];
     // Gate on the instrument type, not on operators: every PSG config built on DEFAULT_FURNACE carries
     // operators, so the old test skipped every AY/PSG upload and editor edits never reached the chip.
-    if (correctChipType === undefined && isFmInstrumentConfig(configFurnace)) {
+    if (correctChipType === undefined && ownInsType === undefined && isFmInstrumentConfig(configFurnace)) {
       console.log(`[FurnaceDispatchSynth] Skipping FM instrument upload for non-FM platform ${this.platformType}`);
       this._pendingUploadConfig = null;
       return;
@@ -317,7 +342,8 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
       for (const key of this.chipKeys()) this.engine.uploadModuleSamplesToPlatform(key, true);
       source = { ...configFurnace, amiga: kit.amiga };
     }
-    const enriched = fitFmToChip(this.injectChipRequiredMacros(source), correctChipType);
+    const fitted = fitFmToChip(this.injectChipRequiredMacros(source), correctChipType);
+    const enriched = ownInsType === undefined ? fitted : { ...fitted, divInsType: fitted.divInsType ?? ownInsType };
 
     // Encode from config using our encoder
     // The raw binary data from .fur files is in INS2 format, but the WASM expects

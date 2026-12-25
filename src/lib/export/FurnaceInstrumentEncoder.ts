@@ -450,7 +450,8 @@ export function encodeFurnaceInstrument(config: FurnaceConfig, name: string = 'I
     if (filterIsAbs) filterFlags |= 8;
     const noTest = c64.noTest ?? false;
     if (noTest) filterFlags |= 16;
-    const resetDuty = c64.resetDuty ?? false;
+    // Furnace's own default (engine/instrument.h): without it the SID never gets the duty, and a pulse voice is silent.
+    const resetDuty = c64.resetDuty ?? true;
     if (resetDuty) filterFlags |= 32;
     writer.writeUint8(filterFlags);
     writer.writeUint8(c64.filterResonance ?? c64.filterRes ?? 0);

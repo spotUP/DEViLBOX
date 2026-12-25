@@ -68,4 +68,26 @@ describe('a shared Furnace engine on offline contexts', () => {
     expect(peak(own)).toBeGreaterThan(0.001);
     expect(peak(own.map((v, i) => v - additive[i]))).toBeGreaterThan(0.01);
   }, 60_000);
+
+  // The number in `chipType` was read as another chip's instrument type: PCE played silence, the others dropped every edit.
+  it.each(['PCE', 'SWAN', 'GB', 'N163', 'FDS', 'VIC', 'NAMCO', 'VB', 'VRC6', 'SCC', 'TIA', 'SAA', 'NES'])('plays a new %s instrument and hears a macro edit', async (chip) => {
+    const synth = `Furnace${chip}`;
+    const patch = { ...getDefaultFurnaceConfig(synth)!, ...(await import('@stores/instrument/presetOps')).getInitialConfig(synth).furnace };
+    // Furnace ignores a Game Boy volume macro unless the software envelope is on, so that chip gets an arpeggio.
+    const [code, value] = chip === 'GB' ? [1, 7] : [0, 3];
+    const quiet = { ...patch, macros: [{ code, type: 0, data: [value], loop: -1, release: -1, mode: 0 }] };
+    const own = await oneNote(SYNTH_TO_DISPATCH[synth], patch);
+    const edited = await oneNote(SYNTH_TO_DISPATCH[synth], quiet as FurnaceConfig);
+    expect(peak(own)).toBeGreaterThan(0.01);
+    expect(peak(own.map((v, i) => v - edited[i]))).toBeGreaterThan(0.01);
+  }, 60_000);
+
+  // The duty was only written with `resetDuty`, which the encoder left off: a pulse voice stood still at duty 0.
+  it.each(['FurnaceC64', 'FurnaceSID6581', 'FurnaceSID8580'])('sends the pulse width of a %s instrument to the chip', async (synth) => {
+    const patch = getDefaultFurnaceConfig(synth)!;
+    const pulse = (duty: number) => oneNote(SYNTH_TO_DISPATCH[synth], { ...patch, c64: { ...patch.c64!, sawOn: false, pulseOn: true, toFilter: false, duty } });
+    const half = await pulse(2048);
+    const thin = await pulse(300);
+    expect(peak(half.map((v, i) => v - thin[i]))).toBeGreaterThan(0.05);
+  }, 60_000);
 });
