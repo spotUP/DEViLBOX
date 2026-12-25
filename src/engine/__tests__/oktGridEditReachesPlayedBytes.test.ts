@@ -42,7 +42,7 @@ describe('Oktalyzer grid edit reaches the bytes the engine plays', () => {
     const { exportNativeSong } = await import('@/lib/export/nativeExportRouter');
     // The stores hold the song as the loader leaves them (the next-play export reads the format store).
     (await import('@/stores/useFormatStore')).useFormatStore.getState().applyEditorMode(song);
-    useTrackerStore.setState({ patterns: song.patterns, currentPatternIndex: 0 });
+    useTrackerStore.setState({ patterns: song.patterns, patternOrder: song.songPositions, currentPatternIndex: 0 });
     live.song = new Proxy(song, { get: (t, k, r) => (k === 'patterns' ? useTrackerStore.getState().patterns : Reflect.get(t, k, r)) });
     const desc = playingDescriptor(song)!;
 

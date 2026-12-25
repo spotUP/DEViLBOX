@@ -114,7 +114,13 @@ const load = async (engine: 'nuade' | 'uade', path = PATH) => {
   rowLengthsChanged.mockClear();
   useTransportStore.setState({ isPlaying: true });
 };
-const sent = async () => { await vi.waitFor(() => expect(swapped.length).toBe(1), 10_000); return swapped[0]!; };
+/** The newest bytes sent, once they are the current module. A busy machine sends one edit in more than one step. */
+const sent = () => vi.waitFor(() => {
+  const last = swapped[swapped.length - 1];
+  expect(last, 'nothing was sent').toBeDefined();
+  expect(diffAt(last!, currentAProSysBytes()!)).toEqual([]);
+  return last!;
+}, 10_000);
 
 describe('AProSys song tables on nuade', () => {
   beforeEach(async () => { await load('nuade'); expect(playingDescriptor(liveTrackerSong())?.key).toBe('Nuade'); });
