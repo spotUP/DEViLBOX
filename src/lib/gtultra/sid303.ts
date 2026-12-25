@@ -30,7 +30,7 @@ import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { sidModelIndexFor } from '@/lib/sid/SIDHeaderParser';
 import { planSid303Slides, sid303SlideFrames } from './sid303Slides';
-import { applyDevilFish, withDevilFishAttack, devilFishFmRegisters, devilFishAccentSmoothMs, devilFishName, parseDevilFishName, type DevilFishConfig } from './sid303DevilFish';
+import { applyDevilFish, withDevilFishAttack, devilFishFmRegisters, devilFishAccentSmoothMs, devilFishName, parseDevilFishName, DEVILFISH_SWEEP_MS, type DevilFishConfig } from './sid303DevilFish';
 import { acidName, applyAcid, parseAcidName, type AcidConfig } from './sid303AcidModes';
 
 /** All values 0..1, same normalisation as the DB303 knobs. */
@@ -69,12 +69,15 @@ export interface Sid303Config {
 }
 
 /** Knob envelope a flat set hands the player, in cutoff registers and frames (gtultra-wasm/src/gplay.c gtLiveEnvelopeOffset). */
-export interface Sid303LiveEnvelope { depth: number; accentDepth: number; decayFrames: number; accentDecayFrames: number; fm: number }
+export interface Sid303LiveEnvelope { depth: number; accentDepth: number; decayFrames: number; accentDecayFrames: number; fm: number;
+  /** Accent Sweep rise: the last `sweepDepth` registers of the accent peak are reached over `sweepFrames` (0 = at once). */
+  sweepDepth: number; sweepFrames: number }
 
 /**
  * The live envelope of `cfg`, or null when the set stays baked: not flat, DevilSID (the chip runs its own envelope),
  * or an acid envelope other than fall (rise, riseFall and wah are table shapes the player law does not have).
- * Devil Fish: Accent Decay is the accent notes' decay, Accent Sweep adds to the accent peak, Filter FM is the note-start raise.
+ * Devil Fish: Accent Decay is the accent notes' decay, Accent Sweep adds to the accent peak, Filter FM is the note-start raise,
+ * Sweep Speed the frames the sweep rises over (only once it was chosen, see DevilFishConfig.sweepRise).
  */
 export function sid303LiveEnvelope(cfg: Sid303Config, fps = 50, engine = 0): Sid303LiveEnvelope | null {
   if (!cfg.flat || engine === 2 || (cfg.acid && cfg.acid.envelope !== 'fall')) return null;
@@ -86,6 +89,8 @@ export function sid303LiveEnvelope(cfg: Sid303Config, fps = 50, engine = 0): Sid
     decayFrames: frames(sid303DecayMs(cfg.decay)),
     accentDecayFrames: df ? frames(sid303DecayMs(df.accentDecay)) : 0,
     fm: df ? devilFishFmRegisters(df.filterFm) : 0,
+    sweepDepth: df?.sweepRise ? sid303DepthRegisters(df.accentSweep) : 0,
+    sweepFrames: df?.sweepRise && df.accentSweep > 0 ? frames(DEVILFISH_SWEEP_MS[df.sweepSpeed]) : 0,
   };
 }
 
@@ -373,7 +378,7 @@ export const SID303_KNOB_COMMAND = 0x0b;
  * left = knob code, right = value, ended by $FF. Codes $01 cutoff, $02 resonance, $03 env mod depth, $04 accent depth,
  * $05 decay frames, $06 accent decay frames, $07 filter FM, $08 filter type bits, $09 filtered voices; values in the
  * units the flat set itself plays (its flat filter row and sid303LiveEnvelope). Null when the player has no live law
- * for `cfg` (acid rise / riseFall / wah). Not live, so not in the snapshot: Soft Attack, Sweep Speed, saw/pulse, tail
+ * for `cfg` (acid rise / riseFall / wah). Not in the snapshot: Soft Attack, Sweep Speed (it stays the set's own), saw/pulse, tail
  * and accent resonance.
  */
 export function sid303KnobRows(cfg: Sid303Config, voiceMask = 1, fps = 50): Sid303Rows | null {
@@ -722,7 +727,7 @@ export function pushSid303LiveEnvelope(firstSlot: number, cfg: Sid303Config): vo
   for (let i = 0; i < 4; i++) {
     engine.setLiveEnvelope(firstSlot + i, live
       ? { on: true, accent: (i & 1) === 1, ...live }
-      : { on: false, accent: false, depth: 0, accentDepth: 0, decayFrames: 1, accentDecayFrames: 0, fm: 0 });
+      : { on: false, accent: false, depth: 0, accentDepth: 0, decayFrames: 1, accentDecayFrames: 0, fm: 0, sweepDepth: 0, sweepFrames: 0 });
   }
 }
 

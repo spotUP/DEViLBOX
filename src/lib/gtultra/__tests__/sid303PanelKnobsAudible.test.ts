@@ -88,7 +88,7 @@ async function render(id: number, knob?: string): Promise<Float32Array> {
     setLiveTune: n('gt_set_live_tune', 2), setLiveSelfOsc: n('gt_set_live_self_osc', 3),
     devilsidPatchSet: n('gt_devilsid_patch_set', 2), devilsidSetInstrFlags: n('gt_devilsid_set_instr_flags', 2),
     setLiveEnvelope: (instr: number, e: Sid303LiveEnvelopeMessage) =>
-      n('gt_set_live_envelope', 8)(instr, e.on ? 1 : 0, e.accent ? 1 : 0, e.depth, e.accentDepth, e.decayFrames, e.accentDecayFrames, e.fm),
+      n('gt_set_live_envelope', 10)(instr, e.on ? 1 : 0, e.accent ? 1 : 0, e.depth, e.accentDepth, e.decayFrames, e.accentDecayFrames, e.fm, e.sweepDepth, e.sweepFrames),
   };
   const engine = new Proxy(calls, { get: (t, k: string) => t[k] ?? (() => { throw new Error(`stand-in engine: no ${k}`); }) });
 

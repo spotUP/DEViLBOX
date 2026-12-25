@@ -66,6 +66,23 @@ async function engine() {
 }
 
 describe('SID 303 live filter knobs', () => {
+  it('Accent Sweep reaches its peak after the Sweep Speed frames, and at once without a speed', async () => {
+    const trace = async (...sweep: number[]) => {
+      const e = await engine();
+      e.c('gt_set_live_envelope', null, Array<string>(8 + sweep.length).fill('number'))(1, 1, 1, 10, 60, 20, 20, 0, ...sweep);
+      e.c('gt_play_test_note', null, ['number', 'number', 'number'])(0, NOTE, 1);
+      const cuts = Array.from({ length: 40 }, () => e.frame().cut);
+      const top = Math.max(...cuts);
+      return { cuts, top, at: cuts.indexOf(top) };
+    };
+    const old = await trace(), none = await trace(0, 0), fast = await trace(40, 1), slow = await trace(40, 8);
+    expect(none.cuts).toEqual(old.cuts);
+    expect(old.top).toBe(CUTOFF + 70);
+    expect([fast.top, slow.top]).toEqual([old.top, old.top]);
+    expect([fast.at - old.at, slow.at - old.at]).toEqual([1, 8]);
+    expect(slow.cuts[old.at]).toBe(CUTOFF + 30);
+  });
+
   it('a cutoff/resonance move under a held note reaches the filter registers on the next frame', async () => {
     const e = await engine();
     e.c('gt_play_test_note', null, ['number', 'number', 'number'])(0, NOTE, 1);

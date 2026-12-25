@@ -211,7 +211,7 @@ export const STORED_KNOB_ROUTES: Entry[] = [
     ...same(255, ['env1Duration', 'env2Duration', 'oscLoop', 'vibratoDelay', 'vibratoSpeed', 'vibratoMaxDepth', 'initDelay', 'priority']),
     ['env1Delta', -128, 127], ['env2Delta', -128, 127], ['oscDelta', -128, 127], ['decayDelta', -128, 127], ['oscCount', 0, 65535], ['pitchShift', 0, 7], ['chain', 0, 32],
   ]),
-  ...rows('davidwhittaker', 'davidWhittaker', whole, [['defaultVolume', 0, 64], ['vibratoSpeed', 0, 255], ['vibratoDepth', 0, 255]]),
+  ...rows('davidwhittaker', 'davidWhittaker', whole, [['defaultVolume', 0, 64], ['vibratoSpeed', 0, 255], ['vibratoDepth', 0, 255], ['relative', 64, 2048]]),
   ...rows('symphonie', 'symphonie', whole, [['tune', -48, 48], ['fineTune', -128, 127], ['multiChannel', 0, 3], ['sampledFrequency', 4000, 48000], ['loopStart', 0, 6553600], ['loopLen', 0, 6553600]]),
   ['symphonie.noDsp', { path: 'symphonie.noDsp', valueAt: choice(false, true), storeOnly: true }],
   ...rows('deltamusic1', 'deltaMusic1', whole, [

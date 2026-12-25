@@ -12,7 +12,7 @@
  * resonance of a note already sounding); slide rows (command 3) and rows holding another command keep the set's own
  * program; a pattern row that needs different knobs on different plays keeps the first. Upgrade when a song needs it.
  */
-import { cutoffRows, sid303AccentBuildUp, sid303EnvOffset8580, sid303KnobRows, sid303LiveEnvelope, SID303_ACCENT_CHAIN, SID303_ACCENT_COMMAND, SID303_KNOB_COMMAND, type Sid303Config, type Sid303Rows, type SidChipModel } from './sid303';
+import { cutoffRows, sid303AccentBuildUp, sid303EnvOffset8580, sid303KnobRows, sid303LiveEnvelope, SID303_ACCENT_CHAIN, SID303_ACCENT_COMMAND, SID303_KNOB_COMMAND, type Sid303Config, type Sid303LiveEnvelope, type Sid303Rows, type SidChipModel } from './sid303';
 import { findFreeRun, sequenceRows, usedRowMask } from './gtTableMemory';
 
 export interface KnobBakeSet { slot: number; cfg: Sid303Config; voice: number }
@@ -59,12 +59,15 @@ function envCurve(depth: number, frames: number, accentDepth: number, f: number,
 }
 
 /** The filter program the live player plays for knob values `k` (codes $01..$09 at 0..8): gplay.c playroutine + gtLiveEnvelopeOffset. */
-export function knobProgram(k: number[], accent: boolean, model: SidChipModel = 1): Sid303Rows {
+export function knobProgram(k: number[], accent: boolean, model: SidChipModel = 1, sweep?: Pick<Sid303LiveEnvelope, 'sweepDepth' | 'sweepFrames'>): Sid303Rows {
   const [cut, res, depth, accentDepth, decay, accentDecay, fm, type, mask] = k;
   const frames = accent && accentDecay > 0 ? accentDecay : decay;
   const values: number[] = [];
-  for (let f = 0; f <= Math.max(frames, fm > 0 ? ENV_FM_FRAMES : 0); f++) {
-    let off = envCurve(depth, frames, accent ? accentDepth : 0, f, model);
+  const rise = accent && sweep ? sweep.sweepFrames : 0, risen = Math.min(sweep?.sweepDepth ?? 0, accentDepth);
+  for (let f = 0; f <= Math.max(rise + frames, fm > 0 ? ENV_FM_FRAMES : 0); f++) {
+    let off = f < rise
+      ? depth + accentDepth - risen + Math.trunc((risen * f + (rise >> 1)) / rise)
+      : envCurve(depth, frames, accent ? accentDepth : 0, f - rise, model);
     if (fm > 0 && f < ENV_FM_FRAMES) off += Math.trunc((fm * (ENV_FM_FRAMES - f)) / ENV_FM_FRAMES);
     values.push(Math.max(0, Math.min(255, cut + off)));
   }
@@ -98,9 +101,11 @@ export function planKnobBake(song: KnobBakeSong): KnobBakePlan {
   const setOf = new Map<number, KnobBakeSet>();
   for (const s of song.flatSets) for (let n = 0; n < 4; n++) setOf.set(s.slot + n, s);
   const defaults = new Map<KnobBakeSet, number[]>();
+  const sweeps = new Map<KnobBakeSet, Sid303LiveEnvelope>();
   for (const s of song.flatSets) {
     const rows = sid303KnobRows(s.cfg, 1 << s.voice, song.fps);
-    if (!rows || !sid303LiveEnvelope({ ...s.cfg, flat: true }, song.fps)) continue;
+    const live = sid303LiveEnvelope({ ...s.cfg, flat: true }, song.fps);
+    if (!rows || !live) continue;
     const k = rows.right.slice(0, KNOBS);
     // The set's own flat row as installed (cutoff, resonance, type, routing) wins over the model-1 compile.
     const p = song.filterPtrs[s.slot] ?? 0;
@@ -109,6 +114,7 @@ export function planKnobBake(song: KnobBakeSong): KnobBakePlan {
       for (let r = p; r < p + 8 && r < 255 && song.filterLeft[r] !== 0xff; r++) if (song.filterLeft[r] === 0x00) { k[0] = song.filterRight[r]; break; }
     }
     defaults.set(s, k);
+    sweeps.set(s, live);
   }
 
   const programs: Sid303Rows[] = [];
@@ -178,7 +184,7 @@ export function planKnobBake(song: KnobBakeSong): KnobBakePlan {
         const k = own.map((v, n) => (knobs[n] < 0 || (n === 7 && knobs[n] === 0) ? v : knobs[n]));
         if (accent) k[3] = sid303AccentBuildUp(k[3], chain - 1);
         // Keyed by the program bytes: knob sets that play the same filter curve share one program.
-        const program = knobProgram(k, accent, model);
+        const program = knobProgram(k, accent, model, sweeps.get(set));
         const key = `${program.left.join(',')}|${program.right.join(',')}`;
         let index = programIndex.get(key);
         if (index === undefined) { index = programs.push(program) - 1; programIndex.set(key, index); }

@@ -39,7 +39,7 @@ const keyOf = (p: NKSParameter) => p.id.slice(p.id.indexOf('.') + 1);
  * GranularSynth drift: no setting of that kind; GranularSynth loop: the voice always loops.
  * Every Furnace page has panning: the mixer channel owns it. FurnaceNES noiseFreq: the note sets it. FurnaceGB sweep time
  * and direction: only steps of the hardware sequence hold them.
- * SidMon1Synth: its two waves are tables of 32 values. DavidWhittakerSynth relative: the replayer has no such value.
+ * SidMon1Synth: its two waves are tables of 32 values.
  * HivelySynth pan: the channel's. TFMXSynth, UADESynth: the subsong belongs to the loaded song. ChiptuneModule, ZxtuneSynth,
  * AsapSynth, OrganyaSynth: they play a whole song file and have no block in the instrument.
  */
@@ -47,7 +47,7 @@ const NOT_STORED: Record<string, number> = {
   MetalSynth: 1, DrumMachine: 1, ChipSynth: 1, StringMachine: 2, GranularSynth: 2,
   Furnace: 1,
   FurnaceNES: 2, FurnaceGB: 3, FurnaceC64: 1, ChiptuneModule: 3,
-  WaveSabreSynth: 8, SoundMonSynth: 2, SidMon1Synth: 2, TFMXSynth: 1, DavidWhittakerSynth: 1,
+  WaveSabreSynth: 8, SoundMonSynth: 2, SidMon1Synth: 2, TFMXSynth: 1,
   HivelySynth: 1, UADESynth: 1, ZxtuneSynth: 2,
   AsapSynth: 1, OrganyaSynth: 2,
 };

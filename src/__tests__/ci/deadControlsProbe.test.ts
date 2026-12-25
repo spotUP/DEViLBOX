@@ -120,8 +120,16 @@ const SID303_MODES: Array<{ set: object; controls: Array<[string, unknown[]]> }>
     controls: [...['rise', 'pulseWidth', 'tailResonance', 'accentResonance'].map((k): [string, unknown[]] => [`acid.${k}`, [0, 1]]),
       ['acid.passBand', ['lowBand', 'band']], ['acid.envelope', ['fall', 'riseFall', 'wah']], ['acid.sawPulse', [false]], ['acid.accentOnly', [true]]] },
 ];
-const SID303_NOTES = [
-  { name: 'plain', note: 'C3' }, { name: 'accent', note: 'C3', accent: true }, { name: 'slide', note: 'C3', slideTo: 'C4', releaseAt: 1.04 },
+/** GT Ultra: a pointer or the vibrato delay sounds only with table programs behind it (vibrato delay 0 = off, 255 = after 5 s).
+ *  Table, left bytes, right bytes: pulse wave; moving pulse width; moving low pass; vibrato. */
+const GT_TABLES: Array<[left: number[], right: number[]]> = [
+  [[0x41, 0xff], [0x00, 0x00]], [[0x82, 0x7f, 0xff], [0x00, 0x20, 0x02]], [[0x90, 0x00, 0x7f, 0xff], [0xf1, 0x10, 0x02, 0x00]], [[0x08], [0xff]],
+];
+const GT_WITH_TABLES = { firstwave: 0x41, wavePtr: 1, pulsePtr: 1, filterPtr: 1, speedPtr: 1, vibdelay: 1 };
+const SID303_NOTES: Array<Sound & { set?: object }> = [
+  { name: 'plain', note: 'C3' }, { name: 'accent', note: 'C3', accent: true },
+  // A slid note starts no new filter sweep: at the default Cutoff it is silent, and Slide Time looks dead.
+  { name: 'slide', note: 'C3', slideTo: 'C4', releaseAt: 1.04, set: { cutoff: 0.5 } },
 ];
 
 describe.skipIf(!OUT)('dead control probe', () => {
@@ -186,6 +194,7 @@ describe.skipIf(!OUT)('dead control probe', () => {
       const running = await gt.startGTUltraEngine();
       for (let tries = 0; !running?.songReady && tries < 200; tries++) await realDelay(25);
       if (!running?.songReady) throw new Error('the GT Ultra engine did not start');
+      if (!config.gtUltra?.sid303) GT_TABLES.forEach((sides, table) => sides.forEach((bytes, side) => bytes.forEach((v, row) => running.setTableEntry(table, side, row, v))));
       await realDelay(50);
     }
     const inst: any = m.InstrumentFactory.createInstrument(structuredClone(config));
@@ -243,7 +252,8 @@ describe.skipIf(!OUT)('dead control probe', () => {
     const now = m.getSid303(ID);
     if (!now) throw new Error('no SID 303 set in the engine');
     if (m.SID303_KNOB_KEYS.includes(key)) m.setSid303Knob(ID, key, value);
-    else m.installSid303(ID, setPath(now.cfg, key, value), now.voice);
+    // The panel marks a chosen Sweep Speed; without the mark a set keeps the sound it was saved with.
+    else m.installSid303(ID, setPath(key === 'devilFish.sweepSpeed' ? setPath(now.cfg, 'devilFish.sweepRise', true) : now.cfg, key, value), now.voice);
   }
 
   it('measures', async () => {
@@ -273,6 +283,7 @@ describe.skipIf(!OUT)('dead control probe', () => {
         // As a pick in the app: the format's own record (fred, octamed, dx7), the first preset, and a catalog variant's engine type.
         // Without it the probe measured a synth the app never makes: silent, or with only the general fields to turn.
         m.applySynthTypeDefaults(config, synth, false);
+        if (config.gtUltra && !config.gtUltra.sid303) Object.assign(config.gtUltra, GT_WITH_TABLES);
         // A format editor without a record starts from the format's default and stores the whole of it with the first edit.
         const mode0 = m.getEditorMode(config).replace(/-/g, '').toLowerCase().replace(/^vl1synth$/, 'vl1');
         // InStereo! 1 shares the InStereo! 2 panel and keeps its own record (SynthTypeDispatcher).
@@ -307,7 +318,8 @@ describe.skipIf(!OUT)('dead control probe', () => {
           rows.push({ part, key, value, held: held(r.audio), next: next(r.audio), recreated: r.recreated, error: r.error });
         };
         const live = () => m.engine.instruments.get(m.engine.getInstrumentKey(ID, -1));
-        const params = m.getNKSParametersForSynth(synth);
+        // The page of the type the instrument really has: SID303 is a catalog name for GTUltraSynth.
+        const params = m.getNKSParametersForSynth(config.synthType);
         if (PARTS.includes('lane')) for (const p of params) if (p.isAutomatable) for (const v of [0, 1]) await probe('lane', p.id, v, () => live().set?.(p.id.split('.').pop(), v));
         const xy = m.getDrumPadXYMapping(synth);
         if (PARTS.includes('xy')) for (const axis of [xy.x, xy.y]) if (axis.target === 'synth') for (const v of axis.raw ? [axis.min, axis.max] : [0, 1]) {
@@ -393,9 +405,11 @@ describe.skipIf(!OUT)('dead control probe', () => {
           for (const sound of kit ? drumSounds(kit) : []) await measure(config, sound.controls, false, sound);
           // Each SID 303 mode on its own base; a control no plain note shows is tried on an accented and on a slid note.
           if (sid303) for (const { set, controls } of SID303_MODES) {
-            const base = { ...config, gtUltra: { ...config.gtUltra, sid303: { ...m.DEFAULT_SID303, ...config.gtUltra!.sid303, ...set } } } as InstrumentConfig;
             let todo = controls.map(([k, v]): [string, unknown[]] => [`gtUltra.sid303.${k}`, v]);
-            for (const how of SID303_NOTES) todo = await measure(base, todo, false, how);
+            for (const how of SID303_NOTES) {
+              const base = { ...config, gtUltra: { ...config.gtUltra, sid303: { ...m.DEFAULT_SID303, ...config.gtUltra!.sid303, ...set, ...how.set } } } as InstrumentConfig;
+              todo = await measure(base, todo, false, how);
+            }
           }
           for (const sound of FURNACE_EDITOR_SOUNDS[synth] ?? []) {
             // No macros from the first factory preset: they override the fields a sound sets.

@@ -1896,7 +1896,16 @@ int gtLiveEnvelopeOffset(int sid)
 	int decay = kc[4] >= 0 ? kc[4] : e->decayFrames, accentDecay = kc[5] >= 0 ? kc[5] : e->accentDecayFrames, fm = kc[6] >= 0 ? kc[6] : e->fm;
 	int f = gtEnvFrame[sid];
 	int acc = gtEnvAccent[sid];
-	int off = gtEnvCurve(depth, acc && accentDecay > 0 ? accentDecay : decay, acc ? gtAccentBuildUp(accentDepth, gtEnvChain[sid] - 1) : 0, f);
+	int accentTotal = acc ? gtAccentBuildUp(accentDepth, gtEnvChain[sid] - 1) : 0;
+	/* Devil Fish Sweep Speed (devilFishAccentCurve, sid303DevilFish.ts): the sweep part of the accent peak is reached
+	 * over sweepFrames, then the decay starts. 0 frames = the peak at once. */
+	int rise = acc ? e->sweepFrames : 0, off;
+	if (f < rise)
+	{
+		int sweep = e->sweepDepth < accentTotal ? e->sweepDepth : accentTotal;
+		off = depth + accentTotal - sweep + (sweep * f + rise / 2) / rise;
+	}
+	else off = gtEnvCurve(depth, acc && accentDecay > 0 ? accentDecay : decay, accentTotal, f - rise);
 	if (fm > 0 && f < GT_ENV_FM_FRAMES) off += fm * (GT_ENV_FM_FRAMES - f) / GT_ENV_FM_FRAMES;
 	if (f < 0x7fff) gtEnvFrame[sid] = f + 1;
 	return off;
@@ -1939,13 +1948,15 @@ int gtVoiceBendMul[MAX_PLAY_CH] = {65536, 65536, 65536, 65536, 65536, 65536, 655
 EMSCRIPTEN_KEEPALIVE int gt_get_play_row(void) { return gtObject.chn[0].playrow; }
 EMSCRIPTEN_KEEPALIVE int gt_get_play_pos(void) { return gtObject.chn[0].playsongptr; }
 // SID 303 fake self-oscillation level 0..15 and waveform bits on SID chip `sid` (gtSelfOscFrame)
-// Flat SID 303 knob envelope for instrument slot `instr`: depth/accent in cutoff registers, decays in frames, fm = note-start raise fading over 30 frames
-EMSCRIPTEN_KEEPALIVE void gt_set_live_envelope(int instr, int on, int accent, int depth, int accentDepth, int decayFrames, int accentDecayFrames, int fm)
+// Flat SID 303 knob envelope for instrument slot `instr`: depth/accent in cutoff registers, decays in frames, fm = note-start raise fading over 30 frames,
+// sweepDepth = the part of accentDepth that rises over sweepFrames (0 = no rise)
+EMSCRIPTEN_KEEPALIVE void gt_set_live_envelope(int instr, int on, int accent, int depth, int accentDepth, int decayFrames, int accentDecayFrames, int fm, int sweepDepth, int sweepFrames)
 {
 	if (instr < 1 || instr >= MAX_INSTR) return;
 	GtLiveEnv *e = &gtLiveEnv[instr];
 	e->on = on ? 1 : 0; e->accent = accent ? 1 : 0;
 	e->depth = depth; e->accentDepth = accentDepth; e->decayFrames = decayFrames; e->accentDecayFrames = accentDecayFrames; e->fm = fm;
+	e->sweepDepth = sweepDepth; e->sweepFrames = sweepFrames;
 	if (!on) for (int s = 0; s < 4; s++) if (gtEnvInstr[s] == instr) gtEnvInstr[s] = -1;
 	gtKnobCommandsReset();
 }

@@ -22,7 +22,7 @@
 import { DEFAULT_TB303, type TB303Config } from '@typedefs/instrument';
 import { useGTUltraStore, type GTChipEngine } from '@/stores/useGTUltraStore';
 import { DEVILSID_DEFAULT_FILTER_TYPE, getSid303, installSid303, setSid303Knob, sid303SetsOnChip, type DevilsidFilterType, type Sid303Config } from './sid303';
-import { DEFAULT_DEVILFISH, type DevilFishConfig } from './sid303DevilFish';
+import { DEFAULT_DEVILFISH, playedSweepSpeed, type DevilFishConfig } from './sid303DevilFish';
 import { DEFAULT_ACID, type AcidConfig, type AcidPassBand } from './sid303AcidModes';
 
 export type Sid303VoiceKnob = 'cutoff' | 'resonance' | 'tuning';
@@ -223,7 +223,7 @@ export function sid303VoicePanelConfig(k: Sid303VoiceKnobs, set?: Sid303Config):
     slide: { ...base.slide, time: set.slideTime },
     devilFish: {
       ...DEFAULT_TB303.devilFish, normalDecay: sid303DecayToPanel(set.decay), accentDecay: sid303DecayToPanel(df.accentDecay), softAttack: df.softAttack, filterFmDepth: df.filterFm,
-      lpBpMix: PASS_BAND_MIX[acid.passBand], accentSweepEnabled: df.accentSweep > 0, sweepSpeed: df.sweepSpeed,
+      lpBpMix: PASS_BAND_MIX[acid.passBand], accentSweepEnabled: df.accentSweep > 0, sweepSpeed: playedSweepSpeed(set, df),
       filterTracking: set.filterTracking ?? 0, filterInputDrive: set.filterInputDrive ?? 0,
       enabled: !!set.devilFish, accentSoftAttack: df.accentSoftAttack ?? 0.5,
     } as TB303Config['devilFish'],
@@ -273,7 +273,7 @@ function setEdits(cur: TB303Config, u: Partial<TB303Config>): SetEdit[] {
     const on = df.accentSweepEnabled;
     out.push({ patch: (cfg, slot) => { const d = cfg.devilFish ?? DEFAULT_DEVILFISH; return { ...cfg, devilFish: { ...d, ...toggleAccentSweep(d, slot, on) } }; } });
   }
-  if (changed(df?.sweepSpeed, curDf?.sweepSpeed)) fish({ sweepSpeed: df.sweepSpeed });
+  if (changed(df?.sweepSpeed, curDf?.sweepSpeed)) fish({ sweepSpeed: df.sweepSpeed, sweepRise: true });
   if (changed(df?.filterTracking, curDf?.filterTracking)) { const v = df.filterTracking; out.push({ patch: (cfg) => ({ ...cfg, filterTracking: v }) }); }
   if (changed(df?.filterInputDrive, curDf?.filterInputDrive)) { const v = df.filterInputDrive; out.push({ patch: (cfg) => ({ ...cfg, filterInputDrive: v }) }); }
   return out;

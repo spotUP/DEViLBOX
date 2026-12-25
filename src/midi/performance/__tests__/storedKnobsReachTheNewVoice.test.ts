@@ -20,6 +20,7 @@ import { serializeRobHubbardConfig } from '@engine/robhubbard/RobHubbardSynth';
 import { tb303OverdriveToParams } from '@engine/db303/overdriveParams';
 import { FurnaceDispatchSynth } from '@engine/furnace-dispatch/FurnaceDispatchSynth';
 import { DivCmd, FurnaceDispatchPlatform as P } from '@engine/furnace-dispatch/FurnaceDispatchEngine';
+import { dwOwnVoice } from '@engine/davidwhittaker/dwKeyNote';
 import { routeParameterToEngine } from '../parameterRouter';
 
 let frames: FrameRequestCallback[] = [];
@@ -115,4 +116,9 @@ it('another ChipSynth channel makes a new voice, other edits do not', () => {
   const edit = (chipSynth: InstrumentConfig['chipSynth']) => routeEngineUpdate(engine, 1, { ...prev, chipSynth }, { chipSynth }, prev);
   expect(edit({ ...prev.chipSynth!, channel: 'noise' })).toBeNull();
   expect(edit({ ...prev.chipSynth!, bitDepth: 4 })).toBe('done');
+});
+
+it('the Relative knob of David Whittaker tunes the key over its whole turn', () => {
+  const tunes = [0, 0.25, 0.75, 1].map((to) => dwOwnVoice(turned('DavidWhittakerSynth', 'davidwhittaker.relative', to).after.davidWhittaker!).tune);
+  expect(tunes).toEqual([64, 560, 1552, 2048]);
 });

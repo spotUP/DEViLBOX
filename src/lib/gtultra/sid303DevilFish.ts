@@ -24,6 +24,9 @@ export interface DevilFishConfig {
   accentDecay: number;
   accentSweep: number;
   sweepSpeed: DevilFishSweepSpeed;
+  /** Sweep Speed was chosen by hand. Flat sets (303F) stored a speed the player never used, so without this mark they
+   *  keep the sound they were saved with: the accent peak at once. Baked sets (303L) always rise. */
+  sweepRise?: boolean;
   softAttack: number;
   filterFm: number;
   /** DevilSID (engine 2) Accent Soft Attack 0..1 in 15 steps, absent = the chip default (15 ms): register ACCENT_SMOOTH, the
@@ -35,6 +38,9 @@ export const DEVILFISH_KNOB_KEYS: readonly DevilFishKnobKey[] = ['accentDecay', 
 
 /** Switching the mode on changes nothing audible until a knob moves, except the accent decay, which the Devil Fish makes longer than the normal one. */
 export const DEFAULT_DEVILFISH: DevilFishConfig = { accentDecay: 0.5, accentSweep: 0.25, sweepSpeed: 'normal', softAttack: 0, filterFm: 0 };
+
+/** The Sweep Speed a set really plays, undefined for a flat set where it was never chosen (see sweepRise). */
+export const playedSweepSpeed = (cfg: Sid303Config, df: DevilFishConfig): DevilFishSweepSpeed | undefined => (cfg.flat && !df.sweepRise ? undefined : df.sweepSpeed);
 
 /** Time the accent's cutoff rises before its peak. Slow is longer than anything a 303 does, as on the Devil Fish. */
 export const DEVILFISH_SWEEP_MS: Record<DevilFishSweepSpeed, number> = { fast: 20, normal: 60, slow: 160 };
@@ -102,14 +108,16 @@ export function withDevilFishAttack(patch: Sid303Patch, df: DevilFishConfig): Si
 }
 
 const hex2 = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).toUpperCase().padStart(2, '0');
+/** Speed digit 0-2, 3-5 when the speed was chosen (sweepRise). */
 /** Devil Fish knobs as the name of the third instrument: "303D aassttffv" (accent decay, sweep, soft attack, filter modulation, speed). */
 // Accent Soft Attack: one trailing hex digit, left off when absent, so older names read back unchanged (15 characters at most).
-export const devilFishName = (df: DevilFishConfig) => `303D ${DEVILFISH_KNOB_KEYS.map(k => hex2(df[k])).join('')}${DEVILFISH_SWEEP_SPEEDS.indexOf(df.sweepSpeed)}${df.accentSoftAttack === undefined ? '' : devilFishAccentSoftSteps(df.accentSoftAttack).toString(16).toUpperCase()}`;
+export const devilFishName = (df: DevilFishConfig) => `303D ${DEVILFISH_KNOB_KEYS.map(k => hex2(df[k])).join('')}${DEVILFISH_SWEEP_SPEEDS.indexOf(df.sweepSpeed) + (df.sweepRise ? 3 : 0)}${df.accentSoftAttack === undefined ? '' : devilFishAccentSoftSteps(df.accentSoftAttack).toString(16).toUpperCase()}`;
 export function parseDevilFishName(name: string | undefined): DevilFishConfig | undefined {
-  const m = /^303D ([0-9A-F]{8})([0-2])([0-9A-F]?)$/.exec(name ?? '');
+  const m = /^303D ([0-9A-F]{8})([0-5])([0-9A-F]?)$/.exec(name ?? '');
   if (!m) return undefined;
   const [accentDecay, accentSweep, softAttack, filterFm] = m[1].match(/../g)!.map(h => parseInt(h, 16) / 255);
-  const df: DevilFishConfig = { accentDecay, accentSweep, softAttack, filterFm, sweepSpeed: DEVILFISH_SWEEP_SPEEDS[Number(m[2])] };
+  const df: DevilFishConfig = { accentDecay, accentSweep, softAttack, filterFm, sweepSpeed: DEVILFISH_SWEEP_SPEEDS[Number(m[2]) % 3] };
+  if (Number(m[2]) > 2) df.sweepRise = true;
   if (m[3]) df.accentSoftAttack = parseInt(m[3], 16) / 15;
   return df;
 }

@@ -131,7 +131,7 @@ export const FRED_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'fred.arpeggioLimit', name: 'Arp Limit', section: NKSSection.ARP, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.0, unit: '%', formatString: '%.0f%%', page: 1, index: 4, ccNumber: 109, isAutomatable: true, accessibilityName: 'Arpeggio Limit' },
   { id: 'fred.pulseSpeed', name: 'Pulse Speed', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.0, unit: '%', formatString: '%.0f%%', page: 1, index: 5, ccNumber: 110, isAutomatable: true, accessibilityName: 'Pulse Modulation Speed' },
   { id: 'fred.pulseDelay', name: 'Pulse Delay', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.0, unit: '%', formatString: '%.0f%%', page: 1, index: 6, ccNumber: 111, isAutomatable: true, accessibilityName: 'Pulse Modulation Delay' },
-  { id: 'fred.relative', name: 'Relative', section: NKSSection.SYNTHESIS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 0, page: 1, index: 7, ccNumber: 112, isAutomatable: true, accessibilityName: 'Relative Pitch Mode' },
+  { id: 'fred.relative', name: 'Relative', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 1, index: 7, ccNumber: 112, isAutomatable: true, accessibilityName: 'Sample Tuning' },
 ];
 
 // ============================================================================
@@ -160,7 +160,7 @@ export const HIPPELCOSO_NKS_PARAMETERS: NKSParameter[] = [
 export const ROBHUBBARD_NKS_PARAMETERS: NKSParameter[] = [
   // Page 0: Sample & Vibrato
   { id: 'robhubbard.sampleVolume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 0, ccNumber: 7, isAutomatable: true, accessibilityName: 'Sample Volume' },
-  { id: 'robhubbard.relative', name: 'Relative', section: NKSSection.SYNTHESIS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 0, page: 0, index: 1, ccNumber: 102, isAutomatable: true, accessibilityName: 'Relative Pitch Mode' },
+  { id: 'robhubbard.relative', name: 'Relative', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 1, ccNumber: 102, isAutomatable: true, accessibilityName: 'Sample Tuning' },
   { id: 'robhubbard.divider', name: 'Divider', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 2, ccNumber: 103, isAutomatable: true, accessibilityName: 'Clock Divider' },
   { id: 'robhubbard.vibratoIdx', name: 'Vibrato Idx', section: NKSSection.LFO, type: NKSParameterType.INT, min: 0, max: 1, defaultValue: 0, page: 0, index: 3, ccNumber: 104, isAutomatable: true, accessibilityName: 'Vibrato Table Index' },
 ];
@@ -194,7 +194,7 @@ export const STEVETURNER_NKS_PARAMETERS: NKSParameter[] = [
 export const DAVIDWHITTAKER_NKS_PARAMETERS: NKSParameter[] = [
   // Page 0: Volume, Relative & Vibrato
   { id: 'davidwhittaker.defaultVolume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 0, ccNumber: 7, isAutomatable: true, accessibilityName: 'Default Volume' },
-  { id: 'davidwhittaker.relative', name: 'Relative', section: NKSSection.SYNTHESIS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 0, page: 0, index: 1, ccNumber: 102, isAutomatable: true, accessibilityName: 'Relative Pitch Mode' },
+  { id: 'davidwhittaker.relative', name: 'Relative', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 1, ccNumber: 102, isAutomatable: true, accessibilityName: 'Sample Tuning' },
   { id: 'davidwhittaker.vibratoSpeed', name: 'Vibrato Speed', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.0, unit: '%', formatString: '%.0f%%', page: 0, index: 2, ccNumber: 103, isAutomatable: true, accessibilityName: 'Vibrato Speed' },
   { id: 'davidwhittaker.vibratoDepth', name: 'Vibrato Depth', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.0, unit: '%', formatString: '%.0f%%', page: 0, index: 3, ccNumber: 104, isAutomatable: true, accessibilityName: 'Vibrato Depth' },
 ];

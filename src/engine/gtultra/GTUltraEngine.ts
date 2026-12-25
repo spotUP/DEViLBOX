@@ -59,7 +59,7 @@ export type GtExportAddresses = { loadAddress?: number; zeroPage?: number };
 
 /** Knob envelope of one flat SID 303 slot, as gt_set_live_envelope takes it. */
 export interface Sid303LiveEnvelopeMessage {
-  on: boolean; accent: boolean; depth: number; accentDepth: number; decayFrames: number; accentDecayFrames: number; fm: number;
+  on: boolean; accent: boolean; depth: number; accentDepth: number; decayFrames: number; accentDecayFrames: number; fm: number; sweepDepth: number; sweepFrames: number;
 }
 
 export class GTUltraEngine {
@@ -595,6 +595,8 @@ export class GTUltraEngine {
     this.setInstrumentTablePtr(index, 1, config.pulsePtr);  // pulse
     this.setInstrumentTablePtr(index, 2, config.filterPtr); // filter
     this.setInstrumentTablePtr(index, 3, config.speedPtr);  // speed
+    this.setInstrumentVibdelay(index, config.vibdelay);
+    this.setInstrumentGatetimer(index, config.gatetimer);
   }
 
   setInstrumentAD(instrument: number, value: number): void {

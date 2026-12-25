@@ -13,7 +13,7 @@ import { useGTUltraStore } from '@stores/useGTUltraStore';
 import { DEFAULT_SID303, createSid303, createSidDrumKit, findFreeSid303Slot, SID_DRUM_KIT_SIZE, getSid303, installSid303, setSid303Knob, sid303KnobsFromCommands, sid303Fps, type Sid303Config, type Sid303KnobKey } from '@/lib/gtultra/sid303';
 import { Toggle } from '@components/controls/Toggle';
 import { ACID_ENVELOPES, ACID_PASS_BANDS, DEFAULT_ACID, type AcidConfig, type AcidKnobKey } from '@/lib/gtultra/sid303AcidModes';
-import { DEFAULT_DEVILFISH, DEVILFISH_SWEEP_SPEEDS, type DevilFishConfig, type DevilFishKnobKey } from '@/lib/gtultra/sid303DevilFish';
+import { DEFAULT_DEVILFISH, DEVILFISH_SWEEP_SPEEDS, playedSweepSpeed, type DevilFishConfig, type DevilFishKnobKey } from '@/lib/gtultra/sid303DevilFish';
 
 const KNOBS: Array<[Sid303KnobKey, string]> = [
   ['cutoff', 'Cutoff'], ['resonance', 'Resonance'], ['envMod', 'Envelope Modulation'], ['decay', 'Decay'],
@@ -155,8 +155,8 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
           <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-text-secondary">
             <span>Sweep Speed</span>
             {DEVILFISH_SWEEP_SPEEDS.map((speed) => (
-              <Button key={speed} size="sm" variant={fish.sweepSpeed === speed ? 'primary' : 'default'}
-                onClick={() => setDevilFish({ sweepSpeed: speed })}>{SWEEP_SPEED_LABELS[speed]}</Button>
+              <Button key={speed} size="sm" variant={playedSweepSpeed(cfg, fish) === speed ? 'primary' : 'default'}
+                onClick={() => setDevilFish({ sweepSpeed: speed, sweepRise: true })}>{SWEEP_SPEED_LABELS[speed]}</Button>
             ))}
           </div>
         </>
