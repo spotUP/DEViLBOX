@@ -214,9 +214,8 @@ jobs:
             dist_electron/*.tar.gz
           if-no-files-found: warn
 
-  # The export suites, beside the build so that they add no time to it. The release
-  # does not wait for this job until it has been green once on a clean runner: the
-  # tests that need Mesen or a local assembler skip themselves there.
+  # The export suites, beside the build so that they add no time to it. The tests
+  # that need Mesen or a local assembler skip themselves here.
   export-tests:
     runs-on: ubuntu-latest
     steps:
@@ -248,7 +247,7 @@ jobs:
   # GitHub macOS runner used to cancel the electron job and skip the whole deploy.
   # Desktop binaries are attached afterwards by the desktop-release job.
   release:
-    needs: [build-server, backend-image]
+    needs: [build-server, backend-image, export-tests]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
