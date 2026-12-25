@@ -15,6 +15,8 @@ import { MEA8000Synth } from '@engine/mea8000/MEA8000Synth';
 import { RF5C400Synth } from '@engine/rf5c400/RF5C400Synth';
 import { VASynthSynth } from '@engine/vasynth/VASynthSynth';
 import { instrumentOffsetDb } from '@engine/factories/volumeNormalization';
+import { MSM5232Synth } from '@engine/msm5232/MSM5232Synth';
+import { startWorklet, stereoOutputs } from '@engine/__tests__/workletHarness';
 import { applyChipParameters } from '../sdk/mame';
 import { SynthRegistry } from '../SynthRegistry';
 
@@ -68,6 +70,29 @@ describe('a new chip instrument', () => {
     applyChipParameters(synth, { synthType: 'MAMEMSM5232', parameters: { _program: 3, attack: 6 } } as unknown as InstrumentConfig);
     expect(calls.indexOf('program 3')).toBeGreaterThan(0);
     expect(calls.slice(calls.indexOf('program 3') + 1)).toEqual(['attack']);
+  });
+
+  it('holds an MSM5232 key: the note does not die away before it is released', async () => {
+    const { proc, send } = await startWorklet('mame', 'MSM5232', (js) => js.replaceAll('import.meta.url', '"file:///chip.js"'));
+    const synth = Object.assign(Object.create(MSM5232Synth.prototype) as MSM5232Synth, {
+      _isReady: true, _pendingCalls: [], workletNode: { port: { postMessage: (m: unknown) => { void send(m); } } },
+    });
+    applyChipParameters(synth, { synthType: 'MAMEMSM5232' } as InstrumentConfig);
+    await send({ type: 'noteOn', note: 60, velocity: 127 });
+    /** RMS of the next half second. */
+    const level = () => {
+      let sum = 0;
+      for (let i = 0; i < 24000; i += 128) {
+        const out = stereoOutputs(1);
+        proc.process([], out);
+        for (const v of out[0][0]) sum += v * v;
+      }
+      return Math.sqrt(sum / 24000);
+    };
+    const levels = Array.from({ length: 6 }, level);
+    console.log(`[MSM5232 held key] ${levels.map((v) => v.toFixed(4)).join(' ')}`);
+    expect(levels[0]).toBeGreaterThan(0.001);
+    expect(levels[5] / levels[0]).toBeGreaterThan(0.9);
   });
 
   it('scales a key to the volume range each Furnace chip really has', () => {

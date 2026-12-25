@@ -136,3 +136,13 @@ describe('the operators and algorithms of the OPL and OPLL', () => {
     expect((['FurnaceOPN', 'FurnaceOPM', 'FurnaceOPL', 'FurnaceOPLL', 'FurnaceOPZ'] as SynthType[]).map(header)).toEqual([[0, 4], [1, 4], [2, 2], [3, 2], [4, 4]]);
   });
 });
+
+describe('a new ES5506 instrument', () => {
+  it("starts on Furnace's own filter, both poles low pass, and keeps it when a cutoff knob moves", () => {
+    const updates = show('FurnaceES5506');
+    expect(count('Low Pass K2, Low Pass K1')).toBe(1);
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'K1' }), { key: 'Home' });
+    // instrument.h, DivInstrumentES5506::Filter: FILTER_MODE_LPK2_LPK1 = 3, K2 fully open
+    expect(updates.at(-1)?.es5506?.filter).toEqual({ mode: 3, k1: 0, k2: 0xFFFF });
+  });
+});
