@@ -78,8 +78,8 @@ const adplug = (path: string, companions: string[] = []): LiveSwapSpec => {
     start: (m) => [{ type: 'load', data: new Uint8Array(m), filename: file.split('/').pop(), companions: named }],
     swapMessage: (m, [filename, given, ticksPerRow]) => ({ type: 'swapModule', data: new Uint8Array(m), filename, companions: given, ticksPerRow }),
     oracle: async (song) => {
-      const { adplugModuleForPlay } = await import('@/lib/export/CmfExporter');
-      return adplugModuleForPlay(song, song.adplugFileData!);
+      const { adplugLoadArgs } = await import('@/lib/export/CmfExporter');
+      return (await adplugLoadArgs(song, song.adplugFileData!))[0];
     },
     pre: 300, post: 2000,
   };
@@ -138,6 +138,8 @@ const cases: Array<{ name: string; spec: LiveSwapSpec; firstPattern?: true; form
   { name: 'AdPlug LucasArts', spec: adplug('LucasArts/Michael Land/monkey island - lechuck.laa') },
   { name: 'AdPlug HSC', spec: adplug('HSC AdLib Composer/Chris Korte/crystal 2.hsc') },
   { name: 'AdPlug Visual Composer', spec: adplug('Visual Composer/_unknown/roadrunn.rol', ['Visual Composer/_unknown/standard.bnk']) },
+  { name: 'AdPlug AdLib Tracker 2 version 1', spec: adplug('AdLib Tracker 2/Nula/kulje.a2m') },
+  { name: 'AdPlug AdLib Tracker 2 version 5', spec: adplug('AdLib Tracker 2/Nula/fresh.a2m') },
 ];
 
 /** The keyboard preview output (outputs[1]) of a Sawteeth song that takes `swaps` swaps while a key is held. */
@@ -174,7 +176,22 @@ it('Sawteeth: a held keyboard note sounds on through the swaps its edits cause',
 });
 
 describe('a note edit is heard while the song plays', { timeout: 600000 }, () => {
-  beforeAll(() => loadSharedWorkletScripts());
+  beforeAll(async () => {
+    loadSharedWorkletScripts();
+    // An .a2m grid comes from the AdPlug WASM, fetched from public/.
+    const realFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const path = String(url).split('?')[0];
+      if (!path.startsWith('/adplug/')) return realFetch(url, init);
+      return new Response(readFileSync(resolve(process.cwd(), `public${path}`)), { headers: { 'Content-Type': path.endsWith('.wasm') ? 'application/wasm' : 'text/javascript' } });
+    });
+    // The .a2m writer is loaded once per page: hand it the node build, the empty song itself is refused.
+    const { writeA2m } = await import('@/lib/export/A2mExporter');
+    const a2m = new Uint8Array(readFileSync(resolve(process.cwd(), `${SONGS}/ad-lib/AdLib Tracker 2/Nula/kulje.a2m`))).buffer;
+    await writeA2m({ adplugFileData: a2m, songPositions: [], patterns: [] } as never, async () => (await import('../../../public/a2m/A2mEdit.js')).default({
+      locateFile: (f: string) => resolve(process.cwd(), 'public/a2m', f),
+    })).catch(() => {});
+  });
   for (const { name, spec, firstPattern, formatEngine } of cases) {
     it(`${name}: the song plays on from where it was, as the edited module`, async () => {
       if (formatEngine) {

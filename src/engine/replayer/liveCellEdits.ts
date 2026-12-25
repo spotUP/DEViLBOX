@@ -32,6 +32,7 @@ import type { TrackerSong } from '../TrackerReplayer';
 import type { TrackerCell, Pattern } from '@/types/tracker';
 import { moduleHeldIn } from '@/engine/formatFileDataFields';
 import { takeRestoredEdits } from '@/lib/song/gridBaseline';
+import { writableA2mVersion } from '@/lib/export/A2mExporter';
 import { storedChipGrid } from '@/lib/tracker/storedChipGrid';
 import { isTrackIndexEngine, applyTrackIndexEdits } from './trackIndexCellEdits';
 import { hasModuleEncoder } from '../eagleplayer/eaglePlayerModuleEdits';
@@ -107,9 +108,9 @@ export function liveEditRoute(song: TrackerSong): { route: LiveEditRoute; engine
   // PC formats (669, MTM, FAR, PLM, STM, STP, UNIC, NRU) keep a layout for export, but the edit reaches libopenmpt through
   // OpenMPTEditBridge.syncCellEdit (useTrackerStore.setCell); a chip-RAM write would land in whatever song UADE last held.
   if (libopenmptOnly && !desc) return at('none');
-  // AdPlug songs with an exact grid (RAD, CMF, LucasArts, HSC, Visual Composer): the edited file takes the playing one's place.
+  // AdPlug songs with an exact grid (RAD, CMF, LucasArts, HSC, Visual Composer, AdLib Tracker 2 of a writable version): the edited file takes the playing one's place.
   // The others have no writer into the played file, so neither a live edit nor the next play can carry one.
-  if (song.adplugFileData) return at(song.radFileData || song.uadePatternLayout ? 'adplug-module' : 'none');
+  if (song.adplugFileData) return at(song.radFileData || song.uadePatternLayout || writableA2mVersion(song.adplugFileData) ? 'adplug-module' : 'none');
   if (song.uadePatternLayout) return at('chip-ram');
   // A module UADE plays whose edit only the exporter can place (G24): the exported bytes are diffed into chip RAM.
   if (song.uadeEditableFileData && !song.libopenmptFileData) return at('uade-module');
@@ -283,7 +284,9 @@ export async function sendCellEditsToEngine(
     case 'adplug-module': {
       const [{ getAdPlugPlayer }, { adplugLoadArgs }] = await Promise.all([import('@/lib/import/AdPlugPlayer'), import('@/lib/export/CmfExporter')]);
       const player = getAdPlugPlayer();
-      if (player.playing) player.swapModule(...adplugLoadArgs(song, song.adplugFileData!));
+      if (!player.playing) return;
+      const args = await adplugLoadArgs(song, song.adplugFileData!);
+      if (player.playing) player.swapModule(...args);
       return;
     }
     // A native worklet engine that takes the whole edited module and runs on from the position played.

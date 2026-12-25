@@ -80,3 +80,38 @@ describe('byte-exact edit refusal reaches the owner', () => {
     useFormatStore.setState({ ayFileData: null });
   });
 });
+
+describe('a song whose player never gets the grid refuses its edits', () => {
+  const songs = join(__dirname, '../../../public/data/songs');
+  const file = (rel: string): ArrayBuffer => new Uint8Array(readFileSync(join(songs, rel))).buffer;
+  const none = { editorMode: 'classic' as const, uadePatternLayout: null, asapFileData: null, s98FileData: null, v2mFileData: null, adplugFileData: null };
+  /** Types a note over a C-3 and cuts the pattern: the notices, and the note then held. */
+  const edit = (state: object): { warnings: number; notes: number[] } => {
+    useFormatStore.setState({ ...none, ...state });
+    const cell = { note: 25, instrument: 1, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
+    useTrackerStore.setState({ currentPatternIndex: 0, patterns: [{ id: 'p', name: 'p', length: 1, channels: [{ id: 'c', name: 'c', rows: [cell], muted: false, solo: false, collapsed: false, volume: 100, pan: 0, instrumentId: null, color: null }] }] });
+    const warn = vi.spyOn(notify, 'warning');
+    warn.mockClear();
+    const note = (): number => useTrackerStore.getState().patterns[0].channels[0].rows[0].note;
+    useTrackerStore.getState().setCell(0, 0, { note: 27 }, 0);
+    const typed = note();
+    useTrackerStore.getState().clearPattern();
+    const out = { warnings: warn.mock.calls.length, notes: [typed, note()] };
+    useFormatStore.setState(none);
+    return out;
+  };
+  const refused = { warnings: 2, notes: [25, 25] }, taken = { warnings: 0, notes: [27, 0] };
+
+  it.each([
+    ['SAP', () => ({ editorMode: 'sc68', asapFileData: file('sap/warhawk.sap') })],
+    ['S98', () => ({ editorMode: 'sc68', s98FileData: file('s98/ys2x105.s98') })],
+    ['V2M', () => ({ v2mFileData: file('v2/gamma projection.v2m') })],
+    ['AdLib Tracker 2 version 9', () => ({ adplugFileData: file('ad-lib/AdLib Tracker 2/Benjamin Gerardin/song100.a2m') })],
+    ['AdLib Tracker 2 version 11', () => ({ adplugFileData: file('ad-lib/AdLib Tracker 2/NAB622/rainbow factory.a2m') })],
+  ])('%s', (_name, state) => expect(edit(state())).toEqual(refused));
+
+  it('AdLib Tracker 2 version 5 and a song without a file take them', () => {
+    expect(edit({ adplugFileData: file('ad-lib/AdLib Tracker 2/DJ Speedstar/come to dance.a2m') })).toEqual(taken);
+    expect(edit({})).toEqual(taken);
+  });
+});

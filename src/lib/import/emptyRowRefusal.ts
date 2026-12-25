@@ -6,6 +6,8 @@ import type { TrackerCell } from '@/types';
 import { encodeStoredCell, getCellFileOffset, storedCellNote, type UADEPatternLayout, type UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { ADD_ON_EMPTY_ROW } from './gridProvenance';
 import { moduleHeldIn } from '@/engine/formatFileDataFields';
+import { isUnwritableA2m } from '@/lib/export/A2mExporter';
+import { isNonEditableMode } from '@/lib/tracker/nonEditableModes';
 import { SM_FX } from './formats/soundMasterEffectGlyphs';
 
 const refuses = (formatId: string): boolean => ['fail', 'some'].includes(ADD_ON_EMPTY_ROW[formatId]);
@@ -102,6 +104,16 @@ const FORMAT_OF_FIELD = { dtlFileData: 'dtl', dssFileData: 'dss', tfmFileData: '
 export function formatOfHeldModule(holder: object): string | null {
   for (const [field, id] of Object.entries(FORMAT_OF_FIELD)) if (moduleHeldIn(holder, field)) return id;
   return null;
+}
+
+/**
+ * Why no edit of the loaded song can reach its player, or null. The engine plays the loaded file and nothing writes the grid
+ * into it: the scope view songs (SAP, S98: a player program or a register log), V2M (V2MExporter rebuilds the song from
+ * rows, not its events) and the AdLib Tracker 2 versions without an encoder.
+ */
+export function noWriterRefusal(holder: { editorMode?: string; v2mFileData?: ArrayBuffer | null; adplugFileData?: ArrayBuffer | null }): string | null {
+  return isNonEditableMode(holder.editorMode) || holder.v2mFileData || isUnwritableA2m(holder.adplugFileData)
+    ? 'Pattern edits cannot be saved in this file, so they would not be heard' : null;
 }
 
 /** Why the file of `formatId` has no place for what was typed over `was`, or null. A typed note may bring its instrument along. */

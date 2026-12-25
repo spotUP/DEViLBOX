@@ -3544,7 +3544,8 @@ export class TrackerReplayer {
         if (gen !== this._playGeneration) return;
         const { radPositionOf } = await import('@/lib/import/formats/radFormat');
         if (gen !== this._playGeneration) return;
-        const [adplugFile, adplugName, adplugCompanions, adplugTicksPerRow] = adplugLoadArgs(this.song, this.song.adplugFileData);
+        const [adplugFile, adplugName, adplugCompanions, adplugTicksPerRow] = await adplugLoadArgs(this.song, this.song.adplugFileData);
+        if (gen !== this._playGeneration) return;
         const positionOf = radPositionOf(new Uint8Array(adplugFile));
         const ok = await adplugPlayer.load(adplugFile, adplugName, adplugCompanions, true, adplugTicksPerRow);
         if (gen !== this._playGeneration) return;

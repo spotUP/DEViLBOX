@@ -56,7 +56,7 @@ import { moduleHeldIn, heldModuleBytes } from '@/engine/formatFileDataFields';
 import { ftmMaxMeasures } from '@/engine/uade/encoders/FaceTheMusicEncoder';
 import { cosoIndexForXM } from '@lib/import/formats/HippelCoSoParser';
 import { exportedEditRefusal } from '@lib/import/formats/exportedEditRefusal';
-import { cellStoreRefusal, emptyRowRefusal, fieldStoreRefusal, formatOfHeldModule } from '@/lib/import/emptyRowRefusal';
+import { cellStoreRefusal, emptyRowRefusal, fieldStoreRefusal, formatOfHeldModule, noWriterRefusal } from '@/lib/import/emptyRowRefusal';
 import { useHistoryStore, type HistoryAction, type KlysOrderFields, type PatternChange, type InstrumentChange } from './useHistoryStore';
 // Late-bound access to the sibling stores that used to form an import cycle
 // with this file. storeAccess is a leaf — it imports nothing — so the three
@@ -422,6 +422,8 @@ function cosoRefusesNote(cellUpdate: Partial<TrackerCell>): boolean {
  */
 export function layoutEditRefusal(pattern: number, channel: number, row: number, cell: TrackerCell, was?: TrackerCell): string | null {
   const fmt = useFormatStore.getState();
+  const noWriter = noWriterRefusal(fmt);
+  if (noWriter) return noWriter;
   const byLayout = fmt.uadePatternLayout?.effectPatches?.(pattern, row, channel, cell).refusal;
   if (byLayout) return byLayout;
   // Riff Raff, Howie Davies, Sound Programming Language, Beathoven: their exporter decides, on the grid as it would be after the edit.

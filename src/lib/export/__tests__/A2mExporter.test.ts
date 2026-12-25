@@ -8,6 +8,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { extractAdPlugPatterns, invalidateAdPlugModule } from '@/lib/import/formats/AdPlugWasmExtractor';
 import { exportNativeSong } from '../nativeExportRouter';
 import { exportA2m, type CreateA2mEdit } from '../A2mExporter';
+import { adplugLoadArgs } from '../CmfExporter';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 
 const root = path.resolve(__dirname, '../../../..');
@@ -76,6 +77,19 @@ describe('A2M writer', () => {
       if (row.note !== b.note || row.effTyp !== b.effTyp || row.eff !== b.eff) moved++;
     })));
     expect(moved).toBe(0);
+  }, 60_000);
+
+  it.each(['Nula/kulje.a2m', 'Nula/fresh.a2m'])('AdPlug is given %s with its edits at the next play', async (rel) => {
+    const data = bytes(path.join(dir, rel)), name = path.basename(rel);
+    const song = await load(data, name);
+    const played = async (): Promise<ArrayBuffer> => (await adplugLoadArgs(song, song.adplugFileData!))[0];
+    expect(Buffer.from(await played()).equals(Buffer.from(data)), 'unedited: the loaded bytes').toBe(true);
+    const p = song.songPositions[0];
+    Object.assign(song.patterns[p].channels[1].rows[5], { note: 37, instrument: 2 });
+    song.songPositions = [...song.songPositions, p];
+    const back = await load(await played(), name);
+    expect(back.patterns[p].channels[1].rows[5]).toMatchObject({ note: 37, instrument: 2 });
+    expect(back.songPositions).toEqual(song.songPositions);
   }, 60_000);
 
   it('the native export router writes an edited .a2m', async () => {

@@ -40,6 +40,11 @@ export function writableA2mVersion(bytes: ArrayBuffer | undefined): number {
   return [1, 4, 5, 8].includes(b[14]) ? b[14] : 0;
 }
 
+/** An "_A2module_" file of a version the writer has no encoder for (9 to 14). */
+export function isUnwritableA2m(bytes: ArrayBuffer | null | undefined): boolean {
+  return !!bytes && String.fromCharCode(...new Uint8Array(bytes, 0, Math.min(10, bytes.byteLength))) === '_A2module_' && writableA2mVersion(bytes) === 0;
+}
+
 export interface A2mWriteResult { bytes: Uint8Array; lossy: number }
 
 /** The song's file with the grid and order list written in. */

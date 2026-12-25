@@ -10,6 +10,7 @@ import { lucasNotesNotPlayed } from '@/lib/import/formats/lucasGrid';
 import { HSC_FORMAT_ID, HSC_MAX_PATTERNS, HSC_MAX_POSITIONS, HSC_PATTERN_BYTES, HSC_PATTERNS_AT, HSC_ROWS, hscOrder, hscPatternCount, hscWriteOrder } from '@/lib/import/formats/hscGrid';
 import { editedCells, gridIsEdited } from '@/lib/song/gridBaseline';
 import { exportToRAD } from './AdPlugExporter';
+import { writableA2mVersion, writeA2m } from './A2mExporter';
 import { patchModuleByLayout } from './layoutPatch';
 
 export interface CmfExportResult {
@@ -64,10 +65,18 @@ export async function exportHsc(song: TrackerSong): Promise<CmfExportResult> {
   return { data: bytes, filename: (song.adplugFileName ?? 'song.hsc').split('/').pop() ?? 'song.hsc', warnings };
 }
 
+/** An AdLib Tracker 2 file with the grid and the order list written in; the writer gives an unedited song its own bytes back. */
+async function a2mForPlay(song: TrackerSong, file: ArrayBuffer): Promise<ArrayBuffer> {
+  try { return (await writeA2m(song)).bytes.slice().buffer as ArrayBuffer; } catch (err) {
+    console.warn('[AdPlug] the edits do not fit the .a2m file, playing it as loaded:', err);
+    return file;
+  }
+}
+
 /** What AdPlug is given for a song, at play and at a live edit: the file, its name, its companion files, the capture row length. */
-export function adplugLoadArgs(song: TrackerSong, file: ArrayBuffer): [ArrayBuffer, string, Array<{ name: string; data: Uint8Array }>, number | undefined] {
+export async function adplugLoadArgs(song: TrackerSong, file: ArrayBuffer): Promise<[ArrayBuffer, string, Array<{ name: string; data: Uint8Array }>, number | undefined]> {
   return [
-    adplugModuleForPlay(song, file),
+    writableA2mVersion(song.adplugFileData) ? await a2mForPlay(song, file) : adplugModuleForPlay(song, file),
     song.adplugFileName || 'song.d00',
     [...song.uadeCompanionFiles ?? []].map(([name, data]) => ({ name, data: new Uint8Array(data) })),
     song.adplugTicksPerRow,
