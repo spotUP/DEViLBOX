@@ -289,9 +289,12 @@ export class VSTBridgeSynth implements DevilboxSynth {
   }
 
   /**
-   * Get all automatable parameters from the WASM plugin metadata.
+   * Get all automatable parameters from the WASM plugin metadata. A synth that keeps its parameters by name in the
+   * song has none here: its knob page offers those lanes in the knob's own units, and a lane by engine name would send
+   * 0-1 to a parameter that runs from 28 to 127.
    */
   getAutomatableParams(): Array<{ id: string; name: string; min: number; max: number; section?: string }> {
+    if (this._descriptor.configKey === 'parameters') return [];
     return this._params.map((p) => ({
       id: `${this._descriptor.id}.${p.name}`,
       name: p.name,
