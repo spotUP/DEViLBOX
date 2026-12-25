@@ -6,7 +6,7 @@
  * tests - so a layout format that reaches an engine reaches a file the same way. A cell the layout has no place for (-1: a row inside a
  * wait, past a track's end) is counted in `unplaced`, never written.
  */
-import type { Pattern, TrackerCell } from '@/types';
+import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import { dlPlayAt, dlPlayRows } from '@/lib/import/formats/daveLoweTimeline';
 import type { UADEPatternLayout, UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { getCellFileOffset, encodeVariableBlock, encodeStoredCell } from '@/engine/uade/UADEPatternEncoder';
@@ -156,4 +156,34 @@ export function positionNoteTranspose(layout: UADEPatternLayout | UADEVariablePa
     if (t !== 0) return t;
   }
   return 0;
+}
+
+/**
+ * The instrument edits of a loaded module, written over the instrument headers in `bytes`. `loaded` is that module parsed again: it
+ * says where each instrument number's header lies (uadeChipRam.instrBase, a file offset in formats that load at address 0).
+ * `write` puts the editable fields into a copy of the header, false when the instrument does not fit it. Only bytes that differ from
+ * `source` are written. Returns the numbers of the instruments that have no place in the module (`lost`), and those that share an
+ * earlier instrument's header but no longer equal it, with the header they need (`split`).
+ */
+export function patchInstrumentHeaders(
+  bytes: Uint8Array, source: Uint8Array, instruments: readonly InstrumentConfig[], loaded: readonly InstrumentConfig[],
+  headerSize: number, write: (header: Uint8Array, instrument: InstrumentConfig) => boolean,
+): { lost: number[]; split: Array<{ id: number; header: Uint8Array }> } {
+  const bases = new Map(loaded.map((i) => [i.id, i.uadeChipRam?.instrBase]));
+  const written = new Map<number, Uint8Array>();
+  const lost: number[] = [];
+  const split: Array<{ id: number; header: Uint8Array }> = [];
+  for (const instrument of instruments) {
+    const base = bases.get(instrument.id);
+    const header = base === undefined ? new Uint8Array(0) : source.slice(base, base + headerSize);
+    if (base === undefined || !write(header, instrument)) { lost.push(instrument.id); continue; }
+    const first = written.get(base);
+    if (first) {
+      if (header.some((v, i) => v !== first[i])) split.push({ id: instrument.id, header });
+      continue;
+    }
+    written.set(base, header);
+    header.forEach((v, i) => { if (v !== source[base + i]) bytes[base + i] = v; });
+  }
+  return { lost, split };
 }

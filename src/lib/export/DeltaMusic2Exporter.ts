@@ -21,7 +21,9 @@
 import { deltaMusic2WaveNumber } from '@/engine/deltamusic2/deltaMusic2Params';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { dm2WaveShift, noteToDm2Byte } from '@/engine/uade/encoders/DeltaMusic2Encoder';
-import { patchModuleByLayout, positionNoteTranspose } from './layoutPatch';
+import { parseDeltaMusic2File } from '@/lib/import/formats/DeltaMusic2Parser';
+import type { DeltaMusic2Config } from '@/types/instrument';
+import { patchInstrumentHeaders, patchModuleByLayout, positionNoteTranspose } from './layoutPatch';
 import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Standard DM2 period table (85 entries, index 0 = no note) ────────────
@@ -200,6 +202,62 @@ function blocksEqual(a: Uint8Array, b: Uint8Array): boolean {
   return true;
 }
 
+/** The fields the instrument panel edits, at their offsets in the 88-byte instrument header (deltamusic2.c load). */
+function writeInstrumentFields(header: Uint8Array, dm2: DeltaMusic2Config): void {
+  dm2.volTable?.slice(0, 5).forEach((e, v) => header.set([e.speed, e.level, e.sustain], 6 + v * 3));
+  dm2.vibTable?.slice(0, 5).forEach((e, v) => header.set([e.speed, e.delay, e.sustain], 21 + v * 3));
+  header.set([(dm2.pitchBend ?? 0) >> 8, dm2.pitchBend ?? 0], 36);
+  if (dm2.table) header.set(dm2.table.slice(0, 48), 40);
+}
+
+/** A wave drawn in the editor as the file's 256 bytes; null while the wave is the song's own. */
+function drawnWaveBytes(dm2: DeltaMusic2Config | undefined): Uint8Array | null {
+  if (!dm2?.waveDrawn || dm2.isSample || !dm2.waveformPCM) return null;
+  const wave = new Uint8Array(256);
+  wave.set(dm2.waveformPCM.slice(0, 256).map((v) => v & 0xFF));
+  return wave;
+}
+
+/** The loaded module `bytes` with the instrument edits written in. */
+function patchInstruments(bytes: Uint8Array, source: Uint8Array, song: TrackerSong, warnings: string[]): Uint8Array {
+  const loaded = parseDeltaMusic2File(source, '')?.instruments ?? [];
+  const edited = song.instruments.filter((i) => i.deltaMusic2).sort((a, b) => a.id - b.id);
+  const { lost, split } = patchInstrumentHeaders(bytes, source, edited, loaded, 88, (header, { deltaMusic2: dm2 }) => {
+    if (!dm2 || (header[38] === 0xFF) !== dm2.isSample) return false;
+    writeInstrumentFields(header, dm2);
+    return true;
+  });
+  if (lost.length) warnings.push(`Instrument(s) ${lost.join(', ')} have no place in the module and were not written.`);
+
+  const instrumentData = loaded[0]?.uadeChipRam?.sections.instrumentTable;
+  if (instrumentData === undefined) return bytes;
+  // The word before the instrument data is its size; the wave list follows: its length in bytes, then 256 bytes a wave.
+  const view = new DataView(source.buffer, source.byteOffset, source.byteLength);
+  const size = view.getUint16(instrumentData - 2);
+  const waves = instrumentData + size + 4;
+  const waveCount = view.getUint32(waves - 4) >> 8;
+  for (const { id, deltaMusic2: dm2 } of edited) {
+    const wave = drawnWaveBytes(dm2);
+    if (!wave || lost.includes(id)) continue;
+    const number = deltaMusic2WaveNumber(dm2!);
+    if (number < waveCount) bytes.set(wave, waves + number * 256);
+    else warnings.push(`Instrument ${id}: the module has no wave ${number}, its drawing was not written.`);
+  }
+  if (!split.length) return bytes;
+
+  // Instruments may share one header (anthrox_intro.dm2: 1 and 2). One edited apart gets its own at the end of the instrument data.
+  const end = instrumentData + size, added = split.length * 88;
+  const grown = new Uint8Array(bytes.length + added);
+  grown.set(bytes.subarray(0, end));
+  split.forEach(({ header }, n) => grown.set(header, end + n * 88));
+  grown.set(bytes.subarray(end), end + added);
+  // The 127 offsets of instruments 2-128, then the size; an unused slot holds the size too.
+  const out = new DataView(grown.buffer), offsets = instrumentData - 256;
+  for (let at = offsets; at < instrumentData; at += 2) if (out.getUint16(at) === size) out.setUint16(at, size + added);
+  split.forEach(({ id }, n) => out.setUint16(offsets + (id - 2) * 2, size + n * 88));
+  return grown;
+}
+
 // ── Main Export ──────────────────────────────────────────────────────────
 
 export async function exportDeltaMusic2(
@@ -208,11 +266,13 @@ export async function exportDeltaMusic2(
   const warnings: string[] = [];
   const baseName = (song.name || 'untitled').replace(/[^a-zA-Z0-9_\- ]/g, '_');
 
-  // A loaded DM2 module: its bytes with the grid edits written into the shared blocks (byte-exact when unedited).
+  // A loaded DM2 module: its bytes with the grid edits written into the shared blocks and the instrument edits into its headers and waves (byte-exact when unedited).
   const layout = song.uadePatternLayout;
   if (song.deltaMusic2FileData && layout?.formatId === 'deltaMusic2') {
-    const { bytes, unplaced } = patchModuleByLayout(new Uint8Array(song.deltaMusic2FileData), layout, song.patterns);
+    const source = new Uint8Array(song.deltaMusic2FileData);
+    const { bytes: withCells, unplaced } = patchModuleByLayout(source, layout, song.patterns);
     if (unplaced.length) warnings.push(`${unplaced.length} edited note(s) have no place in the module and were not written.`);
+    const bytes = patchInstruments(withCells, source, song, warnings);
     return { data: new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], { type: 'application/octet-stream' }), filename: `${baseName}.dm2`, warnings };
   }
 
@@ -325,32 +385,7 @@ export async function exportDeltaMusic2(
     // Bytes 4-5: repeatLength in words
     hv.setUint16(4, repeatLenWords, false);
 
-    // Volume table: 5 × 3 bytes at offset 6
-    if (dm2?.volTable) {
-      for (let v = 0; v < 5; v++) {
-        const entry = dm2.volTable[v];
-        if (entry) {
-          header[6 + v * 3]     = entry.speed & 0xFF;
-          header[6 + v * 3 + 1] = entry.level & 0xFF;
-          header[6 + v * 3 + 2] = entry.sustain & 0xFF;
-        }
-      }
-    }
-
-    // Vibrato table: 5 × 3 bytes at offset 21
-    if (dm2?.vibTable) {
-      for (let v = 0; v < 5; v++) {
-        const entry = dm2.vibTable[v];
-        if (entry) {
-          header[21 + v * 3]     = entry.speed & 0xFF;
-          header[21 + v * 3 + 1] = entry.delay & 0xFF;
-          header[21 + v * 3 + 2] = entry.sustain & 0xFF;
-        }
-      }
-    }
-
-    // Pitch bend: uint16 BE at offset 36
-    hv.setUint16(36, (dm2?.pitchBend ?? 0) & 0xFFFF, false);
+    if (dm2) writeInstrumentFields(header, dm2);
 
     // isSample flag: byte at offset 38 (0xFF = sample, 0x00 = synth)
     header[38] = isSample ? 0xFF : 0x00;
@@ -358,18 +393,8 @@ export async function exportDeltaMusic2(
     // sampleNumber: byte at offset 39 (low 3 bits)
     header[39] = sampleSlotIdx & 0x07;
 
-    // Waveform sequence table: 48 bytes at offset 40
-    if (dm2?.table) {
-      const tbl = dm2.table;
-      for (let t = 0; t < 48; t++) {
-        header[40 + t] = t < tbl.length ? tbl[t] : 0xFF;
-      }
-    } else {
-      // Fill with 0xFF (loop-back / empty)
-      for (let t = 40; t < 88; t++) {
-        header[t] = 0xFF;
-      }
-    }
+    // Waveform sequence table: 0xFF (loop-back / empty) where the instrument has none
+    for (let t = dm2?.table?.length ?? 0; t < 48; t++) header[40 + t] = 0xFF;
 
     instrumentHeaders.push(header);
   }
@@ -387,10 +412,8 @@ export async function exportDeltaMusic2(
 
   // A wave drawn in the editor replaces the song's own, for every instrument that shares it.
   for (const { deltaMusic2: dm2 } of song.instruments.slice(0, maxInstruments)) {
-    if (!dm2?.waveDrawn || dm2.isSample || !dm2.waveformPCM) continue;
-    const wave = new Uint8Array(256);
-    wave.set(dm2.waveformPCM.slice(0, 256).map((v) => v & 0xFF));
-    waveformMap.set(deltaMusic2WaveNumber(dm2), wave);
+    const wave = drawnWaveBytes(dm2);
+    if (wave) waveformMap.set(deltaMusic2WaveNumber(dm2!), wave);
   }
 
   for (let i = 0; i < maxInstruments; i++) {

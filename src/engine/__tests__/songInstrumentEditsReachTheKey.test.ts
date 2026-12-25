@@ -27,7 +27,7 @@ import { useFormatStore } from '@/stores/useFormatStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import type { DeltaMusic2Config, DigMugConfig, InStereo2Config, InstrumentConfig } from '@/types/instrument';
 
-type Values = Record<string, number | number[] | Record<string, number>[]>;
+type Values = Record<string, number | boolean | number[] | Record<string, number>[]>;
 interface Row {
   name: string; dir: string; stem: string; engine: object; synthType: string; module: string;
   record: 'deltaMusic1' | 'deltaMusic2' | 'inStereo1' | 'inStereo2' | 'digMug';
@@ -73,8 +73,11 @@ const ROWS: Row[] = [
       vibTable: [[2, 4, 8], [2, 4, 8], [2, 4, 8], [2, 4, 8], [2, 4, 8]].map(([speed, delay, sustain]) => ({ speed, delay, sustain })),
       pitchBend: 0, table: pad([0, 0, 0xFF, 0], 48),
     },
-    song: { params: (v) => deltaMusic2Params(v as unknown as DeltaMusic2Config), controls: ['table'] },
+    song: { params: (v) => deltaMusic2Params(v as unknown as DeltaMusic2Config), controls: ['table', 'waveformPCM'] },
+    // Wave 0 starts with the player's own noise, so a drawing is judged on wave 1.
+    needs: { waveformPCM: { table: pad([1, 1, 0xFF, 0], 48), waveNumber: 1, waveDrawn: true } },
     edits: {
+      waveformPCM: Array.from({ length: 256 }, (_, i) => (i % 32 < 16 ? 127 : -127)),
       table: pad([1, 1, 0xFF, 0], 48),
       volTable: [[10, 100, 4], [10, 60, 4], [10, 40, 4], [10, 20, 4], [10, 10, 4]].map(([speed, level, sustain]) => ({ speed, level, sustain })),
       vibTable: [[8, 8, 2], [8, 8, 2], [8, 8, 2], [8, 8, 2], [8, 8, 2]].map(([speed, delay, sustain]) => ({ speed, delay, sustain })),
@@ -278,5 +281,22 @@ describe('Digital Mugician: the key and the playing song have the instrument as 
     // Version 1 of the replayer sets the effect index to 0 at each note, so a key never starts at the edited one;
     // no bundled version 2 song has an instrument with a wave effect.
     expect({ key: [...deadOnKey], song: [...deadInSong] }, 'controls with no effect').toEqual({ key: ['Blend Pos'], song: [] });
+  });
+});
+
+describe('Delta Music 2: a drawn wave in an exported file', () => {
+  it('replaces the wave for every instrument that shares it', async () => {
+    const song = await parseModuleToSong(new File([songBuffer('public/data/songs/delta-music-2/anthrox_intro.dm2')], 'anthrox_intro.dm2'));
+    const synths = song.instruments.filter((i) => i.deltaMusic2?.waveformPCM);
+    const last = synths.at(-1)!;
+    const waveNumber = last.deltaMusic2!.waveNumber!;
+    const drawn = Array.from({ length: 256 }, (_, i) => (i % 32 < 16 ? 127 : -127));
+    last.deltaMusic2 = { ...last.deltaMusic2!, waveformPCM: drawn, waveDrawn: true };
+    const { exportDeltaMusic2 } = await import('@/lib/export/DeltaMusic2Exporter');
+    const out = await exportDeltaMusic2({ ...song, deltaMusic2FileData: undefined, uadePatternLayout: undefined }); // built from the instruments, not the patched file
+    const again = await parseModuleToSong(new File([await out.data.arrayBuffer()], 'again.dm2'));
+    const sharing = again.instruments.filter((i) => i.deltaMusic2?.waveNumber === waveNumber);
+    expect(sharing.length).toBeGreaterThan(0);
+    for (const inst of sharing) expect(inst.deltaMusic2!.waveformPCM).toEqual(drawn);
   });
 });

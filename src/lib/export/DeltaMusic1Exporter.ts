@@ -21,7 +21,8 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { DeltaMusic1Config } from '@/types';
 import { dm1WaveShift, DM1_WAVE_BYTES, noteToDM1Index, gridEffectToDm1 } from '@/lib/import/formats/DeltaMusic1Notes';
-import { patchModuleByLayout, positionNoteTranspose } from './layoutPatch';
+import { parseDeltaMusic1File } from '@/lib/import/formats/DeltaMusic1Parser';
+import { patchInstrumentHeaders, patchModuleByLayout, positionNoteTranspose } from './layoutPatch';
 import { exportLoopPoints } from './exportLoopPoints';
 
 // -- Constants ---------------------------------------------------------------
@@ -70,6 +71,17 @@ function blockKey(block: DM1Block): string {
   return block.rows.map(r => `${r.instrument}:${r.note}:${r.effect}:${r.effectArg}`).join('|');
 }
 
+/** The fields the instrument panel edits, at their offsets in the instrument header (see DeltaMusic1Parser); 30-77 exist in a synth only. */
+function writeInstrumentFields(header: Uint8Array, c: DeltaMusic1Config): void {
+  header.set([
+    c.attackStep, c.attackDelay, c.decayStep, c.decayDelay, c.sustain >> 8, c.sustain, c.releaseStep, c.releaseDelay,
+    c.volume ?? 64, c.vibratoWait, c.vibratoStep, c.vibratoLength, c.bendRate, c.portamento,
+  ]);
+  header[15] = c.tableDelay;
+  header.set(c.arpeggio?.slice(0, 8) ?? [], 16);
+  if (!c.isSample && c.table) header.set(c.table.slice(0, 48), 30);
+}
+
 // -- Main exporter -----------------------------------------------------------
 
 export async function exportDeltaMusic1(
@@ -77,11 +89,19 @@ export async function exportDeltaMusic1(
 ): Promise<DeltaMusic1ExportResult> {
   const warnings: string[] = [];
 
-  // A loaded DM1 module: its bytes with the grid edits written into the shared blocks (byte-exact when unedited).
+  // A loaded DM1 module: its bytes with the grid edits written into the shared blocks and the instrument edits into its headers (byte-exact when unedited).
   const layout = song.uadePatternLayout;
   if (song.deltaMusic1FileData && layout?.formatId === 'deltaMusic1') {
-    const { bytes, unplaced } = patchModuleByLayout(new Uint8Array(song.deltaMusic1FileData), layout, song.patterns);
+    const source = new Uint8Array(song.deltaMusic1FileData);
+    const { bytes, unplaced } = patchModuleByLayout(source, layout, song.patterns);
     if (unplaced.length) warnings.push(`${unplaced.length} edited note(s) have no place in the module and were not written.`);
+    const loaded = (await parseDeltaMusic1File(song.deltaMusic1FileData, '')).instruments;
+    const { lost } = patchInstrumentHeaders(bytes, source, song.instruments.filter((i) => i.deltaMusic1), loaded, 78, (header, { deltaMusic1: c }) => {
+      if (!c || (header[14] !== 0) !== c.isSample) return false;
+      writeInstrumentFields(header, c);
+      return true;
+    });
+    if (lost.length) warnings.push(`Instrument(s) ${lost.join(', ')} have no place in the module and were not written.`);
     const name = song.name || 'untitled';
     return { data: new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], { type: 'application/octet-stream' }), filename: name.endsWith('.dm1') ? name : `${name}.dm1`, warnings };
   }
@@ -167,44 +187,9 @@ export async function exportDeltaMusic1(
     const headerSize = isSample ? 30 : 78;
     const header = new Uint8Array(headerSize);
 
-    const volume = dm1Cfg?.volume ?? 64;
-    const attackStep = dm1Cfg?.attackStep ?? 0;
-    const attackDelay = dm1Cfg?.attackDelay ?? 0;
-    const decayStep = dm1Cfg?.decayStep ?? 0;
-    const decayDelay = dm1Cfg?.decayDelay ?? 0;
-    const sustain = dm1Cfg?.sustain ?? 0;
-    const releaseStep = dm1Cfg?.releaseStep ?? 0;
-    const releaseDelay = dm1Cfg?.releaseDelay ?? 0;
-    const vibratoWait = dm1Cfg?.vibratoWait ?? 0;
-    const vibratoStep = dm1Cfg?.vibratoStep ?? 0;
-    const vibratoLength = dm1Cfg?.vibratoLength ?? 0;
-    const bendRate = dm1Cfg?.bendRate ?? 0;
-    const portamento = dm1Cfg?.portamento ?? 0;
-    const tableDelay = dm1Cfg?.tableDelay ?? 0;
-    const arpeggio = dm1Cfg?.arpeggio ?? [0, 0, 0, 0, 0, 0, 0, 0];
-
-    header[0] = attackStep & 0xff;
-    header[1] = attackDelay & 0xff;
-    header[2] = decayStep & 0xff;
-    header[3] = decayDelay & 0xff;
-    // sustain is uint16 BE at offset 4-5
-    header[4] = (sustain >> 8) & 0xff;
-    header[5] = sustain & 0xff;
-    header[6] = releaseStep & 0xff;
-    header[7] = releaseDelay & 0xff;
-    header[8] = volume & 0xff;
-    header[9] = vibratoWait & 0xff;
-    header[10] = vibratoStep & 0xff;
-    header[11] = vibratoLength & 0xff;
-    // bendRate is signed int8
-    header[12] = bendRate & 0xff;
-    header[13] = portamento & 0xff;
+    header[8] = 64; // full volume without a config
+    if (dm1Cfg) writeInstrumentFields(header, dm1Cfg);
     header[14] = isSample ? 1 : 0;
-    header[15] = tableDelay & 0xff;
-    // arpeggio bytes 16-23
-    for (let a = 0; a < 8; a++) {
-      header[16 + a] = (arpeggio[a] ?? 0) & 0xff;
-    }
     // sampleLength in bytes, uint16 BE at 24-25. For a synth the player loops this many BYTES of the pool: one wave.
     const lengthField = isSample ? sampleBytes.length : dm1Cfg?.waveLength ?? DM1_WAVE_BYTES;
     header[24] = (lengthField >> 8) & 0xff;
@@ -215,14 +200,6 @@ export async function exportDeltaMusic1(
     // repeatLength in words, uint16 BE at 28-29
     header[28] = (repeatLenWords >> 8) & 0xff;
     header[29] = repeatLenWords & 0xff;
-
-    // Synth table (48 bytes) at offset 30-77 if !isSample
-    if (!isSample) {
-      const table = dm1Cfg?.table ?? [];
-      for (let t = 0; t < 48; t++) {
-        header[30 + t] = (table[t] ?? 0) & 0xff;
-      }
-    }
 
     instrumentSlots.push({
       headerBytes: header,
