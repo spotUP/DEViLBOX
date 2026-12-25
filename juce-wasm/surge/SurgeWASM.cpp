@@ -231,4 +231,33 @@ private:
 
 } // namespace devilbox
 
-EXPORT_WASM_SYNTH_EXTENDED_EX(SurgeSynth, devilbox::SurgeSynth, "SurgeSynth")
+// Explicit bindings instead of EXPORT_WASM_SYNTH_EXTENDED_EX, for the reason given in vital/VitalWASM.cpp: that macro
+// leaves out the methods of the base class. Without getParameterName no knob found its parameter by name, and without
+// handleCommand the 'loadPatch' command never reached loadRaw.
+#ifdef __EMSCRIPTEN__
+EMSCRIPTEN_BINDINGS(SurgeSynth_bindings) {
+    using S = devilbox::SurgeSynth;
+    emscripten::class_<S>("SurgeSynth")
+        .constructor<>()
+        .function("initialize", &S::initialize)
+        .function("isInitialized", +[](const S& s) { return s.isInitialized(); })
+        .function("getSampleRate", +[](const S& s) { return s.getSampleRate(); })
+        .function("noteOn", &S::noteOn)
+        .function("noteOff", &S::noteOff)
+        .function("allNotesOff", &S::allNotesOff)
+        .function("setParameter", &S::setParameter)
+        .function("getParameter", &S::getParameter)
+        .function("controlChange", &S::controlChange)
+        .function("pitchBend", &S::pitchBend)
+        .function("programChange", +[](S& s, int program) { s.programChange(program); })
+        .function("getParameterCount", &S::getParameterCount)
+        .function("getParameterName", +[](const S& s, int id) { return s.getParameterNameJS(id); })
+        .function("getParameterMin", &S::getParameterMin)
+        .function("getParameterMax", &S::getParameterMax)
+        .function("getParameterDefault", &S::getParameterDefault)
+        .function("handleCommand", +[](S& s, const std::string& type, emscripten::val data) { return s.handleCommandJS(type, data); })
+        .function("getFullState", +[](const S& s) { return s.getFullStateJS(); })
+        .function("loadFullState", +[](S& s, emscripten::val state) { s.loadFullStateJS(state); })
+        .function("process", &S::processJS);
+}
+#endif

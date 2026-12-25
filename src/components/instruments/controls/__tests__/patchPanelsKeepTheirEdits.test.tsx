@@ -38,7 +38,7 @@ vi.mock('@engine/vstbridge/vstbridge-loader', () => ({
       postMessage: (m: Message) => {
         engine.port.push(m.data ? { ...m, data: new TextDecoder().decode(new Uint8Array(m.data as number[])) } : m);
         if (m.type === 'getParams') {
-          const params = ['fil1_res', 'osc1_vol', 'osc_1_level'].map((name, id) => ({ id, name, min: 0, max: 1, defaultValue: 0 }));
+          const params = ['fil1_res', 'osc1_vol', 'osc_1_level', 'A Filter 1 Cutoff', 'A Filter 1 Type'].map((name, id) => ({ id, name, min: 0, max: 1, defaultValue: 0 }));
           port.onmessage?.({ data: { type: 'params', params } });
         }
         if (m.type === 'command') {
@@ -75,6 +75,7 @@ import { snapshotSong } from '@/lib/song/snapshotSong';
 import { VSTBridgeSynth } from '@engine/vstbridge/VSTBridgeSynth';
 import type { VSTBridgeDescriptor } from '@engine/vstbridge/synth-registry';
 import { Odin2Controls } from '../Odin2Controls';
+import { SurgeControls } from '../SurgeControls';
 import { VitalControls } from '../VitalControls';
 
 /** A JUCE ValueTree stream with one parameter and one oscillator selector, as odinState.ts reads it. */
@@ -113,7 +114,7 @@ async function startSynth() {
 }
 function Page({ write }: { write: 'updateInstrument' | 'updateInstrumentRealtime' }) {
   const instrument = useInstrumentStore((s) => s.instruments[0]);
-  const Panel = instrument.synthType === 'Vital' ? VitalControls : Odin2Controls;
+  const Panel = { Vital: VitalControls, Surge: SurgeControls }[instrument.synthType as string] ?? Odin2Controls;
   return <Panel instrument={instrument} onChange={(u) => useInstrumentStore.getState()[write](1, u)} />;
 }
 async function open(synthType: string, parameters: object, write: 'updateInstrument' | 'updateInstrumentRealtime' = 'updateInstrumentRealtime') {
@@ -167,6 +168,19 @@ describe('plug-in pages keep their edits', () => {
       expect(shown(again, label), 'redo').toBe('0');
     });
   }
+
+  it('Surge: the filter page shows cutoff and type, and a turn is stored under the engine id', async () => {
+    const page = await open('Surge', { knobs: { 3: 0.4 } });
+    fireEvent.click(page.getByRole('tab', { name: 'FILTER' }));
+    expect(page.getAllByRole('slider', { name: 'Type' })).toHaveLength(1);
+    expect(shown(page, 'Cutoff')).toBe('0.4');
+    turnToZero(page, 'Cutoff');
+    await settle();
+    expect(engine.port.filter((m) => m.type === 'parameter').at(-1)).toMatchObject({ paramId: 3, value: 0 });
+    expect(params()).toEqual({ knobs: { 3: 0 } });
+    const { sent } = await reopen();
+    expect(sent.at(-1)).toMatchObject({ type: 'parameter', paramId: 3, value: 0 });
+  });
 
   it('Odin2: a changed oscillator type is saved and set again', async () => {
     const page = await open('Odin2', { odin2Preset: ODIN_PRESETS[0] });

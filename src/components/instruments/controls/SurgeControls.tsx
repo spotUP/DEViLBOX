@@ -47,15 +47,15 @@ function isSurgeParamCategorized(name: string): boolean {
       if (name.startsWith(`${scene} LFO ${n} `)) return true;
     }
     for (const n of [1, 2]) {
-      if (name.startsWith(`${scene} S-LFO ${n} `)) return true;
+      if (name.startsWith(`${scene} Scene LFO ${n} `)) return true;
     }
   }
   // FX params
   if (name.startsWith('FX ')) return true;
   // Global params shown in Global tab
   const globalNames = new Set([
-    'Volume', 'Active Scene', 'Scene Mode', 'Split Point',
-    'FX Return A', 'FX Return B', 'Polyphony',
+    'Global Volume', 'Active Scene', 'Scene Mode', 'Split Point',
+    'Send FX 1 Return', 'Send FX 2 Return', 'Send FX 3 Return', 'Send FX 4 Return', 'Polyphony Limit',
   ]);
   if (globalNames.has(name)) return true;
   return false;
@@ -183,10 +183,9 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
                     {activeScene} - Oscillator {n}
                   </h3>
                   <div className="flex flex-wrap gap-3 justify-center">
-                    {renderParamKnob({ name: `${activeScene} Osc ${n} Pitch`, label: 'Pitch', bipolar: true,
-                      fmt: (v) => `${v > 0 ? '+' : ''}${Math.round(v)}st` })}
+                    {renderParamKnob({ name: `${activeScene} Osc ${n} Pitch`, label: 'Pitch', bipolar: true })}
                     {oscParams
-                      .filter(p => !p.name.includes('Pitch') && !p.name.includes('Type'))
+                      .filter(p => !p.name.includes('Pitch'))
                       .map(p => {
                         const shortName = p.name.replace(`${activeScene} Osc ${n} `, '');
                         return (
@@ -221,15 +220,15 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
                     {activeScene} - Filter {n}
                   </h3>
                   <div className="flex flex-wrap gap-3 justify-center">
-                    {renderParamKnob({ name: `${activeScene} Filter ${n} Frequency`, label: 'Cutoff', logarithmic: true })}
+                    {renderParamKnob({ name: `${activeScene} Filter ${n} Cutoff`, label: 'Cutoff' })}
                     {renderParamKnob({ name: `${activeScene} Filter ${n} Resonance`, label: 'Resonance' })}
-                    {renderParamKnob({ name: `${activeScene} Filter ${n} Env Depth`, label: 'Env Depth', bipolar: true })}
+                    {renderParamKnob({ name: `${activeScene} Filter ${n} FEG Mod Amount`, label: 'Env Depth', bipolar: true })}
                     {renderParamKnob({ name: `${activeScene} Filter ${n} Keytrack`, label: 'Keytrack', bipolar: true })}
                     {filParams
                       .filter(p => {
                         const n = p.name.toLowerCase();
-                        return !n.includes('frequency') && !n.includes('resonance') &&
-                               !n.includes('env depth') && !n.includes('keytrack') && !n.includes('type');
+                        return !n.includes('cutoff') && !n.includes('resonance') &&
+                               !n.includes('feg mod amount') && !n.includes('keytrack');
                       })
                       .map(p => {
                         const shortName = p.name.replace(new RegExp(`${activeScene} Filter \\d+ `), '');
@@ -261,14 +260,11 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
                   {activeScene} - {egName}
                 </h3>
                 <div className="flex flex-wrap gap-3 justify-center">
-                  {renderParamKnob({ name: `${activeScene} ${egName} Attack`, label: 'Attack',
-                    fmt: (v) => `${(v * 1000).toFixed(0)}ms` })}
-                  {renderParamKnob({ name: `${activeScene} ${egName} Decay`, label: 'Decay',
-                    fmt: (v) => `${(v * 1000).toFixed(0)}ms` })}
+                  {renderParamKnob({ name: `${activeScene} ${egName} Attack`, label: 'Attack' })}
+                  {renderParamKnob({ name: `${activeScene} ${egName} Decay`, label: 'Decay' })}
                   {renderParamKnob({ name: `${activeScene} ${egName} Sustain`, label: 'Sustain',
                     fmt: (v) => `${Math.round(v * 100)}%` })}
-                  {renderParamKnob({ name: `${activeScene} ${egName} Release`, label: 'Release',
-                    fmt: (v) => `${(v * 1000).toFixed(0)}ms` })}
+                  {renderParamKnob({ name: `${activeScene} ${egName} Release`, label: 'Release' })}
                   {renderParamKnob({ name: `${activeScene} ${egName} Attack Shape`, label: 'A Shape', bipolar: true })}
                   {renderParamKnob({ name: `${activeScene} ${egName} Decay Shape`, label: 'D Shape', bipolar: true })}
                   {renderParamKnob({ name: `${activeScene} ${egName} Release Shape`, label: 'R Shape', bipolar: true })}
@@ -309,17 +305,14 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
               Global
             </h3>
             <div className="flex flex-wrap gap-4 justify-center">
-              {renderParamKnob({ name: 'Volume', label: 'Volume', size: 'md' })}
+              {renderParamKnob({ name: 'Global Volume', label: 'Volume', size: 'md' })}
               {renderParamKnob({ name: 'Active Scene', label: 'Scene',
                 fmt: (v) => v < 0.5 ? 'A' : 'B' })}
               {renderParamKnob({ name: 'Scene Mode', label: 'Mode',
-                fmt: (v) => ['Single', 'Key Split', 'Dual', 'Ch Split'][Math.round(v)] || `${Math.round(v)}` })}
-              {renderParamKnob({ name: 'Split Point', label: 'Split', size: 'md',
-                fmt: (v) => `${Math.round(v)}` })}
-              {renderParamKnob({ name: 'FX Return A', label: 'FX Ret A', size: 'md' })}
-              {renderParamKnob({ name: 'FX Return B', label: 'FX Ret B', size: 'md' })}
-              {renderParamKnob({ name: 'Polyphony', label: 'Poly',
-                fmt: (v) => `${Math.round(v)}` })}
+                fmt: (v) => ['Single', 'Key Split', 'Dual', 'Ch Split'][Math.round(v * 3)] })}
+              {renderParamKnob({ name: 'Split Point', label: 'Split', size: 'md' })}
+              {[1, 2, 3, 4].map((n) => renderParamKnob({ name: `Send FX ${n} Return`, label: `Return ${n}`, size: 'md' }))}
+              {renderParamKnob({ name: 'Polyphony Limit', label: 'Polyphony' })}
             </div>
           </div>
         )}
@@ -360,8 +353,8 @@ const SurgeLfoTab: React.FC<SurgeLfoTabProps> = ({
 }) => {
   const [activeLfo, setActiveLfo] = useState(1);
 
-  // Surge has voice LFOs 1-6 and scene LFOs 1-2 (S-LFO)
-  const lfoLabels = ['LFO 1', 'LFO 2', 'LFO 3', 'LFO 4', 'LFO 5', 'LFO 6', 'S-LFO 1', 'S-LFO 2'];
+  // Surge has voice LFOs 1-6 and scene LFOs 1-2 (Scene LFO)
+  const lfoLabels = ['LFO 1', 'LFO 2', 'LFO 3', 'LFO 4', 'LFO 5', 'LFO 6', 'Scene LFO 1', 'Scene LFO 2'];
 
   const currentLfoName = lfoLabels[activeLfo - 1] || 'LFO 1';
   const prefix = `${activeScene} ${currentLfoName}`;

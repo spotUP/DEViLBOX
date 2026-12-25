@@ -117,6 +117,11 @@ export const STORED_KNOB_ROUTES: Entry[] = [
     ['osc1WaveFrame', 0, 256, 'osc_1_wave_frame'], ['filter1Cutoff', 8, 136, 'filter_1_cutoff'], ['filter1Reso', 0, 1, 'filter_1_resonance'],
     ['env1Attack', 0, 2.37842, 'env_1_attack'], ['env1Decay', 0, 2.37842, 'env_1_decay'], ['env1Sustain', 0, 1, 'env_1_sustain'], ['env1Release', 0, 2.37842, 'env_1_release'],
   ]),
+  // Surge: engine ids, as its editors store them (usePatchKnobs.ts, SurgeHardwareUI.tsx); every parameter takes 0-1. Scene A.
+  ...rows('surge', 'parameters.knobs', inRange, [
+    ['osc1Type', 0, 1, '222'], ['filterCutoff', 0, 1, '308'], ['filterReso', 0, 1, '309'],
+    ['envAttack', 0, 1, '320'], ['envDecay', 0, 1, '322'], ['envSustain', 0, 1, '324'], ['envRelease', 0, 1, '325'],
+  ]),
   ...['osc1_vol', 'fil1_freq', 'fil1_res', 'env1_attack', 'env1_decay', 'env1_sustain', 'env1_release', 'master'].map((name): Entry =>
     [`odin2.${name}`, { path: `parameters.knobs.${name}`, valueAt: (turn) => odin2ToUnits(name, turn), storeOnly: true }]),
   // Not storeOnly: set() moves the running kick, and GeonkickSynth sets the stored values again after the preset

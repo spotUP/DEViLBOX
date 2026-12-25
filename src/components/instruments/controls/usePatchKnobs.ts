@@ -6,6 +6,8 @@ import type { VSTBridgeParam } from '@engine/vstbridge/synth-registry';
 import { PATCH_KEYS, patchFileValues, storedPatchBytes, withPatchReplaced, type PatchEdits, type PatchValues } from '@engine/vstbridge/patchKnobs';
 import { notify } from '@stores/useNotificationStore';
 
+/** Surge renames a parameter when its oscillator or effect type changes, and its drawn editor stores by engine id: the panel uses the same key. */
+const knobKey = (synthType: string, { id, name }: VSTBridgeParam): string => (synthType === 'Surge' ? String(id) : name);
 const NO_PATCH: PatchValues = { params: {}, selectors: {} };
 
 /**
@@ -64,11 +66,11 @@ export function usePatchKnobs(instrument: InstrumentConfig, onChange: (updates: 
     synthReady: params !== null,
     allParams,
     paramByName: new Map(allParams.map((p) => [p.name, p])),
-    paramValues: new Map(allParams.map((p) => [p.id, parameters.knobs?.[p.name] ?? patch.params[p.name] ?? p.defaultValue])),
+    paramValues: new Map(allParams.map((p) => [p.id, parameters.knobs?.[knobKey(synthType, p)] ?? patch.params[p.name] ?? p.defaultValue])),
     selectors: { ...patch.selectors, ...parameters.selectors },
     setParam: (id: number, value: number) => {
-      const name = allParams.find((p) => p.id === id)?.name;
-      if (name) store('knobs', name, value);
+      const param = allParams.find((p) => p.id === id);
+      if (param) store('knobs', knobKey(synthType, param), value);
     },
     setSelector: (name: string, value: number) => store('selectors', name, value),
     patchBusy,

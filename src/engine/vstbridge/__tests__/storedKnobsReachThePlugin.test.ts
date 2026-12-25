@@ -3,7 +3,7 @@
  * kept in `parameters.knobs`: under real engine names, handed to the running plug-in without a rebuild, and set again
  * after the patch when the synth is created.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, it, expect, vi } from 'vitest';
@@ -39,6 +39,9 @@ vi.mock('../odin2Preset', async (original) => ({
 
 import { useInstrumentStore } from '@/stores';
 import { createDefaultInstrument } from '@/stores/instrument/presetOps';
+import { savedSongToApply, savedSongToJson } from '@/lib/song/savedSong';
+import { snapshotSong } from '@/lib/song/snapshotSong';
+import { routeParameterToEngine } from '@/midi/performance/parameterRouter';
 import { STORED_KNOB_ROUTES } from '@/midi/performance/storedKnobRoutes';
 import { ODIN2_PRESET_PARAM_KEY } from '../odin2Preset';
 import { ODIN2_PARAM_TABLE } from '../odin2ParamTable';
@@ -53,7 +56,95 @@ interface VitalInstance {
   getParameterMax(id: number): number;
 }
 
+interface SurgeInstance {
+  initialize(sampleRate: number): void;
+  setParameter(id: number, value: number): void;
+  getParameterName(id: number): string;
+  handleCommand(type: string, data: Uint8Array): boolean;
+  noteOn(note: number, velocity: number): void;
+  noteOff(note: number): void;
+  process(left: number, right: number, frames: number): void;
+}
+interface SurgeModule { SurgeSynth: new () => SurgeInstance; _malloc(bytes: number): number; getValue(at: number, type: string): number }
+// In a submodule, which the build server does not fetch
+const SURGE_PATCH = resolve(__dirname, '../../../../third-party/surge-xt/resources/test-data/patches/ADSR-Self-Oscillate.fxp');
+const SURGE_FILE = resolve(__dirname, '../../../../public/surge/Surge');
+
+/** A fresh real engine. Clock and random source stand still: Surge starts its oscillators at a random phase. */
+async function surge() {
+  vi.spyOn(Date, 'now').mockReturnValue(1766620800000);
+  vi.spyOn(performance, 'now').mockReturnValue(1000);
+  vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((a) => { (a as Uint8Array).fill(7); return a; });
+  const create = (await import(/* @vite-ignore */ pathToFileURL(`${SURGE_FILE}.js`).href)).default as (o: object) => Promise<SurgeModule>;
+  const module = await create({ wasmBinary: readFileSync(`${SURGE_FILE}.wasm`), print: () => {}, printErr: () => {} });
+  const synth = new module.SurgeSynth();
+  synth.initialize(48000);
+  return { module, synth };
+}
+
+/** Left channel of one note, 1.3 s held and 0.7 s released, with these parameters set as the synth sets them at load. */
+async function surgeSound(messages: Array<Record<string, unknown>>): Promise<Float32Array> {
+  const { module, synth } = await surge();
+  const frames = 128;
+  const [left, right] = [module._malloc(frames * 4), module._malloc(frames * 4)];
+  for (const m of messages) if (m.type === 'parameter') synth.setParameter(m.paramId as number, m.value as number);
+  const out = new Float32Array(750 * frames);
+  synth.noteOn(60, 100);
+  for (let block = 0; block < 750; block++) {
+    if (block === 500) synth.noteOff(60);
+    synth.process(left, right, frames);
+    for (let i = 0; i < frames; i++) out[block * frames + i] = module.getValue(left + i * 4, 'float');
+  }
+  vi.restoreAllMocks();
+  return out;
+}
+const level = (a: Float32Array): number => Math.sqrt(a.reduce((sum, x) => sum + x * x, 0) / a.length);
+
 describe('stored plug-in knobs', () => {
+  it('Surge knobs are stored under the engine id of the parameter they name', async () => {
+    const { synth } = await surge();
+    vi.restoreAllMocks();
+    expect(typeof synth.getParameterName, 'the engine tells its parameter names').toBe('function');
+    const knobs = STORED_KNOB_ROUTES.filter(([id]) => id.startsWith('surge.'));
+    expect(Object.fromEntries(knobs.map(([id, { path }]) => [id, synth.getParameterName(Number(path.replace('parameters.knobs.', '')))]))).toEqual({
+      'surge.osc1Type': 'A Osc 1 Type', 'surge.filterCutoff': 'A Filter 1 Cutoff', 'surge.filterReso': 'A Filter 1 Resonance',
+      'surge.envAttack': 'A Amp EG Attack', 'surge.envDecay': 'A Amp EG Decay', 'surge.envSustain': 'A Amp EG Sustain', 'surge.envRelease': 'A Amp EG Release',
+    });
+  }, 60000);
+
+  it('a turned Surge knob is saved with the song and changes the sound after it is loaded', async () => {
+    // A low pass and a sustain below full, so that the filter and the decay can be heard at all
+    const knobs = { 306: 0.1, 324: 0.5 };
+    /** Turns the knob, saves the song, loads it, and renders what the new synth was told. */
+    const afterReload = async (id: string | null, turn = 0) => {
+      const instrument = { ...createDefaultInstrument(1), synthType: 'Surge' as SynthType, parameters: { knobs } } as unknown as InstrumentConfig;
+      useInstrumentStore.setState({ instruments: [structuredClone(instrument)], currentInstrumentId: 1 });
+      if (id) routeParameterToEngine(id, turn, 1);
+      await new Promise((r) => { setTimeout(r, 50); }); // the router stores in the next frame
+      const { instruments } = savedSongToApply(JSON.parse(savedSongToJson({ ...snapshotSong() })));
+      calls.port.length = 0;
+      await new VSTBridgeSynth({ id: 'Surge' } as VSTBridgeDescriptor, (instruments as InstrumentConfig[])[0]).ensureInitialized();
+      return surgeSound(calls.port);
+    };
+    const untouched = await afterReload(null);
+    expect(level(untouched)).toBeGreaterThan(0.01);
+    expect(level((await afterReload(null)).map((x, i) => x - untouched[i])), 'the same settings give the same sound').toBe(0);
+    for (const [id, turn] of [
+      ['osc1Type', 1], ['filterCutoff', 0.2], ['filterReso', 0.9], ['envAttack', 0.7], ['envDecay', 0.8], ['envSustain', 1], ['envRelease', 0.7],
+    ] as const) {
+      const sound = await afterReload(`surge.${id}`, turn);
+      expect.soft(level(sound.map((x, i) => x - untouched[i])), id).toBeGreaterThan(0.001);
+    }
+  }, 120000);
+
+  it.skipIf(!existsSync(SURGE_PATCH))('Surge loads the bytes of an imported .fxp', async () => {
+    const { synth } = await surge();
+    vi.restoreAllMocks();
+    expect(typeof synth.handleCommand).toBe('function');
+    expect(synth.handleCommand('loadPatch', new Uint8Array(readFileSync(SURGE_PATCH)))).toBe(true);
+  }, 60000);
+
   it('Vital knobs are stored under parameter names of the engine, over their whole range', async () => {
     const file = resolve(__dirname, '../../../../public/vital/Vital');
     const create = (await import(/* @vite-ignore */ pathToFileURL(`${file}.js`).href)).default as
