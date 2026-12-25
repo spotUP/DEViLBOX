@@ -104,6 +104,19 @@ describe('D50Synth', () => {
     expect([on.note, off.note]).toEqual([72, 72]);
   });
 
+  it('tells the engine the channel of each key, and Key Transpose leaves the Separate Channel alone', async () => {
+    const { synth } = await start({ transpose: 12, b402: 3, b422: 2, tune: 70 });
+    await settle();
+    expect(sent.filter((m) => m.type === 'tune')).toEqual([{ type: 'tune', value: 70 }]);
+    sent.length = 0;
+    for (const channel of [0, 1, undefined, 100]) { synth.setChannel(channel); synth.triggerAttack('C4'); }
+    for (const channel of [0, 1]) { synth.setChannel(channel); synth.triggerRelease('C4'); }
+    await settle();
+    expect(sent.map((m) => [m.type, m.note, m.channel])).toEqual([
+      ['noteOn', 72, 1], ['noteOn', 60, 2], ['noteOn', 72, 0], ['noteOn', 72, 0], ['noteOff', 72, 1], ['noteOff', 60, 2],
+    ]);
+  });
+
   it('bender, modulation, aftertouch and hold of a stored song reach the engine', async () => {
     await start({ bend: -64, modulation: 90, aftertouch: 50, hold: 1 });
     await settle();

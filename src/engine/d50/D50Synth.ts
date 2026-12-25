@@ -14,7 +14,7 @@ import { loadD50ROMs, splitD50ROMs } from '@engine/mame/MAMEROMLoader';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { addWorkletModuleOnce, fetchFile } from '@engine/audio/loadOnce';
-import { D50_INIT_PATCH, D50_PATCH_BYTES, d50ByteWrites } from './d50Patch';
+import { D50_BLOCK, D50_INIT_PATCH, D50_PATCH_BYTES, d50ByteWrites } from './d50Patch';
 
 const toMidi = (note: string | number): number => (typeof note === 'string' ? noteToMidi(note) : note);
 
@@ -94,21 +94,40 @@ export class D50Synth implements DevilboxSynth {
   private transpose = 0;
   private soundingKeys = new Map<number, number>();
 
+  /** The MIDI channel of the next key or release, 1 to 16; 0 is none. Tracker channel 1 is MIDI channel 1. */
+  private channel = 0;
+  setChannel(trackerChannel: number | undefined): void {
+    this.channel = trackerChannel !== undefined && trackerChannel >= 0 && trackerChannel < 16 ? trackerChannel + 1 : 0;
+  }
+
+  /** Separate Channel of a Separate mode: it plays the Upper tone, and Key Transpose does not move it. */
+  private onSeparateChannel(): boolean {
+    const mode = this.bytes[D50_BLOCK.patch + 18];
+    return (mode === 3 || mode === 8) && this.channel > 0 && this.bytes[D50_BLOCK.patch + 38] === this.channel;
+  }
+
+  /** Two channels may hold the same key on different tones, so a key is remembered with its channel. */
+  private keyOf(played: number): { slot: number; key: number } {
+    const shift = this.onSeparateChannel() ? 0 : this.transpose;
+    return { slot: this.channel * 128 + played, key: Math.max(0, Math.min(127, played + shift)) };
+  }
+
   // `time` (AudioContext seconds) travels with the note: the worklet holds a note sent ahead until its frame.
   triggerAttack(note: string | number, time?: number, velocity = 0.8): void {
-    const played = toMidi(note);
-    const key = Math.max(0, Math.min(127, played + this.transpose));
-    this.soundingKeys.set(played, key);
+    const { slot, key } = this.keyOf(toMidi(note));
+    const channel = this.channel;
+    this.soundingKeys.set(slot, key);
     this.whenReady(() => this.send({
-      type: 'noteOn', note: key, velocity: Math.max(1, Math.min(127, Math.round(velocity * 127))), time,
+      type: 'noteOn', note: key, velocity: Math.max(1, Math.min(127, Math.round(velocity * 127))), channel, time,
     }));
   }
 
   triggerRelease(note: string | number, time?: number): void {
     // The key as it was sent: Key Transpose may have moved since
-    const played = toMidi(note);
-    const key = this.soundingKeys.get(played) ?? Math.max(0, Math.min(127, played + this.transpose));
-    this.whenReady(() => this.send({ type: 'noteOff', note: key, time }));
+    const { slot, key: now } = this.keyOf(toMidi(note));
+    const key = this.soundingKeys.get(slot) ?? now;
+    const channel = this.channel;
+    this.whenReady(() => this.send({ type: 'noteOff', note: key, channel, time }));
   }
 
   triggerAttackRelease(note: string | number, duration: string | number = 0.5, time?: number, velocity = 0.8): void {
@@ -140,6 +159,7 @@ export class D50Synth implements DevilboxSynth {
   setParam(key: string, value: number): void {
     if (key === 'volume') this.panelVolume.gain.setValueAtTime(value, this.panelVolume.context.currentTime);
     else if (key === 'transpose') this.transpose = Math.round(value);
+    else if (key === 'tune') this.whenReady(() => this.send({ type: 'tune', value }));
     else if (key === 'bend') this.whenReady(() => this.pitchBend(value / 64));
     else if (key === 'modulation') this.whenReady(() => this.midiIn(0xB0, 1, value));
     else if (key === 'aftertouch') this.whenReady(() => this.midiIn(0xD0, value, 0));

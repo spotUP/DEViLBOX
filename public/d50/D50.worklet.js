@@ -69,6 +69,9 @@ class D50Processor extends AudioWorkletProcessor {
       case 'bend':
         if (this.engine) this.module._d50_set_bend(this.engine, data.value);
         break;
+      case 'tune':
+        if (this.engine) this.module._d50_set_tune(this.engine, data.value);
+        break;
       case 'modWheel':
         if (this.engine) this.module._d50_set_mod_wheel(this.engine, data.value);
         break;
@@ -249,8 +252,8 @@ class D50Processor extends AudioWorkletProcessor {
 
   applyNoteEvent(ev) {
     switch (ev.type) {
-      case 'noteOn': this.module._d50_note_on(this.engine, ev.note, ev.velocity); break;
-      case 'noteOff': this.module._d50_note_off(this.engine, ev.note); break;
+      case 'noteOn': this.module._d50_note_on(this.engine, ev.note, ev.velocity, ev.channel ?? 0); break;
+      case 'noteOff': this.module._d50_note_off(this.engine, ev.note, ev.channel ?? 0); break;
       case 'allNotesOff': this.module._d50_all_notes_off(this.engine); break;
     }
   }

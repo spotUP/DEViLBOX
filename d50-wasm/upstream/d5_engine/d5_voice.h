@@ -422,7 +422,7 @@ public:
             const float ctl_bend =
                 partial_st != 0.0f ? fast_exp2(partial_st * (1.0f / 12.0f))
                                    : 1.0f;
-            const float tgt_pitch = factor * ctl_bend * glide;
+            const float tgt_pitch = factor * ctl_bend * glide * tune_;
             // Route depths are linear 0..1 (d5_patch_map.h lfo_route), the
             // VST's laws: the pulse width swings kPwLfoSwing of the 0..255
             // register at full depth (the VST's swing hits the narrow floor
@@ -554,6 +554,8 @@ public:
     // answers it within a tick: the switch going off snaps the sounding
     // pitch to its target mid-glide.
     void set_bend_semis(float st) { bend_semis_ = st; }
+    // DEViLBOX: the instrument's Master Tune as a pitch factor. Unlike the bender it reaches every partial alike.
+    void set_tune(float factor) { tune_ = factor; }
     void set_wheel(float w) { wheel_ = w < 0.0f ? 0.0f : (w > 1.0f ? 1.0f : w); }
     // Channel pressure, 0..1. Like the wheel it is a live control on the
     // sounding voices, and like the wheel it survives a patch change
@@ -604,6 +606,7 @@ private:
     Lfo local_lfo_[3]{};
     bool lfo_local_ = false;
     PitchEnv penv_{};
+    float tune_ = 1.0f;         // DEViLBOX: Master Tune, see set_tune
     float bend_semis_ = 0.0f;   // wheel position x patch range, in semitones
     float ctl_bend_st_ = 0.0f;  // wheel + AT bend after the +/-12 st clamp
     float wheel_ = 0.0f;

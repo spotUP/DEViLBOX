@@ -114,7 +114,7 @@ public:
             lfo_[0].retrigger();
         }
         voices_[slot].bind_lfos(lfo_);
-        voices_[slot].note_on(spec_.voice, note, velocity, sr_);
+        voices_[slot].note_on(spec_.voice, note & 127, velocity, sr_);   // DEViLBOX: see Patch::kRepeatKey
         note_[slot] = note;
         active_[slot] = true;
         key_[slot] = true;
@@ -256,6 +256,9 @@ public:
     void set_bend_semis(float st) {
         for (int i = 0; i < kVoices; ++i) voices_[i].set_bend_semis(st);
     }
+    void set_tune(float factor) {
+        for (int i = 0; i < kVoices; ++i) voices_[i].set_tune(factor);
+    }
     void set_aftertouch(float a) {
         for (int i = 0; i < kVoices; ++i) voices_[i].set_aftertouch(a);
     }
@@ -315,6 +318,9 @@ struct PatchSpec {
     // and a monophonic Upper, byte 6 the other way round.
     bool solo_upper = false;
     bool solo_lower = false;
+    // DEViLBOX: the Separate modes. There is no split point: note_on plays the Lower, and the caller plays the Upper,
+    // which has a MIDI channel of its own, with tone_note_on(0, ...). Mixed as a split.
+    bool separate = false;
     int split_point = 60;         // panel "Split Point", C4 by default
     float balance = 0.5f;         // panel "Tone Balance", upper to lower
     // Panel "Bender Range", pb[26], 0..12 semitones. Patch-common: the
@@ -400,7 +406,7 @@ public:
                 break;
             }
             case KeyMode::kSplit: {
-                const int side = note >= spec_.split_point ? 0 : 1;
+                const int side = !spec_.separate && note >= spec_.split_point ? 0 : 1;
                 const bool solo = side == 0 ? spec_.solo_upper : spec_.solo_lower;
                 if (side == 0) {
                     if (solo) solo_cut(0, note);
@@ -429,6 +435,26 @@ public:
         upper_.note_off(note);
         if (note == solo_note_[0]) solo_note_[0] = -1;
         lower_later(note, 0.0f, false, false);
+    }
+
+    // DEViLBOX: one tone alone (0 upper, 1 lower), for the Separate modes, Hold Mode and Chase. A key with kRepeatKey
+    // added sounds at the same pitch and is released apart from the finger's own note.
+    static constexpr int kRepeatKey = 128;
+    void tone_note_on(int side, int key, float velocity) {
+        const bool solo = side == 0 ? spec_.solo_upper : spec_.solo_lower;
+        if (side != 0) {
+            lower_later(key, velocity, true, solo);
+        } else {
+            if (solo) solo_cut(0, key);
+            if (!upper_.note_on(key, velocity)) return;
+            if (solo) solo_note_[0] = key;
+        }
+        reverb_.note_activity();
+    }
+    void tone_note_off(int side, int key) {
+        if (side != 0) { lower_later(key, 0.0f, false, false); return; }
+        upper_.note_off(key);
+        if (key == solo_note_[0]) solo_note_[0] = -1;
     }
 
     // Mono fold is the L/MONO jack again: the left side as it ships. In the
@@ -569,6 +595,10 @@ public:
     void set_master_cents(float c) {
         upper_.set_master_cents(c);
         lower_.set_master_cents(c);
+    }
+    void set_tune(float factor) {
+        upper_.set_tune(factor);
+        lower_.set_tune(factor);
     }
     void set_bend_semis(float st) {
         upper_.set_bend_semis(st);

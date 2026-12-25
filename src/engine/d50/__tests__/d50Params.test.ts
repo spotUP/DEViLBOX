@@ -21,16 +21,16 @@ const PLACES: Record<string, Array<[id: string, base: number]>> = {
 };
 
 describe('D-50 table of values', () => {
-  it('covers every row of the inventory at its byte, 328 values in all', () => {
-    expect(rows).toHaveLength(115);
+  it('covers every row of the inventory at its byte, 329 values in all', () => {
+    expect(rows).toHaveLength(116);
     const wanted = rows.flatMap((r) => PLACES[r.table].map(([place, base]) => `${place}.${r.key.replace(/^(partial|tone|patch)\./, '')}@${base + r.byte}`));
     const table = [...D50_PARAMS, ...D50_NAMES].map((p) => `${p.id}@${p.position}`);
     expect([...table].sort()).toEqual(wanted.sort());
-    const instrument = audit.flatMap((line) => { const m = /^\| (\d+) \|/.exec(line); return m && Number(m[1]) >= 116 ? [line] : []; });
+    const instrument = audit.flatMap((line) => { const m = /^\| (\d+) \|/.exec(line); return m && Number(m[1]) >= 116 && !line.includes('| pb[') ? [line] : []; });
     expect(instrument).toHaveLength(D50_INSTRUMENT_ROWS.length);
     instrument.forEach((line, i) => expect(line).toContain(`\`${D50_INSTRUMENT_ROWS[i].id}`));
-    expect(table.length + instrument.length).toBe(328);
-    expect(D50_INSTRUMENT_ROWS.filter((r) => !r.exposed).map((r) => r.id)).toEqual(['system.tune']);
+    expect(table.length + instrument.length).toBe(329);
+    expect(D50_INSTRUMENT_ROWS.filter((r) => !r.exposed).map((r) => r.id)).toEqual([]);
   });
 
   it('uses no byte twice, starts inside its ranges, and names every value', () => {

@@ -86,6 +86,7 @@ vi.mock('@/engine/ChannelFilterManager', () => {
 });
 
 import { ToneEngine } from '../ToneEngine';
+import { D50Synth } from '../d50/D50Synth';
 import { perChannelInstanceChannels } from '../perChannelNativeSynths';
 import { SynthRegistry } from '../registry/SynthRegistry';
 
@@ -358,5 +359,24 @@ describe('Up Rough softsynth reaches its channel strip', () => {
     expect(state.instruments.has(key(7, 3))).toBe(true);
     expect(reaches(voice!.output, strips.get(3)!.native)).toBe(true);
     expect(reaches(voice!.output, state.synthBus.native)).toBe(false);
+  });
+});
+
+describe('D-50 on tracker channels', () => {
+  it('is told the channel before every key and release, for its Separate Channel', async () => {
+    const calls: string[] = [];
+    const d50 = Object.assign(Object.create(D50Synth.prototype), {
+      output: new FakeAudioNode(), dispose: vi.fn(), setChannel: (ch?: number) => calls.push(`channel ${ch}`),
+      triggerAttack: () => calls.push('on'), triggerRelease: () => calls.push('off'),
+    });
+    factory.createInstrument.mockReset();
+    factory.createInstrument.mockReturnValue(d50);
+    const { engine } = makeEngine();
+    const config = { id: 7, name: 'd50', synthType: 'D50', effects: [] } as unknown as InstrumentConfig;
+    engine.triggerNoteAttack(7, 'C4', 0, 1, config, undefined, false, false, 3);
+    engine.triggerNoteRelease(7, 'C4', 0, config, 3);
+    engine.triggerNote(7, 'C4', 0, 0, 1, config, false, false, 1);
+    await flush();
+    expect(calls).toEqual(['channel 3', 'on', 'channel 3', 'off', 'channel 1', 'on']);
   });
 });

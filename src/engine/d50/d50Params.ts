@@ -2,7 +2,7 @@
  * Every value a player can set on the D-50, in one table: the layout panel, the controller
  * routes, the knob pages and the SysEx reader all come from it. Byte positions and ranges are Roland's (MIDI
  * implementation); the inventory is thoughts/shared/research/d50-parameter-audit-2026-12-24.md, and
- * __tests__/d50Params.test.ts holds this table against its 127 rows (328 values).
+ * __tests__/d50Params.test.ts holds this table against its 128 rows (329 values).
  */
 import { D50_BLOCK, D50_INIT_PATCH, d50ByteKey } from './d50Patch';
 
@@ -140,7 +140,7 @@ export const D50_KEY_MODES = ['Whole', 'Dual', 'Split', 'Separate', 'Whole Solo'
 const PATCH: SectionRows[] = [
   ['Keyboard', '', [
     [18, 'keyMode', 'Key Mode', 8, D50_KEY_MODES, 'choice'], [19, 'splitPoint', 'Split Point', 60, (v) => keyName(12 + v)],
-    [33, 'toneBalance', 'Tone Balance', 100],
+    [38, 'separateChannel', 'Separate Channel', 16, (v) => (v === 0 ? 'Off' : String(v))], [33, 'toneBalance', 'Tone Balance', 100],
     [22, 'upperShift', 'Upper Key Shift', 48, signed(24)], [23, 'lowerShift', 'Lower Key Shift', 48, signed(24)],
     [24, 'upperFine', 'Upper Fine Tune', 100, signed(50)], [25, 'lowerFine', 'Lower Fine Tune', 100, signed(50)],
   ]],
@@ -180,6 +180,8 @@ function page(id: string, idPrefix: string, label: string, short: string, base: 
 
 /** Playing controls the instrument keeps beside the patch. `volume` is the slider after the engine. */
 export const D50_PLAYING: D50Param[] = [
+  // 0 to 100 is a pitch word of 0 to 339 in the firmware, 4096 to the octave (sittner/vhla-synth, docs/firmware.md)
+  { id: 'system.tune', key: 'tune', label: 'Master Tune', name: 'Master Tune', min: 0, max: 100, defaultValue: 50, text: (v) => `${(440 * 2 ** ((v - 50) / 100 * 339 / 4096)).toFixed(1)} Hz` },
   { id: 'system.transpose', key: 'transpose', label: 'Key Transpose', name: 'Key Transpose', min: -24, max: 24, defaultValue: 0, text: signed(0) },
   { id: 'performance.bend', key: 'bend', label: 'Pitch Bender', name: 'Pitch Bender', min: -64, max: 64, defaultValue: 0, text: signed(0) },
   { id: 'performance.modulation', key: 'modulation', label: 'Modulation Lever', name: 'Modulation Lever', min: 0, max: 127, defaultValue: 0, text: plain },
@@ -196,7 +198,7 @@ export const D50_PAGES: D50Page[] = [
   page('lower.partial1', 'lower.partial1', 'Lower Partial 1', 'Lower 1', D50_BLOCK.lowerPartial1, PARTIAL),
   page('lower.partial2', 'lower.partial2', 'Lower Partial 2', 'Lower 2', D50_BLOCK.lowerPartial2, PARTIAL),
 ];
-/** The patch values that are one byte: 313. With the three names a patch has 316 values. */
+/** The patch values that are one byte: 314. With the three names a patch has 317 values. */
 export const D50_PARAMS: D50Param[] = D50_PAGES.flatMap((p) => p.sections).flatMap((s) => s.params);
 const BY_KEY = new Map([...D50_PARAMS, ...D50_PLAYING].map((p) => [p.key, p]));
 export const d50ParamOfKey = (key: string): D50Param | undefined => BY_KEY.get(key);
@@ -226,14 +228,13 @@ export const d50NameWrites = (name: D50Name, text: string): Record<string, numbe
     d50ByteKey(name.position + i), Math.max(0, D50_CHARACTERS.indexOf(text[i] ?? ' ')),
   ]));
 
-/** The byte positions a patch gives a meaning: the 313 values and the characters of the names. */
+/** The byte positions a patch gives a meaning: the 314 values and the characters of the names. */
 export const D50_USED_BYTES: number[] = [
   ...D50_PARAMS.map((p) => p.position!), ...D50_NAMES.flatMap((n) => Array.from({ length: n.length }, (_, i) => n.position + i)),
 ].sort((a, b) => a - b);
 
 /** Values of the audit's third table: settings and controls outside the patch. `status` says where each one is. */
 export const D50_INSTRUMENT_ROWS: ReadonlyArray<{ id: string; exposed: boolean; where: string }> = [
-  { id: 'system.tune', exposed: false, where: 'open: the engine has no master tune' },
   ...D50_PLAYING.map((p) => ({ id: p.id, exposed: true, where: `parameters.${p.key}` })),
   { id: 'preset.index', exposed: true, where: 'patch list of the loaded file' },
   { id: 'view state', exposed: true, where: 'pages of the knob panel' },

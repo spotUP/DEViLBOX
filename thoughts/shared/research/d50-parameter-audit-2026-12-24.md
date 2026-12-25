@@ -4,10 +4,10 @@ Upstream for the byte positions and ranges: https://github.com/Michi71/PicoVinta
 Sources read: that file (it says its ranges are the ones in Roland's MIDI implementation); `src/dsynkant/set/patchparameter.hpp` in https://github.com/ngeiswei/dsynkant @ dc1bfa998f7c4532e87763a3a36068a6644e2397 (GPL-2.0-or-later); the edit-menu strings in the local program ROM `public/roms/d50/d50_firmware.bin` (v2.22); the button matrix in MAME `src/mame/roland/roland_d50.cpp` (BSD-3-Clause).
 Checked 2026-12-25 against Roland's D-50 MIDI implementation (PDF, scanned): every byte position and range below. Corrected rows: 78, 82, 95, 111 to 115. Not read: the owner's manual.
 
-Result, 2026-12-25: 327 of 328 values and controls exposed (126 of 127 rows). Open: Master Tune (row 116), which the engine has no input for. One table, `src/engine/d50/d50Params.ts`, feeds the knob panel (`D50Controls.tsx`, `synthLayouts/d50.ts`), the controller routes and the .syx reader; `d50Params.test.ts` compares it with this file. Not applicable: see the end. The drawn front panel (`D50Hardware.tsx`) was removed on 2026-12-25 at the owner's request; the "Faceplate control" column describes that removed panel.
+Result, 2026-12-25: 329 of 329 values and controls exposed (128 of 128 rows). All of them reach the engine. One table, `src/engine/d50/d50Params.ts`, feeds the knob panel (`D50Controls.tsx`, `synthLayouts/d50.ts`), the controller routes and the .syx reader; `d50Params.test.ts` compares it with this file. Not applicable: see the end. The drawn front panel (`D50Hardware.tsx`) was removed on 2026-12-25 at the owner's request; the "Faceplate control" column describes that removed panel.
 
 Config: a patch byte is stored as `parameters.b<position>` (`d50ByteKey`), position = block start + byte number. Block starts: Upper Partial 1 0, Upper Partial 2 64, Upper Common 128, Lower Partial 1 192, Lower Partial 2 256, Lower Common 320, Patch 384. The config keys in the tables are names for the editor, not stored keys.
-Row count: 54 partial + 39 tone + 22 patch + 12 instrument = 127. With 4 partials and 2 tones that is 328 separate values and controls.
+Row count: 54 partial + 39 tone + 23 patch + 12 instrument = 128. With 4 partials and 2 tones that is 329 separate values and controls.
 
 The nine knobs from before 2026-12-25 (`upper_level`, `upper_detune`, `lower_level`, `lower_detune`, `cutoff`, `resonance`, `chorus`, `reverb`, `volume`): a stored song's knobs become patch bytes, in the engine on creation and in the song on the first edit in the knob panel. `volume` stays, a level after the engine.
 
@@ -126,7 +126,7 @@ On the real machine the edit pages, not one knob per value, reach the values; th
 | 95 | Key Mode (Whole, Dual, Split, Separate, Whole-Solo, Dual-Solo, Split-Upper-Solo, Split-Lower-Solo, Separate-Solo; bytes 0..8 in this order) | menu page | pb[18] | `patch.keyMode` | Patch tab | display pages and Value dial | `d50.patch.keyMode` | exposed |
 | 96 | Split Point (C2..C7) | menu page | pb[19] | `patch.splitPoint` | Patch tab | display pages and Value dial | `d50.patch.splitPoint` | exposed |
 | 97 | Portamento Mode (Upper, Lower, both; 0..2) | menu page | pb[20] | `patch.portaMode` | Patch tab | display pages and Value dial | `d50.patch.portaMode` | exposed |
-| 98 | Hold Mode (Upper, Lower, both; 0..2) | menu page | pb[21] | `patch.holdMode` | Patch tab | display pages and Value dial | `d50.patch.holdMode` | exposed; stored, no sound difference (not in the engine) |
+| 98 | Hold Mode (Upper, Lower, both; 0..2) | menu page | pb[21] | `patch.holdMode` | Patch tab | display pages and Value dial | `d50.patch.holdMode` | exposed |
 | 99 | Upper Key Shift (-24..+24) | menu page | pb[22] | `patch.upperShift` | Patch tab | display pages and Value dial | `d50.patch.upperShift` | exposed |
 | 100 | Lower Key Shift (-24..+24) | menu page | pb[23] | `patch.lowerShift` | Patch tab | display pages and Value dial | `d50.patch.lowerShift` | exposed |
 | 101 | Upper Fine Tune (-50..+50) | menu page | pb[24] | `patch.upperFine` | Patch tab | display pages and Value dial | `d50.patch.upperFine` | exposed |
@@ -139,17 +139,18 @@ On the real machine the edit pages, not one knob per value, reach the values; th
 | 108 | Reverb Balance (0..100) | menu page | pb[31] | `patch.reverbBalance` | Patch tab | display pages and Value dial | `d50.patch.reverbBalance` | exposed |
 | 109 | Total Volume (0..100) | menu page | pb[32] | `patch.volume` | Patch tab | display pages and Value dial | `d50.patch.volume` | exposed |
 | 110 | Tone Balance (0..100) | menu page | pb[33] | `patch.toneBalance` | Patch tab | display pages and Value dial | `d50.patch.toneBalance` | exposed |
-| 111 | Chase Mode (Upper-Lower, Upper-Lower-Lower, Upper-Lower-Upper) | menu page | pb[34] | `patch.chaseMode` | Patch tab | display pages and Value dial | `d50.patch.chaseMode` | exposed; stored, no sound difference (not in the engine) |
-| 112 | Chase Level (0..100) | menu page | pb[35] | `patch.chaseLevel` | Patch tab | display pages and Value dial | `d50.patch.chaseLevel` | exposed; stored, no sound difference (not in the engine) |
-| 113 | Chase Time (0..100) | menu page | pb[36] | `patch.chaseTime` | Patch tab | display pages and Value dial | `d50.patch.chaseTime` | exposed; stored, no sound difference (not in the engine) |
-| 114 | Chase Switch (Off, On) | menu page | pb[40 *] | `patch.chaseSwitch` | Patch tab | display pages and Value dial | `d50.patch.chaseSwitch` | exposed; stored, no sound difference (not in the engine) |
+| 111 | Chase Mode (Upper-Lower, Upper-Lower-Lower, Upper-Lower-Upper) | menu page | pb[34] | `patch.chaseMode` | Patch tab | display pages and Value dial | `d50.patch.chaseMode` | exposed |
+| 112 | Chase Level (0..100) | menu page | pb[35] | `patch.chaseLevel` | Patch tab | display pages and Value dial | `d50.patch.chaseLevel` | exposed |
+| 113 | Chase Time (0..100) | menu page | pb[36] | `patch.chaseTime` | Patch tab | display pages and Value dial | `d50.patch.chaseTime` | exposed |
+| 114 | Chase Switch (Off, On) | menu page | pb[40 *] | `patch.chaseSwitch` | Patch tab | display pages and Value dial | `d50.patch.chaseSwitch` | exposed |
 | 115 | Portamento Switch (Off, On) | menu page | pb[41 *] | `patch.portaSwitch` | Patch tab | display pages and Value dial | `d50.patch.portaSwitch` | exposed |
+| 128 | Separate Channel (Off, 1..16): the channel that plays the Upper in the Separate modes | menu page | pb[38] | `patch.separateChannel` | Patch tab | none: panel removed | `d50.patch.separateChannel` | exposed |
 
 ## Instrument settings and playing controls (not in a patch)
 
 | # | Control (panel name) | Kind | Upstream line | Config key | Editor control | Faceplate control | MIDI route | Status |
 |---|---|---|---|---|---|---|---|---|
-| 116 | Master Tune | menu page | firmware string | `system.tune` |  |  |  | OPEN: the engine has no master tune (needs a change in d50-wasm) |
+| 116 | Master Tune | menu page | firmware string; vhla-synth docs/firmware.md | `system.tune` | Knob `tune` | none: panel removed | `d50.system.tune` | exposed |
 | 117 | Key Transpose | button and menu | firmware string | `system.transpose` | Knob `transpose` | Patch Edit, Key Transpose page | `d50.system.transpose` | exposed |
 | 118 | Pitch Bender | lever | PicoFaceD5 README, MIDI | `performance.bend` | Knob `bend` | Bender knob | `d50.performance.bend` | exposed |
 | 119 | Modulation Lever | lever | CC 1 | `performance.modulation` | Knob `modulation` | Modulation knob | `d50.performance.modulation` | exposed |
@@ -165,18 +166,22 @@ On the real machine the edit pages, not one knob per value, reach the values; th
 ## Open points in the list
 
 - Key Mode byte order, settled: 0 Whole, 1 Dual, 2 Split, 3 Separate, 4 Whole-Solo, 5 Dual-Solo, 6 Split-Upper-Solo, 7 Split-Lower-Solo, 8 Separate-Solo. Roland's MIDI implementation (patch byte 18) and the mode names in the D-50's own v2.22 program ROM agree, and so does DSynkant. PicoFaceD5 has 3 Whole-Solo, 4 Dual-Solo, 5 Split-Upper-Solo, 6 Split-Lower-Solo, 7 Separate; its comment says this was found by probing Roland's software D-50 and names factory split basses that store byte 5. d50-wasm translates Roland's order to the engine's (`kKeyMode` in `d50_shim.cpp`). Not proven by a real D-50 or a factory bank: if a factory split bass plays both tones on every key, look here first.
-- Not in the engine: Hold Mode (byte 21) and Chase (bytes 34, 35, 36, 40). The bytes are stored and make no sound difference. Roland's document says Chase works only in Whole and Dual.
-- Separate plays as Split on one channel.
-- Bytes 40 (Chase Switch, from DSynkant's field order) and 41 (Portamento Switch, from PicoFaceD5) are not in Roland's document.
+- Built 2026-12-25 in d50-wasm (`d50_shim.cpp`, and the places marked `DEViLBOX` in `upstream/d5_engine`). Sources: mwedmark/fm1-d50 @ ad78244a (`docs/D50-FIRMWARE.md`, D-50 v1.06) and sittner/vhla-synth @ efdb5515 (`docs/firmware.md`, `docs/firmware-findings.md`, D-550 v1.02). Facts only, no code taken.
+  - Master Tune: 0 to 100 is a pitch word of 0 to 339, 4096 to the octave, 50 = 440 Hz. It moves sounding notes and does not go through the Bender Mode (vhla-synth).
+  - Hold Mode: Upper, Lower or both tones. Whole and Whole-Solo ignore it (vhla-synth). The two sources disagree on Dual: vhla-synth holds per tone, fm1-d50's own code holds both. The first is built, as it describes the firmware.
+  - Chase: Whole and Dual only (Roland's document). A repeat comes after 1024 / (104 - time) ticks of 9.984 ms (tick: vhla-synth; fm1-d50 assumes 16 ms). Velocity of each repeat = previous * (2 * level + (143 * level >> 8)) >> 8. Upper-Lower is one repeat, the others go on until the velocity is 0. The level is a velocity, so the repeats get quieter only where Amplifier Velocity is above 0. The key itself is on the Upper alone; in Whole the repeats are on the Upper too. Different from the machine on purpose: All Notes Off (Stop) ends the repeats, where the firmware ignores it.
+  - Separate and Separate-Solo: the Separate Channel plays the Upper (one voice in Separate-Solo), every other channel the Lower with 8 voices; no split point. The tracker channel number stands for the MIDI channel. Key Transpose does not move the Separate Channel (fm1-d50). With Separate Channel Off only the Lower sounds (fm1-d50; vhla-synth: the machine then uses a system setting, which we do not have).
+  - Limit: the firmware keeps bender, lever, aftertouch and pedal per channel in Separate. An instrument here has one set, which moves both tones. The on-screen keyboard has no channel, so in Separate it plays the Lower.
+- Bytes 40 (Chase Switch, from DSynkant's field order; vhla-synth reads the same byte) and 41 (Portamento Switch, from PicoFaceD5) are not in Roland's document.
 - The panel volume slider, joystick, card slot lamps and rear sockets were not checked against a picture or the service notes. Do that before the faceplate is drawn.
 
-- Sections without a plot: Pitch, Amplifier, Tone, Pitch Modulation, Keyboard, Bend and Portamento, Output and Performance hold levels, depths and choices with no shape; Chorus types are fixed programs of the engine; Chase is not in the engine.
+- Sections without a plot: Pitch, Amplifier, Tone, Pitch Modulation, Keyboard, Bend and Portamento, Output and Performance hold levels, depths and choices with no shape; Chorus types are fixed programs of the engine; Chase is a series of notes.
 - The letter codes of the names (`D50_CHARACTERS`) are from memory, not checked against Roland's document or a factory bank. If names from a real bank look wrong, look there first.
 - The filter plots leave out key follow, bias and the note played: they show middle C at velocity 64.
 
 ## Not applicable (one line each, with the reason)
 
-- MIDI transmit channel, transmit program change, Separate mode receive channel (patch bytes 37, 38, 39): the tracker owns the channels.
+- MIDI transmit channel and transmit program change (patch bytes 37 and 39): the tracker owns the channels.
 - MIDI pages 1 to 4 (channel, control, omni, local, per-message switches, exclusive): the app has its own MIDI settings.
 - Internal and Card selection, Data Transfer, memory protect: there is no memory card; banks are files.
 - Pedal switch and external control assignment: the app's MIDI learn does this.

@@ -17,7 +17,7 @@ interface D50Module {
   _d50_process(h: number, l: number, r: number, n: number): void;
   _d50_load_roms(h: number, a: number, aLength: number, b: number, bLength: number): number;
   _d50_load_patch(h: number, bytes: number): void;
-  _d50_note_on(h: number, note: number, velocity: number): void;
+  _d50_note_on(h: number, note: number, velocity: number, channel: number): void;
   _malloc(n: number): number;
   HEAPF32: Float32Array;
   HEAPU8: Uint8Array;
@@ -45,7 +45,7 @@ function render(patch: Uint8Array, keys: number[], withRoms = false) {
   const h = module._d50_create(RATE);
   if (withRoms) module._d50_load_roms(h, romAt[0], 524288, romAt[1], 524288);
   module._d50_load_patch(h, copyIn(patch));
-  for (const key of keys) module._d50_note_on(h, key, 100);
+  for (const key of keys) module._d50_note_on(h, key, 100, 0);
   const length = 750 * 128;
   const samples = new Float32Array(length * 2);
   for (let i = 0; i < length; i += 128) {

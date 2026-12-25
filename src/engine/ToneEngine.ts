@@ -53,6 +53,7 @@ import { FurnaceDispatchSynth } from './furnace-dispatch/FurnaceDispatchSynth';
 import { FurnaceDispatchEngine } from './furnace-dispatch/FurnaceDispatchEngine';
 import { FurnaceSynth } from './FurnaceSynth';
 import { OPL3Synth } from './opl3/OPL3Synth';
+import { D50Synth } from './d50/D50Synth';
 import { normalizeUrl } from '@utils/urlUtils';
 import { getNativeAudioNode, setDevilboxAudioContext, noteToMidi } from '@utils/audio-context';
 import { recordNoteTrigger } from './debug/noteTriggerLog';
@@ -3458,6 +3459,7 @@ export class ToneEngine {
     }
     modulationNoteOn(instrumentId, instrument, safeTime);
     if (instrument instanceof MAMEBaseSynth) instrument.setSampleOffset(sampleOffset ?? 0);
+    if (instrument instanceof D50Synth) instrument.setChannel(channelIndex);
 
     if (keyed && isDevilboxSynth(instrument)) claimEngineOutput(instrument.output as GainNode);
 
@@ -3783,6 +3785,8 @@ export class ToneEngine {
     if (safeTime === null) {
       return; // Audio context not ready, skip release
     }
+
+    if (instrument instanceof D50Synth) instrument.setChannel(channelIndex);
 
     try {
       // Try SynthRegistry hook first (new registry architecture)
@@ -4330,6 +4334,7 @@ export class ToneEngine {
     }
     modulationNoteOn(instrumentId, instrument, safeTime);
     if (instrument instanceof MAMEBaseSynth) instrument.setSampleOffset(sampleOffset ?? 0);
+    if (instrument instanceof D50Synth) instrument.setChannel(channelIndex);
     
     if (channelIndex !== undefined) {
       // 1. Handle Past Note Actions (NNA)

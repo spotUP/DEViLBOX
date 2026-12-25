@@ -483,9 +483,10 @@ inline PatchSpec patch_from_bytes(const uint8_t* patch, const int16_t* blob) {
         case 3:  p.key_mode = KeyMode::kWhole; p.solo = true; break;   // WHOL-S
         case 4:  p.key_mode = KeyMode::kDual;  p.solo = true; break;   // DUAL-S
         case 5:  p.key_mode = KeyMode::kSplit; p.solo_upper = true; break;   // SPL-US
-        case 6:                                                        // SPL-LS
-        case 7:                                                        // SEP
-        case 8:  p.key_mode = KeyMode::kSplit; p.solo_lower = true; break;   // SEP-S
+        case 6:  p.key_mode = KeyMode::kSplit; p.solo_lower = true; break;   // SPL-LS
+        // DEViLBOX: a tone per MIDI channel, as the machine plays them, and not the VST's one-channel reading
+        case 7:  p.key_mode = KeyMode::kSplit; p.separate = true; break;     // SEP
+        case 8:  p.key_mode = KeyMode::kSplit; p.separate = true; p.solo_upper = true; break;   // SEP-S
         default: p.key_mode = KeyMode::kWhole; break;
     }
     p.split_point = 36 + pb[19];                 // panel C2..C7

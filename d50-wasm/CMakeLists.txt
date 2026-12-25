@@ -30,6 +30,7 @@ set(EXPORTED_FUNCTIONS
   "_d50_all_notes_off"
   "_d50_set_sustain"
   "_d50_set_bend"
+  "_d50_set_tune"
   "_d50_set_mod_wheel"
   "_d50_set_aftertouch"
   "_d50_voices"
