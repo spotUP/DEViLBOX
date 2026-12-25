@@ -82,7 +82,7 @@ export const VOLUME_NORMALIZATION_OFFSETS: Record<string, number> = {
   'Amsynth': 3,          // AMSynth analog modelling — moderate output
   'VL1': 3,              // Casio VL-Tone — low output wavetable synth
   'TalNoizeMaker': 4,   // TAL-NoiseMaker VA — initial estimate
-  'Aeolus': 6,           // Pipe organ — can be loud
+  'Aeolus': -22,         // Pipe organ: +13.8 dB at the old +6 (dead-controls sweep)
   'FluidSynth': 4,       // SF2 player — depends on soundfont
   'Sfizz': 4,            // SFZ player — depends on samples
   'ZynAddSubFX': 5,      // Mega-synth — can be loud

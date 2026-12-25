@@ -13,6 +13,7 @@
  * - 92 parameters (matching TAL-NoiseMaker Params.h indices)
  */
 
+import { controlNumber } from '@/utils/controlNumber';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { WasmVoiceHub, registerVoiceHub } from '@/engine/voiceStatus/wasmVoiceStatus';
@@ -630,9 +631,8 @@ export class TalNoizeMakerEngine implements DevilboxSynth {
     this.params = { ...DEFAULT_TAL_NM_PARAMS };
     for (const [key, raw] of Object.entries(config)) {
       const idx = CONFIG_TO_INDEX[key];
-      // a layout select stores its option value as a string ('0.5')
-      const value = typeof raw === 'string' && (raw as string).trim() !== '' ? Number(raw) : raw;
-      if (idx !== undefined && typeof value === 'number' && Number.isFinite(value)) {
+      const value = controlNumber(raw);
+      if (idx !== undefined && value !== undefined) {
         this.params[idx] = value;
       }
     }
@@ -855,13 +855,13 @@ export class TalNoizeMakerSynthImpl extends TalNoizeMakerEngine {
 
   applyConfig(config: Partial<TalNoizeMakerConfig>): void {
     for (const [key, value] of Object.entries(config as Record<string, unknown>)) {
-      // A layout select hands over its option value as a string ('0.5'); the engine wants the number
-      const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+      const n = controlNumber(value);
+      if (n === undefined) continue;
       const index = CONFIG_TO_INDEX[key];
-      if (!this.isInitialized && index !== undefined && typeof n === 'number' && Number.isFinite(n)) {
+      if (!this.isInitialized && index !== undefined) {
         this.pendingOverrides[index] = n;
       }
-      if (typeof n === 'number' && Number.isFinite(n) && n !== this.get(key)) {
+      if (n !== this.get(key)) {
         this.set(key, n);
       }
     }

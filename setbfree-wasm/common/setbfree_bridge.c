@@ -93,7 +93,19 @@ enum {
     /* Overdrive character */
     PARAM_OVERDRIVE_FB         = 42, /* 0.0-1.0 feedback */
     PARAM_OVERDRIVE_FAT        = 43, /* 0.0-1.0 fat/warmth */
-    NUM_PARAMS                 = 44
+    /* Added after 43 so that patches captured with 44 values keep their meaning */
+    PARAM_PERC_GAIN            = 44, /* percussion envelope scaling, upstream default 11 */
+    PARAM_VIBRATO_FREQ         = 45, /* scanner Hz */
+    PARAM_LESLIE_BRAKE         = 46, /* 1 = rotors stop whatever the speed says */
+    PARAM_HORN_SLOW_RPM        = 47,
+    PARAM_HORN_FAST_RPM        = 48,
+    PARAM_HORN_ACCEL           = 49, /* seconds */
+    PARAM_DRUM_SLOW_RPM        = 50,
+    PARAM_DRUM_FAST_RPM        = 51,
+    PARAM_DRUM_ACCEL           = 52, /* seconds */
+    PARAM_OUTPUT_LEVEL         = 53, /* 0.0-1.0, 0.8 = unity */
+    PARAM_SWELL_PEDAL          = 54, /* 0.0-1.0 */
+    NUM_PARAMS                 = 55
 };
 
 typedef struct {
@@ -196,14 +208,24 @@ void* setbfree_create(int sampleRate)
     s->params[PARAM_VIBRATO_LOWER] = 0;
     s->params[PARAM_LESLIE_SPEED]  = 0; /* slow */
     s->params[PARAM_OVERDRIVE_DRIVE]      = 0.0f;
-    s->params[PARAM_OVERDRIVE_INPUT_GAIN] = 0.5f;
-    s->params[PARAM_OVERDRIVE_OUTPUT_GAIN]= 0.5f;
+    s->params[PARAM_OVERDRIVE_INPUT_GAIN] = 0.3567f; /* upstream 3.5675 */
+    s->params[PARAM_OVERDRIVE_OUTPUT_GAIN]= 0.0787f; /* upstream 0.8795 */
     s->params[PARAM_REVERB_MIX]    = 0.1f;
     s->params[PARAM_VOLUME]        = 1.0f;
     s->params[PARAM_KEY_CLICK]     = 1;
     s->params[PARAM_KEY_CLICK_LEVEL] = 0.5f;
     s->params[PARAM_OVERDRIVE_FB]  = 0.0f;
     s->params[PARAM_OVERDRIVE_FAT] = 0.0f;
+    s->params[PARAM_PERC_GAIN]     = s->inst.synth->percEnvScaling;
+    s->params[PARAM_VIBRATO_FREQ]  = (float)s->inst.synth->inst_vibrato.vibFqHertz;
+    s->params[PARAM_HORN_SLOW_RPM] = s->inst.whirl->hornRPMslow;
+    s->params[PARAM_HORN_FAST_RPM] = s->inst.whirl->hornRPMfast;
+    s->params[PARAM_HORN_ACCEL]    = s->inst.whirl->hornAcc;
+    s->params[PARAM_DRUM_SLOW_RPM] = s->inst.whirl->drumRPMslow;
+    s->params[PARAM_DRUM_FAST_RPM] = s->inst.whirl->drumRPMfast;
+    s->params[PARAM_DRUM_ACCEL]    = s->inst.whirl->drumAcc;
+    s->params[PARAM_OUTPUT_LEVEL]  = 0.8f;
+    s->params[PARAM_SWELL_PEDAL]   = 1.0f;
 
     return s;
 }
@@ -306,6 +328,23 @@ void setbfree_set_drawbar(void* ptr, int manual, int drawbar, int value)
     setDrawBars(&s->inst, (unsigned int)manual, setting);
 }
 
+/* Type 0 is off for both manuals; any other type follows the two manual switches. */
+static void apply_vibrato(SetBfreeState* s)
+{
+    int on = (int)s->params[PARAM_VIBRATO_TYPE] > 0;
+    setVibratoUpper(s->inst.synth, on && (int)s->params[PARAM_VIBRATO_UPPER]);
+    setVibratoLower(s->inst.synth, on && (int)s->params[PARAM_VIBRATO_LOWER]);
+}
+
+static void apply_leslie(SetBfreeState* s)
+{
+    setRevSelect(s->inst.whirl, (int)s->params[PARAM_LESLIE_BRAKE] ? 1 : (int)s->params[PARAM_LESLIE_SPEED]);
+}
+
+/* Declared in no upstream header */
+void setPercussionGainScaling(struct b_tonegen* t, double scale);
+void computeRotationSpeeds(struct b_whirl* w);
+
 void setbfree_set_param(void* ptr, int index, float value)
 {
     SetBfreeState* s = (SetBfreeState*)ptr;
@@ -338,10 +377,6 @@ void setbfree_set_param(void* ptr, int index, float value)
         /* Map 0-6 to setBfree vibrato constants */
         int v = (int)value;
         switch (v) {
-        case 0: /* off - disable both */
-            setVibratoUpper(s->inst.synth, 0);
-            setVibratoLower(s->inst.synth, 0);
-            break;
         case 1: callMIDIControlFunction(s->inst.midicfg, "vibrato.knob", 0);   break; /* V1 */
         case 2: callMIDIControlFunction(s->inst.midicfg, "vibrato.knob", 23);  break; /* C1 */
         case 3: callMIDIControlFunction(s->inst.midicfg, "vibrato.knob", 45);  break; /* V2 */
@@ -349,31 +384,31 @@ void setbfree_set_param(void* ptr, int index, float value)
         case 5: callMIDIControlFunction(s->inst.midicfg, "vibrato.knob", 90);  break; /* V3 */
         case 6: callMIDIControlFunction(s->inst.midicfg, "vibrato.knob", 113); break; /* C3 */
         }
+        apply_vibrato(s);
         break;
     }
     case PARAM_VIBRATO_UPPER:
-        setVibratoUpper(s->inst.synth, (int)value);
-        break;
     case PARAM_VIBRATO_LOWER:
-        setVibratoLower(s->inst.synth, (int)value);
+        apply_vibrato(s);
         break;
     case PARAM_LESLIE_SPEED:
-        setRevSelect(s->inst.whirl, (int)value);
+    case PARAM_LESLIE_BRAKE:
+        apply_leslie(s);
         break;
     case PARAM_OVERDRIVE_DRIVE:
-        fctl_biased(s->inst.preamp, value);
+        setClean(s->inst.preamp, value < 0.5f); /* the preamp starts bypassed */
         break;
     case PARAM_OVERDRIVE_INPUT_GAIN:
-        fsetInputGain(s->inst.preamp, value * 40.0f - 20.0f); /* 0-1 → -20..+20 dB */
+        fsetInputGain(s->inst.preamp, value); /* 0-1, upstream scales it */
         break;
     case PARAM_OVERDRIVE_OUTPUT_GAIN:
-        fsetOutputGain(s->inst.preamp, value * 40.0f - 20.0f);
+        fsetOutputGain(s->inst.preamp, value);
         break;
     case PARAM_REVERB_MIX:
         setReverbMix(s->inst.reverb, value);
         break;
     case PARAM_VOLUME:
-        s->volume = value;
+        s->volume = value * s->params[PARAM_OUTPUT_LEVEL] / 0.8f;
         break;
     case PARAM_KEY_CLICK:
         setKeyClick(s->inst.synth, (int)value);
@@ -387,6 +422,30 @@ void setbfree_set_param(void* ptr, int index, float value)
         break;
     case PARAM_OVERDRIVE_FAT:
         fctl_biased_fat(s->inst.preamp, value);
+        break;
+    case PARAM_PERC_GAIN:
+        setPercussionGainScaling(s->inst.synth, value);
+        setPercussionVolume(s->inst.synth, (int)s->params[PARAM_PERC_VOLUME] == 0 ? 1 : 0); /* recomputes the gain */
+        break;
+    case PARAM_VIBRATO_FREQ: {
+        struct b_vibrato* v = &s->inst.synth->inst_vibrato;
+        if (value <= 0.0f) break;
+        v->statorIncrement = (unsigned int)(v->statorIncrement * (value / v->vibFqHertz));
+        v->vibFqHertz = value;
+        break;
+    }
+    /* A speed or time of 0 means "not given" in the stored factory registrations */
+    case PARAM_HORN_SLOW_RPM: if (value > 0) { s->inst.whirl->hornRPMslow = value; computeRotationSpeeds(s->inst.whirl); } break;
+    case PARAM_HORN_FAST_RPM: if (value > 0) { s->inst.whirl->hornRPMfast = value; computeRotationSpeeds(s->inst.whirl); } break;
+    case PARAM_DRUM_SLOW_RPM: if (value > 0) { s->inst.whirl->drumRPMslow = value; computeRotationSpeeds(s->inst.whirl); } break;
+    case PARAM_DRUM_FAST_RPM: if (value > 0) { s->inst.whirl->drumRPMfast = value; computeRotationSpeeds(s->inst.whirl); } break;
+    case PARAM_HORN_ACCEL: if (value > 0) s->inst.whirl->hornAcc = value; break;
+    case PARAM_DRUM_ACCEL: if (value > 0) s->inst.whirl->drumAcc = value; break;
+    case PARAM_OUTPUT_LEVEL:
+        s->volume = s->params[PARAM_VOLUME] * value / 0.8f;
+        break;
+    case PARAM_SWELL_PEDAL:
+        callMIDIControlFunction(s->inst.midicfg, "swellpedal1", (unsigned char)(value * 127.0f));
         break;
     default:
         break;

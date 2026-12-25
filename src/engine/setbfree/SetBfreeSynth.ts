@@ -11,6 +11,7 @@
  * - 60 parameters
  */
 
+import { controlNumber } from '@/utils/controlNumber';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { loadNativePatch, captureNativeState } from '@/engine/common/NativePatchLoader';
@@ -278,36 +279,45 @@ const CONFIG_KEYS: (keyof SetBfreeConfig)[] = [
   'volume', 'keyClick', 'tuning', 'outputLevel', 'swellPedal',
 ];
 
-/** A native patch's value array as a SetBfreeConfig, through CONFIG_KEYS (single mapping for engine and store). */
+/** The factory registrations hold 27-34 in the order of the WASM parameters; 35-43 are filled with zeros. */
+const NATIVE_VALUE_KEYS: (keyof SetBfreeConfig | null)[] = CONFIG_KEYS.map((key, i) =>
+  i === 31 ? 'vibratoType' : i === 32 ? 'vibratoUpper' : i === 33 ? 'vibratoLower' : i === 34 ? 'leslieSpeed'
+    : i >= 35 && i <= 43 ? null : key);
+
+/** A native patch's value array as a SetBfreeConfig (single mapping for engine and store). */
 export function setbfreeConfigFromNativeValues(values: readonly number[]): SetBfreeConfig {
   const config: Record<string, number> = {};
-  for (let i = 0; i < Math.min(values.length, CONFIG_KEYS.length); i++) config[CONFIG_KEYS[i]] = values[i];
+  NATIVE_VALUE_KEYS.forEach((key, i) => { if (key && values[i] !== undefined) config[key] = values[i]; });
   return config as SetBfreeConfig;
 }
 
 /** Map CONFIG_KEYS index → WASM param index.
- *  WASM has 44 params (NUM_PARAMS). CONFIG_KEYS has 53 entries.
- *  9 TypeScript-only params (percGain, vibratoFreq, leslieBrake, horn/drum RPM/Accel,
- *  overdriveCharacter, reverbWet, tuning, outputLevel, swellPedal) have no WASM equivalent.
+ *  Without a WASM parameter: tuning (the tone wheels are built once, at creation) and reverbWet (the
+ *  engine has one reverb balance, reverbMix).
  */
 const WASM_PARAM_INDEX: Record<number, number> = {
   // Drawbars 0-26: 1:1 match
   ...Object.fromEntries(Array.from({ length: 27 }, (_, i) => [i, i])),
-  // Percussion: CONFIG 27-30 → WASM 27-30 (percGain at CONFIG 31 has no WASM equivalent)
-  27: 27, 28: 28, 29: 29, 30: 30,
-  // Vibrato: CONFIG 32-34 → WASM 31-33 (vibratoFreq at CONFIG 35 has no WASM equivalent)
-  32: 31, 33: 32, 34: 33,
-  // Leslie: CONFIG 36 → WASM 34 (leslieBrake, horn/drum RPM/Accel have no WASM equivalent)
-  36: 34,
-  // Overdrive: CONFIG 44 → WASM 35 (overdriveCharacter has no direct WASM equivalent)
-  44: 35,
+  // Percussion: CONFIG 27-30 → WASM 27-30 , percGain 31 → 44
+  27: 27, 28: 28, 29: 29, 30: 30, 31: 44,
+  // Vibrato: CONFIG 32-34 → WASM 31-33, vibratoFreq 35 → 45
+  32: 31, 33: 32, 34: 33, 35: 45,
+  // Leslie: CONFIG 36 → WASM 34, brake and rotor speeds 37-43 → 46-52
+  36: 34, 37: 46, 38: 47, 39: 48, 40: 49, 41: 50, 42: 51, 43: 52,
+  // Overdrive: CONFIG 44 → WASM 35, overdriveCharacter 45 → 43 (0-127 there, see toWasm)
+  44: 35, 45: 43,
   // Reverb: CONFIG 46 → WASM 38
   46: 38,
   // Volume: CONFIG 48 → WASM 39
   48: 39,
   // Key click: CONFIG 49 → WASM 40
   49: 40,
+  // Output level and swell pedal
+  51: 53, 52: 54,
 };
+
+/** The engine's value for a config value: the overdrive character is 0-127 here and 0-1 there. */
+const toWasm = (key: string, value: number): number => key === 'overdriveCharacter' ? value / 127 : value;
 
 export class SetBfreeSynthEngine implements DevilboxSynth {
   readonly name = 'SetBfreeSynthEngine';
@@ -409,7 +419,7 @@ export class SetBfreeSynthEngine implements DevilboxSynth {
       const value = config[key];
       const wasmIdx = WASM_PARAM_INDEX[i];
       if (value !== undefined && wasmIdx !== undefined && (!prev || value !== prev[key])) {
-        this._worklet.port.postMessage({ type: 'parameter', paramId: wasmIdx, value });
+        this._worklet.port.postMessage({ type: 'parameter', paramId: wasmIdx, value: toWasm(key, controlNumber(value) ?? 0) });
       }
     }
     this._prevConfig = { ...config };
@@ -452,7 +462,7 @@ export class SetBfreeSynthEngine implements DevilboxSynth {
       (this.config as Record<string, number>)[param] = value;
       const wasmIdx = WASM_PARAM_INDEX[configIdx];
       if (wasmIdx !== undefined && this._worklet && this.isInitialized) {
-        this._worklet.port.postMessage({ type: 'parameter', paramId: wasmIdx, value });
+        this._worklet.port.postMessage({ type: 'parameter', paramId: wasmIdx, value: toWasm(param, value) });
       }
     }
   }
@@ -529,10 +539,9 @@ export class SetBfreeSynthImpl extends SetBfreeSynthEngine {
   }
 
   applyConfig(config: Partial<SetBfreeConfig>): void {
-    for (const [key, value] of Object.entries(config)) {
-      if (typeof value === 'number') {
-        this.set(key, value);
-      }
+    for (const [key, raw] of Object.entries(config)) {
+      const value = controlNumber(raw);
+      if (value !== undefined) this.set(key, value);
     }
   }
 }

@@ -7,6 +7,7 @@
  * synth-wide (last writer wins). Transpose is applied to the key here.
  */
 
+import { controlNumber } from '@/utils/controlNumber';
 import type { DevilboxSynth } from '@/types/synth';
 import { noteToMidi } from '@/utils/audio-context';
 import { FluidSynthHost } from './FluidSynthHost';
@@ -200,6 +201,14 @@ export class FluidSynthSynthEngine implements DevilboxSynth {
       if (value !== undefined) this.host?.post({ type: 'setParam', index: i, value });
     }
     this.sendProgram();
+    this.sendTuning();
+  }
+
+  /** A4 in Hz as a bend of this slot, within the synth's default range of 2 semitones; nothing else bends the slot. */
+  private sendTuning(): void {
+    const semitones = 12 * Math.log2((this.config.tuning ?? 440) / 440);
+    const val = Math.max(0, Math.min(16383, Math.round(8192 + semitones * 4096)));
+    this.host?.post({ type: 'pitchBend', channel: this.slot, val });
   }
 
   /** Bank then program on this slot; a move to or from the drum bank switches the channel type. */
@@ -303,8 +312,10 @@ export class FluidSynthSynthEngine implements DevilboxSynth {
       this.host?.post({ type: 'setParam', index, value });
     } else if (key === 'program' || key === 'bank') {
       this.sendProgram();
+    } else if (key === 'tuning') {
+      this.sendTuning();
     }
-    // transpose is read at note time; tuning has no bridge support.
+    // transpose is read at note time.
   }
 
   get(param: string): number | undefined {
@@ -344,8 +355,9 @@ export class FluidSynthSynthImpl extends FluidSynthSynthEngine {
     if (fontChanged) this.useUserSoundFont(config.userSoundFont);
     // Zone edits belong to one font file: another font takes the edits that come with it, or none
     if (fontChanged || ('zoneEdits' in config && JSON.stringify(config.zoneEdits ?? {}) !== JSON.stringify(this.config.zoneEdits ?? {}))) this.useZoneEdits(config.zoneEdits);
-    for (const [key, value] of Object.entries(config)) {
-      if (typeof value === 'number' && value !== this.get(key)) {
+    for (const [key, raw] of Object.entries(config)) {
+      const value = controlNumber(raw);
+      if (value !== undefined && value !== this.get(key)) {
         this.set(key, value);
       }
     }

@@ -52,7 +52,7 @@ const VOLUME_OFFSETS: Record<string, number> = {
   MAMEMSM5232: 22, MAMETIA: 4,
   MAMETMS5220: 0, // the chip's own level: C-4 at -12 dB RMS, 37 put it 26 dB over full scale
   MAMETR707: 22, MAMEUPD931: 23, MAMEUPD933: 28,
-  MAMEVotrax: 20, MAMEYMF271: 15, MAMEYMOPQ: 19, MAMEVASynth: 20,
+  MAMEVotrax: 20, MAMEYMF271: 15, MAMEYMOPQ: 19, MAMEVASynth: 11,
   MAMECMI: 0,       // TBD — needs calibration once WASM is compiled
   MAMEFZPCM: 0,     // TBD
   MAMEPS1SPU: 21,   // measured in ps1spuRealEngine.test.ts: C-4 at -21.8 dB RMS, the other chips near -0.5 with their offsets
@@ -61,9 +61,9 @@ const VOLUME_OFFSETS: Record<string, number> = {
   MAMESWP00: 0,     // TBD
   MAMESWP20: 0,     // TBD
   MAMERolandGP: 19,  // measured in rolandGpRealEngine.test.ts with the local ROM: the starting sound, against the other chips
-  MAMES14001A: 32,
+  MAMES14001A: 4,
   MAMEVLM5030: 34,
-  MAMEHC55516: 30,
+  MAMEHC55516: 5,
 };
 
 /**

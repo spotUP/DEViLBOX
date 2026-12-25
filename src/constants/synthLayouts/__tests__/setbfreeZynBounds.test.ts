@@ -2,9 +2,10 @@
  * LAYOUT-BOUNDS-VS-ENGINE (setBfree and ZynAddSubFX): a layout knob or select must span exactly what the engine takes, because the
  * value reaches the engine unscaled apart from the worklet's own transform.
  *
- * setBfree: the engine is setbfree-wasm/common/setbfree_bridge.c (44 params). SetBfreeSynth maps 39 of its 53 config keys onto it
- * (WASM_PARAM_INDEX); the other 14 post nothing, so they have no engine range and are listed in NO_ENGINE_PARAM below. The ranges
- * in SETBFREE_RANGES are the bridge enum comments and clamps; the test re-reads the enum from the C source so a renumbering fails.
+ * setBfree: the engine is setbfree-wasm/common/setbfree_bridge.c (55 params). SetBfreeSynth maps 51 of its 53 config keys onto it
+ * (WASM_PARAM_INDEX); `tuning` posts nothing, and `reverbWet` has no knob either. The ranges in SETBFREE_RANGES are the bridge enum
+ * comments and clamps (rotor speeds, vibrato rate and percussion gain have no clamp there: only above 0 is taken); the test re-reads
+ * the enum from the C source so a renumbering fails.
  *
  * ZynAddSubFX: the engine is public/zynaddsubfx/ZynAddSubFX.worklet.js, whose PARAM_MAP names the input domain of every
  * parameter by its transform. The test parses that table, so the domain used here is the worklet's, not a copy of it.
@@ -62,23 +63,27 @@ Object.assign(SETBFREE_RANGES, {
   volume: ['PARAM_VOLUME', 39, 0, 1, false],
   // The bridge reads (int)value, so the control must be a toggle (0 or 1); a 0..1 knob left 0.5 off.
   keyClick: ['PARAM_KEY_CLICK', 40, 0, 1, true],
+  // 0-127 here; SetBfreeSynth divides by 127 for the bridge's 0-1.
+  overdriveCharacter: ['PARAM_OVERDRIVE_FAT', 43, 0, 127, false],
+  percGain: ['PARAM_PERC_GAIN', 44, 0, 22, false],
+  vibratoFreq: ['PARAM_VIBRATO_FREQ', 45, 4, 22, false],
+  leslieBrake: ['PARAM_LESLIE_BRAKE', 46, 0, 1, true],
+  hornSlowRpm: ['PARAM_HORN_SLOW_RPM', 47, 5, 200, false], hornFastRpm: ['PARAM_HORN_FAST_RPM', 48, 100, 900, false],
+  hornAccel: ['PARAM_HORN_ACCEL', 49, 0.05, 2, false],
+  drumSlowRpm: ['PARAM_DRUM_SLOW_RPM', 50, 5, 100, false], drumFastRpm: ['PARAM_DRUM_FAST_RPM', 51, 60, 600, false],
+  drumAccel: ['PARAM_DRUM_ACCEL', 52, 0.5, 10, false],
+  outputLevel: ['PARAM_OUTPUT_LEVEL', 53, 0, 1, false], swellPedal: ['PARAM_SWELL_PEDAL', 54, 0, 1, false],
 });
 
-/**
- * The 14 config keys SetBfreeSynth does not map onto the bridge (CONFIG_KEYS has 53, WASM_PARAM_INDEX 39 entries). Nothing is
- * posted for them, so the engine has no range to compare against.
- */
-const NO_ENGINE_PARAM = [
-  'percGain', 'vibratoFreq', 'leslieBrake', 'hornSlowRpm', 'hornFastRpm', 'hornAccel', 'drumSlowRpm', 'drumFastRpm', 'drumAccel',
-  'overdriveCharacter', 'reverbWet', 'tuning', 'outputLevel', 'swellPedal',
-];
+/** The control SetBfreeSynth posts nothing for: the tone wheels are built once, at creation. */
+const NO_ENGINE_PARAM = ['tuning'];
 
 describe('setBfree layout bounds equal the bridge ranges (LAYOUT-BOUNDS-VS-ENGINE)', () => {
   const layout = controls(SETBFREE_LAYOUT);
   const bridge = read('setbfree-wasm/common/setbfree_bridge.c');
 
   it('every layout key is either mapped to the bridge or listed as having no engine parameter', () => {
-    expect(Object.keys(SETBFREE_RANGES).length + NO_ENGINE_PARAM.length).toBe(53);
+    expect(Object.keys(SETBFREE_RANGES).length + NO_ENGINE_PARAM.length).toBe(52); // the 53 config keys without reverbWet
     expect([...layout.keys()].filter((k) => !(k in SETBFREE_RANGES) && !NO_ENGINE_PARAM.includes(k))).toEqual([]);
     expect(NO_ENGINE_PARAM.filter((k) => !layout.has(k))).toEqual([]);
   });
@@ -93,7 +98,7 @@ describe('setBfree layout bounds equal the bridge ranges (LAYOUT-BOUNDS-VS-ENGIN
 
   it('bridge drawbar clamp and parameter count are what the table assumes', () => {
     expect(bridge).toMatch(/if \(value > 8\) value = 8;/);
-    expect(bridge).toMatch(/NUM_PARAMS\s*=\s*44/);
+    expect(bridge).toMatch(/NUM_PARAMS\s*=\s*55/);
   });
 
   it('keyClick is a toggle whose default and presets are 0 or 1, and the default equals the bridge default (on)', () => {

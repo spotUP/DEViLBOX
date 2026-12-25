@@ -10,6 +10,7 @@
  *   Wind pressure and the couplers are stored, but the wasm has no parameter for them.
  */
 
+import { controlNumber } from '@/utils/controlNumber';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
@@ -363,8 +364,9 @@ export class AeolusSynthImpl extends AeolusSynthEngine {
 
   applyConfig(config: Partial<AeolusConfig>): void {
     const prev = (this as any).config as Record<string, number | undefined>;
-    for (const [key, value] of Object.entries(config)) {
-      if (typeof value === 'number' && value !== prev[key]) {
+    for (const [key, raw] of Object.entries(config)) {
+      const value = controlNumber(raw);
+      if (value !== undefined && value !== prev[key]) {
         this.set(key, value);
       }
     }

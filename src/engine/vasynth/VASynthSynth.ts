@@ -14,6 +14,13 @@ const VASynthParam = {
   FILTER_ENV_DEPTH: 7,
 } as const;
 
+/** The knobs that run 0-1 in the editor and have another range in the engine (VASynth.cpp setParameter). */
+const KNOB_TO_NATIVE: Record<string, (knob: number) => number> = {
+  osc2_detune: (v) => v * 12, // semitones
+  filter_cutoff: (v) => 20 * 1000 ** v, // 20-20000 Hz
+  filter_res: (v) => v * 4.5,
+};
+
 /**
  * VASynth Presets
  */
@@ -200,7 +207,7 @@ export class VASynthSynth extends MAMEBaseSynth {
 
     const paramId = paramMap[param];
     if (paramId !== undefined) {
-      this.setParameterById(paramId, value);
+      this.setParameterById(paramId, KNOB_TO_NATIVE[param]?.(value) ?? value);
     }
   }
 

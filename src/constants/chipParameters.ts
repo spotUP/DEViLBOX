@@ -748,13 +748,13 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
     presetNames: ['Bass', 'Lead', 'Pad', 'Brass', 'Strings', 'Pluck', 'Keys', 'FX'],
     parameters: [
       { key: 'volume', label: 'Volume', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
-      { key: 'osc1_wave', label: 'Osc 1 Wave', group: 'Oscillator', type: 'select', min: 0, max: 3, default: 0, formatValue: 'int', options: [
+      { key: 'osc1_wave', label: 'Osc 1 Wave', group: 'Oscillator', type: 'select', min: 0, max: 4, default: 0, formatValue: 'int', options: [
         { value: 0, label: 'Saw' }, { value: 1, label: 'Square' },
-        { value: 2, label: 'Triangle' }, { value: 3, label: 'Noise' },
+        { value: 2, label: 'Triangle' }, { value: 3, label: 'Sine' }, { value: 4, label: 'Pulse' },
       ]},
-      { key: 'osc2_wave', label: 'Osc 2 Wave', group: 'Oscillator', type: 'select', min: 0, max: 3, default: 0, formatValue: 'int', options: [
+      { key: 'osc2_wave', label: 'Osc 2 Wave', group: 'Oscillator', type: 'select', min: 0, max: 4, default: 0, formatValue: 'int', options: [
         { value: 0, label: 'Saw' }, { value: 1, label: 'Square' },
-        { value: 2, label: 'Triangle' }, { value: 3, label: 'Noise' },
+        { value: 2, label: 'Triangle' }, { value: 3, label: 'Sine' }, { value: 4, label: 'Pulse' },
       ]},
       { key: 'osc_mix', label: 'Osc Mix', group: 'Oscillator', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
       { key: 'osc2_detune', label: 'Osc 2 Detune', group: 'Oscillator', type: 'knob', min: 0, max: 1, step: 0.01, default: 0, formatValue: 'percent' },

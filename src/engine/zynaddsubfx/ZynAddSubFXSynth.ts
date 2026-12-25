@@ -11,6 +11,7 @@
  * - ~70 parameters
  */
 
+import { controlNumber } from '@/utils/controlNumber';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { WasmVoiceHub, registerVoiceHub } from '@/engine/voiceStatus/wasmVoiceStatus';
@@ -523,9 +524,8 @@ export class ZynAddSubFXSynthEngine implements DevilboxSynth {
   /** Send only the values that differ from the engine's current config (no flood, no stale defaults over WASM state). */
   applyConfig(config: Partial<ZynAddSubFXConfig>): void {
     for (const [key, raw] of Object.entries(config as Record<string, unknown>)) {
-      // A layout select hands over its option value as a string ('3'); the engine wants the number
-      const value = typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : raw;
-      if (typeof value !== 'number' || !Number.isFinite(value)) continue;
+      const value = controlNumber(raw);
+      if (value === undefined) continue;
       const current = this.get(key);
       if (current === undefined || Math.abs(value - current) > CONFIG_EPSILON) this.set(key, value);
     }

@@ -260,8 +260,6 @@ export const SetBfreeControls: React.FC<SetBfreeControlsProps> = ({ config, onCh
           <div className="w-px h-8 bg-dark-bgHover" />
           <Knob label="Reverb Mix" value={merged.reverbMix} min={0} max={1} defaultValue={0.1}
             onChange={(v) => updateParam('reverbMix', v)} color="var(--color-warning)" />
-          <Knob label="Reverb Wet" value={merged.reverbWet} min={0} max={1} defaultValue={0.1}
-            onChange={(v) => updateParam('reverbWet', v)} color="var(--color-warning)" />
         </div>
       </div>
 

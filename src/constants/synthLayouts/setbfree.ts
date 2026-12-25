@@ -51,7 +51,6 @@ export const SETBFREE_LAYOUT: SynthPanelLayout = {
             { type: 'toggle', key: 'overdriveEnable', label: 'DRIVE', labels: ['OFF', 'ON'] },
             { type: 'knob', key: 'overdriveCharacter', label: 'CHAR', color: '#ff3366', min: 0, max: 127, defaultValue: 0, formatValue: (v) => `${Math.round(v)}` },
             { type: 'knob', key: 'reverbMix', label: 'REVERB', color: '#cc66ff', min: 0, max: 1, defaultValue: 0.1, formatValue: fmtPct },
-            { type: 'knob', key: 'reverbWet', label: 'REV WET', color: '#cc66ff', min: 0, max: 1, defaultValue: 0.1, formatValue: fmtPct },
             { type: 'toggle', key: 'keyClick', label: 'CLICK', labels: ['OFF', 'ON'] },
             { type: 'knob', key: 'volume', label: 'VOLUME', color: '#00ff99', min: 0, max: 1, defaultValue: 0.8, formatValue: fmtPct },
           ],

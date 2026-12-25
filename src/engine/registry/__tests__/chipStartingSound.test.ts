@@ -13,6 +13,8 @@ import { FurnaceDispatchPlatform } from '@engine/furnace-dispatch/platforms';
 import { FurnaceDispatchSynth } from '@engine/furnace-dispatch/FurnaceDispatchSynth';
 import { MEA8000Synth } from '@engine/mea8000/MEA8000Synth';
 import { RF5C400Synth } from '@engine/rf5c400/RF5C400Synth';
+import { VASynthSynth } from '@engine/vasynth/VASynthSynth';
+import { instrumentOffsetDb } from '@engine/factories/volumeNormalization';
 import { applyChipParameters } from '../sdk/mame';
 import { SynthRegistry } from '../SynthRegistry';
 
@@ -43,6 +45,21 @@ describe('a new chip instrument', () => {
     const at = (v: number) => sentBy(RF5C400Synth.prototype, 'clock', v)[0].value;
     expect(at(declared('MAMERF5C400', 'clock'))).toBe(16934400);
     expect(at(1) / at(0)).toBeCloseTo(4);
+  });
+
+  it('opens the virtual analog filter: the 0-1 knobs become Hz, resonance and semitones', () => {
+    const at = (key: string, v: number) => sentBy(VASynthSynth.prototype, key, v)[0].value;
+    expect(at('filter_cutoff', declared('MAMEVASynth', 'filter_cutoff'))).toBeGreaterThan(4000);
+    expect([at('filter_cutoff', 0), at('filter_cutoff', 1)].map(Math.round)).toEqual([20, 20000]);
+    expect([at('filter_res', 1), at('osc2_detune', 1), at('volume', 0.5), at('osc1_wave', 4)]).toEqual([4.5, 12, 0.5, 4]);
+    const wave = CHIP_SYNTH_DEFS.MAMEVASynth.parameters.find((q) => q.key === 'osc1_wave')!;
+    expect([wave.max, wave.options?.map((o) => o.label)]).toEqual([4, ['Saw', 'Square', 'Triangle', 'Sine', 'Pulse']]);
+  });
+
+  // Level with the offset of that day, dead-controls sweep: +13.8, +13.3 and +9.9 dB; the median synth is at -14.7.
+  // MAMEVASynth: -5.4 dB at offset 20 once its filter opened.
+  it.each([['Aeolus', 7.8], ['MAMES14001A', -18.7], ['MAMEHC55516', -20.1], ['MAMEVASynth', -25.4]])('does not start %s too loud', (synth, withoutOffset) => {
+    expect(withoutOffset + instrumentOffsetDb(synth)).toBeLessThan(-10);
   });
 
   it('keeps a saved chip program: defaults first, then the program, then the stored values', () => {
