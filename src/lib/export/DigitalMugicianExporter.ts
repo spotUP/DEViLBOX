@@ -29,6 +29,7 @@ import { dmIndexToNote, noteToDMIndex } from '@/lib/import/formats/DigitalMugici
 import { positionNoteTranspose } from './layoutPatch';
 
 const MAGIC_V1 = ' MUGICIAN/SOFTEYES 1990 ';
+const MAGIC_V2 = ' MUGICIAN2/SOFTEYES 1990';
 
 /** Encode a single pattern cell to 4 DM bytes (matches DigitalMugicianEncoder logic). */
 function encodeDMCell(
@@ -160,7 +161,9 @@ export async function exportDigitalMugician(
   const warnings: string[] = [];
   const patched = await patchLoadedSource(song);
   if (patched) return { data: new Blob([patched], { type: 'application/octet-stream' }), filename: `${(song.name || 'untitled').replace(/[^a-zA-Z0-9_-]/g, '_')}.dmu`, warnings };
-  const numChannels = 4;
+  // Mugician II instruments play in the Mugician II replayer: seven voices, sub-songs 0 and 1 side by side.
+  const isV2 = song.instruments.some((inst) => inst.digMug?.native?.version === 2);
+  const numChannels = isV2 ? 7 : 4;
 
   // -- Collect instrument data -----------------------------------------------
   // Map TrackerSong instrument IDs back to DM sample indices (1-based).
@@ -174,89 +177,111 @@ export async function exportDigitalMugician(
     instrIdToSampleIdx.set(instruments[i].id, i + 1);
   }
 
-  // Extract wavetable data and PCM data from instruments
-  const wavetables: Uint8Array[] = []; // each 128 bytes
-  const wavetableIndexMap = new Map<number, number>(); // wave index -> wavetables array index
-  const pcmSamples: Array<{
-    data: Uint8Array;
-    loopOffset: number;
-    repeat: number;
-    name: string;
-    waveIndex: number; // assigned wave index >= 32
-  }> = [];
+  // -- Waves, arpeggio rows and PCM samples the instrument definitions name ---
+  const waves = new Map<number, Uint8Array>();      // wave number -> 128 bytes
+  const placedWaves = new Map<string, number>();    // original number and bytes -> wave number
+  /** The wave keeps its number unless other bytes hold it. Waves of different numbers never share one: the
+   *  replayer's instrument effects write into them. -1: no number below `limit` is free. */
+  const placeWave = (index: number, data: Uint8Array, limit = 256): number => {
+    const key = `${index}:${data.join()}`;
+    const placed = placedWaves.get(key);
+    if (placed !== undefined && placed < limit) return placed;
+    let slot = index;
+    if (slot >= limit || waves.has(slot)) for (slot = 0; slot < limit && waves.has(slot);) slot++;
+    if (slot >= limit) return -1;
+    waves.set(slot, data);
+    placedWaves.set(key, slot);
+    return slot;
+  };
 
-  for (let i = 0; i < instruments.length; i++) {
-    const inst = instruments[i];
-    const digMug = inst.digMug;
+  const arpeggioRows = new Map<number, Uint8Array>();
+  /** Row 0 is the replayer's "no arpeggio". */
+  const placeArpeggio = (wanted: number, steps: Uint8Array): number => {
+    if (steps.every((v) => v === 0)) return 0;
+    for (const [row, held] of arpeggioRows) if (held.join() === steps.join()) return row;
+    let row = wanted;
+    if (row < 1 || row > 7 || arpeggioRows.has(row)) for (row = 1; row < 8 && arpeggioRows.has(row);) row++;
+    if (row > 7) { warnings.push('More than 7 different arpeggios; the extra ones were dropped.'); return 0; }
+    arpeggioRows.set(row, steps);
+    return row;
+  };
 
-    if (digMug?.waveformData && digMug.waveformData.length > 0) {
-      // Wavetable instrument
-      const waveIdx = digMug.wavetable?.[0] ?? wavetables.length;
-      if (!wavetableIndexMap.has(waveIdx)) {
-        wavetableIndexMap.set(waveIdx, wavetables.length);
-        // Pad to 128 bytes
-        const waveData = new Uint8Array(128);
-        const srcLen = Math.min(digMug.waveformData.length, 128);
-        waveData.set(digMug.waveformData.subarray(0, srcLen));
-        wavetables.push(waveData);
-      }
-    } else if (digMug?.pcmData && digMug.pcmData.length > 0) {
-      // PCM instrument
-      const pcmData = digMug.pcmData instanceof Uint8Array
-        ? digMug.pcmData
-        : new Uint8Array(digMug.pcmData);
+  const pcmSamples: Array<{ data: Uint8Array; loopOffset: number; repeat: number; name: string }> = [];
+
+  // Own waves first: they must stay below 32, where the PCM samples start.
+  const ownWaves = instruments.map(({ digMug, name }): number => {
+    if (!digMug) return 0;
+    if (digMug.pcmData && digMug.pcmData.length > 0) {
       pcmSamples.push({
-        data: pcmData,
+        data: digMug.pcmData instanceof Uint8Array ? digMug.pcmData : new Uint8Array(digMug.pcmData),
         loopOffset: digMug.loopStart ?? 0,
         repeat: digMug.loopLength ?? 0,
-        name: inst.name?.substring(0, 12) ?? '',
-        waveIndex: 32 + pcmSamples.length, // assigned later
+        name: name?.substring(0, 12) ?? '',
       });
+      return 31 + pcmSamples.length;
     }
-  }
+    const index = digMug.wavetable?.[0] ?? 0;
+    const data = new Uint8Array(128);
+    // An instrument effect works on all 128 bytes, also those past the played length.
+    data.set(digMug.native?.waves.find((w) => w.index === digMug.native?.definition[0])?.data ?? []);
+    data.set(digMug.waveformData?.subarray(0, 128) ?? []);
+    const slot = placeWave(index, data, 32);
+    if (slot < 0) warnings.push(`"${name}": more than 32 different instrument waves; it plays wave ${index & 31}.`);
+    return slot < 0 ? index & 31 : slot;
+  });
 
-  // Ensure at least one wavetable exists (even if empty)
-  if (wavetables.length === 0 && pcmSamples.length === 0) {
-    wavetables.push(new Uint8Array(128));
-  }
-
-  // Count unique wavetables (max index + 1)
-  let maxWaveIndex = 0;
-  for (const [idx] of wavetableIndexMap) {
-    if (idx >= maxWaveIndex) maxWaveIndex = idx + 1;
-  }
-  // If no wavetable instruments, we still need one slot
-  if (maxWaveIndex === 0) maxWaveIndex = wavetables.length;
-  // The instrument byte [2] the replayer reads is not a level but the index of a wave whose
-  // bytes are the volume envelope (level = (127 - byte) / 4). Each config volume gets a flat
-  // envelope wave after the instrument waves.
-  // shortcut: past 32 waves an index would hit the PCM range (>= 32); upgrade to sharing levels if a song needs that many.
-  const volumeWaveIndex = new Map<number, number>(); // volume 0-64 -> wave index
-  for (const inst of instruments) {
-    if (!inst.digMug) continue;
-    const level = Math.max(0, Math.min(64, inst.digMug.volume ?? 64));
-    if (!volumeWaveIndex.has(level)) volumeWaveIndex.set(level, maxWaveIndex + volumeWaveIndex.size);
-  }
-  const wavetableCount = maxWaveIndex + volumeWaveIndex.size; // number of 128-byte wavetable entries
-  const wavetableBytes = wavetableCount * 128;
-
-  const instrHeaderCount = pcmSamples.length; // 32-byte headers for PCM samples
-
-  // Check if we have arpeggios
-  let hasArpeggios = false;
-  const arpeggioData = new Uint8Array(256);
-  let arpWritePos = 0;
-
-  for (const inst of instruments) {
-    const digMug = inst.digMug;
-    if (digMug?.arpTable && digMug.arpTable.some(v => v !== 0)) {
-      hasArpeggios = true;
-      // Write this instrument's arpeggio entries
-      for (let a = 0; a < 8 && arpWritePos < 256; a++) {
-        arpeggioData[arpWritePos++] = (digMug.arpTable[a] ?? 0) & 0xFF;
+  const definitions = instruments.map(({ digMug }, i): Uint8Array => {
+    const def = new Uint8Array(16);
+    if (!digMug) return def;
+    const native = digMug.native;
+    if (native) {
+      def.set(native.definition.subarray(0, 16));
+      const wave = (index: number): number => {
+        if (index === native.definition[0] && index < 32) return ownWaves[i];
+        return Math.max(0, placeWave(index, native.waves.find((w) => w.index === index)?.data ?? new Uint8Array(128)));
+      };
+      def[2] = wave(def[2]);
+      if (def[5] !== 0) {
+        // Number 0 is the replayer's "no pitch wave".
+        def[5] = wave(def[5]);
+      }
+      if (def[11] !== 0 && ownWaves[i] < 32) {
+        def[12] = wave(def[12]);
+        def[13] = wave(def[13]);
       }
     }
-  }
+    def[0] = ownWaves[i];
+    const waveLength = digMug.waveformData ? Math.min(digMug.waveformData.length, 128) : 128;
+    if (!native || (ownWaves[i] < 32 && waveLength !== Math.min((native.definition[1] * 2) || 128, 128))) def[1] = waveLength >> 1;
+    def[8] = digMug.fineTune ?? 0;
+    if (!native || digMug.arpSpeed !== Math.min(15, native.definition[10])) def[10] = digMug.arpSpeed ?? 0;
+    const table = digMug.arpTable ?? [];
+    const arpeggioKept = native && table.every((v, a) => (v & 0xFF) === native.arpeggio[a]);
+    def[4] = placeArpeggio(def[4], arpeggioKept ? native.arpeggio : Uint8Array.from({ length: 32 }, (_, a) => table[a % 8] ?? 0));
+    return def;
+  });
+
+  // Definition byte [2] is not a level but the number of a wave whose bytes are the volume envelope
+  // (level = (127 - byte) / 4). A volume set here gets a flat envelope wave after the other waves.
+  const flatVolumeWaves = new Map<number, number>(); // volume 0-64 -> wave number
+  instruments.forEach(({ digMug }, i) => {
+    if (!digMug) return;
+    const level = Math.max(0, Math.min(64, digMug.volume ?? 64));
+    if (digMug.native && level === Math.min(64, digMug.native.definition[2])) return;
+    let slot = flatVolumeWaves.get(level);
+    if (slot === undefined) {
+      slot = Math.max(-1, ...waves.keys()) + 1;
+      if (slot > 255) { warnings.push('No free wave for a volume; it keeps another envelope.'); return; }
+      flatVolumeWaves.set(level, slot);
+      waves.set(slot, new Uint8Array(128).fill(Math.max(-128, 127 - level * 4) & 0xFF));
+    }
+    definitions[i][2] = slot;
+  });
+
+  const wavetableCount = Math.max(-1, ...waves.keys()) + 1; // number of 128-byte wavetable entries
+  const wavetableBytes = wavetableCount * 128;
+  const instrHeaderCount = pcmSamples.length; // 32-byte headers for PCM samples
+  const hasArpeggios = arpeggioRows.size > 0;
 
   // -- Build DM pattern pool -------------------------------------------------
   // DM stores patterns as a flat pool of single-channel 64-row blocks (4 bytes/row).
@@ -332,94 +357,37 @@ export async function exportDigitalMugician(
   const waveDataLen = patternPool.length; // totalPatternRows >> 6
 
   // -- Build song track sequence ---------------------------------------------
-  // Each song position becomes 4 track steps (one per channel).
+  // Each song position becomes 4 track steps (one per channel), in Mugician II 4 in each of two sub-songs.
   // Each step: pattern index (u8) + transpose (s8).
   // The song header's length byte must equal the sub-song's track count (digmug.c init_player plays a sub-song only when
   // sub_song_sequence_length == number_of_sequences), so both are the position count, capped to the u8.
   const songLen = Math.min(255, song.songPositions.length);
-  const numSteps = songLen * 4;
+  // Mugician II plays sub-song 0's columns 0-2 and sub-song 1's columns 0-3; -1 is the column it never plays.
+  const subSongChannels = isV2 ? [[0, 1, 2, -1], [3, 4, 5, 6]] : [[0, 1, 2, 3]];
+  const numSteps = songLen * 4 * subSongChannels.length;
 
   interface TrackStep { pattern: number; transpose: number }
   const trackSteps: TrackStep[] = [];
 
-  for (let i = 0; i < songLen; i++) {
-    const patIdx = song.songPositions[i] ?? 0;
-    const chMap = channelPatternMap[patIdx];
-    if (!chMap) {
-      // Fallback: reference pattern 0
-      for (let ch = 0; ch < 4; ch++) {
-        trackSteps.push({ pattern: 0, transpose: 0 });
-      }
-    } else {
-      for (let ch = 0; ch < 4; ch++) {
+  for (const channels of subSongChannels) {
+    for (let i = 0; i < songLen; i++) {
+      const patIdx = song.songPositions[i] ?? 0;
+      const chMap = channelPatternMap[patIdx];
+      for (const ch of channels) {
         // The pattern holds the typed note; the voice transpose lives in the layout (playTranspose).
-        trackSteps.push({ pattern: chMap[ch] ?? 0, transpose: positionNoteTranspose(song.uadePatternLayout, 'digitalMugician', patIdx, ch, 1) });
+        trackSteps.push(chMap && ch >= 0
+          ? { pattern: chMap[ch] ?? 0, transpose: positionNoteTranspose(song.uadePatternLayout, 'digitalMugician', patIdx, ch, 1) }
+          : { pattern: 0, transpose: 0 });
       }
     }
   }
 
-  const songTrackCount = songLen; // numSteps / 4
-
-  // -- Build instrument definitions (16 bytes each) --------------------------
-  const instrDefs: Uint8Array[] = [];
-  let pcmSampleCounter = 0;
-
-  for (let i = 0; i < sampleCount; i++) {
-    const inst = instruments[i];
-    const digMug = inst.digMug;
-    const def = new Uint8Array(16);
-
-    if (digMug) {
-      // wave index
-      if (digMug.pcmData && digMug.pcmData.length > 0) {
-        def[0] = 32 + pcmSampleCounter; // PCM wave index (>=32)
-        pcmSampleCounter++;
-      } else {
-        def[0] = digMug.wavetable?.[0] ?? 0;
-      }
-
-      // waveLen (stored as value >> 1)
-      const waveLen = digMug.waveformData ? Math.min(digMug.waveformData.length, 128) : 128;
-      def[1] = waveLen >> 1;
-
-      def[2] = volumeWaveIndex.get(Math.max(0, Math.min(64, digMug.volume ?? 64))) ?? 0; // volume envelope wave
-      def[3] = 0; // volumeSpeed
-      def[4] = 0; // arpeggio index (we simplify: point to 0)
-
-      // Try to find arpeggio offset for this instrument
-      if (digMug.arpTable && digMug.arpTable.some(v => v !== 0)) {
-        // Find where this instrument's arpeggios were written
-        let arpSearchPos = 0;
-        for (let j = 0; j < i; j++) {
-          const prevDig = instruments[j].digMug;
-          if (prevDig?.arpTable && prevDig.arpTable.some(v => v !== 0)) {
-            arpSearchPos += 8;
-          }
-        }
-        def[4] = arpSearchPos & 0xFF;
-      }
-
-      def[5] = 0; // pitch
-      def[6] = 0; // effectStep
-      def[7] = 0; // pitchDelay
-
-      // finetune (stored as value >> 6)
-      def[8] = 0; // finetune >> 6 = 0
-
-      def[9] = 0;  // pitchLoop
-      def[10] = digMug.arpSpeed ?? 0; // pitchSpeed
-      def[11] = 0; // effect
-      def[12] = 0; // source1
-      def[13] = 0; // source2
-      def[14] = 0; // effectSpeed
-      def[15] = 0; // volumeLoop
-    }
-
-    instrDefs.push(def);
-  }
+  const songTrackCount = songLen;
 
   // -- Calculate PCM data size -----------------------------------------------
-  let instrDataSize = 0;
+  // A loop address of 0 is "no loop", so a sample looped from the very start of the block moves up one word.
+  const pcmPadding = pcmSamples[0]?.repeat > 0 && pcmSamples[0].loopOffset === 0 ? 2 : 0;
+  let instrDataSize = pcmPadding;
   for (const pcm of pcmSamples) {
     instrDataSize += pcm.data.length;
     // Ensure even length
@@ -443,17 +411,16 @@ export async function exportDigitalMugician(
   let pos = 0;
 
   // -- Magic string ----------------------------------------------------------
-  writeString(output, 0, MAGIC_V1, 24);
+  writeString(output, 0, isV2 ? MAGIC_V2 : MAGIC_V1, 24);
   pos = 24;
 
   // -- Header fields ---------------------------------------------------------
   writeU16BE(view, pos, hasArpeggios ? 1 : 0); pos += 2; // arpeggioFlag
   writeU16BE(view, pos, waveDataLen);          pos += 2; // waveDataLen (patternPool.length)
 
-  // 8 x u32 songTrackCounts (only song 0 has data, rest are 0)
-  writeU32BE(view, pos, songTrackCount); pos += 4;
-  for (let i = 1; i < 8; i++) {
-    writeU32BE(view, pos, 0); pos += 4;
+  // 8 x u32 songTrackCounts (only the written sub-songs have data, rest are 0)
+  for (let i = 0; i < 8; i++) {
+    writeU32BE(view, pos, i < subSongChannels.length ? songTrackCount : 0); pos += 4;
   }
 
   writeU32BE(view, pos, sampleCount); pos += 4;        // sampleCount
@@ -463,20 +430,21 @@ export async function exportDigitalMugician(
   // pos should be 76
 
   // -- Song headers (8 songs x 16 bytes) -------------------------------------
-  // Song 0: active song
   const songSpeed = song.initialSpeed ?? 6;
   // Loop position and length count song positions (digmug.c: current_position = loop_position at
   // song_length = number_of_sequences), as in believe.dmu (length 11 = track count 11, loop position 3).
   const restartPos = Math.max(0, Math.min(songLen - 1, song.restartPosition ?? 0));
-  output[pos] = 1;                   // loop flag: the song repeats, as every corpus song
-  output[pos + 1] = restartPos;      // loop position
-  output[pos + 2] = songSpeed & 0x0F;
-  output[pos + 3] = songLen;         // length = songTrackCounts[0]
-  writeString(output, pos + 4, song.name ?? 'Untitled', 12);
-  pos += 16;
+  for (let i = 0; i < subSongChannels.length; i++) {
+    output[pos] = 1;                   // loop flag: the song repeats, as every corpus song
+    output[pos + 1] = restartPos;      // loop position
+    output[pos + 2] = songSpeed & 0x0F;
+    output[pos + 3] = songLen;         // length = songTrackCounts[0]
+    writeString(output, pos + 4, song.name ?? 'Untitled', 12);
+    pos += 16;
+  }
 
-  // Songs 1-7: empty
-  for (let i = 1; i < 8; i++) {
+  // The other songs: empty
+  for (let i = subSongChannels.length; i < 8; i++) {
     output[pos] = 0;     // loop
     output[pos + 1] = 0; // loopStep
     output[pos + 2] = 6; // speed
@@ -486,7 +454,7 @@ export async function exportDigitalMugician(
   }
   // pos should be 76 + 128 = 204
 
-  // -- Track data (song 0 only) ----------------------------------------------
+  // -- Track data ------------------------------------------------------------
   for (const step of trackSteps) {
     output[pos] = step.pattern & 0xFF; // pattern index (NOT <<6, raw index)
     writeS8(output, pos + 1, step.transpose);
@@ -494,35 +462,18 @@ export async function exportDigitalMugician(
   }
 
   // -- Instrument definitions (16 bytes each) --------------------------------
-  for (const def of instrDefs) {
+  for (const def of definitions) {
     output.set(def, pos);
     pos += 16;
   }
 
   // -- Wavetable data (128 bytes each) ---------------------------------------
-  // Write wavetables at their original indices
-  const wavetableBlock = new Uint8Array(wavetableBytes);
-  for (const [origIdx, arrIdx] of wavetableIndexMap) {
-    const offset = origIdx * 128;
-    if (offset + 128 <= wavetableBlock.length) {
-      wavetableBlock.set(wavetables[arrIdx], offset);
-    }
-  }
-  // If no wavetable map entries, just write whatever wavetables we have sequentially
-  if (wavetableIndexMap.size === 0) {
-    for (let i = 0; i < wavetables.length && i * 128 < wavetableBytes; i++) {
-      wavetableBlock.set(wavetables[i], i * 128);
-    }
-  }
-  for (const [level, idx] of volumeWaveIndex) {
-    wavetableBlock.fill(Math.max(-128, 127 - level * 4) & 0xFF, idx * 128, idx * 128 + 128);
-  }
-  output.set(wavetableBlock, pos);
+  for (const [index, data] of waves) output.set(data, pos + index * 128);
   pos += wavetableBytes;
 
   // -- PCM sample headers (32 bytes each, for V2 instruments) ----------------
   // Only written if instrHeaderCount > 0
-  let pcmOffset = 0; // running offset into PCM audio data block
+  let pcmOffset = pcmPadding; // running offset into PCM audio data block
   for (const pcm of pcmSamples) {
     const headerOff = pos;
     const dataLen = pcm.data.length + (pcm.data.length & 1); // even-aligned
@@ -550,6 +501,7 @@ export async function exportDigitalMugician(
   }
 
   // -- PCM audio data --------------------------------------------------------
+  pos += pcmPadding;
   for (const pcm of pcmSamples) {
     output.set(pcm.data, pos);
     pos += pcm.data.length;
@@ -562,13 +514,13 @@ export async function exportDigitalMugician(
 
   // -- Arpeggio data (256 bytes, if flag set) --------------------------------
   if (hasArpeggios) {
-    output.set(arpeggioData, pos);
+    for (const [row, steps] of arpeggioRows) output.set(steps, pos + row * 32);
     pos += 256;
   }
 
   // -- Warnings --------------------------------------------------------------
-  if (song.numChannels > 4) {
-    warnings.push(`Digital Mugician supports 4 channels; ${song.numChannels - 4} channels were dropped.`);
+  if (song.numChannels > numChannels) {
+    warnings.push(`Digital Mugician supports ${numChannels} channels; ${song.numChannels - numChannels} channels were dropped.`);
   }
   if (sampleCount > 63) {
     warnings.push(`Digital Mugician supports up to 63 instruments; ${sampleCount - 63} were dropped.`);

@@ -48,10 +48,10 @@ export class InStereo1Synth implements DevilboxSynth {
     }, (fromConfig) => {
       const n = fromConfig ? 1 : this.instrumentNumber;
       if (n <= 0) return;
-      this.engine.noteOn(n, key, fromConfig ? undefined : time);
+      this.engine.noteOn(n, key, fromConfig ? undefined : time, this.instrumentId);
     });
   }
-  triggerRelease(_note?: string | number, time?: number): void { releaseOnKeyboardCopy(this.engine, time); }
+  triggerRelease(_note?: string | number, time?: number): void { releaseOnKeyboardCopy(this.engine, time, this.instrumentId); }
   releaseAll(): void { releaseOnKeyboardCopy(this.engine); }
   dispose(): void {
     releaseEngineOutput(this.engine.output, this.output);

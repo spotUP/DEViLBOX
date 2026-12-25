@@ -55,10 +55,10 @@ export class DeltaMusic1Synth implements DevilboxSynth {
       const n = fromConfig ? 0 : this.instrumentIndex;
       if (n < 0) return;
       applyPresetToPreview(this.engine, n, livePresetParams(this.presetParams, inst));
-      this.engine.noteOn(n, dm1NoteForKey(midi, dm1WaveShift(inst?.deltaMusic1)), fromConfig ? undefined : time);
+      this.engine.noteOn(n, dm1NoteForKey(midi, dm1WaveShift(inst?.deltaMusic1)), fromConfig ? undefined : time, this.instrumentId);
     });
   }
-  triggerRelease(_note?: string | number, time?: number): void { releaseOnKeyboardCopy(this.engine, time); }
+  triggerRelease(_note?: string | number, time?: number): void { releaseOnKeyboardCopy(this.engine, time, this.instrumentId); }
   releaseAll(): void { releaseOnKeyboardCopy(this.engine); }
   dispose(): void {
     releaseEngineOutput(this.engine.output, this.output);

@@ -198,6 +198,19 @@ export interface DigMugConfig {
   pcmData?: Uint8Array;
   loopStart?: number;
   loopLength?: number;
+  /** What the replayer reads for this instrument in the module it came from; absent on an instrument made here. */
+  native?: DigMugNative;
+}
+
+export interface DigMugNative {
+  /** The replayer it plays in: 1 restarts the instrument's own wave at each note, 2 does not. */
+  version: 1 | 2;
+  /** The 16-byte definition: wave, loop length, volume wave, volume speed, arpeggio row, pitch wave, ... */
+  definition: Uint8Array;
+  /** The 128-byte waves the definition names (own wave, volume, pitch, effect sources) by their number. */
+  waves: Array<{ index: number; data: Uint8Array }>;
+  /** The 32 steps of its arpeggio row. */
+  arpeggio: Uint8Array;
 }
 
 /**

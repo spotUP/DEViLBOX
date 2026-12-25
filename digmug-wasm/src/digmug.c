@@ -1910,6 +1910,9 @@ bool dm_preview_note(DmModule* m, int instrument, int note) {
     m->preview_seq = seq;
     m->preview_seq2 = seq2;
     initialize_sound(m, m->sub_song_number);
+    // The other voices hold no instrument. Left on the first one they ran its wave effect, which rewrote the
+    // wave of every keyed instrument that shares it.
+    for (int i = 1; i < (int)(sizeof(m->voice_info) / sizeof(m->voice_info[0])); i++) m->voice_info[i].last_instrument = 0xffff;
     m->current_sequence = seq;
     m->current_sequence_len = PREVIEW_POSITIONS;
     m->current_sequence2 = m->module_type == DM_TYPE_DIGITAL_MUGICIAN2 ? seq2 : nullptr;

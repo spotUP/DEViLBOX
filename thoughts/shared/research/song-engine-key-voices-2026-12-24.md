@@ -45,7 +45,7 @@ each copy is that instrument's own one-instrument module (`configKeyboardCopy.ts
 Test: `src/engine/__tests__/songEngineKeyVoicePerInstrument4.test.ts`.
 Song output, old against new worklet, 60 s: 0 differing samples in cockwise.mug, stereo_feeling.is20 and asperity
 megademo 3.dm2. Four sounding copies cost 5 to 7 microseconds per 128-sample block (Node, not Chrome).
-DeltaMusic1, InStereo 1 and SonicArranger have the same worklet design, so the same file should fit (not tried).
+DeltaMusic1 and InStereo 1 use it since 2026-12-25. SonicArranger has the same worklet design (not tried).
 
 ## Cost per engine
 
@@ -66,10 +66,10 @@ worklet and engine lines. All but the last group also need a WASM rebuild.
 | Jxs | `jxs_wasm.cpp:111-118`, `ch[0]` | small | Yes. waterballet.jxs: 7 of 7; doodmars 6 of 6; dreamer 5 of 5; jbells 4 of 4; popcorn 3 of 3. Fixed; `JxsSynth.ts` also loaded the keyboard copy again at each instrument's first key, which ended the held key (measured 0.04405 to 0.00000), fixed in `JxsEngine.previewLoad`. |
 | ProTrekkr | `ptk_shim.cpp`, `ptk_key_on` called `ptk_key_off` first; also `ProTrekkrSynth.ts` loaded the keyboard copy again at each instrument's first key, which ended every sounding key | small to medium | Yes, all that sound. 12 of 128 (devenirunpoulet.ptk; the rest are empty slots), 16 of 19 (primitive.ptk), 17 of 22 (aulral.ptk), 7 of 8 (unit5), 12 of 128 (robot-ballet.ntk). Fixed, the two 303 units too. |
 | SonicArranger | `sonic_arranger.c:2578`, one-note song on track 0 | medium | No in these songs: 0 of 10 (almighty.sa), 0 of 11 (mega end.sa). Synth-type instruments do use it (`SonicArrangerParser.ts:684`): count a song that has them first |
-| DeltaMusic1 | `deltamusic1.c:1353`, same | medium | Yes. 6 of 7 (crusaders1.dm), 5 of 8 (triplex1.dm); the others are plain Samplers |
+| DeltaMusic1 | `deltamusic1.c:1353`, same | medium | Yes. 6 of 7 (crusaders1.dm), 5 of 8 (triplex1.dm); the others are plain Samplers. Fixed in the worklet 2026-12-25, no WASM change. |
 | DeltaMusic2 | `deltamusic2.c:1245`, same | medium | Yes. 4 of 6 (anthrox_intro.dm2), 6 of 10 (asperity megademo 3.dm2). Fixed in the worklet, no WASM change. |
 | Digital Mugician | `digmug.c:1881`, same | medium | Yes. 25 of 25 (cockwise.mug), 23 of 24 (believe.dmu), 6 of 6 (flight.dmu, snickle.mug). Fixed in the worklet, no WASM change. |
-| InStereo 1 | `instereo1.c:1504`, same | medium | Yes. 8 of 17 (fantasi8.is); 8 others are plain Samplers |
+| InStereo 1 | `instereo1.c:1504`, same | medium | Yes. 8 of 17 (fantasi8.is); 8 others are plain Samplers, 14 is silent in the song (volume 0). Fixed in the worklet 2026-12-25, no WASM change. |
 | InStereo 2 | `instereo2.c:1713`, same | medium | Yes. 9 of 9 (stereo_feeling.is20), 8 of 9 (spaceflight.is20). Fixed in the worklet, no WASM change. |
 | RonKlaren | `ronklaren.c` `rk_key`, voice 0 | small, tick loop per held voice | Yes. 14 of 14 (astra 2.rk, rk.journey). Fixed. |
 | Voodoo | `voodoo.c` `vs_key`, voice 0 | small, tick loop per held voice | Yes. 9 of 9 (silkworm.vss), 11 of 11 (voo8.vss). Fixed. |
@@ -93,7 +93,7 @@ SoundFx, SidMon1, ActivisionPro, FaceTheMusic, Synthesis, SoundFactory2 and Soun
 reaches them. SidMon2, AmigaHybrid, Jxs, RonKlaren, Voodoo, ProTrekkr, Digital Mugician, InStereo 2
 and DeltaMusic2 are done.
 
-1. DeltaMusic1 and InStereo 1: small now, with `public/shared/keyVoices.js`. SonicArranger joins it only if a
+1. DeltaMusic1 and InStereo 1: done 2026-12-25 with `public/shared/keyVoices.js`. SonicArranger joins it only if a
    song with synth instruments is found.
 2. T0ast, BeRoTracker, StartrekkerAM: read the players first.
 3. The song-copy group last. Organya and Cpsycle come first there.

@@ -10,6 +10,7 @@ import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import type { InstrumentConfig } from '@/types/instrument';
 import { DEFAULT_DELTAMUSIC1 } from '@/types/instrument/defaults';
+import { inlineWorkletImports } from '@/engine/__tests__/workletHarness';
 import { exportDeltaMusic1 } from '@/lib/export/DeltaMusic1Exporter';
 import { previewSong } from '@/engine/wholeSongKeyboard/configKeyboardCopy';
 import { DELTA_MUSIC_1_PRESETS } from '@/constants/presets/nostalgicplayer/deltaMusic1Presets';
@@ -29,7 +30,7 @@ async function makeProcessor(): Promise<Proc> {
   g.AudioWorkletProcessor = class { port = { postMessage: () => {}, onmessage: null }; };
   g.registerProcessor = (_n: string, c: new () => Proc) => { Ctor = c; };
   g.sampleRate = 44100;
-  new Function(readFileSync(resolve(dir, 'DeltaMusic1.worklet.js'), 'utf8'))();
+  new Function(inlineWorkletImports(readFileSync(resolve(dir, 'DeltaMusic1.worklet.js'), 'utf8'), 'deltamusic1'))();
   const mod: { exports: unknown } = { exports: {} };
   new Function('module', 'exports', 'require', '__dirname', '__filename', deltamusic1Transform(readFileSync(resolve(dir, 'DeltaMusic1.js'), 'utf8')))(
     mod, mod.exports, createRequire(import.meta.url), dir, resolve(dir, 'DeltaMusic1.js'));

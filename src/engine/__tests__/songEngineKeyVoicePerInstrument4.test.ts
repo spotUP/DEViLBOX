@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * A key held on one instrument of a song keeps sounding while a key of another instrument is struck and let go (see
- * songEngineKeyVoicePerInstrument.test.ts, Quadra Composer). Digital Mugician, InStereo! 2 and Delta Music 2 played
+ * songEngineKeyVoicePerInstrument.test.ts, Quadra Composer). Digital Mugician, InStereo! 1 and 2 and Delta Music 1 and 2 played
  * every key on one copy of the module; JayTrax loaded its copy again at each instrument's first key.
  * The path is the app's: import, instrument factory, synth, engine class, the engine's real worklet and WASM.
  */
@@ -15,8 +15,10 @@ vi.mock('@/utils/audio-context', async (orig) => {
 });
 
 import { actionamicsTransform } from '@/engine/actionamics/ActionamicsEngine';
+import { DeltaMusic1Engine } from '@/engine/deltamusic1/DeltaMusic1Engine';
 import { DeltaMusic2Engine } from '@/engine/deltamusic2/DeltaMusic2Engine';
 import { DigMugEngine } from '@/engine/digmug/DigMugEngine';
+import { InStereo1Engine } from '@/engine/instereo1/InStereo1Engine';
 import { InStereo2Engine } from '@/engine/instereo2/InStereo2Engine';
 import { InstrumentFactory } from '@/engine/InstrumentFactory';
 import { JxsEngine } from '@/engine/jxs/JxsEngine';
@@ -30,18 +32,24 @@ interface Row { name: string; from: number; tail: number; dir: string; stem: str
 // These two die away by themselves within a second or so, so they are heard early; a let-go key stops at once.
 const DIGMUG = { from: 60, tail: 5, dir: 'digmug', stem: 'DigMug', engine: DigMugEngine, synthType: 'DigMugSynth', song: 'digital-mugician-2/cockwise.mug' };
 const INSTEREO2 = { from: 60, tail: 5, dir: 'instereo2', stem: 'InStereo2', engine: InStereo2Engine, synthType: 'InStereo2Synth', song: 'instereo!-2.0/stereo_feeling.is20' };
+const INSTEREO1 = { from: 60, tail: 5, dir: 'instereo1', stem: 'InStereo1', engine: InStereo1Engine, synthType: 'InStereo1Synth', song: 'instereo!/fantasi8.is' };
+const DELTA1 = { from: 2000, tail: 5000, dir: 'deltamusic1', stem: 'DeltaMusic1', engine: DeltaMusic1Engine, synthType: 'DeltaMusic1Synth', song: 'delta-music/crusaders1.dm' };
 const DELTA2 = { from: 5000, tail: 5000, dir: 'deltamusic2', stem: 'DeltaMusic2', engine: DeltaMusic2Engine, synthType: 'DeltaMusic2Synth', song: 'delta-music-2/asperity megademo 3.dm2' };
 const ROWS: Row[] = [
   { name: 'Digital Mugician', ...DIGMUG },
   { name: 'InStereo! 2', ...INSTEREO2 },
   { name: 'Delta Music 2', ...DELTA2 },
+  { name: 'InStereo! 1', ...INSTEREO1 },
+  { name: 'Delta Music 1', ...DELTA1 },
   { name: 'JayTrax', from: 900, tail: 1000, dir: 'jxs', stem: 'Jxs', engine: JxsEngine, synthType: 'JxsSynth', song: 'jaytrax/waterballet.jxs', transform: actionamicsTransform },
   // No song loaded: each instrument is a module of its own (configKeyboardCopy.ts).
   { name: 'Digital Mugician, empty song', ...DIGMUG, song: 'digital-mugician/believe.dmu', config: true },
   { name: 'InStereo! 2, empty song', ...INSTEREO2, config: true },
   { name: 'Delta Music 2, empty song', ...DELTA2, config: true },
+  { name: 'InStereo! 1, empty song', ...INSTEREO1, config: true },
+  { name: 'Delta Music 1, empty song', ...DELTA1, config: true },
 ];
-const SONG_FIELDS = ['digMugFileData', 'inStereo2FileData', 'deltaMusic2FileData', 'jxsFileData'] as const;
+const SONG_FIELDS = ['digMugFileData', 'inStereo1FileData', 'deltaMusic1FileData', 'inStereo2FileData', 'deltaMusic2FileData', 'jxsFileData'] as const;
 
 interface Voice { triggerAttack(note: string): void; triggerRelease(note: string): void; releaseAll(): void }
 
@@ -96,6 +104,8 @@ describe.each(ROWS)('$name: every keyed instrument has its own voice', { timeout
   afterEach(() => { vi.restoreAllMocks(); });
 
   it('a held key sounds on after a key of another instrument, and release ends what it names', async () => {
+    // The row before left the worklet's `self`; the import's replayer probe reads its location.
+    (globalThis as { self?: unknown }).self = { location: { href: '' } };
     const file = songBuffer(`public/data/songs/${row.song}`);
     const song = await parseModuleToSong(new File([file], row.song.split('/')[1]));
     const fileData = Object.fromEntries(SONG_FIELDS.map((f) => [f, row.config ? null : song[f] ?? null]));

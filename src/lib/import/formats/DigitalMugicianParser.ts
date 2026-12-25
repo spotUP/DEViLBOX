@@ -19,7 +19,7 @@
 import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
-import type { DigMugConfig, UADEChipRamInfo } from '@/types/instrument';
+import type { DigMugConfig, DigMugNative, UADEChipRamInfo } from '@/types/instrument';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeDigitalMugicianCell } from '@/engine/uade/encoders/DigitalMugicianEncoder';
 import { arrayBufferToBase64 } from '@/lib/import/InstrumentConverter';
@@ -350,6 +350,8 @@ export async function parseDigitalMugicianFile(
     }
   }
 
+  const isV2 = id === MAGIC_V2;
+
   // -- Build instruments from samples + wavetable ---------------------------
   // Each DM sample index becomes one DigMugSynth instrument.
   // Instrument IDs use a simple counter; sampleToInstrumentId deduplicates.
@@ -365,12 +367,20 @@ export async function parseDigitalMugicianFile(
     const id = nextInstrId++;
     sampleToInstrumentId.set(sampleIdx, id);
 
-    // Extract arpeggio table (8 entries from arpeggios, starting at sample.arpeggio index)
-    const arpTableArr: number[] = [];
-    for (let a = 0; a < 8; a++) {
-      const aidx = sample.arpeggio + a;
-      arpTableArr.push(aidx < arpeggios.length ? arpeggios[aidx] : 0);
-    }
+    // The arpeggio byte is a row number of the 8 x 32 step table (digmug.c do_effects); row 0 is no arpeggio.
+    const arpRow = sample.arpeggio > 0 && sample.arpeggio < 8 ? sample.arpeggio * 32 : -1;
+    const arpeggio = arpRow < 0 ? new Uint8Array(32) : arpeggios.slice(arpRow, arpRow + 32);
+    const arpTableArr = Array.from(arpeggio.subarray(0, 8));
+
+    const definitionPos = sampleTableBase + (sampleIdx - 1) * 16;
+    const waveNumbers = new Set([sample.wave, sample.volume, sample.pitch, sample.source1, sample.source2]);
+    const native: DigMugNative = {
+      version: isV2 ? 2 : 1,
+      definition: buf.slice(definitionPos, definitionPos + 16),
+      waves: [...waveNumbers].filter((n) => (n + 1) * 128 <= wavetableData.length)
+        .map((index) => ({ index, data: wavetableData.slice(index * 128, (index + 1) * 128) })),
+      arpeggio,
+    };
 
     const vol = Math.min(64, sample.volume);
 
@@ -378,7 +388,7 @@ export async function parseDigitalMugicianFile(
     const chipRam: UADEChipRamInfo = {
       moduleBase: 0,
       moduleSize: buf.byteLength,
-      instrBase: sampleTableBase + (sampleIdx - 1) * 16,
+      instrBase: definitionPos,
       instrSize: 16,
       sections: {
         sampleTable: sampleTableBase,
@@ -407,6 +417,7 @@ export async function parseDigitalMugicianFile(
         pcmData: pcm,
         loopStart: sample.loopOffset,
         loopLength: sample.repeat > 0 ? sample.repeat : 0,
+        native,
       };
 
       // Build sample data for the sample editor
@@ -461,6 +472,7 @@ export async function parseDigitalMugicianFile(
         vibSpeed: 0,
         vibDepth: 0,
         waveformData,
+        native,
       };
 
       instruments.push({
@@ -499,7 +511,6 @@ export async function parseDigitalMugicianFile(
   // columns 0..2 on the hardware voices AUD3, AUD1, AUD2 and song 1's columns
   // 0..3 as four software voices mixed into AUD0; song 0's column 3 is never
   // read. Position count, speed and loop come from song 0's header.
-  const isV2 = id === MAGIC_V2;
   const voices: DMVoice[] = isV2
     ? [
       { song: 0, column: 0, name: 'Voice 1 (Paula 4)', pan: -50 },
