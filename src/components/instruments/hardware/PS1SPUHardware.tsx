@@ -7,7 +7,7 @@
 import React from 'react';
 import { CHIP_SYNTH_DEFS, type ChipParameterDef } from '@constants/chipParameters';
 import { Ps1SpuPlots } from '../curves/Ps1SpuPlots';
-import { ModulePanel, PanelLabel, Led, PushButton } from './eurorack/ModulePanel';
+import { MODULE_PANEL_HOST, ModulePanel, PanelLabel, Led, PushButton } from './eurorack/ModulePanel';
 import { EurorackKnob } from './eurorack/EurorackKnob';
 
 interface Props {
@@ -22,7 +22,7 @@ const def = (key: string): ChipParameterDef => {
   return d;
 };
 const LED_ON = '#5a9cff';
-const WIDTH = 1240;
+const WIDTH = 1184;
 const HEIGHT = 500;
 const STEP = 62;
 /** Centre line of the three rows of controls */
@@ -90,7 +90,7 @@ export const PS1SPUHardware: React.FC<Props> = ({ parameters, onParamChange }) =
   const title = (text: string, x: number, cy: number) => <PanelLabel x={x} y={cy - 46} text={text} size="section" inverse />;
 
   return (
-    <div className="w-full overflow-auto p-2">
+    <div className={`${MODULE_PANEL_HOST} w-full p-2`}>
       <ModulePanel width={WIDTH} height={HEIGHT} title="PlayStation SPU" subtitle="24 voices of ADPCM: the sound registers of the console">
         {[VOICE_Y, ENVELOPE_Y, EXTRA_Y].map((cy) => (
           <rect key={cy} x={24} y={cy - 66} width={WIDTH - 48} height={128} rx={4} fill="#1b1c1f" stroke="#0c0c0e" />

@@ -19,7 +19,7 @@ import { LACE_PRESETS, laceFromUpstream, lacePresetIndex } from '@/engine/lace/l
 import { getToneEngine } from '../../../engine/ToneEngine';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { EurorackKnob } from './eurorack/EurorackKnob';
-import { Jack, ModulePanel, PanelLabel, PushButton, PANEL_INK } from './eurorack/ModulePanel';
+import { Jack, MODULE_PANEL_HOST, ModulePanel, PanelLabel, PushButton, PANEL_INK } from './eurorack/ModulePanel';
 import { presetIndexOptions } from '@lib/presets/presetGroups';
 
 type Key = keyof LaceConfig;
@@ -120,7 +120,7 @@ export const LaceFaceplate: React.FC<LaceFaceplateProps> = ({ config, onChange, 
 
   let x0 = 0;
   return (
-    <div className="lace-panel flex items-start gap-3 p-3 h-full overflow-auto font-mono text-text-primary">
+    <div className={`lace-panel ${MODULE_PANEL_HOST} flex flex-wrap items-start gap-3 p-3 h-full font-mono text-text-primary`}>
       <ModulePanel width={PANEL_W} height={PANEL_H} title="Lace" credit="Modal resonator from LOOM-8 - Charles Vestal (MPL-2.0)">
         {ROWS.map((sections, row) => {
           const y = FIRST_ROW_Y + row * ROW_PITCH;

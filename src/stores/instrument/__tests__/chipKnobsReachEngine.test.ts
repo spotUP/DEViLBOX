@@ -46,6 +46,8 @@ import { TR707Synth, TR707Param } from '@engine/tr707/TR707Synth';
 import { getInstrumentLayout } from '@/constants/synthLayouts';
 import type { SynthType } from '@typedefs/instrument';
 import { CHIP_SYNTH_DEFS } from '@/constants/chipParameters';
+import { FACTORY_PRESETS } from '@constants/factoryPresets';
+import { d50Values } from '@components/instruments/controls/useD50Patches';
 
 const keysOf = (synthType: SynthType): string[] =>
   (getInstrumentLayout({ synthType } as InstrumentConfig)?.tabs ?? [])
@@ -151,5 +153,25 @@ describe('chip knob routes', () => {
   it('CEM3394 plays its default volume at the level it had before the knob worked', () => {
     const volume = CHIP_SYNTH_DEFS.CEM3394.parameters.find((p) => p.key === 'volume')!;
     expect(SynthRegistry.get('CEM3394')!.volumeOffsetDb! + 20 * Math.log10(volume.default!)).toBeCloseTo(19, 2);
+  });
+});
+
+describe('D50 preset chosen while the synth runs', () => {
+  const presets = FACTORY_PRESETS.filter((p) => p.synthType === 'D50');
+  const parametersOf = (name: string) => presets.find((p) => p.name === name)!.parameters as Record<string, number>;
+
+  it.each([['D50 Init', 'Slow Tide'], ['Slow Tide', 'Round Sub'], ['Round Sub', 'D50 Init']])('%s to %s: every byte that differs reaches the chip, nothing is rebuilt, the panel shows the new values', (from, to) => {
+    useInstrumentStore.setState({ instruments: [config('D50', parametersOf(from))] });
+    sent.length = 0;
+    // What the preset list hands over (PresetDropdown): the preset without type and synthType.
+    const { type: _type, synthType: _synthType, ...chosen } = presets.find((p) => p.name === to)!;
+    useInstrumentStore.getState().updateInstrument(1, chosen as Partial<InstrumentConfig>);
+    const differing = Object.entries(parametersOf(to)).filter(([key, value]) => parametersOf(from)[key] !== value);
+    expect(differing.length).toBeGreaterThan(20);
+    expect([...sent].sort()).toEqual(differing.sort());
+    expect(invalidated).toEqual([]);
+    const stored = useInstrumentStore.getState().instruments[0].parameters as Record<string, unknown>;
+    expect(d50Values(stored)).toEqual(d50Values(parametersOf(to)));
+    expect(d50Values(stored)).not.toEqual(d50Values(parametersOf(from)));
   });
 });

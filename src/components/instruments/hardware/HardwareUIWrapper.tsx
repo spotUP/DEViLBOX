@@ -14,7 +14,6 @@ import { TR808Hardware } from './TR808Hardware';
 import { TB303Hardware } from './TB303Hardware';
 import { MKS20Hardware } from './MKS20Hardware';
 import { CZ101Hardware } from './CZ101Hardware';
-import { D50Hardware } from './D50Hardware';
 import { VFXHardware } from './VFXHardware';
 import { MAMEGenericHardware } from './MAMEGenericHardware';
 import { BuzzGenericHardware } from './BuzzGenericHardware';
@@ -102,7 +101,6 @@ const DEDICATED_UI_MAP: Partial<Record<SynthType, React.ComponentType<HWComponen
   Odin2: Odin2HardwareUI as unknown as React.ComponentType<HWComponentProps>, // Odin2 Semi-Modular Synth — JUCE Odin2 UI
   Helm: HelmHardwareUI as unknown as React.ComponentType<HWComponentProps>,   // Helm Polyphonic Synth — JUCE Helm UI
   Surge: SurgeHardwareUI as unknown as React.ComponentType<HWComponentProps>, // Surge XT Hybrid Synth — JUCE Surge XT UI
-  D50: D50Hardware,             // Roland D-50 (1987): drawn panel, every value of engine/d50/d50Params.ts
 
   // Synthesizers - MAME (dedicated)
   MAMERSA: MKS20Hardware,       // Roland MKS-20 SA piano module (1986): drawn rack panel, every chip parameter

@@ -7,7 +7,7 @@
  */
 import React from 'react';
 import { CHIP_SYNTH_DEFS, type ChipParameterDef } from '@constants/chipParameters';
-import { ModulePanel, PanelLabel, Led, PushButton } from './eurorack/ModulePanel';
+import { MODULE_PANEL_HOST, ModulePanel, PanelLabel, Led, PushButton } from './eurorack/ModulePanel';
 import { EurorackKnob } from './eurorack/EurorackKnob';
 
 interface MKS20HardwareProps {
@@ -23,15 +23,15 @@ const def = (key: string): ChipParameterDef => {
 };
 const VOICES = def('preset').options ?? [];
 const LED_ON = '#ff5a3c';
-const WIDTH = 1240;
+const WIDTH = 1190;
 const HEIGHT = 240;
 const VOICE_X = 130;
 const VOICE_STEP = 64;
 const VOICE_ROWS = [{ name: 'MKS-20', cy: 118 }, { name: 'MK-80', cy: 186 }] as const;
 const EFFECTS = [
-  { title: 'Chorus', x: 650, on: 'chorusEnabled', rate: 'chorusRate', depth: 'chorusDepth' },
-  { title: 'Tremolo', x: 820, on: 'tremoloEnabled', rate: 'tremoloRate', depth: 'tremoloDepth' },
-  { title: 'Phaser', x: 990, on: 'efxEnabled', rate: 'phaserRate', depth: 'phaserDepth' },
+  { title: 'Chorus', x: 630, on: 'chorusEnabled', rate: 'chorusRate', depth: 'chorusDepth' },
+  { title: 'Tremolo', x: 800, on: 'tremoloEnabled', rate: 'tremoloRate', depth: 'tremoloDepth' },
+  { title: 'Phaser', x: 970, on: 'efxEnabled', rate: 'phaserRate', depth: 'phaserDepth' },
 ] as const;
 
 export const MKS20Hardware: React.FC<MKS20HardwareProps> = ({ parameters, onParamChange }) => {
@@ -60,7 +60,7 @@ export const MKS20Hardware: React.FC<MKS20HardwareProps> = ({ parameters, onPara
   const voice = Math.round(stored('preset'));
 
   return (
-    <div className="w-full overflow-auto p-2">
+    <div className={`${MODULE_PANEL_HOST} w-full p-2`}>
       <ModulePanel width={WIDTH} height={HEIGHT} title="MKS-20" subtitle="Roland SA piano: the voices of the MKS-20 and the MK-80">
         <rect x={24} y={70} width={WIDTH - 48} height={154} rx={4} fill="#1b1c1f" stroke="#0c0c0e" />
 
@@ -100,8 +100,8 @@ export const MKS20Hardware: React.FC<MKS20HardwareProps> = ({ parameters, onPara
           );
         })}
 
-        <PanelLabel x={1170} y={92} text="Volume" size="section" inverse />
-        {knob('volume', 1170, 142, 20)}
+        <PanelLabel x={1120} y={92} text="Volume" size="section" inverse />
+        {knob('volume', 1120, 142, 20)}
       </ModulePanel>
     </div>
   );

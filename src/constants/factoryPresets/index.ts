@@ -40,6 +40,10 @@ import { HIVELY_PRESETS } from '../hivelyPresets';
 import { KLYS_FACTORY_PRESETS } from '../klysPresets';
 import { PLAITS_PRESETS } from '@engine/plaits/plaitsPresets';
 import { ELEMENTS_PRESETS } from '@engine/elements/elementsPresets';
+import { D50_PRESETS, d50PresetParameters } from '@engine/d50/d50Presets';
+import { D50_BANKS } from '@engine/d50/d50BankPresets';
+import { D50_INIT_PATCH } from '@engine/d50/d50Patch';
+import { D50_NAMES, d50NameOf } from '@engine/d50/d50Params';
 import { RINGS_PRESETS } from '@engine/rings/ringsPresets';
 
 // Re-export all per-category preset arrays
@@ -128,6 +132,24 @@ const ELEMENTS_FACTORY_PRESETS: InstrumentPreset['config'][] = ELEMENTS_PRESETS.
 const RINGS_FACTORY_PRESETS: InstrumentPreset['config'][] = RINGS_PRESETS.map((p) => ({
   type: 'synth' as const, name: p.name, synthType: 'Rings' as const, volume: -8, pan: 0, effects: [], rings: { ...p.config },
 }));
+
+// Roland D-50: the starting patch, our own bank (engine/d50/d50Presets.ts), then the three supplied banks
+// (engine/d50/d50BankPresets.ts, third-party patches under their own names). Every preset carries every patch byte.
+const D50_NEEDS_ROM = ' (needs wave ROM)';
+const d50FactoryPreset = (name: string, bytes: Uint8Array, group: PresetGroupKey): InstrumentPreset['config'] => {
+  const preset = { type: 'synth' as const, name, synthType: 'D50' as const, volume: -8, pan: 0, effects: [], parameters: d50PresetParameters(bytes) };
+  PRESET_GROUP_KEYS.set(preset, group);
+  return preset;
+};
+const D50_FACTORY_PRESETS: InstrumentPreset['config'][] = [
+  d50FactoryPreset('D50 Init', D50_INIT_PATCH, { category: 'DEViLBOX', subcategory: 'Init' }),
+  ...D50_PRESETS.map((p) => d50FactoryPreset(p.name + (p.needsRom ? D50_NEEDS_ROM : ''), p.bytes, { category: 'DEViLBOX', subcategory: p.group })),
+  ...D50_BANKS.flatMap((bank) => bank.patches.map((patch, place) => {
+    const bytes = Uint8Array.from(atob(patch), (c) => c.charCodeAt(0));
+    const name = d50NameOf(D50_NAMES[0], (p) => bytes[p]).trim();
+    return d50FactoryPreset(name + (bank.needsRom.includes(place) ? D50_NEEDS_ROM : ''), bytes, { category: bank.group });
+  })),
+];
 
 // Plaits: one preset per upstream engine (engine/plaits/plaitsPresets.ts)
 const PLAITS_FACTORY_PRESETS: InstrumentPreset['config'][] = PLAITS_PRESETS.map((p) => ({
@@ -251,7 +273,7 @@ export const FACTORY_PRESETS: InstrumentPreset['config'][] = [
   // External plugin bridges
   { type: 'synth' as const, name: 'DX7 Init', synthType: 'DX7' as const, volume: -8, pan: 0, effects: [] },
   { type: 'synth' as const, name: 'OBXf Init', synthType: 'OBXf' as const, volume: -8, pan: 0, effects: [] },
-  { type: 'synth' as const, name: 'D50 Init', synthType: 'D50' as const, volume: -8, pan: 0, effects: [] },
+  ...D50_FACTORY_PRESETS,
   { type: 'synth' as const, name: 'Surge Init', synthType: 'Surge' as const, volume: -8, pan: 0, effects: [] },
   { type: 'synth' as const, name: 'Vital Init', synthType: 'Vital' as const, volume: -8, pan: 0, effects: [] },
   { type: 'synth' as const, name: 'Helm Init', synthType: 'Helm' as const, volume: -8, pan: 0, effects: [] },
@@ -298,6 +320,7 @@ export const PRESET_CATEGORIES = {
   'Up Rough': UPROUGH_SOFTSYNTH_FACTORY_PRESETS,
   'Wobble Bass': WOBBLE_BASS_FACTORY_PRESETS,
   Odin2: ODIN2_FACTORY_PRESETS,
+  'Roland D-50': D50_FACTORY_PRESETS,
   Plaits: PLAITS_FACTORY_PRESETS,
   Elements: ELEMENTS_FACTORY_PRESETS,
   Rings: RINGS_FACTORY_PRESETS,

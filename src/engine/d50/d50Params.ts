@@ -1,5 +1,5 @@
 /**
- * Every value a player can set on the D-50, in one table: the layout panel, the drawn front panel, the controller
+ * Every value a player can set on the D-50, in one table: the layout panel, the controller
  * routes, the knob pages and the SysEx reader all come from it. Byte positions and ranges are Roland's (MIDI
  * implementation); the inventory is thoughts/shared/research/d50-parameter-audit-2026-12-24.md, and
  * __tests__/d50Params.test.ts holds this table against its 127 rows (328 values).
@@ -235,13 +235,10 @@ export const D50_USED_BYTES: number[] = [
 export const D50_INSTRUMENT_ROWS: ReadonlyArray<{ id: string; exposed: boolean; where: string }> = [
   { id: 'system.tune', exposed: false, where: 'open: the engine has no master tune' },
   ...D50_PLAYING.map((p) => ({ id: p.id, exposed: true, where: `parameters.${p.key}` })),
-  { id: 'preset.index', exposed: true, where: 'front panel: Bank and Number buttons' },
-  { id: 'view state', exposed: true, where: 'front panel: edit buttons, Exit, Increment, Decrement' },
-  { id: 'editor actions', exposed: true, where: 'front panel: Copy, Compare, Undo, Write' },
-  { id: 'same keys as the patch rows', exposed: true, where: 'front panel: shortcut buttons' },
-  { id: 'view state', exposed: true, where: 'front panel: display and lamps' },
+  { id: 'preset.index', exposed: true, where: 'patch list of the loaded file' },
+  { id: 'view state', exposed: true, where: 'pages of the knob panel' },
+  { id: 'editor actions', exposed: true, where: 'the undo and preset saving of the app' },
+  { id: 'same keys as the patch rows', exposed: true, where: 'the patch rows' },
+  { id: 'view state', exposed: true, where: 'value texts' },
   { id: 'preset bank', exposed: true, where: 'Load Patch File, .syx' },
 ];
-
-/** The whole name of a value: `Upper Partial 1 Filter Cutoff`, `Key Mode`. */
-export const d50FullName = (page: D50Page, param: D50Param): string => (page.id === 'patch' ? param.name : `${page.label} ${param.name}`);

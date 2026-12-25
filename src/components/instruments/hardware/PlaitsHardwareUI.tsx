@@ -18,7 +18,7 @@ import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { PlaitsSpeechTextInput } from '../controls/PlaitsSpeechTextInput';
 import { EurorackKnob } from './eurorack/EurorackKnob';
-import { Jack, Led, ModulePanel, PanelLabel, PushButton, PANEL_INK } from './eurorack/ModulePanel';
+import { Jack, Led, MODULE_PANEL_HOST, ModulePanel, PanelLabel, PushButton, PANEL_INK } from './eurorack/ModulePanel';
 
 const ROWS = 8;
 /** Bank LED colours: the Plaits 1.2 bank orange, the pitched bank green, the noise bank red. */
@@ -94,7 +94,7 @@ export const PlaitsFaceplate: React.FC<PlaitsFaceplateProps> = ({ config, onChan
   };
 
   return (
-    <div className="plaits-panel flex items-start gap-3 p-3 h-full overflow-auto font-mono text-text-primary">
+    <div className={`plaits-panel ${MODULE_PANEL_HOST} flex flex-wrap items-start gap-3 p-3 h-full font-mono text-text-primary`}>
       <ModulePanel width={PANEL_W} height={PANEL_H} title="Plaits" credit={"Macro Oscillator 2\ndesign Emilie Gillet\nMutable Instruments (MIT)"}>
         <PanelLabel x={104} y={54} text="Engine" />
         <PanelLabel x={152} y={54} text="Bank" />

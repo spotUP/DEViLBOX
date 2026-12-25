@@ -17,7 +17,7 @@ import {
 import { getToneEngine } from '../../../engine/ToneEngine';
 import { Knob } from '@components/controls/Knob';
 import { EurorackKnob } from './eurorack/EurorackKnob';
-import { Jack, ModulePanel, PanelLabel, PushButton, PANEL_INK } from './eurorack/ModulePanel';
+import { Jack, MODULE_PANEL_HOST, ModulePanel, PanelLabel, PushButton, PANEL_INK } from './eurorack/ModulePanel';
 
 type Key = keyof BraidsConfig;
 type Fmt = (v: number) => string;
@@ -96,7 +96,7 @@ export const BraidsFaceplate: React.FC<BraidsFaceplateProps> = ({ config, onChan
   const jackX = [36, 90, 144, 198, 252, 306];
 
   return (
-    <div className="braids-panel flex items-start gap-3 p-3 h-full overflow-auto font-mono text-text-primary">
+    <div className={`braids-panel ${MODULE_PANEL_HOST} flex flex-wrap items-start gap-3 p-3 h-full font-mono text-text-primary`}>
       <ModulePanel width={PANEL_W} height={PANEL_H} title="Braids" credit={"Macro oscillator - design Emilie Gillet\nMutable Instruments (MIT)"}>
         <g role="img" aria-label={`Display ${page.code}: ${display.trim()}`}>
           <title>{`${page.label}: ${page.text(value)}`}</title>

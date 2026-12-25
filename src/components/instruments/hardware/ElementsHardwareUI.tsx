@@ -20,7 +20,7 @@ import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { Button } from '@components/ui/Button';
 import { EurorackKnob } from './eurorack/EurorackKnob';
-import { Jack, Led, ModulePanel, PanelLabel, PushButton, PANEL_INK } from './eurorack/ModulePanel';
+import { Jack, Led, MODULE_PANEL_HOST, ModulePanel, PanelLabel, PushButton, PANEL_INK } from './eurorack/ModulePanel';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const fmAmountLabel = (v: number) => elementsAmountLabel(v, 4);
@@ -108,7 +108,7 @@ export const ElementsFaceplate: React.FC<ElementsFaceplateProps> = ({ config, on
   );
 
   return (
-    <div className="elements-panel flex items-start gap-3 p-3 h-full overflow-auto font-mono text-text-primary">
+    <div className={`elements-panel ${MODULE_PANEL_HOST} flex flex-wrap items-start gap-3 p-3 h-full font-mono text-text-primary`}>
       <ModulePanel width={PANEL_W} height={PANEL_H} title="Elements" credit="Modal synthesizer - design Emilie Gillet, Mutable Instruments (MIT)">
         <PanelLabel x={190} y={52} text="Exciter" size="section" />
         <PanelLabel x={520} y={52} text="Resonator" size="section" />

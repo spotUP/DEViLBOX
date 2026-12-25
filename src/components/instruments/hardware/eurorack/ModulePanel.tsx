@@ -1,15 +1,23 @@
 /**
  * ModulePanel.tsx - parts of a drawn Eurorack front panel: the plate with its screws, jacks, LEDs, push buttons
  * and legends. Original drawings (no maker artwork). The colours are panel art, so they are literal, not tokens.
- * A panel is one SVG in module proportions (1 HP = 5.08 mm, 3 U = 128.5 mm). It always renders 1:1 (one viewBox
- * unit = one CSS pixel) and never shrinks: a host smaller than the panel scrolls. So PANEL_TEXT sizes are screen pixels.
+ * A panel is one SVG in module proportions (1 HP = 5.08 mm, 3 U = 128.5 mm). It renders 1:1 (one viewBox
+ * unit = one CSS pixel) and in a narrower host shrinks until its smallest print is MIN_PRINT screen pixels; below that
+ * the host (MODULE_PANEL_HOST) scrolls.
  */
 import React from 'react';
 
 export const PANEL_INK = '#2a2b2f';
 
-/** The panel type scale, in viewBox units = screen pixels. Nothing printed on a panel is smaller than `label`. */
+/** The panel type scale, in viewBox units = screen pixels at full size. Nothing printed on a panel is smaller than `label`. */
 export const PANEL_TEXT = { title: 24, section: 13, label: 11 } as const;
+/** No print on a panel goes below this many screen pixels (project CLAUDE.md, panel typography). */
+const MIN_PRINT = 10;
+/**
+ * Classes of the element around a panel. An editor's content flows in two columns (`.synth-editor-content`), which gave a
+ * panel half the editor; and it inherits a scrollbar that macOS hides, so the panel looked cut off (owner 2026-12-25).
+ */
+export const MODULE_PANEL_HOST = 'overflow-auto scrollbar-always [column-span:all]';
 export type PanelTextSize = 'section' | 'label';
 const LINE = 1.15;
 
@@ -37,9 +45,10 @@ export const ModulePanel: React.FC<ModulePanelProps> = ({ width, height, title, 
     viewBox={`0 0 ${width} ${height}`}
     role="group"
     aria-label={`${title} front panel`}
-    className="shrink-0 select-none font-sans"
+    className="block shrink-0 select-none font-sans"
     width={width}
     height={height}
+    style={{ width: '100%', height: 'auto', maxWidth: width, minWidth: Math.ceil((width * MIN_PRINT) / PANEL_TEXT.label) }}
   >
     <rect x={0.5} y={0.5} width={width - 1} height={height - 1} rx={3} fill="#dcdde0" stroke="#9a9ca2" />
     {[[14, 12], [width - 14, 12], [14, height - 12], [width - 14, height - 12]].map(([x, y]) => (

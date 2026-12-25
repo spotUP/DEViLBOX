@@ -16,7 +16,7 @@ import {
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { EurorackKnob } from './eurorack/EurorackKnob';
-import { Jack, Led, ModulePanel, PANEL_INK, PanelLabel, PushButton } from './eurorack/ModulePanel';
+import { Jack, Led, MODULE_PANEL_HOST, ModulePanel, PANEL_INK, PanelLabel, PushButton } from './eurorack/ModulePanel';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const options = (names: readonly string[]) => names.map((name, i) => ({ value: String(i), label: name }));
@@ -68,7 +68,7 @@ export const RingsFaceplate: React.FC<RingsFaceplateProps> = ({ config, onChange
   const nextModel = easterEgg ? (fx + 1) % RINGS_FX_NAMES.length : model >= 3 ? model - 3 : (model + 1) % 3;
 
   return (
-    <div className="rings-panel flex items-start gap-3 p-3 h-full overflow-auto font-mono text-text-primary">
+    <div className={`rings-panel ${MODULE_PANEL_HOST} flex flex-wrap items-start gap-3 p-3 h-full font-mono text-text-primary`}>
       <ModulePanel width={330} height={540} title="Rings" credit={"Mutable Instruments Rings\nby Emilie Gillet (MIT)"}>
         <PanelLabel x={226} y={36} text="Resonator" size="section" />
 
