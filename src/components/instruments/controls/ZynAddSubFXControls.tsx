@@ -14,12 +14,15 @@ interface ZynAddSubFXControlsProps {
   onChange: (config: ZynAddSubFXConfig) => void;
 }
 
-const WAVE_LABELS = ['Sine', 'Tri', 'Saw', 'Sq', 'Noise', 'Voice', 'Chirp'];
-const FILTER_LABELS = ['LP', 'HP', 'BP', 'Notch', 'Peak', 'LShelf'];
+const WAVE_LABELS = ZYN_BASE_FUNCTIONS.slice(0, 7);
+const FILTER_LABELS = ZYN_FILTER_TYPES.slice(0, 6);
 const MAG_LABELS = ['Linear', 'dB', '-40dB', '-60dB'];
+/** The worklet reads an effect type or preset as number / 7 ('raw8'). */
+const EFFECT_STEPS = 7;
 const TAB_NAMES = ['ADDsynth', 'SUBsynth', 'PADsynth', 'Filter/Env', 'Effects'] as const;
 
 import { SegmentButton } from '@components/instruments/shared';
+import { ZYN_BASE_FUNCTIONS, ZYN_FILTER_TYPES } from '../curves/zynCurves';
 
 import { Button } from '../../ui/Button';
 // ============================================================================
@@ -279,30 +282,30 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
             <div className="flex flex-wrap gap-4 justify-center">
               <Knob label="Mix" value={merged.reverbWet} min={0} max={1} defaultValue={0}
                 onChange={(v) => updateParam('reverbWet', v)} color="var(--color-error)" />
-              <Knob label="Preset" value={merged.reverbSize} min={0} max={7} defaultValue={1}
-                onChange={(v) => updateParam('reverbSize', Math.round(v))} color="var(--color-error)"
+              <Knob label="Preset" value={merged.reverbSize * EFFECT_STEPS} min={0} max={7} defaultValue={1}
+                onChange={(v) => updateParam('reverbSize', Math.round(v) / EFFECT_STEPS)} color="var(--color-error)"
                 formatValue={(v) => `${Math.round(v)}`} />
             </div>
           </div>
           <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-error/20">
             <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-error">Chorus</h3>
             <div className="flex flex-wrap gap-4 justify-center">
-              <Knob label="Type" value={merged.chorusWet} min={0} max={8} defaultValue={0}
-                onChange={(v) => updateParam('chorusWet', Math.round(v))} color="var(--color-error)"
+              <Knob label="Type" value={merged.chorusWet * EFFECT_STEPS} min={0} max={8} defaultValue={0}
+                onChange={(v) => updateParam('chorusWet', Math.round(v) / EFFECT_STEPS)} color="var(--color-error)"
                 formatValue={(v) => `${Math.round(v)}`} />
-              <Knob label="Preset" value={merged.chorusRate} min={0} max={7} defaultValue={0}
-                onChange={(v) => updateParam('chorusRate', Math.round(v))} color="var(--color-error)"
+              <Knob label="Preset" value={merged.chorusRate * EFFECT_STEPS} min={0} max={7} defaultValue={0}
+                onChange={(v) => updateParam('chorusRate', Math.round(v) / EFFECT_STEPS)} color="var(--color-error)"
                 formatValue={(v) => `${Math.round(v)}`} />
             </div>
           </div>
           <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-error/20">
             <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-error">Distortion</h3>
             <div className="flex flex-wrap items-start gap-4 justify-center">
-              <Knob label="Type" value={merged.distortionWet} min={0} max={8} defaultValue={0}
-                onChange={(v) => updateParam('distortionWet', Math.round(v))} color="var(--color-error)"
+              <Knob label="Type" value={merged.distortionWet * EFFECT_STEPS} min={0} max={8} defaultValue={0}
+                onChange={(v) => updateParam('distortionWet', Math.round(v) / EFFECT_STEPS)} color="var(--color-error)"
                 formatValue={(v) => `${Math.round(v)}`} />
-              <Knob label="Preset" value={merged.distortionDrive} min={0} max={7} defaultValue={0}
-                onChange={(v) => updateParam('distortionDrive', Math.round(v))} color="var(--color-error)"
+              <Knob label="Preset" value={merged.distortionDrive * EFFECT_STEPS} min={0} max={7} defaultValue={0}
+                onChange={(v) => updateParam('distortionDrive', Math.round(v) / EFFECT_STEPS)} color="var(--color-error)"
                 formatValue={(v) => `${Math.round(v)}`} />
             </div>
           </div>

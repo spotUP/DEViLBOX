@@ -18,6 +18,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 import { RetryableStart } from '@engine/wasm/RetryableStart';
 
 // ─── Param indices (must match VL1.worklet.js setParam) ──────────────────────
@@ -328,8 +329,6 @@ export class VL1SynthEngine implements DevilboxSynth {
   private isInitialized = false;
   private pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number }> = [];
 
-  private static isWorkletLoaded = false;
-  private static workletLoadPromise: Promise<void> | null = null;
   private readonly start = new RetryableStart(() => this.initialize(), () => {
     endWorklet(this._worklet);
     this._worklet = null;
@@ -350,12 +349,7 @@ export class VL1SynthEngine implements DevilboxSynth {
     const rawContext = getDevilboxAudioContext();
     const baseUrl = import.meta.env.BASE_URL || '/';
 
-    if (!VL1SynthEngine.isWorkletLoaded) {
-      VL1SynthEngine.workletLoadPromise ??= rawContext.audioWorklet.addModule(`${baseUrl}vl1/VL1.worklet.js`)
-        .finally(() => { VL1SynthEngine.workletLoadPromise = null; });
-      await VL1SynthEngine.workletLoadPromise;
-      VL1SynthEngine.isWorkletLoaded = true;
-    }
+    await addWorkletModuleOnce(rawContext, `${baseUrl}vl1/VL1.worklet.js`);
     if (this._disposed) return;
 
     this._worklet = new AudioWorkletNode(rawContext, 'vl1-processor', {

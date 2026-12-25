@@ -46,6 +46,8 @@ export const TAL_OSC2_WAVES = ['Saw', 'Pulse', 'Triangle', 'Sine', 'Noise'] as c
 export const TAL_LFO_WAVES = ['Sine', 'Triangle', 'Saw', 'Square', 'Random Step', 'Noise'] as const;
 export const TAL_LFO1_DESTINATIONS = ['Off', 'Filter', 'Osc 1 Pitch', 'Osc 2 Pitch', 'Pulse Width', 'FM', 'LFO 2 Rate', 'Osc 1+2 Pitch'] as const;
 export const TAL_LFO2_DESTINATIONS = ['Off', 'Filter', 'Osc 1 Pitch', 'Osc 2 Pitch', 'Pan', 'Volume', 'LFO 1 Rate', 'Osc 1+2 Pitch'] as const;
+/** SynthVoice::setNoteOn: item 1 starts every note on its own pitch, 2 glides between held notes, 3 always glides. */
+export const TAL_PORTAMENTO_MODES = ['Off', 'Auto', 'Always'] as const;
 export const TAL_FREE_AD_DESTINATIONS = ['Off', 'Filter', 'Osc 1 Pitch', 'Osc 2 Pitch', 'Pulse Width', 'FM'] as const;
 
 /** AudioUtils::calcComboBoxValue: the 1-based item the engine reads from a normalised value. */

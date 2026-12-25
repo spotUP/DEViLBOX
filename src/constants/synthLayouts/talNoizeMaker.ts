@@ -1,6 +1,6 @@
 import type { SynthPanelLayout } from '@/types/synthPanel';
 import {
-  talNoizeMakerCurves, talComboOptions, TAL_FILTER_TYPES, TAL_OSC1_WAVES, TAL_OSC2_WAVES, TAL_LFO_WAVES,
+  talNoizeMakerCurves, talComboOptions, TAL_FILTER_TYPES, TAL_OSC1_WAVES, TAL_OSC2_WAVES, TAL_LFO_WAVES, TAL_PORTAMENTO_MODES,
   TAL_LFO1_DESTINATIONS, TAL_LFO2_DESTINATIONS, TAL_FREE_AD_DESTINATIONS,
 } from '@/components/instruments/curves/talNoizeMakerCurves';
 
@@ -16,9 +16,7 @@ const LFO_WAVE = talComboOptions(TAL_LFO_WAVES).map((o, i) => ({ ...o, value: St
 const LFO1_DEST = talComboOptions(TAL_LFO1_DESTINATIONS);
 const LFO2_DEST = talComboOptions(TAL_LFO2_DESTINATIONS);
 const FREE_AD_DEST = talComboOptions(TAL_FREE_AD_DESTINATIONS);
-const PORTA_MODE = [
-  { value: '0', label: 'Auto' }, { value: '1', label: 'Always' },
-];
+const PORTA_MODE = talComboOptions(TAL_PORTAMENTO_MODES);
 const FILTER_TYPE = talComboOptions(TAL_FILTER_TYPES);
 
 export const TAL_NOIZEMAKER_LAYOUT: SynthPanelLayout = {

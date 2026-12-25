@@ -12,7 +12,9 @@ import { installRealWebAudio, letEnginesStart, resolveWorkletsFromPublic, serveP
 import { fft } from '@/components/instruments/curves/spectrumMath';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 import type { ControlDescriptor } from '@/types/synthPanel';
+import { drumParamKey, REBIRTH_LAYOUTS } from '@engine/rebirthdrums/rebirthDrumLayout';
 import { FURNACE_EDITOR_SOUNDS } from './furnaceEditorSounds';
+import { PART_ON_SOUNDS } from './partOnSounds';
 
 const OUT = process.env.DEAD_CONTROLS_OUT;
 const ONLY = process.env.DEAD_CONTROLS_SYNTHS?.split(',');
@@ -64,6 +66,21 @@ function compare(a: Float32Array, b: Float32Array, from: number, to: number): Di
   return { band: +band.toFixed(2), level: +(db(eb) - db(ea)).toFixed(2), same };
 }
 
+/** How the probe's two notes are struck. `seeded`: main-thread noise repeats, so two renders of a drum can be compared. */
+interface Strike { note: string; accent?: boolean; seeded?: boolean }
+interface Sound extends Partial<Strike> { name: string; releaseAt?: number }
+
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+/** A drum reads only its own knobs, so each knob is heard on its own drum; the Accent knob on an accented bass drum. */
+const drumSounds = (kit: '808' | '909'): Array<Sound & { controls: Array<[string, unknown[]]> }> => {
+  const { groups, voices } = REBIRTH_LAYOUTS[kit];
+  return groups.flatMap((g) => g.knobs.map((knob) => {
+    const id = g.voices.find((v) => knob.key.startsWith(v)) ?? g.voices[0] ?? 'bd';
+    const midi = voices.find((v) => v.id === id)!.note;
+    return { name: id, note: `${NOTE_NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`, accent: g.voices.length === 0, seeded: true, controls: [[`rebirth${kit}.${drumParamKey(g.id, knob.key)}`, [0, 1]]] };
+  }));
+};
+
 const setPath = (base: Record<string, unknown>, path: string, value: unknown): Record<string, unknown> => {
   const [head, ...rest] = path.split('.');
   const child = base[head];
@@ -114,12 +131,19 @@ describe.skipIf(!OUT)('dead control probe', () => {
       ...(await import('@/midi/drumpadXYMap')),
       ...(await import('@constants/synthLayouts')),
       ...(await import('@constants/synthCategories/synthInfo')),
+      ...(await import('@constants/synthCategories/helpers')),
+      ...(await import('@stores/instrument/synthTypeDefaults')),
+      ...(await import('@/types/synth')),
       ...(await import('@components/instruments/editors/UnifiedInstrumentEditor')),
     };
   }, 600000);
 
-  async function render(config: InstrumentConfig, edit: (() => void) | null, releaseAt = RELEASE_AT): Promise<{ audio: Float32Array; recreated: boolean; error?: string }> {
+  async function render(config: InstrumentConfig, edit: (() => void) | null, releaseAt = RELEASE_AT, strike: Strike = { note: 'C3' }): Promise<{ audio: Float32Array; recreated: boolean; error?: string }> {
     const { Tone, engine, store } = m;
+    if (strike.seeded) {
+      let s = 0x2545f491;
+      Math.random = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
+    }
     const raw = new OfflineAudioContext(2, Math.round(SECONDS * RATE), RATE);
     const resumeRender = letEnginesStart(raw);
     const ctx = new Tone.OfflineContext(raw);
@@ -133,7 +157,8 @@ describe.skipIf(!OUT)('dead control probe', () => {
     engine.synthBus = sink;
     const inst: any = m.InstrumentFactory.createInstrument(structuredClone(config));
     if (!inst) throw new Error('factory returned null');
-    if (typeof inst.connect === 'function') inst.connect(sink);
+    // As the app: a native synth is wired by its output; its own connect() may take native nodes only.
+    if (typeof inst.connect === 'function' && !m.isDevilboxSynth(inst)) inst.connect(sink);
     else Tone.connect(inst.output, sink);
     // The engine's guards read the realtime context, which never runs here.
     engine.getSafeTime = (t: number) => Math.max(t, raw.currentTime) + 0.001;
@@ -146,7 +171,7 @@ describe.skipIf(!OUT)('dead control probe', () => {
     await audioLoadsSettled(60, 8000);
     let error: string | undefined;
     let recreated = false;
-    const note = 'C3';
+    const { note, accent } = strike;
     const now = (): InstrumentConfig => store.getState().instruments[0] ?? config;
     const run = (act: () => void) => { try { act(); } catch (e) { error = String(e).slice(0, 160); } };
     const steps = Math.floor(SECONDS / 0.02) - 1;
@@ -157,14 +182,14 @@ describe.skipIf(!OUT)('dead control probe', () => {
         ctx._currentTime = t;
         ctx.emit('tick');
         let acted = true;
-        if (k === 1) run(() => engine.triggerNoteAttack(ID, note, t, 0.8, now()));
+        if (k === 1) run(() => engine.triggerNoteAttack(ID, note, t, 0.8, now(), undefined, accent));
         else if (k === at(EDIT_AT) && edit) {
           run(edit);
           await realDelay(8);
           recreated = engine.instruments.get(key) !== inst;
           engine.instruments.set(key, inst);
         } else if (k === at(releaseAt)) run(() => engine.triggerNoteRelease(ID, note, t, now()));
-        else if (k === at(NEXT_AT)) run(() => engine.triggerNoteAttack(ID, note, t, 0.8, now()));
+        else if (k === at(NEXT_AT)) run(() => engine.triggerNoteAttack(ID, note, t, 0.8, now(), undefined, accent));
         else acted = false;
         if (acted) await realDelay(6);
         await resumeRender();
@@ -199,8 +224,11 @@ describe.skipIf(!OUT)('dead control probe', () => {
       appendFileSync(OUT! + '.begun', `${synth}\n`);
       try {
         const config = m.buildInstrumentConfig(ID, { ...m.getInitialConfig(synth), synthType: synth, type: 'synth', name: synth }) as InstrumentConfig;
+        // A catalog variant (WaveSabreSlaughter) becomes its engine type plus the variant marker, as a pick in the app does.
+        if (m.SYNTH_INFO[synth] && m.SYNTH_INFO[synth].type !== synth) m.applySynthTypeDefaults(config, synth, false);
+        if (m.BRIDGE_ONLY_SYNTH_TYPES.has(synth)) { record({ status: 'bridge', error: 'plays in the native bridge app only' }); continue; }
         // Without its loaded descriptor the factory plays a plain Tone.Synth instead, on which every own control looks dead.
-        await m.SynthRegistry.ensure(synth);
+        await m.SynthRegistry.ensure(config.synthType);
         const ref = await render(config, null);
         if (unknownType) { unknownType = false; record({ status: 'fallback', error: 'the factory does not know this type and plays a plain Synth' }); continue; }
         const again = await render(config, null);
@@ -255,13 +283,14 @@ describe.skipIf(!OUT)('dead control probe', () => {
             const root = path.split('.')[0];
             m.store.getState().updateInstrument(ID, { [root]: (setPath(now, path, v) as any)[root] });
           };
-          const measure = async (base: InstrumentConfig, todo: Array<[string, unknown[]]>, isMet: boolean, sound?: { name: string; releaseAt?: number }) => {
+          const measure = async (base: InstrumentConfig, todo: Array<[string, unknown[]]>, isMet: boolean, sound?: Sound) => {
             if (!todo.length) return [];
-            const plain = await render(base, null, sound?.releaseAt);
+            const strike = sound?.note ? { note: sound.note, accent: sound.accent, seeded: sound.seeded } : undefined;
+            const plain = await render(base, null, sound?.releaseAt, strike);
             // The same write with the value it already has: what any edit does to the sound, apart from this control.
             const first = todo[0][0];
             const own = first.split('.').reduce<any>((o, k) => o?.[k], base);
-            const same = await render(base, update(first, own), sound?.releaseAt);
+            const same = await render(base, update(first, own), sound?.releaseAt, strike);
             const ref2 = same.recreated ? plain : same;
             noop ??= { recreated: same.recreated, held: compare(plain.audio, same.audio, 0.34, 0.55), next: compare(plain.audio, same.audio, 0.6, 1.06) };
             const dead: Array<[string, unknown[]]> = [];
@@ -269,12 +298,12 @@ describe.skipIf(!OUT)('dead control probe', () => {
               let heard = false;
               for (const v of values) {
                 if (!inTime()) { truncated++; heard = true; continue; }
-                const live = await render(base, update(path, v), sound?.releaseAt);
+                const live = await render(base, update(path, v), sound?.releaseAt, strike);
                 const row: Row = { part: layout ? 'panel' : 'leaf', key: path, value: v, held: compare(ref2.audio, live.audio, 0.34, 0.55), next: compare(ref2.audio, live.audio, 0.6, 1.06), recreated: live.recreated, error: live.error };
                 if (isMet) row.met = true;
                 if (sound) row.sound = sound.name;
                 if (live.recreated || row.next.band < 1) {
-                  const built = await render(setPath(base as any, path, v) as unknown as InstrumentConfig, null, sound?.releaseAt);
+                  const built = await render(setPath(base as any, path, v) as unknown as InstrumentConfig, null, sound?.releaseAt, strike);
                   row.made = compare(plain.audio, built.audio, 0.02, 1.06);
                 }
                 if ((!live.recreated && Math.max(row.held.band, row.next.band) >= 1) || (row.made?.band ?? 0) >= 1) heard = true;
@@ -285,8 +314,17 @@ describe.skipIf(!OUT)('dead control probe', () => {
             return dead;
           };
           // A chip with its own sounds is measured through those: the general record also holds FM fields its editor does not show.
-          const dead = FURNACE_EDITOR_SOUNDS[synth] ? [] : await measure(config, targets, false);
-          await measure(met, dead, true);
+          const kit = synth === 'ReRebirth808' ? '808' : synth === 'ReRebirth909' ? '909' : undefined;
+          const dead = kit || FURNACE_EDITOR_SOUNDS[synth] ? [] : await measure(config, targets, false);
+          let left = await measure(met, dead, true);
+          const partOn = PART_ON_SOUNDS[synth];
+          for (const sound of partOn?.sounds ?? []) {
+            const base = Object.entries(sound.set).reduce<Record<string, unknown>>((c, [k, v]) => setPath(c, `${partOn.root}.${k}`, v), inst) as unknown as InstrumentConfig;
+            const own = left.filter(([path]) => sound.keys.test(path.slice(partOn.root.length + 1)));
+            const still = await measure(base, own, false, sound);
+            left = left.filter((t) => !own.includes(t) || still.includes(t));
+          }
+          for (const sound of kit ? drumSounds(kit) : []) await measure(config, sound.controls, false, sound);
           for (const sound of FURNACE_EDITOR_SOUNDS[synth] ?? []) {
             // No macros from the first factory preset: they override the fields a sound sets.
             const base = { ...config, furnace: { ...config.furnace, macros: [], ...sound.furnace } } as InstrumentConfig;

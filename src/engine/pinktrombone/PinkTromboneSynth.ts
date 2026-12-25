@@ -1,5 +1,6 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 import { RetryableStart } from '@engine/wasm/RetryableStart';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { SpeechSequencer } from '@/engine/speech/SpeechSequencer';
@@ -84,8 +85,6 @@ function denormalize(key: string, value: number): { key: string; value: number }
   }
 }
 
-let workletRegistered = false;
-
 export class PinkTromboneSynth implements DevilboxSynth {
   public readonly name: string = 'PinkTromboneSynth';
   public readonly output: GainNode;
@@ -134,10 +133,7 @@ export class PinkTromboneSynth implements DevilboxSynth {
   }
 
   private async _initWorklet(): Promise<void> {
-    if (!workletRegistered) {
-      await this.audioContext.audioWorklet.addModule('/pinktrombone/PinkTrombone.worklet.js');
-      workletRegistered = true;
-    }
+    await addWorkletModuleOnce(this.audioContext, `${import.meta.env.BASE_URL || '/'}pinktrombone/PinkTrombone.worklet.js`);
     if (this._disposed) return;
 
     this._workletNode = new AudioWorkletNode(this.audioContext, 'pink-trombone-processor', {

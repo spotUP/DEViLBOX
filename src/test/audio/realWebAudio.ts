@@ -269,8 +269,10 @@ export function resolveWorkletsFromPublic(root = process.cwd()): void {
         return original.call(this, out);
       }));
     }
-    if (typeof url !== 'string' || !url.startsWith('/')) return track(original.call(this, url));
-    const rel = url.split('?')[0];
+    // An engine may ask with the page's origin in front (CalfMono does): the same file.
+    const path = typeof url === 'string' ? url.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?=\/)/, '') : url;
+    if (typeof path !== 'string' || !path.startsWith('/')) return track(original.call(this, url));
+    const rel = path.split('?')[0];
     const source = readFileSync(join(root, 'public', rel), 'utf8');
     const out = join(outDir, rel);
     mkdirSync(dirname(out), { recursive: true });

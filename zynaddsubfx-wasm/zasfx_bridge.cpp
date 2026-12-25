@@ -142,6 +142,7 @@ enum ZasfxParam {
     P_EFX2_TYPE = 122, P_EFX2_PRESET = 123,
     P_EFX3_TYPE = 124, P_EFX3_PRESET = 125,
     P_REVERB_MIX = 126, P_ECHO_MIX = 127,
+    P_REVERB_PRESET = 128,
 
     // Voice 1: 130-135 (essential params only)
     P_ADDV1_ENABLE = 130, P_ADDV1_VOLUME = 131,
@@ -172,6 +173,7 @@ struct ZasfxInstance {
     float*  tmpR;
     int     sampleRate;
     int     bufferSize;
+    int     reverbPreset = 0; // kept here: the reverb unit exists only once its mix has left 0
     float   filtEnvSustain = 0.0f; // SUS knob, 0..127: the sustain as a share of the envelope depth
 };
 
@@ -553,7 +555,20 @@ void zasfx_set_param(void* ptr, int index, float value) {
     case P_EFX2_PRESET: if (part->partefx[1]) part->partefx[1]->changepresetrt((unsigned char)value); break;
     case P_EFX3_TYPE: if (part->partefx[2]) part->partefx[2]->changeeffectrt((int)value); break;
     case P_EFX3_PRESET: if (part->partefx[2]) part->partefx[2]->changepresetrt((unsigned char)value); break;
-    case P_REVERB_MIX: inst->master->setPsysefxvol(0, 0, (char)v); break;
+    // System effect 0 is empty after Master::defaults(), so the mix alone sent the part into nothing.
+    case P_REVERB_MIX: {
+        EffectMgr* fx = inst->master->sysefx[0];
+        if (v > 0 && fx->geteffect() == 0) {
+            fx->changeeffectrt(1); // 1 = Reverb
+            fx->changepresetrt((unsigned char)inst->reverbPreset);
+        }
+        inst->master->setPsysefxvol(0, 0, (char)v);
+        break;
+    }
+    case P_REVERB_PRESET:
+        inst->reverbPreset = (int)value;
+        if (inst->master->sysefx[0]->geteffect() == 1) inst->master->sysefx[0]->changepresetrt((unsigned char)inst->reverbPreset);
+        break;
     case P_ECHO_MIX: inst->master->setPsysefxvol(0, 1, (char)v); break;
 
     // === ADDsynth Voice 1 (130-134) ===
@@ -757,6 +772,7 @@ float zasfx_get_param(void* ptr, int index) {
     case P_EFX3_PRESET: return part->partefx[2] ? part->partefx[2]->getpreset() : 0.0f;
     // setPsysefxvol(Ppart, Pefx, v) stores Psysefxvol[Pefx][Ppart].
     case P_REVERB_MIX: return inst->master->Psysefxvol[0][0];
+    case P_REVERB_PRESET: return (float)inst->reverbPreset;
     case P_ECHO_MIX: return inst->master->Psysefxvol[1][0];
 
     case P_ADDV1_ENABLE: return voice(1) ? (voice(1)->Enabled ? 1.0f : 0.0f) : 0.0f;

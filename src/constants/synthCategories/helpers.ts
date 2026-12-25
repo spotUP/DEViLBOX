@@ -13,7 +13,7 @@ export const SONG_ONLY_SYNTH_TYPES: ReadonlySet<SynthType> = new Set<SynthType>(
 
 /** Kontakt plays only through the native bridge app, so the picker leaves it out (owner 2026-12-08);
  *  an NKS preset load still creates one. */
-const BRIDGE_ONLY_SYNTH_TYPES: ReadonlySet<SynthType> = new Set<SynthType>(['Kontakt']);
+export const BRIDGE_ONLY_SYNTH_TYPES: ReadonlySet<SynthType> = new Set<SynthType>(['Kontakt']);
 
 /** MAME chips whose emulator was never built: no source in the project, no file in public/mame, so a key is silent.
  *  The picker and the preset lists leave them out; a saved song still opens with them. */

@@ -88,7 +88,7 @@ const PARAM_MAP = [
   // ZynAddSubFX effects are preset-based: type selects the effect, preset selects variant.
   // Individual params (size, damp, rate, depth) don't have separate WASM indices.
   [126, 'uni'],    // 59: REVERB_WET -> P_REVERB_MIX
-  [121, 'raw8'],   // 60: REVERB_SIZE -> P_EFX1_PRESET (selects reverb variant 0-7)
+  [128, 'raw8'],   // 60: REVERB_SIZE -> P_REVERB_PRESET (selects reverb variant 0-7)
   null,            // 61: REVERB_DAMP (no separate WASM param — baked into preset)
   [120, 'raw8'],   // 62: CHORUS_WET -> P_EFX1_TYPE (effect slot 1 type: 0=off,1=rev,2=echo,3=chorus...)
   [123, 'raw8'],   // 63: CHORUS_RATE -> P_EFX2_PRESET (selects chorus variant)

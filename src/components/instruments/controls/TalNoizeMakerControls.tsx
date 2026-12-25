@@ -8,6 +8,10 @@ import React, { useRef, useEffect, useCallback } from 'react';
 import { ParamSection } from '../shared/ParamSection';
 import { Knob } from '@components/controls/Knob';
 import { SelectControl } from '@components/instruments/shared';
+import {
+  TAL_FILTER_TYPES, TAL_FREE_AD_DESTINATIONS, TAL_LFO1_DESTINATIONS, TAL_LFO2_DESTINATIONS, TAL_LFO_WAVES,
+  TAL_OSC1_WAVES, TAL_OSC2_WAVES, TAL_PORTAMENTO_MODES,
+} from '../curves/talNoizeMakerCurves';
 import type { TalNoizeMakerConfig } from '@/engine/tal-noizemaker/TalNoizeMakerSynth';
 import { DEFAULT_TAL_NOIZEMAKER } from '@/engine/tal-noizemaker/TalNoizeMakerSynth';
 
@@ -17,11 +21,14 @@ interface TalNoizeMakerControlsProps {
   onChange: (updates: Partial<TalNoizeMakerConfig>) => void;
 }
 
-const OSC_WAVE_NAMES = ['Saw', 'Pulse', 'Noise', 'Triangle', 'Sine'];
-const FILTER_TYPE_NAMES = ['LP24', 'LP12', 'HP', 'BP'];
-const LFO_WAVE_NAMES = ['Tri', 'Saw', 'Square', 'S&H', 'Sine'];
-const LFO_DEST_NAMES = ['Filter', 'Osc', 'PW', 'Pan'];
-const FREE_AD_DEST_NAMES = ['Filter', 'Osc', 'PW', 'Pan'];
+/** The engine reads a choice as its place between the first item (0) and the last (1), so an item number names no item. */
+const ChoiceControl: React.FC<{
+  label: string; value: number; options: readonly string[];
+  onChange: (v: number) => void;
+}> = ({ label, value, options, onChange }) => (
+  <SelectControl label={label} value={value * (options.length - 1)} options={[...options]}
+    onChange={(i) => onChange(i / (options.length - 1))} />
+);
 
 const ToggleButton: React.FC<{
   label: string; value: number;
@@ -58,7 +65,7 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
               <Knob label="Fine" value={m.osc1FineTune} min={0} max={1} color="var(--color-warning)" bipolar onChange={(v) => update('osc1FineTune', v)} />
               <Knob label="PW" value={m.osc1PW} min={0} max={1} color="var(--color-accent)" onChange={(v) => update('osc1PW', v)} />
               <Knob label="Phase" value={m.osc1Phase} min={0} max={1} color="var(--color-accent)" onChange={(v) => update('osc1Phase', v)} />
-              <SelectControl label="Wave" value={m.osc1Waveform} options={OSC_WAVE_NAMES} onChange={(v) => update('osc1Waveform', v)} />
+              <ChoiceControl label="Wave" value={m.osc1Waveform} options={TAL_OSC1_WAVES} onChange={(v) => update('osc1Waveform', v)} />
               <ToggleButton label="Sync" value={m.oscSync} onChange={(v) => update('oscSync', v)} />
             </div>
           </div>
@@ -72,7 +79,7 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
               <Knob label="Fine" value={m.osc2FineTune} min={0} max={1} color="var(--color-warning)" bipolar onChange={(v) => update('osc2FineTune', v)} />
               <Knob label="Phase" value={m.osc2Phase} min={0} max={1} color="var(--color-accent)" onChange={(v) => update('osc2Phase', v)} />
               <Knob label="FM" value={m.osc2FM} min={0} max={1} color="var(--color-accent-secondary)" onChange={(v) => update('osc2FM', v)} />
-              <SelectControl label="Wave" value={m.osc2Waveform} options={OSC_WAVE_NAMES} onChange={(v) => update('osc2Waveform', v)} />
+              <ChoiceControl label="Wave" value={m.osc2Waveform} options={TAL_OSC2_WAVES} onChange={(v) => update('osc2Waveform', v)} />
             </div>
           </div>
         </div>
@@ -97,7 +104,7 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
           <Knob label="Contour" value={m.filterContour} min={0} max={1} color="var(--color-accent-secondary)" onChange={(v) => update('filterContour', v)} />
           <Knob label="Vel Cutoff" value={m.velocityCutoff} min={0} max={1} color="var(--color-accent-secondary)" onChange={(v) => update('velocityCutoff', v)} />
           <Knob label="High Pass" value={m.highPass} min={0} max={1} color="var(--color-accent-secondary)" onChange={(v) => update('highPass', v)} />
-          <SelectControl label="Type" value={m.filterType} options={FILTER_TYPE_NAMES} onChange={(v) => update('filterType', v)} />
+          <ChoiceControl label="Type" value={m.filterType} options={TAL_FILTER_TYPES} onChange={(v) => update('filterType', v)} />
         </div>
       </ParamSection>
 
@@ -136,7 +143,7 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
             <Knob label="A" value={m.freeAdAttack} min={0} max={1} color="var(--color-warning)" onChange={(v) => update('freeAdAttack', v)} />
             <Knob label="D" value={m.freeAdDecay} min={0} max={1} color="var(--color-warning)" onChange={(v) => update('freeAdDecay', v)} />
             <Knob label="Amount" value={m.freeAdAmount} min={0} max={1} color="var(--color-warning)" onChange={(v) => update('freeAdAmount', v)} />
-            <SelectControl label="Dest" value={m.freeAdDestination} options={FREE_AD_DEST_NAMES} onChange={(v) => update('freeAdDestination', v)} />
+            <ChoiceControl label="Dest" value={m.freeAdDestination} options={TAL_FREE_AD_DESTINATIONS} onChange={(v) => update('freeAdDestination', v)} />
           </div>
         </div>
       </ParamSection>
@@ -149,9 +156,9 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
             <span className="text-text-muted font-semibold text-[11px]">LFO 1</span>
             <div className="flex flex-wrap gap-2 mt-1 items-end">
               <Knob label="Rate" value={m.lfo1Rate} min={0} max={1} color="var(--color-accent-highlight)" onChange={(v) => update('lfo1Rate', v)} />
-              <SelectControl label="Wave" value={m.lfo1Waveform} options={LFO_WAVE_NAMES} onChange={(v) => update('lfo1Waveform', v)} />
+              <ChoiceControl label="Wave" value={m.lfo1Waveform} options={TAL_LFO_WAVES} onChange={(v) => update('lfo1Waveform', v)} />
               <Knob label="Amount" value={m.lfo1Amount} min={0} max={1} color="var(--color-accent-highlight)" onChange={(v) => update('lfo1Amount', v)} />
-              <SelectControl label="Dest" value={m.lfo1Destination} options={LFO_DEST_NAMES} onChange={(v) => update('lfo1Destination', v)} />
+              <ChoiceControl label="Dest" value={m.lfo1Destination} options={TAL_LFO1_DESTINATIONS} onChange={(v) => update('lfo1Destination', v)} />
               <Knob label="Phase" value={m.lfo1Phase} min={0} max={1} color="var(--color-accent-highlight)" onChange={(v) => update('lfo1Phase', v)} />
               <ToggleButton label="Sync" value={m.lfo1Sync} onChange={(v) => update('lfo1Sync', v)} />
               <ToggleButton label="Key Trig" value={m.lfo1KeyTrigger} onChange={(v) => update('lfo1KeyTrigger', v)} />
@@ -163,9 +170,9 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
             <span className="text-text-muted font-semibold text-[11px]">LFO 2</span>
             <div className="flex flex-wrap gap-2 mt-1 items-end">
               <Knob label="Rate" value={m.lfo2Rate} min={0} max={1} color="var(--color-accent-highlight)" onChange={(v) => update('lfo2Rate', v)} />
-              <SelectControl label="Wave" value={m.lfo2Waveform} options={LFO_WAVE_NAMES} onChange={(v) => update('lfo2Waveform', v)} />
+              <ChoiceControl label="Wave" value={m.lfo2Waveform} options={TAL_LFO_WAVES} onChange={(v) => update('lfo2Waveform', v)} />
               <Knob label="Amount" value={m.lfo2Amount} min={0} max={1} color="var(--color-accent-highlight)" onChange={(v) => update('lfo2Amount', v)} />
-              <SelectControl label="Dest" value={m.lfo2Destination} options={LFO_DEST_NAMES} onChange={(v) => update('lfo2Destination', v)} />
+              <ChoiceControl label="Dest" value={m.lfo2Destination} options={TAL_LFO2_DESTINATIONS} onChange={(v) => update('lfo2Destination', v)} />
               <Knob label="Phase" value={m.lfo2Phase} min={0} max={1} color="var(--color-accent-highlight)" onChange={(v) => update('lfo2Phase', v)} />
               <ToggleButton label="Sync" value={m.lfo2Sync} onChange={(v) => update('lfo2Sync', v)} />
               <ToggleButton label="Key Trig" value={m.lfo2KeyTrigger} onChange={(v) => update('lfo2KeyTrigger', v)} />
@@ -220,7 +227,7 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
         <div className="flex flex-wrap gap-3 items-end">
           <Knob label="Volume" value={m.volume} min={0} max={1} color="var(--color-success)" onChange={(v) => update('volume', v)} />
           <Knob label="Porta" value={m.portamento} min={0} max={1} color="var(--color-accent)" onChange={(v) => update('portamento', v)} />
-          <SelectControl label="Porta Mode" value={m.portamentoMode} options={['Auto', 'Always']} onChange={(v) => update('portamentoMode', v)} />
+          <ChoiceControl label="Porta Mode" value={m.portamentoMode} options={TAL_PORTAMENTO_MODES} onChange={(v) => update('portamentoMode', v)} />
           <Knob label="Voices" value={m.voices} min={0} max={1} color="var(--color-text)"
             formatValue={(v) => String(Math.max(1, Math.round(v * 15) + 1))}
             onChange={(v) => update('voices', v)} />
