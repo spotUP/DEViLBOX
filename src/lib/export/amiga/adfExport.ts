@@ -334,12 +334,21 @@ export async function exportLiveSongAdf(): Promise<AdfResult | null> {
   return { ...disk, warnings: [...native.warnings, ...disk.warnings] };
 }
 
-/** True when the live song's native export has a player on an Amiga disk (the Export dialog shows the Amiga Disk button only then). */
+/**
+ * True when the live song's native export has a player on an Amiga disk (the Export dialog shows the Amiga Disk button only then).
+ * The dialog asks on open, so the song is told by the module it was loaded from; it is serialized only when neither
+ * that module nor the exporter's name settles it (a MOD composed here, a packed module that is saved unpacked).
+ */
 export async function adfAvailableForLiveSong(): Promise<boolean> {
-  const { exportNativeFile, nativeExportAvailableForLiveSong } = await import('../moduleExportService');
+  const { exportNativeFile, nativeExportAvailableForLiveSong, nativeExporterLabelForLiveSong } = await import('../moduleExportService');
   if (!(await nativeExportAvailableForLiveSong())) return false;
-  const native = await exportNativeFile();
-  if (!native) return false;
+  // Only exporters whose file is no Amiga module carry a label (.dbx, .fur, PxTone ...).
+  if (await nativeExporterLabelForLiveSong()) return false;
   const manifest = await (await fetch(`${import.meta.env.BASE_URL}amiga-adf/manifest.json`)).json() as AdfManifest;
-  return (adfTemplateFor(native.data, native.filename, manifest) ?? '') in manifest.templates;
+  const hasPlayer = (m: Uint8Array, name?: string) => (adfTemplateFor(m, name, manifest) ?? '') in manifest.templates;
+  const [{ storedModuleOf }, { liveTrackerSong }] = await Promise.all([import('@/lib/song/restoreFromStoredBytes'), import('@/lib/song/liveSong')]);
+  const { bytes, name } = storedModuleOf(liveTrackerSong() as unknown as Record<string, unknown>);
+  if (bytes && hasPlayer(new Uint8Array(bytes), name)) return true;
+  const native = await exportNativeFile();
+  return !!native && hasPlayer(native.data, native.filename);
 }

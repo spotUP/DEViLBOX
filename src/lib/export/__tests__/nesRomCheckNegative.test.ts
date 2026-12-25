@@ -1,11 +1,11 @@
 // Negative check for tools/nes-rom-check.ts: a capture with one changed value must be reported, an identical one must not.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { NesCapture } from '../nes/nesCapture';
 import { buildNesRom } from '../nes/nesExport';
 import { CHIP_ORDER, nesCaptureToTicks } from '../nes/nesStream';
-import { busWrites, diffWrites, mesen } from './nesMesenHarness';
+import { busWrites, diffWrites, MESEN, mesen } from './nesMesenHarness';
 
 const dir = join(import.meta.dirname, '../../../../public/nes');
 const player = { ...JSON.parse(readFileSync(join(dir, 'player.json'), 'utf8')), bytes: Uint8Array.from(readFileSync(join(dir, 'player.bin'))) };
@@ -15,7 +15,7 @@ const capture: NesCapture = {
 };
 const want = (c: NesCapture) => nesCaptureToTicks(c).map((t) => CHIP_ORDER.flatMap((ch) => (t.writes[ch] ?? []).flatMap(([a, v]) => busWrites(ch, a, v))));
 
-describe('nes-rom-check harness negative', () => {
+describe.skipIf(!existsSync(MESEN))('nes-rom-check harness negative', () => {
   it('reports a single wrong value and passes the right one', () => {
     const rom = buildNesRom([{ ntsc: capture }], player, { title: 'neg', chips: ['nes'] });
     const got = mesen(rom.rom, 8, 60, [[0x4000, 0x4013]]).writes;

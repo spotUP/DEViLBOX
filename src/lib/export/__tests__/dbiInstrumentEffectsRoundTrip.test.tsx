@@ -62,7 +62,7 @@ describe('.dbi instrument effects', () => {
     vi.doMock('@utils/audio-context', () => ({ getNativeAudioNode: () => ({ connect() {} }) }));
     vi.doMock('@engine/audio/workletKeepalive', () => ({ connectKeepalive: () => {} }));
     vi.resetModules(); // MVerbEffect and friends load fresh against the mocks above
-    vi.stubGlobal('fetch', async () => ({ arrayBuffer: async () => new ArrayBuffer(8), text: async () => '// worklet js' }));
+    vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8), text: async () => '// worklet js' }));
     vi.stubGlobal('AudioWorkletNode', class {
       sent: { paramId: number; value: number }[] = [];
       port = { onmessage: null as ((e: { data: { type: string } }) => void) | null, postMessage: (m: { type: string; paramId: number; value: number }) => { if (m.type === 'parameter') this.sent.push(m); } };

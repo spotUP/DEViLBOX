@@ -268,7 +268,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
       .catch(() => false)
       .then((available) => { if (current) setAdfAvailable(available); });
     return () => { current = false; };
-  }, [isOpen, patterns, editorMode, uadeEditableFileData]);
+  }, [isOpen, editorMode, uadeEditableFileData]); // not the patterns: an edit does not change the format
 
   // ── Shared handler: export song ─────────────────────────────────────────────
 

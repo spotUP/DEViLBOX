@@ -35,7 +35,7 @@ const exportsOf = (w: RegisterWrite[]): Record<string, string> => ({
   taym: sha(exportToTAYM(w, { ayClock: 2000000, title: 't' })),
   ym: sha(exportToYM(w, { title: 't', composer: 'c' })),
   sndh: sha(exportToSNDH(w, { title: 't', composer: 'c', ayClock: 2000000 })),
-  vgm: sha(exportToVGM(w, { ayClock: 1773400 })),
+  vgm: sha(exportToVGM(w, { ayClock: 1773400, releaseDate: '2026-12-13' })), // the tag holds today's date otherwise
   s98: sha(exportToS98(w)),
   zx: sha(Uint8Array.from(encodeFrames(captureToFrames(w, RATE)).flatMap((f) => [...f]))),
 });
