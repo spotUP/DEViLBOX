@@ -345,7 +345,7 @@ int DivPlatformVERA::dispatch(DivCommand c) {
       chan[c.chan].std.release();
       break;
     case DIV_CMD_INSTRUMENT:
-      chan[c.chan].ins=(unsigned char)c.value;
+      chan[c.chan].ins=c.value; // DEViLBOX: its own instruments start at 512, one byte turned 513 into 1
       break;
     case DIV_CMD_VOLUME:
       if (c.chan<16) {

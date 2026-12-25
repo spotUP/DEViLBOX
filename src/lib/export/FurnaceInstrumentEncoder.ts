@@ -14,13 +14,14 @@
  *     [12-15] stdOffset (uint32) - offset to STD/macro data
  *     [16-19] chipOffset (uint32) - offset to chip-specific data
  *     [20-23] sampleOffset (uint32) - offset to sample/amiga data
- *     [24-27] reserved
+ *     [24-27] waveSynthOffset (uint32) - offset to wave synth data, 0 if none
  *     [28-31] nameLen (uint32)
  *   [32-...]  name (nameLen bytes, UTF-8)
  *   [...]     FM data (if fmOffset > 0)
  *   [...]     STD/macro data
  *   [...]     Chip-specific data
  *   [...]     Sample/amiga data
+ *   [...]     Wave synth data
  */
 
 import type { FurnaceConfig, FurnaceMacro } from '@typedefs/instrument';
@@ -49,6 +50,7 @@ const DIV_INS_SU = 30;
 const DIV_INS_ESFM = 55;
 const DIV_INS_POWERNOISE = 56;
 const DIV_INS_SID2 = 63;
+export const DIV_INS_SID3 = 66;
 export const DIV_INS_ADPCMA = 37;
 export const DIV_INS_ADPCMB = 38;
 
@@ -166,6 +168,7 @@ export function resolveInsType(config: FurnaceConfig): number {
   if (config.multipcm) return DIV_INS_MULTIPCM; // 28
   if (config.soundUnit) return DIV_INS_SU;   // 30
   if (config.sid2) return DIV_INS_SID2;      // 63
+  if (config.sid3) return DIV_INS_SID3;      // 66
   if (config.powerNoiseOctave !== undefined) return DIV_INS_POWERNOISE; // 56
   // Map internal chipType to DivInstrumentType for FM and other types
   const mapped = CHIPTYPE_TO_DIV_INS[config.chipType];
@@ -201,7 +204,7 @@ export function encodeFurnaceInstrument(config: FurnaceConfig, name: string = 'I
   writer.writeUint32(0); // [12-15] stdOffset
   writer.writeUint32(0); // [16-19] chipOffset
   writer.writeUint32(0); // [20-23] sampleOffset
-  writer.writeUint32(0); // [24-27] reserved
+  writer.writeUint32(0); // [24-27] waveSynthOffset
 
   // Name length + name bytes
   const nameBytes = new TextEncoder().encode(name);
@@ -596,6 +599,35 @@ export function encodeFurnaceInstrument(config: FurnaceConfig, name: string = 'I
     );
   }
 
+  if (insType === DIV_INS_SID3 && config.sid3) {
+    // The byte layout of Furnace's "S3" instrument feature (instrument.cpp writeFeatureS3).
+    chipOffset = writer.getPosition();
+    const s3 = config.sid3;
+    const bits = (...flags: boolean[]) => flags.reduce((sum, on) => (sum << 1) | (on ? 1 : 0), 0);
+    writer.writeUint8(bits(s3.dutyIsAbs, false, false, false, s3.noiseOn, s3.pulseOn, s3.sawOn, s3.triOn));
+    for (const v of [s3.a, s3.d, s3.s, s3.sr, s3.r, s3.mixMode]) writer.writeUint8(v);
+    writer.writeUint16(s3.duty);
+    writer.writeUint8(bits(
+      s3.phaseMod, s3.specialWaveOn, s3.oneBitNoise, s3.separateNoisePitch,
+      s3.doWavetable, s3.resetDuty, s3.oscSync, s3.ringMod,
+    ));
+    for (const v of [s3.phaseModSource, s3.ringModSource, s3.syncSource, s3.specialWave, s3.phaseInv, s3.feedback]) writer.writeUint8(v);
+    const filters = s3.filters.slice(0, 4);
+    writer.writeUint8(filters.length);
+    for (const f of filters) {
+      writer.writeUint8(bits(
+        f.enabled, f.init, f.absoluteCutoff, f.bindCutoffToNote,
+        f.bindCutoffToNoteDir, f.bindCutoffOnNote, f.bindResonanceToNote, f.bindResonanceToNoteDir,
+      ));
+      writer.writeUint8(f.bindResonanceOnNote ? 0x80 : 0);
+      writer.writeUint16(f.cutoff);
+      for (const v of [
+        f.resonance, f.outputVolume, f.distortion, f.mode, f.filterMatrix,
+        f.bindCutoffToNoteStrength, f.bindCutoffToNoteCenter, f.bindResonanceToNoteStrength, f.bindResonanceToNoteCenter,
+      ]) writer.writeUint8(v);
+    }
+  }
+
   // === Sample/amiga data ===
   // Reference: FurnaceDispatchWrapper.cpp:3812-3830
   let sampleOffset = 0;
@@ -622,6 +654,20 @@ export function encodeFurnaceInstrument(config: FurnaceConfig, name: string = 'I
     }
   }
 
+  // === Wave synth data ===
+  // Reference: FurnaceDispatchWrapper.cpp readWaveSynth()
+  let waveSynthOffset = 0;
+  if (config.ws) {
+    waveSynthOffset = writer.getPosition();
+    const ws = config.ws;
+    writer.writeInt32(ws.wave1);
+    writer.writeInt32(ws.wave2);
+    writer.writeUint8(ws.rateDivider);
+    writer.writeUint8(ws.effect);
+    writer.writeUint8((ws.oneShot ? 1 : 0) | (ws.enabled ? 2 : 0) | (ws.global ? 4 : 0));
+    for (const v of [ws.speed, ws.param1, ws.param2, ws.param3, ws.param4]) writer.writeUint8(v);
+  }
+
   // Patch header with final offsets
   const totalSize = writer.getPosition();
   writer.patchUint32(totalSizePos, totalSize);
@@ -629,6 +675,7 @@ export function encodeFurnaceInstrument(config: FurnaceConfig, name: string = 'I
   writer.patchUint32(totalSizePos + 8, stdOffset);
   writer.patchUint32(totalSizePos + 12, chipOffset);
   writer.patchUint32(totalSizePos + 16, sampleOffset);
+  writer.patchUint32(totalSizePos + 20, waveSynthOffset);
 
   return writer.toUint8Array();
 }

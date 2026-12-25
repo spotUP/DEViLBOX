@@ -65,6 +65,7 @@ const PLATFORM_TO_INS_TYPE: Readonly<Record<number, number>> = {
   [FurnaceDispatchPlatform.SFX_BEEPER]: 21,
   [FurnaceDispatchPlatform.LYNX]: 23,
   [FurnaceDispatchPlatform.T6W28]: 44,
+  [FurnaceDispatchPlatform.SID3]: 66,
 };
 
 /** The chips that play wavetables (the sample chips here do so for an instrument with `amiga.useWave`). */
@@ -74,6 +75,7 @@ const WAVE_PLATFORMS: ReadonlySet<number> = new Set([
   FurnaceDispatchPlatform.NAMCO, FurnaceDispatchPlatform.NAMCO_15XX, FurnaceDispatchPlatform.NAMCO_CUS30,
   FurnaceDispatchPlatform.BUBSYS_WSG, FurnaceDispatchPlatform.X1_010, FurnaceDispatchPlatform.SOUND_UNIT,
   FurnaceDispatchPlatform.AMIGA, FurnaceDispatchPlatform.GBA_DMA, FurnaceDispatchPlatform.SNES,
+  FurnaceDispatchPlatform.SID3,
 ]);
 
 /**

@@ -37,7 +37,8 @@ import {
 type PanelProps = { config: FurnaceConfig; onChange: (u: Partial<FurnaceConfig>) => void };
 
 const SNES_DEFAULTS: Required<FurnaceSNESConfig> = { useEnv: true, gainMode: 0, gain: 127, a: 15, d: 7, s: 7, r: 0, d2: 0, sus: 0 };
-const AMIGA_DEFAULTS: FurnaceAmigaConfig = { initSample: -1, useNoteMap: false, useSample: true, useWave: false, waveLen: 32, noteMap: [] };
+/** An instrument with no record of its own plays sample 0, so its first edit must name sample 0. waveLen is stored as length - 1. */
+const AMIGA_DEFAULTS: FurnaceAmigaConfig = { initSample: 0, useNoteMap: false, useSample: true, useWave: false, waveLen: 31, noteMap: [] };
 
 const PANEL = 'bg-dark-bgSecondary border border-dark-border rounded p-3 mb-3';
 const TITLE = 'text-[10px] font-mono font-bold text-text-secondary uppercase tracking-wider';
@@ -121,6 +122,15 @@ export const SNESPanel: React.FC<PanelProps> = ({ config, onChange }) => {
   const updateAmiga = useCallback((updates: Partial<FurnaceAmigaConfig>) => {
     onChange({ amiga: { ...AMIGA_DEFAULTS, ...configRef.current.amiga, ...updates } });
   }, [onChange]);
+  /** An empty map names no sample and is silent: it starts with the instrument's sample on every note. */
+  const setUseNoteMap = (on: boolean) => {
+    const { noteMap, initSample } = { ...AMIGA_DEFAULTS, ...configRef.current.amiga };
+    const empty = !(noteMap ?? []).some((e, i) => readNoteMapEntry(e, i).map >= 0);
+    updateAmiga({
+      useNoteMap: on,
+      ...(on && empty && { noteMap: Array.from({ length: FURNACE_NOTE_COUNT }, (_, i) => ({ freq: i, map: initSample })) }),
+    });
+  };
 
   const snes = { ...SNES_DEFAULTS, ...config.snes };
   const amiga = { ...AMIGA_DEFAULTS, ...config.amiga };
@@ -160,7 +170,9 @@ export const SNESPanel: React.FC<PanelProps> = ({ config, onChange }) => {
   const mappedNotes = (amiga.noteMap ?? []).filter((e, i) => readNoteMapEntry(e, i).map >= 0).length;
   const sampleOptions = [
     { value: '-1', label: 'No sample' },
-    ...(samples ?? []).map((s, i) => ({ value: String(i), label: `${String(i).padStart(2, '0')} ${s.name || 'unnamed'}` })),
+    ...(samples?.length
+      ? samples.map((s, i) => ({ value: String(i), label: `${String(i).padStart(2, '0')} ${s.name || 'unnamed'}` }))
+      : [{ value: '0', label: '00 Built-in Test Tone' }]),
   ];
 
   return (
@@ -284,7 +296,7 @@ export const SNESPanel: React.FC<PanelProps> = ({ config, onChange }) => {
                 </div>
               )}
               <div className="flex items-center gap-2 mt-2" title="A note map plays a different sample for each note, for example a drum kit on one instrument.">
-                <Toggle label="Use Note Map" value={amiga.useNoteMap} onChange={(v) => updateAmiga({ useNoteMap: v })} size="sm" />
+                <Toggle label="Use Note Map" value={amiga.useNoteMap} onChange={setUseNoteMap} size="sm" />
                 <span className={LABEL}>Note map{amiga.useNoteMap ? `: ${mappedNotes} of ${FURNACE_NOTE_COUNT} notes have a sample` : ''}</span>
               </div>
               {amiga.useNoteMap && (

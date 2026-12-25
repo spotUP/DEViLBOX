@@ -475,7 +475,7 @@ export function parseInstrument(reader: BinaryReader): FurnaceInstrument {
           if (!inst.fm) inst.fm = { ...DEFAULT_FURNACE, operators: [], macros: [], opMacros: [], wavetables: [] };
           const s3of = reader.readUint8();
           const s3a = reader.readUint8(), s3d = reader.readUint8(), s3s = reader.readUint8(), s3sr = reader.readUint8(), s3r = reader.readUint8();
-          const s3mm = reader.readUint8(), s3du = reader.readInt16(), s3of2 = reader.readUint8();
+          const s3mm = reader.readUint8(), s3du = reader.readUint16(), s3of2 = reader.readUint8();
           const s3pms = reader.readUint8(), s3rms = reader.readUint8(), s3ss = reader.readUint8(), s3sw = reader.readUint8(), s3pi = reader.readUint8(), s3fb = reader.readUint8();
           const s3nf = reader.readUint8();
           const s3filt: any[] = [];
@@ -1784,7 +1784,7 @@ export function encodeInstrumentAsINS2(inst: FurnaceInstrument, formatVersion: n
     const lenPos = startFeature('S3');
     writeUint8((s3.triOn?1:0)|(s3.sawOn?2:0)|(s3.pulseOn?4:0)|(s3.noiseOn?8:0)|(s3.dutyIsAbs?0x80:0));
     writeUint8(s3.a??0); writeUint8(s3.d??0); writeUint8(s3.s??0); writeUint8(s3.sr??0); writeUint8(s3.r??0);
-    writeUint8(s3.mixMode??0); writeInt16(s3.duty??0);
+    writeUint8(s3.mixMode??0); writeUint16(s3.duty??0);
     writeUint8((s3.ringMod?1:0)|(s3.oscSync?2:0)|(s3.resetDuty?4:0)|(s3.doWavetable?8:0)|(s3.separateNoisePitch?0x10:0)|(s3.oneBitNoise?0x20:0)|(s3.specialWaveOn?0x40:0)|(s3.phaseMod?0x80:0));
     writeUint8(s3.phaseModSource??0); writeUint8(s3.ringModSource??0); writeUint8(s3.syncSource??0);
     writeUint8(s3.specialWave??0); writeUint8(s3.phaseInv??0); writeUint8(s3.feedback??0);

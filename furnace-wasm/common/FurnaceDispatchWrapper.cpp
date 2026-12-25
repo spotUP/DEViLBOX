@@ -2491,8 +2491,7 @@ void furnace_dispatch_set_esfm_instrument(int handle, int insIndex, unsigned cha
 }
 
 /**
- * Set Wave Synth configuration.
- * Binary format:
+ * Wave synth settings, 16 bytes:
  *   [0-3] wave1 (int)
  *   [4-7] wave2 (int)
  *   [8] rateDivider
@@ -2501,24 +2500,87 @@ void furnace_dispatch_set_esfm_instrument(int handle, int insIndex, unsigned cha
  *   [11] speed
  *   [12-15] param1-param4
  */
+static void readWaveSynth(DivInstrumentWaveSynth& ws, const unsigned char* p) {
+  memcpy(&ws.wave1, p, 4);
+  memcpy(&ws.wave2, p + 4, 4);
+  ws.rateDivider = p[8];
+  ws.effect = p[9];
+  ws.oneShot = (p[10] & 1) != 0;
+  ws.enabled = (p[10] & 2) != 0;
+  ws.global = (p[10] & 4) != 0;
+  ws.speed = p[11];
+  ws.param1 = p[12];
+  ws.param2 = p[13];
+  ws.param3 = p[14];
+  ws.param4 = p[15];
+}
+
+/**
+ * SID3 settings in the byte layout of Furnace's "S3" instrument feature
+ * (instrument.cpp readFeatureS3). `len` bounds the read; filters past it keep their defaults.
+ */
+static void readSid3(DivInstrumentSID3& s, const unsigned char* p, int len) {
+  if (len < 17) return;
+  s.dutyIsAbs = (p[0] & 0x80) != 0;
+  s.noiseOn = (p[0] & 8) != 0;
+  s.pulseOn = (p[0] & 4) != 0;
+  s.sawOn = (p[0] & 2) != 0;
+  s.triOn = (p[0] & 1) != 0;
+  s.a = p[1];
+  s.d = p[2];
+  s.s = p[3];
+  s.sr = p[4];
+  s.r = p[5];
+  s.mixMode = p[6];
+  s.duty = p[7] | (p[8] << 8);
+  s.phase_mod = (p[9] & 0x80) != 0;
+  s.specialWaveOn = (p[9] & 0x40) != 0;
+  s.oneBitNoise = (p[9] & 0x20) != 0;
+  s.separateNoisePitch = (p[9] & 0x10) != 0;
+  s.doWavetable = (p[9] & 8) != 0;
+  s.resetDuty = (p[9] & 4) != 0;
+  s.oscSync = (p[9] & 2) ? 1 : 0;
+  s.ringMod = p[9] & 1;
+  s.phase_mod_source = p[10];
+  s.ring_mod_source = p[11];
+  s.sync_source = p[12];
+  s.special_wave = p[13];
+  s.phaseInv = p[14];
+  s.feedback = p[15];
+  int numFilters = p[16];
+  for (int i = 0; i < numFilters && i < 4 && 17 + (i + 1) * 13 <= len; i++) {
+    const unsigned char* f = p + 17 + i * 13;
+    DivInstrumentSID3::Filter& filt = s.filt[i];
+    filt.enabled = (f[0] & 0x80) != 0;
+    filt.init = (f[0] & 0x40) != 0;
+    filt.absoluteCutoff = (f[0] & 0x20) != 0;
+    filt.bindCutoffToNote = (f[0] & 0x10) != 0;
+    filt.bindCutoffToNoteDir = (f[0] & 8) != 0;
+    filt.bindCutoffOnNote = (f[0] & 4) != 0;
+    filt.bindResonanceToNote = (f[0] & 2) != 0;
+    filt.bindResonanceToNoteDir = (f[0] & 1) != 0;
+    filt.bindResonanceOnNote = (f[1] & 0x80) != 0;
+    filt.cutoff = f[2] | (f[3] << 8);
+    filt.resonance = f[4];
+    filt.output_volume = f[5];
+    filt.distortion_level = f[6];
+    filt.mode = f[7];
+    filt.filter_matrix = f[8];
+    filt.bindCutoffToNoteStrength = f[9];
+    filt.bindCutoffToNoteCenter = f[10];
+    filt.bindResonanceToNoteStrength = f[11];
+    filt.bindResonanceToNoteCenter = f[12];
+  }
+}
+
+/** Set the wave synth of an instrument and keep the rest of it. Data: see readWaveSynth. */
 EMSCRIPTEN_KEEPALIVE
 void furnace_dispatch_set_wavesynth(int handle, int insIndex, unsigned char* data, int dataLen) {
   if (dataLen < 16) return;
 
-  // Get or create instrument
-  DivInstrument* ins = new DivInstrument();
-  ins->ws.wave1 = *(int*)(data);
-  ins->ws.wave2 = *(int*)(data + 4);
-  ins->ws.rateDivider = data[8];
-  ins->ws.effect = data[9];
-  ins->ws.oneShot = (data[10] & 1) != 0;
-  ins->ws.enabled = (data[10] & 2) != 0;
-  ins->ws.global = (data[10] & 4) != 0;
-  ins->ws.speed = data[11];
-  ins->ws.param1 = data[12];
-  ins->ws.param2 = data[13];
-  ins->ws.param3 = data[14];
-  ins->ws.param4 = data[15];
+  static DivEngine table;  // getIns reads the shared instrument table
+  DivInstrument* ins = new DivInstrument(*table.getIns(insIndex, DIV_INS_FM));
+  readWaveSynth(ins->ws, data);
 
   engine_set_instrument(insIndex, ins);
 }
@@ -3549,13 +3611,14 @@ void furnace_dispatch_set_5e01_instrument(int handle, int insIndex, unsigned cha
  *     [12-15] stdOffset (uint32) - offset to STD/macro data
  *     [16-19] chipOffset (uint32) - offset to chip-specific data
  *     [20-23] sampleOffset (uint32) - offset to sample/amiga data
- *     [24-27] reserved
+ *     [24-27] waveSynthOffset (uint32) - offset to wave synth data, 0 if none
  *     [28-31] nameLen (uint32)
  *   [32-...] name (nameLen bytes, UTF-8)
  *   [...] FM data (if fmOffset > 0)
  *   [...] STD/macro data
  *   [...] Chip-specific data
  *   [...] Sample/amiga data
+ *   [...] Wave synth data (16 bytes, see readWaveSynth)
  */
 EMSCRIPTEN_KEEPALIVE
 void furnace_dispatch_set_instrument_full(int handle, int insIndex, unsigned char* data, int dataLen) {
@@ -3574,6 +3637,7 @@ void furnace_dispatch_set_instrument_full(int handle, int insIndex, unsigned cha
   unsigned int stdOffset = *(unsigned int*)(data + 12);
   unsigned int chipOffset = *(unsigned int*)(data + 16);
   unsigned int sampleOffset = *(unsigned int*)(data + 20);
+  unsigned int waveSynthOffset = *(unsigned int*)(data + 24);
   unsigned int nameLen = *(unsigned int*)(data + 28);
 
   // Read name
@@ -3871,6 +3935,10 @@ void furnace_dispatch_set_instrument_full(int handle, int insIndex, unsigned cha
         break;
       }
 
+      case DIV_INS_SID3:
+        readSid3(ins->sid3, chip, dataLen - (int)chipOffset);
+        break;
+
       default:
         break;
     }
@@ -3895,6 +3963,10 @@ void furnace_dispatch_set_instrument_full(int handle, int insIndex, unsigned cha
         ins->amiga.noteMap[i].dpcmDelta = (signed char)entry[7];
       }
     }
+  }
+
+  if (waveSynthOffset > 0 && waveSynthOffset + 16 <= (unsigned int)dataLen) {
+    readWaveSynth(ins->ws, data + waveSynthOffset);
   }
 
   engine_set_instrument(insIndex, ins);
@@ -4888,6 +4960,11 @@ void furnace_dispatch_load_ins2(int insIndex, unsigned char* data, int dataLen) 
       if (featLen >= 1) {
         ins->powernoise.octave = data[pos];
       }
+      pos = featEnd;
+    }
+    // ── S3: SID3 ──
+    else if (fc0 == 'S' && fc1 == '3') {
+      readSid3(ins->sid3, data + pos, featLen);
       pos = featEnd;
     }
     // ── S2: SID2 ──

@@ -34,8 +34,9 @@ export function placeOwnWaves(
     ...(config.ws && { ws: { ...config.ws } }),
   };
   remapConfigWaves(out, Array.from(map, (to, from) => to ?? from));
-  // Without a wave macro the chip would keep wave 0 of the list, which is not this instrument's.
-  if (!out.macros.some((m) => m.code === WAVE_MACRO)) {
+  // Without a wave macro the chip would keep wave 0 of the list, which is not this instrument's. An enabled wave
+  // synth names its own waves, and a wave macro would replace its first one.
+  if (!out.ws?.enabled && !out.macros.some((m) => m.code === WAVE_MACRO)) {
     out.macros.push({ code: WAVE_MACRO, type: 0, data: [map.find((to) => to !== undefined) ?? 0], loop: -1, release: -1, mode: 0 });
   }
   return { list: placed, config: out };

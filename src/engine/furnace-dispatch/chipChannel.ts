@@ -30,7 +30,11 @@ export interface LiveChannelSource {
   previewPlatform?: number;
   chipType?: number;
   divInsType?: number;
+  sid3?: { doWavetable: boolean };
 }
+
+/** The seventh channel of the SID3, the only one with a wavetable (sid3.cpp). */
+const SID3_WAVE_CHANNEL = 6;
 
 /**
  * The chip channel a live note of this instrument plays on, or undefined when
@@ -39,6 +43,7 @@ export interface LiveChannelSource {
 export function livePreviewChannel(furnace: LiveChannelSource | undefined): number | undefined {
   if (!furnace) return undefined;
   if (typeof furnace.previewChannel === 'number') return furnace.previewChannel;
+  if (furnace.sid3) return furnace.sid3.doWavetable ? SID3_WAVE_CHANNEL : 0;
   // A loaded .fui holds its instrument type in both fields: 14 is an OPL instrument there, not a YM2610.
   if (furnace.divInsType !== undefined && furnace.divInsType !== furnace.chipType && furnace.chipType !== undefined && isOpnbChipType(furnace.chipType)) {
     return opnbFirstChannel(furnace.chipType, furnace.divInsType);

@@ -9,7 +9,7 @@
  */
 
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
-import type { FurnaceConfig, FurnaceOperatorConfig, FurnaceMacro, FurnaceAmigaConfig, FurnaceN163Config, FurnaceFDSConfig, FurnaceESFMConfig, FurnaceESFMOperatorConfig, FurnaceMultiPCMConfig, FurnaceSoundUnitConfig, FurnaceSID2Config, FurnaceES5506Config, FurnaceWaveSynthConfig, FurnaceSID3Config, FurnaceSID3Filter } from '@typedefs/instrument';
+import type { FurnaceConfig, FurnaceOperatorConfig, FurnaceMacro, FurnaceAmigaConfig, FurnaceN163Config, FurnaceFDSConfig, FurnaceESFMConfig, FurnaceESFMOperatorConfig, FurnaceMultiPCMConfig, FurnaceSoundUnitConfig, FurnaceSID2Config, FurnaceES5506Config, FurnaceWaveSynthConfig } from '@typedefs/instrument';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -46,6 +46,7 @@ import { VisualizerFrame } from '@components/visualization/VisualizerFrame';
 import { MacroListEditor } from './MacroEditor';
 import { FurnaceMacroType } from '@typedefs/instrument';
 import { SNESPanel, SNESEchoPanel } from './SNESPanels';
+import { SID3Panel } from './SID3Panel';
 import { SNES_MACRO_LABELS } from '@/lib/furnace/snesDsp';
 import { chipMacroProfile, NEOGEO_MACRO_PROFILES, macroCode } from '@/lib/furnace/chipMacroProfiles';
 import { WaveMorphPanel, appendMorphSequence, WAVE_LIST_MAX } from './wavetable';
@@ -636,7 +637,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
         <SID2Panel config={config} onChange={pushLiveUpdate} />
       )}
 
-      {config.sid3 && (<SID3Panel config={config} onChange={pushLiveUpdate} />)}
+      {(synthType === 'FurnaceSID3' || config.sid3) && (<SID3Panel config={config} onChange={pushLiveUpdate} />)}
       {config.fixedDrums != null && (<OPLDrumPanel config={config} onChange={pushLiveUpdate} />)}
 
       {/* PSG / PULSE PANEL (for other PSG chips) */}
@@ -765,7 +766,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
 
       <FurnaceWaveList />
 
-      {(category === "Wavetable" || config.wavetables.length > 0 || config.ws) && (
+      {(category === "Wavetable" || chipType === 44 /* Virtual Boy */ || config.wavetables.length > 0 || config.ws) && (
         <WaveSynthPanel config={config} onChange={pushLiveUpdate} />
       )}
 
@@ -1468,7 +1469,7 @@ const GBEnvelopeVisualization: React.FC<{
 
 const WAVE_SYNTH_DEFAULTS: FurnaceWaveSynthConfig = {
   enabled: false, wave1: 0, wave2: 0, rateDivider: 1, effect: 0,
-  oneShot: false, global: true, speed: 0, param1: 0, param2: 0, param3: 0, param4: 0,
+  oneShot: false, global: false, speed: 0, param1: 0, param2: 0, param3: 0, param4: 0,
 };
 
 const WAVE_SYNTH_SINGLE_EFFECTS = ['None', 'Invert', 'Add', 'Subtract', 'Average', 'Phase', 'Chorus'];
@@ -1477,9 +1478,11 @@ const WAVE_SYNTH_DUAL_EFFECTS = ['None (dual)', 'Wipe', 'Fade', 'Fade (ping-pong
 const WaveSynthPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceConfig>) => void }> = ({ config, onChange }) => {
   const ws = useMemo(() => ({ ...WAVE_SYNTH_DEFAULTS, ...config.ws }), [config.ws]);
 
+  const configRef = useRef(config);
+  useEffect(() => { configRef.current = config; }, [config]);
   const updateWS = useCallback((updates: Partial<FurnaceWaveSynthConfig>) => {
-    onChange({ ws: { ...WAVE_SYNTH_DEFAULTS, ...config.ws, ...updates } });
-  }, [config.ws, onChange]);
+    onChange({ ws: { ...WAVE_SYNTH_DEFAULTS, ...configRef.current.ws, ...updates } });
+  }, [onChange]);
 
   const isDual = ws.effect >= 128;
   const effectIndex = isDual ? ws.effect - 128 : ws.effect;
@@ -1510,7 +1513,7 @@ const WaveSynthPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
           <div className="flex items-center gap-2">
             <span className="text-[10px] text-text-muted font-mono">Mode:</span>
             <Button variant="default" size="sm" data-ui="button" aria-pressed={!isDual}
-              onClick={() => updateWS({ effect: effectIndex })}
+              onClick={() => updateWS({ effect: Math.min(effectIndex, WAVE_SYNTH_SINGLE_EFFECTS.length - 1) })}
               className={`px-3 py-1 text-[10px] font-mono rounded border transition-colors ${
                 !isDual
                   ? 'bg-accent-primary border-accent-primary text-text-inverse'
@@ -1596,207 +1599,6 @@ const WaveSynthPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
           </div>
         </div>
       )}
-    </div>
-  );
-};
-
-// ============================================================================
-// SID3 PANEL
-// ============================================================================
-
-const SID3_DEFAULTS: FurnaceSID3Config = {
-  triOn: false, sawOn: false, pulseOn: false, noiseOn: false,
-  dutyIsAbs: false, a: 0, d: 0, s: 0, sr: 0, r: 0,
-  mixMode: 0, duty: 0, ringMod: false, oscSync: false, phaseMod: false,
-  specialWaveOn: false, oneBitNoise: false, separateNoisePitch: false,
-  doWavetable: false, resetDuty: false,
-  phaseModSource: 0, ringModSource: 0, syncSource: 0, specialWave: 0,
-  phaseInv: 0, feedback: 0, filters: [],
-};
-
-const SID3_FILTER_DEFAULTS: FurnaceSID3Filter = {
-  enabled: false, init: false, absoluteCutoff: false,
-  bindCutoffToNote: false, bindCutoffToNoteDir: false, bindCutoffOnNote: false,
-  bindResonanceToNote: false, bindResonanceToNoteDir: false, bindResonanceOnNote: false,
-  cutoff: 0, resonance: 0, outputVolume: 0, distortion: 0, mode: 0, filterMatrix: 0,
-  bindCutoffToNoteStrength: 0, bindCutoffToNoteCenter: 0,
-  bindResonanceToNoteStrength: 0, bindResonanceToNoteCenter: 0,
-};
-
-const SID3Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceConfig>) => void }> = ({ config, onChange }) => {
-  const sid3 = useMemo(() => ({ ...SID3_DEFAULTS, ...config.sid3, filters: config.sid3?.filters ?? [] }), [config.sid3]);
-
-  const updateSID3 = useCallback((updates: Partial<FurnaceSID3Config>) => {
-    onChange({ sid3: { ...SID3_DEFAULTS, ...config.sid3, ...updates } });
-  }, [config.sid3, onChange]);
-
-  const updateFilter = useCallback((idx: number, updates: Partial<FurnaceSID3Filter>) => {
-    const filters = [...(config.sid3?.filters ?? [])];
-    filters[idx] = { ...SID3_FILTER_DEFAULTS, ...filters[idx], ...updates };
-    updateSID3({ filters });
-  }, [config.sid3, updateSID3]);
-
-  return (
-    <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
-      {/* Waveform & Modulation */}
-      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-accent-secondary/30">
-        <div className="flex items-center gap-2 mb-4">
-          <Waves size={16} className="text-accent-secondary" />
-          <h3 className="font-mono text-xs font-bold text-text-primary uppercase">SID3 Waveform</h3>
-        </div>
-
-        <div className="flex flex-wrap gap-2 mb-3">
-          {([
-            { key: 'triOn', label: 'TRI' },
-            { key: 'sawOn', label: 'SAW' },
-            { key: 'pulseOn', label: 'PULSE' },
-            { key: 'noiseOn', label: 'NOISE' },
-          ] as const).map(({ key, label }) => (
-            <Button variant="default" size="sm" data-ui="button" aria-pressed={sid3[key]}
-              key={key}
-              onClick={() => updateSID3({ [key]: !sid3[key] })}
-              className={`px-3 py-1 text-[10px] font-mono rounded border transition-colors ${
-                sid3[key]
-                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
-                  : 'bg-dark-bg border-dark-border text-text-muted hover:text-text-primary'
-              }`}
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {([
-            { key: 'ringMod', label: 'RING' },
-            { key: 'oscSync', label: 'SYNC' },
-            { key: 'phaseMod', label: 'PHASE MOD' },
-            { key: 'specialWaveOn', label: 'SPECIAL WAVE' },
-            { key: 'resetDuty', label: 'RESET DUTY' },
-            { key: 'oneBitNoise', label: '1-BIT NOISE' },
-            { key: 'doWavetable', label: 'WAVETABLE' },
-          ] as const).map(({ key, label }) => (
-            <Button variant="default" size="sm" data-ui="button" aria-pressed={sid3[key]}
-              key={key}
-              onClick={() => updateSID3({ [key]: !sid3[key] })}
-              className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
-                sid3[key]
-                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
-                  : 'bg-dark-bg border-dark-border text-text-muted'
-              }`}
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
-      </div>
-
-      {/* ADSR + SR */}
-      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-accent-secondary/30">
-        <div className="flex items-center gap-2 mb-4">
-          <Activity size={16} className="text-accent-secondary" />
-          <h3 className="font-mono text-xs font-bold text-text-primary uppercase">SID3 Envelope</h3>
-        </div>
-        <div className="flex flex-wrap justify-between gap-3">
-          <Knob label="A" value={sid3.a} min={0} max={255}
-            onChange={(v) => updateSID3({ a: Math.round(v) })}
-            size="md" color="#8b5cf6" formatValue={(v) => String(Math.round(v))} />
-          <Knob label="D" value={sid3.d} min={0} max={255}
-            onChange={(v) => updateSID3({ d: Math.round(v) })}
-            size="md" color="#7c3aed" formatValue={(v) => String(Math.round(v))} />
-          <Knob label="S" value={sid3.s} min={0} max={255}
-            onChange={(v) => updateSID3({ s: Math.round(v) })}
-            size="md" color="#6d28d9" formatValue={(v) => String(Math.round(v))} />
-          <Knob label="SR" value={sid3.sr} min={0} max={255}
-            onChange={(v) => updateSID3({ sr: Math.round(v) })}
-            size="md" color="#5b21b6" formatValue={(v) => String(Math.round(v))} />
-          <Knob label="R" value={sid3.r} min={0} max={255}
-            onChange={(v) => updateSID3({ r: Math.round(v) })}
-            size="md" color="#4c1d95" formatValue={(v) => String(Math.round(v))} />
-        </div>
-      </div>
-
-      {/* Duty, Mix, Feedback, Phase */}
-      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-accent-secondary/30">
-        <div className="flex items-center gap-2 mb-4">
-          <Settings size={16} className="text-accent-secondary" />
-          <h3 className="font-mono text-xs font-bold text-text-primary uppercase">SID3 Controls</h3>
-        </div>
-        <div className="flex flex-wrap gap-3 mb-3">
-          <Knob label="DUTY" value={sid3.duty} min={0} max={4095}
-            onChange={(v) => updateSID3({ duty: Math.round(v) })}
-            size="sm" color="#a78bfa" formatValue={(v) => String(Math.round(v))} />
-          <Knob label="MIX" value={sid3.mixMode} min={0} max={3}
-            onChange={(v) => updateSID3({ mixMode: Math.round(v) })}
-            size="sm" color="#c4b5fd" formatValue={(v) => String(Math.round(v))} />
-          <Knob label="FB" value={sid3.feedback} min={0} max={255}
-            onChange={(v) => updateSID3({ feedback: Math.round(v) })}
-            size="sm" color="#ddd6fe" formatValue={(v) => String(Math.round(v))} />
-          <Knob label="PH INV" value={sid3.phaseInv} min={0} max={15}
-            onChange={(v) => updateSID3({ phaseInv: Math.round(v) })}
-            size="sm" color="#ede9fe" formatValue={(v) => String(Math.round(v))} />
-        </div>
-
-        {/* Modulation Sources */}
-        <div className="flex flex-wrap gap-3 pt-2 border-t border-dark-border">
-          <Knob label="PM SRC" value={sid3.phaseModSource} min={0} max={7}
-            onChange={(v) => updateSID3({ phaseModSource: Math.round(v) })}
-            size="sm" color="#8b5cf6" formatValue={(v) => String(Math.round(v))} />
-          <Knob label="RM SRC" value={sid3.ringModSource} min={0} max={7}
-            onChange={(v) => updateSID3({ ringModSource: Math.round(v) })}
-            size="sm" color="#7c3aed" formatValue={(v) => String(Math.round(v))} />
-          <Knob label="SYNC SRC" value={sid3.syncSource} min={0} max={7}
-            onChange={(v) => updateSID3({ syncSource: Math.round(v) })}
-            size="sm" color="#6d28d9" formatValue={(v) => String(Math.round(v))} />
-          <Knob label="SPCL WAVE" value={sid3.specialWave} min={0} max={255}
-            onChange={(v) => updateSID3({ specialWave: Math.round(v) })}
-            size="sm" color="#5b21b6" formatValue={(v) => String(Math.round(v))} />
-        </div>
-      </div>
-
-      {/* Filters */}
-      {sid3.filters.map((filt, idx) => {
-        const f = { ...SID3_FILTER_DEFAULTS, ...filt };
-        return (
-          <div key={idx} className="bg-dark-bgSecondary p-4 rounded-lg border border-accent-secondary/30">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <Volume2 size={16} className="text-accent-secondary" />
-                <h3 className="font-mono text-xs font-bold text-text-primary uppercase">Filter {idx + 1}</h3>
-              </div>
-              <Button variant="default" size="sm" data-ui="button" aria-pressed={f.enabled}
-                onClick={() => updateFilter(idx, { enabled: !f.enabled })}
-                className={`text-[9px] font-mono px-2 py-0.5 rounded border transition-colors ${
-                  f.enabled
-                    ? 'bg-accent-primary border-accent-primary text-text-inverse'
-                    : 'bg-dark-bg border-dark-border text-text-muted'
-                }`}
-              >
-                {f.enabled ? 'ON' : 'OFF'}
-              </Button>
-            </div>
-            {f.enabled && (
-              <div className="flex flex-wrap gap-3">
-                <Knob label="CUT" value={f.cutoff} min={0} max={65535}
-                  onChange={(v) => updateFilter(idx, { cutoff: Math.round(v) })}
-                  size="sm" color="#a78bfa" formatValue={(v) => String(Math.round(v))} />
-                <Knob label="RES" value={f.resonance} min={0} max={255}
-                  onChange={(v) => updateFilter(idx, { resonance: Math.round(v) })}
-                  size="sm" color="#8b5cf6" formatValue={(v) => String(Math.round(v))} />
-                <Knob label="VOL" value={f.outputVolume} min={0} max={255}
-                  onChange={(v) => updateFilter(idx, { outputVolume: Math.round(v) })}
-                  size="sm" color="#7c3aed" formatValue={(v) => String(Math.round(v))} />
-                <Knob label="DIST" value={f.distortion} min={0} max={255}
-                  onChange={(v) => updateFilter(idx, { distortion: Math.round(v) })}
-                  size="sm" color="#6d28d9" formatValue={(v) => String(Math.round(v))} />
-                <Knob label="MODE" value={f.mode} min={0} max={15}
-                  onChange={(v) => updateFilter(idx, { mode: Math.round(v) })}
-                  size="sm" color="#5b21b6" formatValue={(v) => String(Math.round(v))} />
-              </div>
-            )}
-          </div>
-        );
-      })}
     </div>
   );
 };
