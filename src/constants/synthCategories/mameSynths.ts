@@ -323,7 +323,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEPS1SPU: {
     type: 'MAMEPS1SPU',
-    categories: [],
+    categories: ['mame-synths'],
     name: 'PlayStation SPU',
     shortName: 'PS1-SPU',
     description: 'PlayStation 1 CXD2922BQ SPU (1994) 24-voice ADPCM sampler with ADSR envelopes',

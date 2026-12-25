@@ -15,7 +15,8 @@ import type { EffectConfig, InstrumentConfig } from '@typedefs/instrument';
 afterEach(() => { cleanup(); setVibeView('editor'); });
 
 describe('module-view port gate', () => {
-  for (const synthType of MODULE_VIEW_SYNTHS) {
+  // The PlayStation SPU has a drawn panel too, without the module views
+  for (const synthType of [...MODULE_VIEW_SYNTHS, 'MAMEPS1SPU' as const]) {
     it(`${synthType}: the Faceplate view is a drawn panel (front-panel <svg>)`, () => {
       setVibeView('full');
       useInstrumentStore.setState({ instruments: [{ id: 1, name: 'Test', synthType } as InstrumentConfig] });

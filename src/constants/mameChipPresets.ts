@@ -1107,13 +1107,13 @@ export const MAME_CHIP_PRESETS: InstrumentPreset['config'][] = [
 
   // ============================================
   // MAMEPS1SPU - PlayStation 1 SPU 24-Voice ADPCM
-  // ADSR envelopes; fallback sine until ADPCM loaded
+  // Register settings; a parameter that is not named keeps its default
   // ============================================
   {
     type: 'synth',
     name: 'PS1 SPU Lead',
     synthType: 'MAMEPS1SPU',
-    parameters: { volume: 0.8 },
+    parameters: { volume: 0.8, wave: 3, attackRate: 20, decayRate: 10, sustainLevel: 12, releaseRate: 11, reverb: 1, reverbType: 2, reverbLeft: 60, reverbRight: 60 },
     effects: [],
     volume: -8,
     pan: 0,
@@ -1122,7 +1122,7 @@ export const MAME_CHIP_PRESETS: InstrumentPreset['config'][] = [
     type: 'synth',
     name: 'PS1 SPU Pad',
     synthType: 'MAMEPS1SPU',
-    parameters: { volume: 0.6 },
+    parameters: { volume: 0.6, wave: 7, attackRate: 53, decayRate: 14, sustainLevel: 12, releaseRate: 15, reverb: 1, reverbType: 4, reverbLeft: 70, reverbRight: -70 },
     effects: [],
     volume: -12,
     pan: 0,
@@ -1131,7 +1131,7 @@ export const MAME_CHIP_PRESETS: InstrumentPreset['config'][] = [
     type: 'synth',
     name: 'PS1 SPU Bass',
     synthType: 'MAMEPS1SPU',
-    parameters: { volume: 0.9 },
+    parameters: { volume: 0.9, wave: 2, transpose: -12, attackRate: 8, decayRate: 11, sustainLevel: 9, releaseRate: 9 },
     effects: [],
     volume: -6,
     pan: 0,
@@ -1140,7 +1140,7 @@ export const MAME_CHIP_PRESETS: InstrumentPreset['config'][] = [
     type: 'synth',
     name: 'PS1 SPU Pluck',
     synthType: 'MAMEPS1SPU',
-    parameters: { volume: 0.75 },
+    parameters: { volume: 0.75, wave: 4, attackRate: 4, decayRate: 11, sustainLevel: 7, sustainMode: 1, sustainDirection: 1, sustainRate: 56, releaseRate: 12 },
     effects: [],
     volume: -9,
     pan: 0,
@@ -1149,7 +1149,7 @@ export const MAME_CHIP_PRESETS: InstrumentPreset['config'][] = [
     type: 'synth',
     name: 'PS1 SPU Strings',
     synthType: 'MAMEPS1SPU',
-    parameters: { volume: 0.55 },
+    parameters: { volume: 0.55, wave: 7, attackRate: 46, decayRate: 13, sustainLevel: 13, releaseRate: 13, reverb: 1, reverbType: 3, reverbLeft: 60, reverbRight: 60 },
     effects: [],
     volume: -12,
     pan: 0,
@@ -1158,7 +1158,7 @@ export const MAME_CHIP_PRESETS: InstrumentPreset['config'][] = [
     type: 'synth',
     name: 'PS1 SPU Choir',
     synthType: 'MAMEPS1SPU',
-    parameters: { volume: 0.5 },
+    parameters: { volume: 0.5, wave: 6, attackRate: 47, decayRate: 13, sustainLevel: 13, releaseRate: 13, reverb: 1, reverbType: 4, reverbLeft: 70, reverbRight: 70 },
     effects: [],
     volume: -14,
     pan: 0,

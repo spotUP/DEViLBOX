@@ -19,6 +19,7 @@ import { HC55516Synth } from '@engine/hc55516/HC55516Synth';
 import { K054539Synth } from '@engine/k054539/K054539Synth';
 import { MEA8000Synth } from '@engine/mea8000/MEA8000Synth';
 import { RolandSASynth } from '@engine/roland_sa/RolandSASynth';
+import { PS1SPUSynth } from '@engine/ps1spu/PS1SPUSynth';
 import { S14001ASynth } from '@engine/s14001a/S14001ASynth';
 import { SCSPSynth } from '@engine/scsp/SCSPSynth';
 import { SN76477Synth } from '@engine/sn76477/SN76477Synth';
@@ -89,7 +90,7 @@ const rms = (s: Float32Array) => Math.sqrt(s.reduce((sum, v) => sum + v * v, 0) 
 // C352, ICS2115, RF5C400 and YMF271 slide in chipsPlayInTune.test.ts.
 const CHIPS: Array<[string, new () => object]> = [
   ['ASC', ASCSynth], ['Astrocade', AstrocadeSynth], ['CEM3394', CEM3394Synth], ['ES5503', ES5503Synth], ['HC55516', HC55516Synth],
-  ['MEA8000', MEA8000Synth], ['S14001A', S14001ASynth], ['SCSP', SCSPSynth], ['SN76477', SN76477Synth], ['SNKWave', SNKWaveSynth],
+  ['MEA8000', MEA8000Synth], ['PS1SPU', PS1SPUSynth], ['S14001A', S14001ASynth], ['SCSP', SCSPSynth], ['SN76477', SN76477Synth], ['SNKWave', SNKWaveSynth],
   ['TMS36XX', TMS36XXSynth], ['TMS5220', TMS5220Synth], ['UPD931', UPD931Synth], ['VASynth', VASynthSynth],
   ['Votrax', VotraxSynth], ['YMOPQ', YMOPQSynth],
 ];

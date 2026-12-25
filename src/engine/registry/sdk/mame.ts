@@ -54,7 +54,7 @@ const VOLUME_OFFSETS: Record<string, number> = {
   MAMEVotrax: 20, MAMEYMF271: 15, MAMEYMOPQ: 19, MAMEVASynth: 20,
   MAMECMI: 0,       // TBD — needs calibration once WASM is compiled
   MAMEFZPCM: 0,     // TBD
-  MAMEPS1SPU: 0,    // TBD
+  MAMEPS1SPU: 21,   // measured in ps1spuRealEngine.test.ts: C-4 at -21.8 dB RMS, the other chips near -0.5 with their offsets
   MAMEZSG2: 0,      // TBD
   MAMEKS0164: 0,    // TBD
   MAMESWP00: 0,     // TBD

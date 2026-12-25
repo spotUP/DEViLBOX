@@ -23,7 +23,7 @@ it('names a chip without an engine when its song loads, and asks for no ROM', as
   const messages = new Set<string>();
   useNotificationStore.subscribe((s) => s.notifications.forEach((n) => messages.add(n.message)));
 
-  const instruments = (['MAMEPS1SPU', 'MAMESWP20', 'MAMERolandGP'] as const).map((synthType, i) => (
+  const instruments = (['MAMESWP20', 'MAMERolandGP'] as const).map((synthType, i) => (
     { ...getInitialConfig(synthType), id: i + 1, name: `Saved ${synthType}`, synthType, effects: [] }) as InstrumentConfig);
   useInstrumentStore.setState({ instruments });
   await engine.preloadInstruments(instruments);

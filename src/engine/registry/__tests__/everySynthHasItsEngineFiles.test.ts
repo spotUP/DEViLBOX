@@ -11,7 +11,7 @@ import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 
 /** Synths without engine files: saved songs still open them, nothing offers them. This list may only shrink. */
 const WITHOUT_ENGINE: Record<string, string> = {
-  MAMEPS1SPU: '/mame/PS1SPU.worklet.js', MAMERolandGP: '/mame/RolandGP.worklet.js', MAMESWP20: '/mame/SWP20.worklet.js',
+  MAMERolandGP: '/mame/RolandGP.worklet.js', MAMESWP20: '/mame/SWP20.worklet.js',
 };
 
 const requested = new Set<string>();
