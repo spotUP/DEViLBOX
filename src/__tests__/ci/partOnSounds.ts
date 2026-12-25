@@ -23,7 +23,9 @@ export const PART_ON_SOUNDS: Record<string, { root: string; sounds: PartOnSound[
     { name: 'voice 3', set: { addVoice3Volume: 1, addVoice3Wave: 3 }, keys: /^addVoice3/ },
     { name: 'voice 4', set: { addVoice4Volume: 1, addVoice4Wave: 3 }, keys: /^addVoice4/ },
     { name: 'amp decay', set: { ampSustain: 0.3, ampDecay: 0.4 }, keys: /^amp/ },
-    { name: 'release', set: { addVoice1Wave: 3, filterCutoff: 0.4, filterEnvAmount: 0.8 }, keys: /release/i, releaseAt: 0.4 },
+    // Type 2 is the 2-pole low pass; the default type 0 is one pole and has no resonance.
+    { name: 'resonant filter', set: { addVoice1Wave: 3, filterCutoff: 0.4, filterType: 2 }, keys: /^filterResonance/ },
+    { name: 'release', set: { addVoice1Wave: 3, filterCutoff: 0.4, filterEnvAmount: 0.8, filterSustain: 1, ampRelease: 0.8 }, keys: /release/i, releaseAt: 0.4 },
     { name: 'SUB', set: { addEnable: 0, subEnable: 1 }, keys: /^sub/ },
     { name: 'PAD', set: { addEnable: 0, padEnable: 1 }, keys: /^pad/ },
     { name: 'reverb', set: { reverbWet: 0.8 }, keys: /^reverb/ },

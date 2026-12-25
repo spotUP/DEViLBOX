@@ -62,7 +62,7 @@ const PARAM_MAP = [
   [61, 'uni'],     // 36: PAD_VOLUME
   [62, 'bi'],      // 37: PAD_PANNING
   [65, 'uni'],     // 38: PAD_BANDWIDTH
-  [66, 'uni'],     // 39: PAD_BANDWIDTH_SCALE
+  [66, 'raw8'],    // 39: PAD_BANDWIDTH_SCALE -> Pbwscale, 0..7 (normal, equal Hz, 1/4, 1/2, 3/4, 1.5, double, inverse)
   null,            // 40: PAD_PROFILE_WIDTH (no separate WASM param — use padQuality)
   null,            // 41: PAD_PROFILE_STRETCH (no separate WASM param — use padQuality)
   [64, 'oct'],     // 42: PAD_OCTAVE -> P_PAD_COARSE_DETUNE

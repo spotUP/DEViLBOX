@@ -185,6 +185,10 @@ add_executable(ZynAddSubFX
 # Upstream MsgParsing.cpp calls strtol without <cstdlib>; newer emscripten libc++ no longer pulls it in transitively.
 set_source_files_properties(${ZYN_SRC}/Misc/MsgParsing.cpp PROPERTIES COMPILE_OPTIONS "-include;cstdlib")
 
+# PADnoteParameters builds its wavetables on std::threads, which abort in this build (no pthreads). WIN32 selects its
+# single-threaded path, the only use of that name in the file.
+set_source_files_properties(${ZYN_SRC}/Params/PADnoteParameters.cpp PROPERTIES COMPILE_DEFINITIONS WIN32)
+
 # Suppress warnings in third-party code
 target_compile_options(ZynAddSubFX PRIVATE
     -Wno-unused-parameter

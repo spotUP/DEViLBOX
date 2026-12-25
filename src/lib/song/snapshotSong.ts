@@ -26,6 +26,7 @@ import {
 } from '@/lib/export/exporters';
 import { useXyPadStore } from '@/stores/useXyPadStore';
 import { hasPadLanes } from '@/lib/automation/padLanes';
+import { CURRENT_SCHEMA } from '@/lib/persistence/migrations';
 import type { SavedSongFields } from './savedSong';
 import { getGridBaseline, getGridBaselineExtra, getLoadedOrder, instrumentIsEdited, sampleIsEdited } from './gridBaseline';
 
@@ -44,6 +45,7 @@ export function snapshotSong(): SavedSongFields {
   const trackerFormat = firstPattern?.importMetadata?.sourceFormat as string | undefined;
 
   return {
+    schemaVersion: CURRENT_SCHEMA,
     metadata: projectState.metadata,
     bpm: transportState.bpm,
     patterns: trackerState.patterns,

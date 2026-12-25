@@ -21,7 +21,7 @@ import type { ProjectMetadata } from '@/types/project';
 import type { MixerSnapshot } from '@stores/useMixerStore';
 import type { DubBusSettings } from '@/types/dub';
 import { needsMigration, migrateProject } from '@/lib/migration';
-import { migrateGridOctaveBias, migrateHivelyNoteNames, migrateNoteColumns, migrateSunVoxModularInstruments } from '@/lib/persistence/migrations';
+import { migrateGridOctaveBias, migrateHivelyNoteNames, migrateNoteColumns, migrateSunVoxModularInstruments, migrateZynVolumes } from '@/lib/persistence/migrations';
 import { base64ToBuffer, decodeNativeEngineFields, type SerializedCompanionFiles } from '@/lib/export/exporters';
 import { toTypedJson, fromTypedJson } from '@/lib/persistence/typedJson';
 import { restoreEmbeddedUserSoundFonts } from '@engine/fluidsynth/userSoundFonts';
@@ -34,6 +34,8 @@ import type { LauncherScene } from '@/lib/launcher/clipLauncher';
 
 /** The fields both saved shapes (SavedProject and SongExport) carry. */
 export interface SavedSongFields {
+  /** The project schema (persistence/migrations CURRENT_SCHEMA) the song was saved with; absent in .dbx files from before schema 32. */
+  schemaVersion?: number;
   metadata: ProjectMetadata;
   bpm: number;
   speed?: number;
@@ -104,6 +106,8 @@ export function savedSongToApply(data: SavedSongFields): SongToApply {
   let { patterns } = data;
   // Tagged buffers back to ArrayBuffers; untagged (old .dbx) and structured-clone data pass through.
   let instruments = fromTypedJson<SavedSongFields['instruments']>(data.instruments);
+  // Song files do not pass migrateSavedProject: this is their one numbered step. A converted project is stamped, so it is skipped.
+  if ((data.schemaVersion ?? 0) < 32) instruments = instruments.map(migrateZynVolumes);
   if (needsMigration(patterns, instruments)) {
     const migrated = migrateProject(patterns, instruments);
     patterns = migrated.patterns;

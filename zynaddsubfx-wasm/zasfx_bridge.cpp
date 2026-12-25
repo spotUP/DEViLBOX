@@ -175,6 +175,8 @@ struct ZasfxInstance {
     int     bufferSize;
     int     reverbPreset = 0; // kept here: the reverb unit exists only once its mix has left 0
     float   filtEnvSustain = 0.0f; // SUS knob, 0..127: the sustain as a share of the envelope depth
+    bool    padStale = true;       // the PADsynth wavetables do not match its controls (or were never built)
+    int     padRest = 0;           // samples since the last control turn that made them stale
 };
 
 // The filter envelope is ADSR_filter, whose sustain is fixed at the centre (converttofree: A_val -> D_val -> 64 -> R_val), so the SUS knob
@@ -215,6 +217,44 @@ static inline unsigned char clamp127(float v) {
 // Convert 0-127 to 0.0-1.0 float
 static inline float norm127(float v) {
     return (v < 0.0f) ? 0.0f : (v > 127.0f) ? 1.0f : v / 127.0f;
+}
+// ADDsynth and SUBsynth part volumes are DECIBELS in ZynAddSubFX 3.x. The bridge used to store the knob's 0..1 there, so the whole
+// knob moved the level by 1 dB. The slope is Zyn's own knob law (60 dB per 96 steps); the anchor is the level the default knob
+// (0.8) always had, 0.8 dB, so an instrument that never touched the knob keeps its level.
+static constexpr float VOL_ANCHOR_STEP = 101.6f, VOL_ANCHOR_DB = 0.8f, VOL_DB_PER_STEP = 60.0f / 96.0f;
+static inline float volumeDb(float v) {
+    const float x = (v < 0.0f) ? 0.0f : (v > 127.0f) ? 127.0f : v;
+    return VOL_ANCHOR_DB + (x - VOL_ANCHOR_STEP) * VOL_DB_PER_STEP;
+}
+static inline float volumeStep(float db) {
+    const float x = VOL_ANCHOR_STEP + (db - VOL_ANCHOR_DB) / VOL_DB_PER_STEP;
+    return (x < 0.0f) ? 0.0f : (x > 127.0f) ? 127.0f : x;
+}
+// ADDsynth voice volumes are decibels too, on Zyn's own voice law of 60 dB per 127 steps, whose lowest value, exactly -60 dB, is
+// silence (ADnote.cpp). The anchor is the level the default knob of voice 1 (full) always had, 1 dB.
+static constexpr float VOICE_FULL_DB = 1.0f, VOICE_OFF_DB = -60.0f, VOICE_DB_PER_STEP = 60.0f / 127.0f;
+static inline float voiceDb(float v) {
+    if (v <= 0.0f) return VOICE_OFF_DB;
+    return VOICE_FULL_DB + (((v > 127.0f) ? 127.0f : v) - 127.0f) * VOICE_DB_PER_STEP;
+}
+// A voice that is off reads 0, whatever its volume field holds.
+static inline float voiceStep(const ADnoteVoiceParam* voice) {
+    if (!voice || !voice->Enabled || voice->volume <= VOICE_OFF_DB) return 0.0f;
+    const float x = 127.0f + (voice->volume - VOICE_FULL_DB) / VOICE_DB_PER_STEP;
+    return (x < 0.0f) ? 0.0f : (x > 127.0f) ? 127.0f : x;
+}
+// Turning a voice up switches it on. Turning it to 0 only silences it: other voices may use it as their modulator.
+static inline void setVoiceVolume(ADnoteVoiceParam& voice, float v) {
+    voice.volume = voiceDb(v);
+    if (v > 0.0f) voice.Enabled = 1;
+}
+// PADsynth plays wavetables that only applyparameters() builds. A build is far longer than an audio block, so a turn of the
+// knobs only marks them stale; zasfx_process builds once, when the knobs have rested.
+static inline void padTurned(ZasfxInstance* inst) { inst->padStale = true; inst->padRest = 0; }
+static void buildPad(ZasfxInstance* inst) {
+    if (!getPart(inst)->kit[0].Ppadenabled || !getPAD(inst)) return;
+    getPAD(inst)->applyparameters();
+    inst->padStale = false;
 }
 // Envelope times are SECONDS in ZynAddSubFX 3.x (EnvelopeParams::A_dt, D_dt, R_dt are floats, 0..41 s); the editor's 0..127 scale
 // is Zyn's own time law dTREAL: (2^(v / 127 * 12) - 1) / 100 s. The bridge used to store the raw 0..127 as whole seconds, so the
@@ -268,6 +308,10 @@ void zasfx_destroy(void* ptr) {
 void zasfx_process(void* ptr, float* left, float* right, int nframes) {
     if (!ptr) return;
     auto* inst = (ZasfxInstance*)ptr;
+    if (inst->padStale && getPart(inst)->kit[0].Ppadenabled) {
+        inst->padRest += nframes;
+        if (inst->padRest >= inst->sampleRate / 10) buildPad(inst);
+    }
     int remaining = nframes;
     int offset = 0;
     while (remaining > 0) {
@@ -284,6 +328,8 @@ void zasfx_process(void* ptr, float* left, float* right, int nframes) {
 void zasfx_note_on(void* ptr, int note, int velocity) {
     if (!ptr) return;
     auto* inst = (ZasfxInstance*)ptr;
+    // Without any table the note would be silent; with an old one it plays that until the knobs rest.
+    if (inst->padStale && getPAD(inst) && !getPAD(inst)->sample[0].smp) buildPad(inst);
     inst->master->noteOn(0, (note_t)note, (char)velocity);
 }
 
@@ -386,7 +432,7 @@ void zasfx_set_param(void* ptr, int index, float value) {
 
     // === ADDsynth Global (10-29) ===
     case P_ADD_ENABLE: part->kit[0].Padenabled = (v > 0) ? 1 : 0; break;
-    case P_ADD_VOLUME: if (ad) ad->GlobalPar.Volume = norm127(value); break;
+    case P_ADD_VOLUME: if (ad) ad->GlobalPar.Volume = volumeDb(value); break;
     case P_ADD_PANNING: if (ad) ad->GlobalPar.PPanning = v; break;
     case P_ADD_DETUNE: if (ad) ad->GlobalPar.PDetune = (unsigned short)value; break;
     case P_ADD_COARSE_DETUNE: if (ad) ad->GlobalPar.PCoarseDetune = (unsigned short)value; break;
@@ -398,7 +444,7 @@ void zasfx_set_param(void* ptr, int index, float value) {
 
     // === ADDsynth Voice 0 (30-49) ===
     case P_ADDV0_ENABLE: if (ad) ad->VoicePar[0].Enabled = (v > 0) ? 1 : 0; break;
-    case P_ADDV0_VOLUME: if (ad) ad->VoicePar[0].volume = norm127(value); break;
+    case P_ADDV0_VOLUME: if (ad) setVoiceVolume(ad->VoicePar[0], value); break;
     case P_ADDV0_PANNING: if (ad) ad->VoicePar[0].PPanning = v; break;
     case P_ADDV0_DETUNE: if (ad) ad->VoicePar[0].PDetune = (unsigned short)value; break;
     case P_ADDV0_COARSE_DETUNE: if (ad) ad->VoicePar[0].PCoarseDetune = (unsigned short)value; break;
@@ -432,7 +478,7 @@ void zasfx_set_param(void* ptr, int index, float value) {
 
     // === SUBsynth (50-59) ===
     case P_SUB_ENABLE: part->kit[0].Psubenabled = (v > 0) ? 1 : 0; break;
-    case P_SUB_VOLUME: if (sub) sub->Volume = norm127(value); break;
+    case P_SUB_VOLUME: if (sub) sub->Volume = volumeDb(value); break;
     case P_SUB_PANNING: if (sub) sub->PPanning = v; break;
     case P_SUB_BANDWIDTH: if (sub) sub->Pbandwidth = v; break;
     case P_SUB_BWSCALE: if (sub) sub->Pbwscale = v; break;
@@ -445,19 +491,26 @@ void zasfx_set_param(void* ptr, int index, float value) {
     // === PADsynth (60-69) ===
     case P_PAD_ENABLE: if (pad) part->kit[0].Ppadenabled = (v > 0) ? 1 : 0; break;
     case P_PAD_VOLUME: if (pad) pad->PVolume = v; break;
-    case P_PAD_PANNING: if (pad) pad->PPanning = v; break;
+    case P_PAD_PANNING: if (pad) pad->PPanning = v ? v : 1; break; // 0 is Zyn's random panning, 1 is hard left
     case P_PAD_DETUNE: if (pad) pad->PDetune = (unsigned short)value; break;
     case P_PAD_COARSE_DETUNE: if (pad) pad->PCoarseDetune = (unsigned short)value; break;
-    case P_PAD_BANDWIDTH: if (pad) pad->Pbandwidth = (unsigned int)value; break;
-    case P_PAD_BW_SCALE: if (pad) pad->Pbwscale = v; break;
-    case P_PAD_QUALITY: if (pad) pad->Pquality.samplesize = v; break;
+    case P_PAD_BANDWIDTH: // Zyn's scale is 0..1000; the raw 0..127 written here before spanned less than one cent
+        if (pad) {
+            const unsigned int bandwidth = (unsigned int)(norm127(value) * 1000.0f + 0.5f);
+            if (pad->Pbandwidth != bandwidth) { pad->Pbandwidth = bandwidth; padTurned(inst); }
+        }
+        break;
+    case P_PAD_BW_SCALE: if (pad && pad->Pbwscale != v) { pad->Pbwscale = v; padTurned(inst); } break;
+    case P_PAD_QUALITY: if (pad && pad->Pquality.samplesize != v) { pad->Pquality.samplesize = v; padTurned(inst); } break;
     case P_PAD_STEREO: if (pad) pad->PStereo = (v > 63); break;
     case P_PAD_MODE:
         if (pad) {
+            const auto before = pad->Pmode;
             int m = (int)value;
             if (m == 0) pad->Pmode = PADnoteParameters::pad_mode::bandwidth;
             else if (m == 1) pad->Pmode = PADnoteParameters::pad_mode::discrete;
             else pad->Pmode = PADnoteParameters::pad_mode::continous;
+            if (pad->Pmode != before) padTurned(inst);
         }
         break;
 
@@ -573,7 +626,7 @@ void zasfx_set_param(void* ptr, int index, float value) {
 
     // === ADDsynth Voice 1 (130-134) ===
     case P_ADDV1_ENABLE: if (ad) ad->VoicePar[1].Enabled = (v > 0) ? 1 : 0; break;
-    case P_ADDV1_VOLUME: if (ad) ad->VoicePar[1].volume = norm127(value); break;
+    case P_ADDV1_VOLUME: if (ad) setVoiceVolume(ad->VoicePar[1], value); break;
     case P_ADDV1_DETUNE: if (ad) ad->VoicePar[1].PDetune = (unsigned short)value; break;
     case P_ADDV1_COARSE_DETUNE: if (ad) ad->VoicePar[1].PCoarseDetune = (unsigned short)value; break;
     case P_ADDV1_OSCIL_SHAPE:
@@ -581,7 +634,7 @@ void zasfx_set_param(void* ptr, int index, float value) {
         break;
     // === ADDsynth Voice 2 (140-144) ===
     case P_ADDV2_ENABLE: if (ad) ad->VoicePar[2].Enabled = (v > 0) ? 1 : 0; break;
-    case P_ADDV2_VOLUME: if (ad) ad->VoicePar[2].volume = norm127(value); break;
+    case P_ADDV2_VOLUME: if (ad) setVoiceVolume(ad->VoicePar[2], value); break;
     case P_ADDV2_DETUNE: if (ad) ad->VoicePar[2].PDetune = (unsigned short)value; break;
     case P_ADDV2_COARSE_DETUNE: if (ad) ad->VoicePar[2].PCoarseDetune = (unsigned short)value; break;
     case P_ADDV2_OSCIL_SHAPE:
@@ -589,7 +642,7 @@ void zasfx_set_param(void* ptr, int index, float value) {
         break;
     // === ADDsynth Voice 3 (150-154) ===
     case P_ADDV3_ENABLE: if (ad) ad->VoicePar[3].Enabled = (v > 0) ? 1 : 0; break;
-    case P_ADDV3_VOLUME: if (ad) ad->VoicePar[3].volume = norm127(value); break;
+    case P_ADDV3_VOLUME: if (ad) setVoiceVolume(ad->VoicePar[3], value); break;
     case P_ADDV3_DETUNE: if (ad) ad->VoicePar[3].PDetune = (unsigned short)value; break;
     case P_ADDV3_COARSE_DETUNE: if (ad) ad->VoicePar[3].PCoarseDetune = (unsigned short)value; break;
     case P_ADDV3_OSCIL_SHAPE:
@@ -607,6 +660,7 @@ void zasfx_set_param(void* ptr, int index, float value) {
     // === Apply parameters (for PADsynth wavetable rebuild) ===
     case P_APPLY_PARAMS:
         inst->master->applyparameters();
+        if (part->kit[0].Ppadenabled) inst->padStale = false;
         break;
     }
 }
@@ -650,7 +704,7 @@ float zasfx_get_param(void* ptr, int index) {
     case P_PORTAMENTO_THRESH: return part->ctl.portamento.pitchthresh;
 
     case P_ADD_ENABLE: return part->kit[0].Padenabled ? 1.0f : 0.0f;
-    case P_ADD_VOLUME: return ad ? ad->GlobalPar.Volume * 127.0f : 0.0f;
+    case P_ADD_VOLUME: return ad ? volumeStep(ad->GlobalPar.Volume) : 0.0f;
     case P_ADD_PANNING: return ad ? ad->GlobalPar.PPanning : 64.0f;
     case P_ADD_DETUNE: return ad ? ad->GlobalPar.PDetune : 8192.0f;
     case P_ADD_COARSE_DETUNE: return ad ? ad->GlobalPar.PCoarseDetune : 0.0f;
@@ -661,7 +715,7 @@ float zasfx_get_param(void* ptr, int index) {
     case P_ADD_PUNCH_STRETCH: return ad ? ad->GlobalPar.PPunchStretch : 0.0f;
 
     case P_ADDV0_ENABLE: return voice(0) ? (voice(0)->Enabled ? 1.0f : 0.0f) : 0.0f;
-    case P_ADDV0_VOLUME: return voice(0) ? voice(0)->volume * 127.0f : 0.0f;
+    case P_ADDV0_VOLUME: return voiceStep(voice(0));
     case P_ADDV0_PANNING: return voice(0) ? voice(0)->PPanning : 64.0f;
     case P_ADDV0_DETUNE: return voice(0) ? voice(0)->PDetune : 8192.0f;
     case P_ADDV0_COARSE_DETUNE: return voice(0) ? voice(0)->PCoarseDetune : 0.0f;
@@ -682,7 +736,7 @@ float zasfx_get_param(void* ptr, int index) {
     case P_ADDV0_DELAY: return voice(0) ? voice(0)->PDelay : 0.0f;
 
     case P_SUB_ENABLE: return part->kit[0].Psubenabled ? 1.0f : 0.0f;
-    case P_SUB_VOLUME: return sub ? sub->Volume * 127.0f : 0.0f;
+    case P_SUB_VOLUME: return sub ? volumeStep(sub->Volume) : 0.0f;
     case P_SUB_PANNING: return sub ? sub->PPanning : 64.0f;
     case P_SUB_BANDWIDTH: return sub ? sub->Pbandwidth : 0.0f;
     case P_SUB_BWSCALE: return sub ? sub->Pbwscale : 64.0f;
@@ -697,7 +751,7 @@ float zasfx_get_param(void* ptr, int index) {
     case P_PAD_PANNING: return pad ? pad->PPanning : 64.0f;
     case P_PAD_DETUNE: return pad ? pad->PDetune : 8192.0f;
     case P_PAD_COARSE_DETUNE: return pad ? pad->PCoarseDetune : 0.0f;
-    case P_PAD_BANDWIDTH: return pad ? pad->Pbandwidth : 0.0f;
+    case P_PAD_BANDWIDTH: return pad ? pad->Pbandwidth * 0.127f : 0.0f;
     case P_PAD_BW_SCALE: return pad ? pad->Pbwscale : 0.0f;
     case P_PAD_QUALITY: return pad ? pad->Pquality.samplesize : 0.0f;
     case P_PAD_STEREO: return pad ? bool127(pad->PStereo) : 127.0f;
@@ -776,17 +830,17 @@ float zasfx_get_param(void* ptr, int index) {
     case P_ECHO_MIX: return inst->master->Psysefxvol[1][0];
 
     case P_ADDV1_ENABLE: return voice(1) ? (voice(1)->Enabled ? 1.0f : 0.0f) : 0.0f;
-    case P_ADDV1_VOLUME: return voice(1) ? voice(1)->volume * 127.0f : 0.0f;
+    case P_ADDV1_VOLUME: return voiceStep(voice(1));
     case P_ADDV1_DETUNE: return voice(1) ? voice(1)->PDetune : 8192.0f;
     case P_ADDV1_COARSE_DETUNE: return voice(1) ? voice(1)->PCoarseDetune : 0.0f;
     case P_ADDV1_OSCIL_SHAPE: return oscil(1) ? oscil(1)->Pcurrentbasefunc : 0.0f;
     case P_ADDV2_ENABLE: return voice(2) ? (voice(2)->Enabled ? 1.0f : 0.0f) : 0.0f;
-    case P_ADDV2_VOLUME: return voice(2) ? voice(2)->volume * 127.0f : 0.0f;
+    case P_ADDV2_VOLUME: return voiceStep(voice(2));
     case P_ADDV2_DETUNE: return voice(2) ? voice(2)->PDetune : 8192.0f;
     case P_ADDV2_COARSE_DETUNE: return voice(2) ? voice(2)->PCoarseDetune : 0.0f;
     case P_ADDV2_OSCIL_SHAPE: return oscil(2) ? oscil(2)->Pcurrentbasefunc : 0.0f;
     case P_ADDV3_ENABLE: return voice(3) ? (voice(3)->Enabled ? 1.0f : 0.0f) : 0.0f;
-    case P_ADDV3_VOLUME: return voice(3) ? voice(3)->volume * 127.0f : 0.0f;
+    case P_ADDV3_VOLUME: return voiceStep(voice(3));
     case P_ADDV3_DETUNE: return voice(3) ? voice(3)->PDetune : 8192.0f;
     case P_ADDV3_COARSE_DETUNE: return voice(3) ? voice(3)->PCoarseDetune : 0.0f;
     case P_ADDV3_OSCIL_SHAPE: return oscil(3) ? oscil(3)->Pcurrentbasefunc : 0.0f;
@@ -843,6 +897,7 @@ int zasfx_load_preset_xml(void* ptr, const char* xml_data, int len) {
 
     // Apply non-realtime parameters (PADsynth wavetable generation etc.)
     part->applyparameters();
+    inst->padStale = !part->kit[0].Ppadenabled;
 
     return 0;
 }

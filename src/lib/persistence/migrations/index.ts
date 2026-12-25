@@ -34,7 +34,7 @@ export const MIN_LOADABLE_SCHEMA = 21;
  * every save and gates loads against it. Kept here so the migration chain and
  * the writer share one source of truth.
  */
-export const CURRENT_SCHEMA = 31;
+export const CURRENT_SCHEMA = 32;
 
 /**
  * Forward-migrate a saved project in place from `fromVersion` up to the current
@@ -109,6 +109,14 @@ export function migrateSavedProject(
   if (fromVersion < 31) {
     const mixer = (project as { mixer?: { channels?: Array<Record<string, unknown>> } }).mixer;
     if (Array.isArray(mixer?.channels)) for (const c of mixer.channels) if (c) delete c.dubRole;
+  }
+
+  // 31 -> 32: ZynAddSubFX part volumes span about 79 dB and voice volumes silent to 1 dB, instead of 1 dB each
+  //          (zynaddsubfx-wasm/zasfx_bridge.cpp, volumeDb and voiceDb). The stored values are converted to the ones that keep
+  //          the level the project was saved with. savedSongToApply does the same for song files.
+  if (fromVersion < 32) {
+    const p = project as { instruments?: object[] };
+    if (Array.isArray(p.instruments)) p.instruments = p.instruments.map(migrateZynVolumes);
   }
 
   // CZ-101 instruments carry their own patch as the string parameters `_cz101Tone` (128 tone bytes, base64) and
@@ -227,6 +235,35 @@ export function migrateSunVoxModularInstruments<I extends object>(instruments: I
     inst.sunvox = { patchData: null, patchName: typeof inst.name === 'string' ? inst.name : '', controlValues: {} };
   }
   return instruments;
+}
+
+/**
+ * ZynAddSubFX volumes saved before schema 32. The engine stored the knob value v (0..1) as v decibels; a part now reads
+ * 0.8 + (127 v - 101.6) * 0.625 decibels and a voice 1 + 60 (v - 1), so v becomes the knob position of v decibels.
+ * Voice 1 at 0 was heard (0 dB) and is converted like any value; voices 2 to 4 at 0 were switched off and stay 0.
+ * An imported .xiz stored its own volumes clamped, a part to 1 and a voice to 0, which says nothing: those values are
+ * dropped and the instrument document's own volume plays.
+ * Returns a new instrument. Not idempotent (old and new values look alike): call it only for a song below schema 32.
+ */
+export function migrateZynVolumes<I extends object>(instrument: I): I {
+  const { zynaddsubfx, zynaddsubfxXml } = (instrument ?? {}) as { zynaddsubfx?: Record<string, unknown>; zynaddsubfxXml?: string };
+  if (!zynaddsubfx) return instrument;
+  const zyn = { ...zynaddsubfx };
+  const clamped = (v: number) => Math.min(1, Math.max(0, v));
+  for (const key of ['addVolume', 'subVolume']) {
+    const v = zyn[key];
+    if (typeof v !== 'number') continue;
+    if (zynaddsubfxXml) delete zyn[key];
+    else zyn[key] = (101.6 + (clamped(v) - 0.8) / 0.625) / 127;
+  }
+  for (const voice of [1, 2, 3, 4]) {
+    const key = `addVoice${voice}Volume`;
+    const v = zyn[key];
+    if (typeof v !== 'number') continue;
+    if (v > 0 || (voice === 1 && !zynaddsubfxXml)) zyn[key] = 1 + (clamped(v) - 1) / 60;
+    else if (zynaddsubfxXml) delete zyn[key];
+  }
+  return { ...instrument, zynaddsubfx: zyn };
 }
 
 type NoteColumnPatterns = Array<{ channels: Array<{ rows: Array<Record<string, unknown> | undefined> }> }>;
