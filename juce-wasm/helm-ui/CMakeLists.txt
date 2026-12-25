@@ -6,6 +6,7 @@ set(HELM_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../third-party/helm-master")
 set(JUCE_MODULES "${CMAKE_CURRENT_SOURCE_DIR}/../../third-party/surge-xt/libs/JUCE/modules")
 set(JUCE_WASM_CONFIG "${CMAKE_CURRENT_SOURCE_DIR}/../juce-lib")
 set(JUCE_LIB "${JUCE_WASM_CONFIG}/build/libjuce-wasm.a")
+include("${JUCE_WASM_CONFIG}/RequireCurrentJuceLib.cmake")
 
 # ── mopo DSP engine (pure C++, no JUCE deps) ─────────────────────────────────
 file(GLOB MOPO_SOURCES "${HELM_ROOT}/mopo/src/*.cpp")
@@ -166,6 +167,7 @@ set(EXPORTED_FUNCS
     "_helm_ui_set_program"
     "_helm_ui_get_program_count"
     "_helm_ui_get_program_name"
+    "_helm_ui_take_bank"
     "_helm_ui_shutdown"
     "_malloc"
     "_free"
@@ -195,4 +197,8 @@ target_link_options(HelmUI PRIVATE
     "SHELL:--embed-file ${CMAKE_SOURCE_DIR}/../../third-party/helm-master/patches@/helm_patches"
     -fexceptions
     -O2
+    # File windows wait for the user and freeze the page; HelmUIBridge.cpp answers them ("Files")
+    "-Wl,--wrap=_ZN4juce11FileChooser19browseForFileToSaveEb"
+    "-Wl,--wrap=_ZN4juce11FileChooser19browseForFileToOpenEPNS_20FilePreviewComponentE"
+    "-Wl,--wrap=_ZN8LoadSave10exportBankEN4juce6StringE"
 )

@@ -9,6 +9,7 @@
  */
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { saveAs } from 'file-saver';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { HELM_PARAM_RANGES, HELM_UI_PARAM_NAMES } from '@/lib/presetImport/tables/helmParams';
 import { buildHelmParameterUpdates, HELM_PARAMETER_ORDER, type HelmPresetFile } from '../../../lib/helmPresetLoader';
@@ -32,7 +33,10 @@ interface HelmUIModule {
   _helm_ui_set_program: (p: number) => void;
   _helm_ui_get_program_count: () => number;
   _helm_ui_get_program_name: (p: number) => number;
+  _helm_ui_take_bank: (bytes: number, length: number) => void;
   _helm_ui_shutdown: () => void;
+  _malloc: (size: number) => number;
+  _free: (ptr: number) => void;
   HEAPU8: Uint8Array;
   UTF8ToString: (ptr: number) => string;
 }
@@ -275,6 +279,37 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
         eventCleanups.push(() => {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           delete (window as any)._helmUIParamCallback;
+        });
+
+        // Export and Import buttons: a download, and the file picker of the page.
+        const files = window as Window & {
+          _helmUIExportCallback?: (name: string, bytes: Uint8Array<ArrayBuffer>) => void;
+          _helmUIImportCallback?: () => void;
+        };
+        const giveBank = (bytes: Uint8Array) => {
+          if (cancelled) return;
+          const ptr = m._malloc(bytes.length);
+          m.HEAPU8.set(bytes, ptr);
+          m._helm_ui_take_bank(ptr, bytes.length);
+          m._free(ptr);
+        };
+        files._helmUIExportCallback = (name, bytes) => saveAs(new Blob([bytes]), name);
+        files._helmUIImportCallback = () => {
+          const input = document.createElement('input');
+          input.type = 'file';
+          input.accept = '.helmbank';
+          const none = new Uint8Array(0);
+          input.onchange = () => {
+            const file = input.files?.[0];
+            if (!file) return giveBank(none);
+            file.arrayBuffer().then((data) => giveBank(new Uint8Array(data)), () => giveBank(none));
+          };
+          input.oncancel = () => giveBank(none);
+          input.click();
+        };
+        eventCleanups.push(() => {
+          delete files._helmUIExportCallback;
+          delete files._helmUIImportCallback;
         });
 
         setLoaded(true);

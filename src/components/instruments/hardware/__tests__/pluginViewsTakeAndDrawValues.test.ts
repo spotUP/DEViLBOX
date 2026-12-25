@@ -45,6 +45,61 @@ describe('Helm', () => {
     expect(changedPixels(before, picture(m, 'helm'))).toBeGreaterThan(50);
     expect(reported).toEqual([]);
   }, 60000);
+
+  // In a process of its own: the old build never came back from the clicks.
+  it('hands the page an exported patch and asks it for a bank, without stopping it', () => {
+    const script = `
+      globalThis.window = globalThis;
+      const { readFileSync } = require('node:fs');
+      const JSZip = require('jszip');
+      const file = ${JSON.stringify(resolve(ROOT, 'helm/HelmUI'))};
+      const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+      (async () => {
+        const create = new Function(readFileSync(file + '.js', 'utf8') + '; return createHelmUIModule;')();
+        const m = await create({ wasmBinary: readFileSync(file + '.wasm'), print() {}, printErr() {} });
+        m._helm_ui_init();
+        m._helm_ui_tick();
+        const exported = [];
+        let asked = 0;
+        window._helmUIExportCallback = (name, bytes) => exported.push([name, bytes]);
+        window._helmUIImportCallback = () => { asked++; };
+        const click = async (x, y) => {
+          for (const step of ['move', 'down', 'up']) {
+            m['_helm_ui_on_mouse_' + step](x, y, step === 'down' ? 16 : 0);
+            await wait(30);
+            m._helm_ui_tick();
+          }
+        };
+        const give = (bytes) => {
+          const ptr = m._malloc(bytes.length);
+          m.HEAPU8.set(bytes, ptr);
+          m._helm_ui_take_bank(ptr, bytes.length);
+          m._free(ptr);
+          m._helm_ui_tick();
+        };
+        const EXPORT = [204, 60], BROWSE = [285, 62], IMPORT_BANK = [68, 479];
+        await click(...EXPORT);
+        const patch = exported.pop();
+        await click(...BROWSE);
+        await click(...IMPORT_BANK);
+        give(new Uint8Array(0)); // the picker was closed without a file
+        await click(...IMPORT_BANK);
+        const zip = new JSZip();
+        zip.file('A First Bank/Folder/Patch.helm', patch[1]);
+        give(await zip.generateAsync({ type: 'uint8array' }));
+        await click(...IMPORT_BANK); // asks again only when the bank before was taken
+        console.log(JSON.stringify({ patch: patch[0], settings: Object.keys(JSON.parse(Buffer.from(patch[1]).toString())), asked }));
+        process.exit(0);
+      })();`;
+    const run = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', timeout: 60000 });
+    expect(run.signal, 'the click never came back').toBeNull();
+    expect(run.stderr).toBe('');
+    expect(JSON.parse(run.stdout.trim().split('\n').at(-1) ?? '')).toEqual({
+      patch: expect.stringMatching(/.\.helm$/),
+      settings: expect.arrayContaining(['settings', 'patch_name']),
+      asked: 3,
+    });
+  }, 90000);
 });
 
 describe('Odin2', () => {

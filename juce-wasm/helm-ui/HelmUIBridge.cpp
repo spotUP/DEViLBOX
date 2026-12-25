@@ -37,6 +37,84 @@ static int g_fbHeight = 734;
 
 extern "C" void juce_wasm_dispatch_messages();
 
+#include "../common/WaitingCalls.h"
+
+// ── Files ──
+// Export and Import open a file window that waits for the user (see WaitingCalls.h). The page has no disk to browse:
+// an exported file goes to the page as a download, and the page asks for the file to import.
+static const char* const IMPORTED_BANK = "/import/bank.helmbank";
+static juce::File g_exported;       // the next tick hands it to the page
+static juce::String g_exportedBank; // set while a bank is exported
+
+// The result of a FileChooser is private.
+template <auto Member> struct OpenResults
+{
+    friend juce::Array<juce::URL>& resultsOf(juce::FileChooser& chooser) { return chooser.*Member; }
+};
+juce::Array<juce::URL>& resultsOf(juce::FileChooser&);
+template struct OpenResults<&juce::FileChooser::results>;
+
+static juce::String fileName(const juce::String& name, const char* otherwise)
+{
+    const auto legal = juce::File::createLegalFileName(name).trim();
+    return legal.isEmpty() ? juce::String(otherwise) : legal;
+}
+
+static void handOverExport()
+{
+    juce::MemoryBlock bytes;
+    if (g_exported.loadFileAsData(bytes))
+        EM_ASM({
+            if (typeof window !== 'undefined' && window._helmUIExportCallback)
+                window._helmUIExportCallback(UTF8ToString($0), HEAPU8.slice($1, $1 + $2));
+        }, g_exported.getFileName().toRawUTF8(), bytes.getData(), (int)bytes.getSize());
+    g_exported = juce::File();
+}
+
+extern "C" {
+
+void __real__ZN8LoadSave10exportBankEN4juce6StringE(juce::String bank);
+void __wrap__ZN8LoadSave10exportBankEN4juce6StringE(juce::String bank)
+{
+    g_exportedBank = bank;
+    __real__ZN8LoadSave10exportBankEN4juce6StringE(bank);
+    g_exportedBank.clear();
+}
+
+bool __wrap__ZN4juce11FileChooser19browseForFileToSaveEb(juce::FileChooser* chooser, bool)
+{
+    if (!g_processor) return false;
+    // Helm takes the folder and patch names from the path of the file.
+    g_exported = juce::File("/export").getChildFile(fileName(g_processor->getFolderName(), "Export"))
+                     .getChildFile(g_exportedBank.isNotEmpty()
+                                       ? fileName(g_exportedBank, "Bank") + ".helmbank"
+                                       : fileName(g_processor->getPatchName(), "Patch") + ".helm");
+    g_exported.getParentDirectory().createDirectory();
+    g_exported.deleteFile(); // Helm would write a bank behind the old one
+    resultsOf(*chooser) = juce::Array<juce::URL>(juce::URL(g_exported));
+    return true;
+}
+
+bool __wrap__ZN4juce11FileChooser19browseForFileToOpenEPNS_20FilePreviewComponentE(
+    juce::FileChooser* chooser, juce::FilePreviewComponent*)
+{
+    int answer;
+    if (answerKnown(answer))
+    {
+        if (answer != 0) resultsOf(*chooser) = juce::Array<juce::URL>(juce::URL(juce::File(IMPORTED_BANK)));
+        return answer != 0;
+    }
+    const int asked = EM_ASM_INT({
+        if (typeof window === 'undefined' || !window._helmUIImportCallback) return 0;
+        window._helmUIImportCallback();
+        return 1;
+    });
+    if (asked) questionShown();
+    return false;
+}
+
+} // extern "C"
+
 // ParamForwarder: catches JUCE param changes and sends to JS
 class ParamForwarder : public juce::AudioProcessorParameter::Listener
 {
@@ -111,6 +189,8 @@ void helm_ui_tick()
 {
     if (!g_editor || !g_framebuffer) return;
     juce_wasm_dispatch_messages();
+    if (g_sendAgain) sendClickAgain();
+    if (g_exported != juce::File()) handOverExport();
     g_processor->applyQueuedChanges();
     juce::Graphics g(*g_framebuffer);
     g.fillAll(juce::Colours::black);
@@ -143,35 +223,17 @@ static juce::ModifierKeys modsFromJS(int mods, bool isDown = false)
 
 EMSCRIPTEN_KEEPALIVE void helm_ui_on_mouse_down(int x, int y, int mods)
 {
-    if (!g_editor) return;
-    auto* peer = g_editor->getPeer();
-    if (!peer) return;
-    auto pos = juce::Point<float>((float)x / g_scale, (float)y / g_scale);
-    auto time = (juce::int64)juce::Time::currentTimeMillis();
-    peer->handleMouseEvent(juce::MouseInputSource::InputSourceType::mouse,
-                           pos, modsFromJS(mods, true), 0.0f, 0.0f, time);
+    sendButton({ { (float)x / g_scale, (float)y / g_scale }, modsFromJS(mods, true) });
 }
 
 EMSCRIPTEN_KEEPALIVE void helm_ui_on_mouse_up(int x, int y, int mods)
 {
-    if (!g_editor) return;
-    auto* peer = g_editor->getPeer();
-    if (!peer) return;
-    auto pos = juce::Point<float>((float)x / g_scale, (float)y / g_scale);
-    auto time = (juce::int64)juce::Time::currentTimeMillis();
-    peer->handleMouseEvent(juce::MouseInputSource::InputSourceType::mouse,
-                           pos, modsFromJS(mods, false), 0.0f, 0.0f, time);
+    sendButton({ { (float)x / g_scale, (float)y / g_scale }, modsFromJS(mods, false) });
 }
 
 EMSCRIPTEN_KEEPALIVE void helm_ui_on_mouse_move(int x, int y, int mods)
 {
-    if (!g_editor) return;
-    auto* peer = g_editor->getPeer();
-    if (!peer) return;
-    auto pos = juce::Point<float>((float)x / g_scale, (float)y / g_scale);
-    auto time = (juce::int64)juce::Time::currentTimeMillis();
-    peer->handleMouseEvent(juce::MouseInputSource::InputSourceType::mouse,
-                           pos, modsFromJS(mods, (mods & 16) != 0), 0.0f, 0.0f, time);
+    sendMouse({ { (float)x / g_scale, (float)y / g_scale }, modsFromJS(mods, (mods & 16) != 0) });
 }
 
 EMSCRIPTEN_KEEPALIVE void helm_ui_on_mouse_wheel(int x, int y, float dx, float dy)
@@ -231,6 +293,15 @@ EMSCRIPTEN_KEEPALIVE const char* helm_ui_get_program_name(int p) {
     strncpy(g_program_name_buf, name.toRawUTF8(), 255);
     g_program_name_buf[255] = 0;
     return g_program_name_buf;
+}
+
+// The bank file the user picked after _helmUIImportCallback; no bytes: the user picked none.
+EMSCRIPTEN_KEEPALIVE void helm_ui_take_bank(const uint8_t* bytes, int length)
+{
+    if (!g_questionOpen) return;
+    const juce::File file(IMPORTED_BANK);
+    file.getParentDirectory().createDirectory();
+    answered(length > 0 && file.replaceWithData(bytes, (size_t)length) ? 1 : 0);
 }
 
 EMSCRIPTEN_KEEPALIVE void helm_ui_shutdown()
