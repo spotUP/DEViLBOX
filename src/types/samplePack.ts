@@ -34,6 +34,8 @@ export interface SamplePack {
   sampleCount: number;
   /** Whether this pack was uploaded by the user */
   isUserUploaded?: boolean;
+  /** A SoundTracker disk: listed with the other disks, and never prefetched */
+  onDemand?: boolean;
 }
 
 export type SampleCategory =

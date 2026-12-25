@@ -36,10 +36,10 @@ export interface IFF8SVXResult {
 }
 
 // Fibonacci delta decode table (signed 4-bit → delta).
-// Nibble values 0–7 are positive deltas; 8–15 are negative (two's complement in 4 bits).
+// The codeToDelta table of the 8SVX standard, appendix C.
 const FIBONACCI: readonly number[] = [
-  0, 1, 3, 6, 10, 15, 21, 28,
-  -28, -21, -15, -10, -6, -3, -1, 0,
+  -34, -21, -13, -8, -5, -3, -2, -1,
+  0, 1, 2, 3, 5, 8, 13, 21,
 ];
 
 /** Clamp a value to the signed 8-bit range [-128, 127]. */
@@ -139,12 +139,12 @@ export function parseIFF8SVX(buffer: ArrayBuffer): IFF8SVXResult {
       case 'BODY': {
         // Raw sample data — decode based on compression flag
         if (compression === 1) {
-          // Fibonacci-delta: each input byte → 2 output samples
-          const outLen = chunkSize * 2;
+          // Fibonacci-delta: a pad byte, the start value, then each input byte → 2 output samples
+          const outLen = Math.max(0, chunkSize - 2) * 2;
           const decoded = new Int8Array(outLen);
-          let last = 0;
+          let last = view.getInt8(dataStart + 1);
           let di = 0;
-          for (let i = dataStart; i < dataEnd; i++) {
+          for (let i = dataStart + 2; i < dataEnd; i++) {
             const b = bytes[i];
             last = clamp8(last + FIBONACCI[(b >> 4) & 0xF]);
             decoded[di++] = last;

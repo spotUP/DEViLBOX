@@ -10,6 +10,7 @@ import type { SamplePack, SampleInfo, SampleCategory } from '@typedefs/samplePac
 import { Package, Search, Play, Check, Music, Disc3, Sparkles, X, Square, Upload, Folder, Trash2, Zap, FileAudio } from 'lucide-react';
 import { normalizeUrl } from '@utils/urlUtils';
 import { CACHE_NAME as SAMPLE_PACK_CACHE_NAME, STORAGE_KEY as SAMPLE_PACK_STORAGE_KEY } from '@/lib/SamplePackPrefetcher';
+import { fetchPackSample, packSampleInstrumentUrl } from '@/lib/audio/stDiskSamples';
 import { getToneEngine } from '@engine/ToneEngine';
 import { getAudioContext } from '../../audio/AudioContextSingleton';
 import type { InstrumentConfig } from '@typedefs/instrument';
@@ -19,6 +20,19 @@ import { PanelBarButtons } from '@components/layout/dock/PanelHeader';
 import { useIsCoarsePointer } from '@hooks/useBreakpoint';
 
 import { Button } from '../ui/Button';
+
+const SAMPLE_LOAD_FAILED = 'Could not load the sample. Check the internet connection and try again.';
+
+/** Samples of a category that fit the search; a search that names the pack fits all of them. */
+function matchingSamples(pack: SamplePack, category: SampleCategory, search: string): SampleInfo[] {
+  const samples = pack.samples[category] || [];
+  const query = search.trim().toLowerCase();
+  if (!query || pack.name.toLowerCase().includes(query)) return samples;
+  return samples.filter(
+    (sample) => sample.name.toLowerCase().includes(query) || sample.filename.toLowerCase().includes(query)
+  );
+}
+
 /** Returns true if the sample URL is cached in sample-packs-v1, or if the
  *  Cache API is unavailable (assume cached to avoid false positives). */
 async function isSampleCached(url: string): Promise<boolean> {
@@ -59,7 +73,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
   const currentInstrumentId = useInstrumentStore((s) => s.currentInstrumentId);
   const updateInstrument = useInstrumentStore((s) => s.updateInstrument);
   const setPreviewInstrument = useInstrumentStore((s) => s.setPreviewInstrument);
-  const { uploadZip, uploadDirectory, removeUserPack } = useSamplePackStore();
+  const { uploadZip, uploadDirectory, removeUserPack, loadStDisks } = useSamplePackStore();
   const allPacks = useAllSamplePacks();
 
   const isDrumpadMode = mode === 'drumpad';
@@ -82,6 +96,13 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
   const dirInputRef = useRef<HTMLInputElement>(null);
   const audioFileInputRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    loadStDisks().catch((error) => {
+      console.error('[SamplePackBrowser] Failed to load the sample disk list:', error);
+      notify.error('Could not load the list of SoundTracker sample disks. The other packs still work.');
+    });
+  }, [loadStDisks]);
+
   // Get primary selected sample for preview instrument
   const primarySample = React.useMemo(() => {
     if (selectedSamples.size === 0 || !selectedPack) return null;
@@ -94,16 +115,28 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
     return null;
   }, [selectedSamples, selectedPack]);
 
+  // The sound the keys play: a disk sample has to be downloaded first.
+  const [keySound, setKeySound] = useState<{ sample: SampleInfo; url: string } | null>(null);
+  useEffect(() => {
+    if (!primarySample || isDrumpadMode) return;
+    let stale = false;
+    packSampleInstrumentUrl(primarySample.url).then(
+      (url) => { if (!stale) setKeySound({ sample: primarySample, url }); },
+      (error) => console.warn('[SamplePackBrowser] No sound for the keys:', error), // the click preview tells the user
+    );
+    return () => { stale = true; };
+  }, [primarySample, isDrumpadMode]);
+
   // Sync preview instrument with primary selected sample
   const previewConfig = React.useMemo(() => {
-    if (!primarySample) return null;
+    if (!primarySample || keySound?.sample !== primarySample) return null;
     return {
       id: 999,
       name: `Preview: ${primarySample.name}`,
       type: 'sample',
       synthType: 'Sampler',
       sample: {
-        url: primarySample.url,
+        url: keySound.url,
         baseNote: 'C4',
         detune: 0,
         loop: false,
@@ -116,7 +149,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
       volume: -6,
       pan: 0,
     } as InstrumentConfig;
-  }, [primarySample]);
+  }, [primarySample, keySound]);
 
   useEffect(() => {
     if (isDrumpadMode) return;
@@ -231,17 +264,12 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
   // Get filtered samples
   const getFilteredSamples = (): SampleInfo[] => {
     if (!selectedPack) return [];
-    const samples = selectedPack.samples[activeCategory] || [];
-    if (!searchQuery.trim()) return samples;
-    const query = searchQuery.toLowerCase();
-    return samples.filter(
-      (sample) =>
-        sample.name.toLowerCase().includes(query) ||
-        sample.filename.toLowerCase().includes(query)
-    );
+    return matchingSamples(selectedPack, activeCategory, searchQuery);
   };
 
   const filteredSamples = getFilteredSamples();
+  const listedPacks = allPacks.filter((pack) =>
+    !searchQuery.trim() || pack.categories.some((category) => matchingSamples(pack, category, searchQuery).length > 0));
 
   // Selection handler
   const handleSampleClick = (sample: SampleInfo, index: number, event: React.MouseEvent) => {
@@ -299,9 +327,12 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
       setPlayingSample(sample.url);
       setIsPlaying(true);
 
+      const playUrl = await packSampleInstrumentUrl(sample.url);
+      if (previewVersionRef.current !== currentVersion || !isMountedRef.current) return;
+
       // Create and play the sample
       const player = new Tone.Player({
-        url: normalizeUrl(sample.url),
+        url: normalizeUrl(playUrl),
         onload: () => {
           // Only start if this is still the current preview
           if (previewVersionRef.current === currentVersion) {
@@ -321,7 +352,8 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
     } catch (error) {
       console.error('Error previewing sample:', error);
       // Only update state if this is still the current preview
-      if (previewVersionRef.current === currentVersion) {
+      if (previewVersionRef.current === currentVersion && isMountedRef.current) {
+        notify.error(SAMPLE_LOAD_FAILED);
         setIsPlaying(false);
         setPlayingSample(null);
       }
@@ -330,6 +362,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
 
   // Stop preview
   const stopPreview = () => {
+    previewVersionRef.current++; // a sample still downloading must not start
     if (playerRef.current) {
       playerRef.current.stop();
       playerRef.current.dispose();
@@ -360,6 +393,22 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
       }
     }
 
+    // Every sound first, so a failed download changes no instrument. Four downloads at a time.
+    const sampleUrls: string[] = [];
+    setIsDecoding(true);
+    try {
+      for (let i = 0; i < samplesToLoad.length; i += 4) {
+        sampleUrls.push(...await Promise.all(samplesToLoad.slice(i, i + 4).map((s) => packSampleInstrumentUrl(s.url))));
+      }
+    } catch (error) {
+      console.error('[SamplePackBrowser] Failed to load samples:', error);
+      notify.error(SAMPLE_LOAD_FAILED);
+      return;
+    } finally {
+      if (isMountedRef.current) setIsDecoding(false);
+    }
+    if (!isMountedRef.current) return; // closed during the download
+
     const { createInstrument, getInstrument } = useInstrumentStore.getState();
     const first = samplesToLoad[0];
 
@@ -375,7 +424,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
         name: first.name,
         synthType: 'Sampler',
         sample: {
-          url: first.url,
+          url: sampleUrls[0],
           baseNote: 'C4',
           detune: 0,
           loop: false,
@@ -396,7 +445,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
         name: first.name,
         synthType: 'Sampler',
         sample: {
-          url: first.url,
+          url: sampleUrls[0],
           baseNote: 'C4',
           detune: 0,
           loop: false,
@@ -427,7 +476,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
           name: s.name,
           synthType: 'Sampler',
           sample: {
-            url: s.url,
+            url: sampleUrls[i],
             baseNote: 'C4',
             detune: 0,
             loop: false,
@@ -480,9 +529,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
     setIsDecoding(true);
     try {
       const audioContext = getAudioContext();
-      const resp = await fetch(normalizeUrl(sampleInfo.url));
-      if (!resp.ok) throw new Error(`Failed to fetch sample: ${resp.status}`);
-      const arrayBuffer = await resp.arrayBuffer();
+      const arrayBuffer = await fetchPackSample(sampleInfo.url);
       const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
 
       const sampleData: SampleData = {
@@ -498,7 +545,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
       onClose();
     } catch (error) {
       console.error('[SamplePackBrowser] Failed to decode sample:', error);
-      alert('Failed to load sample. Please try again.');
+      notify.error(SAMPLE_LOAD_FAILED);
     } finally {
       if (isMountedRef.current) setIsDecoding(false);
     }
@@ -751,7 +798,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
               <h3 className="text-ft2-text font-medium text-[11px]">Available packs</h3>
             </div>
             <div className="flex-1 overflow-y-auto scroll-list p-2 scrollbar-ft2">
-              {allPacks.map((pack: SamplePack) => {
+              {listedPacks.map((pack: SamplePack) => {
                 const isSelected = selectedPack?.id === pack.id;
                 return (
                   // The delete button is a sibling of the row button, never inside it.
@@ -762,9 +809,11 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
                       title={`${pack.name}, by ${pack.author}`}
                       onClick={() => {
                         setSelectedPack(pack);
-                        // Reset to first available category
+                        setSelectedSamples(new Set());
+                        setLastSelectedIndex(null);
+                        // Reset to the first category with something to show
                         if (pack.categories.length > 0) {
-                          setActiveCategory(pack.categories[0]);
+                          setActiveCategory(pack.categories.find((c) => matchingSamples(pack, c, searchQuery).length > 0) ?? pack.categories[0]);
                         }
                       }}
                       className={`w-full gap-2 p-2 rounded border text-left ${pack.isUserUploaded ? 'pr-8' : ''} ${
@@ -857,7 +906,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
                         setSelectedSamples(new Set());
                         setLastSelectedIndex(null);
                       }}
-                      placeholder="Search samples..."
+                      placeholder="Search packs and samples..."
                       className="w-full pl-10 pr-4 py-2 bg-ft2-bg border border-ft2-border text-ft2-text rounded focus:border-ft2-highlight focus:outline-none"
                     />
                   </div>

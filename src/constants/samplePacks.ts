@@ -369,6 +369,16 @@ export const CASIO_MT40_PACK: SamplePack = {
 // Classic Amiga tracker sounds - 126 samples
 // ============================================================================
 
+/** The files of ST-01 and ST-02 lie in one folder, without a folder per category. */
+function stSampleInfo(filename: string, category: SampleCategory, basePath: string): SampleInfo {
+  return {
+    filename,
+    name: filename.replace(/\.wav$/i, ''),
+    category,
+    url: normalizeUrl(`${basePath}/${encodeURIComponent(filename)}`),
+  };
+}
+
 const ST01_BASE_PATH = 'data/samples/packs/st-01';
 
 const ST01_KICKS = ['BassDrum1.wav', 'BassDrum2.wav', 'BassDrum3.wav', 'BassDrum4.wav'];
@@ -405,26 +415,27 @@ const ST01_LEADS = [
 
 export const ST01_PACK: SamplePack = {
   id: 'st-01',
-  name: 'ST-01 (Ami-Sampler)',
+  name: 'ST-01',
   author: 'Unknown',
-  description: 'Classic Amiga tracker sounds from the Ami-Sampler VST. 126 samples including drums, basses, strings, leads and more. Perfect for classic tracker music and chiptune.',
+  description: 'Amiga sample disk ST-01 for SoundTracker and ProTracker. Drums, basses, strings and leads. Source: archive.org/details/AmigaSTXX',
   basePath: ST01_BASE_PATH,
   categories: ['kicks', 'snares', 'claps', 'hihats', 'percussion', 'bass', 'leads', 'pads'],
   samples: {
-    kicks: ST01_KICKS.map(f => createSampleInfo(f, 'kicks', ST01_BASE_PATH)),
-    snares: ST01_SNARES.map(f => createSampleInfo(f, 'snares', ST01_BASE_PATH)),
-    claps: ST01_CLAPS.map(f => createSampleInfo(f, 'claps', ST01_BASE_PATH)),
-    hihats: ST01_HIHATS.map(f => createSampleInfo(f, 'hihats', ST01_BASE_PATH)),
-    percussion: ST01_PERCUSSION.map(f => createSampleInfo(f, 'percussion', ST01_BASE_PATH)),
-    bass: ST01_BASS.map(f => createSampleInfo(f, 'bass', ST01_BASE_PATH)),
-    leads: ST01_LEADS.map(f => createSampleInfo(f, 'leads', ST01_BASE_PATH)),
-    pads: ST01_STRINGS.map(f => createSampleInfo(f, 'pads', ST01_BASE_PATH)),
+    kicks: ST01_KICKS.map(f => stSampleInfo(f, 'kicks', ST01_BASE_PATH)),
+    snares: ST01_SNARES.map(f => stSampleInfo(f, 'snares', ST01_BASE_PATH)),
+    claps: ST01_CLAPS.map(f => stSampleInfo(f, 'claps', ST01_BASE_PATH)),
+    hihats: ST01_HIHATS.map(f => stSampleInfo(f, 'hihats', ST01_BASE_PATH)),
+    percussion: ST01_PERCUSSION.map(f => stSampleInfo(f, 'percussion', ST01_BASE_PATH)),
+    bass: ST01_BASS.map(f => stSampleInfo(f, 'bass', ST01_BASE_PATH)),
+    leads: ST01_LEADS.map(f => stSampleInfo(f, 'leads', ST01_BASE_PATH)),
+    pads: ST01_STRINGS.map(f => stSampleInfo(f, 'pads', ST01_BASE_PATH)),
     fx: [],
     loops: [],
     vocals: [],
     other: [],
   },
   sampleCount: 126,
+  onDemand: true,
 };
 
 // ============================================================================
@@ -467,19 +478,19 @@ const ST02_LEADS = [
 
 export const ST02_PACK: SamplePack = {
   id: 'st-02',
-  name: 'ST-02 (Ami-Sampler)',
+  name: 'ST-02',
   author: 'Unknown',
-  description: 'More classic Amiga tracker sounds from the Ami-Sampler VST. 121 samples including Kermit vocals, percussion, basses and melodic instruments. Great for tracker music.',
+  description: 'Amiga sample disk ST-02 for SoundTracker and ProTracker. Percussion, basses, voices and melodic sounds. Source: archive.org/details/AmigaSTXX',
   basePath: ST02_BASE_PATH,
   categories: ['kicks', 'snares', 'hihats', 'percussion', 'bass', 'leads', 'vocals'],
   samples: {
-    kicks: ST02_KICKS.map(f => createSampleInfo(f, 'kicks', ST02_BASE_PATH)),
-    snares: ST02_SNARES.map(f => createSampleInfo(f, 'snares', ST02_BASE_PATH)),
+    kicks: ST02_KICKS.map(f => stSampleInfo(f, 'kicks', ST02_BASE_PATH)),
+    snares: ST02_SNARES.map(f => stSampleInfo(f, 'snares', ST02_BASE_PATH)),
     claps: [],
-    hihats: ST02_HIHATS.map(f => createSampleInfo(f, 'hihats', ST02_BASE_PATH)),
-    percussion: ST02_PERCUSSION.map(f => createSampleInfo(f, 'percussion', ST02_BASE_PATH)),
-    bass: ST02_BASS.map(f => createSampleInfo(f, 'bass', ST02_BASE_PATH)),
-    leads: ST02_LEADS.map(f => createSampleInfo(f, 'leads', ST02_BASE_PATH)),
+    hihats: ST02_HIHATS.map(f => stSampleInfo(f, 'hihats', ST02_BASE_PATH)),
+    percussion: ST02_PERCUSSION.map(f => stSampleInfo(f, 'percussion', ST02_BASE_PATH)),
+    bass: ST02_BASS.map(f => stSampleInfo(f, 'bass', ST02_BASE_PATH)),
+    leads: ST02_LEADS.map(f => stSampleInfo(f, 'leads', ST02_BASE_PATH)),
     pads: [],
     fx: [],
     loops: [],
@@ -487,6 +498,7 @@ export const ST02_PACK: SamplePack = {
     other: [],
   },
   sampleCount: 121,
+  onDemand: true,
 };
 
 // ============================================================================

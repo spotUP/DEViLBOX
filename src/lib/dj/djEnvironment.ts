@@ -204,24 +204,22 @@ function isBuiltInSampleUrl(url: string): boolean {
 
 /** Re-fetch built-in samples for pads and load them via the store */
 async function reloadBuiltInSamples(savedPads: SerializableDrumPad[]): Promise<void> {
-  // Dynamically import to get normalizeUrl and audio context
-  const [{ normalizeUrl }, { getAudioContext }] = await Promise.all([
-    import('@/utils/urlUtils'),
+  // Dynamically import to get the sample loader and audio context
+  const [{ fetchPackSample, isStDiskUrl }, { getAudioContext }] = await Promise.all([
+    import('@/lib/audio/stDiskSamples'),
     import('@/audio/AudioContextSingleton'),
   ]);
   const store = useDrumPadStore.getState();
   const audioContext = getAudioContext();
 
   for (const savedPad of savedPads) {
-    if (savedPad.sampleSourceUrl && isBuiltInSampleUrl(savedPad.sampleSourceUrl)) {
+    if (savedPad.sampleSourceUrl && (isBuiltInSampleUrl(savedPad.sampleSourceUrl) || isStDiskUrl(savedPad.sampleSourceUrl))) {
       // Check if the pad already has the right sample loaded
       const currentPad = store.programs.get(store.currentProgramId)?.pads.find(p => p.id === savedPad.id);
       if (currentPad?.sample?.sourceUrl === savedPad.sampleSourceUrl) continue;
 
       try {
-        const resp = await fetch(normalizeUrl(savedPad.sampleSourceUrl));
-        if (!resp.ok) continue;
-        const arrayBuffer = await resp.arrayBuffer();
+        const arrayBuffer = await fetchPackSample(savedPad.sampleSourceUrl);
         const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
         await store.loadSampleToPad(savedPad.id, {
           id: `env_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
