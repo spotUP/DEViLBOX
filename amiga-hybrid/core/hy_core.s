@@ -166,6 +166,11 @@ SW_INTERPOLATE  equ     0
 SW_FILTER       equ     1
 SW_DRIVE        equ     2
 
+; filter cutoff: positions of tab_cutoff, and the part of the byte that is steep
+CUT_TOP         equ     298
+CUT_BEND        equ     232
+CUT_STEEP       equ     735             ; x 23 = the 66 positions left, x 256
+
 ; envelope: level 0 to ENV_FULL, then the stage
                 rsreset
 en_level        rs.l    1
@@ -193,8 +198,8 @@ hv_pitch        rs.l    1               ; the pitch hv_step was made for
 hv_lfo          rs.l    1               ; phase
 hv_amp          rs.b    en_sizeof
 hv_fenv         rs.b    en_sizeof
-hv_low          rs.l    1               ; filter states
-hv_band         rs.l    1
+hv_low          rs.l    1               ; filter states; acid voice: hv_ladder and
+hv_band         rs.l    1               ; hv_ladderstep at the end of this slice
 hv_kind         rs.w    1               ; 0 = no instrument yet, else kind + 1
 hv_type         rs.w    1               ; filter type of this slice
 hv_level2       rs.w    1               ; oscillator 2, 0-128
@@ -210,12 +215,14 @@ hv_ladderstep   rs.l    1               ; step of the stages,
 hv_laddergains  rs.w    2               ; left and right gain,
 hv_ladderdrive  rs.w    1               ; level into the saturation
 hv_instrument   rs.w    1               ; the one in hv_patch, from 1; 0 = none
-hv_stages       rs.l    4               ; stages 2, 3, 4 and 1, two bits of room
+hv_stages       rs.l    4               ; stages 2, 3, 4 and 1, two bits of room;
+                                        ; filter: hv_fnow and hv_fnext
 hv_volume       rs.w    1               ; volume column, 0-64
 hv_slide        rs.w    1               ; 1/64 semitones from the note, stays
 hv_bend         rs.w    1               ; the same, this tick only
 hv_vibrato      rs.w    1               ; phase, 256 = a cycle
 hv_patch        rs.b    PATCH_SIZE      ; working patch
+hv_ffine        rs.l    2               ; filter: hv_fnext with its own shift
 hv_sizeof       rs.b    0
 
 KIND_SAMPLE     equ     1
@@ -231,6 +238,18 @@ hv_phase2       equ     hv_frac
 hv_step1        equ     hv_step
 hv_table2       equ     hv_end
 hv_step2        equ     hv_loop
+
+; the other voices have no ladder: their filter loops read these two at 96(a5)
+; and 100(a5), a5 = hv_gainl
+hv_fg           equ     hv_ladder       ; coefficient G of this run
+hv_fk           equ     hv_ladderstep   ; damping x 256
+hv_runs         equ     hv_laddergains  ; runs of this slice after this one
+hv_run          equ     hv_laddergains+2 ; samples in a run
+hv_left         equ     hv_ladderdrive  ; samples after this run
+; coefficients A, B, G and their shift, words, at the start and at the end of
+; this slice; shift 0 = a new note
+hv_fnow         equ     hv_stages
+hv_fnext        equ     hv_stages+8
 
 ; work memory
                 rsreset
@@ -279,7 +298,7 @@ hs_left         rs.w    1               ; samples left in the block
 hs_count        rs.w    1               ; samples in this slice
 hs_todo         rs.w    1               ; samples this voice still has to read
 hs_scale        rs.w    1               ; Hz to step, see hy_init
-hs_filter       rs.l    2               ; frequency and damping of this voice
+                rs.l    2               ; free
 hs_scratch      rs.w    SLICE+2         ; one voice before its post loop
 hs_sends        rs.l    1               ; send bytes of this voice, 0 where off
 hs_sendmask     rs.l    1               ; $ff for every effect that is on
@@ -623,6 +642,7 @@ hy_note_on:
         move.l  d0,hv_stages+4(a1)
         move.l  d0,hv_stages+8(a1)
         move.l  d0,hv_stages+12(a1)
+        move.l  d0,hv_ladderstep(a1)    ; the ladder starts at its cutoff
         move.l  d0,hv_amp+en_level(a1)
         move.l  d0,hv_fenv+en_level(a1)
         moveq   #1,d1
@@ -1412,9 +1432,10 @@ control:
 .nodrive
         moveq   #1,d0
         btst    #SW_FILTER,hv_patch+pb_switches(a2)
-        beq.s   .exit
+        beq.w   .exit
 
-; cutoff + envelope x amount + LFO x depth + key follow -> d5; d6
+; cutoff + envelope x amount + LFO x depth + key follow -> d0, 256 = one step
+; of tab_cutoff. Cutoff 0-232 is that step; the last 23 go on to the table end.
         lea     hv_fenv(a2),a0
         lea     pb_fattack(a5),a1
         bsr.w   envelope
@@ -1422,33 +1443,44 @@ control:
         move.b  pb_fenvamount(a5),d1
         ext.w   d1
         muls.w  d1,d0
-        asr.l   #7,d0
-        asr.l   #7,d0
+        asr.l   #6,d0
         moveq   #0,d1
         move.b  pb_cutoff(a5),d1
-        add.l   d1,d0
+        cmp.w   #CUT_BEND,d1
+        bls.s   .straight
+        mulu.w  #CUT_STEEP,d1
+        sub.l   #CUT_BEND*(CUT_STEEP-256),d1
+        bra.s   .bent
+.straight
+        lsl.l   #8,d1
+.bent   add.l   d1,d0
         moveq   #0,d1
         move.b  pb_lfocutoff(a5),d1
         muls.w  d7,d1
-        swap    d1
-        rol.l   #1,d1
-        ext.l   d1
+        asr.l   #7,d1
         add.l   d1,d0
         moveq   #0,d1
         move.b  pb_follow(a5),d1
         muls.w  d3,d1
         muls.l  #686,d1                 ; 255 = an octave per octave
-        swap    d1
-        ext.l   d1
+        asr.l   #8,d1
         add.l   d1,d0
         bpl.s   .notlow
         moveq   #0,d0
-.notlow cmp.l   #255,d0
+.notlow cmp.l   #CUT_TOP*256,d0
         ble.s   .cutoff
-        move.w  #255,d0
-.cutoff lea     tab_cutoff(pc),a0
-        moveq   #0,d5
-        move.w  (a0,d0.l*2),d5
+        move.l  #CUT_TOP*256,d0
+.cutoff move.l  d0,d1
+        lsr.l   #8,d1
+        lea     tab_cutoff(pc),a0
+        lea     (a0,d1.l*4),a0
+        move.l  (a0)+,d5
+        move.l  (a0),d2
+        sub.l   d5,d2
+        and.l   #$ff,d0
+        muls.l  d0,d2
+        asr.l   #8,d2
+        add.l   d2,d5                   ; g = tan(pi x cutoff / rate) x 2^24
         moveq   #0,d0
         move.b  pb_type(a5),d0
         move.w  d0,hv_type(a2)
@@ -1456,7 +1488,68 @@ control:
         move.b  pb_resonance(a5),d0
         lea     tab_damping(pc),a0
         moveq   #0,d6
-        move.w  (a0,d0.l*2),d6
+        move.w  (a0,d0.l*2),d6          ; k x 256
+        sub.w   #255,d1
+        ble.s   .ring
+        lsr.w   #1,d1                   ; a low pass above 4767 Hz would ring
+        add.w   d1,d6                   ; past the two bits of room
+.ring   move.l  d6,hv_fk(a2)
+
+; The filter loops solve the filter exactly for each sample, with
+; A = g / (1 + g(g + k)), B = A(g + k) and G = g. All three are words with one
+; shift, so that G has 13 bits at every cutoff.
+        bfffo   d5{0:32},d7
+        moveq   #19,d2
+        sub.l   d7,d2
+        addq.l  #5,d7                   ; the shift, 10 to 21
+        move.l  d5,d4
+        lsr.l   d2,d4                   ; G, 4096-8191
+        move.l  d5,d1
+        moveq   #12,d0
+        lsr.l   d0,d1
+        move.l  d6,d0
+        lsl.l   #4,d0
+        add.l   d0,d1                   ; g + k, x 4096
+        mulu.w  d4,d1
+        move.l  d1,d2
+        lsr.l   d7,d2
+        lsr.l   #1,d2
+        add.l   #2048,d2                ; 1 + g(g + k), x 2048
+        move.l  #1<<26,d0
+        divu.w  d2,d0                   ; 1 / that, x 32768
+        moveq   #12,d2
+        lsr.l   d2,d1
+        mulu.w  d0,d1
+        moveq   #15,d2
+        lsr.l   d2,d1                   ; B
+        mulu.w  d4,d0
+        lsr.l   d2,d0                   ; A
+        lea     hv_fnext(a2),a0
+        movem.l hv_ffine(a2),d3/d5
+        movem.l d3/d5,hv_fnow-hv_fnext(a0)
+        movem.w d0-d1/d4/d7,hv_ffine(a2)
+        move.w  d5,d2
+        bne.s   .goeson
+        movem.w d0-d1/d4/d7,hv_fnow-hv_fnext(a0)
+        bra.s   .ends
+
+; Both ends of the slice get the smaller shift of the two; the next slice starts
+; from hv_ffine, else a cutoff that fell would never get its low bits back.
+.goeson sub.w   d7,d2
+        beq.s   .ends
+        bgt.s   .finer
+        neg.w   d2
+        sub.w   d2,d7
+        lsr.w   d2,d0
+        lsr.w   d2,d1
+        lsr.w   d2,d4
+        bra.s   .ends
+.finer  movem.w hv_fnow-hv_fnext(a0),d3/d5-d6
+        lsr.w   d2,d3
+        lsr.w   d2,d5
+        lsr.w   d2,d6
+        movem.w d3/d5-d6,hv_fnow-hv_fnext(a0)
+.ends   movem.w d0-d1/d4/d7,(a0)
         moveq   #1,d0
 .exit   rts
 
@@ -1617,10 +1710,14 @@ acid_control:
         moveq   #ACCENT_DECAY,d1
 .decay  moveq   #0,d0
         move.b  pa_cutoff(a5),d0
+        lsl.l   #8,d0                   ; 256 = one step of the tables
         moveq   #0,d2
-        move.b  pa_envmod(a5),d2
         lea     hv_penv(a2),a0
-        bsr.w   fall
+        bsr.w   fall                    ; d4 the level, 0-32767
+        move.b  pa_envmod(a5),d2
+        mulu.w  d4,d2
+        lsr.l   #7,d2
+        add.l   d2,d0
 
 ; An accent charges a capacitor from the envelope in 18 ms; it empties in 0.14 s,
 ; so accents close to each other climb. Up to two octaves at full resonance.
@@ -1643,26 +1740,46 @@ acid_control:
         mulu.w  d5,d2
         lsr.l   #3,d2
         mulu.w  d1,d2
-        moveq   #23,d1
+        moveq   #15,d1
         lsr.l   d1,d2
         add.l   d2,d0
-        cmp.l   #255,d0
+        cmp.l   #255*256,d0
         ble.s   .cutoff
-        move.w  #255,d0
-.cutoff moveq   #0,d1
+        move.l  #255*256,d0
+.cutoff move.l  d0,d4
+        lsr.l   #8,d4
+        and.w   #$ff,d0
         lea     tab_ladderstep(pc),a0
-        move.w  (a0,d0.l*2),d1
-        move.l  d1,hv_ladderstep(a2)
-        moveq   #0,d1
-        move.b  pa_resonance(a5),d1
-        move.w  d1,d2
-        lsr.w   #7,d2
-        add.w   d2,d1                   ; 0-256
+        bsr.s   between
+        move.l  d1,hv_band(a2)
         lea     tab_ladderedge(pc),a0
-        mulu.w  (a0,d0.l*2),d1
+        bsr.s   between
+        moveq   #0,d2
+        move.b  pa_resonance(a5),d2
+        move.w  d2,d0
+        lsr.w   #7,d0
+        add.w   d0,d2                   ; 0-256
+        mulu.w  d2,d1
         lsr.l   #8,d1
-        move.l  d1,hv_ladder(a2)
-        moveq   #1,d0
+        move.l  d1,hv_low(a2)
+        tst.l   hv_ladderstep(a2)
+        bne.s   .goeson
+        move.l  d1,hv_ladder(a2)        ; a new note does not come from another
+        move.l  hv_band(a2),hv_ladderstep(a2)
+.goeson moveq   #1,d0
+        rts
+
+; Table a0 of words at d4 + d0 / 256 -> d1; uses d2, a0
+between:
+        lea     (a0,d4.l*2),a0
+        moveq   #0,d1
+        move.w  (a0)+,d1
+        moveq   #0,d2
+        move.w  (a0),d2
+        sub.l   d1,d2
+        muls.w  d0,d2
+        asr.l   #8,d2
+        add.l   d2,d1
         rts
 
 ; ---------------------------------------------------------------- one block
@@ -1841,33 +1958,52 @@ DRIVEMONO macro
         bra.w   .postDriveMono\1_done
         endm
 
+; One run of a slice each: d0 samples, d1/d2 the two integrators, d5/d6 A and B,
+; d7 the shift, a5 -> gains, drive, G and k. The integrators hold the middle
+; between two samples, so nothing in the loop is a sample late. \1 and \2 choose
+; the form; the pick leaves its entry in a4.
 FILTERS macro
+        move.w  hv_type(a2),d3
+        subq.w  #1,d3
         btst    #SW_DRIVE,d0
         bne.w   .filterdrive\1\2
-        lea     (a1,d7.l*2),a4
-        move.w  hv_type(a2),d0
-        movea.l hs_mix(a6),a2
-        subq.w  #1,d0
-        beq.w   .postFilterBand\1\2
-        bgt.w   .postFilterHigh\1\2
+        lea     .postFilter\1\2_in(pc),a4
+        tst.w   d3
+        bmi.w   .picked
+        lea     .postFilterBand\1\2_in(pc),a4
+        beq.w   .picked
+        lea     .postFilterHigh\1\2_in(pc),a4
+        bra.w   .picked
+.filterdrive\1\2
+        lea     .postFilterDrive\1\2_in(pc),a4
+        tst.w   d3
+        bmi.w   .pickeddrive
+        lea     .postFilterBandDrive\1\2_in(pc),a4
+        beq.w   .pickeddrive
+        lea     .postFilterHighDrive\1\2_in(pc),a4
+        bra.w   .pickeddrive
+
+.postFilter\1\2_in
+        lea     (a1,d0.l*2),a4
 
 ; cost table: postFilter
 .postFilter\1\2
         move.w  (a1)+,d0
         ext.l   d0
-        move.l  d2,d3
-        muls.l  d5,d3
-        asr.l   #8,d3
-        add.l   d3,d1
-        move.l  d2,d4
-        muls.l  d6,d4
-        asr.l   #8,d4
-        sub.l   d1,d0
-        sub.l   d4,d0
+        sub.l   d2,d0
         muls.l  d5,d0
-        asr.l   #8,d0
-        add.l   d0,d2
         move.l  d1,d3
+        muls.l  d6,d3
+        sub.l   d3,d0
+        asr.l   d7,d0
+        add.l   d0,d1
+        move.l  d1,d4
+        muls.l  96(a5),d4
+        asr.l   d7,d4
+        add.l   d0,d1
+        add.l   d4,d2
+        move.l  d2,d3
+        add.l   d4,d2
         asr.l   #2,d3
         ifc     '\1','Send'
         move.w  d3,-2(a1)
@@ -1886,23 +2022,27 @@ FILTERS macro
         bne.s   .postFilter\1\2
         bra.w   .filtered
 
+.postFilterBand\1\2_in
+        lea     (a1,d0.l*2),a4
+
 ; cost table: postFilterBand
 .postFilterBand\1\2
         move.w  (a1)+,d0
         ext.l   d0
-        move.l  d2,d3
-        muls.l  d5,d3
-        asr.l   #8,d3
-        add.l   d3,d1
-        move.l  d2,d4
-        muls.l  d6,d4
-        asr.l   #8,d4
-        sub.l   d1,d0
-        sub.l   d4,d0
+        sub.l   d2,d0
         muls.l  d5,d0
-        asr.l   #8,d0
-        add.l   d0,d2
-        move.l  d2,d3
+        move.l  d1,d3
+        muls.l  d6,d3
+        sub.l   d3,d0
+        asr.l   d7,d0
+        add.l   d0,d1
+        move.l  d1,d3
+        move.l  d1,d4
+        muls.l  96(a5),d4
+        asr.l   d7,d4
+        add.l   d0,d1
+        add.l   d4,d2
+        add.l   d4,d2
         asr.l   #2,d3
         ifc     '\1','Send'
         move.w  d3,-2(a1)
@@ -1921,23 +2061,32 @@ FILTERS macro
         bne.s   .postFilterBand\1\2
         bra.w   .filtered
 
+.postFilterHigh\1\2_in
+        lea     (a1,d0.l*2),a4
+
 ; cost table: postFilterHigh
 .postFilterHigh\1\2
         move.w  (a1)+,d0
         ext.l   d0
-        move.l  d2,d3
-        muls.l  d5,d3
-        asr.l   #8,d3
-        add.l   d3,d1
-        move.l  d2,d4
-        muls.l  d6,d4
-        asr.l   #8,d4
-        sub.l   d1,d0
-        sub.l   d4,d0
+        sub.l   d2,d0
         move.l  d0,d3
         muls.l  d5,d0
-        asr.l   #8,d0
-        add.l   d0,d2
+        move.l  d1,d4
+        muls.l  d6,d4
+        sub.l   d4,d0
+        asr.l   d7,d0
+        add.l   d0,d1
+        move.l  d1,d4
+        muls.l  96(a5),d4
+        asr.l   d7,d4
+        sub.l   d4,d3
+        add.l   d4,d2
+        add.l   d4,d2
+        move.l  d1,d4
+        muls.l  100(a5),d4
+        asr.l   #8,d4
+        sub.l   d4,d3
+        add.l   d0,d1
         asr.l   #2,d3
         ifc     '\1','Send'
         move.w  d3,-2(a1)
@@ -1956,155 +2105,170 @@ FILTERS macro
         bne.s   .postFilterHigh\1\2
         bra.w   .filtered
 
-.filterdrive\1\2
-        move.l  a3,-(sp)
-        move.l  a6,-(sp)
-        move.w  hv_type(a2),d4
-        movea.l hs_mix(a6),a2
+.postFilterDrive\1\2_in
         ifc     '\2','Mono'
-        lea     (a2,d7.l*4),a4
+        lea     (a2,d0.l*4),a4
         else
-        lea     (a2,d7.l*8),a4
+        lea     (a2,d0.l*8),a4
         endc
-        lea     tab_shape(pc),a3
-        movea.l hs_high(a6),a0
-        movea.l hs_low(a6),a6
         move.w  (a1)+,d0
         ext.l   d0
-        move.l  d2,d3
-        subq.w  #1,d4
-        beq.w   .postFilterBandDrive\1\2
-        bgt.w   .postFilterHighDrive\1\2
+        sub.l   d2,d0
 
 ; cost table: postFilterDrive
 .postFilterDrive\1\2
-        muls.l  d5,d3
-        asr.l   #8,d3
-        add.l   d3,d1
-        move.l  d2,d4
-        muls.l  d6,d4
-        asr.l   #8,d4
-        sub.l   d1,d0
-        sub.l   d4,d0
         muls.l  d5,d0
-        asr.l   #8,d0
-        add.l   d0,d2
-        move.l  d1,d7
-        asr.l   #2,d7
-        muls.w  4(a5),d7
-        asr.l   #8,d7
-        cmp.l   a0,d7
+        move.l  d1,d3
+        muls.l  d6,d3
+        sub.l   d3,d0
+        asr.l   d7,d0
+        add.l   d0,d1
+        move.l  d1,d4
+        muls.l  96(a5),d4
+        asr.l   d7,d4
+        add.l   d0,d1
+        add.l   d4,d2
+        move.l  d2,d3
+        add.l   d4,d2
+        asr.l   #2,d3
+        muls.w  4(a5),d3
+        asr.l   #8,d3
+        cmp.l   a0,d3
         bgt.w   .postFilterDrive\1\2_high
-        cmp.l   a6,d7
+        cmp.l   a6,d3
         blt.w   .postFilterDrive\1\2_low
 .postFilterDrive\1\2_done
-        asr.l   #4,d7
+        asr.l   #4,d3
         move.w  (a1)+,d0
         ext.l   d0
-        move.l  d2,d3
-        move.w  (a3,d7.l*2),d7
+        sub.l   d2,d0
+        move.w  (a3,d3.l*2),d3
         ifc     '\1','Send'
-        move.w  d7,-4(a1)
+        move.w  d3,-4(a1)
         endc
-        ifnc    '\2','Mono'
-        move.w  d7,d4
-        endc
-        muls.w  (a5),d7
-        ifnc    '\2','Mono'
+        ifc     '\2','Mono'
+        muls.w  (a5),d3
+        add.l   d3,(a2)+
+        else
+        move.w  d3,d4
+        muls.w  (a5),d3
         muls.w  2(a5),d4
-        endc
-        add.l   d7,(a2)+
-        ifnc    '\2','Mono'
+        add.l   d3,(a2)+
         add.l   d4,(a2)+
         endc
         cmpa.l  a4,a2
         bne.s   .postFilterDrive\1\2
         bra.w   .driven
 
-; cost table: postFilterBandDrive
-.postFilterBandDrive\1\2
-        muls.l  d5,d3
-        asr.l   #8,d3
-        add.l   d3,d1
-        move.l  d2,d4
-        muls.l  d6,d4
-        asr.l   #8,d4
-        sub.l   d1,d0
-        sub.l   d4,d0
-        muls.l  d5,d0
-        asr.l   #8,d0
-        add.l   d0,d2
-        move.l  d2,d7
-        asr.l   #2,d7
-        muls.w  4(a5),d7
-        asr.l   #8,d7
-        cmp.l   a0,d7
-        bgt.w   .postFilterBandDrive\1\2_high
-        cmp.l   a6,d7
-        blt.w   .postFilterBandDrive\1\2_low
-.postFilterBandDrive\1\2_done
-        asr.l   #4,d7
+.postFilterBandDrive\1\2_in
+        ifc     '\2','Mono'
+        lea     (a2,d0.l*4),a4
+        else
+        lea     (a2,d0.l*8),a4
+        endc
         move.w  (a1)+,d0
         ext.l   d0
-        move.l  d2,d3
-        move.w  (a3,d7.l*2),d7
+        sub.l   d2,d0
+
+; cost table: postFilterBandDrive
+.postFilterBandDrive\1\2
+        muls.l  d5,d0
+        move.l  d1,d3
+        muls.l  d6,d3
+        sub.l   d3,d0
+        asr.l   d7,d0
+        add.l   d0,d1
+        move.l  d1,d3
+        move.l  d1,d4
+        muls.l  96(a5),d4
+        asr.l   d7,d4
+        add.l   d0,d1
+        add.l   d4,d2
+        add.l   d4,d2
+        asr.l   #2,d3
+        muls.w  4(a5),d3
+        asr.l   #8,d3
+        cmp.l   a0,d3
+        bgt.w   .postFilterBandDrive\1\2_high
+        cmp.l   a6,d3
+        blt.w   .postFilterBandDrive\1\2_low
+.postFilterBandDrive\1\2_done
+        asr.l   #4,d3
+        move.w  (a1)+,d0
+        ext.l   d0
+        sub.l   d2,d0
+        move.w  (a3,d3.l*2),d3
         ifc     '\1','Send'
-        move.w  d7,-4(a1)
+        move.w  d3,-4(a1)
         endc
-        ifnc    '\2','Mono'
-        move.w  d7,d4
-        endc
-        muls.w  (a5),d7
-        ifnc    '\2','Mono'
+        ifc     '\2','Mono'
+        muls.w  (a5),d3
+        add.l   d3,(a2)+
+        else
+        move.w  d3,d4
+        muls.w  (a5),d3
         muls.w  2(a5),d4
-        endc
-        add.l   d7,(a2)+
-        ifnc    '\2','Mono'
+        add.l   d3,(a2)+
         add.l   d4,(a2)+
         endc
         cmpa.l  a4,a2
         bne.s   .postFilterBandDrive\1\2
         bra.w   .driven
 
-; cost table: postFilterHighDrive
-.postFilterHighDrive\1\2
-        muls.l  d5,d3
-        asr.l   #8,d3
-        add.l   d3,d1
-        move.l  d2,d4
-        muls.l  d6,d4
-        asr.l   #8,d4
-        sub.l   d1,d0
-        sub.l   d4,d0
-        move.l  d0,d7
-        muls.l  d5,d0
-        asr.l   #8,d0
-        add.l   d0,d2
-        asr.l   #2,d7
-        muls.w  4(a5),d7
-        asr.l   #8,d7
-        cmp.l   a0,d7
-        bgt.w   .postFilterHighDrive\1\2_high
-        cmp.l   a6,d7
-        blt.w   .postFilterHighDrive\1\2_low
-.postFilterHighDrive\1\2_done
-        asr.l   #4,d7
+.postFilterHighDrive\1\2_in
+        ifc     '\2','Mono'
+        lea     (a2,d0.l*4),a4
+        else
+        lea     (a2,d0.l*8),a4
+        endc
         move.w  (a1)+,d0
         ext.l   d0
-        move.l  d2,d3
-        move.w  (a3,d7.l*2),d7
+        sub.l   d2,d0
+
+; cost table: postFilterHighDrive
+.postFilterHighDrive\1\2
+        move.l  d0,d3
+        muls.l  d5,d0
+        move.l  d1,d4
+        muls.l  d6,d4
+        sub.l   d4,d0
+        asr.l   d7,d0
+        add.l   d0,d1
+        move.l  d1,d4
+        muls.l  96(a5),d4
+        asr.l   d7,d4
+        sub.l   d4,d3
+        add.l   d4,d2
+        add.l   d4,d2
+        move.l  d1,d4
+        muls.l  100(a5),d4
+        asr.l   #8,d4
+        sub.l   d4,d3
+        add.l   d0,d1
+        asr.l   #2,d3
+        muls.w  4(a5),d3
+        asr.l   #8,d3
+        cmp.l   a0,d3
+        bgt.w   .postFilterHighDrive\1\2_high
+        cmp.l   a6,d3
+        blt.w   .postFilterHighDrive\1\2_low
+.postFilterHighDrive\1\2_done
+        asr.l   #4,d3
+        move.w  (a1)+,d0
+        ext.l   d0
+        sub.l   d2,d0
+        move.w  (a3,d3.l*2),d3
         ifc     '\1','Send'
-        move.w  d7,-4(a1)
+        move.w  d3,-4(a1)
         endc
-        ifnc    '\2','Mono'
-        move.w  d7,d4
-        endc
-        muls.w  (a5),d7
-        ifnc    '\2','Mono'
+        ifc     '\2','Mono'
+        muls.w  (a5),d3
+        add.l   d3,(a2)+
+        else
+        move.w  d3,d4
+        muls.w  (a5),d3
         muls.w  2(a5),d4
-        endc
-        add.l   d7,(a2)+
-        ifnc    '\2','Mono'
+        add.l   d3,(a2)+
         add.l   d4,(a2)+
         endc
         cmpa.l  a4,a2
@@ -2112,22 +2276,22 @@ FILTERS macro
         bra.w   .driven
 
 .postFilterDrive\1\2_high
-        move.l  a0,d7
+        move.l  a0,d3
         bra.w   .postFilterDrive\1\2_done
 .postFilterDrive\1\2_low
-        move.l  a6,d7
+        move.l  a6,d3
         bra.w   .postFilterDrive\1\2_done
 .postFilterBandDrive\1\2_high
-        move.l  a0,d7
+        move.l  a0,d3
         bra.w   .postFilterBandDrive\1\2_done
 .postFilterBandDrive\1\2_low
-        move.l  a6,d7
+        move.l  a6,d3
         bra.w   .postFilterBandDrive\1\2_done
 .postFilterHighDrive\1\2_high
-        move.l  a0,d7
+        move.l  a0,d3
         bra.w   .postFilterHighDrive\1\2_done
 .postFilterHighDrive\1\2_low
-        move.l  a6,d7
+        move.l  a6,d3
         bra.w   .postFilterHighDrive\1\2_done
         endm
 
@@ -2143,26 +2307,27 @@ LADDER  macro
         add.l   a6,d1
         move.l  d1,d2
         lsr.l   d4,d2
+        lsr.w   #5,d2
         move.l  (a3,d0.w*4),d0
         move.l  d0,d3
         sub.l   a1,d3
         muls.l  4(a5),d3
-        asr.l   #8,d3
+        asr.l   d4,d3
         adda.l  d3,a1
         move.l  a1,d3
         sub.l   d5,d3
         muls.l  4(a5),d3
-        asr.l   #8,d3
+        asr.l   d4,d3
         add.l   d3,d5
         move.l  d5,d3
         sub.l   d6,d3
         muls.l  4(a5),d3
-        asr.l   #8,d3
+        asr.l   d4,d3
         add.l   d3,d6
         move.l  d6,d3
         sub.l   d7,d3
         muls.l  4(a5),d3
-        asr.l   #8,d3
+        asr.l   d4,d3
         add.l   d3,d7
         ifc     '\1','Send'
         move.w  d7,(a2)+
@@ -2289,8 +2454,7 @@ hy_mix_block:
         bne.s   .sounds
         clr.w   hv_on(a2)
         bra.w   .next
-.sounds movem.l d5-d6,hs_filter(a6)
-        btst    #FL_FOUR,hs_flags+1(a6)
+.sounds btst    #FL_FOUR,hs_flags+1(a6)
         beq.s   .panning
         move.w  hv_pan(a2),d0           ; the bus of the track's channel
         mulu.w  #SEND_BUS,d0
@@ -2695,9 +2859,24 @@ hy_mix_block:
 .counted
         add.l   d7,ran_postFilter(a6,d4.l*4)
         move.l  a2,-(sp)
-        movem.l hs_filter(a6),d5-d6
         movem.l hv_low(a2),d1-d2
         lea     hs_scratch(a6),a1
+
+; While the cutoff moves, a slice is four runs whose coefficients go from
+; hv_fnow to hv_fnext in equal parts; the last run has those of hv_fnext.
+        move.w  d7,hv_left(a2)
+        moveq   #0,d3
+        move.l  hv_fnow(a2),d4
+        cmp.l   hv_fnext(a2),d4
+        bne.s   .sweeps
+        move.l  hv_fnow+4(a2),d4
+        cmp.l   hv_fnext+4(a2),d4
+        beq.s   .holds
+.sweeps moveq   #3,d3
+        addq.l  #3,d7
+        lsr.l   #2,d7
+.holds  move.w  d3,hv_runs(a2)
+        move.w  d7,hv_run(a2)
         btst    #FL_FOUR,hs_flags+1(a6)
         bne.w   .filterMono
         tst.l   hs_sends(a6)
@@ -2711,9 +2890,68 @@ hy_mix_block:
         FILTERS Dry,Mono
 .filterMonoSend
         FILTERS Send,Mono
-.driven movea.l (sp)+,a6
+
+.pickeddrive
+        movea.l hs_mix(a6),a2
+        move.l  a3,-(sp)
+        move.l  a6,-(sp)
+        lea     tab_shape(pc),a3
+        movea.l hs_high(a6),a0
+        movea.l hs_low(a6),a6
+        bra.s   .entered
+.picked movea.l hs_mix(a6),a2
+.entered
+        move.l  a4,-(sp)
+.filterrun
+        move.w  hv_runs-hv_gainl(a5),d3
+        moveq   #0,d5
+        move.w  hv_fnext-hv_gainl(a5),d5
+        move.w  hv_fnow-hv_gainl(a5),d0
+        sub.w   d5,d0
+        muls.w  d3,d0
+        asr.l   #2,d0
+        add.l   d0,d5
+        moveq   #0,d6
+        move.w  hv_fnext+2-hv_gainl(a5),d6
+        move.w  hv_fnow+2-hv_gainl(a5),d0
+        sub.w   d6,d0
+        muls.w  d3,d0
+        asr.l   #2,d0
+        add.l   d0,d6
+        moveq   #0,d4
+        move.w  hv_fnext+4-hv_gainl(a5),d4
+        move.w  hv_fnow+4-hv_gainl(a5),d0
+        sub.w   d4,d0
+        muls.w  d3,d0
+        asr.l   #2,d0
+        add.l   d0,d4
+        move.l  d4,hv_fg-hv_gainl(a5)
+        move.w  hv_fnext+6-hv_gainl(a5),d7
+        moveq   #0,d0
+        move.w  hv_run-hv_gainl(a5),d0
+        sub.w   d0,hv_left-hv_gainl(a5)
+        bpl.s   .fullrun
+        add.w   hv_left-hv_gainl(a5),d0
+        clr.w   hv_left-hv_gainl(a5)
+.fullrun
+        movea.l (sp),a4
+        jmp     (a4)
+
+.driven subq.l  #2,a1                   ; these loops read one sample ahead
+        tst.w   hv_left-hv_gainl(a5)
+        bne.s   .nextrun
+        addq.l  #4,sp
+        movea.l (sp)+,a6
         movea.l (sp)+,a3
+        bra.s   .filterdone
+.nextrun
+        subq.w  #1,hv_runs-hv_gainl(a5)
+        bra.w   .filterrun
 .filtered
+        tst.w   hv_left-hv_gainl(a5)
+        bne.s   .nextrun
+        addq.l  #4,sp
+.filterdone
         movea.l (sp)+,a2
         movem.l d1-d2,hv_low(a2)
         bra.w   .send
@@ -2721,48 +2959,95 @@ hy_mix_block:
 ; An acid voice: oscillator, saturation and four stages in one loop, straight
 ; to the bus. No clamp: 24000 x resonance + 8192 x level stays below 32768.
 ; a1, d5, d6, d7 the stages.
+; While cutoff or resonance moves, a slice is four runs: each adds a quarter
+; of the way to the resonance and the step, the last one sets them.
+                rsreset
+lr_bytes        rs.l    1               ; of a run in the bus
+lr_left         rs.l    1               ; runs after this one
+lr_end          rs.l    1               ; end of the slice in the bus
+lr_ladder       rs.l    1               ; what a run adds
+lr_step         rs.l    1
+lr_loop         rs.l    1
+lr_sizeof       rs.b    0
+
 .ladder moveq   #0,d3
         move.w  hs_count(a6),d3
         add.l   d3,ran_acid(a6)
-        movea.l hs_mix(a6),a1
         movem.l a2-a3/a6,-(sp)
+        moveq   #3,d0                   ; bytes per sample, as a shift
+        lea     .acid(pc),a4
+        movea.l hs_mix(a6),a3
+        tst.l   hs_sends(a6)
+        beq.s   .tobus
+        moveq   #1,d0
+        lea     .acidSend(pc),a4
+        lea     hs_scratch(a6),a3
+        bra.s   .toany
+.tobus  btst    #FL_FOUR,hs_flags+1(a6)
+        beq.s   .toany
+        moveq   #2,d0
+        lea     .acidMono(pc),a4
+.toany  move.l  d3,d1
+        movem.l hv_low(a2),d5-d6
+        sub.l   hv_ladder(a2),d5
+        sub.l   hv_ladderstep(a2),d6
+        move.l  d5,d2
+        or.l    d6,d2
+        beq.s   .steady
+        addq.l  #3,d1
+        lsr.l   #2,d1
+.steady lsl.l   d0,d1
+        lsl.l   d0,d3
+        add.l   a3,d3
+        asr.l   #2,d5
+        asr.l   #2,d6
+        add.l   d5,hv_ladder(a2)
+        add.l   d6,hv_ladderstep(a2)
+        moveq   #3,d2
+        movem.l d1-d3/d5-d6/a4,-(sp)
+        lea     (a3,d1.l),a4
         lea     hv_ladder(a2),a5
         movea.l hv_table1(a2),a0
         movea.l hv_step1(a2),a6
         move.l  hv_phase1(a2),d1
-        movea.l a1,a3
         movem.l hv_stages(a2),d5-d7/a1
         movea.l a3,a2
-        moveq   #21,d4
+        moveq   #16,d4
         move.l  d1,d2
         lsr.l   d4,d2
-        movea.l 8(sp),a3                ; the work memory
-        tst.l   hs_sends(a3)
-        lea     tab_waves(pc),a3
-        adda.l  #tab_ladder-tab_waves,a3 ; leaves the flags
-        bne.w   .ladderSend
-        movea.l 8(sp),a4
-        btst    #FL_FOUR,hs_flags+1(a4)
-        bne.w   .ladderMono
-        lea     (a2,d3.l*8),a4
-        LADDER
-        bra.w   .laddered
-.ladderMono
-        lea     (a2,d3.l*4),a4
-        LADDER  Mono
-        bra.w   .laddered
-.ladderSend
-        movea.l 8(sp),a6
-        lea     hs_scratch(a6),a2
-        moveq   #0,d3
-        move.w  hs_count(a6),d3
-        lea     (a2,d3.l*2),a4
-        movea.l (sp),a3                 ; the voice
-        movea.l hv_step1(a3),a6
+        lsr.w   #5,d2
         lea     tab_waves(pc),a3
         adda.l  #tab_ladder-tab_waves,a3
+        jmp     ([lr_loop,sp])
+
+        LADDER
+        bra.w   .ladderrun
+        LADDER  Mono
+        bra.w   .ladderrun
         LADDER  Send
+.ladderrun
+        cmpa.l  lr_end(sp),a2
+        beq.s   .laddered
+        subq.l  #1,lr_left(sp)
+        beq.s   .lastrun
+        move.l  lr_ladder(sp),d0
+        add.l   d0,hv_ladder-hv_ladder(a5)
+        move.l  lr_step(sp),d0
+        add.l   d0,hv_ladderstep-hv_ladder(a5)
+        bra.s   .ranstep
+.lastrun
+        move.l  hv_low-hv_ladder(a5),hv_ladder-hv_ladder(a5)
+        move.l  hv_band-hv_ladder(a5),hv_ladderstep-hv_ladder(a5)
+.ranstep
+        adda.l  lr_bytes(sp),a4
+        cmpa.l  lr_end(sp),a4
+        bls.s   .inslice
+        movea.l lr_end(sp),a4
+.inslice
+        jmp     ([lr_loop,sp])
+
 .laddered
+        lea     lr_sizeof(sp),sp
         movem.l (sp)+,a2-a3/a6
         move.l  d1,hv_phase1(a2)
         movem.l d5-d7/a1,hv_stages(a2)

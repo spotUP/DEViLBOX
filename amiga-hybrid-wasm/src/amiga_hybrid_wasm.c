@@ -36,7 +36,7 @@ enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF 
 #define STATE_TEMPO 80
 #define STATE_MASTER 100
 #define VOICES 0x664u
-#define VOICE_SIZE 188u
+#define VOICE_SIZE 196u
 #define HV_INSTRUMENT 114u
 #define HV_VOLUME 132u
 #define EFFECT_PARAMS 0x80u

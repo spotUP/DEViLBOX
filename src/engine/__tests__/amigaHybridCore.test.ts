@@ -23,9 +23,9 @@ const ENTRY = { size: 0, init: 4, mixBlock: 8, noteOn: 12, noteOff: 16, setParam
 const BLOCK = 572, SLICE = 32;
 const MIX_RATE = 3546895 / 124;
 const GUARD = 0x55;
-/** Offsets in hy_core.s: hs_filter, hs_voices, and the voice record hv_*. */
-const FILTER = 0xcc, VOICES = 0x664, VOICE_SIZE = 188;
-const HV = { on: 0, gainl: 4, step: 28, step2: 36, amp: 48, width: 92, ladder: 100, ladderStep: 104, ladderDrive: 112 };
+/** Offsets in hy_core.s: hs_voices, and the voice record hv_*. */
+const VOICES = 0x664, VOICE_SIZE = 196;
+const HV = { on: 0, gainl: 4, step: 28, step2: 36, amp: 48, width: 92, ladder: 100, ladderStep: 104, ladderDrive: 112, filterNext: 124 };
 /** The loop statistics of the public state, from offset 8. */
 const LOOPS = ['directPlain', 'directInterpolated', 'sourcePlain', 'sourceInterpolated', 'sourceOneOscillator', 'sourceTwoOscillators',
   'sourcePulse', 'postGain', 'postDrive', 'postFilter', 'postFilterBand', 'postFilterHigh', 'postFilterDrive', 'postFilterBandDrive',
@@ -97,6 +97,9 @@ const noteOff = (track: number) => [0x1000 + ENTRY.noteOff, WORK, 0, 0, 0, 0, tr
 const block = (at = 0x1000) => [at + ENTRY.mixBlock, WORK, ...OUT];
 const times = (n: number, call: number[]) => Array.from({ length: n }, () => call);
 
+/** The cutoff in Hz a voice has at the end of its last slice: coefficient G and its shift. */
+const filterHz = (ram: Buffer, at: number) => (Math.atan(ram.readUInt16BE(at + HV.filterNext + 4) / 2 ** ram.readUInt16BE(at + HV.filterNext + 6)) * MIX_RATE) / Math.PI;
+
 /** The voice record of track 0 after `slices` slices of a note. */
 function after(v: Voice, slices: number, more: number[][] = []) {
   const { ram } = run(song([v], SLICE), [init(), noteOn(0, 1, v.note ?? BASE), ...times(slices, block()), ...more]);
@@ -104,7 +107,7 @@ function after(v: Voice, slices: number, more: number[][] = []) {
   return {
     on: ram.readUInt16BE(at + HV.on), gain: ram.readUInt16BE(at + HV.gainl), step: ram.readUInt32BE(at + HV.step),
     step2: ram.readUInt32BE(at + HV.step2), width: ram.readUInt32BE(at + HV.width),
-    level: ram.readUInt32BE(at + HV.amp), frequency: ram.readUInt32BE(WORK + FILTER),
+    level: ram.readUInt32BE(at + HV.amp), frequency: filterHz(ram, at),
   };
 }
 
@@ -181,18 +184,52 @@ function synthSource(v: Voice, step: number, step2: number): number[] {
   });
 }
 
-/** One block of a voice at full level, centre pan, by plan section 5.5. */
-function model(v: Voice, source: number[]): number[][] {
+const TOP = 298;
+/** Filter position of a cutoff byte: 32 steps per octave up to 232, then faster to the top. */
+const filterPosition = (byte: number) => Math.min(TOP, byte <= 232 ? byte : 232 + ((byte - 232) * 735) / 256);
+/** Frequency in Hz of a filter position; 255 is a sixth of the mix rate, below it the old two-integrator law. */
+const positionHz = (at: number) => {
+  const f = 2 ** ((at - 255) / 32);
+  return (MIX_RATE / Math.PI) * (at <= 255 ? Math.asin(f / 2) : (Math.PI / 6) * f);
+};
+const tangent = (at: number) => Math.tan((Math.PI * positionHz(at)) / MIX_RATE);
+/** Damping x 256; above position 255 it grows a little, which keeps the low pass in its room. */
+const dampingAt = (type: number, resonance: number, at: number) =>
+  Math.round(DAMPING[type][0] + ((DAMPING[type][1] - DAMPING[type][0]) * resonance) / 255) + (Math.max(0, Math.floor(at) - 255) >> 1);
+
+/** The coefficients A, B and G of a position, with one shift that gives G 13 bits, and the damping x 256. */
+function filterWords(type: number, resonance: number, at: number) {
+  const whole = Math.floor(at), entry = (i: number) => Math.round(2 ** 24 * tangent(i));
+  const g = entry(whole) + Math.floor(((entry(whole + 1) - entry(whole)) * Math.floor((at - whole) * 256)) / 256);
+  const damping = dampingAt(type, resonance, at), shift = 36 - Math.floor(Math.log2(g));
+  const G = Math.floor(g / 2 ** (24 - shift)), product = G * (Math.floor(g / 4096) + damping * 16);
+  const share = Math.floor(2 ** 26 / (2048 + Math.floor(product / 2 ** (shift + 1))));
+  return { words: [Math.floor((G * share) / 32768), Math.floor((Math.floor(product / 4096) * share) / 32768), G], shift, damping };
+}
+
+/** One block of a voice at full level, centre pan, by plan section 5.5; `positions` are those of its slices. */
+function model(v: Voice, source: number[], positions?: number[]): number[][] {
   const { switches = 0, type = LOW, cutoff = 255, resonance = 0, drive = 0 } = v.patch ?? {};
-  const f = Math.round(256 * 2 ** ((cutoff - 255) / 32));
-  const q = Math.round(DAMPING[type][0] + ((DAMPING[type][1] - DAMPING[type][0]) * resonance) / 255);
+  const held = filterWords(type, resonance, filterPosition(cutoff));
+  const slices = positions?.map((at) => filterWords(type, resonance, at));
   const out: number[][] = [[], []];
-  let low = 0, band = 0;
-  for (let x of source) {
+  let s1 = 0, s2 = 0, room = 0;
+  source.forEach((from, i) => {
+    let x = from;
     if (switches & 2) {
-      low += (f * band) >> 8;
-      const high = x - low - ((q * band) >> 8);
-      band += (f * high) >> 8;
+      const slice = Math.floor(i / SLICE), to = slices?.[slice] ?? held, before = slices?.[slice - 1] ?? to;
+      const run = (Math.min(SLICE, source.length - slice * SLICE) + 3) >> 2; // the last slice is shorter
+      const shift = Math.min(to.shift, before.shift), runs = 3 - Math.floor((i % SLICE) / run);
+      // both ends at the smaller shift; the four runs of a slice go in equal parts to its end
+      const [A, B, G] = to.words.map((word, n) => {
+        const end = Math.floor(word / 2 ** (to.shift - shift)), start = Math.floor(before.words[n] / 2 ** (before.shift - shift));
+        return end + Math.floor(((start - end) * runs) / 4);
+      });
+      const change = A * (x - s2) - B * s1;
+      const band = s1 + Math.floor(change / 2 ** shift), h = Math.floor((G * band) / 2 ** shift), low = s2 + h;
+      room = Math.max(room, Math.abs(change), Math.abs(G * band));
+      const high = x - s2 - h - Math.floor((to.damping * band) / 256);
+      [s1, s2] = [2 * band - s1, low + h];
       x = [low, band, high][type] >> 2 << 2;
     }
     if (switches & 4) {
@@ -202,7 +239,8 @@ function model(v: Voice, source: number[]): number[][] {
     x = Math.max(-32768, Math.min(32767, x));
     out[0].push((x >> 8) & 255);
     out[1].push((x & 255) >> 2);
-  }
+  });
+  expect(room, 'largest product').toBeLessThan(2 ** 31);
   return [out[0], out[0], out[1], out[1]];
 }
 
@@ -225,10 +263,15 @@ function acidLine(v: Voice, notes: AcidNote[], blocks: number, length = SLICE): 
 function acidModel(v: Voice, notes: AcidNote[], blocks: number, length = SLICE): number[][] {
   const { wave = SAW, cutoff = 0, resonance = 0, envelope = 0, decay = 0, accent = 0, slide = 0, drive = 0 } = v.acid ?? {};
   const { transpose = 0, fine = 0 } = v.patch ?? {};
-  const pitches = tableOf('tab_pitch'), shares = tableOf('tab_fall'), limits = tableOf('tab_ladderedge'), drives = tableOf('tab_ladderdrive');
+  const pitches = tableOf('tab_pitch'), shares = tableOf('tab_fall'), limits = tableOf('tab_ladderedge'), drives = tableOf('tab_ladderdrive'), steps = tableOf('tab_ladderstep');
+  /** A table read at 256ths of a step. */
+  const between = (table: number[], at: number) => {
+    const i = Math.floor(at / 256);
+    return table[i] + Math.floor(((table[i + 1] - table[i]) * (at % 256)) / 256);
+  };
   const waves = new Map<number, number[]>();
   const FULL = 255 * 0x808080;
-  let phase = 0, y = [0, 0, 0, 0], filterLevel = 0, charge = 0, slideLevel = 0, slideFrom = 0, slideNow = 0, note = 0, accented = false;
+  let phase = 0, y = [0, 0, 0, 0], filterLevel = 0, charge = 0, slideLevel = 0, slideFrom = 0, slideNow = 0, note = 0, accented = false, k = 0, g = 0;
   const out: number[][] = [[], []];
   const scaled = (amount: number, level: number) => Math.floor((amount * Math.floor(level / 65536)) / 32768);
   /** A capacitor: each slice takes the same share of what is left. */
@@ -237,7 +280,7 @@ function acidModel(v: Voice, notes: AcidNote[], blocks: number, length = SLICE):
     for (const n of notes.filter((x) => x.block === b)) {
       const to = n.note ?? 0;
       if (n.slide && note) slideFrom = (note - to) * 64 + slideNow;
-      else [phase, y, filterLevel, slideFrom] = [0, [0, 0, 0, 0], FULL, 0];
+      else [phase, y, filterLevel, slideFrom, g] = [0, [0, 0, 0, 0], FULL, 0, 0];
       [slideNow, slideLevel, note, accented] = [slideFrom, FULL, to, !!n.accent];
     }
     for (let from = 0; from < length; from += SLICE) {
@@ -255,16 +298,19 @@ function acidModel(v: Voice, notes: AcidNote[], blocks: number, length = SLICE):
       filterLevel = fall(filterLevel, accented ? Math.min(decay, 36) : decay);
       const toCharge = (accented ? filterLevel : 0) - charge;
       charge += Math.floor(toCharge / (toCharge > 0 ? 16 : 128));
-      const accentSteps = Math.floor((((accent * (256 + resonance)) >> 3) * Math.floor(charge / 65536)) / 2 ** 23);
-      const at = Math.min(255, cutoff + scaled(envelope, filterLevel) + accentSteps);
-      const g = Math.max(1, Math.round(256 * (1 - Math.exp(-(2 ** ((at - 255) / 32))))));
-      const k = (limits[at] * (resonance + (resonance >> 7))) >> 8;
+      const accentSteps = Math.floor((((accent * (256 + resonance)) >> 3) * Math.floor(charge / 65536)) / 2 ** 15);
+      const at = Math.min(255 * 256, cutoff * 256 + Math.floor((envelope * Math.floor(filterLevel / 65536)) / 128) + accentSteps);
+      const toG = between(steps, at), toK = (between(limits, at) * (resonance + (resonance >> 7))) >> 8;
+      if (!g) [g, k] = [toG, toK];
+      // a slice is four runs, each a quarter of the way on; the last one has the exact values
+      const count = Math.min(SLICE, length - from), run = (count + 3) >> 2, addG = (toG - g) >> 2, addK = (toK - k) >> 2;
       const level = (1024 * (256 + resonance)) >> 8, gain = level + (accented ? (level * accent) >> 8 : 0);
-      for (let i = from; i < Math.min(length, from + SLICE); i++) {
+      for (let i = 0; i < count; i++) {
+        if (i % run === 0) [g, k] = i === 3 * run ? [toG, toK] : [g + addG, k + addK];
         const input = Math.floor((table[Math.floor(phase / 2 ** 21)] * drives[drive] - y[3] * k) / 65536);
         expect(Math.abs(input)).toBeLessThan(2048);
         let x = Math.round(24000 * Math.tanh((input * 16) / 4500));
-        for (let s = 0; s < 4; s++) x = y[s] += Math.floor(((x - y[s]) * g) / 256);
+        for (let s = 0; s < 4; s++) x = y[s] += Math.floor(((x - y[s]) * g) / 65536);
         phase = (phase + step) % 2 ** 32;
         for (const side of out) side.push(Math.max(-32768, Math.min(32767, Math.floor((x * gain) / 2048))) >> 2);
       }
@@ -535,7 +581,7 @@ describe.skipIf(!TOOLS)('Amiga hybrid core on the Musashi host', () => {
       let worst = 0, wrong = 0;
       pairs.forEach((p, i) => {
         const at = WORK + VOICES + i * VOICE_SIZE, r = p & 255, k = ram.readUInt32BE(at + HV.ladder);
-        if (k !== (edge[p >> 8] * (r + (r >> 7))) >> 8 || ram.readUInt32BE(at + HV.ladderStep) > 256) wrong++;
+        if (k !== (edge[p >> 8] * (r + (r >> 7))) >> 8 || ram.readUInt32BE(at + HV.ladderStep) > 65536) wrong++;
         // the largest wave at the drive in use, and the largest value a stage can hold times the resonance
         worst = Math.max(worst, 8192 * ram.readUInt16BE(at + HV.ladderDrive) + 24000 * k);
         seen.add(p);
@@ -557,7 +603,7 @@ describe.skipIf(!TOOLS)('Amiga hybrid core on the Musashi host', () => {
       let early = 0, late = 0;
       for (let i = 0; i < 20000; i++) {
         let x = (i ? 0 : 1) - (y[3] * edge[at] * part) / loop;
-        for (let s = 0; s < 4; s++) x = y[s] += ((x - y[s]) * step[at]) / 256;
+        for (let s = 0; s < 4; s++) x = y[s] += ((x - y[s]) * step[at]) / 65536;
         if (i < 2000) early = Math.max(early, Math.abs(y[3]));
         if (i >= 18000) late = Math.max(late, Math.abs(y[3]));
       }
@@ -574,7 +620,7 @@ describe.skipIf(!TOOLS)('Amiga hybrid core on the Musashi host', () => {
       const { ram } = run(song([v], SLICE), [init(), ...calls, ...times(slices, block())]);
       const at = WORK + VOICES;
       return {
-        cutoff: (-Math.log(1 - ram.readUInt32BE(at + HV.ladderStep) / 256) * RATE) / (2 * Math.PI),
+        cutoff: (-Math.log(1 - ram.readUInt32BE(at + HV.ladderStep) / 65536) * RATE) / (2 * Math.PI),
         pitch: (ram.readUInt32BE(at + HV.step) / 2 ** 32) * RATE,
       };
     };
@@ -625,32 +671,94 @@ describe.skipIf(!TOOLS)('Amiga hybrid core on the Musashi host', () => {
     });
   });
 
+  /** The left output as signed 14-bit levels. */
+  const levels = (out: number[][]) => out[0].map((v, i) => ((v << 24) >> 24) * 64 + out[2][i]);
+
   it('a constant passes the open low pass and keeps its level', () => {
     const { out } = mix([{ sample: [100], loop: 1, patch: { switches: 2 } }]);
-    expect(out).toEqual([[0, ...repeat([100]).slice(1)], [0, ...repeat([100]).slice(1)], repeat([0]), repeat([0])]);
+    for (const v of levels(out).slice(60)) expect(Math.abs(v - 6400)).toBeLessThanOrEqual(1);
   });
 
   it('a filtered sample that ends is silent from there on', () => {
-    // the open low pass is one sample late and forgets in one more
     const { out } = mix([{ sample: [100, 100, 100, 100], loop: 0, pan: 0, patch: { switches: 2 } }]);
-    expect(out[0]).toEqual(once([0, 100, 100, 100, 100]));
+    expect(Math.max(...levels(out).slice(0, 5))).toBeGreaterThan(6000);
+    for (const v of levels(out).slice(64)) expect(Math.abs(v)).toBeLessThanOrEqual(1); // rounding
   });
 
   it('no filter setting can leave the room of the post loops', () => {
-    const f = [...new Set(tableOf('tab_cutoff'))];
-    const damping = tableOf('tab_damping');
-    expect(f[f.length - 1]).toBe(256);
-    for (const type of [LOW, BAND, HIGH]) for (const r of [0, 128, 255]) for (const cutoff of f) {
+    const damping = tableOf('tab_damping'), cutoffs = tableOf('tab_cutoff');
+    expect(cutoffs.length).toBe(TOP + 2);
+    cutoffs.forEach((g, i) => expect(Math.abs(g - 2 ** 24 * tangent(i)), `position ${i}`).toBeLessThan(1));
+    for (const type of [LOW, BAND, HIGH]) for (const r of [0, 128, 255]) for (let at = 0; at <= TOP; at += at < 255 ? 5 : 1) {
+      expect(dampingAt(type, r, 0)).toBe(damping[type * 256 + r]);
       // the sum of the impulse response's magnitudes is the largest gain any input can get
-      let low = 0, band = 0, x = 1, sum = 0;
+      const g = tangent(at), k = dampingAt(type, r, at) / 256, a = g / (1 + g * (g + k));
+      let s1 = 0, s2 = 0, sum = 0;
       for (let i = 0; i < 4000; i++) {
-        low += (cutoff / 256) * band;
-        const high = x - low - (damping[type * 256 + r] / 256) * band;
-        band += (cutoff / 256) * high;
-        x = 0;
-        sum += Math.abs([low, band, high][type]);
+        const x = i ? 0 : 1, band = s1 + a * (x - s2 - (g + k) * s1), low = s2 + g * band;
+        sum += Math.abs([low, band, x - low - k * band][type]);
+        [s1, s2] = [2 * band - s1, low + g * band];
       }
-      expect(sum, `type ${type} resonance ${r} f ${cutoff}`).toBeLessThanOrEqual(4);
+      expect(sum, `type ${type} resonance ${r} position ${at}`).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it('the filter equals the model at every cutoff, also wide open with full resonance', () => {
+    // full-scale squares near the resonance push it hardest
+    for (const type of [LOW, BAND, HIGH]) for (const cutoff of [0, 60, 140, 232, 233, 250, 255]) for (const resonance of [0, 255]) {
+      for (const half of [1, 2, 9, 60]) {
+        const v: Voice = { sample: [...Array<number>(half).fill(127), ...Array<number>(half).fill(-128)], loop: 2 * half, patch: { switches: 2, type, cutoff, resonance } };
+        expect(mix([v]).out, `type ${type}, cutoff ${cutoff}, resonance ${resonance}, ${half}`).toEqual(model(v, sampleSource(v, 65536)));
+      }
+    }
+  });
+
+  it('the resonance peak opens to 12 kHz and stands where the cutoff says', () => {
+    // one impulse through the band pass at full resonance: the strongest line of the first block
+    const peak = (cutoff: number) => {
+      const ring = levels(mix([{ sample: [127, 0], loop: 1, patch: { switches: 2, type: BAND, cutoff, resonance: 255 } }]).out);
+      const size = (hz: number) => {
+        let re = 0, im = 0;
+        ring.forEach((v, i) => { re += v * Math.cos((2 * Math.PI * hz * i) / MIX_RATE); im += v * Math.sin((2 * Math.PI * hz * i) / MIX_RATE); });
+        return Math.hypot(re, im);
+      };
+      let best = 0, most = 0;
+      for (let hz = 100; hz < MIX_RATE / 2; hz *= 1.005) if (size(hz) > most) [best, most] = [hz, size(hz)];
+      return best;
+    };
+    for (const cutoff of [160, 200, 232, 245, 255]) {
+      const wanted = positionHz(filterPosition(cutoff));
+      expect(Math.abs(1200 * Math.log2(peak(cutoff) / wanted)), `cutoff ${cutoff}, ${wanted} Hz`).toBeLessThan(40);
+    }
+    expect(peak(255)).toBeGreaterThan(11_500);
+  });
+
+  /** The voice record after each of `slices`, from one run per point. */
+  const records = <T>(v: Voice, slices: number[], read: (ram: Buffer, at: number) => T) => slices.map((n) =>
+    read(run(song([v], SLICE), [init(), noteOn(0, 1, v.note ?? BASE), ...times(n, block())]).ram, WORK + VOICES));
+  const cents = (hz: number[]) => hz.slice(1).map((x, i) => Math.abs(1200 * Math.log2(x / hz[i])));
+
+  it('a slow filter sweep moves in every slice, and never by a step the ear can hear', () => {
+    const slices = Array.from({ length: 60 }, (_, i) => 20 + i);
+    for (const cutoff of [20, 120]) {
+      const sweep = records({ ...known, patch: { switches: 2, cutoff, filterEnvelope: 60, filterDecay: 90, filterSustain: 0 } }, slices, filterHz);
+      expect(new Set(sweep).size, `from ${cutoff}`).toBe(slices.length);
+      expect(Math.max(...cents(sweep)), `from ${cutoff}`).toBeLessThan(6);
+    }
+    const ladder = records(acid({ cutoff: 40, envelope: 60, decay: 120, resonance: 200 }), slices, (ram, at) => ram.readUInt32BE(at + HV.ladderStep));
+    expect(new Set(ladder).size).toBe(slices.length);
+    expect(Math.max(...cents(ladder))).toBeLessThan(10);
+  });
+
+  it('a jump of the cutoff is spread over a slice in four parts', () => {
+    // a square LFO of depth 32: 32 steps up less 1/256, then 32 down
+    const wave = [0, 90, 127, 90, 0, -90, -128, -90], jump = { switches: 2, resonance: 200, lfoShape: 3, lfoRate: 255, lfoCutoff: 32 };
+    for (const type of [LOW, BAND, HIGH]) for (const cutoff of [100, 190]) {
+      const v: Voice = { sample: wave, loop: 8, patch: { ...jump, type, cutoff } };
+      const up = records(v, [...Array(17).keys()].map((n) => n + 1), filterHz).filter((hz) => hz > positionHz(cutoff)).length;
+      expect(up).toBeGreaterThan(2);
+      const positions = Array.from({ length: Math.ceil(BLOCK / SLICE) }, (_, i) => cutoff + (i < up ? 32 - 1 / 256 : -32));
+      expect(mix([v]).out, `type ${type}, cutoff ${cutoff}`).toEqual(model(v, sampleSource(v, 65536), positions));
     }
   });
 
@@ -689,15 +797,15 @@ describe.skipIf(!TOOLS)('Amiga hybrid core on the Musashi host', () => {
     const vibrato: Voice = { ...known, patch: { lfoShape: 3, lfoRate: 255, lfoPitch: 64 } };
     expect(after(vibrato, 5).step / 65536).toBeCloseTo(2 ** (63 / 768), 3);
     expect(after(vibrato, 20).step / 65536).toBeCloseTo(2 ** (-64 / 768), 3);
-    const f = (cutoff: number) => Math.round(256 * 2 ** ((cutoff - 255) / 32));
-    const cutoff = (patch: Patch, note = BASE) => after({ ...known, note, patch: { switches: 2, cutoff: 100, ...patch } }, 5).frequency;
-    expect(cutoff({})).toBe(f(100));
-    expect(cutoff({ filterEnvelope: 64 })).toBe(f(100 + 127));
-    expect(cutoff({ filterEnvelope: -64 })).toBe(f(0));
-    expect(cutoff({ filterEnvelope: 127 })).toBe(f(255));
-    expect(cutoff({ follow: 255 }, BASE + 12)).toBe(f(132));
-    expect(cutoff({ follow: 255 }, BASE - 12)).toBe(f(67));
-    expect(cutoff({ lfoShape: 3, lfoRate: 255, lfoCutoff: 32 })).toBe(f(131));
+    const steps = (hz: number) => 255 + 32 * Math.log2(2 * Math.sin((Math.PI * hz) / MIX_RATE)); // up to 255
+    const cutoff = (patch: Patch, note = BASE) => steps(after({ ...known, note, patch: { switches: 2, cutoff: 100, ...patch } }, 5).frequency);
+    expect(cutoff({})).toBeCloseTo(100, 1);
+    expect(cutoff({ filterEnvelope: 64 })).toBeCloseTo(228, 1);
+    expect(cutoff({ filterEnvelope: -64 })).toBeCloseTo(0, 1);
+    expect(after({ ...known, patch: { switches: 2, cutoff: 200, filterEnvelope: 127 } }, 5).frequency).toBeCloseTo(positionHz(TOP), -1);
+    expect(cutoff({ follow: 255 }, BASE + 12)).toBeCloseTo(132, 1);
+    expect(cutoff({ follow: 255 }, BASE - 12)).toBeCloseTo(68, 1);
+    expect(cutoff({ lfoShape: 3, lfoRate: 255, lfoCutoff: 32 })).toBeCloseTo(132, 1);
   });
 
   it('refuses notes it cannot play and keeps the registers', () => {

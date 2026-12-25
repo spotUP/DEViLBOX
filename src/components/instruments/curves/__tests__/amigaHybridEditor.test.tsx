@@ -96,22 +96,23 @@ describe('the plots', () => {
   });
 
   it('the filter formula is the loop of the player', () => {
-    for (const type of [0, 1, 2]) {
-      const position = 160, resonance = 200, fs = 28604, f = 2 ** ((position - 255) / 32);
+    // [position, its frequency]: 160 by the two-integrator law, 298 the top
+    for (const [position, cutoffHz] of [[160, (28604 / Math.PI) * Math.asin(2 ** (-95 / 32) / 2)], [298, (28604 / 6) * 2 ** (43 / 32)]]) for (const type of [0, 1, 2]) {
+      const resonance = 200, fs = 28604, g = Math.tan((Math.PI * cutoffHz) / fs);
       const [from, to] = [[256, 92], [256, 104], [240, 160]][type];
-      const q = (from + ((to - from) * resonance) / 255) / 256;
-      let low = 0, band = 0;
+      const k = (from + ((to - from) * resonance) / 255 + Math.max(0, position - 255) / 2) / 256;
+      let s1 = 0, s2 = 0;
       const response = Array.from({ length: 4096 }, (_, n) => {
-        low += f * band;
-        const high = (n ? 0 : 1) - low - q * band;
-        band += f * high;
-        return [low, band, high][type];
+        const x = n ? 0 : 1, band = (s1 + g * (x - s2)) / (1 + g * (g + k)), low = s2 + g * band;
+        s1 = 2 * band - s1;
+        s2 = low + g * band;
+        return [low, band, x - low - k * band][type];
       });
       const { b, a } = hybridFilterCoefficients(type, position, resonance);
       for (const hz of [100, 600, 3000, 9000]) {
         const w = (2 * Math.PI * hz) / fs;
         const re = response.reduce((s, v, n) => s + v * Math.cos(w * n), 0), im = response.reduce((s, v, n) => s - v * Math.sin(w * n), 0);
-        expect(zMagnitudeDb(b, a, hz, fs), `type ${type} at ${hz}`).toBeCloseTo(20 * Math.log10(Math.hypot(re, im)), 2);
+        expect(zMagnitudeDb(b, a, hz, fs), `type ${type}, position ${position} at ${hz}`).toBeCloseTo(Math.max(-60, 20 * Math.log10(Math.hypot(re, im))), 2); // -60: floor of the plot
       }
     }
   });

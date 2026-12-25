@@ -37,7 +37,7 @@ Plots: sample waveform, amplitude envelope, waveform of each oscillator, filter 
 | 14 | Sample: sample, Base Note | value | patch byte 13, 0 to 96 | `amigaHybrid.params[13]` | Knob "Base Note" | not applicable (a) | `amigaHybrid.baseNote` | exposed |
 | 15 | Sample: filter, Filter | switch | patch byte 12 bit 1, 0 to 1 | `amigaHybrid.params[12]` | Toggle "Filter" | not applicable (a) | `amigaHybrid.filterOn` | exposed |
 | 16 | Sample: filter, Filter Type | choice | patch byte 14, 0 to 2 | `amigaHybrid.params[14]` | CustomSelect "Filter Type" | not applicable (a) | `amigaHybrid.filterType` | exposed |
-| 17 | Sample: filter, Cutoff | value | patch byte 15, 0 to 255 | `amigaHybrid.params[15]` | Knob "Cutoff" | not applicable (a) | `amigaHybrid.cutoff` | exposed |
+| 17 | Sample: filter, Cutoff | value | patch byte 15, 0 to 255: 19 Hz to 12.1 kHz since 2026-12-24 (was to 4.8 kHz), 32 steps per octave up to byte 232, then about 11 | `amigaHybrid.params[15]` | Knob "Cutoff" | not applicable (a) | `amigaHybrid.cutoff` | exposed |
 | 18 | Sample: filter, Resonance | value | patch byte 16, 0 to 255 | `amigaHybrid.params[16]` | Knob "Resonance" | not applicable (a) | `amigaHybrid.resonance` | exposed |
 | 19 | Sample: filter, Key Follow | value | patch byte 22, 0 to 255 | `amigaHybrid.params[22]` | Knob "Key Follow" | not applicable (a) | `amigaHybrid.keyFollow` | exposed |
 | 20 | Sample: filterEnvelope, Amount | value | patch byte 17, -128 to 127 | `amigaHybrid.params[17]` | Knob "Amount" | not applicable (a) | `amigaHybrid.filterEnvelopeAmount` | exposed |
@@ -75,7 +75,7 @@ Plots: sample waveform, amplitude envelope, waveform of each oscillator, filter 
 | 52 | Subtractive: pitch, Envelope Decay | value | patch byte 36, 0 to 255 | `amigaHybrid.params[36]` | Knob "Envelope Decay" | not applicable (a) | `amigaHybrid.pitchEnvelopeDecay` | exposed |
 | 53 | Subtractive: filter, Filter | switch | patch byte 12 bit 1, 0 to 1 | `amigaHybrid.params[12]` | Toggle "Filter" | not applicable (a) | `amigaHybrid.filterOn` | exposed |
 | 54 | Subtractive: filter, Filter Type | choice | patch byte 20, 0 to 2 | `amigaHybrid.params[20]` | CustomSelect "Filter Type" | not applicable (a) | `amigaHybrid.filterType` | exposed |
-| 55 | Subtractive: filter, Cutoff | value | patch byte 21, 0 to 255 | `amigaHybrid.params[21]` | Knob "Cutoff" | not applicable (a) | `amigaHybrid.cutoff` | exposed |
+| 55 | Subtractive: filter, Cutoff | value | patch byte 21, 0 to 255: 19 Hz to 12.1 kHz since 2026-12-24 (was to 4.8 kHz), 32 steps per octave up to byte 232, then about 11 | `amigaHybrid.params[21]` | Knob "Cutoff" | not applicable (a) | `amigaHybrid.cutoff` | exposed |
 | 56 | Subtractive: filter, Resonance | value | patch byte 22, 0 to 255 | `amigaHybrid.params[22]` | Knob "Resonance" | not applicable (a) | `amigaHybrid.resonance` | exposed |
 | 57 | Subtractive: filter, Key Follow | value | patch byte 28, 0 to 255 | `amigaHybrid.params[28]` | Knob "Key Follow" | not applicable (a) | `amigaHybrid.keyFollow` | exposed |
 | 58 | Subtractive: filterEnvelope, Amount | value | patch byte 23, -128 to 127 | `amigaHybrid.params[23]` | Knob "Amount" | not applicable (a) | `amigaHybrid.filterEnvelopeAmount` | exposed |
@@ -104,7 +104,7 @@ Plots: sample waveform, amplitude envelope, waveform of each oscillator, filter 
 | 81 | Acid: amplitude, Release | value | patch byte 11, 0 to 255 | `amigaHybrid.params[11]` | Knob "Release" | not applicable (a) | `amigaHybrid.release` | exposed |
 | 82 | Acid: oscillator1, Wave | choice | patch byte 12, 0 to 1 | `amigaHybrid.params[12]` | CustomSelect "Wave" | not applicable (a) | `amigaHybrid.acidWave` | exposed |
 | 83 | Acid: pitch, Slide Time | value | patch byte 18, 0 to 255 | `amigaHybrid.params[18]` | Knob "Slide Time" | not applicable (a) | `amigaHybrid.glide` | exposed |
-| 84 | Acid: acid, Cutoff | value | patch byte 13, 0 to 255 | `amigaHybrid.params[13]` | Knob "Cutoff" | not applicable (a) | `amigaHybrid.cutoff` | exposed |
+| 84 | Acid: acid, Cutoff | value | patch byte 13, 0 to 255: 19 Hz to 4.8 kHz, 32 steps per octave | `amigaHybrid.params[13]` | Knob "Cutoff" | not applicable (a) | `amigaHybrid.cutoff` | exposed |
 | 85 | Acid: acid, Resonance | value | patch byte 14, 0 to 255 | `amigaHybrid.params[14]` | Knob "Resonance" | not applicable (a) | `amigaHybrid.resonance` | exposed |
 | 86 | Acid: acid, Envelope Modulation | value | patch byte 15, 0 to 255 | `amigaHybrid.params[15]` | Knob "Envelope Modulation" | not applicable (a) | `amigaHybrid.envelopeModulation` | exposed |
 | 87 | Acid: acid, Decay | value | patch byte 16, 0 to 255 | `amigaHybrid.params[16]` | Knob "Decay" | not applicable (a) | `amigaHybrid.filterDecay` | exposed |

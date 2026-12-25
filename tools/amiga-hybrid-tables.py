@@ -15,7 +15,7 @@ SLICES = 3546895 / 124 / 572 * 18  # per second, 900.1
 ENV_FULL = 255 * 0x808080  # hy_core.s
 BYTES = range(256)
 # Damping x 256 at resonance 0 and 255, for low, band and high pass. Between them no input can push the filter
-# output past 4 times full scale, which is what the post loops leave room for.
+# output past 4 times full scale, which is what the post loops leave room for; hy_core.s adds a little above position 255.
 DAMPING = ((256, 92), (256, 104), (240, 160))
 
 
@@ -59,7 +59,14 @@ def oscillators():
 # Acid voice, plan section 5.6. The stages have two bits of room, so 24000 is the 6000 of the plan. The saturation is
 # steeper than unity by 6000 / BEND, so that resonance RING times the edge of oscillation still fits the table's input.
 BEND, RING = 4500, 1.2
-LADDER = [round(256 * (1 - math.exp(-2 ** ((i - 255) / 32)))) for i in BYTES]  # the filter's frequencies, as one-pole steps
+LADDER = [256 * (1 - math.exp(-2 ** ((i - 255) / 32))) for i in range(257)]  # 32 steps per octave, as one-pole steps x 256
+
+
+def cutoff(i):
+    """tan(pi x frequency / mix rate) of filter position i. Up to 255 these are the 32 steps per octave the player always had,
+    4767 Hz at 255; from there the same steps go on, to 12.1 kHz at 298. One more entry for the interpolation."""
+    f = 2 ** ((i - 255) / 32)
+    return f / 2 / math.sqrt(1 - f * f / 4) if i <= 255 else math.tan(math.pi / 6 * f)
 
 
 def edge(g):
@@ -87,7 +94,7 @@ LIMITS = (
 OCTAVE, OSCILLATORS = oscillators()
 TABLES = [
     ("tab_pitch", "w", "2^(i/768) x 32768: one octave in 1/64 semitones", [round(32768 * 2 ** (i / 768)) for i in range(768)]),
-    ("tab_cutoff", "w", "filter frequency x 256: 32 steps per octave, 256 = a sixth of the mix rate", [round(256 * 2 ** ((i - 255) / 32)) for i in BYTES]),
+    ("tab_cutoff", "l", "filter: tan(pi x frequency / mix rate) x 2^24, 32 steps per octave, 4767 Hz at 255 and 12.1 kHz at 298", [round(2 ** 24 * cutoff(i)) for i in range(300)]),
     ("tab_damping", "w", "filter damping x 256: low, band, high pass", [round(a + (b - a) * i / 255) for a, b in DAMPING for i in BYTES]),
     ("tab_drive", "w", "drive x 64: 1 to 32 times", [round(64 * 32 ** (i / 255)) for i in BYTES]),
     ("tab_lfo", "w", "sine, triangle, saw, square", [wave(s, i) for s in range(4) for i in BYTES]),
@@ -95,7 +102,7 @@ TABLES = [
     ("tab_env", "l", "envelope step per slice: the full range in 1 + 9000 x (i/255)^2 slices", [math.ceil(ENV_FULL / (1 + round(9000 * (i / 255) ** 2))) for i in BYTES]),
     ("tab_fall", "w", "acid voice: share x 65536 of a level that goes per slice: 1/150 is left after the time of tab_env", [round(65536 * (1 - math.exp(-5 / (1 + 9000 * (i / 255) ** 2)))) for i in BYTES]),
     ("tab_shape", "w", "saturation: tanh of -4 to 4; the label is the middle", [round(32767 * math.tanh(i / 512)) for i in range(-2048, 2048)]),
-    ("tab_ladderstep", "w", "acid voice: step of the four stages x 256, the frequencies of tab_cutoff", LADDER),
+    ("tab_ladderstep", "w", "acid voice: step of the four stages x 65536, 32 steps per octave", [round(256 * g) for g in LADDER]),
     ("tab_ladderedge", "w", f"acid voice: resonance x 1024 for byte 255, {RING} times where the ladder starts to oscillate", [math.floor(edge(g) * RING * BEND / 6000) for g in LADDER]),
     ("tab_ladderdrive", "w", "acid voice: level into the saturation x 4096, 1/8 to 1 of its bend", [round(4096 * BEND / 6000 * 8 ** (i / 255 - 1)) for i in BYTES]),
     ("tab_soft", "w", "soft limit: tanh of 0 to 4", [round(32767 * math.tanh(i / 256)) for i in range(1024)]),

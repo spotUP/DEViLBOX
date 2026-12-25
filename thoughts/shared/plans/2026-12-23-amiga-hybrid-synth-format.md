@@ -433,115 +433,91 @@ assemble.)
 | Post loop (stereo) | Cycles | How counted |
 |--------------------|--------|-------------|
 | Gain and pan only | 9 | read, copy, two `muls.w`, two `add.l`, `cmpa` |
-| Filter, gain, pan | 27 | loop below |
+| Filter, gain, pan | 28, high pass 34 | loop below |
 | Drive, gain, pan | 18 | 9 plus drive 9 |
-| Filter, drive, gain, pan | 36 | 27 plus drive 9 |
+| Filter, drive, gain, pan | 37, high pass 43 | the same plus drive 9 |
 | Keep the mono result for sends | +1 | one store |
 | Mono form of any of them (four-channel mode) | -4 | no copy, one `muls.w`, one `add.l` fewer |
 
-Filter: Chamberlin state variable, 32-bit states, coefficients constant
-inside a slice.
+Filter: state variable filter solved exactly for each sample (trapezoidal
+integrators), since 2026-12-24. The Chamberlin form before it stopped at one
+sixth of the mix rate and had 8-bit coefficients. The coefficients A, B and G
+are words with one common shift, so G has 13 bits at every cutoff. While the
+cutoff moves, a slice is four runs of the loop with coefficients in equal parts
+between the last slice and this one.
 
 ```
-; d1 low, d2 band, d5 f, d6 q, a5 -> left gain, right gain
-.loop   move.w  (a1)+,d0        ; 1  from the scratch block
+; low pass, gain, pan. d1, d2 the integrators, d5 A, d6 B, d7 the shift,
+; a5 -> left, right, amount; 96(a5) G; 100(a5) damping (high pass only)
+.loop   move.w  (a1)+,d0        ; 1
         ext.l   d0              ; 1
-        move.l  d2,d3           ; 1
-        muls.l  d5,d3           ; 2  f * band
-        asr.l   #8,d3           ; 1
-        add.l   d3,d1           ; 1  low += f * band
-        move.l  d2,d4           ; 1
-        muls.l  d6,d4           ; 2  q * band
-        asr.l   #8,d4           ; 1
-        sub.l   d1,d0           ; 1
-        sub.l   d4,d0           ; 1  high = in - low - q * band
+        sub.l   d2,d0           ; 1
         muls.l  d5,d0           ; 2
-        asr.l   #8,d0           ; 1
-        add.l   d0,d2           ; 1  band += f * high
-        move.l  d1,d3           ; 1  low-pass out (band or high: another register)
+        move.l  d1,d3           ; 1
+        muls.l  d6,d3           ; 2
+        sub.l   d3,d0           ; 1
+        asr.l   d7,d0           ; 1
+        add.l   d0,d1           ; 1
+        move.l  d1,d4           ; 1
+        muls.l  96(a5),d4       ; 2
+        asr.l   d7,d4           ; 1
+        add.l   d0,d1           ; 1
+        add.l   d4,d2           ; 1
+        move.l  d2,d3           ; 1
+        add.l   d4,d2           ; 1
         asr.l   #2,d3           ; 1
         move.w  d3,d4           ; 1
-        muls.w  (a5),d3         ; 2  left gain
-        muls.w  2(a5),d4        ; 2  right gain
+        muls.w  (a5),d3         ; 2
+        muls.w  2(a5),d4        ; 2
         add.l   d3,(a2)+        ; 1
         add.l   d4,(a2)+        ; 1
         cmpa.l  a4,a1           ; 1
         bne.s   .loop           ; 0
 ```
 
-The band and high pass forms cost the same 27: the band form copies `d2`
-instead of `d1`, the high form copies `d0` right after `high` is known.
-
-Drive costs 9 (written out in step 4): amount `muls.w` 2, shift 1, clamp with
-two compare-and-branch pairs 4 (both normally not taken), index shift 1, read
-from a 4096-word saturation table 1. Three cycles of other work must stand
-between the last two, so the loops overlap two samples. A driven signal that
-clips takes a wrongly predicted branch at each edge of the clipped stretch:
-**guess** under 2 cycles per sample on average.
+The high pass has six cycles more: it takes G x band and damping x band off the
+input. With drive the loop is entered with the first sample read.
 
 ```
-; drive, gain, pan. a3 middle of the table, d4 amount, d5/d6 clamp limits
-.loop   move.w  (a3,d0.l*2),d1  ; 1  the sample before this one
-        move.w  d1,d3           ; 1
-        muls.w  (a5),d1         ; 2
-        muls.w  2(a5),d3        ; 2
-        move.w  (a1)+,d0        ; 1  the next sample
-        muls.w  d4,d0           ; 2
-        asr.l   #8,d0           ; 1
-        cmp.l   d5,d0           ; 1
-        bgt.w   .high           ; 1
-        cmp.l   d6,d0           ; 1
-        blt.w   .low            ; 1
-        asr.l   #4,d0           ; 1
-        add.l   d1,(a2)+        ; 1
-        add.l   d3,(a2)+        ; 1
-        cmpa.l  a4,a2           ; 1
-        bne.s   .loop           ; 0
-```
-
-It is entered at the fifth instruction with d1 = d3 = 0 and a2 two longwords
-before the bus, so the first turn adds zero to unused memory.
-
-```
-; filter, drive, gain, pan. a0/a6 clamp limits, a5 -> left, right, amount
-; before the loop: d0 = first sample, d3 = band
-.loop   muls.l  d5,d3           ; 2
+; low pass, drive, gain, pan. a0/a6 clamp limits
+.loop   muls.l  d5,d0           ; 2
+        move.l  d1,d3           ; 1
+        muls.l  d6,d3           ; 2
+        sub.l   d3,d0           ; 1
+        asr.l   d7,d0           ; 1
+        add.l   d0,d1           ; 1
+        move.l  d1,d4           ; 1
+        muls.l  96(a5),d4       ; 2
+        asr.l   d7,d4           ; 1
+        add.l   d0,d1           ; 1
+        add.l   d4,d2           ; 1
+        move.l  d2,d3           ; 1
+        add.l   d4,d2           ; 1
+        asr.l   #2,d3           ; 1
+        muls.w  4(a5),d3        ; 2
         asr.l   #8,d3           ; 1
-        add.l   d3,d1           ; 1
-        move.l  d2,d4           ; 1
-        muls.l  d6,d4           ; 2
-        asr.l   #8,d4           ; 1
-        sub.l   d1,d0           ; 1
-        sub.l   d4,d0           ; 1
-        muls.l  d5,d0           ; 2
-        asr.l   #8,d0           ; 1
-        add.l   d0,d2           ; 1
-        move.l  d1,d7           ; 1
-        asr.l   #2,d7           ; 1
-        muls.w  4(a5),d7        ; 2
-        asr.l   #8,d7           ; 1
-        cmp.l   a0,d7           ; 1
+        cmp.l   a0,d3           ; 1
         bgt.w   .high           ; 1
-        cmp.l   a6,d7           ; 1
+        cmp.l   a6,d3           ; 1
         blt.w   .low            ; 1
-        asr.l   #4,d7           ; 1
-        move.w  (a1)+,d0        ; 1  the next sample
+        asr.l   #4,d3           ; 1
+        move.w  (a1)+,d0        ; 1
         ext.l   d0              ; 1
-        move.l  d2,d3           ; 1  its f * band
-        move.w  (a3,d7.l*2),d7  ; 1
-        move.w  d7,d4           ; 1
-        muls.w  (a5),d7         ; 2
+        sub.l   d2,d0           ; 1
+        move.w  (a3,d3.l*2),d3  ; 1
+        move.w  d3,d4           ; 1
+        muls.w  (a5),d3         ; 2
         muls.w  2(a5),d4        ; 2
-        add.l   d7,(a2)+        ; 1
+        add.l   d3,(a2)+        ; 1
         add.l   d4,(a2)+        ; 1
         cmpa.l  a4,a2           ; 1
         bne.s   .loop           ; 0
 ```
 
-### 5.6 Acid voice: one oscillator and a 4-pole ladder with saturation: 45 cycles
+### 5.6 Acid voice: one oscillator and a 4-pole ladder with saturation: 46 cycles
 
 ```
-; a6 step, d1 phase, d4 = 21, d2 index one sample ahead, a0 wave, a3 saturation table
+; a6 step, d1 phase, d4 = 16, d2 index one sample ahead, a0 wave, a3 saturation table
 ; a1, d5, d6, d7 the four stages
 .loop   move.w  (a0,d2.l*2),d0  ; 1
         muls.w  12(a5),d0       ; 2  level into the saturation
@@ -551,27 +527,28 @@ before the bus, so the first turn adds zero to unused memory.
         swap    d0              ; 1
         add.l   a6,d1           ; 1
         move.l  d1,d2           ; 1
-        lsr.l   d4,d2           ; 1  next index, fills the wait for d0
+        lsr.l   d4,d2           ; 1
+        lsr.w   #5,d2           ; 1  next index, fills the wait for d0
         move.l  (a3,d0.w*4),d0  ; 1  saturation table, 4096 entries
         move.l  d0,d3           ; 1
-        sub.l   a1,d3           ; 1  stage 1; g is 4(a5)
+        sub.l   a1,d3           ; 1  stage 1; g is 4(a5), x 65536
         muls.l  4(a5),d3        ; 2
-        asr.l   #8,d3           ; 1
+        asr.l   d4,d3           ; 1
         adda.l  d3,a1           ; 1
         move.l  a1,d3           ; 1
         sub.l   d5,d3           ; 1  stage 2
         muls.l  4(a5),d3        ; 2
-        asr.l   #8,d3           ; 1
+        asr.l   d4,d3           ; 1
         add.l   d3,d5           ; 1
         move.l  d5,d3           ; 1
         sub.l   d6,d3           ; 1  stage 3
         muls.l  4(a5),d3        ; 2
-        asr.l   #8,d3           ; 1
+        asr.l   d4,d3           ; 1
         add.l   d3,d6           ; 1
         move.l  d6,d3           ; 1
         sub.l   d7,d3           ; 1  stage 4
         muls.l  4(a5),d3        ; 2
-        asr.l   #8,d3           ; 1
+        asr.l   d4,d3           ; 1
         add.l   d3,d7           ; 1
         move.l  d7,d3           ; 1
         move.w  d3,d0           ; 1
@@ -1012,31 +989,31 @@ here is measured.
 |-------|--------|------|-------------------|-------------------|
 | Sample, plain | 12 | calculated | 0.69 % | 0.53 % |
 | Sample, interpolated | 22 | calculated | 1.26 % | 0.97 % |
-| Sample, plain, filter | 33 | calculated | 1.89 % | 1.45 % |
-| Sample, interpolated, filter | 43 | calculated | 2.46 % | 1.90 % |
+| Sample, plain, filter | 34 | calculated | 1.95 % | 1.50 % |
+| Sample, interpolated, filter | 44 | calculated | 2.52 % | 1.94 % |
 | Synth, one oscillator, no filter | 15 | calculated | 0.86 % | 0.66 % |
-| Synth, one oscillator, filter | 33 | calculated | 1.89 % | 1.45 % |
-| Synth, two oscillators, filter | 41 | calculated | 2.35 % | 1.81 % |
-| Synth, pulse plus second oscillator, filter | 45 | calculated | 2.57 % | 1.98 % |
-| Acid | 45 | calculated | 2.57 % | 1.98 % |
+| Synth, one oscillator, filter | 34 | calculated | 1.95 % | 1.50 % |
+| Synth, two oscillators, filter | 42 | calculated | 2.40 % | 1.85 % |
+| Synth, pulse plus second oscillator, filter | 46 | calculated | 2.63 % | 2.03 % |
+| Acid | 46 | calculated | 2.63 % | 2.03 % |
 | Add: drive | 9 | calculated | 0.51 % | 0.40 % |
 | Add: first send (keep the mono result 1, send 5) | 6 | calculated | 0.34 % | 0.26 % |
 | Add: first send on a sample voice without filter (it leaves its direct loop) | 8 | calculated | 0.46 % | 0.35 % |
 | Add: first send on an acid voice (its loop writes mono, then the gain-only post loop runs) | 7 | calculated | 0.40 % | 0.31 % |
 | Add: each further send | 5 | calculated | 0.29 % | 0.22 % |
 | Add: control work, every active voice without filter | 6 | estimate until step 2 | 0.34 % | 0.26 % |
-| Add: control work, every active voice with filter | 9 | estimate until step 2 | 0.51 % | 0.40 % |
+| Add: control work, every active voice with filter | 18 | estimate until step 2 | 1.03 % | 0.79 % |
 | Add: control work, synth voice without filter, pitch moves every slice | 10 | estimate until step 2 | 0.57 % | 0.44 % |
-| Add: control work, synth voice with filter, pitch moves every slice | 12 | estimate until step 2 | 0.69 % | 0.53 % |
+| Add: control work, synth voice with filter, pitch moves every slice | 21 | estimate until step 2 | 1.20 % | 0.93 % |
 
-The two "pitch moves" rows replace the 6 and 9 for a voice with an LFO to
+The two "pitch moves" rows replace the 6 and 18 for a voice with an LFO to
 pitch, a glide or a pitch envelope at work (decided 2026-12-24).
 
 ### 11.2 Per effect
 
 | Effect | Cycles | Mark | Share at 28604 Hz | Share at 22030 Hz |
 |--------|--------|------|-------------------|-------------------|
-| Filter (inside a voice) | 18 over the gain-only post loop | calculated | 1.03 % | 0.79 % |
+| Filter (inside a voice) | 19 over the gain-only post loop, high pass 25 | calculated | 1.09 % | 0.84 % |
 | Drive (inside a voice) | 9 | calculated | 0.51 % | 0.40 % |
 | Delay 1 | 29 + 1.25 bus | calculated | 1.73 % | 1.33 % |
 | Delay 2 | 29 + 1.25 bus | calculated | 1.73 % | 1.33 % |
@@ -1060,7 +1037,7 @@ An effect that is switched off costs nothing.
 ### 11.4 How many voices fit in one frame, 68060 at 50 MHz
 
 Calculated: (cycles per sample - fixed work - effects) / (voice + control
-work: 6, or 9 with filter, 10 and 12 for a synth voice whose pitch moves every
+work: 6, or 18 with filter, 10 and 21 for a synth voice whose pitch moves every
 slice; the acid voice counts as one with filter). The
 second figure in each cell divides the whole machine by 1.5 first, the
 safety factor against cache misses and everything not measured (the factor itself is
@@ -1069,16 +1046,17 @@ toward the first figure.
 
 | Case | 28604 Hz | 22030 Hz |
 |------|----------|----------|
-| 14-bit, no effects, synth voices (two oscillators, filter) | 33 / 21 | 43 / 28 |
-| 14-bit, no effects, synth voices (two oscillators, filter), pitch moves every slice | 31 / 20 | 41 / 27 |
-| 14-bit, no effects, acid voices | 31 / 20 | 40 / 26 |
+| 14-bit, no effects, synth voices (two oscillators, filter) | 27 / 18 | 36 / 24 |
+| 14-bit, no effects, synth voices (two oscillators, filter), pitch moves every slice | 26 / 17 | 34 / 22 |
+| 14-bit, no effects, acid voices | 26 / 17 | 34 / 22 |
 | 14-bit, no effects, interpolated sample voices | 59 / 39 | 78 / 51 |
 | 14-bit, no effects, plain sample voices | 93 / 60 | 122 / 80 |
-| 14-bit, all four send effects, synth voices each with one send | 27 / 16 | 36 / 22 |
-| Four 8-bit channels, no effects, synth voices | 36 / 23 | 47 / 31 |
+| 14-bit, all four send effects, synth voices each with one send | 23 / 14 | 30 / 19 |
+| Four 8-bit channels, no effects, synth voices | 29 / 19 | 39 / 25 |
 
 Step 0 result: **no voice count drops** (the counts dropped later, on
-2026-12-24, when the control work went from 4 to 6 and 9). The base times were
+2026-12-24, when the control work went from 4 to 6 and 9, and again when
+the smooth filter took it from 9 to 18). The base times were
 right. The
 address waits of page 10-10, which the first draft did not know, would have
 cost 1 cycle per sample voice, 3 per oscillator and 6 per acid voice in the
@@ -1089,9 +1067,9 @@ Two whole songs, as examples (14-bit, calculated):
 
 | Song | Cycles | 28604 Hz | 22030 Hz |
 |------|--------|----------|----------|
-| Demo soundtrack: 4 synth voices with a delay send, 4 plain sample voices, delay 1 | 397.25 | 22.7 % (34.1 % times 1.5) | 17.5 % (26.3 %) |
-| Competition song: 8 synth and 2 acid voices each with one send, 8 interpolated sample voices each with one send, all four effects | 1085.5 | 62.1 % (93.1 % times 1.5) | 47.8 % (71.8 %) |
-| The same competition song, the pitch of all 8 synth voices moves every slice | 1109.5 | 63.5 % (95.2 % times 1.5) | 48.9 % (73.3 %) |
+| Demo soundtrack: 4 synth voices with a delay send, 4 plain sample voices, delay 1 | 437.25 | 25.0 % (37.5 % times 1.5) | 19.3 % (28.9 %) |
+| Competition song: 8 synth and 2 acid voices each with one send, 8 interpolated sample voices each with one send, all four effects | 1185.5 | 67.8 % (101.7 % times 1.5) | 52.2 % (78.4 %) |
+| The same competition song, the pitch of all 8 synth voices moves every slice | 1209.5 | 69.2 % (103.8 % times 1.5) | 53.3 % (80.0 %) |
 
 ### 11.5 Other targets
 
@@ -1104,13 +1082,13 @@ so upper bounds). Not measured; DEViLBOX shows these targets as "estimated".
 |-------------|-------|-------|-------|-------|
 | Sample, plain | 12 | 45 | 96 | 99 |
 | Sample, interpolated | 22 | 75 | 162 | 167 |
-| Sample, plain, filter | 33 | 127 | 294 | 306 |
-| Sample, interpolated, filter | 43 | 157 | 352 | 364 |
+| Sample, plain, filter | 34 | 129 | 300 | 307 |
+| Sample, interpolated, filter | 44 | 159 | 358 | 365 |
 | Synth, one oscillator, no filter | 15 | 51 | 124 | 131 |
-| Synth, one oscillator, filter | 33 | 128 | 296 | 308 |
-| Synth, two oscillators, filter | 41 | 155 | 348 | 362 |
-| Synth, pulse plus second oscillator, filter | 45 | 163 | 366 | 381 |
-| Acid | 45 | 190 | 436 | 450 |
+| Synth, one oscillator, filter | 34 | 130 | 302 | 309 |
+| Synth, two oscillators, filter | 42 | 157 | 354 | 363 |
+| Synth, pulse plus second oscillator, filter | 46 | 165 | 372 | 382 |
+| Acid | 46 | 196 | 448 | 454 |
 | Add: drive | 9 | 31 | 60 | 65 |
 | Add: first send (keep the mono result 1, send 5) | 6 | 24 | 55 | 58 |
 | Add: each further send | 5 | 21 | 49 | 51 |
@@ -1199,6 +1177,9 @@ the 16 variants of the sample voice. 250 blocks compared, 0 different,
   | plain, filter, drive | 42 | 36 / 23 | 32 / 21 |
   | interpolated, filter, drive | 52 | 29 / 19 | 27 / 17 |
 
+  The filter rows of this table are from before the smooth filter of 2026-12-24;
+  section 11 has the present numbers.
+
 - **The guess of 4 cycles for control work is too low.** Counted on the Musashi
   host outside the inner loops: 149 to 151 instructions per slice for a voice
   without filter or drive, 174 with drive, 218 to 220 with filter, 235 to 239
@@ -1214,7 +1195,9 @@ the 16 variants of the sample voice. 250 blocks compared, 0 different,
 Open questions of step 4. The plan does not define these; the nearest rule was
 taken and each can still change without touching an inner loop:
 
-1. Cutoff byte: 32 steps per octave, top = one sixth of the mix rate (4767 Hz).
+1. Cutoff byte: 32 steps per octave up to 232 (2.9 kHz), then about 11 per octave
+   to 12.1 kHz at 255 (since 2026-12-24; before, 4767 Hz was the top). The acid
+   voice keeps 32 steps per octave and 4767 Hz.
 2. Resonance: low pass Q of about 2.8 at most. More would cost one bit of
    precision in the filter.
 3. Volume is linear; pan is a linear balance with unity on both sides in the
@@ -1256,6 +1239,9 @@ subtractive voice. 1 voice and 8 voices: 250 blocks compared, 0 different,
   | one oscillator, filter | 33 | 39 / 26 |
   | two oscillators, filter | 41 | 33 / 21 |
   | pulse, with or without oscillator 2, filter | 45 | 31 / 20 |
+
+  The filter rows of this table are from before the smooth filter of 2026-12-24;
+  section 11 has the present numbers.
 
 - **6 and 9 are too low for a voice whose pitch moves;** the cost table and
   section 11 now use 10 and 12 for it. Counted on the Musashi
@@ -1336,7 +1322,8 @@ taken and each can still change without touching the inner loop:
 6. The filter envelope is exponential since 2026-12-24 (`tab_fall`); in a
    straight line it hardly moved within a note. The subtractive voice keeps the
    straight lines of step 4.
-7. Cutoff steps are coarse at the low end: the filter coefficient has 8 bits.
+7. Solved 2026-12-24: cutoff steps were coarse at the low end, because the filter
+   coefficient had 8 bits.
 8. A normal note restarts the phase and empties the filter.
 
 Step 7, measured 2026-12-24 (Amiberry, emulated 68060, 8 MB fast RAM; not real

@@ -2,8 +2,8 @@
  * amigaHybridCurves.ts - what the Amiga Hybrid knobs do, as plot lines. Every law is the player's own
  * (amiga-hybrid/core/hy_core.s, tables from tools/amiga-hybrid-tables.py):
  * - envelope: linear, a stage takes the table time for the full range, so a shorter distance takes less;
- * - control: cutoff position = cutoff + envelope * amount * 2 + LFO * depth, held in 0 to 255;
- * - FILTERS: low += f * band; high = input - low - damping * band; band += f * high (damping: DAMPING);
+ * - control: cutoff position = position of the knob + envelope * amount * 2 + LFO * depth, held in 0 to 298;
+ * - FILTERS: state variable filter solved per sample, g = tan(pi f / rate) (damping: DAMPING, a little more above 255);
  * - acid_control, LADDER: four one-pole stages behind a saturation, resonance times the edge of oscillation (edge());
  *   the level makes up for the bass that resonance takes; an accent holds the decay at byte 36 and charges a
  *   capacitor from the envelope (a 16th per slice, back a 128th) that opens the cutoff by up to two octaves;
@@ -13,7 +13,7 @@
  */
 import type { CurveSeries } from '@/types/synthPanel';
 import {
-  hybridCutoffHz, hybridCutoffStep, hybridDelaySeconds, hybridDrive, hybridKnee, hybridLfoHz, hybridMixRate, hybridParam, hybridReverbDamping,
+  HYBRID_FILTER_TOP, hybridAcidCutoffHz, hybridCutoffHz, hybridCutoffStep, hybridDelaySeconds, hybridDrive, hybridFilterPosition, hybridKnee, hybridLfoHz, hybridMixRate, hybridParam, hybridReverbDamping,
   hybridReverbFeedback, hybridSeconds, hybridSongPeriod, hybridValue, type AmigaHybridConfig, type HybridGroup, type HybridSongBlocks, type HybridSongGroup,
 } from '@/engine/amigahybrid/amigaHybridParams';
 import type { HybridSample } from '@/lib/import/formats/amigaHybridWasm';
@@ -26,7 +26,7 @@ export interface HybridPlot { curve: ResolvedCurve; series: CurveSeries[]; reado
 
 const ACCENT_DECAY = 36;
 const HOLD = 0.3; // seconds the drawn key stays down after the decay
-const clampPosition = (p: number): number => Math.min(255, Math.max(0, p));
+const clampPosition = (p: number, top = 255): number => Math.min(top, Math.max(0, p));
 
 /** A key held until the sustain level, then let go: [seconds, level 0 to 1]. */
 export function hybridEnvelope(attack: number, decay: number, sustain: number, release: number, period: number): Points {
@@ -46,12 +46,16 @@ function levelAt(points: Points, t: number): number {
 
 const DAMPING = [[256, 92], [256, 104], [240, 160]] as const;
 
-/** The state variable filter as z coefficients. type: 0 low, 1 band, 2 high pass. */
+/** The state variable filter as z coefficients, position 0 to 298. type: 0 low, 1 band, 2 high pass. */
 export function hybridFilterCoefficients(type: number, position: number, resonance: number): { b: number[]; a: number[] } {
-  const f = hybridCutoffStep(position);
+  const g = Math.tan((Math.PI * hybridCutoffHz(position, 1)) / hybridMixRate(1)); // the period cancels out
   const [from, to] = DAMPING[type] ?? DAMPING[0];
-  const q = (from + ((to - from) * resonance) / 255) / 256;
-  return { b: [[0, f * f, 0], [f, -f, 0], [1, -2, 1]][type] ?? [0, f * f, 0], a: [1, f * f + q * f - 2, 1 - q * f] };
+  const k = (from + ((to - from) * resonance) / 255 + Math.max(0, Math.floor(position) - 255) / 2) / 256;
+  const d = 1 + g * (g + k), low = (g * g) / d, band = g / d;
+  return {
+    b: [[low, 2 * low, low], [band, 0, -band], [1 / d, -2 / d, 1 / d]][type] ?? [low, 2 * low, low],
+    a: [1, (2 * (g * g - 1)) / d, (1 - g * k + g * g) / d],
+  };
 }
 
 /** One ladder stage at w radians per sample: magnitude and phase of g / (1 - (1 - g) e^-jw). */
@@ -160,7 +164,7 @@ export function hybridPlots(config: AmigaHybridConfig, colors: readonly string[]
       {
         curve: curve('Filter Response', spectrum, [-48, 24], 'log'),
         series: [{ points: hybridLadder(v('cutoff'), v('resonance'), period, freqs), color: first, fill: true }],
-        readout: fmtHz(hybridCutoffHz(v('cutoff'), period)),
+        readout: fmtHz(hybridAcidCutoffHz(v('cutoff'), period)),
       },
       {
         curve: curve('Cutoff Over Time, With Accent', [0, seconds('filterDecay') * 1.1], [0, 262]),
@@ -175,7 +179,7 @@ export function hybridPlots(config: AmigaHybridConfig, colors: readonly string[]
     return plots;
   }
 
-  const cutoff = v('cutoff');
+  const cutoff = hybridFilterPosition(v('cutoff'));
   const { b, a } = hybridFilterCoefficients(v('filterType'), cutoff, v('resonance'));
   const flat: Points = [[spectrum[0], 0], [spectrum[1], 0]];
   plots.filter = [{
@@ -187,8 +191,8 @@ export function hybridPlots(config: AmigaHybridConfig, colors: readonly string[]
   const env = hybridEnvelope(v('filterAttack'), v('filterDecay'), v('filterSustain'), v('filterRelease'), period);
   const end = env[4][0], amount = v('filterEnvelopeAmount');
   plots.filterEnvelope = [{
-    curve: curve('Cutoff Over Time', [0, end], [0, 262]),
-    series: [{ points: linspace(0, end, 240).map((t) => [t, clampPosition(cutoff + levelAt(env, t) * amount * 2)]), color: first, fill: true }],
+    curve: curve('Cutoff Over Time', [0, end], [0, 306]),
+    series: [{ points: linspace(0, end, 240).map((t) => [t, clampPosition(cutoff + levelAt(env, t) * amount * 2, HYBRID_FILTER_TOP)]), color: first, fill: true }],
     readout: `${fmtHz(hybridCutoffHz(cutoff, period))} to ${fmtHz(hybridCutoffHz(cutoff + amount * 2, period))}`,
   }];
 
