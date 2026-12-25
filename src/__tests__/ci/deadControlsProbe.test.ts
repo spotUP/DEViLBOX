@@ -96,6 +96,10 @@ const leaves = (value: unknown, path = ''): Array<[string, number | boolean]> =>
 };
 const NOT_SOUND = new Set(['id', 'name', 'type', 'synthType', 'effects', 'metadata', 'sample', 'currentPreset', 'volume', 'pan', 'monophonic', 'isLive', 'lfo']);
 
+/** Instrument records whose default lives beside the engine, as SynthTypeDispatcher's editors import it. */
+const OWN_RECORDS = ['braids', 'lace', 'vibeHost', 'tulle', 'bass303', 'dfdAcid', 'miniTone303', 'atek303', 'fm1amb', 'fm1dub', 'kwasub', 'dubplate', 'loafbreaker', 'chordism', 'monk', 'vl1', 'calfMono'];
+const ENGINE_MODULES = import.meta.glob<Record<string, unknown>>('/src/engine/*/*{Synth,Params}.ts');
+
 const controlValues = (c: ControlDescriptor): unknown[] => {
   switch (c.type) {
     case 'toggle': return [true, false];
@@ -128,6 +132,8 @@ describe.skipIf(!OUT)('dead control probe', () => {
       buildInstrumentConfig: (await import('@stores/useInstrumentStore')).buildInstrumentConfig,
       ...(await import('@/midi/performance/parameterRouter')),
       ...(await import('@/midi/performance/synthParameterMaps')),
+      ...(await import('@/midi/performance/storedKnobRoutes')),
+      ...(await import('@/types/instrument/defaults')),
       ...(await import('@/midi/drumpadXYMap')),
       ...(await import('@constants/synthLayouts')),
       ...(await import('@constants/synthCategories/synthInfo')),
@@ -224,8 +230,20 @@ describe.skipIf(!OUT)('dead control probe', () => {
       appendFileSync(OUT! + '.begun', `${synth}\n`);
       try {
         const config = m.buildInstrumentConfig(ID, { ...m.getInitialConfig(synth), synthType: synth, type: 'synth', name: synth }) as InstrumentConfig;
-        // A catalog variant (WaveSabreSlaughter) becomes its engine type plus the variant marker, as a pick in the app does.
-        if (m.SYNTH_INFO[synth] && m.SYNTH_INFO[synth].type !== synth) m.applySynthTypeDefaults(config, synth, false);
+        // As a pick in the app: the format's own record (fred, octamed, dx7), the first preset, and a catalog variant's engine type.
+        // Without it the probe measured a synth the app never makes: silent, or with only the general fields to turn.
+        m.applySynthTypeDefaults(config, synth, false);
+        // A format editor without a record starts from the format's default and stores the whole of it with the first edit.
+        const editor = m.getEditorMode(config).replace(/-/g, '').toLowerCase().replace(/^vl1synth$/, 'vl1');
+        const [record0, start] = Object.entries({ ...m.EMPTY_BLOCK_START, tfmx: m.DEFAULT_TFMX, inStereo1: m.DEFAULT_INSTEREO1, inStereo2: m.DEFAULT_INSTEREO2 }).find(([k]) => k.toLowerCase() === editor) ?? [];
+        if (record0) (config as unknown as Record<string, unknown>)[record0] ??= structuredClone(start);
+        // The own-window synths keep that default beside their engine: DEFAULT_TULLE in engine/tulle.
+        const own = OWN_RECORDS.find((k) => k.toLowerCase() === editor);
+        if (own) for (const [path, load] of Object.entries(ENGINE_MODULES)) {
+          if (!editor.startsWith(path.split('/').at(-2)!.replace(/-/g, ''))) continue;
+          const [, value] = Object.entries(await load()).find(([k]) => k.replace(/_/g, '').toLowerCase() === `default${editor}`) ?? [];
+          if (value) (config as unknown as Record<string, unknown>)[own] ??= structuredClone(value);
+        }
         if (m.BRIDGE_ONLY_SYNTH_TYPES.has(synth)) { record({ status: 'bridge', error: 'plays in the native bridge app only' }); continue; }
         // Without its loaded descriptor the factory plays a plain Tone.Synth instead, on which every own control looks dead.
         await m.SynthRegistry.ensure(config.synthType);
@@ -265,9 +283,11 @@ describe.skipIf(!OUT)('dead control probe', () => {
           };
           const targets: Array<[string, unknown[]]> = layout
             ? controls.map((c) => [pathOf(c.key), controlValues(c)])
-            // The Furnace editor writes the chip's own record only, not the general oscillator, envelope and filter.
-            : Object.entries(inst).filter(([k]) => !NOT_SOUND.has(k) && (mode !== 'furnace' || k === 'furnace')).flatMap(([k, v]) => leaves(v, k)).slice(0, 80)
+            // The Furnace editor, and an editor with its own record, write that record only, not the general oscillator, envelope and filter.
+            : Object.entries(inst).filter(([k]) => !NOT_SOUND.has(k) && (mode !== 'furnace' || k === 'furnace') && (!(record0 ?? own) || k === (record0 ?? own))).flatMap(([k, v]) => leaves(v, k)).slice(0, 80)
               .map(([k, v]) => [k, typeof v === 'boolean' ? [!v] : [0, Math.max(1, v * 2)]]);
+          // A format's tables (envelopes, arpeggios, waves): every step at the other end of the smallest range, 0 and 1.
+          if (record0) for (const [k, v] of Object.entries(inst[record0])) if (Array.isArray(v) && v.length && v.every((x) => typeof x === 'number')) targets.push([`${record0}.${k}`, [v.map(() => 0), v.map(() => 1)]]);
           const met = controls.reduce<Record<string, unknown>>((c, d) => {
             if (d.type === 'toggle' && /enabled|on$/i.test(d.key)) return setPath(c, pathOf(d.key), true);
             if ((d.type === 'knob' || d.type === 'slider') && /amount|depth|envmod|octaves|mix|sustain/i.test(d.key)) return setPath(c, pathOf(d.key), (d.min ?? 0) + 0.7 * ((d.max ?? 1) - (d.min ?? 0)));
