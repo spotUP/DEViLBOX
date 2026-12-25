@@ -2,7 +2,7 @@
  * LAYOUT-BOUNDS-VS-ENGINE (setBfree and ZynAddSubFX): a layout knob or select must span exactly what the engine takes, because the
  * value reaches the engine unscaled apart from the worklet's own transform.
  *
- * setBfree: the engine is setbfree-wasm/common/setbfree_bridge.c (55 params). SetBfreeSynth maps 51 of its 53 config keys onto it
+ * setBfree: the engine is setbfree-wasm/common/setbfree_bridge.c (56 params). SetBfreeSynth maps 52 of its 54 config keys onto it
  * (WASM_PARAM_INDEX); `tuning` posts nothing, and `reverbWet` has no knob either. The ranges in SETBFREE_RANGES are the bridge enum
  * comments and clamps (rotor speeds, vibrato rate and percussion gain have no clamp there: only above 0 is taken); the test re-reads
  * the enum from the C source so a renumbering fails.
@@ -73,6 +73,7 @@ Object.assign(SETBFREE_RANGES, {
   drumSlowRpm: ['PARAM_DRUM_SLOW_RPM', 50, 5, 100, false], drumFastRpm: ['PARAM_DRUM_FAST_RPM', 51, 60, 600, false],
   drumAccel: ['PARAM_DRUM_ACCEL', 52, 0.5, 10, false],
   outputLevel: ['PARAM_OUTPUT_LEVEL', 53, 0, 1, false], swellPedal: ['PARAM_SWELL_PEDAL', 54, 0, 1, false],
+  manual: ['PARAM_MANUAL', 55, 0, 2, true],
 });
 
 /** The control SetBfreeSynth posts nothing for: the tone wheels are built once, at creation. */
@@ -83,7 +84,7 @@ describe('setBfree layout bounds equal the bridge ranges (LAYOUT-BOUNDS-VS-ENGIN
   const bridge = read('setbfree-wasm/common/setbfree_bridge.c');
 
   it('every layout key is either mapped to the bridge or listed as having no engine parameter', () => {
-    expect(Object.keys(SETBFREE_RANGES).length + NO_ENGINE_PARAM.length).toBe(52); // the 53 config keys without reverbWet
+    expect(Object.keys(SETBFREE_RANGES).length + NO_ENGINE_PARAM.length).toBe(53); // the 54 config keys without reverbWet
     expect([...layout.keys()].filter((k) => !(k in SETBFREE_RANGES) && !NO_ENGINE_PARAM.includes(k))).toEqual([]);
     expect(NO_ENGINE_PARAM.filter((k) => !layout.has(k))).toEqual([]);
   });
@@ -98,7 +99,7 @@ describe('setBfree layout bounds equal the bridge ranges (LAYOUT-BOUNDS-VS-ENGIN
 
   it('bridge drawbar clamp and parameter count are what the table assumes', () => {
     expect(bridge).toMatch(/if \(value > 8\) value = 8;/);
-    expect(bridge).toMatch(/NUM_PARAMS\s*=\s*55/);
+    expect(bridge).toMatch(/NUM_PARAMS\s*=\s*56/);
   });
 
   it('keyClick is a toggle whose default and presets are 0 or 1, and the default equals the bridge default (on)', () => {

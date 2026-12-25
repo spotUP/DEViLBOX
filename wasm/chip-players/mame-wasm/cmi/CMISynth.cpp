@@ -994,8 +994,8 @@ struct CMI01A {
     void update_filters(double sampleRate) {
         int fval = ((int)octave << 5) + (int)flt_latch;
         double fc = 6410.0 * pow(1.02162, fval - 256);
-        // Above half the sample rate the warp tangent turns negative and the filter runs away. A selected wave reaches
-        // those octaves on ordinary notes; the loaded wave RAM only from note 112, and keeps the sound songs have there.
+        // Above half the sample rate the warp tangent turns negative and the filter runs away. A one-cycle wave reaches
+        // those octaves on ordinary notes. A loaded sample reads far slower and keeps the sound songs have.
         if (wave_hold) fc = std::min(fc, 14000.0);
         double f0 = fc * 0.916;
         if (fc > 14000.0) fc = 14000.0;
@@ -1141,9 +1141,9 @@ public:
         int bestOct = 0;
         int bestPitch = 0;
         double bestErr = 1e9;
-        // A selected wave is one cycle of 128 samples and uses all 10 pitch bits.
-        // The loaded wave RAM keeps the pitch and page stepping that existing songs were made with.
-        const bool tuned = m_waveSelected && !v.sample_mode;
+        // A wave, built-in or drawn into wave RAM, is one cycle of 128 samples: read at 128 times the note, on one page.
+        // A loaded sample keeps the pitch that existing songs were made with.
+        const bool tuned = !v.sample_mode;
         const double fetchRate = tuned ? freq * 128.0 : freq;
         const int maxPitch = tuned ? 1023 : 511;
         for (int oct = 0; oct < 15; oct++) {
@@ -1403,7 +1403,6 @@ private:
     uint8_t   m_globalFilterCutoff;
     uint8_t   m_globalWaveSelect;
     int       m_waveSelect = WAVE_PAGES;
-    bool      m_waveSelected = false;  // A built-in wave is chosen, not the loaded wave RAM
     double    m_globalAttack;
     double    m_globalRelease;
     double    m_globalFilterTrack;
@@ -1412,13 +1411,13 @@ private:
     void selectWave(int wave) {
         if (wave == m_waveSelect) return;  // Sent again: a loaded sample stays
         m_waveSelect = wave;
-        m_waveSelected = wave < WAVE_PAGES;
-        m_globalWaveSelect = (uint8_t)(m_waveSelected ? wave : 0);
+        const bool builtIn = wave < WAVE_PAGES;  // Otherwise the loaded wave RAM
+        m_globalWaveSelect = (uint8_t)(builtIn ? wave : 0);
         for (int i = 0; i < MAX_POLY; i++) {
             uint8_t* ram = m_voices[i].wave_ram;
             generateBuiltinWaveforms(ram);
             // Unselected wave RAM starts with the sawtooth, as CMISynth.ts loads it
-            if (m_waveSelected) fillPage(ram + wave * 128);
+            if (builtIn) fillPage(ram + wave * 128);
             else memcpy(ram, ram + 128, 128);
             m_voices[i].sample_mode = false;
             m_voices[i].sample_length = 128;

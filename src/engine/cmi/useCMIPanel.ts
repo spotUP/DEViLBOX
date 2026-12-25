@@ -243,7 +243,7 @@ export function useCMIPanel(props?: UseCMIPanelProps): CMIPanelState {
   // ── Local state ──────────────────────────────────────────────────────────
 
   const [activeTab, setActiveTab] = useState<CMITab>('harmonic');
-  const [harmonics, setHarmonics] = useState<number[]>(() => getBuiltinHarmonics(0));
+  const [harmonics, setHarmonics] = useState<number[]>(() => getBuiltinHarmonics(waveBank));
   const harmonicDragActive = useRef(false);
   const [sampleLoaded, setSampleLoaded] = useState(false);
   const [sampleName, setSampleName] = useState('');

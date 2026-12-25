@@ -13,6 +13,14 @@ export const SETBFREE_LAYOUT: SynthPanelLayout = {
       label: 'MAIN',
       sections: [
         {
+          label: 'KEYBOARD',
+          controls: [
+            { type: 'select', key: 'manual', label: 'MANUAL', options: [
+              { value: '0', label: 'Upper' }, { value: '1', label: 'Lower' }, { value: '2', label: 'Pedal' },
+            ]},
+          ],
+        },
+        {
           label: 'UPPER DRAWBARS',
           controls: [
             { type: 'knob', key: 'upper16', label: "16'", color: '#8b4513', min: 0, max: 8, defaultValue: 8, formatValue: fmtDb },

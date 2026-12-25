@@ -22,6 +22,8 @@
  *   41: Key click level (0.0-1.0)
  *   42: Overdrive feedback (0.0-1.0)
  *   43: Overdrive fat (0.0-1.0)
+ *   44-54: see the enum in setbfree-wasm/common/setbfree_bridge.c
+ *   55: Manual that notes play (0=upper, 1=lower, 2=pedal)
  */
 
 let processorRegistered = false;

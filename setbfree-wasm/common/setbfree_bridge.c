@@ -105,7 +105,8 @@ enum {
     PARAM_DRUM_ACCEL           = 52, /* seconds */
     PARAM_OUTPUT_LEVEL         = 53, /* 0.0-1.0, 0.8 = unity */
     PARAM_SWELL_PEDAL          = 54, /* 0.0-1.0 */
-    NUM_PARAMS                 = 55
+    PARAM_MANUAL               = 55, /* the manual that notes play: 0=upper, 1=lower, 2=pedal */
+    NUM_PARAMS                 = 56
 };
 
 typedef struct {
@@ -122,6 +123,7 @@ typedef struct {
     /* Current parameter state for get_param */
     float params[NUM_PARAMS];
     float volume;
+    unsigned char key_manual[128]; /* per note: the manual that holds it + 1, 0 = not held */
 } SetBfreeState;
 
 /* Forward declarations for functions defined in lv2.c that we replicate */
@@ -273,14 +275,22 @@ void setbfree_process(void* ptr, float* left, float* right, int nframes)
     }
 }
 
+void setbfree_note_off(void* ptr, int note);
+
 void setbfree_note_on(void* ptr, int note, int velocity)
 {
     SetBfreeState* s = (SetBfreeState*)ptr;
     if (!s) return;
+    note &= 0x7F;
+    int manual = (int)s->params[PARAM_MANUAL];
+    if (manual < 0 || manual > 2) manual = 0;
+    /* The setting changed under a held key: let that key go first, or it sounds for ever. */
+    if (s->key_manual[note] && s->key_manual[note] != manual + 1) setbfree_note_off(ptr, note);
+    s->key_manual[note] = (unsigned char)(manual + 1);
     /* setBfree routes MIDI via parse_raw_midi_data. Build a raw note-on. */
     unsigned char msg[3];
-    msg[0] = 0x90; /* note on, channel 0 (upper manual) */
-    msg[1] = (unsigned char)(note & 0x7F);
+    msg[0] = (unsigned char)(0x90 | manual); /* note on; channel 0 = upper, 1 = lower, 2 = pedal */
+    msg[1] = (unsigned char)note;
     msg[2] = (unsigned char)(velocity & 0x7F);
     parse_raw_midi_data(&s->inst, msg, 3);
 }
@@ -289,9 +299,12 @@ void setbfree_note_off(void* ptr, int note)
 {
     SetBfreeState* s = (SetBfreeState*)ptr;
     if (!s) return;
+    note &= 0x7F;
+    int manual = s->key_manual[note] ? s->key_manual[note] - 1 : 0;
+    s->key_manual[note] = 0;
     unsigned char msg[3];
-    msg[0] = 0x80; /* note off, channel 0 */
-    msg[1] = (unsigned char)(note & 0x7F);
+    msg[0] = (unsigned char)(0x80 | manual); /* note off on the manual that got the note on */
+    msg[1] = (unsigned char)note;
     msg[2] = 0;
     parse_raw_midi_data(&s->inst, msg, 3);
 }
@@ -301,6 +314,7 @@ void setbfree_all_notes_off(void* ptr)
     SetBfreeState* s = (SetBfreeState*)ptr;
     if (!s) return;
     midi_panic(&s->inst);
+    memset(s->key_manual, 0, sizeof(s->key_manual));
 }
 
 void setbfree_set_drawbar(void* ptr, int manual, int drawbar, int value)

@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * Every Fairlight preset was the same 5 Hz thump that died within a second, whatever its name: the engine stored the
- * wave number and never fetched that wave. Env Rate and Env Mode were stored too and changed nothing.
+ * wave number and never fetched that wave. The unedited instrument (Wave RAM) kept that thump longer. Env Rate and Env Mode were stored too and changed nothing.
  * Measured on the real synth class, its real worklet and the shipped WASM.
  */
 import { describe, expect, it, vi } from 'vitest';
@@ -13,6 +13,7 @@ import { CHIP_SYNTH_DEFS } from '@/constants/chipParameters';
 import { MAME_CHIP_PRESETS } from '@/constants/mameChipPresets';
 import { startWorklet, stereoOutputs } from '@/engine/__tests__/workletHarness';
 import { CMISynth } from '@engine/cmi/CMISynth';
+import { floatToUint8PCM, generateFromHarmonics } from '@engine/cmi/cmi-dsp-utils';
 import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
 
 vi.spyOn(MAMEBaseSynth.prototype as unknown as { initSynth(): void }, 'initSynth').mockImplementation(() => {});
@@ -22,12 +23,13 @@ const DEFAULTS = Object.fromEntries(CHIP_SYNTH_DEFS.MAMECMI.parameters.map((p) =
 const PRESETS = MAME_CHIP_PRESETS.filter((p) => p.synthType === 'MAMECMI');
 
 /** A new instrument as the app makes it: the defaults, then the stored values, queued until the engine is ready. */
-async function play(stored: Record<string, number>, { note = 60, on = 1, off = 0.5 } = {}): Promise<Float32Array> {
+async function play(stored: Record<string, number>, { note = 60, on = 1, off = 0.5, loaded = undefined as Uint8Array | undefined } = {}): Promise<Float32Array> {
   const { proc, send } = await startWorklet('mame', 'CMI', (js) => js.replaceAll('import.meta.url', '"file:///chip.js"'));
   const sent: Promise<void>[] = [];
   const synth = Object.assign(new CMISynth(), { workletNode: { port: { postMessage: (m: unknown) => { sent.push(send(m)); } } } });
   for (const [key, value] of [...Object.entries(DEFAULTS), ...Object.entries(stored)]) synth.setParam(key, value);
   (synth as unknown as { handleWorkletMessage(m: object): void }).handleWorkletMessage({ type: 'ready' });
+  if (loaded) synth.loadSampleAll(loaded);
   await Promise.all(sent);
   const blocks = Math.round(((on + off) * RATE) / 128);
   const sound = new Float32Array(blocks * 128);
@@ -113,12 +115,26 @@ describe('Fairlight CMI', () => {
     expect(rms(loop, 1.4, 1.5)).toBe(0);
   });
 
-  // Measured on the engine before waves could be chosen: one level per 48 ms.
-  it.each([
-    [48, [0.14165, 0.23059, 0.42747, 0.19446, 0.56753, 0.60688, 0.5335, 0.36179, 0.2938, 0.13405]],
-    [115, [0.30293, 0.40839, 0.24059, 0.18484, 0, 0, 0, 0, 0, 0]],
-  ] as const)('an instrument at its defaults keeps the sound it had (note %i)', async (note, levels) => {
-    const sound = await play({}, { note, on: 0.4, off: 0.1 });
-    levels.forEach((level, i) => expect(rms(sound, i * 0.048, (i + 1) * 0.048)).toBeCloseTo(level, 4));
+  it.each([36, 48, 57, 60, 72, 84])('an unedited instrument plays a sawtooth in tune while the key is held (note %i)', async (note) => {
+    const sound = await play({}, { note });
+    const hz = 440 * 2 ** ((note - 69) / 12);
+    const first = partial(sound, hz);
+    expect(first).toBeGreaterThan(0.05);
+    // 25 cents beside the note is weaker than the note
+    if (note >= 60) for (const cents of [-25, 25]) expect(partial(sound, hz * 2 ** (cents / 1200))).toBeLessThan(first);
+    expect(Math.abs(partial(sound, hz * 2) / first - 1 / 2)).toBeLessThan(0.1);
+    expect(Math.abs(partial(sound, hz * 3) / first - 1 / 3)).toBeLessThan(0.1);
+    expect(Math.abs(decibel(rms(sound, 0.8, 1)) - decibel(rms(sound, 0.4, 0.6)))).toBeLessThan(0.5);
+    expect(rms(sound, 1.4, 1.5)).toBe(0);
+  });
+
+  it('a drawn wave plays its own harmonics in tune', async () => {
+    const drawn = floatToUint8PCM(generateFromHarmonics([1, 0, 0, 0.5]));
+    const sound = await play({}, { loaded: drawn });
+    const first = partial(sound, MIDDLE_C);
+    expect(first).toBeGreaterThan(0.05);
+    [0, 0, 0.5, 0].forEach((level, i) => {
+      expect(Math.abs(partial(sound, MIDDLE_C * (i + 2)) / first - level), `harmonic ${i + 2}`).toBeLessThan(0.04);
+    });
   });
 });

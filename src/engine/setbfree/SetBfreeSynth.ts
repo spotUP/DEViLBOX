@@ -41,8 +41,8 @@ export const SetBfreeParam = {
   DRUM_SLOW_RPM: 41, DRUM_FAST_RPM: 42, DRUM_ACCEL: 43,
   // Effects (44-47)
   OVERDRIVE_ENABLE: 44, OVERDRIVE_CHARACTER: 45, REVERB_MIX: 46, REVERB_WET: 47,
-  // Global (48-52)
-  VOLUME: 48, KEY_CLICK: 49, TUNING: 50, OUTPUT_LEVEL: 51, SWELL_PEDAL: 52,
+  // Global (48-53)
+  VOLUME: 48, KEY_CLICK: 49, TUNING: 50, OUTPUT_LEVEL: 51, SWELL_PEDAL: 52, MANUAL: 53,
 } as const;
 
 export const SETBFREE_PARAM_NAMES: Record<number, string> = {
@@ -58,7 +58,7 @@ export const SETBFREE_PARAM_NAMES: Record<number, string> = {
   38: 'Horn Slow RPM', 39: 'Horn Fast RPM', 40: 'Horn Accel',
   41: 'Drum Slow RPM', 42: 'Drum Fast RPM', 43: 'Drum Accel',
   44: 'Overdrive Enable', 45: 'Overdrive Character', 46: 'Reverb Mix', 47: 'Reverb Wet',
-  48: 'Volume', 49: 'Key Click', 50: 'Tuning', 51: 'Output Level', 52: 'Swell Pedal',
+  48: 'Volume', 49: 'Key Click', 50: 'Tuning', 51: 'Output Level', 52: 'Swell Pedal', 53: 'Manual',
 };
 
 export interface SetBfreeConfig {
@@ -102,6 +102,7 @@ export interface SetBfreeConfig {
   tuning?: number;        // 220-880 Hz
   outputLevel?: number;   // 0-1
   swellPedal?: number;    // 0-1
+  manual?: number;        // the manual that notes play: 0=upper, 1=lower, 2=pedal (bridge: PARAM_MANUAL)
 }
 
 export const DEFAULT_SETBFREE: SetBfreeConfig = {
@@ -125,7 +126,7 @@ export const DEFAULT_SETBFREE: SetBfreeConfig = {
   // Effects
   overdriveEnable: 0, overdriveCharacter: 0, reverbMix: 0.1, reverbWet: 0.1,
   // Global
-  volume: 0.8, keyClick: 1, tuning: 440, outputLevel: 0.8, swellPedal: 1,
+  volume: 0.8, keyClick: 1, tuning: 440, outputLevel: 0.8, swellPedal: 1, manual: 0,
 };
 
 export const SETBFREE_PRESETS: Record<string, SetBfreeConfig> = {
@@ -275,14 +276,14 @@ const CONFIG_KEYS: (keyof SetBfreeConfig)[] = [
   'drumSlowRpm', 'drumFastRpm', 'drumAccel',
   // Effects (44-47)
   'overdriveEnable', 'overdriveCharacter', 'reverbMix', 'reverbWet',
-  // Global (48-52)
-  'volume', 'keyClick', 'tuning', 'outputLevel', 'swellPedal',
+  // Global (48-53)
+  'volume', 'keyClick', 'tuning', 'outputLevel', 'swellPedal', 'manual',
 ];
 
-/** The factory registrations hold 27-34 in the order of the WASM parameters; 35-43 are filled with zeros. */
+/** The factory registrations hold 27-34 in the order of the WASM parameters; 35-43 are filled with zeros, and none has a manual. */
 const NATIVE_VALUE_KEYS: (keyof SetBfreeConfig | null)[] = CONFIG_KEYS.map((key, i) =>
   i === 31 ? 'vibratoType' : i === 32 ? 'vibratoUpper' : i === 33 ? 'vibratoLower' : i === 34 ? 'leslieSpeed'
-    : i >= 35 && i <= 43 ? null : key);
+    : (i >= 35 && i <= 43) || key === 'manual' ? null : key);
 
 /** A native patch's value array as a SetBfreeConfig (single mapping for engine and store). */
 export function setbfreeConfigFromNativeValues(values: readonly number[]): SetBfreeConfig {
@@ -312,8 +313,8 @@ const WASM_PARAM_INDEX: Record<number, number> = {
   48: 39,
   // Key click: CONFIG 49 → WASM 40
   49: 40,
-  // Output level and swell pedal
-  51: 53, 52: 54,
+  // Output level, swell pedal and manual
+  51: 53, 52: 54, 53: 55,
 };
 
 /** The engine's value for a config value: the overdrive character is 0-127 here and 0-1 there. */

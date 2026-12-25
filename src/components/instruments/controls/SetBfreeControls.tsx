@@ -7,6 +7,7 @@
 
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { Knob } from '@components/controls/Knob';
+import { CustomSelect } from '@components/common/CustomSelect';
 import type { SetBfreeConfig } from '@/engine/setbfree/SetBfreeSynth';
 import { DEFAULT_SETBFREE } from '@/engine/setbfree/SetBfreeSynth';
 
@@ -35,7 +36,12 @@ const PEDAL_KEYS: (keyof SetBfreeConfig)[] = [
 ];
 
 const VIBRATO_LABELS = ['Off', 'V1', 'C1', 'V2', 'C2', 'V3', 'C3'];
-const LESLIE_LABELS = ['STOP', 'SLOW', 'FAST'];
+const MANUAL_OPTIONS = [
+  { value: '0', label: 'Upper' },
+  { value: '1', label: 'Lower' },
+  { value: '2', label: 'Pedal' },
+];
+const LESLIE_LABELS = ['SLOW', 'STOP', 'FAST'];
 
 
 import { SegmentButton, DrawbarSlider } from '@components/instruments/shared';
@@ -89,6 +95,20 @@ export const SetBfreeControls: React.FC<SetBfreeControlsProps> = ({ config, onCh
 
   return (
     <div className="synth-controls-flow grid grid-cols-4 gap-2 p-2 overflow-y-auto text-xs">
+      {/* ═══ MANUAL ═══ */}
+      <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-warning/20">
+        <h3 className="text-[11px] font-medium mb-2 text-accent-warning">Manual</h3>
+        <CustomSelect
+          value={String(merged.manual)}
+          options={MANUAL_OPTIONS}
+          onChange={(v) => updateParam('manual', Number(v))}
+          title="The manual that the notes of this instrument play"
+        />
+        <p className="mt-2 text-[10px] text-text-muted">
+          Notes: Upper and Lower C2 to C7, Pedal C1 to G3.
+        </p>
+      </div>
+
       {/* ═══ UPPER MANUAL ═══ */}
       <DrawbarBank title="Upper Manual" keys={UPPER_KEYS} merged={merged} update={updateParam} />
 
@@ -130,7 +150,7 @@ export const SetBfreeControls: React.FC<SetBfreeControlsProps> = ({ config, onCh
           />
           <div className="w-px h-8 bg-dark-bgHover" />
           <SegmentButton
-            labels={['NORMAL', 'SOFT']}
+            labels={['SOFT', 'NORMAL']}
             value={merged.percVolume}
             onChange={(v) => updateParam('percVolume', v)}
           />
