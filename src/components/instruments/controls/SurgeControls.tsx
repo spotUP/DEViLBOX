@@ -72,7 +72,7 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<SurgeTab>('osc');
   const [activeScene, setActiveScene] = useState<Scene>('A');
-  const { synthReady, allParams, paramByName, paramValues, setParam } = usePatchKnobs(instrument, onChange);
+  const { synthReady, allParams, paramByName, paramValues, setParam, patchValuesKnown } = usePatchKnobs(instrument, onChange);
 
   const { accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#ff8c00');
 
@@ -171,6 +171,11 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
 
       {/* Tab content */}
       <div className="p-4 flex flex-col gap-4">
+        {!patchValuesKnown && (
+          <p role="status" className="text-xs text-text-secondary">
+            The values of this patch are not read yet. The knobs show the start patch.
+          </p>
+        )}
         {activeTab === 'osc' && (
           <>
             {[1, 2, 3].map(n => {

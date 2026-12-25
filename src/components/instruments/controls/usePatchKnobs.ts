@@ -4,6 +4,7 @@ import type { InstrumentConfig } from '@typedefs/instrument';
 import type { VSTBridgeSynth } from '@engine/vstbridge/VSTBridgeSynth';
 import type { VSTBridgeParam } from '@engine/vstbridge/synth-registry';
 import { PATCH_KEYS, patchFileValues, storedPatchBytes, withPatchReplaced, type PatchEdits, type PatchValues } from '@engine/vstbridge/patchKnobs';
+import { SURGE_PATCH_PARAM_KEY, surgePatchValues } from '@engine/vstbridge/surgePreset';
 import { notify } from '@stores/useNotificationStore';
 
 /** Surge renames a parameter when its oscillator or effect type changes, and its drawn editor stores by engine id: the panel uses the same key. */
@@ -12,13 +13,13 @@ const NO_PATCH: PatchValues = { params: {}, selectors: {} };
 
 /**
  * Knobs of a plug-in panel (Vital, Odin2, Surge). Every value shown comes from the instrument: the stored edit, else
- * the patch file, else the engine default. A turn is stored; the store hands it to the running synths.
+ * the patch, else the start value of the engine. A turn is stored; the store hands it to the running synths.
  */
 export function usePatchKnobs(instrument: InstrumentConfig, onChange: (updates: Partial<InstrumentConfig>) => void) {
   const { id: instrumentId, synthType } = instrument;
   const parameters = (instrument.parameters ?? {}) as Record<string, unknown> & PatchEdits;
   const [params, setParams] = useState<VSTBridgeParam[] | null>(null);
-  const [patch, setPatch] = useState<PatchValues>(NO_PATCH);
+  const [patch, setPatch] = useState<PatchValues | null>(NO_PATCH);
   const [patchBusy, setPatchBusy] = useState(false);
 
   // Two edits can arrive before a render: the second builds on the first.
@@ -48,6 +49,15 @@ export function usePatchKnobs(instrument: InstrumentConfig, onChange: (updates: 
   // The patch file is read once per patch, not per knob turn.
   useEffect(() => {
     let cancelled = false;
+    const surgePatch = synthType === 'Surge' ? parameters[SURGE_PATCH_PARAM_KEY] : undefined;
+    if (typeof surgePatch === 'string') {
+      // Only the engine reads a .fxp: until a synth has loaded this one its values are unknown
+      setPatch(null);
+      void surgePatchValues(surgePatch).then((params) => { if (!cancelled) setPatch({ params, selectors: {} }); });
+      Promise.resolve(getToneEngine().ensureInstrumentReady(instrument))
+        .catch((err: unknown) => console.warn('[usePatchKnobs] Surge patch values not read:', err));
+      return () => { cancelled = true; };
+    }
     storedPatchBytes(synthType, parameters)
       .then((bytes) => (bytes ? patchFileValues(synthType, bytes) : NO_PATCH))
       .catch((err: unknown) => { console.warn(`[usePatchKnobs] ${synthType} patch values not read:`, err); return NO_PATCH; })
@@ -65,9 +75,11 @@ export function usePatchKnobs(instrument: InstrumentConfig, onChange: (updates: 
   return {
     synthReady: params !== null,
     allParams,
+    /** False while the instrument has a patch whose values are not read: the knobs then show the start values. */
+    patchValuesKnown: patch !== null,
     paramByName: new Map(allParams.map((p) => [p.name, p])),
-    paramValues: new Map(allParams.map((p) => [p.id, parameters.knobs?.[knobKey(synthType, p)] ?? patch.params[p.name] ?? p.defaultValue])),
-    selectors: { ...patch.selectors, ...parameters.selectors },
+    paramValues: new Map(allParams.map((p) => [p.id, parameters.knobs?.[knobKey(synthType, p)] ?? patch?.params[knobKey(synthType, p)] ?? p.startValue ?? p.defaultValue])),
+    selectors: { ...patch?.selectors, ...parameters.selectors },
     setParam: (id: number, value: number) => {
       const param = allParams.find((p) => p.id === id);
       if (param) store('knobs', knobKey(synthType, param), value);

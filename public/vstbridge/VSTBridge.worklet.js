@@ -133,6 +133,8 @@ class VSTBridgeProcessor extends AudioWorkletProcessor {
               type: 'commandResult',
               commandType: data.commandType,
               handled,
+              // Every parameter as the patch left it, by id, read before any later knob message
+              values: handled && data.commandType === 'loadPatch' && this.synth.getFullState ? Array.from(this.synth.getFullState()) : undefined,
             });
           } catch (e) {
             console.error(`VSTBridge command '${data.commandType}' error:`, e);
@@ -158,6 +160,7 @@ class VSTBridgeProcessor extends AudioWorkletProcessor {
                 min: s.getParameterMin(i),
                 max: s.getParameterMax(i),
                 defaultValue: s.getParameterDefault(i),
+                startValue: s.getParameter?.(i),
               });
             }
           }

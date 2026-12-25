@@ -15,6 +15,8 @@ export interface VSTBridgeParam {
   min: number;
   max: number;
   defaultValue: number;
+  /** What a new engine holds, before any patch: some engines start on an init patch that differs from their defaults. */
+  startValue?: number;
 }
 
 export interface VSTBridgeDescriptor {

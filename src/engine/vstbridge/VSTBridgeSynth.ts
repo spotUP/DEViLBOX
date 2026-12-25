@@ -54,6 +54,8 @@ export class VSTBridgeSynth implements DevilboxSynth {
   /** Where a tracker effect holds the pitch, in semitones from its note. */
   private _slide = 0;
   private _disposed = false;
+  /** Every parameter by id as the last 'loadPatch' command left it, read from the engine before any later knob. */
+  patchValues: number[] | undefined;
 
   constructor(descriptor: VSTBridgeDescriptor, config?: InstrumentConfig) {
     this._descriptor = descriptor;
@@ -123,7 +125,7 @@ export class VSTBridgeSynth implements DevilboxSynth {
             // Initialize param values from defaults
             for (const p of this._params) {
               if (!this._paramValues.has(p.id)) {
-                this._paramValues.set(p.id, p.defaultValue);
+                this._paramValues.set(p.id, p.startValue ?? p.defaultValue);
               }
             }
             resolve();
@@ -404,6 +406,7 @@ export class VSTBridgeSynth implements DevilboxSynth {
         if (event.data.type === 'commandResult' && event.data.commandType === commandType) {
           clearTimeout(timeout);
           this._worklet?.port.removeEventListener('message', handler);
+          if (event.data.values) this.patchValues = event.data.values;
           resolve(event.data.handled);
         }
       };
