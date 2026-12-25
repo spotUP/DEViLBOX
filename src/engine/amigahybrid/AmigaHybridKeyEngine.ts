@@ -11,6 +11,7 @@ import { getAmigaHybridWasm, withHybridPatches, type AmigaHybridWasmModule } fro
 import type { WholeSongKeyboardEngine } from '../wholeSongKeyboard/WholeSongKeyboardSynth';
 import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 import { AmigaHybridEngine } from './AmigaHybridEngine';
+import { HYBRID_RENDERING_REST_MS, hybridRenderingKey } from './amigaHybridParams';
 
 export class AmigaHybridKeyEngine extends AmigaHybridEngine implements WholeSongKeyboardEngine {
   readonly takesNotes = true;
@@ -21,6 +22,11 @@ export class AmigaHybridKeyEngine extends AmigaHybridEngine implements WholeSong
   private file: ArrayBuffer | null = null;
   /** The patches the node holds, as text to compare. */
   private patches = '';
+  /** What the node rendered of the frozen instruments. */
+  private rendering = '';
+  /** The rendering that waits for the edit to rest, and its timer. */
+  private wanted = '';
+  private rest: ReturnType<typeof setTimeout> | undefined;
 
   static override getInstance(): AmigaHybridKeyEngine {
     const held = AmigaHybridKeyEngine.keyInstance;
@@ -41,21 +47,41 @@ export class AmigaHybridKeyEngine extends AmigaHybridEngine implements WholeSong
   private updating = false;
   private unfollow: Array<() => void> = [];
 
+  private open(): { file?: ArrayBuffer | null; instruments: InstrumentConfig[] } {
+    return {
+      file: (getFormatStoreRefOrNull()?.getState() as { amigaHybridFileData?: ArrayBuffer | null } | undefined)?.amigaHybridFileData,
+      instruments: (getInstrumentStoreRefOrNull()?.getState() as { instruments?: InstrumentConfig[] } | undefined)?.instruments ?? [],
+    };
+  }
+
   /** The open song with the edited patches, sent when the node holds another one. */
   private sendSong(m: AmigaHybridWasmModule, type: 'loadModule' | 'swapModule'): void {
-    const file = (getFormatStoreRefOrNull()?.getState() as { amigaHybridFileData?: ArrayBuffer | null } | undefined)?.amigaHybridFileData;
+    clearTimeout(this.rest);
+    this.wanted = '';
+    const { file, instruments } = this.open();
     if (!file) return;
-    const instruments = (getInstrumentStoreRefOrNull()?.getState() as { instruments?: InstrumentConfig[] } | undefined)?.instruments ?? [];
     const patches = JSON.stringify(instruments.map(({ amigaHybrid: a }) => a && [a.kind, a.frozen, a.params]));
     if (file === this.file && patches === this.patches) return;
     const { bytes } = withHybridPatches(m, new Uint8Array(file), instruments);
     this.workletNode?.port.postMessage({ type, moduleData: bytes.slice().buffer, previewOnly: true });
     this.file = file;
     this.patches = patches;
+    this.rendering = hybridRenderingKey(instruments, file);
   }
 
-  /** A held key follows the panel. Several store writes in one go send one song. */
+  /** A held key follows the panel. Several store writes in one go send one song; what is rendered at load goes when it rests. */
   private readonly update = (): void => {
+    if (!this.sounding.size || this.updating) return;
+    const { file, instruments } = this.open();
+    const rendering = hybridRenderingKey(instruments, file);
+    if (rendering !== this.rendering && rendering === this.wanted) return; // a store write that turned no rendered knob
+    clearTimeout(this.rest);
+    this.wanted = rendering;
+    if (rendering === this.rendering) this.sendUpdate();
+    else this.rest = setTimeout(this.sendUpdate, HYBRID_RENDERING_REST_MS);
+  };
+
+  private readonly sendUpdate = (): void => {
     if (!this.sounding.size || this.updating) return;
     this.updating = true;
     void getAmigaHybridWasm()
@@ -103,6 +129,7 @@ export class AmigaHybridKeyEngine extends AmigaHybridEngine implements WholeSong
   }
 
   override dispose(): void {
+    clearTimeout(this.rest);
     this.sounding.clear();
     this.attacks.clear();
     for (const stop of this.unfollow.splice(0)) stop();

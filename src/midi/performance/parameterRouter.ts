@@ -9,8 +9,10 @@
  * per-parameter as needed.
  */
 
-import { hybridParam, hybridSongParam, hybridWaveParam, withHybridValue } from '@/engine/amigahybrid/amigaHybridParams';
+import { hybridFreezeParam, hybridFreezeStart, hybridParam, hybridSongParam, hybridWaveParam, withHybridFreezeValue, withHybridValue } from '@/engine/amigahybrid/amigaHybridParams';
 import { useInstrumentStore } from '../../stores/useInstrumentStore';
+import { getTrackerStoreRef } from '../../stores/storeAccess';
+import type { Pattern } from '../../types/tracker';
 import { modulatorsOf, turnMacroParameter } from '../../stores/instrumentModulators';
 import { MACRO_PREFIX, macroParameter, type MacroSource } from '../../types/instrument/modulators';
 import { useAudioStore } from '../../stores/useAudioStore';
@@ -535,12 +537,17 @@ function routeAmigaHybridKnob(key: string, normalized: number, instrumentId?: nu
   const store = useInstrumentStore.getState();
   const id = instrumentId ?? store.currentInstrumentId;
   const current = store.instruments.find(i => i.id === id)?.amigaHybrid;
-  const def = current && hybridParam(current.kind, key);
+  const freeze = current && (current.kind === 1 || current.kind === 3) ? hybridFreezeParam(key) : undefined;
+  const def = freeze ?? (current && hybridParam(current.kind, key));
   if (!current || !def || id === null || id === undefined) return;
   // Start from a pending (not yet flushed) write, so two knobs moved inside one frame both land.
   const pending = _pendingConfigUpdates.get(id)?.amigaHybrid as Partial<typeof current> | undefined;
   const value = def.min + Math.min(1, Math.max(0, normalized)) * (def.max - def.min);
-  scheduleConfigUpdate(id, { amigaHybrid: { ...current, ...pending, params: withHybridValue(pending?.params ?? current.params, def, value) } });
+  const latest = { ...current, ...pending };
+  if (freeze) {
+    const { patterns, patternOrder } = getTrackerStoreRef().getState() as { patterns: Pattern[]; patternOrder: number[] };
+    scheduleConfigUpdate(id, { amigaHybrid: withHybridFreezeValue(latest, freeze, value, hybridFreezeStart(patterns, patternOrder, id)) });
+  } else if ('offset' in def) scheduleConfigUpdate(id, { amigaHybrid: { ...latest, params: withHybridValue(latest.params, def, value) } });
 }
 
 function routeParamTableKnob(param: string, normalized: number, instrumentId?: number): void {

@@ -446,7 +446,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   const handleAmigaHybridChange = useCallback((updates: Partial<NonNullable<typeof instrument.amigaHybrid>>) => {
     const { amigaHybrid } = latestInstrument.current;
     if (!amigaHybrid) return;
-    if (updates.params) recordHybridPatchEdit(latestInstrument.current.id, updates.params);
+    recordHybridPatchEdit(latestInstrument.current.id, updates);
     handleChange({ amigaHybrid: mergeLatest('amigaHybrid', amigaHybrid, updates) });
   }, [mergeLatest, handleChange, latestInstrument]);
   const handleSynTrackerChange = useCallback((updates: Partial<NonNullable<typeof instrument.synTracker>>) => {

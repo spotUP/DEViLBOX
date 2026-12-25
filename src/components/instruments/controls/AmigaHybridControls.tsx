@@ -5,14 +5,15 @@
  */
 import React, { useCallback, useEffect, useRef } from 'react';
 import {
-  HYBRID_FIRST_WAVETABLE, HYBRID_PARAMS, hybridUnisonOff, hybridValue, hybridValueText, withHybridValue,
-  type AmigaHybridConfig, type HybridGroup, type HybridKind, type HybridParam,
+  HYBRID_FIRST_WAVETABLE, HYBRID_PARAMS, hybridUnisonOff, hybridValue, hybridValueText, withHybridFreezeValue, withHybridValue,
+  type AmigaHybridConfig, type HybridFreezeParam, type HybridFrozen, type HybridGroup, type HybridKind, type HybridParam,
 } from '@/engine/amigahybrid/amigaHybridParams';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { resolveColor } from '@components/ui/controlColor';
 import { hybridPlots } from '../curves/amigaHybridCurves';
 import { ParamSection } from '../shared/ParamSection';
+import { AmigaHybridFreezeControls } from './AmigaHybridFreezeControls';
 import { AmigaHybridSampleControls } from './AmigaHybridSampleControls';
 import { AmigaHybridSongControls, HybridPlotRow, HybridSelect } from './AmigaHybridSongControls';
 import { AmigaHybridWaveControls, useHybridWavetables } from './AmigaHybridWaveControls';
@@ -22,7 +23,7 @@ export interface AmigaHybridControlsProps {
   onChange: (updates: Partial<AmigaHybridConfig>) => void;
 }
 
-const KINDS: Record<HybridKind, string> = { 0: 'Sample voice', 1: 'Subtractive synth', 2: 'Acid voice', 3: 'Rendered voice' };
+const KINDS: Record<HybridKind, string> = { 0: 'Sample voice', 1: 'Subtractive synth', 2: 'Acid voice', 3: 'Subtractive synth, frozen' };
 
 const SECTIONS: ReadonlyArray<{ group: HybridGroup; title: string }> = [
   { group: 'sample', title: 'Sample' },
@@ -55,14 +56,20 @@ export const AmigaHybridControls: React.FC<AmigaHybridControlsProps> = ({ config
     onChange({ params });
   }, [onChange]);
 
+  const setFreeze = useCallback((def: HybridFreezeParam, value: number, start: HybridFrozen) => {
+    configRef.current = withHybridFreezeValue(configRef.current, def, value, start);
+    onChange({ kind: configRef.current.kind, frozen: configRef.current.frozen });
+  }, [onChange]);
+
   const { kind, params, period } = config;
+  const subtractive = kind === 1 || kind === 3;
   const defs = HYBRID_PARAMS[kind];
   const colors = HUES.map((hue) => resolveColor(`var(--hue-${hue})`));
   const waves = useHybridWavetables();
   const plots = hybridPlots(config, colors, waves ?? undefined);
   // A wavetable the song does not have: the player refuses the song, so the choice is named and never plays a surprise.
-  const missing = waves && kind === 1 && params[13] >= HYBRID_FIRST_WAVETABLE + waves.length ? params[13] - HYBRID_FIRST_WAVETABLE + 1 : 0;
-  const waveName = (label: string, i: number): string => (waves && kind === 1 && i >= HYBRID_FIRST_WAVETABLE + waves.length ? `${label} (not in this song)` : label);
+  const missing = waves && subtractive && params[13] >= HYBRID_FIRST_WAVETABLE + waves.length ? params[13] - HYBRID_FIRST_WAVETABLE + 1 : 0;
+  const waveName = (label: string, i: number): string => (waves && subtractive && i >= HYBRID_FIRST_WAVETABLE + waves.length ? `${label} (not in this song)` : label);
 
   const control = (def: HybridParam): React.ReactNode => {
     const value = hybridValue(params, def);
@@ -98,7 +105,6 @@ export const AmigaHybridControls: React.FC<AmigaHybridControlsProps> = ({ config
   return (
     <div className="p-4 space-y-4 text-xs">
       <span className="text-[11px] text-text-secondary">{KINDS[kind]}</span>
-      {kind === 3 && <p className="text-[11px] text-text-muted">The player has no sound for this kind of instrument yet, so it has no controls.</p>}
       <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
         {SECTIONS.map(({ group, title }) => {
           const own = defs.filter((def) => def.group === group);
@@ -115,6 +121,7 @@ export const AmigaHybridControls: React.FC<AmigaHybridControlsProps> = ({ config
             </ParamSection>
           );
         })}
+        {subtractive && <AmigaHybridFreezeControls config={config} onSet={setFreeze} />}
       </div>
       <AmigaHybridWaveControls colors={colors} />
       <AmigaHybridSongControls colors={colors} />

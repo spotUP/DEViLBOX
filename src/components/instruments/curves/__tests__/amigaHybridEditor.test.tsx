@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fireEvent, render } from '@testing-library/react';
-import { HYBRID_PARAMS, HYBRID_PATCH, hybridValue, withHybridValue, type AmigaHybridConfig, type HybridKind } from '@/engine/amigahybrid/amigaHybridParams';
+import {
+  HYBRID_FREEZE_PARAMS, HYBRID_PARAMS, HYBRID_PATCH, hybridFreezeMemory, hybridFreezeParam, hybridFreezeStart, hybridValue, withHybridFreezeValue, withHybridValue, type AmigaHybridConfig, type HybridKind,
+} from '@/engine/amigahybrid/amigaHybridParams';
 import { getEditorMode } from '@components/instruments/editors/UnifiedInstrumentEditor';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { routeParameterToEngine } from '@/midi/performance/parameterRouter';
@@ -20,11 +22,11 @@ vi.mock('@components/controls/Knob', () => ({
     <button data-knob={p.paramKey} onClick={() => p.onChange(p.max)}>{p.label}</button>,
 }));
 
-const KINDS: HybridKind[] = [0, 1, 2];
+const KINDS: HybridKind[] = [0, 1, 2, 3];
 /** Everything switched on and in the middle, so that each knob has something to change. */
 const patch = (kind: HybridKind, value = 100): AmigaHybridConfig => {
   let params = new Array<number>(HYBRID_PATCH).fill(0);
-  for (const def of HYBRID_PARAMS[kind]) params = withHybridValue(params, def, def.bit !== undefined ? 1 : def.options ? (kind === 1 && def.offset === 13 ? 1 : 0) : Math.min(value, def.max));
+  for (const def of HYBRID_PARAMS[kind]) params = withHybridValue(params, def, def.bit !== undefined ? 1 : def.options ? ((kind === 1 || kind === 3) && def.offset === 13 ? 1 : 0) : Math.min(value, def.max));
   return { kind, params, patch: 64, period: 124 };
 };
 
@@ -58,7 +60,7 @@ describe('the parameter table', () => {
   it('has every byte the player reads, with the limits of the player', () => {
     const text = readFileSync(resolve(__dirname, '../../../../../amiga-hybrid/core/hy_limits.h'), 'utf8');
     const limits = text.slice(text.indexOf('= {')).match(/\d+/g)!.map(Number);
-    for (const kind of KINDS) {
+    for (const kind of [0, 1, 2] as const) { // a frozen instrument is a subtractive one
       const ours = new Array<number>(HYBRID_PATCH).fill(0);
       for (const def of HYBRID_PARAMS[kind]) ours[def.offset] = def.bit !== undefined ? ours[def.offset] | (1 << def.bit) : def.min < 0 ? 255 : def.max;
       expect(ours, `kind ${kind}`).toEqual(limits.slice(kind * HYBRID_PATCH, (kind + 1) * HYBRID_PATCH));
@@ -154,8 +156,9 @@ describe('the panel', () => {
   it.each(KINDS)('kind %i: every parameter has a control', (kind) => {
     const { container, getAllByText } = render(<AmigaHybridControls config={patch(kind)} onChange={() => {}} />);
     const knobs = [...container.querySelectorAll('[data-knob]')].map((k) => k.getAttribute('data-knob'));
-    const defs = HYBRID_PARAMS[kind];
+    const defs = [...HYBRID_PARAMS[kind], ...(kind === 1 || kind === 3 ? HYBRID_FREEZE_PARAMS.map((d) => ({ ...d, bit: d.field ? undefined : 0, options: undefined })) : [])];
     expect(knobs.sort()).toEqual(defs.filter((d) => d.bit === undefined && !d.options).map((d) => `amigaHybrid.${d.key}`).sort());
+    expect(container.textContent).not.toMatch(/no sound|Rendered voice/);
     for (const def of defs) expect(getAllByText(def.label).length, def.key).toBeGreaterThan(0);
   });
 
@@ -205,6 +208,63 @@ describe('the panel', () => {
   it('opens for an instrument with a patch', () => {
     expect(getEditorMode({ synthType: 'AmigaHybridSynth', amigaHybrid: patch(0) })).toBe('amigahybrid');
     expect(getEditorMode({ synthType: 'AmigaHybridSynth' })).toBe('wasm-info');
+  });
+});
+
+describe('freeze', () => {
+  const live = patch(1);
+  const set = (config: AmigaHybridConfig, key: string, v: number): AmigaHybridConfig => withHybridFreezeValue(config, hybridFreezeParam(key)!, v, { length: 30, lowest: 40, highest: 60 });
+
+  it('keeps every setting inside its range, the highest note never below the lowest', () => {
+    expect(set(live, 'freeze', 1)).toMatchObject({ kind: 3, frozen: { length: 30, lowest: 40, highest: 60 } });
+    expect(set(live, 'freezeLength', 0)).toMatchObject({ kind: 1, frozen: { length: 1 } });
+    expect(set(live, 'freezeLength', 999).frozen!.length).toBe(100);
+    expect(set(live, 'freezeLowest', 0).frozen!.lowest).toBe(1);
+    expect(set(live, 'freezeLowest', 200).frozen).toMatchObject({ lowest: 96, highest: 96 });
+    expect(set(live, 'freezeHighest', 5).frozen).toMatchObject({ lowest: 40, highest: 40 });
+    expect(set(set(live, 'freeze', 1), 'freeze', 0)).toMatchObject({ kind: 1, frozen: { lowest: 40 } });
+  });
+
+  it('starts with the notes the instrument plays, also those without an instrument number', () => {
+    const row = (note: number, instrument: number) => ({ note, instrument });
+    const patterns = [
+      { channels: [{ rows: [row(50, 2), row(44, 0), row(97, 0)] }, { rows: [row(20, 1), row(90, 0)] }] },
+      { channels: [{ rows: [row(61, 0)] }, { rows: [] }] },
+      { channels: [{ rows: [row(5, 2)] }] }, // not in the order
+    ];
+    expect(hybridFreezeStart(patterns, [0, 1], 2)).toEqual({ length: 30, lowest: 44, highest: 61 });
+    expect(hybridFreezeStart(patterns, [0, 1], 3)).toEqual({ length: 30, lowest: 37, highest: 72 });
+    expect(hybridFreezeStart([], [], 1)).toEqual({ length: 30, lowest: 37, highest: 72 });
+  });
+
+  it('counts the memory as the player does', () => {
+    const params = new Array<number>(HYBRID_PATCH).fill(0);
+    const second = { length: 10, lowest: 48, highest: 48 };
+    expect(hybridFreezeMemory(params, second, 572, false)).toEqual({ renderings: 1, bytes: 57208 });
+    params[37] = 7; params[39] = 100;
+    expect(hybridFreezeMemory(params, second, 572, false).bytes).toBe(114408);
+    expect(hybridFreezeMemory(params, second, 440, true).bytes).toBe(44008); // four channels: one side
+    expect(hybridFreezeMemory(params, { length: 40, lowest: 36, highest: 60 }, 572, false)).toEqual({ renderings: 6, bytes: 2745648 });
+    params[13] = 5; // unison plays one voice with a wavetable
+    expect(hybridFreezeMemory(params, second, 572, false).bytes).toBe(57208);
+  });
+
+  it('switch and knobs report both settings, a second knob keeps the first', () => {
+    const seen: Array<Partial<AmigaHybridConfig>> = [];
+    const { container } = render(<AmigaHybridControls config={live} onChange={(u) => seen.push(u)} />);
+    expect(container.textContent).toMatch(/Would take [\d.]+ (mega|kilo)bytes of memory/);
+    fireEvent.click(container.querySelector('[data-knob="amigaHybrid.freezeLength"]')!);
+    fireEvent.click(container.querySelector('[aria-label="Freeze"][aria-pressed]')!);
+    expect(seen).toEqual([{ kind: 1, frozen: { length: 100, lowest: 37, highest: 72 } }, { kind: 3, frozen: { length: 100, lowest: 37, highest: 72 } }]);
+  });
+
+  it('every control has a MIDI route', async () => {
+    const own = { id: 1, name: '', type: 'synth', synthType: 'AmigaHybridSynth', effects: [], volume: 0, pan: 0, amigaHybrid: live } as unknown as InstrumentConfig;
+    useInstrumentStore.setState({ instruments: [own], currentInstrumentId: 1 });
+    for (const def of HYBRID_FREEZE_PARAMS) routeParameterToEngine(`amigaHybrid.${def.key}`, 1, 1);
+    routeParameterToEngine('amigaHybrid.volume', 0, 1);
+    await vi.waitFor(() => expect(useInstrumentStore.getState().instruments[0].amigaHybrid).toMatchObject({ kind: 3, frozen: { length: 100, lowest: 96, highest: 96 } }));
+    expect(useInstrumentStore.getState().instruments[0].amigaHybrid!.params[0]).toBe(0);
   });
 });
 

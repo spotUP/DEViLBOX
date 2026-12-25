@@ -224,7 +224,6 @@ export function hybridWavetablePlots(table: HybridWavetable, frame: number, harm
 /** The plots of each section. `colors`: theme colours of the first and second line. `waves`: the wavetables of the song. */
 export function hybridPlots(config: AmigaHybridConfig, colors: readonly string[], waves: readonly HybridWavetable[] = []): Partial<Record<HybridGroup, HybridPlot[]>> {
   const { kind, period, params } = config;
-  if (kind === 3) return {};
   const v = (key: string): number => {
     const def = hybridParam(kind, key);
     return def ? hybridValue(params, def) : 0;
@@ -332,7 +331,7 @@ export function hybridPlots(config: AmigaHybridConfig, colors: readonly string[]
     readout: `${hz.toFixed(2)} Hz`,
   }];
 
-  if (kind === 1) {
+  if (kind === 1 || kind === 3) {
     plots.lfo.push({
       curve: curve('Pulse Width Movement, 2 s', [0, 2], [0, 1]),
       series: [{

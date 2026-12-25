@@ -39,6 +39,7 @@ import { SYSTEM_PRESETS, DivChanType } from '../constants/systemPresets';
 import { systemPresetThemeKey } from './formatTheme';
 import { autoNameChannels as computeAutoNames } from '@/bridge/analysis/ChannelNaming';
 import { useInstrumentStore } from './useInstrumentStore';
+import { hybridRenderingKey } from '@/engine/amigahybrid/amigaHybridParams';
 import { writeModulators } from './instrumentModulators';
 import { noteVoiceKindError } from '@/engine/furnace-dispatch/noteVoiceKindGuard';
 import { useProjectStore } from './useProjectStore';
@@ -116,12 +117,18 @@ let _wasmReexportRunning = false;
 let _wasmReexportSentAt = -Infinity;
 let _wasmReexportInterval = REEXPORT_INTERVAL_MS;
 
+/** What the Amiga Hybrid player last rendered for a playing song; without an entry, what the song was loaded with. */
+const _hybridRendering = new WeakMap<object, string>();
+const hybridRenderingNow = (): string => hybridRenderingKey(useInstrumentStore.getState().instruments, useFormatStore.getState().amigaHybridFileData);
+
 /** The engine takes an edited module at the playing position. The others reload the song, which restarts or stops it. */
 function reexportKeepsPosition(): boolean {
   try {
     const song = peekTrackerReplayer()?.getSong();
     const formatId = song?.uadePatternLayout?.formatId;
-    return !!(song?.hippelFileData || song?.sonixFileData || song?.voices8FileData || formatId === 'synTracker' || formatId === 'aProSys' || formatId === 'amigaHybrid');
+    // A frozen instrument is rendered at load, in silence: once, when the edit rests.
+    if (song && formatId === 'amigaHybrid') return hybridRenderingNow() === (_hybridRendering.get(song) ?? hybridRenderingKey(song.instruments, song.amigaHybridFileData));
+    return !!(song?.hippelFileData || song?.sonixFileData || song?.voices8FileData || formatId === 'synTracker' || formatId === 'aProSys');
   } catch { return false; /* replayer not initialized */ }
 }
 
@@ -320,6 +327,7 @@ async function reexportToWasmEngine(instrumentEdited: boolean): Promise<void> {
           const live = liveTrackerSong();
           if (!desc) return;
           _wasmReexportInterval = REEXPORT_IN_PLACE_INTERVAL_MS;
+          _hybridRendering.set(song, hybridRenderingNow());
           await applyEditedModuleToEngine(live, desc, live.amigaHybridFileData);
         } catch (err) {
           console.warn('[TrackerStore] Amiga Hybrid live swap failed:', err);
@@ -463,7 +471,7 @@ function showTd3FlagColumnsFor(patterns: Pattern[]): void {
 }
 
 /** The toast for a refused byte-exact edit, in a sentence. */
-function refusalNotice(reason: string, count = 1): string {
+export function refusalNotice(reason: string, count = 1): string {
   return `${reason[0].toUpperCase()}${reason.slice(1)}: ${count === 1 ? 'the edit was' : `${count} edits were`} not written.`;
 }
 

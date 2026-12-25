@@ -269,7 +269,7 @@ describe('undo', () => {
     const before = [...amigaHybrid!.params];
     for (const v of [50, 90]) {
       const params = now().map((b, i) => (i === 45 ? v : b));
-      recordHybridPatchEdit(id, params);
+      recordHybridPatchEdit(id, { params });
       useInstrumentStore.getState().updateInstrument(id, { amigaHybrid: { ...amigaHybrid!, params } });
     }
     expect([useHistoryStore.getState().undoStack.length, now()[45]]).toEqual([1, 90]);
@@ -455,6 +455,79 @@ describe('frozen instruments', () => {
     expect(config(3)).toMatchObject({ kind: 1, params });
     expect(config(3).frozen).toBeUndefined();
   });
+
+  /** The panel of instrument 2, wired as SynthTypeDispatcher wires it. */
+  const panel = (): ReturnType<typeof render> => render(<AmigaHybridControls config={config(2)} onChange={(u) => { recordHybridPatchEdit(2, u); edit(2, u); }} />);
+
+  it('the panel freezes and thaws the instrument in the saved file, and undo takes back the switch and a whole turn', async () => {
+    const song = await open(SONG);
+    useHistoryStore.getState().clearHistory();
+    const view = panel();
+    fireEvent.click(view.getByRole('button', { name: 'Freeze' }));
+    const start = config(2).frozen!;
+    expect(config(2).kind).toBe(3);
+    expect(entry((await save(song)).data, 2)).toEqual([3, start.length, start.lowest, start.highest]);
+    for (const length of [25, 20, 15]) { recordHybridPatchEdit(2, { kind: 3, frozen: { ...start, length } }); edit(2, { frozen: { ...start, length } }); }
+    expect(useHistoryStore.getState().undoStack.length).toBe(2);
+    useTrackerStore.getState().undoEdit();
+    await vi.waitFor(() => expect(config(2)).toMatchObject({ kind: 3, frozen: start }));
+    useTrackerStore.getState().undoEdit();
+    await vi.waitFor(() => expect(config(2).kind).toBe(1));
+    useTrackerStore.getState().redoEdit();
+    await vi.waitFor(() => expect(config(2).kind).toBe(3));
+    view.rerender(<AmigaHybridControls config={config(2)} onChange={(u) => edit(2, u)} />);
+    fireEvent.click(view.getByRole('button', { name: 'Freeze' }));
+    expect(entry((await save(song)).data, 2)).toEqual([1, 0, 0, 0]);
+  }, 60000);
+
+  it('a turned knob of the rendering is sent once, when it rests; a live one is sent while it turns', async () => {
+    await open(SONG);
+    edit(2, { kind: 3, frozen: FROZEN });
+    replayer.song = { ...await parseAmigaHybridFile(file(), 'x.hyb'), instruments: useInstrumentStore.getState().instruments };
+    const swapped: number[] = [];
+    vi.spyOn(AmigaHybridEngine, 'hasInstance').mockReturnValue(true);
+    vi.spyOn(AmigaHybridEngine, 'getInstance').mockReturnValue({ swapModule: () => { swapped.push(Date.now()); } } as unknown as AmigaHybridEngine);
+    useTransportStore.setState({ isPlaying: true });
+    const turn = async (byte: number): Promise<number> => {
+      for (let v = 1; v <= 16; v++) {
+        edit(2, { params: config(2).params.map((b, i) => (i === byte ? v : b)) });
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      return Date.now() - 50;
+    };
+    await new Promise((r) => setTimeout(r, 1500)); // the sends of the edits above
+    swapped.length = 0;
+    const last = await turn(44); // Vowel: in the rendering
+    await vi.waitFor(() => expect(swapped.length).toBe(1), { timeout: 5000 });
+    expect(swapped[0]).toBeGreaterThanOrEqual(last + 250);
+    await new Promise((r) => setTimeout(r, 700));
+    expect(swapped.length).toBe(1);
+    await turn(0); // Volume: live
+    expect(swapped.length).toBeGreaterThan(3);
+  }, 60000);
+
+  it('a held key hears a turned knob of the rendering once, a live one at once', async () => {
+    await open(SONG);
+    edit(2, { kind: 3, frozen: FROZEN });
+    const posted: string[] = [];
+    vi.spyOn(AmigaHybridKeyEngine.prototype as unknown as { initialize: () => void }, 'initialize').mockImplementation(() => {});
+    vi.spyOn(AmigaHybridKeyEngine.prototype, 'ready').mockResolvedValue(undefined);
+    const engine = new (AmigaHybridKeyEngine as unknown as new () => AmigaHybridKeyEngine)();
+    Object.assign(engine, { workletNode: { port: { postMessage: (x: { type: string }) => posted.push(x.type) }, disconnect() {} } });
+    engine.noteOn(1, 49, 64);
+    await vi.waitFor(() => expect(posted).toEqual(['loadModule', 'noteOn']));
+    for (let v = 1; v <= 10; v++) {
+      edit(2, { params: config(2).params.map((b, i) => (i === 44 ? v : b)) });
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    expect(posted.length).toBe(2);
+    await vi.waitFor(() => expect(posted.length).toBe(3), { timeout: 3000 });
+    await new Promise((r) => setTimeout(r, 500));
+    expect(posted.length).toBe(3);
+    edit(2, { params: config(2).params.map((b, i) => (i === 0 ? 9 : b)) });
+    await vi.waitFor(() => expect(posted.length).toBe(4), { timeout: 250, interval: 10 });
+    engine.noteOff();
+  }, 60000);
 
   it('the player renders it at load: the first note is the live one, and the cost meter gets its loop', async () => {
     const player = m as AmigaHybridWasmModule & {

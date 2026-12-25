@@ -2,6 +2,7 @@
  * Amiga Hybrid while it plays: the cost meter gives the percentages of plan section 11.4 for the songs named there, every
  * track has its own scope, and play from the cursor starts at that row. The real wasm and worklet run.
  */
+import costTable from '../../../amiga-hybrid/cost-table.json';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -40,7 +41,7 @@ afterAll(() => restoreFetch());
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 /** `count` voices of a kind, with these patch values on top of a steady tone, then raw patch bytes. */
-interface Voices { kind: HybridKind; count: number; patch: Record<string, number>; bytes?: Record<number, number> }
+interface Voices { kind: HybridKind; count: number; patch: Record<string, number>; bytes?: Record<number, number>; frozen?: boolean }
 
 /** The percentage the meter shows while these voices sound. */
 async function meter(voices: Voices[], switches: number, slowRate = false, effects: Record<number, number> = {}): Promise<number> {
@@ -62,6 +63,7 @@ async function meter(voices: Voices[], switches: number, slowRate = false, effec
     for (const [at, value] of Object.entries(v.bytes ?? {})) params[Number(at)] = value;
     file = writeHybridBlock(player, file, instruments[i], Uint8Array.from(params))!;
     expect(file, `patch of kind ${v.kind}`).not.toBeNull();
+    if (v.frozen) file = writeHybridBlock(player, file, 256 + instruments[i], Uint8Array.of(3, 10, 49, 49))!; // one second of the note
   });
   const settings = Uint8Array.from(readHybridBlock(player, file, -2));
   settings[1] = slowRate ? 1 : 0;
@@ -128,6 +130,21 @@ describe('the cost meter gives plan section 11.4', () => {
     near(await cycles({ 26: 20, 11: 100 }, 4), 71 + 72.75 + 2.25);
     const voice = (amount: number): Voices[] => [{ kind: 1, count: 1, patch: { filterOn: 1 }, bytes: { 45: amount } }];
     near((await meter(voice(255), 0) - await meter(voice(0), 0)) * 17.48, 46);
+  });
+
+  it('prices a frozen voice by its loops', async () => {
+    // Cycles per sample of a frozen voice: thoughts/spot/softsynth-freeze/CONTROLS.md. Delay 1 runs in both songs that are compared.
+    const cost = async (patch: Record<string, number>): Promise<number> => {
+      const voices = (count: number): Voices[] => [{ kind: 1, count, patch, frozen: true }];
+      return (await meter(voices(1), 1) - await meter(voices(0), 1)) * 17.48;
+    };
+    // Every voice, live or frozen, also has the control work; the table's own numbers for it and for a send.
+    const control = costTable.guesses.control.cycles, send = costTable.loops.sendLoop.total['68060'];
+    const two = { unisonVoices: 7, unisonDetune: 20, unisonSpread: 200 };
+    for (const [patch, want] of [[{}, 21], [two, 29], [{ sendDelay1: 128 }, 24 + send], [{ ...two, sendDelay1: 128 }, 43 + 2 * send]] as const) {
+      const got = await cost(patch);
+      expect.soft(Math.abs(got - want - control), `${got} for ${want + control}`).toBeLessThan(0.4);
+    }
   });
 
   it('a song without voices costs only the fixed work', async () => {

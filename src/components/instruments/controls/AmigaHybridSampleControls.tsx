@@ -21,13 +21,15 @@ function toHybridSample(sound: Pick<AudioBuffer, 'length' | 'numberOfChannels' |
     Math.max(-128, Math.min(127, Math.round((channels.reduce((sum, ch) => sum + ch[i], 0) / channels.length) * 128))));
 }
 
+/** The panel gets no instrument number: the open instrument, or the one that has this patch. 0: none. */
+export const useHybridInstrumentId = (config: AmigaHybridConfig): number => useInstrumentStore((s) => {
+  const own = s.instruments.filter((i) => i.amigaHybrid?.patch === config.patch);
+  return (own.find((i) => i.id === s.currentInstrumentId) ?? own[0])?.id ?? 0;
+});
+
 export const AmigaHybridSampleControls: React.FC<{ config: AmigaHybridConfig; color: string }> = ({ config, color }) => {
   const file = useFormatStore((s) => s.amigaHybridFileData);
-  // The panel gets no instrument number: the open instrument, or the one that has this patch.
-  const instrument = useInstrumentStore((s) => {
-    const own = s.instruments.filter((i) => i.amigaHybrid?.patch === config.patch);
-    return (own.find((i) => i.id === s.currentInstrumentId) ?? own[0])?.id ?? 0;
-  });
+  const instrument = useHybridInstrumentId(config);
   const [wasm, setWasm] = useState<{ m: AmigaHybridWasmModule } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {

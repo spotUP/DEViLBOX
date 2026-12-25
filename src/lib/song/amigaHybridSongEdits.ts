@@ -5,8 +5,8 @@
  */
 import { create } from 'zustand';
 import {
-  HYBRID_PARAMS, HYBRID_WAVETABLES, hybridSongMax, hybridSongParam, hybridSongValue, withHybridSongValue, withHybridWaveValue,
-  type HybridSongBlocks, type HybridSongParam, type HybridWaveParam, type HybridWavetable,
+  HYBRID_FREEZE_PARAMS, HYBRID_PARAMS, HYBRID_WAVETABLES, hybridFreezeStart, hybridSongMax, hybridSongParam, hybridSongValue, withHybridSongValue, withHybridWaveValue,
+  type AmigaHybridConfig, type HybridSongBlocks, type HybridSongParam, type HybridWaveParam, type HybridWavetable,
 } from '@/engine/amigahybrid/amigaHybridParams';
 import {
   describeAmigaHybrid, getAmigaHybridWasm, readHybridBlock, readHybridWavetables, withHybridSample, withHybridWavetables, writeHybridBlock,
@@ -17,6 +17,7 @@ import { useFormatStore } from '@stores/useFormatStore';
 import { useHistoryStore } from '@stores/useHistoryStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useProjectStore } from '@stores/useProjectStore';
+import { useTrackerStore } from '@stores/useTrackerStore';
 import { notify } from '@stores/useNotificationStore';
 
 export function readHybridSong(m: AmigaHybridWasmModule, file: ArrayBuffer): HybridSongBlocks {
@@ -37,9 +38,9 @@ async function takeEditedFile(edited: { amigaHybridFileData: ArrayBuffer; uadeEd
   markInstrumentEdited(); // Play builds the song from the stores
   useProjectStore.getState().markAsModified();
   const [{ peekTrackerReplayer }, { debouncedWasmEngineReexport }] = await Promise.all([import('@engine/TrackerReplayer'), import('@stores/useTrackerStore')]);
+  debouncedWasmEngineReexport(true); // first: it compares the edit with the file of the playing song
   const playing = peekTrackerReplayer()?.getSong();
   if (playing?.amigaHybridFileData) Object.assign(playing, edited);
-  debouncedWasmEngineReexport(true);
 }
 
 /** The player's memory for a song is 8 MB; half of it leaves room for the voices, the delays and more patterns. */
@@ -80,18 +81,27 @@ export async function restoreHybridSong(blocks: Pick<HybridSongBlocks, 'effects'
   if (!await putHybridSong(await getAmigaHybridWasm(), blocks)) notify.warning('The song settings could not be put back');
 }
 
-/** One undo step for an edit of a patch on the panel; a knob turned on and on is one step. Call it before the store has the edit. */
-export function recordHybridPatchEdit(id: number, params: number[]): void {
+/** One undo step for an edit of a patch or its freeze settings on the panel; a knob turned on and on is one step. Call it before the store has the edit. */
+export function recordHybridPatchEdit(id: number, updates: Partial<AmigaHybridConfig>): void {
   const instrument = useInstrumentStore.getState().getInstrument(id);
   const amigaHybrid = instrument?.amigaHybrid;
   if (!amigaHybrid) return;
+  const push = (label: string, coalesceKey?: string): void => useHistoryStore.getState().pushMultiAction('BULK_BLOCK_EDIT', `Edit ${label}`, [], undefined,
+    [{ id, before: instrument, after: { ...instrument, amigaHybrid: { ...amigaHybrid, ...updates } } }], coalesceKey);
+  const { kind = amigaHybrid.kind, frozen, params = amigaHybrid.params } = updates;
+  if (kind !== amigaHybrid.kind) { push('Freeze'); return; }
+  if (frozen) {
+    const { patterns, patternOrder } = useTrackerStore.getState();
+    const before = amigaHybrid.frozen ?? hybridFreezeStart(patterns, patternOrder, id);
+    // The lowest note takes the highest along: the first one that moved is the knob.
+    const turned = HYBRID_FREEZE_PARAMS.find(({ field }) => field && frozen[field] !== before[field]);
+    if (turned) push(turned.label, `amiga-hybrid-freeze:${id}:${turned.key}`);
+    return;
+  }
   const changed = params.flatMap((byte, i) => (byte === amigaHybrid.params[i] ? [] : [i]));
   if (!changed.length) return;
   const def = HYBRID_PARAMS[amigaHybrid.kind].find((p) => p.offset === changed[0]);
-  const turned = def && def.bit === undefined && !def.options;
-  useHistoryStore.getState().pushMultiAction('BULK_BLOCK_EDIT', `Edit ${def?.label ?? 'Instrument'}`, [], undefined,
-    [{ id, before: instrument, after: { ...instrument, amigaHybrid: { ...amigaHybrid, params } } }],
-    turned ? `amiga-hybrid-patch:${id}:${changed.join()}` : undefined);
+  push(def?.label ?? 'Instrument', def && def.bit === undefined && !def.options ? `amiga-hybrid-patch:${id}:${changed.join()}` : undefined);
 }
 
 /** The ratio a compressor had when it was switched off, for the next time it is switched on in this file. */

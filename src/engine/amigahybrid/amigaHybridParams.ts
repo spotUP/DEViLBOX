@@ -100,7 +100,34 @@ const filterDriveLfo = (at: number): HybridParam[] => [
   knob(at + 13, 'lfoToCutoff', 'To Cutoff', 'lfo'),
 ];
 
-/** By kind; the order is the order on the panel. Kind 3 has no parameters. */
+const SUBTRACTIVE: readonly HybridParam[] = [
+  ...COMMON,
+  choice(13, 'oscillator1Wave', 'Wave', 'oscillator1', ['Saw', 'Pulse', 'Triangle', 'Sine', 'Noise', ...Array.from({ length: HYBRID_WAVETABLES }, (_, i) => `Wavetable ${i + 1}`)]),
+  knob(14, 'pulseWidth', 'Pulse Width', 'oscillator1', 'width', 128),
+  knob(41, 'wavePosition', 'Position', 'wavetable', 'position'),
+  signed(42, 'wavePositionEnvelope', 'Position Envelope Amount', 'wavetable', 'signedPosition'),
+  knob(43, 'wavePositionLfo', 'Position Low Frequency Oscillator Amount', 'wavetable', 'halfPosition'),
+  onOff(12, 0, 'oscillator2On', 'Oscillator 2', 'oscillator2'),
+  choice(15, 'oscillator2Wave', 'Wave', 'oscillator2', ['Saw', 'Square', 'Triangle', 'Sine', 'Noise']),
+  signed(16, 'oscillator2Pitch', 'Pitch', 'oscillator2', 'semitones'),
+  signed(17, 'oscillator2Detune', 'Detune', 'oscillator2', 'fine'),
+  knob(18, 'oscillator2Level', 'Level', 'oscillator2', 'percent', 255),
+  knob(40, 'phaseModulation', 'Phase Modulation Amount', 'phaseModulation', 'cycles'),
+  { ...knob(37, 'unisonVoices', 'Unison Voices', 'unison', 'count', 1, 7), min: 1 },
+  knob(38, 'unisonDetune', 'Unison Detune', 'unison', 'cents', 0, 100),
+  knob(39, 'unisonSpread', 'Unison Spread', 'unison'),
+  knob(19, 'glide', 'Glide Time', 'pitch', 'time'),
+  signed(35, 'pitchEnvelopeAmount', 'Envelope Amount', 'pitch', 'semitones'),
+  knob(36, 'pitchEnvelopeDecay', 'Envelope Decay', 'pitch', 'time'),
+  ...filterDriveLfo(20),
+  knob(34, 'lfoToPulseWidth', 'To Pulse Width', 'lfo'),
+  knob(44, 'vowel', 'Vowel', 'vowel', 'vowel'),
+  knob(45, 'vowelAmount', 'Vowel Amount', 'vowel'),
+  signed(46, 'vowelEnvelope', 'Vowel Envelope Amount', 'vowel', 'signedPosition'),
+  knob(47, 'vowelLfo', 'Vowel Low Frequency Oscillator Amount', 'vowel', 'halfPosition'),
+];
+
+/** By kind; the order is the order on the panel. A frozen instrument is a subtractive one. */
 export const HYBRID_PARAMS: Readonly<Record<HybridKind, readonly HybridParam[]>> = {
   0: [
     ...COMMON,
@@ -108,32 +135,7 @@ export const HYBRID_PARAMS: Readonly<Record<HybridKind, readonly HybridParam[]>>
     knob(13, 'baseNote', 'Base Note', 'sample', 'note', 49, 96),
     ...filterDriveLfo(14),
   ],
-  1: [
-    ...COMMON,
-    choice(13, 'oscillator1Wave', 'Wave', 'oscillator1', ['Saw', 'Pulse', 'Triangle', 'Sine', 'Noise', ...Array.from({ length: HYBRID_WAVETABLES }, (_, i) => `Wavetable ${i + 1}`)]),
-    knob(14, 'pulseWidth', 'Pulse Width', 'oscillator1', 'width', 128),
-    knob(41, 'wavePosition', 'Position', 'wavetable', 'position'),
-    signed(42, 'wavePositionEnvelope', 'Position Envelope Amount', 'wavetable', 'signedPosition'),
-    knob(43, 'wavePositionLfo', 'Position Low Frequency Oscillator Amount', 'wavetable', 'halfPosition'),
-    onOff(12, 0, 'oscillator2On', 'Oscillator 2', 'oscillator2'),
-    choice(15, 'oscillator2Wave', 'Wave', 'oscillator2', ['Saw', 'Square', 'Triangle', 'Sine', 'Noise']),
-    signed(16, 'oscillator2Pitch', 'Pitch', 'oscillator2', 'semitones'),
-    signed(17, 'oscillator2Detune', 'Detune', 'oscillator2', 'fine'),
-    knob(18, 'oscillator2Level', 'Level', 'oscillator2', 'percent', 255),
-    knob(40, 'phaseModulation', 'Phase Modulation Amount', 'phaseModulation', 'cycles'),
-    { ...knob(37, 'unisonVoices', 'Unison Voices', 'unison', 'count', 1, 7), min: 1 },
-    knob(38, 'unisonDetune', 'Unison Detune', 'unison', 'cents', 0, 100),
-    knob(39, 'unisonSpread', 'Unison Spread', 'unison'),
-    knob(19, 'glide', 'Glide Time', 'pitch', 'time'),
-    signed(35, 'pitchEnvelopeAmount', 'Envelope Amount', 'pitch', 'semitones'),
-    knob(36, 'pitchEnvelopeDecay', 'Envelope Decay', 'pitch', 'time'),
-    ...filterDriveLfo(20),
-    knob(34, 'lfoToPulseWidth', 'To Pulse Width', 'lfo'),
-    knob(44, 'vowel', 'Vowel', 'vowel', 'vowel'),
-    knob(45, 'vowelAmount', 'Vowel Amount', 'vowel'),
-    signed(46, 'vowelEnvelope', 'Vowel Envelope Amount', 'vowel', 'signedPosition'),
-    knob(47, 'vowelLfo', 'Vowel Low Frequency Oscillator Amount', 'vowel', 'halfPosition'),
-  ],
+  1: SUBTRACTIVE,
   2: [
     ...COMMON,
     choice(12, 'acidWave', 'Wave', 'oscillator1', ['Saw', 'Square']),
@@ -147,7 +149,7 @@ export const HYBRID_PARAMS: Readonly<Record<HybridKind, readonly HybridParam[]>>
     knob(19, 'drive', 'Drive', 'drive', 'percent', 255),
     knob(20, 'accentDrive', 'Accent Drive', 'drive'),
   ],
-  3: [],
+  3: SUBTRACTIVE,
 };
 
 export const hybridParam = (kind: HybridKind, key: string): HybridParam | undefined => HYBRID_PARAMS[kind].find((p) => p.key === key);
@@ -183,6 +185,79 @@ export function hybridUnisonOff(params: readonly number[]): string {
   const reason = wave >= HYBRID_FIRST_WAVETABLE ? 'a wavetable' : wave === 4 ? 'noise' : (params[40] ?? 0) > 0 && (params[12] ?? 0) & 1 ? 'phase modulation' : '';
   return reason && `Unison plays one voice with ${reason}. The values stay in the patch.`;
 }
+
+/* ---- freeze: a subtractive voice rendered at load (amiga-hybrid/core/hy_freeze.s, thoughts/spot/softsynth-freeze/CONTROLS.md) ---- */
+
+export interface HybridFreezeParam { key: string; label: string; min: number; max: number; def: number; field?: keyof HybridFrozen }
+/** The switch and the settings of a freeze; they are in the instrument table of the file, not in the patch. */
+export const HYBRID_FREEZE_PARAMS: readonly HybridFreezeParam[] = [
+  { key: 'freeze', label: 'Freeze', min: 0, max: 1, def: 0 },
+  { key: 'freezeLength', label: 'Freeze Length', min: 1, max: 100, def: 30, field: 'length' },
+  { key: 'freezeLowest', label: 'Freeze Lowest Note', min: 1, max: 96, def: 37, field: 'lowest' },
+  { key: 'freezeHighest', label: 'Freeze Highest Note', min: 1, max: 96, def: 72, field: 'highest' },
+];
+export const hybridFreezeParam = (key: string): HybridFreezeParam | undefined => HYBRID_FREEZE_PARAMS.find((p) => p.key === key);
+export const hybridFreezeText = (def: HybridFreezeParam, value: number): string =>
+  (def.field === 'length' ? `${(value / 10).toFixed(1)} s` : noteName(Math.round(value)));
+
+type HybridNotes = ReadonlyArray<{ channels: ReadonlyArray<{ rows: ReadonlyArray<{ note: number; instrument: number }> }> }>;
+
+/** The settings a freeze starts with: the range of the notes that `instrument` (from 1) plays in the song. */
+export function hybridFreezeStart(patterns: HybridNotes, order: readonly number[], instrument: number): HybridFrozen {
+  let lowest = 97, highest = 0;
+  const last: number[] = []; // a note without an instrument number keeps the one of its track
+  for (const p of order.length ? order : patterns.keys()) {
+    patterns[p]?.channels.forEach(({ rows }, track) => {
+      for (const { note, instrument: own } of rows) {
+        if (own) last[track] = own;
+        if (last[track] !== instrument || note < 1 || note > 96) continue;
+        lowest = Math.min(lowest, note);
+        highest = Math.max(highest, note);
+      }
+    });
+  }
+  const [, length, low, high] = HYBRID_FREEZE_PARAMS;
+  return highest ? { length: length.def, lowest, highest } : { length: length.def, lowest: low.def, highest: high.def };
+}
+
+/** One freeze control set, held inside its range; the lowest note takes the highest one along. `start`: the settings of an instrument without any. */
+export function withHybridFreezeValue(config: AmigaHybridConfig, def: HybridFreezeParam, value: number, start: HybridFrozen): AmigaHybridConfig {
+  const v = Math.min(def.max, Math.max(def.min, Math.round(value)));
+  const frozen = { ...(config.frozen ?? start) };
+  if (!def.field) return { ...config, kind: v ? 3 : 1, frozen };
+  frozen[def.field] = v;
+  frozen.highest = Math.max(frozen.lowest, frozen.highest);
+  return { ...config, frozen };
+}
+
+/** What a frozen instrument takes, as freeze_shape in hy_freeze.s counts it. `block`: samples per block, `mono`: a song of four channels. */
+export function hybridFreezeMemory(params: readonly number[], { length, lowest, highest }: HybridFrozen, block: number, mono: boolean): { renderings: number; bytes: number } {
+  const twoSided = !mono && (params[37] ?? 0) >= 2 && (params[39] ?? 0) > 0 && !hybridUnisonOff(params);
+  const renderings = Math.floor((highest - lowest + 2) / 5) + 1;
+  return { renderings, bytes: renderings * (8 + length * 5 * block * (twoSided ? 4 : 2)) };
+}
+
+/** Bytes a frozen voice still follows: volume, pan, sends, amplitude envelope, glide (same_frozen in amiga_hybrid_wasm.c). */
+const liveWhenFrozen = (byte: number): boolean => byte < 2 || (byte > 3 && byte < 12) || byte === 19;
+
+/**
+ * Everything the player renders at load, as text to compare: with another one it must load the song anew, so an edit is
+ * sent once it rests. `file`: the song, for the harmonic levels a frozen wavetable instrument plays.
+ */
+export function hybridRenderingKey(instruments: ReadonlyArray<{ id: number; amigaHybrid?: AmigaHybridConfig }>, file?: ArrayBuffer | null): string {
+  const frozen = instruments.flatMap(({ id, amigaHybrid: a }) => (a?.kind === 3 ? [[id, a.frozen, a.params.filter((_, i) => !liveWhenFrozen(i))]] : []));
+  const waves = file && instruments.some(({ amigaHybrid: a }) => a?.kind === 3 && (a.params[13] ?? 0) >= HYBRID_FIRST_WAVETABLE);
+  if (!waves) return JSON.stringify(frozen);
+  const view = new DataView(file);
+  const at = view.getUint32(0x3c);
+  const tables = Array.from({ length: at ? view.getUint8(at) : 0 }, (_, i) => {
+    const entry = at + 4 + i * 8;
+    return [view.getUint16(entry + 4), ...new Uint8Array(file, view.getUint32(entry), view.getUint8(entry + 4) << view.getUint8(entry + 5))];
+  });
+  return JSON.stringify([frozen, tables]);
+}
+/** A change of the rendering is sent when no other one came for this long, in ms. */
+export const HYBRID_RENDERING_REST_MS = 300;
 
 /* ---- the wavetables of a song (amiga-hybrid/core/hy_waves.s, block at header 0x3C) ---- */
 
@@ -271,6 +346,7 @@ export const hybridLfoHz = (byte: number): number => 0.05 * 512 ** (byte / 255);
 export const hybridDrive = (byte: number): number => 32 ** (byte / 255);
 
 const NOTES = ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#', 'G-', 'G#', 'A-', 'A#', 'B-'];
+const noteName = (note: number): string => `${NOTES[(note - 1) % 12]}${Math.floor((note - 1) / 12)}`;
 const plus = (v: number, text: string): string => (v > 0 ? `+${text}` : text);
 
 /** The vowel filter goes through these; a value between two of them mixes both. */
@@ -298,7 +374,7 @@ export function hybridValueText(def: HybridParam, value: number, period: number)
     case 'acidCutoff': return hertz(hybridAcidCutoffHz(v, period));
     case 'lfoRate': return hertz(hybridLfoHz(v));
     case 'drive': return `x${hybridDrive(v).toFixed(1)}`;
-    case 'note': return v ? `${NOTES[(v - 1) % 12]}${Math.floor((v - 1) / 12)}` : 'None';
+    case 'note': return v ? noteName(v) : 'None';
     case 'lfoPitch': return `${(v / 64).toFixed(2)} st`;
     case 'count': return String(v);
     case 'cents': return `${v} cents`;
