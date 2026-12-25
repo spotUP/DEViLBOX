@@ -33,7 +33,7 @@ def patch(values):
 # THE ACID PATCH. Every byte of the acid voice is here and nowhere else; the moves over the song (ACID_MOVES below)
 # are counted from these bytes. Bytes: 0 volume, 1 pan, 4 send to delay 1, 8 to 11 amplitude attack, decay, sustain,
 # release, 12 wave (0 saw), 13 cutoff, 14 resonance, 15 envelope modulation, 16 decay, 17 accent, 18 slide time, 19 drive.
-ACID_PATCH = {0: 255, 1: 128, 4: 22, 8: 1, 9: 0, 10: 255, 11: 12, 12: 0, 13: 112, 14: 215, 15: 112, 16: 65, 17: 200, 18: 20, 19: 140}  # bytes 12-19: "Classic squelch" of hybridacid (acid-patches.md, measured against DB303)
+ACID_PATCH = {0: 255, 1: 128, 4: 22, 8: 1, 9: 0, 10: 255, 11: 12, 12: 0, 13: 120, 14: 195, 15: 112, 16: 65, 17: 200, 18: 20, 19: 200}  # bytes 12-19: "Classic squelch" of hybridacid with less ringing, picked by ear 2026-12-25 (acid-patches.md, measured against DB303)
 # Comparison only (HYB_ACID=bright, write to another file): cutoff 1.5 octaves higher, less resonance. The pitch check reads
 # 10 notes more than 10 cents off as played with it, against 328 with the bytes above (the ringing filter, not the oscillator).
 if os.environ.get("HYB_ACID") == "bright":
