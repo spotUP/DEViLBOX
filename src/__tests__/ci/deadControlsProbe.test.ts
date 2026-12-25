@@ -67,7 +67,7 @@ function compare(a: Float32Array, b: Float32Array, from: number, to: number): Di
 }
 
 /** How the probe's two notes are struck. `seeded`: main-thread noise repeats, so two renders of a drum can be compared. */
-interface Strike { note: string; accent?: boolean; seeded?: boolean }
+interface Strike { note: string; accent?: boolean; seeded?: boolean; slideTo?: string }
 /** The default Drum Kit has no drum on C3; its bass drum is MIDI 36. */
 const STRIKE_NOTE: Record<string, string> = { DrumKit: 'C2' };
 interface Sound extends Partial<Strike> { name: string; releaseAt?: number }
@@ -111,6 +111,19 @@ const controlValues = (c: ControlDescriptor): unknown[] => {
   }
 };
 
+/** Every control of Sid303Panel, by the mode that shows it. The acid base makes Rise Time and Pulse Width sound. */
+const SID303_MODES: Array<{ set: object; controls: Array<[string, unknown[]]> }> = [
+  { set: {}, controls: [...['cutoff', 'resonance', 'envMod', 'decay', 'accent', 'slideTime', 'gateLength', 'accentVolume'].map((k): [string, unknown[]] => [k, [0, 1]]), ['waveform', ['square']], ['original', [true]]] },
+  { set: { devilFish: { accentDecay: 0.5, accentSweep: 0.25, sweepSpeed: 'normal', softAttack: 0, filterFm: 0 } },
+    controls: [...['accentDecay', 'accentSweep', 'softAttack', 'filterFm'].map((k): [string, unknown[]] => [`devilFish.${k}`, [0, 1]]), ['devilFish.sweepSpeed', ['fast', 'slow']]] },
+  { set: { acid: { passBand: 'low', envelope: 'rise', rise: 0.3, pulseWidth: 1, tailResonance: 1, accentResonance: 0, sawPulse: true, accentOnly: false } },
+    controls: [...['rise', 'pulseWidth', 'tailResonance', 'accentResonance'].map((k): [string, unknown[]] => [`acid.${k}`, [0, 1]]),
+      ['acid.passBand', ['lowBand', 'band']], ['acid.envelope', ['fall', 'riseFall', 'wah']], ['acid.sawPulse', [false]], ['acid.accentOnly', [true]]] },
+];
+const SID303_NOTES = [
+  { name: 'plain', note: 'C3' }, { name: 'accent', note: 'C3', accent: true }, { name: 'slide', note: 'C3', slideTo: 'C4', releaseAt: 1.04 },
+];
+
 describe.skipIf(!OUT)('dead control probe', () => {
   /* eslint-disable @typescript-eslint/no-explicit-any -- reaches private engine maps to plant an offline instance */
   let m: any;
@@ -142,6 +155,7 @@ describe.skipIf(!OUT)('dead control probe', () => {
       ...(await import('@constants/synthCategories/helpers')),
       ...(await import('@stores/instrument/synthTypeDefaults')),
       ...(await import('@/types/synth')),
+      ...(await import('@/lib/gtultra/sid303')),
       ...(await import('@components/instruments/editors/UnifiedInstrumentEditor')),
     };
   }, 600000);
@@ -163,6 +177,17 @@ describe.skipIf(!OUT)('dead control probe', () => {
     const sink = new Tone.Gain(1).toDestination();
     // The Furnace engines are shared: their sound goes to the synth bus (routeNativeEngineOutput), not to `inst.output`.
     engine.synthBus = sink;
+    // GT Ultra plays on one shared engine at the master effects input. A real key starts it; here the render ends before it
+    // is up, and a worklet module added to an ended context never settles. So it starts first, with its song read back.
+    const gt = config.synthType === 'GTUltraSynth' ? await import('@/engine/gtultra/startGTUltraEngine') : undefined;
+    if (gt) {
+      engine.masterEffectsInput = sink;
+      (await import('@/engine/gtultra/GTUltraSynth') as any).GTUltraSynth._channelAlloc = 0;
+      const running = await gt.startGTUltraEngine();
+      for (let tries = 0; !running?.songReady && tries < 200; tries++) await realDelay(25);
+      if (!running?.songReady) throw new Error('the GT Ultra engine did not start');
+      await realDelay(50);
+    }
     const inst: any = m.InstrumentFactory.createInstrument(structuredClone(config));
     if (!inst) throw new Error('factory returned null');
     // As the app: a native synth is wired by its output; its own connect() may take native nodes only.
@@ -179,7 +204,7 @@ describe.skipIf(!OUT)('dead control probe', () => {
     await audioLoadsSettled(60, 8000);
     let error: string | undefined;
     let recreated = false;
-    const { note, accent } = strike;
+    const { note, accent, slideTo } = strike;
     const now = (): InstrumentConfig => store.getState().instruments[0] ?? config;
     const run = (act: () => void) => { try { act(); } catch (e) { error = String(e).slice(0, 160); } };
     const steps = Math.floor(SECONDS / 0.02) - 1;
@@ -197,7 +222,7 @@ describe.skipIf(!OUT)('dead control probe', () => {
           recreated = engine.instruments.get(key) !== inst;
           engine.instruments.set(key, inst);
         } else if (k === at(releaseAt)) run(() => engine.triggerNoteRelease(ID, note, t, now()));
-        else if (k === at(NEXT_AT)) run(() => engine.triggerNoteAttack(ID, note, t, 0.8, now(), undefined, accent));
+        else if (k === at(NEXT_AT)) run(() => engine.triggerNoteAttack(ID, slideTo ?? note, t, 0.8, now(), undefined, accent, !!slideTo));
         else acted = false;
         if (acted) await realDelay(6);
         await resumeRender();
@@ -210,7 +235,15 @@ describe.skipIf(!OUT)('dead control probe', () => {
     const audio = Float32Array.from(L, (v, i) => v + 0.7 * R[i]);
     try { inst.dispose?.(); } catch { /* the audio is already taken */ }
     engine.instruments.clear();
+    gt?.stopGTUltraEngine();
     return { audio, recreated, error };
+  }
+
+  function editSid303(key: string, value: unknown): void {
+    const now = m.getSid303(ID);
+    if (!now) throw new Error('no SID 303 set in the engine');
+    if (m.SID303_KNOB_KEYS.includes(key)) m.setSid303Knob(ID, key, value);
+    else m.installSid303(ID, setPath(now.cfg, key, value), now.voice);
   }
 
   it('measures', async () => {
@@ -294,7 +327,7 @@ describe.skipIf(!OUT)('dead control probe', () => {
           const targets: Array<[string, unknown[]]> = layout
             ? controls.map((c) => [pathOf(c.key), controlValues(c)])
             // The Furnace editor, and an editor with its own record, write that record only, not the general oscillator, envelope and filter.
-            : Object.entries(inst).filter(([k]) => !NOT_SOUND.has(k) && (mode !== 'furnace' || k === 'furnace') && (!(record0 ?? own) || k === (record0 ?? own))).flatMap(([k, v]) => leaves(v, k)).slice(0, 80)
+            : Object.entries(inst).filter(([k]) => !NOT_SOUND.has(k) && (mode !== 'furnace' || k === 'furnace') && (mode !== 'gtultra' || k === 'gtUltra') && (!(record0 ?? own) || k === (record0 ?? own))).flatMap(([k, v]) => leaves(v, k)).slice(0, 80)
               .map(([k, v]) => [k, typeof v === 'boolean' ? [!v] : [0, Math.max(1, v * 2)]]);
           // A format's tables (envelopes, arpeggios, waves): every step at the other end of the smallest range, 0 and 1.
           if (record0) for (const [k, v] of Object.entries(inst[record0])) if (Array.isArray(v) && v.length && v.every((x) => typeof x === 'number')) targets.push([`${record0}.${k}`, [v.map(() => 0), v.map(() => 1)]]);
@@ -309,13 +342,15 @@ describe.skipIf(!OUT)('dead control probe', () => {
             return own === 0 && /amount|depth|envmod|octaves|mix|sustain|rate/i.test(k) ? setPath(c, k, 0.7) : c;
           }, inst)) as unknown as InstrumentConfig;
           const update = (path: string, v: unknown) => () => {
+            // The SID 303 panel writes its set in the GT Ultra engine, not the instrument record (Sid303Panel).
+            if (path.startsWith('gtUltra.sid303.')) { editSid303(path.slice('gtUltra.sid303.'.length), v); return; }
             const now = m.store.getState().instruments[0];
             const root = path.split('.')[0];
             m.store.getState().updateInstrument(ID, { [root]: (setPath(now, path, v) as any)[root] });
           };
           const measure = async (base: InstrumentConfig, todo: Array<[string, unknown[]]>, isMet: boolean, sound?: Sound) => {
             if (!todo.length) return [];
-            const strike = sound?.note ? { note: sound.note, accent: sound.accent, seeded: sound.seeded } : undefined;
+            const strike = sound?.note ? { note: sound.note, accent: sound.accent, seeded: sound.seeded, slideTo: sound.slideTo } : undefined;
             const plain = await render(base, null, sound?.releaseAt, strike);
             // The same write with the value it already has: what any edit does to the sound, apart from this control.
             const first = todo[0][0];
@@ -345,7 +380,8 @@ describe.skipIf(!OUT)('dead control probe', () => {
           };
           // A chip with its own sounds is measured through those: the general record also holds FM fields its editor does not show.
           const kit = synth === 'ReRebirth808' ? '808' : synth === 'ReRebirth909' ? '909' : undefined;
-          const dead = kit || FURNACE_EDITOR_SOUNDS[synth] ? [] : await measure(config, targets, false);
+          const sid303 = !!config.gtUltra?.sid303;
+          const dead = kit || sid303 || FURNACE_EDITOR_SOUNDS[synth] ? [] : await measure(config, targets, false);
           let left = await measure(met, dead, true);
           const partOn = PART_ON_SOUNDS[synth];
           for (const sound of partOn?.sounds ?? []) {
@@ -355,6 +391,12 @@ describe.skipIf(!OUT)('dead control probe', () => {
             left = left.filter((t) => !own.includes(t) || still.includes(t));
           }
           for (const sound of kit ? drumSounds(kit) : []) await measure(config, sound.controls, false, sound);
+          // Each SID 303 mode on its own base; a control no plain note shows is tried on an accented and on a slid note.
+          if (sid303) for (const { set, controls } of SID303_MODES) {
+            const base = { ...config, gtUltra: { ...config.gtUltra, sid303: { ...m.DEFAULT_SID303, ...config.gtUltra!.sid303, ...set } } } as InstrumentConfig;
+            let todo = controls.map(([k, v]): [string, unknown[]] => [`gtUltra.sid303.${k}`, v]);
+            for (const how of SID303_NOTES) todo = await measure(base, todo, false, how);
+          }
           for (const sound of FURNACE_EDITOR_SOUNDS[synth] ?? []) {
             // No macros from the first factory preset: they override the fields a sound sets.
             const base = { ...config, furnace: { ...config.furnace, macros: [], ...sound.furnace } } as InstrumentConfig;

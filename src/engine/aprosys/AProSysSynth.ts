@@ -15,6 +15,8 @@ import { aProSysWaveShift, decodeAProSysInstrument, isAProSysModule, writeAProSy
 
 /** The player's period table starts at 1710, so period 428 (C-2, MIDI 36) is its entry 24. */
 const PERIOD_INDEX_OF_MIDI_0 = -12;
+/** C-2: the lowest key a new instrument must sound on. The player's longest period reaches it with a wave of 32 bytes or more. */
+const LOWEST_USUAL_KEY = 36;
 
 /** The last edited copy: the engine skips a module it has already opened by buffer identity. */
 let lastEdited: ArrayBuffer | null = null;
@@ -42,11 +44,29 @@ export class AProSysSynth extends NuadeSongKeySynth {
   /** The key plays the pitch of its name, as the grid names it: a short wave sounds octaves above its period's name. */
   protected override startKey(module: ArrayBuffer, midi: number): void {
     const bytes = new Uint8Array(module);
-    const number = instrumentInModule(this.instrumentNumber - 1, (i) => decodeAProSysInstrument(bytes, i) !== null);
+    const exists = (i: number): boolean => decodeAProSysInstrument(bytes, i) !== null;
+    let number = instrumentInModule(this.instrumentNumber - 1, exists);
     if (number === null) return;
-    const config = decodeAProSysInstrument(bytes, number);
-    const index = midi + PERIOD_INDEX_OF_MIDI_0 - (config ? aProSysWaveShift(config) : 0);
+    const periodIndex = (i: number, key: number): number => {
+      const config = decodeAProSysInstrument(bytes, i);
+      return key + PERIOD_INDEX_OF_MIDI_0 - (config ? aProSysWaveShift(config) : 0);
+    };
+    // The standalone module's instrument 5 makes a 16-byte wave, which the player's 48 periods sound from MIDI 48 to 95 only.
+    // A new instrument that got that number plays the next one that reaches the usual keys. A song's own, or an edited one, stays.
+    if (!this.songModule() && !this.hasOwnRecord()) {
+      const from = number;
+      while (periodIndex(number, LOWEST_USUAL_KEY) < 0) {
+        number = instrumentInModule(number + 1, exists) ?? from;
+        if (number === from) break;
+      }
+    }
+    const index = periodIndex(number, midi);
     if (index < 0) return; // below the player's lowest period: no such note
     NuadeEngine.getInstance().keyOn(number, index, this);
+  }
+
+  private hasOwnRecord(): boolean {
+    const { instruments } = getInstrumentStoreRef().getState() as { instruments: InstrumentConfig[] };
+    return instruments.some(({ id, aProSys }) => id === this.instrumentNumber && !!aProSys);
   }
 }

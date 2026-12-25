@@ -51,6 +51,7 @@ import { SynTrackerSynth } from '../syntracker/SynTrackerSynth';
 import { LMESynth } from '../lme/LMESynth';
 import { GlueMonSynth } from '../gluemon/GlueMonSynth';
 import { MajorTomSynth } from '../majortom/MajorTomSynth';
+import { AProSysSynth } from '../aprosys/AProSysSynth';
 import { dedicatedEngineSynthType } from '@/lib/import/parsers/withFallback';
 import { parseSynTrackerFile } from '@/lib/import/formats/SynTrackerParser';
 import { parseLMEFile } from '@/lib/import/formats/LMEParser';
@@ -63,7 +64,7 @@ const SONGS = join(__dirname, '../../../public/data/songs');
 const RATE = 48000;
 /** MIDI key of grid note 0. */
 const MIDI_OF_GRID_0 = 11;
-const VOICES = { SynTrackerSynth, LMESynth, GlueMonSynth, MajorTomSynth };
+const VOICES = { SynTrackerSynth, LMESynth, GlueMonSynth, MajorTomSynth, AProSysSynth };
 const rms = (a: Float32Array): number => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length);
 
 let nu: NuadeHeadless;
@@ -348,4 +349,38 @@ it('a new instrument sounds under any number without a song', async () => {
   }
   fetched.mockRestore();
   expect(silent).toEqual([]);
+});
+
+// Number 5 of the standalone module makes a 16-byte wave: the player's 48 periods sound it from MIDI 48 to 95 only.
+it('a new AProSys instrument sounds on the usual keys under any number without a song', async () => {
+  const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => new Response(readFileSync(join(SONGS, '../..', decodeURI(String(url))))));
+  useFormatStore.setState({ nuadeFileData: null, uadeEditableFileData: null } as never);
+  const silent: string[] = [];
+  for (const id of [1, 4, 5, 6, 9, 14, 23, 32]) {
+    const inst = { id, name: '', type: 'synth', synthType: 'AProSysSynth', effects: [], volume: 0, pan: 0 } as unknown as InstrumentConfig;
+    useInstrumentStore.getState().loadInstruments([inst]);
+    for (const midi of [36, 48, 60]) if (rms(await press(inst, midi, RATE / 2)) < 0.001) silent.push(`${id}:${midi}`);
+  }
+  fetched.mockRestore();
+  expect(silent).toEqual([]);
+});
+
+it('a song keeps its own AProSys instrument 5, which has no note below MIDI 48', async () => {
+  const bytes = readFileSync(join(SONGS, 'aprosys/action.aps'));
+  const inst = { id: 5, name: '', type: 'synth', synthType: 'AProSysSynth', effects: [], volume: 0, pan: 0 } as unknown as InstrumentConfig;
+  useInstrumentStore.getState().loadInstruments([inst]);
+  useFormatStore.setState({ nuadeFileData: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), uadeEditableFileData: null } as never);
+  const synth = new AProSysSynth();
+  synth.setInstrumentNumber(5);
+  await synth.setInstrument();
+  const on = vi.spyOn(wasm, 'on');
+  for (const midi of [36, 48]) {
+    synth.triggerAttack(midi);
+    await new Promise((r) => setTimeout(r, 20));
+    synth.triggerRelease();
+    keySamples(RATE * 2);
+  }
+  expect(on.mock.calls.map(([number, index]) => [number, index])).toEqual([[4, 0]]);
+  on.mockRestore();
+  useFormatStore.setState({ nuadeFileData: null } as never);
 });

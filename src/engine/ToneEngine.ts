@@ -3345,8 +3345,11 @@ export class ToneEngine {
     if (!keyed || this.retryingAttack.has(key)) return false;
     const pending = this.instrumentLoadingPromises.get(key) ?? Promise.resolve();
     const attack = Promise.all([pending, Tone.loaded()]).catch(() => {}).then(() => {
-      this.retryingAttack.delete(key);
-      this.triggerNoteAttack(instrumentId, note, Tone.now(), velocity, config, undefined, accent, slide, channelIndex, hammer);
+      // Forgotten only after the retry: a Player with no sample at all never loads, and a retry that may wait again
+      // loops in microtasks for ever and freezes the page.
+      try {
+        this.triggerNoteAttack(instrumentId, note, Tone.now(), velocity, config, undefined, accent, slide, channelIndex, hammer);
+      } finally { this.retryingAttack.delete(key); }
     });
     this.retryingAttack.set(key, { note, pressedAt: Tone.now(), attack });
     return true;
