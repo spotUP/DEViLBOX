@@ -1,5 +1,5 @@
 /** Number text of the pattern grid, the same in both renderers. */
-import type { ThemeSnapshot } from './worker-types';
+import type { ThemeSnapshot, UIStateSnapshot } from './worker-types';
 
 // All 256 byte strings, computed once
 export const HEX_TABLE: string[] = Array.from({ length: 256 }, (_, i) => i.toString(16).toUpperCase().padStart(2, '0'));
@@ -14,6 +14,11 @@ export function rowNumberText(rowNum: number, card: ThemeSnapshot['rowNumber'], 
   const digits = card ? Number(card.slice(-1)) : 2;
   if (digits === 2 && rowNum < 256) return (useHex ? HEX_TABLE : DEC_TABLE)[rowNum];
   return rowNum.toString(useHex ? 16 : 10).toUpperCase().padStart(digits, '0');
+}
+
+/** The text of a row in the gutter: beat and tick, or the row number. */
+export function rowLabel(rowNum: number, ui: Pick<UIStateSnapshot, 'showBeatLabels' | 'useHex'>, card: ThemeSnapshot['rowNumber'], beat: number): string {
+  return ui.showBeatLabels ? `${Math.floor(rowNum / beat) + 1}.${rowNum % beat + 1}` : rowNumberText(rowNum, card, ui.useHex);
 }
 
 /** An instrument number in a column of `digits`; two digits read the byte tables. */

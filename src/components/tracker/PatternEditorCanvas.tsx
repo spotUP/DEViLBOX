@@ -86,6 +86,7 @@ import { getEffectiveSmoothScrolling } from '@stores/effectiveSmoothScrolling';
 import type { CursorPosition } from '@typedefs';
 // OffscreenCanvas + WebGL2 worker bridge
 import { TrackerOffscreenBridge, swapWorkerCanvas } from '@engine/renderer/OffscreenBridge';
+import { canDrawGridInWorker } from '@engine/renderer/offscreenCanvasSupport';
 import { feedWorkerFromTracker } from './trackerWorkerFeed';
 import { reportSynthError } from '@stores/useSynthErrorStore';
 import { nextWorkerStartState, GL_INIT_GRACE_MS, type WorkerStartEvent, type WorkerStartState } from './trackerWatchdog';
@@ -98,6 +99,7 @@ import type {
   CellSnapshot,
   LayoutMsg,
   TrackerLanesSnapshot,
+  TrackerRenderInput,
 } from '@engine/renderer/worker-types';
 import TrackerWorkerFactory from '@/workers/tracker-render.worker.ts?worker';
 import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
@@ -988,7 +990,12 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   }, [pattern, dimensions.height, scrollLeft, channelOffsets, channelWidths, numChannels, fitScale, drawnEffectCols]);
 
   const isScratchDragRef = useRef(false);
-  const [, setDragOverCell] = useState<{ channelIndex: number; rowIndex: number } | null>(null);
+  /** The cell a dragged instrument is over: read by the main-thread renderer, posted to the worker. */
+  const dragOverRef = useRef<TrackerRenderInput['dragOver']>(null);
+  const showDragOver = useCallback((cell: TrackerRenderInput['dragOver']) => {
+    dragOverRef.current = cell;
+    bridgeRef.current?.post({ type: 'dragOver', cell });
+  }, []);
 
   // Auto-scroll state for drag selection beyond visible edges
   const lastDragClientRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -1004,23 +1011,19 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     // Show cell highlight for internal instrument drags
     const cell = getCellFromCoords(e.clientX, e.clientY);
     if (cell) {
-      setDragOverCell({ channelIndex: cell.channelIndex, rowIndex: cell.rowIndex });
-      bridgeRef.current?.post({ type: 'dragOver', cell: { channelIndex: cell.channelIndex, rowIndex: cell.rowIndex } });
+      showDragOver({ channelIndex: cell.channelIndex, rowIndex: cell.rowIndex });
       e.dataTransfer.dropEffect = 'copy';
     } else {
-      setDragOverCell(null);
-      bridgeRef.current?.post({ type: 'dragOver', cell: null });
+      showDragOver(null);
     }
-  }, [getCellFromCoords]);
+  }, [getCellFromCoords, showDragOver]);
 
   const handleDragLeave = useCallback(() => {
-    setDragOverCell(null);
-    bridgeRef.current?.post({ type: 'dragOver', cell: null });
-  }, []);
+    showDragOver(null);
+  }, [showDragOver]);
 
   const handleDrop = useCallback((e: React.DragEvent) => {
-    setDragOverCell(null);
-    bridgeRef.current?.post({ type: 'dragOver', cell: null });
+    showDragOver(null);
 
     // Only handle internal instrument drags — let file drops propagate to GlobalDragDropHandler
     const dragData = e.dataTransfer.getData('application/x-devilbox-instrument');
@@ -2243,17 +2246,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const container = containerRef.current;
     if (!container) return;
 
-    // Feature-detect OffscreenCanvas transfer support.
-    // iOS Safari supports OffscreenCanvas but WebGL2 on OffscreenCanvas in a Worker
-    // hangs silently — skip the worker on iOS entirely.
-    //
-    // PLATFORM CAPABILITY CHECK, NOT A LAYOUT SIGNAL. This user-agent test
-    // answers "does WebGL2-in-a-worker work here", which is a browser bug, not
-    // a screen size. Nothing about sizing, density or touch targets may be
-    // derived from it — use `isPhone` / `isCoarsePointer` from
-    // `src/hooks/useBreakpoint.ts` for those.
-    const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-    if (isIOS || !('transferControlToOffscreen' in HTMLCanvasElement.prototype)) {
+    if (!canDrawGridInWorker()) {
       console.warn('[PatternEditorCanvas] OffscreenCanvas worker skipped (iOS or unsupported)');
       // Clear a stale canvas from a previous run of this effect — and ONLY
       // that. This container is also React's: the visual background, the dub
@@ -2651,6 +2644,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     let prevRecordMode: unknown = null;
     let prevCentralise: unknown = null;
     let prevRowBar: unknown = null;
+    let prevDragOver: TrackerRenderInput['dragOver'] = null;
+    let prevTintSource: readonly unknown[] = [];
     let needsRender = true; // Force first frame
 
     const tick = (now: number) => {
@@ -2748,6 +2743,15 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       const themeStore = useThemeStore.getState();
       const uiStore = useUIStore.getState();
       const editorState = useEditorStore.getState();
+
+      // Auto Dub part tints are part of the ui snapshot: the same inputs re-post it on the worker path.
+      const tintSource = useDubStore.getState().autoDubEnabled && useSettingsStore.getState().showPartColors
+        ? [trackerState.patterns, trackerState.patternOrder, useInstrumentStore.getState().instruments] : [];
+      if (tintSource.length !== prevTintSource.length || tintSource.some((v, i) => v !== prevTintSource[i])) {
+        cachedUI = null; needsRender = true;
+      }
+      prevTintSource = tintSource;
+      if (dragOverRef.current !== prevDragOver) { prevDragOver = dragOverRef.current; needsRender = true; }
 
       if (trackerState.patterns !== prevPatternsRef ||
           cs.patternIndex !== prevPatIdx ||
@@ -2874,7 +2878,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         theme: cachedTheme,
         ui: cachedUI,
         layout: { offsets: channelOffsetsRef.current, widths: channelWidthsRef.current, totalWidth: totalChannelsWidth, effectCols: snapshotLayoutRef.current().effectCols },
-        dragOver: null,
+        dragOver: dragOverRef.current,
         preview: useVoicePreviewStore.getState().preview,
         lanes: lanesSnapshotRef.current,
       });

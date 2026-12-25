@@ -9,7 +9,7 @@
 
 import { mixBlockWidth, mixColumnWidth, shownMixColumns } from '@/lib/tracker/mixColumns';
 import { getColumnField } from '@/lib/tracker/noteColumns';
-import type { ChannelSnapshot, TrackerRenderInput } from './worker-types';
+import type { ChannelSnapshot, PatternSnapshot, TrackerRenderInput } from './worker-types';
 import { SUN_EFFECT_GLYPH } from '@/lib/import/formats/sunEffectGlyphs';
 import { SNX_EFFECT_GLYPH } from '@/lib/import/formats/sonixEffectGlyphs';
 import { SPL_EFFECT_GLYPH } from '@/lib/import/formats/soundPlayerEffectGlyphs';
@@ -37,12 +37,14 @@ import { V8_EFFECT_GLYPH } from '@/lib/import/formats/voices8EffectGlyphs';
 import { columnChars, computeCaretRect, computeFieldRect, computeFormatCaretRect, FIELD_OUTLINE_STYLE, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
 import { effectCellWidth, emptyEffectText, furnaceEffectText } from '@/lib/tracker/effectNotation';
 import { effectTypeAt, effectValueAt, hasHiddenEffect, HIDDEN_EFFECT_MARK_PX } from '@/lib/tracker/shownEffectColumns';
-import { instrumentGlyphs, rowNumberText } from './cellText';
+import { instrumentGlyphs, rowLabel } from './cellText';
+import { DUB_PART_PALETTE } from '@/constants/dubPartColors';
 import { cellContentWidth, gridFrame, lineTop, placeCell, sharedRow, textColumnOfRow, type PlacedCell, type SharedRow } from './cellPlacement';
 import { anySoloActive, isChannelDimmed } from '@/lib/tracker/channelDim';
 import {
   CHANNEL_COLOR_TINT_ALPHA, CHANNEL_STRIPE_ALPHA, CURSOR_CHANNEL_TINT_ALPHA,
   MUTED_OVERLAY_ALPHA, MUTED_TEXT_ALPHA, isStripedChannel, EMPTY_INSTRUMENT_ALPHA, carriedInstrument,
+  PART_HOLD_TINT_ALPHA, PART_ONSET_TINT_ALPHA, CHANNEL_EDGE_ALPHA, HIGHLIGHT_TINT_ALPHA, DRAG_OVER_TINT_ALPHA,
 } from './channelOverlayStyle';
 import { nativeFlowOf } from '@/lib/tracker/flowRules';
 import { formatNoteText, noteValueToPitch, pitchName, playerNoteName } from '@/lib/tracker/noteValue';
@@ -99,9 +101,9 @@ const HEX1: string[] = Array.from({ length: 16 }, (_, i) => i.toString(16).toUpp
 
 function hex2(v: number): string { return HEX[v & 0xff] ?? '00'; }
 
-/** Text and colour of a 303 flag value (td3Step.ts): accent, slide, mute, hammer, tie. */
+/** Text and colour of a 303 flag value (td3Step.ts): accent, slide, mute, hammer. A tie takes the look's accent. */
 const FLAG_2D: Record<number, [string, string]> = {
-  1: ['A', '#f59e0b'], 2: ['S', '#06b6d4'], 3: ['M', '#facc15'], 4: ['H', '#22d3ee'], 5: ['T', '#22d3ee'],
+  1: ['A', '#f59e0b'], 2: ['S', '#06b6d4'], 3: ['M', '#facc15'], 4: ['H', '#22d3ee'],
 };
 
 // Effect type → display char (matches TrackerGLRenderer's EFFECT_CHARS)
@@ -168,7 +170,7 @@ export class TrackerCanvas2DRenderer {
   render(opts: TrackerRenderInput): void {
     const {
       patterns, currentPatternIndex, cursor, selection,
-      playback, theme, ui, layout, preview, scrollX,
+      playback, theme, ui, layout, preview, scrollX, dragOver,
     } = opts;
 
     const { isPlaying, patternIndex: playPatIdx } = playback;
@@ -286,15 +288,15 @@ export class TrackerCanvas2DRenderer {
 
     // ── Line number gutter ──────────────────────────────────────────────────
     ctx.font = font;
+    /** Colour of a row's number, in the gutter and in the channels. */
+    const numberColor = (rowNum: number, plain: boolean): string => (
+      !plain && (rowNum % hiInterval === 0 || (hi2Interval > 0 && rowNum % hi2Interval === 0)) ? theme.lineNumberHighlight : theme.lineNumber);
     eachRow(({ row: r, y, ghost, source }) => {
       const isPast = !ghost && r >= breakRow;
       const rowNum = source.rowNumbers?.[r] ?? r;
-      const isHi2 = !isPast && hi2Interval > 0 && rowNum % hi2Interval === 0;
-      const isHi = !isPast && rowNum % hiInterval === 0;
       ctx.globalAlpha = ghost ? GHOST_ALPHA : isPast ? 0.3 : 1;
-      ctx.fillStyle = (isHi2 || isHi) ? theme.lineNumberHighlight : theme.lineNumber;
-      const label = ui.showBeatLabels ? `${Math.floor(rowNum / hiInterval) + 1}.${rowNum % hiInterval + 1}` : rowNumberText(rowNum, theme.rowNumber, ui.useHex);
-      ctx.fillText(label, 2, y + rowH - Math.round(6 * (this.mobile ? MOBILE_SCALE : 1)));
+      ctx.fillStyle = numberColor(rowNum, isPast);
+      ctx.fillText(rowLabel(rowNum, ui, theme.rowNumber, hiInterval), 2, y + rowH - Math.round(6 * (this.mobile ? MOBILE_SCALE : 1)));
     });
     ctx.globalAlpha = 1;
 
@@ -333,23 +335,29 @@ export class TrackerCanvas2DRenderer {
     ctx.clip();
 
     // ── Channel separator lines ─────────────────────────────────────────────
-    ctx.strokeStyle = theme.trackerBorder || theme.border;
-    ctx.lineWidth   = 1;
+    // The gutter's edge stands still, each channel's right edge scrolls. A hidden channel (width 0) has none.
+    ctx.fillStyle = theme.trackerBorder || theme.border;
+    ctx.fillRect((chanOffsets[0] ?? 0) - 1, 0, 1, H);
     for (let ch = 0; ch < numChan; ch++) {
-      const x = (chanOffsets[ch] ?? 0) - scrollX;
-      ctx.beginPath();
-      ctx.moveTo(x - 0.5, 0);
-      ctx.lineTo(x - 0.5, H);
-      ctx.stroke();
+      if (chanWidths[ch] > 0) ctx.fillRect(chanOffsets[ch] - scrollX + chanWidths[ch], 0, 1, H);
     }
 
     // Pattern borders of each lane (ChannelSnapshot.patternEdges), in the ruler's own colour.
     ctx.fillStyle = theme.lineNumberHighlight;
-    for (let ch = 0; ch < numChan; ch++) {
-      for (const row of pattern.channels[ch]?.patternEdges ?? []) {
-        if (row >= frame.firstLine && row <= frame.endLine) ctx.fillRect((chanOffsets[ch] ?? 0) - scrollX, lineTop(frame, row), chanWidths[ch] ?? cw * 9, 1);
+    const edges = (source: PatternSnapshot | null, firstRow: number, alpha: number): void => {
+      ctx.globalAlpha = alpha;
+      for (let ch = 0; source && ch < numChan; ch++) {
+        for (const edge of chanWidths[ch] > 0 ? source.channels[ch]?.patternEdges ?? [] : []) {
+          const row = firstRow + edge;
+          if (row >= frame.firstLine && row <= frame.endLine) ctx.fillRect(chanOffsets[ch] - scrollX, lineTop(frame, row), chanWidths[ch], 1);
+        }
       }
+    };
+    if (frame.showGhost) {
+      edges(frame.prevGhost, -(frame.prevGhost?.length ?? 0), GHOST_ALPHA);
+      edges(frame.nextGhost, numRows, GHOST_ALPHA);
     }
+    edges(pattern, 0, 1);
 
     const vis = ui.columnVisibility;
     /** The text of a fixed-column cell: centred in the text column of its row, as the header and the pointer count it. */
@@ -358,7 +366,7 @@ export class TrackerCanvas2DRenderer {
       const column = textColumnOfRow(cw, vis, chan, row, layout.effectCols?.[ch] ?? chan.effectCols ?? 2, chW);
       const content = chan.collapsed ? cw * 3 + 4 : cellContentWidth(cw, vis, chan, column.effectCols);
       const left = (chanOffsets[ch] ?? 0) - scrollX + column.left;
-      return { x: left + Math.max(2, Math.floor((column.width - content) / 2)), right: left + column.width,
+      return { left, x: left + Math.max(2, Math.floor((column.width - content) / 2)), right: left + column.width,
         effectCols: column.effectCols, ownEffectCols: column.ownEffectCols, mixOff: content - mixBlockWidth(cw, vis) };
     };
     /** The same for format columns. */
@@ -381,10 +389,26 @@ export class TrackerCanvas2DRenderer {
       };
       if (isStripedChannel(ch)) overlay('#000000', CHANNEL_STRIPE_ALPHA);
       const neutral = drawsLanes(opts.lanes, pattern.id, ch, chan);
-      if (ch === cursor.channelIndex) overlay(neutral ? theme.textNote : theme.accent, CURSOR_CHANNEL_TINT_ALPHA);
+      if (ch === cursor.channelIndex && numChan > 1) overlay(neutral ? theme.textNote : theme.accent, CURSOR_CHANNEL_TINT_ALPHA);
       const tint = chan.color || ui.roleColors?.[ch]; // own colour, else role colour (effectiveChannelColor)
       if (tint && !neutral) overlay(tint, CHANNEL_COLOR_TINT_ALPHA);
       if (isDimmed) overlay('#000000', MUTED_OVERLAY_ALPHA);
+      // Auto Dub part tints: faint over the rows a note holds its lane, stronger on its own row.
+      const parts = neutral ? undefined : ui.partTints?.[activePatIdx];
+      for (let k = 0; parts && k < parts.length; k += 4) {
+        const row = parts[k], len = parts[k + 2], color = DUB_PART_PALETTE[parts[k + 3]];
+        if (parts[k + 1] !== ch || !color || row + len <= frame.firstLine || row >= frame.endLine) continue;
+        ctx.fillStyle = color;
+        ctx.globalAlpha = PART_HOLD_TINT_ALPHA;
+        ctx.fillRect(chanX, lineTop(frame, row), chW, rowH * len);
+        ctx.globalAlpha = PART_ONSET_TINT_ALPHA;
+        ctx.fillRect(chanX, lineTop(frame, row), chW, rowH);
+      }
+      if (tint) {
+        ctx.fillStyle = tint;
+        ctx.globalAlpha = CHANNEL_EDGE_ALPHA;
+        ctx.fillRect(chanX, 0, chan.collapsed ? 4 : 2, H);
+      }
       ctx.globalAlpha = 1;
 
       // Dim text alpha for muted/non-solo channels
@@ -401,20 +425,28 @@ export class TrackerCanvas2DRenderer {
         const rowAlpha = chLanes?.dimText ? baseAlpha * LANE_EDIT_TEXT_ALPHA : baseAlpha;
         const y   = placed.textY + rowH / 2;
         const cell = chan.rows[r];
+        // Automation lanes and cell tints, before this row's text so they sit behind it.
+        if (chLanes) laneCellRects(chLanes, r, chanX, placed.textY, chW, rowH, baseAlpha, laneSink);
+        /** Fills the cell: the row's text column, as wide as the text it holds. */
+        const mark = (fill: string, alpha: number): void => {
+          const column = textColumnOfRow(cw, vis, chan, r, layout.effectCols?.[ch] ?? chan.effectCols ?? 2, chW);
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = fill;
+          ctx.fillRect(chanX + column.left, placed.cellY, column.width, rowH);
+        };
         if (selection && !ghost
           && ch >= Math.min(selection.startChannel, selection.endChannel) && ch <= Math.max(selection.startChannel, selection.endChannel)
           && r >= Math.min(selection.startRow, selection.endRow) && r <= Math.max(selection.startRow, selection.endRow)) {
-          ctx.globalAlpha = 1;
-          ctx.fillStyle = theme.selection;
-          ctx.fillRect(chanX, placed.textY, chW, rowH);
+          mark(theme.selection, 1);
         }
-        // Automation lanes, before this row's text so they sit behind it.
-        if (chLanes) laneCellRects(chLanes, r, chanX, placed.textY, chW, rowH, baseAlpha, laneSink);
+        if (cell?.highlight && !ghost) mark(theme.accent, HIGHLIGHT_TINT_ALPHA);
+        if (dragOver && !ghost && ch === dragOver.channelIndex && r === dragOver.rowIndex) mark(theme.accent, DRAG_OVER_TINT_ALPHA);
         ctx.globalAlpha = rowAlpha;
         const isPlayRow = isPlaying && !ghost && line === placed.barLine;
         const playText = theme.cursorRowText ?? theme.textNoteActive; // the look's current-row text, as in TrackerGLRenderer
         // Instrument Colors, the WebGL renderer's rule: [full, digits] of the instrument sounding on the row.
-        const pair = !isPlayRow && cell ? theme.instrumentColors?.[cell.instrument || carriedInstrument(chan.rows, r)] : undefined;
+        const rowPair = !isPlayRow && cell ? theme.instrumentColors?.[cell.instrument || carriedInstrument(chan.rows, r)] : undefined;
+        let pair = rowPair; // an extra note column takes its own instrument's
         /** Instrument colour (digits shade when `digits`) or `fallback`; empty cells at EMPTY_INSTRUMENT_ALPHA. */
         const tint = (fallback: string, empty: boolean, digits = false): void => {
           ctx.fillStyle = pair ? pair[digits && !empty ? 1 : 0] : fallback;
@@ -426,11 +458,8 @@ export class TrackerCanvas2DRenderer {
           && r >= preview.startRow && r < preview.startRow + preview.notes.length
           ? preview.notes[r - preview.startRow] : null;
         if (previewNote !== null) {
-          const keepAlpha = ctx.globalAlpha;
-          ctx.globalAlpha = 0.12 * keepAlpha;
-          ctx.fillStyle = theme.accent;
-          ctx.fillRect(chanX, y - rowH / 2, chanWidths[ch] ?? cw * 9, rowH);
-          ctx.globalAlpha = keepAlpha;
+          mark(theme.accent, 0.12);
+          ctx.globalAlpha = rowAlpha;
         }
 
         if (ui.columns && cell?.params) {
@@ -475,10 +504,18 @@ export class TrackerCanvas2DRenderer {
           const showVolume = ui.columnVisibility.volume !== false;
           const NOTE_COL_GROUP_W = noteColGroupWidth(cw, showVolume, chan.instrumentDigits); // note+inst+vol+gaps
           const box = cellBox(chan, ch, r);
+          // Format ui perChannelRowNumbers: the shared row's gutter text at the channel's left edge (PatternEditorCanvas rowNumberRoom).
+          if (ui.perChannelRowNumbers && !ui.columns && !chan.collapsed) {
+            const rowNum = (shared.exists ? shared.source.rowNumbers?.[shared.row] : undefined) ?? shared.row;
+            ctx.fillStyle = numberColor(rowNum, isPastBreak);
+            ctx.fillText(rowLabel(rowNum, ui, theme.rowNumber, hiInterval), box.left + 4, y);
+          }
           /** Draws a value, or its dots unless the look leaves empty cells blank. */
           const put = (text: string, x: number, empty: boolean): void => { if (!empty || !ui.blankEmpty) ctx.fillText(text, x, y); };
           for (let nc = 0; nc < (chan.collapsed ? 1 : totalNoteCols); nc++) {
             const ncX = box.x + nc * NOTE_COL_GROUP_W;
+            const inst = nc === 0 ? (cell?.instrument ?? 0) : (cell ? getColumnField(cell, nc, 'instrument') ?? 0 : 0);
+            pair = nc === 0 || isPlayRow ? rowPair : theme.instrumentColors?.[inst];
             const isPreviewNc = nc === 0 && previewNote !== null;
             const noteVal = isPreviewNc ? previewNote
               : nc === 0 ? (cell?.note ?? 0)
@@ -492,14 +529,13 @@ export class TrackerCanvas2DRenderer {
               ctx.globalAlpha = keepAlpha;
             } else {
               if (isPlayRow) ctx.fillStyle = playText;
-              else tint(noteVal === 0 ? theme.textMuted : noteVal === 97 ? theme.textEffect : theme.textNote, noteVal === 0);
+              else if (noteVal === 97) { ctx.fillStyle = theme.textEffect; ctx.globalAlpha = rowAlpha; }
+              else tint(noteVal === 0 ? theme.textMuted : theme.textNote, noteVal === 0);
               put(noteText, ncX, noteVal === 0);
             }
 
             if (chan.collapsed) break; // a folded channel shows its note only
 
-            const inst = nc === 0 ? (cell?.instrument ?? 0)
-              : (cell ? getColumnField(cell, nc, 'instrument') ?? 0 : 0);
             if (isPlayRow) ctx.fillStyle = playText;
             else tint(inst === 0 ? theme.textMuted : theme.textInstrument, inst === 0, true);
             put(inst === 0 ? '·'.repeat(instDigits) : instrumentGlyphs(inst, instDigits, ui.useHex), ncX + cw * 3 + 8, inst === 0);
@@ -517,6 +553,7 @@ export class TrackerCanvas2DRenderer {
           }
 
           if (chan.collapsed) continue;
+          pair = rowPair;
 
           // Effects start after all note column groups
           const effBaseX = box.x + totalNoteCols * NOTE_COL_GROUP_W;
@@ -554,7 +591,7 @@ export class TrackerCanvas2DRenderer {
           if (vis.flag1 || vis.flag2 || vis.flag3 || vis.flag4) {
             if (hasTd3FlagColumns(cell)) {
               TD3_FLAG_KEYS.forEach((key, i) => {
-                const flag = FLAG_2D[cell[key] ?? 0];
+                const flag = cell[key] === 5 ? ['T', theme.accent] : FLAG_2D[cell[key] ?? 0];
                 if (isPlayRow) ctx.fillStyle = playText;
                 else tint(flag?.[1] ?? theme.textMuted, !flag);
                 put(flag?.[0] ?? '·', px + i * (cw + 4), !flag);
@@ -569,17 +606,18 @@ export class TrackerCanvas2DRenderer {
             if (p > 0) ctx.fillText(instrumentGlyphs(p, 2, ui.useHex), px, y);
             px += cw * 2 + 4;
           }
+          pair = undefined; // the ornament and the mix columns keep their own colours
           if (cell.ornament !== undefined) {
             const has = cell.ornament >= 0;
             if (isPlayRow) ctx.fillStyle = playText;
-            else tint(has ? theme.textEffect : theme.textMuted, !has);
+            else tint(theme.textMuted, !has);
             put(has ? HEX1[cell.ornament & 15] : '·', px, !has);
           }
           const mixX = box.x + box.mixOff;
           mixCols.forEach((c, i) => {
             const v = cell?.[c];
             if (isPlayRow) ctx.fillStyle = playText;
-            else tint(v === undefined ? theme.textMuted : theme.textEffect, v === undefined);
+            else tint(v === undefined ? theme.textMuted : FLAG_2D[c === 'mixPan' ? 1 : 2][1], v === undefined);
             put(v === undefined ? '··' : hex2(v), mixX + i * mixColumnWidth(cw), v === undefined);
           });
         }

@@ -21,6 +21,12 @@ export const PART_HOLD_TINT_ALPHA = 0.025;
 /** ...and this strong on the note's own row. */
 export const PART_ONSET_TINT_ALPHA = 0.075;
 
+/** The stripe in a coloured channel's own colour at its left edge. */
+export const CHANNEL_EDGE_ALPHA = 0.4;
+/** Accent tint of a highlighted cell, and of the cell a dragged instrument is over. */
+export const HIGHLIGHT_TINT_ALPHA = 0.2;
+export const DRAG_OVER_TINT_ALPHA = 0.4;
+
 /** Whether channel `ch` (0-based) carries the stripe. */
 export const isStripedChannel = (ch: number): boolean => ch % 2 === 1;
 

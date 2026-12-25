@@ -44,7 +44,7 @@ import { anySoloActive, isChannelDimmed } from '@/lib/tracker/channelDim';
 import { formatNoteText, noteValueToPitch, pitchName, playerNoteName } from '@/lib/tracker/noteValue';
 import { editBarRow, editRowWindow } from '@/lib/tracker/editRowAnchor';
 import { textLaneLeft } from '@/lib/tracker/rowHeights';
-import { DEC_TABLE, HEX_TABLE, instrumentGlyphs, rowNumberText } from './cellText';
+import { DEC_TABLE, HEX_TABLE, instrumentGlyphs, rowLabel, rowNumberText } from './cellText';
 import { gridFrame, placeCell, sharedRow, textColumnOfRow, type PlacedCell, type SharedRow } from './cellPlacement';
 import { effectTypeAt, effectValueAt, hasHiddenEffect, HIDDEN_EFFECT_MARK_PX, shownLaneEffectColumns } from '@/lib/tracker/shownEffectColumns';
 import { DUB_PART_RGB } from '@/constants/dubPartColors';
@@ -57,6 +57,7 @@ import {
   CHANNEL_COLOR_TINT_ALPHA, CHANNEL_STRIPE_ALPHA, CURSOR_CHANNEL_TINT_ALPHA,
   MUTED_OVERLAY_ALPHA, MUTED_TEXT_ALPHA, isStripedChannel,
   PART_HOLD_TINT_ALPHA, PART_ONSET_TINT_ALPHA, EMPTY_INSTRUMENT_ALPHA, carriedInstrument,
+  CHANNEL_EDGE_ALPHA, HIGHLIGHT_TINT_ALPHA, DRAG_OVER_TINT_ALPHA,
 } from './channelOverlayStyle';
 import { hasTd3FlagColumns, td3FlagBlockWidth, TD3_FLAG_KEYS } from '../td3Step';
 import { drawsLanes, laneCellRects, LANE_EDIT_TEXT_ALPHA, type LaneRectSink } from './laneRects';
@@ -814,7 +815,7 @@ export class TrackerGLRenderer {
       if (stripe) {
         const c = parseColor(stripe);
         const stripeW = chData.collapsed ? 4 : 2;
-        this.addRect(colX, 0, stripeW, height, [c[0], c[1], c[2], 0.4]);
+        this.addRect(colX, 0, stripeW, height, [c[0], c[1], c[2], CHANNEL_EDGE_ALPHA]);
       }
     }
 
@@ -866,14 +867,7 @@ export class TrackerGLRenderer {
       const grad = this.rowGrad;
       this.rowText = showBar && i === barRow && !isGhostRow ? colors.cursorRowText
         : grad ? grad[Math.max(0, Math.min(grad.length - 1, i - barRow + (grad.length >> 1)))] : null;
-      let lineNumStr: string;
-      if (ui.showBeatLabels) {
-        const beat = Math.floor(rowNum / hlInterval) + 1;
-        const tick = (rowNum % hlInterval) + 1;
-        lineNumStr = `${beat}.${tick}`;
-      } else {
-        lineNumStr = rowNumberText(rowNum, theme.rowNumber, ui.useHex);
-      }
+      const lineNumStr = rowLabel(rowNum, ui, theme.rowNumber, hlInterval);
       // The row number never glows: only a cell holding a sounding note does (cellGlows).
       const lnColor = this.lit(isHL ? colors.lineNumberHighlight : colors.lineNumber, 0);
       this.setTmpColor(lnColor, ghostAlpha);
@@ -1248,14 +1242,14 @@ export class TrackerGLRenderer {
 
         if (cell.highlight && !chGhost) {
           const ac = colors.accent;
-          this.addRect(colX, cellY, chW, cellH, [ac[0], ac[1], ac[2], 0.2]);
+          this.addRect(colX, cellY, chW, cellH, [ac[0], ac[1], ac[2], HIGHLIGHT_TINT_ALPHA]);
         }
 
         // Drag-over highlight
         if (dragOver && !chGhost
             && ch === dragOver.channelIndex && cellRow === dragOver.rowIndex) {
           const ac = colors.accent;
-          this.addRect(colX, cellY, chW, cellH, [ac[0], ac[1], ac[2], 0.4]);
+          this.addRect(colX, cellY, chW, cellH, [ac[0], ac[1], ac[2], DRAG_OVER_TINT_ALPHA]);
         }
       }
     }

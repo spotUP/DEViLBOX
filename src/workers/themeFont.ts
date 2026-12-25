@@ -4,18 +4,23 @@
  */
 import type { ThemeSnapshot } from '../engine/renderer/worker-types';
 
-const loadedFontUrls = new Set<string>();
-/** A worker cannot see the document's fonts: register the theme's grid faces here, then call `onLoaded`. */
+/** Per face: who waits for it, or null once it is there. On the page several views share this. */
+const fontWaiters = new Map<string, Array<() => void> | null>();
+/** A worker cannot see the document's fonts: register the theme's grid faces here (the page's own when it draws itself), then call `onLoaded`. */
 export function loadThemeFonts(t: ThemeSnapshot | null, onLoaded: () => void): void {
   for (const font of [t?.font, t?.font?.big]) {
     const url = font?.url;
-    if (!font || !url || loadedFontUrls.has(url)) continue;
-    loadedFontUrls.add(url);
+    if (!font || !url) continue;
+    const waiting = fontWaiters.get(url);
+    if (waiting !== undefined) { waiting?.push(onLoaded); continue; }
+    const waiters = [onLoaded];
+    fontWaiters.set(url, waiters);
     const name = font.family.split(',')[0].replace(/['"]/g, '').trim();
     new FontFace(name, `url(${url})`).load().then((face) => {
-      self.fonts.add(face);
-      onLoaded();
-    }).catch(() => { loadedFontUrls.delete(url); });
+      (typeof document === 'undefined' ? self : document).fonts.add(face);
+      fontWaiters.set(url, null);
+      for (const done of waiters) done();
+    }).catch(() => { fontWaiters.delete(url); });
   }
 }
 

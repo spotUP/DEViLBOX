@@ -19,13 +19,14 @@ vi.mock('../glyph-atlas', async (importOriginal) => {
 
 import { TrackerGLRenderer } from '../TrackerGLRenderer';
 import { TrackerCanvas2DRenderer } from '../TrackerCanvas2DRenderer';
+import { DUB_PART_PALETTE } from '@/constants/dubPartColors';
 import { editRowTop } from '@/lib/tracker/editRowAnchor';
 import type { CellSnapshot, ChannelSnapshot, ThemeSnapshot, TrackerRenderInput } from '../worker-types';
 
 const W = 800, H = 600, ROW_H = 24, GUTTER = 40;
 const BAR = editRowTop(H, ROW_H);
 type Text = { s: string; x: number; y: number };
-type Rect = { x: number; y: number; w: number; h: number; fill: string };
+type Rect = { x: number; y: number; w: number; h: number; fill: string; alpha: number };
 
 const theme: ThemeSnapshot = {
   accent: '#ff0000', accentSecondary: '#00ff00', accentGlow: 'rgba(255,0,0,0.2)', rowCurrent: '#222222',
@@ -75,12 +76,12 @@ function drawGl(opts: TrackerRenderInput): Text[] {
   return out;
 }
 
-function draw2D(opts: TrackerRenderInput): { texts: Text[]; rects: Rect[]; boxes: Omit<Rect, 'fill'>[] } {
-  const texts: Text[] = [], rects: Rect[] = [], boxes: Omit<Rect, 'fill'>[] = [];
+function draw2D(opts: TrackerRenderInput): { texts: Text[]; rects: Rect[]; boxes: Omit<Rect, 'fill' | 'alpha'>[] } {
+  const texts: Text[] = [], rects: Rect[] = [], boxes: Omit<Rect, 'fill' | 'alpha'>[] = [];
   const ctx = new Proxy({ canvas: { width: W, height: H }, globalAlpha: 1, fillStyle: '' } as Record<string, unknown>, {
     get: (o, k: string) => (k in o ? o[k]
       : k === 'fillText' ? (s: string, x: number, y: number) => { texts.push({ s, x, y }); }
-      : k === 'fillRect' ? (x: number, y: number, w: number, h: number) => { rects.push({ x, y, w, h, fill: String(o.fillStyle) }); }
+      : k === 'fillRect' ? (x: number, y: number, w: number, h: number) => { rects.push({ x, y, w, h, fill: String(o.fillStyle), alpha: Number(o.globalAlpha) }); }
       : k === 'strokeRect' ? (x: number, y: number, w: number, h: number) => { boxes.push({ x, y, w, h }); }
       : () => undefined),
     set: (o, k: string, v) => { o[k] = v; return true; },
@@ -118,6 +119,7 @@ describe('the pattern grid without WebGL2', () => {
     ['flags, probability and ornament', input([{ rows: rows(16, { flag1: 1, flag2: 2, probability: 60, ornament: 7 }) }], {
       ui: { ...input([{}]).ui, useHex: false, columnVisibility: { flag1: true, flag2: true, probability: true } },
     })],
+    ['row numbers in every channel', input([{}, {}], { ...playing([2.25, 9.5]), ui: { ...input([{}]).ui, perChannelRowNumbers: true } }, true)],
     ['a folded channel', input([{ collapsed: true }, {}])],
   ];
   it.each(cases)('puts the same text at the same place as WebGL: %s', (_name, opts) => {
@@ -135,5 +137,28 @@ describe('the pattern grid without WebGL2', () => {
   it('marks the selected channels only', () => {
     const { rects } = draw2D(input([{}, {}], { selection: { startChannel: 1, endChannel: 1, startRow: 6, endRow: 5 } as TrackerRenderInput['selection'] }));
     expect(rects.filter((r) => r.fill === theme.selection).map((r) => [r.x, r.w])).toEqual([[GUTTER + 300, 300], [GUTTER + 300, 300]]);
+  });
+
+  const at = (rects: Rect[], fill: string, alpha: number) => rects.filter((r) => r.fill === fill && r.alpha === alpha).map(({ x, y, w, h }) => [x, y, w, h]);
+  const rowY = (row: number) => BAR + (row - 4) * ROW_H; // the cursor is on row 4
+
+  it('tints a highlighted cell, and the cell a dragged instrument is over', () => {
+    const marked = rows(16).map((c, r) => (r === 6 ? { ...c, highlight: true } : c));
+    const { rects } = draw2D(input([{}, { rows: marked }], { dragOver: { channelIndex: 0, rowIndex: 7 } }));
+    expect(at(rects, theme.accent, 0.2)).toEqual([[GUTTER + 300, rowY(6), 300, ROW_H]]);
+    expect(at(rects, theme.accent, 0.4)).toEqual([[GUTTER, rowY(7), 300, ROW_H]]);
+  });
+
+  it('tints the rows of an Auto Dub part, its first row stronger', () => {
+    const ui = { ...input([{}]).ui, partTints: { 1: [6, 1, 3, 0] } } as unknown as TrackerRenderInput['ui'];
+    const { rects } = draw2D(input([{}, {}], { ui }));
+    const part = rects.filter((r) => r.fill === DUB_PART_PALETTE[0]);
+    expect(part.map(({ x, y, w, h }) => [x, y, w, h])).toEqual([[GUTTER + 300, rowY(6), 300, 3 * ROW_H], [GUTTER + 300, rowY(6), 300, ROW_H]]);
+    expect(part[1].alpha).toBeGreaterThan(part[0].alpha);
+  });
+
+  it('has a line at the right edge of each channel, and none for a hidden one', () => {
+    const { rects } = draw2D(input([{}, {}, {}], { layout: { offsets: [GUTTER, GUTTER + 300, GUTTER + 300], widths: [300, 0, 300], totalWidth: 600 } }));
+    expect(rects.filter((r) => r.fill === theme.border && r.w === 1 && r.h === H).map((r) => r.x)).toEqual([GUTTER - 1, GUTTER + 300, GUTTER + 600]);
   });
 });

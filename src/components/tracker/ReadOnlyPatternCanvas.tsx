@@ -1,7 +1,8 @@
 /**
- * ReadOnlyPatternCanvas — OffscreenCanvas pattern display (read-only)
+ * ReadOnlyPatternCanvas — pattern display (read-only)
  *
- * Renders via readonly-pattern.worker.ts on a background thread.
+ * Renders via readonly-pattern.worker.ts on a background thread, or on this one in Canvas2D where a worker
+ * cannot draw (iOS). Both run readonlyPatternView.ts.
  * Accepts pattern data as props — no Zustand store reads.
  * Used in DJ deck views where data comes from per-deck engines.
  */
@@ -26,63 +27,16 @@ import { fitAndStretchChannelWidths } from './channelLayout';
 import { ChannelVUMeters, type ChannelMeterFeed } from './ChannelVUMeters';
 import { BASE_ROW_HEIGHT, editRowBand } from '@/lib/tracker/editRowAnchor';
 import { formatColumnVisibility, formatEffectColumns, type SongCapabilities } from '@/lib/formats/songCapabilities';
+import { canDrawGridInWorker } from '@engine/renderer/offscreenCanvasSupport';
+import { TrackerCanvas2DRenderer } from '@engine/renderer/TrackerCanvas2DRenderer';
+import { createReadOnlyPatternView, type ReadOnlyPatternMsg } from '@/workers/readonlyPatternView';
 import ReadOnlyWorkerFactory from '@/workers/readonly-pattern.worker.ts?worker';
 
 const LINE_NUMBER_WIDTH = 40;
 const CHAR_WIDTH = 10;
 
-
-// Worker message types
-interface ReadOnlyInitMsg {
-  type: 'init';
-  canvas: OffscreenCanvas;
-  dpr: number;
-  scale: number;
-  width: number;
-  height: number;
-  theme: ThemeSnapshot;
-  pattern: PatternSnapshot | null;
-  currentRow: number;
-  numChannels: number;
-  isPlaying: boolean;
-  layout: ChannelLayoutSnapshot;
-  showVolume: boolean;
-}
-
-interface ReadOnlyPatternMsg {
-  type: 'pattern';
-  pattern: PatternSnapshot | null;
-  numChannels: number;
-  layout: ChannelLayoutSnapshot;
-  showVolume: boolean;
-}
-
-interface ReadOnlyPlaybackMsg {
-  type: 'playback';
-  currentRow: number;
-  isPlaying: boolean;
-}
-
-interface ReadOnlyResizeMsg {
-  type: 'resize';
-  w: number;
-  h: number;
-  dpr: number;
-  scale: number;
-}
-
-/** The fresh canvas a 'need-canvas' reply asked for. */
-interface ReadOnlyCanvasMsg {
-  type: 'canvas';
-  canvas: OffscreenCanvas;
-}
-
-type ReadOnlyWorkerMsg =
-  | ReadOnlyCanvasMsg
-  | ReadOnlyInitMsg
-  | ReadOnlyPatternMsg
-  | ReadOnlyPlaybackMsg
-  | ReadOnlyResizeMsg;
+/** What the view is told after 'init'. */
+type ViewUpdate = Exclude<ReadOnlyPatternMsg<never>, { canvas: never }>;
 
 // ─── Component ───────────────────────────────────────────────────────────────
 
@@ -132,7 +86,7 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
   // Mutable ref — set imperatively when canvas is created in useEffect
   const canvasRef    = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const bridgeRef    = useRef<OffscreenBridge<ReadOnlyWorkerMsg, { type: string }> | null>(null);
+  const bridgeRef    = useRef<{ post(msg: ViewUpdate): void } | null>(null);
   const [dimensions, setDimensions] = useState({ width: 400, height: heightProp ?? 300 });
 
   const getCurrentTheme = useThemeStore((s) => s.getCurrentTheme);
@@ -224,9 +178,7 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
 
   useEffect(() => {
     const container = containerRef.current;
-    // Skip on iOS — WebGL2 on OffscreenCanvas in Worker hangs
-    const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-    if (!container || isIOS || !('transferControlToOffscreen' in HTMLCanvasElement.prototype)) return;
+    if (!container) return;
 
     // Fresh canvas element every time — safe to transfer control
     let canvas = document.createElement('canvas');
@@ -234,39 +186,48 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
     container.appendChild(canvas);
     canvasRef.current = canvas;
 
-    const bridge = new OffscreenBridge<ReadOnlyWorkerMsg, { type: string }>(
-      ReadOnlyWorkerFactory,
-      { onMessage: (msg) => { if (msg.type === 'need-canvas') canvas = canvasRef.current = swapWorkerCanvas(canvas, bridge); } },
-    );
-    bridgeRef.current = bridge;
-
     const dpr = window.devicePixelRatio || 1;
     const w   = Math.max(1, container.clientWidth);
     const h   = Math.max(1, heightProp ?? container.clientHeight);
-    const offscreen = canvas.transferControlToOffscreen();
     const initLayout = buildLayout(w, numChannels);
 
-    bridge.post(
-      {
-        type:       'init',
-        canvas:     offscreen,
-        dpr:        dpr * initLayout.scale,
-        scale:      initLayout.scale,
-        width:      w / initLayout.scale,
-        height:     h / initLayout.scale,
-        theme:      snapshotTheme(),
-        pattern:    snapshotPattern(pattern, numChannels, rowNumbers),
-        currentRow,
-        numChannels,
-        isPlaying,
-        layout:     toWorker(initLayout),
-        showVolume: showVolumeRef.current,
-      },
-      [offscreen],
-    );
+    const init = {
+      type:       'init' as const,
+      dpr:        dpr * initLayout.scale,
+      scale:      initLayout.scale,
+      width:      w / initLayout.scale,
+      height:     h / initLayout.scale,
+      theme:      snapshotTheme(),
+      pattern:    snapshotPattern(pattern, numChannels, rowNumbers),
+      currentRow,
+      numChannels,
+      isPlaying,
+      layout:     toWorker(initLayout),
+      showVolume: showVolumeRef.current,
+    };
+
+    let dispose: () => void;
+    if (canDrawGridInWorker()) {
+      const bridge = new OffscreenBridge<ReadOnlyPatternMsg<OffscreenCanvas>, { type: string }>(
+        ReadOnlyWorkerFactory,
+        { onMessage: (msg) => { if (msg.type === 'need-canvas') canvas = canvasRef.current = swapWorkerCanvas(canvas, bridge); } },
+      );
+      const offscreen = canvas.transferControlToOffscreen();
+      bridge.post({ ...init, canvas: offscreen }, [offscreen]);
+      bridgeRef.current = bridge;
+      dispose = () => bridge.dispose();
+    } else {
+      const view = createReadOnlyPatternView<HTMLCanvasElement>((target, hooks) => {
+        try { hooks.install(new TrackerCanvas2DRenderer(target)); } catch (err) { hooks.fail(String(err)); }
+        return null;
+      });
+      view.handle({ ...init, canvas });
+      bridgeRef.current = { post: view.handle };
+      dispose = view.dispose;
+    }
 
     return () => {
-      bridge.dispose();
+      dispose();
       bridgeRef.current = null;
       canvas.remove();
       canvasRef.current = null;
