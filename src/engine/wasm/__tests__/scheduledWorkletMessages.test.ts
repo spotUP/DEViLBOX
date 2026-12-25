@@ -125,6 +125,7 @@ describe('scheduled worklet messages', () => {
   const realEngine = (proto: object, posted: Array<Record<string, unknown>>) => {
     const e = Object.create(proto) as Record<string, unknown>;
     e['workletNode'] = { port: { postMessage: (m: Record<string, unknown>) => { posted.push(m); } } };
+    e['previewParams'] = new Map();
     return e;
   };
   // A synth that posts straight through engine.sendMessage (the handle-based players).

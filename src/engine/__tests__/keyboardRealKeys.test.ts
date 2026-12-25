@@ -53,6 +53,7 @@ function engineOver<T extends object>(Cls: { prototype: T; getInstance: () => T 
   const fake = Object.create(Cls.prototype) as Record<string, unknown>;
   fake.workletNode = { port: { postMessage: (m: unknown) => send(m) } };
   fake.output = { connect() {}, disconnect() {} };
+  fake.previewParams = new Map();
   fake.ready = async () => {};
   fake.sendMessage = (m: unknown) => send(m);
   vi.spyOn(Cls as unknown as { getInstance: () => T }, 'getInstance').mockReturnValue(fake as T);
