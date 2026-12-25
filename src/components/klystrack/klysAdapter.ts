@@ -89,6 +89,82 @@ export const KLYS_COLUMNS: ColumnDef[] = [
   },
 ];
 
+export const FX_LOOP_PATTERN = 0x0D00;
+export const FX_SKIP_PATTERN = 0x2D00;
+
+/** The pattern step a channel plays on one song row. */
+export interface KlysPlayedCell { patternIdx: number; stepIdx: number; noteOffset: number }
+
+/** One pass of the player: per song row it plays, every channel's step (null: the channel plays nothing). */
+export interface KlysPlayedRows {
+  rows: ReadonlyMap<number, readonly (KlysPlayedCell | null)[]>;
+  /** Song rows a Skip Pattern command lands on, inside the song. */
+  landings: readonly number[];
+}
+
+/**
+ * The player's row walk (mus_advance_tick, music.c) from song row `from` to the end of the song.
+ *
+ * On a row's first tick a channel takes its entries up to that row. After its last tick, channel by channel:
+ * Loop Pattern (0D) sets the channel's step; Skip Pattern (2D) moves the SONG on by the steps left in this channel's
+ * pattern and ends the pattern on this channel only. Two skips on one row add up, and the other channels go on with
+ * their own next step, behind the song row, until their next entry.
+ */
+export function walkKlysRows(nativeData: KlysNativeData, from = 0): KlysPlayedRows {
+  const { patterns, songLength } = nativeData;
+  const tracks = Array.from({ length: nativeData.channels }, (_, ch) => ({
+    entries: nativeData.sequences[ch]?.entries ?? [], next: 0, at: null as KlysPlayedCell | null,
+  }));
+  const rows = new Map<number, (KlysPlayedCell | null)[]>();
+  const landings: number[] = [];
+  for (let row = from; row < songLength;) {
+    for (const t of tracks) {
+      for (; t.next < t.entries.length && t.entries[t.next].position <= row; t.next++) {
+        const e = t.entries[t.next];
+        const stepIdx = row - e.position;
+        t.at = stepIdx < (patterns[e.pattern]?.numSteps ?? 0) ? { patternIdx: e.pattern, stepIdx, noteOffset: e.noteOffset } : null;
+      }
+    }
+    rows.set(row, tracks.map((t) => t.at));
+    let to = row + 1;
+    for (const t of tracks) {
+      if (!t.at) continue;
+      const { numSteps, steps } = patterns[t.at.patternIdx];
+      const command = steps[t.at.stepIdx]?.command ?? 0;
+      if ((command & 0xFF00) === FX_SKIP_PATTERN) {
+        to += numSteps - t.at.stepIdx - 1;
+        t.at = null;
+        continue;
+      }
+      const stepIdx = (command & 0xFF00) === FX_LOOP_PATTERN ? command & 0xFF : t.at.stepIdx + 1;
+      t.at = stepIdx < numSteps ? { ...t.at, stepIdx } : null;
+    }
+    if (to > row + 1 && to < songLength) landings.push(to);
+    row = to;
+  }
+  return { rows, landings };
+}
+
+/** The first pass, kept per song object: the store replaces the object on every edit. */
+const walks = new WeakMap<KlysNativeData, KlysPlayedRows>();
+export function klysPlayedRows(nativeData: KlysNativeData): KlysPlayedRows {
+  let walk = walks.get(nativeData);
+  if (!walk) walks.set(nativeData, walk = walkKlysRows(nativeData));
+  return walk;
+}
+
+/** What the grid leaves out because of Skip Pattern commands, or null when it shows everything the song plays. */
+export function klysSkipNotice(nativeData: KlysNativeData): string | null {
+  const { rows } = klysPlayedRows(nativeData);
+  const skipped = nativeData.songLength - rows.size;
+  if (skipped <= 0) return null;
+  // The player starts the repeat with every channel at the song row, also those that ran behind it in the first pass.
+  const repeat = walkKlysRows(nativeData, nativeData.loopPoint).rows;
+  const first = [...rows].filter(([row]) => row >= nativeData.loopPoint);
+  const same = JSON.stringify(first) === JSON.stringify([...repeat]);
+  return `${skipped} rows never play and are not shown${same ? '' : ', the repeat plays other rows than the first pass'}`;
+}
+
 /** The song rows the pattern view shows: one sequence step, from its first song row up to the next step. */
 export interface KlysWindow {
   /** First song row of the step. */
@@ -104,27 +180,19 @@ export interface KlysWindow {
 export function klysWindowAt(nativeData: KlysNativeData, steps: readonly number[], songRow: number): KlysWindow {
   const i = klysStepIndexAt(steps, songRow);
   const start = steps[i] ?? 0;
-  const end = steps[i + 1] ?? Math.max(nativeData.songLength, start + 1);
+  let end = steps[i + 1] ?? Math.max(nativeData.songLength, start + 1);
+  // Rows a Skip Pattern command jumps over: always the tail of a step, the row it lands on starts one.
+  const { rows } = klysPlayedRows(nativeData);
+  if (rows.has(start)) while (end > start + 1 && !rows.has(end - 1)) end--;
   return { start, length: Math.max(1, end - start) };
 }
 
 /**
- * Which pattern step channel `ch` plays at song row `songRow`: its last sequence entry at or before the row,
- * and the row's offset into that pattern. Null past the pattern's end or before the channel's first entry
- * (the channel is silent there).
+ * Which pattern step channel `ch` plays at song row `songRow`, as the player's walk has it. Null where the channel is
+ * silent and on a row that never plays.
  */
-export function klysCellAt(
-  nativeData: KlysNativeData, ch: number, songRow: number,
-): { patternIdx: number; stepIdx: number; noteOffset: number } | null {
-  let entry: { position: number; pattern: number; noteOffset: number } | null = null;
-  for (const e of nativeData.sequences[ch]?.entries ?? []) {
-    if (e.position <= songRow && (!entry || e.position >= entry.position)) entry = e;
-  }
-  if (!entry) return null;
-  const pattern = nativeData.patterns[entry.pattern];
-  const stepIdx = songRow - entry.position;
-  if (!pattern || stepIdx >= pattern.numSteps) return null;
-  return { patternIdx: entry.pattern, stepIdx, noteOffset: entry.noteOffset };
+export function klysCellAt(nativeData: KlysNativeData, ch: number, songRow: number): KlysPlayedCell | null {
+  return klysPlayedRows(nativeData).rows.get(songRow)?.[ch] ?? null;
 }
 
 const EMPTY_CELL: FormatCell = { note: 0xFF, instrument: 0xFF, ctrl: 0, volume: 0xFF, command: 0 };
@@ -172,6 +240,9 @@ export function klysToFormatChannels(nativeData: KlysNativeData, window: KlysWin
  * song row is almost all empty slots - entries every 32/64 rows - and rides the
  * play head one step per ROW; one row per sequence step shows every entry and
  * steps once per pattern.
+ *
+ * In a song with Skip Pattern commands the row a skip lands on starts a step too, and a step none of whose rows play
+ * is left out: every step is then one unbroken run of song rows.
  */
 export function klysSequenceSteps(nativeData: KlysNativeData): number[] {
   const set = new Set<number>();
@@ -179,7 +250,10 @@ export function klysSequenceSteps(nativeData: KlysNativeData): number[] {
     for (const e of nativeData.sequences[ch]?.entries ?? []) set.add(e.position);
   }
   if (set.size === 0) set.add(0);
-  return [...set].sort((a, b) => a - b);
+  const { rows, landings } = klysPlayedRows(nativeData);
+  for (const row of landings) set.add(row);
+  const steps = [...set].sort((a, b) => a - b);
+  return landings.length === 0 ? steps : steps.filter((row) => rows.has(row) || row >= nativeData.songLength);
 }
 
 /** The matrix row (index into `steps`) that holds song row `songRow`: the last step at or before it. */

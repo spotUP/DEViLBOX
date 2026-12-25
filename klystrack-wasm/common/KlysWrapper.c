@@ -702,6 +702,8 @@ static void save_wavetable_entry(BufWriter *w, const CydWavetableEntry *e)
 
         bw_u32(w, packed_bits);
         Uint32 packed_bytes = (packed_bits + 7) / 8;
+        /* bitpack leaves the bits after the last one as malloc returned them: two saves of one song differed. */
+        if (packed_bits & 7) packed[packed_bytes - 1] &= (Uint8)((1u << (packed_bits & 7)) - 1);
         bw_write(w, packed, packed_bytes);
         free(packed);
     } else {

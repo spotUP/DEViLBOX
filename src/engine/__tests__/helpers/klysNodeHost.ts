@@ -21,6 +21,8 @@ interface KlysWasm {
   _klys_get_song_position(): number;
   _klys_get_track_status(out: number, max: number): number;
   _klys_get_sequence_data(chan: number, out: number, max: number): number;
+  _klys_set_sequence(chan: number, p: number, count: number): number;
+  _klys_set_song_length(rows: number, loopPoint: number): number;
 }
 
 export interface KlysNodeHost {
@@ -31,6 +33,8 @@ export interface KlysNodeHost {
   serialize(): Uint8Array;
   /** Channel `ch`'s sequence as the engine holds it (klys_get_sequence_data). */
   sequence(ch: number): { position: number; pattern: number; noteOffset: number }[];
+  /** Replace every channel's sequence, the song length and the loop start, as KlysEngine.setSequences does. */
+  setSequences(song: { sequences: { entries: { position: number; pattern: number; noteOffset: number }[] }[]; songLength: number; loopPoint: number }): void;
   numChannels(): number;
   /** Render `frames` samples of the loaded song from where it stands; returns the peak of both sides. */
   renderPeak(frames: number): number;
@@ -92,6 +96,15 @@ export async function loadKlysNodeHost(): Promise<KlysNodeHost> {
       return Array.from({ length: n }, (_, i) => ({
         position: b[i * 5] | (b[i * 5 + 1] << 8), pattern: b[i * 5 + 2] | (b[i * 5 + 3] << 8), noteOffset: (b[i * 5 + 4] << 24) >> 24,
       }));
+    },
+    setSequences({ sequences, songLength, loopPoint }) {
+      sequences.forEach(({ entries }, ch) => {
+        const p = w._malloc(Math.max(1, entries.length * 5));
+        w.HEAPU8.set(entries.flatMap((e) => [e.position & 0xFF, e.position >> 8, e.pattern & 0xFF, e.pattern >> 8, e.noteOffset & 0xFF]), p);
+        w._klys_set_sequence(ch, p, entries.length);
+        w._free(p);
+      });
+      w._klys_set_song_length(songLength, loopPoint);
     },
     numChannels() { return w._klys_get_num_channels(); },
     serialize() {

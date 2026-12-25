@@ -21,7 +21,7 @@ import { setFormatPlaybackRow, setFormatPlaybackPlaying } from '@engine/FormatPl
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 import { FormatInfoBar } from '@/components/shared/FormatInfoBar';
 import { KlysPositionEditor } from './KlysPositionEditor';
-import { klysToFormatChannels, klysSequenceSteps, klysStepIndexAt, klysWindowAt, KLYS_COLUMNS } from './klysAdapter';
+import { klysToFormatChannels, klysSequenceSteps, klysSkipNotice, klysStepIndexAt, klysWindowAt, KLYS_COLUMNS } from './klysAdapter';
 import { adjacentFormatPositions } from '@/components/shared/format-editor-types';
 import { klysCellChangeFor } from './klysEdit';
 import { useKlysSongData } from '@/hooks/useKlysSongData';
@@ -41,6 +41,7 @@ export const KlysView: React.FC = () => {
     () => (nativeData ? klysToFormatChannels(nativeData, { start, length }) : []),
     [nativeData, start, length],
   );
+  const skipNotice = useMemo(() => (nativeData ? klysSkipNotice(nativeData) : null), [nativeData]);
   // Ghost rows: the sequence steps before and after this one.
   const ghostChannels = useMemo(
     () => (nativeData
@@ -87,6 +88,7 @@ export const KlysView: React.FC = () => {
             { label: 'Tick Rate', value: `${nativeData.songRate} Hz` },
             { label: 'Patterns', value: nativeData.patterns.length },
             { label: 'Song Row', value: `${start + currentRow} / ${nativeData.songLength}` },
+            ...(skipNotice ? [{ label: 'Skip Pattern', value: skipNotice }] : []),
           ]}
         />
       )}
