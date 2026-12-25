@@ -353,10 +353,8 @@ public:
             double lval = 0, rval = 0;
 
             // Add reverb from buffer
-            if (m_reverb_enable) {
-                lval = rval = rbase[m_reverb_pos];
-                rbase[m_reverb_pos] = 0;
-            }
+            if (m_reverb_enable) lval = rval = rbase[m_reverb_pos];
+            rbase[m_reverb_pos] = 0;
 
             // Process all channels
             for (int ch = 0; ch < NUM_CHANNELS; ch++) {
@@ -373,6 +371,10 @@ public:
 
                 double rvol = m_voltab[chan->volume] * m_pantab[0xe - chan->pan] * cur_gain;
                 if (rvol > VOL_CAP) rvol = VOL_CAP;
+
+                // Reverb send with the channel's reverb volume and delay registers at 0: as loud as the channel,
+                // and the longest delay, one turn of the buffer
+                const double rbvol = std::min(m_voltab[chan->volume] * cur_gain / 2, VOL_CAP);
 
                 int cur_pos = chan->pos;
                 int cur_pfrac = chan->pfrac;
@@ -497,6 +499,9 @@ public:
                 // Mix into output
                 lval += cur_val * lvol;
                 rval += cur_val * rvol;
+                if (m_reverb_enable) {
+                    rbase[m_reverb_pos] = static_cast<int16_t>(clamp_value(rbase[m_reverb_pos] + static_cast<int>(cur_val * rbvol), -32768, 32767));
+                }
 
                 // Update channel state
                 chan->pos = cur_pos;

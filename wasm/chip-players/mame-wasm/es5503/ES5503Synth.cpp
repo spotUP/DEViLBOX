@@ -109,6 +109,7 @@ struct ES5503Osc {
     float    attackRate;    // Envelope attack rate per sample
     float    releaseRate;   // Envelope release rate per sample
     bool     releasing;     // In release phase
+    int8_t   partner;       // Other half of a Sync/AM or Swap note, -1 for a note on one oscillator
 };
 
 // ============================================================================
@@ -164,6 +165,7 @@ public:
             osc.attackRate = 1.0f / (m_default_attack * sampleRate);
             osc.releaseRate = 1.0f / (m_default_release * sampleRate);
             osc.releasing = false;
+            osc.partner = -1;
         }
 
         // Generate built-in waveforms
@@ -287,13 +289,38 @@ public:
             return;
         }
 
+        if (m_default_mode == MODE_SYNCAM || m_default_mode == MODE_SWAP) {
+            // The chip pairs an odd modulator with the even oscillator above it, or an even oscillator with the odd one above it
+            const int lower = findPair(m_default_mode == MODE_SYNCAM ? 1 : 0);
+            if (lower >= 0) {
+                endNote(lower);
+                endNote(lower + 1);
+                startOscillator(lower, midiNote, velocity, m_default_mode);
+                startOscillator(lower + 1, midiNote, velocity, m_default_mode);
+                m_oscillators[lower].partner = lower + 1;
+                m_oscillators[lower + 1].partner = lower;
+                if (m_default_mode == MODE_SWAP) {
+                    // The second half waits, and plays the next table in wave memory (built-in tables wrap)
+                    auto& second = m_oscillators[lower + 1];
+                    second.control |= 1;
+                    second.wavetblpointer = (second.wavetblpointer & wavemasks[second.wavetblsize]) + second.wtsize;
+                    if (second.wtsize < 0x800) second.wavetblpointer &= 0x7ff;
+                }
+                return;
+            }
+        }
+
         // Find a free oscillator
         int oscNum = findFreeOscillator();
         if (oscNum < 0) {
             // Steal oldest note
             oscNum = stealOscillator();
         }
+        if (m_oscillators[oscNum].partner >= 0) endNote(oscNum);
+        startOscillator(oscNum, midiNote, velocity, m_default_mode == MODE_ONESHOT ? MODE_ONESHOT : MODE_FREE);
+    }
 
+    void startOscillator(int oscNum, int midiNote, int velocity, int mode) {
         auto& osc = m_oscillators[oscNum];
 
         // Set up the oscillator
@@ -323,8 +350,7 @@ public:
 
         osc.freq = static_cast<uint16_t>(std::min(freqScaled, 65535.0));
 
-        // Set mode to free-run (looping)
-        osc.control = 0x00;  // running, free-run mode, channel 0
+        osc.control = static_cast<uint8_t>(mode << 1);  // running, channel 0
         osc.accumulator = 0;
         osc.vol = 0;  // Will ramp up via envelope
     }
@@ -385,7 +411,7 @@ public:
         double semitones = ((value - 8192) / 8192.0) * 2.0;
 
         for (int i = 0; i < m_oscsenabled; i++) {
-            if (m_oscillators[i].midiNote >= 0 && !(m_oscillators[i].control & 1)) {
+            if (m_oscillators[i].midiNote >= 0 && (!(m_oscillators[i].control & 1) || m_oscillators[i].partner >= 0)) {
                 double noteFreqHz = 440.0 * pow(2.0, (m_oscillators[i].midiNote - 69 + semitones) / 12.0);
                 auto& osc = m_oscillators[i];
                 int resshift = resshifts[osc.resolution] - osc.wavetblsize;
@@ -426,7 +452,7 @@ public:
                 m_default_resolution = clamp(static_cast<int>(value), 0, 7);
                 break;
             case ES5503Param::OSC_MODE:
-                // For future use
+                m_default_mode = clamp(static_cast<int>(value), 0, 3);
                 break;
             case ES5503Param::VOLUME:
                 m_output_gain = clamp(value / 255.0f, 0.0f, 1.0f);
@@ -451,6 +477,7 @@ public:
             case ES5503Param::WAVEFORM: return static_cast<float>(m_default_waveform);
             case ES5503Param::WAVE_SIZE: return static_cast<float>(m_default_wavetblsize);
             case ES5503Param::RESOLUTION: return static_cast<float>(m_default_resolution);
+            case ES5503Param::OSC_MODE: return static_cast<float>(m_default_mode);
             case ES5503Param::VOLUME: return m_output_gain * 255.0f;
             case ES5503Param::NUM_OSCILLATORS: return static_cast<float>(m_oscsenabled);
             case ES5503Param::ATTACK_TIME: return m_default_attack;
@@ -498,6 +525,22 @@ public:
         // Phase increment scaling: chip runs at output_rate, we run at sample_rate
         double freqScale = static_cast<double>(m_output_rate) / m_sample_rate;
 
+        // The halves of a pair act on each other within a sample, so they are rendered in step
+        bool pairs = false;
+        for (int i = 0; i < m_oscsenabled; i++) {
+            pairs = pairs || (!(m_oscillators[i].control & 1) && ((m_oscillators[i].control >> 1) & 3) >= MODE_SYNCAM);
+        }
+        const int slice = pairs ? 1 : numSamples;
+        for (int from = 0; from < numSamples; from += slice) renderOscillators(outputL + from, outputR + from, slice, freqScale);
+
+        // Apply output gain. No clamp: four notes pass 1.0 and the instrument volume comes after this
+        for (int i = 0; i < numSamples; i++) {
+            outputL[i] *= m_output_gain;
+            outputR[i] *= m_output_gain;
+        }
+    }
+
+    void renderOscillators(float* outputL, float* outputR, int numSamples, double freqScale) {
         for (int osc = 0; osc < m_oscsenabled; osc++) {
             ES5503Osc* pOsc = &m_oscillators[osc];
 
@@ -531,11 +574,20 @@ public:
                             pOsc->control |= 1;
                             pOsc->midiNote = -1;
                             ctrl |= 1;
+                            if (pOsc->partner >= 0) {
+                                endNote(osc);
+                                ctrl = pOsc->control;
+                            }
                             break;
                         }
                     }
-                    vol = static_cast<int16_t>(pOsc->targetVol * pOsc->volEnvelope);
-                    pOsc->vol = vol;
+                    if (mode == MODE_SYNCAM && !(osc & 1)) {
+                        // The modulator has written this volume; the note's level and envelope scale it
+                        vol = static_cast<int16_t>(pOsc->vol * pOsc->targetVol / 255 * pOsc->volEnvelope);
+                    } else {
+                        vol = static_cast<int16_t>(pOsc->targetVol * pOsc->volEnvelope);
+                        pOsc->vol = vol;
+                    }
                 }
 
                 uint32_t altram = acc >> resshift;
@@ -582,12 +634,6 @@ public:
             pOsc->control = ctrl;
             pOsc->accumulator = acc;
         }
-
-        // Apply output gain. No clamp: four notes pass 1.0 and the instrument volume comes after this
-        for (int i = 0; i < numSamples; i++) {
-            outputL[i] *= m_output_gain;
-            outputR[i] *= m_output_gain;
-        }
     }
 
     // JavaScript-friendly process method
@@ -619,7 +665,7 @@ private:
         if ((mode != MODE_FREE) || (type != 0)) {
             pOsc->control |= 1;
             // Clear MIDI note for one-shot modes
-            if (type == 1) pOsc->midiNote = -1;
+            if (type == 1 && pOsc->partner < 0) pOsc->midiNote = -1;
         } else {
             // Free-run: preserve phase when looping
             const uint16_t wtsize = pOsc->wtsize;
@@ -633,6 +679,7 @@ private:
         if (mode == MODE_SWAP) {
             pPartner->control &= ~1;
             pPartner->accumulator = 0;
+            pPartner->volEnvelope = pOsc->volEnvelope;  // One note, one envelope
         } else {
             if ((partnerMode == MODE_SWAP) && ((onum & 1) == 0)) {
                 pOsc->control &= ~1;
@@ -697,6 +744,38 @@ private:
     // ========================================================================
     // Voice management
     // ========================================================================
+
+    /** Halts an oscillator and the other half of its note, and forgets the pair. */
+    void endNote(int i) {
+        const int other = m_oscillators[i].partner;
+        for (int half : { i, other }) {
+            if (half < 0) continue;
+            m_oscillators[half].control = 1;
+            m_oscillators[half].midiNote = -1;
+            m_oscillators[half].partner = -1;
+        }
+    }
+
+    /** True while this oscillator, or the other half of its note, sounds. */
+    bool busy(int i) const {
+        const ES5503Osc& osc = m_oscillators[i];
+        return !(osc.control & 1) || (osc.partner >= 0 && !(m_oscillators[osc.partner].control & 1));
+    }
+
+    /** The lower oscillator of a free pair, else of the quietest one; -1 if the enabled oscillators hold no pair. */
+    int findPair(int first) const {
+        int best = -1;
+        float bestVol = 999.0f;
+        for (int i = first; i + 1 < m_oscsenabled; i += 2) {
+            const float vol = std::max(busy(i) ? m_oscillators[i].volEnvelope : -1.0f, busy(i + 1) ? m_oscillators[i + 1].volEnvelope : -1.0f);
+            if (vol < bestVol) {
+                bestVol = vol;
+                best = i;
+            }
+        }
+        return best;
+    }
+
     int findFreeOscillator() {
         // Find a halted oscillator
         for (int i = 0; i < m_oscsenabled; i++) {
@@ -706,7 +785,7 @@ private:
         }
         // Find one that's just halted (finished one-shot etc)
         for (int i = 0; i < m_oscsenabled; i++) {
-            if (m_oscillators[i].control & 1) {
+            if (!busy(i)) {
                 return i;
             }
         }
@@ -766,6 +845,7 @@ private:
     int m_default_wavetblsize;
     int m_default_resolution;
     int m_default_waveform;
+    int m_default_mode = MODE_FREE;
     float m_default_attack;
     float m_default_release;
 };

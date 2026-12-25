@@ -75,7 +75,6 @@ export const CZ101_LAYOUT: SynthPanelLayout = {
           label: 'OUTPUT',
           controls: [
             { type: 'knob', key: 'volume', label: 'VOLUME', color: '#f97316', min: 0, max: 1, defaultValue: 0.8, formatValue: fmtPct },
-            { type: 'knob', key: 'stereo_width', label: 'STEREO', color: '#66ccff', min: 0, max: 1, defaultValue: 0.3, formatValue: fmtPct },
           ],
         },
       ],

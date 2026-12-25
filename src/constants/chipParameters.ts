@@ -908,7 +908,6 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       { key: 'dco_rate', label: 'Pitch Drop Speed', group: 'Pitch Env', type: 'knob', min: 0, max: 127, step: 1, default: CZ101_KNOB_NEUTRAL, formatValue: 'int' },
       { key: 'dco_depth', label: 'Pitch Drop Depth', group: 'Pitch Env', type: 'knob', min: 0, max: 63, step: 1, default: 0, formatValue: 'int' },
       { key: 'ring_mod', label: 'Ring Modulation', group: 'Oscillator', type: 'toggle', min: 0, max: 1, default: 0 },
-      { key: 'stereo_width', label: 'Stereo Width', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.3, formatValue: 'percent' },
     ],
   },
 

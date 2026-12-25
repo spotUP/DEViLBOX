@@ -394,7 +394,7 @@ export class CZ101Synth implements DevilboxSynth {
       return;
     }
     if (param === '_userPatch') return; // retired: a library id means nothing without the tone the instrument carries
-    if (!KNOB_KEYS.has(param)) return; // stereo_width and unknown keys: no chip register
+    if (!KNOB_KEYS.has(param)) return; // unknown keys, and the stereo_width old songs hold: no chip register
     (this.knobs as Record<string, number>)[param] = value;
     if (param === 'waveform1' || param === 'waveform2' || param === 'window') this.refreshOscillators();
   }

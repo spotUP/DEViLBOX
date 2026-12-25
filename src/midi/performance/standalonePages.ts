@@ -323,9 +323,9 @@ const CHIP_SECTIONS: Array<[RegExp, NKSSection]> = [
   [/^(Mixer|Levels)$/, MIXER], [/^(Effects|Chorus|Tremolo|Phaser)$/, EFFECTS], [/^FM$/, MODULATION],
 ];
 
-/** Rows from CHIP_SYNTH_DEFS. Texts have no knob; `notReceived` names panel keys the chip ignores. */
-function chipRows(defName: string, notReceived: readonly string[] = []): Row[] {
-  const params = CHIP_SYNTH_DEFS[defName].parameters.filter((p) => p.type !== 'text' && p.type !== 'vowelEditor' && !notReceived.includes(p.key));
+/** Rows from CHIP_SYNTH_DEFS. Texts have no knob. */
+function chipRows(defName: string): Row[] {
+  const params = CHIP_SYNTH_DEFS[defName].parameters.filter((p) => p.type !== 'text' && p.type !== 'vowelEditor');
   return params.map((p): Row => ({
     key: p.key,
     name: params.some((o) => o !== p && o.label === p.label) ? `${p.group} ${p.label}` : p.label,
@@ -345,7 +345,7 @@ const NO_CHIP_ROWS = new Set<string>([...CHIPS_WITHOUT_ENGINE, 'CEM3394', 'MAMER
 
 const CHIP_ROWS: Array<[type: SynthType, prefix: string, rows: Row[]]> = [
   ...Object.keys(CHIP_SYNTH_DEFS).filter((t) => !NO_CHIP_ROWS.has(t)).map((t): [SynthType, string, Row[]] =>
-    [t as SynthType, t.toLowerCase(), chipRows(t, t === 'CZ101' ? ['stereo_width'] : [])]),
+    [t as SynthType, t.toLowerCase(), chipRows(t)]),
   // The ES5503 under another name; it starts at full level (registry/sdk/misc.ts)
   ['MAMEDOC', 'mamedoc', chipRows('MAMEES5503').map((r) => (r.key === 'volume' ? { ...r, def: 1 } : r))],
 ];

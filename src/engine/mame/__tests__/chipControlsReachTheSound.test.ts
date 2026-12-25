@@ -1,8 +1,8 @@
 // @vitest-environment node
 /**
  * Controls that moved on the panel and changed nothing in the sound: pitch bend of the TIA and the KS0164, the KS0164
- * attack, the TMS5220 chirp type. Each case drives the real synth class into its real worklet and shipped WASM.
- * The MSM5232 reverb and the SP0250 filter mix had no function on the chip and are gone from the panel.
+ * attack, the TMS5220 chirp type, the ES5503 oscillator mode, the K054539 reverb. Each case drives the real synth class into its real worklet and shipped WASM.
+ * The MSM5232 reverb, the SP0250 filter mix and the CZ-101 stereo width had no function on the chip and are gone from the panel.
  */
 import { describe, expect, it, vi } from 'vitest';
 
@@ -12,6 +12,9 @@ vi.mock('@/utils/audio-context', () => ({
 import { startWorklet, stereoOutputs } from '@/engine/__tests__/workletHarness';
 import { CHIP_SYNTH_DEFS, resolveChipParameters } from '@constants/chipParameters';
 import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
+import { CZ101Synth } from '@engine/cz101/CZ101Synth';
+import { ES5503Synth } from '@engine/es5503/ES5503Synth';
+import { K054539Synth } from '@engine/k054539/K054539Synth';
 import { KS0164Synth } from '@engine/ks0164/KS0164Synth';
 import { MSM5232Synth } from '@engine/msm5232/MSM5232Synth';
 import { SP0250Synth } from '@engine/sp0250/SP0250Synth';
@@ -58,7 +61,8 @@ async function start(chip: string, Synth: new () => object, setup: object[] = []
     }
     return sound;
   };
-  return { synth, render };
+  const release = (note: number) => send({ type: 'noteOff', note });
+  return { synth, render, release };
 }
 
 /** Pitch by autocorrelation: the first lag about as good as the best one. */
@@ -141,7 +145,76 @@ describe('TMS5220 excitation', () => {
   });
 });
 
+describe('ES5503 oscillator mode', () => {
+  const [FREE_RUN, ONE_SHOT, SYNC_AM, SWAP] = [0, 1, 2, 3];
+  const play = async (mode: number, notes = [60]) => {
+    const chip = await start('ES5503', ES5503Synth);
+    chip.synth.setParam('osc_mode', mode);
+    for (const note of notes) chip.synth.triggerAttack(note, 0, 1);
+    return chip;
+  };
+  const difference = (a: Float32Array, b: Float32Array) => rms(a.map((v, i) => v - b[i])) / rms(b);
+
+  it('one shot plays the wave once and stops', async () => {
+    const [once, held] = [(await play(ONE_SHOT)).render(), (await play(FREE_RUN)).render()];
+    const last = once.reduce((at, v, i) => (v !== 0 ? i : at), -1);
+    console.log(`[one shot] sounds for ${last} samples, one cycle is ${(RATE / hz(60)).toFixed(0)}`);
+    expect(Math.abs(last - RATE / hz(60))).toBeLessThan(10);
+    expect(once.subarray(0, 150)).toEqual(held.subarray(0, 150));
+    expect(rms(held.subarray(RATE / 8))).toBeGreaterThan(0.01);
+  });
+  it('sync and swap are two other sounds, and both hold as long as the note', async () => {
+    const free = (await play(FREE_RUN)).render();
+    for (const mode of [SYNC_AM, SWAP]) {
+      const { render, release } = await play(mode);
+      const sound = render();
+      console.log(`[mode ${mode}] level ${rms(sound).toFixed(4)} of ${rms(free).toFixed(4)}, difference ${difference(sound, free).toFixed(3)}`);
+      expect(difference(sound, free)).toBeGreaterThan(0.2);
+      expect(rms(sound.subarray(RATE / 8))).toBeGreaterThan(0.01);
+      await release(60);
+      render(RATE);
+      expect(rms(render())).toBe(0);
+    }
+  });
+  it('no note hangs and no pair is left behind after more notes than the chip has pairs', async () => {
+    const { synth, render, release } = await play(SWAP, Array.from({ length: 24 }, (_, i) => 48 + i));
+    render();
+    for (let i = 0; i < 24; i++) await release(48 + i);
+    render(RATE);
+    expect(rms(render())).toBe(0);
+    synth.setParam('osc_mode', FREE_RUN);
+    synth.triggerAttack(60, 0, 1);
+    expect(difference(render(), (await play(FREE_RUN)).render())).toBeLessThan(0.01);
+  });
+});
+
+describe('K054539 reverb', () => {
+  const play = async (reverb: number) => {
+    const { synth, render, release } = await start('K054539', K054539Synth, [{ type: 'loadROM', offset: 0, size: 4096, data: new ArrayBuffer(4096) }]);
+    synth.setParam('reverb_enable', reverb);
+    synth.triggerAttack(60, 0, 1);
+    const held = render(RATE / 20);
+    await release(60);
+    return { held, tail: render(RATE / 2) };
+  };
+  it('repeats the note after it ends, and only when switched on', async () => {
+    const [off, on] = [await play(0), await play(1)];
+    const echo = on.tail.map((v, i) => v - off.tail[i]);
+    console.log(`[reverb] echo ${rms(echo).toFixed(4)} from sample ${echo.findIndex((v) => v !== 0) + off.held.length}, dry note ${rms(off.held).toFixed(4)}`);
+    expect(on.held).toEqual(off.held);
+    expect(rms(echo.subarray(0, 9600))).toBeGreaterThan(rms(off.held) * 0.1);
+    expect(rms(echo.subarray(RATE / 2 - 4800))).toBeLessThan(rms(off.held) * 0.01); // one echo, no feedback
+  });
+});
+
 describe('controls the chip has no function for', () => {
+  it('the CZ-101 has one voice output: it offers no stereo width, and a song that saved one still loads', () => {
+    expect(CHIP_SYNTH_DEFS.CZ101.parameters.map((p) => p.key)).not.toContain('stereo_width');
+    const posted: unknown[] = [];
+    const synth = Object.assign(new CZ101Synth(), { _isReady: true, workletNode: { port: { postMessage: (m: unknown) => posted.push(m) } } }) as unknown as Played;
+    synth.setParam('stereo_width', 0.7);
+    expect(posted).toEqual([]);
+  });
   it.each<[string, string, new () => object]>([['MAMEMSM5232', 'reverb', MSM5232Synth], ['MAMESP0250', 'filter_mix', SP0250Synth]])('%s offers no %s, and a song that saved one still loads', (type, key, Synth) => {
     expect(CHIP_SYNTH_DEFS[type].parameters.map((p) => p.key)).not.toContain(key);
     const posted: unknown[] = [];
