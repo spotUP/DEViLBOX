@@ -23,7 +23,6 @@ import { PAD_INSTRUMENT_BASE } from '../types/drumpad';
 import { KlysSynth } from './klystrack/KlysSynth';
 import { JamCrackerSynth } from './jamcracker/JamCrackerSynth';
 import { MaxTraxSynth } from './maxtrax/MaxTraxSynth';
-import { PreTrackerSynth } from './pretracker/PreTrackerSynth';
 import { SoundMonSynth } from './soundmon/SoundMonSynth';
 import { ActionamicsSynth } from './actionamics/ActionamicsSynth';
 import { SunTronicSynth } from './suntronic/SunTronicSynth';
@@ -787,10 +786,6 @@ export class InstrumentFactory {
 
       case 'MaxTraxSynth':
         instrument = new MaxTraxSynth();
-        break;
-
-      case 'PreTrackerSynth':
-        instrument = new PreTrackerSynth();
         break;
 
       case 'FuturePlayerSynth': {

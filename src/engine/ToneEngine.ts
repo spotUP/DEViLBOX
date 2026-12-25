@@ -2317,7 +2317,7 @@ export class ToneEngine {
     // Singleton WASM engine synths: FuturePlayer and JamCracker engines are singletons.
     // Reuse any existing instance of the same synthType (just update the instrument pointer/index).
     // This avoids creating disconnected synth instances that can't route audio.
-    if (config.synthType === 'FuturePlayerSynth' || config.synthType === 'JamCrackerSynth' || config.synthType === 'MaxTraxSynth' || config.synthType === 'PreTrackerSynth' || hasWholeSongKeyboard(config.synthType)) {
+    if (config.synthType === 'FuturePlayerSynth' || config.synthType === 'JamCrackerSynth' || config.synthType === 'MaxTraxSynth' || hasWholeSongKeyboard(config.synthType)) {
       for (const [existingKey, existingSynth] of this.instruments) {
         const storedType = this.instrumentSynthTypes.get(existingKey);
         if (storedType === config.synthType && existingSynth) {
@@ -2835,7 +2835,6 @@ export class ToneEngine {
       case 'MusicLineSynth':
       case 'JamCrackerSynth':
       case 'MaxTraxSynth':
-      case 'PreTrackerSynth':
       case 'FuturePlayerSynth':
       // Klystrack chiptune synth
       case 'KlysSynth':

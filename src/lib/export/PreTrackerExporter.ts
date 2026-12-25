@@ -38,6 +38,38 @@ export function encodePreTrackerCell(
   ];
 }
 
+/** Notes the 6-bit pitch holds below its note off, as XM notes: C-1 to B-5. */
+const PRT_FIRST_XM_NOTE = 13;
+const PRT_LAST_XM_NOTE = 72;
+
+/**
+ * The song with only one note in it, for the keyboard: a new order list and one track go after the file's own bytes, so
+ * instruments and waves stay as they are. Null when the format has no such note.
+ */
+export function preTrackerKeyModule(file: ArrayBuffer, instrument: number, xmNote: number): ArrayBuffer | null {
+  if (xmNote < PRT_FIRST_XM_NOTE || xmNote > PRT_LAST_XM_NOTE) return null;
+  const ROWS = 64;
+  const POSITIONS = 255; // half an hour at the start speed before the player comes back to the note
+  const subsongs = new Uint8Array(file)[3] === 0x1e; // its order list starts with one 8-byte header per subsong (readPrtMeta)
+  const orderAt = file.byteLength;
+  const entriesAt = orderAt + (subsongs ? 8 : 0);
+  const trackAt = entriesAt + POSITIONS * 8;
+  const out = new Uint8Array(trackAt + ROWS * 3);
+  out.set(new Uint8Array(file));
+  const view = new DataView(out.buffer);
+  view.setUint32(0x04, orderAt, false);
+  view.setUint32(0x08, trackAt, false);
+  if (subsongs) {
+    out[0x5a] = 1;
+    out.set([0, 1, ROWS, POSITIONS], orderAt);
+  } else {
+    out.set([0, 1, POSITIONS, ROWS], 0x3c);
+  }
+  out[entriesAt] = 1; // position 0, channel 0 plays track 1; every other entry is the empty track 0
+  out.set(encodePreTrackerCell({ note: xmNote, instrument: instrument + 1, effTyp: 0, eff: 0 }), trackAt);
+  return out.buffer;
+}
+
 /**
  * Write grid cell edits into the file's single-channel tracks. Only cells that differ from the grid parsed out of the
  * same bytes are written, so an unedited song is byte-exact. Positions with equal tracks and transposes share one grid

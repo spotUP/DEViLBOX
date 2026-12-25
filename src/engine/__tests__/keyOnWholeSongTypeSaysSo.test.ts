@@ -9,7 +9,8 @@ vi.mock('@stores/useNotificationStore', async (orig) => {
 
 import { ToneEngine } from '../ToneEngine';
 import { WHOLE_SONG_SYNTH_TYPES } from '../wholeSongSynths';
-import { hasWholeSongKeyboard } from '../wholeSongKeyboard/WholeSongKeyboardSynth';
+import { readFileSync } from 'node:fs';
+import { hasWholeSongKeyboard, WHOLE_SONG_KEYBOARD_ENGINES } from '../wholeSongKeyboard/WholeSongKeyboardSynth';
 import { resetWholeSongKeyNotices } from '../wholeSongKeyboard';
 import type { InstrumentConfig } from '@typedefs/instrument';
 
@@ -31,4 +32,11 @@ it('every whole-song type without a voice gives the notice for a key, once, and 
     if (fromSong !== 0 || told.length !== 1) wrong.push(`${t}: ${fromSong}, ${told.length}`);
   }
   expect(wrong).toEqual([]);
+});
+
+/** 2026-12-25: PreTracker had a case of its own in getInstance, which wins over the table: its keys would only have given the notice. */
+it('no case in ToneEngine takes a type away from its key engine', () => {
+  const source = readFileSync('src/engine/ToneEngine.ts', 'utf8');
+  expect(source).toContain("case 'UADESynth':"); // the spelling the next line looks for
+  expect(Object.keys(WHOLE_SONG_KEYBOARD_ENGINES).filter((t) => source.includes(`case '${t}':`))).toEqual([]);
 });

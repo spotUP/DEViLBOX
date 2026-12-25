@@ -134,6 +134,9 @@ export class PreTrackerEngine extends WASMSingletonBase implements IsolationCapa
   private static instance: PreTrackerEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
 
+  /** The channel meters show the song: the keyboard copy leaves them alone. */
+  protected readonly feedsMeters: boolean = true;
+
   private _metadata: PreTrackerMetadata | null = null;
   private _metadataCallbacks: MetadataCallback[] = [];
   private _waveInfoCallbacks: WaveInfoCallback[] = [];
@@ -146,7 +149,10 @@ export class PreTrackerEngine extends WASMSingletonBase implements IsolationCapa
   private _positionCallbacks: Set<(update: PreTrackerPositionUpdate) => void> = new Set();
   private _row = 0;
 
-  private constructor() {
+  /** Instrument and wave edits since the song was loaded, last value per place: the keyboard copy (PreTrackerKeyEngine) gets them too. */
+  readonly instrumentEdits = new Map<string, Record<string, unknown>>();
+
+  protected constructor() {
     super();
     this.initialize(PreTrackerEngine.cache);
   }
@@ -295,7 +301,7 @@ export class PreTrackerEngine extends WASMSingletonBase implements IsolationCapa
           break;
 
         case 'chLevels':
-          meterFeed.reportFromWorklet(data, this.audioContext);
+          if (this.feedsMeters) meterFeed.reportFromWorklet(data, this.audioContext);
           break;
 
         case 'error':
@@ -345,6 +351,7 @@ export class PreTrackerEngine extends WASMSingletonBase implements IsolationCapa
     meterFeed.clearHeld();
 
     this._metadata = null;
+    this.instrumentEdits.clear();
     const answered = this.beginModuleLoad();
     this.workletNode.port.postMessage(
       { type: 'loadModule', moduleData: buffer },
@@ -449,7 +456,12 @@ export class PreTrackerEngine extends WASMSingletonBase implements IsolationCapa
       wave.boost ? 1 : 0, wave.pitchLinear ? 1 : 0,
       wave.volFast ? 1 : 0, wave.extraOctaves ? 1 : 0,
     ];
-    this.workletNode?.port.postMessage({ type: 'setWaveInfo', waveIdx, fields });
+    this.editInstrument(`wave ${waveIdx}`, { type: 'setWaveInfo', waveIdx, fields });
+  }
+
+  private editInstrument(place: string, message: Record<string, unknown>): void {
+    this.instrumentEdits.set(place, message);
+    this.workletNode?.port.postMessage(message);
   }
 
   setInstInfo(instIdx: number, inst: PreTrackerInstInfo): void {
@@ -458,11 +470,11 @@ export class PreTrackerEngine extends WASMSingletonBase implements IsolationCapa
       inst.adsrAttack, inst.adsrDecay, inst.adsrSustain,
       inst.adsrRelease, inst.patternSteps,
     ];
-    this.workletNode?.port.postMessage({ type: 'setInstInfo', instIdx, fields });
+    this.editInstrument(`instrument ${instIdx}`, { type: 'setInstInfo', instIdx, fields });
   }
 
   setInstPatternStep(instIdx: number, step: number, pitchByte: number, cmdByte: number, cmdData: number): void {
-    this.workletNode?.port.postMessage({ type: 'setInstPatternStep', instIdx, step, pitchByte, cmdByte, cmdData });
+    this.editInstrument(`instrument ${instIdx} step ${step}`, { type: 'setInstPatternStep', instIdx, step, pitchByte, cmdByte, cmdData });
   }
 
   setTrackCell(track: number, row: number, pitchCtrl: number, instEffect: number, effectData: number): void {

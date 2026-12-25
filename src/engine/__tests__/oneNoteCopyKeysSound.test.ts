@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * 2026-12-24: a key on an instrument of a Psycle, StoneTracker, MusicMaker, TFM Music Maker, Euphony or Rob Hubbard ST song was silent,
+ * 2026-12-24: a key on an instrument of a Psycle, StoneTracker, MusicMaker, TFM Music Maker, Euphony, Rob Hubbard ST or PreTracker song was silent,
  * their players have no note-on. A key now plays a copy of the song that holds one note: WholeSongKeyboardSynth -> the key engine -> the real worklet and wasm.
  */
 import { describe, it, expect, beforeAll, vi } from 'vitest';
@@ -14,7 +14,10 @@ import { T0astEngine } from '../t0ast/T0astEngine';
 import { T0astKeyEngine } from '../t0ast/T0astKeyEngine';
 import { BeRoTrackerEngine } from '../berotracker/BeRoTrackerEngine';
 import { BeRoTrackerKeyEngine } from '../berotracker/BeRoTrackerKeyEngine';
+import { PreTrackerEngine, preTrackerTransform } from '../pretracker/PreTrackerEngine';
+import { PreTrackerKeyEngine } from '../pretracker/PreTrackerKeyEngine';
 import { RobHubbardSTKeyEngine } from '../robhubbardst/RobHubbardSTKeyEngine';
+import { withoutWorkerLocation } from '@engine/wasm/WASMSingletonBase';
 import { hasWholeSongKeyboard, WholeSongKeyboardSynth } from '../wholeSongKeyboard/WholeSongKeyboardSynth';
 
 const { told, context } = vi.hoisted(() => ({
@@ -57,6 +60,8 @@ interface Row {
   release?: number;
   /** Least peak of a key (0.01): these files hold instruments that the song itself plays this quietly. */
   floor?: number;
+  /** Instruments that the file itself holds at one pitch: every key sounds the same. */
+  fixedPitch?: number[];
 }
 const T0AST: Row = { type: 'T0astWasmSynth', dir: 't0ast', stem: 'T0ast', transform: actionamicsTransform, instruments: Array.from({ length: 16 }, (_, i) => i + 1), release: 2, floor: 2e-4,
   store: () => ({ t0astFileData: songBuffer(`${SONGS}/t0ast/BeRo - popcorn.t0ast`) }) };
@@ -66,6 +71,10 @@ const BEROTRACKER: Row = { type: 'BeRoTrackerWasmSynth', dir: 'berotracker', ste
 const RHO = `${SONGS}/rob-hubbard-st/battleships.rho`;
 const ROB_HUBBARD_ST: Row = { type: 'RobHubbardSTSynth', dir: 'nuade', stem: 'Nuade', transform: actionamicsTransform, instruments: [1, 3, 4], pitch: () => crossings(),
   store: () => ({ uadeEditableFileData: songBuffer(RHO) }) };
+const PRT = `${SONGS}/pretracker/the little things.prt`;
+const PRETRACKER: Row = { type: 'PreTrackerSynth', dir: 'pretracker', stem: 'PreTracker', wasmStem: 'Pretracker', transform: preTrackerTransform,
+  fixedPitch: [4], // its step bytes 5B 62 59 have bit 0x40, the player's inst_pitch_pinned
+  instruments: Array.from({ length: new Uint8Array(songBuffer(PRT))[0x40] }, (_, i) => i + 1), store: () => ({ preTrackerFileData: songBuffer(PRT) }) };
 /** Type, worklet folder and file, what the format store holds, the instruments to press. */
 const TABLE: Row[] = [
   { type: 'CpsycleSynth', dir: 'cpsycle', stem: 'Cpsycle', instruments: [5],
@@ -81,6 +90,7 @@ const TABLE: Row[] = [
   euphony('Requiem/REQUIEM.eup', 'Requiem/fmp.fmb', 'Requiem/aochan.pmb'),
   euphony('Schumann - Traumerei/Traumerei.eup', 'Schumann - Traumerei/fmtone2.fmb', 'Schumann - Traumerei/piano.pmb'),
   ROB_HUBBARD_ST,
+  PRETRACKER,
   T0AST,
   { ...T0AST, instruments: [9], pitch: () => fundamental() },
   BEROTRACKER,
@@ -99,7 +109,8 @@ class FakeNode {
     postMessage: (m: { type: string }) => {
       sent = sent.then(async () => {
         if (m.type !== 'init') return rig.send(m);
-        rig = await startWorklet(row.dir, row.stem, row.transform, row.wasmStem);
+        // As loadWASMAssets hands the glue over: T0AST, which starts first, leaves a scope that looks like a worker's.
+        rig = await startWorklet(row.dir, row.stem, async (code) => withoutWorkerLocation(row.transform ? await row.transform(code) : code), row.wasmStem);
         if (!rig.posted.some((p) => p.type === 'ready')) throw new Error(`${row.dir} did not start: ${JSON.stringify(rig.posted)}`);
         this.port.onmessage?.({ data: { type: 'ready' } });
       });
@@ -168,7 +179,7 @@ describe('keys on whole-song players without a note-on', { timeout: 120_000 }, (
       for (let s = 0; s < (r.release ?? 0); s += 0.5) render();
       if (peak(render()) > (r.release ? peak(low) / 10 : 0)) ringing.push(id);
     }
-    expect({ silent, same, ringing, offPitch }).toEqual({ silent: [], same: [], ringing: [], offPitch: [] });
+    expect({ silent, same, ringing, offPitch }).toEqual({ silent: [], same: r.fixedPitch ?? [], ringing: [], offPitch: [] });
   });
 
   it.each([
@@ -195,6 +206,30 @@ describe('keys on whole-song players without a note-on', { timeout: 120_000 }, (
     keys.getInstance().setInstrumentParam(id - 1, volume, 0);
     await landed();
     expect(await press()).toBeLessThan(1e-4);
+  });
+
+  it('a PreTracker instrument edit in the song is heard on the next key', async () => {
+    row = PRETRACKER;
+    const store = row.store();
+    registerFormatStore({ getState: () => store });
+    const song = PreTrackerEngine.getInstance(); // its node comes first: the rig is the one of the key engine
+    PreTrackerKeyEngine.getInstance().dispose();
+    const synth = new WholeSongKeyboardSynth(row.type);
+    synth.set('instrumentIndex', 0);
+    const press = async () => {
+      synth.triggerAttack('C3', undefined, 1);
+      await landed();
+      const heard = render();
+      synth.triggerRelease('C3');
+      await landed();
+      return heard;
+    };
+    const asLoaded = await press();
+    expect(peak(asLoaded)).toBeGreaterThan(0.01);
+    expect(await press()).toEqual(asLoaded);
+    song.setInstInfo(0, { vibratoDelay: 1, vibratoDepth: 0, vibratoSpeed: 0, adsrAttack: 1, adsrDecay: 1, adsrSustain: 0, adsrRelease: 1, patternSteps: 0 });
+    await landed();
+    expect(await press()).not.toEqual(asLoaded);
   });
 
   // The player's wave is 8 bytes at four times the table period. An instrument is a list of semitones, one per tick, so its
@@ -245,6 +280,7 @@ describe('keys on whole-song players without a note-on', { timeout: 120_000 }, (
     ['StoneTrackerSynth', 'C4', 'StoneTracker has only the notes C-1 to B-3'],
     ['MusicMakerSynth', 'C4', 'MusicMaker has only the notes C-1 to B-3'],
     ['TFMSynth', 'B0', 'TFM Music Maker has only the notes C-1 to B-7'],
+    ['PreTrackerSynth', 'C6', 'PreTracker has only the notes C-1 to B-5'],
     ['RobHubbardSTSynth', 'B7', 'Rob Hubbard ST has only the notes C-0 to G#5'],
   ])('%s: a key outside the range says so', (type, note, range) => {
     row = TABLE.find((r) => r.type === type)!;

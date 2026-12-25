@@ -105,7 +105,7 @@ describe('engine key hold reaches the master once', () => {
     'sonic-arranger/SonicArrangerSynth', 'deltamusic1/DeltaMusic1Synth', 'deltamusic2/DeltaMusic2Synth',
     'digmug/DigMugSynth', 'instereo1/InStereo1Synth', 'instereo2/InStereo2Synth', 'jxs/JxsSynth', 'protrekkr/ProTrekkrSynth',
     'musicline/MusicLineSynth', 'maxtrax/MaxTraxSynth', 'davidwhittaker/DavidWhittakerSynth', 'klystrack/KlysSynth',
-    'pretracker/PreTrackerSynth', 'medley/MedleySynth',
+    'medley/MedleySynth',
     'sidmon/SidMonSynth', 'octamed/OctaMEDSynth', 'fc/FCSynth', 'fred/FredSynth', 'sidmon1/SidMon1Synth',
     'startrekker-am/StartrekkerAMSynth', 'robhubbard/RobHubbardSynth', 'hippelcoso/HippelCoSoSynth',
   ])('%s holds its engine through engineKeyHold', (name) => {

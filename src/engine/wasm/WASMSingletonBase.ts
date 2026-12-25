@@ -84,6 +84,14 @@ export function defaultWASMTransform(code: string): string {
 }
 
 /**
+ * Some worklets (UADE, T0AST, Voodoo) set WorkerGlobalScope on the scope that all engines share. The glue of a later engine
+ * then takes itself for a worker and reads self.location.href, which that scope lacks, and the engine does not start.
+ */
+export function withoutWorkerLocation(code: string): string {
+  return code.replace(/self\.location\.href/g, "'.'");
+}
+
+/**
  * Register one worklet module. A failed load is tried once more, then thrown to the caller; a module whose
  * processor is already registered in this scope counts as loaded.
  */
@@ -165,7 +173,7 @@ export async function loadWASMAssets(
         const r = responses[idx++];
         if (!r.ok) throw new Error(`${config.dir}/${config.jsFile} did not load (HTTP ${r.status})`);
         const raw = await r.text();
-        cache.jsCode = config.transformJS ? config.transformJS(raw) : defaultWASMTransform(raw);
+        cache.jsCode = withoutWorkerLocation(config.transformJS ? config.transformJS(raw) : defaultWASMTransform(raw));
       }
     }
 
