@@ -16,15 +16,16 @@ import { readFile } from 'node:fs/promises';
 import { resolveObjectURL } from 'node:buffer';
 
 /** Worklet modules and public files still loading — see `audioLoadsSettled`. */
-let inFlight = 0;
+const inFlight = new Map<symbol, string>();
 /** Captured at load, so waiting for real I/O works under fake timers. */
 const realSetTimeout = globalThis.setTimeout.bind(globalThis);
 
 /** Wait `ms` of real time, whatever the test has done to the timers. */
 export const realDelay = (ms: number): Promise<void> => new Promise((resolve) => realSetTimeout(resolve, ms));
-const track = <T>(p: Promise<T>): Promise<T> => {
-  inFlight++;
-  return p.finally(() => { inFlight--; });
+const track = <T>(p: Promise<T>, name: string): Promise<T> => {
+  const load = Symbol(name);
+  inFlight.set(load, name);
+  return p.finally(() => { inFlight.delete(load); });
 };
 
 /**
@@ -36,14 +37,17 @@ const track = <T>(p: Promise<T>): Promise<T> => {
 export async function audioLoadsSettled(quietMs = 300, timeoutMs = 15000): Promise<void> {
   const now = () => Number(process.hrtime.bigint() / 1_000_000n);
   const start = now();
-  let quietSince = inFlight === 0 ? now() : 0;
+  let quietSince = inFlight.size === 0 ? now() : 0;
   while (now() - start < timeoutMs) {
     await new Promise((resolve) => realSetTimeout(resolve, 25));
-    if (inFlight > 0) { quietSince = 0; continue; }
+    if (inFlight.size > 0) { quietSince = 0; continue; }
     if (!quietSince) quietSince = now();
     if (now() - quietSince >= quietMs) return;
   }
-  throw new Error(`audio loads still in flight after ${timeoutMs} ms (${inFlight})`);
+  const stuck = [...inFlight.values()].join(', ');
+  // A load that never ends belongs to this caller only; kept, it failed every later one in the same process.
+  inFlight.clear();
+  throw new Error(`audio loads still in flight after ${timeoutMs} ms (${stuck})`);
 }
 
 const GLOBALS = [
@@ -267,18 +271,18 @@ export function resolveWorkletsFromPublic(root = process.cwd()): void {
         const out = join(outDir, `blob-${url.slice(url.lastIndexOf('/') + 1)}.js`);
         writeFileSync(out, DETERMINISTIC_PRELUDE + source);
         return original.call(this, out);
-      }));
+      }), url);
     }
     // An engine may ask with the page's origin in front (CalfMono does): the same file.
     const path = typeof url === 'string' ? url.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?=\/)/, '') : url;
-    if (typeof path !== 'string' || !path.startsWith('/')) return track(original.call(this, url));
+    if (typeof path !== 'string' || !path.startsWith('/')) return track(original.call(this, url), String(url));
     const rel = path.split('?')[0];
     const source = readFileSync(join(root, 'public', rel), 'utf8');
     const out = join(outDir, rel);
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, DETERMINISTIC_PRELUDE + source);
     copyRelativeImports(source, rel, root, outDir);
-    return track(original.call(this, out));
+    return track(original.call(this, out), rel);
   };
   (patched as { _public?: boolean })._public = true;
   proto.addModule = patched;
@@ -293,7 +297,7 @@ export function servePublicToFetch(root = process.cwd()): void {
   const g = globalThis as unknown as { fetch: typeof fetch; window?: { fetch: typeof fetch } };
   const original = g.fetch;
   if ((original as { _public?: boolean })._public) return;
-  const patched = ((input: RequestInfo | URL, init?: RequestInit) => track(serve(input, init))) as typeof fetch;
+  const patched = ((input: RequestInfo | URL, init?: RequestInit) => track(serve(input, init), String(input instanceof Request ? input.url : input))) as typeof fetch;
   const serve = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const url = new URL(raw, 'http://localhost:3000');

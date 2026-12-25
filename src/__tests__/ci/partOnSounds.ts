@@ -2,7 +2,11 @@
  * Sounds with one part of the synth switched on, for the dead-control probe: a control of a part that the default
  * sound leaves off is heard here. A control that stays dead in its own part's sound is broken.
  */
-export interface PartOnSound { name: string; set: Record<string, number>; keys: RegExp; releaseAt?: number }
+export interface PartOnSound { name: string; set: Record<string, number | string[]>; keys: RegExp; releaseAt?: number }
+
+/** `count` table bytes as set paths: `table('adsrTable', 64, (i) => i)` gives adsrTable.0 to adsrTable.63. */
+const table = (key: string, count: number, value: (index: number) => number): Record<string, number> =>
+  Object.fromEntries(Array.from({ length: count }, (_, i) => [`${key}.${i}`, value(i)]));
 
 export const PART_ON_SOUNDS: Record<string, { root: string; sounds: PartOnSound[] }> = {
   TalNoizeMaker: { root: 'talNoizeMaker', sounds: [
@@ -31,5 +35,26 @@ export const PART_ON_SOUNDS: Record<string, { root: string; sounds: PartOnSound[
     { name: 'reverb', set: { reverbWet: 0.8 }, keys: /^reverb/ },
     { name: 'chorus', set: { chorusWet: 3 / 7, addVoice1Wave: 3 }, keys: /^chorus/ },
     { name: 'distortion', set: { distortionWet: 6 / 7 }, keys: /^distortion/ },
+  ] },
+  SonicArrangerSynth: { root: 'sonicArranger', sounds: [
+    { name: 'vibrato', set: { vibratoDelay: 0, vibratoSpeed: 20, vibratoLevel: 40 }, keys: /^vibrato/ },
+    { name: 'volume table', set: { adsrLength: 8, adsrRepeat: 8, ...table('adsrTable', 64, (i) => 255 - (i % 16) * 15) }, keys: /^(adsr|volume)/i },
+    { name: 'volume table, released', set: { adsrLength: 8, adsrRepeat: 8, sustainPoint: 4, sustainDelay: 1, ...table('adsrTable', 64, (i) => 255 - (i % 16) * 15) }, keys: /^sustain/, releaseAt: 0.4 },
+    { name: 'pitch table', set: { amfLength: 8, amfRepeat: 8, ...table('amfTable', 64, (i) => (i % 8 < 4 ? 20 : 0)) }, keys: /^amf/ },
+    { name: 'wave negator', set: { effect: 1, effectArg1: 0, effectArg2: 0, effectArg3: 127, effectDelay: 1 }, keys: /^effect/ },
+  ] },
+  FutureComposerWasmSynth: { root: 'fc', sounds: [
+    { name: 'vibrato', set: { vibDelay: 0, vibSpeed: 8, vibDepth: 32 }, keys: /^vib/ },
+  ] },
+  SoundMonSynth: { root: 'soundMon', sounds: [
+    { name: 'vibrato', set: { vibratoDelay: 0, vibratoSpeed: 8, vibratoDepth: 32 }, keys: /^vibrato/ },
+  ] },
+  SonixSynth: { root: 'parameters.sonix', sounds: [
+    { name: 'envelope on volume', set: { envVolScale: 255, envScanRate: 200, ...table('envTable', 128, (i) => (i < 64 ? 100 : -100)) }, keys: /^env/ },
+    { name: 'envelope on pitch', set: { envPitchScale: 255, envScanRate: 200, ...table('envTable', 128, (i) => (i < 64 ? 100 : -100)) }, keys: /^envPitch/ },
+    { name: 'filter', set: { filterBase: 20, filterRange: 255, filterEnvSens: 255, envScanRate: 200, ...table('envTable', 128, (i) => (i < 64 ? 100 : -100)) }, keys: /^filter/ },
+  ] },
+  V2Speech: { root: 'v2Speech', sounds: [
+    { name: 'vowel sequence', set: { vowelSequence: ['AA', 'IY'] }, keys: /^vowel/ },
   ] },
 };

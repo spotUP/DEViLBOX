@@ -68,6 +68,8 @@ function compare(a: Float32Array, b: Float32Array, from: number, to: number): Di
 
 /** How the probe's two notes are struck. `seeded`: main-thread noise repeats, so two renders of a drum can be compared. */
 interface Strike { note: string; accent?: boolean; seeded?: boolean }
+/** The default Drum Kit has no drum on C3; its bass drum is MIDI 36. */
+const STRIKE_NOTE: Record<string, string> = { DrumKit: 'C2' };
 interface Sound extends Partial<Strike> { name: string; releaseAt?: number }
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -144,7 +146,7 @@ describe.skipIf(!OUT)('dead control probe', () => {
     };
   }, 600000);
 
-  async function render(config: InstrumentConfig, edit: (() => void) | null, releaseAt = RELEASE_AT, strike: Strike = { note: 'C3' }): Promise<{ audio: Float32Array; recreated: boolean; error?: string }> {
+  async function render(config: InstrumentConfig, edit: (() => void) | null, releaseAt = RELEASE_AT, strike: Strike = { note: STRIKE_NOTE[config.synthType ?? ''] ?? 'C3' }): Promise<{ audio: Float32Array; recreated: boolean; error?: string }> {
     const { Tone, engine, store } = m;
     if (strike.seeded) {
       let s = 0x2545f491;
@@ -221,6 +223,11 @@ describe.skipIf(!OUT)('dead control probe', () => {
     let unknownType = false;
     console.log = console.info = console.debug = console.error = () => undefined;
     console.warn = (text: unknown) => { if (String(text).startsWith('Unknown synth type')) unknownType = true; };
+    // Emscripten glue on the main thread takes its web path, as in the page. On its Node path Sonix.js wants `require` and
+    // `__dirname`, fails without them, and the probe hears the fallback wave.
+    (process as { type?: string }).type = 'renderer';
+    // The test loader hands out this module half loaded when a GT Ultra synth asks for it first (import cycle).
+    await import('@/engine/gtultra/startGTUltraEngine');
     for (const synth of types) {
       if (done.has(synth)) continue;
       const started = performance.now();
@@ -249,6 +256,7 @@ describe.skipIf(!OUT)('dead control probe', () => {
         if (m.BRIDGE_ONLY_SYNTH_TYPES.has(synth)) { record({ status: 'bridge', error: 'plays in the native bridge app only' }); continue; }
         // Without its loaded descriptor the factory plays a plain Tone.Synth instead, on which every own control looks dead.
         await m.SynthRegistry.ensure(config.synthType);
+        await render(config, null); // loads what the synth fetches on its first key; that key can be silent
         const ref = await render(config, null);
         if (unknownType) { unknownType = false; record({ status: 'fallback', error: 'the factory does not know this type and plays a plain Synth' }); continue; }
         const again = await render(config, null);
