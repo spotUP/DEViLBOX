@@ -17,6 +17,7 @@ import type { FurnaceMacro } from '../../import/formats/furnace/FurnaceInstrumen
 import type { FurnacePatternCell } from '../../import/formats/furnace/FurnacePatternParser';
 import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePatternParser';
 import { keyOffClearsArp } from '../furnaceKeyOn';
+import { expandProcMacro } from '../nes/famistudioSong';
 import { tapBlock, header, codeBlocks, basicLoader } from './zxTap';
 import { FurnaceSpeeds } from '../furnaceSpeeds';
 import { AY_CLOCK_SEL, ZX_AY_CLOCK, furnaceAyClock } from '../../furnace/ayClock';
@@ -43,6 +44,7 @@ let MAX_TICKS = PT3_TICKS;
 const LONG_TICKS = 1024;
 /** sampleBytes items that say a bake does not fit 64 frames: buildPt3 measures these per row (DRIFT_LOSS) instead. */
 const LONG_ITEM = /^(instrument macro (longer|loop)|vibrato cycle|pitch macro ramp longer)/;
+const ORN_LOSS = `arpeggio on some notes (PT3 has ${MAX_ORNAMENTS} ornaments; the note plays without it)`;
 /** Frames whose pitch, volume or mixer the 64 frame samples miss although every row start puts the sample back in step. */
 const DRIFT_LOSS = 'vibrato or macro past 64 frames (player frames out of step)';
 /** Pitch difference that counts as out of step. */
@@ -163,6 +165,13 @@ function releaseTail(macros: FurnaceMacro[]): FurnaceMacro[] | null {
     if (rel >= 0 && rel < x.length) return { ...x, data: [x.data[rel]], length: 1, loop: -1, delay: 0, release: -1 };
     return loop >= 0 ? x : { ...x, data: [x.data[x.length - 1]], length: 1, delay: 0, release: -1 };
   });
+}
+/** An ADSR or LFO macro stores parameters (bottom, top, rates), not steps: run Furnace's state machine into a plain sequence.
+ * An ADSR that stands still while the note is held gets that step as its release point.
+ * shortcut: its release starts one tick late, because releaseTail replays the held step first. */
+function plainMacro(mac: FurnaceMacro, version?: number): FurnaceMacro {
+  const x = expandProcMacro(mac, version, true);
+  return x !== mac && x.release >= 0 ? { ...x, release: x.release - 1, loop: -1 } : x;
 }
 const macroSpan = (m: FurnaceMacro | undefined): number => (m ? (m.delay || 0) + m.length * Math.max(1, m.speed || 1) : 1);
 const macroLoop = (m: FurnaceMacro | undefined): number => (m && m.loop >= 0 && m.loop < m.length ? (m.delay || 0) + m.loop * Math.max(1, m.speed || 1) : -1);
@@ -332,17 +341,25 @@ function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneS
   // Volume slide (playback.cpp): vol += speed on every tick from the row's first, stopping at 0 or the top.
   // A fade re-hit every P ticks (0A plus cell volumes, e.g. a 0A0F re-hit every 2 rows) loops on its period: p frames
   // hold a whole number of periods, so the PT3 loop replays the same ticks instead of unrolling 64 frames per note.
-  // shortcut: only with held macros and no pitch macro; the loop also repeats past the look-ahead window.
-  let sp = slide && !per && idx.length - loop === 1 ? slidePeriod(slide) : null;
+  // A looping macro joins in when both cycles fit; else it restarts with the volume loop, which is heard far less than a
+  // volume that stops moving (Drifting in Colour: a drum re-hit every 7 ticks over a 10 and a 20 tick macro).
+  // shortcut: not with a pitch macro; the loop also repeats past the look-ahead window.
+  const mcyc = idx.length - loop;
+  let sp = slide && !per ? slidePeriod(slide) : null;
   let p = 0, f0 = 0;
   if (sp) {
-    while (f0 < MAX_TICKS && (at(f0) < sp.start || f0 < idx.length - 1)) f0++;
+    while (f0 < MAX_TICKS && (at(f0) < sp.start || f0 < loop)) f0++;
     for (p = 1; f0 + p <= MAX_TICKS && Math.abs(((p * r) / sp.ticks) % 1) > 1e-6; p++);
     if (f0 + p > MAX_TICKS) sp = null;
+    else if (mcyc > 1) {
+      const both = (p * mcyc) / gcd(p, mcyc);
+      if (f0 + both > MAX_TICKS) lossy.add('noise or waveform loop beside a repeating volume slide (restarts with the slide)');
+      p = f0 + both <= MAX_TICKS ? both : p * Math.floor((MAX_TICKS - f0) / p);
+    }
   }
   const volAt = (T: number): number => (!slide ? VOL_TOP : sp && T >= slide.length ? slide[sp.start + ((T - sp.start) % sp.ticks)] : slide[Math.min(T, slide.length - 1)]);
   if (sp) {
-    idx = Array.from({ length: f0 + p }, (_, f) => idx[Math.min(f, idx.length - 1)]);
+    idx = Array.from({ length: f0 + p }, (_, f) => (f < idx.length ? idx[f] : idx[loop + ((f - idx.length) % mcyc)]));
     loop = f0;
   } else if (slide) {
     let endTick = slide.length - 1; // first tick of the final constant run
@@ -518,7 +535,9 @@ export function furnaceToPt3(m: FurnaceModule, subsong = 0, title = '', author =
   FRAME_HZ = playerHz;
   MODULE_CAP = cap;
   try {
-    const flat = straightenJumps(m, subsong, CHANNELS), song = furnaceToPt3At(flat.m, subsong, title, author, clock);
+    const flat = straightenJumps(m, subsong, CHANNELS);
+    const instruments = flat.m.instruments.map((x) => ({ ...x, macros: x.macros.map((mac) => plainMacro(mac, m.version)) }));
+    const song = furnaceToPt3At({ ...flat.m, instruments }, subsong, title, author, clock);
     return { ...song, lossy: [...song.lossy, ...flat.lossy] };
   } finally { FRAME_HZ = prev; MODULE_CAP = prevCap; }
 }
@@ -530,6 +549,9 @@ function furnaceToPt3At(m: FurnaceModule, subsong: number, title: string, author
   let last: unknown;
   let near = 0; // the NEAR_LADDER step fit builds with
   const sampleMemo: SampleMemo = new Map();
+  // A song with more arpeggios than PT3 has ornaments keeps those that move the most frames, not the ones it plays first.
+  const ornUses = new Map<string, number>();
+  let ornKeep: Set<string> | undefined;
   let split = 2; // 2: rows cut at fast slides and at delayed effects (EC, ED, FC, E7), 1: only at delayed effects, 0: none. Cuts cost bytes.
   let carry = 7; // channels with slide pre-carry on (see glissando); its commands cost bytes, so a song near 16 KB may build better without some
   // Each build with the same build at another noiseCap, for withNoise.
@@ -549,7 +571,7 @@ function furnaceToPt3At(m: FurnaceModule, subsong: number, title: string, author
   const fit = (mask: number, room?: Room, bentKeep = new Set<string>(), noiseCap = 0, share = true): Built | null => {
     const at = [near, carry, split] as const;
     const build = (resync?: number, chains?: number, hold?: number): Built | null => {
-      try { return buildPt3(m, subsong, title, author, mask, clock, room, bentKeep, noiseCap, at[0], at[1], sampleMemo, at[2], resync, chains, hold, share); } catch (e) {
+      try { return buildPt3(m, subsong, title, author, mask, clock, room, bentKeep, noiseCap, at[0], at[1], sampleMemo, at[2], resync, chains, hold, share, { keep: ornKeep }); } catch (e) {
         if (!(e instanceof Error) || !e.message.startsWith('The PT3 module is')) throw e;
         last = e;
         return null;
@@ -560,6 +582,11 @@ function furnaceToPt3At(m: FurnaceModule, subsong: number, title: string, author
     if (built) again.set(built.song, { built, refit: (cap) => fit(mask, room, bentKeep, cap), inStep: build });
     return built;
   };
+  // This build only counts: with more ornaments than the format holds its bytes are no valid module.
+  try { buildPt3(m, subsong, title, author, 7, clock, undefined, undefined, 0, 0, 7, sampleMemo, split, undefined, 0, GLISS_REUSE_CENTS, true, { uses: ornUses }); } catch (e) {
+    if (!(e instanceof Error) || !e.message.startsWith('The PT3 module is')) throw e;
+  }
+  if (ornUses.size > MAX_ORNAMENTS) ornKeep = new Set([...ornUses].sort((a, b) => b[1] - a[1]).slice(0, MAX_ORNAMENTS).map(([k]) => k));
   // Release tails only take the sample and ornament slots the song leaves free, and only while the module fits.
   const withTails = (mask: number): Pt3Song | null => {
     const base = fit(mask);
@@ -605,17 +632,18 @@ function furnaceToPt3At(m: FurnaceModule, subsong: number, title: string, author
     const slides = song.lossy.filter((l) => l.startsWith('pitch slides on channel'));
     const others = (s: Pt3Song): string => s.lossy.filter((l) => !l.startsWith(DRIFT_LOSS) && !l.startsWith(SHARE_LOSS)).join('|');
     const drift = (s: Pt3Song): number => Number(s.lossy.find((l) => l.startsWith(DRIFT_LOSS))?.split(': ').pop() ?? 0);
-    let out = build(Infinity)?.song ?? song, args: [number, number?] = [Infinity, undefined];
+    let made = build(Infinity) ?? built, out = made.song, args: [number, number?] = [Infinity, undefined];
     const plain = others(out);
     if (drift(out) > 0) for (const chains of new Set([MAX_SAMPLES - built.samples, 0])) for (const min of [1, 2, 4, 8, 16, 32]) {
-      const t = build(min, chains)?.song;
-      if (!t || others(t) !== plain) continue;
-      if (drift(t) < drift(out)) { out = t; args = [min, chains]; }
+      const b = build(min, chains), t = b?.song;
+      if (!b || !t || others(t) !== plain) continue;
+      if (drift(t) < drift(out)) { made = b; out = t; args = [min, chains]; }
       break;
     }
-    const tight = build(...args, GLISS_TIGHT_CENTS)?.song;
-    if (tight && others(tight) === plain && drift(tight) <= drift(out)) out = tight;
+    const tight = build(...args, GLISS_TIGHT_CENTS);
+    if (tight && others(tight.song) === plain && drift(tight.song) <= drift(out)) { made = tight; out = tight.song; }
     out.lossy.push(...slides);
+    if (made.slideBad > 0) out.lossy.push(`pitch slide more than ${GLISS_REUSE_CENTS} cents off on some frames (PT3 slides move in whole period steps): ${made.slideBad}`);
     return out;
   };
   const search = (): { song: Pt3Song; mask: number } | null => {
@@ -676,6 +704,8 @@ const NOISE_LOSS = 'noise period on some notes';
 
 /** Free sample and ornament slots a build may give to release tails. */
 interface Room { samples: number; orns: number; keys?: Set<string> }
+/** uses: filled with the frames each ornament (by bytes) moves off the note, all ornaments built; keep: the ones that get a slot. */
+interface OrnPlan { uses?: Map<string, number>; keep?: Set<string> }
 /** tailUses: notes released into each tail sample (by sample bytes), cut or not. */
 /** bentFrames: out-of-tune frames each bent sample (pitch macro, vibrato or E5; by sample bytes) saves, kept or not. */
 /** slideBad: slide frames played over GLISS_REUSE_CENTS off the Furnace pitch. */
@@ -720,7 +750,7 @@ export function packRows(rows: Pt3Row[]): number[] {
   return [...out, 0];
 }
 
-function buildPt3(m: FurnaceModule, subsong: number, title: string, author: string, slideMask: number, clock: number, room: Room = { samples: 0, orns: 0 }, bentKeep = new Set<string>(), noiseCap = MAX_SAMPLES, near = 0, carry = 7, sampleMemo: SampleMemo = new Map(), split = 2, resync?: number, chains = 0, hold = GLISS_REUSE_CENTS, shareTails = true): Built {
+function buildPt3(m: FurnaceModule, subsong: number, title: string, author: string, slideMask: number, clock: number, room: Room = { samples: 0, orns: 0 }, bentKeep = new Set<string>(), noiseCap = MAX_SAMPLES, near = 0, carry = 7, sampleMemo: SampleMemo = new Map(), split = 2, resync?: number, chains = 0, hold = GLISS_REUSE_CENTS, shareTails = true, ornPlan: OrnPlan = {}): Built {
   const lossy = new Lossy();
   let slideBad = 0;
   // sampleBytes by its arguments (macros by content: each build makes its own sustained copies), with the lossy items it adds.
@@ -772,17 +802,22 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   // Samples and ornaments, deduplicated by content. Instruments keep their macros; samples are made per tone shift.
   const samples: number[][] = [], ornaments: number[][] = [[0, 1, 0]];
   const sampleKey = new Map<string, number>(), ornKey = new Map<string, number>([['0,1,0', 0]]);
-  const addOrnament = (b: number[]): number => {
+  const addOrnament = (b: number[], report = true): number => {
     const k = b.join(',');
     const hit = ornKey.get(k);
     if (hit !== undefined) return hit;
-    if (ornaments.length > MAX_ORNAMENTS) { lossy.add(`ornaments past ${MAX_ORNAMENTS} (dropped)`); return 0; }
+    if (!ornPlan.uses && (ornaments.length > MAX_ORNAMENTS || (ornPlan.keep && !ornPlan.keep.has(k)))) { if (report) lossy.add(ORN_LOSS); return 0; }
     ornaments.push(b); ornKey.set(k, ornaments.length - 1);
     return ornaments.length - 1;
   };
   // semi: an arp macro that holds one step moves the note instead of taking an ornament slot; held: the same instrument
   // with that step in an ornament, for the notes that cannot move (semiFree).
-  interface Ins { macros: FurnaceMacro[]; orn: number; fixed: number | null; semi: number; held?: () => Ins }
+  interface Ins { macros: FurnaceMacro[]; orn: number; fixed: number | null; semi: number; held?: () => Ins; lostOrn?: boolean }
+  // lostOrn: the arp macro has no ornament slot; each note that plays it is reported.
+  const withOrn = (macros: FurnaceMacro[], b: number[], fixed: number | null): Ins => {
+    const orn = addOrnament(b, false);
+    return { macros, orn, fixed, semi: 0, lostOrn: orn === 0 && b.slice(2).some((x) => x !== 0) };
+  };
   const insOf = (macros: FurnaceMacro[]): Ins => {
     const arp = macros.find((x) => x.code === MACRO_ARP && x.length > 0);
     const o = arp ? ornamentBytes(arp, lossy, tickHz) : null;
@@ -790,9 +825,9 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     // Period slides, and old arp macros (they replace a 00 arpeggio), keep the step apart from the note.
     if (o && o.fixed === null && step !== 0 && linear && !flags.oldArpStrategy && o.bytes.slice(2).every((x) => x === o.bytes[2])) {
       let held: Ins | undefined;
-      return { macros: macros.filter((x) => x !== arp), orn: 0, fixed: null, semi: step, held: () => (held ??= { macros, orn: addOrnament(o.bytes), fixed: null, semi: 0 }) };
+      return { macros: macros.filter((x) => x !== arp), orn: 0, fixed: null, semi: step, held: () => (held ??= withOrn(macros, o.bytes, null)) };
     }
-    return { macros, orn: o ? addOrnament(o.bytes) : 0, fixed: o?.fixed ?? null, semi: 0 };
+    return o ? withOrn(macros, o.bytes, o.fixed) : { macros, orn: 0, fixed: null, semi: 0 };
   };
   const insCache = new Map<number, Ins>(), tailCache = new Map<number, Ins | 'cut' | null>();
   const instrument = (i: number): Ins => {
@@ -1277,6 +1312,11 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     }
     return [d, a & 0xff, (a >> 8) & 0xff];
   };
+  // The envelope period the player runs: base from the last SETENV, a more every d frames since frame at. slideOff: ticks
+  // of a sounding envelope whose slid period is over BENT_CENTS off Furnace's.
+  let run = { base: 0, d: 0, a: 0, at: 0 }, slideOff = 0;
+  const runAt = (f: number): number => run.base + (run.d > 0 ? run.a * Math.floor((f - run.at) / run.d) : 0);
+  const envNow = (): number => envPt3 ?? (envPeriod * clock) / srcClock;
   const firstVal = (macros: FurnaceMacro[], code: number): number | null => {
     const mac = macros.find((x) => x.code === code && x.length > 0);
     return mac ? mac.data[0] : null;
@@ -1775,6 +1815,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             if (cont && sample > 0) smpPos = stepAt(samples[sample - 1][0], samples[sample - 1][1], Math.max(0, frames - delay - st.noteFrame - (st.vib.skew ?? 0)));
             if (tailAt > 0) smpPos = tailAt;
             st.own = sample; st.truth = truth;
+            if (isNote && ins.lostOrn && orn === ins.orn) lossy.add(ORN_LOSS);
             bentPlay(ch, frames - delay, lastBent, cont ? smpPos : isNote ? 0 : frames - delay - st.noteFrame);
             if (cont && st.arp < 0) ornPos = stepAt(ornaments[orn][0], ornaments[orn][1], frames - delay - st.noteFrame);
             if (isNote && st.shift !== 0 && ornaments[orn].slice(2).some((x) => {
@@ -1828,7 +1869,12 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
         if (gl) { ops.push(gl.op); args.push(...gl.args); }
         // SETENV stops the PT3 slide (CurEDel = 0) where Furnace's keeps running: restart it after every envelope set.
         // shortcut: PT3 adds the first step after the frame's register write, one frame after ay.cpp; exact only with a player change.
-        if (!envLive && (slideCmd || (envSet && envSlide !== 0))) { ops.push(0x08); args.unshift(...englsArgs(row.hz)); }
+        if (envSet) run = { base: Math.round(envNow()), d: 0, a: 0, at: frames - delay };
+        if (!envLive && (slideCmd || (envSet && envSlide !== 0))) {
+          const [d, lo, hi] = englsArgs(row.hz), at = frames - delay;
+          ops.push(0x08); args.unshift(d, lo, hi);
+          run = { base: runAt(at), d, a: ((lo | (hi << 8)) << 16) >> 16, at };
+        }
         // The player runs the special commands last-pushed first, so the last op's arguments come first.
         if (ch === 0 && delay !== curDelay) { curDelay = delay; ops.push(0x09); args.unshift(delay); }
         // A vibrato or instrument change under the silent frames sent another sounding sample: silence that one too.
@@ -1872,6 +1918,10 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
         // The note byte itself starts both at 0.
         if (smpPos > 0 || (smpPos === 0 && note === 0xd0)) { ops.push(0x03); args.unshift(smpPos); }
         if (ornPos > 0) { ops.push(0x04); args.unshift(ornPos); }
+        if (ornPlan.uses && st.on && st.playOrn > 0) {
+          const ob = ornaments[st.playOrn], k = ob.join(','), f0 = frames - delay - st.noteFrame;
+          for (let f = 0; f < delay; f++) if (ob[2 + stepAt(ob[0], ob[1], f0 + f)] !== 0) ornPlan.uses.set(k, (ornPlan.uses.get(k) ?? 0) + 1);
+        }
         if (st.play > 0) st.at = stepAt(samples[st.play - 1][0], samples[st.play - 1][1], st.at + delay);
         rows[ch].push({ ops, note, args });
       }
@@ -1884,12 +1934,14 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
           if (envPt3 !== null) envPt3 = Math.max(0, Math.min(0xffff, envPt3 + (dir * clock) / srcClock));
           else envPeriod = Math.max(0, Math.min(0xffff, envPeriod + dir));
         }
+        if (chan.some((c) => c.on && c.envOut) && Math.abs(1200 * Math.log2(Math.max(1, runAt(frames - delay + Math.floor((k * delay) / spd))) / Math.max(1, envNow()))) > BENT_CENTS) slideOff++;
       }
     }
   }
   // A stopped song repeats one silent position.
   if (stops) { orderRows.push([0, 1, 2].map(() => [{ ops: [], note: 0xc0, args: [] }])); loopOrder = endOrder; }
   if (drift > 0) lossy.add(DRIFT_LOSS, drift);
+  if (slideOff > 0) lossy.add(`envelope slide more than ${BENT_CENTS} cents off on some ticks (PT3 moves the envelope in whole periods, from the next frame on)`, slideOff);
   const patternBytes: number[][][] = orderRows.map((rows) => rows.map(packRows));
   for (let ch = 0; ch < CHANNELS; ch++) bentPlay(ch, frames);
 

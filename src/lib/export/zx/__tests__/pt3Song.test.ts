@@ -972,3 +972,65 @@ describe('PT3 slots and bytes are shared before anything is dropped', () => {
     expect(tailStart(smp(3, [15, 9, 5, 0]), smp(3, [15, 9, 5, 1]))).toBe(-1);
   });
 });
+
+describe('what PT3 cannot hold is chosen by weight and reported by note', () => {
+  const seq = (code: number, data: number[], loop = 255) => ({ code, type: 0, length: data.length, loop, release: 255, delay: 0, speed: 1, mode: 0, data });
+  const ornamentsOf = (m: Uint8Array): number[][] => Array.from({ length: 16 }, (_, i) => {
+    const a = m[169 + 2 * i] | (m[170 + 2 * i] << 8);
+    return Array.from(m.subarray(a + 2, a + 2 + m[a + 1])).map((x) => (x << 24) >> 24);
+  });
+  /** One note per 4 rows, each with its own instrument. */
+  const notesOf = (macros: object[][], order: number[], version = 236): FurnaceModule => {
+    const n = order.length * 4;
+    const rows = Array.from({ length: n }, (_, r) => ({ note: r % 4 === 0 ? 48 : -1, instrument: r % 4 === 0 ? order[r / 4] : -1, volume: -1, effects: [] }));
+    return Object.assign(tinyModule(), {
+      version, instruments: macros.map((x) => ({ macros: x })), patterns: new Map([['0_0_0', { rows }]]),
+      subsongs: [{ speed1: 6, speed2: 6, hz: 50, patLen: n, ordersLen: 1, orders: [[0], [0], [0]] }],
+    });
+  };
+
+  it('plays an LFO arpeggio macro as its curve, not its parameter bytes as notes (Drifting in Colour, instrument 32)', () => {
+    const lfo = { ...seq(1, [38, 48, 0, 0, 0, 0, 0, 0, 0, 0, 0, 109, 0, 0, 0, 0]), type: 4 };
+    const orns = ornamentsOf(furnaceToPt3(notesOf([[seq(0, [15]), lfo]], [0], 165)).module);
+    // Bottom 38, top 48, speed 109 in the units of a version 165 file: two semitones per tick, up and down again.
+    expect(orns[1]).toEqual([40, 42, 44, 46, 48, 46, 44, 42, 40, 38]);
+  });
+  it('holds an ADSR volume macro at its sustain level instead of reading its rates as volumes', () => {
+    const adsr = { ...seq(0, [0, 15, 4096, 0, 256, 8, 0, 0, 256, 0, 0, 0, 0, 0, 0, 0]), type: 2 };
+    const vols = (mac: object): number[] => {
+      const m = furnaceToPt3(notesOf([[mac]], [0], 245)).module, a = m[107] | (m[108] << 8);
+      return Array.from({ length: m[a + 1] }, (_, i) => m[a + 3 + 4 * i] & 15);
+    };
+    const v = vols(adsr);
+    expect(v).toEqual([15, 14, 13, 12, 11, 10, 9, 8]);
+  });
+  it('keeps a drum re-hit by a repeating volume slide falling silent over a looping noise macro (Drifting in Colour, frame 3664)', () => {
+    // 0A0F re-hit every row of 7 ticks over a 10 tick noise loop: 70 ticks do not fit the 64 of a sample.
+    const m = notesOf([[seq(0, [15]), seq(2, [0, 5, 10, 15, 20, 26, 20, 15, 10, 5], 0), seq(3, [3])]], Array.from({ length: 8 }, () => 0));
+    const rows = m.patterns.get('0_0_0')!.rows as unknown as { note: number; instrument: number; volume: number; effects: object[] }[];
+    rows.forEach((x, i) => Object.assign(x, { note: i ? -1 : 48, instrument: i ? -1 : 0, volume: 15, effects: [{ type: 0x0a, value: 0x0f }] }));
+    Object.assign(m.subsongs[0], { speed1: 7, speed2: 7 });
+    const s = furnaceToPt3(m).module, a = s[107] | (s[108] << 8);
+    const vol = Array.from({ length: s[a + 1] }, (_, i) => s[a + 3 + 4 * i] & 15);
+    // The loop holds whole hits: loud and silent steps, never one held volume.
+    expect((s[a + 1] - s[a]) % 7).toBe(0);
+    expect(new Set(vol.slice(s[a])).size).toBeGreaterThan(2);
+    expect(vol.slice(s[a])).toContain(0);
+  });
+  it('gives the 15 ornaments to the arpeggios that play most, and counts every note that loses its own', () => {
+    // 16 arpeggios: number 0 to 14 play once, number 15 plays three times and comes last.
+    const macros = Array.from({ length: 16 }, (_, i) => [seq(0, [15]), seq(1, [0, 3, 5 + i], 0)]);
+    const r = furnaceToPt3(notesOf(macros, [...Array.from({ length: 16 }, (_, i) => i), 15, 15]));
+    expect(ornamentsOf(r.module).some((x) => x.join() === '0,3,20')).toBe(true);
+    expect(r.lossy.filter((x) => x.startsWith('arpeggio on some notes'))).toEqual([expect.stringMatching(/: 1$|without it\)$/)]);
+  });
+  it('names an envelope slide that PT3 rounds to whole periods', () => {
+    const m = notesOf([[seq(0, [15]), seq(3, [5])]], [0, 0]);
+    const rows = m.patterns.get('0_0_0')!.rows as unknown as { effects: object[] }[];
+    // Period 12, up one step of an eighth per tick: a small period, where one whole step is over 100 cents.
+    rows[0].effects = [{ type: 0x23, value: 12 }, { type: 0x26, value: 0x01 }];
+    expect(furnaceToPt3(m).lossy.some((x) => x.startsWith('envelope slide more than'))).toBe(true);
+    rows[0].effects = [{ type: 0x23, value: 0x80 }];
+    expect(furnaceToPt3(m).lossy.some((x) => x.startsWith('envelope slide more than'))).toBe(false);
+  });
+});

@@ -1,6 +1,6 @@
 {
  "ay8910/AY-3-8910_Jam": {
-  "inputHash": "016aa36b02c31decbb478c757792520254d6b4e2",
+  "inputHash": "e80791a3571c7670e9119b5d6ff00cdb32d7c3bb",
   "pass": true,
   "frames": 1500,
   "sounding": [
@@ -50,7 +50,7 @@
   "hz": 50
  },
  "ay8910/AyMate": {
-  "inputHash": "c26c133e1f1a8f4a513b1e485a1ec56354cd4627",
+  "inputHash": "3d6007f8d994cf3618dfab1a3005fbad3630abed",
   "pass": true,
   "frames": 1500,
   "sounding": [
@@ -106,13 +106,13 @@
   }
  },
  "ay8910/Drifting in Colour": {
-  "inputHash": "e3f31c58e7ba89e00ea179af8ed3aab106d1cfa4",
+  "inputHash": "ab9b8fd8a2272b2ea3df5393ca66307be209f3ee",
   "pass": false,
-  "frames": 1500,
+  "frames": 7170,
   "sounding": [
-   1129,
-   1255,
-   1460
+   5447,
+   5916,
+   5612
   ],
   "hasNotes": [
    true,
@@ -121,58 +121,62 @@
   ],
   "pitch": [
    {
-    "both": 949,
-    "sound": 1129,
-    "pitchBad": 144,
-    "volBad": 0,
-    "onlyRef": 45,
-    "onlyGot": 0,
+    "both": 4320,
+    "sound": 5443,
+    "pitchBad": 641,
+    "volBad": 60,
+    "onlyRef": 204,
+    "onlyGot": 4,
     "first": "f50 ref=260.1Hz got=253.6Hz (-44c)",
-    "noiseBad": 113
+    "noiseBad": 362
    },
    {
-    "both": 1255,
-    "sound": 1255,
-    "pitchBad": 0,
+    "both": 5916,
+    "sound": 5916,
+    "pitchBad": 169,
     "volBad": 0,
-    "onlyRef": 231,
-    "onlyGot": 0
+    "onlyRef": 1093,
+    "onlyGot": 0,
+    "first": "f1835 ref=460.3Hz got=450.6Hz (-37c)"
    },
    {
-    "both": 1394,
-    "sound": 1444,
-    "pitchBad": 181,
-    "volBad": 6,
-    "onlyRef": 7,
-    "onlyGot": 16,
-    "envBoth": 1194,
-    "envBad": 132,
+    "both": 5054,
+    "sound": 5612,
+    "pitchBad": 136,
+    "volBad": 0,
+    "onlyRef": 1186,
+    "onlyGot": 0,
+    "envBoth": 4972,
+    "envBad": 257,
     "envFirst": "f7 env ref=122.7Hz/8 got=128.3Hz/8",
     "first": "f22 ref=776.8Hz got=759.2Hz (-40c)"
    }
   ],
   "lag": 0,
   "lossy": [
-   "macro release tail (no free PT3 sample; note cut): 299",
+   "macro release tail (no free PT3 sample; note cut): 477",
    "vibrato or E5 pitch on some notes (dropped so the module fits): 33",
    "envelope shape macro that changes within a note (its last value plays from the start; PT3 sets the envelope once per row): 165",
-   "noise period on some notes (sample shared with the nearest one): 18",
+   "noise or waveform loop beside a repeating volume slide (restarts with the slide): 14",
+   "noise period on some notes (sample shared with the nearest one): 29",
    "pitch macro on some notes (dropped so the module fits): 27",
-   "ornaments past 15 (dropped): 7",
+   "arpeggio on some notes (PT3 has 15 ornaments; the note plays without it): 55",
+   "macro release tail (no free PT3 ornament; note cut): 24",
+   "noise period on some notes (changes do not fit 64 frames): 1",
    "volume or 0A change after the pattern end of a fading note (held): 74",
    "effect 0A (not played; no PT3 command does this here): 67",
-   "macro release tail (no free PT3 ornament; note cut): 14"
+   "pitch slide more than 30 cents off on some frames (PT3 slides move in whole period steps): 105"
   ],
-  "tapBytes": 21618,
+  "tapBytes": 21630,
   "hz": 60,
   "jitter": {
-   "minGap": 8.87399999999161,
+   "minGap": 8.591000000023996,
    "maxGap": 41.829000000007,
-   "maxOff": 19.475253502338177
+   "maxOff": 77.343722346221
   }
  },
  "ay8910/Flat Wave Society": {
-  "inputHash": "4fee1ebb708821957c959056a04f60fe74dca65b",
+  "inputHash": "7ba6d505d4b08f55ddfb853424721215bad88c1d",
   "pass": true,
   "frames": 1500,
   "sounding": [
@@ -213,19 +217,20 @@
   ],
   "lag": 0,
   "lossy": [
+   "noise period on some notes (changes do not fit 64 frames): 2",
    "arpeggio on a note outside PT3 C-1..B-8 (steps move from the edge note): 19",
    "vibrato or pitch macro a little off pitch (PT3 has 31 samples; the note plays the nearest one, at most 35 cents off): 48"
   ],
-  "tapBytes": 11777,
+  "tapBytes": 12996,
   "hz": 60,
   "jitter": {
    "minGap": 8.87000000000171,
    "maxGap": 24.02800000000127,
-   "maxOff": 4.8130110073367485
+   "maxOff": 4.813497998665484
   }
  },
  "ay8910/Second_Addition": {
-  "inputHash": "ecd2d583d74598223507b32d222686b0675c0ce0",
+  "inputHash": "25e7c4aac91d2526a1147193dee7f81382631bf4",
   "pass": true,
   "frames": 9000,
   "sounding": [
@@ -273,7 +278,8 @@
   "lossy": [
    "envelope shape macro that changes within a note (its last value plays from the start; PT3 sets the envelope once per row): 37",
    "envelope ratio macro that changes within a note (its last value plays from the start; PT3 sets the envelope once per row): 10",
-   "vibrato or E5 pitch on some notes (dropped so the module fits): 1"
+   "vibrato or E5 pitch on some notes (dropped so the module fits): 1",
+   "pitch slide more than 30 cents off on some frames (PT3 slides move in whole period steps): 20"
   ],
   "tapBytes": 13883,
   "hz": 60,
@@ -284,7 +290,7 @@
   }
  },
  "ay8910/Vectrex_Torture": {
-  "inputHash": "9793fb61fde010d13b520f641f7338725e97e96d",
+  "inputHash": "20fe6241f226f16df378c47f4b639e3af6338016",
   "pass": false,
   "frames": 9000,
   "sounding": [
@@ -342,13 +348,15 @@
    "noise period on some notes (sample shared with the nearest one): 10",
    "vibrato or E5 pitch on some notes (sample shared with the nearest baked note): 7",
    "auto-envelope with arpeggio (the envelope stays on one step; PT3 sets it once per row): 10",
-   "volume slide over a looping macro (loop cut): 2"
+   "volume slide over a looping macro (loop cut): 2",
+   "envelope slide more than 35 cents off on some ticks (PT3 moves the envelope in whole periods, from the next frame on): 8",
+   "pitch slide more than 30 cents off on some frames (PT3 slides move in whole period steps): 17"
   ],
   "tapBytes": 9971,
   "hz": 50
  },
  "ay8910/cardboardmywater": {
-  "inputHash": "ba33baa5a5708405ad7ccd22edb73d9b67ef7733",
+  "inputHash": "fe532aae0607672c989147cfa12a3cdf948bc980",
   "pass": true,
   "frames": 1500,
   "sounding": [
@@ -399,7 +407,7 @@
   }
  },
  "ay8910/demoscenetypebeat": {
-  "inputHash": "f5d62c66140ad2446691127b5271188bf5170650",
+  "inputHash": "e7b50595cfeaefa32c308e4ae718e5beee737eca",
   "pass": true,
   "frames": 1500,
   "sounding": [
@@ -441,7 +449,8 @@
   ],
   "lag": 0,
   "lossy": [
-   "compatibility flag loopModality is not followed: 1"
+   "compatibility flag loopModality is not followed: 1",
+   "pitch slide more than 30 cents off on some frames (PT3 slides move in whole period steps): 2"
   ],
   "tapBytes": 9042,
   "hz": 60,
@@ -452,7 +461,7 @@
   }
  },
  "ay8910/remark_music": {
-  "inputHash": "e1419158d50263ec363791f3306826c889bac6b2",
+  "inputHash": "c38ac18e09aee983cf0456fe346053efc9d9a1c9",
   "pass": true,
   "frames": 1500,
   "sounding": [
@@ -495,12 +504,14 @@
    }
   ],
   "lag": 1,
-  "lossy": [],
+  "lossy": [
+   "pitch slide more than 30 cents off on some frames (PT3 slides move in whole period steps): 14"
+  ],
   "tapBytes": 8535,
   "hz": 50
  },
  "ay8910/vibe_zone": {
-  "inputHash": "153f05050efdece47013f7d3916957d93d3d7892",
+  "inputHash": "d5f6d1fa4547ae3ed6bd5586b8f43ff340919f9c",
   "pass": true,
   "frames": 1500,
   "sounding": [

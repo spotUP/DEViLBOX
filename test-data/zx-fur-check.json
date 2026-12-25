@@ -1,6 +1,6 @@
 {
  "Vectrex_Torture": {
-  "inputHash": "2f95f74682857ba96cdb8247c1de5f99225dbdea",
+  "inputHash": "cd14c3b58ebe7a77b65caf0d88ab5c18a727ca13",
   "pass": true,
   "frames": 2337,
   "badFrames": 0,
@@ -13,7 +13,7 @@
   "warnings": []
  },
  "Drifting in Colour": {
-  "inputHash": "f862b34ffc551b5e88bad55e988167012ef417ca",
+  "inputHash": "bef9ec3d615c5228646d6af67d2e2cbe738b773a",
   "pass": true,
   "frames": 7177,
   "badFrames": 0,
@@ -41,7 +41,7 @@
   ]
  },
  "AY-3-8910_Jam": {
-  "inputHash": "e8a794bd462d9b80792659ac96eeb29678be3160",
+  "inputHash": "05c5d323773259edb37809f00dada17c9b7645b2",
   "pass": true,
   "frames": 5377,
   "badFrames": 0,
@@ -80,7 +80,7 @@
   "warnings": []
  },
  "cardboardmywater": {
-  "inputHash": "e9c299980674bff7c0085ba7f9737a42568cf934",
+  "inputHash": "c45fbc4b3dd81648c21526a964b106c139d5318c",
   "pass": true,
   "frames": 4441,
   "badFrames": 0,
@@ -123,7 +123,7 @@
   ]
  },
  "vibe_zone": {
-  "inputHash": "abdf9a9eb0f413541ca683106e21f4d76d8a25d4",
+  "inputHash": "7166d632b6fa0bb39b4ed54d3bfc3afa76eb0fcb",
   "pass": true,
   "frames": 3073,
   "badFrames": 0,
