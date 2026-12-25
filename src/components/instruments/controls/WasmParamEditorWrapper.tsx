@@ -135,7 +135,11 @@ const ENGINE_MAP: Record<string, () => Promise<EngineAccessor>> = {
   },
   MusicAssemblerSynth: async () => {
     const { MaEngine } = await import('@/engine/ma/MaEngine');
-    return { getEngine: () => MaEngine.hasInstance() ? getWorkletPort(MaEngine.getInstance()) : null };
+    const { MaKeyEngine } = await import('@/engine/ma/MaKeyEngine');
+    return {
+      keyEngine: () => MaKeyEngine.getInstance(),
+      getEngine: () => MaEngine.hasInstance() ? getWorkletPort(MaEngine.getInstance()) : null,
+    };
   },
   BenDaglishSynth: async () => {
     const { BdEngine } = await import('@/engine/bd/BdEngine');

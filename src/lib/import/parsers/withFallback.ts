@@ -81,7 +81,7 @@ const NATIVE_AUDITION_SYNTHS = new Set([
  * built by InstrumentFactory from the instrument's own config). A dedicated
  * engine plays the song itself; these voices exist only so an instrument with
  * no PCM can still be auditioned. Whole-song replayer types (SoundMonWasmSynth,
- * DssWasmSynth, ActionamicsWasmSynth, MusicAssemblerSynth, SynthesisWasmSynth,
+ * DssWasmSynth, ActionamicsWasmSynth, SynthesisWasmSynth,
  * ...) are NOT here: they have no note-on voice, so such instruments stay
  * silent on the keyboard (nothing to play, and nothing is faked).
  */
@@ -93,6 +93,8 @@ export const KEYBOARD_VOICE_SYNTHS: ReadonlySet<string> = new Set([
   'SunTronicSynth', 'MedleySynth', 'AProSysSynth', 'SynTrackerSynth', 'LMESynth', 'GlueMonSynth', 'MajorTomSynth',
   // Music Maker: a key plays the instrument on a one-note copy of the song (MusicMakerKeyEngine).
   'MusicMakerSynth',
+  // Music Assembler: the same, for its synthesis waves (MaKeyEngine).
+  'MusicAssemblerSynth',
   // T0AST, BeRoTracker: the note-on of the replayer in a second node (T0astKeyEngine, BeRoTrackerKeyEngine).
   'T0astWasmSynth', 'BeRoTrackerWasmSynth',
 ]);

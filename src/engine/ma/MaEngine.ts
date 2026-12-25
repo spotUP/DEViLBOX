@@ -31,7 +31,10 @@ export class MaEngine extends WASMSingletonBase {
   private _requestId = 0;
   private _pendingRequests = new Map<number, (data: any) => void>();
 
-  private constructor() {
+  /** The channel meters show the song: the keyboard copy leaves them alone. */
+  protected readonly feedsMeters: boolean = true;
+
+  protected constructor() {
     super();
     this.initialize(MaEngine.cache);
   }
@@ -95,7 +98,7 @@ export class MaEngine extends WASMSingletonBase {
           break;
         }
         case 'chLevels':
-          meterFeed.reportFromWorklet(data, this.audioContext);
+          if (this.feedsMeters) meterFeed.reportFromWorklet(data, this.audioContext);
           break;
         case 'trackLength':
         case 'cellData':

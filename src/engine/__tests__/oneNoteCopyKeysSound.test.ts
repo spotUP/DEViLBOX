@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * 2026-12-24: a key on an instrument of a Psycle, StoneTracker, MusicMaker, TFM Music Maker, Euphony, Rob Hubbard ST or PreTracker song was silent,
+ * 2026-12-24: a key on an instrument of a Psycle, StoneTracker, MusicMaker, TFM Music Maker, Euphony, Rob Hubbard ST, PreTracker or Music Assembler song was silent,
  * their players have no note-on. A key now plays a copy of the song that holds one note: WholeSongKeyboardSynth -> the key engine -> the real worklet and wasm.
  */
 import { describe, it, expect, beforeAll, vi } from 'vitest';
@@ -16,6 +16,10 @@ import { BeRoTrackerEngine } from '../berotracker/BeRoTrackerEngine';
 import { BeRoTrackerKeyEngine } from '../berotracker/BeRoTrackerKeyEngine';
 import { PreTrackerEngine, preTrackerTransform } from '../pretracker/PreTrackerEngine';
 import { PreTrackerKeyEngine } from '../pretracker/PreTrackerKeyEngine';
+import { MaEngine } from '../ma/MaEngine';
+import { MaKeyEngine } from '../ma/MaKeyEngine';
+import { loadMaModule, MA_PAL_CLOCK, MA_PERIODS } from '../../lib/import/formats/maModule';
+import { MA_FILES } from './maOracle';
 import { RobHubbardSTKeyEngine } from '../robhubbardst/RobHubbardSTKeyEngine';
 import { withoutWorkerLocation } from '@engine/wasm/WASMSingletonBase';
 import { hasWholeSongKeyboard, WholeSongKeyboardSynth } from '../wholeSongKeyboard/WholeSongKeyboardSynth';
@@ -75,6 +79,14 @@ const PRT = `${SONGS}/pretracker/the little things.prt`;
 const PRETRACKER: Row = { type: 'PreTrackerSynth', dir: 'pretracker', stem: 'PreTracker', wasmStem: 'Pretracker', transform: preTrackerTransform,
   fixedPitch: [4], // its step bytes 5B 62 59 have bit 0x40, the player's inst_pitch_pinned
   instruments: Array.from({ length: new Uint8Array(songBuffer(PRT))[0x40] }, (_, i) => i + 1), store: () => ({ preTrackerFileData: songBuffer(PRT) }) };
+/** The first song of the corpus with the most synthesis waves (2 to 128 words): these have no sample for a Sampler. An attack of 0 never gets loud (thanatos.ma, 1). */
+const MA = MA_FILES.map((path) => {
+  const file = songBuffer(path);
+  const m = loadMaModule(new Uint8Array(file))!;
+  const words = (i: number) => m.samples[m.instruments[i].sampleNumber]?.lengthWords ?? 0;
+  return { path, file, words, waves: m.instruments.flatMap((_, i) => (words(i) > 1 && words(i) <= 128 && m.instruments[i].attack > 0 ? [i + 1] : [])) };
+}).reduce((a, b) => (b.waves.length > a.waves.length ? b : a));
+const MUSIC_ASSEMBLER: Row = { type: 'MusicAssemblerSynth', dir: 'ma', stem: 'Ma', instruments: MA.waves, store: () => ({ maFileData: MA.file }) };
 /** Type, worklet folder and file, what the format store holds, the instruments to press. */
 const TABLE: Row[] = [
   { type: 'CpsycleSynth', dir: 'cpsycle', stem: 'Cpsycle', instruments: [5],
@@ -91,6 +103,7 @@ const TABLE: Row[] = [
   euphony('Schumann - Traumerei/Traumerei.eup', 'Schumann - Traumerei/fmtone2.fmb', 'Schumann - Traumerei/piano.pmb'),
   ROB_HUBBARD_ST,
   PRETRACKER,
+  MUSIC_ASSEMBLER,
   T0AST,
   { ...T0AST, instruments: [9], pitch: () => fundamental() },
   BEROTRACKER,
@@ -232,6 +245,57 @@ describe('keys on whole-song players without a note-on', { timeout: 120_000 }, (
     expect(await press()).not.toEqual(asLoaded);
   });
 
+  it('a Music Assembler key leaves the song engine alone, and an instrument edit is heard on every later key', async () => {
+    row = MUSIC_ASSEMBLER;
+    MaKeyEngine.getInstance().dispose();
+    const store = row.store();
+    registerFormatStore({ getState: () => store });
+    const id = MA.waves[MA.waves.length - 1]; // not the first: the worklet once put every edit on instrument 1
+    const synth = new WholeSongKeyboardSynth(row.type);
+    synth.set('instrumentIndex', id - 1);
+    const press = async () => {
+      synth.triggerAttack('C3', undefined, 1);
+      await landed();
+      const heard = render();
+      synth.triggerRelease('C3');
+      await landed();
+      return heard;
+    };
+    const asLoaded = await press();
+    expect(MaEngine.hasInstance()).toBe(false);
+    expect(await press()).toEqual(asLoaded);
+    expect(peak(asLoaded)).toBeGreaterThan(0.01);
+    MaKeyEngine.getInstance().setInstrumentParam(id - 1, 'attack', 0);
+    for (let i = 0; i < 2; i++) expect(peak(await press())).toBe(0);
+  });
+
+  it('a Music Assembler key sounds at the pitch of the grid note', async () => {
+    row = MUSIC_ASSEMBLER;
+    MaKeyEngine.getInstance().dispose();
+    const store = row.store();
+    registerFormatStore({ getState: () => store });
+    const m = loadMaModule(new Uint8Array(MA.file))!;
+    const synth = new WholeSongKeyboardSynth(row.type);
+    const steady = MA.waves.filter((id) => { const i = m.instruments[id - 1]; return i.arpeggio === 0 && i.vibratoDelay >= 7; }); // measured before the vibrato begins
+    expect(steady.length).toBeGreaterThan(0);
+    const off: string[] = [];
+    for (const id of steady) {
+      synth.set('instrumentIndex', id - 1);
+      for (const [key, xmNote] of [['C2', 25], ['C3', 37]] as const) {
+        synth.triggerAttack(key, undefined, 1);
+        await landed();
+        const cycle = MA_PAL_CLOCK / MA_PERIODS[xmNote - 1] / (MA.words(id - 1) * 2); // one turn of the wave
+        const played = fundamental();
+        console.log(`[ma] ${MA.path} instrument ${id} ${key}: ${played.toFixed(1)} Hz, wave turns at ${cycle.toFixed(1)} Hz`);
+        const ratio = played / cycle; // a wave may hold several cycles
+        if (Math.abs(ratio / Math.max(1, Math.round(ratio)) - 1) > 0.02) off.push(`${id} ${key}: ${ratio}`);
+        synth.triggerRelease(key);
+        await landed();
+      }
+    }
+    expect(off).toEqual([]);
+  });
+
   // The player's wave is 8 bytes at four times the table period. An instrument is a list of semitones, one per tick, so its
   // keys sound at the mean of them. The third voice's wave (instruments 1 and 3) crosses zero twice in a cycle.
   it.each([[1, [0], 2], [3, [0, 4, 7], 2], [4, [0, 0, 0, 0, 12], 1]])('a key on Rob Hubbard ST instrument %i sounds at the pitch of the grid note', async (id, semitones, crossingsPerCycle) => {
@@ -281,6 +345,7 @@ describe('keys on whole-song players without a note-on', { timeout: 120_000 }, (
     ['MusicMakerSynth', 'C4', 'MusicMaker has only the notes C-1 to B-3'],
     ['TFMSynth', 'B0', 'TFM Music Maker has only the notes C-1 to B-7'],
     ['PreTrackerSynth', 'C6', 'PreTracker has only the notes C-1 to B-5'],
+    ['MusicAssemblerSynth', 'C4', 'Music Assembler has only the notes C-0 to B-3'],
     ['RobHubbardSTSynth', 'B7', 'Rob Hubbard ST has only the notes C-0 to G#5'],
   ])('%s: a key outside the range says so', (type, note, range) => {
     row = TABLE.find((r) => r.type === type)!;
