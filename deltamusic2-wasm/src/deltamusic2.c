@@ -378,12 +378,16 @@ static void dm2_sound_table_handler(Dm2Module* m, int channel_number, Dm2Channel
 
             uint8_t data = inst->table[channel->sound_table_position];
             if (data == 0xff) {
-                channel->sound_table_position = inst->table[channel->sound_table_position + 1];
+                // An edited table can end on 0xff or jump past its 48 bytes.
+                uint8_t target = channel->sound_table_position < 47 ? inst->table[channel->sound_table_position + 1] : 0;
+                channel->sound_table_position = target < 48 ? target : 0;
 
                 data = inst->table[channel->sound_table_position];
                 if (data == 0xff)
                     return;
             }
+            if (data >= m->num_waveforms)
+                return;
 
             if (channel->retrigger_sound) {
                 if (inst->sample_length > 0) {
@@ -1176,6 +1180,15 @@ float dm2_get_instrument_param(const Dm2Module* module, int inst, const char* pa
     return -1.0f;
 }
 
+/** The number behind `name` in a table parameter (`name0`, `name1`, ...), -1 when it is not one of `count`. */
+static int dm2_param_index(const char* param, const char* name, int count) {
+    size_t n = strlen(name);
+    if (strncmp(param, name, n) != 0 || param[n] < '0' || param[n] > '9') return -1;
+    int i = atoi(param + n);
+    return i < count ? i : -1;
+}
+
+/** `table0`-`table47` are the bytes of the sound table. */
 void dm2_set_instrument_param(Dm2Module* module, int inst, const char* param, float value) {
     if (!module || inst < 0 || inst >= module->num_instruments || !param || !module->instruments) return;
     Dm2Instrument* in = module->instruments[inst];
@@ -1222,6 +1235,9 @@ void dm2_set_instrument_param(Dm2Module* module, int inst, const char* param, fl
     if (strcmp(param, "vibSpeed4") == 0)   { in->vibrato_table[4].speed = b; return; }
     if (strcmp(param, "vibDelay4") == 0)   { in->vibrato_table[4].delay = b; return; }
     if (strcmp(param, "vibSustain4") == 0) { in->vibrato_table[4].sustain = b; return; }
+
+    int i = dm2_param_index(param, "table", 48);
+    if (i >= 0) in->table[i] = b;
 }
 
 size_t dm2_export(const Dm2Module* module, uint8_t* out, size_t max_size) {

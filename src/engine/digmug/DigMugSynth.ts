@@ -12,6 +12,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { DigMugEngine } from './DigMugEngine';
 import { dmNoteForKey } from './dmKeyNote';
+import { digMugParams } from './digMugParams';
 import { applyPresetToPreview, livePresetParams } from '@/engine/wholeSongKeyboard/presetBankParams';
 import { playOnKeyboardCopy, releaseOnKeyboardCopy } from '@/engine/wholeSongKeyboard/configKeyboardCopy';
 import { DEFAULT_DIGMUG } from '@/types/instrument/defaults';
@@ -41,6 +42,8 @@ export class DigMugSynth implements DevilboxSynth {
     await this.engine.ready();
   }
 
+  /** A drawn wave went to the keyboard copy: from then on its bytes go with every key, so undoing the drawing is heard too. */
+  private waveSent = false;
   private presetParams: Record<string, unknown> | null = null;
   /** A preset-bank instrument: its bank keys go onto the keyboard copy before each key. */
   setPresetParams(params: Record<string, unknown> | undefined): void { this.presetParams = params ?? null; }
@@ -58,6 +61,12 @@ export class DigMugSynth implements DevilboxSynth {
     }, (fromConfig, inst) => {
       const n = fromConfig ? 1 : this.sampleIndex;
       if (n <= 0) return;
+      if (!fromConfig) {
+        // The song's instrument as the editor shows it; the keyboard copy is made from the file.
+        const params = digMugParams(inst?.digMug, this.waveSent);
+        this.waveSent ||= Object.keys(params).some((name) => name.includes('Sample'));
+        applyPresetToPreview(this.engine, n - 1, params);
+      }
       applyPresetToPreview(this.engine, n - 1, livePresetParams(this.presetParams, inst));
       this.engine.noteOn(n, key, fromConfig ? undefined : time, this.instrumentId);
     });

@@ -19,7 +19,7 @@ import { SectionLabel, WaveformLineCanvas, BarChart } from '@components/instrume
 import { InStereo1Engine } from '@/engine/instereo1/InStereo1Engine';
 import { inStereo1Params } from '@/engine/instereo1/inStereo1Params';
 import { InStereo2Engine } from '@/engine/instereo2/InStereo2Engine';
-import { inStereo2ParamName } from '@/engine/instereo2/inStereo2Params';
+import { inStereo2ParamName, inStereo2Params } from '@/engine/instereo2/inStereo2Params';
 
 import { Button } from '../../ui/Button';
 // ── Arpeggio adapter ────────────────────────────────────────────────────────
@@ -63,7 +63,7 @@ function arpToFormatChannel(
 function makeArpCellChange(
   configRef: React.MutableRefObject<InStereo2Config>,
   tableIdx: 0 | 1 | 2,
-  onChange: (updates: Partial<InStereo2Config>) => void,
+  change: (arpeggios: InStereo2Config['arpeggios']) => void,
 ): OnCellChange {
   return (_channelIdx: number, rowIdx: number, _columnKey: string, value: number) => {
     const signed = value > 127 ? value - 256 : value;
@@ -73,7 +73,7 @@ function makeArpCellChange(
       vals[rowIdx] = signed;
       return { ...a, values: vals };
     }) as InStereo2Config['arpeggios'];
-    onChange({ ...configRef.current, arpeggios: arps });
+    change(arps);
   };
 }
 
@@ -82,7 +82,7 @@ interface InStereo2ControlsProps {
   onChange: (updates: Partial<InStereo2Config>) => void;
   /** The instrument's 0-based number in the song. */
   instrumentIndex: number;
-  /** An InStereo! 1 instrument: its song plays in its own engine. */
+  /** An InStereo! 1 instrument: its song plays in its own engine, and the controls its format has no field for are left out. */
   inStereo1?: boolean;
 }
 
@@ -155,6 +155,7 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
       </div>
 
       {/* Waveform 2 display */}
+      {!inStereo1 && (
       <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Waveform 2" />
         <WaveformLineCanvas
@@ -164,6 +165,7 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
           label="WF2"
         />
       </div>
+      )}
     </div>
   );
 
@@ -171,11 +173,11 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
 
   const adsrMarkers = useMemo(() => {
     const m: { pos: number; color: string; label?: string }[] = [];
-    if (config.sustainPoint > 0) m.push({ pos: config.sustainPoint, color: 'var(--color-warning)', label: 'S' });
+    if (!inStereo1 && config.sustainPoint > 0) m.push({ pos: config.sustainPoint, color: 'var(--color-warning)', label: 'S' });
     if (config.adsrLength > 0) m.push({ pos: config.adsrLength, color: 'var(--color-error)', label: 'L' });
-    if (config.adsrRepeat > 0) m.push({ pos: config.adsrRepeat, color: 'var(--color-success)', label: 'R' });
+    if (!inStereo1 && config.adsrRepeat > 0) m.push({ pos: config.adsrRepeat, color: 'var(--color-success)', label: 'R' });
     return m;
-  }, [config.sustainPoint, config.adsrLength, config.adsrRepeat]);
+  }, [config.sustainPoint, config.adsrLength, config.adsrRepeat, inStereo1]);
 
   const egMarkers = useMemo(() => {
     const m: { pos: number; color: string; label?: string }[] = [];
@@ -194,6 +196,7 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
             onChange={(v) => updateParam('adsrLength', Math.round(v))}
             label="Length" color={knob}
             formatValue={(v) => Math.round(v).toString()} />
+          {!inStereo1 && (<>
           <Knob value={config.adsrRepeat} min={0} max={127} step={1}
             onChange={(v) => updateParam('adsrRepeat', Math.round(v))}
             label="Repeat" color={knob}
@@ -206,6 +209,7 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
             onChange={(v) => updateParam('sustainSpeed', Math.round(v))}
             label="Sus Speed" color={knob}
             formatValue={(v) => Math.round(v).toString()} />
+          </>)}
         </div>
         <div className="mt-2">
           <BarChart
@@ -236,6 +240,7 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
                   onChange={(v) => updateParam('egStartLen', Math.round(v))}
                   label="Start/Len" color={knob}
                   formatValue={(v) => Math.round(v).toString()} />
+                {!inStereo1 && (<>
                 <Knob value={config.egStopRep} min={0} max={255} step={1}
                   onChange={(v) => updateParam('egStopRep', Math.round(v))}
                   label="Stop/Rep" color={knob}
@@ -248,6 +253,7 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
                   onChange={(v) => updateParam('egSpeedDown', Math.round(v))}
                   label="Speed Dn" color={knob}
                   formatValue={(v) => Math.round(v).toString()} />
+                </>)}
               </div>
             )}
             {config.egMode === 2 && (
@@ -256,10 +262,12 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
                   onChange={(v) => updateParam('egStartLen', Math.round(v))}
                   label="Start Len" color={knob}
                   formatValue={(v) => Math.round(v).toString()} />
+                {!inStereo1 && (
                 <Knob value={config.egStopRep} min={0} max={255} step={1}
                   onChange={(v) => updateParam('egStopRep', Math.round(v))}
                   label="Stop Rep" color={knob}
                   formatValue={(v) => Math.round(v).toString()} />
+                )}
               </div>
             )}
             <div className="mt-2">
@@ -313,6 +321,7 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
       </div>
 
       {/* LFO Table */}
+      {!inStereo1 && (
       <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="LFO (Pitch Modulation)" />
         <div className="flex gap-3">
@@ -334,19 +343,32 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
           />
         </div>
       </div>
+      )}
     </div>
   );
 
   // ── ARPEGGIO TAB ──────────────────────────────────────────────────────────
+
+  const updateArpeggios = useCallback((arpeggios: InStereo2Config['arpeggios']) => {
+    const before = inStereo2Params(configRef.current);
+    const next = { ...configRef.current, arpeggios };
+    configRef.current = next;
+    onChange(next);
+    if (inStereo1 || !InStereo2Engine.hasInstance()) return;
+    const engine = InStereo2Engine.getInstance();
+    for (const [param, v] of Object.entries(inStereo2Params(next))) {
+      if (typeof v === 'number' && v !== before[param]) engine.setInstrumentParam(instrumentIndex, param, v);
+    }
+  }, [onChange, instrumentIndex, inStereo1]);
 
   const updateArpField = useCallback(
     (index: 0 | 1 | 2, field: 'length' | 'repeat', value: number) => {
       const arps = configRef.current.arpeggios.map((a, i) =>
         i === index ? { ...a, [field]: value } : { ...a },
       ) as InStereo2Config['arpeggios'];
-      onChange({ ...configRef.current, arpeggios: arps });
+      updateArpeggios(arps);
     },
-    [onChange],
+    [updateArpeggios],
   );
 
   // Memoize arpeggio format channels and cell-change handlers
@@ -359,9 +381,9 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
 
   const arpCellChanges = useMemo(() =>
     ([0, 1, 2] as const).map((tIdx) =>
-      makeArpCellChange(configRef, tIdx, onChange)
+      makeArpCellChange(configRef, tIdx, updateArpeggios)
     ),
-    [onChange],
+    [updateArpeggios],
   );
 
   const renderArpeggio = () => (
@@ -422,24 +444,26 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
     ['synthesis', 'Synthesis'],
     ['envelope', 'Envelope'],
     ['modulation', 'Modulation'],
-    ['arpeggio', 'Arpeggio'],
-  ] as const, []);
+    // The arpeggios of InStereo! 1 are one table of the song, picked by the track lines.
+    ...(inStereo1 ? [] : [['arpeggio', 'Arpeggio'] as const]),
+  ] as const, [inStereo1]);
+  const shownTab = inStereo1 && activeTab === 'arpeggio' ? 'synthesis' : activeTab;
 
   return (
     <div className="flex flex-col h-full">
       <div className="flex border-b" style={{ borderColor: dim }}>
         {tabs.map(([id, label]) => (
-          <Button variant="default" size="sm" role="tab" aria-selected={activeTab === id} key={id}
+          <Button variant="default" size="sm" role="tab" aria-selected={shownTab === id} key={id}
             onClick={() => setActiveTab(id)}
-            className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
+            className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${shownTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
           </Button>
         ))}
       </div>
-      {activeTab === 'synthesis'  && renderSynthesis()}
-      {activeTab === 'envelope'   && renderEnvelope()}
-      {activeTab === 'modulation' && renderModulation()}
-      {activeTab === 'arpeggio'   && renderArpeggio()}
+      {shownTab === 'synthesis'  && renderSynthesis()}
+      {shownTab === 'envelope'   && renderEnvelope()}
+      {shownTab === 'modulation' && renderModulation()}
+      {shownTab === 'arpeggio'   && renderArpeggio()}
     </div>
   );
 };

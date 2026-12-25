@@ -1666,6 +1666,18 @@ float is2_get_instrument_param(const Is2Module* module, int inst, const char* pa
     return -1.0f;
 }
 
+/** The number behind `name` in a table parameter (`name0`, `name1`, ...), -1 when it is not one of `count`. */
+static int is2_param_index(const char* param, const char* name, int count) {
+    size_t n = strlen(name);
+    if (strncmp(param, name, n) != 0 || param[n] < '0' || param[n] > '9') return -1;
+    int i = atoi(param + n);
+    return i < count ? i : -1;
+}
+
+/**
+ * The tables go value by value: `adsrTable0`-`127`, `lfoTable0`-`127`, `egTable0`-`127`, `waveformA0`-`255`,
+ * `waveformB0`-`255`, `arpLength0`-`2`, `arpRepeat0`-`2` and `arpValue0`-`41` (14 for each arpeggio).
+ */
 void is2_set_instrument_param(Is2Module* module, int inst, const char* param, float value) {
     if (!module || inst < 0 || inst >= module->num_instruments || !param) return;
     Is2Instrument* in = &module->instruments[inst];
@@ -1689,6 +1701,17 @@ void is2_set_instrument_param(Is2Module* module, int inst, const char* param, fl
     if (strcmp(param, "stopRep") == 0)           { in->stop_rep = v8; return; }
     if (strcmp(param, "speedUp") == 0)           { in->speed_up = v8; return; }
     if (strcmp(param, "speedDown") == 0)         { in->speed_down = v8; return; }
+
+    uint8_t b = (uint8_t)(int)value; // signed table values too
+    int i;
+    if ((i = is2_param_index(param, "adsrTable", 128)) >= 0)  { in->adsr_table[i] = b; return; }
+    if ((i = is2_param_index(param, "lfoTable", 128)) >= 0)   { in->lfo_table[i] = (int8_t)b; return; }
+    if ((i = is2_param_index(param, "egTable", 128)) >= 0)    { in->eg_table[i] = b; return; }
+    if ((i = is2_param_index(param, "waveformA", 256)) >= 0)  { in->waveform1[i] = (int8_t)b; return; }
+    if ((i = is2_param_index(param, "waveformB", 256)) >= 0)  { in->waveform2[i] = (int8_t)b; return; }
+    if ((i = is2_param_index(param, "arpLength", 3)) >= 0)    { in->arpeggios[i].length = b; return; }
+    if ((i = is2_param_index(param, "arpRepeat", 3)) >= 0)    { in->arpeggios[i].repeat = b; return; }
+    if ((i = is2_param_index(param, "arpValue", 42)) >= 0)    { in->arpeggios[i / 14].values[i % 14] = (int8_t)b; return; }
 }
 
 size_t is2_export(const Is2Module* module, uint8_t* out, size_t max_size) {

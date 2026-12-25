@@ -177,11 +177,12 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
       const newTable = new Uint8Array(configRef.current.table);
       newTable[index] = value & 0xFF;
       onChange({ table: newTable });
+      if (DeltaMusic2Engine.hasInstance()) DeltaMusic2Engine.getInstance().setInstrumentParam(instrumentIndex, `table${index}`, value & 0xFF);
       if (uadeChipRam) {
         void getEditor().writeU8(uadeChipRam.instrBase + OFF_TABLE + index, value & 0xFF);
       }
     },
-    [onChange, uadeChipRam, getEditor],
+    [onChange, uadeChipRam, getEditor, instrumentIndex],
   );
 
   // ── ENVELOPE TAB (volume table) ───────────────────────────────────────────

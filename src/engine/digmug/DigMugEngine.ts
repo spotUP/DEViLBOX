@@ -133,6 +133,7 @@ export class DigMugEngine extends WASMChannelOutputsEngine {
 
   /** Hand the worklet the song's bytes for its keyboard copy of the module. */
   previewLoad(buffer: ArrayBuffer): void {
+    this.previewParams.clear();
     this.postKey({ type: 'previewLoad', buffer });
   }
   /** Each `key` (the instrument's id in the song) has its own voice (public/shared/keyVoices.js). */
@@ -156,9 +157,13 @@ export class DigMugEngine extends WASMChannelOutputsEngine {
     this.workletNode?.port.postMessage({ type: 'setInstrumentParam', instrument, param, value });
   }
 
+  /** What the keyboard copy already has: a key sends hundreds of table values, and only the changed ones need to go. */
+  private readonly previewParams = new Map<string, number>();
   /** The same key on the keyboard copy only (a preset-bank instrument's params; the song is untouched). */
   previewSetInstrumentParam(instrument: number, param: string, value: number): void {
-    this.workletNode?.port.postMessage({ type: 'setInstrumentParam', preview: true, instrument, param, value });
+    if (!this.workletNode || this.previewParams.get(`${instrument}:${param}`) === value) return;
+    this.previewParams.set(`${instrument}:${param}`, value);
+    this.workletNode.port.postMessage({ type: 'setInstrumentParam', preview: true, instrument, param, value });
   }
 
   /** The row and song-order index the replayer is on, as the grid shows them. */

@@ -106,6 +106,12 @@ typedef struct DmInstrument {
     uint8_t effect_index;
     uint8_t source_wave1;
     uint8_t source_wave2;
+    // Editor values the format keeps in tables that instruments share. As the exporter writes them (a flat
+    // volume wave, an own arpeggio row), but for this instrument alone.
+    bool has_level;
+    uint8_t level;                 // 0-63
+    uint8_t own_arpeggio;          // 0 = none, else 1 + the arpeggio row it stands for
+    uint8_t arpeggio_steps[8];     // repeated over the 32 steps of a row
 } DmInstrument;
 
 typedef struct DmSample {
@@ -982,6 +988,7 @@ static void do_effects(DmModule* m, int channel_number) {
                     int8_t raw = m->waveforms[instr->volume][vi->volume_index];
                     int volume = -((int8_t)((uint8_t)raw + 0x81));
                     volume = (volume & 0xff) / 4;
+                    if (instr->has_level) volume = instr->level;
 
                     channel_set_amiga_volume(ch, (uint16_t)volume);
                 }
@@ -990,9 +997,10 @@ static void do_effects(DmModule* m, int channel_number) {
 
         int note = vi->last_note;
 
-        if (instr->arpeggio_number != 0) {
-            uint8_t* arp_data = m->arpeggios[instr->arpeggio_number];
-            note += arp_data[vi->arpeggio_index];
+        // The Arpeggio track effect can choose another row: that one plays as the song has it.
+        bool own_arpeggio = instr->own_arpeggio != 0 && instr->own_arpeggio - 1 == instr->arpeggio_number;
+        if (own_arpeggio || instr->arpeggio_number != 0) {
+            note += own_arpeggio ? instr->arpeggio_steps[vi->arpeggio_index & 7] : m->arpeggios[instr->arpeggio_number][vi->arpeggio_index];
 
             vi->arpeggio_index++;
             vi->arpeggio_index &= 0x1f;
@@ -1835,28 +1843,59 @@ float dm_get_instrument_param(const DmModule* module, int inst, const char* para
     return -1.0f;
 }
 
+/** The number behind `name` in a table parameter (`name0`, `name1`, ...), -1 when it is not one of `count`. */
+static int dm_param_index(const char* param, const char* name, int count) {
+    size_t n = strlen(name);
+    if (strncmp(param, name, n) != 0 || param[n] < '0' || param[n] > '9') return -1;
+    int i = atoi(param + n);
+    return i < count ? i : -1;
+}
+
+/**
+ * The fields of the 16-byte definition, and: `volumeLevel` (a flat volume, -1 = the instrument's own envelope),
+ * `ownArpeggio` (1 + the row that `arpStep0`-`7` replace, 0 = the song's rows), `wave5Sample0`-`127` (the bytes of
+ * wave 5 of the song, for every instrument that plays it) and `loopStart` (of its sample, -1 = no loop).
+ */
 void dm_set_instrument_param(DmModule* module, int inst, const char* param, float value) {
     if (!module || inst < 0 || inst >= (int)module->number_of_instruments || !param || !module->instruments) return;
     DmInstrument* in = &module->instruments[inst];
-    uint8_t b = (uint8_t)value;
+    uint8_t b = (uint8_t)(int)value;
     uint16_t v = (uint16_t)value;
+    // A wave number the module does not hold is refused: the replayer reads the wave unchecked.
+    bool wave = b < module->number_of_waveforms;
 
-    if (strcmp(param, "waveformNumber") == 0)  { in->waveform_number = b; return; }
+    if (strcmp(param, "waveformNumber") == 0)  { if (b < 32 ? wave : (uint32_t)(b - 32) < module->number_of_samples) in->waveform_number = b; return; }
     if (strcmp(param, "loopLength") == 0)       { in->loop_length = v; return; }
     if (strcmp(param, "finetune") == 0)         { in->finetune = b; return; }
     if (strcmp(param, "arpeggioNumber") == 0)   { in->arpeggio_number = b; return; }
-    if (strcmp(param, "volume") == 0)           { in->volume = b; return; }
+    if (strcmp(param, "volume") == 0)           { if (wave) in->volume = b; return; }
     if (strcmp(param, "volumeSpeed") == 0)      { in->volume_speed = b; return; }
     if (strcmp(param, "volumeLoop") == 0)       { in->volume_loop = (bool)(int)value; return; }
-    if (strcmp(param, "pitch") == 0)            { in->pitch = b; return; }
+    if (strcmp(param, "pitch") == 0)            { if (wave) in->pitch = b; return; }
     if (strcmp(param, "pitchSpeed") == 0)       { in->pitch_speed = b; return; }
     if (strcmp(param, "pitchLoop") == 0)        { in->pitch_loop = b; return; }
     if (strcmp(param, "delay") == 0)            { in->delay = b; return; }
     if (strcmp(param, "effect") == 0)           { in->effect = (DmInstrumentEffect)(int)value; return; }
     if (strcmp(param, "effectSpeed") == 0)      { in->effect_speed = b; return; }
-    if (strcmp(param, "effectIndex") == 0)      { in->effect_index = b; return; }
-    if (strcmp(param, "sourceWave1") == 0)      { in->source_wave1 = b; return; }
-    if (strcmp(param, "sourceWave2") == 0)      { in->source_wave2 = b; return; }
+    if (strcmp(param, "effectIndex") == 0)      { in->effect_index = b & 0x7f; return; }
+    if (strcmp(param, "sourceWave1") == 0)      { if (wave) in->source_wave1 = b; return; }
+    if (strcmp(param, "sourceWave2") == 0)      { if (wave) in->source_wave2 = b; return; }
+
+    if (strcmp(param, "volumeLevel") == 0)      { in->has_level = value >= 0; in->level = b > 63 ? 63 : b; return; }
+    if (strcmp(param, "ownArpeggio") == 0)      { in->own_arpeggio = b; return; }
+    if (strcmp(param, "loopStart") == 0) {
+        if (in->waveform_number < 32 || (uint32_t)(in->waveform_number - 32) >= module->number_of_samples) return;
+        DmSample* sample = &module->samples[in->waveform_number - 32];
+        sample->loop_start = value >= 0 && value < (float)sample->end_offset ? (int32_t)value : -1;
+        return;
+    }
+    int i;
+    if ((i = dm_param_index(param, "arpStep", 8)) >= 0) { in->arpeggio_steps[i] = b; return; }
+    if ((i = dm_param_index(param, "wave", 256)) >= 0) {
+        const char* sample = strstr(param, "Sample");
+        int j = sample ? dm_param_index(sample, "Sample", 128) : -1;
+        if (j >= 0 && (uint32_t)i < module->number_of_waveforms) module->waveforms[i][j] = (int8_t)b;
+    }
 }
 
 size_t dm_export(const DmModule* module, uint8_t* out, size_t max_size) {

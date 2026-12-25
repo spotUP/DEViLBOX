@@ -4,6 +4,7 @@
  * the instrument's address in the file. Formats whose engine holds only keyboard voices apply a pushed value to the
  * voices of every instrument: there the edit goes to the open instrument's config alone.
  */
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
@@ -21,7 +22,14 @@ vi.mock('@/engine/uade/UADEChipEditor', () => ({
   UADEChipEditor: class { constructor() { return new Proxy(this, { get: () => async () => new Uint8Array(256) }); } },
 }));
 // The pattern grid of the Future Composer panel starts a worker, which the test environment lacks.
-vi.mock('@components/tracker/PatternEditorCanvas', () => ({ PatternEditorCanvas: () => null }));
+vi.mock('@components/tracker/PatternEditorCanvas', () => ({
+  PatternEditorCanvas: ({ onFormatCellChange }: { onFormatCellChange?: (channel: number, row: number, column: string, value: number) => void }) =>
+    <button data-testid="cell" onClick={() => onFormatCellChange?.(0, 1, 'semitone', 37)} />,
+}));
+vi.mock('@components/common/CustomSelect', () => ({
+  CustomSelect: ({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: Array<{ value: string; label: string }> }) =>
+    <select data-testid="select" value={value} onChange={(e) => onChange(e.target.value)}>{options.map((o) => <option key={o.label} value={o.value}>{o.label}</option>)}</select>,
+}));
 
 import { SynthTypeDispatcher, type EditorMode } from '@components/instruments/editors/SynthTypeDispatcher';
 import { SynthControlsRouter } from '@components/tracker/SynthControlsRouter';
@@ -30,6 +38,8 @@ import { setDevilboxAudioContext } from '@/utils/audio-context';
 import * as defaults from '@/types/instrument/defaults';
 import { deltaMusic2Params } from '@/engine/deltamusic2/deltaMusic2Params';
 import { inStereo2Params } from '@/engine/instereo2/inStereo2Params';
+import { digMugParams } from '@/engine/digmug/digMugParams';
+import { useFormatStore } from '@/stores/useFormatStore';
 import { UADEEngine } from '@/engine/uade/UADEEngine';
 import { DeltaMusic2Engine } from '@/engine/deltamusic2/DeltaMusic2Engine';
 import { DigMugEngine } from '@/engine/digmug/DigMugEngine';
@@ -94,7 +104,7 @@ const SONGS: SongRow[] = [
     return offsets.lastIndexOf(ram.instrBase - table);
   }, params: (i) => deltaMusic2Params(i.deltaMusic2) },
   { name: 'InStereo! 2', mode: 'instereo2', synthType: 'InStereo2Synth', record: 'inStereo2', song: 'instereo!-2.0/stereo_feeling.is20', engine: InStereo2Engine, index: (ram) => (ram.instrBase - ram.sections.instTable) / 1010, samplesFirst: 6, params: (i) => inStereo2Params(i.inStereo2) },
-  { name: 'Digital Mugician', mode: 'digmug', synthType: 'DigMugSynth', record: 'digMug', song: 'digital-mugician/believe.dmu', engine: DigMugEngine, index: (ram) => (ram.instrBase - ram.sections.sampleTable) / 16 },
+  { name: 'Digital Mugician', mode: 'digmug', synthType: 'DigMugSynth', record: 'digMug', song: 'digital-mugician/believe.dmu', engine: DigMugEngine, index: (ram) => (ram.instrBase - ram.sections.sampleTable) / 16, params: (i) => digMugParams(i.digMug, true) },
   { name: 'Sonic Arranger', mode: 'sonic-arranger', synthType: 'SonicArrangerSynth', record: 'sonicArranger', song: 'sonic-arranger/almighty.sa', engine: SonicArrangerEngine, index: (ram) => (ram.instrBase - ram.sections.instTable) / 152,
     // The bundled songs hold sampled instruments only: the type word of the fifth is set to synth.
     prepare: (bytes) => { bytes[SONIC_ARRANGER_FIFTH + 1] = 1; } },
@@ -117,13 +127,77 @@ describe.each(SONGS)('$name: a panel edit goes to the open instrument', { timeou
     const { inst, index } = later!;
     const engine = running(row.engine);
     let edited = inst;
-    render(panel(row.mode, inst, (u) => { edited = { ...inst, ...u }; }));
+    const Panel = () => {
+      const [open, setOpen] = useState(inst);
+      edited = open;
+      return panel(row.mode, open, (u) => setOpen((i) => ({ ...i, ...u })));
+    };
+    render(<Panel />);
     await turnKnobs();
     const sent = engine.setInstrumentParam.mock.calls;
     expect(sent.length).toBeGreaterThan(0);
     expect([...new Set(sent.map((c) => c[0]))]).toEqual([index]);
     // The key plays the song's instrument with the same names and values as the panel sends.
     if (row.params) expect(row.params(edited)[sent.at(-1)![1] as string]).toBe(sent.at(-1)![2]);
+  });
+});
+
+const tab = (name: RegExp) => act(() => { fireEvent.click(screen.getAllByRole('tab', { name }).at(-1)!); });
+const numbers = () => Array.from(document.querySelectorAll<HTMLInputElement>('input[type=number]'));
+const enter = (input: HTMLInputElement | HTMLSelectElement, value: number) => act(() => { fireEvent.change(input, { target: { value: String(value) } }); });
+const cell = (n: number) => act(() => { fireEvent.click(screen.getAllByTestId('cell')[n]); });
+/** The parts of a panel past its first page of knobs: what to touch, and the player's names that must be sent. */
+const PAGES: Array<[string, string, (i: InstrumentConfig) => boolean, () => void, RegExp[]]> = [
+  ['Delta Music 2', 'sound table', () => true, () => {
+    for (const t of screen.getAllByRole('tab')) { act(() => { fireEvent.click(t); }); if (numbers().length >= 48) break; }
+    const input = numbers()[0];
+    enter(input, Number(input.value) === 3 ? 4 : 3);
+  }, [/^table0$/]],
+  ['InStereo! 2', 'arpeggios', () => true, () => {
+    tab(/Arpeggio/);
+    cell(1);
+    for (const input of numbers().slice(0, 2)) enter(input, Number(input.value) === 3 ? 4 : 3);
+  }, [/^arpValue15$/, /^arpLength0$/, /^arpRepeat0$/]],
+  ['Digital Mugician', 'waves and arpeggio', (i) => !!i.digMug?.waveformData, () => {
+    for (const slot of [1, 3, 4]) {
+      const select = screen.getByText(`Wave ${slot}`).parentElement!.querySelector('select')!;
+      enter(select, Number(select.value) === 1 ? 2 : 1);
+    }
+    tab(/Arpeggio/);
+    cell(0);
+    tab(/Sample/);
+    act(() => { fireEvent.click(screen.getByText('square')); });
+  }, [/^waveformNumber$/, /^sourceWave1$/, /^sourceWave2$/, /^ownArpeggio$/, /^arpStep1$/, /^wave\d+Sample\d+$/]],
+  ['Digital Mugician', 'sample loop', (i) => !!i.digMug?.pcmData, () => {
+    tab(/Sample/);
+    enter(numbers()[0], 6);
+    enter(numbers()[1], 0);
+    enter(numbers()[1], 8);
+  }, [/^loopStart$/]],
+];
+describe.each(PAGES)('%s: %s go to the song and to the key', { timeout: 60000 }, (name, _page, fits, touch, names) => {
+  it.each(DOORS)('%s', async (_door, panel) => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} });
+    const row = SONGS.find((r) => r.name === name)!;
+    const bytes = readFileSync(`public/data/songs/${row.song}`);
+    if (name === 'Digital Mugician') useFormatStore.setState({ digMugFileData: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer });
+    const { inst, index } = (await reachable(row)).filter((i) => i.index > 0 && fits(i.inst)).at(-1)!;
+    const engine = running(row.engine);
+    let edited = inst;
+    const Panel = () => {
+      const [open, setOpen] = useState(inst);
+      edited = open;
+      return panel(row.mode, open, (u) => setOpen((i) => ({ ...i, ...u })));
+    };
+    render(<Panel />);
+    await screen.findAllByTestId('knob', undefined, { timeout: 20000 });
+    touch();
+    const sent = new Map(engine.setInstrumentParam.mock.calls.map(([, param, value]) => [param as string, value as number]));
+    for (const wanted of names) expect([...sent.keys()].some((param) => wanted.test(param)), String(wanted)).toBe(true);
+    expect([...new Set(engine.setInstrumentParam.mock.calls.map((c) => c[0]))]).toEqual([index]);
+    const key = row.params!(edited);
+    for (const [param, value] of sent) if (param in key) expect(key[param], param).toBe(value);
+    vi.unstubAllGlobals();
   });
 });
 

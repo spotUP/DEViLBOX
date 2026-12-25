@@ -1,8 +1,8 @@
 // @vitest-environment node
 /**
- * With a song loaded, an edited Delta Music 1 or 2 or InStereo! 1 or 2 instrument sounded as the file had it: the key played the
+ * With a song loaded, an edited Delta Music 1 or 2, InStereo! 1 or 2 or Digital Mugician instrument sounded as the file had it: the key played the
  * song's copy of the module and the editor's values never went to that copy. An instrument nobody edited must sound
- * exactly as the file has it. The path is the app's: import, instrument factory, synth, engine class, real worklet and WASM.
+ * exactly as the file has it. An edited table must also be heard in the playing song. The path is the app's: import, instrument factory, synth, engine class, real worklet and WASM.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadSharedWorkletScripts, songBuffer, startWorklet, stereoOutputs } from './workletHarness';
@@ -15,29 +15,38 @@ vi.mock('@/utils/audio-context', async (orig) => {
 
 import { DeltaMusic1Engine } from '@/engine/deltamusic1/DeltaMusic1Engine';
 import { DeltaMusic2Engine } from '@/engine/deltamusic2/DeltaMusic2Engine';
+import { deltaMusic2Params } from '@/engine/deltamusic2/deltaMusic2Params';
+import { DigMugEngine } from '@/engine/digmug/DigMugEngine';
+import { digMugLevel, digMugParams, digMugSongWave, digMugWaveCount, withDefinitionByte } from '@/engine/digmug/digMugParams';
 import { InStereo1Engine } from '@/engine/instereo1/InStereo1Engine';
 import { InStereo2Engine } from '@/engine/instereo2/InStereo2Engine';
+import { inStereo2Params } from '@/engine/instereo2/inStereo2Params';
 import { InstrumentFactory } from '@/engine/InstrumentFactory';
 import { parseModuleToSong } from '@/lib/import/parseModuleToSong';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
-import type { InstrumentConfig } from '@/types/instrument';
+import type { DeltaMusic2Config, DigMugConfig, InStereo2Config, InstrumentConfig } from '@/types/instrument';
 
 type Values = Record<string, number | number[] | Record<string, number>[]>;
 interface Row {
-  name: string; dir: string; stem: string; engine: object; synthType: string; song: string;
-  record: 'deltaMusic1' | 'deltaMusic2' | 'inStereo1' | 'inStereo2';
-  file: 'deltaMusic1FileData' | 'deltaMusic2FileData' | 'inStereo1FileData' | 'inStereo2FileData';
+  name: string; dir: string; stem: string; engine: object; synthType: string; module: string;
+  record: 'deltaMusic1' | 'deltaMusic2' | 'inStereo1' | 'inStereo2' | 'digMug';
+  file: 'deltaMusic1FileData' | 'deltaMusic2FileData' | 'inStereo1FileData' | 'inStereo2FileData' | 'digMugFileData';
   /** How many instruments to try: some controls work on a table that only some of them fill. */
   tries?: number;
   /** A sound that passes through every stage of the player, and one changed value per control. */
   base: Values; edits: Values;
+  /** What else a control needs before it is heard. */
+  needs?: Record<string, Values>;
+  /** Tables to hear in the playing song too, as the player's own names: from the instrument record, or given here. */
+  song?: { params: (values: Values) => Record<string, unknown>; controls: string[]; base?: Record<string, number>; edits?: Record<string, Record<string, number>> };
 }
+const run = (name: string, count: number, value: (i: number) => number) => Object.fromEntries(Array.from({ length: count }, (_, i) => [`${name}${i}`, value(i)]));
 const pad = (head: number[], length: number) => [...head, ...new Array<number>(length - head.length).fill(0)];
 const ROWS: Row[] = [
   {
     name: 'Delta Music 1', dir: 'deltamusic1', stem: 'DeltaMusic1', engine: DeltaMusic1Engine, synthType: 'DeltaMusic1Synth',
-    song: 'delta-music/crusaders1.dm', record: 'deltaMusic1', file: 'deltaMusic1FileData',
+    module: 'delta-music/crusaders1.dm', record: 'deltaMusic1', file: 'deltaMusic1FileData',
     base: {
       volume: 32, attackStep: 16, attackDelay: 0, decayStep: 4, decayDelay: 2, sustain: 0, releaseStep: 2, releaseDelay: 2,
       vibratoWait: 4, vibratoStep: 3, vibratoLength: 4, bendRate: 0, portamento: 0, tableDelay: 1,
@@ -52,19 +61,21 @@ const ROWS: Row[] = [
   },
   {
     name: 'InStereo! 1', dir: 'instereo1', stem: 'InStereo1', engine: InStereo1Engine, synthType: 'InStereo1Synth',
-    song: 'instereo!/fantasi8.is', record: 'inStereo1', file: 'inStereo1FileData',
+    module: 'instereo!/fantasi8.is', record: 'inStereo1', file: 'inStereo1FileData',
     base: { volume: 40, waveformLength: 64, adsrLength: 64, egMode: 2, egStartLen: 10, vibratoDelay: 5, vibratoSpeed: 10, vibratoLevel: 40, portamentoSpeed: 0 },
     edits: { volume: 20, waveformLength: 32, adsrLength: 0, egMode: 0, egStartLen: 40, vibratoDelay: 30, vibratoSpeed: 20, vibratoLevel: 10, portamentoSpeed: 4 },
   },
   {
     name: 'Delta Music 2', dir: 'deltamusic2', stem: 'DeltaMusic2', engine: DeltaMusic2Engine, synthType: 'DeltaMusic2Synth',
-    song: 'delta-music-2/anthrox_intro.dm2', record: 'deltaMusic2', file: 'deltaMusic2FileData',
+    module: 'delta-music-2/anthrox_intro.dm2', record: 'deltaMusic2', file: 'deltaMusic2FileData',
     base: {
       volTable: [[40, 240, 4], [10, 160, 4], [10, 120, 4], [10, 80, 4], [10, 40, 4]].map(([speed, level, sustain]) => ({ speed, level, sustain })),
       vibTable: [[2, 4, 8], [2, 4, 8], [2, 4, 8], [2, 4, 8], [2, 4, 8]].map(([speed, delay, sustain]) => ({ speed, delay, sustain })),
-      pitchBend: 0,
+      pitchBend: 0, table: pad([0, 0, 0xFF, 0], 48),
     },
+    song: { params: (v) => deltaMusic2Params(v as unknown as DeltaMusic2Config), controls: ['table'] },
     edits: {
+      table: pad([1, 1, 0xFF, 0], 48),
       volTable: [[10, 100, 4], [10, 60, 4], [10, 40, 4], [10, 20, 4], [10, 10, 4]].map(([speed, level, sustain]) => ({ speed, level, sustain })),
       vibTable: [[8, 8, 2], [8, 8, 2], [8, 8, 2], [8, 8, 2], [8, 8, 2]].map(([speed, delay, sustain]) => ({ speed, delay, sustain })),
       pitchBend: 3,
@@ -72,7 +83,7 @@ const ROWS: Row[] = [
   },
   {
     name: 'InStereo! 2', dir: 'instereo2', stem: 'InStereo2', engine: InStereo2Engine, synthType: 'InStereo2Synth',
-    song: 'instereo!-2.0/spaceflight.is20', record: 'inStereo2', file: 'inStereo2FileData', tries: 12,
+    module: 'instereo!-2.0/spaceflight.is20', record: 'inStereo2', file: 'inStereo2FileData', tries: 12,
     // Sustain point and sustain speed act after a key-off in the song; a let-go key stops at once, so no key plays them.
     base: {
       volume: 40, waveformLength: 64, vibratoDelay: 5, vibratoSpeed: 10, vibratoLevel: 40, portamentoSpeed: 0,
@@ -83,12 +94,22 @@ const ROWS: Row[] = [
       volume: 20, waveformLength: 32, vibratoDelay: 30, vibratoSpeed: 20, vibratoLevel: 10, portamentoSpeed: 4,
       adsrLength: 5, adsrRepeat: 2, amfLength: 2, amfRepeat: 5,
       egMode: 0, egStartLen: 20, egStopRep: 80, egSpeedUp: 8, egSpeedDown: 255,
+      adsrTable: new Array<number>(128).fill(60), lfoTable: Array.from({ length: 128 }, (_, i) => (i % 2 ? 100 : -100)),
+      egTable: Array.from({ length: 128 }, (_, i) => (i % 2) * 90),
+      waveform1: Array.from({ length: 256 }, (_, i) => (i % 16 < 8 ? 100 : -100)), waveform2: Array.from({ length: 256 }, (_, i) => (i % 32 < 16 ? 90 : -90)),
+    },
+    // The second waveform sounds where the envelope generator holds an odd value.
+    needs: { egTable: { egMode: 2 }, waveform2: { egMode: 2, egTable: new Array<number>(128).fill(1) } },
+    // An arpeggio plays only on a track line that names it, so no key plays one.
+    song: {
+      params: (v) => inStereo2Params(v as unknown as InStereo2Config), controls: ['adsrTable', 'lfoTable', 'egTable', 'waveform1', 'waveform2'],
+      base: { ...run('arpLength', 3, () => 3), ...run('arpRepeat', 3, () => 3), ...run('arpValue', 42, (i) => i % 14) },
+      edits: { arpLength: run('arpLength', 3, () => 0), arpRepeat: run('arpRepeat', 3, () => 1), arpValue: run('arpValue', 42, (i) => (i % 14) + 5) },
     },
   },
 ];
 interface Voice { triggerAttack(note: string): void; triggerRelease(note: string): void }
 
-/** Everything the last render() sent to the player. */
 /** One instrument played on C3, then C4, then let go; `asFile`: the editor's values are kept from the player. */
 async function render(row: Row, inst: InstrumentConfig, file: ArrayBuffer, asFile = false): Promise<Float32Array> {
   vi.restoreAllMocks();
@@ -123,6 +144,23 @@ async function render(row: Row, inst: InstrumentConfig, file: ArrayBuffer, asFil
   await play(() => voice.triggerRelease('C4'), 190);
   return Float32Array.from(audio);
 }
+/** The first 40 seconds of the song, with these parameters set as the panel sets them. */
+async function playSong(row: Row, file: ArrayBuffer, sends: Array<[number, string, number]>): Promise<Float32Array> {
+  loadSharedWorkletScripts();
+  delete (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope;
+  const w = await startWorklet(row.dir, row.stem, (code) => code.replace('self.location.href', "''"));
+  await w.send({ type: 'loadModule', moduleData: file.slice(0) });
+  for (const [instrument, param, value] of sends) await w.send({ type: 'setInstrumentParam', instrument, param, value });
+  await w.send({ type: 'play' });
+  const audio = new Float32Array(15000 * 256);
+  for (let b = 0; b < 15000; b++) {
+    const out = stereoOutputs(1);
+    w.proc.process([], out);
+    audio.set(out[0][0], b * 256);
+    audio.set(out[0][1], b * 256 + 128);
+  }
+  return audio;
+}
 const difference = (a: Float32Array, b: Float32Array) => a.reduce((most, v, i) => Math.max(most, Math.abs(v - b[i])), 0);
 
 describe.each(ROWS)('$name: the key plays the instrument as the editor shows it', { timeout: 180000 }, (row) => {
@@ -130,7 +168,7 @@ describe.each(ROWS)('$name: the key plays the instrument as the editor shows it'
 
   it('an unedited song instrument sounds as the file has it, and every edited control is heard', async () => {
     (globalThis as { self?: unknown }).self = { location: { href: '' } };
-    const song = await parseModuleToSong(new File([songBuffer(`public/data/songs/${row.song}`)], row.song.split('/')[1]));
+    const song = await parseModuleToSong(new File([songBuffer(`public/data/songs/${row.module}`)], row.module.split('/')[1]));
     const file = song[row.file]!;
     const reach = song.instruments.filter((i) => i.synthType === row.synthType);
     expect(reach.length).toBeGreaterThan(1);
@@ -146,13 +184,99 @@ describe.each(ROWS)('$name: the key plays the instrument as the editor shows it'
     const dead = new Set(Object.keys(row.edits));
     for (const inst of wavetable) {
       const edited = (values: Values): InstrumentConfig => ({ ...inst, [row.record]: { ...inst[row.record], ...values } }) as InstrumentConfig;
-      const base = await render(row, edited(row.base), file);
+      const plain = await render(row, edited(row.base), file);
       for (const control of [...dead]) {
-        const change = difference(base, await render(row, edited({ ...row.base, [control]: row.edits[control] }), file));
+        const from = { ...row.base, ...row.needs?.[control] };
+        const base = row.needs?.[control] ? await render(row, edited(from), file) : plain;
+        const change = difference(base, await render(row, edited({ ...from, [control]: row.edits[control] }), file));
         console.log(`[MEASURED] ${row.name} instrument ${inst.id} ${control}: ${change.toFixed(4)}`);
         if (change > 0.005) dead.delete(control);
       }
     }
     expect([...dead], 'controls with no effect on the key').toEqual([]);
+  });
+});
+
+describe.each(ROWS.filter((r) => r.song))('$name: an edited table is heard in the playing song', { timeout: 180000 }, (row) => {
+  it('every table', async () => {
+    const file = songBuffer(`public/data/songs/${row.module}`);
+    const { params, controls, base = {}, edits = {} } = row.song!;
+    const everywhere = (values: Record<string, unknown>) => Array.from({ length: 63 }, (_, i) =>
+      Object.entries(values).filter((e): e is [string, number] => typeof e[1] === 'number').map(([p, v]): [number, string, number] => [i, p, v])).flat();
+    const all: Array<[string, Record<string, unknown>, Record<string, unknown>]> = [
+      ...controls.map((c): [string, Record<string, unknown>, Record<string, unknown>] => {
+        const from = { ...row.base, ...row.needs?.[c] };
+        return [c, params(from), params({ ...from, [c]: row.edits[c] })];
+      }),
+      ...Object.entries(edits).map(([c, e]): [string, Record<string, unknown>, Record<string, unknown>] => [c, { ...params(row.base), ...base }, { ...params(row.base), ...base, ...e }]),
+    ];
+    const dead: string[] = [];
+    for (const [control, from, to] of all) {
+      const change = difference(await playSong(row, file, everywhere(from)), await playSong(row, file, everywhere(to)));
+      console.log(`[MEASURED] ${row.name} playing song ${control}: ${change.toFixed(4)}`);
+      if (change <= 0.005) dead.push(control);
+    }
+    expect(dead, 'tables with no effect on the song').toEqual([]);
+  });
+});
+
+/** One edit per control of the Digital Mugician panel, as the panel makes it; null where the instrument has no use for it. */
+const DIGMUG_EDITS: Record<string, (c: DigMugConfig, file: ArrayBuffer) => Partial<DigMugConfig> | null> = {
+  'Wave 1': (c, file) => {
+    const next = (c.native!.definition[0] + 1) % Math.min(32, digMugWaveCount(file)), wave = digMugSongWave(file, next);
+    return c.pcmData ? null : { native: withDefinitionByte(c.native!, 0, next, wave), waveformData: wave?.slice(0, c.waveformData?.length) };
+  },
+  'Wave 3': (c, file) => source(c, 12, (c.native!.definition[12] + 1) % digMugWaveCount(file)),
+  'Wave 4': (c, file) => source(c, 13, (c.native!.definition[13] + 1) % digMugWaveCount(file)),
+  'Blend Pos': (c) => source(c, 6, (c.native!.definition[6] + 40) & 0x7F),
+  'Morph Spd': (c) => source(c, 14, c.native!.definition[14] === 1 ? 9 : 1),
+  Volume: (c) => ({ volume: digMugLevel(c) > 32 ? 8 : 60 }),
+  Arpeggio: () => ({ arpTable: [0, 12, 7, 0, 12, 7, 0, 12] }),
+  'drawn wave': (c) => c.waveformData ? { waveformData: c.waveformData.map((_, i) => (i % 16 < 8 ? 100 : 156)) } : null,
+  'Loop Start': (c) => c.pcmData && c.loopLength ? { loopStart: c.loopStart ? 0 : c.pcmData.length >> 1 } : null,
+  'Loop Length': (c) => c.pcmData ? { loopLength: c.loopLength ? 0 : c.pcmData.length, loopStart: c.loopLength ? c.loopStart : 0 } : null,
+};
+/** A definition byte that only an instrument effect reads. */
+const source = (c: DigMugConfig, offset: number, value: number) =>
+  c.pcmData || !c.native!.definition[11] ? null : { native: withDefinitionByte(c.native!, offset, value) };
+
+describe('Digital Mugician: the key and the playing song have the instrument as the editor shows it', { timeout: 600000 }, () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+  it('an unedited instrument sounds as the file has it, and every control with a field is heard', async () => {
+    (globalThis as { self?: unknown }).self = { location: { href: '' } };
+    const deadOnKey = new Set(Object.keys(DIGMUG_EDITS)), deadInSong = new Set(deadOnKey);
+    for (const path of ['digital-mugician/believe.dmu', 'digital-mugician/flight.dmu', 'digital-mugician-2/cockwise.mug', 'digital-mugician-2/snickle.mug']) {
+      const row: Row = { name: 'Digital Mugician', dir: 'digmug', stem: 'DigMug', engine: DigMugEngine, synthType: 'DigMugSynth', module: path, record: 'digMug', file: 'digMugFileData', base: {}, edits: {} };
+      const song = await parseModuleToSong(new File([songBuffer(`public/data/songs/${path}`)], path.split('/')[1]));
+      const file = song.digMugFileData!;
+      const plainSong = await playSong(row, file, []);
+      expect(plainSong.some((v) => Math.abs(v) > 0.01), path).toBe(true);
+      const instruments = song.instruments.filter((i) => i.digMug?.native);
+      expect(instruments.length).toBeGreaterThan(1);
+      for (const inst of instruments) {
+        const c = inst.digMug!, before = digMugParams(c, true);
+        const plain = await render(row, inst, file);
+        expect(difference(plain, await render(row, inst, file, true)), `${path} unedited instrument ${inst.id}`).toBe(0);
+        for (const [control, edit] of Object.entries(DIGMUG_EDITS)) {
+          const updates = deadOnKey.has(control) || deadInSong.has(control) ? edit(c, file) : null;
+          if (!updates) continue;
+          const next = { ...c, ...updates };
+          if (deadOnKey.has(control)) {
+            const change = difference(plain, await render(row, { ...inst, digMug: next }, file));
+            console.log(`[MEASURED] ${path} instrument ${inst.id} key ${control}: ${change.toFixed(4)}`);
+            if (change > 0.005) deadOnKey.delete(control);
+          }
+          if (deadInSong.has(control)) {
+            const sends = Object.entries(digMugParams(next, true)).filter(([p, v]) => p in before && before[p] !== v).map(([p, v]): [number, string, number] => [c.sampleIndex! - 1, p, v]);
+            const change = difference(plainSong, await playSong(row, file, sends));
+            console.log(`[MEASURED] ${path} instrument ${inst.id} song ${control}: ${change.toFixed(4)}`);
+            if (change > 0.005) deadInSong.delete(control);
+          }
+        }
+      }
+    }
+    // Version 1 of the replayer sets the effect index to 0 at each note, so a key never starts at the edited one;
+    // no bundled version 2 song has an instrument with a wave effect.
+    expect({ key: [...deadOnKey], song: [...deadInSong] }, 'controls with no effect').toEqual({ key: ['Blend Pos'], song: [] });
   });
 });

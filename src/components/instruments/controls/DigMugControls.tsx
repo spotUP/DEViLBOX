@@ -22,6 +22,11 @@ import type { ColumnDef, FormatChannel, FormatCell, OnCellChange } from '@/compo
 import { UADEChipEditor } from '@/engine/uade/UADEChipEditor';
 import { UADEEngine } from '@/engine/uade/UADEEngine';
 import { DigMugEngine } from '@/engine/digmug/DigMugEngine';
+import {
+  digMugLevel, digMugParams, digMugSongWave, digMugWaveCount, withDefinitionByte,
+  DM_BLEND, DM_EFFECT_SPEED, DM_PITCH_SPEED, DM_SOURCE_1, DM_SOURCE_2, DM_WAVE,
+} from '@/engine/digmug/digMugParams';
+import { useFormatStore } from '@/stores/useFormatStore';
 import { writeWaveformByte } from '@/lib/jamcracker/waveformDraw';
 
 import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
@@ -119,41 +124,48 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
 
   const { accent, knob, dim, panelBg, panelStyle } = useInstrumentColors('#aaff44', { knob: '#bbff66', dim: '#1a3300' });
 
-  const upd = useCallback(<K extends keyof DigMugConfig>(key: K, value: DigMugConfig[K]) => {
-    onChange({ [key]: value } as Partial<DigMugConfig>);
-    // Push numeric params to WASM engine if running
-    if (typeof value === 'number' && DigMugEngine.hasInstance()) {
-      const paramMap: Record<string, string> = {
-        volume: 'volume', vibSpeed: 'vibSpeed', vibDepth: 'vibDepth',
-        waveBlend: 'waveBlend', waveSpeed: 'waveSpeed', arpSpeed: 'arpSpeed',
-      };
-      const wasmKey = paramMap[key as string];
-      if (wasmKey) DigMugEngine.getInstance().setInstrumentParam(instrumentIndex, wasmKey, value);
+  const songFile = useFormatStore((s) => s.digMugFileData);
+
+  /** Every edit: into the instrument, and what it changes of the replayer's own values into the playing song. */
+  const change = useCallback((updates: Partial<DigMugConfig>) => {
+    const before = digMugParams(configRef.current, true);
+    configRef.current = { ...configRef.current, ...updates };
+    onChange(updates);
+    if (!DigMugEngine.hasInstance()) return;
+    const engine = DigMugEngine.getInstance();
+    for (const [param, value] of Object.entries(digMugParams(configRef.current, true))) {
+      if (param in before && before[param] !== value) engine.setInstrumentParam(instrumentIndex, param, value);
     }
   }, [onChange, instrumentIndex]);
 
-  const updWithChipRam = useCallback(
-    (key: keyof DigMugConfig, value: number, byteOffset: number) => {
-      upd(key as Parameters<typeof upd>[0], value as Parameters<typeof upd>[1]);
-      if (uadeChipRam) {
-        void getEditor().writeU8(uadeChipRam.instrBase + byteOffset, value & 0xFF);
-      }
-    },
-    [upd, uadeChipRam, getEditor],
-  );
+  /** A control that stands for a byte of the instrument's 16-byte definition. */
+  const changeByte = useCallback((updates: Partial<DigMugConfig>, offset: number, value: number, wave?: Uint8Array) => {
+    const native = configRef.current.native;
+    change(native ? { ...updates, native: withDefinitionByte(native, offset, value, wave) } : updates);
+    if (uadeChipRam) void getEditor().writeU8(uadeChipRam.instrBase + offset, value & 0xFF);
+  }, [change, uadeChipRam, getEditor]);
 
   const updateWavetable = useCallback((slot: 0 | 1 | 2 | 3, value: number) => {
-    const wt: [number, number, number, number] = [...configRef.current.wavetable] as [number, number, number, number];
+    const { wavetable, waveformData, pcmData } = configRef.current;
+    const wt: [number, number, number, number] = [...wavetable];
     wt[slot] = value;
-    onChange({ wavetable: wt });
+    // The format has no second wave, and the wave byte of a sampled instrument holds its sample.
+    if (slot === 1 || (slot === 0 && pcmData)) { change({ wavetable: wt }); return; }
+    const wave = digMugSongWave(songFile, value);
+    changeByte(slot === 0 && wave && waveformData ? { wavetable: wt, waveformData: wave.slice(0, waveformData.length) } : { wavetable: wt },
+      slot === 0 ? DM_WAVE : slot === 2 ? DM_SOURCE_1 : DM_SOURCE_2, value, wave);
+  }, [change, changeByte, songFile]);
 
-    if (uadeChipRam) {
-      const byteOffset = slot === 0 ? 0 : slot === 2 ? 12 : slot === 3 ? 13 : -1;
-      if (byteOffset >= 0) {
-        void getEditor().writeU8(uadeChipRam.instrBase + byteOffset, value & 0xFF);
-      }
-    }
-  }, [onChange, uadeChipRam, getEditor]);
+  const definition = config.native?.definition;
+  const slotWaves = definition ? [config.wavetable[0], config.wavetable[1], definition[DM_SOURCE_1], definition[DM_SOURCE_2]] : config.wavetable;
+  const blend = definition?.[DM_BLEND] ?? config.waveBlend;
+  const waveOptions = (slot: number) => {
+    const names = definition && songFile
+      ? Array.from({ length: Math.min(digMugWaveCount(songFile), slot === 0 ? 32 : 256) }, () => 'Wave')
+      : DM_WAVES.map((w) => w.name);
+    const options = names.map((name, i) => ({ value: String(i), label: `${i}: ${name}` }));
+    return slotWaves[slot] < names.length ? options : [...options, { value: String(slotWaves[slot]), label: String(slotWaves[slot]) }];
+  };
 
   // -- MAIN TAB ---
   const renderMain = () => (
@@ -162,7 +174,7 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
         <SectionLabel color={accent} label="Wavetable Slots (4 waves)" />
         <div className="grid grid-cols-4 gap-2 mb-3">
           {([0, 1, 2, 3] as const).map((slot) => {
-            const waveIdx = config.wavetable[slot];
+            const waveIdx = slotWaves[slot];
             const waveDef = DM_WAVES[waveIdx] ?? DM_WAVES[0];
             return (
               <div key={slot} className="flex flex-col gap-1">
@@ -173,7 +185,7 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
                 <CustomSelect
                   value={String(waveIdx)}
                   onChange={(v) => updateWavetable(slot, parseInt(v))}
-                  options={DM_WAVES.map((w, i) => ({ value: String(i), label: `${i}: ${w.name}` }))}
+                  options={waveOptions(slot)}
                   className="text-[9px] font-mono border rounded px-1 py-0.5"
                   style={{ background: 'var(--color-bg)', borderColor: dim, color: accent }}
                 />
@@ -182,16 +194,16 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
           })}
         </div>
         <div className="flex gap-4">
-          <Knob value={config.waveBlend} min={0} max={63} step={1}
-            onChange={(v) => updWithChipRam('waveBlend', Math.round(v), 6)}
+          <Knob value={blend} min={0} max={127} step={1}
+            onChange={(v) => changeByte({ waveBlend: Math.round(v) }, DM_BLEND, Math.round(v))}
             label="Blend Pos" color={knob} formatValue={(v) => Math.round(v).toString()} />
-          <Knob value={config.waveSpeed} min={0} max={63} step={1}
-            onChange={(v) => updWithChipRam('waveSpeed', Math.round(v), 14)}
+          <Knob value={definition?.[DM_EFFECT_SPEED] ?? config.waveSpeed} min={0} max={255} step={1}
+            onChange={(v) => changeByte({ waveSpeed: Math.round(v) }, DM_EFFECT_SPEED, Math.round(v))}
             label="Morph Spd" color={knob} formatValue={(v) => Math.round(v).toString()} />
         </div>
         <div className="mt-2 h-3 rounded overflow-hidden" style={{ background: 'var(--color-bg-secondary)', border: `1px solid ${dim}` }}>
           <div className="h-full transition-all" style={{
-            width: `${(config.waveBlend / 63) * 100}%`,
+            width: `${(blend / 127) * 100}%`,
             background: `linear-gradient(to right, ${accent}88, ${accent})`,
           }} />
         </div>
@@ -202,14 +214,14 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
       <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Volume & Vibrato" />
         <div className="flex gap-4">
-          <Knob value={config.volume} min={0} max={64} step={1}
-            onChange={(v) => updWithChipRam('volume', Math.round(v), 2)}
+          <Knob value={digMugLevel(config)} min={0} max={64} step={1}
+            onChange={(v) => change({ volume: Math.round(v) })}
             label="Volume" color={knob} size="md" formatValue={(v) => Math.round(v).toString()} />
           <Knob value={config.vibSpeed} min={0} max={63} step={1}
-            onChange={(v) => updWithChipRam('vibSpeed', Math.round(v), 5)}
+            onChange={(v) => change({ vibSpeed: Math.round(v) })}
             label="Vib Speed" color={knob} formatValue={(v) => Math.round(v).toString()} />
           <Knob value={config.vibDepth} min={0} max={63} step={1}
-            onChange={(v) => updWithChipRam('vibDepth', Math.round(v), 7)}
+            onChange={(v) => change({ vibDepth: Math.round(v) })}
             label="Vib Depth" color={knob} formatValue={(v) => Math.round(v).toString()} />
         </div>
       </div>
@@ -295,8 +307,8 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
       lastIdxRef.current,
     );
     lastIdxRef.current = idx;
-    onChange({ waveformData: next });
-  }, [onChange]);
+    change({ waveformData: next });
+  }, [change]);
 
   const handleWavePointerDown = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!configRef.current.waveformData) return;
@@ -335,8 +347,8 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
       }
       out[i] = v < 0 ? v + 256 : v;
     }
-    onChange({ waveformData: out });
-  }, [onChange]);
+    change({ waveformData: out });
+  }, [change]);
 
   // --- Draw the PCM read-only preview ---
   const drawPcm = useCallback(() => {
@@ -418,14 +430,14 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
   const updateLoopStart = useCallback((raw: number) => {
     const max = configRef.current.pcmData?.length ?? 0;
     const v = Math.max(0, Math.min(max, Math.floor(raw)));
-    onChange({ loopStart: v });
-  }, [onChange]);
+    change({ loopStart: v });
+  }, [change]);
   const updateLoopLength = useCallback((raw: number) => {
     const max = configRef.current.pcmData?.length ?? 0;
     const start = configRef.current.loopStart ?? 0;
     const v = Math.max(0, Math.min(Math.max(0, max - start), Math.floor(raw)));
-    onChange({ loopLength: v });
-  }, [onChange]);
+    change({ loopLength: v });
+  }, [change]);
 
   const renderSample = () => (
     <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
@@ -521,8 +533,8 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
   // -- ARPEGGIO TAB ---
   const arpChannels = useMemo(() => arpToFormatChannel(config.arpTable), [config.arpTable]);
   const arpCellChange = useMemo(
-    () => makeArpCellChange(config.arpTable, (d) => upd('arpTable', d)),
-    [config.arpTable, upd],
+    () => makeArpCellChange(config.arpTable, (d) => change({ arpTable: d })),
+    [config.arpTable, change],
   );
 
   const renderArpeggio = () => (
@@ -531,13 +543,7 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
         <div className="flex items-center justify-between mb-3">
           <SectionLabel color={accent} label="Arpeggio Speed" />
           <Knob value={config.arpSpeed} min={0} max={15} step={1}
-            onChange={(v) => {
-              const val = Math.round(v);
-              upd('arpSpeed', val);
-              if (uadeChipRam) {
-                void getEditor().writeU8(uadeChipRam.instrBase + 14, Math.round(val * 17) & 0xFF);
-              }
-            }}
+            onChange={(v) => changeByte({ arpSpeed: Math.round(v) }, DM_PITCH_SPEED, Math.round(v))}
             label="Speed" color={knob} formatValue={(v) => Math.round(v).toString()} />
         </div>
         <div style={{ flex: 1, minHeight: 120 }}>
