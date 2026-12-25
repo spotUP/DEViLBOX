@@ -266,6 +266,26 @@ export function migrateZynVolumes<I extends object>(instrument: I): I {
   return { ...instrument, zynaddsubfx: zyn };
 }
 
+/**
+ * An instrument stored outside a project (preset, instrument file, clipboard, pattern library, drum pad), brought to
+ * today's values. `schemaVersion` is the one stored with it; without one it dates from before schema 32, the first
+ * that these places stored. Every such place goes through here, so a new instrument step is added once.
+ */
+export function migrateStoredInstrument<I extends object>(instrument: I, schemaVersion: number | undefined): I {
+  return (schemaVersion ?? 0) < 32 ? migrateZynVolumes(instrument) : instrument;
+}
+
+/** For places that store bare instruments: the schema travels on the stored copy. Read it with `readStampedInstrument`. */
+export function stampInstrument<I extends object>(instrument: I): I & { schemaVersion: number } {
+  return { ...instrument, schemaVersion: CURRENT_SCHEMA };
+}
+
+/** The instrument of a stored copy: converted when it is old, without the stamp. */
+export function readStampedInstrument<I extends object>(stored: I): I {
+  const { schemaVersion, ...instrument } = stored as I & { schemaVersion?: number };
+  return migrateStoredInstrument(instrument as unknown as I, schemaVersion);
+}
+
 type NoteColumnPatterns = Array<{ channels: Array<{ rows: Array<Record<string, unknown> | undefined> }> }>;
 
 /**

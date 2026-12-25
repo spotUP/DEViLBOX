@@ -20,7 +20,9 @@ import { writeNKSF } from '@/midi/performance/NKSFileFormat';
 import { pushToCloud } from '@/lib/cloudSync';
 import { SYNC_KEYS } from '@/hooks/useCloudSync';
 import { harvestNewPresets, presetFingerprint } from '@/lib/presets/harvestSongPresets';
+import { CURRENT_SCHEMA } from '@/lib/persistence/migrations';
 import { migrateUserPresetsV3 } from '@/lib/persistence/migrations/userPresetsV3';
+import { migrateUserPreset, migrateUserPresetsV4 } from '@/lib/persistence/migrations/userPresetsV4';
 
 /** Cap on auto-harvested song presets kept in localStorage (oldest evicted). */
 const RIPPED_PRESET_CAP = 500;
@@ -49,6 +51,8 @@ export interface UserPreset {
   /** Optional: cloud-synced and pre-v3 data may lack it. */
   origin?: 'user' | 'import' | 'ripped';
   attribution?: PresetAttribution;
+  /** The schema (persistence/migrations CURRENT_SCHEMA) `config` was saved with; absent in presets from before schema 32. */
+  schemaVersion?: number;
 }
 
 interface PresetStore {
@@ -112,6 +116,7 @@ export const usePresetStore = create<PresetStore>()(
             updatedAt: Date.now(),
             origin: 'user',
             attribution: {},
+            schemaVersion: CURRENT_SCHEMA,
             config: {
               name: instrument.name,
               type: instrument.type,
@@ -182,7 +187,7 @@ export const usePresetStore = create<PresetStore>()(
         const additions = harvestNewPresets(instruments, sourceSong, fingerprints, Date.now());
         if (additions.length === 0) return 0;
         set((state) => {
-          state.rippedPresets.push(...additions);
+          state.rippedPresets.push(...additions.map((p) => ({ ...p, schemaVersion: CURRENT_SCHEMA })));
           const overflow = state.rippedPresets.length - RIPPED_PRESET_CAP;
           if (overflow > 0) state.rippedPresets.splice(0, overflow);
         });
@@ -219,7 +224,7 @@ export const usePresetStore = create<PresetStore>()(
       // Import presets (for file loading)
       importPresets: (presets) =>
         set((state) => {
-          presets.forEach((preset) => {
+          presets.map(migrateUserPreset).forEach((preset) => {
             // Check for duplicate IDs
             const existingIndex = state.userPresets.findIndex((p) => p.id === preset.id);
             if (existingIndex !== -1) {
@@ -245,6 +250,7 @@ export const usePresetStore = create<PresetStore>()(
           config: { name: p.name, type: 'synth', ...p.config, synthType: p.synthType } as Omit<InstrumentConfig, 'id'>,
           origin: 'import',
           attribution: p.attribution,
+          schemaVersion: CURRENT_SCHEMA,
         }));
         set((state) => { state.userPresets.push(...added); });
         return added.map((p) => p.id);
@@ -330,6 +336,7 @@ export const usePresetStore = create<PresetStore>()(
                 ...presetData,
                 createdAt: Date.now(),
                 updatedAt: Date.now(),
+                schemaVersion: CURRENT_SCHEMA,
               };
               state.userPresets.push(newPreset);
             });
@@ -347,7 +354,7 @@ export const usePresetStore = create<PresetStore>()(
     })),
     {
       name: 'devilbox-user-presets',
-      version: 3,
+      version: 4,
       // v1 -> v2: drop auto-harvested rips of the retired hand-typed TMS5220
       // factory presets. Songs saved while those presets existed re-harvested
       // them ("TMS Whisper" was flat silent, "TMS Deep Drone" carried stale
@@ -364,7 +371,8 @@ export const usePresetStore = create<PresetStore>()(
               && retired.has(p.name.replace(/ \([^)]*\)$/, ''))),
           );
         }
-        return version < 3 ? migrateUserPresetsV3(state) : state;
+        if (version < 3) migrateUserPresetsV3(state);
+        return version < 4 ? migrateUserPresetsV4(state) : state;
       },
     }
   )

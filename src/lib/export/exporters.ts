@@ -20,6 +20,7 @@ import { useSF2Store, sf2PayloadOf } from '@stores/useSF2Store';
 import { useCheeseCutterStore, cheeseCutterPayloadOf } from '@stores/useCheeseCutterStore';
 import { toTypedJson, fromTypedJson } from '@/lib/persistence/typedJson';
 import { savedSongToJson } from '@/lib/song/savedSong';
+import { CURRENT_SCHEMA, migrateStoredInstrument } from '@/lib/persistence/migrations';
 
 // ── Binary FileData field names in useFormatStore ──
 // Single source of truth lives in `src/engine/formatFileDataFields.ts` and is
@@ -332,6 +333,8 @@ export interface SongExport {
 export interface SFXExport {
   format: 'devilbox-sfx';
   version: string;
+  /** See InstrumentExport. */
+  schemaVersion?: number;
   name: string;
   instrument: InstrumentConfig;
   pattern: Pattern;
@@ -349,6 +352,8 @@ export interface DbiSongInfo {
 export interface InstrumentExport {
   format: 'devilbox-instrument';
   version: string;
+  /** The project schema the instrument was saved with; absent in files from before schema 32. */
+  schemaVersion?: number;
   instrument: InstrumentConfig;
   song?: DbiSongInfo;
 }
@@ -399,6 +404,7 @@ export function exportSFX(
   const sfxData: SFXExport = {
     format: 'devilbox-sfx',
     version: APP_VERSION,
+    schemaVersion: CURRENT_SCHEMA,
     name,
     instrument,
     pattern,
@@ -417,7 +423,7 @@ export function exportSFX(
 
 /** The .dbi file text for one instrument: the one writer every .dbi (instrument export, TD-3 sidecar) uses. */
 export function instrumentToDbiJson(instrument: InstrumentConfig, prettify = false, song?: DbiSongInfo): string {
-  const instrumentData: InstrumentExport = { format: 'devilbox-instrument', version: APP_VERSION, instrument, ...(song && { song }) };
+  const instrumentData: InstrumentExport = { format: 'devilbox-instrument', version: APP_VERSION, schemaVersion: CURRENT_SCHEMA, instrument, ...(song && { song }) };
   return prettify ? JSON.stringify(instrumentData, null, 2) : JSON.stringify(instrumentData);
 }
 
@@ -465,7 +471,7 @@ export async function importSFX(file: File): Promise<SFXExport | null> {
       throw new Error('Invalid SFX format');
     }
 
-    return data;
+    return { ...data, instrument: migrateStoredInstrument(data.instrument, data.schemaVersion) };
   } catch (error) {
     console.error('Failed to import SFX:', error);
     return null;
@@ -484,7 +490,7 @@ export async function importInstrument(file: File): Promise<InstrumentExport | n
       throw new Error('Invalid instrument format');
     }
 
-    return data;
+    return { ...data, instrument: migrateStoredInstrument(data.instrument, data.schemaVersion) };
   } catch (error) {
     console.error('Failed to import instrument:', error);
     return null;

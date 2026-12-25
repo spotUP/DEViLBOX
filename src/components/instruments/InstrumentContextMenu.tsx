@@ -44,6 +44,7 @@ import { exportAsAhi } from '@lib/export/HivelyExporter';
 import { parseAhiFile } from '@lib/import/formats/HivelyParser';
 import { exportMusicLineInstrument } from '@lib/export/MusicLineExporter';
 import { parseMusicLineInstrument } from '@lib/import/formats/MusicLineParser';
+import { readStampedInstrument, stampInstrument } from '@/lib/persistence/migrations';
 import type { InstrumentConfig } from '@typedefs/instrument';
 
 /** A KlysSynth entry backed by a slot of the loaded klystrack song (the engine owns its instrument data). */
@@ -299,7 +300,7 @@ export const InstrumentContextMenu: React.FC<InstrumentContextMenuProps> = ({
         icon: <ClipboardCopy size={14} />,
         onClick: () => {
           // Store in localStorage for clipboard
-          localStorage.setItem('devilbox-instrument-clipboard', JSON.stringify(instrument));
+          localStorage.setItem('devilbox-instrument-clipboard', JSON.stringify(stampInstrument(instrument)));
         },
       },
       // Paste Settings
@@ -311,7 +312,7 @@ export const InstrumentContextMenu: React.FC<InstrumentContextMenuProps> = ({
           const clipboardData = localStorage.getItem('devilbox-instrument-clipboard');
           if (clipboardData) {
             try {
-              const sourceInstrument = JSON.parse(clipboardData);
+              const sourceInstrument = readStampedInstrument(JSON.parse(clipboardData) as InstrumentConfig);
               // Copy everything except id and name
               const { id: _id, name: _name, ...settings } = sourceInstrument;
               void _id; void _name;

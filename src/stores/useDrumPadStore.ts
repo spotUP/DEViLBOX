@@ -35,6 +35,7 @@ import {
   importConfig,
   clearDatabase,
 } from '../lib/drumpad/drumpadDB';
+import { readStampedInstrument, stampInstrument } from '../lib/persistence/migrations';
 import { mpcResample, MODEL_CONFIGS } from '../engine/mpc-resampler/MpcResamplerDSP';
 import type { MpcResampleOptions } from '../engine/mpc-resampler/MpcResamplerDSP';
 
@@ -686,7 +687,10 @@ export const useDrumPadStore = create<DrumPadStore>((set, get) => ({
       // Convert Map to Object for JSON serialization
       const programsObj: Record<string, DrumProgram> = {};
       programs.forEach((program, id) => {
-        programsObj[id] = program;
+        programsObj[id] = {
+          ...program,
+          pads: program.pads.map((p) => (p.synthConfig ? { ...p, synthConfig: stampInstrument(p.synthConfig) } : p)),
+        };
       });
 
       const state = {
@@ -739,8 +743,9 @@ export const useDrumPadStore = create<DrumPadStore>((set, get) => ({
         Object.entries(state.programs || {}).forEach(([id, program]) => {
           const prog = program as DrumProgram;
           // Apply MPC field defaults for pads loaded from older versions
-          const migratedPads = (prog.pads || []).map((p: DrumPad) => ({
+          const migratedPads = (prog.pads || []).map((p: DrumPad): DrumPad => ({
             ...p,
+            synthConfig: p.synthConfig && readStampedInstrument(p.synthConfig),
             // instrumentNote preserved as-authored — the previous C3→C4 rewrite
             // (a keyboard-row migration from years ago) broke DubSiren / Air
             // Horn / Noise Riser presets, because those synths now use C3 as

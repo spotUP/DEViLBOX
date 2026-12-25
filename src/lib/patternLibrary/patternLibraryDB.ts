@@ -4,7 +4,7 @@
  * Same connection handling as projectLibrary.ts / scoreLibrary.ts.
  */
 import { watchConnection, isConnectionLive } from '@/lib/idbConnection';
-import { patternProblem, type LibraryPattern } from './patternLibrary';
+import { fromStoredPattern, patternProblem, toStoredPattern, type LibraryPattern } from './patternLibrary';
 
 const DB_NAME = 'devilbox-pattern-library';
 /** IndexedDB layout version. The shape of one pattern is versioned by its own `schema` field. */
@@ -51,8 +51,8 @@ export async function readStoredPatterns(): Promise<LibraryPattern[]> {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
-  return (all.filter((p) => patternProblem(p) === null) as LibraryPattern[]).sort((a, b) => b.createdAt - a.createdAt);
+  return (all.filter((p) => patternProblem(p) === null) as LibraryPattern[]).map(fromStoredPattern).sort((a, b) => b.createdAt - a.createdAt);
 }
 
-export const storePatterns = (patterns: readonly LibraryPattern[]): Promise<void> => write((s) => patterns.forEach((p) => s.put(p)));
+export const storePatterns = (patterns: readonly LibraryPattern[]): Promise<void> => write((s) => patterns.forEach((p) => s.put(toStoredPattern(p))));
 export const removeStoredPattern = (id: string): Promise<void> => write((s) => s.delete(id));

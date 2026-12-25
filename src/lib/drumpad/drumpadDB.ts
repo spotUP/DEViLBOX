@@ -14,6 +14,7 @@ import type { InstrumentConfig } from '../../types/instrument/defaults';
 import type { EffectConfig } from '../../types/instrument/effects';
 import { createEmptyPad } from '../../types/drumpad';
 import { watchConnection, isConnectionLive } from '../idbConnection';
+import { readStampedInstrument, stampInstrument } from '../persistence/migrations';
 
 const DB_NAME = 'devilbox-drumpad';
 const DB_VERSION = 1;
@@ -324,7 +325,7 @@ function programToStored(program: DrumProgram): StoredProgram {
             levelOffset: l.levelOffset,
           }))
         : undefined,
-      synthConfig: pad.synthConfig,
+      synthConfig: pad.synthConfig && stampInstrument(pad.synthConfig),
       effects: pad.effects,
       presetName: pad.presetName,
     })),
@@ -356,7 +357,7 @@ function storedToProgram(
       sample: sp.sampleId ? (sampleMap.get(sp.sampleId) ?? null) : null,
       instrumentId: sp.instrumentId,
       instrumentNote: sp.instrumentNote,
-      synthConfig: sp.synthConfig,
+      synthConfig: sp.synthConfig && readStampedInstrument(sp.synthConfig),
       level: sp.level,
       tune: sp.tune,
       pan: sp.pan,

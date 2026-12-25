@@ -14,6 +14,7 @@ import { NKS_CONSTANTS } from './types';
 import { getNKSParametersForSynth, getNKS2Profile } from './synthParameterMaps';
 import { writeNKSF, parseNKSF } from './NKSFileFormat';
 import type { UserPreset, PresetCategory } from '@/stores/usePresetStore';
+import { readStampedInstrument, stampInstrument } from '@/lib/persistence/migrations';
 import {
   CATEGORY_TO_NKS_TYPE,
   getNKSTypeForSynth,
@@ -229,7 +230,7 @@ export function instrumentConfigToNKSPreset(
   };
 
   // Store the full config as a JSON blob for roundtrip
-  const configBlob = new TextEncoder().encode(JSON.stringify(config));
+  const configBlob = new TextEncoder().encode(JSON.stringify(stampInstrument(config)));
 
   // Build NKS2 profile for hierarchical navigation + PDI
   const nks2Profile = getNKS2Profile(synthType);
@@ -255,7 +256,7 @@ export function nksPresetToInstrumentConfig(
   if (preset.blob) {
     try {
       const blobText = new TextDecoder().decode(new Uint8Array(preset.blob));
-      const storedConfig = JSON.parse(blobText) as Partial<InstrumentConfig>;
+      const storedConfig = readStampedInstrument(JSON.parse(blobText) as Partial<InstrumentConfig>);
 
       // If we have a stored config, use it (but override the ID)
       if (storedConfig.synthType) {

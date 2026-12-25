@@ -10,6 +10,7 @@ import type { InstrumentChange } from '@stores/useHistoryStore';
 import type { SongCapabilities } from '@/lib/formats/songCapabilities';
 import { limitCellPatch } from '@/lib/formats/songCapabilities';
 import { toTypedJson, fromTypedJson } from '@/lib/persistence/typedJson';
+import { readStampedInstrument, stampInstrument } from '@/lib/persistence/migrations';
 
 /** Bump with a migration in readStored/parseBundle when the stored shape changes. */
 export const PATTERN_LIBRARY_SCHEMA = 1;
@@ -173,9 +174,13 @@ export function insertRefusal(entry: LibraryPattern, target: InsertTarget, caps:
   return null;
 }
 
+/** The stored form (database and bundle file): each instrument carries the schema it was saved with. */
+export const toStoredPattern = (p: LibraryPattern): LibraryPattern => ({ ...p, instruments: p.instruments.map(stampInstrument) });
+export const fromStoredPattern = (p: LibraryPattern): LibraryPattern => ({ ...p, instruments: p.instruments.map(readStampedInstrument) });
+
 /** The bundle file text for these patterns. */
 export function bundleToJson(entries: readonly LibraryPattern[]): string {
-  return JSON.stringify({ format: BUNDLE_FORMAT, schema: PATTERN_LIBRARY_SCHEMA, patterns: toTypedJson(entries) });
+  return JSON.stringify({ format: BUNDLE_FORMAT, schema: PATTERN_LIBRARY_SCHEMA, patterns: toTypedJson(entries.map(toStoredPattern)) });
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -224,5 +229,5 @@ export function parseBundle(text: string): LibraryPattern[] {
     const problem = patternProblem(p);
     if (problem) throw new Error(`The bundle is broken: pattern ${i + 1} ${problem}. Nothing was added.`);
   });
-  return (patterns as LibraryPattern[]).map((p) => ({ ...p, kind: knownKind(p.kind) }));
+  return (patterns as LibraryPattern[]).map((p) => ({ ...fromStoredPattern(p), kind: knownKind(p.kind) }));
 }
