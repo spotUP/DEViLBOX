@@ -4,7 +4,7 @@ import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useMIDIStore } from '@/stores/useMIDIStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { useNKSLibraryStore } from '@/stores/useNKSLibraryStore';
-import { buildNKSPages, getNKSParametersForSynth } from '@/midi/performance/synthParameterMaps';
+import { buildNKSPages, getNKSParametersForSynth, knobPageOf } from '@/midi/performance/synthParameterMaps';
 import { getKnobPageName } from '@/midi/knobBanks';
 import type { SynthType } from '@/types/instrument';
 import type { NKSParameter } from '@/midi/performance/types';
@@ -65,7 +65,7 @@ export class MK3InstrumentScreen implements MK2Screen {
 
     const midiState = useMIDIStore.getState();
     const pageIndex = midiState.nksKnobPage;
-    const { pageName, totalPages, params } = pageParamsForInstrument(inst.synthType as SynthType, pageIndex);
+    const { pageName, totalPages, params } = pageParamsForInstrument(knobPageOf(inst), pageIndex);
 
     leftDisplay.gradientFillRect(0, 0, MK3Display.W, MK3Display.H, MK3Display.rgb(28, 18, 12), MK3Display.rgb(4, 6, 10));
     leftDisplay.fillRect(18, 18, MK3Display.W - 36, MK3Display.H - 36, MK3Display.rgb(12, 16, 24));
@@ -106,7 +106,7 @@ export class MK3InstrumentScreen implements MK2Screen {
     const inst = useInstrumentStore.getState().currentInstrument;
     if (!inst) return Array(8).fill('');
     const pageIndex = useMIDIStore.getState().nksKnobPage;
-    const { totalPages } = pageParamsForInstrument(inst.synthType as SynthType, pageIndex);
+    const { totalPages } = pageParamsForInstrument(knobPageOf(inst), pageIndex);
     return Array.from({ length: 8 }, (_, i) => {
       if (i >= totalPages) return '';
       const name = getKnobPageName(inst.synthType as SynthType, i) || `P${i + 1}`;

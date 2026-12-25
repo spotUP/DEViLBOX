@@ -27,7 +27,10 @@ export type SIDHardwareMode = 'off' | 'asid' | 'webusb';
 
 export interface SIDHardwareStatus {
   mode: SIDHardwareMode;
+  /** Our own driver holds the board (or an ASID output is selected): register writes reach it */
   connected: boolean;
+  /** USBSID-Player holds the board and has it open (see lendBoard) */
+  heldByPlayer: boolean;
   deviceName: string | null;
   writeCount: number;
   /** Active or chosen transport: 'webusb' | 'webserial' for the USB board, 'asid', or null when off */
@@ -43,6 +46,9 @@ export interface SIDHardwareStatus {
   /** Detected SID chip info (WebUSB only) */
   detectedChips?: Array<{ slot: number; detected: boolean; type?: string }> | null;
 }
+
+/** Longest wait for USBSID-Player to close the board */
+const BOARD_RELEASE_LIMIT_MS = 5000;
 
 type StatusChangeCallback = (status: SIDHardwareStatus) => void;
 
@@ -61,6 +67,10 @@ class SIDHardwareManager {
   private flushScheduled = false;
   private asid = new ASIDMidiTransport();
   private asidPort: MIDIOutput | null = null;
+  /** Board opens and closes run one after another: two drivers must never overlap on one device */
+  private boardQueue: Promise<unknown> = Promise.resolve();
+  private playerLoans = 0;
+  private playerHasBoard: (() => boolean) | null = null;
 
   get mode(): SIDHardwareMode { return this._mode; }
   get writeCount(): number { return this._writeCount; }
@@ -69,6 +79,57 @@ class SIDHardwareManager {
     if (this._mode === 'webusb') return getUSBSIDPico().isConnected;
     if (this._mode === 'asid') return getASIDDeviceManager().isDeviceReady();
     return false;
+  }
+
+  // ─── Board Ownership ─────────────────────────────────────
+
+  private exclusive<T>(step: () => Promise<T>): Promise<T> {
+    const run = this.boardQueue.then(step);
+    this.boardQueue = run.catch(() => undefined);
+    return run;
+  }
+
+  private watchBoard(): void {
+    this.unsubUSBState ??= getUSBSIDPico().onStateChange(() => this.notifyListeners());
+  }
+
+  /**
+   * Lend the USB board to USBSID-Player, which has its own driver. Resolves when the board is
+   * free: an earlier player has released it and our driver has closed it. The mode stays.
+   * Every call needs one returnBoard().
+   */
+  lendBoard(isOpen: () => boolean): Promise<void> {
+    this.playerLoans++;
+    this.playerHasBoard = isOpen;
+    return this.exclusive(() => getUSBSIDPico().close());
+  }
+
+  /** USBSID-Player gives the board back; `released` settles when its driver has closed. */
+  returnBoard(released: Promise<unknown>): Promise<void> {
+    return this.exclusive(async () => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      // A wedged board must not block every later open.
+      const limit = new Promise((resolve) => { timer = setTimeout(resolve, BOARD_RELEASE_LIMIT_MS); });
+      await Promise.race([released.catch(() => undefined), limit]);
+      clearTimeout(timer);
+      if (--this.playerLoans > 0) return;
+      this.playerHasBoard = null;
+      if (this._mode === 'webusb') {
+        this.lastRegisters.clear();
+        // Their driver drops its queue on close: silence a note that may still sound.
+        if (await getUSBSIDPico().reconnect()) await getUSBSIDPico().resetSID();
+      }
+      this.notifyListeners();
+    });
+  }
+
+  /** USBSID-Player opened the board it was lent. */
+  playerStateChanged(): void {
+    this.notifyListeners();
+  }
+
+  private get heldByPlayer(): boolean {
+    return this._mode === 'webusb' && this.playerLoans > 0 && !!this.playerHasBoard?.();
   }
 
   // ─── Mode Management ─────────────────────────────────────
@@ -95,10 +156,9 @@ class SIDHardwareManager {
 
     if (mode === 'webusb') {
       const pico = getUSBSIDPico();
-      // Subscribe to state changes
-      this.unsubUSBState = pico.onStateChange(() => this.notifyListeners());
-      // Try reconnect to previously paired device
-      const ok = await pico.reconnect();
+      this.watchBoard();
+      // Try reconnect to previously paired device; a board lent to USBSID-Player stays there
+      const ok = await this.exclusive(async () => (this.playerLoans > 0 ? this.heldByPlayer : pico.reconnect()));
       if (ok) void this.queryDeviceInfo();
       this.notifyListeners();
       return ok;
@@ -107,6 +167,9 @@ class SIDHardwareManager {
     if (mode === 'asid') {
       const mgr = getASIDDeviceManager();
       const ok = await mgr.init();
+      // Without an output nothing would sound: the first one until the user picks another
+      const first = mgr.getDevices().find((d) => d.state === 'connected');
+      if (ok && !mgr.isDeviceReady() && first) mgr.selectDevice(first.id);
       if (ok) this.asidOutput();
       this.notifyListeners();
       return ok;
@@ -119,9 +182,8 @@ class SIDHardwareManager {
   async connectWebUSB(kind: USBTransportKind = getUSBTransportKind()): Promise<boolean> {
     const pico = getUSBSIDPico();
     if (this._mode === 'asid') await this.deactivate();
-    if (!this.unsubUSBState) {
-      this.unsubUSBState = pico.onStateChange(() => this.notifyListeners());
-    }
+    if (this.heldByPlayer && kind === getUSBTransportKind()) return true;
+    this.watchBoard();
     const ok = await pico.init(kind);
     if (ok) {
       this._mode = 'webusb';
@@ -135,8 +197,7 @@ class SIDHardwareManager {
   /** Deactivate current mode and disconnect */
   async deactivate(): Promise<void> {
     if (this._mode === 'webusb') {
-      const pico = getUSBSIDPico();
-      await pico.close();
+      await this.exclusive(() => getUSBSIDPico().close());
       if (this.unsubUSBState) {
         this.unsubUSBState();
         this.unsubUSBState = null;
@@ -366,6 +427,7 @@ class SIDHardwareManager {
     return {
       mode: this._mode,
       connected: this.isActive,
+      heldByPlayer: this.heldByPlayer,
       deviceName,
       writeCount: this._writeCount,
       transport,

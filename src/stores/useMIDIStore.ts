@@ -25,6 +25,7 @@ import { useTransportStore } from './useTransportStore';
 import { useCursorStore } from './useCursorStore';
 import { useEditorStore } from './useEditorStore';
 import { KNOB_BANKS, JOYSTICK_MAP, getKnobBankForSynth, getKnobAssignmentsForPage, getKnobPageCount, getKnobPageForSection, getKnobPageName } from '../midi/knobBanks';
+import { knobPageOf } from '../midi/performance/synthParameterMaps';
 import type { KnobAssignment } from '../midi/knobBanks';
 import { routeParameterToEngine, routeDJParameter, routeDrumPadModulation, isVocoderTalking, routeVocoderModulation } from '../midi/performance/parameterRouter';
 import { updateNKSDisplay } from '../midi/performance/AkaiMIDIProtocol';
@@ -543,8 +544,9 @@ export const useMIDIStore = create<MIDIStore>()(
                     store.setKnobBank(autoBank);
                   }
                   // NKS2: Sync knob assignments + LCD for this synth
-                  if (store.nksActiveSynthType !== targetInstrument.synthType) {
-                    store.syncKnobsToSynth(targetInstrument.synthType);
+                  const knobPage = knobPageOf(targetInstrument);
+                  if (store.nksActiveSynthType !== knobPage) {
+                    store.syncKnobsToSynth(knobPage);
                   }
 
                   const engine = getToneEngine();
@@ -945,7 +947,7 @@ export const useMIDIStore = create<MIDIStore>()(
               
               if (currentInstrument?.synthType) {
                 // Auto-apply NKS CC mappings for current synth
-                applyNKSMappingsForSynth(currentInstrument.synthType);
+                applyNKSMappingsForSynth(knobPageOf(currentInstrument));
                 console.log(`✅ [useMIDIStore] Auto-applied NKS mappings for ${currentInstrument.synthType}`);
               } else {
                 // Default to TB-303 if no instrument active

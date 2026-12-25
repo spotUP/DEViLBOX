@@ -101,7 +101,7 @@ const DUTY_ROUTE: StoredKnobRoute = { path: 'furnace.macros', valueAt: withDuty 
 export function furnaceChipRoute(id: string, { synthType, furnace }: InstrumentConfig): StoredKnobRoute | undefined {
   if (!furnace) return undefined;
   if (synthType === 'FurnaceNES' || synthType === 'FurnaceGB') return id === 'furnace.duty' ? DUTY_ROUTE : undefined;
-  const sid = synthType === 'FurnaceC64' || synthType === 'FurnaceSID6581' || synthType === 'FurnaceSID8580';
+  const sid = synthType === 'FurnaceC64' || synthType === 'FurnaceSID6581' || synthType === 'FurnaceSID8580' || synthType === 'C64SID';
   return sid && furnace.c64 ? SID_KNOB_ROUTES.get(id) : undefined;
 }
 

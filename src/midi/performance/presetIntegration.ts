@@ -11,7 +11,7 @@
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 import type { NKSPreset, NKSPresetMetadata, NKSParameter } from './types';
 import { NKS_CONSTANTS } from './types';
-import { getNKSParametersForSynth, getNKS2Profile } from './synthParameterMaps';
+import { getNKSParametersForSynth, getNKS2Profile, knobPageOf } from './synthParameterMaps';
 import { writeNKSF, parseNKSF } from './NKSFileFormat';
 import type { UserPreset, PresetCategory } from '@/stores/usePresetStore';
 import { readStampedInstrument, stampInstrument } from '@/lib/persistence/migrations';
@@ -200,7 +200,7 @@ export function instrumentConfigToNKSPreset(
   }
 ): NKSPreset {
   const synthType = config.synthType;
-  const parameters = getNKSParametersForSynth(synthType);
+  const parameters = getNKSParametersForSynth(knobPageOf(config));
   const parameterValues = extractParameterValues(config, parameters);
 
   const { types, modes } = tagsToNKSTypes(options?.tags || []);
@@ -233,7 +233,7 @@ export function instrumentConfigToNKSPreset(
   const configBlob = new TextEncoder().encode(JSON.stringify(stampInstrument(config)));
 
   // Build NKS2 profile for hierarchical navigation + PDI
-  const nks2Profile = getNKS2Profile(synthType);
+  const nks2Profile = getNKS2Profile(knobPageOf(config));
 
   return {
     metadata,

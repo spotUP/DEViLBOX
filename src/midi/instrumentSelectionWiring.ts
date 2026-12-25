@@ -10,11 +10,13 @@
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useMIDIStore } from '@/stores/useMIDIStore';
 import { getKnobBankForSynth } from './knobBanks';
+import { knobPageOf } from './performance/synthParameterMaps';
 
 let unsubscribe: (() => void) | null = null;
 
 type InstrumentState = ReturnType<typeof useInstrumentStore.getState>;
 const currentInstrument = (state: InstrumentState) => state.instruments.find(i => i.id === state.currentInstrumentId);
+const currentPage = (state: InstrumentState) => { const instrument = currentInstrument(state); return instrument && knobPageOf(instrument); };
 
 /** Show the first page of the current instrument's bank, whatever page the last instrument was left on. */
 function showBankOf(state: InstrumentState): void {
@@ -29,7 +31,7 @@ function showBankOf(state: InstrumentState): void {
     const store = useMIDIStore.getState();
     const autoBank = getKnobBankForSynth(instrument.synthType);
     if (autoBank && store.knobBank !== autoBank) store.setKnobBank(autoBank);
-    store.syncKnobsToSynth(instrument.synthType);
+    store.syncKnobsToSynth(knobPageOf(instrument));
   });
 }
 
@@ -44,7 +46,7 @@ export function setupInstrumentSelectionSync(): () => void {
     const sameInstrument = state.currentInstrumentId === prevState.currentInstrumentId
       && state.instrumentLoadVersion === prevState.instrumentLoadVersion;
     if (sameInstrument && (state.instruments === prevState.instruments
-      || currentInstrument(state)?.synthType === currentInstrument(prevState)?.synthType)) return;
+      || currentPage(state) === currentPage(prevState))) return;
     showBankOf(state);
   });
   showBankOf(useInstrumentStore.getState());

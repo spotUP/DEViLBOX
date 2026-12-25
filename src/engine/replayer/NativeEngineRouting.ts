@@ -24,6 +24,7 @@ import { uadeClassicLoad } from '../uade/uadeLoadArgs';
 import { MusicLineEngine } from '../musicline/MusicLineEngine';
 import type { KlysEngine } from '../klystrack/KlysEngine';
 import { C64SIDEngine } from '../C64SIDEngine';
+import { sidSongSpeed } from '../sidSongSpeed';
 import { SF2Engine } from '../sf2/SF2Engine';
 import { SilenceDetector } from './SilenceDetector';
 import { longestRestSeconds } from './longestRest';
@@ -1036,6 +1037,8 @@ export async function startNativeEngines(
     try {
       const audioContext = Tone.getContext().rawContext as AudioContext;
       const synthBusNode = getNativeAudioNode(toneEngine.synthBus as any);
+      const { useInstrumentStore } = await import('@stores/useInstrumentStore');
+      const sidSpeed = sidSongSpeed(useInstrumentStore.getState().instruments);
 
       // SF2 files: use SF2Engine for live editing support
       if (hasSF2Data && sf2State.descriptor && sf2State.driverCommon && sf2State.musicData) {
@@ -1051,6 +1054,7 @@ export async function startNativeEngines(
         await engine.init(audioContext, synthBusNode ?? undefined);
         sf2Engine = engine;
         c64SidEngine = engine.engine;
+        c64SidEngine.setSongSpeed(sidSpeed);
 
         const { useTransportStore } = await import('@stores/useTransportStore');
         const globalPitch = useTransportStore.getState().globalPitch ?? 0;
@@ -1067,6 +1071,7 @@ export async function startNativeEngines(
       } else {
         // Regular SID file (PSID/RSID)
         c64SidEngine = new C64SIDEngine(song.c64SidFileData);
+        c64SidEngine.setSongSpeed(sidSpeed);
         await c64SidEngine.init(audioContext, synthBusNode ?? undefined);
 
         const { useTransportStore } = await import('@stores/useTransportStore');

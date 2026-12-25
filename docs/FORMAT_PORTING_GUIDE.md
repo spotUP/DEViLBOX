@@ -588,9 +588,9 @@ The SF2View toolbar includes a `SIDHardwareToggle` that calls
 `sf2Engine.engine.enableHardwareOutput()`. The afterProcess callback on the websid
 ScriptProcessorNode reads $D400-$D418 at ~43 Hz and diff-writes to the USB-SID-Pico.
 
-The jsSID backend (used for standalone .sid playback, not SF2) has its own cycle-exact
-bridge that's more accurate but doesn't support RAM write access — so SF2 always uses
-websid for its C64SIDEngine backend.
+A standalone .sid plays on USBSID-Player while hardware output is on; that player offers no
+RAM write access, so SF2 keeps its own C64SIDEngine backend (websid when jsSID is selected
+and a USB board is on).
 
 ### Lessons Learned
 
@@ -776,17 +776,18 @@ USBSIDPico.write(chip, reg, value) → USB bulk transfer
 Real SID chip on USB-SID-Pico hardware
 ```
 
-### Two Hardware Bridges
+### Two Ways to the Board
 
-**1. jsSID cycle-exact bridge** (JSSIDEngine) — writes registers individually as
-the SID emulator produces them, with cycle timing. Most accurate. Enabled
-automatically when `sidHardwareMode === 'webusb'` in settings.
+**1. USBSID-Player** (`USPlayerEngine`): plays every standalone .sid while SID Hardware
+Output is on, whatever software engine is selected (`playbackSidEngine`). It has its own
+WebUSB, Web Serial and ASID drivers and writes cycle-exact. It borrows the USB board from
+SIDHardwareManager (`lendBoard` / `returnBoard`), because two drivers cannot hold one device.
 
-**2. C64SIDEngine register-dump bridge** — reads all 25 SID registers from
-emulated C64 RAM after each ScriptProcessorNode buffer fill (~43 Hz at 1024
-samples/44.1kHz). Diff-writes changed registers to SIDHardwareManager. Used
-by websid, tinyrsid, websidplay backends. Less precise than cycle-exact but
-more than adequate for real-time playback.
+**2. C64SIDEngine register-dump bridge**: for editor hosts (SID Factory II). It reads all 25
+SID registers from emulated C64 RAM after each ScriptProcessorNode buffer fill (~43 Hz at 1024
+samples/44.1kHz) and diff-writes changed registers to SIDHardwareManager. Used by the websid,
+tinyrsid and websidplay backends. Less precise than cycle-exact but more than adequate for
+real-time playback. jsSID has no RAM access and no board output.
 
 ### Key Implementation Details
 

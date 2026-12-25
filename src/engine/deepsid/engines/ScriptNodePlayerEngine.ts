@@ -67,6 +67,10 @@ export class ScriptNodePlayerEngine {
   private readonly forcedClock: 'PAL' | 'NTSC' | null;
   private readonly bufferSize: number;
   private voiceMask = 0x1FF; // bitmask: bit N=1 → voice N enabled
+  /** Emulated seconds per second heard (the Speed knob). */
+  private varispeed = 1;
+  /** The rate the backend renders at, read after each track start. */
+  private sourceRate = 0;
   private _originalOnaudioprocess: ((e: AudioProcessingEvent) => void) | null = null;
   /** Live channel isolation (websid): the wide producer, its router and the stem queue. */
   private voiceSplit: {
@@ -298,6 +302,8 @@ export class ScriptNodePlayerEngine {
       throw new Error(`[${this.engineType}] Failed to load SID data into WASM backend`);
     }
 
+    this.startVarispeed();
+
     // A forced clock: WebSID's emu_set_ntsc makes it the tune's clock, the track restart sets CIA / VIC / SID up on it.
     if (this.forcedClock && this.adapter?.setNTSC) {
       this.adapter.setNTSC(this.forcedClock === 'NTSC' ? 1 : 0);
@@ -373,6 +379,7 @@ export class ScriptNodePlayerEngine {
           () => console.log(`[${this.engineType}] Subsong changed to:`, subsong),
           () => console.warn(`[${this.engineType}] Failed to change subsong`),
         );
+        this.startVarispeed();
       }
     }
   }
@@ -536,6 +543,22 @@ export class ScriptNodePlayerEngine {
   }
 
   /**
+   * Play faster or slower as a tape does, tempo and pitch together: the player's resampler is told that the backend
+   * renders at a higher or lower rate than it does.
+   */
+  setVarispeed(speed: number): void {
+    this.varispeed = speed;
+    // Set directly: the player's own resetSampleRate drops what is buffered, a click on every knob step.
+    if (this.sourceRate > 0) this.adapter._transformer._inputSampleRate = this.sourceRate * speed;
+  }
+
+  /** Every track start sets the resampler back to the backend's own rate. */
+  private startVarispeed(): void {
+    this.sourceRate = this.adapter?._transformer?._inputSampleRate ?? 0;
+    this.setVarispeed(this.varispeed);
+  }
+
+  /**
    * Mute/unmute a voice — tinyrsid adapter has enableVoices(mask)
    */
   setVoiceMask(voice: number, muted: boolean): void {
@@ -684,7 +707,10 @@ export class ScriptNodePlayerEngine {
         if (table) {
           const heap16: Int16Array = mod.HEAP16;
           const bases = Array.from({ length: v }, (_, k) => (mod.HEAP32 as Int32Array)[table + k] >> 1);
-          fifo.push(frames, (ch, i) => heap16[bases[ch >> 1] + i * 2 + (ch & 1)] / 32768);
+          // As many stem frames as the player's resampler makes of the mix (the same number at speed 1).
+          const { _sampleRate: heard = 1, _inputSampleRate: rendered = 1 } = adapter._transformer ?? {};
+          const out = Math.round(frames * heard / rendered);
+          fifo.push(out, (ch, i) => heap16[bases[ch >> 1] + Math.floor(i * frames / out) * 2 + (ch & 1)] / 32768);
         }
       }
       return r;

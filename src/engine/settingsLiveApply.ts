@@ -8,11 +8,12 @@ import { useTransportStore } from '@stores/useTransportStore';
 import { getTrackerReplayer } from '@engine/TrackerReplayer';
 import { getDJEngineIfActive } from '@engine/dj/DJEngine';
 import { getActiveC64SidEngine } from '@engine/replayer/NativeEngineRouting';
+import { getSIDHardwareManager } from '@lib/sid/SIDHardwareManager';
 import { LibopenmptEngine, interpolationFilterFor } from '@engine/libopenmpt/LibopenmptEngine';
 
 type Settings = Pick<ReturnType<typeof useSettingsStore.getState>,
   'stereoSeparationMode' | 'stereoSeparation' | 'modplugSeparation' | 'headphonesMode' | 'linearInterpolation' |
-  'sidEngine' | 'sidClockSpeed' | 'sidBufferSize'>;
+  'sidEngine' | 'sidClockSpeed' | 'sidBufferSize' | 'sidHardwareMode'>;
 
 /** The parts of a replayer the separation settings reach (tracker replayer and each DJ deck). */
 export interface SeparationTarget {
@@ -25,6 +26,8 @@ export interface LiveApplyDeps {
   replayers(): SeparationTarget[];
   sidHeadphones(enabled: boolean): void;
   interpolationFilter(length: number): void;
+  /** Open or close the SID hardware output the user chose. */
+  sidHardware(mode: Settings['sidHardwareMode']): void;
   /** A SID tune is playing on an emulator chosen at play start. */
   sidPlaying(): boolean;
   /** Start the playing song again so a new emulator is built from the settings. */
@@ -32,11 +35,12 @@ export interface LiveApplyDeps {
 }
 
 /**
- * The SID emulator, its clock and its buffer are chosen when the engine is built at play start; a playing tune is
+ * The SID emulator (USBSID-Player when hardware output is on), its clock and its buffer are chosen when the engine is built at play start; a playing tune is
  * started again on the new choice (a SID tune has no position another emulator could take over).
  */
 export const sidRebuildNeeded = (s: Settings, prev: Settings): boolean =>
-  s.sidEngine !== prev.sidEngine || s.sidClockSpeed !== prev.sidClockSpeed || s.sidBufferSize !== prev.sidBufferSize;
+  s.sidEngine !== prev.sidEngine || s.sidClockSpeed !== prev.sidClockSpeed || s.sidBufferSize !== prev.sidBufferSize ||
+  s.sidHardwareMode !== prev.sidHardwareMode;
 
 export function applySettingsChange(s: Settings, prev: Settings, deps: LiveApplyDeps): void {
   if (s.stereoSeparationMode !== prev.stereoSeparationMode) for (const r of deps.replayers()) r.setStereoSeparationMode(s.stereoSeparationMode);
@@ -44,6 +48,7 @@ export function applySettingsChange(s: Settings, prev: Settings, deps: LiveApply
   if (s.modplugSeparation !== prev.modplugSeparation) for (const r of deps.replayers()) r.setModplugSeparation(s.modplugSeparation);
   if (s.headphonesMode !== prev.headphonesMode) deps.sidHeadphones(s.headphonesMode);
   if (s.linearInterpolation !== prev.linearInterpolation) deps.interpolationFilter(interpolationFilterFor(s.linearInterpolation));
+  if (s.sidHardwareMode !== prev.sidHardwareMode) deps.sidHardware(s.sidHardwareMode);
   if (sidRebuildNeeded(s, prev) && deps.sidPlaying()) void deps.restart();
 }
 
@@ -54,6 +59,11 @@ const defaultDeps: LiveApplyDeps = {
   },
   sidHeadphones: (enabled) => { try { getActiveC64SidEngine()?.setHeadphones(enabled); } catch { /* no SID engine running */ } },
   interpolationFilter: (length) => { if (LibopenmptEngine.hasInstance()) LibopenmptEngine.getInstance().setInterpolationFilter(length); },
+  sidHardware: (mode) => {
+    const manager = getSIDHardwareManager();
+    // The wizard has connected already when it stores the mode.
+    if (manager.mode !== mode) manager.setMode(mode).catch((err) => console.warn('[SIDHardware] mode change failed:', err));
+  },
   sidPlaying: () => useTransportStore.getState().isPlaying && getActiveC64SidEngine() !== null,
   restart: async () => {
     const transport = useTransportStore.getState();

@@ -73,6 +73,7 @@ export class C64SIDEngine {
   private _stereoEnhance: 'none' | 'low' | 'medium' | 'high' = 'none';
   private _headphonesEnabled = false;
   private playbackRate = 1.0; // pitch multiplier (1.0 = normal)
+  private songSpeed = 1; // the instrument's Speed knob, apart from the pitch slider and scratch above
   private dubBoost = 1.0; // dub-mode make-up gain multiplier on top of ENGINE_GAIN
 
   // Hardware SID output — reads emulated SID registers at audio-clock rate
@@ -273,6 +274,7 @@ export class C64SIDEngine {
       const engineGain = ENGINE_GAIN.jssid;
       (this.engine as JSSIDEngine).setVolume(this.masterVolume * engineGain);
     }
+    this.restoreSpeed();
   }
 
   /**
@@ -390,6 +392,7 @@ export class C64SIDEngine {
   setSubsong(subsong: number): void {
     if (this.engine) {
       this.engine.setSubsong(subsong);
+      this.restoreSpeed();
     }
   }
 
@@ -483,10 +486,35 @@ export class C64SIDEngine {
    */
   setPlaybackRate(rate: number): void {
     this.playbackRate = Math.max(0.25, Math.min(4.0, rate));
-    // Forward to underlying engine's speed control
-    if (this.engine && 'setSpeed' in this.engine) {
-      (this.engine as any).setSpeed(this.playbackRate);
+    this.applySpeed();
+  }
+
+  /** The Speed knob of the song's C64 SID instruments, 0.25 to 4 (1 = as written). The pitch slider multiplies on top. */
+  setSongSpeed(speed: number): void {
+    this.songSpeed = Math.max(0.25, Math.min(4, speed));
+    this.applySpeed();
+  }
+
+  /** What the Speed knob does to the playing tune: 1 on a backend without a speed (the USB-SID hardware player). */
+  getSongSpeed(): number {
+    return this.engine && 'setSpeed' in this.engine ? this.songSpeed : 1;
+  }
+
+  /** Both speeds to the backend: varispeed where it has one, else one multiplier (jsSID). */
+  private applySpeed(): void {
+    const engine = this.engine;
+    if (!engine || !('setSpeed' in engine)) return;
+    if ('setVarispeed' in engine) {
+      engine.setVarispeed(this.songSpeed);
+      engine.setSpeed(this.playbackRate);
+    } else {
+      engine.setSpeed(Math.max(0.25, Math.min(4, this.playbackRate * this.songSpeed)));
     }
+  }
+
+  /** jsSID computes its frame length anew when a tune or subsong starts, which drops the speed. */
+  private restoreSpeed(): void {
+    if (this.engineType === 'jssid' && this.playbackRate * this.songSpeed !== 1) this.applySpeed();
   }
 
   /**
@@ -782,11 +810,10 @@ export class C64SIDEngine {
   // each audio-process callback (~43 Hz with a 1024-sample buffer at
   // 44.1 kHz) and forwards changed registers to SIDHardwareManager.
   //
-  // The jsSID backend has its own cycle-exact WebUSB bridge that writes
-  // registers individually as the SID emulator produces them — much
-  // more accurate. This register-dump bridge is for the other backends
-  // (websid, tinyrsid, websidplay) that don't have built-in hardware
-  // output but DO expose readRAMBlock().
+  // A .sid played with hardware output on runs on USBSID-Player, which
+  // writes the board itself, cycle-exact. This register-dump bridge is for
+  // editor hosts (SID Factory II) on the backends that expose
+  // readRAMBlock() (websid, tinyrsid, websidplay).
 
   get isHardwareOutputEnabled(): boolean { return this.hwEnabled; }
 
@@ -797,7 +824,7 @@ export class C64SIDEngine {
 
   async enableHardwareOutput(): Promise<void> {
     if (this.hwEnabled) return;
-    // jsSID and USBSID-Player write the board themselves.
+    // jsSID writes ASID itself and USBSID-Player writes the board itself.
     if (this.engineType === 'jssid' || this.engineType === 'usplayer') return;
     this.hwEnabled = true;
 

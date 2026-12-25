@@ -25,7 +25,7 @@ import { buildEffectConfigFromAvailable } from '@/lib/effects/buildEffectConfigF
 import { fxChainActions, MASTER_FX_TARGET } from '@/components/effects/fxChainTarget';
 import { useAutomationStore } from '@/stores/useAutomationStore';
 import type { EffectConfig, InstrumentConfig } from '@typedefs/instrument';
-import { getNKSParametersForSynth, MIXER_NKS_PARAMETERS, GLOBAL_NKS_PARAMETERS, DUB_NKS_PARAMETERS, DUB_CHANNEL_SEND_PARAM } from '@/midi/performance/synthParameterMaps';
+import { getNKSParametersForSynth, knobPageOf, MIXER_NKS_PARAMETERS, GLOBAL_NKS_PARAMETERS, DUB_NKS_PARAMETERS, DUB_CHANNEL_SEND_PARAM } from '@/midi/performance/synthParameterMaps';
 import { NKSSection } from '@/midi/performance/types';
 import type { NKSParameter } from '@/midi/performance/types';
 import type { SynthType } from '@typedefs/instrument';
@@ -273,7 +273,7 @@ export function getAutomatableParamsForChannel(
   const instrumentId = resolveChannelInstrumentId(channel);
   const instrument = instrumentId !== null ? useInstrumentStore.getState().getInstrument(instrumentId) : undefined;
   return [...resolveAutomationParams({
-    synthType: instrument?.synthType ?? null,
+    synthType: instrument ? knobPageOf(instrument) : null,
     editorMode: useFormatStore.getState().editorMode,
     songEngineSynthType: getSongEngineSynthType(),
     dynamicParams: knobLaneParams(instrumentId),
@@ -437,7 +437,7 @@ export function useChannelAutomationParams(channelIndex: number): {
       if (instrumentId === null) return null;
       const inst = s.instruments.find((i) => i.id === instrumentId);
       return inst ? {
-        synthType: inst.synthType, name: inst.name, macros: !!inst.modulators,
+        synthType: inst.synthType, page: knobPageOf(inst), name: inst.name, macros: !!inst.modulators,
         effects: (inst.effects ?? []).map((e) => `${e.id}:${e.type}:${instrumentFxDefs(e).length}`).join('|'),
       } : null;
     })
@@ -481,7 +481,7 @@ export function useChannelAutomationParams(channelIndex: number): {
 
     const synthType = instrumentInfo?.synthType ?? null;
     const ownParams = [...resolveAutomationParams({
-      synthType,
+      synthType: instrumentInfo?.page ?? null,
       editorMode,
       songEngineSynthType,
       // VST Bridge synths expose hundreds of params from the live instance.

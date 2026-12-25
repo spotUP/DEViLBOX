@@ -7,7 +7,7 @@
 
 import type { NKSParameter, NKSPage, NKS2PDI, NKS2Parameter, NKS2PerformanceSection, NKS2EditGroup, NKS2EditSection, NKS2SynthProfile, NKS2Navigation } from './types';
 import { NKSParameterType, NKSSection } from './types';
-import type { SynthType } from '@typedefs/instrument';
+import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 import { UADE_PARAMETER_MAP } from './uadeParameterMaps';
 import { DUB_MOVE_TABLE } from '@/engine/dub/moveTable';
 import { BRAIDS_MODEL_NAMES, BRAIDS_SETTINGS, BRAIDS_SOURCE_NAMES, DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
@@ -558,6 +558,9 @@ export const FURNACE_PSG_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'furnace.panning', name: 'Pan', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 2, isAutomatable: true },
   { id: 'furnace.noiseFreq', name: 'Noise Freq', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 0, index: 3, isAutomatable: true },
 ];
+
+/** Reaches the playing tune, and every C64SID instrument of the song shares it. */
+const C64SID_SPEED: NKSParameter = { id: 'c64sid.playbackRate', name: 'Speed', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.2, page: 0, index: 0, isAutomatable: false };
 
 // ============================================================================
 // FURNACE C64/SID PARAMETERS (deep filter + duty automation)
@@ -1707,8 +1710,8 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   // Roland D-50
   'D50': D50_NKS_PARAMETERS,
 
-  // C64 SID (alias to Furnace C64)
-  'C64SID': FURNACE_C64_NKS_PARAMETERS,
+  // C64 SID: a label of a voice of the tune, which C64SIDEngine plays. A decoded sound has C64SID_VOICE_PARAMETERS.
+  'C64SID': [C64SID_SPEED],
 
   // Module playback
   'ZxtuneSynth': ZXTUNE_NKS_PARAMETERS,
@@ -1729,10 +1732,23 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   ...STANDALONE_PAGES,
 };
 
+/** The page of a C64SID instrument with a decoded sound: a name for the page functions and displays, never a stored synth type. */
+const C64SID_VOICE_PAGE = 'C64SID Voice' as SynthType;
+const C64SID_VOICE_PARAMETERS: NKSParameter[] = [...FURNACE_C64_NKS_PARAMETERS, { ...C64SID_SPEED, index: 7 }];
+
 /**
- * Get NKS parameters for a synth type
+ * The knob page of an instrument, for every function here and in knobBanks that takes a synth type. A C64SID instrument
+ * sounds on the Furnace SID only with a `furnace` block (InstrumentFactory); without one it has no filter to turn.
+ */
+export function knobPageOf({ synthType, furnace }: Pick<InstrumentConfig, 'synthType' | 'furnace'>): SynthType {
+  return synthType === 'C64SID' && furnace ? C64SID_VOICE_PAGE : synthType;
+}
+
+/**
+ * Get NKS parameters for a synth type. With an instrument at hand, pass knobPageOf(instrument).
  */
 export function getNKSParametersForSynth(synthType: SynthType): NKSParameter[] {
+  if (synthType === C64SID_VOICE_PAGE) return C64SID_VOICE_PARAMETERS;
   return SYNTH_PARAMETER_MAPS[synthType] || GENERIC_NKS_PARAMETERS;
 }
 

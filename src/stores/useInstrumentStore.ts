@@ -55,6 +55,7 @@ import { polySynthPatch } from '@/constants/polySynthPatch';
 import { waveSabrePatchOf } from '@engine/wavesabre/waveSabreVariant';
 import { dx7SysexFromBase64 } from '@engine/dx7/dx7sysex';
 import { peekTrackerReplayer } from '@engine/TrackerReplayer';
+import { shareSidSpeed } from '@engine/sidSongSpeed';
 import { getAutomationPlayer } from '@engine/AutomationPlayer';
 import { overHeldLanes } from '@engine/automation/instrumentFxLanePlayback';
 import { startModulation } from '@engine/modulation/modulationRuntime';
@@ -569,6 +570,12 @@ export function routeEngineUpdate(
     return 'done';
   }
 
+  // C64 SID: the song plays on C64SIDEngine; its Speed knob reaches the playing tune.
+  if (inst.synthType === 'C64SID' && typeof updates.parameters?.playbackRate === 'number') {
+    peekTrackerReplayer()?.getC64SIDEngine()?.setSongSpeed(updates.parameters.playbackRate);
+    return 'done';
+  }
+
   if ((inst.synthType === 'TB303' || inst.synthType === 'Buzz3o3' || inst.synthType === 'Buzz3o3DF') && inst.tb303 && updates.tb303) {
     engine.updateTB303Parameters(id, inst.tb303);
     return 'done'; // Handled
@@ -657,7 +664,8 @@ export function routeEngineUpdate(
   }
 
   // Furnace instruments - re-encode and re-upload when parameters change
-  if (inst.synthType?.startsWith('Furnace') && inst.furnace && updates.furnace) {
+  // (a C64SID instrument with a decoded sound plays it on the Furnace SID)
+  if ((inst.synthType?.startsWith('Furnace') || inst.synthType === 'C64SID') && inst.furnace && updates.furnace) {
     engine.updateFurnaceInstrument(id, inst);
     return 'done'; // Handled
   }
@@ -1053,8 +1061,8 @@ export const useInstrumentStore = create<InstrumentStore>()(
         }).catch(() => { /* ignore if store not ready */ });
       }
       // Sync NKS knob mappings + hardware display when switching instruments
-      import('../midi/NKSAutoMapper').then(({ syncNKSToSynth }) => {
-        syncNKSToSynth(inst.synthType);
+      void Promise.all([import('../midi/NKSAutoMapper'), import('../midi/performance/synthParameterMaps')]).then(([{ syncNKSToSynth }, { knobPageOf }]) => {
+        syncNKSToSynth(knobPageOf(inst));
       }).catch(() => { /* NKS unavailable — safe to skip */ });
     },
 
@@ -1260,6 +1268,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
           if (synthTypeChanging && updates.synthType) {
             applySynthTypeDefaults(instrument, updates.synthType, !!isPresetLoad);
           }
+          if (updates.parameters) shareSidSpeed(state.instruments, instrument);
           // AProSys: the envelope points and sample records are one table of the song, so the others follow the edit.
           const shared = updates.aProSys?.envelopes && instrument.aProSys;
           if (shared) {
@@ -1480,6 +1489,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
             (inst[typedKey] as unknown) = value;
           }
         }
+        if (updates.parameters) shareSidSpeed(state.instruments, inst);
       });
     },
 

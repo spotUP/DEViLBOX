@@ -12,6 +12,7 @@ vi.mock('@engine/libopenmpt/LibopenmptEngine', () => ({
 const base = {
   stereoSeparationMode: 'modplug' as const, stereoSeparation: 25, modplugSeparation: 50, headphonesMode: false,
   linearInterpolation: true, sidEngine: 'websid' as const, sidClockSpeed: 'auto' as const, sidBufferSize: 'auto' as const,
+  sidHardwareMode: 'off' as const,
 };
 
 function makeDeps(sidPlaying = false) {
@@ -21,6 +22,7 @@ function makeDeps(sidPlaying = false) {
     replayers: () => replayers,
     sidHeadphones: vi.fn(),
     interpolationFilter: vi.fn(),
+    sidHardware: vi.fn(),
     sidPlaying: () => sidPlaying,
     restart: vi.fn(async () => {}),
   };
@@ -58,5 +60,15 @@ describe('applySettingsChange', () => {
     const idle = makeDeps(false);
     applySettingsChange({ ...base, sidEngine: 'jssid' }, base, idle.deps);
     expect(idle.deps.restart).not.toHaveBeenCalled();
+  });
+
+  it('moves a playing SID tune to the board when hardware output is turned on, and back when it is turned off', () => {
+    const { deps } = makeDeps(true);
+    applySettingsChange({ ...base, sidHardwareMode: 'webusb' }, base, deps);
+    expect(deps.sidHardware).toHaveBeenLastCalledWith('webusb');
+    expect(deps.restart).toHaveBeenCalledTimes(1);
+    applySettingsChange(base, { ...base, sidHardwareMode: 'webusb' }, deps);
+    expect(deps.sidHardware).toHaveBeenLastCalledWith('off');
+    expect(deps.restart).toHaveBeenCalledTimes(2);
   });
 });

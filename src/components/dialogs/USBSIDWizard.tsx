@@ -2,13 +2,14 @@
  * USBSIDWizard — Setup wizard for USB-SID-Pico hardware.
  *
  * Automatically shown when a USB-SID-Pico device is detected via WebUSB.
- * Guides the user through: pair → connect → set jsSID engine → play.
+ * Guides the user through: pair, connect, play. With hardware output on, .sid files play on
+ * USBSID-Player, whatever software engine is selected.
  *
  * Can also be opened manually from Settings.
  */
 
 import React, { useState, useCallback, useEffect } from 'react';
-import { X, Usb, Check, ChevronRight, Zap, Volume2, AlertTriangle } from 'lucide-react';
+import { X, Usb, Check, ChevronRight, Volume2, AlertTriangle } from 'lucide-react';
 import { useUIStore } from '@stores/useUIStore';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { SID_ENGINES } from '@engine/deepsid/DeepSIDEngineManager';
@@ -25,7 +26,7 @@ const TRANSPORT_CHOICES: { id: WizardTransport; label: string; hint: string }[] 
   { id: 'webserial', label: 'Web Serial', hint: 'Chromium, Firefox 151 and later' },
   { id: 'asid', label: 'ASID over MIDI', hint: 'Board in ASID mode, any Web MIDI browser' },
 ];
-type WizardStep = 'detect' | 'connect' | 'engine' | 'done';
+type WizardStep = 'detect' | 'connect' | 'done';
 
 export const USBSIDWizard: React.FC = () => {
   const modalOpen = useUIStore(s => s.modalOpen);
@@ -33,9 +34,6 @@ export const USBSIDWizard: React.FC = () => {
   const isOpen = modalOpen === 'usb-sid-wizard';
   useModalClose({ isOpen, onClose: () => closeModal() });
 
-  const sidEngine = useSettingsStore(s => s.sidEngine);
-  const setSidEngine = useSettingsStore(s => s.setSidEngine);
-  const sidHwMode = useSettingsStore(s => s.sidHardwareMode);
   const setSidHardwareMode = useSettingsStore(s => s.setSidHardwareMode);
 
   const [step, setStep] = useState<WizardStep>('detect');
@@ -44,6 +42,8 @@ export const USBSIDWizard: React.FC = () => {
   const [deviceName, setDeviceName] = useState<string | null>(null);
   const [firmware, setFirmware] = useState<string | null>(null);
   const [chips, setChips] = useState<Array<{ slot: number; detected: boolean; type?: string }> | null>(null);
+  /** The transport the board was really connected over */
+  const [usedTransport, setUsedTransport] = useState<WizardTransport | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Reset state when wizard opens
@@ -51,17 +51,18 @@ export const USBSIDWizard: React.FC = () => {
     if (isOpen) {
       setError(null);
       setConnecting(false);
-      // If already connected, skip to engine step
-      if (sidHwMode === 'webusb') {
+      // If already connected, skip to the last step
+      if (useSettingsStore.getState().sidHardwareMode === 'webusb') {
         import('@lib/sid/SIDHardwareManager').then(({ getSIDHardwareManager }) => {
           const mgr = getSIDHardwareManager();
           const st = mgr.getStatus();
-          if (st.connected) {
+          if (st.connected || st.heldByPlayer) {
             setConnected(true);
+            setUsedTransport(st.transport);
             setDeviceName(st.deviceName);
             setFirmware(st.firmwareVersion ?? null);
             setChips(st.detectedChips ?? null);
-            setStep('engine');
+            setStep('done');
           } else {
             setStep('detect');
           }
@@ -76,7 +77,7 @@ export const USBSIDWizard: React.FC = () => {
         setCheckingPaired(false);
       }
     }
-  }, [isOpen, sidHwMode]);
+  }, [isOpen]);
 
   // Try to auto-connect to already-paired device (no browser picker needed)
   const [needsPairing, setNeedsPairing] = useState(false);
@@ -92,13 +93,14 @@ export const USBSIDWizard: React.FC = () => {
       // Try reconnect first — uses getDevices() which needs no picker
       const ok = await mgr.setMode('webusb');
       if (ok) {
-        setConnected(true);
-        setSidHardwareMode('webusb');
         const st = mgr.getStatus();
+        setConnected(true);
+        setUsedTransport(st.transport);
+        setSidHardwareMode('webusb');
         setDeviceName(st.deviceName);
         setFirmware(st.firmwareVersion ?? null);
         setChips(st.detectedChips ?? null);
-        setStep('engine');
+        setStep('done');
       } else {
         // Device not previously paired — need the browser picker
         setNeedsPairing(true);
@@ -125,13 +127,14 @@ export const USBSIDWizard: React.FC = () => {
       const mgr = getSIDHardwareManager();
       const ok = transport === 'asid' ? await mgr.setMode('asid') : await mgr.connectWebUSB(transport);
       if (ok) {
-        setConnected(true);
-        setSidHardwareMode(transport === 'asid' ? 'asid' : 'webusb');
         const st = mgr.getStatus();
+        setConnected(true);
+        setUsedTransport(st.transport);
+        setSidHardwareMode(transport === 'asid' ? 'asid' : 'webusb');
         setDeviceName(st.deviceName);
         setFirmware(st.firmwareVersion ?? null);
         setChips(st.detectedChips ?? null);
-        setStep('engine');
+        setStep('done');
       } else {
         setError('Connection cancelled. Click the button to try again.');
       }
@@ -141,14 +144,6 @@ export const USBSIDWizard: React.FC = () => {
       setConnecting(false);
     }
   }, [setSidHardwareMode, transport]);
-
-  const handleSetEngine = useCallback(() => {
-    if (sidEngine !== 'jssid') {
-      setSidEngine('jssid');
-      notify.success('SID engine set to jsSID (hardware compatible)');
-    }
-    setStep('done');
-  }, [sidEngine, setSidEngine]);
 
   const handleFinish = useCallback(() => {
     closeModal();
@@ -185,10 +180,10 @@ export const USBSIDWizard: React.FC = () => {
 
         {/* Step indicator */}
         <div className="flex items-center gap-2 px-5 py-3 border-b border-dark-border/50 bg-dark-bgSecondary/30">
-          {(['detect', 'connect', 'engine', 'done'] as WizardStep[]).map((s, i) => {
-            const labels = ['Detect', 'Connect', 'Engine', 'Ready'];
+          {(['detect', 'connect', 'done'] as WizardStep[]).map((s, i) => {
+            const labels = ['Detect', 'Connect', 'Ready'];
             const isCurrent = s === step;
-            const isPast = ['detect', 'connect', 'engine', 'done'].indexOf(step) > i;
+            const isPast = ['detect', 'connect', 'done'].indexOf(step) > i;
             return (
               <React.Fragment key={s}>
                 {i > 0 && <div className={`flex-1 h-px ${isPast ? 'bg-accent-success' : 'bg-dark-border'}`} />}
@@ -344,7 +339,7 @@ export const USBSIDWizard: React.FC = () => {
 
               {connected ? (
                 <Button variant="ghost" size="sm"
-                  onClick={() => setStep('engine')}
+                  onClick={() => setStep('done')}
                   className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-success hover:bg-accent-success/80 text-text-inverse text-sm rounded-lg transition-colors"
                 >
                   Continue
@@ -376,60 +371,7 @@ export const USBSIDWizard: React.FC = () => {
             </>
           )}
 
-          {/* Step 3: Engine */}
-          {step === 'engine' && (
-            <>
-              <div className="text-center space-y-3">
-                <div className="w-16 h-16 rounded-full bg-accent-secondary/10 border border-accent-secondary/30 flex items-center justify-center mx-auto">
-                  <Zap className="w-8 h-8 text-accent-secondary" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-text-primary">Select SID Engine</h3>
-                  <p className="text-xs text-text-muted mt-1">
-                    Hardware output requires the <strong className="text-text-secondary">jsSID</strong> engine.
-                    It sends register writes to your USB-SID-Pico with cycle-exact timing.
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                {sidEngine === 'jssid' ? (
-                  <div className="bg-accent-success/10 border border-accent-success/30 rounded-lg p-3 flex items-center gap-3">
-                    <Check className="w-5 h-5 text-accent-success shrink-0" />
-                    <div>
-                      <p className="text-xs text-accent-success font-semibold">jsSID is already selected</p>
-                      <p className="text-[10px] text-text-muted mt-0.5">
-                        {SID_ENGINES.jssid.description}
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="bg-accent-warning/10 border border-accent-warning/30 rounded-lg p-3 flex items-start gap-3">
-                    <AlertTriangle className="w-5 h-5 text-accent-warning shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-xs text-accent-warning font-semibold">
-                        Current engine: {SID_ENGINES[sidEngine].name}
-                      </p>
-                      <p className="text-[10px] text-text-muted mt-0.5">
-                        This engine does not support hardware output. Switch to jsSID to hear
-                        music through your USB-SID-Pico.
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <Button variant="primary" size="sm"
-                onClick={handleSetEngine}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-primary hover:bg-accent-primary/80 text-text-inverse text-sm rounded-lg transition-colors"
-              >
-                {sidEngine === 'jssid' ? 'Continue' : 'Switch to jsSID & Continue'}
-                <ChevronRight size={16} />
-              </Button>
-            </>
-          )}
-
-          {/* Step 4: Done */}
+          {/* Step 3: Done */}
           {step === 'done' && (
             <>
               <div className="text-center space-y-3">
@@ -452,11 +394,11 @@ export const USBSIDWizard: React.FC = () => {
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-text-muted">Engine</span>
-                  <span className="text-text-primary font-mono">jsSID ★ HW</span>
+                  <span className="text-text-primary font-mono">{SID_ENGINES.usplayer.name}</span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-text-muted">Transport</span>
-                  <span className="text-text-primary font-mono">WebUSB (cycle-exact)</span>
+                  <span className="text-text-primary font-mono">{TRANSPORT_CHOICES.find((c) => c.id === usedTransport)?.label}</span>
                 </div>
                 {firmware && (
                   <div className="flex items-center justify-between text-xs">
@@ -468,9 +410,8 @@ export const USBSIDWizard: React.FC = () => {
 
               <div className="bg-accent-primary/10 border border-accent-primary/20 rounded-lg p-3">
                 <p className="text-[10px] text-accent-primary leading-relaxed">
-                  <strong>Tip:</strong> Audio will play through both your computer speakers and the
-                  USB-SID-Pico simultaneously. Use the SID engine settings to adjust hardware-specific
-                  options like clock rate and stereo output.
+                  <strong>Tip:</strong> .sid files now sound on the board, not on the computer speakers. To hear
+                  them on the speakers again, set SID Hardware Output to Off in Settings.
                 </p>
               </div>
 

@@ -6,13 +6,11 @@
  * Features:
  * - No WASM required
  * - ASID hardware support (Web MIDI)
- * - WebUSB hardware support (USB-SID-Pico, cycle-exact)
  * - OPL/FM chip support (SFX Sound Expander, FM-YAM)
  * - Multi-SID support (2SID/3SID/4SID)
  */
 
 import { getASIDDeviceManager } from '@lib/sid/ASIDDeviceManager';
-import { getUSBSIDPico, type ClockRateValue } from '@lib/sid/USBSIDPico';
 import { useSettingsStore } from '@stores/useSettingsStore';
 
 export interface JSSIDConfig {
@@ -47,7 +45,6 @@ export class JSSIDEngine {
   private asidEnabled = false;
   /** The MIDI output ASID register writes go to (handed to jsSID: setmidioutput). */
   private asidPort: unknown = null;
-  private webusbEnabled = false;
   private blobUrl: string | null = null;
   private voiceMask = 0x1FF; // bitmask: bit N=1 → voice N enabled (all on)
   // Per-voice output nodes — populated when initialized with external AudioContext
@@ -66,27 +63,8 @@ export class JSSIDEngine {
    */
   async init(module: any, externalCtx?: AudioContext): Promise<void> {
     this._externalCtx = externalCtx ?? null;
-    const settings = useSettingsStore.getState();
-    const hwMode = settings.sidHardwareMode;
-
-    // WebUSB mode: connect USB-SID-Pico directly
-    if (hwMode === 'webusb') {
-      const pico = getUSBSIDPico();
-      if (pico.isConnected || await pico.reconnect()) {
-        // Bridge our USBSIDPicoDevice to jsSID's global webusb object
-        this.setupWebusbBridge(pico);
-        this.webusbEnabled = true;
-        // Apply clock rate setting
-        const clockRate = settings.webusbClockRate;
-        if (clockRate >= 0 && clockRate <= 3) pico.setClock(clockRate as ClockRateValue);
-        console.log('[jsSID] WebUSB hardware enabled:', pico.deviceInfo?.productName);
-      } else {
-        console.warn('[jsSID] WebUSB enabled but device not connected, falling back to software');
-      }
-    }
-
     // ASID mode: set up MIDI output (legacy path)
-    if (hwMode === 'asid' && !this.webusbEnabled) {
+    if (useSettingsStore.getState().sidHardwareMode === 'asid') {
       const asidManager = getASIDDeviceManager();
       await asidManager.init();
       const port = asidManager.getSelectedPort();
@@ -99,13 +77,13 @@ export class JSSIDEngine {
       }
     }
     
-    // Create jsSID instance — 4th param enables WebUSB mode in jsSID
+    // Create jsSID instance — 4th param is jsSID's own USB output: off, USBSID-Player drives the board
     // 5th param: external AudioContext for per-voice output routing
     this.jsSID = new module.jsSID(
       this.config.bufferSize || 16384,
       0.0005,
       this.asidEnabled,
-      this.webusbEnabled,
+      false,
       externalCtx || null
     );
 
@@ -125,52 +103,13 @@ export class JSSIDEngine {
     // SID_model stays at its 8580 default until setmodel() is called.
     this.jsSID.setmodel?.(this.config.chipModel === '8580' ? 8580 : 6581);
 
-    const hwStatus = this.webusbEnabled ? 'WebUSB' : this.asidEnabled ? 'ASID' : 'software';
+    const hwStatus = this.asidEnabled ? 'ASID' : 'software';
     console.log('[jsSID] Initialized:', {
       title: this.jsSID.gettitle(),
       author: this.jsSID.getauthor(),
       subsongs: this.numSubsongs,
       hardware: hwStatus,
     });
-  }
-
-  /**
-   * Bridge our USBSIDPicoDevice to jsSID's global `webusb` object.
-   * jsSID calls `webusb.writeReg([cmd, addr, value])` for each SID write.
-   * We route those to our device which handles USB bulk transfers.
-   */
-  private setupWebusbBridge(pico: InstanceType<typeof import('@lib/sid/USBSIDPico').USBSIDPicoDevice>): void {
-    const win = window as any;
-
-    // jsSID expects a global `webusb` object with writeReg, connect, autoConnect, etc.
-    if (!win.webusb) win.webusb = {};
-
-    // Core write method — jsSID calls this for every SID register write
-    win.webusb.writeReg = (array: number[]) => {
-      if (!pico.isConnected || array.length < 3) return;
-      // array = [cmd_byte, chip_addr | reg, value]
-      // cmd_byte is typically 0x00 (WRITE)
-      // chip_addr = (chip * 0x20) | reg — already calculated by jsSID
-      const addr = array[1];
-      const value = array[2];
-      const chip = (addr >> 5) & 3;
-      const reg = addr & 0x1F;
-      try {
-        pico.write(chip, reg, value);
-      } catch (_err) {
-        // write() is synchronous but queues async USB transfers —
-        // errors are handled by USBSIDPico's consecutive error counter
-      }
-    };
-
-    // autoConnect — jsSID calls this during init if savedport exists
-    win.webusb.autoConnect = () => {
-      // Already connected via our device manager — no-op
-      console.log('[jsSID WebUSB] autoConnect bridged (already connected)');
-    };
-
-    // Mark WebUSB as "connected" for jsSID's internal checks
-    win.webusbconnected = true;
   }
 
   /**
@@ -498,25 +437,13 @@ export class JSSIDEngine {
       this.jsSID?.setmidioutput?.(null);
     }
 
-    if (this.webusbEnabled) {
-      // Flush any remaining buffered writes
-      getUSBSIDPico().flush();
-    }
-    
     this.jsSID = null;
   }
   
   /**
-   * Check if hardware output is currently active (ASID or WebUSB)
+   * Check if hardware output is currently active (ASID)
    */
   isASIDActive(): boolean {
-    return this.asidEnabled || this.webusbEnabled;
-  }
-
-  /**
-   * Check if WebUSB hardware is currently active
-   */
-  isWebusbActive(): boolean {
-    return this.webusbEnabled;
+    return this.asidEnabled;
   }
 }

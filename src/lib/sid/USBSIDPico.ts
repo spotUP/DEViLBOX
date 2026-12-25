@@ -8,7 +8,7 @@
  *
  * Writes are cycled writes ([0x80|n, reg, val, cyc_hi, cyc_lo]); a write with no
  * explicit flush is pushed out on the next macrotask, so callers that never flush
- * (the jsSID bridge) still reach the board.
+ * still reach the board.
  */
 
 import {

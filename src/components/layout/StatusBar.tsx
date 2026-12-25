@@ -232,7 +232,7 @@ const SIDHardwareBadge: React.FC = () => {
       const mgr = getSIDHardwareManager();
       const update = () => {
         const st = mgr.getStatus();
-        setConnected(st.connected);
+        setConnected(st.connected || st.heldByPlayer);
         if (st.writeCount !== lastWriteCountRef.current) {
           lastWriteCountRef.current = st.writeCount;
           setActive(true);

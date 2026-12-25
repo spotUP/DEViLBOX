@@ -2609,7 +2609,7 @@ export class TrackerReplayer {
     if (!this.song) return 0;
     // Approximate: each row takes (speed * 2.5 / BPM) seconds
     // In DJ mode, tempo multiplier affects tick duration
-    const effectiveBPM = this.bpm * this.tempoMultiplier;
+    const effectiveBPM = this.bpm * this.tempoMultiplier * (this.c64SidEngine?.getSongSpeed() ?? 1);
     const tickDuration = 2.5 / effectiveBPM;
     return this.totalRowsProcessed * this.speed * tickDuration * 1000;
   }
@@ -4009,7 +4009,8 @@ export class TrackerReplayer {
         // takes effect immediately for the next tick — no reset needed.
         // DJ nudge: apply temporary BPM offset for beat matching
         // Tempo multiplier: per-deck pitch slider scales BPM (DJ mode)
-        const effectiveBPM = (this.bpm + this.nudgeOffset) * this.tempoMultiplier;
+        // C64 SID: the instrument's Speed knob plays the tune faster, the rows go with it.
+        const effectiveBPM = (this.bpm + this.nudgeOffset) * this.tempoMultiplier * (this.c64SidEngine?.getSongSpeed() ?? 1);
         const tickInterval = 2.5 / effectiveBPM;
         this.nextScheduleTime += tickInterval;
       }

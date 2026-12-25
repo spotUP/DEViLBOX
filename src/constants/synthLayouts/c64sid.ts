@@ -2,7 +2,7 @@ import type { SynthPanelLayout } from '@/types/synthPanel';
 
 export const C64SID_LAYOUT: SynthPanelLayout = {
   name: 'C64 SID',
-  configKey: '',
+  configKey: 'parameters',
   sections: [
     {
       label: 'PLAYBACK',

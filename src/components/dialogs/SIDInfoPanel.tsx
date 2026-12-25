@@ -100,7 +100,7 @@ export const SIDInfoPanel: React.FC<SIDInfoPanelProps> = ({
               onChange={(v) => setSidEngine(v as SIDEngineType)}
               options={Object.values(SID_ENGINES).map(eng => ({
                 value: eng.id,
-                label: `${eng.name} — ${eng.accuracy}, ${eng.speed} (${eng.size})${eng.features.asidHardware ? ' ★ HW' : ''}`,
+                label: `${eng.name} — ${eng.accuracy}, ${eng.speed} (${eng.size})${eng.features.asidHardware ? ', hardware output' : ''}`,
               }))}
               className="flex-1 text-xs bg-dark-bgSecondary border border-accent-primary/40 rounded px-2 py-1 text-text-primary"
             />

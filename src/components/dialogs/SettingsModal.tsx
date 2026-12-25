@@ -645,9 +645,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
               </SettingsSection>
 
               <SettingsSection id="sid-hardware" title="SID Hardware Output">
-                <p className="text-text-muted text-[10px]">Route to real MOS 6581/8580 chips via USBSID-Pico (WebUSB) or ASID (MIDI). With an output on, .sid files play through USBSID-Player (usPlayer); the engine picked above plays in software only.</p>
+                <p className="text-text-muted text-[10px]">Route to real MOS 6581/8580 chips via USBSID-Pico (WebUSB or Web Serial) or ASID (MIDI). With an output on, .sid files play through USBSID-Player (usPlayer); the engine picked above plays in software only.</p>
                 {!s.webusbSupported && (
-                  <p className="text-accent-warning text-[10px]">This browser has no WebUSB. Use Chrome or Edge for USBSID-Pico, or ASID over MIDI.</p>
+                  <p className="text-accent-warning text-[10px]">This browser has no WebUSB. Use Web Serial through Set Up USBSID-Pico, a Chromium browser, or ASID over MIDI.</p>
                 )}
                 {!s.webusbConnected && (
                   <SettingRow label="USBSID-Pico" description="Guided setup of the USB device">
@@ -659,7 +659,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                     onChange={(v) => { const mode = v as 'off' | 'asid' | 'webusb'; s.setSidHardwareMode(mode); s.setAsidEnabled(mode === 'asid'); }}
                     options={[
                       { value: 'off', label: 'Off (Software Only)' },
-                      { value: 'webusb', label: 'WebUSB (Direct USB)' },
+                      { value: 'webusb', label: 'USB board (WebUSB or Web Serial)' },
                       { value: 'asid', label: 'ASID (MIDI SysEx)' },
                     ]} />
                 </SettingRow>

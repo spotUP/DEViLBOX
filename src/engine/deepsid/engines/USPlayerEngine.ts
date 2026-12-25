@@ -15,6 +15,7 @@ import { getSIDHardwareManager } from '@/lib/sid/SIDHardwareManager';
 import { getASIDDeviceManager } from '@lib/sid/ASIDDeviceManager';
 import { getUSBTransportKind } from '@lib/sid/USBSIDPico';
 import type { USBTransportKind } from '@lib/sid/USBSIDTransport';
+import { notify } from '@stores/useNotificationStore';
 import type { C64SIDMetadata } from '../../C64SIDEngine';
 
 export type USPlayerEmulator = 'usplayer' | 'usplayer-serial' | 'usplayer-asid' | 'usplayer-audio';
@@ -51,6 +52,7 @@ interface USPlayerAdapterInstance {
   selectMidiOutput(name: string): boolean;
   getSongInfo(): USPlayerSongInfo | null;
   playtimeMs(): number;
+  isConnected(): boolean;
   setVoiceMute(chip: number, voice: number, muted: boolean): void;
   readonly lastError: string | null;
 }
@@ -78,6 +80,10 @@ export class USPlayerEngine {
   private url: string | null = null;
   private subsong = 0;
   private playing = false;
+  private disposed = false;
+  private boardLent = false;
+  private loading: Promise<void> = Promise.resolve();
+  private loadCount = 0;
 
   private readonly sidData: Uint8Array;
   private readonly config: USPlayerEngineConfig;
@@ -89,9 +95,13 @@ export class USPlayerEngine {
 
   async init(_module: unknown): Promise<void> {
     const mod = (await import(/* @vite-ignore */ ADAPTER_URL)) as { USPlayerAdapter: USPlayerAdapterCtor };
-    // Our WebUSB bridge and their driver cannot both claim the board's interface.
-    // Awaited: close() must release the interface before their driver claims it.
-    if (this.config.mode === 'webusb') await getSIDHardwareManager().deactivate();
+    if (this.disposed) return;
+    // Our driver and theirs cannot both hold the board: the manager lends it until dispose().
+    if (this.config.mode === 'webusb') {
+      this.boardLent = true;
+      await getSIDHardwareManager().lendBoard(() => this.adapter?.isConnected() ?? false);
+      if (this.disposed) return;
+    }
     this.adapter = new mod.USPlayerAdapter(usPlayerEmulatorFor(this.config.mode, getUSBTransportKind()));
     this.adapter.setHost({
       log: (line) => console.log('[USBSID-Player]', line),
@@ -107,10 +117,25 @@ export class USPlayerEngine {
   // the vendored UsPlayerAudio to accept a context and output node.
   async play(_audioContext?: AudioContext, _outputNode?: AudioNode): Promise<void> {
     if (!this.adapter || !this.url) throw new Error('USBSID-Player not initialised');
-    await this.adapter.load(0, 0, this.url, undefined, this.subsong + 1);
-    const err = this.adapter.lastError;
-    if (err) throw new Error(`USBSID-Player: ${err}`);
+    const adapter = this.adapter;
+    const load = ++this.loadCount;
+    let loaded = false;
+    this.loading = adapter.load(0, 0, this.url, () => { loaded = true; }, this.subsong + 1);
+    await this.loading.catch((err) => { loaded = false; console.error('[USBSID-Player] load failed:', err); });
+    if (this.disposed || load !== this.loadCount) return; // stopped, or a newer subsong took over
+    // Their adapter only logs a failed load or a board that did not open, and plays on in silence.
+    const output = this.config.mode === 'asid' ? 'ASID output' : 'USBSID-Pico';
+    const problem = !loaded ? 'USBSID-Player could not play this file'
+      : !adapter.isConnected()
+        ? `${output} not reachable${adapter.lastError ? ` (${adapter.lastError})` : ''}. Check the cable and close other pages that use it, or set SID Hardware Output to Off`
+        : null;
+    if (problem) {
+      notify.error(problem);
+      this.dispose(); // gives the board back
+      throw new Error(problem);
+    }
     this.playing = true;
+    if (this.boardLent) getSIDHardwareManager().playerStateChanged();
   }
 
   pause(): void { this.adapter?.pause(); this.playing = false; }
@@ -119,7 +144,7 @@ export class USPlayerEngine {
 
   setSubsong(n: number): void {
     this.subsong = n;
-    if (this.playing) void this.play();
+    if (this.playing) void this.play().catch((err) => console.error('[USBSID-Player]', err));
   }
   getSubsong(): number { return this.subsong; }
 
@@ -150,8 +175,17 @@ export class USPlayerEngine {
   isActive(): boolean { return this.playing; }
 
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     this.stop();
-    void this.adapter?.disconnect();
+    const adapter = this.adapter;
+    // A load still on its way opens the board late: close after it, not before.
+    const released = this.loading.catch(() => undefined).then(async () => {
+      adapter?.stop();
+      await adapter?.disconnect();
+    });
+    if (this.boardLent) void getSIDHardwareManager().returnBoard(released);
+    else released.catch((err) => console.warn('[USBSID-Player] release failed:', err));
     this.adapter = null;
     if (this.url) URL.revokeObjectURL(this.url);
     this.url = null;

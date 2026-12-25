@@ -23,7 +23,7 @@ import { getManualOverrideManager } from '../../engine/ManualOverrideManager';
 import { isToneParameterSynth, normalizedFor, toneKnobLanes, toneParameterEdit, toneParameterMoves, toneParameterValue } from '../../engine/tone/toneParameterPath';
 import { knobLane, knobLanes, panelControl, readAt, type KnobLane } from '../../lib/automation/layoutLanes';
 import { holdToneParameter, releaseToneParameters } from '../../engine/tone/SynthParameterUpdates';
-import { getEngineParam, getNKSParametersForSynth } from './synthParameterMaps';
+import { getEngineParam, getNKSParametersForSynth, knobPageOf } from './synthParameterMaps';
 import { STANDALONE_ROUTES } from './standalonePages';
 import { waveSabreVariantOf } from '../../engine/wavesabre/waveSabreVariant';
 import { EMPTY_BLOCK_START, FALCON_KNOB_ROUTES, STORED_KNOB_ROUTES, fmOperatorRoute, furnaceChipRoute, type StoredKnobRoute } from './storedKnobRoutes';
@@ -1293,7 +1293,7 @@ function lanesOfKnob(param: string, instrumentId?: number): Array<{ lane: string
   const id = instrumentId ?? store.currentInstrumentId;
   const instrument = store.instruments.find((i) => i.id === id);
   if (!instrument) return [];
-  const named = getNKSParametersForSynth(instrument.synthType).filter((p) => (
+  const named = getNKSParametersForSynth(knobPageOf(instrument)).filter((p) => (
     p.id === param || withoutPrefix(p.id) === withoutPrefix(param) || getEngineParam(p) === param));
   // A tracker hex column writes the bare name; the override keeps that name beside the lane's own.
   return (named.length ? named.map((p) => p.id) : [param]).map((lane) => ({ lane, owner: instrument.id }));
@@ -1335,7 +1335,7 @@ function knobNamesOfLane(synthType: SynthType, lane: string): readonly string[] 
 
 /** Lane playback moved a parameter of the instrument on screen (`value`), or let go of it (null: back to the stored knob). */
 export function showLaneOnKnobs(lane: string, instrument: InstrumentConfig, value: number | null): void {
-  for (const name of knobNamesOfLane(instrument.synthType, lane)) {
+  for (const name of knobNamesOfLane(knobPageOf(instrument), lane)) {
     const shown = value ?? knobValue(name, instrument);
     if (shown !== null) fireParamLiveSubscribers(name, shown);
   }
@@ -1353,7 +1353,7 @@ function noteKnobMove(param: string, value: number, instrumentId?: number): void
     getManualOverrideManager().setOverride(param, value, instrument.id);
     return;
   }
-  const lane = getNKSParametersForSynth(instrument.synthType)
+  const lane = getNKSParametersForSynth(knobPageOf(instrument))
     .find((p) => p.id === param || withoutPrefix(p.id) === param || withoutPrefix(p.id) === withoutPrefix(param));
   if (lane) getManualOverrideManager().setOverride(lane.id, value, instrument.id);
 }
@@ -1383,7 +1383,7 @@ function routeOf(param: string, instrument: InstrumentConfig | undefined): { nam
   if (named && (!otherWaveSabre || FALCON_KNOB_ROUTES.get(param)?.path === (named as ConfigRoute).path)) return { name: param, route: named };
   // KlysSynth.set() edits the stored instrument itself.
   if (!instrument || instrument.synthType === 'KlysSynth') return undefined;
-  const knob = getNKSParametersForSynth(instrument.synthType).find((p) => p.id === param || getEngineParam(p) === param);
+  const knob = getNKSParametersForSynth(knobPageOf(instrument)).find((p) => p.id === param || getEngineParam(p) === param);
   if (!knob) return undefined;
   const control = panelControl(instrument, withoutPrefix(knob.id)) ?? panelControl(instrument, knob.id);
   if (control) return { name: param, route: { type: 'config', path: control.path, valueAt: control.valueAt, storeOnly: true } };
@@ -1399,7 +1399,7 @@ const readPath = (config: InstrumentConfig, path: string): unknown =>
 /** The panel knobs of an instrument whose lane is the knob's own: those no named parameter covers. */
 export function ownKnobLanes(instrument: InstrumentConfig): KnobLane[] {
   if (isToneParameterSynth(instrument.synthType)) return toneKnobLanes(instrument.synthType);
-  const named = new Set(getNKSParametersForSynth(instrument.synthType).map(({ id }) => {
+  const named = new Set(getNKSParametersForSynth(knobPageOf(instrument)).map(({ id }) => {
     const route = namedRoute(id, instrument) ?? PARAMETER_ROUTES[withoutPrefix(id)];
     return route?.type === 'config' ? route.path : null;
   }));
@@ -1446,7 +1446,7 @@ function macroMoves(prev: InstrumentConfig, next: InstrumentConfig): Array<{ par
 export function knobLaneMoves(prev: InstrumentConfig, next: InstrumentConfig): Array<{ param: string; value: number }> {
   const moves = prev.modulators === next.modulators ? [] : macroMoves(prev, next);
   if (isToneParameterSynth(next.synthType)) return [...moves, ...toneParameterMoves(prev, next)];
-  for (const { id } of getNKSParametersForSynth(next.synthType)) {
+  for (const { id } of getNKSParametersForSynth(knobPageOf(next))) {
     const route = namedRoute(id, next) ?? PARAMETER_ROUTES[withoutPrefix(id)];
     if (route?.type !== 'config') continue;
     const after = readPath(next, route.path);

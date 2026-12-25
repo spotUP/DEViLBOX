@@ -29,6 +29,7 @@ import { useTrackerStore }    from '@/stores/useTrackerStore';
 import { KKLightGuide, type LGConfig } from './KKLightGuide';
 import {
   getNKSParametersForSynth,
+  knobPageOf,
   buildNKSPages,
   formatNKSValue,
 } from '@/midi/performance/synthParameterMaps';
@@ -343,7 +344,7 @@ export class KKDawSurface {
     if (inst.id !== this.lastInstrumentId) {
       this.lastInstrumentId = inst.id;
       this.currentPage = 0;
-      const params = getNKSParametersForSynth(inst.synthType);
+      const params = getNKSParametersForSynth(knobPageOf(inst));
       this.nksPages = buildNKSPages(params);
     }
   }

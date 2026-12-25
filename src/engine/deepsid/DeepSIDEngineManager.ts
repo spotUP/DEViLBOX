@@ -1,12 +1,13 @@
 /**
  * DeepSIDEngineManager.ts
  * 
- * Manages 5 different C64 SID emulation engines from DeepSID:
- * - jsSID: Pure JavaScript, ASID hardware support
+ * Manages the C64 SID playback engines (jsSID to JSIDPlay2 come from DeepSID):
+ * - jsSID: Pure JavaScript
  * - WebSID: Fast WASM reSID emulator (recommended)
  * - TinyRSID: Lightweight WASM reSID
  * - WebSIDPlay: Best quality WASM reSID
  * - JSIDPlay2: Perfect C64 emulation (largest)
+ * - USBSID-Player: SID hardware (WebUSB, Web Serial, ASID) and software reSIDfp
  * 
  * Handles lazy loading, WASM fallback, and IndexedDB caching.
  */
@@ -138,7 +139,7 @@ export const SID_ENGINES: Record<SIDEngineType, SIDEngineInfo> = {
   usplayer: {
     id: 'usplayer',
     name: 'USBSID-Player (usPlayer)',
-    description: 'LouD\'s USBSID-Player (reSIDfp). Plays to a USBSID-Pico over WebUSB, to ASID over MIDI, or in software, per SID Hardware Output.',
+    description: 'LouD\'s USBSID-Player (reSIDfp). Plays to a USBSID-Pico over WebUSB or Web Serial, to ASID over MIDI, or in software, per SID Hardware Output.',
     size: '700KB',
     sizeBytes: 700 * 1024,
     accuracy: 'Excellent',
@@ -162,14 +163,17 @@ export const DEFAULT_ENGINE: SIDEngineType = 'websid';
 /**
  * The engine a .sid plays on. With SID Hardware Output on, USBSID-Player writes the registers
  * (the USBSID-Pico author's player; jsSID's hardware bridge is deprecated for USBSID). An editor
- * host (SID Factory II) keeps its engine: it needs RAM writes and runs its own register bridge.
+ * host (SID Factory II) keeps its engine: it needs RAM writes and the register bridge that reads
+ * them back. jsSID has neither RAM access nor a board output, so WebSID stands in for it there.
  */
 export function playbackSidEngine(
   engine: SIDEngineType,
   hardwareMode: 'off' | 'asid' | 'webusb',
   editorHost = false,
 ): SIDEngineType {
-  return hardwareMode !== 'off' && !editorHost ? 'usplayer' : engine;
+  if (hardwareMode === 'off') return engine;
+  if (!editorHost) return 'usplayer';
+  return engine === 'jssid' && hardwareMode === 'webusb' ? 'websid' : engine;
 }
 
 interface LoadedEngine {

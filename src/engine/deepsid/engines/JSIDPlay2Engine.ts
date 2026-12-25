@@ -57,6 +57,9 @@ export class JSIDPlay2Engine {
   private sampleBufferL: Float32Array[] = [];
   private sampleBufferR: Float32Array[] = [];
   private sampleReadOffset = 0;
+  /** Emulated seconds per second heard (the Speed knob). */
+  private varispeed = 1;
+  private clocksDue = 0;
 
   private readonly sidData: Uint8Array;
   private readonly config: JSIDPlay2Config;
@@ -157,6 +160,26 @@ export class JSIDPlay2Engine {
       const outR = event.outputBuffer.getChannelData(1);
       let written = 0;
 
+      // Speed knob: read the queue in fractional steps, tempo and pitch move together.
+      while (this.varispeed !== 1 && written < outL.length && this.sampleBufferL.length > 0) {
+        const [srcL, nextL] = this.sampleBufferL;
+        const [srcR, nextR] = this.sampleBufferR;
+        const i = Math.floor(this.sampleReadOffset);
+        if (i >= srcL.length) {
+          this.sampleBufferL.shift();
+          this.sampleBufferR.shift();
+          this.sampleReadOffset -= srcL.length;
+          continue;
+        }
+        const f = this.sampleReadOffset - i;
+        const last = i + 1 >= srcL.length;
+        outL[written] = srcL[i] + f * ((last ? nextL?.[0] ?? srcL[i] : srcL[i + 1]) - srcL[i]);
+        outR[written] = srcR[i] + f * ((last ? nextR?.[0] ?? srcR[i] : srcR[i + 1]) - srcR[i]);
+        written++;
+        this.sampleReadOffset += this.varispeed;
+      }
+      if (this.varispeed === 1) this.sampleReadOffset = Math.min(Math.floor(this.sampleReadOffset), this.sampleBufferL[0]?.length ?? 0);
+
       while (written < outL.length && this.sampleBufferL.length > 0) {
         const srcL = this.sampleBufferL[0];
         const srcR = this.sampleBufferR[0];
@@ -198,11 +221,7 @@ export class JSIDPlay2Engine {
     // Steady-state: fire CLOCKs at ~4ms interval (fire-and-forget, no await).
     // The worker processes them sequentially and emits SAMPLES as side effects.
     // ~250 clocks/sec keeps the ring buffer ahead of audio consumption at 44.1kHz.
-    this.clockInterval = setInterval(() => {
-      if (this.worker) {
-        this.worker.postMessage({ eventType: 'CLOCK', eventData: {} });
-      }
-    }, 4);
+    this.clockInterval = setInterval(() => this.clock(), 4);
 
     console.log('[JSIDPlay2] Playback started, subsong:', this.subsong);
   }
@@ -249,11 +268,7 @@ export class JSIDPlay2Engine {
     if (this.scriptNode && this.audioContext) {
       this.scriptNode.connect(this.outputNode ?? this.audioContext.destination);
       if (!this.clockInterval && this.worker) {
-        this.clockInterval = setInterval(() => {
-          if (this.worker) {
-            this.worker.postMessage({ eventType: 'CLOCK', eventData: {} });
-          }
-        }, 4);
+        this.clockInterval = setInterval(() => this.clock(), 4);
       }
     }
   }
@@ -306,6 +321,18 @@ export class JSIDPlay2Engine {
    */
   getVoiceState(_voice: number): SIDVoiceState | null {
     return null;
+  }
+
+  /** One tick of the clock loop: as many CLOCKs as the Speed knob asks for, one at speed 1. */
+  private clock(): void {
+    for (this.clocksDue += this.varispeed; this.clocksDue >= 1; this.clocksDue--) {
+      this.worker?.postMessage({ eventType: 'CLOCK', eventData: {} });
+    }
+  }
+
+  /** Play faster or slower as a tape does, tempo and pitch together. */
+  setVarispeed(speed: number): void {
+    this.varispeed = speed;
   }
 
   /**

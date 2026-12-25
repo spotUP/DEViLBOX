@@ -82,7 +82,7 @@ export function updateTB303Parameters(ctx: SynthUpdateContext, instrumentId: num
  * Re-encodes the instrument config to binary format and re-uploads to WASM
  */
 export function updateFurnaceInstrument(ctx: SynthUpdateContext, instrumentId: number, config: InstrumentConfig): void {
-  if (!config.furnace || !config.synthType?.startsWith('Furnace')) {
+  if (!config.furnace || !(config.synthType?.startsWith('Furnace') || config.synthType === 'C64SID')) {
     console.warn('[ToneEngine] updateFurnaceInstrument called on non-Furnace instrument');
     return;
   }

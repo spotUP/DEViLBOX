@@ -28,8 +28,7 @@ import { useAutomationStore } from '@stores/useAutomationStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useFormatStore } from '@stores/useFormatStore';
 import { useUIStore } from '@stores/useUIStore';
-import { getNKSParametersForSynth } from '@/midi/performance/synthParameterMaps';
-import type { SynthType } from '@typedefs/instrument';
+import { getNKSParametersForSynth, knobPageOf } from '@/midi/performance/synthParameterMaps';
 import { getParamsForFormat, automationFormatForEditorMode } from '@/engine/automation/AutomationParams';
 import {
   CHORD_TYPES, ARP_PRESETS_UNIQUE,
@@ -327,7 +326,7 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
     if (channel?.instrumentId != null) {
       const inst = useInstrumentStore.getState().instruments[channel.instrumentId];
       if (inst) {
-        const nksParams = getNKSParametersForSynth(inst.synthType as SynthType)
+        const nksParams = getNKSParametersForSynth(knobPageOf(inst))
           .filter(p => p.isAutomatable).slice(0, 8);
         for (const p of nksParams) {
           items.push({

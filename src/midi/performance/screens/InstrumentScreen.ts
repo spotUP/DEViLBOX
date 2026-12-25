@@ -11,7 +11,7 @@ import { MK2Display } from '../MK2Display';
 import type { MK2Screen, MK2ScreenContext } from './MK2ScreenManager';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useMIDIStore } from '@/stores/useMIDIStore';
-import { getNKSParametersForSynth, buildNKSPages } from '../synthParameterMaps';
+import { getNKSParametersForSynth, buildNKSPages, knobPageOf } from '../synthParameterMaps';
 import { getKnobPageName } from '@/midi/knobBanks';
 import type { SynthType, InstrumentConfig } from '@/types/instrument';
 
@@ -51,7 +51,7 @@ export class InstrumentScreen implements MK2Screen {
     const inst = useInstrumentStore.getState().currentInstrument;
     if (!inst) return Array(8).fill('');
 
-    const params = getNKSParametersForSynth(inst.synthType as SynthType);
+    const params = getNKSParametersForSynth(knobPageOf(inst));
     const pages = buildNKSPages(params);
     const total = pages.length;
     const currentPage = useMIDIStore.getState().nksKnobPage;
@@ -150,7 +150,7 @@ export class InstrumentScreen implements MK2Screen {
   ): void {
     const { W, WHITE, BLACK } = MK2Display;
 
-    const params = getNKSParametersForSynth(synthType);
+    const params = getNKSParametersForSynth(knobPageOf(inst));
     const pages = buildNKSPages(params);
     const totalPages = pages.length;
 

@@ -37,6 +37,8 @@ describe('USBSID-Player engine', () => {
     expect(playbackSidEngine('jssid', 'off')).toBe('jssid');
     expect(playbackSidEngine('websid', 'off')).toBe('websid');
     expect(playbackSidEngine('websid', 'webusb', true)).toBe('websid');
+    // jsSID has no board output: an editor host that would run it plays the board through WebSID.
+    expect(playbackSidEngine('jssid', 'webusb', true)).toBe('websid');
   });
 
   it('sends ASID to the MIDI output chosen in Settings', async () => {
