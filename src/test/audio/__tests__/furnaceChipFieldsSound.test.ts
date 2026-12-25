@@ -206,10 +206,21 @@ describe('a new SID3 instrument with its factory preset', () => {
 });
 
 describe('a new Furnace instrument without a preset', () => {
-  it.each<SynthType>(['FurnaceSID3', 'FurnaceLynx', 'FurnaceVRC7'])('sounds on %s with the default of its chip', async (synthType) => {
+  it.each<SynthType>(['FurnaceSID3', 'FurnaceLynx', 'FurnaceVRC7', 'FurnaceOPLL'])('sounds on %s with the default of its chip', async (synthType) => {
     const db = level(await play(synthType, {}), 0.15, 0.55);
     console.info(`[default] ${synthType} ${db.toFixed(1)} dB`);
     expect(db).toBeGreaterThan(SILENT_DB);
+  }, 60_000);
+
+  it.each<SynthType>(['FurnaceOPLL', 'FurnaceVRC7'])('holds a held key on %s', async (synthType) => {
+    const furnace = presetFurnace(synthType, {});
+    const fade = async (ssg: number) => {
+      const out = await play(synthType, { ...furnace, operators: furnace.operators.map((op) => ({ ...op, ssg })) });
+      return level(out, 0.1, 0.2) - level(out, 0.45, 0.55);
+    };
+    const row = { own: await fade(furnace.operators[0].ssg ?? 0), without: await fade(0) };
+    console.info(`[held default] ${synthType} ${JSON.stringify(row)}`);
+    expect(row.own).toBeLessThan(row.without - 1);
   }, 60_000);
 });
 

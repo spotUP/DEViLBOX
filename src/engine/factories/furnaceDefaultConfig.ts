@@ -104,7 +104,7 @@ export function getDefaultFurnaceConfig(synthType: string): import('@typedefs/in
     };
   }
   // Sustain on both operators, as in Furnace's own OPLL default (nullInsOPLL, song.h): without it a held key dies away.
-  if (synthType === 'FurnaceVRC7') config.operators = config.operators.map((op) => ({ ...op, ssg: 8 }));
+  if (synthType === 'FurnaceOPLL' || synthType === 'FurnaceVRC7') config.operators = config.operators.map((op) => ({ ...op, ssg: 8 }));
   // The Mikey is silent until a duty macro writes its feedback register (lynx.cpp). The upload adds one to an empty
   // macro list; here the editor and a saved file have it too.
   if (synthType === 'FurnaceLynx') config.macros = [{ code: 2, type: 2, data: [1], loop: -1, release: -1, mode: 0 }];
