@@ -59,6 +59,7 @@ interface VitalInstance {
 interface SurgeInstance {
   initialize(sampleRate: number): void;
   setParameter(id: number, value: number): void;
+  getParameter(id: number): number;
   getParameterName(id: number): string;
   handleCommand(type: string, data: Uint8Array): boolean;
   noteOn(note: number, velocity: number): void;
@@ -69,6 +70,8 @@ interface SurgeModule { SurgeSynth: new () => SurgeInstance; _malloc(bytes: numb
 // In a submodule, which the build server does not fetch
 const SURGE_PATCH = resolve(__dirname, '../../../../third-party/surge-xt/resources/test-data/patches/ADSR-Self-Oscillate.fxp');
 const SURGE_FILE = resolve(__dirname, '../../../../public/surge/Surge');
+// UI_BUILD_ROOT points the test at another copy of public/ (the proof on an old build)
+const SURGE_WASM = process.env.UI_BUILD_ROOT ? resolve(process.env.UI_BUILD_ROOT, 'surge/Surge.wasm') : `${SURGE_FILE}.wasm`;
 
 /** A fresh real engine. Clock and random source stand still: Surge starts its oscillators at a random phase. */
 async function surge() {
@@ -77,7 +80,7 @@ async function surge() {
   vi.spyOn(Math, 'random').mockReturnValue(0.5);
   vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((a) => { (a as Uint8Array).fill(7); return a; });
   const create = (await import(/* @vite-ignore */ pathToFileURL(`${SURGE_FILE}.js`).href)).default as (o: object) => Promise<SurgeModule>;
-  const module = await create({ wasmBinary: readFileSync(`${SURGE_FILE}.wasm`), print: () => {}, printErr: () => {} });
+  const module = await create({ wasmBinary: readFileSync(SURGE_WASM), print: () => {}, printErr: () => {} });
   const synth = new module.SurgeSynth();
   synth.initialize(48000);
   return { module, synth };
@@ -137,6 +140,42 @@ describe('stored plug-in knobs', () => {
       expect.soft(level(sound.map((x, i) => x - untouched[i])), id).toBeGreaterThan(0.001);
     }
   }, 120000);
+
+  // Surge queues a new type for its next audio block, which then put in the defaults over the values set in between.
+  it.each([
+    { what: 'effect', type: 63, first: 64, count: 12, steps: 31 },
+    { what: 'oscillator', type: 222, first: 225, count: 7, steps: 11 },
+  ])('Surge keeps the values that are set right after an $what type, for every type', async ({ what, type, first, count, steps }) => {
+    const { module, synth } = await surge();
+    const [left, right] = [module._malloc(512), module._malloc(512)];
+    const ids = Array.from({ length: count }, (_, i) => first + i);
+    expect(synth.getParameterName(type)).toMatch(what === 'effect' ? /FX.*Type/ : /Osc 1 Type/);
+    const read = () => ids.map((id) => synth.getParameter(id).toFixed(4));
+    const play = () => synth.process(left, right, 128);
+    const setValues = () => ids.forEach((id, i) => synth.setParameter(id, 0.3 + i * 0.05));
+    const seen = new Set<string>();
+    let changed = 0;
+    for (let step = steps; step >= 0; step--) {
+      synth.setParameter(type, step / steps);
+      play();
+      seen.add(synth.getParameter(type).toFixed(4));
+      const defaults = read();
+      ids.forEach((id, i) => { synth.setParameter(id, 0.3 + i * 0.05); play(); });
+      const wanted = read();
+      if (wanted.join() !== defaults.join()) changed++;
+      // Away and back, now without an audio block between the type and its values
+      synth.setParameter(type, step === 0 ? 1 : 0);
+      play();
+      synth.setParameter(type, step / steps);
+      setValues();
+      expect.soft(read(), `${what} type ${step}, before the next block`).toEqual(wanted);
+      play();
+      expect.soft(read(), `${what} type ${step}, after the next block`).toEqual(wanted);
+    }
+    vi.restoreAllMocks();
+    expect(seen.size).toBe(steps + 1);
+    expect(changed).toBeGreaterThan(steps * 0.8);
+  }, 60000);
 
   it.skipIf(!existsSync(SURGE_PATCH))('Surge loads the bytes of an imported .fxp', async () => {
     const { synth } = await surge();

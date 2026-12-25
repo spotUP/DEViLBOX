@@ -2,7 +2,7 @@
  *  UI_BUILD_ROOT points the test at another copy of public/ (the proof on an old build). */
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { HELM_UI_PARAM_NAMES } from '@/lib/presetImport/tables/helmParams';
 
@@ -10,6 +10,7 @@ type Exports = Record<string, (...args: number[]) => number> & {
   HEAPU8: Uint8Array;
   ccall: (name: string, returns: string | null, types: string[], args: unknown[]) => number;
 };
+interface EngineSynth { initialize(rate: number): void; handleCommand(type: string, data: Uint8Array): boolean; getParameter(id: number): number; delete(): void }
 const win = window as unknown as Record<string, unknown>;
 const ROOT = process.env.UI_BUILD_ROOT ?? resolve('public');
 
@@ -237,4 +238,62 @@ describe('Surge', () => {
     expect(changedPixels(beforeFilter, filterMenu)).toBeGreaterThan(20000);
     expect(changedPixels(leftOfFilter(beforeFilter), leftOfFilter(filterMenu))).toBeLessThan(2000);
   }, 60000);
+
+  // A new effect type was queued for an audio thread the editor does not have: its parameters were lost and drawing it
+  // stopped with "memory access out of bounds".
+  it('takes an effect type and then the values of that effect, and still draws', async () => {
+    const m = await load('surge/SurgeUI', 'createSurgeUI');
+    m._surge_ui_init();
+    m._surge_ui_tick();
+    const ids = win._surgeParamIds as number[];
+    const TYPE = 63, FIRST_VALUE = 64; // effect 1 of the send row, which a new Surge shows
+    for (const type of [0.037, 0.165, 0.516, 0.069]) {
+      m._surge_ui_set_param(ids.indexOf(TYPE), type);
+      m._surge_ui_set_param(ids.indexOf(FIRST_VALUE), 0.3);
+      expect(m._surge_ui_get_param(ids.indexOf(TYPE))).toBeCloseTo(type, 2);
+      expect(m._surge_ui_get_param(ids.indexOf(FIRST_VALUE))).toBeCloseTo(0.3, 2);
+      picture(m, 'surge');
+    }
+  }, 60000);
+
+  const RESOURCES = resolve('third-party/surge-xt/resources');
+  const CHURCH = 'test-data/patches/Church.fxp';
+  // Organ 3 and five others switch Filter 2 Offset Mode on: the engine then kept Filter 2 Cutoff on the absolute scale
+  const patches = () => [CHURCH, 'test-data/patches/ADSR-Self-Oscillate.fxp', 'data/patches_3rdparty/Damon Armani/Pads/Church Pad.fxp',
+    ...['Keys', 'FX'].flatMap((folder) => readdirSync(resolve(RESOURCES, 'data/patches_factory', folder))
+      .filter((name) => name.endsWith('.fxp')).map((name) => `data/patches_factory/${folder}/${name}`))];
+  it.skipIf(!existsSync(resolve(RESOURCES, CHURCH)))('shows the values the sound engine reads from a patch file, and the start patch again', async () => {
+    const source = readFileSync(resolve(ROOT, 'surge/Surge.js'), 'utf8').replaceAll('import.meta.url', '"file:///"').replace(/export default \w+;?/, '');
+    const { SurgeSynth } = await (new Function(`${source}\nreturn createSurgeModule;`)() as (options: object) => Promise<{ SurgeSynth: new () => EngineSynth }>)(
+      { wasmBinary: readFileSync(resolve(ROOT, 'surge/Surge.wasm')), print: () => {}, printErr: () => {} });
+    const m = await load('surge/SurgeUI', 'createSurgeUI');
+    m._surge_ui_init();
+    const reported: number[] = [];
+    win._surgeUIParamCallback = (index: number) => reported.push(index);
+    const ids = win._surgeParamIds as number[];
+    const shown = () => Object.fromEntries(ids.flatMap((id, index) => (id < 0 ? [] : [[id, m._surge_ui_get_param(index).toFixed(4)]])));
+    const give = (bytes: Uint8Array) => {
+      const ptr = m._malloc(bytes.length);
+      m.HEAPU8.set(bytes, ptr);
+      m._surge_ui_load_patch(ptr, bytes.length);
+      m._free(ptr);
+    };
+    const start = shown();
+    const drawn = picture(m, 'surge');
+    for (const file of patches()) {
+      const bytes = new Uint8Array(readFileSync(resolve(RESOURCES, file)));
+      const engine = new SurgeSynth();
+      engine.initialize(44100);
+      expect(engine.handleCommand('loadPatch', bytes)).toBe(true);
+      const inEngine = Object.fromEntries(Object.keys(start).map((id) => [id, engine.getParameter(Number(id)).toFixed(4)]));
+      engine.delete();
+      give(bytes);
+      expect(changedPixels(drawn, picture(m, 'surge')), file).toBeGreaterThan(500);
+      expect.soft(shown(), file).toEqual(inEngine);
+    }
+    give(new Uint8Array(0));
+    picture(m, 'surge');
+    expect(shown()).toEqual(start);
+    expect(reported).toEqual([]);
+  }, 120000);
 });

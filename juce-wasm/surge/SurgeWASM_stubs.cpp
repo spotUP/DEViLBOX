@@ -14,6 +14,7 @@
 
 #include "SurgeSynthesizer.h"
 #include "SurgeStorage.h"
+#include "SurgeMemoryPools.h"
 #include "dsp/modulators/FormulaModulationHelper.h"
 #include "UserDefaults.h"
 #include "PatchDB.h"
@@ -28,7 +29,7 @@
 void SurgeSynthesizer::loadRaw(const void *data, int size, bool preset)
 {
     halt_engine = true;
-    allNotesOff();
+    stopSound();
 
     for (int s = 0; s < n_scenes; s++)
         for (int i = 0; i < n_customcontrollers; i++)
@@ -45,6 +46,15 @@ void SurgeSynthesizer::loadRaw(const void *data, int size, bool preset)
     }
 
     loadFx(false, true);
+
+    // The switch sets the scale of Filter 2 Cutoff (offset or absolute)
+    for (int sc = 0; sc < n_scenes; sc++)
+    {
+        setParameter01(storage.getPatch().scene[sc].f2_cutoff_is_offset.id,
+                       storage.getPatch().scene[sc].f2_cutoff_is_offset.get_value_f01());
+    }
+
+    storage.memoryPools->resetAllPools(&storage);
 
     halt_engine = false;
     patch_loaded = true;

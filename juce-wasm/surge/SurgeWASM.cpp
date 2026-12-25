@@ -26,6 +26,7 @@
 
 #include "SurgeSynthesizer.h"
 #include "SurgeStorage.h"
+#include "airwindows/AirWindowsEffect.h"
 
 #include <cstring>
 #include <vector>
@@ -117,7 +118,16 @@ public:
         if (!synth_ || paramId < 0 || paramId >= n_total_params) return;
         SurgeSynthesizer::ID surgeId;
         if (synth_->fromSynthSideId(paramId, surgeId)) {
+            const Parameter& param = *synth_->storage.getPatch().param_ptr[paramId];
+            const int before = param.val.i;
             synth_->setParameter01(surgeId, value);
+            // Surge queues a new effect or oscillator type until the next audio block, which then puts in the defaults of
+            // that type. A value set in between was lost.
+            synth_->processAudioThreadOpsWhenAudioEngineUnavailable();
+            // The same for the choice of an Airwindows effect, which AirWindowsEffect::process puts in
+            if (param.ctrltype == ct_airwindows_fx && param.val.i != before && synth_->fx[param.ctrlgroup_entry]) {
+                static_cast<AirWindowsEffect&>(*synth_->fx[param.ctrlgroup_entry]).setupSubFX(param.val.i, false);
+            }
         }
     }
 

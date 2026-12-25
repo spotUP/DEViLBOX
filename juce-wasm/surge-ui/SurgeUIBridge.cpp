@@ -24,6 +24,7 @@ static juce::AudioProcessorEditor* g_editor = nullptr;
 static juce::Image* g_framebuffer = nullptr;
 static int g_fbWidth  = 913;
 static int g_fbHeight = 569;
+static juce::MemoryBlock g_startPatch; // what a new Surge holds, for an instrument whose patch is taken away
 
 extern "C" void juce_wasm_dispatch_messages();
 
@@ -49,6 +50,13 @@ static ParamForwarder* g_paramForwarder = nullptr;
 static juce::PopupMenu::Options insideEditor(const juce::PopupMenu::Options& options)
 {
     return g_editor ? options.withParentComponent(g_editor) : options;
+}
+
+// Surge queues the effect, oscillator type and wavetable of a new value for its audio thread. No audio runs here: until
+// this is called the new effect type stands on the parameters of the old effect, and drawing it reads out of bounds.
+static void finishQueuedChanges()
+{
+    g_processor->surge->processAudioThreadOpsWhenAudioEngineUnavailable();
 }
 
 extern "C" {
@@ -79,6 +87,7 @@ static void surge_ui_init_common(float scale)
 
     // Prepare the processor with a dummy audio configuration
     g_processor->prepareToPlay(44100.0, 512);
+    g_processor->getStateInformation(g_startPatch);
 
     // Attach parameter forwarder
     g_paramForwarder = new ParamForwarder();
@@ -126,6 +135,7 @@ void surge_ui_tick()
 {
     if (!g_editor || !g_framebuffer) return;
     juce_wasm_dispatch_messages();
+    finishQueuedChanges();
     // Surge redraws changed controls from a timer. Timers need a thread and never fire here.
     static_cast<SurgeSynthEditor*>(g_editor)->idle();
     juce::Graphics g(*g_framebuffer);
@@ -194,7 +204,30 @@ EMSCRIPTEN_KEEPALIVE void surge_ui_set_param(int idx, float val)
     {
         const juce::ScopedValueSetter<bool> guard(g_fromHost, true);
         params[idx]->setValue(val);
+        finishQueuedChanges(); // a new effect type resets its parameters: the next value must come after that
     }
+}
+
+// A whole .fxp file, as SurgeWASM.cpp takes it: the 60-byte VST2 header is dropped. No data: the patch of a new Surge.
+EMSCRIPTEN_KEEPALIVE void surge_ui_load_patch(const uint8_t* data, int length)
+{
+    if (!g_processor) return;
+    const juce::ScopedValueSetter<bool> guard(g_fromHost, true);
+    if (length <= 0)
+    {
+        g_processor->surge->loadRaw(g_startPatch.getData(), (int)g_startPatch.getSize(), false);
+    }
+    else
+    {
+        if (length > 60 && std::memcmp(data, "CcnK", 4) == 0 && std::memcmp(data + 8, "FPCh", 4) == 0 &&
+            std::memcmp(data + 16, "cjs3", 4) == 0)
+        {
+            data += 60;
+            length -= 60;
+        }
+        g_processor->surge->loadRaw(data, length, true);
+    }
+    finishQueuedChanges();
 }
 
 EMSCRIPTEN_KEEPALIVE float surge_ui_get_param(int idx)

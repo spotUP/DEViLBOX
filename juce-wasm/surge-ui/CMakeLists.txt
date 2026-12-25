@@ -284,6 +284,7 @@ set(EXPORTED_FUNCTIONS
     _surge_ui_on_mouse_move
     _surge_ui_on_mouse_wheel
     _surge_ui_set_param
+    _surge_ui_load_patch
     _surge_ui_get_param
     _surge_ui_get_param_count
     _surge_ui_get_program

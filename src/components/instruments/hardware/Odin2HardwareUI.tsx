@@ -136,6 +136,8 @@ export const Odin2HardwareUI: React.FC<Odin2HardwareUIProps> = ({
   /** A knob in real units by engine parameter name, or a selector by "tree.property". */
   const storeEdit = useCallback((group: 'knobs' | 'selectors', name: string, value: number) => {
     (group === 'knobs' ? held : heldSelectors).current[name] = value;
+    const shown = group === 'knobs' ? wanted : wantedSelectors;
+    shown.current = { ...shown.current, [name]: value }; // an effect of the render before this turn must not take it back
     const store = useInstrumentStore.getState();
     const instrument = store.instruments.find((i) => i.id === instrumentId);
     if (!instrument) {

@@ -76,6 +76,16 @@ async function open(view: ReactElement, prefix: string, factory: string, callbac
 }
 const turn = (callback: string, index: number, value: number) => act(() => { (win[callback] as (i: number, v: number) => void)(index, value); });
 
+/** Calls `turned` while React puts the loaded view on the page: the effect of that render has not run yet. */
+function whileTheViewAppears(turned: () => void) {
+  const { style } = document.querySelector('canvas')!;
+  let display = style.display;
+  Object.defineProperty(style, 'display', { configurable: true, get: () => display, set: (v: string) => {
+    if (v === 'block' && display !== v) { display = v; turned(); }
+    display = v;
+  } });
+}
+
 beforeEach(() => {
   engine.instruments.clear();
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
@@ -90,6 +100,7 @@ async function openOdin2() {
   const names = ['osc1_oct', 'fil1_freq', 'fil1_res'];
   const drawn = [0, 0, 0];
   const selectors: Record<string, number> = { 'osc.osc1_type': 1, 'lfo.lfo1_wave': 0, 'fx.delay_selected': 1 };
+  const setParam: SetParam = vi.fn((index, value) => { drawn[index] = value; });
   const init = vi.fn(() => {
     win._odin2ParamIds = [...names];
     win._odin2UISelectors = { ...selectors };
@@ -98,7 +109,7 @@ async function openOdin2() {
     HEAPU8: new Uint8Array(64),
     _odin2_ui_get_width: () => 2,
     _odin2_ui_get_height: () => 2,
-    _odin2_ui_set_param: (index: number, value: number) => { drawn[index] = value; },
+    _odin2_ui_set_param: setParam,
     _odin2_ui_init: init,
     ccall: (_name: string, _returns: string, _types: string[], [tree, property, value]: [string, string, number]) => {
       const key = `${tree}.${property}`;
@@ -110,7 +121,7 @@ async function openOdin2() {
   win.createOdin2UIModule = () => Promise.resolve(new Proxy(own, { get: (t, p) => (p === 'then' ? undefined : p in t ? t[p as string] : () => 0) }));
   render(<Odin2HardwareUI instrumentId={ID} />);
   await waitFor(() => expect(win._odin2UIParamCallback).toBeTypeOf('function'));
-  return { init, selectors, drawn: () => Object.fromEntries(names.map((name, i) => [name, Number(drawn[i].toFixed(6))])) };
+  return { init, selectors, setParam, drawn: () => Object.fromEntries(names.map((name, i) => [name, Number(drawn[i].toFixed(6))])) };
 }
 
 /** An .odin file (JUCE ValueTree stream) that holds one parameter, base64. */
@@ -186,6 +197,52 @@ describe('a knob turned in a hardware view is saved with the song', () => {
     act(() => useInstrumentStore.getState().updateInstrument(ID, { parameters: { knobs: { '300': 0.25, '12': 0.75 } } as unknown as InstrumentConfig['parameters'] }));
     await waitFor(() => expect(again.setParam).toHaveBeenLastCalledWith(2, 0.75));
     delete win._surgeParamIds;
+  });
+
+  it('Surge: the imported patch, then the turned knobs over it; a taken away patch gives the start patch', async () => {
+    win._surgeParamIds = [-1, 300, 12];
+    const calls: unknown[] = [];
+    const { mod, HEAPU8 } = uiModule('surge');
+    Object.assign(mod, {
+      _surge_ui_load_patch: (ptr: number, length: number) => calls.push(['patch', String.fromCharCode(...HEAPU8.slice(ptr, ptr + length))]),
+      _surge_ui_set_param: (index: number, value: number) => calls.push([index, value]),
+    });
+    win.createSurgeUI = () => Promise.resolve(mod);
+    const parameters = (p: object) => p as unknown as InstrumentConfig['parameters'];
+    put({ synthType: 'Surge', parameters: parameters({ surgePatch: btoa('one'), knobs: { '300': 0.25 } }) });
+    render(<SurgeHardwareUI instrumentId={ID} />);
+    await waitFor(() => expect(win._surgeUIParamCallback).toBeTypeOf('function'));
+    expect(calls.splice(0)).toEqual([['patch', 'one'], [1, 0.25]]);
+    await turn('_surgeUIParamCallback', 2, 0.5);
+    expect(calls, 'a turn does not load the patch again').toEqual([]);
+    act(() => put({ synthType: 'Surge', parameters: parameters({ surgePatch: btoa('two') }) }));
+    await waitFor(() => expect(calls.splice(0)).toEqual([['patch', 'two']]));
+    act(() => put({ synthType: 'Surge' }));
+    await waitFor(() => expect(calls).toEqual([['patch', '']]));
+    delete win._surgeParamIds;
+  });
+
+  it('Surge and Odin2: a knob turned while the view appears is not set back', async () => {
+    const report = (callback: string) => () => (win[callback] as (i: number, v: number) => void)(2, 0.5);
+    win._surgeParamIds = [-1, 300, 12];
+    put({ synthType: 'Surge' });
+    const surge = uiModule('surge');
+    win.createSurgeUI = () => Promise.resolve(surge.mod);
+    render(<SurgeHardwareUI instrumentId={ID} />);
+    whileTheViewAppears(report('_surgeUIParamCallback'));
+    await waitFor(() => expect((stored().parameters as Record<string, unknown>)?.knobs).toEqual({ '12': 0.5 }));
+    await act(async () => {});
+    expect(surge.setParam.mock.calls).toEqual([]);
+    delete win._surgeParamIds;
+    cleanup();
+
+    put({ synthType: 'Odin2' });
+    const view = openOdin2();
+    whileTheViewAppears(report('_odin2UIParamCallback'));
+    const { setParam } = await view;
+    await waitFor(() => expect((stored().parameters as Record<string, unknown>)?.knobs).toEqual({ fil1_res: 0.5 }));
+    await act(async () => {});
+    expect(setParam.mock.calls.filter(([index]) => index === 2)).toEqual([[2, 0]]); // the start value, at init
   });
 
   it('Monique', async () => {

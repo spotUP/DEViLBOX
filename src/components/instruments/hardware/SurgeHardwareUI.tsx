@@ -11,6 +11,8 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import type { PatchEdits } from '@engine/vstbridge/patchKnobs';
+import { SURGE_PATCH_PARAM_KEY } from '@engine/vstbridge/surgePreset';
+import { dx7SysexFromBase64 as base64ToBytes } from '@engine/dx7/dx7sysex';
 
 interface SurgeUIModule {
   _surge_ui_init: () => void;
@@ -24,6 +26,7 @@ interface SurgeUIModule {
   _surge_ui_on_mouse_move: (x: number, y: number, mods: number) => void;
   _surge_ui_on_mouse_wheel: (x: number, y: number, deltaX: number, deltaY: number) => void;
   _surge_ui_set_param: (paramId: number, value: number) => void;
+  _surge_ui_load_patch: (ptr: number, length: number) => void;
   _surge_ui_get_param: (paramId: number) => number;
   _surge_ui_get_param_count: () => number;
   _surge_ui_get_program: () => number;
@@ -31,6 +34,8 @@ interface SurgeUIModule {
   _surge_ui_get_program_count: () => number;
   _surge_ui_get_program_name: (p: number) => number;
   _surge_ui_shutdown: () => void;
+  _malloc: (size: number) => number;
+  _free: (ptr: number) => void;
   HEAPU8: Uint8Array;
   UTF8ToString: (ptr: number) => string;
 }
@@ -79,20 +84,38 @@ export const SurgeHardwareUI: React.FC<SurgeHardwareUIProps> = ({
   const onParamChangeRef = useRef(onParamChange);
   onParamChangeRef.current = onParamChange;
   const storedParameters = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.parameters);
-  const { knobs } = (storedParameters ?? parameters ?? {}) as PatchEdits;
+  const { knobs, [SURGE_PATCH_PARAM_KEY]: patch } = (storedParameters ?? parameters ?? {}) as PatchEdits & { [SURGE_PATCH_PARAM_KEY]?: string };
+  /** The imported .fxp file, base64; undefined: the patch of a new Surge. */
+  const wantedPatch = useRef(patch);
+  wantedPatch.current = patch;
+  const heldPatch = useRef<string | undefined>(undefined);
   /** Turned knobs, 0-1, by the engine's parameter id. */
   const wanted = useRef<Record<string, number>>({});
   wanted.current = knobs ?? {};
   /** What the editor shows: the values handed to it plus the turns made on it. */
   const held = useRef<Record<string, number>>({});
-  /** Read from the module at init: engine id by index (-1: none), and the values of a new Surge by engine id. */
+  /** Read from the module at init: engine id by index (-1: none), and the values of the patch by engine id. */
   const paramIds = useRef<number[]>([]);
   const startValues = useRef<Record<string, number>>({});
 
-  /** Hands the editor every value it does not show yet; a knob no longer stored goes back to its start. */
+  const readValues = useCallback((m: SurgeUIModule) => {
+    startValues.current = Object.fromEntries(paramIds.current.map((id, index) => [id, m._surge_ui_get_param(index)]));
+    held.current = { ...startValues.current };
+  }, []);
+
+  /** Hands the editor the patch and every value it does not show yet; a knob no longer stored goes back to the patch. */
   const showWanted = useCallback(() => {
     const m = moduleRef.current;
     if (!m) return;
+    if (heldPatch.current !== wantedPatch.current) {
+      heldPatch.current = wantedPatch.current;
+      const bytes = base64ToBytes(wantedPatch.current ?? '');
+      const ptr = m._malloc(bytes.length);
+      m.HEAPU8.set(bytes, ptr);
+      m._surge_ui_load_patch(ptr, bytes.length);
+      m._free(ptr);
+      readValues(m);
+    }
     paramIds.current.forEach((id, index) => {
       if (id < 0) return;
       const value = wanted.current[id] ?? startValues.current[id];
@@ -100,13 +123,14 @@ export const SurgeHardwareUI: React.FC<SurgeHardwareUIProps> = ({
       held.current[id] = value;
       m._surge_ui_set_param(index, value);
     });
-  }, []);
+  }, [readValues]);
 
-  useEffect(() => { if (loaded) showWanted(); }, [loaded, knobs, showWanted]);
+  useEffect(() => { if (loaded) showWanted(); }, [loaded, knobs, patch, showWanted]);
 
   /** The store hands the value to the running synth. */
   const storeTurn = useCallback((id: number, value: number) => {
     held.current[id] = value;
+    wanted.current = { ...wanted.current, [id]: value }; // an effect of the render before this turn must not take it back
     const store = useInstrumentStore.getState();
     const instrument = store.instruments.find((i) => i.id === instrumentId);
     if (!instrument) {
@@ -187,8 +211,8 @@ export const SurgeHardwareUI: React.FC<SurgeHardwareUIProps> = ({
         moduleRef.current = m;
         m._surge_ui_init();
         paramIds.current = (window as unknown as { _surgeParamIds?: number[] })._surgeParamIds ?? [];
-        startValues.current = Object.fromEntries(paramIds.current.map((id, index) => [id, m._surge_ui_get_param(index)]));
-        held.current = { ...startValues.current };
+        heldPatch.current = undefined;
+        readValues(m);
         showWanted();
 
         const w = m._surge_ui_get_width();
@@ -298,7 +322,7 @@ export const SurgeHardwareUI: React.FC<SurgeHardwareUIProps> = ({
         moduleRef.current = null;
       }
     };
-  }, [canvasCoords, getModifiers, instrumentId, showWanted, storeTurn]);
+  }, [canvasCoords, getModifiers, instrumentId, readValues, showWanted, storeTurn]);
 
   if (error) {
     return (
