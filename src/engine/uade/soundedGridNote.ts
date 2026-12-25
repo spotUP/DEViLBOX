@@ -23,6 +23,11 @@ export function soundedGridNote(
   stored?: Partial<TrackerCell>,
 ): number {
   const t = layout?.playTranspose?.(pattern, row, channel) ?? 0;
+  if (layout?.formatId === 'sunTronic' && t !== 0) {
+    // Before the pitch check: the table's three lowest entries are named below the grid's own notes (b_2 .. a_2).
+    const pitch = noteToSunPitch(note);
+    return pitch < 0 ? note : sunPitchToNote((pitch - t) & 0xff);
+  }
   if (!isPitchedNote(note)) return note;
   // shortcut: the octave below C-0 (stored -12..-1) keeps its value in these two table formats; their helpers index
   // from C-0 up. Upgrade when one of them stores a low-octave note.
@@ -40,10 +45,6 @@ export function soundedGridNote(
   }
   if (t === 0) return note;
   if (layout?.formatId === 'sidmon1') return sm1IndexToXM(xmToSm1Index(note) + t);
-  if (layout?.formatId === 'sunTronic') {
-    const pitch = noteToSunPitch(note);
-    return pitch < 0 ? note : sunPitchToNote((pitch - t) & 0xff);
-  }
   // Through the pitch: stored values skip 0 (empty), so a transpose across C-0 must not count it as a step.
   return pitchToNoteValue(noteValueToPitch(note)! + t);
 }

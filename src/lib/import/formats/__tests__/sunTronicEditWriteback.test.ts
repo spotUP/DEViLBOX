@@ -99,7 +99,17 @@ describe('SunTronic edited block re-encodes (writeback)', () => {
     expect(typed(57)).toBe(periodToGridNote(SUN_PERIODS[1]));  // no entry between indices 0 (58) and 1 (56)
     expect(typed(96)).toBe(periodToGridNote(SUN_PERIODS[0]));
     expect(typed(-12)).toBe(periodToGridNote(SUN_PERIODS[68]));
+    expect([-13, -14, -15].map(typed)).toEqual([-13, -14, -15]); // the table's last three entries, put back by undo or paste
     expect(typed(97)).toBe(0);                                 // note-off is no pitch
+  });
+
+  it('the table\'s three lowest notes (b_2, a+2, a_2) are written as their own bytes', () => {
+    const widths = { arpShift: 4, volSlideRateFromStream: false } as const;
+    for (const [note, byte] of [[-13, 0xba], [-14, 0xb9], [-15, 0xb8]]) {
+      const bytes = encodeSunGroup({ note, instrument: 1, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 }, 0, 0, 2, widths);
+      expect(bytes[0]).toBe(byte);
+      expect(decodeSunGroup(Uint8Array.from(bytes), 0, 0, 0, 2, widths, bytes.length).cell.note).toBe(note);
+    }
   });
 
   it('a note typed on a glide row (0x94) keeps its own note byte', () => {

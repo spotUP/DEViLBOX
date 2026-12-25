@@ -25,7 +25,8 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
 import { parseSunTronicFile, parseSunTronicSong, isSunTronicFormat, isSunTronicRawRip } from '../SunTronicParser';
-import { isSunTronicV13Format, parseSunTronicV13Score, decodeSunSynthInstrument } from '../SunTronicV13';
+import { isSunTronicV13Format, parseSunTronicV13Score, decodeSunSynthInstrument, noteToSunPitch, sunPitchToNote } from '../SunTronicV13';
+import { playerNoteName } from '@/lib/tracker/noteValue';
 
 const CORPUS = join(process.cwd(), 'public/data/songs/suntronic');
 const INSTR = join(CORPUS, 'instr');
@@ -66,12 +67,11 @@ describe('SunTronic V1.3 score decode (Delirium hunk executables)', () => {
     expect(notesPerChannel.filter((n) => n > 0).length, `notes/channel = ${notesPerChannel.join(',')}`).toBeGreaterThanOrEqual(3);
   });
 
-  it('mule.src: shows the notice (66 notes below the nameable range) and loads the n-chord.x sidecar', () => {
+  it('mule.src: opens as a grid and loads the n-chord.x sidecar', () => {
     const song = parseSunTronicFile(loadModule('mule.src'), 'mule.src', loadCompanions());
     expect(song.numChannels).toBe(4);
-    // Table indices 69..71 (periods 3624..4064) fire 66 times in one pass (UADE oracle): no guessed cells.
-    expect(song.gridUnmatchedReason).toMatch(/^66 notes are written outside the range the grid can name/);
-    expect(song.uadeVariableLayout).toBeFalsy();
+    expect(song.gridUnmatchedReason).toBeUndefined();
+    expect(song.uadeVariableLayout).toBeTruthy();
 
     // sampled instrument from the module's own name table, PCM from instr/ sidecar
     const nchord = song.instruments.find((i) => i.name === 'n-chord.x');
@@ -115,11 +115,21 @@ describe('SunTronic V1.3 score decode (Delirium hunk executables)', () => {
     expect(soundedGridNote(song.uadeVariableLayout, cell.note, song.songPositions[pat], row, 1)).toBe(30);
   });
 
-  it('mule.src: a song with notes below the nameable range shows the notice', () => {
+  it('mule.src: its 66 notes at period 4064 (table index 71) show as a_2, three semitones below c_1', () => {
     const song = parseSunTronicFile(loadModule('mule.src'), 'mule.src', loadCompanions());
-    // mule fires table index 71 (period 4064), below the lowest note the grid names, so it
-    // shows the notice instead of a grid with empty cells where notes play.
-    expect(song.gridUnmatchedReason).toMatch(/outside the range the grid can name/);
+    const cells = song.songPositions.flatMap((p) => song.patterns[p].channels.flatMap((c) => c.rows)).filter((c) => c.note === -15);
+    expect(cells.length).toBe(66);
+    expect(playerNoteName(-15)).toBe('a_2');
+    expect([68, 69, 70, 71, 72].map(sunPitchToNote)).toEqual([-12, -13, -14, -15, 0]);
+    expect([-12, -13, -14, -15].map(noteToSunPitch)).toEqual([68, 69, 70, 71]);
+  });
+
+  it('comming0.src: a note stored at period 4064 sounds its transposed note, as the replayer plays it', () => {
+    const song = parseSunTronicFile(loadModule('comming0.src'), 'comming0.src', loadCompanions());
+    const sounded = song.songPositions.flatMap((p) => song.patterns[p].channels.flatMap((c, ch) => c.rows
+      .flatMap((cell, r) => (cell.note === -15 ? [soundedGridNote(song.uadeVariableLayout, cell.note, p, r, ch)] : []))));
+    // Stored index 71 under the position transposes: 71 three times, then 61, 59, 51, 47, 41, 31, 21.
+    expect(sounded.map(noteToSunPitch).sort((a, b) => b - a)).toEqual([71, 71, 71, 61, 59, 51, 47, 41, 31, 21]);
   });
 
   it('mule.src: decodes the 0x24 synth record into a full descriptor (replayer-verified fields)', () => {

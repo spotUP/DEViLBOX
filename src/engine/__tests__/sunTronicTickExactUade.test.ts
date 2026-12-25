@@ -6,7 +6,12 @@
  * and the vblank the row is decoded on against the time the grid's speed gives that row.
  * Covers synth voices (period writes, not sample-pointer writes).
  *
- * SUN_ORACLE_OUT=<json> writes one verdict per song (resumable: songs in the file are skipped).
+ * A file's tunes above the first are compared too (verdict name `file#tune`). UADE's number of a tune is its entry in the
+ * module's own sequence table, counted from 0: the module is a DeliTracker player, its DTP_SubSongRange routine (hunk 0
+ * + $128) returns 0 .. entries - 1, and its sound start (hunk 1 + $35c) takes `table[number * 4]` as the sequence.
+ *
+ * SUN_ORACLE_OUT=<json> writes one verdict per tune (resumable: tunes in the file are skipped); SUN_ORACLE_ONLY=a,b
+ * compares those files or `file#tune` names only.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
@@ -14,8 +19,9 @@ import { join } from 'node:path';
 import { parseSunTronicFile } from '@/lib/import/formats/SunTronicParser';
 import { isSunTronicV13Format, parseSunTronicV13Score } from '@/lib/import/formats/SunTronicV13';
 import { SunTronicPlayer, type SunWalkGroup } from '@/engine/suntronic/SunTronicPlayer';
-import { periodToPitch, periodToGridNote } from '@/lib/amiga/periodNotes';
+import { periodToPitch } from '@/lib/amiga/periodNotes';
 import { addCompanions } from '../../../tools/uade-audit/uadeRenderCore';
+import { uadeEditableLoadArgs } from '@/engine/uade/uadeLoadArgs';
 import { soundedGridNote } from '@/engine/uade/soundedGridNote';
 import { timeOrderPositions } from '@/lib/tracker/orderWalk';
 import { openUade, PaulaSession, gridVoiceRows } from './gridOracle';
@@ -24,6 +30,12 @@ const DIR = 'public/data/songs/suntronic';
 const OUT = process.env.SUN_ORACLE_OUT;
 const ONLY = process.env.SUN_ORACLE_ONLY?.split(',');
 const STEPS = Number(process.env.SUN_ORACLE_STEPS ?? 1500);
+
+/** The stored value of a period's note: periodToGridNote, and the names below c_1 for the table's last three periods. */
+const noteOf = (period: number): number => {
+  const pitch = periodToPitch(period);
+  return pitch > 0 ? pitch : pitch - 1;
+};
 
 export interface SunVerdict {
   subsongs: number;
@@ -42,22 +54,31 @@ export interface SunVerdict {
 }
 
 describe('SunTronic V1.3 grid against UADE per tick', () => {
-  it('every corpus song', { timeout: 3_000_000 }, async () => {
+  it('every tune of every corpus song', { timeout: 3_000_000 }, async () => {
     const mod = await openUade();
     addCompanions(mod, readdirSync(join(DIR, 'instr')).filter((f) => !f.startsWith('.'))
       .map((f) => ({ name: f, data: new Uint8Array(readFileSync(join(DIR, 'instr', f))) })));
     const done: Record<string, SunVerdict> = OUT && existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : {};
     for (const f of readdirSync(DIR, { withFileTypes: true })) {
-      if (!f.isFile() || done[f.name] || (ONLY && !ONLY.includes(f.name))) continue;
+      if (!f.isFile()) continue;
       const bytes = new Uint8Array(readFileSync(join(DIR, f.name)));
       if (!isSunTronicV13Format(bytes)) continue;
       const score = parseSunTronicV13Score(bytes);
-      const song = parseSunTronicFile(bytes.slice().buffer as ArrayBuffer, f.name);
-      const v: SunVerdict = { subsongs: score.subsongs.length, notes: 0, pitchOk: 0, deltas: {}, playerOk: 0, rows: 0, timeOk: 0, rowLens: {}, gridRowLen: 0 };
-      done[f.name] = v;
+      const count = score.subsongs.length;
+      for (let tune = 0; tune < count; tune++) {
+      const key = tune ? `${f.name}#${tune}` : f.name;
+      if (done[key] || (ONLY && !ONLY.includes(f.name) && !ONLY.includes(key))) continue;
+      const fileSubsongs = { count, current: tune, fileName: f.name };
+      const song = parseSunTronicFile(bytes.slice().buffer as ArrayBuffer, f.name, undefined, fileSubsongs);
+      const v: SunVerdict = { subsongs: count, notes: 0, pitchOk: 0, deltas: {}, playerOk: 0, rows: 0, timeOk: 0, rowLens: {}, gridRowLen: 0 };
+      done[key] = v;
       if (song.gridUnmatchedReason) { v.reason = song.gridUnmatchedReason; continue; }
 
       const session = new PaulaSession(mod, bytes, f.name);
+      if (tune > 0) {
+        mod._uade_wasm_set_subsong(uadeEditableLoadArgs({ fileSubsongs })[1]);
+        session.drain();
+      }
       const per: number[][] = [[], [], [], []];
       for (let c = 0; c < 40000 && Math.min(...per.map((a) => a.length)) < STEPS + 6; c++) {
         const writes = session.step();
@@ -66,7 +87,7 @@ describe('SunTronic V1.3 grid against UADE per tick', () => {
       }
       session.close();
 
-      const player = new SunTronicPlayer(score);
+      const player = new SunTronicPlayer(score, { subsong: tune });
       const mine: number[][] = [[], [], [], []];
       const rowsAt: Array<Array<{ c: number; g: SunWalkGroup }>> = [[], [], [], []];
       let c = 0;
@@ -127,18 +148,19 @@ describe('SunTronic V1.3 grid against UADE per tick', () => {
             // of a relocated pointer, a period that depends on the load address and has no note name: the cell must
             // hold the stored byte's own note.
             const stored = periodOf((typed + g.transpose) & 0xff);
-            if (stored && grid[r].note === periodToGridNote(stored)) v.pitchOk++;
+            if (stored && grid[r].note === noteOf(stored)) v.pitchOk++;
             else v.firstBad ??= `voice ${ch + 1} row ${r}: grid note ${grid[r].note}, stored byte ${(typed + g.transpose) & 0xff}`;
             continue;
           }
-          const want = periodToGridNote(tablePeriod);
+          const want = noteOf(tablePeriod);
           const d = heard - periodToPitch(tablePeriod);
           v.deltas[String(d)] = (v.deltas[String(d)] ?? 0) + 1;
-          if (sounded[r] === want && want !== 0) v.pitchOk++;
+          if (sounded[r] === want) v.pitchOk++;
           else if (!v.firstBad || !v.firstBad.includes('period')) v.firstBad = `${v.firstBad ? v.firstBad + '; ' : ''}voice ${ch + 1} row ${r}: grid note ${grid[r].note} sounding ${sounded[r]}, table note ${want} (period ${tablePeriod}), UADE period ${p} = note ${heard} (transpose ${g.transpose}, raw ${g.notes.map((n) => n.pitch).join('/')})`;
         }
       }
       if (OUT) writeFileSync(OUT, JSON.stringify(done, null, 1));
+      }
     }
     if (OUT) { writeFileSync(OUT, JSON.stringify(done, null, 1)); return; }
     const bad = Object.entries(done).filter(([, d]) => !d.reason && (d.pitchOk !== d.notes || d.timeOk !== d.rows));

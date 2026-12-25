@@ -31,7 +31,7 @@ const SPEED = 0x98;
 const LAST_SPEED = 31;
 
 export type SunRawGrid = Pick<TrackerSong,
-  'patterns' | 'instruments' | 'songPositions' | 'songLength' | 'restartPosition' | 'initialSpeed' | 'uadePatternLayout'>;
+  'patterns' | 'instruments' | 'songPositions' | 'songLength' | 'restartPosition' | 'initialSpeed' | 'uadePatternLayout' | 'uadePlayerTickGrid' | 'uadePlayerFirstTick'>;
 
 /** The grid, or a thrown Error with the reason when the grid cannot say what the replayer plays. */
 export function sunRawGrid(walk: SunRawWalk, bytes: Uint8Array, filename: string): SunRawGrid {
@@ -179,6 +179,10 @@ export function sunRawGrid(walk: SunRawWalk, bytes: Uint8Array, filename: string
     restartPosition: Math.floor(walk.loopRow / ROWS),
     initialSpeed: walk.generation === 'B' ? 5 : 6,
     uadePatternLayout,
+    // The playhead counts UADE's player interrupts. Measured on five rips, both generations: the replayer's
+    // tick 0 is the second interrupt (sunTronicPlayheadFollowsUade.test.ts).
+    uadePlayerTickGrid: true,
+    uadePlayerFirstTick: 1 + walk.rows[0].tick,
   };
 
   // The grid must say what the replayer did, row by row; a file where it does not gets no grid.

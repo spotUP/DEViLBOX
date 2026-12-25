@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { parseSunTronicV13Score, sunPitchToNote } from '../../src/lib/import/formats/SunTronicV13';
+import { parseSunTronicV13Score, noteToSunPitch, sunPitchToNote } from '../../src/lib/import/formats/SunTronicV13';
 import { decodeSunBlockPool, buildPoolRowIndex } from '../../src/lib/import/formats/sunNativeData';
 import { decodeSunGroup } from '../../src/lib/import/formats/sunGroupCodec';
 const CORPUS = join(process.cwd(), 'public/data/songs/suntronic');
@@ -25,9 +25,9 @@ for (let r = 0; r < rowsPerPos; r++) {
   curInstr = walkDec.curInstr;
   pos = walkDec.nextPos;
   const prov = idx.get(groupStart);
-  const poolNote = prov ? pool[prov.blockIndex][prov.rowInBlock].note : -1;
-  const expected = poolNote <= 0 ? 0 : sunPitchToNote(poolNote - 13 - t);
-  const mism = walkDec.cell.note > 0 && expected !== 0 && expected !== walkDec.cell.note;
+  const poolNote = prov ? pool[prov.blockIndex][prov.rowInBlock].note : 0;
+  const expected = noteToSunPitch(poolNote) < 0 ? 0 : sunPitchToNote((noteToSunPitch(poolNote) - t) & 0xff);
+  const mism = walkDec.cell.note !== 0 && expected !== 0 && expected !== walkDec.cell.note;
   console.log(`row${r} off=${groupStart} byte=0x${h1[groupStart].toString(16)} walkNote=${walkDec.cell.note} prov=${prov?prov.blockIndex+':'+prov.rowInBlock:'NONE'} poolNote=${poolNote} expected=${expected}`+(mism?'  <<<MISMATCH':''));
   for (const [eT,eV] of [[walkDec.cell.effTyp,walkDec.cell.eff],[walkDec.cell.effTyp2,walkDec.cell.eff2],[walkDec.cell.effTyp3,walkDec.cell.eff3],[walkDec.cell.effTyp4,walkDec.cell.eff4],[walkDec.cell.effTyp5,walkDec.cell.eff5]] as [number,number][]) if ((eT===48||eT===49)&&eV>=1) rowsPerPos=eV;
 }

@@ -775,15 +775,14 @@ function parseSunTronicV13File(
       const agree = ticks.length === base.length && base.every((g, i) => ticks[i] === g.step - base[0].step);
       if (!agree) unmatched = `the row length changes during the song (${lengths.join(', ')} vblanks) and the commands in the grid do not show where`;
     }
-    // A stored pitch the grid cannot name (table index above 68: periods 3624..4064, or outside
-    // the 72-entry table) would show as an empty cell.
+    // A stored pitch outside the replayer's 72-entry table has no note and would show as an empty cell.
     const typedNote = (g: SunWalkGroup): number | undefined => {
       const last = g.notes.filter((n) => n.fired).pop();
       return last && sunPitchToNote((last.pitch + g.transpose) & 0xff);
     };
     const unnamed = walk.voices.flat().filter((g) => typedNote(g) === 0).length;
     if (!unmatched && unnamed > 0) {
-      unmatched = `${unnamed} notes are written outside the range the grid can name (period 3624 and longer)`;
+      unmatched = `${unnamed} notes are written outside the replayer's period table`;
     }
     // Every note the replayer fires must sit in the grid at its row (measured against UADE:
     // sunTronicTickExactUade.test.ts); a song where one does not is not shown.
@@ -810,6 +809,11 @@ function parseSunTronicV13File(
     delete song.uadeVariableLayout;
     delete song.sunTronicNative;
     song.gridUnmatchedReason = unmatched;
+  } else if (walk) {
+    // The playhead counts UADE's player interrupts. The walk counts its vblanks from 1, and its vblank 1 is the
+    // second interrupt (measured: sunTronicPlayheadFollowsUade.test.ts), so row 0 starts `step` interrupts in.
+    song.uadePlayerTickGrid = true;
+    song.uadePlayerFirstTick = walk.voices[0][0]?.step ?? 1;
   }
   return song;
 }

@@ -156,13 +156,13 @@ export function parseNoteName(text: string): number | null {
   return v === 0 ? null : v;
 }
 
-/** How many cells (all note columns) of the patterns hold a note of the octave below C-0. */
+/** How many cells (all note columns) of the patterns hold a note below C-0 (c_1 .. b_1, and the names further down). */
 export function countLowOctaveNotes(patterns: ReadonlyArray<{ channels: ReadonlyArray<{ rows: ReadonlyArray<{ note?: number; extraNotes?: ReadonlyArray<{ note?: number }> } | undefined> }> }>): number {
   let n = 0;
   for (const p of patterns) for (const ch of p.channels) for (const c of ch.rows) {
     if (!c) continue;
-    if (isLowOctaveNote(c.note ?? 0)) n++;
-    for (const e of c.extraNotes ?? []) if (isLowOctaveNote(e.note ?? 0)) n++;
+    if ((c.note ?? 0) < 0) n++;
+    for (const e of c.extraNotes ?? []) if ((e.note ?? 0) < 0) n++;
   }
   return n;
 }
@@ -175,7 +175,7 @@ export function countLowOctaveNotes(patterns: ReadonlyArray<{ channels: Readonly
 export function lowOctaveExportRefusal(patterns: Parameters<typeof countLowOctaveNotes>[0], format: string): string | null {
   const n = countLowOctaveNotes(patterns);
   if (n === 0) return null;
-  return `${format} has no notes below C-0, and this song has ${n} note${n === 1 ? '' : 's'} in the octave below it (c_1 to b_1). `
+  return `${format} has no notes below C-0, and this song has ${n} note${n === 1 ? '' : 's'} below it (b_1 and lower). `
     + 'Transpose them up an octave, or export to a format that holds them (MIDI, or the song\'s own format).';
 }
 

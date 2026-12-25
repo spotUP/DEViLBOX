@@ -4,7 +4,7 @@
  * walk. A note is "editable" iff its displayed grid cell:
  *   (1) carries provenance (sunBlockIndex/sunRowInBlock/sunPosition defined), and
  *   (2) that provenance resolves to the SAME displayed pitch in the pool,
- *       i.e. sunPitchToNote(pool.raw - transpose) === cell.note (clamp-aware).
+ *       i.e. pool.note === cell.note (both hold the typed note; the transpose is in playTranspose).
  * Any noted cell failing either is a "ghost" in the editability sense: the user
  * hears/sees it but an edit cannot round-trip it.
  *
@@ -13,7 +13,6 @@
 import { readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
 import { parseSunTronicFile } from '../../src/lib/import/formats/SunTronicParser';
-import { sunPitchToNote } from '../../src/lib/import/formats/SunTronicV13';
 
 const CORPUS = join(process.cwd(), 'public/data/songs/suntronic');
 const readFixture = (name: string): ArrayBuffer => {
@@ -35,7 +34,7 @@ function audit(name: string): { noted: number; unprov: number; mism: number; bad
       const rows = pat.channels[ch].rows;
       for (let r = 0; r < rows.length; r++) {
         const cell = rows[r];
-        if (!cell || !cell.note || cell.note <= 0) continue;
+        if (!cell || !cell.note) continue;
         noted++;
         const bi = cell.sunBlockIndex, ri = cell.sunRowInBlock, pos = cell.sunPosition;
         if (bi === undefined || bi < 0 || ri === undefined || pos === undefined) {
@@ -47,11 +46,9 @@ function audit(name: string): { noted: number; unprov: number; mism: number; bad
           unprov++; bads.push({ pos: pi, ch, row: r, cellNote: cell.note, poolRaw: null, t: 0, kind: 'prov-out-of-range' });
           continue;
         }
-        const poolNote: number = block[ri].note; // sunPitchToNote(raw0) = raw0+13, clamped
+        const poolNote: number = block[ri].note;
         const t: number = native.positions[pos]?.transpose[ch] ?? 0;
-        // Reconstruct display: raw0 = poolNote-13 (when unclamped); display = sunPitchToNote(raw0 - t).
-        const expected = poolNote === 0 ? 0 : sunPitchToNote(poolNote - 13 - t);
-        if (expected !== 0 && cell.note !== 0 && expected !== cell.note) {
+        if (poolNote !== 0 && poolNote !== cell.note) {
           mism++; bads.push({ pos: pi, ch, row: r, cellNote: cell.note, poolRaw: poolNote, t, kind: 'pitch-mismatch' });
         }
       }

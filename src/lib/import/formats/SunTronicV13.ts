@@ -27,7 +27,7 @@
 import type { TrackerCell } from '@/types';
 import type { VariableLengthEncoder } from '@/engine/uade/UADEPatternEncoder';
 import type { SunTronicConfig } from '@typedefs/sunTronicInstrument';
-import { periodToGridNote } from '@/lib/amiga/periodNotes';
+import { periodToGridNote, periodToPitch } from '@/lib/amiga/periodNotes';
 
 // ── Binary helpers ──────────────────────────────────────────────────────────
 
@@ -474,25 +474,26 @@ export const SUN_PERIODS: readonly number[] = [
 
 /**
  * The grid note of a stream pitch (0x00-0x47, `~noteByte - transpose`): the note of the
- * period the replayer plays for it (428 = C-2). 0 for a pitch outside the table, and for
- * indices 69..71, whose periods lie below the lowest note the grid can name.
+ * period the replayer plays for it (428 = C-2). 0 for a pitch outside the table. Indices
+ * 69..71 (periods 3624, 3840, 4064) lie one octave further down than the grid's own notes:
+ * they get noteValue.ts's names below c_1 (b_2, a+2, a_2, stored -13..-15).
  */
 export function sunPitchToNote(rawPitch: number): number {
   const period = SUN_PERIODS[rawPitch];
-  return period ? periodToGridNote(period) : 0;
+  return period ? periodToGridNote(period) || periodToPitch(period) - 1 : 0;
 }
 
 /** The stream pitch whose period plays grid note `note`; -1 when the table has none. */
 export function noteToSunPitch(note: number): number {
-  return note ? SUN_PERIODS.findIndex((p) => periodToGridNote(p) === note) : -1;
+  return note ? SUN_PERIODS.findIndex((_, i) => sunPitchToNote(i) === note) : -1;
 }
 
 /**
  * The stream pitch a typed or played note goes to: its own table entry, or the next lower one the table has (57 is
- * absent), or the lowest entry the grid can name (68).
+ * absent), or the table's lowest entry.
  */
 export function nearestSunPitch(note: number): number {
-  return SUN_PERIODS.findIndex((_, i) => i === 68 || sunPitchToNote(i) <= note);
+  return SUN_PERIODS.findIndex((_, i) => i === SUN_PERIODS.length - 1 || sunPitchToNote(i) <= note);
 }
 
 /**

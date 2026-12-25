@@ -111,12 +111,12 @@ describe('SunTronic V1.3 grid is the replayer walk', () => {
         // The parser's honest notices for row-aligned songs, each re-derived here from the walk.
         const base = walk.voices[0];
         const rowLengths = new Set(base.slice(1).map((g, i) => g.step - base[i].step));
-        const unnamed = walk.voices.flat().some((g) => g.notes.some((n) => n.fired && ((n.pitch + g.transpose) & 0xff) > 68));
+        const unnamed = walk.voices.flat().some((g) => g.notes.some((n) => n.fired && ((n.pitch + g.transpose) & 0xff) > 71));
         const reason = song.gridUnmatchedReason;
         if (/row length changes/.test(reason)) {
           if (rowLengths.size < 2) failures.push(`${name}: one row length but reason is "${reason}"`);
         } else if (unnamed) {
-          if (!/outside the range the grid can name/.test(reason)) failures.push(`${name}: unnamed pitch but reason is "${reason}"`);
+          if (!/outside the replayer's period table/.test(reason)) failures.push(`${name}: unnamed pitch but reason is "${reason}"`);
         } else if (/not at their row/.test(reason)) {
           notAtRow.push(name);
         } else failures.push(`${name}: aligned song opened in the scope view ("${reason}")`);
@@ -137,7 +137,8 @@ describe('SunTronic V1.3 grid is the replayer walk', () => {
     expect(notAtRow.sort()).toEqual(NOT_AT_ROW);
     expect(aligned + noticed).toBe(ALL.length - PER_VOICE_SPEED.length);
     console.info(`[suntronic] grid ${aligned}, notice ${noticed + unmatched.length}`);
-    expect(aligned).toBeGreaterThan(150);
+    // Every row-aligned song is a grid: the 16 with notes at periods 3624..4064 (mule.src, shades.src) included.
+    expect(noticed).toBe(0);
     expect(walkStats.rows - rowsBefore).toBeGreaterThan(100_000);
   }, 120_000);
 
@@ -183,7 +184,9 @@ describe('SunTronic V1.3 grid is the replayer walk', () => {
     }
     expect(failures).toEqual([]);
     console.info(`[suntronic] tunes above the first: ${tunesSeen}, shown as a grid: ${gridded}`);
-    expect(gridded).toBeGreaterThan(0);
+    // Period 3624..4064 notes kept paradroid.4 and paradroid.final tunes 2 and 5 in the notice view.
+    expect(tunesSeen).toBe(22);
+    expect(gridded).toBe(tunesSeen);
   });
 
   it('smooth: voices on their own row clocks (per-voice speed) open the scope view with the reason recorded', () => {

@@ -15,7 +15,7 @@
 import type { SunTronicNativeData } from './sunNativeData';
 import type { Pattern } from '../../../types/tracker';
 import { decodeSunGroup, patchSunGroup } from './sunGroupCodec';
-import { sunPitchToNote, nearestSunPitch } from './SunTronicV13';
+import { noteToSunPitch, sunPitchToNote, nearestSunPitch } from './SunTronicV13';
 import { isPitchedNote } from '@/lib/tracker/noteValue';
 
 // ---------------------------------------------------------------------------
@@ -57,7 +57,7 @@ export function applySunNoteEdit(
   if (voice < 0 || voice > 3) return;
 
   // A note the table lacks goes to the nearest one below; only an empty or note-off cell writes a rest.
-  const note = isPitchedNote(editedNote) ? sunPitchToNote(nearestSunPitch(editedNote)) : 0;
+  const note = isPitchedNote(editedNote) || noteToSunPitch(editedNote) >= 0 ? sunPitchToNote(nearestSunPitch(editedNote)) : 0;
 
   const poolCell = block[rowInBlock];
   poolCell.note = note;

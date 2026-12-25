@@ -24,16 +24,19 @@ const song: any = parseSunTronicFile(ab, name);
 // parseSunTronicV13File stamps sunPosition on each cell; collect note per (ch,pos).
 const gridByChPos = new Map<string, Set<number>>();
 const gridRowNote = new Map<string, number>(); // ch:pos:row -> note
+const rowOfPos = new Map<string, number>(); // ch:pos -> rows seen (a position may start in the middle of a block)
 for (const pat of song.patterns) {
   for (let ch = 0; ch < pat.channels.length; ch++) {
     for (const cell of pat.channels[ch].rows) {
       if (!cell) continue;
       const p = cell.sunPosition;
       if (p === undefined) continue;
-      if (cell.note && cell.note > 0) {
+      const row = rowOfPos.get(`${ch}:${p}`) ?? 0;
+      rowOfPos.set(`${ch}:${p}`, row + 1);
+      if (cell.note) {
         const k = `${ch}:${p}`;
         (gridByChPos.get(k) ?? gridByChPos.set(k, new Set()).get(k)!).add(cell.note);
-        if (cell.sunRowInBlock !== undefined) gridRowNote.set(`${ch}:${p}:${cell.sunRowInBlock}`, cell.note);
+        gridRowNote.set(`${ch}:${p}:${row}`, cell.note);
       }
     }
   }
@@ -45,7 +48,8 @@ const player: any = new SunTronicPlayer(score);
 const playByChPos = new Map<string, Set<number>>();
 const playRowNote = new Map<string, number>(); // ch:pos:row -> note (last fire wins)
 player.rowRecorder = (ch: number, position: number, row: number, note: number) => {
-  const gridNote = sunPitchToNote(note); // player emits raw pitch; grid stores raw+13
+  // The player emits the table index after the position transpose; the grid cell holds the typed note.
+  const gridNote = sunPitchToNote((note + (score.subsongs[0].entries[position]?.transposes[ch] ?? 0)) & 0xff);
   const k = `${ch}:${position}`;
   (playByChPos.get(k) ?? playByChPos.set(k, new Set()).get(k)!).add(gridNote);
   playRowNote.set(`${ch}:${position}:${row - 1}`, gridNote);

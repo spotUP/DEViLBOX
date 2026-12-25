@@ -427,3 +427,23 @@ The 297 differing ticks of shades2.sun have two causes, and neither is pattern d
 
 Rows the file does not hold (that step, and rows past the end of msx-cracktro.sun) are shown empty and refuse edits.
 An edit replaces bytes the row already has; a note, instrument or effect the row has no byte for is refused with the reason.
+
+## suntronic5, 2026-12-25: tune numbers, the lowest notes, per-tick corpus
+
+**Tune numbers.** UADE's tune number n is entry n of the module's own sequence table, counted from 0, as the app already sends it. No
+app change was needed. Source: the DeliTracker player inside each V1.3 module. The tag DTP_SubSongRange ($80004462) points to hunk0+$128,
+which returns first = 0 and last = the word at $10e. The init at hunk0+$132 counts the 0-terminated table at $db0 and stores count - 1
+there. InitSound (hunk0+$18e) reads dtg_SndNum ($2c(a5)) and calls hunk1+$35c, which loads table[number * 4].
+This answers the open point "The number UADE gives those tunes was not checked" above.
+
+**The 17 files and 4 tunes with a notice.** 16 files and all 4 tunes (paradroid.4 and paradroid.final, tunes 2 and 5 counted from 0)
+had one reason: notes at entries 69 to 71 of the player's period table (3624, 3840, 4064), which had no grid name. The table is in the
+player, so the names follow from it: b_2, a+2, a_2 (grid values -13, -14, -15). They are now grids, and a typed or pasted note in that
+range is written back as the same byte. Affected notes per file: comming0.src 10, final-mega.src 1, mule.1 22, mule.10 66, mule.pc 66,
+mule.src 66, ok-2.src 10, paradroid-effects.src 11, paradroid.1 11, paradroid.4 1, paradroid.final 1, shades.src 60, sound-test.src 1,
+suntronic-k3.src 3, suntronic-k4.src 45, time.5 66.
+
+`smooth` keeps its notice. Command 0x8f sets speed 3 on voices 1 and 3 only, voices 2 and 4 stay at 6. 64 rows take 190 vblanks on two
+voices and 379 on the others, so the four voices share no row clock. A grid for it needs a layout with a row length per voice.
+
+Exports to MOD, XM, IT, S3M and Nano refuse a song with any note below C-0; before, notes of -13 and lower were not counted.

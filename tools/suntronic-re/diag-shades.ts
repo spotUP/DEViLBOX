@@ -1,7 +1,7 @@
 /** diag-shades: dump groupStart vs resolved pool for the 75 mismatch rows. */
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { parseSunTronicV13Score, sunPitchToNote } from '../../src/lib/import/formats/SunTronicV13';
+import { parseSunTronicV13Score, noteToSunPitch, sunPitchToNote } from '../../src/lib/import/formats/SunTronicV13';
 import { decodeSunBlockPool, buildPoolRowIndex } from '../../src/lib/import/formats/sunNativeData';
 import { decodeSunGroup } from '../../src/lib/import/formats/sunGroupCodec';
 
@@ -30,9 +30,9 @@ for (let r = 0; r < rowsPerPos; r++) {
   curInstr = walkDec.curInstr;
   pos = walkDec.nextPos;
   const prov = idx.get(groupStart);
-  const poolNote = prov ? pool[prov.blockIndex][prov.rowInBlock].note : -1;
-  const expected = poolNote <= 0 ? 0 : sunPitchToNote(poolNote - 13 - t);
-  const mism = walkDec.cell.note > 0 && expected !== 0 && expected !== walkDec.cell.note;
+  const poolNote = prov ? pool[prov.blockIndex][prov.rowInBlock].note : 0;
+  const expected = noteToSunPitch(poolNote) < 0 ? 0 : sunPitchToNote((noteToSunPitch(poolNote) - t) & 0xff);
+  const mism = walkDec.cell.note !== 0 && expected !== 0 && expected !== walkDec.cell.note;
   if (r < 25) console.log(
     `row${r} off=${groupStart} walkNote=${walkDec.cell.note} walkRaw0=${walkRaw0Dec.cell.note} ` +
     `prov=${prov ? prov.blockIndex + ':' + prov.rowInBlock : 'none'} poolNote=${poolNote} expected=${expected}` +
