@@ -9,7 +9,7 @@ import { withSsgDefaultMacros, placeUserSample, placeUserSampleKit, isOpnbChipTy
 import { placeOwnWaves } from './ownWaves';
 import { livePreviewChannel } from './chipChannel';
 import { chipKeyPlatform } from './chipKey';
-import { maxVolumeOfChannel } from './channelVolume';
+import { liveVolumeMaxOfChannel, maxVolumeOfChannel, volumeOfLevel } from './channelVolume';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import {
@@ -1208,10 +1208,10 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
     this.engine.setInstrument(chan, this.furnaceInstrumentIndex, this.chipKey, true, _time);
 
     // Set volume based on velocity
-    const maxVol = maxVolumeOfChannel(chipKeyPlatform(this.chipKey), chan);
     // The Game Boy takes the volume command as the start level of its hardware envelope, in place of the instrument's own.
-    const fullVol = this.gbEnvelopeStart !== undefined && chan !== GB_WAVE_CHANNEL ? this.gbEnvelopeStart : maxVol;
-    const vol = Math.round(velocity * fullVol);
+    const vol = this.gbEnvelopeStart !== undefined && chan !== GB_WAVE_CHANNEL
+      ? Math.round(velocity * this.gbEnvelopeStart)
+      : volumeOfLevel(chipKeyPlatform(this.chipKey), chan, velocity);
     this.engine.setVolume(chan, vol, this.chipKey, _time);
 
     this.engine.noteOn(chan, dispatchNoteOfMidi(midiNote), this.chipKey, _time);
@@ -1408,7 +1408,12 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
 
   /** Volume maximum of one chip channel (what a VOLUME command accepts). */
   chipVolumeMax(chan: number): number {
-    return maxVolumeOfChannel(this.platformType, chan);
+    return liveVolumeMaxOfChannel(this.platformType, chan);
+  }
+
+  /** The volume command one chip channel gets for a 0-1 level (the scale triggerAttack uses). */
+  chipVolumeOfLevel(chan: number, level: number): number {
+    return volumeOfLevel(this.platformType, chan, level);
   }
 
   /**
@@ -1417,7 +1422,7 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
    */
   applyVolumeLevel(level: number, chan?: number): void {
     const target = chan ?? this.currentChannel;
-    this.applyEffect(0x0C, Math.round(Math.max(0, Math.min(1, level)) * maxVolumeOfChannel(this.platformType, target)), chan);
+    this.applyEffect(0x0C, this.chipVolumeOfLevel(target, level), chan);
   }
 
   applyPlatformEffect(effect: number, param: number, chan?: number): void {

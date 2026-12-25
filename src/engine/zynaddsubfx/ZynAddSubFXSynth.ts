@@ -218,11 +218,17 @@ export const ZYNADDSUBFX_XML_PRESETS: Record<string, string> = {
 };
 
 /**
+ * PAD volume a new instrument starts with: 7 dB (11 Zyn volume steps of 0.625 dB) under DEFAULT_ZYNADDSUBFX.
+ * The default stays 0.8 because that is what a saved song without a stored PAD volume sounds like.
+ */
+export const ZYN_START_PAD_VOLUME = 91 / 127;
+
+/**
  * Legacy flat presets kept for backward compatibility and as the "Init" default.
  * New presets should use XML (ZYNADDSUBFX_XML_PRESETS).
  */
 export const ZYNADDSUBFX_PRESETS: Record<string, ZynAddSubFXConfig> = {
-  'Init': { ...DEFAULT_ZYNADDSUBFX },
+  'Init': { ...DEFAULT_ZYNADDSUBFX, padVolume: ZYN_START_PAD_VOLUME },
 };
 
 const CONFIG_KEYS: (keyof ZynAddSubFXConfig)[] = [

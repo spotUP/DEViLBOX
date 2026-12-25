@@ -132,10 +132,10 @@ export class FurnaceTickEffects {
    * effects: the row's other stepped effects (1xx-7xy, Axy); the same rule, a row without a slide,
    * vibrato, volume slide or tremolo ends the running one.
    * chipVolMax: the chip channel's volume maximum (0 = unknown, volume effects stay silent).
-   * level: the channel volume 0-1 the row sets (Cxx, volume column, a note's velocity), or null.
+   * rowVolume: the volume the row sets (Cxx, volume column), in chip units, or null.
    * Returns the commands to send now (the base note again when an arpeggio ends).
    */
-  beginRow(chan: number, note: number | null, arp: number | null, effects: readonly RowEffect[] = [], chipVolMax = 0, level: number | null = null): ChipTickCommand[] {
+  beginRow(chan: number, note: number | null, arp: number | null, effects: readonly RowEffect[] = [], chipVolMax = 0, rowVolume: number | null = null): ChipTickCommand[] {
     const s = this.state(chan);
     const hadNote = s.note !== null;
     if (note !== null) {
@@ -145,7 +145,7 @@ export class FurnaceTickEffects {
     if (chipVolMax > 0) {
       s.volMax = (chipVolMax << 8) | 0xff;
       if (s.volume === null) s.volume = s.volMax;
-      if (level !== null) s.volume = (Math.round(Math.max(0, Math.min(1, level)) * chipVolMax) << 8) | 0xff;
+      if (rowVolume !== null) s.volume = (rowVolume << 8) | 0xff;
     }
     const next = arp ?? 0;
     const out: ChipTickCommand[] = [];

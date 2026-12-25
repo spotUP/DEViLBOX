@@ -58,6 +58,7 @@ import {
   DEFAULT_DRUMKIT,
 } from '@typedefs/instrument';
 import { SYSTEM_PRESETS } from '@constants/systemPresets';
+import { ZYNADDSUBFX_PRESETS } from '@engine/zynaddsubfx/ZynAddSubFXSynth';
 import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
 import { isEmptySound, soundlessSlotIds } from '@/lib/instruments/soundlessSlots';
 import { TabStrip } from '@components/ui/TabStrip';
@@ -400,6 +401,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
       case 'ChiptuneModule': config.chiptuneModule = { ...DEFAULT_CHIPTUNE_MODULE }; break;
       case 'WobbleBass': config.wobbleBass = { ...DEFAULT_WOBBLE_BASS }; break;
       case 'DrumKit': config.drumKit = { ...DEFAULT_DRUMKIT }; break;
+      case 'ZynAddSubFX': config.zynaddsubfx = { ...ZYNADDSUBFX_PRESETS.Init }; break;
     }
     const newId = createInstrument(config as any);
     setShowNewInstrumentBrowser(false);

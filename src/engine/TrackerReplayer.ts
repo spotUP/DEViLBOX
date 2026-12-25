@@ -1840,7 +1840,8 @@ export class TrackerReplayer {
     this.furnaceTickChannels.set(chIndex, config.id);
     const rowLevel = cellSetVolumeLevel(row) ?? decodeVolumeColumn(row.volume, useFormatStore.getState().editorMode);
     const chipVolMax = engine.furnaceChipVolumeMax(config.id, chIndex, config);
-    for (const c of this.furnaceTick.beginRow(chIndex, chipNote, arp, stepped, chipVolMax, rowLevel)) {
+    const rowVolume = rowLevel === null ? null : engine.furnaceChipVolumeOfLevel(config.id, chIndex, config, rowLevel);
+    for (const c of this.furnaceTick.beginRow(chIndex, chipNote, arp, stepped, chipVolMax, rowVolume)) {
       engine.applyFurnaceChipCommand(config.id, chIndex, config, c.cmd, c.val1, c.val2, time);
     }
     if (isPitchedNote(row.note)) return;

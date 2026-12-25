@@ -5521,6 +5521,12 @@ export class ToneEngine {
     return target ? target.synth.chipVolumeMax(target.chipChannel) : 0;
   }
 
+  /** The chip volume a 0-1 level gives on a song channel's chip channel (0 when it has no Furnace dispatch synth). */
+  public furnaceChipVolumeOfLevel(instrumentId: number, channelIndex: number, config: InstrumentConfig, level: number): number {
+    const target = this.furnaceDispatchSynthFor(instrumentId, channelIndex, config);
+    return target ? target.synth.chipVolumeOfLevel(target.chipChannel, level) : 0;
+  }
+
   /** A cell volume (0-1 level) on a song channel's chip channel, as a volume command. */
   public applyFurnaceCellVolume(instrumentId: number, channelIndex: number, config: InstrumentConfig, level: number): boolean {
     const target = this.furnaceDispatchSynthFor(instrumentId, channelIndex, config);

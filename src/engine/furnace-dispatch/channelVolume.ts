@@ -145,3 +145,53 @@ export function maxVolumeOfChannel(platform: number, chan: number): number {
   }
   return maxVolumeOfChipChannel(synthTypeForPlatform(platform), chan) ?? getMaxVolume(platform);
 }
+
+const P = FurnaceDispatchPlatform;
+type StepsByMaximum = Readonly<Record<number, number>>;
+type StepEntry = [platform: number, steps: StepsByMaximum];
+/**
+ * Decibels per volume step of the chips with a logarithmic volume register, by the channel's volume maximum (a mixed
+ * chip has one maximum per voice kind). A maximum that is not listed (ADPCM-B, 255) is linear, as is a chip not listed.
+ * Source: getGain and mapVelocity of third-party/furnace-master/src/engine/platform, and the volume tables of vera_psg.c
+ * and vera_pcm.c; measured per chip in thoughts/shared/research/furnace-fm-velocity-2026-12-25.md.
+ */
+const DB_PER_STEP: ReadonlyMap<number, StepsByMaximum> = new Map<number, StepsByMaximum>([
+  // Yamaha OPN, OPM and OPZ: FM 0.75, ADPCM-A 0.75, SSG 3
+  ...[
+    P.GENESIS, P.GENESIS_EXT, P.YM2612, P.YM2612_EXT, P.YM2612_DUALPCM, P.YM2612_DUALPCM_EXT, P.YM2612_CSM,
+    P.YM2151, P.ARCADE, P.TX81Z, P.YM2203, P.YM2203_EXT, P.YM2203_CSM, P.YM2608, P.YM2608_EXT, P.YM2608_CSM,
+    P.YM2610_CRAP, P.YM2610_CRAP_EXT, P.YM2610_FULL, P.YM2610_FULL_EXT, P.YM2610_CSM, P.YM2610B, P.YM2610B_EXT, P.YM2610B_CSM,
+  ].map((p): StepEntry => [p, { 127: 0.75, 31: 0.75, 15: 3 }]),
+  // OPL family: FM 0.75, the OPL4 PCM voices 0.375
+  ...[
+    P.OPL, P.OPL2, P.OPL3, P.OPL_DRUMS, P.OPL2_DRUMS, P.OPL3_DRUMS, P.OPL4, P.OPL4_DRUMS, P.Y8950, P.Y8950_DRUMS, P.ESFM,
+  ].map((p): StepEntry => [p, { 63: 0.75, 127: 0.375 }]),
+  ...[P.OPLL, P.OPLL_DRUMS, P.VRC7, P.AY8910].map((p): StepEntry => [p, { 15: 3 }]),
+  ...[P.SMS, P.T6W28].map((p): StepEntry => [p, { 15: 2 }]),
+  ...[P.PCE, P.AY8930].map((p): StepEntry => [p, { 31: 1.5 }]),
+  [P.VERA, { 63: 0.5, 15: 2.2 }],
+  [P.MULTIPCM, { 127: 0.375 }],
+  [P.ES5506, { 255: 0.375 }],
+  [P.MSM6295, { 8: 3 }],
+]);
+
+/**
+ * Volume maximum of a chip channel for live notes. The VRC7 has the 4-bit register of the OPLL (opll.cpp GET_VOLMAX);
+ * maxVolumeOfChannel says 127, and the exporters keep that number so that their files do not change.
+ */
+export function liveVolumeMaxOfChannel(platform: number, chan: number): number {
+  return platform === P.VRC7 ? 15 : maxVolumeOfChannel(platform, chan);
+}
+
+/**
+ * The volume command for a 0-1 level (note velocity, cell volume) of an instrument played live, so that the level is an
+ * amplitude on every chip: 0.8 is 2 dB down, also where one register step is a fixed number of decibels.
+ * Imported songs and exports keep register volumes and never come through here.
+ */
+export function volumeOfLevel(platform: number, chan: number, level: number): number {
+  const max = liveVolumeMaxOfChannel(platform, chan);
+  const v = Math.max(0, Math.min(1, level));
+  const step = DB_PER_STEP.get(platform)?.[max];
+  if (step === undefined || v === 0) return Math.round(v * max);
+  return Math.max(0, Math.round(max + (20 * Math.log10(v)) / step));
+}

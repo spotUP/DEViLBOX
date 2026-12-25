@@ -7,7 +7,7 @@
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { Knob } from '@components/controls/Knob';
 import type { ZynAddSubFXConfig } from '@/engine/zynaddsubfx/ZynAddSubFXSynth';
-import { DEFAULT_ZYNADDSUBFX } from '@/engine/zynaddsubfx/ZynAddSubFXSynth';
+import { DEFAULT_ZYNADDSUBFX, ZYN_START_PAD_VOLUME } from '@/engine/zynaddsubfx/ZynAddSubFXSynth';
 
 interface ZynAddSubFXControlsProps {
   config: ZynAddSubFXConfig;
@@ -199,7 +199,7 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
             </Button>
           </div>
           <div className="flex flex-wrap gap-4 mb-3">
-            <Knob label="Volume" value={merged.padVolume} min={0} max={1} defaultValue={0.8}
+            <Knob label="Volume" value={merged.padVolume} min={0} max={1} defaultValue={ZYN_START_PAD_VOLUME}
               onChange={(v) => updateParam('padVolume', v)} color="var(--color-error)" />
             <Knob label="Pan" value={merged.padPanning} min={-1} max={1} defaultValue={0}
               onChange={(v) => updateParam('padPanning', v)} color="var(--color-error)" />
