@@ -67,10 +67,10 @@ let ownContexts = 0;
 const songs: C64SIDEngine[] = [];
 
 /** A song on usPlayer in software, as C64SIDEngine.init leaves it. */
-async function song(config: Partial<USPlayerEngineConfig> = {}, before?: (s: C64SIDEngine) => void) {
-  const backend = new USPlayerEngine(sid, { mode: 'off', chipModel: '6581', clockSpeed: 985248, ...config });
+async function song(config: Partial<USPlayerEngineConfig> = {}, before?: (s: C64SIDEngine) => void, tune = sid) {
+  const backend = new USPlayerEngine(tune, { mode: 'off', chipModel: '6581', clockSpeed: 985248, ...config });
   await backend.init(null);
-  const engine = new C64SIDEngine(sid);
+  const engine = new C64SIDEngine(tune);
   before?.(engine);
   Object.assign(engine, { engine: backend, engineType: 'usplayer', audioContext: context, gainNode: master });
   songs.push(engine);
@@ -160,6 +160,62 @@ describe('usPlayer in software', () => {
     await vi.waitFor(() => expect(models()).toEqual(['6581', '8580']));
     await song({ chipModel: '8580', forceChipModel: '8580' });
     expect(models()).toEqual(['6581', '8580', '8580']);
+  });
+
+  it('plays a version 1 file on the forced model too: its header has no field for one', async () => {
+    const log = vi.spyOn(console, 'log');
+    const v1 = new Uint8Array(sid.length - 6);
+    v1.set(sid.subarray(0, 0x76));
+    v1.set(sid.subarray(0x7c), 0x76);
+    v1[5] = 1;
+    v1[7] = 0x76;
+    const { node } = await song({ chipModel: '8580', forceChipModel: '8580' }, undefined, v1);
+    expect(log.mock.calls.map((c) => c.join(' ')).join('\n')).toMatch(/software audio.* 8580,/);
+    node.pull(RATE);
+    expect(node.peak).toBeGreaterThan(1000);
+  });
+
+  it('plays at the clock forced in SID Settings', async () => {
+    const hz = (b: USPlayerEngine) => (Reflect.get(b, 'adapter') as { _player: { refreshHz(): number } })._player.refreshHz();
+    expect(hz((await song()).backend)).toBeCloseTo(50.1, 0);
+    expect(hz((await song({ forceClock: 'NTSC' })).backend)).toBeCloseTo(59.8, 0);
+  });
+
+  it('goes to a clicked position, ahead and back, and sounds there', async () => {
+    const { engine, backend, node } = await song();
+    node.pull(RATE / 2);
+    const done = () => Reflect.get(backend, 'seeking') as Promise<void>;
+    for (const target of [30, 5]) {
+      expect(engine.seek(target)).toBe(true);
+      await done();
+      const now = FakeWorkletNode.all.at(-1)!;
+      expect(engine.getCurrentTime()).toBeGreaterThan(target - 0.1);
+      expect(engine.getCurrentTime()).toBeLessThan(target + 1);
+      now.peak = 0;
+      now.pull(RATE);
+      expect(now.peak).toBeGreaterThan(1000);
+      expect(((now.outputs[0] as ReturnType<typeof gainNode>).gain).value).toBe(1);
+    }
+  }, 30000);
+
+  it('stops a running seek when the song pauses', async () => {
+    const { engine, backend, node } = await song();
+    node.pull(RATE / 2);
+    engine.seek(300);
+    await new Promise((r) => setTimeout(r, 30));
+    backend.pause();
+    await (Reflect.get(backend, 'seeking') as Promise<void>);
+    expect(engine.getCurrentTime()).toBeLessThan(200);
+    backend.resume();
+    node.peak = 0;
+    node.pull(RATE);
+    expect(node.peak).toBeGreaterThan(1000);
+  }, 30000);
+
+  it('tells Auto Dub what each voice plays', async () => {
+    const { engine, node } = await song();
+    node.pull(RATE);
+    expect(engine.getVoiceState(0)?.frequency).toBeGreaterThan(0);
   });
 
   it('moves the channel meters and scopes with each voice', async () => {

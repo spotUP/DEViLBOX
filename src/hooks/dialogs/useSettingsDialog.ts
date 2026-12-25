@@ -19,6 +19,7 @@ import { useDJStore } from '@stores/useDJStore';
 import { useModlandContributionModal } from '@stores/useModlandContributionModal';
 import { BG_MODES, getBgModeLabel } from '@/components/tracker/TrackerVisualBackground';
 import { getASIDDeviceManager, isASIDSupported } from '@lib/sid/ASIDDeviceManager';
+import { getSIDHardwareManager } from '@lib/sid/SIDHardwareManager';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -291,6 +292,19 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
     const handleFSChange = () => setIsFullscreen(!!document.fullscreenElement);
     document.addEventListener('fullscreenchange', handleFSChange);
     return () => document.removeEventListener('fullscreenchange', handleFSChange);
+  }, [isOpen]);
+
+  // The board counts as connected whoever has it open: our driver, or USBSID-Player during a .sid
+  useEffect(() => {
+    if (!isOpen) return;
+    const manager = getSIDHardwareManager();
+    const show = (status: ReturnType<typeof manager.getStatus>) => {
+      setWebusbConnected(status.mode === 'webusb' && (status.connected || status.heldByPlayer));
+      setWebusbDeviceName(status.deviceName);
+    };
+    show(manager.getStatus());
+    const stop = manager.onStatusChange(show);
+    return () => { stop(); };
   }, [isOpen]);
 
   useEffect(() => {

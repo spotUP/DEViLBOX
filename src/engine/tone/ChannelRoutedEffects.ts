@@ -301,6 +301,12 @@ export interface IsolationCapableEngine {
   /** Retarget a running slot to new channels without recreating it. Absent: addIsolation is used. */
   updateIsolationMask?(slotIndex: number, channelMask: number): void;
   diagIsolation?(): void;
+  /**
+   * An engine that mixes all channels together, but whose song can go on on another engine that does not
+   * (.sid: USBSID-Player to WebSID). switchForIsolation starts that; true when it is on its way.
+   */
+  canSwitchForIsolation?(): boolean;
+  switchForIsolation?(): boolean;
   getWorkletNode(): AudioWorkletNode | null;
   getAudioContext(): AudioContext | null;
   isAvailable(): boolean;
@@ -558,6 +564,7 @@ export class ChannelRoutedEffectsManager {
 
   /** Allocate an isolation slot for a sidechain tap, connect worklet output → consumers. */
   private async _allocateSidechainSlot(channelIndex: number, engine?: IsolationCapableEngine): Promise<boolean> {
+    if (_playingIsolationEngine?.switchForIsolation?.()) return false; // the new engine's rebuild taps it
     if (!engine) engine = (await getActiveIsolationEngine()) ?? undefined;
     if (!engine?.isAvailable()) return false;
     const { getPostEffectsInput } = await import('./MasterEffectsChain');
@@ -1060,6 +1067,7 @@ export class ChannelRoutedEffectsManager {
     const own = this.slots.find(s => s?.shapeStage && s.channels[0] === ch);
     if (own?.shapeStage) { own.shapeStage.set(kind, value); return; }
     if (kind === 'off' && !this.shapeInserts.has(ch)) return;
+    if (kind !== 'off' && _playingIsolationEngine?.switchForIsolation?.()) return; // the new engine's rebuild lands here again
     if (!engine) engine = (await getActiveIsolationEngine()) ?? undefined;
     const ins = this.shapeInserts.get(ch); // re-read: another sync may have run during the await
     if (ins) {
@@ -2259,7 +2267,11 @@ export interface ChannelIsolationStatus {
   engine: IsolationCapableEngine | null;
   /** Why not, in words for the panel; null when isolation works. */
   reason: string | null;
+  /** No engine yet, but aiming an effect at a channel starts the song on one that can. */
+  switches?: true;
 }
+
+const SWITCHES: ChannelIsolationStatus = { engine: null, reason: null, switches: true };
 
 const NO_ISOLATION: ChannelIsolationStatus = {
   engine: null,
@@ -2270,6 +2282,8 @@ export async function resolveChannelIsolation(): Promise<ChannelIsolationStatus>
   let engine: IsolationCapableEngine | null = null;
   if (_playingIsolationEngine?.isAvailable()) {
     engine = _playingIsolationEngine;
+  } else if (_playingIsolationEngine?.canSwitchForIsolation?.()) {
+    return SWITCHES;
   } else {
     let editorMode = 'classic';
     try {
@@ -2305,7 +2319,7 @@ export function subscribeChannelIsolation(listener: () => void): () => void {
 /** Ask again and publish the answer. */
 export async function refreshChannelIsolation(): Promise<ChannelIsolationStatus> {
   const next = await resolveChannelIsolation();
-  if (next.engine === _isolationSnapshot.engine && next.reason === _isolationSnapshot.reason) return _isolationSnapshot;
+  if (next.engine === _isolationSnapshot.engine && next.reason === _isolationSnapshot.reason && next.switches === _isolationSnapshot.switches) return _isolationSnapshot;
   _isolationSnapshot = next;
   for (const l of [..._isolationListeners]) l();
   return next;

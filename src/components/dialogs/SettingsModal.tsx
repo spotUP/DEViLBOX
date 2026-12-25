@@ -9,7 +9,7 @@ import { useUIStore } from '@stores/useUIStore';
 import { themes, hardcoreThemes, THEME_TOKEN_GROUPS } from '@stores/useThemeStore';
 import { type SIDEngineType } from '@stores/useSettingsStore';
 import { MASTER_TUNING_DEFAULT, MASTER_TUNING_MAX, MASTER_TUNING_MIN } from '@engine/masterTuning';
-import { SID_ENGINES } from '@engine/deepsid/DeepSIDEngineManager';
+import { DEFAULT_ENGINE, SID_ENGINES } from '@engine/deepsid/DeepSIDEngineManager';
 import { useModlandContributionModal } from '@stores/useModlandContributionModal';
 import { Toggle } from '@components/controls/Toggle';
 import { Knob } from '@components/controls/Knob';
@@ -627,7 +627,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                   <CustomSelect value={s.sidEngine} onChange={(v) => s.setSidEngine(v as SIDEngineType)}
                     options={Object.values(SID_ENGINES).map((engine) => ({
                       value: engine.id,
-                      label: `${engine.name} (${engine.size})${engine.id === 'websid' ? ', recommended' : ''}`,
+                      label: `${engine.name} (${engine.size})${engine.id === DEFAULT_ENGINE ? ', recommended' : ''}`,
                     }))} />
                 </SettingRow>
               </SettingsSection>

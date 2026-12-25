@@ -12,7 +12,7 @@ vi.mock('@stores/useNotificationStore', () => ({ notify: { error: (m: string) =>
 vi.mock('/usbsid-player/usplayer-adapter.js', () => import('../../../../public/usbsid-player/usplayer-adapter.js' as string));
 
 import { getSIDHardwareManager } from '@lib/sid/SIDHardwareManager';
-import { setUSBTransportKind } from '@lib/sid/USBSIDPico';
+import { getUSBTransportKind, setUSBTransportKind } from '@lib/sid/USBSIDPico';
 import { USPlayerEngine } from '../engines/USPlayerEngine';
 
 const sid = new Uint8Array(readFileSync(resolve(__dirname, '../../../../public/data/songs/sid/galway-wizball.sid')));
@@ -66,6 +66,16 @@ function fakeBoard() {
 }
 
 let board: ReturnType<typeof fakeBoard>;
+const unplugListeners = new Set<() => void>();
+
+/** The cable comes out and goes in again: Chrome shows a new device object. */
+async function replug(): Promise<void> {
+  board.pluggedIn = false;
+  board.opened = false;
+  for (const l of [...unplugListeners]) l();
+  await pause(100);
+  board = fakeBoard();
+}
 const engines: USPlayerEngine[] = [];
 
 async function start(): Promise<USPlayerEngine> {
@@ -87,7 +97,9 @@ beforeEach(() => {
   board = fakeBoard();
   Object.defineProperty(navigator, 'usb', {
     configurable: true,
-    value: { getDevices: async () => [board], requestDevice: async () => board, addEventListener() {}, removeEventListener() {} },
+    value: { getDevices: async () => [board], requestDevice: async () => board,
+      addEventListener: (type: string, l: () => void) => { if (type === 'disconnect') unplugListeners.add(l); },
+      removeEventListener: (_type: string, l: () => void) => { unplugListeners.delete(l); } },
   });
   setUSBTransportKind('webusb');
   URL.createObjectURL = () => 'blob:sid';
@@ -142,5 +154,43 @@ describe('a .sid with the USB board connected', () => {
     board.pluggedIn = false;
     await expect(start().then(() => 'played in silence')).rejects.toThrow(/USBSID-Pico not reachable/);
     expect(errors).toHaveLength(1);
+  }, 20000);
+
+  it('sounds again when the board is unplugged and plugged in during a tune', async () => {
+    const manager = getSIDHardwareManager();
+    await manager.connectWebUSB('webusb');
+    await start();
+    await replug();
+    expect(await writesDuring(200)).toBe(0);
+    await manager.boardPluggedIn('webusb');
+    expect(await writesDuring(400)).toBeGreaterThan(0);
+  }, 20000);
+
+  it('opens the board again when it is plugged in with no tune playing', async () => {
+    const manager = getSIDHardwareManager();
+    await manager.connectWebUSB('webusb');
+    await replug();
+    await manager.boardPluggedIn('webusb');
+    manager.writeRegister(0, 0x18, 0x0f);
+    await pause(20);
+    expect(board.writes).toBeGreaterThan(0);
+  }, 20000);
+
+  it('closes the driver of the playing tune before another transport is chosen, and opens it after', async () => {
+    const manager = getSIDHardwareManager();
+    const calls: string[] = [];
+    await manager.lendBoard(() => true, {
+      release: async () => { calls.push('release'); },
+      reopen: async () => { calls.push(`reopen on ${getUSBTransportKind()}`); },
+    });
+    Object.defineProperty(navigator, 'serial', { configurable: true, value: {
+      getPorts: async () => [], requestPort: async () => { calls.push('picker'); throw new DOMException('cancelled', 'NotFoundError'); },
+      addEventListener() {}, removeEventListener() {},
+    } });
+    await manager.connectWebUSB('webserial');
+    await manager.returnBoard(Promise.resolve());
+    Reflect.deleteProperty(navigator, 'serial');
+    expect(calls[0]).toBe('release');
+    expect(calls.at(-1)).toMatch(/^reopen on/);
   }, 20000);
 });

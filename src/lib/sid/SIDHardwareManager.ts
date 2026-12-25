@@ -50,6 +50,14 @@ export interface SIDHardwareStatus {
 /** Longest wait for USBSID-Player to close the board */
 const BOARD_RELEASE_LIMIT_MS = 5000;
 
+/** What USBSID-Player does with the board it was lent, when the board or its transport changes. */
+export interface BoardBorrower {
+  /** Close their driver. */
+  release(): Promise<void>;
+  /** Open the board again on the transport chosen now, and go on playing. */
+  reopen(): Promise<void>;
+}
+
 type StatusChangeCallback = (status: SIDHardwareStatus) => void;
 
 /**
@@ -71,6 +79,7 @@ class SIDHardwareManager {
   private boardQueue: Promise<unknown> = Promise.resolve();
   private playerLoans = 0;
   private playerHasBoard: (() => boolean) | null = null;
+  private borrower: BoardBorrower | null = null;
 
   get mode(): SIDHardwareMode { return this._mode; }
   get writeCount(): number { return this._writeCount; }
@@ -98,22 +107,28 @@ class SIDHardwareManager {
    * free: an earlier player has released it and our driver has closed it. The mode stays.
    * Every call needs one returnBoard().
    */
-  lendBoard(isOpen: () => boolean): Promise<void> {
+  lendBoard(isOpen: () => boolean, borrower: BoardBorrower | null = null): Promise<void> {
     this.playerLoans++;
     this.playerHasBoard = isOpen;
+    this.borrower = borrower;
     return this.exclusive(() => getUSBSIDPico().close());
+  }
+
+  /** Wait for their driver to close. A wedged board must not block every later open. */
+  private async untilReleased(released: Promise<unknown>): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const limit = new Promise((resolve) => { timer = setTimeout(resolve, BOARD_RELEASE_LIMIT_MS); });
+    await Promise.race([released.catch(() => undefined), limit]);
+    clearTimeout(timer);
   }
 
   /** USBSID-Player gives the board back; `released` settles when its driver has closed. */
   returnBoard(released: Promise<unknown>): Promise<void> {
     return this.exclusive(async () => {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      // A wedged board must not block every later open.
-      const limit = new Promise((resolve) => { timer = setTimeout(resolve, BOARD_RELEASE_LIMIT_MS); });
-      await Promise.race([released.catch(() => undefined), limit]);
-      clearTimeout(timer);
+      await this.untilReleased(released);
       if (--this.playerLoans > 0) return;
       this.playerHasBoard = null;
+      this.borrower = null;
       if (this._mode === 'webusb') {
         this.lastRegisters.clear();
         // Their driver drops its queue on close: silence a note that may still sound.
@@ -121,6 +136,18 @@ class SIDHardwareManager {
       }
       this.notifyListeners();
     });
+  }
+
+  /**
+   * The browser reports a USBSID-Pico plugged in on this transport. Whoever had it before gets it back:
+   * the playing tune starts again on it, else our driver opens it.
+   */
+  async boardPluggedIn(kind: USBTransportKind): Promise<void> {
+    if (this._mode !== 'webusb' || kind !== getUSBTransportKind()) return;
+    const player = this.playerLoans > 0 ? this.borrower : null;
+    if (!player) { await this.setMode('webusb'); return; }
+    await this.exclusive(() => this.untilReleased(player.release()));
+    await player.reopen();
   }
 
   /** USBSID-Player opened the board it was lent. */
@@ -184,12 +211,21 @@ class SIDHardwareManager {
     if (this._mode === 'asid') await this.deactivate();
     if (this.heldByPlayer && kind === getUSBTransportKind()) return true;
     this.watchBoard();
-    const ok = await pico.init(kind);
+    // A tune holds the board: its driver closes first, and opens it again on the transport picked here.
+    const player = this.playerLoans > 0 ? this.borrower : null;
+    const ok = await this.exclusive(async () => {
+      if (player) await this.untilReleased(player.release());
+      const opened = await pico.init(kind);
+      if (player) await pico.close();
+      return opened;
+    });
     if (ok) {
       this._mode = 'webusb';
       this.lastRegisters.clear();
       void this.queryDeviceInfo();
     }
+    // Also after a cancelled picker: the tune goes on where it was.
+    await player?.reopen().catch((err) => console.warn('[SIDHardware] board not reopened:', err));
     this.notifyListeners();
     return ok;
   }

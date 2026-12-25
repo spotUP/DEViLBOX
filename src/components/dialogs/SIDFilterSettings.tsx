@@ -5,7 +5,7 @@
  * reset button, and a small SVG filter curve preview.
  */
 
-import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { getActiveC64SidEngine } from '@/engine/replayer/NativeEngineRouting';
@@ -113,9 +113,12 @@ function buildFillPath(params: FilterParams): string {
   return `${curve} L ${SVG_W - PAD} ${SVG_H - PAD} L ${PAD} ${SVG_H - PAD} Z`;
 }
 
-function applyFilterToEngine(p: FilterParams): void {
+function applyFilterToEngine(p: FilterParams, changed: boolean): void {
   try {
-    getActiveC64SidEngine()?.setFilterConfig6581(
+    const engine = getActiveC64SidEngine();
+    // A curve moves a USBSID-Player tune over to WebSID: opening the panel alone must not.
+    if (!changed && engine?.getEngineType() === 'usplayer') return;
+    engine?.setFilterConfig6581(
       p.minimum, p.maximum, p.steepness, p.xOffset,
       p.kink, p.distortion, p.distOffset, p.distScale, p.distThreshold,
     );
@@ -136,8 +139,9 @@ export const SIDFilterSettings: React.FC<SIDFilterSettingsProps> = ({ className 
   }, []);
 
   // Apply params to engine whenever they change
+  const opened = useRef(params);
   useEffect(() => {
-    applyFilterToEngine(params);
+    applyFilterToEngine(params, params !== opened.current);
   }, [params]);
 
   const updateParam = useCallback((key: ParamKey, value: number) => {

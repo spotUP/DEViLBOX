@@ -589,7 +589,7 @@ The SF2View toolbar includes a `SIDHardwareToggle` that calls
 ScriptProcessorNode reads $D400-$D418 at ~43 Hz and diff-writes to the USB-SID-Pico.
 
 A standalone .sid plays on USBSID-Player while hardware output is on; that player offers no
-RAM write access, so SF2 keeps its own C64SIDEngine backend (websid when jsSID is selected
+RAM write access, so SF2 keeps its own C64SIDEngine backend (websid when jsSID or usPlayer is selected
 and a USB board is on).
 
 ### Lessons Learned

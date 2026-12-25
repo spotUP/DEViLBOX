@@ -34,6 +34,7 @@ import { setupCloudSyncSubscribers } from './lib/cloudSyncSubscribers';
 import { setupInstrumentSelectionSync } from './midi/instrumentSelectionWiring';
 import { getToneEngine } from '@engine/ToneEngine';
 import { installSettingsLiveApply } from '@engine/settingsLiveApply';
+import { followVoiceEffects } from '@engine/sidVoiceEffects';
 import { beginStartupSequence, closeStartDialog, openStartDialog, showStartPunchLine } from '@lib/startup/startupSequence';
 import { holdRevealUntil, reportRevealPartWhenPainted } from '@lib/startup/revealGate';
 import { BootLook } from '@lib/startup/BootLook';
@@ -207,6 +208,13 @@ function withCompanionHint(file: File, companionFiles: Map<string, ArrayBuffer> 
   return `${message}\n\nThis format keeps its samples in a second file. Drop it together with the module: ${expected.join(' or ')}`;
 }
 
+/** Whoever played on the USBSID-Pico before it was unplugged gets it back. */
+const boardPluggedIn = (kind: 'webusb' | 'webserial'): void => {
+  void import('@lib/sid/SIDHardwareManager')
+    .then(({ getSIDHardwareManager }) => getSIDHardwareManager().boardPluggedIn(kind))
+    .catch((err) => console.warn('[USB-SID-Pico] board not reopened:', err));
+};
+
 function App() {
   // Check for application updates
   const { updateAvailable, latestVersion, currentVersion, refresh } = useVersionCheck();
@@ -330,11 +338,22 @@ function App() {
         // Only show wizard if not already configured for WebUSB
         if (settings.sidHardwareMode !== 'webusb') {
           useUIStore.getState().openModal('usb-sid-wizard');
+        } else {
+          boardPluggedIn('webusb');
         }
       }
     };
     navigator.usb.addEventListener('connect', handleConnect);
     return () => navigator.usb.removeEventListener('connect', handleConnect);
+  }, []);
+
+  // The same over Web Serial; the browser only reports ports the user has allowed
+  useEffect(() => {
+    const serial = (navigator as Navigator & { serial?: EventTarget }).serial;
+    if (!serial) return;
+    const handleConnect = () => boardPluggedIn('webserial');
+    serial.addEventListener('connect', handleConnect);
+    return () => serial.removeEventListener('connect', handleConnect);
   }, []);
 
   // Auto-initialize MIDI on mount (zero-click setup)
@@ -537,6 +556,7 @@ function App() {
 
   // Settings a running engine holds a copy of (separation, headphones, interpolation, SID emulator) follow the store live.
   useEffect(() => installSettingsLiveApply(), []);
+  useEffect(() => followVoiceEffects(), []);
 
   // Sync BLEP setting with ToneEngine
   const useBLEP = useSettingsStore(state => state.useBLEP);

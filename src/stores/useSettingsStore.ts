@@ -29,7 +29,7 @@ interface SettingsStore {
   formatEngine: FormatEnginePreferences;
   
   // C64 SID Engine
-  sidEngine: SIDEngineType;  // Default SID player engine (websid recommended)
+  sidEngine: SIDEngineType;  // Default SID player engine (usplayer recommended)
   /** SID Settings chip model: the header's ('auto') or a forced 6581 / 8580, for every SID engine. */
   sidChipModel: SidChipModelSetting;
   /** SID Settings clock: the header's ('auto') or a forced PAL / NTSC, for every SID engine and the DJ deck renders. */
@@ -148,7 +148,7 @@ export const useSettingsStore = create<SettingsStore>()(
       // Initial state
       linearInterpolation: true,
       masterTuning: 440,
-      sidEngine: 'websid',  // Recommended default: fast + accurate WASM reSID
+      sidEngine: 'usplayer',  // Recommended default (DEFAULT_ENGINE); C64SIDEngine falls back to websid where it must
       sidChipModel: 'auto',
       sidClockSpeed: 'auto',
       sidBufferSize: 'auto',
@@ -476,7 +476,7 @@ export const useSettingsStore = create<SettingsStore>()(
     })),
     {
       name: 'devilbox-settings',
-      version: 16,
+      version: 17,
       migrate: (persistedState: unknown, version: number) => {
         const s = (persistedState ?? {}) as Record<string, unknown>;
         if (version < 3) {
@@ -571,6 +571,11 @@ export const useSettingsStore = create<SettingsStore>()(
         if (version < 16) {
           // v16: Instrument Colors became opt-in. v15 saves hold the old default (on) from the day it shipped, not a choice.
           s.instrumentColors = false;
+        }
+        if (version < 17) {
+          // v17: USBSID-Player became the default SID engine. Every save holds 'websid', the old default, chosen or not
+          // (owner 2026-12-25: move everyone once; who picks WebSID after this keeps it).
+          if (s.sidEngine === 'websid') s.sidEngine = 'usplayer';
         }
         return s;
       },

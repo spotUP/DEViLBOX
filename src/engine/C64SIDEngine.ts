@@ -9,12 +9,13 @@
  * - C64SIDEngine: Real SID chip emulation for audio playback
  */
 
-import { deepSIDManager, playbackSidEngine, type SIDEngineType } from './deepsid/DeepSIDEngineManager';
+import { DEFAULT_ENGINE, deepSIDManager, playbackSidEngine, type SIDEngineType } from './deepsid/DeepSIDEngineManager';
 import { JSSIDEngine } from './deepsid/engines/JSSIDEngine';
 import { ScriptNodePlayerEngine } from './deepsid/engines/ScriptNodePlayerEngine';
 import { JSIDPlay2Engine } from './deepsid/engines/JSIDPlay2Engine';
 import { USPlayerEngine } from './deepsid/engines/USPlayerEngine';
 import { useSettingsStore } from '@stores/useSettingsStore';
+import { notify } from '@stores/useNotificationStore';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
 import { ChannelMeterFeed } from './tone/channelMeterFeed';
 import { outputLatencySec } from './audioLatency';
@@ -45,6 +46,17 @@ const ENGINE_GAIN: Record<SIDEngineType, number> = {
   jsidplay2: 0.75,
   usplayer: 1.0, // reaches gainNode in software only; a board or ASID sounds outside the app
 };
+
+type FilterConfig6581 = Parameters<ScriptNodePlayerEngine['setFilterConfig6581']>;
+
+/**
+ * Tunes that use what USBSID-Player cannot do in software (one voice out of the mix, the 6581 filter curve,
+ * RAM writes) and so play on WebSID when USBSID-Player is the chosen engine. Keyed on the file's bytes,
+ * which outlive the engine built at each play.
+ * shortcut: a tune stays there until it is loaded again, also when the effect is removed; upgrade when
+ * USBSID-Player gives out its voices.
+ */
+const webSidTunes = new WeakMap<Uint8Array, { filter?: FilterConfig6581; resumeAt?: number; subsong?: number }>();
 
 type HardwareChangeCallback = (enabled: boolean) => void;
 
@@ -151,7 +163,9 @@ export class C64SIDEngine {
     // The user's engine; with SID Hardware Output on, USBSID-Player. An editor host (SF2 sets
     // its own chip model before init) keeps the RAM-writable engine and its register bridge.
     const { sidEngine, sidHardwareMode } = useSettingsStore.getState();
-    const engineType = playbackSidEngine(sidEngine || 'websid', sidHardwareMode ?? 'off', this.autoChipModel !== null);
+    const hardware = sidHardwareMode ?? 'off';
+    const needsWebSid = this.autoChipModel !== null || (hardware === 'off' && webSidTunes.has(this.sidData));
+    const engineType = playbackSidEngine(sidEngine || DEFAULT_ENGINE, hardware, needsWebSid);
     
     console.log('[C64SIDEngine] Loading engine:', engineType);
     
@@ -212,6 +226,7 @@ export class C64SIDEngine {
           mode: settings.sidHardwareMode,
           chipModel,
           forceChipModel: chipSetting === 'auto' ? undefined : chipModel,
+          forceClock,
           clockSpeed: sidPlaybackClock(this.header, clockSetting) === 'NTSC' ? 1022727 : 985248,
         });
         break;
@@ -261,6 +276,8 @@ export class C64SIDEngine {
       throw new Error('Engine not initialized');
     }
 
+    const subsong = webSidTunes.get(this.sidData)?.subsong;
+    if (subsong && this.engine instanceof ScriptNodePlayerEngine) this.engine.setSubsong(subsong);
     if (this.engine instanceof ScriptNodePlayerEngine) await this.engine.play(this.audioContext, this.gainNode ?? undefined, afterInit);
     else await this.engine.play(this.audioContext, this.gainNode ?? undefined);
     // Each voice as an isolation output for the master-effect channel targets (websid only).
@@ -276,6 +293,51 @@ export class C64SIDEngine {
       (this.engine as JSSIDEngine).setVolume(this.masterVolume * engineGain);
     }
     this.restoreSpeed();
+    this.takeOverFromUsPlayer();
+  }
+
+  /** This tune needs WebSID (see webSidTunes). Before init(). */
+  needWebSid(): void {
+    if (!webSidTunes.has(this.sidData)) webSidTunes.set(this.sidData, {});
+  }
+
+  /** USBSID-Player in software sounds, and WebSID can take the tune over. */
+  canSwitchForIsolation(): boolean { return this.engine instanceof USPlayerEngine && this.engine.isSoftware; }
+
+  /** Something asked for a voice on its own: the tune goes on on WebSID, which can give it out. */
+  switchForIsolation(): boolean {
+    return this.switchToWebSid('Effects on single voices play this song on WebSID: USBSID-Player only gives out the whole mix.');
+  }
+
+  /** Play this tune on WebSID from here on. False when the playing engine is not USBSID-Player in software. */
+  private switchToWebSid(why: string): boolean {
+    if (!this.canSwitchForIsolation()) return false;
+    if (webSidTunes.has(this.sidData)) return true; // on its way
+    webSidTunes.set(this.sidData, { resumeAt: this.getCurrentTime(), subsong: this.getSubsong() });
+    void this.restartSong(why).catch((err) => console.error('[C64SIDEngine] restart on WebSID failed:', err));
+    return true;
+  }
+
+  /** Start the song again, as a changed engine setting does (settingsLiveApply). A preview keeps its engine. */
+  private async restartSong(why: string): Promise<void> {
+    const [{ useTransportStore }, { getActiveC64SidEngine }] = await Promise.all([
+      import('@stores/useTransportStore'), import('@engine/replayer/NativeEngineRouting'),
+    ]);
+    const transport = useTransportStore.getState();
+    if (!transport.isPlaying || getActiveC64SidEngine() !== this) return;
+    notify.warning(why);
+    transport.stop();
+    await transport.play({ countIn: false });
+  }
+
+  /** On WebSID in place of USBSID-Player: the subsong, time and filter curve the tune had there. */
+  private takeOverFromUsPlayer(): void {
+    const tune = webSidTunes.get(this.sidData);
+    if (!tune || !(this.engine instanceof ScriptNodePlayerEngine)) return;
+    if (tune.filter) this.engine.setFilterConfig6581(...tune.filter);
+    if (tune.resumeAt) this.engine.seek(tune.resumeAt);
+    tune.resumeAt = undefined;
+    tune.subsong = undefined;
   }
 
   /**
@@ -455,11 +517,11 @@ export class C64SIDEngine {
   }
 
   /**
-   * Seek to a time position. True when the engine seeked: websid and websidplay do (emu_seek_position); jssid,
-   * tinyrsid and JSIDPlay2 have no seek (JSIDPlay2Engine.seek only records the time), so they keep playing from 0.
+   * Seek to a time position. True when the engine seeked: websid and websidplay do (emu_seek_position), and
+   * USBSID-Player in software (a silent run); jssid, tinyrsid and JSIDPlay2 have no seek (JSIDPlay2Engine.seek only records the time), so they keep playing from 0.
    */
   seek(timeSeconds: number): boolean {
-    return this.engine instanceof ScriptNodePlayerEngine ? this.engine.seek(timeSeconds) : false;
+    return this.engine instanceof ScriptNodePlayerEngine || this.engine instanceof USPlayerEngine ? this.engine.seek(timeSeconds) : false;
   }
 
   /**
@@ -568,7 +630,8 @@ export class C64SIDEngine {
 
   /**
    * Set the 6581 filter curve shape. Only effective when the active engine
-   * backend is WebSID — jsSID has a hardcoded filter curve with no API.
+   * backend is WebSID — jsSID has a hardcoded filter curve with no API, and a
+   * tune on USBSID-Player in software goes over to WebSID.
    * Parameters match the DeepSID filter curve UI (SIDFilterSettings, Settings > SID):
    *   minimum, maximum, steepness, xOffset, kink,
    *   distortion, distOffset, distScale, distThreshold
@@ -578,6 +641,11 @@ export class C64SIDEngine {
     kink: number, distortion: number, distOffset: number, distScale: number,
     distThreshold: number,
   ): void {
+    this.switchToWebSid('The 6581 filter curve plays this song on WebSID: USBSID-Player has a filter model of its own.');
+    const tune = webSidTunes.get(this.sidData);
+    if (tune) {
+      tune.filter = [minimum, maximum, steepness, xOffset, kink, distortion, distOffset, distScale, distThreshold];
+    }
     if (this.engine instanceof ScriptNodePlayerEngine) {
       this.engine.setFilterConfig6581(
         minimum, maximum, steepness, xOffset,
@@ -685,6 +753,7 @@ export class C64SIDEngine {
     if (this.engine && 'writeRAM' in this.engine) {
       return (this.engine as ScriptNodePlayerEngine).writeRAM(address, value);
     }
+    this.switchToWebSid('Edits play this song on WebSID: USBSID-Player takes no memory writes.');
     return false;
   }
 
@@ -705,6 +774,7 @@ export class C64SIDEngine {
     if (this.engine && 'writeRAMBlock' in this.engine) {
       return (this.engine as ScriptNodePlayerEngine).writeRAMBlock(address, data);
     }
+    this.switchToWebSid('Edits play this song on WebSID: USBSID-Player takes no memory writes.');
     return false;
   }
 

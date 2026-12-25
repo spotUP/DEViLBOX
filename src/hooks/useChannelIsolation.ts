@@ -18,5 +18,5 @@ export function useChannelIsolation(): { usable: boolean; reason: string | null 
   const editorMode = useFormatStore((s) => s.editorMode);
   const status = useSyncExternalStore(subscribeChannelIsolation, getChannelIsolationSnapshot, getChannelIsolationSnapshot);
   useEffect(() => { void refreshChannelIsolation(); }, [editorMode]);
-  return { usable: status.engine !== null, reason: status.reason };
+  return { usable: status.engine !== null || status.switches === true, reason: status.reason };
 }

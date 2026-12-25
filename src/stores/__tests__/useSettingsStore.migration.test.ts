@@ -162,7 +162,7 @@ describe('useSettingsStore - v14 nuade format keys', () => {
     expect((fresh.formatEngine as unknown as Record<string, unknown>).mmdc).toBeUndefined();
     fresh.setFormatEngine('mmdc', 'nuade');
     const raw = JSON.parse(localStorage.getItem(STORE_KEY)!) as { version: number; state: { formatEngine: Record<string, string> } };
-    expect(raw.version).toBe(16);
+    expect(raw.version).toBe(17);
     expect(raw.state.formatEngine.mmdc).toBe('nuade');
     const again = await freshLoad();
     expect((again.formatEngine as unknown as Record<string, unknown>).mmdc).toBe('nuade');
@@ -186,5 +186,22 @@ describe('useSettingsStore - v15 EaglePlayer format keys', () => {
     // no stale pin: a user who stored 'native' before v15 gets the table's default, which is nuade by the owner decision
     const { effectiveFormatEngine } = await import('@/engine/nuade/nuadeRouting');
     for (const k of ['daveLowe', 'anders0land', 'beathovenSynthesizer']) expect(effectiveFormatEngine(fe as never, k), k).toBe('nuade');
+  });
+});
+
+/** v17: USBSID-Player became the default .sid engine; a stored WebSID moves over once (owner, 2026-12-25). */
+describe('useSettingsStore - v17 SID engine', () => {
+  beforeEach(() => { localStorage.clear(); });
+
+  it('moves a stored WebSID to USBSID-Player once, and keeps a WebSID chosen after that', async () => {
+    seed(16, { sidEngine: 'websid' });
+    expect((await freshLoad()).sidEngine).toBe('usplayer');
+    seed(17, { sidEngine: 'websid' });
+    expect((await freshLoad()).sidEngine).toBe('websid');
+  });
+
+  it('leaves a stored jsSID alone', async () => {
+    seed(16, { sidEngine: 'jssid' });
+    expect((await freshLoad()).sidEngine).toBe('jssid');
   });
 });

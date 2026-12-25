@@ -9,13 +9,23 @@ vi.mock('@lib/sid/ASIDDeviceManager', () => ({
 }));
 vi.mock('@/lib/sid/SIDHardwareManager', () => ({ getSIDHardwareManager: () => ({ deactivate: async () => {} }) }));
 
-import { SID_ENGINES, playbackSidEngine } from '../DeepSIDEngineManager';
+import { DEFAULT_ENGINE, SID_ENGINES, playbackSidEngine } from '../DeepSIDEngineManager';
+import { useSettingsStore } from '@stores/useSettingsStore';
 import { usPlayerEmulatorFor, selectAsidOutput } from '../engines/USPlayerEngine';
 
 describe('USBSID-Player engine', () => {
   it('is listed as a selectable SID player engine', () => {
     expect(SID_ENGINES.usplayer.id).toBe('usplayer');
     expect(SID_ENGINES.usplayer.name).toBe('USBSID-Player (usPlayer)');
+  });
+
+  it('is the engine of a new installation', () => {
+    expect(DEFAULT_ENGINE).toBe('usplayer');
+    expect(useSettingsStore.getInitialState().sidEngine).toBe(DEFAULT_ENGINE);
+  });
+
+  it('leaves a tune that is edited in memory to WebSID', () => {
+    for (const mode of ['off', 'webusb', 'asid'] as const) expect(playbackSidEngine('usplayer', mode, true)).toBe('websid');
   });
 
   it('follows the SID Hardware Output transport', () => {

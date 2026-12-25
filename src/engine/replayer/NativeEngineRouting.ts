@@ -1072,6 +1072,9 @@ export async function startNativeEngines(
         // Regular SID file (PSID/RSID)
         c64SidEngine = new C64SIDEngine(song.c64SidFileData);
         c64SidEngine.setSongSpeed(sidSpeed);
+        // Memory patches, live SID-Wizard edits and effects on single voices need WebSID when USBSID-Player is chosen.
+        const { voiceEffectsWanted } = await import('../sidVoiceEffects');
+        if (song.c64MemPatches || song.sidWizardFileData || voiceEffectsWanted()) c64SidEngine.needWebSid();
         await c64SidEngine.init(audioContext, synthBusNode ?? undefined);
 
         const { useTransportStore } = await import('@stores/useTransportStore');

@@ -3,7 +3,7 @@
  * 
  * Manages the C64 SID playback engines (jsSID to JSIDPlay2 come from DeepSID):
  * - jsSID: Pure JavaScript
- * - WebSID: Fast WASM reSID emulator (recommended)
+ * - WebSID: Fast WASM reSID emulator; stands in where usPlayer cannot (single voices, RAM writes)
  * - TinyRSID: Lightweight WASM reSID
  * - WebSIDPlay: Best quality WASM reSID
  * - JSIDPlay2: Perfect C64 emulation (largest)
@@ -59,7 +59,7 @@ export const SID_ENGINES: Record<SIDEngineType, SIDEngineInfo> = {
   websid: {
     id: 'websid',
     name: 'WebSID',
-    description: 'Fast WASM reSID emulator. Best balance of accuracy and performance. Recommended default.',
+    description: 'Fast WASM reSID emulator. Best balance of accuracy and performance. Plays single voices to effects.',
     size: '154KB',
     sizeBytes: 154 * 1024,
     accuracy: 'Very Good',
@@ -139,7 +139,7 @@ export const SID_ENGINES: Record<SIDEngineType, SIDEngineInfo> = {
   usplayer: {
     id: 'usplayer',
     name: 'USBSID-Player (usPlayer)',
-    description: 'LouD\'s USBSID-Player (reSIDfp). Plays to a USBSID-Pico over WebUSB or Web Serial, to ASID over MIDI, or in software, per SID Hardware Output.',
+    description: 'LouD\'s USBSID-Player (reSIDfp). Plays to a USBSID-Pico over WebUSB or Web Serial, to ASID over MIDI, or in software, per SID Hardware Output. Recommended default.',
     size: '700KB',
     sizeBytes: 700 * 1024,
     accuracy: 'Excellent',
@@ -148,7 +148,7 @@ export const SID_ENGINES: Record<SIDEngineType, SIDEngineInfo> = {
     features: {
       fastForward: false,
       encoding: false,
-      seeking: false,
+      seeking: true,
       loopDetection: false,
       forceSIDModel: true,
       ciaTimerRead: true,
@@ -158,22 +158,25 @@ export const SID_ENGINES: Record<SIDEngineType, SIDEngineInfo> = {
   },
 };
 
-export const DEFAULT_ENGINE: SIDEngineType = 'websid';
+export const DEFAULT_ENGINE: SIDEngineType = 'usplayer';
 
 /**
  * The engine a .sid plays on. With SID Hardware Output on, USBSID-Player writes the registers
  * (the USBSID-Pico author's player; jsSID's hardware bridge is deprecated for USBSID). An editor
  * host (SID Factory II) keeps its engine: it needs RAM writes and the register bridge that reads
- * them back. jsSID has neither RAM access nor a board output, so WebSID stands in for it there.
+ * them back. jsSID has neither RAM access nor a hardware output (USBSID or ASID), so WebSID stands in for it there;
+ * USBSID-Player has no RAM access, so WebSID stands in for it always. The same goes for a tune
+ * that needs more than USBSID-Player offers (C64SIDEngine, webSidTunes): pass it as editorHost.
  */
 export function playbackSidEngine(
   engine: SIDEngineType,
   hardwareMode: 'off' | 'asid' | 'webusb',
   editorHost = false,
 ): SIDEngineType {
+  if (editorHost && engine === 'usplayer') return 'websid';
   if (hardwareMode === 'off') return engine;
   if (!editorHost) return 'usplayer';
-  return engine === 'jssid' && hardwareMode === 'webusb' ? 'websid' : engine;
+  return engine === 'jssid' ? 'websid' : engine;
 }
 
 interface LoadedEngine {
