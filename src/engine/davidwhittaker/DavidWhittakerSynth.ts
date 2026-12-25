@@ -5,7 +5,8 @@
  * reader and frame code (davidwhittaker.c: dw_preview_note), on a second copy of the
  * module held by the engine's worklet, so it sounds as the song plays that sample
  * (the envelope and arpeggio the song pairs with it, the replayer's period maths and
- * mixer level) and never starts the song.
+ * mixer level) and never starts the song. An instrument of no song plays its own values (dwOwnVoice)
+ * on the template's sample, through the same replayer code.
  */
 import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import type { DevilboxSynth } from '@/types/synth';
@@ -13,7 +14,7 @@ import type { DavidWhittakerConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { DavidWhittakerEngine } from './DavidWhittakerEngine';
-import { dwPeriodForKey } from './dwKeyNote';
+import { dwOwnVoice, dwPeriodForKey } from './dwKeyNote';
 import { releaseAfterAttack } from '@/engine/wasm/afterVoiceSetup';
 
 // Real DW module used as the sample bank when no David Whittaker song is loaded
@@ -62,12 +63,6 @@ export class DavidWhittakerSynth implements DevilboxSynth {
   /** Live edit (store push): taken on the next key. */
   updateConfig(config: DavidWhittakerConfig): void { this.config = config; }
 
-  /** The template is shared by every standalone DW instrument: each key sets its own sample volume first.
-   *  The replayer uses sample volume only in modules without envelopes (davidwhittaker.c ~2013). */
-  private applyConfig(): void {
-    if (this.config?.defaultVolume !== undefined && this.loadedFor === standaloneImage) this.engine.setInstrumentParam(this.sampleIndex, 'volume', this.config.defaultVolume);
-  }
-
   /** The loaded song's bytes, else the template, become the engine's keyboard copy (once per image). */
   private async loadModule(): Promise<void> {
     const song = useFormatStore.getState().davidWhittakerFileData;
@@ -83,7 +78,10 @@ export class DavidWhittakerSynth implements DevilboxSynth {
   triggerAttack(note?: string | number, time?: number, _velocity?: number): void {
     if (this.sampleIndex < 0 || note === undefined) return;
     const midi = typeof note === 'string' ? noteToMidi(note) : note;
-    this._attack = this.loadModule().then(() => { this.applyConfig(); this.engine.noteOn(this.sampleIndex, dwPeriodForKey(midi), time); });
+    this._attack = this.loadModule().then(() => {
+      const own = this.config && this.loadedFor === standaloneImage ? dwOwnVoice(this.config) : undefined;
+      this.engine.noteOn(this.sampleIndex, dwPeriodForKey(midi), time, own);
+    });
   }
   triggerRelease(_note?: string | number, time?: number): void { releaseAfterAttack(this._attack, () => this.engine.noteOff(time)); }
   releaseAll(): void { this.triggerRelease(); }

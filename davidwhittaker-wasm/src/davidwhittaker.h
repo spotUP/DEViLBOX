@@ -42,6 +42,8 @@ int dw_preview_arpeggio(const DwModule* module, int sample);
 bool dw_preview_note(DwModule* module, int sample, int note, int envelope, int arpeggio);
 int dw_preview_key_byte(DwModule* module, int sample, int target_period);
 bool dw_preview_key(DwModule* module, int sample, int target_period, int envelope, int arpeggio);
+bool dw_preview_own_key(DwModule* module, int sample, int target_period, int volume, int tune, int vib_speed, int vib_depth,
+                        const int8_t* volumes, int volume_count, const int8_t* offsets, int offset_count);
 void dw_preview_stop(DwModule* module);
 
 // What the replayer plays: (channel, sample index, track byte) of each note the subsong starts in `ticks` ticks

@@ -1,13 +1,16 @@
 /**
  * A standalone David Whittaker instrument (no song) plays from the template module through the real
- * replayer WASM. Sample volume (dw_set_instrument_param 'volume') is only used by modules without
- * envelopes; apb.dw has envelopes, so the replayer ignores it there (davidwhittaker.c ~2013).
+ * replayer WASM and worklet, with the instrument's own volume, tuning, vibrato and step sequences.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
-import { dwPeriodForKey } from '../dwKeyNote';
+import { startWorklet } from '@/engine/__tests__/workletHarness';
+import { chainedHeapTransform, fundamentalHz, renderTicks, rmsPerTick, totalRms } from '@/engine/__tests__/keyboardPreviewHarness';
+import { DEFAULT_DAVID_WHITTAKER } from '@/types/instrument/defaults';
+import type { DavidWhittakerConfig } from '@/types/instrument';
+import { dwOwnVoice, dwPeriodForKey } from '../dwKeyNote';
 
 interface DwModule {
   HEAPU8: Uint8Array; HEAPF32: Float32Array;
@@ -54,5 +57,55 @@ describe('David Whittaker standalone template', () => {
     m._dw_preview_scan(h);
     m._dw_preview_stop(h);
     expect(keyRms(m, h)).toBeGreaterThan(0.01);
+  });
+});
+
+describe('a David Whittaker instrument of no song plays its own values', () => {
+  const TICKS = 20;
+  const bytes = readFileSync(resolve(root, 'public/data/songs/david-whittaker/apb.dw'));
+
+  /** One key of an instrument with `edit` on top of the default record, through the real worklet. */
+  async function key(edit: Partial<DavidWhittakerConfig>): Promise<Float32Array> {
+    const w = await startWorklet('davidwhittaker', 'DavidWhittaker', chainedHeapTransform);
+    await w.send({ type: 'previewLoad', buffer: new Uint8Array(bytes).buffer });
+    await w.send({ type: 'noteOn', sample: 0, period: dwPeriodForKey(60), own: dwOwnVoice({ ...DEFAULT_DAVID_WHITTAKER, ...edit }) });
+    return renderTicks(w.proc, TICKS, 0);
+  }
+  const levels = (x: Float32Array) => rmsPerTick(x, TICKS);
+  /** Largest difference of two renders, relative to the level of the first. */
+  function change(a: Float32Array, b: Float32Array): number {
+    let sum = 0;
+    for (let i = 0; i < a.length; i++) sum += (a[i] - b[i]) ** 2;
+    return Math.sqrt(sum / a.length) / totalRms(levels(a));
+  }
+
+  it('volume scales the key', async () => {
+    const full = totalRms(levels(await key({})));
+    expect(full).toBeGreaterThan(0.01);
+    expect(totalRms(levels(await key({ defaultVolume: 32 }))) / full).toBeCloseTo(0.5, 1);
+    expect(totalRms(levels(await key({ defaultVolume: 0 })))).toBe(0);
+  });
+
+  it('a volume sequence is heard step by step and its last step is held', async () => {
+    const flat = levels(await key({})), steps = levels(await key({ volseq: [64, 64, 64, 64, 0] }));
+    expect(steps[1]).toBeCloseTo(flat[1], 3);
+    expect(totalRms(steps.slice(8))).toBeLessThan(0.001);
+    expect(totalRms(flat.slice(8, 12))).toBeGreaterThan(0.01);
+  });
+
+  it('tuning, vibrato and a frequency sequence change the pitch', async () => {
+    const plain = await key({});
+    for (const edit of [{ relative: 714 }, { vibratoSpeed: 4, vibratoDepth: 16 }, { vibratoSpeed: 3, vibratoDepth: 10 }, { frqseq: [0, 12] }, { frqseq: [-12, -128, 0] }]) {
+      expect(change(plain, await key(edit)), JSON.stringify(edit)).toBeGreaterThan(0.1);
+    }
+  });
+
+  it('an octave down is the same pitch as twice the tuning value', async () => {
+    const hz = (x: Float32Array) => fundamentalHz(x.subarray(2 * 960));
+    expect(hz(await key({ frqseq: [-12] })) / hz(await key({ relative: 714 }))).toBeCloseTo(1, 1);
+  });
+
+  it('the rate older instruments stored for "not set" keeps the tuning of the sample', async () => {
+    expect(change(await key({}), await key({ relative: 8364 }))).toBe(0);
   });
 });

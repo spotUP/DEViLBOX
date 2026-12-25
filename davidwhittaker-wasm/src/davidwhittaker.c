@@ -312,6 +312,9 @@ struct DwModule {
     int16_t trace[4096][3];
     uint8_t preview_track[8];
     uint8_t preview_idle[2];
+    uint16_t* scan_tune;           // fine_tune_period of each sample as loaded (dw_preview_scan)
+    uint8_t preview_envelope[130]; // the instrument's own volume and pitch steps, in the replayer's list format (dw_preview_own_key)
+    uint8_t preview_arpeggio[130];
 
 };
 
@@ -2525,6 +2528,7 @@ void dw_destroy(DwModule* module) {
     free(module->scan_arp);
     free(module->scan_transpose);
     free(module->scan_half);
+    free(module->scan_tune);
 
     // Free raw data
     free(module->raw_data);
@@ -2662,8 +2666,12 @@ void dw_preview_scan(DwModule* m) {
         m->scan_arp = (int*)malloc(sizeof(int) * (size_t)m->number_of_samples);
         m->scan_transpose = (int*)calloc((size_t)m->number_of_samples, sizeof(int));
         m->scan_half = (int*)calloc((size_t)m->number_of_samples, sizeof(int));
-        if (!m->scan_env || !m->scan_arp || !m->scan_transpose || !m->scan_half) return;
-        for (int i = 0; i < m->number_of_samples; i++) m->scan_env[i] = m->scan_arp[i] = -2;
+        m->scan_tune = (uint16_t*)calloc((size_t)m->number_of_samples, sizeof(uint16_t));
+        if (!m->scan_env || !m->scan_arp || !m->scan_transpose || !m->scan_half || !m->scan_tune) return;
+        for (int i = 0; i < m->number_of_samples; i++) {
+            m->scan_env[i] = m->scan_arp[i] = -2;
+            m->scan_tune[i] = m->samples[i].fine_tune_period;
+        }
     }
     int saved = m->current_song;
     m->scanning = true;
@@ -2781,6 +2789,81 @@ bool dw_preview_key(DwModule* m, int sample, int target_period, int envelope, in
     int byte = dw_preview_key_byte(m, sample, target_period);
     if (byte < 0) return false;
     return dw_preview_note(m, sample, byte, envelope, arpeggio);
+}
+
+/*
+ * One key of an instrument that has its own values and no song (the template's sample is only its sound): volume scale
+ * (0-64, the replayer's global volume), tuning (fine_tune_period: 3579545 / rate in Hz; <= 0 keeps the sample's), the
+ * arguments of the start-vibrato command, and one volume and one semitone offset per frame. All of it plays through
+ * the replayer's envelope, arpeggio, transpose and vibrato code; the lists use the module's own byte format, so the
+ * volume holds its last step and the offsets start over after their last one.
+ */
+bool dw_preview_own_key(DwModule* m, int sample, int target_period, int volume, int tune, int vib_speed, int vib_depth,
+                        const int8_t* volumes, int volume_count, const int8_t* offsets, int offset_count) {
+    if (!m || m->old_player || sample < 0 || sample >= m->number_of_samples) return false;
+    if (!m->scan_tune) dw_preview_scan(m);
+    if (!m->scan_tune) return false;
+    // The key names a note of the sample as loaded; the instrument's tuning then moves it
+    m->samples[sample].fine_tune_period = m->scan_tune[sample];
+    int byte = dw_preview_key_byte(m, sample, target_period);
+    if (byte < 0) return false;
+    // Lists of the instrument's own, not the pair the song uses with this sample
+    if (!dw_preview_note(m, sample, byte, m->envelope_count, m->arpeggio_count)) return false;
+    if (tune > 0) m->samples[sample].fine_tune_period = (uint16_t)(tune > 0xffff ? 0xffff : tune);
+
+    DwChannelInfo* ch = &m->channels[0];
+    ch->enable_half_volume = false;
+    m->playing_info.global_volume = (uint16_t)(volume < 0 ? 0 : volume > 64 ? 64 : volume);
+
+    if (volume_count > 128) volume_count = 128;
+    int n = 0;
+    m->preview_envelope[n++] = 0;     // speed: the next step every frame
+    for (int i = 0; i < volume_count; i++)
+        m->preview_envelope[n++] = (uint8_t)(volumes[i] < 0 ? 0 : volumes[i] > 64 ? 64 : volumes[i]);
+    if (n == 1) m->preview_envelope[n++] = 64;
+    m->preview_envelope[n - 1] |= 0x80;
+    m->enable_envelopes = true;
+    ch->envelope_list = m->preview_envelope;
+    ch->envelope_list_length = n;
+    ch->envelope_list_position = 1;
+    ch->envelope_speed = 0;
+
+    // An arpeggio byte only counts up, so the lowest step goes into the global transpose
+    int base = byte;
+    if (m->enable_channel_transpose) base += ch->transpose;
+    else if (m->enable_sample_transpose) base += m->samples[sample].transpose;
+    if (offset_count > 128) offset_count = 128;
+    int low = base, top = m->periods_count - 1;
+    for (int i = 0; i < offset_count; i++) {
+        int index = base + offsets[i];
+        if (index < 0) index = 0;
+        if (index < low) low = index;
+    }
+    for (int i = 0; i < offset_count; i++) {
+        int index = base + offsets[i];
+        m->preview_arpeggio[i] = (uint8_t)((index < low ? low : index > top ? top : index) - low);
+    }
+    if (offset_count <= 0) { m->preview_arpeggio[0] = 0; offset_count = 1; }
+    m->preview_arpeggio[offset_count - 1] |= 0x80;
+    m->enable_global_transpose = true;
+    m->playing_info.transpose = (int8_t)(low - base);
+    m->enable_arpeggio = true;
+    ch->arpeggio_list = m->preview_arpeggio;
+    ch->arpeggio_list_length = offset_count;
+    ch->arpeggio_list_position = 0;
+
+    m->enable_vibrato = true;
+    ch->vibrato_direction = 0;
+    ch->vibrato_value = 0;
+    if (vib_speed > 0 && vib_speed <= 255 && vib_depth > 0) {
+        // The replayer turns round only where the value equals the depth, so the depth is a whole number of steps
+        int depth = (vib_depth + vib_speed - 1) / vib_speed * vib_speed;
+        if (depth > 255) depth = 255 / vib_speed * vib_speed;
+        ch->vibrato_direction = -1;
+        ch->vibrato_speed = (uint8_t)vib_speed;
+        ch->vibrato_max_value = (uint8_t)depth;
+    }
+    return true;
 }
 
 void dw_preview_stop(DwModule* m) {

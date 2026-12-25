@@ -73,7 +73,7 @@ class DavidWhittakerProcessor extends AudioWorkletProcessor {
       case 'seekTicks': this.seekTicks(data.ticks, data.gen); break;
       case 'setLoop': this.setLoop(data.startTick, data.endTick); break;
       case 'previewLoad': this.previewLoad(data.buffer); break;
-      case 'noteOn': this.previewNoteOn(data.sample, data.period, data.envelope, data.arpeggio); break;
+      case 'noteOn': this.previewNoteOn(data.sample, data.period, data.envelope, data.arpeggio, data.own); break;
       case 'noteOff': if (this.previewHandle) this.module._dw_preview_stop(this.previewHandle); break;
       case 'play':
         this.playing = true; this.lastPlayedTicks = -1; this.tickQueue.length = 0;
@@ -268,10 +268,22 @@ class DavidWhittakerProcessor extends AudioWorkletProcessor {
   }
 
   /** One key: `sample` at the note byte that sounds Paula period `period` (the grid note's period; dw_preview_key). */
-  previewNoteOn(sample, period, envelope, arpeggio) {
+  previewNoteOn(sample, period, envelope, arpeggio, own) {
     if (!this.module || !this.previewHandle) return;
-    const ok = this.module._dw_preview_key(this.previewHandle, sample, period, envelope === undefined ? -1 : envelope, arpeggio === undefined ? -1 : arpeggio);
+    const ok = own ? this.previewOwnKey(sample, period, own) : this.module._dw_preview_key(this.previewHandle, sample, period, envelope === undefined ? -1 : envelope, arpeggio === undefined ? -1 : arpeggio);
     if (!ok) console.warn(`[DavidWhittaker] sample ${sample} has no note byte for period ${period}`);
+  }
+
+  /** One key of an instrument with its own values and no song (dw_preview_own_key copies both step lists). */
+  previewOwnKey(sample, period, own) {
+    const m = this.module, volumes = own.volumes, offsets = own.offsets;
+    const ptr = m._malloc(volumes.length + offsets.length + 1);
+    if (!ptr) return 0;
+    new Int8Array(m.HEAPU8.buffer).set([...volumes, ...offsets], ptr);
+    const ok = m._dw_preview_own_key(this.previewHandle, sample, period, own.volume, own.tune, own.vibratoSpeed, own.vibratoDepth,
+      ptr, volumes.length, ptr + volumes.length, offsets.length);
+    m._free(ptr);
+    return ok;
   }
 
   cleanup() {

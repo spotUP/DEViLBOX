@@ -7,6 +7,7 @@
 import { PositionCallbacks, type EnginePositionUpdate } from '@engine/wasm/PositionCallbacks';
 import { makeRowClock, type RowClock, type SpeedChange } from '@/lib/import/formats/stepRowClock';
 import { dwRowStartTick } from './dwGridTicks';
+import type { DwOwnVoice } from './dwKeyNote';
 import { ROWS_PER_PATTERN } from '@/lib/import/formats/davidWhittakerGrid';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
@@ -244,9 +245,10 @@ export class DavidWhittakerEngine extends WASMChannelOutputsEngine {
   /**
    * One key: `sample` (0-based) sounding Paula period `period`, with the envelope and arpeggio the song pairs with it.
    * The replayer picks the note byte for that period from the loaded module (dw_preview_key).
+   * With `own` (an instrument of no song) the key plays those values instead (dw_preview_own_key).
    */
-  noteOn(sample: number, period: number, atTime?: number): void {
-    this.workletNode?.port.postMessage({ type: 'noteOn', atTime, sample, period });
+  noteOn(sample: number, period: number, atTime?: number, own?: DwOwnVoice): void {
+    this.workletNode?.port.postMessage({ type: 'noteOn', atTime, sample, period, own });
   }
   noteOff(atTime?: number): void { this.workletNode?.port.postMessage({ type: 'noteOff', atTime }); }
 

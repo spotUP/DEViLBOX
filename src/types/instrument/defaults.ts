@@ -1086,7 +1086,7 @@ export const DEFAULT_OCTAMED: OctaMEDConfig = {
 
 export const DEFAULT_DAVID_WHITTAKER: DavidWhittakerConfig = {
   defaultVolume: 64,
-  relative: 8364,           // 3579545 / 428 — standard A-440 tuning
+  relative: 357,            // 3579545 / sample rate in Hz: the tuning of the template's sample (apb.dw)
   vibratoSpeed: 0,
   vibratoDepth: 0,
   volseq: [64, -128, 0],   // constant volume, loop at 0

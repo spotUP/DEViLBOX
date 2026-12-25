@@ -15,6 +15,8 @@ import { SectionLabel, SequenceEditor } from '@components/instruments/shared';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import type { SequencePreset } from '@components/instruments/shared';
 import { DavidWhittakerEngine } from '@/engine/davidwhittaker/DavidWhittakerEngine';
+import { dwSequenceSteps, dwTuning } from '@/engine/davidwhittaker/dwKeyNote';
+import { DEFAULT_DAVID_WHITTAKER } from '@/types/instrument/defaults';
 
 interface DavidWhittakerControlsProps {
   config: DavidWhittakerConfig;
@@ -64,15 +66,15 @@ export const DavidWhittakerControls: React.FC<DavidWhittakerControlsProps> = ({
     onChange({ [key]: value } as Partial<DavidWhittakerConfig>);
     // Push numeric params to WASM engine if running
     if (typeof value === 'number' && DavidWhittakerEngine.hasInstance()) {
-      const paramMap: Record<string, string> = { defaultVolume: 'volume', vibratoSpeed: 'vibSpeed', vibratoDepth: 'vibDepth', relative: 'relative' };
+      const paramMap: Record<string, string> = { defaultVolume: 'volume', relative: 'fineTunePeriod' };
       const wasmKey = paramMap[key as string];
-      if (wasmKey) DavidWhittakerEngine.getInstance().setInstrumentParam(0, wasmKey, value);
+      if (wasmKey) DavidWhittakerEngine.getInstance().setInstrumentParam(configRef.current.sampleIndex ?? 0, wasmKey, value);
     }
   }, [onChange]);
 
   // ── MAIN TAB ──────────────────────────────────────────────────────────────
   const renderMain = () => {
-    const relVal = config.relative ?? 8364;
+    const relVal = dwTuning(config.relative) || (DEFAULT_DAVID_WHITTAKER.relative ?? 0);
     const approxHz = Math.round(3579545 / relVal);
 
     return (
@@ -96,10 +98,10 @@ export const DavidWhittakerControls: React.FC<DavidWhittakerControlsProps> = ({
               <input
                 type="number"
                 value={relVal}
-                min={256} max={65535}
+                min={64} max={65535}
                 onChange={(e) => {
                   const val = parseInt(e.target.value);
-                  if (!isNaN(val)) upd('relative', Math.max(256, Math.min(65535, val)));
+                  if (!isNaN(val)) upd('relative', Math.max(64, Math.min(65535, val)));
                 }}
                 className="text-[11px] font-mono border rounded px-2 py-1"
                 style={{ width: '80px', background: 'var(--color-bg-tertiary)', borderColor: dim, color: accent }}
@@ -137,8 +139,8 @@ export const DavidWhittakerControls: React.FC<DavidWhittakerControlsProps> = ({
 
   // ── SEQUENCES TAB ─────────────────────────────────────────────────────────
   const renderSequences = () => {
-    const volseq = config.volseq ?? [];
-    const frqseq = config.frqseq ?? [];
+    const volseq = dwSequenceSteps(config.volseq);
+    const frqseq = dwSequenceSteps(config.frqseq);
 
     return (
       <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
@@ -148,7 +150,7 @@ export const DavidWhittakerControls: React.FC<DavidWhittakerControlsProps> = ({
           <SectionLabel color={accent} label="Volume Sequence" />
           <SequenceEditor
             label="volseq"
-            data={volseq.map(v => Math.max(0, v))}  // clamp -128 loop markers
+            data={volseq}
             onChange={(d) => upd('volseq', d)}
             min={0} max={64}
             presets={VOLSEQ_PRESETS}
@@ -157,7 +159,7 @@ export const DavidWhittakerControls: React.FC<DavidWhittakerControlsProps> = ({
             height={80}
           />
           <p className="text-[9px] text-text-muted mt-1">
-            Volume level per step (0–64). Sequence loops at the loop point.
+            Volume level per step (0–64). The last step is held.
           </p>
         </div>
 
@@ -177,7 +179,7 @@ export const DavidWhittakerControls: React.FC<DavidWhittakerControlsProps> = ({
             height={80}
           />
           <p className="text-[9px] text-text-muted mt-1">
-            Semitone offsets from note pitch per step. Use the loop marker (L) to set loop point.
+            Semitone offsets from note pitch per step. The sequence starts over after the last step.
           </p>
         </div>
       </div>
