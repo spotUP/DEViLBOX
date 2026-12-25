@@ -339,7 +339,7 @@ function chipRows(defName: string): Row[] {
     max: p.max ?? p.options?.at(-1)?.value ?? 1,
     whole: p.type !== 'knob' || p.formatValue === 'int' || (p.step ?? 0) >= 1,
     // Only here: the lanes of the other logarithmic chip knobs are saved on a linear range, a change moves them.
-    ...((defName === 'MAMEKS0164' || defName === 'MAMEZSG2') && p.logarithmic ? { log: true as const } : {}),
+    ...((defName === 'MAMEKS0164' || defName === 'MAMEZSG2' || defName === 'MAMEASC') && p.logarithmic ? { log: true as const } : {}),
     choices: p.type === 'toggle' ? OFF_ON : p.options?.map((o) => o.label),
   }));
 }

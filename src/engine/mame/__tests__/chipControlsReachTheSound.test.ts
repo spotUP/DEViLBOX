@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * Controls that moved on the panel and changed nothing in the sound: pitch bend of the TIA and the KS0164, the KS0164
- * attack and release, the ZSG-2 attack and release, the TMS5220 chirp type, the ES5503 oscillator mode, the K054539 reverb. Each case drives the real synth class into its real worklet and shipped WASM.
+ * attack and release, the ZSG-2 attack and release, the Apple Sound Chip envelope, the TMS5220 chirp type, the ES5503 oscillator mode, the K054539 reverb. Each case drives the real synth class into its real worklet and shipped WASM.
  * The MSM5232 reverb, the SP0250 filter mix and the CZ-101 stereo width had no function on the chip and are gone from the panel.
  */
 import { describe, expect, it, vi } from 'vitest';
@@ -12,8 +12,9 @@ vi.mock('@/utils/audio-context', () => ({
 import { startWorklet, stereoOutputs } from '@/engine/__tests__/workletHarness';
 import { CHIP_SYNTH_DEFS, resolveChipParameters } from '@constants/chipParameters';
 import { MAME_CHIP_PRESETS } from '@constants/mameChipPresets';
-import { migrateKs0164Release, migrateZsg2Envelope } from '@/lib/persistence/migrations';
+import { migrateAscEnvelope, migrateKs0164Release, migrateZsg2Envelope } from '@/lib/persistence/migrations';
 import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
+import { ASCSynth } from '@engine/asc/ASCSynth';
 import { CZ101Synth } from '@engine/cz101/CZ101Synth';
 import { ES5503Synth } from '@engine/es5503/ES5503Synth';
 import { K054539Synth } from '@engine/k054539/K054539Synth';
@@ -207,6 +208,97 @@ describe('ZSG-2 attack and release', () => {
     const lengths = [await tail({})];
     for (const { parameters } of presets) lengths.push(await tail({ release: resolveChipParameters('MAMEZSG2', parameters).release as number }));
     for (const samples of lengths) expect(Math.abs(samples - 256)).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('Apple Sound Chip envelope', () => {
+  const lastSound = (s: Float32Array) => s.reduce((last, v, i) => (v !== 0 ? i + 1 : last), 0);
+  const play = async (params: Record<string, number>, rate = RATE) => {
+    const chip = await start('ASC', ASCSynth);
+    if (rate !== RATE) (chip.chip as { initialize?(rate: number): void }).initialize!(rate);
+    for (const [key, value] of Object.entries(params)) chip.synth.setParam(key, value);
+    chip.synth.triggerAttack(60, 0, 1);
+    return chip;
+  };
+  /** Samples from the note's end to the last sound. */
+  const tail = async (params: Record<string, number>, rate?: number) => {
+    const { render, release } = await play(params, rate);
+    render(4864);
+    await release(60);
+    return lastSound(render(RATE * 1.5));
+  };
+  const FAST = 1 / 4800;
+  /** Samples a stage takes. Attack and decay: a note without sustain, so the sound ends with the decay. */
+  const stage = async (key: string, value: number, rate?: number) =>
+    key === 'release' ? tail({ release: value }, rate) : lastSound((await play({ sustain: 0, attack: FAST, decay: FAST, [key]: value }, rate)).render(RATE * 1.5));
+  /** Before schema 37 the knobs were the level per sample. Knob value and samples of the stage, measured in the build of then. */
+  const KNOBS = [0, 0.0001, 0.0005, 0.002, 0.01, 0.05, 0.1, 0.3, 1];
+  const BEFORE: Record<string, number[]> = {
+    attack: [10009, 10009, 2009, 510, 110, 29, 19, 19, 19],
+    decay: [10009, 10009, 2009, 510, 110, 29, 19, 19, 19],
+    release: [7999, 7999, 1599, 400, 80, 15, 7, 7, 7],
+  };
+  it.each(Object.keys(BEFORE))('the %s of an old song is as long as it was, with its converted value', async (key) => {
+    const now: number[] = [];
+    for (const knob of KNOBS) now.push(await stage(key, migrateAscEnvelope({ synthType: 'MAMEASC', parameters: { [key]: knob } }).parameters[key]));
+    console.log(`[asc ${key}] samples ${now.join(' ')}`);
+    now.forEach((samples, i) => expect(Math.abs(samples - BEFORE[key][i])).toBeLessThanOrEqual(1));
+  });
+  it.each(Object.keys(BEFORE))('a higher %s knob is a longer time, the same at every output rate', async (key) => {
+    const times: number[] = [];
+    for (const seconds of [0.002, 0.02, 0.2]) {
+      const [at48, at96] = [await stage(key, seconds) / 48000, await stage(key, seconds, 96000) / 96000];
+      times.push(at48);
+      expect(Math.abs(at96 / at48 - 1)).toBeLessThan(0.06);
+    }
+    console.log(`[asc ${key}] ms ${times.map((t) => (t * 1000).toFixed(1)).join(' ')}`);
+    expect(times[1] / times[0]).toBeGreaterThan(5);
+    expect(times[2] / times[1]).toBeGreaterThan(5);
+  });
+  it('the panel start values and the eight built-in sounds end a note as fast as they always did', async () => {
+    const { attack, decay, release } = resolveChipParameters('MAMEASC', undefined) as Record<string, number>;
+    const lengths = [await tail({ attack, decay, release })];
+    for (let program = 0; program < 8; program++) {
+      const { chip, synth, render, release: off } = await start('ASC', ASCSynth);
+      (chip as { programChange?(program: number): void }).programChange!(program);
+      synth.triggerAttack(60, 0, 1);
+      render(4864);
+      await off(60);
+      lengths.push(lastSound(render()));
+    }
+    console.log(`[asc start values and sounds] samples ${lengths.join(' ')}`);
+    lengths.forEach((samples, i) => expect(Math.abs(samples - [7, 800, 199, 100, 350, 149, 900, 149, 850][i])).toBeLessThanOrEqual(1));
+  });
+});
+
+describe('Apple Sound Chip waves', () => {
+  /** Second and third harmonic against the first, of a held C-4 past its attack. */
+  const harmonics = (sound: Float32Array) => {
+    const level = (freq: number) => {
+      let [re, im] = [0, 0];
+      sound.forEach((v, i) => { re += v * Math.cos((2 * Math.PI * freq * i) / RATE); im += v * Math.sin((2 * Math.PI * freq * i) / RATE); });
+      return Math.hypot(re, im);
+    };
+    return [2, 3].map((n) => level(hz(60) * n) / level(hz(60)));
+  };
+  const SHAPES: Record<string, number[]> = { Sine: [0, 0], Triangle: [0, 1 / 9], Saw: [1 / 2, 1 / 3], Square: [0, 1 / 3], 'Pulse 25%': [Math.SQRT1_2, 1 / 3] };
+  const hear = async (choose: (chip: Awaited<ReturnType<typeof start>>) => void) => {
+    const chip = await start('ASC', ASCSynth);
+    choose(chip);
+    chip.synth.setParam('sustain', 1);
+    chip.synth.triggerAttack(60, 0, 1);
+    chip.render(12800);
+    return harmonics(chip.render(RATE / 2));
+  };
+  const near = (heard: number[], shape: number[]) => heard.forEach((v, i) => expect(Math.abs(v - shape[i])).toBeLessThan(0.04));
+
+  it.each(Object.keys(SHAPES))('the panel choice %s plays that wave', async (label) => {
+    const { value } = CHIP_SYNTH_DEFS.MAMEASC.parameters.find((p) => p.key === 'waveform')!.options!.find((o) => o.label === label)!;
+    near(await hear(({ synth }) => synth.setParam('waveform', value)), SHAPES[label]);
+  });
+  it.each(['Sine', 'Square'])('the preset ASC %s plays that wave', async (label) => {
+    const program = MAME_CHIP_PRESETS.find((p) => p.name === `ASC ${label}`)!.parameters!._program as number;
+    near(await hear(({ chip }) => (chip as { programChange?(program: number): void }).programChange!(program)), SHAPES[label]);
   });
 });
 

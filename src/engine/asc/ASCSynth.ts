@@ -118,14 +118,14 @@ export class ASCSynth extends MAMEBaseSynth {
     this.setParameterById(ASCParam.WAVEFORM, index);
   }
 
-  /** Set attack rate (0.0001-0.1) */
-  setAttack(rate: number): void {
-    this.setParameterById(ASCParam.ATTACK, rate);
+  /** Set attack time in seconds, from silence to full level */
+  setAttack(seconds: number): void {
+    this.setParameterById(ASCParam.ATTACK, seconds);
   }
 
-  /** Set decay rate (0.0001-0.1) */
-  setDecay(rate: number): void {
-    this.setParameterById(ASCParam.DECAY, rate);
+  /** Set decay time in seconds, from full level to silence (it stops at the sustain level) */
+  setDecay(seconds: number): void {
+    this.setParameterById(ASCParam.DECAY, seconds);
   }
 
   /** Set sustain level (0-1) */
@@ -133,9 +133,9 @@ export class ASCSynth extends MAMEBaseSynth {
     this.setParameterById(ASCParam.SUSTAIN, level);
   }
 
-  /** Set release rate (0.0001-0.1) */
-  setRelease(rate: number): void {
-    this.setParameterById(ASCParam.RELEASE, rate);
+  /** Set release time in seconds, from full level to silence */
+  setRelease(seconds: number): void {
+    this.setParameterById(ASCParam.RELEASE, seconds);
   }
 
   /** Set stereo width (0-1) */

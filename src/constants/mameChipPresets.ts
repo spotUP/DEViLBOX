@@ -887,7 +887,7 @@ export const MAME_CHIP_PRESETS: InstrumentPreset['config'][] = [
     type: 'synth',
     name: 'ASC Square',
     synthType: 'MAMEASC',
-    parameters: { _program: 1 },
+    parameters: { _program: 3 },
     effects: [],
     volume: -10,
     pan: 0,

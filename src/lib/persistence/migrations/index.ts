@@ -15,7 +15,7 @@
 import { pitchToNoteValue } from '@/lib/tracker/noteValue';
 import { hivelyNoteToCell } from '@/lib/amiga/periodNotes';
 import { hashCell } from '@/lib/song/gridBaseline';
-import type { AutomationCurve, AutomationHandle } from '@/types/automation';
+import type { AutomationCurve, AutomationHandle, AutomationPoint } from '@/types/automation';
 import type { HivelyNativeData, Pattern } from '@/types/tracker';
 
 /**
@@ -35,7 +35,7 @@ export const MIN_LOADABLE_SCHEMA = 21;
  * every save and gates loads against it. Kept here so the migration chain and
  * the writer share one source of truth.
  */
-export const CURRENT_SCHEMA = 36;
+export const CURRENT_SCHEMA = 37;
 
 /**
  * Forward-migrate a saved project in place from `fromVersion` up to the current
@@ -151,6 +151,15 @@ export function migrateSavedProject(
     if (Array.isArray(p.instruments)) p.instruments = p.instruments.map(migrateZsg2Envelope);
     if (p.automation) p.automation = migrateZsg2EnvelopeLanes(p.automation);
     if (p.automationCurves) p.automationCurves = migrateZsg2EnvelopeLanes(p.automationCurves);
+  }
+
+  // 36 -> 37: the Attack, Decay and Release of the Apple Sound Chip are times in seconds; they were the level per sample
+  //          (migrateAscEnvelope). The curves on those knobs turn with them. savedSongToApply does the same for song files.
+  if (fromVersion < 37) {
+    const p = project as { instruments?: object[]; automation?: unknown; automationCurves?: unknown };
+    if (Array.isArray(p.instruments)) p.instruments = p.instruments.map(migrateAscEnvelope);
+    if (p.automation) p.automation = migrateAscEnvelopeLanes(p.automation);
+    if (p.automationCurves) p.automationCurves = migrateAscEnvelopeLanes(p.automationCurves);
   }
 
   // CZ-101 instruments carry their own patch as the string parameters `_cz101Tone` (128 tone bytes, base64) and
@@ -433,6 +442,51 @@ export function migrateZsg2EnvelopeLanes<T>(automation: T): T {
   return { ...automation, points };
 }
 
+/** Before schema 37 the envelope knobs of the Apple Sound Chip were the level per sample, held between 0.0001 and 0.1. In seconds, at 48 kHz. */
+const ascSeconds = (perSample: number): number => 1 / (Math.max(0.0001, Math.min(0.1, perSample)) * 48000);
+const ASC_TIMES = ['attack', 'decay', 'release'];
+
+/** An Apple Sound Chip from before schema 37 keeps its envelope times. Not repeatable: call it for older data only. */
+export function migrateAscEnvelope<I extends object>(instrument: I): I {
+  const { synthType, parameters } = instrument as { synthType?: string; parameters?: Record<string, unknown> };
+  if (synthType !== 'MAMEASC' || !parameters) return instrument;
+  const times = ASC_TIMES.flatMap((key) => { const old = parameters[key]; return typeof old === 'number' ? [[key, ascSeconds(old)]] : []; });
+  return times.length ? { ...instrument, parameters: { ...parameters, ...Object.fromEntries(times) } } : instrument;
+}
+
+/** A 0-1 lane value of the old linear knob (0 to 1 per sample) on the logarithmic knob of schema 37 (0.0002 to 2 s). */
+const ascTurn = (turn: number): number => Math.log(ascSeconds(turn) / 0.0002) / Math.log(2 / 0.0002);
+/** The old knob did all its work below 0.1 and stood still above: a straight line gets points here, to keep its path. */
+const ASC_KNOTS = [0.0001, 0.0003, 0.001, 0.003, 0.01, 0.03, 0.1];
+
+/** A lane goes from this point to the next in a straight line: a step lane holds the point, a bezier lane bends. */
+const drawsLine = (curve: Partial<AutomationCurve>, point: AutomationPoint): boolean =>
+  curve.mode !== 'steps' && curve.mode !== 'bezier' && (point.curveType ?? curve.interpolation ?? 'linear') === 'linear';
+
+/** The automation of a song from before schema 37: the Apple Sound Chip envelope, by the rules of migrateVl1TempoLanes. */
+export function migrateAscEnvelopeLanes<T>(automation: T): T {
+  if (Array.isArray(automation)) return automation.map(migrateAscEnvelopeLanes) as T;
+  if (!automation || typeof automation !== 'object') return automation;
+  const curve = automation as Partial<AutomationCurve>;
+  if (!Array.isArray(curve.points)) {
+    return Object.fromEntries(Object.entries(automation).map(([key, inner]) => [key, migrateAscEnvelopeLanes(inner)])) as T;
+  }
+  if (!ASC_TIMES.some((key) => curve.parameter === `mameasc.${key}`) || (curve.blend ?? 'replace') !== 'replace') return automation;
+  const old = curve.points;
+  const points = old.flatMap((p, i) => {
+    const value = ascTurn(p.value);
+    const bend = (h: AutomationHandle): AutomationHandle => ({ ...h, value: ascTurn(p.value + h.value) - value });
+    const turned = { ...p, value, ...(p.handleIn && { handleIn: bend(p.handleIn) }), ...(p.handleOut && { handleOut: bend(p.handleOut) }) };
+    const next = old[i + 1];
+    if (!next || !drawsLine(curve, p)) return [turned];
+    const between = ASC_KNOTS.filter((knot) => (knot - p.value) * (knot - next.value) < 0).map((knot) => ({
+      row: p.row + ((next.row - p.row) * (knot - p.value)) / (next.value - p.value), value: ascTurn(knot), ...(p.curveType && { curveType: p.curveType }),
+    }));
+    return [turned, ...between.sort((a, b) => a.row - b.row)];
+  });
+  return { ...automation, points };
+}
+
 /**
  * An instrument stored outside a project (preset, instrument file, clipboard, pattern library, drum pad), brought to
  * today's values. `schemaVersion` is the one stored with it; without one it dates from before schema 32, the first
@@ -444,7 +498,8 @@ export function migrateStoredInstrument<I extends object>(instrument: I, schemaV
   const buzz = from < 33 ? migrateBuzzKnobs(zyn) : zyn;
   const ks0164 = from < 34 ? migrateKs0164Release(buzz) : buzz;
   const vl1 = from < 35 ? migrateVl1Tempo(ks0164) : ks0164;
-  return from < 36 ? migrateZsg2Envelope(vl1) : vl1;
+  const zsg2 = from < 36 ? migrateZsg2Envelope(vl1) : vl1;
+  return from < 37 ? migrateAscEnvelope(zsg2) : zsg2;
 }
 
 /** For places that store bare instruments: the schema travels on the stored copy. Read it with `readStampedInstrument`. */

@@ -1,7 +1,8 @@
 /**
- * User presets v3 to v8: ZynAddSubFX volumes from before schema 32 (migrateZynVolumes), Buzz knobs from before schema 33
+ * User presets v3 to v9: ZynAddSubFX volumes from before schema 32 (migrateZynVolumes), Buzz knobs from before schema 33
  * (migrateBuzzKnobs), the KS0164 release from before schema 34 (migrateKs0164Release), the VL-Tone tempo from before
- * schema 35 (migrateVl1Tempo) and the ZSG-2 attack and release from before schema 36 (migrateZsg2Envelope) are converted once.
+ * schema 35 (migrateVl1Tempo), the ZSG-2 attack and release from before schema 36 (migrateZsg2Envelope) and the Apple Sound Chip
+ * envelope from before schema 37 (migrateAscEnvelope) are converted once.
  *
  * The schema is stamped on each preset, not only on the store: presets also arrive one by one from a JSON file and from
  * the account, where a list can hold old and new ones side by side.
@@ -10,9 +11,9 @@ import { CURRENT_SCHEMA, migrateStoredInstrument } from './index';
 
 interface PresetLike { config: object; schemaVersion?: number }
 
-/** The preset at today's schema. One already at schema 36 or later, also from a newer app, is returned as it is. */
+/** The preset at today's schema. One already at schema 37 or later, also from a newer app, is returned as it is. */
 export function migrateUserPreset<P extends PresetLike>(preset: P): P {
-  if ((preset.schemaVersion ?? 0) >= 36) return preset;
+  if ((preset.schemaVersion ?? 0) >= 37) return preset;
   return { ...preset, config: migrateStoredInstrument(preset.config, preset.schemaVersion), schemaVersion: CURRENT_SCHEMA };
 }
 

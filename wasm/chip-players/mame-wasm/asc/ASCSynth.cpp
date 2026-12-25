@@ -49,7 +49,7 @@ enum EnvStage {
 struct Envelope {
     int stage;
     float level;
-    float attackRate;
+    float attackRate;     // Level per output sample
     float decayRate;
     float sustainLevel;
     float releaseRate;
@@ -136,10 +136,10 @@ struct Voice {
 // Preset definition
 // ============================================================================
 struct Preset {
-    float attackRate;
-    float decayRate;
+    float attack;         // Seconds from silence to full level
+    float decay;          // Seconds from full level to silence; it stops at the sustain level
     float sustainLevel;
-    float releaseRate;
+    float release;        // Seconds from full level to silence
     int wavetableIdx;     // which waveform to use
 };
 
@@ -306,16 +306,16 @@ public:
                 currentWaveform_ = std::max(0, std::min(NUM_PRESETS - 1, static_cast<int>(value)));
                 break;
             case PARAM_ATTACK:
-                currentEnv_.attackRate = std::max(0.0001f, std::min(0.1f, value));
+                currentEnv_.attackRate = levelPerSample(value);
                 break;
             case PARAM_DECAY:
-                currentEnv_.decayRate = std::max(0.0001f, std::min(0.1f, value));
+                currentEnv_.decayRate = levelPerSample(value);
                 break;
             case PARAM_SUSTAIN:
                 currentEnv_.sustainLevel = std::max(0.0f, std::min(1.0f, value));
                 break;
             case PARAM_RELEASE:
-                currentEnv_.releaseRate = std::max(0.0001f, std::min(0.1f, value));
+                currentEnv_.releaseRate = levelPerSample(value);
                 break;
             case PARAM_STEREO_WIDTH:
                 stereoWidth_ = std::max(0.0f, std::min(1.0f, value));
@@ -338,16 +338,16 @@ public:
                 currentWaveform_ = static_cast<int>(normalized * (NUM_PRESETS - 1));
                 break;
             case 73: // Attack
-                currentEnv_.attackRate = 0.0001f + normalized * 0.05f;
+                currentEnv_.attackRate = levelPerSample(controllerSeconds(normalized));
                 break;
             case 75: // Decay
-                currentEnv_.decayRate = 0.0001f + normalized * 0.02f;
+                currentEnv_.decayRate = levelPerSample(controllerSeconds(normalized));
                 break;
             case 79: // Sustain
                 currentEnv_.sustainLevel = normalized;
                 break;
             case 72: // Release
-                currentEnv_.releaseRate = 0.0001f + normalized * 0.02f;
+                currentEnv_.releaseRate = levelPerSample(controllerSeconds(normalized));
                 break;
             case 74: // Stereo width
                 stereoWidth_ = normalized;
@@ -394,6 +394,14 @@ private:
     int8_t wavetables_[NUM_PRESETS][WAVETABLE_SIZE];
     Envelope currentEnv_;
     Preset presets_[NUM_PRESETS];
+
+    // Envelope time in seconds over the full level range
+    float levelPerSample(float seconds) const {
+        return seconds > 0.0f ? static_cast<float>(1.0 / (static_cast<double>(seconds) * sampleRate_)) : 1.0f;
+    }
+
+    // Controller 0-1 over the range of the panel knobs, 0.0002 to 2 seconds in equal ratios
+    static float controllerSeconds(float normalized) { return 0.0002f * std::pow(10000.0f, normalized); }
 
     // ========================================================================
     // Wavetable generation
@@ -465,31 +473,31 @@ private:
 
     void initPresets() {
         // 0: Sine Pad - smooth, sustained
-        presets_[0] = { 0.002f, 0.0005f, 0.8f, 0.001f, 0 };
+        presets_[0] = { 0.01042f, 0.04167f, 0.8f, 0.02083f, 0 };
         // 1: Triangle Lead - snappy
-        presets_[1] = { 0.01f, 0.002f, 0.6f, 0.003f, 1 };
+        presets_[1] = { 0.002083f, 0.01042f, 0.6f, 0.006944f, 1 };
         // 2: Saw Bass - punchy
-        presets_[2] = { 0.02f, 0.003f, 0.5f, 0.005f, 2 };
+        presets_[2] = { 0.001042f, 0.006944f, 0.5f, 0.004167f, 2 };
         // 3: Square Retro - 8-bit
-        presets_[3] = { 0.05f, 0.001f, 0.7f, 0.002f, 3 };
+        presets_[3] = { 0.0004167f, 0.02083f, 0.7f, 0.01042f, 3 };
         // 4: Pulse Nasal - thin
-        presets_[4] = { 0.03f, 0.002f, 0.6f, 0.004f, 4 };
+        presets_[4] = { 0.0006944f, 0.01042f, 0.6f, 0.005208f, 4 };
         // 5: Organ - sustained
-        presets_[5] = { 0.008f, 0.0003f, 0.9f, 0.001f, 5 };
+        presets_[5] = { 0.002604f, 0.06944f, 0.9f, 0.02083f, 5 };
         // 6: Piano - percussive
-        presets_[6] = { 0.05f, 0.004f, 0.3f, 0.002f, 6 };
+        presets_[6] = { 0.0004167f, 0.005208f, 0.3f, 0.01042f, 6 };
         // 7: Strings - slow attack
-        presets_[7] = { 0.001f, 0.0005f, 0.85f, 0.001f, 7 };
+        presets_[7] = { 0.02083f, 0.04167f, 0.85f, 0.02083f, 7 };
     }
 
     void loadPreset(int idx) {
         if (idx < 0 || idx >= NUM_PRESETS) return;
         const Preset& p = presets_[idx];
         currentWaveform_ = p.wavetableIdx;
-        currentEnv_.attackRate = p.attackRate;
-        currentEnv_.decayRate = p.decayRate;
+        currentEnv_.attackRate = levelPerSample(p.attack);
+        currentEnv_.decayRate = levelPerSample(p.decay);
         currentEnv_.sustainLevel = p.sustainLevel;
-        currentEnv_.releaseRate = p.releaseRate;
+        currentEnv_.releaseRate = levelPerSample(p.release);
     }
 
     // ========================================================================
