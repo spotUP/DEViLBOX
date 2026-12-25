@@ -46,7 +46,7 @@ const SYNTH = {
 };
 type SynthPatch = Partial<Record<keyof typeof SYNTH, number>>;
 /** Patch bytes of the acid voice from byte 12 on; bytes 0 to 11 are those of every kind. */
-const ACID = { wave: 12, cutoff: 13, resonance: 14, envelope: 15, decay: 16, accent: 17, slide: 18, drive: 19 };
+const ACID = { wave: 12, cutoff: 13, resonance: 14, envelope: 15, decay: 16, accent: 17, slide: 18, drive: 19, accentDrive: 20, oversampling: 21 };
 type AcidPatch = Partial<Record<keyof typeof ACID, number>>;
 const SAW = 0, PULSE = 1, TRIANGLE = 2, SINE = 3, NOISE = 4;
 /** Full level from the first slice to the last. */
@@ -259,11 +259,19 @@ function acidLine(v: Voice, notes: AcidNote[], blocks: number, length = SLICE): 
   return [0, 1].map((side) => Array.from({ length: blocks * length }, (_, i) => ram.readInt8(OUT[side] + i) * 64 + ram[OUT[2 + side] + i]));
 }
 
+/** The words of a table that stand before its label. */
+function belowLabel(name: string): number[] {
+  const before = readFileSync(resolve(ROOT, 'amiga-hybrid/core/hy_tables.i'), 'utf8').split(`\n${name}:\n`)[0].split('\n\n').pop() ?? '';
+  return [...before.matchAll(/\$([0-9a-f]+)/g)].map((m) => parseInt(m[1], 16) | 0);
+}
+
 /** The same line by plan sections 5.6 and 9.4, for a voice at full level that is never let go. */
 function acidModel(v: Voice, notes: AcidNote[], blocks: number, length = SLICE): number[][] {
-  const { wave = SAW, cutoff = 0, resonance = 0, envelope = 0, decay = 0, accent = 0, slide = 0, drive = 0 } = v.acid ?? {};
+  const { wave = SAW, cutoff = 0, resonance = 0, envelope = 0, decay = 0, accent = 0, slide = 0, drive = 0, accentDrive = 0, oversampling = 0 } = v.acid ?? {};
   const { transpose = 0, fine = 0 } = v.patch ?? {};
-  const pitches = tableOf('tab_pitch'), shares = tableOf('tab_fall'), limits = tableOf('tab_ladderedge'), drives = tableOf('tab_ladderdrive'), steps = tableOf('tab_ladderstep');
+  const pitches = tableOf('tab_pitch'), shares = tableOf('tab_fall'), limits = tableOf(oversampling ? 'tab_ladderedgetwice' : 'tab_ladderedge'), drives = tableOf('tab_ladderdrive');
+  // twice per sample, the same cutoff is an octave further down
+  const steps = [...(oversampling ? belowLabel('tab_ladderstep') : []), ...tableOf('tab_ladderstep')];
   /** A table read at 256ths of a step. */
   const between = (table: number[], at: number) => {
     const i = Math.floor(at / 256);
@@ -271,7 +279,7 @@ function acidModel(v: Voice, notes: AcidNote[], blocks: number, length = SLICE):
   };
   const waves = new Map<number, number[]>();
   const FULL = 255 * 0x808080;
-  let phase = 0, y = [0, 0, 0, 0], filterLevel = 0, charge = 0, slideLevel = 0, slideFrom = 0, slideNow = 0, note = 0, accented = false, k = 0, g = 0;
+  let phase = 0, y = [0, 0, 0, 0], filterLevel = 0, charge = 0, slideLevel = 0, slideFrom = 0, slideNow = 0, note = 0, accented = false, k = 0, g = 0, bass = 0;
   const out: number[][] = [[], []];
   const scaled = (amount: number, level: number) => Math.floor((amount * Math.floor(level / 65536)) / 32768);
   /** A capacitor: each slice takes the same share of what is left. */
@@ -280,7 +288,7 @@ function acidModel(v: Voice, notes: AcidNote[], blocks: number, length = SLICE):
     for (const n of notes.filter((x) => x.block === b)) {
       const to = n.note ?? 0;
       if (n.slide && note) slideFrom = (note - to) * 64 + slideNow;
-      else [phase, y, filterLevel, slideFrom, g] = [0, [0, 0, 0, 0], FULL, 0, 0];
+      else [phase, y, filterLevel, slideFrom, g, bass] = [0, [0, 0, 0, 0], FULL, 0, 0, 0];
       [slideNow, slideLevel, note, accented] = [slideFrom, FULL, to, !!n.accent];
     }
     for (let from = 0; from < length; from += SLICE) {
@@ -304,14 +312,25 @@ function acidModel(v: Voice, notes: AcidNote[], blocks: number, length = SLICE):
       if (!g) [g, k] = [toG, toK];
       // a slice is four runs, each a quarter of the way on; the last one has the exact values
       const count = Math.min(SLICE, length - from), run = (count + 3) >> 2, addG = (toG - g) >> 2, addK = (toK - k) >> 2;
-      const level = (1024 * (256 + resonance)) >> 8, gain = level + (accented ? (level * accent) >> 8 : 0);
+      const level = (1024 * (256 + resonance)) >> 8, burst = accentDrive + (accentDrive >> 7), now = accented ? burst * Math.floor(filterLevel / 65536) : 0;
+      const louder = accented ? ((256 - burst + (now >> 14)) * accent) >> 8 : 0, gain = level + ((level * louder) >> 8);
+      const push = drives[drive] + Math.floor((((now >> 8) * 410) >> 8) * drives[drive] / 65536);
+      const ladderStep = (feedback: number) => {
+        const at = Math.floor((table[Math.floor(phase / 2 ** 21)] * push - feedback * k) / 65536);
+        expect(Math.abs(at)).toBeLessThan(4096);
+        let x = Math.round(24000 * Math.tanh((at * 16) / 4500));
+        for (let s = 0; s < 4; s++) x = y[s] += Math.floor(((x - y[s]) * g) / 65536);
+        phase = (phase + (oversampling ? Math.floor(step / 2) : step)) % 2 ** 32;
+        return x;
+      };
       for (let i = 0; i < count; i++) {
         if (i % run === 0) [g, k] = i === 3 * run ? [toG, toK] : [g + addG, k + addK];
-        const input = Math.floor((table[Math.floor(phase / 2 ** 21)] * drives[drive] - y[3] * k) / 65536);
-        expect(Math.abs(input)).toBeLessThan(2048);
-        let x = Math.round(24000 * Math.tanh((input * 16) / 4500));
-        for (let s = 0; s < 4; s++) x = y[s] += Math.floor(((x - y[s]) * g) / 65536);
-        phase = (phase + step) % 2 ** 32;
+        const back = y[3] - bass;
+        let x = ladderStep(oversampling ? back : y[3]);
+        if (oversampling) {
+          bass += Math.floor(back / 64);
+          x = ladderStep(y[3] - bass);
+        }
         for (const side of out) side.push(Math.max(-32768, Math.min(32767, Math.floor((x * gain) / 2048))) >> 2);
       }
     }
@@ -550,6 +569,64 @@ describe.skipIf(!TOOLS)('Amiga hybrid core on the Musashi host', () => {
     expect(loudest({ block: 0, note: 40, accent: true }) / loudest({ block: 0, note: 40 })).toBeGreaterThan(1.8);
   });
 
+  const LINE: AcidNote[] = [{ block: 0, note: 40, accent: true }, { block: 20, note: 52, slide: true }, { block: 40, note: 38, accent: true },
+    { block: 60, note: 45, slide: true, accent: true }, { block: 80, note: 33 }];
+
+  it('oversampling and Accent Drive equal the model', () => {
+    for (const oversampling of [0, 1]) for (const accentDrive of [0, 128, 255]) for (const wave of [SAW, PULSE]) for (const [cutoff, resonance, drive] of [[0, 255, 255], [120, 200, 150], [255, 255, 255], [255, 0, 0]]) {
+      if (!oversampling && !accentDrive) continue; // the test above
+      const v = acid({ ...RICH, wave, cutoff, resonance, drive, accent: 255, oversampling, accentDrive });
+      expect(acidLine(v, LINE, 100), JSON.stringify(v)).toEqual(acidModel(v, LINE, 100));
+    }
+    const long = acid({ ...RICH, oversampling: 1, accentDrive: 200 });
+    const notes: AcidNote[] = [{ block: 0, note: 40, accent: true }, { block: 3, note: 52, slide: true }];
+    expect(acidLine(long, notes, 7, BLOCK)).toEqual(acidModel(long, notes, 7, BLOCK));
+  });
+
+  it('a send and four channels leave the oversampled voice as it is', () => {
+    const v = (delay1: number) => acid({ ...RICH, oversampling: 1, accentDrive: 200 }, { delay1 });
+    expect(acidLine(v(200), LINE, 100)).toEqual(acidLine(v(0), LINE, 100));
+    const four = song([v(0)], SLICE), stereo = song([v(0)], SLICE);
+    four[SONG + 7] |= 1;
+    const calls = [init(), acidCall({ block: 0, note: 40, accent: true }), ...times(40, block())];
+    const [a, b] = [run(four, calls).ram, run(stereo, calls).ram];
+    const at = WORK + VOICES;
+    expect(a.subarray(at + 20, at + 28)).toEqual(b.subarray(at + 20, at + 28)); // the phase and the high pass of the feedback
+  });
+
+  it('with Accent Drive an accent is a burst, without it a constant level', () => {
+    const RATE = 28604;
+    const lift = (accentDrive: number, ms: number) => {
+      const v = acid({ cutoff: 112, resonance: 215, envelope: 112, decay: 65, accent: 200, slide: 20, drive: 140, oversampling: 1, accentDrive });
+      const rms = (accent: boolean) => {
+        const at = Math.round((ms / 1000) * RATE);
+        return Math.hypot(...acidLine(v, [{ block: 0, note: 34, accent }], 120)[0].slice(at, at + 520)); // two periods of 110 Hz
+      };
+      return 20 * Math.log10(rms(true) / rms(false));
+    };
+    // DB303: +8 dB at the start, +1 at 80 ms
+    expect(lift(255, 5)).toBeGreaterThan(lift(0, 5) + 2);
+    expect(lift(255, 80)).toBeLessThan(lift(0, 80) - 1.5);
+  });
+
+  it('oversampling leaves less between the harmonics of a high note', () => {
+    const between = (oversampling: number) => {
+      const RATE = 28604, N = 2048;
+      const [left] = acidLine(acid({ cutoff: 255, resonance: 0, drive: 255, oversampling }), [{ block: 0, note: 70 }], 120);
+      const s = left.slice(1500, 1500 + N).map((x, i) => x * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N)));
+      const f = 440 * 2 ** ((70 - 58) / 12);
+      let harmonic = 0, rest = 0;
+      for (let bin = 8; bin < N / 2; bin++) {
+        let re = 0, im = 0;
+        s.forEach((x, i) => { re += x * Math.cos((2 * Math.PI * bin * i) / N); im += x * Math.sin((2 * Math.PI * bin * i) / N); });
+        const hz = (bin * RATE) / N, off = Math.abs(hz - Math.round(hz / f) * f) / (RATE / N);
+        if (off < 3) harmonic += re * re + im * im; else rest += re * re + im * im;
+      }
+      return 10 * Math.log10(rest / harmonic);
+    };
+    expect(between(1)).toBeLessThan(between(0) - 10);
+  });
+
   it('a slide keeps the envelopes, but not out of a released note or another kind of voice', () => {
     const v = acid({ ...RICH, slide: 10 }, { attack: 40, release: 60 });
     const level = after(v, 5).level;
@@ -570,9 +647,10 @@ describe.skipIf(!TOOLS)('Amiga hybrid core on the Musashi host', () => {
 
   it('the input of the ladder stays in its table for every cutoff and resonance', () => {
     const edge = tableOf('tab_ladderedge'), up = tableOf('tab_ladder');
-    const below = readFileSync(resolve(ROOT, 'amiga-hybrid/core/hy_tables.i'), 'utf8').split('\ntab_ladder:\n')[0].split('\n\n').pop() ?? '';
-    const ladder = [...[...below.matchAll(/\$([0-9a-f]+)/g)].map((m) => parseInt(m[1], 16) | 0), ...up];
-    expect([ladder.length, up.length, up[0], Math.min(...ladder), Math.max(...ladder)]).toEqual([4096, 2048, 0, -24000, 24000]);
+    const ladder = [...belowLabel('tab_ladder'), ...up];
+    expect([ladder.length, up.length, up[0], Math.min(...ladder), Math.max(...ladder)]).toEqual([8192, 4096, 0, -24000, 24000]);
+    // with oversampling the feedback is a stage minus its own slow average, so twice as large, and Accent Drive makes the input 1.8 times as large
+    expect(48000 * Math.max(...tableOf('tab_ladderedgetwice')) + 8192 * 1.8 * Math.max(...tableOf('tab_ladderdrive'))).toBeLessThan(4096 * 65536);
     const seen = new Set<number>();
     for (let from = 0; from < 65536; from += 255) {
       const pairs = Array.from({ length: Math.min(255, 65536 - from) }, (_, i) => from + i);
@@ -1432,13 +1510,15 @@ describe.skipIf(!existsSync('/usr/bin/cc'))('Amiga hybrid song validator', () =>
   it('rejects nonzero reserved bytes', () => {
     for (const at of [0x06, 0x0d, 0x19, 0x1c, 0x3f, PLACE.patterns + 7, 0x201, PLACE.effects + 3, PLACE.effects + 31])
       expect(verdict(with8(at, 0x80)), String(at)).toMatch(/reserved/);
-    for (const at of [0x2000 + 28, 0x2030 + 37, 0x2060 + 20]) expect(verdict(with8(at, 1))).toBe('patch byte above its limit');
+    for (const at of [0x2000 + 28, 0x2030 + 37, 0x2060 + 22]) expect(verdict(with8(at, 1))).toBe('patch byte above its limit');
   });
 
   it('rejects a wave the voice does not have', () => {
     const [synth, acid] = [0x2030 + SYNTH.wave1, 0x2060 + ACID.wave];
     expect([verdict(with8(synth, 4)), verdict(with8(synth, 5))]).toEqual(['ok', 'patch byte above its limit']);
     expect([verdict(with8(acid, 1)), verdict(with8(acid, 2))]).toEqual(['ok', 'patch byte above its limit']);
+    const switches = 0x2060 + ACID.oversampling;
+    expect([verdict(with8(switches, 1)), verdict(with8(switches, 2))]).toEqual(['ok', 'patch byte above its limit']);
   });
 
   it('rejects a delay that is on with a time of 0', () => {

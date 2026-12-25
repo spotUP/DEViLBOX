@@ -78,7 +78,7 @@ async function meter(voices: Voices[], switches: number, slowRate = false): Prom
   player._hy_wasm_load_counts(at);
   for (let i = 0; i < 8; i++) player._hy_wasm_mix_block(at);
   player._hy_wasm_load_counts(at);
-  const counts = Array.from(new Int32Array(player.HEAPU8.buffer, at, 31));
+  const counts = Array.from(new Int32Array(player.HEAPU8.buffer, at, 32));
   player._free(at);
   return hybridLoadPercent(counts)!;
 }
@@ -170,7 +170,7 @@ describe('one scope per track', () => {
       if (energy(own) === 0) continue;
       heard++;
       // The output averages where a frame spans two samples of the player, the scope takes the nearest: noise differs there.
-      const step = 3546895 / w.posted.find((p) => p.type === 'load')!.counts![30] / 48000;
+      const step = 3546895 / w.posted.find((p) => p.type === 'load')!.counts![31] / 48000;
       const whole = (_: number, i: number): boolean => Math.floor(i * step + 1e-6) === Math.floor((i + 1) * step - 1e-6);
       const a = own.filter(whole), b = sound.filter(whole);
       expect(a.length).toBeGreaterThan(own.length / 4);

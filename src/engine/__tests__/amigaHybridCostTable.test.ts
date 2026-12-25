@@ -115,7 +115,7 @@ describe('Amiga hybrid cost table', () => {
   it('the core runs exactly the listed loops', () => {
     const core = readFileSync(resolve(ROOT, 'amiga-hybrid/core/hy_core.s'), 'utf8');
     const parts = core.split(/^; cost table: /m).slice(1);
-    expect(parts.map((p) => p.split('\n')[0]).sort()).toEqual(['acid', 'chorusTaps', 'chorusWrite', 'clearFour', 'clearSend', 'delay', 'directInterpolated',
+    expect(parts.map((p) => p.split('\n')[0]).sort()).toEqual(['acid', 'acidTwice', 'chorusTaps', 'chorusWrite', 'clearFour', 'clearSend', 'delay', 'directInterpolated',
       'directInterpolatedMono', 'directPlain', 'directPlainMono', 'postDrive', 'postDriveMono', 'postFilter',
       'postFilterBand', 'postFilterBandDrive', 'postFilterDrive', 'postFilterHigh', 'postFilterHighDrive', 'postGain', 'postGainMono',
       'reverbAllpass', 'reverbComb', 'reverbInput', 'sendLoop', 'sourceInterpolated',
@@ -129,13 +129,13 @@ describe('Amiga hybrid cost table', () => {
       const listed = table.loops[name].instructions.map((i) => target(i.op));
       const starts = (args: string[], n: number) => assembled(text, args).slice(0, n).map(target);
       expect(starts(filter ? ['Dry', 'Stereo'] : ['', ''], listed.length), name).toEqual(listed);
-      if (!filter && name !== 'acid') continue;
+      if (!filter && !name.startsWith('acid')) continue;
       mono++;
       const less = listed.filter((op) => !second.test(op));
       expect(less.length, name).toBe(listed.length - 3);
       expect(starts(filter ? ['Dry', 'Mono'] : ['Mono', ''], less.length), `${name} mono`).toEqual(less);
     }
-    expect(mono).toBe(7);
+    expect(mono).toBe(8);
     // The output loops are macros; the write of a longword stands after four of them.
     for (const [macro, name, registers] of [['CORRECTED', 'correctedSide', ['1', 'd2', 'd3']], ['CHANNEL', 'outputChannel', ['1', '', '']]] as const) {
       const body = core.split(new RegExp(`^${macro}\\s+macro\\n`, 'm'))[1].split(/^\s+endm/m)[0].replace(/\\3/g, registers[2]);
@@ -147,7 +147,7 @@ describe('Amiga hybrid cost table', () => {
   it('section 11 of the plan shows these totals', () => {
     for (const row of ['Sample, plain', 'Sample, interpolated', 'Sample, plain, filter', 'Sample, interpolated, filter',
       'Synth, one oscillator, no filter', 'Synth, one oscillator, filter', 'Synth, two oscillators, filter',
-      'Synth, pulse plus second oscillator, filter', 'Acid', 'Add: drive',
+      'Synth, pulse plus second oscillator, filter', 'Acid', 'Acid, oversampling', 'Add: drive',
       'Add: first send (keep the mono result 1, send 5)', 'Add: each further send']) {
       const [, cycles, , fast, slow] = planRow('11.1', row);
       expect(Number(cycles), row).toBe(sum(row));

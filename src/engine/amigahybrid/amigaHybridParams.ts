@@ -117,7 +117,9 @@ export const HYBRID_PARAMS: Readonly<Record<HybridKind, readonly HybridParam[]>>
     knob(15, 'envelopeModulation', 'Envelope Modulation', 'acid'),
     knob(16, 'filterDecay', 'Decay', 'acid', 'time'),
     knob(17, 'accent', 'Accent', 'acid'),
+    onOff(21, 0, 'oversampling', 'Oversampling', 'acid'),
     knob(19, 'drive', 'Drive', 'drive', 'percent', 255),
+    knob(20, 'accentDrive', 'Accent Drive', 'drive'),
   ],
   3: [],
 };

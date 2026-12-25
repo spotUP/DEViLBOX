@@ -917,7 +917,10 @@ oscillator 2 has a fixed square. Design choice of mine.
 | 17 | accent amount: loudness and cutoff |
 | 18 | slide time: time until under 1 % of the distance is left, exponential; 20 is 62 ms, as in a 303 |
 | 19 | drive (level into the saturation) |
+| 20 | accent drive: 0 an accent is louder by the same share all through the note; 255 it starts with twice that share and ends with none, and drives the saturation up to 1.8 times as hard, both along the filter envelope |
+| 21 | bit 0: oversampling, the ladder runs twice per sample; the other bits are 0 |
 
+Bytes 20 and 21 exist since 2026-12-25. Files from before hold 0 there and sound as they did, sample for sample.
 Accent and slide per note come from pattern command 0x12.
 
 ### 9.5 Effect block, 32 bytes, parameter numbers 0x80 to 0x9F
@@ -996,6 +999,7 @@ here is measured.
 | Synth, two oscillators, filter | 42 | calculated | 2.40 % | 1.85 % |
 | Synth, pulse plus second oscillator, filter | 46 | calculated | 2.63 % | 2.03 % |
 | Acid | 46 | calculated | 2.63 % | 2.03 % |
+| Acid, oversampling | 88 | calculated | 5.03 % | 3.88 % |
 | Add: drive | 9 | calculated | 0.51 % | 0.40 % |
 | Add: first send (keep the mono result 1, send 5) | 6 | calculated | 0.34 % | 0.26 % |
 | Add: first send on a sample voice without filter (it leaves its direct loop) | 8 | calculated | 0.46 % | 0.35 % |
@@ -1089,6 +1093,7 @@ so upper bounds). Not measured; DEViLBOX shows these targets as "estimated".
 | Synth, two oscillators, filter | 42 | 157 | 354 | 363 |
 | Synth, pulse plus second oscillator, filter | 46 | 165 | 372 | 382 |
 | Acid | 46 | 196 | 448 | 454 |
+| Acid, oversampling | 88 | 359 | 831 | 845 |
 | Add: drive | 9 | 31 | 60 | 65 |
 | Add: first send (keep the mono result 1, send 5) | 6 | 24 | 55 | 58 |
 | Add: each further send | 5 | 21 | 49 | 51 |
@@ -1325,6 +1330,11 @@ taken and each can still change without touching the inner loop:
 7. Solved 2026-12-24: cutoff steps were coarse at the low end, because the filter
    coefficient had 8 bits.
 8. A normal note restarts the phase and empties the filter.
+9. Second generation, 2026-12-25 (patch bytes 20 and 21). With oversampling the
+   phase and the ladder move two half steps per sample, and the feedback goes
+   through a high pass of 1/128 per half step. The high pass keeps the bass
+   under resonance, so a plain note no longer starts 7 dB weak. The limit of the
+   feedback is 5 instead of 4, the table `tab_ladderedgetwice` holds the edge.
 
 Step 7, measured 2026-12-24 (Amiberry, emulated 68060, 8 MB fast RAM; not real
 68060 timing): a hand-written song, 5 tracks, 7 instruments (acid, synth and

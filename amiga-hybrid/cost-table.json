@@ -59,6 +59,11 @@
       "cycles": { "68060": 1, "68040": 1, "68030": 5, "68020": 6 },
       "page": { "68060": "10-16", "68040": "10-13", "68030": "11-19, 11-29", "68020": "8-13, 8-30" }
     },
+    "aluLoadOffset": {
+      "what": "add or cmp (d16,An),Dn; one clock more than (An)+ on the 68030 and 68020",
+      "cycles": { "68060": 1, "68040": 1, "68030": 6, "68020": 7 },
+      "page": { "68060": "10-16", "68040": "10-13", "68030": "11-19, 11-29", "68020": "8-13, 8-30" }
+    },
     "aluLoadIndexed": {
       "what": "sub (d8,An,Xn*scale),Dn",
       "cycles": { "68060": 1, "68040": 3, "68030": 8, "68020": 9 },
@@ -77,6 +82,11 @@
     "addToMemory": {
       "what": "add.l Dn,(An)+",
       "cycles": { "68060": 1, "68040": 1, "68030": 6, "68020": 8 },
+      "page": { "68060": "10-16", "68040": "10-13", "68030": "11-19, 11-29", "68020": "8-13, 8-30" }
+    },
+    "addToMemoryOffset": {
+      "what": "add.l Dn,(d16,An); one clock more than (An)+ on the 68030 and 68020",
+      "cycles": { "68060": 1, "68040": 1, "68030": 7, "68020": 9 },
       "page": { "68060": "10-16", "68040": "10-13", "68030": "11-19, 11-29", "68020": "8-13, 8-30" }
     },
     "clear": {
@@ -603,6 +613,88 @@
       ],
       "total": { "68060": 46, "68040": 196, "68030": 448, "68020": 454 }
     },
+    "acidTwice": {
+      "name": "Acid voice with oversampling, the ladder twice per sample, to the stereo bus",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a0,d2.l*2),d0", "class": "loadIndexed" },
+        { "op": "muls.w 12(a5),d0", "class": "mulsWMem" },
+        { "op": "move.l d7,d2", "class": "move" },
+        { "op": "sub.l -76(a5),d2", "class": "aluLoadOffset" },
+        { "op": "move.l d2,d3", "class": "move" },
+        { "op": "muls.l (a5),d3", "class": "mulsLMem" },
+        { "op": "sub.l d3,d0", "class": "alu" },
+        { "op": "swap d0", "class": "swap" },
+        { "op": "asr.l #6,d2", "class": "asr" },
+        { "op": "add.l d2,-76(a5)", "class": "addToMemoryOffset" },
+        { "op": "add.l a6,d1", "class": "alu" },
+        { "op": "move.l d1,d2", "class": "move" },
+        { "op": "lsr.l d4,d2", "class": "shiftReg" },
+        { "op": "lsr.w #5,d2", "class": "shift" },
+        { "op": "move.l (a3,d0.w*4),d0", "class": "loadIndexed" },
+        { "op": "move.l d0,d3", "class": "move" },
+        { "op": "sub.l a1,d3", "class": "alu" },
+        { "op": "muls.l 4(a5),d3", "class": "mulsLMem" },
+        { "op": "asr.l d4,d3", "class": "shiftReg" },
+        { "op": "adda.l d3,a1", "class": "alu" },
+        { "op": "move.l a1,d3", "class": "move" },
+        { "op": "sub.l d5,d3", "class": "alu" },
+        { "op": "muls.l 4(a5),d3", "class": "mulsLMem" },
+        { "op": "asr.l d4,d3", "class": "shiftReg" },
+        { "op": "add.l d3,d5", "class": "alu" },
+        { "op": "move.l d5,d3", "class": "move" },
+        { "op": "sub.l d6,d3", "class": "alu" },
+        { "op": "muls.l 4(a5),d3", "class": "mulsLMem" },
+        { "op": "asr.l d4,d3", "class": "shiftReg" },
+        { "op": "add.l d3,d6", "class": "alu" },
+        { "op": "move.l d6,d3", "class": "move" },
+        { "op": "sub.l d7,d3", "class": "alu" },
+        { "op": "muls.l 4(a5),d3", "class": "mulsLMem" },
+        { "op": "asr.l d4,d3", "class": "shiftReg" },
+        { "op": "add.l d3,d7", "class": "alu" },
+        { "op": "move.w (a0,d2.l*2),d0", "class": "loadIndexed" },
+        { "op": "muls.w 12(a5),d0", "class": "mulsWMem" },
+        { "op": "move.l d7,d3", "class": "move" },
+        { "op": "sub.l -76(a5),d3", "class": "aluLoadOffset" },
+        { "op": "muls.l (a5),d3", "class": "mulsLMem" },
+        { "op": "sub.l d3,d0", "class": "alu" },
+        { "op": "swap d0", "class": "swap" },
+        { "op": "add.l a6,d1", "class": "alu" },
+        { "op": "move.l d1,d2", "class": "move" },
+        { "op": "lsr.l d4,d2", "class": "shiftReg" },
+        { "op": "lsr.w #5,d2", "class": "shift" },
+        { "op": "move.l (a3,d0.w*4),d0", "class": "loadIndexed" },
+        { "op": "move.l d0,d3", "class": "move" },
+        { "op": "sub.l a1,d3", "class": "alu" },
+        { "op": "muls.l 4(a5),d3", "class": "mulsLMem" },
+        { "op": "asr.l d4,d3", "class": "shiftReg" },
+        { "op": "adda.l d3,a1", "class": "alu" },
+        { "op": "move.l a1,d3", "class": "move" },
+        { "op": "sub.l d5,d3", "class": "alu" },
+        { "op": "muls.l 4(a5),d3", "class": "mulsLMem" },
+        { "op": "asr.l d4,d3", "class": "shiftReg" },
+        { "op": "add.l d3,d5", "class": "alu" },
+        { "op": "move.l d5,d3", "class": "move" },
+        { "op": "sub.l d6,d3", "class": "alu" },
+        { "op": "muls.l 4(a5),d3", "class": "mulsLMem" },
+        { "op": "asr.l d4,d3", "class": "shiftReg" },
+        { "op": "add.l d3,d6", "class": "alu" },
+        { "op": "move.l d6,d3", "class": "move" },
+        { "op": "sub.l d7,d3", "class": "alu" },
+        { "op": "muls.l 4(a5),d3", "class": "mulsLMem" },
+        { "op": "asr.l d4,d3", "class": "shiftReg" },
+        { "op": "add.l d3,d7", "class": "alu" },
+        { "op": "move.l d7,d3", "class": "move" },
+        { "op": "move.w d3,d0", "class": "move" },
+        { "op": "muls.w 8(a5),d3", "class": "mulsWMem" },
+        { "op": "muls.w 10(a5),d0", "class": "mulsWMem" },
+        { "op": "add.l d3,(a2)+", "class": "addToMemory" },
+        { "op": "add.l d0,(a2)+", "class": "addToMemory" },
+        { "op": "cmpa.l a4,a2", "class": "cmpa" },
+        { "op": "bne.w .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 88, "68040": 359, "68030": 831, "68020": 845 }
+    },
     "clearSend": {
       "name": "Clear a send bus, four samples per turn",
       "written": true,
@@ -976,6 +1068,10 @@
     "Acid": {
       "parts": ["acid"],
       "cycles": { "68060": 46, "68040": 196, "68030": 448, "68020": 454 }
+    },
+    "Acid, oversampling": {
+      "parts": ["acidTwice"],
+      "cycles": { "68060": 88, "68040": 359, "68030": 831, "68020": 845 }
     },
     "Add: drive": {
       "parts": ["drive"],

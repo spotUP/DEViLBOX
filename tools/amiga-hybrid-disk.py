@@ -68,10 +68,11 @@ def synth_patch(i, voices):
 
 
 def acid_patch(i, voices):
-    """Variant i of the acid voice: saw or square, and cutoff, resonance, envelope, decay and drive that change with it."""
+    """Variant i of the acid voice: saw or square, and cutoff, resonance, envelope, decay and drive that change with it; half of them with oversampling."""
     up = min(i, 16 - i)  # opens to the middle of the line and closes again
     return bytes([min(255, 440 // voices), 128, 0, 0, 0, 0, 0, 0, 1, 0, 255, 12, i >> 2 & 1, 112 + 6 * up, 170 + 10 * up, 70 + 5 * up,
-                  60 + i % 4 * 8, 170, 20, (60, 140, 255, 200)[i & 3]])
+                  60 + i % 4 * 8, 170, 20, (60, 140, 255, 200)[i & 3],
+                  (0, 128, 255)[i % 3], i >> 1 & 1])
 
 
 def acid_calls(voices):
@@ -327,7 +328,7 @@ def musashi(work, parts):
     """The first BLOCKS blocks from the host, its speed against real time, and the trace of the first TICKS ticks of a song."""
     core, song, notes, length, _, trace_len = parts
     at_trace, blocks = 0x12D000, SONG_BLOCKS if trace_len else BLOCKS
-    at_core, at_song, at_out = 0x20000, 0x50000, 0xA0800  # above every sample length, see trace_states
+    at_core, at_song, at_out = 0x10000, 0x50000, 0xA0800  # above every sample length, see trace_states
     at_work = max(0x58000, at_song + len(song) + 3 & ~3)
     ram, out = os.path.join(work, "ram"), os.path.join(work, "ram.out")
     m = bytearray(0x200000)

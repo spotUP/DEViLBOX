@@ -72,7 +72,7 @@ static double g_owed;              /* slices this call should have made */
 
 #define SCOPES 32
 #define VIEW 128
-enum { COUNT_SAMPLES, COUNT_CONTROL, COUNT_KEEP_MONO = COUNT_CONTROL + 4, COUNT_ACID_SENT, COUNTS };
+enum { COUNT_SAMPLES, COUNT_CONTROL, COUNT_KEEP_MONO = COUNT_CONTROL + 4, COUNT_ACID_SENT, COUNT_ACID_TWICE, COUNTS };
 #define CORE_COUNTS 21
 static int16_t g_scope[2][SCOPES][MAX_BLOCK]; /* the block that sounds and the one being made */
 static int16_t g_view[SCOPES][VIEW];
@@ -184,6 +184,7 @@ static void count_voice(uint32_t voice) {
   const int shaped = kind == KIND_ACID || patch[12] & 6, filter = kind == KIND_ACID || patch[12] & 2;
   const int moves = kind == KIND_SYNTH && (patch[32] || (patch[35] && ah_rd32(voice + HV_PENV)) || (ah_rd16(voice + HV_GLIDEFROM) && ah_rd32(voice + HV_GLIDE)));
   g_count[COUNT_CONTROL + (filter ? 1 : 0) + (moves ? 2 : 0)] += count;
+  if (kind == KIND_ACID && patch[21] & 1) g_count[COUNT_ACID_TWICE] += count;
   if (!shaped || !(ah_rd32(voice + HV_PATCH + 4) & ah_rd32(g_work + HS_SENDMASK))) return;
   g_count[COUNT_KEEP_MONO] += count;
   if (kind == KIND_ACID) g_count[COUNT_ACID_SENT] += count;
@@ -227,7 +228,8 @@ static void forget_counts(void) {
 }
 
 /* The work since the last call, in samples: all samples; the core's 16 loop counters; its four effect counters and the
- * samples sent; voices by control work (plain, filter, moving pitch, both); mono results kept; acid voices with a send.
+ * samples sent; voices by control work (plain, filter, moving pitch, both); mono results kept; acid voices with a send; acid
+ * voices with oversampling, which the loop counter of the acid voice holds too.
  * Then four channels, correction table, and Paula's period. amigaHybridCost.ts prices them. */
 void hy_wasm_load_counts(int *out) {
   int i, n = 0;

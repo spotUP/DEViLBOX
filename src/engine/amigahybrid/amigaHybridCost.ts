@@ -38,12 +38,14 @@ export function hybridCyclesPerSample(counts: readonly number[]): number | null 
   const samples = counts[0];
   if (samples <= 0) return null;
   const ran = counts.slice(1, 17), effects = counts.slice(17, 21), sent = counts[21];
-  const control = counts.slice(22, 26), [keepMono, acidSent, fourFlag, correction] = counts.slice(26, 30);
+  const control = counts.slice(22, 26), [keepMono, acidSent, acidTwice, fourFlag, correction] = counts.slice(26, 31);
   const four = fourFlag === 1;
   let cycles = sent * loop('sendLoop') + keepMono * loop('keepMono');
   LOOPS.forEach((name, i) => { cycles += ran[i] * voiceLoop(name, four); });
   EFFECTS.forEach((name, i) => { cycles += effects[i] * sum(name); });
   CONTROL.forEach((name, i) => { cycles += control[i] * guesses[name].cycles; });
+  // The acid counter holds both ladders: what the oversampled one costs more.
+  cycles += acidTwice * (voiceLoop('acidTwice', four) - voiceLoop('acid', four));
   // An acid voice with a send stores one mono result; its gains and adds are the postGain loop, which is counted.
   cycles -= acidSent * loop('monoSaving') * (four ? 1 : 2);
   const output = four ? sum('Output stage, four channels') + sum('Clear the four buses')
@@ -53,11 +55,11 @@ export function hybridCyclesPerSample(counts: readonly number[]): number | null 
 
 /** Percent of the 68060 the song used while these samples were made. */
 export function hybridLoadPercent(counts: readonly number[]): number | null {
-  const cycles = hybridCyclesPerSample(counts), period = counts[30];
+  const cycles = hybridCyclesPerSample(counts), period = counts[31];
   return cycles === null ? null : (100 * cycles * PAULA_HZ) / (CLOCK * period);
 }
 
-const RATE = 48000, WINDOW = RATE / 2, COUNTS = 31, SETTLED = 20;
+const RATE = 48000, WINDOW = RATE / 2, COUNTS = 32, SETTLED = 20;
 
 /** Does any half second of the song need more than the whole processor, as the meter would show it? It plays the song to the end, silent. */
 export async function hybridOverloads(file: Uint8Array): Promise<boolean> {

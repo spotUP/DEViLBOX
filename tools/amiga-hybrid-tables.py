@@ -59,7 +59,13 @@ def oscillators():
 # Acid voice, plan section 5.6. The stages have two bits of room, so 24000 is the 6000 of the plan. The saturation is
 # steeper than unity by 6000 / BEND, so that resonance RING times the edge of oscillation still fits the table's input.
 BEND, RING = 4500, 1.2
-LADDER = [256 * (1 - math.exp(-2 ** ((i - 255) / 32))) for i in range(257)]  # 32 steps per octave, as one-pole steps x 256
+OCTAVE_DOWN = 32  # with oversampling the ladder runs twice per sample: the same cutoff is one octave further down in the table
+LADDER_STEPS = [256 * (1 - math.exp(-2 ** ((i - 255) / 32))) for i in range(-OCTAVE_DOWN, 257)]  # 32 steps per octave, as one-pole steps x 256
+LADDER = LADDER_STEPS[OCTAVE_DOWN:]
+# With oversampling the feedback goes through a high pass, as in the real filter: 1/64 per sample, 72 Hz. Without it the resonance
+# takes the bass away while the filter is open, and a note starts 7 dB too soft against DB303 (measured 2026-12-25).
+FEEDBACK_PASS = 1 / 128
+TWICE_TOP = 5.0  # highest edge there: 48000 x resonance + 8192 x level stays inside tab_ladder
 
 
 def cutoff(i):
@@ -69,15 +75,16 @@ def cutoff(i):
     return f / 2 / math.sqrt(1 - f * f / 4) if i <= 255 else math.tan(math.pi / 6 * f)
 
 
-def edge(g):
-    """The resonance x 1024 at which four stages of step g / 256 and the one sample of delay start to oscillate, 4.0 at most:
-    the inverse of the loop's gain at the frequency it turns around."""
+def edge(g, high_pass=0, top=4.0):
+    """The resonance x 1024 at which four stages of step g / 256 and the one step of delay start to oscillate, `top` at most:
+    the inverse of the loop's gain at the frequency it turns around. `high_pass`: share per step of the one in the feedback."""
     stage = lambda w: g / 256 / (1 - (1 - g / 256) * cmath.exp(-1j * w))
+    back = lambda w: (1 - cmath.exp(-1j * w)) / (1 - (1 - high_pass) * cmath.exp(-1j * w)) if high_pass else 1
     low, high = 1e-9, math.pi
     for _ in range(60):
         w = (low + high) / 2
-        low, high = (w, high) if 4 * cmath.phase(stage(w)) - w > -math.pi else (low, w)
-    return min(4096, 1024 / abs(stage(low)) ** 4)
+        low, high = (w, high) if 4 * cmath.phase(stage(w)) - w + cmath.phase(back(w)) > -math.pi else (low, w)
+    return min(1024 * top, 1024 / abs(stage(low)) ** 4 / abs(back(low)))
 
 
 def limits(size, used, special):
@@ -88,7 +95,7 @@ def limits(size, used, special):
 LIMITS = (
     limits(48, range(28), {12: 7, 13: 96, 14: 2, 25: 3})  # sample voice
     + limits(48, range(37), {12: 7, 13: 4, 15: 4, 20: 2, 31: 3})  # subtractive voice
-    + limits(48, range(20), {12: 1})  # acid voice
+    + limits(48, range(22), {12: 1, 21: 1})  # acid voice
     + limits(32, (0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17), {})  # effect block
 )
 OCTAVE, OSCILLATORS = oscillators()
@@ -102,14 +109,16 @@ TABLES = [
     ("tab_env", "l", "envelope step per slice: the full range in 1 + 9000 x (i/255)^2 slices", [math.ceil(ENV_FULL / (1 + round(9000 * (i / 255) ** 2))) for i in BYTES]),
     ("tab_fall", "w", "acid voice: share x 65536 of a level that goes per slice: 1/150 is left after the time of tab_env", [round(65536 * (1 - math.exp(-5 / (1 + 9000 * (i / 255) ** 2)))) for i in BYTES]),
     ("tab_shape", "w", "saturation: tanh of -4 to 4; the label is the middle", [round(32767 * math.tanh(i / 512)) for i in range(-2048, 2048)]),
-    ("tab_ladderstep", "w", "acid voice: step of the four stages x 65536, 32 steps per octave", [round(256 * g) for g in LADDER]),
+    ("tab_ladderstep", "w", "acid voice: step of the four stages x 65536, 32 steps per octave; the label is position 0", [round(256 * g) for g in LADDER_STEPS]),
     ("tab_ladderedge", "w", f"acid voice: resonance x 1024 for byte 255, {RING} times where the ladder starts to oscillate", [math.floor(edge(g) * RING * BEND / 6000) for g in LADDER]),
+    ("tab_ladderedgetwice", "w", "acid voice with oversampling: the same for two steps per sample and the high pass in the feedback",
+     [math.floor(edge(g, FEEDBACK_PASS, TWICE_TOP) * RING * BEND / 6000) for g in LADDER_STEPS[:257]]),
     ("tab_ladderdrive", "w", "acid voice: level into the saturation x 4096, 1/8 to 1 of its bend", [round(4096 * BEND / 6000 * 8 ** (i / 255 - 1)) for i in BYTES]),
     ("tab_soft", "w", "soft limit: tanh of 0 to 4", [round(32767 * math.tanh(i / 256)) for i in range(1024)]),
     ("tab_limits", "b", "highest value of every patch byte of the three kinds of voice, then of the effect block; 0 = reserved", LIMITS),
     ("tab_octave", "b", "number of the oscillator table: 32 leading zero counts for saw, square, triangle, sine, noise", OCTAVE),
     ("tab_waves", "w", "oscillator tables, 2048 words each; from here on out of reach of pc-relative code", OSCILLATORS),
-    ("tab_ladder", "l", f"acid voice: saturation, 24000 tanh of input / {BEND} for -32768 to 32752; the label is the middle", [round(24000 * math.tanh(i * 16 / BEND)) for i in range(-2048, 2048)]),
+    ("tab_ladder", "l", f"acid voice: saturation, 24000 tanh of input / {BEND} for -65536 to 65520; the label is the middle", [round(24000 * math.tanh(i * 16 / BEND)) for i in range(-4096, 4096)]),
 ]
 
 with open(OUT, "w") as f:
@@ -119,6 +128,8 @@ with open(OUT, "w") as f:
         rows = ["\tdc.%s\t%s\n" % (size, ",".join("$%0*x" % (digits, v & (16 ** digits - 1)) for v in values[i:i + 16])) for i in range(0, len(values), 16)]
         if name in ("tab_shape", "tab_ladder"):
             rows.insert(len(rows) // 2, name + ":\n")
+        elif name == "tab_ladderstep":
+            rows.insert(OCTAVE_DOWN // 16, name + ":\n")
         else:
             rows.insert(0, name + ":\n")
         f.write("\n; %s\n%s" % (what, "".join(rows)))
