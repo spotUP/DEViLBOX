@@ -55,7 +55,10 @@ export async function parseAs(rel: string, raw: Uint8Array): Promise<TrackerSong
   // As the product opens an AdPlug song (songBranches.loadAdPlugFile): parseAdPlugFile reads only the types decoded from
   // the file, the AdPlug wasm the others. Callers serve public/adplug through installWasmNodeFetches.
   if (fmt?.nativeParser?.parseFn === 'parseAdPlugFile' && !(await import('@lib/import/formats/lucasStream')).hasExactAdPlugGrid(raw, name)) {
-    const song = await (await import('@lib/import/formats/AdPlugWasmExtractor')).extractAdPlugPatterns(ab, name);
+    const song = await (await import('@lib/import/formats/AdPlugWasmExtractor')).extractAdPlugPatterns(ab, name,
+      // Sierra songs take their sounds from the instrument file next to them.
+      /\.sci$/i.test(name) ? [{ name: `${name.slice(0, 3)}patch.003`, data: Uint8Array.from(readFixture(rel.replace(/[^/]+$/, `${name.slice(0, 3)}patch.003`))).buffer }]
+        : /\.ksm$/i.test(name) ? [{ name: 'insts.dat', data: Uint8Array.from(readFixture(rel.replace(/[^/]+$/, 'insts.dat'))).buffer }] : undefined);
     if (!song) throw new Error(`AdPlug reads no patterns from ${name}`);
     return song;
   }

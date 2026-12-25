@@ -23,6 +23,8 @@ import { HSC_START_SPEED, HSC_UPDATES_PER_SECOND, HSC_VOICES, hscGrid, hscInstru
 import { LUCAS_VOICES, readLucasHeader } from './lucasStream';
 import { isRolFile, rolGrid } from './rolGrid';
 import { rolBank } from './rolBank';
+import { BAM_VOICES, bamGrid, isBamFile } from './bamGrid';
+import { KSM_UPDATES_PER_SECOND, ksmGrid } from './ksmGrid';
 import { RAD_BPM, RAD_CHANNELS, RAD_ROWS, RAD_SLOW_BPM, rad2Retriggers, radDescription, radOrders, radV1InstrumentSwap, readRad2, type Rad2Instrument } from './radFormat';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -138,7 +140,7 @@ function buildSong(
 
 // ── Sub-format Detection ──────────────────────────────────────────────────────
 
-type SubFormat = 'RAD' | 'HSC' | 'DRO' | 'IMF' | 'CMF' | 'LAA' | 'ROL' | 'UNKNOWN';
+type SubFormat = 'RAD' | 'HSC' | 'DRO' | 'IMF' | 'CMF' | 'LAA' | 'ROL' | 'BAM' | 'UNKNOWN';
 
 function detectSubFormat(buf: Uint8Array, filename: string): SubFormat {
   // RAD: "RAD by REALiTY!!" at offset 0 (16 bytes)
@@ -167,6 +169,7 @@ function detectSubFormat(buf: Uint8Array, filename: string): SubFormat {
   }
 
   if (readLucasHeader(buf)) return 'LAA';
+  if (isBamFile(buf)) return 'BAM';
 
   const ext = filename.toLowerCase().split('.').pop() || '';
 
@@ -595,12 +598,12 @@ function parseCMF(buf: Uint8Array, filename: string): TrackerSong {
   };
 }
 
-// ── LucasArts AdLib Parser ───────────────────────────────────────────────────
+// ── LucasArts and Sierra AdLib Parser ───────────────────────────────────────────────────
 
-/** The grid is the event stream as the player plays it (lucasGrid.ts); AdPlug plays the file, one grid row per player update. */
-function parseLucasArts(buf: Uint8Array, filename: string): TrackerSong {
-  const grid = lucasGrid(buf, filename);
-  if (!grid) throw new Error(`AdPlugParser: ${filename} is not a LucasArts AdLib song`);
+/** The grid is the event stream as the player plays it (lucasGrid.ts); AdPlug plays the file, one grid row per player update. `patch` is the instrument file of a Sierra song (.sci). */
+export function parseLucasArts(buf: Uint8Array, filename: string, patch?: Uint8Array): TrackerSong {
+  const grid = lucasGrid(buf, filename, patch);
+  if (!grid) throw new Error(`AdPlugParser: ${filename} is not a ${patch ? 'Sierra' : 'LucasArts'} AdLib song`);
   const { patterns, layout, stream } = grid;
   const instruments = grid.sounds.map((registers, i) => {
     const inst = makeOPLInstrument(i + 1, '');
@@ -610,7 +613,7 @@ function parseLucasArts(buf: Uint8Array, filename: string): TrackerSong {
   if (instruments.length === 0) instruments.push(makeOPLInstrument(1, ''));
   const bpm = stream.tempo > 0 ? Math.round(60e6 / stream.tempo) : 125;
   return {
-    ...buildSong(`${filename.replace(/\.laa$/i, '')} (LAA)`, patterns, instruments, patterns.map((_, i) => i), LUCAS_VOICES, 1, bpm),
+    ...buildSong(`${filename.replace(/\.(laa|sci)$/i, '')} (${patch ? 'SCI' : 'LAA'})`, patterns, instruments, patterns.map((_, i) => i), LUCAS_VOICES, 1, bpm),
     adplugFileData: buf.slice().buffer as ArrayBuffer,
     adplugFileName: filename,
     adplugTicksPerRow: 1,
@@ -640,6 +643,50 @@ function parseROL(buf: Uint8Array, filename: string): TrackerSong {
   };
 }
 
+// ── Ken Silverman and Bob's Adlib Music Parsers ──────────────────────────────
+
+/** The grid is the note list as the player plays it (ksmGrid.ts); `insts` is the instrument file insts.dat. Null when either file is not what the player reads. */
+export function parseKsm(buf: Uint8Array, filename: string, insts: Uint8Array): TrackerSong | null {
+  const grid = ksmGrid(buf, filename, insts);
+  if (!grid) return null;
+  const { patterns, layout, stream } = grid;
+  const instruments = grid.sounds.map(({ name, registers }, i) => {
+    const inst = makeOPLInstrument(i + 1, name);
+    applyOPLRegisters(inst, Uint8Array.from(registers), 0);
+    return inst;
+  });
+  if (instruments.length === 0) instruments.push(makeOPLInstrument(1, ''));
+  // Six ticks a row: BPM * 2 / 5 / 6 rows a second.
+  const bpm = Math.min(255, Math.max(32, Math.round(KSM_UPDATES_PER_SECOND / stream.ticksPerRow * 15)));
+  return {
+    ...buildSong(`${filename.replace(/\.ksm$/i, '')} (KSM)`, patterns, instruments, patterns.map((_, i) => i), stream.columns, 6, bpm),
+    adplugFileData: buf.slice().buffer as ArrayBuffer,
+    adplugFileName: filename,
+    adplugTicksPerRow: stream.ticksPerRow,
+    uadePatternLayout: layout,
+  };
+}
+
+/** The grid is the command stream as the player plays it (bamGrid.ts); one grid row per player update, 25 a second. */
+function parseBAM(buf: Uint8Array, filename: string): TrackerSong {
+  const grid = bamGrid(buf, filename);
+  if (!grid) throw new Error(`AdPlugParser: ${filename} is not a Bob's Adlib Music song`);
+  const { patterns, layout } = grid;
+  const instruments = grid.sounds.map((registers, i) => {
+    const inst = makeOPLInstrument(i + 1, '');
+    applyOPLRegisters(inst, Uint8Array.from(registers), 0);
+    return inst;
+  });
+  if (instruments.length === 0) instruments.push(makeOPLInstrument(1, ''));
+  return {
+    ...buildSong(`${filename.replace(/\.bam$/i, '')} (BAM)`, patterns, instruments, patterns.map((_, i) => i), BAM_VOICES, 2, 125),
+    adplugFileData: buf.slice().buffer as ArrayBuffer,
+    adplugFileName: filename,
+    adplugTicksPerRow: 1,
+    uadePatternLayout: layout,
+  };
+}
+
 // ── Public API ────────────────────────────────────────────────────────────────
 
 /** Detect if buffer is a supported AdPlug format. */
@@ -662,8 +709,9 @@ export function parseAdPlugFile(buffer: ArrayBuffer, filename?: string): Tracker
     case 'CMF': return parseCMF(buf, name);
     case 'LAA': return parseLucasArts(buf, name);
     case 'ROL': return parseROL(buf, name);
+    case 'BAM': return parseBAM(buf, name);
     default:
       // Not a TS-parsed sub-format: the caller falls through to the AdPlug WASM extractor.
-      throw new Error(`AdPlugParser: ${name} is not RAD/HSC/DRO/IMF/CMF/LAA/ROL`);
+      throw new Error(`AdPlugParser: ${name} is not RAD/HSC/DRO/IMF/CMF/LAA/ROL/BAM`);
   }
 }

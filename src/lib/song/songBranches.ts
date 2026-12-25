@@ -1053,6 +1053,13 @@ export async function loadAdPlugFile(file: File, companionFiles?: Map<string, Ar
       }
     }
 
+    // KSM (Ken's AdLib Music) plays the insts.dat beside it, or else the standard one the player has built in
+    if (fnLower.endsWith('.ksm') && companionFiles) {
+      for (const [name, data] of companionFiles) {
+        if (/(^|\/)insts\.dat$/i.test(name)) companions.push({ name, data });
+      }
+    }
+
     // Try WASM extraction first — for CmodPlayer-based formats this gives us
     // editable patterns + OPL3 instruments playable through OPL3Synth
     try {
@@ -1081,6 +1088,7 @@ export async function loadAdPlugFile(file: File, companionFiles?: Map<string, Ar
         if (subsong === undefined) notify.success(`Imported "${song.name}" — ${song.patterns.length} patterns, ${song.instruments.length} instruments`);
         const notice = song.uadePatternLayout?.formatId === 'visualComposer' ? (await import('@/lib/import/formats/rolBank')).rolNotice(new Uint8Array(arrayBuffer), file.name) : (await import('@/lib/import/formats/radFormat')).radNotice(new Uint8Array(arrayBuffer));
         if (notice) notify.warning(notice);
+        if (fnLower.endsWith('.ksm') && !song.uadePatternLayout) notify.warning('The song or its instrument file insts.dat cannot be read. The pattern is a recording of the playback: edits are not heard and not saved to the song file.');
         return { success: true, message: `Imported editable: ${song.name}` };
       }
     } catch (err) {

@@ -92,6 +92,10 @@ export function storedModuleOf(eng: Record<string, unknown>): { bytes?: ArrayBuf
   if (adplug instanceof ArrayBuffer && (eng.radFileData || !isRadFile(new Uint8Array(adplug))) && hasExactAdPlugGrid(new Uint8Array(adplug), (eng.adplugFileName as string | undefined) ?? '')) return { bytes: adplug, name: eng.adplugFileName as string | undefined };
   // A song of AdPlug's module player (A2M, AMD, CFF ...): its grid is decoded from the file too.
   if (adplug instanceof ArrayBuffer && isAdPlugModulePlayerFile(new Uint8Array(adplug), (eng.adplugFileName as string | undefined) ?? '')) return { bytes: adplug, name: eng.adplugFileName as string | undefined };
+  // LOUDNESS, Beni Tracker and EdLib: decoded from the file as well, unless the save is from a capture. Without the decode a reopened song has no layout and its edits stay silent.
+  if (adplug instanceof ArrayBuffer && !eng.adplugTicksPerRow && /\.(lds|pis|d00|edl)$/i.test((eng.adplugFileName as string | undefined) ?? '')) return { bytes: adplug, name: eng.adplugFileName as string };
+  // A Sierra or a Ken Silverman song is decoded from its file and the instrument file. A save from before that holds a capture, which does not line up and stays as it is.
+  if (adplug instanceof ArrayBuffer && /\.(sci|ksm)$/i.test((eng.adplugFileName as string | undefined) ?? '')) return { bytes: adplug, name: eng.adplugFileName as string };
   // Any other whole-song engine: its module bytes sit under the registry's fileDataKey, the name is the one the song was opened under.
   for (const desc of WASM_ENGINES) {
     const bytes = eng[desc.fileDataKey as string];

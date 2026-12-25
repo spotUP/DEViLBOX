@@ -37,7 +37,7 @@ export interface CmfGrid {
   hidden: number;
 }
 
-const DRUMS = ['Bass Drum', 'Snare Drum', 'Tom-Tom', 'Cymbal', 'Hi-Hat'];
+export const CMF_DRUMS = ['Bass Drum', 'Snare Drum', 'Tom-Tom', 'Cymbal', 'Hi-Hat'];
 const refuse = (refusal: string): JoEdit => ({ patches: [], refusal });
 
 function cellOf(row: CmfRow): TrackerCell {
@@ -188,7 +188,7 @@ export function cmfGrid(data: Uint8Array, filename: string): CmfGrid | null {
   });
 
   const patterns = streamPatterns(gridRows, numChannels, (g, ch) => { const row = rowAt(g, ch); return row && cellOf(row); },
-    (ch) => (stream.percussion && ch >= 6 ? DRUMS[ch - 6] : `Voice ${ch + 1}`), filename, header.instrumentCount);
+    (ch) => (stream.percussion && ch >= 6 ? CMF_DRUMS[ch - 6] : `Voice ${ch + 1}`), filename, header.instrumentCount);
   return { header, patterns, layout, numChannels, hidden };
 }
 

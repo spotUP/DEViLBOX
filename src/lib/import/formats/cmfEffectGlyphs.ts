@@ -6,6 +6,8 @@
  * Visual Composer songs (.rol, rolGrid.ts) show channelVolume, bendHigh, bendLow (0000-7F7F is 0 to 2 times the player's pitch
  * variation), noteByte and the tempo pair.
  * LucasArts AdLib songs (.laa, lucasGrid.ts) show velocity, noteByte and keyOff too, and channelVolume.
+ * Ken Silverman songs (.ksm, ksmGrid.ts) show velocity (01 normal, 02 quieter, 03 louder) and channelVolume (the volume of the track, 00-3F).
+ * Bob's Adlib Music songs (.bam, bamGrid.ts) show noteByte and keyOff.
  *
  * ZERO imports on purpose - imported by the renderer workers.
  */

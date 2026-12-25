@@ -19,6 +19,9 @@ import type { Pattern, TrackerCell, ChannelData } from '@/types';
 import type { InstrumentConfig } from '@/types/instrument';
 import { cmodLayout } from './cmodGrid';
 import { d00Layout } from './d00Grid';
+import { readSierraBank, readSierraHeader } from './lucasStream';
+import { parseKsm, parseLucasArts } from './AdPlugParser';
+import { findsSciPatch, sciPatchName } from '@/lib/export/dos/dosRadExport';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -109,6 +112,27 @@ export function cmodCmdToXM(cmd: number, param: number, units: CmodUnits): [numb
   }
 }
 
+/** The commands of LOUDNESS (.lds), CldsPlayer::update in lds.cpp; `cmd` is the high byte of the row's word. */
+export function ldsCmdToXM(cmd: number, param: number): [number, number] {
+  switch (cmd) {
+    case 0: return [0, 0];
+    case 0xff: return [ADPLUG_FX.loudnessVolume, param];
+    case 0xfe: return param < 0x1f ? [15, param + 1] : [ADPLUG_FX.loudnessTempo, param]; // a row lasts tempo + 1 ticks
+    case 0xfd: return [ADPLUG_FX.loudnessNextVolume, param];
+    case 0xfc: return [ADPLUG_FX.loudnessStop, param];
+    case 0xfa: return [13, 0]; // the next position from its first row; the value is not read
+    case 0xf9: return [11, param];
+    case 0xf8: return [ADPLUG_FX.loudnessTuneReset, param];
+    case 0xf7: return [ADPLUG_FX.loudnessVibrato, param];
+    case 0xf6: return [ADPLUG_FX.loudnessGlide, param];
+    case 0xf5: return [ADPLUG_FX.loudnessFinetune, param];
+    case 0xf4: return [ADPLUG_FX.loudnessGlobalVolume, param];
+    case 0xf3: return [ADPLUG_FX.loudnessFade, param];
+    case 0xf2: return [ADPLUG_FX.loudnessTremolo, param];
+    default: return cmd < 0xa0 ? [ADPLUG_FX.loudnessGlide, cmd & 0x1f] : [ADPLUG_FX.ignored, param]; // F0, F1: MIDI program and panorama
+  }
+}
+
 // ── WASM Module Interface ─────────────────────────────────────────────────────
 interface AdPlugWasmModule {
   _adplug_init(sampleRate: number): number;
@@ -128,6 +152,9 @@ interface AdPlugWasmModule {
   _adplug_get_instrument_regs(index: number, outPtr: number): number;
   _adplug_get_title(): number;
   _adplug_get_type(): number;
+  /** Missing in an AdPlugPlayer build from before 2026-12-25, which a browser can still hold in its cache. */
+  _adplug_unpacked_data?(): number;
+  _adplug_unpacked_size?(): number;
   _adplug_get_num_instruments(): number;
   _adplug_get_instrument_name(index: number): number;
   _adplug_get_player_type(): number;
@@ -205,8 +232,23 @@ export async function extractAdPlugPatterns(
   /** Fill the instrument in on rows that store none, as the grid did before 2026-12-25 (the same migration). */
   carryInstruments = false,
 ): Promise<TrackerSong | null> {
-  const M = await getModule();
   const data = new Uint8Array(buffer);
+
+  // A Sierra song with its instrument file has an exact grid (lucasGrid.ts); a capture of the chip has no place in the file.
+  const sciPatch = /\.sci$/i.test(filename) && readSierraHeader(data) && companions?.find((c) => findsSciPatch(sciPatchName(filename), c.name));
+  if (companions && sciPatch && readSierraBank(new Uint8Array(sciPatch.data))) {
+    return { ...parseLucasArts(data, filename, new Uint8Array(sciPatch.data)), uadeCompanionFiles: new Map(companions.map((c) => [c.name, c.data])) };
+  }
+
+  // A Ken Silverman song has an exact grid too (ksmGrid.ts). Without its own instrument file it plays the standard one, as the player does.
+  if (/\.ksm$/i.test(filename)) {
+    const own = companions?.find((c) => /(^|\/)insts\.dat$/i.test(c.name));
+    const insts = own?.data ?? await fetch(`${import.meta.env.BASE_URL}dos/insts.dat`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+    const song = insts && parseKsm(data, filename, new Uint8Array(insts));
+    if (song) return own ? { ...song, uadeCompanionFiles: new Map([[own.name, own.data]]) } : song;
+  }
+
+  const M = await getModule();
 
   // Load companion files first (before adplug_load)
   if (companions) {
@@ -430,7 +472,7 @@ export async function extractAdPlugPatterns(
       }
     }
 
-    const units = cmodUnits(type), isD00 = type.startsWith('EdLib packed'), storesCells = !usedCapture && (isCmodFormat || isD00);
+    const units = cmodUnits(type), isD00 = type.startsWith('EdLib packed') || type.startsWith('EdLib song'), isLds = type.startsWith('LOUDNESS'), isPis = type.startsWith('Beni Tracker'), storesCells = !usedCapture && (isCmodFormat || isD00 || isLds || isPis);
     // Second pass: build the actual Pattern objects
     for (let p = 0; p < numPatterns; p++) {
       const pat = emptyPattern(`p${p}`, `Pattern ${p}`, numChannels, numRows);
@@ -457,11 +499,13 @@ export async function extractAdPlugPatterns(
             cell.instrument = instRows[r][c] || 0;
           }
 
-          // CmodPlayer formats use the player's command numbers (0 with a parameter is an arpeggio). HSC, S3M, LDS and
+          // CmodPlayer formats use the player's command numbers (0 with a parameter is an arpeggio). LDS commands go through ldsCmdToXM. HSC, S3M and
           // other formats already emit XM-compatible or OPL-native effect codes (0x30+) from C++.
           if (isCmodFormat) {
             [cell.effTyp, cell.eff] = mapCommand(cmodCmd, cmodParam, units);
-          } else if (cmodCmd > 0) {
+          } else if (isLds) {
+            [cell.effTyp, cell.eff] = ldsCmdToXM(cmodCmd, cmodParam);
+          } else if (cmodCmd > 0 || isPis) { // Beni Tracker: 0 with a parameter is an arpeggio
             cell.effTyp = cmodCmd;
             cell.eff = cmodParam;
           }
@@ -479,7 +523,10 @@ export async function extractAdPlugPatterns(
     if (totalNotes === 0) return null;
 
     const songName = title || filename.replace(/\.[^.]+$/, '');
-    const adplugFileData = buffer.slice(0);
+    // A .edl is played as the D00 file it unpacks to. The song holds that file, so an edit has a place to go; nothing packs a .edl again.
+    const unpackedAt = M._adplug_unpacked_data?.() ?? 0, unpackedSize = usedCapture ? 0 : M._adplug_unpacked_size?.() ?? 0;
+    const adplugFileData = unpackedSize ? M.HEAPU8.slice(unpackedAt, unpackedAt + unpackedSize).buffer as ArrayBuffer : buffer.slice(0);
+    const adplugFileName = unpackedSize ? filename.replace(/\.edl$/i, '.d00') : filename;
 
     return {
       name: `${songName} [${type}]`,
@@ -493,17 +540,19 @@ export async function extractAdPlugPatterns(
       initialSpeed: finalSpeed,
       initialBPM: finalBpm,
       adplugFileData,
-      adplugFileName: filename,
+      adplugFileName,
       // The instrument file (SCI patch.003, SNG .ins): play and the DOS export need it after the import.
       uadeCompanionFiles: companions?.length ? new Map(companions.map((c) => [c.name, c.data])) : undefined,
       adplugTicksPerRow: usedCapture ? Math.max(1, M._adplug_capture_get_ticks_per_row()) : undefined,
-      ...fileSubsongsField(tunes),
+      ...fileSubsongsField({ ...tunes, fileName: adplugFileName }),
       // Where the cells lie in the file, so edits reach the player and the saved file.
       uadePatternLayout: isCmodFormat && !usedCapture
         ? cmodLayout(new Uint8Array(adplugFileData), patterns, { note: cmodNoteToXM, effect: (c, v) => mapCommand(c, v, units) }, songPositions)
         : isD00 && !usedCapture
-          ? d00Layout(new Uint8Array(adplugFileData), patterns, instruments.length, songPositions, subsong ?? 0)
-          : undefined,
+          ? d00Layout(new Uint8Array(adplugFileData), patterns, instruments.length, songPositions, tunes.current)
+          : (isLds || isPis) && !usedCapture
+            ? cmodLayout(new Uint8Array(adplugFileData), patterns, { note: cmodNoteToXM, effect: isLds ? ldsCmdToXM : (c, v) => [c, v] }, songPositions, isLds ? 'loudness' : 'beniTracker')
+            : undefined,
     };
   } finally {
     M._adplug_shutdown();

@@ -158,6 +158,7 @@ static Cd00PlayerAccessor* asD00Player();
 class CpisPlayerAccessor : public CpisPlayer {
 public:
     using CpisPlayer::module;
+    using CpisPlayer::replay_state;
 };
 
 static CpisPlayerAccessor* asPisPlayer() {
@@ -722,6 +723,19 @@ static int chooseDefaultSubsong() {
     }
     delete p;
     return pick;
+}
+
+// The D00 file a loaded .edl is played as: pattern edits are written into it. 0 bytes for any other song.
+EMSCRIPTEN_KEEPALIVE
+const uint8_t* adplug_unpacked_data() {
+    const auto* d00 = bbmpEdlD00(g_player);
+    return d00 ? d00->data() : nullptr;
+}
+
+EMSCRIPTEN_KEEPALIVE
+uint32_t adplug_unpacked_size() {
+    const auto* d00 = bbmpEdlD00(g_player);
+    return d00 ? (uint32_t)d00->size() : 0;
 }
 
 EMSCRIPTEN_KEEPALIVE
@@ -1528,11 +1542,8 @@ EMSCRIPTEN_KEEPALIVE
 uint32_t adplug_get_patterns() {
     // PIS: treat each song position as a virtual pattern
     if (auto* pp = asPisPlayer()) return pp->module.length;
-    // LDS: compute from patterns_size and pattlen
-    if (auto* lp = asLdsPlayer()) {
-        if (!lp->patterns || lp->pattlen == 0) return 0;
-        return lp->patterns_size / (lp->pattlen * 9 * sizeof(uint16_t));
-    }
+    // LDS: every voice has its own track at a position, so a position is a pattern
+    if (auto* lp = asLdsPlayer()) return lp->pattlen ? lp->numposi : 0;
     // BMF: count sequential non-empty events as a single virtual pattern per stream position
     if (auto* bp = asBmfPlayer()) {
         // BMF has streams[9][1024] — treat as one big pattern per song
@@ -1589,6 +1600,7 @@ uint32_t adplug_get_orders() {
 EMSCRIPTEN_KEEPALIVE
 uint32_t adplug_get_rows() {
     if (auto* mp = asModPlayer()) return (uint32_t)mp->getNrows();
+    if (auto* lp = asLdsPlayer()) return lp->pattlen;
     // All other formats use 64 rows per pattern
     return 64;
 }
@@ -1632,6 +1644,7 @@ uint32_t adplug_get_speed() {
         return speed;
     }
     if (g_playerType == PT_D01) return g_captureTicksPerRow;
+    if (auto* lp = asLdsPlayer()) return (uint32_t)lp->tempo + 1;   // getspeed() is the timer divisor
     if (g_d00NativeExtracted) {   // rows may swing (v3/v4): the average
         const long long ticks = g_d00StepTicks.back() - g_d00StepTicks.front(), rows = g_d00GridRows - 1;
         return (uint32_t)((ticks + rows / 2) / rows);
@@ -1684,6 +1697,8 @@ uint32_t adplug_get_position() {
         uint32_t globalRow = playingGridRow();
         return globalRow / 64; // 64 rows per pattern
     }
+    // CpisPlayer keeps its place but has no getorder() or getrow().
+    if (auto* sp = asPisPlayer()) return sp->replay_state.position;
     return g_player ? g_player->getorder() : 0;
 }
 
@@ -1694,6 +1709,7 @@ uint32_t adplug_get_row() {
         uint32_t globalRow = playingGridRow();
         return globalRow % 64;
     }
+    if (auto* sp = asPisPlayer()) return sp->replay_state.row;
     return g_player ? g_player->getrow() : 0;
 }
 
@@ -1720,7 +1736,7 @@ uint32_t adplug_get_order_entry(uint32_t idx) {
     // LDS
     if (auto* lp = asLdsPlayer()) {
         if (!lp->positions || idx >= lp->numposi) return 0xFFFF;
-        return lp->positions[idx].patnum;
+        return idx;
     }
     // PIS — identity mapping (position N = pattern N)
     if (auto* pp = asPisPlayer()) {
@@ -1863,31 +1879,26 @@ uint32_t adplug_get_note(uint32_t pattern, uint32_t row, uint32_t channel) {
                ((uint32_t)e.info << 24);
     }
 
-    // ── CldsPlayer ── patterns is a flat uint16_t array, 9 channels per row
+    // ── CldsPlayer ── 'pattern' = song position: every voice has its own packed word stream there.
+    // CldsPlayer::update (lds.cpp): 0x80nn waits nn more rows, below 0x80 a note (high byte) with an instrument (low
+    // byte), above a command (high byte) with its value. A row holds one of them. 0xFB is the key off.
     if (auto* lp = asLdsPlayer()) {
-        if (!lp->patterns || channel >= 9) return 0;
-        // Pattern data offset: pattern * pattlen * 9 + row * 9 + channel
-        // Each entry is a uint16_t encoding note + instrument/effect
-        uint32_t pattlen = lp->pattlen ? lp->pattlen : 64;
-        if (row >= pattlen) return 0;
-        uint32_t maxPats = lp->patterns_size / (pattlen * 9 * sizeof(uint16_t));
-        if (pattern >= maxPats) return 0;
-
-        uint32_t idx = pattern * pattlen * 9 + row * 9 + channel;
-        if (idx * 2 >= lp->patterns_size) return 0;
-        uint16_t val = lp->patterns[idx];
-
-        // LDS pattern format: HHLL where HH=high byte, LL=low byte
-        // High byte: command/instrument, Low byte: note
-        uint8_t note = val & 0xFF;
-        uint8_t hi = (val >> 8) & 0xFF;
-        uint8_t inst = (hi >> 4) & 0x0F;
-        uint8_t cmd = hi & 0x0F;
-
-        return ((uint32_t)note) |
-               ((uint32_t)inst << 8) |
-               ((uint32_t)cmd << 16) |
-               ((uint32_t)0 << 24);
+        if (!lp->positions || !lp->patterns || channel >= 9 || pattern >= lp->numposi || row >= lp->pattlen) return 0;
+        uint32_t at = lp->positions[pattern * 9 + channel].patnum;
+        for (uint32_t r = 0; at < lp->patterns_size; r++, at++) {
+            const uint16_t word = lp->patterns[at];
+            const uint8_t hi = word >> 8, lo = word & 0xFF;
+            if (r == row) {
+                if (word == 0 || hi == 0x80) return 0;
+                // The high byte is a MIDI note number; C-0 of the grid is MIDI 12.
+                if (hi < 0x80) return (uint32_t)std::max(1, hi - 11) | ((uint32_t)((lo & 0x3F) + 1) << 8);
+                if (hi == 0xFB) return 127;
+                return ((uint32_t)hi << 16) | ((uint32_t)lo << 24);
+            }
+            if (hi == 0x80) r += lo;
+            if (r >= row) return 0;
+        }
+        return 0;
     }
 
     // ── CpisPlayer ── pattern[128][64] packed uint32_t, order[256][9] per-channel
@@ -1897,7 +1908,8 @@ uint32_t adplug_get_note(uint32_t pattern, uint32_t row, uint32_t channel) {
         if (pattern >= (uint32_t)pp->module.length) return 0;
 
         uint8_t patIdx = pp->module.order[pattern][channel];
-        if (patIdx >= pp->module.number_of_patterns) return 0;
+        // The file gives every pattern its own number (pattern_map), which can be above their count.
+        if (patIdx >= 128) return 0;
 
         uint32_t packed = pp->module.pattern[patIdx][row];
         uint8_t el = packed & 0xFF;
@@ -2101,9 +2113,11 @@ int adplug_get_instrument_regs(uint32_t index, uint8_t* outRegs) {
 
     // ── CpisPlayer ── PisInstrument has 11 OPL register bytes
     if (auto* pp = asPisPlayer()) {
-        if (index >= (uint32_t)pp->module.number_of_instruments) return 0;
-        uint8_t realIdx = pp->module.instrument_map[index];
-        if (realIdx >= 64) return 0;
+        // A cell names an instrument by its number in the file (instrument_map), not by its place there.
+        const uint32_t realIdx = index + 1;
+        bool stored = false;
+        for (int i = 0; i < pp->module.number_of_instruments; i++) stored |= pp->module.instrument_map[i] == realIdx;
+        if (!stored || realIdx >= 64) return 0;
         auto& pi = pp->module.instrument[realIdx];
         outRegs[0] = pi.mul1;   // mod MULT
         outRegs[1] = pi.mul2;   // car MULT
@@ -2225,7 +2239,9 @@ uint32_t adplug_get_num_instruments() {
     // PIS has instruments in its module struct
     if (g_playerType == PT_PIS) {
         auto* pp = asPisPlayer();
-        return pp ? (uint32_t)pp->module.number_of_instruments : 0;
+        uint32_t highest = 0;
+        for (int i = 0; pp && i < pp->module.number_of_instruments; i++) highest = std::max(highest, (uint32_t)pp->module.instrument_map[i]);
+        return highest;
     }
     if (g_playerType == PT_BMF) return 32;
     if (g_playerType == PT_D00) return d00InstrumentCount();

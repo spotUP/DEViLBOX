@@ -4,6 +4,8 @@
  * grid equal. The parameter is the player's own byte. The ids are in the GLOBAL space every format's display path shares
  * (xmEffectToString + TrackerGLRenderer + TrackerCanvas2DRenderer): 0x800 + the player's command number, 0x800..0x81F.
  *
+ * 0x820..0x82F: the commands of the LOUDNESS Sound System (.lds, lds.cpp), whose own numbers 0xF2..0xFF do not fit beside them.
+ *
  * ZERO imports on purpose - imported by the renderer workers.
  */
 export const ADPLUG_FX = {
@@ -34,6 +36,21 @@ export const ADPLUG_FX = {
   tickDelay: 0x81d,
   /** A command the player reads and does nothing with. */
   ignored: 0x81f,
+  /** LOUDNESS: slide to the next note at this speed (F6xx and 81..9F, a speed in the command itself). */
+  loudnessGlide: 0x820,
+  loudnessTremolo: 0x822,
+  loudnessFade: 0x823,
+  loudnessGlobalVolume: 0x824,
+  loudnessFinetune: 0x825,
+  /** High digit + 2 = speed, low digit + 1 = depth. */
+  loudnessVibrato: 0x827,
+  loudnessTuneReset: 0x828,
+  loudnessStop: 0x82c,
+  /** Volume of the next note only. */
+  loudnessNextVolume: 0x82d,
+  /** A row lasts the value + 1 ticks, where F01..F1F cannot say it. */
+  loudnessTempo: 0x82e,
+  loudnessVolume: 0x82f,
 } as const;
 
 export const ADPLUG_EFFECT_GLYPH: Record<number, string> = {
@@ -53,6 +70,17 @@ export const ADPLUG_EFFECT_GLYPH: Record<number, string> = {
   [ADPLUG_FX.countedSlide]: 'G',
   [ADPLUG_FX.tickDelay]: 'Z',
   [ADPLUG_FX.ignored]: 'I',
+  [ADPLUG_FX.loudnessGlide]: 'G',
+  [ADPLUG_FX.loudnessTremolo]: 'Y',
+  [ADPLUG_FX.loudnessFade]: 'Q',
+  [ADPLUG_FX.loudnessGlobalVolume]: 'M',
+  [ADPLUG_FX.loudnessFinetune]: 'U',
+  [ADPLUG_FX.loudnessVibrato]: 'H',
+  [ADPLUG_FX.loudnessTuneReset]: 'K',
+  [ADPLUG_FX.loudnessStop]: 'X',
+  [ADPLUG_FX.loudnessNextVolume]: 'N',
+  [ADPLUG_FX.loudnessTempo]: 'T',
+  [ADPLUG_FX.loudnessVolume]: 'V',
 };
 
 /** An own command of AdPlug's module player as a 3-char grid token, or null outside the block. */

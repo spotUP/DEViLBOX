@@ -1008,6 +1008,30 @@
       "cells": 11408,
       "bytes": 11408
     },
+    "bobsAdLib": {
+      "exporter": "CmfExporter.exportBam",
+      "tier": "byte-exact",
+      "status": "byte-exact",
+      "matchPct": 1,
+      "cells": 1805,
+      "bytes": 1805
+    },
+    "kenSilverman": {
+      "exporter": "CmfExporter.exportKsm",
+      "tier": "byte-exact",
+      "status": "byte-exact",
+      "matchPct": 1,
+      "cells": 850,
+      "bytes": 850
+    },
+    "sierraAdLib": {
+      "exporter": "CmfExporter.exportSierra",
+      "tier": "byte-exact",
+      "status": "byte-exact",
+      "matchPct": 1,
+      "cells": 7791,
+      "bytes": 7791
+    },
     "silmarils": {
       "exporter": "SilmarilsExporter.exportSilmarils",
       "tier": "byte-exact",
@@ -1375,6 +1399,22 @@
       "matchPct": 1,
       "cells": 3084,
       "bytes": 3084
+    },
+    "beniTracker": {
+      "exporter": "CmfExporter.exportAdPlugModule",
+      "tier": "byte-exact",
+      "status": "byte-exact",
+      "matchPct": 1,
+      "cells": 6109,
+      "bytes": 6109
+    },
+    "loudness": {
+      "exporter": "CmfExporter.exportAdPlugModule",
+      "tier": "byte-exact",
+      "status": "byte-exact",
+      "matchPct": 1,
+      "cells": 2681,
+      "bytes": 2681
     },
     "digitalFm": {
       "exporter": "CmfExporter.exportAdPlugModule",

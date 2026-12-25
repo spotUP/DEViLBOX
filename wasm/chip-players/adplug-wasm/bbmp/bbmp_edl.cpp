@@ -44,7 +44,7 @@ class CedlPlayer : public GuardedD00 {
     const std::vector<uint8_t> file(raw.begin(), raw.end());
     std::vector<uint8_t> song;
     if (!unpack(file, song).empty()) return false;
-    std::vector<uint8_t> d00;
+    std::vector<uint8_t>& d00 = song_;
     {
       Converter conv(song);
       const Area& i = conv.block3();
@@ -63,6 +63,11 @@ class CedlPlayer : public GuardedD00 {
   }
 
   std::string gettype() override { return "EdLib song (" + GuardedD00::gettype() + ")"; }
+
+  const std::vector<uint8_t>& song() const { return song_; }
+
+ private:
+  std::vector<uint8_t> song_;   // the D00 file the song is played as
 };
 
 // Plays a D00 song on a silent chip and notes what its sequences say.
@@ -152,6 +157,11 @@ bool bbmpD00Events(const char* data, size_t size, int subsong, size_t maxSteps,
   probe.rewind(subsong);
   probe.run(maxSteps, events, stepTicks);
   return !events.empty();
+}
+
+const std::vector<unsigned char>* bbmpEdlD00(CPlayer* p) {
+  auto* edl = dynamic_cast<misc::CedlPlayer*>(p);
+  return edl ? &edl->song() : nullptr;
 }
 
 CPlayer* bbmpEdlFactory(Copl* opl) { return new misc::CedlPlayer(opl); }

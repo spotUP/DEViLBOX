@@ -542,6 +542,11 @@ function resolveIndexed(moduleName: string, listing: CompanionListing, siblings:
     const dbi = siblings.find(want);
     if (dbi && !companions.includes(dbi)) companions.push(dbi);
   }
+  // Ken Silverman's AdLib songs play the instruments of insts.dat beside them. Optional like the .dbi: the player has the standard file built in.
+  if (/\.ksm$/i.test(moduleName)) {
+    const insts = siblings.find('insts.dat');
+    if (insts && !companions.includes(insts)) companions.push(insts);
+  }
   const kept = new Set(companions);
   for (const key of Object.keys(sources)) if (!kept.has(key)) delete sources[key];
   return { companions, sources, usedSharedBank: bank !== null };

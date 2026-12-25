@@ -12,8 +12,15 @@
  *   voice whose note started first - also when it only ends a note. A note off ends every voice with its channel and note.
  * - The player plays stored note 25 as the chip's lowest note, so a stored note sounds an octave below its MIDI number.
  *   Notes below 25 take a voice and make no sound. Pitch bend and all controllers but the volume (7) are ignored.
+ *
+ * The same player reads the Sierra songs (.sci, FILE_SIERRA), one event stream with these differences:
+ * - Every delta time is one byte. Three header bytes, then "on" and program of each of the 16 MIDI channels, then the stream.
+ * - A note on for a channel that is off is skipped whole, without looking for a voice.
+ * - Programs are the 96 sounds of the game's own instrument file, "<first three letters>patch.003".
+ * - Stored note 13 is the chip's lowest note, so a note sounds as its MIDI number. Velocity and volume change nothing.
  */
 import { isRadFile } from './radFormat';
+import { isBamFile } from './bamGrid';
 import { isHscFile } from './hscGrid';
 import { isRolFile } from './rolGrid';
 import { readCmfHeader } from './cmfStream';
@@ -26,7 +33,11 @@ export const LUCAS_HIGHEST_NOTE = 119;
 /** The longest song in public/data/songs has fewer than 20000 updates; a stream that never ends is cut here. */
 const MAX_UPDATES = 200000;
 
-export interface LucasHeader { old: boolean; music: number; end: number }
+export interface LucasHeader { old: boolean; music: number; end: number; sierra?: boolean }
+/** Sierra: "on" byte of MIDI channel 0; its program byte follows, then the next channel. */
+const SIERRA_CHANNELS = 3;
+/** Statuses that end a Sierra track. */
+const SIERRA_END = [0xf6, 0xf8, 0xfa, 0xfb, 0xfc];
 
 /** Where the sound of a MIDI channel is stored: a system exclusive message, a record of an older file, a program change, or nowhere (the player's program 0). */
 export interface LucasSoundSource { kind: 'message' | 'record' | 'program' | 'none'; at: number }
@@ -71,8 +82,25 @@ export function readLucasHeader(b: Uint8Array): LucasHeader | null {
   return null;
 }
 
+/** A Sierra song (84 00, but not the later 84 00 F0 type). Its sounds need the instrument file, so hasExactAdPlugGrid leaves it out. */
+export const readSierraHeader = (b: Uint8Array): LucasHeader | null =>
+  (b[0] === 0x84 && b[1] === 0 && b[2] !== 0xf0 && b.length > 35 ? { old: false, music: 35, end: b.length, sierra: true } : null);
+
+/** The sounds of a Sierra instrument file as load_sierra_ins reads them: two banks of 48 records of 28 bytes, two bytes before each. */
+export function readSierraBank(b: Uint8Array): number[][] | null {
+  if (b.length < 2 * (2 + 48 * 28)) return null;
+  return Array.from({ length: 96 }, (_, i) => {
+    const r = b.subarray(2 + i * 28 + (i >= 48 ? 2 : 0));
+    return [
+      r[9] * 0x80 + r[10] * 0x40 + r[5] * 0x20 + r[11] * 0x10 + r[1], r[22] * 0x80 + r[23] * 0x40 + r[18] * 0x20 + r[24] * 0x10 + r[14],
+      (r[0] << 6) + r[8], (r[13] << 6) + r[21], (r[3] << 4) + r[6], (r[16] << 4) + r[19], (r[4] << 4) + r[7], (r[17] << 4) + r[20],
+      r[26], r[27], (r[2] << 1) + 1 - (r[12] & 1),
+    ].map((v) => v & 0xff);
+  });
+}
+
 /** True for an AdPlug song whose grid is decoded from the file; the grids of the other types are captures of a playback. */
-export const hasExactAdPlugGrid = (b: Uint8Array, filename: string): boolean => !!(readCmfHeader(b) ?? readLucasHeader(b)) || isHscFile(b, filename) || isRolFile(b, filename) || isRadFile(b);
+export const hasExactAdPlugGrid = (b: Uint8Array, filename: string): boolean => !!(readCmfHeader(b) ?? readLucasHeader(b)) || isHscFile(b, filename) || isRolFile(b, filename) || isRadFile(b) || isBamFile(b);
 
 /** Record bytes of an older file in register order. */
 const RECORD = [3, 8, 4, 9, 5, 10, 6, 11, 7, 12, 2];
@@ -86,8 +114,9 @@ export function lucasSoundBytes({ kind, at }: LucasSoundSource): number[] {
   return kind === 'program' ? [at] : [];
 }
 
-/** The 11 registers of a sound, in the order of midiOplProgram. */
-export function lucasSoundRegisters({ kind, at }: LucasSoundSource, byteAt: (offset: number) => number): number[] {
+/** The 11 registers of a sound, in the order of midiOplProgram. `bank` holds the sounds of a Sierra song; none for a program it lacks. */
+export function lucasSoundRegisters({ kind, at }: LucasSoundSource, byteAt: (offset: number) => number, bank?: number[][]): number[] {
+  if (bank) return bank[byteAt(at) & 0x7f] ?? [];
   if (kind === 'record') return RECORD.map((o) => byteAt(at + o));
   if (kind !== 'message') return midiOplProgram(kind === 'program' ? byteAt(at) : 0);
   return MESSAGE.map((o, reg) => {
@@ -100,11 +129,14 @@ export function lucasSoundRegisters({ kind, at }: LucasSoundSource, byteAt: (off
 /** Walk the stream once, as rewind() and update() do. */
 export function walkLucas(b: Uint8Array, header: LucasHeader): LucasStream {
   const byte = (o: number): number => (o < b.length ? b[o] : 0);
-  let p = header.music, status = 0, update = 0, tempo = header.old ? 250000 : 500000;
+  let p = header.music, end = header.end, status = 0, update = 0, tempo = header.old ? 250000 : 500000;
   const notes: LucasNote[] = [], sounds: LucasSoundSource[] = [];
   const load = (kind: LucasSoundSource['kind'], at: number): LucasSoundSource => { const s = { kind, at }; sounds.push(s); return s; };
   const channels = Array.from({ length: 16 }, (_, c) => ({
-    sound: header.old && c < 8 ? load('record', 0x19 + c * 16) : { kind: 'none', at: -1 } as LucasSoundSource, volumeAt: -1,
+    sound: header.old && c < 8 ? load('record', 0x19 + c * 16)
+      : header.sierra && byte(SIERRA_CHANNELS + c * 2) ? load('program', SIERRA_CHANNELS + c * 2 + 1)
+        : { kind: 'none', at: -1 } as LucasSoundSource,
+    volumeAt: -1,
   }));
   const voices = Array.from({ length: LUCAS_VOICES }, () => ({ channel: -1, note: 0, age: 0, playing: null as LucasNote | null }));
 
@@ -113,6 +145,7 @@ export function walkLucas(b: Uint8Array, header: LucasHeader): LucasStream {
     do { next = byte(p++); v = (v << 7 | next & 0x7f) & 0x0fffffff; } while (next & 0x80);
     return v;
   };
+  const delta = (): number => (header.sierra ? byte(p++) : number());
   const finish = (voice: number, offAt: number): void => {
     const n = voices[voice].playing;
     if (n) { n.end = update; n.offAt = offAt; n.ended = true; }
@@ -129,6 +162,7 @@ export function walkLucas(b: Uint8Array, header: LucasHeader): LucasStream {
     v.channel = -1;
   });
   const noteOn = (channel: number, at: number): void => {
+    if (header.sierra && !byte(SIERRA_CHANNELS + channel * 2)) return;
     for (const v of voices) v.age++;
     let voice = oldest(true);
     if (voice < 0) { voice = oldest(false); finish(voice, -1); }
@@ -146,7 +180,8 @@ export function walkLucas(b: Uint8Array, header: LucasHeader): LucasStream {
   const event = (): void => {
     if (byte(p) >= 0x80) status = byte(p++);
     const kind = status & 0xf0, channel = status & 0x0f;
-    if (kind === 0x80 || kind === 0x90) {
+    if (header.sierra && SIERRA_END.includes(status)) end = p;
+    else if (kind === 0x80 || kind === 0x90) {
       p += 2;
       counter = 9;
       if (kind === 0x80) noteOff(channel, p - 2); else noteOn(channel, p - 2);
@@ -175,13 +210,13 @@ export function walkLucas(b: Uint8Array, header: LucasHeader): LucasStream {
     }
   };
 
-  let wait = number();
-  while (p < header.end && update < MAX_UPDATES) {
+  let wait = delta();
+  while (p < end && update < MAX_UPDATES) {
     update++;
     counter = 0;
-    while (wait === 0 && p < header.end) {
+    while (wait === 0 && p < end) {
       event();
-      if (p < header.end) wait = number();
+      if (p < end) wait = delta();
     }
     wait = 0;
   }

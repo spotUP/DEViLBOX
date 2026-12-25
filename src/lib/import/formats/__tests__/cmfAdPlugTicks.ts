@@ -20,6 +20,7 @@ interface AdPlug {
   _free(p: number): void;
   _adplug_init(rate: number): number;
   _adplug_load(data: number, length: number, name: number): number;
+  _adplug_add_companion(data: number, length: number, name: number): void;
   _adplug_rewind(subsong: number): void;
   _adplug_tick_writes(out: number, maxPairs: number): number;
   _adplug_set_ticks_per_row(ticks: number): void;
@@ -41,15 +42,20 @@ let shared: Promise<AdPlug> | undefined;
 const adplug = (): Promise<AdPlug> => shared ??= createAdplug();
 
 /** The register writes of the first `updates` player updates; element 0 is update 1. */
-export async function adplugUpdates(bytes: Uint8Array, updates: number, fileName = 'song.cmf'): Promise<Array<Array<[number, number]>>> {
-  return (await adplugRun(bytes, updates, fileName)).map((u) => u.writes);
+export async function adplugUpdates(bytes: Uint8Array, updates: number, fileName = 'song.cmf', companion?: { name: string; data: Uint8Array }): Promise<Array<Array<[number, number]>>> {
+  return (await adplugRun(bytes, updates, fileName, 1, companion)).map((u) => u.writes);
 }
 
 /** The same with the grid row the player reports once the update is done, which the pattern cursor follows. */
-export async function adplugRun(bytes: Uint8Array, updates: number, fileName: string, ticksPerRow = 1): Promise<Array<{ writes: Array<[number, number]>; row: number }>> {
+export async function adplugRun(bytes: Uint8Array, updates: number, fileName: string, ticksPerRow = 1, companion?: { name: string; data: Uint8Array }): Promise<Array<{ writes: Array<[number, number]>; row: number }>> {
   const m = await adplug();
   const copy = (b: Uint8Array): number => { const p = m._malloc(b.length); m.HEAPU8.set(b, p); return p; };
   const data = copy(bytes), name = copy(new TextEncoder().encode(`${fileName}\0`)), out = m._malloc(8192);
+  if (companion) {
+    const beside = [copy(companion.data), copy(new TextEncoder().encode(`${companion.name}\0`))];
+    m._adplug_add_companion(beside[0], companion.data.length, beside[1]);
+    beside.forEach((p) => m._free(p));
+  }
   if (m._adplug_load(data, bytes.length, name) !== 0) throw new Error('AdPlug refuses the song');
   m._adplug_set_ticks_per_row(ticksPerRow);
   m._adplug_rewind(0);

@@ -60,7 +60,8 @@ const grid = (): Pattern[] => useTrackerStore.getState().patterns;
 function companionsOf(file: string): string[] {
   const [dir, name] = [dirname(file), basename(file)];
   const names = [name.replace(/\.spm$/i, '.sps'), /\.dtl$/i.test(name) ? 'db.lib' : name, /\.kh$/i.test(name) ? 'songplay' : name,
-    name.replace(/^mdat\./i, 'smpl.'), name.replace(/^(jpn|qpa|tw|dns|sjs)\./i, 'smp.'), name.replace(/\.(4v|sng)$/i, '.set'), name.replace(/\.sng$/i, '.ins')];
+    name.replace(/^mdat\./i, 'smpl.'), name.replace(/^(jpn|qpa|tw|dns|sjs)\./i, 'smp.'), name.replace(/\.(4v|sng)$/i, '.set'), name.replace(/\.sng$/i, '.ins'),
+    /\.sci$/i.test(name) ? `${name.slice(0, 3)}patch.003` : name, /\.ksm$/i.test(name) ? 'insts.dat' : name];
   return [...new Set(names)].filter((n) => n !== name && existsSync(join(dir, n))).map((n) => join(dir, n));
 }
 

@@ -265,3 +265,11 @@ describe('Paul Robotham sample bank', () => {
     expect(res.sources['a.SSD']).toBeUndefined();
   });
 });
+
+describe("Ken's AdLib Music instrument file", () => {
+  it('hands the insts.dat beside a .ksm over, and does not ask for a missing one', () => {
+    expect(resolveCompanions('labsng13.ksm', { siblings: ['labsng13.ksm', 'labsng07.ksm', 'INSTS.DAT'] }).companions).toEqual(['INSTS.DAT']);
+    expect(resolveCompanions('labsng13.ksm', { siblings: ['labsng13.ksm'] }).companions).toEqual([]);
+    expect(expectedCompanionNames('labsng13.ksm')).toEqual([]);
+  });
+});

@@ -1,11 +1,12 @@
 /**
- * CmfExporter.ts - save a Creative Music File (.cmf), a LucasArts AdLib song (.laa) or an HSC-Tracker song (.hsc): the file it was loaded from with the grid's edits written over the
+ * CmfExporter.ts - save a Creative Music File (.cmf), a LucasArts or Sierra AdLib song (.laa, .sci), a Ken Silverman song (.ksm), a Bob's Adlib Music song (.bam) or an HSC-Tracker song (.hsc): the file it was loaded from with the grid's edits written over the
  * bytes they were read from (cmfGrid.ts, lucasGrid.ts, hscGrid.ts), so an unedited export is byte-identical. Edits the stream has no place for come
  * back as warnings.
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { cmfNotesNotPlayed } from '@/lib/import/formats/cmfGrid';
+import { ksmNotesNotPlayed } from '@/lib/import/formats/ksmGrid';
 import { lucasNotesNotPlayed } from '@/lib/import/formats/lucasGrid';
 import { HSC_FORMAT_ID, HSC_MAX_PATTERNS, HSC_MAX_POSITIONS, HSC_PATTERN_BYTES, HSC_PATTERNS_AT, HSC_ROWS, hscOrder, hscPatternCount, hscWriteOrder } from '@/lib/import/formats/hscGrid';
 import { adplugLayoutInfo } from '@/lib/import/formats/cmodGrid';
@@ -35,6 +36,10 @@ export function adplugModuleForPlay(song: TrackerSong, file: ArrayBuffer): Array
 
 export const exportCmf = (song: TrackerSong): Promise<CmfExportResult> => exportStream(song, 'Creative Music File', 'song.cmf', cmfNotesNotPlayed);
 export const exportLucasArts = (song: TrackerSong): Promise<CmfExportResult> => exportStream(song, 'LucasArts AdLib', 'song.laa', lucasNotesNotPlayed);
+export const exportSierra = (song: TrackerSong): Promise<CmfExportResult> => exportStream(song, 'Sierra AdLib', 'song.sci', lucasNotesNotPlayed);
+export const exportKsm = (song: TrackerSong): Promise<CmfExportResult> => exportStream(song, "Ken's AdLib Music", 'song.ksm', ksmNotesNotPlayed);
+/** A Bob's Adlib Music edit moves no other note (bamGrid.ts). */
+export const exportBam = (song: TrackerSong): Promise<CmfExportResult> => exportStream(song, "Bob's Adlib Music", 'song.bam', () => []);
 /** Every Visual Composer edit keeps the event times, so no other note can change. */
 export const exportRol = (song: TrackerSong): Promise<CmfExportResult> => exportStream(song, 'Visual Composer', 'song.rol', () => []);
 

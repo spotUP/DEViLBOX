@@ -118,7 +118,7 @@ export async function parseModuleToSong(file: File, requestedSubsong?: number, p
   if (isAdPlugWasmFormat(filename) && (fmt?.key ?? 'adplug') === 'adplug') {
     try {
       const { extractAdPlugPatterns } = await import('./formats/AdPlugWasmExtractor');
-      const extracted = await extractAdPlugPatterns(buffer, file.name, [...companionFiles ?? []].filter(([name]) => /\.(003|ins)$/i.test(name)).map(([name, data]) => ({ name, data })));
+      const extracted = await extractAdPlugPatterns(buffer, file.name, [...companionFiles ?? []].filter(([name]) => /\.(003|ins)$|(^|\/)insts\.dat$/i.test(name)).map(([name, data]) => ({ name, data })));
       if (extracted) return extracted;
     } catch (err) {
       console.warn('[parseModuleToSong] AdPlug WASM extraction failed:', err);

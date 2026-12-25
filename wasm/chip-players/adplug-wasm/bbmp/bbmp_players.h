@@ -30,6 +30,8 @@ const BbmpTrackerGrid* bbmpTrackerGrid(CPlayer* p);
 CPlayer* bbmpD01Factory(Copl* opl);
 // EdLib packed song (.edl), unpacked and converted to D00 for AdPlug's D00 player.
 CPlayer* bbmpEdlFactory(Copl* opl);
+// The D00 file a loaded .edl is played as, or nullptr when `p` plays no .edl.
+const std::vector<unsigned char>* bbmpEdlD00(CPlayer* p);
 
 // The output sample rate the D01 samples are stepped at (set by adplug_init).
 void bbmpSetRate(int rate);

@@ -744,6 +744,24 @@
       "slotClean": true,
       "detail": ""
     },
+    "bobsAdLib": {
+      "verdict": "pass",
+      "edited": "note",
+      "slotClean": true,
+      "detail": ""
+    },
+    "kenSilverman": {
+      "verdict": "pass",
+      "edited": "note",
+      "slotClean": false,
+      "detail": ""
+    },
+    "sierraAdLib": {
+      "verdict": "pass",
+      "edited": "note",
+      "slotClean": false,
+      "detail": ""
+    },
     "silmarils": {
       "verdict": "pass",
       "edited": "note",
@@ -997,6 +1015,18 @@
       "detail": ""
     },
     "amusic": {
+      "verdict": "pass",
+      "edited": "note",
+      "slotClean": true,
+      "detail": ""
+    },
+    "beniTracker": {
+      "verdict": "pass",
+      "edited": "note",
+      "slotClean": true,
+      "detail": ""
+    },
+    "loudness": {
       "verdict": "pass",
       "edited": "note",
       "slotClean": true,

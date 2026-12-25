@@ -3,7 +3,9 @@
  *
  * AdPlug loads these formats into one shared module player (protrack.cpp); the grid is read back from that player
  * (AdPlugWasmExtractor). This file adds the missing half: for each loader the place and the bytes of every cell, read
- * exactly as the loader reads them (amd.cpp, sa2.cpp, mtr.cpp, mad.cpp and dfm.cpp of AdPlug 2.4).
+ * exactly as the loader reads them (amd.cpp, sa2.cpp, mtr.cpp, mad.cpp and dfm.cpp of AdPlug 2.4). LOUDNESS (lds.cpp) and
+ * Beni Tracker (pis.cpp) have a player of their own and come through the same door; their files have no signature, so the
+ * importer names them.
  *
  * - `cmodLayout` decodes every stored cell and compares it with the grid the player gave. One difference: no layout.
  * - A field that was not changed keeps its stored bits, also where the grid shows several of them alike (AMUSIC volumes that
@@ -44,6 +46,8 @@ interface CmodFile {
   encode: (cell: Uint8Array, change: Change) => number[] | string;
   /** The module with `cell` (from encode) put on a row that has no bytes. */
   insert?: (pattern: number, row: number, voice: number, cell: number[]) => Uint8Array | string;
+  /** What the player adds to the stored note and instrument of a voice in a pattern. */
+  transpose?: (pattern: number, voice: number) => { note: number; inst: number };
 }
 
 /** The name of an AdPlug song's format and its order list as loaded, for the exporter. */
@@ -289,7 +293,101 @@ function dfmFile(d: Uint8Array): CmodFile | null {
   };
 }
 
+/**
+ * LOUDNESS Sound System (.lds), lds.cpp. A position names a word stream and a transpose for each voice, and voices and
+ * positions can share a stream. A row is one word: 0x80nn is nn + 1 empty rows, a lower high byte is a note (MIDI number) with
+ * its instrument, a higher one a command with its value.
+ */
+function ldsFile(d: Uint8Array): CmodFile | null {
+  const label = 'LOUDNESS', rows = d[4], patches = word(d, 15), list = 17 + patches * 46 + 2;
+  const patterns = word(d, list - 2), data = list + patterns * 27 + 2;
+  if (d.length < 17 || !rows || !patterns || data > d.length) return null;
+  const pointer = (p: number, v: number): number => list + (p * 9 + v) * 3;
+  // The loader halves the pointer, so its lowest bit is never read.
+  const streams = new Map<number, { place: Int32Array; wait: Int32Array; first: Uint8Array }>(), owner = new Map<number, number>();
+  for (let p = 0; p < patterns; p++) for (let v = 0; v < 9; v++) {
+    const start = word(d, pointer(p, v)) >> 1;
+    if (streams.has(start)) continue;
+    const s = { place: new Int32Array(rows).fill(-1), wait: new Int32Array(rows).fill(-1), first: new Uint8Array(rows) };
+    streams.set(start, s);
+    for (let row = 0, at = data + start * 2; row < rows && at + 2 <= d.length; at += 2) {
+      // Two streams over the same words: an edit of one would change the other at another row.
+      if (owner.has(at)) return null;
+      owner.set(at, start);
+      if (d[at + 1] === 0x80 && d[at]) {
+        const first = row;
+        for (const end = Math.min(rows, row + d[at] + 1); row < end; row++) { s.wait[row] = at; s.first[row] = first; }
+      } else s.place[row++] = at;
+    }
+  }
+  const isNote = (b: Uint8Array): boolean => b[1] < 0x80 && !!(b[0] || b[1]);
+  return {
+    formatId: 'loudness', label, patterns, rows, voices: 9, instruments: Math.min(64, patches), cellBytes: 2,
+    track: (p, v) => word(d, pointer(p, v)) >> 1,
+    at: (t, row) => streams.get(t)?.place[row] ?? -1,
+    decode: (b) => {
+      if (isNote(b)) return { ...EMPTY, note: Math.max(1, b[1] - 11), inst: (b[0] & 63) + 1 };
+      if (b[1] === 0xfb) return { ...EMPTY, note: PLAYER_NOTE_OFF };
+      return b[1] > 0x80 ? { ...EMPTY, cmd: b[1], param: b[0] } : EMPTY;
+    },
+    commands: Array.from({ length: 127 }, (_, i) => 0xff - i).filter((c) => c !== 0xfb), params: 256,
+    effect: (command, param) => [command, param],
+    encode: (b, c) => {
+      const command = b[1] > 0x80 && b[1] !== 0xfb, effect = c.effect === undefined ? (command ? [b[1], b[0]] : null) : c.effect;
+      const note = c.note ?? (isNote(b) ? Math.max(1, b[1] - 11) : b[1] === 0xfb ? PLAYER_NOTE_OFF : 0), inst = c.inst ?? (isNote(b) ? (b[0] & 63) + 1 : 0);
+      if (effect && (note || inst)) return `${label} stores a note or an effect in a row, not both`;
+      if (effect) return [effect[1], effect[0]];
+      if (note === PLAYER_NOTE_OFF) return inst ? `a note off of ${label} takes the place of the instrument` : [b[1] === 0xfb ? b[0] : 0, 0xfb];
+      if (!note) return inst ? `${label} stores an instrument only with a note` : [0, 0x80];
+      if (!inst) return `${label} stores every note with an instrument`;
+      return [(isNote(b) ? b[0] & 0xc0 : 0) | inst - 1, c.note === undefined ? b[1] : note + 11];
+    },
+    insert: (p, row, v, cell) => {
+      const s = streams.get(word(d, pointer(p, v)) >> 1)!, at = s.wait[row];
+      if (at < 0) return 'the file ends before this row';
+      const before = row - s.first[row], after = d[at] - before;
+      const put = [...before ? [before - 1, 0x80] : [], ...cell, ...after ? [after - 1, 0x80] : []], out = splice(d, at, 2, put);
+      for (let i = 0; i < patterns * 9; i++) {
+        const o = list + i * 3, start = word(d, o);
+        if (data + start <= at) continue;
+        const moved = start + put.length - 2;
+        if (moved > 0xffff) return `the file has no room for another row; ${label} reaches 64 KB of tracks`;
+        out[o] = moved & 255;
+        out[o + 1] = moved >> 8;
+      }
+      return out;
+    },
+    transpose: (p, v) => {
+      const t = d[pointer(p, v) + 2], steps = (t & 127) << 25 >> 25;
+      return t & 0x80 ? { note: 0, inst: steps } : { note: steps, inst: 0 };
+    },
+  };
+}
+
+/** Beni Tracker (.pis), pis.cpp: 64 rows of three bytes a pattern, and an order list that gives each voice its own pattern. */
+function pisFile(d: Uint8Array): CmodFile | null {
+  const label = 'Beni Tracker', [patterns, stored, instruments] = d, order = 3 + stored + instruments, data = order + patterns * 9;
+  if (!patterns || !stored || d.length < data + stored * 192) return null;
+  // The number of each stored pattern; the last one stored under a number stays.
+  const place = new Map(Array.from(d.subarray(3, 3 + stored), (n, i): [number, number] => [n, data + i * 192]));
+  const effect = (command: number, param: number): [number, number] => [command, param];
+  return {
+    formatId: 'beniTracker', label, patterns, rows: 64, voices: 9, instruments: Math.min(31, Math.max(0, ...d.subarray(3 + stored, order))), cellBytes: 3,
+    track: (p, v) => (place.has(d[order + p * 9 + v]) ? d[order + p * 9 + v] : -1),
+    at: (t, row) => place.get(t)! + row * 3,
+    decode: (b) => ({ note: b[0] >> 4 < 12 ? (b[0] >> 1 & 7) * 12 + (b[0] >> 4) + 1 : 0, inst: (b[0] & 1) << 4 | b[1] >> 4, cmd: b[1] & 15, param: b[2] }),
+    commands: SIXTEEN, params: 256, effect,
+    encode: (b, c) => {
+      if (c.note === PLAYER_NOTE_OFF) return NO_NOTE_OFF(label);
+      const [octave, tone] = c.note ? digits(c.note) : [0, 13], [, second, param] = saPacked.encode(b, { inst: c.inst, effect: c.effect });
+      return [(c.note === undefined ? b[0] & 0xfe : (tone - 1) << 4 | octave << 1) | (c.inst ?? ((b[0] & 1) << 4)) >> 4, second, param];
+    },
+  };
+}
+
 const LOADERS = [amdFile, saFile, mtrFile, madFile, dfmFile];
+/** Files without a signature: the player's own type name picks the loader. */
+const UNSIGNED = { loudness: ldsFile, beniTracker: pisFile };
 
 /** How the importer shows the player's note and command numbers. */
 export interface CmodShown { note: (note: number) => number; effect: (command: number, param: number) => [number, number] }
@@ -382,7 +480,8 @@ function layoutOf(file: CmodFile, data: Uint8Array, load: (d: Uint8Array) => Cmo
       if (typeof grown === 'string') return { patches: [], refusal: grown, noteUnchanged: true };
       return { patches: e.at >= 0 && e.bytes.length === e.size ? e.bytes.map((b, i): [number, number] => [e.at + i, b]) : [], refusal: null, noteUnchanged: true };
     },
-    playTranspose: () => 0,
+    playTranspose: (p, r, v) => (inside(p, r, v) && file.transpose?.(p, v).note) || 0,
+    ...(file.transpose && { playInstrumentTranspose: (p: number, r: number, v: number) => (inside(p, r, v) ? file.transpose!(p, v).inst : 0) }),
     ...(!file.instruments && { instrumentRows: true as const }),
   };
   if ([...players.values()].some((p) => p.length > 1)) {
@@ -413,8 +512,8 @@ function layoutOf(file: CmodFile, data: Uint8Array, load: (d: Uint8Array) => Cmo
 }
 
 /** The layout of a module AdPlug's shared player loaded, or undefined: no reader for the format here, or one that does not agree with the player. */
-export function cmodLayout(data: Uint8Array, patterns: readonly Pattern[], shown: CmodShown, positions: readonly number[]): UADEPatternLayout | undefined {
-  for (const loader of LOADERS) {
+export function cmodLayout(data: Uint8Array, patterns: readonly Pattern[], shown: CmodShown, positions: readonly number[], unsigned?: keyof typeof UNSIGNED): UADEPatternLayout | undefined {
+  for (const loader of unsigned ? [UNSIGNED[unsigned]] : LOADERS) {
     const file = loader(data);
     if (!file) continue;
     const layout = layoutOf(file, data, loader, shown, { label: file.label, positions: [...positions] });
