@@ -150,7 +150,7 @@ export const SID_ENGINES: Record<SIDEngineType, SIDEngineInfo> = {
       encoding: false,
       seeking: false,
       loopDetection: false,
-      forceSIDModel: false,
+      forceSIDModel: true,
       ciaTimerRead: true,
       asidHardware: true,
       oplSupport: false,

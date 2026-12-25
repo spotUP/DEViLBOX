@@ -43,7 +43,7 @@ const ENGINE_GAIN: Record<SIDEngineType, number> = {
   tinyrsid: 0.65,
   websidplay: 0.8,
   jsidplay2: 0.75,
-  usplayer: 1.0, // plays outside gainNode (own AudioContext), see USPlayerEngine
+  usplayer: 1.0, // reaches gainNode in software only; a board or ASID sounds outside the app
 };
 
 type HardwareChangeCallback = (enabled: boolean) => void;
@@ -211,6 +211,7 @@ export class C64SIDEngine {
         this.engine = new USPlayerEngine(this.sidData, {
           mode: settings.sidHardwareMode,
           chipModel,
+          forceChipModel: chipSetting === 'auto' ? undefined : chipModel,
           clockSpeed: sidPlaybackClock(this.header, clockSetting) === 'NTSC' ? 1022727 : 985248,
         });
         break;
@@ -326,7 +327,7 @@ export class C64SIDEngine {
   private tapVoices(): void {
     const ctx = this.audioContext;
     const engine = this.engine;
-    if (!ctx || !(engine instanceof ScriptNodePlayerEngine || engine instanceof JSSIDEngine)) return;
+    if (!ctx || !(engine instanceof ScriptNodePlayerEngine || engine instanceof JSSIDEngine || engine instanceof USPlayerEngine)) return;
     const frames = engine.readVoiceTraces(3 * (this.header?.chipCount ?? 1));
     if (!frames) return;
     // A processor buffer is up to 16384 frames (~340 ms): one peak over it pins the meters at the
@@ -462,10 +463,10 @@ export class C64SIDEngine {
   }
 
   /**
-   * Get current playback time (JSIDPlay2 only)
+   * Get current playback time (JSIDPlay2 and USBSID-Player only)
    */
   getCurrentTime(): number {
-    if (this.engine && this.engine instanceof JSIDPlay2Engine) {
+    if (this.engine instanceof JSIDPlay2Engine || this.engine instanceof USPlayerEngine) {
       return this.engine.getCurrentTime();
     }
     return 0;
@@ -495,9 +496,11 @@ export class C64SIDEngine {
     this.applySpeed();
   }
 
-  /** What the Speed knob does to the playing tune: 1 on a backend without a speed (the USB-SID hardware player). */
+  /** What the Speed knob does to the playing tune: 1 on a backend without a speed (a USB SID board). */
   getSongSpeed(): number {
-    return this.engine && 'setSpeed' in this.engine ? this.songSpeed : 1;
+    const engine = this.engine;
+    if (!engine || !('setSpeed' in engine)) return 1;
+    return engine instanceof USPlayerEngine && !engine.hasSpeed() ? 1 : this.songSpeed;
   }
 
   /** Both speeds to the backend: varispeed where it has one, else one multiplier (jsSID). */
@@ -512,9 +515,9 @@ export class C64SIDEngine {
     }
   }
 
-  /** jsSID computes its frame length anew when a tune or subsong starts, which drops the speed. */
+  /** After each start: a speed set before init() had no engine to go to, and jsSID drops it with every tune or subsong. */
   private restoreSpeed(): void {
-    if (this.engineType === 'jssid' && this.playbackRate * this.songSpeed !== 1) this.applySpeed();
+    if (this.playbackRate !== 1 || this.songSpeed !== 1) this.applySpeed();
   }
 
   /**

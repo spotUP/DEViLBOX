@@ -151,7 +151,7 @@ describe('JSIDPlay2', () => {
 });
 
 it('the USB-SID hardware player has no speed: the rows of the grid stay on the written tempo', () => {
-  const engine = around(Object.create(USPlayerEngine.prototype) as object, 'usplayer');
+  const engine = around(new USPlayerEngine(new Uint8Array(128), { mode: 'webusb', chipModel: '6581', clockSpeed: 985248 }), 'usplayer');
   engine.setSongSpeed(2);
   expect(engine.getSongSpeed()).toBe(1);
 });

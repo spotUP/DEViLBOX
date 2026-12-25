@@ -8,7 +8,9 @@
  * The SID Hardware Output transport picks where the player writes:
  *   webusb    -> USBSID-Pico over the chosen USB transport (WebUSB or Web Serial)
  *   asid      -> ASID over Web MIDI
- *   off       -> software reSIDfp in an AudioWorklet
+ *   off       -> software reSIDfp in an AudioWorklet on our AudioContext
+ *
+ * What the player offers and what is wired: thoughts/shared/research/usplayer-wiring-2026-12-25.md
  */
 
 import { getSIDHardwareManager } from '@/lib/sid/SIDHardwareManager';
@@ -16,12 +18,17 @@ import { getASIDDeviceManager } from '@lib/sid/ASIDDeviceManager';
 import { getUSBTransportKind } from '@lib/sid/USBSIDPico';
 import type { USBTransportKind } from '@lib/sid/USBSIDTransport';
 import { notify } from '@stores/useNotificationStore';
+import { endWorklet } from '../../audio/endWorklet';
 import type { C64SIDMetadata } from '../../C64SIDEngine';
 
 export type USPlayerEmulator = 'usplayer' | 'usplayer-serial' | 'usplayer-asid' | 'usplayer-audio';
 export type SIDHardwareTransport = 'off' | 'asid' | 'webusb';
 
 const ADAPTER_URL = '/usbsid-player/usplayer-adapter.js';
+const AUDIO_URL = '/usbsid-player/usplayer-audio.js';
+
+/** Milliseconds between two reads of the voice scopes: the slice length the channel meters use. */
+const VOICE_TAP_MS = 20;
 
 /** Map the SID Hardware Output transport onto a USPlayerAdapter emulator id. */
 export function usPlayerEmulatorFor(mode: SIDHardwareTransport, usbKind: USBTransportKind = 'webusb'): USPlayerEmulator {
@@ -54,7 +61,36 @@ interface USPlayerAdapterInstance {
   playtimeMs(): number;
   isConnected(): boolean;
   setVoiceMute(chip: number, voice: number, muted: boolean): void;
+  setSpeed(mult: number): void;
+  setScope(on: boolean): boolean;
+  scopeLive(): boolean;
+  scopeData(voice: number, out: Float32Array): boolean;
   readonly lastError: string | null;
+}
+
+/** Their members without a public name that a shared AudioContext needs. */
+interface USPlayerAdapterInternals {
+  _player: { M: { _usp_alloc(bytes: number): number; _usp_free(ptr: number): void } };
+  _audio: UsPlayerAudioInstance | null;
+  _worker?: Worker | null;
+  _onResumeVisibility?: (() => void) | null;
+}
+
+/** The subset of the vendored UsPlayerAudio that joinContext() fills in, as its own start() does. */
+interface UsPlayerAudioInstance {
+  ctx: BaseAudioContext | null;
+  node: AudioWorkletNode | null;
+  gain: GainNode | null;
+  _ptr: number;
+  _max: number;
+  _target: number;
+  _onReport(report: unknown): void;
+  _unwatchVisibility(): void;
+}
+
+interface UsPlayerAudioModule {
+  PROCESSOR_SRC: string;
+  UsPlayerAudio: new (player: unknown) => UsPlayerAudioInstance;
 }
 
 type USPlayerAdapterCtor = new (emulator: USPlayerEmulator, device?: unknown) => USPlayerAdapterInstance;
@@ -63,6 +99,34 @@ export interface USPlayerEngineConfig {
   mode: SIDHardwareTransport;
   chipModel: '6581' | '8580';
   clockSpeed: number;
+  /** The model chosen in SID Settings; undefined plays the one in the tune's header. */
+  forceChipModel?: '6581' | '8580';
+}
+
+/** Their processor registers once per context: a second registration of the same name throws. */
+const processorReady = new WeakMap<BaseAudioContext, Promise<void>>();
+function loadProcessor(ctx: BaseAudioContext, source: string): Promise<void> {
+  let ready = processorReady.get(ctx);
+  if (!ready) {
+    const url = URL.createObjectURL(new Blob([source], { type: 'application/javascript' }));
+    ready = ctx.audioWorklet.addModule(url).finally(() => URL.revokeObjectURL(url));
+    ready.catch(() => processorReady.delete(ctx)); // the next play tries again
+    processorReady.set(ctx, ready);
+  }
+  return ready;
+}
+
+/**
+ * The tune with this chip model in its header: their player has no model setting and reads the header.
+ * shortcut: a version 1 header has no model field and plays as a 6581, until their load() takes a model.
+ */
+export function withChipModel(tune: Uint8Array, model: '6581' | '8580'): Uint8Array {
+  const copy = tune.slice();
+  const isSid = copy[1] === 0x53 && copy[2] === 0x49 && copy[3] === 0x44; // "PSID" or "RSID"
+  if (isSid && copy.length >= 0x78 && ((copy[4] << 8) | copy[5]) >= 2) {
+    copy[0x77] = (copy[0x77] & ~0x30) | (model === '8580' ? 0x20 : 0x10);
+  }
+  return copy;
 }
 
 /** Point the adapter's ASID transport at the MIDI output selected in SID Hardware Output. */
@@ -84,6 +148,10 @@ export class USPlayerEngine {
   private boardLent = false;
   private loading: Promise<void> = Promise.resolve();
   private loadCount = 0;
+  private speed = 1;
+  private forcedModel: '6581' | '8580' | undefined;
+  private tapTimer: ReturnType<typeof setInterval> | null = null;
+  private scopeBuffer = new Float32Array(0);
 
   private readonly sidData: Uint8Array;
   private readonly config: USPlayerEngineConfig;
@@ -91,6 +159,7 @@ export class USPlayerEngine {
   constructor(sidData: Uint8Array, config: USPlayerEngineConfig) {
     this.sidData = sidData;
     this.config = config;
+    this.forcedModel = config.forceChipModel;
   }
 
   async init(_module: unknown): Promise<void> {
@@ -109,18 +178,74 @@ export class USPlayerEngine {
     });
     // Their ASID transport picks the first output named USBSID; play to the one chosen in Settings.
     if (this.config.mode === 'asid') await selectAsidOutput(this.adapter);
-    this.url = URL.createObjectURL(new Blob([this.sidData.slice().buffer], { type: 'application/octet-stream' }));
+    this.makeUrl();
   }
 
-  // shortcut: their player opens its own AudioContext and plays to its destination, so the
-  // DEViLBOX master chain (gain, stereo, effects, recorder) is bypassed; upgrade by patching
-  // the vendored UsPlayerAudio to accept a context and output node.
-  async play(_audioContext?: AudioContext, _outputNode?: AudioNode): Promise<void> {
+  /** The tune as a URL their load() fetches. Only software audio follows a forced model. */
+  private makeUrl(): void {
+    const tune = this.forcedModel && this.config.mode === 'off' ? withChipModel(this.sidData, this.forcedModel) : this.sidData.slice();
+    if (this.url) URL.revokeObjectURL(this.url);
+    this.url = URL.createObjectURL(new Blob([tune.buffer as ArrayBuffer], { type: 'application/octet-stream' }));
+  }
+
+  /**
+   * Software audio on our context, into our output node: volume, effects, stereo and the recorder then
+   * reach it. Their UsPlayerAudio.start() opens a context of its own, but keeps a node that is already
+   * there, so the graph is put in place before the first load.
+   */
+  private async joinContext(adapter: USPlayerAdapterInstance, ctx: AudioContext, output: AudioNode): Promise<void> {
+    const inner = adapter as unknown as USPlayerAdapterInternals;
+    if (inner._audio) return;
+    await adapter.connect(); // builds their player; software audio opens no device
+    const { UsPlayerAudio, PROCESSOR_SRC } = (await import(/* @vite-ignore */ AUDIO_URL)) as UsPlayerAudioModule;
+    await loadProcessor(ctx, PROCESSOR_SRC);
+    if (this.disposed || inner._audio) return;
+    const audio = new UsPlayerAudio(inner._player);
+    // Ring sizes as in their start(): 0.2 s kept ready, room for 4 s.
+    const rate = ctx.sampleRate | 0;
+    const target = Math.max(2048, Math.round(rate * 0.2));
+    const node = new AudioWorkletNode(ctx, 'usp-audio', {
+      numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2],
+      processorOptions: { capacity: Math.max(8192, rate * 4), target },
+    });
+    node.port.onmessage = (e) => audio._onReport(e.data);
+    const gain = ctx.createGain();
+    node.connect(gain);
+    gain.connect(output);
+    Object.assign(audio, { ctx, node, gain, _target: target, _ptr: inner._player.M._usp_alloc(audio._max * 2) });
+    inner._audio = audio;
+    adapter.setScope(true); // remembered, sent to their worker with each tune
+  }
+
+  /** Take our graph down. Their own stop() would close the context, which the whole app plays on. */
+  private leaveContext(adapter: USPlayerAdapterInstance): void {
+    const inner = adapter as unknown as USPlayerAdapterInternals;
+    const audio = inner._audio;
+    if (!audio) return;
+    audio._unwatchVisibility();
+    if (inner._onResumeVisibility) document.removeEventListener('visibilitychange', inner._onResumeVisibility);
+    endWorklet(audio.node);
+    audio.gain?.disconnect();
+    inner._player.M._usp_free(audio._ptr);
+    Object.assign(audio, { ctx: null, node: null, gain: null, _ptr: 0 });
+    inner._worker?.terminate(); // one per adapter, and nothing else ends it
+  }
+
+  async play(audioContext?: AudioContext, outputNode?: AudioNode): Promise<void> {
     if (!this.adapter || !this.url) throw new Error('USBSID-Player not initialised');
     const adapter = this.adapter;
     const load = ++this.loadCount;
+    const url = this.url;
     let loaded = false;
-    this.loading = adapter.load(0, 0, this.url, () => { loaded = true; }, this.subsong + 1);
+    const start = () => adapter.load(0, 0, url, () => { loaded = true; }, this.subsong + 1);
+    // A board or ASID makes the sound itself: no graph.
+    this.loading = this.config.mode === 'off' && audioContext
+      ? this.joinContext(adapter, audioContext, outputNode ?? audioContext.destination).then(() => {
+        if (this.disposed || load !== this.loadCount) return undefined;
+        this.sendSpeed();
+        return start();
+      })
+      : start();
     await this.loading.catch((err) => { loaded = false; console.error('[USBSID-Player] load failed:', err); });
     if (this.disposed || load !== this.loadCount) return; // stopped, or a newer subsong took over
     // Their adapter only logs a failed load or a board that did not open, and plays on in silence.
@@ -134,13 +259,57 @@ export class USPlayerEngine {
       this.dispose(); // gives the board back
       throw new Error(problem);
     }
+    this.sendSpeed(); // their player exists from the first load on
     this.playing = true;
     if (this.boardLent) getSIDHardwareManager().playerStateChanged();
   }
 
   pause(): void { this.adapter?.pause(); this.playing = false; }
   resume(): void { this.adapter?.play(); this.playing = true; }
-  stop(): void { this.adapter?.stop(); this.playing = false; }
+  stop(): void { this.removeAfterProcessCallback(); this.adapter?.stop(); this.playing = false; }
+
+  /**
+   * False on a USB board: register writes carry cycle delays that it plays in real time, so a faster
+   * tune piles up in its queue (their API_WEB.md, setSpeed). ASID writes carry none.
+   */
+  hasSpeed(): boolean { return this.config.mode !== 'webusb'; }
+
+  /** Tempo multiplier; in software the pitch follows. Kept for the next tune start. */
+  setSpeed(mult: number): void {
+    if (!this.hasSpeed()) return;
+    this.speed = mult;
+    this.adapter?.setSpeed(mult);
+  }
+  private sendSpeed(): void { if (this.speed !== 1) this.adapter?.setSpeed(this.speed); }
+
+  /** Called every 20 ms while a tune is up: their player has no per-buffer callback. Software audio only. */
+  setAfterProcessCallback(cb: () => void): void {
+    this.removeAfterProcessCallback();
+    if (this.config.mode === 'off') this.tapTimer = setInterval(cb, VOICE_TAP_MS);
+  }
+  removeAfterProcessCallback(): void {
+    if (this.tapTimer !== null) clearInterval(this.tapTimer);
+    this.tapTimer = null;
+  }
+
+  /** The last 20 ms heard of each voice, 16-bit scale; null while nothing sounds or the output is hardware. */
+  readVoiceTraces(voices: number): (Int16Array | null)[] | null {
+    const adapter = this.adapter;
+    const rate = (adapter as unknown as USPlayerAdapterInternals | null)?._audio?.ctx?.sampleRate;
+    if (!adapter || !rate || !adapter.scopeLive()) return null;
+    const frames = Math.round((rate * VOICE_TAP_MS) / 1000);
+    if (this.scopeBuffer.length !== frames) this.scopeBuffer = new Float32Array(frames);
+    let any = false;
+    const traces = Array.from({ length: voices }, (_, v) => {
+      if (!adapter.scopeData(v, this.scopeBuffer)) return null;
+      any = true;
+      return Int16Array.from(this.scopeBuffer, (x) => x * 32767);
+    });
+    return any ? traces : null;
+  }
+
+  /** Their scope frames are already those at the output, so none are waiting. */
+  getBufferFrames(): number { return 0; }
 
   setSubsong(n: number): void {
     this.subsong = n;
@@ -155,8 +324,15 @@ export class USPlayerEngine {
     this.adapter?.setVoiceMute(Math.floor(voice / 3) + 1, (voice % 3) + 1, muted);
   }
 
-  /** USBSID-Player picks the model from the tune header; the chip on the board decides on hardware. */
-  setChipModel(_model: '6581' | '8580'): void {}
+  /** Software audio starts the tune again on this model; on hardware the chip on the board decides. */
+  setChipModel(model: '6581' | '8580'): void {
+    if (this.config.mode !== 'off' || model === this.config.chipModel) return;
+    this.config.chipModel = model;
+    this.forcedModel = model;
+    if (!this.url) return; // init() makes it
+    this.makeUrl();
+    if (this.playing) void this.play().catch((err) => console.error('[USBSID-Player]', err));
+  }
 
   getMetadata(): C64SIDMetadata | null {
     const info = this.adapter?.getSongInfo();
@@ -183,6 +359,7 @@ export class USPlayerEngine {
     const released = this.loading.catch(() => undefined).then(async () => {
       adapter?.stop();
       await adapter?.disconnect();
+      if (adapter) this.leaveContext(adapter);
     });
     if (this.boardLent) void getSIDHardwareManager().returnBoard(released);
     else released.catch((err) => console.warn('[USBSID-Player] release failed:', err));
