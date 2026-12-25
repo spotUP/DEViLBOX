@@ -22,8 +22,10 @@ import L_p_fme7 from '../../../../public/nes/famistudio/player-fme7.json';
 import L_p_vrc6 from '../../../../public/nes/famistudio/player-vrc6.json';
 import L_p_vrc6w from '../../../../public/nes/famistudio/player-vrc6w.json';
 import L_p_mmc5 from '../../../../public/nes/famistudio/player-mmc5.json';
+import L_p_mmc5w from '../../../../public/nes/famistudio/player-mmc5w.json';
 import L_p_s5b from '../../../../public/nes/famistudio/player-s5b.json';
 import L_p_vrc7 from '../../../../public/nes/famistudio/player-vrc7.json';
+import L_p_vrc7w from '../../../../public/nes/famistudio/player-vrc7w.json';
 import L_p_fds from '../../../../public/nes/famistudio/player-fds.json';
 import L_p_n163_1 from '../../../../public/nes/famistudio/player-n163-1.json';
 import L_p_n163_2 from '../../../../public/nes/famistudio/player-n163-2.json';
@@ -57,9 +59,9 @@ export interface FamistudioSong { /** Initial tempo accumulator (8.8; 0x600 = en
   /** Expansion chip whose channels follow the five 2A03 ones (undefined = 2A03 only). vrc6: mapper-24 player; mmc5: mapper-5
    *  player, MMC5 PCM dropped; s5b / vrc7 / n163 / fds: player-<chip>, song header carries the expansion instrument table. */ chip?: FamistudioChip
   /** N163 channel count (1, 2, 4 or 8): picks player-n163-<n>. */ n163Channels?: number
-  /** Music past 16 KB, assembled for $6000: 2A03 songs need the FME-7 player, VRC6 songs player-vrc6w; N163 songs the banked
-   *  player-n163-<n>w (famistudioPlayerName). */ fme7?: boolean
-  /** Banked N163 build: 8 KB stream banks (PRG banks 0..N163_STREAM_BANKS-1, mapped at $A000) and each channel's bank ($ff = in music). */
+  /** Music past 16 KB, assembled for $6000: 2A03 songs need the FME-7 player, VRC6 songs player-vrc6w; N163, MMC5 and
+   *  VRC7 songs the banked player-n163-<n>w / -mmc5w / -vrc7w (famistudioPlayerName). */ fme7?: boolean
+  /** Banked build: 8 KB stream banks (PRG banks 0..STREAM_BANKS-1, mapped at $A000) and each channel's bank ($ff = in music). */
   banks?: Uint8Array[]; chnBank?: number[]
   /** Furnace A-4 tuning (Hz); buildFamistudioRom retunes the player's note table to it. */ tuning?: number
   /** Furnace 2A03 clock (clockSel): the note table rounds on its grid. */ clock?: number
@@ -575,9 +577,9 @@ export function fdsWaveSynthFrames(ws: FurnaceWaveSynth, wave: (n: number) => nu
 }
 
 /** Music area (musicAddr / musicCap) of each player build, read from its public/nes/famistudio/<name>.json. */
-/** fs-n163w.cfg: PRG banks 0-11 hold channel streams, mapped at $A000 one channel at a time (player.s N163W). */
-const N163_STREAM_BANKS = 12;
-type MusicArea = Pick<FamistudioMeta, 'musicAddr' | 'musicCap' | 'dpcmAddr' | 'dpcmBanks'>;
+/** fs-n163w.cfg: PRG banks 0-11 hold channel streams, mapped at $A000 one channel at a time (player.s fs_chn_bank). */
+const STREAM_BANKS = 12;
+type MusicArea = Pick<FamistudioMeta, 'musicAddr' | 'musicCap' | 'dpcmAddr' | 'dpcmBanks' | 'bankAddr'>;
 /** Bytes the song data may use: player-fds lets music run on through the DPCM area ($C000 up) when the song has no DPCM;
  *  every other build ends its music area at or before dpcmAddr, so this is musicCap there. */
 const musicRoom = (a: MusicArea, dpcmBytes: number): number => (dpcmBytes ? Math.min(a.musicCap, a.dpcmAddr - a.musicAddr) : a.musicCap);
@@ -587,8 +589,10 @@ const PLAYER_MUSIC: Record<string, MusicArea> = {
   'player-vrc6': L_p_vrc6,
   'player-vrc6w': L_p_vrc6w,
   'player-mmc5': L_p_mmc5,
+  'player-mmc5w': L_p_mmc5w,
   'player-s5b': L_p_s5b,
   'player-vrc7': L_p_vrc7,
+  'player-vrc7w': L_p_vrc7w,
   'player-fds': L_p_fds,
   'player-n163-1': L_p_n163_1,
   'player-n163-2': L_p_n163_2,
@@ -676,7 +680,7 @@ export function furnaceToFamistudio(mIn: FurnaceModule, subsong = 0, dpcmCap = 0
   const noPhase = new Set<number>();
   // Per-note arp override at the note's own phase for instruments that lost their phase copies: kept only when the song still fits the first music area.
   let phaseArp = false;
-  let banked = false; // N163 wide build: channel streams go to 8 KB banks
+  let banked = false; // banked wide build (N163, MMC5, VRC7): channel streams go to 8 KB banks
   let dpcmBanks: readonly number[] = []; // target build's DPCM banks (FME-7 builds): 5-byte sample entries, samples past 8 KB in further banks
   const conv = (cuts: boolean, held: boolean, b: number, loop: number): FamistudioSong => {
     for (;;) {
@@ -716,10 +720,10 @@ export function furnaceToFamistudio(mIn: FurnaceModule, subsong = 0, dpcmCap = 0
     }
     // DPCM past the first build's 8 KB also moves to the wide build when that one switches DPCM banks (player-fme7).
     const toWide = (song.music.length > cap || (!!wide.dpcmBanks && song.lossy.some((l) => l.startsWith(DPCM_DROPPED)))) && wide !== first;
-    if (toWide) { // shortcut: wide builds exist for 2A03, VRC6 and N163 (banked) only; other chips drop to fit; add a player-<chip>w build when a song needs more
+    if (toWide) { // shortcut: Sunsoft 5B starts on the 24 KB build and FDS in RAM, both drop to fit; add a player-<chip>w build when a song needs more
       base = wide.musicAddr;
       cap = musicRoom(wide, song.dpcm.length);
-      banked = chip === 'n163';
+      banked = wide.bankAddr !== undefined;
       dpcmBanks = wide.dpcmBanks ?? [];
       song = conv(true, true, base, Infinity);
     }
@@ -2746,14 +2750,14 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   const waveTbl = expRecs.map((r) => { const at = p; p += (r.waves?.length ?? 0) * 2; return at; }); // N163 wave pointer tables
   const envEnd = p;
   const streamAddr: number[] = [];
-  // Banked (player-n163-<n>w): largest streams first, each into the rest of the 8 KB $8000 window, else the first $A000 bank
+  // Banked (player-n163-<n>w, player-mmc5w, player-vrc7w): largest streams first, each into the rest of the 8 KB $8000 window, else the first $A000 bank
   // with room. A stream past 8 KB (or with no bank left) stays in the window, so the music-area size check refuses the song.
   const chnBank: number[] = streams.map(() => 0xff), bankUse: number[] = [];
   if (banked) for (const c of streams.map((_, c) => c).sort((x, y) => streams[y].length - streams[x].length)) {
     const n = streams[c].length;
     if (p + n <= 0x2000) { streamAddr[c] = base + p; p += n; continue; }
     let k = bankUse.findIndex((u) => u + n <= 0x2000);
-    if (k < 0 && bankUse.length < N163_STREAM_BANKS && n <= 0x2000) k = bankUse.push(0) - 1;
+    if (k < 0 && bankUse.length < STREAM_BANKS && n <= 0x2000) k = bankUse.push(0) - 1;
     if (k < 0) { streamAddr[c] = base + p; p += n; continue; }
     chnBank[c] = k; streamAddr[c] = 0xa000 + bankUse[k]; bankUse[k] += n;
   }
@@ -2819,9 +2823,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
  *  table chip (player-s5b, player-vrc7, player-n163-<1|2|4|8>, player-fds), music at $6000 on the 24 KB builds. */
 export const famistudioPlayerName = (song: Pick<FamistudioSong, 'chip' | 'fme7' | 'n163Channels' | 'pal'>): string => {
   switch (song.chip) {
-    case 'mmc5': return 'player-mmc5';
+    case 'mmc5': case 'vrc7': return `player-${song.chip}${song.fme7 ? 'w' : ''}`;
     case 'vrc6': return (song.fme7 ? 'player-vrc6w' : 'player-vrc6') + (song.pal ? '-pal' : '');
-    case 's5b': case 'vrc7': case 'fds': return `player-${song.chip}`;
+    case 's5b': case 'fds': return `player-${song.chip}`;
     case 'n163': return `player-n163-${song.n163Channels ?? 8}${song.fme7 ? 'w' : ''}`;
     default: return (song.fme7 ? 'player-fme7' : 'player') + (song.pal ? '-pal' : '');
   }

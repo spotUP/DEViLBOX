@@ -439,11 +439,11 @@ for (const file of names) {
     const lagGuess = Math.max(0, ...song.firstNoteFrames) + FIRST_NOTE_MARGIN;
     const ticks = refEnd + lagGuess + 60;
     if (fds) { console.log(`  [INFO] Furnace FDS reference: ${refFds.flat().length} writes in ${refFds.filter((w) => w?.length).length} frames, sounding ${fdsStates(refFds, refEnd).filter((f) => f[0]).length} of ${refEnd}`); checkFdsBios(); }
-    const bankRanges: Array<[number, number]> = meta.dpcmBanks ? [[0x8000, 0x8000], [0xa000, 0xa000]] : []; // FME-7 command + value: DPCM bank at $C000
+    const bankRanges: Array<[number, number]> = !meta.dpcmBanks ? [] : song.chip === 'mmc5' ? [[0x5116, 0x5116]] : song.chip === 'vrc7' ? [[0x9000, 0x9000]] : [[0x8000, 0x8000], [0xa000, 0xa000]]; // DPCM bank at $C000: MMC5 and VRC7 register, FME-7 command + value
     const run = mesen(rom, ticks, Math.ceil(ticks / 20) + 60, (song.chip && EXP_RANGES[song.chip]) || bankRanges.length ? [...APU_RANGES, ...(song.chip ? EXP_RANGES[song.chip] ?? [] : []), ...bankRanges] : undefined, { tickAddress: fds ? meta.nmiAddr : NSFE ? meta.nsfPlayAddr : nmiOf(rom, meta), region: song.pal ? undefined : 'Ntsc', fileName: fds ? 'p.fds' : NSFE ? 'p.nsfe' : undefined, ram: RAM_RANGE ? ramAddrs() : undefined }); // FDS: $DFFA is the boot stub (NMI 3), the music NMI is nmiAddr
-    if (meta.dpcmBanks) { // FME-7 writes -> $401B pseudo write (bank at $C000), the rest of the checker sees APU writes only
+    if (meta.dpcmBanks) { // bank register writes -> $401B pseudo write (bank at $C000), the rest of the checker sees APU writes only
       let cmd = -1;
-      run.writes = run.writes.map((tick) => tick.flatMap(([a, v]): Array<[number, number]> => (a === 0x8000 ? ((cmd = v), []) : a === 0xa000 ? (cmd === 11 ? [[0x401b, v]] : []) : [[a, v]])));
+      run.writes = run.writes.map((tick) => tick.flatMap(([a, v]): Array<[number, number]> => (a === 0x5116 || a === 0x9000 ? [[0x401b, v & 0x7f]] : a === 0x8000 ? ((cmd = v), []) : a === 0xa000 ? (cmd === 11 ? [[0x401b, v]] : []) : [[a, v]])));
     }
     const s = sounding(run.writes);
     // famistudio_init runs before the first NMI marker, so the harness drops its writes; replay the ones that set APU

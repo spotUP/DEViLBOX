@@ -10,11 +10,11 @@
   "pal": false
  },
  "Byte-Sized Bop": {
-  "inputHash": "499ace53b525",
+  "inputHash": "12a7a245714f",
   "pass": true,
   "ticks": 9663,
-  "writes": 309505,
-  "expWrites": 229198,
+  "writes": 309601,
+  "expWrites": 229294,
   "diffs": 0,
   "player": "player-vrc7",
   "pal": false
@@ -110,11 +110,11 @@
   "refused": "first chip is system 241, not NES 2A03"
  },
  "carve_your_own_path": {
-  "inputHash": "721be08ab40a",
+  "inputHash": "d8dbe18421f7",
   "pass": true,
   "ticks": 27210,
-  "writes": 1778369,
-  "expWrites": 1560511,
+  "writes": 1756273,
+  "expWrites": 1538411,
   "diffs": 0,
   "player": "player-n163-8w",
   "pal": false
@@ -171,7 +171,7 @@
   "pal": true
  },
  "one_sided_love": {
-  "inputHash": "941b1db35164",
+  "inputHash": "d9557f791d52",
   "pass": true,
   "ticks": 11578,
   "writes": 144060,
@@ -614,26 +614,24 @@
   "refused": "first chip is system 152, not NES 2A03"
  },
  "delarosamazapan": {
-  "inputHash": "",
-  "pass": false,
-  "ticks": 0,
-  "writes": 0,
-  "expWrites": 0,
+  "inputHash": "86a03b378cd9",
+  "pass": true,
+  "ticks": 30372,
+  "writes": 1081640,
+  "expWrites": 837100,
   "diffs": 0,
-  "player": "player-vrc7",
-  "pal": false,
-  "refused": "song data 16540 bytes > 16384"
+  "player": "player-vrc7w",
+  "pal": false
  },
  "The Emptyness": {
-  "inputHash": "",
-  "pass": false,
-  "ticks": 0,
-  "writes": 0,
-  "expWrites": 0,
+  "inputHash": "b5294d530ad5",
+  "pass": true,
+  "ticks": 32357,
+  "writes": 371089,
+  "expWrites": 124546,
   "diffs": 0,
-  "player": "player-mmc5",
-  "pal": false,
-  "refused": "song data 23688 bytes > 16384"
+  "player": "player-mmc5w",
+  "pal": false
  },
  "Famitune1 +s5b-fixture": {
   "inputHash": "4119556ef5aa",

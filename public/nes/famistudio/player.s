@@ -41,11 +41,14 @@ FAMISTUDIO_EXP_VRC7              = 1     ; -D VRC7=1: mapper-85 (VRC7a) board, 2
 FAMISTUDIO_EXP_N163              = 1     ; -D N163=n: mapper-19 board, 2A03 + n N163 channels (player-n163-n.nes)
 FAMISTUDIO_EXP_N163_CHN_CNT      = N163
 .endif
-.ifdef N163W
-FAMISTUDIO_MUSIC_BANK_CALLBACK   = 1     ; -D N163W=1 (player-n163-<n>w.nes, fs-n163w.cfg): channel streams in 8 KB banks at $A000
+.if .defined(N163W) || .defined(MMC5W) || .defined(VRC7W)
+FAMISTUDIO_MUSIC_BANK_CALLBACK   = 1     ; -D N163W=1 / MMC5W=1 / VRC7W=1 (player-*w.nes, fs-n163w.cfg): channel streams in 8 KB banks at $A000
+PRG0 = 12                                ; PRG bank at $8000 after reset; banks 0-11 hold the streams
+.else
+PRG0 = 0
 .endif
-.ifdef FME7
-FAMISTUDIO_USE_DPCM_BANKSWITCHING = 1   ; -D FME7=1: 5-byte sample entries, byte 4 = PRG bank at $C000 (fs_fme7tab; dpcmBanks in player-*.json)
+.if .defined(FME7) || .defined(MMC5W) || .defined(VRC7W)
+FAMISTUDIO_USE_DPCM_BANKSWITCHING = 1   ; 5-byte sample entries, byte 4 = PRG bank at $C000 (fs_fme7tab; dpcmBanks in player-*.json)
 .endif
 .ifdef FDS
 FAMISTUDIO_EXP_FDS               = 1     ; -D FDS=1: disk program in RAM (fs-fds.cfg, player-fds.bin), 2A03 + FDS wave channel
@@ -62,8 +65,12 @@ FAMISTUDIO_EXP_FDS               = 1     ; -D FDS=1: disk program in RAM (fs-fds
     .byte "NES", $1a, 4, 1, $80, $10, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 24, 64 KB PRG, 8 KB PRG RAM at $6000
 .elseif .defined(VRC6)
     .byte "NES", $1a, 2, 1, $80, $10, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 24
+.elseif .defined(MMC5W)
+    .byte "NES", $1a, 8, 1, $50, $00, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 5, 128 KB PRG: 12 music stream banks
 .elseif .defined(MMC5)
     .byte "NES", $1a, 2, 1, $50, $00, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 5
+.elseif .defined(VRC7W)
+    .byte "NES", $1a, 8, 1, $50, $58, $20, 0, 0, 0, 0, 0, 0, 0 ; VRC7a as below, 128 KB PRG: 12 music stream banks
 .elseif .defined(VRC7)
     .byte "NES", $1a, 2, 1, $50, $58, $20, 0, 0, 0, 0, 0, 0, 0 ; NES 2.0, mapper 85 submapper 2 (VRC7a: $8010, audio $9010/$9030)
 .elseif .defined(N163W)
@@ -179,12 +186,12 @@ fs_reset:
 .ifdef MMC5
     lda #3
     sta $5100                   ; PRG mode 3: four 8 KB windows, the NROM layout ($E000 = $5117, last bank at power-on)
-    lda #$80
-    sta $5114                   ; ROM bank 0 at $8000 = music
-    lda #$81
+    lda #$80+PRG0
+    sta $5114                   ; ROM bank PRG0 at $8000 = music
+    lda #$81+PRG0
     sta $5115
-    lda #$82
-    sta $5116                   ; ROM bank 2 at $C000 = DPCM
+    lda #$82+PRG0
+    sta $5116                   ; ROM bank PRG0 + 2 at $C000 = DPCM
     lda #0
     sta $5101                   ; CHR mode 0: one 8 KB bank
     sta $5127
@@ -193,11 +200,11 @@ fs_reset:
     sta $5105                   ; horizontal mirroring like the NROM header
 .endif
 .ifdef VRC7
-    lda #0
-    sta $8000                   ; 8 KB banks 0-2 at $8000/$A000/$C000 = the NROM layout; $E000 is fixed to the last bank
-    lda #1
+    lda #PRG0
+    sta $8000                   ; 8 KB banks PRG0 to PRG0 + 2 at $8000/$A000/$C000 = the NROM layout; $E000 is fixed to the last bank
+    lda #PRG0+1
     sta $8010
-    lda #2
+    lda #PRG0+2
     sta $9000
 .repeat 8, i
     lda #i
@@ -1069,17 +1076,39 @@ fs_tacc_set:                    ; after famistudio_music_play: replace the engin
     lda fs_tacc+1
     sta famistudio_tempo_acc_hi
     rts
-.ifdef N163W
+.ifdef FAMISTUDIO_MUSIC_BANK_CALLBACK
 fs_chn_bank: .res 32, $ff       ; exporter-patched: PRG bank of each channel's stream; $ff = stream in the fixed $8000 window
 famistudio_music_bank_callback: ; engine hook (famistudio_advance_channel, X = channel): map the stream's bank at $A000
     lda fs_chn_bank,x
     bmi :+
+.if .defined(N163W)
     sta $e800                   ; bank < 64: bits 6-7 (CHR RAM nametables) stay 0 as at reset
+.elseif .defined(VRC7W)
+    sta $8010
+.else
+    ora #$80                    ; MMC5: bit 7 = ROM; the asl below shifts it out again
+    sta $5115
+.endif
     asl a                       ; NSF: the same 8 KB as two 4 KB pages (on the board: IRQ counter high, enable bit stays 0)
     sta $5ffa
     ora #1
     sta $5ffb
 :   rts
+.endif
+
+.if .defined(MMC5W) || .defined(VRC7W)
+famistudio_dpcm_bank_callback:   ; a = the sample's 8 KB PRG bank (14, then 13), mapped at $C000. Keeps x and y.
+.ifdef VRC7W
+    sta $9000
+.else
+    ora #$80                    ; MMC5: bit 7 = ROM; the asl below shifts it out again
+    sta $5116
+.endif
+    asl a                       ; NSF: the same 8 KB as two 4 KB pages (unmapped on the board)
+    sta $5ffc
+    ora #1
+    sta $5ffd
+    rts
 .endif
 
 .ifdef FME7
