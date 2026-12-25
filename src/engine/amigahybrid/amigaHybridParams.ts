@@ -34,7 +34,7 @@ export interface AmigaHybridConfig {
 export type HybridGroup = 'voice' | 'sample' | 'oscillator1' | 'oscillator2' | 'acid' | 'pitch' | 'amplitude' | 'filter' | 'filterEnvelope'
   | 'drive' | 'lfo' | 'sends' | 'unison' | 'phaseModulation' | 'wavetable' | 'vowel';
 
-type Unit = 'percent' | 'signedPercent' | 'pan' | 'semitones' | 'fine' | 'time' | 'cutoff' | 'acidCutoff' | 'lfoRate' | 'drive' | 'note' | 'lfoPitch' | 'width' | 'count' | 'cents' | 'cycles' | 'position' | 'signedPosition' | 'halfPosition' | 'vowel';
+type Unit = 'percent' | 'signedPercent' | 'pan' | 'semitones' | 'fine' | 'time' | 'cutoff' | 'acidCutoff' | 'acidDecay' | 'lfoRate' | 'drive' | 'note' | 'lfoPitch' | 'width' | 'count' | 'cents' | 'cycles' | 'position' | 'signedPosition' | 'halfPosition' | 'vowel';
 
 export interface HybridParam {
   /** Byte in the patch. */
@@ -143,11 +143,10 @@ export const HYBRID_PARAMS: Readonly<Record<HybridKind, readonly HybridParam[]>>
     knob(13, 'cutoff', 'Cutoff', 'acid', 'acidCutoff', 128),
     knob(14, 'resonance', 'Resonance', 'acid'),
     knob(15, 'envelopeModulation', 'Envelope Modulation', 'acid'),
-    knob(16, 'filterDecay', 'Decay', 'acid', 'time'),
+    knob(16, 'filterDecay', 'Decay', 'acid', 'acidDecay'),
     knob(17, 'accent', 'Accent', 'acid'),
     onOff(21, 0, 'oversampling', 'Oversampling', 'acid'),
     knob(19, 'drive', 'Drive', 'drive', 'percent', 255),
-    knob(20, 'accentDrive', 'Accent Drive', 'drive'),
   ],
   3: SUBTRACTIVE,
 };
@@ -328,11 +327,9 @@ export const hybridMixRate = (period: number): number => PAULA_HZ / period;
 const slicesPerSecond = (period: number): number => (hybridMixRate(period) * (period === 161 ? 14 / 440 : 18 / 572));
 /** Time of a full envelope or glide stage. */
 export const hybridSeconds = (byte: number, period: number): number => (1 + Math.round(9000 * (byte / 255) ** 2)) / slicesPerSecond(period);
-/** Coefficient of the acid ladder for a cutoff position 0 to 255. */
-export const hybridCutoffStep = (position: number): number => 2 ** ((Math.min(255, Math.max(0, position)) - 255) / 32);
-/** Frequency the acid voice's cutoff shows. */
-export const hybridAcidCutoffHz = (position: number, period: number): number =>
-  (hybridMixRate(period) / Math.PI) * Math.asin(hybridCutoffStep(position) / 2);
+/** The acid voice's cutoff in octaves above 200 Hz, its lowest frequency, and the time constant of its decay in seconds. */
+export const hybridAcidOctaves = (cutoff: number): number => (5324 + (cutoff * 24110) / 256) / 8192;
+export const hybridAcidDecay = (byte: number): number => 0.03 * 100 ** (byte / 255);
 /** Highest position of the state variable filter: 12.1 kHz at period 124. */
 export const HYBRID_FILTER_TOP = 298;
 /** Filter position of a cutoff byte: 32 steps per octave up to 232, then about 11, so that 255 is the top. */
@@ -340,7 +337,7 @@ export const hybridFilterPosition = (byte: number): number => (byte <= 232 ? byt
 /** Centre frequency of the state variable filter; position 255 is a sixth of the mix rate. */
 export const hybridCutoffHz = (position: number, period: number): number => {
   const at = Math.min(HYBRID_FILTER_TOP, Math.max(0, position));
-  return at <= 255 ? hybridAcidCutoffHz(at, period) : (hybridMixRate(period) / 6) * 2 ** ((at - 255) / 32);
+  return at <= 255 ? (hybridMixRate(period) / Math.PI) * Math.asin(2 ** ((at - 255) / 32) / 2) : (hybridMixRate(period) / 6) * 2 ** ((at - 255) / 32);
 };
 export const hybridLfoHz = (byte: number): number => 0.05 * 512 ** (byte / 255);
 export const hybridDrive = (byte: number): number => 32 ** (byte / 255);
@@ -366,12 +363,13 @@ export function hybridValueText(def: HybridParam, value: number, period: number)
     case 'pan': return v === 128 ? 'Centre' : v < 128 ? `L ${Math.round((1 - v / 128) * 100)}%` : `R ${Math.round(((v - 128) / 127) * 100)}%`;
     case 'semitones': return plus(v, String(v));
     case 'fine': return plus(v, `${((v / 64) * 100).toFixed(0)} ct`);
-    case 'time': {
-      const ms = hybridSeconds(v, period) * 1000;
+    case 'time':
+    case 'acidDecay': {
+      const ms = (def.unit === 'acidDecay' ? hybridAcidDecay(v) : hybridSeconds(v, period)) * 1000;
       return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : ms >= 10 ? `${Math.round(ms)} ms` : `${ms.toFixed(1)} ms`;
     }
     case 'cutoff': return hertz(hybridCutoffHz(hybridFilterPosition(v), period));
-    case 'acidCutoff': return hertz(hybridAcidCutoffHz(v, period));
+    case 'acidCutoff': return hertz(200 * 2 ** hybridAcidOctaves(v));
     case 'lfoRate': return hertz(hybridLfoHz(v));
     case 'drive': return `x${hybridDrive(v).toFixed(1)}`;
     case 'note': return v ? noteName(v) : 'None';

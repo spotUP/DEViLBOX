@@ -142,7 +142,6 @@ A byte with bits holds several switches: write all of them at once.
 - 11: Accent (acid)
 - 12: Slide Time (pitch)
 - 13: Drive (drive)
-- 14: Accent Drive (drive)
 - 15 bit 0: Oversampling (acid)
 
 ### Song effects

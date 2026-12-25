@@ -514,60 +514,74 @@ input. With drive the loop is entered with the first sample read.
         bne.s   .loop           ; 0
 ```
 
-### 5.6 Acid voice: one oscillator and a 4-pole ladder with saturation: 46 cycles
+### 5.6 Acid voice: one oscillator and a 4-pole ladder with saturation: 55 cycles
 
 ```
-; a6 step, d1 phase, d4 = 16, d2 index one sample ahead, a0 wave, a3 saturation table
-; a1, d5, d6, d7 the four stages
-.loop   move.w  (a0,d2.l*2),d0  ; 1
-        muls.w  12(a5),d0       ; 2  level into the saturation
-        move.l  d7,d3           ; 1
-        muls.l  (a5),d3         ; 2  resonance
-        sub.l   d3,d0           ; 1
-        swap    d0              ; 1
-        add.l   a6,d1           ; 1
-        move.l  d1,d2           ; 1
-        lsr.l   d4,d2           ; 1
-        lsr.w   #5,d2           ; 1  next index, fills the wait for d0
-        move.l  (a3,d0.w*4),d0  ; 1  saturation table, 4096 entries
-        move.l  d0,d3           ; 1
-        sub.l   a1,d3           ; 1  stage 1; g is 4(a5), x 65536
-        muls.l  4(a5),d3        ; 2
-        asr.l   d4,d3           ; 1
-        adda.l  d3,a1           ; 1
-        move.l  a1,d3           ; 1
-        sub.l   d5,d3           ; 1  stage 2
-        muls.l  4(a5),d3        ; 2
-        asr.l   d4,d3           ; 1
-        add.l   d3,d5           ; 1
-        move.l  d5,d3           ; 1
-        sub.l   d6,d3           ; 1  stage 3
-        muls.l  4(a5),d3        ; 2
-        asr.l   d4,d3           ; 1
-        add.l   d3,d6           ; 1
-        move.l  d6,d3           ; 1
-        sub.l   d7,d3           ; 1  stage 4
-        muls.l  4(a5),d3        ; 2
-        asr.l   d4,d3           ; 1
-        add.l   d3,d7           ; 1
-        move.l  d7,d3           ; 1
-        move.w  d3,d0           ; 1
-        muls.w  8(a5),d3        ; 2  left gain
-        muls.w  10(a5),d0       ; 2  right gain
-        add.l   d3,(a2)+        ; 1
-        add.l   d0,(a2)+        ; 1
-        cmpa.l  a4,a2           ; 1
-        bne.s   .loop           ; 0
+; a6 step, d1 phase, d4 = 15, d2 index one sample ahead, a0 wave, a3 saturation table
+; a1, d5, d6, d7 the four stages, the last one with four more bits
+; a5 what moves from run to run: the steps of the four stages, the feedback
+.loop   move.w  (a0,d2.l*2),d0      ; 1
+        muls.w  hv_drive(a5),d0     ; 2
+        sub.l   hv_phase2(a5),d0    ; 1
+        move.l  d0,d3               ; 1
+        asr.l   #6,d3               ; 1
+        add.l   d3,hv_phase2(a5)    ; 1
+        move.l  d7,d3               ; 1
+        muls.l  16(a5),d3           ; 2
+        sub.l   d3,d0               ; 1
+        swap    d0                  ; 1
+        move.w  d0,d3               ; 1
+        add.w   #4096,d3            ; 1
+        cmp.w   #8192,d3            ; 1
+        bcc.w   .clip               ; 1
+        add.l   a6,d1               ; 1
+        move.l  d1,d2               ; 1
+        lsr.l   d4,d2               ; 1
+        lsr.l   #6,d2               ; 1
+        move.l  (a3,d0.w*4),d0      ; 1
+        sub.l   a1,d0               ; 1
+        muls.l  (a5),d0             ; 2
+        asr.l   d4,d0               ; 1
+        adda.l  d0,a1               ; 1
+        move.l  a1,d3               ; 1
+        sub.l   d5,d3               ; 1
+        muls.l  4(a5),d3            ; 2
+        asr.l   d4,d3               ; 1
+        add.l   d3,d5               ; 1
+        move.l  d5,d3               ; 1
+        sub.l   d6,d3               ; 1
+        muls.l  8(a5),d3            ; 2
+        asr.l   d4,d3               ; 1
+        add.l   d3,d6               ; 1
+        move.l  d6,d3               ; 1
+        lsl.l   #4,d3               ; 1
+        sub.l   d7,d3               ; 1
+        muls.l  12(a5),d3           ; 2
+        asr.l   d4,d3               ; 1
+        add.l   d3,d7               ; 1
+        move.l  d7,d3               ; 1
+        asr.l   #4,d3               ; 1
+        move.w  d3,d0               ; 1
+        muls.w  hv_left(a5),d3      ; 2
+        muls.w  hv_right(a5),d0     ; 2
+        add.l   d3,(a2)+            ; 1
+        add.l   d0,(a2)+            ; 1
+        cmpa.l  a4,a2               ; 1
+        bne.w   .loop               ; 0
 ```
 
-45 cycles as before. The first draft had no place for the drive of section 9.4;
-one `swap` in place of two shifts and stages that keep two bits of room (24000
-for 6000, so the output shift goes) pay for its multiplication. No clamp is
-needed before the table: with the oscillator at 8192 at most, the drive at 0.75
-at most, the table output at 24000 at most and the resonance factor at 3686 of
-65536 at most, the table input stays inside its 4096 entries (tested for all
-65536 pairs). The table is 24000 tanh(16 i / 4500) since 2026-12-24.
-This is a new ladder (Q6), not the device ladder `SYNTH_LADDER_DEV`.
+The filter has the response of DB303: every stage has its own step and the
+first is slower than the others, a high pass in front of the ladder
+(`hv_phase2`) takes away the lowest bass, and the feedback is found per cutoff
+(`tab_acid`, or `tab_acidtwice` with oversampling, 16 rows per octave over six
+octaves, made by `tools/amiga-hybrid-tables.py`). The steps, the feedback and
+the level move to their new values in four runs per slice. The table is 24000
+tanh(16 i / 4500), and the place in it is checked, because the ringing can
+reach its ends; the check is never taken for a normal patch.
+
+Until 2026-12-25 this was a plainer ladder with equal stages (46 cycles) and
+byte 20 was its Accent Drive. The owner chose the new voice as the only one;
+the old one is deleted. Step 6 and its notes below describe the old one.
 
 ### 5.7 Sends
 
@@ -911,16 +925,16 @@ oscillator 2 has a fixed square. Design choice of mine.
 |------|-----------|
 | 12 | wave: 0 saw, 1 square |
 | 13 | cutoff |
-| 14 | resonance: about 212 is the edge of oscillation, 255 is 1.2 times it (the saturation holds the level) |
-| 15 | envelope modulation, 32 steps per octave |
+| 14 | resonance, as in a 303: it never reaches the edge of oscillation; the filter rings longest at a high cutoff |
+| 15 | envelope modulation; the envelope swings the cutoff around the value of byte 13, as in a 303 |
 | 16 | decay: time until under 1 % is left, exponential |
 | 17 | accent amount: loudness and cutoff |
 | 18 | slide time: time until under 1 % of the distance is left, exponential; 20 is 62 ms, as in a 303 |
 | 19 | drive (level into the saturation) |
-| 20 | accent drive: 0 an accent is louder by the same share all through the note; 255 it starts with twice that share and ends with none, and drives the saturation up to 1.8 times as hard, both along the filter envelope |
-| 21 | bit 0: oversampling, the ladder runs twice per sample; the other bits are 0 |
+| 20 | not used: ignored (Accent Drive until 2026-12-25), written as 0 |
+| 21 | bit 0: oversampling, the ladder runs twice per sample. Bit 1 is ignored (some files of 2026-12-25 have it set); the other bits are 0 |
 
-Bytes 20 and 21 exist since 2026-12-25. Files from before hold 0 there and sound as they did, sample for sample.
+Files with byte 20 or bit 1 of byte 21 set still load. Acid patches from before 2026-12-25 play with the new voice and sound different.
 Accent and slide per note come from pattern command 0x12.
 
 ### 9.5 Effect block, 32 bytes, parameter numbers 0x80 to 0x9F
@@ -998,12 +1012,12 @@ here is measured.
 | Synth, one oscillator, filter | 34 | calculated | 1.95 % | 1.50 % |
 | Synth, two oscillators, filter | 42 | calculated | 2.40 % | 1.85 % |
 | Synth, pulse plus second oscillator, filter | 46 | calculated | 2.63 % | 2.03 % |
-| Acid | 46 | calculated | 2.63 % | 2.03 % |
-| Acid, oversampling | 88 | calculated | 5.03 % | 3.88 % |
+| Acid | 55 | calculated | 3.15 % | 2.42 % |
+| Acid, oversampling | 97 | calculated | 5.55 % | 4.28 % |
 | Add: drive | 9 | calculated | 0.51 % | 0.40 % |
 | Add: first send (keep the mono result 1, send 5) | 6 | calculated | 0.34 % | 0.26 % |
 | Add: first send on a sample voice without filter (it leaves its direct loop) | 8 | calculated | 0.46 % | 0.35 % |
-| Add: first send on an acid voice (its loop writes mono, then the gain-only post loop runs) | 7 | calculated | 0.40 % | 0.31 % |
+| Add: first send on an acid voice (its loop writes mono, then the gain-only post loop runs) | 11 | calculated | 0.63 % | 0.48 % |
 | Add: each further send | 5 | calculated | 0.29 % | 0.22 % |
 | Add: vowel filter, each side | 46 | calculated | 2.63 % | 2.03 % |
 | Add: control work, every active voice without filter | 6 | estimate until step 2 | 0.34 % | 0.26 % |
@@ -1061,7 +1075,7 @@ toward the first figure.
 |------|----------|----------|
 | 14-bit, no effects, synth voices (two oscillators, filter) | 27 / 18 | 36 / 24 |
 | 14-bit, no effects, synth voices (two oscillators, filter), pitch moves every slice | 26 / 17 | 34 / 22 |
-| 14-bit, no effects, acid voices | 26 / 17 | 34 / 22 |
+| 14-bit, no effects, acid voices | 22 / 14 | 30 / 19 |
 | 14-bit, no effects, interpolated sample voices | 59 / 39 | 78 / 51 |
 | 14-bit, no effects, plain sample voices | 93 / 60 | 122 / 80 |
 | 14-bit, all four send effects, synth voices each with one send | 23 / 14 | 30 / 19 |
@@ -1081,8 +1095,8 @@ Two whole songs, as examples (14-bit, calculated):
 | Song | Cycles | 28604 Hz | 22030 Hz |
 |------|--------|----------|----------|
 | Demo soundtrack: 4 synth voices with a delay send, 4 plain sample voices, delay 1 | 437.25 | 25.0 % (37.5 % times 1.5) | 19.3 % (28.9 %) |
-| Competition song: 8 synth and 2 acid voices each with one send, 8 interpolated sample voices each with one send, all four effects | 1185.5 | 67.8 % (101.7 % times 1.5) | 52.2 % (78.4 %) |
-| The same competition song, the pitch of all 8 synth voices moves every slice | 1209.5 | 69.2 % (103.8 % times 1.5) | 53.3 % (80.0 %) |
+| Competition song: 8 synth and 2 acid voices each with one send, 8 interpolated sample voices each with one send, all four effects | 1211.5 | 69.3 % (104.0 % times 1.5) | 53.4 % (80.1 %) |
+| The same competition song, the pitch of all 8 synth voices moves every slice | 1235.5 | 70.7 % (106.0 % times 1.5) | 54.5 % (81.7 %) |
 
 ### 11.5 Other targets
 
@@ -1121,8 +1135,8 @@ so upper bounds). Not measured; DEViLBOX shows these targets as "estimated".
 | Frozen, two sides, sends (then each send, twice) | 43 | 156 | 368 | 382 |
 | Synth, two oscillators, filter | 42 | 157 | 354 | 363 |
 | Synth, pulse plus second oscillator, filter | 46 | 165 | 372 | 382 |
-| Acid | 46 | 196 | 448 | 454 |
-| Acid, oversampling | 88 | 359 | 831 | 845 |
+| Acid | 55 | 209 | 481 | 494 |
+| Acid, oversampling | 97 | 373 | 855 | 871 |
 | Add: drive | 9 | 31 | 60 | 65 |
 | Add: first send (keep the mono result 1, send 5) | 6 | 24 | 55 | 58 |
 | Add: each further send | 5 | 21 | 49 | 51 |
@@ -1235,7 +1249,8 @@ taken and each can still change without touching an inner loop:
 
 1. Cutoff byte: 32 steps per octave up to 232 (2.9 kHz), then about 11 per octave
    to 12.1 kHz at 255 (since 2026-12-24; before, 4767 Hz was the top). The acid
-   voice keeps 32 steps per octave and 4767 Hz.
+   voice kept 32 steps per octave and 4767 Hz until 2026-12-25; now
+   `tab_acid` reaches six octaves from 200 Hz.
 2. Resonance: low pass Q of about 2.8 at most. More would cost one bit of
    precision in the filter.
 3. Volume is linear; pan is a linear balance with unity on both sides in the

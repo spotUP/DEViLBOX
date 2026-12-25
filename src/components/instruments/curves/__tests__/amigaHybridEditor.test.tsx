@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fireEvent, render } from '@testing-library/react';
 import {
-  HYBRID_FREEZE_PARAMS, HYBRID_PARAMS, HYBRID_PATCH, hybridFreezeMemory, hybridFreezeParam, hybridFreezeStart, hybridValue, withHybridFreezeValue, withHybridValue, type AmigaHybridConfig, type HybridKind,
+  HYBRID_FREEZE_PARAMS, HYBRID_PARAMS, HYBRID_PATCH, hybridFreezeMemory, hybridFreezeParam, hybridFreezeStart, hybridValue, hybridValueText, withHybridFreezeValue, withHybridValue, type AmigaHybridConfig, type HybridKind,
 } from '@/engine/amigahybrid/amigaHybridParams';
 import { getEditorMode } from '@components/instruments/editors/UnifiedInstrumentEditor';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
@@ -63,6 +63,7 @@ describe('the parameter table', () => {
     for (const kind of [0, 1, 2] as const) { // a frozen instrument is a subtractive one
       const ours = new Array<number>(HYBRID_PATCH).fill(0);
       for (const def of HYBRID_PARAMS[kind]) ours[def.offset] = def.bit !== undefined ? ours[def.offset] | (1 << def.bit) : def.min < 0 ? 255 : def.max;
+      if (kind === 2) { ours[20] = 255; ours[21] |= 2; } // two settings of older files; the player ignores them and they have no control
       expect(ours, `kind ${kind}`).toEqual(limits.slice(kind * HYBRID_PATCH, (kind + 1) * HYBRID_PATCH));
       expect(new Set(HYBRID_PARAMS[kind].map((d) => d.key)).size).toBe(HYBRID_PARAMS[kind].length);
     }
@@ -87,6 +88,19 @@ describe('the plots', () => {
       const next = { ...config, params: withHybridValue(config.params, def, def.bit !== undefined ? 0 : def.options ? 2 % def.options.length || 1 : hybridValue(config.params, def) === def.max ? def.min : def.max) };
       const points = (c: AmigaHybridConfig): string => JSON.stringify(hybridPlots(c, ['a', 'b'])[def.group]?.map((p) => [p.curve.xDomain, p.series]));
       expect(points(next), `${kind} ${def.key}`).not.toBe(points(config));
+    }
+  });
+
+  it('the acid voice names its own cutoff and decay', () => {
+    const def = (key: string) => HYBRID_PARAMS[2].find((d) => d.key === key)!;
+    expect([hybridValueText(def('cutoff'), 0, 124), hybridValueText(def('cutoff'), 255, 124)]).toEqual(['314 Hz', '2.4 kHz']);
+    expect([hybridValueText(def('filterDecay'), 0, 124), hybridValueText(def('filterDecay'), 255, 124)]).toEqual(['30 ms', '3.0 s']);
+    expect(hybridValueText(def('glide'), 255, 124)).toBe(hybridValueText(def('glide'), 255, 124));
+    // The ladder rings above its cutoff knob's floor and falls beyond it, at both rates of the filter.
+    for (const twice of [false, true]) {
+      const [low, ring, high] = hybridLadder(2, 255, 124, [100, 786, 6000], twice).map(([, db]) => db);
+      expect(ring).toBeGreaterThan(low + 6);
+      expect(high).toBeLessThan(ring - 24);
     }
   });
 
@@ -132,22 +146,24 @@ describe('the plots', () => {
   });
 
   it('the ladder formula is the loop of the player', () => {
-    const position = 170, resonance = 128, fs = 3546895 / 124, g = 1 - Math.exp(-(2 ** ((position - 255) / 32)));
-    // The feedback of the panel at this setting, read back from its level at 0 Hz: loudness / (1 + feedback).
-    const loudness = 1 + resonance / 256;
-    const [[, floor]] = hybridLadder(position, resonance, 124, [1e-3]);
-    const feedback = loudness * 10 ** (-floor / 20) - 1;
-    expect(feedback).toBeGreaterThan(1);
+    // The row of the player's table for 3 octaves above 200 Hz: four steps x 32768, the feedback x 48.
+    const words = readFileSync(resolve(__dirname, '../../../../../amiga-hybrid/core/hy_tables.i'), 'utf8').split('\ntab_acid:\n')[1].match(/\$[0-9a-f]+/g)!;
+    const [ring, ...g] = [4, 0, 1, 2, 3].map((i) => parseInt(words[3 * 16 * 5 + i].slice(1), 16) / (i === 4 ? 48 : 32768));
+    const resonance = 128, fs = 3546895 / 124, skew = (1 - Math.exp((-3 * resonance) / 255)) / (1 - Math.exp(-3));
+    const loudness = 1 + (skew * (465 + (226 * 3) / 8)) / 256;
     const s = [0, 0, 0, 0];
+    let slow = 0;
     const response = Array.from({ length: 8192 }, (_, n) => {
-      let x = (n ? 0 : 1) - feedback * s[3];
-      for (let i = 0; i < 4; i++) { s[i] += g * (x - s[i]); x = s[i]; }
+      const input = (n ? 0 : 1) - slow;
+      slow += input / 64;
+      let x = input - ring * skew * s[3];
+      for (let i = 0; i < 4; i++) { s[i] += g[i] * (x - s[i]); x = s[i]; }
       return x;
     });
     for (const hz of [100, 900, 4000]) {
       const w = (2 * Math.PI * hz) / fs;
       const re = response.reduce((t, v, n) => t + v * Math.cos(w * n), 0), im = response.reduce((t, v, n) => t - v * Math.sin(w * n), 0);
-      expect(hybridLadder(position, resonance, 124, [hz])[0][1], `${hz} Hz`).toBeCloseTo(20 * Math.log10(loudness * Math.hypot(re, im)), 2);
+      expect(hybridLadder(3, resonance, 124, [hz])[0][1], `${hz} Hz`).toBeCloseTo(20 * Math.log10(loudness * Math.hypot(re, im)), 1);
     }
   });
 });

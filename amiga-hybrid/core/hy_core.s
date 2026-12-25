@@ -168,10 +168,8 @@ pa_decay        equ     16
 pa_accent       equ     17
 pa_slide        equ     18
 pa_drive        equ     19
-pa_accentdrive  equ     20              ; an accent is a burst: louder and more driven
 pa_switches     equ     21
 SW_TWICE        equ     0               ; oversampling: the ladder twice per sample
-ACCENT_DECAY    equ     36              ; longest decay of an accented note, 0.2 s
 NOTE_ACCENT     equ     0               ; bits of the high byte of hy_note_on's d2
 NOTE_SLIDE      equ     1
 
@@ -215,10 +213,10 @@ hv_pitch        rs.l    1               ; the pitch hv_step was made for
 hv_lfo          rs.l    1               ; phase
 hv_amp          rs.b    en_sizeof
 hv_fenv         rs.b    en_sizeof
-hv_low          rs.l    1               ; filter states; acid voice: hv_ladder and
-hv_band         rs.l    1               ; hv_ladderstep at the end of this slice
+hv_low          rs.l    1               ; filter states
+hv_band         rs.l    1
 hv_kind         rs.w    1               ; 0 = no instrument yet, else kind + 1
-hv_type         rs.w    1               ; filter type of this slice
+hv_type         rs.w    1               ; filter type of this slice, or ACID_STAGES
 hv_level2       rs.w    1               ; oscillator 2, 0-128
 hv_glidefrom    rs.w    1               ; pitch above the note when it started
 hv_glidenow     rs.w    1               ; and in this slice
@@ -227,8 +225,8 @@ hv_glide        rs.l    1               ; ENV_FULL to 0
 hv_penv         rs.l    1               ; pitch envelope, ENV_FULL to 0
 hv_width        rs.l    1               ; pulse width, 2^32 = a cycle
 hv_seed         rs.l    1               ; noise
-hv_ladder       rs.l    1               ; acid voice, read by its loop: resonance,
-hv_ladderstep   rs.l    1               ; step of the stages,
+hv_fg           rs.l    1               ; filter: coefficient G of this run
+hv_ladderstep   rs.l    1               ; acid voice: 0 = a new note, no hc_now yet
 hv_laddergains  rs.w    2               ; left and right gain,
 hv_ladderdrive  rs.w    1               ; level into the saturation
 hv_instrument   rs.w    1               ; the one in hv_patch, from 1; 0 = none
@@ -265,17 +263,26 @@ KIND_FROZEN     equ     4               ; hy_freeze.s, best-ever plan step 8
 hv_table1       equ     hv_sample
 ; the acid voice has no pulse width: the charge of its accents, 0 to ENV_FULL
 hv_charge       equ     hv_width
-; and no second oscillator: how much louder its accent is in this slice, x 256
-hv_accentgain   equ     hv_level2
+ACID_STAGES     equ     -1              ; hv_type: hv_stages are those of the ladder
+ACID_ROW        equ     10              ; bytes, tab_acid
+ACID_TOP        equ     6*8192-1
+; Six longwords its loops read from hc_now, and the same six at the end of this
+; slice; hv_lfo is what the note has lost of its level, 0 to ENV_FULL.
+                rsreset
+hc_steps        rs.l    4               ; stages 1 to 4, x 32768
+hc_ring         rs.l    1               ; feedback x 48
+hc_level        rs.l    1               ; loudness x 256
+hc_sizeof       rs.b    0
+hc_next         equ     hv_uphase
+hc_now          equ     hv_ustep
 hv_phase1       equ     hv_pos          ; 2^32 = a cycle; phase 2 comes next
 hv_phase2       equ     hv_frac
 hv_step1        equ     hv_step
 hv_table2       equ     hv_end
 hv_step2        equ     hv_loop
 
-; the other voices have no ladder: their filter loops read these two at 96(a5)
-; and 100(a5), a5 = hv_gainl
-hv_fg           equ     hv_ladder       ; coefficient G of this run
+; the other voices have no ladder: their filter loops read hv_fg and this one at
+; 96(a5) and 100(a5), a5 = hv_gainl
 hv_fk           equ     hv_ladderstep   ; damping x 256
 hv_runs         equ     hv_laddergains  ; runs of this slice after this one
 hv_run          equ     hv_laddergains+2 ; samples in a run
@@ -740,6 +747,18 @@ hy_note_on:
         tst.w   d4
         bne.w   .exit                   ; slide: envelopes, phase and ladder go on
         bsr.w   mix_note                ; step 9: starts the ducker
+        cmp.w   #KIND_ACID,hv_kind(a1)
+        bne.s   .fresh
+        tst.w   hv_on(a1)
+        beq.s   .fresh
+        cmp.w   #ACID_STAGES,hv_type(a1)
+        bne.s   .fresh
+        move.l  d1,hv_penv(a1)          ; the real one starts only its envelopes
+        move.l  d0,hv_lfo(a1)
+        move.l  d0,hv_amp+en_level(a1)
+        move.w  #1,hv_amp+en_stage(a1)
+        bra.w   .exit
+.fresh  move.w  d0,hv_type(a1)
         move.l  d1,hv_penv(a1)
         move.l  d0,hv_pos(a1)
         move.l  d0,hv_frac(a1)
@@ -1359,6 +1378,7 @@ fade:
 ; share of what is left. Uses d3/d4/a4
 fall:
         lea     tab_fall(pc),a4
+fall_by:
         move.w  (a4,d1.l*2),d1
         move.l  (a0),d4
         move.l  d4,d3
@@ -1425,8 +1445,8 @@ control:
         beq.w   .exit
 
 ; level x volume x pan. Full level is 2048, or 8192 after a filter without
-; drive, whose loop leaves two bits of room, or 1024 for the acid voice, whose
-; accent can double it.
+; drive, whose loop leaves two bits of room, or 1024 for the acid voice, which
+; hc_level makes louder.
         clr.w   d0
         swap    d0
         move.w  d0,d1
@@ -2290,9 +2310,21 @@ unison_fold:
         rts
 
 ; The rest of the control work of an acid voice: accent, pitch and slide, then
-; what its loop reads from hv_ladder on.
-; a2 voice, a4 tab_env, a5 patch -> d0 = 1; uses d0-d2/d4-d5/a0
+; hc_next, what its loops read at the end of this slice.
+; a2 voice, a5 patch -> d0 = 1; uses d0-d6/a0-a1/a4
 acid_control:
+        moveq   #ACID_STAGES,d1
+        cmp.w   hv_type(a2),d1
+        beq.s   .samefilter             ; else a slide came from another kind
+        move.w  d1,hv_type(a2)
+        moveq   #0,d0
+        move.l  d0,hv_stages(a2)
+        move.l  d0,hv_stages+4(a2)
+        move.l  d0,hv_stages+8(a2)
+        move.l  d0,hv_stages+12(a2)
+        move.l  d0,hv_phase2(a2)
+        move.l  d0,hv_ladderstep(a2)
+.samefilter
         moveq   #0,d0
         move.b  pa_drive(a5),d0
         lea     tab_ladderdrive(pc),a0
@@ -2333,144 +2365,156 @@ acid_control:
         move.l  a0,hv_table1(a2)
 .samepitch
 
-; cutoff + envelope x amount + accent -> step of the stages and resonance
+; The laws of DB303 (docs/SYNTH_TB303.md), so that a byte / 255 is its knob.
+; Cutoff in 1/8192 octaves above 200 Hz, which is also its lowest. An accented
+; note always has the shortest decay, 30 ms.
         moveq   #0,d1
         move.b  pa_decay(a5),d1
         tst.w   hv_accent(a2)
         beq.s   .decay
-        cmp.w   #ACCENT_DECAY,d1
-        bls.s   .decay
-        moveq   #ACCENT_DECAY,d1
+        moveq   #1,d1
 .decay  moveq   #0,d0
-        move.b  pa_cutoff(a5),d0
-        lsl.l   #8,d0                   ; 256 = one step of the tables
         moveq   #0,d2
         lea     hv_penv(a2),a0
-        bsr.w   fall                    ; d4 the level, 0-32767
-        move.b  pa_envmod(a5),d2
-        mulu.w  d4,d2
-        lsr.l   #7,d2
-        add.l   d2,d0
+        lea     tab_acidfall(pc),a4
+        bsr.w   fall_by                 ; d4.w the envelope, 0-32767
 
-; How loud: an accent adds a constant share, or with Accent Drive a burst that
-; falls with the envelope, up to twice as large, and drives the saturation up to
-; 1.8 times as hard. The gains, the ladder's input: 48000 x 4608 + 8192 x 5532
-; stays below 4096 x 65536, the end of tab_ladder.
-        move.l  d0,-(sp)
+; Accents charge a capacitor from the envelope, slower at high resonance.
         moveq   #0,d5
         move.b  pa_resonance(a5),d5
-        add.w   #256,d5                 ; 256-511
-        moveq   #0,d1
-        tst.w   hv_accent(a2)
-        beq.s   .soft
-        move.b  pa_accentdrive(a5),d1
-        move.w  d1,d2
-        lsr.w   #7,d2
-        add.w   d2,d1                   ; 0-256
-        move.w  d1,d2
-        mulu.w  d4,d2
-        move.l  d2,d0
-        lsr.l   #8,d0
-        mulu.w  #410,d0                 ; 0.8 x 512
-        lsr.l   #8,d0
-        mulu.w  hv_ladderdrive(a2),d0
-        swap    d0
-        add.w   d0,hv_ladderdrive(a2)
-        moveq   #14,d0
-        lsr.l   d0,d2                   ; 0-511
-        neg.w   d1
-        add.w   #256,d1
-        add.w   d2,d1
+        lea     tab_acidskew(pc),a0
+        lea     (a0,d5.l*4),a0
+        move.w  (a0)+,d5                ; the feedback of this knob x 65535
         moveq   #0,d0
-        move.b  pa_accent(a5),d0
-        mulu.w  d0,d1
-        lsr.l   #8,d1
-.soft   move.w  d1,hv_accentgain(a2)
-        move.w  d1,d4
-        movem.w hv_gainl(a2),d1-d2      ; resonance takes the bass away: up to
-        mulu.w  d5,d1                   ; twice as loud for it, see .acidsend
-        lsr.l   #8,d1
-        mulu.w  d5,d2
-        lsr.l   #8,d2
-        move.w  d1,d0
-        mulu.w  d4,d0
-        lsr.l   #8,d0
-        add.w   d0,d1
-        move.w  d2,d0
-        mulu.w  d4,d0
-        lsr.l   #8,d0
-        add.w   d0,d2
-        movem.w d1-d2,hv_laddergains(a2)
-        move.l  (sp)+,d0
-
-; An accent charges a capacitor from the envelope in 18 ms; it empties in 0.14 s,
-; so accents close to each other climb. Up to two octaves at full resonance.
-        move.l  hv_charge(a2),d1
         moveq   #0,d2
         tst.w   hv_accent(a2)
         beq.s   .plain
+        move.b  pa_accent(a5),d0
         move.l  hv_penv(a2),d2
-.plain  sub.l   d1,d2
-        ble.s   .leak
-        asr.l   #4,d2
-        bra.s   .charged
-.leak   asr.l   #7,d2
-.charged
+.plain  move.l  hv_charge(a2),d1
+        sub.l   d1,d2
+        swap    d2
+        muls.w  (a0),d2
         add.l   d2,d1
+        bpl.s   .charged
+        moveq   #0,d1
+.charged
         move.l  d1,hv_charge(a2)
-        swap    d1                      ; 0-32767
-        moveq   #0,d2
-        move.b  pa_accent(a5),d2
-        mulu.w  d5,d2
-        lsr.l   #3,d2
-        mulu.w  d1,d2
-        moveq   #15,d1
-        lsr.l   d1,d2
+        swap    d1
+        mulu.w  d1,d0
+        moveq   #10,d1
+        lsr.l   d1,d0                   ; an octave at 255
+
+        moveq   #0,d1
+        move.b  pa_cutoff(a5),d1
+        move.w  d1,d2
+        mulu.w  #24110,d2               ; 2.93 octaves
+        lsr.l   #8,d2
         add.l   d2,d0
-        cmp.l   #255*256,d0
-        ble.s   .cutoff
-        move.l  #255*256,d0
-.cutoff move.l  d0,d4
-        lsr.l   #8,d4
-        and.w   #$ff,d0
-        lea     tab_ladderstep(pc),a0
+        add.l   #5324,d0                ; from 314 Hz
+        moveq   #0,d3
+        move.b  pa_envmod(a5),d3
+        move.w  d3,d6
+        mulu.w  d1,d6
+        mulu.w  #3472,d6
+        clr.w   d6
+        swap    d6
+        mulu.w  #31038,d3
+        lsr.l   #8,d3
+        add.l   d6,d3
+        move.w  d1,d2
+        mulu.w  #1048,d2
+        lsr.l   #8,d2
+        add.l   d2,d3
+        add.l   #6037,d3                ; how far the envelope opens it
+        mulu.w  #1587,d1
+        lsr.l   #8,d1
+        add.l   #9647,d1
+        moveq   #0,d2
+        move.w  d4,d2
+        sub.l   d1,d2                   ; it also closes it: from -0.29
+        muls.l  d3,d2
+        moveq   #15,d1
+        asr.l   d1,d2
+        add.l   d2,d0
+        bpl.s   .notlow
+        moveq   #0,d0
+.notlow cmp.l   #ACID_TOP,d0
+        ble.s   .nothigh
+        move.l  #ACID_TOP,d0
+.nothigh
+        move.l  d0,d6
+        moveq   #9,d3
+        move.l  d0,d1
+        lsr.l   d3,d1
+        mulu.w  #ACID_ROW,d1
+        and.w   #$1ff,d0
+        lea     tab_acid(pc),a0
         btst    #SW_TWICE,pa_switches(a5)
         beq.s   .once
-        lea     -2*32(a0),a0            ; two steps per sample: an octave down
-.once   bsr.s   between
-        move.l  d1,hv_band(a2)
-        lea     tab_ladderedge(pc),a0
-        btst    #SW_TWICE,pa_switches(a5)
-        beq.s   .edge
-        lea     tab_ladderedgetwice(pc),a0
-.edge
-        bsr.s   between
-        moveq   #0,d2
-        move.b  pa_resonance(a5),d2
-        move.w  d2,d0
-        lsr.w   #7,d0
-        add.w   d0,d2                   ; 0-256
-        mulu.w  d2,d1
-        lsr.l   #8,d1
-        move.l  d1,hv_low(a2)
-        tst.l   hv_ladderstep(a2)
-        bne.s   .goeson
-        move.l  d1,hv_ladder(a2)        ; a new note does not come from another
-        move.l  hv_band(a2),hv_ladderstep(a2)
-.goeson moveq   #1,d0
-        rts
-
-; Table a0 of words at d4 + d0 / 256 -> d1; uses d2, a0
-between:
-        lea     (a0,d4.l*2),a0
-        moveq   #0,d1
+        lea     tab_acidtwice(pc),a0
+.once   adda.l  d1,a0
+        lea     hc_next(a2),a1
+        moveq   #5-1,d3
+.column moveq   #0,d1
         move.w  (a0)+,d1
         moveq   #0,d2
-        move.w  (a0),d2
+        move.w  ACID_ROW-2(a0),d2
         sub.l   d1,d2
         muls.w  d0,d2
         asr.l   #8,d2
+        asr.l   #1,d2
         add.l   d2,d1
+        move.l  d1,(a1)+
+        dbf     d3,.column
+        mulu.w  d5,d1
+        clr.w   d1
+        swap    d1
+        move.l  d1,-(a1)                ; hc_ring
+
+; Loudness: feedback takes level away and the real one gives half of it back;
+; the envelope adds 0.45 of the level, and up to 4 more in an accented note.
+        mulu.w  #226,d6
+        clr.w   d6
+        swap    d6
+        add.w   #465,d6
+        mulu.w  d5,d6
+        clr.w   d6
+        swap    d6
+        add.w   #256,d6
+        move.l  #ENV_FULL,d1
+        sub.l   hv_lfo(a2),d1
+        clr.w   d1
+        swap    d1
+        move.l  d1,d2
+        mulu.w  #60,d2                  ; 1.23 s
+        add.l   d2,hv_lfo(a2)
+        moveq   #0,d0
+        tst.w   hv_accent(a2)
+        beq.s   .soft
+        move.b  pa_accent(a5),d0
+        mulu.w  #1028,d0
+        lsr.l   #8,d0
+.soft   add.w   #115,d0
+        mulu.w  d4,d0
+        lsr.l   #8,d0
+        add.l   d1,d0
+        mulu.l  d6,d0
+        moveq   #15,d1
+        lsr.l   d1,d0
+        move.l  d0,hc_level-hc_ring(a1)
+
+        tst.l   hv_ladderstep(a2)
+        bne.s   .goeson
+        moveq   #1,d0                   ; a new note does not come from another
+        move.l  d0,hv_ladderstep(a2)
+        lea     hc_now(a2),a0
+        lea     hc_next(a2),a1
+        moveq   #hc_level/4-1,d1
+.first  move.l  (a1)+,(a0)+
+        dbf     d1,.first
+        clr.l   (a0)
+.goeson moveq   #1,d0
         rts
 
 ; ---------------------------------------------------------------- one block
@@ -2986,25 +3030,35 @@ FILTERS macro
         bra.w   .postFilterHighDrive\1\2_done
         endm
 
-LADDER  macro
-; cost table: acid
-.acid\1
-        move.w  (a0,d2.l*2),d0
-        muls.w  12(a5),d0
+; The ladder of an acid voice, one step: d0 = wave x level, \1 label number. The
+; input goes through a high pass, hv_phase2; the feedback can go beyond tab_ladder.
+; Every stage has its own step, the fastest first, as in the diode ladder. The
+; last one has four more bits, or it would stand still at a low cutoff.
+ACIDSTEP macro
+        sub.l   hv_phase2-hc_now(a5),d0
+        ifnc    '\2','Half'
+        move.l  d0,d3
+        asr.l   #6,d3
+        add.l   d3,hv_phase2-hc_now(a5)
+        endc
         move.l  d7,d3
-        muls.l  (a5),d3
+        muls.l  hc_ring(a5),d3
         sub.l   d3,d0
         swap    d0
+        move.w  d0,d3
+        add.w   #4096,d3
+        cmp.w   #8192,d3
+        bcc.w   .clip\1
+.clipped\1
         add.l   a6,d1
         move.l  d1,d2
         lsr.l   d4,d2
-        lsr.w   #5,d2
+        lsr.l   #6,d2
         move.l  (a3,d0.w*4),d0
-        move.l  d0,d3
-        sub.l   a1,d3
-        muls.l  4(a5),d3
-        asr.l   d4,d3
-        adda.l  d3,a1
+        sub.l   a1,d0
+        muls.l  (a5),d0
+        asr.l   d4,d0
+        adda.l  d0,a1
         move.l  a1,d3
         sub.l   d5,d3
         muls.l  4(a5),d3
@@ -3012,117 +3066,51 @@ LADDER  macro
         add.l   d3,d5
         move.l  d5,d3
         sub.l   d6,d3
-        muls.l  4(a5),d3
+        muls.l  8(a5),d3
         asr.l   d4,d3
         add.l   d3,d6
         move.l  d6,d3
+        lsl.l   #4,d3
         sub.l   d7,d3
-        muls.l  4(a5),d3
+        muls.l  12(a5),d3
         asr.l   d4,d3
         add.l   d3,d7
-        ifc     '\1','Send'
-        move.w  d7,(a2)+
-        else
-        move.l  d7,d3
-        ifnc    '\1','Mono'
-        move.w  d3,d0
-        endc
-        muls.w  8(a5),d3
-        ifnc    '\1','Mono'
-        muls.w  10(a5),d0
-        endc
-        add.l   d3,(a2)+
-        ifnc    '\1','Mono'
-        add.l   d0,(a2)+
-        endc
-        endc
-        cmpa.l  a4,a2
-        bne.s   .acid\1
         endm
 
-; The same twice per sample, from half a phase step to the next; the second one is
-; the sample. What comes back goes through a high pass, whose level is hv_phase2,
-; here -76(a5): it follows once per sample.
-LADDERTWICE macro
-; cost table: acidTwice
-.acidTwice\1
+ACIDCLIP macro
+.clip\1 spl     d0                      ; 4095 or -4096
+        extb.l  d0
+        lsl.w   #8,d0
+        lsl.w   #4,d0
+        not.w   d0
+        bra.w   .clipped\1
+        endm
+
+ACID    macro
+; cycles: acid and acidTwice in cost-table.json
+.acid\2\1
         move.w  (a0,d2.l*2),d0
-        muls.w  12(a5),d0
-        move.l  d7,d2
-        sub.l   -76(a5),d2
-        move.l  d2,d3
-        muls.l  (a5),d3
-        sub.l   d3,d0
-        swap    d0
-        asr.l   #6,d2
-        add.l   d2,-76(a5)
-        add.l   a6,d1
-        move.l  d1,d2
-        lsr.l   d4,d2
-        lsr.w   #5,d2
-        move.l  (a3,d0.w*4),d0
-        move.l  d0,d3
-        sub.l   a1,d3
-        muls.l  4(a5),d3
-        asr.l   d4,d3
-        adda.l  d3,a1
-        move.l  a1,d3
-        sub.l   d5,d3
-        muls.l  4(a5),d3
-        asr.l   d4,d3
-        add.l   d3,d5
-        move.l  d5,d3
-        sub.l   d6,d3
-        muls.l  4(a5),d3
-        asr.l   d4,d3
-        add.l   d3,d6
-        move.l  d6,d3
-        sub.l   d7,d3
-        muls.l  4(a5),d3
-        asr.l   d4,d3
-        add.l   d3,d7
+        muls.w  hv_ladderdrive-hc_now(a5),d0
+        ifc     '\2','Twice'
+        ACIDSTEP Half\1,Half
         move.w  (a0,d2.l*2),d0
-        muls.w  12(a5),d0
+        muls.w  hv_ladderdrive-hc_now(a5),d0
+        endc
+        ACIDSTEP \2\1
         move.l  d7,d3
-        sub.l   -76(a5),d3
-        muls.l  (a5),d3
-        sub.l   d3,d0
-        swap    d0
-        add.l   a6,d1
-        move.l  d1,d2
-        lsr.l   d4,d2
-        lsr.w   #5,d2
-        move.l  (a3,d0.w*4),d0
-        move.l  d0,d3
-        sub.l   a1,d3
-        muls.l  4(a5),d3
-        asr.l   d4,d3
-        adda.l  d3,a1
-        move.l  a1,d3
-        sub.l   d5,d3
-        muls.l  4(a5),d3
-        asr.l   d4,d3
-        add.l   d3,d5
-        move.l  d5,d3
-        sub.l   d6,d3
-        muls.l  4(a5),d3
-        asr.l   d4,d3
-        add.l   d3,d6
-        move.l  d6,d3
-        sub.l   d7,d3
-        muls.l  4(a5),d3
-        asr.l   d4,d3
-        add.l   d3,d7
         ifc     '\1','Send'
-        move.w  d7,(a2)+
+        muls.l  hc_level(a5),d3
+        asr.l   #8,d3
+        asr.l   #6,d3
+        move.w  d3,(a2)+
         else
-        move.l  d7,d3
+        asr.l   #4,d3
         ifnc    '\1','Mono'
         move.w  d3,d0
         endc
-        muls.w  8(a5),d3
+        muls.w  hv_laddergains-hc_now(a5),d3
         ifnc    '\1','Mono'
-        muls.w  10(a5),d0
+        muls.w  hv_laddergains+2-hc_now(a5),d0
         endc
         add.l   d3,(a2)+
         ifnc    '\1','Mono'
@@ -3130,7 +3118,12 @@ LADDERTWICE macro
         endc
         endc
         cmpa.l  a4,a2
-        bne.w   .acidTwice\1
+        bne.w   .acid\2\1
+        bra.w   .acidran
+        ACIDCLIP \2\1
+        ifc     '\2','Twice'
+        ACIDCLIP Half\1
+        endc
         endm
 
 ; a0 work memory, a1-a4 buffers of Paula channels 0-3, one block each:
@@ -3757,18 +3750,17 @@ hy_mix_block:
         bra.w   .send
 
 ; An acid voice: oscillator, saturation and four stages in one loop, straight
-; to the bus. No clamp: the input stays inside tab_ladder, see acid_control.
-; a1, d5, d6, d7 the stages.
-; While cutoff or resonance moves, a slice is four runs: each adds a quarter
-; of the way to the resonance and the step, the last one sets them.
+; to the bus. a1, d5, d6, d7 the stages; with oversampling the ladder runs twice
+; per sample, from half a phase step to the next, and the second one is the sample.
+; A slice is always four runs, because the level always moves; before each of
+; them all six values go a quarter, a half, a half and then all of what is left
+; of the way.
                 rsreset
-lr_bytes        rs.l    1               ; of a run in the bus
-lr_left         rs.l    1               ; runs after this one
-lr_end          rs.l    1               ; end of the slice in the bus
-lr_ladder       rs.l    1               ; what a run adds
-lr_step         rs.l    1
-lr_loop         rs.l    1
-lr_sizeof       rs.b    0
+cr_bytes        rs.l    1               ; of a run in the bus
+cr_left         rs.l    1               ; runs with this one
+cr_end          rs.l    1               ; end of the slice in the bus
+cr_loop         rs.l    1
+cr_sizeof       rs.b    0
 
 .ladder cmp.w   #KIND_FROZEN,hv_kind(a2)
         beq.w   .frozen
@@ -3786,97 +3778,102 @@ lr_sizeof       rs.b    0
 .tobus  btst    #FL_FOUR,hs_flags+1(a6)
         beq.s   .toany
         moveq   #2,d0
-.toany  moveq   #1,d2
+.toany
+        moveq   #1,d2
         and.b   hv_patch+pa_switches(a2),d2
         lsl.w   #2,d2
         add.w   d0,d2
-        lea     .ladders(pc),a4
+        lea     .acidloops(pc),a4
         adda.w  (a4,d2.w*2),a4
         move.l  d3,d1
-        movem.l hv_low(a2),d5-d6
-        sub.l   hv_ladder(a2),d5
-        sub.l   hv_ladderstep(a2),d6
-        move.l  d5,d2
-        or.l    d6,d2
-        beq.s   .steady
         addq.l  #3,d1
         lsr.l   #2,d1
-.steady lsl.l   d0,d1
+        lsl.l   d0,d1
         lsl.l   d0,d3
         add.l   a3,d3
-        asr.l   #2,d5
-        asr.l   #2,d6
-        add.l   d5,hv_ladder(a2)
-        add.l   d6,hv_ladderstep(a2)
-        moveq   #3,d2
-        movem.l d1-d3/d5-d6/a4,-(sp)
-        lea     (a3,d1.l),a4
-        lea     hv_ladder(a2),a5
+        moveq   #4,d2
+        movem.l d1-d3/a4,-(sp)
+        lea     hc_now(a2),a5
         movea.l hv_table1(a2),a0
         moveq   #1,d2
         and.b   hv_patch+pa_switches(a2),d2
         move.l  hv_step1(a2),d1
-        lsr.l   d2,d1                   ; half a step with oversampling
+        lsr.l   d2,d1
         movea.l d1,a6
         move.l  hv_phase1(a2),d1
         movem.l hv_stages(a2),d5-d7/a1
         movea.l a3,a2
-        moveq   #16,d4
+        moveq   #15,d4
         move.l  d1,d2
         lsr.l   d4,d2
-        lsr.w   #5,d2
+        lsr.l   #6,d2
         lea     tab_waves(pc),a3
         adda.l  #tab_ladder-tab_waves,a3
-        jmp     ([lr_loop,sp])
+        bra.s   .acidrun
 
-; by the bytes per sample as a shift, 4 further on with oversampling
-.ladders
-        dc.w    0,.acidSend-.ladders,.acidMono-.ladders,.acid-.ladders
-        dc.w    0,.acidTwiceSend-.ladders,.acidTwiceMono-.ladders,.acidTwice-.ladders
+.acidran
+        cmpa.l  cr_end(sp),a2
+        beq.w   .aciddone
+        subq.l  #1,cr_left(sp)
+.acidrun
+        move.l  cr_left(sp),d3
+        lsr.l   #1,d3
+ACIDMOVE        set     0
+        rept    hc_sizeof/4
+        move.l  hc_next-hc_now+ACIDMOVE(a5),d0
+        sub.l   ACIDMOVE(a5),d0
+        asr.l   d3,d0
+        add.l   d0,ACIDMOVE(a5)
+ACIDMOVE        set     ACIDMOVE+4
+        endr
+        movem.w hv_gainl-hc_now(a5),d0/d3
+        muls.l  hc_level(a5),d0
+        muls.l  hc_level(a5),d3
+        asr.l   #8,d0
+        asr.l   #8,d3
+        cmp.l   #32767,d0
+        ble.s   .leftfits
+        move.l  #32767,d0
+.leftfits
+        cmp.l   #32767,d3
+        ble.s   .rightfits
+        move.l  #32767,d3
+.rightfits
+        movem.w d0/d3,hv_laddergains-hc_now(a5)
+        movea.l a2,a4
+        adda.l  cr_bytes(sp),a4
+        cmpa.l  cr_end(sp),a4
+        bls.s   .acidfits
+        movea.l cr_end(sp),a4
+.acidfits
+        jmp     ([cr_loop,sp])
 
-        LADDER
-        bra.w   .ladderrun
-        LADDER  Mono
-        bra.w   .ladderrun
-        LADDER  Send
-        bra.w   .ladderrun
-        LADDERTWICE
-        bra.w   .ladderrun
-        LADDERTWICE Mono
-        bra.w   .ladderrun
-        LADDERTWICE Send
-.ladderrun
-        cmpa.l  lr_end(sp),a2
-        beq.s   .laddered
-        subq.l  #1,lr_left(sp)
-        beq.s   .lastrun
-        move.l  lr_ladder(sp),d0
-        add.l   d0,hv_ladder-hv_ladder(a5)
-        move.l  lr_step(sp),d0
-        add.l   d0,hv_ladderstep-hv_ladder(a5)
-        bra.s   .ranstep
-.lastrun
-        move.l  hv_low-hv_ladder(a5),hv_ladder-hv_ladder(a5)
-        move.l  hv_band-hv_ladder(a5),hv_ladderstep-hv_ladder(a5)
-.ranstep
-        adda.l  lr_bytes(sp),a4
-        cmpa.l  lr_end(sp),a4
-        bls.s   .inslice
-        movea.l lr_end(sp),a4
-.inslice
-        jmp     ([lr_loop,sp])
-
-.laddered
-        lea     lr_sizeof(sp),sp
+.aciddone
+        lea     cr_sizeof(sp),sp
         movem.l (sp)+,a2-a3/a6
         move.l  d1,hv_phase1(a2)
         movem.l d5-d7/a1,hv_stages(a2)
         tst.l   hs_sends(a6)
         beq.w   .next
+        movem.w hv_gainl(a2),d0-d1      ; hs_scratch has a quarter of the level
+        lsl.l   #2,d0
+        lsl.l   #2,d1
+        movem.w d0-d1,hv_laddergains(a2)
         moveq   #0,d7
         move.w  hs_count(a6),d7
         lea     hv_laddergains(a2),a5
         bra.w   .gain
+
+.acidloops
+        dc.w    0,.acidOnceSend-.acidloops,.acidOnceMono-.acidloops,.acidOnceStereo-.acidloops
+        dc.w    0,.acidTwiceSend-.acidloops,.acidTwiceMono-.acidloops,.acidTwiceStereo-.acidloops
+
+        ACID    Stereo,Once
+        ACID    Mono,Once
+        ACID    Send,Once
+        ACID    Stereo,Twice
+        ACID    Mono,Twice
+        ACID    Send,Twice
 
 ; The mono voice in hs_scratch into the bus of every send that is not 0. A
 ; voice at full level is worth 8192 here, see SEND_RETURN: the acid loop leaves
@@ -3899,16 +3896,7 @@ lr_sizeof       rs.b    0
         move.w  #32767,d2
         bra.s   .sendgain
 .acidsend
-        lsr.w   #3,d2
-        moveq   #0,d0                   ; as in acid_control
-        move.b  hv_patch+pa_resonance(a2),d0
-        mulu.w  d2,d0
-        lsr.l   #8,d0
-        add.w   d0,d2
-        move.w  hv_accentgain(a2),d0
-        mulu.w  d2,d0
-        lsr.l   #8,d0
-        add.w   d0,d2
+        lsr.w   #1,d2                   ; its level is in the samples
 .sendgain
         moveq   #0,d3
         move.w  hs_count(a6),d3

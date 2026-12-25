@@ -63,8 +63,9 @@ export function hybridCyclesPerSample(counts: readonly number[]): number | null 
   cycles += (oneSide + twoSides + direct) * guesses.unison.cycles + twoSides * guesses.unisonSides.cycles;
   // The acid counter holds both ladders: what the oversampled one costs more.
   cycles += acidTwice * (voiceLoop('acidTwice', four) - voiceLoop('acid', four));
-  // An acid voice with a send stores one mono result; its gains and adds are the postGain loop, which is counted.
-  cycles -= acidSent * loop('monoSaving') * (four ? 1 : 2);
+  // An acid voice with a send puts its level into one mono result; its gains and adds are the postGain loop, which is
+  // counted. That long multiply costs as much as one of the two gains and adds it saves.
+  if (!four) cycles -= acidSent * loop('monoSaving');
   const output = four ? sum('Output stage, four channels') + sum('Clear the four buses')
     : sum(correction ? 'Output stage, 14-bit with correction table' : 'Output stage, 14-bit') + CLEAR_STEREO;
   return cycles / samples + output + guesses.chipRam.cycles + guesses.tick.cycles;

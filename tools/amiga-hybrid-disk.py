@@ -42,7 +42,10 @@ FLAGS = 0  # of the song header: 1 four 8-bit channels, 2 correction table
 ADF_SIZE = 901120
 IMG_DISK, SONG_LEN, SONG_DISK, SONG_NAME = 1024, 1028, 1032, (1036, 29)  # disk offsets, the head of hy_disk.s
 MAX_BLOCK = max(block for _, block in RATES.values())
-SOURCES = [os.path.join(ROOT, "amiga-hybrid", f) for f in ("core/hy_core.s", "core/hy_waves.s", "core/hy_mix.s", "core/hy_vowel.s", "core/hy_tables.i", "core/hy_correction.i", "core/hy_vowel_tab.i", "amiga/hy_amiga.s", "disk/hy_disk.s")]
+CORE_DIR = os.path.join(ROOT, "amiga-hybrid/core")
+# Every file of the core folder that is assembled, not a list by hand: a new include (hy_freeze.s) was once missing in it.
+SOURCES = [os.path.join(CORE_DIR, "hy_core.s"), *(os.path.join(CORE_DIR, f) for f in sorted(os.listdir(CORE_DIR)) if f.endswith((".s", ".i")) and f != "hy_core.s"),
+           os.path.join(ROOT, "amiga-hybrid/amiga/hy_amiga.s"), os.path.join(ROOT, "amiga-hybrid/disk/hy_disk.s")]
 KINDS = ("sample", "synth", "acid")  # the kind byte of an instrument
 WAVES = ("wavetable", "phase")  # the synth with its living waves
 SONGS = ("song", "effects")  # the test song dry and through the effects
@@ -97,7 +100,7 @@ def acid_patch(i, voices):
     up = min(i, 16 - i)  # opens to the middle of the line and closes again
     return bytes([min(255, 440 // voices), 128, 0, 0, 0, 0, 0, 0, 1, 0, 255, 12, i >> 2 & 1, 112 + 6 * up, 170 + 10 * up, 70 + 5 * up,
                   60 + i % 4 * 8, 170, 20, (60, 140, 255, 200)[i & 3],
-                  (0, 128, 255)[i % 3], i >> 1 & 1])
+                  0, i >> 1 & 1])
 
 
 def acid_calls(voices):

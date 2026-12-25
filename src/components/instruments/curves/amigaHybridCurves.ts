@@ -4,11 +4,9 @@
  * - envelope: linear, a stage takes the table time for the full range, so a shorter distance takes less;
  * - control: cutoff position = position of the knob + envelope * amount * 2 + LFO * depth, held in 0 to 298;
  * - FILTERS: state variable filter solved per sample, g = tan(pi f / rate) (damping: DAMPING, a little more above 255);
- * - acid_control, LADDER: four one-pole stages behind a saturation, resonance times the edge of oscillation (edge());
- *   the level makes up for the bass that resonance takes; an accent holds the decay at byte 36 and charges a
- *   capacitor from the envelope (a 16th per slice, back a 128th) that opens the cutoff by up to two octaves;
- *   with Oversampling the ladder runs twice per sample and the feedback goes through a high pass (LADDERTWICE);
- *   an accent is louder by a constant share, or with Accent Drive by one that falls with the envelope from twice as much;
+ * - acid_control, ACID: the four stages of a diode ladder, each with its own cutoff (acid_ladder() in the tables tool);
+ *   cutoff in octaves above 200 Hz, held in 0 to 6; the envelope opens and closes it; an accented note has the shortest
+ *   decay, charges a capacitor worth up to an octave and is louder by up to 4 times the envelope;
  * - wavetables (hy_waves.s): a frame is the sum of its harmonics as sines, brought to the same peak; the position mixes two
  *   neighbours; position = byte + envelope * amount * 255 / 128 + LFO * amount * 255 / 512, held in 0 to 255;
  *   phase modulation: oscillator 1 at phase + amount / 128 cycles * oscillator 2;
@@ -18,11 +16,11 @@
  * - ducking (hy_mix.s): down in 8 slices, back in a straight line; compressor: hard knee, gain follows with attack and release as
  *   time constants; stereo width: side * (1 + width / 128); reverb motion: from 0 to the full way and back, nearly a sine of 0.7 Hz;
  * - fade: glide and pitch envelope fall to 0 in a straight line in the table time;
- * - fall: decay and slide of the acid voice are exponential, exp(-5) is left after the table time.
+ * - fall: the slide of the acid voice is exponential, exp(-5) is left after the table time.
  */
 import type { CurveSeries } from '@/types/synthPanel';
 import {
-  HYBRID_FILTER_TOP, hybridAcidCutoffHz, hybridCutoffHz, hybridCutoffStep, hybridDelaySeconds, hybridDrive, hybridFilterPosition, hybridKnee, hybridLfoHz, hybridMixRate, hybridParam, hybridReverbDamping,
+  HYBRID_FILTER_TOP, hybridAcidDecay, hybridAcidOctaves, hybridCutoffHz, hybridDelaySeconds, hybridDrive, hybridFilterPosition, hybridKnee, hybridLfoHz, hybridMixRate, hybridParam, hybridReverbDamping,
   hybridReverbFeedback, hybridSeconds, hybridSongPeriod, hybridUnison, hybridValue, hybridVowelText,
   HYBRID_COMPRESSOR_START_RATIO, hybridCompression, hybridCompressorAttack, hybridCompressorRelease, hybridDuckGain, hybridMakeupDb, hybridPreDelay, hybridReverbMotion, hybridSongParam, hybridSongValue, hybridStereoWidth, hybridThresholdDb, HYBRID_FIRST_WAVETABLE, hybridHarmonicLevel, hybridLevelText,
   type AmigaHybridConfig, type HybridGroup, type HybridSongBlocks, type HybridSongGroup, type HybridWavetable,
@@ -35,7 +33,6 @@ import { linspace, zResponsePoints } from './wasmSubtractiveModels';
 type Points = Array<[number, number]>;
 export interface HybridPlot { curve: ResolvedCurve; series: CurveSeries[]; readout?: string }
 
-const ACCENT_DECAY = 36;
 const HOLD = 0.3; // seconds the drawn key stays down after the decay
 const clampPosition = (p: number, top = 255): number => Math.min(top, Math.max(0, p));
 
@@ -75,39 +72,37 @@ function stage(g: number, w: number): { gain: number; phase: number } {
   return { gain: g / Math.hypot(re, im), phase: -Math.atan2(im, re) };
 }
 
-/** Share per step of the high pass in the feedback of the oversampled ladder (tools/amiga-hybrid-tables.py FEEDBACK_PASS). */
-const FEEDBACK_PASS = 1 / 128;
+const DIODES = [1, 3, 5, 7].map((k) => 1 + Math.cos((k * Math.PI) / 8));
+const ACID_TOP = 6; // octaves above 200 Hz
+/** Feedback of a resonance byte, 0 to 1; tab_acidskew. */
+const acidSkew = (resonance: number): number => (1 - Math.exp((-3 * resonance) / 255)) / (1 - Math.exp(-3));
 
-/** That high pass at w radians per step: (1 - e^-jw) / (1 - (1 - pass) e^-jw). Without oversampling nothing is in the way. */
-function feedbackPath(twice: boolean, w: number): { gain: number; phase: number } {
-  if (!twice) return { gain: 1, phase: 0 };
-  const pole = stage(FEEDBACK_PASS, w);
-  return { gain: (pole.gain / FEEDBACK_PASS) * 2 * Math.sin(w / 2), phase: pole.phase + (Math.PI - w) / 2 };
-}
-
-/** The feedback where the four stages start to oscillate (tools/amiga-hybrid-tables.py edge). */
-function ladderEdge(g: number, twice: boolean): number {
-  let low = 1e-9, high = Math.PI;
+/** The acid voice's filter for small signals: [Hz, dB]. `octaves` above 200 Hz; acid_ladder() in tools/amiga-hybrid-tables.py. */
+export function hybridLadder(octaves: number, resonance: number, period: number, freqs: readonly number[], twice = false): Points {
+  const rate = hybridMixRate(period) * (twice ? 2 : 1);
+  const loop = (steps: readonly number[], w: number): { gain: number; phase: number } => steps.map((g) => stage(g, w))
+    .reduce((sum, one) => ({ gain: sum.gain * one.gain, phase: sum.phase + one.phase }), { gain: 1, phase: -w }); // one step of delay
+  const steps = (s: number): number[] => DIODES.map((p) => 1 - Math.exp(-s * p));
+  let turn = Math.min((2 * Math.PI * 200 * 2 ** octaves * 1.39 * Math.SQRT1_2) / rate, 0.8 * Math.PI);
+  let low = 1e-4, high = 8;
   for (let i = 0; i < 60; i++) {
-    const w = (low + high) / 2;
-    if (4 * stage(g, w).phase - w + feedbackPath(twice, w).phase > -Math.PI) low = w; else high = w;
+    const s = (low + high) / 2;
+    if (loop(steps(s), turn).phase < -Math.PI) low = s; else high = s;
   }
-  return Math.min(twice ? 5 : 4, 1 / stage(g, low).gain ** 4 / feedbackPath(twice, low).gain);
-}
-
-/** The acid voice's filter for small signals: [Hz, dB]. */
-export function hybridLadder(position: number, resonance: number, period: number, freqs: readonly number[], twice = false): Points {
-  const steps = twice ? 2 : 1; // per sample
-  const g = 1 - Math.exp(-hybridCutoffStep(position) / steps);
-  // byte 255 is 1.2 times the edge; there the saturation holds the ringing, which this plot of small signals cannot show
-  const feedback = Math.min(0.99, (resonance / 255) * 1.2) * ladderEdge(g, twice);
-  const makeUp = 1 + resonance / 256;
+  if (low > 7.9) { // out of reach: the edge of what these stages do
+    let from = 0.01, to = Math.PI;
+    for (let i = 0; i < 60; i++) {
+      turn = (from + to) / 2;
+      if (loop(steps(low), turn).phase > -Math.PI) from = turn; else to = turn;
+    }
+  }
+  const skew = acidSkew(resonance), own = steps(low);
+  const feedback = (skew * (0.712 + 0.0433 * octaves) * 0.967) / loop(own, turn).gain;
+  const makeUp = 1 + (skew * (465 + (226 * octaves) / 8)) / 256;
   return freqs.map((hz) => {
-    const w = (2 * Math.PI * hz) / (hybridMixRate(period) * steps);
-    const one = stage(g, w), path = feedbackPath(twice, w);
-    const gain = one.gain ** 4, turn = 4 * one.phase - w + path.phase; // the feedback comes back one step late
-    const back = feedback * gain * path.gain;
-    const closed = gain / Math.hypot(1 + back * Math.cos(turn), back * Math.sin(turn));
+    const w = (2 * Math.PI * hz) / rate, { gain, phase } = loop(own, w);
+    const input = stage(1 / 64, w * (twice ? 2 : 1)).gain * 64 * 2 * Math.sin((w * (twice ? 2 : 1)) / 2); // the high pass in front
+    const closed = (gain * input) / Math.hypot(1 + feedback * gain * Math.cos(phase), feedback * gain * Math.sin(phase));
     return [hz, 20 * Math.log10(Math.max(closed * makeUp, 1e-6))];
   });
 }
@@ -251,17 +246,18 @@ export function hybridPlots(config: AmigaHybridConfig, colors: readonly string[]
   };
 
   if (kind === 2) {
+    const twice = v('oversampling') === 1;
+    const span = 5 * hybridAcidDecay(v('filterDecay'));
+    /** Octaves above 200 Hz over time, as acid_control goes per slice. */
     const reach = (accented: boolean): Points => {
-      const time = hybridSeconds(accented ? Math.min(ACCENT_DECAY, v('filterDecay')) : v('filterDecay'), period);
-      const slice = hybridSeconds(0, period), sweep = (v('accent') * (256 + v('resonance'))) / 2048;
+      const time = hybridAcidDecay(accented ? 1 : v('filterDecay')), slice = hybridSeconds(0, period);
+      const share = 1 - Math.exp(-slice / (0.005 + 0.01 * acidSkew(v('resonance'))));
+      const cutoff = v('cutoff') / 256, amount = (6037 + 1048 * cutoff + (31038 * v('envelopeModulation')) / 256 + (cutoff * v('envelopeModulation') * 3472) / 256) / 8192;
       let charge = 0, done = 0;
-      return linspace(0, seconds('filterDecay') * 1.1, 160).map((t) => {
-        const level = Math.exp((-5 * t) / time);
-        for (; accented && done * slice < t; done++) {
-          const missing = Math.exp((-5 * done * slice) / time) - charge;
-          charge += missing / (missing > 0 ? 16 : 128);
-        }
-        return [t, clampPosition(v('cutoff') + v('envelopeModulation') * level + sweep * charge)];
+      return linspace(0, span, 160).map((t) => {
+        for (; accented && done * slice < t; done++) charge += (Math.exp((-done * slice) / time) - charge) * share;
+        const octaves = hybridAcidOctaves(v('cutoff')) + (v('accent') / 256) * charge + amount * (Math.exp(-t / time) - (9647 + 1587 * cutoff) / 32768);
+        return [t, clampPosition(octaves, ACID_TOP)];
       });
     };
     const level = 8 ** (v('drive') / 255 - 1);
@@ -273,26 +269,25 @@ export function hybridPlots(config: AmigaHybridConfig, colors: readonly string[]
     plots.acid = [
       {
         curve: curve('Filter Response', spectrum, [-48, 24], 'log'),
-        series: [{ points: hybridLadder(v('cutoff'), v('resonance'), period, freqs, v('oversampling') === 1), color: first, fill: true }],
-        readout: fmtHz(hybridAcidCutoffHz(v('cutoff'), period)),
+        series: [{ points: hybridLadder(hybridAcidOctaves(v('cutoff')), v('resonance'), period, freqs, twice), color: first, fill: true }],
+        readout: fmtHz(200 * 2 ** hybridAcidOctaves(v('cutoff'))),
       },
       {
-        curve: curve('Cutoff Over Time, With Accent', [0, seconds('filterDecay') * 1.1], [0, 262]),
+        curve: curve('Cutoff Over Time, With Accent', [0, span], [0, ACID_TOP * 1.03]),
         series: [{ points: reach(false), color: first, fill: true }, { points: reach(true), color: second }],
-        readout: fmtMs(seconds('filterDecay') * 1000),
+        readout: fmtMs(hybridAcidDecay(v('filterDecay')) * 1000),
       },
     ];
-    const burst = v('accentDrive') / 255, accent = v('accent') / 256, accentTime = hybridSeconds(Math.min(ACCENT_DECAY, v('filterDecay')), period);
     const saturation = (amount: number): Points => linspace(-1, 1, 120).map((x) => [x, Math.tanh((8192 * amount * x) / 6000)]);
     plots.drive = [
       {
-        curve: curve('Saturation, With Accent', [-1, 1], [-1.05, 1.05]),
-        series: [{ points: saturation(level), color: first }, { points: saturation(level * (1 + 0.8 * burst)), color: second }],
+        curve: curve('Saturation', [-1, 1], [-1.05, 1.05]),
+        series: [{ points: saturation(level), color: first }],
       },
       {
-        curve: curve('Accent Level Over Time', [0, 0.25], [0, 3.1]),
-        series: [{ points: linspace(0, 0.25, 120).map((t) => [t, 1 + accent * (1 - burst + 2 * burst * Math.exp((-5 * t) / accentTime))]), color: second }],
-        readout: `+${(20 * Math.log10(1 + accent * (1 + burst))).toFixed(1)} dB`,
+        curve: curve('Accent Level Over Time', [0, 0.25], [0, 5.6]),
+        series: [{ points: linspace(0, 0.25, 120).map((t) => [t, Math.exp(-t / 1.23) + ((115 + (v('accent') * 1028) / 256) / 256) * Math.exp(-t / hybridAcidDecay(1))]), color: second }],
+        readout: `+${(20 * Math.log10((371 + (v('accent') * 1028) / 256) / 371)).toFixed(1)} dB`,
       },
     ];
     return plots;

@@ -147,6 +147,16 @@ describe('the cost meter gives plan section 11.4', () => {
     }
   });
 
+  it('prices an acid voice by its own loops, with and without oversampling and a send', async () => {
+    const cost = async (count: number, switches: number, sent: boolean) =>
+      await meter([{ kind: 2, count, patch: sent ? { sendDelay1: 128 } : {}, bytes: { 21: switches } }], 1) * 17.48;
+    // plan section 11.1: the loop, 11 more for a first send, and the control work
+    for (const [switches, loop] of [[0, 55], [1, 97], [2, 55]]) for (const sent of [false, true]) {
+      const got = (await cost(3, switches, sent) - await cost(1, switches, sent)) / 2, want = loop + (sent ? 11 : 0) + costTable.guesses.controlFilter.cycles;
+      expect.soft(Math.abs(got - want), `${got} for ${want}`).toBeLessThan(0.4);
+    }
+  });
+
   it('a song without voices costs only the fixed work', async () => {
     expect((await meter([{ kind: 1, count: 0, patch: {} }], 0)).toFixed(1)).toBe(((100 * 71) / 1748).toFixed(1));
   });
@@ -212,7 +222,10 @@ describe('one scope per track', () => {
       const a = own.filter(whole), b = sound.filter(whole);
       expect(a.length).toBeGreaterThan(own.length / 4);
       const dot = a.reduce((s, v, i) => s + v * b[i], 0);
-      expect(dot / Math.sqrt(energy(a) * energy(b)), `track ${track + 1}`).toBeGreaterThan(0.95);
+      const gain = dot / energy(b), rest = a.map((v, i) => v - b[i] * gain);
+      // What is not the same sound: a correlation of 0.95, and on four channels half a step of their 8 bits (the bass is about one step loud).
+      const rms = (samples: ArrayLike<number>): number => Math.sqrt(energy(samples) / samples.length);
+      expect(rms(rest), `track ${track + 1}`).toBeLessThan(Math.hypot(Math.sqrt(1 - 0.95 ** 2) * rms(a), path === FOUR ? 128 : 0));
     }
     expect(heard).toBeGreaterThan(2);
   });

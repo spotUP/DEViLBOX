@@ -12,7 +12,7 @@
 const REFUSED = { '-2': 'the song is too large', '-3': 'the 68k player did not answer' };
 
 const SCOPES = 32;      // SCOPES of amiga_hybrid_wasm.c
-const LOAD_COUNTS = 57; // ints of _hy_wasm_load_counts
+const LOAD_COUNTS = 59; // ints of _hy_wasm_load_counts
 
 class AmigaHybridProcessor extends AudioWorkletProcessor {
   constructor() {

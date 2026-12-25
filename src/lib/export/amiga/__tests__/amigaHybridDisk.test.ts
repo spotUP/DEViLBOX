@@ -4,7 +4,8 @@
  * tools/amiga-hybrid-disk.py --adf on the emulator.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { installWasmNodeFetches } from '@lib/import/__tests__/helpers/dwNodeFetch';
 import { songBuffer } from '@/engine/__tests__/workletHarness';
 import { parseAmigaHybridFile } from '@/lib/import/formats/AmigaHybridParser';
@@ -85,5 +86,23 @@ describe('Amiga Hybrid song as an Amiga disk', { timeout: 120_000 }, () => {
     const disk = (await exportLiveSongAdf())!;
     expect(disk.warnings).toEqual([expect.stringMatching(/more than 100 percent of a 68060/)]);
     expect(songOnDisk(disk.data)[0x10]).toBe(60);
+  });
+});
+
+/** source_hashes() of tools/amiga-hybrid-disk.py, here so that no machine skips the check. */
+const sha256 = (data: Uint8Array): Buffer => createHash('sha256').update(data).digest();
+const digest = (files: string[]): string => sha256(Buffer.concat(files.map((f) => sha256(readFileSync(f))))).toString('hex');
+
+describe('the published template disk', () => {
+  it('is built from the core as it is now', () => {
+    const core = 'amiga-hybrid/core';
+    const included = readdirSync(core).filter((f) => /\.[si]$/.test(f) && f !== 'hy_core.s').sort();
+    const now = {
+      tool: digest(['third-party/amiga-adf/adf/adf_boot.s', 'amiga-hybrid/disk/hy_disk.s']),
+      player: digest(['hy_core.s', ...included].map((f) => `${core}/${f}`).concat('amiga-hybrid/amiga/hy_amiga.s')),
+    };
+    const { adfSha256, sources } = manifest.templates.AmigaHybrid as unknown as { adfSha256: string; sources: typeof now };
+    expect(sources, 'republish: python3.11 tools/amiga-hybrid-disk.py --publish public/amiga-adf').toEqual(now);
+    expect(sha256(readFileSync('public/amiga-adf/AmigaHybrid.adf')).toString('hex')).toBe(adfSha256);
   });
 });
