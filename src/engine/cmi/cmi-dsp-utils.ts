@@ -15,6 +15,7 @@ export const MAX_VOICES = 16;
 export const WAVE_NAMES = [
   'Sine', 'Sawtooth', 'Square', 'Triangle',
   'Strings', 'Choir', 'Organ', 'Bass',
+  'Wave RAM',
 ] as const;
 
 // ── Waveform generation ────────────────────────────────────────
@@ -46,6 +47,7 @@ export function getBuiltinHarmonics(bank: number): number[] {
       h[0] = 1;
       break;
     case 1: // Sawtooth — 1/n series
+    case 8: // Wave RAM as loaded — CMISynth loads the sawtooth at start
       for (let n = 0; n < NUM_HARMONICS; n++) h[n] = 1 / (n + 1);
       break;
     case 2: // Square — odd harmonics 1/n
@@ -102,45 +104,32 @@ export function formatCutoffHz(raw: number): string {
 
 // ── Envelope math ──────────────────────────────────────────────
 
+/** Envelope clock speed of the Env Rate control (matches CMISynth.cpp): 1x at the default 200, 0.1x at 0, 10x at 255 */
+export function envelopeSpeed(rate: number): number {
+  return Math.pow(10, (rate - 200) / (rate < 200 ? 200 : 55));
+}
+
 /** Generate envelope curve points for display (normalized 0..1 x/y) */
 export function generateEnvelopeCurve(
   attack: number,    // 0-255
   release: number,   // 0-255
   rate: number,      // 0-255
+  mode: number,      // 0 gate, 1 trigger, 2 loop
   numPoints: number = 100,
 ): { x: number; y: number }[] {
+  const speed = envelopeSpeed(rate);
+  const aW = 0.35 * Math.max(0.01, attack / 255) / speed;
+  const rW = 0.35 * Math.max(0.01, release / 255) / speed;
+  const hold = mode === 0 ? 0.3 : 0;
+  const cycle = aW + hold + rW;
+  const total = mode === 2 ? cycle * 3 : Math.max(cycle, 0.3);
+
   const pts: { x: number; y: number }[] = [];
-  const aNorm = Math.max(0.01, attack / 255);
-  const rNorm = Math.max(0.01, release / 255);
-
-  // Phase widths (proportional)
-  const aW = 0.35 * aNorm;
-  const sW = 0.3;
-  const rW = 0.35 * rNorm;
-  const total = aW + sW + rW;
-
   for (let i = 0; i <= numPoints; i++) {
     const x = i / numPoints;
-    const t = x * total;
-    let y: number;
-
-    if (t < aW) {
-      // Attack — fast exponential rise
-      const p = t / aW;
-      y = 1 - Math.pow(1 - p, 2);
-    } else if (t < aW + sW) {
-      // Sustain — slight droop based on rate
-      const p = (t - aW) / sW;
-      const droop = 0.05 + (1 - rate / 255) * 0.1;
-      y = 1 - p * droop;
-    } else {
-      // Release — exponential decay
-      const p = (t - aW - sW) / rW;
-      const sustainEnd = 1 - (0.05 + (1 - rate / 255) * 0.1);
-      y = sustainEnd * Math.pow(1 - p, 1.5);
-    }
-
-    pts.push({ x: x, y: Math.max(0, Math.min(1, y)) });
+    const t = mode === 2 ? (x * total) % cycle : x * total;
+    const y = t < aW ? t / aW : 1 - (t - aW - hold) / rW;
+    pts.push({ x, y: Math.max(0, Math.min(1, y)) });
   }
   return pts;
 }

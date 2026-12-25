@@ -30,6 +30,12 @@ const CMI_GREEN_BRIGHT = '#4ade80';
 const CMI_GREEN_FAINT = '#0d3320';
 const CMI_GREEN_GLOW = 'rgba(34, 197, 94, 0.15)';
 
+const ENV_MODE_OPTIONS = [
+  { value: '0', label: 'Gate' },
+  { value: '1', label: 'Trigger' },
+  { value: '2', label: 'Loop' },
+];
+
 // ── Props ────────────────────────────────────────────────────────────────────
 
 interface CMIControlsProps {
@@ -213,6 +219,18 @@ const CMIControls: React.FC<CMIControlsProps> = ({
     instrumentId,
   });
 
+  const envModeSelect = (
+    <label className="flex flex-col gap-1 text-[10px] text-text-secondary">
+      Envelope Mode
+      <CustomSelect
+        value={String(cmi.envMode)}
+        onChange={(v) => cmi.handleParamChange('env_mode', Number(v))}
+        options={ENV_MODE_OPTIONS}
+        className="text-xs px-2 py-1 rounded bg-dark-bgTertiary border border-dark-borderLight text-text-primary"
+      />
+    </label>
+  );
+
   const handleFileDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     const file = e.dataTransfer.files[0];
@@ -305,7 +323,7 @@ const CMIControls: React.FC<CMIControlsProps> = ({
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap gap-3">
               <Knob value={cmi.volume} min={0} max={255} onChange={(v) => cmi.handleParamChange('volume', v)} label="Volume" color={CMI_GREEN} formatValue={fmtInt} />
-              <Knob value={cmi.waveSelect} min={0} max={7} onChange={(v) => cmi.handleParamChange('wave_select', v)} label="Wave" color={CMI_GREEN} formatValue={fmtWave} />
+              <Knob value={cmi.waveSelect} min={0} max={8} onChange={(v) => cmi.handleParamChange('wave_select', v)} label="Wave" color={CMI_GREEN} formatValue={fmtWave} />
             </div>
             <div className="flex gap-3">
               <div className="flex flex-col gap-1">
@@ -355,7 +373,7 @@ const CMIControls: React.FC<CMIControlsProps> = ({
         {cmi.activeTab === 'wave' && (
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap gap-3">
-              <Knob value={cmi.waveSelect} min={0} max={7} onChange={(v) => cmi.handleParamChange('wave_select', v)} label="Wave" color={CMI_GREEN} formatValue={fmtWave} />
+              <Knob value={cmi.waveSelect} min={0} max={8} onChange={(v) => cmi.handleParamChange('wave_select', v)} label="Wave" color={CMI_GREEN} formatValue={fmtWave} />
               <Knob value={cmi.volume} min={0} max={255} onChange={(v) => cmi.handleParamChange('volume', v)} label="Volume" color={CMI_GREEN} formatValue={fmtInt} />
             </div>
             {/* Waveform display */}
@@ -449,12 +467,13 @@ const CMIControls: React.FC<CMIControlsProps> = ({
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap gap-3">
               <Knob value={cmi.volume} min={0} max={255} onChange={(v) => cmi.handleParamChange('volume', v)} label="Volume" color={CMI_GREEN} formatValue={fmtInt} />
-              <Knob value={cmi.waveSelect} min={0} max={7} onChange={(v) => cmi.handleParamChange('wave_select', v)} label="Wave" color={CMI_GREEN} formatValue={fmtWave} />
+              <Knob value={cmi.waveSelect} min={0} max={8} onChange={(v) => cmi.handleParamChange('wave_select', v)} label="Wave" color={CMI_GREEN} formatValue={fmtWave} />
               <Knob value={cmi.cutoff} min={0} max={255} onChange={(v) => cmi.handleParamChange('filter_cutoff', v)} label="Cutoff" color={CMI_GREEN} formatValue={fmtCutoff} />
               <Knob value={cmi.filterTrack} min={0} max={255} onChange={(v) => cmi.handleParamChange('filter_track', v)} label="Key Track" color={CMI_GREEN} formatValue={fmtTrack} />
               <Knob value={cmi.attackTime} min={0} max={255} onChange={(v) => cmi.handleParamChange('attack_time', v)} label="Attack" color={CMI_GREEN} formatValue={fmtInt} />
               <Knob value={cmi.releaseTime} min={0} max={255} onChange={(v) => cmi.handleParamChange('release_time', v)} label="Release" color={CMI_GREEN} formatValue={fmtInt} />
               <Knob value={cmi.envRate} min={0} max={255} onChange={(v) => cmi.handleParamChange('envelope_rate', v)} label="Env Rate" color={CMI_GREEN} formatValue={fmtInt} />
+              {envModeSelect}
             </div>
             <div className="flex gap-3">
               <div className="flex flex-col gap-0.5">
@@ -495,6 +514,7 @@ const CMIControls: React.FC<CMIControlsProps> = ({
               <Knob value={cmi.attackTime} min={0} max={255} onChange={(v) => cmi.handleParamChange('attack_time', v)} label="Attack" color={CMI_GREEN} formatValue={fmtInt} />
               <Knob value={cmi.releaseTime} min={0} max={255} onChange={(v) => cmi.handleParamChange('release_time', v)} label="Release" color={CMI_GREEN} formatValue={fmtInt} />
               <Knob value={cmi.envRate} min={0} max={255} onChange={(v) => cmi.handleParamChange('envelope_rate', v)} label="Rate" color={CMI_GREEN} formatValue={fmtInt} />
+              {envModeSelect}
             </div>
             <div className="flex flex-col gap-1">
               <div className="text-[10px] font-mono font-bold" style={{ color: CMI_GREEN }}>

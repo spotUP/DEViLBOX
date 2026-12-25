@@ -456,8 +456,13 @@ struct PIA6821 {
 
 static constexpr int WAVE_RAM_SIZE = 0x4000;  // 16KB per voice
 static constexpr int MAX_POLY = 16;
+static constexpr int WAVE_PAGES = 8;      // Built-in waves; a higher wave select plays the wave RAM as loaded
 static constexpr int ENV_DIR_UP = 0;
 static constexpr int ENV_DIR_DOWN = 1;
+static constexpr int ENV_MODE_GATE = 0;
+static constexpr int ENV_MODE_TRIGGER = 1;
+static constexpr int ENV_MODE_LOOP = 2;
+static constexpr double ENV_RATE_REST = 200.0;  // Env Rate control position that runs the envelope at 1x
 
 // CMI master oscillator frequency
 static constexpr double CMI_MOSC = 10000000.0;
@@ -556,6 +561,7 @@ struct CMI01A {
     uint8_t  rp;
     int      env_dir;
     bool     tri;
+    bool     wave_hold;  // The upper wave address loads again at each page end, so the selected page repeats
     bool     permit_eload;
     bool     not_eload;
 
@@ -659,6 +665,7 @@ struct CMI01A {
         wave_addr_lsb = 0;
         wave_addr_msb = 0;
         ws = 0;
+        wave_hold = false;
         dir = 0;
         vol_latch = 0;
         flt_latch = 0;
@@ -964,7 +971,7 @@ struct CMI01A {
         if (wamc == wave_addr_msb_clock) return;
         wave_addr_msb_clock = wamc;
         if (wave_addr_msb_clock)
-            set_wave_addr_msb(wave_addr_msb + 1);
+            set_wave_addr_msb(wave_hold ? (0x80 | ws) : wave_addr_msb + 1);
     }
 
     void set_zx(bool z) {
@@ -987,6 +994,9 @@ struct CMI01A {
     void update_filters(double sampleRate) {
         int fval = ((int)octave << 5) + (int)flt_latch;
         double fc = 6410.0 * pow(1.02162, fval - 256);
+        // Above half the sample rate the warp tangent turns negative and the filter runs away. A selected wave reaches
+        // those octaves on ordinary notes; the loaded wave RAM only from note 112, and keeps the sound songs have there.
+        if (wave_hold) fc = std::min(fc, 14000.0);
         double f0 = fc * 0.916;
         if (fc > 14000.0) fc = 14000.0;
 
@@ -1131,13 +1141,18 @@ public:
         int bestOct = 0;
         int bestPitch = 0;
         double bestErr = 1e9;
+        // A selected wave is one cycle of 128 samples and uses all 10 pitch bits.
+        // The loaded wave RAM keeps the pitch and page stepping that existing songs were made with.
+        const bool tuned = m_waveSelected && !v.sample_mode;
+        const double fetchRate = tuned ? freq * 128.0 : freq;
+        const int maxPitch = tuned ? 1023 : 511;
         for (int oct = 0; oct < 15; oct++) {
             double divisor = (oct & 8) ? 1.0 : (double)(2 << ((7 ^ oct) & 7));
-            double target_cp = freq * 4096.0 * 16.0 * divisor / CMI_MOSC;
+            double target_cp = fetchRate * 4096.0 * 16.0 * divisor / CMI_MOSC;
             int p = (int)((target_cp - 0x800) / 2.0);
-            p = std::max(0, std::min(511, p));
+            p = std::max(0, std::min(maxPitch, p));
             double actual = ((0x800 | (p << 1)) * CMI_MOSC) / 4096.0 / 16.0 / divisor;
-            double err = fabs(actual - freq);
+            double err = fabs(actual - fetchRate);
             if (err < bestErr) {
                 bestErr = err;
                 bestOct = oct;
@@ -1150,6 +1165,11 @@ public:
         v.vol_latch = (uint8_t)(m_globalVolume * v.velocity);
         v.flt_latch = m_globalFilterCutoff;
         v.ws = m_globalWaveSelect;
+        v.wave_hold = tuned;
+        if (tuned) {
+            v.set_wave_addr_lsb(0);
+            v.set_wave_addr_msb(0x80 | v.ws);
+        }
 
         // Apply filter keyboard tracking
         if (m_globalFilterTrack > 0) {
@@ -1188,7 +1208,7 @@ public:
     void noteOff(int midiNote) {
         for (int i = 0; i < MAX_POLY; i++) {
             CMI01A& v = m_voices[i];
-            if (v.active && v.midi_note == midiNote && !v.in_release) {
+            if (v.active && v.midi_note == midiNote && !v.in_release && v.env_mode != ENV_MODE_TRIGGER) {
                 v.in_release = true;
                 v.env_dir = ENV_DIR_DOWN;
             }
@@ -1230,7 +1250,7 @@ public:
                 }
                 break;
             case PARAM_WAVE_SELECT:
-                m_globalWaveSelect = (uint8_t)std::min(127.0, std::max(0.0, value));
+                selectWave((int)std::min(127.0, std::max(0.0, value)));
                 break;
             case PARAM_ATTACK_TIME:
                 m_globalAttack = std::min(1.0, std::max(0.0, value));
@@ -1242,15 +1262,16 @@ public:
                 m_globalFilterTrack = std::min(1.0, std::max(0.0, value));
                 break;
             case PARAM_ENVELOPE_RATE: {
-                // Envelope speed multiplier (0-1 → 0.1x to 10x speed)
-                double rate = 0.1 + std::min(1.0, std::max(0.0, value)) * 9.9;
+                // Envelope clock speed: 0.1x at 0, 1x at the control's default (200 of 255), 10x at 1
+                const double pos = std::round(std::min(1.0, std::max(0.0, value)) * 255.0) - ENV_RATE_REST;
+                const double rate = std::pow(10.0, pos / (pos < 0 ? ENV_RATE_REST : 255.0 - ENV_RATE_REST));
                 for (int i = 0; i < MAX_POLY; i++) {
                     m_voices[i].env_rate_mul = rate;
                 }
                 break;
             }
             case PARAM_ENV_MODE: {
-                // 0=gate (sustain while held), 1=trigger (one-shot), 2=loop
+                // Gate holds at the top, trigger falls from the top whatever the key does, loop rises and falls while held
                 int mode = (int)std::min(2.0, std::max(0.0, value));
                 for (int i = 0; i < MAX_POLY; i++) {
                     m_voices[i].env_mode = mode;
@@ -1267,6 +1288,7 @@ public:
         memcpy(m_voices[voiceIndex].wave_ram, data, copySize);
         m_voices[voiceIndex].sample_mode = (copySize > 256);
         m_voices[voiceIndex].sample_length = copySize;
+        playLoadedPage();
     }
 
     void loadSampleAll(uintptr_t dataPtr, int size) {
@@ -1278,6 +1300,7 @@ public:
             m_voices[i].sample_mode = isSample;
             m_voices[i].sample_length = copySize;
         }
+        playLoadedPage();
     }
 
     void process(uintptr_t outputLPtr, uintptr_t outputRPtr, int numSamples) {
@@ -1292,18 +1315,25 @@ public:
 
             for (int s = 0; s < numSamples; s++) {
                 // Envelope attack/release using double accumulator
-                if (!v.in_release) {
+                const bool falling = v.in_release || (v.env_mode == ENV_MODE_LOOP && v.env_dir == ENV_DIR_DOWN);
+                if (!falling) {
                     if (v.env_acc < 255.0) {
-                        double inc = 255.0 / (std::max(0.001, m_globalAttack) * m_sampleRate);
+                        double inc = 255.0 / (std::max(0.001, m_globalAttack) * m_sampleRate) * v.env_rate_mul;
                         v.env_acc = std::min(255.0, v.env_acc + inc);
                         v.env = (uint8_t)v.env_acc;
                     }
+                    if (v.env_acc >= 255.0 && v.env_mode != ENV_MODE_GATE) {
+                        v.env_dir = ENV_DIR_DOWN;
+                        v.in_release = v.env_mode == ENV_MODE_TRIGGER;
+                    }
                 } else {
                     if (v.env_acc > 0.0) {
-                        double dec = 255.0 / (std::max(0.001, m_globalRelease) * m_sampleRate);
+                        double dec = 255.0 / (std::max(0.001, m_globalRelease) * m_sampleRate) * v.env_rate_mul;
                         v.env_acc = std::max(0.0, v.env_acc - dec);
                         v.env = (uint8_t)v.env_acc;
-                        if (v.env_acc < 0.5) {
+                        if (v.env_acc < 0.5 && !v.in_release) {
+                            v.env_dir = ENV_DIR_UP;
+                        } else if (v.env_acc < 0.5) {
                             v.active = false;
                             v.m_run = false;
                             v.env = 0;
@@ -1345,7 +1375,7 @@ public:
         else if (cc == 7) setParameter(PARAM_VOLUME, value * 2);
     }
     void programChange(int program) {
-        m_globalWaveSelect = program & 7;
+        selectWave(program & 7);
     }
 
     /**
@@ -1372,9 +1402,39 @@ private:
     uint8_t   m_globalVolume;
     uint8_t   m_globalFilterCutoff;
     uint8_t   m_globalWaveSelect;
+    int       m_waveSelect = WAVE_PAGES;
+    bool      m_waveSelected = false;  // A built-in wave is chosen, not the loaded wave RAM
     double    m_globalAttack;
     double    m_globalRelease;
     double    m_globalFilterTrack;
+
+    /** A built-in wave for the next notes: puts the waves back in wave RAM over a loaded sample. */
+    void selectWave(int wave) {
+        if (wave == m_waveSelect) return;  // Sent again: a loaded sample stays
+        m_waveSelect = wave;
+        m_waveSelected = wave < WAVE_PAGES;
+        m_globalWaveSelect = (uint8_t)(m_waveSelected ? wave : 0);
+        for (int i = 0; i < MAX_POLY; i++) {
+            uint8_t* ram = m_voices[i].wave_ram;
+            generateBuiltinWaveforms(ram);
+            // Unselected wave RAM starts with the sawtooth, as CMISynth.ts loads it
+            if (m_waveSelected) fillPage(ram + wave * 128);
+            else memcpy(ram, ram + 128, 128);
+            m_voices[i].sample_mode = false;
+            m_voices[i].sample_length = 128;
+        }
+    }
+
+    /** Scales a page to the full 8 bits, the level the panel loads the same wave at (cmi-dsp-utils.ts). */
+    static void fillPage(uint8_t* page) {
+        int peak = 1;
+        for (int i = 0; i < 128; i++) peak = std::max(peak, std::abs((int)page[i] - 128));
+        for (int i = 0; i < 128; i++)
+            page[i] = (uint8_t)std::min(255L, std::max(0L, std::lround(128.0 + (page[i] - 128) * 127.0 / peak)));
+    }
+
+    /** A loaded wave lands in page 0. */
+    void playLoadedPage() { m_globalWaveSelect = 0; }
 
     int findFreeVoice(int midiNote) {
         for (int i = 0; i < MAX_POLY; i++)

@@ -89,8 +89,9 @@ export class CMISynth extends MAMEBaseSynth {
       return;
     }
     if (data.type === 'ready') {
-      // Load default sawtooth waveform so the synth is playable immediately
-      queueMicrotask(() => this.loadSampleAll(floatToUint8PCM(getBuiltinWaveform(1))));
+      // Load default sawtooth waveform so the synth is playable immediately.
+      // Before the queued parameters: a stored wave must not be overwritten by the sawtooth.
+      this.loadSampleAll(floatToUint8PCM(getBuiltinWaveform(1)));
     }
     super.handleWorkletMessage(data);
   }

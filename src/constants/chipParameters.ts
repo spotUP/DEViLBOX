@@ -990,7 +990,8 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       { key: 'env_mode', label: 'Env Mode', group: 'Envelope', type: 'select', min: 0, max: 2, step: 1, default: 0, formatValue: 'int', options: [{ value: 0, label: 'Gate' }, { value: 1, label: 'Trigger' }, { value: 2, label: 'Loop' }] },
 
       // ── Voice ──
-      { key: 'wave_select', label: 'Wave', group: 'Voice', type: 'knob', min: 0, max: 7, step: 1, default: 0, formatValue: 'int' },
+      // 0-7 built-in waves, 8 the wave RAM as loaded
+      { key: 'wave_select', label: 'Wave', group: 'Voice', type: 'knob', min: 0, max: 8, step: 1, default: 8, formatValue: 'int' },
     ],
   },
 

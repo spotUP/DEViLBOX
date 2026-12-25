@@ -134,6 +134,7 @@ export interface CMIPanelState {
   attackTime: number;
   releaseTime: number;
   envRate: number;
+  envMode: number;
 
   // Computed data (from shared DSP utils)
   harmonics: number[];
@@ -230,12 +231,13 @@ export function useCMIPanel(props?: UseCMIPanelProps): CMIPanelState {
   };
 
   const volume = p('volume', 200);
-  const waveSelect = p('wave_select', 0);
+  const waveSelect = p('wave_select', 8);
   const cutoff = p('filter_cutoff', 200);
   const filterTrack = p('filter_track', 128);
   const attackTime = p('attack_time', 10);
   const releaseTime = p('release_time', 80);
   const envRate = p('envelope_rate', 200);
+  const envMode = p('env_mode', 0);
   const waveBank = Math.round(waveSelect);
 
   // ── Local state ──────────────────────────────────────────────────────────
@@ -273,8 +275,8 @@ export function useCMIPanel(props?: UseCMIPanelProps): CMIPanelState {
   const customWaveform = useMemo(() => generateFromHarmonics(harmonics), [harmonics]);
   const builtinWaveform = useMemo(() => getBuiltinWaveform(waveBank), [waveBank]);
   const envelopeCurve = useMemo(
-    () => generateEnvelopeCurve(attackTime, releaseTime, envRate, 100),
-    [attackTime, releaseTime, envRate]
+    () => generateEnvelopeCurve(attackTime, releaseTime, envRate, envMode, 100),
+    [attackTime, releaseTime, envRate, envMode]
   );
 
   // ── Instrument info ──────────────────────────────────────────────────────
@@ -287,6 +289,8 @@ export function useCMIPanel(props?: UseCMIPanelProps): CMIPanelState {
   const handleParamChange = useCallback(
     (key: string, value: number) => {
       const rounded = Math.round(value);
+      // The engine puts its own waves back in wave RAM
+      if (key === 'wave_select' && rounded !== waveBank) setSampleLoaded(false);
       if (externalOnChange) {
         externalOnChange(key, rounded);
         return;
@@ -300,7 +304,7 @@ export function useCMIPanel(props?: UseCMIPanelProps): CMIPanelState {
         parameters: { ...latest.parameters, [key]: rounded },
       });
     },
-    [targetInstrument, updateInstrument, externalOnChange]
+    [targetInstrument, updateInstrument, externalOnChange, waveBank]
   );
 
   // ── Wave preset selection ────────────────────────────────────────────────
@@ -552,7 +556,7 @@ export function useCMIPanel(props?: UseCMIPanelProps): CMIPanelState {
     chLabel,
     instrumentId: targetInstrument?.id,
 
-    volume, waveSelect, waveBank, cutoff, filterTrack, attackTime, releaseTime, envRate,
+    volume, waveSelect, waveBank, cutoff, filterTrack, attackTime, releaseTime, envRate, envMode,
 
     harmonics, customWaveform, builtinWaveform, envelopeCurve,
 
