@@ -35,7 +35,7 @@ export const MIN_LOADABLE_SCHEMA = 21;
  * every save and gates loads against it. Kept here so the migration chain and
  * the writer share one source of truth.
  */
-export const CURRENT_SCHEMA = 37;
+export const CURRENT_SCHEMA = 38;
 
 /**
  * Forward-migrate a saved project in place from `fromVersion` up to the current
@@ -160,6 +160,16 @@ export function migrateSavedProject(
     if (Array.isArray(p.instruments)) p.instruments = p.instruments.map(migrateAscEnvelope);
     if (p.automation) p.automation = migrateAscEnvelopeLanes(p.automation);
     if (p.automationCurves) p.automationCurves = migrateAscEnvelopeLanes(p.automationCurves);
+  }
+
+  // 37 -> 38: ZynAddSubFX stores the number of SUB filter stages itself (it was a seventh of it), and the Chorus Preset knob
+  //          acts on the effect the Chorus Type knob chose (migrateZynStagesAndChorus). The curves on the stages turn with
+  //          them. savedSongToApply does the same for song files.
+  if (fromVersion < 38) {
+    const p = project as { instruments?: object[]; automation?: unknown; automationCurves?: unknown };
+    if (Array.isArray(p.instruments)) p.instruments = p.instruments.map(migrateZynStagesAndChorus);
+    if (p.automation) p.automation = migrateZynStagesLanes(p.automation);
+    if (p.automationCurves) p.automationCurves = migrateZynStagesLanes(p.automationCurves);
   }
 
   // CZ-101 instruments carry their own patch as the string parameters `_cz101Tone` (128 tone bytes, base64) and
@@ -488,6 +498,53 @@ export function migrateAscEnvelopeLanes<T>(automation: T): T {
 }
 
 /**
+ * A ZynAddSubFX instrument from before schema 38 keeps its sound.
+ * - SUB filter stages: the engine got round(7 v) of the stored value, so the default 8 played 56 stages. That count is stored
+ *   now, also where it is above the knob's 5: fewer stages are 5 to 10 dB louder.
+ * - Chorus Preset: a song that was loaded played preset 0 on the effect of slot 1, whatever was stored, because the value
+ *   went to the empty slot 2. An instrument with its own document (.xiz) got a Chorus with that preset there; it moves to
+ *   slot 1 when that slot is known to be empty.
+ * Not repeatable: call it for older data only.
+ */
+export function migrateZynStagesAndChorus<I extends object>(instrument: I): I {
+  const { synthType, zynaddsubfx, zynaddsubfxXml, zynaddsubfxXmlPreset } = (instrument ?? {}) as {
+    synthType?: string; zynaddsubfx?: Record<string, unknown>; zynaddsubfxXml?: string; zynaddsubfxXmlPreset?: string;
+  };
+  if (!zynaddsubfx && synthType !== 'ZynAddSubFX') return instrument;
+  const document = Boolean(zynaddsubfxXml || zynaddsubfxXmlPreset);
+  if (!zynaddsubfx && document) return instrument;
+  const zyn: Record<string, unknown> = { ...zynaddsubfx };
+  const { subNumHarmonics: stages, chorusRate, chorusWet } = zyn;
+  if (typeof stages === 'number') zyn.subNumHarmonics = Math.min(127, Math.max(0, Math.round(stages * 7)));
+  else if (!document) zyn.subNumHarmonics = 56; // the old default, 8
+  if (typeof chorusRate === 'number' && Math.round(chorusRate * 7) !== 0) {
+    if (document && typeof chorusWet === 'number' && Math.round(chorusWet * 7) === 0) zyn.chorusWet = 3 / 7; // 3 = Chorus
+    else zyn.chorusRate = 0;
+  }
+  return { ...instrument, zynaddsubfx: zyn };
+}
+
+/**
+ * The curves on the SUB filter stages of a song from before schema 38. A 0-1 value gave 7 (1 + 63 v) stages on the old knob and
+ * gives 1 + 4 v now, so old curves go above the top of the lane to keep their count. Lanes that add to the knob stay.
+ */
+export function migrateZynStagesLanes<T>(automation: T): T {
+  if (Array.isArray(automation)) return automation.map(migrateZynStagesLanes) as T;
+  if (!automation || typeof automation !== 'object') return automation;
+  const curve = automation as Partial<AutomationCurve>;
+  if (!Array.isArray(curve.points)) {
+    return Object.fromEntries(Object.entries(automation).map(([key, inner]) => [key, migrateZynStagesLanes(inner)])) as T;
+  }
+  if (curve.parameter !== 'knob.zynaddsubfx.subNumHarmonics' || (curve.blend ?? 'replace') !== 'replace') return automation;
+  const bend = (h: AutomationHandle): AutomationHandle => ({ ...h, value: h.value * 110.25 });
+  const points = curve.points.map((p) => ({
+    ...p, value: (7 * (1 + 63 * p.value) - 1) / 4,
+    ...(p.handleIn && { handleIn: bend(p.handleIn) }), ...(p.handleOut && { handleOut: bend(p.handleOut) }),
+  }));
+  return { ...automation, points };
+}
+
+/**
  * An instrument stored outside a project (preset, instrument file, clipboard, pattern library, drum pad), brought to
  * today's values. `schemaVersion` is the one stored with it; without one it dates from before schema 32, the first
  * that these places stored. Every such place goes through here, so a new instrument step is added once.
@@ -499,7 +556,8 @@ export function migrateStoredInstrument<I extends object>(instrument: I, schemaV
   const ks0164 = from < 34 ? migrateKs0164Release(buzz) : buzz;
   const vl1 = from < 35 ? migrateVl1Tempo(ks0164) : ks0164;
   const zsg2 = from < 36 ? migrateZsg2Envelope(vl1) : vl1;
-  return from < 37 ? migrateAscEnvelope(zsg2) : zsg2;
+  const asc = from < 37 ? migrateAscEnvelope(zsg2) : zsg2;
+  return from < 38 ? migrateZynStagesAndChorus(asc) : asc;
 }
 
 /** For places that store bare instruments: the schema travels on the stored copy. Read it with `readStampedInstrument`. */

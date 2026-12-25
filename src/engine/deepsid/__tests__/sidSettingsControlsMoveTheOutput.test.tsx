@@ -258,7 +258,6 @@ describe('SID Settings controls move the output', () => {
     const port = { name: 'USB-SID-Pico', sent: [] as Uint8Array[], send(d: Uint8Array) { this.sent.push(d); } };
     holder.port = port;
     const off = await jssid('Commando.sid', 44100);
-    expect(off.engine.isASIDActive()).toBe(false);
     expect(port.sent.length).toBe(0);
     off.engine.dispose();
 

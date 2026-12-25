@@ -58,7 +58,7 @@ export const ZYNADDSUBFX_PARAM_NAMES: Record<number, string> = {
   16: 'V4 Wave', 17: 'V4 Volume', 18: 'V4 Detune', 19: 'V4 Octave',
   20: 'SUB Enable', 21: 'SUB Volume', 22: 'SUB Pan', 23: 'SUB Octave', 24: 'SUB Detune',
   25: 'SUB Bandwidth', 26: 'SUB BW Scale',
-  27: 'SUB Harmonics', 28: 'SUB Mag Type',
+  27: 'SUB Filter Stages', 28: 'SUB Mag Type',
   29: 'Harm 1', 30: 'Harm 2', 31: 'Harm 3', 32: 'Harm 4', 33: 'Harm 5', 34: 'Harm 6',
   35: 'PAD Enable', 36: 'PAD Volume', 37: 'PAD Pan',
   38: 'PAD Bandwidth', 39: 'PAD BW Scale',
@@ -69,9 +69,9 @@ export const ZYNADDSUBFX_PARAM_NAMES: Record<number, string> = {
   50: 'Filt Atk', 51: 'Filt Dec', 52: 'Filt Sus', 53: 'Filt Rel',
   54: 'Key Track',
   55: 'Amp Atk', 56: 'Amp Dec', 57: 'Amp Sus', 58: 'Amp Rel',
-  59: 'Reverb', 60: 'Rev Size', 61: 'Rev Damp',
-  62: 'Chorus', 63: 'Chr Rate', 64: 'Chr Depth',
-  65: 'Distort', 66: 'Drive', 67: 'Dist Type',
+  59: 'Reverb', 60: 'Reverb Preset', 61: 'Rev Damp',
+  62: 'Chorus Type', 63: 'Chorus Preset', 64: 'Chr Depth',
+  65: 'Distortion Type', 66: 'Distortion Preset', 67: 'Dist Type',
   68: 'EQ Low', 69: 'EQ High',
 };
 
@@ -105,7 +105,7 @@ export interface ZynAddSubFXConfig {
   subDetune?: number;           // -1 to 1
   subBandwidth?: number;        // 0-1
   subBandwidthScale?: number;   // 0-1
-  subNumHarmonics?: number;     // 1-64
+  subNumHarmonics?: number;     // number of filter stages, 1-5 (songs from before schema 38 hold up to 127)
   subMagType?: number;          // 0-3: linear/dB/-40dB/-60dB
   subHarmonic1?: number;        // 0-1
   subHarmonic2?: number;
@@ -144,8 +144,8 @@ export interface ZynAddSubFXConfig {
   reverbWet?: number;           // 0-1
   reverbSize?: number;          // 0-1
   reverbDamp?: number;          // 0-1
-  chorusWet?: number;           // 0-1
-  chorusRate?: number;          // 0-1
+  chorusWet?: number;           // effect type of slot 1, times 7
+  chorusRate?: number;          // effect preset of slot 1, times 7
   chorusDepth?: number;         // 0-1
   distortionWet?: number;       // 0-1
   distortionDrive?: number;     // 0-1
@@ -164,7 +164,7 @@ export const DEFAULT_ZYNADDSUBFX: ZynAddSubFXConfig = {
   // SUBsynth: off
   subEnable: 0, subVolume: 0.8, subPanning: 0, subOctave: 0, subDetune: 0,
   subBandwidth: 0.5, subBandwidthScale: 0.5,
-  subNumHarmonics: 8, subMagType: 0,
+  subNumHarmonics: 5, subMagType: 0,
   subHarmonic1: 1.0, subHarmonic2: 0.5, subHarmonic3: 0.3, subHarmonic4: 0.2, subHarmonic5: 0.1, subHarmonic6: 0.05,
   // PADsynth: off
   padEnable: 0, padVolume: 0.8, padPanning: 0,
@@ -180,7 +180,7 @@ export const DEFAULT_ZYNADDSUBFX: ZynAddSubFXConfig = {
   ampAttack: 0.01, ampDecay: 0.1, ampSustain: 1.0, ampRelease: 0.5,
   // Effects: all dry
   reverbWet: 0, reverbSize: 0.5, reverbDamp: 0.5,
-  chorusWet: 0, chorusRate: 0.3, chorusDepth: 0.3,
+  chorusWet: 0, chorusRate: 0, chorusDepth: 0.3,
   distortionWet: 0, distortionDrive: 0.3, distortionType: 0,
   eqLow: 0.5, eqHigh: 0.5,
 };
@@ -466,7 +466,7 @@ export class ZynAddSubFXSynthEngine implements DevilboxSynth {
     if (index >= 0) {
       (this.config as Record<string, number>)[param] = value;
       if (this._worklet && this.isInitialized) {
-        this._worklet.port.postMessage({ type: 'setParam', index, value, fromKnob: true });
+        this._worklet.port.postMessage({ type: 'setParam', index, value });
       }
     }
   }

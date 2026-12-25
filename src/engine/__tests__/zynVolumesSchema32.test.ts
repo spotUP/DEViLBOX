@@ -23,7 +23,7 @@ it('lets an imported .xiz play its own volume instead of the clamped one that wa
 });
 
 it('leaves volumes saved under schema 32 alone', () => {
-  expect(migrated({ zynaddsubfx: { addVolume: 0.4 } }, 32)).toEqual({ addVolume: 0.4 });
+  expect(migrated({ zynaddsubfx: { addVolume: 0.4 } }, 32)).toMatchObject({ addVolume: 0.4 });
 });
 
 /** The engine's voice volume law since schema 32 (voiceDb); 0 is silent. */

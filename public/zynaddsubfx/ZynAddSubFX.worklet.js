@@ -49,7 +49,7 @@ const PARAM_MAP = [
   [55, 'detune'],  // 24: SUB_DETUNE -> P_SUB_DETUNE
   [53, 'uni'],     // 25: SUB_BANDWIDTH
   [54, 'uni'],     // 26: SUB_BANDWIDTH_SCALE
-  [57, 'raw8'],    // 27: SUB_NUM_HARMONICS -> P_SUB_NUM_STAGES
+  [57, 'stages'],  // 27: SUB_NUM_HARMONICS -> P_SUB_NUM_STAGES (filter stages; the panel goes 1 to 5, old songs hold up to 127)
   [58, 'index'],    // 28: SUB_MAG_TYPE
   [160, 'uni'],    // 29: SUB_HARM_1 -> P_SUB_HMAG0
   [161, 'uni'],    // 30: SUB_HARM_2 -> P_SUB_HMAG1
@@ -91,7 +91,7 @@ const PARAM_MAP = [
   [128, 'raw8'],   // 60: REVERB_SIZE -> P_REVERB_PRESET (selects reverb variant 0-7)
   null,            // 61: REVERB_DAMP (no separate WASM param — baked into preset)
   [120, 'raw8'],   // 62: CHORUS_WET -> P_EFX1_TYPE (effect slot 1 type: 0=off,1=rev,2=echo,3=chorus...)
-  [123, 'raw8'],   // 63: CHORUS_RATE -> P_EFX2_PRESET (selects chorus variant)
+  [121, 'raw8'],   // 63: CHORUS_RATE -> P_EFX1_PRESET (preset of the effect in slot 1)
   null,            // 64: CHORUS_DEPTH (no separate WASM param)
   [124, 'raw8'],   // 65: DISTORTION_WET -> P_EFX3_TYPE (effect slot 3 type)
   [125, 'raw8'],   // 66: DISTORTION_DRIVE -> P_EFX3_PRESET (selects distortion variant)
@@ -100,11 +100,9 @@ const PARAM_MAP = [
   null,            // 69: EQ_HIGH (no separate WASM param)
 ];
 
-// Knobs that drive an effect slot whose type nothing else sets: TS index -> [slot type bridge index, effect type].
-// The first knob write puts the effect in the slot (EffectMgr types: 3 = Chorus), so the knob is heard.
-const KNOB_EFFECT_TYPE = {
-  63: [122, 3], // CHORUS_RATE writes P_EFX2_PRESET: slot 2 must hold Chorus
-};
+// Effect slot type -> preset of the same slot (bridge indices). A new effect starts at preset 0, so the preset the knob shows
+// is written again after each change of type; otherwise a turn of Type sounds different from the same song loaded again.
+const PRESET_OF_EFFECT_TYPE = { 120: 121, 124: 125 };
 
 function transformValue(value, type) {
   switch (type) {
@@ -120,6 +118,7 @@ function transformValue(value, type) {
     case 'detune': return 8192 + value * 8191;        // -1..1 -> 0..16383 (fine detune)
     case 'wave': return Math.round(value);             // waveform index
     case 'index': return Math.round(value);            // a choice stored as its index
+    case 'stages': return Math.round(value);           // a count
     case 'raw4': return Math.round(value * 3);         // 0..3 range
     case 'raw8': return Math.round(value * 7);         // 0..7 range
     default: return value * 127;
@@ -138,6 +137,7 @@ function inverseTransform(raw, type) {
     }
     case 'detune': return Math.min(1, Math.max(-1, (raw - 8192) / 8191));
     case 'wave':
+    case 'stages': return raw;
     case 'index': return Math.round(raw);
     case 'raw4': return raw / 3;
     case 'raw8': return raw / 7;
@@ -164,6 +164,8 @@ class ZynAddSubFXProcessor extends AudioWorkletProcessor {
     // Notes sent ahead with a `time` wait here for their frame (see shared/timedEventQueue.js)
     this.noteEvents = new TimedEventQueue();
     this.ready = false;
+    /** Last preset written to effect slot 1 (121) and 3 (125): the engine forgets it when the type changes. */
+    this.effectPresets = {};
     this.instance = null;
     this.module = null;
     this.leftPtr = 0;
@@ -276,12 +278,13 @@ class ZynAddSubFXProcessor extends AudioWorkletProcessor {
         if (mapping) {
           const wasmIdx = mapping[0];
           const wasmVal = transformValue(data.value, mapping[1]);
-          // Only a knob edit (not the init config sync) may place the effect, or every patch would gain one.
-          const effect = data.fromKnob ? KNOB_EFFECT_TYPE[data.index] : undefined;
-          if (effect && this.module._zasfx_get_param(this.instance, effect[0]) !== effect[1]) {
-            this.module._zasfx_set_param(this.instance, effect[0], effect[1]);
-          }
+          const preset = PRESET_OF_EFFECT_TYPE[wasmIdx];
+          const newEffect = preset !== undefined && this.module._zasfx_get_param(this.instance, wasmIdx) !== wasmVal;
           this.module._zasfx_set_param(this.instance, wasmIdx, wasmVal);
+          if (wasmIdx === 121 || wasmIdx === 125) this.effectPresets[wasmIdx] = wasmVal;
+          else if (newEffect && preset in this.effectPresets) {
+            this.module._zasfx_set_param(this.instance, preset, this.effectPresets[preset]);
+          }
         }
         break;
       }
@@ -304,6 +307,7 @@ class ZynAddSubFXProcessor extends AudioWorkletProcessor {
           heap[xmlPtr + xmlLen] = 0; // null-terminate
           const result = this.module._zasfx_load_preset_xml(this.instance, xmlPtr, xmlLen);
           this.module._free(xmlPtr);
+          this.effectPresets = {}; // the document's effects play their own settings
           const params = result === 0 ? readAllParams(this.module, this.instance) : null;
           this.port.postMessage({ type: 'presetLoaded', result, name: data.name || '', params });
         } catch (err) {

@@ -11,6 +11,7 @@ vi.mock('@/lib/sid/SIDHardwareManager', () => ({ getSIDHardwareManager: () => ({
 
 import { DEFAULT_ENGINE, SID_ENGINES, playbackSidEngine } from '../DeepSIDEngineManager';
 import { useSettingsStore } from '@stores/useSettingsStore';
+import { JSSIDEngine } from '../engines/JSSIDEngine';
 import { usPlayerEmulatorFor, selectAsidOutput } from '../engines/USPlayerEngine';
 
 describe('USBSID-Player engine', () => {
@@ -49,6 +50,27 @@ describe('USBSID-Player engine', () => {
     expect(playbackSidEngine('websid', 'webusb', true)).toBe('websid');
     // jsSID has no board output: an editor host that would run it plays the board through WebSID.
     expect(playbackSidEngine('jssid', 'webusb', true)).toBe('websid');
+    // Nor ASID: the register bridge that sends it reads WebSID.
+    expect(playbackSidEngine('jssid', 'asid', true)).toBe('websid');
+  });
+
+  it('jsSID never opens its own ASID output', async () => {
+    const before = useSettingsStore.getState().sidHardwareMode;
+    useSettingsStore.setState({ sidHardwareMode: 'asid' });
+    const built: unknown[][] = [];
+    class FakeJsSID {
+      constructor(...args: unknown[]) {
+        built.push(args);
+        return new Proxy(this, { get: (_t, key) => (key === 'then' ? undefined : () => 0) });
+      }
+    }
+    try {
+      await new JSSIDEngine(new Uint8Array(0x100)).init({ jsSID: FakeJsSID }).catch(() => {});
+    } finally {
+      useSettingsStore.setState({ sidHardwareMode: before });
+    }
+    expect(built).toHaveLength(1);
+    expect(built[0].slice(2, 4)).toEqual([false, false]);
   });
 
   it('sends ASID to the MIDI output chosen in Settings', async () => {

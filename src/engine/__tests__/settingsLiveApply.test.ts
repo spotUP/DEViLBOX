@@ -62,6 +62,13 @@ describe('applySettingsChange', () => {
     expect(idle.deps.restart).not.toHaveBeenCalled();
   });
 
+  it('a tune playing on jsSID starts again when ASID is chosen, so USBSID-Player takes it over', () => {
+    const { deps } = makeDeps(true);
+    applySettingsChange({ ...base, sidEngine: 'jssid', sidHardwareMode: 'asid' }, { ...base, sidEngine: 'jssid' }, deps);
+    expect(deps.sidHardware).toHaveBeenCalledWith('asid');
+    expect(deps.restart).toHaveBeenCalledTimes(1);
+  });
+
   it('moves a playing SID tune to the board when hardware output is turned on, and back when it is turned off', () => {
     const { deps } = makeDeps(true);
     applySettingsChange({ ...base, sidHardwareMode: 'webusb' }, base, deps);

@@ -13,6 +13,7 @@ vi.mock('/usbsid-player/usplayer-adapter.js', () => import('../../../../public/u
 
 import { getSIDHardwareManager } from '@lib/sid/SIDHardwareManager';
 import { getUSBTransportKind, setUSBTransportKind } from '@lib/sid/USBSIDPico';
+import { playbackSidEngine } from '../DeepSIDEngineManager';
 import { USPlayerEngine } from '../engines/USPlayerEngine';
 
 const sid = new Uint8Array(readFileSync(resolve(__dirname, '../../../../public/data/songs/sid/galway-wizball.sid')));
@@ -192,5 +193,39 @@ describe('a .sid with the USB board connected', () => {
     Reflect.deleteProperty(navigator, 'serial');
     expect(calls[0]).toBe('release');
     expect(calls.at(-1)).toMatch(/^reopen on/);
+  }, 20000);
+});
+
+describe('a .sid with ASID chosen while jsSID is the selected player', () => {
+  /** The MIDI outputs the browser shows; `sent` counts ASID register messages (0x4E). */
+  const midi = (names: string[]) => {
+    const heard = { sent: 0 };
+    const outputs = new Map(names.map((name) => [name, {
+      id: name, name, type: 'output', state: 'connected',
+      send: (data: ArrayLike<number>) => { if (data[1] === 0x2d && data[2] === 0x4e) heard.sent++; },
+    }]));
+    Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: async () => ({ outputs, inputs: new Map() }) });
+    return heard;
+  };
+  const playAsid = async (): Promise<void> => {
+    expect(playbackSidEngine('jssid', 'asid')).toBe('usplayer');
+    const engine = new USPlayerEngine(sid, { mode: 'asid', chipModel: '6581', clockSpeed: 985248 });
+    engines.push(engine);
+    await engine.init(null);
+    await engine.play();
+  };
+  afterEach(() => { Reflect.deleteProperty(navigator, 'requestMIDIAccess'); });
+
+  it('sends the tune to the MIDI output', async () => {
+    const heard = midi(['USBSID-Pico MIDI']);
+    await playAsid();
+    await pause(400);
+    expect(heard.sent).toBeGreaterThan(0);
+  }, 20000);
+
+  it('says so when there is no MIDI output', async () => {
+    midi([]);
+    await expect(playAsid()).rejects.toThrow(/ASID output not reachable/);
+    expect(errors).toHaveLength(1);
   }, 20000);
 });

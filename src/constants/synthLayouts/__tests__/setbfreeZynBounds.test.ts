@@ -144,6 +144,7 @@ const ZYN_DOMAINS: Record<string, Domain> = {
   index: { min: 0, max: 8, integer: true },           // analog filter type index 0..8
   raw4: { min: 0, max: 1, integer: false },           // round(value * 3)
   raw8: { min: 0, max: 1, integer: false },           // round(value * 7)
+  stages: { min: 1, max: 5, integer: true },          // SUB filter stages, the range Zyn's own panel offers
 };
 
 /** Worklet transform per TS parameter index, parsed from PARAM_MAP (null entries have no engine parameter). */
@@ -162,13 +163,6 @@ const paramName = (key: string) => key
   .replace(/Voice(\d)/, 'V$1').replace(/Harmonic(\d)/, 'Harm_$1')
   .replace(/([a-z])([A-Z])/g, '$1_$2').replace(/(\d)([A-Z])/g, '$1_$2').toUpperCase();
 
-/**
- * Exemption: subNumHarmonics goes to P_SUB_NUM_STAGES (Pnumstages). The upstream source is not in this repository, so the engine's
- * real maximum is unconfirmed; the worklet sends round(value * 7) and the bridge clamps it to 0..127, which a 1..64 knob overruns.
- * Recorded in thoughts/spot/todos.md as open, not guessed here.
- */
-const ZYN_UNCONFIRMED = ['subNumHarmonics'];
-
 describe('ZynAddSubFX layout bounds equal the worklet input domains (LAYOUT-BOUNDS-VS-ENGINE)', () => {
   const layout = controls(ZYNADDSUBFX_LAYOUT);
   const transforms = workletTransforms();
@@ -177,7 +171,7 @@ describe('ZynAddSubFX layout bounds equal the worklet input domains (LAYOUT-BOUN
     expect(transforms.length).toBe(70);
   });
 
-  it.each([...layout.keys()].filter((k) => !ZYN_UNCONFIRMED.includes(k)))('%s', (key) => {
+  it.each([...layout.keys()])('%s', (key) => {
     const name = paramName(key);
     const idx = (ZynAddSubFXParam as Record<string, number>)[name];
     expect(idx, `${key} -> ${name} must be a ZynAddSubFXParam`).toBeDefined();
@@ -190,7 +184,6 @@ describe('ZynAddSubFX layout bounds equal the worklet input domains (LAYOUT-BOUN
 
   it('every default and preset value lies inside the engine domain', () => {
     for (const key of layout.keys()) {
-      if (ZYN_UNCONFIRMED.includes(key)) continue;
       const t = transforms[(ZynAddSubFXParam as Record<string, number>)[paramName(key)]]!;
       const { min, max } = ZYN_DOMAINS[t];
       const values = [(DEFAULT_ZYNADDSUBFX as Record<string, number | undefined>)[key],

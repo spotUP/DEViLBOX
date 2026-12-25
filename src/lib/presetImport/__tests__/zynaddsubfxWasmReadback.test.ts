@@ -35,7 +35,7 @@ function paramMap(): Array<[number, string]> {
  * raw8 also probes the effect TYPE slots (124 runs before 125), so it must name an effect whose preset table
  * holds the probe: 4 = Phaser (12 presets). 5 = Alienwah has only 4 presets (Alienwah.cpp NUM_PRESETS 4,
  * setpreset clamps to 3), which made 125 read back 3. */
-const PROBE: Record<string, number> = { bool01: 127, uni: 100, bi: 90, detune: 10000, oct: 2048, wave: 3, index: 2, raw4: 2, raw8: 4 };
+const PROBE: Record<string, number> = { bool01: 127, uni: 100, bi: 90, detune: 10000, oct: 2048, wave: 3, index: 2, raw4: 2, raw8: 4, stages: 4 };
 
 describe('ZynAddSubFX WASM parameter readback', () => {
   it('reads back every PARAM_MAP index the setter writes', async () => {
@@ -61,8 +61,8 @@ describe('ZynAddSubFX WASM parameter readback', () => {
     expect(wrong).toEqual([]);
   });
 
-  // ZYN-CHORUS-SLOT2: CHORUS_RATE writes slot 2's preset, but nothing set slot 2's type, so the knob did nothing.
-  it('the first chorus knob write puts Chorus in effect slot 2', async () => {
+  // ZYN-CHORUS-TWO-SLOTS: the preset knob wrote slot 2 while the type knob wrote slot 1.
+  it.each([['chorus', 62, 63, 120], ['distortion', 65, 66, 124]] as const)('the %s Type and Preset knobs act on one effect slot', async (_name, type, preset, slot) => {
     const mod = await loadModule();
     const s = mod._zasfx_create(48000);
     const src = readFileSync(resolve(dir, 'ZynAddSubFX.worklet.js'), 'utf8').replace(/^import .*$/m, '');
@@ -75,12 +75,17 @@ describe('ZynAddSubFX WASM parameter readback', () => {
     );
     const proc = new Processor!();
     Object.assign(proc, { ready: true, module: mod, instance: s });
-    // The init config sync leaves the slot empty
-    proc.handleMessage({ type: 'setParam', index: 63, value: 0.3 });
-    expect(mod._zasfx_get_param(s, 122)).toBe(0);
-    proc.handleMessage({ type: 'setParam', index: 63, value: 0.3, fromKnob: true });
-    expect(mod._zasfx_get_param(s, 122)).toBe(3);
-    expect(mod._zasfx_get_param(s, 123)).toBe(2);
+    const turn = (index: number, step: number) => proc.handleMessage({ type: 'setParam', index, value: step / 7, fromKnob: true });
+    const slots = () => [120, 121, 122, 123, 124, 125].map((i) => mod._zasfx_get_param(s, i));
+    const only = (...held: number[]) => [0, 0, 0, 0, 0, 0].map((_, i) => held[i - (slot - 120)] ?? 0);
+    turn(type, 3);
+    turn(preset, 2);
+    expect(slots()).toEqual(only(3, 2));
+    // Another type keeps the preset the knob shows, as the same song does when it is loaded again.
+    turn(type, 4);
+    expect(slots()).toEqual(only(4, 2));
+    turn(type, 0);
+    expect(slots()).toEqual(only(0, 0));
   });
 
   it('loads a bank instrument and reports success', async () => {

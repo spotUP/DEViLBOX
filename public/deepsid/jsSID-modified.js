@@ -221,7 +221,7 @@ function asidSend(chip) {
 function onMIDISuccess(midiAccess) {
  midiAccessObj = midiAccess;
  const select = document.getElementById('asid-midi-outputs');
- if (!select) return; // DEViLBOX: no DeepSID port picker - the host hands the port over (setmidioutput)
+ if (!select) return; // DEViLBOX: no DeepSID port picker, and jsSID never drives ASID here
  const outputs = Array.from(midiAccessObj.outputs.values());
  
  // Remove any previous ports from dropdown
@@ -639,8 +639,6 @@ function jsSID (bufferlen, background_noise, asid_enable = false, webusb_enable 
   clk_ratio = (C64_CPUCLK*(typeof multi === 'number' ? multi : 1))/samplerate;
  }
  this.getclock = function() { return C64_CPUCLK; }
- // DEViLBOX: the MIDI output ASID writes go to (the host's port; DeepSID picked it from its own page)
- this.setmidioutput = function(port) { selectedMidiOutput = port; }
  this.setvolume = function(vol) { volume = vol; }
  this.setloadcallback = function(fname) { loadcallback=fname; }
  this.setstartcallback = function(fname) { startcallback=fname; }
@@ -690,7 +688,7 @@ function jsSID (bufferlen, background_noise, asid_enable = false, webusb_enable 
    }
   }
 
-  if (asid_enabled && !selectedMidiOutput) { // DEViLBOX: a port the host handed over (setmidioutput) is kept
+  if (asid_enabled && !selectedMidiOutput) {
    const select = document.getElementById('asid-midi-outputs');
    const outputs = midiAccessObj ? Array.from(midiAccessObj.outputs.values()) : [];
    if (select && outputs.length) {

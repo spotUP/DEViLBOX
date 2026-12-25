@@ -495,24 +495,12 @@ export class C64SIDEngine {
   }
   
   /**
-   * Check if ASID hardware output is active
-   * Only jsSID engine supports ASID
+   * Get engine info
    */
-  isASIDActive(): boolean {
-    if (this.engineType === 'jssid' && this.engine) {
-      return (this.engine as JSSIDEngine).isASIDActive();
-    }
-    return false;
-  }
-  
-  /**
-   * Get engine info including ASID status
-   */
-  getEngineInfo(): { name: string; type: SIDEngineType | null; asid: boolean } {
+  getEngineInfo(): { name: string; type: SIDEngineType | null } {
     return {
       name: this.engineType || 'none',
       type: this.engineType,
-      asid: this.isASIDActive(),
     };
   }
 
@@ -897,7 +885,7 @@ export class C64SIDEngine {
 
   async enableHardwareOutput(): Promise<void> {
     if (this.hwEnabled) return;
-    // jsSID writes ASID itself and USBSID-Player writes the board itself.
+    // jsSID has no hardware output and USBSID-Player writes the board itself.
     if (this.engineType === 'jssid' || this.engineType === 'usplayer') return;
     this.hwEnabled = true;
 

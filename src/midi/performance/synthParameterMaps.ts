@@ -903,12 +903,12 @@ export const ZYNADDSUBFX_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'zyn.padVolume', name: 'PAD Volume', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 2, isAutomatable: true },
   { id: 'zyn.padBandwidth', name: 'PAD Bandw', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 3, isAutomatable: true },
   { id: 'zyn.reverbWet', name: 'Reverb', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 2, index: 4, isAutomatable: true },
-  { id: 'zyn.reverbSize', name: 'Rev Size', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 5, isAutomatable: true },
-  { id: 'zyn.chorusWet', name: 'Chorus', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 2, index: 6, isAutomatable: true },
-  { id: 'zyn.chorusRate', name: 'Chorus Rate', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, page: 2, index: 7, isAutomatable: true },
+  { id: 'zyn.reverbSize', name: 'Reverb Preset', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 5, isAutomatable: true },
+  { id: 'zyn.chorusWet', name: 'Chorus Type', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 2, index: 6, isAutomatable: true },
+  { id: 'zyn.chorusRate', name: 'Chorus Preset', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 2, index: 7, isAutomatable: true },
   // Page 3: Effects
-  { id: 'zyn.distortionWet', name: 'Distortion', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 3, index: 0, isAutomatable: true },
-  { id: 'zyn.distortionDrive', name: 'Dist Drive', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 1, isAutomatable: true },
+  { id: 'zyn.distortionWet', name: 'Distortion Type', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 3, index: 0, isAutomatable: true },
+  { id: 'zyn.distortionDrive', name: 'Distortion Preset', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 1, isAutomatable: true },
   { id: 'zyn.eqLow', name: 'EQ Low', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: -1, max: 1, defaultValue: 0, page: 3, index: 2, isAutomatable: true },
   { id: 'zyn.eqHigh', name: 'EQ High', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: -1, max: 1, defaultValue: 0, page: 3, index: 3, isAutomatable: true },
 ];

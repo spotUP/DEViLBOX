@@ -87,7 +87,7 @@ export const ZYNADDSUBFX_LAYOUT: SynthPanelLayout = {
             { type: 'toggle', key: 'subEnable', label: 'ENABLE', labels: ['OFF', 'ON'] },
             { type: 'knob', key: 'subVolume', label: 'VOL', color: '#00ff99', min: 0, max: 1, defaultValue: 0.8, formatValue: fmtPct },
             { type: 'knob', key: 'subBandwidth', label: 'BWIDTH', color: '#cc66ff', min: 0, max: 1, defaultValue: 0.5, formatValue: fmtPct },
-            { type: 'knob', key: 'subNumHarmonics', label: 'HARMS', color: '#9966ff', min: 1, max: 64, defaultValue: 8, formatValue: (v) => `${Math.round(v)}` },
+            { type: 'knob', key: 'subNumHarmonics', label: 'FILTER STAGES', color: '#9966ff', min: 1, max: 5, defaultValue: 5, formatValue: (v) => `${Math.round(v)}` },
             { type: 'knob', key: 'subPanning', label: 'PAN', color: '#66ccff', min: -1, max: 1, defaultValue: 0, bipolar: true, formatValue: (v) => `${Math.round(v * 100)}%` },
             { type: 'knob', key: 'subOctave', label: 'OCT', color: '#66ccff', min: -4, max: 4, defaultValue: 0, bipolar: true, formatValue: fmtOct },
             { type: 'knob', key: 'subDetune', label: 'DETUNE', color: '#ffcc00', min: -1, max: 1, defaultValue: 0, bipolar: true, formatValue: (v) => `${Math.round(v * 100)}%` },
@@ -170,20 +170,20 @@ export const ZYNADDSUBFX_LAYOUT: SynthPanelLayout = {
           label: 'REVERB',
           controls: [
             { type: 'knob', key: 'reverbWet', label: 'WET', color: '#cc66ff', min: 0, max: 1, defaultValue: 0, formatValue: fmtPct },
-            { type: 'knob', key: 'reverbSize', label: 'SIZE', color: '#cc66ff', min: 0, max: 1, defaultValue: 0.5, formatValue: fmtPct },
+            { type: 'knob', key: 'reverbSize', label: 'PRESET', color: '#cc66ff', min: 0, max: 1, defaultValue: 0.5, formatValue: (v) => `${Math.round(v * 7)}` },
           ],
         },
         {
           label: 'CHORUS',
           controls: [
-            { type: 'knob', key: 'chorusWet', label: 'WET', color: '#33ccff', min: 0, max: 1, defaultValue: 0, formatValue: fmtPct },
-            { type: 'knob', key: 'chorusRate', label: 'RATE', color: '#33ccff', min: 0, max: 1, defaultValue: 0.3, formatValue: fmtPct },
+            { type: 'knob', key: 'chorusWet', label: 'TYPE', color: '#33ccff', min: 0, max: 1, defaultValue: 0, formatValue: (v) => `${Math.round(v * 7)}` },
+            { type: 'knob', key: 'chorusRate', label: 'PRESET', color: '#33ccff', min: 0, max: 1, defaultValue: 0, formatValue: (v) => `${Math.round(v * 7)}` },
           ],
         },
         {
           label: 'DISTORTION',
           controls: [
-            { type: 'knob', key: 'distortionWet', label: 'WET', color: '#ff3366', min: 0, max: 1, defaultValue: 0, formatValue: fmtPct },
+            { type: 'knob', key: 'distortionWet', label: 'TYPE', color: '#ff3366', min: 0, max: 1, defaultValue: 0, formatValue: (v) => `${Math.round(v * 7)}` },
             { type: 'knob', key: 'distortionDrive', label: 'PRESET', color: '#ff3366', min: 0, max: 1, defaultValue: 0.3, formatValue: (v: number) => `${Math.round(v * 7)}` },
           ],
         },

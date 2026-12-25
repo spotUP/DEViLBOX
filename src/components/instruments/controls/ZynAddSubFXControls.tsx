@@ -166,7 +166,7 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
               onChange={(v) => updateParam('subBandwidth', v)} color="var(--color-error)" />
             <Knob label="BW Scale" value={merged.subBandwidthScale} min={0} max={1} defaultValue={0.5}
               onChange={(v) => updateParam('subBandwidthScale', v)} color="var(--color-error)" />
-            <Knob label="Harmonics" value={merged.subNumHarmonics} min={1} max={64} defaultValue={8}
+            <Knob label="Filter Stages" value={merged.subNumHarmonics} min={1} max={5} step={1} defaultValue={5}
               onChange={(v) => updateParam('subNumHarmonics', Math.round(v))} color="var(--color-error)" />
           </div>
           <div className="flex flex-col gap-1 mb-2">
