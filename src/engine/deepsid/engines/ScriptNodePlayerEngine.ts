@@ -50,6 +50,9 @@ const MODULE_STATE_MAP: Record<string, string> = {
   websidplay: 'spp_backend_state_SIDPlay',
 };
 
+/** Main-thread work of a seek between two breaths of the page. */
+const SEEK_SLICE_MS = 8;
+
 /**
  * Unified engine wrapper for ScriptNodePlayer-based WASM backends
  */
@@ -71,6 +74,16 @@ export class ScriptNodePlayerEngine {
   private varispeed = 1;
   /** The rate the backend renders at, read after each track start. */
   private sourceRate = 0;
+  /** Renders the backend's next chunk and counts it (countRenderedFrames). */
+  private render: (() => number) | null = null;
+  /** Frames rendered since the track started, at sourceRate: how far the tune is. */
+  private rendered = 0;
+  /** A seek runs: the audio callback hears silence and leaves the emulator alone. */
+  private silent = false;
+  /** The user's pause. Their player also pauses itself when a tune falls silent, and a seek ends that one. */
+  private pausedByUser = false;
+  private seekCount = 0;
+  private seeking: Promise<void> = Promise.resolve();
   private _originalOnaudioprocess: ((e: AudioProcessingEvent) => void) | null = null;
   /** Live channel isolation (websid): the wide producer, its router and the stem queue. */
   private voiceSplit: {
@@ -143,6 +156,8 @@ export class ScriptNodePlayerEngine {
       this.adapter = new AdapterClass(BASIC_ROM, CHAR_ROM, KERNAL_ROM, undefined, false);
     }
 
+    this.countRenderedFrames();
+
     // Create ScriptNodePlayer — this sets up the audio pipeline
     const ScriptNodePlayer = win.ScriptNodePlayer;
     if (!ScriptNodePlayer) {
@@ -152,6 +167,27 @@ export class ScriptNodePlayerEngine {
     await this.createPlayer(ScriptNodePlayer);
 
     console.log(`[${this.engineType}] ScriptNodePlayer engine initialized`);
+  }
+
+  /** Every chunk the player asks for is counted; during a seek it gets silence instead of a chunk. */
+  private countRenderedFrames(): void {
+    const adapter = this.adapter;
+    const compute = adapter.computeAudioSamples;
+    const render = (): number => {
+      const result: number = compute.call(adapter);
+      if (result === 0) this.rendered += adapter.getAudioBufferLength();
+      return result;
+    };
+    this.render = render;
+    adapter.computeAudioSamples = (): number => {
+      if (!this.silent) return render();
+      // Their player pauses itself after 5 s of silence, the end of a tune to it: a seek's silence does not count.
+      adapter._transformer.setSilenceTimeout(adapter._transformer._silenceTimeout);
+      const mod = adapter.Module;
+      const start = mod.ccall('emu_get_audio_buffer', 'number') >> 1;
+      mod.HEAP16.fill(0, start, start + adapter.getAudioBufferLength() * adapter.getChannels());
+      return 0;
+    };
   }
 
   /**
@@ -248,6 +284,18 @@ export class ScriptNodePlayerEngine {
       } catch { /* disconnect may throw if not connected */ }
     }
 
+    this.loadTrack();
+    afterInit?.();
+    this.playing = true;
+    this.pausedByUser = false;
+    console.log(`[${this.engineType}] Playback started, subsong:`, this.subsong,
+      'isSongReady:', this.player._isSongReady,
+      'isPaused:', this.player._isPaused,
+      'ctxState:', (window as any)._gPlayerAudioCtx?.state);
+  }
+
+  /** Load the tune from its file and start the subsong at its beginning, with the forced clock and model and the mutes. */
+  private loadTrack(): void {
     // Create a standalone ArrayBuffer copy of the SID data
     const dataBuffer = this.sidData.buffer.slice(
       this.sidData.byteOffset,
@@ -255,9 +303,6 @@ export class ScriptNodePlayerEngine {
     );
 
     const filename = 'loaded.sid';
-    const options = { track: this.subsong };
-
-    console.log(`[${this.engineType}] Loading SID data directly (%d bytes)`, this.sidData.byteLength);
 
     // Pre-populate ScriptNodePlayer's internal file cache so that when the WASM
     // requests the file via _fileRequestCallback → _preloadFile, it finds it in
@@ -286,7 +331,7 @@ export class ScriptNodePlayerEngine {
     const success = this.player._prepareTrackForPlayback(
       filename,
       dataBuffer,
-      options,
+      { track: this.subsong },
       () => {}, // onCompletion
       (err: any) => console.error(`[${this.engineType}] Track prep failed:`, err),
     );
@@ -309,14 +354,9 @@ export class ScriptNodePlayerEngine {
       this.adapter.setNTSC(this.forcedClock === 'NTSC' ? 1 : 0);
       this.adapter.Module?.ccall?.('emu_set_subsong', 'number', ['number'], [this.subsong]);
     }
-    afterInit?.();
     if (this.forcedChipModel) this.setChipModel(this.forcedChipModel);
     this.applyVoiceMask();
-    this.playing = true;
-    console.log(`[${this.engineType}] Playback started, subsong:`, this.subsong,
-      'isSongReady:', this.player._isSongReady,
-      'isPaused:', this.player._isPaused,
-      'ctxState:', (window as any)._gPlayerAudioCtx?.state);
+    this.rendered = 0;
   }
 
   /** Play the chip as this model from now on (WebSID emu_set_6581; the backend reads the header's on load). */
@@ -326,20 +366,56 @@ export class ScriptNodePlayerEngine {
   }
 
   /**
-   * Native time seek: the websid and websidplay backends export emu_seek_position (milliseconds, reached through
-   * ScriptNodePlayer.seekPlaybackPosition, muted while it runs). tinyrsid has no seek and keeps playing from 0.
-   * False when this backend cannot seek or nothing plays yet.
+   * Go to a time: a silent, fast run of the tune, from its start when the time has passed. The backends' own
+   * emu_seek_position does nothing on websid (an empty function, third-party/websid/src/Adapter.cpp).
+   * True when the run starts; the sound follows it (whenSeeked). False on tinyrsid or while nothing plays.
    */
   seek(timeSeconds: number): boolean {
-    if (!this.player || (this.engineType !== 'websid' && this.engineType !== 'websidplay')) return false;
-    this.player.seekPlaybackPosition(Math.round(Math.max(0, timeSeconds) * 1000));
+    if (!this.render || !this.playing || this.sourceRate <= 0 || (this.engineType !== 'websid' && this.engineType !== 'websidplay')) return false;
+    this.cancelSeek();
+    this.seeking = this.runTo(Math.max(0, timeSeconds) * this.sourceRate, this.render, this.seekCount)
+      .catch((err) => console.error(`[${this.engineType}] seek failed:`, err));
     return true;
+  }
+
+  /** Resolves when the last seek is done, or was cancelled by a stop, a new start or a newer seek. */
+  whenSeeked(): Promise<void> { return this.seeking; }
+
+  private cancelSeek(): void {
+    this.seekCount++;
+    this.silent = false;
+  }
+
+  private async runTo(frame: number, render: () => number, seek: number): Promise<void> {
+    this.silent = true;
+    try {
+      if (frame < this.rendered) {
+        this.loadTrack();
+        if (this.pausedByUser) this.player.pause(); // a load starts the player
+      } else if (!this.pausedByUser && this.player._isPaused) {
+        this.player.resume();
+      }
+      let slice = performance.now();
+      while (this.rendered < frame && render() === 0) {
+        if (performance.now() - slice < SEEK_SLICE_MS) continue;
+        await new Promise((r) => setTimeout(r, 0));
+        if (seek !== this.seekCount) return;
+        slice = performance.now();
+      }
+    } finally {
+      if (seek === this.seekCount) {
+        this.silent = false;
+        this.adapter._transformer.resetBuffers(); // the rest of the chunk from before
+        this.voiceSplit?.fifo.clear();
+      }
+    }
   }
 
   /**
    * Stop playback
    */
   stop(): void {
+    this.cancelSeek();
     if (!this.playing || !this.player) return;
     this.player.pause();
     this.playing = false;
@@ -350,6 +426,7 @@ export class ScriptNodePlayerEngine {
    * Pause playback
    */
   pause(): void {
+    this.pausedByUser = true;
     if (this.player) this.player.pause();
   }
 
@@ -357,6 +434,7 @@ export class ScriptNodePlayerEngine {
    * Resume playback
    */
   resume(): void {
+    this.pausedByUser = false;
     if (this.player) this.player.resume();
   }
 
@@ -368,18 +446,8 @@ export class ScriptNodePlayerEngine {
       this.subsong = subsong;
       // Reload with new track if currently playing
       if (this.playing && this.player) {
-        const dataBuffer = this.sidData.buffer.slice(
-          this.sidData.byteOffset,
-          this.sidData.byteOffset + this.sidData.byteLength,
-        );
-        this.player._prepareTrackForPlayback(
-          'loaded.sid',
-          dataBuffer,
-          { track: subsong },
-          () => console.log(`[${this.engineType}] Subsong changed to:`, subsong),
-          () => console.warn(`[${this.engineType}] Failed to change subsong`),
-        );
-        this.startVarispeed();
+        this.cancelSeek();
+        this.loadTrack();
       }
     }
   }
@@ -439,7 +507,7 @@ export class ScriptNodePlayerEngine {
   readVoiceTraces(voices: number): Int16Array[] | null {
     // shortcut: WebSID only - tinyrsid / websidplay trace layouts are not mapped, map them when a song needs them.
     // Paused, the emulator renders nothing and the traces hold the last chunk.
-    if (this.engineType !== 'websid' || !this.adapter?.Module || !this.playing || this.player?._isPaused) return null;
+    if (this.engineType !== 'websid' || !this.adapter?.Module || !this.playing || this.silent || this.player?._isPaused) return null;
     try {
       const mod = this.adapter.Module;
       const ptr = mod.ccall('emu_get_trace_streams', 'number');
@@ -700,7 +768,7 @@ export class ScriptNodePlayerEngine {
     const compute = adapter.computeAudioSamples;
     adapter.computeAudioSamples = (...args: unknown[]) => {
       const r = compute.apply(adapter, args);
-      if (split.stemsOn) {
+      if (split.stemsOn && !this.silent) {
         let table = mod._emu_get_stem_buffers() >> 2;
         if (!table) { mod._emu_enable_stems(1); table = mod._emu_get_stem_buffers() >> 2; } // a load switches them off
         const frames = adapter.getAudioBufferLength();

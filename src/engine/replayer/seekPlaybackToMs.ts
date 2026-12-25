@@ -4,7 +4,7 @@
  * Per playback family:
  *  - tracker replayer (including libopenmpt playback and tracker-driven native engines): TrackerReplayer.seekToMs,
  *    ms converted to (songPos, row) from the song's speed/tempo timing;
- *  - C64 SID on websid / websidplay: emu_seek_position (C64SIDEngine.seek), usPlayer in software: a silent run; jssid, tinyrsid and JSIDPlay2 have none;
+ *  - C64 SID on websid, websidplay and usPlayer in software: a silent run (C64SIDEngine.seek); jssid, tinyrsid and JSIDPlay2 have none;
  *  - nuade: the engine's native seek (NuadeEngine.seekToMs -> _nw_seek), applied before its play() when not yet
  *    started (seekNativeEngineToMs);
  *  - every other family (UADE, Hively, MusicLine, JamCracker, other WASM engines, other SID engines) has no

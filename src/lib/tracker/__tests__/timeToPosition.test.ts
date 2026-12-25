@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { flowRules } from '../flowRules';
-import { songPositionAtMs, songStateAtMs, type TimedSong } from '../timeToPosition';
+import { songPositionAtMs, songStateAtMs, songTimeAt, type TimedSong } from '../timeToPosition';
 import type { TrackerCell } from '@/types/tracker';
 
 const empty = { effTyp: 0, eff: 0 } as unknown as TrackerCell;
@@ -78,5 +78,27 @@ describe('songStateAtMs', () => {
   it('holds the tempo set by an earlier Fxx >= 32', () => {
     const t = { ...song, patterns: [pattern(8, { 1: cell(0xF, 150) }), pattern(8, {})] } as unknown as TimedSong;
     expect(songStateAtMs(t, 600)).toMatchObject({ speed: 6, bpm: 150 });
+  });
+});
+
+describe('songTimeAt, the way back', () => {
+  it('gives the time each row starts, with the speed in force there', () => {
+    expect(songTimeAt(song, 0, 0)).toEqual({ songPos: 0, pattPos: 0, speed: 6, bpm: 125, ms: 0 });
+    expect(songTimeAt(song, 0, 3)).toEqual({ songPos: 0, pattPos: 3, speed: 3, bpm: 125, ms: 300 });
+    expect(songTimeAt(song, 1, 2)).toEqual({ songPos: 1, pattPos: 2, speed: 3, bpm: 125, ms: 720 });
+  });
+
+  it('goes back to every position of a longer song', () => {
+    const long = { ...song, songLength: 5, songPositions: [0, 1, 1, 0, 1] } as unknown as TimedSong;
+    for (let pos = 0; pos < 5; pos++) {
+      expect(songPositionAtMs(long, songTimeAt(long, pos, 0)!.ms + 1)).toEqual({ songPos: pos, pattPos: 0 });
+    }
+  });
+
+  it('gives the first played row for a skipped one, and null for a position the song never plays', () => {
+    const jumps = { ...song, songLength: 3, songPositions: [0, 1, 1], patterns: [pattern(8, { 1: cell(0xB, 2) }), pattern(8, {})] } as unknown as TimedSong;
+    expect(songTimeAt(jumps, 0, 5)).toMatchObject({ songPos: 0, pattPos: 0, ms: 0 });
+    expect(songTimeAt(jumps, 1, 0)).toBeNull();
+    expect(songTimeAt(jumps, 2, 0)).toMatchObject({ songPos: 2, ms: 240 });
   });
 });

@@ -1,5 +1,5 @@
 /**
- * Song time to tracker position: the (songPos, row) a song reaches after `ms` of playback.
+ * Song time to tracker position and back (songTimeAt): the (songPos, row) a song reaches after `ms` of playback.
  *
  * Walks the song order from the start exactly as the replayer advances it: a row lasts
  * `speed * 2.5 / bpm` seconds (ticks of 2.5/bpm), Fxx sets speed (1-31) or tempo (32+),
@@ -43,22 +43,45 @@ export function songPositionAtMs(song: TimedSong, ms: number, rules: FlowRules =
 
 /** songPositionAtMs plus the speed and BPM the walk holds at that row (Fxx earlier in the song). */
 export function songStateAtMs(song: TimedSong, ms: number, rules: FlowRules = MOD_RULES): SongState {
+  let remaining = Math.max(0, ms);
+  let at: SongState = { songPos: 0, pattPos: 0, speed: song.initialSpeed || 6, bpm: song.initialBPM || 125 };
+  for (const { ms: rowMs, ...row } of songRows(song, rules)) {
+    at = row;
+    if (remaining < rowMs) break;
+    remaining -= rowMs;
+  }
+  return at;
+}
+
+/**
+ * The way back: when the song first reaches a position, in ms from its start. A row the song skips (Dxx) gives the
+ * first row it plays there. Null when the song never comes to the position.
+ */
+export function songTimeAt(song: TimedSong, songPos: number, pattPos: number, rules: FlowRules = MOD_RULES): (SongState & { ms: number }) | null {
+  let ms = 0;
+  let first: (SongState & { ms: number }) | null = null;
+  for (const { ms: rowMs, ...row } of songRows(song, rules)) {
+    if (row.songPos === songPos) {
+      if (row.pattPos === pattPos) return { ...row, ms };
+      first ??= { ...row, ms };
+    }
+    ms += rowMs;
+  }
+  return first;
+}
+
+/** Every row in the order the song plays it, with how long it lasts; Infinity when the song stops there. */
+function* songRows(song: TimedSong, rules: FlowRules): Generator<SongState & { ms: number }> {
+  if (isPsycleSong(song)) {
+    for (const r of psycleRows(song)) yield { songPos: r.pos, pattPos: r.row, speed: r.speed, bpm: r.bpm, ms: r.seconds * 1000 };
+    return;
+  }
   let speed = song.initialSpeed || 6;
   let bpm = song.initialBPM || 125;
-  let remaining = Math.max(0, ms);
   const visited = new Set<number>();
   let songPos = 0;
   let row = 0;
   const last = Math.min(song.songLength, song.songPositions.length);
-  let at: SongState = { songPos: 0, pattPos: 0, speed, bpm };
-  if (isPsycleSong(song)) {
-    for (const r of psycleRows(song)) {
-      at = { songPos: r.pos, pattPos: r.row, speed: r.speed, bpm: r.bpm };
-      if (remaining < r.seconds * 1000) break;
-      remaining -= r.seconds * 1000;
-    }
-    return at;
-  }
   // Replayer state: pBreakPos is shared by Dxx and E6x and reset only at an order change.
   let pBreakPos = 0;
   let pBreakFlag = false;
@@ -112,11 +135,8 @@ export function songStateAtMs(song: TimedSong, ms: number, rules: FlowRules = MO
       });
     }
 
-    at = { songPos, pattPos: row, speed, bpm };
-    if (stopHere) return at; // F00: the song stops on this row
-    const rowMs = (speed * 2500) / bpm;
-    if (remaining < rowMs) return at;
-    remaining -= rowMs;
+    yield { songPos, pattPos: row, speed, bpm, ms: stopHere ? Infinity : (speed * 2500) / bpm };
+    if (stopHere) return; // F00: the song stops on this row
 
     // Row advance, in the replayer's order: row++, pattern delay, E6x loop, then order change.
     row++;
@@ -136,5 +156,4 @@ export function songStateAtMs(song: TimedSong, ms: number, rules: FlowRules = MO
       entered = true;
     }
   }
-  return at;
 }

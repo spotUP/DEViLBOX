@@ -37,6 +37,10 @@ const SEEK_SETTLE_MS = 1000;
 const SEEK_SLICE_MS = 8;
 /** A seek that gets no more sound for this long has met the end of the tune. */
 const SEEK_STALL_MS = 2000;
+/** The last part of a seek is asked for bit by bit, so that it stops at the target: one asking gives 0.2 s. */
+const SEEK_NEAR_MS = 2500;
+/** How long a seek's own ports stay open for sound that reaches a busy page late. */
+const SEEK_LATE_MS = 10000;
 
 const pause = (ms: number): Promise<void> => new Promise((done) => { setTimeout(done, ms); });
 
@@ -91,6 +95,8 @@ interface USPlayerAdapterInternals {
   };
   _audio: UsPlayerAudioInstance | null;
   _worker?: Worker | null;
+  /** The worker's last report of itself, about three a second: playtimeMs() reads it. */
+  _snap?: unknown;
   _call(type: string, payload: object, transfer?: Transferable[]): Promise<unknown>;
   _regQueue?: unknown[];
   _scopeClear?(): void;
@@ -419,18 +425,30 @@ export class USPlayerEngine {
     return true;
   }
 
+  /** Resolves when the last seek is done, or was cancelled by a stop, a pause or a new start. */
+  whenSeeked(): Promise<void> { return this.seeking; }
+
   private async runTo(inner: USPlayerAdapterInternals, targetMs: number, cancelled: () => boolean): Promise<void> {
     const audio = inner._audio;
     if (cancelled() || !audio?.gain) return;
     audio.gain.gain.value = 0;
     try {
-      if (targetMs < this.getCurrentTime() * 1000) await this.startTune();
+      if (targetMs < await this.timeNow(inner)) await this.startTune();
       if (cancelled()) return;
       if (inner._worker) await this.runWorkerTo(inner, audio, targetMs, cancelled);
       else await this.runPageTo(inner, audio, targetMs, cancelled);
     } finally {
       if (audio.gain) audio.gain.gain.value = 1;
     }
+  }
+
+  /** The tune's time in ms, asked from the worker: its last report is seconds old after a fast run. */
+  private async timeNow(inner: USPlayerAdapterInternals): Promise<number> {
+    if (inner._worker) {
+      const state = await inner._call('state', {});
+      if (state && this.playing) inner._snap = state;
+    }
+    return this.getCurrentTime() * 1000;
   }
 
   /** Their player on the page (no Worker): stepped without rendering, then heard again. */
@@ -463,39 +481,45 @@ export class USPlayerEngine {
   /**
    * Their worker has no seek: it renders whatever its clock port asks for. So the page takes the port, asks
    * without end and drops the sound, then hands the ring back with the dropped samples counted as received,
-   * else the worker would wait for them to be played.
+   * else the worker would wait for them to be played. Every sample counts, also one that arrives after the
+   * hand-back: the worker's count never resets, and 0.2 s missing from it is silence until the next load.
    * shortcut: it renders all of it, about 1 s of work per 9 s of tune; upgrade when their worker takes a seek.
+   * Their speed 8 saves only a tenth of that, and the sound after it differs from a straight run.
    */
   private async runWorkerTo(inner: USPlayerAdapterInternals, audio: UsPlayerAudioInstance, targetMs: number, cancelled: () => boolean): Promise<void> {
     const rate = audio.ctx?.sampleRate ?? 48000;
-    const wanted = ((targetMs - this.getCurrentTime() * 1000) / 1000) * (rate / this.speed);
     let dropped = 0;
+    let counter: MessagePort | null = null;
     const { port1, port2 } = new MessageChannel();
     port1.onmessage = (e: MessageEvent<Int16Array | { stereo: Int16Array }>) => {
-      dropped += e.data instanceof Int16Array ? e.data.length : (e.data.stereo?.length ?? 0) / 2;
+      const frames = e.data instanceof Int16Array ? e.data.length : (e.data.stereo?.length ?? 0) / 2;
+      if (counter) counter.postMessage(new Int16Array(frames));
+      else dropped += frames;
     };
     await inner._call('clock', { port: port2 }, [port2]);
     let last = -1;
     let moved = performance.now();
-    while (!cancelled() && dropped < wanted) {
-      if (dropped > last) { // ask again only when the last asking gave sound: requests must never pile up
-        last = dropped;
+    let at = await this.timeNow(inner);
+    while (!cancelled() && at < targetMs) {
+      if (at > last) { // ask again only when the last asking moved the tune: requests must never pile up
+        last = at;
         moved = performance.now();
-        for (let i = 0; i < 4; i++) port1.postMessage({ queued: 0, received: Number.MAX_SAFE_INTEGER, starved: 0 });
+        for (let i = targetMs - at > SEEK_NEAR_MS * this.speed ? 4 : 1; i > 0; i--) port1.postMessage({ queued: 0, received: Number.MAX_SAFE_INTEGER, starved: 0 });
       } else if (performance.now() - moved > SEEK_STALL_MS) break;
-      await inner._call('audioTarget', {}); // changes nothing; the answer mostly comes after the fills
-      if (dropped === last) await pause(0);
+      at = await this.timeNow(inner);
     }
-    // The last chunks may still be on their way, and every one of them counts.
-    do { last = dropped; await pause(50); } while (dropped !== last);
+    await pause(10); // most of the last sound is in by now
+    const zeros = audio.handOver(); // the ring goes on counting what comes from an earlier port
     const port = audio.handOver();
-    if (!port) return; // disposed
-    for (let left = dropped; left > 0; left -= rate) port.postMessage(new Int16Array(Math.min(left, rate)));
-    port.postMessage({ cmd: 'flush' });
+    if (!zeros || !port) { port1.close(); return; } // disposed
     await inner._call('clock', { port }, [port]);
-    port1.close();
+    for (let left = dropped; left > 0; left -= rate) zeros.postMessage(new Int16Array(Math.min(left, rate)));
+    zeros.postMessage({ cmd: 'flush' });
+    counter = zeros;
+    setTimeout(() => { port1.close(); zeros.close(); }, SEEK_LATE_MS);
     if (inner._regQueue) inner._regQueue.length = 0; // register reports of sound nobody heard
     inner._scopeClear?.();
+    await this.timeNow(inner);
   }
 
   /** What a voice's registers say now (0..8 across up to three chips), as Auto Dub reads it. */

@@ -40,7 +40,7 @@ vi.mock('@engine/ToneEngine', () => ({
   }),
 }));
 
-const fakeSid = vi.hoisted(() => ({ stopped: 0, disposed: 0, stop() { this.stopped++; }, dispose() { this.disposed++; } }));
+const fakeSid = vi.hoisted(() => ({ seeks: [] as number[], canSeek: true, seek(s: number) { this.seeks.push(s); return this.canSeek; }, whenSeeked: () => new Promise<void>(() => {}), stopped: 0, disposed: 0, stop() { this.stopped++; }, dispose() { this.disposed++; } }));
 
 vi.mock('@engine/replayer/NativeEngineRouting', async (orig) => {
   const actual = await orig<typeof import('@engine/replayer/NativeEngineRouting')>();
@@ -87,6 +87,23 @@ describe('a SID stops when the next song plays', () => {
 
     expect(fakeSid.stopped).toBeGreaterThan(stoppedBefore);
     expect(replayer.getC64SIDEngine()).toBeNull();
+    replayer.stop();
+  });
+});
+
+describe('a SID starts at the position the song starts from', () => {
+  const twoPositions = () => ({ ...songOf('SID'), songPositions: [0, 0, 0], songLength: 3 }) as TrackerSong;
+
+  // Every tune started at its beginning while the rows started at the position.
+  it.each([[true, 2], [false, 0]])('engine with seek %s: the rows start at position %i', async (canSeek, position) => {
+    const replayer = getTrackerReplayer();
+    fakeSid.canSeek = canSeek;
+    fakeSid.seeks.length = 0;
+    replayer.loadSong(twoPositions());
+    replayer.seekTo(2, 0);
+    await replayer.play().catch(() => {});
+    expect(fakeSid.seeks).toEqual([2 * 64 * 0.12]);
+    expect(replayer.getCurrentPosition()).toBe(position);
     replayer.stop();
   });
 });

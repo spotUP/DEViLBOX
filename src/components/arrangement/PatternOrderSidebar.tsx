@@ -81,7 +81,8 @@ export const PatternOrderSidebar: React.FC = () => {
       setSelection(new Set());
       anchorRef.current = posIdx;
     }
-    setCurrentPosition(posIdx, true);
+    // A plain click plays on from there; picking several positions leaves the playback alone.
+    setCurrentPosition(posIdx, e.shiftKey || e.metaKey || e.ctrlKey);
   }, [setCurrentPosition]);
 
   // Keyboard navigation with shift-extend
@@ -102,7 +103,7 @@ export const PatternOrderSidebar: React.FC = () => {
             setSelection(new Set());
             anchorRef.current = next;
           }
-          setCurrentPosition(next, true);
+          setCurrentPosition(next, e.shiftKey);
         }
         break;
       case 'ArrowDown':
@@ -119,7 +120,7 @@ export const PatternOrderSidebar: React.FC = () => {
             setSelection(new Set());
             anchorRef.current = next;
           }
-          setCurrentPosition(next, true);
+          setCurrentPosition(next, e.shiftKey);
         }
         break;
       case 'Delete':

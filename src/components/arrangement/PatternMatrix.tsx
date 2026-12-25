@@ -222,7 +222,8 @@ export const PatternMatrix: React.FC = () => {
         setSelection({ startPos: pos, startCh: ch, endPos: pos, endCh: ch });
         setIsSelecting(true);
       }
-      setCurrentPosition(pos, true);
+      // A plain click plays on from there; selecting leaves the playback alone.
+      setCurrentPosition(pos, e.shiftKey || e.metaKey || e.ctrlKey);
     }
   }, [selection, setCurrentPosition, slotMutes, toggleSlotMute, setSlotMutesAction]);
 
@@ -527,7 +528,7 @@ export const PatternMatrix: React.FC = () => {
           } else {
             setSelection(null);
           }
-          setCurrentPosition(next, true);
+          setCurrentPosition(next, e.shiftKey);
         }
         break;
       case 'ArrowDown':
@@ -541,7 +542,7 @@ export const PatternMatrix: React.FC = () => {
           } else {
             setSelection(null);
           }
-          setCurrentPosition(next, true);
+          setCurrentPosition(next, e.shiftKey);
         }
         break;
       case 'ArrowLeft':
@@ -665,7 +666,7 @@ export const PatternMatrix: React.FC = () => {
                     ? 'bg-accent-primary/20 text-accent-primary font-bold'
                     : 'text-text-muted hover:bg-dark-bgHover'}`}
                 style={{ width: POS_COL_W, minWidth: POS_COL_W }}
-                onClick={() => setCurrentPosition(posIdx, true)}
+                onClick={() => setCurrentPosition(posIdx)}
                 title={`Position ${posIdx} → Pattern ${patIdx}${pat?.name ? ` "${pat.name}"` : ''}`}
               >
                 <div className="flex items-center gap-0.5">

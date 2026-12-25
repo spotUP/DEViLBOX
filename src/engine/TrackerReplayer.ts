@@ -17,7 +17,7 @@ import { patternMixFollower } from './patternMixFollower';
 import { td3StepFlags } from './td3Step';
 import { DavidWhittakerEngine } from './davidwhittaker/DavidWhittakerEngine';
 import { breakRow, flowEffect, flowRules, type FlowRules } from '@/lib/tracker/flowRules';
-import { songStateAtMs } from '@/lib/tracker/timeToPosition';
+import { songStateAtMs, songTimeAt, type SongPosition } from '@/lib/tracker/timeToPosition';
 import { outputLatencySec, HYBRID_LOOKAHEAD_SEC, DJ_HYBRID_LOOKAHEAD_SEC } from './audioLatency';
 import { composedNeoGeoSequencerRoute, externalClockChipRoute, deriveComposedNeoGeo, isReplacedForDerivedSong, sameDerivedSamples, chipPatterns, NEO_GEO_CHANNELS } from './replayer/composedNeoGeo';
 import { derivedCellSyncInSong, derivedPlayState, neoGeoInstrumentIds, planStructuralEdit, isStructuralNoop, type DerivedPlayState } from './replayer/composedNeoGeoLiveSync';
@@ -991,6 +991,8 @@ export class TrackerReplayer {
 
   // External playback engines for formats that don't use standard tracker playback
   private c64SidEngine: C64SIDEngine | null = null;
+  /** The SID seek still on its way: the rows wait for the sound. */
+  private sidSeek: Promise<void> | null = null;
   private sf2Engine: SF2Engine | null = null;
   private hivelyEngine: import('./hively/HivelyEngine').HivelyEngine | null = null;
   private _hvlPositionUnsub: (() => void) | null = null;
@@ -1122,10 +1124,14 @@ export class TrackerReplayer {
    *  bypassing the slow React effect → async play() chain.
    *  Cold start (first play) must go through the normal path for full audio init. */
   forcePosition(songPos: number, pattPos: number): void {
-    this.songPos = songPos;
-    this.pattPos = pattPos;
-    this.currentTick = 0;
-    this.resyncTimelineForJump();
+    // A playing SID may refuse: then the rows stay with it.
+    const sidPlays = this.playing && !!this.c64SidEngine;
+    if (!sidPlays) {
+      this.songPos = songPos;
+      this.pattPos = pattPos;
+      this.currentTick = 0;
+      this.resyncTimelineForJump();
+    }
     // Tell usePatternPlayback to skip the stop/restart cycle THIS seek causes. The flag is
     // only meant for the effect run that follows within one render cycle; a seek while
     // playing may cause no run at all, and a leftover flag would swallow a later Stop or
@@ -1138,7 +1144,8 @@ export class TrackerReplayer {
     }, TrackerReplayer.SKIP_RELOAD_WINDOW_MS);
 
     // SunVox owns the clock: move the player itself, or start it. The scheduler below would run without it.
-    if (this._sunvoxClock && this.playing) {
+    // A SID plays its own tune too.
+    if (sidPlays || (this._sunvoxClock && this.playing)) {
       this.seekTo(songPos, pattPos);
       return;
     }
@@ -3070,6 +3077,12 @@ export class TrackerReplayer {
       if (result.suppressNotes) this._suppressNotes = true;
       if (result.c64SidEngine) this.c64SidEngine = result.c64SidEngine;
       if (result.sf2Engine) this.sf2Engine = result.sf2Engine;
+      // A SID always starts at its beginning: send it to the position the song starts from.
+      if (this.sidPlaysItsFile() && !this._muted && (this.songPos > 0 || this.pattPos > 0)) {
+        const at = this.seekSid(this.songPos, this.pattPos);
+        this.songPos = at?.songPos ?? 0;
+        this.pattPos = at?.pattPos ?? 0;
+      }
       // Wire the active WASM engine for hybrid playback mute mask updates.
       // Try engines returned in the result first, then probe singletons.
       if (result.uadeEngine && 'setMuteMask' in result.uadeEngine) {
@@ -3672,6 +3685,7 @@ export class TrackerReplayer {
 
   /** Stop and drop the SID / SID Factory II engines this replayer holds. */
   private releaseSidEngines(): void {
+    this.sidSeek = null;
     if (this.c64SidEngine) stopC64SidEngine(this.c64SidEngine);
     this.c64SidEngine = null;
     this.sf2Engine?.dispose();
@@ -3790,6 +3804,7 @@ export class TrackerReplayer {
       clearInterval(this.schedulerTimerId);
       this.schedulerTimerId = null;
     }
+    this.sidSeek = null;
 
     // Stop routed native engines (UADE/Hively/SID/MusicLine/JamCracker)
     if (!skipNativeStop) {
@@ -3972,7 +3987,7 @@ export class TrackerReplayer {
     this.totalTicksProcessed = 0;
 
     const schedulerTick = () => {
-      if (!this.playing) return;
+      if (!this.playing || this.sidSeek) return;
       this._songEndFiredThisBatch = false;
 
       const scheduleUntil = Tone.now() + this.scheduleAheadTime;
@@ -4874,6 +4889,41 @@ export class TrackerReplayer {
   // GETTERS
   // ==========================================================================
 
+  /** A plain SID, which a seek may start again from its file. SF2, CheeseCutter and SID-Wizard songs hold changes in the C64's memory only. */
+  private sidPlaysItsFile(): boolean {
+    return !!this.c64SidEngine && !this.sf2Engine && !this.song?.c64MemPatches && !this.song?.sidWizardFileData;
+  }
+
+  /**
+   * Send the SID to the time the song reaches this row, and hold the rows until it sounds there. Returns the row it
+   * goes to; null, with a message, when it stays where it is.
+   */
+  private seekSid(songPos: number, pattPos: number): SongPosition | null {
+    const sid = this.c64SidEngine;
+    if (!sid || !this.song) return null;
+    const at = songTimeAt(this.song, songPos, pattPos, this.flow);
+    if (!at) {
+      notify.warning('The tune never plays this position');
+      return null;
+    }
+    if (!sid.seek(at.ms / 1000)) {
+      notify.warning('Position change while playing is not supported by C64SID');
+      return null;
+    }
+    const seek = sid.whenSeeked();
+    this.sidSeek = seek;
+    void seek.then(() => {
+      if (this.sidSeek !== seek) return; // stopped, or sent elsewhere
+      this.sidSeek = null;
+      this.nextScheduleTime = Tone.now();
+    });
+    this.speed = at.speed;
+    this.bpm = at.bpm;
+    this.putTransportSpeed(at.speed);
+    this.putTransportBPM(at.bpm);
+    return at;
+  }
+
   /**
    * Seek to a specific song position and pattern row.
    * Stops all channels, resets state, then resumes if playing.
@@ -4894,10 +4944,15 @@ export class TrackerReplayer {
       const nativeEngines = runningEngineStartSeams();
       const cannotSeek = [...nativeEngines.withoutStartAt];
       if (this.useAdPlugStreaming) cannotSeek.push('AdPlug');
-      if (this.c64SidEngine || this.sf2Engine) cannotSeek.push('C64SID');
+      if (this.sf2Engine || (this.c64SidEngine && !this.sidPlaysItsFile())) cannotSeek.push('C64SID');
       if (cannotSeek.length > 0) {
         notify.warning(`Position change while playing is not supported by ${cannotSeek.join(', ')}`);
         return;
+      }
+      if (this.c64SidEngine) {
+        const at = this.seekSid(Math.max(0, Math.min(songPos, this.song.songLength - 1)), Math.max(0, pattPos));
+        if (!at) return;
+        ({ songPos, pattPos } = at);
       }
 
       this.songPos = Math.max(0, Math.min(songPos, this.song.songLength - 1));

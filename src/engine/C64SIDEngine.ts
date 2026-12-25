@@ -56,7 +56,7 @@ type FilterConfig6581 = Parameters<ScriptNodePlayerEngine['setFilterConfig6581']
  * shortcut: a tune stays there until it is loaded again, also when the effect is removed; upgrade when
  * USBSID-Player gives out its voices.
  */
-const webSidTunes = new WeakMap<Uint8Array, { filter?: FilterConfig6581; resumeAt?: number; subsong?: number }>();
+const webSidTunes = new WeakMap<Uint8Array, { filter?: FilterConfig6581; subsong?: number }>();
 
 type HardwareChangeCallback = (enabled: boolean) => void;
 
@@ -313,7 +313,7 @@ export class C64SIDEngine {
   private switchToWebSid(why: string): boolean {
     if (!this.canSwitchForIsolation()) return false;
     if (webSidTunes.has(this.sidData)) return true; // on its way
-    webSidTunes.set(this.sidData, { resumeAt: this.getCurrentTime(), subsong: this.getSubsong() });
+    webSidTunes.set(this.sidData, { subsong: this.getSubsong() });
     void this.restartSong(why).catch((err) => console.error('[C64SIDEngine] restart on WebSID failed:', err));
     return true;
   }
@@ -330,13 +330,12 @@ export class C64SIDEngine {
     await transport.play({ countIn: false });
   }
 
-  /** On WebSID in place of USBSID-Player: the subsong, time and filter curve the tune had there. */
+  /** On WebSID in place of USBSID-Player: the subsong and filter curve the tune had there. The song's rows send it to
+   *  their position (TrackerReplayer.seekSid): a second seek here would leave rows and sound apart. */
   private takeOverFromUsPlayer(): void {
     const tune = webSidTunes.get(this.sidData);
     if (!tune || !(this.engine instanceof ScriptNodePlayerEngine)) return;
     if (tune.filter) this.engine.setFilterConfig6581(...tune.filter);
-    if (tune.resumeAt) this.engine.seek(tune.resumeAt);
-    tune.resumeAt = undefined;
     tune.subsong = undefined;
   }
 
@@ -505,11 +504,16 @@ export class C64SIDEngine {
   }
 
   /**
-   * Seek to a time position. True when the engine seeked: websid and websidplay do (emu_seek_position), and
-   * USBSID-Player in software (a silent run); jssid, tinyrsid and JSIDPlay2 have no seek (JSIDPlay2Engine.seek only records the time), so they keep playing from 0.
+   * Seek to a time position. True when the engine seeks: websid, websidplay and
+   * USBSID-Player in software do (a silent run, see whenSeeked); jssid, tinyrsid and JSIDPlay2 have no seek (JSIDPlay2Engine.seek only records the time), so they keep playing from 0.
    */
   seek(timeSeconds: number): boolean {
     return this.engine instanceof ScriptNodePlayerEngine || this.engine instanceof USPlayerEngine ? this.engine.seek(timeSeconds) : false;
+  }
+
+  /** Resolves when the tune sounds from where the last seek sent it: it runs there in silence. */
+  whenSeeked(): Promise<void> {
+    return this.engine instanceof ScriptNodePlayerEngine || this.engine instanceof USPlayerEngine ? this.engine.whenSeeked() : Promise.resolve();
   }
 
   /**

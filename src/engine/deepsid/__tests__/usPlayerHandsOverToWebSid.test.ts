@@ -64,7 +64,7 @@ describe('a .sid on USBSID-Player that needs what only WebSID has', () => {
     expect(await nextEngine(tune())).toBe('usplayer'); // another song keeps the chosen engine
   });
 
-  it('goes on at the same subsong and time, with the curve', async () => {
+  it('goes on at the same subsong with the curve, and leaves the position to the rows', async () => {
     const data = tune();
     playing(data).setFilterConfig6581(1, 2, 3, 4, 5, 6, 7, 8, 9);
     await vi.waitFor(() => expect(app.play).toHaveBeenCalled());
@@ -77,7 +77,7 @@ describe('a .sid on USBSID-Player that needs what only WebSID has', () => {
     Object.assign(next, { engine: webSid, engineType: 'websid', audioContext: {}, gainNode: {} });
     await next.play();
     expect(calls.filter(([n]) => n !== 'setSpeed')).toEqual([
-      ['setSubsong', 2], ['play'], ['setFilterConfig6581', 1, 2, 3, 4, 5, 6, 7, 8, 9], ['seek', 42],
+      ['setSubsong', 2], ['play'], ['setFilterConfig6581', 1, 2, 3, 4, 5, 6, 7, 8, 9],
     ]);
   });
 
