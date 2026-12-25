@@ -33,6 +33,16 @@ struct EgsEnvTag {
     friend type privateMember(EgsEnvTag);
 };
 template struct PrivateAccess<EgsEnvTag, &dx7Emu::EGS::env>;
+struct EgsPitchModTag {
+    using type = int16_t (dx7Emu::EGS::*);
+    friend type privateMember(EgsPitchModTag);
+};
+template struct PrivateAccess<EgsPitchModTag, &dx7Emu::EGS::pitchMod>;
+struct EgsUpdateFrequencyTag {
+    using type = void (dx7Emu::EGS::*)(uint8_t);
+    friend type privateMember(EgsUpdateFrequencyTag);
+};
+template struct PrivateAccess<EgsUpdateFrequencyTag, &dx7Emu::EGS::updateFrequency>;
 
 static constexpr float kNativeSamplerate = 49096.354f;
 static constexpr int kBufSize = 512;
@@ -77,6 +87,20 @@ struct DX7Engine {
     // instruction boundary (about 32 s of play) calls start returning n-1 samples (a zero sample in the stream) or
     // throwing one away, which is broadband clicking on every sustained note. An instruction is at most 12 cycles
     // (48 EGS clocks), so it can complete at most one sample and the loop never overshoots the buffer.
+    // Tracker slide in EGS pitch units (1024 per octave), added to the pitch modulation the firmware writes (wheel, LFO,
+    // pitch EG). The wheel itself stops at the bend range in the function data, which belongs to the player.
+    int slide = 0;
+
+    void applySlide() {
+        const uint8_t* mem = dx7.memory + 0x3000;
+        const int written = static_cast<int16_t>(mem[0xF2] << 8 | mem[0xF3]) / 16;
+        const int16_t want = static_cast<int16_t>(written + slide);
+        int16_t& pitchMod = dx7.egs.*privateMember(EgsPitchModTag{});
+        if (pitchMod == want) return;
+        pitchMod = want;
+        for (uint8_t voice = 0; voice < 16; voice++) (dx7.egs.*privateMember(EgsUpdateFrequencyTag{}))(voice);
+    }
+
     int fillBuffer(float* outBuffer, int maxSamples) {
         int outCnt = 0;
         dx7Emu::Message msg;
@@ -86,6 +110,7 @@ struct DX7Engine {
                 if (toSynthPtr->pop(msg)) processMessage(msg);
 
             dx7.run();
+            if (slide) applySlide();
             const int cycles = dx7.inst->cycles;
             dx7.egs.clock(outBuffer, outCnt, 4 * (cycles > 0 ? cycles : 1));
         }
@@ -249,6 +274,13 @@ EMSCRIPTEN_KEEPALIVE
 void dx7PitchBend(uint8_t msb) {
     if (!g_dx7 || !g_dx7->initialized) return;
     g_dx7->toSynthPtr->analog(dx7Emu::Message::CtrlID::pitchbend, msb);
+}
+
+EMSCRIPTEN_KEEPALIVE
+void dx7Slide(float semitones) {
+    if (!g_dx7 || !g_dx7->initialized) return;
+    g_dx7->slide = static_cast<int>(std::lround(std::clamp(semitones, -96.0f, 96.0f) * 1024.0f / 12.0f));
+    g_dx7->applySlide();
 }
 
 EMSCRIPTEN_KEEPALIVE

@@ -41,6 +41,7 @@ public:
 	void sendMidiCmd(u8 cmd, u8 data1, u8 data2);
 	void loadSounds(const u8 *temp_ic5, const u8 *temp_ic6, const u8 *temp_ic7, const u8 *temp_paramsrom, size_t from_addr);
 	void reset();
+	void setSlide(int steps) { sound_chip.m_slide = steps; }
 
 private:
   // Board specific

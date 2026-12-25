@@ -436,12 +436,16 @@ export class DX7Synth implements DevilboxSynth {
   }
 
   private _currentMidiNote = 69;
+  /** A tracker effect left the pitch away from its note. */
+  private _slid = false;
 
   // `time` (AudioContext seconds) travels with the note: the worklet holds a note sent ahead until its frame,
   // so a main-thread stall that delivers rows late and bunched does not move them.
   triggerAttack(note: string | number, time?: number, velocity = 1) {
     const midi = typeof note === 'string' ? noteToMidi(note) : note;
     this._currentMidiNote = midi;
+    // One bend for every channel: a slide left behind must not detune this note
+    if (this._slid) this.sendSlide(0);
     // velocity is 0..1; the bridge's velocity table has 128 entries, so a stray value above 1 must not reach it
     this.send({ type: 'noteOn', note: midi, velocity: Math.max(0, Math.min(127, Math.round(velocity * 127))), time });
   }
@@ -478,18 +482,15 @@ export class DX7Synth implements DevilboxSynth {
     this.send({ type: 'pitchBend', value: msb });
   }
 
-  /**
-   * Set oscillator frequency in Hz for tracker effect commands.
-   * Converts to DX7 pitch bend (-1..1 mapped to 0..127 MSB).
-   */
-  setFrequency(hz: number): void {
+  /** Tracker slides and arpeggio, counted from the note of their own channel; wheel and bend range stay as they are. */
+  setFrequency(hz: number, _rampTime?: number, noteHz?: number): void {
     if (hz <= 0) return;
-    const currentNoteHz = 440 * Math.pow(2, (this._currentMidiNote - 69) / 12);
-    const semitoneOffset = 12 * Math.log2(hz / currentNoteHz);
-    // DX7 pitch bend range is ±2 semitones by default
-    const bendRange = 2;
-    const normalized = Math.max(-1, Math.min(1, semitoneOffset / bendRange));
-    this.pitchBend(normalized);
+    this.sendSlide(12 * Math.log2(hz / (noteHz ?? 440 * Math.pow(2, (this._currentMidiNote - 69) / 12))));
+  }
+
+  private sendSlide(semitones: number): void {
+    this._slid = semitones !== 0;
+    this.send({ type: 'slide', semitones });
   }
 
   modWheel(value: number) {

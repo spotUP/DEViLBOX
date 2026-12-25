@@ -140,6 +140,12 @@ class RdPianoProcessor extends AudioWorkletProcessor {
         }
         break;
 
+      case 'slide':
+        if (this.synth && this.isInitialized) {
+          this.synth.slide(data.semitones);
+        }
+        break;
+
       case 'dispose':
         this.cleanup();
         break;

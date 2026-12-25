@@ -25,6 +25,12 @@ class MoniqueProcessor extends AudioWorkletProcessor {
     this.outputBufferR = null;
     this._wasmMemory = null;
     this._bufferSize = 128;
+    // Hand wheel (-1..1, 2 semitones) and tracker slide (semitones) share the engine's one bend
+    this.wheel = 0;
+    this.slide = 0;
+    // The engine's own note-off ignores its sustain pedal, so a key let go under the pedal waits here
+    this.pedalDown = false;
+    this.heldKey = -1;
 
     this.port.onmessage = this.handleMessage.bind(this);
   }
@@ -67,21 +73,54 @@ class MoniqueProcessor extends AudioWorkletProcessor {
         }
         break;
 
+      case 'pitchBend':
+        this.wheel = data.value;
+        this.sendBend();
+        break;
+
+      case 'slide':
+        this.slide = data.semitones;
+        this.sendBend();
+        break;
+
+      case 'sustain':
+        this.pedalDown = data.down;
+        if (!data.down) this.releaseHeldKey();
+        break;
+
       case 'dispose':
         this.cleanup();
         break;
     }
   }
 
+  sendBend() {
+    if (this.synth && this.isInitialized) this.synth.pitchBend(Math.round(8192 + this.wheel * 8192 + this.slide * 4096));
+  }
+
+  releaseHeldKey() {
+    if (this.heldKey >= 0 && this.synth) this.synth.noteOff(this.heldKey);
+    this.heldKey = -1;
+  }
+
   applyNoteEvent(ev) {
     if (!this.synth) return;
     switch (ev.type) {
       case 'noteOn':
+        this.releaseHeldKey();
         this.synth.noteOn(ev.note, ev.velocity || 100);
         this._audioDetected = false; // Reset to detect audio from this note
         break;
       case 'noteOff': this.synth.noteOff(ev.note); break;
-      case 'allNotesOff': this.synth.allNotesOff(); break;
+      case 'allNotesOff':
+        if (ev.sustained !== undefined) {
+          this.heldKey = ev.sustained;
+          if (!this.pedalDown) this.releaseHeldKey(); // the pedal came up before this release was due
+        } else {
+          this.heldKey = -1;
+          this.synth.allNotesOff();
+        }
+        break;
     }
   }
 

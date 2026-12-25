@@ -93,6 +93,9 @@ class DX7Processor extends AudioWorkletProcessor {
       case 'pitchBend':
         if (this.ready) this.module._dx7PitchBend(msg.value);
         break;
+      case 'slide':
+        if (this.ready) this.module._dx7Slide(msg.semitones);
+        break;
       case 'modWheel':
         if (this.ready) this.module._dx7ModWheel(msg.value);
         break;

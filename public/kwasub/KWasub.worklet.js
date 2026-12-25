@@ -7,6 +7,9 @@
  */
 import { TimedEventQueue } from '../shared/timedEventQueue.js';
 
+/** The firmware's BEND RANGE parameter (V_BEND in ksub_data.c), in semitones */
+const BEND_RANGE_PARAM = 101;
+
 class KWasubProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -20,6 +23,9 @@ class KWasubProcessor extends AudioWorkletProcessor {
     this.initialized = false;
     this.bufferSize = 128;
     this.lastHeapBuffer = null;
+    // Hand wheel (-8192..8191) and tracker slide (semitones) share the firmware's one bend word
+    this.wheel = 0;
+    this.slide = 0;
 
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
@@ -43,27 +49,47 @@ class KWasubProcessor extends AudioWorkletProcessor {
         }
         break;
       case 'setParam':
-        if (this.initialized) this.module._kwasub_set_param(data.index, data.value);
+        if (this.initialized) {
+          this.module._kwasub_set_param(data.index, data.value);
+          if (data.index === BEND_RANGE_PARAM) this.sendBend();
+        }
         break;
       case 'setParams':
         if (this.initialized) {
           for (let i = 0; i < data.values.length; i++) this.module._kwasub_set_param(i, data.values[i]);
+          this.sendBend();
         }
         break;
       case 'loadPreset':
-        if (this.initialized) this.module._kwasub_load_preset(data.preset);
+        if (this.initialized) {
+          this.module._kwasub_load_preset(data.preset);
+          this.sendBend();
+        }
         break;
       case 'setBpm':
         if (this.initialized) this.module._kwasub_set_bpm(data.bpm);
         break;
       case 'pitchBend':
-        if (this.initialized) this.module._kwasub_pitch_bend(data.value);
+        this.wheel = data.value - 8192;
+        this.sendBend();
+        break;
+      case 'slide':
+        this.slide = data.semitones;
+        this.sendBend();
         break;
       case 'dispose':
         this.disposed = true;
         this.cleanup();
         break;
     }
+  }
+
+  /** The firmware multiplies the bend word by the patch's range, and takes words past the wheel's own ends. */
+  sendBend() {
+    if (!this.initialized) return;
+    // shortcut: a patch with bend range 0 cannot slide; needs a second bend input in kwasub_shim.c
+    const range = this.module._kwasub_get_param(BEND_RANGE_PARAM);
+    this.module._kwasub_pitch_bend(Math.round(8192 + this.wheel + (range > 0 ? (this.slide / range) * 8192 : 0)));
   }
 
   async initEngine(sr, wasmBinary, jsCode) {

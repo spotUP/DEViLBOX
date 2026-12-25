@@ -341,10 +341,14 @@ export class SfizzSynthEngine implements DevilboxSynth {
   }
 
   private _currentMidiNote = 69;
+  /** A tracker effect left the pitch away from its note. */
+  private _slid = false;
 
   triggerAttack(frequency: number | string, time?: number, velocity?: number): this {
     const note = typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
     this._currentMidiNote = note;
+    // One slide for every channel: one left behind must not detune this note
+    if (this._slid) this.sendSlide(0);
     const vel = Math.max(0, Math.min(1, velocity ?? 0.8));
     if (!this.isInitialized || !this._worklet) {
       this.pendingNotes.push({ type: 'noteOn', note, velocity: vel });
@@ -391,18 +395,21 @@ export class SfizzSynthEngine implements DevilboxSynth {
     return (this.config as Record<string, number | undefined>)[param];
   }
 
-  /**
-   * Set oscillator frequency in Hz for tracker effect commands.
-   * Converts to sfizz pitch wheel value (-8191..8191).
-   */
-  setFrequency(hz: number): void {
-    if (!this._worklet || !this.isInitialized || hz <= 0) return;
-    const currentNoteHz = 440 * Math.pow(2, (this._currentMidiNote - 69) / 12);
-    const semitoneOffset = 12 * Math.log2(hz / currentNoteHz);
-    // Sfizz pitch wheel: ±2 semitone range by default
-    const bendRange = 2;
-    const normalized = Math.max(-1, Math.min(1, semitoneOffset / bendRange));
-    this._worklet.port.postMessage({ type: 'pitchWheel', delay: 0, value: Math.round(normalized * 8191) });
+  /** Hand wheel, -1..1 over the bend range of the loaded sfz (2 semitones when it names none). */
+  pitchBend(value: number): void {
+    if (this._worklet && this.isInitialized) this._worklet.port.postMessage({ type: 'pitchWheel', delay: 0, value: Math.round(value * 8191) });
+  }
+
+  /** Tracker slides and arpeggio, counted from the note of their own channel; the hand wheel stays where it is. */
+  setFrequency(hz: number, _rampTime?: number, noteHz?: number): void {
+    if (hz <= 0) return;
+    this.sendSlide(12 * Math.log2(hz / (noteHz ?? 440 * Math.pow(2, (this._currentMidiNote - 69) / 12))));
+  }
+
+  private sendSlide(semitones: number): void {
+    if (!this._worklet || !this.isInitialized) return;
+    this._slid = semitones !== 0;
+    this._worklet.port.postMessage({ type: 'slide', semitones });
   }
 
   setPreset(name: string): void {

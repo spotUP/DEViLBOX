@@ -18,6 +18,9 @@ public:
   // if there is an IRQ currently waiting
   bool m_irq_triggered = false;
 
+  // wheel and tracker slide in steps of the pitch table (4096 per octave), added to every sounding part
+  int m_slide = 0;
+
 private:
   static constexpr unsigned NUM_VOICES = 16;
   static constexpr unsigned PARTS_PER_VOICE = 10;

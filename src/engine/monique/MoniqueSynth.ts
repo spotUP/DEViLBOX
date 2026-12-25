@@ -595,6 +595,9 @@ export class MoniqueSynthEngine implements DevilboxSynth {
   private isInitialized = false;
   private pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number }> = [];
   private _currentNote = -1;
+  /** A tracker effect left the pitch away from its note. */
+  private _slid = false;
+  private _pedalDown = false;
 
   private _initPromise: Promise<void>;
 
@@ -698,6 +701,8 @@ export class MoniqueSynthEngine implements DevilboxSynth {
     const note = typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
     const vel = Math.round((velocity ?? 0.8) * 127);
     this._currentNote = note;
+    // One bend for every channel: a slide left behind must not detune this note
+    if (this._slid) this.sendSlide(0);
     if (!this.isInitialized || !this._worklet) {
       this.pendingNotes.push({ type: 'noteOn', note, velocity: vel });
       return this;
@@ -717,6 +722,11 @@ export class MoniqueSynthEngine implements DevilboxSynth {
       this._currentNote = -1;
       return this;
     }
+    if (this._pedalDown && this._currentNote >= 0) {
+      this._worklet.port.postMessage({ type: 'allNotesOff', time, sustained: this._currentNote });
+      this._currentNote = -1;
+      return this;
+    }
     // Send noteOff for tracked note if known, otherwise allNotesOff
     if (this._currentNote >= 0) {
       this._worklet.port.postMessage({ type: 'noteOff', note: this._currentNote, time });
@@ -724,6 +734,31 @@ export class MoniqueSynthEngine implements DevilboxSynth {
     this._worklet.port.postMessage({ type: 'allNotesOff', time });
     this._currentNote = -1;
     return this;
+  }
+
+  /** Hand wheel, -1..1 over 2 semitones. */
+  pitchBend(value: number): void {
+    if (this._worklet && this.isInitialized) this._worklet.port.postMessage({ type: 'pitchBend', value });
+  }
+
+  /** Tracker slides and arpeggio, counted from the note of their own channel. */
+  setFrequency(hz: number, _rampTime?: number, noteHz?: number): void {
+    const from = noteHz ?? (this._currentNote >= 0 ? 440 * Math.pow(2, (this._currentNote - 69) / 12) : 0);
+    if (hz <= 0 || from <= 0) return;
+    this.sendSlide(12 * Math.log2(hz / from));
+  }
+
+  private sendSlide(semitones: number): void {
+    if (!this._worklet || !this.isInitialized) return;
+    this._slid = semitones !== 0;
+    this._worklet.port.postMessage({ type: 'slide', semitones });
+  }
+
+  /** Sustain pedal only; the other controllers belong to the knob banks. */
+  midiController(cc: number, value: number): void {
+    if (cc !== 64 || !this._worklet || !this.isInitialized) return;
+    this._pedalDown = value >= 64;
+    this._worklet.port.postMessage({ type: 'sustain', down: this._pedalDown });
   }
 
   set(param: string, value: number): void {

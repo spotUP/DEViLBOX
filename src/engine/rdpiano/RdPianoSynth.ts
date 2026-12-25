@@ -491,8 +491,7 @@ export class RdPianoSynth implements DevilboxSynth {
       : noteToMidi(frequency);
     this._currentMidiNote = midiNote;
     // One bend for every channel: a slide left by another channel must not detune this note
-    if (this._slid) this.pitchBend(8192);
-    this._slid = false;
+    if (this._slid) this.sendSlide(0);
     const vel = Math.round(Math.max(0, Math.min(1, velocity)) * 127);
 
     if (this.romLoadError) {
@@ -558,19 +557,15 @@ export class RdPianoSynth implements DevilboxSynth {
     });
   }
 
-  /**
-   * Set oscillator frequency in Hz for tracker effect commands.
-   * Converts to MIDI pitch bend (14-bit, 8192 = center, ±2 semitone range).
-   */
+  /** Tracker slides and arpeggio, counted from the note of their own channel; the hand wheel stays where it is. */
   setFrequency(hz: number, _rampTime?: number, noteHz?: number): void {
     if (hz <= 0) return;
-    const currentNoteHz = noteHz ?? 440 * Math.pow(2, (this._currentMidiNote - 69) / 12);
-    this._slid = hz !== currentNoteHz;
-    const semitoneOffset = 12 * Math.log2(hz / currentNoteHz);
-    const bendRange = 2;
-    const normalized = Math.max(-1, Math.min(1, semitoneOffset / bendRange));
-    const midiValue = Math.round(8192 + normalized * 8191);
-    this.pitchBend(midiValue);
+    this.sendSlide(12 * Math.log2(hz / (noteHz ?? 440 * Math.pow(2, (this._currentMidiNote - 69) / 12))));
+  }
+
+  private sendSlide(semitones: number): void {
+    this._slid = semitones !== 0;
+    this._worklet?.port.postMessage({ type: 'slide', semitones });
   }
 
   getCurrentPatch(): number {

@@ -12,7 +12,7 @@ import { RdPianoSynth } from '../rdpiano/RdPianoSynth';
 const hz = (note: number) => 440 * Math.pow(2, (note - 69) / 12);
 
 describe.each([
-  ['RdPiano', RdPianoSynth, 8192, 12288],
+  ['RdPiano', RdPianoSynth, 0, 1],
   ['OPL3', OPL3Synth, 0, 1],
 ] as const)('%s', (_name, Synth, centre, oneUp) => {
   function rig() {
@@ -23,7 +23,8 @@ describe.each([
     };
     const bend = vi.fn();
     // Without a rom the piano stops after its pitch handling; the chip gets a silent port
-    Object.assign(synth, { pitchBend: bend, romLoadError: 'none', askForRom: () => {}, send: () => {}, _unmuted: true });
+    Object.assign(synth, { pitchBend: bend, romLoadError: 'none', askForRom: () => {}, send: () => {}, _unmuted: true,
+      _worklet: { port: { postMessage: (m: { type: string; semitones: number }) => { if (m.type === 'slide') bend(m.semitones); } } } });
     return { synth, bend };
   }
 

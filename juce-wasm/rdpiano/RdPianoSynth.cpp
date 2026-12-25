@@ -325,13 +325,25 @@ public:
         mcu_->sendMidiCmd(0xB0, (u8)cc, (u8)value);
     }
 
+    /** Hand wheel, 14 bits over 2 semitones. The piano's firmware has no bend command (see Mcu::sendMidiCmd). */
     void pitchBend(int value) {
-        if (!mcu_ || !mcuReady_) return;
-        value = std::clamp(value, 0, 16383);
-        u8 lsb = value & 0x7F;
-        u8 msb = (value >> 7) & 0x7F;
-        mcu_->sendMidiCmd(0xE0, lsb, msb);
+        wheel_ = (std::clamp(value, 0, 16383) - 8192) / 4096.0f;
+        applyBend();
     }
+
+    /** Tracker slide in semitones, beside the wheel. */
+    void slide(float semitones) {
+        slide_ = semitones;
+        applyBend();
+    }
+
+    void applyBend() {
+        if (!mcu_ || !mcuReady_) return;
+        mcu_->setSlide((int)std::lround((wheel_ + slide_) * 4096.0f / 12.0f));
+    }
+
+    float wheel_ = 0.0f;
+    float slide_ = 0.0f;
 
     void setParameter(int id, float value) {
         switch (id) {
@@ -639,6 +651,7 @@ EMSCRIPTEN_BINDINGS(rdpiano) {
         .function("allNotesOff", &RdPianoSynth::allNotesOff)
         .function("controlChange", &RdPianoSynth::controlChange)
         .function("pitchBend", &RdPianoSynth::pitchBend)
+        .function("slide", &RdPianoSynth::slide)
         .function("setParameter", &RdPianoSynth::setParameter)
         .function("getParameter", &RdPianoSynth::getParameter)
         .function("processJS", &RdPianoSynth::processJS)

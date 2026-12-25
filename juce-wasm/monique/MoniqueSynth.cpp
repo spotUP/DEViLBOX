@@ -626,11 +626,10 @@ public:
         synth_->render_next_block(outputBuffer_, midiBuf, 0, 0);
     }
 
+    /** Centre 8192, 4096 per semitone. Straight to the voice: a MIDI message holds 14 bits, a slide goes past them. */
     void pitchBend(int value) override {
-        if (!isInitialized_) return;
-        juce::MidiBuffer midiBuf;
-        midiBuf.addEvent(juce::MidiMessage::pitchWheel(1, value), 0);
-        synth_->render_next_block(outputBuffer_, midiBuf, 0, 0);
+        if (!isInitialized_ || !voice_) return;
+        voice_->pitchWheelMoved(value);
     }
 
     int getParameterCount() const override { return PARAM_COUNT; }

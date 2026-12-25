@@ -273,7 +273,10 @@ s32 SoundChip::update()
 
             // IC9
             {
-                uint32_t adder1 = (phase_exp_table[part.pitch_lut_i] + part.sub_phase) & 0xffffff;
+                // 0xC000 and up is no pitch (see ag1_phase_hi), so a slide stays below it
+                const int slid = part.pitch_lut_i + m_slide;
+                const int pitch = part.pitch_lut_i >= 0xC000 ? part.pitch_lut_i : slid < 0 ? 0 : slid > 0xBFFF ? 0xBFFF : slid;
+                uint32_t adder1 = (phase_exp_table[pitch] + part.sub_phase) & 0xffffff;
                 uint32_t adder2 = 1 + (adder1 >> 16) + ((~part.wave_addr_loop) & 0xff);
                 bool adder2_co = adder2 > 0xff;
                 adder2 &= 0xff;

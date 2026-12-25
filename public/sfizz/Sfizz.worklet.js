@@ -6,6 +6,16 @@
 
 import { TimedEventQueue } from '../shared/timedEventQueue.js';
 
+/**
+ * Tracker slides bend through two controllers no keyboard sends, so the bend range an sfz writes for the
+ * pitch wheel keeps its meaning. One per direction: both rest at 0. 12000 cents is the opcode's limit.
+ */
+const SLIDE_UP_CC = 510;
+const SLIDE_DOWN_CC = 511;
+const SLIDE_CENTS = 12000;
+const withSlideControllers = (sfz) =>
+  sfz.replace(/<region>/g, `<region> pitch_oncc${SLIDE_UP_CC}=${SLIDE_CENTS} pitch_oncc${SLIDE_DOWN_CC}=-${SLIDE_CENTS} `);
+
 class SfizzProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -80,6 +90,14 @@ class SfizzProcessor extends AudioWorkletProcessor {
       case 'pitchWheel':
         if (this.engine) {
           this.module._sfizz_bridge_pitch_wheel(this.engine, data.delay || 0, data.value);
+        }
+        break;
+
+      case 'slide':
+        if (this.engine) {
+          const amount = (data.semitones * 100) / SLIDE_CENTS;
+          this.module._sfizz_bridge_send_cc(this.engine, 0, SLIDE_UP_CC, Math.min(1, Math.max(0, amount)));
+          this.module._sfizz_bridge_send_cc(this.engine, 0, SLIDE_DOWN_CC, Math.min(1, Math.max(0, -amount)));
         }
         break;
 
@@ -202,7 +220,14 @@ class SfizzProcessor extends AudioWorkletProcessor {
     try {
       const dir = path.substring(0, path.lastIndexOf('/'));
       if (dir) this.mkdirp(dir);
-      this.module.FS.writeFile(path, new Uint8Array(data));
+      let bytes = new Uint8Array(data);
+      // The .sfz and the files it includes; byte for byte, a worklet has no TextDecoder
+      if (!/\.(wav|flac|ogg|aiff?|mp3|wv)$/i.test(path)) {
+        let text = '';
+        for (let i = 0; i < bytes.length; i++) text += String.fromCharCode(bytes[i]);
+        bytes = Uint8Array.from(withSlideControllers(text), (c) => c.charCodeAt(0));
+      }
+      this.module.FS.writeFile(path, bytes);
     } catch (e) {
       console.error('[Sfizz Worklet] Error writing file:', path, e);
     }
@@ -229,6 +254,7 @@ class SfizzProcessor extends AudioWorkletProcessor {
 
   loadSfzString(sfzText, virtualPath) {
     if (!this.engine || !this.module) return;
+    sfzText = withSlideControllers(sfzText);
     const textPtr = this.module._malloc(sfzText.length + 1);
     const pathStr = virtualPath || '/virtual.sfz';
     const pathPtr = this.module._malloc(pathStr.length + 1);

@@ -28,6 +28,8 @@ export class KWasubSynth implements DevilboxSynth {
   private disposed = false;
   private pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number }> = [];
   private currentNote = 60;
+  /** A tracker effect left the pitch away from its note. */
+  private _slid = false;
   private unsubBpm: (() => void) | null = null;
 
 
@@ -107,10 +109,16 @@ export class KWasubSynth implements DevilboxSynth {
     if (this._worklet && this.isInitialized) this._worklet.port.postMessage({ type: 'pitchBend', value: v14 });
   }
 
-  /** Tracker slides/arpeggio: bend relative to the last note (the firmware's bend range is +-2 semitones, as DX7Synth) */
-  setFrequency(hz: number): void {
+  /** Tracker slides and arpeggio, counted from the note of their own channel; the hand wheel stays where it is. */
+  setFrequency(hz: number, _rampTime?: number, noteHz?: number): void {
     if (hz <= 0) return;
-    this.pitchBend((12 * Math.log2(hz / (440 * Math.pow(2, (this.currentNote - 69) / 12)))) / 2);
+    this.sendSlide(12 * Math.log2(hz / (noteHz ?? 440 * Math.pow(2, (this.currentNote - 69) / 12))));
+  }
+
+  private sendSlide(semitones: number): void {
+    if (!this._worklet || !this.isInitialized) return;
+    this._slid = semitones !== 0;
+    this._worklet.port.postMessage({ type: 'slide', semitones });
   }
 
   applyConfig(config: Partial<KWasubConfig>): void {
@@ -133,6 +141,8 @@ export class KWasubSynth implements DevilboxSynth {
   triggerAttack(frequency: number | string, time?: number, velocity?: number): this {
     const note = toMidi(frequency);
     this.currentNote = note;
+    // One bend for every channel: a slide left behind must not detune this note
+    if (this._slid) this.sendSlide(0);
     const vel = Math.round((velocity ?? 0.8) * 127);
     if (!this.isInitialized || !this._worklet) {
       this.pendingNotes.push({ type: 'noteOn', note, velocity: vel });
