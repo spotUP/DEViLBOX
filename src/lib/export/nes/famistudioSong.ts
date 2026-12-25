@@ -240,7 +240,7 @@ const DEFAULT_ENV: Record<'vol' | 'arp' | 'duty' | 'pitch', number[]> = {
  * `withRelease` (volume envelopes): an ADSR that stands still (decay or sustain rate 0) ends on that step, followed by the
  * release phase from there; `loop` = the held step, `release` = the first step of the release phase.
  * shortcut: without `withRelease`, and for an ADSR that never stands still, the note release is ignored and the ADSR is cut
- * at 240 ticks; an LFO keeps running through a release as in Furnace. Delay ticks ignore macro speed.
+ * at 240 ticks (adsrReleaseLost names the volume case in the loss list); an LFO keeps running through a release as in Furnace. Delay ticks ignore macro speed.
  * The result has release -1: the 255 "none" byte is a real step index once an LFO cycle runs past 255 steps (up to 1024).
  */
 export function expandProcMacro(mac: FurnaceMacro, version = 245, withRelease = false): FurnaceMacro {
@@ -294,6 +294,14 @@ export function expandProcMacro(mac: FurnaceMacro, version = 245, withRelease = 
   for (let i = 1; i < 1024; i++) if (seen[i].endsWith(`${seen[0].split('/')[1]}`) && Math.abs(at[i] - at[0]) < Math.abs(at[cut] - at[0])) cut = i;
   out.length = cut;
   return seq(0);
+}
+
+/** True when a note release `ticks` after the note start leaves an ADSR volume macro at a level the envelope's one fixed release
+ *  phase does not start from: Furnace releases from the current level (macroInt.cpp doMacro), the driver jumps to a fixed step. */
+export function adsrReleaseLost(mac: FurnaceMacro, version: number, ticks: number): boolean {
+  if ((((mac.type & 15) >> 1) & 3) !== 1) return false;
+  const e = expandProcMacro(mac, version, true), i = Math.max(0, ticks - Math.max(0, mac.delay || 0) - 1);
+  return e.release >= 0 ? i < e.loop && e.data[i] !== e.data[e.loop] : e.data.slice(i).some((v) => v !== e.data[i]);
 }
 
 function macroEnvelope(macIn: FurnaceMacro, kind: 'vol' | 'arp' | 'duty' | 'pitch', lossy: Lossy, step?: (v: number) => number, rate = 1, version = 245, ph = 0): number[] {
@@ -1631,7 +1639,15 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           // chip reset of the loop keeps its $1F on that row. Songs without the reset can enter the loop target with a sample held.
           if (nv === 253) { if (!(ch === DPCM_CH && resetLoop && pcmMode && dpcmHeld === 0)) rowByte = [0x00]; dpcmHeld = 0; }
           // DPCM release: nes.cpp NOTE_OFF_ENV / ENV_RELEASE only release macros; the sample keeps playing (only NOTE_OFF stops it).
-          else if (nv === 254 || nv === 255) { if (ch !== DPCM_CH) rowByte = [0x45]; }
+          else if (nv === 254 || nv === 255) {
+            if (ch !== DPCM_CH) {
+              rowByte = [0x45];
+              const mac = curIns?.macros.find((x) => x.code === MACRO_VOL && x.length > 0);
+              let j = ri - 1;
+              while (j >= 0 && !(seq[j].cell && isNote(seq[j].cell!) && !seq[j].cell!.effects.some((e) => e.type === 0x03))) j--;
+              if (mac && j >= 0 && adsrReleaseLost(mac, m.version, Math.round(seq[ri].tk - seq[j].tk))) lossy.add('note release while a volume ADSR is still moving (its release phase is not played from that level)');
+            }
+          }
           else if (nv >= 0) {
             hasNotes = true;
             if (first < 0) { first = nv; firstFrame = seq[ri].frame; }
