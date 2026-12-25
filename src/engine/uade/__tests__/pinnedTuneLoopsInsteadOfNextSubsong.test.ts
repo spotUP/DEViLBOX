@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadUADEModule, refreshHeap, PROJECT_ROOT, type UADEModule } from '../../../../tools/uade-audit/uadeRenderCore';
 
-type SubsongModule = UADEModule & { _uade_wasm_set_subsong(index: number): void };
+type SubsongModule = UADEModule & { _uade_wasm_set_subsong(index: number): void; _uade_wasm_get_player_tick_count(): number };
 
 describe('UADE pinned tune at its end', { timeout: 120_000 }, () => {
   it('pinned tune loops instead of playing the next subsong', async () => {
@@ -33,18 +33,24 @@ describe('UADE pinned tune at its end', { timeout: 120_000 }, () => {
     expect(mod._uade_wasm_load(ptr, data.byteLength, hp)).toBe(0);
     mod._uade_wasm_set_subsong(1);
 
-    const CH = 960; // one 50 Hz tick at 48 kHz
+    // What Paula holds at the end of each player tick. Sampled on the player's own tick count in the worklet's
+    // 128-frame blocks: a fixed 960-frame grid drifts against the ticks and read every second one before the restart.
+    const CH = 128;
     const pL = mod._malloc(CH * 4), pR = mod._malloc(CH * 4), snapPtr = mod._malloc(64);
     const ticks: string[] = [];
-    for (let t = 0; t < 520; t++) { // 10.4 s
+    let last = 0, held = '';
+    for (let b = 0; b < 10.4 * 48000 / CH; b++) {
       if (mod._uade_wasm_render(pL, pR, CH) <= 0) break;
+      const count = mod._uade_wasm_get_player_tick_count();
+      if (count !== last && last > 0) ticks.push(held);
+      last = count;
       mod._uade_wasm_get_channel_snapshot(snapPtr);
       refreshHeap(mod);
       const s = new Uint32Array(mod.HEAPU8.buffer, snapPtr, 16);
-      ticks.push([0, 1, 2, 3].map((c) => `${s[c * 4]}/${s[c * 4 + 1]}`).join(' '));
+      held = [0, 1, 2, 3].map((c) => `${s[c * 4]}/${s[c * 4 + 1]}`).join(' ');
     }
     try { mod._uade_wasm_cleanup(); } catch { /* ignore */ }
-    expect(ticks.length).toBe(520);
+    expect(ticks.length).toBeGreaterThan(440); // the search below reads up to tick 432
 
     // The restart replays tune 1 from its first tick: find the offset where the tune's
     // opening (12 ticks) comes back, near the end tick 384.

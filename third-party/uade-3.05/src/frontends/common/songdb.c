@@ -518,6 +518,10 @@ void uade_save_content_db(const char *filename, struct uade_state *state)
 	uade_debug(state, "uade: Saved %zd entries into content db.\n", db->nccused);
 }
 
+#ifdef UADE_WASM
+extern int uade_wasm_dropped_loud;
+#endif
+
 int uade_test_silence(void *buf, size_t size, struct uade_state *state)
 {
 	int i, s, exceptioncount;
@@ -530,6 +534,15 @@ int uade_test_silence(void *buf, size_t size, struct uade_state *state)
 		return 0;
 
 	exceptioncount = 0;
+#ifdef UADE_WASM
+	/* Channels the user muted or isolated are not in buf, but the song still plays them. */
+	exceptioncount = uade_wasm_dropped_loud;
+	uade_wasm_dropped_loud = 0;
+	if (exceptioncount >= (size * 2 / 100)) {
+		state->song.silencecount = 0;
+		return 0;
+	}
+#endif
 	sm = buf;
 	nsamples = size / 2;
 

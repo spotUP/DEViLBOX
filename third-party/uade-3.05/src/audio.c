@@ -49,6 +49,20 @@ extern unsigned char uade_wasm_channel_mute_mask;
 extern unsigned char uade_wasm_channel_isolate_mask;
 #define UADE_MIX(i) ((uade_wasm_channel_isolate_mask & (1 << (i))) ? 0 : output[i])
 
+/* A muted or isolated channel still plays: count its loud samples (1 % of full
+ * scale, as uade_test_silence does on the mix) so that a mix made quiet by the
+ * masks is not taken for the end of the song. full = the handler's full scale. */
+extern int uade_wasm_dropped_loud;
+static inline int mute_channel(int i, int out, int full)
+{
+    const int muted = !(uade_wasm_channel_mute_mask & (1 << i));
+    if (muted || (uade_wasm_channel_isolate_mask & (1 << i))) {
+	if (out >= full / 100 || out <= -(full / 100))
+	    uade_wasm_dropped_loud++;
+    }
+    return muted ? 0 : out;
+}
+
 /* Per-channel isolation buffers: capture each Paula channel's output separately.
  * Written by the three sample handlers alongside the stereo mix.
  * Read by uade_wasm_get_channel_samples() after each render pass. */
@@ -285,7 +299,7 @@ static void sample16s_handler (void)
     for (i = 0; i < 4; i++) {
 	output[i] = audio_channel[i].current_sample * audio_channel[i].vol;
 	output[i] &= audio_channel[i].adk_mask;
-	if (!(uade_wasm_channel_mute_mask & (1 << i))) output[i] = 0;
+	output[i] = mute_channel(i, output[i], 16384);
     }
 
     write_channel_samples(output[0], output[1], output[2], output[3]);
@@ -307,7 +321,7 @@ static void sample16si_anti_handler (void)
 	/* Reset accumulator to start a new time window */
         audio_channel[i].sample_accum = 0;
 	audio_channel[i].sample_accum_time = 0;
-	if (!(uade_wasm_channel_mute_mask & (1 << i))) output[i] = 0;
+	output[i] = mute_channel(i, output[i], 16384);
     }
 
     write_channel_samples(output[0], output[1], output[2], output[3]);
@@ -346,7 +360,7 @@ static void sample16si_sinc_handler (void)
             offsetpos = (offsetpos + 1) & (SINC_QUEUE_LENGTH - 1);
         }
         output[i] = sum >> 16;
-	if (!(uade_wasm_channel_mute_mask & (1 << i))) output[i] = 0;
+	output[i] = mute_channel(i, output[i], 32767);
     }
 
     write_channel_samples(output[0], output[1], output[2], output[3]);

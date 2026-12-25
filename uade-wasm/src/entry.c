@@ -537,6 +537,11 @@ void uade_wasm_set_looping(int loop) {
     s_looping = loop;
 }
 
+/* Read by uadestate.c test_timeouts. */
+int uade_wasm_is_looping(void) {
+    return s_looping;
+}
+
 /*
  * Enable/disable one-subsong mode.
  * When enabled, UADE stops playback after the first subsong ends instead of
@@ -555,6 +560,10 @@ void uade_wasm_set_one_subsong(int on) {
  * Returns 1 if restart succeeded, 0 if it failed.
  */
 static int restart_for_loop(void) {
+    /* The song is at its start again, so its clocks are too, as after a load: without this the grid's playhead ran on
+     * while the music started over (shades2.sun). g_uade_emu_frames is output time and runs on. */
+    g_uade_tick_count = 0;
+    g_player_tick_count = 0;
     uade_shim_reset_for_load();
     memset(&s_state->song, 0, sizeof(s_state->song));
     s_state->song.state = 0;
@@ -873,6 +882,10 @@ int uade_wasm_get_total_frames(void) {
  * Bits 0-3 = channels 0-3; 1=active, 0=muted. Default 0x0F (all active).
  */
 unsigned char uade_wasm_channel_mute_mask = 0x0F;
+
+/* Loud samples of channels the masks keep out of the mix, since the last silence test: audio.c counts them,
+ * uade_test_silence (songdb.c) reads and clears them. */
+int uade_wasm_dropped_loud = 0;
 
 /*
  * Set per-channel mute mask.

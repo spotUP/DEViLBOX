@@ -792,6 +792,10 @@ static int handle_seek(struct uade_event *event, struct uade_state *state)
 	return 0;
 }
 
+#ifdef UADE_WASM
+extern int uade_wasm_is_looping(void);
+#endif
+
 static int test_timeouts(struct uade_event *event, struct uade_state *state)
 {
 	int bytespersec = get_bytes_per_second(state);
@@ -803,6 +807,12 @@ static int test_timeouts(struct uade_event *event, struct uade_state *state)
 
 	if (!state->config.use_timeouts)
 		return 0;
+
+#ifdef UADE_WASM
+	/* A looping song plays until it is stopped: a time limit would start it over mid-song. */
+	if (uade_wasm_is_looping())
+		return 0;
+#endif
 
 	if (state->config.timeout >= 0 &&
 	    (state->song.info.songbytes / bytespersec) >= state->config.timeout) {
