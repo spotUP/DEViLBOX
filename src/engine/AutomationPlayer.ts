@@ -20,7 +20,7 @@ import { isDevilboxSynth } from '@typedefs/synth';
 import type { TrackerCell, Pattern } from '@typedefs';
 import { SONG_LANE_PATTERN_ID, blendLane, interpolateAutomationValue, isBlended } from '@typedefs/automation';
 import type { AutomationCurve } from '@typedefs/automation';
-import { fireParamLiveSubscribers, routeParameterToEngine, rampMasterFxParameter, showLaneOnKnobs, DUB_MOVE_KINDS } from '@/midi/performance/parameterRouter';
+import { fireParamLiveSubscribers, routeParameterToEngine, rampMasterFxParameter, showLaneOnKnobs, engineSettingOfLane, DUB_MOVE_KINDS } from '@/midi/performance/parameterRouter';
 import { parseMasterFxParam } from './automation/MasterFxAutomationParams';
 import { isWholeSongSynth } from './wholeSongSynths';
 import { applyWholeSongAutomation } from './wholeSongAutomation';
@@ -32,6 +32,9 @@ import { KNOB_LANE_PREFIX } from '@/lib/automation/layoutLanes';
 import { holdKnobLane, releaseKnobLanes } from './automation/knobLanePlayback';
 import { holdInstrumentFxLane, releaseInstrumentFxLanes } from './automation/instrumentFxLanePlayback';
 import { INSTRUMENT_FX_PREFIX, findInstrumentFx, parseInstrumentFxParam } from './automation/InstrumentFxAutomationParams';
+
+/** Synths whose set() takes the stored setting in engine units (Hz, 0-63, ...), where the others take the 0-1 lane value. */
+const ENGINE_UNIT_SYNTHS: ReadonlySet<string> = new Set(['CalfMono', 'FCSynth', 'SidMon1Synth', 'HippelCoSoSynth']);
 
 /**
  * Is a live performer already driving the dub bus?
@@ -116,7 +119,7 @@ export class AutomationPlayer {
   /** Give an instance the sums of its macros and modulators. */
   public sendModulation(instance: object, stored: InstrumentConfig, values: Array<[string, number]>): void {
     if (holdToneParameters(instance, configInForce(instance, stored), values)) return;
-    for (const [parameter, value] of values) this.sendByName(instance as LiveInstrument, parameter, value);
+    for (const [parameter, value] of values) this.sendByName(instance as LiveInstrument, parameter, value, stored);
   }
 
   /**
@@ -416,7 +419,7 @@ export class AutomationPlayer {
         this.showOnKnobs(instrumentId, parameter, value);
         return;
       }
-      this.sendByName(instrument, parameter, sum);
+      this.sendByName(instrument, parameter, sum, stored);
       const sent = this.sentByName.get(instrument) ?? { instrumentId, parameters: new Set<string>() };
       sent.parameters.add(parameter);
       this.sentByName.set(instrument, sent);
@@ -448,8 +451,10 @@ export class AutomationPlayer {
   }
 
   /** Every synth that is not a Tone.js one takes a parameter by its short name. */
-  private sendByName(instrument: LiveInstrument, parameter: string, value: number): void {
-    const shortName = parameter.includes('.') ? parameter.split('.').pop()! : parameter;
+  private sendByName(instrument: LiveInstrument, parameter: string, turn: number, config?: InstrumentConfig): void {
+    const setting = config && ENGINE_UNIT_SYNTHS.has(config.synthType) ? engineSettingOfLane(parameter, config, turn) : null;
+    const shortName = setting?.key ?? parameter.split('.').pop()!;
+    const value = setting?.value ?? turn;
     try {
 
       // Any instrument with a set() method — delegate directly
@@ -778,7 +783,7 @@ export class AutomationPlayer {
     for (const [instance, { instrumentId, parameters }] of this.sentByName) {
       for (const parameter of parameters) {
         const stored = readLaneBase(parameter, -1, instrumentId);
-        if (stored !== null) this.sendByName(instance, parameter, stored);
+        if (stored !== null) this.sendByName(instance, parameter, stored, useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId));
       }
     }
     this.sentByName.clear();

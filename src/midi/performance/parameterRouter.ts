@@ -1414,6 +1414,14 @@ export function knobValue(param: string, config: InstrumentConfig): number | nul
   return typeof stored === 'number' ? laneValueOf(route, stored) : null;
 }
 
+/** What a 0-1 lane value stores through this knob's route, under the name the config has for it; null without such a route. */
+export function engineSettingOfLane(param: string, config: InstrumentConfig, turn: number): { key: string; value: number } | null {
+  const route = routeOf(param, config)?.route;
+  if (route?.type !== 'config' || !route.path.includes('.')) return null; // the instrument volume is a level in dB, no synth setting
+  const value = Number(route.valueAt ? route.valueAt(turn, readPath(config, route.path)) : (route.transform?.(turn) ?? turn));
+  return Number.isFinite(value) ? { key: route.path.split('.').pop()!, value } : null;
+}
+
 function macroMoves(prev: InstrumentConfig, next: InstrumentConfig): Array<{ param: string; value: number }> {
   return modulatorsOf(next).sources.flatMap((s) => (
     s.kind === 'macro' && s.value !== knobValue(macroParameter(s.id), prev) ? [{ param: macroParameter(s.id), value: s.value }] : []));

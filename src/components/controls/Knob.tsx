@@ -59,18 +59,24 @@ interface KnobProps {
   paramKey?: string;
 }
 
+/** Zero has no logarithm: a range that starts at 0 (0 = off) counts from this offset, so its bottom is exactly `min`. */
+const logOffset = (min: number, max: number): number => (min > 0 ? 0 : (max - min) / 100 - min);
+
 // Convert linear 0-1 to logarithmic value
 const linearToLog = (linear: number, min: number, max: number): number => {
-  const minLog = Math.log(min);
-  const maxLog = Math.log(max);
-  return Math.exp(minLog + linear * (maxLog - minLog));
+  if (linear <= 0) return min;
+  const offset = logOffset(min, max);
+  const minLog = Math.log(min + offset);
+  const maxLog = Math.log(max + offset);
+  return Math.exp(minLog + linear * (maxLog - minLog)) - offset;
 };
 
 // Convert logarithmic value to linear 0-1
 const logToLinear = (value: number, min: number, max: number): number => {
-  const minLog = Math.log(min);
-  const maxLog = Math.log(max);
-  return (Math.log(value) - minLog) / (maxLog - minLog);
+  const offset = logOffset(min, max);
+  const minLog = Math.log(min + offset);
+  const maxLog = Math.log(max + offset);
+  return (Math.log(value + offset) - minLog) / (maxLog - minLog);
 };
 
 /** Normalized 0-1 position of a knob's props: the same law the render draws. */

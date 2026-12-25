@@ -112,9 +112,10 @@ export const BUZZMACHINE_PRESETS: Partial<Record<BuzzmachineType, Record<string,
     'DF Infinite': { machineType: BuzzmachineType.OOMEK_AGGRESSOR_DF, parameters: { 1: 0x60, 10: 100, 9: 127 } }
   },
   [BuzzmachineType.MADBRAIN_4FM2F]: {
-    'FM Bass': { machineType: BuzzmachineType.MADBRAIN_4FM2F, parameters: { 0: 10, 1: 80, 2: 40 } },
-    'FM Lead': { machineType: BuzzmachineType.MADBRAIN_4FM2F, parameters: { 0: 40, 1: 100, 2: 60 } },
-    'FM Pad': { machineType: BuzzmachineType.MADBRAIN_4FM2F, parameters: { 0: 60, 1: 50, 2: 100 } }
+    // The author's own bank, MadBrain_4fm2f.prs: Plastic bass, Sync demo, Washy.
+    'FM Bass': { machineType: BuzzmachineType.MADBRAIN_4FM2F, parameters: { ...[1,12,1,0,44,29,13,31,16, 3,2,0,43,32,9,31,16, 5,1,0,32,29,9,31,16, 1,1,0,64,32,0,31,16, 105,0,0,0,31,17,34,16] } },
+    'FM Lead': { machineType: BuzzmachineType.MADBRAIN_4FM2F, parameters: { ...[10,15,1,2,64,6,2,31,16, 12,0,248,56,32,0,31,16, 15,2,0,64,5,3,31,16, 12,2,1,64,32,0,31,16, 99,0,0,0,32,11,31,16] } },
+    'FM Pad': { machineType: BuzzmachineType.MADBRAIN_4FM2F, parameters: { ...[10,6,1,3,42,15,7,31,16, 6,0,247,56,32,8,31,16, 6,0,249,42,15,7,31,16, 6,1,4,56,32,8,31,16, 52,18,0,47,15,9,31,16] } }
   },
   [BuzzmachineType.MADBRAIN_DYNAMITE6]: {
     'Additive Lead': { machineType: BuzzmachineType.MADBRAIN_DYNAMITE6, parameters: { 0: 80, 1: 40 } },

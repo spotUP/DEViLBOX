@@ -554,6 +554,7 @@ export const SidechainCompressorEditor: React.FC<VisualEffectEditorProps> = ({
             value={scFreq}
             min={0}
             max={8000}
+            logarithmic
             onChange={(v) => onUpdateParameter('scFreq', v)}
             label="SC Freq"
             tone="primary"

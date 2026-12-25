@@ -68,22 +68,25 @@ export function songStateAtMs(song: TimedSong, ms: number, rules: FlowRules = MO
   let pattDelTime2 = 0;
   let repeatingRow = false;
   let stopHere = false;
+  let entered = true; // a new order position, not an E6x loop back to row 0
   const loopStart: number[] = [];
   const loopCount: number[] = [];
 
   // Bound the walk: a jump into the middle of an order already played could cycle without row 0.
   for (let steps = 0; songPos < last && steps < 1_000_000; steps++) {
+    // The replayer plays a position without a pattern as 64 empty rows (TrackerReplayer.advanceRow).
     const pattern = song.patterns[song.songPositions[songPos]];
-    if (!pattern) break;
-    if (row === 0 && !repeatingRow) {
+    const length = pattern?.length ?? 64;
+    if (row === 0 && entered) {
       if (visited.has(songPos)) break;
       visited.add(songPos);
       if (rules.loopNeedsStart) loopStart.length = 0; // dss.c clears the starts at a new position
     }
-    if (row >= pattern.length) { songPos++; row = 0; continue; }
+    entered = false;
+    if (row >= length) { songPos++; row = 0; entered = true; continue; }
 
     if (!repeatingRow) {
-      pattern.channels.forEach((ch, chIdx) => {
+      pattern?.channels.forEach((ch, chIdx) => {
         const cell = ch.rows[row];
         if (!cell) return;
         for (const [cellTyp, cellParam] of effectsOf(cell)) {
@@ -123,13 +126,14 @@ export function songStateAtMs(song: TimedSong, ms: number, rules: FlowRules = MO
       if (pattDelTime2 > 0 && --pattDelTime2 > 0) { row--; repeatingRow = true; }
     }
     if (pBreakFlag) { pBreakFlag = false; row = pBreakPos; if (rules.loopNeedsStart) pBreakPos = 0; } // FT2 alone starts the next pattern on the loop row
-    if (row >= pattern.length || posJumpFlag) {
+    if (row >= length || posJumpFlag) {
       row = pBreakPos;
       pBreakPos = 0;
       songPos = jumpTo !== null ? jumpTo : songPos + 1;
       jumpTo = null;
       posJumpFlag = false;
       repeatingRow = false;
+      entered = true;
     }
   }
   return at;

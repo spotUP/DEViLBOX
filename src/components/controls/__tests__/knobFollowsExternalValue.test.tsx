@@ -11,6 +11,9 @@ import { useEffect, useState } from 'react';
 import { render, fireEvent, cleanup, act } from '@testing-library/react';
 import { Knob } from '@components/controls/Knob';
 import { fireParamLiveSubscribers } from '@/midi/performance/parameterRouter';
+import { NoiseGateEditor } from '@components/effects/editors/DynamicsEditors';
+import { SidechainCompressorEditor } from '@components/effects/editors/FilterEffectEditors';
+import type { EffectConfig } from '@typedefs/instrument';
 
 beforeEach(() => {
   cleanup();
@@ -79,6 +82,28 @@ describe('logarithmic frequency knob', () => {
     const hz = Number(readout(container));
     expect(hz).toBeGreaterThan(400); // sqrt(20 * 10000) = 447; a linear knob gives 5010
     expect(hz).toBeLessThan(500);
+  });
+
+  const drag = (knob: Element, from: number, to: number) => {
+    fireEvent.pointerDown(knob, pointer(from));
+    fireEvent.pointerMove(knob, pointer(to));
+    fireEvent.pointerUp(knob, pointer(to));
+  };
+  const effect = { id: 'e', category: 'tonejs', type: 'x', enabled: true, wet: 100, parameters: {} } as unknown as EffectConfig;
+  it.each([
+    ['Sidechain HPF', NoiseGateEditor, 2000, '0 Hz'],
+    ['SC Freq', SidechainCompressorEditor, 8000, 'OFF'],
+  ] as const)('%s starts at 0, gives the low half of the drag to the low frequencies and returns to exactly 0', (label, Editor, max, zero) => {
+    const { container } = render(<Editor effect={effect} onUpdateParameter={() => {}} onUpdateWet={() => {}} />);
+    const knob = [...container.querySelectorAll('.knob-body')].find((k) => k.closest('.knob-container')?.textContent?.includes(label)) as HTMLElement;
+    const text = () => knob.closest('.knob-container')?.querySelector('.knob-value')?.textContent ?? '';
+    expect(text()).toBe(zero);
+    drag(knob, 200, 125);
+    const hz = text().endsWith('k') ? parseFloat(text()) * 1000 : parseFloat(text());
+    expect(hz).toBeGreaterThan(max * 0.05);
+    expect(hz).toBeLessThan(max * 0.15); // a linear knob gives max / 2
+    drag(knob, 125, 275);
+    expect(text()).toBe(zero);
   });
 });
 

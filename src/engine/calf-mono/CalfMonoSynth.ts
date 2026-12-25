@@ -413,6 +413,9 @@ export class CalfMonoSynthImpl implements DevilboxSynth {
     this.node.port.postMessage({ type: 'setParam', index, value });
   }
 
+  /** One setting by its config name, in engine units. */
+  set(key: string, value: number): void { this.applyConfig({ [key]: value }); }
+
   getConfig(): CalfMonoConfig { return { ...this.config }; }
 
   private sendPendingOverrides(): void {

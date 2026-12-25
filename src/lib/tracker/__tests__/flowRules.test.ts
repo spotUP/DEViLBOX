@@ -122,6 +122,27 @@ describe('flowRules', () => {
     }
   });
 
+  // SEEK-LOOP-TO-ROW-0: the seek took the loop's return to row 0 for a second visit of the order and stopped there.
+  it('an E6x loop back to row 0 plays on: seek and walk end on the same row', () => {
+    const s = song('MOD', { 0: fx(0xE, 0x60), 3: fx(0xE, 0x62) });
+    expect(both(s)).toMatchObject({ walkOrders: 4, firstRows: 4 }); // the walk lists each loop pass
+    expect(songStateAtMs(s, 4 * 120 + 1, flowRules(s))).toMatchObject({ songPos: 0, pattPos: 0 });
+    expect(songStateAtMs(s, 11 * 120 + 1, flowRules(s))).toMatchObject({ songPos: 0, pattPos: 3 }); // third pass
+    expect(songStateAtMs(s, 12 * 120 + 1, flowRules(s))).toMatchObject({ songPos: 0, pattPos: 4 });
+    expect(songStateAtMs(s, 1e9, flowRules(s))).toMatchObject({ songPos: 1, pattPos: 31 }); // and the song still ends
+  });
+
+  it('real song: ff2 mysidia theme.s3m loops its first order to row 0 and seeks to its end', () => {
+    const path = 'public/data/songs/ad-lib/Screamtracker 3 AdLib/Bisqwit/ff2 mysidia theme.s3m';
+    const b = readFileSync(resolve(path));
+    const s = parseS3MFile(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), 'ff2 mysidia theme.s3m');
+    const walk = timeOrderPositions(s);
+    walk.positions.forEach((p, i) => walk.rowTimes[i].slice(0, p.rows).forEach((t, r) => {
+      expect(songStateAtMs(s, t * 1000 + 1, flowRules(s))).toMatchObject({ songPos: p.index, pattPos: p.startRow + r });
+    }));
+    expect(walk.positions.at(-1)?.index).toBe(4);
+  });
+
   // ems.c play_effect: the cells keep EMS's own numbers, which ProTracker's walk read as jumps, breaks and speeds.
   it('EMS: 8 breaks to a hex row, 9 lasts param + 1 ticks (32 and up too), slide up B, volume E and restart F do not move the song', () => {
     const ems = (cells: Record<number, TrackerCell>) => ({ ...song('MOD', cells), initialSpeed: 7, uadePatternLayout: { formatId: 'ems' } }) as unknown as WalkedSong;

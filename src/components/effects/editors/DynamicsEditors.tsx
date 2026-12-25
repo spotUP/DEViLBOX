@@ -64,7 +64,7 @@ export const NoiseGateEditor: React.FC<VisualEffectEditorProps> = ({ effect, onU
       </Section>
       <Section>
         <div className="flex justify-center gap-8 items-end">
-          <Knob value={hpf} min={0} max={2000} onChange={(v) => onUpdateParameter('hpf', v)}
+          <Knob value={hpf} min={0} max={2000} logarithmic onChange={(v) => onUpdateParameter('hpf', v)}
             label="Sidechain HPF" color={DYN_TERTIARY} formatValue={(v) => `${Math.round(v)} Hz`} />
           <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}
             label="Mix" tone="neutral" formatValue={(v) => `${Math.round(v)}%`} />

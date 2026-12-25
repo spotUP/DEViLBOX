@@ -3,6 +3,7 @@ import type { SynthPanelLayout } from '@/types/synthPanel';
 const fmtHz = (v: number) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)} Hz`;
 const fmtMs = (v: number) => `${Math.round(v)}ms`;
 const fmtPct = (v: number) => `${Math.round(v)}%`;
+const fmtShare = (v: number) => `${Math.round(v * 100)}%`;
 const fmtDb = (v: number) => `${Math.round(v)}dB`;
 const fmtPan = (v: number) => v === 0 ? 'C' : v > 0 ? `R${Math.round(v)}` : `L${Math.round(-v)}`;
 
@@ -35,9 +36,9 @@ export const SYNARE_LAYOUT: SynthPanelLayout = {
         {
           label: 'OSCILLATOR 2',
           controls: [
-            { type: 'toggle', key: 'osc2.enabled', label: 'ENABLE', labels: ['OFF', 'ON'] },
-            { type: 'knob', key: 'osc2.mix', label: 'MIX', color: '#fb923c', min: 0, max: 1, defaultValue: 0, formatValue: fmtPct },
-            { type: 'knob', key: 'osc2.detune', label: 'DETUNE', color: '#fb923c', min: -1200, max: 1200, defaultValue: 0, bipolar: true, formatValue: (v) => `${Math.round(v)}ct` },
+            { type: 'toggle', key: 'oscillator2.enabled', label: 'ENABLE', labels: ['OFF', 'ON'] },
+            { type: 'knob', key: 'oscillator2.mix', label: 'MIX', color: '#fb923c', min: 0, max: 1, defaultValue: 0.5, formatValue: fmtShare },
+            { type: 'knob', key: 'oscillator2.detune', label: 'DETUNE', color: '#fb923c', min: -24, max: 24, defaultValue: 0, bipolar: true, formatValue: (v) => `${v.toFixed(1)} st` },
           ],
         },
         {
@@ -48,15 +49,15 @@ export const SYNARE_LAYOUT: SynthPanelLayout = {
               { value: 'white', label: 'White' },
               { value: 'pink', label: 'Pink' },
             ]},
-            { type: 'knob', key: 'noise.mix', label: 'MIX', color: '#cc66ff', min: 0, max: 1, defaultValue: 0.1, formatValue: fmtPct },
-            { type: 'knob', key: 'noise.color', label: 'COLOR', color: '#a78bfa', min: 0, max: 1, defaultValue: 0.5, formatValue: fmtPct },
+            { type: 'knob', key: 'noise.mix', label: 'MIX', color: '#cc66ff', min: 0, max: 1, defaultValue: 0.2, formatValue: fmtShare },
+            { type: 'knob', key: 'noise.color', label: 'COLOR', color: '#a78bfa', min: 0, max: 100, defaultValue: 100, formatValue: fmtPct },
           ],
         },
         {
           label: 'ENVELOPE',
           controls: [
             { type: 'knob', key: 'envelope.decay', label: 'DECAY', color: '#22c55e', min: 10, max: 2000, defaultValue: 300, formatValue: fmtMs },
-            { type: 'knob', key: 'envelope.sustain', label: 'SUSTAIN', color: '#22c55e', min: 0, max: 1, defaultValue: 0, formatValue: fmtPct },
+            { type: 'knob', key: 'envelope.sustain', label: 'SUSTAIN', color: '#22c55e', min: 0, max: 1, defaultValue: 0, formatValue: fmtShare },
           ],
         },
         {

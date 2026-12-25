@@ -45,7 +45,7 @@ vi.mock('@/stores/useAutomationStore', () => ({
 }));
 
 vi.mock('@/stores/useUIStore', () => ({
-  useUIStore: { getState: () => ({ showAutomationLanes: true, toggleAutomationLanes: () => {} }) },
+  useUIStore: { getState: () => ({ showAutomationLanes: true, toggleAutomationLanes: () => {} }), subscribe: () => () => {} },
 }));
 
 import { startDubRecorder } from '../DubRecorder';

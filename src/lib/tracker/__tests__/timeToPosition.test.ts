@@ -36,6 +36,14 @@ describe('songPositionAtMs', () => {
     expect(songPositionAtMs(t, 420)).toEqual({ songPos: 0, pattPos: 4 });
   });
 
+  // Chuck Rock (chuckrock.mod) always seeked to 0:0: a position without a pattern ended the walk.
+  it('counts a position without a pattern as 64 empty rows, as the replayer plays it', () => {
+    const t = { ...song, songLength: 3, songPositions: [9, 1, 0] } as unknown as TimedSong;
+    expect(songPositionAtMs(t, 63 * 120)).toEqual({ songPos: 0, pattPos: 63 });
+    expect(songPositionAtMs(t, 64 * 120 + 130)).toEqual({ songPos: 1, pattPos: 1 });
+    expect(songPositionAtMs(t, 72 * 120)).toEqual({ songPos: 2, pattPos: 0 });
+  });
+
   it('holds the last row reached when the time is past the song end', () => {
     expect(songPositionAtMs(song, 10_000_000)).toEqual({ songPos: 1, pattPos: 7 });
   });
