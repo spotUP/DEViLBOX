@@ -91,7 +91,7 @@ struct ZChan {
     float   velocity;
     bool    in_release;
     float   env;
-    float   attack_rate;
+    float   attack_rate;    // Level per output sample
     float   release_rate;
 
     void reset() {
@@ -144,8 +144,8 @@ public:
         m_sampleCount = 0;
         m_readAddress = 0;
         m_globalVolume = 200;
-        m_globalAttack = 0.01f;
-        m_globalRelease = 0.002f;
+        m_globalAttack = 0.0021f;
+        m_globalRelease = 0.0053f;
         m_pitchBendFactor = 1.0;
         memset(m_reg, 0, sizeof(m_reg));
 
@@ -405,8 +405,8 @@ public:
         ch.velocity = velocity / 127.0f;
         ch.in_release = false;
         ch.env = 0.0f;
-        ch.attack_rate = m_globalAttack;
-        ch.release_rate = m_globalRelease;
+        ch.attack_rate = levelPerSample(m_globalAttack);
+        ch.release_rate = levelPerSample(m_globalRelease);
 
         // Set up sample playback for this channel
         // Use page 0, full ROM as sample space
@@ -456,9 +456,8 @@ public:
         for (int i = 0; i < NUM_CHANNELS; i++) {
             if (m_chan[i].midi_active && m_chan[i].midi_note == note && !m_chan[i].in_release) {
                 m_chan[i].in_release = true;
-                // Set volume ramp down
-                m_chan[i].vol_target = 0;
-                m_chan[i].vol_delta = -0x0200;
+                // The envelope alone fades the note: a chip ramp to 0 here ended every note after 256 samples
+                m_chan[i].vol_delta = 0;
             }
         }
     }
@@ -486,11 +485,11 @@ public:
             case 0: // volume
                 m_globalVolume = static_cast<uint8_t>(std::max(0.0, std::min(255.0, value)));
                 break;
-            case 1: // attack
-                m_globalAttack = static_cast<float>(std::max(0.0001, value));
+            case 1: // attack in seconds, from silence to full level
+                m_globalAttack = static_cast<float>(std::max(0.0, value));
                 break;
-            case 2: // release
-                m_globalRelease = static_cast<float>(std::max(0.0001, value));
+            case 2: // release in seconds, from full level to silence
+                m_globalRelease = static_cast<float>(std::max(0.0, value));
                 break;
         }
     }
@@ -690,6 +689,10 @@ private:
     float    m_globalAttack;
     float    m_globalRelease;
     double   m_pitchBendFactor;
+
+    float levelPerSample(float seconds) const {
+        return seconds > 0.0f ? static_cast<float>(1.0 / (seconds * m_sampleRate)) : 1.0f;
+    }
 
     int findFreeVoice(int midiNote) {
         // Reuse voice already playing this note

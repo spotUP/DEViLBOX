@@ -824,10 +824,10 @@ class VL1Processor extends AudioWorkletProcessor {
       case 11: // balance
         this.balance = value;
         break;
-      case 12: // tempo (-9 to +9 mapped from 0-1)
+      case 12: // tempo (0-1, slowest to fastest in nine steps)
         {
-          const tempo = Math.round((value - 0.5) * 18); // -9..+9
-          this.tempoPeriod = this.minTempoPeriod + this.tempoUnit * Math.abs(tempo);
+          const steps = Math.round((1 - value) * 9); // 9 = slowest, 0 = fastest
+          this.tempoPeriod = this.minTempoPeriod + this.tempoUnit * steps;
           this.tempoSamples = Math.round(this.tempoPeriod * this.sr);
         }
         break;

@@ -31,6 +31,8 @@ interface Row {
   max: number;
   /** Whole numbers only. */
   whole?: boolean;
+  /** Equal ratios per step of the range (min above 0). */
+  log?: true;
   /** Choice names, in order from min. */
   choices?: readonly string[];
   /** The engine takes the page value divided by this (VL-1 choices are 0, 0.1, 0.2 ...). */
@@ -62,6 +64,7 @@ function page(prefix: string, rows: Row[]): NKSParameter[] {
     min: r.min,
     max: r.max,
     defaultValue: r.def,
+    ...(r.log ? { log: r.log } : {}),
     ...(r.choices ? { valueStrings: [...r.choices] } : {}),
     page: Math.floor(i / 8),
     index: i % 8,
@@ -220,7 +223,7 @@ const VL1_ROWS: Row[] = [
   ...knobs(SYNTHESIS, 0.5, 1.5, [['tune', 'Tune', 1]]),
   choice(SEQUENCER, 'rhythmOn', 'Rhythm', 0, OFF_ON),
   choice(SEQUENCER, 'rhythm', 'Rhythm Pattern', 0, ['Off', 'March', 'Waltz', '4 Beat', 'Swing', 'Rock 1', 'Rock 2', 'Bossanova', 'Samba', 'Rhumba'], 10),
-  ...knobs(SEQUENCER, 0, 1, [['tempo', 'Tempo', 0.5]]),
+  ...knobs(SEQUENCER, 0, 1, [['tempo', 'Tempo', 1]]),
 ];
 
 const FLUIDSYNTH_ROWS: Row[] = [
@@ -335,6 +338,8 @@ function chipRows(defName: string): Row[] {
     min: p.min ?? p.options?.[0].value ?? 0,
     max: p.max ?? p.options?.at(-1)?.value ?? 1,
     whole: p.type !== 'knob' || p.formatValue === 'int' || (p.step ?? 0) >= 1,
+    // Only here: the lanes of the other logarithmic chip knobs are saved on a linear range, a change moves them.
+    ...((defName === 'MAMEKS0164' || defName === 'MAMEZSG2') && p.logarithmic ? { log: true as const } : {}),
     choices: p.type === 'toggle' ? OFF_ON : p.options?.map((o) => o.label),
   }));
 }
@@ -513,9 +518,9 @@ export interface StandaloneRoute {
 }
 
 /** Page value (0-1) to the engine's own units. */
-function toEngine({ min, max, whole: round, divide = 1 }: Row): (n: number) => number {
+function toEngine({ min, max, whole: round, log, divide = 1 }: Row): (n: number) => number {
   return (n) => {
-    const v = min + n * (max - min);
+    const v = log ? min * (max / min) ** n : min + n * (max - min);
     return (round ? Math.round(v) : v) / divide;
   };
 }

@@ -152,7 +152,7 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
     if (param.formatValue === 'int') return String(Math.round(value));
     if (param.formatValue === 'hz') return `${value < 100 ? value.toFixed(1) : Math.round(value)} Hz`;
     if (param.formatValue === 'db') return `${value.toFixed(1)} dB`;
-    if (param.formatValue === 'seconds') return `${value.toFixed(3)}s`;
+    if (param.formatValue === 'seconds') return `${value.toFixed(value > 0 && value < 0.01 ? 4 : 3)}s`;
     if (param.options) {
       const opt = param.options.find(o => o.value === Math.round(value));
       return opt ? opt.label : String(Math.round(value));

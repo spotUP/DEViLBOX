@@ -15,6 +15,7 @@
 import { pitchToNoteValue } from '@/lib/tracker/noteValue';
 import { hivelyNoteToCell } from '@/lib/amiga/periodNotes';
 import { hashCell } from '@/lib/song/gridBaseline';
+import type { AutomationCurve, AutomationHandle } from '@/types/automation';
 import type { HivelyNativeData, Pattern } from '@/types/tracker';
 
 /**
@@ -34,7 +35,7 @@ export const MIN_LOADABLE_SCHEMA = 21;
  * every save and gates loads against it. Kept here so the migration chain and
  * the writer share one source of truth.
  */
-export const CURRENT_SCHEMA = 33;
+export const CURRENT_SCHEMA = 36;
 
 /**
  * Forward-migrate a saved project in place from `fromVersion` up to the current
@@ -123,6 +124,33 @@ export function migrateSavedProject(
   if (fromVersion < 33) {
     const p = project as { instruments?: object[] };
     if (Array.isArray(p.instruments)) p.instruments = p.instruments.map(migrateBuzzKnobs);
+  }
+
+  // 33 -> 34: the KS0164 Release is a time in seconds; it was the level lost per sample (migrateKs0164Release). The curves
+  //          on that knob turn with it. savedSongToApply does the same for song files.
+  if (fromVersion < 34) {
+    const p = project as { instruments?: object[]; automation?: unknown; automationCurves?: unknown };
+    if (Array.isArray(p.instruments)) p.instruments = p.instruments.map(migrateKs0164Release);
+    if (p.automation) p.automation = migrateKs0164ReleaseLanes(p.automation);
+    if (p.automationCurves) p.automationCurves = migrateKs0164ReleaseLanes(p.automationCurves);
+  }
+
+  // 34 -> 35: the VL-Tone Tempo runs from slowest to fastest; it was fastest in the middle (migrateVl1Tempo). The curves on
+  //          that knob turn with it. savedSongToApply does the same for song files.
+  if (fromVersion < 35) {
+    const p = project as { instruments?: object[]; automation?: unknown; automationCurves?: unknown };
+    if (Array.isArray(p.instruments)) p.instruments = p.instruments.map(migrateVl1Tempo);
+    if (p.automation) p.automation = migrateVl1TempoLanes(p.automation);
+    if (p.automationCurves) p.automationCurves = migrateVl1TempoLanes(p.automationCurves);
+  }
+
+  // 35 -> 36: the ZSG-2 Attack and Release are times in seconds; they were the level per sample (migrateZsg2Envelope). The
+  //          curves on those knobs turn with them. savedSongToApply does the same for song files.
+  if (fromVersion < 36) {
+    const p = project as { instruments?: object[]; automation?: unknown; automationCurves?: unknown };
+    if (Array.isArray(p.instruments)) p.instruments = p.instruments.map(migrateZsg2Envelope);
+    if (p.automation) p.automation = migrateZsg2EnvelopeLanes(p.automation);
+    if (p.automationCurves) p.automationCurves = migrateZsg2EnvelopeLanes(p.automationCurves);
   }
 
   // CZ-101 instruments carry their own patch as the string parameters `_cz101Tone` (128 tone bytes, base64) and
@@ -293,6 +321,118 @@ export function migrateBuzzKnobs<I extends object>(instrument: I): I {
   return played ? { ...instrument, buzzmachine: { ...buzzmachine, machineType, parameters: { ...played } } } : instrument;
 }
 
+/** Before schema 34 the KS0164 Release was the level lost per sample, 0.0001 at the least. In seconds, at 48 kHz. */
+const ks0164ReleaseSeconds = (perSample: number): number => 1 / (Math.max(0.0001, perSample) * 48000);
+
+/** A KS0164 from before schema 34 keeps its release time. Not repeatable: call it for older data only. */
+export function migrateKs0164Release<I extends object>(instrument: I): I {
+  const { synthType, parameters } = instrument as { synthType?: string; parameters?: Record<string, unknown> };
+  if (synthType !== 'MAMEKS0164' || typeof parameters?.release !== 'number') return instrument;
+  return { ...instrument, parameters: { ...parameters, release: ks0164ReleaseSeconds(parameters.release) } };
+}
+
+/** A 0-1 lane value of the old knob (0.0001 to 0.05 per sample, linear) on the knob of schema 34 (0.0004 to 2 s, logarithmic). */
+const ks0164ReleaseTurn = (turn: number): number => Math.log(ks0164ReleaseSeconds(0.0001 + turn * 0.0499) / 0.0004) / Math.log(2 / 0.0004);
+
+/**
+ * The automation of a song from before schema 34, in any shape it was stored in (list of curves, or nested by pattern
+ * and channel): every point on the KS0164 Release keeps its time. Between two points the path differs a little, the
+ * travel of the knob is another. Lanes that add to or multiply the knob hold no time and stay as they are.
+ */
+export function migrateKs0164ReleaseLanes<T>(automation: T): T {
+  if (Array.isArray(automation)) return automation.map(migrateKs0164ReleaseLanes) as T;
+  if (!automation || typeof automation !== 'object') return automation;
+  const curve = automation as Partial<AutomationCurve>;
+  if (!Array.isArray(curve.points)) {
+    return Object.fromEntries(Object.entries(automation).map(([key, inner]) => [key, migrateKs0164ReleaseLanes(inner)])) as T;
+  }
+  if (curve.parameter !== 'mameks0164.release' || (curve.blend ?? 'replace') !== 'replace') return automation;
+  const points = curve.points.map((p) => {
+    const value = ks0164ReleaseTurn(p.value);
+    const bend = (h: AutomationHandle): AutomationHandle => ({ ...h, value: ks0164ReleaseTurn(Math.max(0, Math.min(1, p.value + h.value))) - value });
+    return { ...p, value, ...(p.handleIn && { handleIn: bend(p.handleIn) }), ...(p.handleOut && { handleOut: bend(p.handleOut) }) };
+  });
+  return { ...automation, points };
+}
+
+/** Before schema 35 the VL-Tone Tempo was slowest at both ends and fastest in the middle. */
+const vl1TempoTurn = (old: number): number => 1 - Math.abs(2 * old - 1);
+
+/** A VL-Tone from before schema 35 keeps its tempo. Not repeatable: call it for older data only. */
+export function migrateVl1Tempo<I extends object>(instrument: I): I {
+  const { synthType, vl1 } = instrument as { synthType?: string; vl1?: { tempo?: unknown } };
+  if (synthType !== 'VL1' || typeof vl1?.tempo !== 'number') return instrument;
+  return { ...instrument, vl1: { ...vl1, tempo: vl1TempoTurn(vl1.tempo) } };
+}
+
+/**
+ * The automation of a song from before schema 35, in any shape it was stored in: every point on the VL-Tone Tempo keeps
+ * its tempo. A straight line over the old middle went up to the fastest tempo and down again, so it gets a point there.
+ * Lanes that add to or multiply the knob hold no tempo and stay as they are.
+ */
+export function migrateVl1TempoLanes<T>(automation: T): T {
+  if (Array.isArray(automation)) return automation.map(migrateVl1TempoLanes) as T;
+  if (!automation || typeof automation !== 'object') return automation;
+  const curve = automation as Partial<AutomationCurve>;
+  if (!Array.isArray(curve.points)) {
+    return Object.fromEntries(Object.entries(automation).map(([key, inner]) => [key, migrateVl1TempoLanes(inner)])) as T;
+  }
+  if (curve.parameter !== 'vl1.tempo' || (curve.blend ?? 'replace') !== 'replace') return automation;
+  const old = curve.points;
+  const points = old.flatMap((p, i) => {
+    const value = vl1TempoTurn(p.value);
+    const bend = (h: AutomationHandle): AutomationHandle => ({ ...h, value: vl1TempoTurn(Math.max(0, Math.min(1, p.value + h.value))) - value });
+    const turned = { ...p, value, ...(p.handleIn && { handleIn: bend(p.handleIn) }), ...(p.handleOut && { handleOut: bend(p.handleOut) }) };
+    const next = old[i + 1];
+    if (!next || (p.value - 0.5) * (next.value - 0.5) >= 0 || (p.curveType ?? curve.interpolation ?? 'linear') !== 'linear') return [turned];
+    const row = p.row + ((next.row - p.row) * (0.5 - p.value)) / (next.value - p.value);
+    return [turned, { row, value: 1, ...(p.curveType && { curveType: p.curveType }) }];
+  });
+  return { ...automation, points };
+}
+
+/** Before schema 36 the ZSG-2 Attack was the level gained per sample, 0.0001 at the least. In seconds, at 48 kHz. */
+const zsg2AttackSeconds = (perSample: number): number => 1 / (Math.max(0.0001, perSample) * 48000);
+/** Its Release was the level lost per sample, but a volume ramp ended every note after 256 samples at the latest. */
+const zsg2ReleaseSeconds = (perSample: number): number => zsg2AttackSeconds(Math.max(1 / 256, perSample));
+
+/** A ZSG-2 from before schema 36 keeps its attack and release times. Not repeatable: call it for older data only. */
+export function migrateZsg2Envelope<I extends object>(instrument: I): I {
+  const { synthType, parameters } = instrument as { synthType?: string; parameters?: Record<string, unknown> };
+  if (synthType !== 'MAMEZSG2' || !parameters) return instrument;
+  const { attack, release } = parameters;
+  if (typeof attack !== 'number' && typeof release !== 'number') return instrument;
+  return { ...instrument, parameters: {
+    ...parameters,
+    ...(typeof attack === 'number' && { attack: zsg2AttackSeconds(attack) }),
+    ...(typeof release === 'number' && { release: zsg2ReleaseSeconds(release) }),
+  } };
+}
+
+/** A 0-1 lane value of the old linear knobs on the logarithmic knobs of schema 36 (attack from 0.0002, release from 0.0004, to 2 s). */
+const zsg2Turns: Record<string, (turn: number) => number> = {
+  'mamezsg2.attack': (turn) => Math.log(zsg2AttackSeconds(0.0001 + turn * 0.0999) / 0.0002) / Math.log(2 / 0.0002),
+  'mamezsg2.release': (turn) => Math.log(zsg2ReleaseSeconds(0.0001 + turn * 0.0499) / 0.0004) / Math.log(2 / 0.0004),
+};
+
+/** The automation of a song from before schema 36: the ZSG-2 Attack and Release, by the rules of migrateKs0164ReleaseLanes. */
+export function migrateZsg2EnvelopeLanes<T>(automation: T): T {
+  if (Array.isArray(automation)) return automation.map(migrateZsg2EnvelopeLanes) as T;
+  if (!automation || typeof automation !== 'object') return automation;
+  const curve = automation as Partial<AutomationCurve>;
+  if (!Array.isArray(curve.points)) {
+    return Object.fromEntries(Object.entries(automation).map(([key, inner]) => [key, migrateZsg2EnvelopeLanes(inner)])) as T;
+  }
+  const turn = zsg2Turns[curve.parameter ?? ''];
+  if (!turn || (curve.blend ?? 'replace') !== 'replace') return automation;
+  const points = curve.points.map((p) => {
+    const value = turn(p.value);
+    const bend = (h: AutomationHandle): AutomationHandle => ({ ...h, value: turn(Math.max(0, Math.min(1, p.value + h.value))) - value });
+    return { ...p, value, ...(p.handleIn && { handleIn: bend(p.handleIn) }), ...(p.handleOut && { handleOut: bend(p.handleOut) }) };
+  });
+  return { ...automation, points };
+}
+
 /**
  * An instrument stored outside a project (preset, instrument file, clipboard, pattern library, drum pad), brought to
  * today's values. `schemaVersion` is the one stored with it; without one it dates from before schema 32, the first
@@ -301,7 +441,10 @@ export function migrateBuzzKnobs<I extends object>(instrument: I): I {
 export function migrateStoredInstrument<I extends object>(instrument: I, schemaVersion: number | undefined): I {
   const from = schemaVersion ?? 0;
   const zyn = from < 32 ? migrateZynVolumes(instrument) : instrument;
-  return from < 33 ? migrateBuzzKnobs(zyn) : zyn;
+  const buzz = from < 33 ? migrateBuzzKnobs(zyn) : zyn;
+  const ks0164 = from < 34 ? migrateKs0164Release(buzz) : buzz;
+  const vl1 = from < 35 ? migrateVl1Tempo(ks0164) : ks0164;
+  return from < 36 ? migrateZsg2Envelope(vl1) : vl1;
 }
 
 /** For places that store bare instruments: the schema travels on the stored copy. Read it with `readStampedInstrument`. */

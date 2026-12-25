@@ -110,7 +110,7 @@ export const VL1Controls: React.FC<VL1ControlsProps> = ({ config, onChange }) =>
       {/* Rhythm */}
       <ParamSection title="Rhythm" className="break-inside-avoid mb-3">
         <div className="flex items-center gap-3 mb-2">
-          <Knob value={merged.tempo ?? 0.5} min={0} max={1}
+          <Knob value={merged.tempo ?? 1} min={0} max={1}
             onChange={(v) => updateParam('tempo', v)} label="Tempo" color="#f97316" />
           <button
             className={`px-3 py-1 rounded text-[11px] font-semibold ${

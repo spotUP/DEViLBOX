@@ -418,7 +418,7 @@ const VL1Hardware: React.FC<VL1HardwareProps> = ({ parameters, onParamChange }) 
           />
           <ADSRSlider
             label="TEMPO"
-            value={parameters.tempo ?? 0.5}
+            value={parameters.tempo ?? 1}
             onChange={(v) => update('tempo', v)}
           />
         </div>

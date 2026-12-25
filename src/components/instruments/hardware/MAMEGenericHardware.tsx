@@ -27,7 +27,7 @@ function makeFormatDisplay(p: ChipParameterDef): (v: number) => string {
   if (fmt === 'int')     return (v) => `${Math.round(v)}`;
   if (fmt === 'hz')      return (v) => `${v < 100 ? v.toFixed(1) : Math.round(v)} Hz`;
   if (fmt === 'db')      return (v) => `${Math.round(v)} dB`;
-  if (fmt === 'seconds') return (v) => v >= 1 ? `${v.toFixed(2)}s` : `${Math.round(v * 1000)}ms`;
+  if (fmt === 'seconds') return (v) => v >= 1 ? `${v.toFixed(2)}s` : `${(v * 1000).toFixed(v > 0 && v < 0.01 ? 1 : 0)}ms`;
   // Default: int for large ranges, percent for 0-1
   return (p.max ?? 1) > 1
     ? (v) => `${Math.round(v)}`
@@ -50,6 +50,7 @@ const KnobParam: React.FC<ParamRendererProps> = ({ p, value, color, onChange }) 
     min={p.min ?? 0}
     max={p.max ?? 1}
     step={p.step}
+    logarithmic={p.logarithmic}
     onChange={(v: number) => onChange(p.key, v)}
     color={color}
     size="sm"

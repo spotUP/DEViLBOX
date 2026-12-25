@@ -72,7 +72,7 @@ export interface VL1Config {
   tune?: number;          // 0-1 (0.5=center)
   volume?: number;        // 0-1
   balance?: number;       // 0-1 (synth vs rhythm)
-  tempo?: number;         // 0-1 (0.5=default)
+  tempo?: number;         // 0-1, slowest to fastest
   rhythm?: number;        // 0-1 (maps to 10 rhythms)
   rhythmOn?: number;      // 0 or 1
 }
@@ -90,7 +90,7 @@ export const DEFAULT_VL1: VL1Config = {
   tune: 1.0,          // Center (tune is a multiplier, 1.0 = no detune)
   volume: 0.7,
   balance: 0.5,       // Centered
-  tempo: 0.5,         // Default tempo
+  tempo: 1,           // Fastest
   rhythm: 0.0,        // March
   rhythmOn: 0,        // Rhythm off
 };
@@ -190,7 +190,7 @@ export const VL1_PRESETS: Record<string, VL1Config> = {
     sustainTime: 0.9, release: 0.6, vibrato: 0.3, tremolo: 0.0,
     rhythm: 4 / 9,      // Rock 1
     rhythmOn: 1,
-    tempo: 0.5,
+    tempo: 1,
     octave: 0.5,
   },
   // ── Lo-Fi Keys ──
@@ -206,7 +206,7 @@ export const VL1_PRESETS: Record<string, VL1Config> = {
     sustainTime: 0.9, release: 0.6, vibrato: 0.3, tremolo: 0.0,
     rhythm: 6 / 9,      // Bossanova
     rhythmOn: 1,
-    tempo: 0.45,
+    tempo: 8 / 9,
   },
   // ── Samba Guitar ──
   'Samba Guitar': {
@@ -215,7 +215,7 @@ export const VL1_PRESETS: Record<string, VL1Config> = {
     sustainTime: 0.1, release: 0.2, vibrato: 0.0, tremolo: 0.0,
     rhythm: 7 / 9,      // Samba
     rhythmOn: 1,
-    tempo: 0.55,
+    tempo: 8 / 9,
   },
   // ── Bass Patches (Guitar waveforms run at 0.5x pitch = bass register) ──
   'Sub Bass': {

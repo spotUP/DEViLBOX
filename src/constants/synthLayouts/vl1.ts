@@ -56,7 +56,7 @@ export const VL1_LAYOUT: SynthPanelLayout = {
       controls: [
         { type: 'toggle', key: 'rhythmOn', label: 'RHYTHM', labels: ['OFF', 'ON'] },
         { type: 'select', key: 'rhythm', label: 'PATTERN', options: RHYTHM_OPTIONS },
-        { type: 'knob', key: 'tempo', label: 'TEMPO', color: '#ff9900', min: 0, max: 1, defaultValue: 0.5, formatValue: fmtPct },
+        { type: 'knob', key: 'tempo', label: 'TEMPO', color: '#ff9900', min: 0, max: 1, defaultValue: 1, formatValue: fmtPct },
       ],
     },
   ],

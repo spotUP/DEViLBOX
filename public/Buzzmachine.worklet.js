@@ -739,7 +739,7 @@ class BuzzmachineProcessor extends AudioWorkletProcessor {
         const buzzNote = ((octave) << 4) | (note + 1);
 
         // Set volume FIRST (offset 1)
-        const vol = Math.min(0xFE, Math.max(0x40, Math.round(this.triggerVelocity)));
+        const vol = Math.min(0x40, Math.round(this.triggerVelocity / 127 * 0x40)); // paraVolume range is 0..0x40
         this.writeByte(trackValsPtr + 1, vol);
 
         // Set note SECOND (offset 0) - this triggers the envelope

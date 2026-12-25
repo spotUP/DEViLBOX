@@ -1082,8 +1082,8 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
     presetCount: 0,
     parameters: [
       { key: 'volume', label: 'Volume', group: 'Output', type: 'knob', min: 0, max: 255, step: 1, default: 200, formatValue: 'int' },
-      { key: 'attack', label: 'Attack', group: 'Envelope', type: 'knob', min: 0.0001, max: 0.1, step: 0.001, default: 0.01, formatValue: 'seconds' },
-      { key: 'release', label: 'Release', group: 'Envelope', type: 'knob', min: 0.0001, max: 0.05, step: 0.001, default: 0.002, formatValue: 'seconds' },
+      { key: 'attack', label: 'Attack', group: 'Envelope', type: 'knob', min: 0.0002, max: 2, step: 0.0001, default: 0.0021, unit: 's', formatValue: 'seconds', logarithmic: true },
+      { key: 'release', label: 'Release', group: 'Envelope', type: 'knob', min: 0.0004, max: 2, step: 0.0001, default: 0.0053, unit: 's', formatValue: 'seconds', logarithmic: true },
     ],
     romConfig: {
       requiredZip: 'zsg2.zip (ZOOM ZSG-2 wave ROM)',
@@ -1104,7 +1104,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
     parameters: [
       { key: 'volume', label: 'Volume', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
       { key: 'attack', label: 'Attack', group: 'Envelope', type: 'knob', min: 0, max: 0.1, step: 0.001, default: 0, formatValue: 'seconds' },
-      { key: 'release', label: 'Release', group: 'Envelope', type: 'knob', min: 0.0001, max: 0.05, step: 0.001, default: 0.002, formatValue: 'seconds' },
+      { key: 'release', label: 'Release', group: 'Envelope', type: 'knob', min: 0.0004, max: 2, step: 0.0001, default: 0.0104, unit: 's', formatValue: 'seconds', logarithmic: true },
     ],
     romConfig: {
       requiredZip: 'ks0164.zip (Samsung KS0164 wave ROM)',

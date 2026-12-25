@@ -13,6 +13,7 @@ import { routedParamValue, subscribeToParamLiveValue, takeKnobInHand } from '@/m
 import { wakeMaster } from '@engine/audio/masterIdle';
 import { knobKeyStep, roundKnobKeyValue } from './knobKeyStep';
 import { CONTROL_KEYS_ATTR } from '@/lib/keyboard/isTextEntryTarget';
+import { linearToLog, logToLinear } from './knobCurve';
 
 interface KnobProps {
   // Core (both versions)
@@ -58,26 +59,6 @@ interface KnobProps {
    *  and the knob auto-subscribes via subscribeToParamLiveValue. */
   paramKey?: string;
 }
-
-/** Zero has no logarithm: a range that starts at 0 (0 = off) counts from this offset, so its bottom is exactly `min`. */
-const logOffset = (min: number, max: number): number => (min > 0 ? 0 : (max - min) / 100 - min);
-
-// Convert linear 0-1 to logarithmic value
-const linearToLog = (linear: number, min: number, max: number): number => {
-  if (linear <= 0) return min;
-  const offset = logOffset(min, max);
-  const minLog = Math.log(min + offset);
-  const maxLog = Math.log(max + offset);
-  return Math.exp(minLog + linear * (maxLog - minLog)) - offset;
-};
-
-// Convert logarithmic value to linear 0-1
-const logToLinear = (value: number, min: number, max: number): number => {
-  const offset = logOffset(min, max);
-  const minLog = Math.log(min + offset);
-  const maxLog = Math.log(max + offset);
-  return (Math.log(value + offset) - minLog) / (maxLog - minLog);
-};
 
 /** Normalized 0-1 position of a knob's props: the same law the render draws. */
 const propsNorm = (p: Pick<KnobProps, 'value' | 'displayValue' | 'min' | 'max' | 'logarithmic'>): number => {

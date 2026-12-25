@@ -30,11 +30,11 @@ ready(() => {
   if (mode === 'note') {
     // A generator: play a note (as the synth does) and render.
     // BUZZ_PARAMS: { index: value } knobs set before the note, as a preset sets them. BUZZ_SECONDS: also
-    // render that long and report the length (until 40 dB under the loudest 10 ms) and the brightness.
+    // render that long and report the length (until 40 dB under the loudest 10 ms) and the brightness. BUZZ_VELOCITY: 127 without it.
     for (const [index, value] of Object.entries(JSON.parse(process.env.BUZZ_PARAMS || '{}'))) {
       p.port.onmessage({ data: { type: 'setParameter', paramIndex: Number(index), paramValue: value } });
     }
-    p.port.onmessage({ data: { type: 'noteOn', note: 60, velocity: 127, frequency: 261.63 } });
+    p.port.onmessage({ data: { type: 'noteOn', note: 60, velocity: Number(process.env.BUZZ_VELOCITY || 127), frequency: 261.63 } });
     if (process.env.BUZZ_SECONDS) {
       const long = new Float32Array(Math.floor(Number(process.env.BUZZ_SECONDS) * 375) * 128);
       for (let i = 0; i < long.length; i += 128) { p.process([[]], out, {}); long.set(out[0][0], i); }

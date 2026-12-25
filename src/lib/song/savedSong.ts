@@ -21,7 +21,7 @@ import type { ProjectMetadata } from '@/types/project';
 import type { MixerSnapshot } from '@stores/useMixerStore';
 import type { DubBusSettings } from '@/types/dub';
 import { needsMigration, migrateProject } from '@/lib/migration';
-import { migrateGridOctaveBias, migrateHivelyNoteNames, migrateNoteColumns, migrateStoredInstrument, migrateSunVoxModularInstruments } from '@/lib/persistence/migrations';
+import { migrateGridOctaveBias, migrateHivelyNoteNames, migrateKs0164ReleaseLanes, migrateNoteColumns, migrateStoredInstrument, migrateSunVoxModularInstruments, migrateVl1TempoLanes, migrateZsg2EnvelopeLanes } from '@/lib/persistence/migrations';
 import { base64ToBuffer, decodeNativeEngineFields, type SerializedCompanionFiles } from '@/lib/export/exporters';
 import { toTypedJson, fromTypedJson } from '@/lib/persistence/typedJson';
 import { restoreEmbeddedUserSoundFonts } from '@engine/fluidsynth/userSoundFonts';
@@ -107,7 +107,7 @@ export function savedSongToApply(data: SavedSongFields): SongToApply {
   let { patterns } = data;
   // Tagged buffers back to ArrayBuffers; untagged (old .dbx) and structured-clone data pass through.
   let instruments = fromTypedJson<SavedSongFields['instruments']>(data.instruments);
-  // Song files do not pass migrateSavedProject: this is their one numbered step. A converted project is stamped, so it is skipped.
+  // Song files do not pass migrateSavedProject: these and the automation curves below are their numbered steps. A converted project is stamped, so it is skipped.
   instruments = instruments.map((inst) => migrateStoredInstrument(inst, data.schemaVersion));
   if (needsMigration(patterns, instruments)) {
     const migrated = migrateProject(patterns, instruments);
@@ -156,13 +156,15 @@ export function savedSongToApply(data: SavedSongFields): SongToApply {
   }
   order = migrateOktalyzerOrder(order, (engine as { oktalyzerFileData?: ArrayBuffer }).oktalyzerFileData);
 
-  const curves = Array.isArray(data.automationCurves) && data.automationCurves.length > 0 ? data.automationCurves
+  const storedCurves = Array.isArray(data.automationCurves) && data.automationCurves.length > 0 ? data.automationCurves
     : Array.isArray(data.automation) ? data.automation
     : data.automation && typeof data.automation === 'object' ? flattenNestedAutomation(data.automation)
     : undefined;
+  const curves = (data.schemaVersion ?? 0) < 34 ? migrateKs0164ReleaseLanes(storedCurves) : storedCurves;
+  const tempoCurves = (data.schemaVersion ?? 0) < 35 ? migrateVl1TempoLanes(curves) : curves;
 
   const extras: ProjectExtras = {
-    automation: curves,
+    automation: (data.schemaVersion ?? 0) < 36 ? migrateZsg2EnvelopeLanes(tempoCurves) : tempoCurves,
     padSetup: readPadSetup(data.padSetup) ?? undefined,
     masterEffects: data.masterEffects,
     masterGainCompensationDb: data.masterGainCompensationDb,

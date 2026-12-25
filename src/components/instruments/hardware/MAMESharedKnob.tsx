@@ -4,6 +4,7 @@
 
 import React, { useCallback, useEffect, useRef } from 'react';
 import { subscribeToParamLiveValue } from '@/midi/performance/parameterRouter';
+import { linearToLog, logToLinear } from '@components/controls/knobCurve';
 
 interface HWKnobProps {
   label: string;
@@ -11,6 +12,8 @@ interface HWKnobProps {
   min?: number;
   max?: number;
   step?: number;
+  /** Equal turns are equal ratios, as on the Knob. */
+  logarithmic?: boolean;
   size?: 'sm' | 'md' | 'lg';
   color?: string;
   formatDisplay?: (v: number) => string;
@@ -28,16 +31,19 @@ export const HWKnob: React.FC<HWKnobProps> = ({
   min = 0,
   max = 1,
   step,
+  logarithmic = false,
   size = 'md',
   color = '#88ccff',
   formatDisplay,
   onChange,
   paramKey,
 }) => {
-  const dragRef = useRef<{ startY: number; startVal: number } | null>(null);
+  const dragRef = useRef<{ startY: number; startTurn: number } | null>(null);
   const percentRef = useRef<HTMLDivElement>(null);
   const displayRef = useRef<HTMLDivElement>(null);
   const knobSize = size === 'sm' ? 24 : size === 'lg' ? 40 : 32;
+  const toValue = useCallback((turn: number) => (logarithmic ? linearToLog(turn, min, max) : min + turn * (max - min)), [logarithmic, min, max]);
+  const turnOf = useCallback((v: number) => (logarithmic ? logToLinear(v, min, max) : (v - min) / (max - min)), [logarithmic, min, max]);
   const containerWidth = size === 'sm' ? 48 : size === 'lg' ? 64 : 56;
 
   // Imperative MIDI path: push text updates directly to DOM on each CC.
@@ -47,7 +53,7 @@ export const HWKnob: React.FC<HWKnobProps> = ({
     if (!paramKey) return;
     return subscribeToParamLiveValue(paramKey, (norm01) => {
       const safe = Math.max(0, Math.min(1, isNaN(norm01) ? 0 : norm01));
-      const rawValue = min + safe * (max - min);
+      const rawValue = toValue(safe);
       if (percentRef.current) {
         percentRef.current.textContent = String(Math.round(safe * 100));
       }
@@ -57,17 +63,16 @@ export const HWKnob: React.FC<HWKnobProps> = ({
           : rawValue.toFixed(2);
       }
     });
-  }, [paramKey, min, max, formatDisplay]);
+  }, [paramKey, toValue, formatDisplay]);
 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     e.preventDefault();
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-    dragRef.current = { startY: e.clientY, startVal: value };
+    dragRef.current = { startY: e.clientY, startTurn: turnOf(value) };
     const handlePointerMove = (ev: PointerEvent) => {
       if (!dragRef.current) return;
       const dy = dragRef.current.startY - ev.clientY;
-      const range = max - min;
-      let newVal = dragRef.current.startVal + (dy / 150) * range;
+      let newVal = toValue(dragRef.current.startTurn + dy / 150);
       if (step) newVal = Math.round(newVal / step) * step;
       newVal = Math.max(min, Math.min(max, newVal));
       onChange(newVal);
@@ -79,7 +84,7 @@ export const HWKnob: React.FC<HWKnobProps> = ({
     };
     document.addEventListener('pointermove', handlePointerMove);
     document.addEventListener('pointerup', handlePointerUp);
-  }, [value, min, max, step, onChange]);
+  }, [value, min, max, step, onChange, toValue, turnOf]);
 
   const displayVal = formatDisplay ? formatDisplay(value) : value.toFixed(2);
 
@@ -93,7 +98,7 @@ export const HWKnob: React.FC<HWKnobProps> = ({
         className="rounded-full border-2 flex items-center justify-center text-[9px]"
         style={{ borderColor: color, color, width: knobSize, height: knobSize }}
       >
-        <div ref={percentRef}>{Math.round(((value - min) / (max - min)) * 100)}</div>
+        <div ref={percentRef}>{Math.round(turnOf(value) * 100)}</div>
       </div>
       <div className="text-[8px] text-text-muted text-center leading-tight truncate w-full">
         {label}

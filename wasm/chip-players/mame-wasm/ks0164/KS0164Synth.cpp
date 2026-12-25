@@ -115,7 +115,7 @@ public:
         m_numSamples = 0;
         m_globalVolume = 0.8f;
         m_globalAttack = 0.0f;
-        m_globalRelease = 0.003f;
+        m_globalRelease = 0.0104f;
 
         std::memset(m_sregs, 0, sizeof(m_sregs));
         std::memset(m_midiNote, 0xFF, sizeof(m_midiNote));
@@ -297,8 +297,8 @@ public:
             case 1: // attack in seconds, 0 = the sample's own start
                 m_globalAttack = static_cast<float>(std::max(0.0, value));
                 break;
-            case 2: // release
-                m_globalRelease = static_cast<float>(std::max(0.0001, value));
+            case 2: // release in seconds, from full level to silence
+                m_globalRelease = static_cast<float>(std::max(0.0, value));
                 break;
         }
     }
@@ -350,7 +350,7 @@ public:
                 // ── Our envelope processing (outside MAME loop) ─────
                 if (m_voiceActive[voice]) {
                     if (m_voiceReleasing[voice]) {
-                        m_voiceEnv[voice] -= m_globalRelease;
+                        m_voiceEnv[voice] -= m_globalRelease > 0.0f ? static_cast<float>(1.0 / (m_globalRelease * m_sampleRate)) : 1.0f;
                         if (m_voiceEnv[voice] <= 0.0f) {
                             m_voiceEnv[voice] = 0.0f;
                             m_voiceActive[voice] = false;

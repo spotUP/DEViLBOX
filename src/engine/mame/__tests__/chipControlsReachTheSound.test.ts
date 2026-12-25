@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * Controls that moved on the panel and changed nothing in the sound: pitch bend of the TIA and the KS0164, the KS0164
- * attack, the TMS5220 chirp type, the ES5503 oscillator mode, the K054539 reverb. Each case drives the real synth class into its real worklet and shipped WASM.
+ * attack and release, the ZSG-2 attack and release, the TMS5220 chirp type, the ES5503 oscillator mode, the K054539 reverb. Each case drives the real synth class into its real worklet and shipped WASM.
  * The MSM5232 reverb, the SP0250 filter mix and the CZ-101 stereo width had no function on the chip and are gone from the panel.
  */
 import { describe, expect, it, vi } from 'vitest';
@@ -11,6 +11,8 @@ vi.mock('@/utils/audio-context', () => ({
 }));
 import { startWorklet, stereoOutputs } from '@/engine/__tests__/workletHarness';
 import { CHIP_SYNTH_DEFS, resolveChipParameters } from '@constants/chipParameters';
+import { MAME_CHIP_PRESETS } from '@constants/mameChipPresets';
+import { migrateKs0164Release, migrateZsg2Envelope } from '@/lib/persistence/migrations';
 import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
 import { CZ101Synth } from '@engine/cz101/CZ101Synth';
 import { ES5503Synth } from '@engine/es5503/ES5503Synth';
@@ -21,6 +23,7 @@ import { SP0250Synth } from '@engine/sp0250/SP0250Synth';
 import { TIASynth } from '@engine/tia/TIASynth';
 import { TMS5220Synth } from '@engine/tms5220/TMS5220Synth';
 import { TMS5220_VOICE_PRESETS } from '@engine/tms5220/voicePresets';
+import { ZSG2Synth } from '@engine/zsg2/ZSG2Synth';
 
 const RATE = 48000;
 const hz = (note: number) => 440 * 2 ** ((note - 69) / 12);
@@ -62,7 +65,7 @@ async function start(chip: string, Synth: new () => object, setup: object[] = []
     return sound;
   };
   const release = (note: number) => send({ type: 'noteOff', note });
-  return { synth, render, release };
+  return { synth, render, release, chip: proc.synth as { setSampleRate?(rate: number): void } };
 }
 
 /** Pitch by autocorrelation: the first lag about as good as the best one. */
@@ -113,6 +116,97 @@ describe('KS0164 attack', () => {
     expect(resolveChipParameters('MAMEKS0164', undefined).attack).toBe(0);
     const first = (await play(0)).subarray(0, 480);
     expect(rms(first)).toBeGreaterThan(0.001);
+  });
+});
+
+describe('KS0164 release', () => {
+  /** Samples from the note's end to the last sound. */
+  const tail = async (release: number | undefined, rate = RATE) => {
+    const { synth, render, release: off, chip } = await start('KS0164', KS0164Synth, [ks0164Rom()]);
+    if (rate !== RATE) chip.setSampleRate!(rate);
+    if (release !== undefined) synth.setParam('release', release);
+    synth.triggerAttack(60, 0, 1);
+    render(RATE / 10);
+    await off(60);
+    return render(RATE * 1.5).reduce((last, v, i) => (v !== 0 ? i + 1 : last), 0);
+  };
+  /** Before schema 34 the knob was the level lost per sample. Knob value and samples to silence, measured in the build of then. */
+  const BEFORE = [[0.0001, 9999], [0.0005, 1999], [0.002, 499], [0.01, 99], [0.05, 19]];
+  it('an old song is as long as it was, with its converted value', async () => {
+    const now: number[] = [];
+    for (const [knob] of BEFORE) now.push(await tail((migrateKs0164Release({ synthType: 'MAMEKS0164', parameters: { release: knob } })).parameters.release));
+    console.log(`[release] samples ${now.join(' ')}`);
+    expect(now).toEqual(BEFORE.map(([, samples]) => samples));
+  });
+  it('is a time in seconds at every output rate, and a higher knob is a longer release', async () => {
+    const times: number[] = [];
+    for (const seconds of [0.01, 0.1, 1]) {
+      const [at48, at96] = [await tail(seconds) / 48000, await tail(seconds, 96000) / 96000];
+      times.push(at48);
+      expect(Math.abs(at48 / seconds - 1)).toBeLessThan(0.02);
+      if (seconds < 0.5) expect(Math.abs(at96 / seconds - 1)).toBeLessThan(0.02);
+    }
+    console.log(`[release] ms ${times.map((t) => (t * 1000).toFixed(1)).join(' ')}`);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+  });
+  it('the factory presets, and a chip that was sent nothing, end a note as fast as the presets always did', async () => {
+    const presets = MAME_CHIP_PRESETS.filter((p) => p.synthType === 'MAMEKS0164');
+    expect(presets.length).toBeGreaterThan(0);
+    const lengths = [await tail(undefined)];
+    for (const { parameters } of presets) lengths.push(await tail(resolveChipParameters('MAMEKS0164', parameters).release as number));
+    for (const samples of lengths) expect(Math.abs(samples - 499)).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('ZSG-2 attack and release', () => {
+  /** Made-up sample blocks, a square wave: the chip's own ROM is not needed. */
+  const blocks = () => ({ type: 'loadROM', data: Uint32Array.from({ length: 0x10000 }, (_, i) => (i & 16 ? 0x7f7f7f0f : 0x81818101)).buffer });
+  const play = async (params: Record<string, number>, rate = RATE) => {
+    const chip = await start('ZSG2', ZSG2Synth, [blocks()]);
+    if (rate !== RATE) chip.chip.setSampleRate!(rate);
+    for (const [key, value] of Object.entries(params)) chip.synth.setParam(key, value);
+    chip.synth.triggerAttack(60, 0, 1);
+    return chip;
+  };
+  /** Samples from the note's end to the last sound. */
+  const tail = async (params: Record<string, number>, rate?: number) => {
+    const { render, release } = await play(params, rate);
+    render(RATE / 10);
+    await release(60);
+    return render(RATE * 1.5).reduce((last, v, i) => (v !== 0 ? i + 1 : last), 0);
+  };
+  /** Before schema 36 the knob was the level lost per sample. Knob value and samples to silence, measured in the build of then. */
+  const BEFORE = [[0.0001, 256], [0.0005, 256], [0.002, 256], [0.004, 246], [0.01, 99], [0.05, 19]];
+  it('an old song ends its notes as fast as it did, with its converted value', async () => {
+    const now: number[] = [];
+    for (const [release] of BEFORE) now.push(await tail(migrateZsg2Envelope({ synthType: 'MAMEZSG2', parameters: { release } }).parameters));
+    console.log(`[zsg2 release] samples ${now.join(' ')}`);
+    now.forEach((samples, i) => expect(Math.abs(samples - BEFORE[i][1])).toBeLessThanOrEqual(4));
+  });
+  it('the release is a time in seconds at every output rate, and a higher knob is a longer release', async () => {
+    const times: number[] = [];
+    for (const release of [0.01, 0.1, 1]) {
+      const [at48, at96] = [await tail({ release }) / 48000, await tail({ release }, 96000) / 96000];
+      times.push(at48);
+      expect(Math.abs(at48 / release - 1)).toBeLessThan(0.02);
+      if (release < 0.5) expect(Math.abs(at96 / release - 1)).toBeLessThan(0.02);
+    }
+    console.log(`[zsg2 release] ms ${times.map((t) => (t * 1000).toFixed(1)).join(' ')}`);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+  });
+  it('the attack fades the note in over the time on the knob', async () => {
+    const at = (s: Float32Array, ms: number) => rms(s.subarray((ms - 5) * 48, (ms + 5) * 48));
+    const [plain, slow] = [(await play({ attack: 0.0002 })).render(), (await play({ attack: 0.1 })).render()];
+    const parts = [10, 50, 90, 150].map((ms) => at(slow, ms) / at(plain, ms));
+    console.log(`[zsg2 attack] ${parts.map((p) => p.toFixed(3)).join(' ')}`);
+    [0.1, 0.5, 0.9, 1].forEach((level, i) => expect(Math.abs(parts[i] - level)).toBeLessThan(0.03));
+  });
+  it('the factory presets, and a chip that was sent nothing, end a note as fast as they always did', async () => {
+    const presets = MAME_CHIP_PRESETS.filter((p) => p.synthType === 'MAMEZSG2');
+    expect(presets.length).toBeGreaterThan(0);
+    const lengths = [await tail({})];
+    for (const { parameters } of presets) lengths.push(await tail({ release: resolveChipParameters('MAMEZSG2', parameters).release as number }));
+    for (const samples of lengths) expect(Math.abs(samples - 256)).toBeLessThanOrEqual(3);
   });
 });
 
