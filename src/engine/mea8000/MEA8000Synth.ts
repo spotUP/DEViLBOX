@@ -301,7 +301,8 @@ export class MEA8000Synth extends MAMEBaseSynth {
 
     const paramId = paramMap[param];
     if (paramId !== undefined) {
-      this.setParameterById(paramId, value);
+      // The knob is 0..1; the chip takes a step 0..15 of its amplitude table
+      this.setParameterById(paramId, param === 'amplitude' ? Math.round(value * 15) : value);
     }
 
     if (param === 'sing_mode') this._singMode = value >= 1;

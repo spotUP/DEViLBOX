@@ -46,6 +46,7 @@ export const PLATFORM_VOL_MAX: Record<number, number> = {
   // 5-bit volume = 31
   [FurnaceDispatchPlatform.AY8930]: 31,
   [FurnaceDispatchPlatform.PCE]: 31,
+  [FurnaceDispatchPlatform.UPD1771C]: 31,
   [FurnaceDispatchPlatform.SM8521]: 31,
   // 6-bit volume = 63
   [FurnaceDispatchPlatform.ESFM]: 63,
@@ -81,6 +82,8 @@ export const PLATFORM_VOL_MAX: Record<number, number> = {
   [FurnaceDispatchPlatform.GA20]: 255,
   [FurnaceDispatchPlatform.C140]: 255,
   [FurnaceDispatchPlatform.C219]: 255,
+  [FurnaceDispatchPlatform.PCM_DAC]: 255,
+  [FurnaceDispatchPlatform.ES5506]: 255,
   [FurnaceDispatchPlatform.YMZ280B]: 255,
   [FurnaceDispatchPlatform.BIFURCATOR]: 255,
   [FurnaceDispatchPlatform.SID3]: 255,

@@ -252,7 +252,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       { key: 'noise_enable', label: 'Noise', group: 'Voicing', type: 'toggle', min: 0, max: 1, default: 0 },
       { key: 'stereo_width', label: 'Stereo Width', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
       { key: 'reverb', label: 'Reverb', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0, formatValue: 'percent' },
-      { key: 'arm_mode', label: 'ARM Mode', group: 'Voicing', type: 'toggle', min: 0, max: 1, default: 0 },
+      { key: 'arm_mode', label: 'ARM Mode', group: 'Voicing', type: 'toggle', min: 0, max: 1, default: 1 },
     ],
   },
 
@@ -943,8 +943,8 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       { key: 'phaserDepth', label: 'Phaser Depth', group: 'Phaser', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
     ],
     romConfig: {
-      requiredZip: 'mks20.zip (Roland MKS-20 ROMs: IC5, IC6, IC7)',
-      bankCount: 3,
+      requiredZip: 'A .zip with the Roland MKS-20 and MK-80 files RD200_B.bin, mks20_15179736.BIN to mks20_15179741.BIN, mks20_15179757.BIN, and for the MK-80 sounds MK80_IC5.bin, MK80_IC6.bin, MK80_IC7.bin, MK80_IC18.bin',
+      bankCount: 1,
       romType: 'rsa',
     },
   },

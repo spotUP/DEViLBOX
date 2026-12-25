@@ -10,6 +10,9 @@ const RF5C400Param = {
   CLOCK: 1
 } as const;
 
+/** The chip's crystal (RF5C400Synth.cpp); the sample rate is this / 384. */
+const RF5C400_CLOCK_HZ = 16934400;
+
 /**
  * RF5C400 Synthesizer - Ricoh 32-Voice PCM (WASM)
  *
@@ -165,7 +168,8 @@ export class RF5C400Synth extends MAMEBaseSynth {
 
     const paramId = paramMap[param];
     if (paramId !== undefined) {
-      this.setParameterById(paramId, value);
+      // The Clock knob is 0..1 around the chip's normal crystal: one octave down to one octave up
+      this.setParameterById(paramId, param === 'clock' ? RF5C400_CLOCK_HZ * 2 ** ((value - 0.5) * 2) : value);
     }
   }
 

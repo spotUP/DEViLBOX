@@ -2482,7 +2482,7 @@ const SoundUnitPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
 // ============================================================================
 
 const ES5506_DEFAULTS: FurnaceES5506Config = {
-  filter: { mode: 0, k1: 0xFFFF, k2: 0xFFFF },
+  filter: { mode: 3, k1: 0xFFFF, k2: 0xFFFF }, // Furnace's own default (instrument.h): both poles low pass, wide open
   envelope: { ecount: 0, lVRamp: 0, rVRamp: 0, k1Ramp: 0, k2Ramp: 0, k1Slow: false, k2Slow: false },
 };
 
@@ -2502,7 +2502,8 @@ const ES5506Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furna
     onChange({ es5506: { filter: config.es5506?.filter ?? ES5506_DEFAULTS.filter, envelope: cur } });
   }, [config.es5506, onChange]);
 
-  const filterModes = ['Off', 'LP', 'K2', 'HP', 'BP'];
+  // Index = DivInstrumentES5506::Filter::FilterMode
+  const filterModes = ['High Pass K2, High Pass K2', 'High Pass K2, Low Pass K1', 'Low Pass K2, Low Pass K2', 'Low Pass K2, Low Pass K1'];
 
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-top-2">

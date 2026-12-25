@@ -19,6 +19,8 @@ import {
   type WASMAssetsCache,
 } from '@/engine/wasm/WASMSingletonBase';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { RDPIANO_ROM_CONFIG } from '@engine/mame/MAMEROMLoader';
+import { loadROM as loadStoredROM } from '@engine/mame/MAMEROMStore';
 
 // Parameter IDs (must match C++ enum)
 const PARAM = {
@@ -205,6 +207,36 @@ export class RdPianoSynth implements DevilboxSynth {
     }
   }
 
+  /** ROM image from the upload dialog, laid out as RDPIANO_ROM_CONFIG. */
+  loadROM(_bank: number, image: Uint8Array): void {
+    RdPianoSynth.cacheImage(image);
+    const wasWaiting = this.romLoadError;
+    this.romLoadError = false;
+    if (this.isInitialized) void this.selectPatch(this.config.patch ?? 0);
+    else if (wasWaiting) void this.loadROMs();
+  }
+
+  private static romUrl(name: string): string {
+    return `${import.meta.env.BASE_URL || '/'}rdpiano/roms/${name}`;
+  }
+
+  private static cacheImage(image: Uint8Array): void {
+    for (const { name, offset, size = 0 } of RDPIANO_ROM_CONFIG.files) {
+      const part = image.slice(offset, offset + size);
+      // A file the archive did not hold is all zeros in the image: keep it missing
+      if (part.length === size && part.some((byte) => byte !== 0)) RdPianoSynth.romCache.set(RdPianoSynth.romUrl(name), part.buffer);
+    }
+  }
+
+  /** Tell the user why the synth is silent: the same upload dialog the other ROM chips open. */
+  private askForRom(): void {
+    void Promise.all([import('@stores/useInstrumentStore'), import('@stores/useRomDialogStore')])
+      .then(([{ useInstrumentStore }, { showRomDialogForInstrument }]) => {
+        const inst = useInstrumentStore.getState().instruments.find((i) => i.synthType === 'MAMERSA');
+        if (inst) showRomDialogForInstrument(inst.id, 'MAMERSA');
+      }).catch(() => {});
+  }
+
   private async loadROMs(): Promise<void> {
     try {
       const baseUrl = import.meta.env.BASE_URL || '/';
@@ -215,6 +247,7 @@ export class RdPianoSynth implements DevilboxSynth {
       if (!progRom) {
         this.romLoadError = true;
         console.error('[RdPiano] Failed to load program ROM. Place ROM files in public/rdpiano/roms/');
+        this.askForRom();
         return;
       }
 
@@ -230,7 +263,10 @@ export class RdPianoSynth implements DevilboxSynth {
       // Load ROM set for initial patch
       const initialPatch = this.config.patch || 0;
       const romSetIdx = RDPIANO_PATCHES[initialPatch].romSet;
-      await this.loadROMSet(romSetIdx);
+      if (!await this.loadROMSet(romSetIdx)) {
+        this.romLoadError = true;
+        return;
+      }
 
       // Wait for ROM set to be processed before calling initMCU
       await new Promise(resolve => setTimeout(resolve, 100));
@@ -262,6 +298,7 @@ export class RdPianoSynth implements DevilboxSynth {
 
     if (!ic5 || !ic6 || !ic7 || !ic18) {
       console.error(`[RdPiano] Failed to load ROM set ${setIndex}`);
+      this.askForRom();
       return false;
     }
 
@@ -285,7 +322,13 @@ export class RdPianoSynth implements DevilboxSynth {
 
     try {
       const response = await fetch(url);
-      if (!response.ok) {
+      // A host without the file may answer with the app's own page
+      if (!response.ok || (response.headers?.get('content-type') ?? '').includes('text/html')) {
+        // An earlier upload is kept in the browser
+        const stored = await loadStoredROM(RDPIANO_ROM_CONFIG.chipName).catch(() => null);
+        if (stored) RdPianoSynth.cacheImage(stored);
+        const kept = RdPianoSynth.romCache.get(url);
+        if (kept) return kept.slice(0);
         console.warn(`[RdPiano] ROM not found: ${url} (${response.status})`);
         return null;
       }
@@ -447,7 +490,10 @@ export class RdPianoSynth implements DevilboxSynth {
     this._currentMidiNote = midiNote;
     const vel = Math.round(Math.max(0, Math.min(1, velocity)) * 127);
 
-    if (this.romLoadError) return;
+    if (this.romLoadError) {
+      this.askForRom();
+      return;
+    }
 
     if (!this.isInitialized) {
       this.pendingNotes.push({ type: 'noteOn', note: midiNote, velocity: vel });

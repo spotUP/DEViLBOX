@@ -1225,8 +1225,8 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
 
   /** STD_NOISE_MODE value that selects tone-only on a PSG channel, or undefined when the channel has no PSG mode. */
   private psgToneModeValue(pt: number, chan: number): number | undefined {
-    if (pt === FurnaceDispatchPlatform.AY) return 0;
-    if (pt === FurnaceDispatchPlatform.AY8930) return 1;
+    // Both cores store value + 1, bit 0 = tone, bit 1 = noise (ay.cpp, ay8930.cpp): 0 is tone, 1 is noise.
+    if (pt === FurnaceDispatchPlatform.AY || pt === FurnaceDispatchPlatform.AY8930) return 0;
     const ct = this.previewChipType;
     if (ct !== undefined && isOpnbChipType(ct) && opnbVoiceKindOfChannel(ct, chan).id === 'ssg') return 0;
     return undefined;

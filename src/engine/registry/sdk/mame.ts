@@ -49,8 +49,9 @@ const VOLUME_OFFSETS: Record<string, number> = {
   MAMEES5503: 13.87, // 62 dB calibrated with the Volume knob at 1/255 of its range, minus those 48.13 dB
   MAMEICS2115: 35, MAMEK054539: 22, MAMEMEA8000: 12, MAMERF5C400: 21,
   MAMESN76477: 5, MAMESNKWave: 8, MAMESP0250: 26, MAMETMS36XX: 6,
-  MAMEMSM5232: 6, MAMETIA: 4,
-  MAMETMS5220: 37, MAMETR707: 22, MAMEUPD931: 23, MAMEUPD933: 28,
+  MAMEMSM5232: 22, MAMETIA: 4,
+  MAMETMS5220: 0, // the chip's own level: C-4 at -12 dB RMS, 37 put it 26 dB over full scale
+  MAMETR707: 22, MAMEUPD931: 23, MAMEUPD933: 28,
   MAMEVotrax: 20, MAMEYMF271: 15, MAMEYMOPQ: 19, MAMEVASynth: 20,
   MAMECMI: 0,       // TBD — needs calibration once WASM is compiled
   MAMEFZPCM: 0,     // TBD
@@ -76,17 +77,18 @@ const VOLUME_OFFSETS: Record<string, number> = {
  */
 export function applyChipParameters(synth: { setParam: (key: string, value: number) => void; loadPreset?: (index: number) => void; applyStoredParameters?: (params: Record<string, unknown> | undefined) => void }, config: InstrumentConfig): void {
   const params = config.parameters;
-  // A chip preset (_program) reprograms the chip wholesale, so it goes first
-  // and the parameter writes below layer on top of it.
+  const sendAll = (values: Record<string, number>): void => {
+    for (const [key, value] of Object.entries(values)) synth.setParam(key, value);
+  };
+  // Declared defaults, then the chip preset (_program), then what the instrument stores. Defaults sent after the
+  // preset overwrote every register it had set, so a saved program played as the default sound.
+  sendAll(resolveChipParameters(config.synthType, undefined));
   if (typeof params?._program === 'number' && typeof synth.loadPreset === 'function') {
     synth.loadPreset(params._program);
   }
   // Data a chip instrument carries itself (the CZ-101's own patch): after the preset, before the knobs
   synth.applyStoredParameters?.(params);
-  const resolved = resolveChipParameters(config.synthType, params);
-  for (const [key, value] of Object.entries(resolved)) {
-    synth.setParam(key, value);
-  }
+  sendAll(Object.fromEntries(Object.entries(resolveChipParameters(config.synthType, params)).filter(([key]) => typeof params?.[key] === 'number')));
 }
 
 // Constructor lookup — maps class name to actual class

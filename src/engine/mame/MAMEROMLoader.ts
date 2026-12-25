@@ -239,6 +239,20 @@ export const ROLANDSA_ROM_CONFIG: ChipROMConfig = {
   ],
 };
 
+const ROM_128K = 128 * 1024;
+
+/** RdPianoSynth (MKS-20 / MK-80): program ROM, then the wave ROMs. Without the MK-80 files the MKS-20 sounds still play. */
+export const RDPIANO_ROM_CONFIG: ChipROMConfig = {
+  chipName: 'RdPiano',
+  basePath: '/rdpiano/roms',
+  files: [
+    { name: 'RD200_B.bin', offset: 0, size: 8192, required: true },
+    ...['mks20_15179736.BIN', 'mks20_15179737.BIN', 'mks20_15179738.BIN', 'mks20_15179739.BIN', 'mks20_15179740.BIN',
+      'mks20_15179741.BIN', 'mks20_15179757.BIN', 'MK80_IC5.bin', 'MK80_IC6.bin', 'MK80_IC7.bin', 'MK80_IC18.bin']
+      .map((name, i) => ({ name, offset: 8192 + i * ROM_128K, size: ROM_128K, required: name.startsWith('mks20') })),
+  ],
+};
+
 /**
  * Build the combined ROM image for a chip from the bytes of a MAME-style .zip,
  * placing each config.files entry at its offset. Returns null when the bytes are
@@ -800,7 +814,7 @@ export const ROM_CONFIG_BY_SYNTH_TYPE: Readonly<Record<string, ChipROMConfig>> =
   MAMEES5503: ES5503_ROM_CONFIG,
   D50: D50_ROM_CONFIG,
   MAMEVFX: VFX_ROM_CONFIG,
-  MAMERSA: ROLANDSA_ROM_CONFIG,
+  MAMERSA: RDPIANO_ROM_CONFIG,
   MAMEZSG2: ZSG2_ROM_CONFIG,
   MAMEKS0164: KS0164_ROM_CONFIG,
   MAMESWP00: SWP00_ROM_CONFIG,
@@ -815,7 +829,7 @@ export const ROM_CONFIG_BY_SYNTH_TYPE: Readonly<Record<string, ChipROMConfig>> =
  * Synth types whose engine takes the uploaded ROM files one bank per file (loadROM(bank, data)) rather
  * than as the combined image. They are still cached in the combined layout.
  */
-const BANKED_UPLOAD_SYNTH_TYPES: ReadonlySet<string> = new Set(['MAMERSA', 'MAMEVFX']);
+const BANKED_UPLOAD_SYNTH_TYPES: ReadonlySet<string> = new Set(['MAMEVFX']);
 
 /** True when the engine receives the uploaded ROM as one combined buffer at offset 0. */
 export function usesCombinedRomUpload(synthType: string): boolean {
