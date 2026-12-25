@@ -1,5 +1,5 @@
 /** What the D-50's panel needs besides its knobs: the stored values, patch files, and the wave ROM state. */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getToneEngine } from '@engine/ToneEngine';
 import { notify } from '@stores/useNotificationStore';
 import { d50WithoutOldKnobs } from '@/engine/d50/d50Patch';
@@ -7,7 +7,7 @@ import { D50_NAMES, D50_PARAMS, D50_PLAYING, d50ParamOfKey, d50Snap } from '@/en
 import type { D50Synth } from '@/engine/d50/D50Synth';
 
 type Values = Record<string, number>;
-const D50_VOLUME_DEFAULT = 0.8;
+export const D50_VOLUME_DEFAULT = 0.8;
 const DEFAULTS: Values = {
   ...Object.fromEntries(D50_NAMES.flatMap((n) => Array.from({ length: n.length }, (_, i) => [`b${n.position + i}`, 0]))),
   ...Object.fromEntries([...D50_PARAMS, ...D50_PLAYING].map((p) => [p.key, p.defaultValue])), volume: D50_VOLUME_DEFAULT,
@@ -69,4 +69,23 @@ export function useD50Patches(write: (values: Values, name: string) => void) {
   }, [choose]);
 
   return { patches, current, choose: (index: number) => choose(index, patches), load };
+}
+
+/**
+ * The one editing state of the knob panel and the drawn panel: every value of the instrument, and a write that stores
+ * only what changed (the knobs of an older song become the bytes they stood for), with the patches of a loaded file.
+ */
+export function useD50Editing(config: Record<string, unknown>, onChange: (updates: Record<string, unknown>) => void) {
+  const stored = config.parameters as Record<string, unknown> | undefined;
+  const values = useMemo(() => d50Values(stored), [stored]);
+  const configRef = useRef({ stored, values });
+  useEffect(() => { configRef.current = { stored, values }; }, [stored, values]);
+  const write = useCallback((changed: Values) => {
+    const next: Record<string, unknown> = { ...d50WithoutOldKnobs({ ...configRef.current.stored }), ...changed };
+    configRef.current = { stored: next, values: { ...configRef.current.values, ...changed } };
+    onChange({ parameters: next });
+  }, [onChange]);
+  /** The values as of the last write, for a handler that must not wait for the next render. */
+  const latest = useCallback((): Values => configRef.current.values, []);
+  return { values, latest, write, ...useD50Patches(write) };
 }

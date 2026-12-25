@@ -13,6 +13,7 @@ import { TR707Hardware } from './TR707Hardware';
 import { TR808Hardware } from './TR808Hardware';
 import { TB303Hardware } from './TB303Hardware';
 import { MKS20Hardware } from './MKS20Hardware';
+import { D50HardwarePanel } from './D50Hardware';
 import { CZ101Hardware } from './CZ101Hardware';
 import { VFXHardware } from './VFXHardware';
 import { MAMEGenericHardware } from './MAMEGenericHardware';
@@ -104,6 +105,7 @@ const DEDICATED_UI_MAP: Partial<Record<SynthType, React.ComponentType<HWComponen
 
   // Synthesizers - MAME (dedicated)
   MAMERSA: MKS20Hardware,       // Roland MKS-20 SA piano module (1986): drawn rack panel, every chip parameter
+  D50: D50HardwarePanel,        // Roland D-50 (1987): drawn panel after the owner's reference picture; the editor opens it over the whole config
   MAMEVFX: VFXHardware,         // Ensoniq VFX Wavetable (1989)
 
   // MAME PCM / Samplers (dedicated hardware UIs)
@@ -237,7 +239,7 @@ export function hardwareUIIsDefault(synthType: SynthType): boolean {
  * Their panels show a part of the parameters, or (MAMEVFX) a ROM status the panel does not show.
  */
 const HARDWARE_UI_AS_ALTERNATIVE: ReadonlySet<SynthType> = new Set<SynthType>([
-  'TR808', 'VL1', 'TunefishSynth', 'MAMEVFX', 'V2', 'WaveSabreSynth', 'OidosSynth',
+  'TR808', 'VL1', 'TunefishSynth', 'MAMEVFX', 'V2', 'WaveSabreSynth', 'OidosSynth', 'D50',
 ]);
 
 /** Check if a synth type has any hardware UI (dedicated or generic) */

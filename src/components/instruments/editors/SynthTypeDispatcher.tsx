@@ -143,6 +143,7 @@ const V2SpeechControls = lazy(() => import('../controls/V2SpeechControls').then(
 const NarratorControls = lazy(() => import('../controls/NarratorControls').then(m => ({ default: m.NarratorControls })));
 const SAMControls = lazy(() => import('../controls/SAMControls').then(m => ({ default: m.SAMControls })));
 const D50Controls = lazy(() => import('../controls/D50Controls').then(m => ({ default: m.D50Controls })));
+const D50Hardware = lazy(() => import('../hardware/D50Hardware').then(m => ({ default: m.D50Hardware })));
 const PinkTromboneControls = lazy(() => import('../controls/PinkTromboneControls').then(m => ({ default: m.PinkTromboneControls })));
 const DECtalkControls = lazy(() => import('../controls/DECtalkControls').then(m => ({ default: m.DECtalkControls })));
 const ReBirth808Controls = lazy(() => import('../controls/ReBirth808Controls').then(m => ({ default: m.ReBirth808Controls })));
@@ -4790,7 +4791,14 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
               : undefined}
           />
           <div className="p-3 space-y-3 flex-1 min-h-0 overflow-y-auto scrollbar-modern">
-          {showHardware ? (
+          {showHardware && instrument.synthType === 'D50' ? (
+            // One state with D50Controls: the drawn panel writes the same config through the same helpers
+            <D50Hardware
+              config={config}
+              onChange={(updates) => handleChange(updates as Partial<InstrumentConfig>)}
+              instrumentId={instrument.id}
+            />
+          ) : showHardware ? (
             <ConfigHardwareUI
               synthType={instrument.synthType}
               config={hardwareConfig}

@@ -4,7 +4,7 @@ Upstream for the byte positions and ranges: https://github.com/Michi71/PicoVinta
 Sources read: that file (it says its ranges are the ones in Roland's MIDI implementation); `src/dsynkant/set/patchparameter.hpp` in https://github.com/ngeiswei/dsynkant @ dc1bfa998f7c4532e87763a3a36068a6644e2397 (GPL-2.0-or-later); the edit-menu strings in the local program ROM `public/roms/d50/d50_firmware.bin` (v2.22); the button matrix in MAME `src/mame/roland/roland_d50.cpp` (BSD-3-Clause).
 Checked 2026-12-25 against Roland's D-50 MIDI implementation (PDF, scanned): every byte position and range below. Corrected rows: 78, 82, 95, 111 to 115. Not read: the owner's manual.
 
-Result, 2026-12-25: 329 of 329 values and controls exposed (128 of 128 rows). All of them reach the engine. One table, `src/engine/d50/d50Params.ts`, feeds the knob panel (`D50Controls.tsx`, `synthLayouts/d50.ts`), the controller routes and the .syx reader; `d50Params.test.ts` compares it with this file. Not applicable: see the end. The drawn front panel (`D50Hardware.tsx`) was removed on 2026-12-25 at the owner's request; the "Faceplate control" column describes that removed panel.
+Result, 2026-12-25: 329 of 329 values and controls exposed (128 of 128 rows). All of them reach the engine. One table, `src/engine/d50/d50Params.ts`, feeds the knob panel (`D50Controls.tsx`, `synthLayouts/d50.ts`), the controller routes and the .syx reader; `d50Params.test.ts` compares it with this file. Not applicable: see the end. The first drawn front panel (`D50Hardware.tsx`) was removed on 2026-12-25 at the owner's request. A new one, drawn after the owner's reference picture, took its file name the same day: see "Drawn panel" below, which replaces the "Faceplate control" column (that column describes the removed panel).
 
 Config: a patch byte is stored as `parameters.b<position>` (`d50ByteKey`), position = block start + byte number. Block starts: Upper Partial 1 0, Upper Partial 2 64, Upper Common 128, Lower Partial 1 192, Lower Partial 2 256, Lower Common 320, Patch 384. The config keys in the tables are names for the editor, not stored keys.
 Row count: 54 partial + 39 tone + 23 patch + 12 instrument = 128. With 4 partials and 2 tones that is 329 separate values and controls.
@@ -144,13 +144,13 @@ On the real machine the edit pages, not one knob per value, reach the values; th
 | 113 | Chase Time (0..100) | menu page | pb[36] | `patch.chaseTime` | Patch tab | display pages and Value dial | `d50.patch.chaseTime` | exposed |
 | 114 | Chase Switch (Off, On) | menu page | pb[40 *] | `patch.chaseSwitch` | Patch tab | display pages and Value dial | `d50.patch.chaseSwitch` | exposed |
 | 115 | Portamento Switch (Off, On) | menu page | pb[41 *] | `patch.portaSwitch` | Patch tab | display pages and Value dial | `d50.patch.portaSwitch` | exposed |
-| 128 | Separate Channel (Off, 1..16): the channel that plays the Upper in the Separate modes | menu page | pb[38] | `patch.separateChannel` | Patch tab | none: panel removed | `d50.patch.separateChannel` | exposed |
+| 128 | Separate Channel (Off, 1..16): the channel that plays the Upper in the Separate modes | menu page | pb[38] | `patch.separateChannel` | Patch tab | Drawn panel: slider on its page | `d50.patch.separateChannel` | exposed |
 
 ## Instrument settings and playing controls (not in a patch)
 
 | # | Control (panel name) | Kind | Upstream line | Config key | Editor control | Faceplate control | MIDI route | Status |
 |---|---|---|---|---|---|---|---|---|
-| 116 | Master Tune | menu page | firmware string; vhla-synth docs/firmware.md | `system.tune` | Knob `tune` | none: panel removed | `d50.system.tune` | exposed |
+| 116 | Master Tune | menu page | firmware string; vhla-synth docs/firmware.md | `system.tune` | Knob `tune` | Drawn panel: slider on its page | `d50.system.tune` | exposed |
 | 117 | Key Transpose | button and menu | firmware string | `system.transpose` | Knob `transpose` | Patch Edit, Key Transpose page | `d50.system.transpose` | exposed |
 | 118 | Pitch Bender | lever | PicoFaceD5 README, MIDI | `performance.bend` | Knob `bend` | Bender knob | `d50.performance.bend` | exposed |
 | 119 | Modulation Lever | lever | CC 1 | `performance.modulation` | Knob `modulation` | Modulation knob | `d50.performance.modulation` | exposed |
@@ -173,11 +173,45 @@ On the real machine the edit pages, not one knob per value, reach the values; th
   - Separate and Separate-Solo: the Separate Channel plays the Upper (one voice in Separate-Solo), every other channel the Lower with 8 voices; no split point. The tracker channel number stands for the MIDI channel. Key Transpose does not move the Separate Channel (fm1-d50). With Separate Channel Off only the Lower sounds (fm1-d50; vhla-synth: the machine then uses a system setting, which we do not have).
   - Limit: the firmware keeps bender, lever, aftertouch and pedal per channel in Separate. An instrument here has one set, which moves both tones. The on-screen keyboard has no channel, so in Separate it plays the Lower.
 - Bytes 40 (Chase Switch, from DSynkant's field order; vhla-synth reads the same byte) and 41 (Portamento Switch, from PicoFaceD5) are not in Roland's document.
-- The panel volume slider, joystick, card slot lamps and rear sockets were not checked against a picture or the service notes. Do that before the faceplate is drawn.
+- The panel volume slider and joystick are drawn after the owner's reference picture (2026-12-25), which is the software edition's panel. Card slot lamps and rear sockets are not on that picture and not drawn; they were not checked against the service notes.
 
 - Sections without a plot: Pitch, Amplifier, Tone, Pitch Modulation, Keyboard, Bend and Portamento, Output and Performance hold levels, depths and choices with no shape; Chorus types are fixed programs of the engine; Chase is a series of notes.
 - The letter codes of the names (`D50_CHARACTERS`) are from memory, not checked against Roland's document or a factory bank. If names from a real bank look wrong, look there first.
 - The filter plots leave out key follow, bias and the note played: they show middle C at velocity 64.
+
+## Drawn panel, 2026-12-25 (`src/components/instruments/hardware/D50Hardware.tsx`)
+
+Drawn after the owner's reference picture (the software edition's panel: joystick, volume, display, select buttons, signal diagram, two slider rows, structure chooser, two printed diagrams, keyboard). One vector drawing that scales with its panel. Same state as the knob panel: `useD50Editing` in `controls/useD50Patches.ts`; same table: `d50Params.ts`. Test: `hardware/__tests__/d50PanelLikeThePhoto.test.tsx`.
+
+Where each row of the tables above is on the drawn panel:
+
+| Rows | Drawn panel control |
+|---|---|
+| Tone values (38 per tone) | Common Select Upper or Lower: one slider per value in the picture's places and lettering (37), Structure also as the seven structure boxes, Chorus Type also as the type window. Partials On: the four Partial On-Off buttons with lamps |
+| Tone name, patch name | Tone Name field; Name button and the Patch Name label of the diagram (typed over the display) |
+| Partial values (54 per partial) | Partial Select 1 or 2 of Lower or Upper (or the diagram's Partial labels): one slider per value, grouped by the table's sections |
+| Patch values (22) | Common Select Patch (or the diagram's Patch Common label): one slider per value. Chase and Portamento switches also as the two lamp buttons. Tone Balance also as the joystick, up and down |
+| Partial Balance | joystick, left and right (the chosen tone; both tones when the patch or the playing controls are shown) |
+| Master Tune, Key Transpose, Pitch Bender, Modulation Lever, Aftertouch, Hold Pedal (rows 116 to 121) | Option button: one slider each |
+| Volume (level after the engine) | Volume slider |
+| Patch select (row 122) | the two arrows beside the display step through the patches of a loaded file; the picture has no Bank and Number buttons |
+| Edit buttons (row 123) | Common Select, Partial Select and the diagram labels choose the page; the picture has no Exit, Increment or Decrement |
+| Copy, Compare, Undo, Write (row 124) | not on the picture, not drawn; the app has its own undo and preset saving |
+| Shortcut buttons (row 125) | not on the picture; Chase and Portamento are the two lamp buttons |
+| Display and lamps (row 126) | display: patch number of the loaded file, patch name, both tone names; while a control moves, its page, name and value. Lamps on the select, on-off, Chase and Portamento buttons |
+| SysEx bank load (row 127) | Patch button |
+| Keys | 61 drawn keys, C2 to C7, through the engine's note path |
+
+Count on the picture's view (Upper or Lower tone chosen), the 61 keys as one control: 80 controls drawn (37 value sliders, volume, joystick, 38 buttons and fields, display, level meter, keyboard). 76 work before a patch file is loaded, 78 after.
+
+Inactive, drawn dim and marked (`data-inactive`, `aria-disabled`, reason in the title):
+- Help: the app has no D-50 help page to open.
+- Level meter: the engine does not report its level to the panel.
+- Previous Patch and Next Patch: inactive until a file with two or more patches is loaded with the Patch button; then they work. The engine has no built-in patch memory to step through.
+
+Changed on purpose against the picture: the chorus window shows the type number (the table has no type names); the Keyboard button shows and hides the keys; About shows the engine's credit on the display; Option shows the playing controls. Not in the picture: the slider pages of the patch, the partials and the playing controls.
+
+Limit: the drawn sliders have no direct MIDI fast path; a controller moves them through the stored value.
 
 ## Not applicable (one line each, with the reason)
 
