@@ -184,7 +184,7 @@ export class AdPlugPlayer {
         this.onEnded?.();
         break;
       case 'error':
-        console.error('[AdPlugPlayer] Error:', data.error);
+        console.error('[AdPlugPlayer] Error:', data.error ?? data.message);
         break;
     }
   }
@@ -228,6 +228,15 @@ export class AdPlugPlayer {
       const data = new Uint8Array(buffer);
       this.processNode!.port.postMessage({ type: 'load', data, filename, companions: companions || [], autoPlay, ticksPerRow: ticksPerRow || 0 });
     });
+  }
+
+  /**
+   * The edited file takes the playing one's place at the position heard ('adplug-module' route,
+   * public/shared/songSwap.js). Nothing happens while stopped: the next play loads the edited file.
+   */
+  swapModule(buffer: ArrayBuffer, filename: string, companions: Array<{ name: string; data: Uint8Array }>, ticksPerRow?: number): void {
+    if (!this.playing || !this.processNode) return;
+    this.processNode.port.postMessage({ type: 'swapModule', data: new Uint8Array(buffer), filename, companions, ticksPerRow: ticksPerRow || 0 });
   }
 
   play() {

@@ -19,7 +19,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defaultWASMTransform } from '../wasm/WASMSingletonBase';
-import { ROOT, startWorklet, songBuffer, stereoOutputs, type WorkletProc } from './workletHarness';
+import { ROOT, inlineWorkletImports, startWorklet, songBuffer, stereoOutputs, type WorkletProc } from './workletHarness';
 
 const ALL_AUDIBLE = 0xffffffff;
 const BLOCKS = Number(process.env.MASK_BLOCKS ?? 300); // under a second at 128 frames per block
@@ -107,7 +107,7 @@ describe('mixer mask reaches the native engines (bit set = audible)', () => {
         registerProcessor: (_n: string, cls: new () => WorkletProc) => { Processor = cls; },
         sampleRate: 48000, currentTime: 0,
       };
-      new Function(...Object.keys(scope), readFileSync(resolve(ROOT, `public/${dir}/${name}.worklet.js`), 'utf8'))(...Object.values(scope));
+      new Function(...Object.keys(scope), inlineWorkletImports(readFileSync(resolve(ROOT, `public/${dir}/${name}.worklet.js`), 'utf8'), dir))(...Object.values(scope));
       const p = new Processor();
       const gain = new Map<number, number>();
       p.module = {

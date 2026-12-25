@@ -64,6 +64,16 @@ export async function exportHsc(song: TrackerSong): Promise<CmfExportResult> {
   return { data: bytes, filename: (song.adplugFileName ?? 'song.hsc').split('/').pop() ?? 'song.hsc', warnings };
 }
 
+/** What AdPlug is given for a song, at play and at a live edit: the file, its name, its companion files, the capture row length. */
+export function adplugLoadArgs(song: TrackerSong, file: ArrayBuffer): [ArrayBuffer, string, Array<{ name: string; data: Uint8Array }>, number | undefined] {
+  return [
+    adplugModuleForPlay(song, file),
+    song.adplugFileName || 'song.d00',
+    [...song.uadeCompanionFiles ?? []].map(([name, data]) => ({ name, data: new Uint8Array(data) })),
+    song.adplugTicksPerRow,
+  ];
+}
+
 type CellPlace = { pattern: number; row: number; channel: number };
 
 /** The places of edited cells the layout cannot write, each with a warning. */

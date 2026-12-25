@@ -137,6 +137,11 @@ export class SteveTurnerEngine extends WASMSingletonBase {
     await answered;
   }
 
+  /** The edited song takes the playing one's place at the position heard ('engine-swap' route, public/shared/songSwap.js). */
+  swapModule(module: ArrayBuffer): void {
+    this.workletNode?.port.postMessage({ type: 'swapModule', moduleData: module });
+  }
+
   /**
    * Make the replayer hold `module` for a key when no song is running (a key before the first Play, or after
    * Stop): player_load starts the song, so the load is followed at once by a pause, which keeps the module and

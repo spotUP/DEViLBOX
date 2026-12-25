@@ -1,6 +1,7 @@
 /**
  * SteveTurner.worklet.js - AudioWorklet processor for Steve Turner WASM replayer
  */
+import { SongSwap } from '../shared/songSwap.js';
 
 class SteveTurnerProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -18,12 +19,26 @@ class SteveTurnerProcessor extends AudioWorkletProcessor {
 
     this._lastSongPos = -1;
     this._lastRow = -1;
+    this._noteStartsPtr = 0;
+    this.framesPlayed = 0; // frames the song has run since it started (not while paused): a swapped-in song catches up to here
+    this.songRuns = false; // loaded and not paused
+    this.subsong = null; // the subsong the listener chose
+    this.instrumentParams = new Map(); // instrument edits made in the running replayer: a swapped-in song gets them too
+
+    this.songSwap = new SongSwap(this, {
+      own: () => ({ module: null, interleavedPtr: 0, interleavedBuf: null, lastHeapBuffer: null, levelsPtr: 0, _noteStartsPtr: 0, initializing: false, initialized: false }),
+      instance: true, // the replayer is one global instance
+      open: (p, data) => p.openSong(data.moduleData),
+      render: (p, n) => p.module._player_render(p.interleavedPtr, n),
+      replay: ['stop', 'pause', 'resume', 'setMuteMask', 'setChannelGain', 'setInstrumentParam'],
+    });
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
     };
   }
 
   async handleMessage(data) {
+    this.songSwap.note(data);
     if (data.type !== 'init' && !this.module && this.initializing) return;
 
     switch (data.type) {
@@ -32,45 +47,26 @@ class SteveTurnerProcessor extends AudioWorkletProcessor {
         break;
 
       case 'loadModule':
-        if (this.module && typeof this.module._player_load === 'function') {
-          try {
-            const uint8Data = new Uint8Array(data.moduleData);
-            const malloc = this.module._malloc || this.module.malloc;
-            if (!malloc) { this.port.postMessage({ type: 'error', message: 'malloc not available' }); return; }
-
-            const wasmPtr = malloc(uint8Data.length);
-            if (!wasmPtr) { this.port.postMessage({ type: 'error', message: 'malloc failed' }); return; }
-
-            const heapU8 = this.module.HEAPU8 || (this.module.wasmMemory && new Uint8Array(this.module.wasmMemory.buffer));
-            if (!heapU8) {
-              const free = this.module._free || this.module.free;
-              if (free) free(wasmPtr);
-              this.port.postMessage({ type: 'error', message: 'HEAPU8 not available' });
-              return;
-            }
-
-            heapU8.set(uint8Data, wasmPtr);
-            this.module._player_load(wasmPtr, uint8Data.length);
-            const free = this.module._free || this.module.free;
-            if (free) free(wasmPtr);
-
-            this.applyMuteMask();
-            this._lastSongPos = -1;
-            this._lastRow = -1;
-
-            this.port.postMessage({ type: 'moduleLoaded' });
-          } catch (error) {
-            this.port.postMessage({ type: 'error', message: error.message });
-          }
-        } else {
-          // Answer every load: the engine waits for moduleLoaded or error before it reports loaded.
-          this.port.postMessage({ type: 'error', message: 'SteveTurner player not initialised' });
+        this.subsong = null;
+        this.instrumentParams.clear();
+        if (this.openSong(data.moduleData)) {
+          this.framesPlayed = 0;
+          this.songRuns = true;
+          this._lastSongPos = -1;
+          this._lastRow = -1;
+          this.port.postMessage({ type: 'moduleLoaded' });
         }
+        break;
+
+      case 'swapModule':
+        // A paused or stopped song takes no swap: the next play loads the edited module.
+        if (this.songRuns) this.songSwap.swap(data);
         break;
 
       case 'stop':
         if (this.module && typeof this.module._player_stop === 'function') {
           this.module._player_stop();
+          this.songRuns = false;
           this.port.postMessage({ type: 'stopped' });
         }
         break;
@@ -78,18 +74,23 @@ class SteveTurnerProcessor extends AudioWorkletProcessor {
       case 'pause':
         if (this.module && typeof this.module._player_pause === 'function') {
           this.module._player_pause();
+          this.songRuns = false;
         }
         break;
 
       case 'resume':
         if (this.module && typeof this.module._player_resume === 'function') {
           this.module._player_resume();
+          this.songRuns = true;
         }
         break;
 
       case 'setSubsong':
         if (this.module && typeof this.module._player_set_subsong === 'function') {
           this.module._player_set_subsong(data.subsong);
+          this.subsong = data.subsong;
+          this.framesPlayed = 0;
+          this.songRuns = true;
         }
         break;
 
@@ -115,6 +116,7 @@ class SteveTurnerProcessor extends AudioWorkletProcessor {
       case 'setInstrumentParam':
         if (this.module && typeof this.module._player_set_instrument_param === 'function') {
           this.module._player_set_instrument_param(data.inst, data.paramId, data.value);
+          this.instrumentParams.set(`${data.inst}:${data.paramId}`, data);
         }
         break;
 
@@ -145,6 +147,36 @@ class SteveTurnerProcessor extends AudioWorkletProcessor {
       case 'dispose':
         this.cleanup();
         break;
+    }
+  }
+
+  /**
+   * Opens a song in this processor's replayer, with the listener's subsong, mutes and instrument edits. False (and an
+   * error message: the engine waits for an answer to every load) when it does not open.
+   */
+  openSong(moduleData) {
+    const fail = (message) => { this.port.postMessage({ type: 'error', message }); return false; };
+    if (!this.module || typeof this.module._player_load !== 'function') return fail('SteveTurner player not initialised');
+    try {
+      const bytes = new Uint8Array(moduleData);
+      const malloc = this.module._malloc || this.module.malloc;
+      if (!malloc) return fail('malloc not available');
+      const ptr = malloc(bytes.length);
+      if (!ptr) return fail('malloc failed');
+      const free = this.module._free || this.module.free;
+      const heapU8 = this.module.HEAPU8 || (this.module.wasmMemory && new Uint8Array(this.module.wasmMemory.buffer));
+      if (heapU8) {
+        heapU8.set(bytes, ptr);
+        this.module._player_load(ptr, bytes.length);
+      }
+      if (free) free(ptr);
+      if (!heapU8) return fail('HEAPU8 not available');
+      if (this.subsong !== null) this.module._player_set_subsong(this.subsong);
+      for (const { inst, paramId, value } of this.instrumentParams.values()) this.module._player_set_instrument_param(inst, paramId, value);
+      this.applyMuteMask();
+      return true;
+    } catch (error) {
+      return fail(error.message);
     }
   }
 
@@ -286,6 +318,7 @@ class SteveTurnerProcessor extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs, parameters) {
+    this.songSwap.step();
     if (!this.initialized || !this.module) return true;
     const output = outputs[0];
     if (!output || output.length < 2) return true;
@@ -304,6 +337,7 @@ class SteveTurnerProcessor extends AudioWorkletProcessor {
             outputL[i] = this.interleavedBuf[i * 2];
             outputR[i] = this.interleavedBuf[i * 2 + 1];
           }
+          if (this.songRuns) this.framesPlayed += rendered;
           this.postPosition();
         }
       }

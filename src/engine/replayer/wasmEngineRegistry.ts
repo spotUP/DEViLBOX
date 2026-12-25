@@ -737,6 +737,7 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
   },
   {
     key: 'SteveTurner',
+    liveSwap: true,
     synthType: 'SteveTurnerSynth',
     suppressNotes: true,
     fileDataKey: 'steveTurnerFileData',

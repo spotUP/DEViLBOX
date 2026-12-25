@@ -411,6 +411,8 @@ export const LIVE_WHILE_PLAYING: Record<string, LiveEditStatus> = {
   // amigaHybridEngine.test.ts: the real worklet plays the edited file on, over the playing one.
   amigaHybrid: 'pass',
   pmd: 'pass',
+  // steveTurner: replayerSongSwap.test.ts - its own replayer plays the edited module on. AdPlug songs are measured there too (no G19 rows).
+  steveTurner: 'pass',
 };
 
 /** Why a LIVE_WHILE_PLAYING row is 'fail', and why the other formats are not in the table (G24). */

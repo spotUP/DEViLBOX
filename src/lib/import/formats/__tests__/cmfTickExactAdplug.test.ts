@@ -78,7 +78,7 @@ describe('Creative Music File: loading, saving and refusals', () => {
       expect(song.uadePatternLayout?.formatId, file).toBe(CMF_FORMAT_ID);
       expect(song.uadeEditableFileData, file).toBeUndefined();
       expect(song.adplugTicksPerRow).toBe(1);
-      expect(liveEditRoute(song).route).toBe('none');
+      expect(liveEditRoute(song).route).toBe('adplug-module');
       setGridBaseline(baselineOf(song.patterns));
       expect(adplugModuleForPlay(song, song.adplugFileData!)).toBe(song.adplugFileData);
       const out = await exportCmf(song);

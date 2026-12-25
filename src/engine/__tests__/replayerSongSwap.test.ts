@@ -42,6 +42,13 @@ vi.mock('@/engine/mdxmini/MdxminiEngine', () => ({ MdxminiEngine: live() }));
 vi.mock('@/engine/tfm/TFMEngine', () => ({ TFMEngine: live() }));
 vi.mock('@/engine/instereo1/InStereo1Engine', () => ({ InStereo1Engine: live() }));
 vi.mock('@/engine/soundcontrol/SoundControlEngine', () => ({ SoundControlEngine: live() }));
+vi.mock('@/engine/steveturner/SteveTurnerEngine', () => ({ SteveTurnerEngine: live() }));
+vi.mock('@/lib/import/AdPlugPlayer', () => ({
+  getAdPlugPlayer: () => {
+    const engine = (globalThis as { __liveEngine?: object }).__liveEngine;
+    return { stop: () => {}, ...engine, playing: !!engine };
+  },
+}));
 vi.mock('@/lib/songdb', () => ({ computeSongDBHash: () => '', lookupSongDB: async () => null }));
 
 type Msg = Record<string, unknown>;
@@ -60,6 +67,23 @@ const load = (module: ArrayBuffer): Msg[] => [{ type: 'loadModule', moduleData: 
 const loadSeekPlay = (module: ArrayBuffer): Msg[] => { const [l, play] = loadAndPlay(module); return [l, { type: 'seekFrames', frame: SEEK_FRAMES }, play]; };
 const STONE_BANK = `${SONGS}/stonetracker/hypnosphere.sps`;
 const stoneBank = (): ArrayBuffer => new Uint8Array(readFileSync(resolve(process.cwd(), STONE_BANK))).buffer;
+
+/** An AdPlug song: the player outside the engine registry, handed the file its next play would load (adplugLoadArgs). */
+const adplug = (path: string, companions: string[] = []): LiveSwapSpec => {
+  const file = `${SONGS}/ad-lib/${path}`;
+  const files = companions.map((c) => `${SONGS}/ad-lib/${c}`);
+  const named = files.map((c) => ({ name: c.split('/').pop()!, data: new Uint8Array(readFileSync(resolve(process.cwd(), c))) }));
+  return {
+    file, companions: files, worklet: { dir: 'adplug', name: 'AdPlugPlayer', factory: 'createAdPlugPlayer' }, route: 'adplug-module',
+    start: (m) => [{ type: 'load', data: new Uint8Array(m), filename: file.split('/').pop(), companions: named }],
+    swapMessage: (m, [filename, given, ticksPerRow]) => ({ type: 'swapModule', data: new Uint8Array(m), filename, companions: given, ticksPerRow }),
+    oracle: async (song) => {
+      const { adplugModuleForPlay } = await import('@/lib/export/CmfExporter');
+      return adplugModuleForPlay(song, song.adplugFileData!);
+    },
+    pre: 300, post: 2000,
+  };
+};
 
 /** firstPattern: the window lies inside the first pattern, so only its notes can be heard. formatEngine: the format's engine setting that plays the song in this worklet. */
 const cases: Array<{ name: string; spec: LiveSwapSpec; firstPattern?: true; formatEngine?: { key: 'inStereo1'; mode: 'native' } }> = [
@@ -106,6 +130,14 @@ const cases: Array<{ name: string; spec: LiveSwapSpec; firstPattern?: true; form
   { name: 'SoundControl, started at 4 s', spec: {
     file: `${SONGS}/soundcontrol/north sea inferno ongame1.sc`, worklet: { dir: 'soundcontrol', name: 'SoundControl', factory: 'createSoundControl' },
     start: loadSeekPlay, swapMessage, pre: 300, post: 2000 } },
+  { name: 'Steve Turner', spec: {
+    file: `${SONGS}/steve-turner/offroad.jpo`, worklet: { dir: 'steveturner', name: 'SteveTurner', factory: 'createSteveTurner' },
+    start: load, swapMessage, pre: 300, post: 2000 } },
+  { name: 'AdPlug RAD', spec: adplug('Reality AdLib Tracker/FBY/action.rad') },
+  { name: 'AdPlug CMF', spec: adplug('Creative Music File/WH Sim/pdemo theme ii.cmf') },
+  { name: 'AdPlug LucasArts', spec: adplug('LucasArts/Michael Land/monkey island - lechuck.laa') },
+  { name: 'AdPlug HSC', spec: adplug('HSC AdLib Composer/Chris Korte/crystal 2.hsc') },
+  { name: 'AdPlug Visual Composer', spec: adplug('Visual Composer/_unknown/roadrunn.rol', ['Visual Composer/_unknown/standard.bnk']) },
 ];
 
 /** The keyboard preview output (outputs[1]) of a Sawteeth song that takes `swaps` swaps while a key is held. */

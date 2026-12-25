@@ -4,6 +4,7 @@
  * Loads the AdPlug WASM module and renders OPL/AdLib audio in real-time.
  * Supports 50+ OPL music formats via the AdPlug library.
  */
+import { SongSwap } from '../shared/songSwap.js';
 
 class AdPlugPlayerProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -18,17 +19,35 @@ class AdPlugPlayerProcessor extends AudioWorkletProcessor {
     this.lastReportedRow = -1;
     this.totalFramesRendered = 0;
     this.sampleRate = 48000; // overridden in initModule
+    this.bufferSize = 128;
+    this.framesPlayed = 0; // frames rendered since the tune started: a swapped-in song catches up to here
+    this.tune = null;      // the tune chosen by 'rewind'
+    this.muteMask = null;
+
+    this.songSwap = new SongSwap(this, {
+      own: () => ({ module: null, renderBuffer: null, initialized: false }),
+      instance: true, // the player is one global instance
+      open: (p, msg) => p.openSong(msg) === 0,
+      render: (p, n) => p.module._adplug_render(p.renderBuffer, n),
+      replay: ['stop', 'play', 'setMuteMask'],
+    });
 
     this.port.onmessage = (e) => this.handleMessage(e.data);
   }
 
   async handleMessage(msg) {
+    this.songSwap.note(msg);
     switch (msg.type) {
       case 'init':
         await this.initModule(msg.sampleRate, msg.wasmBinary, msg.jsCode);
         break;
       case 'load':
+        this.songSwap.cancel();
         this.loadFile(msg.data, msg.filename, msg.companions, msg.autoPlay !== false, msg.ticksPerRow);
+        break;
+      case 'swapModule':
+        // A stopped song takes no swap: the next play loads the edited file.
+        if (this.playing) this.songSwap.swap(msg);
         break;
       case 'play':
         if (this.gain !== undefined) this.gain = 1;
@@ -39,11 +58,14 @@ class AdPlugPlayerProcessor extends AudioWorkletProcessor {
         break;
       case 'rewind':
         if (this.module) {
-          this.module._adplug_rewind(msg.subsong || 0);
+          this.tune = msg.subsong || 0;
+          this.module._adplug_rewind(this.tune);
+          this.framesPlayed = 0;
           this.playing = true;
         }
         break;
       case 'setMuteMask':
+        this.muteMask = msg.mask >>> 0;
         if (this.module && this.module._adplug_set_mute_mask) {
           this.module._adplug_set_mute_mask(msg.mask >>> 0);
         }
@@ -53,7 +75,8 @@ class AdPlugPlayerProcessor extends AudioWorkletProcessor {
 
   async initModule(sampleRate, wasmBinary, jsCode) {
     try {
-      const createModule = new Function(jsCode + '\nreturn createAdPlugPlayer;')();
+      if (jsCode) this.jsCode = jsCode; // a swapped-in song gets a wasm instance of its own from the same code
+      const createModule = new Function(this.jsCode + '\nreturn createAdPlugPlayer;')();
 
       this.module = await createModule({
         wasmBinary: wasmBinary,
@@ -77,6 +100,52 @@ class AdPlugPlayerProcessor extends AudioWorkletProcessor {
     }
   }
 
+  /** Opens a file in this processor's player, at the tune and with the mutes the listener chose; adplug_load's result (0 = opened). */
+  openSong({ data, filename, companions, ticksPerRow }) {
+    // Helper: encode string to Uint8Array (AudioWorklet has no TextEncoder)
+    function strToBytes(str) {
+      const bytes = new Uint8Array(str.length);
+      for (let i = 0; i < str.length; i++) bytes[i] = str.charCodeAt(i) & 0xff;
+      return bytes;
+    }
+
+    // Add companion files first (e.g. patch.003 for SCI)
+    if (companions && companions.length > 0) {
+      for (const comp of companions) {
+        const cPtr = this.module._adplug_alloc(comp.data.length);
+        this.module.HEAPU8.set(comp.data, cPtr);
+        const cnBytes = strToBytes(comp.name + '\0');
+        const cnPtr = this.module._malloc(cnBytes.length);
+        this.module.HEAPU8.set(cnBytes, cnPtr);
+        this.module._adplug_add_companion(cPtr, comp.data.length, cnPtr);
+        this.module._free(cnPtr);
+        this.module._adplug_free(cPtr);
+      }
+    }
+
+    const ptr = this.module._adplug_alloc(data.length);
+    this.module.HEAPU8.set(data, ptr);
+
+    // Pass filename as C string
+    const fnBytes = strToBytes(filename + '\0');
+    const fnPtr = this.module._malloc(fnBytes.length);
+    this.module.HEAPU8.set(fnBytes, fnPtr);
+
+    const result = this.module._adplug_load(ptr, data.length, fnPtr);
+
+    this.module._free(fnPtr);
+    this.module._adplug_free(ptr);
+    if (result !== 0) return result;
+
+    if (this.tune !== null) this.module._adplug_rewind(this.tune);
+    // Set ticks-per-row for tick-based position tracking (capture formats)
+    if (ticksPerRow && ticksPerRow > 0 && this.module._adplug_set_ticks_per_row) {
+      this.module._adplug_set_ticks_per_row(ticksPerRow);
+    }
+    if (this.muteMask !== null && this.module._adplug_set_mute_mask) this.module._adplug_set_mute_mask(this.muteMask);
+    return 0;
+  }
+
   loadFile(data, filename, companions, autoPlay, ticksPerRow) {
     if (!this.initialized) {
       this.port.postMessage({ type: 'error', error: 'Not initialized' });
@@ -84,51 +153,16 @@ class AdPlugPlayerProcessor extends AudioWorkletProcessor {
     }
 
     try {
-      // Helper: encode string to Uint8Array (AudioWorklet has no TextEncoder)
-      function strToBytes(str) {
-        const bytes = new Uint8Array(str.length);
-        for (let i = 0; i < str.length; i++) bytes[i] = str.charCodeAt(i) & 0xff;
-        return bytes;
-      }
-
-      // Add companion files first (e.g. patch.003 for SCI)
-      if (companions && companions.length > 0) {
-        for (const comp of companions) {
-          const cPtr = this.module._adplug_alloc(comp.data.length);
-          this.module.HEAPU8.set(comp.data, cPtr);
-          const cnBytes = strToBytes(comp.name + '\0');
-          const cnPtr = this.module._malloc(cnBytes.length);
-          this.module.HEAPU8.set(cnBytes, cnPtr);
-          this.module._adplug_add_companion(cPtr, comp.data.length, cnPtr);
-          this.module._free(cnPtr);
-          this.module._adplug_free(cPtr);
-        }
-      }
-
-      const ptr = this.module._adplug_alloc(data.length);
-      this.module.HEAPU8.set(data, ptr);
-
-      // Pass filename as C string
-      const fnBytes = strToBytes(filename + '\0');
-      const fnPtr = this.module._malloc(fnBytes.length);
-      this.module.HEAPU8.set(fnBytes, fnPtr);
-
-      const result = this.module._adplug_load(ptr, data.length, fnPtr);
-
-      this.module._free(fnPtr);
-      this.module._adplug_free(ptr);
+      this.tune = null;
+      const result = this.openSong({ data, filename, companions, ticksPerRow });
 
       if (result === 0) {
         this.playing = autoPlay;
         this.totalFramesRendered = 0;
+        this.framesPlayed = 0;
         this.lastReportedOrder = -1;
         this.lastReportedRow = -1;
         this.positionReportCounter = 0;
-
-        // Set ticks-per-row for tick-based position tracking (capture formats)
-        if (ticksPerRow && ticksPerRow > 0 && this.module._adplug_set_ticks_per_row) {
-          this.module._adplug_set_ticks_per_row(ticksPerRow);
-        }
 
         // Read metadata
         const titlePtr = this.module._adplug_get_title();
@@ -161,6 +195,7 @@ class AdPlugPlayerProcessor extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs) {
+    this.songSwap.step();
     if (!this.initialized || !this.playing || !this.renderBuffer) {
       return true;
     }
@@ -185,6 +220,7 @@ class AdPlugPlayerProcessor extends AudioWorkletProcessor {
 
     // Track total frames for VU meter throttling
     this.totalFramesRendered += numFrames;
+    this.framesPlayed += numFrames;
 
     // Check position EVERY process() call (like libopenmpt) — reduces detection
     // jitter from 21ms (8-tick window) to 2.67ms (single 128-frame quantum).

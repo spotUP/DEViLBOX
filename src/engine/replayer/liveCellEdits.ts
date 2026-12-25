@@ -14,6 +14,7 @@
  *     setCell(pattern, row, channel, note, instrument, effTyp, eff, volume, effTyp2, eff2);
  *   - a `liveSwap` engine (David Whittaker) takes the whole edited module and plays on from the position it was at
  *     (engineModuleSwap.ts);
+ *   - an AdPlug song with an exact grid hands AdPlug the edited file the same way (AdPlugPlayer.swapModule);
  *   - an eagleplayer song whose format re-encodes its whole module from
  *     grid edits (eaglePlayerModuleEdits: MIDI Loriciel) gets a new module;
  *   - a Fred Editor song (FredReplayer2) re-encodes its module and the
@@ -56,7 +57,7 @@ export function playingDescriptor(song: TrackerSong): NativeEngineDescriptor | n
 /** Where a grid edit of a song goes (one per branch of sendCellEditsToEngine). */
 export type LiveEditRoute =
   | 'sidwizard-module' | 'fred-module' | 'actionamics-module' | 'monotone-module' | 'kdm-module' | 'piece-module' | 'buz-module' | 't0ast-module' | 'voices8-module' | 'berotracker-module' | 'organya-module' | 'pxtone-module' | 'aon-module' | 'piyopiyo-module' | 'pt3-module' | 'jxs-module' | 'activisionPro-module' | 'protrekkr-module' | 'jamcracker-module' | 'pretracker-track'
-  | 'track-index' | 'grid-cell' | 'engine-swap' | 'eagleplayer-module' | 'hippelst-module' | 'med-module' | 'chip-ram' | 'uade-module' | 'none';
+  | 'track-index' | 'grid-cell' | 'engine-swap' | 'eagleplayer-module' | 'hippelst-module' | 'med-module' | 'adplug-module' | 'chip-ram' | 'uade-module' | 'none';
 
 /**
  * The route `sendCellEditsToEngine` takes for `song`, decided from the song alone (no engine
@@ -106,8 +107,9 @@ export function liveEditRoute(song: TrackerSong): { route: LiveEditRoute; engine
   // PC formats (669, MTM, FAR, PLM, STM, STP, UNIC, NRU) keep a layout for export, but the edit reaches libopenmpt through
   // OpenMPTEditBridge.syncCellEdit (useTrackerStore.setCell); a chip-RAM write would land in whatever song UADE last held.
   if (libopenmptOnly && !desc) return at('none');
-  // Creative Music File: AdPlug plays the file and takes no live cell write; the edit is in the next play (TrackerReplayer).
-  if (song.adplugFileData) return at('none');
+  // AdPlug songs with an exact grid (RAD, CMF, LucasArts, HSC, Visual Composer): the edited file takes the playing one's place.
+  // The others have no writer into the played file, so neither a live edit nor the next play can carry one.
+  if (song.adplugFileData) return at(song.radFileData || song.uadePatternLayout ? 'adplug-module' : 'none');
   if (song.uadePatternLayout) return at('chip-ram');
   // A module UADE plays whose edit only the exporter can place (G24): the exported bytes are diffed into chip RAM.
   if (song.uadeEditableFileData && !song.libopenmptFileData) return at('uade-module');
@@ -275,6 +277,13 @@ export async function sendCellEditsToEngine(
     case 'med-module': {
       const { applyMedModuleEdits } = await import('../libopenmpt/medModuleEdits');
       applyMedModuleEdits(song);
+      return;
+    }
+    // AdPlug: the file the next play would load, handed to the running player (AdPlugPlayer.swapModule).
+    case 'adplug-module': {
+      const [{ getAdPlugPlayer }, { adplugLoadArgs }] = await Promise.all([import('@/lib/import/AdPlugPlayer'), import('@/lib/export/CmfExporter')]);
+      const player = getAdPlugPlayer();
+      if (player.playing) player.swapModule(...adplugLoadArgs(song, song.adplugFileData!));
       return;
     }
     // A native worklet engine that takes the whole edited module and runs on from the position played.

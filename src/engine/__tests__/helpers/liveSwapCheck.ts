@@ -12,6 +12,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { openWorklet, type WorkletHarness } from './workletHarness';
 
 export interface LiveSwapSpec {
@@ -28,6 +29,8 @@ export interface LiveSwapSpec {
    * playing replayer's pattern, no module is swapped. The sentinel is then the worklet having taken that message.
    */
   cellMessage?(args: unknown[]): Record<string, unknown>;
+  /** The bytes the next play loads, for an engine outside the registry (AdPlug); editedModuleForPlay otherwise. */
+  oracle?(song: TrackerSong): Promise<ArrayBuffer>;
   pre: number;
   post: number;
   /** The live-edit route the song takes (default 'engine-swap'; Art of Noise re-encodes in its own 'aon-module' route and reloads). */
@@ -144,7 +147,7 @@ export async function measureLiveSwap(spec: LiveSwapSpec, at: { p: number; ch: n
 
   const withoutCatchUp = (blocks: Float32Array[]) => [...blocks.slice(0, spec.pre), ...blocks.slice(spec.pre + during)];
   // No edited module: the exporter refused the edit (a PMD drum has no pitch), so the next play loads the song as it was.
-  const edited = (await editedModuleForPlay(liveTrackerSong(), playingDescriptor(liveTrackerSong())!)) ?? sent ?? bytes;
+  const edited = (spec.oracle ? await spec.oracle(liveTrackerSong()) : await editedModuleForPlay(liveTrackerSong(), playingDescriptor(liveTrackerSong())!)) ?? sent ?? bytes;
   const oracle = await play(spec, (edited instanceof Uint8Array ? edited.slice().buffer : edited) as ArrayBuffer);
   const oracleAll = withoutCatchUp(oracle.render(spec.pre + during + spec.post));
   const plain = await play(spec, bytes);

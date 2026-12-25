@@ -3540,19 +3540,13 @@ export class TrackerReplayer {
         const { getAdPlugPlayer } = await import('@/lib/import/AdPlugPlayer');
         if (gen !== this._playGeneration) return;
         const adplugPlayer = getAdPlugPlayer();
-        const { adplugModuleForPlay } = await import('@/lib/export/CmfExporter');
+        const { adplugLoadArgs } = await import('@/lib/export/CmfExporter');
         if (gen !== this._playGeneration) return;
         const { radPositionOf } = await import('@/lib/import/formats/radFormat');
         if (gen !== this._playGeneration) return;
-        const adplugFile = adplugModuleForPlay(this.song, this.song.adplugFileData);
+        const [adplugFile, adplugName, adplugCompanions, adplugTicksPerRow] = adplugLoadArgs(this.song, this.song.adplugFileData);
         const positionOf = radPositionOf(new Uint8Array(adplugFile));
-        const ok = await adplugPlayer.load(
-          adplugFile,
-          this.song.adplugFileName || 'song.d00',
-          [...this.song.uadeCompanionFiles ?? []].map(([name, data]) => ({ name, data: new Uint8Array(data) })),
-          true,
-          this.song.adplugTicksPerRow,
-        );
+        const ok = await adplugPlayer.load(adplugFile, adplugName, adplugCompanions, true, adplugTicksPerRow);
         if (gen !== this._playGeneration) return;
 
         if (ok) {
