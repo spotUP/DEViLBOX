@@ -337,6 +337,7 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
     const clamped = Math.max(0, Math.min(waveIdx, waveforms.length - 1));
     if (clamped < waveforms.length) {
       inst.dm2Config.waveformPCM = Array.from(waveforms[clamped]);
+      inst.dm2Config.waveNumber = clamped;
     }
   }
 

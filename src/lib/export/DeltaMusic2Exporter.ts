@@ -18,6 +18,7 @@
  *   +               8 sample offsets (u32 BE each) + sample PCM data
  */
 
+import { deltaMusic2WaveNumber } from '@/engine/deltamusic2/deltaMusic2Params';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { dm2WaveShift, noteToDm2Byte } from '@/engine/uade/encoders/DeltaMusic2Encoder';
 import { patchModuleByLayout, positionNoteTranspose } from './layoutPatch';
@@ -383,6 +384,14 @@ export async function exportDeltaMusic2(
   const waveforms: Uint8Array[] = [];
   // Collect unique waveform indices from all instrument tables
   const waveformMap = new Map<number, Uint8Array>(); // waveform index → 256-byte data
+
+  // A wave drawn in the editor replaces the song's own, for every instrument that shares it.
+  for (const { deltaMusic2: dm2 } of song.instruments.slice(0, maxInstruments)) {
+    if (!dm2?.waveDrawn || dm2.isSample || !dm2.waveformPCM) continue;
+    const wave = new Uint8Array(256);
+    wave.set(dm2.waveformPCM.slice(0, 256).map((v) => v & 0xFF));
+    waveformMap.set(deltaMusic2WaveNumber(dm2), wave);
+  }
 
   for (let i = 0; i < maxInstruments; i++) {
     const inst = song.instruments[i];

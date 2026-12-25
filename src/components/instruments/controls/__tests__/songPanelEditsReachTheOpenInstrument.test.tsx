@@ -153,6 +153,10 @@ const PAGES: Array<[string, string, (i: InstrumentConfig) => boolean, () => void
     const input = numbers()[0];
     enter(input, Number(input.value) === 3 ? 4 : 3);
   }, [/^table0$/]],
+  ['Delta Music 2', 'drawn wave', (i) => !!i.deltaMusic2?.waveformPCM, () => {
+    tab(/Waveform/);
+    act(() => { fireEvent.click(screen.getByText('square')); });
+  }, [/^wave\d+Sample\d+$/]],
   ['InStereo! 2', 'arpeggios', () => true, () => {
     tab(/Arpeggio/);
     cell(1);

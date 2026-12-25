@@ -292,6 +292,10 @@ export interface DeltaMusic2Config {
   isSample: boolean;
   /** Selected waveform PCM (signed 8-bit, up to 256 bytes) for XM export */
   waveformPCM?: number[];
+  /** Number of that waveform in the song's wave list, which all instruments share. */
+  waveNumber?: number;
+  /** The waveform was drawn in the editor: it replaces the song's own. */
+  waveDrawn?: boolean;
   /** Bytes of the waveform the player loops (synth instruments of a loaded module). */
   waveLength?: number;
 }

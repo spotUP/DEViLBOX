@@ -1188,7 +1188,7 @@ static int dm2_param_index(const char* param, const char* name, int count) {
     return i < count ? i : -1;
 }
 
-/** `table0`-`table47` are the bytes of the sound table. */
+/** `table0`-`table47` are the bytes of the sound table; `wave<n>Sample<i>` is byte i of wave n, which every instrument of the song shares. */
 void dm2_set_instrument_param(Dm2Module* module, int inst, const char* param, float value) {
     if (!module || inst < 0 || inst >= module->num_instruments || !param || !module->instruments) return;
     Dm2Instrument* in = module->instruments[inst];
@@ -1237,7 +1237,12 @@ void dm2_set_instrument_param(Dm2Module* module, int inst, const char* param, fl
     if (strcmp(param, "vibSustain4") == 0) { in->vibrato_table[4].sustain = b; return; }
 
     int i = dm2_param_index(param, "table", 48);
-    if (i >= 0) in->table[i] = b;
+    if (i >= 0) { in->table[i] = b; return; }
+
+    i = dm2_param_index(param, "wave", 256);
+    const char* sample = i >= 0 ? strstr(param, "Sample") : NULL;
+    int j = sample ? dm2_param_index(sample, "Sample", 256) : -1;
+    if (j >= 0 && (uint32_t)i < module->num_waveforms) module->waveforms[i][j] = (int8_t)b;
 }
 
 size_t dm2_export(const Dm2Module* module, uint8_t* out, size_t max_size) {

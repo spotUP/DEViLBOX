@@ -37,6 +37,7 @@ import { UADEChipEditor } from '@/engine/uade/UADEChipEditor';
 import { UADEEngine } from '@/engine/uade/UADEEngine';
 import { writeWaveformByte } from '@/lib/jamcracker/waveformDraw';
 import { DeltaMusic2Engine } from '@/engine/deltamusic2/DeltaMusic2Engine';
+import { deltaMusic2DrawnWave, deltaMusic2WaveNumber } from '@/engine/deltamusic2/deltaMusic2Params';
 
 import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 // ── DM2 instrument header byte offsets ─────────────────────────────────────
@@ -439,6 +440,19 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
     };
   }, [activeTab, drawDM2Waveform, config.waveformPCM, themeRevision]);
 
+  /** Store a drawn wave and send its changed bytes to the playing song (the whole wave on the first stroke). */
+  const changeWave = useCallback((waveformPCM: number[]) => {
+    const drawn: Partial<DeltaMusic2Config> = { waveformPCM, waveNumber: deltaMusic2WaveNumber(configRef.current), waveDrawn: true };
+    const before = deltaMusic2DrawnWave(configRef.current);
+    const after = deltaMusic2DrawnWave({ ...configRef.current, ...drawn });
+    onChange(drawn);
+    if (!DeltaMusic2Engine.hasInstance()) return;
+    const engine = DeltaMusic2Engine.getInstance();
+    for (const [param, value] of Object.entries(after)) {
+      if (before[param] !== value) engine.setInstrumentParam(instrumentIndex, param, value);
+    }
+  }, [onChange, instrumentIndex]);
+
   /**
    * Convert the waveformPCM number[] to a Uint8Array, run the shared
    * draw helper, then store the modified bytes back as a number[] on the
@@ -471,8 +485,8 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
     for (let i = 0; i < next.length; i++) {
       signed[i] = next[i] > 127 ? next[i] - 256 : next[i];
     }
-    onChange({ waveformPCM: signed });
-  }, [onChange]);
+    changeWave(signed);
+  }, [changeWave]);
 
   const handleWavePointerDown = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
     if (configRef.current.isSample || !configRef.current.waveformPCM) return;
@@ -511,8 +525,8 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
       }
       out[i] = Math.max(-127, Math.min(127, v));
     }
-    onChange({ waveformPCM: out });
-  }, [onChange]);
+    changeWave(out);
+  }, [changeWave]);
 
   const renderWaveform = () => {
     if (config.isSample) {
@@ -534,8 +548,8 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
         <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accent} label="Oscillator Waveform (click + drag to draw)" />
           <div className="text-[10px] text-text-muted mb-2">
-            {config.waveformPCM.length} bytes — signed 8-bit PCM. This is the
-            waveform selected by the wavetable sequence (Table tab).
+            Wave {deltaMusic2WaveNumber(config)}, {config.waveformPCM.length} bytes, signed 8-bit PCM. Every instrument
+            whose sound table (Table tab) names this wave plays it.
           </div>
           <div className="flex gap-1 mb-2">
             {(['sine', 'triangle', 'square', 'saw', 'noise', 'clear'] as const).map((k) => (
@@ -559,9 +573,9 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
             onPointerCancel={handleWavePointerUp}
           />
           <div className="mt-2 text-[9px]" style={{ color: accent, opacity: 0.6 }}>
-            Edits are saved to the instrument config and exported with .xm.
-            Live UADE chip-RAM patching is not performed for this field
-            (the waveform pool sits outside the instrument header).
+            A drawn wave is heard in the song and on the keyboard, and is saved with the instrument.
+            {deltaMusic2WaveNumber(config) === 0 && ' The player fills the first 64 bytes of wave 0 with noise, so a drawing there is not heard.'}
+            {uadeChipRam && ' The UADE engine keeps the wave of the file.'}
           </div>
         </div>
       </div>

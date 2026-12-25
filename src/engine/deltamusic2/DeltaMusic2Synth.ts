@@ -15,7 +15,8 @@ import { DeltaMusic2Engine } from './DeltaMusic2Engine';
 import { dm2NoteForKey } from './dm2KeyNote';
 import { dm2WaveShift } from '@/engine/uade/encoders/DeltaMusic2Encoder';
 import { applyPresetToPreview, livePresetParams } from '@/engine/wholeSongKeyboard/presetBankParams';
-import { deltaMusic2Params } from './deltaMusic2Params';
+import { deltaMusic2DrawnWave, deltaMusic2Params } from './deltaMusic2Params';
+import { useInstrumentStore } from '@/stores/useInstrumentStore';
 
 export class DeltaMusic2Synth implements DevilboxSynth {
   private engine: DeltaMusic2Engine;
@@ -56,7 +57,11 @@ export class DeltaMusic2Synth implements DevilboxSynth {
       const n = fromConfig ? 0 : this.instrumentIndex;
       if (n < 0) return;
       // The song's copy holds the file's values: the instrument's edits go onto it.
-      if (!fromConfig) applyPresetToPreview(this.engine, n, deltaMusic2Params(inst?.deltaMusic2));
+      if (!fromConfig) {
+        // The instruments share the waves: one drawn in another instrument sounds here too, as in the song.
+        const shared = Object.assign({}, ...useInstrumentStore.getState().instruments.map((i) => deltaMusic2DrawnWave(i.deltaMusic2))) as Record<string, number>;
+        applyPresetToPreview(this.engine, n, { ...shared, ...deltaMusic2Params(inst?.deltaMusic2) });
+      }
       applyPresetToPreview(this.engine, n, livePresetParams(this.presetParams, inst));
       this.engine.noteOn(n, dm2NoteForKey(midi, dm2WaveShift(inst?.deltaMusic2)), fromConfig ? undefined : time, this.instrumentId);
     });
