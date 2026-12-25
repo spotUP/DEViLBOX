@@ -5,13 +5,15 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, cleanup, waitFor, act, fireEvent, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 
-const engine = vi.hoisted(() => ({ instruments: new Map<number, unknown>(), wam: null as unknown }));
+const engine = vi.hoisted(() => ({ instruments: new Map<number, unknown>(), wam: null as unknown, live: vi.fn(), rebuild: vi.fn() }));
 vi.mock('@engine/ToneEngine', () => {
   const known: Record<string, unknown> = {
     instruments: engine.instruments,
     instancesOf: () => [...engine.instruments.values()],
     getInstrumentKey: (id: number) => (id << 16) | 0xffff,
     getInstrument: () => engine.wam,
+    updateWAMParameters: engine.live,
+    invalidateInstrument: engine.rebuild,
   };
   const fake = new Proxy(known, { get: (t, p: string) => (p in t ? t[p] : () => undefined) });
   return { getToneEngine: () => fake, ToneEngine: { getInstance: () => fake } };
@@ -191,17 +193,21 @@ describe('a knob turned in a hardware view is saved with the song', () => {
     expect(setVcedParam.mock.calls).toEqual([[16, 77]]);
   });
 
-  it('Web Audio Module without its own panel', async () => {
+  it.each(['WAM', 'WAMOBXd', 'WAMSynth101', 'WAMTinySynth', 'WAMFaustFlute'] as const)('Web Audio Module without its own panel: %s', async (synthType) => {
+    engine.live.mockClear();
+    engine.rebuild.mockClear();
     const setParameter = vi.fn();
     engine.wam = Object.create(WAMSynth.prototype, Object.fromEntries(Object.entries({
       ensureInitialized: () => Promise.resolve(), createGui: () => Promise.resolve(null), descriptor: { name: 'x' }, setParameter,
       getParameters: () => Promise.resolve({ gain: { minValue: 0, maxValue: 1, defaultValue: 0.5 } }),
     }).map(([k, value]) => [k, { value }])));
-    put({ synthType: 'WAM', wam: { moduleUrl: 'http://localhost/x.js', pluginState: null } });
+    put({ synthType, wam: { moduleUrl: 'http://localhost/x.js', pluginState: null } });
     const view = () => <WAMControls instrument={stored()} onChange={(u) => useInstrumentStore.getState().updateInstrument(ID, u)} />;
     render(view());
     fireEvent.click(await screen.findByTestId('knob'));
     expect(stored().wam).toMatchObject({ moduleUrl: 'http://localhost/x.js', parameterValues: { gain: 0.75 } });
+    expect(engine.live).toHaveBeenCalledWith(ID, expect.objectContaining({ parameterValues: { gain: 0.75 } }));
+    expect(engine.rebuild).not.toHaveBeenCalled();
     saveAndReopen();
     render(view());
     expect((await screen.findByTestId('knob')).dataset.value).toBe('0.75');

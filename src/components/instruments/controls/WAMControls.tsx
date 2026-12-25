@@ -41,13 +41,9 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
     if (synth instanceof WAMSynth) {
       synth.setParameter(id, value);
     }
-    // shortcut: only 'WAM' is stored, because the store rebuilds the named WAM synths on every wam update; store all
-    // of them when useInstrumentStore routes those types to updateWAMParameters too.
-    if (instrument.synthType === 'WAM') {
-      onChange({
-        wam: { ...instrument.wam, parameterValues: { ...instrument.wam?.parameterValues, [id]: value } } as WAMConfig,
-      });
-    }
+    onChange({
+      wam: { ...instrument.wam, parameterValues: { ...instrument.wam?.parameterValues, [id]: value } } as WAMConfig,
+    });
   }, [engine, instrument, onChange]);
 
   // Load and mount WAM GUI

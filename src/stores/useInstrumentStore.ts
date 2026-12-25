@@ -663,7 +663,7 @@ export function routeEngineUpdate(
     return 'done'; // Handled
   }
 
-  if (inst.synthType === 'WAM' && inst.wam && updates.wam) {
+  if (inst.synthType.startsWith('WAM') && inst.wam && updates.wam) {
     engine.updateWAMParameters(id, inst.wam);
     return 'done'; // Handled
   }
