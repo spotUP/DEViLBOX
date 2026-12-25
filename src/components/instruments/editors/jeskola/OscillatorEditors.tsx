@@ -41,6 +41,7 @@ export const JeskolaTrilokEditor: React.FC<GeneratorEditorProps> = ({ config, on
           <SectionHeader color="var(--color-error)" title="Bass Drum" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
+              modulationLane="buzzmachine.parameters.0"
               value={bdTone}
               min={0}
               max={127}
@@ -50,6 +51,7 @@ export const JeskolaTrilokEditor: React.FC<GeneratorEditorProps> = ({ config, on
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.1"
               value={bdDecay}
               min={0}
               max={127}
@@ -59,6 +61,7 @@ export const JeskolaTrilokEditor: React.FC<GeneratorEditorProps> = ({ config, on
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.2"
               value={bdVolume}
               min={0}
               max={254}
@@ -119,6 +122,7 @@ export const JeskolaNoiseEditor: React.FC<GeneratorEditorProps> = ({ config, onC
           <SectionHeader color="var(--color-text-muted)" title="Envelope" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
+              modulationLane="buzzmachine.parameters.0"
               value={attack}
               min={1}
               max={65535}
@@ -128,6 +132,7 @@ export const JeskolaNoiseEditor: React.FC<GeneratorEditorProps> = ({ config, onC
               formatValue={(v) => `${Math.round(v)}ms`}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.1"
               value={sustain}
               min={1}
               max={65535}
@@ -137,6 +142,7 @@ export const JeskolaNoiseEditor: React.FC<GeneratorEditorProps> = ({ config, onC
               formatValue={(v) => `${Math.round(v)}ms`}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.2"
               value={release}
               min={1}
               max={65535}
@@ -153,6 +159,7 @@ export const JeskolaNoiseEditor: React.FC<GeneratorEditorProps> = ({ config, onC
           <SectionHeader color="var(--color-accent-secondary)" title="Tone" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
+              modulationLane="buzzmachine.parameters.3"
               value={color}
               min={0}
               max={0x1000}
@@ -163,6 +170,7 @@ export const JeskolaNoiseEditor: React.FC<GeneratorEditorProps> = ({ config, onC
               formatValue={(v) => v < 0x555 ? 'Dark' : v < 0xAAA ? 'Mid' : 'Bright'}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.4"
               value={volume}
               min={0}
               max={0xFE}
@@ -254,6 +262,7 @@ export const CyanPhaseDTMFEditor: React.FC<GeneratorEditorProps> = ({ config, on
               formatValue={(v) => `${Math.round(v)}ms`}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.3"
               value={volume}
               min={0}
               max={255}
@@ -387,6 +396,7 @@ export const ElenzilFrequencyBombEditor: React.FC<GeneratorEditorProps> = ({ con
           </div>
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
+              modulationLane="buzzmachine.parameters.9"
               value={wavePower}
               min={1}
               max={13}
@@ -396,6 +406,7 @@ export const ElenzilFrequencyBombEditor: React.FC<GeneratorEditorProps> = ({ con
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.7"
               value={volume}
               min={0}
               max={0xF0}

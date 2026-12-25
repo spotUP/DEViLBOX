@@ -6,7 +6,7 @@
 import React, { useCallback, useMemo } from 'react';
 import { KnobChooserContext, type KnobChooser } from '@components/controls/knobChoice';
 import { modulationTargets, useInstrumentModulators } from '@hooks/useInstrumentModulators';
-import { knobNamesOfLane, knobsOnValueOfLane } from '@/midi/performance/parameterRouter';
+import { knobNamesOfLane, knobsOnValueOfLane, storedPathOfLane } from '@/midi/performance/parameterRouter';
 import { knobPageOf } from '@/midi/performance/synthParameterMaps';
 import { connectAssigned } from './KnobModulation';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -38,6 +38,11 @@ export const AssignableKnobs: React.FC<{ instrumentId: number; children: React.R
     // After every lane's own names, so that another name never takes a knob from its own lane.
     for (const target of targets) {
       for (const name of knobsOnValueOfLane(target.parameter, instrument)) if (!byName.has(name)) byName.set(name, target);
+    }
+    // Last, the place the value is stored: a panel knob without a lane name of its own gives that as its `modulationLane`.
+    for (const target of targets) {
+      const path = storedPathOfLane(target.parameter, instrument);
+      if (path && !byName.has(path)) byName.set(path, target);
     }
     // A macro may not move a macro.
     if (source.kind !== 'macro') {

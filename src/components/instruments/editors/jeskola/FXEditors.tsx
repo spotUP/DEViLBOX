@@ -61,8 +61,8 @@ export const JeskolaDelayEditor: React.FC<GeneratorEditorProps> = ({ config, onC
               <span className="text-xs text-text-secondary">Dry Thru</span>
               <Button variant="default" size="sm" data-ui="button" aria-pressed={dryThru === 1} onClick={() => updateParam(0, dryThru === 1 ? 0 : 1)} className={`px-4 py-2 rounded-lg text-sm transition-all ${dryThru === 1 ? 'bg-accent-highlight/20 text-accent-highlight ring-1 ring-accent-highlight' : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'}`}>{dryThru === 1 ? 'ON' : 'OFF'}</Button>
             </div>
-            <Knob value={feedback} min={0} max={128} onChange={(v) => updateParam(4, Math.round(v))} label="Feedback" color="var(--color-accent-highlight)" formatValue={(v) => `${Math.round((v / 128) * 100)}%`} />
-            <Knob value={wetOut} min={0} max={128} onChange={(v) => updateParam(5, Math.round(v))} label="Wet" color="var(--color-accent-highlight)" formatValue={(v) => `${Math.round((v / 128) * 100)}%`} />
+            <Knob modulationLane="buzzmachine.parameters.4" value={feedback} min={0} max={128} onChange={(v) => updateParam(4, Math.round(v))} label="Feedback" color="var(--color-accent-highlight)" formatValue={(v) => `${Math.round((v / 128) * 100)}%`} />
+            <Knob modulationLane="buzzmachine.parameters.5" value={wetOut} min={0} max={128} onChange={(v) => updateParam(5, Math.round(v))} label="Wet" color="var(--color-accent-highlight)" formatValue={(v) => `${Math.round((v / 128) * 100)}%`} />
           </div>
         </section>
       </div>
@@ -127,8 +127,8 @@ export const JeskolaCrossDelayEditor: React.FC<GeneratorEditorProps> = ({ config
               <span className="text-xs text-text-secondary">Dry Thru</span>
               <Button variant="default" size="sm" data-ui="button" aria-pressed={dryThru === 1} onClick={() => updateParam(0, dryThru === 1 ? 0 : 1)} className={`px-4 py-2 rounded-lg text-sm transition-all ${dryThru === 1 ? 'bg-accent-secondary/20 text-accent-secondary ring-1 ring-accent-secondary' : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'}`}>{dryThru === 1 ? 'ON' : 'OFF'}</Button>
             </div>
-            <Knob value={feedback} min={0} max={128} onChange={(v) => updateParam(6, Math.round(v))} label="Feedback" color="var(--color-accent-secondary)" formatValue={(v) => `${Math.round((v / 128) * 100)}%`} />
-            <Knob value={wetOut} min={0} max={128} onChange={(v) => updateParam(7, Math.round(v))} label="Wet" color="var(--color-accent-secondary)" formatValue={(v) => `${Math.round((v / 128) * 100)}%`} />
+            <Knob modulationLane="buzzmachine.parameters.6" value={feedback} min={0} max={128} onChange={(v) => updateParam(6, Math.round(v))} label="Feedback" color="var(--color-accent-secondary)" formatValue={(v) => `${Math.round((v / 128) * 100)}%`} />
+            <Knob modulationLane="buzzmachine.parameters.7" value={wetOut} min={0} max={128} onChange={(v) => updateParam(7, Math.round(v))} label="Wet" color="var(--color-accent-secondary)" formatValue={(v) => `${Math.round((v / 128) * 100)}%`} />
           </div>
         </section>
       </div>
@@ -169,23 +169,23 @@ export const JeskolaFreeverbEditor: React.FC<GeneratorEditorProps> = ({ config, 
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="var(--color-accent)" title="Reverb Character" />
           <div className="flex flex-wrap gap-3 items-end">
-            <Knob value={revTime} min={0} max={255} onChange={(v) => updateParam(0, Math.round(v))} label="Room Size" color="var(--color-accent)" formatValue={(v) => `${Math.round(v / 2.55)}%`} />
-            <Knob value={hiDamp} min={0} max={255} onChange={(v) => updateParam(1, Math.round(v))} label="Hi Damp" color="var(--color-accent)" formatValue={(v) => `${Math.round(v / 2.55)}%`} />
-            <Knob value={preDelay} min={0} max={255} onChange={(v) => updateParam(2, Math.round(v))} label="Pre-Delay" color="var(--color-accent)" formatValue={(v) => `${Math.round(v)}ms`} />
+            <Knob modulationLane="buzzmachine.parameters.0" value={revTime} min={0} max={255} onChange={(v) => updateParam(0, Math.round(v))} label="Room Size" color="var(--color-accent)" formatValue={(v) => `${Math.round(v / 2.55)}%`} />
+            <Knob modulationLane="buzzmachine.parameters.1" value={hiDamp} min={0} max={255} onChange={(v) => updateParam(1, Math.round(v))} label="Hi Damp" color="var(--color-accent)" formatValue={(v) => `${Math.round(v / 2.55)}%`} />
+            <Knob modulationLane="buzzmachine.parameters.2" value={preDelay} min={0} max={255} onChange={(v) => updateParam(2, Math.round(v))} label="Pre-Delay" color="var(--color-accent)" formatValue={(v) => `${Math.round(v)}ms`} />
           </div>
         </section>
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="var(--color-accent-secondary)" title="Filter" />
           <div className="flex flex-wrap gap-3 items-end">
-            <Knob value={lowCut} min={0} max={255} onChange={(v) => updateParam(3, Math.round(v))} label="Low Cut" color="var(--color-accent-secondary)" formatValue={(v) => `${Math.round(v / 2.55)}%`} />
-            <Knob value={hiCut} min={0} max={255} onChange={(v) => updateParam(4, Math.round(v))} label="Hi Cut" color="var(--color-accent-secondary)" formatValue={(v) => `${Math.round(v / 2.55)}%`} />
+            <Knob modulationLane="buzzmachine.parameters.3" value={lowCut} min={0} max={255} onChange={(v) => updateParam(3, Math.round(v))} label="Low Cut" color="var(--color-accent-secondary)" formatValue={(v) => `${Math.round(v / 2.55)}%`} />
+            <Knob modulationLane="buzzmachine.parameters.4" value={hiCut} min={0} max={255} onChange={(v) => updateParam(4, Math.round(v))} label="Hi Cut" color="var(--color-accent-secondary)" formatValue={(v) => `${Math.round(v / 2.55)}%`} />
           </div>
         </section>
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="var(--color-accent-secondary)" title="Output" />
           <div className="flex flex-wrap gap-3 items-end">
-            <Knob value={dryOut} min={0} max={255} onChange={(v) => updateParam(6, Math.round(v))} label="Dry" color="var(--color-accent-secondary)" formatValue={(v) => `${Math.round(v / 2.55)}%`} />
-            <Knob value={revOut} min={0} max={255} onChange={(v) => updateParam(5, Math.round(v))} label="Reverb" color="var(--color-accent-secondary)" formatValue={(v) => `${Math.round(v / 2.55)}%`} />
+            <Knob modulationLane="buzzmachine.parameters.6" value={dryOut} min={0} max={255} onChange={(v) => updateParam(6, Math.round(v))} label="Dry" color="var(--color-accent-secondary)" formatValue={(v) => `${Math.round(v / 2.55)}%`} />
+            <Knob modulationLane="buzzmachine.parameters.5" value={revOut} min={0} max={255} onChange={(v) => updateParam(5, Math.round(v))} label="Reverb" color="var(--color-accent-secondary)" formatValue={(v) => `${Math.round(v / 2.55)}%`} />
           </div>
         </section>
       </div>

@@ -66,7 +66,7 @@ export const RobHubbardControls: React.FC<RobHubbardControlsProps> = ({ config, 
       <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Sample" />
         <div className="flex gap-3 items-start flex-wrap">
-          <Knob value={config.sampleVolume} min={0} max={64} step={1}
+          <Knob modulationLane="robHubbard.sampleVolume" value={config.sampleVolume} min={0} max={64} step={1}
             onChange={(v) => upd('sampleVolume', Math.round(v))}
             label="Volume" color={knob}
             formatValue={(v) => Math.round(v).toString()} />
@@ -91,7 +91,7 @@ export const RobHubbardControls: React.FC<RobHubbardControlsProps> = ({ config, 
             onChange={(v) => upd('divider', Math.round(v))}
             label="Depth Divisor" color={knob}
             formatValue={(v) => Math.round(v).toString()} />
-          <Knob value={config.vibratoIdx} min={0} max={255} step={1}
+          <Knob modulationLane="robHubbard.vibratoIdx" value={config.vibratoIdx} min={0} max={255} step={1}
             onChange={(v) => upd('vibratoIdx', Math.round(v))}
             label="Start Index" color={knob}
             formatValue={(v) => Math.round(v).toString()} />

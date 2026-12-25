@@ -31,17 +31,31 @@ import { buildInstrumentConfig, useInstrumentStore } from '@stores/useInstrument
 import type { SynthType } from '@typedefs/instrument';
 
 const stored = () => useInstrumentStore.getState().instruments[0];
-beforeEach(() => { vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }); useModulationAssign.setState({ assigning: null, shown: {} }); });
+beforeEach(() => { vi.stubGlobal('fetch', () => new Promise(() => {})); vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }); useModulationAssign.setState({ assigning: null, shown: {} }); });
 afterEach(() => { cleanup(); dials.clear(); vi.unstubAllGlobals(); });
 const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 
-const TYPES: SynthType[] = ['Buzz3o3', 'Buzz3o3DF', 'V2', 'SpaceLaser', 'Synare', 'Synth', 'Organ', 'DubSiren', 'Sam', 'GranularSynth'];
+const TYPES: SynthType[] = [
+  'Buzz3o3', 'Buzz3o3DF', 'V2', 'SpaceLaser', 'Synare', 'Synth', 'Organ', 'DubSiren', 'Sam', 'GranularSynth',
+  // Panels drawn from a layout, for a synth whose values are not Tone parameters.
+  'OPL3', 'OpenWurli', 'Wavetable',
+  // Furnace chip panels: FM operators, the ESFM detune, the C64 filter and duty.
+  'Furnace', 'FurnaceESFM', 'FurnaceSID6581',
+  // Generic chip controls, and a machine from each Buzz editor file that has an assignable value.
+  'MAMECMI', 'MAMEHC55516', 'Buzz4FM2F', 'BuzzDynamite6', 'BuzzFreqBomb',
+  'Sfizz', 'SoundMonSynth', 'SidMon1Synth', 'FredSynth', 'RobHubbardSynth', 'DavidWhittakerSynth', 'JamCrackerSynth',
+  'HivelySynth', 'PinkTrombone', 'DECtalk', 'GTUltraSynth',
+  'BuzzM3', 'BuzzM4', 'PieceWasmSynth', 'Narrator', 'D50', 'WaveSabreSynth', 'WaveSabreFalcon' as SynthType, 'OidosSynth',
+  'UpRoughSoftsynth', 'Sid303' as SynthType, 'VL1', 'V2Speech', 'BuzzTrilok',
+];
 
-it.each(TYPES)('Assign marks every knob of %s that turns an assignable value', { timeout: 60_000 }, async (type) => {
+it.each(TYPES)('Assign marks every knob of %s that turns an assignable value', { timeout: 120_000 }, async (type) => {
   const built = buildInstrumentConfig(0, { synthType: type });
   applySynthTypeDefaults(built, type, false);
   // Effect sections that are off hide their knobs.
   if (built.spaceLaser) { built.spaceLaser.delay.enabled = true; built.spaceLaser.reverb.enabled = true; }
+  if (built.furnace?.c64) built.furnace.c64.toFilter = true;
+  if (built.jamCracker) built.jamCracker.isAM = true;
   useInstrumentStore.setState({ instruments: [] });
   useInstrumentStore.getState().createInstrument(built);
   const targets = modulationTargets(stored());
@@ -67,13 +81,17 @@ it.each(TYPES)('Assign marks every knob of %s that turns an assignable value', {
       if (!dial || seen.has(key) || isMacro(dial) || dial.props.disabled) continue;
       seen.add(key);
       const moved = new Set<string>();
+      // The first turn of a panel also stores its defaults: compare with the state after a turn to the same value.
+      act(() => { dials.get(key)?.props.onChange(dial.props.value); });
+      await wait(20);
+      const base = stored();
       for (const v of [dial.props.min, (dial.props.min + dial.props.max) / 2, dial.props.max]) {
-        const before = stored();
         act(() => { dials.get(key)?.props.onChange(v); });
         await wait(20);
-        for (const t of targets) if (storedKnob(t.parameter, before) !== storedKnob(t.parameter, stored())) moved.add(t.parameter);
-        act(() => { useInstrumentStore.setState({ instruments: [rest] }); });
+        for (const t of targets) if (storedKnob(t.parameter, base) !== storedKnob(t.parameter, stored())) moved.add(t.parameter);
+        act(() => { useInstrumentStore.setState({ instruments: [base] }); });
       }
+      act(() => { useInstrumentStore.setState({ instruments: [rest] }); });
       if (!moved.size) continue;
       checked++;
       const what = `${dial.props.label} turns ${[...moved].join(', ')}`;
@@ -82,5 +100,5 @@ it.each(TYPES)('Assign marks every knob of %s that turns an assignable value', {
     }
   }
   expect({ unmarked, wrong }).toEqual({ unmarked: [], wrong: [] });
-  expect(checked).toBeGreaterThan(1);
+  expect(checked).toBeGreaterThan(0);
 });

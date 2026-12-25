@@ -96,10 +96,10 @@ export const SfizzControls: React.FC<SfizzControlsProps> = ({ config, onChange, 
       <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-warning/20">
         <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-warning">Output</h3>
         <div className="flex flex-wrap gap-4 justify-center">
-          <Knob label="Volume" value={merged.volume} min={0} max={1} defaultValue={0.8} onChange={(v) => updateParam('volume', v)} color="var(--color-accent-secondary)" />
-          <Knob label="Pan" value={merged.pan} min={-1} max={1} defaultValue={0} onChange={(v) => updateParam('pan', v)} color="var(--color-accent-secondary)" />
-          <Knob label="Polyphony" value={merged.polyphony} min={1} max={256} defaultValue={64} onChange={(v) => updateParam('polyphony', Math.round(v))} color="var(--color-accent-secondary)" />
-          <Knob label="Transpose" value={merged.transpose} min={-24} max={24} defaultValue={0} onChange={(v) => updateParam('transpose', Math.round(v))} color="var(--color-accent-secondary)" unit="st" />
+          <Knob modulationLane="sfizz.volume" label="Volume" value={merged.volume} min={0} max={1} defaultValue={0.8} onChange={(v) => updateParam('volume', v)} color="var(--color-accent-secondary)" />
+          <Knob modulationLane="sfizz.pan" label="Pan" value={merged.pan} min={-1} max={1} defaultValue={0} onChange={(v) => updateParam('pan', v)} color="var(--color-accent-secondary)" />
+          <Knob modulationLane="sfizz.polyphony" label="Polyphony" value={merged.polyphony} min={1} max={256} defaultValue={64} onChange={(v) => updateParam('polyphony', Math.round(v))} color="var(--color-accent-secondary)" />
+          <Knob modulationLane="sfizz.transpose" label="Transpose" value={merged.transpose} min={-24} max={24} defaultValue={0} onChange={(v) => updateParam('transpose', Math.round(v))} color="var(--color-accent-secondary)" unit="st" />
         </div>
       </div>
 
@@ -107,11 +107,11 @@ export const SfizzControls: React.FC<SfizzControlsProps> = ({ config, onChange, 
       <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-warning/20">
         <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-warning">Performance</h3>
         <div className="flex flex-wrap gap-4 justify-center">
-          <Knob label="Mod Wheel" value={merged.modWheel} min={0} max={1} defaultValue={0} onChange={(v) => updateParam('modWheel', v)} color="var(--color-accent-secondary)" />
-          <Knob label="Expression" value={merged.expression} min={0} max={1} defaultValue={1} onChange={(v) => updateParam('expression', v)} color="var(--color-accent-secondary)" />
-          <Knob label="Pitch Bend" value={merged.pitchBend} min={-1} max={1} defaultValue={0} onChange={(v) => updateParam('pitchBend', v)} color="var(--color-accent-secondary)" />
-          <Knob label="Reverb" value={merged.reverbSend} min={0} max={1} defaultValue={0.2} onChange={(v) => updateParam('reverbSend', v)} color="var(--color-accent)" />
-          <Knob label="Chorus" value={merged.chorusSend} min={0} max={1} defaultValue={0} onChange={(v) => updateParam('chorusSend', v)} color="var(--color-accent)" />
+          <Knob modulationLane="sfizz.modWheel" label="Mod Wheel" value={merged.modWheel} min={0} max={1} defaultValue={0} onChange={(v) => updateParam('modWheel', v)} color="var(--color-accent-secondary)" />
+          <Knob modulationLane="sfizz.expression" label="Expression" value={merged.expression} min={0} max={1} defaultValue={1} onChange={(v) => updateParam('expression', v)} color="var(--color-accent-secondary)" />
+          <Knob modulationLane="sfizz.pitchBend" label="Pitch Bend" value={merged.pitchBend} min={-1} max={1} defaultValue={0} onChange={(v) => updateParam('pitchBend', v)} color="var(--color-accent-secondary)" />
+          <Knob modulationLane="sfizz.reverbSend" label="Reverb" value={merged.reverbSend} min={0} max={1} defaultValue={0.2} onChange={(v) => updateParam('reverbSend', v)} color="var(--color-accent)" />
+          <Knob modulationLane="sfizz.chorusSend" label="Chorus" value={merged.chorusSend} min={0} max={1} defaultValue={0} onChange={(v) => updateParam('chorusSend', v)} color="var(--color-accent)" />
         </div>
       </div>
 

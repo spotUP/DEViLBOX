@@ -394,6 +394,7 @@ export const JamCrackerControls: React.FC<JamCrackerControlsProps> = ({
         {config.isAM && (
           <div className="flex flex-col items-center gap-1">
             <Knob
+              modulationLane="jamCracker.phaseDelta"
               value={config.phaseDelta / 255}
               onChange={(v) => updateParam('phaseDelta', Math.round(v * 255))}
               size="md"

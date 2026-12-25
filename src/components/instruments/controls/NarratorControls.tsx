@@ -93,9 +93,9 @@ export const NarratorControls: React.FC<NarratorControlsProps> = ({ config, onCh
       </div>
 
       <div className={`p-2 rounded-lg border ${panelBg} flex flex-wrap items-end gap-4`} style={panelStyle}>
-        <Knob value={config.pitch} min={65} max={320} onChange={(v) => set({ pitch: Math.round(v) })} label="Pitch" unit="Hz" color={knobColor} />
-        <Knob value={config.rate} min={40} max={400} onChange={(v) => set({ rate: Math.round(v) })} label="Rate" unit="WPM" color={knobColor} />
-        <Knob value={config.sampfreq} min={5000} max={28000} onChange={(v) => set({ sampfreq: Math.round(v) })} label="Sample Rate" unit="Hz" color={knobColor} />
+        <Knob modulationLane="narrator.pitch" value={config.pitch} min={65} max={320} onChange={(v) => set({ pitch: Math.round(v) })} label="Pitch" unit="Hz" color={knobColor} />
+        <Knob modulationLane="narrator.rate" value={config.rate} min={40} max={400} onChange={(v) => set({ rate: Math.round(v) })} label="Rate" unit="WPM" color={knobColor} />
+        <Knob modulationLane="narrator.sampfreq" value={config.sampfreq} min={5000} max={28000} onChange={(v) => set({ sampfreq: Math.round(v) })} label="Sample Rate" unit="Hz" color={knobColor} />
         <div className="flex flex-col gap-1">
           <span className="text-[10px] font-mono text-text-muted">Sex</span>
           <CustomSelect value={String(config.sex)} options={SEX_OPTIONS} onChange={(v) => {

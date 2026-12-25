@@ -207,7 +207,7 @@ export function renderAllSections(
     <div key="output">
       <SectionHeader tone="secondary" title="Output" />
       <div className="grid grid-cols-2 gap-3">
-        <Knob value={instrument.volume} min={-60} max={0}
+        <Knob modulationLane="mixer.volume" value={instrument.volume} min={-60} max={0}
           onChange={(v) => onChange({ volume: v })}
           label="Volume" unit="dB" tone="secondary" />
         <Knob value={instrument.pan} min={-100} max={100}
@@ -639,6 +639,7 @@ function renderOutputTab(
 
         <div className="grid grid-cols-2 gap-3">
           <Knob
+            modulationLane="mixer.volume"
             value={instrument.volume}
             min={-60}
             max={0}

@@ -84,6 +84,7 @@ export const DavidWhittakerControls: React.FC<DavidWhittakerControlsProps> = ({
           <SectionLabel color={accent} label="Volume & Tuning" />
           <div className="flex items-start gap-3">
             <Knob
+              modulationLane="davidWhittaker.defaultVolume"
               value={config.defaultVolume ?? 64}
               min={0} max={64} step={1}
               onChange={(v) => upd('defaultVolume', Math.round(v))}
@@ -118,6 +119,7 @@ export const DavidWhittakerControls: React.FC<DavidWhittakerControlsProps> = ({
           <SectionLabel color={accent} label="Vibrato" />
           <div className="flex gap-4">
             <Knob
+              modulationLane="davidWhittaker.vibratoSpeed"
               value={config.vibratoSpeed ?? 0}
               min={0} max={255} step={1}
               onChange={(v) => upd('vibratoSpeed', Math.round(v))}
@@ -125,6 +127,7 @@ export const DavidWhittakerControls: React.FC<DavidWhittakerControlsProps> = ({
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
+              modulationLane="davidWhittaker.vibratoDepth"
               value={config.vibratoDepth ?? 0}
               min={0} max={255} step={1}
               onChange={(v) => upd('vibratoDepth', Math.round(v))}

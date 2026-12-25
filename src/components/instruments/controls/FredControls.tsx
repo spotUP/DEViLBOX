@@ -145,41 +145,41 @@ export const FredControls: React.FC<FredControlsProps> = ({ config, onChange, ua
         </div>
         <div className="grid grid-cols-4 gap-3 mb-3">
           <div className="flex flex-col items-center gap-2">
-            <Knob value={config.attackVol} min={0} max={64} step={1}
+            <Knob modulationLane="fred.attackVol" value={config.attackVol} min={0} max={64} step={1}
               onChange={(v) => void updWithChipRam('attackVol', Math.round(v), async (ed, base) => { await ed.writeU8(base + 16, Math.round(v)); })}
               label="Atk Vol" color={knob}
               formatValue={(v) => Math.round(v).toString()} />
-            <Knob value={config.attackSpeed} min={1} max={255} step={1}
+            <Knob modulationLane="fred.attackSpeed" value={config.attackSpeed} min={1} max={255} step={1}
               onChange={(v) => void updWithChipRam('attackSpeed', Math.round(v), async (ed, base) => { await ed.writeU8(base + 15, Math.round(v)); })}
               label="Atk Spd" color={knob}
               formatValue={(v) => Math.round(v).toString()} />
           </div>
           <div className="flex flex-col items-center gap-2">
-            <Knob value={config.decayVol} min={0} max={64} step={1}
+            <Knob modulationLane="fred.decayVol" value={config.decayVol} min={0} max={64} step={1}
               onChange={(v) => void updWithChipRam('decayVol', Math.round(v), async (ed, base) => { await ed.writeU8(base + 18, Math.round(v)); })}
               label="Dec Vol" color={knob}
               formatValue={(v) => Math.round(v).toString()} />
-            <Knob value={config.decaySpeed} min={1} max={255} step={1}
+            <Knob modulationLane="fred.decaySpeed" value={config.decaySpeed} min={1} max={255} step={1}
               onChange={(v) => void updWithChipRam('decaySpeed', Math.round(v), async (ed, base) => { await ed.writeU8(base + 17, Math.round(v)); })}
               label="Dec Spd" color={knob}
               formatValue={(v) => Math.round(v).toString()} />
           </div>
           <div className="flex flex-col items-center gap-2">
-            <Knob value={config.sustainTime} min={0} max={255} step={1}
+            <Knob modulationLane="fred.sustainTime" value={config.sustainTime} min={0} max={255} step={1}
               onChange={(v) => void updWithChipRam('sustainTime', Math.round(v), async (ed, base) => { await ed.writeU8(base + 19, Math.round(v)); })}
               label="Sus Time" color={knob}
               formatValue={(v) => Math.round(v).toString()} />
-            <Knob value={config.envelopeVol} min={0} max={64} step={1}
+            <Knob modulationLane="fred.envelopeVol" value={config.envelopeVol} min={0} max={64} step={1}
               onChange={(v) => void updWithChipRam('envelopeVol', Math.round(v), async (ed, base) => { await ed.writeU8(base + 14, Math.round(v)); })}
               label="Init Vol" color={knob}
               formatValue={(v) => Math.round(v).toString()} />
           </div>
           <div className="flex flex-col items-center gap-2">
-            <Knob value={config.releaseVol} min={0} max={64} step={1}
+            <Knob modulationLane="fred.releaseVol" value={config.releaseVol} min={0} max={64} step={1}
               onChange={(v) => void updWithChipRam('releaseVol', Math.round(v), async (ed, base) => { await ed.writeU8(base + 21, Math.round(v)); })}
               label="Rel Vol" color={knob}
               formatValue={(v) => Math.round(v).toString()} />
-            <Knob value={config.releaseSpeed} min={1} max={255} step={1}
+            <Knob modulationLane="fred.releaseSpeed" value={config.releaseSpeed} min={1} max={255} step={1}
               onChange={(v) => void updWithChipRam('releaseSpeed', Math.round(v), async (ed, base) => { await ed.writeU8(base + 20, Math.round(v)); })}
               label="Rel Spd" color={knob}
               formatValue={(v) => Math.round(v).toString()} />
@@ -189,7 +189,7 @@ export const FredControls: React.FC<FredControlsProps> = ({ config, onChange, ua
       <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Relative Tuning" />
         <div className="flex items-center gap-4">
-          <Knob value={config.relative} min={256} max={4096} step={1}
+          <Knob modulationLane="fred.relative" value={config.relative} min={256} max={4096} step={1}
             onChange={(v) => void updWithChipRam('relative', Math.round(v), async (ed, base) => { await ed.writeU16(base + 8, Math.round(v)); })}
             label="Relative" color={knob} size="md"
             formatValue={(v) => Math.round(v).toString()} />
@@ -228,11 +228,11 @@ export const FredControls: React.FC<FredControlsProps> = ({ config, onChange, ua
       <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="PWM Modulation" />
         <div className="flex flex-wrap gap-3">
-          <Knob value={config.pulseSpeed} min={1} max={255} step={1}
+          <Knob modulationLane="fred.pulseSpeed" value={config.pulseSpeed} min={1} max={255} step={1}
             onChange={(v) => void updWithChipRam('pulseSpeed', Math.round(v), async (ed, base) => { await ed.writeU8(base + 42, Math.round(v)); })}
             label="Speed" color={knob}
             formatValue={(v) => Math.round(v).toString()} />
-          <Knob value={config.pulseDelay} min={0} max={255} step={1}
+          <Knob modulationLane="fred.pulseDelay" value={config.pulseDelay} min={0} max={255} step={1}
             onChange={(v) => void updWithChipRam('pulseDelay', Math.round(v), async (ed, base) => { await ed.writeU8(base + 45, Math.round(v)); })}
             label="Delay" color={knob}
             formatValue={(v) => Math.round(v).toString()} />
@@ -301,15 +301,15 @@ export const FredControls: React.FC<FredControlsProps> = ({ config, onChange, ua
       <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Vibrato" />
         <div className="flex gap-4">
-          <Knob value={config.vibratoDelay} min={0} max={255} step={1}
+          <Knob modulationLane="fred.vibratoDelay" value={config.vibratoDelay} min={0} max={255} step={1}
             onChange={(v) => void updWithChipRam('vibratoDelay', Math.round(v), async (ed, base) => { await ed.writeU8(base + 10, Math.round(v)); })}
             label="Delay" color={knob} size="md"
             formatValue={(v) => Math.round(v).toString()} />
-          <Knob value={config.vibratoSpeed} min={0} max={63} step={1}
+          <Knob modulationLane="fred.vibratoSpeed" value={config.vibratoSpeed} min={0} max={63} step={1}
             onChange={(v) => void updWithChipRam('vibratoSpeed', Math.round(v), async (ed, base) => { await ed.writeU8(base + 12, Math.round(v)); })}
             label="Speed" color={knob} size="md"
             formatValue={(v) => Math.round(v).toString()} />
-          <Knob value={config.vibratoDepth} min={0} max={63} step={1}
+          <Knob modulationLane="fred.vibratoDepth" value={config.vibratoDepth} min={0} max={63} step={1}
             onChange={(v) => void updWithChipRam('vibratoDepth', Math.round(v), async (ed, base) => { await ed.writeU8(base + 13, Math.round(v)); })}
             label="Depth" color={knob} size="md"
             formatValue={(v) => Math.round(v).toString()} />

@@ -540,6 +540,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
                   hasFeedback={operatorNumber === FM_FEEDBACK_OPERATOR && (esfmOperators ? esfmOperators[0].modIn : config.feedback) > 0}
                   isSelected={selectedOp === operatorNumber}
                   paramKeyPrefix={storageIndex === 0 ? 'furnace.op1' : undefined}
+                  storedPath={`furnace.operators.${storageIndex}`}
                 />
               );
             })}
@@ -816,6 +817,8 @@ interface OperatorCardProps {
   isSelected?: boolean;
   /** MIDI parameter key prefix, set only for the operator the parameter router maps. */
   paramKeyPrefix?: string;
+  /** Where the config stores this operator; names its knobs for the modulation chooser. */
+  storedPath: string;
 }
 
 type FmNumericParameter = Exclude<FmOperatorParameter, 'am' | 'vib' | 'sus' | 'ksr' | 'egt'>;
@@ -866,13 +869,14 @@ interface OperatorKnobProps {
   tone: ControlTone;
   onUpdate: (u: Partial<FurnaceOperatorConfig>) => void;
   paramKeyPrefix?: string;
+  storedPath: string;
   formatValue?: (value: number) => string;
   /** For a chip that uses the field for something else than its name says. */
   label?: string;
 }
 
 const OperatorKnob: React.FC<OperatorKnobProps> = ({
-  parameter, value, min, max, tone, onUpdate, paramKeyPrefix, formatValue = formatInteger,
+  parameter, value, min, max, tone, onUpdate, paramKeyPrefix, storedPath, formatValue = formatInteger,
   label = FM_OPERATOR_PARAMETER_LABELS[parameter],
 }) => {
   const suffix = OPERATOR_PARAM_KEY_SUFFIX[parameter];
@@ -888,6 +892,7 @@ const OperatorKnob: React.FC<OperatorKnobProps> = ({
         size="sm"
         tone={tone}
         paramKey={paramKeyPrefix && suffix ? `${paramKeyPrefix}${suffix}` : undefined}
+        modulationLane={`${storedPath}.${parameter}`}
         formatValue={formatValue}
       />
     </div>
@@ -918,13 +923,13 @@ const LEVEL_FOLLOWS_VOLUME_OPTIONS = [
 ];
 
 const OperatorCard: React.FC<OperatorCardProps> = ({
-  operatorNumber, op, onUpdate, ranges, isCarrier, hasFeedback, isSelected, paramKeyPrefix,
+  operatorNumber, op, onUpdate, ranges, isCarrier, hasFeedback, isSelected, paramKeyPrefix, storedPath,
 }) => {
   const border = isSelected
     ? 'border-accent-highlight'
     : isCarrier ? 'border-accent-primary/40' : 'border-dark-border';
   const roleTone: ControlTone = isCarrier ? 'primary' : 'secondary';
-  const knob = { onUpdate, paramKeyPrefix };
+  const knob = { onUpdate, paramKeyPrefix, storedPath };
   // OPL, OPLL and ESFM: the chips whose ksl field is key scale level (on OPZ it is the envelope shift).
   const isOplFamily = ranges.ksl !== undefined && !ranges.isOPZ;
   const isOPLL = ranges.opCount === 2;
@@ -1750,7 +1755,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
             <Settings size={16} className="text-accent-highlight" />
             <h3 className="font-mono text-xs font-bold text-text-primary uppercase">Pulse Width</h3>
           </div>
-          <Knob label="DUTY" value={c64.duty} min={0} max={4095}
+          <Knob modulationLane="furnace.c64.duty" label="DUTY" value={c64.duty} min={0} max={4095}
             onChange={(v) => updateC64({ duty: Math.round(v) })}
             size="md" color="#22d3ee" formatValue={(v) => String(Math.round(v))} />
         </div>
@@ -1807,10 +1812,10 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
 
           {c64.toFilter && (
             <>
-              <Knob label="CUT" value={c64.filterCutoff ?? 1024} min={0} max={2047}
+              <Knob modulationLane="furnace.c64.filterCutoff" label="CUT" value={c64.filterCutoff ?? 1024} min={0} max={2047}
                 onChange={(v) => updateC64({ filterCutoff: Math.round(v) })}
                 size="sm" color="#a855f7" formatValue={(v) => String(Math.round(v))} />
-              <Knob label="RES" value={c64.filterResonance ?? 0} min={0} max={15}
+              <Knob modulationLane="furnace.c64.filterResonance" label="RES" value={c64.filterResonance ?? 0} min={0} max={15}
                 onChange={(v) => updateC64({ filterResonance: Math.round(v) })}
                 size="sm" color="#c084fc" formatValue={(v) => String(Math.round(v))} />
 
@@ -2308,7 +2313,7 @@ const ESFMPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
                 <Knob label="Semitones" value={op.ct} min={-24} max={24}
                   onChange={(v) => updateESFMOp(idx, { ct: Math.round(v) })}
                   size="sm" tone="highlight" formatValue={formatSignedValue} />
-                <Knob label="Detune" value={op.dt} min={-128} max={127}
+                <Knob modulationLane={`furnace.esfm.operators.${idx}.dt`} label="Detune" value={op.dt} min={-128} max={127}
                   onChange={(v) => updateESFMOp(idx, { dt: Math.round(v) })}
                   size="sm" tone="highlight" formatValue={formatSignedValue} />
               </>

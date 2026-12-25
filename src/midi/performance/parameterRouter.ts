@@ -1425,6 +1425,14 @@ const inKnobRange = ({ min, max }: KnobLane, stored: number): number => Math.max
 const laneValueOf = ({ valueAt, transform = (v: number) => v }: ConfigRoute, stored: number): number =>
   normalizedFor(valueAt ? (v) => Number(valueAt(v, stored)) : transform, stored);
 
+/** The config path a turn of this lane is stored under, e.g. `sidMon1.finetune`; null when no named place holds it. */
+export function storedPathOfLane(param: string, config: InstrumentConfig): string | null {
+  const own = knobLane(config, param);
+  if (own) return own.path.join('.');
+  const route = routeOf(param, config)?.route ?? PARAMETER_ROUTES[withoutPrefix(param)];
+  return route?.type === 'config' ? route.path : null;
+}
+
 /** The 0-1 lane value of an instrument knob as it is stored now; null when the config holds no such knob. */
 export function knobValue(param: string, config: InstrumentConfig): number | null {
   if (param.startsWith(MACRO_PREFIX)) {

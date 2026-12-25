@@ -485,13 +485,13 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
       <div className="flex flex-col gap-1 min-w-0 min-h-0 overflow-y-auto">
       <Section title="Envelope">
         <div className="flex items-center gap-2">
-          <Knob label="Attack" value={ad >> 4} min={0} max={15} step={1} size="xs"
+          <Knob label="Attack" modulationLane="gtultra.attack" value={ad >> 4} min={0} max={15} step={1} size="xs"
             formatValue={(v) => `${ATTACK_MS[Math.round(v)]} ms`} onChange={(v) => writeNibble('ad', true, Math.round(v))} />
-          <Knob label="Decay" value={ad & 15} min={0} max={15} step={1} size="xs"
+          <Knob label="Decay" modulationLane="gtultra.decay" value={ad & 15} min={0} max={15} step={1} size="xs"
             formatValue={(v) => `${DECAY_MS[Math.round(v)]} ms`} onChange={(v) => writeNibble('ad', false, Math.round(v))} />
-          <Knob label="Sustain" value={sr >> 4} min={0} max={15} step={1} size="xs"
+          <Knob label="Sustain" modulationLane="gtultra.sustain" value={sr >> 4} min={0} max={15} step={1} size="xs"
             formatValue={(v) => `${Math.round(v * 100 / 15)} %`} onChange={(v) => writeNibble('sr', true, Math.round(v))} />
-          <Knob label="Release" value={sr & 15} min={0} max={15} step={1} size="xs"
+          <Knob label="Release" modulationLane="gtultra.release" value={sr & 15} min={0} max={15} step={1} size="xs"
             formatValue={(v) => `${DECAY_MS[Math.round(v)]} ms`} onChange={(v) => writeNibble('sr', false, Math.round(v))} />
           <svg data-lcd viewBox="0 0 100 42" className="flex-1 min-w-16 h-10 bg-dark-bg border border-dark-border rounded">
             <polyline points={env} fill="none" stroke={plotInk('var(--color-accent)')} strokeWidth={1.5} />
@@ -625,9 +625,9 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
 
       <Section title="Timing">
         <div className="flex flex-wrap items-center gap-2">
-          <Knob label="Gate Timer" value={gatetimer & 0x3F} min={1} max={63} step={1} size="xs"
+          <Knob label="Gate Timer" modulationLane="gtUltra.gatetimer" value={gatetimer & 0x3F} min={1} max={63} step={1} size="xs"
             formatValue={(v) => `${Math.round(v)} frames`} onChange={(v) => writeGateTimer(0x3F, Math.round(v))} />
-          <Knob label="Vibrato Delay" value={inst.vibdelay} min={0} max={255} step={1} size="xs"
+          <Knob label="Vibrato Delay" modulationLane="gtUltra.vibdelay" value={inst.vibdelay} min={0} max={255} step={1} size="xs"
             formatValue={(v) => `${Math.round(v)} frames`} onChange={(v) => adapter.writeInstrument({ vibdelay: Math.round(v) })} />
           <div className="flex flex-col gap-1">
             <InlineToggle label="Hard Restart" value={(gatetimer & GT_GATETIMER_NO_HARDRESTART) === 0}

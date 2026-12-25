@@ -183,11 +183,11 @@ export const SidMon1Controls: React.FC<SidMon1ControlsProps> = ({ config, onChan
       <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
         <SectionLabel color={accent} label="Phase Oscillator" />
         <div className="flex gap-4 items-center">
-          <Knob value={config.phaseShift ?? 0} min={0} max={255} step={1}
+          <Knob modulationLane="sidmon1.phaseShift" value={config.phaseShift ?? 0} min={0} max={255} step={1}
             onChange={(v) => updU8WithChipRam('phaseShift', Math.round(v), 28)}
             label="Phase Shift" color={knob}
             formatValue={(v) => Math.round(v).toString()} />
-          <Knob value={config.phaseSpeed ?? 0} min={0} max={255} step={1}
+          <Knob modulationLane="sidmon1.phaseSpeed" value={config.phaseSpeed ?? 0} min={0} max={255} step={1}
             onChange={(v) => updU8WithChipRam('phaseSpeed', Math.round(v), 29)}
             label="Phase Speed" color={knob}
             formatValue={(v) => Math.round(v).toString()} />
@@ -199,7 +199,7 @@ export const SidMon1Controls: React.FC<SidMon1ControlsProps> = ({ config, onChan
       <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
         <SectionLabel color={accent} label="Tuning" />
         <div className="flex gap-4 items-center">
-          <Knob value={config.finetune ?? 0} min={0} max={1005} step={67}
+          <Knob modulationLane="sidmon1.finetune" value={config.finetune ?? 0} min={0} max={1005} step={67}
             onChange={(v) => {
               const steps = Math.round(v / 67);
               const newVal = steps * 67;
@@ -211,7 +211,7 @@ export const SidMon1Controls: React.FC<SidMon1ControlsProps> = ({ config, onChan
             }}
             label="Finetune" color={knob}
             formatValue={(v) => `${Math.round(v / 67)}/15`} />
-          <Knob value={config.pitchFall ?? 0} min={-128} max={127} step={1}
+          <Knob modulationLane="sidmon1.pitchFall" value={config.pitchFall ?? 0} min={-128} max={127} step={1}
             onChange={(v) => {
               const val = Math.round(v);
               upd('pitchFall', val);

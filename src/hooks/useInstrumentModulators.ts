@@ -1,5 +1,5 @@
 /** What the macro and modulator strip reads. Edits go through @stores/instrumentModulators. */
-import { toneParameterAtPath } from '@engine/tone/toneParameterPath';
+import { isToneParameterSynth, toneParameterAtPath } from '@engine/tone/toneParameterPath';
 import { useEffect, useRef } from 'react';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import type { InstrumentModulators } from '@typedefs/instrument/modulators';
@@ -8,6 +8,7 @@ import { modulatorsOf } from '@stores/instrumentModulators';
 import { subscribeModulation } from '@engine/modulation/modulationRuntime';
 import { readModulation, storedKnob, type ModulationReading } from '@engine/modulation/modulationState';
 import { getNKSParametersForSynth, knobPageOf } from '@/midi/performance/synthParameterMaps';
+import { storedPathOfLane } from '@/midi/performance/parameterRouter';
 
 /** The four macros, the modulators and the routes; an instrument that has none yet shows four empty macros. */
 export function useInstrumentModulators(instrumentId: number): InstrumentModulators {
@@ -50,8 +51,15 @@ export function modulationTargets(instrument: InstrumentConfig): Array<{ paramet
 export function useKnobLanes(instrumentId: number | undefined): (path: string) => { parameter: string; name: string } | null {
   const instrument = useInstrumentStore((s) => (instrumentId === undefined ? undefined : s.instruments.find((i) => i.id === instrumentId)));
   const targets = instrument ? modulationTargets(instrument) : [];
+  const byPath = new Map<string | null, { parameter: string; name: string }>();
+  if (instrument && !isToneParameterSynth(instrument.synthType)) {
+    for (const target of targets) {
+      const path = storedPathOfLane(target.parameter, instrument);
+      if (!byPath.has(path)) byPath.set(path, target);
+    }
+  }
   return (path) => {
     const lane = instrument && toneParameterAtPath(instrument.synthType, path);
-    return targets.find((t) => t.parameter === lane) ?? null;
+    return (lane ? targets.find((t) => t.parameter === lane) : byPath.get(path)) ?? null;
   };
 }

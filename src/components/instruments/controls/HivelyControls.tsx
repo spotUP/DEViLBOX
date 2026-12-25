@@ -213,7 +213,7 @@ export const HivelyControls: React.FC<HivelyControlsProps> = ({
 
         <ParamSection title="Filter Modulation">
           <div className={knobRow}>
-            <Knob value={config.filterLowerLimit} min={0} max={127} step={1}
+            <Knob modulationLane="hively.filterLowerLimit" value={config.filterLowerLimit} min={0} max={127} step={1}
               onChange={(v) => updateParam('filterLowerLimit', Math.round(v))}
               label="Lower Limit" color={knobColor} size="sm" formatValue={fmt} />
             <Knob paramKey="hively.filterUpper" value={config.filterUpperLimit} min={0} max={63} step={1}

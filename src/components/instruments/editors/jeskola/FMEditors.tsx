@@ -46,6 +46,7 @@ export const MadBrain4FM2FEditor: React.FC<GeneratorEditorProps> = ({ config, on
           <SectionHeader color="var(--color-accent-secondary)" title="FM Routing" />
           <div className="flex justify-center">
             <Knob
+              modulationLane="buzzmachine.parameters.0"
               value={routing}
               min={1}
               max={15}
@@ -75,6 +76,7 @@ export const MadBrain4FM2FEditor: React.FC<GeneratorEditorProps> = ({ config, on
           </div>
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
+              modulationLane="buzzmachine.parameters.2"
               value={osc4Freq}
               min={0}
               max={32}
@@ -84,6 +86,7 @@ export const MadBrain4FM2FEditor: React.FC<GeneratorEditorProps> = ({ config, on
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.3"
               value={osc4Fine}
               min={0}
               max={0xFE}
@@ -94,6 +97,7 @@ export const MadBrain4FM2FEditor: React.FC<GeneratorEditorProps> = ({ config, on
               formatValue={(v) => `${Math.round(v - 127)}`}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.4"
               value={osc4Vol}
               min={0}
               max={64}
@@ -150,6 +154,7 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
           <SectionHeader color="var(--color-warning)" title="Pitch" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
+              modulationLane="buzzmachine.parameters.0"
               value={coarse}
               min={1}
               max={0xFF}
@@ -160,6 +165,7 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
               formatValue={(v) => `${Math.round(v - 128)}`}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.1"
               value={fine}
               min={1}
               max={0xFF}
@@ -177,6 +183,7 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
           <SectionHeader color="var(--color-warning)" title="Envelope" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
+              modulationLane="buzzmachine.parameters.3"
               value={attack}
               min={0}
               max={0xFE}
@@ -187,6 +194,7 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.4"
               value={decay}
               min={1}
               max={0xFF}
@@ -197,6 +205,7 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.6"
               value={release}
               min={1}
               max={0xFFFF}
@@ -207,6 +216,7 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.2"
               value={amp}
               min={1}
               max={0xFF}
@@ -310,6 +320,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
           </div>
           <div className="flex justify-center">
             <Knob
+              modulationLane="buzzmachine.parameters.1"
               value={pw1}
               min={0}
               max={127}
@@ -344,6 +355,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
           </div>
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
+              modulationLane="buzzmachine.parameters.3"
               value={pw2}
               min={0}
               max={127}
@@ -354,6 +366,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
               formatValue={(v) => `${Math.round(v / 1.27)}%`}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.6"
               value={semiDetune}
               min={0}
               max={127}
@@ -365,6 +378,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
               formatValue={(v) => `${Math.round(v - 64)}`}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.7"
               value={fineDetune}
               min={0}
               max={127}
@@ -400,6 +414,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
           </div>
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
+              modulationLane="buzzmachine.parameters.4"
               value={mix}
               min={0}
               max={127}
@@ -410,6 +425,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
               formatValue={(v) => `${Math.round(v / 1.27)}%`}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.8"
               value={glide}
               min={0}
               max={127}
@@ -432,6 +448,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
               />
             </div>
             <Knob
+              modulationLane="buzzmachine.parameters.10"
               value={subOscVol}
               min={0}
               max={127}
@@ -546,6 +563,7 @@ export const MakkM4Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
             <div className="space-y-3">
               <label className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Osc 1 Wave</label>
               <Knob
+                modulationLane="buzzmachine.parameters.0"
                 value={osc1Wave}
                 min={0}
                 max={127}
@@ -558,6 +576,7 @@ export const MakkM4Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
             <div className="space-y-3">
               <label className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Osc 2 Wave</label>
               <Knob
+                modulationLane="buzzmachine.parameters.1"
                 value={osc2Wave}
                 min={0}
                 max={127}
@@ -571,6 +590,7 @@ export const MakkM4Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
 
           <div className="flex flex-wrap gap-3 items-end mt-6">
             <Knob
+              modulationLane="buzzmachine.parameters.2"
               value={mix}
               min={0}
               max={127}
@@ -580,6 +600,7 @@ export const MakkM4Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
               formatValue={(v) => `${Math.round(v / 1.27)}%`}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.3"
               value={detune}
               min={0}
               max={127}
@@ -590,6 +611,7 @@ export const MakkM4Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
               formatValue={(v) => `${Math.round(v - 64)}`}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.5"
               value={glide}
               min={0}
               max={127}
@@ -606,6 +628,7 @@ export const MakkM4Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
           <SectionHeader color="var(--color-error)" title="Filter" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
+              modulationLane="buzzmachine.parameters.10"
               value={cutoff}
               min={0}
               max={255}
@@ -615,6 +638,7 @@ export const MakkM4Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
               formatValue={(v) => `${Math.round(v / 2.55)}%`}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.11"
               value={resonance}
               min={0}
               max={255}

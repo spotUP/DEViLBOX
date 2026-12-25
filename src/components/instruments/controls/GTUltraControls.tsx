@@ -169,12 +169,12 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
 
   // ── Helpers ──
 
-  const AdsrSlider = ({ label, value, timeMs, onValueChange }: {
-    label: string; value: number; timeMs: number; onValueChange: (v: number) => void;
+  const AdsrSlider = ({ label, lane, value, timeMs, onValueChange }: {
+    label: string; lane: string; value: number; timeMs: number; onValueChange: (v: number) => void;
   }) => (
     <div className="flex flex-col items-center gap-0.5" style={{ width: 36 }}>
       <span className="text-[9px] font-mono" style={{ color: accentColor }}>{value.toString(16).toUpperCase()}</span>
-      <Knob value={value} min={0} max={15} step={1} onChange={(v) => onValueChange(Math.round(v))} size="sm" hideValue />
+      <Knob modulationLane={lane} value={value} min={0} max={15} step={1} onChange={(v) => onValueChange(Math.round(v))} size="sm" hideValue />
       <span className="text-[9px] font-bold text-text-secondary">{label}</span>
       <span className="text-[8px] text-text-secondary font-mono">
         {timeMs >= 1000 ? `${(timeMs / 1000).toFixed(1)}s` : `${timeMs}ms`}
@@ -205,10 +205,10 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
           border="none"
         />
         <div className="flex justify-center gap-2">
-          <AdsrSlider label="A" value={attack} timeMs={ATTACK_MS[attack]} onValueChange={setAttack} />
-          <AdsrSlider label="D" value={decay} timeMs={DECAY_MS[decay]} onValueChange={setDecay} />
-          <AdsrSlider label="S" value={sustain} timeMs={0} onValueChange={setSustain} />
-          <AdsrSlider label="R" value={release} timeMs={RELEASE_MS[release]} onValueChange={setRelease} />
+          <AdsrSlider label="A" lane="gtultra.attack" value={attack} timeMs={ATTACK_MS[attack]} onValueChange={setAttack} />
+          <AdsrSlider label="D" lane="gtultra.decay" value={decay} timeMs={DECAY_MS[decay]} onValueChange={setDecay} />
+          <AdsrSlider label="S" lane="gtultra.sustain" value={sustain} timeMs={0} onValueChange={setSustain} />
+          <AdsrSlider label="R" lane="gtultra.release" value={release} timeMs={RELEASE_MS[release]} onValueChange={setRelease} />
         </div>
         <div className="text-[9px] text-text-secondary text-center mt-1 font-mono">
           AD=${hex2(config.ad)} SR=${hex2(config.sr)}

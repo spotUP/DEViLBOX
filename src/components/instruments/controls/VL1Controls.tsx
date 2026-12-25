@@ -52,15 +52,15 @@ export const VL1Controls: React.FC<VL1ControlsProps> = ({ config, onChange }) =>
       {/* ADSR Envelope */}
       <ParamSection title="Envelope (ADSR)" className="break-inside-avoid mb-3">
         <div className="flex gap-3 flex-wrap items-end">
-          <Knob value={merged.attack ?? 0} min={0} max={1}
+          <Knob modulationLane="vl1.attack" value={merged.attack ?? 0} min={0} max={1}
             onChange={(v) => updateParam('attack', v)} label="Attack" color="#ef4444" />
-          <Knob value={merged.decay ?? 0} min={0} max={1}
+          <Knob modulationLane="vl1.decay" value={merged.decay ?? 0} min={0} max={1}
             onChange={(v) => updateParam('decay', v)} label="Decay" color="#f59e0b" />
-          <Knob value={merged.sustainLevel ?? 0} min={0} max={1}
+          <Knob modulationLane="vl1.sustainLevel" value={merged.sustainLevel ?? 0} min={0} max={1}
             onChange={(v) => updateParam('sustainLevel', v)} label="Sus Lvl" color="#22c55e" />
-          <Knob value={merged.sustainTime ?? 0} min={0} max={1}
+          <Knob modulationLane="vl1.sustainTime" value={merged.sustainTime ?? 0} min={0} max={1}
             onChange={(v) => updateParam('sustainTime', v)} label="Sus Time" color="#22c55e" />
-          <Knob value={merged.release ?? 0} min={0} max={1}
+          <Knob modulationLane="vl1.release" value={merged.release ?? 0} min={0} max={1}
             onChange={(v) => updateParam('release', v)} label="Release" color="#3b82f6" />
         </div>
       </ParamSection>
@@ -68,9 +68,9 @@ export const VL1Controls: React.FC<VL1ControlsProps> = ({ config, onChange }) =>
       {/* Modulation */}
       <ParamSection title="Modulation" className="break-inside-avoid mb-3">
         <div className="flex gap-3 flex-wrap items-end">
-          <Knob value={merged.vibrato ?? 0} min={0} max={1}
+          <Knob modulationLane="vl1.vibrato" value={merged.vibrato ?? 0} min={0} max={1}
             onChange={(v) => updateParam('vibrato', v)} label="Vibrato" color="#8b5cf6" />
-          <Knob value={merged.tremolo ?? 0} min={0} max={1}
+          <Knob modulationLane="vl1.tremolo" value={merged.tremolo ?? 0} min={0} max={1}
             onChange={(v) => updateParam('tremolo', v)} label="Tremolo" color="#a855f7" />
         </div>
       </ParamSection>
@@ -78,11 +78,11 @@ export const VL1Controls: React.FC<VL1ControlsProps> = ({ config, onChange }) =>
       {/* Master */}
       <ParamSection title="Master" className="break-inside-avoid mb-3">
         <div className="flex gap-3 flex-wrap items-end">
-          <Knob value={merged.tune ?? 1} min={0.5} max={1.5}
+          <Knob modulationLane="vl1.tune" value={merged.tune ?? 1} min={0.5} max={1.5}
             onChange={(v) => updateParam('tune', v)} label="Tune" color="#64748b" />
-          <Knob value={merged.volume ?? 0.7} min={0} max={1}
+          <Knob modulationLane="vl1.volume" value={merged.volume ?? 0.7} min={0} max={1}
             onChange={(v) => updateParam('volume', v)} label="Volume" color="#22c55e" />
-          <Knob value={merged.balance ?? 0.5} min={0} max={1}
+          <Knob modulationLane="vl1.balance" value={merged.balance ?? 0.5} min={0} max={1}
             onChange={(v) => updateParam('balance', v)} label="Balance" color="#06b6d4" />
         </div>
         <div className="flex gap-3 flex-wrap items-end mt-2">
@@ -110,7 +110,7 @@ export const VL1Controls: React.FC<VL1ControlsProps> = ({ config, onChange }) =>
       {/* Rhythm */}
       <ParamSection title="Rhythm" className="break-inside-avoid mb-3">
         <div className="flex items-center gap-3 mb-2">
-          <Knob value={merged.tempo ?? 1} min={0} max={1}
+          <Knob modulationLane="vl1.tempo" value={merged.tempo ?? 1} min={0} max={1}
             onChange={(v) => updateParam('tempo', v)} label="Tempo" color="#f97316" />
           <button
             className={`px-3 py-1 rounded text-[11px] font-semibold ${

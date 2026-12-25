@@ -302,7 +302,7 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
               onChange={(v) => updADSRWithChipRam('attackVolume', Math.round(v))}
               label="Volume" color={knob}
               formatValue={(v) => Math.round(v).toString()} />
-            <Knob value={config.attackSpeed} min={0} max={63} step={1}
+            <Knob modulationLane="soundMon.attackSpeed" value={config.attackSpeed} min={0} max={63} step={1}
               onChange={(v) => {
                 updADSRWithChipRam('attackSpeed', Math.round(v));
                 if (uadeChipRam) {
@@ -365,7 +365,7 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
       <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
         <SectionLabel color={accent} label="Vibrato" />
         <div className="flex gap-4">
-          <Knob value={config.vibratoDelay} min={0} max={255} step={1}
+          <Knob modulationLane="soundMon.vibratoDelay" value={config.vibratoDelay} min={0} max={255} step={1}
             onChange={(v) => {
               const val = Math.round(v);
               updWithChipRam(
@@ -375,7 +375,7 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
             }}
             label="Delay" color={knob}
             formatValue={(v) => Math.round(v).toString()} />
-          <Knob value={config.vibratoSpeed} min={0} max={63} step={1}
+          <Knob modulationLane="soundMon.vibratoSpeed" value={config.vibratoSpeed} min={0} max={63} step={1}
             onChange={(v) => {
               const val = Math.round(v);
               updWithChipRam(
@@ -385,7 +385,7 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
             }}
             label="Speed" color={knob}
             formatValue={(v) => Math.round(v).toString()} />
-          <Knob value={config.vibratoDepth} min={0} max={63} step={1}
+          <Knob modulationLane="soundMon.vibratoDepth" value={config.vibratoDepth} min={0} max={63} step={1}
             onChange={(v) => updWithChipRam('vibratoDepth', Math.round(v), 11)}
             label="Depth" color={knob}
             formatValue={(v) => Math.round(v).toString()} />

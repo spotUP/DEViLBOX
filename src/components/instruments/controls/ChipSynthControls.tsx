@@ -349,6 +349,7 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
     return (
       <Knob
         key={paramKey}
+        modulationLane={`parameters.${paramKey}`}
         value={Number(currentValue)}
         min={param.min ?? 0}
         max={param.max ?? 1}

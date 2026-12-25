@@ -43,6 +43,7 @@ export const FSMKickEditor: React.FC<GeneratorEditorProps> = ({ config, onChange
           <SectionHeader color="var(--color-error)" title="Pitch" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
+              modulationLane="buzzmachine.parameters.1"
               value={startFreq}
               min={1}
               max={240}
@@ -52,6 +53,7 @@ export const FSMKickEditor: React.FC<GeneratorEditorProps> = ({ config, onChange
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.2"
               value={endFreq}
               min={1}
               max={240}
@@ -68,6 +70,7 @@ export const FSMKickEditor: React.FC<GeneratorEditorProps> = ({ config, onChange
           <SectionHeader color="var(--color-warning)" title="Envelope" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
+              modulationLane="buzzmachine.parameters.3"
               value={toneDecTime}
               min={1}
               max={240}
@@ -77,6 +80,7 @@ export const FSMKickEditor: React.FC<GeneratorEditorProps> = ({ config, onChange
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.4"
               value={toneDecShape}
               min={1}
               max={240}
@@ -86,6 +90,7 @@ export const FSMKickEditor: React.FC<GeneratorEditorProps> = ({ config, onChange
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.5"
               value={ampDecTime}
               min={1}
               max={240}
@@ -146,6 +151,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
           <SectionHeader color="var(--color-error)" title="Pitch" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
+              modulationLane="buzzmachine.parameters.1"
               value={startFreq}
               min={1}
               max={240}
@@ -156,6 +162,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.2"
               value={endFreq}
               min={1}
               max={240}
@@ -166,6 +173,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.6"
               value={toneDecRate}
               min={1}
               max={240}
@@ -176,6 +184,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.7"
               value={toneDecShape}
               min={1}
               max={240}
@@ -193,6 +202,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
           <SectionHeader color="var(--color-warning)" title="Character" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
+              modulationLane="buzzmachine.parameters.3"
               value={buzz}
               min={0}
               max={100}
@@ -203,6 +213,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
               formatValue={(v) => `${Math.round(v)}%`}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.4"
               value={click}
               min={0}
               max={100}
@@ -213,6 +224,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
               formatValue={(v) => `${Math.round(v)}%`}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.5"
               value={punch}
               min={0}
               max={100}
@@ -223,6 +235,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
               formatValue={(v) => `${Math.round(v)}%`}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.8"
               value={buzzDecRate}
               min={1}
               max={240}
@@ -233,6 +246,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.9"
               value={cpDecRate}
               min={1}
               max={240}
@@ -250,6 +264,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
           <SectionHeader color="var(--color-warning)" title="Amplitude" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
+              modulationLane="buzzmachine.parameters.10"
               value={ampDecSlope}
               min={1}
               max={240}
@@ -259,6 +274,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.11"
               value={ampDecTime}
               min={1}
               max={240}
@@ -268,6 +284,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.12"
               value={ampRelSlope}
               min={1}
               max={240}
@@ -349,6 +366,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
           </div>
           <div className="flex justify-center">
             <Knob
+              modulationLane="buzzmachine.parameters.6"
               value={finetune}
               min={0}
               max={0xC8}
@@ -366,6 +384,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
           <SectionHeader color="var(--color-warning)" title="Filter" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
+              modulationLane="buzzmachine.parameters.1"
               value={cutoff}
               min={0}
               max={0xF0}
@@ -375,6 +394,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
               formatValue={(v) => `${Math.round(v / 2.4)}%`}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.2"
               value={resonance}
               min={0}
               max={0x80}
@@ -384,6 +404,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
               formatValue={(v) => `${Math.round(v / 1.28)}%`}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.3"
               value={envMod}
               min={0}
               max={0x80}
@@ -400,6 +421,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
           <SectionHeader color="var(--color-warning)" title="Envelope & Output" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
+              modulationLane="buzzmachine.parameters.4"
               value={decay}
               min={0}
               max={0x80}
@@ -409,6 +431,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
               formatValue={(v) => `${Math.round(v / 1.28)}%`}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.5"
               value={accent}
               min={0}
               max={0x80}
@@ -418,6 +441,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
               formatValue={(v) => `${Math.round(v / 1.28)}%`}
             />
             <Knob
+              modulationLane="buzzmachine.parameters.7"
               value={volume}
               min={0}
               max={0xC8}

@@ -109,6 +109,7 @@ export const V2SpeechControls: React.FC<V2SpeechControlsProps> = ({
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <Knob
+            modulationLane="v2Speech.speed"
             value={config.speed}
             min={0}
             max={127}
@@ -117,6 +118,7 @@ export const V2SpeechControls: React.FC<V2SpeechControlsProps> = ({
             color={knobColor}
           />
           <Knob
+            modulationLane="v2Speech.pitch"
             value={config.pitch}
             min={0}
             max={127}
@@ -125,6 +127,7 @@ export const V2SpeechControls: React.FC<V2SpeechControlsProps> = ({
             color={knobColor}
           />
           <Knob
+            modulationLane="v2Speech.formantShift"
             value={config.formantShift}
             min={0}
             max={127}

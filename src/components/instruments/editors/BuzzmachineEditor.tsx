@@ -176,6 +176,7 @@ export const BuzzmachineEditor: React.FC<BuzzmachineEditorProps> = ({
               return (
                 <div key={param.index} className="flex justify-center">
                   <Knob
+                    modulationLane={`buzzmachine.parameters.${param.index}`}
                     value={currentValue}
                     min={param.minValue}
                     max={param.maxValue}

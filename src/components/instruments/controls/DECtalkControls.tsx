@@ -135,17 +135,17 @@ export const DECtalkControls: React.FC<DECtalkControlsProps> = ({
           <div className="space-y-2">
             <div className="flex items-center gap-3">
               <span className="text-[10px] text-text-muted uppercase w-12">Rate</span>
-              <Knob value={config.rate ?? 200} min={75} max={600} step={5} onChange={(v) => pushConfig({ ...configRef.current, rate: Math.round(v) })} size="sm" hideValue />
+              <Knob modulationLane="dectalk.rate" value={config.rate ?? 200} min={75} max={600} step={5} onChange={(v) => pushConfig({ ...configRef.current, rate: Math.round(v) })} size="sm" hideValue />
               <span className="text-[10px] text-text-muted w-10 text-right font-mono">{config.rate ?? 200}</span>
             </div>
             <div className="flex items-center gap-3">
               <span className="text-[10px] text-text-muted uppercase w-12">Pitch</span>
-              <Knob value={config.pitch ?? 0.5} min={0} max={1} step={0.01} onChange={(v) => pushConfig({ ...configRef.current, pitch: v })} size="sm" hideValue />
+              <Knob modulationLane="dectalk.pitch" value={config.pitch ?? 0.5} min={0} max={1} step={0.01} onChange={(v) => pushConfig({ ...configRef.current, pitch: v })} size="sm" hideValue />
               <span className="text-[10px] text-text-muted w-10 text-right font-mono">{(config.pitch ?? 0.5).toFixed(2)}</span>
             </div>
             <div className="flex items-center gap-3">
               <span className="text-[10px] text-text-muted uppercase w-12">Volume</span>
-              <Knob value={config.volume ?? 0.8} min={0} max={1} step={0.01} onChange={(v) => pushConfig({ ...configRef.current, volume: v })} size="sm" hideValue />
+              <Knob modulationLane="dectalk.volume" value={config.volume ?? 0.8} min={0} max={1} step={0.01} onChange={(v) => pushConfig({ ...configRef.current, volume: v })} size="sm" hideValue />
               <span className="text-[10px] text-text-muted w-10 text-right font-mono">{(config.volume ?? 0.8).toFixed(2)}</span>
             </div>
           </div>

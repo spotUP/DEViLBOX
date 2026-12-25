@@ -124,6 +124,7 @@ export const UpRoughSoftsynthControls: React.FC<UpRoughSoftsynthControlsProps> =
               return (
                 <Knob
                   key={p.key}
+                  modulationLane={`upRoughSoftsynth.params.${p.key}`}
                   value={value} min={min} max={max} defaultValue={p.default}
                   step={(max - min) / 200}
                   onChange={(v) => setParam(p.key, v)}

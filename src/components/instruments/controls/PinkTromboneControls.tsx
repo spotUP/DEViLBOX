@@ -174,6 +174,7 @@ export const PinkTromboneControls: React.FC<PinkTromboneControlsProps> = ({
           </div>
           <div className="flex gap-3 justify-center">
             <Knob
+              modulationLane="pinkTrombone.tongueIndex"
               value={config.tongueIndex}
               min={0} max={1} step={0.01}
               onChange={(v) => updateParam('tongueIndex', v)}
@@ -182,6 +183,7 @@ export const PinkTromboneControls: React.FC<PinkTromboneControlsProps> = ({
               color={knobColor}
             />
             <Knob
+              modulationLane="pinkTrombone.tongueDiameter"
               value={config.tongueDiameter}
               min={0} max={1} step={0.01}
               onChange={(v) => updateParam('tongueDiameter', v)}
@@ -209,6 +211,7 @@ export const PinkTromboneControls: React.FC<PinkTromboneControlsProps> = ({
               color={knobColor}
             />
             <Knob
+              modulationLane="pinkTrombone.velum"
               value={config.velum}
               min={0} max={1} step={0.01}
               onChange={(v) => updateParam('velum', v)}
