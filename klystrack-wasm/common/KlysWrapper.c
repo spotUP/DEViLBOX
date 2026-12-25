@@ -1011,6 +1011,40 @@ int klys_set_sequence_entry(int chan, int pos, int position, int pattern, int no
 }
 
 /*
+ * Replace a channel's whole sequence: count entries of 5 bytes, the layout klys_get_sequence_data gives. The player
+ * finds its entry again from the first one at the next row, as it does when the song loops.
+ */
+EMSCRIPTEN_KEEPALIVE
+int klys_set_sequence(int chan, const Uint8 *in, int count)
+{
+    if (!g_song_loaded || chan < 0 || chan >= g_song.num_channels || count < 0 || count > 0xFFFF) return 0;
+
+    MusSeqPattern *seq = malloc((size_t)(count ? count : 1) * sizeof(*seq));
+    if (!seq) return 0;
+    for (int i = 0; i < count; i++, in += 5) {
+        seq[i].position = (Uint16)(in[0] | (in[1] << 8));
+        seq[i].pattern = (Uint16)(in[2] | (in[3] << 8));
+        seq[i].note_offset = (Sint8)in[4];
+        if (seq[i].pattern >= g_song.num_patterns) { free(seq); return 0; }
+    }
+    free(g_song.sequence[chan]);
+    g_song.sequence[chan] = seq;
+    g_song.num_sequences[chan] = (Uint16)count;
+    g_mus.song_track[chan].sequence_position = 0;
+    return 1;
+}
+
+/* Rows in the song and the row it goes back to. */
+EMSCRIPTEN_KEEPALIVE
+int klys_set_song_length(int rows, int loopPoint)
+{
+    if (!g_song_loaded || rows < 1 || rows > 0xFFFF || loopPoint < 0 || loopPoint >= rows) return 0;
+    g_song.song_length = (Uint16)rows;
+    g_song.loop_point = (Uint16)loopPoint;
+    return 1;
+}
+
+/*
  * A running channel took its filter, waveform, envelope and pulse width from the instrument when the note started
  * (mus_trigger_instrument), so an edit to the instrument struct alone is heard only on the next note. Re-apply what
  * the editor can change to every channel (song or audition) that is playing instrument inst, leaving the channel's

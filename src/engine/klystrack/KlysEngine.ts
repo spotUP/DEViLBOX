@@ -9,6 +9,7 @@ import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { ChannelMeterFeed } from '../tone/channelMeterFeed';
 import { PositionCallbacks, type EnginePositionUpdate } from '@engine/wasm/PositionCallbacks';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
+import type { KlysNativeData } from '@/types/tracker';
 import { klysStepIndexAt } from '@/components/klystrack/klysAdapter';
 import {
   WASMSingletonBase,
@@ -423,6 +424,11 @@ export class KlysEngine extends WASMSingletonBase {
 
   setSequenceEntry(chan: number, pos: number, position: number, pattern: number, noteOffset: number): void {
     this.sendMessage({ type: 'setSequenceEntry', chan, pos, position, pattern, noteOffset });
+  }
+
+  /** Replace every channel's sequence, with the song length and loop start (rows) that go with them. */
+  setSequences(song: Pick<KlysNativeData, 'sequences' | 'songLength' | 'loopPoint'>): void {
+    this.sendMessage({ type: 'setSequences', sequences: song.sequences, songLength: song.songLength, loopPoint: song.loopPoint });
   }
 
   setInstrumentParam(idx: number, paramId: number, value: number): void {

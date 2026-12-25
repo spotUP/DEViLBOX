@@ -84,12 +84,26 @@ export function klysCellChangeFor(window: KlysWindow): OnCellChange {
   };
 }
 
+/** Hand every channel's sequence, the song length and the loop start to the running engine. */
+export function pushKlysSequences(): void {
+  const native = useFormatStore.getState().klysNative;
+  if (!native) return;
+  void import('@/engine/klystrack/KlysEngine').then(({ KlysEngine }) => {
+    if (!KlysEngine.hasInstance()) return;
+    markEdited();
+    KlysEngine.getInstance().setSequences(native);
+  });
+}
+
 /** The sequence matrix's edit of channel `ch`'s entry at song row `songRow`. */
 export function klysSequenceChange(ch: number, songRow: number, field: 'pattern' | 'noteOffset', value: number): void {
+  const count = useFormatStore.getState().klysNative?.sequences[ch]?.entries.length;
   useFormatStore.getState().setKlysSequenceEntry(ch, songRow, field, value);
   const entries = useFormatStore.getState().klysNative?.sequences[ch]?.entries ?? [];
   const pos = entries.findIndex((e) => e.position === songRow);
   if (pos < 0) return;
+  // A new entry moves the ones after it: writing it alone overwrote the entry the engine had at that place.
+  if (entries.length !== count) { pushKlysSequences(); return; }
   const e = entries[pos];
   void import('@/engine/klystrack/KlysEngine').then(({ KlysEngine }) => {
     if (!KlysEngine.hasInstance()) return;

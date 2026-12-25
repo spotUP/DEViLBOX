@@ -111,6 +111,21 @@ class KlystrackProcessor extends AudioWorkletProcessor {
         break;
       }
 
+      // Every channel's sequence and the song length in one message, so no row plays with half of an order edit.
+      case 'setSequences': {
+        const w = this.wasm;
+        if (!w) break;
+        data.sequences.forEach(({ entries }, ch) => {
+          const bytes = new Uint8Array(entries.flatMap((e) => [e.position & 0xFF, e.position >> 8, e.pattern & 0xFF, e.pattern >> 8, e.noteOffset & 0xFF]));
+          const p = w._malloc(bytes.length || 1);
+          w.HEAPU8.set(bytes, p);
+          if (!w._klys_set_sequence(ch, p, entries.length)) console.error('[Klystrack Worklet] sequence refused, channel', ch);
+          w._free(p);
+        });
+        if (!w._klys_set_song_length(data.songLength, data.loopPoint)) console.error('[Klystrack Worklet] song length refused:', data.songLength, data.loopPoint);
+        break;
+      }
+
       case 'setInstrumentParam': {
         if (!this.wasm) break;
         const { idx, paramId, value } = data;
@@ -503,7 +518,7 @@ class KlystrackProcessor extends AudioWorkletProcessor {
     w._free(patPtr);
 
     // Extract sequences (per channel)
-    const MAX_SEQ = 512;
+    const MAX_SEQ = 2048; // NUM_SEQUENCES (klystrack mused.h): an order edit writes the list back, so it must be whole
     const SEQ_BYTES = 5;
     const seqBufSize = MAX_SEQ * SEQ_BYTES;
     const seqPtr = w._malloc(seqBufSize);

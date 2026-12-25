@@ -26,6 +26,7 @@ import { readFixture, parseAs as parseAsPlain, invokeLayoutExport, invokeNamedEx
 import { LAYOUT_FIXTURES, NAMED_EXPORTERS } from './exporterFixtures.map';
 import { parseHippel7VPlayed } from '@/engine/__tests__/helpers/tfmxWalkHost';
 import { loadKlysNodeHost, type KlysNodeHost } from '@/engine/__tests__/helpers/klysNodeHost';
+import { markEdited } from '@/components/klystrack/klysEdit';
 
 // KlysEngine needs an AudioWorkletNode; the exporter asks the singleton, so the Node host (the same WASM) answers in its place.
 const klys = vi.hoisted(() => ({ host: null as null | { serialize(): Uint8Array } }));
@@ -97,6 +98,8 @@ async function measureKlystrack(fx: string): Promise<Row> {
   host.load(raw);
   const s = host.getStep(pat, step);
   host.setStep(pat, step, s.note + 1, s.instrument, s.ctrl, s.volume, s.command);
+  useFormatStore.setState({ klysFileData: song.klysFileData }); // pushStep marks the loaded file as edited; an unedited one is exported as it is
+  markEdited();
   klys.host = host;
   let out: Uint8Array;
   try { out = await invokeNamedExport('klystrack', song); } catch (e) { return fail(`export: ${(e as Error).message}`); } finally { klys.host = null; }

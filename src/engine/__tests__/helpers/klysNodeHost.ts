@@ -18,6 +18,8 @@ interface KlysWasm {
   _klys_set_pattern_step(pat: number, step: number, note: number, inst: number, ctrl: number, vol: number, lo: number, hi: number): void;
   _klys_decode(l: number, r: number, n: number): number;
   _klys_get_num_channels(): number;
+  _klys_get_song_position(): number;
+  _klys_get_track_status(out: number, max: number): number;
   _klys_get_sequence_data(chan: number, out: number, max: number): number;
 }
 
@@ -32,6 +34,8 @@ export interface KlysNodeHost {
   numChannels(): number;
   /** Render `frames` samples of the loaded song from where it stands; returns the peak of both sides. */
   renderPeak(frames: number): number;
+  /** Where the player is: the song row, and per channel its pattern and the step in it (0, 0 when it plays none). */
+  status(): { row: number; channels: { pattern: number; step: number }[] };
 }
 
 export async function loadKlysNodeHost(): Promise<KlysNodeHost> {
@@ -70,6 +74,15 @@ export async function loadKlysNodeHost(): Promise<KlysNodeHost> {
       for (let i = 0; i < frames; i++) peak = Math.max(peak, Math.abs(f[(l >> 2) + i]), Math.abs(f[(r >> 2) + i]));
       w._free(l); w._free(r);
       return peak;
+    },
+    status() {
+      const p = w._malloc(64 * 6);
+      const n = w._klys_get_track_status(p, 64);
+      const b = w.HEAPU8.slice(p, p + n * 6);
+      w._free(p);
+      return { row: w._klys_get_song_position(), channels: Array.from({ length: n }, (_, i) => ({
+        pattern: b[i * 6 + 2] | (b[i * 6 + 3] << 8), step: b[i * 6 + 4] | (b[i * 6 + 5] << 8),
+      })) };
     },
     sequence(ch) {
       const p = w._malloc(256 * 5);

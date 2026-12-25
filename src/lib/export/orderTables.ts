@@ -17,6 +17,7 @@ import { locateHstSong } from '@lib/import/formats/JochenHippelSTModule';
 import { decodeJxsModule, JXS_ROWS, jxsPlayRange } from '@lib/import/formats/jxsGrid';
 import { JXS_SUBSONG_BYTES, jxsLayout } from '@lib/import/formats/jxsInstrument';
 import { identifyMarkII } from '@lib/import/formats/MarkIIParser';
+import { hippelGrid, hippelSubsong, readHippelTfmx } from '@lib/import/formats/HippelTfmxWalk';
 import { findTFMXMagic } from '@lib/import/formats/TFMXParser';
 import { layoutTables as mcmdTables, songEndBytes } from '@lib/import/formats/MCMDParser';
 import { isPierreAdaneFormat } from '@lib/import/formats/PierreAdaneParser';
@@ -57,6 +58,10 @@ const u16 = (b: Uint8Array, o: number): number => (b[o] << 8) | b[o + 1];
 const u32 = (b: Uint8Array, o: number): number => u16(b, o) * 0x10000 + u16(b, o + 2);
 const put16 = (b: Uint8Array, o: number, v: number): void => { b[o] = v >> 8; b[o + 1] = v; };
 const put32 = (b: Uint8Array, o: number, v: number): void => { put16(b, o, v >>> 16); put16(b, o + 2, v & 0xffff); };
+const le16 = (b: Uint8Array, o: number): number => b[o] | (b[o + 1] << 8);
+const le32 = (b: Uint8Array, o: number): number => le16(b, o) + le16(b, o + 2) * 0x10000;
+const putLe16 = (b: Uint8Array, o: number, v: number): void => { b[o] = v; b[o + 1] = v >> 8; };
+const putLe32 = (b: Uint8Array, o: number, v: number): void => { putLe16(b, o, v & 0xffff); putLe16(b, o + 2, v >>> 16); };
 const tag = (b: Uint8Array, o: number, s: string): boolean => [...s].every((c, i) => b[o + i] === c.charCodeAt(0));
 const range = (from: number, to: number): number[] => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
 
@@ -191,8 +196,97 @@ function builtOrder(loaded: number[], patterns: number, most: number, build: Non
   return { at: 0, stride: 0, loaded, patterns, most, locked, build, record: () => new Uint8Array(0), finish: () => {} };
 }
 
+/** Psycle PSY3: the SEQD chunk holds index, count, name (zero ended) and one pattern number per position (psy3loader.c read_seqd). */
+function cpsycleTable(b: Uint8Array): OrderTable | null {
+  if (!tag(b, 0, 'PSY3SONG')) return null;
+  let seq = -1, patterns = 0, lists = 0;
+  for (let pos = 16 + le32(b, 12); pos + 12 <= b.length; pos += 12 + le32(b, pos + 8)) {
+    if (tag(b, pos, 'PATD')) patterns = Math.max(patterns, le32(b, pos + 12) + 1);
+    if (!tag(b, pos, 'SEQD')) continue;
+    lists++;
+    if (le32(b, pos + 12) === 0) seq = pos;
+  }
+  if (seq < 0) return null;
+  let at = seq + 20;
+  while (at < b.length && b[at]) at++;
+  at++;
+  const locked = lists > 1 ? 'the song plays several position lists at once'
+    : le32(b, seq + 4) > 0 ? 'its positions have beat offsets of their own' : undefined;
+  return {
+    at, stride: 4, loaded: range(0, le32(b, seq + 16)).map((i) => le32(b, at + i * 4)), patterns, most: 256, locked, // MAX_SONG_POSITIONS
+    record: (p) => { const r = new Uint8Array(4); putLe32(r, 0, p); return r; },
+    finish: (out, n, moved) => { putLe32(out, seq + 8, le32(b, seq + 8) + moved); putLe32(out, seq + 16, n); },
+  };
+}
+
+const IXS_HEADER = 0x38;
+
+/** An iXalance file as its header and its inflated body, the packed length cleared: the form `ORDER_TABLES.ixalance` reads. */
+export async function unpackIxs(file: Uint8Array): Promise<{ module: Uint8Array; tail: Uint8Array }> {
+  const end = IXS_HEADER + le32(file, 16);
+  const body = await through(file.slice(IXS_HEADER, end), new DecompressionStream('deflate'));
+  const module = new Uint8Array(IXS_HEADER + body.length);
+  module.set(file.subarray(0, IXS_HEADER));
+  module.set(body, IXS_HEADER);
+  putLe32(module, 16, 0);
+  return { module, tail: file.slice(end) };
+}
+
+export async function packIxs({ module, tail }: { module: Uint8Array; tail: Uint8Array }): Promise<Uint8Array> {
+  const packed = await through(module.slice(IXS_HEADER), new CompressionStream('deflate'));
+  const file = new Uint8Array(IXS_HEADER + packed.length + tail.length);
+  file.set(module.subarray(0, IXS_HEADER));
+  putLe32(file, 16, packed.length);
+  file.set(packed, IXS_HEADER);
+  file.set(tail, IXS_HEADER + packed.length);
+  return file;
+}
+
+const through = async (bytes: Uint8Array<ArrayBuffer>, stream: CompressionStream | DecompressionStream): Promise<Uint8Array> =>
+  new Uint8Array(await new Response(new Response(bytes).body!.pipeThrough(stream)).arrayBuffer());
+
+/** iXalance, unpacked (unpackIxs): the IT order list behind the tracker header; $FE is skipped, $FF ends it. */
+function ixalanceTable(b: Uint8Array): OrderTable | null {
+  if (!tag(b, 0, 'IXS!') || le32(b, 16) !== 0) return null;
+  const head = IXS_HEADER + le32(b, 4), count = le16(b, head + 1), at = head + 167;
+  const list = b.subarray(at, at + count), stop = list.indexOf(0xff), tail = list.slice(stop < 0 ? count : stop);
+  return builtOrder([...list.subarray(0, count - tail.length)].filter((p) => p !== 0xfe), le16(b, head + 7), 256 - Math.max(1, tail.length), (order) => {
+    const moved = order.length + tail.length - count, out = new Uint8Array(b.length + moved);
+    out.set(b.subarray(0, at));
+    out.set(order, at);
+    out.set(tail, at + order.length);
+    out.set(b.subarray(at + count), at + count + moved);
+    putLe16(out, head + 1, count + moved);
+    // The offsets of the two sample sections behind the tracker data.
+    for (const o of [8, 12]) putLe32(out, o, le32(b, o) + moved);
+    return out;
+  });
+}
+
+/** Jochen Hippel TFMX (4 and 7 voices): the subsong plays its range of the track table, one step per position. */
+function hippelTfmxTable(b: Uint8Array, tune = 0): OrderTable | null {
+  const m = readHippelTfmx(b);
+  if (!m || tune >= m.nSongs) return null;
+  const { first, last } = hippelSubsong(m, tune), n = last - first + 1;
+  const { steps } = hippelGrid(m, tune);
+  if (steps.length !== n || steps.some((s, i) => s.step !== first + i)) return null;
+  const shared = range(0, m.nSongs).some((s) => {
+    const other = hippelSubsong(m, s);
+    return s !== tune && other.first <= last && other.last >= first;
+  });
+  const at = m.trackOff + first * m.stepLen;
+  return {
+    at, stride: m.stepLen, loaded: range(0, n), patterns: n, most: n, fixed: true, locked: shared ? 'another song in the file plays the same positions' : undefined,
+    record: (p) => b.subarray(at + p * m.stepLen, at + (p + 1) * m.stepLen),
+    finish: (out, k) => put16(out, m.songTabOff + tune * m.songEntrySize + 2, first + k - 1),
+  };
+}
+
 /** Per layout id: where the module `b` keeps its order, or null when it is not a file of that shape. */
 export const ORDER_TABLES: Record<string, (b: Uint8Array, tune?: number) => OrderTable | null> = {
+  cpsycle: cpsycleTable,
+  ixalance: ixalanceTable,
+  tfmx7v: hippelTfmxTable,
   synthesis: (b) => synthesisTable(b, b[0] === 0x53 ? 0 : 0x1f0e, true),
   inStereo1: (b) => synthesisTable(b, 0, false),
   inStereo2: (b) => {
@@ -967,7 +1061,8 @@ export function writeOrder(exported: Uint8Array, loaded: Uint8Array, layoutId: s
 
 /** Formats without a pattern layout id, by the field that holds their module. */
 const TABLE_OF_FIELD = { dssFileData: 'dss', actionamicsFileData: 'actionamics', monotoneFileData: 'monotone',
-  preTrackerFileData: 'preTracker', tfmFileData: 'tfmMusicMaker', jxsFileData: 'jxs' } as const;
+  preTrackerFileData: 'preTracker', tfmFileData: 'tfmMusicMaker', jxsFileData: 'jxs',
+  ixsFileData: 'ixalance', psycleFileData: 'cpsycle', protrekkrFileData: 'proTrekkr' } as const;
 
 /** The ORDER_TABLES key of a song (or of the format store): its layout id, or the field its module is in. */
 export function orderTableId(layoutId: string | undefined, holder: { [F in keyof typeof TABLE_OF_FIELD]?: unknown }): string {

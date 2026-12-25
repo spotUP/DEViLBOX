@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, it, expect, vi } from 'vitest';
 import { importSong } from '@/engine/__tests__/helpers/liveSwapCheck';
 import { SmSong } from '@/lib/import/formats/soundMasterGrid';
-import { ORDER_TABLES, orderTableId, writeOrder } from '../orderTables';
+import { ORDER_TABLES, orderTableId, unpackIxs, writeOrder } from '../orderTables';
 import type { TrackerSong } from '@engine/TrackerReplayer';
 import type { Pattern } from '@/types/tracker';
 
@@ -22,6 +22,17 @@ vi.mock('@/lib/modland/ModlandDetector', () => ({ checkModlandFile: vi.fn(async 
 vi.mock('@engine/TrackerReplayer', async (orig) => {
   const replayer: object = new Proxy({}, { get: (_t, k) => (k === 'getSong' ? () => (globalThis as { __liveSong?: () => unknown }).__liveSong?.() ?? null : () => undefined) });
   return { ...(await orig<object>()), getTrackerReplayer: () => replayer, peekTrackerReplayer: () => replayer };
+});
+/** The Hippel TFMX grid needs the pitches of the decoder, which the app walks in a worker: here the real decoder runs in node, for tfmx7v only. */
+const decoder = vi.hoisted(() => ({ on: false }));
+vi.mock('@/lib/import/formats/hippelPlayedPitch', async (orig) => {
+  const real = await orig<typeof import('@/lib/import/formats/hippelPlayedPitch')>();
+  return { ...real, hippelPlayedPitch: async (bytes: Uint8Array, walker?: undefined, subsong = 0) => {
+    if (!decoder.on) return real.hippelPlayedPitch(bytes, walker, subsong);
+    const { loadTfmxWalkModule } = await import('@/engine/__tests__/helpers/tfmxWalkHost');
+    const host = await loadTfmxWalkModule();
+    return real.hippelPlayedPitch(bytes, async (b, s, t) => host.walk(b, s, t).records, subsong);
+  } };
 });
 vi.mock('@/lib/songdb', () => ({ computeSongDBHash: () => '', lookupSongDB: async () => null }));
 
@@ -84,11 +95,17 @@ const SONGS: Record<string, string> = {
   mcmd: `${S}mcmd/- unknown/endless piracy crack intro.mcmd`,
   tfmx: `${S}tfmx/mdat.turrican bonus`,
   sunTronic: `${S}suntronic/analgestic2.src`,
+  ixalance: `${S}ixs/cave.ixs`,
+  cpsycle: `${S}psycle/8bit05.psy`,
+  tfmx7v: `${S}hippel-7v/ghostbattle_gameover.hip7`,
+  proTrekkr: `${S}protrekkr/primitive.ptk`,
 };
 /** Formats of the second round: every song of the folder has its order read as the importer shows it. */
-const SECOND_ROUND = Object.keys(SONGS).slice(Object.keys(SONGS).indexOf('mmdc'));
+const SECOND_ROUND = Object.keys(SONGS).slice(Object.keys(SONGS).indexOf('mmdc')).filter((id) => ORDER_TABLES[id]); // proTrekkr writes its order in its wasm
+/** The bytes a table reads: iXalance packs its body. */
+const moduleOf = async (id: string, b: Uint8Array) => (id === 'ixalance' ? (await unpackIxs(b)).module : b);
 /** The song fills the room its list has: a longer order is refused with the limit. */
-const FULL = new Set(['psa', 'dynamicSynthesizer', 'pierreAdane', 'fashionTracker', 'tfmx', 'sunTronic']);
+const FULL = new Set(['psa', 'dynamicSynthesizer', 'pierreAdane', 'fashionTracker', 'tfmx', 'sunTronic', 'tfmx7v']);
 /** The last pattern holds the end of the song and has to stay the last position. */
 const ENDS = new Set(['mcmd']);
 /** The player finds the song by the pointer of its first position. */
@@ -96,9 +113,9 @@ const FIRST = new Set(['speedySystem']);
 /** The end of the list cannot move: an edit keeps the number of positions. */
 const SAME_LENGTH = new Set(['sunTronic']);
 /** Their cells depend on the positions before (a carried instrument, a row grid fitted to the song): the position records are compared. */
-const BY_RECORD = new Set(['futureComposer', 'tfmx', 'sunTronic']);
+const BY_RECORD = new Set(['futureComposer', 'tfmx', 'sunTronic', 'tfmx7v']);
 /** Their importers list only the instruments the positions play. */
-const LISTS_PLAYED = new Set(['sonicArrangerSas', 'peterVerswyvelenPacker', 'tfmMusicMaker']);
+const LISTS_PLAYED = new Set(['sonicArrangerSas', 'peterVerswyvelenPacker', 'tfmMusicMaker', 'proTrekkr']);
 /** Its player steps through the positions two at a time. */
 const PAIRED = new Set(['peterVerswyvelenPacker']);
 
@@ -115,6 +132,7 @@ const sounds = (s: { instruments: readonly { sample?: { audioBuffer?: ArrayBuffe
 
 describe('an edited song order is in the saved file', { timeout: 120_000 }, () => {
   for (const [id, file] of Object.entries(SONGS)) it(id, async () => {
+    decoder.on = id === 'tfmx7v';
     await importSong(file);
     const { useTrackerStore } = await import('@/stores/useTrackerStore');
     const { exportNativeSong } = await import('@/lib/export/nativeExportRouter');
@@ -127,7 +145,9 @@ describe('an edited song order is in the saved file', { timeout: 120_000 }, () =
       return { bytes, warnings: (out.warnings ?? []).join(), song: await parseModuleToSong(new File([bytes], file.split('/').pop()!), 0) };
     };
     const plain = await save();
-    expect(Buffer.compare(plain.bytes, readFileSync(file)), 'the unedited song saves as the file').toBe(0);
+    // ProTrekkr's own saver packs the song again: other bytes, the same grid and order (protrekkrExportRoundTrip.test.ts).
+    if (id === 'proTrekkr') expect(plain.song.songPositions).toEqual(loaded);
+    else expect(Buffer.compare(plain.bytes, readFileSync(file)), 'the unedited song saves as the file').toBe(0);
 
     const edits: Record<string, number[]> = { repeated: [...loaded, loaded[0]] };
     if (loaded.length > 1) Object.assign(edits, {
@@ -197,6 +217,7 @@ describe('an edited song order is in the saved file', { timeout: 120_000 }, () =
   });
 
   for (const id of SECOND_ROUND) it(`${id}: the order read from the file is the order shown, for every song of the folder`, async () => {
+    decoder.on = id === 'tfmx7v';
     const { parseModuleToSong } = await import('@/lib/import/parseModuleToSong');
     const file = SONGS[id], dir = file.slice(0, file.lastIndexOf('/') + 1), ext = file.slice(file.lastIndexOf('.'));
     const wrong: string[] = [];
@@ -208,12 +229,40 @@ describe('an edited song order is in the saved file', { timeout: 120_000 }, () =
       if (!song || song.gridUnmatchedReason) continue; // shown without a grid, so there is no order to edit
       read++;
       const layout = orderTableId(song.uadePatternLayout?.formatId ?? song.uadeVariableLayout?.formatId, song);
-      const listed = ORDER_TABLES[layout]?.(new Uint8Array(bytes))?.loaded;
+      const listed = ORDER_TABLES[layout]?.(await moduleOf(id, new Uint8Array(bytes)))?.loaded;
       if (id === 'tfmx' && !listed) { jumps++; continue; } // a song with a jump has no table and gets the general warning
       if (listed?.join() !== song.songPositions.join()) wrong.push(`${name} [${layout}]: ${listed?.join() ?? 'no table'} is not ${song.songPositions.join()}`.slice(0, 260));
     }
     expect(wrong).toEqual([]);
     expect(read - jumps).toBeGreaterThan(0);
+  });
+
+  // An edit of only the order: nothing in the grid, no instrument, no sample.
+  it.each(['preTracker', 'jxs', 'ixalance', 'cpsycle', 'proTrekkr'])('%s: the next Play loads the module with the edited order', async (id) => {
+    await importSong(SONGS[id]);
+    const { useTrackerStore } = await import('@/stores/useTrackerStore');
+    const { exportNativeSong } = await import('@/lib/export/nativeExportRouter');
+    const { liveTrackerSong } = await import('@/lib/song/liveSong');
+    const { playingDescriptor } = await import('@/engine/replayer/liveCellEdits');
+    const { editedModuleForPlay } = await import('@/engine/replayer/editedModuleForPlay');
+    const desc = playingDescriptor(liveTrackerSong())!;
+    expect(desc, 'the song has an engine of its own').toBeTruthy();
+    expect(await editedModuleForPlay(liveTrackerSong(), desc), 'as loaded: no edited module').toBeNull();
+    const { patternOrder } = useTrackerStore.getState();
+    useTrackerStore.getState().setPatternOrder([...patternOrder, patternOrder[0]]);
+    const played = await editedModuleForPlay(liveTrackerSong(), desc);
+    const saved = new Uint8Array((await exportNativeSong(null, {}))!.data);
+    expect(played && Buffer.compare(new Uint8Array(played), saved)).toBe(0);
+    expect(Buffer.compare(saved, readFileSync(SONGS[id]))).not.toBe(0);
+  });
+
+  it('chuckrock.mod seeks to the time asked for', async () => {
+    await importSong(SONGS.kris);
+    const { liveTrackerSong } = await import('@/lib/song/liveSong');
+    const { songPositionAtMs } = await import('@/lib/tracker/timeToPosition');
+    const song = liveTrackerSong();
+    const at = songPositionAtMs(song, 30_000);
+    expect(at.songPos * 1000 + at.pattPos, `order ${song.songPositions.join()} of ${song.patterns.length} patterns, speed ${song.initialSpeed}`).toBeGreaterThan(0);
   });
 
   it('refuses an order the file has no room for and names the limit', () => {
@@ -232,8 +281,8 @@ describe('an edited song order is in the saved file', { timeout: 120_000 }, () =
     expect(writeOrder(b, b, 'synthesis', song).refused).toMatch(new RegExp(`no pattern ${n}`));
   });
 
-  for (const id of SECOND_ROUND.slice(SECOND_ROUND.indexOf('preTracker'))) it(`${id}: refuses one position more than the format holds`, () => {
-    const b = new Uint8Array(readFileSync(SONGS[id]));
+  for (const id of SECOND_ROUND.slice(SECOND_ROUND.indexOf('preTracker'))) it(`${id}: refuses one position more than the format holds`, async () => {
+    const b = await moduleOf(id, new Uint8Array(readFileSync(SONGS[id])));
     const { most, patterns, loaded } = ORDER_TABLES[id](b)!;
     const song = { patterns: Array(patterns).fill({}), songPositions: Array(most + 1).fill(loaded[0]) } as unknown as TrackerSong;
     const { bytes, refused } = writeOrder(b, b, id, song);

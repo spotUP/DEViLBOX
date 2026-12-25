@@ -58,6 +58,9 @@ export function encodeProTrekkrCell(cell: TrackerCell, base: Uint8Array, noteCol
   return b;
 }
 
+/** Song_Length is one byte in the file. */
+const MAX_POSITIONS = 255;
+
 /** The raw bytes of a grid cell against the song open in `m`, or null when they equal what the song holds. */
 export function protrekkrCellBytes(m: ProTrekkrModule, cell: TrackerCell, pattern: number, row: number, track: number): Uint8Array | null {
   if (track >= m._ptk_tracks() || row >= m._ptk_pattern_rows(pattern)) return null;
@@ -81,11 +84,33 @@ export function protrekkrTrackStateEdits(m: ProTrekkrModule, table: PositionTabl
   return edits;
 }
 
-/** The .ptk bytes of the song, with the grid's edits. */
-export async function buildProTrekkrFile(song: TrackerSong): Promise<Uint8Array> {
+/**
+ * Put the song's order into the song open in `m`. Track on/off stays with the position number, as the TRACK STATE table
+ * shows it; a position past the table gets the states of the loaded position that plays the same pattern.
+ * Returns why an order is refused.
+ */
+function writeProTrekkrOrder(m: ProTrekkrModule, order: readonly number[], buf: number): string | null {
+  const loaded = Array.from({ length: m._ptk_song_length() }, (_, i) => m._ptk_sequence(i));
+  if (order.length === 0 || (order.length === loaded.length && order.every((p, i) => p === loaded[i]))) return null;
+  const refuse = (why: string): string => `The edited song order is not in the file, it has the loaded order: ${why}.`;
+  if (order.length > MAX_POSITIONS) return refuse(`this file holds at most ${MAX_POSITIONS} positions, the order has ${order.length}`);
+  const added = order.find((p) => !loaded.includes(p) && p > Math.max(...loaded));
+  if (added !== undefined) return refuse(`the file has no pattern ${added}`);
+  order.forEach((p, i) => {
+    const from = loaded.indexOf(p);
+    if (i < loaded.length || from < 0) return;
+    for (let t = 0; t < m._ptk_tracks(); t++) m._ptk_set_active(i, t, m._ptk_active(from, t));
+  });
+  m.HEAPU8.set(order, buf);
+  m._ptk_set_order(buf, order.length);
+  return null;
+}
+
+/** The .ptk bytes of the song, with the grid's edits; what could not be saved goes to `warnings`. */
+export async function buildProTrekkrFile(song: TrackerSong, warnings: string[] = []): Promise<Uint8Array> {
   if (!song.protrekkrFileData) throw new Error('ProTrekkr export needs the song file it was loaded from');
   const m = await openProTrekkrSong(new Uint8Array(song.protrekkrFileData));
-  const buf = m._malloc(CELL_BYTES);
+  const buf = m._malloc(Math.max(CELL_BYTES, MAX_POSITIONS));
   try {
     song.patterns.forEach((pattern, p) => {
       pattern.channels.forEach((channel, t) => {
@@ -97,6 +122,8 @@ export async function buildProTrekkrFile(song: TrackerSong): Promise<Uint8Array>
         });
       });
     });
+    const refused = writeProTrekkrOrder(m, song.songPositions, buf);
+    if (refused) warnings.push(refused);
     for (const [pos, t, on] of protrekkrTrackStateEdits(m, song.positionTable)) m._ptk_set_active(pos, t, on ? 1 : 0);
     // Instrument id N is slot N-1; Save_Ptk writes the synth parameters from these slots.
     for (const inst of song.instruments) {
@@ -123,5 +150,6 @@ export async function buildProTrekkrFile(song: TrackerSong): Promise<Uint8Array>
 }
 
 export async function exportProTrekkr(song: TrackerSong, baseName: string): Promise<{ data: Uint8Array; filename: string; warnings: string[] }> {
-  return { data: await buildProTrekkrFile(song), filename: `${baseName}.ptk`, warnings: [] };
+  const warnings: string[] = [];
+  return { data: await buildProTrekkrFile(song, warnings), filename: `${baseName}.ptk`, warnings };
 }

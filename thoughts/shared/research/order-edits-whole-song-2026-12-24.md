@@ -296,7 +296,7 @@ This replaces the counts and the "not read" list of the second round. Of the 127
 ## Fourth round, 2026-12-25: the final state
 
 This replaces the counts and lists of the earlier rounds. The list of 127 holds 126 formats (howieDavies was in it twice):
-**56 save the order, 65 are refused, 5 are blocked.** A refused or blocked format gives the warning "The edited song order is not in the file".
+**56 save the order, 65 are refused, 5 are blocked.** Fifth round, same day: 4 of the 5 blocked formats now save the order, tested: **60 save, 65 refused, 1 blocked (klystrack).** A refused or blocked format gives the warning "The edited song order is not in the file".
 
 | State | Formats | Reason |
 |---|---|---|
@@ -307,11 +307,11 @@ This replaces the counts and lists of the earlier rounds. The list of 127 holds 
 | Refused (1) | musicMaker | One pattern per position of the longest voice; the other voices' lists have their own lengths and loop. |
 | Refused (1) | steveTurner | Each voice moves on when its own block ends, and carries its duration and instrument over. |
 | Refused (1) | dirkBialluch | All songs share one step list. Its ends are goto and stop events inside shared patterns, and a goto names a step number. |
-| Blocked (1) | proTrekkr | The order is read inside its wasm, with track state per position; needs an export call there. |
-| Blocked (1) | ixalance | The order is inside packed IT data; needs a packer. |
-| Blocked (1) | cpsycle | The PSY3 file comes from its wasm; needs an order call there. |
-| Blocked (1) | klystrack | A sequence per channel; the song positions are the importer's own, so an edit has no defined meaning in the file. |
-| Blocked (1) | tfmx7v | The grid comes from the decoder's walk, which a test run does not have; needs a test that runs the decoder. |
+| Saves the order (fifth round) | proTrekkr | `ptk_set_order` in protrekkr-wasm/ptk_shim.cpp, called by ProTrekkrExporter.ts. At most 255 positions (Song_Length is a byte). Track on/off stays with the position number; an added position takes the states of the loaded position that plays the same pattern. |
+| Saves the order (fifth round) | ixalance | The body is inflated, the IT order list is rewritten, the count and the two sample section offsets follow, and the body is packed again (IxalanceExporter.ts, `unpackIxs`/`packIxs`). At most 255 positions. |
+| Saves the order (fifth round) | cpsycle | The SEQD chunk of the exported PSY3 file: count, chunk size and one pattern number per position. At most 256 positions. Refused when the file has several position lists or a SEQD version above 0 (beat offsets, markers). |
+| Was blocked, writer written 2026-12-25 (agent klysorder; test state in ledger row ORDER-EDITS-BLOCKED-5) | klystrack | The line above this change was wrong: the grid is built from the sequences (`klysTrackerProjection.ts`), one position per sequence step, not from the parser's placeholder positions. Player rule (music.c, mus_advance_tick): an entry starts its pattern at the entry's row, and the pattern runs to its end or to the channel's next entry. `src/engine/klystrack/klysOrder.ts` moves the entries of each step to the step's new row and recomputes song length and loop point; the engine gets them with `klys_set_sequence` + `klys_set_song_length`. Refused with the reason, and the order restored: a channel that would enter a pattern in the middle; a pattern that would ring on into a silent position; a position moved by an odd number of rows when the two song speeds differ; a new or cloned pattern; an empty order; over 65535 rows or 2048 entries in a channel. Not modelled by the grid, edited or not: command 0x2D00 (skip pattern) moves the song row while playing. |
+| Saves the order (fifth round) | tfmx7v | The track table steps of the played subsong, and its last step in the song table. Never longer than loaded. Refused when another subsong plays the same steps. The test runs the real decoder in node for the pitches. |
 
 Limits of the ten new writers, each refused with a warning:
 

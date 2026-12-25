@@ -12,6 +12,7 @@ import { klysInstrumentToEngine } from '@/engine/klystrack/klysSongData';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useFormatStore } from '@stores/useFormatStore';
 import { notify } from '@stores/useNotificationStore';
+import { klysFileIsEdited } from '@/components/klystrack/klysEdit';
 import { planKlysExport } from './klysStandaloneExport';
 
 export interface KlysExportResult {
@@ -33,6 +34,12 @@ export async function exportAsKlystrack(song: TrackerSong): Promise<KlysExportRe
     const buf = await KlysEngine.getInstance().serializeSongWith(plan.extra.map(klysInstrumentToEngine), plan.remap);
     const baseName = (song.name || 'untitled').replace(/[^a-zA-Z0-9_-]/g, '_');
     return { data: new Blob([buf], { type: 'application/octet-stream' }), filename: `${baseName}.kt`, warnings: plan.warnings };
+  }
+
+  // Nothing was edited: the file itself. The engine writes every song as the newest klystrack version, other bytes.
+  if (song.klysFileData && !klysFileIsEdited(song.klysFileData) && useFormatStore.getState().klysNative?.instrumentsFrom !== 'edited') {
+    const baseName = (song.name || 'untitled').replace(/[^a-zA-Z0-9_-]/g, '_');
+    return { data: new Blob([song.klysFileData], { type: 'application/octet-stream' }), filename: `${baseName}.kt`, warnings };
   }
 
   // Try WASM serialization first (includes edits)

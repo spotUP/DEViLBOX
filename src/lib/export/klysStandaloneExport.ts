@@ -40,7 +40,8 @@ export function planKlysExport(instruments: readonly InstrumentConfig[], klysNat
   const used = standalone.filter((s) => referenced.has(s.index));
   const unused = standalone.filter((s) => !referenced.has(s.index));
 
-  const room = KLYS_MAX_INSTRUMENTS - songCount;
+  // Songs with 128 instruments of their own exist (dr.happy.kt): no room, but nothing to refuse either.
+  const room = Math.max(0, KLYS_MAX_INSTRUMENTS - songCount);
   const warnings: string[] = [];
   if (used.length > room) {
     return {

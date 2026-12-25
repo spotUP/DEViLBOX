@@ -13,6 +13,9 @@
  * A grid edit (useTrackerStore.setCell) goes through klysCellChangeFor, the KlysView's own write path
  * (store + KlysEngine.setPatternStep); the klysNative update re-projects every step sharing the pattern.
  *
+ * An order edit (insert, remove, repeat, move, another pattern) is written back into the sequences (klysOrder.ts) and the
+ * engine, then projected again; one the file cannot hold is refused and taken back.
+ *
  * shortcut: note and instrument only. Volume (0-0x80) and the 16-bit klystrack commands have no XM column
  * meaning, so they are neither projected nor written back; KlysView stays their editor. Sequence noteOffset
  * transposes are not reported through playTranspose (KlysView shows them in the channel label): follow-up.
@@ -22,13 +25,18 @@ import type { KlysNativeData } from '@/types/tracker';
 import { emptyPattern } from '@/lib/import/formats/Sc68Parser';
 import { NOTE_OFF_VALUE } from '@/lib/tracker/noteValue';
 import { klysCellAt, klysSequenceSteps, klysWindowAt } from '@/components/klystrack/klysAdapter';
-import { klysCellChangeFor } from '@/components/klystrack/klysEdit';
+import { klysCellChangeFor, pushKlysSequences } from '@/components/klystrack/klysEdit';
+import { setLoadedOrder } from '@/lib/song/gridBaseline';
+import { notify } from '@stores/useNotificationStore';
+import { reorderKlysSong } from './klysOrder';
 import { useFormatStore } from '@stores/useFormatStore';
 
 const KLYS_NOTE_NONE = 0xFF;
 const KLYS_NOTE_RELEASE = 0xFE;
 const KLYS_LAST_NOTE = 95; // B-7; klystrack note 0 = C-0 (music.h)
 const KLYS_INST_NONE = 0xFF;
+/** Pattern id of a projected sequence step, followed by its number: an order edit is read back by it. */
+const STEP_ID = 'klys-step-';
 
 /** klystrack note byte -> tracker note (1 = C-0). */
 export function klysNoteToTracker(n: number): number {
@@ -49,7 +57,7 @@ export function projectKlysSong(native: KlysNativeData): { patterns: Pattern[]; 
   const patterns = steps.map((start, i) => {
     const { length } = klysWindowAt(native, steps, start);
     const pattern = emptyPattern(native.channels, length);
-    pattern.id = `klys-step-${i}`;
+    pattern.id = `${STEP_ID}${i}`;
     pattern.name = `Row ${start}`;
     pattern.channels.forEach((c, ch) => {
       c.name = `Channel ${ch + 1}`;
@@ -94,13 +102,53 @@ function projectable(): KlysNativeData | null {
 async function project(): Promise<void> {
   const native = projectable();
   if (!native) return;
-  const { useTrackerStore } = await import('@/stores/useTrackerStore');
+  const { useTrackerStore, refusalNotice } = await import('@/stores/useTrackerStore');
   const { patterns, patternOrder } = projectKlysSong(native);
   const steps = klysSequenceSteps(native);
   // Dynamic like klysEdit: a static engine import would join the stores' import cycle.
   void import('./KlysEngine').then(({ KlysEngine }) => { if (KlysEngine.hasInstance()) KlysEngine.getInstance().setSequenceSteps(steps); });
   const pos = Math.min(useTrackerStore.getState().currentPositionIndex, patternOrder.length - 1);
-  useTrackerStore.setState({ patterns, patternOrder, currentPositionIndex: pos, currentPatternIndex: patternOrder[pos] });
+  setLoadedOrder(patternOrder); // the file holds this order (nativeExportRouter compares with it)
+  shown = native;
+  watchOrder(useTrackerStore, refusalNotice);
+  writing = true;
+  try { useTrackerStore.setState({ patterns, patternOrder, currentPositionIndex: pos, currentPatternIndex: patternOrder[pos] }); }
+  finally { writing = false; }
+}
+
+type TrackerModule = typeof import('@/stores/useTrackerStore');
+
+/** The song the tracker store shows. It lags klysNative until the next projection, and the order's numbers are its steps. */
+let shown: KlysNativeData | null = null;
+/** The tracker store is being written from here: not an edit. */
+let writing = false;
+let watching = false;
+
+/** Write the user's order edits into the song. The store comes in as an argument: a static import would join the stores' cycle. */
+function watchOrder(store: TrackerModule['useTrackerStore'], refusalNotice: TrackerModule['refusalNotice']): void {
+  if (watching) return;
+  watching = true;
+  store.subscribe((state, prev) => {
+    if (writing || state.patternOrder === prev.patternOrder || !shown) return;
+    const native = projectable();
+    // Another song being loaded replaces the projected patterns.
+    if (!native || !prev.patterns[0]?.id.startsWith(STEP_ID) || !state.patterns.some((p) => p.id.startsWith(STEP_ID))) return;
+    const order = state.patternOrder.map((p) => {
+      const id = state.patterns[p]?.id ?? '';
+      return id.startsWith(STEP_ID) ? Number(id.slice(STEP_ID.length)) : -1;
+    });
+    // The order the song has already: nothing to write, unless an edit made since the last projection is being taken back.
+    if (native.sequences === shown.sequences && order.length === prev.patterns.length && order.every((s, i) => s === i)) return;
+    const next = reorderKlysSong({ ...shown, patterns: native.patterns }, order);
+    if ('refused' in next) {
+      notify.warning(refusalNotice(next.refused));
+      writing = true;
+      try { store.setState(prev); } finally { writing = false; }
+      return;
+    }
+    useFormatStore.setState({ klysNative: { ...native, ...next } });
+    pushKlysSequences();
+  });
 }
 
 let installed = false;

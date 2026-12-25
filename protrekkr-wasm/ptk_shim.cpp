@@ -65,6 +65,7 @@ std::vector<uint8_t> g_file;
 // so every edit is written again after each open
 std::map<int, std::array<uint8_t, PATTERN_BYTES>> g_edits;
 std::map<int, char> g_active_edits;  // track on/off by position * MAX_TRACKS + track, kept the same way
+std::vector<uint8_t> g_order;         // the edited song order (ptk_set_order), empty: the file's own; kept the same way
 std::map<int, int> g_param_edits;    // synth parameter by instrument * 256 + parameter id, kept the same way
 static void ptk_apply_param_edits();
 std::map<int, double> g_field_edits; // song field by id << 16 | index (ptk_set_field), kept the same way
@@ -92,6 +93,12 @@ void apply_mute() {
   for (int t = 0; t < MAX_TRACKS; ++t) Chan_Mute_State[t] = (g_muted >> t) & 1;
 }
 
+void apply_order() {
+  if (g_order.empty()) return;
+  std::memcpy(pSequence, g_order.data(), g_order.size());
+  Song_Length = static_cast<unsigned char>(g_order.size());
+}
+
 int open_file() {
   // the replayer keeps its song in globals and allocates without freeing the last one
   if (Mod_Memory) { free(Mod_Memory); Mod_Memory = nullptr; }
@@ -106,6 +113,7 @@ int open_file() {
   if (!synthw_protrekkr_open("", g_file.data(), g_file.size(), 0, &g_info)) return 0;
   for (const auto& [key, bytes] : g_edits)
     std::memcpy(RawPatterns + key * PATTERN_BYTES, bytes.data(), PATTERN_BYTES);
+  apply_order();
   for (const auto& [key, on] : g_active_edits) Chan_Active_State[key / MAX_TRACKS][key % MAX_TRACKS] = on;
   ptk_apply_param_edits();
   ptk_apply_field_edits();
@@ -136,6 +144,7 @@ EMSCRIPTEN_KEEPALIVE int ptk_open(const uint8_t* data, int size) {
   g_file.assign(data, data + size);
   g_edits.clear();
   g_active_edits.clear();
+  g_order.clear();
   g_param_edits.clear();
   g_field_edits.clear();
   g_ended = 0;
@@ -196,6 +205,12 @@ EMSCRIPTEN_KEEPALIVE const char* ptk_type() { return g_info.type; }
 EMSCRIPTEN_KEEPALIVE int ptk_tracks() { return Song_Tracks; }
 EMSCRIPTEN_KEEPALIVE int ptk_song_length() { return Song_Length; }
 EMSCRIPTEN_KEEPALIVE int ptk_sequence(int position) { return pSequence[position]; }
+// The song order: one pattern number per position, in the playing song (kept across restart) and the next save.
+EMSCRIPTEN_KEEPALIVE void ptk_set_order(const uint8_t* patterns, int length) {
+  if (length < 1 || length > 255) return;  // Song_Length is a byte
+  g_order.assign(patterns, patterns + length);
+  apply_order();
+}
 EMSCRIPTEN_KEEPALIVE int ptk_pattern_rows(int pattern) { return patternLines[pattern]; }
 EMSCRIPTEN_KEEPALIVE const uint8_t* ptk_cell(int pattern, int row, int track) { return cell(pattern, row, track); }
 // Write one cell, 42 bytes in RawPatterns layout, into the playing song (and the next save).

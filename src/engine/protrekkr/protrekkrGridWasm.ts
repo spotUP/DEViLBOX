@@ -28,6 +28,8 @@ export interface ProTrekkrModule {
   _ptk_tracks(): number;
   _ptk_song_length(): number;
   _ptk_sequence(position: number): number;
+  /** Pattern numbers, one byte per position, 1 to 255 of them. */
+  _ptk_set_order(patterns: number, length: number): void;
   _ptk_pattern_rows(pattern: number): number;
   /** The 42 bytes of a cell: 16 note/instrument pairs, volume, panning, 4 effect/data pairs. */
   _ptk_cell(pattern: number, row: number, track: number): number;
