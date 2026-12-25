@@ -47,7 +47,7 @@ describe('Helm', () => {
   }, 60000);
 
   // In a process of its own: the old build never came back from the clicks.
-  it('hands the page an exported patch and asks it for a bank, without stopping it', () => {
+  it('hands the page an exported patch, takes a bank from it, lists that bank and hands it out again', () => {
     const script = `
       globalThis.window = globalThis;
       const { readFileSync } = require('node:fs');
@@ -77,7 +77,18 @@ describe('Helm', () => {
           m._free(ptr);
           m._helm_ui_tick();
         };
-        const EXPORT = [204, 60], BROWSE = [285, 62], IMPORT_BANK = [68, 479];
+        const EXPORT = [204, 60], BROWSE = [285, 62], IMPORT_BANK = [68, 479], EXPORT_BANK = [180, 479];
+        const FIRST_BANK = [100, 92], FIRST_PATCH = [500, 119];
+        // The picture of a list row, to see whether another name stands there.
+        const row = ([x, y]) => {
+          const start = m._helm_ui_get_fb() + (y * m._helm_ui_get_width() + x) * 4;
+          let pixels = '';
+          for (let line = -7; line <= 7; line++) {
+            const from = start + (line * m._helm_ui_get_width() - 60) * 4;
+            pixels += Buffer.from(m.HEAPU8.slice(from, from + 480)).toString('base64');
+          }
+          return pixels;
+        };
         await click(...EXPORT);
         const patch = exported.pop();
         await click(...BROWSE);
@@ -86,9 +97,15 @@ describe('Helm', () => {
         await click(...IMPORT_BANK);
         const zip = new JSZip();
         zip.file('A First Bank/Folder/Patch.helm', patch[1]);
+        const before = [row(FIRST_BANK), row(FIRST_PATCH)];
         give(await zip.generateAsync({ type: 'uint8array' }));
+        const listed = [row(FIRST_BANK) !== before[0], row(FIRST_PATCH) !== before[1]];
         await click(...IMPORT_BANK); // asks again only when the bank before was taken
-        console.log(JSON.stringify({ patch: patch[0], settings: Object.keys(JSON.parse(Buffer.from(patch[1]).toString())), asked }));
+        await click(...FIRST_BANK);
+        await click(...EXPORT_BANK);
+        const bank = exported.pop();
+        const files = bank && Object.keys((await JSZip.loadAsync(bank[1])).files);
+        console.log(JSON.stringify({ patch: patch[0], settings: Object.keys(JSON.parse(Buffer.from(patch[1]).toString())), asked, listed, bank: bank?.[0], files }));
         process.exit(0);
       })();`;
     const run = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', timeout: 60000 });
@@ -98,6 +115,9 @@ describe('Helm', () => {
       patch: expect.stringMatching(/.\.helm$/),
       settings: expect.arrayContaining(['settings', 'patch_name']),
       asked: 3,
+      listed: [true, true],
+      bank: 'A First Bank.helmbank',
+      files: ['A First Bank/Folder/Patch.helm'],
     });
   }, 90000);
 });
@@ -184,5 +204,37 @@ describe('Surge', () => {
     expect(m._surge_ui_get_param(index)).toBeCloseTo(0.2, 5);
     expect(changedPixels(drawn, picture(m, 'surge'))).toBeGreaterThan(500);
     expect(reported).toEqual([]);
+  }, 60000);
+
+  it('draws its menus in the editor, at the control, and puts in the item that is picked', async () => {
+    const m = await load('surge/SurgeUI', 'createSurgeUI');
+    m._surge_ui_init();
+    const reported: number[] = [];
+    win._surgeUIParamCallback = (index: number) => reported.push((win._surgeParamIds as number[])[index]);
+    const click = async (x: number, y: number) => {
+      for (const step of ['move', 'down', 'up']) {
+        m[`_surge_ui_on_mouse_${step}`](x, y, 0);
+        await new Promise((done) => setTimeout(done, 40));
+        m._surge_ui_tick();
+      }
+      await new Promise((done) => setTimeout(done, 150));
+    };
+    const OSCILLATOR_TYPE = [150, 254] as const, FM2 = [155, 415] as const;
+    const FILTER_TYPE = [468, 252] as const;
+    const closed = picture(m, 'surge');
+    await click(...OSCILLATOR_TYPE);
+    expect(changedPixels(closed, picture(m, 'surge')), 'no menu was drawn').toBeGreaterThan(20000);
+    expect(reported).toEqual([]);
+    await click(...FM2);
+    expect(reported).toContain(222); // the type of oscillator 1
+
+    // The filter menu opens at the pointer; without a known pointer it hung from the left edge.
+    const width = m._surge_ui_get_width();
+    const leftOfFilter = (image: Uint8Array) => image.filter((_, i) => (i >> 2) % width < 300);
+    const beforeFilter = picture(m, 'surge');
+    await click(...FILTER_TYPE);
+    const filterMenu = picture(m, 'surge');
+    expect(changedPixels(beforeFilter, filterMenu)).toBeGreaterThan(20000);
+    expect(changedPixels(leftOfFilter(beforeFilter), leftOfFilter(filterMenu))).toBeLessThan(2000);
   }, 60000);
 });

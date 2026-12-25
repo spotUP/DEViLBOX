@@ -24,6 +24,8 @@
   #include <unistd.h>
   #include <netinet/in.h>
   #include <sys/stat.h>
+  #include <dirent.h>
+  #include <fnmatch.h>
 #endif
 
 #include <pwd.h>
@@ -197,10 +199,50 @@ struct ThreadPriorities
    bool File::moveToTrash() const      { return deleteFile(); }
    int64 File::getBytesFreeOnVolume() const { return 1024 * 1024 * 100; }
    int64 File::getVolumeTotalSize() const   { return 1024 * 1024 * 1024; }
-   class DirectoryIterator::NativeIterator::Pimpl { public: String path; };
-   DirectoryIterator::NativeIterator::NativeIterator (const File& dir, const String& wildcard) : pimpl (new Pimpl()) { pimpl->path = dir.getFullPathName(); }
+   // As native/juce_CommonFile_linux.cpp, which JUCE leaves out for WASM together with updateStatInfoForFile().
+   class DirectoryIterator::NativeIterator::Pimpl
+   {
+   public:
+       Pimpl (const File& directory, const String& wc)
+           : parentDir (File::addTrailingSeparator (directory.getFullPathName())),
+             wildCard (wc), dir (opendir (directory.getFullPathName().toUTF8())) {}
+       ~Pimpl() { if (dir != nullptr) closedir (dir); }
+
+       bool next (String& filenameFound, bool* isDir, bool* isHidden, int64* fileSize,
+                  Time* modTime, Time* creationTime, bool* isReadOnly)
+       {
+           while (const auto* entry = dir != nullptr ? readdir (dir) : nullptr)
+           {
+               if (fnmatch (wildCard.toUTF8(), entry->d_name, FNM_CASEFOLD) != 0)
+                   continue;
+
+               filenameFound = CharPointer_UTF8 (entry->d_name);
+               const auto path = parentDir + filenameFound;
+               juce_statStruct info;
+               const bool statOk = juce_stat (path, info);
+
+               if (isDir != nullptr)        *isDir        = statOk && S_ISDIR (info.st_mode);
+               if (isHidden != nullptr)     *isHidden     = filenameFound.startsWithChar ('.');
+               if (fileSize != nullptr)     *fileSize     = statOk ? (int64) info.st_size : 0;
+               if (modTime != nullptr)      *modTime      = Time (statOk ? (int64) info.st_mtime * 1000 : 0);
+               if (creationTime != nullptr) *creationTime = Time (statOk ? (int64) info.st_ctime * 1000 : 0);
+               if (isReadOnly != nullptr)   *isReadOnly   = access (path.toUTF8(), W_OK) != 0;
+               return true;
+           }
+           return false;
+       }
+
+   private:
+       String parentDir, wildCard;
+       DIR* dir;
+       JUCE_DECLARE_NON_COPYABLE (Pimpl)
+   };
+   DirectoryIterator::NativeIterator::NativeIterator (const File& dir, const String& wildcard) : pimpl (new Pimpl (dir, wildcard)) {}
    DirectoryIterator::NativeIterator::~NativeIterator() {}
-   bool DirectoryIterator::NativeIterator::next (String&, bool*, bool*, int64*, Time*, Time*, bool*) { return false; }
+   bool DirectoryIterator::NativeIterator::next (String& name, bool* isDir, bool* isHidden, int64* size, Time* modified, Time* created, bool* isReadOnly)
+   {
+       return pimpl->next (name, isDir, isHidden, size, modified, created, isReadOnly);
+   }
    void SystemStats::setApplicationCrashHandler (void (*)(void*)) {}
    void Thread::killThread() {}
    bool Thread::createNativeThread (Priority) { return false; }

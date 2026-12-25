@@ -44,7 +44,28 @@ public:
 
 static ParamForwarder* g_paramForwarder = nullptr;
 
+// Surge opens its menus in windows of their own, which nothing draws here. The linker sends the calls to these
+// (--wrap in CMakeLists.txt), which open the menu inside the editor.
+static juce::PopupMenu::Options insideEditor(const juce::PopupMenu::Options& options)
+{
+    return g_editor ? options.withParentComponent(g_editor) : options;
+}
+
 extern "C" {
+
+void __real__ZN4juce9PopupMenu13showMenuAsyncERKNS0_7OptionsE(juce::PopupMenu*, const juce::PopupMenu::Options&);
+void __wrap__ZN4juce9PopupMenu13showMenuAsyncERKNS0_7OptionsE(juce::PopupMenu* menu, const juce::PopupMenu::Options& options)
+{
+    __real__ZN4juce9PopupMenu13showMenuAsyncERKNS0_7OptionsE(menu, insideEditor(options));
+}
+
+void __real__ZN4juce9PopupMenu13showMenuAsyncERKNS0_7OptionsENSt3__28functionIFviEEE(
+    juce::PopupMenu*, const juce::PopupMenu::Options&, std::function<void(int)>);
+void __wrap__ZN4juce9PopupMenu13showMenuAsyncERKNS0_7OptionsENSt3__28functionIFviEEE(
+    juce::PopupMenu* menu, const juce::PopupMenu::Options& options, std::function<void(int)> picked)
+{
+    __real__ZN4juce9PopupMenu13showMenuAsyncERKNS0_7OptionsENSt3__28functionIFviEEE(menu, insideEditor(options), std::move(picked));
+}
 
 static void surge_ui_init_common(float scale)
 {
@@ -136,38 +157,21 @@ static juce::ModifierKeys modsFromJS(int mods, bool isDown = false)
     return juce::ModifierKeys(flags);
 }
 
-EMSCRIPTEN_KEEPALIVE void surge_ui_on_mouse_down(int x, int y, int mods)
+static void sendMouse(int x, int y, juce::ModifierKeys mods)
 {
     if (!g_editor) return;
     auto* peer = g_editor->getPeer();
     if (!peer) return;
-    auto pos = juce::Point<float>((float)x / g_scale, (float)y / g_scale);
-    auto time = (juce::int64)juce::Time::currentTimeMillis();
-    peer->handleMouseEvent(juce::MouseInputSource::InputSourceType::mouse,
-                           pos, modsFromJS(mods, true), 0.0f, 0.0f, time);
+    juce::ModifierKeys::currentModifiers = mods; // as a native window does; a menu picks nothing without it
+    const auto pos = juce::Point<float>((float)x / g_scale, (float)y / g_scale);
+    juce::Desktop::setMousePosition(g_editor->localPointToGlobal(pos).roundToInt()); // some menus open at the pointer
+    peer->handleMouseEvent(juce::MouseInputSource::InputSourceType::mouse, pos, mods, 0.0f, 0.0f,
+                           (juce::int64)juce::Time::currentTimeMillis());
 }
 
-EMSCRIPTEN_KEEPALIVE void surge_ui_on_mouse_up(int x, int y, int mods)
-{
-    if (!g_editor) return;
-    auto* peer = g_editor->getPeer();
-    if (!peer) return;
-    auto pos = juce::Point<float>((float)x / g_scale, (float)y / g_scale);
-    auto time = (juce::int64)juce::Time::currentTimeMillis();
-    peer->handleMouseEvent(juce::MouseInputSource::InputSourceType::mouse,
-                           pos, modsFromJS(mods, false), 0.0f, 0.0f, time);
-}
-
-EMSCRIPTEN_KEEPALIVE void surge_ui_on_mouse_move(int x, int y, int mods)
-{
-    if (!g_editor) return;
-    auto* peer = g_editor->getPeer();
-    if (!peer) return;
-    auto pos = juce::Point<float>((float)x / g_scale, (float)y / g_scale);
-    auto time = (juce::int64)juce::Time::currentTimeMillis();
-    peer->handleMouseEvent(juce::MouseInputSource::InputSourceType::mouse,
-                           pos, modsFromJS(mods, (mods & 16) != 0), 0.0f, 0.0f, time);
-}
+EMSCRIPTEN_KEEPALIVE void surge_ui_on_mouse_down(int x, int y, int mods) { sendMouse(x, y, modsFromJS(mods, true)); }
+EMSCRIPTEN_KEEPALIVE void surge_ui_on_mouse_up(int x, int y, int mods)   { sendMouse(x, y, modsFromJS(mods, false)); }
+EMSCRIPTEN_KEEPALIVE void surge_ui_on_mouse_move(int x, int y, int mods) { sendMouse(x, y, modsFromJS(mods, (mods & 16) != 0)); }
 
 EMSCRIPTEN_KEEPALIVE void surge_ui_on_mouse_wheel(int x, int y, float dx, float dy)
 {

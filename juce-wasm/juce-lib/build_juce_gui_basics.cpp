@@ -333,8 +333,10 @@ void AccessibilityHelpers::notifyAccessibilityEvent (const AccessibilityHandler&
 }
 
 // Mouse platform stubs
-Point<float> MouseInputSource::getCurrentRawMousePosition() { return {}; }
-void MouseInputSource::setRawMousePosition (Point<float>) {}
+// The page owns the pointer: a bridge reports where it is with Desktop::setMousePosition().
+static Point<float> rawMousePosition;
+Point<float> MouseInputSource::getCurrentRawMousePosition() { return rawMousePosition; }
+void MouseInputSource::setRawMousePosition (Point<float> position) { rawMousePosition = position; }
 
 // MouseInputSourceList platform stubs
 namespace detail {
