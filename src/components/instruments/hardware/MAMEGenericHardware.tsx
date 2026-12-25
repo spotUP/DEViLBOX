@@ -81,7 +81,7 @@ const SelectParam: React.FC<ParamRendererProps> = ({ p, value, color, onChange }
     // Render as option buttons
     return (
       <div className="flex flex-col items-start gap-0.5">
-        <div className="text-[7px] uppercase tracking-wider mb-1" style={{ color: 'rgba(255,255,255,0.4)' }}>
+        <div className="text-[7px] uppercase tracking-wider mb-1 text-text-muted">
           {p.label}
         </div>
         {opts.map((opt) => {
@@ -122,7 +122,7 @@ export const MAMEGenericHardware: React.FC<MAMEGenericHardwareProps> = ({
 
   if (!def) {
     return (
-      <div className="p-4 text-center" style={{ color: 'rgba(255,255,255,0.4)' }}>
+      <div className="p-4 text-center text-text-muted">
         No parameter definitions for {synthType}
       </div>
     );
@@ -152,21 +152,18 @@ export const MAMEGenericHardware: React.FC<MAMEGenericHardwareProps> = ({
     >
       {/* Header */}
       <div
-        className="px-5 py-3 border-b"
-        style={{
-          background: 'linear-gradient(90deg, var(--color-bg-tertiary) 0%, var(--color-bg-hover) 50%, var(--color-bg-tertiary) 100%)',
-          borderColor: 'rgba(255,255,255,0.08)',
-        }}
+        className="px-5 py-3 border-b border-dark-border"
+        style={{ background: 'linear-gradient(90deg, var(--color-bg-tertiary) 0%, var(--color-bg-hover) 50%, var(--color-bg-tertiary) 100%)' }}
       >
         <div className="flex items-center justify-between">
           <div>
-            <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: 7, letterSpacing: '0.3em', textTransform: 'uppercase' }}>
+            <div className="text-text-muted" style={{ fontSize: 7, letterSpacing: '0.3em', textTransform: 'uppercase' }}>
               MAME CHIP EMULATION
             </div>
             <div style={{ color: 'var(--color-text)', fontSize: 18, fontWeight: 900, letterSpacing: '0.05em' }}>
               {def.name}
             </div>
-            <div style={{ color: 'rgba(255,255,255,0.3)', fontSize: 7, letterSpacing: '0.1em' }}>
+            <div className="text-text-muted" style={{ fontSize: 7, letterSpacing: '0.1em' }}>
               {def.subtitle}
             </div>
           </div>
@@ -231,10 +228,9 @@ export const MAMEGenericHardware: React.FC<MAMEGenericHardwareProps> = ({
 
       {/* Bottom bar */}
       <div
-        className="px-5 py-1 text-center"
-        style={{ background: 'rgba(0,0,0,0.5)', borderTop: '1px solid rgba(255,255,255,0.06)' }}
+        className="px-5 py-1 text-center bg-dark-bg border-t border-dark-border"
       >
-        <div style={{ color: 'rgba(255,255,255,0.18)', fontSize: 7, letterSpacing: '0.3em', textTransform: 'uppercase' }}>
+        <div className="text-text-muted" style={{ fontSize: 7, letterSpacing: '0.3em', textTransform: 'uppercase' }}>
           {def.name}  •  MAME EMULATION
         </div>
       </div>

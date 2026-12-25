@@ -21,7 +21,8 @@ const def = (key: string): ChipParameterDef => {
   if (!d) throw new Error(`Roland GP panel: no chip parameter "${key}"`);
   return d;
 };
-const LED_ON = '#ff4a3d';
+/** A lit lamp takes the accent of the theme (the panel's `text-accent-primary`) */
+const LED_ON = 'currentColor';
 const WIDTH = 1184;
 const HEIGHT = 638;
 const STEP = 62;
@@ -52,7 +53,7 @@ export const RolandGPHardware: React.FC<Props> = ({ parameters, onParamChange })
           steps={whole ? span : undefined}
           formatValue={(n) => (whole ? String(toChip(n)) : key === 'chorusRate' ? `${toChip(n).toFixed(2)} Hz` : `${Math.round(n * 100)}%`)}
         />
-        <PanelLabel x={cx} y={cy + 38} text={legend} inverse />
+        <PanelLabel x={cx} y={cy + 38} text={legend} />
       </g>
     );
   };
@@ -66,7 +67,7 @@ export const RolandGPHardware: React.FC<Props> = ({ parameters, onParamChange })
       <g key={key}>
         <Led cx={cx} cy={cy - 22} r={3.5} color={on ? LED_ON : undefined} />
         <PushButton cx={cx} cy={cy} label={d.label} detail={`${d.label}: ${state}`} onClick={() => onParamChange(key, on ? 0 : 1)} />
-        <PanelLabel x={cx} y={cy + 38} text={state} inverse />
+        <PanelLabel x={cx} y={cy + 38} text={state} />
       </g>
     );
   };
@@ -81,19 +82,19 @@ export const RolandGPHardware: React.FC<Props> = ({ parameters, onParamChange })
         <g key={option.value}>
           <Led cx={cx} cy={cy - 22} r={3.5} color={chosen === option.value ? LED_ON : undefined} />
           <PushButton cx={cx} cy={cy} label={`${d.label}: ${option.label}`} onClick={() => onParamChange(key, option.value)} />
-          <PanelLabel x={cx} y={cy + 38} text={option.label} inverse />
+          <PanelLabel x={cx} y={cy + 38} text={option.label} />
         </g>
       );
     });
   };
 
-  const title = (text: string, x: number, cy: number) => <PanelLabel x={x} y={cy - 46} text={text} size="section" inverse />;
+  const title = (text: string, x: number, cy: number) => <PanelLabel x={x} y={cy - 46} text={text} size="section" />;
 
   return (
     <div className={`${MODULE_PANEL_HOST} w-full p-2`}>
-      <ModulePanel width={WIDTH} height={HEIGHT} title="Roland GP" subtitle="28 voices from the JV-880 wave ROMs: the registers of the TC6116">
+      <ModulePanel themed width={WIDTH} height={HEIGHT} title="Roland GP" subtitle="28 voices from the JV-880 wave ROMs: the registers of the TC6116">
         {[SAMPLE_Y, ENVELOPE_Y, FILTER_Y, EFFECT_Y].map((cy) => (
-          <rect key={cy} x={24} y={cy - 66} width={WIDTH - 48} height={128} rx={4} fill="#1b1c1f" stroke="#0c0c0e" />
+          <rect key={cy} x={24} y={cy - 66} width={WIDTH - 48} height={128} rx={4} className="fill-dark-bgTertiary stroke-dark-border" />
         ))}
 
         {title('Wave Bank', 151, SAMPLE_Y)}

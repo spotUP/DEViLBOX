@@ -37,31 +37,40 @@ export interface ModulePanelProps {
   subtitle?: string;
   /** small print at the bottom, e.g. the design credit; `\n` breaks the line (the last line sits on the bottom edge) */
   credit?: string;
+  /**
+   * A unit that copies no real device (a chip that never had a panel): plate and print take the app theme's tokens, so
+   * the panel is one look in light and dark themes. Legends inside follow through THEMED_INK. Real front panels leave it out.
+   */
+  themed?: boolean;
   children: React.ReactNode;
 }
 
-export const ModulePanel: React.FC<ModulePanelProps> = ({ width, height, title, subtitle, credit, children }) => (
+/** Class of print on a panel: a class outranks the literal `fill` attribute, and only bites inside a themed panel. */
+const THEMED_INK = '[.panel-themed_&]:fill-text-primary';
+
+export const ModulePanel: React.FC<ModulePanelProps> = ({ width, height, title, subtitle, credit, themed = false, children }) => (
   <svg
     viewBox={`0 0 ${width} ${height}`}
     role="group"
     aria-label={`${title} front panel`}
-    className="block shrink-0 select-none font-sans"
+    className={`block shrink-0 select-none font-sans${themed ? ' panel-themed text-accent-primary' : ''}`}
     width={width}
     height={height}
     style={{ width: '100%', height: 'auto', maxWidth: width, minWidth: Math.ceil((width * MIN_PRINT) / PANEL_TEXT.label) }}
   >
-    <rect x={0.5} y={0.5} width={width - 1} height={height - 1} rx={3} fill="#dcdde0" stroke="#9a9ca2" />
+    <rect x={0.5} y={0.5} width={width - 1} height={height - 1} rx={3} fill="#dcdde0" stroke="#9a9ca2"
+      className={themed ? 'fill-dark-bgSecondary stroke-dark-border' : undefined} />
     {[[14, 12], [width - 14, 12], [14, height - 12], [width - 14, height - 12]].map(([x, y]) => (
       <g key={`${x}-${y}`} transform={`translate(${x} ${y})`}>
         <circle r={5.5} fill="#a9abb1" stroke="#7c7e84" />
         <rect x={-3.5} y={-0.75} width={7} height={1.5} fill="#5f6166" />
       </g>
     ))}
-    <text x={30} y={40} fontSize={PANEL_TEXT.title} fill={PANEL_INK}>{title}</text>
-    {subtitle && <text x={31} y={56} fontSize={PANEL_TEXT.label} fill={PANEL_INK} opacity={0.75}>{subtitle}</text>}
+    <text x={30} y={40} fontSize={PANEL_TEXT.title} fill={PANEL_INK} className={THEMED_INK}>{title}</text>
+    {subtitle && <text x={31} y={56} fontSize={PANEL_TEXT.label} fill={PANEL_INK} className={THEMED_INK} opacity={0.75}>{subtitle}</text>}
     {children}
     {credit && (
-      <text x={width / 2} y={height - 10} fontSize={PANEL_TEXT.label} textAnchor="middle" fill={PANEL_INK} opacity={0.75}>
+      <text x={width / 2} y={height - 10} fontSize={PANEL_TEXT.label} textAnchor="middle" fill={PANEL_INK} className={THEMED_INK} opacity={0.75}>
         {lines(credit, width / 2, PANEL_TEXT.label, true)}
       </text>
     )}
@@ -70,7 +79,7 @@ export const ModulePanel: React.FC<ModulePanelProps> = ({ width, height, title, 
 
 /** A printed legend; `\n` breaks the line. `size` is a step of PANEL_TEXT, never a number. */
 export const PanelLabel: React.FC<{ x: number; y: number; text: string; size?: PanelTextSize; inverse?: boolean }> = ({ x, y, text, size = 'label', inverse = false }) => (
-  <text x={x} y={y} fontSize={PANEL_TEXT[size]} textAnchor="middle" fill={inverse ? '#f3f1ec' : PANEL_INK}
+  <text x={x} y={y} fontSize={PANEL_TEXT[size]} textAnchor="middle" fill={inverse ? '#f3f1ec' : PANEL_INK} className={THEMED_INK}
     fontWeight={size === 'section' ? 500 : undefined} style={{ pointerEvents: 'none' }}>
     {lines(text, x, PANEL_TEXT[size])}
   </text>

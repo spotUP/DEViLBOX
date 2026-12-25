@@ -16,6 +16,7 @@ import {
   type D50Name, type D50Param, type D50Section,
 } from '@/engine/d50/d50Params';
 import { D50_VOLUME_DEFAULT, useD50Editing, useD50WavesMissing } from '../controls/useD50Patches';
+import { usePanelRoomWidth } from './usePanelRoom';
 
 interface D50HardwareProps {
   config: Record<string, unknown>;
@@ -36,6 +37,8 @@ const MONO = 'ui-monospace, Menlo, monospace';
 const WIDTH = 1000;
 const PANEL_BOTTOM = 590;
 const HEIGHT = 680;
+/** A short room never shrinks the panel below this width (lettering about 4 px): from there the editor scrolls. */
+const LEAST_FIT_WIDTH = 700;
 
 export const D50WavesNotice: React.FC = () => (
   <div role="status" className="p-2 bg-dark-bgSecondary border border-accent-warning rounded text-xs text-text-primary">
@@ -377,6 +380,9 @@ export const D50Hardware: React.FC<D50HardwareProps> = ({ config, onChange, inst
   const chorusType = tone ? need(`${tone}.chorus.type`) : undefined;
   const partialsOn = (which: string) => need(`${which}.partialsOn`);
   const height = keyboard ? HEIGHT : PANEL_BOTTOM + 4;
+  const svgRef = useRef<SVGSVGElement>(null);
+  // Owner 2026-12-25: the whole panel shows without scrolling, so the room's height limits the width too
+  const roomWidth = usePanelRoomWidth(svgRef, WIDTH / height);
 
   const selects: Array<[x: number, id: string, print: string]> = [[572, 'patch', 'PATCH'], [622, 'lower.common', 'LOWER'], [672, 'upper.common', 'UPPER']];
   const partials: Array<[x: number, toneId: string, n: number]> = [[572, 'lower', 1], [622, 'lower', 2], [672, 'upper', 1], [722, 'upper', 2]];
@@ -400,8 +406,8 @@ export const D50Hardware: React.FC<D50HardwareProps> = ({ config, onChange, inst
         onChange={(e) => { void load([...(e.target.files ?? [])]); setShown(null); e.target.value = ''; }}
       />
       <svg
-        viewBox={`0 0 ${WIDTH} ${height}`} role="group" aria-label="D-50 front panel"
-        style={{ width: '100%', height: 'auto', maxWidth: 1400, display: 'block', margin: '0 auto' }}
+        ref={svgRef} viewBox={`0 0 ${WIDTH} ${height}`} role="group" aria-label="D-50 front panel"
+        style={{ width: '100%', height: 'auto', maxWidth: Math.min(1400, Math.max(LEAST_FIT_WIDTH, roomWidth ?? 1400)), display: 'block', margin: '0 auto' }}
       >
         <defs>
           <linearGradient id="d50-band" x1="0" y1="0" x2="0" y2="1">

@@ -4790,7 +4790,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
               ? <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
               : undefined}
           />
-          <div className="p-3 space-y-3 flex-1 min-h-0 overflow-y-auto scrollbar-modern">
+          <div data-panel-room className="p-3 space-y-3 flex-1 min-h-0 overflow-y-auto scrollbar-modern">
           {showHardware && instrument.synthType === 'D50' ? (
             // One state with D50Controls: the drawn panel writes the same config through the same helpers
             <D50Hardware

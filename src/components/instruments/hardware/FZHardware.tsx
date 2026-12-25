@@ -20,7 +20,8 @@ const def = (key: string): ChipParameterDef => {
   if (!d) throw new Error(`Casio FZ panel: no chip parameter "${key}"`);
   return d;
 };
-const LED_ON = '#5a9cff';
+/** A lit lamp takes the accent of the theme (the panel's `text-accent-primary`) */
+const LED_ON = 'currentColor';
 const WIDTH = 860;
 const HEIGHT = 360;
 const WAVE_Y = 130;
@@ -48,7 +49,7 @@ export const FZHardware: React.FC<Props> = ({ parameters, onParamChange }) => {
           steps={whole ? span : undefined}
           formatValue={(n) => (whole ? String(toChip(n)) : `${(toChip(n) * 1000).toFixed(1)} ms`)}
         />
-        <PanelLabel x={cx} y={VOICE_Y + 38} text={d.label} inverse />
+        <PanelLabel x={cx} y={VOICE_Y + 38} text={d.label} />
       </g>
     );
   };
@@ -64,19 +65,19 @@ export const FZHardware: React.FC<Props> = ({ parameters, onParamChange }) => {
         <g key={option.value}>
           <Led cx={cx - 17} cy={y} r={3} color={chosen === option.value ? LED_ON : undefined} />
           <PushButton cx={cx} cy={y} label={`${d.label}: ${option.label}`} onClick={() => onParamChange(key, option.value)} />
-          <PanelLabel x={cx} y={y + 22} text={option.label} inverse />
+          <PanelLabel x={cx} y={y + 22} text={option.label} />
         </g>
       );
     });
   };
 
-  const title = (text: string, x: number, cy: number) => <PanelLabel x={x} y={cy - 46} text={text} size="section" inverse />;
+  const title = (text: string, x: number, cy: number) => <PanelLabel x={x} y={cy - 46} text={text} size="section" />;
 
   return (
     <div className={`${MODULE_PANEL_HOST} w-full p-2`}>
-      <ModulePanel width={WIDTH} height={HEIGHT} title="Casio FZ PCM" subtitle="8 voices of 16-bit samples, and waves made of 48 harmonics">
+      <ModulePanel themed width={WIDTH} height={HEIGHT} title="Casio FZ PCM" subtitle="8 voices of 16-bit samples, and waves made of 48 harmonics">
         {[WAVE_Y, VOICE_Y].map((cy) => (
-          <rect key={cy} x={24} y={cy - 66} width={WIDTH - 48} height={128} rx={4} fill="#1b1c1f" stroke="#0c0c0e" />
+          <rect key={cy} x={24} y={cy - 66} width={WIDTH - 48} height={128} rx={4} className="fill-dark-bgTertiary stroke-dark-border" />
         ))}
         {title('Wave', WIDTH / 2, WAVE_Y)}
         {choice('wave', 100, WAVE_Y - 16)}
