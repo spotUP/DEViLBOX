@@ -13,6 +13,9 @@ export const DEFAULT_ODIN2_PRESET_ID = 'factory/Bass/Growly FM Bass';
 /** Key in InstrumentConfig.parameters that holds the bundled preset id. */
 export const ODIN2_PRESET_PARAM_KEY = 'odin2Preset';
 
+/** Key in InstrumentConfig.parameters that holds an imported .odin file (base64); it wins over the bundled id. */
+export const ODIN2_PATCH_PARAM_KEY = 'odin2Patch';
+
 export function findOdin2Preset(id: string): Odin2PresetEntry | undefined {
   return ODIN2_PRESETS.find((p) => p.id === id);
 }

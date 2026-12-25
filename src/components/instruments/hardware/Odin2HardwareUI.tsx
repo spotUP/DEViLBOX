@@ -6,14 +6,18 @@
  * mod matrix, patch browser, and arpeggiator),
  * renders to a pixel buffer, and blits to an HTML canvas each frame.
  *
- * Parameter changes in the WASM UI are forwarded to the audio worklet
- * via window._odin2UIParamCallback.
+ * The WASM UI reports a turned knob as 0..1 through window._odin2UIParamCallback. It is stored in real units in
+ * parameters.knobs, where the drawn panel (Odin2Controls) keeps it too; the store hands it to the running synth.
  *
  * Pixel format: JUCE ARGB little-endian [B,G,R,A] → Canvas [R,G,B,A]
  */
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { getToneEngine } from '../../../engine/ToneEngine';
+import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { PATCH_KEYS, patchFileValues, storedPatchBytes, type PatchEdits } from '@engine/vstbridge/patchKnobs';
+import { ODIN2_PARAM_TABLE } from '@engine/vstbridge/odin2ParamTable';
+import { odin2ShownValues, odin2ToNormalized, odin2ToUnits } from '@engine/vstbridge/odin2Units';
 
 interface Odin2UIModule {
   _odin2_ui_init: () => void;
@@ -60,6 +64,29 @@ function blitFramebuffer(
   ctx.putImageData(imgData, 0, 0);
 }
 
+/**
+ * Builds the editor showing `values` and returns the parameter names by index. The editor draws only what the parameters
+ * hold before it is built; a later set_param moves no knob. The module makes its parameters, publishes their names in
+ * window._odin2ParamIds and then builds the editor, so each value is set as its name arrives.
+ */
+function initWithValues(m: Odin2UIModule, values: Record<string, number>): string[] {
+  const names: string[] = [];
+  const list = {
+    push: (name: string) => {
+      const index = names.push(name) - 1;
+      if (name in ODIN2_PARAM_TABLE) m._odin2_ui_set_param(index, odin2ToNormalized(name, values[name]));
+    },
+  };
+  Object.defineProperty(window, '_odin2ParamIds', { configurable: true, get: () => list, set: () => { names.length = 0; } });
+  try {
+    m._odin2_ui_init();
+  } finally {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    delete (window as any)._odin2ParamIds;
+  }
+  return names;
+}
+
 interface Odin2HardwareUIProps {
   parameters?: Record<string, number>;
   onParamChange?: (key: string, value: number) => void;
@@ -67,7 +94,8 @@ interface Odin2HardwareUIProps {
 }
 
 export const Odin2HardwareUI: React.FC<Odin2HardwareUIProps> = ({
-  onParamChange: _onParamChange,
+  parameters,
+  onParamChange,
   instrumentId,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -75,6 +103,56 @@ export const Odin2HardwareUI: React.FC<Odin2HardwareUIProps> = ({
   const moduleRef = useRef<Odin2UIModule | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const onParamChangeRef = useRef(onParamChange);
+  onParamChangeRef.current = onParamChange;
+  const storedParameters = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.parameters);
+  const shownParameters = (storedParameters ?? parameters ?? {}) as Record<string, unknown> & PatchEdits;
+
+  // The patch file is read once per patch, not per knob turn. Null: not read yet.
+  const [patch, setPatch] = useState<Record<string, number> | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    storedPatchBytes('Odin2', shownParameters)
+      .then((bytes) => (bytes ? patchFileValues('Odin2', bytes).params : {}))
+      .catch((err: unknown) => { console.warn('[Odin2HardwareUI] patch values not read:', err); return {}; })
+      .then((values) => { if (!cancelled) setPatch(values); });
+    return () => { cancelled = true; };
+  }, [instrumentId, ...PATCH_KEYS.map((key) => shownParameters[key])]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const patchRead = patch !== null;
+  const { knobs } = shownParameters;
+  const wanted = useRef<Record<string, number>>({});
+  wanted.current = odin2ShownValues(knobs, patch ?? {});
+  /** What the editor shows: the values it was built with plus the turns made on it. */
+  const held = useRef<Record<string, number>>({});
+
+  // A value changed elsewhere (panel, MIDI, undo, another patch) needs a new editor.
+  // shortcut: a rebuild blocks for about 0.8 s, so it waits for a pause; set_param in the bridge should notify the editor.
+  useEffect(() => {
+    if (!loaded) return;
+    const timer = setTimeout(() => {
+      const m = moduleRef.current;
+      if (!m || Object.entries(wanted.current).every(([name, value]) => held.current[name] === value)) return;
+      m._odin2_ui_shutdown();
+      held.current = { ...wanted.current };
+      initWithValues(m, held.current);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [loaded, knobs, patch]);
+
+  /** A value in real units, by engine parameter name. */
+  const storeKnob = useCallback((name: string, value: number) => {
+    held.current[name] = value;
+    const store = useInstrumentStore.getState();
+    const instrument = store.instruments.find((i) => i.id === instrumentId);
+    if (!instrument) {
+      onParamChangeRef.current?.(name, value);
+      return;
+    }
+    const stored = (instrument.parameters ?? {}) as PatchEdits;
+    store.updateInstrument(instrument.id, { parameters: { knobs: { ...stored.knobs, [name]: value } } });
+  }, [instrumentId]);
 
   const fbWidthRef = useRef(1200);
   const fbHeightRef = useRef(924);
@@ -103,6 +181,7 @@ export const Odin2HardwareUI: React.FC<Odin2HardwareUIProps> = ({
   }, []);
 
   useEffect(() => {
+    if (!patchRead) return;
     let cancelled = false;
     let rafId = 0;
     const eventCleanups: (() => void)[] = [];
@@ -155,7 +234,8 @@ export const Odin2HardwareUI: React.FC<Odin2HardwareUIProps> = ({
           return;
         }
 
-        m._odin2_ui_init();
+        held.current = { ...wanted.current };
+        const paramNames = initWithValues(m, held.current);
 
         const w = m._odin2_ui_get_width();
         const h = m._odin2_ui_get_height();
@@ -228,31 +308,16 @@ export const Odin2HardwareUI: React.FC<Odin2HardwareUIProps> = ({
           () => canvas.removeEventListener('wheel', onWheel)
         );
 
-        // Parameter callback: WASM UI knob → audio worklet
+        // Parameter callback: WASM UI knob -> the instrument
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (window as any)._odin2UIParamCallback = (paramIndex: number, normalizedValue: number) => {
-          if (!instrumentId) return;
-          try {
-            const engine = getToneEngine();
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const instruments = (engine as any).instruments as Map<number, any>;
-            const key = (instrumentId << 16) | 0xFFFF;
-            const synth = instruments?.get(key);
-            if (synth?._worklet) {
-              synth._worklet.port.postMessage({
-                type: 'parameter',
-                paramId: paramIndex,
-                value: normalizedValue,
-              });
-            }
-          } catch { /* engine not ready */ }
+          const name = paramNames[paramIndex];
+          if (name in ODIN2_PARAM_TABLE) storeKnob(name, odin2ToUnits(name, normalizedValue));
         };
 
         eventCleanups.push(() => {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           delete (window as any)._odin2UIParamCallback;
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          delete (window as any)._odin2ParamIds;
         });
 
         setLoaded(true);
@@ -302,7 +367,7 @@ export const Odin2HardwareUI: React.FC<Odin2HardwareUIProps> = ({
         moduleRef.current = null;
       }
     };
-  }, [canvasCoords, getModifiers, instrumentId]);
+  }, [canvasCoords, getModifiers, instrumentId, patchRead, storeKnob]);
 
   if (error) {
     return (

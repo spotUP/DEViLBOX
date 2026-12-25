@@ -9,8 +9,9 @@
  */
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
-import { getToneEngine } from '../../../engine/ToneEngine';
-import { buildHelmParameterUpdates, type HelmPresetFile } from '../../../lib/helmPresetLoader';
+import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { HELM_PARAM_RANGES, HELM_UI_PARAM_NAMES } from '@/lib/presetImport/tables/helmParams';
+import { buildHelmParameterUpdates, HELM_PARAMETER_ORDER, type HelmPresetFile } from '../../../lib/helmPresetLoader';
 import { consumePendingPresetData } from '../../../lib/pendingPresetData';
 
 interface HelmUIModule {
@@ -67,7 +68,8 @@ interface HelmHardwareUIProps {
 }
 
 export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
-  onParamChange: _onParamChange,
+  parameters,
+  onParamChange,
   instrumentId,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -75,6 +77,31 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
   const moduleRef = useRef<HelmUIModule | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const onParamChangeRef = useRef(onParamChange);
+  onParamChangeRef.current = onParamChange;
+  const storedParameters = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.parameters);
+  const shownParameters = (storedParameters ?? parameters) as Record<string, unknown> | undefined;
+
+  // The UI shows what the instrument holds. It takes 0..1; the instrument and the engine hold Helm's own units.
+  useEffect(() => {
+    const m = moduleRef.current;
+    if (!loaded || !m) return;
+    HELM_UI_PARAM_NAMES.forEach((name, index) => {
+      const [min, max, def] = HELM_PARAM_RANGES[name];
+      const value = shownParameters?.[name];
+      m._helm_ui_set_param(index, ((typeof value === 'number' ? value : def) - min) / (max - min));
+    });
+  }, [loaded, shownParameters]);
+
+  /** Values in Helm's own units, by parameter name. The store saves them and hands them to the running synths. */
+  const storeValues = useCallback((values: Record<string, number>) => {
+    const store = useInstrumentStore.getState();
+    if (instrumentId !== undefined && store.instruments.some((i) => i.id === instrumentId)) {
+      store.updateInstrument(instrumentId, { parameters: values });
+    } else {
+      for (const [name, value] of Object.entries(values)) onParamChangeRef.current?.(name, value);
+    }
+  }, [instrumentId]);
 
   const canvasCoords = useCallback(
     (canvas: HTMLCanvasElement, e: MouseEvent | React.MouseEvent): [number, number] => {
@@ -101,32 +128,10 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
 
 
   const applyHelmPreset = useCallback((preset: HelmPresetFile) => {
-    const updates = buildHelmParameterUpdates(preset);
-    const module = moduleRef.current;
-
-    if (module) {
-      for (const { paramId, value } of updates) {
-        module._helm_ui_set_param(paramId, value);
-      }
-    }
-
-    if (!instrumentId) {
-      return;
-    }
-
-    try {
-      const engine = getToneEngine();
-      const key = (instrumentId << 16) | 0xFFFF;
-      const synth = engine.instruments.get(key) as { setParameter?: (paramId: number, value: number) => void } | undefined;
-      if (synth?.setParameter) {
-        for (const { paramId, value } of updates) {
-          synth.setParameter(paramId, value);
-        }
-      }
-    } catch {
-      /* engine not ready */
-    }
-  }, [instrumentId]);
+    storeValues(Object.fromEntries(
+      buildHelmParameterUpdates(preset).map(({ paramId, value }) => [HELM_PARAMETER_ORDER[paramId], value]),
+    ));
+  }, [storeValues]);
 
   useEffect(() => {
     const handlePresetLoad = (event: Event) => {
@@ -258,24 +263,14 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
           () => canvas.removeEventListener('wheel', onWheel)
         );
 
-        // Parameter callback: WASM UI knob → audio worklet
+        // Parameter callback: WASM UI knob -> the instrument
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (window as any)._helmUIParamCallback = (paramIndex: number, normalizedValue: number) => {
-          if (!instrumentId) return;
-          try {
-            const engine = getToneEngine();
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const instruments = (engine as any).instruments as Map<number, any>;
-            const key = (instrumentId << 16) | 0xFFFF;
-            const synth = instruments?.get(key);
-            if (synth?._worklet) {
-              synth._worklet.port.postMessage({
-                type: 'parameter',
-                paramId: paramIndex,
-                value: normalizedValue,
-              });
-            }
-          } catch { /* engine not ready */ }
+          const name = HELM_UI_PARAM_NAMES[paramIndex];
+          if (!name) return;
+          const [min, max] = HELM_PARAM_RANGES[name];
+          // The UI hands over a 32-bit float: without the rounding a switch position arrives as 2.9999999.
+          storeValues({ [name]: Number((min + normalizedValue * (max - min)).toFixed(5)) });
         };
         eventCleanups.push(() => {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -315,7 +310,7 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
         moduleRef.current = null;
       }
     };
-  }, [canvasCoords, getModifiers, instrumentId]);
+  }, [canvasCoords, getModifiers, instrumentId, applyHelmPreset, storeValues]);
 
   if (error) {
     return (

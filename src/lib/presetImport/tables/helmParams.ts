@@ -143,3 +143,10 @@ export const HELM_PARAM_RANGES: Readonly<Record<string, readonly [number, number
   velocity_track: [-1, 1, 0],
   volume: [0, 1.4143, 0.7071068],
 };
+
+/**
+ * The controls of the Helm UI build in the order it numbers them: name order (Helm keeps them in a std::map), without
+ * the three names Helm marks DEPRECATED. The build publishes the same list as window._helmParamIds.
+ */
+const DEPRECATED = new Set(['filter_saturation', 'filter_type', 'osc_mix']);
+export const HELM_UI_PARAM_NAMES: readonly string[] = Object.keys(HELM_PARAM_RANGES).filter((name) => !DEPRECATED.has(name)).sort();

@@ -4504,6 +4504,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <HardwareUIWrapper
               synthType={instrument.synthType}
               parameters={(instrument.parameters || {}) as Record<string, number>}
+              instrumentId={instrument.id}
               onParamChange={(key, value) => {
                 handleChange({ parameters: { ...latestInstrument.current.parameters, [key]: value } });
               }}

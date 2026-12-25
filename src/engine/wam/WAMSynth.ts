@@ -331,6 +331,9 @@ export class WAMSynth implements DevilboxSynth {
 
       this._isInitialized = true;
 
+      // Single parameters turned in the fallback panel lie over the plug-in state.
+      for (const [id, value] of Object.entries(this._config.parameterValues ?? {})) await this.setParameter(id, value);
+
       console.log(`[WAMSynth] Loaded plugin: ${(descriptor?.name as string) || 'Unknown'} (type: ${this._pluginType})`,
         descriptor ? descriptor : '');
 

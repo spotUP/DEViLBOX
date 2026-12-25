@@ -16,6 +16,8 @@ import { createDefaultInstrument } from '@/stores/instrument/presetOps';
 import { applySynthTypeDefaults } from '@/stores/instrument/synthTypeDefaults';
 import { SYNTH_LAYOUTS } from '@/constants/synthLayouts';
 import { SYNTH_PARAMETER_MAPS } from '../synthParameterMaps';
+import { KlysSynth } from '@engine/klystrack/KlysSynth';
+import { flushKlysInstrumentEdits } from '@/components/klystrack/klysInstrumentEdit';
 import { FurnaceDispatchSynth } from '@engine/furnace-dispatch/FurnaceDispatchSynth';
 import { FurnaceDispatchPlatform as P } from '@engine/furnace-dispatch/FurnaceDispatchEngine';
 import { knobLaneMoves, knobValue, ownKnobLanes, routeParameterToEngine } from '../parameterRouter';
@@ -30,15 +32,17 @@ const keyOf = (p: NKSParameter) => p.id.slice(p.id.indexOf('.') + 1);
 /**
  * Known faults, by the first type that has the page: how many of its knobs only call set() on the live synth, so a turn
  * is not in the saved song (and does nothing where set() lacks the key). Lower a number when knobs get a route in
- * STORED_KNOB_ROUTES; never raise one. KlysSynth is no fault: its set() edits the stored instrument itself, and is a mock
- * here.
+ * STORED_KNOB_ROUTES; never raise one. WaveSabreSynth: the Falcon has no filter
+ * and no pulse width; a Slaughter stores all. SoundMonSynth: the exporter derives adsrControl, and no field holds egControl.
+ * Surge: the shipped Surge.wasm gives no parameter names, so no knob can reach a parameter.
  */
 const NOT_STORED: Record<string, number> = {
-  TB303: 1, Geonkick: 13, MetalSynth: 1, DrumMachine: 4, ChipSynth: 3, StringMachine: 2, GranularSynth: 2, BuzzM3: 7,
-  BuzzDynamite6: 8, BuzzKick: 5, BuzzKickXP: 7, BuzzTrilok: 2, BuzzFreqBomb: 6, BuzzDTMF: 3, Furnace: 1,
-  FurnaceNES: 3, FurnaceGB: 4, FurnaceC64: 6, BuzzM4: 7, Vital: 7, Odin2: 8, Surge: 7, Monique: 2, ChiptuneModule: 3,
-  WaveSabreSynth: 13, SoundMonSynth: 7, SidMon1Synth: 2, TFMXSynth: 1, RobHubbardSynth: 1, DavidWhittakerSynth: 1,
-  SymphonieSynth: 2, JamCrackerSynth: 2, HivelySynth: 1, UADESynth: 1, KlysSynth: 28, TR909: 10, ZxtuneSynth: 2,
+  TB303: 1, MetalSynth: 1, DrumMachine: 4, ChipSynth: 3, StringMachine: 2, GranularSynth: 2,
+  BuzzM3: 7, BuzzDynamite6: 8, BuzzKick: 5, BuzzKickXP: 7, BuzzTrilok: 2, BuzzFreqBomb: 6, BuzzDTMF: 3, BuzzM4: 7,
+  Furnace: 1,
+  FurnaceNES: 3, FurnaceGB: 4, FurnaceC64: 6, Surge: 7, Monique: 2, ChiptuneModule: 3,
+  WaveSabreSynth: 8, SoundMonSynth: 2, SidMon1Synth: 2, TFMXSynth: 1, RobHubbardSynth: 1, DavidWhittakerSynth: 1,
+  SymphonieSynth: 2, JamCrackerSynth: 2, HivelySynth: 1, UADESynth: 1, ZxtuneSynth: 2,
   AsapSynth: 1, OrganyaSynth: 2,
 };
 /** Knobs that store more than the panel of the synth can show: the store path and the reach of the knob. */
@@ -49,6 +53,9 @@ const leaves = (o: unknown, pre = '', out: Record<string, unknown> = {}): Record
   return out;
 };
 
+const klysSet = (param: string, value: number) =>
+  KlysSynth.prototype.set.call({ instrumentId: 1, _disposed: false } as unknown as KlysSynth, param, value);
+
 it('stores each knob of every page, within the range of the panel, except the faults listed above', () => {
   const notStored: Record<string, number> = {};
   const pastThePanel: string[] = [];
@@ -56,25 +63,36 @@ it('stores each knob of every page, within the range of the panel, except the fa
   for (const [type, page] of Object.entries(SYNTH_PARAMETER_MAPS) as Array<[SynthType, NKSParameter[]]>) {
     if (!page || seen.has(page)) continue;
     seen.add(page);
-    const fresh = createDefaultInstrument(1);
+    let fresh = createDefaultInstrument(1);
     applySynthTypeDefaults(fresh, type, false);
+    if (type === 'KlysSynth') {
+      // The first turn stores the whole default instrument: start from one that has it
+      useInstrumentStore.setState({ instruments: [structuredClone(fresh)], currentInstrumentId: 1 });
+      klysSet('attack', 0.5);
+      flushKlysInstrumentEdits();
+      fresh = structuredClone(useInstrumentStore.getState().instruments[0]);
+    }
     const shown = SYNTH_LAYOUTS[type];
     const panel = new Map([...(shown?.sections ?? []), ...(shown?.tabs ?? []).flatMap((t) => t.sections)].flatMap((s) => s.controls).map((c) => [c.key, c as { min?: number; max?: number }]));
     for (const p of page) {
       const turn = (to: number) => {
-        const set = vi.fn();
+        // KlysSynth.set() is what stores the turn
+        const set = vi.fn(type === 'KlysSynth' ? klysSet : undefined);
         live.clear();
         live.set((1 << 16) | 0xffff, { set });
         useInstrumentStore.setState({ instruments: [structuredClone(fresh)], currentInstrumentId: 1 });
         const before = leaves(useInstrumentStore.getState().instruments[0]);
         routeParameterToEngine(p.id, to, 1);
         const run = frames; frames = []; run.forEach((f) => f(0));
+        flushKlysInstrumentEdits(); // set() runs in that frame and stores in the next one
         const after = leaves(useInstrumentStore.getState().instruments[0]);
         return { after, changed: Object.keys(after).filter((k) => !Object.is(after[k], before[k])), set };
       };
       const [low, high] = [turn(0), turn(1)];
-      const paths = [...new Set([...low.changed, ...high.changed])];
+      // A field with the same value at both ends came with the first turn, not from this knob
+      const paths = [...new Set([...low.changed, ...high.changed])].filter((k) => !Object.is(low.after[k], high.after[k]));
       if (!paths.length && high.set.mock.calls.length) notStored[type] = (notStored[type] ?? 0) + 1;
+      if (type === 'KlysSynth') continue; // stores packed words (two multipliers in one byte); page and panel share KLYS_FIELDS
       for (const path of paths) {
         const [a, b] = [Number(low.after[path]), Number(high.after[path])];
         const control = panel.get(keyOf(p)) ?? panel.get(path.split('.').at(-1)!);
@@ -181,4 +199,28 @@ it('starts the FM detune knobs at no detune, which is stored as 3', () => {
     const run = frames; frames = []; run.forEach((f) => f(0));
     expect(useInstrumentStore.getState().instruments[0].furnace!.operators[DISPLAY_ORDER[Number(id.at(-3))]].dt).toBe(3);
   }
+});
+
+it('a Slaughter stores every knob of the WaveSabre page, a Falcon the ones it has', () => {
+  const moved = (id: string, change: (i: InstrumentConfig) => void) => {
+    const { before, after } = turned('WaveSabreSynth', id, 0.37, change);
+    const was = leaves(before);
+    return Object.entries(leaves(after)).filter(([k, v]) => v !== was[k]).map(([k]) => k);
+  };
+  const slaughter = (i: InstrumentConfig) => { i.wavesabre = { type: 'slaughter', slaughter: {} } as unknown as InstrumentConfig['wavesabre']; };
+  for (const { id } of SYNTH_PARAMETER_MAPS.WaveSabreSynth!) expect(moved(id, slaughter), id).toHaveLength(1);
+  expect(moved('waveSabre.ampAttack', () => {})).toEqual(['wavesabre.falcon.attack1']);
+});
+
+it('a TR-909 knob for several drums keeps the rest of the kit', () => {
+  const { after } = turned('TR909', 'tr909.tom.tune', 0.25, (i) => { i.tr909 = { tomLow: { decay: 30 }, kick: { level: 60 } } as InstrumentConfig['tr909']; });
+  expect(after.tr909).toEqual({ kick: { level: 60 }, tomLow: { decay: 30, tune: 25 }, tomMid: { tune: 25 }, tomHigh: { tune: 25 } });
+});
+
+it('SoundMon and Geonkick knobs still reach the running synth with the same 0-1 value', () => {
+  expect(turned('SoundMonSynth', 'soundmon.lfoSpeed', 0.4).set).toHaveBeenCalledWith('lfoSpeed', 0.4);
+  const { after, set } = turned('Geonkick', 'geonkick.osc0Freq', 0.4);
+  expect(set).toHaveBeenCalledWith('osc0Freq', 0.4);
+  expect(after.geonkick?.knobs).toEqual({ osc0Freq: 0.4 });
+  expect(knobValue('geonkick.osc0Freq', after)).toBeCloseTo(0.4, 2);
 });

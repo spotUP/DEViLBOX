@@ -30,6 +30,9 @@ interface MoniqueUIModule {
   HEAPU8: Uint8Array;
 }
 
+/** UI parameter index to the key it has in `instrument.monique`. */
+const KEY_BY_INDEX = new Map(Object.entries(PARAM_INDEX).map(([key, index]) => [index, key]));
+
 function blitFramebuffer(
   mod: MoniqueUIModule,
   ctx: CanvasRenderingContext2D,
@@ -256,6 +259,20 @@ export const MoniqueHardwareUI: React.FC<MoniqueHardwareUIProps> = (props) => {
         const flushParams = () => {
           paramFlushScheduled = false;
           if (pendingParams.size === 0 || !instrumentIdRef.current) return;
+          const store = useInstrumentStore.getState();
+          const stored = store.instruments.find((i) => i.id === instrumentIdRef.current);
+          if (stored) {
+            // The turn belongs to the instrument: the store saves it and hands it to the running synths.
+            const changed: Record<string, number> = {};
+            for (const [idx, val] of pendingParams) {
+              const name = KEY_BY_INDEX.get(idx);
+              if (name) changed[name] = val;
+            }
+            pendingParams.clear();
+            store.updateInstrument(stored.id, { monique: { ...DEFAULT_MONIQUE, ...stored.monique, ...changed } });
+            return;
+          }
+          // An instrument still being created is not in the store: only its sound can follow.
           try {
             const engine = getToneEngine();
             // eslint-disable-next-line @typescript-eslint/no-explicit-any

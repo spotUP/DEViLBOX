@@ -41,7 +41,14 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
     if (synth instanceof WAMSynth) {
       synth.setParameter(id, value);
     }
-  }, [engine, instrument]);
+    // shortcut: only 'WAM' is stored, because the store rebuilds the named WAM synths on every wam update; store all
+    // of them when useInstrumentStore routes those types to updateWAMParameters too.
+    if (instrument.synthType === 'WAM') {
+      onChange({
+        wam: { ...instrument.wam, parameterValues: { ...instrument.wam?.parameterValues, [id]: value } } as WAMConfig,
+      });
+    }
+  }, [engine, instrument, onChange]);
 
   // Load and mount WAM GUI
   useEffect(() => {
@@ -149,7 +156,7 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
               setFallbackParams(params);
               const initialValues: Record<string, number> = {};
               Object.entries(params).forEach(([id, info]) => {
-                initialValues[id] = info.defaultValue ?? info.minValue ?? 0;
+                initialValues[id] = instrument.wam?.parameterValues?.[id] ?? info.defaultValue ?? info.minValue ?? 0;
               });
               setParamValues(initialValues);
             } else if (isMounted && guiContainerRef.current) {
@@ -198,6 +205,7 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
         ...instrument.wam,
         moduleUrl: trimmedUrl,
         pluginState: null, // Reset state on URL change
+        parameterValues: undefined,
       } as WAMConfig
     });
 
@@ -212,6 +220,7 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
         ...instrument.wam,
         moduleUrl: pluginUrl,
         pluginState: null,
+        parameterValues: undefined,
       } as WAMConfig
     });
     engine.invalidateInstrument(instrument.id);

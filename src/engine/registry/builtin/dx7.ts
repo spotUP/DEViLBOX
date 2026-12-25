@@ -20,6 +20,7 @@ const dx7Desc: SynthDescriptor = {
     config.dx7?.vcedPreset,
     config.dx7?.libraryBank ? { file: config.dx7.libraryBank, program: config.dx7.program ?? 0 } : undefined,
     config.dx7?.sysex ? dx7SysexFromBase64(config.dx7.sysex) : undefined,
+    config.dx7?.vced,
   ),
 
   onTriggerAttack: (synth, note, time, velocity) => {

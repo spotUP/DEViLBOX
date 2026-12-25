@@ -10,6 +10,7 @@
 import { Toggle } from '@components/controls/Toggle';
 import { Button } from '@components/ui/Button';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { knobsAfterPanelEdit } from '@engine/geonkick/GeonkickSynth';
 import type { GeonkickConfig } from '@/types/instrument/exotic';
 import {
   GeonkickEngine,
@@ -283,6 +284,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
         if (engine) applyGeonkickPreset(engine, preset as any);
         onChange({
           preset,
+          knobs: undefined,
           name: `${selectedBundle} / ${entry.name}`,
         });
       } catch (err) {
@@ -360,7 +362,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
       if (engine) engineCall(engine);
       if (cfg.preset) {
         const newPreset = setPresetValue(cfg.preset, path, value);
-        onChange({ preset: newPreset });
+        onChange({ preset: newPreset, knobs: knobsAfterPanelEdit(cfg.knobs, path) });
       }
     },
     [instrumentId, onChange],

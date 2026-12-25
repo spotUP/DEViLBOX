@@ -9,7 +9,11 @@
  */
 
 import { loadBundledVitalPreset, loadVitalPatchText, VITAL_PATCH_PARAM_KEY, VITAL_PRESET_PARAM_KEY } from './vitalPreset';
-import { findOdin2Preset, loadBundledOdin2Preset, ODIN2_PRESET_PARAM_KEY } from './odin2Preset';
+import {
+  findOdin2Preset, loadBundledOdin2Preset, loadOdin2PresetBytes, setOdin2Selector, ODIN2_PATCH_PARAM_KEY, ODIN2_PRESET_PARAM_KEY,
+  type Odin2SelectorTree,
+} from './odin2Preset';
+import { dx7SysexFromBase64 as base64ToBytes } from '@engine/dx7/dx7sysex';
 import { loadSurgePatch, SURGE_PATCH_PARAM_KEY } from './surgePreset';
 import type { DevilboxSynth } from '@/types/synth';
 import type { InstrumentConfig } from '@/types/instrument';
@@ -160,11 +164,17 @@ export class VSTBridgeSynth implements DevilboxSynth {
         });
       }
 
-      // Odin2: start on the instrument's bundled preset (same load path as the preset picker)
-      const odin2PresetId = this._descriptor.id === 'Odin2'
-        ? (this._initialConfig?.parameters as Record<string, unknown> | undefined)?.[ODIN2_PRESET_PARAM_KEY]
+      // Odin2: start on the instrument's imported .odin file, else its bundled preset (same load path as the picker)
+      const odin2Params = this._descriptor.id === 'Odin2'
+        ? this._initialConfig?.parameters as Record<string, unknown> | undefined
         : undefined;
-      if (typeof odin2PresetId === 'string') {
+      const odin2Patch = odin2Params?.[ODIN2_PATCH_PARAM_KEY];
+      const odin2PresetId = odin2Params?.[ODIN2_PRESET_PARAM_KEY];
+      if (typeof odin2Patch === 'string') {
+        await loadOdin2PresetBytes(this, base64ToBytes(odin2Patch)).catch((err: unknown) => {
+          console.error('[VSTBridgeSynth] Odin2 patch load failed:', err);
+        });
+      } else if (typeof odin2PresetId === 'string') {
         await loadBundledOdin2Preset(this, odin2PresetId)
           .then((ok) => { if (ok) this.setPresetGainTrimDb(findOdin2Preset(odin2PresetId)?.gainTrimDb ?? 0); })
           .catch((err: unknown) => { console.error('[VSTBridgeSynth] Odin2 preset load failed:', err); });
@@ -179,6 +189,11 @@ export class VSTBridgeSynth implements DevilboxSynth {
           console.error('[VSTBridgeSynth] Surge patch load failed:', err);
         });
       }
+
+      // Selectors and knobs changed since the patch was picked (see patchKnobs.ts), by engine name
+      const { knobs, selectors } = (this._initialConfig?.parameters ?? {}) as Record<string, unknown>;
+      if (selectors && typeof selectors === 'object') this.applyConfig(selectors as Record<string, unknown>);
+      if (knobs && typeof knobs === 'object') this.applyConfig(knobs as Record<string, unknown>);
 
       // Process any pending notes
       for (const { note, velocity } of this._pendingNotes) {
@@ -306,6 +321,13 @@ export class VSTBridgeSynth implements DevilboxSynth {
     for (const [key, value] of Object.entries(config)) {
       if (typeof value !== 'number') continue;
 
+      const selector = this._descriptor.id === 'Odin2' && /^(osc|misc)\.(\w+)$/.exec(key);
+      if (selector) {
+        void setOdin2Selector(this, selector[1] as Odin2SelectorTree, selector[2], value).then((ok) => {
+          if (!ok) console.warn(`[VSTBridgeSynth] Odin2 rejected ${key}=${value}`);
+        });
+        continue;
+      }
       const paramId = resolveConfigParamId(key, mapping, this._params);
       if (paramId !== undefined) this.setParameter(paramId, value);
     }

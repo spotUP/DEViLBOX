@@ -109,6 +109,7 @@ import {
 } from './instrument/presetOps';
 import { applySynthTypeDefaults, dropWaveSabreStartVolume } from './instrument/synthTypeDefaults';
 import { getChipSynthDef } from '@constants/chipParameters';
+import { PATCH_KNOB_SYNTHS, withPatchReplaced, type PatchEdits } from '@engine/vstbridge/patchKnobs';
 
 /** Panels that write config.parameters and take one key at a time through setParam, without a chip definition. */
 const SET_PARAM_PANEL_SYNTHS: ReadonlySet<string> = new Set(['D50', 'VFX', 'MAMEVFX', 'MAMEDOC']);
@@ -833,6 +834,19 @@ export function routeEngineUpdate(
   }
 
   // Bridge synths: the changed knobs go to the running synth. A patch that drops a stored key is recreated below.
+  // A knob turn goes to the running plug-in; another patch, or an undo to a knob never turned, needs the rebuild.
+  if (updates.parameters && !updates.synthType && PATCH_KNOB_SYNTHS.has(inst.synthType)) {
+    const { knobs: oldKnobs, selectors: oldSelectors, ...before } = (prev?.parameters ?? {}) as Record<string, unknown> & PatchEdits;
+    const { knobs, selectors, ...after } = (inst.parameters ?? {}) as Record<string, unknown> & PatchEdits;
+    const was: Record<string, number> = { ...oldSelectors, ...oldKnobs };
+    const is: Record<string, number> = { ...selectors, ...knobs };
+    if ((knobs || selectors) && Object.keys({ ...before, ...after }).every((key) => before[key] === after[key]) && Object.keys(was).every((key) => key in is)) {
+      const changed = Object.entries(is).filter(([key, value]) => was[key] !== value);
+      if (changed.length) engine.updateComplexSynthParameters(id, Object.fromEntries(changed));
+      return 'done'; // Handled
+    }
+  }
+
   if (updates.parameters && !updates.synthType && BRIDGE_PARAMETER_SYNTHS.has(inst.synthType)) {
     const before = prev?.parameters ?? {};
     const after = inst.parameters ?? {};
@@ -1051,6 +1065,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       const retyped = get().instruments.find((inst) => inst.id === id);
       if (updates.synthType && retyped && updates.synthType !== retyped.synthType && refuseSynth(updates.synthType)) return;
       if (updates.name && updates.name !== retyped?.name) updates = { ...updates, name: capName(updates.name) };
+      if (updates.parameters && PATCH_KNOB_SYNTHS.has(updates.synthType ?? retyped?.synthType ?? '')) updates = { ...updates, parameters: withPatchReplaced(updates.parameters) };
       if (updates.effects) updates = { ...updates, effects: withUniqueEffectIds(updates.effects as EffectConfig[], effectIdsBeside(get().instruments, id)) };
       // A native setBfree preset is the instrument's setbfree config: the editor and later knob moves read it from there.
       const bfreePreset = (updates as { setbfreeNativePatch?: string }).setbfreeNativePatch;
@@ -1363,6 +1378,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       const current = get().instruments.find((inst) => inst.id === id);
       if (!current) return;
       if (updates.name && updates.name !== current.name) updates = { ...updates, name: capName(updates.name) };
+      if (updates.parameters && PATCH_KNOB_SYNTHS.has(current.synthType)) updates = { ...updates, parameters: withPatchReplaced(updates.parameters) };
       // A sample edit, a native preset or an XML preset is no knob drag: only updateInstrument does
       // its work (sample-edit propagation, preset preprocessing, rebuild).
       if (REALTIME_FORWARD_KEYS.some((k) => k in updates)) {

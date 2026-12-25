@@ -729,6 +729,8 @@ export interface GeonkickConfig {
   name?: string;
   /** Parsed `.gkick` preset JSON, applied via applyGeonkickPreset. */
   preset?: Record<string, unknown>;
+  /** Knobs turned from the knob page or a lane since the preset was picked: the arguments of GeonkickSynth.set(). */
+  knobs?: Record<string, number>;
 }
 
 /**

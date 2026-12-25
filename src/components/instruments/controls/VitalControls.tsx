@@ -3,27 +3,22 @@
  *
  * 774 parameters organized into 6 tabs: OSC, FILTER, ENV, LFO, FX, MASTER.
  * Uses name→id lookup from WASM getParams() metadata.
- * Interacts with VSTBridge synth via setParameter().
+ * Edits are stored on the instrument, see usePatchKnobs.
  * Falls back to VSTBridgePanel if synth not yet loaded.
  */
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState } from 'react';
 import { Knob } from '@components/controls/Knob';
 import { Loader } from 'lucide-react';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
-import { getToneEngine } from '@engine/ToneEngine';
 import type { InstrumentConfig } from '@typedefs/instrument';
-import type { VSTBridgeSynth } from '@engine/vstbridge/VSTBridgeSynth';
 import type { VSTBridgeParam } from '@engine/vstbridge/synth-registry';
 import { VSTBridgePanel } from './VSTBridgePanel';
 import { PatchLoadButton } from './PatchLoadButton';
 import { CustomSelect, type SelectOptionGroup } from '@components/common/CustomSelect';
-import { notify } from '@stores/useNotificationStore';
 import { VITAL_PRESETS } from '@constants/vitalPresetIndex';
-import {
-  VITAL_PATCH_PARAM_KEY, VITAL_PRESET_PARAM_KEY, fetchBundledVitalPreset, findVitalPreset,
-  loadVitalPresetBytes, vitalPresetControlValues,
-} from '@engine/vstbridge/vitalPreset';
+import { VITAL_PATCH_PARAM_KEY, VITAL_PRESET_PARAM_KEY, findVitalPreset } from '@engine/vstbridge/vitalPreset';
+import { usePatchKnobs } from './usePatchKnobs';
 
 import { Button } from '../../ui/Button';
 type VitalTab = 'osc' | 'filter' | 'env' | 'lfo' | 'fx' | 'master' | 'other';
@@ -120,115 +115,21 @@ export const VitalControls: React.FC<VitalControlsProps> = ({
   onChange,
 }) => {
   const [activeTab, setActiveTab] = useState<VitalTab>('osc');
-  const [paramValues, setParamValues] = useState<Map<number, number>>(new Map());
-  const [paramByName, setParamByName] = useState<Map<string, VSTBridgeParam>>(new Map());
-  const [allParams, setAllParams] = useState<VSTBridgeParam[]>([]);
-  const [synthReady, setSynthReady] = useState(false);
-  const synthRef = useRef<VSTBridgeSynth | null>(null);
+  const { synthReady, allParams, paramByName, paramValues, setParam, patchBusy, loadPatch } = usePatchKnobs(instrument, onChange);
 
   const { accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#b84eff');
 
-  // Connect to the VSTBridge synth
-  useEffect(() => {
-    let cancelled = false;
+  const stored = instrument.parameters as Record<string, unknown> | undefined;
+  // An imported file is no bundled preset
+  const presetId = typeof stored?.[VITAL_PATCH_PARAM_KEY] === 'string' ? '' : String(stored?.[VITAL_PRESET_PARAM_KEY] ?? '');
 
-    const connect = async () => {
-      try {
-        const engine = getToneEngine();
-        const key = engine.getInstrumentKey(instrument.id, -1);
-        const synth = engine.instruments?.get(key) as VSTBridgeSynth | null;
-        if (!synth || !('setParameter' in synth)) {
-          setTimeout(() => { if (!cancelled) connect(); }, 500);
-          return;
-        }
-        if ('ensureInitialized' in synth) {
-          await (synth as VSTBridgeSynth).ensureInitialized();
-        }
-        synthRef.current = synth;
-        if ('getParams' in synth) {
-          const wasmParams = synth.getParams();
-          const nameMap = new Map<string, VSTBridgeParam>();
-          const valMap = new Map<number, number>();
-          for (const p of wasmParams) {
-            nameMap.set(p.name, p);
-            valMap.set(p.id, p.defaultValue);
-          }
-          if (!cancelled) {
-            setParamByName(nameMap);
-            setParamValues(valMap);
-            setAllParams(wasmParams);
-            setSynthReady(true);
-          }
-        } else {
-          if (!cancelled) setSynthReady(true);
-        }
-      } catch {
-        setTimeout(() => { if (!cancelled) connect(); }, 1000);
-      }
-    };
-
-    connect();
-    return () => { cancelled = true; };
-  }, [instrument.id]);
-
-  const setParam = useCallback((id: number, value: number) => {
-    setParamValues(prev => {
-      const next = new Map(prev);
-      next.set(id, value);
-      return next;
-    });
-    if (synthRef.current) {
-      synthRef.current.setParameter(id, value);
-    }
-  }, []);
-
-  const storedPresetId = (instrument.parameters as Record<string, unknown> | undefined)?.[VITAL_PRESET_PARAM_KEY];
-  const [presetId, setPresetId] = useState<string>(typeof storedPresetId === 'string' ? storedPresetId : '');
-  const [presetBusy, setPresetBusy] = useState(false);
-
-  /** Single UI load path: send the bytes to the synth, then mirror the file's control values into the knobs. */
-  const applyPresetBytes = useCallback(async (bytes: Uint8Array, label: string): Promise<boolean> => {
-    const synth = synthRef.current;
-    if (!synth) return false;
-    setPresetBusy(true);
-    try {
-      const values = vitalPresetControlValues(bytes);
-      const ok = await loadVitalPresetBytes(synth, bytes);
-      if (!ok) {
-        notify.error(`Vital could not load preset "${label}"`);
-        return false;
-      }
-      setParamValues(() => {
-        const next = new Map<number, number>();
-        for (const p of allParams) next.set(p.id, values[p.name] ?? p.defaultValue);
-        return next;
-      });
-      return true;
-    } catch (err) {
-      notify.error(`Vital preset "${label}": ${err instanceof Error ? err.message : String(err)}`);
-      return false;
-    } finally {
-      setPresetBusy(false);
-    }
-  }, [allParams]);
-
-  const handlePickPreset = useCallback(async (id: string) => {
+  const handlePickPreset = (id: string) => {
     const entry = findVitalPreset(id);
-    if (!entry) return;
-    setPresetId(id);
-    try {
-      const ok = await applyPresetBytes(await fetchBundledVitalPreset(entry), entry.name);
-      // A bundled pick replaces an imported file
-      if (ok) onChange({ parameters: { ...(instrument.parameters ?? {}), [VITAL_PRESET_PARAM_KEY]: id, [VITAL_PATCH_PARAM_KEY]: undefined } });
-    } catch (err) {
-      notify.error(`Vital preset "${entry.name}": ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }, [applyPresetBytes, instrument.parameters, onChange]);
+    if (entry) void loadPatch(entry.name, { [VITAL_PRESET_PARAM_KEY]: id });
+  };
 
-  const handleImportFile = useCallback(async (bytes: Uint8Array, fileName: string) => {
-    const ok = await applyPresetBytes(bytes, fileName);
-    if (ok) setPresetId('');
-  }, [applyPresetBytes]);
+  const handleImportFile = (bytes: Uint8Array, fileName: string) =>
+    loadPatch(fileName, { [VITAL_PATCH_PARAM_KEY]: new TextDecoder().decode(bytes) });
 
   // Shared props for ParamKnob instances
   const paramKnobProps = { paramByName, paramValues, setParam, knobColor };
@@ -257,10 +158,10 @@ export const VitalControls: React.FC<VitalControlsProps> = ({
           onChange={handlePickPreset}
           options={PRESET_GROUPS}
           placeholder="Select Preset"
-          disabled={presetBusy}
+          disabled={patchBusy}
           className="w-64"
         />
-        <PatchLoadButton synthType="Vital" label="Import Preset File" busy={presetBusy} onLoad={(buffer, name) => handleImportFile(new Uint8Array(buffer), name)} />
+        <PatchLoadButton synthType="Vital" label="Import Preset File" busy={patchBusy} onLoad={(buffer, name) => handleImportFile(new Uint8Array(buffer), name)} />
       </div>
 
       {/* Tab bar */}

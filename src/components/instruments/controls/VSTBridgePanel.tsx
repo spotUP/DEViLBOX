@@ -14,6 +14,7 @@ import { getToneEngine } from '@engine/ToneEngine';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { SYNTH_REGISTRY, type VSTBridgeParam } from '@engine/vstbridge/synth-registry';
 import type { VSTBridgeSynth } from '@engine/vstbridge/VSTBridgeSynth';
+import { PATCH_KNOB_SYNTHS } from '@engine/vstbridge/patchKnobs';
 
 interface VSTBridgePanelProps {
   instrument: InstrumentConfig;
@@ -132,6 +133,13 @@ export const VSTBridgePanel: React.FC<VSTBridgePanelProps> = ({
     }
     const name = nameById.current?.get(paramId);
     if (name) onChange({ parameters: { ...instrumentRef.current.parameters, [name]: value } });
+    const knob = PATCH_KNOB_SYNTHS.has(instrumentRef.current.synthType) && synthRef.current?.getParams().find((p) => p.id === paramId)?.name;
+    if (knob) {
+      const knobs = { ...(instrumentRef.current.parameters?.knobs as Record<string, number> | undefined), [knob]: value };
+      // The next turn can come before a render
+      instrumentRef.current = { ...instrumentRef.current, parameters: { ...instrumentRef.current.parameters, knobs } };
+      onChange({ parameters: { knobs } });
+    }
   }, [onChange]);
 
   if (isLoading) {

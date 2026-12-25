@@ -12,6 +12,18 @@ import type { GeonkickConfig } from '@/types/instrument/exotic';
 import { GeonkickEngine } from './GeonkickEngine';
 import { applyGeonkickPreset } from './GeonkickPresetLoader';
 
+const KNOB_OF_PRESET_PATH: Record<string, string> = {
+  'kick.ampl_env.length': 'length', 'kick.ampl_env.amplitude': 'amplitude', 'kick.limiter': 'limiter',
+  'kick.filter.cutoff': 'filterCutoff', 'kick.filter.factor': 'filterQ',
+  'kick.distortion.drive': 'distDrive', 'kick.distortion.volume': 'distVolume',
+  ...Object.fromEntries([0, 1, 2].flatMap((n) => [[`osc${n}.freq_env.amplitude`, `osc${n}Freq`], [`osc${n}.ampl_env.amplitude`, `osc${n}Amp`]])),
+};
+
+/** The stored knobs after the panel wrote `path` of the preset: the older turn of the same setting must not come back over it. */
+export function knobsAfterPanelEdit(knobs: GeonkickConfig['knobs'], path: string): GeonkickConfig['knobs'] {
+  return knobs && Object.fromEntries(Object.entries(knobs).filter(([key]) => key !== KNOB_OF_PRESET_PATH[path]));
+}
+
 export class GeonkickSynth implements DevilboxSynth {
   readonly name = 'Geonkick';
   readonly output: AudioNode;
@@ -23,13 +35,14 @@ export class GeonkickSynth implements DevilboxSynth {
     this.engine = new GeonkickEngine(instrumentId);
     this.output = this.engine.output;
 
-    if (config?.preset) {
+    if (config?.preset || config?.knobs) {
       // Apply once the engine's worklet has booted; ignore failures
       // because the worklet may still be initialising during early calls.
       this.engine.ready().then(() => {
         if (this._disposed) return;
         try {
-          applyGeonkickPreset(this.engine, config.preset!);
+          if (config.preset) applyGeonkickPreset(this.engine, config.preset);
+          for (const [key, value] of Object.entries(config.knobs ?? {})) this.set(key, value);
         } catch (err) {
           console.warn('[GeonkickSynth] preset apply failed:', err);
         }

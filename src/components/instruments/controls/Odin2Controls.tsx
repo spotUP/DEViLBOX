@@ -8,27 +8,22 @@
  * Falls back to VSTBridgePanel while the synth is not loaded.
  */
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React from 'react';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { Loader } from 'lucide-react';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
-import { getToneEngine } from '@engine/ToneEngine';
 import type { InstrumentConfig } from '@typedefs/instrument';
-import type { VSTBridgeSynth } from '@engine/vstbridge/VSTBridgeSynth';
 import type { VSTBridgeParam } from '@engine/vstbridge/synth-registry';
 import { VSTBridgePanel } from './VSTBridgePanel';
 import { PatchLoadButton } from './PatchLoadButton';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { groupPresets, presetGroupToSelectOptions } from '@lib/presets/presetGroups';
 import { odin2PresetGroupKey } from '@constants/factoryPresets';
-import { notify } from '@stores/useNotificationStore';
 import { ODIN2_PRESETS } from '@constants/odin2PresetIndex';
-import {
-  ODIN2_PRESET_PARAM_KEY, fetchBundledOdin2Preset, findOdin2Preset,
-  loadOdin2PresetBytes, setOdin2Selector, type Odin2SelectorTree,
-} from '@engine/vstbridge/odin2Preset';
-import { odinPresetValues } from '@engine/vstbridge/odinState';
+import { ODIN2_PATCH_PARAM_KEY, ODIN2_PRESET_PARAM_KEY, findOdin2Preset, type Odin2SelectorTree } from '@engine/vstbridge/odin2Preset';
+import { dx7SysexToBase64 as bytesToBase64 } from '@engine/dx7/dx7sysex';
+import { usePatchKnobs } from './usePatchKnobs';
 
 /** Pack, then category: Factory > Bass, Lukas Lundh, PSY-LION. */
 const PRESET_GROUPS = presetGroupToSelectOptions(
@@ -131,110 +126,21 @@ interface Odin2ControlsProps {
 }
 
 export const Odin2Controls: React.FC<Odin2ControlsProps> = ({ instrument, onChange }) => {
-  const [values, setValues] = useState<Map<number, number>>(new Map());
-  const [paramByName, setParamByName] = useState<Map<string, VSTBridgeParam>>(new Map());
-  const [selectors, setSelectors] = useState<Record<string, number>>({});
-  const [synthReady, setSynthReady] = useState(false);
-  const synthRef = useRef<VSTBridgeSynth | null>(null);
+  const { synthReady, paramByName, paramValues: values, selectors, setParam, setSelector, patchBusy, loadPatch } = usePatchKnobs(instrument, onChange);
 
   const { accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#4a9eff');
 
-  useEffect(() => {
-    let cancelled = false;
-    const connect = async () => {
-      try {
-        const engine = getToneEngine();
-        const key = engine.getInstrumentKey(instrument.id, -1);
-        const synth = engine.instruments?.get(key) as VSTBridgeSynth | null;
-        if (!synth || !('setParameter' in synth)) {
-          setTimeout(() => { if (!cancelled) connect(); }, 500);
-          return;
-        }
-        await synth.ensureInitialized();
-        synthRef.current = synth;
-        const wasmParams = synth.getParams();
-        const nameMap = new Map<string, VSTBridgeParam>();
-        const valMap = new Map<number, number>();
-        for (const p of wasmParams) {
-          nameMap.set(p.name, p);
-          // The synth already holds the instrument's preset: show its live values, not the defaults.
-          valMap.set(p.id, synth.getParameter(p.id) ?? p.defaultValue);
-        }
-        if (!cancelled) {
-          setParamByName(nameMap);
-          setValues(valMap);
-          setSynthReady(true);
-        }
-      } catch {
-        setTimeout(() => { if (!cancelled) connect(); }, 1000);
-      }
-    };
-    connect();
-    return () => { cancelled = true; };
-  }, [instrument.id]);
+  const stored = instrument.parameters as Record<string, unknown> | undefined;
+  // An imported file is no bundled preset
+  const presetId = typeof stored?.[ODIN2_PATCH_PARAM_KEY] === 'string' ? '' : String(stored?.[ODIN2_PRESET_PARAM_KEY] ?? '');
 
-  const setParam = useCallback((id: number, value: number) => {
-    setValues((prev) => new Map(prev).set(id, value));
-    synthRef.current?.setParameter(id, value);
-  }, []);
-
-  const setSelector = useCallback((tree: Odin2SelectorTree, property: string, value: number) => {
-    const synth = synthRef.current;
-    if (!synth) return;
-    setSelectors((prev) => ({ ...prev, [`${tree}.${property}`]: value }));
-    void setOdin2Selector(synth, tree, property, value).then((ok) => {
-      if (!ok) notify.error(`Odin2 rejected ${tree}.${property}`);
-    });
-  }, []);
-
-  const storedPresetId = (instrument.parameters as Record<string, unknown> | undefined)?.[ODIN2_PRESET_PARAM_KEY];
-  const [presetId, setPresetId] = useState<string>(typeof storedPresetId === 'string' ? storedPresetId : '');
-  const [presetBusy, setPresetBusy] = useState(false);
-
-  /** Single UI load path: send the bytes to the synth, then mirror the file's values into the knobs. */
-  const applyPresetBytes = useCallback(async (bytes: Uint8Array, label: string, gainTrimDb: number): Promise<boolean> => {
-    const synth = synthRef.current;
-    if (!synth) return false;
-    setPresetBusy(true);
-    try {
-      const preset = odinPresetValues(bytes);
-      const ok = await loadOdin2PresetBytes(synth, bytes);
-      if (!ok) {
-        notify.error(`Odin2 could not load preset "${label}"`);
-        return false;
-      }
-      synth.setPresetGainTrimDb(gainTrimDb);
-      setValues(() => {
-        const next = new Map<number, number>();
-        for (const [name, p] of paramByName) next.set(p.id, preset.params[name] ?? p.defaultValue);
-        return next;
-      });
-      setSelectors(preset.selectors);
-      return true;
-    } catch (err) {
-      notify.error(`Odin2 preset "${label}": ${err instanceof Error ? err.message : String(err)}`);
-      return false;
-    } finally {
-      setPresetBusy(false);
-    }
-  }, [paramByName]);
-
-  const handlePickPreset = useCallback(async (id: string) => {
+  const handlePickPreset = (id: string) => {
     const entry = findOdin2Preset(id);
-    if (!entry) return;
-    setPresetId(id);
-    try {
-      const ok = await applyPresetBytes(await fetchBundledOdin2Preset(entry), entry.name, entry.gainTrimDb);
-      if (ok) onChange({ parameters: { ...(instrument.parameters ?? {}), [ODIN2_PRESET_PARAM_KEY]: id } });
-    } catch (err) {
-      notify.error(`Odin2 preset "${entry.name}": ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }, [applyPresetBytes, instrument.parameters, onChange]);
+    if (entry) void loadPatch(entry.name, { [ODIN2_PRESET_PARAM_KEY]: id }, entry.gainTrimDb);
+  };
 
-  const handleImportFile = useCallback(async (bytes: Uint8Array, fileName: string) => {
-    const ok = await applyPresetBytes(bytes, fileName, 0);
-    if (ok) setPresetId('');
-  }, [applyPresetBytes]);
+  const handleImportFile = (bytes: Uint8Array, fileName: string) =>
+    loadPatch(fileName, { [ODIN2_PATCH_PARAM_KEY]: bytesToBase64(bytes) }, 0);
 
   if (!synthReady) {
     return (
@@ -261,7 +167,7 @@ export const Odin2Controls: React.FC<Odin2ControlsProps> = ({ instrument, onChan
   const selector = (tree: Odin2SelectorTree, property: string, options: { value: string; label: string }[]) => (
     <CustomSelect
       value={String(selectors[`${tree}.${property}`] ?? '')}
-      onChange={(v) => setSelector(tree, property, Number(v))}
+      onChange={(v) => setSelector(`${tree}.${property}`, Number(v))}
       options={options}
       placeholder="Type"
       className="w-40"
@@ -276,10 +182,10 @@ export const Odin2Controls: React.FC<Odin2ControlsProps> = ({ instrument, onChan
           onChange={handlePickPreset}
           options={PRESET_GROUPS}
           placeholder="Select Preset"
-          disabled={presetBusy}
+          disabled={patchBusy}
           className="w-72"
         />
-        <PatchLoadButton synthType="Odin2" label="Import Preset File" busy={presetBusy} onLoad={(buffer, name) => handleImportFile(new Uint8Array(buffer), name)} />
+        <PatchLoadButton synthType="Odin2" label="Import Preset File" busy={patchBusy} onLoad={(buffer, name) => handleImportFile(new Uint8Array(buffer), name)} />
       </div>
       <div className="p-4 grid grid-cols-1 xl:grid-cols-2 gap-3">
         {section('Master', <NamedKnobs specs={MASTER_KNOBS} ctx={ctx} />)}

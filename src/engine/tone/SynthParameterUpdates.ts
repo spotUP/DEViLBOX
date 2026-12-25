@@ -43,16 +43,12 @@ export function updateWAMParameters(ctx: SynthUpdateContext, instrumentId: numbe
   }
 
   synths.forEach((synth) => {
-    // Handle individual parameter updates (from fallback UI)
-    if (wamConfig.parameterValues) {
-      Object.entries(wamConfig.parameterValues).forEach(([id, value]) => {
-        synth.setParameter(id, value);
-      });
-    }
-    // Handle full state replacement
-    if (wamConfig.pluginState) {
-      synth.setPluginState(wamConfig.pluginState);
-    }
+    // Individual parameters (from the fallback UI) lie over the full state, so the state goes first.
+    const applyValues = () => Object.entries(wamConfig.parameterValues ?? {}).forEach(([id, value]) => {
+      synth.setParameter(id, value);
+    });
+    if (wamConfig.pluginState) void synth.setPluginState(wamConfig.pluginState).then(applyValues);
+    else applyValues();
   });
 }
 

@@ -5,14 +5,16 @@
  * ControlPanel with bitmap skins), renders to a pixel buffer, and blits
  * to an HTML canvas each frame. Same pattern as Monique/PT2/FT2 hardware UIs.
  *
- * Parameter changes in the WASM UI are forwarded to the audio worklet
- * via window._amsynthUIParamCallback.
+ * Parameter changes in the WASM UI are stored in `instrument.amsynth`
+ * via window._amsynthUIParamCallback; the store hands them to the synth.
  *
  * Pixel format: JUCE ARGB little-endian [B,G,R,A] → Canvas [R,G,B,A]
  */
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
-import { getToneEngine } from '../../../engine/ToneEngine';
+import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { DEFAULT_AMSYNTH } from '@engine/amsynth/AMSynthSynth';
+import { AMSYNTH_PARAMS } from '@/lib/presetImport/tables/amsynthParams';
 
 interface AmsynthUIModule {
   _amsynth_ui_init: () => void;
@@ -32,6 +34,12 @@ interface AmsynthUIModule {
   _malloc: (size: number) => number;
   _free: (ptr: number) => void;
   HEAPU8: Uint8Array;
+}
+
+/** The stored amsynth values over the defaults, by config key. */
+function amsynthValues(instrumentId: number | undefined): Record<string, number> {
+  const stored = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId)?.amsynth;
+  return { ...DEFAULT_AMSYNTH, ...stored } as unknown as Record<string, number>;
 }
 
 function blitFramebuffer(
@@ -74,6 +82,17 @@ export const AmsynthHardwareUI: React.FC<AmsynthHardwareUIProps> = ({
   const moduleRef = useRef<AmsynthUIModule | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const amsynthConfig = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.amsynth);
+
+  // The UI shows what the instrument holds. It takes 0..1; the instrument and the engine hold amsynth's own units.
+  useEffect(() => {
+    const m = moduleRef.current;
+    if (!loaded || !m) return;
+    const values = amsynthValues(instrumentId);
+    AMSYNTH_PARAMS.forEach(([, key, min, max], index) => {
+      m._amsynth_ui_set_param(index, (values[key] - min) / (max - min));
+    });
+  }, [loaded, amsynthConfig, instrumentId]);
 
   const fbWidthRef = useRef(600);
   const fbHeightRef = useRef(400);
@@ -228,24 +247,18 @@ export const AmsynthHardwareUI: React.FC<AmsynthHardwareUIProps> = ({
           () => canvas.removeEventListener('wheel', onWheel)
         );
 
-        // Parameter callback: WASM UI knob → JS → audio worklet
+        // Parameter callback: WASM UI knob -> the instrument
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (window as any)._amsynthUIParamCallback = (paramId: number, normalizedValue: number) => {
-          if (!instrumentId) return;
-          try {
-            const engine = getToneEngine();
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const instruments = (engine as any).instruments as Map<number, any>;
-            const key = (instrumentId << 16) | 0xFFFF;
-            const synth = instruments?.get(key);
-            if (synth?._worklet) {
-              synth._worklet.port.postMessage({
-                type: 'setParameter',
-                index: paramId,
-                value: normalizedValue,
-              });
-            }
-          } catch { /* engine not ready */ }
+          const param = AMSYNTH_PARAMS[paramId];
+          if (!instrumentId || !param) return;
+          const [, key, min, max, step] = param;
+          const raw = min + normalizedValue * (max - min);
+          const value = step ? min + Math.round((raw - min) / step) * step : raw;
+          const values = amsynthValues(instrumentId);
+          // Setting a value in the UI calls back with that value (as a 32-bit float): that is not a turn.
+          if (Math.abs(value - values[key]) <= (max - min) * 1e-6) return;
+          useInstrumentStore.getState().updateInstrument(instrumentId, { amsynth: { ...values, [key]: value } });
         };
 
         eventCleanups.push(() => {

@@ -6,14 +6,17 @@
  * bitmap-based look and feel), renders to a pixel buffer, and blits
  * to an HTML canvas each frame. Same pattern as AMSynth/Monique hardware UIs.
  *
- * Parameter changes in the WASM UI are forwarded to the audio worklet
- * via window._dexedUIParamCallback.
+ * On open the UI takes over the instrument's voice. Every later change of the
+ * UI's voice is stored in `instrument.dx7.vced`; the store hands it to the synth.
  *
  * Pixel format: JUCE ARGB little-endian [B,G,R,A] → Canvas [R,G,B,A]
  */
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { getToneEngine } from '../../../engine/ToneEngine';
+import type { DX7Synth } from '../../../engine/dx7/DX7Synth';
+import { mergeVced, vcedDelta, type VcedRecord } from '../../../engine/dx7/dx7VcedEdit';
+import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { inspectDX7Sysex, dx7SysexFromBase64 } from '../../../engine/dx7/dx7sysex';
 import { importPresetFiles } from '@/lib/presetImport';
 import { consumePendingPresetData } from '../../../lib/pendingPresetData';
@@ -43,6 +46,27 @@ interface DexedUIModule {
   _malloc: (size: number) => number;
   _free: (ptr: number) => void;
   HEAPU8: Uint8Array;
+}
+
+const VCED_LENGTH = 155;
+
+function vcedRecord(bytes: ArrayLike<number>): VcedRecord {
+  return Object.fromEntries(Array.from({ length: VCED_LENGTH }, (_, i) => [String(i), bytes[i]]));
+}
+
+/** The voice the UI shows; null when the UI has none. */
+function readUIVoice(m: DexedUIModule): VcedRecord | null {
+  const ptr = m._dexed_ui_get_voice_data();
+  return ptr ? vcedRecord(m.HEAPU8.subarray(ptr, ptr + VCED_LENGTH)) : null;
+}
+
+/** Shows a voice in the UI and returns it as the UI holds it. */
+function showUIVoice(m: DexedUIModule, voice: ArrayLike<number>): VcedRecord | null {
+  const ptr = m._malloc(VCED_LENGTH);
+  m.HEAPU8.set(Array.from({ length: VCED_LENGTH }, (_, i) => voice[i]), ptr);
+  m._dexed_ui_load_sysex(ptr, VCED_LENGTH);
+  m._free(ptr);
+  return readUIVoice(m);
 }
 
 function blitFramebuffer(
@@ -87,6 +111,8 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [patchInfo, setPatchInfo] = useState<string | null>(null);
   const openPickerRef = useRef<() => void>(() => {});
+  /** The voice the UI showed last. Null until the instrument's own voice is in the UI: before that nothing is an edit. */
+  const shownVoiceRef = useRef<VcedRecord | null>(null);
 
   /** Load a .syx file: the shared importer sets the instrument (saved in config.dx7.sysex), then the UI WASM shows the first voice. */
   const loadSysexFile = useCallback(async (file: File) => {
@@ -100,10 +126,7 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
     const first = sysex ? inspectDX7Sysex(dx7SysexFromBase64(sysex)).patches[0]?.data : undefined;
     const m = moduleRef.current;
     if (m && first) {
-      const ptr = m._malloc(155);
-      m.HEAPU8.set(first.subarray(0, 155), ptr);
-      m._dexed_ui_load_sysex(ptr, 155);
-      m._free(ptr);
+      shownVoiceRef.current = showUIVoice(m, first);
     }
     setPatchInfo(`Loaded ${file.name} (${loaded.notes.join(', ')})`);
   }, [instrumentId]);
@@ -122,7 +145,6 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
 
   const { openPicker, picker } = usePatchPicker('DX7', (buffer, name) => loadSysexFile(new File([buffer], name)));
   openPickerRef.current = openPicker;
-
 
   useEffect(() => {
     const handlePresetLoad = (event: Event) => {
@@ -206,6 +228,7 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
         }
 
         moduleRef.current = m;
+        shownVoiceRef.current = null;
 
         // Check for pending preset data from Library browser
         const pendingData = consumePendingPresetData('dexed');
@@ -292,14 +315,6 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
           () => canvas.removeEventListener('wheel', onWheel)
         );
 
-        // Parameter callback: program change triggers immediate sync
-        // (individual knob changes are caught by the ~10Hz polling in renderLoop)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (window as any)._dexedUIParamCallback = (_paramId: number, _normalizedValue: number) => {
-          // Force immediate voice sync on next frame by resetting hash
-          lastVoiceHash = 0;
-        };
-
         // MIDI callback: JUCE on-screen keyboard → JS → audio worklet
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (window as any)._dexedUIMidiCallback = (type: string, note: number, vel: number) => {
@@ -326,8 +341,6 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
 
         eventCleanups.push(() => {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          delete (window as any)._dexedUIParamCallback;
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           delete (window as any)._dexedUIMidiCallback;
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           delete (window as any)._dexedUICartCallback;
@@ -335,31 +348,33 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
 
         setLoaded(true);
 
-        // Voice data sync: poll UI WASM voice data and push to VDX7 audio engine on change
-        let lastVoiceHash = 0;
         let syncCounter = 0;
-        const computeHash = (data: Uint8Array): number => {
-          let h = 0;
-          for (let i = 0; i < data.length; i++) h = ((h << 5) - h + data[i]) | 0;
-          return h;
-        };
-        const syncVoiceToAudio = () => {
-          if (!instrumentId) return;
-          const voicePtr = m._dexed_ui_get_voice_data();
-          if (!voicePtr) return;
-          const vced = m.HEAPU8.subarray(voicePtr, voicePtr + 155);
-          const hash = computeHash(vced);
-          if (hash === lastVoiceHash) return;
-          lastVoiceHash = hash;
+        let readingVoice = false;
+        const takeOverInstrumentVoice = async () => {
+          if (readingVoice || !instrumentId) return;
+          readingVoice = true;
           try {
-            const engine = getToneEngine();
-            const key = (instrumentId << 16) | 0xFFFF;
-            const synth = engine.instruments.get(key);
-            if (synth && '_loadVcedData' in synth) {
-              // Use bulk dump path (direct memory write) — reliable
-              (synth as any)._loadVcedData(new Uint8Array(vced));
-            }
-          } catch { /* engine not ready */ }
+            const synth = getToneEngine().instruments.get((instrumentId << 16) | 0xFFFF) as unknown as DX7Synth | undefined;
+            const sounding = synth && 'readVoice' in synth ? await synth.readVoice() : null;
+            if (cancelled || !sounding || shownVoiceRef.current) return;
+            const edits = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId)?.dx7?.vced;
+            const voice = mergeVced(vcedRecord(sounding), edits);
+            shownVoiceRef.current = showUIVoice(m, Array.from({ length: VCED_LENGTH }, (_, i) => voice[String(i)]));
+          } catch { /* engine not ready: asked again at the next sync */ } finally {
+            readingVoice = false;
+          }
+        };
+        const syncVoice = () => {
+          const before = shownVoiceRef.current;
+          if (!before) { void takeOverInstrumentVoice(); return; }
+          const now = readUIVoice(m);
+          if (!now || !instrumentId) return;
+          const changed = vcedDelta(before, now);
+          if (Object.keys(changed).length === 0) return;
+          shownVoiceRef.current = now;
+          const store = useInstrumentStore.getState();
+          const edits = store.instruments.find((i) => i.id === instrumentId)?.dx7?.vced;
+          store.updateInstrument(instrumentId, { dx7: { vced: { ...edits, ...changed } } });
         };
 
         // rAF render loop — sync voice data at ~10Hz (every 6th frame)
@@ -367,7 +382,7 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
           if (cancelled) return;
           if (m._dexed_ui_tick) m._dexed_ui_tick();
           blitFramebuffer(m, ctx, imgData, w, h);
-          if (++syncCounter % 6 === 0) syncVoiceToAudio();
+          if (++syncCounter % 6 === 0) syncVoice();
           rafId = requestAnimationFrame(renderLoop);
         };
         rafId = requestAnimationFrame(renderLoop);

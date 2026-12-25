@@ -4,19 +4,18 @@
  * 766 parameters organized with a Scene A/B selector + 6 tabs:
  * OSC, FILTER, ENV, LFO, FX, GLOBAL.
  * Uses name→id lookup from WASM getParams() metadata.
- * Interacts with VSTBridge synth via setParameter().
+ * Edits are stored on the instrument, see usePatchKnobs.
  * Falls back to VSTBridgePanel if synth not yet loaded.
  */
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { Knob } from '@components/controls/Knob';
 import { Loader } from 'lucide-react';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
-import { getToneEngine } from '@engine/ToneEngine';
 import type { InstrumentConfig } from '@typedefs/instrument';
-import type { VSTBridgeSynth } from '@engine/vstbridge/VSTBridgeSynth';
 import type { VSTBridgeParam } from '@engine/vstbridge/synth-registry';
 import { VSTBridgePanel } from './VSTBridgePanel';
+import { usePatchKnobs } from './usePatchKnobs';
 
 import { Button } from '../../ui/Button';
 type SurgeTab = 'osc' | 'filter' | 'env' | 'lfo' | 'fx' | 'global' | 'other';
@@ -73,67 +72,9 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<SurgeTab>('osc');
   const [activeScene, setActiveScene] = useState<Scene>('A');
-  const [paramValues, setParamValues] = useState<Map<number, number>>(new Map());
-  const [paramByName, setParamByName] = useState<Map<string, VSTBridgeParam>>(new Map());
-  const [allParams, setAllParams] = useState<VSTBridgeParam[]>([]);
-  const [synthReady, setSynthReady] = useState(false);
-  const synthRef = useRef<VSTBridgeSynth | null>(null);
+  const { synthReady, allParams, paramByName, paramValues, setParam } = usePatchKnobs(instrument, onChange);
 
   const { accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#ff8c00');
-
-  // Connect to the VSTBridge synth
-  useEffect(() => {
-    let cancelled = false;
-
-    const connect = async () => {
-      try {
-        const engine = getToneEngine();
-        const key = engine.getInstrumentKey(instrument.id, -1);
-        const synth = engine.instruments?.get(key) as VSTBridgeSynth | null;
-        if (!synth || !('setParameter' in synth)) {
-          setTimeout(() => { if (!cancelled) connect(); }, 500);
-          return;
-        }
-        if ('ensureInitialized' in synth) {
-          await (synth as VSTBridgeSynth).ensureInitialized();
-        }
-        synthRef.current = synth;
-        if ('getParams' in synth) {
-          const wasmParams = synth.getParams();
-          const nameMap = new Map<string, VSTBridgeParam>();
-          const valMap = new Map<number, number>();
-          for (const p of wasmParams) {
-            nameMap.set(p.name, p);
-            valMap.set(p.id, p.defaultValue);
-          }
-          if (!cancelled) {
-            setParamByName(nameMap);
-            setParamValues(valMap);
-            setAllParams(wasmParams);
-            setSynthReady(true);
-          }
-        } else {
-          if (!cancelled) setSynthReady(true);
-        }
-      } catch {
-        setTimeout(() => { if (!cancelled) connect(); }, 1000);
-      }
-    };
-
-    connect();
-    return () => { cancelled = true; };
-  }, [instrument.id]);
-
-  const setParam = useCallback((id: number, value: number) => {
-    setParamValues(prev => {
-      const next = new Map(prev);
-      next.set(id, value);
-      return next;
-    });
-    if (synthRef.current) {
-      synthRef.current.setParameter(id, value);
-    }
-  }, []);
 
   /** Render a knob for a named parameter (helper function, not a component) */
   const renderParamKnob = useCallback((props: {

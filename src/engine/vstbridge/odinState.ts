@@ -9,7 +9,7 @@ export function parseOdinState(buf: Uint8Array): OdinTree {
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   const dec = new TextDecoder();
   let p = 0;
-  const str = (): string => { let e = p; while (buf[e] !== 0) e++; const s = dec.decode(buf.subarray(p, e)); p = e + 1; return s; };
+  const str = (): string => { const e = buf.indexOf(0, p); if (e < 0) throw new Error('The .odin file is damaged: a name has no end'); const s = dec.decode(buf.subarray(p, e)); p = e + 1; return s; };
   const cint = (): number => { const b = buf[p++]; const n = b & 0x7f; let v = 0; for (let i = 0; i < n; i++) v |= buf[p++] << (8 * i); return (b & 0x80) ? -v : v; };
   const vr = (): unknown => {
     const size = cint(); if (size === 0) return undefined;

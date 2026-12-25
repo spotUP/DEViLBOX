@@ -88,15 +88,18 @@ export class DX7Synth implements DevilboxSynth {
   private _currentVoice = 0;
   private _onPatchChange: ((bankFile: string, voiceIndex: number, voiceName: string) => void) | null = null;
   private _vcedPresetName: string | undefined;
+  /** Single-parameter edits saved with the instrument (config.dx7.vced), by VCED byte offset. */
+  private _vcedEditsStart: Record<string, number> | undefined;
 
   private _libraryStart: { file: string; program: number } | undefined;
 
   private _sysexStart: Uint8Array | undefined;
 
-  constructor(vcedPreset?: string, library?: { file: string; program: number }, sysex?: Uint8Array) {
+  constructor(vcedPreset?: string, library?: { file: string; program: number }, sysex?: Uint8Array, vcedEdits?: Record<string, number>) {
     this.audioContext = getDevilboxAudioContext();
     this._libraryStart = library;
     this._sysexStart = sysex;
+    this._vcedEditsStart = vcedEdits;
     this.output = this.audioContext.createGain();
     this.output.gain.value = 1.0;
     this.trim = this.audioContext.createGain();
@@ -180,16 +183,25 @@ export class DX7Synth implements DevilboxSynth {
 
     // If a VCED preset was requested, load it now
     if (this._vcedPresetName) {
-      this._loadVcedPreset(this._vcedPresetName);
+      await this._loadVcedPreset(this._vcedPresetName);
+    }
+
+    // The saved edits lie over the voice. A voice load selects its program again after 100 ms (_loadVcedData), which
+    // would take the edits away, so they follow after that.
+    const edits = Object.entries(this._vcedEditsStart ?? {});
+    if (edits.length > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      if (this._disposed) return;
+      for (const [offset, value] of edits) this.setVcedParam(Number(offset), Math.round(value));
     }
 
     this.start.done();
   }
 
   /** Load a named VCED preset (156-byte single-voice patch) */
-  private _loadVcedPreset(name: string) {
+  private async _loadVcedPreset(name: string): Promise<void> {
     if (this._disposed) return;
-    import('./dx7presets').then(({ DX7_VCED_PRESETS }) => {
+    await import('./dx7presets').then(({ DX7_VCED_PRESETS }) => {
       if (this._disposed) return;
       const preset = DX7_VCED_PRESETS.find(p => p.name === name);
       if (preset && preset.data.length === 156) {

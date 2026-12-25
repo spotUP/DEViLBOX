@@ -26,7 +26,7 @@ import { holdToneParameter, releaseToneParameters } from '../../engine/tone/Synt
 import { getEngineParam, getNKSParametersForSynth } from './synthParameterMaps';
 import { STANDALONE_ROUTES } from './standalonePages';
 import { waveSabreVariantOf } from '../../engine/wavesabre/waveSabreVariant';
-import { EMPTY_BLOCK_START, STORED_KNOB_ROUTES, fmOperatorRoute } from './storedKnobRoutes';
+import { EMPTY_BLOCK_START, FALCON_KNOB_ROUTES, STORED_KNOB_ROUTES, fmOperatorRoute } from './storedKnobRoutes';
 import { getChannelFilterManager } from '../../engine/ChannelFilterManager';
 import { useDJStore } from '../../stores/useDJStore';
 type DJEngineModule = typeof import('../../engine/dj/DJEngine');
@@ -1359,6 +1359,10 @@ function noteKnobMove(param: string, value: number, instrumentId?: number): void
 /** The named route of a knob. An FM operator knob has one per chip, and none where the instrument has no such setting. */
 function namedRoute(id: string, instrument: InstrumentConfig | undefined): ParameterRoute | undefined {
   const fm = instrument && fmOperatorRoute(id, instrument);
+  if (fm === undefined && instrument && id.startsWith('waveSabre.') && waveSabreVariantOf(instrument) === 'falcon') {
+    const falcon = FALCON_KNOB_ROUTES.get(id);
+    return falcon && { type: 'config', ...falcon };
+  }
   if (fm === undefined) return PARAMETER_ROUTES[id];
   return fm ? { type: 'config', ...fm } : undefined;
 }
@@ -1372,7 +1376,7 @@ function routeOf(param: string, instrument: InstrumentConfig | undefined): { nam
   // The WaveSabre page is the Slaughter's; on the other two synths only the knobs their own panel has are stored.
   const otherWaveSabre = param.startsWith('waveSabre.') && instrument && waveSabreVariantOf(instrument) !== 'slaughter';
   const named = namedRoute(param, instrument);
-  if (named && !otherWaveSabre) return { name: param, route: named };
+  if (named && (!otherWaveSabre || FALCON_KNOB_ROUTES.get(param)?.path === (named as ConfigRoute).path)) return { name: param, route: named };
   // KlysSynth.set() edits the stored instrument itself.
   if (!instrument || instrument.synthType === 'KlysSynth') return undefined;
   const knob = getNKSParametersForSynth(instrument.synthType).find((p) => p.id === param || getEngineParam(p) === param);

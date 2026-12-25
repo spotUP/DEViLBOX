@@ -7,7 +7,7 @@
  */
 import {
   DEFAULT_DELTAMUSIC1, DEFAULT_DELTAMUSIC2, DEFAULT_DIGMUG, DEFAULT_FC, DEFAULT_FUTUREPLAYER, DEFAULT_HIPPEL_COSO,
-  DEFAULT_SONIC_ARRANGER, DEFAULT_STARTREKKER_AM, DEFAULT_STEVE_TURNER, DEFAULT_SYMPHONIE,
+  DEFAULT_SONIC_ARRANGER, DEFAULT_SOUNDMON, DEFAULT_STARTREKKER_AM, DEFAULT_STEVE_TURNER, DEFAULT_SYMPHONIE,
 } from '../../types/instrument/defaults';
 import type { InstrumentConfig } from '../../types/instrument';
 import { FM_KNOB_FIELDS, fmOperatorKnob, type FmKnobField } from '../../lib/furnace/fmOperatorModel';
@@ -59,6 +59,18 @@ export function fmOperatorRoute(id: string, instrument: InstrumentConfig): Store
   return own && !own.fixed ? route : null;
 }
 
+/** One knob for several drums of the TR-909 kit (0-100, as on its panel). */
+const drums = (names: string[], key: string) => (turn: number, stored: unknown): Stored => {
+  const kit = (stored ?? {}) as Record<string, object | undefined>;
+  return { ...kit, ...Object.fromEntries(names.map((name) => [name, { ...kit[name], [key]: turn * 100 }])) };
+};
+const TOMS = ['tomLow', 'tomMid', 'tomHigh'];
+
+/** The knobs of the WaveSabre page (made for the Slaughter) that the Falcon has under another key; its carrier envelope is the amplitude. */
+export const FALCON_KNOB_ROUTES: ReadonlyMap<string, StoredKnobRoute> = new Map(rows('waveSabre', 'wavesabre.falcon', inRange, [
+  ['waveform', 0, 1, 'osc1Waveform'], ['ampAttack', 0, 1, 'attack1'], ['ampDecay', 0, 1, 'decay1'], ['ampSustain', 0, 1, 'sustain1'], ['ampRelease', 0, 1, 'release1'],
+]));
+
 export const STORED_KNOB_ROUTES: Entry[] = [
   ...rows('tb303', 'tb303', inRange, [['tuning', -1, 1], ['waveform', 0, 1, 'oscillator.waveformBlend'], ['delay.time', 0, 1], ['delay.feedback', 0, 1], ['delay.mix', 0, 1]]),
   ['dubsiren.oscillator.type', { path: 'dubSiren.oscillator.type', valueAt: WAVEFORMS, storeOnly: true }],
@@ -92,6 +104,21 @@ export const STORED_KNOB_ROUTES: Entry[] = [
   ...rows('tulle', 'tulle', inRange, same(1, ['position', 'spray', 'scan', 'size', 'density', 'attack', 'decay', 'release', 'cutoff', 'resonance', 'delaySend', 'reverbSend', 'volume'])),
   ...rows('bass303', 'bass303', inRange, same(1, ['cutoff', 'resonance', 'envMod', 'decay', 'accent', 'slide', 'drive', 'wave', 'tune', 'driveType', 'accentDecay', 'softAttack', 'ampDecay', 'lowCut', 'shaper', 'volume'])),
   ...rows('waveSabre', 'wavesabre.slaughter', inRange, same(1, ['waveform', 'pulseWidth', 'cutoff', 'resonance', 'filterType', 'filterEnvAmount', 'ampAttack', 'ampDecay', 'ampSustain', 'ampRelease', 'filterAttack', 'filterDecay', 'filterSustain'])),
+  ...rows('tr909', 'tr909', inRange, [['snare.decay', 0, 100, 'snare.tone']]), // TONE is the decay of the snare's noise
+  ['tr909.hihat.decay', { path: 'tr909', valueAt: drums(['closedHat', 'openHat'], 'decay'), storeOnly: true }],
+  ['tr909.tom.tune', { path: 'tr909', valueAt: drums(TOMS, 'tune'), storeOnly: true }],
+  ['tr909.tom.decay', { path: 'tr909', valueAt: drums(TOMS, 'decay'), storeOnly: true }],
+  // Plug-in bridge: engine parameter names, in the units its setParameter takes. VSTBridgeSynth sets them after the patch.
+  ...rows('vital', 'parameters.knobs', inRange, [
+    ['osc1WaveFrame', 0, 256, 'osc_1_wave_frame'], ['filter1Cutoff', 8, 136, 'filter_1_cutoff'], ['filter1Reso', 0, 1, 'filter_1_resonance'],
+    ['env1Attack', 0, 2.37842, 'env_1_attack'], ['env1Decay', 0, 2.37842, 'env_1_decay'], ['env1Sustain', 0, 1, 'env_1_sustain'], ['env1Release', 0, 2.37842, 'env_1_release'],
+  ]),
+  // 0-1 as its set() always got, though the engine takes real units: another range would change the lanes of saved songs
+  ...rows('odin2', 'parameters.knobs', inRange, same(1, ['osc1_vol', 'fil1_freq', 'fil1_res', 'env1_attack', 'env1_decay', 'env1_sustain', 'env1_release', 'master'])),
+  // Not storeOnly: set() moves the running kick, and GeonkickSynth sets the stored values again after the preset
+  ...rows('geonkick', 'geonkick.knobs', inRange, same(1, [
+    'length', 'amplitude', 'limiter', 'filterCutoff', 'filterQ', 'distDrive', 'distVolume', 'osc0Freq', 'osc0Amp', 'osc1Freq', 'osc1Amp', 'osc2Freq', 'osc2Amp',
+  ])).map(([id, { path, valueAt }]): Entry => [id, { path, valueAt }]),
   ...rows('oidos', 'oidos.synth', whole, [['seed', 0, 100], ['modes', 1, 100], ['fat', 1, 100], ['overtones', 0, 100]]),
   ...rows('oidos', 'oidos.synth', inRange, [
     ...same(1, ['width', 'decayLow', 'decayHigh', 'gain', 'attack', 'release']),
@@ -152,6 +179,9 @@ export const STORED_KNOB_ROUTES: Entry[] = [
   ['gtultra.sustain', { path: 'gtUltra.sr', valueAt: nibble(4), storeOnly: true }],
   ['gtultra.release', { path: 'gtUltra.sr', valueAt: nibble(0), storeOnly: true }],
   // Not storeOnly: set() moves the voices that are sounding, the store the instrument
+  ...rows('soundmon', 'soundMon', whole, [
+    ['lfoSpeed', 0, 63, 'vibratoSpeed'], ['lfoDepth', 0, 63, 'vibratoDepth'], ['lfoDelay', 0, 255, 'vibratoDelay'], ['adsrSpeed', 0, 63, 'attackSpeed'], ['waveTable', 0, 15, 'waveType'],
+  ]).map(([id, { path, valueAt }]): Entry => [id, { path, valueAt }]),
   ...rows('hively', 'hively', whole, [
     ['filterSpeed', 0, 63], ['filterLower', 0, 63, 'filterLowerLimit'], ['filterUpper', 0, 63, 'filterUpperLimit'],
     ['vibratoSpeed', 0, 63], ['vibratoDepth', 0, 15], ['squareSpeed', 0, 63],
@@ -161,6 +191,6 @@ export const STORED_KNOB_ROUTES: Entry[] = [
 /** What a knob starts from when the instrument has no block of its synth yet, as the synth's editor does. */
 export const EMPTY_BLOCK_START: Readonly<Record<string, object>> = {
   deltaMusic1: DEFAULT_DELTAMUSIC1, deltaMusic2: DEFAULT_DELTAMUSIC2, digMug: DEFAULT_DIGMUG, fc: DEFAULT_FC, futurePlayer: DEFAULT_FUTUREPLAYER,
-  hippelCoso: DEFAULT_HIPPEL_COSO, sonicArranger: DEFAULT_SONIC_ARRANGER, startrekkerAM: DEFAULT_STARTREKKER_AM, steveTurner: DEFAULT_STEVE_TURNER,
+  hippelCoso: DEFAULT_HIPPEL_COSO, sonicArranger: DEFAULT_SONIC_ARRANGER, soundMon: DEFAULT_SOUNDMON, startrekkerAM: DEFAULT_STARTREKKER_AM, steveTurner: DEFAULT_STEVE_TURNER,
   symphonie: DEFAULT_SYMPHONIE,
 };
