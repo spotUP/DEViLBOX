@@ -18,6 +18,7 @@ import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
 import { isPitchedNote, noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
 import { decodeCustomMadeGrid, readCustomMade } from '../formats/CustomMadeParser';
 import { parseAProSysFile } from '../formats/AProSysParser';
+import { useInstrumentStore } from '@/stores/useInstrumentStore';
 
 const DIR = 'public/data/songs/';
 const read = (f: string) => new Uint8Array(readFileSync(DIR + f));
@@ -76,7 +77,10 @@ describe('a short wave carries the name of the pitch heard', () => {
     for (const [file, words] of [['tragic.aps', [8, 64, 32, 32, 32, 16, 4, 64, 16, 16]]] as const) {
       const bytes = read(`aprosys/Petter A. Urkedal/${file}`);
       const seen: number[] = [];
-      for (const inst of aps(bytes).instruments) {
+      const song = aps(bytes);
+      // As an opened song: an instrument the store does not hold plays a template record instead of its own.
+      useInstrumentStore.setState({ instruments: song.instruments });
+      for (const inst of song.instruments) {
         keyOn.mockClear();
         const key = Object.assign(Object.create(AProSysSynth.prototype), { instrumentNumber: inst.id });
         key.startKey(bytes.slice().buffer, 60 + 11); // B-4: high enough for every wave
