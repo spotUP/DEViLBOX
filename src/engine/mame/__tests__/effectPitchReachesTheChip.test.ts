@@ -20,6 +20,8 @@ import { K054539Synth } from '@engine/k054539/K054539Synth';
 import { MEA8000Synth } from '@engine/mea8000/MEA8000Synth';
 import { RolandSASynth } from '@engine/roland_sa/RolandSASynth';
 import { PS1SPUSynth } from '@engine/ps1spu/PS1SPUSynth';
+import { RolandGPSynth } from '@engine/rolandgp/RolandGPSynth';
+import { gpTestSetup } from '@engine/rolandgp/__tests__/gpTestRom';
 import { S14001ASynth } from '@engine/s14001a/S14001ASynth';
 import { SCSPSynth } from '@engine/scsp/SCSPSynth';
 import { SN76477Synth } from '@engine/sn76477/SN76477Synth';
@@ -104,6 +106,7 @@ k054539Rom[2048] = 0x80; // the end mark
 
 const SAMPLE_CHIPS: Array<[string, new () => object, number, object[]]> = [
   ['K054539', K054539Synth, 57, [rom(k054539Rom)]],
+  ['RolandGP', RolandGPSynth, 57, gpTestSetup()],
 ];
 
 describe('a pitch effect on a MAME chip synth', () => {

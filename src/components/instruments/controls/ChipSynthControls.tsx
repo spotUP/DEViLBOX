@@ -19,6 +19,8 @@ import type { SynthType } from '@typedefs/instrument';
 import type JSZipType from 'jszip';
 import { VowelEditor } from './VowelEditor';
 import { Ps1SpuPlots } from '../curves/Ps1SpuPlots';
+import { FzPcmPlots } from '../curves/FzPcmPlots';
+import { RolandGpPlots } from '../curves/RolandGpPlots';
 import { ScrollLockContainer } from '@components/ui/ScrollLockContainer';
 
 /** TMS5220 preset names (chipParameters) → SAM phoneme codes for audition. */
@@ -408,6 +410,8 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
       </div>
 
       {synthType === 'MAMEPS1SPU' && <Ps1SpuPlots parameters={parameters} />}
+      {synthType === 'MAMEFZPCM' && <FzPcmPlots parameters={parameters} />}
+      {synthType === 'MAMERolandGP' && <RolandGpPlots parameters={parameters} />}
 
       {/* ROM Upload (for ROM-dependent synths) */}
       {chipDef.romConfig && onRomUpload && (

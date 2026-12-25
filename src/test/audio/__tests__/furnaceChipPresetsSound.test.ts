@@ -208,8 +208,7 @@ describe('a preset picked after another one', () => {
 
 describe('the named presets of the MAME synths', () => {
   const BARE = new Set(['name', 'type', 'synthType', 'volume', 'pan', 'effects']);
-  // The eight Casio FZ presets are named after waves the panel cannot choose and differ in volume only: open, not judged here.
-  const mame = FACTORY_PRESETS.filter((p) => p.synthType?.startsWith('MAME') && p.synthType !== 'MAMEFZPCM');
+  const mame = FACTORY_PRESETS.filter((p) => p.synthType?.startsWith('MAME'));
   const settings = (p: Preset) => Object.fromEntries(Object.entries(p).filter(([k]) => !BARE.has(k)));
 
   it('hold settings of their own, no two of a synth the same', () => {

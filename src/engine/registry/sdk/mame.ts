@@ -59,7 +59,7 @@ const VOLUME_OFFSETS: Record<string, number> = {
   MAMEKS0164: 0,    // TBD
   MAMESWP00: 0,     // TBD
   MAMESWP20: 0,     // TBD
-  MAMERolandGP: 0,  // TBD
+  MAMERolandGP: 19,  // measured in rolandGpRealEngine.test.ts with the local ROM: the starting sound, against the other chips
   MAMES14001A: 32,
   MAMEVLM5030: 34,
   MAMEHC55516: 30,

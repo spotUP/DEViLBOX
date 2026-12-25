@@ -114,7 +114,7 @@ const DEDICATED_UI_MAP: Partial<Record<SynthType, React.ComponentType<HWComponen
   MAMEKS0164: KS0164Hardware,   // Samsung KS0164 32-Voice GM Wavetable
   MAMESWP00: SWP00Hardware,     // Yamaha SWP00 AWM2 MU50 (1994)
   MAMESWP20: SWP20Hardware,     // Yamaha SWP20 AWM2 MU80 (1994)
-  MAMERolandGP: RolandGPHardware, // Roland TC6116 SC-88 PCM (1994)
+  MAMERolandGP: RolandGPHardware, // Roland TC6116 PCM, JV-880 mode
 
   // Monique Monosynth — full JUCE UI via software renderer
   Monique: MoniqueHardwareUI as unknown as React.ComponentType<HWComponentProps>,

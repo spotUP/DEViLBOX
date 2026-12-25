@@ -21,6 +21,8 @@ import { ICS2115Synth } from '@engine/ics2115/ICS2115Synth';
 import { K054539Synth } from '@engine/k054539/K054539Synth';
 import { KS0164Synth } from '@engine/ks0164/KS0164Synth';
 import { PS1SPUSynth } from '@engine/ps1spu/PS1SPUSynth';
+import { RolandGPSynth } from '@engine/rolandgp/RolandGPSynth';
+import { gpTestSetup } from '@engine/rolandgp/__tests__/gpTestRom';
 import { RF5C400Synth } from '@engine/rf5c400/RF5C400Synth';
 import { SCSPSynth } from '@engine/scsp/SCSPSynth';
 import { SWP00Synth } from '@engine/swp00/SWP00Synth';
@@ -66,6 +68,7 @@ const CHIPS: Chip[] = [
   ['SWP00', SWP00Synth, 60, [rom(bytes16())]],
   ['FZ', FZSynth, 60, [{ type: 'loadSample', data: bytes16().buffer }, rom(bytes16())]],
   ['PS1SPU', PS1SPUSynth, 60, [{ type: 'loadSample', data: bytes16().buffer, sampleRate: 44100, baseNote: 60, loop: true }]],
+  ['RolandGP', RolandGPSynth, 74, gpTestSetup(SILENT)],
   ['CMI', CMISynth, 60, [{ type: 'loadSample', data: bytes8(128).buffer }]],
 ];
 

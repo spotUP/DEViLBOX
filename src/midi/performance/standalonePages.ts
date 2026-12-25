@@ -338,8 +338,8 @@ function chipRows(defName: string, notReceived: readonly string[] = []): Row[] {
   }));
 }
 
-/** Chips that have a panel but no engine: swp20, rolandgp and multipcm were never compiled. */
-const CHIPS_WITHOUT_ENGINE = ['MAMESWP20', 'MAMERolandGP', 'MAMEMultiPCM'] as const satisfies readonly SynthType[];
+/** Chips that have a panel but no engine: swp20 and multipcm were never compiled. */
+const CHIPS_WITHOUT_ENGINE = ['MAMESWP20', 'MAMEMultiPCM'] as const satisfies readonly SynthType[];
 /** CEM3394 and MAMERSA have pages in synthParameterMaps.ts; MAMEAICA is no synth type. */
 const NO_CHIP_ROWS = new Set<string>([...CHIPS_WITHOUT_ENGINE, 'CEM3394', 'MAMERSA', 'MAMEAICA']);
 

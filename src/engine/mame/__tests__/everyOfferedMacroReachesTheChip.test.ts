@@ -20,6 +20,7 @@ import { ICS2115Synth } from '@engine/ics2115/ICS2115Synth';
 import { K054539Synth } from '@engine/k054539/K054539Synth';
 import { KS0164Synth } from '@engine/ks0164/KS0164Synth';
 import { PS1SPUSynth } from '@engine/ps1spu/PS1SPUSynth';
+import { RolandGPSynth } from '@engine/rolandgp/RolandGPSynth';
 import { RF5C400Synth } from '@engine/rf5c400/RF5C400Synth';
 import { RolandSASynth } from '@engine/roland_sa/RolandSASynth';
 import { SCSPSynth } from '@engine/scsp/SCSPSynth';
@@ -145,7 +146,7 @@ describe('the macros offered for a MAME chip', () => {
     ['ASC', ASCSynth], ['ES5503', ES5503Synth], ['ICS2115', ICS2115Synth], ['SCSP', SCSPSynth], ['SN76477', SN76477Synth],
     ['SNKWave', SNKWaveSynth], ['UPD933', UPD933Synth], ['VASynth', VASynthSynth], ['YMF271', YMF271Synth], ['YMOPQ', YMOPQSynth],
     ['C352', C352Synth], ['CMI', CMISynth], ['K054539', K054539Synth], ['KS0164', KS0164Synth],
-    ['PS1SPU', PS1SPUSynth], ['RF5C400', RF5C400Synth], ['RolandSA', RolandSASynth], ['SWP00', SWP00Synth], ['ZSG2', ZSG2Synth],
+    ['PS1SPU', PS1SPUSynth], ['RF5C400', RF5C400Synth], ['RolandGP', RolandGPSynth], ['RolandSA', RolandSASynth], ['SWP00', SWP00Synth], ['ZSG2', ZSG2Synth],
   ])('%s: each of them sends something to the chip', async (chip, SynthClass) => {
     for (const type of getOfferedMacroTypes(getChipCapabilities(chip))) {
       const { sent, play } = await start(chip, SynthClass);

@@ -18,6 +18,7 @@
  * - MIDI note-on/off with velocity
  * - Per-voice volume and panning
  * - ROM/sample loading via pointer
+ * - Built-in waves, each a sum of at most 48 harmonics as on the FZ-1
  * - Stereo mixdown
  *
  * License: BSD-3-Clause (MAME license)
@@ -46,6 +47,8 @@ namespace devilbox {
 
 static constexpr int MAX_VOICES = 8;
 static constexpr unsigned ADDR_FRAC_SHIFT = 13;
+// Brings the built-in waves to the level of the other chips. The trim outside the chip stays 0: it would also raise saved songs on the loaded sample.
+static constexpr float WAVE_GAIN = 8.0f;
 
 // Voice flags (bit positions)
 enum VoiceFlag {
@@ -64,7 +67,46 @@ enum FZParam {
     PARAM_ATTACK = 2,
     PARAM_RELEASE = 3,
     PARAM_LOOP_MODE = 4,      // 0=off, 1=forward, 2=reverse
+    PARAM_WAVE = 5,           // 0=the loaded sample, 1.. = Wave
 };
+
+// ============================================================================
+// Built-in waves. The FZ-1 makes its preset waves and its sine synthesis from 48 harmonics.
+// The names Sawtooth, Square, Pulse, Double Sine, Saw Pulse and Random are the FZ-1 preset waves; the
+// others are harmonic settings. src/components/instruments/curves/fzpcmCurves.ts draws the same formulas.
+// ============================================================================
+
+enum Wave { SAMPLE, SINE, TRIANGLE, SAWTOOTH, SQUARE, PULSE, DOUBLE_SINE, SAW_PULSE, RANDOM, ORGAN, SOFT_CLIP, RICH, WAVE_COUNT };
+
+static constexpr int HARMONICS = 48;
+// One table for each octave: a note reads the longest one it steps through at one sample per frame or
+// less, so no harmonic lies above half the output rate.
+static constexpr int ZONE_PERIOD[] = { 256, 128, 64, 32, 16, 8, 4 };
+static constexpr int ZONES = 7;
+
+struct Harmonic { double level, turns; };
+
+static double scatter(int n) {
+    const double x = std::sin(n * 12.9898) * 43758.5453;
+    return x - std::floor(x);
+}
+
+static Harmonic harmonic(int wave, int h) {
+    const bool odd = h & 1;
+    switch (wave) {
+        case SINE:        return { h == 1 ? 1.0 : 0.0, 0 };
+        case TRIANGLE:    return { odd ? ((h / 2) & 1 ? -1.0 : 1.0) / (h * h) : 0.0, 0 };
+        case SQUARE:      return { odd ? 1.0 / h : 0.0, 0 };
+        case PULSE:       return { std::sin(M_PI * h / 4) / h, 0.25 };                       // a quarter of the cycle
+        case DOUBLE_SINE: return { h <= 2 ? 1.0 : 0.0, 0 };
+        case SAW_PULSE:   return odd ? Harmonic{ 2 / (M_PI * h * h), 0.25 } : Harmonic{ 1.0 / h, 0 }; // a saw in half the cycle, then rest
+        case RANDOM:      return { h == 1 ? 1.0 : scatter(h), scatter(h + HARMONICS) };
+        case ORGAN:       return { h <= 4 ? 1.0 / h : h == 6 || h == 8 ? 0.15 : 0.0, 0 };
+        case SOFT_CLIP:   return { odd ? std::pow(0.7, h) / h : 0.0, 0 };                    // a sine through an arctangent
+        case RICH:        return { 1 / std::sqrt(h), h * h / (2.0 * HARMONICS) };
+        default:          return { 1.0 / h, 0 };                                             // sawtooth
+    }
+}
 
 // ============================================================================
 // Voice structure (extracted from MAME fz_pcm_device::voice_t)
@@ -81,6 +123,9 @@ struct FZVoice {
     uint16_t loop_xfade = 0;
 
     uint16_t pitch = 0;
+    const int16_t* wave = nullptr; // the built-in wave this note plays, null = the loaded sample
+    int      zone = 0;             // its table
+    uint32_t sample_end = 0;       // length of the loaded sample
     uint32_t addr = 0, addr_frac = 0;
     int16_t  sample = 0, sample_last = 0;
 
@@ -166,6 +211,7 @@ public:
 
         for (int i = 0; i < MAX_POLY; i++)
             m_voices[i].reset();
+        buildWaves();
     }
 
     void setSampleRate(int sr) {
@@ -191,6 +237,8 @@ public:
         // For simplicity, each voice's sample is loaded as the global ROM
         m_romData = reinterpret_cast<const int16_t*>(dataPtr);
         m_romSize = sizeBytes / 2;
+        v.sample_end = m_romSize;
+        if (v.wave) return; // the note that sounds is not on the sample
         v.addr_start = 0;
         v.addr_end = m_romSize;
         v.loop_start = 0;
@@ -205,6 +253,8 @@ public:
         m_romSize = sizeBytes / 2;
         for (int i = 0; i < MAX_POLY; i++) {
             FZVoice& v = m_voices[i];
+            v.sample_end = m_romSize;
+            if (v.wave) continue;
             v.addr_start = 0;
             v.addr_end = m_romSize;
             v.loop_start = 0;
@@ -237,6 +287,19 @@ public:
         double semitones = note - 60.0;
         double pitchRatio = std::pow(2.0, semitones / 12.0);
         v.pitch = static_cast<uint16_t>(std::round((1 << ADDR_FRAC_SHIFT) * pitchRatio));
+
+        v.wave = nullptr;
+        uint32_t end = v.sample_end;
+        if (m_wave != SAMPLE) {
+            const double hz = 440.0 * std::pow(2.0, (note - 69) / 12.0);
+            v.zone = 0;
+            while (v.zone < ZONES - 1 && ZONE_PERIOD[v.zone] * hz > m_sampleRate) v.zone++;
+            v.wave = m_waves[m_wave][v.zone];
+            end = ZONE_PERIOD[v.zone];
+            v.pitch = static_cast<uint16_t>(std::round((1 << ADDR_FRAC_SHIFT) * end * hz / m_sampleRate));
+        }
+        v.addr_start = v.loop_start = 0;
+        v.addr_end = v.loop_end = end;
 
         // Start playback
         v.addr = v.addr_start + startOffset < v.addr_end ? v.addr_start + startOffset : v.addr_start;
@@ -296,6 +359,13 @@ public:
                     }
                 }
                 break;
+            case PARAM_WAVE:
+                m_wave = static_cast<int>(std::max(0.0, std::min(WAVE_COUNT - 1.0, value)));
+                // A sounding wave changes at once; a change to or from the loaded sample starts with the next note
+                if (m_wave != SAMPLE)
+                    for (FZVoice& v : m_voices)
+                        if (v.wave) v.wave = m_waves[m_wave][v.zone];
+                break;
         }
     }
 
@@ -330,12 +400,6 @@ public:
         float* outL = reinterpret_cast<float*>(outLPtr);
         float* outR = reinterpret_cast<float*>(outRPtr);
 
-        if (!m_romData || m_romSize == 0) {
-            std::memset(outL, 0, numSamples * sizeof(float));
-            std::memset(outR, 0, numSamples * sizeof(float));
-            return;
-        }
-
         const float masterVol = m_globalVolume / 255.0f;
 
         for (int s = 0; s < numSamples; s++) {
@@ -361,10 +425,13 @@ public:
 
                 // Sample playback (from MAME sound_stream_update)
                 if (v.flags & (1 << FLAG_PLAY)) {
-                    v.addr_frac += v.pitch;
+                    // shortcut: pitch bend moves the built-in waves only, songs on the loaded sample never had it
+                    v.addr_frac += v.wave ? static_cast<uint32_t>(v.pitch * m_pitchBendFactor + 0.5) : v.pitch;
                     if (v.addr_frac >= (1u << ADDR_FRAC_SHIFT)) {
                         v.sample_last = v.sample;
-                        if (v.addr < static_cast<uint32_t>(m_romSize))
+                        if (v.wave)
+                            v.sample = v.addr < v.addr_end ? v.wave[v.addr] : 0;
+                        else if (v.addr < static_cast<uint32_t>(m_romSize))
                             v.sample = m_romData[v.addr];
                         else
                             v.sample = 0;
@@ -384,6 +451,7 @@ public:
                     const uint8_t frac = (v.addr_frac >> (ADDR_FRAC_SHIFT - 3)) & 7;
                     int16_t interp = v.sample_last + static_cast<int32_t>(v.sample - v.sample_last) * frac / 8;
                     sampleOut = interp / 32768.0f;
+                    if (v.wave) sampleOut *= WAVE_GAIN;
                 }
 
                 float gain = v.env * v.velocity * masterVol;
@@ -422,6 +490,32 @@ private:
 
     const int16_t* m_romData;
     int      m_romSize; // in samples (int16 count)
+
+    int      m_wave = SAMPLE;
+    int16_t  m_waves[WAVE_COUNT][ZONES][ZONE_PERIOD[0]] = {};
+
+    void buildWaves() {
+        for (int wave = SINE; wave < WAVE_COUNT; wave++) {
+            double scale = 0; // from the longest table, so that every octave has one level
+            for (int zone = 0; zone < ZONES; zone++) {
+                const int period = ZONE_PERIOD[zone];
+                double sum[ZONE_PERIOD[0]] = {};
+                for (int h = 1; h <= HARMONICS && h < period / 2; h++) {
+                    const Harmonic a = harmonic(wave, h);
+                    if (a.level == 0) continue;
+                    for (int i = 0; i < period; i++)
+                        sum[i] += a.level * std::sin(2 * M_PI * (static_cast<double>(h) * i / period + a.turns));
+                }
+                if (zone == 0) {
+                    double peak = 0, power = 0;
+                    for (double s : sum) { peak = std::max(peak, std::fabs(s)); power += s * s; }
+                    scale = 32767 * std::min(0.32 / std::sqrt(power / period), 0.95 / peak);
+                }
+                for (int i = 0; i < period; i++)
+                    m_waves[wave][zone][i] = static_cast<int16_t>(std::max(-32767.0, std::min(32767.0, std::round(sum[i] * scale))));
+            }
+        }
+    }
 
     int findFreeVoice(int midiNote) {
         // Reuse voice already playing this note

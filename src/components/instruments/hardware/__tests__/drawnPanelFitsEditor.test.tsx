@@ -11,7 +11,7 @@ import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 vi.mock('@/engine/ToneEngine', () => ({ getToneEngine: () => ({}) }));
 afterEach(() => { cleanup(); setVibeView('editor'); });
 
-const PANELS: SynthType[] = ['MAMEPS1SPU', 'MAMERSA', 'Braids', 'Lace', 'Elements', 'Plaits', 'Rings'];
+const PANELS: SynthType[] = ['MAMEPS1SPU', 'MAMEFZPCM', 'MAMERolandGP', 'MAMERSA', 'Braids', 'Lace', 'Elements', 'Plaits', 'Rings'];
 
 describe('a drawn panel fits the instrument editor', () => {
   for (const synthType of PANELS) {

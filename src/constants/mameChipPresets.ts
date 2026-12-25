@@ -27,6 +27,15 @@ const TMS5220_FACTORY_PRESETS: InstrumentPreset['config'][] = [...TMS5220_VOICE_
     pan: 0,
   }));
 
+/** A sound of the Roland wave ROMs: bank (A low, A high, B low, B high), addresses, and the note it has at 32000 Hz. */
+const gpRegion = (bank: number, start: number, loop: number, end: number, note: number): Record<string, number> => ({
+  bank,
+  startCoarse: start >> 12, startFine: start & 4095,
+  loopCoarse: loop >> 12, loopFine: loop & 4095,
+  endCoarse: end >> 12, endFine: end & 4095,
+  rootKey: Math.round(note), fineTune: Math.round((Math.round(note) - note) * 100),
+});
+
 export const MAME_CHIP_PRESETS: InstrumentPreset['config'][] = [
   // ============================================
   // ASTROCADE - Bally Astrocade custom sound
@@ -1030,22 +1039,22 @@ export const MAME_CHIP_PRESETS: InstrumentPreset['config'][] = [
 
   // ============================================
   // MAMEFZPCM - Casio FZ-1 8-Voice 16-bit Sampler
-  // Shared 2MB wave RAM; each voice has a distinct waveform
+  // Each preset plays the built-in wave of its name (Wave control). Volume is 0-255
   // ============================================
   {
     type: 'synth',
     name: 'FZ Sine Tone',
     synthType: 'MAMEFZPCM',
-    parameters: { volume: 0.8 },
+    parameters: { wave: 1, volume: 200 },
     effects: [],
-    volume: -8,
+    volume: -10,
     pan: 0,
   },
   {
     type: 'synth',
     name: 'FZ Sawtooth Lead',
     synthType: 'MAMEFZPCM',
-    parameters: { volume: 0.7 },
+    parameters: { wave: 3, volume: 200 },
     effects: [],
     volume: -10,
     pan: 0,
@@ -1054,7 +1063,7 @@ export const MAME_CHIP_PRESETS: InstrumentPreset['config'][] = [
     type: 'synth',
     name: 'FZ Square Buzz',
     synthType: 'MAMEFZPCM',
-    parameters: { volume: 0.65 },
+    parameters: { wave: 4, volume: 200 },
     effects: [],
     volume: -10,
     pan: 0,
@@ -1063,16 +1072,16 @@ export const MAME_CHIP_PRESETS: InstrumentPreset['config'][] = [
     type: 'synth',
     name: 'FZ Triangle Bass',
     synthType: 'MAMEFZPCM',
-    parameters: { volume: 0.75 },
+    parameters: { wave: 2, volume: 200 },
     effects: [],
-    volume: -9,
+    volume: -10,
     pan: 0,
   },
   {
     type: 'synth',
     name: 'FZ Organ Stack',
     synthType: 'MAMEFZPCM',
-    parameters: { volume: 0.7 },
+    parameters: { wave: 9, volume: 200 },
     effects: [],
     volume: -10,
     pan: 0,
@@ -1081,7 +1090,7 @@ export const MAME_CHIP_PRESETS: InstrumentPreset['config'][] = [
     type: 'synth',
     name: 'FZ Pulse 25%',
     synthType: 'MAMEFZPCM',
-    parameters: { volume: 0.6 },
+    parameters: { wave: 5, volume: 200 },
     effects: [],
     volume: -10,
     pan: 0,
@@ -1090,7 +1099,7 @@ export const MAME_CHIP_PRESETS: InstrumentPreset['config'][] = [
     type: 'synth',
     name: 'FZ Soft Clip Lead',
     synthType: 'MAMEFZPCM',
-    parameters: { volume: 0.7 },
+    parameters: { wave: 10, volume: 200 },
     effects: [],
     volume: -10,
     pan: 0,
@@ -1099,9 +1108,9 @@ export const MAME_CHIP_PRESETS: InstrumentPreset['config'][] = [
     type: 'synth',
     name: 'FZ Rich Harmonic',
     synthType: 'MAMEFZPCM',
-    parameters: { volume: 0.65 },
+    parameters: { wave: 11, volume: 200 },
     effects: [],
-    volume: -12,
+    volume: -10,
     pan: 0,
   },
 
@@ -1374,62 +1383,23 @@ export const MAME_CHIP_PRESETS: InstrumentPreset['config'][] = [
   },
 
   // ============================================
-  // MAMERolandGP - Roland TC6116 28-Channel PCM
-  // SC-88 / JV-XP series; dual volume envelopes + filter
+  // Roland GP (TC6116) - JV-80 / JV-880 PCM, 28 voices. Requires the wave ROMs.
+  // Sounds found by measuring the ROMs, named by where they are. Roland's own tone table is in the control ROM,
+  // which the project does not have, so these are not Roland's tones or names.
   // ============================================
-  {
-    type: 'synth',
-    name: 'Roland GP Piano',
-    synthType: 'MAMERolandGP',
-    parameters: { volume: 0.8 },
-    effects: [],
-    volume: -8,
-    pan: 0,
-  },
-  {
-    type: 'synth',
-    name: 'Roland GP Strings',
-    synthType: 'MAMERolandGP',
-    parameters: { volume: 0.65 },
-    effects: [],
-    volume: -10,
-    pan: 0,
-  },
-  {
-    type: 'synth',
-    name: 'Roland GP Bass',
-    synthType: 'MAMERolandGP',
-    parameters: { volume: 0.9 },
-    effects: [],
-    volume: -6,
-    pan: 0,
-  },
-  {
-    type: 'synth',
-    name: 'Roland GP Pad',
-    synthType: 'MAMERolandGP',
-    parameters: { volume: 0.5 },
-    effects: [],
-    volume: -14,
-    pan: 0,
-  },
-  {
-    type: 'synth',
-    name: 'Roland GP Choir',
-    synthType: 'MAMERolandGP',
-    parameters: { volume: 0.6 },
-    effects: [],
-    volume: -12,
-    pan: 0,
-  },
-  {
-    type: 'synth',
-    name: 'Roland GP Lead',
-    synthType: 'MAMERolandGP',
-    parameters: { volume: 0.75 },
-    effects: [],
-    volume: -9,
-    pan: 0,
-  },
+  { type: 'synth', name: 'JV-880 ROM B 0x13CC60 loop', synthType: 'MAMERolandGP', parameters: { volume: 0.8, ...gpRegion(3, 0x3cc60, 0x3e860, 0x3e92a, 91.09) }, effects: [], volume: -4, pan: 0 },
+  { type: 'synth', name: 'JV-880 ROM B 0x144000 loop', synthType: 'MAMERolandGP', parameters: { volume: 0.8, ...gpRegion(3, 0x44000, 0x45b76, 0x45c68, 48.12) }, effects: [], volume: -5, pan: 0 },
+  { type: 'synth', name: 'JV-880 ROM B 0x13E960 loop', synthType: 'MAMERolandGP', parameters: { volume: 0.8, ...gpRegion(3, 0x3e960, 0x3fc45, 0x3fcdc, 56.24) }, effects: [], volume: -6, pan: 0 },
+  { type: 'synth', name: 'JV-880 ROM B 0x10C7A0 loop', synthType: 'MAMERolandGP', parameters: { volume: 0.8, ...gpRegion(3, 0xc7a0, 0xe7b9, 0xe806, 67.79) }, effects: [], volume: -3, pan: 0 },
+  { type: 'synth', name: 'JV-880 ROM B 0x0F94E0 loop', synthType: 'MAMERolandGP', parameters: { volume: 0.8, ...gpRegion(2, 0xf94e0, 0xfb8f8, 0xfb9d0, 74.07) }, effects: [], volume: -8, pan: 0 },
+  { type: 'synth', name: 'JV-880 ROM B 0x176600 loop', synthType: 'MAMERolandGP', parameters: { volume: 0.8, ...gpRegion(3, 0x76600, 0x77a7a, 0x77d32, 71.39), attackSpeed: 64, releaseSpeed: 32, chorusSend: 90, reverbSend: 60 }, effects: [], volume: -10, pan: 0 },
+  { type: 'synth', name: 'JV-880 ROM B 0x137504 loop', synthType: 'MAMERolandGP', parameters: { volume: 0.8, ...gpRegion(3, 0x37504, 0x37d6e, 0x37e9d, 84.1) }, effects: [], volume: -9, pan: 0 },
+  { type: 'synth', name: 'JV-880 ROM B 0x125F20 loop', synthType: 'MAMERolandGP', parameters: { volume: 0.8, ...gpRegion(3, 0x25f20, 0x29852, 0x29e94, 27.45), decaySpeed: 30, sustainLevel: 120, cutoff: 60, cutoffSpeed: 50 }, effects: [], volume: -6, pan: 0 },
+  { type: 'synth', name: 'JV-880 ROM B 0x152320 loop', synthType: 'MAMERolandGP', parameters: { volume: 0.8, ...gpRegion(3, 0x52320, 0x53b9d, 0x53c8f, 48.12) }, effects: [], volume: -10, pan: 0 },
+  { type: 'synth', name: 'JV-880 ROM B 0x145CC0 loop', synthType: 'MAMERolandGP', parameters: { volume: 0.8, ...gpRegion(3, 0x45cc0, 0x47837, 0x47966, 72.1) }, effects: [], volume: -4, pan: 0 },
+  { type: 'synth', name: 'JV-880 ROM A 0x14C801 once', synthType: 'MAMERolandGP', parameters: { volume: 0.8, ...gpRegion(1, 0x4c801, 0x53903, 0x53903, 60) }, effects: [], volume: -4, pan: 0 },
+  { type: 'synth', name: 'JV-880 ROM A 0x153920 once', synthType: 'MAMERolandGP', parameters: { volume: 0.8, ...gpRegion(1, 0x53920, 0x5a746, 0x5a746, 60) }, effects: [], volume: -5, pan: 0 },
+  { type: 'synth', name: 'JV-880 ROM B 0x00D1A0 once', synthType: 'MAMERolandGP', parameters: { volume: 0.8, ...gpRegion(2, 0xd1a0, 0x12303, 0x12303, 60) }, effects: [], volume: -7, pan: 0 },
+  { type: 'synth', name: 'JV-880 ROM B 0x094B82 once', synthType: 'MAMERolandGP', parameters: { volume: 0.8, ...gpRegion(2, 0x94b82, 0x98001, 0x98001, 60) }, effects: [], volume: 0, pan: 0 },
 
 ];

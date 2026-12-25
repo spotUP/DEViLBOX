@@ -667,8 +667,8 @@ export const SWP20_ROM_CONFIG: ChipROMConfig = {
 };
 
 /**
- * RolandGP (Roland TC6116 SC-88) ROM configuration
- * Roland SC-88 / JV-series wave ROM
+ * RolandGP (Roland TC6116) ROM configuration
+ * Roland JV-80 / JV-880 wave ROMs (MAME set jv880)
  */
 export const ROLANDGP_ROM_CONFIG: ChipROMConfig = {
   chipName: 'RolandGP',

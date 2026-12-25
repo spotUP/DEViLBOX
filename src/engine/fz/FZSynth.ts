@@ -18,14 +18,14 @@ export class FZSynth extends MAMEBaseSynth {
   }
 
   /**
-   * Generate a default sine wave sample (16-bit PCM, one full cycle at 44100 Hz)
-   * and load it into all FZ voices so the synth produces sound out of the box.
+   * Loads one sine cycle of 100 samples as the sample of wave 0. The chip plays a sample at one step per output frame on
+   * C-4, so this sine sounds at 480 Hz there (48000 Hz output), about ten semitones high. Songs saved before the chip had
+   * a Wave control play it, so it stays; the built-in waves 1 and up are made in FZSynth.cpp and are in tune.
    */
   protected async initialize(): Promise<void> {
     await super.initialize();
 
     try {
-      // Generate one cycle of a sine wave at 440 Hz root pitch (100 samples at 44100 Hz)
       // The FZ-1 uses 16-bit signed PCM (little-endian)
       const sampleRate = 44100;
       const frequency = 440;
@@ -62,7 +62,7 @@ export class FZSynth extends MAMEBaseSynth {
   }
 
   private static readonly PARAM_IDS: Record<string, number> = {
-    volume: 0, filter_cutoff: 1, attack: 2, release: 3, loop_mode: 4,
+    volume: 0, filter_cutoff: 1, attack: 2, release: 3, loop_mode: 4, wave: 5,
   };
 
   setParam(param: string, value: number): void {
