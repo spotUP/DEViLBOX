@@ -6,6 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { TrackerCanvas2DRenderer } from '../TrackerCanvas2DRenderer';
 import { editRowTop } from '@/lib/tracker/editRowAnchor';
+import { cellContentWidth } from '../cellPlacement';
 
 const H = 600, ROW_H = 20, GUTTER = 40;
 const NOTE_ROW = 2;
@@ -71,8 +72,9 @@ describe('the 2D pattern grid scrolls past a still edit bar', () => {
 
   it('starts channel 1 where the header does and leaves a hidden channel out', () => {
     const [first] = draw({}).notes;
-    expect(first.x).toBeGreaterThanOrEqual(GUTTER);
-    expect(first.x).toBeLessThan(GUTTER + 20);
+    // Centred in the channel, as the WebGL renderer draws it and the pointer counts it.
+    const content = cellContentWidth(10, {} as never, undefined, 1);
+    expect(first.x).toBe(GUTTER + Math.floor((200 - content) / 2));
     expect(draw({ widths: [0, 200] }).notes).toHaveLength(1);
   });
 });

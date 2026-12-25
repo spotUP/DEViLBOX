@@ -42,8 +42,10 @@ import { columnChars, computeCaretRect, computeFieldRect, computeFormatCaretRect
 import { effectCellWidth, emptyEffectText, furnaceEffectText } from '@/lib/tracker/effectNotation';
 import { anySoloActive, isChannelDimmed } from '@/lib/tracker/channelDim';
 import { formatNoteText, noteValueToPitch, pitchName, playerNoteName } from '@/lib/tracker/noteValue';
-import { columnBarRow, editBarRow, editRowWindow } from '@/lib/tracker/editRowAnchor';
-import { rowsHeight, rowTop, textLaneLeft, unitsAtRow } from '@/lib/tracker/rowHeights';
+import { editBarRow, editRowWindow } from '@/lib/tracker/editRowAnchor';
+import { textLaneLeft } from '@/lib/tracker/rowHeights';
+import { DEC_TABLE, HEX_TABLE, instrumentGlyphs, rowNumberText } from './cellText';
+import { gridFrame, placeCell, sharedRow, textColumnOfRow, type PlacedCell, type SharedRow } from './cellPlacement';
 import { effectTypeAt, effectValueAt, hasHiddenEffect, HIDDEN_EFFECT_MARK_PX, shownLaneEffectColumns } from '@/lib/tracker/shownEffectColumns';
 import { DUB_PART_RGB } from '@/constants/dubPartColors';
 import type {
@@ -156,24 +158,6 @@ function linkProgram(gl: WebGL2RenderingContext, vert: string, frag: string): We
 
 const NOTE_NAMES = ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#', 'G-', 'G#', 'A-', 'A#', 'B-'];
 
-// Pre-compute all 256 hex byte strings
-const HEX_TABLE: string[] = new Array(256);
-const DEC_TABLE: string[] = new Array(256);
-for (let i = 0; i < 256; i++) {
-  HEX_TABLE[i] = i.toString(16).toUpperCase().padStart(2, '0');
-  DEC_TABLE[i] = i.toString(10).padStart(2, '0');
-}
-
-/**
- * Row number text. Base: the user's Number Format setting (Settings > Number Format), always.
- * Digit count: the design card's `grid` format (hex2/dec2/dec3/hex4, which also sizes the gutter), else 2.
- */
-export function rowNumberText(rowNum: number, card: ThemeSnapshot['rowNumber'], useHex: boolean): string {
-  if (rowNum < 0) return `-${rowNumberText(-rowNum, card, useHex)}`; // SunVox lines before line 0
-  const digits = card ? Number(card.slice(-1)) : 2;
-  if (digits === 2 && rowNum < 256) return (useHex ? HEX_TABLE : DEC_TABLE)[rowNum];
-  return rowNum.toString(useHex ? 16 : 10).toUpperCase().padStart(digits, '0');
-}
 
 // Pre-compute single hex digit strings (0-F)
 const HEX1_TABLE: string[] = Array.from({ length: 16 }, (_, i) => i.toString(16).toUpperCase());
@@ -196,12 +180,7 @@ export function getNoteTable(displayOffset: number): string[] {
   return table;
 }
 
-/** An instrument number in a column of `digits`; two digits read the byte tables. */
-export function instrumentGlyphs(inst: number, digits: number, useHex: boolean): string {
-  if (digits === 2) return (useHex ? HEX_TABLE : DEC_TABLE)[inst & 0xFF];
-  // shortcut: a decimal number above 9999 is one glyph wider than four digits; add a fifth when a song has such a module.
-  return inst.toString(useHex ? 16 : 10).toUpperCase().padStart(digits, '0');
-}
+export { instrumentGlyphs, rowNumberText };
 
 /** The glyphs of a stored note: the table for 0..191, the octave below C-0 (stored -12..-1) by its own name. */
 export function noteGlyphs(table: string[], v: number, displayOffset: number): string {
@@ -514,7 +493,7 @@ export class TrackerGLRenderer {
       playback, theme, ui, layout, dragOver, preview, lanes,
     } = opts;
 
-    const { isPlaying, row: playRow, smoothOffset, patternIndex: playPatternIdx, channelRows: playChannelRows } = playback;
+    const { isPlaying, row: playRow, smoothOffset, patternIndex: playPatternIdx } = playback;
     const activePatternIdx = isPlaying ? playPatternIdx : currentPatternIndex;
     const pattern = patterns[activePatternIdx];
 
@@ -620,37 +599,17 @@ export class TrackerGLRenderer {
     // Every look draws ghost rows (bitmap-font looks included), dimmed by ghostAlpha below.
     const showGhost = ui.showGhostPatterns;
 
+    const frame = gridFrame(opts, pattern, height, rowH, this.referenceHeight, smoothOffset);
+    const shared: SharedRow = { line: 0, source: pattern, row: 0, ghost: false, exists: false, y: 0, inView: false };
+
     // Row backgrounds
     for (let i = vStart; i < visibleEnd; i++) {
-      let rowIndex: number;
-      let isGhostRow = false;
-      let ghostPattern: PatternSnapshot | null = null;
-
-      if (i < 0 || i >= pattern.length) {
-        if (!showGhost) continue;
-        if (i < 0) {
-          const prevIdx = isPlaying ? activePatternIdx - 1 : currentPatternIndex - 1;
-          ghostPattern = prevIdx >= 0 ? patterns[prevIdx] : patterns[patterns.length - 1] ?? null;
-          if (!ghostPattern) continue;
-          rowIndex = ghostPattern.length + i;
-          if (rowIndex < 0 || rowIndex >= ghostPattern.length) continue;
-        } else {
-          const nextIdx = isPlaying ? activePatternIdx + 1 : currentPatternIndex + 1;
-          ghostPattern = nextIdx < patterns.length ? patterns[nextIdx] : patterns[0] ?? null;
-          if (!ghostPattern) continue;
-          rowIndex = i - pattern.length;
-          if (rowIndex < 0 || rowIndex >= ghostPattern.length) continue;
-        }
-        isGhostRow = true;
-      } else {
-        rowIndex = i;
-      }
-
-      const y = baseY + (i - vStart) * rowH;
-      if (y + rowH < 0 || y > height) continue;
+      sharedRow(frame, i, shared);
+      if (!shared.inView) continue;
+      const { row: rowIndex, ghost: isGhostRow, y } = shared;
 
       if (!ui.trackerVisualBg) {
-        const rowNum = (ghostPattern ?? pattern).rowNumbers?.[rowIndex] ?? rowIndex;
+        const rowNum = shared.source.rowNumbers?.[rowIndex] ?? rowIndex;
         const isHL2 = hl2Interval > 0 && rowNum % hl2Interval === 0;
         const isHL = rowNum % hlInterval === 0;
         const bgColor = isHL2 ? colors.rowSecondaryHighlight : isHL ? colors.rowHighlight : colors.rowNormal;
@@ -866,10 +825,7 @@ export class TrackerGLRenderer {
     // Pre-compute note lookup table outside the loop
     const noteTable = getNoteTable(ui.noteDisplayOffset);
 
-    // The patterns shown before and after the playing one (ghost rows).
-    const ghostBase = isPlaying ? activePatternIdx : currentPatternIndex;
-    const prevGhost = ghostBase - 1 >= 0 ? patterns[ghostBase - 1] : patterns[patterns.length - 1] ?? null;
-    const nextGhost = ghostBase + 1 < patterns.length ? patterns[ghostBase + 1] : patterns[0] ?? null;
+    const { prevGhost, nextGhost, varChannels, widen } = frame;
 
     // Pattern borders of each lane (ChannelSnapshot.patternEdges), in the ruler's own colour.
     const addEdges = (source: PatternSnapshot | null, firstRow: number, alpha: number) => {
@@ -888,37 +844,15 @@ export class TrackerGLRenderer {
       addEdges(nextGhost, pattern.length, 0.35);
     }
     addEdges(pattern, 0, 1);
-    // Columns with rows of unequal height (rowHeights.ts) place their rows themselves, and more of them can be in
-    // view than the shared row count, so the loop runs wider for them; all other columns keep the shared rows.
-    let varChannels: boolean[] | null = null;
-    for (let ch = 0; ch < numChannels; ch++) {
-      if (pattern.channels[ch]?.rowTops || prevGhost?.channels[ch]?.rowTops || nextGhost?.channels[ch]?.rowTops) {
-        (varChannels ??= new Array<boolean>(numChannels).fill(false))[ch] = true;
-      }
-    }
-    const widen = varChannels ? visibleLines : 0;
+    const placed: PlacedCell = { chan: pattern.channels[0], source: pattern, row: 0, ghost: false, cellY: 0, textY: 0, barLine: 0, playRow: -1, unequal: false };
     for (let i = vStart - widen; i < visibleEnd + widen; i++) {
-      let rowIndex = i;
-      let isGhostRow = false;
-      let sourcePattern = pattern;
-      // The shared row exists (a row of this pattern or of the ghost before or after it).
-      let shared = true;
-
-      if (i < 0 || i >= pattern.length) {
-        const gp = i < 0 ? prevGhost : nextGhost;
-        rowIndex = i < 0 ? (gp?.length ?? 0) + i : i - pattern.length;
-        if (!showGhost || !gp || rowIndex < 0 || rowIndex >= gp.length) shared = false;
-        else sourcePattern = gp;
-        isGhostRow = true;
-      }
-
-      const y = baseY + (i - vStart) * rowH;
-      const inView = shared && i >= vStart && i < visibleEnd && y + rowH >= 0 && y <= height;
+      sharedRow(frame, i, shared);
+      const { source: sourcePattern, row: rowIndex, ghost: isGhostRow, y, inView } = shared;
       if (!inView && !varChannels) continue;
 
       const ghostAlpha = isGhostRow ? 0.35 : 1.0;
       // Per-row alpha for ghost; per-channel mute alpha computed in channel loop below
-      const rowNum = (shared ? sourcePattern.rowNumbers?.[rowIndex] : undefined) ?? rowIndex;
+      const rowNum = (shared.exists ? sourcePattern.rowNumbers?.[rowIndex] : undefined) ?? rowIndex;
       const isHL2b = hl2Interval > 0 && rowNum % hl2Interval === 0;
       const isHL = rowNum % hlInterval === 0 || isHL2b;
 
@@ -947,7 +881,7 @@ export class TrackerGLRenderer {
         atlas, this.tmpColor, bold);
 
       // Song lane (channel -1): its column is the right end of the gutter and does not scroll sideways.
-      const songLanes = lanes && shared && inView ? lanes[songLaneKey(sourcePattern.id)]?.[0] : null;
+      const songLanes = lanes && inView ? lanes[songLaneKey(sourcePattern.id)]?.[0] : null;
       if (songLanes?.width) laneCellRects(songLanes, rowIndex, channelOffsets[0] - songLanes.width, y, songLanes.width, rowH, ghostAlpha, this.laneSink);
 
       // Each channel
@@ -956,45 +890,11 @@ export class TrackerGLRenderer {
         let chW  = channelWidths[ch];
         if (chW <= 0 || colX + chW < 0 || colX > width) continue; // width 0 = hidden channel
 
-        // A channel with its own play row (TFMX voices) shows its own rows at the center line.
-        const ownRows = pattern.channels[ch]?.ownRows;
-        const chPlayRow = isPlaying && (sourcePattern === pattern || ownRows !== undefined) ? playChannelRows?.[ch] ?? -1 : -1;
-        // The row may be fractional: whole rows pick the cell, the fraction slides the text, so the
-        // column scrolls smoothly on its own clock (the shared smoothOffset is undone for it).
-        const chWhole = Math.floor(chPlayRow);
-        const ownPlay = chPlayRow >= 0 && ownRows !== undefined;
-        // Rows of unequal height: while its own rows play, and when no play row drives the column (stopped).
-        const varRows = varChannels !== null && varChannels[ch] && (ownPlay || chPlayRow < 0);
-        if (!varRows && !inView) continue;
-        if (!ownPlay && !shared) continue;
-        let chSource = sourcePattern;
-        let cellRow = rowIndex;
-        let chGhost = isGhostRow;
-        if (ownPlay) {
-          // A column with its own rows (ChannelSnapshot.ownRows) runs through them by itself: its own play row is
-          // at the center line, and where its own rows end the pattern before or after goes on, in that column only.
-          const own = i + chWhole - playRow;
-          chGhost = own < 0 || own >= ownRows;
-          if (chGhost && !showGhost) continue;
-          const gp = own < 0 ? prevGhost : own >= ownRows ? nextGhost : pattern;
-          if (!gp) continue;
-          chSource = gp;
-          cellRow = own < 0 ? (gp.channels[ch]?.ownRows ?? gp.length) + own : own >= ownRows ? own - ownRows : own;
-        } else if (chPlayRow >= 0) cellRow = rowIndex + chWhole - playRow;
-        const chData = chSource.channels[ch];
-        if (!chData) continue;
-        // An empty row that has no room for its dashes (rowHeights.ts placeTextLanes): no text.
-        if (chData.rowLanes?.[cellRow] === -1) continue;
-        // Rows past a column's own rows are padding to the pattern's length: nothing is there.
-        if (cellRow < 0 || cellRow >= (chData.ownRows ?? Infinity)) continue;
+        // The cell, its pattern and its place, own play rows and unequal row heights included (cellPlacement.ts).
+        if (!placeCell(frame, shared, ch, placed)) continue;
+        const { chan: chData, source: chSource, row: cellRow, ghost: chGhost, cellY, textY, barLine: chBar, playRow: chPlayRow, unequal: varRows } = placed;
         const cell = chData.rows[cellRow];
-        if (!cell) continue;
-        // Several text columns (ChannelData.textLanes): the cell is drawn in the text column of its row.
-        const chFrac = chPlayRow - chWhole;
-        const chDy = chPlayRow >= 0 ? smoothOffset - chFrac * rowH : 0;
-        // The column slides by its own fraction, so its bar row comes from that fraction too: on the
-        // shared one the highlight hopped between the row in the bar and its neighbour.
-        const chBar = columnBarRow(playRow, chPlayRow, barRow);
+        const chFrac = chPlayRow - Math.floor(chPlayRow);
         // A column on its own row clock shows its heard cell at currentRow too, and fades on its own fraction.
         behind = chGhost === isGhostRow ? heardBehind : isPlaying && !chGhost ? currentRow - i : -1;
         bold = behind === 0 && !theme.font;
@@ -1015,40 +915,14 @@ export class TrackerGLRenderer {
         let effectCols = layout.effectCols?.[ch] ?? ownEffectCols;
         const effectNotation = chData.effectNotation;
         const effCellW = effectCellWidth(CHAR_WIDTH, effectNotation);
-        // Several text columns (ChannelData.textLanes): the cell is drawn in the text column of its row, which is
-        // as wide as the effect columns it draws (ChannelData.laneEffectCols, rowHeights.ts textLaneLeft).
-        const textLanes = isCollapsed ? 1 : chData.textLanes ?? 1;
-        if (textLanes > 1) {
-          const lane = chData.rowLanes?.[cellRow] ?? 0;
-          const content = noteColGroupWidth(CHAR_WIDTH, showVolume, chData.instrumentDigits) * (chData.noteCols ?? 1) + effectCols * effCellW
-            + (showAcid ? td3FlagBlockWidth(CHAR_WIDTH) : 0) + (showProb ? CHAR_WIDTH * 2 + 4 : 0)
-            + (chData.rows[0]?.ornament !== undefined ? CHAR_WIDTH + 4 : 0) + mixW;
-          const laneCols = shownLaneEffectColumns(chData.laneEffectCols, effectCols);
-          const left = textLaneLeft(lane, textLanes, laneCols, effectCols, content, effCellW, chW);
-          chW = textLaneLeft(lane + 1, textLanes, laneCols, effectCols, content, effCellW, chW) - left;
-          colX += left;
-          effectCols = laneCols?.[lane] ?? effectCols;
-          ownEffectCols = chData.laneEffectCols?.[lane] ?? ownEffectCols;
+        if ((chData.textLanes ?? 1) > 1) {
+          const column = textColumnOfRow(CHAR_WIDTH, ui.columnVisibility, chData, cellRow, effectCols, chW);
+          colX += column.left;
+          chW = column.width;
+          effectCols = column.effectCols;
+          ownEffectCols = column.ownEffectCols;
         }
-        // Where the cell is drawn: the shared row, or the column's own place and height (rowHeights.ts).
-        let cellY = y;
         const cellH = rowH;
-        let textY = y + chDy;
-        if (varRows) {
-          const curTops = pattern.channels[ch]?.rowTops;
-          const curRows = ownPlay ? ownRows : pattern.length;
-          const before = ownPlay ? i + chWhole - playRow < 0 : i < 0;
-          // Top of the cell in row units from the top of the playing pattern's column.
-          const top = !chGhost ? rowTop(curTops, cellRow)
-            : before ? rowTop(chData.rowTops, cellRow) - (ownPlay ? rowsHeight(chData.rowTops, chData.ownRows ?? chSource.length) : rowTop(chData.rowTops, chSource.length))
-            : (ownPlay ? rowsHeight(curTops, curRows) : rowTop(curTops, curRows)) + rowTop(chData.rowTops, cellRow);
-          // The play position runs through the true row lengths, so the column moves at one speed per tick.
-          const at = ownPlay ? unitsAtRow(curTops, chPlayRow) : rowTop(curTops, currentRow);
-          cellY = centerLineTop - (ownPlay ? 0 : smoothOffset) + (top - at) * rowH;
-          // Text is always one full row high at the row's exact tick (rowHeights.ts); it is never squeezed.
-          if (cellY + cellH < 0 || cellY > height) continue;
-          textY = cellY;
-        }
         const gy = textY + (rowH - atlas.glyphLogicalHeight) / 2;
 
         // Automation lanes: rectangles of this pass are flushed before the glyphs, so they sit behind the text.

@@ -291,8 +291,8 @@ describe('effect columns folded outside the open channel (shownEffectColumns.ts)
   it('the 2D renderer marks the row too', () => {
     const { events, gutter } = render2D(folded('effTyp2', [1, 8, 1, 1]));
     const found = marks(events);
-    expect(found).toHaveLength(4); // it draws one effect column everywhere, the open channel included
-    found.forEach((m, ch) => expect(inChannel(m, ch, gutter)).toBe(true));
+    expect(found).toHaveLength(3); // channel 1 is open and draws the command itself, as in WebGL
+    for (const [i, ch] of [0, 2, 3].entries()) expect(inChannel(found[i], ch, gutter)).toBe(true);
     expect(marks(render2D(folded('effTyp2', undefined)).events)).toHaveLength(0);
   });
 });

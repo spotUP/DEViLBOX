@@ -23,7 +23,7 @@ import { useFormatStore } from '@stores/useFormatStore';
 import { tfmxDescribeCell } from '@components/tfmx/tfmxAdapter';
 import { channelLayout, notifyChannelLayout, fitAndStretchChannelWidths, channelAreaWidth, CHANNEL_PAD, MIN_FIT_CHANNEL_PAD, MIN_FIT_SCALE, ADD_CHANNEL_BUTTON_PX, subscribeChannelLayout, publishSharedScrollLeft, publishChannelLayout, type ChannelLayout } from './channelLayout';
 import { ZOOM_MAX_PERCENT } from '@/lib/tracker/patternZoom';
-import { resolveWasmPattern } from './wasmPatternHold';
+import { wasmChannelRows, wasmGridPosition } from './wasmGridPosition';
 import { computeChannelFollowScroll, createChannelFollowGate } from '@/lib/tracker/followScroll';
 import { resolveCellColumn } from '@/lib/tracker/cellHitTest';
 import { columnChars, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
@@ -74,7 +74,7 @@ import { getFormatPlaybackState, getClockPosition } from '@engine/FormatPlayback
 import { rowAtUnits, rowTop, textLaneLeft, textLanesWidth } from '@/lib/tracker/rowHeights';
 import { foldsEffectColumns, shownEffectColumns, shownLaneEffectColumns, widestOpenWidths } from '@/lib/tracker/shownEffectColumns';
 import { EFFECT_COLUMNS_TWEEN_MS } from '@engine/renderer/layoutTween';
-import { createChannelRowsClock, createRowProgressClock, sharedRowOfChannels } from '@engine/rowProgressClock';
+import { createChannelRowsClock, createRowProgressClock } from '@engine/rowProgressClock';
 import * as Tone from 'tone';
 import { displayRingTime } from '@engine/audioLatency';
 import { useSettingsStore } from '@stores/useSettingsStore';
@@ -2671,6 +2671,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       let rowProgress = 0;
       let playPatIdx = 0;
       let isPlaying = false;
+      let channelRows: number[] | undefined;
 
       if (isFormatModeRef.current) {
         const fps = getFormatPlaybackState();
@@ -2699,12 +2700,27 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         }
       } else {
         const ts = useTransportStore.getState();
-        isPlaying = ts.isPlaying;
+        const wasmPos = useWasmPositionStore.getState();
+        if (!wasmPos.active) wasmPatternRef.current = null;
+        isPlaying = ts.isPlaying || wasmPos.active;
         if (isPlaying) {
           const scratch = getTrackerScratchController();
           if (scratch.isActive) {
             const ss = scratch.getScratchDisplayState(rowHeightRef.current);
             if (ss) { playRow = ss.row; playPatIdx = ss.pattern; smoothOffset = ss.smoothOffset; }
+          } else if (wasmPos.active) {
+            // The engine's own position, as the worker path reads it: the replayer has none for these songs.
+            const now = performance.now();
+            channelRows = wasmChannelRows(wasmPos, !!useFormatStore.getState().tfmxNative, getEffectiveSmoothScrolling(), now, wasmChannelRowsClockRef.current);
+            const at = wasmGridPosition(wasmPos, channelRows, now, wasmRowClockRef.current, {
+              patternOrder: useTrackerStore.getState().patternOrder, held: wasmPatternRef.current,
+              fallback: pane === undefined ? paneView(pane).patternIndex : useSplitPatternStore.getState().playingPattern ?? paneView(pane).patternIndex,
+            });
+            playRow = at.row;
+            playPatIdx = at.resolved.pattern;
+            rowProgress = at.rowProgress;
+            if (getEffectiveSmoothScrolling()) smoothOffset = at.scroll * rowHeightRef.current;
+            wasmPatternRef.current = at.resolved.held;
           } else {
             const replayer = getTrackerReplayer();
             const audioTime = displayRingTime(Tone.getContext().rawContext as AudioContext);
@@ -2727,7 +2743,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       const trackerState = useTrackerStore.getState();
       const cs = paneView(pane);
       if (pane !== undefined && isPlaying && !isFormatModeRef.current && !playheadInPane(pane)) {
-        isPlaying = false; playRow = 0; playPatIdx = 0; smoothOffset = 0; rowProgress = 0;
+        isPlaying = false; playRow = 0; playPatIdx = 0; smoothOffset = 0; rowProgress = 0; channelRows = undefined;
       }
       const themeStore = useThemeStore.getState();
       const uiStore = useUIStore.getState();
@@ -2854,7 +2870,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           startRow: cs.selection.startRow, endRow: cs.selection.endRow,
           columnTypes: cs.selection.columnTypes,
         } : null,
-        playback: { row: playRow, smoothOffset, patternIndex: playPatIdx, isPlaying },
+        playback: { row: playRow, smoothOffset, patternIndex: playPatIdx, isPlaying, channelRows },
         theme: cachedTheme,
         ui: cachedUI,
         layout: { offsets: channelOffsetsRef.current, widths: channelWidthsRef.current, totalWidth: totalChannelsWidth, effectCols: snapshotLayoutRef.current().effectCols },
@@ -3157,11 +3173,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       if (!wasmPos.active) wasmPatternRef.current = null;
       // A scratch pauses the WASM engines, so their position freezes; the
       // scratch clock is the play head while it runs, whatever engine plays.
-      // The engine's own rows for this frame (TFMX: the decoder's tick clock on the audio clock); without them the reports run on the frame clock.
-      const frameRows = wasmPos.active ? wasmPos.channelRowsAt?.(performance.now()) : undefined;
-      const channelRows = wasmPos.active && wasmPos.channelRows.length > 0 && useFormatStore.getState().tfmxNative
-        ? (!getEffectiveSmoothScrolling() ? (frameRows?.length ? frameRows : wasmPos.channelRows).map(Math.floor)
-          : frameRows?.length ? frameRows : wasmChannelRowsClockRef.current(wasmPos.channelRows, performance.now())) : undefined;
+      const channelRows = wasmChannelRows(wasmPos, !!useFormatStore.getState().tfmxNative, getEffectiveSmoothScrolling(), performance.now(), wasmChannelRowsClockRef.current);
       const scratch = getTrackerScratchController();
       const scratchState = scratch.isActive && useEditorStore.getState().followPlayback
         ? scratch.getScratchDisplayState(rowHeightRef.current) : null;
@@ -3171,26 +3183,14 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         smoothOffset = scratchState.smoothOffset;
         wasmRowClockRef.current.hold(scratchState.row, scratchState.smoothOffset / rowHeightRef.current, performance.now());
       } else if (wasmPos.active) {
-        currentRow = wasmPos.row;
-        rowProgress = wasmRowClockRef.current.update(wasmPos.row, performance.now());
-        if (getEffectiveSmoothScrolling()) smoothOffset = rowProgress * rowHeightRef.current;
-        // Column rows on the tick clock (TFMX): the centre row reads the same rows, or it lags the columns.
-        const shared = channelRows && sharedRowOfChannels(channelRows);
-        if (shared) {
-          currentRow = shared.row;
-          smoothOffset = getEffectiveSmoothScrolling() ? shared.progress * rowHeightRef.current : 0;
-        }
-        // Row and pattern come from the SAME clock — see wasmPatternHold.ts.
-        const resolved = resolveWasmPattern({
-          // The engine's pattern for this frame, when it has one on the clock of its rows (TFMX): the reported one leads the ear.
-          songPos: wasmPos.songPosAt?.(performance.now()) ?? wasmPos.songPos,
-          patternOrder: trackerState.patternOrder,
-          held: wasmPatternRef.current,
-          fallback: unnamedPattern,
-        });
-        activePatternIdx = resolved.pattern;
-        songPosition = resolved.songPosition;
-        wasmPatternRef.current = resolved.held;
+        const at = wasmGridPosition(wasmPos, channelRows, performance.now(), wasmRowClockRef.current,
+          { patternOrder: trackerState.patternOrder, held: wasmPatternRef.current, fallback: unnamedPattern });
+        currentRow = at.row;
+        rowProgress = at.rowProgress;
+        if (getEffectiveSmoothScrolling()) smoothOffset = at.scroll * rowHeightRef.current;
+        activePatternIdx = at.resolved.pattern;
+        songPosition = at.resolved.songPosition;
+        wasmPatternRef.current = at.resolved.held;
       } else if (isPlaying && useEditorStore.getState().followPlayback) {
         // Follow ON: ride the play head. Follow OFF (scroll-lock): currentRow
         // stays on the edit cursor (init above) so the view freezes while the
