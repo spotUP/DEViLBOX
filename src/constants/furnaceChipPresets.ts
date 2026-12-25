@@ -7,6 +7,7 @@
 import { arp, fixed, macro, rep, vibrato } from './factoryPresets/sidPresets';
 import { shippedWave } from './furnaceWavetablePresets';
 import type { InstrumentPreset } from '@typedefs/instrument';
+import { DEFAULT_FURNACE } from '@typedefs/instrument';
 import { FurnaceChipType } from '../engine/chips/FurnaceChipEngine';
 import { op, disabledOp } from './furnacePresets';
 import { neoGeoPresets } from './neoGeoPresetBank';
@@ -799,7 +800,11 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
   { name: 'K053260 Init', type: 'synth', synthType: 'FurnaceK053260', volume: -8, pan: 0, effects: [], furnace: { chipType: FurnaceChipType.K053260 } },
   { name: 'MSM5232 Init', type: 'synth', synthType: 'FurnaceMSM5232', volume: -8, pan: 0, effects: [], furnace: { chipType: FurnaceChipType.MSM5232 } },
   { name: 'Namco WSG Init', type: 'synth', synthType: 'FurnaceNAMCO', volume: -8, pan: 0, effects: [], furnace: { chipType: FurnaceChipType.NAMCO } },
-  { name: 'YM2610B Init', type: 'synth', synthType: 'FurnaceOPNBB', volume: -8, pan: 0, effects: [], furnace: { chipType: FurnaceChipType.OPNB_B } },
+  { name: 'YM2610B Init', type: 'synth', synthType: 'FurnaceOPNBB', volume: -8, pan: 0, effects: [], furnace: {
+    chipType: FurnaceChipType.OPNB_B,
+    // The default voice, its two carriers down to the level of the bank.
+    operators: DEFAULT_FURNACE.operators.map((o, i) => (i < 2 ? { ...o } : { ...o, tl: 8 })),
+  } },
   { name: 'PCM DAC Init', type: 'synth', synthType: 'FurnacePCMDAC', volume: -8, pan: 0, effects: [], furnace: { chipType: FurnaceChipType.PCMDAC } },
   { name: 'Pokemon Mini Init', type: 'synth', synthType: 'FurnacePOKEMINI', volume: -8, pan: 0, effects: [], furnace: { chipType: FurnaceChipType.POKEMINI } },
   { name: 'POKEY Init', type: 'synth', synthType: 'FurnacePOKEY', volume: -8, pan: 0, effects: [], furnace: { chipType: FurnaceChipType.POKEY } },

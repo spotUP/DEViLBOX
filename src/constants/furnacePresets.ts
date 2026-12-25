@@ -23,6 +23,12 @@ export const op = (overrides: Partial<{
 
 export const disabledOp = () => op({ enabled: false, tl: 127, ar: 0, rr: 0 });
 
+/**
+ * Carrier level of the 15 patches built into the YM2413, in patch order (0-15, 3 dB a step). Violin is by far the
+ * softest and is already at full level, so the others come down to it.
+ */
+const OPLL_PATCH_LEVEL = [0, 1, 2, 2, 2, 1, 2, 1, 1, 1, 0, 1, 1, 2, 2];
+
 // Macro slots (DIV_MACRO_*). A volume macro runs up to the chip's own top level.
 const VOL = 0, DUTY = 2, WAVE = 3, EX2 = 6, EX3 = 7, ALG = 8;
 
@@ -125,7 +131,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
         op({ mult: 1, tl: 20, ar: 20, dr: 5, sl: 2, rr: 8 }),
         op({ mult: 2, tl: 35, ar: 25, dr: 8, sl: 4, rr: 10, dt: 1 }),
         op({ mult: 1, tl: 25, ar: 22, dr: 6, sl: 3, rr: 8, dt: -1 }),
-        op({ mult: 3, tl: 40, ar: 28, dr: 10, sl: 5, rr: 12, am: true }),
+        op({ mult: 3, tl: 22, ar: 28, dr: 10, sl: 5, rr: 12, am: true }),
       ],
       macros: [], opMacros: [], wavetables: []
     }
@@ -147,9 +153,9 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
       feedback: 6,
       operators: [
         op({ mult: 1, tl: 15, ar: 31, dr: 5, sl: 1, rr: 6 }),
-        op({ mult: 3, tl: 15, ar: 31, dr: 8, sl: 3, rr: 8, dt: 2 }),
-        op({ mult: 2, tl: 10, ar: 31, dr: 10, sl: 4, rr: 8, dt: -2 }),
-        op({ mult: 1, tl: 0, ar: 31, dr: 12, sl: 5, rr: 10, am: true }),
+        op({ mult: 3, tl: 24, ar: 31, dr: 8, sl: 3, rr: 8, dt: 2 }),
+        op({ mult: 2, tl: 19, ar: 31, dr: 10, sl: 4, rr: 8, dt: -2 }),
+        op({ mult: 1, tl: 9, ar: 31, dr: 12, sl: 5, rr: 10, am: true }),
       ],
       macros: [], opMacros: [], wavetables: []
     }
@@ -168,8 +174,8 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
       operators: [
         op({ mult: 1, tl: 18, ar: 31, dr: 10, sl: 3, rr: 8 }),
         op({ mult: 14, tl: 50, ar: 31, dr: 15, sl: 5, rr: 10 }),
-        op({ mult: 1, tl: 20, ar: 31, dr: 12, sl: 4, rr: 10 }),
-        op({ mult: 1, tl: 45, ar: 31, dr: 18, sl: 6, rr: 12, dt: 1 }),
+        op({ mult: 1, tl: 10, ar: 31, dr: 12, sl: 4, rr: 10 }),
+        op({ mult: 1, tl: 35, ar: 31, dr: 18, sl: 6, rr: 12, dt: 1 }),
       ],
       macros: [], opMacros: [], wavetables: []
     }
@@ -188,8 +194,8 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
       operators: [
         op({ mult: 1, tl: 20, ar: 31, dr: 15, sl: 0, rr: 15 }),
         op({ mult: 5, tl: 30, ar: 31, dr: 12, sl: 0, rr: 15, dt: 2 }),
-        op({ mult: 9, tl: 40, ar: 31, dr: 10, sl: 0, rr: 15, dt: -2 }),
-        op({ mult: 2, tl: 50, ar: 31, dr: 8, sl: 0, rr: 15 }),
+        op({ mult: 9, tl: 13, ar: 31, dr: 10, sl: 0, rr: 15, dt: -2 }),
+        op({ mult: 2, tl: 23, ar: 31, dr: 8, sl: 0, rr: 15 }),
       ],
       macros: [], opMacros: [], wavetables: []
     }
@@ -275,7 +281,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
       feedback: 0,
       operators: [
         op({ mult: 1, tl: 5, ar: 31, dr: 10, sl: 0, rr: 10, ws: 3 }),
-        op({ mult: 4, tl: 20, ar: 31, dr: 8, sl: 0, rr: 8, ws: 0 }),
+        op({ mult: 4, tl: 0, ar: 31, dr: 8, sl: 0, rr: 8, ws: 0 }),
         disabledOp(),
         disabledOp(),
       ],
@@ -1114,7 +1120,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
       feedback: 0,
       operators: [
         op({ mult: 1, tl: 0, ar: 15, dr: 5, sl: 5, rr: 5 }),
-        op({ mult: 1, tl: 0, ar: 15, dr: 5, sl: 5, rr: 5 }),
+        op({ mult: 1, tl: OPLL_PATCH_LEVEL[i], ar: 15, dr: 5, sl: 5, rr: 5 }),
         disabledOp(),
         disabledOp(),
       ],
@@ -1136,7 +1142,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
       feedback: 2,
       operators: [
         op({ mult: 4, tl: 35, ar: 15, dr: 5, sl: 6, rr: 7 }),
-        op({ mult: 1, tl: 0, ar: 15, dr: 3, sl: 3, rr: 6 }),
+        op({ mult: 1, tl: 2, ar: 15, dr: 3, sl: 3, rr: 6 }),
         disabledOp(),
         disabledOp(),
       ],

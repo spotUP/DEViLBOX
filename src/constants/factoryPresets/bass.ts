@@ -166,14 +166,6 @@ export const BASS_PRESETS: InstrumentPreset['config'][] = [
     volume: -6,
     pan: 0,
   },
-  {
-    type: 'synth' as const,
-    name: 'ESQ-1 Bass',
-    synthType: 'MAMEDOC',
-    effects: [],
-    volume: -8,
-    pan: 0,
-  },
 
   // === TB-303 PRESETS (from tb303Presets.ts) ===
   // All comprehensive TB-303 presets including acidbox, dittytoy references, etc.

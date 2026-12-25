@@ -149,14 +149,6 @@ export const PAD_PRESETS: InstrumentPreset['config'][] = [
   },
   {
     type: 'synth' as const,
-    name: 'VFX Digital Pad',
-    synthType: 'MAMEVFX',
-    effects: [],
-    volume: -10,
-    pan: 0,
-  },
-  {
-    type: 'synth' as const,
     name: 'Wavetable Morph Pad',
     synthType: 'Wavetable',
     wavetable: {

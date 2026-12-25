@@ -13,30 +13,17 @@ const CZ101_FACTORY_PRESETS: InstrumentPreset['config'][] = CZ101_PRESET_NAMES.m
 }));
 
 // ============================================================================
-// MAME CLASSIC PRESETS (8) - Hardware-accurate classic synths
+// MAME CLASSIC PRESETS - Hardware-accurate classic synths. The Ensoniq VFX and the Yamaha
+// SWP30 have none: their waves are ROMs the app does not ship.
 // ============================================================================
 
 export const MAME_PRESETS: InstrumentPreset['config'][] = [
   {
     type: 'synth' as const,
-    name: 'VFX Digital Pad',
-    synthType: 'MAMEVFX',
-    effects: [],
-    volume: -10,
-    pan: 0,
-  },
-  {
-    type: 'synth' as const,
-    name: 'VFX Evolving',
-    synthType: 'MAMEVFX',
-    effects: [],
-    volume: -10,
-    pan: 0,
-  },
-  {
-    type: 'synth' as const,
     name: 'ESQ-1 Bass',
     synthType: 'MAMEDOC',
+    // Saw, struck hard and cut short
+    parameters: { waveform: 1, attack_time: 0.002, release_time: 0.12 },
     effects: [],
     volume: -8,
     pan: 0,
@@ -45,6 +32,8 @@ export const MAME_PRESETS: InstrumentPreset['config'][] = [
     type: 'synth' as const,
     name: 'ESQ-1 Gritty Keys',
     synthType: 'MAMEDOC',
+    // 12% pulse: the thinnest, buzziest wave the chip has built in
+    parameters: { waveform: 6, attack_time: 0.005, release_time: 0.35 },
     effects: [],
     volume: -10,
     pan: 0,
@@ -62,24 +51,10 @@ export const MAME_PRESETS: InstrumentPreset['config'][] = [
     type: 'synth' as const,
     name: 'RD-1000 Grand',
     synthType: 'MAMERSA',
+    // Piano 1, without the chorus
+    parameters: { preset: 0, chorusEnabled: 0 },
     effects: [],
     volume: -8,
-    pan: 0,
-  },
-  {
-    type: 'synth' as const,
-    name: 'AWM2 Grand Piano',
-    synthType: 'MAMESWP30',
-    effects: [],
-    volume: -8,
-    pan: 0,
-  },
-  {
-    type: 'synth' as const,
-    name: 'AWM2 Synth Brass',
-    synthType: 'MAMESWP30',
-    effects: [],
-    volume: -10,
     pan: 0,
   },
   ...CZ101_FACTORY_PRESETS,
