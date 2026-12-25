@@ -24,7 +24,7 @@ import { encodeFurnaceInstrument, isFmInstrumentConfig, DIV_INS_AY, DIV_INS_ADPC
 import type { FurnaceConfig } from '@typedefs/instrument';
 import { FurnaceChipType } from '@engine/chips/FurnaceChipEngine';
 import { getToneEngine } from '@engine/ToneEngine';
-import { fitFmToChip } from './fmInstrument';
+import { fitFmToChip, ownVoiceInsType } from './fmInstrument';
 import { FM_DETUNE_NONE, fmMaxTotalLevel, fmOperatorKnob, getChipParameterRanges, type FmKnobField } from '@lib/furnace/fmOperatorModel';
 import { chipChannelMutes, chipChannelFor, LIVE_VOICE_BASE_CHANNEL, type LiveChannelSource } from './chipChannel';
 import { alikeChannels, holdLive, letLiveGo, liveChannelFor, liveHolder } from './liveVoices';
@@ -343,7 +343,7 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
       source = { ...configFurnace, amiga: kit.amiga };
     }
     const fitted = fitFmToChip(this.injectChipRequiredMacros(source), correctChipType);
-    const enriched = ownInsType === undefined ? fitted : { ...fitted, divInsType: fitted.divInsType ?? ownInsType };
+    const enriched = ownInsType === undefined ? fitted : { ...fitted, divInsType: ownVoiceInsType(fitted.divInsType, ownInsType) };
 
     // Encode from config using our encoder
     // The raw binary data from .fur files is in INS2 format, but the WASM expects
@@ -788,7 +788,7 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
     let modified = false;
     let result = config;
 
-    if (config.divInsType === DIV_INS_AY) {
+    if (config.divInsType === DIV_INS_AY && PLATFORM_TO_CHIPTYPE[pt] !== undefined) {
       // A Neo Geo SSG voice is silent without a volume macro and a tone bit.
       const ssg = withSsgDefaultMacros(macros);
       if (ssg.added) { macros.splice(0, macros.length, ...(ssg.macros as typeof macros)); modified = true; }

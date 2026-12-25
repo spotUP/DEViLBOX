@@ -39,7 +39,8 @@ export interface LiveChannelSource {
 export function livePreviewChannel(furnace: LiveChannelSource | undefined): number | undefined {
   if (!furnace) return undefined;
   if (typeof furnace.previewChannel === 'number') return furnace.previewChannel;
-  if (furnace.divInsType !== undefined && furnace.chipType !== undefined && isOpnbChipType(furnace.chipType)) {
+  // A loaded .fui holds its instrument type in both fields: 14 is an OPL instrument there, not a YM2610.
+  if (furnace.divInsType !== undefined && furnace.divInsType !== furnace.chipType && furnace.chipType !== undefined && isOpnbChipType(furnace.chipType)) {
     return opnbFirstChannel(furnace.chipType, furnace.divInsType);
   }
   return undefined;

@@ -18,6 +18,7 @@
  *    inherited from the OPN default was the "low volume" half.
  */
 import type { FurnaceConfig } from '@typedefs/instrument';
+import { oplOperatorCount } from '@lib/furnace/fmOperatorModel';
 
 /** First slot handed to instruments made in DEViLBOX; modules use 0..N from the top of their file. */
 export const USER_INSTRUMENT_SLOT_BASE = 512;
@@ -30,6 +31,23 @@ export function userInstrumentSlot(instrumentId: number | undefined): number {
 const CHIPTYPE_OPL = 2;
 const CHIPTYPE_OPLL = 11;
 
+/** Furnace's own instrument type of each FM chip family (DivInstrumentType). */
+const FM_FAMILY_INS_TYPE: Readonly<Record<number, number>> = { 0: 1, 1: 33, 2: 14, 11: 13, 22: 19, 49: 55 };
+/** Voices beside the FM ones on these chips: samples, SSG, MultiPCM, ADPCM-A, ADPCM-B. */
+const NON_FM_VOICE_TYPES: ReadonlySet<number> = new Set([4, 6, 28, 37, 38]);
+const INS_TYPE_OPL_DRUMS = 32;
+
+/** The instrument type if the FM chip family plays it, else undefined (a .fui of another chip plays as the family's own type). */
+function fmFamilyInsType(insType: number | undefined, chipType: number): number | undefined {
+  if (insType === undefined || insType === FM_FAMILY_INS_TYPE[chipType] || NON_FM_VOICE_TYPES.has(insType)) return insType;
+  return chipType === CHIPTYPE_OPL && insType === INS_TYPE_OPL_DRUMS ? insType : undefined;
+}
+
+/** The type an instrument uploads with on a chip that has one type of its own; the VRC6 also has a saw (26). */
+export function ownVoiceInsType(insType: number | undefined, own: number): number {
+  return own === 12 && insType === 26 ? 26 : own;
+}
+
 /**
  * The FM instrument as the chip family `chipType` can play it. Config for a
  * chip other than the family's (or with no `ops`) is reshaped; anything else is
@@ -38,8 +56,11 @@ const CHIPTYPE_OPLL = 11;
 export function fitFmToChip(config: FurnaceConfig, chipType: number | undefined): FurnaceConfig {
   if (chipType === undefined) return config;
   const foreign = config.chipType !== chipType;
-  const out: FurnaceConfig = { ...config, chipType };
-  if (chipType !== CHIPTYPE_OPL && chipType !== CHIPTYPE_OPLL) return foreign ? out : config;
+  const divInsType = fmFamilyInsType(config.divInsType, chipType);
+  const out: FurnaceConfig = { ...config, chipType, divInsType };
+  if (chipType !== CHIPTYPE_OPL && chipType !== CHIPTYPE_OPLL) return foreign || divInsType !== config.divInsType ? out : config;
+  // An OPL3 instrument with four operators keeps them all; the chip pairs two channels for it.
+  if (chipType === CHIPTYPE_OPL && oplOperatorCount(config) === 4) return out;
 
   const ops = config.operators ?? [];
   const opnShaped = foreign && (config.ops ?? 4) === 4 && ops.length > 2 && ops[2].enabled;

@@ -12,14 +12,15 @@
  * runs and the render comes out silent: the SCR-P2.4 rate -1 failure in the
  * pre-push gate and in CI (2026-10-11), 85 of 1500 renders under load.
  * vite.config.ts gives the test runtime a single worker
- * (TOKIO_WORKER_THREADS=1), which polls the futures in the order they were
- * issued.
+ * (TOKIO_WORKER_THREADS=1), which makes it rare but not impossible: 16 of 8000
+ * renders with two suspends each (2026-12-25), and a red esfmDefaultSound.
+ * installRealWebAudio waits for the suspends to register before it renders.
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import { installRealWebAudio } from '@/test/audio/realWebAudio';
 
 const SR = 48000;
-const RENDERS = 1500;
+const RENDERS = 8000;
 
 describe('an offline suspend scheduled before startRendering is honoured', () => {
   beforeAll(() => { installRealWebAudio(); });
@@ -32,14 +33,14 @@ describe('an offline suspend scheduled before startRendering is honoured', () =>
       const src = ctx.createConstantSource();
       src.connect(ctx.destination);
       src.start();
-      const suspended = ctx.suspend(640 / SR).then(
+      const suspended = [256, 640].map((frame) => ctx.suspend(frame / SR).then(
         () => { fired++; return ctx.resume(); },
         (err: unknown) => { rejected.push(String((err as Error)?.message ?? err)); },
-      );
+      ));
       await ctx.startRendering();
-      await suspended;
+      await Promise.all(suspended);
     }
     expect(rejected, 'suspends rejected because rendering started first').toEqual([]);
-    expect(fired).toBe(RENDERS);
-  });
+    expect(fired).toBe(RENDERS * 2);
+  }, 120_000);
 });

@@ -15,7 +15,7 @@
  * engine/platform/fmsharedbase.h).
  */
 
-import type { FurnaceOperatorConfig } from '@typedefs/instrument';
+import type { FurnaceConfig, FurnaceOperatorConfig } from '@typedefs/instrument';
 
 export interface FmAlgorithm {
   /** Modulation pairs [from, to], displayed operator numbers. */
@@ -42,6 +42,27 @@ export const FM_TWO_OPERATOR_ALGORITHMS: ReadonlyArray<FmAlgorithm> = [
   { modulations: [], carriers: [1, 2] },
 ];
 
+/** The four-operator algorithms of the OPL3 (Furnace `isOutputL` in engine/platform/opl.cpp). */
+export const FM_OPL_FOUR_OPERATOR_ALGORITHMS: ReadonlyArray<FmAlgorithm> = [
+  { modulations: [[1, 2], [2, 3], [3, 4]], carriers: [4] },
+  { modulations: [[2, 3], [3, 4]], carriers: [1, 4] },
+  { modulations: [[1, 2], [3, 4]], carriers: [2, 4] },
+  { modulations: [[2, 3]], carriers: [1, 3, 4] },
+];
+
+const INS_TYPE_OPL = 14;
+const INS_TYPE_OPL_DRUMS = 32;
+
+/**
+ * How many operators an OPL instrument has. `ops` alone does not tell: a new instrument and the presets inherit
+ * `ops: 4` from the YM2612 default, so four counts only on an instrument whose Furnace type is OPL.
+ */
+export function oplOperatorCount(config: Pick<FurnaceConfig, 'chipType' | 'divInsType' | 'furnaceIndex' | 'ops'>): 2 | 4 {
+  const insType = config.divInsType ?? (config.furnaceIndex !== undefined ? config.chipType : undefined);
+  if (insType === INS_TYPE_OPL_DRUMS) return 4;
+  return insType === INS_TYPE_OPL && config.ops === 4 ? 4 : 2;
+}
+
 /** Displayed operator number that carries the self-feedback loop. */
 export const FM_FEEDBACK_OPERATOR = 1;
 
@@ -54,9 +75,14 @@ export function fmOperatorDisplayOrder(operatorCount: number): number[] {
   return Array.from({ length: operatorCount }, (_, index) => index);
 }
 
+function fmAlgorithmTable(operatorCount: number, opl: boolean): ReadonlyArray<FmAlgorithm> {
+  if (operatorCount === 2) return FM_TWO_OPERATOR_ALGORITHMS;
+  return opl ? FM_OPL_FOUR_OPERATOR_ALGORITHMS : FM_FOUR_OPERATOR_ALGORITHMS;
+}
+
 /** The algorithm table entry for a chip with this many operators, index clamped into range. */
-export function fmAlgorithm(algorithm: number, operatorCount: number): FmAlgorithm {
-  const table = operatorCount === 2 ? FM_TWO_OPERATOR_ALGORITHMS : FM_FOUR_OPERATOR_ALGORITHMS;
+export function fmAlgorithm(algorithm: number, operatorCount: number, opl = false): FmAlgorithm {
+  const table = fmAlgorithmTable(operatorCount, opl);
   const index = Math.max(0, Math.min(table.length - 1, Math.round(algorithm)));
   return table[index];
 }
@@ -79,18 +105,18 @@ export function fmOperatorsFromManualOrder<T>(operators: ReadonlyArray<T>): T[] 
 }
 
 /** How many algorithms a chip with this many operators has. */
-export function fmAlgorithmCount(operatorCount: number): number {
-  return (operatorCount === 2 ? FM_TWO_OPERATOR_ALGORITHMS : FM_FOUR_OPERATOR_ALGORITHMS).length;
+export function fmAlgorithmCount(operatorCount: number, opl = false): number {
+  return fmAlgorithmTable(operatorCount, opl).length;
 }
 
 /** Whether the operator with this displayed number (1-based) reaches the output. */
-export function isFmCarrier(algorithm: number, operatorNumber: number, operatorCount: number): boolean {
-  return fmAlgorithm(algorithm, operatorCount).carriers.includes(operatorNumber);
+export function isFmCarrier(algorithm: number, operatorNumber: number, operatorCount: number, opl = false): boolean {
+  return fmAlgorithm(algorithm, operatorCount, opl).carriers.includes(operatorNumber);
 }
 
 /** One line for the algorithm, e.g. "1 carrier, 3 modulators". */
-export function describeFmAlgorithm(algorithm: number, operatorCount: number): string {
-  const carriers = fmAlgorithm(algorithm, operatorCount).carriers.length;
+export function describeFmAlgorithm(algorithm: number, operatorCount: number, opl = false): string {
+  const carriers = fmAlgorithm(algorithm, operatorCount, opl).carriers.length;
   const modulators = operatorCount - carriers;
   const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
   return modulators === 0

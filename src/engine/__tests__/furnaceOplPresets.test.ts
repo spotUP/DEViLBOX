@@ -17,6 +17,8 @@ import { startWorklet, stereoOutputs } from './workletHarness';
 import { FurnaceDispatchSynth } from '../furnace-dispatch/FurnaceDispatchSynth';
 import { SYNTH_TO_DISPATCH } from '../furnace-dispatch/synthPlatforms';
 import { furnaceSlotOf, fitFmToChip } from '../furnace-dispatch/fmInstrument';
+import { readFileSync } from 'node:fs';
+import { FurnaceParser } from '@lib/import/formats/FurnaceParser';
 import { getDefaultFurnaceConfig } from '../factories/FurnaceChipSynthFactory';
 import { updateFurnaceInstrument } from '../tone/SynthParameterUpdates';
 import { FURNACE_PRESETS } from '@constants/furnacePresets';
@@ -158,6 +160,38 @@ describe('fitFmToChip', () => {
     const fit = fitFmToChip(opn, 2);
     expect(fit.operators).toHaveLength(2);
     expect(fit.operators[1].tl).toBe(0);
+  });
+  it('drops an instrument type the chip does not play and keeps the voices it does', () => {
+    const base = getDefaultFurnaceConfig('FurnaceOPM')!;
+    expect(fitFmToChip({ ...base, chipType: 1, divInsType: 1 }, 1).divInsType).toBeUndefined();
+    expect(fitFmToChip({ ...base, chipType: 14, divInsType: 37 }, 0).divInsType).toBe(37);
+  });
+});
+
+describe('an OPL3 instrument with four operators', () => {
+  it('keeps all four up to the chip, and the last one is heard', async () => {
+    const file = readFileSync('public/data/instruments/furnace/OPL/Timpani (OPL3).fui');
+    const { config } = FurnaceParser.parse(new Uint8Array(file).slice().buffer);
+    const timpani: Preset = { name: 'Timpani', synthType: 'FurnaceOPL', furnace: config as unknown as Record<string, unknown> };
+    const fit = fitFmToChip(config, 2);
+    expect([fit.ops, fit.operators.length]).toEqual([4, 4]);
+    // The chips of the tests above still sound; this one must be alone.
+    for (const platformType of new Set(Object.values(SYNTH_TO_DISPATCH))) await w.send({ type: 'destroyChip', platformType });
+    const loud = await uploadAndPlay(timpani);
+    const lastOff = await uploadAndPlay({ ...timpani, furnace: { ...config, operators: config.operators.map((op, i) => (i === 3 ? { ...op, tl: 63 } : op)) } });
+    expect(loud.rmsDb).toBeGreaterThan(-45);
+    expect(loud.rmsDb - lastOff.rmsDb).toBeGreaterThan(3);
+  }, 30000);
+});
+
+describe('the chip id of a preset', () => {
+  // Other ids made the editor show another chip's controls and Save write another chip's instrument type.
+  it('is the id of its own synth', () => {
+    const wrong = ([...FURNACE_PRESETS, ...FURNACE_CHIP_PRESETS] as Preset[]).filter((p) => {
+      const own = getDefaultFurnaceConfig(p.synthType)?.chipType;
+      return p.furnace?.chipType !== undefined && own !== undefined && p.furnace.chipType !== own;
+    });
+    expect(wrong.map((p) => `${p.name}: ${p.furnace?.chipType}`)).toEqual([]);
   });
 });
 

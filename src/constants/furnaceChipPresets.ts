@@ -357,7 +357,7 @@ export const FURNACE_CHIP_PRESETS: InstrumentPreset['config'][] = [
     volume: -10,
     pan: 0,
     effects: [],
-    furnace: { chipType: FurnaceChipType.ZXBEEPER_QT }
+    furnace: { chipType: FurnaceChipType.ZXBEEPER }
   },
   // === COMMODORE 64 — SID (generic C64) ===
   {

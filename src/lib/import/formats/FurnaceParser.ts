@@ -44,6 +44,7 @@ export class FurnaceParser {
     const config: FurnaceConfig = {
       ...DEFAULT_FURNACE,
       chipType,
+      divInsType: chipType, // the file's own instrument type; chipType is read as a chip id elsewhere
       operators: Array.from({ length: 4 }, () => ({ ...DEFAULT_FURNACE.operators[0] })),
       macros: [],
       opMacros: Array.from({ length: 4 }, () => ({})),
@@ -858,6 +859,7 @@ export class FurnaceParser {
     const config: FurnaceConfig = {
       ...DEFAULT_FURNACE,
       chipType,
+      divInsType: chipType, // the file's own instrument type; chipType is read as a chip id elsewhere
       operators: [],
       macros: [],
       opMacros: [],
@@ -875,6 +877,7 @@ export class FurnaceParser {
       config.fms = reader.readUint8();
       config.ams = reader.readUint8();
       const opCount = reader.readUint8();
+      config.ops = opCount === 2 ? 2 : 4;
       reader.skip(1); // reserved
 
       if (version >= 60) {

@@ -11,45 +11,34 @@
 import React, { useRef, useEffect, useMemo, useCallback } from 'react';
 import { SDLHardwareWrapper, type SDLModule } from './SDLHardwareWrapper';
 import type { FurnaceConfig, SynthType } from '@typedefs/instrument';
-import { fmDetuneFromSigned, fmDetuneToSigned } from '@lib/furnace/fmOperatorModel';
+import { fmDetuneFromSigned, fmDetuneToSigned, oplOperatorCount } from '@lib/furnace/fmOperatorModel';
 
 interface FurnaceFMHardwareProps {
   config: FurnaceConfig;
   onChange: (config: FurnaceConfig) => void;
+  synthType: SynthType;
 }
 
 /* ── Chip subtype mapping (must match furnace_fm.h FM_CHIP_* constants) ── */
 
-const CHIP_SUBTYPE_MAP: Record<number, number> = {
-  1:  0,   // OPN2 (Genesis) → FM_CHIP_OPN
-  2:  1,   // OPM (X68000) → FM_CHIP_OPM
-  3:  2,   // OPL (AdLib) → FM_CHIP_OPL
-  4:  3,   // OPLL (MSX) → FM_CHIP_OPLL
-  5:  4,   // OPZ (TX81Z) → FM_CHIP_OPZ
-  6:  5,   // ESFM → FM_CHIP_ESFM
-  7:  6,   // OPNA (PC-98) → FM_CHIP_OPNA
-  8:  7,   // OPNB (Neo Geo) → FM_CHIP_OPNB
-  9:  8,   // OPL4 → FM_CHIP_OPL4
-  10: 9,   // Y8950 → FM_CHIP_Y8950
-  11: 10,  // OPN2203 → FM_CHIP_OPN2203
-  12: 11,  // OPNBB → FM_CHIP_OPNBB
+/** By synth, not by config.chipType: that holds a chip id, or the file's instrument type after a .fui was loaded. */
+const SYNTH_TO_SUBTYPE: Partial<Record<SynthType, number>> = {
+  FurnaceOPN: 0,
+  FurnaceOPM: 1,
+  FurnaceOPL: 2,
+  FurnaceOPLL: 3,
+  FurnaceOPZ: 4,
+  FurnaceESFM: 5,
+  FurnaceOPNA: 6,
+  FurnaceOPNB: 7,
+  FurnaceOPL4: 8,
+  FurnaceY8950: 9,
+  FurnaceOPN2203: 10,
+  FurnaceOPNBB: 11,
 };
 
-/* Also map SynthType string → chipType number for routing */
-const SYNTH_TO_CHIP: Record<string, number> = {
-  FurnaceOPN: 1,
-  FurnaceOPM: 2,
-  FurnaceOPL: 3,
-  FurnaceOPLL: 4,
-  FurnaceOPZ: 5,
-  FurnaceESFM: 6,
-  FurnaceOPNA: 7,
-  FurnaceOPNB: 8,
-  FurnaceOPL4: 9,
-  FurnaceY8950: 10,
-  FurnaceOPN2203: 11,
-  FurnaceOPNBB: 12,
-};
+const OPL_SUBTYPES: readonly number[] = [2, 8, 9];
+const OPLL_SUBTYPE = 3;
 
 /* ── Op param IDs (must match furnace_fm.c OP_* constants) ─────────────── */
 
@@ -67,11 +56,13 @@ const GLOBAL_PARAM = {
 
 /* ── Config → Buffer serialization ─────────────────────────────────────── */
 
-function configToBuffer(config: FurnaceConfig): Uint8Array {
+// eslint-disable-next-line react-refresh/only-export-components
+export function fmHardwareConfigBuffer(config: FurnaceConfig, synthType: SynthType): Uint8Array {
   const buf = new Uint8Array(88); // FM_CONFIG_SIZE = 8 + 4 * 20
 
-  const subtype = CHIP_SUBTYPE_MAP[config.chipType] ?? 0;
-  const opsCount = config.ops ?? config.operators.length;
+  const subtype = SYNTH_TO_SUBTYPE[synthType] ?? 0;
+  const opsCount = subtype === OPLL_SUBTYPE ? 2
+    : OPL_SUBTYPES.includes(subtype) ? oplOperatorCount(config) : config.ops ?? config.operators.length;
 
   // Header (8 bytes)
   buf[0] = subtype;
@@ -114,14 +105,14 @@ function configToBuffer(config: FurnaceConfig): Uint8Array {
 
 /* ── Component ─────────────────────────────────────────────────────────── */
 
-export const FurnaceFMHardware: React.FC<FurnaceFMHardwareProps> = ({ config, onChange }) => {
+export const FurnaceFMHardware: React.FC<FurnaceFMHardwareProps> = ({ config, onChange, synthType }) => {
   const configRef = useRef(config);
   const onChangeRef = useRef(onChange);
 
   useEffect(() => { configRef.current = config; }, [config]);
   useEffect(() => { onChangeRef.current = onChange; }, [onChange]);
 
-  const configBuffer = useMemo(() => configToBuffer(config), [config]);
+  const configBuffer = useMemo(() => fmHardwareConfigBuffer(config, synthType), [config, synthType]);
 
   const handleModuleReady = useCallback((mod: SDLModule) => {
     /* Global param change */
@@ -199,5 +190,5 @@ export const FurnaceFMHardware: React.FC<FurnaceFMHardwareProps> = ({ config, on
 /** Check if a SynthType is a Furnace FM type */
 // eslint-disable-next-line react-refresh/only-export-components
 export function isFurnaceFMType(synthType: SynthType): boolean {
-  return synthType in SYNTH_TO_CHIP;
+  return synthType in SYNTH_TO_SUBTYPE;
 }

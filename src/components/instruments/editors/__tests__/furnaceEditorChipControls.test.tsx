@@ -8,6 +8,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { FurnaceEditor } from '../FurnaceEditor';
 import { buildInstrumentConfig, useInstrumentStore } from '@stores/useInstrumentStore';
+import { fmHardwareConfigBuffer } from '../../hardware/FurnaceFMHardware';
 import { getDefaultFurnaceConfig } from '@engine/factories/furnaceDefaultConfig';
 import type { FurnaceConfig, SynthType } from '@typedefs/instrument';
 
@@ -96,5 +97,42 @@ describe('controls the chip does not have, or has and did not show', () => {
   it.each<SynthType>(['FurnaceC64', 'FurnaceSID6581', 'FurnaceSID8580'])('%s shows the SID envelope and pulse width', (synthType) => {
     show(synthType);
     expect(['ADSR Envelope', 'Pulse Width'].map(count)).toEqual([1, 1]);
+  });
+});
+
+describe('the operators and algorithms of the OPL and OPLL', () => {
+  const FOUR = 'OPL/Timpani (OPL3).fui';
+  const algorithms = () => screen.queryAllByTitle(/^Algorithm \d/).length;
+
+  it('a new OPL3 instrument has the two operators the chip plays', () => {
+    const updates = show('FurnaceOPL');
+    expect([count('Key Scale Level'), algorithms()]).toEqual([2, 2]);
+    fireEvent.click(screen.getByRole('button', { name: 'Four Operators' }));
+    expect(updates.at(-1)).toMatchObject({ ops: 4, divInsType: 14 });
+    expect(updates.at(-1)?.operators?.map((op) => op.enabled)).toEqual([true, true, true, true]);
+  });
+
+  it('a loaded instrument with four operators shows all four and the four OPL3 algorithms', () => {
+    const updates = show('FurnaceOPL', {}, FOUR);
+    expect([count('Key Scale Level'), algorithms()]).toEqual([4, 4]);
+    fireEvent.click(screen.getByRole('button', { name: 'Four Operators' }));
+    expect(updates.at(-1)).toMatchObject({ ops: 2 });
+  });
+
+  it('the Y8950 has no four-operator channels', () => {
+    show('FurnaceY8950', {}, FOUR);
+    expect([count('Key Scale Level'), count('Four Operators')]).toEqual([2, 0]);
+  });
+
+  it('the OPLL has one algorithm, and a Sustain switch in its place', () => {
+    const updates = show('FurnaceOPLL', { algorithm: 0 });
+    expect([algorithms(), count('Algorithm'), count('Algorithm 0')]).toEqual([0, 0, 1]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Sustain' })[0]);
+    expect(updates.at(-1)).toEqual({ algorithm: 1 });
+  });
+
+  it('the faceplate draws the chip of the synth', () => {
+    const header = (synthType: SynthType) => { const b = fmHardwareConfigBuffer(getDefaultFurnaceConfig(synthType)!, synthType); return [b[0], b[5]]; };
+    expect((['FurnaceOPN', 'FurnaceOPM', 'FurnaceOPL', 'FurnaceOPLL', 'FurnaceOPZ'] as SynthType[]).map(header)).toEqual([[0, 4], [1, 4], [2, 2], [3, 2], [4, 4]]);
   });
 });

@@ -971,7 +971,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     // InsEdit WASM, which serves as a fallback for types without a dedicated UI.
     const renderFurnaceHardware = () => {
       if (isFurnaceFMType(instrument.synthType)) {
-        return <Suspense fallback={<LoadingControls />}><FurnaceFMHardware config={furnaceConfig} onChange={handleFurnaceHardwareChange} /></Suspense>;
+        return <Suspense fallback={<LoadingControls />}><FurnaceFMHardware config={furnaceConfig} onChange={handleFurnaceHardwareChange} synthType={instrument.synthType} /></Suspense>;
       }
       if (isFurnacePSGType(instrument.synthType)) {
         return (

@@ -125,9 +125,34 @@ function cureSilenceAfterLooseAnalyser(): void {
   };
 }
 
+/**
+ * node-web-audio-api runs `suspend()` and `startRendering()` as separate futures, and rendering can overtake a suspend
+ * issued before it: "cannot suspend when rendering has already started". One runtime worker only makes that rare
+ * (16 of 8000 renders, 2026-12-25). Waiting for a one-sample render of another context lets the suspends register
+ * first: 0 of 8000. A context without a suspend renders at once, as before.
+ */
+let suspendOrderKept = false;
+function keepSuspendBeforeRendering(): void {
+  if (suspendOrderKept) return;
+  suspendOrderKept = true;
+  const Offline = (webAudio as unknown as { OfflineAudioContext: typeof OfflineAudioContext }).OfflineAudioContext;
+  const proto = Offline.prototype;
+  const { suspend, startRendering } = proto;
+  const suspending = new WeakSet<OfflineAudioContext>();
+  proto.suspend = function (this: OfflineAudioContext, when: number): Promise<void> {
+    suspending.add(this);
+    return suspend.call(this, when);
+  };
+  proto.startRendering = async function (this: OfflineAudioContext): Promise<AudioBuffer> {
+    if (suspending.has(this)) await startRendering.call(new Offline(1, 1, 48000));
+    return startRendering.call(this);
+  };
+}
+
 export function installRealWebAudio(): void {
   pinChannelDataOwners();
   cureSilenceAfterLooseAnalyser();
+  keepSuspendBeforeRendering();
   const g = globalThis as unknown as Record<string, unknown>;
   const src = webAudio as unknown as Record<string, unknown>;
   for (const name of GLOBALS) {

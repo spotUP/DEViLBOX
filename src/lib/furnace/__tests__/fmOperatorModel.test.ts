@@ -8,8 +8,10 @@ import {
   fmCarrierStorageIndices,
   fmOperatorsFromManualOrder,
   fmOperatorDisplayOrder,
+  fmAlgorithmCount,
   formatSignedValue,
   isFmCarrier,
+  oplOperatorCount,
 } from '../fmOperatorModel';
 
 /**
@@ -122,5 +124,21 @@ describe('storage order helpers', () => {
   it('manual-order operator lists swap entries 1 and 2 only for four operators', () => {
     expect(fmOperatorsFromManualOrder(['op1', 'op2', 'op3', 'op4'])).toEqual(['op1', 'op3', 'op2', 'op4']);
     expect(fmOperatorsFromManualOrder(['a', 'b'])).toEqual(['a', 'b']);
+  });
+});
+
+describe('OPL3 instruments', () => {
+  it('have four algorithms with four operators (Furnace opl.cpp isOutputL) and two with two', () => {
+    expect(fmAlgorithmCount(4, true)).toBe(4);
+    expect(fmAlgorithmCount(2, true)).toBe(2);
+    expect([0, 1, 2, 3].map((a) => [1, 2, 3, 4].filter((op) => isFmCarrier(a, op, 4, true)))).toEqual([[4], [1, 4], [2, 4], [1, 3, 4]]);
+  });
+
+  it('have four operators only when the instrument itself says so', () => {
+    expect(oplOperatorCount({ chipType: 2, ops: 4 })).toBe(2); // the YM2612 default behind a new instrument
+    expect(oplOperatorCount({ chipType: 14, divInsType: 14, ops: 4 })).toBe(4);
+    expect(oplOperatorCount({ chipType: 14, furnaceIndex: 0, ops: 4 })).toBe(4);
+    expect(oplOperatorCount({ chipType: 14, divInsType: 14, ops: 2 })).toBe(2);
+    expect(oplOperatorCount({ chipType: 32, divInsType: 32, ops: 2 })).toBe(4);
   });
 });

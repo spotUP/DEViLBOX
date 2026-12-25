@@ -137,7 +137,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 33,
+      chipType: 1,
       algorithm: 5,
       feedback: 6,
       operators: [
@@ -157,7 +157,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 33,
+      chipType: 1,
       algorithm: 4,
       feedback: 2,
       operators: [
@@ -177,7 +177,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 33,
+      chipType: 1,
       algorithm: 4,
       feedback: 7,
       operators: [
@@ -202,6 +202,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     effects: [],
     furnace: {
       chipType: 2,  // OPL (FurnaceChipType.OPL3)
+      ops: 2,
       algorithm: 0,
       feedback: 3,
       operators: [
@@ -222,6 +223,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     effects: [],
     furnace: {
       chipType: 2,  // OPL (FurnaceChipType.OPL3)
+      ops: 2,
       algorithm: 0,
       feedback: 5,
       operators: [
@@ -242,6 +244,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     effects: [],
     furnace: {
       chipType: 2,  // OPL (FurnaceChipType.OPL3)
+      ops: 2,
       algorithm: 0,
       feedback: 4,
       operators: [
@@ -262,6 +265,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     effects: [],
     furnace: {
       chipType: 2,  // OPL (FurnaceChipType.OPL3)
+      ops: 2,
       algorithm: 0,
       feedback: 0,
       operators: [
@@ -282,6 +286,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     effects: [],
     furnace: {
       chipType: 2,  // OPL (FurnaceChipType.OPL3)
+      ops: 2,
       algorithm: 0,
       feedback: 4,
       operators: [
@@ -305,7 +310,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 34,
+      chipType: 4,
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -325,7 +330,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 34,
+      chipType: 4,
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -345,7 +350,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 34,
+      chipType: 4,
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -369,7 +374,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 2,
+      chipType: 5,
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -389,7 +394,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 2,
+      chipType: 5,
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -409,7 +414,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 2,
+      chipType: 5,
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -433,7 +438,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 8,
+      chipType: 3,
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -453,7 +458,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 8,
+      chipType: 3,
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -863,7 +868,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 5,
+      chipType: 12,
       algorithm: 7,
       feedback: 1,
       operators: [
@@ -883,7 +888,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 5,
+      chipType: 12,
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -907,7 +912,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 4,
+      chipType: 6,
       algorithm: 6,
       feedback: 2,
       operators: [
@@ -927,7 +932,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 4,
+      chipType: 6,
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -951,7 +956,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 21,
+      chipType: 9,
       algorithm: 5,
       feedback: 0,
       operators: [
@@ -971,7 +976,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 21,
+      chipType: 9,
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -995,7 +1000,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 22,
+      chipType: 8,
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -1020,7 +1025,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 38,
+      chipType: 15,
       algorithm: 7,
       feedback: 7,
       operators: [
@@ -1044,7 +1049,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 42,
+      chipType: 36,
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -1068,7 +1073,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 10,
+      chipType: 7,
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -1145,7 +1150,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 41,
+      chipType: 24,
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -1165,7 +1170,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 41,
+      chipType: 24,
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -1189,7 +1194,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 23,
+      chipType: 16,
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -1214,7 +1219,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 32,
+      chipType: 33,
       algorithm: 7,
       feedback: 0,
       operators: [
@@ -1238,7 +1243,7 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
     effects: [],
     furnace: {
-      chipType: 31,
+      chipType: 18,
       algorithm: 7,
       feedback: 0,
       operators: [

@@ -174,9 +174,9 @@ export default defineConfig({
       // runtime workers startRendering can be polled first, take the renderer,
       // and reject a suspend scheduled before it ("cannot suspend when
       // rendering has already started"), so the scheduled action never runs
-      // and the render is silent. One worker polls them in the order they were
-      // issued, as the spec requires. Read when the addon loads, so it is set
-      // before any test imports it.
+      // and the render is silent. One worker makes that rare; installRealWebAudio
+      // (src/test/audio/realWebAudio.ts) removes it. Read when the addon loads,
+      // so it is set before any test imports it.
       // Regression: src/test/audio/__tests__/offlineSuspendBeforeRenderIsHonoured.test.ts
       TOKIO_WORKER_THREADS: '1',
     },

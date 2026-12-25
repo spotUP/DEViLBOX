@@ -21,7 +21,7 @@ export async function saveFurnaceInstrumentFile(instrumentId: number, ext: 'fui'
   const inst = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
   if (!inst?.furnace) return;
   try {
-    const file = await furnaceInstrumentFile(inst.name, inst.furnace);
+    const file = await furnaceInstrumentFile(inst.name, inst.furnace, inst.synthType);
     const bytes = ext === 'fui' ? file.fui : file.dmp;
     if (!bytes) { notify.error(`${inst.name} has no .dmp form: Furnace writes .dmp only for instrument types the format can hold`); return; }
     FileSaver.saveAs(new Blob([bytes.slice().buffer]), `${fileSafe(inst.name)}.${ext}`);
@@ -41,7 +41,7 @@ export const FurnaceSaveInstrumentButtons: React.FC<FurnaceSaveInstrumentButtons
       const zip = new JSZip();
       const used = new Set<string>();
       for (const inst of all) {
-        const file = await furnaceInstrumentFile(inst.name, inst.furnace!);
+        const file = await furnaceInstrumentFile(inst.name, inst.furnace!, inst.synthType);
         let base = `${String(inst.id).padStart(2, '0')} ${fileSafe(inst.name)}`;
         while (used.has(base)) base += '_';
         used.add(base);

@@ -26,7 +26,7 @@
  */
 
 import React from 'react';
-import { FM_FEEDBACK_OPERATOR, FM_FOUR_OPERATOR_ALGORITHMS } from '@lib/furnace/fmOperatorModel';
+import { FM_FEEDBACK_OPERATOR, FM_FOUR_OPERATOR_ALGORITHMS, FM_OPL_FOUR_OPERATOR_ALGORITHMS, type FmAlgorithm } from '@lib/furnace/fmOperatorModel';
 
 // ─── Box geometry constants ──────────────────────────────────────────────────
 
@@ -44,6 +44,8 @@ export interface FMAlgorithmDiagramProps {
   feedback: number;
   /** Number of FM operators (default 4) */
   opCount?: 2 | 4;
+  /** Four operators as the OPL3 routes them (4 algorithms). */
+  opl?: boolean;
   /** Currently highlighted operator, 1-indexed (null = none) */
   selectedOp?: number | null;
   /** Called when user clicks an operator box (1-indexed) */
@@ -104,12 +106,21 @@ const LAYOUT_4OP: FourOperatorLayout[] = [
   { pos: { 1: [22, 14], 2: [22, 32], 3: [22, 50], 4: [22, 68] }, busX: 90 },
 ];
 
-const ALG_4OP: AlgDef[] = LAYOUT_4OP.map((layout, index) => ({
-  pos: layout.pos,
-  busX: layout.busX,
-  mods: FM_FOUR_OPERATOR_ALGORITHMS[index].modulations,
-  carriers: FM_FOUR_OPERATOR_ALGORITHMS[index].carriers,
-}));
+const LAYOUT_OPL_4OP: FourOperatorLayout[] = [
+  LAYOUT_4OP[0],
+  // 1 ── 1 + (2 → 3 → 4) → OUT
+  { pos: { 1: [102, 20], 2: [22, 60], 3: [62, 60], 4: [102, 60] }, busX: 148 },
+  // 2 ── (1 → 2) + (3 → 4) → OUT
+  LAYOUT_4OP[4],
+  // 3 ── 1 + (2 → 3) + 4 → OUT
+  { pos: { 1: [82, 16], 2: [22, 41], 3: [82, 41], 4: [82, 66] }, busX: 148 },
+];
+
+const withRouting = (layouts: FourOperatorLayout[], algorithms: ReadonlyArray<FmAlgorithm>): AlgDef[] =>
+  layouts.map((layout, index) => ({ ...layout, mods: algorithms[index].modulations, carriers: algorithms[index].carriers }));
+
+const ALG_4OP = withRouting(LAYOUT_4OP, FM_FOUR_OPERATOR_ALGORITHMS);
+const ALG_OPL_4OP = withRouting(LAYOUT_OPL_4OP, FM_OPL_FOUR_OPERATOR_ALGORITHMS);
 
 // ─── 2-op algorithm definitions ──────────────────────────────────────────────
 
@@ -152,6 +163,7 @@ export const FMAlgorithmDiagram: React.FC<FMAlgorithmDiagramProps> = ({
   algorithm,
   feedback,
   opCount = 4,
+  opl = false,
   selectedOp = null,
   onSelectOp,
   accentColor,
@@ -160,7 +172,7 @@ export const FMAlgorithmDiagram: React.FC<FMAlgorithmDiagramProps> = ({
   height,
   className = '',
 }) => {
-  const algList  = opCount === 2 ? ALG_2OP : ALG_4OP;
+  const algList  = opCount === 2 ? ALG_2OP : opl ? ALG_OPL_4OP : ALG_4OP;
   const alg      = algList[Math.max(0, Math.min(Math.round(algorithm), algList.length - 1))];
   const opNumbers = opCount === 2 ? [2, 1] : [1, 2, 3, 4];
   const feedbackBox = opCount === 2 ? FEEDBACK_BOX_2OP : FM_FEEDBACK_OPERATOR;

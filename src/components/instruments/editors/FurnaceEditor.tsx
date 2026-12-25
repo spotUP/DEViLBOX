@@ -36,6 +36,7 @@ import {
   formatSignedValue,
   getChipParameterRanges,
   isFmCarrier,
+  oplOperatorCount,
   type ChipParameterRanges,
   type FmOperatorParameter,
 } from '@lib/furnace/fmOperatorModel';
@@ -193,11 +194,18 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
   const hasOpMacros = config.opMacroArrays?.some(arr => arr && arr.length > 0) ?? false;
 
   // config.operators is in Furnace storage order; the editor shows operators 1-4 as on the chip.
-  const operatorCount = paramRanges.opCount === 2 ? 2 : 4;
+  const isOpll = chipType === 11;
+  const isOpl = [2, 23, 26].includes(chipType);
+  // The Y8950 has no four-operator channels; only its drum instruments use four.
+  const operatorCount = chipType === 23 && config.divInsType !== DIV_INS_OPL_DRUMS ? 2
+    : isOpl ? oplOperatorCount(config) : paramRanges.opCount === 2 ? 2 : 4;
+  const oplFourOperators = isOpl && operatorCount === 4;
+  // The OPLL has one routing; Furnace keeps its Sustain switch in the algorithm field (opll.cpp).
+  const algorithm = isOpll ? 0 : config.algorithm;
   // ESFM operators are a chain in storage order.
   const displayOrder = isEsfm ? [0, 1, 2, 3] : fmOperatorDisplayOrder(operatorCount);
   const esfmOperators = isEsfm ? esfmOperatorsOf(config) : null;
-  const algorithmCount = fmAlgorithmCount(operatorCount);
+  const algorithmCount = fmAlgorithmCount(operatorCount, oplFourOperators);
   // The two-operator diagram numbers its boxes 2 (modulator) and 1 (carrier).
   const diagramBox = (operatorNumber: number) => (operatorCount === 2 ? 3 - operatorNumber : operatorNumber);
   const diagramLabels = operatorCount === 2 ? TWO_OPERATOR_DIAGRAM_LABELS : undefined;
@@ -371,70 +379,77 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
       {showFmPanels && shownTab === 'fm' && (
         <div className="space-y-3">
           {/* Algorithm: current routing, all routings to pick from, voice controls. ESFM has none of them. */}
-          {!isEsfm && <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+          {!isEsfm && <div className={`grid grid-cols-1 gap-3 ${isOpll ? 'lg:grid-cols-2' : 'lg:grid-cols-3'}`}>
             <div className="bg-dark-bgSecondary p-3 rounded-lg border border-dark-border flex flex-col gap-2">
-              <PanelTitle>Algorithm {config.algorithm}</PanelTitle>
+              <PanelTitle>Algorithm {algorithm}</PanelTitle>
               <FMAlgorithmDiagram
-                algorithm={config.algorithm}
+                algorithm={algorithm}
                 feedback={config.feedback}
                 opCount={operatorCount}
+                opl={oplFourOperators}
                 opLabels={diagramLabels}
                 selectedOp={selectedOp === null ? null : diagramBox(selectedOp)}
                 onSelectOp={(box) => handleDiagramSelect(diagramBox(box))}
                 height={112}
               />
               <p className="text-[10px] font-mono text-text-muted">
-                {describeFmAlgorithm(config.algorithm, operatorCount)}. Feedback {config.feedback} on operator {FM_FEEDBACK_OPERATOR}. Click an operator to find its card.
+                {describeFmAlgorithm(algorithm, operatorCount, oplFourOperators)}. Feedback {config.feedback} on operator {FM_FEEDBACK_OPERATOR}. Click an operator to find its card.
               </p>
             </div>
 
-            <div className="bg-dark-bgSecondary p-3 rounded-lg border border-dark-border flex flex-col gap-2">
+            {!isOpll && <div className="bg-dark-bgSecondary p-3 rounded-lg border border-dark-border flex flex-col gap-2">
               <PanelTitle>All Algorithms</PanelTitle>
               <div className={`grid gap-1.5 ${algorithmCount > 2 ? 'grid-cols-4' : 'grid-cols-2'}`}>
-                {Array.from({ length: algorithmCount }, (_, algorithm) => {
-                  const active = algorithm === config.algorithm;
+                {Array.from({ length: algorithmCount }, (_, index) => {
+                  const active = index === algorithm;
                   return (
                     <Button
-                      key={algorithm}
+                      key={index}
                       variant="ghost"
-                      onClick={() => pushLiveUpdate({ algorithm })}
-                      title={`Algorithm ${algorithm}: ${describeFmAlgorithm(algorithm, operatorCount)}`}
+                      onClick={() => pushLiveUpdate({ algorithm: index })}
+                      title={`Algorithm ${index}: ${describeFmAlgorithm(index, operatorCount, oplFourOperators)}`}
                       aria-pressed={active}
                       className={`!h-auto !p-1 flex flex-col items-stretch gap-0.5 rounded border ${
                         active ? 'border-accent-primary bg-accent-primary/10' : 'border-dark-border bg-dark-bg'
                       }`}
                     >
                       <FMAlgorithmDiagram
-                        algorithm={algorithm}
+                        algorithm={index}
                         feedback={0}
                         opCount={operatorCount}
+                        opl={oplFourOperators}
                         opLabels={diagramLabels}
                         compact
                       />
                       <span className={`text-[10px] font-mono ${active ? 'text-accent-primary' : 'text-text-muted'}`}>
-                        {algorithm}
+                        {index}
                       </span>
                     </Button>
                   );
                 })}
               </div>
-            </div>
+            </div>}
 
             <div className="bg-dark-bgSecondary p-3 rounded-lg border border-dark-border flex flex-col gap-3">
               <div>
                 <PanelTitle>Voice</PanelTitle>
                 <div className="flex flex-wrap gap-4 mt-2">
-                  <Knob
-                    label="Algorithm"
-                    value={config.algorithm}
-                    min={0}
-                    max={algorithmCount - 1}
-                    onChange={(v) => pushLiveUpdate({ algorithm: Math.round(v) })}
-                    size="md"
-                    tone="primary"
-                    paramKey="furnace.algorithm"
-                    formatValue={formatInteger}
-                  />
+                  {isOpll ? (
+                    <Toggle label="Sustain" value={config.algorithm !== 0}
+                      onChange={(on) => pushLiveUpdate({ algorithm: on ? 1 : 0 })} tone="primary" size="sm" />
+                  ) : (
+                    <Knob
+                      label="Algorithm"
+                      value={config.algorithm}
+                      min={0}
+                      max={algorithmCount - 1}
+                      onChange={(v) => pushLiveUpdate({ algorithm: Math.round(v) })}
+                      size="md"
+                      tone="primary"
+                      paramKey="furnace.algorithm"
+                      formatValue={formatInteger}
+                    />
+                  )}
                   <Knob
                     label="Feedback"
                     value={config.feedback}
@@ -446,9 +461,13 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
                     paramKey="furnace.feedback"
                     formatValue={formatInteger}
                   />
+                  {(chipType === 2 || chipType === 26) && (
+                    <Toggle label="Four Operators" value={oplFourOperators} disabled={config.divInsType === DIV_INS_OPL_DRUMS}
+                      onChange={(on) => pushLiveUpdate(fourOperatorUpdate(configRef.current, on))} tone="secondary" size="sm" />
+                  )}
                 </div>
               </div>
-              {chipType === 11 ? (
+              {isOpll ? (
                 // The OPLL has no sensitivity settings: Furnace keeps the half-sine bits in these two fields (opll.cpp:461).
                 <div className="pt-3 border-t border-dark-border">
                   <PanelTitle>Half Sine Waves</PanelTitle>
@@ -462,7 +481,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
                     <p className="text-[10px] text-text-muted mt-2">This instrument plays preset {config.opllPreset} of the chip, which has its own waveforms.</p>
                   )}
                 </div>
-              ) : ![2, 23, 26].includes(chipType) && ( // The OPL chips have no sensitivity registers.
+              ) : !isOpl && ( // The OPL chips have no sensitivity registers.
                 <div className="pt-3 border-t border-dark-border">
                   <PanelTitle>Low Frequency Oscillator</PanelTitle>
                   <div className="flex flex-wrap gap-4 mt-2">
@@ -506,7 +525,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
                   op={op}
                   onUpdate={(u) => updateOperator(storageIndex, u)}
                   ranges={paramRanges}
-                  isCarrier={esfmOperators ? esfmOperators[storageIndex].outLvl > 0 : isFmCarrier(config.algorithm, operatorNumber, operatorCount)}
+                  isCarrier={esfmOperators ? esfmOperators[storageIndex].outLvl > 0 : isFmCarrier(algorithm, operatorNumber, operatorCount, oplFourOperators)}
                   hasFeedback={operatorNumber === FM_FEEDBACK_OPERATOR && (esfmOperators ? esfmOperators[0].modIn : config.feedback) > 0}
                   isSelected={selectedOp === operatorNumber}
                   paramKeyPrefix={storageIndex === 0 ? 'furnace.op1' : undefined}
@@ -801,6 +820,16 @@ const STUDIO_MACRO_TYPES = [FurnaceMacroType.VOL, FurnaceMacroType.PITCH, Furnac
 const OPERATOR_PARAM_KEY_SUFFIX: Partial<Record<FmNumericParameter, string>> = {
   tl: 'TL', ar: 'AR', dr: 'DR', sl: 'SL', rr: 'RR',
 };
+
+const DIV_INS_OPL = 14;
+const DIV_INS_OPL_DRUMS = 32;
+
+/** The OPL3 instrument with four operators or two. Operators 3 and 4 may be missing or switched off in a two-operator patch. */
+function fourOperatorUpdate(config: FurnaceConfig, on: boolean): Partial<FurnaceConfig> {
+  if (!on) return { ops: 2, algorithm: config.algorithm & 1 };
+  const operators = Array.from({ length: 4 }, (_, i) => ({ ...(config.operators[i] ?? config.operators[i - 2]), enabled: true }));
+  return { ops: 4, divInsType: DIV_INS_OPL, algorithm: config.algorithm & 3, operators };
+}
 
 const TWO_OPERATOR_DIAGRAM_LABELS: Record<number, string> = { 2: '1', 1: '2' };
 
