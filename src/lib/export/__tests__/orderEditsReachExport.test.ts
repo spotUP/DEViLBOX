@@ -74,11 +74,29 @@ const SONGS: Record<string, string> = {
   sidMon2: `${S}sidmon-2/bruno_time.sid2`,
   soundMaster: `${S}sound-master/rackney'sisland_4.sm`,
   dynamicSynthesizer: `${S}dynamic-synthesizer/dns.ptc`,
+  earAche: `${S}earache/skythebest.ea`,
+  pierreAdane: `${S}pierre-adane-packer/Pierre-Eric Loriaux/Pang/pang - ingame 13.pap`,
+  fashionTracker: `${S}fashion-tracker/ivory tover ii.ex`,
+  speedySystem: `${S}speedy-system/pauker rap 2.ss`,
+  thomasHermann: `${S}thomas-hermann/Thomas Hermann/thm.nightdawn`,
+  synthPack: `${S}synth-pack/centerbase soft.osp`,
+  aProSys: `${S}aprosys/Petter A. Urkedal/therainoutside.aps`,
+  mcmd: `${S}mcmd/- unknown/endless piracy crack intro.mcmd`,
+  tfmx: `${S}tfmx/mdat.turrican bonus`,
+  sunTronic: `${S}suntronic/analgestic2.src`,
 };
 /** Formats of the second round: every song of the folder has its order read as the importer shows it. */
 const SECOND_ROUND = Object.keys(SONGS).slice(Object.keys(SONGS).indexOf('mmdc'));
 /** The song fills the room its list has: a longer order is refused with the limit. */
-const FULL = new Set(['psa', 'dynamicSynthesizer']);
+const FULL = new Set(['psa', 'dynamicSynthesizer', 'pierreAdane', 'fashionTracker', 'tfmx', 'sunTronic']);
+/** The last pattern holds the end of the song and has to stay the last position. */
+const ENDS = new Set(['mcmd']);
+/** The player finds the song by the pointer of its first position. */
+const FIRST = new Set(['speedySystem']);
+/** The end of the list cannot move: an edit keeps the number of positions. */
+const SAME_LENGTH = new Set(['sunTronic']);
+/** Their cells depend on the positions before (a carried instrument, a row grid fitted to the song): the position records are compared. */
+const BY_RECORD = new Set(['futureComposer', 'tfmx', 'sunTronic']);
 /** Their importers list only the instruments the positions play. */
 const LISTS_PLAYED = new Set(['sonicArrangerSas', 'peterVerswyvelenPacker', 'tfmMusicMaker']);
 /** Its player steps through the positions two at a time. */
@@ -125,6 +143,28 @@ describe('an edited song order is in the saved file', { timeout: 120_000 }, () =
       const run = steps.filter((s) => s.position === steps[0].position).length;
       Object.assign(edits, { swapped: [...loaded.slice(run), ...loaded.slice(0, run)], 'without the first': loaded.slice(run) });
     }
+    if (ENDS.has(id)) {
+      const end = loaded[loaded.length - 1], body = loaded.slice(0, -1);
+      useTrackerStore.getState().setPatternOrder(edits.repeated);
+      expect((await save()).warnings).toMatch(/song order.*has to stay the last position/);
+      Object.assign(edits, { repeated: [...body, body[0], end], swapped: [body[1], body[0], ...body.slice(2), end], 'only the first': [body[0], end] });
+      // Its end pattern lies behind the list: a much shorter list would move other bytes there.
+      useTrackerStore.getState().setPatternOrder(edits['only the first']);
+      expect((await save()).warnings).toMatch(/song order.*moves other data/);
+      delete edits['only the first'];
+    }
+    if (FIRST.has(id)) {
+      useTrackerStore.getState().setPatternOrder(edits.swapped);
+      expect((await save()).warnings).toMatch(/song order.*finds the song by the first position/);
+      Object.assign(edits, { swapped: [loaded[0], loaded[2], loaded[1], ...loaded.slice(3)], 'without the first': [loaded[0], ...loaded.slice(2)] });
+    }
+    if (SAME_LENGTH.has(id)) {
+      useTrackerStore.getState().setPatternOrder(edits['without the first']);
+      expect((await save()).warnings).toMatch(/song order.*cannot move/);
+      Object.assign(edits, { 'first twice': [loaded[0], ...loaded.slice(0, -1)] });
+      delete edits['without the first'];
+      delete edits['only the first'];
+    }
     if (PAIRED.has(id)) {
       useTrackerStore.getState().setPatternOrder(edits.repeated);
       expect((await save()).warnings).toMatch(/song order.*even number/);
@@ -142,8 +182,8 @@ describe('an edited song order is in the saved file', { timeout: 120_000 }, () =
       const { bytes, song, warnings } = await save();
       expect(warnings, name).not.toMatch(/song order/);
       const played = id === 'futureComposer' ? notes : cells;
-      expect(played(song.patterns, song.songPositions), name).toEqual(played(patterns, order));
-      if (id === 'futureComposer') {
+      if (!BY_RECORD.has(id) || played === notes) expect(played(song.patterns, song.songPositions), name).toEqual(played(patterns, order));
+      if (BY_RECORD.has(id)) {
         const was = records(plain.bytes, id);
         expect(records(bytes, id), `${name}: the sequence records`).toEqual(order.map((p) => was[p]));
       }
@@ -160,14 +200,20 @@ describe('an edited song order is in the saved file', { timeout: 120_000 }, () =
     const { parseModuleToSong } = await import('@/lib/import/parseModuleToSong');
     const file = SONGS[id], dir = file.slice(0, file.lastIndexOf('/') + 1), ext = file.slice(file.lastIndexOf('.'));
     const wrong: string[] = [];
-    for (const name of readdirSync(dir).filter((f) => f.endsWith(ext) && !f.startsWith('smp.'))) { // smp.* holds only the samples
+    let read = 0, jumps = 0;
+    for (const name of readdirSync(dir).filter((f) => (id === 'tfmx' ? f.startsWith('mdat.') : f.endsWith(ext) && !f.startsWith('smp.')))) { // smp.* holds only the samples
       const bytes = readFileSync(dir + name);
-      const song = await parseModuleToSong(new File([bytes], name), 0);
+      // A file our importer does not know goes to UADE, which has no audio context here: no grid, no order to compare.
+      const song = await parseModuleToSong(new File([bytes], name), 0).catch((e: Error) => { if (/AudioContext/.test(e.message)) return null; throw e; });
+      if (!song || song.gridUnmatchedReason) continue; // shown without a grid, so there is no order to edit
+      read++;
       const layout = orderTableId(song.uadePatternLayout?.formatId ?? song.uadeVariableLayout?.formatId, song);
-      const read = ORDER_TABLES[layout]?.(new Uint8Array(bytes))?.loaded;
-      if (read?.join() !== song.songPositions.join()) wrong.push(`${name} [${layout}]: ${read?.join() ?? 'no table'} is not ${song.songPositions.join()}`.slice(0, 260));
+      const listed = ORDER_TABLES[layout]?.(new Uint8Array(bytes))?.loaded;
+      if (id === 'tfmx' && !listed) { jumps++; continue; } // a song with a jump has no table and gets the general warning
+      if (listed?.join() !== song.songPositions.join()) wrong.push(`${name} [${layout}]: ${listed?.join() ?? 'no table'} is not ${song.songPositions.join()}`.slice(0, 260));
     }
     expect(wrong).toEqual([]);
+    expect(read - jumps).toBeGreaterThan(0);
   });
 
   it('refuses an order the file has no room for and names the limit', () => {
@@ -209,9 +255,12 @@ describe('an edited song order is in the saved file', { timeout: 120_000 }, () =
 
   it.each([
     ['no order writer', 'sidmon-1', true],
+    ['voices with lists of their own', 'richard-joseph', true],
+    ['voices with lists of their own', 'jeroen-tel', true],
+    ['one event stream per track', 'mdx', true],
     ['an exporter that writes the order itself', 'jamcracker', false],
   ])('says that the edited order is not in the file: %s', async (_name, folder, warned) => {
-    const file = `${S}${folder}/${readdirSync(S + folder).filter((f) => !f.startsWith('.'))[0]}`;
+    const file = `${S}${folder}/${readdirSync(S + folder).filter((f) => /\.(?!ins$)/.test(f) && !/^(\.|SMP)/.test(f))[0]}`;
     await importSong(file);
     const { useTrackerStore } = await import('@/stores/useTrackerStore');
     const { exportNativeSong } = await import('@/lib/export/nativeExportRouter');

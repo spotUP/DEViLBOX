@@ -18,7 +18,8 @@ import { isSpeedySystemEndCell, speedySystemEncoder, unpackSpeedySystemPattern, 
 
 const SS_MAGIC = 'SPEEDY-SYSTEM';
 const NUM_CHANNELS = 4;
-const MARKER = 0x00001190;
+/** The player finds the pointer tables by this long, which is itself the first pointer: voice 0 of position 0. */
+export const MARKER = 0x00001190;
 const MARKER_FIRST = 14;
 const MARKER_STEPS = 128;
 
@@ -39,13 +40,13 @@ export function isSpeedySystemFormat(buffer: ArrayBuffer): boolean {
 const POSITIONS = 256;
 const VOICE_TABLE = 0x400;
 
-function findBase(b: Uint8Array): number {
+export function findBase(b: Uint8Array): number {
   for (let o = 0x12; o + 4 <= b.length; o += 2) if (u32(b, o) === MARKER) return o;
   return -1;
 }
 
 /** One grid pattern per song position (up to the first end cell of voice 0), with the variable layout that repacks edits. */
-function parseSpeedySystemGrid(buf: Uint8Array, base: number): { patterns: Pattern[]; layout: UADEVariablePatternLayout; filename: string } | null {
+export function parseSpeedySystemGrid(buf: Uint8Array, base: number): { patterns: Pattern[]; layout: UADEVariablePatternLayout; filename: string } | null {
   const offsetOf = (voice: number, pos: number) => base + (u32(buf, base + voice * VOICE_TABLE + pos * 4) | 0);
   const fileIndex = new Map<number, number>(); // pattern offset -> file pattern index
   const addrs: number[] = [], sizes: number[] = [], refs: number[][] = [];

@@ -82,6 +82,8 @@ interface FTLayout {
   orderOff: number;
   /** Number of order positions the player walks before wrapping. */
   songLength: number;
+  /** File offset of the player's long that holds `songLength`. */
+  songLengthAt: number;
 }
 
 /** The address the embedded player is linked at: the long before its first `move.l abs.l,abs.l`. -1 when there is none. */
@@ -104,13 +106,15 @@ export function locateFashionTrackerLayout(buf: Uint8Array): FTLayout | null {
   let patternBase = -1;
   let orderOff = -1;
   let songLength = 0;
+  let songLengthAt = -1;
   for (let o = 0; o < end; o += 2) {
     const w = u32BE(buf, o);
     if (w === 0xc0fc0400 && o + 10 <= buf.length) {
       patternBase = u32BE(buf, o + 6) - origin;
     } else if (w === 0x0c790400 && o + 38 <= buf.length) {
       orderOff = u32BE(buf, o + 12) - origin;
-      songLength = u32BE(buf, o + 34);
+      songLengthAt = o + 34;
+      songLength = u32BE(buf, songLengthAt);
     }
   }
   if (patternBase < 0 || orderOff < 0 || songLength <= 0) return null;
@@ -118,7 +122,7 @@ export function locateFashionTrackerLayout(buf: Uint8Array): FTLayout | null {
   // The player pre-increments the row pointer by one row before reading.
   const patternDataOff = patternBase + BYTES_PER_ROW;
   if (patternDataOff <= 0 || patternDataOff >= buf.length) return null;
-  return { patternDataOff, orderOff, songLength };
+  return { patternDataOff, orderOff, songLength, songLengthAt };
 }
 
 /** A cell selects the instrument with one nibble; 0 keeps the current one. */

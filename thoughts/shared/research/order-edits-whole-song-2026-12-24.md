@@ -292,3 +292,38 @@ This replaces the counts and the "not read" list of the second round. Of the 127
 - A held format without a table now says so: the router exports once more with the loaded order, and when the file is the same it
   warns that the edited order is not in it. A song restored from a project has no known loaded order, so it gives no such warning.
 - Not proven: sub-songs other than the first for preTracker (the grid shows only the first), jxs and dynamicSynthesizer.
+
+## Fourth round, 2026-12-25: the final state
+
+This replaces the counts and lists of the earlier rounds. The list of 127 holds 126 formats (howieDavies was in it twice):
+**56 save the order, 65 are refused, 5 are blocked.** A refused or blocked format gives the warning "The edited song order is not in the file".
+
+| State | Formats | Reason |
+|---|---|---|
+| Saves the order (46, earlier rounds) | synthesis, inStereo1, inStereo2, sonicArranger, soundMon, futureComposer, pumaTracker, kris, soundControl, zoundMonitor, hivelyAHX, hivelyHVL, oktalyzer, med_mmd0, med_mmd1, tomyTracker, ems, multiMediaSound, artOfNoise, pt41, mmdc, monotone, dss, hippelCoSo, actionamics, digitalMugician, tronic, davidHanney, digitalSonixChrome, glueMon, majortom, synTracker, psa, sonicArrangerSas, tme, markII, peterVerswyvelenPacker, jochenHippelST, preTracker, tfmMusicMaker, jxs, deltaMusic1, deltaMusic2, sidMon2, soundMaster, dynamicSynthesizer | |
+| Saves the order (10, this round) | earAche, pierreAdane, fashionTracker, speedySystem, thomasHermann, synthPack, aProSys, mcmd, tfmx, sunTronic | limits below |
+| Refused (56) | ashleyHogg, beathoven, eupmini, howieDavies, jesperOlsen, maxTrax, mikeDavies, riffRaff, soundProgrammingLanguage, synthDream, timFollin, uade_vss, activisionPro, sidmon1, amComposer, coreDesign, emsv6, fcBsi, fredGray, lme, medley, organya, piyoPiyo, soundFactory, anders0land, artAndMagic, benDaglishSID, customMade, daveLowe, David Whittaker (listed as layoutExporter), forgottenWorlds, fredEditor, futurePlayer, infogrames, jankoMrsicFlogel, jasonBrooke, jeroenTel, krisHatlelid, maniacsOfNoise, markCooksey, maximumEffect, musicAssembler, paulRobotham, paulShields, paulSummers, richardJoseph, robHubbard, ronKlaren, scumm, seanConnolly, seanConran, soundPlayer, specialFX, steveBarrett, tonyWilliams, wallyBeben | Each voice walks its own list or stream, with its own lengths, repeats or commands. The grid is cut from the walk, so a position is not a thing in the file. |
+| Refused (6) | iffSmus, mdx, pmd, silmarils, quartetPcm, quartetSt | No order list: one event or command stream per track. |
+| Refused (1) | musicMaker | One pattern per position of the longest voice; the other voices' lists have their own lengths and loop. |
+| Refused (1) | steveTurner | Each voice moves on when its own block ends, and carries its duration and instrument over. |
+| Refused (1) | dirkBialluch | All songs share one step list. Its ends are goto and stop events inside shared patterns, and a goto names a step number. |
+| Blocked (1) | proTrekkr | The order is read inside its wasm, with track state per position; needs an export call there. |
+| Blocked (1) | ixalance | The order is inside packed IT data; needs a packer. |
+| Blocked (1) | cpsycle | The PSY3 file comes from its wasm; needs an order call there. |
+| Blocked (1) | klystrack | A sequence per channel; the song positions are the importer's own, so an edit has no defined meaning in the file. |
+| Blocked (1) | tfmx7v | The grid comes from the decoder's walk, which a test run does not have; needs a test that runs the decoder. |
+
+Limits of the ten new writers, each refused with a warning:
+
+- pierreAdane, fashionTracker: never longer than loaded. pierreAdane also not when a track plays on into the next one.
+- speedySystem: the first position keeps its pattern on voice 1. The player finds the song by the long $1190, which is that pattern's pointer.
+- thomasHermann: a module with several songs keeps the length of each song.
+- synthPack: not with several start marks.
+- aProSys: not with unused steps, more than 256 commands, or a jump back over more than 128.
+- mcmd: the end pattern stays last. Not when a position takes its instrument transpose from the one before. The end pattern ($2F) can lie
+  behind the list; a length that would move other bytes into it is refused.
+- tfmx: never longer than loaded. Not with a jump line (EFFE 0001), a held track, or steps shared with another song.
+- sunTronic: V1.3 only, and the number of positions stays: the end of the list is a long without relocation.
+- sunTronic and tfmx carry instruments and timing over positions, so a moved position can sound different; the test compares their position records, not cells.
+
+Not proven: songs other than the first in a file with several, for tfmx, sunTronic and thomasHermann. Nothing was listened to.

@@ -87,7 +87,7 @@ function u32BE(buf: Uint8Array, off: number): number {
 
 // ── Magic detection ───────────────────────────────────────────────────────────
 
-function findTFMXMagic(buf: Uint8Array): number {
+export function findTFMXMagic(buf: Uint8Array): number {
   const limit = Math.min(0x200, buf.length - 10);
   for (let i = 0; i < limit; i++) {
     const b0 = buf[i];

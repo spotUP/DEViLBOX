@@ -85,7 +85,7 @@ function be16(b: Uint8Array, o: number): number {
 }
 
 /** The table offsets, or null when the module is not one the nuade port takes. */
-function layoutTables(b: Uint8Array): McmdTables | null {
+export function layoutTables(b: Uint8Array): McmdTables | null {
   if (b.length < HEADER_SIZE || b[0] !== 0x4D || b[1] !== 0x43 || b[2] !== 0x4D || b[3] !== 0x44) return null;
   const fseqCount = be16(b, 4), vseqCount = be16(b, 6), patternCount = be16(b, 8), trackRows = be16(b, 10);
   const patternSize = be16(b, 12), subsongCount = be16(b, 14), sampleCount = be16(b, 16);
@@ -103,6 +103,14 @@ function layoutTables(b: Uint8Array): McmdTables | null {
   const first = be16(b, subsongs), last = be16(b, subsongs + 2), loop = be16(b, subsongs + 6);
   if (!(first <= loop && loop <= last && last < trackRows)) return null;
   return { fseqCount, vseqs, samples, sampleCount, sampleData, patterns, patternCount, patternSize, tracks, trackRows, subsongs, vseqCount, first, last, loop, speed: be16(b, subsongs + 4) };
+}
+
+/** The bytes the player plays at the song end, up to its pattern end: they lie in whatever the file holds at pattern $2F. */
+export function songEndBytes(b: Uint8Array, t: McmdTables): Uint8Array {
+  const at = t.patterns + SONG_END.pattern * t.patternSize, most = t.patternSize / ROW_SIZE;
+  let rows = 1;
+  while (rows < most && ((b[at + rows * ROW_SIZE] ?? 0) & NOTE_MASK) !== NOTE_PATTERN_END) rows++;
+  return b.subarray(at, at + rows * ROW_SIZE);
 }
 
 export function isMcmdFormat(buffer: ArrayBuffer | Uint8Array): boolean {
@@ -256,8 +264,7 @@ export function parseMcmdFile(buffer: ArrayBuffer, filename: string): TrackerSon
     position === trackRowCount ? SONG_END.pattern : b[t.tracks + (t.first + position) * TRACK_ROW_SIZE + voice * 3] ?? 0;
   const songEnd = t.patterns + SONG_END.pattern * t.patternSize;
   /** The player reads row 0 without a look at it, and leaves the pattern before a later row that holds the end mark. */
-  let songEndRows = 1;
-  while (songEndRows < rowsPerPattern && ((b[songEnd + songEndRows * ROW_SIZE] ?? 0) & NOTE_MASK) !== NOTE_PATTERN_END) songEndRows++;
+  const songEndRows = songEndBytes(b, t).length / ROW_SIZE;
   const rowsOf = (position: number): number => (position === trackRowCount ? songEndRows : rowsPerPattern);
   /** Per voice and track row, the instrument transpose in force. The first row's byte is taken as it is (mcmd_start). */
   const instrumentTransposes = Array.from({ length: VOICES }, (_, voice) => {

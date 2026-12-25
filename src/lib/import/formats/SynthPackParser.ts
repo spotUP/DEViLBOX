@@ -53,7 +53,8 @@ const SET_TABLE_AT = 0x0c;
 const CONTROL = { loop: 0xfc, loopPoint: 0xfd, stop: 0xfe };
 
 interface WalkedPosition { rows: number; line: number; at: number[][]; ticks: number }
-interface WalkedSong { positions: WalkedPosition[]; order: number[]; restart: number }
+/** `places`: the position in the file of each walked one. */
+interface WalkedSong { positions: WalkedPosition[]; order: number[]; restart: number; places: number[] }
 
 const s8 = (v: number) => (v << 24) >> 24;
 
@@ -83,7 +84,7 @@ function walkPosition(buf: Uint8Array, position: number): WalkedPosition {
  * map to the same bytes, so an edit reaches every use. Longs layout only (u16 0x0100 at 0x50c); the Words layout is not
  * walked. A grid channel is a Paula channel, so mute, pan and meters of the engine meet the notes they belong to.
  */
-function walkSong(buf: Uint8Array): WalkedSong {
+export function walkSong(buf: Uint8Array): WalkedSong {
   const field = (p: number, i: number) => buf[POSITIONS_AT + 4 * p + i];
   let p = Array.from({ length: POSITIONS }, (_, i) => i).findIndex((i) => field(i, 3) & 0xf0);
   if (p < 0) p = 0;
@@ -96,13 +97,13 @@ function walkSong(buf: Uint8Array): WalkedSong {
     const control = field(p, 2);
     order.push(...Array<number>(control < 0x80 ? control + 1 : 1).fill(positions.length));
     positions.push(walkPosition(buf, p));
-    if (control === CONTROL.stop) return { positions, order, restart: 0 };
+    if (control === CONTROL.stop) return { positions, order, restart: 0, places: [...firstAt.keys()] };
     if (control === CONTROL.loopPoint) loopPoint = p;
     if (control === CONTROL.loop && loopPoint >= 0) p = loopPoint;
     else if (control < 0x80 || control === CONTROL.loopPoint || control === CONTROL.loop) p = (p + 1) % POSITIONS;
     // 0xff ends the song and plays the position again; so does any control the player does not know, without an end
   }
-  return { positions, order, restart: firstAt.get(p)! };
+  return { positions, order, restart: firstAt.get(p)!, places: [...firstAt.keys()] };
 }
 
 /** Semitones the instrument of the sample set (smp.set) adds to a note; 0 for an instrument the set does not have. */

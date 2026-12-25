@@ -66,6 +66,12 @@ function walk(entries: Array<[number, number]>): { order: number[]; restart: num
   return { order, restart: 0 };
 }
 
+/** The position entries in play order: `at` is entry 0's file offset, `room` the entries the table holds, `restart` a place in the order. */
+export function earAcheOrder(buf: Uint8Array): { at: number; order: number[]; restart: number; room: number } | null {
+  const tables = readTables(buf);
+  return tables && { at: tables.positionAt, ...walk(tables.entries), room: tables.entries.length };
+}
+
 /** Byte offset of each grid pattern's position-entry second word (speed << 12 | last row), in pattern order. */
 export function earAcheSpeedOffsets(buf: Uint8Array): number[] {
   const tables = readTables(buf);

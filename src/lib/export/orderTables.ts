@@ -7,15 +7,26 @@
  * same pattern, so its tracks, transposes and speed stay exact; a pattern the file has no position for is refused.
  */
 import type { TrackerSong } from '@engine/TrackerReplayer';
+import { walkSunTronic } from '@engine/suntronic/SunTronicWalk';
+import { isAProSysModule, readSections } from '@lib/import/formats/AProSysParser';
 import { decodeDscModule, dscBlocks, dscSubsongEntries, encodeDscModule, type DscEntry } from '@lib/import/formats/DigitalSonixChromeModule';
 import { dnsPositionLists } from '@lib/import/formats/dynamicSynthesizerGrid';
+import { earAcheOrder } from '@lib/import/formats/EarAcheParser';
+import { locateFashionTrackerLayout } from '@lib/import/formats/FashionTrackerParser';
 import { locateHstSong } from '@lib/import/formats/JochenHippelSTModule';
 import { decodeJxsModule, JXS_ROWS, jxsPlayRange } from '@lib/import/formats/jxsGrid';
 import { JXS_SUBSONG_BYTES, jxsLayout } from '@lib/import/formats/jxsInstrument';
 import { identifyMarkII } from '@lib/import/formats/MarkIIParser';
+import { findTFMXMagic } from '@lib/import/formats/TFMXParser';
+import { layoutTables as mcmdTables, songEndBytes } from '@lib/import/formats/MCMDParser';
+import { isPierreAdaneFormat } from '@lib/import/formats/PierreAdaneParser';
 import { SmSong } from '@lib/import/formats/soundMasterGrid';
 import { encodeSoundMasterModule, type SmPosition } from '@lib/import/formats/SoundMasterModule';
+import { MARKER as SPEEDY_MARKER, findBase, parseSpeedySystemGrid } from '@lib/import/formats/SpeedySystemParser';
+import { parseSunTronicV13Score } from '@lib/import/formats/SunTronicV13';
+import { walkSong as walkSynthPack } from '@lib/import/formats/SynthPackParser';
 import { compressTfm, decompressTfm, hasSignature, V05, V13 } from '@lib/import/formats/TFMMusicMakerParser';
+import { thmPositions, thmTunes } from '@lib/import/formats/thomasHermannGrid';
 
 interface OrderTable {
   /** File offset of the first played position. */
@@ -585,6 +596,103 @@ export const ORDER_TABLES: Record<string, (b: Uint8Array, tune?: number) => Orde
       return out;
     }, l.shared ? 'another song in the file plays the same positions' : undefined);
   },
+  earAche: (b) => {
+    // Jump entries ($FFFF, target) link the positions; the new list is written from entry 0 on with one jump behind it.
+    const t = earAcheOrder(b);
+    if (!t || t.order.length === 0) return null;
+    const n = t.order.length;
+    return builtOrder(range(0, n), n, Math.min(255, t.room - 1), (order) => {
+      const out = b.slice();
+      order.forEach((p, i) => out.set(b.subarray(t.at + t.order[p] * 4, t.at + t.order[p] * 4 + 4), t.at + i * 4));
+      put16(out, t.at + order.length * 4, 0xffff);
+      put16(out, t.at + order.length * 4 + 2, Math.min(t.restart, order.length - 1));
+      return out;
+    });
+  },
+  pierreAdane: pierreAdaneTable,
+  fashionTracker: (b) => {
+    const l = locateFashionTrackerLayout(b);
+    if (!l) return null;
+    const patterns = highest(b, l.orderOff, l.songLength);
+    if (l.patternDataOff + patterns * 1024 > b.length) return null; // the importer leaves those positions out
+    return patternList(b, l.orderOff, l.songLength, l.songLength, patterns, (out, n) => put32(out, l.songLengthAt, n));
+  },
+  speedySystem: (b) => {
+    // Four pointer tables of 256 positions. The song ends at an end cell of voice 0: at the top of a position that is not
+    // shown, which moves behind the new order, or inside the last pattern, which then has to stay the last.
+    const base = findBase(b), grid = base < 0 ? null : parseSpeedySystemGrid(b, base);
+    if (!grid) return null;
+    const count = grid.patterns.length, inside = grid.patterns[count - 1].length < 16;
+    return builtOrder(range(0, count), count, inside ? 256 : 255, (order) => {
+      if (u32(b, base + order[0] * 4) !== SPEEDY_MARKER) return 'the player finds the song by the first position, which has to keep its pattern on voice 1';
+      if (inside && order.indexOf(count - 1) !== order.length - 1) return `pattern ${count - 1} ends the song and has to stay the last position`;
+      const out = b.slice(), list = inside || count > 255 ? order : [...order, count];
+      for (let v = 0; v < 4; v++) list.forEach((p, i) => out.set(b.subarray(base + v * 0x400 + p * 4, base + v * 0x400 + p * 4 + 4), base + v * 0x400 + i * 4));
+      return out;
+    });
+  },
+  thomasHermann: (b, tune = 0) => {
+    const tunes = thmTunes(b), t = tunes[tune];
+    if (!t) return null;
+    const places = thmPositions(t), n = places.length, fixed = tunes.length > 1;
+    const shared = tunes.some((x, i) => i !== tune && thmPositions(x).some((p) => places.includes(p)));
+    return builtOrder(range(0, n), n, fixed ? n : 256, (order) => {
+      if (fixed && order.length !== n) return `the player holds the length of this song, ${n} positions`;
+      const out = b.slice();
+      order.forEach((p, i) => {
+        const to = (t.start + i) & 0xff, from = places[p];
+        for (let v = 0; v < 4; v++) {
+          out.set(b.subarray(0x40 + (v * 256 + from) * 4, 0x44 + (v * 256 + from) * 4), 0x40 + (v * 256 + to) * 4);
+          out[0x1040 + v * 256 + to] = b[0x1040 + v * 256 + from];
+        }
+      });
+      if (!fixed) {
+        out[0x21] = t.start + order.length - 1;
+        if (((t.loop - t.start) & 0xff) >= order.length) out[0x20] = out[0x21];
+      }
+      // The modules with several songs are known by the end of their highest pattern.
+      return thmTunes(out).length === tunes.length ? out : 'the order leaves out the pattern that tells the player which module this is';
+    }, shared ? 'another song in the file plays the same positions' : undefined);
+  },
+  synthPack: synthPackTable,
+  aProSys: aProSysTable,
+  mcmd: (b) => {
+    // The importer shows the player's own song end row as one more pattern; the file does not hold it.
+    const m = mcmdTables(b);
+    if (!m) return null;
+    const songs = range(0, u16(b, 14)).map((i) => m.subsongs + i * 8);
+    const t = subSongTable(b, m.tracks, m.trackRows, songs, false, (out, added) => put16(out, 10, m.trackRows + added), { stride: 12, restart: 6, most: Math.floor(0x7fff / 12) });
+    if (!t) return null;
+    const n = t.loaded.length, rows = parallelLists(b, [t], t.loaded, n, t.most, false, (out, k) => { t.finish(out, k, (k - n) * 12); });
+    // A command above $7F keeps the instrument transpose of the position before.
+    const carried = range(0, n * 4).some((i) => b[t.at + i * 3 + 2] > 0x7f);
+    return builtOrder(range(0, n + 1), n + 1, t.most + 1, (order) => {
+      if (order.length < 2 || order.indexOf(n) !== order.length - 1) return `pattern ${n} is the end of the song and has to stay the last position`;
+      const out = rows.build!(order.slice(0, -1));
+      if (typeof out === 'string') return out;
+      // The end pattern can lie behind the list, in bytes a longer or shorter list moves.
+      const now = mcmdTables(out);
+      return now && same(songEndBytes(out, now), songEndBytes(b, m)) ? out : 'a list of this length moves other data into the pattern the player plays at the end of the song';
+    }, t.locked ?? (carried ? 'a position takes its instrument transpose from the position before' : undefined));
+  },
+  tfmx: tfmxTable,
+  sunTronic: (b, tune = 0) => {
+    // V1.3 only. The track pointers are relocated and the list ends at a long without relocation, so the end cannot move.
+    let score: ReturnType<typeof parseSunTronicV13Score>, played: number[];
+    try { score = parseSunTronicV13Score(b); played = walkSunTronic(score, { subsong: tune }).voices[0].map((g) => g.position); } catch { return null; }
+    const song = score.subsongs[tune];
+    if (!song) return null;
+    // The importer shows the positions the replayer walks.
+    const n = Math.max(-1, ...played.filter((p) => p < song.entries.length)) + 1;
+    if (n === 0) return null;
+    const at = score.h1FileOffset + song.sequenceOff, end = song.sequenceOff + song.entries.length * 0x14;
+    const shared = score.subsongs.some((s) => s !== song && s.sequenceOff < end && s.sequenceOff + s.entries.length * 0x14 > song.sequenceOff);
+    return {
+      at, stride: 0x14, loaded: range(0, n), patterns: n, most: n, fixed: true, record: (p) => b.subarray(at + p * 0x14, at + (p + 1) * 0x14),
+      locked: shared ? 'another song in the file plays the same positions' : undefined,
+      finish: (_out, k) => (k < n ? `the end of the list cannot move, so the order keeps ${n} positions` : undefined),
+    };
+  },
 };
 
 /**
@@ -647,6 +755,162 @@ function soundMasterTable(b: Uint8Array): OrderTable | null {
     const behind = m.positions.slice(fixed ? m.start + made.length : m.end);
     return encodeSoundMasterModule({ ...m, end: m.start + made.length, positions: [...m.positions.slice(0, m.start), ...made, ...behind] });
   }, m.end <= m.start ? 'the song runs over the end of the position list' : undefined);
+}
+
+/**
+ * Pierre Adane: four lists of track addresses back to back, the first ended by a zero word. A shorter order packs the lists,
+ * because the format is known by their equal distances; a longer one would move the tables behind them.
+ */
+function pierreAdaneTable(b: Uint8Array): OrderTable | null {
+  if (!isPierreAdaneFormat(b)) return null;
+  const lists = [0, 2, 4, 6].map((o) => u16(b, o));
+  let n = 0;
+  while (lists[0] + n * 2 + 1 < lists[1] && u16(b, lists[0] + n * 2) !== 0) n++;
+  if (n === 0 || lists.some((at, c) => at !== lists[0] + c * n * 2 + (c && 2))) return null;
+  // A track has to bring its own row length and to end on row 64, or the next position plays on from it.
+  const whole = (at: number): boolean => {
+    if (b[at] !== 0xff) return false;
+    let row = 0;
+    for (let length = 1; row < 64 && at + 4 <= b.length; at += 4, row += length) if (b[at] === 0xff) { length = Math.max(1, b[at + 1]); at += 2; }
+    return row === 64;
+  };
+  return builtOrder(range(0, n), n, n, (order) => {
+    const out = b.slice(), k = order.length;
+    lists.forEach((from, c) => {
+      const at = lists[0] + c * k * 2 + (c && 2);
+      put16(out, c * 2, at);
+      order.forEach((p, i) => put16(out, at + i * 2, u16(b, from + p * 2)));
+    });
+    put16(out, lists[0] + k * 2, 0);
+    return out;
+  }, lists.some((at) => range(0, n).some((p) => !whole(u16(b, at + p * 2)))) ? 'a track plays on into the next position' : undefined);
+}
+
+/**
+ * SynthPack: 64 positions of rows, line, control and voices. A control below $80 plays the position that many times more,
+ * $FD marks the loop point, $FC jumps to it, $FE stops and $FF plays the last position for ever.
+ */
+function synthPackTable(b: Uint8Array): OrderTable | null {
+  if (!tag(b, 0, 'OBISYNTHPACK') || u16(b, 0x50c) !== 0x0100) return null;
+  const at = 0x0c, { positions, order: loaded, restart, places } = walkSynthPack(b), start = places[0];
+  const marks = range(0, 64).filter((p) => b[at + p * 4 + 3] & 0xf0).length, stops = b[at + places[places.length - 1] * 4 + 2] === 0xfe;
+  return builtOrder(loaded, positions.length, 64 * 128, (order) => {
+    const last = order.length - 1, loop = stops ? -1 : Math.min(restart, last);
+    const list: Uint8Array[] = [];
+    for (let i = 0; i <= last;) {
+      let run = 1;
+      if (i !== loop) while (run < 128 && i + run < last && i + run !== loop && order[i + run] === order[i]) run++;
+      const from = b.slice(at + places[order[i]] * 4, at + places[order[i]] * 4 + 4);
+      from[2] = i === last ? (stops ? 0xfe : loop === last ? 0xff : 0xfc) : i === loop ? 0xfd : run - 1;
+      from[3] = (from[3] & 0x0f) | (i === 0 ? b[at + start * 4 + 3] & 0xf0 : 0);
+      list.push(from);
+      i += run;
+    }
+    if (start + list.length > 64) return `this file holds at most ${64 - start} positions, the order needs ${list.length}`;
+    const out = b.slice();
+    list.forEach((e, i) => out.set(e, at + (start + i) * 4));
+    return out;
+  }, marks > 1 ? 'the songs in the file share one position list' : undefined);
+}
+
+/**
+ * AProSys: the order is a program of two byte commands (play steps, repeat, jump, octave, speed, filter). It is written again
+ * as steps with their octave, speed and filter, ended the way the loaded one ends.
+ */
+function aProSysTable(b: Uint8Array): OrderTable | null {
+  if (!isAProSysModule(b)) return null;
+  const [list, stepData] = readSections(b)!, steps = Math.floor(stepData.len / 26), entries = list.len >> 1;
+  interface Played { step: number; state: number[][] }
+  const EMPTY = [[0x80, 0], [0xa0, 0], [0xc0, 0]];
+  const patterns: { step: number; octave: number; first: number }[] = range(0, steps).map((step) => ({ step, octave: -1, first: -1 }));
+  const played: Played[] = [], loaded: number[] = [], placeOf = new Map<number, number>();
+  let state = EMPTY, left = -1, loop = -1, jump = 0x60;
+  for (let pos = 0, guard = 0; pos < entries && guard < 4096; guard++) {
+    const b0 = b[list.at + pos * 2], b1 = b[list.at + pos * 2 + 1], command = b0 & 0xe0;
+    if (!placeOf.has(pos)) placeOf.set(pos, loaded.length);
+    if (command === 0) break;
+    if (command === 0x20) for (let step = b1; step < Math.min(steps, b1 + (b0 & 0x1f)); step++) {
+      const octave = state[0][1] & 0x3f;
+      if (patterns[step].octave < 0) patterns[step].octave = octave;
+      let p = patterns[step].octave === octave ? step : patterns.findIndex((x, i) => i >= steps && x.step === step && x.octave === octave);
+      if (p < 0) p = patterns.push({ step, octave, first: -1 }) - 1;
+      if (patterns[p].first < 0) patterns[p].first = loaded.length;
+      played.push({ step, state });
+      loaded.push(p);
+    }
+    if (command === 0x40) {
+      if (left < 0) left = b0 & 0x1f;
+      left = (left - 1) & 0xff;
+      if (left !== 0) { pos = (pos + b1) & 0xff; continue; }
+      left = -1;
+    }
+    if (command === 0x60) {
+      pos = (pos + b1) & 0xff;
+      const place = placeOf.get(pos);
+      if (place === undefined) continue;
+      [loop, jump] = [place, b0];
+      break;
+    }
+    if (command >= 0x80 && command <= 0xc0) state = state.map((x, i) => (0x80 + i * 0x20 === command ? [b0, b1] : x));
+    pos++;
+  }
+  return builtOrder(loaded, patterns.length, 4096, (order) => {
+    const silent = order.find((p) => patterns[p].first < 0);
+    if (silent !== undefined) return `the file has no position that plays pattern ${silent}`;
+    const out: number[][] = [], back = loop < 0 ? -1 : Math.min(loop, order.length - 1);
+    let now: number[][] = EMPTY, target = 0;
+    for (let i = 0; i < order.length;) {
+      const { step, state: wanted } = played[patterns[order[i]].first];
+      if (step > 255) return `step ${step} plays only behind step 255`;
+      if (i === back) target = out.length;
+      wanted.forEach((c, k) => { if (i === back ? c !== EMPTY[k] || now[k] !== c : now[k] !== c) out.push(c); });
+      now = wanted;
+      let run = 1;
+      for (; run < 31 && i + run < order.length && i + run !== back; run++) {
+        const next = played[patterns[order[i + run]].first];
+        if (next.step !== step + run || next.state.some((c, k) => c !== wanted[k])) break;
+      }
+      out.push([0x20 | run, step]);
+      i += run;
+    }
+    if (back >= 0 && out.length - target > 128) return 'the song cannot jump back so far';
+    out.push(back < 0 ? [0, 0] : [jump, (target - out.length) & 0xff]);
+    if (out.length > 256) return `this file holds at most 256 order commands, the order needs ${out.length}`;
+    const file = new Uint8Array(b.length - list.len + out.length * 2);
+    file.set(b.subarray(0, list.at));
+    put32(file, list.at - 4, out.length * 2);
+    file.set(out.flat(), list.at);
+    file.set(b.subarray(list.at + list.len), list.at + out.length * 2);
+    return file;
+  });
+}
+
+/**
+ * TFMX: 32 song slots of first and last track step, 16 bytes a step. The steps are written in place: the replayer reads 512
+ * steps and other songs follow, so none can be added. A stop line ($EFFE 0000) moves up behind a shorter order.
+ */
+function tfmxTable(b: Uint8Array, tune = 0): OrderTable | null {
+  if (findTFMXMagic(b) !== 0 || tune > 31) return null;
+  const steps = u32(b, 0x1d0) || 0x800, first = u16(b, 0x100 + tune * 2), last = u16(b, 0x140 + tune * 2);
+  const valid = (from: number, to: number): boolean => from <= to && to < 512 && steps + (to + 1) * 16 <= b.length;
+  if (!valid(first, last)) return null;
+  const line = (i: number): number => steps + (first + i) * 16, command = (i: number): number => (u16(b, line(i)) === 0xeffe ? u16(b, line(i) + 2) : -1);
+  const all = range(0, last - first + 1), stop = all.find((i) => command(i) === 0), n = stop ?? all.length;
+  if (n === 0) return null;
+  // A jump plays steps again, and the grid can show such a pass as patterns of its own: the positions are not the steps.
+  if (all.slice(0, n).some((i) => command(i) === 1)) return null;
+  const why = all.slice(0, n).some((i) => command(i) < 0 && range(0, 8).some((c) => b[line(i) + c * 2] === 0x80)) ? 'a position plays on a pattern of the position before'
+    : range(0, 32).some((s) => {
+        const [from, to] = [u16(b, 0x100 + s * 2), u16(b, 0x140 + s * 2)];
+        return s !== tune && valid(from, to) && from <= last && to >= first;
+      }) ? 'another song in the file plays the same positions' : undefined;
+  return {
+    at: line(0), stride: 16, loaded: range(0, n), patterns: n, most: n, fixed: true, locked: why, record: (p) => b.subarray(line(p), line(p + 1)),
+    finish: (out, k) => {
+      if (stop === undefined) put16(out, 0x140 + tune * 2, first + k - 1);
+      else out.set(b.subarray(line(stop), line(stop + 1)), line(k));
+    },
+  };
 }
 
 /** OctaMED MMD0, MMD1 and MMDC: a length word and 256 pattern numbers behind the 63 instruments. MMD2 and MMD3 keep section lists. */
