@@ -73,3 +73,7 @@ export function diffWrites(want: BusWrite[][], got: BusWrite[][]): { diffs: numb
   }
   return { diffs, first };
 }
+
+/** Console frame that shows a write at `sample` (`perFrame` samples per frame). A write exactly between two frames belongs to the
+ *  earlier one, as in tickAtFrame and the player (64 Hz on the 50 Hz player: tick 16 = sample 11025 = frame 12.5, shown on 12). */
+export const frameOfSample = (sample: number, perFrame: number): number => Math.ceil(sample / perFrame - 0.5);

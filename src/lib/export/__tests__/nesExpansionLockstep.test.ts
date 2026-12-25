@@ -138,7 +138,12 @@ async function compare(rel: string, chip: Chip, seconds: number): Promise<Result
   // The driver bends an N163 note in steps of 16 x channels register units (envelope unit << pitch shift, 18-bit register), 16 / wave
   // length in `pitch`: within half a step it plays the nearest pitch it has (channel 6 frames 4103-4111, 02FF to the floor: 0.31 for 0.28).
   const differs = (a: { pitch: number; tone: string }, b: { pitch: number }): boolean => chip === 'n163'
-    ? Math.abs(1200 * Math.log2(b.pitch / a.pitch)) > 3 && Math.abs(b.pitch - a.pitch) > 8 / a.tone.length : a.pitch !== b.pitch;
+    ? Math.abs(1200 * Math.log2(b.pitch / a.pitch)) > 3 && Math.abs(b.pitch - a.pitch) > 8 / a.tone.length
+    : chip === 'vrc7' && song.pal ? Math.abs(1200 * Math.log2(b.pitch / a.pitch)) > 10 && Math.abs(b.pitch - a.pitch) > 5 : a.pitch !== b.pitch;
+  // Furnace clocks a PAL VRC7 at 3546895 Hz (opll.cpp setFlags, clockSel 1), the cartridge has its own 3579545 Hz crystal: compare the
+  // sound in the cartridge's units, not the register. F-number rounding then leaves up to 10 cents; the driver bends in steps of 8 F-number units,
+  // so a falling drum plays the nearest step (4 units, plus half a unit of rounding on each side).
+  if (chip === 'vrc7' && song.pal) for (const f of want) for (const v of f) if (v) v.pitch *= 3546895 / 3579545;
   const on = (v: Voice[][]): number => v.findIndex((f) => f.some(Boolean));
   const lag = on(got) - on(want);
   const wantTicks = voices(chip, chip === 'n163' ? mergeN163(tickRef, n163ChannelsOf(m).furnace) : tickRef, channels);
@@ -179,6 +184,9 @@ const SONGS: Array<[string, Chip, number]> = [
   ['furnace/nes/oby1_ingame.fur', 'vrc6', 230],
   ['furnace/nes/Famitune1.fur', 'vrc6', 230],
   ['furnace/nes/Rise_against_the_ashes_to_the_new_dawn.fur', 'vrc6', 475],
+  ['furnace/nes/going_up_a_step_at_time.fur', 'vrc6', 110],
+  ['furnace/nes/sweatsmile_bossfight.fur', 'vrc6', 80],
+  ['../../../third-party/furnace-master/demos/nes/delarosamazapan.fur', 'vrc7', 300],
 ];
 
 describe('song ticks against console frames at 56 Hz', () => {
@@ -244,6 +252,20 @@ describe.skipIf(!fs.existsSync(MESEN))('NES cartridge expansion chips against th
     expect(res.channels.map((c) => [c.onOff, c.vol, c.tone])).toEqual(Array(6).fill([0, 0, 0]));
     // The driver bends in steps of 8 F-number units: a slide frame may be one step off.
     expect(Math.max(...res.channels.map((c) => c.cents))).toBeLessThanOrEqual(10);
+  }, 300000);
+  // Furnace resumes the looping octave arpeggio when an E1/E2 slide arrives; the ROM stayed an octave low (frame 1419).
+  it('resumes the arpeggio when a VRC6 slide arrives (going_up_a_step_at_time)', async () => {
+    const res = await compare('furnace/nes/going_up_a_step_at_time.fur', 'vrc6', 60);
+    expect(res.channels[0].sounding).toBeGreaterThan(300);
+    expect(res.channels.map((c) => [c.onOff, c.vol, c.tone])).toEqual(Array(3).fill([0, 0, 0]));
+    // The player slides in equal period steps: a slide frame may be a few periods off.
+    expect(Math.max(...res.channels.map((c) => c.cents))).toBeLessThanOrEqual(20);
+  }, 300000);
+  // The drums fall by a looped pitch macro of -306 per tick; the raw steps ran the 16-bit frequency past 0 and wrapped it to the top.
+  it.skipIf(!fs.existsSync(path.join(repoRoot, 'third-party/furnace-master/demos/nes/delarosamazapan.fur')))('lets a falling VRC7 drum end at the bottom (delarosamazapan, PAL)', async () => {
+    const res = await compare('../../../third-party/furnace-master/demos/nes/delarosamazapan.fur', 'vrc7', 135);
+    expect(res.channels[4].sounding).toBeGreaterThan(300);
+    expect(res.channels.map((c) => [c.onOff, c.wrong])).toEqual(Array(6).fill([0, 0]));
   }, 300000);
   it('plays the first tick of a song again on the second play (smashtv)', async () => {
     const play = async (): Promise<number[][]> => (await captureBatches('furnace/nes/smashtv.fur', 1)).batches.slice(0, 8).map((b) => Array.from(b.pairs));

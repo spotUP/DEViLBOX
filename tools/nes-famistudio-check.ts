@@ -23,7 +23,7 @@ import { buildNsfe } from '../src/lib/export/nes/nsfe';
 import { buildFamistudioFds } from '../src/lib/export/nes/fdsDisk';
 import { withAy } from '../src/lib/export/nes/__tests__/s5bFixture';
 import { withN163 } from '../src/lib/export/nes/__tests__/n163Fixture';
-import { APU_RANGES, mesen } from '../src/lib/export/__tests__/nesMesenHarness';
+import { APU_RANGES, frameOfSample, mesen } from '../src/lib/export/__tests__/nesMesenHarness';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const SONGS = process.argv.includes('--songs') ? path.resolve(process.argv[process.argv.indexOf('--songs') + 1]) : path.join(ROOT, 'public/data/songs/furnace/nes');
@@ -96,12 +96,11 @@ function furnaceTicks(furPath: string, romHz: number, ticks: number, ay?: Array<
     // there for a loopable sample (loopStart..loopEnd). That is the sample looping, not a note start (nes.cpp and the ROM loop in place).
     const streamRate: number[] = [], passEnd: Array<number | undefined> = [];
     const perTick = 44100 / romHz; // bin by NES frame (60 Hz, PAL player 50 Hz) (the ROM's time base), not by Furnace tick: a 50/56 Hz song's ticks are not frames
-    // A write exactly between two frames goes to the earlier one, as in tickAtFrame (64 Hz on the 50 Hz player: tick 16 = sample 11025 = frame 12.5).
     while (i < b.length) {
       const c = b[i];
       if (c === 0x66) break;
-      if (c === 0xb4) { const t = Math.ceil(sample / perTick - 0.5); if (t >= ticks) break; const a = b[i + 1]; if (a < 0x20) out[t].push([0x4000 + a, b[i + 2]]); else if (fds && a < 0x80) (fds[t] ??= []).push([fdsVgmAddr(a), b[i + 2]]); i += 3; }
-      else if (c === 0xa0) { const t = Math.ceil(sample / perTick - 0.5); if (ay && t < ticks && !(b[i + 1] & 0x80)) (ay[t] ??= []).push([b[i + 1] & 0x0f, b[i + 2]]); i += 3; } // AY8910 rr dd (bit 7 = second chip)
+      if (c === 0xb4) { const t = frameOfSample(sample, perTick); if (t >= ticks) break; const a = b[i + 1]; if (a < 0x20) out[t].push([0x4000 + a, b[i + 2]]); else if (fds && a < 0x80) (fds[t] ??= []).push([fdsVgmAddr(a), b[i + 2]]); i += 3; }
+      else if (c === 0xa0) { const t = frameOfSample(sample, perTick); if (ay && t < ticks && !(b[i + 1] & 0x80)) (ay[t] ??= []).push([b[i + 1] & 0x0f, b[i + 2]]); i += 3; } // AY8910 rr dd (bit 7 = second chip)
       else if (c === 0x61) { sample += b.readUInt16LE(i + 1); i += 3; }
       else if (c === 0x62) { sample += 735; i++; }
       else if (c === 0x63) { sample += 882; i++; }
@@ -109,13 +108,13 @@ function furnaceTicks(furPath: string, romHz: number, ticks: number, ay?: Array<
       else if (c === 0x67) {
         // 0xC2 = NES APU RAM write (vgmOps.cpp: whole DPCM bank at $C000, on reset and each bank switch): pseudo write $401A = block index.
         if (b[i + 2] < 0x40) { const L = (dacBlocks[b[i + 2]] ??= []), last = L[L.length - 1]; L.push([last ? last[0] + last[1] : 0, b.readUInt32LE(i + 3) & 0x7fffffff]); }
-        if (b[i + 2] === 0xc2) { const t = Math.ceil(sample / perTick - 0.5); refDpcmBlocks.push({ addr: b.readUInt16LE(i + 7), data: b.subarray(i + 9, i + 7 + (b.readUInt32LE(i + 3) & 0x7fffffff)) }); if (t < ticks) out[t].push([0x401a, refDpcmBlocks.length - 1]); }
+        if (b[i + 2] === 0xc2) { const t = frameOfSample(sample, perTick); refDpcmBlocks.push({ addr: b.readUInt16LE(i + 7), data: b.subarray(i + 9, i + 7 + (b.readUInt32LE(i + 3) & 0x7fffffff)) }); if (t < ticks) out[t].push([0x401a, refDpcmBlocks.length - 1]); }
         i += 7 + b.readUInt32LE(i + 3);
       }
       else if (c === 0x68) i += 12;
       else if (c >= 0x90 && c <= 0x95) {
         // DAC stream = Furnace PCM mode ($4011 sample stream, dpcmMode=false): start (93/95) and stop (94) binned as pseudo writes $4018/$4019.
-        const t = Math.ceil(sample / perTick - 0.5), sid = b[i + 1];
+        const t = frameOfSample(sample, perTick), sid = b[i + 1];
         if (c === 0x91) streamType[sid] = b[i + 2];
         if (c === 0x92) streamRate[sid] = b.readUInt32LE(i + 2);
         if (c === 0x95) streamSpan[sid] = dacBlocks[streamType[sid]]?.[b.readUInt16LE(i + 2)];

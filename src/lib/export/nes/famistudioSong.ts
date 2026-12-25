@@ -1279,7 +1279,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     let pendCut = -1; // frame of a pending ECxx cut on this channel, -1 none
     let legatoOn = false; // EAxx, read by oneTickCut only
     let dpcmHeld = 0; // DPCM: note byte of the last sample started (0Cxx restarts it), 0 after a note off
-    let curInsIdx = -1, curNote = 0, vibXY = 0, vibOn = -1, flatOn = false, slideEnv = -1, envFine = 0, envFp = 0, envCarry = 0, ovr: { vals: number[]; loop: number; rel: boolean; at: number; base: number } | null = null, arpXY = 0, arpOn = -1, keyOff = false, noteArp: number[] | null = null, insArp: { vals: number[]; loop: number } | null = null, insArpAt = 0, fineRaw = 128, fineSent = 0, pmAt: { frame: number; ph: number } | null = null;
+    let curInsIdx = -1, curNote = 0, vibXY = 0, vibOn = -1, flatOn = false, slideEnv = -1, envFine = 0, envFp = 0, envCarry = 0, ovr: { vals: number[]; loop: number; rel: boolean; at: number; base: number } | null = null, arpXY = 0, arpOn = -1, arpResumed = new Set<number>(), keyOff = false, noteArp: number[] | null = null, insArp: { vals: number[]; loop: number } | null = null, insArpAt = 0, fineRaw = 128, fineSent = 0, pmAt: { frame: number; ph: number } | null = null;
     // Furnace 01xx/02xx is channel state (playback.cpp portaSpeed): it keeps sliding every new note until x00, another
     // slide effect, or the slide reaching its target (note 0 / 179, targetResetsSlides).
     let heldSlide: [number, number] | null = null;
@@ -1958,6 +1958,19 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 else if (portaU) { pidSlideTo = n; noAttack = true; tail.push(0x43); }
               }
             }
+            // VRC7 / N163 waves the same way: the raw macro went into the frequency register, and a falling drum (-306 per tick, looped) ran past
+            // 0 and wrapped to the top (delarosamazapan FM5 frame 5952). The fine pitch F goes out on its own, the envelope holds the rest.
+            // shortcut: 01xx / 02xx (and a slide pitchFxFree refuses) under the macro keep the slide envelope alone; merge when a song shows it.
+            if (expWave && (!slideFx || !slideVal || slideU || portaU)) {
+              const pm = curIns?.macros.find((mc) => mc.code === MACRO_PITCH && mc.length > 0);
+              if (pm) {
+                const fp = fineRaw - 128, F = expOffsetOf(src || 46, fp);
+                const arpF = arpXY !== 0 ? arp00() : n > 0 && !porta && insArp?.vals.some((v) => v !== 0) ? insArp : null;
+                pid = mergedPitchPid(pm, arpF, (kn, u) => expOffsetOf(kn, u + fp) - F, src, slideU ?? portaU, cont); pidBase = cont?.prev ?? 0;
+                if (slideU) pidSlideTo = slTo;
+                else if (portaU) { pidSlideTo = n; noAttack = true; tail.push(0x43); }
+              }
+            }
             if (linear && tonal) {
               const pm = curIns?.macros.find((mc) => mc.code === MACRO_PITCH && mc.length > 0);
               if (pm) {
@@ -2075,8 +2088,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           // 03xx and E1xy/E2xy (y > 0) set inPorta too (playback.cpp 0xe1/0xe2 PRE_PORTA): infinity_lp0 pulse2 frame 1755,
           // E2C3 under Lead 2 arp [-1 0] played note 40 on the attack (369, Furnace 348). NEW_ARP_STRAT (linear pitch without
           // oldArpStrategy) runs handleArp regardless of inPorta (nes.cpp:315), so the override is off there.
-          // shortcut: the override holds to the next note; a looping instrument arp that Furnace resumes when the porta
-          // reaches its target stays flat. Upgrade if a song shows it.
+          // An E1/E2 hands the arp back on the tick it reaches its target (portaResume below).
+          // shortcut: under a 03xx the override holds to the next note. Upgrade if a song shows it.
           const newArpStrat = !!m.compatFlags?.linearPitch && !m.compatFlags?.oldArpStrategy;
           // An E1/E2 that reaches its target on the row tick (nes.cpp:665-681 NOTE_PORTA moves baseFreq x*4 periods, then
           // clears inPorta on arrival; playback.cpp:2547 runs it on the first tick) hands the arp back at once: the dispatch
@@ -2087,7 +2100,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // A held 01/02 on a note row: playback.cpp sends PRE_PORTA with the note, so nes.cpp:324 skips the arp macro there
             // too (Future_Re-ference pulse2 frame 9217: A-4 under a held 02 40 and arp [12 12 0 0] plays 126 + 64, not 63 + 64).
             || (arpXY === 0 && !!insArp && !newArpStrat && n > 0 && !!heldSlide && (slideFx === 0x01 || slideFx === 0x02) && slideVal > 0);
-          if (ch !== DPCM_CH && (fxChanged || n > 0 || porta)) {
+          if (ch !== DPCM_CH && (fxChanged || n > 0 || porta) && !(n === 0 && !porta && arpXY === 0 && arpResumed.has(arpOn))) {
             const a00 = arpXY !== 0 ? arp00() : null;
             const env = a00 ? encodeEnvelope(a00.vals, a00.loop, -1, 'arp') : porta ? encodeEnvelope([0], 0, -1, 'arp') : noteArp;
             if (env) { const id = envId(env); if (arpOn !== id) ops.push(0x4b, { env: id }); arpOn = id; }
@@ -2274,6 +2287,17 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // vibrato envelope if a song needs that.
             // A FamiStudio 0x50 slide stops on its target note period; Furnace's non-linear 01/02 does not (Future_Re-ference
             // triangle frame 3026: 02 30 159 -> 303, the 0x50 slide to the nearest note stopped at 301), so it takes the envelope.
+            // E1/E2 under an instrument arp: nes.cpp / vrc6.cpp NOTE_PORTA clears inPorta on the target, and the arp macro, which kept
+            // counting, sets baseFreq again on that same tick (going_up_a_step_at_time VRC6 pulse 1 frame 1419: Furnace 213, 427 sent).
+            const insArpStep = (i: number): number => { const a = insArp!, L = a.vals.length; return a.vals[i < L ? i : a.loop >= 0 ? a.loop + ((i - a.loop) % (L - a.loop)) : L - 1]; };
+            const portaArpK = n > 0 ? 0 : seq[ri].frame - insArpAt;
+            let portaResume = -1; // frames from the row to the arrival, -1 = no arp to resume
+            if (porta && (slideFx === 0xe1 || slideFx === 0xe2) && to !== from && slideVal >> 4 && !(delay > 0) && insArp?.vals.some((v) => v !== 0)) {
+              const [perTickU, dist] = linear ? [units, totalUnits] : [(slideVal >> 4) * 4, Math.abs(pFrom(from) - pFrom(to))];
+              const ticks = Math.ceil(dist / perTickU - 1e-9) - (m.compatFlags?.noSlidesOnFirstTick ? 0 : 1);
+              portaResume = 0;
+              while (portaResume < 240 && tickAtFrame(portaResume, macroRate, rowPhase(ri)) < ticks) portaResume++;
+            }
             const curveMiss = nonLinSlide || linear && to !== from && mag > 0 && (expWave || Math.abs(to - from) > 2 || mag > 127.5 || curveErr > 0);
             // The engine zeroes a relative pitch envelope's running offset only on a note attack (famistudio_do_note_attack
             // @reset_pitch_env); 0x49, 0x4a and a 0x43 note keep it. envCarry models that running offset: a slide envelope on
@@ -2402,7 +2426,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 // as the period 0 clamp.
                 const o = nonLinSlide
                   ? raw - (fineRaw - 128) + (slideFx === 0x02 ? u : -u) - base
-                  : furAt(u, vibAt(tickAtFrame(f, macroRate, rowPh) + 1)) - base;
+                  // after an E1/E2 arrives, the resumed instrument arp plays through the envelope (the arp override stays flat)
+                  : furAt(portaResume >= 0 && f >= portaResume ? u + (to > from ? 128 : -128) * insArpStep(portaArpK + f) : u, vibAt(tickAtFrame(f, macroRate, rowPh) + 1)) - base;
                 // Furnace clamps the period to 0..2047 (nes.cpp) and holds it there; the envelope ends on the clamped offset and
                 // its held last value plays the rest (Rise triangle frame 1152: 02xx 241 -> 2047; dropping the envelope here
                 // played a 0x50 slide, +64 per frame). Steps past +-63 go out wide (encodeEnvelope).
@@ -2447,6 +2472,15 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // cancel the engine's running offset with a one-step envelope (Future_Re-ference pulse2 frames 9218-9219: 63, 126).
             // shortcut: only a slide played as an envelope; a 0x50 slide under the override keeps the flat arp.
             const arpK = seq[ri].frame - insArpAt;
+            // The 0x50 slide decays to the target note, so the arp goes on top of it from the arrival frame.
+            if (!envTo && portaResume >= 0 && portaResume < slideFrames(ri)) {
+              const a = insArp!, L = a.vals.length, k0 = portaArpK + portaResume;
+              const pre = Math.max(0, (a.loop >= 0 ? a.loop : L - 1) - k0), cyc = a.loop >= 0 ? L - a.loop : 1;
+              if (portaResume + pre + cyc <= 240) {
+                ops.push(0x4b, { env: arpOn = envId(encodeEnvelope([...Array<number>(portaResume).fill(0), ...Array.from({ length: pre + cyc }, (_, i) => insArpStep(k0 + i))], portaResume + pre, -1, 'arp')) });
+                arpResumed.add(arpOn);
+              }
+            }
             if (!envTo && vibOn >= 0 && vibOn === slideEnv && !vibHold.has(ri) && n === 0 && (slideFx === 0x01 || slideFx === 0x02) && arpXY === 0
               && insArp && insArp.vals.length > 0 && (insArp.loop >= 0 || arpK < insArp.vals.length) && arpOn === envId(encodeEnvelope([0], 0, -1, 'arp'))) {
               const a = insArp, L = a.vals.length, pre = Math.max(0, (a.loop >= 0 ? a.loop : L - 1) - arpK), cyc = a.loop >= 0 ? L - a.loop : 1;
