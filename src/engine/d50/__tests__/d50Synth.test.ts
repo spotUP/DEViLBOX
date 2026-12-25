@@ -93,6 +93,25 @@ describe('D50Synth', () => {
     expect([(message.ic30 as Uint8Array)[0], (message.ic30 as Uint8Array).length, (message.ic29 as Uint8Array)[0]]).toEqual([1, 524288, 0]);
   });
 
+  it('Key Transpose moves the keys, and a held key is let go where it started', async () => {
+    const { synth } = await start({ transpose: 12 });
+    sent.length = 0;
+    synth.triggerAttack('C4');
+    synth.setParam('transpose', 0);
+    synth.triggerRelease('C4');
+    await settle();
+    const [on, off] = [sent.find((m) => m.type === 'noteOn')!, sent.find((m) => m.type === 'noteOff')!];
+    expect([on.note, off.note]).toEqual([72, 72]);
+  });
+
+  it('bender, modulation, aftertouch and hold of a stored song reach the engine', async () => {
+    await start({ bend: -64, modulation: 90, aftertouch: 50, hold: 1 });
+    await settle();
+    expect(sent.filter((m) => ['bend', 'modWheel', 'aftertouch', 'sustain'].includes(m.type))).toEqual([
+      { type: 'bend', value: -1 }, { type: 'modWheel', value: 90 / 127 }, { type: 'aftertouch', value: 50 / 127 }, { type: 'sustain', on: true },
+    ]);
+  });
+
   it('disposed while loading, it makes no worklet', async () => {
     const synth = new D50Synth();
     synth.dispose();

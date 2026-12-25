@@ -1151,7 +1151,7 @@ function sendDirectToSynth(instrumentId: number, param: string, value: number): 
  */
 function buildNestedUpdate(
   path: string,
-  value: number | boolean | string,
+  value: number | boolean | string | Record<string, unknown>,
   instrument: Record<string, unknown>
 ): Record<string, unknown> {
   const parts = path.split('.');

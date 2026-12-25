@@ -11,9 +11,12 @@ import {
 } from '../../types/instrument/defaults';
 import type { InstrumentConfig } from '../../types/instrument';
 import { FM_KNOB_FIELDS, fmOperatorKnob, type FmKnobField } from '../../lib/furnace/fmOperatorModel';
+import { d50WithOldKnob } from '../../engine/d50/d50Patch';
+import { D50_PARAMS, D50_PLAYING, d50ValueAt } from '../../engine/d50/d50Params';
 import { furnaceEditorChipType } from '../../lib/furnace/furnaceEditorChipType';
 
-type Stored = number | boolean | string;
+/** An object only where one knob sets several keys of a block. */
+type Stored = number | boolean | string | Record<string, unknown>;
 export interface StoredKnobRoute {
   path: string;
   /** The value to store for a 0-1 turn; `stored` is what the instrument holds now. */
@@ -140,6 +143,9 @@ export const STORED_KNOB_ROUTES: Entry[] = [
   ]),
   ...rows('startrekker', 'startrekkerAM', whole, [['waveform', 0, 3], ['attackTarget', -256, 256], ['attackRate', 0, 256], ['decayTarget', -256, 256], ['decayRate', 0, 256], ['sustainCount', 0, 999], ['releaseRate', 0, 256], ['vibratoAmplitude', -256, 256, 'vibAmplitude'], ['attack2Target', -256, 256], ['attack2Rate', 0, 256], ['vibratoFreqStep', -256, 256, 'vibFreqStep'], ['periodShift', 0, 15]]),
   ...rows('gtultra', 'gtUltra', whole, [['firstwave', 0, 255], ['vibdelay', 0, 255], ['gatetimer', 0, 255]]),
+  // Every value of the D-50's table. The three older ids set one value in all four partials or both tones.
+  ...[...D50_PARAMS, ...D50_PLAYING].map((p): Entry => [`d50.${p.id}`, { path: `parameters.${p.key}`, valueAt: (turn) => d50ValueAt(p, turn), storeOnly: true }]),
+  ...['cutoff', 'resonance', 'chorus'].map((key): Entry => [`d50.${key}`, { path: 'parameters', valueAt: (turn, stored) => d50WithOldKnob(stored, key, turn), storeOnly: true }]),
   // One byte holds attack and decay, one sustain and release
   ['gtultra.attack', { path: 'gtUltra.ad', valueAt: nibble(4), storeOnly: true }],
   ['gtultra.decay', { path: 'gtUltra.ad', valueAt: nibble(0), storeOnly: true }],

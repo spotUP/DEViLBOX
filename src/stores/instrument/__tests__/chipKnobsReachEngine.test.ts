@@ -56,7 +56,7 @@ const config = (synthType: SynthType, parameters: Record<string, unknown>) =>
 
 beforeEach(() => { sent.length = 0; invalidated.length = 0; });
 
-const PANELS = [['MAMETR707', 13], ['CZ101', 11], ['D50', 9]] as const;
+const PANELS = [['MAMETR707', 13], ['CZ101', 11], ['D50', 319]] as const;
 
 describe.each(PANELS)('%s panel', (synthType, count) => {
   it(`has the ${count} knobs this test covers`, () => {

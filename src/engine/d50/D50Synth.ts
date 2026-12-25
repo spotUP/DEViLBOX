@@ -90,16 +90,24 @@ export class D50Synth implements DevilboxSynth {
     else afterVoiceSetup(this.initPromise, () => this.ready, action);
   }
 
+  /** Key Transpose in semitones, and the key each played note was sent as. */
+  private transpose = 0;
+  private soundingKeys = new Map<number, number>();
+
   // `time` (AudioContext seconds) travels with the note: the worklet holds a note sent ahead until its frame.
   triggerAttack(note: string | number, time?: number, velocity = 0.8): void {
-    const key = toMidi(note);
+    const played = toMidi(note);
+    const key = Math.max(0, Math.min(127, played + this.transpose));
+    this.soundingKeys.set(played, key);
     this.whenReady(() => this.send({
       type: 'noteOn', note: key, velocity: Math.max(1, Math.min(127, Math.round(velocity * 127))), time,
     }));
   }
 
   triggerRelease(note: string | number, time?: number): void {
-    const key = toMidi(note);
+    // The key as it was sent: Key Transpose may have moved since
+    const played = toMidi(note);
+    const key = this.soundingKeys.get(played) ?? Math.max(0, Math.min(127, played + this.transpose));
     this.whenReady(() => this.send({ type: 'noteOff', note: key, time }));
   }
 
@@ -128,9 +136,14 @@ export class D50Synth implements DevilboxSynth {
     this.send({ type: 'setByte', position, value });
   }
 
-  /** `volume`, a patch byte (`b0` to `b447`), or a knob of an older song (d50Patch.ts). */
+  /** `volume`, a playing control (D50_PLAYING), a patch byte (`b0` to `b447`), or a knob of an older song (d50Patch.ts). */
   setParam(key: string, value: number): void {
     if (key === 'volume') this.panelVolume.gain.setValueAtTime(value, this.panelVolume.context.currentTime);
+    else if (key === 'transpose') this.transpose = Math.round(value);
+    else if (key === 'bend') this.whenReady(() => this.pitchBend(value / 64));
+    else if (key === 'modulation') this.whenReady(() => this.midiIn(0xB0, 1, value));
+    else if (key === 'aftertouch') this.whenReady(() => this.midiIn(0xD0, value, 0));
+    else if (key === 'hold') this.whenReady(() => this.midiIn(0xB0, 64, value > 0 ? 127 : 0));
     else for (const [position, byte] of d50ByteWrites(key, value)) this.setByte(position, byte);
   }
 

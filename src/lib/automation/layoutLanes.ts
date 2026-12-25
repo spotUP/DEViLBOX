@@ -62,7 +62,7 @@ export function knobLaneRefusal(synthType: string, path: string): string | null 
 /** Where a panel control keeps its value, and that value for a 0-1 turn. `stored` is the value it replaces: its kind stays. */
 export interface PanelControlValue {
   path: string;
-  valueAt: (turn: number, stored: unknown) => number | boolean | string;
+  valueAt: (turn: number, stored: unknown) => number | boolean | string | Record<string, unknown>;
 }
 
 /** The panel control with this key, or undefined when the panel the synth shows has none. */

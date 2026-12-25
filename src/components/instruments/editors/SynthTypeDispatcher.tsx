@@ -140,6 +140,7 @@ const V2Controls = lazy(() => import('../controls/V2Controls').then(m => ({ defa
 const V2SpeechControls = lazy(() => import('../controls/V2SpeechControls').then(m => ({ default: m.V2SpeechControls })));
 const NarratorControls = lazy(() => import('../controls/NarratorControls').then(m => ({ default: m.NarratorControls })));
 const SAMControls = lazy(() => import('../controls/SAMControls').then(m => ({ default: m.SAMControls })));
+const D50Controls = lazy(() => import('../controls/D50Controls').then(m => ({ default: m.D50Controls })));
 const PinkTromboneControls = lazy(() => import('../controls/PinkTromboneControls').then(m => ({ default: m.PinkTromboneControls })));
 const DECtalkControls = lazy(() => import('../controls/DECtalkControls').then(m => ({ default: m.DECtalkControls })));
 const ReBirth808Controls = lazy(() => import('../controls/ReBirth808Controls').then(m => ({ default: m.ReBirth808Controls })));
@@ -4780,6 +4781,12 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
               synthType={instrument.synthType}
               config={hardwareConfig}
               onConfigChange={handleHardwareConfig}
+              instrumentId={instrument.id}
+            />
+          ) : instrument.synthType === 'D50' ? (
+            <D50Controls
+              config={config}
+              onChange={(updates) => handleChange(updates as Partial<InstrumentConfig>)}
               instrumentId={instrument.id}
             />
           ) : (

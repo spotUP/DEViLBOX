@@ -31,7 +31,7 @@ function singleVoiceFile(): Uint8Array<ArrayBuffer> {
 type Peek = { _ready: boolean; workletNode: unknown; _finishInit: () => Promise<void>; tryAutoLoadFirstPatchBank: () => Promise<void> };
 
 async function restoredSynthSends(instrument: InstrumentConfig): Promise<Uint8Array> {
-  vi.spyOn(DX7Synth.prototype as unknown as { initWorklet: () => void }, 'initWorklet').mockImplementation(() => {});
+  vi.spyOn(DX7Synth.prototype as unknown as { initWorklet: () => Promise<void> }, 'initWorklet').mockImplementation(async () => {});
   vi.spyOn(DX7Synth.prototype as unknown as Peek, 'tryAutoLoadFirstPatchBank').mockImplementation(async () => {});
   const restored = JSON.parse(JSON.stringify(instrument)) as InstrumentConfig;
   const synth = SynthRegistry.get('DX7')!.create(restored) as unknown as Peek;

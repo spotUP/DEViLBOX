@@ -6,6 +6,7 @@
  */
 import type { NKSParameter } from './types';
 import { NKSParameterType, NKSSection } from './types';
+import { D50_PAGES, D50_PLAYING, type D50Param } from '@/engine/d50/d50Params';
 import { KLYS_FIELDS, KLYS_FIELD_KEYS, type KlysField } from '@/engine/klystrack/klysInstrumentFields';
 
 // ─────────────────────────────────────────────────────
@@ -71,13 +72,29 @@ export const TR909_NKS_PARAMETERS: NKSParameter[] = [
 // Roland D-50 / Ensoniq VFX
 // ─────────────────────────────────────────────────────
 
+const d50Section = (name: string): NKSSection => (
+  name.includes('LFO') || name.includes('Aftertouch') ? NKSSection.MODULATION : name.includes('Envelope') ? NKSSection.ENVELOPE
+    : name.startsWith('Filter') ? NKSSection.FILTER : /^(Chorus|Equalizer|Reverb|Chase)/.test(name) ? NKSSection.EFFECTS : NKSSection.SYNTHESIS);
+/** Pages of eight after the `before` rows already there, in the order of the machine's own menu (src/engine/d50/d50Params.ts). */
+const d50Rows = (rows: Array<{ param: D50Param; short: string; label: string }>, before: number): NKSParameter[] =>
+  rows.map(({ param: p, short, label }, i) => ({
+    id: `d50.${p.id}`, name: `${short} ${p.name}`.trim().slice(0, 31), section: d50Section(p.name), type: NKSParameterType.INT,
+    min: p.min, max: p.max, defaultValue: p.defaultValue, page: Math.floor((before + i) / 8), index: (before + i) % 8,
+    isAutomatable: true, accessibilityName: `${label} ${p.name}`.trim(),
+  }));
+
 export const D50_NKS_PARAMETERS: NKSParameter[] = [
   // Page 0: Core sound shaping
   { id: 'd50.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 0, ccNumber: 7, isAutomatable: true, accessibilityName: 'Master Volume' },
   { id: 'd50.cutoff', name: 'Cutoff', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 1, ccNumber: 74, isAutomatable: true, accessibilityName: 'Filter Cutoff Frequency' },
   { id: 'd50.resonance', name: 'Resonance', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.0, unit: '%', formatString: '%.0f%%', page: 0, index: 2, ccNumber: 71, isAutomatable: true, accessibilityName: 'Filter Resonance' },
   { id: 'd50.chorus', name: 'Chorus', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, unit: '%', formatString: '%.0f%%', page: 0, index: 3, isAutomatable: true, accessibilityName: 'Chorus Depth' },
-  // Page 1: Modulation & Effects
+  ...d50Rows([
+    ...D50_PLAYING.map((param) => ({ param, short: '', label: '' })),
+    ...D50_PAGES.flatMap((page) => page.sections.flatMap((s) => s.params.map((param) => ({
+      param, short: page.id === 'patch' ? '' : page.short.replace('Upper', 'U').replace('Lower', 'L').replace(' ', ''), label: page.label,
+    })))),
+  ], 4),
 ];
 
 // ─────────────────────────────────────────────────────

@@ -10,6 +10,7 @@ import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 import type { PresetAttribution } from '@stores/usePresetStore';
 import { dx7PresetFormat } from './dx7';
 import { cz101PresetFormat } from './cz101';
+import { d50PresetFormat } from './d50';
 import { surgePresetFormat } from './surge';
 import { furnacePresetFormat } from './furnace';
 import { soundFontPresetFormat } from './soundFont';
@@ -60,7 +61,7 @@ export interface PresetFormat {
   apply: (preset: ParsedPreset, target: ApplyTarget) => Promise<string | null>;
 }
 
-export const PRESET_FORMATS: PresetFormat[] = [dx7PresetFormat, cz101PresetFormat, surgePresetFormat, furnacePresetFormat, soundFontPresetFormat, sfzPresetFormat, geonkickPresetFormat, helmPresetFormat, vitalPresetFormat, amsynthPresetFormat, synthv1PresetFormat, calfMonoPresetFormat, setBfreePresetFormat, tunefishPresetFormat, zynAddSubFXPresetFormat, moniquePresetFormat, obxfPresetFormat];
+export const PRESET_FORMATS: PresetFormat[] = [dx7PresetFormat, cz101PresetFormat, d50PresetFormat, surgePresetFormat, furnacePresetFormat, soundFontPresetFormat, sfzPresetFormat, geonkickPresetFormat, helmPresetFormat, vitalPresetFormat, amsynthPresetFormat, synthv1PresetFormat, calfMonoPresetFormat, setBfreePresetFormat, tunefishPresetFormat, zynAddSubFXPresetFormat, moniquePresetFormat, obxfPresetFormat];
 
 const takes = (f: PresetFormat, synthType: SynthType) => f.accepts?.(synthType) ?? f.synthType === synthType;
 

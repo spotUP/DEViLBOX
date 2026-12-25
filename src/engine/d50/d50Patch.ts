@@ -50,6 +50,24 @@ export function d50ByteWrites(key: string, value: number): ByteWrite[] {
   return Object.hasOwn(OLD_KNOBS, key) ? OLD_KNOBS[key](value) : [];
 }
 
+/** The stored parameters with the knobs of an older song turned into the bytes they stand for; a stored byte wins. */
+export function d50WithoutOldKnobs<T>(stored: Record<string, T | number>): Record<string, T | number> {
+  const old = Object.keys(OLD_KNOBS).filter((key) => key in stored);
+  if (!old.length) return stored;
+  const next = { ...stored };
+  for (const key of old) {
+    delete next[key];
+    for (const [position, byte] of OLD_KNOBS[key](Number(stored[key]))) next[d50ByteKey(position)] = stored[d50ByteKey(position)] ?? byte;
+  }
+  return next;
+}
+
+/** An older song's knob or controller lane (`cutoff`) turned to `value`: the bytes it stands for, over what is stored. */
+export function d50WithOldKnob(stored: unknown, key: string, value: number): Record<string, unknown> {
+  const bytes = Object.fromEntries(d50ByteWrites(key, value).map(([position, byte]) => [d50ByteKey(position), byte]));
+  return { ...d50WithoutOldKnobs((stored ?? {}) as Record<string, unknown>), ...bytes };
+}
+
 function block(values: Record<number, number>): number[] {
   return Array.from({ length: 64 }, (_, i) => values[i] ?? 0);
 }

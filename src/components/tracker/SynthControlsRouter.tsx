@@ -70,6 +70,7 @@ import { OpenFirmwareView } from '@components/instruments/hardware/OpenFirmwareV
 
 // ─── Lazy imports ────────────────────────────────────────────────────────────
 
+const D50Controls = lazy(() => import('@components/instruments/controls/D50Controls').then(m => ({ default: m.D50Controls })));
 const DOMSynthPanel = lazy(() =>
   import('@components/instruments/controls/DOMSynthPanel').then(m => ({ default: m.DOMSynthPanel }))
 );
@@ -870,6 +871,10 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
     }
     if (WASM_FORMAT_DESCRIPTORS[synthType]) {
       return <WasmParamEditorWrapper synthType={synthType} instrument={instrument} onChange={onUpdate} />;
+    }
+
+    if (synthType === 'D50') {
+      return <D50Controls config={instrument as unknown as Record<string, unknown>} onChange={(updates) => onUpdate(updates)} instrumentId={instrument.id} />;
     }
 
     // ── Synths with declarative layouts (DOMSynthPanel) ──
