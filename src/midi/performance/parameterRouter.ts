@@ -903,7 +903,7 @@ const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
   'slideTime':    { type: 'config', path: 'tb303.slide.time' },
 
   // ── 303 Oscillator ──────────────────────────────────────────────
-  'tuning':               { type: 'config', path: 'tb303.tuning', transform: n => -1 + n * 2 },
+  'tuning':               { type: 'config', path: 'tb303.tuning' },
   'waveform':             { type: 'config', path: 'tb303.oscillator.waveformBlend' },
   'pulseWidth':           { type: 'config', path: 'tb303.oscillator.pulseWidth' },
   'subOscGain':           { type: 'config', path: 'tb303.oscillator.subOscGain' },
@@ -1320,7 +1320,7 @@ export function takeKnobInHand(param: string): () => void {
 const laneKeys = new Map<string, readonly string[]>();
 
 /** The names the knobs of a synth know a lane by: the lane id, the bare name, and the engine name of the knob bank. */
-function knobNamesOfLane(synthType: SynthType, lane: string): readonly string[] {
+export function knobNamesOfLane(synthType: SynthType, lane: string): readonly string[] {
   const cacheKey = `${synthType}|${lane}`;
   let names = laneKeys.get(cacheKey);
   if (!names) {

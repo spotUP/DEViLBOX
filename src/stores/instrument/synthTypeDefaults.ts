@@ -18,6 +18,7 @@ import {
   DEFAULT_NARRATOR,
   DEFAULT_V2_SPEECH,
   DEFAULT_SYNARE,
+  DEFAULT_TB303,
   DEFAULT_OPENWURLI,
   DEFAULT_REBIRTH303,
   DEFAULT_REBIRTH808,
@@ -237,6 +238,9 @@ export function applySynthTypeDefaults(instrument: InstrumentConfig, pickedType:
   // confuse migration/loading logic
   if (newType !== 'TB303' && newType !== 'Buzz3o3' && newType !== 'Buzz3o3DF') {
     delete instrument.tb303;
+  } else if (!instrument.tb303) {
+    // Without it there is no 303 panel, and no knob a macro can move
+    instrument.tb303 = structuredClone(DEFAULT_TB303);
   }
   if (newType !== 'Sampler' && newType !== 'Player') {
     delete instrument.sample;

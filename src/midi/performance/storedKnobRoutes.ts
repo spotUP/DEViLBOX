@@ -124,7 +124,7 @@ export const FALCON_KNOB_ROUTES: ReadonlyMap<string, StoredKnobRoute> = new Map(
 ]));
 
 export const STORED_KNOB_ROUTES: Entry[] = [
-  ...rows('tb303', 'tb303', inRange, [['tuning', -1, 1], ['waveform', 0, 1, 'oscillator.waveformBlend'], ['delay.time', 0, 1], ['delay.feedback', 0, 1], ['delay.mix', 0, 1], ['distortion', 0, 100, 'overdrive.amount']]),
+  ...rows('tb303', 'tb303', inRange, [['tuning', 0, 1], ['volume', 0, 1], ['waveform', 0, 1, 'oscillator.waveformBlend'], ['delay.time', 0, 16], ['delay.feedback', 0, 1], ['delay.mix', 0, 1], ['distortion', 0, 100, 'overdrive.amount']]),
   ['dubsiren.oscillator.type', { path: 'dubSiren.oscillator.type', valueAt: WAVEFORMS, storeOnly: true }],
   ['dubsiren.lfo.type', { path: 'dubSiren.lfo.type', valueAt: WAVEFORMS, storeOnly: true }],
   ['spacelaser.laser.sweepCurve', { path: 'spaceLaser.laser.sweepCurve', valueAt: choice('exponential', 'linear'), storeOnly: true }],

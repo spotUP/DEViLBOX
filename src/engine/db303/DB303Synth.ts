@@ -1114,7 +1114,8 @@ export class DB303Synth implements DevilboxSynth {
       if (df.accentDecay !== undefined) this.setAccentDecay(df.accentDecay);
       if (df.softAttack !== undefined) this.setSoftAttack(df.softAttack);
       if (df.accentSoftAttack !== undefined) this.setAccentSoftAttack(df.accentSoftAttack);
-      if (df.muffler !== undefined) this.setMuffler(df.muffler);
+      // The muffler is a preset of the same drive stage: switched off, it leaves the stored overdrive alone.
+      if (df.muffler !== undefined && !(df.muffler === 'off' && tb.overdrive)) this.setMuffler(df.muffler);
       if (df.sweepSpeed !== undefined) this.setSweepSpeed(df.sweepSpeed);
       if (df.highResonance !== undefined) this.setHighResonanceEnabled(df.highResonance);
     }

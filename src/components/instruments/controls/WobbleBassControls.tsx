@@ -90,7 +90,7 @@ const KnobWrap: React.FC<{ label: string; path: string; value: number; min: numb
   return (
     <div className="flex flex-col items-center gap-1">
       <Knob value={value} min={min} max={max} onChange={onChange} label={label} size={size ?? 'md'}
-        color={color ?? ACCENT} step={step} formatValue={fmt} bipolar={bipolar} logarithmic={logarithmic} />
+        color={color ?? ACCENT} step={step} formatValue={fmt} bipolar={bipolar} logarithmic={logarithmic} modulationLane={lane?.parameter} />
       {lane && instrumentId !== undefined && <KnobModulation instrumentId={instrumentId} parameter={lane.parameter} name={lane.name} />}
     </div>
   );

@@ -1,9 +1,9 @@
 /**
  * Macro knobs and modulators of one instrument (plan thoughts/shared/plans/2026-12-23-macros-modulators.md, owner
- * decisions in section 9): pick a source with Assign, then press Add under each knob it should move. Every edit goes
+ * decisions in section 9): press Assign on a source, then click the knob it should move. Every edit goes
  * through @stores/instrumentModulators; this file holds no copy of the data.
  */
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { Button } from '@components/ui/Button';
 import { Knob } from '@components/controls/Knob';
@@ -142,7 +142,7 @@ const SourceCard: React.FC<SourceCardProps> = ({ instrumentId, source, routes, a
           onBlur={(e) => { const name = e.target.value.trim(); if (name && name !== source.name) renameModulationSource(instrumentId, source.id, name); else e.target.value = source.name; }}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); e.stopPropagation(); }} />
         <Button size="sm" className="font-normal" variant={assigning ? 'primary' : 'default'} aria-pressed={assigning}
-          title={assigning ? 'Stop assigning' : `Show an Add button under every knob ${source.name} can move`}
+          title={assigning ? 'Stop assigning' : `Choose a knob for ${source.name} to move`}
           onClick={() => (assigning ? stopAssigning() : assign(instrumentId, source.id))}>
           {assigning ? 'Assigning' : 'Assign'}
         </Button>
@@ -170,6 +170,26 @@ export const ModulationPanel: React.FC<ModulationPanelProps> = ({ instrumentId }
   const { sources, routes } = useInstrumentModulators(instrumentId);
   const assigningId = useModulationAssign((s) => (s.assigning?.instrumentId === instrumentId ? s.assigning.sourceId : null));
   const shown = useModulationAssign((s) => s.shown);
+  const stopAssigning = useModulationAssign((s) => s.stopAssigning);
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // The editor also opens in a window of its own; the keys arrive there.
+    const view = section.current?.ownerDocument.defaultView;
+    if (assigningId === null || !view) return undefined;
+    // On the window, before the dialog around the editor: Escape ends the assignment and leaves the dialog open.
+    const cancel = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      stopAssigning();
+    };
+    view.addEventListener('keydown', cancel, { capture: true });
+    return () => view.removeEventListener('keydown', cancel, { capture: true });
+  }, [assigningId, stopAssigning]);
+  // An editor that closes takes its question with it: nobody could cancel it any more.
+  useEffect(() => () => {
+    if (useModulationAssign.getState().assigning?.instrumentId === instrumentId) stopAssigning();
+  }, [instrumentId, stopAssigning]);
   if (!instrument) return null;
 
   const targets = modulationTargets(instrument);
@@ -177,25 +197,30 @@ export const ModulationPanel: React.FC<ModulationPanelProps> = ({ instrumentId }
   const targetName = (parameter: string): string => (parameter.startsWith(MACRO_PREFIX)
     ? sources.find((s) => s.id === parameter.slice(MACRO_PREFIX.length))?.name
     : targets.find((t) => t.parameter === parameter)?.name) ?? parameter;
-  // Knobs of another tab, or of an editor that draws no bar: they get their Add button here, never in both places.
-  const offScreen = assigning ? targets.filter((t) => !shown[shownKey(instrumentId, t.parameter)]) : [];
+  // Knobs of another tab, or of an editor that does not name its knobs: they get an Add button here, never in both places.
+  const isOnPage = (t: { parameter: string }): boolean => shownKey(instrumentId, t.parameter) in shown;
+  const offScreen = assigning ? targets.filter((t) => !isOnPage(t)) : [];
+  const marked = targets.some((t) => isOnPage(t) && !routes.some((r) => r.sourceId === assigningId && r.parameter === t.parameter));
+  const nextStep = marked ? (offScreen.length ? 'Click a marked knob, or press Add in the list below.' : 'Click a marked knob to connect it.')
+    : offScreen.length ? 'Press Add in the list below to connect a knob.' : 'No other knob on this page can be connected.';
 
   return (
-    <section aria-label="Macros and modulators" className="p-2 flex flex-col gap-2 rounded border border-dark-border bg-dark-bg">
-      <div className="flex flex-wrap items-center gap-2">
+    <section ref={section} aria-label="Macros and modulators" className="p-2 flex flex-col gap-2 rounded border border-dark-border bg-dark-bg">
+      <div className="sticky top-0 z-10 bg-dark-bg flex flex-wrap items-center gap-2">
         <h3 className="text-[11px] font-medium text-text-primary">Macros and modulators</h3>
         <span className="flex-1 min-w-0 text-[11px] text-text-secondary" role="status">
-          {assigning ? `Assigning ${assigning.name}. Press Add under a knob.`
-            : targets.length ? 'Press Assign on a macro or modulator, then Add under each knob it should move.'
+          {assigning ? `Assigning ${assigning.name}. ${nextStep}`
+            : targets.length ? 'Press Assign on a macro or modulator, then click the knob it should move.'
               : 'This instrument has no knob that a macro or modulator can move yet.'}
         </span>
+        {assigning && <Button size="sm" className="font-normal" title="Stop assigning (Escape)" onClick={stopAssigning}>Cancel</Button>}
         {KINDS.map(({ kind, label }) => (
           <Button key={kind} size="sm" className="font-normal" onClick={() => addModulator(instrumentId, kind)}>{label}</Button>
         ))}
       </div>
       {offScreen.length > 0 && (
         <div className="flex flex-col gap-1">
-          <div className="text-[10px] text-text-secondary">Knobs that are not on this page</div>
+          <div className="text-[10px] text-text-secondary">{`More knobs ${assigning?.name} can move`}</div>
           <ul className="flex flex-wrap gap-2">
             {offScreen.map((t) => (
               <li key={t.parameter} className="w-[96px] flex flex-col gap-1">

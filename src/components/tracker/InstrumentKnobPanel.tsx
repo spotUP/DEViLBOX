@@ -25,6 +25,7 @@ import { Knob } from '@components/controls/Knob';
 import { resolveParamKey } from '@components/controls/resolveParamKey';
 import { SynthControlsRouter } from './SynthControlsRouter';
 import { FormatDocsHelp } from '@components/instruments/shared/FormatDocsHelp';
+import { AssignableKnobs } from '@components/instruments/modulation/AssignableKnobs';
 import { getInstrumentSynthInfo } from '@constants/synthCategories';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import type { TB303Config, EffectConfig, InstrumentConfig, SynthType } from '@typedefs/instrument';
@@ -565,7 +566,9 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
                   />
                 </ScrollLockContainer>
               ) : (
-                <SynthControlsRouter instrument={targetInstrument} onUpdate={handleGenericUpdate} fallback={isSC ? <SCParamSliders instrument={targetInstrument} onUpdate={handleGenericUpdate} /> : <GenericSynthKnobs instrument={targetInstrument} onUpdate={handleGenericUpdate} />} />
+                <AssignableKnobs instrumentId={targetInstrument.id}>
+                  <SynthControlsRouter instrument={targetInstrument} onUpdate={handleGenericUpdate} fallback={isSC ? <SCParamSliders instrument={targetInstrument} onUpdate={handleGenericUpdate} /> : <GenericSynthKnobs instrument={targetInstrument} onUpdate={handleGenericUpdate} />} />
+                </AssignableKnobs>
               )}
             </div>
           </div>

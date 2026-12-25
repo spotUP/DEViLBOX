@@ -10,7 +10,7 @@
  */
 
 import { useAllowedSynthTypes } from '@hooks/useAllowedSynthTypes';
-import React, { useRef } from 'react';
+import React, { createContext, useCallback, useContext, useLayoutEffect, useRef, useState } from 'react';
 import * as LucideIcons from 'lucide-react';
 import { Activity, BarChart2, HelpCircle, Layers, Radio, Flame, History, Loader2, Download, Zap } from 'lucide-react';
 import { VisualizerFrame } from '@components/visualization/VisualizerFrame';
@@ -53,21 +53,76 @@ import { Button } from '../../ui/Button';
 import { Toggle } from '@components/controls/Toggle';
 import { FormatDocsHelp } from './FormatDocsHelp';
 import { ModulationPanel } from '../modulation/ModulationPanel';
-import { modulationTargets } from '@hooks/useInstrumentModulators';
+import { AssignableKnobs } from '../modulation/AssignableKnobs';
+import { useModulationAssign } from '../modulation/modulationAssign';
+import { modulationTargets, useInstrumentModulators } from '@hooks/useInstrumentModulators';
+import { PATTERN_EDITOR_MIN_HEIGHT } from '@/lib/tracker/orderMatrixHeight';
 import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
+import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useUIStore } from '@stores/useUIStore';
 
-/** The macro and modulator panel, with its bottom edge to drag. */
+/** The element that scrolls the whole editor, whose height is the room there is. */
+function scrollHostOf(el: HTMLElement): HTMLElement | null {
+  const view = el.ownerDocument.defaultView;
+  for (let host = el.parentElement; host && view; host = host.parentElement) {
+    if (/auto|scroll/.test(view.getComputedStyle(host).overflowY)) return host;
+  }
+  return null;
+}
+
+/**
+ * The macro and modulator panel, with its bottom edge to drag. Undragged it follows its content up to the room there is,
+ * then scrolls. A dragged height stays until something is added that it would hide: from then on it is the least height,
+ * and the panel follows its content again until the next drag.
+ */
 const ResizableModulationPanel: React.FC<{ instrumentId: number }> = ({ instrumentId }) => {
   const ref = useRef<HTMLDivElement>(null);
   const height = useUIStore((s) => s.modulationPanelHeight);
   const setHeight = useUIStore((s) => s.setModulationPanelHeight);
+  // The edit dialog's new instrument and a drum pad's sound are not in the song: nothing to show, so no edge either.
+  const inSong = useInstrumentStore((s) => s.instruments.some((i) => i.id === instrumentId));
+  const [least, setLeast] = useState<number | null>(null);
+  const [room, setRoom] = useState<number | null>(null);
+
+  useLayoutEffect(() => {
+    const host = ref.current && scrollHostOf(ref.current);
+    if (!host) return undefined;
+    const measure = () => setRoom(host.clientHeight - PATTERN_EDITOR_MIN_HEIGHT);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, [inSong]);
+
+  const { sources, routes } = useInstrumentModulators(instrumentId);
+  const seen = useRef({ instrumentId, sources: sources.length, routes: routes.length });
+  useLayoutEffect(() => {
+    const before = seen.current;
+    seen.current = { instrumentId, sources: sources.length, routes: routes.length };
+    const el = ref.current;
+    if (!el || before.instrumentId !== instrumentId) return;
+    const added = sources.length > before.sources ? sources.at(-1)?.id : routes.length > before.routes ? routes.at(-1)?.sourceId : undefined;
+    if (added === undefined) return;
+    if (height !== null && el.scrollHeight > el.clientHeight) setLeast(el.offsetHeight);
+    const card = el.querySelector(`[data-source="${added}"]`)?.getBoundingClientRect();
+    const view = el.getBoundingClientRect();
+    if (card && card.bottom > view.bottom) el.scrollTop += card.bottom - view.bottom;
+    else if (card && card.top < view.top) el.scrollTop -= view.top - card.top;
+  }, [instrumentId, sources, routes, height]);
+
+  // What to do next, and the list of further knobs, stand at the top.
+  const assigning = useModulationAssign((s) => s.assigning?.instrumentId === instrumentId);
+  useLayoutEffect(() => { if (assigning && ref.current) ref.current.scrollTop = 0; }, [assigning]);
+
+  if (!inSong) return null;
+  // 45vh at least: in a host as low as its own content the room would shrink with the panel.
+  const maxHeight = room === null ? '75vh' : `max(45vh, ${room}px)`;
   return (
     <>
       <div
         ref={ref}
-        className={`px-3 py-2 overflow-y-auto flex-shrink-0 bg-dark-bg ${height === null ? 'max-h-[45vh]' : 'max-h-[75vh]'}`}
-        style={height === null ? undefined : { height }}
+        className="px-3 py-2 overflow-y-auto scrollbar-always flex-shrink-0 bg-dark-bg"
+        style={height === null ? { maxHeight } : least !== null ? { maxHeight, minHeight: least } : { maxHeight, height }}
       >
         <ModulationPanel instrumentId={instrumentId} />
       </div>
@@ -75,10 +130,43 @@ const ResizableModulationPanel: React.FC<{ instrumentId: number }> = ({ instrume
         height={height ?? 0}
         panelRef={ref}
         label="Resize macros and modulators"
-        onResize={setHeight}
-        onReset={() => setHeight(null)}
+        onResize={(h) => { setLeast(null); setHeight(h); }}
+        onReset={() => { setLeast(null); setHeight(null); }}
       />
     </>
+  );
+};
+
+const hasMacros = (instrument: InstrumentConfig): boolean =>
+  instrument.modulators !== undefined || modulationTargets(instrument).length > 0;
+
+/** A header calls this while it is on screen; it returns the way to sign off. */
+const HeaderDrawsMacros = createContext<(() => () => void) | null>(null);
+
+/**
+ * Every instrument editor stands in this. An EditorHeader inside draws the macro panel below itself; an editor without
+ * one (TB-303, Geonkick, the modular) gets the panel here, above it. So a new editor cannot miss it, and none has two.
+ */
+export const EditorWithMacros: React.FC<{ instrument: InstrumentConfig; children: React.ReactNode }> = ({ instrument, children }) => {
+  const headers = useRef(0);
+  const [headerDraws, setHeaderDraws] = useState(true);
+  const signOn = useCallback(() => {
+    headers.current++;
+    setHeaderDraws(true);
+    return () => {
+      headers.current--;
+      setHeaderDraws(headers.current > 0);
+    };
+  }, []);
+  // The headers inside have signed on by now: their effects run before this one, and both before the first paint.
+  useLayoutEffect(() => setHeaderDraws(headers.current > 0), []);
+  return (
+    <HeaderDrawsMacros.Provider value={signOn}>
+      <AssignableKnobs instrumentId={instrument.id}>
+        {!headerDraws && hasMacros(instrument) && <ResizableModulationPanel instrumentId={instrument.id} />}
+        {children}
+      </AssignableKnobs>
+    </HeaderDrawsMacros.Provider>
   );
 };
 
@@ -273,8 +361,10 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
     </span>
   );
 
-  // Always visible, and drawn here so every editor has them, whatever draws its knobs.
-  const macrosPanel = (instrument.modulators !== undefined || modulationTargets(instrument).length > 0) && (
+  const signOn = useContext(HeaderDrawsMacros);
+  useLayoutEffect(() => signOn?.(), [signOn]);
+  // Always visible, whatever draws the knobs. Editors without this header: EditorWithMacros.
+  const macrosPanel = hasMacros(instrument) && (
     <ResizableModulationPanel instrumentId={instrument.id} />
   );
 

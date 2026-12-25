@@ -450,7 +450,7 @@ export function buildInstrumentConfig(id: number, config?: DeepPartial<Instrumen
   // Strip irrelevant synth sub-configs to prevent stale data from
   // interfering with persistence (e.g., tb303 config on a Sampler instrument
   // would cause loadInstruments migration confusion)
-  if (newInstrument.synthType && newInstrument.synthType !== 'TB303' && newInstrument.synthType !== 'Buzz3o3') {
+  if (newInstrument.synthType && newInstrument.synthType !== 'TB303' && newInstrument.synthType !== 'Buzz3o3' && newInstrument.synthType !== 'Buzz3o3DF') {
     delete newInstrument.tb303;
   }
   // Strip sample config from non-sample instruments

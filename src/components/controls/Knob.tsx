@@ -5,6 +5,7 @@
 
 import React, { useRef, useCallback, useContext, useEffect, useLayoutEffect, useState } from 'react';
 import { KnobFaceContext, useKnobFace } from './knobFace';
+import { KnobChooserContext } from './knobChoice';
 import { PIXEL_KNOB_SIZE, installPixelKnobStrips, pixelKnobFrame } from './pixelKnobFrames';
 import { resolveControlTone, type ControlTone } from '@components/ui/controlColor';
 import { createPortal } from 'react-dom';
@@ -58,7 +59,13 @@ interface KnobProps {
    *  with the parameterRouter (e.g. 'cutoff', 'dj.deckA.eqHi', 'siren.osc.frequency')
    *  and the knob auto-subscribes via subscribeToParamLiveValue. */
   paramKey?: string;
+
+  /** Lane name for the macro and modulator choice, for a knob without a `paramKey`. */
+  modulationLane?: string;
 }
+
+/** The second click of a double-click on a knob just chosen: it must not reset the knob to its default. */
+const CHOICE_DOUBLE_CLICK_MS = 600;
 
 /** Normalized 0-1 position of a knob's props: the same law the render draws. */
 const propsNorm = (p: Pick<KnobProps, 'value' | 'displayValue' | 'min' | 'max' | 'logarithmic'>): number => {
@@ -103,6 +110,7 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
   hideValue = false,
   imperativeSubscribe,
   paramKey,
+  modulationLane,
   } = props;
   // Guard against undefined/NaN value prop (can happen if synth params aren't loaded yet)
   const value = (props.value == null || isNaN(props.value)) ? (min ?? 0) : props.value;
@@ -116,6 +124,17 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
   const registeredFace = useKnobFace();
   const Face = useContext(KnobFaceContext) ?? registeredFace;
   const faceRef = useRef<((norm: number) => void) | null>(null);
+
+  // A panel asks for a knob (see knobChoice.ts): marked and clickable when it can be the answer, else as always.
+  const chooser = useContext(KnobChooserContext);
+  const choiceKey = modulationLane ?? paramKey;
+  const choice = chooser && choiceKey && !disabled ? chooser.find(choiceKey) : null;
+  const choose = choice?.choose ?? null;
+  const chosenAt = useRef(-Infinity);
+  const onPage = chooser?.onPage;
+  const choiceParameter = choice?.parameter;
+  useLayoutEffect(() => (onPage && choiceParameter ? onPage(choiceParameter) : undefined), [onPage, choiceParameter]);
+  const takeChoice = choose ? () => { chosenAt.current = performance.now(); choose(); } : undefined;
   const indicatorRef = useRef<SVGLineElement>(null);
   const arcRef = useRef<SVGPathElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -488,7 +507,7 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
 
   // Handle double-click to reset
   const handleDoubleClick = useCallback(() => {
-    if (disabled) return;
+    if (disabled || performance.now() - chosenAt.current < CHOICE_DOUBLE_CLICK_MS) return;
     if (defaultValue !== undefined) {
       setValue(defaultValue);
     } else if (bipolar) {
@@ -647,8 +666,10 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
   return (
     <>
     <div
-      className="knob-container"
+      className={`knob-container ${choose ? 'rounded bg-dark-bgActive outline outline-2 outline-accent-primary' : ''}`}
       data-param={paramKey}
+      data-choosable={choose ? true : undefined}
+      onClick={takeChoice}
       data-disabled={disabled || undefined}
       style={{
         // The box holds its own label: a fixed width let long labels ("Fill Frequency") spill onto the neighbour knob.
@@ -657,8 +678,9 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
         opacity: disabled ? 0.4 : 1,
         pointerEvents: disabled ? 'none' : 'auto',
         touchAction: 'none', // CRITICAL: Prevents scroll on mobile
+        cursor: choose ? 'pointer' : undefined,
       }}
-      title={title}
+      title={choose ? choice?.label : title}
     >
       {/* Label */}
       {label && (
@@ -678,21 +700,27 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
           width: knobSize,
           height: knobSize,
           touchAction: 'none', // CRITICAL: Prevents scroll on mobile
+          cursor: choose ? 'pointer' : undefined,
           '--knob-frame': pixelKnobFrame(displayNorm),
           '--knob-px': `${pixelScale}px`,
           '--knob-pointer': color,
         } as React.CSSProperties}
-        onPointerDown={handlePointerDown}
+        onPointerDown={choose ? undefined : handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onLostPointerCapture={handleLostPointerCapture}
         onDoubleClick={handleDoubleClick}
         onContextMenu={handleContextMenu}
-        onKeyDown={handleKeyDown}
+        onKeyDown={(e) => {
+          if (!takeChoice || (e.key !== 'Enter' && e.key !== ' ')) return handleKeyDown(e);
+          e.preventDefault();
+          e.stopPropagation();
+          takeChoice();
+        }}
         {...{ [CONTROL_KEYS_ATTR]: '' }}
         role="slider"
-        aria-label={`${label || 'Knob'}${unit ? ` (${unit})` : ''}`}
+        aria-label={(choose && choice?.label) || `${label || 'Knob'}${unit ? ` (${unit})` : ''}`}
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={Math.round(value * 10) / 10}
@@ -922,7 +950,8 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
     prevProps.disabled === nextProps.disabled &&
     prevProps.hideValue === nextProps.hideValue &&
     prevProps.imperativeSubscribe === nextProps.imperativeSubscribe &&
-    prevProps.paramKey === nextProps.paramKey
+    prevProps.paramKey === nextProps.paramKey &&
+    prevProps.modulationLane === nextProps.modulationLane
   );
 });
 

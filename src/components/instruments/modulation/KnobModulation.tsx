@@ -1,18 +1,24 @@
 /**
- * What sits under a knob that macros and modulators can move: a bar with the travel and the value now, and the Add
- * button of the source being assigned. The knob itself stays where the hand left it (owner decision 2, plan
+ * What sits under a knob that macros and modulators can move: a bar with the travel and the value now. While a source is
+ * being assigned the knob itself takes the click (AssignableKnobs); only a row of the panel's list, which has no knob,
+ * carries an Add button. The knob itself stays where the hand left it (owner decision 2, plan
  * thoughts/shared/plans/2026-12-23-macros-modulators.md). The bar is written straight to the DOM: no render per tick.
  */
-import React, { useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
 import { Button } from '@components/ui/Button';
 import { useInstrumentModulators, useModulationReading } from '@hooks/useInstrumentModulators';
 import { setModulationRoute } from '@stores/instrumentModulators';
-import { MACRO_PREFIX } from '@typedefs/instrument/modulators';
 import type { ModulationReading } from '@engine/modulation/modulationState';
-import { shownKey, useModulationAssign } from './modulationAssign';
+import { useModulationAssign } from './modulationAssign';
 
 /** A new connection starts at half the knob's travel, upwards. */
 export const NEW_ROUTE_AMOUNT = 0.5;
+
+/** The knob was chosen: connect it, and the assignment is done. */
+export function connectAssigned(instrumentId: number, sourceId: string, parameter: string): void {
+  setModulationRoute(instrumentId, sourceId, parameter, NEW_ROUTE_AMOUNT);
+  useModulationAssign.getState().stopAssigning();
+}
 
 interface KnobModulationProps {
   instrumentId: number;
@@ -20,7 +26,7 @@ interface KnobModulationProps {
   parameter: string;
   /** The knob's name, for the button and the bar. */
   name: string;
-  /** A row of the panel's own list: it does not count as the knob being on screen. */
+  /** A row of the panel's own list: it carries the Add button, for there is no knob to click. */
   listed?: boolean;
 }
 
@@ -41,19 +47,9 @@ export const KnobModulation: React.FC<KnobModulationProps> = React.memo(({ instr
   };
   useModulationReading(instrumentId, parameter, draw);
 
-  const show = useModulationAssign((s) => s.show);
-  useEffect(() => {
-    if (listed) return undefined;
-    const key = shownKey(instrumentId, parameter);
-    show(key, 1);
-    return () => show(key, -1);
-  }, [instrumentId, parameter, listed, show]);
-
   const sourceId = useModulationAssign((s) => (s.assigning?.instrumentId === instrumentId ? s.assigning.sourceId : null));
   const { sources, routes } = useInstrumentModulators(instrumentId);
   const source = sources.find((s) => s.id === sourceId);
-  // A macro may not move a macro, and nothing moves itself.
-  const canAdd = source !== undefined && !(parameter.startsWith(MACRO_PREFIX) && source.kind === 'macro');
   const added = routes.some((r) => r.sourceId === sourceId && r.parameter === parameter);
 
   return (
@@ -63,10 +59,10 @@ export const KnobModulation: React.FC<KnobModulationProps> = React.memo(({ instr
         <div ref={band} hidden className="absolute inset-y-0 bg-accent-primary/40" />
         <div ref={line} hidden className="absolute inset-y-0 w-0.5 -ml-px bg-accent-highlight" />
       </div>
-      {source && canAdd && (
+      {listed && source && (
         <Button size="sm" fullWidth className="font-normal" disabled={added} title={`Let ${source.name} move ${name}`}
           aria-label={added ? `${source.name} already moves ${name}` : `Add ${name} to ${source.name}`}
-          onClick={() => setModulationRoute(instrumentId, source.id, parameter, NEW_ROUTE_AMOUNT)}>
+          onClick={() => connectAssigned(instrumentId, source.id, parameter)}>
           {added ? 'Added' : 'Add'}
         </Button>
       )}

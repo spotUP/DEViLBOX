@@ -36,6 +36,18 @@ import { INSTRUMENT_FX_PREFIX, findInstrumentFx, parseInstrumentFxParam } from '
 /** Synths whose set() takes the stored setting in engine units (Hz, 0-63, ...), where the others take the 0-1 lane value. */
 const ENGINE_UNIT_SYNTHS: ReadonlySet<string> = new Set(['CalfMono', 'FCSynth', 'SidMon1Synth', 'HippelCoSoSynth']);
 
+/** Lanes of the 303 panel whose last word is not the name set() knows, with the size of a full turn where it is not 1. */
+const SETTER_OF_303_LANE: Readonly<Record<string, readonly [key: string, fullTurn?: number]>> = {
+  'tb303.distortion': ['overdrive'],
+  'tb303.delay.time': ['delayTime', 16],
+  'tb303.delay.feedback': ['delayFeedback'],
+  'tb303.delay.mix': ['delayMix'],
+  'buzz3o3.accent.amount': ['accent'],
+  'buzz3o3.overdrive.amount': ['overdrive'],
+  'buzz3o3.slide.time': ['slideTime'],
+  'buzz3o3.oscillator.waveformBlend': ['waveform'],
+};
+
 /**
  * Is a live performer already driving the dub bus?
  *
@@ -453,8 +465,9 @@ export class AutomationPlayer {
   /** Every synth that is not a Tone.js one takes a parameter by its short name. */
   private sendByName(instrument: LiveInstrument, parameter: string, turn: number, config?: InstrumentConfig): void {
     const setting = config && ENGINE_UNIT_SYNTHS.has(config.synthType) ? engineSettingOfLane(parameter, config, turn) : null;
-    const shortName = setting?.key ?? parameter.split('.').pop()!;
-    const value = setting?.value ?? turn;
+    const [setter, fullTurn = 1] = SETTER_OF_303_LANE[parameter] ?? [];
+    const shortName = setting?.key ?? setter ?? parameter.split('.').pop()!;
+    const value = setting?.value ?? turn * fullTurn;
     try {
 
       // Any instrument with a set() method — delegate directly

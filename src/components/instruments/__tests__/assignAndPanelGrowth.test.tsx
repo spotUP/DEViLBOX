@@ -1,0 +1,159 @@
+/**
+ * Owner, TB-303, 2026-12-25: "it says assigning. when i clicked add lfo the panel was cutoff the dragable divider needs
+ * to adapt". Assigning pointed at Add buttons that the 303 does not have, and the split kept its height.
+ */
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+vi.mock('@/components/tracker/PatternEditorCanvas', () => ({ PatternEditorCanvas: () => null }));
+vi.mock('@/engine/ToneEngine', () => {
+  const anything: unknown = new Proxy(() => anything, { get: (_t, key) => (key === 'instruments' ? new Map() : key === 'instancesOf' ? () => [] : key === 'then' || typeof key === 'symbol' ? undefined : () => null) });
+  return { getToneEngine: () => anything };
+});
+
+import { UnifiedInstrumentEditor } from '@/components/instruments/editors/UnifiedInstrumentEditor';
+import { useModulationAssign } from '@/components/instruments/modulation/modulationAssign';
+import { modulationTargets } from '@/hooks/useInstrumentModulators';
+import { applySynthTypeDefaults } from '@stores/instrument/synthTypeDefaults';
+import { buildInstrumentConfig, useInstrumentStore } from '@stores/useInstrumentStore';
+import { useUIStore } from '@stores/useUIStore';
+import type { SynthType } from '@typedefs/instrument';
+
+const stored = () => useInstrumentStore.getState().instruments[0];
+const routes = () => (stored().modulators?.routes ?? []).map((r) => r.parameter);
+const open = async (synthType: SynthType) => {
+  const built = buildInstrumentConfig(0, { synthType });
+  applySynthTypeDefaults(built, synthType, false);
+  useInstrumentStore.setState({ instruments: [] });
+  useInstrumentStore.getState().createInstrument(built);
+  const Editor = () => <UnifiedInstrumentEditor instrument={useInstrumentStore((s) => s.instruments[0])} onChange={() => {}} />;
+  let view!: ReturnType<typeof render>;
+  await act(async () => { view = render(<Editor />); });
+  return view.container;
+};
+const card = (id: string) => within(document.querySelector<HTMLElement>(`[data-source="${id}"]`)!);
+const assignLfo = () => { fireEvent.click(screen.getByText('Add LFO')); fireEvent.click(card('lfo1').getByText('Assign')); };
+/** Marked knobs outside the macro panel, by the name they carry. */
+const marked = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('[data-choosable]')].map((k) => k.dataset.param).filter((p) => !p?.startsWith('macro.'));
+const listed = () => screen.queryAllByText('Add').length;
+const body = (root: HTMLElement, param: string) => root.querySelector<HTMLElement>(`[data-param="${param}"] [role="slider"]`)!;
+
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  useModulationAssign.setState({ assigning: null, shown: {} });
+  useUIStore.getState().setModulationPanelHeight(null);
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+it('TB-303: assigning marks exactly the knobs an LFO can move, and one click connects one', { timeout: 60_000 }, async () => {
+  const root = await open('TB303');
+  expect(marked(root)).toEqual([]);
+  assignLfo();
+  expect(screen.getByRole('status').textContent).toBe('Assigning LFO 1. Click a marked knob, or press Add in the list below.');
+  expect(marked(root).sort()).toEqual(['accent', 'cutoff', 'decay', 'envMod', 'resonance', 'volume']);
+  // No knob is hidden or switched off; the others look and turn as always.
+  expect(root.querySelector('[data-param="tuning"]')!.hasAttribute('data-choosable')).toBe(false);
+  expect(listed(), 'the delay knobs are not on this page').toBe(modulationTargets(stored()).length - 6);
+
+  const cutoff = body(root, 'cutoff');
+  const before = cutoff.getAttribute('aria-valuetext');
+  fireEvent.pointerDown(cutoff, { pointerId: 1, pointerType: 'mouse' });
+  fireEvent.pointerUp(cutoff, { pointerId: 1, pointerType: 'mouse' });
+  fireEvent.click(cutoff);
+  fireEvent.doubleClick(cutoff); // a hasty second click must not reset the knob
+  expect(routes()).toEqual(['tb303.cutoff']);
+  expect(useModulationAssign.getState().assigning).toBeNull();
+  expect(marked(root)).toEqual([]);
+  expect(cutoff.getAttribute('aria-valuetext')).toBe(before);
+  expect(card('lfo1').getByText(modulationTargets(stored()).find((t) => t.parameter === 'tb303.cutoff')!.name)).toBeTruthy();
+});
+
+it('TB-303: Enter on a marked knob connects it', { timeout: 60_000 }, async () => {
+  const root = await open('TB303');
+  assignLfo();
+  fireEvent.keyDown(body(root, 'resonance'), { key: 'Enter' });
+  expect(routes()).toEqual(['tb303.resonance']);
+  expect(useModulationAssign.getState().assigning).toBeNull();
+});
+
+it('Cancel and Escape end the assignment, and that Escape does not reach the dialog around it', { timeout: 60_000 }, async () => {
+  const root = await open('TB303');
+  assignLfo();
+  fireEvent.click(screen.getByText('Cancel'));
+  expect(marked(root)).toEqual([]);
+  expect(screen.queryByText('Cancel')).toBeNull();
+
+  const dialog = vi.fn();
+  document.addEventListener('keydown', dialog, { capture: true });
+  fireEvent.click(card('lfo1').getByText('Assign'));
+  fireEvent.keyDown(body(root, 'cutoff'), { key: 'Escape' });
+  expect(useModulationAssign.getState().assigning).toBeNull();
+  expect(dialog).not.toHaveBeenCalled();
+  fireEvent.keyDown(body(root, 'cutoff'), { key: 'Escape' });
+  expect(dialog).toHaveBeenCalledTimes(1);
+  document.removeEventListener('keydown', dialog, { capture: true });
+  expect(routes()).toEqual([]);
+});
+
+it.each(['TB303', 'Buzz3o3', 'Buzz3o3DF', 'V2', 'DubSiren', 'Synare', 'SpaceLaser', 'Surge', 'Dexed', 'FurnaceGB', 'Synth', 'Braids', 'WobbleBass'] as SynthType[])(
+  '%s: every knob an LFO can move is marked or in the list, once', { timeout: 60_000 }, async (type) => {
+    const root = await open(type);
+    // Most panels load on demand; the first knob outside the macro panel says that this one is there.
+    if (type !== 'Surge') await waitFor(() => expect(root.querySelector('.knob-container:not([data-param^="macro."])')).toBeTruthy(), { timeout: 30_000 });
+    assignLfo();
+    const targets = modulationTargets(stored());
+    const labels = [...root.querySelectorAll<HTMLElement>('[data-choosable]')].map((k) => k.title);
+    for (const { name } of targets) {
+      const inList = screen.queryAllByLabelText(`Add ${name} to LFO 1`).filter((e) => e.tagName === 'BUTTON').length;
+      expect(inList > 0, `${name}: marked ${labels.includes(`Add ${name} to LFO 1`)}, in list ${inList}`).toBe(!labels.includes(`Add ${name} to LFO 1`));
+    }
+    const onPanel = { TB303: 6, DubSiren: 8, Synare: 3, WobbleBass: 32 }[type as string];
+    if (onPanel) expect(marked(root)).toHaveLength(onPanel);
+    expect(screen.getByRole('status').textContent).toMatch(/Click a marked knob|Press Add in the list below/);
+  });
+
+/** A layout for happy-dom: the content is `content()` high, and the panel shows as much of it as its style allows. */
+const layOut = (panel: HTMLElement, content: () => number) => {
+  const shown = () => (panel.style.height ? parseFloat(panel.style.height) : Math.max(parseFloat(panel.style.minHeight) || 0, content()));
+  Object.defineProperty(panel, 'scrollHeight', { configurable: true, get: () => Math.max(content(), shown()) });
+  for (const p of ['clientHeight', 'offsetHeight']) Object.defineProperty(panel, p, { configurable: true, get: shown });
+  return shown;
+};
+const splitOf = () => {
+  const edge = screen.getByLabelText('Resize macros and modulators');
+  return { edge, panel: edge.previousElementSibling as HTMLElement };
+};
+const cards = () => document.querySelectorAll('[data-source]').length;
+
+it('a dragged split grows when Add LFO would be hidden, follows back, and obeys the next drag', { timeout: 60_000 }, async () => {
+  await open('TB303');
+  const { edge, panel } = splitOf();
+  const shown = layOut(panel, () => 50 + cards() * 40); // 210 with the four macros
+  fireEvent.keyDown(edge, { key: 'ArrowDown' });
+  expect(shown()).toBe(226);
+
+  fireEvent.click(screen.getByText('Add LFO')); // 250: hidden at 226
+  expect(shown()).toBe(250);
+  fireEvent.click(screen.getByText('Add Envelope'));
+  expect(shown()).toBe(290);
+  fireEvent.click(screen.getByLabelText('Remove Envelope 1'));
+  fireEvent.click(screen.getByLabelText('Remove LFO 1'));
+  expect(shown(), "never below the owner's own height").toBe(226);
+
+  fireEvent.click(screen.getByText('Add LFO'));
+  fireEvent.keyDown(edge, { key: 'ArrowUp' });
+  expect(shown(), 'a drag wins over the content').toBe(234);
+});
+
+it('a dragged split with room to spare keeps its size, and what does not fit has a visible scroll bar', { timeout: 60_000 }, async () => {
+  await open('TB303');
+  const { edge, panel } = splitOf();
+  layOut(panel, () => 50 + cards() * 40);
+  act(() => useUIStore.getState().setModulationPanelHeight(400));
+  fireEvent.click(screen.getByText('Add LFO'));
+  expect(panel.style.height).toBe('400px');
+  expect(panel.className).toContain('overflow-y-auto');
+  expect(panel.className).toContain('scrollbar-always');
+  fireEvent.doubleClick(edge);
+  expect(panel.style.height).toBe('');
+});

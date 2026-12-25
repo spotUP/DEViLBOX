@@ -24,6 +24,7 @@ import { DEFAULT_WOBBLE_BASS, type InstrumentConfig } from '@typedefs/instrument
 import { DOMSynthPanel } from '../../controls/DOMSynthPanel';
 import { WobbleBassControls } from '../../controls/WobbleBassControls';
 import { EditorHeader } from '../../shared/EditorHeader';
+import { AssignableKnobs } from '../AssignableKnobs';
 import { ModulationPanel } from '../ModulationPanel';
 import { useModulationAssign } from '../modulationAssign';
 
@@ -42,8 +43,10 @@ const Panel: React.FC = () => {
   const instrument = useInstrumentStore((s) => s.instruments[0]);
   return (
     <Profiler id="panel" onRender={() => { renders++; }}>
-      <ModulationPanel instrumentId={1} />
-      <DOMSynthPanel layout={WOBBLE_BASS_LAYOUT} config={instrument as unknown as Record<string, unknown>} onChange={() => {}} instrumentId={1} />
+      <AssignableKnobs instrumentId={1}>
+        <ModulationPanel instrumentId={1} />
+        <DOMSynthPanel layout={WOBBLE_BASS_LAYOUT} config={instrument as unknown as Record<string, unknown>} onChange={() => {}} instrumentId={1} />
+      </AssignableKnobs>
     </Profiler>
   );
 };
@@ -82,16 +85,23 @@ it('shows four macros, every knob, and no Add button until a source is chosen', 
 it('choose a source, connect a knob, change the amount, remove the connection, undo', () => {
   const { card, bar, getByLabelText, getByRole, queryByText, queryByLabelText } = open();
   fireEvent.click(card('macro1').getByText('Assign'));
-  expect(getByRole('status').textContent).toBe('Assigning Macro 1. Press Add under a knob.');
+  expect(getByRole('status').textContent).toBe('Assigning Macro 1. Click a marked knob, or press Add in the list below.');
   expect(card('macro1').getByText('Assigning').getAttribute('aria-pressed')).toBe('true');
   // A macro may not move a macro: its own knobs offer no Add.
   expect(queryByLabelText('Add Macro 2 to Macro 1')).toBeNull();
-  // A knob of another page has its Add button in the panel, a knob of this page only under itself.
-  expect(getByLabelText(`Add ${CUTOFF_NAME} to Macro 1`)).toBeTruthy();
+  // A knob of another page has an Add button in the panel; a knob of this page is clicked itself.
+  expect(getByLabelText(`Add ${CUTOFF_NAME} to Macro 1`).tagName).toBe('BUTTON');
+  expect(getByLabelText(`Add ${LEVEL_NAME} to Macro 1`).getAttribute('role')).toBe('slider');
 
   fireEvent.click(getByLabelText(`Add ${LEVEL_NAME} to Macro 1`));
   expect(routes()).toEqual([{ sourceId: 'macro1', parameter: LEVEL, amount: 0.5 }]);
-  expect((getByLabelText(`Macro 1 already moves ${LEVEL_NAME}`) as HTMLButtonElement).disabled).toBe(true);
+  // The connection is made, so the question is over.
+  expect(useModulationAssign.getState().assigning).toBeNull();
+  expect(queryByText('Add')).toBeNull();
+  // A connected knob is not offered a second time.
+  fireEvent.click(card('macro1').getByText('Assign'));
+  expect(queryByLabelText(`Add ${LEVEL_NAME} to Macro 1`)).toBeNull();
+  fireEvent.click(card('macro1').getByText('Assigning'));
   expect(card('macro1').getByText(LEVEL_NAME)).toBeTruthy();
   expect(bar().dataset.modulated).toBe('true');
 
@@ -115,9 +125,6 @@ it('choose a source, connect a knob, change the amount, remove the connection, u
   expect(routes()).toEqual([{ sourceId: 'macro1', parameter: LEVEL, amount: 0.5 }]);
   act(() => { undoEdit(); });
   expect(routes()).toEqual([]);
-
-  fireEvent.click(card('macro1').getByText('Assigning'));
-  expect(queryByText('Add')).toBeNull();
 });
 
 it('a modulator is added, connected and removed with its connections', () => {
@@ -127,8 +134,10 @@ it('a modulator is added, connected and removed with its connections', () => {
   fireEvent.click(card('lfo1').getByText('Assign'));
   // A modulator may move a macro.
   fireEvent.click(getByLabelText('Add Macro 2 to LFO 1'));
+  fireEvent.click(card('lfo1').getByText('Assign'));
   fireEvent.click(getByLabelText(`Add ${LEVEL_NAME} to LFO 1`));
   expect(routes().map((r) => r.parameter)).toEqual(['macro.macro2', LEVEL]);
+  fireEvent.click(card('lfo1').getByText('Assign'));
   fireEvent.click(getByLabelText('Remove LFO 1'));
   expect(routes()).toEqual([]);
   expect(container.querySelector('[data-source="lfo1"]')).toBeNull();
@@ -162,10 +171,10 @@ it('the instrument editor header always shows the macros, and the knobs below of
   const Editor: React.FC = () => {
     const instrument = useInstrumentStore((s) => s.instruments[0]);
     return (
-      <>
+      <AssignableKnobs instrumentId={1}>
         <EditorHeader instrument={instrument} onChange={() => {}} vizMode="oscilloscope" onVizModeChange={() => {}} hideVisualization />
         <WobbleBassControls config={instrument.wobbleBass!} instrumentId={1} onChange={() => {}} />
-      </>
+      </AssignableKnobs>
     );
   };
   const { container, getAllByText, getByLabelText } = render(<Editor />);
@@ -184,7 +193,7 @@ it('the instrument editor header always shows the macros, and the knobs below of
   fireEvent.click(getAllByText('Assign')[0]);
   // The knobs of the Wobble Bass editor offer the connection themselves.
   const bar = () => container.querySelector<HTMLElement>(`[data-modulation-bar="${LEVEL}"]`)!;
-  fireEvent.click(within(bar().parentElement!).getByText('Add'));
+  fireEvent.click(getByLabelText(`Add ${LEVEL_NAME} to Macro 1`));
   expect(routes()).toEqual([{ sourceId: 'macro1', parameter: LEVEL, amount: 0.5 }]);
   expect(bar().dataset.modulated).toBe('true');
 });

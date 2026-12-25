@@ -13,7 +13,7 @@
 import React, { useState, useCallback, useRef } from 'react';
 import { useColumnBalance } from '@/hooks/useColumnBalance';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
-import { EditorHeader, type VizMode } from '../shared/EditorHeader';
+import { EditorHeader, EditorWithMacros, type VizMode } from '../shared/EditorHeader';
 import { SYNTH_REGISTRY } from '@engine/vstbridge/synth-registry';
 import { useInstrumentStore } from '@stores';
 import { useCheeseCutterStore } from '@stores/useCheeseCutterStore';
@@ -346,13 +346,15 @@ interface UnifiedInstrumentEditorProps {
   onChange: (updates: Partial<InstrumentConfig>) => void;
 }
 
-/** Every synth editor renders through here, so the equal-height column pass is mounted once. */
+/** Every synth editor renders through here, so the equal-height column pass and the macro panel are mounted once. */
 export const UnifiedInstrumentEditor: React.FC<UnifiedInstrumentEditorProps> = (props) => {
   const rootRef = useRef<HTMLDivElement>(null);
   useColumnBalance(rootRef);
   return (
     <div ref={rootRef} className="contents">
-      <UnifiedInstrumentEditorBody {...props} />
+      <EditorWithMacros instrument={props.instrument}>
+        <UnifiedInstrumentEditorBody {...props} />
+      </EditorWithMacros>
     </div>
   );
 };

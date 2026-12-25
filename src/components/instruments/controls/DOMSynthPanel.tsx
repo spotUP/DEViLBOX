@@ -342,6 +342,7 @@ const DOMSynthControl: React.FC<ControlProps> = ({ descriptor, value, onChange, 
             label={descriptor.label}
             color={descriptor.color ?? accent}
             formatValue={descriptor.formatValue}
+            modulationLane={lane?.parameter}
           />
           {lane && instrumentId !== undefined && <KnobModulation instrumentId={instrumentId} parameter={lane.parameter} name={lane.name} />}
         </div>
