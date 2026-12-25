@@ -12,7 +12,7 @@ import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { routeParameterToEngine } from '@/midi/performance/parameterRouter';
 import type { InstrumentConfig } from '@/types/instrument';
 import { AmigaHybridControls } from '../../controls/AmigaHybridControls';
-import { hybridFilterCoefficients, hybridLadder, hybridPlots } from '../amigaHybridCurves';
+import { hybridFilterCoefficients, hybridLadder, hybridPlots, hybridVowelGain } from '../amigaHybridCurves';
 import { zMagnitudeDb } from '../wasmSubtractiveModels';
 
 vi.mock('@components/controls/Knob', () => ({
@@ -114,6 +114,18 @@ describe('the plots', () => {
         const re = response.reduce((s, v, n) => s + v * Math.cos(w * n), 0), im = response.reduce((s, v, n) => s - v * Math.sin(w * n), 0);
         expect(zMagnitudeDb(b, a, hz, fs), `type ${type}, position ${position} at ${hz}`).toBeCloseTo(Math.max(-60, 20 * Math.log10(Math.hypot(re, im))), 2); // -60: floor of the plot
       }
+    }
+  });
+
+  it('the vowel filter is loudest at the first or second formant of its vowel, at both mix rates, and dry at 0', () => {
+    const formants = [[700, 1100], [550, 1800], [300, 2300], [450, 800], [350, 900]];
+    for (const period of [124, 161]) {
+      formants.forEach((near, i) => {
+        const vowel = (i * 255) / 4, all = Array.from({ length: 780 }, (_, n) => 100 + n * 10);
+        const top = all.reduce((best, hz) => (hybridVowelGain(vowel, 1, hz, period) > hybridVowelGain(vowel, 1, best, period) ? hz : best));
+        expect(Math.min(...near.map((f) => Math.abs(top / f - 1))), `${period} ${i}: ${top} Hz`).toBeLessThan(0.08);
+      });
+      expect(hybridVowelGain(90, 0, 1000, period)).toBeCloseTo(1, 9);
     }
   });
 

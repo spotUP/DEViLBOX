@@ -337,7 +337,7 @@ describe('blocks of the file', () => {
     expect(out.warnings).toEqual([]);
     expect([...out.data].flatMap((b, i) => (b === source[i] ? [] : [[i, b]]))).toEqual([[patch + 11, release]]);
 
-    song.instruments[2].amigaHybrid = { ...song.instruments[2].amigaHybrid, params: params.map((b, i) => (i === 47 ? 1 : b)) }; // reserved
+    song.instruments[2].amigaHybrid = { ...song.instruments[2].amigaHybrid, params: params.map((b, i) => (i === 13 ? 255 : b)) }; // no such wave
     const refused = await exportAmigaHybrid(song);
     expect(refused.warnings).toEqual([expect.stringMatching(/instrument 3 was not saved/)]);
     expect(Buffer.from(refused.data).equals(Buffer.from(source))).toBe(true);

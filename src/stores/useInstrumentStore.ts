@@ -1230,11 +1230,11 @@ export const useInstrumentStore = create<InstrumentStore>()(
               other.aProSys = { ...other.aProSys, envelopes: shared.envelopes, samples: shared.samples };
             }
           }
-          // Amiga Hybrid: instruments can share one patch of the file, so they follow the edit.
+          // Amiga Hybrid: instruments can share one patch of the file, so they follow the edit; frozen or live is each one's own.
           const patch = updates.amigaHybrid && instrument.amigaHybrid;
           if (patch) {
             for (const other of state.instruments) {
-              if (other.id !== instrument.id && other.amigaHybrid?.patch === patch.patch) other.amigaHybrid = { ...patch };
+              if (other.id !== instrument.id && other.amigaHybrid?.patch === patch.patch) other.amigaHybrid = { ...patch, kind: other.amigaHybrid.kind, frozen: other.amigaHybrid.frozen };
             }
           }
           // SynTracker: slots can point at one block of the file. All but the volume is that block, so they follow the edit.

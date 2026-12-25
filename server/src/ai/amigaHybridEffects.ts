@@ -72,5 +72,5 @@ ${numbers(HYBRID_PARAMS[2], 0)}
 
 ### Song effects
 
-${numbers(HYBRID_SONG_PARAMS.filter((p) => p.block === 0), 0x80)}
+${numbers(HYBRID_SONG_PARAMS.filter((p) => p.block === 0 && !p.toggle), 0x80)}
 `;

@@ -711,6 +711,10 @@ function applyHistoryStep(action: HistoryAction, dir: 'undo' | 'redo'): void {
     void import('@/engine/protrekkr/protrekkrLiveEdits').then(({ setProTrekkrTrackState }) =>
       setProTrekkrTrackState(position, track, dir === 'undo' ? before : after));
   }
+  if (action.hybridSong) {
+    const blocks = dir === 'undo' ? action.hybridSong.before : action.hybridSong.after;
+    void import('@/lib/song/amigaHybridSongEdits').then(({ restoreHybridSong }) => restoreHybridSong(blocks));
+  }
   if (action.modulators) {
     const { instrumentId, before, after } = action.modulators;
     writeModulators(instrumentId, dir === 'undo' ? before : after);

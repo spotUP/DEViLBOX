@@ -46,7 +46,7 @@ export class AmigaHybridKeyEngine extends AmigaHybridEngine implements WholeSong
     const file = (getFormatStoreRefOrNull()?.getState() as { amigaHybridFileData?: ArrayBuffer | null } | undefined)?.amigaHybridFileData;
     if (!file) return;
     const instruments = (getInstrumentStoreRefOrNull()?.getState() as { instruments?: InstrumentConfig[] } | undefined)?.instruments ?? [];
-    const patches = instruments.map((i) => i.amigaHybrid?.params.join() ?? '').join('|');
+    const patches = JSON.stringify(instruments.map(({ amigaHybrid: a }) => a && [a.kind, a.frozen, a.params]));
     if (file === this.file && patches === this.patches) return;
     const { bytes } = withHybridPatches(m, new Uint8Array(file), instruments);
     this.workletNode?.port.postMessage({ type, moduleData: bytes.slice().buffer, previewOnly: true });

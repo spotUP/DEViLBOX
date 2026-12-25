@@ -82,8 +82,9 @@ describe('Amiga hybrid cost table', () => {
   it.skipIf(!existsSync('/opt/homebrew/bin/vasmm68k_mot'))('written loops assemble as 68020 code', () => {
     const dir = mkdtempSync(join(tmpdir(), 'hy-cost-'));
     try {
-      const src = written.map(([name, l]) =>
-        `${name}:\n.loop\n${l.instructions.map((i) => ` ${i.op}`).join('\n')}\n.high\n.low\n rts\n`).join('\n');
+      // the later parts name their loops and exits
+      const src = ['hs_vowele', 'hs_vowelwet', 'hs_voweldry', 'FROZEN_RIGHT'].map((s, i) => `${s} equ ${i * 16 + 16}\n`).join('') + written.map(([name, l]) =>
+        `${name}:\n.loop\n.${name}\n${l.instructions.map((i) => ` ${i.op}`).join('\n')}\n${['high', 'low', 'clip', 'higher2', 'higher3', 'higher4', `${name}_high`].map((s) => `.${s}\n`).join('')} rts\n`).join('\n');
       writeFileSync(join(dir, 'loops.s'), src);
       execFileSync('/opt/homebrew/bin/vasmm68k_mot',
         ['-quiet', '-m68020', '-no-opt', '-Fbin', '-o', join(dir, 'loops.bin'), join(dir, 'loops.s')], { stdio: 'pipe' });
@@ -113,14 +114,14 @@ describe('Amiga hybrid cost table', () => {
   const target = (op: string) => op.replace(/ \.\w*?(?:_?(high|low)\d?)?$/, (_, l?: string) => ` .${l ?? 'loop'}`);
 
   it('the core runs exactly the listed loops', () => {
-    const core = ['hy_core.s', 'hy_waves.s'].map((f) => readFileSync(resolve(ROOT, 'amiga-hybrid/core', f), 'utf8')).join('\n');
+    const core = ['hy_core.s', 'hy_waves.s', 'hy_mix.s', 'hy_vowel.s', 'hy_freeze.s'].map((f) => readFileSync(resolve(ROOT, 'amiga-hybrid/core', f), 'utf8')).join('\n');
     const parts = core.split(/^; cost table: /m).slice(1);
     expect(parts.map((p) => p.split('\n')[0]).sort()).toEqual(['acid', 'acidTwice', 'chorusTaps', 'chorusWrite', 'clearFour', 'clearSend', 'delay', 'directInterpolated',
-      'directInterpolatedMono', 'directPlain', 'directPlainMono', 'postDrive', 'postDriveMono', 'postFilter',
+      'directInterpolatedMono', 'directPlain', 'directPlainMono', 'frozenDirect', 'frozenMono', 'frozenScratch', 'frozenSides', 'frozenStereo', 'mixGain', 'mixPeak', 'mixPreDelay', 'mixWidth', 'postDrive', 'postDriveMono', 'postFilter',
       'postFilterBand', 'postFilterBandDrive', 'postFilterDrive', 'postFilterHigh', 'postFilterHighDrive', 'postGain', 'postGainMono',
-      'reverbAllpass', 'reverbComb', 'reverbInput', 'sendLoop', 'sourceInterpolated',
+      'reverbAllpass', 'reverbComb', 'reverbCombMotion', 'reverbInput', 'sendLoop', 'sourceInterpolated',
       'sourceOneOscillator', 'sourcePlain', 'sourcePulse', 'sourceTwoOscillators',
-      'unisonDirect', 'unisonMono', 'unisonOne', 'unisonStereo', 'unisonThree', 'unisonTwo', 'unisonWidthOne', 'unisonWidthThree', 'unisonWidthTwo',
+      'unisonDirect', 'unisonMono', 'unisonOne', 'unisonStereo', 'unisonThree', 'unisonTwo', 'unisonWidthOne', 'unisonWidthThree', 'unisonWidthTwo', 'vowel',
       'waveBuild', 'waveModulator', 'waveMorph', 'waveMorphPhase', 'wavePhase', 'wavePhasePulse', 'waveSecond']);
     /** The second gain of a stereo loop, which its mono form does not have. */
     const second = /^(move\.w d\d,d[04]|muls\.w (2|10)\(a5\),d\d|add\.l d[04],\(a2\)\+)$/;

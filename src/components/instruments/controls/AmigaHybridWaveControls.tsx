@@ -3,12 +3,12 @@
  * harmonic levels. Oscillator 1 of a subtractive instrument plays them (Wave: Wavetable 1 to 8).
  * The tables live in the bytes of the song file (src/lib/song/amigaHybridSongEdits.ts). Control list: thoughts/spot/softsynth-waves/CONTROLS.md.
  */
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   HYBRID_WAVE_GENERATORS, HYBRID_WAVE_PARAMS, HYBRID_WAVETABLES, hybridLevelText, hybridWaveValue,
   type HybridWaveParam, type HybridWavetable,
 } from '@/engine/amigahybrid/amigaHybridParams';
-import { readHybridWavetables } from '@/lib/import/formats/amigaHybridWasm';
+import { getAmigaHybridWasm, readHybridWavetables, type AmigaHybridWasmModule } from '@/lib/import/formats/amigaHybridWasm';
 import { setHybridWaveValue, setHybridWavetables, useHybridWaveSelection } from '@/lib/song/amigaHybridSongEdits';
 import { Knob } from '@components/controls/Knob';
 import { Button } from '@components/ui/Button';
@@ -19,10 +19,18 @@ import { HybridPlotRow, HybridSelect } from './AmigaHybridSongControls';
 
 const NONE: HybridWavetable[] = [];
 
-/** The wavetables of the open song; without a song: none. */
-export function useHybridWavetables(): HybridWavetable[] {
+/** The wavetables of the open song; without a song: none. null until the wasm that reads the file is there. */
+export function useHybridWavetables(): HybridWavetable[] | null {
   const file = useFormatStore((s) => s.amigaHybridFileData);
-  return useMemo(() => (file ? readHybridWavetables(new Uint8Array(file)) : NONE), [file]);
+  const [wasm, setWasm] = useState<{ m: AmigaHybridWasmModule } | null>(null);
+  const wanted = !!file;
+  useEffect(() => {
+    if (!wanted) return undefined;
+    let mounted = true;
+    getAmigaHybridWasm().then((m) => { if (mounted) setWasm({ m }); }, (err: unknown) => console.error('[AmigaHybridWaveControls]', err));
+    return () => { mounted = false; };
+  }, [wanted]);
+  return useMemo(() => (file ? wasm && readHybridWavetables(wasm.m, new Uint8Array(file)) : NONE), [file, wasm]);
 }
 
 const numbered = (count: number, name: string): Array<{ value: number; label: string }> =>
@@ -33,7 +41,7 @@ export const AmigaHybridWaveControls: React.FC<{ colors: readonly string[] }> = 
   const open = useFormatStore((s) => !!s.amigaHybridFileData);
   const tables = useHybridWavetables();
   const selection = useHybridWaveSelection();
-  if (!open) return null;
+  if (!open || !tables) return null;
 
   const at = Math.min(selection.table, tables.length - 1);
   const table = tables[at];

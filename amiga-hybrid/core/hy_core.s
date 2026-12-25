@@ -89,7 +89,8 @@ COMB_WORDS      equ     2048
 COMBS           equ     4
 ALLPASS_WORDS   equ     256
 ALLPASSES       equ     2
-REVERB_BYTES    equ     COMBS*COMB_WORDS*2+ALLPASSES*ALLPASS_WORDS*2
+REVERB_LINES    equ     COMBS*COMB_WORDS*2+ALLPASSES*ALLPASS_WORDS*2
+REVERB_BYTES    equ     REVERB_LINES+PRE_BYTES ; step 9: the pre-delay behind them
 CHORUS_WORDS    equ     2048            ; a power of two: 32 bits are one round
 CHORUS_BYTES    equ     CHORUS_WORDS*2+4 ; the first word again behind the last
 
@@ -153,6 +154,10 @@ ps_phasemod     equ     40
 ps_position     equ     41
 ps_posenv       equ     42
 ps_poslfo       equ     43
+ps_vowel        equ     44              ; step 6, vowel filter: A to U
+ps_vowelamount  equ     45              ; 0 = off
+ps_vowelenv     equ     46              ; signed
+ps_vowellfo     equ     47
 
 ; patch bytes of an acid voice, plan section 9.4
 pa_wave         equ     12              ; 0 saw, 1 square
@@ -243,6 +248,10 @@ hv_wide         rs.l    1               ; 0 = the last slice had one side
 ; best-ever plan step 7 (hy_waves.s)
 hv_wavenow      rs.l    1               ; wavetable position, 2^15 = a frame:
 hv_waveto       rs.l    1               ; now, and at the end of this slice
+hv_vowel        rs.w    1               ; step 6, vowel filter: at the start of the slice
+hv_vowelto      rs.w    1               ; and at its end; 0 = start anew
+hv_vowelleft    rs.l    6               ; three b, three l
+hv_vowelright   rs.l    6
 hv_sizeof       rs.b    0
 SIDE_PHASES     equ     12
 UNISON_ROW      equ     101*2           ; bytes per pair in tab_unison
@@ -250,6 +259,7 @@ UNISON_ROW      equ     101*2           ; bytes per pair in tab_unison
 KIND_SAMPLE     equ     1
 KIND_SYNTH      equ     2
 KIND_ACID       equ     3
+KIND_FROZEN     equ     4               ; hy_freeze.s, best-ever plan step 8
 
 ; the other voices have no sample; their oscillators use those fields
 hv_table1       equ     hv_sample
@@ -377,6 +387,39 @@ ran_waveMorphPhase rs.l 1
 ran_waveSecond  rs.l    1
 hs_modulation   rs.l    SLICE+1         ; how far oscillator 2 bends the phase;
                                         ; the loops read one too many
+hs_vowele       rs.l    3               ; step 6, vowel filter
+hs_vowelat      rs.l    1
+hs_vowelstep    rs.l    1
+hs_vowelwet     rs.w    1
+hs_voweldry     rs.w    1
+hs_vowelamount  rs.w    1
+hs_voweltodo    rs.w    1
+ran_vowel       rs.l    1               ; samples through the vowel filter
+hs_mixstate     rs.b    0               ; step 9, see hy_mix.s
+hs_duck         rs.l    1               ; 0 to ENV_FULL = all of the ducking
+hs_duckfalls    rs.w    1               ; 1 = on its way down
+hs_preon        rs.w    1               ; the pre-delay line is in use
+hs_reduction    rs.l    1               ; of the compressor, octaves x 2^24
+hs_gain         rs.l    1               ; the gain it ended with, eor unity
+hs_motion       rs.l    1               ; phase of the reverb motion
+hs_motionat     rs.l    COMBS           ; how far ahead each comb reads x 32768
+hs_moving       rs.l    1               ; 0 = the combs stand still
+hs_sharesof     rs.w    1               ; attack and release byte of the shares
+hs_attackshare  rs.w    1               ; way per slice, 65535 = all; inverted
+hs_releaseshare rs.w    1
+                rs.w    1               ; free
+hs_preat        rs.w    1               ; next byte the pre-delay writes
+                rs.w    1               ; free
+; best-ever plan step 8 (hy_freeze.s)
+hs_frozen       rs.l    1               ; the built memory, 0 = none
+hs_capture      rs.l    1               ; the builder's: where the bus goes,
+hs_captureshift rs.w    1               ; how far down,
+hs_capturesides rs.w    1               ; 1 = both sides of it
+ran_frozenDirect rs.l   1               ; samples each loop ran
+ran_frozenMono  rs.l    1
+ran_frozenStereo rs.l   1
+ran_frozenScratch rs.l  1
+ran_frozenSides rs.l    1
 hs_voices       rs.b    0               ; one record per track
 
 ; ---------------------------------------------------------------- jump table
@@ -392,6 +435,9 @@ hs_voices       rs.b    0               ; one record per track
         bra.w   hy_wave_size            ; best-ever plan step 7 (hy_waves.s)
         bra.w   hy_wave_build
         bra.w   hy_wave_attach
+        bra.w   hy_freeze_size          ; best-ever plan step 8 (hy_freeze.s)
+        bra.w   hy_freeze_build
+        bra.w   hy_freeze_attach
 
 ; a0 song -> d0 bytes of work memory
 hy_size:
@@ -578,14 +624,23 @@ load_instrument:
         bra.s   .patched
 
 .synth  addq.w  #1,d3
-        cmp.w   #KIND_ACID,d3
-        bhi.s   .bad
-        cmp.w   hv_kind(a1),d3
+        cmp.w   #KIND_FROZEN,d3
+        bhi.w   .bad
+        bne.s   .live
+        tst.l   hs_frozen(a0)
+        bne.s   .live
+        moveq   #KIND_SYNTH,d3          ; no memory: not frozen
+.live   cmp.w   hv_kind(a1),d3
         beq.s   .again
         clr.w   hv_on(a1)               ; no glide from another kind of voice
         clr.l   hv_charge(a1)
         move.w  d3,hv_kind(a1)
-.again  move.w  #SYNTH_HZ,d1
+.again  cmp.w   #KIND_FROZEN,d3
+        bne.s   .live2
+        move.w  #$8000,hv_mant(a1)      ; at the note of the rendering the
+        move.w  #14+64,hv_shift(a1)     ; step is 1.0
+        bra.s   .patched
+.live2  move.w  #SYNTH_HZ,d1
         mulu.w  hs_scale(a0),d1         ; step at the base note x 32
         bsr.w   normalise
         add.w   #4+64,d3
@@ -645,8 +700,8 @@ hy_note_on:
         cmp.w   #KIND_ACID,hv_kind(a1)
         beq.s   .acid
         moveq   #0,d4                   ; every note starts again
-        cmp.w   #KIND_SYNTH,hv_kind(a1)
-        bne.s   .noglide
+        cmp.w   #KIND_SAMPLE,hv_kind(a1)
+        beq.s   .noglide
         tst.b   hv_patch+ps_glide(a1)
         beq.s   .noglide
         tst.w   hv_on(a1)
@@ -684,6 +739,7 @@ hy_note_on:
         moveq   #0,d0
         tst.w   d4
         bne.w   .exit                   ; slide: envelopes, phase and ladder go on
+        bsr.w   mix_note                ; step 9: starts the ducker
         move.l  d1,hv_penv(a1)
         move.l  d0,hv_pos(a1)
         move.l  d0,hv_frac(a1)
@@ -695,6 +751,7 @@ hy_note_on:
         move.l  d0,hv_stages+8(a1)
         move.l  d0,hv_stages+12(a1)
         move.l  d0,hv_wide(a1)
+        move.w  d0,hv_vowelto(a1)       ; step 6, vowel filter
         move.l  d0,hv_ladderstep(a1)    ; the ladder starts at its cutoff
         move.l  d0,hv_amp+en_level(a1)
         move.l  d0,hv_fenv+en_level(a1)
@@ -703,6 +760,8 @@ hy_note_on:
         move.w  d1,hv_amp+en_stage(a1)
         move.w  d1,hv_fenv+en_stage(a1)
         move.w  d1,hv_on(a1)
+        cmp.w   #KIND_FROZEN,hv_kind(a1)
+        beq.s   .frozen
         cmp.w   #KIND_SYNTH,hv_kind(a1)
         bne.s   .exit
         movem.l a0/a2,-(sp)
@@ -731,6 +790,8 @@ hy_note_on:
         movem.l (sp)+,a0/a2
 .exit   movem.l (sp)+,d2-d4
         rts
+.frozen bsr.w   frozen_note
+        bra.s   .exit
 .bad    moveq   #-1,d0
         bra.s   .exit
 
@@ -1127,7 +1188,7 @@ cmd_set:
         lsr.w   #8,d1
         move.l  d4,d2
         bsr.s   find_param
-        beq.s   store_param
+        beq.w   store_param
 no_param:
         rts
 
@@ -1168,7 +1229,12 @@ find_param:
         adda.w  d0,a5
         move.w  hv_kind(a1),d0
         beq.s   .bad                    ; no instrument yet
-        subq.w  #1,d0
+        cmp.w   #KIND_FROZEN,d0
+        bne.s   .live
+        moveq   #KIND_SYNTH,d0          ; the same patch, but its level follows
+        cmp.w   #pb_switches,d1         ; the switches it was rendered with
+        beq.s   .bad
+.live   subq.w  #1,d0
         mulu.w  #PATCH_SIZE,d0
         adda.w  d0,a5
         moveq   #0,d0
@@ -1376,6 +1442,10 @@ control:
         lsr.l   #8,d0                   ; 0-32768
         mulu.w  hv_volume(a2),d0
         lsr.l   #6,d0                   ; the same
+        tst.l   hs_duck(a6)             ; step 9: ducking
+        beq.s   .noduck
+        bsr.w   mix_duck
+.noduck
         move.w  #128,d2
         move.w  d2,d3
         btst    #FL_FOUR,hs_flags+1(a6)
@@ -1420,6 +1490,7 @@ control:
         beq.s   .lfo
         cmp.w   #KIND_ACID-KIND_SAMPLE,d6
         beq.w   acid_control
+        bhi.w   frozen_control
         addq.l  #SYNTH_SHIFT,a5
 
 ; LFO -> d7, -32767 to 32767
@@ -1431,6 +1502,8 @@ control:
         tst.b   ps_poslfo-SYNTH_SHIFT(a5) ; best-ever plan step 7
         bne.s   .lforuns
         tst.b   ps_lfowidth-SYNTH_SHIFT(a5)
+        bne.s   .lforuns
+        tst.b   ps_vowellfo-SYNTH_SHIFT(a5) ; step 6, vowel filter
         beq.s   .nolfo
 .lforuns
         moveq   #0,d0
@@ -1513,11 +1586,29 @@ control:
 .drive  move.w  d0,hv_drive(a2)
 .nodrive
         cmp.w   #KIND_SYNTH,hv_kind(a2) ; best-ever plan step 7
-        bne.s   .nowaves
+        bne.s   .plain
         cmp.b   #WAVE_TABLES,hv_patch+ps_wave1(a2)
         blo.s   .nowaves
         bsr.w   waves_control
 .nowaves
+        tst.b   ps_vowelamount-SYNTH_SHIFT(a5) ; step 6, vowel filter
+        beq.s   .novowel
+        bsr.w   vowel_control
+        bra.s   .voweled
+.novowel
+        clr.w   hv_vowelto(a2)
+.voweled
+; Both read the filter envelope. The filter moves it on; without the filter it
+; moves here, once for both.
+        btst    #SW_FILTER,hv_patch+pb_switches(a2)
+        bne.s   .plain
+        move.b  ps_posenv-SYNTH_SHIFT(a5),d0
+        or.b    ps_vowelenv-SYNTH_SHIFT(a5),d0
+        beq.s   .plain
+        lea     hv_fenv(a2),a0
+        lea     pb_fattack(a5),a1
+        bsr.w   envelope
+.plain
         moveq   #1,d0
         btst    #SW_FILTER,hv_patch+pb_switches(a2)
         beq.w   .exit
@@ -2124,7 +2215,15 @@ unison_fold:
         move.l  d1,hv_wide(a2)
         movem.l hv_low(a2),d1-d2        ; the right filter goes on from the left
         movem.l d1-d2,hv_low2(a2)
+        movem.l hv_vowelleft(a2),d1-d2  ; step 6, vowel filter: the same
+        movem.l d1-d2,hv_vowelright(a2)
+        movem.l hv_vowelleft+8(a2),d1-d2
+        movem.l d1-d2,hv_vowelright+8(a2)
+        movem.l hv_vowelleft+16(a2),d1-d2
+        movem.l d1-d2,hv_vowelright+16(a2)
 .waswide
+        tst.b   hv_patch+ps_vowelamount(a2) ; step 6, vowel filter
+        bne.s   .blocks
         moveq   #(1<<SW_FILTER)|(1<<SW_DRIVE),d1
         and.b   hv_patch+pb_switches(a2),d1
         bne.s   .blocks
@@ -3122,6 +3221,7 @@ hy_mix_block:
         lea     SEND_BUS(a1),a1
         dbf     d2,.fourbus
 .cleared
+        bsr.w   mix_slice               ; step 9: the ducker
         lea     hs_voices(a6),a2
         move.w  hs_tracks(a6),d0
         mulu.w  #hv_sizeof,d0
@@ -3159,7 +3259,10 @@ hy_mix_block:
         move.l  d1,hs_sends(a6)
         beq.s   .unsent
         addq.w  #1,d0
-.unsent move.w  d0,hs_post(a6)
+.unsent tst.b   hv_patch+ps_vowelamount(a2) ; step 6, vowel filter: not straight
+        beq.s   .nopost                 ; to the bus
+        addq.w  #1,d0
+.nopost move.w  d0,hs_post(a6)
         cmp.w   #KIND_SYNTH,hv_kind(a2)
         beq.w   .oscillators
         bhi.w   .ladder
@@ -3467,6 +3570,10 @@ hy_mix_block:
 .waves  lea     hv_gainl(a2),a5         ; best-ever plan step 7
 .post   tst.w   hs_unison(a6)
         bne.w   .fold
+        tst.b   hv_patch+ps_vowelamount(a2) ; step 6, vowel filter
+        beq.s   .unvoweled
+        bsr.w   vowel_filter
+.unvoweled
         moveq   #0,d7
         move.w  hs_count(a6),d7
         move.b  hv_patch+pb_switches(a2),d0
@@ -3663,7 +3770,9 @@ lr_step         rs.l    1
 lr_loop         rs.l    1
 lr_sizeof       rs.b    0
 
-.ladder moveq   #0,d3
+.ladder cmp.w   #KIND_FROZEN,hv_kind(a2)
+        beq.w   .frozen
+        moveq   #0,d3
         move.w  hs_count(a6),d3
         add.l   d3,ran_acid(a6)
         movem.l a2-a3/a6,-(sp)
@@ -3880,8 +3989,29 @@ lr_sizeof       rs.b    0
         move.l  (a0)+,(a1)+
         endr
         lea     hv_gainl(a2),a5
-        bra.w   .post
-.voices
+        cmp.w   #KIND_FROZEN,hv_kind(a2)
+        bne.w   .post
+        bra.s   .frozengain
+
+; A frozen voice, hy_freeze.s: its filter and drive are in the rendering
+.frozen bsr.w   frozen_voice
+        lea     hv_gainl(a2),a5
+        subq.w  #1,d0
+        bmi.w   .nextvoice
+        beq.s   .frozengain
+        move.w  #2,hs_sidesleft(a6)
+        lsr.w   hs_sendgain(a6)
+        move.w  hv_gainr(a2),hs_gainr(a6)
+        clr.w   hv_gainr(a2)
+.frozengain
+        moveq   #0,d7
+        move.w  hs_count(a6),d7
+        bra.w   .gain
+.voices tst.l   hs_capture(a6)
+        beq.s   .audible
+        bsr.w   freeze_capture
+        bra.w   .mixed
+.audible
 
         moveq   #0,d7
         move.w  hs_carry(a6),d7
@@ -3896,6 +4026,7 @@ lr_sizeof       rs.b    0
         beq.s   .dry
         bsr.w   run_effects
 .dry
+        bsr.w   mix_out                 ; step 9: width and compressor
 ; output stage, four samples to one longword per Paula channel
         move.w  hs_flags(a6),d0
         lsr.w   #1,d0
@@ -4308,6 +4439,7 @@ reverb:
         clr.l   (a1)+
         cmpa.l  a4,a0
         bne.s   .reverbInput
+        bsr.w   mix_reverb              ; step 9: pre-delay and motion
 
 ; feedback 0.5 to 0.98; damping: 0 to 0.8 of it from the sample before
         moveq   #0,d0
@@ -4338,6 +4470,10 @@ reverb:
         move.w  hs_ready(a6),d7
         lsr.w   #1,d7
         move.w  (a5)+,d2
+        tst.l   hs_moving(a6)           ; step 9: a delay that moves
+        beq.s   .combrun
+        bsr.w   mix_motion
+        bra.s   .combdone
 .combrun
         bsr.w   line_run
 
@@ -4361,6 +4497,7 @@ reverb:
         bne.s   .reverbComb
         tst.w   d7
         bne.s   .combrun
+.combdone
         move.w  d2,-2(a5)
         addq.l  #2,a5
         lea     COMB_WORDS*2(a3),a3
@@ -4412,6 +4549,7 @@ reverb:
         SATURATE d3
         bra.w   .reverbComb_done
 
+        include "hy_mix.s"              ; step 9
 TAPS    macro
 ; cost table: chorusTaps
 .chorusTaps\1
@@ -4553,6 +4691,8 @@ chorus:
         moveq   #21,d7
         TAPS    Four
 
+        include "hy_vowel.s"            ; step 6, vowel filter
         include "hy_waves.s"            ; best-ever plan step 7
+        include "hy_freeze.s"           ; best-ever plan step 8
         include "hy_tables.i"
         include "hy_correction.i"

@@ -53,6 +53,9 @@ const SECTIONS: ReadonlyArray<{ group: HybridSongGroup; title: string }> = [
   { group: 'delay2', title: 'Delay 2' },
   { group: 'reverb', title: 'Reverb' },
   { group: 'chorus', title: 'Chorus' },
+  { group: 'ducking', title: 'Ducking' },
+  { group: 'notDucked', title: 'Tracks That Do Not Duck' },
+  { group: 'compressor', title: 'Compressor' },
   { group: 'output', title: 'Output' },
   { group: 'song', title: 'Song' },
 ];
@@ -97,7 +100,7 @@ export const AmigaHybridSongControls: React.FC<{ colors: readonly string[] }> = 
   };
   const control = (def: HybridSongParam): React.ReactNode => {
     const value = hybridSongValue(blocks, def);
-    if (def.bit !== undefined) return <Toggle key={def.key} label={def.label} value={value === 1} onChange={(on) => set(def, on ? 1 : 0)} />;
+    if (def.bit !== undefined || def.toggle) return <Toggle key={def.key} label={def.label} value={value === 1} onChange={(on) => set(def, on ? 1 : 0)} />;
     if (def.options) return <HybridSelect key={def.key} label={def.label} value={value} options={def.options} onChange={(v) => set(def, v)} />;
     return (
       <Knob
@@ -107,6 +110,7 @@ export const AmigaHybridSongControls: React.FC<{ colors: readonly string[] }> = 
         max={Math.max(def.min + 1, hybridSongMax(blocks, def))}
         step={1}
         defaultValue={def.def}
+        bipolar={def.min < 0}
         onChange={(v) => set(def, v)}
         label={def.label}
         paramKey={`amigaHybrid.${def.key}`}

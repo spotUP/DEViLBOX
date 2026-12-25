@@ -3,7 +3,7 @@
  *
  * The file is read and written in C (amiga-hybrid-wasm/src/amiga_hybrid_wasm.c) with the same validator the player uses.
  */
-import type { HybridWavetable } from '@/engine/amigahybrid/amigaHybridParams';
+import type { AmigaHybridConfig, HybridWavetable } from '@/engine/amigahybrid/amigaHybridParams';
 
 export interface AmigaHybridWasmModule {
   _malloc(n: number): number;
@@ -18,6 +18,8 @@ export interface AmigaHybridWasmModule {
   _hy_wasm_reshape(file: number, shape: number, cells: number, out: number): number;
   _hy_wasm_sample(file: number, instrument: number, out: number): void;
   _hy_wasm_set_sample(file: number, length: number, instrument: number, rate: number, sample: number, size: number): number;
+  _hy_wasm_wavetables(file: number, length: number, out: number): number;
+  _hy_wasm_set_wavetables(file: number, length: number, packed: number, size: number): number;
   _hy_wasm_load(file: number, length: number, rate: number): number;
   _hy_wasm_render(out: number, frames: number): number;
   _hy_wasm_order(): number;
@@ -97,7 +99,10 @@ export function describeAmigaHybrid(m: AmigaHybridWasmModule, file: Uint8Array):
   };
 }
 
-/** A block of the file: 1 and up the patch of that instrument, 0 the effect block, -1 the names, -2 the song settings. */
+/** Added to the number of a subtractive instrument: the block of its kind (1 live, 3 frozen), length, lowest and highest note. */
+export const HYBRID_FREEZE = 256;
+
+/** A block of the file: 1 and up the patch of that instrument, from HYBRID_FREEZE + 1 its freeze settings, 0 the effect block, -1 the names, -2 the song settings. */
 export function readHybridBlock(m: AmigaHybridWasmModule, file: Uint8Array, block: number): Uint8Array {
   const size = withBytes(m, file, 0, (at) => m._hy_wasm_read_block(at, block, 0));
   return withBytes(m, file, size, (at, out) => {
@@ -139,18 +144,24 @@ export function withHybridNames(m: AmigaHybridWasmModule, file: Uint8Array, name
   return { bytes, changed: names.filter((name, i) => name.trim() !== (saved?.[i] ?? '')) };
 }
 
-/** The file with the patches of the edited instruments, and the numbers of those the file could not take. */
+/** The file with the patches and the freeze settings of the edited instruments, and the numbers of those the file could not take. */
 export function withHybridPatches(
-  m: AmigaHybridWasmModule, file: Uint8Array, instruments: ReadonlyArray<{ id: number; amigaHybrid?: { params: number[] } }>,
+  m: AmigaHybridWasmModule, file: Uint8Array, instruments: ReadonlyArray<{ id: number; amigaHybrid?: Pick<AmigaHybridConfig, 'params'> & Partial<Pick<AmigaHybridConfig, 'kind' | 'frozen'>> }>,
 ): { bytes: Uint8Array; refused: number[] } {
   let bytes = file;
   const refused: number[] = [];
   for (const { id, amigaHybrid } of instruments) {
     if (!amigaHybrid) continue;
+    const { kind, frozen } = amigaHybrid;
+    const freeze = kind === 3 ? [3, frozen?.length ?? 0, frozen?.lowest ?? 0, frozen?.highest ?? 0] : kind === 1 ? [1, 0, 0, 0] : null;
+    if (freeze && freeze.join() !== readHybridBlock(m, bytes, HYBRID_FREEZE + id).join()) {
+      const switched = writeHybridBlock(m, bytes, HYBRID_FREEZE + id, freeze);
+      if (switched) bytes = switched; else refused.push(id);
+    }
     const stored = readHybridBlock(m, bytes, id);
     if (stored.length && stored.every((b, i) => b === amigaHybrid.params[i])) continue;
     const next = stored.length === amigaHybrid.params.length ? writeHybridBlock(m, bytes, id, amigaHybrid.params) : null;
-    if (next) bytes = next; else refused.push(id);
+    if (next) bytes = next; else if (!refused.includes(id)) refused.push(id);
   }
   return { bytes, refused };
 }
@@ -213,50 +224,29 @@ export function withHybridSample(m: AmigaHybridWasmModule, file: Uint8Array, ins
   });
 }
 
-const WAVES_AT = 0x3c, LENGTH_AT = 0x38;
-
-/** The wavetables of a file the validator took (block at header 0x3C, thoughts/spot/softsynth-waves/CONTROLS.md); none: []. */
-export function readHybridWavetables(file: Uint8Array): HybridWavetable[] {
-  if (file.length < 0x40) return [];
-  const view = new DataView(file.buffer, file.byteOffset, file.length);
-  const at = view.getUint32(WAVES_AT);
-  if (!at || at + 4 > file.length) return [];
-  return Array.from({ length: file[at] }, (_, i) => {
-    const own = at + 4 + i * 8, levels = view.getUint32(own), frames = file[own + 4], power = file[own + 5];
-    return { frames, power, levels: [...file.subarray(levels, levels + (frames << power))] };
+/** The wavetables of a file (block at header 0x3C, thoughts/spot/softsynth-waves/CONTROLS.md); none, or a file the player refuses: []. */
+export function readHybridWavetables(m: AmigaHybridWasmModule, file: Uint8Array): HybridWavetable[] {
+  const size = withBytes(m, file, 0, (at) => m._hy_wasm_wavetables(at, file.length, 0));
+  if (!size) return [];
+  const packed = withBytes(m, file, size, (at, out) => {
+    m._hy_wasm_wavetables(at, file.length, out);
+    return m.HEAPU8.slice(out, out + size);
+  });
+  let end = 1 + packed[0] * 2;
+  return Array.from({ length: packed[0] }, (_, i) => {
+    const frames = packed[1 + i * 2], power = packed[2 + i * 2], start = end;
+    end += frames << power;
+    return { frames, power, levels: [...packed.subarray(start, end)] };
   });
 }
 
-/**
- * The file with these wavetables (none: without a block); null when the player refuses it, as it does while an instrument
- * plays a wavetable that is gone. The block goes behind the song, in the place of the old one when that is last.
- * shortcut: written here because the wasm host has no routine for it; move it to amiga_hybrid_wasm.c beside hy_wasm_set_sample when the host gets one.
- */
+/** The file with these wavetables (none: without a block); null when the player refuses it, as it does while an instrument plays a wavetable that is gone. */
 export function withHybridWavetables(m: AmigaHybridWasmModule, file: Uint8Array, tables: readonly HybridWavetable[]): Uint8Array | null {
-  const view = new DataView(file.buffer, file.byteOffset, file.length);
-  const old = view.getUint32(WAVES_AT);
-  let end = file.length;
-  if (old) {
-    const before = readHybridWavetables(file);
-    const starts = before.map((_, i) => view.getUint32(old + 4 + i * 8));
-    const last = Math.max(old + 4 + before.length * 8, ...before.map((t, i) => starts[i] + (t.frames << t.power)));
-    if (last === file.length && starts.every((s) => s > old)) end = old; // the old block is the tail: the new one takes its place
-  }
-  const at = (end + 3) & ~3, head = 4 + tables.length * 8;
-  const size = tables.length ? at + head + tables.reduce((n, t) => n + t.levels.length, 0) : end;
-  const out = new Uint8Array(size);
-  out.set(file.subarray(0, end));
-  const to = new DataView(out.buffer);
-  to.setUint32(LENGTH_AT, size);
-  to.setUint32(WAVES_AT, tables.length ? at : 0);
-  let levels = at + head;
-  tables.forEach((t, i) => {
-    out[at] = tables.length;
-    to.setUint32(at + 4 + i * 8, levels);
-    out[at + 8 + i * 8] = t.frames;
-    out[at + 9 + i * 8] = t.power;
-    out.set(t.levels, levels);
-    levels += t.levels.length;
+  const packed = Uint8Array.from([tables.length, ...tables.flatMap((t) => [t.frames, t.power]), ...tables.flatMap((t) => t.levels)]);
+  const room = packed.length + tables.length * 6 + 6; // behind the file, before the wavetables
+  return withBytes(m, file, room + packed.length, (at, answer) => {
+    m.HEAPU8.set(packed, answer + room);
+    const length = m._hy_wasm_set_wavetables(at, file.length, answer + room, packed.length);
+    return length ? m.HEAPU8.slice(at, at + length) : null;
   });
-  return withBytes(m, out, 0, (ptr) => (m._hy_wasm_check(ptr, out.length) ? null : out));
 }

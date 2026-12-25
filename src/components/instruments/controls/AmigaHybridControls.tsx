@@ -34,6 +34,7 @@ const SECTIONS: ReadonlyArray<{ group: HybridGroup; title: string }> = [
   { group: 'acid', title: 'Filter' },
   { group: 'filter', title: 'Filter' },
   { group: 'filterEnvelope', title: 'Filter Envelope' },
+  { group: 'vowel', title: 'Vowel Filter' },
   { group: 'amplitude', title: 'Amplitude Envelope' },
   { group: 'pitch', title: 'Pitch' },
   { group: 'lfo', title: 'LFO' },
@@ -58,10 +59,10 @@ export const AmigaHybridControls: React.FC<AmigaHybridControlsProps> = ({ config
   const defs = HYBRID_PARAMS[kind];
   const colors = HUES.map((hue) => resolveColor(`var(--hue-${hue})`));
   const waves = useHybridWavetables();
-  const plots = hybridPlots(config, colors, waves);
+  const plots = hybridPlots(config, colors, waves ?? undefined);
   // A wavetable the song does not have: the player refuses the song, so the choice is named and never plays a surprise.
-  const missing = kind === 1 && params[13] >= HYBRID_FIRST_WAVETABLE + waves.length ? params[13] - HYBRID_FIRST_WAVETABLE + 1 : 0;
-  const waveName = (label: string, i: number): string => (kind === 1 && i >= HYBRID_FIRST_WAVETABLE + waves.length ? `${label} (not in this song)` : label);
+  const missing = waves && kind === 1 && params[13] >= HYBRID_FIRST_WAVETABLE + waves.length ? params[13] - HYBRID_FIRST_WAVETABLE + 1 : 0;
+  const waveName = (label: string, i: number): string => (waves && kind === 1 && i >= HYBRID_FIRST_WAVETABLE + waves.length ? `${label} (not in this song)` : label);
 
   const control = (def: HybridParam): React.ReactNode => {
     const value = hybridValue(params, def);

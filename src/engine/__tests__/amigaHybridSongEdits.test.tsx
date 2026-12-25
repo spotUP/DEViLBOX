@@ -15,10 +15,11 @@ import { hybridSamplePlot, hybridSongPlots } from '@components/instruments/curve
 import { describeAmigaHybrid, getAmigaHybridWasm, readHybridSample, readHybridWavetables, writeHybridBlock, type AmigaHybridWasmModule } from '@/lib/import/formats/amigaHybridWasm';
 import { parseAmigaHybridFile } from '@/lib/import/formats/AmigaHybridParser';
 import { exportAmigaHybrid } from '@/lib/export/AmigaHybridExporter';
-import { readHybridSong, setHybridSongValue } from '@/lib/song/amigaHybridSongEdits';
+import { readHybridSong, recordHybridPatchEdit, setHybridSongValue } from '@/lib/song/amigaHybridSongEdits';
 import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
 import { routeParameterToEngine } from '@/midi/performance/parameterRouter';
 import { useFormatStore } from '@/stores/useFormatStore';
+import { useHistoryStore } from '@/stores/useHistoryStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
@@ -98,7 +99,7 @@ describe('the song controls', () => {
     await waitFor(() => expect(container.querySelector('[data-knob="amigaHybrid.masterLevel"]')).toBeTruthy());
     for (const def of HYBRID_SONG_PARAMS) {
       expect(getAllByText(def.label).length, def.key).toBeGreaterThan(0);
-      if (def.bit === undefined && !def.options) expect(container.querySelector(`[data-knob="amigaHybrid.${def.key}"]`), def.key).toBeTruthy();
+      if (def.bit === undefined && !def.options && !def.toggle) expect(container.querySelector(`[data-knob="amigaHybrid.${def.key}"]`), def.key).toBeTruthy();
     }
     for (const def of HYBRID_SONG_PARAMS.filter((d) => d.key !== 'fourChannels')) {
       const top = def.options ? def.options[def.options.length - 1].value : hybridSongMax(blocks(), def);
@@ -117,7 +118,7 @@ describe('the song controls', () => {
     vi.spyOn(AmigaHybridEngine, 'hasInstance').mockReturnValue(true);
     vi.spyOn(AmigaHybridEngine, 'getInstance').mockReturnValue({ swapModule } as unknown as AmigaHybridEngine);
     useTransportStore.setState({ isPlaying: true });
-    const tables = () => readHybridWavetables(new Uint8Array(file()));
+    const tables = () => readHybridWavetables(m, new Uint8Array(file()));
     const config = useInstrumentStore.getState().instruments[0].amigaHybrid!;
     const { container, getByText, getAllByText } = render(<AmigaHybridControls config={config} onChange={() => {}} />);
     await waitFor(() => expect(getByText('Add Wavetable')).toBeTruthy());
@@ -141,7 +142,7 @@ describe('the song controls', () => {
     }
     expect(() => describeAmigaHybrid(m, new Uint8Array(file()))).not.toThrow();
     expect(Buffer.from(useFormatStore.getState().uadeEditableFileData!).equals(Buffer.from(file())), 'play and save hold the same').toBe(true);
-    await vi.waitFor(() => expect(readHybridWavetables(new Uint8Array(swapModule.mock.calls.at(-1)![0]))).toEqual(tables()), { timeout: 20000 });
+    await vi.waitFor(() => expect(readHybridWavetables(m, new Uint8Array(swapModule.mock.calls.at(-1)![0]))).toEqual(tables()), { timeout: 20000 });
     fireEvent.click(getByText('Remove Last Wavetable'));
     await vi.waitFor(() => expect(tables()).toEqual([]));
     expect(container.textContent).toContain('This song has no wavetables');
@@ -188,15 +189,93 @@ describe('the song controls', () => {
     expect(writeHybridBlock(m, source, -2, song)).toBeNull();
   });
 
-  it('the plots move with every effect value but the reverb size and the master level', async () => {
+  it('the plots move with every effect value but the master level', async () => {
     await open(EFFECTS);
     const b = blocks();
     for (const def of HYBRID_SONG_PARAMS) {
-      if (def.block || ['reverbSize', 'masterLevel'].includes(def.key)) continue;
-      const at = (v: number): string => JSON.stringify(hybridSongPlots(withHybridSongValue(b, def, v), ['a', 'b'])[def.group as 'delay1']![0].series);
-      expect(at(200), def.key).not.toBe(at(20));
+      if (def.block || def.group === 'notDucked' || def.key === 'masterLevel') continue;
+      const at = (v: number): string => JSON.stringify(hybridSongPlots(withHybridSongValue(b, def, v), ['a', 'b'])[def.group]?.map((p) => [p.series, p.readout ?? '']));
+      expect(at(hybridSongMax(b, def)), def.key).not.toBe(at(def.min));
+      expect(at(def.min), def.key).not.toMatch(/null|NaN/);
     }
   });
+});
+
+describe('ducking and the compressor', () => {
+  const COMPRESSOR = ['compressorThreshold', 'compressorRatio', 'compressorAttack', 'compressorRelease', 'compressorMakeup'];
+  const values = (keys: string[]): number[] => keys.map(value);
+
+  it('the switch starts with audible values, keeps those already set, and comes back with the ratio it had', async () => {
+    await open(SONG);
+    expect(blocks().effects.slice(18), 'a song from before has none of it').toEqual(Array(14).fill(0));
+    await set('compressorOn', 1);
+    expect(values(COMPRESSOR)).toEqual([96, 192, 64, 80, 64]);
+    await set('compressorRatio', 100);
+    await set('compressorOn', 0);
+    expect([value('compressorOn'), ...values(COMPRESSOR)]).toEqual([0, 96, 0, 64, 80, 64]);
+    await set('compressorOn', 1);
+    expect([value('compressorOn'), value('compressorRatio')]).toEqual([1, 100]);
+
+    await open(SONG);
+    await set('compressorMakeup', 10);
+    await set('compressorRatio', 50); // the knob switches it on too
+    expect(values(COMPRESSOR)).toEqual([96, 50, 64, 80, 10]);
+  });
+
+  it('a duck source starts with an amount and a release, and ends at the last track', async () => {
+    await open(SONG);
+    await set('duckSource', 99);
+    expect(values(['duckSource', 'duckAmount', 'duckRelease'])).toEqual([blocks().tracks, 215, 55]);
+    await set('duckAmount', 40);
+    await set('duckSource', 0);
+    await set('duckSource', 1);
+    expect(values(['duckSource', 'duckAmount', 'duckRelease'])).toEqual([1, 40, 55]);
+    await set('notDucked1', 1);
+    await set('notDucked16', 1);
+    expect(blocks().effects.slice(28, 30)).toEqual([128, 1]);
+  });
+
+  it('stereo width is a signed byte', async () => {
+    await open(SONG);
+    await set('stereoWidth', -128);
+    expect([value('stereoWidth'), blocks().effects[25]]).toEqual([-128, 128]);
+  });
+});
+
+describe('undo', () => {
+  const undo = async (dir: 'undoEdit' | 'redoEdit', done: () => void): Promise<void> => { useTrackerStore.getState()[dir](); await vi.waitFor(done, { timeout: 20000 }); };
+
+  it('takes back a song edit in one step, a turned knob as one, and gives the first file back', async () => {
+    await open(SONG);
+    useHistoryStore.getState().clearHistory();
+    const first = Buffer.from(file());
+    await set('compressorOn', 1);
+    await set('stereoWidth', 10);
+    await set('stereoWidth', 20);
+    await setHybridSongValue(hybridSongParam('reverbMotion')!, 1, true); // a controller records nothing
+    await setHybridSongValue(hybridSongParam('reverbMotion')!, 0, true);
+    expect(useHistoryStore.getState().undoStack.length).toBe(2);
+    await undo('undoEdit', () => expect([value('stereoWidth'), value('compressorOn')]).toEqual([0, 1]));
+    await undo('undoEdit', () => expect(first.equals(Buffer.from(file()))).toBe(true));
+    expect(first.equals(Buffer.from(useFormatStore.getState().uadeEditableFileData!)), 'the file for saving too').toBe(true);
+    await undo('redoEdit', () => expect(value('compressorRatio')).toBe(192));
+  }, 60000);
+
+  it('takes back an edit of the patch', async () => {
+    await open(SONG);
+    useHistoryStore.getState().clearHistory();
+    const { id, amigaHybrid } = useInstrumentStore.getState().instruments.find((i) => i.amigaHybrid?.kind === 1)!;
+    const now = (): number[] => useInstrumentStore.getState().getInstrument(id)!.amigaHybrid!.params;
+    const before = [...amigaHybrid!.params];
+    for (const v of [50, 90]) {
+      const params = now().map((b, i) => (i === 45 ? v : b));
+      recordHybridPatchEdit(id, params);
+      useInstrumentStore.getState().updateInstrument(id, { amigaHybrid: { ...amigaHybrid!, params } });
+    }
+    expect([useHistoryStore.getState().undoStack.length, now()[45]]).toEqual([1, 90]);
+    await undo('undoEdit', () => expect(now()).toEqual(before));
+    await undo('redoEdit', () => expect(now()[45]).toBe(90));
+  }, 60000);
 });
 
 describe('names', () => {
@@ -328,5 +407,87 @@ describe('the shape of the song and its samples', () => {
     const out = await exportAmigaHybrid({ ...song, uadeEditableFileData: useFormatStore.getState().uadeEditableFileData! });
     expect(out.warnings).toEqual([]);
     expect(readHybridSample(m, out.data, own.id).data[8]).toBe(Math.min(127, Math.round(Math.sin(8 / 5) * 128)));
+  });
+});
+
+describe('frozen instruments', () => {
+  const FROZEN = { length: 12, lowest: 40, highest: 52 };
+  /** Kind, length, lowest and highest note as the instrument table of the file holds them. */
+  const entry = (f: Uint8Array, id: number): number[] => {
+    const at = new DataView(f.buffer, f.byteOffset).getUint32(0x2c) + (id - 1) * 24;
+    return [0, 2, 8, 9].map((n) => f[at + n]);
+  };
+  const config = (id: number): AmigaHybridConfig => useInstrumentStore.getState().instruments.find((i) => i.id === id)!.amigaHybrid!;
+  const edit = (id: number, u: Partial<AmigaHybridConfig>): void => useInstrumentStore.getState().updateInstrument(id, { amigaHybrid: { ...config(id), ...u } });
+  const save = (song: TrackerSong): ReturnType<typeof exportAmigaHybrid> => exportAmigaHybrid({ ...song, instruments: useInstrumentStore.getState().instruments });
+
+  it('the switch, length and notes are saved, come back, and outlive an edit, a new pattern and the way back to live', async () => {
+    const song = await open(SONG);
+    edit(2, { kind: 3, frozen: FROZEN });
+    const out = await save(song);
+    expect(out.warnings).toEqual([]);
+    expect(entry(out.data, 2)).toEqual([3, 12, 40, 52]);
+    expect(entry(out.data, 3)).toEqual([1, 0, 0, 0]);
+
+    const back = await parseAmigaHybridFile(out.data, 'back.hyb');
+    expect(back.instruments[1].amigaHybrid).toMatchObject({ kind: 3, frozen: FROZEN });
+    expect(back.instruments[2].amigaHybrid!.frozen).toBeUndefined();
+    useInstrumentStore.setState({ instruments: back.instruments } as never);
+    edit(2, { params: config(2).params.map((v, i) => (i === 0 ? 77 : v)) });
+    const pattern = { ...back.patterns[0], id: 'more' };
+    const longer = await save({ ...back, patterns: [...back.patterns, pattern], songPositions: [...back.songPositions, back.patterns.length] });
+    expect(longer.warnings).toEqual([]);
+    expect(entry(longer.data, 2)).toEqual([3, 12, 40, 52]);
+    const again = await parseAmigaHybridFile(longer.data, 'again.hyb');
+    expect(again.instruments[1].amigaHybrid!.params[0]).toBe(77);
+
+    edit(2, { kind: 1 });
+    expect(entry((await save(back)).data, 2)).toEqual([1, 0, 0, 0]);
+    edit(2, { kind: 3, frozen: { ...FROZEN, length: 0 } });
+    expect((await save(back)).warnings).toEqual([expect.stringMatching(/instrument 2 was not saved/)]);
+  });
+
+  it('an instrument that shares the patch follows the sound and keeps its own switch', async () => {
+    await open(SONG);
+    useInstrumentStore.setState((s) => ({ instruments: s.instruments.map((i) => (i.id === 3 ? { ...i, amigaHybrid: { ...config(2) } } : i)) }));
+    const params = config(2).params.map((v, i) => (i === 0 ? 55 : v));
+    edit(2, { kind: 3, frozen: FROZEN, params });
+    expect(config(3)).toMatchObject({ kind: 1, params });
+    expect(config(3).frozen).toBeUndefined();
+  });
+
+  it('the player renders it at load: the first note is the live one, and the cost meter gets its loop', async () => {
+    const player = m as AmigaHybridWasmModule & {
+      _hy_wasm_load(at: number, length: number, rate: number): number; _hy_wasm_set_pos(order: number, row: number): void;
+      _hy_wasm_note_on(track: number, instrument: number, note: number, volume: number): void;
+      _hy_wasm_mix_block(at: number): number; _hy_wasm_load_counts(at: number): void; _hy_wasm_replace(at: number, length: number): number;
+    };
+    const song = await open(SONG);
+    const live = (await save(song)).data;
+    edit(2, { kind: 3, frozen: { length: 20, lowest: 48, highest: 48 } });
+    const frozen = (await save(song)).data;
+    const at = player._malloc(live.length + 4096);
+    const play = (f: Uint8Array): { sound: Buffer; loops: number } => {
+      player.HEAPU8.set(f, at);
+      expect(player._hy_wasm_load(at, f.length, 48000)).toBe(0);
+      player._hy_wasm_set_pos(-1, 0);
+      player._hy_wasm_load_counts(at);
+      player._hy_wasm_note_on(0, 2, 48, 64);
+      const sound: Buffer[] = [];
+      for (let i = 0; i < 40; i++) sound.push(Buffer.from(player.HEAPU8.slice(at, at + 4 * player._hy_wasm_mix_block(at))));
+      player._hy_wasm_load_counts(at);
+      return { sound: Buffer.concat(sound), loops: new Int32Array(player.HEAPU8.buffer, at, 57).slice(52).reduce((a, b) => a + b) };
+    };
+    const [a, b] = [play(live), play(frozen)];
+    expect(a.sound.some((v) => v !== 0)).toBe(true);
+    expect(b.sound.equals(a.sound)).toBe(true);
+    expect([a.loops, b.loops > 0]).toEqual([0, true]);
+
+    // The volume goes into the sounding song; what is in the rendering, and the switch, need the song opened anew.
+    const patch = new DataView(frozen.buffer, frozen.byteOffset).getUint32(new DataView(frozen.buffer, frozen.byteOffset).getUint32(0x2c) + 24 + 4);
+    const replace = (f: Uint8Array): number => { player.HEAPU8.set(f, at); return player._hy_wasm_replace(at, f.length); };
+    const changed = (byte: number): Uint8Array => { const f = frozen.slice(); f[patch + byte] ^= 1; return f; };
+    expect([changed(0), changed(21), changed(44), live].map(replace)).toEqual([0, -2, -2, -2]);
+    player._free(at);
   });
 });

@@ -7,6 +7,7 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, Suspense, type ComponentType } from 'react';
 import { lazyNoSuspend } from '@/lib/perf/lazyNoSuspend';
+import { recordHybridPatchEdit } from '@/lib/song/amigaHybridSongEdits';
 import { pushGTUltraInstrument } from '@stores/useGTUltraStore';
 import { gtPresetBank } from '@lib/gtultra/gtPresets';
 import { trackInstrumentEditorControlsLoad } from '@/lib/perf/instrumentEditorOpenMarks';
@@ -444,7 +445,9 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
   const handleAmigaHybridChange = useCallback((updates: Partial<NonNullable<typeof instrument.amigaHybrid>>) => {
     const { amigaHybrid } = latestInstrument.current;
-    if (amigaHybrid) handleChange({ amigaHybrid: mergeLatest('amigaHybrid', amigaHybrid, updates) });
+    if (!amigaHybrid) return;
+    if (updates.params) recordHybridPatchEdit(latestInstrument.current.id, updates.params);
+    handleChange({ amigaHybrid: mergeLatest('amigaHybrid', amigaHybrid, updates) });
   }, [mergeLatest, handleChange, latestInstrument]);
   const handleSynTrackerChange = useCallback((updates: Partial<NonNullable<typeof instrument.synTracker>>) => {
     const { synTracker } = latestInstrument.current;

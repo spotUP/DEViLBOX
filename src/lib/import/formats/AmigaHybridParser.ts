@@ -9,8 +9,8 @@ import type { TrackerFormat, TrackerSong } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types/instrument';
 import type { Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
-import type { HybridKind } from '@/engine/amigahybrid/amigaHybridParams';
-import { decodeHybridCells, describeAmigaHybrid, encodeHybridCell, getAmigaHybridWasm, HYBRID_CELL, readHybridBlock, readHybridNames } from './amigaHybridWasm';
+import type { AmigaHybridConfig, HybridKind } from '@/engine/amigahybrid/amigaHybridParams';
+import { decodeHybridCells, describeAmigaHybrid, encodeHybridCell, getAmigaHybridWasm, HYBRID_CELL, HYBRID_FREEZE, readHybridBlock, readHybridNames } from './amigaHybridWasm';
 
 const PAULA_HZ = 3546895;
 
@@ -47,13 +47,18 @@ export async function parseAmigaHybridFile(buffer: ArrayBuffer | Uint8Array, fil
     };
   });
 
+  const frozen = (i: number): Pick<AmigaHybridConfig, 'frozen'> => {
+    if (h.patches[i].kind !== 3) return {};
+    const [, length, lowest, highest] = readHybridBlock(m, file, HYBRID_FREEZE + i + 1);
+    return { frozen: { length, lowest, highest } };
+  };
   const instruments = Array.from({ length: h.instruments }, (_, i) => ({
     id: i + 1,
     name: names?.[i + 1] ?? '',
     type: 'synth' as const,
     synthType: 'AmigaHybridSynth' as const,
     effects: [], volume: 0, pan: 0,
-    amigaHybrid: { kind: h.patches[i].kind as HybridKind, patch: h.patches[i].offset, period: h.period, params: [...readHybridBlock(m, file, i + 1)] },
+    amigaHybrid: { kind: h.patches[i].kind as HybridKind, patch: h.patches[i].offset, period: h.period, ...frozen(i), params: [...readHybridBlock(m, file, i + 1)] },
   } as InstrumentConfig));
 
   const layout: UADEPatternLayout = {

@@ -28,7 +28,8 @@
 #define MAX_SLICES 100000 /* 100 times the dearest block: the core does not come back */
 
 enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF = 16, HY_SET_PARAM = 20, HY_SET_POS = 24, HY_STATE = 28,
-  HY_WAVE_SIZE = 32, HY_WAVE_BUILD = 36, HY_WAVE_ATTACH = 40 }; /* hy_waves.s, plan step 7 */
+  HY_WAVE_SIZE = 32, HY_WAVE_BUILD = 36, HY_WAVE_ATTACH = 40, /* hy_waves.s, plan step 7 */
+  HY_FREEZE_SIZE = 44, HY_FREEZE_BUILD = 48, HY_FREEZE_ATTACH = 52 }; /* hy_freeze.s, plan step 8 */
 
 /* hy_core.s: the public state, and the record of one track */
 #define STATE_ORDER 72
@@ -36,8 +37,8 @@ enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF 
 #define STATE_SPEED 78
 #define STATE_TEMPO 80
 #define STATE_MASTER 100
-#define VOICES 0x7C0u
-#define VOICE_SIZE 268u
+#define VOICES 0x834u
+#define VOICE_SIZE 320u
 #define HV_INSTRUMENT 114u
 #define HV_VOLUME 132u
 #define EFFECT_PARAMS 0x80u
@@ -48,6 +49,12 @@ enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF 
 #define HV_PATCH 0x8Cu
 #define KIND_SYNTH 2 /* hv_kind is the kind of the file + 1 */
 #define KIND_ACID 3
+#define KIND_FROZEN 4
+#define HS_EFFECTS 0x78u  /* the effect block, as the parameters move it */
+#define EF_MOTION 11u
+#define EF_RATIO 21u
+#define EF_WIDTH 25u
+#define EF_PREDELAY 26u
 #define HS_LEFT 0xC4u     /* samples of the block behind this slice */
 #define HS_COUNT 0xC6u    /* samples of this slice */
 #define HS_SENDMASK 0x11Cu
@@ -59,11 +66,14 @@ enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF 
 #define STATE_EFFECT_SAMPLES 124
 #define STATE_UNISON 1600 /* ran_unison: nine counters */
 #define STATE_WAVES 1792 /* ran_waveModulator: six counters */
+#define STATE_VOWEL 1976 /* ran_vowel */
+#define STATE_FROZEN 2044 /* ran_frozenDirect: five counters */
 #define MOVE_CARRY 0x3E2Eu /* move.w hs_carry(a6),d7: behind the last voice of a slice */
 #define MULU_VOLUME 0xC0EAu /* mulu.w d16(a2),d0: where control: turns the volume into gain */
 
 static uint32_t g_work, g_state, g_out, g_length;
 static uint32_t g_waves; /* the built wavetables, 0 = none: they sound as a saw */
+static uint32_t g_frozen; /* the frozen instruments, 0 = none: they play live */
 static int g_block, g_period, g_four, g_loaded, g_tracks;
 static double g_rate;
 static uint32_t g_mask = 0xFFFFFFFFu;
@@ -73,6 +83,8 @@ static double g_phase;             /* where in it, in samples */
 static int g_order, g_row;         /* the song position at its end */
 static int g_making, g_slices, g_cost;
 static double g_owed;              /* slices this call should have made */
+static unsigned char g_changed[8 * 64]; /* frames of the wavetables that have new levels and wait for the builder */
+static int g_ran, g_build, g_extra; /* slices of the last call, of the dearest frame, and of the frame before this block */
 
 #define SCOPES 32
 #define VIEW 128
@@ -80,7 +92,10 @@ enum { COUNT_SAMPLES, COUNT_CONTROL, COUNT_KEEP_MONO = COUNT_CONTROL + 4, COUNT_
 #define PLAIN_COUNTS 21
 #define UNISON_COUNTS 9
 #define WAVE_COUNTS 6
-#define CORE_COUNTS (PLAIN_COUNTS + UNISON_COUNTS + WAVE_COUNTS)
+#define FROZEN_COUNTS 5
+#define VOWEL_COUNT (PLAIN_COUNTS + UNISON_COUNTS + WAVE_COUNTS)
+#define CORE_COUNTS (VOWEL_COUNT + 1 + FROZEN_COUNTS)
+#define REVERB_COUNT 18 /* of the core's counts: samples of the reverb */
 static int16_t g_scope[2][SCOPES][MAX_BLOCK]; /* the block that sounds and the one being made */
 static int16_t g_view[SCOPES][VIEW];
 static int g_sounding, g_voice = -1;
@@ -106,7 +121,7 @@ static int slice(void) {
 static int finish(void) {
   int n;
   for (n = 0; n < MAX_SLICES; n++)
-    if (slice()) return 1;
+    if (slice()) { g_ran = n + 1; return 1; }
   g_loaded = 0; /* the core hangs: silence, not a frozen audio thread */
   return 0;
 }
@@ -117,21 +132,46 @@ static uint32_t call(uint32_t entry, uint32_t a0, uint32_t a1, uint32_t d0, uint
   return finish() ? m68k_get_reg(NULL, M68K_REG_D0) : 0;
 }
 
-static void begin_block(void) {
+/* One block of one rendering of the frozen instruments; the next step, 0 = all are there. */
+static uint32_t freeze_block(uint32_t step) {
+  const uint32_t a[3] = {SONG, g_frozen, g_waves};
+  begin(HY_FREEZE_BUILD, a, 3, &step, 1);
+  return finish() ? m68k_get_reg(NULL, M68K_REG_D0) : 0;
+}
+
+enum { IDLE, MIXING, READY, BUILDING }; /* g_making */
+
+static void begin_mix(void) {
   const uint32_t a[5] = {g_work, g_out, g_out + MAX_BLOCK, g_out + 2 * MAX_BLOCK, g_out + 3 * MAX_BLOCK};
-  memset(g_scope[!g_sounding], 0, sizeof g_scope[0]);
   begin(HY_MIX_BLOCK, a, 5, NULL, 0);
-  g_making = 1;
+  g_making = MIXING;
   g_slices = 0;
+}
+
+/* A frame with new levels is built where it is, before the block is mixed: one a block, because the dearest costs
+ * milliseconds and the audio thread has to share them out over its calls. */
+static void begin_block(void) {
+  const unsigned char *next = memchr(g_changed, 1, sizeof g_changed);
+  memset(g_scope[!g_sounding], 0, sizeof g_scope[0]);
+  g_extra = 0;
+  if (!next) { begin_mix(); return; }
+  const uint32_t a[2] = {SONG, g_waves}, step = (uint32_t)(next - g_changed);
+  g_changed[step] = 0;
+  begin(HY_WAVE_BUILD, a, 2, &step, 1);
+  g_making = BUILDING;
+  g_slices = 0;
+  g_extra = g_build;
+}
+
+/* One slice of the block that is being made. */
+static void advance(void) {
+  if (slice()) { if (g_making == BUILDING) begin_mix(); else g_making = READY; }
+  else if (++g_slices > MAX_SLICES) g_loaded = g_making = 0;
 }
 
 /* The core is between two calls after this: it may be called, and its song changed. */
 static void finish_block(void) {
-  if (!g_making) return;
-  while (g_making == 1) {
-    if (slice()) g_making = 2;
-    else if (++g_slices > MAX_SLICES) { g_loaded = 0; g_making = 0; }
-  }
+  while (g_making == MIXING || g_making == BUILDING) advance();
 }
 
 /* Plan section 4 and step 9: in the 14-bit mode channels 0 and 1 play the high
@@ -188,8 +228,9 @@ static void voice_ends(void) {
 static void count_voice(uint32_t voice) {
   const unsigned char *patch = ah_ram + voice + HV_PATCH;
   const int count = ah_rd16(g_work + HS_COUNT), kind = ah_rd16(voice + HV_KIND);
-  const int shaped = kind == KIND_ACID || patch[12] & 6, filter = kind == KIND_ACID || patch[12] & 2;
-  const int moves = kind == KIND_SYNTH && (patch[32] || (patch[35] && ah_rd32(voice + HV_PENV)) || (ah_rd16(voice + HV_GLIDEFROM) && ah_rd32(voice + HV_GLIDE)));
+  const int shaped = kind == KIND_ACID || (kind != KIND_FROZEN && patch[12] & 6), filter = kind == KIND_ACID || (kind != KIND_FROZEN && patch[12] & 2); /* a frozen voice has both in its rendering */
+  const int glides = ah_rd16(voice + HV_GLIDEFROM) && ah_rd32(voice + HV_GLIDE);
+  const int moves = kind == KIND_SYNTH ? patch[32] || (patch[35] && ah_rd32(voice + HV_PENV)) || glides : kind == KIND_FROZEN && glides;
   g_count[COUNT_CONTROL + (filter ? 1 : 0) + (moves ? 2 : 0)] += count;
   if (kind == KIND_ACID && patch[21] & 1) g_count[COUNT_ACID_TWICE] += count;
   if (!shaped || !(ah_rd32(voice + HV_PATCH + 4) & ah_rd32(g_work + HS_SENDMASK))) return;
@@ -237,14 +278,17 @@ static void forget_counts(void) {
 /* The work since the last call, in samples: all samples; the core's 16 loop counters; its four effect counters and the
  * samples sent; voices by control work (plain, filter, moving pitch, both); mono results kept; acid voices with a send; acid
  * voices with oversampling, which the loop counter of the acid voice holds too.
- * Then four channels, correction table, Paula's period, and the nine loop counters of unison. amigaHybridCost.ts prices them. */
+ * Then four channels, correction table, Paula's period, the nine loop counters of unison, the six of the waves and the vowel filter.
+ * Then the samples of stereo width, compressor, reverb pre-delay and reverb motion, which the core does not count: from the
+ * effect block as it is now. Last the five loop counters of frozen instruments. amigaHybridCost.ts prices them. */
 void hy_wasm_load_counts(int *out) {
   int i, n = 0, ran[CORE_COUNTS];
   out[n++] = (int)g_count[COUNT_SAMPLES];
   for (i = 0; i < CORE_COUNTS; i++) {
     const uint32_t at = i < 16 ? STATE_LOOPS + (uint32_t)i * 4 : i < PLAIN_COUNTS ? STATE_EFFECT_SAMPLES + (uint32_t)(i - 16) * 4
       : i < PLAIN_COUNTS + UNISON_COUNTS ? STATE_UNISON + (uint32_t)(i - PLAIN_COUNTS) * 4
-      : STATE_WAVES + (uint32_t)(i - PLAIN_COUNTS - UNISON_COUNTS) * 4;
+      : i < VOWEL_COUNT ? STATE_WAVES + (uint32_t)(i - PLAIN_COUNTS - UNISON_COUNTS) * 4
+      : i == VOWEL_COUNT ? STATE_VOWEL : STATE_FROZEN + (uint32_t)(i - VOWEL_COUNT - 1) * 4;
     const uint32_t now = g_loaded ? ah_rd32(g_state + at) : 0;
     ran[i] = (int)(now - g_core_count[i]);
     g_core_count[i] = now;
@@ -254,7 +298,13 @@ void hy_wasm_load_counts(int *out) {
   out[n++] = g_four;
   out[n++] = ah_ram[SONG + 7] >> 1 & 1;
   out[n++] = g_period;
-  for (i = PLAIN_COUNTS; i < CORE_COUNTS; i++) out[n++] = ran[i];
+  for (i = PLAIN_COUNTS; i <= VOWEL_COUNT; i++) out[n++] = ran[i];
+  const unsigned char *effects = ah_ram + g_work + HS_EFFECTS;
+  out[n++] = g_loaded && effects[EF_WIDTH] && !g_four ? (int)g_count[COUNT_SAMPLES] : 0;
+  out[n++] = g_loaded && effects[EF_RATIO] ? (int)g_count[COUNT_SAMPLES] : 0;
+  out[n++] = g_loaded && effects[EF_PREDELAY] ? ran[REVERB_COUNT] : 0;
+  out[n++] = g_loaded && effects[EF_MOTION] ? ran[REVERB_COUNT] : 0;
+  for (i = VOWEL_COUNT + 1; i < CORE_COUNTS; i++) out[n++] = ran[i];
   memset(g_count, 0, sizeof g_count);
 }
 
@@ -287,9 +337,15 @@ int hy_wasm_load(const unsigned char *file, unsigned long length, int sampleRate
   if (size > AH_RAM_SIZE || g_out + 4 * MAX_BLOCK > AH_RAM_SIZE - STACK_SIZE) { g_loaded = 0; return -2; }
   const uint32_t waves = call(HY_WAVE_SIZE, SONG, 0, 0, 0, 0), waves_at = (g_out + 4 * MAX_BLOCK + 15) & ~15u;
   g_waves = waves && waves_at + waves <= AH_RAM_SIZE - STACK_SIZE ? waves_at : 0;
-  if (g_waves) for (uint32_t step = 0; (step = call(HY_WAVE_BUILD, SONG, g_waves, step, 0, 0)) != 0 && g_loaded;) {}
+  memset(g_changed, 0, sizeof g_changed);
+  g_build = 0;
+  if (g_waves) for (uint32_t step = 0; (step = call(HY_WAVE_BUILD, SONG, g_waves, step, 0, 0)) != 0 && g_loaded;) if (g_ran > g_build) g_build = g_ran;
+  const uint32_t frozen = call(HY_FREEZE_SIZE, SONG, 0, 0, 0, 0), frozen_at = g_waves ? (g_waves + waves + 15) & ~15u : waves_at;
+  g_frozen = frozen && frozen_at < AH_RAM_SIZE - STACK_SIZE && frozen <= AH_RAM_SIZE - STACK_SIZE - frozen_at ? frozen_at : 0;
+  if (g_frozen) for (uint32_t step = 0; (step = freeze_block(step)) != 0 && g_loaded;) {}
   call(HY_INIT, SONG, g_work, 0, 0, 0);
   call(HY_WAVE_ATTACH, g_work, g_waves, 0, 0, 0);
+  call(HY_FREEZE_ATTACH, g_work, g_frozen, 0, 0, 0);
   g_state = call(HY_STATE, g_work, 0, 0, 0, 0);
   if (!g_loaded || g_state < g_work || g_state >= g_out) { g_loaded = 0; return -3; }
   g_phase = g_block; /* the first render takes the first block */
@@ -309,15 +365,35 @@ static int same_layout(const unsigned char *a, const unsigned char *b) {
   return 1;
 }
 
-/* The wavetables were built at load: a file with other harmonic levels has to be loaded. */
-static int same_wavetables(const unsigned char *a, const unsigned char *b) {
+/* Which frames of the wavetables, counted through all of them, have other harmonic levels in file b; -1: frames, harmonics
+ * or places differ, and the wave memory would have another layout. */
+static int changed_frames(const unsigned char *a, const unsigned char *b, unsigned char changed[8 * 64]) {
   const uint32_t at = w32(a + 0x3C);
-  unsigned i;
-  if (!at) return 1;
-  if (memcmp(a + at, b + at, 4 + a[at] * 8u)) return 0;
+  unsigned i, frame;
+  int n = 0;
+  if (!at) return 0;
+  if (memcmp(a + at, b + at, 4 + a[at] * 8u)) return -1;
   for (i = 0; i < a[at]; i++) {
     const unsigned char *t = a + at + 4 + i * 8;
-    if (memcmp(a + w32(t), b + w32(t), (size_t)t[4] << t[5])) return 0;
+    for (frame = 0; frame < t[4]; frame++) {
+      const uint32_t levels = w32(t) + (frame << t[5]);
+      changed[n++] = memcmp(a + levels, b + levels, (size_t)1 << t[5]) != 0;
+    }
+  }
+  return n;
+}
+
+/* Frozen instruments were rendered at load: only volume, pan, sends, volume envelope (0, 1, 4 to 11) and glide (19) stay live.
+ * `waves`: harmonic levels changed, which a rendering of a wavetable (byte 13, from 5 on) holds. */
+static int same_frozen(const unsigned char *a, const unsigned char *b, int waves) {
+  const uint32_t table = w32(a + 0x2C);
+  int i, k;
+  for (i = 0; i < a[0x11]; i++) {
+    const unsigned char *x = a + table + i * 24, *y = b + table + i * 24;
+    if (x[0] != 3 && y[0] != 3) continue;
+    if (memcmp(x, y, 24) || (waves && a[w32(x + 4) + 13] >= 5)) return 0;
+    for (k = 2; k < PATCH; k++)
+      if ((k < 4 || k > 11) && k != 19 && a[w32(x + 4) + k] != b[w32(x + 4) + k]) return 0;
   }
   return 1;
 }
@@ -331,11 +407,14 @@ static void set_changed(const unsigned char *file, uint32_t at, int size, uint32
 }
 
 /* An edited file in place of the one that plays, which plays on: the core reads its cells from the song, and a sounding
- * note takes the changed parameters. 0, -1 refused, -2 another layout (load it). */
+ * note takes the changed parameters and harmonic levels. 0, -1 refused, -2 another layout (load it). */
 int hy_wasm_replace(const unsigned char *file, unsigned long length) {
-  int track;
+  unsigned char changed[8 * 64];
+  int track, frames, i;
   if (hy_validate(file, length)) return -1;
-  if (!g_loaded || length != g_length || !same_layout(file, ah_ram + SONG) || !same_wavetables(file, ah_ram + SONG)) return -2;
+  if (!g_loaded || length != g_length || !same_layout(file, ah_ram + SONG)) return -2;
+  if ((frames = changed_frames(file, ah_ram + SONG, changed)) < 0) return -2;
+  if (!same_frozen(file, ah_ram + SONG, frames && memchr(changed, 1, (size_t)frames))) return -2;
   finish_block();
   for (track = 0; track < g_tracks; track++) {
     const uint32_t i = ah_rd16(g_work + VOICES + (uint32_t)track * VOICE_SIZE + HV_INSTRUMENT);
@@ -345,6 +424,7 @@ int hy_wasm_replace(const unsigned char *file, unsigned long length) {
   if (file[0x18] != ah_ram[SONG + 0x18]) ah_wr16(g_state + STATE_SPEED, file[0x18]);
   if (w16(file + 0x1A) != ah_rd16(SONG + 0x1A)) ah_wr16(g_state + STATE_TEMPO, (uint16_t)w16(file + 0x1A));
   memcpy(ah_ram + SONG, file, length);
+  for (i = 0; g_waves && i < frames; i++) g_changed[i] |= changed[i]; /* begin_block builds them */
   return g_loaded ? 0 : -2;
 }
 
@@ -362,6 +442,7 @@ void hy_wasm_seek(int order, int row) {
   memset(ah_ram + g_work, 0, g_out - g_work);
   call(HY_INIT, SONG, g_work, 0, 0, 0);
   call(HY_WAVE_ATTACH, g_work, g_waves, 0, 0, 0);
+  call(HY_FREEZE_ATTACH, g_work, g_frozen, 0, 0, 0);
   hy_wasm_set_pos(order, row);
   g_making = 0;
   g_phase = g_block;
@@ -413,10 +494,9 @@ int hy_wasm_render(float *out, int frames) {
   }
   /* The next block's share of this call, a quarter ahead of need. */
   if (!g_making) begin_block();
-  g_owed += 1.25 * g_cost * frames * step / g_block;
-  while (g_making == 1 && g_owed > 0) {
-    if (slice()) g_making = 2;
-    else if (++g_slices > MAX_SLICES) { g_loaded = g_making = 0; }
+  g_owed += 1.25 * (g_cost + g_extra) * frames * step / g_block;
+  while ((g_making == MIXING || g_making == BUILDING) && g_owed > 0) {
+    advance();
     g_owed -= 1;
   }
   return frames;
@@ -486,11 +566,20 @@ int hy_wasm_encode_cell(const unsigned char *grid, int instruments, int orders, 
 
 /* ---- the parameters of a file, for the editors ---- */
 
-/* 1 and up: the patch of that instrument. The song block is packed: four channels (0/1), 22030 Hz (0/1), target
+/* 1 and up: the patch of that instrument. 257 and up, a subtractive instrument: its kind (1 live, 3 frozen), and the
+ * length, lowest and highest note of the frozen one (0 when live). The song block is packed: four channels (0/1), 22030 Hz (0/1), target
  * processor, target clock (two bytes), restart (two), ticks per row, effect switches, samples per tick (two). */
-enum { BLOCK_SONG = -2, BLOCK_TEXT = -1, BLOCK_EFFECTS = 0, SONG_BYTES = 11 };
+enum { BLOCK_SONG = -2, BLOCK_TEXT = -1, BLOCK_EFFECTS = 0, BLOCK_FREEZE = 256, SONG_BYTES = 11, FREEZE_BYTES = 4 };
 
 static const unsigned char song_fields[] = {0x0C, 0x0E, 0x0F, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B};
+
+static const unsigned char freeze_fields[FREEZE_BYTES] = {0, 2, 8, 9};
+
+/* The table entry behind a freeze block; 0: no such instrument, or one that cannot be frozen. */
+static unsigned long freeze_at(const unsigned char *f, int block) {
+  const unsigned long at = w32(f + 0x2C) + (block - BLOCK_FREEZE - 1) * 24ul;
+  return block > BLOCK_FREEZE && block <= BLOCK_FREEZE + f[0x11] && (f[at] == 1 || f[at] == 3) ? at : 0;
+}
 
 static unsigned long block_at(const unsigned char *f, int block, int *size) {
   *size = 0;
@@ -513,6 +602,11 @@ int hy_wasm_read_block(const unsigned char *f, int block, unsigned char *out) {
     out[1] = w16(f + 0x08) == 161;
     for (i = 0; i < sizeof song_fields; i++) out[2 + i] = f[song_fields[i]];
     return SONG_BYTES;
+  }
+  if (block > BLOCK_FREEZE) {
+    const unsigned long own = freeze_at(f, block);
+    for (i = 0; own && out && i < FREEZE_BYTES; i++) out[i] = f[own + freeze_fields[i]];
+    return own ? FREEZE_BYTES : 0;
   }
   if (out) memcpy(out, f + at, size);
   return size;
@@ -557,6 +651,13 @@ int hy_wasm_write_block(unsigned char *f, unsigned long length, int block, const
     if (!hy_validate(f, length)) return 0;
     memcpy(f, head, HEADER);
     memcpy(track, old, f[0x10]);
+    return -1;
+  }
+  if (block > BLOCK_FREEZE) {
+    if (!(at = freeze_at(f, block)) || (in[0] != 1 && in[0] != 3)) return -1;
+    for (i = 0; i < FREEZE_BYTES; i++) { old[i] = f[at + freeze_fields[i]]; f[at + freeze_fields[i]] = in[i]; }
+    if (!hy_validate(f, length)) return 0;
+    for (i = 0; i < FREEZE_BYTES; i++) f[at + freeze_fields[i]] = old[i];
     return -1;
   }
   if (!size) return -1;
@@ -667,6 +768,71 @@ unsigned long hy_wasm_set_sample(unsigned char *f, unsigned long length, int ins
   memset(own + 8, 0, 16);
   put32(own, 8, at);
   put32(own, 12, size);
+  put32(f, 0x38, end);
+  return hy_validate(f, end) ? 0 : end;
+}
+
+/* The wavetables of a file, packed: their number, frames and power of each, then the levels of all. The size, 0 when the
+ * player refuses the file. out NULL only measures. */
+unsigned long hy_wasm_wavetables(const unsigned char *f, unsigned long length, unsigned char *out) {
+  unsigned long at, end;
+  unsigned i, count;
+  if (hy_validate(f, length)) return 0;
+  at = w32(f + 0x3C);
+  count = at ? f[at] : 0;
+  end = 1 + count * 2;
+  if (out) out[0] = (unsigned char)count;
+  for (i = 0; i < count; i++) {
+    const unsigned char *own = f + at + 4 + i * 8;
+    const unsigned long size = (unsigned long)own[4] << own[5];
+    if (out) {
+      memcpy(out + 1 + i * 2, own + 4, 2);
+      memcpy(out + end, f + w32(own), size);
+    }
+    end += size;
+  }
+  return end;
+}
+
+/* Gives a song other wavetables, `size` bytes packed as above; none: no block. The block goes behind the song, in the place
+ * of the old one when that is last. `f` has room for size + 6 per wavetable + 6 more bytes. The new length, or 0: refused,
+ * as it is while an instrument plays a wavetable that is gone. */
+unsigned long hy_wasm_set_wavetables(unsigned char *f, unsigned long length, const unsigned char *packed, unsigned long size) {
+  const unsigned count = size ? packed[0] : 0;
+  const unsigned char *levels = packed + 1 + count * 2;
+  unsigned long end = length, need = 1 + count * 2ul, at, to;
+  unsigned i;
+  if (!size || size < need || hy_validate(f, length)) return 0;
+  for (i = 0; i < count; i++) {
+    if (packed[2 + i * 2] > 7) return 0;
+    need += (unsigned long)packed[1 + i * 2] << packed[2 + i * 2];
+  }
+  if (size != need) return 0;
+  if ((at = w32(f + 0x3C)) != 0) {
+    unsigned long last = at + 4 + f[at] * 8ul;
+    int behind = 1;
+    for (i = 0; i < f[at]; i++) {
+      const unsigned char *own = f + at + 4 + i * 8;
+      const unsigned long start = w32(own), stop = start + ((unsigned long)own[4] << own[5]);
+      if (start <= at) behind = 0;
+      if (stop > last) last = stop;
+    }
+    if (behind && last == length) end = at;
+  }
+  at = 0;
+  if (count) {
+    const unsigned long all = size - 1 - count * 2ul;
+    at = put(f, &end, NULL, 4 + count * 8ul + all);
+    f[at] = (unsigned char)count;
+    to = at + 4 + count * 8ul;
+    memcpy(f + to, levels, all);
+    for (i = 0; i < count; i++) {
+      put32(f, at + 4 + i * 8, to);
+      memcpy(f + at + 8 + i * 8, packed + 1 + i * 2, 2);
+      to += (unsigned long)packed[1 + i * 2] << packed[2 + i * 2];
+    }
+  }
+  put32(f, 0x3C, at);
   put32(f, 0x38, end);
   return hy_validate(f, end) ? 0 : end;
 }

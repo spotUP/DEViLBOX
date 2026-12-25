@@ -13,13 +13,18 @@
  *   neighbours; position = byte + envelope * amount * 255 / 128 + LFO * amount * 255 / 512, held in 0 to 255;
  *   phase modulation: oscillator 1 at phase + amount / 128 cycles * oscillator 2;
  * - DRIVE: tanh(drive * input); acid voice: 24000 tanh(8192 * level * input / 6000);
+ * - vowel filter (hy_vowel.s, hy_vowel_tab.i): three resonators beside each other, the second against the others; numbers between
+ *   two vowels are mixed; vowel = byte + filter envelope * amount * 255 / 128 + LFO * amount * 255 / 512, held in 0 to 255;
+ * - ducking (hy_mix.s): down in 8 slices, back in a straight line; compressor: hard knee, gain follows with attack and release as
+ *   time constants; stereo width: side * (1 + width / 128); reverb motion: from 0 to the full way and back, nearly a sine of 0.7 Hz;
  * - fade: glide and pitch envelope fall to 0 in a straight line in the table time;
  * - fall: decay and slide of the acid voice are exponential, exp(-5) is left after the table time.
  */
 import type { CurveSeries } from '@/types/synthPanel';
 import {
   HYBRID_FILTER_TOP, hybridAcidCutoffHz, hybridCutoffHz, hybridCutoffStep, hybridDelaySeconds, hybridDrive, hybridFilterPosition, hybridKnee, hybridLfoHz, hybridMixRate, hybridParam, hybridReverbDamping,
-  hybridReverbFeedback, hybridSeconds, hybridSongPeriod, hybridUnison, hybridValue, HYBRID_FIRST_WAVETABLE, hybridHarmonicLevel, hybridLevelText,
+  hybridReverbFeedback, hybridSeconds, hybridSongPeriod, hybridUnison, hybridValue, hybridVowelText,
+  HYBRID_COMPRESSOR_START_RATIO, hybridCompression, hybridCompressorAttack, hybridCompressorRelease, hybridDuckGain, hybridMakeupDb, hybridPreDelay, hybridReverbMotion, hybridSongParam, hybridSongValue, hybridStereoWidth, hybridThresholdDb, HYBRID_FIRST_WAVETABLE, hybridHarmonicLevel, hybridLevelText,
   type AmigaHybridConfig, type HybridGroup, type HybridSongBlocks, type HybridSongGroup, type HybridWavetable,
 } from '@/engine/amigahybrid/amigaHybridParams';
 import type { HybridSample } from '@/lib/import/formats/amigaHybridWasm';
@@ -127,6 +132,37 @@ export function hybridWave(wave: number, phase: number, width = 128): number {
 
 const curve = (label: string, xDomain: [number, number], yDomain: [number, number], xScale: 'linear' | 'log' = 'linear'): ResolvedCurve =>
   ({ label, xDomain, yDomain, height: 72, xScale, series: () => [] });
+
+/** The core's table (hy_vowel_tab.i) for A, E, I, O, U: a number for each formant and the level. By Paula period. */
+const VOWELS: Readonly<Record<number, ReadonlyArray<readonly [number, number, number, number]>>> = {
+  124: [[3028, 949, 5139, 4096], [1892, 2489, 4790, 3796], [563, 4026, 6811, 2291], [1243, 508, 5136, 2570], [758, 636, 4398, 2196]],
+  161: [[5128, 1585, 8488, 4096], [3189, 4158, 7903, 3885], [951, 6690, 11155, 2361], [2111, 847, 8485, 2569], [1285, 1065, 7283, 2225]],
+};
+/** Hz of the formants, tools behind the table: thoughts/spot/softsynth-vowel. */
+const FORMANTS = [[700, 1100, 2600], [550, 1800, 2500], [300, 2300, 3000], [450, 800, 2600], [350, 900, 2400]] as const;
+/** Input share with its sign, damping, and how the table's number is scaled. */
+const RESONATORS = [[1 / 64, 1 / 64, 131072], [-1 / 32, 1 / 32, 16384], [1 / 64, 1 / 32, 16384]] as const;
+
+function betweenVowels(table: ReadonlyArray<readonly number[]>, vowel: number): number[] {
+  const at = (vowel / 255) * 4, i = Math.min(3, Math.floor(at));
+  return table[i].map((n, k) => n + (table[i + 1][k] - n) * (at - i));
+}
+
+/** Gain of the vowel filter at a frequency, 1 = as it came in. share: 0 dry to 1 filter only. */
+export function hybridVowelGain(vowel: number, share: number, hz: number, period: number): number {
+  const numbers = betweenVowels(VOWELS[period] ?? VOWELS[124], vowel), w = (2 * Math.PI * hz) / hybridMixRate(period);
+  const cos = Math.cos(w), sin = Math.sin(w);
+  let re = 0, im = 0;
+  RESONATORS.forEach(([input, damping, scale], i) => {
+    // input * (1 - z) / (1 - (2 - damping - q) z + (1 - damping) z^2), z = e^-jw
+    const b = 2 - damping - numbers[i] / scale, c = 1 - damping;
+    const dr = 1 - b * cos + c * Math.cos(2 * w), di = b * sin - c * Math.sin(2 * w), size = dr * dr + di * di;
+    re += (input * ((1 - cos) * dr + sin * di)) / size;
+    im += (input * (sin * dr - (1 - cos) * di)) / size;
+  });
+  const level = (numbers[3] / 1024) * share;
+  return Math.hypot(1 - share + level * re, level * im);
+}
 
 const CYCLE = 256;
 const SINE = Array.from({ length: CYCLE }, (_, i) => Math.sin((2 * Math.PI * i) / CYCLE));
@@ -347,6 +383,27 @@ export function hybridPlots(config: AmigaHybridConfig, colors: readonly string[]
         series: [{ points: linspace(0, 2, 800).map((t) => [t, place((lfo(v('lfoShape'), t * hz) * v('wavePositionLfo')) / 512)]), color: second }],
       },
     ];
+
+    const vowel = v('vowel'), vowelShare = (v('vowelAmount') + (v('vowelAmount') >> 7)) / 256;
+    const vowelAt = (move: number): number => clampPosition(vowel + move * 255);
+    const names = `${hybridVowelText(vowel)}: ${betweenVowels(FORMANTS, vowel).map((f) => Math.round(f)).join(', ')} Hz`;
+    plots.vowel = [
+      {
+        curve: curve('Vowel Filter Response', [100, 8000], [-36, 24], 'log'),
+        series: [{ points: logFrequencies(240, 100, 8000).map((f) => [f, 20 * Math.log10(Math.max(1e-3, hybridVowelGain(vowel, vowelShare, f, period)))]), color: first, fill: true }],
+        readout: vowelShare ? names : `${names}, off`,
+      },
+      {
+        curve: curve('Vowel Over Time, A Below To U Above', [0, end], [0, 268]),
+        series: [{ points: linspace(0, end, 240).map((t) => [t, vowelAt((levelAt(env, t) * v('vowelEnvelope')) / 128)]), color: first, fill: true }],
+        readout: `${hybridVowelText(vowel)}, top ${hybridVowelText(vowelAt(v('vowelEnvelope') / 128))}`,
+      },
+      {
+        curve: curve('Vowel Movement By The LFO, 2 s', [0, 2], [0, 268]),
+        series: [{ points: linspace(0, 2, 800).map((t) => [t, vowelAt((lfo(v('lfoShape'), t * hz) * v('vowelLfo')) / 512)]), color: second }],
+        readout: `${hybridVowelText(vowelAt(-v('vowelLfo') / 512))} to ${hybridVowelText(vowelAt(v('vowelLfo') / 512))}`,
+      },
+    ];
     plots.oscillator2 = [{
       curve: curve('Waveform, Two Cycles Of Oscillator 1', [0, 2], [-1.1, 1.1]),
       series: [{ points: linspace(0, 2, 600).map((p) => [p, level * hybridWave(v('oscillator2Wave'), p * ratio)]), color: second }],
@@ -375,9 +432,11 @@ export function hybridPlots(config: AmigaHybridConfig, colors: readonly string[]
 }
 
 /** The plots of the song's effects. A switched off effect draws what it would do. */
-export function hybridSongPlots({ effects: e, song }: HybridSongBlocks, colors: readonly string[]): Partial<Record<HybridSongGroup, HybridPlot[]>> {
+export function hybridSongPlots(blocks: HybridSongBlocks, colors: readonly string[]): Partial<Record<HybridSongGroup, HybridPlot[]>> {
+  const { effects: e, song } = blocks;
   const [first, second] = colors;
-  const period = hybridSongPeriod({ effects: e, song, orders: 1 });
+  const period = hybridSongPeriod(blocks);
+  const value = (key: string): number => { const def = hybridSongParam(key); return def ? hybridSongValue(blocks, def) : 0; };
   const echoes = (at: number): HybridPlot[] => {
     const times = [e[at], e[at + 1]].map((byte) => hybridDelaySeconds(byte, period));
     const feedback = e[at + 2] / 256, end = Math.max(...times) * 6;
@@ -395,6 +454,23 @@ export function hybridSongPlots({ effects: e, song }: HybridSongBlocks, colors: 
   const feedback = hybridReverbFeedback(e[9]), damping = hybridReverbDamping(e[10]);
   const passes = (gain: number): Points => linspace(0, 40, 41).map((n) => [n, gain ** n]);
   const cycle = 1 / hybridLfoHz(e[12]), sample = 1000 / hybridMixRate(period), base = 2 + 4 * e[14];
+  const rate = hybridMixRate(period);
+  // The four combs in samples of the half rate reverb (hy_core.s), the first in seconds: one pass.
+  const pass = (2 * 1447 * ((e[8] * 225) / 256 + 32)) / 256 / rate, before = hybridPreDelay(value('reverbPreDelay')) / rate;
+  const tail = (t: number, gain: number): number => (t < before ? 0 : gain ** ((t - before) / pass));
+  const after = Math.min(8, Math.max(0.5, (5 * pass) / -Math.log(Math.min(0.99, Math.max(0.1, feedback))))) + 0.15;
+  const reach = (1000 * hybridReverbMotion(value('reverbMotion'))) / rate;
+
+  // One beat: four rows, the source plays at its start.
+  const beat = (4 * song[7] * (song[9] * 256 + song[10])) / rate, down = 8 * hybridSeconds(0, period), back = hybridSeconds(value('duckRelease'), period);
+  const depth = 1 - hybridDuckGain(value('duckAmount'));
+  const duck: Points = [[0, 1], [down, 1 - depth], [down + back, 1], [Math.max(beat, down + back), 1]];
+
+  const compressorOn = value('compressorRatio') > 0, share = hybridCompression(value('compressorRatio') || HYBRID_COMPRESSOR_START_RATIO), threshold = hybridThresholdDb(value('compressorThreshold'));
+  const makeUp = hybridMakeupDb(value('compressorMakeup'));
+  const attack = hybridCompressorAttack(value('compressorAttack'), period), release = hybridCompressorRelease(value('compressorRelease'), period);
+  const loud = 5 * attack, span = loud + 5 * release;
+  const width = hybridStereoWidth(value('stereoWidth'));
   const knee = hybridKnee(e[17]), room = 1 - knee;
   return {
     delay1: echoes(0),
@@ -403,6 +479,28 @@ export function hybridSongPlots({ effects: e, song }: HybridSongBlocks, colors: 
       curve: curve('Level After Each Pass, Low and High', [0, 40], [0, 1.05]),
       series: [{ points: passes(feedback), color: first, fill: true }, { points: passes((feedback * (1 - damping)) / (1 + damping)), color: second }],
       readout: `${Math.round(feedback * 100)}%`,
+    }, {
+      curve: curve('Reverb Over Time, After Pre-Delay', [0, after], [0, 1.05]),
+      series: [{ points: [[0, 0], [before, 0], ...linspace(before, after, 160).map((t): [number, number] => [t, tail(t, feedback)])], color: first, fill: true }],
+      readout: `starts after ${fmtMs(before * 1000)}`,
+    }, {
+      curve: curve('Movement Of The Reverb, 3 s', [0, 3], [0, 1.2]),
+      series: [{ points: linspace(0, 3, 240).map((t) => [t, (reach * (1 + Math.sin(2 * Math.PI * 0.7 * t))) / 2]), color: second }],
+      readout: reach ? `up to ${reach.toFixed(2)} ms` : 'Off',
+    }],
+    ducking: [{
+      curve: curve('Level Of The Other Tracks Over One Beat', [0, beat], [0, 1.05]),
+      series: [{ points: duck, color: first, fill: true }],
+      readout: value('duckSource') ? `Track ${value('duckSource')}` : 'Off',
+    }],
+    compressor: [{
+      curve: curve('Output Level, Input -60 To 0 dB', [-60, 0], [-60, 24]),
+      series: [{ points: [[-60, -60], [0, 0]], color: second }, { points: linspace(-60, 0, 121).map((x) => [x, x - Math.max(0, x - threshold) * share + makeUp]), color: first }],
+      readout: compressorOn ? `above ${threshold.toFixed(1)} dB` : 'Off',
+    }, {
+      curve: curve('Gain Reduction, Loud Then Quiet', [0, span], [0, 1.05]),
+      series: [{ points: [...linspace(0, loud, 60).map((t): [number, number] => [t, 1 - Math.exp(-t / attack)]), ...linspace(loud, span, 120).map((t): [number, number] => [t, Math.exp((loud - t) / release)])], color: second }],
+      readout: `${fmtMs(attack * 1000)} / ${fmtMs(release * 1000)}`,
     }],
     chorus: [{
       curve: curve('Delay Over Time', [0, cycle * 2], [0, (2 + 4 * 255 + 2 * 255) * sample]),
@@ -412,6 +510,10 @@ export function hybridSongPlots({ effects: e, song }: HybridSongBlocks, colors: 
     output: [{
       curve: curve('Soft Limit', [0, 2], [0, 1.05]),
       series: [{ points: linspace(0, 2, 160).map((x) => [x, x <= knee ? x : knee + room * Math.tanh((x - knee) / room)]), color: first }],
+    }, {
+      curve: curve('Middle Left, Side Right', [0, 3], [0, 2.1]),
+      series: [{ points: [[0.6, 0], [0.6, 1], [1.4, 1], [1.4, 0]], color: first, fill: true }, { points: [[1.6, 0], [1.6, width], [2.4, width], [2.4, 0]], color: second, fill: true }],
+      readout: value('fourChannels') ? 'Not used with four channels' : `${Math.round(width * 100)}%`,
     }],
   };
 }

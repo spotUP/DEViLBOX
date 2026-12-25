@@ -99,7 +99,26 @@ start:  movea.l 4.w,a6
         jsr     36(a4)                  ; hy_wave_build, one frame per call
         tst.l   d0
         bne.s   .wave
-.waves  movea.l (sp)+,a5
+.waves  movea.l a2,a0
+        jsr     44(a4)                  ; hy_freeze_size, best-ever plan step 8
+        tst.l   d0
+        beq.s   .nofreeze
+        moveq   #0,d1
+        jsr     ExecAllocMem(a6)
+.nofreeze
+        move.l  d0,-(sp)                ; 0: every instrument plays live
+        beq.s   .frozen
+        moveq   #0,d0
+.freeze movea.l a2,a0
+        movea.l (sp),a1
+        move.l  a2,-(sp)
+        movea.l 8(sp),a2
+        jsr     48(a4)                  ; hy_freeze_build, one block per call
+        movea.l (sp)+,a2
+        tst.l   d0
+        bne.s   .freeze
+.frozen move.l  (sp)+,d7
+        movea.l (sp)+,a5
 
         jsr     ExecSuperState(a6)      ; no way back
         lea     stack_end,sp
@@ -115,6 +134,9 @@ start:  movea.l 4.w,a6
         movea.l a3,a0
         movea.l a5,a1
         jsr     40(a4)                  ; hy_wave_attach
+        movea.l a3,a0
+        movea.l d7,a1
+        jsr     52(a4)                  ; hy_freeze_attach
         movea.l a3,a0
         jsr     28(a4)                  ; hy_state
         movea.l d0,a0

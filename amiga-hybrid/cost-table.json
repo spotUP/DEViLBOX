@@ -39,6 +39,21 @@
       "cycles": { "68060": 1, "68040": 2, "68030": 4, "68020": 6 },
       "page": { "68060": "10-19", "68040": "10-14", "68030": "11-33", "68020": "8-34" }
     },
+    "asl": {
+      "what": "asl by a constant",
+      "cycles": { "68060": 1, "68040": 3, "68030": 6, "68020": 8 },
+      "page": { "68060": "10-19", "68040": "10-14", "68030": "11-33", "68020": "8-34" }
+    },
+    "loadOffset": {
+      "what": "move (d16,An),Dn",
+      "cycles": { "68060": 1, "68040": 1, "68030": 6, "68020": 7 },
+      "page": { "68060": "10-15", "68040": "10-9", "68030": "11-19, 11-27", "68020": "8-23" }
+    },
+    "storeOffset": {
+      "what": "move Dn,(d16,An)",
+      "cycles": { "68060": 1, "68040": 1, "68030": 4, "68020": 5 },
+      "page": { "68060": "10-15", "68040": "10-9", "68030": "11-27", "68020": "8-23" }
+    },
     "shiftReg": {
       "what": "lsr or asr by a register",
       "cycles": { "68060": 1, "68040": 3, "68030": 6, "68020": 6 },
@@ -134,7 +149,8 @@
     "unison": { "cycles": 8, "what": "Control work of one unison voice in every slice, 68060: gains, both sides, about 250 cycles per 32 samples, counted from the instructions 2026-12-25; estimate until step 2" },
     "unisonSides": { "cycles": 3, "what": "The same for the second run of the post loop when a voice with a spread has a filter, drive or a send; estimate until step 2" },
     "tick": { "cycles": 4, "what": "Song tick, interrupt entry, buffer swap, 68060" },
-    "chipRam": { "cycles": 28, "what": "Bus wait of one chip RAM longword per sample, 50 MHz" }
+    "chipRam": { "cycles": 28, "what": "Bus wait of one chip RAM longword per sample, 50 MHz" },
+    "mixControl": { "cycles": 5.5, "what": "Compressor, per output sample: about 180 cycles of work once per slice over 32 samples (two table lookups, about 120 other instructions, wrongly predicted branches; it divides only when a time changes), counted by hand 2026-12-25; estimate until step 2" }
   },
   "loops": {
     "directPlain": {
@@ -218,6 +234,55 @@
         { "op": "bne.s .loop", "class": "branchBack" }
       ],
       "total": { "68060": 16, "68040": 41, "68030": 87, "68020": 89 }
+    },
+    "vowel": {
+      "name": "Vowel filter, one side",
+      "written": true,
+      "instructions": [
+        {"op": "move.w hs_vowelwet(a6),d0", "class": "loadOffset"},
+        {"op": "sub.l a5,d5", "class": "alu"},
+        {"op": "muls.w (a0),d0", "class": "mulsWMem"},
+        {"op": "asr.l #4,d0", "class": "asr"},
+        {"op": "move.w hs_voweldry(a6),d1", "class": "loadOffset"},
+        {"op": "muls.w (a0)+,d1", "class": "mulsWMem"},
+        {"op": "add.l d0,d3", "class": "alu"},
+        {"op": "add.l d0,d4", "class": "alu"},
+        {"op": "add.l d0,d4", "class": "alu"},
+        {"op": "add.l d0,d5", "class": "alu"},
+        {"op": "move.l d3,d2", "class": "move"},
+        {"op": "asr.l #6,d2", "class": "asr"},
+        {"op": "sub.l d2,d3", "class": "alu"},
+        {"op": "asr.l #3,d2", "class": "asr"},
+        {"op": "move.l d4,d6", "class": "move"},
+        {"op": "asr.l #5,d6", "class": "asr"},
+        {"op": "sub.l d6,d4", "class": "alu"},
+        {"op": "asr.l #5,d6", "class": "asr"},
+        {"op": "add.l d3,d1", "class": "alu"},
+        {"op": "move.l d5,d7", "class": "move"},
+        {"op": "muls.l hs_vowele(a6),d2", "class": "mulsLMem"},
+        {"op": "asr.l #5,d7", "class": "asr"},
+        {"op": "sub.l d4,d1", "class": "alu"},
+        {"op": "sub.l d7,d5", "class": "alu"},
+        {"op": "asr.l #5,d7", "class": "asr"},
+        {"op": "muls.l hs_vowele+4(a6),d6", "class": "mulsLMem"},
+        {"op": "asr.l #8,d2", "class": "asr"},
+        {"op": "add.l d5,d1", "class": "alu"},
+        {"op": "asr.l #4,d6", "class": "asr"},
+        {"op": "adda.l d2,a1", "class": "alu"},
+        {"op": "muls.l hs_vowele+8(a6),d7", "class": "mulsLMem"},
+        {"op": "sub.l a1,d3", "class": "alu"},
+        {"op": "adda.l d6,a2", "class": "alu"},
+        {"op": "asr.l #4,d7", "class": "asr"},
+        {"op": "asl.l #4,d1", "class": "asl"},
+        {"op": "bvs.s .clip", "class": "branchNot"},
+        {"op": "adda.l d7,a5", "class": "alu"},
+        {"op": "swap d1", "class": "swap"},
+        {"op": "move.w d1,-2(a0)", "class": "storeOffset"},
+        {"op": "sub.l a2,d4", "class": "alu"},
+        {"op": "cmpa.l a4,a0", "class": "cmpa"},
+        {"op": "bne.s .vowel", "class": "branchBack"}
+      ],
+      "total": {"68060": 46, "68040": 145, "68030": 326, "68020": 351}
     },
     "unisonOne": {
       "name": "Unison: 1 oscillator of one side",
@@ -1394,6 +1459,287 @@
         { "op": "bne.s .loop", "class": "branchBack" }
       ],
       "total": { "68060": 31, "68040": 89, "68030": 182, "68020": 185 }
+    },
+    "mixWidth": {
+      "name": "Stereo width, per two output samples",
+      "written": true,
+      "instructions": [
+        { "op": "move.l (a0),d0", "class": "load" },
+        { "op": "sub.l 4(a0),d0", "class": "aluLoadOffset" },
+        { "op": "asr.l #8,d0", "class": "asr" },
+        { "op": "move.l 8(a0),d1", "class": "load" },
+        { "op": "muls.l d4,d0", "class": "mulsL" },
+        { "op": "sub.l 12(a0),d1", "class": "aluLoadOffset" },
+        { "op": "asr.l #8,d1", "class": "asr" },
+        { "op": "add.l d0,(a0)+", "class": "addToMemory" },
+        { "op": "sub.l d0,(a0)+", "class": "addToMemory" },
+        { "op": "muls.l d4,d1", "class": "mulsL" },
+        { "op": "add.l d1,(a0)+", "class": "addToMemory" },
+        { "op": "sub.l d1,(a0)+", "class": "addToMemory" },
+        { "op": "subq.l #1,d6", "class": "alu" },
+        { "op": "bne.s .mixWidth", "class": "branchBack" }
+      ],
+      "total": { "68060": 15, "68040": 55, "68030": 154, "68020": 168 }
+    },
+    "mixPeak": {
+      "name": "Compressor: the peak of the slice, per two output samples",
+      "written": true,
+      "instructions": [
+        { "op": "add.l d4,d1", "class": "alu" },
+        { "op": "move.l (a0)+,d0", "class": "load" },
+        { "op": "add.l d4,d0", "class": "alu" },
+        { "op": "cmp.l d5,d1", "class": "alu" },
+        { "op": "bhi.s .higher2", "class": "branchNot" },
+        { "op": "move.l (a0)+,d1", "class": "load" },
+        { "op": "cmp.l d5,d0", "class": "alu" },
+        { "op": "bhi.s .higher3", "class": "branchNot" },
+        { "op": "add.l d4,d1", "class": "alu" },
+        { "op": "move.l (a0)+,d0", "class": "load" },
+        { "op": "cmp.l d5,d1", "class": "alu" },
+        { "op": "bhi.s .higher4", "class": "branchNot" },
+        { "op": "add.l d4,d0", "class": "alu" },
+        { "op": "move.l (a0)+,d1", "class": "load" },
+        { "op": "cmp.l d5,d0", "class": "alu" },
+        { "op": "bls.s .mixPeak", "class": "branchBack" }
+      ],
+      "total": { "68060": 15, "68040": 23, "68030": 54, "68020": 58 }
+    },
+    "mixGain": {
+      "name": "Compressor: gain on a line, per four output samples; four channels: eight samples of one",
+      "written": true,
+      "instructions": [
+        { "op": "move.l (a0),d0", "class": "load" },
+        { "op": "asr.l d2,d0", "class": "shiftReg" },
+        { "op": "muls.w (sp),d0", "class": "mulsWMem" },
+        { "op": "move.l 4(a0),d1", "class": "load" },
+        { "op": "asr.l d2,d1", "class": "shiftReg" },
+        { "op": "muls.w (sp),d1", "class": "mulsWMem" },
+        { "op": "move.l d4,(sp)", "class": "store" },
+        { "op": "add.l d5,d4", "class": "alu" },
+        { "op": "asr.l d3,d0", "class": "shiftReg" },
+        { "op": "move.l d0,(a0)+", "class": "store" },
+        { "op": "asr.l d3,d1", "class": "shiftReg" },
+        { "op": "move.l d1,(a0)+", "class": "store" },
+        { "op": "move.l (a0),d0", "class": "load" },
+        { "op": "asr.l d2,d0", "class": "shiftReg" },
+        { "op": "muls.w (sp),d0", "class": "mulsWMem" },
+        { "op": "move.l 4(a0),d1", "class": "load" },
+        { "op": "asr.l d2,d1", "class": "shiftReg" },
+        { "op": "muls.w (sp),d1", "class": "mulsWMem" },
+        { "op": "move.l d4,(sp)", "class": "store" },
+        { "op": "add.l d5,d4", "class": "alu" },
+        { "op": "asr.l d3,d0", "class": "shiftReg" },
+        { "op": "move.l d0,(a0)+", "class": "store" },
+        { "op": "asr.l d3,d1", "class": "shiftReg" },
+        { "op": "move.l d1,(a0)+", "class": "store" },
+        { "op": "move.l (a0),d0", "class": "load" },
+        { "op": "asr.l d2,d0", "class": "shiftReg" },
+        { "op": "muls.w (sp),d0", "class": "mulsWMem" },
+        { "op": "move.l 4(a0),d1", "class": "load" },
+        { "op": "asr.l d2,d1", "class": "shiftReg" },
+        { "op": "muls.w (sp),d1", "class": "mulsWMem" },
+        { "op": "move.l d4,(sp)", "class": "store" },
+        { "op": "add.l d5,d4", "class": "alu" },
+        { "op": "asr.l d3,d0", "class": "shiftReg" },
+        { "op": "move.l d0,(a0)+", "class": "store" },
+        { "op": "asr.l d3,d1", "class": "shiftReg" },
+        { "op": "move.l d1,(a0)+", "class": "store" },
+        { "op": "move.l (a0),d0", "class": "load" },
+        { "op": "asr.l d2,d0", "class": "shiftReg" },
+        { "op": "muls.w (sp),d0", "class": "mulsWMem" },
+        { "op": "move.l 4(a0),d1", "class": "load" },
+        { "op": "asr.l d2,d1", "class": "shiftReg" },
+        { "op": "muls.w (sp),d1", "class": "mulsWMem" },
+        { "op": "move.l d4,(sp)", "class": "store" },
+        { "op": "add.l d5,d4", "class": "alu" },
+        { "op": "asr.l d3,d0", "class": "shiftReg" },
+        { "op": "move.l d0,(a0)+", "class": "store" },
+        { "op": "asr.l d3,d1", "class": "shiftReg" },
+        { "op": "move.l d1,(a0)+", "class": "store" },
+        { "op": "cmpa.l a1,a0", "class": "cmpa" },
+        { "op": "bne.s .mixGain", "class": "branchBack" }
+      ],
+      "total": { "68060": 57, "68040": 203, "68030": 446, "68020": 466 }
+    },
+    "mixPreDelay": {
+      "name": "Reverb pre-delay, per four output samples (two reverb samples)",
+      "written": true,
+      "instructions": [
+        { "op": "move.l (a0),d0", "class": "load" },
+        { "op": "move.l (a3,d5.w),d1", "class": "loadIndexed" },
+        { "op": "addq.w #4,d5", "class": "alu" },
+        { "op": "move.l d0,(a3,d4.w)", "class": "storeIndexed" },
+        { "op": "addq.w #4,d4", "class": "alu" },
+        { "op": "and.w d6,d5", "class": "alu" },
+        { "op": "move.l d1,(a0)+", "class": "store" },
+        { "op": "and.w d6,d4", "class": "alu" },
+        { "op": "cmpa.l a4,a0", "class": "cmpa" },
+        { "op": "bne.s .mixPreDelay", "class": "branchBack" }
+      ],
+      "total": { "68060": 9, "68040": 15, "68030": 40, "68020": 44 }
+    },
+    "reverbCombMotion": {
+      "name": "Reverb: one damped comb with a moving delay, per reverb sample",
+      "written": true,
+      "instructions": [
+        { "op": "sub.l a5,d0", "class": "alu" },
+        { "op": "move.w (a0)+,d3", "class": "load" },
+        { "op": "muls.l d6,d0", "class": "mulsL" },
+        { "op": "add.l (sp),d6", "class": "aluLoad" },
+        { "op": "add.l #$4000,d0", "class": "alu" },
+        { "op": "asr.l d7,d0", "class": "shiftReg" },
+        { "op": "muls.w d5,d2", "class": "mulsW" },
+        { "op": "add.l a5,d0", "class": "alu" },
+        { "op": "movea.l a6,a5", "class": "move" },
+        { "op": "movea.w (a3)+,a6", "class": "load" },
+        { "op": "move.l d0,d1", "class": "move" },
+        { "op": "muls.w d4,d1", "class": "mulsW" },
+        { "op": "add.l d0,(a2)+", "class": "addToMemory" },
+        { "op": "add.l d1,d2", "class": "alu" },
+        { "op": "asr.l d7,d2", "class": "shiftReg" },
+        { "op": "move.l a6,d0", "class": "move" },
+        { "op": "add.w d2,d3", "class": "alu" },
+        { "op": "bvs.s .reverbCombMotion_high", "class": "branchNot" },
+        { "op": "move.w d3,(a1)+", "class": "store" },
+        { "op": "cmpa.l a4,a2", "class": "cmpa" },
+        { "op": "bne.s .reverbCombMotion", "class": "branchBack" }
+      ],
+      "total": { "68060": 23, "68040": 77, "68030": 168, "68020": 171 }
+    },
+    "frozenDirect": {
+      "name": "Frozen instrument, mono, no send",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a0,d0.l*2),d2", "class": "loadIndexed" },
+        { "op": "move.l d1,d7", "class": "move" },
+        { "op": "move.w 2(a0,d0.l*2),d3", "class": "loadIndexed" },
+        { "op": "add.l d5,d1", "class": "alu" },
+        { "op": "addx.l d6,d0", "class": "alu" },
+        { "op": "ext.l d2", "class": "ext" },
+        { "op": "ext.l d3", "class": "ext" },
+        { "op": "swap d7", "class": "swap" },
+        { "op": "sub.l d2,d3", "class": "alu" },
+        { "op": "muls.l d7,d3", "class": "mulsL" },
+        { "op": "swap d3", "class": "swap" },
+        { "op": "add.w d2,d3", "class": "alu" },
+        { "op": "move.w d3,d2", "class": "move" },
+        { "op": "muls.w (a5),d2", "class": "mulsWMem" },
+        { "op": "muls.w 2(a5),d3", "class": "mulsWMem" },
+        { "op": "add.l d2,(a1)+", "class": "addToMemory" },
+        { "op": "add.l d3,(a1)+", "class": "addToMemory" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 21, "68040": 77, "68030": 176, "68020": 181 }
+    },
+    "frozenMono": {
+      "name": "Frozen instrument, four channels",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a0,d0.l*2),d2", "class": "loadIndexed" },
+        { "op": "move.l d1,d7", "class": "move" },
+        { "op": "move.w 2(a0,d0.l*2),d3", "class": "loadIndexed" },
+        { "op": "add.l d5,d1", "class": "alu" },
+        { "op": "addx.l d6,d0", "class": "alu" },
+        { "op": "ext.l d2", "class": "ext" },
+        { "op": "ext.l d3", "class": "ext" },
+        { "op": "swap d7", "class": "swap" },
+        { "op": "sub.l d2,d3", "class": "alu" },
+        { "op": "muls.l d7,d3", "class": "mulsL" },
+        { "op": "swap d3", "class": "swap" },
+        { "op": "add.w d2,d3", "class": "alu" },
+        { "op": "muls.w (a5),d3", "class": "mulsWMem" },
+        { "op": "add.l d3,(a1)+", "class": "addToMemory" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 17, "68040": 59, "68030": 136, "68020": 139 }
+    },
+    "frozenStereo": {
+      "name": "Frozen instrument, two sides, no send",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a0,d0.l*4),d2", "class": "loadIndexed" },
+        { "op": "move.l d1,d7", "class": "move" },
+        { "op": "move.w 4(a0,d0.l*4),d3", "class": "loadIndexed" },
+        { "op": "ext.l d2", "class": "ext" },
+        { "op": "ext.l d3", "class": "ext" },
+        { "op": "move.w 2(a0,d0.l*4),d4", "class": "loadIndexed" },
+        { "op": "swap d7", "class": "swap" },
+        { "op": "sub.l d2,d3", "class": "alu" },
+        { "op": "muls.l d7,d3", "class": "mulsL" },
+        { "op": "swap d3", "class": "swap" },
+        { "op": "add.w d2,d3", "class": "alu" },
+        { "op": "move.w 6(a0,d0.l*4),d2", "class": "loadIndexed" },
+        { "op": "muls.w (a5),d3", "class": "mulsWMem" },
+        { "op": "add.l d3,(a1)+", "class": "addToMemory" },
+        { "op": "ext.l d4", "class": "ext" },
+        { "op": "ext.l d2", "class": "ext" },
+        { "op": "add.l d5,d1", "class": "alu" },
+        { "op": "addx.l d6,d0", "class": "alu" },
+        { "op": "sub.l d4,d2", "class": "alu" },
+        { "op": "muls.l d7,d2", "class": "mulsL" },
+        { "op": "swap d2", "class": "swap" },
+        { "op": "add.w d4,d2", "class": "alu" },
+        { "op": "muls.w 2(a5),d2", "class": "mulsWMem" },
+        { "op": "add.l d2,(a1)+", "class": "addToMemory" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 29, "68040": 110, "68030": 252, "68020": 258 }
+    },
+    "frozenScratch": {
+      "name": "Frozen instrument, mono, before postGain and the sends",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a0,d0.l*2),d2", "class": "loadIndexed" },
+        { "op": "move.l d1,d7", "class": "move" },
+        { "op": "move.w 2(a0,d0.l*2),d3", "class": "loadIndexed" },
+        { "op": "add.l d5,d1", "class": "alu" },
+        { "op": "addx.l d6,d0", "class": "alu" },
+        { "op": "ext.l d2", "class": "ext" },
+        { "op": "ext.l d3", "class": "ext" },
+        { "op": "swap d7", "class": "swap" },
+        { "op": "sub.l d2,d3", "class": "alu" },
+        { "op": "muls.l d7,d3", "class": "mulsL" },
+        { "op": "swap d3", "class": "swap" },
+        { "op": "add.w d2,d3", "class": "alu" },
+        { "op": "move.w d3,(a1)+", "class": "store" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 15, "68040": 43, "68030": 101, "68020": 103 }
+    },
+    "frozenSides": {
+      "name": "Frozen instrument, two sides, before postGain and the sends",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a0,d0.l*4),d2", "class": "loadIndexed" },
+        { "op": "move.l d1,d7", "class": "move" },
+        { "op": "move.w 4(a0,d0.l*4),d3", "class": "loadIndexed" },
+        { "op": "ext.l d2", "class": "ext" },
+        { "op": "ext.l d3", "class": "ext" },
+        { "op": "move.w 2(a0,d0.l*4),d4", "class": "loadIndexed" },
+        { "op": "swap d7", "class": "swap" },
+        { "op": "sub.l d2,d3", "class": "alu" },
+        { "op": "muls.l d7,d3", "class": "mulsL" },
+        { "op": "swap d3", "class": "swap" },
+        { "op": "add.w d2,d3", "class": "alu" },
+        { "op": "move.w 6(a0,d0.l*4),d2", "class": "loadIndexed" },
+        { "op": "move.w d3,(a1)+", "class": "store" },
+        { "op": "ext.l d4", "class": "ext" },
+        { "op": "ext.l d2", "class": "ext" },
+        { "op": "add.l d5,d1", "class": "alu" },
+        { "op": "addx.l d6,d0", "class": "alu" },
+        { "op": "sub.l d4,d2", "class": "alu" },
+        { "op": "muls.l d7,d2", "class": "mulsL" },
+        { "op": "swap d2", "class": "swap" },
+        { "op": "add.w d4,d2", "class": "alu" },
+        { "op": "move.w d2,FROZEN_RIGHT-2(a1)", "class": "store" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 25, "68040": 78, "68030": 182, "68020": 186 }
     }
   },
   "sums": {
@@ -1544,6 +1890,42 @@
     "Add: oscillator 2 with a wavetable or phase modulation": {
       "parts": ["waveSecond"],
       "cycles": { "68060": 9, "68040": 30, "68030": 66, "68020": 70 }
+    },
+    "Add: vowel filter, each side": {
+      "parts": ["vowel"],
+      "cycles": { "68060": 46, "68040": 145, "68030": 326, "68020": 351 }
+    },
+    "Stereo width": {
+      "parts": ["mixWidth/2"],
+      "cycles": { "68060": 7.5, "68040": 27.5, "68030": 77, "68020": 84 }
+    },
+    "Compressor": {
+      "parts": ["mixPeak/2", "mixGain/4"],
+      "cycles": { "68060": 21.75, "68040": 62.25, "68030": 138.5, "68020": 145.5 }
+    },
+    "Reverb pre-delay": {
+      "parts": ["mixPreDelay/4"],
+      "cycles": { "68060": 2.25, "68040": 3.75, "68030": 10, "68020": 11 }
+    },
+    "Reverb with motion": {
+      "parts": ["reverbInput/2", "reverbCombMotion/2", "reverbCombMotion/2", "reverbCombMotion/2", "reverbCombMotion/2", "reverbAllpass/2", "reverbAllpass/2", "clearSend/4"],
+      "cycles": { "68060": 72.75, "68040": 206.75, "68030": 463.5, "68020": 486.5 }
+    },
+    "Frozen, mono, no send": {
+      "parts": ["frozenDirect"],
+      "cycles": { "68060": 21, "68040": 77, "68030": 176, "68020": 181 }
+    },
+    "Frozen, two sides, no send": {
+      "parts": ["frozenStereo"],
+      "cycles": { "68060": 29, "68040": 110, "68030": 252, "68020": 258 }
+    },
+    "Frozen, mono, sends (then each send)": {
+      "parts": ["frozenScratch", "postGain"],
+      "cycles": { "68060": 24, "68040": 82, "68030": 194, "68020": 201 }
+    },
+    "Frozen, two sides, sends (then each send, twice)": {
+      "parts": ["frozenSides", "postGain", "postGain"],
+      "cycles": { "68060": 43, "68040": 156, "68030": 368, "68020": 382 }
     }
   }
 }

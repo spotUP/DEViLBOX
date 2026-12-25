@@ -18,13 +18,13 @@ const CLI = resolve(ROOT, 'musashi-host/tools/build/hy_cli');
 const PYTHON = '/opt/homebrew/bin/python3.11';
 
 const SONG = 0x40000, SAMPLE = 0x50000, WORK = 0x60000;
-const OUT = [0x70000, 0x71000, 0x72000, 0x73000];
+const OUT = [0x7c000, 0x7d000, 0x7e000, 0x7f000]; // behind the work area of 255 voices
 const ENTRY = { size: 0, init: 4, mixBlock: 8, noteOn: 12, noteOff: 16, setParam: 20, setPos: 24, state: 28 };
 const BLOCK = 572, SLICE = 32;
 const MIX_RATE = 3546895 / 124;
 const GUARD = 0x55;
 /** Offsets in hy_core.s: hs_voices, and the voice record hv_*. */
-const VOICES = 0x7c0, VOICE_SIZE = 268;
+const VOICES = 0x834, VOICE_SIZE = 320;
 const HV = { on: 0, gainl: 4, step: 28, step2: 36, amp: 48, width: 92, ladder: 100, ladderStep: 104, ladderDrive: 112, filterNext: 124 };
 /** The loop statistics of the public state, from offset 8. */
 const LOOPS = ['directPlain', 'directInterpolated', 'sourcePlain', 'sourceInterpolated', 'sourceOneOscillator', 'sourceTwoOscillators',
@@ -888,7 +888,7 @@ describe.skipIf(!TOOLS)('Amiga hybrid core on the Musashi host', () => {
   });
 
   it('refuses notes it cannot play and keeps the registers', () => {
-    const none: Voice[] = [known, { ...known, kind: 3 }, { ...known, rate: 0 }, { ...known, sample: [], loop: 0 }];
+    const none: Voice[] = [known, { ...known, kind: 4 }, { ...known, rate: 0 }, { ...known, sample: [], loop: 0 }];
     const calls = [[4, 1, BASE], [0, 0, BASE], [0, 5, BASE], [0, 1, 0], [0, 1, 97], [0, 2, BASE], [0, 3, BASE], [0, 4, BASE]];
     const r = run(song(none), [init(), ...calls.map(([t, i, n]) => noteOn(t, i, n)), noteOff(4), noteOn(0, 1, 96), noteOn(0, 0, 1), noteOff(0)]);
     expect(r.regs.slice(1).map((l) => l[0])).toEqual([...times(9, []).map(() => 'ffffffff'), '0', '0', '0']);
@@ -1091,9 +1091,9 @@ describe.skipIf(!TOOLS)('Amiga hybrid core: song layer', () => {
     expect(last(2)).toMatchObject({ on: 0, instrument: 2, kind: 2 });
   });
 
-  it('a wavetable instrument, not built yet, stays silent instead of playing the one before', () => {
-    const wavetable: Voice = { sample: [0], loop: 0, kind: 3 };
-    const { states } = play(scored([SAMPLE_VOICE, wavetable], { patterns: [[[[49, 1]], [[49, 2]]]] }), 2, 5);
+  it('an instrument of a kind that does not exist stays silent instead of playing the one before', () => {
+    const unknown: Voice = { sample: [0], loop: 0, kind: 4 };
+    const { states } = play(scored([SAMPLE_VOICE, unknown], { patterns: [[[[49, 1]], [[49, 2]]]] }), 2, 5);
     expect(states[4].voices[0]).toMatchObject({ on: 0, kind: 0 });
   });
 
@@ -1112,9 +1112,9 @@ const FX_WORK = 0x100000, FX_OUT = [0x180000, 0x1a0000, 0x1c0000, 0x1e0000];
 /** Bits of the switches byte, and hs_* offsets of the sample counters: one per effect, then the send loop. */
 const DELAY1 = 1, DELAY2 = 2, REVERB = 4, CHORUS = 8, SOFT_LIMIT = 16;
 const RAN_EFFECTS = 0xa0, RAN_SEND = 0xb0;
-const DELAY_BYTES = 0x20000, REVERB_BYTES = (4 * 2048 + 2 * 256) * 2, CHORUS_BYTES = 2049 * 2 + 2;
+const DELAY_BYTES = 0x20000, REVERB_BYTES = (4 * 2048 + 2 * 256) * 2 + 4096, CHORUS_BYTES = 2049 * 2 + 2;
 /** Offsets in the effect block, plan section 9.5. */
-const FX = { delay1: 0, delay2: 4, reverb: 8, chorus: 12, master: 16, knee: 17 };
+const FX = { delay1: 0, delay2: 4, reverb: 8, chorus: 12, master: 16, knee: 17, width: 25, preDelay: 26 };
 const IMPULSE: Voice = { sample: [100, 0, 0, 0, 0, 0, 0, 0], loop: 0 };
 
 /** The two sides of `blocks` blocks of one voice through the effects, as 16-bit samples. */
@@ -1144,6 +1144,19 @@ const EFFECTS = [
 ];
 
 describe.skipIf(!TOOLS)('Amiga hybrid core: sends and effects', () => {
+  it('stereo width takes the sides away or leaves them, and the pre-delay moves the whole reverb', () => {
+    const panned = { ...IMPULSE, patch: { pan: 40, reverb: 255 } };
+    const plain = throughEffects(panned, 0, {});
+    expect(plain.left).not.toEqual(plain.right);
+    const mono = throughEffects(panned, 0, { width: [128] });
+    expect(mono.left).toEqual(mono.right);
+    expect(energy(mono.left)).toBeGreaterThan(0);
+    const reverb = (preDelay: number) => throughEffects(panned, REVERB, { reverb: [0, 128, 60], preDelay: [preDelay] }, 40).left.slice(1);
+    const [now, late] = [reverb(0), reverb(20)].map((side) => side.findIndex((v) => v !== 0));
+    expect(now).toBeGreaterThan(0);
+    expect(late).toBeGreaterThan(now);
+  });
+
   it('a delay repeats at exactly time x 128 samples, each side with its own time, and by the feedback ratio', () => {
     // The impulse is 100 x 256; the first echo of a full send is as loud, each further one feedback / 256 of it.
     const first = throughEffects({ ...IMPULSE, patch: { delay1: 255 } }, DELAY1, { delay1: [1, 3, 128] });
@@ -1598,7 +1611,7 @@ describe.skipIf(!existsSync('/usr/bin/cc'))('Amiga hybrid song validator', () =>
   it('rejects nonzero reserved bytes', () => {
     for (const at of [0x06, 0x0d, 0x19, 0x1c, PLACE.patterns + 7, 0x201, PLACE.effects + 3, PLACE.effects + 31])
       expect(verdict(with8(at, 0x80)), String(at)).toMatch(/reserved/);
-    for (const at of [0x2000 + 28, 0x2030 + 44, 0x2060 + 22]) expect(verdict(with8(at, 1))).toBe('patch byte above its limit');
+    for (const at of [0x2000 + 28, 0x2060 + 22]) expect(verdict(with8(at, 1))).toBe('patch byte above its limit');
   });
 
   it('rejects a wave the voice does not have', () => {

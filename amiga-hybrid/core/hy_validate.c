@@ -15,6 +15,7 @@
 #define PATCH 48
 #define EFFECTS 32
 #define EFFECT_LIMITS (3 * PATCH)
+#define DUCK_SOURCE 18 /* from 1, 0 = no ducking */
 
 static unsigned long w16(const unsigned char *p) { return (unsigned long)p[0] << 8 | p[1]; }
 static unsigned long w32(const unsigned char *p) { return w16(p) << 16 | w16(p + 2); }
@@ -135,9 +136,13 @@ const char *hy_validate(const unsigned char *f, unsigned long length) {
     if (kind > 3) return "unknown kind of instrument";
     if (f[at + 1]) return "reserved instrument byte is not zero";
     if (outside(patch, PATCH, length)) return "patch outside the file";
-    if (kind < 3 && above(f + patch, hy_limits + kind * PATCH, PATCH)) return "patch byte above its limit";
-    if (kind == 1 && f[patch + 13] >= 5 + wavetables) return "wavetable that does not exist";
-    if (kind) {
+    if (above(f + patch, hy_limits + (kind == 3 ? 1 : kind) * PATCH, PATCH)) return "patch byte above its limit";
+    if ((kind == 1 || kind == 3) && f[patch + 13] >= 5 + wavetables) return "wavetable that does not exist";
+    if (kind == 3) { /* frozen, hy_freeze.s: a subtractive voice with its length and note range */
+      if (!f[at + 2] || f[at + 2] > 100) return "frozen length not 1 to 100 tenths of a second";
+      if (!f[at + 8] || f[at + 9] > 96 || f[at + 8] > f[at + 9]) return "note range of a frozen instrument is not inside 1 to 96";
+      if (f[at + 3] || w16(f + at + 10) || size || start || loop) return "sample fields without a sample voice";
+    } else if (kind) {
       if (w16(f + at + 2) || w32(f + at + 8) || size || start || loop) return "sample fields without a sample voice";
     } else if (size) { /* no sample yet is fine: it stays silent */
       data = w32(f + at + 8);
@@ -149,6 +154,7 @@ const char *hy_validate(const unsigned char *f, unsigned long length) {
   at = w32(f + 0x30);
   if (outside(at, EFFECTS, length)) return "effect block outside the file";
   if (above(f + at, hy_limits + EFFECT_LIMITS, EFFECTS)) return "reserved effect byte is not zero";
+  if (f[at + DUCK_SOURCE] > tracks) return "duck source above the number of tracks";
   if (f[0x19] & 1 && !(f[at] && f[at + 1])) return "delay time is zero";
   if (f[0x19] & 2 && !(f[at + 4] && f[at + 5])) return "delay time is zero";
   at = w32(f + 0x34);

@@ -1005,6 +1005,7 @@ here is measured.
 | Add: first send on a sample voice without filter (it leaves its direct loop) | 8 | calculated | 0.46 % | 0.35 % |
 | Add: first send on an acid voice (its loop writes mono, then the gain-only post loop runs) | 7 | calculated | 0.40 % | 0.31 % |
 | Add: each further send | 5 | calculated | 0.29 % | 0.22 % |
+| Add: vowel filter, each side | 46 | calculated | 2.63 % | 2.03 % |
 | Add: control work, every active voice without filter | 6 | estimate until step 2 | 0.34 % | 0.26 % |
 | Add: control work, every active voice with filter | 18 | estimate until step 2 | 1.03 % | 0.79 % |
 | Add: control work, synth voice without filter, pitch moves every slice | 10 | estimate until step 2 | 0.57 % | 0.44 % |
@@ -1023,12 +1024,20 @@ pitch, a glide or a pitch envelope at work (decided 2026-12-24).
 | Delay 2 | 29 + 1.25 bus | calculated | 1.73 % | 1.33 % |
 | Reverb, half rate | 57.5 + 1.25 bus | calculated | 3.36 % | 2.59 % |
 | Chorus | 36 + 1.25 bus | calculated | 2.13 % | 1.64 % |
+| Reverb with motion, in place of the plain reverb | 72.75 | calculated | 4.16 % | 3.21 % |
+| Reverb pre-delay | 2.25 | calculated | 0.13 % | 0.10 % |
+| Stereo width, 14-bit mode only | 7.5 | calculated | 0.43 % | 0.33 % |
+| Compressor, 14-bit mode (21.75 in the loops, 5.5 estimated per slice; the loops twice with four channels) | 27.25 | calculated | 1.56 % | 1.20 % |
 | Master level, 14-bit mode | 4, inside the output stage | calculated | 0.23 % | 0.18 % |
 | Master level, four-channel mode | 0 (Paula volume) | calculated | 0 | 0 |
 | Soft limit | 0 below the knee | calculated | 0 | 0 |
 | All four sends on | 156.5 | calculated | 8.95 % | 6.90 % |
 
 An effect that is switched off costs nothing.
+
+These figures count one instruction at a time. With instruction pairs the vowel
+filter is 29 per side, stereo width 6, the compressor about 19, the pre-delay
+1.25 and reverb motion 2 on top of the plain reverb (calculated, not measured).
 
 ### 11.3 Per output mode, with the fixed work
 
@@ -1105,6 +1114,11 @@ so upper bounds). Not measured; DEViLBOX shows these targets as "estimated".
 | Synth, phase modulation, filter | 44 | 165 | 388 | 397 |
 | Synth, wavetable, phase modulation, filter | 68 | 241 | 534 | 543 |
 | Add: oscillator 2 with a wavetable or phase modulation | 9 | 30 | 66 | 70 |
+| Add: vowel filter, each side | 46 | 145 | 326 | 351 |
+| Frozen, mono, no send | 21 | 77 | 176 | 181 |
+| Frozen, two sides, no send | 29 | 110 | 252 | 258 |
+| Frozen, mono, sends (then each send) | 24 | 82 | 194 | 201 |
+| Frozen, two sides, sends (then each send, twice) | 43 | 156 | 368 | 382 |
 | Synth, two oscillators, filter | 42 | 157 | 354 | 363 |
 | Synth, pulse plus second oscillator, filter | 46 | 165 | 372 | 382 |
 | Acid | 46 | 196 | 448 | 454 |
@@ -1114,8 +1128,12 @@ so upper bounds). Not measured; DEViLBOX shows these targets as "estimated".
 | Add: each further send | 5 | 21 | 49 | 51 |
 | Delay 1 | 30.25 | 103.75 | 210.5 | 220.5 |
 | Reverb, half rate | 58.75 | 152.75 | 337.5 | 360.5 |
+| Reverb with motion | 72.75 | 206.75 | 463.5 | 486.5 |
+| Reverb pre-delay | 2.25 | 3.75 | 10 | 11 |
 | Chorus | 37.25 | 113.75 | 243.5 | 252.5 |
 | All four sends on | 156.5 | 474 | 1002 | 1054 |
+| Stereo width | 7.5 | 27.5 | 77 | 84 |
+| Compressor | 21.75 | 62.25 | 138.5 | 145.5 |
 | Output stage, 14-bit | 37 | 95 | 202 | 216 |
 | Output stage, 14-bit with correction table | 35 | 95 | 206 | 222 |
 | Output stage, four channels | 34 | 64 | 127 | 132 |

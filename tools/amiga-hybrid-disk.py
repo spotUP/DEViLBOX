@@ -42,14 +42,14 @@ FLAGS = 0  # of the song header: 1 four 8-bit channels, 2 correction table
 ADF_SIZE = 901120
 IMG_DISK, SONG_LEN, SONG_DISK, SONG_NAME = 1024, 1028, 1032, (1036, 29)  # disk offsets, the head of hy_disk.s
 MAX_BLOCK = max(block for _, block in RATES.values())
-SOURCES = [os.path.join(ROOT, "amiga-hybrid", f) for f in ("core/hy_core.s", "core/hy_waves.s", "core/hy_tables.i", "core/hy_correction.i", "amiga/hy_amiga.s", "disk/hy_disk.s")]
+SOURCES = [os.path.join(ROOT, "amiga-hybrid", f) for f in ("core/hy_core.s", "core/hy_waves.s", "core/hy_mix.s", "core/hy_vowel.s", "core/hy_tables.i", "core/hy_correction.i", "core/hy_vowel_tab.i", "amiga/hy_amiga.s", "disk/hy_disk.s")]
 KINDS = ("sample", "synth", "acid")  # the kind byte of an instrument
 WAVES = ("wavetable", "phase")  # the synth with its living waves
 SONGS = ("song", "effects")  # the test song dry and through the effects
 # The acid line in semitones, 7 blocks (0.14 s) a step: - rests, A accents, S slides into the note.
 LINE_BLOCKS, LINE = 7, """0 0A 12 0 3S 0 10A 12S 0 - 0A 7 5S 3 0 12A
 0 12A 0S 0 15A 12S 10 0 0A 0 7S 6S 5 3A 0 -2S""".split()
-TICKS, TRACE, POSITION, VOICE = 560, 152, 44, 268  # past the restart of the test song (tick 522), and small enough for 2 MB; hs_trace, a tick's position part, hv_sizeof
+TICKS, TRACE, POSITION, VOICE = 523, 152, 44, 320  # just past the restart of the test song (tick 522), the most that fits in the host's 2 MB; hs_trace, a tick's position part, hv_sizeof
 SONG_BLOCKS = 700  # more than TICKS take
 MACHINES = {
     "68020": "",
@@ -325,8 +325,10 @@ def publish(work, folder):
 
 
 def test_disk(work, voices, kind):
+    global IMG_BASE
     song, calls, length = fixture(voices, kind)
     if kind in SONGS:
+        IMG_BASE = 0xE0000  # the trace behind the program ends below 2 MB; the capture ends at 0xCDA60
         open(os.path.join(work, "song.bin"), "wb").write(song)
         validator = os.path.join(work, "validate")
         subprocess.run(["cc", "-DHY_VALIDATE_MAIN", "-o", validator, os.path.join(ROOT, "amiga-hybrid/core/hy_validate.c")], check=True)

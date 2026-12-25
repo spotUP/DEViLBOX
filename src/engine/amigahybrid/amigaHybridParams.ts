@@ -7,11 +7,22 @@
  */
 export const HYBRID_PATCH = 48;
 
-/** 0 sample, 1 subtractive, 2 acid, 3 rendered at load (reserved: the player is silent on it). */
+/** 0 sample, 1 subtractive, 2 acid, 3 frozen: a subtractive voice rendered at load, with `frozen`. */
 export type HybridKind = 0 | 1 | 2 | 3;
+
+/** What the player renders of a frozen instrument (thoughts/spot/softsynth-freeze/CONTROLS.md). */
+export interface HybridFrozen {
+  /** Tenths of a second, 1 to 100. */
+  length: number;
+  /** Notes of the song, 1 to 96. */
+  lowest: number;
+  highest: number;
+}
 
 export interface AmigaHybridConfig {
   kind: HybridKind;
+  /** Kind 3 needs it, kind 1 may keep it for the next time: the file holds it only while the instrument is frozen. */
+  frozen?: HybridFrozen;
   /** The bytes of the patch as they are in the file. */
   params: number[];
   /** File offset of the patch: instruments with the same one share it. */
@@ -21,9 +32,9 @@ export interface AmigaHybridConfig {
 }
 
 export type HybridGroup = 'voice' | 'sample' | 'oscillator1' | 'oscillator2' | 'acid' | 'pitch' | 'amplitude' | 'filter' | 'filterEnvelope'
-  | 'drive' | 'lfo' | 'sends' | 'unison' | 'phaseModulation' | 'wavetable';
+  | 'drive' | 'lfo' | 'sends' | 'unison' | 'phaseModulation' | 'wavetable' | 'vowel';
 
-type Unit = 'percent' | 'signedPercent' | 'pan' | 'semitones' | 'fine' | 'time' | 'cutoff' | 'acidCutoff' | 'lfoRate' | 'drive' | 'note' | 'lfoPitch' | 'width' | 'count' | 'cents' | 'cycles' | 'position' | 'signedPosition' | 'halfPosition';
+type Unit = 'percent' | 'signedPercent' | 'pan' | 'semitones' | 'fine' | 'time' | 'cutoff' | 'acidCutoff' | 'lfoRate' | 'drive' | 'note' | 'lfoPitch' | 'width' | 'count' | 'cents' | 'cycles' | 'position' | 'signedPosition' | 'halfPosition' | 'vowel';
 
 export interface HybridParam {
   /** Byte in the patch. */
@@ -118,6 +129,10 @@ export const HYBRID_PARAMS: Readonly<Record<HybridKind, readonly HybridParam[]>>
     knob(36, 'pitchEnvelopeDecay', 'Envelope Decay', 'pitch', 'time'),
     ...filterDriveLfo(20),
     knob(34, 'lfoToPulseWidth', 'To Pulse Width', 'lfo'),
+    knob(44, 'vowel', 'Vowel', 'vowel', 'vowel'),
+    knob(45, 'vowelAmount', 'Vowel Amount', 'vowel'),
+    signed(46, 'vowelEnvelope', 'Vowel Envelope Amount', 'vowel', 'signedPosition'),
+    knob(47, 'vowelLfo', 'Vowel Low Frequency Oscillator Amount', 'vowel', 'halfPosition'),
   ],
   2: [
     ...COMMON,
@@ -258,6 +273,13 @@ export const hybridDrive = (byte: number): number => 32 ** (byte / 255);
 const NOTES = ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#', 'G-', 'G#', 'A-', 'A#', 'B-'];
 const plus = (v: number, text: string): string => (v > 0 ? `+${text}` : text);
 
+/** The vowel filter goes through these; a value between two of them mixes both. */
+export const HYBRID_VOWELS = ['A', 'E', 'I', 'O', 'U'] as const;
+export function hybridVowelText(byte: number): string {
+  const place = (Math.min(255, Math.max(0, byte)) / 255) * 4, from = Math.min(3, Math.floor(place)), share = Math.round((place - from) * 100);
+  return share === 0 ? HYBRID_VOWELS[from] : share === 100 ? HYBRID_VOWELS[from + 1] : `${HYBRID_VOWELS[from]} to ${HYBRID_VOWELS[from + 1]} ${share}%`;
+}
+
 /** What the knob shows. */
 export function hybridValueText(def: HybridParam, value: number, period: number): string {
   const v = Math.round(value);
@@ -284,6 +306,7 @@ export function hybridValueText(def: HybridParam, value: number, period: number)
     case 'position': return `${Math.round((v / 255) * 100)}%`;
     case 'signedPosition': return plus(v, `${Math.round((v / 128) * 100)}%`);
     case 'halfPosition': return `${Math.round((v / 512) * 100)}%`;
+    case 'vowel': return hybridVowelText(v);
     case 'width': return `${Math.round((v / 256) * 100)}%`;
     default: return percent;
   }
@@ -291,8 +314,9 @@ export function hybridValueText(def: HybridParam, value: number, period: number)
 
 /* ---- the song: effect block and header ---- */
 
-export type HybridSongGroup = 'delay1' | 'delay2' | 'reverb' | 'chorus' | 'output' | 'song';
-type SongUnit = 'percent' | 'delay' | 'echo' | 'reverbDecay' | 'damping' | 'lfoRate' | 'samples' | 'depth' | 'level' | 'knee' | 'count' | 'clock' | 'tempo';
+export type HybridSongGroup = 'delay1' | 'delay2' | 'reverb' | 'chorus' | 'ducking' | 'notDucked' | 'compressor' | 'output' | 'song';
+type SongUnit = 'percent' | 'delay' | 'echo' | 'reverbDecay' | 'damping' | 'lfoRate' | 'samples' | 'depth' | 'level' | 'knee' | 'count' | 'clock' | 'tempo'
+  | 'motion' | 'preDelay' | 'track' | 'duckGain' | 'time' | 'threshold' | 'ratio' | 'attack' | 'compressorRelease' | 'makeup' | 'stereoWidth';
 
 export interface HybridSongParam {
   key: string;
@@ -306,14 +330,16 @@ export interface HybridSongParam {
   def: number;
   unit: SongUnit;
   bit?: number;
+  /** A switch of a whole byte: on while the byte is above 0. No number of its own in the file. */
+  toggle?: boolean;
   /** Two bytes, high byte first. */
   word?: boolean;
   /** A choice: the value in the file and its name. */
   options?: ReadonlyArray<{ value: number; label: string }>;
 }
 
-/** The two parameter blocks of a song and the length of its order list. */
-export interface HybridSongBlocks { effects: number[]; song: number[]; orders: number }
+/** The two parameter blocks of a song, the length of its order list and its number of tracks. */
+export interface HybridSongBlocks { effects: number[]; song: number[]; orders: number; tracks: number }
 
 const effect = (offset: number, key: string, label: string, group: HybridSongGroup, unit: SongUnit, def = 0): HybridSongParam =>
   ({ key, label, group, block: 0, offset, min: 0, max: 255, def, unit });
@@ -322,6 +348,16 @@ const effectOn = (bit: number, key: string, label: string, group: HybridSongGrou
 const setting = (offset: number, key: string, label: string, min: number, max: number, def: number, unit: SongUnit, more: Partial<HybridSongParam> = {}): HybridSongParam =>
   ({ key, label, group: 'song', block: -2, offset, min, max, def, unit, ...more });
 const TEMPO_AT = 9;
+const DUCK_SOURCE = 18, COMPRESSOR_RATIO = 21;
+
+/**
+ * What an effect that is switched on for the first time starts with, [effect byte, value]: every one of these that is still 0.
+ * Ducking: the setting the owner chose by ear (2026-12-25). Compressor: measured on Ladder Weather and test-song (2026-12-25):
+ * up to 5.9 and 8.3 dB of reduction, the loudness range goes from 2.5 to 2.4 and from 1.5 to 1.1 LU.
+ */
+export const HYBRID_DUCKING_START = [[27, 215], [19, 55]] as const;
+export const HYBRID_COMPRESSOR_START_RATIO = 192;
+export const HYBRID_COMPRESSOR_START = [[20, 96], [COMPRESSOR_RATIO, HYBRID_COMPRESSOR_START_RATIO], [22, 64], [23, 80], [24, 64]] as const;
 
 /** The controls of a song, in the order of the panel. No key is also a patch key: both are `amigaHybrid.<key>` for MIDI. */
 export const HYBRID_SONG_PARAMS: readonly HybridSongParam[] = [
@@ -337,13 +373,27 @@ export const HYBRID_SONG_PARAMS: readonly HybridSongParam[] = [
   effect(8, 'reverbSize', 'Size', 'reverb', 'percent'),
   effect(9, 'reverbDecay', 'Decay', 'reverb', 'reverbDecay'),
   effect(10, 'reverbDamping', 'Damping', 'reverb', 'damping'),
+  effect(26, 'reverbPreDelay', 'Reverb Pre-Delay', 'reverb', 'preDelay'),
+  effect(11, 'reverbMotion', 'Reverb Motion', 'reverb', 'motion'),
   effectOn(3, 'chorusOn', 'Chorus', 'chorus'),
   effect(12, 'chorusRate', 'Rate', 'chorus', 'lfoRate'),
   effect(13, 'chorusDepth', 'Depth', 'chorus', 'depth'),
   effect(14, 'chorusDelay', 'Base Delay', 'chorus', 'samples'),
+  effect(DUCK_SOURCE, 'duckSource', 'Duck Source', 'ducking', 'track'),
+  effect(27, 'duckAmount', 'Duck Amount', 'ducking', 'duckGain'),
+  effect(19, 'duckRelease', 'Duck Release', 'ducking', 'time'),
+  ...Array.from({ length: 16 }, (_, i): HybridSongParam =>
+    ({ key: `notDucked${i + 1}`, label: `Track ${i + 1}`, group: 'notDucked', block: 0, offset: i < 8 ? 29 : 28, bit: i % 8, min: 0, max: 1, def: 0, unit: 'count' })),
+  { ...effect(COMPRESSOR_RATIO, 'compressorOn', 'Compressor', 'compressor', 'count'), max: 1, toggle: true },
+  effect(20, 'compressorThreshold', 'Compressor Threshold', 'compressor', 'threshold'),
+  effect(COMPRESSOR_RATIO, 'compressorRatio', 'Compressor Ratio', 'compressor', 'ratio'),
+  effect(22, 'compressorAttack', 'Compressor Attack', 'compressor', 'attack'),
+  effect(23, 'compressorRelease', 'Compressor Release', 'compressor', 'compressorRelease'),
+  effect(24, 'compressorMakeup', 'Compressor Makeup', 'compressor', 'makeup'),
   effect(16, 'masterLevel', 'Master Level', 'output', 'level', 255),
   effectOn(4, 'softLimitOn', 'Soft Limit', 'output'),
   effect(17, 'softLimitKnee', 'Soft Limit Knee', 'output', 'knee', 128),
+  { ...effect(25, 'stereoWidth', 'Stereo Width', 'output', 'stereoWidth'), min: -128, max: 127 },
   setting(0, 'fourChannels', 'Four Channels', 0, 1, 0, 'count', { bit: 0 }),
   setting(1, 'mixRate', 'Mix Rate', 0, 1, 0, 'count', { options: [{ value: 0, label: '28604 Hz' }, { value: 1, label: '22030 Hz' }] }),
   setting(2, 'processor', 'Target Processor', 2, 6, 6, 'count', { options: [2, 3, 4, 6].map((value) => ({ value, label: `680${value}0` })) }),
@@ -355,8 +405,9 @@ export const HYBRID_SONG_PARAMS: readonly HybridSongParam[] = [
 
 export const hybridSongParam = (key: string): HybridSongParam | undefined => HYBRID_SONG_PARAMS.find((p) => p.key === key);
 export const hybridSongPeriod = (blocks: HybridSongBlocks): 124 | 161 => (blocks.song[1] ? 161 : 124);
-/** The restart position ends at the last order. */
-export const hybridSongMax = (blocks: HybridSongBlocks, def: HybridSongParam): number => (def.key === 'restart' ? blocks.orders - 1 : def.max);
+/** The restart position ends at the last order, the duck source at the last track. */
+export const hybridSongMax = (blocks: HybridSongBlocks, def: HybridSongParam): number => 
+  (def.key === 'restart' ? blocks.orders - 1 : def.key === 'duckSource' ? blocks.tracks : def.max);
 /** A tick at 125 BPM is 20 ms: BPM of a tick of so many mixed samples, and the other way round. */
 const tempoSwap = (value: number, period: number): number => Math.round((hybridMixRate(period) * 2.5) / Math.max(1, value));
 
@@ -364,6 +415,8 @@ export function hybridSongValue(blocks: HybridSongBlocks, def: HybridSongParam):
   const bytes = def.block ? blocks.song : blocks.effects;
   const byte = bytes[def.offset] ?? 0;
   if (def.bit !== undefined) return (byte >> def.bit) & 1;
+  if (def.toggle) return byte ? 1 : 0;
+  if (def.min < 0) return byte > 127 ? byte - 256 : byte;
   const value = def.word ? byte * 256 + (bytes[def.offset + 1] ?? 0) : byte;
   return def.unit === 'tempo' ? tempoSwap(value, hybridSongPeriod(blocks)) : value;
 }
@@ -376,7 +429,14 @@ export function withHybridSongValue(blocks: HybridSongBlocks, def: HybridSongPar
   const word = (at: number, w: number): void => { bytes[at] = w >> 8; bytes[at + 1] = w & 255; };
   if (def.bit !== undefined) bytes[def.offset] = (bytes[def.offset] & ~(1 << def.bit)) | (v << def.bit);
   else if (def.word) word(def.offset, def.unit === 'tempo' ? tempoSwap(v, hybridSongPeriod(blocks)) : v);
-  else bytes[def.offset] = v;
+  else if (def.toggle) bytes[def.offset] = v ? bytes[def.offset] || HYBRID_COMPRESSOR_START_RATIO : 0; // the compressor is the only one
+  else bytes[def.offset] = v & 255;
+  // Off to on with nothing set: at 0 the ducking does nothing, and neither does the compressor with its threshold at the top.
+  const starts = (on: number, needs: number, values: ReadonlyArray<readonly [number, number]>): void => {
+    if (!blocks.effects[on] && next.effects[on] && !next.effects[needs]) for (const [at, start] of values) next.effects[at] ||= start;
+  };
+  starts(DUCK_SOURCE, 27, HYBRID_DUCKING_START);
+  starts(COMPRESSOR_RATIO, 20, HYBRID_COMPRESSOR_START);
   // A tick keeps its time at another rate.
   if (def.key === 'mixRate' && v !== blocks.song[1]) {
     const samples = blocks.song[TEMPO_AT] * 256 + blocks.song[TEMPO_AT + 1];
@@ -394,10 +454,26 @@ export const hybridDelaySeconds = (byte: number, period: number): number => (128
 export const hybridReverbFeedback = (byte: number): number => (16384 + 62 * byte) / 32768;
 export const hybridReverbDamping = (byte: number): number => (103 * byte) / 32768;
 export const hybridKnee = (byte: number): number => (8192 + 96 * byte) / 32768;
+/** Lowest gain of a track that ducks. */
+export const hybridDuckGain = (byte: number): number => 1 - (byte + (byte >> 7)) / 256;
+export const hybridThresholdDb = (byte: number): number => (-6.0206 * byte) / 32;
+/** Share of the level above the threshold that is taken off: 0 off, 1 a limiter. */
+export const hybridCompression = (byte: number): number => (byte + (byte >> 7)) / 256;
+export const hybridMakeupDb = (byte: number): number => (6.0206 * byte) / 64;
+/** Time constants: 63 percent of the way. */
+export const hybridCompressorAttack = (byte: number, period: number): number => (1 + (byte * byte) / 512) * hybridSeconds(0, period);
+export const hybridCompressorRelease = (byte: number, period: number): number => (1 + (byte * byte) / 32) * hybridSeconds(0, period);
+/** Level of the side signal, 0 mono, 1 as it is. */
+export const hybridStereoWidth = (value: number): number => 1 + value / 128;
+/** Way of the reverb's delays and its pre-delay, in samples of the mix. */
+export const hybridReverbMotion = (byte: number): number => byte / 8;
+export const hybridPreDelay = (byte: number): number => 16 * byte;
 
 export function hybridSongValueText(def: HybridSongParam, value: number, period: number): string {
   const v = Math.round(value);
   const ms = (samples: number): string => `${((samples / hybridMixRate(period)) * 1000).toFixed(2)} ms`;
+  const time = (seconds: number): string => (seconds >= 1 ? `${seconds.toFixed(1)} s` : `${(seconds * 1000).toFixed(seconds >= 0.01 ? 0 : 1)} ms`);
+  const decibels = (db: number): string => `${db.toFixed(1)} dB`;
   switch (def.unit) {
     case 'delay': return `${Math.round(hybridDelaySeconds(v, period) * 1000)} ms`;
     case 'echo': case 'percent': return `${Math.round((v / 256) * 100)}%`;
@@ -408,6 +484,17 @@ export function hybridSongValueText(def: HybridSongParam, value: number, period:
     case 'lfoRate': return `${hybridLfoHz(v).toFixed(2)} Hz`;
     case 'depth': return ms(2 * v);
     case 'samples': return ms(2 + 4 * v);
+    case 'motion': return v ? ms(hybridReverbMotion(v)) : 'Off';
+    case 'preDelay': return v ? ms(hybridPreDelay(v)) : 'Off';
+    case 'track': return v ? `Track ${v}` : 'Off';
+    case 'duckGain': return v ? (hybridDuckGain(v) ? decibels(20 * Math.log10(hybridDuckGain(v))) : 'Silent') : 'Off';
+    case 'time': return time(hybridSeconds(v, period));
+    case 'attack': return time(hybridCompressorAttack(v, period));
+    case 'compressorRelease': return time(hybridCompressorRelease(v, period));
+    case 'threshold': return decibels(hybridThresholdDb(v));
+    case 'ratio': return !v ? 'Off' : v === 255 ? 'Limiter' : `${(1 / (1 - hybridCompression(v))).toFixed(1)} to 1`;
+    case 'makeup': return plus(v, decibels(hybridMakeupDb(v)));
+    case 'stereoWidth': return v === -128 ? 'Mono' : `${Math.round(hybridStereoWidth(v) * 100)}%`;
     case 'clock': return `${(v / 100).toFixed(2)} MHz`;
     case 'tempo': return `${v} BPM`;
     default: return String(v);

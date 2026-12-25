@@ -19,6 +19,7 @@ function currentCursor(): CursorPosition | undefined {
 export type ActionType =
   | 'EDIT_CELL'
   | 'INSTRUMENT_MODULATORS'
+  | 'AMIGA_HYBRID_SONG'
   | 'PASTE_BLOCK'
   | 'DELETE_BLOCK'
   | 'CUT_BLOCK'
@@ -104,7 +105,11 @@ export interface HistoryAction {
   trackState?: { position: number; track: number; before: boolean; after: boolean };
   /** An edit of one instrument's macros and modulators; its knobs are no part of the step. */
   modulators?: { instrumentId: number; before?: InstrumentModulators; after?: InstrumentModulators };
+  /** An edit of the effects or settings of an Amiga Hybrid song: its two blocks before and after. */
+  hybridSong?: { before: HybridSongState; after: HybridSongState };
 }
+
+export interface HybridSongState { effects: number[]; song: number[] }
 
 interface HistoryStore {
   // State
@@ -140,6 +145,8 @@ interface HistoryStore {
   pushTrackStateAction: (description: string, trackState: NonNullable<HistoryAction['trackState']>) => void;
   /** One undo step for an edit of macros or modulators. With the top step's coalesceKey it amends that step. */
   pushModulatorsAction: (description: string, modulators: NonNullable<HistoryAction['modulators']>, coalesceKey?: string) => void;
+  /** One undo step for an edit of an Amiga Hybrid song's effects or settings. With the top step's coalesceKey it amends that step. */
+  pushHybridSongAction: (description: string, hybridSong: NonNullable<HistoryAction['hybridSong']>, coalesceKey?: string) => void;
   /** Pops the step and returns it; apply it with useTrackerStore.undoEdit, which calls this. */
   undo: () => HistoryAction | null;
   redo: () => HistoryAction | null;
@@ -183,7 +190,7 @@ function amendTop(
 /** Push a step that changes no pattern (automation curves, a track state toggle). */
 function pushSideAction(
   state: Pick<HistoryStore, 'undoStack' | 'redoStack' | 'maxStackSize' | 'currentActionId'>,
-  step: Pick<HistoryAction, 'type' | 'description' | 'curves' | 'trackState' | 'modulators' | 'coalesceKey'>,
+  step: Pick<HistoryAction, 'type' | 'description' | 'curves' | 'trackState' | 'modulators' | 'hybridSong' | 'coalesceKey'>,
 ): void {
   const action: HistoryAction = {
     id: `action-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
@@ -265,6 +272,17 @@ export const useHistoryStore = create<HistoryStore>()(
         pushSideAction(state, {
           type: 'INSTRUMENT_MODULATORS', description, modulators: { ...modulators }, ...(coalesceKey !== undefined ? { coalesceKey } : {}),
         });
+      }),
+
+    pushHybridSongAction: (description, hybridSong, coalesceKey) =>
+      set((state) => {
+        const top = state.undoStack[state.undoStack.length - 1];
+        if (coalesceKey !== undefined && top?.coalesceKey === coalesceKey && top.hybridSong) {
+          top.hybridSong.after = hybridSong.after;
+          state.redoStack = [];
+          return;
+        }
+        pushSideAction(state, { type: 'AMIGA_HYBRID_SONG', description, hybridSong: { ...hybridSong }, ...(coalesceKey !== undefined ? { coalesceKey } : {}) });
       }),
 
     // Undo last action
@@ -425,6 +443,7 @@ export const getActionTypeName = (type: ActionType): string => {
     AUTOMATION_EDIT: 'Automation Edit',
     TRACK_STATE: 'Track State',
     INSTRUMENT_MODULATORS: 'Macros and Modulators',
+    AMIGA_HYBRID_SONG: 'Song Effects and Settings',
   };
   return names[type] || type;
 };

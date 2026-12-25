@@ -22,6 +22,10 @@ const LOOPS = [
 const UNISON = ['unisonOne', 'unisonTwo', 'unisonThree', 'unisonWidthOne', 'unisonWidthTwo', 'unisonWidthThree', 'unisonMono', 'unisonStereo', 'unisonDirect'] as const;
 /** The core's counters of wavetables and phase modulation (hy_waves.s, ran_waveModulator). */
 const WAVES = ['waveModulator', 'wavePhase', 'wavePhasePulse', 'waveMorph', 'waveMorphPhase', 'waveSecond'] as const;
+/** Behind the waves in the counts: ran_vowel, then what the host adds for the mix section (hy_mix.s). */
+const VOWEL = 47;
+/** Last in the counts: the core's counters of frozen instruments (hy_freeze.s, ran_frozenDirect). With sends their gains are the postGain loop, which has its own counter. */
+const FROZEN = ['frozenDirect', 'frozenMono', 'frozenStereo', 'frozenScratch', 'frozenSides'] as const;
 const EFFECTS = ['Delay 1', 'Delay 2', 'Reverb, half rate', 'Chorus'] as const;
 const CONTROL = ['control', 'controlFilter', 'controlMoving', 'controlFilterMoving'] as const;
 
@@ -50,6 +54,11 @@ export function hybridCyclesPerSample(counts: readonly number[]): number | null 
   CONTROL.forEach((name, i) => { cycles += control[i] * guesses[name].cycles; });
   UNISON.forEach((name, i) => { cycles += unison[i] * loop(name); });
   WAVES.forEach((name, i) => { cycles += counts[41 + i] * loop(name); });
+  FROZEN.forEach((name, i) => { cycles += counts[VOWEL + 5 + i] * loop(name); });
+  const [width, compressor, preDelay, motion] = counts.slice(VOWEL + 1, VOWEL + 5);
+  cycles += counts[VOWEL] * loop('vowel') + width * sum('Stereo width') + preDelay * sum('Reverb pre-delay')
+    + compressor * (sum('Compressor') * (four ? 2 : 1) + guesses.mixControl.cycles) // four channels are four buses, not two
+    + motion * (sum('Reverb with motion') - sum('Reverb, half rate'));
   const [oneSide, twoSides, direct] = unison.slice(6);
   cycles += (oneSide + twoSides + direct) * guesses.unison.cycles + twoSides * guesses.unisonSides.cycles;
   // The acid counter holds both ladders: what the oversampled one costs more.
@@ -67,7 +76,7 @@ export function hybridLoadPercent(counts: readonly number[]): number | null {
   return cycles === null ? null : (100 * cycles * PAULA_HZ) / (CLOCK * period);
 }
 
-const RATE = 48000, WINDOW = RATE / 2, COUNTS = 47, SETTLED = 20;
+const RATE = 48000, WINDOW = RATE / 2, COUNTS = VOWEL + 5 + FROZEN.length, SETTLED = 20;
 
 /** Does any half second of the song need more than the whole processor, as the meter would show it? It plays the song to the end, silent. */
 export async function hybridOverloads(file: Uint8Array): Promise<boolean> {

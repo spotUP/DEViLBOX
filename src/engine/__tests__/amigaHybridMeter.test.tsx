@@ -39,11 +39,11 @@ beforeAll(async () => {
 afterAll(() => restoreFetch());
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-/** `count` voices of a kind, with these patch values on top of a steady tone. */
-interface Voices { kind: HybridKind; count: number; patch: Record<string, number> }
+/** `count` voices of a kind, with these patch values on top of a steady tone, then raw patch bytes. */
+interface Voices { kind: HybridKind; count: number; patch: Record<string, number>; bytes?: Record<number, number> }
 
 /** The percentage the meter shows while these voices sound. */
-async function meter(voices: Voices[], switches: number, slowRate = false): Promise<number> {
+async function meter(voices: Voices[], switches: number, slowRate = false, effects: Record<number, number> = {}): Promise<number> {
   const song = await parseAmigaHybridFile(songBuffer(EFFECTS), 'test.hyb');
   const tracks = voices.reduce((n, v) => n + v.count, 0);
   for (const p of song.patterns) {
@@ -59,6 +59,7 @@ async function meter(voices: Voices[], switches: number, slowRate = false): Prom
     for (const [key, value] of Object.entries({ volume: 255, sustain: 255, ...(v.kind === 0 ? { baseNote: 49 } : {}), ...v.patch })) {
       params = withHybridValue(params, hybridParam(v.kind, key)!, value);
     }
+    for (const [at, value] of Object.entries(v.bytes ?? {})) params[Number(at)] = value;
     file = writeHybridBlock(player, file, instruments[i], Uint8Array.from(params))!;
     expect(file, `patch of kind ${v.kind}`).not.toBeNull();
   });
@@ -67,6 +68,13 @@ async function meter(voices: Voices[], switches: number, slowRate = false): Prom
   settings[8] = switches;
   file = writeHybridBlock(player, file, -2, settings)!;
   expect(file, 'song settings').not.toBeNull();
+
+  if (Object.keys(effects).length) {
+    const block = Uint8Array.from(readHybridBlock(player, file, 0));
+    for (const [n, value] of Object.entries(effects)) block[Number(n)] = value;
+    file = writeHybridBlock(player, file, 0, block)!;
+    expect(file, 'effects').not.toBeNull();
+  }
 
   const at = player._malloc(Math.max(file.length, 4096));
   player.HEAPU8.set(file, at);
@@ -78,7 +86,7 @@ async function meter(voices: Voices[], switches: number, slowRate = false): Prom
   player._hy_wasm_load_counts(at);
   for (let i = 0; i < 8; i++) player._hy_wasm_mix_block(at);
   player._hy_wasm_load_counts(at);
-  const counts = Array.from(new Int32Array(player.HEAPU8.buffer, at, 47));
+  const counts = Array.from(new Int32Array(player.HEAPU8.buffer, at, 57));
   player._free(at);
   return hybridLoadPercent(counts)!;
 }
@@ -108,6 +116,18 @@ describe('the cost meter gives plan section 11.4', () => {
       expect(Math.abs(percent - Number(plain)), `${percent} for ${cell}`).toBeLessThan(0.1);
       expect(Math.abs(percent * 1.5 - Number(half)), `${percent * 1.5} for ${cell}`).toBeLessThan(0.1);
     }
+  });
+
+  it('prices the mix section and the vowel filter', async () => {
+    // 71 cycles are the fixed work; reverb switch 4: the reverb runs without a voice.
+    const none: Voices[] = [{ kind: 1, count: 0, patch: {} }];
+    const cycles = async (effects: Record<number, number>, switches = 0) => Math.round((await meter(none, switches, false, effects)) * 174.8) / 10;
+    const near = (got: number, want: number) => expect(Math.abs(got - want), `${got} for ${want}`).toBeLessThan(0.4);
+    near(await cycles({ 25: 40 }), 71 + 7.5);
+    near(await cycles({ 21: 128 }), 71 + 21.75 + 5.5);
+    near(await cycles({ 26: 20, 11: 100 }, 4), 71 + 72.75 + 2.25);
+    const voice = (amount: number): Voices[] => [{ kind: 1, count: 1, patch: { filterOn: 1 }, bytes: { 45: amount } }];
+    near((await meter(voice(255), 0) - await meter(voice(0), 0)) * 17.48, 46);
   });
 
   it('a song without voices costs only the fixed work', async () => {

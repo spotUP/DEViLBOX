@@ -23,7 +23,7 @@ const CLI = resolve(ROOT, 'musashi-host/tools/build/hy_cli');
 const CORE = 0x1000, SONG = 0x40000, WORK = 0x60000, OUT = [0x70000, 0x71000, 0x72000, 0x73000], WAVES = 0x80000;
 const ENTRY = { size: 0, init: 4, mixBlock: 8, noteOn: 12, waveSize: 32, waveBuild: 36, waveAttach: 40 };
 /** Offsets in hy_core.s: hs_scratch (the source of the last voice, 16 bits), and of voice 0 hv_step1, hv_step2, hv_wavenow. */
-const SCRATCH = 0xd4, STEP1 = 0x7c0 + 0x1c, STEP2 = 0x7c0 + 0x24, WAVE_NOW = 0x7c0 + 0x104;
+const SCRATCH = 0xd4, STEP1 = 0x834 + 0x1c, STEP2 = 0x834 + 0x24, WAVE_NOW = 0x834 + 0x104, VOWEL_TO = 0x834 + 0x10e;
 const SAW = 0, SINE = 3, TABLE = 5;
 /** Copies of a frame, with 1, 2, 4 to 128 harmonics: words in a cycle as a power of two. */
 const COPIES = [6, 6, 7, 7, 8, 8, 9, 10];
@@ -36,6 +36,7 @@ const TABLES: Table[] = [{ levels: HALVINGS.flat().map((n) => (n < 0 ? 0 : 255 -
 const PATCH = {
   volume: 0, pan: 1, sustain: 10, switches: 12, wave1: 13, width: 14, wave2: 15, pitch2: 16, level2: 18, cutoff: 21, filterDecay: 25, filterSustain: 26,
   lfoRate: 30, unison: 37, detune: 38, spread: 39, phase: 40, position: 41, positionEnvelope: 42, positionLfo: 43,
+  vowel: 44, vowelAmount: 45, vowelEnvelope: 46,
 };
 type Patch = Partial<Record<keyof typeof PATCH, number>>;
 
@@ -179,6 +180,20 @@ describe.skipIf(![VASM, CLI].every(existsSync))('wavetables and phase modulation
     expect(sound({ wave1: TABLE, position: 90 }).equals(saw)).toBe(false);
   });
 
+  it('runs the vowel filter behind every source, its envelope at one speed, and not at amount 0', () => {
+    const sources: Patch[] = [{ wave1: SAW }, { wave1: TABLE, position: 90 }, { wave1: SAW, switches: 1, pitch2: 7, phase: 50 }];
+    const envelope = { vowelAmount: 255, vowelEnvelope: 127, filterDecay: 200, filterSustain: 0 };
+    const vowel = (patch: Patch) => run(started({ ...patch, ...envelope }), Array.from({ length: 300 }, () => block)).ram.readUInt16BE(WORK + VOWEL_TO);
+    const moved = vowel(sources[0]);
+    expect(moved).toBeGreaterThan(0);
+    for (const one of sources) {
+      const dry = sound(one);
+      expect(sound({ ...one, vowel: 128 }).equals(dry)).toBe(true);
+      expect(sound({ ...one, vowel: 128, vowelAmount: 255 }).equals(dry)).toBe(false);
+      expect(vowel(one)).toBe(moved);
+    }
+  });
+
   it('plays one voice for unison with a wavetable or phase modulation, and unison as ever without them', () => {
     const unison = { unison: 7, detune: 60, spread: 200 };
     const two = { switches: 1, pitch2: 7, level2: 120 };
@@ -233,7 +248,7 @@ describe('a song with wavetables in the wasm player and the export', () => {
       ['no block, but its wave', 0x3c, word(0)], ['no tables', at, [0]], ['9 tables', at, [9]], ['tables past the end', at, [8]], ['reserved byte', at + 1, [1]],
       ['levels outside', at + 4, word(file.length - 8)], ['levels far outside', at + 4, word(0xfffffff0)], ['1 frame', at + 8, [1]], ['65 frames', at + 8, [65]],
       ['256 harmonics', at + 9, [8]], ['too many levels', at + 8, [64, 7]], ['reserved word', at + 10, [0, 1]],
-      ['a wavetable the song does not have', patch + 13, [6]], ['wave 13', patch + 13, [13]], ['patch byte 44', patch + 44, [1]],
+      ['a wavetable the song does not have', patch + 13, [6]], ['wave 13', patch + 13, [13]],
     ];
     for (const [name, offset, bytes] of damage) {
       const bad = Buffer.from(file);
@@ -252,7 +267,7 @@ describe('a song with wavetables in the wasm player and the export', () => {
       player._hy_wasm_note_on(0, instrument, 49, 255);
       player._hy_wasm_mix_block(out);
       player._hy_wasm_load_counts(out);
-      const counts = new Int32Array(player.HEAPU8.slice(out, out + 47 * 4).buffer);
+      const counts = new Int32Array(player.HEAPU8.slice(out, out + 57 * 4).buffer);
       player._free(at);
       player._free(out);
       return counts[44]; // waveMorph, see WAVES in amigaHybridCost.ts
@@ -280,17 +295,17 @@ describe('a song with wavetables in the wasm player and the export', () => {
 
   it('the editor writes the block the player reads: add, change, more, fewer, none', () => {
     const plain = new Uint8Array(songBuffer('public/data/songs/amiga-hybrid/test-song.hyb'));
-    expect(readHybridWavetables(plain)).toEqual([]);
+    expect(readHybridWavetables(player, plain)).toEqual([]);
     const one = withHybridWavetables(player, plain, TABLES)!;
     expect(verdict(Buffer.from(one))).toBe('ok');
     const place = (plain.length + 3) & ~3;
     expect(Buffer.from(one.subarray(place)).equals(waveBlock(place, TABLES))).toBe(true); // the block of the hand-made file
     expect([Buffer.from(one).readUInt32BE(0x38), Buffer.from(one).readUInt32BE(0x3c)]).toEqual([one.length, place]);
-    expect(readHybridWavetables(one)).toEqual(TABLES);
+    expect(readHybridWavetables(player, one)).toEqual(TABLES);
     const starters = HYBRID_WAVE_GENERATORS.map((g) => g.make());
     const five = withHybridWavetables(player, one, [...TABLES, ...starters])!;
     expect(verdict(Buffer.from(five))).toBe('ok');
-    expect(readHybridWavetables(five)).toEqual([...TABLES, ...starters]);
+    expect(readHybridWavetables(player, five)).toEqual([...TABLES, ...starters]);
     expect(five.length).toBe(one.length + 4 * 8 + 3 * 2048 + 256); // the old block is not left behind
     const back = withHybridWavetables(player, five, [])!;
     expect(back.length - plain.length).toBeLessThan(4);
@@ -323,7 +338,7 @@ describe('a song with wavetables in the wasm player and the export', () => {
     expect(level.levels.filter((v, i) => v !== table.levels[i]).length).toBe(1);
   });
 
-  it('a held note hears every new control', () => {
+  describe('a held note', () => {
     const put = (bytes: Uint8Array, use: (at: number) => number): number => {
       const at = player._malloc(bytes.length);
       player.HEAPU8.set(bytes, at);
@@ -359,23 +374,49 @@ describe('a song with wavetables in the wasm player and the export', () => {
       if (!kept) strike(next, instrument); // as the worklet does: open the edited song and strike the key again
       return blocks(30);
     };
-    const same = after((file) => file, true);
-    expect(same.some((b) => b !== 0)).toBe(true);
-    expect(after((file) => file, true).equals(same)).toBe(true);
-    for (const [key, v] of [['phase', 90], ['position', 220], ['positionEnvelope', 110], ['positionEnvelope', 0x90], ['positionLfo', 220]] as const) {
-      const edited = after((file, patch) => { file[patch + PATCH[key]] = v; return file; }, true);
-      expect(edited.equals(same), `${key} ${v}`).toBe(false);
-    }
-    // The editor writing the same wavetables back changes nothing.
-    const tables = (file: Uint8Array): Table[] => readHybridWavetables(file);
-    expect(after((file) => withHybridWavetables(player, new Uint8Array(file), tables(file))!, true).equals(same)).toBe(true);
-    // A harmonic level, the frames and the harmonics: the player builds its waves when the song opens, so the key is struck again.
-    const made = song();
-    strike(made.file, made.instrument);
-    const struck = blocks(30);
-    for (const [key, v] of [['wavetableHarmonicLevel', 0], ['wavetableFrames', 2], ['wavetableHarmonics', 0]] as const) {
-      const edited = after((file) => withHybridWavetables(player, new Uint8Array(file), tables(file).map((t) => withHybridWaveValue(t, key, v, 1, 0)))!, false);
-      expect(edited.equals(struck), key).toBe(false);
-    }
+    const tables = (file: Uint8Array): Table[] => readHybridWavetables(player, file);
+    const withTables = (file: Uint8Array, change: (t: Table) => Table): Uint8Array => withHybridWavetables(player, new Uint8Array(file), tables(file).map(change))!;
+
+    it('hears every new control', () => {
+      const same = after((file) => file, true);
+      expect(same.some((b) => b !== 0)).toBe(true);
+      expect(after((file) => file, true).equals(same)).toBe(true);
+      for (const [key, v] of [['phase', 90], ['position', 220], ['positionEnvelope', 110], ['positionEnvelope', 0x90], ['positionLfo', 220]] as const) {
+        const edited = after((file, patch) => { file[patch + PATCH[key]] = v; return file; }, true);
+        expect(edited.equals(same), `${key} ${v}`).toBe(false);
+      }
+      // The editor writing the same wavetables back changes nothing.
+      expect(after((file) => withTables(file, (t) => t), true).equals(same)).toBe(true);
+      // Frames and harmonics give the wave memory another layout: the song opens again and the key is struck again.
+      const made = song();
+      strike(made.file, made.instrument);
+      const struck = blocks(30);
+      for (const [key, v] of [['wavetableFrames', 2], ['wavetableHarmonics', 0]] as const) {
+        const edited = after((file) => withTables(file, (t) => withHybridWaveValue(t, key, v)), false);
+        expect(edited.equals(struck), key).toBe(false);
+      }
+    });
+
+    it('goes on through other harmonic levels and sounds as if the song had them from the start', () => {
+      const samples = (b: Buffer): Int8Array => new Int8Array(b.buffer, b.byteOffset, b.length);
+      const apart = (a: Buffer, b: Buffer): number => {
+        const [x, y] = [samples(a), samples(b)].map((all) => all.slice(all.length >> 1)); // the filter has forgotten the old wave
+        return x.reduce((sum, v, i) => sum + Math.abs(v - y[i]), 0) / x.length;
+      };
+      const same = after((file) => file, true);
+      const edits: Array<[string, (t: Table) => Table]> = [
+        ['one level', (t) => withHybridWaveValue(t, 'wavetableHarmonicLevel', 0, 1, 0)],
+        ['a level of the next frame', (t) => withHybridWaveValue(t, 'wavetableHarmonicLevel', 0, 2, 1)],
+        ['every level', (t) => ({ ...t, levels: [...t.levels].reverse() })],
+      ];
+      for (const [name, edit] of edits) {
+        const { file, instrument } = song();
+        strike(withTables(file, edit), instrument);
+        const fromStart = blocks(30);
+        const edited = after((f) => withTables(f, edit), true);
+        expect(apart(fromStart, same), name).toBeGreaterThan(0.5);
+        expect(apart(edited, fromStart), name).toBeLessThan(apart(fromStart, same) / 20);
+      }
+    });
   });
 });

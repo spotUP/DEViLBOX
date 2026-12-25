@@ -405,10 +405,6 @@ waves_control:
         muls.w  (a0),d0                 ; the level of the filter envelope
         asr.l   #6,d0
         add.l   d0,d3
-        btst    #SW_FILTER,hv_patch+pb_switches(a2)
-        bne.s   .still                  ; the filter moves it on
-        lea     pb_fattack(a5),a1
-        bsr.w   envelope
 .still  moveq   #0,d0
         move.b  ps_poslfo-SYNTH_SHIFT(a5),d0
         muls.w  d7,d0

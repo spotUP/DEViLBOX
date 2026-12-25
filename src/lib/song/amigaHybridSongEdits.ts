@@ -5,7 +5,7 @@
  */
 import { create } from 'zustand';
 import {
-  HYBRID_WAVETABLES, hybridSongMax, hybridSongPeriod, withHybridSongValue, withHybridWaveValue,
+  HYBRID_PARAMS, HYBRID_WAVETABLES, hybridSongMax, hybridSongParam, hybridSongValue, withHybridSongValue, withHybridWaveValue,
   type HybridSongBlocks, type HybridSongParam, type HybridWaveParam, type HybridWavetable,
 } from '@/engine/amigahybrid/amigaHybridParams';
 import {
@@ -14,17 +14,19 @@ import {
 } from '@/lib/import/formats/amigaHybridWasm';
 import { markInstrumentEdited } from '@/lib/song/gridBaseline';
 import { useFormatStore } from '@stores/useFormatStore';
+import { useHistoryStore } from '@stores/useHistoryStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useProjectStore } from '@stores/useProjectStore';
 import { notify } from '@stores/useNotificationStore';
 
 export function readHybridSong(m: AmigaHybridWasmModule, file: ArrayBuffer): HybridSongBlocks {
   const bytes = new Uint8Array(file);
-  return { effects: [...readHybridBlock(m, bytes, 0)], song: [...readHybridBlock(m, bytes, -2)], orders: describeAmigaHybrid(m, bytes).orders.length };
+  const { orders, tracks } = describeAmigaHybrid(m, bytes);
+  return { effects: [...readHybridBlock(m, bytes, 0)], song: [...readHybridBlock(m, bytes, -2)], orders: orders.length, tracks };
 }
 
 /** The file with both blocks, the effects first (a delay needs its time before it is on); null when the player refuses them. */
-function writeHybridSong(m: AmigaHybridWasmModule, file: ArrayBuffer, { effects, song }: HybridSongBlocks): ArrayBuffer | null {
+function writeHybridSong(m: AmigaHybridWasmModule, file: ArrayBuffer, { effects, song }: Pick<HybridSongBlocks, 'effects' | 'song'>): ArrayBuffer | null {
   const first = writeHybridBlock(m, new Uint8Array(file), 0, effects);
   return (first && writeHybridBlock(m, first, -2, song)?.slice().buffer) ?? null;
 }
@@ -58,11 +60,48 @@ export async function loadHybridSample(instrument: number, data: Int8Array, rate
   await takeEditedFile({ amigaHybridFileData: file, uadeEditableFileData: copy });
 }
 
-/** Set one control; `normalized`: the value is 0 to 1 over its range (MIDI). */
+/** Both files with these blocks, in the stores and in the song that plays. False: the player refuses them. */
+async function putHybridSong(m: AmigaHybridWasmModule, blocks: Pick<HybridSongBlocks, 'effects' | 'song'>): Promise<boolean> {
+  const { amigaHybridFileData: played, uadeEditableFileData: saved } = useFormatStore.getState();
+  if (!played) return false;
+  const file = writeHybridSong(m, played, blocks);
+  const copy = saved && writeHybridSong(m, saved, blocks);
+  if (!file || (saved && !copy)) return false;
+  const stored = takeEditedFile({ amigaHybridFileData: file, uadeEditableFileData: copy });
+  const period = blocks.song[1] ? 161 : 124;
+  const { instruments, updateInstrument } = useInstrumentStore.getState();
+  for (const { id, amigaHybrid } of instruments) if (amigaHybrid && amigaHybrid.period !== period) updateInstrument(id, { amigaHybrid: { ...amigaHybrid, period } });
+  await stored;
+  return true;
+}
+
+/** Undo and redo of a song edit. shortcut: tracks that left Four Channels come back on their side, not on a pan of their own. */
+export async function restoreHybridSong(blocks: Pick<HybridSongBlocks, 'effects' | 'song'>): Promise<void> {
+  if (!await putHybridSong(await getAmigaHybridWasm(), blocks)) notify.warning('The song settings could not be put back');
+}
+
+/** One undo step for an edit of a patch on the panel; a knob turned on and on is one step. Call it before the store has the edit. */
+export function recordHybridPatchEdit(id: number, params: number[]): void {
+  const instrument = useInstrumentStore.getState().getInstrument(id);
+  const amigaHybrid = instrument?.amigaHybrid;
+  if (!amigaHybrid) return;
+  const changed = params.flatMap((byte, i) => (byte === amigaHybrid.params[i] ? [] : [i]));
+  if (!changed.length) return;
+  const def = HYBRID_PARAMS[amigaHybrid.kind].find((p) => p.offset === changed[0]);
+  const turned = def && def.bit === undefined && !def.options;
+  useHistoryStore.getState().pushMultiAction('BULK_BLOCK_EDIT', `Edit ${def?.label ?? 'Instrument'}`, [], undefined,
+    [{ id, before: instrument, after: { ...instrument, amigaHybrid: { ...amigaHybrid, params } } }],
+    turned ? `amiga-hybrid-patch:${id}:${changed.join()}` : undefined);
+}
+
+/** The ratio a compressor had when it was switched off, for the next time it is switched on in this file. */
+let ratioBefore: { file: string | null; ratio: number } | null = null;
+
+/** Set one control; `normalized`: the value is 0 to 1 over its range (MIDI). An edit on the panel is an undo step, a controller's is not. */
 export async function setHybridSongValue(def: HybridSongParam, value: number, normalized = false): Promise<void> {
   const m = await getAmigaHybridWasm();
   // No await from here to the store write: two knobs moved at once both land.
-  const { amigaHybridFileData: played, uadeEditableFileData: saved } = useFormatStore.getState();
+  const { amigaHybridFileData: played, uadeEditableFileName: name } = useFormatStore.getState();
   if (!played) return;
   const before = readHybridSong(m, played);
   let v = value;
@@ -70,32 +109,33 @@ export async function setHybridSongValue(def: HybridSongParam, value: number, no
     const n = Math.min(1, Math.max(0, value));
     v = def.options ? def.options[Math.round(n * (def.options.length - 1))].value : def.min + n * (hybridSongMax(before, def) - def.min);
   }
-  const after = withHybridSongValue(before, def, v);
+  let after = withHybridSongValue(before, def, v);
+  const ratio = hybridSongParam('compressorRatio'), threshold = hybridSongParam('compressorThreshold');
+  if (def.key === 'compressorOn' && ratio && threshold) {
+    const was = hybridSongValue(before, ratio), is = hybridSongValue(after, ratio);
+    if (was && !is) ratioBefore = { file: name, ratio: was };
+    // Without a threshold this song never had it on: another song of the same name, or the file opened again.
+    if (!was && is && ratioBefore?.file === name && hybridSongValue(before, threshold)) after = withHybridSongValue(before, ratio, ratioBefore.ratio);
+  }
   if (after.effects.join() === before.effects.join() && after.song.join() === before.song.join()) return;
-  const file = writeHybridSong(m, played, after);
-  const copy = saved && writeHybridSong(m, saved, after);
-  if (!file || (saved && !copy)) {
-    notify.warning(`${def.label}: the player cannot play the song with this value`);
-    return;
+  const put = putHybridSong(m, after); // the stores have the edit when this returns
+  if (!normalized && useFormatStore.getState().amigaHybridFileData !== played) {
+    const turned = def.bit === undefined && !def.toggle && !def.options;
+    const blocks = ({ effects, song }: HybridSongBlocks): Pick<HybridSongBlocks, 'effects' | 'song'> => ({ effects, song });
+    useHistoryStore.getState().pushHybridSongAction(`Edit ${def.label}`, { before: blocks(before), after: blocks(after) }, turned ? `amiga-hybrid-song:${def.key}` : undefined);
   }
-  const stored = takeEditedFile({ amigaHybridFileData: file, uadeEditableFileData: copy });
-  const period = hybridSongPeriod(after);
-  if (period !== hybridSongPeriod(before)) {
-    const { instruments, updateInstrument } = useInstrumentStore.getState();
-    for (const { id, amigaHybrid } of instruments) if (amigaHybrid) updateInstrument(id, { amigaHybrid: { ...amigaHybrid, period } });
-  }
-  await stored;
+  if (!await put) notify.warning(`${def.label}: the player cannot play the song with this value`);
 }
 
 /** What the wavetable editor shows, all from 0: the Frames, Harmonics and Harmonic Level knobs (and their MIDI routes) edit this place. */
 export const useHybridWaveSelection = create<{ table: number; frame: number; harmonic: number }>(() => ({ table: 0, frame: 0, harmonic: 0 }));
 
-/** Other wavetables for the song: `change` gets those of the file and gives the new list. The playing song opens the file again, so a held key starts anew. */
+/** Other wavetables for the song: `change` gets those of the file and gives the new list. A held key goes on through other harmonic levels; for another size the playing song opens the file again and the key starts anew. */
 export async function setHybridWavetables(change: (tables: HybridWavetable[]) => HybridWavetable[]): Promise<void> {
   const m = await getAmigaHybridWasm();
   const { amigaHybridFileData: played, uadeEditableFileData: saved } = useFormatStore.getState();
   if (!played) return;
-  const before = readHybridWavetables(new Uint8Array(played));
+  const before = readHybridWavetables(m, new Uint8Array(played));
   const after = change(before).slice(0, HYBRID_WAVETABLES);
   if (JSON.stringify(after) === JSON.stringify(before)) return;
   const put = (file: ArrayBuffer): ArrayBuffer | null =>

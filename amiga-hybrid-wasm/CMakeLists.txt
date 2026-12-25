@@ -17,7 +17,7 @@ include(${CMAKE_SOURCE_DIR}/../musashi-host/MusashiHost.cmake)
 find_program(VASM vasmm68k_mot PATHS /opt/homebrew/bin NO_CMAKE_FIND_ROOT_PATH REQUIRED)
 # Configures again when the core changes, so the assembled bytes are never old.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-    ${CORE_DIR}/hy_core.s ${CORE_DIR}/hy_waves.s ${CORE_DIR}/hy_tables.i ${CORE_DIR}/hy_correction.i)
+    ${CORE_DIR}/hy_core.s ${CORE_DIR}/hy_waves.s ${CORE_DIR}/hy_freeze.s ${CORE_DIR}/hy_mix.s ${CORE_DIR}/hy_vowel.s ${CORE_DIR}/hy_vowel_tab.i ${CORE_DIR}/hy_tables.i ${CORE_DIR}/hy_correction.i)
 execute_process(COMMAND ${VASM} -quiet -m68020 -no-opt -Fbin -o ${GEN_DIR}/hy_core.bin ${CORE_DIR}/hy_core.s
     WORKING_DIRECTORY ${CORE_DIR} RESULT_VARIABLE VASM_RESULT)
 if(NOT VASM_RESULT EQUAL 0)
@@ -41,7 +41,7 @@ set_target_properties(AmigaHybrid PROPERTIES
 
 target_compile_options(AmigaHybrid PRIVATE -O2 -Wall -Wno-unused-variable -Wno-unused-function -Wno-sign-compare)
 
-set(EXPORTED_FUNCS "_malloc,_free,_hy_wasm_check,_hy_wasm_describe,_hy_wasm_decode_cells,_hy_wasm_encode_cell,_hy_wasm_load,_hy_wasm_replace,_hy_wasm_set_mute_mask,_hy_wasm_set_pos,_hy_wasm_seek,_hy_wasm_tracks,_hy_wasm_scope,_hy_wasm_load_counts,_hy_wasm_note_on,_hy_wasm_note_off,_hy_wasm_render,_hy_wasm_order,_hy_wasm_row,_hy_wasm_mix_block,_hy_wasm_volume,_hy_wasm_read_block,_hy_wasm_write_block,_hy_wasm_add_text,_hy_wasm_reshape,_hy_wasm_sample,_hy_wasm_set_sample")
+set(EXPORTED_FUNCS "_malloc,_free,_hy_wasm_check,_hy_wasm_describe,_hy_wasm_decode_cells,_hy_wasm_encode_cell,_hy_wasm_load,_hy_wasm_replace,_hy_wasm_set_mute_mask,_hy_wasm_set_pos,_hy_wasm_seek,_hy_wasm_tracks,_hy_wasm_scope,_hy_wasm_load_counts,_hy_wasm_note_on,_hy_wasm_note_off,_hy_wasm_render,_hy_wasm_order,_hy_wasm_row,_hy_wasm_mix_block,_hy_wasm_volume,_hy_wasm_read_block,_hy_wasm_write_block,_hy_wasm_add_text,_hy_wasm_reshape,_hy_wasm_sample,_hy_wasm_set_sample,_hy_wasm_wavetables,_hy_wasm_set_wavetables")
 
 target_link_options(AmigaHybrid PRIVATE
     "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]"
