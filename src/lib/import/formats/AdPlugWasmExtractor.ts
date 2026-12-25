@@ -17,6 +17,8 @@ import { ADPLUG_FX } from './adplugEffectGlyphs';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, ChannelData } from '@/types';
 import type { InstrumentConfig } from '@/types/instrument';
+import { cmodLayout } from './cmodGrid';
+import { d00Layout } from './d00Grid';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -494,6 +496,12 @@ export async function extractAdPlugPatterns(
       uadeCompanionFiles: companions?.length ? new Map(companions.map((c) => [c.name, c.data])) : undefined,
       adplugTicksPerRow: usedCapture ? Math.max(1, M._adplug_capture_get_ticks_per_row()) : undefined,
       ...fileSubsongsField(tunes),
+      // Where the cells lie in the file, so edits reach the player and the saved file.
+      uadePatternLayout: isCmodFormat && !usedCapture
+        ? cmodLayout(new Uint8Array(adplugFileData), patterns, { note: cmodNoteToXM, effect: (c, v) => mapCommand(c, v, units) }, songPositions)
+        : type.startsWith('EdLib packed') && !usedCapture
+          ? d00Layout(new Uint8Array(adplugFileData), patterns, instruments.length, songPositions, subsong ?? 0)
+          : undefined,
     };
   } finally {
     M._adplug_shutdown();

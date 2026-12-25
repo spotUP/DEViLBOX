@@ -35,7 +35,7 @@ export function installWasmNodeFetches(bundles: ReadonlyArray<readonly [dir: str
   Object.defineProperty(process, 'versions', { value: {}, configurable: true });
   vi.stubGlobal('fetch', async (url: string) => {
     for (const [d, n] of bundles) {
-      const m = new RegExp(`${d}/(${n}\\.(?:js|wasm))$`).exec(url);
+      const m = new RegExp(`${d}/(${n}\\.(?:js|wasm))(?:\\?|$)`).exec(url);
       if (m) return new Response(readFileSync(resolve(ROOT, 'public', d, m[1])), { status: 200 });
     }
     throw new Error(`unexpected fetch in test: ${url}`);

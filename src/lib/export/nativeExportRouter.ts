@@ -740,8 +740,8 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
   // An Adlib Tracker II file of a version with an editable grid is written back as its own .a2m, not converted to RAD.
   { id: 'a2m', matches: (s) => songIds(s).format === 'AdPlug' && writableA2mVersion(s.adplugFileData) > 0,
     run: async (s) => { const { exportA2m } = await import('./A2mExporter'); return exportA2m(s); } },
-  // A Creative Music File, a LucasArts AdLib or an HSC-Tracker song is written back by its layout (CmfExporter), not converted to RAD.
-  { id: 'adPlug', matches: (s) => songIds(s).format === 'AdPlug' && songIds(s).layoutFormatId !== 'creativeMusicFile' && songIds(s).layoutFormatId !== 'lucasArtsAdLib' && songIds(s).layoutFormatId !== 'hscTracker' && songIds(s).layoutFormatId !== 'visualComposer',
+  // A song with a layout (Creative Music File, HSC-Tracker, AMUSIC, ...) is written back by it (CmfExporter), not converted to RAD.
+  { id: 'adPlug', matches: (s) => songIds(s).format === 'AdPlug' && !LAYOUT_EXPORTERS[songIds(s).formatId],
     run: async (s) => {
       // Unedited, the loaded file is the song: .adl/.cff/... have no writer of their own, and their captured grids rarely fit RAD v1.
       // A .rad has its own writer, which also sees order, speed and instrument edits.

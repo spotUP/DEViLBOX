@@ -8,6 +8,7 @@ import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { cmfNotesNotPlayed } from '@/lib/import/formats/cmfGrid';
 import { lucasNotesNotPlayed } from '@/lib/import/formats/lucasGrid';
 import { HSC_FORMAT_ID, HSC_MAX_PATTERNS, HSC_MAX_POSITIONS, HSC_PATTERN_BYTES, HSC_PATTERNS_AT, HSC_ROWS, hscOrder, hscPatternCount, hscWriteOrder } from '@/lib/import/formats/hscGrid';
+import { adplugLayoutInfo } from '@/lib/import/formats/cmodGrid';
 import { editedCells, gridIsEdited } from '@/lib/song/gridBaseline';
 import { exportToRAD } from './AdPlugExporter';
 import { writableA2mVersion, writeA2m } from './A2mExporter';
@@ -36,6 +37,15 @@ export const exportCmf = (song: TrackerSong): Promise<CmfExportResult> => export
 export const exportLucasArts = (song: TrackerSong): Promise<CmfExportResult> => exportStream(song, 'LucasArts AdLib', 'song.laa', lucasNotesNotPlayed);
 /** Every Visual Composer edit keeps the event times, so no other note can change. */
 export const exportRol = (song: TrackerSong): Promise<CmfExportResult> => exportStream(song, 'Visual Composer', 'song.rol', () => []);
+
+/** A song of AdPlug's module player or an EdLib song (cmodGrid.ts, d00Grid.ts). Only the cells are written, not the order list. */
+export async function exportAdPlugModule(song: TrackerSong): Promise<CmfExportResult> {
+  const info = song.uadePatternLayout && adplugLayoutInfo.get(song.uadePatternLayout), label = info?.label ?? 'AdPlug';
+  const out = await exportStream(song, label, 'song.bin', () => []);
+  const order = song.songPositions;
+  if (info && (order.length !== info.positions.length || order.some((p, i) => p !== info.positions[i]))) out.warnings.push(`the order list of ${label} cannot be changed here; it is not written`);
+  return out;
+}
 
 /** The edits of an HSC-Tracker song: its cells, its order list, and patterns added behind the stored ones. */
 function hscModule(song: Pick<TrackerSong, 'patterns' | 'uadePatternLayout' | 'songPositions'>, file: ArrayBuffer): { bytes: Uint8Array; warnings: string[] } {
@@ -103,7 +113,8 @@ async function exportStream(song: TrackerSong, label: string, fallbackName: stri
   const place = (p: CellPlace) => `${label} voice ${p.channel + 1}, pattern ${p.pattern}, row ${p.row}`;
   const warnings: string[] = [];
   const refused = refusedCells(song, layout, place, warnings);
-  const { bytes } = patchModuleByLayout(src, layout, song.patterns);
+  const { bytes, growRefused } = patchModuleByLayout(src, layout, song.patterns);
+  for (const g of growRefused) if (!refused.has(place(g))) warnings.push(`${place(g)}: ${g.reason}; it is not written`);
   for (const n of notesNotPlayed(new Uint8Array(src), bytes, song.patterns)) {
     if (!refused.has(place(n))) warnings.push(`${place(n)}: the edits together make the player start or end this note differently`);
   }

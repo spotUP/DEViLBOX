@@ -44,7 +44,7 @@ import { installWasmNodeFetches } from '@lib/import/__tests__/helpers/dwNodeFetc
 import { loadP40aCodec, type CreateP40aEdit } from '@lib/import/formats/thePlayer40Codec';
 
 // Quartet decodes its PSG instruments in WASM at import; the faked worker scope that needs also makes the DW, Ben Daglish and Digital Mugician bundles fetch their .wasm, so each one is served here.
-installWasmNodeFetches([['amiga-hybrid', 'AmigaHybrid'], ['quartet', 'Quartet'], ['bd', 'Bd'], ['davidwhittaker', 'DavidWhittaker'], ['digmug', 'DigMugEdit'], ['dtl', 'Dtl'], ['p40a', 'P40aEdit']]);
+installWasmNodeFetches([['amiga-hybrid', 'AmigaHybrid'], ['quartet', 'Quartet'], ['bd', 'Bd'], ['davidwhittaker', 'DavidWhittaker'], ['digmug', 'DigMugEdit'], ['dtl', 'Dtl'], ['p40a', 'P40aEdit'], ['adplug', 'AdPlugPlayer']]);
 // The Player 4.0A imports its codec from the served URL; load it once from public/ so the parser finds it cached.
 const p40a = (await import(join(process.cwd(), 'public/p40a/P40aEdit.js'))) as { default: CreateP40aEdit };
 await loadP40aCodec((opts) => p40a.default({ ...opts, locateFile: (f: string) => join(process.cwd(), 'public/p40a', f) }));

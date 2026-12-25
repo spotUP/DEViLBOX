@@ -51,6 +51,12 @@ registerEditableFormat({ formatId: "creativeMusicFile", label: "Creative Music F
 registerEditableFormat({ formatId: "lucasArtsAdLib", label: "LucasArts AdLib", patternCodec: { kind: "fixed" }, exporter: { module: "CmfExporter", fn: "exportLucasArts", byLayout: true } });
 registerEditableFormat({ formatId: "hscTracker", label: "HSC-Tracker", patternCodec: { kind: "fixed" }, exporter: { module: "CmfExporter", fn: "exportHsc", byLayout: true } });
 registerEditableFormat({ formatId: "visualComposer", label: "Visual Composer", patternCodec: { kind: "fixed" }, exporter: { module: "CmfExporter", fn: "exportRol", byLayout: true } });
+registerEditableFormat({ formatId: "amusic", label: "AMUSIC", patternCodec: { kind: "fixed" }, exporter: { module: "CmfExporter", fn: "exportAdPlugModule", byLayout: true } });
+registerEditableFormat({ formatId: "surpriseAdlib", label: "Surprise! Adlib Tracker", patternCodec: { kind: "fixed" }, exporter: { module: "CmfExporter", fn: "exportAdPlugModule", byLayout: true } });
+registerEditableFormat({ formatId: "masterTracker", label: "Master Tracker", patternCodec: { kind: "fixed" }, exporter: { module: "CmfExporter", fn: "exportAdPlugModule", byLayout: true } });
+registerEditableFormat({ formatId: "mlatAdlib", label: "Mlat Adlib Tracker", patternCodec: { kind: "fixed" }, exporter: { module: "CmfExporter", fn: "exportAdPlugModule", byLayout: true } });
+registerEditableFormat({ formatId: "digitalFm", label: "Digital-FM", patternCodec: { kind: "fixed" }, exporter: { module: "CmfExporter", fn: "exportAdPlugModule", byLayout: true } });
+registerEditableFormat({ formatId: "edlib", label: "EdLib", patternCodec: { kind: "fixed" }, exporter: { module: "CmfExporter", fn: "exportAdPlugModule", byLayout: true } });
 registerEditableFormat({ formatId: "amf", label: "", patternCodec: { kind: "fixed" } });
 registerEditableFormat({ formatId: "psa", label: "Professional Sound Artists", patternCodec: { kind: "fixed" }, exporter: { module: "PSAExporter", fn: "exportPSA", ext: "psa", byLayout: true } });
 registerEditableFormat({ formatId: "thomasHermann", label: "Thomas Hermann", patternCodec: { kind: "fixed" }, exporter: { module: "ThomasHermannExporter", fn: "exportThomasHermann", ext: "thm", byLayout: true } });

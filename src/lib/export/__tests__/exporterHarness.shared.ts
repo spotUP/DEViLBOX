@@ -52,6 +52,13 @@ export async function parseAs(rel: string, raw: Uint8Array): Promise<TrackerSong
   const pt4 = await import('@lib/import/formats/ProTracker4Parser');
   if (pt4.isProTracker4Format(ab)) return pt4.parseProTracker4File(ab, name);
   const fmt = detectFormatFromContent(name, raw);
+  // As the product opens an AdPlug song (songBranches.loadAdPlugFile): parseAdPlugFile reads only the types decoded from
+  // the file, the AdPlug wasm the others. Callers serve public/adplug through installWasmNodeFetches.
+  if (fmt?.nativeParser?.parseFn === 'parseAdPlugFile' && !(await import('@lib/import/formats/lucasStream')).hasExactAdPlugGrid(raw, name)) {
+    const song = await (await import('@lib/import/formats/AdPlugWasmExtractor')).extractAdPlugPatterns(ab, name);
+    if (!song) throw new Error(`AdPlug reads no patterns from ${name}`);
+    return song;
+  }
   let module: string | undefined;
   let parseFn: string | undefined;
   if (fmt?.nativeParser?.parseFn) {

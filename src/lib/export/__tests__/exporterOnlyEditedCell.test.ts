@@ -156,7 +156,7 @@ async function measure(id: string, file: string): Promise<{ exporter: string; no
   return { exporter, note: worst(notes), instrument: worst(instruments), effect: worst(effects) };
 }
 
-installWasmNodeFetches([['amiga-hybrid', 'AmigaHybrid'], ['bd', 'Bd'], ['davidwhittaker', 'DavidWhittaker'], ['digmug', 'DigMugEdit'], ['quartet', 'Quartet'], ['dtl', 'Dtl'], ['p40a', 'P40aEdit']]);
+installWasmNodeFetches([['amiga-hybrid', 'AmigaHybrid'], ['bd', 'Bd'], ['davidwhittaker', 'DavidWhittaker'], ['digmug', 'DigMugEdit'], ['quartet', 'Quartet'], ['dtl', 'Dtl'], ['p40a', 'P40aEdit'], ['adplug', 'AdPlugPlayer']]);
 
 // Opens every song about a dozen times (over half an hour in all): run on purpose, with ROW or ONLY_CELL_OUT set.
 describe.runIf(process.env.ROW || process.env.ONLY_CELL_OUT)('an edited cell comes back from the export, alone', () => {
