@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseFurnaceSong } from '../../import/formats/FurnaceSongParser';
+import { expandProcMacro } from '../nes/famistudioSong';
 import { buildHugeRom, furnaceToHuge, HUGE_SONG_BASE, hugeNotePeriod, type HugePlayerMeta } from '../gb/hugeSong';
 
 const ROOT = join(__dirname, '../../../..');
@@ -138,5 +139,29 @@ describe('hUGEDriver Game Boy export', () => {
       const lossy = furnaceToHuge(await parseFurnaceSong(fur.buffer.slice(fur.byteOffset, fur.byteOffset + fur.length))).lossy;
       expect(lossy.filter((l) => l.includes('note outside') || l.includes('fixed-note arpeggio'))).toEqual([]);
     }
+  });
+
+  it('finger.fur: ADSR and LFO macros play their curve, not their parameter bytes', async () => {
+    const fur = readFileSync(join(ROOT, 'public/data/songs/furnace/gameboy/finger.fur'));
+    const m = await parseFurnaceSong(fur.buffer.slice(fur.byteOffset, fur.byteOffset + fur.length));
+    const { blob } = furnaceToHuge(m);
+    const word = (i: number) => blob[i] | (blob[i + 1] << 8);
+    const duties: string[] = [], volumes: string[] = []; // held value per tick of each duty instrument's 31 table rows
+    for (let k = 0; k < 15; k++) {
+      const at = word(word(11) - HUGE_SONG_BASE + 6 * k + 3);
+      if (!at) continue;
+      const duty: number[] = [], volume: number[] = [];
+      for (let r = 0; r < 31; r++) {
+        const o = at - HUGE_SONG_BASE + 3 * r, fx = blob[o + 1] & 15, p = blob[o + 2];
+        duty.push(fx === 9 ? p >> 6 : duty[r - 1]);
+        volume.push(fx === 0xc ? p & 15 : volume[r - 1]);
+      }
+      duties.push(duty.slice(0, 30).join(' '));
+      volumes.push(volume.join(' '));
+    }
+    const curve = (ins: number, code: number, n: number) => expandProcMacro(m.instruments[ins].macros.find((x) => x.code === code)!, m.version).data.slice(0, n).join(' ');
+    expect(curve(3, 2, 30)).toBe('3 3 3 3 3 3 2 2 2 2 1 1 1 1 0 0 0 0 0 0 0 1 1 1 1 2 2 2 2 3');
+    expect(duties).toContain(curve(3, 2, 30)); // duty LFO: was 0 3 0 0 ... (bottom, top, attack, ...)
+    expect(volumes).toContain(curve(12, 0, 31)); // volume ADSR, slow fade from 15: was 0 15 15 0 1 0 (silent after 5 ticks)
   });
 });

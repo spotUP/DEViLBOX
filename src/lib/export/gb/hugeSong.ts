@@ -18,6 +18,7 @@ import type { FurnaceInstrument, FurnaceMacro } from '../../import/formats/furna
 import type { FurnacePatternCell } from '../../import/formats/furnace/FurnacePatternParser';
 import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePatternParser';
 import { nesScreenText, nesScrollText } from '../nes/nesCartridge';
+import { expandProcMacro } from '../nes/famistudioSong';
 
 export interface HugePlayerMeta {
   songAddress: number; songOffset: number; songCapacity: number; tickAddress: number; sourceHash: string;
@@ -319,7 +320,9 @@ function mapEffect(type: number, value: number, kind: Kind, jumpTarget: (order: 
 }
 
 export function furnaceToHuge(mIn: FurnaceModule, subsong = 0): HugeSong {
-  const { m, lossy: jumpLoss } = straightenJumps(mIn, subsong, 4);
+  const { m: flat, lossy: jumpLoss } = straightenJumps(mIn, subsong, 4);
+  // ADSR and LFO macros store parameters: every macro read below needs the plain sequence.
+  const m = { ...flat, instruments: flat.instruments.map((x) => ({ ...x, macros: x.macros.map((mac) => expandProcMacro(mac, flat.version)) })) };
   // Pass 1 without start-volume variants counts the plain instruments; the variants then get only the slots left over,
   // so they can never push a plain instrument past hUGE's 15 slots (that plays instrument 0, a wrong sound).
   const base = convert(m, subsong, { duty: 0, wave: 0, noise: 0 });

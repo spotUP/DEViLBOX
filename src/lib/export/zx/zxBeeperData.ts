@@ -135,14 +135,15 @@ export function walkFurnaceTicks(song: BeeperSong, opt: WalkOptions, onTick: (ch
     note: -1, ins: -1, tk: 0, cur: 0, slide: 0, target: -1, fine: 0, pitch2: 0, duty: opt.duty, on: false, volMacro: -1, vol: opt.vol, arpFx: null, lin: 0, hit: false,
   }));
   const macroCache = new Map<string, MacroSeq | null>();
-  /** Macro `code` of instrument `ins` unrolled over 512 ticks (vol 0, arp 1, duty 2, pitch 4). */
-  const macroOf = (ins: number, code: number): MacroSeq | null => {
+  /** Macro `code` of instrument `ins` unrolled past tick `t` (vol 0, arp 1, duty 2, pitch 4). */
+  const macroOf = (ins: number, code: number, t: number): MacroSeq | null => {
     const key = `${ins}:${code}`;
-    if (!macroCache.has(key)) {
+    const known = macroCache.get(key);
+    if (known === undefined || (known && t >= known.seq.length)) {
       const m = song.instruments[ins]?.furnace?.macros?.find((x) => x.code === code && x.data.length > 0);
       if (m && code === 1 && m.mode) { macroCache.set(key, null); return null; }
       const had: boolean[] = [];
-      const seq = m ? runMacro({ ...m, loop: m.loop < 0 ? 255 : m.loop, release: m.release < 0 ? 255 : m.release }, m.data, 512, Infinity, had) : null;
+      const seq = m ? runMacro({ ...m, loop: m.loop < 0 ? 255 : m.loop, release: m.release < 0 ? 255 : m.release }, m.data, Math.max(512, 2 * t), Infinity, had) : null;
       macroCache.set(key, seq && { seq, had, mode: m?.mode ?? 0 });
     }
     return macroCache.get(key) ?? null;
@@ -155,11 +156,11 @@ export function walkFurnaceTicks(song: BeeperSong, opt: WalkOptions, onTick: (ch
       if (c.note < 0) continue;
       const t = c.tk++;
       c.hit = t === 0;
-      const vol = macroOf(c.ins, 0);
+      const vol = macroOf(c.ins, 0, t);
       if (vol && vol.had[t]) { c.volMacro = vol.seq[t]; c.on = vol.seq[t] > 0; }
-      const dm = macroOf(c.ins, 2);
+      const dm = macroOf(c.ins, 2, t);
       if (dm && dm.had[t]) c.duty = dm.seq[t] & 255;
-      const pm = macroOf(c.ins, 4);
+      const pm = macroOf(c.ins, 4, t);
       if (pm && pm.had[t]) c.pitch2 = pm.mode ? Math.max(-65535, Math.min(65535, c.pitch2 + pm.seq[t])) : pm.seq[t];
       if (t > 0 && c.slide !== 0) {
         if (c.target >= 0) {
@@ -167,7 +168,7 @@ export function walkFurnaceTicks(song: BeeperSong, opt: WalkOptions, onTick: (ch
           if (c.cur === c.target) { c.target = -1; c.slide = 0; }
         } else c.cur += c.slide;
       }
-      const am = macroOf(c.ins, 1);
+      const am = macroOf(c.ins, 1, t);
       let semis = 0;
       if (am) semis += arpNote(c.note, am.seq[t]) - c.note;
       if (c.arpFx) semis += [0, c.arpFx[0], c.arpFx[1]][t % 3];

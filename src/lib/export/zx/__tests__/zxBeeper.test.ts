@@ -4,9 +4,11 @@
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { songToBeeperRows, encodeBeeperMusic, beeperFreqWord, beeperDutyUnits, BEEPER_CLOCK, BEEPER_ITER_T, BEEPER_DRUM_BYTE_T } from '../zxBeeperData';
+import { songToBeeperRows, walkFurnaceTicks, encodeBeeperMusic, beeperFreqWord, beeperDutyUnits, BEEPER_CLOCK, BEEPER_ITER_T, BEEPER_DRUM_BYTE_T } from '../zxBeeperData';
 import { buildZxBeeperTap, type ZxBeeperPlayer } from '../zxTap';
 import { parseFurnaceFile } from '@/lib/import/parsers/FurnaceToSong';
+import { parseFurnaceSong } from '@/lib/import/formats/FurnaceSongParser';
+import { expandProcMacro } from '../../nes/famistudioSong';
 import { DEFAULT_FURNACE } from '@/types/instrument/defaults';
 import { EMPTY_CELL } from '@/types/tracker';
 import type { Pattern, TrackerCell, ChannelData } from '@/types/tracker';
@@ -123,4 +125,38 @@ describe('ZX beeper tap', () => {
     expect(m.seconds).toBeCloseTo(d.seconds, 3);
     expect(m.banks.length).toBeLessThanOrEqual(player.usableBanks.length);
   }, 30000);
+
+  it('imported ADSR and LFO macros play their curve, not their parameter bytes', async () => {
+    // No beeper song in the corpus has such a macro: these come from finger.fur (Game Boy) through the same import path.
+    const file = 'public/data/songs/furnace/gameboy/finger.fur';
+    const buf = readFileSync(file);
+    const bytes = () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length);
+    const raw = await parseFurnaceSong(bytes());
+    const imported = await parseFurnaceFile(bytes(), 'finger.fur');
+    const macroOf = (ins: number, code: number) => ({
+      furnace: imported.instruments[ins].furnace!.macros!.find((x) => x.code === code)!,
+      curve: expandProcMacro(raw.instruments[ins].macros.find((x) => x.code === code)!, raw.version).data,
+    });
+    const duty = macroOf(3, 2), vol = macroOf(12, 0);
+    const s = song();
+    for (const c of s.patterns[0].channels) c.rows.forEach((_, r) => { c.rows[r] = { ...EMPTY_CELL }; });
+    set(s.patterns[0], 0, 0, { note: 58, instrument: 1 });
+    s.instruments[0].furnace = { ...s.instruments[0].furnace!, macros: [duty.furnace, vol.furnace] };
+    const got = { duty: [] as number[], vol: [] as number[] };
+    walkFurnaceTicks(s as never, { channels: 1, duty: 64, vol: 15, player: 'beeper player' }, ([c]) => { got.duty.push(c.duty); got.vol.push(c.volMacro); }, []);
+    expect(got.duty.slice(0, 30)).toEqual(duty.curve.slice(0, 30));
+    expect(got.vol.slice(0, 90)).toEqual(vol.curve.slice(0, 90));
+  });
+
+  it('a looping arp macro keeps its pitch on a note held past 512 ticks', () => {
+    const rows = Array.from({ length: 128 }, () => ({ ...EMPTY_CELL }));
+    rows[0] = { ...EMPTY_CELL, note: 58, instrument: 1 };
+    const s = song();
+    s.patterns = [{ ...s.patterns[0], length: 128, channels: [{ ...s.patterns[0].channels[0], rows }] }];
+    s.instruments[0].furnace = { ...s.instruments[0].furnace!, macros: [{ code: 1, type: 0, data: [0, 4, 7], loop: 0, release: 255, speed: 1, delay: 0, mode: 0, open: 0 }] };
+    const lin: number[] = [];
+    walkFurnaceTicks(s as never, { channels: 1, duty: 64, vol: 15, player: 'beeper player' }, ([c]) => { lin.push(c.lin); }, []);
+    expect(lin.length).toBe(768);
+    expect(lin.slice(765)).toEqual(lin.slice(0, 3));
+  });
 });

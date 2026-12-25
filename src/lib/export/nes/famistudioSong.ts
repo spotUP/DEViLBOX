@@ -694,7 +694,10 @@ export function convertLegacySamples(m: FurnaceModule): FurnaceModule {
 const DPCM_DROPPED = 'DPCM samples past the 8 KB area (dropped)';
 export function furnaceToFamistudio(mIn: FurnaceModule, subsong = 0, dpcmCap = 0x2000): FamistudioSong {
   // The song plays from row 0 of each order, so jumps to other rows become orders of their own.
-  const { m, lossy: jumpLoss } = straightenJumps(convertLegacySamples(withEmpty2A03(mIn)), subsong, Infinity);
+  const { m: flat, lossy: jumpLoss } = straightenJumps(convertLegacySamples(withEmpty2A03(mIn)), subsong, Infinity);
+  // ADSR and LFO macros store parameters: the arp range checks and the wave lists read data[] as steps. The other codes stay
+  // as they are: volume needs its release phase, and the pitch envelopes tell an ADSR or LFO from a sequence by its type.
+  const m = { ...flat, instruments: flat.instruments.map((x) => ({ ...x, macros: x.macros.map((mac) => (mac.code === MACRO_ARP || mac.code === MACRO_WAVE ? expandProcMacro(mac, flat.version) : mac)) })) };
   // The loop pass (end-of-song state at the loop target) is tried first in each music area and kept on as many channels
   // as fit with nothing else dropped: it never moves a song to another area. Then note cuts cost 2 bytes per row, a held 01/02 slide
   // 3 extra bytes per note; when the song is over the cap, drop cuts first, then held slides (the notes then play

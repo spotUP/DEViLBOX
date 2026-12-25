@@ -43,3 +43,12 @@ describe('FamiStudio export: note release on a volume ADSR that is still moving'
     expect(named()).toBe(true);
   });
 });
+
+describe('FamiStudio export: LFO arp macro range check', () => {
+  it('Byte-Sized Bop: an octave LFO (-12 / 0) is not taken for a step above B-8', async () => {
+    // Its parameter bytes hold the LFO speed 226, which the range check read as an arp step on 112 notes.
+    const fur = readFileSync(path.resolve(import.meta.dirname, '../../../../../public/data/songs/furnace/nes/Byte-Sized Bop.fur'));
+    const m = await parseFurnaceSong(fur.buffer.slice(fur.byteOffset, fur.byteOffset + fur.length) as ArrayBuffer);
+    expect(furnaceToFamistudio(m).lossy.filter((l) => l.startsWith('arp step above B-8'))).toEqual([]);
+  });
+});
