@@ -22,10 +22,14 @@ describe('pattern view during a scratch', () => {
   it('reads the scratch clock before the WASM engine position', () => {
     const src = readFileSync(join(process.cwd(), 'src/components/tracker/PatternEditorCanvas.tsx'), 'utf8');
     const scratchAt = src.indexOf('if (scratchState) {');
-    const wasmAt = src.indexOf('} else if (wasmPos.active) {');
+    const wasmAt = src.indexOf('} else if (wasmPos.active) {', scratchAt);
     expect(scratchAt).toBeGreaterThan(0);
     expect(wasmAt).toBeGreaterThan(scratchAt);
     expect(src.slice(scratchAt - 300, scratchAt)).toContain('scratch.getScratchDisplayState(');
+    // The 2D grid has its own copy of the same choice.
+    const grid2dAt = src.indexOf('if (scratch.isActive) {');
+    expect(grid2dAt).toBeGreaterThan(0);
+    expect(src.slice(grid2dAt, src.indexOf('} else if (wasmPos.active) {', grid2dAt))).toContain('scratch.getScratchDisplayState(');
   });
 });
 
