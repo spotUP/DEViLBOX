@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parseFurnaceSong } from '../../../import/formats/FurnaceSongParser';
-import { furnaceToPt3, buildZxPt3Tap, nearestBake, autoEnvPeriod, autoEnvPt3, playerHzFor } from '../pt3Song';
+import { furnaceToPt3, buildZxPt3Tap, nearestBake, autoEnvPeriod, autoEnvPt3, playerHzFor, tailStart } from '../pt3Song';
 import { pt3NoteTable, ZX_PT3_CLOCK } from '../../vectrex/pt3Tables';
 import type { FurnaceModule } from '../../../import/formats/FurnaceSongParser';
 
@@ -41,16 +41,21 @@ describe('effects the PT3 player can play one to one', () => {
     expect(r.lossy).toEqual([]);
   });
   it('lets a slow 03 run on through the next row (demoscenetypebeat: a later slide put a glissando there, which stopped it a semitone early)', () => {
-    const a = channelA(furnaceToPt3(songOf([{}, { note: 50, effects: [{ type: 0x03, value: 4 }] }, {}, {}, {}, {}], [15], 6)).module);
-    // Row count 2: the row after the portamento has no command of its own.
-    expect(a.slice(a.indexOf(0x50 + 38) - 3, a.indexOf(0x50 + 38))).toEqual([0xb1, 2, 0x02]);
+    const m = Array.from(furnaceToPt3(songOf([{}, { note: 50, effects: [{ type: 0x03, value: 4 }] }, {}, {}, {}, {}], [15], 6)).module);
+    // After the portamento, its note and five arguments comes an empty row (0xD0): it has no command of its own.
+    const j = m.findIndex((x, k) => x === 0x02 && m[k + 1] === 0x50 + 38);
+    expect(j).toBeGreaterThan(0);
+    expect(m[j + 7]).toBe(0xd0);
   });
   it('keeps a long 03 in tune: the period step shrinks as the note rises (Second_Addition order 31, 779 cents behind after 14 seconds)', () => {
-    const a = channelA(furnaceToPt3(songOf([{}, { note: 72, effects: [{ type: 0x03, value: 3 }] }], [15], 64)).module);
-    // 0xB1, row count, portamento, note: one fixed step per frame may run for a few rows only (it ran for 18).
-    const j = a.indexOf(0x50 + 60);
-    expect([a[j - 3], a[j - 1]]).toEqual([0xb1, 0x02]);
-    expect(a[j - 2]).toBeLessThanOrEqual(3);
+    const m = Array.from(furnaceToPt3(songOf([{}, { note: 72, effects: [{ type: 0x03, value: 3 }] }], [15], 64)).module);
+    // One fixed step per frame may run for a few rows only (it ran for 18): after the portamento, its note and five
+    // arguments come empty rows (0xD0) up to the glissando command (1) with the next step.
+    const j = m.findIndex((x, k) => x === 0x02 && m[k + 1] === 0x50 + 60);
+    expect(j).toBeGreaterThan(0);
+    const next = m.indexOf(0x01, j + 7);
+    expect(m.slice(j + 7, next).every((x) => x === 0xd0)).toBe(true);
+    expect(next - (j + 7)).toBeLessThanOrEqual(2);
   });
   it('starts a 03 that cuts into a running 03 from the pitch reached, not from the row note', () => {
     const cells: Cell[] = Array.from({ length: 10 }, () => ({}));
@@ -90,8 +95,10 @@ describe('effects the PT3 player can play one to one', () => {
   });
   it('restarts the volume macro on a plain note', () => {
     const a = channelA(furnaceToPt3(songOf([{}, { note: 50 }], [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4])).module);
-    // Row count 3 (command B1), then the bare note: no sample position command and no argument.
-    expect(a.slice(a.indexOf(0x50 + 38) - 2)).toEqual([0xb1, 3, 0x50 + 38]);
+    // The bare note, then its two empty rows: no sample position command and no argument.
+    const j = a.indexOf(0x50 + 38);
+    expect(a.slice(j)).toEqual([0x50 + 38, 0xd0, 0xd0]);
+    expect(a[j - 1]).not.toBe(0x03);
   });
   it('stops on effect FF: later rows never play and the song ends on a silent position', () => {
     const r = furnaceToPt3(songOf([{}, { effects: [{ type: 0xff, value: 0 }] }, { note: 60 }], [15, 8]));
@@ -313,20 +320,25 @@ describe('furnaceToPt3', () => {
     // All-on carry cut 94 more tails, all-off dropped 79 bends and played the ch2 E1 at row 2 late (-61 cents): the
     // per-channel carry mask keeps ch2's pre-carry and drops fewer bends than either.
     const fur = readFileSync('public/data/songs/furnace/ay8910/Drifting in Colour.fur');
-    const song = furnaceToPt3(await parseFurnaceSong(fur.buffer.slice(fur.byteOffset, fur.byteOffset + fur.length)));
+    const m = await parseFurnaceSong(fur.buffer.slice(fur.byteOffset, fur.byteOffset + fur.length));
+    const song = furnaceToPt3(m, 0, '', '', undefined, playerHzFor(m)); // the rate the ZX export plays it at
+    // Shared channel streams leave the bytes for the delayed cuts and notes: 268 EC and 80 ED did not fit before.
+    expect(song.lossy.filter((l) => /^effect E[CD]/.test(l))).toEqual([]);
     const dropped = song.lossy.filter((l) => /^(pitch macro on some notes|vibrato or E5 pitch on some notes \(dropped)/.test(l)).reduce((n, l) => n + Number(l.slice(l.lastIndexOf(':') + 1)), 0);
     expect(song.module.length).toBeLessThanOrEqual(16384);
     expect(dropped).toBeLessThan(79);
   }, 120000);
-  it('refuses a song over one ZX bank and builds it for a target with more room (Second_Addition on a Vectrex cartridge)', async () => {
+  it('refuses a song over the room of its target and builds it for a target with more room (Second_Addition)', async () => {
     const fur = readFileSync('public/data/songs/furnace/ay8910/Second_Addition.fur');
     const m = await parseFurnaceSong(fur.buffer.slice(fur.byteOffset, fur.byteOffset + fur.length));
     const vx = JSON.parse(readFileSync('public/vectrex/player.json', 'utf8')) as { maxCartridge: number; dataOffset: number };
-    expect(() => furnaceToPt3(m)).toThrow(/room for 16384/);
+    expect(() => furnaceToPt3(m, 0, '', '', undefined, 50, 8000)).toThrow(/room for 8000/);
     const song = furnaceToPt3(m, 0, '', '', undefined, 50, vx.maxCartridge - vx.dataOffset);
-    expect(song.module.length).toBeGreaterThan(16384);
+    expect(song.module.length).toBeGreaterThan(8000);
+    // Each channel stream is stored once and the row counts are packed to the fewest bytes: it did not fit a ZX bank before.
+    expect(song.module.length).toBeLessThanOrEqual(16384);
     expect(song.lossy.filter((l) => /pitch slides on channel/.test(l))).toEqual([]);
-    expect(() => furnaceToPt3(m)).toThrow(/room for 16384/); // the room of one conversion does not leak into the next
+    expect(() => furnaceToPt3(m, 0, '', '', undefined, 50, 8000)).toThrow(/room for 8000/); // the room of one conversion does not leak into the next
   }, 240000);
   it('models non-linear slides at the song AY clock (clockSel 4 = Vectrex 1.5 MHz), not at the 1.79 MHz default', () => {
     // Vectrex_Torture ch1: Furnace slides the period register, so at 1.5 MHz the slide is 1.19x faster in pitch.
@@ -909,5 +921,54 @@ describe('furnaceToPt3 rows cut at delayed effects and fast slides', () => {
     const slides: number[] = [];
     events(song((rows) => { rows[1].effects = [{ type: 0x02, value: 64 }]; rows[2].effects = [{ type: 0x02, value: 0 }]; }), slides);
     expect(slides.filter((f) => f >= 6 && f < 12)).toEqual([6, 8, 10]);
+  });
+});
+
+describe('PT3 slots and bytes are shared before anything is dropped', () => {
+  const macro = (code: number, data: number[], release?: number): object => ({ code, length: data.length, loop: -1, ...(release === undefined ? {} : { release }), delay: 0, speed: 1, data });
+  const smps = (m: Uint8Array): string[] => Array.from({ length: 32 }, (_, i) => m[105 + 2 * i] | (m[106 + 2 * i] << 8)).filter((p) => p > 0)
+    .map((p) => Array.from({ length: m[p + 1] }, (_, f) => m[p + 2 + 4 * f + 1] & 15).join(','));
+
+  it('stores equal channel streams once', () => {
+    const m = furnaceToPt3(tinyModule()).module, tab = m[103] | (m[104] << 8);
+    const at = (c: number): number => m[tab + 2 * c] | (m[tab + 2 * c + 1] << 8);
+    expect(at(2)).toBe(at(1));
+    expect(at(0)).not.toBe(at(1));
+  });
+
+  /** n instruments that differ only in a one-step arp macro, each played once from C-3 up. */
+  const constantArps = (n: number, second?: Cell): FurnaceModule => {
+    const cells = Array.from({ length: n }, (_, i) => ({ note: 36, instrument: i, ...(i === 1 ? second : {}) }));
+    return Object.assign(songOf(cells, [15], n), { instruments: Array.from({ length: n }, (_, i) => ({ macros: [macro(0, [15]), macro(1, [i + 1])] })) });
+  };
+  it('moves the note for a constant arp macro, so 20 of them need no ornament (Drifting in Colour ran out of 15)', () => {
+    const r = furnaceToPt3(constantArps(20));
+    expect(r.lossy).toEqual([]);
+    // C-3 is PT3 note 24; every row plays its own semitone.
+    expect(channelA(r.module).filter((x) => x >= 0x50 && x < 0xb0)).toEqual(Array.from({ length: 20 }, (_, i) => 0x50 + 25 + i));
+  });
+  it('keeps the arp in an ornament on a note a 03 slides from, whose target is the written note', () => {
+    const a = channelA(furnaceToPt3(constantArps(3, { effects: [{ type: 0x03, value: 0x10 }] })).module);
+    expect(a.filter((x) => x >= 0x50 && x < 0xb0).slice(0, 2)).toEqual([0x50 + 24, 0x50 + 24]);
+  });
+
+  it('plays a release tail that is the end of another sample from inside that sample (Drifting in Colour: 75 cut releases)', () => {
+    const cells: Cell[] = [{}, { note: 48 }, { note: 101 }];
+    const mod = Object.assign(songOf(cells.map((c, i) => ({ ...c, instrument: i === 0 ? 0 : i === 1 ? 1 : -1 })), [15], 6), {
+      instruments: [{ macros: [macro(0, [15, 12, 9, 6, 3, 0])] }, { macros: [macro(0, [12, 9, 6, 3, 0], 0)] }],
+    });
+    const r = furnaceToPt3(mod), a = channelA(r.module);
+    expect(r.lossy).toEqual([]);
+    expect(smps(r.module)).toContain('15,12,9,6,3,0');
+    expect(smps(r.module)).not.toContain('12,9,6,3,0');
+    // C_SMPOS (command 3) on the release row, whose argument is position 1.
+    expect(a.some((x, i) => x === 0x03 && a[i + 1] === 0x50 + 36 && a[i + 2] === 1)).toBe(true);
+  });
+  it('finds the start only when every later frame is equal, loops included', () => {
+    const smp = (loop: number, vols: number[]): number[] => [loop, vols.length, ...vols.flatMap((v) => [0, v, 0, 0])];
+    expect(tailStart(smp(3, [15, 9, 5, 0]), smp(2, [9, 5, 0]))).toBe(1);
+    expect(tailStart(smp(0, [15, 9, 5, 0]), smp(2, [9, 5, 0]))).toBe(-1);
+    expect(tailStart(smp(2, [15, 9, 5, 0]), smp(2, [9, 5, 0]))).toBe(-1);
+    expect(tailStart(smp(3, [15, 9, 5, 0]), smp(3, [15, 9, 5, 1]))).toBe(-1);
   });
 });

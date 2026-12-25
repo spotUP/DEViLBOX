@@ -70,9 +70,9 @@
   "cartBytes": 9480
  },
  "ay8910/Drifting in Colour": {
-  "inputHash": "c0648954c9e1a560d63ace99cc19500057a4f0f8",
+  "inputHash": "8e4ac112fcbf7ddd6478ca7df99e30207c04c53f",
   "pass": true,
-  "audible": 2987,
+  "audible": 2991,
   "ticks": [
    3012,
    3012
@@ -105,12 +105,12 @@
    "envelope shape macro that changes within a note (its last value plays from the start; PT3 sets the envelope once per row): 158",
    "pitch macro on some notes (dropped so the module fits): 53",
    "noise period on some notes (sample shared with the nearest one): 108",
-   "ornaments past 15 (dropped): 10",
-   "macro release tail (no free PT3 ornament; note cut): 36",
+   "ornaments past 15 (dropped): 7",
    "volume or 0A change after the pattern end of a fading note (held): 70",
-   "effect 0A (not played; no PT3 command does this here): 63"
+   "effect 0A (not played; no PT3 command does this here): 63",
+   "macro release tail (no free PT3 ornament; note cut): 14"
   ],
-  "cartBytes": 24815
+  "cartBytes": 22389
  },
  "ay8910/Flat Wave Society": {
   "inputHash": "e58e2205c76af371009ef6f84fb96a9d2db4c0e9",
@@ -149,7 +149,7 @@
   "cartBytes": 16937
  },
  "ay8910/Second_Addition": {
-  "inputHash": "92f0e1f9eb14ed43044c5627bbfbcc862bece4c5",
+  "inputHash": "41b0dae578b9ab4a9a7a9875855b23389085c529",
   "pass": true,
   "audible": 2998,
   "ticks": [
@@ -183,10 +183,10 @@
    "envelope ratio macro that changes within a note (its last value plays from the start; PT3 sets the envelope once per row): 10",
    "vibrato or E5 pitch on some notes (dropped so the module fits): 1"
   ],
-  "cartBytes": 29170
+  "cartBytes": 15140
  },
  "ay8910/Vectrex_Torture": {
-  "inputHash": "9543609713d00073427fee612a36d742f9b5a6f6",
+  "inputHash": "a25887c7f40ee7a3775c3eb46ea172ad7fd167ab",
   "pass": true,
   "audible": 2986,
   "ticks": [
@@ -219,13 +219,13 @@
    "tick rate change (F0/FD/FE): row lengths and samples follow it, arps keep the start rate: 1",
    "pitch macro on some notes (dropped so the module fits): 10",
    "vibrato or pitch macro a little off pitch (PT3 has 31 samples; the note plays the nearest one, at most 35 cents off): 61",
-   "vibrato or E5 pitch on some notes (dropped so the module fits): 13",
+   "vibrato or E5 pitch on some notes (dropped so the module fits): 12",
    "noise period on some notes (sample shared with the nearest one): 10",
-   "vibrato or E5 pitch on some notes (sample shared with the nearest baked note): 6",
-   "auto-envelope with arpeggio (the envelope stays on one step; PT3 sets it once per row): 11",
+   "vibrato or E5 pitch on some notes (sample shared with the nearest baked note): 7",
+   "auto-envelope with arpeggio (the envelope stays on one step; PT3 sets it once per row): 10",
    "volume slide over a looping macro (loop cut): 2"
   ],
-  "cartBytes": 8144
+  "cartBytes": 7945
  },
  "ay8910/cardboardmywater": {
   "inputHash": "8df9dfa8a6f5bf0cebfd5e6248f60aa1974721cb",

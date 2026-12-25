@@ -545,16 +545,18 @@ function furnaceToPt3At(m: FurnaceModule, subsong: number, title: string, author
     }
     return song;
   };
-  const fit = (mask: number, room?: Room, bentKeep = new Set<string>(), noiseCap = 0): Built | null => {
+  // share: tails play the end of another sample; its position commands cost bytes, so a song past the cap is built without them.
+  const fit = (mask: number, room?: Room, bentKeep = new Set<string>(), noiseCap = 0, share = true): Built | null => {
     const at = [near, carry, split] as const;
     const build = (resync?: number, chains?: number, hold?: number): Built | null => {
-      try { return buildPt3(m, subsong, title, author, mask, clock, room, bentKeep, noiseCap, at[0], at[1], sampleMemo, at[2], resync, chains, hold); } catch (e) {
+      try { return buildPt3(m, subsong, title, author, mask, clock, room, bentKeep, noiseCap, at[0], at[1], sampleMemo, at[2], resync, chains, hold, share); } catch (e) {
         if (!(e instanceof Error) || !e.message.startsWith('The PT3 module is')) throw e;
         last = e;
         return null;
       }
     };
     const built = build();
+    if (!built && share) return fit(mask, room, bentKeep, noiseCap, false);
     if (built) again.set(built.song, { built, refit: (cap) => fit(mask, room, bentKeep, cap), inStep: build });
     return built;
   };
@@ -564,7 +566,9 @@ function furnaceToPt3At(m: FurnaceModule, subsong: number, title: string, author
     if (!base) return null;
     const orns = Math.max(0, MAX_ORNAMENTS + 1 - base.orns);
     // The free slots go to the tails that the most notes release into (counted in the base build, where all are cut).
-    const ranked = [...base.tailUses].sort((a, b) => b[1] - a[1]).map(([k]) => k);
+    // A tail that is the end of a heavier one plays from its sample (see tailStart) and needs no slot.
+    const ranked = [...base.tailUses].sort((a, b) => b[1] - a[1]).map(([k]) => k)
+      .filter((k, i, a) => !a.slice(0, i).some((h) => tailStart(bytesOfKey(h), bytesOfKey(k)) >= 0));
     // Tails and baked vibrato notes share the free slots (vibrato fills what the k tails leave): keep the split that
     // cuts or detunes the fewest notes.
     let out = base.song, lost = lostNotes(base.song);
@@ -654,6 +658,19 @@ function furnaceToPt3At(m: FurnaceModule, subsong: number, title: string, author
   throw last;
 }
 
+const bytesOfKey = (k: string): number[] => k.split(',').map(Number);
+
+/** The position from which sample x plays every frame of sample b, or -1. */
+export function tailStart(x: number[], b: number[]): number {
+  const lx = x[1] - x[0], lb = b[1] - b[0], n = Math.max(x[1], b[1]) + (lx * lb) / gcd(lx, lb);
+  for (let q = 0; q < x[1]; q++) {
+    let k = 0;
+    while (k < n && [0, 1, 2, 3].every((j) => x[2 + 4 * stepAt(x[0], x[1], q + k) + j] === b[2 + 4 * stepAt(b[0], b[1], k) + j])) k++;
+    if (k === n) return q;
+  }
+  return -1;
+}
+
 /** Lossy item for notes that share a sample with another noise period. */
 const NOISE_LOSS = 'noise period on some notes';
 
@@ -676,7 +693,34 @@ interface Truth { long: number[]; base: number; noisy: boolean }
 /** One channel row before packing: inline ops, the note byte (0xd0 = none), then the special command arguments. */
 type Pt3Row = { ops: number[]; note: number; args: number[] };
 
-function buildPt3(m: FurnaceModule, subsong: number, title: string, author: string, slideMask: number, clock: number, room: Room = { samples: 0, orns: 0 }, bentKeep = new Set<string>(), noiseCap = MAX_SAMPLES, near = 0, carry = 7, sampleMemo: SampleMemo = new Map(), split = 2, resync?: number, chains = 0, hold = GLISS_REUSE_CENTS): Built {
+/** The fewest bytes that play these rows: a row count (0xB1 n) holds until the next one, so where a run differs from its
+ *  neighbours an empty row (0xD0, one byte) can cost less than two new counts (two bytes each). */
+export function packRows(rows: Pt3Row[]): number[] {
+  const n = rows.length, at = (r: number, s: number): number => r * (n + 1) + s;
+  // run[r]: rows from r to the next one that holds something. cost[at(r, s)]: bytes from row r on with count s set (0: none yet).
+  const run = new Array<number>(n).fill(1), cost = new Array<number>((n + 1) * (n + 1)).fill(0), pick = [...cost];
+  for (let r = n - 1; r >= 0; r--) {
+    if (r + 1 < n && rows[r + 1].ops.length === 0 && rows[r + 1].note === 0xd0) run[r] = run[r + 1] + 1;
+    let best = Infinity, to = 1;
+    for (let k = 1; k <= run[r]; k++) if (cost[at(r + k, k)] <= best) { best = cost[at(r + k, k)]; to = k; }
+    const own = rows[r].ops.length + 1 + rows[r].args.length;
+    for (let s = 0; s <= n; s++) {
+      const keep = s > 0 && s <= run[r] ? cost[at(r + s, s)] : Infinity;
+      pick[at(r, s)] = keep <= best + 2 ? s : to;
+      cost[at(r, s)] = own + Math.min(keep, best + 2);
+    }
+  }
+  const out: number[] = [];
+  for (let r = 0, s = 0; r < n; r += s) {
+    const k = pick[at(r, s)];
+    if (k !== s) out.push(0xb1, k);
+    s = k;
+    out.push(...rows[r].ops, rows[r].note, ...rows[r].args);
+  }
+  return [...out, 0];
+}
+
+function buildPt3(m: FurnaceModule, subsong: number, title: string, author: string, slideMask: number, clock: number, room: Room = { samples: 0, orns: 0 }, bentKeep = new Set<string>(), noiseCap = MAX_SAMPLES, near = 0, carry = 7, sampleMemo: SampleMemo = new Map(), split = 2, resync?: number, chains = 0, hold = GLISS_REUSE_CENTS, shareTails = true): Built {
   const lossy = new Lossy();
   let slideBad = 0;
   // sampleBytes by its arguments (macros by content: each build makes its own sustained copies), with the lossy items it adds.
@@ -736,13 +780,21 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     ornaments.push(b); ornKey.set(k, ornaments.length - 1);
     return ornaments.length - 1;
   };
-  interface Ins { macros: FurnaceMacro[]; orn: number; fixed: number | null }
+  // semi: an arp macro that holds one step moves the note instead of taking an ornament slot; held: the same instrument
+  // with that step in an ornament, for the notes that cannot move (semiFree).
+  interface Ins { macros: FurnaceMacro[]; orn: number; fixed: number | null; semi: number; held?: () => Ins }
   const insOf = (macros: FurnaceMacro[]): Ins => {
     const arp = macros.find((x) => x.code === MACRO_ARP && x.length > 0);
     const o = arp ? ornamentBytes(arp, lossy, tickHz) : null;
-    return { macros, orn: o ? addOrnament(o.bytes) : 0, fixed: o?.fixed ?? null };
+    const step = o ? (o.bytes[2] << 24) >> 24 : 0;
+    // Period slides, and old arp macros (they replace a 00 arpeggio), keep the step apart from the note.
+    if (o && o.fixed === null && step !== 0 && linear && !flags.oldArpStrategy && o.bytes.slice(2).every((x) => x === o.bytes[2])) {
+      let held: Ins | undefined;
+      return { macros: macros.filter((x) => x !== arp), orn: 0, fixed: null, semi: step, held: () => (held ??= { macros, orn: addOrnament(o.bytes), fixed: null, semi: 0 }) };
+    }
+    return { macros, orn: o ? addOrnament(o.bytes) : 0, fixed: o?.fixed ?? null, semi: 0 };
   };
-  const insCache = new Map<number, Ins>(), tailCache = new Map<number, TailIns | 'cut' | null>();
+  const insCache = new Map<number, Ins>(), tailCache = new Map<number, Ins | 'cut' | null>();
   const instrument = (i: number): Ins => {
     const hit = insCache.get(i);
     if (hit) return hit;
@@ -750,12 +802,10 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     insCache.set(i, e);
     return e;
   };
-  // semi: a constant arp tail moves the retriggered note instead of taking an ornament slot.
-  interface TailIns extends Ins { semi: number }
   let tailSamples = 0, tailOrns = 0;
   const tailUses = new Map<string, number>();
   /** The instrument's macros past note release; null when releasing changes nothing, 'cut' when its ornament has no free slot. */
-  const releaseIns = (i: number): TailIns | 'cut' | null => {
+  const releaseIns = (i: number): Ins | 'cut' | null => {
     if (!tailCache.has(i)) {
       const t = releaseTail(m.instruments[i]?.macros ?? []);
       const arp = t?.find((x) => x.code === MACRO_ARP && x.length > 0);
@@ -817,6 +867,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   // The bake the last sampleFor call asked for, long enough to hold its whole cycle; null when 64 frames hold it.
   // AutoEnv.off of the bake the last sampleFor call returned; null when that sample does not follow the ornament step by step.
   let bakedOff: number | null = null;
+  let tailAt = 0; // the position a release tail starts at in the sample the last sampleFor call returned
   let truth: Truth | null = null, chained = 0, drift = 0;
   /** Frames of the n from truth frame `from` on that sample b, started at position pos, plays out of step. */
   const outOfStep = (tr: Truth, from: number, b: number[], pos: number, n: number): number => {
@@ -843,6 +894,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   };
   const sampleFor = (ins: Ins, shift: number, psg: number, n: number, slide?: VolSlide, bend = true, cut = false, vib?: Vib, r6?: number[], auto?: AutoEnv, hz = tickHz, orn?: { bytes: number[]; semi: number }, envHeard = false): number => {
     if (bend) lastBent = '';
+    tailAt = 0;
     bakedOff = null;
     const mode = ins.macros.some((x) => x.code === MACRO_WAVE && x.length > 0) ? 1 : psg;
     const vibOn = vib !== undefined && (vib.pitch !== 0 || (vib.depth > 0 && vib.rate > 0));
@@ -918,6 +970,18 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
       return sampleFor(ins, shift, psg, n, slide, false, cut, undefined, r6, undefined, hz);
     }
     if (cut) tailUses.set(pk, (tailUses.get(pk) ?? 0) + 1);
+    // A release that decays like the end of a sample already there starts inside that one and takes no slot.
+    if (cut && !drifts && shareTails) {
+      const kept = r6 || tailSamples >= room.samples || samples.length >= MAX_SAMPLES ? [] : [...room.keys ?? []].filter((x) => !sampleKey.has(x)).map(bytesOfKey);
+      for (const [i, x] of [...samples, ...kept].entries()) {
+        const q = tailStart(x, b);
+        if (q < 0) continue;
+        tailAt = q;
+        if (i < samples.length) return i + 1;
+        tailSamples++; samples.push(x); sampleKey.set(x.join(','), samples.length);
+        return samples.length;
+      }
+    }
     // room holds the tails of the build without bends, so it does not know a bent tail; bentKeep has already given it a slot.
     const tailKept = cut && bends;
     if (cut && !tailKept && (tailSamples >= room.samples || samples.length >= MAX_SAMPLES || (room.keys && !room.keys.has(pk)))) return 0;
@@ -1173,7 +1237,8 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     vpos: 0, noteTick: 0, noteFrame: 0,
     // own: the sample sampleFor gave the sounding note, truth its whole cycle when 64 frames do not hold it; play: the sample
     // the player runs and at: its position on the row start. over: semitones the note lies past the edge note. shortPorta: glide is an E1/E2.
-    own: 0, truth: null as Truth | null, play: 0, at: 0, over: 0, shortPorta: false }));
+    own: 0, truth: null as Truth | null, play: 0, at: 0, over: 0, shortPorta: false,
+    semi: 0 }));
   const slideOn = (ch: number): boolean => ((slideMask >> ch) & 1) === 1;
   const brokenOutVol = !!flags.brokenOutVol;
   const hasMacro = (i: number, code: number): boolean => instrument(i).macros.some((x) => x.code === code && x.length > 0);
@@ -1507,6 +1572,20 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     }
     return false;
   };
+  /** The note at (o, r) may be moved by its instrument's held arp step: no 03 slides into it or from it to the next note,
+   *  and no other instrument takes it over. */
+  const semiFree = (ch: number, o: number, r: number, ins: number): boolean => {
+    const slides = (c: FurnacePatternCell | undefined): boolean => c?.effects.some((e) => e.type === 0x03 && e.value > 0) ?? false;
+    if (slides(cellAt(ch, o, r))) return false;
+    for (; o < endOrder; o++, r = -1) for (let rr = r + 1; rr < orderLen[o]; rr++) {
+      const c = cellAt(ch, o, rr), nv = c ? convertFurnaceNoteValue(c) : -1;
+      if (nv >= 0 && nv < 253) return !slides(c);
+      if (slides(c) || (c && c.instrument >= 0 && c.instrument !== ins)) return false;
+    }
+    return true;
+  };
+  /** The instrument as the sounding note plays it: held arp step in the note (st.semi) or in an ornament. */
+  const played = (st: (typeof chan)[number]): Ins => { const e = instrument(st.ins); return st.semi === 0 && e.held ? e.held() : e; };
   const channelsWithNotes = [false, false, false];
   const orderRows: Pt3Row[][][] = []; // [order][channel][row], packed after all orders so a later row can still add a command
   // The rows just written and their frame count; none at the loop start (the song end plays before it on the repeat).
@@ -1594,7 +1673,12 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
           if (tail === 'cut') { lossy.add('macro release tail (no free PT3 ornament; note cut)'); tail = null; nv = 253; }
           if (nv >= 253) st.on = false;
           // shortcut: the retrigger restarts a running 0A fade from the last set volume; upgrade if songs fade through a release.
-          if (tail) { note = 0x50 + Math.max(0, Math.min(95, st.n + tail.semi)); st.cur = 0; st.gl = ''; }
+          if (tail) {
+            // The tail's own arp step replaces the one the note was moved by.
+            st.n -= st.semi; st.fnv -= st.semi; st.pos -= st.semi * 128;
+            st.semi = 0;
+            note = 0x50 + Math.max(0, Math.min(95, st.n + tail.semi)); st.cur = 0; st.gl = '';
+          }
           else if (nv === 253) note = 0xc0;
           else if (nv >= 0 && nv < 253) {
             st.on = true;
@@ -1605,6 +1689,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             else { if (!brokenOutVol) st.fOut = st.vol >> 8; st.stale = brokenOutVol && hasMacro(st.ins, MACRO_WAVE); }
             const fixed = instrument(st.ins).fixed;
             if (fixed !== null) nv = fixed;
+            st.semi = semiFree(ch, o, r, st.ins) ? instrument(st.ins).semi : 0; nv += st.semi;
             const p = placeNote(nv);
             st.shift = p.shift; st.over = nv - tune.noteOffset - p.n;
             st.n = p.n;
@@ -1624,7 +1709,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             const p = !old ? F : F < old[1] ? F : old[0] + ((F - old[1]) % (old[1] - old[0]));
             st.vib = { ...st.vib, start: ticksAt - spd - st.noteTick, phase: st.vpos, skew: F - p };
             if (!cont && cell.instrument < 0) {
-              const sample = old && st.ins >= 0 ? sampleFor(instrument(st.ins), st.shift, st.mode, st.n, st.baked, true, false, st.vib, st.r6, st.envOut ? autoArp(st, instrument(st.ins).macros, ornaments[st.playOrn], st.envOff) : undefined, row.hz, { bytes: ornaments[st.playOrn], semi: 0 }) : 0;
+              const sample = old && st.ins >= 0 ? sampleFor(played(st), st.shift, st.mode, st.n, st.baked, true, false, st.vib, st.r6, st.envOut ? autoArp(st, instrument(st.ins).macros, ornaments[st.playOrn], st.envOff) : undefined, row.hz, { bytes: ornaments[st.playOrn], semi: 0 }) : 0;
               if (sample > 0) bentPlay(ch, frames - delay, lastBent, p);
               if (sample > 0) {
                 if (sample !== st.outSample) { ops.push(0xd0 + sample); st.outSample = sample; }
@@ -1684,10 +1769,11 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             }
           }
           if (st.ins >= 0 && (note !== 0xd0 || cell.instrument >= 0)) {
-            const ins = tail ?? instrument(st.ins);
+            const ins = tail ?? played(st);
             const orn = st.arp >= 0 ? arpWithMacro(ins, st.arpV, st.arp, st.arpLen) : ins.orn;
             const sample = sampleFor(ins, st.shift, st.mode, st.n, st.baked, true, tail !== null, st.vib, st.r6, isNote ? autoArp(st, ins.macros, ornaments[orn]) : undefined, row.hz, { bytes: ornaments[orn], semi: tail?.semi ?? 0 }, isNote && envPlayed(o, r));
             if (cont && sample > 0) smpPos = stepAt(samples[sample - 1][0], samples[sample - 1][1], Math.max(0, frames - delay - st.noteFrame - (st.vib.skew ?? 0)));
+            if (tailAt > 0) smpPos = tailAt;
             st.own = sample; st.truth = truth;
             bentPlay(ch, frames - delay, lastBent, cont ? smpPos : isNote ? 0 : frames - delay - st.noteFrame);
             if (cont && st.arp < 0) ornPos = stepAt(ornaments[orn][0], ornaments[orn][1], frames - delay - st.noteFrame);
@@ -1804,20 +1890,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   // A stopped song repeats one silent position.
   if (stops) { orderRows.push([0, 1, 2].map(() => [{ ops: [], note: 0xc0, args: [] }])); loopOrder = endOrder; }
   if (drift > 0) lossy.add(DRIFT_LOSS, drift);
-  const patternBytes: number[][][] = orderRows.map((rows) => rows.map((chRows) => {
-    const out: number[] = [];
-    let skip = -1;
-    for (let i = 0; i < chRows.length;) {
-      let j = i + 1;
-      while (j < chRows.length && chRows[j].ops.length === 0 && chRows[j].note === 0xd0) j++;
-      const want = j - i;
-      if (want !== skip) { out.push(0xb1, want); skip = want; }
-      out.push(...chRows[i].ops, chRows[i].note, ...chRows[i].args);
-      i = j;
-    }
-    out.push(0);
-    return out;
-  }));
+  const patternBytes: number[][][] = orderRows.map((rows) => rows.map(packRows));
   for (let ch = 0; ch < CHANNELS; ch++) bentPlay(ch, frames);
 
   // Module layout.
@@ -1835,7 +1908,14 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   const blobPtr: number[] = [];
   let at = patTab + patList.length * 6;
   for (const b of blobs) { blobPtr.push(at); body.push(...b); at += b.length; }
-  const patPtr: number[][] = patList.map((p) => p.map((c) => { const a = at; body.push(...c); at += c.length; return a; }));
+  // Every pattern has a pointer per channel, so equal channel streams of different patterns are stored once.
+  const streamAt = new Map<string, number>();
+  const patPtr: number[][] = patList.map((p) => p.map((c) => {
+    const k = c.join(',');
+    let a = streamAt.get(k);
+    if (a === undefined) { a = at; streamAt.set(k, a); body.push(...c); at += c.length; }
+    return a;
+  }));
   const mod = new Uint8Array(at);
   const put = (o: number, text: string, len: number): void => { for (let i = 0; i < len; i++) mod[o + i] = text.charCodeAt(i) || 0x20; };
   put(0, `ProTracker 3.${tune.version} compilation of`, 30);
