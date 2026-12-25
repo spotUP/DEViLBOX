@@ -1251,19 +1251,21 @@ static uint32_t d00InstrumentCount() {
 }
 
 // One EdLib event (D01 or D00) as a grid cell. lastVolume: the track's volume at its previous event.
-static void writeEdlibCell(D00Cell& c, const BbmpD01Event& e, int& lastVolume) {
+// words: the instrument and the volume show where the song sets them (D00), not where they sound.
+static void writeEdlibCell(D00Cell& c, const BbmpD01Event& e, int& lastVolume, bool words = false) {
     if (e.rest || e.typed == 0) c.note = 127;  // key off, as cmodNoteToXM in the extractor reads it
     else if (e.typed != 0x7e && e.freq) {     // 0x7e: effects only, no new note
         // Typed note (no order-list transpose), named by the same fnum table as every OPL grid.
         c.note = fnum_to_note((uint16_t)(e.freq & 0x3ff), (uint8_t)(e.freq >> 10));
-        if (!e.tie) c.inst = (uint8_t)(e.instrument + 1);
+        if (!e.tie && !words) c.inst = (uint8_t)(e.instrument + 1);
     }
+    if (e.setsInstrument) c.inst = (uint8_t)(e.instrument + 1);
     if (e.slide > 0) { c.effTyp = 0x01; c.eff = (uint8_t)std::min(255, (int)e.slide); }
     else if (e.slide < 0) { c.effTyp = 0x02; c.eff = (uint8_t)std::min(255, -(int)e.slide); }
     else if (e.vibrato >= 0) {
         c.effTyp = 0x04;
         c.eff = (uint8_t)((((e.vibrato >> 8) & 0xf) << 4) | std::min(15, e.vibrato & 0xff));
-    } else if (e.volume != lastVolume) {
+    } else if (words ? e.setsVolume : e.volume != lastVolume) {
         c.effTyp = 0x0C; c.eff = (uint8_t)(63 - (e.volume & 0x3f));  // EdLib volume is attenuation
     }
     lastVolume = e.volume;
@@ -1293,7 +1295,7 @@ static void d00NativeExtract() {
     for (const auto& e : events) {   // in tick order, each on a step tick
         while (row < g_d00GridRows && g_d00StepTicks[row] < e.tick) row++;
         if (row == g_d00GridRows) break;
-        writeEdlibCell(g_d00Grid[row * D00_MAX_CHANNELS + e.track], e, lastVolume[e.track]);
+        writeEdlibCell(g_d00Grid[row * D00_MAX_CHANNELS + e.track], e, lastVolume[e.track], g_playerType != PT_NICK_JONES);
     }
     g_d00NativeExtracted = true;
 }

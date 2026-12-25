@@ -6,8 +6,8 @@
  * exactly as the loader reads them (amd.cpp, sa2.cpp, mtr.cpp, mad.cpp and dfm.cpp of AdPlug 2.4).
  *
  * - `cmodLayout` decodes every stored cell and compares it with the grid the player gave. One difference: no layout.
- * - A field that was not changed keeps its stored bits, also where the grid shows something the row does not store (the
- *   instrument carried on from an earlier row, one of several AMUSIC volumes that sound the same).
+ * - A field that was not changed keeps its stored bits, also where the grid shows several of them alike (AMUSIC volumes that
+ *   sound the same).
  * - A new effect is found by running every value the format can store through the loader's own conversion. No value gives
  *   the typed effect: the edit is refused. The bytes written are decoded again and must give the typed cell.
  */
@@ -297,7 +297,7 @@ export interface CmodShown { note: (note: number) => number; effect: (command: n
 const slot = (cell: TrackerCell): string => `${cell.effTyp ?? 0}:${cell.eff ?? 0}`;
 const isBlank = (cell: TrackerCell): boolean => !cell.note && !cell.instrument && !cell.volume && !joEffectsOf(cell).length;
 
-function layoutOf(file: CmodFile, data: Uint8Array, load: (d: Uint8Array) => CmodFile | null, shown: CmodShown, instrumentAt: (p: number, r: number, v: number) => number, info: AdPlugLayoutInfo): UADEPatternLayout {
+function layoutOf(file: CmodFile, data: Uint8Array, load: (d: Uint8Array) => CmodFile | null, shown: CmodShown, info: AdPlugLayoutInfo): UADEPatternLayout {
   const { label } = file, zero = new Uint8Array(file.cellBytes);
   const inside = (p: number, r: number, v: number): boolean => p >= 0 && p < file.patterns && r < file.rows && v < file.voices;
   const at = (p: number, r: number, v: number): number => {
@@ -317,7 +317,7 @@ function layoutOf(file: CmodFile, data: Uint8Array, load: (d: Uint8Array) => Cmo
   };
 
   /** The bytes of a cell with the typed content, or why the format cannot hold it. */
-  const bytesFor = (stored: Uint8Array, cell: TrackerCell, carried: number): number[] | string => {
+  const bytesFor = (stored: Uint8Array, cell: TrackerCell): number[] | string => {
     const was = file.decode(stored), change: Change = {};
     if (cell.volume) return `${label} has no volume column`;
     if (joEffectsOf({ ...cell, effTyp: 0, eff: 0 }).length) return `${label} stores one effect in a row`;
@@ -327,7 +327,7 @@ function layoutOf(file: CmodFile, data: Uint8Array, load: (d: Uint8Array) => Cmo
       change.note = cell.note === NOTE_OFF_VALUE ? PLAYER_NOTE_OFF : Math.min(cell.note, NOTE_HIGHEST);
     }
     const instrument = cell.instrument ?? 0;
-    if (instrument !== (was.inst || carried)) {
+    if (instrument !== was.inst) {
       if (instrument && !file.instruments) return `${label} sets no instrument in a pattern; every voice has its own`;
       if (instrument > file.instruments) return `${label} has ${file.instruments} instruments`;
       change.inst = instrument;
@@ -353,7 +353,7 @@ function layoutOf(file: CmodFile, data: Uint8Array, load: (d: Uint8Array) => Cmo
     if (o < 0 && file.track(p, v) >= 0 && file.at(file.track(p, v), r) >= 0) return 'the file ends before this row';
     if (o < 0 && isBlank(cell)) return { at: -1, size: 0, bytes: [] };
     if (o < 0 && !file.insert) return 'the player reads no track for this voice here';
-    const bytes = bytesFor(o < 0 ? zero : module.subarray(o, o + size), cell, instrumentAt(p, r, v));
+    const bytes = bytesFor(o < 0 ? zero : module.subarray(o, o + size), cell);
     return typeof bytes === 'string' ? bytes : { at: o, size, bytes };
   };
 
@@ -405,7 +405,7 @@ function layoutOf(file: CmodFile, data: Uint8Array, load: (d: Uint8Array) => Cmo
     };
     layout.relayout = (module) => {
       const next = load(module);
-      return next ? layoutOf(next, module, load, shown, instrumentAt, info) : undefined;
+      return next ? layoutOf(next, module, load, shown, info) : undefined;
     };
   }
   adplugLayoutInfo.set(layout, info);
@@ -415,18 +415,15 @@ function layoutOf(file: CmodFile, data: Uint8Array, load: (d: Uint8Array) => Cmo
 /** The layout of a module AdPlug's shared player loaded, or undefined: no reader for the format here, or one that does not agree with the player. */
 export function cmodLayout(data: Uint8Array, patterns: readonly Pattern[], shown: CmodShown, positions: readonly number[]): UADEPatternLayout | undefined {
   for (const loader of LOADERS) {
-    // A pattern behind the last one the order list plays is not in the grid.
-    const load = (d: Uint8Array): CmodFile | null => { const f = loader(d); return f && { ...f, patterns: Math.min(f.patterns, patterns.length) }; };
-    const file = load(data);
+    const file = loader(data);
     if (!file) continue;
-    const loaded = patterns.map((p) => p.channels.map((c) => Uint8Array.from(c.rows, (r) => r.instrument ?? 0)));
-    const layout = layoutOf(file, data, load, shown, (p, r, v) => loaded[p]?.[v]?.[r] ?? 0, { label: file.label, positions: [...positions] });
+    const layout = layoutOf(file, data, loader, shown, { label: file.label, positions: [...positions] });
     if (patterns.length !== file.patterns) { console.warn(`[AdPlug] ${file.label}: ${file.patterns} stored patterns, the player has ${patterns.length}; edits are not written`); return undefined; }
     for (const [p, pattern] of patterns.entries()) for (const [v, channel] of pattern.channels.entries()) for (const [r, cell] of channel.rows.entries()) {
       const track = file.track(p, v), o = track < 0 ? -1 : file.at(track, r), size = o < 0 ? 0 : file.size?.(o) ?? file.cellBytes;
       // Behind the end of a cut-off file the loader reads zeros.
       const held = o < 0 ? EMPTY : file.decode(Uint8Array.from({ length: size }, (_, i) => data[o + i] ?? 0));
-      if (shown.note(held.note) === cell.note && (!held.inst || held.inst === cell.instrument) && shown.effect(held.cmd, held.param).join(':') === slot(cell)) continue;
+      if (shown.note(held.note) === cell.note && held.inst === (cell.instrument ?? 0) && shown.effect(held.cmd, held.param).join(':') === slot(cell)) continue;
       console.warn(`[AdPlug] ${file.label}: pattern ${p}, row ${r}, voice ${v + 1} is not what the player holds; edits are not written`);
       return undefined;
     }

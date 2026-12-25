@@ -7,6 +7,9 @@
  * the old way is known to be unedited, with or without a baseline. An effect the user typed becomes the command its number
  * stood for. Where the old grid showed two commands alike it is not guessed: the file's command at that place stays, or none,
  * and the user is told how many.
+ *
+ * Those projects also show the instrument in force on rows that store none. It is taken off again: on an edited row it would
+ * be written into the file as if typed.
  */
 import { cmodCmdToXM, extractAdPlugPatterns, type CmodUnits } from '@/lib/import/formats/AdPlugWasmExtractor';
 import { baselineOf, cellIsEdited, extraBaselineOf, hashCell, type GridBaseline } from '@/lib/song/gridBaseline';
@@ -84,9 +87,25 @@ export async function migrateAdPlugEffects(
   patterns: Pattern[], file: ArrayBuffer, name: string, baseline?: GridBaseline | null, baselineExtra?: GridBaseline | null,
 ): Promise<AdPlugGridToday | null> {
   let units: CmodUnits | undefined; // stays unset for another player (A2M version 9 and up): its commands are never mapped
-  const now = (await extractAdPlugPatterns(file, name, undefined, undefined, (cmd, param, u) => { units = u; return cmodCmdToXM(cmd, param, u); }))?.patterns;
-  const old = (await extractAdPlugPatterns(file, name, undefined, undefined, oldCmodCmdToXM))?.patterns;
-  if (!now || !old || !units) return null;
+  const now = (await extractAdPlugPatterns(file, name, undefined, undefined, (cmd, param, u) => { units = u; return cmodCmdToXM(cmd, param, u); }, true))?.patterns;
+  const old = (await extractAdPlugPatterns(file, name, undefined, undefined, oldCmodCmdToXM, true))?.patterns;
+  const stored = (await extractAdPlugPatterns(file, name))?.patterns;
+  if (!now || !old || !stored || !units) return null;
+
+  const carried = (p: number, c: number, r: number): boolean => cellAt(now[p], c, r)?.instrument !== cellAt(stored[p], c, r)?.instrument;
+  const wasFilledIn = !baseline || now.some((pat, p) => pat.channels.some((ch, c) => ch.rows.some((cell, r) => {
+    const h = baseline[p]?.[c * ch.rows.length + r];
+    return carried(p, c, r) && (h === hashCell(cell) || h === hashCell(old[p].channels[c].rows[r]));
+  })));
+  /** The grid without the filled in instruments, measured against the file as it is decoded today. */
+  const asStored = (grid: AdPlugGridToday): AdPlugGridToday => (!wasFilledIn ? grid : {
+    patterns: grid.patterns.map((pat, at) => {
+      const source = sourceOf(pat, at, now), p = source ? now.indexOf(source) : -1;
+      return { ...pat, channels: pat.channels.map((ch, c) => ({ ...ch, rows: ch.rows.map((cell, r) => (
+        carried(p, c, r) && cell.instrument === cellAt(now[p], c, r)?.instrument ? { ...cell, instrument: 0 } : cell)) })) };
+    }),
+    baseline: baselineOf(stored), baselineExtra: extraBaselineOf(stored),
+  });
 
   const hashVote = !baseline ? 0 : vote(old, now, (p, c, r, o, n) => {
     const h = baseline[p]?.[c * now[p].channels[c].rows.length + r];
@@ -98,7 +117,7 @@ export async function migrateAdPlugEffects(
   });
   const fresh: AdPlugGridToday = { patterns, baseline: baselineOf(now), baselineExtra: extraBaselineOf(now) };
   // No difference to tell the tables apart by: a save without a baseline is the older one.
-  if (gridVote < 0 || (gridVote === 0 && baseline)) return baseline ? { patterns, baseline, baselineExtra: baselineExtra ?? null } : fresh;
+  if (gridVote < 0 || (gridVote === 0 && baseline)) return asStored(baseline ? { patterns, baseline, baselineExtra: baselineExtra ?? null } : fresh);
 
   const today = translations(units);
   let dropped = 0;
@@ -130,5 +149,5 @@ export async function migrateAdPlugEffects(
   if (dropped) {
     notify.warning(`${name}: ${dropped} edited effect(s) of this older project could stand for two different commands and were not kept. Check the edited rows.`);
   }
-  return fresh;
+  return asStored(fresh);
 }

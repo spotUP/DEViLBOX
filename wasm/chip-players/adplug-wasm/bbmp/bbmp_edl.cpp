@@ -86,6 +86,10 @@ class D00Probe : public GuardedD00 {
         e.volume = ch.vol;
         e.vibrato = ch.vibdepth ? ch.vibdepth << 8 | (ch.vibspeed & 0xFF) : -1;
         e.slide = ch.slide;
+        const bool special = e.setsInstrument && version == 4 && ch.ispfx != 0xffff;
+        const char* at = reinterpret_cast<const char*>(spfx + ch.ispfx);   // only read when special
+        if (special && at + sizeof(Sspfx) <= filedata + filesize)
+          e.instrument = (static_cast<unsigned char>(at[0]) | static_cast<unsigned char>(at[1]) << 8) & 0xfff;
         events.push_back(e);
       }
     }
@@ -93,6 +97,7 @@ class D00Probe : public GuardedD00 {
 
  protected:
   void sequenceWord(unsigned char chan, unsigned short word) override {
+    if (!channel[chan].pattpos) setsInstrument_[chan] = setsVolume_[chan] = false;   // a new sequence
     const int cnt = word >> 8, fx = word >> 12;
     int note = word & 0xFF;
     BbmpD01Event e{tick_, chan, false, false, 0x7E, 0, 0, 0, -1, 0};
@@ -108,14 +113,20 @@ class D00Probe : public GuardedD00 {
       }
     } else if (fx == 6) {   // cut
       e.rest = true;
-    } else {
-      return;   // an effect: the note it belongs to follows
+    } else {   // an effect: the note it belongs to follows
+      if (fx == 9) setsVolume_[chan] = true;
+      if (fx == 12 || (fx == 11 && version == 4 && (word & 0xfff) != 0xfff)) setsInstrument_[chan] = true;
+      return;
     }
+    e.setsInstrument = setsInstrument_[chan];
+    e.setsVolume = setsVolume_[chan];
+    setsInstrument_[chan] = setsVolume_[chan] = false;
     heard_.push_back(e);
   }
 
  private:
   long long tick_ = 0;
+  bool setsInstrument_[9] = {}, setsVolume_[9] = {};   // by the words since the track's last event
   std::vector<BbmpD01Event> heard_;
 
   // Whether a track takes a step in the coming tick (the test update() makes).

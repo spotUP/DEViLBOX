@@ -78,6 +78,7 @@ bool CdfmLoader::load(const std::string &filename, const CFileProvider &fp)
   if (npats > 64) {
     fp.close(f); return false;	// or: realloc_patterns(npats, 64, 9);
   }
+  nop = npats;	// DEViLBOX: else CmodPlayer::rewind() takes the highest order entry, one pattern too few
   for(i = 0; i < npats; i++) {
     n = f->readInt(1);
     if (n >= npats) {

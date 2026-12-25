@@ -137,6 +137,8 @@ export async function restoreFromStoredBytes(
   } : own;
   if (!bytes || bytes.byteLength === 0 || !name) return kept('no stored module bytes');
   if (bytes === eng.adplugFileData && isAdPlugModulePlayerFile(new Uint8Array(bytes), name)) {
+    // Its cells have no place in the file (a song whose own grid was not found before 2026-12-25).
+    if (eng.adplugTicksPerRow) return kept('the saved grid was captured off the chip');
     // Null: a blank template (parseModuleToSong would try other players on it) or a file another AdPlug player captures.
     const today = await migrateAdPlugEffects(song.patterns, bytes, name, baseline, baselineExtra);
     if (!today) return kept('the module player has no grid for the stored file');

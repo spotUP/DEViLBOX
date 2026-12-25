@@ -43,6 +43,8 @@ struct BbmpD01Event {
   bool rest, tie;
   int typed, freq;     // note byte as written (no transpose); frequency word the replayer writes for it
   int instrument, volume, vibrato, slide;
+  // D00 only: whether a word of this very event sets the instrument, the volume.
+  bool setsInstrument = false, setsVolume = false;
 };
 // Runs the playing subsong of a D01 player dry, with its own replayer: every event and the ticks
 // per grid row. False when `p` is no D01 player.

@@ -31,9 +31,6 @@ const FORMATS: Array<[string, string[], number, string[]]> = [
   ['edlib', every.filter((f) => /\.d00$/i.test(f)), 141, []],
 ];
 
-/** Songs AdPlug plays from a grid captured off the chip, as no order list of theirs gives patterns: no cell has a place in the file. */
-const CAPTURED = ['AMusic/Void (AU)/mindflux bbs intro tune.amd', 'Digital FM/Rene Verhaag/digital-fm.dfm', 'Digital FM/VanDerNurd Music/happy tune.dfm', 'Digital FM/Vincent Voois/hammer.dfm'];
-
 const BLANK = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0 };
 const PLAYED = (c: TrackerCell) => c.note > 12 && c.note < 90;
 type Change = (c: TrackerCell, song: TrackerSong) => TrackerCell | null;
@@ -45,7 +42,7 @@ const EDITS: Record<string, Change> = {
   'new note': (c) => (!c.note && !c.effTyp && !c.eff ? { ...c, note: 40 } : null),
   effect: (c, song) => {
     if (!PLAYED(c)) return null;
-    // EdLib shows a volume only where it changes.
+    // A volume fits any EdLib row; an effect copied from another row may be a slide, tried below.
     if (song.uadePatternLayout?.formatId === 'edlib') return { ...c, effTyp: 0x0c, eff: 40 };
     for (const p of song.patterns) for (const v of p.channels) for (const r of v.rows) if (r.effTyp && (r.effTyp !== c.effTyp || r.eff !== c.eff)) return { ...c, effTyp: r.effTyp, eff: r.eff };
     return null;
@@ -68,12 +65,11 @@ function editFirstPlayed(song: TrackerSong, change: Change): { p: number; r: num
   return null;
 }
 
-/** The first cell the reloaded song shows otherwise than the edited grid; for EdLib the named instruments count too (the others carry one on in the grid). */
+/** The first cell the reloaded song shows otherwise than the edited grid. */
 function otherCell(grid: TrackerSong, reloaded: TrackerSong): string | null {
-  const edlib = grid.uadePatternLayout?.formatId === 'edlib';
   for (const [p, pattern] of grid.patterns.entries()) for (const [v, voice] of pattern.channels.entries()) for (const [r, a] of voice.rows.entries()) {
     const b = reloaded.patterns[p]?.channels[v].rows[r];
-    if (!b || a.note !== b.note || a.effTyp !== b.effTyp || a.eff !== b.eff || (edlib && a.instrument && a.instrument !== b.instrument)) return `${p}/${v}/${r} ${[a, b].map((c) => c && [c.note, c.instrument, c.effTyp, c.eff].join(':')).join(' plays ')}`;
+    if (!b || a.note !== b.note || a.effTyp !== b.effTyp || a.eff !== b.eff || (a.instrument ?? 0) !== (b.instrument ?? 0)) return `${p}/${v}/${r} ${[a, b].map((c) => c && [c.note, c.instrument, c.effTyp, c.eff].join(':')).join(' plays ')}`;
   }
   return null;
 }
@@ -103,7 +99,7 @@ describe.each(FORMATS)('%s', (formatId, songs, count, cannot) => {
       expect(Buffer.compare(out.data, read(f)), f).toBe(0);
       expect(Buffer.compare(new Uint8Array(adplugModuleForPlay(song, song.adplugFileData!)), read(f)), f).toBe(0);
     }
-    expect(without).toEqual(CAPTURED.filter((f) => songs.includes(f)));
+    expect(without).toEqual([]);
   }, 600_000);
 
   it('plays one edit of each kind at its tick and changes nothing else', async () => {

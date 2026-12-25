@@ -41,7 +41,7 @@ function before(cmd: number, param: number): [number, number] {
 
 interface Saved { song: TrackerSong; baseline: GridBaseline }
 async function saved(rel: string, table?: typeof before): Promise<Saved> {
-  const song = (await extractAdPlugPatterns(bytesOf(rel), path.basename(rel), undefined, undefined, table))!;
+  const song = (await extractAdPlugPatterns(bytesOf(rel), path.basename(rel), undefined, undefined, table, !!table))!;
   return { song, baseline: baselineOf(song.patterns) };
 }
 
@@ -141,6 +141,20 @@ describe('a project saved with the old AdPlug effect table', () => {
     const cells = (list: readonly Pattern[]) => list.map((pat) => pat.channels.map((ch) => ch.rows));
     expect(cells(out.song.patterns)).toEqual(cells([now.patterns[2], ...now.patterns]));
     expect(warning).not.toHaveBeenCalled();
+  }, 60_000);
+
+  it.each([true, false])('takes the filled in instrument off a row whose note was edited (baseline: %s)', async (hasBaseline) => {
+    const DFM = 'Digital FM/Silent Mode/smkerem.dfm';
+    const { song, baseline } = await saved(DFM, before), now = (await saved(DFM)).song;
+    // Not in the file: the instrument of an earlier row on a row with an effect, which Digital-FM cannot store together.
+    const [p, c, r] = song.patterns.flatMap((pat, i) => pat.channels.flatMap((ch, v) => ch.rows.map((cell, row) => ({ cell, at: [i, v, row] }))))
+      .find(({ cell, at: [i, v, row] }) => { const is = now.patterns[i].channels[v].rows[row]; return cell.note > 12 && cell.note < 90 && cell.instrument && !is.instrument && is.effTyp; })!.at;
+    song.patterns[p].channels[c].rows[r].note++;
+    const out = await reopen({ song, baseline: hasBaseline ? baseline : null });
+    const want = structuredClone(now.patterns);
+    want[p].channels[c].rows[r].note++;
+    expect(out.song.patterns.map((pat) => pat.channels.map((ch) => ch.rows))).toEqual(want.map((pat) => pat.channels.map((ch) => ch.rows)));
+    expect(out.redecoded).toBe(true);
   }, 60_000);
 
   it('a project saved with today\'s table reopens unchanged and exports byte-identical', async () => {

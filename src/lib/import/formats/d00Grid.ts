@@ -44,7 +44,7 @@ function walk(d: Uint8Array, subsong: number): Walk | null {
     const track = w16(d, tune + i * 2), on = track !== 0 && track + 4 <= d.length, cvol = d[tune + 18 + i] & 0x7f;
     return {
       speed: on ? w16(d, track) : 0, order: on ? track + 2 : -1, ordpos: 0, pattpos: 0, del: 0, rhcnt: 0, irhcnt: 0, transpose: 0,
-      ended: false, vol: cvol, cvol, lastVol: -1, slide: 0, vib: 0, vibSpeed: 0, vibWord: 0, trigger: 0, inst: 0, special: -1, carried: 0, now: -1, step: 0,
+      ended: false, vol: cvol, cvol, slide: 0, vib: 0, vibSpeed: 0, vibWord: 0, trigger: 0, inst: 0, special: -1, now: -1, step: 0,
     };
   });
   const event: number[] = [], step: number[] = [], events: Played[] = [];
@@ -73,7 +73,7 @@ function walk(d: Uint8Array, subsong: number): Walk | null {
       }
       const pointer = seqptr + ord * 2, start = w16(d, pointer);
       if (pointer + 2 > d.length || start + 2 > d.length) { v.ended = true; return false; }
-      let flags = 0;
+      let flags = 0, setsInstrument = false, setsVolume = false;
       const before = going(v);
       for (let first = v.pattpos; ;) {
         if (!version) v.rhcnt = v.irhcnt;
@@ -87,24 +87,21 @@ function walk(d: Uint8Array, subsong: number): Walk | null {
         } else if (fx === 6) { kind = 'cut'; v.rhcnt = value; } else {
           if (fx === 7) { v.vib = value >> 8; v.vibSpeed = value & 0xff; v.vibWord = word; v.trigger = value >> 9; flags |= 1; }
           if (fx === 8 && !version) v.irhcnt = value;
-          if (fx === 9) v.vol = Math.min(63, (value & 63) + v.cvol);
-          if (fx === 11 && version === 4) v.special = value === 0xfff ? -1 : value;
-          if (fx === 12) { v.inst = value; v.special = -1; }
+          if (fx === 9) { v.vol = Math.min(63, (value & 63) + v.cvol); setsVolume = true; }
+          if (fx === 11 && version === 4) { v.special = value === 0xfff ? -1 : value; setsInstrument ||= value !== 0xfff; }
+          if (fx === 12) { v.inst = value; v.special = -1; setsInstrument = true; }
           if (fx === 13 || fx === 14) { v.slide = fx === 13 ? value : -value; flags |= 2; }
           continue;
         }
         const tie = kind === 'note' && (version ? high >= 0x20 : high === 1), typed = version && low > 0x80 ? low - 0x80 : low;
         if (kind === 'note') { if (!(flags & 1)) v.vib = 0; if (!(flags & 2)) v.slide = 0; }
         const shown: Shown = { note: kind === 'note' ? (typed === 0x7e ? 0 : gridNote(typed)) : kind === 'hold' ? 0 : NOTE_OFF_VALUE, instrument: 0, effTyp: 0, eff: 0 };
-        if (kind === 'note' && !tie) {
-          // A special effect names the instrument (d00.cpp Sspfx: 8 bytes, the instrument first).
-          if (v.special >= 0 && spfxptr + v.special * 8 + 8 <= d.length) v.inst = w16(d, spfxptr + v.special * 8) & 0xfff;
-          shown.instrument = v.inst + 1 & 0xff;
-        }
-        if (v.slide) { shown.effTyp = v.slide > 0 ? 1 : 2; shown.eff = Math.min(255, Math.abs(v.slide)); } else if (v.vib) { shown.effTyp = 4; shown.eff = (v.vib & 15) << 4 | Math.min(15, v.vibSpeed & 0xff); } else if (v.vol !== v.lastVol) { shown.effTyp = 0x0c; shown.eff = 63 - (v.vol & 63); }
-        v.lastVol = v.vol;
-        // The importer fills the instrument in on every row that shows something.
-        if (shown.instrument) v.carried = shown.instrument; else if (shown.note || shown.effTyp || shown.eff) shown.instrument = v.carried;
+        // A special effect names the instrument (d00.cpp Sspfx: 8 bytes, the instrument first).
+        const inst = v.special >= 0 && spfxptr + v.special * 8 + 8 <= d.length ? w16(d, spfxptr + v.special * 8) & 0xfff : v.inst;
+        if (kind === 'note' && !tie) v.inst = inst;
+        // The instrument and the volume show on the row whose words set them, so an edit of them changes that row alone.
+        if (setsInstrument) shown.instrument = inst + 1 & 0xff;
+        if (v.slide) { shown.effTyp = v.slide > 0 ? 1 : 2; shown.eff = Math.min(255, Math.abs(v.slide)); } else if (v.vib) { shown.effTyp = 4; shown.eff = (v.vib & 15) << 4 | Math.min(15, v.vibSpeed & 0xff); } else if (setsVolume) { shown.effTyp = 0x0c; shown.eff = 63 - (v.vol & 63); }
         v.now = events.length;
         v.step = 0;
         events.push({ ord, start, first, at: index, kind, steps: v.rhcnt + 1, rhcnt: v.irhcnt, transpose: kind === 'note' && version && low > 0x80 ? 0 : v.transpose, cvol: v.cvol, shown, before, after: going(v) });
@@ -184,9 +181,8 @@ function layoutOf(d: Uint8Array, w: Walk, instruments: number, positions: readon
   /** The words of the edited cell's sequence with the edit in them; null: nothing to write. */
   const rewrite = (module: Uint8Array, p: number, r: number, v: number, cell: TrackerCell): { ev: Played; words: number[]; before: number[] } | string | null => {
     if (!inside(p, r, v)) return isBlank(cell) ? null : v >= VOICES ? `${LABEL} has ${VOICES} voices` : r >= ROWS ? `a pattern of this grid has ${ROWS} rows` : 'the song ends before this row; an EdLib song cannot be made longer here';
-    // A cell without an instrument names none: the voice keeps the one it has.
     const slot = slotOf(p, r, v), was = shownAt(w, slot);
-    const noted = cell.note !== was.note, voiced = !!cell.instrument && cell.instrument !== was.instrument, effected = (cell.effTyp ?? 0) !== was.effTyp || (cell.eff ?? 0) !== was.eff;
+    const noted = cell.note !== was.note, voiced = (cell.instrument ?? 0) !== was.instrument, effected = (cell.effTyp ?? 0) !== was.effTyp || (cell.eff ?? 0) !== was.eff;
     if (cell.volume) return `${LABEL} has no volume column`;
     if (joEffectsOf({ ...cell, effTyp: 0, eff: 0 }).length) return `this grid shows one effect of an ${LABEL} row`;
     if (!noted && !voiced && !effected) return null;
@@ -207,9 +203,8 @@ function layoutOf(d: Uint8Array, w: Walk, instruments: number, positions: readon
     }
     let words = step ? [] : before.slice(ev.first, ev.at);
     if (voiced) {
-      if (storedNote && (version ? stored & 0x2000 : stored >> 8 === 1)) return 'a tied note goes on with the instrument of the note before it';
       const others = words.filter((x) => fxOf(x) !== 12 && !(version === 4 && fxOf(x) === 11));
-      words = [0xc000 | cell.instrument - 1, ...others];
+      words = cell.instrument ? [0xc000 | cell.instrument - 1, ...others] : others;
     }
     const going = step ? ev.after : ev.before, wasNote = !step && ev.kind === 'note';
     if (!effected && noted && (kind === 'note') !== wasNote && !words.some((x) => [7, 13, 14].includes(fxOf(x)))) {
@@ -273,7 +268,7 @@ function layoutOf(d: Uint8Array, w: Walk, instruments: number, positions: readon
       return next ? layoutOf(module, next, instruments, positions, subsong) : undefined;
     },
     propagateSharedCells: true,
-    // Every row that shows something else once the edit is in: other plays of the words, and rows the instrument, volume or effect goes on to.
+    // Every row that shows something else once the edit is in: other plays of the words, and rows a slide or a vibrato goes on to.
     sharedCells: (p, r, v, was, cell) => {
       const own = slotOf(p, r, v), played = (c: TrackerCell): Walk | null => {
         const next = rewrite(d, p, r, v, c), module = next === null ? d : typeof next === 'string' ? next : placed(d, next);

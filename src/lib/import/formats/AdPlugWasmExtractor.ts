@@ -202,6 +202,8 @@ export async function extractAdPlugPatterns(
   subsong?: number,
   /** The grid effect of a CmodPlayer command; the migration of old projects passes the mapping they were saved with. */
   mapCommand: typeof cmodCmdToXM = cmodCmdToXM,
+  /** Fill the instrument in on rows that store none, as the grid did before 2026-12-25 (the same migration). */
+  carryInstruments = false,
 ): Promise<TrackerSong | null> {
   const M = await getModule();
   const data = new Uint8Array(buffer);
@@ -280,16 +282,15 @@ export async function extractAdPlugPatterns(
     // where patterns exist but cells are empty.
     if (!usedCapture && numPatterns > 0 && numChannels > 0) {
       let sampleNotes = 0;
-      const checkPats = Math.min(numPatterns, 3);
-      for (let p = 0; p < checkPats; p++)
+      // Every pattern: a song may keep its first ones empty and never play them.
+      for (let p = 0; p < numPatterns; p++)
         for (let r = 0; r < numRows; r++)
           for (let c = 0; c < numChannels; c++) {
             const pk = M._adplug_get_note(p, r, c);
             if (pk && (pk & 0xFF) > 0 && (pk & 0xFF) < 127) sampleNotes++;
           }
-      const expectedMin = checkPats * numRows * 0.02; // at least 2% density
-      if (sampleNotes < expectedMin && sampleNotes < 5) {
-        console.log(`[AdPlug] Native extraction nearly empty (${sampleNotes} notes in ${checkPats} patterns) — forcing OPL capture`);
+      if (sampleNotes < 5 && sampleNotes < numPatterns * numRows * 0.02) { // at least 2% density
+        console.log(`[AdPlug] Native extraction nearly empty (${sampleNotes} notes in ${numPatterns} patterns) — forcing OPL capture`);
         const capturedEvents = M._adplug_capture_song();
         if (capturedEvents > 0) {
           numPatterns = M._adplug_get_patterns();
@@ -429,7 +430,7 @@ export async function extractAdPlugPatterns(
       }
     }
 
-    const units = cmodUnits(type);
+    const units = cmodUnits(type), isD00 = type.startsWith('EdLib packed'), storesCells = !usedCapture && (isCmodFormat || isD00);
     // Second pass: build the actual Pattern objects
     for (let p = 0; p < numPatterns; p++) {
       const pat = emptyPattern(`p${p}`, `Pattern ${p}`, numChannels, numRows);
@@ -448,10 +449,11 @@ export async function extractAdPlugPatterns(
           const cell = pat.channels[c].rows[r];
           cell.note = cmodNoteToXM(cmodNote);
 
-          // Use explicit instrument if present, otherwise use tracked state
+          // Use explicit instrument if present, otherwise the tracked state. Not where edits go into the file: there a cell
+          // shows what its row stores, else the shown number would be written or go stale once an earlier one is edited.
           if (cmodInst > 0) {
             cell.instrument = cmodInst;
-          } else if (instRows && instRows[r]) {
+          } else if ((carryInstruments || !storesCells) && instRows && instRows[r]) {
             cell.instrument = instRows[r][c] || 0;
           }
 
@@ -499,7 +501,7 @@ export async function extractAdPlugPatterns(
       // Where the cells lie in the file, so edits reach the player and the saved file.
       uadePatternLayout: isCmodFormat && !usedCapture
         ? cmodLayout(new Uint8Array(adplugFileData), patterns, { note: cmodNoteToXM, effect: (c, v) => mapCommand(c, v, units) }, songPositions)
-        : type.startsWith('EdLib packed') && !usedCapture
+        : isD00 && !usedCapture
           ? d00Layout(new Uint8Array(adplugFileData), patterns, instruments.length, songPositions, subsong ?? 0)
           : undefined,
     };
