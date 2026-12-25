@@ -214,6 +214,35 @@ jobs:
             dist_electron/*.tar.gz
           if-no-files-found: warn
 
+  # The export suites, beside the build so that they add no time to it. The release
+  # does not wait for this job until it has been green once on a clean runner: the
+  # tests that need Mesen or a local assembler skip themselves there.
+  export-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install server dependencies
+        run: npm ci --prefix server
+
+      - name: Export tests
+        run: npx vitest run src/lib/export/
+        env:
+          VITEST_MAX_WORKERS: '2'
+
   # Create the GitHub Release with the web build + backend image, then trigger the
   # pull-based deploy. The web deploy does not wait for the desktop builds: a missing
   # GitHub macOS runner used to cancel the electron job and skip the whole deploy.
