@@ -20,6 +20,17 @@ export function knobCellWidth(label: string): number {
   return Math.max(KNOB_WIDTH, Math.ceil(label.length * LABEL_CHAR_PX) + 8);
 }
 
+/**
+ * The same cell as a CSS length. A format look can draw the labels in a square bitmap face (PT2, Press Start 2P): 10 px per
+ * character at the 10 px label size, where Inter needs about 6. `ch` follows the face in use, so set it on an element that
+ * has the label's font and size (KNOB_GRID_FONT).
+ */
+export function knobCellCss(label: string): string {
+  return `max(${knobCellWidth(label)}px, calc(${label.length}ch + 8px))`;
+}
+/** Font classes of a knob grid: the face and size of .knob-label. */
+export const KNOB_GRID_FONT = 'font-sans text-[10px]';
+
 export function sectionFlexBasis(section: SectionDescriptor): number {
   const knobWidths: number[] = [];
   let toggles = 0, selects = 0;

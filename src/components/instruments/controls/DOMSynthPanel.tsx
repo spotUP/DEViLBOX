@@ -10,7 +10,7 @@ import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
 import type { SynthPanelLayout, SectionDescriptor, ControlDescriptor } from '@/types/synthPanel';
 import { CurveCanvas, type ResolvedCurve } from '../curves/CurveCanvas';
-import { SELECT_WIDTH, TOGGLE_CELL, knobCellWidth, sectionFlexBasis } from './synthPanelSizing';
+import { KNOB_GRID_FONT, SELECT_WIDTH, TOGGLE_CELL, knobCellCss, sectionFlexBasis } from './synthPanelSizing';
 import { Button } from '../../ui/Button';
 import { BADGE_ALPHA, themeHue } from '../../ui/controlColor';
 import { useKnobLanes } from '@hooks/useInstrumentModulators';
@@ -212,7 +212,7 @@ const DOMSynthSection: React.FC<SectionProps> = ({ section, flexBasis, getValue,
   const switches = section.controls.filter((c: ControlDescriptor) => c.type === 'toggle' || c.type === 'switch3way');
   const selects = section.controls.filter((c: ControlDescriptor) => c.type === 'select');
   // One track width for every knob of the section: the widest label decides, so the rows are columns too.
-  const knobTrack = Math.max(...knobs.map((c) => knobCellWidth(c.label)), 0);
+  const longestLabel = knobs.reduce((a, c) => (c.label.length > a.length ? c.label : a), '');
 
   return (
     <div
@@ -258,8 +258,8 @@ const DOMSynthSection: React.FC<SectionProps> = ({ section, flexBasis, getValue,
       {/* Knobs + sliders — auto-sized columns, centered so they don't stretch */}
       {knobs.length > 0 && (
         <div
-          className="grid justify-center justify-items-center gap-2"
-          style={{ gridTemplateColumns: `repeat(auto-fill, ${knobTrack}px)` }}
+          className={`grid justify-center justify-items-center gap-2 ${KNOB_GRID_FONT}`}
+          style={{ gridTemplateColumns: `repeat(auto-fill, ${knobCellCss(longestLabel)})` }}
         >
           {knobs.map((ctrl: ControlDescriptor) => (
             <DOMSynthControl
@@ -331,7 +331,7 @@ const DOMSynthControl: React.FC<ControlProps> = ({ descriptor, value, onChange, 
     case 'knob': {
       const numVal = typeof value === 'number' ? value : (descriptor.defaultValue ?? 0.5);
       return (
-        <div className="flex flex-col items-center" style={{ minWidth: knobCellWidth(descriptor.label) }}>
+        <div className="flex flex-col items-center" style={{ minWidth: knobCellCss(descriptor.label) }}>
           <Knob
             value={numVal}
             min={descriptor.min ?? 0}

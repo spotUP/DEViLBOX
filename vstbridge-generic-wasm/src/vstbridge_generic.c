@@ -15,7 +15,7 @@
  * - More spacing between groups (12px instead of 4px)
  * - Group headers use accent color with semi-transparent fill
  * - Subtle gradient header bar
- * - 3 knobs per row (larger cells fit fewer per row)
+ * - Knob cells as wide as the longest label of their group, as many per row as fit
  * - Modern-style section labels
  * - No subtitle bar (cleaner look)
  * - 128 max params (vs 64 for MAME)
@@ -47,7 +47,8 @@ EM_JS(void, js_on_param_change, (int param_index, float value), {
 #define GROUP_PAD     12   /* Padding between groups */
 #define GROUP_INNER   6    /* Inner padding within group box */
 #define KNOB_R        14   /* Knob radius (larger than MAME's 12) */
-#define KNOB_CELL_W   52   /* Width per knob cell */
+#define KNOB_CELL_W   52   /* Least width per knob cell */
+#define LABEL_GAP     10   /* Clear pixels between two knob labels */
 #define KNOB_CELL_H   52   /* Height per knob cell (knob + label + value) */
 #define SELECT_H      12   /* Dropdown height */
 #define TOGGLE_H      10   /* Checkbox height */
@@ -80,6 +81,7 @@ typedef struct {
     int param_count;
     /* Layout (computed) */
     int x, y, w, h;
+    int knob_cell_w, knobs_per_row;
 } Group;
 
 /* ── State ─────────────────────────────────────────────────────────────── */
@@ -246,17 +248,25 @@ static void compute_layout(void) {
     int cur_x = GROUP_PAD;
     int cur_y = HEADER_H + GROUP_PAD;
     int col = 0;
-    int max_cols = 2;  /* Groups per row */
+    int row_h = 0;     /* Tallest group of the current row */
+    int max_cols = g_group_count > 1 ? 2 : 1;  /* Groups per row */
 
     for (int gi = 0; gi < g_group_count; gi++) {
         Group *grp = &g_groups[gi];
 
         /* Count param types for sizing */
         int knob_count = 0, select_count = 0, toggle_count = 0;
+        int cell_w = KNOB_CELL_W;
         for (int i = 0; i < g_param_count; i++) {
             if (g_params[i].group_index == gi) {
                 switch (g_params[i].type) {
-                    case 0: knob_count++;   break;
+                    case 0: {
+                        /* Labels are one line: the longest one sets the cell, so no label runs into its neighbour */
+                        int need = hwui_text_width(g_params[i].label) + LABEL_GAP;
+                        if (need > cell_w) cell_w = need;
+                        knob_count++;
+                        break;
+                    }
                     case 1: select_count++; break;
                     case 2: toggle_count++; break;
                 }
@@ -264,7 +274,9 @@ static void compute_layout(void) {
         }
 
         /* Calculate group box dimensions */
-        int knobs_per_row = 3;
+        int grp_w = (SCREEN_W - GROUP_PAD * (max_cols + 1)) / max_cols;
+        int knobs_per_row = (grp_w - GROUP_INNER * 2) / cell_w;
+        if (knobs_per_row < 1) knobs_per_row = 1;
         int knob_rows = (knob_count + knobs_per_row - 1) / knobs_per_row;
 
         int content_h = 0;
@@ -272,7 +284,6 @@ static void compute_layout(void) {
         content_h += select_count * (SELECT_H + 4);
         content_h += toggle_count * (TOGGLE_H + 4);
 
-        int grp_w = (SCREEN_W - GROUP_PAD * 3) / max_cols;
         int grp_h = HWUI_FONT_H + 8 + GROUP_INNER * 2 + content_h;
         if (grp_h < 36) grp_h = 36;
 
@@ -280,12 +291,16 @@ static void compute_layout(void) {
         grp->y = cur_y;
         grp->w = grp_w;
         grp->h = grp_h;
+        grp->knob_cell_w = cell_w;
+        grp->knobs_per_row = knobs_per_row;
+        if (grp_h > row_h) row_h = grp_h;
 
         col++;
         if (col >= max_cols) {
             col = 0;
             cur_x = GROUP_PAD;
-            cur_y += grp_h + GROUP_PAD;
+            cur_y += row_h + GROUP_PAD;
+            row_h = 0;
         } else {
             cur_x += grp_w + GROUP_PAD;
         }
@@ -337,7 +352,7 @@ static void render(void) {
     for (int i = 0; i < SCREEN_W * SCREEN_H; i++)
         g_fb[i] = VB_BG_COLOR;
 
-    hwui_frame_begin(g_mouse_x, g_mouse_y + g_scroll_y, g_mouse_down);
+    hwui_frame_begin(g_mouse_x, g_mouse_y, g_mouse_down);
 
     /* Header bar with gradient */
     for (int row = 0; row < HEADER_H; row++) {
@@ -370,7 +385,6 @@ static void render(void) {
         int inner_w = grp->w - GROUP_INNER * 2;
 
         int knob_col = 0;
-        int knobs_per_row = 3;
         int knob_x_start = inner_x;
         int cur_ky = inner_y;
 
@@ -380,28 +394,30 @@ static void render(void) {
 
             switch (p->type) {
             case 0: { /* Knob */
-                int kx = knob_x_start + knob_col * KNOB_CELL_W;
+                int kx = knob_x_start + knob_col * grp->knob_cell_w;
+                /* hwui_knob snaps to whole numbers over a whole-number range: a 0..1 knob had two positions */
+                float knob_max = p->step >= 1.0f ? p->max_val : p->max_val + (p->max_val - p->min_val) * 1e-4f;
                 float new_val = p->value;
                 int changed = hwui_knob(g_fb, SCREEN_W,
-                    kx + (KNOB_CELL_W - KNOB_R * 2) / 2, cur_ky,
-                    KNOB_R, p->value, p->min_val, p->max_val, p->label,
-                    g_accent_color, g_mouse_x, g_mouse_y + g_scroll_y,
+                    kx + (grp->knob_cell_w - KNOB_R * 2) / 2, cur_ky,
+                    KNOB_R, p->value, p->min_val, knob_max, p->label,
+                    g_accent_color, g_mouse_x, g_mouse_y,
                     g_mouse_down, &new_val);
 
                 if (changed) {
                     /* Apply step rounding */
                     if (p->step > 0) {
                         new_val = p->min_val + roundf((new_val - p->min_val) / p->step) * p->step;
-                        if (new_val > p->max_val) new_val = p->max_val;
-                        if (new_val < p->min_val) new_val = p->min_val;
                     }
+                    if (new_val > p->max_val) new_val = p->max_val;
+                    if (new_val < p->min_val) new_val = p->min_val;
                     p->value = new_val;
                     js_on_param_change(pi, new_val);
                     g_dirty = 1;
                 }
 
                 knob_col++;
-                if (knob_col >= knobs_per_row) {
+                if (knob_col >= grp->knobs_per_row) {
                     knob_col = 0;
                     cur_ky += KNOB_CELL_H;
                 }
@@ -441,7 +457,7 @@ static void render(void) {
                 int changed = hwui_dropdown(g_fb, SCREEN_W,
                     dropdown_x, cur_ky, dropdown_w,
                     opt_labels, p->option_count, sel_idx,
-                    g_mouse_x, g_mouse_y + g_scroll_y, g_mouse_down,
+                    g_mouse_x, g_mouse_y, g_mouse_down,
                     &new_sel);
 
                 if (changed && new_sel >= 0 && new_sel < p->option_count) {
@@ -464,7 +480,7 @@ static void render(void) {
                 int checked = (p->value >= 0.5f) ? 1 : 0;
                 int toggled = hwui_checkbox(g_fb, SCREEN_W,
                     inner_x, cur_ky, p->label, checked,
-                    g_mouse_x, g_mouse_y + g_scroll_y, g_mouse_down);
+                    g_mouse_x, g_mouse_y, g_mouse_down);
 
                 if (toggled) {
                     p->value = checked ? 0.0f : 1.0f;

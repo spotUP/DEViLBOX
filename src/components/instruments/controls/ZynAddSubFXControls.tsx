@@ -80,9 +80,9 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
   const merged = { ...DEFAULT_ZYNADDSUBFX, ...config } as Required<ZynAddSubFXConfig>;
 
   return (
-    <div className="synth-controls-flow grid grid-cols-4 gap-2 p-2 overflow-y-auto text-xs">
-      {/* Tab Bar */}
-      <div className="flex gap-1 border-b border-dark-borderLight pb-1">
+    <div className="flex flex-col gap-2 p-2 overflow-y-auto text-xs">
+      {/* Tab Bar: a row of its own. Inside the card flow it got one column, and the buttons ran over the tab beside it. */}
+      <div className="flex flex-wrap gap-1 border-b border-dark-borderLight pb-1">
         {TAB_NAMES.map((name, i) => (
           <Button variant="danger" size="sm"
             key={name}
@@ -123,7 +123,7 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
               <Knob label="Octave" value={merged.addOctave} min={-4} max={4} defaultValue={0}
                 onChange={(v) => updateParam('addOctave', Math.round(v))} color="var(--color-error)" />
             </div>
-            <div className="flex flex-col gap-2">
+            <div className="synth-controls-flow flex flex-col gap-2">
               <VoiceControls index={0} waveKey="addVoice1Wave" volKey="addVoice1Volume"
                 detuneKey="addVoice1Detune" merged={merged} update={updateParam} />
               <VoiceControls index={1} waveKey="addVoice2Wave" volKey="addVoice2Volume"
@@ -164,13 +164,13 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
           <div className="flex flex-wrap gap-4 mb-3">
             <Knob label="Bandwidth" value={merged.subBandwidth} min={0} max={1} defaultValue={0.5}
               onChange={(v) => updateParam('subBandwidth', v)} color="var(--color-error)" />
-            <Knob label="BW Scale" value={merged.subBandwidthScale} min={0} max={1} defaultValue={0.5}
+            <Knob label="Bandwidth Scale" value={merged.subBandwidthScale} min={0} max={1} defaultValue={0.5}
               onChange={(v) => updateParam('subBandwidthScale', v)} color="var(--color-error)" />
             <Knob label="Filter Stages" value={merged.subNumHarmonics} min={1} max={5} step={1} defaultValue={5}
               onChange={(v) => updateParam('subNumHarmonics', Math.round(v))} color="var(--color-error)" />
           </div>
           <div className="flex flex-col gap-1 mb-2">
-            <span className="text-[10px] text-text-muted">Mag Type</span>
+            <span className="text-[10px] text-text-muted">Magnitude Type</span>
             <SegmentButton labels={MAG_LABELS} value={merged.subMagType}
               onChange={(v) => updateParam('subMagType', v)} />
           </div>
@@ -211,12 +211,12 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
           <div className="flex flex-wrap gap-4 mb-3">
             <Knob label="Bandwidth" value={merged.padBandwidth} min={0} max={1} defaultValue={0.5}
               onChange={(v) => updateParam('padBandwidth', v)} color="var(--color-error)" />
-            <Knob label="BW Scale" value={merged.padBandwidthScale} min={0} max={1} defaultValue={0.5}
+            <Knob label="Bandwidth Scale" value={merged.padBandwidthScale} min={0} max={1} defaultValue={0.5}
               onChange={(v) => updateParam('padBandwidthScale', v)} color="var(--color-error)" />
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-[10px] text-text-muted">Quality</span>
-            <SegmentButton labels={['Low', 'Med', 'High', 'Ultra']} value={merged.padQuality}
+            <SegmentButton labels={['Low', 'Medium', 'High', 'Ultra']} value={merged.padQuality}
               onChange={(v) => updateParam('padQuality', v)} />
           </div>
         </div>
@@ -224,7 +224,7 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
 
       {/* TAB: Filter & Envelope */}
       {activeTab === 3 && (
-        <div className="flex flex-col gap-3">
+        <div className="synth-controls-flow flex flex-col gap-3">
           <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-error/20">
             <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-error">Filter</h3>
             <div className="flex flex-col gap-1 mb-3">
@@ -235,13 +235,13 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
             <div className="flex flex-wrap gap-4">
               <Knob label="Cutoff" value={merged.filterCutoff} min={0} max={1} defaultValue={0.8}
                 onChange={(v) => updateParam('filterCutoff', v)} color="var(--color-error)" />
-              <Knob label="Reso" value={merged.filterResonance} min={0} max={1} defaultValue={0.2}
+              <Knob label="Resonance" value={merged.filterResonance} min={0} max={1} defaultValue={0.2}
                 onChange={(v) => updateParam('filterResonance', v)} color="var(--color-error)" />
-              <Knob label="Env Amt" value={merged.filterEnvAmount} min={0} max={1} defaultValue={0}
+              <Knob label="Envelope Amount" value={merged.filterEnvAmount} min={0} max={1} defaultValue={0}
                 onChange={(v) => updateParam('filterEnvAmount', v)} color="var(--color-error)" />
               <Knob label="Velocity" value={merged.filterVelocity} min={0} max={1} defaultValue={0.5}
                 onChange={(v) => updateParam('filterVelocity', v)} color="var(--color-error)" />
-              <Knob label="Key Trk" value={merged.filterKeyTrack} min={0} max={1} defaultValue={0.5}
+              <Knob label="Key Tracking" value={merged.filterKeyTrack} min={0} max={1} defaultValue={0.5}
                 onChange={(v) => updateParam('filterKeyTrack', v)} color="var(--color-error)" />
             </div>
           </div>
@@ -276,7 +276,7 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
 
       {/* TAB: Effects */}
       {activeTab === 4 && (
-        <div className="flex flex-col gap-3">
+        <div className="synth-controls-flow flex flex-col gap-3">
           <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-error/20">
             <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-error">Reverb</h3>
             <div className="flex flex-wrap gap-4 justify-center">

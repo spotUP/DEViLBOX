@@ -13,6 +13,7 @@
 import React, { useRef, useEffect, useMemo, useCallback } from 'react';
 import { SDLHardwareWrapper, type SDLModule } from './SDLHardwareWrapper';
 import type { SynthType } from '@typedefs/instrument';
+import { getSynthLayout } from '@/constants/synthLayouts';
 
 /* ── Props ─────────────────────────────────────────────────────────────── */
 
@@ -89,17 +90,48 @@ const SYNTH_INFO: Record<string, { name: string; color: [number, number, number]
 
 /* ── Buffer Builders ───────────────────────────────────────────────────── */
 
+/** Config keys that name something else than what the engine does with them: the names of the other Zyn panels. */
+const LABELS: Record<string, string> = {
+  subNumHarmonics: 'Sub Filter Stages',
+  reverbSize: 'Reverb Preset',
+  chorusWet: 'Chorus Type',
+  chorusRate: 'Chorus Preset',
+  distortionWet: 'Distortion Type',
+  distortionDrive: 'Distortion Preset',
+};
+
+/** Range and step of every control in the synth's panel layout. A key without one is a 0..1 knob. */
+function controlRanges(synthType: string): Map<string, { min: number; max: number; step: number }> {
+  const layout = getSynthLayout(synthType);
+  const sections = [...(layout?.sections ?? []), ...(layout?.tabs?.flatMap((t) => t.sections) ?? [])];
+  const ranges = new Map<string, { min: number; max: number; step: number }>();
+  for (const c of sections.flatMap((s) => s.controls)) {
+    if (c.type === 'knob') ranges.set(c.key, { min: c.min ?? 0, max: c.max ?? 1, step: c.step ?? 0 });
+    else if (c.type === 'slider') ranges.set(c.key, { min: c.min ?? 0, max: c.max ?? 1, step: 0 });
+    else if (c.type === 'toggle') ranges.set(c.key, { min: 0, max: 1, step: 1 });
+    else if (c.type === 'select') {
+      const values = c.options.map((o) => Number(o.value));
+      if (values.length < 2 || values.some(Number.isNaN)) continue;
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      ranges.set(c.key, { min, max, step: (max - min) / (values.length - 1) });
+    }
+  }
+  return ranges;
+}
+
 /**
  * Build init buffer from parameter keys + current values.
  * Same binary protocol as MAME Generic init buffer.
  * All parameters are treated as knobs by default (type 0).
  */
-function buildInitBuffer(
+export function buildInitBuffer(
   synthType: string,
   parameters: Record<string, number>,
 ): Uint8Array {
   const info = SYNTH_INFO[synthType] ?? { name: synthType, color: [68, 187, 187] };
   const paramKeys = Object.keys(parameters);
+  const ranges = controlRanges(synthType);
 
   /* Estimate buffer size (generous upper bound) */
   const bufSize = 256 + paramKeys.length * 128;
@@ -131,10 +163,11 @@ function buildInitBuffer(
     buf[pos++] = 0;
 
     /* Label: format key name (camelCase/snake_case -> Title Case) */
-    const label = key
+    const label = LABELS[key] ?? key
       .replace(/_/g, ' ')
       .replace(/([a-z])([A-Z])/g, '$1 $2')
-      .replace(/\b\w/g, (c) => c.toUpperCase());
+      .replace(/\b\w/g, (c) => c.toUpperCase())
+      .slice(0, 31); /* the module's label buffer */
     const labelBytes = new TextEncoder().encode(label);
     buf[pos++] = labelBytes.length;
     buf.set(labelBytes, pos);
@@ -149,9 +182,10 @@ function buildInitBuffer(
 
     /* min, max, step, value (float32 LE) */
     const dv = new DataView(buf.buffer, buf.byteOffset + pos, 16);
-    dv.setFloat32(0, 0, true);     /* min */
-    dv.setFloat32(4, 1, true);     /* max */
-    dv.setFloat32(8, 0.01, true);  /* step */
+    const range = ranges.get(key) ?? { min: 0, max: 1, step: 0.01 };
+    dv.setFloat32(0, range.min, true);
+    dv.setFloat32(4, range.max, true);
+    dv.setFloat32(8, range.step, true);
     dv.setFloat32(12, val, true);  /* value */
     pos += 16;
 
