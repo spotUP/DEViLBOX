@@ -238,7 +238,15 @@ const EFFECT_SLOT_KEYS = ['', '2', '3', '4', '5', '6', '7', '8'] as const;
  * writes - through the same `furnaceRowToTrackerCell` the importer uses, and
  * the channel is marked. Channels already marked are left alone (an imported
  * song costs one check per channel). A pattern no song position shows has no
- * native rows to read and keeps its cells. Mutates `patterns`; call before
+ * native rows to read and keeps its cells.
+ *
+ * Volumes too: a chip missing from the volume table counted as 0-127 (the VRC7
+ * until 2026-12-25), so a song saved then shows volume 15 of 15 as 0x18. A cell
+ * that holds exactly that reading of its native volume gets the chip's own scale.
+ * A native volume above the maximum came from an edit on the old scale: its cell
+ * already shows what was typed, and the next edit of the cell writes it right.
+ *
+ * Mutates `patterns`; call before
  * they enter the store.
  */
 export function upgradeFurnaceEffectNotation(
@@ -253,11 +261,18 @@ export function upgradeFurnaceEffectNotation(
     const pos = songPositions.indexOf(p);
     if (pos < 0) return;
     pattern.channels.forEach((channel, ch) => {
-      if (channel.channelMeta?.effectNotation === 'furnace') return;
       const pool = sub.channels[ch]?.patterns;
       const pat = sub.orders[ch]?.[pos];
       if (!pool || typeof pool.get !== 'function' || pat === undefined) return;
       const nativeRows = pool.get(pat)?.rows ?? [];
+      const volMax = furnaceChannelVolMax(native, ch);
+      if (volMax < 127) {
+        nativeRows.forEach((nat, r) => {
+          const cell = channel.rows[r];
+          if (cell && nat && nat.vol > 0 && nat.vol <= volMax && cell.volume === furnaceVolToXM(nat.vol)) cell.volume = furnaceVolToXM(nat.vol, volMax);
+        });
+      }
+      if (channel.channelMeta?.effectNotation === 'furnace') return;
       channel.rows.forEach((cell, r) => {
         const shown = furnaceRowToTrackerCell(nativeRows[r] ?? { note: -1, ins: -1, vol: -1, effects: [] });
         const dst = cell as unknown as Record<string, number | undefined>;

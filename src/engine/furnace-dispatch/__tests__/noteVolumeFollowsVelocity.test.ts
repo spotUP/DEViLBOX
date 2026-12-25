@@ -100,7 +100,7 @@ describe('volume command of a level', () => {
   it('is the chip maximum at full level, 0 at none, and never falls as the level rises', () => {
     for (const platform of new Set(Object.values(SYNTH_TO_DISPATCH))) {
       for (let chan = 0; chan < 17; chan++) {
-        const max = platform === P.VRC7 ? 15 : maxVolumeOfChannel(platform, chan);
+        const max = maxVolumeOfChannel(platform, chan);
         expect([volumeOfLevel(platform, chan, 1), volumeOfLevel(platform, chan, 0)]).toEqual([max, 0]);
         const steps = Array.from({ length: 101 }, (_, i) => volumeOfLevel(platform, chan, i / 100));
         expect(steps).toEqual([...steps].sort((a, b) => a - b));

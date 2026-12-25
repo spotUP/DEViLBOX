@@ -13,7 +13,7 @@
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import {
-  furnaceNoteToXM, xmNoteToFurnace, furnaceRowToTrackerCell, applyEditorCellEdit, furnaceChannelVolMax,
+  furnaceNoteToXM, xmNoteToFurnace, furnaceRowToTrackerCell, applyEditorCellEdit, furnaceChannelVolMax, upgradeFurnaceEffectNotation,
 } from '../furnaceEditorCells';
 import { getNoteTable, noteGlyphs } from '@engine/renderer/TrackerGLRenderer';
 import type { FurnaceNativeData, FurnaceRow } from '@/types/tracker';
@@ -134,6 +134,44 @@ describe('AY volume is 0-15, not 0-127', () => {
   });
 });
 
+describe('VRC7 volume is 0-15, not 0-127', () => {
+  const vrc7 = (vol: number) => ({
+    activeSubsong: 0, chipIds: [48], systemChans: [6],
+    subsongs: [{ patLen: 1, ordersLen: 1, orders: Array.from({ length: 6 }, () => [0]),
+      channels: Array.from({ length: 6 }, () => ({ name: 'FM', effectCols: 1, patterns: new Map([[0, { rows: [row({ note: 48, vol })] }]]) })) }],
+  }) as unknown as FurnaceNativeData;
+
+  it('writes an edited volume into the four bits of the chip', () => {
+    const native = vrc7(3);
+    const edited = [0x50, 0x30, 0x20].map((volume) => {
+      applyEditorCellEdit(native, [0], 0, 0, 0, { volume });
+      return native.subsongs[0].channels[0].patterns.get(0)!.rows[0].vol;
+    });
+    expect(edited).toEqual([15, 8, 4]); // were 127, 64, 32: all past the chip's maximum
+  });
+
+  it('shows a song saved with the old scale on the chip\'s scale, once', () => {
+    const native = vrc7(15);
+    const cell = { ...furnaceRowToTrackerCell(row({ note: 48, vol: 15 })) };
+    expect(cell.volume).toBe(0x18);
+    const patterns = [{ channels: [{ rows: [cell], channelMeta: { importedFromMOD: false, effectNotation: 'furnace' as const } }] }];
+    upgradeFurnaceEffectNotation(patterns, [0], native);
+    expect(cell.volume).toBe(0x50);
+    upgradeFurnaceEffectNotation(patterns, [0], native);
+    expect(cell.volume).toBe(0x50);
+    expect(applyEditorCellEdit(native, [0], 0, 0, 0, cell)).toEqual([]);
+  });
+
+  it('keeps a half volume typed on the old scale, and the next edit of its cell writes it right', () => {
+    const native = vrc7(64);
+    const cell = { ...furnaceRowToTrackerCell(row({ note: 48, vol: 64 })) };
+    upgradeFurnaceEffectNotation([{ channels: [{ rows: [cell] }] }], [0], native);
+    expect(cell.volume).toBe(0x30);
+    applyEditorCellEdit(native, [0], 0, 0, 0, cell);
+    expect(native.subsongs[0].channels[0].patterns.get(0)!.rows[0].vol).toBe(8);
+  });
+});
+
 describe('through the real loader and replayer', { timeout: 60000 }, () => {
   beforeAll(async () => {
     installFurnaceFileOpsWasm();
@@ -160,5 +198,21 @@ describe('through the real loader and replayer', { timeout: 60000 }, () => {
     const native = useFormatStore.getState().furnaceNative!;
     const first = native.subsongs[0].orders[0][0];
     expect(native.subsongs[0].channels[0].patterns.get(first)!.rows[0].note).toBe(57);
+  });
+
+  it('shows the VRC7 of Byte-Sized Bop at its real volumes and gives every volume back', async () => {
+    const { parseFurnaceFile } = await import('../parsers/FurnaceToSong');
+    const s = await parseFurnaceFile(readSong('furnace/nes/Byte-Sized Bop.fur'), 'Byte-Sized Bop.fur');
+    const native = s.furnaceNative!;
+    const volumes = () => native.subsongs[0].channels.map((c) => [...c.patterns].map(([p, d]) => [p, ...d.rows.map((r) => r?.vol ?? -1)]));
+    const before = JSON.stringify(volumes());
+    const shown = new Set<number>();
+    s.patterns.forEach((p, pi) => p.channels.forEach((c, ch) => c.rows.forEach((cell, r) => {
+      if (ch >= 5 && cell.volume) shown.add(cell.volume);
+      applyEditorCellEdit(native, s.songPositions, pi, ch, r, { volume: cell.volume });
+    })));
+    console.log(`[vrc7] volumes shown: ${[...shown].sort((x, y) => x - y).map((v) => v - 0x10).join(' ')} of 64`);
+    expect(Math.max(...shown)).toBeGreaterThan(0x40); // the old scale ended at 0x18
+    expect(JSON.stringify(volumes())).toBe(before);
   });
 });

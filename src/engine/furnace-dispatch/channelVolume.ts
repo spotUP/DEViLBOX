@@ -18,9 +18,11 @@ export const PLATFORM_VOL_MAX: Record<number, number> = {
   [FurnaceDispatchPlatform.GB]: 15,
   [FurnaceDispatchPlatform.SMS]: 15,
   [FurnaceDispatchPlatform.NES]: 15,
+  [FurnaceDispatchPlatform._5E01]: 15,
   [FurnaceDispatchPlatform.AY]: 15,
   [FurnaceDispatchPlatform.C64_6581]: 15,
   [FurnaceDispatchPlatform.C64_8580]: 15,
+  [FurnaceDispatchPlatform.C64_PCM]: 15,
   [FurnaceDispatchPlatform.SAA1099]: 15,
   [FurnaceDispatchPlatform.SCC]: 15,
   [FurnaceDispatchPlatform.SCC_PLUS]: 15,
@@ -33,6 +35,8 @@ export const PLATFORM_VOL_MAX: Record<number, number> = {
   [FurnaceDispatchPlatform.VBOY]: 15,
   [FurnaceDispatchPlatform.N163]: 15,
   [FurnaceDispatchPlatform.OPLL]: 15,
+  [FurnaceDispatchPlatform.OPLL_DRUMS]: 15,
+  [FurnaceDispatchPlatform.VRC7]: 15,
   [FurnaceDispatchPlatform.T6W28]: 15,
   [FurnaceDispatchPlatform.NAMCO]: 15,
   [FurnaceDispatchPlatform.NAMCO_15XX]: 15,
@@ -176,20 +180,12 @@ const DB_PER_STEP: ReadonlyMap<number, StepsByMaximum> = new Map<number, StepsBy
 ]);
 
 /**
- * Volume maximum of a chip channel for live notes. The VRC7 has the 4-bit register of the OPLL (opll.cpp GET_VOLMAX);
- * maxVolumeOfChannel says 127, and the exporters keep that number so that their files do not change.
- */
-export function liveVolumeMaxOfChannel(platform: number, chan: number): number {
-  return platform === P.VRC7 ? 15 : maxVolumeOfChannel(platform, chan);
-}
-
-/**
  * The volume command for a 0-1 level (note velocity, cell volume) of an instrument played live, so that the level is an
  * amplitude on every chip: 0.8 is 2 dB down, also where one register step is a fixed number of decibels.
  * Imported songs and exports keep register volumes and never come through here.
  */
 export function volumeOfLevel(platform: number, chan: number, level: number): number {
-  const max = liveVolumeMaxOfChannel(platform, chan);
+  const max = maxVolumeOfChannel(platform, chan);
   const v = Math.max(0, Math.min(1, level));
   const step = DB_PER_STEP.get(platform)?.[max];
   if (step === undefined || v === 0) return Math.round(v * max);

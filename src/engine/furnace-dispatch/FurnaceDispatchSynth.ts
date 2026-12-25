@@ -9,7 +9,7 @@ import { withSsgDefaultMacros, placeUserSample, placeUserSampleKit, isOpnbChipTy
 import { placeOwnWaves } from './ownWaves';
 import { livePreviewChannel } from './chipChannel';
 import { chipKeyPlatform } from './chipKey';
-import { liveVolumeMaxOfChannel, maxVolumeOfChannel, volumeOfLevel } from './channelVolume';
+import { maxVolumeOfChannel, volumeOfLevel } from './channelVolume';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import {
@@ -1408,7 +1408,7 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
 
   /** Volume maximum of one chip channel (what a VOLUME command accepts). */
   chipVolumeMax(chan: number): number {
-    return liveVolumeMaxOfChannel(this.platformType, chan);
+    return maxVolumeOfChannel(this.platformType, chan);
   }
 
   /** The volume command one chip channel gets for a 0-1 level (the scale triggerAttack uses). */
