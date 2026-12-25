@@ -19,8 +19,7 @@ import type { EffectConfig } from '@typedefs/instrument';
 import { CURRENT_SCHEMA, MIN_LOADABLE_SCHEMA, migrateSavedProject } from '@/lib/persistence/migrations';
 import { hasNativeEngineData, type SerializedCompanionFiles } from '@/lib/export/exporters';
 import { openSavedSong } from '@/lib/song/openSong';
-import { reopenSavedSong, savedSongToApply, savedSongToJson } from '@/lib/song/savedSong';
-import { setRestoredEditsPending } from '@/lib/song/gridBaseline';
+import { reopenSavedSong, savedSongToJson } from '@/lib/song/savedSong';
 import { snapshotSong } from '@/lib/song/snapshotSong';
 import { decideSnapshot, keysToDrop, MAX_REPLACED_REVISIONS, newestFirst, songFingerprint } from '@/lib/song/songRevisions';
 import { compressProject } from '@/lib/projectCompression';
@@ -506,21 +505,14 @@ export async function applySavedProject(project: SavedProject, opts?: { fromReco
   // edited cells, instruments, mixer and the rest of the project come from the
   // save (restoreFromStoredBytes.ts says when it keeps the saved song instead).
   // The re-decode runs inside the open, after the outgoing song is unloaded.
-  let redecoded = false;
   await openSavedSong({
     name: project.metadata?.name || 'saved project',
     source: opts?.fromRecovery ? 'recovery' : 'project',
     silent: opts?.silent,
     atBoot: opts?.atBoot,
-    song: async () => {
-      const restored = await reopenSavedSong(project);
-      redecoded = restored.redecoded;
-      return restored.song;
-    },
+    song: () => reopenSavedSong(project),
   });
   setOpenedShare(project.openedFromShare);
-  // The engine plays the stored (original) bytes: its first start sends the edited cells again.
-  if (redecoded) setRestoredEditsPending(true);
 
   // Recovery restore must stay never-saved + dirty so the scheduler re-arms;
   // the default (explicit-slot) load marks saved. Decision is the pure
@@ -664,7 +656,7 @@ export async function loadProjectFromObject(data: unknown): Promise<boolean> {
   try {
     const project = data as SavedProject;
     if (!prepareSavedProject(project, 'reject')) return false;
-    await openSavedSong({ name: project.metadata?.name || 'project', source: 'project', song: () => savedSongToApply(project) });
+    await openSavedSong({ name: project.metadata?.name || 'project', source: 'project', song: () => reopenSavedSong(project) });
     useProjectStore.getState().markAsSaved();
     return true;
   } catch (err) {
@@ -727,7 +719,7 @@ export async function loadLocalRevision(key: number, kind: LocalRevision['kind']
   try {
     const project = await (kind === 'replaced' ? idbGetReplaced(key) : idbGetRevision(key));
     if (!project || !prepareSavedProject(project, 'accept')) return false;
-    await openSavedSong({ name: project.metadata?.name || 'revision', source: 'revision', song: () => savedSongToApply(project) });
+    await openSavedSong({ name: project.metadata?.name || 'revision', source: 'revision', song: () => reopenSavedSong(project) });
     setOpenedShare(project.openedFromShare);
     useProjectStore.getState().markAsSaved();
     // Restoring user's own revision — auto-save is safe

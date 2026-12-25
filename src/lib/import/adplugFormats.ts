@@ -12,3 +12,11 @@ const ADPLUG_WASM_EXTS = /\.(adl|agd|a2m|a2t|amd|bam|bmf|cff|cmf|d00|dfm|dmo|dro
 export function isAdPlugWasmFormat(filename: string): boolean {
   return ADPLUG_WASM_EXTS.test(filename);
 }
+
+/**
+ * Files by the names AdPlug's shared module player (CmodPlayer) plays (adplug.cpp): their grid is decoded from the file, never captured. Faust Music
+ * Creator shares .sng with other formats and is told by its header.
+ */
+export function isAdPlugModulePlayerFile(bytes: Uint8Array, filename: string): boolean {
+  return /\.(a2m|amd|xms|cff|dfm|dtm|mad|mtr|sa2|sat)$/i.test(filename) || String.fromCharCode(...bytes.subarray(0, 4)) === 'FMC!';
+}

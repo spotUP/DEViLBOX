@@ -28,6 +28,7 @@ import { restoreEmbeddedUserSoundFonts } from '@engine/fluidsynth/userSoundFonts
 import type { TrackerFormat, TrackerSong } from '@/engine/TrackerReplayer';
 import { decompressProject } from '@/lib/projectCompression';
 import type { SongToApply, ProjectExtras } from './applySong';
+import type { ModuleParse } from './restoreFromStoredBytes';
 import { readPadSetup, type PadSetup } from '@/lib/automation/padLanes';
 import type { GridBaseline } from './gridBaseline';
 import type { LauncherScene } from '@/lib/launcher/clipLauncher';
@@ -193,11 +194,11 @@ export function savedSongToApply(data: SavedSongFields): SongToApply {
 }
 
 /** A .dbx as a DJ deck reads it (pattern view, tempo, length); the tracker's stores stay as they are. */
-export function savedSongAsTrackerSong(bytes: ArrayBuffer, filename: string): TrackerSong {
+export async function savedSongAsTrackerSong(bytes: ArrayBuffer, filename: string, parse: ModuleParse): Promise<TrackerSong> {
   let data: SavedSongFields;
   try { data = JSON.parse(decompressProject(bytes)); } catch { throw new Error(`${filename} is not a DEViLBOX song`); }
   if (!Array.isArray(data?.patterns) || data.patterns.length === 0 || !Array.isArray(data.instruments)) throw new Error(`${filename} is not a DEViLBOX song`);
-  const { patterns, instruments, order, bpm, speed, metadata, engine } = savedSongToApply(data);
+  const { patterns, instruments, order, bpm, speed, metadata, engine } = await reopenSavedSong(data, parse);
   const imported = patterns[0].importMetadata;
   const songPositions = order.length > 0 ? order : patterns.map((_, i) => i);
   return {
@@ -228,15 +229,15 @@ function withSampleBytes(inst: InstrumentConfig): InstrumentConfig {
 /**
  * A saved project as it is opened: the stored module bytes are decoded again by today's decoder and the edits come from the
  * save (restoreFromStoredBytes says when it keeps the saved song). JSON holds no functions, so without this step the
- * song has no cell layout and cannot be exported to its own format. `redecoded`: call setRestoredEditsPending(true)
- * after the apply, the engine plays the stored bytes.
+ * song has no cell layout and cannot be exported to its own format. Every opener of a saved song goes through here.
+ * `parse`: for a reader beside the open song (a DJ deck, the share review), which must not decode on the tracker's engines.
  */
-export async function reopenSavedSong(data: SavedSongFields): Promise<{ song: SongToApply; redecoded: boolean }> {
+export async function reopenSavedSong(data: SavedSongFields, parse?: ModuleParse): Promise<SongToApply> {
   const { restoreFromStoredBytes } = await import('./restoreFromStoredBytes');
-  const restored = await restoreFromStoredBytes(savedSongToApply(data), data.gridBaseline, undefined, data.gridBaselineExtra);
+  const restored = await restoreFromStoredBytes(savedSongToApply(data), data.gridBaseline, parse, data.gridBaselineExtra);
   console.log(`[restore] ${restored.redecoded ? 're-decoded from the stored module bytes' : `kept as saved (${restored.reason})`}`);
   return {
-    song: { ...restored.song, gridBaseline: restored.baseline, gridBaselineExtra: restored.baselineExtra, instrumentsEdited: data.instrumentsEdited },
-    redecoded: restored.redecoded,
+    ...restored.song, gridBaseline: restored.baseline, gridBaselineExtra: restored.baselineExtra,
+    instrumentsEdited: data.instrumentsEdited, restoredEditsPending: restored.redecoded,
   };
 }

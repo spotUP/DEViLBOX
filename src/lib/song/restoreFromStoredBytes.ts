@@ -28,9 +28,10 @@
  *    functions, is never saved, and a song kept as saved came back without it,
  *    so share / native export called it "not loaded from a ProTracker module";
  *  - no baseline (saved before baselines existed: every edit would be
- *    indistinguishable from the old decoder's output);
- *  - several UADE subsongs (the played subsong is not saved; the engines that do save it - nuade, the
- *    EaglePlayer runner - are re-decoded and handed their saved subsong back, see CARRIED_START_FIELDS);
+ *    indistinguishable from the old decoder's output). A song of AdPlug's module player is the exception: both the old
+ *    and today's grid follow from its file (adplugEffects.ts), which also gives it a baseline;
+ *  - several UADE subsongs in a project saved before 2026-12-25, which does not hold the played one (uadeEditableCurrentSubsong);
+ *  - a klystrack song: its engine reads the file again itself and gets the saved edits (applyKlysSongData);
  *  - the grid no longer lines up with the baseline or the fresh decode
  *    (patterns added, resized, or the new decoder reads another shape);
  *  - the parse fails.
@@ -43,9 +44,11 @@ import { FILE_DATA_FIELDS } from '@/engine/formatFileDataFields';
 import { WASM_ENGINES } from '@/engine/replayer/wasmEngineRegistry';
 import { base64ToBuffer } from '@/lib/export/exporters';
 import { hasExactAdPlugGrid } from '@/lib/import/formats/lucasStream';
+import { isAdPlugModulePlayerFile } from '@/lib/import/adplugFormats';
+import { migrateAdPlugEffects } from '@/lib/persistence/migrations/adplugEffects';
 import { isRadFile } from '@/lib/import/formats/radFormat';
 
-type Parse = typeof import('@/lib/import/parseModuleToSong').parseModuleToSong;
+export type ModuleParse = typeof import('@/lib/import/parseModuleToSong').parseModuleToSong;
 
 export interface RestoreOutcome {
   song: SongToApply;
@@ -87,6 +90,8 @@ export function storedModuleOf(eng: Record<string, unknown>): { bytes?: ArrayBuf
   const adplug = eng.adplugFileData;
   // A .rad saved without radFileData holds a captured grid too, with its own instrument numbers: kept as saved.
   if (adplug instanceof ArrayBuffer && (eng.radFileData || !isRadFile(new Uint8Array(adplug))) && hasExactAdPlugGrid(new Uint8Array(adplug), (eng.adplugFileName as string | undefined) ?? '')) return { bytes: adplug, name: eng.adplugFileName as string | undefined };
+  // A song of AdPlug's module player (A2M, AMD, CFF ...): its grid is decoded from the file too.
+  if (adplug instanceof ArrayBuffer && isAdPlugModulePlayerFile(new Uint8Array(adplug), (eng.adplugFileName as string | undefined) ?? '')) return { bytes: adplug, name: eng.adplugFileName as string | undefined };
   // Any other whole-song engine: its module bytes sit under the registry's fileDataKey, the name is the one the song was opened under.
   for (const desc of WASM_ENGINES) {
     const bytes = eng[desc.fileDataKey as string];
@@ -117,7 +122,7 @@ function carryStartSubsong(saved: Record<string, unknown>, fresh: Record<string,
 export async function restoreFromStoredBytes(
   song: SongToApply,
   baseline: GridBaseline | null | undefined,
-  parse?: Parse,
+  parse?: ModuleParse,
   baselineExtra?: GridBaseline | null,
 ): Promise<RestoreOutcome> {
   const kept = (reason: string): RestoreOutcome => ({ song, baseline: baseline ?? null, baselineExtra: baselineExtra ?? null, redecoded: false, reason });
@@ -131,10 +136,18 @@ export async function restoreFromStoredBytes(
     name: (eng.sourceFileName as string | undefined) ?? song.patterns[0]?.importMetadata?.sourceFile ?? omd.sourceFile,
   } : own;
   if (!bytes || bytes.byteLength === 0 || !name) return kept('no stored module bytes');
-  if (!baseline) return kept('saved without a grid baseline');
-  if ((eng.uadeEditableSubsongs as { count?: number } | null | undefined)?.count && (eng.uadeEditableSubsongs as { count: number }).count > 1) {
-    return kept('several subsongs: the played one is not saved');
+  if (bytes === eng.adplugFileData && isAdPlugModulePlayerFile(new Uint8Array(bytes), name)) {
+    // Null: a blank template (parseModuleToSong would try other players on it) or a file another AdPlug player captures.
+    const today = await migrateAdPlugEffects(song.patterns, bytes, name, baseline, baselineExtra);
+    if (!today) return kept('the module player has no grid for the stored file');
+    song = { ...song, patterns: today.patterns };
+    ({ baseline, baselineExtra } = today);
   }
+  if (!baseline) return kept('saved without a grid baseline');
+  if (eng.klysNative) return kept('klystrack: its engine reads the file and takes the saved edits');
+  const subs = eng.uadeEditableSubsongs as { count: number; start?: number } | null | undefined;
+  const shown = subs && subs.count > 1 ? eng.uadeEditableCurrentSubsong as number | undefined : undefined;
+  if (subs && subs.count > 1 && shown === undefined) return kept('several subsongs: the played one is not saved');
   const storedFlat = song.patterns.map((p) => p.channels.reduce((n, ch) => n + ch.rows.length, 0));
   if (baseline.length !== song.patterns.length || baseline.some((b, i) => b.length !== storedFlat[i])) {
     return kept('the grid no longer lines up with its baseline');
@@ -144,8 +157,9 @@ export async function restoreFromStoredBytes(
   try {
     const parseFn = parse ?? (await import('@/lib/import/parseModuleToSong')).parseModuleToSong;
     const companions = eng.uadeCompanionFiles as Map<string, ArrayBuffer> | undefined;
-    // The tune the saved grid shows (a command-stream file with several, lib/import/fileSubsongs).
-    const tune = (eng.fileSubsongs as { current?: number } | null | undefined)?.current ?? 0;
+    // The tune the saved grid was drawn for. Of a UADE subsong list that is `start`: a live switch reopens the file at the
+    // new start, or leaves the grid (its patterns belong to every tune). Of a command-stream file: lib/import/fileSubsongs.
+    const tune = shown !== undefined ? subs?.start ?? 0 : (eng.fileSubsongs as { current?: number } | null | undefined)?.current ?? 0;
     fresh = await parseFn(new File([bytes], name), tune, undefined, undefined, companions);
   } catch (err) {
     console.warn('[restore] re-decoding the stored module failed, keeping the saved song:', err);
@@ -161,7 +175,8 @@ export async function restoreFromStoredBytes(
     let flat = 0;
     return {
       ...p,
-      importMetadata: fp.importMetadata,
+      // A decoder that gives none (AdPlug's: the opener tags the source format) leaves the saved one.
+      importMetadata: fp.importMetadata ?? p.importMetadata,
       channels: p.channels.map((ch, c) => ({
         ...ch,
         rows: ch.rows.map((cell, r) => {
@@ -177,6 +192,12 @@ export async function restoreFromStoredBytes(
   // Companion binaries (TFMX smpl.*, bank files) are inputs the re-decode was not given; keep the saved ones.
   // The three module pairs stay out: a decoder that does not produce them must not get stale ones back.
   const freshRec = fresh as unknown as Record<string, unknown>;
+  if (shown !== undefined && fresh.uadeEditableFileName) {
+    // The list the import took from UADE's scan (uadeSubsongsFallback) is not in a plain decode.
+    const list = fresh.uadeEditableSubsongs ?? (fresh.fileSubsongs || fresh.nuadeSubsongs ? undefined : subs as NonNullable<typeof fresh.uadeEditableSubsongs>);
+    if (list) fresh.uadeEditableSubsongs = { ...list, start: subs?.start };
+    fresh.uadeEditableCurrentSubsong = shown;
+  }
   // The companion collections (kept out of FILE_DATA_FIELDS, exporters.ts serializes them) are inputs too: without them
   // the next save drops the Sonix .instr/.ss files and the restore after it plays silence.
   for (const key of [...FILE_DATA_FIELDS, ...COMPANION_KEYS]) {

@@ -60,13 +60,6 @@ async function mineNow(): Promise<MergeSong> {
 
 /** Parse a shared song without opening it: no store changes. */
 async function parseShared(song: ShareSong): Promise<MergeSong> {
-  if (song.name.toLowerCase().endsWith('.dbx')) {
-    const { decompressProject } = await import('@/lib/projectCompression');
-    const { savedSongToApply } = await import('@/lib/song/savedSong');
-    const copy = song.bytes.slice().buffer as ArrayBuffer;
-    const applied = savedSongToApply(JSON.parse(decompressProject(copy)));
-    return { patterns: applied.patterns, order: applied.order, instruments: applied.instruments };
-  }
   // The deck target parses on the deck's own UADE engine and applies nothing to the editor.
   const { openDeckTrack } = await import('@/lib/song/openSong');
   const companions = new Map(song.companions.map((c) => [c.name, c.bytes.slice().buffer as ArrayBuffer]));

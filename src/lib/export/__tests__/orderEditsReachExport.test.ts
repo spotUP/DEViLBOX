@@ -359,9 +359,6 @@ async function openPath(file: string): Promise<void> {
   useFormatStore.getState().setSourceFileName(file.split('/').pop()!);
 }
 
-/** A song with several editable subsongs is kept as saved, without its cell layout (ledger SUBSONG-PROJECT-REOPEN-NO-EXPORT). */
-const NO_REOPEN = new Set(['jochenHippelST']);
-
 /** Save the song as a project, open another song (every store and module variable is replaced), open the project. */
 async function saveAndReopen(): Promise<void> {
   const { songDbxBytes } = await import('@/lib/export/exporters');
@@ -399,7 +396,6 @@ describe('an order edit survives undo, redo, project save and reopen', { timeout
     expect(store().patternOrder, 'redo').toEqual(order);
     same(await save(), edited, 'redo: the edited file');
 
-    if (NO_REOPEN.has(id)) return;
     await saveAndReopen();
     expect(store().patternOrder, 'reopened').toEqual(order);
     same(await save(), edited, 'reopened: the edited file');

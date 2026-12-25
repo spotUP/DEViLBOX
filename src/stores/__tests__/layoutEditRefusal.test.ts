@@ -143,16 +143,16 @@ describe('AdLib Tracker 2 edits the file version cannot store', () => {
 
   describe.each([1, 4])('version %i', (v) => {
     it.each([
-      ['a volume', { volume: 0x30 }, /have no volume column/],
-      ['set volume', { effTyp: 12, eff: 0x20 }, /cannot store this effect:/],
-      ['position jump', { effTyp: 11, eff: 1 }, /cannot store this effect:/],
-      ['volume slide 05', { effTyp: 10, eff: 0x05 }, /this effect with this value/],
-      ['extended effect 11', { effTyp: 14, eff: 0x11 }, /this effect with this value/],
+      ['global volume', { effTyp: 16, eff: 0x20 }, /cannot store this effect:/],
+      ['volume slide 55', { effTyp: 10, eff: 0x55 }, /this effect with this value/],
+      ['pattern delay', { effTyp: 14, eff: 0xe1 }, /this effect with this value/],
+      ['a tempo', { effTyp: 15, eff: 0x7d }, /this effect with this value/],
       ['a second effect', { effTyp2: 1, eff2: 2 }, /no second effect column/],
       ['instrument 251', { instrument: 251 }, /instruments up to 250/],
     ])('refuses %s', (_n, change, reason) => expect(type(v, change)).toMatch(reason));
     it.each([
-      ['volume slide 50', { effTyp: 10, eff: 0x50 }], ['extended effect 00', { effTyp: 14, eff: 0 }], ['effect 1', { effTyp: 1, eff: 0x23 }],
+      ['a volume', { volume: 0x30 }], ['set volume', { effTyp: 12, eff: 0x20 }], ['position jump', { effTyp: 11, eff: 1 }],
+      ['volume slide 50', { effTyp: 10, eff: 0x50 }], ['volume slide 05', { effTyp: 10, eff: 0x05 }], ['effect 1', { effTyp: 1, eff: 0x23 }],
       ['a note off', { note: 97 }], ['instrument 250', { instrument: 250 }],
     ])('takes %s', (_n, change) => expect(type(v, change)).toBeNull());
   });
@@ -162,15 +162,15 @@ describe('AdLib Tracker 2 edits the file version cannot store', () => {
       ['a volume beside an effect', { volume: 0x30 }, { effTyp: 1, eff: 2 }, /cannot have both/],
       ['an effect beside a volume', { effTyp: 1, eff: 2 }, { volume: 0x30 }, /cannot have both/],
       ['volume column value 60', { volume: 0x60 }, {}, /volume column value/],
-      ['volume slide 50', { effTyp: 10, eff: 0x50 }, {}, /this effect with this value/],
+      ['a tempo', { effTyp: 15, eff: 0x7d }, {}, /this effect with this value/],
       ['extended effect 00', { effTyp: 14, eff: 0 }, {}, /this effect with this value/],
-      ['position jump', { effTyp: 11, eff: 1 }, {}, /cannot store this effect:/],
+      ['global volume', { effTyp: 16, eff: 0x20 }, {}, /cannot store this effect:/],
       ['a second effect', { effTyp2: 1, eff2: 2 }, {}, /no second effect column/],
       ['instrument 251', { instrument: 251 }, {}, /instruments up to 250/],
     ])('refuses %s', (_n, change, held, reason) => expect(type(v, change, held)).toMatch(reason));
     it.each([
       ['a volume', { volume: 0x30 }], ['set volume', { effTyp: 12, eff: 0x20 }], ['volume slide 05', { effTyp: 10, eff: 0x05 }],
-      ['a note off', { note: 97 }], ['instrument 250', { instrument: 250 }],
+      ['position jump', { effTyp: 11, eff: 1 }], ['volume slide 50', { effTyp: 10, eff: 0x50 }], ['a note off', { note: 97 }], ['instrument 250', { instrument: 250 }],
     ])('takes %s', (_n, change) => expect(type(v, change)).toBeNull());
   });
 

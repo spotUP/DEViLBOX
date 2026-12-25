@@ -48,7 +48,7 @@ import { songTypingOctave } from './songTypingOctave';
 import { liveSongFormat } from './liveSong';
 import { orderSubsongsOf } from '@/lib/tracker/orderWalk';
 import { fillEffectColumnsFromData } from '@/lib/import/formats/cellEffectSlots';
-import { baselineOf, cellIsEdited, extraBaselineOf, markInstrumentEdited, setGridBaseline, setLoadedOrder, type GridBaseline } from './gridBaseline';
+import { baselineOf, cellIsEdited, extraBaselineOf, markInstrumentEdited, setGridBaseline, setLoadedOrder, setRestoredEditsPending, type GridBaseline } from './gridBaseline';
 
 type FormatState = ReturnType<typeof useFormatStore.getState>;
 
@@ -93,6 +93,8 @@ export interface SongToApply {
   loadedOrder?: number[];
   /** The instruments hold edits the module bytes do not (gridBaseline.ts instrumentIsEdited). */
   instrumentsEdited?: boolean;
+  /** Decoded again from the stored module: the engine plays those bytes, so its first start sends the edited cells again. */
+  restoredEditsPending?: boolean;
 }
 
 /** A saved project's state beyond the song (see savedSong.ts). */
@@ -267,6 +269,7 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   } else {
     setGridBaseline(song.gridBaseline, song.gridBaselineExtra ?? null);
     if (song.loadedOrder) setLoadedOrder(song.loadedOrder);
+    if (song.restoredEditsPending) setRestoredEditsPending(true);
   }
   // The stored module is the loaded one: Play writes the restored instrument edits into it.
   if (song.instrumentsEdited) markInstrumentEdited();

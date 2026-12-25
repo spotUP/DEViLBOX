@@ -175,7 +175,12 @@ export function getNativeEngineMetaForExport(): Record<string, unknown> | null {
   if (state.eaglePlayerId) result.eaglePlayerId = state.eaglePlayerId;
   if (state.eaglePlayerFileName) result.eaglePlayerFileName = state.eaglePlayerFileName;
   if (state.eaglePlayerSubsong != null) result.eaglePlayerSubsong = state.eaglePlayerSubsong;
-  if (state.uadeEditableSubsongs) result.uadeEditableSubsongs = state.uadeEditableSubsongs;
+  // The tune the grid shows: restoreFromStoredBytes decodes that one again.
+  if (state.fileSubsongs) result.fileSubsongs = state.fileSubsongs;
+  if (state.uadeEditableSubsongs) {
+    result.uadeEditableSubsongs = state.uadeEditableSubsongs;
+    result.uadeEditableCurrentSubsong = state.uadeEditableCurrentSubsong;
+  }
   if (state.editorMode !== 'classic') result.editorMode = state.editorMode;
   // The parser's song format (ASAP, MDX, PiyoPiyo...): engines gated on a
   // format list start from it. Without it a saved or crash-recovered MDX

@@ -13,7 +13,7 @@
 
 import { applyOPLRegisters, makeOPLInstrument } from './oplRegisters';
 import { fileSubsongsField } from '../fileSubsongs';
-import { a2mHiddenEffects, writableA2mVersion } from '@/lib/export/A2mExporter';
+import { ADPLUG_FX } from './adplugEffectGlyphs';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, ChannelData } from '@/types';
 import type { InstrumentConfig } from '@/types/instrument';
@@ -48,30 +48,62 @@ function cmodNoteToXM(cmodNote: number): number {
   return Math.max(1, Math.min(96, cmodNote));
 }
 
-// ── CmodPlayer command → XM effect mapping ────────────────────────────────────
-// CmodPlayer commands: 0=none, 1=slide up, 2=slide down, 3=tone portamento,
-// 4=vibrato, 5=vol slide+porta, 6=vol slide+vib, 7=arpeggio, 8=special,
-// 9=vol slide up, A=vol slide down, B=pattern break, C=order jump,
-// D=set speed, E=tempo adjust, F=set volume
-function cmodCmdToXM(cmd: number, param: number): [number, number] {
+// ── CmodPlayer command → grid effect ─────────────────────────────────────────
+// Every loader (a2m, amd, cff, dfm, dtm, fmc, mad, mtr, sa2 .cpp) renumbers its file's commands to the numbers of
+// CmodPlayer::update() in adplug-2.4/src/protrack.cpp; the line numbers below are the cases there.
+export interface CmodUnits {
+  /** CamdLoader sets flags = Decimal (amd.cpp:171): a value is param1 * 10 + param2 (protrack.cpp:252). */
+  decimal: boolean;
+  /** The tempo is beats per minute (tempo / 2.5 ticks per second, protrack.cpp:538), as in F20 and up. */
+  tempoIsBpm: boolean;
+}
+
+/**
+ * SA2, SAT and CFF keep CmodPlayer::getrefresh. A2M (a2m.cpp:305) and AMD (amd.cpp:221) return the tempo as ticks per
+ * second, and the other loaders a rate the tempo command does not change.
+ */
+export function cmodUnits(type: string): CmodUnits {
+  return { decimal: type.startsWith('AMUSIC'), tempoIsBpm: type.startsWith('Surprise!') || type.startsWith('BoomTracker') };
+}
+
+/** a2m_wasm.cpp cmdToXm is the C++ twin (.a2m only: hexadecimal, tempo in ticks per second); change both. */
+export function cmodCmdToXM(cmd: number, param: number, units: CmodUnits): [number, number] {
+  const hi = param >> 4, lo = param & 0x0f;
+  const info = units.decimal ? hi * 10 + lo : param; // protrack.cpp:252-255
+  const own = (id: number): [number, number] => [id, param];
   switch (cmd) {
-    case 0: return [0, 0]; // none
-    case 1: return [1, param]; // portamento up
-    case 2: return [2, param]; // portamento down
-    case 3: return [3, param]; // tone portamento
-    case 4: return [4, param]; // vibrato
-    case 5: return [5, param]; // vol slide + tone porta
-    case 6: return [6, param]; // vol slide + vibrato
-    case 7: return [0, param]; // arpeggio → XM effect 0
-    case 8: return [14, param]; // special → E-command
-    case 9: return [10, param << 4]; // vol slide up → Ax0
-    case 10: return [10, param & 0x0F]; // vol slide down → A0x
-    case 11: return [13, param]; // pattern break → Dxx
-    case 12: return [11, param]; // order jump → Bxx
-    case 13: return [15, param]; // set speed → Fxx
-    case 14: return [15, param]; // tempo → Fxx (speed + tempo share effect F in XM)
-    case 15: return [12, param]; // set volume → Cxx
-    default: return [0, 0];
+    case 0: return [0, param]; // protrack.cpp:119 arpeggio
+    case 1: case 2: case 3: return [cmd, info]; // protrack.cpp:132 slide up, slide down, tone portamento
+    case 4: case 5: case 6: return [cmd, param]; // protrack.cpp:135/276 vibrato, tone portamento / vibrato with a volume slide
+    case 7: return units.tempoIsBpm && info >= 0x20 ? [15, info] : own(ADPLUG_FX.tempo); // protrack.cpp:283 tempo = info
+    case 8: return [20, 0]; // protrack.cpp:285 key off at once, whatever the parameter
+    case 9: return own(ADPLUG_FX.operatorLevel); // protrack.cpp:287
+    case 10: case 16: case 26: return [10, param]; // protrack.cpp:141 volume slide, up when the high digit is set
+    case 11: return [11, info]; // protrack.cpp:295 position jump
+    case 12: case 17: return [12, info]; // protrack.cpp:302 set volume
+    case 13: return [13, info]; // protrack.cpp:312 pattern break to the plain row (flowRules: Dxx of AdPlug songs is not BCD)
+    case 14: // protrack.cpp:150/320 extended command, info1 = the sub-command
+      if (hi === 3 && lo < 15) return [14, 0x90 | (lo + 1)]; // retrigger every info2 + 1 ticks
+      if (hi === 4) return [14, 0xa0 | lo]; // volume up once
+      if (hi === 5) return [14, 0xb0 | lo]; // volume down once
+      if (hi === 6) return [14, 0x10 | lo]; // slide up once
+      if (hi === 7) return [14, 0x20 | lo]; // slide down once
+      if (hi === 8) return [14, 0xe0 | lo]; // pattern delay in rows
+      return own(ADPLUG_FX.extended);
+    case 15: // protrack.cpp:364 speed up to 0x1F, tempo from 0x32, 0 ends the song
+      return (info > 0 && info <= 0x1f) || (units.tempoIsBpm && info >= 0x32) ? [15, info] : own(ADPLUG_FX.speedOrTempo);
+    case 18: return info > 0 && info <= 31 ? [15, info] : own(ADPLUG_FX.amusicTempo); // protrack.cpp:386
+    case 19: return info <= 0x1f ? [15, info || 1] : own(ADPLUG_FX.longSpeed); // protrack.cpp:393 speed 0 is played as 1
+    case 20: return own(ADPLUG_FX.volumeSlide); // protrack.cpp:164
+    case 21: return own(ADPLUG_FX.modulatorVolume); // protrack.cpp:397
+    case 22: return own(ADPLUG_FX.carrierVolume); // protrack.cpp:405
+    case 23: return info <= 0x0f ? [14, 0x10 | info] : own(ADPLUG_FX.slideUpOnce); // protrack.cpp:413
+    case 24: return info <= 0x0f ? [14, 0x20 | info] : own(ADPLUG_FX.slideDownOnce); // protrack.cpp:418
+    case 25: return own(ADPLUG_FX.waveform); // protrack.cpp:423
+    case 27: return own(ADPLUG_FX.chipDepth); // protrack.cpp:430
+    case 28: return own(ADPLUG_FX.countedSlide); // protrack.cpp:178
+    case 29: return own(ADPLUG_FX.tickDelay); // protrack.cpp:442
+    default: return own(ADPLUG_FX.ignored); // no case in update()
   }
 }
 
@@ -166,6 +198,8 @@ export async function extractAdPlugPatterns(
   companions?: CompanionFile[],
   /** 0-based subsong to build the grid of (a live subsong switch); absent = the one the load chose. */
   subsong?: number,
+  /** The grid effect of a CmodPlayer command; the migration of old projects passes the mapping they were saved with. */
+  mapCommand: typeof cmodCmdToXM = cmodCmdToXM,
 ): Promise<TrackerSong | null> {
   const M = await getModule();
   const data = new Uint8Array(buffer);
@@ -393,7 +427,7 @@ export async function extractAdPlugPatterns(
       }
     }
 
-    const hiddenEffects = new Set<string>();
+    const units = cmodUnits(type);
     // Second pass: build the actual Pattern objects
     for (let p = 0; p < numPatterns; p++) {
       const pat = emptyPattern(`p${p}`, `Pattern ${p}`, numChannels, numRows);
@@ -419,21 +453,14 @@ export async function extractAdPlugPatterns(
             cell.instrument = instRows[r][c] || 0;
           }
 
-          if (cmodCmd > 0) {
-            // CmodPlayer formats use a custom command numbering (0-15) that needs
-            // mapping to XM effects. HSC, S3M, LDS and other formats already emit
-            // XM-compatible or OPL-native effect codes (0x30+) from C++.
-            if (isCmodFormat) {
-              const [effTyp, eff] = cmodCmdToXM(cmodCmd, cmodParam);
-              cell.effTyp = effTyp;
-              cell.eff = eff;
-            } else {
-              cell.effTyp = cmodCmd;
-              cell.eff = cmodParam;
-            }
+          // CmodPlayer formats use the player's command numbers (0 with a parameter is an arpeggio). HSC, S3M, LDS and
+          // other formats already emit XM-compatible or OPL-native effect codes (0x30+) from C++.
+          if (isCmodFormat) {
+            [cell.effTyp, cell.eff] = mapCommand(cmodCmd, cmodParam, units);
+          } else if (cmodCmd > 0) {
+            cell.effTyp = cmodCmd;
+            cell.eff = cmodParam;
           }
-
-          if ((cmodCmd || cmodParam) && !cell.effTyp && !cell.eff) hiddenEffects.add(`${p}:${c}:${r}`);
 
           if (cell.note > 0 && cell.note < 97) totalNotes++;
         }
@@ -449,7 +476,6 @@ export async function extractAdPlugPatterns(
 
     const songName = title || filename.replace(/\.[^.]+$/, '');
     const adplugFileData = buffer.slice(0);
-    if (writableA2mVersion(adplugFileData)) a2mHiddenEffects.set(adplugFileData, hiddenEffects);
 
     return {
       name: `${songName} [${type}]`,

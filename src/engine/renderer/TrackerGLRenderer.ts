@@ -35,6 +35,7 @@ import { DL_EFFECT_GLYPH } from '@/lib/import/formats/daveLoweEffectGlyphs';
 import { JO_EFFECT_GLYPH } from '@/lib/import/formats/jesperOlsenEffectGlyphs';
 import { QST_EFFECT_GLYPH } from '@/lib/import/formats/quartetStEffectGlyphs';
 import { CMF_EFFECT_GLYPH } from '@/lib/import/formats/cmfEffectGlyphs';
+import { ADPLUG_EFFECT_GLYPH } from '@/lib/import/formats/adplugEffectGlyphs';
 import { STK_EFFECT_GLYPH } from '@/lib/import/formats/synTrackerEffectGlyphs';
 import { V8_EFFECT_GLYPH } from '@/lib/import/formats/voices8EffectGlyphs';
 import { columnChars, computeCaretRect, computeFieldRect, computeFormatCaretRect, FIELD_OUTLINE_STYLE, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
@@ -1261,6 +1262,9 @@ export class TrackerGLRenderer {
               } else if (CMF_EFFECT_GLYPH[colEffTyp] !== undefined) {
                 // Creative Music File velocity and pitch (block 0x518..0x51E)
                 effStr = CMF_EFFECT_GLYPH[colEffTyp] + HEX_TABLE[colEff & 0xFF];
+              } else if (ADPLUG_EFFECT_GLYPH[colEffTyp] !== undefined) {
+                // Own commands of AdPlug's module player (block 0x800..0x81F)
+                effStr = ADPLUG_EFFECT_GLYPH[colEffTyp] + HEX_TABLE[colEff & 0xFF];
               } else if (TW_EFFECT_GLYPH[colEffTyp] !== undefined) {
                 // Tony Williams stream commands (block 0x90..0x9F)
                 effStr = TW_EFFECT_GLYPH[colEffTyp] + HEX_TABLE[colEff & 0xFF];

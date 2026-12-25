@@ -7,8 +7,9 @@ import path from 'node:path';
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { extractAdPlugPatterns, invalidateAdPlugModule } from '@/lib/import/formats/AdPlugWasmExtractor';
 import { exportNativeSong } from '../nativeExportRouter';
-import { a2mCellRefusal, a2mHiddenEffects, exportA2m, writeA2m, type CreateA2mEdit } from '../A2mExporter';
+import { a2mCellRefusal, exportA2m, writeA2m, type CreateA2mEdit } from '../A2mExporter';
 import type { TrackerCell } from '@/types';
+import { playerCells } from '@/lib/import/formats/__tests__/adplugPlayerCells';
 import { adplugLoadArgs } from '../CmfExporter';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 
@@ -50,15 +51,15 @@ describe('A2M writer', () => {
     expect(Buffer.from(out.data).equals(Buffer.from(new Uint8Array(data)))).toBe(true);
   }, 60_000);
 
-  // v1-4 have no file effect that loads as set-volume, so the volume column is only writable in v5-8
-  it.each([['Nula/kulje.a2m', false], ['Nula/fresh.a2m', true]] as const)('edits in %s survive export and re-import', async (rel, volWritable) => {
+  it.each(['Nula/kulje.a2m', 'Nula/fresh.a2m'])('edits in %s survive export and re-import', async (rel) => {
     const name = path.basename(rel);
     const song = await load(bytes(path.join(dir, rel)), name);
     const p = song.songPositions[0];
     const cell = song.patterns[p].channels[1].rows[5];
     Object.assign(cell, { note: 37, instrument: 2, effTyp: 1, eff: 0x23, volume: 0 });
     const volCell = song.patterns[p].channels[2].rows[7];
-    Object.assign(volCell, { note: 49, instrument: 1, effTyp: 0, eff: 0, volume: volWritable ? 0x30 : 0 });
+    Object.assign(volCell, { note: 49, instrument: 1, effTyp: 0, eff: 0, volume: 0x30 });
+    Object.assign(song.patterns[p].channels[3].rows[9], { note: 40, instrument: 1, effTyp: 0, eff: 0x47, volume: 0 });
     song.songPositions = [...song.songPositions, p];
 
     const out = await exportA2m(song, create);
@@ -67,13 +68,17 @@ describe('A2M writer', () => {
     const got = back.patterns[p].channels[1].rows[5];
     expect([got.note, got.instrument, got.effTyp, got.eff]).toEqual([37, 2, 1, 0x23]);
     const vol = back.patterns[p].channels[2].rows[7];
-    expect([vol.note, vol.instrument, vol.effTyp, vol.eff]).toEqual([49, 1, volWritable ? 12 : 0, volWritable ? 0x20 : 0]);
+    expect([vol.note, vol.instrument, vol.effTyp, vol.eff]).toEqual([49, 1, 12, 0x20]);
+    // What the player itself reads: 17 sets the volume (protrack.cpp:371), 0 with a value is the arpeggio (protrack.cpp:119).
+    const at = await playerCells(out.data.slice().buffer as ArrayBuffer, name);
+    expect(at(p, 2, 7)).toEqual({ command: 17, param: 0x20 });
+    expect(at(p, 3, 9)).toEqual({ command: 0, param: 0x47 });
     expect(back.songPositions).toEqual(song.songPositions);
     // every other cell is as loaded
     const orig = await load(bytes(path.join(dir, rel)), name);
     let moved = 0;
     orig.patterns.forEach((pat, pi) => pat.channels.forEach((ch, c) => ch.rows.forEach((row, r) => {
-      if (pi === p && ((c === 1 && r === 5) || (c === 2 && r === 7))) return;
+      if (pi === p && ((c === 1 && r === 5) || (c === 2 && r === 7) || (c === 3 && r === 9))) return;
       const b = back.patterns[pi].channels[c].rows[r];
       if (row.note !== b.note || row.effTyp !== b.effTyp || row.eff !== b.eff) moved++;
     })));
@@ -118,17 +123,18 @@ describe('A2M writer', () => {
 
   it.each([1, 4, 5, 8])('version %i: the edit gate refuses exactly the cells the writer cannot store', async (version) => {
     const song = await songOfVersion(version);
-    const file = song.adplugFileData!, hidden = a2mHiddenEffects.get(file)!;
+    const file = song.adplugFileData!;
     const empty: TrackerCell = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
     const typed: Array<Partial<TrackerCell>> = [];
-    for (let effTyp = 0; effTyp < 36; effTyp++) for (let eff = 0; eff < 256; eff++) typed.push({ effTyp, eff });
+    // The shared effects and the player's own commands (adplugEffectGlyphs.ts).
+    for (const effTyp of [...Array.from({ length: 36 }, (_, i) => i), ...Array.from({ length: 32 }, (_, i) => 0x800 + i)]) for (let eff = 0; eff < 256; eff++) typed.push({ effTyp, eff });
     for (let v = 0; v < 256; v++) typed.push({ note: v }, { instrument: v }, { volume: v }, { eff2: v }, { effTyp2: v }, { volume: v, effTyp: 1, eff: 2 });
 
     // Every place without a stored event, one typed cell each. The accepted set must lose nothing, the refused set must lose every cell.
     const channels = version >= 5 ? 18 : 9;
     const places: Array<[number, number, number]> = [];
     song.patterns.forEach((pat, p) => pat.channels.slice(0, channels).forEach((ch, c) => ch.rows.forEach((cell, r) => {
-      if (!cell.note && !cell.instrument && !cell.effTyp && !cell.eff && !hidden.has(`${p}:${c}:${r}`)) places.push([p, c, r]);
+      if (!cell.note && !cell.instrument && !cell.effTyp && !cell.eff) places.push([p, c, r]);
     })));
     const lossyOf = async (cells: Array<Partial<TrackerCell>>): Promise<number> => {
       let lossy = 0;
@@ -139,8 +145,7 @@ describe('A2M writer', () => {
       }
       return lossy;
     };
-    const [p, c, r] = places[0];
-    const refused = typed.filter((t) => a2mCellRefusal(file, p, c, r, { ...empty, ...t }, empty));
+    const refused = typed.filter((t) => a2mCellRefusal(file, { ...empty, ...t }, empty));
     const accepted = typed.filter((t) => !refused.includes(t));
     expect(await lossyOf(accepted)).toBe(0);
     expect(refused.length).toBeGreaterThan(0);
@@ -150,12 +155,11 @@ describe('A2M writer', () => {
   it.each([1, 4, 5, 8])('version %i: a volume on every loaded cell is refused where the writer has no free effect slot', async (version) => {
     const song = await songOfVersion(version);
     const file = song.adplugFileData!, channels = version >= 5 ? 18 : 9;
-    expect(a2mHiddenEffects.get(file)!.size).toBeGreaterThan(0);
     let refused = 0;
     const patterns = structuredClone(song.patterns);
-    patterns.forEach((pat, p) => pat.channels.slice(0, channels).forEach((ch, c) => ch.rows.forEach((was, r) => {
+    patterns.forEach((pat) => pat.channels.slice(0, channels).forEach((ch) => ch.rows.forEach((was, r) => {
       const cell = { ...was, volume: 0x30 };
-      if (a2mCellRefusal(file, p, c, r, cell, was)) refused++;
+      if (a2mCellRefusal(file, cell, was)) refused++;
       ch.rows[r] = cell;
     })));
     expect((await writeA2m({ ...song, patterns }, create)).lossy).toBe(refused);

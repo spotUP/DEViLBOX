@@ -17,7 +17,7 @@ import { getSynthInfo } from '@/constants/synthCategories';
 import { decompressProject } from '@/lib/projectCompression';
 import { applySong } from '@/lib/song/applySong';
 import { instrumentChannelUsage } from '@/lib/song/instrumentChannelUsage';
-import { savedSongToApply } from '@/lib/song/savedSong';
+import { reopenSavedSong } from '@/lib/song/savedSong';
 import { useNotificationStore } from '@/stores/useNotificationStore';
 import { useTransportStore } from '@/stores/useTransportStore';
 import type { OfflinePage } from './offlinePage';
@@ -34,7 +34,7 @@ export async function renderSong(
   await engine.init();
   // Before the song, as in the app: its mixer levels land after the ones this hook derives from the patterns.
   createRoot(document.getElementById('root')!).render(createElement(Playback));
-  const song = savedSongToApply(JSON.parse(decompressProject(await file.arrayBuffer())));
+  const song = await reopenSavedSong(JSON.parse(decompressProject(await file.arrayBuffer())));
   const usage = instrumentChannelUsage(song.patterns);
   const played = song.instruments.filter((i) => usage.has(i.id));
   for (const { synthType } of played) {

@@ -20,8 +20,12 @@ const STEP_FIELDS: readonly string[] = ['note', 'instrument', 'ctrl', 'volume', 
 const editedFiles = new WeakSet<ArrayBuffer>();
 
 export function markEdited(): void {
-  const file = useFormatStore.getState().klysFileData;
+  const { klysFileData: file, klysNative } = useFormatStore.getState();
   if (file) editedFiles.add(file);
+  // Saved with the project. Without wavetables the engine has not read the file yet and the patterns are the parser's placeholders.
+  if (klysNative?.wavetables && !klysNative.songEdited) {
+    useFormatStore.setState((s) => { if (s.klysNative) s.klysNative.songEdited = true; });
+  }
 }
 
 /** True when the song loaded from `file` was edited in the engine since it was opened. */

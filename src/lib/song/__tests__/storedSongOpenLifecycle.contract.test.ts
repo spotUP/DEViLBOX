@@ -69,22 +69,31 @@ describe('stored songs open through the lifecycle', () => {
     expect(useProjectStore.getState().metadata.name).toBe('restored one');
   }, 30000);
 
-  it('tab switch: addTab unloads then applies the new tab song once, with a new generation', async () => {
+  it('project list: a song without stored module bytes opens as saved, through the same steps', async () => {
+    const { loadProjectFromObject } = await import('@hooks/useProjectPersistence');
+    const { useProjectStore } = await import('@/stores/useProjectStore');
+    expect(await loadProjectFromObject(await plainProject('listed one'))).toBe(true);
+    expect(order).toEqual(['unload', 'build', 'apply']);
+    expect(useProjectStore.getState().metadata.name).toBe('listed one');
+    expect(useProjectStore.getState().isDirty).toBe(false);
+  }, 30000);
+
+  it('tab switch: addTab unloads, builds (re-decode), then applies the new tab song once, with a new generation', async () => {
     const { useTabsStore } = await import('@/stores/useTabsStore');
     const before = await generation();
     useTabsStore.getState().addTab();
     await vi.waitFor(() => expect(order).toContain('apply'));
-    expect(order).toEqual(['unload', 'apply']);
+    expect(order).toEqual(['unload', 'build', 'apply']);
     expect(await generation()).toBe(before + 1);
   }, 30000);
 
-  it('sync: a full_sync message unloads then applies the remote song once, with a new generation', async () => {
+  it('sync: a full_sync message unloads, builds (re-decode), then applies the remote song once, with a new generation', async () => {
     const { applyRemotePatch } = await import('@/lib/collaboration/SongSyncLayer');
     const { useProjectStore } = await import('@/stores/useProjectStore');
     const before = await generation();
     applyRemotePatch({ type: 'full_sync', project: (await plainProject('remote song')) as never } as never);
     await vi.waitFor(() => expect(order).toContain('apply'));
-    expect(order).toEqual(['unload', 'apply']);
+    expect(order).toEqual(['unload', 'build', 'apply']);
     expect(await generation()).toBe(before + 1);
     await vi.waitFor(() => expect(useProjectStore.getState().metadata.name).toBe('remote song'));
   }, 30000);

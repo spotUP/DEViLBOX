@@ -22,7 +22,7 @@ import {
   decodeHstModule, hstHeader, hstStep, hstStepCount, hstSubsongRange, hstSubsongs, locateHstSong,
   hstU16, hstU32, type HstModule,
 } from './JochenHippelSTModule';
-import { HstSongEdit, hstGrid } from './JochenHippelSTSong';
+import { HstSongEdit, hstGrid, hstSourceOfImage } from './JochenHippelSTSong';
 import { parseHippelTfmxAmigaFile } from './JochenHippel7VParser';
 import type { HippelPlayed } from './HippelTfmxWalk';
 import type { FileSubsongs } from '../fileSubsongs';
@@ -112,7 +112,8 @@ const EFFECT_SPEED = 0x0f;
 export function parseJochenHippelSTFile(buffer: ArrayBuffer, filename: string, subsong = 0): TrackerSong {
   const buf = new Uint8Array(buffer);
   if (!isJochenHippelSTFormat(buf)) throw new Error('Not a Jochen Hippel ST song');
-  const edit = new HstSongEdit(buf.slice());
+  // A saved project holds the playback image: the song is the file inside it (an image of the image exports as another file).
+  const edit = new HstSongEdit(hstSourceOfImage(buf) ?? buf.slice());
   const m = edit.module;
 
   const baseName = filename.split('/').pop() ?? filename;

@@ -32,6 +32,7 @@ import { DL_EFFECT_GLYPH } from '@/lib/import/formats/daveLoweEffectGlyphs';
 import { JO_EFFECT_GLYPH } from '@/lib/import/formats/jesperOlsenEffectGlyphs';
 import { QST_EFFECT_GLYPH } from '@/lib/import/formats/quartetStEffectGlyphs';
 import { CMF_EFFECT_GLYPH } from '@/lib/import/formats/cmfEffectGlyphs';
+import { ADPLUG_EFFECT_GLYPH } from '@/lib/import/formats/adplugEffectGlyphs';
 import { STK_EFFECT_GLYPH } from '@/lib/import/formats/synTrackerEffectGlyphs';
 import { V8_EFFECT_GLYPH } from '@/lib/import/formats/voices8EffectGlyphs';
 import { columnChars, computeCaretRect, computeFieldRect, computeFormatCaretRect, FIELD_OUTLINE_STYLE, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
@@ -486,7 +487,7 @@ export class TrackerCanvas2DRenderer {
             : chan.effectNotation === 'furnace'
             ? furnaceEffectText(eff, effp)
             // SunTronic (0x40..0x4F) / SNX (0x60..0x62) / Sound Player (0x63..0x69) / Fred Editor (0x70..0x73) / Sound Master (0x74..0x78) private control effects
-            : `${SUN_EFFECT_GLYPH[eff] ?? SNX_EFFECT_GLYPH[eff] ?? SPL_EFFECT_GLYPH[eff] ?? FRED_EFFECT_GLYPH[eff] ?? SM_EFFECT_GLYPH[eff] ?? AST_EFFECT_GLYPH[eff] ?? AVP_EFFECT_GLYPH[eff] ?? DW_EFFECT_GLYPH[eff] ?? JO_EFFECT_GLYPH[eff] ?? QST_EFFECT_GLYPH[eff] ?? CMF_EFFECT_GLYPH[eff] ?? TW_EFFECT_GLYPH[eff] ?? JX_EFFECT_GLYPH[eff] ?? BD_EFFECT_GLYPH[eff] ?? SF_EFFECT_GLYPH[eff] ?? RH_EFFECT_GLYPH[eff] ?? FP_EFFECT_GLYPH[eff] ?? MA_EFFECT_GLYPH[eff] ?? BTH_EFFECT_GLYPH[eff] ?? CS_EFFECT_GLYPH[eff] ?? DL_EFFECT_GLYPH[eff] ?? STK_EFFECT_GLYPH[eff] ?? V8_EFFECT_GLYPH[eff] ?? EFFECT_CHARS_2D[eff] ?? '?'}${hex2(effp)}`;
+            : `${SUN_EFFECT_GLYPH[eff] ?? SNX_EFFECT_GLYPH[eff] ?? SPL_EFFECT_GLYPH[eff] ?? FRED_EFFECT_GLYPH[eff] ?? SM_EFFECT_GLYPH[eff] ?? AST_EFFECT_GLYPH[eff] ?? AVP_EFFECT_GLYPH[eff] ?? DW_EFFECT_GLYPH[eff] ?? JO_EFFECT_GLYPH[eff] ?? QST_EFFECT_GLYPH[eff] ?? CMF_EFFECT_GLYPH[eff] ?? ADPLUG_EFFECT_GLYPH[eff] ?? TW_EFFECT_GLYPH[eff] ?? JX_EFFECT_GLYPH[eff] ?? BD_EFFECT_GLYPH[eff] ?? SF_EFFECT_GLYPH[eff] ?? RH_EFFECT_GLYPH[eff] ?? FP_EFFECT_GLYPH[eff] ?? MA_EFFECT_GLYPH[eff] ?? BTH_EFFECT_GLYPH[eff] ?? CS_EFFECT_GLYPH[eff] ?? DL_EFFECT_GLYPH[eff] ?? STK_EFFECT_GLYPH[eff] ?? V8_EFFECT_GLYPH[eff] ?? EFFECT_CHARS_2D[eff] ?? '?'}${hex2(effp)}`;
           // Format-theme parameter colour: the two parameter digits draw apart from the command
           if (theme.textEffectParam && !pair && !isPlayRow && (eff !== 0 || effp !== 0)) {
             ctx.fillText(effStr.slice(0, -2), effBaseX, y);

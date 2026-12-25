@@ -15,6 +15,7 @@ import { activisionProEffectToString } from './import/formats/activisionProEffec
 import { jesperOlsenEffectToString } from './import/formats/jesperOlsenEffectGlyphs';
 import { quartetStEffectToString } from './import/formats/quartetStEffectGlyphs';
 import { cmfEffectToString } from './import/formats/cmfEffectGlyphs';
+import { adplugEffectToString } from './import/formats/adplugEffectGlyphs';
 import { tonyWilliamsEffectToString } from './import/formats/tonyWilliamsEffectGlyphs';
 import { daveLoweEffectToString } from './import/formats/daveLoweEffectGlyphs';
 import { synTrackerEffectToString } from './import/formats/synTrackerEffectGlyphs';
@@ -281,6 +282,9 @@ export function xmEffectToString(effTyp: number, eff: number): string {
   if (qst !== null) return qst;
   const cmf = cmfEffectToString(effTyp, eff);
   if (cmf !== null) return cmf;
+  // Own commands of AdPlug's module player (reserved block 0x800..0x81F).
+  const adplug = adplugEffectToString(effTyp, eff);
+  if (adplug !== null) return adplug;
   const jo = jesperOlsenEffectToString(effTyp, eff);
   if (jo !== null) return jo;
 

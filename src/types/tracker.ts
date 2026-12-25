@@ -852,6 +852,11 @@ export interface KlysNativeData {
    * copy of the original file when it is reopened; they are sent to the engine instead.
    */
   instrumentsFrom: 'stub' | 'engine' | 'edited';
+  /**
+   * The patterns, sequences or wavetables were edited after the engine read the file. A saved project keeps them and the
+   * engine gets them when it reads the original file again (applyKlysSongData).
+   */
+  songEdited?: boolean;
   /** Song-level wavetable entries (the engine's copy; edited through klysWavetableEdit, which writes the engine). */
   wavetables?: KlysNativeWavetable[];
 }

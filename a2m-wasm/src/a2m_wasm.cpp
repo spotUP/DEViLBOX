@@ -29,20 +29,33 @@ int g_lossy = 0;
 struct Cell { int note, inst, effTyp, eff; bool present; };  // present: the CmodPlayer track is not all zero
 
 // Ca2mLoader event conversion (a2m.cpp) -> CmodPlayer track -> importer grid cell, instrument not filled.
-// shortcut: cmodCmdToXM is mirrored from AdPlugWasmExtractor.ts; change both or move the TS twin into C++.
+// shortcut: cmodCmdToXM is mirrored from AdPlugWasmExtractor.ts (the case lines of AdPlug's protrack.cpp are there); change
+// both or move the TS twin into C++. A2M values are hexadecimal and its tempo is ticks per second (a2m.cpp:305).
+constexpr int kOwn = 0x800;  // adplugEffectGlyphs.ts: 0x800 + the player's command, 0x81F for one the player ignores
 void cmdToXm(int cmd, int param, int &typ, int &val) {
-  typ = 0; val = 0;
+  const int hi = param >> 4, lo = param & 0x0F;
+  typ = kOwn + cmd; val = param;
   switch (cmd) {
-    case 1: case 2: case 3: case 4: case 5: case 6: typ = cmd; val = param; break;
-    case 7: typ = 0; val = param; break;
-    case 8: typ = 14; val = param; break;
-    case 9: typ = 10; val = (param << 4) & 0xFF; break;  // TS: param << 4, stored in a byte cell
-    case 10: typ = 10; val = param & 0x0F; break;
-    case 11: typ = 13; val = param; break;
-    case 12: typ = 11; val = param; break;
-    case 13: case 14: typ = 15; val = param; break;
-    case 15: typ = 12; val = param; break;
-    default: break;
+    case 0: case 1: case 2: case 3: case 4: case 5: case 6: typ = cmd; break;
+    case 7: case 9: case 20: case 21: case 22: case 25: case 27: case 28: case 29: break;
+    case 8: typ = 20; val = 0; break;
+    case 10: case 16: case 26: typ = 10; break;
+    case 11: typ = 11; break;
+    case 12: case 17: typ = 12; break;
+    case 13: typ = 13; break;
+    case 14:
+      if (hi == 3 && lo < 15) { typ = 14; val = 0x90 | (lo + 1); }
+      else if (hi == 4) { typ = 14; val = 0xA0 | lo; }
+      else if (hi == 5) { typ = 14; val = 0xB0 | lo; }
+      else if (hi == 6) { typ = 14; val = 0x10 | lo; }
+      else if (hi == 7) { typ = 14; val = 0x20 | lo; }
+      else if (hi == 8) { typ = 14; val = 0xE0 | lo; }
+      break;
+    case 15: case 18: if (param > 0 && param <= 0x1F) typ = 15; break;
+    case 19: if (param <= 0x1F) { typ = 15; val = param ? param : 1; } break;
+    case 23: if (param <= 0x0F) { typ = 14; val = 0x10 | param; } break;
+    case 24: if (param <= 0x0F) { typ = 14; val = 0x20 | param; } break;
+    default: typ = kOwn + 0x1F; break;
   }
 }
 
@@ -76,7 +89,7 @@ Cell decodeEvent(const uint8_t *o, bool v5) {
   c.present = true;
   c.note = note == 0 ? 0 : note >= 127 ? 97 : (note < 1 ? 1 : note > 96 ? 96 : note);
   c.inst = inst;
-  if (cmd > 0) cmdToXm(cmd, (p1 << 4 | p2) & 0xFF, c.effTyp, c.eff);
+  cmdToXm(cmd, (p1 << 4 | p2) & 0xFF, c.effTyp, c.eff);
   return c;
 }
 
@@ -167,7 +180,7 @@ bool encodeEffect(bool v5, int typ, int val, const uint8_t *orig, uint8_t &fx, u
   uint8_t probe[4] = {1, 0, orig[2], orig[3]};
   Cell c = decodeEvent(probe, v5);
   if (c.effTyp == typ && c.eff == val) { fx = orig[2]; param = orig[3]; return true; }
-  for (int f = 1; f < (v5 ? 37 : 16); f++)
+  for (int f = 0; f < (v5 ? 37 : 16); f++)  // 0 is the arpeggio
     for (int pr = 0; pr < 256; pr++) {
       probe[2] = (uint8_t)f; probe[3] = (uint8_t)pr;
       c = decodeEvent(probe, v5);

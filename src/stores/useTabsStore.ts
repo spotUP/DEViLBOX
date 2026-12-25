@@ -7,7 +7,7 @@ import { immer } from 'zustand/middleware/immer';
 import { useTrackerStore, createEmptyPattern } from './useTrackerStore';
 import { useInstrumentStore } from './useInstrumentStore';
 import { useProjectStore } from './useProjectStore';
-import { savedSongToApply, type SavedSongFields } from '@/lib/song/savedSong';
+import { reopenSavedSong, type SavedSongFields } from '@/lib/song/savedSong';
 import { snapshotSong } from '@/lib/song/snapshotSong';
 
 // A tab's song while another tab is active: the same snapshot every save uses
@@ -63,7 +63,7 @@ const restoreState = (state: TabState): Promise<void> => {
   return (async () => {
     try {
       const { openSavedSong } = await import('@/lib/song/openSong');
-      await openSavedSong({ name: state.song.metadata?.name || 'tab', source: 'tab', song: () => savedSongToApply(structuredClone(state.song)) });
+      await openSavedSong({ name: state.song.metadata?.name || 'tab', source: 'tab', song: () => reopenSavedSong(structuredClone(state.song)) });
       useTrackerStore.getState().setCurrentPattern(state.currentPatternIndex);
       if (state.currentInstrumentId !== null) {
         useInstrumentStore.getState().setCurrentInstrument(state.currentInstrumentId);

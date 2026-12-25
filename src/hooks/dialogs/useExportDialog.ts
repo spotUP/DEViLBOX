@@ -885,13 +885,13 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
           if (data) {
             // One parser, one apply for every saved song (this restored its
             // own subset of the project by hand).
-            const [{ openSavedSong }, { savedSongToApply }] = await Promise.all([
+            const [{ openSavedSong }, { reopenSavedSong }] = await Promise.all([
               import('@/lib/song/openSong'),
               import('@/lib/song/savedSong'),
             ]);
             // A saved song file is a DEViLBOX project: no source-format instrument lock.
-            await openSavedSong({ name: data.metadata.name, source: 'project', song: () => {
-              const song = savedSongToApply(data);
+            await openSavedSong({ name: data.metadata.name, source: 'project', song: async () => {
+              const song = await reopenSavedSong(data);
               return { ...song, engine: { ...song.engine, projectDocument: true } };
             } });
             notify.success(`Song "${data.metadata.name}" imported!`);

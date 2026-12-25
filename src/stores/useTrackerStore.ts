@@ -430,7 +430,7 @@ export function layoutEditRefusal(pattern: number, channel: number, row: number,
   // Riff Raff, Howie Davies, Sound Programming Language, Beathoven: their exporter decides, on the grid as it would be after the edit.
   const patterns = useTrackerStore.getState().patterns;
   const stored = patterns[pattern]?.channels[channel]?.rows[row];
-  const noA2mForm = a2mCellRefusal(fmt.adplugFileData, pattern, channel, row, cell, was ?? stored);
+  const noA2mForm = a2mCellRefusal(fmt.adplugFileData, cell, was ?? stored);
   if (noA2mForm) return noA2mForm;
   const noPlace = emptyRowRefusal(fmt.uadePatternLayout, fmt.uadeVariableLayout, pattern, channel, row, cell.note ?? 0, (was ?? stored)?.note ?? 0);
   if (noPlace) return noPlace;

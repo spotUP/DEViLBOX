@@ -36,7 +36,6 @@ import { computeSongDBHash, lookupSongDB } from '@/lib/songdb';
 
 import { clearExplicitlySaved } from '@/lib/persistence/explicitSave';
 import { applySong } from '@/lib/song/applySong';
-import { setRestoredEditsPending } from '@/lib/song/gridBaseline';
 import { sliceSunVoxTimeline, sunVoxInstrumentDigits, sunVoxEventToCell } from '@/lib/song/sunvoxTimeline';
 import { parseSongFile, songFileToSong } from '@/lib/uprough/songFile';
 import { emptyPattern } from '@/lib/import/formats/Sc68Parser';
@@ -517,10 +516,9 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
     // One parser for every saved shape, one apply (this branch restored its
     // own subset and dropped the mixer and the hybrid instruments).
     const { reopenSavedSong } = await import('@/lib/song/savedSong');
-    const { song, redecoded } = await reopenSavedSong(songData);
+    const song = await reopenSavedSong(songData);
     // A .dbx file is a DEViLBOX project (no source-format instrument lock), also one saved before the flag existed.
     await applySong({ ...song, engine: { ...song.engine, projectDocument: true } }, 'project');
-    if (redecoded) setRestoredEditsPending(true);
 
     return {
       success: true,
