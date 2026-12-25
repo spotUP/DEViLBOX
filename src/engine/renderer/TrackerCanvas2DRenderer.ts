@@ -10,7 +10,7 @@
 import { mixColumnWidth, shownMixColumns } from '@/lib/tracker/mixColumns';
 import { getColumnField } from '@/lib/tracker/noteColumns';
 import type { ChannelSnapshot, TrackerRenderInput } from './worker-types';
-import { editRowTop } from '@/lib/tracker/editRowAnchor';
+import { editBarRow, editRowWindow } from '@/lib/tracker/editRowAnchor';
 import { SUN_EFFECT_GLYPH } from '@/lib/import/formats/sunEffectGlyphs';
 import { SNX_EFFECT_GLYPH } from '@/lib/import/formats/sonixEffectGlyphs';
 import { SPL_EFFECT_GLYPH } from '@/lib/import/formats/soundPlayerEffectGlyphs';
@@ -51,7 +51,6 @@ import { songLaneKey } from './worker-types';
 
 const ROW_HEIGHT   = 24;
 const CHAR_WIDTH   = 10;
-const LINE_NUMBER_WIDTH = 40;
 const FONT_SIZE_PX = 13;
 const FONT = `${FONT_SIZE_PX}px "JetBrains Mono", "Fira Code", monospace`;
 const COL_GAP = 4;
@@ -59,7 +58,6 @@ const COL_GAP = 4;
 // Mobile-scaled constants (1.6x for finger-friendly targets)
 const MOBILE_SCALE     = 1.6;
 const M_CHAR_WIDTH     = Math.round(CHAR_WIDTH * MOBILE_SCALE);
-const M_LINE_NUM_W     = Math.round(LINE_NUMBER_WIDTH * MOBILE_SCALE);
 const M_FONT_SIZE_PX   = Math.round(FONT_SIZE_PX * MOBILE_SCALE);
 const M_FONT           = `${M_FONT_SIZE_PX}px "JetBrains Mono", "Fira Code", monospace`;
 const M_COL_GAP        = Math.round(COL_GAP * MOBILE_SCALE);
@@ -136,7 +134,6 @@ export class TrackerCanvas2DRenderer {
   private readonly mobile: boolean;
   // Resolved constants based on mobile flag
   private readonly cw: number;
-  private readonly lnw: number;
   private readonly font: string;
   private readonly colGap: number;
 
@@ -149,7 +146,6 @@ export class TrackerCanvas2DRenderer {
     this.referenceHeight = this.height;
     this.mobile = mobile;
     this.cw     = mobile ? M_CHAR_WIDTH : CHAR_WIDTH;
-    this.lnw    = mobile ? M_LINE_NUM_W : LINE_NUMBER_WIDTH;
     this.font   = mobile ? M_FONT : FONT;
     this.colGap = mobile ? M_COL_GAP : COL_GAP;
   }
@@ -168,14 +164,14 @@ export class TrackerCanvas2DRenderer {
   render(opts: TrackerRenderInput): void {
     const {
       patterns, currentPatternIndex, cursor, selection,
-      playback, theme, ui, layout, preview,
+      playback, theme, ui, layout, preview, scrollX,
     } = opts;
 
     const { isPlaying, row: playRow, patternIndex: playPatIdx } = playback;
     const activePatIdx = isPlaying ? playPatIdx : currentPatternIndex;
     const pattern = patterns[activePatIdx];
 
-    const { ctx, dpr, cw, lnw, colGap } = this;
+    const { ctx, dpr, cw, colGap } = this;
     const mixCols = shownMixColumns(opts.ui.columnVisibility);
     const font = theme.font ? `${theme.font.sizePx}px ${theme.font.family}` : this.font;
     const W = this.width;
@@ -202,14 +198,15 @@ export class TrackerCanvas2DRenderer {
     }
 
     const numRows = pattern.length;
-    const visibleRows = Math.ceil(H / rowH) + 2;
 
-    // Scroll so cursor/playback row is centered
+    // The edit row stands still and the pattern scrolls past it, as in TrackerGLRenderer.
     const centerRow = isPlaying ? playRow : cursor.rowIndex;
-    const halfVisible = Math.floor((editRowTop(H, rowH, this.referenceHeight) + rowH / 2) / rowH);
-    const scrollRow = Math.max(0, Math.min(centerRow - halfVisible, numRows - 1));
-    const startRow = Math.max(0, scrollRow);
-    const endRow   = Math.min(numRows, startRow + visibleRows);
+    const smoothOffset = playback.smoothOffset;
+    const { centerLineTop, topLines, visibleLines } = editRowWindow(H, rowH, this.referenceHeight);
+    const startRow = Math.max(0, centerRow - topLines);
+    const endRow   = Math.min(numRows, centerRow - topLines + visibleLines);
+    const rowTop = (r: number): number => centerLineTop + (r - centerRow) * rowH - smoothOffset;
+    const barRow = editBarRow(centerRow, smoothOffset, rowH);
 
     // D (0xD = Pattern Break) and B (0xB = Position Jump) effects both cause
     // the pattern to end early — rows after either are unreachable.
@@ -244,13 +241,11 @@ export class TrackerCanvas2DRenderer {
 
     // ── Row backgrounds ─────────────────────────────────────────────────────
     for (let r = startRow; r < endRow; r++) {
-      const y = (r - scrollRow) * rowH;
+      const y = rowTop(r);
       const isPast = r >= breakRow;
       const rowNum = pattern.rowNumbers?.[r] ?? r;
 
-      if (isPlaying && r === playRow) {
-        ctx.fillStyle = 'rgba(233,69,96,0.18)';
-      } else if (selection &&
+      if (selection &&
         r >= selection.startRow && r <= selection.endRow) {
         ctx.fillStyle = theme.selection;
       } else if (hi2Interval > 0 && rowNum % hi2Interval === 0) {
@@ -276,10 +271,16 @@ export class TrackerCanvas2DRenderer {
       }
     }
 
+    // Edit-row bar: fixed on screen, the rows pass behind it.
+    if (ui.currentRowHighlight !== false) {
+      ctx.fillStyle = theme.rowCurrent;
+      ctx.fillRect(0, centerLineTop, W, rowH);
+    }
+
     // ── Line number gutter ──────────────────────────────────────────────────
     ctx.font = font;
     for (let r = startRow; r < endRow; r++) {
-      const y = (r - scrollRow) * rowH;
+      const y = rowTop(r);
       const isPast = r >= breakRow;
       const rowNum = pattern.rowNumbers?.[r] ?? r;
       const isHi2 = !isPast && hi2Interval > 0 && rowNum % hi2Interval === 0;
@@ -299,30 +300,11 @@ export class TrackerCanvas2DRenderer {
       ctx.globalAlpha = 0.9;
       for (const bm of ui.bookmarks) {
         if (bm >= startRow && bm < endRow) {
-          const y = (bm - scrollRow) * rowH;
+          const y = rowTop(bm);
           ctx.fillRect(0, y, 3, rowH);
         }
       }
       ctx.globalAlpha = 1;
-    }
-
-    // ── Channel separator lines ─────────────────────────────────────────────
-    ctx.strokeStyle = theme.trackerBorder || theme.border;
-    ctx.lineWidth   = 1;
-    for (let ch = 0; ch < numChan; ch++) {
-      const x = lnw + (chanOffsets[ch] ?? 0);
-      ctx.beginPath();
-      ctx.moveTo(x - 0.5, 0);
-      ctx.lineTo(x - 0.5, H);
-      ctx.stroke();
-    }
-
-    // Pattern borders of each lane (ChannelSnapshot.patternEdges), in the ruler's own colour.
-    ctx.fillStyle = theme.lineNumberHighlight;
-    for (let ch = 0; ch < numChan; ch++) {
-      for (const row of pattern.channels[ch]?.patternEdges ?? []) {
-        if (row >= startRow && row <= endRow) ctx.fillRect(lnw + (chanOffsets[ch] ?? 0), (row - scrollRow) * rowH, chanWidths[ch] ?? cw * 9, 1);
-      }
     }
 
     // ── Cell text ───────────────────────────────────────────────────────────
@@ -337,15 +319,41 @@ export class TrackerCanvas2DRenderer {
     // Song lane (channel -1), in its column at the right end of the gutter.
     const songLanes = opts.lanes?.[songLaneKey(pattern.id)]?.[0];
     if (songLanes?.width) {
-      const songX = lnw + (chanOffsets[0] ?? 0) - songLanes.width;
-      for (let r = startRow; r < endRow; r++) laneCellRects(songLanes, r, songX, (r - scrollRow) * rowH, songLanes.width, rowH, 1, laneSink);
+      const songX = (chanOffsets[0] ?? 0) - songLanes.width;
+      for (let r = startRow; r < endRow; r++) laneCellRects(songLanes, r, songX, rowTop(r), songLanes.width, rowH, 1, laneSink);
       ctx.globalAlpha = 1;
     }
 
+    // The gutter stays put when the channels scroll sideways, so they are cut off at its edge.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect((chanOffsets[0] ?? 0) - 1, 0, W, H);
+    ctx.clip();
+
+    // ── Channel separator lines ─────────────────────────────────────────────
+    ctx.strokeStyle = theme.trackerBorder || theme.border;
+    ctx.lineWidth   = 1;
     for (let ch = 0; ch < numChan; ch++) {
-      const chanX  = lnw + (chanOffsets[ch] ?? 0);
+      const x = (chanOffsets[ch] ?? 0) - scrollX;
+      ctx.beginPath();
+      ctx.moveTo(x - 0.5, 0);
+      ctx.lineTo(x - 0.5, H);
+      ctx.stroke();
+    }
+
+    // Pattern borders of each lane (ChannelSnapshot.patternEdges), in the ruler's own colour.
+    ctx.fillStyle = theme.lineNumberHighlight;
+    for (let ch = 0; ch < numChan; ch++) {
+      for (const row of pattern.channels[ch]?.patternEdges ?? []) {
+        if (row >= startRow && row <= endRow) ctx.fillRect((chanOffsets[ch] ?? 0) - scrollX, rowTop(row), chanWidths[ch] ?? cw * 9, 1);
+      }
+    }
+
+    for (let ch = 0; ch < numChan; ch++) {
+      const chanX  = (chanOffsets[ch] ?? 0) - scrollX;
       const chan   = pattern.channels[ch];
       if (!chan) continue;
+      if (chanWidths[ch] <= 0 || chanX + chanWidths[ch] < 0 || chanX > W) continue; // width 0 = hidden channel
 
       // Full-height channel overlays, the same set and strengths as the WebGL renderer
       const chW = chanWidths[ch] ?? cw * 9;
@@ -372,12 +380,12 @@ export class TrackerCanvas2DRenderer {
         const isPastBreak = r >= breakRow;
         const baseAlpha = isDimmed ? MUTED_TEXT_ALPHA : isPastBreak ? 0.25 : 1;
         const rowAlpha = chLanes?.dimText ? baseAlpha * LANE_EDIT_TEXT_ALPHA : baseAlpha;
-        const y   = (r - scrollRow) * rowH + rowH / 2;
+        const y   = rowTop(r) + rowH / 2;
         // Automation lanes, before this row's text so they sit behind it.
         if (chLanes) laneCellRects(chLanes, r, chanX, y - rowH / 2, chW, rowH, baseAlpha, laneSink);
         ctx.globalAlpha = rowAlpha;
         const cell = chan.rows[r];
-        const isPlayRow = isPlaying && r === playRow;
+        const isPlayRow = isPlaying && r === barRow;
         const playText = theme.cursorRowText ?? theme.textNoteActive; // the look's current-row text, as in TrackerGLRenderer
         // Instrument Colors, the WebGL renderer's rule: [full, digits] of the instrument sounding on the row.
         const pair = !isPlayRow && cell ? theme.instrumentColors?.[cell.instrument || carriedInstrument(chan.rows, r)] : undefined;
@@ -517,10 +525,10 @@ export class TrackerCanvas2DRenderer {
     }
 
     // ── Cursor rect (per-nibble, matches the GL renderer) ────────────────────
-    const curY = (cursor.rowIndex - scrollRow) * rowH;
+    const curY = rowTop(cursor.rowIndex);
     if (curY >= -rowH && curY < H) {
       const ch = cursor.channelIndex;
-      const chanX = lnw + (chanOffsets[ch] ?? 0);
+      const chanX = (chanOffsets[ch] ?? 0) - scrollX;
       const chan = pattern.channels[ch];
       const chColumns = chan?.columnSpecs ?? ui.columns;
       const colIdx = parseInt(cursor.columnType, 10);
@@ -588,18 +596,7 @@ export class TrackerCanvas2DRenderer {
       }
     }
 
-    // ── Center line ─────────────────────────────────────────────────────────
-    if (ui.currentRowHighlight !== false) {
-      const centerY = editRowTop(H, rowH, this.referenceHeight) + rowH / 2;
-      ctx.strokeStyle = theme.accentGlow;
-      ctx.lineWidth   = 1;
-      ctx.globalAlpha = 0.4;
-      ctx.beginPath();
-      ctx.moveTo(0, centerY);
-      ctx.lineTo(W, centerY);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
+    ctx.restore();
 
     if (opts.fade !== undefined && opts.fade < 1) {
       ctx.globalAlpha = 1 - opts.fade;
