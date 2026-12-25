@@ -1,5 +1,5 @@
 /**
- * ReadOnly Pattern Render Worker — OffscreenCanvas WebGL2 rendering for DJ decks
+ * ReadOnly Pattern Render Worker — OffscreenCanvas rendering for DJ decks (WebGL2, else Canvas2D)
  *
  * Simplified version of tracker-render.worker.ts:
  *   - No cursor, no selection, no editing
@@ -7,7 +7,6 @@
  *   - Accepts pattern and playback state only
  */
 
-import { TrackerGLRenderer } from '../engine/renderer/TrackerGLRenderer';
 import { BASE_ROW_HEIGHT } from '../lib/tracker/editRowAnchor';
 import type {
   PatternSnapshot,
@@ -15,7 +14,7 @@ import type {
   ChannelLayoutSnapshot,
 } from '../engine/renderer/worker-types';
 import { createWorkerFrameLoop } from './workerFrameLoop';
-import { recoverLostContext } from './glContextRecovery';
+import { startPatternRenderer, type PatternRenderer } from './patternRenderer';
 import { loadThemeFonts, themeAtScale } from './themeFont';
 
 // ─── Worker message types ─────────────────────────────────────────────────────
@@ -59,11 +58,18 @@ interface ResizeMsg {
   scale: number;
 }
 
-type WorkerMsg = InitMsg | PatternMsg | PlaybackMsg | ResizeMsg;
+/** The fresh canvas 'need-canvas' asked for (patternRenderer.ts). */
+interface CanvasMsg {
+  type: 'canvas';
+  canvas: OffscreenCanvas;
+}
+
+type WorkerMsg = InitMsg | CanvasMsg | PatternMsg | PlaybackMsg | ResizeMsg;
 
 // ─── Worker state ─────────────────────────────────────────────────────────────
 
-let renderer: TrackerGLRenderer | null = null;
+let renderer: PatternRenderer | null = null;
+let giveCanvas: ((canvas: OffscreenCanvas) => void) | null = null;
 
 let pattern: PatternSnapshot | null = null;
 let currentRow = 0;
@@ -116,26 +122,24 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       showVolume = msg.showVolume;
       deviceScale = msg.dpr;
       width = msg.width; height = msg.height;
-      try {
-        renderer = new TrackerGLRenderer(msg.canvas);
-        renderer.resize(msg.width, msg.height, msg.dpr);
-        recoverLostContext(msg.canvas, () => {
-          renderer = new TrackerGLRenderer(msg.canvas);
-          renderer.resize(width, height, deviceScale);
+      giveCanvas = startPatternRenderer(msg.canvas, {
+        install: (r) => {
+          renderer = r;
+          r.resize(width, height, deviceScale);
           dirty = true;
-          frameLoop?.wake();
-        });
-      } catch (err) {
-        console.error('[ReadOnlyPatternWorker] WebGL2 init failed:', err);
-        return;
-      }
+          startRAF();
+        },
+        fail: (message) => { renderer = null; console.error('[ReadOnlyPatternWorker]', message); },
+      });
       // Bitmap grid font: a worker cannot see document fonts (same as tracker-render.worker).
       // The face loads after the loop may have gone idle: wake it, or the fallback-font frame stays up.
-      loadThemeFonts(theme, () => { renderer?.refreshFont(); dirty = true; frameLoop?.wake(); });
-      startRAF();
+      loadThemeFonts(theme, () => { if (renderer && 'refreshFont' in renderer) renderer.refreshFont(); dirty = true; frameLoop?.wake(); });
       (self as unknown as Worker).postMessage({ type: 'ready' });
       break;
     }
+    case 'canvas':
+      giveCanvas?.(msg.canvas);
+      break;
     case 'pattern':
       pattern = msg.pattern;
       layout  = msg.layout;
@@ -163,7 +167,7 @@ let frameLoop: ReturnType<typeof createWorkerFrameLoop> | null = null;
 function startRAF(): void {
   frameLoop ??= createWorkerFrameLoop(() => {
     renderFrame();
-    return isPlaying || dirty;
+    return renderer !== null && (isPlaying || dirty);
   });
   frameLoop.wake();
 }

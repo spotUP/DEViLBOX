@@ -82,6 +82,22 @@ export class OffscreenBridge<TMsg, TReply> {
   }
 }
 
+/**
+ * Answers a worker's 'need-canvas': puts a fresh canvas with the same style and
+ * marks where `old` stood and hands its drawing side to the worker.
+ */
+export function swapWorkerCanvas(
+  old: HTMLCanvasElement,
+  bridge: { post(msg: { type: 'canvas'; canvas: OffscreenCanvas }, transfer: Transferable[]): void },
+): HTMLCanvasElement {
+  const canvas = old.cloneNode() as HTMLCanvasElement;
+  canvas.oncontextmenu = old.oncontextmenu;
+  old.replaceWith(canvas);
+  const offscreen = canvas.transferControlToOffscreen();
+  bridge.post({ type: 'canvas', canvas: offscreen }, [offscreen]);
+  return canvas;
+}
+
 // ─── Typed specialisation for the pattern editor worker ──────────────────────
 
 import type { TrackerWorkerMsg, TrackerWorkerReply } from './worker-types';

@@ -1,5 +1,5 @@
 /**
- * ReadOnlyPatternCanvas — OffscreenCanvas WebGL2 pattern display (read-only)
+ * ReadOnlyPatternCanvas — OffscreenCanvas pattern display (read-only)
  *
  * Renders via readonly-pattern.worker.ts on a background thread.
  * Accepts pattern data as props — no Zustand store reads.
@@ -10,7 +10,7 @@ import { isChannelVisible } from '@/lib/tracker/visibleChannels';
 import { effectCellWidth, type EffectNotation } from '@/lib/tracker/effectNotation';
 import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import type { Pattern } from '@/types';
-import { OffscreenBridge } from '@engine/renderer/OffscreenBridge';
+import { OffscreenBridge, swapWorkerCanvas } from '@engine/renderer/OffscreenBridge';
 import type {
   PatternSnapshot,
   ChannelSnapshot,
@@ -71,7 +71,14 @@ interface ReadOnlyResizeMsg {
   scale: number;
 }
 
+/** The fresh canvas a 'need-canvas' reply asked for. */
+interface ReadOnlyCanvasMsg {
+  type: 'canvas';
+  canvas: OffscreenCanvas;
+}
+
 type ReadOnlyWorkerMsg =
+  | ReadOnlyCanvasMsg
   | ReadOnlyInitMsg
   | ReadOnlyPatternMsg
   | ReadOnlyPlaybackMsg
@@ -222,14 +229,14 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
     if (!container || isIOS || !('transferControlToOffscreen' in HTMLCanvasElement.prototype)) return;
 
     // Fresh canvas element every time — safe to transfer control
-    const canvas = document.createElement('canvas');
+    let canvas = document.createElement('canvas');
     canvas.style.cssText = 'display:block;width:100%;height:100%';
     container.appendChild(canvas);
     canvasRef.current = canvas;
 
     const bridge = new OffscreenBridge<ReadOnlyWorkerMsg, { type: string }>(
       ReadOnlyWorkerFactory,
-      { onReady: () => {} },
+      { onMessage: (msg) => { if (msg.type === 'need-canvas') canvas = canvasRef.current = swapWorkerCanvas(canvas, bridge); } },
     );
     bridgeRef.current = bridge;
 

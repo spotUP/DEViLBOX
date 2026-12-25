@@ -85,7 +85,7 @@ import { subscribeDubRouter } from '@/engine/dub/DubRouter';
 import { getEffectiveSmoothScrolling } from '@stores/effectiveSmoothScrolling';
 import type { CursorPosition } from '@typedefs';
 // OffscreenCanvas + WebGL2 worker bridge
-import { TrackerOffscreenBridge } from '@engine/renderer/OffscreenBridge';
+import { TrackerOffscreenBridge, swapWorkerCanvas } from '@engine/renderer/OffscreenBridge';
 import { feedWorkerFromTracker } from './trackerWorkerFeed';
 import { reportSynthError } from '@stores/useSynthErrorStore';
 import { nextWorkerStartState, GL_INIT_GRACE_MS, type WorkerStartEvent, type WorkerStartState } from './trackerWatchdog';
@@ -2269,7 +2269,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     }
 
     // Create canvas imperatively — prevents StrictMode double-transferControlToOffscreen error
-    const canvas = document.createElement('canvas');
+    let canvas = document.createElement('canvas');
     canvas.style.cssText = `display:block;width:${dimensions.width}px;height:${dimensions.height}px;`;
     // The worker sizes this canvas's box when it has drawn at the new size; the resize observer must not.
     canvas.dataset.sizedByWorker = '';
@@ -2332,6 +2332,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
               );
             }, GL_INIT_GRACE_MS);
           }
+        } else if (msg.type === 'need-canvas') {
+          canvas = canvasRef.current = swapWorkerCanvas(canvas, bridge);
         } else if (msg.type === 'webgl-unsupported') {
           releaseGrid();
           startEvent('ready');

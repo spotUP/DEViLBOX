@@ -283,6 +283,8 @@ export type TrackerWorkerMsg =
   | { type: 'previewCells'; preview: PatternPreviewSnapshot | null }
   /** Automation lanes drawn behind the notes. Posted when curves, patterns or a chosen lane change, never per frame. */
   | { type: 'lanes'; lanes: TrackerLanesSnapshot | null }
+  /** The fresh canvas a 'need-canvas' reply asked for. */
+  | { type: 'canvas'; canvas: OffscreenCanvas }
   | { type: 'hitTest'; id: number; relX: number; relY: number };
 
 /** Cells a pending Voice to Notes take writes on one channel of the current pattern; drawn as ghost notes. note 0 = empty row of the span, 97 = note-off. */
@@ -323,6 +325,8 @@ export type TrackerWorkerReply =
    *  `bg` is the grid background of that frame: the edge-fade overlay takes its colour from it, so the overlay
    *  changes look with the grid and never before it. */
   | { type: 'drawn'; w: number; h: number; bg: string }
+  /** WebGL is gone for good and its canvas cannot turn 2D: answer with a 'canvas' message (workers/patternRenderer.ts). */
+  | { type: 'need-canvas' }
   | { type: 'webgl-unsupported' }
   | { type: 'error'; message: string }
   | { type: 'diag'; stage: string }

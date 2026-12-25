@@ -3,7 +3,7 @@
  *
  * Tries WebGL2 first (TrackerGLRenderer); falls back to Canvas2D
  * (TrackerCanvas2DRenderer) when WebGL2 is unavailable (e.g. Safari < 17.4,
- * Chrome with hardware acceleration disabled).
+ * Chrome with hardware acceleration disabled) or lost for good (patternRenderer.ts).
  *
  * Owns the RAF loop. Receives state snapshots via postMessage from the main
  * thread. Main thread is never in the critical rendering path.
@@ -12,8 +12,6 @@
  * and results are posted back to the main thread.
  */
 
-import { TrackerGLRenderer } from '../engine/renderer/TrackerGLRenderer';
-import { TrackerCanvas2DRenderer } from '../engine/renderer/TrackerCanvas2DRenderer';
 import { LayoutHold } from '../engine/renderer/layoutHold';
 import { LayoutTween } from '../engine/renderer/layoutTween';
 import { editRowTop } from '../lib/tracker/editRowAnchor';
@@ -31,7 +29,7 @@ import type {
   TrackerRenderInput,
 } from '../engine/renderer/worker-types';
 import { createWorkerFrameLoop } from './workerFrameLoop';
-import { recoverLostContext } from './glContextRecovery';
+import { startPatternRenderer, type PatternRenderer } from './patternRenderer';
 import { loadThemeFonts, themeAtScale } from './themeFont';
 import { hasTd3FlagColumns, td3FlagBlockWidth, td3FlagColumnAt } from '@engine/td3Step';
 
@@ -42,7 +40,8 @@ const LINE_NUMBER_WIDTH = 40;
 
 // ─── Worker state ─────────────────────────────────────────────────────────────
 
-let renderer: TrackerGLRenderer | TrackerCanvas2DRenderer | null = null;
+let renderer: PatternRenderer | null = null;
+let giveCanvas: ((canvas: OffscreenCanvas) => void) | null = null;
 let width  = 800;
 let height = 600;
 /** Grid height with the dub deck closed (see editRowTop); `height` when no deck is open. */
@@ -122,39 +121,30 @@ self.onmessage = (e: MessageEvent<TrackerWorkerMsg>) => {
       tween.retarget({ rowHeight: ui.rowHeight, layout }, performance.now(), true);
       drawVersion++;
 
-      let glErr: unknown = null;
-      try {
-        renderer = new TrackerGLRenderer(msg.canvas, ui.trackerVisualBg);
-        renderer.resize(width / scale, height / scale, dpr * scale, referenceHeight / scale);
-        recoverLostContext(msg.canvas, () => {
-          renderer = new TrackerGLRenderer(msg.canvas, ui.trackerVisualBg);
-          renderer.resize(width / scale, height / scale, dpr * scale, referenceHeight / scale);
+      let ready = false;
+      giveCanvas = startPatternRenderer(msg.canvas, {
+        translucent: () => ui.trackerVisualBg,
+        install: (r) => {
+          renderer = r;
+          r.resize(width / scale, height / scale, dpr * scale, referenceHeight / scale);
           dirty = true;
-          frameLoop?.wake();
-        });
-      } catch (err) {
-        glErr = err;
-      }
-
-      if (!renderer) {
-        try {
-          renderer = new TrackerCanvas2DRenderer(msg.canvas);
-          renderer.resize(width / scale, height / scale, dpr * scale, referenceHeight / scale);
-        } catch (c2dErr) {
-          console.error('[TrackerWorker] Canvas2D init also failed:', c2dErr);
-          (self as unknown as Worker).postMessage({
-            type: 'error',
-            message: `Renderer init failed — WebGL2: ${String(glErr)}; Canvas2D: ${String(c2dErr)}`,
-          } satisfies TrackerWorkerReply);
+          startRAF();
+          if (!ready) (self as unknown as Worker).postMessage({ type: 'ready' } satisfies TrackerWorkerReply);
+          ready = true;
+        },
+        fail: (message) => {
+          renderer = null;
+          console.error('[TrackerWorker]', message);
+          (self as unknown as Worker).postMessage({ type: 'error', message } satisfies TrackerWorkerReply);
           (self as unknown as Worker).postMessage({ type: 'webgl-unsupported' } satisfies TrackerWorkerReply);
-          return;
-        }
-      }
-
-      startRAF();
-      (self as unknown as Worker).postMessage({ type: 'ready' } satisfies TrackerWorkerReply);
+        },
+      });
       break;
     }
+
+    case 'canvas':
+      giveCanvas?.(msg.canvas);
+      break;
 
     case 'cover':
       tween.setCovered(msg.covered);
@@ -278,7 +268,7 @@ function startRAF(): void {
     if (dirty && (tween.fadingOut || layoutHold.canDraw(performance.now()))) {
       renderFrame();
     }
-    return playback.isPlaying || tween.active || pendingResize || dirty;
+    return renderer !== null && (playback.isPlaying || tween.active || pendingResize || dirty);
   });
   frameLoop.wake();
 }
