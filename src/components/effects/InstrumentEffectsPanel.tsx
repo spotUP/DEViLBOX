@@ -127,21 +127,12 @@ export const InstrumentEffectsPanel = forwardRef<InstrumentEffectsPanelHandle, I
           effects.map((effect) => {
             return (
               <div key={effect.id} className="relative group">
-                {/* Remove button (top-right corner) */}
-                <Button variant="default" size="sm"
-                  onClick={() => handleRemove(effect.id)}
-                  className="absolute top-2 right-2 z-10 p-1 rounded-lg
-                           hover:bg-dark-bgHover text-accent-error"
-                  
-                  title="Remove effect"
-                >
-                  <X size={14} />
-                </Button>
-
-                {/* Toggle button (top-right, next to remove) */}
+                {/* Card buttons in their own row above the pedal, so they never cover its title */}
+                <div data-fx-card-bar className="flex justify-end gap-1 mb-1">
+                {/* Toggle button */}
                 <Button variant="default" size="sm"
                   onClick={() => handleToggle(effect.id)}
-                  className={`absolute top-2 right-10 z-10 p-1 rounded-lg
+                  className={`shrink-0 p-1 rounded-lg
                            hover:bg-dark-bgHover ${effect.enabled ? 'text-accent-success' : 'text-text-muted'}`}
                   aria-pressed={effect.enabled}
                   title={effect.enabled ? 'Disable' : 'Enable'}
@@ -151,6 +142,17 @@ export const InstrumentEffectsPanel = forwardRef<InstrumentEffectsPanelHandle, I
                     <line x1="12" y1="2" x2="12" y2="12" />
                   </svg>
                 </Button>
+                {/* Remove button */}
+                <Button variant="default" size="sm"
+                  onClick={() => handleRemove(effect.id)}
+                  className="shrink-0 p-1 rounded-lg
+                           hover:bg-dark-bgHover text-accent-error"
+                  
+                  title="Remove effect"
+                >
+                  <X size={14} />
+                </Button>
+                </div>
 
                 {/* Visual Effect Editor (full pedal enclosure with knobs) */}
                 <div style={{ opacity: effect.enabled ? 1 : 0.45, transition: 'opacity 0.2s' }}>

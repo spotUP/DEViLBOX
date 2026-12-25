@@ -90,47 +90,24 @@ function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, on
       style={style}
       className={`relative group mb-3 ${isDragging ? 'ring-2 ring-accent-primary rounded-xl' : ''}`}
     >
+      {/* Card buttons in their own row above the pedal, so they never cover its title */}
+      <div data-fx-card-bar className="flex items-center gap-1 mb-1">
       {/* Drag handle bar */}
       <div
         {...attributes}
         {...listeners}
-        className="flex items-center justify-center h-4 cursor-grab active:cursor-grabbing rounded-t-lg"
+        className="flex flex-1 items-center justify-center h-4 cursor-grab active:cursor-grabbing rounded-t-lg"
         style={{ background: 'rgba(255,255,255,0.03)' }}
         title="Drag to reorder"
       >
         <div className="w-8 h-0.5 rounded bg-dark-bgHover" />
       </div>
 
-      {/* Remove button */}
-      <Button variant="default" size="sm"
-        onClick={onRemove}
-        className="absolute top-2 right-2 z-10 p-1 rounded-lg
-                 hover:bg-dark-bgHover text-accent-error"
-        
-        title="Remove effect"
-      >
-        <X size={14} />
-      </Button>
-
-      {/* Toggle button */}
-      <Button variant="default" size="sm"
-        onClick={onToggle}
-        className={`absolute top-2 right-10 z-10 p-1 rounded-lg
-                 hover:bg-dark-bgHover ${effect.enabled ? 'text-accent-success' : 'text-text-muted'}`}
-        aria-pressed={effect.enabled}
-        title={effect.enabled ? 'Disable' : 'Enable'}
-      >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-          <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
-          <line x1="12" y1="2" x2="12" y2="12" />
-        </svg>
-      </Button>
-
       {/* Bass-lock toggle — 150 Hz crossover protects the bassline from
           being smeared by reverb / delay / phaser. Always visible. */}
       <Button variant="default" size="sm"
         onClick={onBassLockToggle}
-        className="absolute top-2 right-[72px] z-10 px-1.5 py-0.5 rounded text-[9px] font-mono
+        className="shrink-0 px-1.5 py-0.5 rounded text-[9px] font-mono
                  hover:bg-dark-bgHover"
         style={{
           color: effectiveBassLock(effect.type, effect.bassLock) ? 'var(--color-warning)' : 'var(--color-text-muted)',
@@ -145,6 +122,32 @@ function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, on
       >
         BL
       </Button>
+
+      {/* Toggle button */}
+      <Button variant="default" size="sm"
+        onClick={onToggle}
+        className={`shrink-0 p-1 rounded-lg
+                 hover:bg-dark-bgHover ${effect.enabled ? 'text-accent-success' : 'text-text-muted'}`}
+        aria-pressed={effect.enabled}
+        title={effect.enabled ? 'Disable' : 'Enable'}
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+          <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
+          <line x1="12" y1="2" x2="12" y2="12" />
+        </svg>
+      </Button>
+
+      {/* Remove button */}
+      <Button variant="default" size="sm"
+        onClick={onRemove}
+        className="shrink-0 p-1 rounded-lg
+                 hover:bg-dark-bgHover text-accent-error"
+        
+        title="Remove effect"
+      >
+        <X size={14} />
+      </Button>
+      </div>
 
       {/* Visual pedal enclosure */}
       <div style={{ opacity: effect.enabled ? 1 : 0.45, transition: 'opacity 0.2s' }}>

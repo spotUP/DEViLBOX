@@ -54,7 +54,7 @@ const TB303_EXPANDED_HEIGHT = JC303_PANEL_HEIGHT + 32;
 
 // ─── Tabbed FX Pane ──────────────────────────────────────────────────────────
 // Shows one effect at a time with tab buttons when there are multiple effects
-const TabbedFxPane: React.FC<{
+export const TabbedFxPane: React.FC<{
   effects: EffectConfig[];
   children: React.ReactNode;
 }> = ({ effects, children }) => {
@@ -64,7 +64,8 @@ const TabbedFxPane: React.FC<{
 
   // Hide all effect items except the selected one
   React.useEffect(() => {
-    if (!contentRef.current || effects.length <= 1) return;
+    // One effect runs too: it may be the card a second tab had hidden.
+    if (!contentRef.current || effects.length === 0) return;
 
     const applyVisibility = () => {
       if (!contentRef.current) return;
@@ -86,19 +87,15 @@ const TabbedFxPane: React.FC<{
     return () => observer.disconnect();
   }, [safeIdx, effects.length, effects]);
 
-  if (effects.length <= 1) {
-    return <>{children}</>;
-  }
-
   return (
-    <div className="flex flex-col">
-      {/* Tab bar */}
-      <div className="flex gap-0.5 px-2 pt-1 pb-0 overflow-x-auto flex-shrink-0">
+    <div className="flex flex-col flex-1 min-h-0">
+      {/* Tab bar. shrink-0: .btn-sm has a 20px min-width, so a shrinking tab gets narrower than its text. */}
+      {effects.length > 1 && <div data-fx-tabs className="flex flex-wrap gap-0.5 px-2 pt-1 pb-0 flex-shrink-0">
         {effects.map((fx, i) => (
           <Button variant="default" size="sm"
             key={fx.id}
             onClick={() => setSelectedIdx(i)}
-            className={`px-2 py-0.5 text-[9px] font-bold uppercase rounded-t transition-colors whitespace-nowrap ${
+            className={`shrink-0 px-2 py-0.5 rounded-t transition-colors whitespace-nowrap ${
               i === safeIdx
                 ? 'bg-dark-bgTertiary text-accent-highlight border border-b-0 border-dark-border'
                 : 'text-text-muted hover:text-text-secondary'
@@ -107,9 +104,9 @@ const TabbedFxPane: React.FC<{
             {effectDisplayName(fx)}
           </Button>
         ))}
-      </div>
-      {/* Content */}
-      <div ref={contentRef}>
+      </div>}
+      {/* Content. Scrolls here: with a 303 the panel has a fixed height and clips. */}
+      <div ref={contentRef} data-fx-scroll className="flex-1 min-h-0 overflow-auto">
         {children}
       </div>
     </div>
