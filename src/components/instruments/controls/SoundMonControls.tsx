@@ -82,6 +82,8 @@ interface SoundMonControlsProps {
   arpPlaybackPosition?: number;
   /** Present when this instrument was loaded via UADE's native SoundMon parser. */
   uadeChipRam?: UADEChipRamInfo;
+  /** The instrument's 0-based number in the song. */
+  instrumentIndex: number;
 }
 
 type SMTab = 'main' | 'arpeggio' | 'sample';
@@ -175,6 +177,7 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
   onChange,
   arpPlaybackPosition,
   uadeChipRam,
+  instrumentIndex,
 }) => {
   const [activeTab, setActiveTab] = useState<SMTab>('main');
 
@@ -200,9 +203,9 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
         vibratoDelay: 'lfoDelay', attackSpeed: 'adsrSpeed', waveSpeed: 'egSpeed',
       };
       const wasmKey = paramMap[key as string];
-      if (wasmKey) SoundMonEngine.getInstance().setInstrumentParam(0, wasmKey, value);
+      if (wasmKey) SoundMonEngine.getInstance().setInstrumentParam(instrumentIndex, wasmKey, value);
     }
-  }, [onChange]);
+  }, [onChange, instrumentIndex]);
 
   const updWithChipRam = useCallback(
     (key: keyof SoundMonConfig, value: SoundMonConfig[keyof SoundMonConfig], byteOffset: number) => {

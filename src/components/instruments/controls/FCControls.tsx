@@ -32,7 +32,6 @@ import { UADEEngine } from '@/engine/uade/UADEEngine';
 import { encodeFCVolEnvelope, fcEntryFreqMacro } from '@/engine/uade/chipRamEncoders';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { markInstrumentEdited } from '@/lib/song/gridBaseline';
-import { FCEngine } from '@/engine/fc/FCEngine';
 import { fcSlotWave } from '@/engine/fc/FCSynth';
 import { FutureComposerEngine } from '@/engine/futurecomposer/FutureComposerEngine';
 import { fcVolSeqIndex, writeFCReplayerFreqMacro, writeFCReplayerParam } from '@/engine/futurecomposer/fcReplayerParams';
@@ -71,10 +70,6 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
   const upd = useCallback(<K extends keyof FCConfig>(key: K, value: FCConfig[K], also?: Partial<FCConfig>) => {
     markInstrumentEdited(); // Play rebuilds the module from the exporter instead of reloading the original file
     onChange({ [key]: value, ...also } as Partial<FCConfig>);
-    // Push numeric params to the WASM engine for live playback
-    if (typeof value === 'number' && FCEngine.hasInstance()) {
-      FCEngine.getInstance().setInstrumentParam(0, key as string, value);
-    }
   }, [onChange]);
 
   /**

@@ -61,6 +61,8 @@ interface DeltaMusic2ControlsProps {
   onChange: (updates: Partial<DeltaMusic2Config>) => void;
   /** Present when this instrument was loaded via UADE's native DeltaMusic2 parser. */
   uadeChipRam?: UADEChipRamInfo;
+  /** The instrument's 0-based number in the song. */
+  instrumentIndex: number;
 }
 
 // ── Component ───────────────────────────────────────────────────────────────
@@ -69,6 +71,7 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
   config,
   onChange,
   uadeChipRam,
+  instrumentIndex,
 }) => {
   const [activeTab, setActiveTab] = useState<DM2Tab>('envelope');
 
@@ -109,14 +112,14 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
       // Push to WASM engine: param names are "volSpeed0".."volSpeed4", "volLevel0".."volLevel4", "volSustain0".."volSustain4"
       if (DeltaMusic2Engine.hasInstance()) {
         const fieldName = field === 0 ? 'volSpeed' : field === 1 ? 'volLevel' : 'volSustain';
-        DeltaMusic2Engine.getInstance().setInstrumentParam(0, `${fieldName}${entryIndex}`, value);
+        DeltaMusic2Engine.getInstance().setInstrumentParam(instrumentIndex, `${fieldName}${entryIndex}`, value);
       }
       if (uadeChipRam) {
         const byteOff = OFF_VOL_TABLE + entryIndex * 3 + field;
         void getEditor().writeU8(uadeChipRam.instrBase + byteOff, value & 0xFF);
       }
     },
-    [onChange, uadeChipRam, getEditor],
+    [onChange, uadeChipRam, getEditor, instrumentIndex],
   );
 
   // ── Vibrato table updater ─────────────────────────────────────────────────
@@ -141,14 +144,14 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
       // Push to WASM engine: param names are "vibSpeed0".."vibSpeed4", "vibDelay0".."vibDelay4", "vibSustain0".."vibSustain4"
       if (DeltaMusic2Engine.hasInstance()) {
         const fieldName = field === 0 ? 'vibSpeed' : field === 1 ? 'vibDelay' : 'vibSustain';
-        DeltaMusic2Engine.getInstance().setInstrumentParam(0, `${fieldName}${entryIndex}`, value);
+        DeltaMusic2Engine.getInstance().setInstrumentParam(instrumentIndex, `${fieldName}${entryIndex}`, value);
       }
       if (uadeChipRam) {
         const byteOff = OFF_VIB_TABLE + entryIndex * 3 + field;
         void getEditor().writeU8(uadeChipRam.instrBase + byteOff, value & 0xFF);
       }
     },
-    [onChange, uadeChipRam, getEditor],
+    [onChange, uadeChipRam, getEditor, instrumentIndex],
   );
 
   // ── Pitch bend updater ────────────────────────────────────────────────────
@@ -157,13 +160,13 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
     (value: number) => {
       onChange({ pitchBend: value });
       if (DeltaMusic2Engine.hasInstance()) {
-        DeltaMusic2Engine.getInstance().setInstrumentParam(0, 'pitchBend', value);
+        DeltaMusic2Engine.getInstance().setInstrumentParam(instrumentIndex, 'pitchBend', value);
       }
       if (uadeChipRam) {
         void getEditor().writeU16(uadeChipRam.instrBase + OFF_PITCH_BEND, value & 0xFFFF);
       }
     },
-    [onChange, uadeChipRam, getEditor],
+    [onChange, uadeChipRam, getEditor, instrumentIndex],
   );
 
   // ── Wavetable entry updater ───────────────────────────────────────────

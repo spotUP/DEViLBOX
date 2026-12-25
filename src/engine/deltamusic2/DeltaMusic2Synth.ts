@@ -15,6 +15,7 @@ import { DeltaMusic2Engine } from './DeltaMusic2Engine';
 import { dm2NoteForKey } from './dm2KeyNote';
 import { dm2WaveShift } from '@/engine/uade/encoders/DeltaMusic2Encoder';
 import { applyPresetToPreview, livePresetParams } from '@/engine/wholeSongKeyboard/presetBankParams';
+import { deltaMusic2Params } from './deltaMusic2Params';
 
 export class DeltaMusic2Synth implements DevilboxSynth {
   private engine: DeltaMusic2Engine;
@@ -54,6 +55,8 @@ export class DeltaMusic2Synth implements DevilboxSynth {
     }, (fromConfig, inst) => {
       const n = fromConfig ? 0 : this.instrumentIndex;
       if (n < 0) return;
+      // The song's copy holds the file's values: the instrument's edits go onto it.
+      if (!fromConfig) applyPresetToPreview(this.engine, n, deltaMusic2Params(inst?.deltaMusic2));
       applyPresetToPreview(this.engine, n, livePresetParams(this.presetParams, inst));
       this.engine.noteOn(n, dm2NoteForKey(midi, dm2WaveShift(inst?.deltaMusic2)), fromConfig ? undefined : time, this.instrumentId);
     });

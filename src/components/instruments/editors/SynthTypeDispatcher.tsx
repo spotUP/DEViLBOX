@@ -1210,6 +1210,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             config={soundMonConfig}
             onChange={handleSoundMonChange}
             uadeChipRam={instrument.uadeChipRam}
+            instrumentIndex={instrument.id - 1}
           />
         </Suspense>
       </div>
@@ -1349,6 +1350,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             config={digMugConfig}
             onChange={handleDigMugChange}
             uadeChipRam={instrument.uadeChipRam}
+            instrumentIndex={(digMugConfig.sampleIndex ?? 0) - 1}
           />
         </Suspense>
       </div>
@@ -1392,6 +1394,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             config={saConfig}
             onChange={handleSonicArrangerChange}
             uadeChipRam={instrument.uadeChipRam}
+            instrumentIndex={instrument.id - 1}
             instrumentId={instrument.id}
           />
         </Suspense>
@@ -1420,7 +1423,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         <Suspense fallback={<LoadingControls />}>
           <InStereo2Controls
             config={isConfig}
-            instrumentIndex={instrument.id - 1}
+            // InStereo! 2 numbers its synths apart from the samples that come first in the list.
+            instrumentIndex={(isIS1 ? instrument.id : isConfig.instrumentNumber ?? 0) - 1}
             inStereo1={isIS1}
             onChange={(updates) => {
               const current = (latestInstrument.current as unknown as Record<string, unknown>)[configKey] as Record<string, unknown> || (configKey === 'inStereo1' ? DEFAULT_INSTEREO1 : DEFAULT_INSTEREO2);
@@ -1499,6 +1503,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             config={dm2Config}
             onChange={handleDeltaMusic2Change}
             uadeChipRam={instrument.uadeChipRam}
+            instrumentIndex={instrument.id - 1}
           />
         </Suspense>
       </div>

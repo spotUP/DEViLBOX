@@ -19,6 +19,7 @@ import { SectionLabel, WaveformLineCanvas, BarChart } from '@components/instrume
 import { InStereo1Engine } from '@/engine/instereo1/InStereo1Engine';
 import { inStereo1Params } from '@/engine/instereo1/inStereo1Params';
 import { InStereo2Engine } from '@/engine/instereo2/InStereo2Engine';
+import { inStereo2ParamName } from '@/engine/instereo2/inStereo2Params';
 
 import { Button } from '../../ui/Button';
 // ── Arpeggio adapter ────────────────────────────────────────────────────────
@@ -118,15 +119,7 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
       const engine = InStereo1Engine.getInstance();
       for (const [param, v] of Object.entries(inStereo1Params({ ...configRef.current, [key]: value }))) engine.setInstrumentParam(instrumentIndex, param, v);
     } else if (InStereo2Engine.hasInstance()) {
-      // Map TS config keys to C param names (EG fields differ)
-      const paramMap: Record<string, string> = {
-        egStartLen: 'startLen',
-        egStopRep: 'stopRep',
-        egSpeedUp: 'speedUp',
-        egSpeedDown: 'speedDown',
-      };
-      const paramName = paramMap[key] ?? key;
-      InStereo2Engine.getInstance().setInstrumentParam(instrumentIndex, paramName, value);
+      InStereo2Engine.getInstance().setInstrumentParam(instrumentIndex, inStereo2ParamName(key), value);
     }
   }, [onChange, instrumentIndex, inStereo1]);
 

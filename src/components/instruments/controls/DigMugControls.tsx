@@ -31,6 +31,8 @@ interface DigMugControlsProps {
   arpPlaybackPosition?: number;
   /** Present when this instrument was loaded via UADE's native DigMug parser. */
   uadeChipRam?: UADEChipRamInfo;
+  /** The instrument's 0-based number in the song. */
+  instrumentIndex: number;
 }
 
 type DMTab = 'main' | 'arpeggio' | 'sample';
@@ -100,6 +102,7 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
   onChange,
   arpPlaybackPosition,
   uadeChipRam,
+  instrumentIndex,
 }) => {
   const [activeTab, setActiveTab] = useState<DMTab>('main');
 
@@ -125,9 +128,9 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
         waveBlend: 'waveBlend', waveSpeed: 'waveSpeed', arpSpeed: 'arpSpeed',
       };
       const wasmKey = paramMap[key as string];
-      if (wasmKey) DigMugEngine.getInstance().setInstrumentParam(0, wasmKey, value);
+      if (wasmKey) DigMugEngine.getInstance().setInstrumentParam(instrumentIndex, wasmKey, value);
     }
-  }, [onChange]);
+  }, [onChange, instrumentIndex]);
 
   const updWithChipRam = useCallback(
     (key: keyof DigMugConfig, value: number, byteOffset: number) => {

@@ -45,29 +45,29 @@ export class SonicArrangerSynth {
     switch (param) {
       case 'volume':
         this.output.gain.value = Math.max(0, Math.min(1, value));
-        this.engine.setInstrumentParam(0, 'volume', Math.round(value * 64));
+        this.engine.setInstrumentParam(this.instrumentNumber - 1, 'volume', Math.round(value * 64));
         break;
       case 'vibratoSpeed':
-        this.engine.setInstrumentParam(0, 'vibratoSpeed', Math.round(value * 255));
+        this.engine.setInstrumentParam(this.instrumentNumber - 1, 'vibratoSpeed', Math.round(value * 255));
         break;
       case 'vibratoLevel':
-        this.engine.setInstrumentParam(0, 'vibratoLevel', Math.round(value * 255));
+        this.engine.setInstrumentParam(this.instrumentNumber - 1, 'vibratoLevel', Math.round(value * 255));
         break;
       case 'vibratoDelay':
-        this.engine.setInstrumentParam(0, 'vibratoDelay', Math.round(value * 255));
+        this.engine.setInstrumentParam(this.instrumentNumber - 1, 'vibratoDelay', Math.round(value * 255));
         break;
       case 'portamentoSpeed':
-        this.engine.setInstrumentParam(0, 'portamentoSpeed', Math.round(value * 255));
+        this.engine.setInstrumentParam(this.instrumentNumber - 1, 'portamentoSpeed', Math.round(value * 255));
         break;
       case 'fineTuning':
         // -1..1 → -128..128
-        this.engine.setInstrumentParam(0, 'fineTuning', Math.round(value * 128));
+        this.engine.setInstrumentParam(this.instrumentNumber - 1, 'fineTuning', Math.round(value * 128));
         break;
       case 'effect':
-        this.engine.setInstrumentParam(0, 'effect', Math.round(value));
+        this.engine.setInstrumentParam(this.instrumentNumber - 1, 'effect', Math.round(value));
         break;
       case 'effectArg1':
-        this.engine.setInstrumentParam(0, 'effectArg1', Math.round(value * 255));
+        this.engine.setInstrumentParam(this.instrumentNumber - 1, 'effectArg1', Math.round(value * 255));
         break;
     }
   }

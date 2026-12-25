@@ -169,6 +169,8 @@ interface SonicArrangerControlsProps {
   uadeChipRam?: UADEChipRamInfo;
   /** Runtime id of the instrument being edited — used by Find Usage to scan patterns. */
   instrumentId?: number;
+  /** The instrument's 0-based number in the song. */
+  instrumentIndex: number;
 }
 
 type SATab = 'synthesis' | 'envelope' | 'modulation';
@@ -221,6 +223,7 @@ export const SonicArrangerControls: React.FC<SonicArrangerControlsProps> = ({
   onChange,
   uadeChipRam,
   instrumentId,
+  instrumentIndex,
 }) => {
   const [activeTab, setActiveTab] = useState<SATab>('synthesis');
 
@@ -301,7 +304,7 @@ export const SonicArrangerControls: React.FC<SonicArrangerControlsProps> = ({
     onChange({ ...configRef.current, [key]: value });
     // Push numeric params to the WASM engine for live playback
     if (typeof value === 'number' && SonicArrangerEngine.hasInstance()) {
-      SonicArrangerEngine.getInstance().setInstrumentParam(0, key as string, value);
+      SonicArrangerEngine.getInstance().setInstrumentParam(instrumentIndex, key as string, value);
     }
     // Mirror to UADE chip RAM as a u16BE write at the SA instrument struct offset
     // for this parameter, when an SA instrument was loaded via UADE. Only numeric
@@ -321,7 +324,7 @@ export const SonicArrangerControls: React.FC<SonicArrangerControlsProps> = ({
       const u = (numVal < 0 ? numVal + 0x10000 : numVal) & 0xFFFF;
       void getEditor().writeU16(addr, u).catch((err) => console.warn('SA chip RAM write failed:', err));
     }
-  }, [onChange, uadeChipRam, getEditor]);
+  }, [onChange, uadeChipRam, getEditor, instrumentIndex]);
 
   // ── Chip RAM byte writers for ADSR/AMF/arpeggio tables ───────────────────
   // ADSR tables live in the SYAR section (128 unsigned bytes each).

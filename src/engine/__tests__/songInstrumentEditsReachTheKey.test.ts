@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * With a song loaded, an edited Delta Music 1 or InStereo! 1 instrument sounded as the file had it: the key played the
+ * With a song loaded, an edited Delta Music 1 or 2 or InStereo! 1 or 2 instrument sounded as the file had it: the key played the
  * song's copy of the module and the editor's values never went to that copy. An instrument nobody edited must sound
  * exactly as the file has it. The path is the app's: import, instrument factory, synth, engine class, real worklet and WASM.
  */
@@ -14,17 +14,22 @@ vi.mock('@/utils/audio-context', async (orig) => {
 });
 
 import { DeltaMusic1Engine } from '@/engine/deltamusic1/DeltaMusic1Engine';
+import { DeltaMusic2Engine } from '@/engine/deltamusic2/DeltaMusic2Engine';
 import { InStereo1Engine } from '@/engine/instereo1/InStereo1Engine';
+import { InStereo2Engine } from '@/engine/instereo2/InStereo2Engine';
 import { InstrumentFactory } from '@/engine/InstrumentFactory';
 import { parseModuleToSong } from '@/lib/import/parseModuleToSong';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import type { InstrumentConfig } from '@/types/instrument';
 
-type Values = Record<string, number | number[]>;
+type Values = Record<string, number | number[] | Record<string, number>[]>;
 interface Row {
   name: string; dir: string; stem: string; engine: object; synthType: string; song: string;
-  record: 'deltaMusic1' | 'inStereo1'; file: 'deltaMusic1FileData' | 'inStereo1FileData';
+  record: 'deltaMusic1' | 'deltaMusic2' | 'inStereo1' | 'inStereo2';
+  file: 'deltaMusic1FileData' | 'deltaMusic2FileData' | 'inStereo1FileData' | 'inStereo2FileData';
+  /** How many instruments to try: some controls work on a table that only some of them fill. */
+  tries?: number;
   /** A sound that passes through every stage of the player, and one changed value per control. */
   base: Values; edits: Values;
 }
@@ -51,9 +56,39 @@ const ROWS: Row[] = [
     base: { volume: 40, waveformLength: 64, adsrLength: 64, egMode: 2, egStartLen: 10, vibratoDelay: 5, vibratoSpeed: 10, vibratoLevel: 40, portamentoSpeed: 0 },
     edits: { volume: 20, waveformLength: 32, adsrLength: 0, egMode: 0, egStartLen: 40, vibratoDelay: 30, vibratoSpeed: 20, vibratoLevel: 10, portamentoSpeed: 4 },
   },
+  {
+    name: 'Delta Music 2', dir: 'deltamusic2', stem: 'DeltaMusic2', engine: DeltaMusic2Engine, synthType: 'DeltaMusic2Synth',
+    song: 'delta-music-2/anthrox_intro.dm2', record: 'deltaMusic2', file: 'deltaMusic2FileData',
+    base: {
+      volTable: [[40, 240, 4], [10, 160, 4], [10, 120, 4], [10, 80, 4], [10, 40, 4]].map(([speed, level, sustain]) => ({ speed, level, sustain })),
+      vibTable: [[2, 4, 8], [2, 4, 8], [2, 4, 8], [2, 4, 8], [2, 4, 8]].map(([speed, delay, sustain]) => ({ speed, delay, sustain })),
+      pitchBend: 0,
+    },
+    edits: {
+      volTable: [[10, 100, 4], [10, 60, 4], [10, 40, 4], [10, 20, 4], [10, 10, 4]].map(([speed, level, sustain]) => ({ speed, level, sustain })),
+      vibTable: [[8, 8, 2], [8, 8, 2], [8, 8, 2], [8, 8, 2], [8, 8, 2]].map(([speed, delay, sustain]) => ({ speed, delay, sustain })),
+      pitchBend: 3,
+    },
+  },
+  {
+    name: 'InStereo! 2', dir: 'instereo2', stem: 'InStereo2', engine: InStereo2Engine, synthType: 'InStereo2Synth',
+    song: 'instereo!-2.0/spaceflight.is20', record: 'inStereo2', file: 'inStereo2FileData', tries: 12,
+    // Sustain point and sustain speed act after a key-off in the song; a let-go key stops at once, so no key plays them.
+    base: {
+      volume: 40, waveformLength: 64, vibratoDelay: 5, vibratoSpeed: 10, vibratoLevel: 40, portamentoSpeed: 0,
+      adsrLength: 20, adsrRepeat: 15, amfLength: 10, amfRepeat: 20,
+      egMode: 1, egStartLen: 10, egStopRep: 40, egSpeedUp: 32, egSpeedDown: 4,
+    },
+    edits: {
+      volume: 20, waveformLength: 32, vibratoDelay: 30, vibratoSpeed: 20, vibratoLevel: 10, portamentoSpeed: 4,
+      adsrLength: 5, adsrRepeat: 2, amfLength: 2, amfRepeat: 5,
+      egMode: 0, egStartLen: 20, egStopRep: 80, egSpeedUp: 8, egSpeedDown: 255,
+    },
+  },
 ];
 interface Voice { triggerAttack(note: string): void; triggerRelease(note: string): void }
 
+/** Everything the last render() sent to the player. */
 /** One instrument played on C3, then C4, then let go; `asFile`: the editor's values are kept from the player. */
 async function render(row: Row, inst: InstrumentConfig, file: ArrayBuffer, asFile = false): Promise<Float32Array> {
   vi.restoreAllMocks();
@@ -107,7 +142,7 @@ describe.each(ROWS)('$name: the key plays the instrument as the editor shows it'
     }
     expect(sounding).toBeGreaterThan(1);
 
-    const wavetable = reach.filter((i) => row.record !== 'deltaMusic1' || (i.deltaMusic1?.table && !i.deltaMusic1.isSample)).slice(0, 3);
+    const wavetable = reach.filter((i) => row.record !== 'deltaMusic1' || (i.deltaMusic1?.table && !i.deltaMusic1.isSample)).slice(0, row.tries ?? 3);
     const dead = new Set(Object.keys(row.edits));
     for (const inst of wavetable) {
       const edited = (values: Values): InstrumentConfig => ({ ...inst, [row.record]: { ...inst[row.record], ...values } }) as InstrumentConfig;

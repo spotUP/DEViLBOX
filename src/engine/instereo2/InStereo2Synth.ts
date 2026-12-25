@@ -14,6 +14,7 @@ import { DEFAULT_INSTEREO2 } from '@/types/instrument/defaults';
 import { InStereo2Engine } from './InStereo2Engine';
 import { saNoteForKey } from '@/engine/sonic-arranger/saKeyNote';
 import { applyPresetToPreview, livePresetParams } from '@/engine/wholeSongKeyboard/presetBankParams';
+import { inStereo2Params } from './inStereo2Params';
 
 export class InStereo2Synth implements DevilboxSynth {
   private engine: InStereo2Engine;
@@ -53,6 +54,8 @@ export class InStereo2Synth implements DevilboxSynth {
     }, (fromConfig, inst) => {
       const n = fromConfig ? 1 : this.instrumentNumber;
       if (n <= 0) return;
+      // The song's copy holds the file's values: the instrument's edits go onto it.
+      if (!fromConfig) applyPresetToPreview(this.engine, n - 1, inStereo2Params(inst?.inStereo2));
       applyPresetToPreview(this.engine, n - 1, livePresetParams(this.presetParams, inst));
       this.engine.noteOn(n, key, fromConfig ? undefined : time, this.instrumentId);
     });

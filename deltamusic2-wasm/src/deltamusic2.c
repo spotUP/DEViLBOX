@@ -808,6 +808,7 @@ static bool dm2_load(Dm2Module* m, const uint8_t* data, size_t size) {
         }
 
         m->instruments[i] = inst;
+        m->num_instruments = i + 1;
     }
 
     // Read waveforms
