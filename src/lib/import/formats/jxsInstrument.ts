@@ -236,6 +236,41 @@ export function writeJxsInstrument(bytes: Uint8Array, index: number, edit: JxsEd
   return bytes;
 }
 
+/** A record no key can sound: every wave is flat, no sample of its own or shared, no effect that could make a wave. */
+function isBlankRecord(bytes: Uint8Array, lay: JxsLayout, index: number): boolean {
+  const q = lay.instrumentOffset[index];
+  if (lay.sampleBytes[index] >= 0 || (lay.version === 3457 && s16(bytes, q + 494) > 0)) return false;
+  for (let k = 0; k < JXS_SLOTS; k++) if (s32(bytes, q + 92 + 40 * k + 32) !== 0) return false;
+  return bytes.subarray(q + 520, q + INSTRUMENT).every((b) => b === 0);
+}
+
+/**
+ * The module with a record for every instrument number up to `count`: the replayer drops a key on a number the module
+ * does not hold. A new record starts as a copy of one of the module's sounding records. `fillBlank` (the standalone
+ * module only: a song keeps its records as they are) does the same for a record that cannot sound.
+ * The same array when nothing is missing.
+ */
+export function addJxsRecords(bytes: Uint8Array, count: number, fillBlank = false): Uint8Array {
+  const lay = jxsLayout(bytes);
+  if (!lay || count > 4096 || (count <= lay.instruments && !fillBlank)) return bytes;
+  const blank = lay.instrumentOffset.map((_, i) => isBlankRecord(bytes, lay, i));
+  const sounding = blank.flatMap((b, i) => (b ? [] : [i]));
+  if (sounding.length === 0 || (count <= lay.instruments && !blank.includes(true))) return bytes;
+  const parts = [bytes.subarray(0, lay.instrumentOffset[0])];
+  const total = Math.max(count, lay.instruments);
+  for (let i = 0; i < total; i++) {
+    const src = i < lay.instruments && !(fillBlank && blank[i]) ? i : sounding[i % sounding.length];
+    const at = lay.instrumentOffset[src];
+    parts.push(bytes.subarray(at, at + INSTRUMENT + Math.max(0, lay.sampleBytes[src])));
+  }
+  parts.push(bytes.subarray(lay.arpeggioOffset));
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  put32(out, 12, total);
+  return out;
+}
+
 /** Slot parameters an effect type can read. */
 export type JxsSlotParam = 'dest' | 'src1' | 'src2' | 'osc' | 'oscspeed' | 'oscflag' | 'var1' | 'var2' | 'speed';
 

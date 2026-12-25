@@ -334,3 +334,18 @@ it('the synths play outside their songs, on the standalone module', async () => 
   expect(fetched).toHaveBeenCalledTimes(4);
   fetched.mockRestore();
 });
+
+// Number 1 of the standalone module is a cut, 32 names the same silent sequence, 29 and 57 wrapped onto number 1, and
+// from 64 the number was looked up past the end of the instrument table.
+it('a new instrument sounds under any number without a song', async () => {
+  const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => new Response(readFileSync(join(SONGS, '../..', decodeURI(String(url))))));
+  useFormatStore.setState({ nuadeFileData: null, uadeEditableFileData: null } as never);
+  const silent: number[] = [];
+  for (const id of [1, 2, 28, 29, 30, 32, 57, 63, 64, 65, 100, 200]) {
+    const inst = { id, name: '', type: 'synth', synthType: 'MajorTomSynth', effects: [], volume: 0, pan: 0 } as unknown as InstrumentConfig;
+    useInstrumentStore.getState().loadInstruments([inst]);
+    if (rms(await press(inst, 48, RATE / 2)) < 0.001) silent.push(id);
+  }
+  fetched.mockRestore();
+  expect(silent).toEqual([]);
+});

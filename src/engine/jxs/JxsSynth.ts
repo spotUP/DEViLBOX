@@ -9,7 +9,7 @@ import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
-import { loadJxsStandaloneModule } from './jxsModuleEdits';
+import { ensureJxsRecord, loadJxsStandaloneModule } from './jxsModuleEdits';
 import { JxsEngine } from './JxsEngine';
 import { jxsGridNoteToRaw } from '@lib/import/formats/jxsGrid';
 
@@ -23,7 +23,9 @@ export class JxsSynth implements DevilboxSynth {
   readonly output: GainNode;
   readonly name = 'JxsSynth';
   private instrumentNumber: number;
-
+  private disposed = false;
+  /** The module this instrument's record was looked up in. */
+  private checked: ArrayBuffer | null = null;
 
   /** `instrumentNumber`: the 1-based JayTrax instrument (the number the grid cells carry). */
   constructor(instrumentNumber: number) {
@@ -38,6 +40,8 @@ export class JxsSynth implements DevilboxSynth {
   async ensureInitialized(): Promise<void> {
     await this.engine.ready();
     if (!useFormatStore.getState().jxsFileData) await loadJxsStandaloneModule();
+    if (this.disposed) return; // a song load replaced this instrument: its number means nothing in the new module
+    await ensureJxsRecord(this.instrumentNumber);
     this.loadModule();
   }
   getEngine(): JxsEngine { return this.engine; }
@@ -46,7 +50,10 @@ export class JxsSynth implements DevilboxSynth {
   /** The loaded song's bytes become the engine's keyboard copy (once per song). */
   private loadModule(): void {
     const data = useFormatStore.getState().jxsFileData;
-    if (data) this.engine.previewLoad(data);
+    if (!data) return;
+    this.engine.previewLoad(data);
+    // A saved song's instruments start through one of them (ensureWASMSynthsReady), so the others ask for their record here.
+    if (data !== this.checked) { this.checked = data; void ensureJxsRecord(this.instrumentNumber); }
   }
 
   triggerAttack(note?: string | number, time?: number, _velocity?: number): void {
@@ -57,6 +64,7 @@ export class JxsSynth implements DevilboxSynth {
   triggerRelease(_note?: string | number, time?: number): void { this.engine.noteOff(time, this.instrumentNumber); }
   releaseAll(): void { this.engine.noteOff(); }
   dispose(): void {
+    this.disposed = true;
     releaseEngineOutput(this.engine.output, this.output);
   }
 }

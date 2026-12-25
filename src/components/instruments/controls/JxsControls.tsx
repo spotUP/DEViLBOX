@@ -546,6 +546,9 @@ export const JxsControls: React.FC<JxsControlsProps> = ({ instrumentId, onChange
   }, []);
 
   useEffect(() => { if (!module) void import('@/engine/jxs/jxsModuleEdits').then((m) => m.loadJxsStandaloneModule()); }, [module]);
+  // A new instrument numbered above the module's count gets its record here too, when the editor opens before the first key.
+  const missing = bytes !== null && !inst;
+  useEffect(() => { if (missing) void import('@/engine/jxs/jxsModuleEdits').then((m) => m.ensureJxsRecord(instrumentId)); }, [missing, instrumentId]);
 
   if (!module) return <div className="p-4 text-[10px] font-mono text-text-muted">Loading the JayTrax instrument bank...</div>;
   if (!inst || !arp) {

@@ -54,12 +54,34 @@ let standaloneLoad: Promise<void> | null = null;
  * keyboard voice (JxsSynth) both read, so the instrument can be edited and heard. A song load replaces it.
  */
 export function loadJxsStandaloneModule(): Promise<void> {
-  standaloneLoad ??= Promise.all([fetch(STANDALONE_MODULE_URL), import('@stores/useFormatStore')])
-    .then(async ([r, { useFormatStore }]) => {
+  standaloneLoad ??= Promise.all([fetch(STANDALONE_MODULE_URL), import('@stores/useFormatStore'), import('@/lib/import/formats/jxsInstrument')])
+    .then(async ([r, { useFormatStore }, { addJxsRecords }]) => {
       if (!r.ok) throw new Error(`${STANDALONE_MODULE_URL}: HTTP ${r.status}`);
-      const buf = await r.arrayBuffer();
+      // Record 1 of the module is named "Empty" and has flat waves: a new instrument 1 was silent.
+      const buf = addJxsRecords(new Uint8Array(await r.arrayBuffer()), 0, true).buffer as ArrayBuffer;
       if (!useFormatStore.getState().jxsFileData) useFormatStore.setState({ jxsFileData: buf });
     })
     .catch((e: unknown) => { standaloneLoad = null; console.error('[jxs] standalone module load failed:', e); });
   return standaloneLoad;
+}
+
+let adding: Promise<void> = Promise.resolve();
+
+/**
+ * An instrument made in the app can have a number above the module's count: give it a record of its own, which the
+ * editor edits and the keyboard voice plays. One at a time, so two new instruments do not overwrite each other's record.
+ */
+export function ensureJxsRecord(instrumentNumber: number): Promise<void> {
+  adding = adding.then(async () => {
+    const [{ useFormatStore }, { addJxsRecords }] = await Promise.all([import('@stores/useFormatStore'), import('@/lib/import/formats/jxsInstrument')]);
+    const module = useFormatStore.getState().jxsFileData;
+    if (!module) return;
+    const current = new Uint8Array(module);
+    const next = addJxsRecords(current, instrumentNumber);
+    if (next === current) return;
+    const song = (await import('../TrackerReplayer')).getTrackerReplayer().getSong();
+    if (song?.jxsFileData === module) await commitJxsModule(song, next);
+    else useFormatStore.setState({ jxsFileData: next.buffer as ArrayBuffer });
+  }).catch((e: unknown) => { console.error('[jxs] no record for the new instrument:', e); });
+  return adding;
 }
