@@ -365,7 +365,7 @@ export const usePresetStore = create<PresetStore>()(
     }),
     {
       name: 'devilbox-user-presets',
-      version: 4,
+      version: 5,
       // v1 -> v2: drop auto-harvested rips of the retired hand-typed TMS5220
       // factory presets. Songs saved while those presets existed re-harvested
       // them ("TMS Whisper" was flat silent, "TMS Deep Drone" carried stale
@@ -383,7 +383,7 @@ export const usePresetStore = create<PresetStore>()(
           );
         }
         if (version < 3) migrateUserPresetsV3(state);
-        return version < 4 ? migrateUserPresetsV4(state) : state;
+        return version < 5 ? migrateUserPresetsV4(state) : state;
       },
     }
   )

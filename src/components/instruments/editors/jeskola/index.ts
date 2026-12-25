@@ -1,10 +1,8 @@
 import React from 'react';
 import type { GeneratorEditorProps } from './shared';
 
-import { FSMKickEditor, FSMKickXPEditor, OomekAggressorEditor } from './DrumEditors';
-import { JeskolaTrilokEditor, JeskolaNoiseEditor, CyanPhaseDTMFEditor, ElenzilFrequencyBombEditor } from './OscillatorEditors';
-import { MadBrain4FM2FEditor, MadBrainDynamite6Editor, MakkM3Editor, MakkM4Editor } from './FMEditors';
-import { JeskolaDelayEditor, JeskolaCrossDelayEditor, JeskolaFreeverbEditor, JeskolaDistortionEditor } from './FXEditors';
+import { FSMKickEditor, OomekAggressorEditor } from './DrumEditors';
+import { JeskolaNoiseEditor } from './OscillatorEditors';
 
 // Re-export everything
 export { FSMKickEditor, FSMKickXPEditor, OomekAggressorEditor } from './DrumEditors';
@@ -16,24 +14,15 @@ export { SectionHeader, useBuzzmachineParam } from './shared';
 
 type EditorComponent = React.FC<GeneratorEditorProps>;
 
+/**
+ * Panels whose knobs match the machine's own parameter table. Every other machine gets the general BuzzmachineEditor,
+ * which has a knob for each parameter in BUZZMACHINE_INFO: the panels for KickXP, Trilok, M3, M4, Dynamite6, 4FM2F,
+ * FrequencyBomb, DTMF, Delay, CrossDelay, Freeverb and Distortion number their knobs differently from the machine.
+ */
 const BUZZMACHINE_EDITORS: Record<string, EditorComponent> = {
-  // Generators
-  'CyanPhaseDTMF': CyanPhaseDTMFEditor,
-  'ElenzilFrequencyBomb': ElenzilFrequencyBombEditor,
   'FSMKick': FSMKickEditor,
-  'FSMKickXP': FSMKickXPEditor,
   'JeskolaNoise': JeskolaNoiseEditor,
-  'JeskolaTrilok': JeskolaTrilokEditor,
-  'MadBrain4FM2F': MadBrain4FM2FEditor,
-  'MadBrainDynamite6': MadBrainDynamite6Editor,
-  'MakkM3': MakkM3Editor,
-  'MakkM4': MakkM4Editor,
   'OomekAggressor': OomekAggressorEditor,
-  // Effects (Jeskola)
-  'JeskolaDelay': JeskolaDelayEditor,
-  'JeskolaCrossDelay': JeskolaCrossDelayEditor,
-  'JeskolaFreeverb': JeskolaFreeverbEditor,
-  'JeskolaDistortion': JeskolaDistortionEditor,
 };
 
 /**

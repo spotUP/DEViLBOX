@@ -37,7 +37,6 @@ const keyOf = (p: NKSParameter) => p.id.slice(p.id.indexOf('.') + 1);
  */
 const NOT_STORED: Record<string, number> = {
   TB303: 1, MetalSynth: 1, DrumMachine: 4, ChipSynth: 3, StringMachine: 2, GranularSynth: 2,
-  BuzzM3: 7, BuzzDynamite6: 8, BuzzKick: 5, BuzzKickXP: 7, BuzzTrilok: 2, BuzzFreqBomb: 6, BuzzDTMF: 3, BuzzM4: 7,
   Furnace: 1,
   FurnaceNES: 3, FurnaceGB: 4, FurnaceC64: 6, Monique: 2, ChiptuneModule: 3,
   WaveSabreSynth: 8, SoundMonSynth: 2, SidMon1Synth: 2, TFMXSynth: 1, RobHubbardSynth: 1, DavidWhittakerSynth: 1,

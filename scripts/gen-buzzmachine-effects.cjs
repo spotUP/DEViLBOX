@@ -89,7 +89,8 @@ for (const e of effects) {
     const t = (p.mn === 0 && p.mx === 1) ? 'toggle' : 'knob';
     return `{ key: '${p.i}', label: ${JSON.stringify(p.n)}, type: '${t}', min: ${p.mn}, max: ${p.mx}, default: ${p.df} }`;
   }).join(',\n      ');
-  const p0 = e.params[0];
+  // The first knob, not a switch such as Bypass or Dry Through.
+  const p0 = e.params.find((p) => !(p.mn === 0 && p.mx === 1));
   const lvl = (f) => Math.round(p0.mn + (p0.mx - p0.mn) * f);
   const presets = `[
       { name: 'Gentle', params: { '${p0.i}': ${lvl(0.15)} } },

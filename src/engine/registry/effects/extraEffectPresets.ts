@@ -678,9 +678,9 @@ export const EXTRA_EFFECT_PRESETS: Record<string, EffectPreset[]> = {
     p('Parallel Drive', { '0': 60, '7': 60, '8': 40 }),
   ],
   CyanPhaseNotch: [
-    p('Hum Notch', { '0': 50, '1': 10, '3': 100, '4': 10 }),
-    p('Slow Phase Sweep', { '6': 200, '7': 6000, '8': 400, '9': 300, '10': 300 }),
-    p('Fast Jet Sweep', { '6': 500, '7': 12000, '8': 30000, '9': 800, '10': 800 }),
+    p('Hum Notch', { '1': 50, '3': 10, '5': 1, '6': 100, '8': 10 }),
+    p('Slow Phase Sweep', { '0': 0, '10': 1, '11': 200, '12': 6000, '13': 400, '16': 300, '17': 300 }),
+    p('Fast Jet Sweep', { '0': 0, '10': 1, '11': 500, '12': 12000, '13': 30000, '16': 800, '17': 800 }),
   ],
   FSMPhilta: [
     p('Dub Sweep', { '0': 60, '1': 180, '3': 8, '4': 120, '6': 30 }),
@@ -688,14 +688,14 @@ export const EXTRA_EFFECT_PRESETS: Record<string, EffectPreset[]> = {
     p('Techno Wobble', { '0': 100, '1': 160, '3': 90, '4': 200, '6': 5 }),
   ],
   JeskolaDelay: [
-    p('Slapback', { '0': 1, '2': 20, '3': 40 }),
-    p('Dub Echo', { '0': 3, '2': 110, '3': 70 }),
-    p('Runaway Feedback', { '0': 6, '2': 126, '3': 60 }),
+    p('Slapback', { '1': 1, '3': 20, '4': 40 }),
+    p('Dub Echo', { '1': 3, '3': 110, '4': 70 }),
+    p('Runaway Feedback', { '1': 6, '3': 126, '4': 60 }),
   ],
   JeskolaCrossDelay: [
-    p('Wide Doubler', { '0': 1, '1': 2, '3': 10, '4': 50 }),
-    p('Dub Ping Pong', { '0': 3, '1': 6, '3': 110, '4': 70 }),
-    p('Ambient Smear', { '0': 5, '1': 7, '3': 120, '4': 60 }),
+    p('Wide Doubler', { '1': 1, '2': 2, '4': 10, '5': 50 }),
+    p('Dub Ping Pong', { '1': 3, '2': 6, '4': 110, '5': 70 }),
+    p('Ambient Smear', { '1': 5, '2': 7, '4': 120, '5': 60 }),
   ],
   JeskolaFreeverb: [
     p('Tight Room', { '0': 15, '1': 70, '5': 50 }),
@@ -703,9 +703,9 @@ export const EXTRA_EFFECT_PRESETS: Record<string, EffectPreset[]> = {
     p('Dark Dub Space', { '0': 90, '1': 110, '3': 30, '4': 70, '5': 80 }),
   ],
   FSMPanzerDelay: [
-    p('Dub Filter Echo', { '1': 0, '2': 70, '3': 160, '4': 3, '5': 3, '7': 200 }),
-    p('Ping Pong Bounce', { '4': 2, '5': 3, '7': 160, '8': 1 }),
-    p('Thin Telephone Echo', { '1': 2, '2': 140, '3': 100, '7': 120 }),
+    p('Dub Filter Echo', { '4': 0, '5': 70, '6': 160, '7': 3, '8': 3, '12': 200 }),
+    p('Ping Pong Bounce', { '7': 2, '8': 3, '12': 160, '13': 1 }),
+    p('Thin Telephone Echo', { '4': 2, '5': 140, '6': 100, '12': 120 }),
   ],
   FSMChorus: [
     p('Slow Ensemble', { '1': 30, '2': 50, '3': 40 }),
@@ -733,9 +733,9 @@ export const EXTRA_EFFECT_PRESETS: Record<string, EffectPreset[]> = {
     p('Dub Pump', { '0': 50, '1': 120, '2': 200, '3': 4000, '4': 30 }),
   ],
   LdSLimit: [
-    p('Transparent Safety', { '0': 128, '1': 120, '2': 125, '3': 40 }),
-    p('Club Loud', { '0': 128, '1': 70, '2': 128, '3': 12 }),
-    p('Lo-Fi Squash', { '0': 128, '1': 30, '2': 128, '3': 4 }),
+    p('Transparent Safety', { '1': 128, '2': 120, '3': 125, '4': 40 }),
+    p('Club Loud', { '1': 128, '2': 70, '3': 128, '4': 12 }),
+    p('Lo-Fi Squash', { '1': 128, '2': 30, '3': 128, '4': 4 }),
   ],
   OomekExciter: [
     p('Vocal Air', { '0': 40, '1': 160, '2': 200, '3': 50 }),

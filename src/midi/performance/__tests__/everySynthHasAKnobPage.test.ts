@@ -82,6 +82,8 @@ const oomek = (): Record<string, Known> => {
 };
 
 /** The parameters each synth has, read from the synth's own side. */
+const buzz = (type: BuzzmachineType) => Object.fromEntries(BUZZMACHINE_INFO[type].parameters
+  .map((p) => [String(p.index), { min: p.minValue, max: p.maxValue, def: p.defaultValue }]));
 const OWN: Partial<Record<SynthType, () => Record<string, Known> | Promise<Record<string, Known>>>> = {
   MiniTone303: () => table(MINITONE303_PARAMS),
   Atek303: () => table(ATEK303_PARAMS),
@@ -129,8 +131,16 @@ const OWN: Partial<Record<SynthType, () => Record<string, Known> | Promise<Recor
     return defaults(Object.fromEntries(read.map((k) => [k, DEFAULT_AEOLUS[k as keyof typeof DEFAULT_AEOLUS]])));
   },
   V2Speech: () => defaults(DEFAULT_V2_SPEECH),
-  Buzz4FM2F: () => Object.fromEntries(BUZZMACHINE_INFO[BuzzmachineType.MADBRAIN_4FM2F].parameters
-    .map((p) => [String(p.index), { min: p.minValue, max: p.maxValue, def: p.defaultValue }])),
+  Buzz4FM2F: () => buzz(BuzzmachineType.MADBRAIN_4FM2F),
+  BuzzKick: () => buzz(BuzzmachineType.FSM_KICK),
+  BuzzKickXP: () => buzz(BuzzmachineType.FSM_KICKXP),
+  BuzzTrilok: () => buzz(BuzzmachineType.JESKOLA_TRILOK),
+  BuzzNoise: () => buzz(BuzzmachineType.JESKOLA_NOISE),
+  BuzzM3: () => buzz(BuzzmachineType.MAKK_M3),
+  BuzzM4: () => buzz(BuzzmachineType.MAKK_M4),
+  BuzzDynamite6: () => buzz(BuzzmachineType.MADBRAIN_DYNAMITE6),
+  BuzzFreqBomb: () => buzz(BuzzmachineType.ELENZIL_FREQUENCYBOMB),
+  BuzzDTMF: () => buzz(BuzzmachineType.CYANPHASE_DTMF),
   Buzz3o3: oomek,
   Buzz3o3DF: oomek,
   InStereo1Synth: () => inStereo(DEFAULT_INSTEREO1),
@@ -216,7 +226,7 @@ describe('knob pages', () => {
     const others = VOLUME_ONLY_TYPES.filter((t) => !WHOLE_SONG_SYNTH_TYPES.has(t));
     expect(others).toEqual([
       'WAM', 'WAMFaustFlute', 'WAMOBXd', 'WAMSynth101', 'WAMTinySynth', 'SuperCollider', 'ModularSynth',
-      'BuzzNoise', 'SunTronicSynth', 'HippelStSynth', 'MedleySynth', 'LMESynth', 'SynTrackerSynth', 'GlueMonSynth', 'MajorTomSynth', 'AProSysSynth', 'JxsSynth',
+      'Buzzmachine', 'SunTronicSynth', 'HippelStSynth', 'MedleySynth', 'LMESynth', 'SynTrackerSynth', 'GlueMonSynth', 'MajorTomSynth', 'AProSysSynth', 'JxsSynth',
     ]);
   });
 

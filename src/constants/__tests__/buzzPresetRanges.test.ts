@@ -3,11 +3,8 @@ import { expect, it } from 'vitest';
 import { BUZZMACHINE_PRESETS } from '../buzzmachinePresets';
 import { BUZZMACHINE_INFO, BuzzmachineType } from '@engine/buzzmachines/BuzzmachineEngine';
 
-/** Their knob lists or presets are wrong too: ledger row BUZZ-MACHINES-WITHOUT-KNOBS removes this list. */
-const OPEN = ['FSMKick', 'FSMKickXP', 'JeskolaTrilok', 'JeskolaNoise', 'MakkM3', 'MakkM4'];
-
 it('every Buzz machine preset value lies inside the range of its knob', () => {
-  const outside = Object.entries(BUZZMACHINE_PRESETS).filter(([type]) => !OPEN.includes(type)).flatMap(([type, presets]) =>
+  const outside = Object.entries(BUZZMACHINE_PRESETS).flatMap(([type, presets]) =>
     Object.entries(presets ?? {}).flatMap(([name, { parameters }]) =>
       Object.entries(parameters ?? {}).flatMap(([index, value]) => {
         const p = BUZZMACHINE_INFO[type as BuzzmachineType].parameters.find((q) => q.index === Number(index));

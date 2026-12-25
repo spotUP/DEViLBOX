@@ -29,7 +29,25 @@ ready(() => {
   const mode = process.argv[4] || 'both';
   if (mode === 'note') {
     // A generator: play a note (as the synth does) and render.
+    // BUZZ_PARAMS: { index: value } knobs set before the note, as a preset sets them. BUZZ_SECONDS: also
+    // render that long and report the length (until 40 dB under the loudest 10 ms) and the brightness.
+    for (const [index, value] of Object.entries(JSON.parse(process.env.BUZZ_PARAMS || '{}'))) {
+      p.port.onmessage({ data: { type: 'setParameter', paramIndex: Number(index), paramValue: value } });
+    }
     p.port.onmessage({ data: { type: 'noteOn', note: 60, velocity: 127, frequency: 261.63 } });
+    if (process.env.BUZZ_SECONDS) {
+      const long = new Float32Array(Math.floor(Number(process.env.BUZZ_SECONDS) * 375) * 128);
+      for (let i = 0; i < long.length; i += 128) { p.process([[]], out, {}); long.set(out[0][0], i); }
+      const rms = (a) => Math.sqrt(a.reduce((acc, v) => acc + v * v, 0) / a.length);
+      const levels = Array.from({ length: Math.floor(long.length / 480) }, (_, i) => rms(long.subarray(i * 480, i * 480 + 480)));
+      const loudest = Math.max(...levels);
+      console.log(JSON.stringify({
+        type, msgs: posted.map((m) => m.type), finite: long.every(Number.isFinite), peak: long.reduce((m, v) => Math.max(m, Math.abs(v)), 0),
+        rms: rms(long), seconds: (levels.findLastIndex((v) => v > loudest / 100) + 1) / 100,
+        brightness: rms(long.subarray(1).map((v, i) => v - long[i])) / rms(long),
+      }));
+      process.exit(0);
+    }
     let sum = 0, count = 0, peak = 0, clipped = 0, finite = true;
     const rec = new Float32Array(300 * 128);
     for (let i = 0; i < 300; i++) {

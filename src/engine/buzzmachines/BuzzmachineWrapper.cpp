@@ -407,10 +407,10 @@ extern "C" EXPORT void buzz_stop(CMachineInterface *machine) {
  * @param value Parameter value
  */
 extern "C" EXPORT void buzz_set_parameter(CMachineInterface *machine, int index, int value) {
-    if (!machine || !machine->GlobalVals) return;
+    if (!machine) return;
 
     CMachineInfo const *info = GetInfo();
-    if (!info) return;
+    if (!info || index < 0 || index >= info->numGlobalParameters + info->numTrackParameters) return;
 
     // Compute byte offset by walking parameter types
     int byteOffset = 0;
@@ -455,14 +455,9 @@ extern "C" EXPORT void buzz_set_parameter(CMachineInterface *machine, int index,
         targetGroup = 1;
     }
 
-    // Get target pointer
-    unsigned char *target;
-    if (targetGroup == 0) {
-        target = (unsigned char *)machine->GlobalVals;
-    } else {
-        target = (unsigned char *)machine->TrackVals;
-        if (!target) return;
-    }
+    // Only the group the parameter lives in has to exist: Jeskola Noise and Makk M3 have no global values at all
+    unsigned char *target = (unsigned char *)(targetGroup == 0 ? machine->GlobalVals : machine->TrackVals);
+    if (!target) return;
 
     // Get param type
     CMachineParameter const *param = info->Parameters[index];

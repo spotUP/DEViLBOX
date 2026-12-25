@@ -440,14 +440,16 @@ inline float mi::applyMuffler(float sample)
 		amount = 4.0f;
 	}
 
+	// The curve is for +-1; Buzz samples are 16-bit scale (+-32768)
+	sample /= 32768.0f;
 	float absVal = fabsf(sample);
-	if (absVal < threshold) return sample;
+	if (absVal < threshold) return sample * 32768.0f;
 
 	// Soft clipping using tanh
 	float sign = (sample >= 0) ? 1.0f : -1.0f;
 	float excess = absVal - threshold;
 	float clipped = threshold + tanhf(excess * amount) * (1.0f - threshold);
-	return sign * clipped;
+	return sign * clipped * 32768.0f;
 }
 
 // ============================================

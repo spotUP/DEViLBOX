@@ -14,6 +14,7 @@ import { ATEK303_PARAMS } from '@/engine/atek303/atek303Params';
 import { DFD_ACID_CHOICES, DFD_ACID_LIVE_PARAMS } from '@/engine/dfd-acid/dfdAcidParams';
 import { REBIRTH_808_LAYOUT, REBIRTH_909_LAYOUT, drumParamKey, type DrumKitLayout } from '@/engine/rebirthdrums/rebirthDrumLayout';
 import { INSERT_PARAMS } from '@/engine/uprough/effects/insertEffects';
+import { BUZZMACHINE_INFO, BuzzmachineType } from '@/engine/buzzmachines/BuzzmachineEngine';
 import { CHIP_SYNTH_DEFS } from '@/constants/chipParameters';
 import { AEOLUS_STOPS, type AeolusStop } from '@/engine/aeolus/aeolusStops';
 import { DEFAULT_TUNEFISH, type TunefishInstrumentConfig } from '@typedefs/tunefishInstrument';
@@ -413,6 +414,30 @@ const V2_SPEECH_ROWS: Row[] = [
   choice(SYNTHESIS, 'singMode', 'Sing Mode', 1, OFF_ON), choice(SYNTHESIS, 'vowelLoopSingle', 'Loop Single Vowel', 1, OFF_ON),
 ];
 
+/** A Buzz machine's page straight from its parameter table: filter first, then envelopes, oscillators and LFOs. */
+const BUZZ_SECTIONS: NKSSection[] = [FILTER, ENVELOPE, SYNTHESIS, LFO];
+const buzzSection = (name: string): NKSSection =>
+  /^LFO/.test(name) ? LFO
+    : /Attack|Decay|Sustain|Release|Envelope/.test(name) ? ENVELOPE
+      : /Cutoff|Resonance|^Filter/.test(name) ? FILTER : SYNTHESIS;
+const buzzRows = (type: BuzzmachineType): Row[] => BUZZMACHINE_INFO[type].parameters
+  .map((p): Row => ({
+    key: p.index, name: p.name, section: buzzSection(p.name), def: p.defaultValue, min: p.minValue, max: p.maxValue, whole: true,
+    ...(p.minValue === 0 && p.maxValue === 1 ? { choices: OFF_ON } : {}),
+  }))
+  .sort((a, b) => BUZZ_SECTIONS.indexOf(a.section) - BUZZ_SECTIONS.indexOf(b.section));
+const BUZZ_ROWS: ReadonlyArray<[type: SynthType, prefix: string, rows: Row[]]> = [
+  ['BuzzKick', 'buzzkick', buzzRows(BuzzmachineType.FSM_KICK)],
+  ['BuzzKickXP', 'buzzkickxp', buzzRows(BuzzmachineType.FSM_KICKXP)],
+  ['BuzzTrilok', 'buzztrilok', buzzRows(BuzzmachineType.JESKOLA_TRILOK)],
+  ['BuzzNoise', 'buzznoise', buzzRows(BuzzmachineType.JESKOLA_NOISE)],
+  ['BuzzM3', 'buzzm3', buzzRows(BuzzmachineType.MAKK_M3)],
+  ['BuzzM4', 'buzzm4', buzzRows(BuzzmachineType.MAKK_M4)],
+  ['BuzzDynamite6', 'buzzdynamite6', buzzRows(BuzzmachineType.MADBRAIN_DYNAMITE6)],
+  ['BuzzFreqBomb', 'buzzfreqbomb', buzzRows(BuzzmachineType.ELENZIL_FREQUENCYBOMB)],
+  ['BuzzDTMF', 'buzzdtmf', buzzRows(BuzzmachineType.CYANPHASE_DTMF)],
+];
+
 /** MadBrain 4FM2F: the key is the machine's parameter index (BUZZMACHINE_INFO); oscillator 4 comes first in the machine. */
 const fm2fOscillator = (n: number): Row[] => {
   const at = 1 + (4 - n) * 8;
@@ -522,6 +547,7 @@ export const STANDALONE_ROUTES: ReadonlyArray<[id: string, route: StandaloneRout
   ...configRoutes('aeolus', AEOLUS_ROWS),
   ...configRoutes('v2Speech', V2_SPEECH_ROWS),
   ...configRoutes('buzz4fm2f', BUZZ_4FM2F_ROWS, 'buzzmachine.parameters'),
+  ...BUZZ_ROWS.flatMap(([, prefix, rows]) => configRoutes(prefix, rows, 'buzzmachine.parameters')),
   ...configRoutes('buzz3o3', BUZZ_3O3_ROWS, 'tb303'),
   ...configRoutes('inStereo1', INSTEREO1_ROWS),
   ...configRoutes('inStereo2', INSTEREO2_ROWS),
@@ -541,8 +567,8 @@ const VOLUME_NKS_PARAMETERS: NKSParameter[] = page('mixer', knobs(OUTPUT, 0, 1, 
 export const VOLUME_ONLY_TYPES = [
   // Hosts: the parameters differ per plugin, patch, SynthDef or project.
   'WAM', 'WAMFaustFlute', 'WAMOBXd', 'WAMSynth101', 'WAMTinySynth', 'SuperCollider', 'SunVoxSynth', 'SunVoxModular', 'ModularSynth',
-  // Jeskola Noise: its six knobs are track parameters, which BUZZMACHINE_INFO does not list.
-  'BuzzNoise',
+  // The generic Buzz type: the parameters differ per machine.
+  'Buzzmachine',
   // Keyboard voices of a song format: the imported instrument data is the sound.
   'SunTronicSynth', 'HippelStSynth', 'MedleySynth', 'LMESynth', 'SynTrackerSynth', 'GlueMonSynth', 'MajorTomSynth', 'AProSysSynth', 'JxsSynth',
   // Whole-song replayers.
@@ -603,6 +629,7 @@ export const STANDALONE_PAGES: Partial<Record<SynthType, NKSParameter[]>> = {
   Aeolus: page('aeolus', AEOLUS_ROWS),
   V2Speech: page('v2Speech', V2_SPEECH_ROWS),
   Buzz4FM2F: page('buzz4fm2f', BUZZ_4FM2F_ROWS),
+  ...Object.fromEntries(BUZZ_ROWS.map(([type, prefix, rows]) => [type, page(prefix, rows)])),
   Buzz3o3: page('buzz3o3', BUZZ_3O3_ROWS),
   Buzz3o3DF: page('buzz3o3', BUZZ_3O3_ROWS),
   InStereo1Synth: page('inStereo1', INSTEREO1_ROWS),

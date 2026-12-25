@@ -491,42 +491,10 @@ class BuzzmachineProcessor extends AudioWorkletProcessor {
         this.buzzModule._buzz_get_track_vals(this.machinePtr, 0) : 0;
       console.log('[BuzzmachineWorklet] JeskolaNoise trackValsPtr:', trackValsPtr, 'setValue:', typeof this.buzzModule.setValue);
       if (trackValsPtr) {
-        // Set envelope parameters in milliseconds
-        // Using longer values to ensure we hear something
-        const attackMs = 50;    // 50ms attack
-        const sustainMs = 500;  // 500ms sustain
-        const releaseMs = 300;  // 300ms release
-        const color = 0x0800;   // Mid-range color (2048 out of 4096)
-
-        this.writeWord(trackValsPtr + 0, attackMs);
-        this.writeWord(trackValsPtr + 2, sustainMs);
-        this.writeWord(trackValsPtr + 4, releaseMs);
-        this.writeWord(trackValsPtr + 6, color);
-
-        // Set volume based on velocity (0x80 = 100%)
-        const vol = Math.min(0xFE, Math.round(this.triggerVelocity * 2));
+        // Attack, sustain, release and color are the machine's own values or the knobs'.
+        const vol = this.scaledVolume(4, Math.min(0xFE, Math.round(this.triggerVelocity * 2)), 0xFE);
         this.writeByte(trackValsPtr + 8, vol); // volume
         this.writeByte(trackValsPtr + 9, 1);   // trigger ON (SWITCH_ON = 1)
-
-        // Debug: Read back values to verify writes
-        if (this.buzzModule.getValue) {
-          const readAttack = this.buzzModule.getValue(trackValsPtr + 0, 'i16') & 0xFFFF;
-          const readSustain = this.buzzModule.getValue(trackValsPtr + 2, 'i16') & 0xFFFF;
-          const readRelease = this.buzzModule.getValue(trackValsPtr + 4, 'i16') & 0xFFFF;
-          const readColor = this.buzzModule.getValue(trackValsPtr + 6, 'i16') & 0xFFFF;
-          const readVol = this.buzzModule.getValue(trackValsPtr + 8, 'i8') & 0xFF;
-          const readTrigger = this.buzzModule.getValue(trackValsPtr + 9, 'i8') & 0xFF;
-          console.log('[BuzzmachineWorklet] JeskolaNoise params written & read back:', {
-            attack: attackMs, readAttack,
-            sustain: sustainMs, readSustain,
-            release: releaseMs, readRelease,
-            color, readColor,
-            vol, readVol,
-            trigger: 1, readTrigger
-          });
-        } else {
-          console.log('[BuzzmachineWorklet] JeskolaNoise params set:', { attackMs, sustainMs, releaseMs, color, vol });
-        }
 
         // Store ptr for clearing after Tick()
         this.pendingNoiseClear = trackValsPtr;
@@ -549,32 +517,11 @@ class BuzzmachineProcessor extends AudioWorkletProcessor {
         const midiNote = Math.round(12 * Math.log2(this.noteFrequency / 440) + 69);
         const dialNum = midiNote % 12; // Map to 0-11
 
-        // Set sustain (100 centiseconds = 1.0s for more audible tone)
-        this.writeByte(this.globalValsPtr + 1, 100);
-        // Set twist (0 = no difference)
-        this.writeByte(this.globalValsPtr + 2, 0);
-        // Set volume based on velocity (0xC0 = default)
-        const vol = Math.min(0xFE, Math.max(0xC0, Math.round(this.triggerVelocity * 2)));
+        // Sustain and twist are the machine's own values or the knobs'.
+        const vol = this.scaledVolume(3, Math.min(0xFE, Math.max(0xC0, Math.round(this.triggerVelocity * 2))), 0xFE);
         this.writeByte(this.globalValsPtr + 3, vol);
         // Set number LAST to trigger the tone
         this.writeByte(this.globalValsPtr + 0, dialNum);
-
-        // Debug: Read back values to verify
-        if (this.buzzModule.getValue) {
-          const readNum = this.buzzModule.getValue(this.globalValsPtr + 0, 'i8') & 0xFF;
-          const readSustain = this.buzzModule.getValue(this.globalValsPtr + 1, 'i8') & 0xFF;
-          const readTwist = this.buzzModule.getValue(this.globalValsPtr + 2, 'i8') & 0xFF;
-          const readVol = this.buzzModule.getValue(this.globalValsPtr + 3, 'i8') & 0xFF;
-          console.log('[BuzzmachineWorklet] CyanPhaseDTMF params written & verified:', {
-            dialNum, readNum,
-            sustain: 100, readSustain,
-            twist: 0, readTwist,
-            volume: vol, readVol,
-            globalValsPtr: this.globalValsPtr
-          });
-        } else {
-          console.log('[BuzzmachineWorklet] CyanPhaseDTMF triggered:', { dialNum, sustain: 100, volume: vol, globalValsPtr: this.globalValsPtr });
-        }
 
         // Store ptr for clearing after Tick()
         this.pendingDTMFClear = this.globalValsPtr;
@@ -700,7 +647,7 @@ class BuzzmachineProcessor extends AudioWorkletProcessor {
         this.writeByte(trackValsPtr, Math.max(1, Math.min(0x9C, buzzNote))); // NOTE_MAX is 156 (0x9C)
 
         // Also ensure volume is not NoValue on each note
-        const vol = Math.min(127, Math.max(0x40, Math.round(this.triggerVelocity)));
+        const vol = this.scaledVolume(16, Math.min(127, Math.max(0x40, Math.round(this.triggerVelocity))), 127);
         this.writeByte(trackValsPtr + 16, vol);
 
         console.log('[BuzzmachineWorklet] MakkM3 triggered:', { midiNote, buzzNote: buzzNote.toString(16), volume: vol });
@@ -724,9 +671,7 @@ class BuzzmachineProcessor extends AudioWorkletProcessor {
       if (trackValsPtr) {
         const freqX100 = Math.min(65534, Math.max(1, Math.round(this.noteFrequency * 100)));
         this.writeWord(trackValsPtr + 0, freqX100);  // Frequency
-        this.writeWord(trackValsPtr + 2, 0xFFFF);    // LFO period = NoValue (don't change)
-        this.writeWord(trackValsPtr + 4, 0xFFFF);    // LFO amount = NoValue (don't change)
-        this.writeByte(trackValsPtr + 6, 0xFF);      // Wave = NoValue (don't change, keep default sine)
+        // LFO period, amount and wave keep NoValue or the knob value written since the last Tick.
 
         console.log('[BuzzmachineWorklet] FrequencyBomb triggered:', { freqX100, freq: this.noteFrequency, trackValsPtr });
 
@@ -1075,8 +1020,16 @@ class BuzzmachineProcessor extends AudioWorkletProcessor {
     }
   }
 
+  /** Volume of a key press: the velocity level, scaled by the machine's volume knob (its default changes nothing). */
+  scaledVolume(paramIndex, level, max) {
+    const def = this.paramLayout.find((p) => p.index === paramIndex)?.defaultValue;
+    const knob = this.knobValues?.[paramIndex];
+    return def && knob !== undefined ? Math.min(max, Math.round(level * knob / def)) : level;
+  }
+
   setParameter(paramIndex, value) {
     if (!this.buzzModule || !this.machinePtr) return;
+    (this.knobValues ??= {})[paramIndex] = value;
 
     if (typeof this.buzzModule._buzz_set_parameter === 'function') {
       const clamped = Math.max(0, Math.round(value));

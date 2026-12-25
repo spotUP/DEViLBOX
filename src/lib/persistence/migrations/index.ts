@@ -34,7 +34,7 @@ export const MIN_LOADABLE_SCHEMA = 21;
  * every save and gates loads against it. Kept here so the migration chain and
  * the writer share one source of truth.
  */
-export const CURRENT_SCHEMA = 32;
+export const CURRENT_SCHEMA = 33;
 
 /**
  * Forward-migrate a saved project in place from `fromVersion` up to the current
@@ -117,6 +117,12 @@ export function migrateSavedProject(
   if (fromVersion < 32) {
     const p = project as { instruments?: object[] };
     if (Array.isArray(p.instruments)) p.instruments = p.instruments.map(migrateZynVolumes);
+  }
+
+  // 32 -> 33: the knobs of the Buzz machines Makk M3, Jeskola Noise and CyanPhase DTMF reach the sound (migrateBuzzKnobs).
+  if (fromVersion < 33) {
+    const p = project as { instruments?: object[] };
+    if (Array.isArray(p.instruments)) p.instruments = p.instruments.map(migrateBuzzKnobs);
   }
 
   // CZ-101 instruments carry their own patch as the string parameters `_cz101Tone` (128 tone bytes, base64) and
@@ -266,13 +272,36 @@ export function migrateZynVolumes<I extends object>(instrument: I): I {
   return { ...instrument, zynaddsubfx: zyn };
 }
 
+/** What these Buzz machines played before schema 33, whatever their knobs said. */
+const BUZZ_VALUES_BEFORE_33: Record<string, Record<number, number>> = {
+  MakkM3: {}, // the machine's own defaults: the host dropped every value
+  JeskolaNoise: { 0: 50, 1: 500, 2: 300, 3: 2048 }, // written on every note
+  CyanPhaseDTMF: { 1: 100, 2: 0 }, // written on every note
+};
+const BUZZ_MACHINE_OF_SYNTH: Record<string, string> = { BuzzM3: 'MakkM3', BuzzNoise: 'JeskolaNoise', BuzzDTMF: 'CyanPhaseDTMF' };
+
+/**
+ * A Buzz instrument from before schema 33 keeps its sound: three machines ignored their stored knob values, so those are
+ * replaced by the ones that were played. The numbers of all other machines and of the Buzz effects (Notch, Delay,
+ * CrossDelay, Panzer Delay, SLimit) stay: the host always passed the stored number to the machine unchanged, only the
+ * name shown beside it was wrong. Renumbering them would change the sound.
+ */
+export function migrateBuzzKnobs<I extends object>(instrument: I): I {
+  const { synthType, buzzmachine } = instrument as { synthType?: string; buzzmachine?: { machineType?: string } };
+  const machineType = buzzmachine?.machineType ?? BUZZ_MACHINE_OF_SYNTH[synthType ?? ''];
+  const played = machineType ? BUZZ_VALUES_BEFORE_33[machineType] : undefined;
+  return played ? { ...instrument, buzzmachine: { ...buzzmachine, machineType, parameters: { ...played } } } : instrument;
+}
+
 /**
  * An instrument stored outside a project (preset, instrument file, clipboard, pattern library, drum pad), brought to
  * today's values. `schemaVersion` is the one stored with it; without one it dates from before schema 32, the first
  * that these places stored. Every such place goes through here, so a new instrument step is added once.
  */
 export function migrateStoredInstrument<I extends object>(instrument: I, schemaVersion: number | undefined): I {
-  return (schemaVersion ?? 0) < 32 ? migrateZynVolumes(instrument) : instrument;
+  const from = schemaVersion ?? 0;
+  const zyn = from < 32 ? migrateZynVolumes(instrument) : instrument;
+  return from < 33 ? migrateBuzzKnobs(zyn) : zyn;
 }
 
 /** For places that store bare instruments: the schema travels on the stored copy. Read it with `readStampedInstrument`. */

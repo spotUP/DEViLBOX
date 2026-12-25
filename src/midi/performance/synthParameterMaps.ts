@@ -585,106 +585,6 @@ export const FURNACE_GB_NKS_PARAMETERS: NKSParameter[] = [
 ];
 
 // ============================================================================
-// BUZZMACHINE: FSM Kick (synthesized kick drum)
-// ============================================================================
-export const BUZZKICK_NKS_PARAMETERS: NKSParameter[] = [
-  { id: 'buzzkick.startFreq', name: 'Start Freq', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 1, max: 240, defaultValue: 198, page: 0, index: 0, isAutomatable: true },
-  { id: 'buzzkick.endFreq', name: 'End Freq', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 1, max: 240, defaultValue: 64, page: 0, index: 1, isAutomatable: true },
-  { id: 'buzzkick.toneDecay', name: 'Tone Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.INT, min: 1, max: 240, defaultValue: 46, page: 0, index: 2, isAutomatable: true },
-  { id: 'buzzkick.toneShape', name: 'Tone Shape', section: NKSSection.ENVELOPE, type: NKSParameterType.INT, min: 1, max: 240, defaultValue: 27, page: 0, index: 3, isAutomatable: true },
-  { id: 'buzzkick.ampDecay', name: 'Amp Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.INT, min: 1, max: 240, defaultValue: 55, page: 0, index: 4, isAutomatable: true },
-  { id: 'buzzkick.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, unit: '%', formatString: '%.0f%%', page: 0, index: 5, isAutomatable: true },
-];
-
-// ============================================================================
-// BUZZMACHINE: FSM KickXP (enhanced kick drum)
-// ============================================================================
-export const BUZZKICKXP_NKS_PARAMETERS: NKSParameter[] = [
-  { id: 'buzzkickxp.startFreq', name: 'Start Freq', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 1, max: 240, defaultValue: 198, page: 0, index: 0, isAutomatable: true },
-  { id: 'buzzkickxp.endFreq', name: 'End Freq', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 1, max: 240, defaultValue: 64, page: 0, index: 1, isAutomatable: true },
-  { id: 'buzzkickxp.buzzAmt', name: 'Buzz', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, unit: '%', formatString: '%.0f%%', page: 0, index: 2, isAutomatable: true },
-  { id: 'buzzkickxp.clickAmt', name: 'Click', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, unit: '%', formatString: '%.0f%%', page: 0, index: 3, isAutomatable: true },
-  { id: 'buzzkickxp.punchAmt', name: 'Punch', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 4, isAutomatable: true },
-  { id: 'buzzkickxp.toneDecay', name: 'Tone Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.4, unit: '%', formatString: '%.0f%%', page: 0, index: 5, isAutomatable: true },
-  { id: 'buzzkickxp.decayTime', name: 'Decay Time', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 6, isAutomatable: true },
-  { id: 'buzzkickxp.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, unit: '%', formatString: '%.0f%%', page: 0, index: 7, isAutomatable: true },
-];
-
-// ============================================================================
-// BUZZMACHINE: Jeskola Trilok (bass drum)
-// ============================================================================
-export const BUZZTRILOK_NKS_PARAMETERS: NKSParameter[] = [
-  { id: 'buzztrilok.tone', name: 'BD Tone', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 0, max: 127, defaultValue: 64, page: 0, index: 0, isAutomatable: true },
-  { id: 'buzztrilok.decay', name: 'BD Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.INT, min: 0, max: 127, defaultValue: 64, page: 0, index: 1, isAutomatable: true },
-  { id: 'buzztrilok.volume', name: 'BD Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 2, isAutomatable: true },
-];
-
-// ============================================================================
-// BUZZMACHINE: CyanPhase DTMF (phone tone generator)
-// ============================================================================
-export const BUZZDTMF_NKS_PARAMETERS: NKSParameter[] = [
-  { id: 'buzzdtmf.dialNumber', name: 'Dial #', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 0, max: 11, defaultValue: 0, page: 0, index: 0, isAutomatable: true },
-  { id: 'buzzdtmf.sustain', name: 'Sustain', section: NKSSection.ENVELOPE, type: NKSParameterType.INT, min: 0, max: 254, defaultValue: 40, page: 0, index: 1, isAutomatable: true },
-  { id: 'buzzdtmf.twist', name: 'Twist', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 0, max: 40, defaultValue: 0, unit: 'dB', page: 0, index: 2, isAutomatable: true },
-  { id: 'buzzdtmf.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.75, unit: '%', formatString: '%.0f%%', page: 0, index: 3, isAutomatable: true },
-];
-
-// ============================================================================
-// BUZZMACHINE: Elenzil FrequencyBomb (oscillator + LFO)
-// ============================================================================
-export const BUZZFREQBOMB_NKS_PARAMETERS: NKSParameter[] = [
-  { id: 'buzzfreqbomb.freq', name: 'Frequency', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0.01, max: 655, defaultValue: 50, unit: 'Hz', formatString: '%.1f', page: 0, index: 0, isAutomatable: true },
-  { id: 'buzzfreqbomb.waveform', name: 'Waveform', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 4, defaultValue: 0, valueStrings: ['Sine', 'Saw', 'Square', 'Triangle', 'Noise'], page: 0, index: 1, isAutomatable: true },
-  { id: 'buzzfreqbomb.wavePower', name: 'Wave Power', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 1, max: 13, defaultValue: 1, page: 0, index: 2, isAutomatable: true },
-  { id: 'buzzfreqbomb.lfoRate', name: 'LFO Rate', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0.01, max: 655, defaultValue: 10, unit: 's', formatString: '%.2f', page: 0, index: 3, isAutomatable: true },
-  { id: 'buzzfreqbomb.lfoAmount', name: 'LFO Amount', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 65, defaultValue: 0, unit: 'Hz', formatString: '%.1f', page: 0, index: 4, isAutomatable: true },
-  { id: 'buzzfreqbomb.freqAttack', name: 'Freq Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 655, defaultValue: 0.1, unit: 's', formatString: '%.2f', page: 0, index: 5, isAutomatable: true },
-  { id: 'buzzfreqbomb.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 6, isAutomatable: true },
-];
-
-// ============================================================================
-// BUZZMACHINE: Makk M3 (dual-osc mono synth, top 8 of 35 params)
-// ============================================================================
-export const BUZZM3_NKS_PARAMETERS: NKSParameter[] = [
-  { id: 'buzzm3.osc1Wave', name: 'Osc1 Wave', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 5, defaultValue: 1, valueStrings: ['Off', 'Saw', 'Pulse', 'Tri', 'Sin', 'Noise'], page: 0, index: 0, isAutomatable: true },
-  { id: 'buzzm3.osc1PW', name: 'Osc1 PW', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 0, max: 127, defaultValue: 64, page: 0, index: 1, isAutomatable: true },
-  { id: 'buzzm3.osc2Wave', name: 'Osc2 Wave', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 5, defaultValue: 0, valueStrings: ['Off', 'Saw', 'Pulse', 'Tri', 'Sin', 'Noise'], page: 0, index: 2, isAutomatable: true },
-  { id: 'buzzm3.mix', name: 'Osc Mix', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 0, max: 127, defaultValue: 64, page: 0, index: 3, isAutomatable: true },
-  { id: 'buzzm3.filterCutoff', name: 'Cutoff', section: NKSSection.FILTER, type: NKSParameterType.INT, min: 0, max: 127, defaultValue: 100, page: 0, index: 4, isAutomatable: true },
-  { id: 'buzzm3.filterReso', name: 'Resonance', section: NKSSection.FILTER, type: NKSParameterType.INT, min: 0, max: 127, defaultValue: 0, page: 0, index: 5, isAutomatable: true },
-  { id: 'buzzm3.ampAttack', name: 'Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.INT, min: 0, max: 127, defaultValue: 0, page: 0, index: 6, isAutomatable: true },
-  { id: 'buzzm3.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 7, isAutomatable: true },
-];
-
-// ============================================================================
-// BUZZMACHINE: Makk M4 (poly wavetable synth, top 8 of 37 params)
-// ============================================================================
-export const BUZZM4_NKS_PARAMETERS: NKSParameter[] = [
-  { id: 'buzzm4.osc1Wave', name: 'Osc1 Wave', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 0, max: 99, defaultValue: 0, page: 0, index: 0, isAutomatable: true },
-  { id: 'buzzm4.osc2Wave', name: 'Osc2 Wave', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 0, max: 99, defaultValue: 0, page: 0, index: 1, isAutomatable: true },
-  { id: 'buzzm4.oscMix', name: 'Osc Mix', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 0, max: 127, defaultValue: 64, page: 0, index: 2, isAutomatable: true },
-  { id: 'buzzm4.filterCutoff', name: 'Cutoff', section: NKSSection.FILTER, type: NKSParameterType.INT, min: 0, max: 127, defaultValue: 100, page: 0, index: 3, isAutomatable: true },
-  { id: 'buzzm4.filterReso', name: 'Resonance', section: NKSSection.FILTER, type: NKSParameterType.INT, min: 0, max: 127, defaultValue: 0, page: 0, index: 4, isAutomatable: true },
-  { id: 'buzzm4.ampAttack', name: 'Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.INT, min: 0, max: 127, defaultValue: 0, page: 0, index: 5, isAutomatable: true },
-  { id: 'buzzm4.ampRelease', name: 'Release', section: NKSSection.ENVELOPE, type: NKSParameterType.INT, min: 0, max: 127, defaultValue: 30, page: 0, index: 6, isAutomatable: true },
-  { id: 'buzzm4.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 7, isAutomatable: true },
-];
-
-// ============================================================================
-// BUZZMACHINE: MadBrain Dynamite6 (6-pipe additive, top 8 of 27 params)
-// ============================================================================
-export const BUZZDYNAMITE6_NKS_PARAMETERS: NKSParameter[] = [
-  { id: 'buzzdyn6.coarseTune', name: 'Coarse', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 1, max: 255, defaultValue: 128, page: 0, index: 0, isAutomatable: true },
-  { id: 'buzzdyn6.pipe1Len', name: 'Pipe 1 Len', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 0, max: 255, defaultValue: 128, page: 0, index: 1, isAutomatable: true },
-  { id: 'buzzdyn6.pipe1Fdbk', name: 'Pipe 1 FB', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 0, max: 255, defaultValue: 128, page: 0, index: 2, isAutomatable: true },
-  { id: 'buzzdyn6.pipe1Filter', name: 'Pipe 1 Flt', section: NKSSection.FILTER, type: NKSParameterType.INT, min: 0, max: 255, defaultValue: 128, page: 0, index: 3, isAutomatable: true },
-  { id: 'buzzdyn6.envAttack', name: 'Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.INT, min: 0, max: 254, defaultValue: 4, page: 0, index: 4, isAutomatable: true },
-  { id: 'buzzdyn6.envDecay', name: 'Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.INT, min: 1, max: 255, defaultValue: 255, page: 0, index: 5, isAutomatable: true },
-  { id: 'buzzdyn6.routing', name: 'Routing', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 0, max: 7, defaultValue: 0, page: 0, index: 6, isAutomatable: true },
-  { id: 'buzzdyn6.amplification', name: 'Amplify', section: NKSSection.OUTPUT, type: NKSParameterType.INT, min: 1, max: 255, defaultValue: 32, page: 0, index: 7, isAutomatable: true },
-];
-
-// ============================================================================
 // MAME: CEM3394 (Curtis analog synth voice)
 // ============================================================================
 export const CEM3394_NKS_PARAMETERS: NKSParameter[] = [
@@ -1653,15 +1553,6 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   'GranularSynth': GRANULAR_NKS_PARAMETERS,
   'Wavetable': WAVETABLE_NKS_PARAMETERS,
 
-  // Buzzmachines - each with dedicated parameter maps
-  'BuzzM3': BUZZM3_NKS_PARAMETERS,
-  'BuzzDynamite6': BUZZDYNAMITE6_NKS_PARAMETERS,
-  'BuzzKick': BUZZKICK_NKS_PARAMETERS,
-  'BuzzKickXP': BUZZKICKXP_NKS_PARAMETERS,
-  'BuzzTrilok': BUZZTRILOK_NKS_PARAMETERS,
-  'BuzzFreqBomb': BUZZFREQBOMB_NKS_PARAMETERS,
-  'BuzzDTMF': BUZZDTMF_NKS_PARAMETERS,
-  'Buzzmachine': BUZZM3_NKS_PARAMETERS,
 
   // Furnace FM chips - use FM params
   'Furnace': FURNACE_FM_NKS_PARAMETERS,
@@ -1748,8 +1639,6 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
 
   // V2 variants
 
-  // Buzzmachine additions
-  'BuzzM4': BUZZM4_NKS_PARAMETERS,
 
   // VSTBridge synths - dedicated parameter maps
   'Vital': VITAL_NKS_PARAMETERS,

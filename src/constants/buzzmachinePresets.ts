@@ -74,6 +74,10 @@ const ELAK_SVF_PRESETS: Record<string, BuzzmachineConfig> = {
   },
 };
 
+/** Values for consecutive parameters, starting at index `first`. */
+const from = (first: number, values: number[]): Record<number, number> =>
+  Object.fromEntries(values.map((value, i) => [first + i, value]));
+
 /**
  * All buzzmachine presets indexed by BuzzmachineType
  * Machines without defined parameters have empty preset objects
@@ -85,22 +89,26 @@ export const BUZZMACHINE_PRESETS: Partial<Record<BuzzmachineType, Record<string,
 
   // Generators
   [BuzzmachineType.FSM_KICK]: {
-    'Hard Kick': { machineType: BuzzmachineType.FSM_KICK, parameters: { 0: 100, 1: 80 } },
-    'Soft Kick': { machineType: BuzzmachineType.FSM_KICK, parameters: { 0: 60, 1: 40 } },
-    'Long 808-ish': { machineType: BuzzmachineType.FSM_KICK, parameters: { 0: 80, 1: 120 } }
+    // The author's own bank, FSM_Kick.prs: hard kick, 808 Kick 2, 808 Kick 1 (with a longer
+    // amplitude decay: a lower value is longer). Index 0 is the trigger, written by the key.
+    'Hard Kick': { machineType: BuzzmachineType.FSM_KICK, parameters: from(1, [194,79,75,33,55]) },
+    'Soft Kick': { machineType: BuzzmachineType.FSM_KICK, parameters: from(1, [79,25,10,12,41]) },
+    'Long 808-ish': { machineType: BuzzmachineType.FSM_KICK, parameters: from(1, [134,35,19,22,20]) },
   },
   [BuzzmachineType.FSM_KICKXP]: {
+    // Start, End, Buzz, Click, Punch, Tone Decay Rate and Shape, Buzz, Click and Punch Decay, Amplitude Slope, Time, Release.
     'Init KickXP': { machineType: BuzzmachineType.FSM_KICKXP, parameters: {} },
-    'Extreme Kick': { machineType: BuzzmachineType.FSM_KICKXP, parameters: { 0: 127, 1: 127 } }
+    'Extreme Kick': { machineType: BuzzmachineType.FSM_KICKXP, parameters: from(2, [200, 50, 90, 80, 90, 40, 27, 90, 70, 1, 60, 105]) },
   },
   [BuzzmachineType.JESKOLA_TRILOK]: {
-    'Punchy BD': { machineType: BuzzmachineType.JESKOLA_TRILOK, parameters: { 0: 80, 1: 60 } },
-    'Deep BD': { machineType: BuzzmachineType.JESKOLA_TRILOK, parameters: { 0: 40, 1: 90 } }
+    'Punchy BD': { machineType: BuzzmachineType.JESKOLA_TRILOK, parameters: { 1: 96, 2: 32 } },
+    'Deep BD': { machineType: BuzzmachineType.JESKOLA_TRILOK, parameters: { 1: 24, 2: 100 } },
   },
   [BuzzmachineType.JESKOLA_NOISE]: {
-    'White Noise': { machineType: BuzzmachineType.JESKOLA_NOISE, parameters: { 0: 0 } },
-    'Pink Noise': { machineType: BuzzmachineType.JESKOLA_NOISE, parameters: { 0: 1 } },
-    'Noisy FX': { machineType: BuzzmachineType.JESKOLA_NOISE, parameters: { 0: 2, 1: 100 } }
+    // Attack, Sustain and Release in ms, Color (4096 is white; lower is darker), Volume.
+    'White Noise': { machineType: BuzzmachineType.JESKOLA_NOISE, parameters: from(0, [5, 500, 300, 4096, 128]) },
+    'Pink Noise': { machineType: BuzzmachineType.JESKOLA_NOISE, parameters: from(0, [5, 500, 300, 2048, 128]) },
+    'Noisy FX': { machineType: BuzzmachineType.JESKOLA_NOISE, parameters: from(0, [400, 50, 1500, 3200, 128]) },
   },
   [BuzzmachineType.OOMEK_AGGRESSOR]: {
     'Acid Bass': { machineType: BuzzmachineType.OOMEK_AGGRESSOR, parameters: { 1: 0x78, 2: 0x60, 3: 0x50, 4: 0x40 } },
@@ -118,22 +126,28 @@ export const BUZZMACHINE_PRESETS: Partial<Record<BuzzmachineType, Record<string,
     'FM Pad': { machineType: BuzzmachineType.MADBRAIN_4FM2F, parameters: { ...[10,6,1,3,42,15,7,31,16, 6,0,247,56,32,8,31,16, 6,0,249,42,15,7,31,16, 6,1,4,56,32,8,31,16, 52,18,0,47,15,9,31,16] } }
   },
   [BuzzmachineType.MADBRAIN_DYNAMITE6]: {
-    'Additive Lead': { machineType: BuzzmachineType.MADBRAIN_DYNAMITE6, parameters: { 0: 80, 1: 40 } },
-    'Organ-like': { machineType: BuzzmachineType.MADBRAIN_DYNAMITE6, parameters: { 0: 60, 1: 100 } }
+    // The author's own bank, MadBrain_Dynamite6.prs: Tube sound, Church Organ.
+    'Additive Lead': { machineType: BuzzmachineType.MADBRAIN_DYNAMITE6, parameters: from(0, [128,128,81,16,255,0,62241,126,7575,23382,128,988,22394,129,8563,22065,128,13502,21735,130,32932,21735,42,15478,16416]) },
+    'Organ-like': { machineType: BuzzmachineType.MADBRAIN_DYNAMITE6, parameters: from(0, [116,128,68,4,255,1,61583,256,64217,3623,191,52362,26675,128,64217,3952,64,64547,16384,32,64876,16384,42,64217,24041]) },
   },
   [BuzzmachineType.MAKK_M3]: {
-    'M3 Lead': { machineType: BuzzmachineType.MAKK_M3, parameters: { 0: 64, 1: 64 } },
-    'M3 Bass': { machineType: BuzzmachineType.MAKK_M3, parameters: { 0: 127, 1: 32 } }
+    // 'M3 Lead' is lead01 of the author's own bank, Makk_M3.prs. 'M3 Bass' is that sound with a closed filter, a short filter
+    // envelope and a full sub oscillator. Index 0 is the note.
+    'M3 Lead': { machineType: BuzzmachineType.MAKK_M3, parameters: from(1, [1,64,1,63,59,64,0,0,64,0,64,0,0,64,0,64,10,50,30,0,127,32,0,0,0,64,0,0,0,0,0,0,0,0]) },
+    'M3 Bass': { machineType: BuzzmachineType.MAKK_M3, parameters: { ...from(1, [1,64,1,63,59,64,0,0,64,0,64,0,0,64,0,64,10,50,30,0,127,32,0,0,0,64,0,0,0,0,0,0,0,0]), 11: 127, 17: 0, 21: 40, 22: 40, 24: 10, 25: 25, 26: 84 } },
   },
   [BuzzmachineType.MAKK_M4]: {
-    'M4 Wavetable': { machineType: BuzzmachineType.MAKK_M4, parameters: { 0: 0 } },
-    'M4 Sweep': { machineType: BuzzmachineType.MAKK_M4, parameters: { 0: 50, 1: 100 } }
+    // The author's own bank, Makk_M4.prs: VintageLead, ResoPad. Pitch Glide (14) is off, because the machine slides the first
+    // note up from 0 Hz and it stays silent; less Sub Oscillator Volume (10) and Resonance (20), because they peaked at 4 and 13.
+    'M4 Wavetable': { machineType: BuzzmachineType.MAKK_M4, parameters: from(0, [86,58,86,60,64,66,0,0,82,90,64,15,8,40,0,0,47,57,1,45,32,10,25,56,100,0,0,2,79,40,1,0,61,1,69]) },
+    'M4 Sweep': { machineType: BuzzmachineType.MAKK_M4, parameters: from(0, [88,65,113,78,64,66,0,0,64,15,64,4,8,96,0,60,48,70,0,19,64,29,0,63,127,2,0,40,12,15,2,0,36,14,69]) },
   },
   [BuzzmachineType.CYANPHASE_DTMF]: {
     'Phone Tones': { machineType: BuzzmachineType.CYANPHASE_DTMF, parameters: {} }
   },
   [BuzzmachineType.ELENZIL_FREQUENCYBOMB]: {
-    'Freq Bomb': { machineType: BuzzmachineType.ELENZIL_FREQUENCYBOMB, parameters: { 0: 100 } }
+    // The key sets the frequency; LFO Period in 1/100 s, LFO Amount in 1/1000 Hz, Wave 1 is a saw.
+    'Freq Bomb': { machineType: BuzzmachineType.ELENZIL_FREQUENCYBOMB, parameters: { 1: 100, 2: 60000, 3: 1 } },
   },
 
   // Effects without exposed parameters
