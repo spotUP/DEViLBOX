@@ -10,7 +10,7 @@ import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { CollaborationClient } from '@lib/collaboration/CollaborationClient';
 import { SignalingClient } from '@lib/collaboration/SignalingClient';
-import { startSongSync, stopSongSync, snapshotProject, applyRemotePatch } from '@lib/collaboration/SongSyncLayer';
+import { startSongSync, stopSongSync, sendFullSync, applyRemotePatch } from '@lib/collaboration/SongSyncLayer';
 import type { SignalingServerMsg } from '@lib/collaboration/types';
 import { useTrackerStore } from './useTrackerStore';
 import { useCursorStore } from './useCursorStore';
@@ -239,7 +239,7 @@ function _setupClientCallbacks(): void {
     });
 
     if (!_client) return;
-    startSongSync(_client);
+    startSongSync(_client, true);
 
     // Enable voice and video after connection is established
     _client.enableMedia({ audio: true, video: true }).then(() => {
@@ -270,12 +270,7 @@ function _setupClientCallbacks(): void {
     // CollaborationClient.send() automatically chunks large payloads into 16 KB pieces.
     if (_isCreator) {
       setTimeout(() => {
-        try {
-          const project = snapshotProject();
-          _client?.send({ type: 'full_sync', project });
-        } catch (err) {
-          console.error('[Collab] Failed to send full_sync:', err);
-        }
+        if (_client) sendFullSync(_client);
       }, 500);
     }
   };

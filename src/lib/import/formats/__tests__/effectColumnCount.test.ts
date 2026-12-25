@@ -47,4 +47,12 @@ describe('effect column count per format', () => {
     fillEffectColumnsFromData(patterns);
     expect(patterns[0].channels.map((c) => c.channelMeta?.effectCols)).toEqual([1, 4]);
   });
+
+  it('gives a channel whose importer counted per pattern the largest count in every pattern', () => {
+    const cell = { note: 0, instrument: 0, volume: 0, effTyp: 1, eff: 1, effTyp2: 0, eff2: 0 };
+    const pattern = (effectCols?: number) => ({ id: 'p', name: 'p', length: 1, channels: [{ id: 'c', name: 'c', rows: [cell], channelMeta: effectCols === undefined ? undefined : { importedFromMOD: false, effectCols } }] });
+    const patterns = [pattern(2), pattern(4), pattern(), pattern(3)] as unknown as Pattern[];
+    fillEffectColumnsFromData(patterns);
+    expect(patterns.map((p) => p.channels[0].channelMeta?.effectCols)).toEqual([4, 4, 4, 4]);
+  });
 });

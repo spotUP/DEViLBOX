@@ -27,8 +27,50 @@ import {
 import { useXyPadStore } from '@/stores/useXyPadStore';
 import { hasPadLanes } from '@/lib/automation/padLanes';
 import { CURRENT_SCHEMA } from '@/lib/persistence/migrations';
+import type { InstrumentConfig } from '@/types/instrument';
 import type { SavedSongFields } from './savedSong';
 import { getGridBaseline, getGridBaselineExtra, getLoadedOrder, instrumentIsEdited, sampleIsEdited } from './gridBaseline';
+
+/** An instrument as every save and every peer of a shared session gets it: without raw sample buffers and dead blob URLs. */
+export function instrumentToSave(inst: InstrumentConfig): InstrumentConfig {
+  // Don't save blob URLs for baked instruments — re-calculated on load
+  if (inst.metadata?.preservedSynth && inst.sample?.url?.startsWith('blob:')) {
+    const cleanedInst = { ...inst };
+    cleanedInst.sample = { ...inst.sample, url: '' };
+    return cleanedInst;
+  }
+  // Strip raw ArrayBuffer fields before saving — data URLs (sample.url) are
+  // the serializable equivalent and survive both IDB and JSON round-trips.
+  const needsClean =
+    inst.sample?.audioBuffer ||
+    inst.metadata?.preservedSample?.audioBuffer ||
+    inst.metadata?.multiSamples?.some(ms => ms.sample?.audioBuffer);
+  if (needsClean) {
+    const cleanedInst = { ...inst };
+    if (cleanedInst.sample?.audioBuffer) {
+      cleanedInst.sample = { ...cleanedInst.sample, audioBuffer: undefined };
+    }
+    if (cleanedInst.metadata) {
+      const cleanedMeta = { ...cleanedInst.metadata };
+      if (cleanedMeta.preservedSample?.audioBuffer) {
+        cleanedMeta.preservedSample = {
+          ...cleanedMeta.preservedSample,
+          audioBuffer: undefined as unknown as ArrayBuffer,
+        };
+      }
+      if (cleanedMeta.multiSamples) {
+        cleanedMeta.multiSamples = cleanedMeta.multiSamples.map(ms =>
+          ms.sample?.audioBuffer
+            ? { ...ms, sample: { ...ms.sample, audioBuffer: undefined } }
+            : ms
+        );
+      }
+      cleanedInst.metadata = cleanedMeta;
+    }
+    return cleanedInst;
+  }
+  return inst;
+}
 
 /** The current song, serialisable (sample buffers stripped, native data base64). */
 export function snapshotSong(): SavedSongFields {
@@ -50,45 +92,7 @@ export function snapshotSong(): SavedSongFields {
     bpm: transportState.bpm,
     patterns: trackerState.patterns,
     patternOrder: trackerState.patternOrder,
-    instruments: instrumentState.instruments.map(inst => {
-      // Don't save blob URLs for baked instruments — re-calculated on load
-      if (inst.metadata?.preservedSynth && inst.sample?.url?.startsWith('blob:')) {
-        const cleanedInst = { ...inst };
-        cleanedInst.sample = { ...inst.sample, url: '' };
-        return cleanedInst;
-      }
-      // Strip raw ArrayBuffer fields before saving — data URLs (sample.url) are
-      // the serializable equivalent and survive both IDB and JSON round-trips.
-      const needsClean =
-        inst.sample?.audioBuffer ||
-        inst.metadata?.preservedSample?.audioBuffer ||
-        inst.metadata?.multiSamples?.some(ms => ms.sample?.audioBuffer);
-      if (needsClean) {
-        const cleanedInst = { ...inst };
-        if (cleanedInst.sample?.audioBuffer) {
-          cleanedInst.sample = { ...cleanedInst.sample, audioBuffer: undefined };
-        }
-        if (cleanedInst.metadata) {
-          const cleanedMeta = { ...cleanedInst.metadata };
-          if (cleanedMeta.preservedSample?.audioBuffer) {
-            cleanedMeta.preservedSample = {
-              ...cleanedMeta.preservedSample,
-              audioBuffer: undefined as unknown as ArrayBuffer,
-            };
-          }
-          if (cleanedMeta.multiSamples) {
-            cleanedMeta.multiSamples = cleanedMeta.multiSamples.map(ms =>
-              ms.sample?.audioBuffer
-                ? { ...ms, sample: { ...ms.sample, audioBuffer: undefined } }
-                : ms
-            );
-          }
-          cleanedInst.metadata = cleanedMeta;
-        }
-        return cleanedInst;
-      }
-      return inst;
-    }),
+    instruments: instrumentState.instruments.map(instrumentToSave),
     automation: automationState.curves,
     // The effect pad belongs to the user, not the song, unless the song plays it.
     ...(hasPadLanes(automationState.curves) ? {

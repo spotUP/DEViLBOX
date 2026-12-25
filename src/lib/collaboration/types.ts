@@ -3,6 +3,8 @@
  */
 
 import type { Pattern, TrackerCell } from '@typedefs';
+import type { MixerChannelState, SendBusState } from '@/stores/useMixerStore';
+import type { MixerGroupState } from '@/lib/mixer/mixerRouting';
 
 // ─── Signaling messages (WebSocket ↔ server) ──────────────────────────────────
 
@@ -39,6 +41,15 @@ export interface CellOp {
   cell: TrackerCell;
 }
 
+/** What changed in the mixer: the changed fields of each channel; send buses and groups as whole lists. */
+export interface MixerMsg {
+  type: 'mixer';
+  channels: Array<{ ch: number; changes: Partial<MixerChannelState> }>;
+  sendBuses?: SendBusState[];
+  groups?: MixerGroupState[];
+  delayCompensation?: boolean;
+}
+
 export type DataChannelMsg =
   | { type: 'full_sync'; project: SavedProject }
   | { type: 'cell'; pi: number; ci: number; ri: number; cell: TrackerCell }
@@ -46,7 +57,17 @@ export type DataChannelMsg =
   | { type: 'full_pattern'; pi: number; pattern: Pattern }
   | { type: 'pattern_add'; pattern: Pattern }
   | { type: 'pattern_delete'; pi: number }
+  /** The whole order list. A peer on an older version ignores it. */
+  | { type: 'pattern_order'; order: number[] }
+  /** The last full_sync did not open here: send the song again. A peer on an older version ignores it. */
+  | { type: 'sync_request' }
   | { type: 'bpm'; value: number }
+  /** Ticks per row. A peer on an older version ignores this message and the three below. */
+  | { type: 'speed'; value: number }
+  /** The changed fields of one instrument (every field when `added`), buffers tagged by toTypedJson; `removed`: fields it no longer has. */
+  | { type: 'instrument'; id: number; changes: Record<string, unknown>; removed: string[]; added: boolean }
+  | { type: 'instrument_delete'; id: number }
+  | MixerMsg
   | { type: 'peer_view'; patternIndex: number }
   | { type: 'peer_cursor'; patternIndex: number; channelIndex: number; rowIndex: number }
   | { type: 'peer_mouse'; nx: number; ny: number }

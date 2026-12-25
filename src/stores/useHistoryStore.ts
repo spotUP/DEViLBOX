@@ -110,6 +110,22 @@ export interface HistoryAction {
   modulators?: { instrumentId: number; before?: InstrumentModulators; after?: InstrumentModulators };
   /** An edit of the effects or settings of an Amiga Hybrid song: its two blocks before and after. */
   hybridSong?: { before: HybridSongState; after: HybridSongState };
+  /** Patterns split, joined or moved; `order` holds the song order of the same step. */
+  patternList?: PatternListChange;
+}
+
+/**
+ * The pattern list before and after an edit that shifts patterns to other numbers. A number is the index of the same,
+ * unchanged pattern in the other list, so undo keeps what was edited there since. `from[i]`: the position order entry i
+ * had before the edit; `back[i]`: the position it has after it.
+ */
+export interface PatternListChange {
+  before: Array<number | Pattern>;
+  after: Array<number | Pattern>;
+  from: number[];
+  back: number[];
+  /** The pattern on screen before and after the edit. */
+  shown: { before: number; after: number };
 }
 
 export type KlysOrderFields = Pick<KlysNativeData, 'sequences' | 'songLength' | 'loopPoint'>;
@@ -161,6 +177,8 @@ interface HistoryStore {
   pushModulatorsAction: (description: string, modulators: NonNullable<HistoryAction['modulators']>, coalesceKey?: string) => void;
   /** One undo step for an edit of an Amiga Hybrid song's effects or settings. With the top step's coalesceKey it amends that step. */
   pushHybridSongAction: (description: string, hybridSong: NonNullable<HistoryAction['hybridSong']>, coalesceKey?: string) => void;
+  /** One undo step for patterns split, joined or moved, with the song order that follows them. */
+  pushPatternListAction: (type: ActionType, description: string, patternList: PatternListChange, order: { before: number[]; after: number[] }) => void;
   /** Pops the step and returns it; apply it with useTrackerStore.undoEdit, which calls this. */
   undo: () => HistoryAction | null;
   redo: () => HistoryAction | null;
@@ -204,7 +222,7 @@ function amendTop(
 /** Push a step that changes no pattern (automation curves, a track state toggle). */
 function pushSideAction(
   state: Pick<HistoryStore, 'undoStack' | 'redoStack' | 'maxStackSize' | 'currentActionId'>,
-  step: Pick<HistoryAction, 'type' | 'description' | 'curves' | 'trackState' | 'modulators' | 'hybridSong' | 'coalesceKey'>,
+  step: Pick<HistoryAction, 'type' | 'description' | 'curves' | 'trackState' | 'modulators' | 'hybridSong' | 'coalesceKey' | 'patternList' | 'order' | 'cursor'>,
 ): void {
   const action: HistoryAction = {
     id: `action-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
@@ -277,6 +295,11 @@ export const useHistoryStore = create<HistoryStore>()(
 
     pushCurvesAction: (description, before, after) =>
       set((state) => pushSideAction(state, { type: 'AUTOMATION_EDIT', description, curves: { before, after } })),
+
+    pushPatternListAction: (type, description, patternList, order) =>
+      set((state) => pushSideAction(state, {
+        type, description, patternList: structuredClone(patternList), order: { before: [...order.before], after: [...order.after] }, cursor: currentCursor(),
+      })),
 
     pushTrackStateAction: (description, trackState) =>
       set((state) => pushSideAction(state, { type: 'TRACK_STATE', description, trackState: { ...trackState } })),

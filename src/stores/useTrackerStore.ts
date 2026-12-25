@@ -18,6 +18,7 @@ import type {
   BlockSelection,
 } from '@typedefs';
 import type { CursorPosition } from '@typedefs';
+import type { KlysNativeData } from '@/types/tracker';
 import { EMPTY_CELL, CHANNEL_COLORS } from '@typedefs';
 import { peekTrackerReplayer } from '@engine/TrackerReplayer';
 
@@ -58,7 +59,7 @@ import { cosoIndexForXM } from '@lib/import/formats/HippelCoSoParser';
 import { exportedEditRefusal } from '@lib/import/formats/exportedEditRefusal';
 import { a2mCellRefusal } from '@/lib/export/A2mExporter';
 import { cellStoreRefusal, emptyRowRefusal, fieldStoreRefusal, formatOfHeldModule, noWriterRefusal } from '@/lib/import/emptyRowRefusal';
-import { useHistoryStore, type HistoryAction, type KlysOrderFields, type PatternChange, type InstrumentChange } from './useHistoryStore';
+import { useHistoryStore, type ActionType, type HistoryAction, type KlysOrderFields, type PatternChange, type InstrumentChange } from './useHistoryStore';
 // Late-bound access to the sibling stores that used to form an import cycle
 // with this file. storeAccess is a leaf — it imports nothing — so the three
 // stores no longer participate in the same module-graph cycle that caused
@@ -403,6 +404,59 @@ function shiftOrderRefs(state: Pick<TrackerStore, 'patternOrder' | 'currentPosit
   if (state.slotMutes.size > 0) state.slotMutes = shiftSlotMuteKeys(state.slotMutes, at, count);
 }
 
+/** The new position of the entry that stood at `pos`; `from[i]` is the old position of new entry i (ascending). */
+function movedPosition(from: number[], pos: number): number {
+  const at = from.indexOf(pos);
+  return at >= 0 ? at : Math.max(0, from.filter((p) => p < pos).length - 1);
+}
+
+/** Slot mutes after the order was rebuilt: every new position has the mutes of the entry it came from. */
+function movedSlotMutes(mutes: Set<string>, from: number[]): Set<string> {
+  if (mutes.size === 0) return mutes;
+  const keys = [...mutes].map((key) => key.split(':'));
+  return new Set(from.flatMap((p, i) => keys.filter(([pos]) => Number(pos) === p).map(([, ch]) => `${i}:${ch}`)));
+}
+
+type PatternListState = Pick<TrackerStore, 'patterns' | 'patternOrder' | 'currentPatternIndex'>;
+
+/**
+ * Every edit that splits, joins or moves patterns goes through here: `edit` changes the pattern list and rewrites the
+ * order so it plays the same music, and returns the old position of every new order entry. The position cursor and the
+ * slot mutes follow, and the whole edit is one undo step.
+ */
+function editPatternList(type: ActionType, label: string, edit: (state: PatternListState) => number[]): void {
+  const was = useTrackerStore.getState();
+  const klysBefore = useFormatStore.getState().klysNative;
+  let from: number[] = [];
+  useTrackerStore.setState((state) => {
+    from = edit(state);
+    state.currentPositionIndex = movedPosition(from, state.currentPositionIndex);
+    state.slotMutes = movedSlotMutes(state.slotMutes, from);
+  });
+  const now = useTrackerStore.getState();
+  // Immer keeps untouched patterns by reference: those are recorded as their number in the other list.
+  const against = (list: Pattern[], other: Pattern[]): Array<number | Pattern> => {
+    const at = new Map(other.map((p, i) => [p, i]));
+    return list.map((p) => at.get(p) ?? p);
+  };
+  useHistoryStore.getState().pushPatternListAction(type, label, {
+    before: against(was.patterns, now.patterns),
+    after: against(now.patterns, was.patterns),
+    from,
+    back: was.patternOrder.map((_, p) => movedPosition(from, p)),
+    shown: { before: was.currentPatternIndex, after: now.currentPatternIndex },
+  }, { before: was.patternOrder, after: now.patternOrder });
+  attachKlysOrder(klysBefore);
+}
+
+/** Klystrack writes an order edit into the channels' sequences at once (klysTrackerProjection): the step holds them. */
+function attachKlysOrder(before: KlysNativeData | null): void {
+  const after = useFormatStore.getState().klysNative;
+  if (before && after && before.sequences !== after.sequences) {
+    useHistoryStore.getState().attachNativeOrder({ klys: { before: klysOrderOf(before), after: klysOrderOf(after) } });
+  }
+}
+
 /**
  * A CoSo song plays 36 notes, C-1 to B-3. A typed note outside them has no CoSo note, so the edit is refused (never stored
  * as a pitch the module cannot play) and the user is told the top note.
@@ -701,6 +755,29 @@ function applyHistoryStep(action: HistoryAction, dir: 'undo' | 'redo'): void {
     if (action.cursor) restoreCursor(action.cursor);
     return;
   }
+  if (action.patternList && action.order) {
+    const [source, target] = dir === 'undo' ? (['after', 'before'] as const) : (['before', 'after'] as const);
+    const { patterns, currentPositionIndex, currentPatternIndex, slotMutes, patternOrder } = useTrackerStore.getState();
+    // A pattern added or deleted since (not an undo step): the recorded numbers no longer fit.
+    if (patterns.length !== action.patternList[source].length) return;
+    const from = action.patternList[dir === 'undo' ? 'back' : 'from'];
+    const order = [...action.order[target]];
+    const list = action.patternList[target].map((p) => (typeof p === 'number' ? patterns[p] : structuredClone(p)));
+    const position = Math.min(movedPosition(from, currentPositionIndex), order.length - 1);
+    // Still on the pattern the edit showed: back to the one shown then. Else the same pattern under its other number.
+    let shown = currentPatternIndex === action.patternList.shown[source]
+      ? action.patternList.shown[target] : list.indexOf(patterns[currentPatternIndex]);
+    if (shown < 0) shown = patternOrder[currentPositionIndex] === currentPatternIndex ? order[position] : Math.min(currentPatternIndex, list.length - 1);
+    useTrackerStore.setState({
+      patterns: list,
+      patternOrder: order,
+      currentPositionIndex: position,
+      currentPatternIndex: shown,
+      slotMutes: movedSlotMutes(slotMutes, from),
+    });
+    if (action.cursor) restoreCursor(action.cursor);
+    return;
+  }
   if (action.nativeOrder?.furnaceRow) {
     const { position, values, inserted } = action.nativeOrder.furnaceRow;
     useFormatStore.getState().restoreFurnaceOrderRow(position, inserted === (dir === 'redo') ? values : null);
@@ -791,7 +868,7 @@ export function restoreCursor(saved: CursorPosition): void {
  * a draft ("#<Object> could not be cloned"), so the draft is read out with
  * `current` first. Shared by clonePattern and duplicatePattern.
  */
-function insertPatternCopy(state: { patterns: Pattern[]; patternOrder: number[] }, index: number): void {
+function insertPatternCopy(state: PatternListState, index: number): void {
   const original = state.patterns[index];
   const cloned: Pattern = structuredClone(current(original));
   cloned.id = idGenerator.generate('pattern');
@@ -799,6 +876,7 @@ function insertPatternCopy(state: { patterns: Pattern[]; patternOrder: number[] 
   state.patterns.splice(index + 1, 0, cloned);
   // Shift patternOrder indices that are > index to account for the splice
   state.patternOrder = state.patternOrder.map((p) => (p > index ? p + 1 : p));
+  if (state.currentPatternIndex > index) state.currentPatternIndex++;
 }
 
 function resizeOne(index: number, newLength: number): void {
@@ -2123,7 +2201,16 @@ export const useTrackerStore = create<TrackerStore>()(
       const splitRow = useCursorStore.getState().cursor.rowIndex;
       if (splitRow <= 0 || splitRow >= pattern.length) return;
       const newPatternRows = pattern.length - splitRow;
-      set((state) => {
+      const { patternOrder } = get();
+      const positions = patternOrder.length + patternOrder.filter((p) => p === currentPatternIndex).length;
+      const limits = getActiveFormatLimits();
+      if (limits && positions > patternOrder.length && positions > limits.maxPositions && !isViolationConfirmed('positionCount')) {
+        void checkFormatViolation('positionCount',
+          `Splitting this pattern makes ${positions} positions and exceeds ${limits.name} limit of ${limits.maxPositions} positions.`,
+        ).then((ok) => { if (ok) get().splitPatternAtCursor(); });
+        return;
+      }
+      editPatternList('BULK_BLOCK_EDIT', 'Split pattern', (state) => {
         const pat = state.patterns[state.currentPatternIndex];
         const newChannels = pat.channels.map(ch => ({
           ...ch,
@@ -2138,25 +2225,47 @@ export const useTrackerStore = create<TrackerStore>()(
           length: newPatternRows,
           channels: newChannels,
         };
-        state.patterns.splice(state.currentPatternIndex + 1, 0, newPattern);
+        const at = state.currentPatternIndex;
+        state.patterns.splice(at + 1, 0, newPattern);
+        // The second half follows the first wherever the whole pattern stood.
+        const from = state.patternOrder.flatMap((p, i) => (p === at ? [i, i] : [i]));
+        state.patternOrder = state.patternOrder.flatMap((p) => (p === at ? [at, at + 1] : [p > at ? p + 1 : p]));
+        return from;
       });
     },
 
     joinPatterns: () => {
       const { patterns, currentPatternIndex } = get();
       if (currentPatternIndex >= patterns.length - 1) return;
-      const beforeCurrent = patterns[currentPatternIndex];
-      set((state) => {
-        const cur = state.patterns[state.currentPatternIndex];
-        const next = state.patterns[state.currentPatternIndex + 1];
+      const first = currentPatternIndex;
+      const second = first + 1;
+      const { patternOrder, slotMutes } = get();
+      const mutesAt = (pos: number) => [...slotMutes].filter((k) => k.startsWith(`${pos}:`)).map((k) => k.split(':')[1]).sort().join();
+      // Only a place where the two play straight after each other, with the same tracks muted, can play the joined pattern.
+      const joinedAt = (pos: number) => patternOrder[pos] === first && patternOrder[pos + 1] === second && mutesAt(pos) === mutesAt(pos + 1);
+      const from = patternOrder.flatMap((_, pos) => (joinedAt(pos - 1) ? [] : [pos]));
+      // Where one of them stands alone the order still needs it: it stays as a pattern of its own after the joined one.
+      const kept = [first, second].filter((p) => from.some((pos) => patternOrder[pos] === p && !joinedAt(pos)));
+      editPatternList('JOIN_PATTERNS', 'Join patterns', (state) => {
+        const cur = state.patterns[first];
+        const next = state.patterns[second];
         const minChannels = Math.min(cur.channels.length, next.channels.length);
         for (let ch = 0; ch < minChannels; ch++) {
           cur.channels[ch].rows = [...cur.channels[ch].rows, ...next.channels[ch].rows];
         }
         cur.length = cur.channels[0].rows.length;
-        state.patterns.splice(state.currentPatternIndex + 1, 1);
+        if (kept.includes(first)) {
+          cur.id = idGenerator.generate('pattern');
+          cur.name = `${cur.name} (joined)`;
+        }
+        state.patterns.splice(second, 1, ...kept.map((p) => patterns[p]));
+        state.patternOrder = from.map((pos) => {
+          const p = patternOrder[pos];
+          if (joinedAt(pos)) return first;
+          return kept.includes(p) ? second + kept.indexOf(p) : p > second ? p - 1 + kept.length : p;
+        });
+        return from;
       });
-      pushEditAction('JOIN_PATTERNS', 'Join patterns', currentPatternIndex, beforeCurrent, get().patterns[currentPatternIndex]);
     },
 
     addPattern: (length = DEFAULT_PATTERN_LENGTH) => {
@@ -2170,7 +2279,13 @@ export const useTrackerStore = create<TrackerStore>()(
       }
       set((state) => {
         const numChannels = state.patterns[0]?.channels.length || DEFAULT_NUM_CHANNELS;
-        state.patterns.push(createEmptyPattern(length, numChannels));
+        const added = createEmptyPattern(length, numChannels);
+        // The columns a channel shows are the song's: without them the added pattern had other channel widths.
+        added.channels.forEach((ch, i) => {
+          const meta = state.patterns[0]?.channels[i]?.channelMeta;
+          if (meta) ch.channelMeta = { ...meta };
+        });
+        state.patterns.push(added);
         // Add status message
         if (typeof window !== 'undefined') {
           import('@stores/useUIStore').then(({ useUIStore }) => {
@@ -2184,17 +2299,16 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         if (state.patterns.length > 1 && index >= 0 && index < state.patterns.length) {
           state.patterns.splice(index, 1);
-          if (state.currentPatternIndex >= state.patterns.length) {
-            state.currentPatternIndex = state.patterns.length - 1;
+          const shown = state.currentPatternIndex > index ? state.currentPatternIndex - 1 : state.currentPatternIndex;
+          // Its order entries go, with the position cursor and the slot mutes kept on theirs; higher numbers move down.
+          for (let pos = state.patternOrder.length - 1; pos >= 0; pos--) {
+            if (state.patternOrder[pos] !== index) continue;
+            state.patternOrder.splice(pos, 1);
+            shiftOrderRefs(state, pos, -1);
           }
-          // Update patternOrder: remove references to deleted index, decrement higher indices
-          state.patternOrder = state.patternOrder
-            .filter((p) => p !== index)
-            .map((p) => (p > index ? p - 1 : p));
+          state.patternOrder = state.patternOrder.map((p) => (p > index ? p - 1 : p));
           if (state.patternOrder.length === 0) state.patternOrder = [0];
-          if (state.currentPositionIndex >= state.patternOrder.length) {
-            state.currentPositionIndex = state.patternOrder.length - 1;
-          }
+          state.currentPatternIndex = Math.min(shown, state.patterns.length - 1);
           // Add status message
           if (typeof window !== 'undefined') {
             import('@stores/useUIStore').then(({ useUIStore }) => {
@@ -2295,36 +2409,22 @@ export const useTrackerStore = create<TrackerStore>()(
         }
       }),
 
-    reorderPatterns: (oldIndex, newIndex) =>
-      set((state) => {
-        if (
-          oldIndex >= 0 &&
-          oldIndex < state.patterns.length &&
-          newIndex >= 0 &&
-          newIndex < state.patterns.length &&
-          oldIndex !== newIndex
-        ) {
-          // Remove pattern from old position
-          const [pattern] = state.patterns.splice(oldIndex, 1);
-          // Insert at new position
-          state.patterns.splice(newIndex, 0, pattern);
-
-          // Update current pattern index to follow the moved pattern if needed
-          if (state.currentPatternIndex === oldIndex) {
-            state.currentPatternIndex = newIndex;
-          } else if (
-            oldIndex < state.currentPatternIndex &&
-            newIndex >= state.currentPatternIndex
-          ) {
-            state.currentPatternIndex--;
-          } else if (
-            oldIndex > state.currentPatternIndex &&
-            newIndex <= state.currentPatternIndex
-          ) {
-            state.currentPatternIndex++;
-          }
-        }
-      }),
+    reorderPatterns: (oldIndex, newIndex) => {
+      const count = get().patterns.length;
+      if (oldIndex < 0 || oldIndex >= count || newIndex < 0 || newIndex >= count || oldIndex === newIndex) return;
+      editPatternList('BULK_BLOCK_EDIT', 'Move pattern', (state) => {
+        const [pattern] = state.patterns.splice(oldIndex, 1);
+        state.patterns.splice(newIndex, 0, pattern);
+        const moved = (p: number): number => {
+          if (p === oldIndex) return newIndex;
+          if (oldIndex < p && p <= newIndex) return p - 1;
+          return newIndex <= p && p < oldIndex ? p + 1 : p;
+        };
+        state.currentPatternIndex = moved(state.currentPatternIndex);
+        state.patternOrder = state.patternOrder.map(moved);
+        return state.patternOrder.map((_, pos) => pos);
+      });
+    },
 
     updatePatternName: (index, name) =>
       set((state) => {
@@ -2935,11 +3035,7 @@ export const useTrackerStore = create<TrackerStore>()(
       if (changes.length === 0 && !orderChanged && !instruments?.length) return;
       useHistoryStore.getState().pushMultiAction('BULK_BLOCK_EDIT', label, changes,
         orderChanged ? { before: orderBefore, after: orderAfter } : undefined, instruments, coalesceKey);
-      // Klystrack writes an order edit into the channels' sequences at once (klysTrackerProjection): the step holds them.
-      const klysAfter = useFormatStore.getState().klysNative;
-      if (orderChanged && klysBefore && klysAfter && klysBefore.sequences !== klysAfter.sequences) {
-        useHistoryStore.getState().attachNativeOrder({ klys: { before: klysOrderOf(klysBefore), after: klysOrderOf(klysAfter) } });
-      }
+      if (orderChanged) attachKlysOrder(klysBefore);
       if (instruments?.length) applyInstrumentChanges(instruments, 'redo');
       for (const c of changes) if (c.before) syncBulkEdit(c.patternIndex, c.after, c.before);
     },

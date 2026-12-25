@@ -45,20 +45,24 @@ function usedEffectSlots(cell: TrackerCell): number {
 }
 
 /**
- * Give each channel whose importer set no `channelMeta.effectCols` the effect columns its rows use, at least 1.
- * The grid used to draw 2 for every such channel, so formats that store one command per row showed an empty
- * second column. Called where every song enters (applySong). Mutates the (not yet frozen) patterns.
+ * Give each channel one effect column count for the whole song: the largest count its importer set in any pattern,
+ * or the columns its rows use where the importer set none, at least 1.
+ * The grid used to draw 2 for every channel without a count, so formats that store one command per row showed an
+ * empty second column. Some importers count per pattern; the channel and its header then changed width at a pattern
+ * change (owner 2026-12-25, SunTronic shades2.sun).
+ * Called where every song enters (applySong). Mutates the (not yet frozen) patterns.
  */
 export function fillEffectColumnsFromData(patterns: readonly Pattern[]): void {
-  const used: number[] = [];
+  const cols: number[] = [];
   for (const p of patterns) p.channels.forEach((ch, i) => {
-    let n = used[i] ?? 1;
-    for (const cell of ch.rows) if (cell) n = Math.max(n, usedEffectSlots(cell));
-    used[i] = n;
+    const set = ch.channelMeta?.effectCols;
+    let n = Math.max(cols[i] ?? 1, set ?? 1);
+    if (set === undefined) for (const cell of ch.rows) if (cell) n = Math.max(n, usedEffectSlots(cell));
+    cols[i] = n;
   });
   for (const p of patterns) p.channels.forEach((ch, i) => {
-    if (ch.channelMeta?.effectCols !== undefined) return;
-    ch.channelMeta = { ...(ch.channelMeta ?? { importedFromMOD: false }), effectCols: used[i] };
+    if (ch.channelMeta?.effectCols === cols[i]) return;
+    ch.channelMeta = { ...(ch.channelMeta ?? { importedFromMOD: false }), effectCols: cols[i] };
   });
 }
 
