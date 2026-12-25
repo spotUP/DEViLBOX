@@ -32,7 +32,8 @@ const open = async (synthType: SynthType) => {
   return view.container;
 };
 const card = (id: string) => within(document.querySelector<HTMLElement>(`[data-source="${id}"]`)!);
-const assignLfo = () => { fireEvent.click(screen.getByText('Add LFO')); fireEvent.click(card('lfo1').getByText('Assign')); };
+/** A new modulator asks for its knob at once (owner 2026-12-25 added an LFO and never got it connected). */
+const assignLfo = () => { fireEvent.click(screen.getByText('Add LFO')); expect(card('lfo1').getByText('Assigning').getAttribute('aria-pressed')).toBe('true'); };
 /** Marked knobs outside the macro panel, by the name they carry. */
 const marked = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('[data-choosable]')].map((k) => k.dataset.param).filter((p) => !p?.startsWith('macro.'));
 const listed = () => screen.queryAllByText('Add').length;
@@ -49,7 +50,9 @@ it('TB-303: assigning marks exactly the knobs an LFO can move, and one click con
   const root = await open('TB303');
   expect(marked(root)).toEqual([]);
   assignLfo();
-  expect(screen.getByRole('status').textContent).toBe('Assigning LFO 1. Click a marked knob, or press Add in the list below.');
+  expect(screen.getByRole('status').textContent).toBe('Now click a marked knob, or press Add in the list below. LFO 1 will move it.');
+  expect(card('lfo1').getByText('Waiting for you to choose a knob.')).toBeTruthy();
+  expect(card('macro1').getByText('Moves no knob yet. Press Assign, then click a knob.')).toBeTruthy();
   expect(marked(root).sort()).toEqual(['accent', 'cutoff', 'decay', 'envMod', 'resonance', 'volume']);
   // No knob is hidden or switched off; the others look and turn as always.
   expect(root.querySelector('[data-param="tuning"]')!.hasAttribute('data-choosable')).toBe(false);
@@ -109,7 +112,7 @@ it.each(['TB303', 'Buzz3o3', 'Buzz3o3DF', 'V2', 'DubSiren', 'Synare', 'SpaceLase
     }
     const onPanel = { TB303: 6, DubSiren: 9, Synare: 9, WobbleBass: 32 }[type as string];
     if (onPanel) expect(marked(root)).toHaveLength(onPanel);
-    expect(screen.getByRole('status').textContent).toMatch(/Click a marked knob|Press Add in the list below/);
+    expect(screen.getByRole('status').textContent).toMatch(/Now click a marked knob|Now press Add in the list below/);
   });
 
 /** A layout for happy-dom: the content is `content()` high, and the panel shows as much of it as its style allows. */
@@ -156,4 +159,26 @@ it('a dragged split with room to spare keeps its size, and what does not fit has
   expect(panel.className).toContain('scrollbar-always');
   fireEvent.doubleClick(edge);
   expect(panel.style.height).toBe('');
+});
+
+it('an instrument that already has an LFO opens with all of it shown, whatever height was dragged before', { timeout: 60_000 }, async () => {
+  await open('TB303');
+  fireEvent.click(screen.getByText('Add LFO'));
+  const withLfo = stored();
+  cleanup();
+  useUIStore.getState().setModulationPanelHeight(60);
+  await act(async () => { render(<UnifiedInstrumentEditor instrument={withLfo} onChange={() => {}} />); });
+  const { panel } = splitOf();
+  expect(panel.style.height).toBe('');
+  expect(panel.style.maxHeight).toBe('');
+  expect(panel.style.minHeight).toBe('60px');
+});
+
+it('macros stand in their own row, and the list of further knobs scrolls in itself with every name in full', { timeout: 60_000 }, async () => {
+  await open('TB303');
+  assignLfo();
+  expect(card('lfo1').getByText('Assigning').closest('[data-source]')!.parentElement).not.toBe(document.querySelector('[data-source="macro1"]')!.parentElement);
+  const list = document.querySelector<HTMLElement>('[data-more-knobs]')!;
+  expect(list.className).toContain('overflow-y-auto');
+  expect(list.querySelector('.truncate')).toBeNull();
 });

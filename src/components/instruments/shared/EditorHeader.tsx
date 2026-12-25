@@ -56,24 +56,14 @@ import { ModulationPanel } from '../modulation/ModulationPanel';
 import { AssignableKnobs } from '../modulation/AssignableKnobs';
 import { useModulationAssign } from '../modulation/modulationAssign';
 import { modulationTargets, useInstrumentModulators } from '@hooks/useInstrumentModulators';
-import { PATTERN_EDITOR_MIN_HEIGHT } from '@/lib/tracker/orderMatrixHeight';
 import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useUIStore } from '@stores/useUIStore';
 
-/** The element that scrolls the whole editor, whose height is the room there is. */
-function scrollHostOf(el: HTMLElement): HTMLElement | null {
-  const view = el.ownerDocument.defaultView;
-  for (let host = el.parentElement; host && view; host = host.parentElement) {
-    if (/auto|scroll/.test(view.getComputedStyle(host).overflowY)) return host;
-  }
-  return null;
-}
-
 /**
- * The macro and modulator panel, with its bottom edge to drag. Undragged it follows its content up to the room there is,
- * then scrolls. A dragged height stays until something is added that it would hide: from then on it is the least height,
- * and the panel follows its content again until the next drag.
+ * The macro and modulator panel, with its bottom edge to drag. It is as high as its content and the editor around it
+ * scrolls: no LFO, envelope or sequencer is ever cut off. A dragged height stays until something is added that it would
+ * hide, or until an instrument with modulators opens: from then on it is only the least height, until the next drag.
  */
 const ResizableModulationPanel: React.FC<{ instrumentId: number }> = ({ instrumentId }) => {
   const ref = useRef<HTMLDivElement>(null);
@@ -81,20 +71,9 @@ const ResizableModulationPanel: React.FC<{ instrumentId: number }> = ({ instrume
   const setHeight = useUIStore((s) => s.setModulationPanelHeight);
   // The edit dialog's new instrument and a drum pad's sound are not in the song: nothing to show, so no edge either.
   const inSong = useInstrumentStore((s) => s.instruments.some((i) => i.id === instrumentId));
-  const [least, setLeast] = useState<number | null>(null);
-  const [room, setRoom] = useState<number | null>(null);
-
-  useLayoutEffect(() => {
-    const host = ref.current && scrollHostOf(ref.current);
-    if (!host) return undefined;
-    const measure = () => setRoom(host.clientHeight - PATTERN_EDITOR_MIN_HEIGHT);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(host);
-    return () => observer.disconnect();
-  }, [inSong]);
 
   const { sources, routes } = useInstrumentModulators(instrumentId);
+  const [least, setLeast] = useState<number | null>(() => (sources.some((s) => s.kind !== 'macro') ? height : null));
   const seen = useRef({ instrumentId, sources: sources.length, routes: routes.length });
   useLayoutEffect(() => {
     const before = seen.current;
@@ -104,25 +83,27 @@ const ResizableModulationPanel: React.FC<{ instrumentId: number }> = ({ instrume
     const added = sources.length > before.sources ? sources.at(-1)?.id : routes.length > before.routes ? routes.at(-1)?.sourceId : undefined;
     if (added === undefined) return;
     if (height !== null && el.scrollHeight > el.clientHeight) setLeast(el.offsetHeight);
-    const card = el.querySelector(`[data-source="${added}"]`)?.getBoundingClientRect();
-    const view = el.getBoundingClientRect();
-    if (card && card.bottom > view.bottom) el.scrollTop += card.bottom - view.bottom;
-    else if (card && card.top < view.top) el.scrollTop -= view.top - card.top;
+    el.querySelector(`[data-source="${added}"]`)?.scrollIntoView?.({ block: 'nearest' });
   }, [instrumentId, sources, routes, height]);
 
   // What to do next, and the list of further knobs, stand at the top.
   const assigning = useModulationAssign((s) => s.assigning?.instrumentId === instrumentId);
-  useLayoutEffect(() => { if (assigning && ref.current) ref.current.scrollTop = 0; }, [assigning]);
+  useLayoutEffect(() => {
+    if (!assigning) return;
+    const el = ref.current;
+    el?.querySelector('[role="status"]')?.scrollIntoView?.({ block: 'nearest' });
+    // Then the first knob that can be clicked: a tall panel must not leave the marked knobs below the edge.
+    [...(el?.closest('[role="dialog"]') ?? el?.ownerDocument)?.querySelectorAll('[data-choosable]') ?? []]
+      .find((knob) => !el?.contains(knob))?.scrollIntoView?.({ block: 'nearest' });
+  }, [assigning]);
 
   if (!inSong) return null;
-  // 45vh at least: in a host as low as its own content the room would shrink with the panel.
-  const maxHeight = room === null ? '75vh' : `max(45vh, ${room}px)`;
   return (
     <>
       <div
         ref={ref}
         className="px-3 py-2 overflow-y-auto scrollbar-always flex-shrink-0 bg-dark-bg"
-        style={height === null ? { maxHeight } : least !== null ? { maxHeight, minHeight: least } : { maxHeight, height }}
+        style={height === null ? undefined : least !== null ? { minHeight: least } : { height }}
       >
         <ModulationPanel instrumentId={instrumentId} />
       </div>
@@ -163,7 +144,7 @@ export const EditorWithMacros: React.FC<{ instrument: InstrumentConfig; children
   return (
     <HeaderDrawsMacros.Provider value={signOn}>
       <AssignableKnobs instrumentId={instrument.id}>
-        {!headerDraws && hasMacros(instrument) && <ResizableModulationPanel instrumentId={instrument.id} />}
+        {!headerDraws && hasMacros(instrument) && <ResizableModulationPanel key={instrument.id} instrumentId={instrument.id} />}
         {children}
       </AssignableKnobs>
     </HeaderDrawsMacros.Provider>
@@ -365,7 +346,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
   useLayoutEffect(() => signOn?.(), [signOn]);
   // Always visible, whatever draws the knobs. Editors without this header: EditorWithMacros.
   const macrosPanel = hasMacros(instrument) && (
-    <ResizableModulationPanel instrumentId={instrument.id} />
+    <ResizableModulationPanel key={instrument.id} instrumentId={instrument.id} />
   );
 
   // If custom header is provided, render it instead of the default

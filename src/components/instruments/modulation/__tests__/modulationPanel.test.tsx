@@ -85,7 +85,7 @@ it('shows four macros, every knob, and no Add button until a source is chosen', 
 it('choose a source, connect a knob, change the amount, remove the connection, undo', () => {
   const { card, bar, getByLabelText, getByRole, queryByText, queryByLabelText } = open();
   fireEvent.click(card('macro1').getByText('Assign'));
-  expect(getByRole('status').textContent).toBe('Assigning Macro 1. Click a marked knob, or press Add in the list below.');
+  expect(getByRole('status').textContent).toBe('Now click a marked knob, or press Add in the list below. Macro 1 will move it.');
   expect(card('macro1').getByText('Assigning').getAttribute('aria-pressed')).toBe('true');
   // A macro may not move a macro: its own knobs offer no Add.
   expect(queryByLabelText('Add Macro 2 to Macro 1')).toBeNull();
@@ -116,7 +116,7 @@ it('choose a source, connect a knob, change the amount, remove the connection, u
   fireEvent.click(getByLabelText(`Remove ${LEVEL_NAME} from Macro 1`));
   expect(routes()).toEqual([]);
   expect(bar().dataset.modulated).toBe('false');
-  expect(card('macro1').getByText('Moves no knob yet.')).toBeTruthy();
+  expect(card('macro1').getByText('Moves no knob yet. Press Assign, then click a knob.')).toBeTruthy();
 
   const { undoEdit } = useTrackerStore.getState();
   act(() => { undoEdit(); });
@@ -131,7 +131,8 @@ it('a modulator is added, connected and removed with its connections', () => {
   const { card, getByText, getByLabelText, container } = open();
   fireEvent.click(getByText('Add LFO'));
   expect(stored().modulators?.sources.at(-1)).toMatchObject({ id: 'lfo1', kind: 'lfo', name: 'LFO 1' });
-  fireEvent.click(card('lfo1').getByText('Assign'));
+  // A new modulator asks for its knob at once.
+  expect(useModulationAssign.getState().assigning).toEqual({ instrumentId: stored().id, sourceId: 'lfo1' });
   // A modulator may move a macro.
   fireEvent.click(getByLabelText('Add Macro 2 to LFO 1'));
   fireEvent.click(card('lfo1').getByText('Assign'));

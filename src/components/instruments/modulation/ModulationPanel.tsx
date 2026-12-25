@@ -80,9 +80,9 @@ const SourceControls: React.FC<{ instrumentId: number; source: ModulationSource 
   if (source.kind === 'envelope') {
     return (
       <div className="flex items-center gap-2" {...press}>
-        <Knob size="xs" tone="secondary" label="Attack" unit=" ms" step={1} min={1} max={2000} value={source.attackMs}
+        <Knob size="sm" tone="secondary" label="Attack" unit=" ms" step={1} min={1} max={2000} value={source.attackMs}
           onChange={(attackMs) => updateModulator(instrumentId, source.id, 'envelope', { attackMs }, `attack:${turn()}`)} />
-        <Knob size="xs" tone="secondary" label="Decay" unit=" ms" step={1} min={10} max={5000} value={source.decayMs}
+        <Knob size="sm" tone="secondary" label="Decay" unit=" ms" step={1} min={10} max={5000} value={source.decayMs}
           onChange={(decayMs) => updateModulator(instrumentId, source.id, 'envelope', { decayMs }, `decay:${turn()}`)} />
       </div>
     );
@@ -92,7 +92,7 @@ const SourceControls: React.FC<{ instrumentId: number; source: ModulationSource 
       <CustomSelect prefix={source.kind === 'lfo' ? 'Every' : 'Step'} value={source.sync} options={SPEEDS} className={FIELD_CLASS}
         title={source.kind === 'lfo' ? 'Length of one swing, in notes of the song tempo' : 'Length of one step, in notes of the song tempo'}
         onChange={(sync) => updateModulator(instrumentId, source.id, source.kind, { sync: sync as WobbleLFOSync })} />
-      <Knob size="xs" tone="secondary" label="Rate" unit=" Hz" logarithmic min={0.05} max={30} value={source.rateHz} formatValue={(v) => v.toFixed(2)}
+      <Knob size="sm" tone="secondary" label="Rate" unit=" Hz" logarithmic min={0.05} max={30} value={source.rateHz} formatValue={(v) => v.toFixed(2)}
         title="Speed when the length is Free"
         onChange={(rateHz) => updateModulator(instrumentId, source.id, source.kind, { rateHz }, `rate:${turn()}`)} />
     </>
@@ -131,7 +131,7 @@ const SourceCard: React.FC<SourceCardProps> = ({ instrumentId, source, routes, a
   const assign = useModulationAssign((s) => s.assign);
   const stopAssigning = useModulationAssign((s) => s.stopAssigning);
   return (
-    <div data-source={source.id} className={`w-[280px] max-w-full p-2 flex gap-2 rounded border bg-dark-bgSecondary ${source.kind === 'macro' ? '' : 'flex-col'} ${assigning ? 'border-accent-primary' : 'border-dark-border'}`}>
+    <div data-source={source.id} className={`max-w-full p-2 flex gap-2 rounded border bg-dark-bgSecondary ${source.kind === 'macro' ? 'flex-1 min-w-[220px]' : `${source.kind === 'steps' ? 'w-[468px]' : 'w-[360px]'} flex-col`} ${assigning ? 'border-accent-primary' : 'border-dark-border'}`}>
       {/* A macro's one knob stands beside its name and connections: the panel is always open and must stay low. */}
       {source.kind === 'macro' && <SourceControls instrumentId={instrumentId} source={source} />}
       <div className="flex-1 min-w-0 flex flex-col gap-2">
@@ -153,7 +153,9 @@ const SourceCard: React.FC<SourceCardProps> = ({ instrumentId, source, routes, a
       </div>
       {source.kind !== 'macro' && <SourceControls instrumentId={instrumentId} source={source} />}
       <ul className="flex flex-col gap-1 border-t border-dark-border pt-1.5">
-        {routes.length === 0 && <li className="text-[11px] text-text-muted">Moves no knob yet.</li>}
+        {routes.length === 0 && (
+          <li className="text-[11px] text-text-muted">{assigning ? 'Waiting for you to choose a knob.' : 'Moves no knob yet. Press Assign, then click a knob.'}</li>
+        )}
         {routes.map((route) => <RouteRow key={route.parameter} instrumentId={instrumentId} source={source} route={route} target={targetName(route.parameter)} />)}
       </ul>
       </div>
@@ -171,6 +173,7 @@ export const ModulationPanel: React.FC<ModulationPanelProps> = ({ instrumentId }
   const assigningId = useModulationAssign((s) => (s.assigning?.instrumentId === instrumentId ? s.assigning.sourceId : null));
   const shown = useModulationAssign((s) => s.shown);
   const stopAssigning = useModulationAssign((s) => s.stopAssigning);
+  const assign = useModulationAssign((s) => s.assign);
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
     // The editor also opens in a window of its own; the keys arrive there.
@@ -201,42 +204,53 @@ export const ModulationPanel: React.FC<ModulationPanelProps> = ({ instrumentId }
   const isOnPage = (t: { parameter: string }): boolean => shownKey(instrumentId, t.parameter) in shown;
   const offScreen = assigning ? targets.filter((t) => !isOnPage(t)) : [];
   const marked = targets.some((t) => isOnPage(t) && !routes.some((r) => r.sourceId === assigningId && r.parameter === t.parameter));
-  const nextStep = marked ? (offScreen.length ? 'Click a marked knob, or press Add in the list below.' : 'Click a marked knob to connect it.')
-    : offScreen.length ? 'Press Add in the list below to connect a knob.' : 'No other knob on this page can be connected.';
+  const nextStep = marked ? (offScreen.length ? 'Now click a marked knob, or press Add in the list below.' : 'Now click a marked knob.')
+    : offScreen.length ? 'Now press Add in the list below.' : 'No other knob on this page can be connected.';
 
   return (
     <section ref={section} aria-label="Macros and modulators" className="p-2 flex flex-col gap-2 rounded border border-dark-border bg-dark-bg">
       <div className="sticky top-0 z-10 bg-dark-bg flex flex-wrap items-center gap-2">
         <h3 className="text-[11px] font-medium text-text-primary">Macros and modulators</h3>
-        <span className="flex-1 min-w-0 text-[11px] text-text-secondary" role="status">
-          {assigning ? `Assigning ${assigning.name}. ${nextStep}`
-            : targets.length ? 'Press Assign on a macro or modulator, then click the knob it should move.'
-              : 'This instrument has no knob that a macro or modulator can move yet.'}
+        {/* Wide enough to stand on a line of its own in a narrow editor, never squeezed beside the buttons. */}
+        <span className="flex-1 basis-72 min-w-0 flex" role="status">
+          {/* The next step while assigning is the one sentence that must not be missed: larger, on a filled bar. */}
+          <span className={assigning ? 'px-2 py-1 rounded bg-accent-primary text-text-inverse text-xs leading-normal' : 'text-[11px] leading-normal text-text-secondary'}>
+            {assigning ? (marked || offScreen.length ? `${nextStep} ${assigning.name} will move it.` : nextStep)
+              : targets.length ? 'A macro or modulator turns knobs for you. Press Assign on one, then click the knob it should move.'
+                : 'This instrument has no knob that a macro or modulator can move yet.'}
+          </span>
         </span>
         {assigning && <Button size="sm" className="font-normal" title="Stop assigning (Escape)" onClick={stopAssigning}>Cancel</Button>}
         {KINDS.map(({ kind, label }) => (
-          <Button key={kind} size="sm" className="font-normal" onClick={() => addModulator(instrumentId, kind)}>{label}</Button>
+          // A new modulator moves nothing until it has a knob: it asks for one at once.
+          <Button key={kind} size="sm" className="font-normal" title={`${label}, then click the knob it should move`}
+            onClick={() => { const id = addModulator(instrumentId, kind); if (id) assign(instrumentId, id); }}>{label}</Button>
         ))}
       </div>
       {offScreen.length > 0 && (
         <div className="flex flex-col gap-1">
           <div className="text-[10px] text-text-secondary">{`More knobs ${assigning?.name} can move`}</div>
-          <ul className="flex flex-wrap gap-2">
+          {/* A big synth lists a hundred knobs: the list scrolls in itself, so the cards and the editor stay in reach. */}
+          <ul data-more-knobs className="flex flex-wrap gap-2 max-h-48 overflow-y-auto scrollbar-always">
             {offScreen.map((t) => (
-              <li key={t.parameter} className="w-[96px] flex flex-col gap-1">
-                <span className="truncate text-[10px] text-text-primary">{t.name}</span>
+              <li key={t.parameter} className="w-[128px] flex flex-col justify-between gap-1">
+                {/* The whole name, on as many lines as it needs: cut short, "Pitch Envelope Time 1" to "4" read the same. */}
+                <span className="text-[10px] leading-tight break-words text-text-primary">{t.name}</span>
                 <KnobModulation listed instrumentId={instrumentId} parameter={t.parameter} name={t.name} />
               </li>
             ))}
           </ul>
         </div>
       )}
-      <div className="flex flex-wrap gap-2">
-        {sources.map((source) => (
-          <SourceCard key={source.id} instrumentId={instrumentId} source={source} assigning={source.id === assigningId}
-            routes={routes.filter((r) => r.sourceId === source.id)} targetName={targetName} />
-        ))}
-      </div>
+      {/* Macros in one row, modulators in the next: a tall modulator must not stretch the low macro cards. */}
+      {[sources.filter((s) => s.kind === 'macro'), sources.filter((s) => s.kind !== 'macro')].map((row, i) => row.length > 0 && (
+        <div key={i} className="flex flex-wrap gap-2">
+          {row.map((source) => (
+            <SourceCard key={source.id} instrumentId={instrumentId} source={source} assigning={source.id === assigningId}
+              routes={routes.filter((r) => r.sourceId === source.id)} targetName={targetName} />
+          ))}
+        </div>
+      ))}
     </section>
   );
 };
