@@ -65,7 +65,7 @@ export interface FamistudioSong { /** Initial tempo accumulator (8.8; 0x600 = en
   banks?: Uint8Array[]; chnBank?: number[]
   /** Furnace A-4 tuning (Hz); buildFamistudioRom retunes the player's note table to it. */ tuning?: number
   /** Furnace 2A03 clock (clockSel): the note table rounds on its grid. */ clock?: number
-  /** PAL 2A03 song (clockSel=1, no expansion chip): built for the PAL player (player-pal, 50 Hz frames, PAL periods). */ pal?: boolean
+  /** PAL song (clockSel=1) on 2A03, VRC6, MMC5 or VRC7: built for the PAL player (player-*-pal, 50 Hz frames, PAL periods). */ pal?: boolean
   /** Song with Furnace's subtractive (newVolumeScaling off) or ceil volume scaling: buildFamistudioRom rewrites the player's
    *  2A03 / MMC5 pulse volume table (famistudio_volume_table_2a03) to it. */ volScaling?: { newVolumeScaling: boolean; ceilVolumeScaling: boolean } }
 
@@ -237,14 +237,17 @@ const DEFAULT_ENV: Record<'vol' | 'arp' | 'duty' | 'pitch', number[]> = {
  * (macroInt.cpp 19-47, 141-300), not values: run the same per-tick state machine here and return a plain sequence.
  * The reference is Furnace dev258: songs before version 245 get their parameters converted on load (instrument.cpp
  * convertOldADSRLFO), then every song runs the same 16-bit state machine (macroInt.cpp prepare / doMacro).
- * shortcut: note release is ignored (no release phase / LFO keeps running), ADSR cut at 240 ticks, delay ticks ignore macro speed.
+ * `withRelease` (volume envelopes): an ADSR that stands still (decay or sustain rate 0) ends on that step, followed by the
+ * release phase from there; `loop` = the held step, `release` = the first step of the release phase.
+ * shortcut: without `withRelease`, and for an ADSR that never stands still, the note release is ignored and the ADSR is cut
+ * at 240 ticks; an LFO keeps running through a release as in Furnace. Delay ticks ignore macro speed.
  * The result has release -1: the 255 "none" byte is a real step index once an LFO cycle runs past 255 steps (up to 1024).
  */
-export function expandProcMacro(mac: FurnaceMacro, version = 245): FurnaceMacro {
+export function expandProcMacro(mac: FurnaceMacro, version = 245, withRelease = false): FurnaceMacro {
   const kind = ((mac.type & 15) >> 1) & 3;
   if (kind !== 1 && kind !== 2) return mac;
   const v = version < 245 ? macroValuesFromPre245(mac.data, mac.type) : mac.data.slice();
-  const [low, high, ar, ht, dr, sl, st, sr] = v, speed = v[11], wave = v[12] & 3, phase = v[13];
+  const [low, high, ar, ht, dr, sl, st, sr, rr] = v, speed = v[11], wave = v[12] & 3, phase = v[13];
   const inv = low > high, d = inv ? -1 : 1; // low above high mirrors every comparison
   const out: number[] = [];
   const seq = (loop: number): FurnaceMacro => ({ ...mac, type: mac.type & ~6, data: out, length: out.length, loop, release: -1 });
@@ -258,6 +261,12 @@ export function expandProcMacro(mac: FurnaceMacro, version = 245): FurnaceMacro 
       else if (state === 2) { pos -= d * sr; if (d * (pos - bottom) <= 0) { pos = bottom; state = 4; } }
       else { out.push(low); break; }
       out.push(pos >> 8);
+      if (withRelease && rr > 0 && delay === 0 && ((state === 1 && dr === 0 && d * (pos - sus) > 0) || (state === 2 && sr === 0 && d * (pos - bottom) > 0))) {
+        // macroInt.cpp doMacro: the release takes its first step on the tick of the note release.
+        const hold = out.length - 1;
+        while (d * (pos - bottom) > 0) { pos -= d * rr; if (d * (pos - bottom) < 0) pos = bottom; out.push(pos >> 8); }
+        return { ...seq(hold), release: hold + 1 };
+      }
     }
     return seq(255);
   }
@@ -330,7 +339,7 @@ export const notePhase = (ph: number): number => (ph > 0.5 + 1e-10 ? ph - 1 : ph
 
 /** Per-frame envelope values of a Furnace macro (what macroEnvelope encodes). */
 function macroFrames(macIn: FurnaceMacro, kind: 'vol' | 'arp' | 'duty' | 'pitch', lossy: Lossy, step?: (v: number) => number, rate = 1, version = 245, ph = 0): { vals: number[]; loop: number; release: number; relative: boolean } {
-  const mac = expandProcMacro(macIn, version);
+  const mac = expandProcMacro(macIn, version, kind === 'vol'), adsrRel = mac !== macIn && mac.release >= 0;
   const speed = Math.max(1, mac.speed || 1);
   const delay = Math.max(0, mac.delay || 0);
   const vals: number[] = [];
@@ -339,7 +348,12 @@ function macroFrames(macIn: FurnaceMacro, kind: 'vol' | 'arp' | 'duty' | 'pitch'
   const at = (i: number): number => (i >= 0 && i < mac.length ? delay + i * speed : -1);
   let loop = at(mac.loop);
   let release = at(mac.release);
-  if (kind === 'vol') {
+  if (adsrRel) {
+    // The hold must fill a frame of its own when a frame spans several ticks.
+    const pad = rate > 1 ? Math.ceil(2 * rate) : 0;
+    vals.splice(release, 0, ...Array<number>(pad).fill(vals[loop]));
+    release += pad;
+  } else if (kind === 'vol') {
     // Furnace holds at the release step until note release; FamiStudio loops [loop, release) then jumps on.
     // Furnace (macroInt.cpp doMacro) plays the release step once more on the tick of the release, then advances; the
     // driver's release opcode jumps and reads the release index in that same frame. Repeat the release step once so the
@@ -378,7 +392,8 @@ function macroFrames(macIn: FurnaceMacro, kind: 'vol' | 'arp' | 'duty' | 'pitch'
     const fr = (i: number): number => (i < 0 ? -1 : Math.min(vals.length - 1, Math.max(0, Math.floor(i / rate + ph + 0.5 - 1e-9))));
     loop = fr(loop); release = fr(release);
   }
-  if (vals.length > 240) { lossy.add(`${kind} macro longer than 240 frames (cut)`); vals.length = 240; if (loop >= 240) loop = -1; if (release >= 240) release = -1; }
+  // An ADSR volume has at most 64 levels, so its run-length coded envelope fits 255 bytes at any length.
+  if (vals.length > 240 && !adsrRel) { lossy.add(`${kind} macro longer than 240 frames (cut)`); vals.length = 240; if (loop >= 240) loop = -1; if (release >= 240) release = -1; }
   if (vals.length > 0 && loop < 0 && kind !== 'vol' && kind !== 'pitch') loop = -1;
   // `step` maps a macro value to envelope units (arp: per-note target; pitch: linear 1/128 semitone -> period units).
   return { vals: vals.map((v) => (step ? step(v) : kind !== 'arp' ? v : (v << 2) >> 2)), loop, release: kind === 'vol' ? release : -1, relative: kind === 'pitch' && (mac.mode & 1) === 1 };
@@ -855,10 +870,10 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   // retunes to the song's A-4, so they use the same tuning (one_sided_love, A-4 = 445: offsets were 1 off at 440).
   // PAL/Dendy songs round every period on their own clock's grid, then map to NTSC (see roundOnClock).
   const clock = furnaceNesClock(m);
-  // A PAL 2A03 or VRC6 song runs on the PAL player: the ROM writes Furnace's own PAL periods (1906..2047 fit; on NTSC they
+  // A PAL 2A03, VRC6, MMC5 or VRC7 song runs on the PAL player: the ROM writes Furnace's own PAL periods (1906..2047 fit; on NTSC they
   // pass the 11-bit limit) and a frame is 1/50 s. shortcut: other expansion chips and Dendy songs stay on the NTSC players,
   // add PAL builds of those players when such a song needs its low notes.
-  const palChip = chipOf(m), pal = clock === NES_CLOCKS[1] && (!palChip || palChip === 'vrc6');
+  const palChip = chipOf(m), pal = clock === NES_CLOCKS[1] && (!palChip || palChip === 'vrc6' || palChip === 'mmc5' || palChip === 'vrc7');
   const romHz = pal ? 50 : 60, stepDiv = FT_TEMPO * romHz / 60; // tempo step per ROM frame = 256 x tempo / stepDiv
   // Virtual tempo N/D advances the row counter N/D per engine tick: rows scale by D/N, effects and macros still run at hz.
   const vtScale = s.virtualTempo > 0 && s.virtualTempoD > 0 ? s.virtualTempoD / s.virtualTempo : 1;
@@ -1021,12 +1036,13 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   const maxSpd = Math.ceil(Math.max(1, ...rowSpeed.flat(), ...loopSpeed.flat()));
   const qMin = tempoBase < 32 ? Math.ceil(32 / tempoBase) : 1;
   const stepFits = (q: number): boolean => 256 * tempoBase * q / stepDiv < (256 - maxSpd * q) * 256;
+  // The step divides by the player's own frame rate (64 Hz on the 50-frame player: 256 x 160 x q / 125, never whole in range).
+  // Without a whole step the q nearest to one is taken and the speed bytes below carry the rest.
+  const stepOff = (q: number): number => { const st = 256 * tempoBase * q / stepDiv; return Math.abs(st - Math.round(st)) / st; };
   let spdMul = qMin;
-  for (let q = qMin; q * maxSpd <= 127 && stepFits(q); q++) {
-    const st = 256 * tempoBase * q / 150;
-    if (Math.abs(st - Math.round(st)) < 1e-6) { spdMul = q; break; }
-  }
-  { const st = 256 * tempoBase * spdMul / 150; if (Math.abs(st - Math.round(st)) >= 1e-6) lossy.add(`virtual tempo ${s.virtualTempo}/${s.virtualTempoD}: FamiStudio tempo step not whole (rows drift)`); }
+  for (let q = qMin; q * maxSpd <= 126 && stepFits(q); q++) if (stepOff(q) < stepOff(spdMul) - 1e-9) spdMul = q;
+  // Rounded step / wanted step: 1 when whole. A clamped tempo is reported below and keeps 1.
+  const stepRatio = stepOff(spdMul) < 1e-8 || !stepFits(spdMul) ? 1 : Math.round(256 * tempoBase * spdMul / stepDiv) / (256 * tempoBase * spdMul / stepDiv);
   // A groove ([2,1]) changes speed every row: one 0x46 op per row overflowed Future_Re-ference's FME-7 area. With tempo x2
   // (step 2.0 per frame) the accumulator's odd phase lets one speed byte play the groove (speed 3: rows 2,1,2,1), so a
   // speed op lands only where the byte must change. spdOut = byte per row on channel 0 (-1 = none); kept only when a
@@ -1062,7 +1078,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   // starts within a tempo step of its Furnace time and nothing drifts. Whole lengths give the same bytes as before.
   const spdByte: number[][] = [];
   let spdWant = 0, spdSent = 0;
-  const speedBytes = (rows: number[][]): number[][] => rows.map((row) => row.map((v) => { spdWant += v * spdMul; const b = Math.round(spdWant) - spdSent; spdSent += b; return b; }));
+  // With a rounded step the total is scaled by the same ratio, so the rows do not drift. It is cut down, not rounded: a row
+  // may start a small part of a frame early (same frame), while a late one that lands on a tie moves to the next frame.
+  const speedBytes = (rows: number[][]): number[][] => rows.map((row) => row.map((v) => { spdWant += v * spdMul * stepRatio; const b = (stepRatio === 1 ? Math.round(spdWant) : Math.floor(spdWant)) - spdSent; spdSent += b; return b; }));
   spdByte.push(...speedBytes(rowSpeed));
   // A tempo change mid-song (60 Hz): Furnace starts rows on whole frames (playback.cpp: accumulator += N per frame, one
   // tick per D, the leftover kept over an FDxx/FExx and over the loop), so the rounded total above is a frame off on some
@@ -1238,8 +1256,15 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     let vibPos = 0, vibFrame = 0; // Furnace's vibratoPos (64-step sine) at the row start
     // Furnace's arpStage at the row start. It only moves on ticks with a running 00xy and is never reset unless
     // resetArpPhaseOnNewNote / rowResetsArpPos (playback.cpp), so a new note under a running arp keeps the phase.
-    // shortcut: assumes arpSpeed 1 (E0xx unsupported) and ignores the portaSpeed pause; upgrade when a song needs it.
-    let arpPos = 0, arpFrame = 0;
+    // arpPos: the next stage, arpWait: ticks before it shows (arpTicks - 1), arpSpd: ticks per stage (subsong arpLen, E0xx).
+    // shortcut: ignores the portaSpeed pause; upgrade when a song needs it.
+    let arpPos = 0, arpFrame = 0, arpWait = 0, arpSpd = Math.max(1, s.arpLen || 1);
+    /** [next stage, ticks before it] after `k` more ticks of a running 00xy (playback.cpp: if (--arpTicks<1) { arpTicks=arpSpeed; arpStage++; }). */
+    const arpAfter = (k: number): [number, number] => {
+      if (k <= arpWait) return [arpPos, arpWait - k];
+      const n = Math.ceil((k - arpWait) / arpSpd);
+      return [(arpPos + n) % 3, arpWait + n * arpSpd - k];
+    };
     const slideCont = new Map<number, number>(); // row index -> next envelope of a slide longer than one envelope
     const vibHold = new Set<number>(); // slide-stop rows a slide + vibrato envelope runs through (no 0x4a there)
     const vibMerged = new Set<number>(); // 04xy rows whose vibrato start is inside the running slide envelope (no 0x49 there)
@@ -1313,6 +1338,15 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
       seq[j].cell = { ...cell, effects: left > 0 ? [...rest, { type: 0xed, value: left }] : rest };
       seq[i].cell = undefined;
       i = j;
+    }
+    // compat flag arpSpeedGlobal (every song before version 255): an E0xx on any channel sets the arpeggio speed of all of
+    // them (playback.cpp 0xe0). Give this channel the E0xx of the row's last channel.
+    if (ch !== DPCM_CH && m.compatFlags?.arpSpeedGlobal && seq.some((q) => q.cell?.effects.some((e) => e.type === 0x00 && e.value > 0))) {
+      let i = 0;
+      for (const from of [0, loopOrder]) for (let o = from; o < endOrder; o++) for (let r = 0; r < orderLen[o]; r++, i++) {
+        const e0 = s.orders.flatMap((_, c) => cellAt(c, o, r)?.effects.filter((e) => e.type === 0xe0 && e.value > 0) ?? []).pop();
+        if (e0) seq[i].cell = { ...(seq[i].cell ?? { note: -1, octave: 0, instrument: -1, volume: -1, effects: [] }), effects: [...(seq[i].cell?.effects ?? []), e0] };
+      }
     }
     /** End of the pass row i belongs to: look-aheads stop there, as the first pass always did. */
     const lim = (i: number): number => (i < n1 ? n1 : seq.length);
@@ -1415,7 +1449,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
         slideOps, slLive ? slVol : null, slideOps.length ? slStep : null, lastIns, lastVol, empty,
         vibLive ? [vibPos, (vibXY & 15) > 0 ? seq[ri].tk - vibFrame : 0] : null, insLive ? curInsIdx : null, noteLive ? curNote : null,
         // slideEnv / envCarry stay out of this state: with them in, turtle_byte pulse2 instrument-9 arpeggios played a frame off (637, 9231).
-        vibXY, vibOn, flatOn, arpXY, arpXY !== 0 ? (arpPos + seq[ri].tk - arpFrame) % 3 : null, arpOn, offLive ? keyOff : null, noteArp, fineRaw, fineSent, heldSlide, triLive ? triLin : null]);
+        vibXY, vibOn, flatOn, arpXY, arpXY !== 0 ? arpAfter(seq[ri].tk - arpFrame) : null, arpSpd, arpOn, offLive ? keyOff : null, noteArp, fineRaw, fineSent, heldSlide, triLive ? triLin : null]);
     };
     // Song loop: Furnace keeps the end-of-song state (fine pitch, arp, vibrato, slides, volume) at the loop target, while
     // the stream's 0x42 jump replays first-pass bytes. Each channel converts the loop pass with the end-of-song state;
@@ -1424,12 +1458,12 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const pass1: Array<{ at: number; sig: string; post: string }> = [];
     const resetLoop = (m.compatFlags?.loopModality ?? 2) !== 2;
     const saveSt = () => ({ envMode, lenIdx, triLin, furVol, furRaw, baked, bake, slideOps, slVol, slStep, slFrame, curIns, fdsMac, furDuty, dutyMac,
-      vibPos, vibFrame, arpPos, arpFrame, pendCut, dpcmHeld, curInsIdx, curNote, vibXY, slideEnv, envFine, envFp, envCarry, slideRem, ovr: ovr && { ...ovr }, arpXY, keyOff, noteArp, insArp, insArpAt,
+      vibPos, vibFrame, arpPos, arpWait, arpSpd, arpFrame, pendCut, dpcmHeld, curInsIdx, curNote, vibXY, slideEnv, envFine, envFp, envCarry, slideRem, ovr: ovr && { ...ovr }, arpXY, keyOff, noteArp, insArp, insArpAt,
       fineRaw, pmAt, heldSlide, portaLeft, fdsGain, hwSweep, hwLin, stuck, volRun, pcmMode });
     let p1St: ReturnType<typeof saveSt> | null = null;
     /** Restore a saveSt() state dF frames / dTk ticks / dT row times later. */
     const loadSt = (b: ReturnType<typeof saveSt>, dF: number, dTk: number, dT: number): void => {
-      ({ envMode, lenIdx, triLin, furVol, furRaw, baked, dpcmHeld, slideOps, slVol, slStep, curIns, furDuty, vibPos, arpPos, curInsIdx, curNote, vibXY,
+      ({ envMode, lenIdx, triLin, furVol, furRaw, baked, dpcmHeld, slideOps, slVol, slStep, curIns, furDuty, vibPos, arpPos, arpWait, arpSpd, curInsIdx, curNote, vibXY,
         slideEnv, envFine, envFp, envCarry, slideRem, arpXY, keyOff, noteArp, insArp, fineRaw, heldSlide, portaLeft, fdsGain, hwSweep, hwLin, stuck, pcmMode } = b);
       volRun = b.volRun && { ...b.volRun, frame: b.volRun.frame + dF };
       slFrame = b.slFrame + dF; vibFrame = b.vibFrame + dTk; arpFrame = b.arpFrame + dTk; insArpAt = b.insArpAt + dF;
@@ -1532,7 +1566,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           // Furnace steps vibratoPos by the rate each tick (a new note zeroes it unless continuousVibrato) while the depth is above 0; the elapsed ticks run with the previous 04xy.
           if ((vibXY & 15) > 0) vibPos = (vibPos + (vibXY >> 4) * (seq[ri].tk - vibFrame)) & 63;
           vibFrame = seq[ri].tk;
-          if (arpXY !== 0) arpPos = (arpPos + seq[ri].tk - arpFrame) % 3;
+          if (arpXY !== 0) [arpPos, arpWait] = arpAfter(seq[ri].tk - arpFrame);
           arpFrame = seq[ri].tk;
           if (m.compatFlags?.rowResetsArpPos) arpPos = 0;
           // The loop target is entered again with the end-of-song state: its effects are sent there even when they match the first pass.
@@ -1551,6 +1585,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             else if (t === 0x0b || t === 0x0d || t === 0xfd || t === 0xfe) continue; // global, handled (or reported) in the row scans
             else if (t === 0x20 && ch === DPCM_CH && noteVal(cell) >= 0 && noteVal(cell) < 253) continue; // 20xx with a note: rate of that note (dpcmNote)
             else if (t === 0x00 && ch !== DPCM_CH) { if (v !== arpXY || atLoop) fxChanged = true; arpXY = v; }
+            else if (t === 0xe0 && ch !== DPCM_CH) { if (v > 0 && v !== arpSpd) { arpSpd = v; if (arpXY !== 0) fxChanged = true; } }
             else if (t === 0x04 && vibCh) { if (v !== vibXY || atLoop) fxChanged = true; vibXY = v; }
             else if (SLIDE_FX.has(t) && (tonal || expWave || (fdsSlideCh && t !== 0x01 && t !== 0x02))) { slideFx = t; slideVal = v; }
             else if (SLIDE_FX.has(t) && fds && ch === 5 && v > 0) lossy.add('FDS 01/02 slide not converted');
@@ -1749,13 +1784,16 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           }
           // 00xy arp frames. Frame-exact: frame f plays step floor(f * ticksPerFrame) % 3, looped over the shortest frame count
           // that holds a whole number of 3-tick cycles (45 frames at 56 Hz); a rounded per-tick frame count drifts a step per cycle.
-          const arp00 = (): number[] => {
-            const steps = [0, arpXY >> 4, arpXY & 15];
-            let len = 3 * Math.max(1, Math.round(perTick));
-            for (let L = 1; L <= 240; L++) if (Math.abs(((L * macroRate) / 3) - Math.round((L * macroRate) / 3)) < 1e-6) { len = L; break; }
+          // A note plays its own pitch until the next stage is due, so its first frames can differ from the cycle.
+          const arp00 = (): { vals: number[]; loop: number } => {
+            const steps = [0, arpXY >> 4, arpXY & 15], cyc = 3 * arpSpd;
+            let len = 3 * Math.max(1, Math.round(arpSpd * perTick));
+            for (let L = 1; L <= 240; L++) if (Math.abs(((L * macroRate) / cyc) - Math.round((L * macroRate) / cyc)) < 1e-6) { len = L; break; }
             // Counted from the row's exact time like the vibrato below: a row off the frame grid (56 Hz) holds its tick on another frame.
             const ph = rowPhase(ri);
-            return Array.from({ length: len }, (_, f) => steps[(tickAtFrame(f, macroRate, ph) + arpPos) % 3]);
+            let pre = 0;
+            if (n > 0) while (tickAtFrame(pre, macroRate, ph) < arpWait) pre++;
+            return { vals: Array.from({ length: pre + len }, (_, f) => f < pre ? 0 : steps[(Math.floor((tickAtFrame(f, macroRate, ph) - arpWait) / arpSpd) + arpPos + 3) % 3]), loop: pre };
           };
           // Vibrato (04xy): looping absolute pitch envelope, a sine over 64/x ticks. Depth y is y/16 semitone in linear
           // pitch (measured with furnace -vgmout), so the amplitude in period units follows the playing note.
@@ -1940,7 +1978,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 // against its own arp note, its periodic tail looped (smashtv pulse1 frame 1260: 00xy over a -16 semitone ADSR
                 // slide; the base note's offset on the arp frames played 301 for 276).
                 // Vibrato (linear) joins in the same units: Furnace rounds vibrato + macro once, separately rounded offsets were 1-3 off.
-                const arpF = arpXY !== 0 ? { vals: arp00(), loop: 0 } : n > 0 && insArp?.vals.some((v) => v !== 0) ? insArp : null;
+                const arpF = arpXY !== 0 ? arp00() : n > 0 && insArp?.vals.some((v) => v !== 0) ? insArp : null;
                 const portaT = !arpF && !slideU ? portaU : undefined;
                 if (arpF || vibU.length || slideU || portaT) {
                   pid = mergedPitchPid(pm, arpF, (kn, u) => {
@@ -1979,7 +2017,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // shortcut: the running envelope keeps the old note's step offsets; exact while the arp holds a zero step, upgrade if a song shows a looping one.
             const fp = fineRaw - 128;
             const arpSteps = pid < 0 && linear && (tonal || (expWave && !curIns?.macros.some((mc) => mc.code === MACRO_PITCH && mc.length > 0))) && (fp || fineUnderArp)
-              ? (arpXY !== 0 ? { vals: arp00(), loop: 0 } : n > 0 && ((!portaNote && !portaHeld) || macRst) ? insArp : n === 0 && fineUnderArp ? arpFrom(insArp!, seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0) - insArpAt) : null) : null;
+              ? (arpXY !== 0 ? arp00() : n > 0 && ((!portaNote && !portaHeld) || macRst) ? insArp : n === 0 && fineUnderArp ? arpFrom(insArp!, seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0) - insArpAt) : null) : null;
             if (arpSteps && arpSteps.vals.some((v) => v !== 0)) {
               const sn = src || 46, fineAt = (k: number): number => expWave ? expOffset(k, fp) : perClamped(k, fp) - pulsePeriod(k);
               const F = fineAt(sn), d = arpSteps.vals.map((v) => fineAt(Math.max(1, Math.min(96, sn + v))) - F);
@@ -2034,7 +2072,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // too (Future_Re-ference pulse2 frame 9217: A-4 under a held 02 40 and arp [12 12 0 0] plays 126 + 64, not 63 + 64).
             || (arpXY === 0 && !!insArp && !newArpStrat && n > 0 && !!heldSlide && (slideFx === 0x01 || slideFx === 0x02) && slideVal > 0);
           if (ch !== DPCM_CH && (fxChanged || n > 0 || porta)) {
-            const env = arpXY !== 0 ? encodeEnvelope(arp00(), 0, -1, 'arp') : porta ? encodeEnvelope([0], 0, -1, 'arp') : noteArp;
+            const a00 = arpXY !== 0 ? arp00() : null;
+            const env = a00 ? encodeEnvelope(a00.vals, a00.loop, -1, 'arp') : porta ? encodeEnvelope([0], 0, -1, 'arp') : noteArp;
             if (env) { const id = envId(env); if (arpOn !== id) ops.push(0x4b, { env: id }); arpOn = id; }
             else if (arpOn !== -1) { ops.push(0x4c); arpOn = -1; lastIns = -1; }
           }
@@ -2823,7 +2862,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
  *  table chip (player-s5b, player-vrc7, player-n163-<1|2|4|8>, player-fds), music at $6000 on the 24 KB builds. */
 export const famistudioPlayerName = (song: Pick<FamistudioSong, 'chip' | 'fme7' | 'n163Channels' | 'pal'>): string => {
   switch (song.chip) {
-    case 'mmc5': case 'vrc7': return `player-${song.chip}${song.fme7 ? 'w' : ''}`;
+    case 'mmc5': case 'vrc7': return `player-${song.chip}${song.fme7 ? 'w' : ''}${song.pal ? '-pal' : ''}`;
     case 'vrc6': return (song.fme7 ? 'player-vrc6w' : 'player-vrc6') + (song.pal ? '-pal' : '');
     case 's5b': case 'fds': return `player-${song.chip}`;
     case 'n163': return `player-n163-${song.n163Channels ?? 8}${song.fme7 ? 'w' : ''}`;

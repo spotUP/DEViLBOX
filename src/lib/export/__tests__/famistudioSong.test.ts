@@ -52,7 +52,7 @@ describe('famistudio ROM', () => {
     expect(String.fromCharCode(...at(META.authorAddr))).toBe('X'.repeat(32));
     expect(rom[META.prgOffset + META.titleAddr - 0x8000 + 13]).toBe(0x20);
   });
-  it.each([['', 'fs.cfg'], ['pal', 'fs.cfg'], ['fme7-pal', 'fs-fme7.cfg'], ['vrc6-pal', 'fs.cfg'], ['vrc6w-pal', 'fs-fme7.cfg'], ['vrc6', 'fs.cfg'], ['fme7', 'fs-fme7.cfg'], ['vrc6w', 'fs-fme7.cfg'], ...[1, 2, 4, 8].map((n) => [`n163-${n}w`, 'fs-n163w.cfg'])])('player%s.nes is built from the current sources (run tools/build-nes-famistudio-player.sh)', (v, cfg) => {
+  it.each([['', 'fs.cfg'], ['pal', 'fs.cfg'], ['fme7-pal', 'fs-fme7.cfg'], ['vrc6-pal', 'fs.cfg'], ['vrc6w-pal', 'fs-fme7.cfg'], ['mmc5-pal', 'fs.cfg'], ['mmc5w-pal', 'fs-n163w.cfg'], ['vrc7-pal', 'fs.cfg'], ['vrc7w-pal', 'fs-n163w.cfg'], ['vrc6', 'fs.cfg'], ['fme7', 'fs-fme7.cfg'], ['vrc6w', 'fs-fme7.cfg'], ...[1, 2, 4, 8].map((n) => [`n163-${n}w`, 'fs-n163w.cfg'])])('player%s.nes is built from the current sources (run tools/build-nes-famistudio-player.sh)', (v, cfg) => {
     const h = createHash('sha1');
     for (const f of [path.join(DIR, 'player.s'), path.join(DIR, cfg), path.join(ROOT, 'third-party/famistudio/famistudio_ca65.s'), path.join(ROOT, 'public/nes/screen.chr')]) h.update(readFileSync(f));
     const hex = h.digest('hex');

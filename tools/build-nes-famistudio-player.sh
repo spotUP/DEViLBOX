@@ -24,14 +24,19 @@ ENG="$ROOT/third-party/famistudio"
 # player-mmc5w.nes / player-vrc7w.nes (-D MMC5W=1 / -D VRC7W=1, fs-n163w.cfg): the same banked layout on the MMC5 and VRC7 boards.
 # player-fds.bin (-D FDS=1, fs-fds.cfg: raw $6000-$DFFF disk program image, no iNES header, CHR not included; code $6000,
 # music after it (musicAddr = fs_music, musicCap = up to the vectors at $DFF6), DPCM $C000; prgOffset = file offset of $8000). src/lib/export/nes/fdsDisk.ts packs it with screen.chr into a .fds side.
-# player-pal.nes / player-fme7-pal.nes / player-vrc6-pal.nes / player-vrc6w-pal.nes (-D PAL=1): PAL-only engine (PAL note table, PAL tempo word), NES 2.0 header with
-# byte 12 = 1 (PAL), 50-frame clock second: for PAL 2A03 and VRC6 songs (Furnace clockSel=1), whose periods 1906..2047 do not fit NTSC.
-for V in "" pal fme7-pal vrc6-pal vrc6w-pal vrc6 fme7 vrc6w mmc5 mmc5w s5b vrc7 vrc7w n163-1 n163-2 n163-4 n163-8 n163-1w n163-2w n163-4w n163-8w fds; do
+# player-pal.nes / player-fme7-pal.nes / player-vrc6-pal.nes / player-vrc6w-pal.nes /
+# player-mmc5-pal.nes / player-mmc5w-pal.nes / player-vrc7-pal.nes / player-vrc7w-pal.nes (-D PAL=1): PAL-only engine (PAL note table, PAL tempo word), NES 2.0 header with
+# byte 12 = 1 (PAL), 50-frame clock second: for PAL 2A03, VRC6, MMC5 and VRC7 songs (Furnace clockSel=1), whose periods 1906..2047 do not fit NTSC.
+for V in "" pal fme7-pal vrc6-pal vrc6w-pal mmc5-pal mmc5w-pal vrc7-pal vrc7w-pal vrc6 fme7 vrc6w mmc5 mmc5w s5b vrc7 vrc7w n163-1 n163-2 n163-4 n163-8 n163-1w n163-2w n163-4w n163-8w fds; do
 CFG=fs.cfg; DEF=""; OUT="player"; EXT=nes; LDEF=""
 if [ "$V" = pal ]; then DEF="-D PAL=1"; OUT="player-$V"; fi
 if [ "$V" = fme7-pal ]; then DEF="-D FME7=1 -D PAL=1"; OUT="player-$V"; CFG=fs-fme7.cfg; LDEF="-D __FILL__=0x16000"; fi
 if [ "$V" = vrc6-pal ]; then DEF="-D VRC6=1 -D PAL=1"; OUT="player-$V"; fi
 if [ "$V" = vrc6w-pal ]; then DEF="-D VRC6=1 -D VRC6W=1 -D PAL=1"; OUT="player-$V"; CFG=fs-fme7.cfg; fi
+if [ "$V" = mmc5-pal ]; then DEF="-D MMC5=1 -D PAL=1"; OUT="player-$V"; fi
+if [ "$V" = mmc5w-pal ]; then DEF="-D MMC5=1 -D MMC5W=1 -D PAL=1"; OUT="player-$V"; CFG=fs-n163w.cfg; fi
+if [ "$V" = vrc7-pal ]; then DEF="-D VRC7=1 -D PAL=1"; OUT="player-$V"; fi
+if [ "$V" = vrc7w-pal ]; then DEF="-D VRC7=1 -D VRC7W=1 -D PAL=1"; OUT="player-$V"; CFG=fs-n163w.cfg; fi
 if [ "$V" = vrc6 ]; then DEF="-D VRC6=1"; OUT="player-$V"; fi
 if [ "$V" = fme7 ]; then DEF="-D FME7=1"; OUT="player-$V"; CFG=fs-fme7.cfg; LDEF="-D __FILL__=0x16000"; fi
 if [ "$V" = mmc5 ]; then DEF="-D MMC5=1"; OUT="player-$V"; fi
@@ -66,7 +71,7 @@ meta['sourceHash'] = hashlib.sha1((meta['sourceHash'] + sys.argv[4]).encode()).h
 if sys.argv[4] in ('fme7', 'fme7-pal', 's5b'):  # -D FME7=1 DPCM bank switching, ld65 -D __FILL__=0x16000: 128 KB PRG, banks 11-15 at $6000-$FFFF
     meta['prgOffset'] = 16 + 0x18000  # CPU $8000 = bank 12
     meta['dpcmBanks'] = [14] + list(range(11))  # PRG bank per 8 KB DPCM bank: 14 = $C000 at reset, then filler banks 0-10 (96 KB)
-if sys.argv[4] in ('mmc5w', 'vrc7w'): meta['dpcmBanks'] = [14, 13]  # 16 KB of DPCM; banks 0-11 hold the channel streams
+if sys.argv[4] in ('mmc5w', 'vrc7w', 'mmc5w-pal', 'vrc7w-pal'): meta['dpcmBanks'] = [14, 13]  # 16 KB of DPCM; banks 0-11 hold the channel streams
 if 'fs_chn_bank' in lab: meta['bankAddr'] = lab['fs_chn_bank']  # n163w: 32 bytes, PRG bank per channel stream ($ff = fixed window)
 if 'fs_nsfinit' in lab: meta['nsfInitAddr'], meta['nsfPlayAddr'] = lab['fs_nsfinit'], lab['fs_nsfplay']
 json.dump(meta, open(sys.argv[3], 'w'), indent=1)

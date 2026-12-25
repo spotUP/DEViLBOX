@@ -65,10 +65,18 @@ FAMISTUDIO_EXP_FDS               = 1     ; -D FDS=1: disk program in RAM (fs-fds
     .byte "NES", $1a, 4, 1, $80, $10, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 24, 64 KB PRG, 8 KB PRG RAM at $6000
 .elseif .defined(VRC6)
     .byte "NES", $1a, 2, 1, $80, $10, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 24
+.elseif .defined(MMC5W) && .defined(PAL)
+    .byte "NES", $1a, 8, 1, $50, $08, 0, 0, 0, 0, 1, 0, 0, 0   ; as MMC5W below, NES 2.0, byte 12 = 1: PAL
+.elseif .defined(MMC5) && .defined(PAL)
+    .byte "NES", $1a, 2, 1, $50, $08, 0, 0, 0, 0, 1, 0, 0, 0   ; as MMC5 below, NES 2.0, byte 12 = 1: PAL
 .elseif .defined(MMC5W)
     .byte "NES", $1a, 8, 1, $50, $00, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 5, 128 KB PRG: 12 music stream banks
 .elseif .defined(MMC5)
     .byte "NES", $1a, 2, 1, $50, $00, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 5
+.elseif .defined(VRC7W) && .defined(PAL)
+    .byte "NES", $1a, 8, 1, $50, $58, $20, 0, 0, 0, 1, 0, 0, 0 ; as VRC7W below, byte 12 = 1: PAL
+.elseif .defined(VRC7) && .defined(PAL)
+    .byte "NES", $1a, 2, 1, $50, $58, $20, 0, 0, 0, 1, 0, 0, 0 ; as VRC7 below, byte 12 = 1: PAL
 .elseif .defined(VRC7W)
     .byte "NES", $1a, 8, 1, $50, $58, $20, 0, 0, 0, 0, 0, 0, 0 ; VRC7a as below, 128 KB PRG: 12 music stream banks
 .elseif .defined(VRC7)
