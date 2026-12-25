@@ -95,6 +95,12 @@ for (const f of staged) {
 // imports and broke the backend image build in CI); this guard is a few seconds, so it always runs.
 if (staged.some((f) => f.startsWith('src/') && !isTest(f))) set.add('src/lib/import/__tests__/serverImportsStayLeaf.test.ts');
 
+// A test that names a vendored path a hook snapshot leaves out passes here and fails the website build
+// (chipMacroProfiles.test.ts, 2026-12-25), so a changed test naming one also runs the census of those paths.
+if ([...changedTests].some((f) => existsSync(join(root, f)) && /third-party|juce-wasm/.test(readFileSync(join(root, f), 'utf8')))) {
+  set.add('src/__tests__/hookSnapshotLeavesOutThePathsNoTestReads.test.ts');
+}
+
 // Suites too long for a hook (tools/test-tiers/push-only.json) run in CI, never here.
 const pushOnlyPath = join(root, 'tools/test-tiers/push-only.json');
 const pushOnly = new Set(existsSync(pushOnlyPath) ? JSON.parse(readFileSync(pushOnlyPath, 'utf8')).files.map((f) => f.file) : []);

@@ -10,12 +10,15 @@ const SLOTS: Readonly<Record<string, number>> = {
   panL: T.PAN_L, panR: T.PAN_R, phaseReset: T.PHASE_RESET, ex4: T.EX4, ex5: T.EX5, ex6: T.EX6, ex7: T.EX7, ex8: T.EX8,
 };
 const slotsRead = (file: string): number[] => {
-  const source = readFileSync(resolve(__dirname, '../../../../third-party/furnace-master/src/engine/platform', file), 'utf8');
+  const source = readFileSync(resolve(__dirname, '../../../..', file), 'utf8');
   return [...new Set([...source.matchAll(/\bstd\.(\w+)\.had/g)].map((m) => SLOTS[m[1]]))].sort((a, b) => a - b);
 };
 
 describe('the macro list of a chip', () => {
-  it.each([['FurnaceSNES', 'snes.cpp'], ['FurnaceSID3', 'sid3.cpp']])('%s offers exactly the macros %s reads', (synthType, file) => {
+  it.each([
+    ['FurnaceSNES', 'third-party/furnace-master/src/engine/platform/snes.cpp'],
+    ['FurnaceSID3', 'third-party/furnace-master/src/engine/platform/sid3.cpp'],
+  ])('%s offers exactly the macros %s reads', (synthType, file) => {
     const profile = chipMacroProfile(synthType);
     const codes = Object.keys(profile?.labels ?? {}).map(Number).filter((c) => c < OPERATOR_MACRO_CODES).sort((a, b) => a - b);
     expect(codes).toEqual(slotsRead(file));

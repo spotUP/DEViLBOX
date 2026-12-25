@@ -53,6 +53,12 @@ describe('hook affected-test selection: siblings only', () => {
     expect(affected(self)).toContain(self);
   });
 
+  it('a changed test that names a vendored path also runs the census of paths a snapshot leaves out', () => {
+    const census = 'src/__tests__/hookSnapshotLeavesOutThePathsNoTestReads.test.ts';
+    expect(affected('src/lib/furnace/__tests__/chipMacroProfiles.test.ts')).toContain(census);
+    expect(affected('src/stores/__tests__/useDJStore.test.ts')).not.toContain(census);
+  });
+
   it('a file outside src/ and server/src/ selects nothing', () => {
     expect(affected('scripts/build.ts')).toEqual([]);
   });
