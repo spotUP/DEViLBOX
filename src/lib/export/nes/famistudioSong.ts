@@ -1279,7 +1279,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     let pendCut = -1; // frame of a pending ECxx cut on this channel, -1 none
     let legatoOn = false; // EAxx, read by oneTickCut only
     let dpcmHeld = 0; // DPCM: note byte of the last sample started (0Cxx restarts it), 0 after a note off
-    let curInsIdx = -1, curNote = 0, vibXY = 0, vibOn = -1, flatOn = false, slideEnv = -1, envFine = 0, envFp = 0, envCarry = 0, ovr: { vals: number[]; loop: number; rel: boolean; at: number; base: number } | null = null, arpXY = 0, arpOn = -1, arpResumed = new Set<number>(), keyOff = false, noteArp: number[] | null = null, insArp: { vals: number[]; loop: number } | null = null, insArpAt = 0, fineRaw = 128, fineSent = 0, pmAt: { frame: number; ph: number } | null = null;
+    let curInsIdx = -1, curNote = 0, vibXY = 0, vibOn = -1, flatOn = false, slideEnv = -1, envFine = 0, envFp = 0, envCarry = 0, ovr: { vals: number[]; loop: number; rel: boolean; at: number; base: number } | null = null, arpXY = 0, arpOn = -1, arpResumed = new Set<number>(), keyOff = false, noteArp: number[] | null = null, insArp: { vals: number[]; loop: number } | null = null, insArpAt = 0, fineRaw = 128, fineSent = 0, pmAt: { frame: number; ph: number; note: number } | null = null;
     // Furnace 01xx/02xx is channel state (playback.cpp portaSpeed): it keeps sliding every new note until x00, another
     // slide effect, or the slide reaching its target (note 0 / 179, targetResetsSlides).
     let heldSlide: [number, number] | null = null;
@@ -1825,7 +1825,36 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           // order 12 row 1, E578 under arp [0 4 7 12]: 169, Furnace 168): rebuild the arp-step pitch envelope at the arp's phase.
           const fineUnderArp = n === 0 && fineHere && arpXY === 0 && !!insArp && !slideFx && (slideEnv < 0 || vibOn !== slideEnv)
             && !((vibXY >> 4) && (vibXY & 15)) && !curIns?.macros.some((mc) => mc.code === MACRO_PITCH && mc.length > 0);
-          if (vibCh && (fxChanged || n > 0 || fineUnderArp)) {
+          /** No pitch effect between row `from` and the next note. */
+          const pitchFxFree = (from = ri): boolean => {
+            for (let j = from + 1; j < lim(ri); j++) {
+              const c = seq[j].cell;
+              if (!c) continue;
+              if (noteVal(c) >= 0) return true;
+              if (c.effects.some((e) => [0x00, 0x01, 0x02, 0x03, 0x04, 0xe1, 0xe2, 0xe5].includes(e.type))) return false;
+            }
+            return true;
+          };
+          // 01xx / 02xx under the pitch macro of a VRC7 / N163 instrument: Furnace adds slide and macro in 1/128 semitone and rounds
+          // once (calcFreq), so both go in one envelope on the note the driver plays, from the note row or from a later row without a
+          // note. A 0x50 slide there replaced the macro and ran at a constant step. The row that ends the slide may be a stop (0100).
+          // shortcut: not under an arpeggio, vibrato or note delay, after another slide on the same note, or for a slide over 240 frames
+          // (the 0x50 slide stays, listed as lossy); upgrade if a song shows it.
+          const macSlide = ((): { to: number; rem: number; atLimit: boolean; u: (f: number) => number } | null => {
+            const dir = slideFx === 0x01 ? 1 : slideFx === 0x02 ? -1 : 0;
+            if (!expWave || !linear || !dir || slideVal <= 0 || src <= 0 || delay > 0 || arpXY !== 0 || ((vibXY >> 4) && (vibXY & 15)) || insArp?.vals.some((v) => v !== 0)
+              || !curIns?.macros.some((mc) => mc.code === MACRO_PITCH && mc.length > 0)) return null;
+            if (n === 0 && (noteVal(cell) >= 0 || keyOff || !ovr || vibOn < 0 || pmAt?.note !== curNote || rem !== 0)) return null;
+            const end = slideEndRow(ri), stop = end >= 0 && noteVal(seq[end].cell!) < 0;
+            if (stop && seq[end].cell!.effects.some((e) => (SLIDE_FX.has(e.type) && (e.type > 0x03 || e.value > 0)) || e.type === 0x00 || e.type === 0x04 || e.type === 0xe5)) return null;
+            if (!pitchFxFree(stop ? end : ri)) return null;
+            const limSl = m.compatFlags?.limitSlides === true, total = (dir > 0 ? (limSl ? 97 : 120) - src : src - (limSl ? 1 : -59)) * 128;
+            const units = slideVal * slideUnit, endTk = end < 0 ? Infinity : seq[end].tk - seq[ri].tk;
+            if (total <= 0 || Math.min(slideFrames(ri), total / (units * macroRate)) > 239) return null;
+            const reached = Math.min(total, units * endTk), to = Math.max(1, Math.min(96, src + dir * Math.max(1, Math.round(reached / 128))));
+            return { to, rem: dir * reached - (to - src) * 128, atLimit: reached >= total, u: (f) => dir * Math.min(total, units * Math.min(tickAtFrame(f, macroRate, rowPhase(ri)) + 1, endTk)) };
+          })();
+          if (vibCh && (fxChanged || n > 0 || fineUnderArp || macSlide)) {
             // Speed is exact (a snapped speed changes the vibrato rate audibly); identical rounded envelopes share one id.
             const x = vibXY >> 4, y = vibXY & 15;
             let pidBase = 0, pid = -1, vib: number[] | null = null, vibU: number[] = [], vibLen1 = 0, pidEnv: { v: { vals: number[]; loop: number; rel: boolean } | null } = { v: null }; // holder: set inside pitchPid, so TS must not narrow it to null
@@ -1893,7 +1922,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // that frame, macro + vibrato in 1/128 semitone) minus the frame before; null = out of the chip's range, stop there.
             // `cont`: the macro started f0 frames before this row (phase ph) and the driver's running offset is `prev`
             // (a 03 porta note: Furnace keeps the macro running, the 0x49 restarts the envelope, the offset carries).
-            const mergedPitchPid = (pm: FurnaceMacro, arpF: { vals: number[]; loop: number } | null, offAt: (kn: number, u: number) => number | null, base = src, slU?: (f: number) => number, cont?: { f0: number; ph: number; prev: number }): number => {
+            const mergedPitchPid = (pm: FurnaceMacro, arpF: { vals: number[]; loop: number } | null, offAt: (kn: number, u: number) => number | null, base = src, slU?: (f: number) => number, cont?: { f0: number; ph: number; prev: number }, maxBytes = Infinity): number => {
               const rel = (pm.mode & 1) === 1, ex = expandProcMacro(pm, m.version);
               const tv = macroFrames(ex !== pm && !rel ? { ...ex, mode: 0 } : pm, 'pitch', new Lossy(), undefined, 1, m.version);
               const idx = (a: { vals: number[]; loop: number }, i: number): number => (i < a.vals.length ? i : a.loop >= 0 ? a.loop + ((i - a.loop) % (a.vals.length - a.loop)) : -1);
@@ -1910,7 +1939,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 deltas.push(o - prev); prev = o;
               }
               const lt = loopPeriodicTail(deltas.length ? deltas : [0]);
-              return pitchPid(lt.deltas, lt.loop, true);
+              return relEnvBytes(lt.deltas) > maxBytes ? -1 : pitchPid(lt.deltas, lt.loop, true);
             };
             // E1xy / E2xy on a note row under a pitch macro: Furnace adds slide + macro in 1/128 semitone and rounds once
             // (calcFreq, linear pitch). The 0x50 step caps at 127 half-units per frame (infinity FDS frame 979: E1 A2 needs ~67
@@ -1921,15 +1950,6 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // 03 keeps the 0x50 slide; Furnace does not restart the macro on a porta note, so the FDS envelope below goes on
             // from the attack's phase (infinity FDS frame 3163, order 20 row 18 D-3 032F under Lead 3's LFO: phase 0 played +6 high).
             const sx = slideVal >> 4, sy = slideVal & 15, slTo = Math.max(1, Math.min(96, src + (slideFx === 0xe1 ? sy : -sy)));
-            const pitchFxFree = (): boolean => {
-              for (let j = ri + 1; j < lim(ri); j++) {
-                const c = seq[j].cell;
-                if (!c) continue;
-                if (noteVal(c) >= 0) return true;
-                if (c.effects.some((e) => [0x00, 0x01, 0x02, 0x03, 0x04, 0xe1, 0xe2, 0xe5].includes(e.type))) return false;
-              }
-              return true;
-            };
             const slideU = linear && n > 0 && (slideFx === 0xe1 || slideFx === 0xe2) && sx > 0 && slTo !== src && pitchFxFree()
               ? (f: number): number => Math.sign(slTo - src) * Math.min(Math.abs(slTo - src) * 128, sx * 4 * slideUnit * (tickAtFrame(f, macroRate, rowPhase(ri)) + 1))
               : undefined;
@@ -1938,7 +1958,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // envelope played infinity's Lead E-5 at 1557 for 1553 (table 1545, macro +12 units = +8 register steps).
             // shortcut: under 04xy the vibrato still replaces the macro (lossy note above) and E5xx is not added; merge when a song shows it.
             const porta = slideFx === 0x03 && n > 0 && curNote > 0 && n !== curNote && slideVal > 0 && pmAt && !macRst;
-            const cont = porta && pmAt ? { f0: seq[ri].frame - pmAt.frame, ph: pmAt.ph, prev: ovr ? overrideValue(ovr, seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0) - ovr.at - 1) : 0 } : undefined;
+            const cont = (porta || (macSlide && n === 0)) && pmAt ? { f0: seq[ri].frame - pmAt.frame, ph: pmAt.ph, prev: ovr ? overrideValue(ovr, seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0) - ovr.at - 1) : 0 } : undefined;
             // A 03 porta under the macro rides in the same envelope: the driver plays the target note without attack and the
             // envelope adds the 1/128-semitone distance still to go (Furnace calcFreq rounds slide + macro once). A 0x50 step
             // caps at 127 half-units per frame (infinity FDS frame 3319: 03 8F 770 -> 1088 in 2 frames, 0x50 played 832, 895, ...;
@@ -1960,13 +1980,17 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             }
             // VRC7 / N163 waves the same way: the raw macro went into the frequency register, and a falling drum (-306 per tick, looped) ran past
             // 0 and wrapped to the top (delarosamazapan FM5 frame 5952). The fine pitch F goes out on its own, the envelope holds the rest.
-            // shortcut: 01xx / 02xx (and a slide pitchFxFree refuses) under the macro keep the slide envelope alone; merge when a song shows it.
-            if (expWave && (!slideFx || !slideVal || slideU || portaU)) {
+            // shortcut: a slide pitchFxFree or macSlide refuses keeps the slide alone; merge when a song shows it.
+            if (expWave && (!slideFx || !slideVal || slideU || portaU || macSlide)) {
               const pm = curIns?.macros.find((mc) => mc.code === MACRO_PITCH && mc.length > 0);
               if (pm) {
                 const fp = fineRaw - 128, F = expOffsetOf(src || 46, fp);
                 const arpF = arpXY !== 0 ? arp00() : n > 0 && !porta && insArp?.vals.some((v) => v !== 0) ? insArp : null;
-                pid = mergedPitchPid(pm, arpF, (kn, u) => expOffsetOf(kn, u + fp) - F, src, slideU ?? portaU, cont); pidBase = cont?.prev ?? 0;
+                pid = mergedPitchPid(pm, arpF, (kn, u) => expOffsetOf(kn, u + fp) - F, src, slideU ?? portaU ?? macSlide?.u, cont, macSlide ? 250 : Infinity); pidBase = cont?.prev ?? 0;
+                if (macSlide && pid >= 0) {
+                  pidSlideTo = macSlide.to; slideRem = macSlide.rem;
+                  if (macSlide.atLimit && m.compatFlags?.targetResetsSlides !== false) heldSlide = null;
+                } else if (macSlide && n === 0) pid = vibOn; // over the engine's 8-bit envelope pointer: leave the macro, the 0x50 slide below takes over
                 if (slideU) pidSlideTo = slTo;
                 else if (portaU) { pidSlideTo = n; noAttack = true; tail.push(0x43); }
               }
@@ -2532,7 +2556,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           if (pidSlideTo) landed = pidSlideTo; // the slide rides in the pitch-macro envelope (above): Furnace's note is the target
           if (slide || envTo || landed) curNote = slide ? slide[2] : envTo || landed;
           else if (n > 0) curNote = n;
-          if (n > 0 && !noAttack) pmAt = { frame: seq[ri].frame, ph: rowPhase(ri) };
+          if (n > 0 && !noAttack) pmAt = { frame: seq[ri].frame, ph: rowPhase(ri), note: n };
           if (n > 0 && !noAttack && !envTo) { envCarry = 0; if (vibOn === -1) ovr = null; else if (ovr) { ovr.at = seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0); ovr.base = 0; } } // an attack zeroes the offset and restarts the envelope
           if (delay > 0) {
             const d = Math.round(delay * perTick) - 1;

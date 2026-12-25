@@ -1561,7 +1561,6 @@ static bool seqNextTick() {
       g_seq.tempoAccum -= g_seq.virtualTempoD;
       if (--g_seq.ticks <= 0) {
         ret = endOfSong;
-        bool didTickSeek = false;
         if (shallStopSched) {
           g_seq.playing = false;
           shallStopSched = false;
@@ -1676,7 +1675,6 @@ static bool seqNextTick() {
 
               // Walked array cleared — fresh for next loop detection
               memset(g_seq.walked, 0, sizeof(g_seq.walked));
-              didTickSeek = true;
             }
           }
           // Track loop count
@@ -1693,12 +1691,9 @@ static bool seqNextTick() {
           g_seq.prevRow = g_seq.curRow;
         }
 
-        // Process the first row of the loop (dispatches NOTE_ON etc.)
-        // Only needed when no tick-level seek was done (loop to 0,0).
-        // Tick-level seek already processed the goal row during seeking.
-        if (!didTickSeek) {
-          seqNextRow();
-        }
+        // Process the first row of the loop on this tick (playback.cpp nextTick: playSub(true), then nextRow()). The seek stops
+        // with the goal row still ahead; waiting for the next tick made every loop of a loopModality 0/1 song one tick longer.
+        seqNextRow();
 
         // Stop after processing the loop's first row
         if (g_seq.remainingLoops <= 0 && g_seq.remainingLoops != -1) {

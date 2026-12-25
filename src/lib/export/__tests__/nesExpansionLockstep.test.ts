@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect, vi, beforeAll } from 'vitest';
+import type { TrackerSong } from '@engine/TrackerReplayer';
 import { parseFurnaceSong } from '@/lib/import/formats/FurnaceSongParser';
 import { readSong, repoRoot } from '@/lib/import/__tests__/furnaceFileOpsWasmHarness';
 import { setupDispatchCapture, captureBatches } from './dispatchCaptureHarness';
@@ -107,9 +108,29 @@ function framesOffTick(ticks: Voice[], got: Voice[], ratio: number): number[] {
 
 interface Result { chip: Chip; frames: number; lag: number; channels: Array<{ sounding: number; onOff: number; pitch: number; /** pitch differs from the console frame and both its neighbours */ wrong: number; cents: number; vol: number; tone: number; first?: string; /** frames whose sound is no song tick next to them, in order */ offTick: number; firstOffTick?: string }>; lossy: string[]; want: Voice[][]; got: Voice[][]; wantTicks: Voice[][] }
 
-async function compare(rel: string, chip: Chip, seconds: number): Promise<Result> {
+/** The same change on both sides: play orders `from`..`to` only, and add effects to channel `ch` (row in its pattern -> effect type, value). */
+interface Edit { orders: [number, number]; ch: number; fx: (rows: Array<{ note: number; instrument: number }>, r: number) => [number, number] | null }
+
+async function compare(rel: string, chip: Chip, seconds: number, edit?: Edit): Promise<Result> {
   const bytes = readSong(rel);
   const m = await parseFurnaceSong(bytes.slice(0));
+  let editNative: ((song: TrackerSong) => void) | undefined;
+  if (edit) {
+    const s = m.subsongs[0], added: Array<[number, number, number, number]> = [];
+    s.orders = s.orders.map((o) => o.slice(...edit.orders));
+    s.ordersLen = edit.orders[1] - edit.orders[0];
+    for (const pat of new Set(s.orders[edit.ch])) {
+      const p = m.patterns.get(`0_${edit.ch}_${pat}`)!;
+      p.rows.forEach((row, r) => { const e = edit.fx(p.rows, r); if (e) { row.effects = [{ type: e[0], value: e[1] }]; added.push([pat, r, ...e]); } });
+    }
+    expect(added.length).toBeGreaterThan(0);
+    editNative = (song) => {
+      const n = song.furnaceNative!.subsongs[0];
+      n.orders = n.orders.map((o) => o.slice(...edit.orders));
+      n.ordersLen = s.ordersLen;
+      for (const [pat, r, cmd, val] of added) n.channels[edit.ch].patterns.get(pat)!.rows[r].effects = [{ cmd, val }];
+    };
+  }
   const dir = path.join(repoRoot, 'public/nes/famistudio');
   const metaOf = (n: string): FamistudioMeta => JSON.parse(fs.readFileSync(path.join(dir, `${n}.json`), 'utf8'));
   const song = furnaceToFamistudio(m, 0, metaOf('player').dpcmCap);
@@ -119,7 +140,7 @@ async function compare(rel: string, chip: Chip, seconds: number): Promise<Result
   const hz = song.pal ? 50.0070 : 60.0988, frames = Math.floor(seconds * hz);
   // One second more than compared: `frames` counts 60.0988 Hz console frames, the capture 60 Hz ticks. Without it the reference
   // stops about 3 frames early on 64 s and holds its last registers (carve_your_own_path channel 6 frames 3843-3845).
-  const { batches } = await captureBatches(rel, seconds + 1);
+  const { batches } = await captureBatches(rel, seconds + 1, editNative);
   // The dispatch ticks at the song's rate; a console frame shows the state after the ticks that fall in it.
   const perFrame = 44100 / (song.pal ? 50 : 60);
   // Frames count from the first tick, which the capture stamps one audio block in (128 samples, 0.17 frame). A tick halfway between
@@ -266,6 +287,22 @@ describe.skipIf(!fs.existsSync(MESEN))('NES cartridge expansion chips against th
     const res = await compare('../../../third-party/furnace-master/demos/nes/delarosamazapan.fur', 'vrc7', 135);
     expect(res.channels[4].sounding).toBeGreaterThan(300);
     expect(res.channels.map((c) => [c.onOff, c.wrong])).toEqual(Array(6).fill([0, 0]));
+  }, 300000);
+  // No song in the corpus slides a VRC7 / N163 note with 01xx / 02xx under a pitch macro, so the slides are added to the falling drums:
+  // on the note (kick 10), and on a later row without a note with a 0100 stop (tom 11). The slide used to replace the macro.
+  it.skipIf(!fs.existsSync(path.join(repoRoot, 'third-party/furnace-master/demos/nes/delarosamazapan.fur')))('adds a 01xx / 02xx slide to a VRC7 pitch macro (delarosamazapan drums, slides added)', async () => {
+    const res = await compare('../../../third-party/furnace-master/demos/nes/delarosamazapan.fur', 'vrc7', 14, {
+      orders: [31, 35], ch: 9,
+      fx: (rows, r) => {
+        const tomAt = (k: number): boolean => rows[k]?.instrument === 11 && [1, 2, 3].every((d) => rows[k + d]?.note === -1);
+        if (rows[r].instrument === 10) return [r % 16 ? 0x02 : 0x01, 0x40];
+        if (rows[r].instrument >= 0) return [0x01, 0];
+        return tomAt(r - 1) ? [0x01, 0xff] : tomAt(r - 2) ? [0x01, 0] : null;
+      },
+    });
+    expect(res.channels[4].sounding).toBeGreaterThan(300);
+    expect(res.lossy.filter((l) => l.includes('pitch slide'))).toEqual([]);
+    expect([res.channels[4].onOff, res.channels[4].wrong], JSON.stringify(res.channels[4])).toEqual([0, 0]);
   }, 300000);
   it('plays the first tick of a song again on the second play (smashtv)', async () => {
     const play = async (): Promise<number[][]> => (await captureBatches('furnace/nes/smashtv.fur', 1)).batches.slice(0, 8).map((b) => Array.from(b.pairs));

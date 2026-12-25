@@ -118,6 +118,31 @@ describe('FamiStudio export: Namco 163 (synthetic fixture)', () => {
     }
   });
 
+  it('keeps the instrument pitch macro under a 01xx / 02xx slide on an N163 channel', async () => {
+    const m = await load();
+    const build = (type: number, onNote: boolean, macro: boolean) => {
+      const f = withN163(m);
+      f.compatFlags = { ...f.compatFlags, linearPitch: 1 };
+      if (macro) f.instruments.at(-1)!.macros.push({ code: 4, length: 4, loop: 0, release: 255, mode: 0, type: 0, delay: 0, speed: 1, data: [0, 40, 0, -40] });
+      let notes = 0;
+      f.patterns = new Map([...f.patterns].map(([key, p]) => {
+        let at = -1;
+        return [key, key.split('_')[1] !== '5' ? p : { ...p, rows: p.rows.map((c, r) => {
+          if (at < 0 && c.note >= 1 && c.note <= 12) { at = r; notes++; return { ...c, effects: onNote ? [{ type, value: 2 }] : [] }; }
+          const d = at < 0 ? -1 : r - at; // the first note of a pattern slides, stops, and no other note follows
+          return { ...c, note: -1, octave: 0, instrument: -1, volume: -1, effects: !onNote && d === 1 ? [{ type, value: 2 }] : d === 3 ? [{ type, value: 0 }] : [] };
+        }) }];
+      }));
+      expect(notes).toBeGreaterThan(0);
+      return furnaceToFamistudio(f, 0, 0x2000);
+    };
+    for (const type of [0x01, 0x02]) for (const onNote of [true, false]) {
+      const both = build(type, onNote, true), slide = build(type, onNote, false);
+      expect([...both.lossy].filter((l) => l.includes('pitch slide')), `0${type}02 ${onNote ? 'on the note' : 'later'}`).toEqual([]);
+      expect(both.sizes.envelopes).toBeGreaterThan(slide.sizes.envelopes);
+    }
+  });
+
   // carve_your_own_path channel 6: 752 of 7,790 frames are more than 3 cents off, because one driver unit is 32 table steps.
   it('names a fine pitch that falls between two driver steps in the loss list', async () => {
     expect(n163PitchError(58, 0, 8)).toBe(0);
