@@ -13,6 +13,7 @@
 
 import { applyOPLRegisters, makeOPLInstrument } from './oplRegisters';
 import { fileSubsongsField } from '../fileSubsongs';
+import { a2mHiddenEffects, writableA2mVersion } from '@/lib/export/A2mExporter';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, ChannelData } from '@/types';
 import type { InstrumentConfig } from '@/types/instrument';
@@ -392,6 +393,7 @@ export async function extractAdPlugPatterns(
       }
     }
 
+    const hiddenEffects = new Set<string>();
     // Second pass: build the actual Pattern objects
     for (let p = 0; p < numPatterns; p++) {
       const pat = emptyPattern(`p${p}`, `Pattern ${p}`, numChannels, numRows);
@@ -431,6 +433,8 @@ export async function extractAdPlugPatterns(
             }
           }
 
+          if ((cmodCmd || cmodParam) && !cell.effTyp && !cell.eff) hiddenEffects.add(`${p}:${c}:${r}`);
+
           if (cell.note > 0 && cell.note < 97) totalNotes++;
         }
       }
@@ -444,6 +448,8 @@ export async function extractAdPlugPatterns(
     if (totalNotes === 0) return null;
 
     const songName = title || filename.replace(/\.[^.]+$/, '');
+    const adplugFileData = buffer.slice(0);
+    if (writableA2mVersion(adplugFileData)) a2mHiddenEffects.set(adplugFileData, hiddenEffects);
 
     return {
       name: `${songName} [${type}]`,
@@ -456,7 +462,7 @@ export async function extractAdPlugPatterns(
       numChannels,
       initialSpeed: finalSpeed,
       initialBPM: finalBpm,
-      adplugFileData: buffer.slice(0),
+      adplugFileData,
       adplugFileName: filename,
       // The instrument file (SCI patch.003, SNG .ins): play and the DOS export need it after the import.
       uadeCompanionFiles: companions?.length ? new Map(companions.map((c) => [c.name, c.data])) : undefined,

@@ -115,3 +115,68 @@ describe('a song whose player never gets the grid refuses its edits', () => {
     expect(edit({})).toEqual(taken);
   });
 });
+
+describe('AdLib Tracker 2 edits the file version cannot store', () => {
+  const songs = join(__dirname, '../../../public/data/songs/ad-lib/AdLib Tracker 2');
+  const packed = { old: 'Nula/kulje.a2m', new: 'DJ Speedstar/come to dance.a2m' }; // versions 1 and 5
+  /** The song file with its version byte set: 4 and 8 are the unpacked forms of 1 and 5, and the gate reads the header only. */
+  const file = (version: number): ArrayBuffer => {
+    const b = new Uint8Array(readFileSync(join(songs, version < 5 ? packed.old : packed.new)));
+    b[14] = version;
+    return b.buffer;
+  };
+  const blank = { note: 25, instrument: 1, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
+  /** The notice for `change` typed over `held`, or null when the cell took it. */
+  const type = (version: number, change: object, held: object = {}): string | null => {
+    const was = { ...blank, ...held };
+    useFormatStore.setState({ editorMode: 'classic', uadePatternLayout: null, asapFileData: null, s98FileData: null, v2mFileData: null, adplugFileData: file(version) });
+    useTrackerStore.setState({ currentPatternIndex: 0, patterns: [{ id: 'p', name: 'p', length: 1, channels: [{ id: 'c', name: 'c', rows: [was], muted: false, solo: false, collapsed: false, volume: 100, pan: 0, instrumentId: null, color: null }] }] });
+    const warn = vi.spyOn(notify, 'warning');
+    warn.mockClear();
+    useTrackerStore.getState().setCell(0, 0, change, 0);
+    const cell = useTrackerStore.getState().patterns[0].channels[0].rows[0];
+    const notice = warn.mock.calls.length ? String(warn.mock.calls[0][0]) : null;
+    expect(cell).toMatchObject(notice ? was : { ...was, ...change });
+    useFormatStore.setState({ adplugFileData: null });
+    return notice;
+  };
+
+  describe.each([1, 4])('version %i', (v) => {
+    it.each([
+      ['a volume', { volume: 0x30 }, /have no volume column/],
+      ['set volume', { effTyp: 12, eff: 0x20 }, /cannot store this effect:/],
+      ['position jump', { effTyp: 11, eff: 1 }, /cannot store this effect:/],
+      ['volume slide 05', { effTyp: 10, eff: 0x05 }, /this effect with this value/],
+      ['extended effect 11', { effTyp: 14, eff: 0x11 }, /this effect with this value/],
+      ['a second effect', { effTyp2: 1, eff2: 2 }, /no second effect column/],
+      ['instrument 251', { instrument: 251 }, /instruments up to 250/],
+    ])('refuses %s', (_n, change, reason) => expect(type(v, change)).toMatch(reason));
+    it.each([
+      ['volume slide 50', { effTyp: 10, eff: 0x50 }], ['extended effect 00', { effTyp: 14, eff: 0 }], ['effect 1', { effTyp: 1, eff: 0x23 }],
+      ['a note off', { note: 97 }], ['instrument 250', { instrument: 250 }],
+    ])('takes %s', (_n, change) => expect(type(v, change)).toBeNull());
+  });
+
+  describe.each([5, 8])('version %i', (v) => {
+    it.each([
+      ['a volume beside an effect', { volume: 0x30 }, { effTyp: 1, eff: 2 }, /cannot have both/],
+      ['an effect beside a volume', { effTyp: 1, eff: 2 }, { volume: 0x30 }, /cannot have both/],
+      ['volume column value 60', { volume: 0x60 }, {}, /volume column value/],
+      ['volume slide 50', { effTyp: 10, eff: 0x50 }, {}, /this effect with this value/],
+      ['extended effect 00', { effTyp: 14, eff: 0 }, {}, /this effect with this value/],
+      ['position jump', { effTyp: 11, eff: 1 }, {}, /cannot store this effect:/],
+      ['a second effect', { effTyp2: 1, eff2: 2 }, {}, /no second effect column/],
+      ['instrument 251', { instrument: 251 }, {}, /instruments up to 250/],
+    ])('refuses %s', (_n, change, held, reason) => expect(type(v, change, held)).toMatch(reason));
+    it.each([
+      ['a volume', { volume: 0x30 }], ['set volume', { effTyp: 12, eff: 0x20 }], ['volume slide 05', { effTyp: 10, eff: 0x05 }],
+      ['a note off', { note: 97 }], ['instrument 250', { instrument: 250 }],
+    ])('takes %s', (_n, change) => expect(type(v, change)).toBeNull());
+  });
+
+  it('a value the song already holds does not block another edit', () => {
+    expect(type(1, { note: 27 }, { volume: 0x30, effTyp: 12, eff: 0x20, effTyp2: 1 })).toBeNull();
+    expect(type(5, { instrument: 3 }, { volume: 0x30, effTyp: 1, eff: 2 })).toBeNull();
+    expect(type(1, { volume: 0 }, { volume: 0x30 })).toBeNull();
+  });
+});

@@ -8,6 +8,7 @@
  * Only file versions 1, 4, 5 and 8 have an editable grid (AdPlug's Ca2mLoader); later versions export as loaded.
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
+import type { TrackerCell } from '@/types';
 import { importFile, singleLoad } from '@engine/audio/loadOnce';
 
 interface A2mEditModule {
@@ -43,6 +44,50 @@ export function writableA2mVersion(bytes: ArrayBuffer | undefined): number {
 /** An "_A2module_" file of a version the writer has no encoder for (9 to 14). */
 export function isUnwritableA2m(bytes: ArrayBuffer | null | undefined): boolean {
   return !!bytes && String.fromCharCode(...new Uint8Array(bytes, 0, Math.min(10, bytes.byteLength))) === '_A2module_' && writableA2mVersion(bytes) === 0;
+}
+
+/**
+ * Cells (`pattern:channel:row`) of a loaded file whose effect has no grid form, so the grid shows none there. The writer keeps
+ * such an effect, which leaves no slot for a volume. Set by AdPlugWasmExtractor, keyed by the song's adplugFileData.
+ * shortcut: a reopened project has no entry (its file is not decoded again); a volume typed there is only warned about at export.
+ */
+export const a2mHiddenEffects = new WeakMap<ArrayBuffer, ReadonlySet<string>>();
+
+/** encodeEffect in a2m_wasm.cpp: the grid effects some file effect of this version reads back as. A2mExporter.test.ts runs the writer on every pair. */
+function storesEffect(version: number, typ: number, val: number): boolean {
+  if (typ <= 6 || typ === 13 || typ === 15) return true;
+  if (typ === 10) return version >= 5 ? val <= 0x0F : (val & 0x0F) === 0;
+  if (typ === 12) return version >= 5;
+  return typ === 14 && version < 5 && val === 0;
+}
+
+/**
+ * Why the writer would drop part of `cell`, typed over `was`, or null: the sync twin of a2m_apply's `lossy` rule.
+ * Only fields that changed are judged, so what the song already holds never blocks another edit.
+ */
+export function a2mCellRefusal(
+  file: ArrayBuffer | null | undefined, pattern: number, channel: number, row: number, cell: TrackerCell, was: TrackerCell | undefined,
+): string | null {
+  const version = writableA2mVersion(file ?? undefined);
+  if (!file || !version) return null;
+  const now = (f: 'note' | 'instrument' | 'volume' | 'effTyp' | 'eff' | 'effTyp2' | 'eff2'): number => cell[f] ?? 0;
+  const changed = (...fields: Array<Parameters<typeof now>[0]>): boolean => fields.some((f) => now(f) !== (was?.[f] ?? 0));
+  const files = `AdLib Tracker 2 files of version ${version < 5 ? '1 to 4' : '5 to 8'}`;
+  if (changed('note') && now('note') > 97) return `${files} have no such note`;
+  if (changed('instrument') && now('instrument') > 250) return `${files} store instruments up to 250`;
+  if (changed('effTyp2', 'eff2') && (now('effTyp2') || now('eff2'))) return `${files} have no second effect column`;
+  const effect = now('effTyp') !== 0 || now('eff') !== 0, effectTyped = effect && changed('effTyp', 'eff');
+  if (effectTyped && !storesEffect(version, now('effTyp'), now('eff'))) {
+    return `${files} cannot store this effect${[10, 14].includes(now('effTyp')) ? ' with this value' : ''}`;
+  }
+  const volume = now('volume');
+  if (!volume || !(effectTyped || changed('volume'))) return null;
+  if (version < 5) return `${files} have no volume column`;
+  if (volume < 0x10 || volume > 0x50) return `${files} cannot store this volume column value`;
+  // The volume is written as an effect.
+  if (effect) return `${files} store a volume in the effect column, so a cell cannot have both`;
+  return a2mHiddenEffects.get(file)?.has(`${pattern}:${channel}:${row}`)
+    ? 'The file has an effect on this row that the grid does not show, so there is no place for a volume' : null;
 }
 
 export interface A2mWriteResult { bytes: Uint8Array; lossy: number }

@@ -56,6 +56,7 @@ import { moduleHeldIn, heldModuleBytes } from '@/engine/formatFileDataFields';
 import { ftmMaxMeasures } from '@/engine/uade/encoders/FaceTheMusicEncoder';
 import { cosoIndexForXM } from '@lib/import/formats/HippelCoSoParser';
 import { exportedEditRefusal } from '@lib/import/formats/exportedEditRefusal';
+import { a2mCellRefusal } from '@/lib/export/A2mExporter';
 import { cellStoreRefusal, emptyRowRefusal, fieldStoreRefusal, formatOfHeldModule, noWriterRefusal } from '@/lib/import/emptyRowRefusal';
 import { useHistoryStore, type HistoryAction, type KlysOrderFields, type PatternChange, type InstrumentChange } from './useHistoryStore';
 // Late-bound access to the sibling stores that used to form an import cycle
@@ -429,6 +430,8 @@ export function layoutEditRefusal(pattern: number, channel: number, row: number,
   // Riff Raff, Howie Davies, Sound Programming Language, Beathoven: their exporter decides, on the grid as it would be after the edit.
   const patterns = useTrackerStore.getState().patterns;
   const stored = patterns[pattern]?.channels[channel]?.rows[row];
+  const noA2mForm = a2mCellRefusal(fmt.adplugFileData, pattern, channel, row, cell, was ?? stored);
+  if (noA2mForm) return noA2mForm;
   const noPlace = emptyRowRefusal(fmt.uadePatternLayout, fmt.uadeVariableLayout, pattern, channel, row, cell.note ?? 0, (was ?? stored)?.note ?? 0);
   if (noPlace) return noPlace;
   const formatId = fmt.uadePatternLayout?.formatId ?? fmt.uadeVariableLayout?.formatId ?? formatOfHeldModule(fmt) ?? fmt.activeFormatId;

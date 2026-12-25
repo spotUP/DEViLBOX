@@ -7,7 +7,8 @@ import path from 'node:path';
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { extractAdPlugPatterns, invalidateAdPlugModule } from '@/lib/import/formats/AdPlugWasmExtractor';
 import { exportNativeSong } from '../nativeExportRouter';
-import { exportA2m, type CreateA2mEdit } from '../A2mExporter';
+import { a2mCellRefusal, a2mHiddenEffects, exportA2m, writeA2m, type CreateA2mEdit } from '../A2mExporter';
+import type { TrackerCell } from '@/types';
 import { adplugLoadArgs } from '../CmfExporter';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 
@@ -102,5 +103,62 @@ describe('A2M writer', () => {
     const back = await load(out!.data.buffer.slice(0) as ArrayBuffer, name);
     const got = back.patterns[p].channels[1].rows[5];
     expect([got.note, got.instrument]).toEqual([37, 2]);
+  }, 60_000);
+
+  // Versions 4 and 8 are the unpacked forms of 1 and 5; the writer makes them from an edited song.
+  const songOfVersion = async (version: number): Promise<TrackerSong> => {
+    const name = version < 5 ? 'kulje.a2m' : 'fresh.a2m';
+    const song = await load(bytes(path.join(dir, 'Nula', name)), name);
+    if (version === 1 || version === 5) return song;
+    song.songPositions = [...song.songPositions, song.songPositions[0]];
+    const out = (await writeA2m(song, create)).bytes;
+    expect(out[14]).toBe(version);
+    return load(out.slice().buffer as ArrayBuffer, name);
+  };
+
+  it.each([1, 4, 5, 8])('version %i: the edit gate refuses exactly the cells the writer cannot store', async (version) => {
+    const song = await songOfVersion(version);
+    const file = song.adplugFileData!, hidden = a2mHiddenEffects.get(file)!;
+    const empty: TrackerCell = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
+    const typed: Array<Partial<TrackerCell>> = [];
+    for (let effTyp = 0; effTyp < 36; effTyp++) for (let eff = 0; eff < 256; eff++) typed.push({ effTyp, eff });
+    for (let v = 0; v < 256; v++) typed.push({ note: v }, { instrument: v }, { volume: v }, { eff2: v }, { effTyp2: v }, { volume: v, effTyp: 1, eff: 2 });
+
+    // Every place without a stored event, one typed cell each. The accepted set must lose nothing, the refused set must lose every cell.
+    const channels = version >= 5 ? 18 : 9;
+    const places: Array<[number, number, number]> = [];
+    song.patterns.forEach((pat, p) => pat.channels.slice(0, channels).forEach((ch, c) => ch.rows.forEach((cell, r) => {
+      if (!cell.note && !cell.instrument && !cell.effTyp && !cell.eff && !hidden.has(`${p}:${c}:${r}`)) places.push([p, c, r]);
+    })));
+    const lossyOf = async (cells: Array<Partial<TrackerCell>>): Promise<number> => {
+      let lossy = 0;
+      for (let from = 0; from < cells.length; from += places.length) {
+        const patterns = structuredClone(song.patterns);
+        cells.slice(from, from + places.length).forEach((t, i) => { const [p, c, r] = places[i]; patterns[p].channels[c].rows[r] = { ...empty, ...t }; });
+        lossy += (await writeA2m({ ...song, patterns }, create)).lossy;
+      }
+      return lossy;
+    };
+    const [p, c, r] = places[0];
+    const refused = typed.filter((t) => a2mCellRefusal(file, p, c, r, { ...empty, ...t }, empty));
+    const accepted = typed.filter((t) => !refused.includes(t));
+    expect(await lossyOf(accepted)).toBe(0);
+    expect(refused.length).toBeGreaterThan(0);
+    expect(await lossyOf(refused)).toBe(refused.length);
+  }, 120_000);
+
+  it.each([1, 4, 5, 8])('version %i: a volume on every loaded cell is refused where the writer has no free effect slot', async (version) => {
+    const song = await songOfVersion(version);
+    const file = song.adplugFileData!, channels = version >= 5 ? 18 : 9;
+    expect(a2mHiddenEffects.get(file)!.size).toBeGreaterThan(0);
+    let refused = 0;
+    const patterns = structuredClone(song.patterns);
+    patterns.forEach((pat, p) => pat.channels.slice(0, channels).forEach((ch, c) => ch.rows.forEach((was, r) => {
+      const cell = { ...was, volume: 0x30 };
+      if (a2mCellRefusal(file, p, c, r, cell, was)) refused++;
+      ch.rows[r] = cell;
+    })));
+    expect((await writeA2m({ ...song, patterns }, create)).lossy).toBe(refused);
+    expect(refused).toBeGreaterThan(0);
   }, 60_000);
 });
