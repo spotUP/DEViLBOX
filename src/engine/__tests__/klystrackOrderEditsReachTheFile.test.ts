@@ -19,6 +19,7 @@ import { parseKlystrack } from '@/lib/import/formats/KlysParser';
 import { exportAsKlystrack } from '@/lib/export/KlysExporter';
 import { useFormatStore } from '@stores/useFormatStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
+import { useHistoryStore } from '@stores/useHistoryStore';
 import { notify } from '@stores/useNotificationStore';
 
 vi.mock('@/hooks/useKlysSongData', () => ({ loadKlysSongData: async () => {} })); // the test loads the engine itself
@@ -165,6 +166,25 @@ describe('a klystrack order edit is in the exported file and in the next Play', 
     const positions = [...grid.slice(0, at + 1), grid[at], ...grid.slice(at)];
     expect(store().patternOrder).toHaveLength(positions.length);
     expect(compareWithPlayer(await exported(song), positions, 0)).toBeGreaterThan(0.9);
+  });
+
+  it('undo takes an order edit out of the file, redo puts it back', { timeout: 60_000 }, async () => {
+    const { song, native, grid } = await open(OCEAN);
+    useHistoryStore.getState().clearHistory();
+    const warned = vi.spyOn(notify, 'warning').mockReturnValue(undefined as never);
+    const at = grid.findIndex((_, i) => { warned.mockClear(); store().duplicatePosition(i); return warned.mock.calls.length === 0; });
+    await settle();
+    expect(useHistoryStore.getState().undoStack, 'a refused edit leaves no step').toHaveLength(1);
+    const edited = useFormatStore.getState().klysNative!.sequences;
+    store().undoEdit();
+    await settle();
+    expect(useFormatStore.getState().klysNative).toMatchObject({ sequences: native.sequences, songLength: native.songLength, loopPoint: native.loopPoint });
+    expect(store().patterns).toHaveLength(grid.length);
+    expect(compareWithPlayer(await exported(song), grid, 0)).toBeGreaterThan(0.9);
+    store().redoEdit();
+    await settle();
+    expect(useFormatStore.getState().klysNative!.sequences).toEqual(edited);
+    expect(compareWithPlayer(await exported(song), [...grid.slice(0, at + 1), ...grid.slice(at)], 0)).toBeGreaterThan(0.9);
   });
 
   it('a new entry in the sequence matrix does not overwrite the one after it', { timeout: 60_000 }, async () => {

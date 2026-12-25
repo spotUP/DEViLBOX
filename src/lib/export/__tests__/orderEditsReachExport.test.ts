@@ -325,3 +325,96 @@ describe('an edited song order is in the saved file', { timeout: 120_000 }, () =
     expect(ORDER_TABLES[id](new Uint8Array(readFileSync(SONGS[id])))!.most).toBeLessThanOrEqual(32767);
   });
 });
+
+/** The formats of ORDER_EXPORTING_LAYOUTS that write the order in their own exporter, not through ORDER_TABLES. */
+const OWN_WRITERS: Record<string, string> = {
+  faceTheMusic: `${S}face-the-music/staticoscillations.ftm`,
+  gameMusicCreator: `${S}game-music-creator/knights_of_sky.gmc`,
+  soundfx: `${S}soundfx/operation_stealth.sfx`,
+  quadraComposer: `${S}quadra-composer/synth_corn.emod`,
+  jamCracker: `${S}jamcracker/freehand-spreadtro.jam`,
+  tcbTracker: `${S}tcb-tracker/m-demo3 3.tcb`,
+  ims: `${S}images-music-system/redoctober-sub-docking.ims`,
+  amosMusicBank: 'public/templates/amosMusicBank.abk',
+};
+
+/** One order edit the format can hold (the refusals are tested above). */
+function oneEdit(id: string, loaded: number[]): number[] {
+  if (SAME_LENGTH.has(id)) return [loaded[0], ...loaded.slice(0, -1)];
+  if (FULL.has(id)) return loaded.slice(1);
+  if (ENDS.has(id)) return [...loaded.slice(0, -1), loaded[0], loaded[loaded.length - 1]];
+  return [...loaded, ...loaded.slice(0, PAIRED.has(id) ? 2 : 1)];
+}
+
+async function openAs(name: string, bytes: Uint8Array): Promise<void> {
+  const { openSong } = await import('@/lib/song/openSong');
+  const opened = await openSong({ kind: 'file', file: new File([bytes as BlobPart], name) }, { origin: 'drop', askForChoices: false, start: false });
+  expect(opened.ok, `${name} opens`).toBe(true);
+}
+
+/** importSong plus the name the app opened the file under: a project needs it to read its module again. */
+async function openPath(file: string): Promise<void> {
+  await importSong(file);
+  const { useFormatStore } = await import('@/stores/useFormatStore');
+  useFormatStore.getState().setSourceFileName(file.split('/').pop()!);
+}
+
+/** A song with several editable subsongs is kept as saved, without its cell layout (ledger SUBSONG-PROJECT-REOPEN-NO-EXPORT). */
+const NO_REOPEN = new Set(['jochenHippelST']);
+
+/** Save the song as a project, open another song (every store and module variable is replaced), open the project. */
+async function saveAndReopen(): Promise<void> {
+  const { songDbxBytes } = await import('@/lib/export/exporters');
+  const { bytes } = songDbxBytes();
+  await openPath(SONGS.monotone);
+  await openAs('saved.dbx', bytes);
+}
+
+describe('an order edit survives undo, redo, project save and reopen', { timeout: 60_000 }, () => {
+  it.each(Object.entries({ ...SONGS, ...OWN_WRITERS }))('%s', async (id, file) => {
+    decoder.on = id === 'tfmx7v';
+    await openPath(file);
+    const { useTrackerStore } = await import('@/stores/useTrackerStore');
+    const { useHistoryStore } = await import('@/stores/useHistoryStore');
+    const { exportNativeSong } = await import('@/lib/export/nativeExportRouter');
+    const store = () => useTrackerStore.getState();
+    const save = async () => {
+      const out = (await exportNativeSong(null, {}))!;
+      expect((out.warnings ?? []).join()).not.toMatch(/song order/);
+      return Buffer.from(out.data);
+    };
+    const same = (a: Buffer, b: Buffer, what: string) => expect(a.equals(b), `${what} (${a.length} and ${b.length} bytes, first difference at ${a.findIndex((v, i) => v !== b[i])})`).toBe(true);
+    const loaded = [...store().patternOrder], order = oneEdit(id, loaded);
+    const plain = await save();
+
+    store().setPatternOrder(order);
+    const edited = await save();
+    expect(Buffer.compare(edited, plain), 'the edit is in the file').not.toBe(0);
+    expect(useHistoryStore.getState().undoStack, 'one undo step').toHaveLength(1);
+
+    store().undoEdit();
+    expect(store().patternOrder, 'undo').toEqual(loaded);
+    same(await save(), plain, 'undo: the unedited file');
+    store().redoEdit();
+    expect(store().patternOrder, 'redo').toEqual(order);
+    same(await save(), edited, 'redo: the edited file');
+
+    if (NO_REOPEN.has(id)) return;
+    await saveAndReopen();
+    expect(store().patternOrder, 'reopened').toEqual(order);
+    same(await save(), edited, 'reopened: the edited file');
+    store().setPatternOrder(loaded);
+    same(await save(), plain, 'a second edit after the reopen: the order set back');
+  });
+
+  it('a reopened project still says that the edited order is not in the file', async () => {
+    const folder = `${S}sidmon-1/`;
+    await openPath(folder + readdirSync(folder).filter((f) => !f.startsWith('.'))[0]);
+    const { useTrackerStore } = await import('@/stores/useTrackerStore');
+    const { exportNativeSong } = await import('@/lib/export/nativeExportRouter');
+    const { patternOrder, setPatternOrder } = useTrackerStore.getState();
+    setPatternOrder([...patternOrder, patternOrder[0]]);
+    await saveAndReopen();
+    expect(((await exportNativeSong(null, {}))!.warnings ?? []).join()).toMatch(/edited song order is not in the file/);
+  });
+});

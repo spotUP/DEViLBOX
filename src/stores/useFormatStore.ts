@@ -39,6 +39,7 @@ import { loadedFormat } from '../lib/import/FormatRegistry';
 import { heldModuleBytes } from '../engine/formatFileDataFields';
 import { applySunNoteEdit, reprojectSunGrid } from '../lib/import/formats/sunReproject';
 import { getTrackerStoreRef, getInstrumentStoreRef } from './storeAccess';
+import { useHistoryStore, type NativeOrderChange } from './useHistoryStore';
 import type { useInstrumentStore as _InstrumentStoreType } from './useInstrumentStore';
 import type { Pattern } from '@/types/tracker';
 import type { InstrumentConfig } from '@/types/instrument';
@@ -347,6 +348,8 @@ export interface FormatStore {
   insertFurnaceOrderRow: (position: number) => void;
   /** Delete the order row at the given position */
   deleteFurnaceOrderRow: (position: number) => void;
+  /** Undo and redo of the two above: put a row of the order matrix (a value per channel) back at `position`, or take it out (null). */
+  restoreFurnaceOrderRow: (position: number, values: number[] | null) => void;
   setHivelyNative: (data: HivelyNativeData | null) => void;
   /** Update a single track or transpose value in the Hively position matrix */
   setHivelyPositionCell: (pos: number, ch: number, field: 'track' | 'transpose', value: number) => void;
@@ -737,6 +740,17 @@ function shiftTrackTransposes(tr: number[] | undefined, position: number, insert
   if (insert) { tr.splice(position, 0, 0); tr.length -= 1; } else { tr.splice(position, 1); tr.push(0); }
 }
 
+/** The song positions follow a row of the Furnace order matrix; their undo step carries the row. */
+function editSongPositionsWithFurnaceRow(
+  edit: (tracker: ReturnType<typeof _TrackerStoreType.getState>) => void,
+  furnaceRow: NonNullable<NativeOrderChange['furnaceRow']>,
+): void {
+  const tracker = () => getTrackerStoreRef().getState() as ReturnType<typeof _TrackerStoreType.getState>;
+  const before = tracker().patternOrder;
+  edit(tracker());
+  if (tracker().patternOrder !== before) useHistoryStore.getState().attachNativeOrder({ furnaceRow });
+}
+
 export const useFormatStore = create<FormatStore>()(
   immer((set, get) => ({
     editorMode: 'classic' as EditorMode,
@@ -1094,8 +1108,15 @@ export const useFormatStore = create<FormatStore>()(
         }
       }).catch(() => {});
     },
+    restoreFurnaceOrderRow: (position, values) => set((state) => {
+      const sub = state.furnaceNative?.subsongs[state.furnaceNative.activeSubsong];
+      if (!sub) return;
+      sub.orders.forEach((order, ch) => { if (values) order.splice(position, 0, values[ch] ?? 0); else order.splice(position, 1); });
+      sub.ordersLen += values ? 1 : -1;
+    }),
     insertFurnaceOrderRow: (position) => {
       let applied = false;
+      let values: number[] = [];
       set((state) => {
         if (!state.furnaceNative) return;
         const sub = state.furnaceNative.subsongs[state.furnaceNative.activeSubsong];
@@ -1103,6 +1124,7 @@ export const useFormatStore = create<FormatStore>()(
         if (position < 0 || position >= sub.ordersLen) return;
         if (sub.ordersLen >= 256) return; // Furnace max 256 orders
         // Insert a copy of the current row after the given position
+        values = sub.orders.map((order) => order[position] ?? 0);
         for (let ch = 0; ch < sub.orders.length; ch++) {
           const srcVal = sub.orders[ch][position] ?? 0;
           sub.orders[ch].splice(position + 1, 0, srcVal);
@@ -1111,23 +1133,25 @@ export const useFormatStore = create<FormatStore>()(
         applied = true;
       });
       // The editor's song positions mirror the orders (applyEditorCellEdit maps by index): same composite pattern at the copy.
-      if (applied) (getTrackerStoreRef().getState() as ReturnType<typeof _TrackerStoreType.getState>).duplicatePosition(position);
+      if (applied) editSongPositionsWithFurnaceRow((t) => t.duplicatePosition(position), { position: position + 1, values, inserted: true });
     },
     deleteFurnaceOrderRow: (position) => {
       let applied = false;
+      let values: number[] = [];
       set((state) => {
         if (!state.furnaceNative) return;
         const sub = state.furnaceNative.subsongs[state.furnaceNative.activeSubsong];
         if (!sub) return;
         if (position < 0 || position >= sub.ordersLen) return;
         if (sub.ordersLen <= 1) return; // Keep at least 1
+        values = sub.orders.map((order) => order[position] ?? 0);
         for (let ch = 0; ch < sub.orders.length; ch++) {
           sub.orders[ch].splice(position, 1);
         }
         sub.ordersLen--;
         applied = true;
       });
-      if (applied) (getTrackerStoreRef().getState() as ReturnType<typeof _TrackerStoreType.getState>).removeFromOrder(position);
+      if (applied) editSongPositionsWithFurnaceRow((t) => t.removeFromOrder(position), { position, values, inserted: false });
     },
     setHivelyNative: (data) => set((state) => { state.hivelyNative = data; state.hivelyUndoStack = []; state.hivelyRedoStack = []; }),
     setHivelyPositionCell: (pos, ch, field, value) => set((state) => {

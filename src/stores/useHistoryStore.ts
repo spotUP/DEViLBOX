@@ -8,6 +8,7 @@ import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import type { Pattern, InstrumentConfig, CursorPosition } from '@typedefs';
 import type { AutomationCurve } from '@typedefs/automation';
+import type { KlysNativeData } from '@/types/tracker';
 // Through the storeAccess leaf: importing useCursorStore would pull TrackerReplayer into the store import cycle.
 import { getCursorStoreRef } from './storeAccess';
 
@@ -94,6 +95,8 @@ export interface HistoryAction {
   description: string;
   changes: PatternChange[];
   order?: { before: number[]; after: number[] };
+  /** The order edit in the format's own song data, for a format whose grid is drawn from it. */
+  nativeOrder?: NativeOrderChange;
   instruments?: InstrumentChange[];
   /** Edit cursor when the step was recorded; undo and redo put it back (Furnace restores the cursor with the undo step). */
   cursor?: CursorPosition;
@@ -107,6 +110,15 @@ export interface HistoryAction {
   modulators?: { instrumentId: number; before?: InstrumentModulators; after?: InstrumentModulators };
   /** An edit of the effects or settings of an Amiga Hybrid song: its two blocks before and after. */
   hybridSong?: { before: HybridSongState; after: HybridSongState };
+}
+
+export type KlysOrderFields = Pick<KlysNativeData, 'sequences' | 'songLength' | 'loopPoint'>;
+
+export interface NativeOrderChange {
+  /** A klystrack song's sequences; they replace the step's order and patterns. */
+  klys?: { before: KlysOrderFields; after: KlysOrderFields };
+  /** One row of a Furnace order matrix, inserted or deleted: a value per channel. */
+  furnaceRow?: { position: number; values: number[]; inserted: boolean };
 }
 
 export interface HybridSongState { effects: number[]; song: number[] }
@@ -139,6 +151,8 @@ interface HistoryStore {
     instruments?: InstrumentChange[],
     coalesceKey?: string
   ) => void;
+  /** Add the format's own side of the order edit to the step just pushed. */
+  attachNativeOrder: (nativeOrder: NativeOrderChange) => void;
   /** One undo step for an automation edit: the curve list before and after (store arrays, immutable). */
   pushCurvesAction: (description: string, before: AutomationCurve[], after: AutomationCurve[]) => void;
   /** One undo step for a ProTrekkr TRACK STATE toggle. */
@@ -253,6 +267,12 @@ export const useHistoryStore = create<HistoryStore>()(
         state.redoStack = [];
 
         state.currentActionId = action.id;
+      }),
+
+    attachNativeOrder: (nativeOrder) =>
+      set((state) => {
+        const top = state.undoStack[state.undoStack.length - 1];
+        if (top) top.nativeOrder = structuredClone(nativeOrder);
       }),
 
     pushCurvesAction: (description, before, after) =>

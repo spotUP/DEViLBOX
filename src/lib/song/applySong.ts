@@ -89,6 +89,8 @@ export interface SongToApply {
   gridBaseline?: GridBaseline | null;
   /** Hashes of the further note columns beside gridBaseline; null/omitted with a gridBaseline: unknown (older save). */
   gridBaselineExtra?: GridBaseline | null;
+  /** The order the stored module holds, saved with a project; missing = unknown. */
+  loadedOrder?: number[];
   /** The instruments hold edits the module bytes do not (gridBaseline.ts instrumentIsEdited). */
   instrumentsEdited?: boolean;
 }
@@ -262,7 +264,10 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   if (song.gridBaseline === undefined) {
     setGridBaseline(baselineOf(song.patterns), extraBaselineOf(song.patterns));
     if (order.length > 0) setLoadedOrder(order);
-  } else setGridBaseline(song.gridBaseline, song.gridBaselineExtra ?? null);
+  } else {
+    setGridBaseline(song.gridBaseline, song.gridBaselineExtra ?? null);
+    if (song.loadedOrder) setLoadedOrder(song.loadedOrder);
+  }
   // The stored module is the loaded one: Play writes the restored instrument edits into it.
   if (song.instrumentsEdited) markInstrumentEdited();
   tracker.setCurrentPattern(0);

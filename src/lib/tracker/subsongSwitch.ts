@@ -8,6 +8,7 @@
  * it starts.
  */
 import { useFormatStore, type FormatStore } from '@stores/useFormatStore';
+import { useHistoryStore } from '@stores/useHistoryStore';
 import { notify } from '@stores/useNotificationStore';
 import { rewindPlayhead } from '@/lib/tracker/playhead';
 
@@ -119,6 +120,7 @@ export async function switchSubsong(index: number): Promise<void> {
       const transport = useTransportStore.getState();
       tracker.loadPatterns(sub.patterns);
       tracker.setPatternOrder(sub.songPositions);
+      useHistoryStore.getState().clearHistory(); // its steps are the other tune's
       transport.setBPM(sub.initialBPM);
       transport.setSpeed(sub.initialSpeed);
       // Furnace speed alternation: speed2 is subsong-specific.
@@ -149,6 +151,7 @@ export async function switchSubsong(index: number): Promise<void> {
         const wasPlaying = transport.isPlaying;
         if (wasPlaying) transport.stop();
         tracker.setPatternOrder(order);
+        useHistoryStore.getState().clearHistory(); // its order steps are the other tune's
         tracker.setCurrentPattern(order[0]);
         transport.setSpeed(subs.speeds[index] ?? 6);
         if (wasPlaying) await transport.play({ countIn: false });
@@ -285,6 +288,7 @@ export async function switchSubsong(index: number): Promise<void> {
       fmt.setTFMXSelectedPattern(0);
       tracker.loadPatterns(song.patterns);
       tracker.setPatternOrder(song.songPositions);
+      useHistoryStore.getState().clearHistory(); // its steps are the other tune's
       tracker.setCurrentPosition(0, true);
       transport.setSpeed(song.initialSpeed);
       transport.setBPM(song.initialBPM);

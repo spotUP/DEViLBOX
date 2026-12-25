@@ -19,9 +19,8 @@ import type { EffectConfig } from '@typedefs/instrument';
 import { CURRENT_SCHEMA, MIN_LOADABLE_SCHEMA, migrateSavedProject } from '@/lib/persistence/migrations';
 import { hasNativeEngineData, type SerializedCompanionFiles } from '@/lib/export/exporters';
 import { openSavedSong } from '@/lib/song/openSong';
-import { savedSongToApply, savedSongToJson } from '@/lib/song/savedSong';
+import { reopenSavedSong, savedSongToApply, savedSongToJson } from '@/lib/song/savedSong';
 import { setRestoredEditsPending } from '@/lib/song/gridBaseline';
-import { restoreFromStoredBytes } from '@/lib/song/restoreFromStoredBytes';
 import { snapshotSong } from '@/lib/song/snapshotSong';
 import { decideSnapshot, keysToDrop, MAX_REPLACED_REVISIONS, newestFirst, songFingerprint } from '@/lib/song/songRevisions';
 import { compressProject } from '@/lib/projectCompression';
@@ -176,6 +175,7 @@ interface SavedProject {
   gridBaseline?: import('@/lib/song/gridBaseline').GridBaseline;
   /** Further note columns' hashes beside gridBaseline; absent in saves from before. */
   gridBaselineExtra?: import('@/lib/song/gridBaseline').GridBaseline;
+  loadedOrder?: number[];
   /** The instruments hold edits the module bytes do not. */
   instrumentsEdited?: boolean;
 }
@@ -513,10 +513,9 @@ export async function applySavedProject(project: SavedProject, opts?: { fromReco
     silent: opts?.silent,
     atBoot: opts?.atBoot,
     song: async () => {
-      const restored = await restoreFromStoredBytes(savedSongToApply(project), project.gridBaseline, undefined, project.gridBaselineExtra);
-      console.log(`[restore] ${restored.redecoded ? 're-decoded from the stored module bytes' : `kept as saved (${restored.reason})`}`);
+      const restored = await reopenSavedSong(project);
       redecoded = restored.redecoded;
-      return { ...restored.song, gridBaseline: restored.baseline, gridBaselineExtra: restored.baselineExtra, instrumentsEdited: project.instrumentsEdited };
+      return restored.song;
     },
   });
   setOpenedShare(project.openedFromShare);

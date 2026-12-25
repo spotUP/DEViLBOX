@@ -27,7 +27,7 @@ import {
 import { useXyPadStore } from '@/stores/useXyPadStore';
 import { hasPadLanes } from '@/lib/automation/padLanes';
 import type { SavedSongFields } from './savedSong';
-import { getGridBaseline, getGridBaselineExtra, instrumentIsEdited, sampleIsEdited } from './gridBaseline';
+import { getGridBaseline, getGridBaselineExtra, getLoadedOrder, instrumentIsEdited, sampleIsEdited } from './gridBaseline';
 
 /** The current song, serialisable (sample buffers stripped, native data base64). */
 export function snapshotSong(): SavedSongFields {
@@ -121,6 +121,8 @@ export function snapshotSong(): SavedSongFields {
       const gbx = getGridBaselineExtra();
       return gb ? { gridBaseline: gb, ...(gbx ? { gridBaselineExtra: gbx } : {}) } : {};
     })(),
+    // The order the module holds: after a reopen the export tells an edited order from it (nativeExportRouter).
+    ...(getLoadedOrder() ? { loadedOrder: [...getLoadedOrder()!] } : {}),
     // Edits the stored module bytes do not hold: Play after a restore must write them into the module again.
     ...(instrumentIsEdited() || sampleIsEdited() ? { instrumentsEdited: true } : {}),
     // Save replaced instrument IDs for hybrid playback persistence

@@ -22,7 +22,7 @@ import type { MixerSnapshot } from '@stores/useMixerStore';
 import type { DubBusSettings } from '@/types/dub';
 import { needsMigration, migrateProject } from '@/lib/migration';
 import { migrateGridOctaveBias, migrateHivelyNoteNames, migrateNoteColumns, migrateSunVoxModularInstruments } from '@/lib/persistence/migrations';
-import { decodeNativeEngineFields, type SerializedCompanionFiles } from '@/lib/export/exporters';
+import { base64ToBuffer, decodeNativeEngineFields, type SerializedCompanionFiles } from '@/lib/export/exporters';
 import { toTypedJson, fromTypedJson } from '@/lib/persistence/typedJson';
 import { restoreEmbeddedUserSoundFonts } from '@engine/fluidsynth/userSoundFonts';
 import type { TrackerFormat, TrackerSong } from '@/engine/TrackerReplayer';
@@ -70,6 +70,7 @@ export interface SavedSongFields {
   gridBaseline?: GridBaseline;
   /** Hashes of the further note columns beside gridBaseline (hashExtraNotes); absent in saves from before. */
   gridBaselineExtra?: GridBaseline;
+  loadedOrder?: number[];
   /** The instruments hold edits the module bytes do not; absent in saves from before 2026-12-24. */
   instrumentsEdited?: boolean;
 }
@@ -133,6 +134,7 @@ export function savedSongToApply(data: SavedSongFields): SongToApply {
   if (rad) ({ patterns, instruments } = rad);
   // SunVoxModular instruments are SunVoxSynth graphs now (schema 26).
   migrateSunVoxModularInstruments(instruments);
+  instruments = instruments.map(withSampleBytes);
 
   // Tag the first pattern with its source format so the replayer gets it.
   if (data.trackerFormat && patterns.length > 0 && !patterns[0].importMetadata?.sourceFormat) {
@@ -181,6 +183,7 @@ export function savedSongToApply(data: SavedSongFields): SongToApply {
     extras,
     gridBaseline: rad?.song ? null : data.gridBaseline ?? null,
     gridBaselineExtra: rad?.song ? null : data.gridBaselineExtra ?? null,
+    loadedOrder: rad?.song ? undefined : data.loadedOrder,
     instrumentsEdited: data.instrumentsEdited,
   };
 }
@@ -205,5 +208,31 @@ export function savedSongAsTrackerSong(bytes: ArrayBuffer, filename: string): Tr
     initialSpeed: speed,
     initialBPM: bpm,
     renderOnly: true,
+  };
+}
+
+/** snapshotSong saves a sample as its data URL only; the module exporters read the bytes, so put them back. */
+function withSampleBytes(inst: InstrumentConfig): InstrumentConfig {
+  const bytesOf = <T extends { audioBuffer?: ArrayBuffer; url?: string }>(sample: T): T => {
+    const wav = !sample.audioBuffer && /^data:[^,]*;base64,(.+)$/s.exec(sample.url ?? '');
+    return wav ? { ...sample, audioBuffer: base64ToBuffer(wav[1]) } : sample;
+  };
+  const sample = inst.sample && bytesOf(inst.sample);
+  return sample === inst.sample ? inst : { ...inst, sample };
+}
+
+/**
+ * A saved project as it is opened: the stored module bytes are decoded again by today's decoder and the edits come from the
+ * save (restoreFromStoredBytes says when it keeps the saved song). JSON holds no functions, so without this step the
+ * song has no cell layout and cannot be exported to its own format. `redecoded`: call setRestoredEditsPending(true)
+ * after the apply, the engine plays the stored bytes.
+ */
+export async function reopenSavedSong(data: SavedSongFields): Promise<{ song: SongToApply; redecoded: boolean }> {
+  const { restoreFromStoredBytes } = await import('./restoreFromStoredBytes');
+  const restored = await restoreFromStoredBytes(savedSongToApply(data), data.gridBaseline, undefined, data.gridBaselineExtra);
+  console.log(`[restore] ${restored.redecoded ? 're-decoded from the stored module bytes' : `kept as saved (${restored.reason})`}`);
+  return {
+    song: { ...restored.song, gridBaseline: restored.baseline, gridBaselineExtra: restored.baselineExtra, instrumentsEdited: data.instrumentsEdited },
+    redecoded: restored.redecoded,
   };
 }
