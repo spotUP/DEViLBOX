@@ -34,13 +34,21 @@ const keyOf = (p: NKSParameter) => p.id.slice(p.id.indexOf('.') + 1);
  * is not in the saved song (and does nothing where set() lacks the key). Lower a number when knobs get a route in
  * STORED_KNOB_ROUTES; never raise one. WaveSabreSynth: the Falcon has no filter
  * and no pulse width; a Slaughter stores all. SoundMonSynth: the exporter derives adsrControl, and no field holds egControl.
+ * The rest have no field in the instrument, by the source of the synth:
+ * MetalSynth frequency: the note sets it. DrumMachine accent, ChipSynth pitchBend, StringMachine detune and chorus,
+ * GranularSynth drift: no setting of that kind; GranularSynth loop: the voice always loops.
+ * Every Furnace page has panning: the mixer channel owns it. FurnaceNES noiseFreq: the note sets it. FurnaceGB sweep time
+ * and direction: only steps of the hardware sequence hold them.
+ * SidMon1Synth: its two waves are tables of 32 values. DavidWhittakerSynth relative: the replayer has no such value.
+ * HivelySynth pan: the channel's. TFMXSynth, UADESynth: the subsong belongs to the loaded song. ChiptuneModule, ZxtuneSynth,
+ * AsapSynth, OrganyaSynth: they play a whole song file and have no block in the instrument.
  */
 const NOT_STORED: Record<string, number> = {
-  TB303: 1, MetalSynth: 1, DrumMachine: 4, ChipSynth: 3, StringMachine: 2, GranularSynth: 2,
+  MetalSynth: 1, DrumMachine: 1, ChipSynth: 1, StringMachine: 2, GranularSynth: 2,
   Furnace: 1,
-  FurnaceNES: 3, FurnaceGB: 4, FurnaceC64: 6, Monique: 2, ChiptuneModule: 3,
-  WaveSabreSynth: 8, SoundMonSynth: 2, SidMon1Synth: 2, TFMXSynth: 1, RobHubbardSynth: 1, DavidWhittakerSynth: 1,
-  SymphonieSynth: 2, JamCrackerSynth: 2, HivelySynth: 1, UADESynth: 1, ZxtuneSynth: 2,
+  FurnaceNES: 2, FurnaceGB: 3, FurnaceC64: 1, ChiptuneModule: 3,
+  WaveSabreSynth: 8, SoundMonSynth: 2, SidMon1Synth: 2, TFMXSynth: 1, DavidWhittakerSynth: 1,
+  HivelySynth: 1, UADESynth: 1, ZxtuneSynth: 2,
   AsapSynth: 1, OrganyaSynth: 2,
 };
 /** Knobs that store more than the panel of the synth can show: the store path and the reach of the knob. */

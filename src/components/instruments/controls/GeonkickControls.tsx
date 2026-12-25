@@ -10,7 +10,7 @@
 import { Toggle } from '@components/controls/Toggle';
 import { Button } from '@components/ui/Button';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { knobsAfterPanelEdit } from '@engine/geonkick/GeonkickSynth';
+import { knobOverPreset, knobsAfterPanelEdit, knobsWithPanelEdit } from '@engine/geonkick/GeonkickSynth';
 import { GEONKICK_KNOBS } from '@engine/geonkick/geonkickKnobs';
 import type { GeonkickConfig } from '@/types/instrument/exotic';
 import {
@@ -364,6 +364,9 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
       if (cfg.preset) {
         const newPreset = setPresetValue(cfg.preset, path, value);
         onChange({ preset: newPreset, knobs: knobsAfterPanelEdit(cfg.knobs, path) });
+      } else {
+        const knobs = knobsWithPanelEdit(cfg.knobs, path, value);
+        if (knobs !== cfg.knobs) onChange({ knobs });
       }
     },
     [instrumentId, onChange],
@@ -390,6 +393,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
   })();
 
   const preset = config.preset;
+  const readKnobNumber = (path: string, fallback: number) => knobOverPreset(config.knobs, path) ?? readPresetNumber(preset, path, fallback);
 
   return (
     <div className="flex flex-col h-full bg-gradient-to-b from-dark-bg to-dark-bg">
@@ -578,7 +582,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
               </div>
               <div className="flex gap-4 flex-wrap">
                 <Knob
-                  value={readPresetNumber(preset, 'kick.ampl_env.length', 300) / 1000}
+                  value={readKnobNumber('kick.ampl_env.length', 300) / 1000}
                   {...GEONKICK_KNOBS.length}
                   onChange={(v) =>
                     updatePresetValue('kick.ampl_env.length', v * 1000, (e) => e.setLength(v))
@@ -588,7 +592,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
                   formatValue={(v) => `${(v * 1000).toFixed(0)}ms`}
                 />
                 <Knob
-                  value={readPresetNumber(preset, 'kick.limiter', 1.0)}
+                  value={readKnobNumber('kick.limiter', 1.0)}
                   {...GEONKICK_KNOBS.limiter}
                   onChange={(v) =>
                     updatePresetValue('kick.limiter', v, (e) => e.setLimiter(v))
@@ -598,7 +602,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
                   formatValue={(v) => `${v.toFixed(2)}`}
                 />
                 <Knob
-                  value={readPresetNumber(preset, 'kick.ampl_env.amplitude', 1.0)}
+                  value={readKnobNumber('kick.ampl_env.amplitude', 1.0)}
                   {...GEONKICK_KNOBS.amplitude}
                   onChange={(v) =>
                     updatePresetValue('kick.ampl_env.amplitude', v, (e) => e.setKickAmplitude(v))
@@ -632,7 +636,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
               >
                 <Knob
                   paramKey="geonkick.filterCutoff"
-                  value={readPresetNumber(preset, 'kick.filter.cutoff', 800)}
+                  value={readKnobNumber('kick.filter.cutoff', 800)}
                   {...GEONKICK_KNOBS.filterCutoff}
                   onChange={(v) =>
                     updatePresetValue('kick.filter.cutoff', v, (e) => e.setFilterCutoff(v))
@@ -643,7 +647,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
                 />
                 <Knob
                   paramKey="geonkick.filterQ"
-                  value={readPresetNumber(preset, 'kick.filter.factor', 10)}
+                  value={readKnobNumber('kick.filter.factor', 10)}
                   {...GEONKICK_KNOBS.filterQ}
                   onChange={(v) =>
                     updatePresetValue('kick.filter.factor', v, (e) => e.setFilterFactor(v))
@@ -702,7 +706,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
               >
                 <Knob
                   paramKey="geonkick.distDrive"
-                  value={readPresetNumber(preset, 'kick.distortion.drive', 1)}
+                  value={readKnobNumber('kick.distortion.drive', 1)}
                   {...GEONKICK_KNOBS.distDrive}
                   onChange={(v) =>
                     updatePresetValue('kick.distortion.drive', v, (e) => e.setDistortionDrive(v))
@@ -712,7 +716,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
                   formatValue={(v) => `${v.toFixed(2)}`}
                 />
                 <Knob
-                  value={readPresetNumber(preset, 'kick.distortion.volume', 0.5)}
+                  value={readKnobNumber('kick.distortion.volume', 0.5)}
                   {...GEONKICK_KNOBS.distVolume}
                   onChange={(v) =>
                     updatePresetValue('kick.distortion.volume', v, (e) => e.setDistortionVolume(v))
@@ -768,7 +772,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
 
               <div className="flex gap-4 flex-wrap items-start">
                 <Knob
-                  value={readPresetNumber(preset, `osc${selectedOsc}.ampl_env.amplitude`, 0.26)}
+                  value={readKnobNumber(`osc${selectedOsc}.ampl_env.amplitude`, 0.26)}
                   {...GEONKICK_KNOBS.osc0Amp}
                   onChange={(v) =>
                     updatePresetValue(`osc${selectedOsc}.ampl_env.amplitude`, v, (e) =>
@@ -780,7 +784,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
                   formatValue={(v) => `${Math.round(v * 100)}%`}
                 />
                 <Knob
-                  value={readPresetNumber(preset, `osc${selectedOsc}.freq_env.amplitude`, 800)}
+                  value={readKnobNumber(`osc${selectedOsc}.freq_env.amplitude`, 800)}
                   {...GEONKICK_KNOBS.osc0Freq}
                   onChange={(v) =>
                     updatePresetValue(`osc${selectedOsc}.freq_env.amplitude`, v, (e) =>

@@ -919,7 +919,9 @@ export function routeEngineUpdate(
     'SuperSaw', 'Organ', 'ChipSynth', 'PWMSynth',
     'StringMachine', 'FormantSynth', 'WobbleBass',
   ];
-  if (complexFactorySynths.includes(inst.synthType) || (inst.synthType === 'Wavetable' && updates.wavetable)) {
+  // The channel of a ChipSynth picks its oscillator, and that is only read when the voice is made.
+  const otherChipChannel = inst.synthType === 'ChipSynth' && prev?.chipSynth?.channel !== inst.chipSynth?.channel;
+  if ((complexFactorySynths.includes(inst.synthType) && !otherChipChannel) || (inst.synthType === 'Wavetable' && updates.wavetable)) {
     const configKey = inst.synthType === 'WobbleBass' ? 'wobbleBass'
       : inst.synthType === 'Wavetable' ? 'wavetable'
       : inst.synthType === 'SuperSaw' ? 'superSaw'
@@ -977,7 +979,7 @@ const REALTIME_FORWARD_KEYS = [
  *  PolySynth and the other non-Tone.js synths. Not mame, gtUltra or parameters: those panels push to the
  *  running synth themselves, and a rebuild per knob tick would cut the sound. */
 const REALTIME_REBUILD_KEYS = [
-  'drumMachine', 'polySynth', 'wavetable', 'granular', 'superCollider',
+  'drumMachine', 'chipSynth', 'polySynth', 'wavetable', 'granular', 'superCollider',
   'oscillator', 'envelope', 'filter', 'filterEnvelope', 'pitchEnvelope',
 ];
 

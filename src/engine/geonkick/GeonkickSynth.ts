@@ -24,6 +24,19 @@ export function knobsAfterPanelEdit(knobs: GeonkickConfig['knobs'], path: string
   return knobs && Object.fromEntries(Object.entries(knobs).filter(([key]) => key !== KNOB_OF_PRESET_PATH[path]));
 }
 
+/** The stored knobs after a panel edit of a kick without a preset: the knobs are the only place that can hold it. */
+export function knobsWithPanelEdit(knobs: GeonkickConfig['knobs'], path: string, value: unknown): GeonkickConfig['knobs'] {
+  const key = KNOB_OF_PRESET_PATH[path];
+  return key && typeof value === 'number' ? { ...knobs, [key]: key === 'length' ? value / 1000 : value } : knobs;
+}
+
+/** What the panel shows for `path`: the stored knob, which the engine applies after the preset, in the preset's unit. */
+export function knobOverPreset(knobs: GeonkickConfig['knobs'], path: string): number | undefined {
+  const key = KNOB_OF_PRESET_PATH[path];
+  const value = key ? knobs?.[key] : undefined;
+  return key === 'length' && value !== undefined ? value * 1000 : value;
+}
+
 export class GeonkickSynth implements DevilboxSynth {
   readonly name = 'Geonkick';
   readonly output: AudioNode;

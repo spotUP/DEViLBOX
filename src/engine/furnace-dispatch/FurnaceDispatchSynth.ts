@@ -1527,7 +1527,10 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
 
       // ── PSG / Waveform ──
       case 'duty':
-        this.engine.dispatch(DivCmd.WAVE, ch, Math.round(value * 3), 0, pt);
+        // The pulse channels of these two take their duty from the noise mode command; WAVE does nothing there
+        this.engine.dispatch(
+          pt === FurnaceDispatchPlatform.NES || (pt === FurnaceDispatchPlatform.GB && ch !== 2) ? DivCmd.STD_NOISE_MODE : DivCmd.WAVE,
+          ch, Math.round(value * 3), 0, pt);
         break;
       case 'noiseFreq':
         this.engine.dispatch(DivCmd.STD_NOISE_FREQ, ch, Math.round(value * 31), 0, pt);

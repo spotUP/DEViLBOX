@@ -21,12 +21,12 @@ import { parseMasterFxParam, findMasterFxParamDef, denormalizeMasterFx, masterFx
 import type { EffectConfig, InstrumentConfig } from '../../types/instrument';
 import { getManualOverrideManager } from '../../engine/ManualOverrideManager';
 import { isToneParameterSynth, normalizedFor, toneKnobLanes, toneParameterEdit, toneParameterMoves, toneParameterValue } from '../../engine/tone/toneParameterPath';
-import { knobLane, knobLanes, panelControl, readAt, type KnobLane, type PanelControlValue } from '../../lib/automation/layoutLanes';
+import { knobLane, knobLanes, panelControl, readAt, type KnobLane } from '../../lib/automation/layoutLanes';
 import { holdToneParameter, releaseToneParameters } from '../../engine/tone/SynthParameterUpdates';
 import { getEngineParam, getNKSParametersForSynth } from './synthParameterMaps';
 import { STANDALONE_ROUTES } from './standalonePages';
 import { waveSabreVariantOf } from '../../engine/wavesabre/waveSabreVariant';
-import { EMPTY_BLOCK_START, FALCON_KNOB_ROUTES, STORED_KNOB_ROUTES, fmOperatorRoute } from './storedKnobRoutes';
+import { EMPTY_BLOCK_START, FALCON_KNOB_ROUTES, STORED_KNOB_ROUTES, fmOperatorRoute, furnaceChipRoute, type StoredKnobRoute } from './storedKnobRoutes';
 import { getChannelFilterManager } from '../../engine/ChannelFilterManager';
 import { useDJStore } from '../../stores/useDJStore';
 type DJEngineModule = typeof import('../../engine/dj/DJEngine');
@@ -76,7 +76,7 @@ interface ConfigRoute {
   /** The synth's set() takes the value of `valueAt`, in engine units. */
   setsUnits?: true;
   /** In place of `transform` for a panel control, whose value can be a switch state or a choice by name. */
-  valueAt?: PanelControlValue['valueAt'];
+  valueAt?: StoredKnobRoute['valueAt'];
 }
 
 interface EffectRoute {
@@ -1165,7 +1165,7 @@ function sendDirectToSynth(instrumentId: number, param: string, value: number): 
  */
 function buildNestedUpdate(
   path: string,
-  value: number | boolean | string | Record<string, unknown>,
+  value: ReturnType<StoredKnobRoute['valueAt']>,
   instrument: Record<string, unknown>
 ): Record<string, unknown> {
   const parts = path.split('.');
@@ -1365,6 +1365,8 @@ function namedRoute(id: string, instrument: InstrumentConfig | undefined): Param
     const falcon = FALCON_KNOB_ROUTES.get(id);
     return falcon && { type: 'config', ...falcon };
   }
+  const chip = fm === undefined && instrument && furnaceChipRoute(id, instrument);
+  if (chip) return { type: 'config', ...chip };
   if (fm === undefined) return PARAMETER_ROUTES[id];
   return fm ? { type: 'config', ...fm } : undefined;
 }

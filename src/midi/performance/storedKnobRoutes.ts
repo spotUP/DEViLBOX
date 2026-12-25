@@ -6,10 +6,11 @@
  * row is `storeOnly` unless said otherwise: the store hands the value to the running synth in the synth's own units.
  */
 import {
-  DEFAULT_DELTAMUSIC1, DEFAULT_DELTAMUSIC2, DEFAULT_DIGMUG, DEFAULT_FC, DEFAULT_FUTUREPLAYER, DEFAULT_HIPPEL_COSO,
+  DEFAULT_DELTAMUSIC1, DEFAULT_DELTAMUSIC2, DEFAULT_DIGMUG, DEFAULT_DRUM_MACHINE, DEFAULT_FC, DEFAULT_FUTUREPLAYER, DEFAULT_HIPPEL_COSO,
+  DEFAULT_JAMCRACKER,
   DEFAULT_SONIC_ARRANGER, DEFAULT_SOUNDMON, DEFAULT_STARTREKKER_AM, DEFAULT_STEVE_TURNER, DEFAULT_SYMPHONIE,
 } from '../../types/instrument/defaults';
-import type { InstrumentConfig } from '../../types/instrument';
+import type { FurnaceMacro, InstrumentConfig } from '../../types/instrument';
 import { FM_KNOB_FIELDS, fmOperatorKnob, type FmKnobField } from '../../lib/furnace/fmOperatorModel';
 import { GEONKICK_KNOBS, geonkickKnobAt } from '../../engine/geonkick/geonkickKnobs';
 import { odin2ToUnits } from '../../engine/vstbridge/odin2Units';
@@ -18,7 +19,7 @@ import { D50_PARAMS, D50_PLAYING, d50ValueAt } from '../../engine/d50/d50Params'
 import { furnaceEditorChipType } from '../../lib/furnace/furnaceEditorChipType';
 
 /** An object only where one knob sets several keys of a block. */
-type Stored = number | boolean | string | Record<string, unknown>;
+type Stored = number | boolean | string | Record<string, unknown> | FurnaceMacro[];
 export interface StoredKnobRoute {
   path: string;
   /** The value to store for a 0-1 turn; `stored` is what the instrument holds now. */
@@ -63,10 +64,57 @@ export function fmOperatorRoute(id: string, instrument: InstrumentConfig): Store
   return own && !own.fixed ? route : null;
 }
 
-/** One knob for several drums of the TR-909 kit (0-100, as on its panel). */
+const DUTY_MACRO = 2;
+/** The duty is stored as a duty macro of one step. A macro with more steps is an animation of the instrument, and stays. */
+const withDuty = (turn: number, stored: unknown): FurnaceMacro[] => {
+  const macros = (stored ?? []) as FurnaceMacro[];
+  const own = macros.find((m) => (m.code ?? m.type) === DUTY_MACRO);
+  if (own && own.data.length > 1) return macros;
+  const duty = { code: DUTY_MACRO, type: 0, loop: -1, release: -1, mode: 0, ...own, data: [Math.round(turn * 3)] };
+  return own ? macros.map((m) => (m === own ? duty : m)) : [...macros, duty];
+};
+
+/** Bits of the live command, as the SID driver of Furnace reads them: 1 low pass, 2 band pass, 4 high pass. */
+const withFilterMode = (turn: number, stored: unknown): Record<string, unknown> => {
+  const bits = Math.round(turn * 7);
+  const block = (stored ?? {}) as Record<string, unknown>;
+  // lp, bp and hp are older names, which the encoder adds to the new ones
+  return { ...block, ...('lp' in block && { lp: false, bp: false, hp: false }), filterLP: (bits & 1) !== 0, filterBP: (bits & 2) !== 0, filterHP: (bits & 4) !== 0 };
+};
+/** Bits of the live command: 1 triangle, 2 saw. The knob does not reach pulse and noise. */
+const withSidWaveform = (turn: number, stored: unknown): Record<string, unknown> => {
+  const bits = Math.round(turn * 3);
+  return { ...(stored as object), triOn: (bits & 1) !== 0, sawOn: (bits & 2) !== 0, pulseOn: false, noiseOn: false };
+};
+
+// Not storeOnly: set() moves the note that sounds, the store the next one
+const SID_KNOB_ROUTES: ReadonlyMap<string, StoredKnobRoute> = new Map<string, StoredKnobRoute>([
+  ['furnace.cutoff', { path: 'furnace.c64.filterCutoff', valueAt: whole(0, 2047) }],
+  ['furnace.resonance', { path: 'furnace.c64.filterResonance', valueAt: whole(0, 15) }],
+  ['furnace.fineDuty', { path: 'furnace.c64.duty', valueAt: whole(0, 4095) }],
+  ['furnace.filterMode', { path: 'furnace.c64', valueAt: withFilterMode }],
+  ['furnace.duty', { path: 'furnace.c64', valueAt: withSidWaveform }],
+]);
+const DUTY_ROUTE: StoredKnobRoute = { path: 'furnace.macros', valueAt: withDuty };
+
+/** The knobs of the Furnace chip pages whose place depends on the chip. Undefined: this chip stores no such setting. */
+export function furnaceChipRoute(id: string, { synthType, furnace }: InstrumentConfig): StoredKnobRoute | undefined {
+  if (!furnace) return undefined;
+  if (synthType === 'FurnaceNES' || synthType === 'FurnaceGB') return id === 'furnace.duty' ? DUTY_ROUTE : undefined;
+  const sid = synthType === 'FurnaceC64' || synthType === 'FurnaceSID6581' || synthType === 'FurnaceSID8580';
+  return sid && furnace.c64 ? SID_KNOB_ROUTES.get(id) : undefined;
+}
+
+/** One knob for several drums of a kit (0-100, as on its panel). */
 const drums = (names: string[], key: string) => (turn: number, stored: unknown): Stored => {
   const kit = (stored ?? {}) as Record<string, object | undefined>;
   return { ...kit, ...Object.fromEntries(names.map((name) => [name, { ...kit[name], [key]: turn * 100 }])) };
+};
+/** The JamCracker flags, and the two switches its exporter and panel read beside them. */
+const jamFlag = (bit: 1 | 2) => (turn: number, stored: unknown): Stored => {
+  const block = (stored ?? {}) as Record<string, unknown>;
+  const flags = turn >= 0.5 ? Number(block.flags ?? 0) | bit : Number(block.flags ?? 0) & ~bit;
+  return { ...block, flags, isAM: (flags & 2) !== 0, hasLoop: (flags & 1) !== 0 };
 };
 const TOMS = ['tomLow', 'tomMid', 'tomHigh'];
 
@@ -76,7 +124,7 @@ export const FALCON_KNOB_ROUTES: ReadonlyMap<string, StoredKnobRoute> = new Map(
 ]));
 
 export const STORED_KNOB_ROUTES: Entry[] = [
-  ...rows('tb303', 'tb303', inRange, [['tuning', -1, 1], ['waveform', 0, 1, 'oscillator.waveformBlend'], ['delay.time', 0, 1], ['delay.feedback', 0, 1], ['delay.mix', 0, 1]]),
+  ...rows('tb303', 'tb303', inRange, [['tuning', -1, 1], ['waveform', 0, 1, 'oscillator.waveformBlend'], ['delay.time', 0, 1], ['delay.feedback', 0, 1], ['delay.mix', 0, 1], ['distortion', 0, 100, 'overdrive.amount']]),
   ['dubsiren.oscillator.type', { path: 'dubSiren.oscillator.type', valueAt: WAVEFORMS, storeOnly: true }],
   ['dubsiren.lfo.type', { path: 'dubSiren.lfo.type', valueAt: WAVEFORMS, storeOnly: true }],
   ['spacelaser.laser.sweepCurve', { path: 'spaceLaser.laser.sweepCurve', valueAt: choice('exponential', 'linear'), storeOnly: true }],
@@ -91,6 +139,8 @@ export const STORED_KNOB_ROUTES: Entry[] = [
     ['lfoSpeed', 0, 99, 'vced.137'], ['lfoDelay', 0, 99, 'vced.138'], ['lfoPMD', 0, 99, 'vced.139'], ['lfoAMD', 0, 99, 'vced.140'],
     ['lfoWaveform', 0, 5, 'vced.142'], ['transpose', 0, 48, 'vced.144'], ['program', 0, 31],
   ]),
+  ...rows('drummachine', 'drumMachine', inRange, [['kick.tune', 30, 100, 'kick.pitch'], ['snare.tune', 100, 500, 'snare.pitch']]),
+  ['drummachine.tone', { path: 'drumMachine', valueAt: drums(['kick', 'snare', 'hihat', 'clap', 'tom', 'cymbal'], 'tone'), storeOnly: true }],
   ...rows('polysynth', 'polySynth', whole, [['maxPolyphony', 1, 16, 'voiceCount']]),
   ['chipsynth.duty', { path: 'chipSynth.pulse.duty', valueAt: choice(12.5, 25, 50, 75), storeOnly: true }],
   ...rows('chipsynth', 'chipSynth', inRange, [['vibrato', 0, 100, 'vibrato.depth']]),
@@ -103,7 +153,7 @@ export const STORED_KNOB_ROUTES: Entry[] = [
     ['filterCutoff', 20, 20000, 'filter.cutoff'], ['filterResonance', 0, 30, 'filter.resonance'],
     ['attack', 0, 2000, 'envelope.attack'], ['decay', 0, 2000, 'envelope.decay'], ['sustain', 0, 100, 'envelope.sustain'], ['release', 0, 5000, 'envelope.release'],
   ]),
-  ...rows('monique', 'monique', inRange, [['filter1Reso', 0, 1, 'filter1Resonance'], ['filter1Dist', 0, 1, 'filter1Distortion']]),
+  ...rows('monique', 'monique', inRange, [['filter1Reso', 0, 1, 'filter1Resonance'], ['filter1Dist', 0, 1, 'filter1Distortion'], ['envAttack', 0, 1, 'env4Attack'], ['envRelease', 0, 1, 'env4Release']]),
   ...rows('zyn', 'zynaddsubfx', inRange, same(1, ['eqLow', 'eqHigh'])),
   ...rows('tulle', 'tulle', inRange, same(1, ['position', 'spray', 'scan', 'size', 'density', 'attack', 'decay', 'release', 'cutoff', 'resonance', 'delaySend', 'reverbSend', 'volume'])),
   ...rows('bass303', 'bass303', inRange, same(1, ['cutoff', 'resonance', 'envMod', 'decay', 'accent', 'slide', 'drive', 'wave', 'tune', 'driveType', 'accentDecay', 'softAttack', 'ampDecay', 'lowCut', 'shaper', 'volume'])),
@@ -156,13 +206,13 @@ export const STORED_KNOB_ROUTES: Entry[] = [
     ['arpeggioSpeed', 1, 255], ['arpeggioLimit', 0, 16], ['pulseSpeed', 1, 255], ['pulseDelay', 0, 255], ['relative', 256, 4096],
   ]),
   ...rows('hippelcoso', 'hippelCoso', whole, [['volSpeed', 1, 16], ['vibratoSpeed', -128, 127, 'vibSpeed'], ['vibratoDepth', 0, 255, 'vibDepth'], ['vibratoDelay', 0, 255, 'vibDelay']]),
-  ...rows('robhubbard', 'robHubbard', whole, [['sampleVolume', 0, 64], ['divider', 0, 255], ['vibratoIdx', 0, 255]]),
+  ...rows('robhubbard', 'robHubbard', whole, [['sampleVolume', 0, 64], ['divider', 0, 255], ['vibratoIdx', 0, 255], ['relative', 256, 16383]]),
   ...rows('steveturner', 'steveTurner', whole, [
     ...same(255, ['env1Duration', 'env2Duration', 'oscLoop', 'vibratoDelay', 'vibratoSpeed', 'vibratoMaxDepth', 'initDelay', 'priority']),
     ['env1Delta', -128, 127], ['env2Delta', -128, 127], ['oscDelta', -128, 127], ['decayDelta', -128, 127], ['oscCount', 0, 65535], ['pitchShift', 0, 7], ['chain', 0, 32],
   ]),
   ...rows('davidwhittaker', 'davidWhittaker', whole, [['defaultVolume', 0, 64], ['vibratoSpeed', 0, 255], ['vibratoDepth', 0, 255]]),
-  ...rows('symphonie', 'symphonie', whole, [['tune', -48, 48], ['fineTune', -128, 127], ['multiChannel', 0, 3], ['sampledFrequency', 4000, 48000]]),
+  ...rows('symphonie', 'symphonie', whole, [['tune', -48, 48], ['fineTune', -128, 127], ['multiChannel', 0, 3], ['sampledFrequency', 4000, 48000], ['loopStart', 0, 6553600], ['loopLen', 0, 6553600]]),
   ['symphonie.noDsp', { path: 'symphonie.noDsp', valueAt: choice(false, true), storeOnly: true }],
   ...rows('deltamusic1', 'deltaMusic1', whole, [
     ...same(255, ['attackStep', 'attackDelay', 'decayStep', 'decayDelay', 'releaseStep', 'releaseDelay', 'vibratoWait', 'vibratoStep', 'vibratoLength', 'portamento']),
@@ -172,6 +222,8 @@ export const STORED_KNOB_ROUTES: Entry[] = [
   // The editor reaches 65535 for speed, level and portamento; the synth's own knob stops at 255, where they are playable
   ...rows('sonicarranger', 'sonicArranger', whole, [...same(255, ['vibratoSpeed', 'vibratoLevel', 'vibratoDelay', 'portamentoSpeed']), ['fineTuning', -128, 127], ['effect', 0, 17], ['effectArg1', 0, 127]]),
   ...rows('jamcracker', 'jamCracker', whole, [['phaseDelta', 0, 255]]),
+  ['jamcracker.isAM', { path: 'jamCracker', valueAt: jamFlag(2), storeOnly: true }],
+  ['jamcracker.hasLoop', { path: 'jamCracker', valueAt: jamFlag(1), storeOnly: true }],
   ...rows('futureplayer', 'futurePlayer', whole, [
     ...same(255, ['attackRate', 'attackPeak', 'decayRate', 'sustainLevel', 'sustainTarget', 'releaseRate', 'pitchMod1Delay', 'pitchMod2Delay', 'sampleMod1Delay']),
     ['sustainRate', 0, 127], ...same(7, ['pitchMod1Shift', 'pitchMod2Shift', 'sampleMod1Shift']),
@@ -200,5 +252,5 @@ export const STORED_KNOB_ROUTES: Entry[] = [
 export const EMPTY_BLOCK_START: Readonly<Record<string, object>> = {
   deltaMusic1: DEFAULT_DELTAMUSIC1, deltaMusic2: DEFAULT_DELTAMUSIC2, digMug: DEFAULT_DIGMUG, fc: DEFAULT_FC, futurePlayer: DEFAULT_FUTUREPLAYER,
   hippelCoso: DEFAULT_HIPPEL_COSO, sonicArranger: DEFAULT_SONIC_ARRANGER, soundMon: DEFAULT_SOUNDMON, startrekkerAM: DEFAULT_STARTREKKER_AM, steveTurner: DEFAULT_STEVE_TURNER,
-  symphonie: DEFAULT_SYMPHONIE,
+  symphonie: DEFAULT_SYMPHONIE, drumMachine: DEFAULT_DRUM_MACHINE, jamCracker: DEFAULT_JAMCRACKER,
 };

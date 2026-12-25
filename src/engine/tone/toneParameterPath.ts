@@ -71,7 +71,12 @@ const BLOCK_TARGETS: Record<string, Record<string, Target>> = {
     percussion: at('percussion.enabled', (v) => v >= 0.5),
     vibrato: at('vibrato.depth', percent), keyClick: at('keyClick', percent),
   },
-  ChipSynth: {},
+  ChipSynth: {
+    // Square, two narrower pulses, triangle, noise: the voice has one pulse, and its width is the duty knob's
+    waveform: at('channel', pick(['pulse1', 'pulse2', 'pulse2', 'triangle', 'noise'])),
+    // 1-48 is in the editor's range for each of its speed units
+    arpSpeed: at('arpeggio.speed', (v) => Math.round(1 + v * 47)),
+  },
   PWMSynth: {
     'lfo.rate': at('pwmRate'), 'lfo.depth': at('pwmDepth', (v) => v * 200),
     'filter.cutoff': at('filter.cutoff'), 'filter.resonance': at('filter.resonance', percent),
