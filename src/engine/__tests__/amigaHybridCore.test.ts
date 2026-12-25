@@ -47,7 +47,7 @@ const SYNTH = {
 };
 type SynthPatch = Partial<Record<keyof typeof SYNTH, number>>;
 /** Patch bytes of the acid voice from byte 12 on; bytes 0 to 11 are those of every kind. Byte 20 (`unused`) and bit 1 of the last one are ignored. */
-const ACID = { wave: 12, cutoff: 13, resonance: 14, envelope: 15, decay: 16, accent: 17, slide: 18, drive: 19, unused: 20, oversampling: 21 };
+const ACID = { wave: 12, cutoff: 13, resonance: 14, envelope: 15, decay: 16, accent: 17, slide: 18, drive: 19, unused: 20, oversampling: 21, grit: 22 };
 type AcidPatch = Partial<Record<keyof typeof ACID, number>>;
 const SAW = 0, PULSE = 1, TRIANGLE = 2, SINE = 3, NOISE = 4;
 /** Full level from the first slice to the last. */
@@ -618,6 +618,27 @@ describe.skipIf(!TOOLS)('Amiga hybrid core on the Musashi host', () => {
       const wild = play({ cutoff: 255, resonance: 255, envelope: 255, decay: 255, accent: 255, drive: 255 });
       const mean = wild[0].reduce((a, b) => a + b, 0) / wild[0].length;
       expect(power(wild), 'everything at its top still swings').toBeGreaterThan(4 * Math.abs(mean) + 100);
+    }
+  });
+
+  it('grit squashes the acid voice after the ladder, and grit 0 is the voice from before', () => {
+    for (const oversampling of [0, 1]) {
+      const play = (grit: number, patch: Patch = {}) =>
+        acidLine(acid({ cutoff: 89, resonance: 217, envelope: 153, decay: 76, accent: 178, slide: 20, drive: 183, oversampling, grit }, patch), LINE, 120)[0];
+      const power = (out: number[]) => Math.hypot(...out) / Math.sqrt(out.length);
+      const crest = (out: number[]) => Math.max(...out.map(Math.abs)) / power(out);
+      const [clean, half, full] = [0, 128, 255].map((grit) => play(grit));
+      expect(clean, 'grit 0').toEqual(acidLine(acid({ cutoff: 89, resonance: 217, envelope: 153, decay: 76, accent: 178, slide: 20, drive: 183, oversampling }), LINE, 120)[0]);
+      expect(crest(half), 'half').toBeLessThan(crest(clean));
+      expect(crest(full), 'full: the peaks come down to the body').toBeLessThan(0.6 * crest(clean));
+      expect(power(full), 'and the body comes up').toBeGreaterThan(2 * power(clean));
+      expect(play(255, { delay1: 200 }), 'a send changes nothing dry').toEqual(full);
+      // The Distortion of the 303 songs: accents no more than 8 dB over the body, the body 10 dB up. Grit ended below that once.
+      const like303 = play(160);
+      expect(crest(like303), 'at 160 the line is as flat as the 303 songs').toBeLessThan(2.5);
+      expect(power(like303), 'and much louder than clean').toBeGreaterThan(3 * power(clean));
+      expect(crest(full), 'the top is fuzz').toBeLessThan(1.6);
+      expect(power(full), 'louder all the way').toBeGreaterThan(power(like303));
     }
   });
 
@@ -1624,7 +1645,8 @@ describe.skipIf(!existsSync('/usr/bin/cc'))('Amiga hybrid song validator', () =>
   it('rejects nonzero reserved bytes', () => {
     for (const at of [0x06, 0x0d, 0x19, 0x1c, PLACE.patterns + 7, 0x201, PLACE.effects + 3, PLACE.effects + 31])
       expect(verdict(with8(at, 0x80)), String(at)).toMatch(/reserved/);
-    for (const at of [0x2000 + 28, 0x2060 + 22]) expect(verdict(with8(at, 1))).toBe('patch byte above its limit');
+    for (const at of [0x2000 + 28, 0x2060 + 23, 0x2060 + 47]) expect(verdict(with8(at, 1)), String(at)).toBe('patch byte above its limit');
+    expect(verdict(with8(0x2060 + ACID.grit, 255)), 'the last byte in use').toBe('ok');
   });
 
   it('rejects a wave the voice does not have', () => {

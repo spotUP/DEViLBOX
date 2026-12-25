@@ -143,6 +143,7 @@ A byte with bits holds several switches: write all of them at once.
 - 12: Slide Time (pitch)
 - 13: Drive (drive)
 - 15 bit 0: Oversampling (acid)
+- 16: Grit (drive): a gain of 256^(value/255) into the saturation after the ladder, with a fourth of it (in dB) taken back, so the voice also gets louder. Near 160 the accents sit 7 to 8 dB over the body, as with the Distortion of the 303 songs of the app; above 220 it is fuzz.
 
 ### Song effects
 

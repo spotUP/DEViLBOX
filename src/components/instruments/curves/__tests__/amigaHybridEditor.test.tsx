@@ -14,7 +14,7 @@ import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { routeParameterToEngine } from '@/midi/performance/parameterRouter';
 import type { InstrumentConfig } from '@/types/instrument';
 import { AmigaHybridControls } from '../../controls/AmigaHybridControls';
-import { hybridFilterCoefficients, hybridLadder, hybridPlots, hybridVowelGain } from '../amigaHybridCurves';
+import { hybridFilterCoefficients, hybridGrit, hybridLadder, hybridPlots, hybridVowelGain } from '../amigaHybridCurves';
 import { zMagnitudeDb } from '../wasmSubtractiveModels';
 
 vi.mock('@components/controls/Knob', () => ({
@@ -143,6 +143,20 @@ describe('the plots', () => {
       });
       expect(hybridVowelGain(90, 0, 1000, period)).toBeCloseTo(1, 9);
     }
+  });
+
+  it('the grit formula is the tables of the player, and 0 is off', () => {
+    const tables = readFileSync(resolve(__dirname, '../../../../../amiga-hybrid/core/hy_tables.i'), 'utf8');
+    /** The whole block of a table: the label of tab_shape stands at its middle. */
+    const words = (name: string): number[] => tables.split('\n\n').find((block) => block.includes(`\n${name}:\n`))!.match(/\$[0-9a-f]+/g)!.map((w) => parseInt(w.slice(1), 16));
+    const [grit, shape] = [words('tab_grit'), words('tab_shape').map((w) => (w << 16) >> 16)];
+    expect([grit.length, shape.length]).toEqual([512, 4096]);
+    for (const byte of [1, 64, 128, 255]) for (const x of [-0.9, -0.2, 0.05, 0.3, 1]) {
+      // .postDrive of hy_core.s: sample * gain / 256, held in the table, then / 16 is the entry.
+      const at = Math.min(32767, Math.max(-32768, (Math.round(x * 32767) * grit[2 * byte]) >> 8)) >> 4;
+      expect(Math.abs(hybridGrit(byte, x) - (shape[at + 2048] / 32768) * (grit[2 * byte + 1] / 256)), `${byte} at ${x}`).toBeLessThan(0.01);
+    }
+    expect([-1, 0.2, 1].map((x) => hybridGrit(0, x))).toEqual([-1, 0.2, 1]);
   });
 
   it('the ladder formula is the loop of the player', () => {

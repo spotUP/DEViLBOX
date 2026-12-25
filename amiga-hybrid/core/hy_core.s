@@ -168,6 +168,7 @@ pa_decay        equ     16
 pa_accent       equ     17
 pa_slide        equ     18
 pa_drive        equ     19
+pa_grit         equ     22              ; 0 = off: the saturation of the post stages after the ladder
 pa_switches     equ     21
 SW_TWICE        equ     0               ; oversampling: the ladder twice per sample
 NOTE_ACCENT     equ     0               ; bits of the high byte of hy_note_on's d2
@@ -3771,8 +3772,10 @@ cr_sizeof       rs.b    0
         moveq   #3,d0                   ; bytes per sample, as a shift
         movea.l hs_mix(a6),a3
         tst.l   hs_sends(a6)
+        bne.s   .tomono
+        tst.b   hv_patch+pa_grit(a2)    ; grit shapes the mono result
         beq.s   .tobus
-        moveq   #1,d0
+.tomono moveq   #1,d0
         lea     hs_scratch(a6),a3
         bra.s   .toany
 .tobus  btst    #FL_FOUR,hs_flags+1(a6)
@@ -3853,6 +3856,8 @@ ACIDMOVE        set     ACIDMOVE+4
         movem.l (sp)+,a2-a3/a6
         move.l  d1,hv_phase1(a2)
         movem.l d5-d7/a1,hv_stages(a2)
+        tst.b   hv_patch+pa_grit(a2)
+        bne.s   .acidgrit
         tst.l   hs_sends(a6)
         beq.w   .next
         movem.w hv_gainl(a2),d0-d1      ; hs_scratch has a quarter of the level
@@ -3863,6 +3868,28 @@ ACIDMOVE        set     ACIDMOVE+4
         move.w  hs_count(a6),d7
         lea     hv_laddergains(a2),a5
         bra.w   .gain
+
+; Grit: the mono result goes through the postDrive loop (tab_shape) on its way
+; to the bus and to the sends. tab_grit has the gain into the table and what
+; the gains after it take back; cycles: acid + postDrive in cost-table.json.
+.acidgrit
+        moveq   #0,d0
+        move.b  hv_patch+pa_grit(a2),d0
+        lea     tab_grit(pc),a0
+        lea     (a0,d0.l*4),a0
+        move.w  (a0)+,hv_drive(a2)
+        move.w  (a0),d2
+        move.w  hv_gainl(a2),d0
+        move.w  hv_gainr(a2),d1
+        mulu.w  d2,d0
+        mulu.w  d2,d1
+        lsr.l   #6,d0
+        lsr.l   #6,d1
+        movem.w d0-d1,hv_laddergains(a2)
+        moveq   #0,d7
+        move.w  hs_count(a6),d7
+        lea     hv_laddergains(a2),a5
+        bra.w   .shape
 
 .acidloops
         dc.w    0,.acidOnceSend-.acidloops,.acidOnceMono-.acidloops,.acidOnceStereo-.acidloops
@@ -3897,6 +3924,12 @@ ACIDMOVE        set     ACIDMOVE+4
         bra.s   .sendgain
 .acidsend
         lsr.w   #1,d2                   ; its level is in the samples
+        moveq   #0,d0
+        move.b  hv_patch+pa_grit(a2),d0
+        beq.s   .sendgain
+        lea     tab_grit+2(pc),a0       ; the shaped samples are louder
+        mulu.w  (a0,d0.l*4),d2
+        lsr.l   #8,d2
 .sendgain
         moveq   #0,d3
         move.w  hs_count(a6),d3

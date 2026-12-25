@@ -11,6 +11,7 @@
  *   neighbours; position = byte + envelope * amount * 255 / 128 + LFO * amount * 255 / 512, held in 0 to 255;
  *   phase modulation: oscillator 1 at phase + amount / 128 cycles * oscillator 2;
  * - DRIVE: tanh(drive * input); acid voice: 24000 tanh(8192 * level * input / 6000);
+ * - Grit, after the ladder (.acidgrit, tab_grit): tanh(gain * input) / gain^0.25, gain 1 to 256; 0 leaves the input as it is;
  * - vowel filter (hy_vowel.s, hy_vowel_tab.i): three resonators beside each other, the second against the others; numbers between
  *   two vowels are mixed; vowel = byte + filter envelope * amount * 255 / 128 + LFO * amount * 255 / 512, held in 0 to 255;
  * - ducking (hy_mix.s): down in 8 slices, back in a straight line; compressor: hard knee, gain follows with attack and release as
@@ -53,6 +54,15 @@ function levelAt(points: Points, t: number): number {
 }
 
 const DAMPING = [[256, 92], [256, 104], [240, 160]] as const;
+
+/** What Grit makes of the level the ladder leaves, both 1 = full scale of the mono result. */
+export function hybridGrit(grit: number, x: number): number {
+  const gain = hybridGritGain(grit);
+  return grit ? Math.tanh(gain * x) / gain ** 0.25 : x;
+}
+
+/** GRIT_GAIN of tools/amiga-hybrid-tables.py: 32 times, near byte 160, is the Distortion of the app's 303 songs. */
+export const hybridGritGain = (grit: number): number => 256 ** (grit / 255);
 
 /** The state variable filter as z coefficients, position 0 to 298. type: 0 low, 1 band, 2 high pass. */
 export function hybridFilterCoefficients(type: number, position: number, resonance: number): { b: number[]; a: number[] } {
@@ -283,6 +293,11 @@ export function hybridPlots(config: AmigaHybridConfig, colors: readonly string[]
       {
         curve: curve('Saturation', [-1, 1], [-1.05, 1.05]),
         series: [{ points: saturation(level), color: first }],
+      },
+      {
+        curve: curve('Grit, After The Filter', [-1, 1], [-1.05, 1.05]),
+        series: [{ points: linspace(-1, 1, 160).map((x) => [x, hybridGrit(v('grit'), x)]), color: first }],
+        readout: v('grit') ? `x${hybridGritGain(v('grit')).toFixed(1)}` : 'Off',
       },
       {
         curve: curve('Accent Level Over Time', [0, 0.25], [0, 5.6]),

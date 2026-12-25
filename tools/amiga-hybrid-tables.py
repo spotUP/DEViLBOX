@@ -75,6 +75,10 @@ DIODES = [1 + math.cos(k * math.pi / 8) for k in (1, 3, 5, 7)]
 DIODE_TURN = math.sqrt(.5)
 # DB303 opens its stages with the level that passes them; a constant factor is within 0.4 dB of that (measured 2026-12-25).
 ACID_OPEN, ACID_RING = 1.39, .967
+# Grit. The Distortion of the app's 303 songs lifts the body of the line 18 dB and flattens its accents; measured on the
+# same line that is a gain of about 32 into tab_shape with little taken back (2026-12-25, row ACID-GRIT). So the knob has
+# that in its middle, fuzz above it, and gets louder all the way.
+GRIT_GAIN, GRIT_BACK = 256, .25
 ACID_ROWS = 16  # per octave from 200 Hz, 6 octaves
 
 
@@ -114,7 +118,7 @@ UNISON_PHASES = (31, 23, 29), (12, 23, 29), (21, 22, 29), (25, 26, 29), (20, 17,
 LIMITS = (
     limits(48, range(28), {12: 7, 13: 96, 14: 2, 25: 3})  # sample voice
     + limits(48, range(48), {12: 7, 13: 12, 15: 4, 20: 2, 31: 3, 37: 7, 38: UNISON_CENTS})  # subtractive voice; waves 5 to 12 are the wavetables of the song
-    + limits(48, range(22), {12: 1, 21: 3})  # acid voice; byte 20 and bit 1 of byte 21 did something once and are ignored
+    + limits(48, (*range(22), 22), {12: 1, 21: 3})  # acid voice; byte 20 and bit 1 of byte 21 did something once and are ignored; 22 is Grit
     + limits(32, (0, 1, 2, 4, 5, 6, *range(8, 15), *range(16, 30)), {})  # effect block
 )
 OCTAVE, OSCILLATORS = oscillators()
@@ -128,6 +132,8 @@ TABLES = [
     ("tab_env", "l", "envelope step per slice: the full range in 1 + 9000 x (i/255)^2 slices", [math.ceil(ENV_FULL / (1 + round(9000 * (i / 255) ** 2))) for i in BYTES]),
     ("tab_fall", "w", "slide of the acid voice: share x 65536 of a level that goes per slice: 1/150 is left after the time of tab_env", [round(65536 * (1 - math.exp(-5 / (1 + 9000 * (i / 255) ** 2)))) for i in BYTES]),
     ("tab_shape", "w", "saturation: tanh of -4 to 4; the label is the middle", [round(32767 * math.tanh(i / 512)) for i in range(-2048, 2048)]),
+    ("tab_grit", "w", "acid voice, Grit: gain into tab_shape x 64, 1 to GRIT_GAIN times, then what the gains after it take back x 256 (GRIT_BACK of the gain in dB)",
+     [v for i in BYTES for v in (round(64 * GRIT_GAIN ** (i / 255)), round(256 * GRIT_GAIN ** (-GRIT_BACK * i / 255)))]),
     ("tab_ladderdrive", "w", "acid voice: level into the saturation x 4096, 1/8 to 1 of its bend", [round(4096 * BEND / 6000 * 8 ** (i / 255 - 1)) for i in BYTES]),
     ("tab_acidfall", "w", "acid voice: share x 65536 of the envelope that goes per slice, decay 30 ms to 3 s", [round(65536 * (1 - math.exp(-1000 / SLICES / (30 * 100 ** (i / 255))))) for i in BYTES]),
     ("tab_acidskew", "w", "acid voice, for a resonance byte: feedback x 65535; share x 65536 per slice that an accent charges, 5 to 15 ms",

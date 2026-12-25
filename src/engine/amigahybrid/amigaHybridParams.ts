@@ -147,6 +147,7 @@ export const HYBRID_PARAMS: Readonly<Record<HybridKind, readonly HybridParam[]>>
     knob(17, 'accent', 'Accent', 'acid'),
     onOff(21, 0, 'oversampling', 'Oversampling', 'acid'),
     knob(19, 'drive', 'Drive', 'drive', 'percent', 255),
+    knob(22, 'grit', 'Grit', 'drive'), // saturation after the ladder, before the sends, louder as it rises; 0 = off, near 160 the Distortion of the 303 songs
   ],
   3: SUBTRACTIVE,
 };
