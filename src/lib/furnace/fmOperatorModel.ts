@@ -151,6 +151,17 @@ export const FM_OPERATOR_PARAMETER_LABELS: Record<FmOperatorParameter, string> =
   kvs: 'Level Follows Volume',
 };
 
+/**
+ * Key scale level in order of strength (0, 1.5, 3, 6 dB per octave) for the stored register bits, and back: the OPL
+ * chips and ESFM have the two bits swapped, so Furnace's slider goes through this table (`kslMap`). The OPLL counts in
+ * order and does not use it.
+ */
+const OPL_KEY_SCALE_ORDER: ReadonlyArray<number> = [0, 2, 1, 3];
+
+export function oplKeyScaleSwap(value: number): number {
+  return OPL_KEY_SCALE_ORDER[Math.round(value) & 3];
+}
+
 export interface SsgEnvelopeShape {
   /** Register value: 0 is off, 8-15 are the eight shapes (bit 3 enables). */
   value: number;
@@ -284,6 +295,8 @@ export function getChipParameterRanges(chipType: number): ChipParameterRanges {
 
   // OPL/OPL2/OPL3 (YMF262, YM3812), ESFM (same operator registers)
   if ([2, 23, 26, CHIP_ESFM].includes(chipType)) {
+    // The Y8950 is an OPL1 class chip: sine only, Furnace writes no waveform register for it (opl.cpp, oplType 1).
+    const hasWS = chipType !== 23;
     return {
       tl: { min: 0, max: 63 },
       ar: { min: 0, max: 15 },
@@ -295,10 +308,10 @@ export function getChipParameterRanges(chipType: number): ChipParameterRanges {
       dt: { min: 0, max: 0 }, // OPL has no detune
       rs: { min: 0, max: 0 }, // OPL uses KSL instead
       ksl: { min: 0, max: 3 },
-      ws: { min: 0, max: 7 },
+      ws: hasWS ? { min: 0, max: 7 } : undefined,
       hasD2R: false,
       hasSSG: false,
-      hasWS: true,
+      hasWS,
       hasDT2: false,
       isOPZ: false,
       isESFM: chipType === CHIP_ESFM,
@@ -377,7 +390,7 @@ export function getChipParameterRanges(chipType: number): ChipParameterRanges {
  * (insEdit.cpp:4548); a larger one wraps on the chip.
  */
 export function fmMaxTotalLevel(ranges: ChipParameterRanges, operatorNumber: number): number {
-  const isOPLL = ranges.ksl !== undefined && !ranges.hasWS;
+  const isOPLL = ranges.opCount === 2;
   return isOPLL && operatorNumber === 2 ? 15 : ranges.tl.max;
 }
 
@@ -402,7 +415,7 @@ export interface FmOperatorKnob {
 export function fmOperatorKnob(chipType: number, operator: number, field: FmKnobField): FmOperatorKnob | null {
   const ranges = getChipParameterRanges(chipType);
   const isOPLL = ranges.opCount === 2;
-  const twoOperators = isOPLL || (ranges.hasWS && !ranges.isOPZ && !ranges.isESFM);
+  const twoOperators = isOPLL || (ranges.ksl !== undefined && !ranges.isOPZ && !ranges.isESFM);
   // The OPLL takes every operator number above 0 for its carrier (opll.cpp).
   if (operator > (isOPLL ? 1 : 3)) return null;
   // ESFM detune is a signed byte of its own operator block, sent with 0x80 added (esfm.cpp:979).

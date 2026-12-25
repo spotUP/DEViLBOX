@@ -51,14 +51,14 @@ export interface FurnaceOperatorConfig {
   am?: boolean;      // Amplitude Modulation enable
 
   // OPL-specific
-  ksr?: boolean;     // Key Scale Rate
-  ksl?: number;      // Key Scale Level 0-3
-  sus?: boolean;     // Sustain flag
+  ksr?: boolean;     // Key Scale Rate; OPZ: total level ramp
+  ksl?: number;      // Key Scale Level 0-3 (OPL/ESFM: register bits, 1 and 2 swapped in strength); OPZ: envelope shift
+  sus?: boolean;     // Sustain flag; OPZ: pitch control of a fixed frequency
   vib?: boolean;     // Vibrato flag
   ws?: number;       // Waveform Select 0-7
 
   // SSG-EG (OPN family)
-  ssg?: number;      // SSG-EG mode 0-15
+  ssg?: number;      // SSG-EG mode 0-15; OPZ: tremolo sensitivity 0-3; OPLL: bit 3 is sustain
 
   // OPZ-specific (added from Furnace) - optional for backward compatibility
   dam?: number;      // OPZ: reverb 0-7; ESFM: AM depth 0-1

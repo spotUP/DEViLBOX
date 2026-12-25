@@ -31,6 +31,7 @@ import {
   fmAlgorithmCount,
   fmDetuneFromSigned,
   fmDetuneToSigned,
+  oplKeyScaleSwap,
   fmMaxTotalLevel,
   fmOperatorDisplayOrder,
   formatSignedValue,
@@ -518,6 +519,10 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
             </div>
           </div>}
 
+          {isOpll && !!config.opllPreset && config.opllPreset < 16 && (
+            <p className="text-[10px] text-text-muted">This instrument plays preset {config.opllPreset} of the chip. Of the operator settings the chip uses only the Total Level of Operator 2.</p>
+          )}
+
           {/* Operators, numbered 1-4 as on the chip */}
           <div className={`grid grid-cols-1 md:grid-cols-2 gap-3 ${operatorCount >= 4 ? '2xl:grid-cols-4' : ''}`}>
             {displayOrder.map((storageIndex, position) => {
@@ -878,6 +883,7 @@ const OperatorKnob: React.FC<OperatorKnobProps> = ({
         value={value}
         min={min}
         max={max}
+        step={1}
         onChange={(v) => onUpdate({ [parameter]: Math.round(v) } as Partial<FurnaceOperatorConfig>)}
         size="sm"
         tone={tone}
@@ -892,9 +898,11 @@ const OperatorSwitch: React.FC<{
   parameter: FmSwitchParameter;
   value: boolean;
   onUpdate: (u: Partial<FurnaceOperatorConfig>) => void;
-}> = ({ parameter, value, onUpdate }) => (
+  /** For a chip that uses the field for something else than its name says. */
+  label?: string;
+}> = ({ parameter, value, onUpdate, label = FM_OPERATOR_PARAMETER_LABELS[parameter] }) => (
   <Toggle
-    label={FM_OPERATOR_PARAMETER_LABELS[parameter]}
+    label={label}
     value={value}
     onChange={(v) => onUpdate({ [parameter]: v } as Partial<FurnaceOperatorConfig>)}
     tone="highlight"
@@ -919,7 +927,8 @@ const OperatorCard: React.FC<OperatorCardProps> = ({
   const knob = { onUpdate, paramKeyPrefix };
   // OPL, OPLL and ESFM: the chips whose ksl field is key scale level (on OPZ it is the envelope shift).
   const isOplFamily = ranges.ksl !== undefined && !ranges.isOPZ;
-  const isOPLL = isOplFamily && !ranges.hasWS;
+  const isOPLL = ranges.opCount === 2;
+  const swapsKeyScale = isOplFamily && !isOPLL;
   const maxTl = fmMaxTotalLevel(ranges, operatorNumber);
   // An OPZ operator with a fixed frequency reads detune as the block, multiplier and fine tune as one frequency number.
   const isFixedFrequency = ranges.isOPZ && !!op.egt;
@@ -990,8 +999,9 @@ const OperatorCard: React.FC<OperatorCardProps> = ({
           <OperatorKnob {...knob} parameter="ws" value={op.ws ?? 0} min={ranges.ws?.min ?? 0} max={ranges.ws?.max ?? 7} tone="highlight" />
         )}
         {ranges.ksl && (
-          <OperatorKnob {...knob} parameter="ksl" value={op.ksl ?? 0} min={ranges.ksl.min} max={ranges.ksl.max} tone="neutral"
-            label={ranges.isOPZ ? 'Envelope Shift' : undefined} />
+          <OperatorKnob {...knob} parameter="ksl" value={swapsKeyScale ? oplKeyScaleSwap(op.ksl ?? 0) : op.ksl ?? 0}
+            min={ranges.ksl.min} max={ranges.ksl.max} tone="neutral" label={ranges.isOPZ ? 'Envelope Shift' : undefined}
+            onUpdate={swapsKeyScale ? (u) => onUpdate({ ksl: oplKeyScaleSwap(u.ksl ?? 0) }) : onUpdate} />
         )}
       </OperatorGroup>
 
@@ -1025,13 +1035,18 @@ const OperatorCard: React.FC<OperatorCardProps> = ({
         )}
         {ranges.isESFM && (
           <>
-            <OperatorKnob {...knob} parameter="dam" value={op.dam ?? 0} min={0} max={1} tone="neutral" />
-            <OperatorKnob {...knob} parameter="dvb" value={op.dvb ?? 0} min={0} max={1} tone="neutral" />
+            {/* One bit each. */}
+            <Toggle label={FM_OPERATOR_PARAMETER_LABELS.dam} value={!!op.dam} onChange={(on) => onUpdate({ dam: on ? 1 : 0 })} tone="highlight" size="sm" />
+            <Toggle label={FM_OPERATOR_PARAMETER_LABELS.dvb} value={!!op.dvb} onChange={(on) => onUpdate({ dvb: on ? 1 : 0 })} tone="highlight" size="sm" />
           </>
         )}
         {ranges.isOPZ && (
           <>
+            <OperatorSwitch parameter="ksr" value={op.ksr ?? false} onUpdate={onUpdate} label="Total Level Ramp" />
             <OperatorSwitch parameter="egt" value={op.egt ?? false} onUpdate={onUpdate} />
+            {/* The operator's arpeggio and pitch macros move the fixed frequency; block and number are still where it starts (tx81z.cpp). */}
+            {isFixedFrequency && <OperatorSwitch parameter="sus" value={op.sus ?? false} onUpdate={onUpdate} label="Pitch Control" />}
+            <OperatorKnob {...knob} parameter="ssg" value={(op.ssg ?? 0) & 3} min={0} max={3} tone="neutral" label="Tremolo Sensitivity" />
             <OperatorKnob {...knob} parameter="dam" value={op.dam ?? 0} min={0} max={7} tone="neutral" label="Reverb" />
             {!isFixedFrequency && (
               <OperatorKnob {...knob} parameter="dvb" value={op.dvb ?? 0} min={0} max={15} tone="neutral" label="Fine Tune" />
