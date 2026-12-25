@@ -56,6 +56,14 @@ export function clampDubDeckUserHeight(height: unknown): number | null {
   return clampOptionalPanelHeight(height, DUB_DECK_MIN_HEIGHT);
 }
 
+/** Macro and modulator panel above a synth's controls, dragged from its bottom edge; its CSS cap bounds the top. */
+export const MODULATION_PANEL_MIN_HEIGHT = 60;
+
+/** Clamp a dragged modulator panel height; null means the panel follows its content. */
+export function clampModulationPanelHeight(height: unknown): number | null {
+  return clampOptionalPanelHeight(height, MODULATION_PANEL_MIN_HEIGHT);
+}
+
 function clampOptionalPanelHeight(height: unknown, min: number, columnHeight?: number): number | null {
   if (typeof height !== 'number' || !Number.isFinite(height)) return null;
   return clampPanelHeight(height, min, min, columnHeight);

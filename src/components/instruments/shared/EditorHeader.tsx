@@ -10,7 +10,7 @@
  */
 
 import { useAllowedSynthTypes } from '@hooks/useAllowedSynthTypes';
-import React from 'react';
+import React, { useRef } from 'react';
 import * as LucideIcons from 'lucide-react';
 import { Activity, BarChart2, HelpCircle, Layers, Radio, Flame, History, Loader2, Download, Zap } from 'lucide-react';
 import { VisualizerFrame } from '@components/visualization/VisualizerFrame';
@@ -54,6 +54,34 @@ import { Toggle } from '@components/controls/Toggle';
 import { FormatDocsHelp } from './FormatDocsHelp';
 import { ModulationPanel } from '../modulation/ModulationPanel';
 import { modulationTargets } from '@hooks/useInstrumentModulators';
+import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
+import { useUIStore } from '@stores/useUIStore';
+
+/** The macro and modulator panel, with its bottom edge to drag. */
+const ResizableModulationPanel: React.FC<{ instrumentId: number }> = ({ instrumentId }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const height = useUIStore((s) => s.modulationPanelHeight);
+  const setHeight = useUIStore((s) => s.setModulationPanelHeight);
+  return (
+    <>
+      <div
+        ref={ref}
+        className={`px-3 py-2 overflow-y-auto flex-shrink-0 bg-dark-bg ${height === null ? 'max-h-[45vh]' : 'max-h-[75vh]'}`}
+        style={height === null ? undefined : { height }}
+      >
+        <ModulationPanel instrumentId={instrumentId} />
+      </div>
+      <VerticalResizeHandle
+        height={height ?? 0}
+        panelRef={ref}
+        label="Resize macros and modulators"
+        onResize={setHeight}
+        onReset={() => setHeight(null)}
+      />
+    </>
+  );
+};
+
 export type VizMode = 'oscilloscope' | 'spectrum' | 'spectrogram' | 'lissajous';
 
 export interface EditorHeaderProps {
@@ -247,9 +275,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
 
   // Always visible, and drawn here so every editor has them, whatever draws its knobs.
   const macrosPanel = (instrument.modulators !== undefined || modulationTargets(instrument).length > 0) && (
-    <div className="px-3 py-2 max-h-[45vh] overflow-y-auto flex-shrink-0 bg-dark-bg border-b border-dark-border">
-      <ModulationPanel instrumentId={instrument.id} />
-    </div>
+    <ResizableModulationPanel instrumentId={instrument.id} />
   );
 
   // If custom header is provided, render it instead of the default

@@ -18,6 +18,7 @@ import { modulationClock, readModulation } from '@/engine/modulation/modulationS
 import { useHistoryStore } from '@/stores/useHistoryStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
+import { useUIStore } from '@/stores/useUIStore';
 import { addModulator, setModulationRoute } from '@/stores/instrumentModulators';
 import { DEFAULT_WOBBLE_BASS, type InstrumentConfig } from '@typedefs/instrument';
 import { DOMSynthPanel } from '../../controls/DOMSynthPanel';
@@ -167,8 +168,18 @@ it('the instrument editor header always shows the macros, and the knobs below of
       </>
     );
   };
-  const { container, getAllByText } = render(<Editor />);
+  const { container, getAllByText, getByLabelText } = render(<Editor />);
   expect(container.querySelectorAll('[data-source]').length).toBe(4);
+
+  // Its bottom edge drags; a double-click gives the height back to the content.
+  const edge = getByLabelText('Resize macros and modulators');
+  const panel = edge.previousElementSibling as HTMLElement;
+  Object.defineProperty(panel, 'offsetHeight', { value: 200 });
+  fireEvent.keyDown(edge, { key: 'ArrowDown' });
+  expect(panel.style.height).toBe('216px');
+  fireEvent.doubleClick(edge);
+  expect(useUIStore.getState().modulationPanelHeight).toBeNull();
+  expect(panel.style.height).toBe('');
 
   fireEvent.click(getAllByText('Assign')[0]);
   // The knobs of the Wobble Bass editor offer the connection themselves.

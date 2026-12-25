@@ -91,6 +91,20 @@ describe('GoatTracker Ultra Studio table height', () => {
   });
 });
 
+describe('macro and modulator panel dragged height', () => {
+  it('keeps a minimum, is persisted, drops a broken stored value and resets to null', () => {
+    const { setModulationPanelHeight } = useUIStore.getState();
+    setModulationPanelHeight(5);
+    expect(useUIStore.getState().modulationPanelHeight).toBe(60);
+    setModulationPanelHeight(321.6);
+    const opts = useUIStore.persist.getOptions();
+    expect((opts.partialize!(useUIStore.getState()) as Record<string, unknown>).modulationPanelHeight).toBe(322);
+    expect(opts.merge!({ modulationPanelHeight: 'x' }, useUIStore.getState()).modulationPanelHeight).toBeNull();
+    setModulationPanelHeight(null);
+    expect(useUIStore.getState().modulationPanelHeight).toBeNull();
+  });
+});
+
 describe('Dub Deck dragged height', () => {
   it('is null (content height) until dragged, clamped to its minimum, persisted, and resets to null', () => {
     expect(clampDubDeckUserHeight(undefined)).toBeNull();

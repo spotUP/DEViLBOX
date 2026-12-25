@@ -12,7 +12,7 @@ import { useDockLayoutStore, type ViewLayout } from './useDockLayoutStore';
 import { clampZoomPercent, ZOOM_DEFAULT_PERCENT } from '@/lib/tracker/patternZoom';
 import { markInstrumentEditorOpenStart } from '@/lib/perf/instrumentEditorOpenMarks';
 import {
-  clampDawBottomPanelHeight, clampDubDeckUserHeight, clampGtStudioTableHeight, clampOrderMatrixHeight,
+  clampDawBottomPanelHeight, clampDubDeckUserHeight, clampGtStudioTableHeight, clampModulationPanelHeight, clampOrderMatrixHeight,
   clampSidePanelWidth, clampSidePanelWidths, DAW_BOTTOM_PANEL_DEFAULT_HEIGHT, ORDER_MATRIX_DEFAULT_HEIGHT,
   type SidePanelId, type SidePanelWidths,
 } from '@/lib/tracker/orderMatrixHeight';
@@ -159,6 +159,8 @@ interface UIStore {
   gtStudioTableHeight: number | null;
   /** Dragged height (px) of the Dub Deck strip; null = sized by its content. Persisted. */
   dubDeckUserHeight: number | null;
+  /** Dragged height (px) of the macro and modulator panel in a synth editor; null = sized by its content. Persisted. */
+  modulationPanelHeight: number | null;
   /** Dragged widths (px) of side panels; an absent id = the panel's default width. Persisted. */
   sidePanelWidths: SidePanelWidths;
   oscilloscopeVisible: boolean;
@@ -271,6 +273,7 @@ interface UIStore {
   setGtStudioTableHeight: (height: number | null, columnHeight?: number) => void;
   /** Set the dragged Dub Deck height; null goes back to content height. */
   setDubDeckUserHeight: (height: number | null) => void;
+  setModulationPanelHeight: (height: number | null) => void;
   /** Set a side panel's width (null = back to its default); the editor in a `rowWidth` px row keeps its minimum. */
   setSidePanelWidth: (id: SidePanelId, width: number | null, rowWidth?: number) => void;
   toggleOscilloscopeVisible: () => void;
@@ -395,6 +398,7 @@ export const useUIStore = create<UIStore>()(
       gtDawBottomPanelHeight: DAW_BOTTOM_PANEL_DEFAULT_HEIGHT,
       gtStudioTableHeight: null,
       dubDeckUserHeight: null,
+      modulationPanelHeight: null,
       sidePanelWidths: {},
       oscilloscopeVisible: true,
       autoCompactApplied: false,
@@ -696,6 +700,11 @@ export const useUIStore = create<UIStore>()(
           state.dubDeckUserHeight = clampDubDeckUserHeight(height);
         }),
 
+      setModulationPanelHeight: (height) =>
+        set((state) => {
+          state.modulationPanelHeight = clampModulationPanelHeight(height);
+        }),
+
       setSidePanelWidth: (id, width, rowWidth) =>
         set((state) => {
           if (width === null) delete state.sidePanelWidths[id];
@@ -994,6 +1003,7 @@ export const useUIStore = create<UIStore>()(
         merged.gtDawBottomPanelHeight = clampDawBottomPanelHeight(merged.gtDawBottomPanelHeight);
         merged.gtStudioTableHeight = clampGtStudioTableHeight(merged.gtStudioTableHeight);
         merged.dubDeckUserHeight = clampDubDeckUserHeight(merged.dubDeckUserHeight);
+        merged.modulationPanelHeight = clampModulationPanelHeight(merged.modulationPanelHeight);
         merged.sidePanelWidths = clampSidePanelWidths(merged.sidePanelWidths);
         return merged;
       },
@@ -1012,6 +1022,7 @@ export const useUIStore = create<UIStore>()(
         gtDawBottomPanelHeight: state.gtDawBottomPanelHeight,
         gtStudioTableHeight: state.gtStudioTableHeight,
         dubDeckUserHeight: state.dubDeckUserHeight,
+        modulationPanelHeight: state.modulationPanelHeight,
         sidePanelWidths: state.sidePanelWidths,
         oscilloscopeVisible: state.oscilloscopeVisible,
         sidebarCollapsed: state.sidebarCollapsed,
