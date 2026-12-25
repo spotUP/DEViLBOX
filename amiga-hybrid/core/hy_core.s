@@ -148,6 +148,11 @@ ps_penvdecay    equ     36
 ps_voices       equ     37              ; unison: 0 and 1 = one oscillator, to 7
 ps_unidetune    equ     38              ; cents of the outer pair, to 100
 ps_spread       equ     39
+; best-ever plan step 7 (hy_waves.s): bytes 40 to 43
+ps_phasemod     equ     40
+ps_position     equ     41
+ps_posenv       equ     42
+ps_poslfo       equ     43
 
 ; patch bytes of an acid voice, plan section 9.4
 pa_wave         equ     12              ; 0 saw, 1 square
@@ -235,6 +240,9 @@ hv_ustep        rs.l    6
 hv_utable       rs.l    1
 hv_low2         rs.l    2               ; filter states of the right side
 hv_wide         rs.l    1               ; 0 = the last slice had one side
+; best-ever plan step 7 (hy_waves.s)
+hv_wavenow      rs.l    1               ; wavetable position, 2^15 = a frame:
+hv_waveto       rs.l    1               ; now, and at the end of this slice
 hv_sizeof       rs.b    0
 SIDE_PHASES     equ     12
 UNISON_ROW      equ     101*2           ; bytes per pair in tab_unison
@@ -359,6 +367,16 @@ hs_gainr        rs.w    1
 hs_level2       rs.w    1               ; the voice's own hv_level2
                 rs.w    1
 hs_sides        rs.w    SLICE*2
+; best-ever plan step 7 (hy_waves.s)
+hs_waves        rs.l    1               ; the built wavetables, 0 = none
+ran_waveModulator rs.l  1               ; samples each loop ran
+ran_wavePhase   rs.l    1
+ran_wavePhasePulse rs.l 1
+ran_waveMorph   rs.l    1
+ran_waveMorphPhase rs.l 1
+ran_waveSecond  rs.l    1
+hs_modulation   rs.l    SLICE+1         ; how far oscillator 2 bends the phase;
+                                        ; the loops read one too many
 hs_voices       rs.b    0               ; one record per track
 
 ; ---------------------------------------------------------------- jump table
@@ -371,6 +389,9 @@ hs_voices       rs.b    0               ; one record per track
         bra.w   hy_set_param
         bra.w   hy_set_pos
         bra.w   hy_state
+        bra.w   hy_wave_size            ; best-ever plan step 7 (hy_waves.s)
+        bra.w   hy_wave_build
+        bra.w   hy_wave_attach
 
 ; a0 song -> d0 bytes of work memory
 hy_size:
@@ -677,6 +698,7 @@ hy_note_on:
         move.l  d0,hv_ladderstep(a1)    ; the ladder starts at its cutoff
         move.l  d0,hv_amp+en_level(a1)
         move.l  d0,hv_fenv+en_level(a1)
+        move.l  d1,hv_wavenow(a1)       ; best-ever plan step 7: no slide there
         moveq   #1,d1
         move.w  d1,hv_amp+en_stage(a1)
         move.w  d1,hv_fenv+en_stage(a1)
@@ -1406,6 +1428,8 @@ control:
         bne.s   .lforuns
         tst.w   d6
         beq.s   .nolfo
+        tst.b   ps_poslfo-SYNTH_SHIFT(a5) ; best-ever plan step 7
+        bne.s   .lforuns
         tst.b   ps_lfowidth-SYNTH_SHIFT(a5)
         beq.s   .nolfo
 .lforuns
@@ -1488,6 +1512,12 @@ control:
         lsl.w   #2,d0                   ; the filter's two bits of room
 .drive  move.w  d0,hv_drive(a2)
 .nodrive
+        cmp.w   #KIND_SYNTH,hv_kind(a2) ; best-ever plan step 7
+        bne.s   .nowaves
+        cmp.b   #WAVE_TABLES,hv_patch+ps_wave1(a2)
+        blo.s   .nowaves
+        bsr.w   waves_control
+.nowaves
         moveq   #1,d0
         btst    #SW_FILTER,hv_patch+pb_switches(a2)
         beq.w   .exit
@@ -1624,14 +1654,18 @@ oscillators:
         move.l  d0,hv_step1(a2)
         moveq   #0,d1
         move.b  hv_patch+ps_wave1(a2),d1
+        cmp.b   #WAVE_TABLES,d1         ; best-ever plan step 7: a wavetable
+        bhs.s   .saw                    ; that was not built is a saw
         cmp.b   #WAVE_PULSE,d1
         bne.s   .table1
-        moveq   #0,d1                   ; a pulse is two reads of the saw
+.saw    moveq   #0,d1                   ; a pulse is two reads of the saw
 .table1 bsr.w   wave_table
         move.l  a0,hv_table1(a2)
         move.l  a0,hv_table2(a2)        ; a pulse reads it at level 0
         cmp.b   #2,hv_patch+ps_voices(a2)
         bcs.s   .alone
+        cmp.b   #WAVE_NOISE,hv_patch+ps_wave1(a2)
+        bhi.s   .alone                  ; a wavetable plays one voice
         bsr.w   unison_steps
 .alone
         btst    #SW_OSC2,hv_patch+pb_switches(a2)
@@ -3332,7 +3366,9 @@ hy_mix_block:
 .oscillators
         cmp.b   #2,hv_patch+ps_voices(a2)
         bcc.w   .unison
-.single lea     hv_gainl(a2),a5
+.single bsr.w   waves_voice             ; best-ever plan step 7
+        bne.w   .waves
+        lea     hv_gainl(a2),a5
         movea.l hv_table1(a2),a0
         lea     hs_scratch(a6),a1
         moveq   #0,d3
@@ -3427,6 +3463,8 @@ hy_mix_block:
         movem.l (sp)+,a2-a3/a5-a6
         movem.l d0-d1,hv_phase1(a2)
 
+        bra.s   .post
+.waves  lea     hv_gainl(a2),a5         ; best-ever plan step 7
 .post   tst.w   hs_unison(a6)
         bne.w   .fold
         moveq   #0,d7
@@ -3803,7 +3841,13 @@ lr_sizeof       rs.b    0
 ; Unison, see unison_sides. With a spread the post loops run once per side, each
 ; with one gain at 0 and a filter of its own; a send gets half of each side.
 .unison cmp.b   #WAVE_NOISE,hv_patch+ps_wave1(a2)
-        beq.w   .single                 ; noise has no pitch to detune
+        bhs.w   .single                 ; noise has no pitch to detune, a
+                                        ; wavetable plays one voice, and so
+        tst.b   hv_patch+ps_phasemod(a2) ; does phase modulation
+        beq.s   .sides
+        btst    #SW_OSC2,hv_patch+pb_switches(a2)
+        bne.w   .single
+.sides
         bsr.w   unison_sides
         tst.l   d0
         beq.s   .fold
@@ -3827,7 +3871,7 @@ lr_sizeof       rs.b    0
         movem.l d0-d1,hv_low2(a2)
         movem.l d2-d3,hv_low(a2)
         subq.w  #1,hs_sidesleft(a6)
-        beq.s   .nextvoice
+        beq.w   .nextvoice
         clr.w   hv_gainl(a2)
         move.w  hs_gainr(a6),hv_gainr(a2)
         lea     hs_sides+SLICE*2(a6),a0
@@ -4509,5 +4553,6 @@ chorus:
         moveq   #21,d7
         TAPS    Four
 
+        include "hy_waves.s"            ; best-ever plan step 7
         include "hy_tables.i"
         include "hy_correction.i"

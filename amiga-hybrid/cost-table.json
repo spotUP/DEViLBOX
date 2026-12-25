@@ -123,7 +123,8 @@
       "what": "bcc.s not taken; on the 68060 predicted right",
       "cycles": { "68060": 1, "68040": 3, "68030": 4, "68020": 4 },
       "page": { "68060": "10-21", "68040": "10-11", "68030": "11-36", "68020": "8-37" }
-    }
+    },
+    "mulsWIndexed": { "what": "muls.w (d8,An,Xn*scale),Dn: muls.w (d16,An),Dn with the address time of sub (d8,An,Xn*scale),Dn", "cycles": { "68060": 2, "68040": 18, "68030": 34, "68020": 34 }, "page": { "68060": "10-14, 10-16", "68040": "10-25", "68030": "11-19, 11-29", "68020": "8-13, 8-30" } }
   },
   "guesses": {
     "control": { "cycles": 6, "what": "Control work of one active voice without filter, 68060; estimate from counted instructions until step 2 measures the real machine" },
@@ -1227,6 +1228,172 @@
         { "op": "counter", "class": "alu" }
       ],
       "total": { "68060": 1, "68040": 1, "68030": 2, "68020": 2 }
+    },
+    "waveBuild": {
+      "name": "Building a wavetable, before the song, per four sums",
+      "written": true,
+      "instructions": [
+        { "op": "add.l d5,d2", "class": "alu" },
+        { "op": "move.l d4,d1", "class": "move" },
+        { "op": "and.l d6,d2", "class": "alu" },
+        { "op": "muls.w (a2,d7.l*2),d1", "class": "mulsWIndexed" },
+        { "op": "add.l d5,d7", "class": "alu" },
+        { "op": "add.l d3,(a5)+", "class": "addToMemory" },
+        { "op": "and.l d6,d7", "class": "alu" },
+        { "op": "add.l d1,(a5)+", "class": "addToMemory" },
+        { "op": "move.l d4,d3", "class": "move" },
+        { "op": "muls.w (a2,d2.l*2),d3", "class": "mulsWIndexed" },
+        { "op": "add.l d5,d2", "class": "alu" },
+        { "op": "move.l d4,d1", "class": "move" },
+        { "op": "and.l d6,d2", "class": "alu" },
+        { "op": "muls.w (a2,d7.l*2),d1", "class": "mulsWIndexed" },
+        { "op": "add.l d5,d7", "class": "alu" },
+        { "op": "add.l d3,(a5)+", "class": "addToMemory" },
+        { "op": "and.l d6,d7", "class": "alu" },
+        { "op": "add.l d1,(a5)+", "class": "addToMemory" },
+        { "op": "move.l d4,d3", "class": "move" },
+        { "op": "muls.w (a2,d2.l*2),d3", "class": "mulsWIndexed" },
+        { "op": "cmpa.l a4,a5", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 25, "68040": 91, "68030": 194, "68020": 202 }
+    },
+    "waveModulator": {
+      "name": "Phase modulation: oscillator 2",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a0,d3.l*2),d2", "class": "loadIndexed" },
+        { "op": "add.l d6,d1", "class": "alu" },
+        { "op": "move.l d1,d3", "class": "move" },
+        { "op": "ext.l d2", "class": "ext" },
+        { "op": "lsr.l d7,d3", "class": "shiftReg" },
+        { "op": "muls.l d4,d2", "class": "mulsL" },
+        { "op": "move.l d2,(a1)+", "class": "store" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 9, "68040": 34, "68030": 81, "68020": 82 }
+    },
+    "wavePhase": {
+      "name": "Phase modulation: oscillator 1, any wave but a pulse",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a0,d2.l*2),d3", "class": "loadIndexed" },
+        { "op": "move.l d0,d2", "class": "move" },
+        { "op": "add.l (a3)+,d2", "class": "aluLoad" },
+        { "op": "lsr.l d7,d2", "class": "shiftReg" },
+        { "op": "move.w d3,(a1)+", "class": "store" },
+        { "op": "add.l d6,d0", "class": "alu" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 7, "68040": 13, "68030": 36, "68020": 39 }
+    },
+    "wavePhasePulse": {
+      "name": "Phase modulation: oscillator 1, pulse",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a0,d2.l*2),d3", "class": "loadIndexed" },
+        { "op": "move.l d0,d2", "class": "move" },
+        { "op": "add.l (a3)+,d2", "class": "aluLoad" },
+        { "op": "sub.w (a0,d4.l*2),d3", "class": "aluLoadIndexed" },
+        { "op": "move.l d2,d4", "class": "move" },
+        { "op": "lsr.l d7,d2", "class": "shiftReg" },
+        { "op": "add.l a5,d4", "class": "alu" },
+        { "op": "lsr.l d7,d4", "class": "shiftReg" },
+        { "op": "add.l d6,d0", "class": "alu" },
+        { "op": "move.w d3,(a1)+", "class": "store" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 11, "68040": 21, "68030": 54, "68020": 58 }
+    },
+    "waveSecond": {
+      "name": "Oscillator 2 added to a wavetable or a modulated oscillator",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a0,d3.l*2),d2", "class": "loadIndexed" },
+        { "op": "add.l d6,d1", "class": "alu" },
+        { "op": "move.l d1,d3", "class": "move" },
+        { "op": "muls.w d4,d2", "class": "mulsW" },
+        { "op": "lsr.l d7,d3", "class": "shiftReg" },
+        { "op": "asr.l #7,d2", "class": "asr" },
+        { "op": "add.w d2,(a1)+", "class": "addToMemory" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 9, "68040": 30, "68030": 66, "68020": 70 }
+    },
+    "waveMorph": {
+      "name": "Morphing wavetable",
+      "written": true,
+      "instructions": [
+        { "op": "move.l (a0,d2.w*2),d3", "class": "loadIndexed" },
+        { "op": "move.l (a2,d2.w*2),d4", "class": "loadIndexed" },
+        { "op": "move.w d3,d5", "class": "move" },
+        { "op": "sub.w (a0,d2.w*2),d5", "class": "aluLoadIndexed" },
+        { "op": "muls.w d6,d5", "class": "mulsW" },
+        { "op": "add.l d5,d5", "class": "alu" },
+        { "op": "add.l d5,d3", "class": "alu" },
+        { "op": "move.w d4,d5", "class": "move" },
+        { "op": "sub.w (a2,d2.w*2),d5", "class": "aluLoadIndexed" },
+        { "op": "muls.w d6,d5", "class": "mulsW" },
+        { "op": "move.l d0,d2", "class": "move" },
+        { "op": "add.l a5,d0", "class": "alu" },
+        { "op": "add.l d5,d5", "class": "alu" },
+        { "op": "add.l d5,d4", "class": "alu" },
+        { "op": "lsr.l d7,d2", "class": "shiftReg" },
+        { "op": "sub.l d3,d4", "class": "alu" },
+        { "op": "move.w d2,d6", "class": "move" },
+        { "op": "swap d4", "class": "swap" },
+        { "op": "swap d2", "class": "swap" },
+        { "op": "muls.w d1,d4", "class": "mulsW" },
+        { "op": "lsr.w #1,d6", "class": "shift" },
+        { "op": "add.w a3,d1", "class": "alu" },
+        { "op": "add.l d4,d4", "class": "alu" },
+        { "op": "add.l d4,d3", "class": "alu" },
+        { "op": "swap d3", "class": "swap" },
+        { "op": "move.w d3,(a1)+", "class": "store" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 30, "68040": 88, "68030": 177, "68020": 179 }
+    },
+    "waveMorphPhase": {
+      "name": "Morphing wavetable, phase modulated",
+      "written": true,
+      "instructions": [
+        { "op": "move.l (a0,d2.w*2),d3", "class": "loadIndexed" },
+        { "op": "move.l (a2,d2.w*2),d4", "class": "loadIndexed" },
+        { "op": "move.w d3,d5", "class": "move" },
+        { "op": "sub.w (a0,d2.w*2),d5", "class": "aluLoadIndexed" },
+        { "op": "muls.w d6,d5", "class": "mulsW" },
+        { "op": "add.l d5,d5", "class": "alu" },
+        { "op": "add.l d5,d3", "class": "alu" },
+        { "op": "move.w d4,d5", "class": "move" },
+        { "op": "sub.w (a2,d2.w*2),d5", "class": "aluLoadIndexed" },
+        { "op": "muls.w d6,d5", "class": "mulsW" },
+        { "op": "move.l d0,d2", "class": "move" },
+        { "op": "add.l a5,d0", "class": "alu" },
+        { "op": "add.l (a6)+,d2", "class": "aluLoad" },
+        { "op": "add.l d5,d5", "class": "alu" },
+        { "op": "add.l d5,d4", "class": "alu" },
+        { "op": "lsr.l d7,d2", "class": "shiftReg" },
+        { "op": "sub.l d3,d4", "class": "alu" },
+        { "op": "move.w d2,d6", "class": "move" },
+        { "op": "swap d4", "class": "swap" },
+        { "op": "swap d2", "class": "swap" },
+        { "op": "muls.w d1,d4", "class": "mulsW" },
+        { "op": "lsr.w #1,d6", "class": "shift" },
+        { "op": "add.w a3,d1", "class": "alu" },
+        { "op": "add.l d4,d4", "class": "alu" },
+        { "op": "add.l d4,d3", "class": "alu" },
+        { "op": "swap d3", "class": "swap" },
+        { "op": "move.w d3,(a1)+", "class": "store" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 31, "68040": 89, "68030": 182, "68020": 185 }
     }
   },
   "sums": {
@@ -1353,6 +1520,30 @@
     "Clear the four buses": {
       "parts": ["clearFour"],
       "cycles": { "68060": 5, "68040": 7, "68030": 30, "68020": 34 }
+    },
+    "Synth, wavetable, no filter": {
+      "parts": ["waveMorph", "postGain"],
+      "cycles": { "68060": 39, "68040": 127, "68030": 270, "68020": 277 }
+    },
+    "Synth, wavetable, filter": {
+      "parts": ["waveMorph", "postFilter"],
+      "cycles": { "68060": 58, "68040": 206, "68030": 448, "68020": 455 }
+    },
+    "Synth, phase modulation, no filter": {
+      "parts": ["waveModulator", "wavePhase", "postGain"],
+      "cycles": { "68060": 25, "68040": 86, "68030": 210, "68020": 219 }
+    },
+    "Synth, phase modulation, filter": {
+      "parts": ["waveModulator", "wavePhase", "postFilter"],
+      "cycles": { "68060": 44, "68040": 165, "68030": 388, "68020": 397 }
+    },
+    "Synth, wavetable, phase modulation, filter": {
+      "parts": ["waveModulator", "waveMorphPhase", "postFilter"],
+      "cycles": { "68060": 68, "68040": 241, "68030": 534, "68020": 543 }
+    },
+    "Add: oscillator 2 with a wavetable or phase modulation": {
+      "parts": ["waveSecond"],
+      "cycles": { "68060": 9, "68040": 30, "68030": 66, "68020": 70 }
     }
   }
 }

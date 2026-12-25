@@ -84,6 +84,23 @@ start:  movea.l 4.w,a6
         beq.w   cannot
         movea.l d0,a3                   ; work memory
 
+        movea.l a2,a0
+        jsr     32(a4)                  ; hy_wave_size, best-ever plan step 7
+        tst.l   d0
+        beq.s   .nowaves
+        moveq   #0,d1
+        jsr     ExecAllocMem(a6)
+.nowaves
+        move.l  d0,-(sp)                ; 0: every wavetable is a saw
+        beq.s   .waves
+        moveq   #0,d0
+.wave   movea.l a2,a0
+        movea.l (sp),a1
+        jsr     36(a4)                  ; hy_wave_build, one frame per call
+        tst.l   d0
+        bne.s   .wave
+.waves  movea.l (sp)+,a5
+
         jsr     ExecSuperState(a6)      ; no way back
         lea     stack_end,sp
         lea     $dff000,a6
@@ -95,6 +112,9 @@ start:  movea.l 4.w,a6
         movea.l a2,a0
         movea.l a3,a1
         jsr     4(a4)                   ; hy_init
+        movea.l a3,a0
+        movea.l a5,a1
+        jsr     40(a4)                  ; hy_wave_attach
         movea.l a3,a0
         jsr     28(a4)                  ; hy_state
         movea.l d0,a0

@@ -27,7 +27,8 @@
 #define SLICE_CYCLES 4000
 #define MAX_SLICES 100000 /* 100 times the dearest block: the core does not come back */
 
-enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF = 16, HY_SET_PARAM = 20, HY_SET_POS = 24, HY_STATE = 28 };
+enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF = 16, HY_SET_PARAM = 20, HY_SET_POS = 24, HY_STATE = 28,
+  HY_WAVE_SIZE = 32, HY_WAVE_BUILD = 36, HY_WAVE_ATTACH = 40 }; /* hy_waves.s, plan step 7 */
 
 /* hy_core.s: the public state, and the record of one track */
 #define STATE_ORDER 72
@@ -35,8 +36,8 @@ enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF 
 #define STATE_SPEED 78
 #define STATE_TEMPO 80
 #define STATE_MASTER 100
-#define VOICES 0x720u
-#define VOICE_SIZE 260u
+#define VOICES 0x7C0u
+#define VOICE_SIZE 268u
 #define HV_INSTRUMENT 114u
 #define HV_VOLUME 132u
 #define EFFECT_PARAMS 0x80u
@@ -57,10 +58,12 @@ enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF 
 #define STATE_LOOPS 8
 #define STATE_EFFECT_SAMPLES 124
 #define STATE_UNISON 1600 /* ran_unison: nine counters */
+#define STATE_WAVES 1792 /* ran_waveModulator: six counters */
 #define MOVE_CARRY 0x3E2Eu /* move.w hs_carry(a6),d7: behind the last voice of a slice */
 #define MULU_VOLUME 0xC0EAu /* mulu.w d16(a2),d0: where control: turns the volume into gain */
 
 static uint32_t g_work, g_state, g_out, g_length;
+static uint32_t g_waves; /* the built wavetables, 0 = none: they sound as a saw */
 static int g_block, g_period, g_four, g_loaded, g_tracks;
 static double g_rate;
 static uint32_t g_mask = 0xFFFFFFFFu;
@@ -74,8 +77,10 @@ static double g_owed;              /* slices this call should have made */
 #define SCOPES 32
 #define VIEW 128
 enum { COUNT_SAMPLES, COUNT_CONTROL, COUNT_KEEP_MONO = COUNT_CONTROL + 4, COUNT_ACID_SENT, COUNT_ACID_TWICE, COUNTS };
+#define PLAIN_COUNTS 21
 #define UNISON_COUNTS 9
-#define CORE_COUNTS (21 + UNISON_COUNTS)
+#define WAVE_COUNTS 6
+#define CORE_COUNTS (PLAIN_COUNTS + UNISON_COUNTS + WAVE_COUNTS)
 static int16_t g_scope[2][SCOPES][MAX_BLOCK]; /* the block that sounds and the one being made */
 static int16_t g_view[SCOPES][VIEW];
 static int g_sounding, g_voice = -1;
@@ -237,18 +242,19 @@ void hy_wasm_load_counts(int *out) {
   int i, n = 0, ran[CORE_COUNTS];
   out[n++] = (int)g_count[COUNT_SAMPLES];
   for (i = 0; i < CORE_COUNTS; i++) {
-    const uint32_t at = i < 16 ? STATE_LOOPS + (uint32_t)i * 4 : i < CORE_COUNTS - UNISON_COUNTS ? STATE_EFFECT_SAMPLES + (uint32_t)(i - 16) * 4
-      : STATE_UNISON + (uint32_t)(i - (CORE_COUNTS - UNISON_COUNTS)) * 4;
+    const uint32_t at = i < 16 ? STATE_LOOPS + (uint32_t)i * 4 : i < PLAIN_COUNTS ? STATE_EFFECT_SAMPLES + (uint32_t)(i - 16) * 4
+      : i < PLAIN_COUNTS + UNISON_COUNTS ? STATE_UNISON + (uint32_t)(i - PLAIN_COUNTS) * 4
+      : STATE_WAVES + (uint32_t)(i - PLAIN_COUNTS - UNISON_COUNTS) * 4;
     const uint32_t now = g_loaded ? ah_rd32(g_state + at) : 0;
     ran[i] = (int)(now - g_core_count[i]);
     g_core_count[i] = now;
   }
-  for (i = 0; i < CORE_COUNTS - UNISON_COUNTS; i++) out[n++] = ran[i];
+  for (i = 0; i < PLAIN_COUNTS; i++) out[n++] = ran[i];
   for (i = COUNT_CONTROL; i < COUNTS; i++) out[n++] = (int)g_count[i];
   out[n++] = g_four;
   out[n++] = ah_ram[SONG + 7] >> 1 & 1;
   out[n++] = g_period;
-  for (i = CORE_COUNTS - UNISON_COUNTS; i < CORE_COUNTS; i++) out[n++] = ran[i];
+  for (i = PLAIN_COUNTS; i < CORE_COUNTS; i++) out[n++] = ran[i];
   memset(g_count, 0, sizeof g_count);
 }
 
@@ -279,7 +285,11 @@ int hy_wasm_load(const unsigned char *file, unsigned long length, int sampleRate
   g_work = (SONG + g_length + 15) & ~15u;
   g_out = (g_work + size + 15) & ~15u;
   if (size > AH_RAM_SIZE || g_out + 4 * MAX_BLOCK > AH_RAM_SIZE - STACK_SIZE) { g_loaded = 0; return -2; }
+  const uint32_t waves = call(HY_WAVE_SIZE, SONG, 0, 0, 0, 0), waves_at = (g_out + 4 * MAX_BLOCK + 15) & ~15u;
+  g_waves = waves && waves_at + waves <= AH_RAM_SIZE - STACK_SIZE ? waves_at : 0;
+  if (g_waves) for (uint32_t step = 0; (step = call(HY_WAVE_BUILD, SONG, g_waves, step, 0, 0)) != 0 && g_loaded;) {}
   call(HY_INIT, SONG, g_work, 0, 0, 0);
+  call(HY_WAVE_ATTACH, g_work, g_waves, 0, 0, 0);
   g_state = call(HY_STATE, g_work, 0, 0, 0, 0);
   if (!g_loaded || g_state < g_work || g_state >= g_out) { g_loaded = 0; return -3; }
   g_phase = g_block; /* the first render takes the first block */
@@ -299,6 +309,19 @@ static int same_layout(const unsigned char *a, const unsigned char *b) {
   return 1;
 }
 
+/* The wavetables were built at load: a file with other harmonic levels has to be loaded. */
+static int same_wavetables(const unsigned char *a, const unsigned char *b) {
+  const uint32_t at = w32(a + 0x3C);
+  unsigned i;
+  if (!at) return 1;
+  if (memcmp(a + at, b + at, 4 + a[at] * 8u)) return 0;
+  for (i = 0; i < a[at]; i++) {
+    const unsigned char *t = a + at + 4 + i * 8;
+    if (memcmp(a + w32(t), b + w32(t), (size_t)t[4] << t[5])) return 0;
+  }
+  return 1;
+}
+
 /* The bytes a new song has at `at` go to the core's working copy, which it made when the note or the song started. A byte
  * that did not change stays as a pattern command left it. */
 static void set_changed(const unsigned char *file, uint32_t at, int size, uint32_t track, uint32_t param) {
@@ -312,7 +335,7 @@ static void set_changed(const unsigned char *file, uint32_t at, int size, uint32
 int hy_wasm_replace(const unsigned char *file, unsigned long length) {
   int track;
   if (hy_validate(file, length)) return -1;
-  if (!g_loaded || length != g_length || !same_layout(file, ah_ram + SONG)) return -2;
+  if (!g_loaded || length != g_length || !same_layout(file, ah_ram + SONG) || !same_wavetables(file, ah_ram + SONG)) return -2;
   finish_block();
   for (track = 0; track < g_tracks; track++) {
     const uint32_t i = ah_rd16(g_work + VOICES + (uint32_t)track * VOICE_SIZE + HV_INSTRUMENT);
@@ -338,6 +361,7 @@ void hy_wasm_seek(int order, int row) {
   if (!g_loaded) return;
   memset(ah_ram + g_work, 0, g_out - g_work);
   call(HY_INIT, SONG, g_work, 0, 0, 0);
+  call(HY_WAVE_ATTACH, g_work, g_waves, 0, 0, 0);
   hy_wasm_set_pos(order, row);
   g_making = 0;
   g_phase = g_block;
@@ -593,6 +617,15 @@ unsigned long hy_wasm_reshape(const unsigned char *f, const int *shape, const un
   }
   put32(out, 0x30, put(out, &end, f + w32(f + 0x30), EFFECTS));
   if (w32(f + 0x34)) put32(out, 0x34, put(out, &end, f + w32(f + 0x34), 32 + count * 24ul));
+  if (w32(f + 0x3C)) {
+    const unsigned char *waves = f + w32(f + 0x3C);
+    table = put(out, &end, waves, 4 + waves[0] * 8ul);
+    put32(out, 0x3C, table);
+    for (i = 0; i < waves[0]; i++) {
+      const unsigned char *own = waves + 4 + i * 8;
+      put32(out, table + 4 + i * 8, put(out, &end, f + w32(own), (unsigned long)own[4] << own[5]));
+    }
+  }
   table = put(out, &end, 0, (unsigned long)patterns * 8);
   put32(out, 0x28, table);
   for (i = 0; i < patterns; i++) {

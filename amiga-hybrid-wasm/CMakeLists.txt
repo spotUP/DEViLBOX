@@ -17,7 +17,7 @@ include(${CMAKE_SOURCE_DIR}/../musashi-host/MusashiHost.cmake)
 find_program(VASM vasmm68k_mot PATHS /opt/homebrew/bin NO_CMAKE_FIND_ROOT_PATH REQUIRED)
 # Configures again when the core changes, so the assembled bytes are never old.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-    ${CORE_DIR}/hy_core.s ${CORE_DIR}/hy_tables.i ${CORE_DIR}/hy_correction.i)
+    ${CORE_DIR}/hy_core.s ${CORE_DIR}/hy_waves.s ${CORE_DIR}/hy_tables.i ${CORE_DIR}/hy_correction.i)
 execute_process(COMMAND ${VASM} -quiet -m68020 -no-opt -Fbin -o ${GEN_DIR}/hy_core.bin ${CORE_DIR}/hy_core.s
     WORKING_DIRECTORY ${CORE_DIR} RESULT_VARIABLE VASM_RESULT)
 if(NOT VASM_RESULT EQUAL 0)

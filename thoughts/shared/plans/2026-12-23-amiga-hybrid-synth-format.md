@@ -1099,6 +1099,12 @@ so upper bounds). Not measured; DEViLBOX shows these targets as "estimated".
 | Synth, unison 7, stereo, no filter | 60 | 179 | 416 | 430 |
 | Synth, unison 7, stereo, filter | 112 | 383 | 888 | 910 |
 | Synth, unison 7, one side, filter | 75 | 236 | 552 | 569 |
+| Synth, wavetable, no filter | 39 | 127 | 270 | 277 |
+| Synth, wavetable, filter | 58 | 206 | 448 | 455 |
+| Synth, phase modulation, no filter | 25 | 86 | 210 | 219 |
+| Synth, phase modulation, filter | 44 | 165 | 388 | 397 |
+| Synth, wavetable, phase modulation, filter | 68 | 241 | 534 | 543 |
+| Add: oscillator 2 with a wavetable or phase modulation | 9 | 30 | 66 | 70 |
 | Synth, two oscillators, filter | 42 | 157 | 354 | 363 |
 | Synth, pulse plus second oscillator, filter | 46 | 165 | 372 | 382 |
 | Acid | 46 | 196 | 448 | 454 |

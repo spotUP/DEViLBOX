@@ -3,6 +3,8 @@
  *
  * The file is read and written in C (amiga-hybrid-wasm/src/amiga_hybrid_wasm.c) with the same validator the player uses.
  */
+import type { HybridWavetable } from '@/engine/amigahybrid/amigaHybridParams';
+
 export interface AmigaHybridWasmModule {
   _malloc(n: number): number;
   _free(p: number): void;
@@ -209,4 +211,52 @@ export function withHybridSample(m: AmigaHybridWasmModule, file: Uint8Array, ins
     const length = m._hy_wasm_set_sample(at, file.length, instrument, rate, answer + room, data.length);
     return length ? m.HEAPU8.slice(at, at + length) : null;
   });
+}
+
+const WAVES_AT = 0x3c, LENGTH_AT = 0x38;
+
+/** The wavetables of a file the validator took (block at header 0x3C, thoughts/spot/softsynth-waves/CONTROLS.md); none: []. */
+export function readHybridWavetables(file: Uint8Array): HybridWavetable[] {
+  if (file.length < 0x40) return [];
+  const view = new DataView(file.buffer, file.byteOffset, file.length);
+  const at = view.getUint32(WAVES_AT);
+  if (!at || at + 4 > file.length) return [];
+  return Array.from({ length: file[at] }, (_, i) => {
+    const own = at + 4 + i * 8, levels = view.getUint32(own), frames = file[own + 4], power = file[own + 5];
+    return { frames, power, levels: [...file.subarray(levels, levels + (frames << power))] };
+  });
+}
+
+/**
+ * The file with these wavetables (none: without a block); null when the player refuses it, as it does while an instrument
+ * plays a wavetable that is gone. The block goes behind the song, in the place of the old one when that is last.
+ * shortcut: written here because the wasm host has no routine for it; move it to amiga_hybrid_wasm.c beside hy_wasm_set_sample when the host gets one.
+ */
+export function withHybridWavetables(m: AmigaHybridWasmModule, file: Uint8Array, tables: readonly HybridWavetable[]): Uint8Array | null {
+  const view = new DataView(file.buffer, file.byteOffset, file.length);
+  const old = view.getUint32(WAVES_AT);
+  let end = file.length;
+  if (old) {
+    const before = readHybridWavetables(file);
+    const starts = before.map((_, i) => view.getUint32(old + 4 + i * 8));
+    const last = Math.max(old + 4 + before.length * 8, ...before.map((t, i) => starts[i] + (t.frames << t.power)));
+    if (last === file.length && starts.every((s) => s > old)) end = old; // the old block is the tail: the new one takes its place
+  }
+  const at = (end + 3) & ~3, head = 4 + tables.length * 8;
+  const size = tables.length ? at + head + tables.reduce((n, t) => n + t.levels.length, 0) : end;
+  const out = new Uint8Array(size);
+  out.set(file.subarray(0, end));
+  const to = new DataView(out.buffer);
+  to.setUint32(LENGTH_AT, size);
+  to.setUint32(WAVES_AT, tables.length ? at : 0);
+  let levels = at + head;
+  tables.forEach((t, i) => {
+    out[at] = tables.length;
+    to.setUint32(at + 4 + i * 8, levels);
+    out[at + 8 + i * 8] = t.frames;
+    out[at + 9 + i * 8] = t.power;
+    out.set(t.levels, levels);
+    levels += t.levels.length;
+  });
+  return withBytes(m, out, 0, (ptr) => (m._hy_wasm_check(ptr, out.length) ? null : out));
 }

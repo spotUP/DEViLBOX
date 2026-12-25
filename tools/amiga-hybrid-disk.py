@@ -6,6 +6,8 @@ buffers byte for byte with the same core on the Musashi host.
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --cpu 68020 --voices 8    slow machine: overruns expected
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind sample             the sample voice (plan step 4)
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind acid               the acid voice (plan step 6)
+  python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind wavetable          the subtractive voice with the song's wavetables
+  python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind phase              the subtractive voice with phase modulation
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind song               the song layer (plan step 7), its own voices
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind effects            the same song through the effects (plan step 8)
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind song --four --rate 22030     four 8-bit channels, 22030 Hz (plan step 9)
@@ -40,13 +42,14 @@ FLAGS = 0  # of the song header: 1 four 8-bit channels, 2 correction table
 ADF_SIZE = 901120
 IMG_DISK, SONG_LEN, SONG_DISK, SONG_NAME = 1024, 1028, 1032, (1036, 29)  # disk offsets, the head of hy_disk.s
 MAX_BLOCK = max(block for _, block in RATES.values())
-SOURCES = [os.path.join(ROOT, "amiga-hybrid", f) for f in ("core/hy_core.s", "core/hy_tables.i", "core/hy_correction.i", "amiga/hy_amiga.s", "disk/hy_disk.s")]
+SOURCES = [os.path.join(ROOT, "amiga-hybrid", f) for f in ("core/hy_core.s", "core/hy_waves.s", "core/hy_tables.i", "core/hy_correction.i", "amiga/hy_amiga.s", "disk/hy_disk.s")]
 KINDS = ("sample", "synth", "acid")  # the kind byte of an instrument
+WAVES = ("wavetable", "phase")  # the synth with its living waves
 SONGS = ("song", "effects")  # the test song dry and through the effects
 # The acid line in semitones, 7 blocks (0.14 s) a step: - rests, A accents, S slides into the note.
 LINE_BLOCKS, LINE = 7, """0 0A 12 0 3S 0 10A 12S 0 - 0A 7 5S 3 0 12A
 0 12A 0S 0 15A 12S 10 0 0A 0 7S 6S 5 3A 0 -2S""".split()
-TICKS, TRACE, POSITION, VOICE = 560, 152, 44, 260  # past the restart of the test song (tick 522), and small enough for 2 MB; hs_trace, a tick's position part, hv_sizeof
+TICKS, TRACE, POSITION, VOICE = 560, 152, 44, 268  # past the restart of the test song (tick 522), and small enough for 2 MB; hs_trace, a tick's position part, hv_sizeof
 SONG_BLOCKS = 700  # more than TICKS take
 MACHINES = {
     "68020": "",
@@ -66,6 +69,27 @@ def synth_patch(i, voices):
                   max(0, filt - 1), 110, 200, 80, 15, 70, 60, 60, 128, 90, 200, 1, 0 if noise else 6, 12, 60,
                   (0, 12, 0, 0, -12)[i % 5] & 0xFF, 20,
                   (0, 3, 0, 7, 0, 2, 0, 5, 1, 0, 6, 0, 0, 4, 7, 0)[i], 6 * i, (0, 40, 128, 255)[i // 2 % 4]])
+
+
+def waves_patch(i, voices, kind):
+    """Variant i with the first or second wavetable, every source of the position and in a quarter of them phase modulation too; or
+    phase modulation alone. The unison bytes stay as they are: these voices must play as one."""
+    patch = bytearray(synth_patch(i, voices)) + bytes(8)
+    if kind == "wavetable":
+        patch[13] = 5 + (i >> 2 & 1)
+        patch[40:44] = bytes([48 if i % 4 == 3 else 0, 17 * i, (40, -60, 100, 0)[i % 4] & 0xFF, 40 * (i % 5)])
+    else:
+        patch[12] |= 1
+        patch[40] = 16 * i + 15
+    return bytes(patch)
+
+
+def wavetables(at):
+    """The song's wavetable block at offset `at`: 16 frames of 128 harmonics from saw to square, and 5 of 16 from a sine to a saw."""
+    level = lambda a: max(0, round(255 + 16 * math.log2(a))) if a > 0 else 0
+    first = bytes(level((1 if n % 2 else 1 - f / 15) / n) for f in range(16) for n in range(1, 129))
+    second = bytes(level(1 / n if n <= 2 ** f else 0) for f in range(5) for n in range(1, 17))
+    return struct.pack(">I" + "IBBH" * 2, 2 << 24, at + 20, 16, 7, 0, at + 20 + len(first), 5, 4, 0) + first + second
 
 
 def acid_patch(i, voices):
@@ -224,7 +248,9 @@ def fixture(voices, kind):
             patch = synth_patch(i, voices)
         elif kind == "acid":
             patch = acid_patch(i, voices)
-        struct.pack_into(">BBHIIIII", song, at_inst + 24 * i, KINDS.index(kind), 0, round(261.63 * 128), at_patch + 48 * i, at_sample, n, 0, n)
+        elif kind in WAVES:
+            patch = waves_patch(i, voices, kind)
+        struct.pack_into(">BBHIIIII", song, at_inst + 24 * i, 1 if kind in WAVES else KINDS.index(kind), 0, round(261.63 * 128), at_patch + 48 * i, at_sample, n, 0, n)
         song[at_patch + 48 * i:at_patch + 48 * i + len(patch)] = patch
     if kind == "acid":
         return bytes(song) + sample + sample[:1], *acid_calls(voices)
@@ -232,7 +258,12 @@ def fixture(voices, kind):
     for k, semitones in enumerate(SCALE):
         calls += [(k * NOTE_BLOCKS, NOTE_ON, v, 49 + semitones, (k + v) % 16 + 1) for v in range(voices)]
         calls += [(k * NOTE_BLOCKS + 11, NOTE_OFF, v, 0, 0) for v in range(voices)]
-    return bytes(song) + sample + sample[:1], calls, len(SCALE) * NOTE_BLOCKS
+    tail = sample + sample[:1]
+    if kind == "wavetable":
+        tail += b"\0"
+        struct.pack_into(">I", song, 0x3C, len(song) + len(tail))
+        tail += wavetables(len(song) + len(tail))
+    return bytes(song) + tail, calls, len(SCALE) * NOTE_BLOCKS
 
 
 def vasm(out, src, *args):
@@ -341,6 +372,13 @@ def musashi(work, parts):
     at_out = max(at_out, at_work + int(size, 16) + 3 & ~3)
     end = at_out + (BLOCKS + 1) * 4 * BLOCK
     assert at_core + len(core) <= at_song and end <= (at_trace if trace_len else len(m) - 0x1000), "the song is too large for the host's 2 MB"
+    block = struct.unpack_from(">I", song, 0x3C)[0]
+    if block:  # as hy_disk.s does it: build one frame a call, then attach
+        at_waves, steps = end + 3 & ~3, sum(song[block + 8 + 8 * i] for i in range(song[block]))
+        answers = subprocess.run([CLI, ram, ram, call(at_core + 32, at_song, 0, 0, 0, 0), *(call(at_core + 36, at_song, at_waves, 0, 0, 0, i) for i in range(steps)),
+                                  call(at_core + 40, at_work, at_waves, 0, 0, 0)], check=True, capture_output=True, text=True).stdout.splitlines()
+        size, *steps_done = (int(line.split()[0], 16) for line in answers[:-1])
+        assert at_waves + size < len(m) - 0x1000 and not trace_len and all(steps_done[:-1]) and not steps_done[-1]
     if trace_len:
         m = bytearray(open(ram, "rb").read())
         assert at_trace + trace_len < len(m) - 0x1000
@@ -417,7 +455,7 @@ def main():
     ap.add_argument("--purpose", help="emulator window title")
     ap.add_argument("--cpu", choices=sorted(MACHINES), default="68060")
     ap.add_argument("--voices", type=int, default=1, choices=range(1, 256), metavar="1-255")
-    ap.add_argument("--kind", choices=(*KINDS, *SONGS), default="synth")
+    ap.add_argument("--kind", choices=(*KINDS, *WAVES, *SONGS), default="synth")
     ap.add_argument("--expect-overruns", action="store_true")
     ap.add_argument("--build-only", metavar="ADF")
     ap.add_argument("--song-only", metavar="FILE")

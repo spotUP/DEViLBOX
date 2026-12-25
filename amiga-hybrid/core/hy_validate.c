@@ -56,9 +56,29 @@ static const char *bad_cell(const unsigned char *cell, unsigned instruments, uns
   return command > 0x12 ? "unknown command" : 0;
 }
 
+/* Wavetable block, hy_waves.s: 1 to 8 wavetables of 2 to 64 frames with 2^n levels each, 2048 levels at most. */
+static const char *bad_wavetables(const unsigned char *f, unsigned long length) {
+  unsigned long at = w32(f + 0x3C), i;
+  unsigned count;
+  if (!at) return 0;
+  if (outside(at, 4, length)) return "wavetable block outside the file";
+  count = f[at];
+  if (!count || count > 8) return "not 1 to 8 wavetables";
+  if (f[at + 1] || w16(f + at + 2)) return "reserved wavetable byte is not zero";
+  if (outside(at, 4 + count * 8ul, length)) return "wavetable block outside the file";
+  for (at += 4, i = 0; i < count; i++, at += 8) {
+    unsigned frames = f[at + 4], power = f[at + 5];
+    if (frames < 2 || frames > 64) return "wavetable without 2 to 64 frames";
+    if (power > 7 || (unsigned long)frames << power > 2048) return "too many harmonics in a wavetable";
+    if (w16(f + at + 6)) return "reserved wavetable byte is not zero";
+    if (outside(w32(f + at), (unsigned long)frames << power, length)) return "wavetable levels outside the file";
+  }
+  return 0;
+}
+
 const char *hy_validate(const unsigned char *f, unsigned long length) {
   unsigned long flags, period, block, orders, patterns, at, i, n, data;
-  unsigned tracks, instruments;
+  unsigned tracks, instruments, wavetables;
   const char *bad;
 
   if (length < HEADER) return "shorter than its header";
@@ -72,7 +92,7 @@ const char *hy_validate(const unsigned char *f, unsigned long length) {
   instruments = f[0x11];
   patterns = w16(f + 0x12);
   orders = w16(f + 0x14);
-  if (flags & ~3ul || f[0x0D] || f[0x19] & 0xE0 || w32(f + 0x1C) || w32(f + 0x3C)) return "reserved header byte is not zero";
+  if (flags & ~3ul || f[0x0D] || f[0x19] & 0xE0 || w32(f + 0x1C)) return "reserved header byte is not zero";
   if (!(period == 124 && block == 572) && !(period == 161 && block == 440)) return "unknown period or block length";
   if (f[0x0C] < 2 || f[0x0C] > 6 || f[0x0C] == 5) return "unknown target processor";
   if (!tracks || !instruments || !patterns || !orders) return "no tracks, instruments, patterns or order list";
@@ -103,6 +123,10 @@ const char *hy_validate(const unsigned char *f, unsigned long length) {
       if ((bad = bad_cell(f + data, instruments, orders)) != 0) return bad;
   }
 
+  if ((bad = bad_wavetables(f, length)) != 0) return bad;
+  at = w32(f + 0x3C);
+  wavetables = at ? f[at] : 0;
+
   at = w32(f + 0x2C);
   if (outside(at, instruments * 24ul, length)) return "instrument table outside the file";
   for (i = 0; i < instruments; i++, at += 24) {
@@ -112,6 +136,7 @@ const char *hy_validate(const unsigned char *f, unsigned long length) {
     if (f[at + 1]) return "reserved instrument byte is not zero";
     if (outside(patch, PATCH, length)) return "patch outside the file";
     if (kind < 3 && above(f + patch, hy_limits + kind * PATCH, PATCH)) return "patch byte above its limit";
+    if (kind == 1 && f[patch + 13] >= 5 + wavetables) return "wavetable that does not exist";
     if (kind) {
       if (w16(f + at + 2) || w32(f + at + 8) || size || start || loop) return "sample fields without a sample voice";
     } else if (size) { /* no sample yet is fine: it stays silent */

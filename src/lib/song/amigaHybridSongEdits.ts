@@ -3,10 +3,15 @@
  * patch and live in the bytes of the file only, so an edit writes the loaded file; saving, the next Play and the
  * keyboard's node read it there. The playing song gets it by the route of a patch edit.
  */
+import { create } from 'zustand';
 import {
-  hybridSongMax, hybridSongPeriod, withHybridSongValue, type HybridSongBlocks, type HybridSongParam,
+  HYBRID_WAVETABLES, hybridSongMax, hybridSongPeriod, withHybridSongValue, withHybridWaveValue,
+  type HybridSongBlocks, type HybridSongParam, type HybridWaveParam, type HybridWavetable,
 } from '@/engine/amigahybrid/amigaHybridParams';
-import { describeAmigaHybrid, getAmigaHybridWasm, readHybridBlock, withHybridSample, writeHybridBlock, type AmigaHybridWasmModule } from '@/lib/import/formats/amigaHybridWasm';
+import {
+  describeAmigaHybrid, getAmigaHybridWasm, readHybridBlock, readHybridWavetables, withHybridSample, withHybridWavetables, writeHybridBlock,
+  type AmigaHybridWasmModule,
+} from '@/lib/import/formats/amigaHybridWasm';
 import { markInstrumentEdited } from '@/lib/song/gridBaseline';
 import { useFormatStore } from '@stores/useFormatStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -80,4 +85,32 @@ export async function setHybridSongValue(def: HybridSongParam, value: number, no
     for (const { id, amigaHybrid } of instruments) if (amigaHybrid) updateInstrument(id, { amigaHybrid: { ...amigaHybrid, period } });
   }
   await stored;
+}
+
+/** What the wavetable editor shows, all from 0: the Frames, Harmonics and Harmonic Level knobs (and their MIDI routes) edit this place. */
+export const useHybridWaveSelection = create<{ table: number; frame: number; harmonic: number }>(() => ({ table: 0, frame: 0, harmonic: 0 }));
+
+/** Other wavetables for the song: `change` gets those of the file and gives the new list. The playing song opens the file again, so a held key starts anew. */
+export async function setHybridWavetables(change: (tables: HybridWavetable[]) => HybridWavetable[]): Promise<void> {
+  const m = await getAmigaHybridWasm();
+  const { amigaHybridFileData: played, uadeEditableFileData: saved } = useFormatStore.getState();
+  if (!played) return;
+  const before = readHybridWavetables(new Uint8Array(played));
+  const after = change(before).slice(0, HYBRID_WAVETABLES);
+  if (JSON.stringify(after) === JSON.stringify(before)) return;
+  const put = (file: ArrayBuffer): ArrayBuffer | null =>
+    (file.byteLength + after.length * 2056 > MAX_FILE ? null : withHybridWavetables(m, new Uint8Array(file), after)?.slice().buffer ?? null);
+  const file = put(played), copy = saved && put(saved);
+  if (!file || (saved && !copy)) {
+    notify.warning(after.length < before.length ? 'An instrument plays this wavetable: give it another wave first' : 'The player cannot take this wavetable');
+    return;
+  }
+  await takeEditedFile({ amigaHybridFileData: file, uadeEditableFileData: copy });
+}
+
+/** Set Frames, Harmonics or Harmonic Level of the selected wavetable; `normalized`: the value is 0 to 1 over its range (MIDI). */
+export function setHybridWaveValue(def: HybridWaveParam, value: number, normalized = false): Promise<void> {
+  const { table, frame, harmonic } = useHybridWaveSelection.getState();
+  const v = normalized ? def.min + Math.min(1, Math.max(0, value)) * (def.max - def.min) : value;
+  return setHybridWavetables((tables) => tables.map((t, i) => (i === table ? withHybridWaveValue(t, def.key, v, frame, harmonic) : t)));
 }

@@ -20,6 +20,8 @@ const LOOPS = [
 ] as const;
 /** The core's counters of unison (hy_core.s, ran_unison); the last three hold every sample of a unison voice once. */
 const UNISON = ['unisonOne', 'unisonTwo', 'unisonThree', 'unisonWidthOne', 'unisonWidthTwo', 'unisonWidthThree', 'unisonMono', 'unisonStereo', 'unisonDirect'] as const;
+/** The core's counters of wavetables and phase modulation (hy_waves.s, ran_waveModulator). */
+const WAVES = ['waveModulator', 'wavePhase', 'wavePhasePulse', 'waveMorph', 'waveMorphPhase', 'waveSecond'] as const;
 const EFFECTS = ['Delay 1', 'Delay 2', 'Reverb, half rate', 'Chorus'] as const;
 const CONTROL = ['control', 'controlFilter', 'controlMoving', 'controlFilterMoving'] as const;
 
@@ -47,6 +49,7 @@ export function hybridCyclesPerSample(counts: readonly number[]): number | null 
   EFFECTS.forEach((name, i) => { cycles += effects[i] * sum(name); });
   CONTROL.forEach((name, i) => { cycles += control[i] * guesses[name].cycles; });
   UNISON.forEach((name, i) => { cycles += unison[i] * loop(name); });
+  WAVES.forEach((name, i) => { cycles += counts[41 + i] * loop(name); });
   const [oneSide, twoSides, direct] = unison.slice(6);
   cycles += (oneSide + twoSides + direct) * guesses.unison.cycles + twoSides * guesses.unisonSides.cycles;
   // The acid counter holds both ladders: what the oversampled one costs more.
@@ -64,7 +67,7 @@ export function hybridLoadPercent(counts: readonly number[]): number | null {
   return cycles === null ? null : (100 * cycles * PAULA_HZ) / (CLOCK * period);
 }
 
-const RATE = 48000, WINDOW = RATE / 2, COUNTS = 41, SETTLED = 20;
+const RATE = 48000, WINDOW = RATE / 2, COUNTS = 47, SETTLED = 20;
 
 /** Does any half second of the song need more than the whole processor, as the meter would show it? It plays the song to the end, silent. */
 export async function hybridOverloads(file: Uint8Array): Promise<boolean> {

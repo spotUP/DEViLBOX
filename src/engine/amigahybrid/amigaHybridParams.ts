@@ -21,9 +21,9 @@ export interface AmigaHybridConfig {
 }
 
 export type HybridGroup = 'voice' | 'sample' | 'oscillator1' | 'oscillator2' | 'acid' | 'pitch' | 'amplitude' | 'filter' | 'filterEnvelope'
-  | 'drive' | 'lfo' | 'sends' | 'unison';
+  | 'drive' | 'lfo' | 'sends' | 'unison' | 'phaseModulation' | 'wavetable';
 
-type Unit = 'percent' | 'signedPercent' | 'pan' | 'semitones' | 'fine' | 'time' | 'cutoff' | 'acidCutoff' | 'lfoRate' | 'drive' | 'note' | 'lfoPitch' | 'width' | 'count' | 'cents';
+type Unit = 'percent' | 'signedPercent' | 'pan' | 'semitones' | 'fine' | 'time' | 'cutoff' | 'acidCutoff' | 'lfoRate' | 'drive' | 'note' | 'lfoPitch' | 'width' | 'count' | 'cents' | 'cycles' | 'position' | 'signedPosition' | 'halfPosition';
 
 export interface HybridParam {
   /** Byte in the patch. */
@@ -49,6 +49,10 @@ const choice = (offset: number, key: string, label: string, group: HybridGroup, 
   ({ offset, key, label, group, min: 0, max: options.length - 1, def: 0, unit: 'percent', options });
 const onOff = (offset: number, bit: number, key: string, label: string, group: HybridGroup): HybridParam =>
   ({ offset, bit, key, label, group, min: 0, max: 1, def: 0, unit: 'percent' });
+
+/** Oscillator 1 Wave from this value on plays a wavetable of the song; a song has 8 at most. */
+export const HYBRID_FIRST_WAVETABLE = 5;
+export const HYBRID_WAVETABLES = 8;
 
 const COMMON: readonly HybridParam[] = [
   knob(0, 'volume', 'Volume', 'voice', 'percent', 255),
@@ -95,13 +99,17 @@ export const HYBRID_PARAMS: Readonly<Record<HybridKind, readonly HybridParam[]>>
   ],
   1: [
     ...COMMON,
-    choice(13, 'oscillator1Wave', 'Wave', 'oscillator1', ['Saw', 'Pulse', 'Triangle', 'Sine', 'Noise']),
+    choice(13, 'oscillator1Wave', 'Wave', 'oscillator1', ['Saw', 'Pulse', 'Triangle', 'Sine', 'Noise', ...Array.from({ length: HYBRID_WAVETABLES }, (_, i) => `Wavetable ${i + 1}`)]),
     knob(14, 'pulseWidth', 'Pulse Width', 'oscillator1', 'width', 128),
+    knob(41, 'wavePosition', 'Position', 'wavetable', 'position'),
+    signed(42, 'wavePositionEnvelope', 'Position Envelope Amount', 'wavetable', 'signedPosition'),
+    knob(43, 'wavePositionLfo', 'Position Low Frequency Oscillator Amount', 'wavetable', 'halfPosition'),
     onOff(12, 0, 'oscillator2On', 'Oscillator 2', 'oscillator2'),
     choice(15, 'oscillator2Wave', 'Wave', 'oscillator2', ['Saw', 'Square', 'Triangle', 'Sine', 'Noise']),
     signed(16, 'oscillator2Pitch', 'Pitch', 'oscillator2', 'semitones'),
     signed(17, 'oscillator2Detune', 'Detune', 'oscillator2', 'fine'),
     knob(18, 'oscillator2Level', 'Level', 'oscillator2', 'percent', 255),
+    knob(40, 'phaseModulation', 'Phase Modulation Amount', 'phaseModulation', 'cycles'),
     { ...knob(37, 'unisonVoices', 'Unison Voices', 'unison', 'count', 1, 7), min: 1 },
     knob(38, 'unisonDetune', 'Unison Detune', 'unison', 'cents', 0, 100),
     knob(39, 'unisonSpread', 'Unison Spread', 'unison'),
@@ -154,6 +162,74 @@ export function hybridUnison(voices: number, detune: number, spread: number): Ar
   return voices % 2 ? [...out, { cents: 0, place: 0 }] : out;
 }
 
+/** Why unison plays one voice with this patch (hy_core.s, thoughts/spot/softsynth-waves/CONTROLS.md); '' when it plays all. */
+export function hybridUnisonOff(params: readonly number[]): string {
+  const wave = params[13] ?? 0;
+  const reason = wave >= HYBRID_FIRST_WAVETABLE ? 'a wavetable' : wave === 4 ? 'noise' : (params[40] ?? 0) > 0 && (params[12] ?? 0) & 1 ? 'phase modulation' : '';
+  return reason && `Unison plays one voice with ${reason}. The values stay in the patch.`;
+}
+
+/* ---- the wavetables of a song (amiga-hybrid/core/hy_waves.s, block at header 0x3C) ---- */
+
+/** One wavetable: `frames` x 2^`power` harmonic levels, frame after frame. A level: 255 full, 16 less is half, 0 off. */
+export interface HybridWavetable { frames: number; power: number; levels: number[] }
+
+export interface HybridWaveParam { key: string; label: string; min: number; max: number; def: number; options?: readonly string[] }
+/** The stored values of a wavetable. Frames x harmonics is 2048 at most. */
+export const HYBRID_WAVE_PARAMS: readonly HybridWaveParam[] = [
+  { key: 'wavetableFrames', label: 'Frames', min: 2, max: 64, def: 16 },
+  { key: 'wavetableHarmonics', label: 'Harmonics', min: 0, max: 7, def: 7, options: [1, 2, 4, 8, 16, 32, 64, 128].map(String) },
+  { key: 'wavetableHarmonicLevel', label: 'Harmonic Level', min: 0, max: 255, def: 0 },
+];
+export const hybridWaveParam = (key: string): HybridWaveParam | undefined => HYBRID_WAVE_PARAMS.find((p) => p.key === key);
+const MOST_LEVELS = 2048;
+
+/** Amplitude of a level byte. */
+export const hybridHarmonicLevel = (byte: number): number => (byte ? 2 ** ((byte - 255) / 16) : 0);
+export const hybridLevelText = (byte: number): string => (byte ? `${(((byte - 255) * 6.0206) / 16).toFixed(1)} dB` : 'Off');
+
+/** The table with one stored value set: `frame` and `harmonic` (from 0) say which level. New frames copy the last one, new harmonics are off. */
+export function withHybridWaveValue(table: HybridWavetable, key: string, value: number, frame = 0, harmonic = 0): HybridWavetable {
+  const def = hybridWaveParam(key);
+  if (!def) return table;
+  const v = Math.min(def.max, Math.max(def.min, Math.round(value)));
+  const width = 1 << table.power;
+  const rows = Array.from({ length: table.frames }, (_, f) => table.levels.slice(f * width, (f + 1) * width));
+  if (key === 'wavetableFrames') {
+    const frames = Math.min(v, MOST_LEVELS >> table.power);
+    return { ...table, frames, levels: Array.from({ length: frames }, (_, f) => rows[Math.min(f, rows.length - 1)]).flat() };
+  }
+  if (key === 'wavetableHarmonics') {
+    let power = v;
+    while (table.frames << power > MOST_LEVELS) power--;
+    return { ...table, power, levels: rows.flatMap((row) => Array.from({ length: 1 << power }, (_, h) => row[h] ?? 0)) };
+  }
+  const at = Math.min(table.frames - 1, Math.max(0, frame)) * width + Math.min(width - 1, Math.max(0, harmonic));
+  return { ...table, levels: table.levels.map((level, i) => (i === at ? v : level)) };
+}
+export const hybridWaveValue = (table: HybridWavetable, key: string, frame = 0, harmonic = 0): number =>
+  (key === 'wavetableFrames' ? table.frames : key === 'wavetableHarmonics' ? table.power : table.levels[frame * (1 << table.power) + harmonic] ?? 0);
+
+/** Level bytes of amplitudes: the loudest harmonic of each frame is 255 (the player brings every frame to the same peak anyway). */
+const levelBytes = (rows: number[][]): number[] => rows.flatMap((row) => {
+  const top = Math.max(...row);
+  return row.map((a) => (a > 0 && top > 0 ? Math.max(0, Math.round(255 + 16 * Math.log2(a / top))) : 0));
+});
+const steps = (from: number, to: number, count: number): number[] => Array.from({ length: count }, (_, i) => from + ((to - from) * i) / (count - 1));
+const harmonics = (count: number): number[] => Array.from({ length: count }, (_, i) => i + 1);
+const PIPES = [1, 2, 3, 4, 6, 8, 10, 12, 16];
+
+/** The starter wavetables, our own formulas (thoughts/spot/softsynth-waves/tests/rig.py, STARTER). */
+export const HYBRID_WAVE_GENERATORS: ReadonlyArray<{ label: string; make: () => HybridWavetable }> = [
+  { label: 'Saw To Square', make: () => ({ frames: 16, power: 7, levels: levelBytes(steps(0, 1, 16).map((t) => harmonics(128).map((n) => (n % 2 ? 1 : 1 - t) / n))) }) },
+  { label: 'Growing Harmonics', make: () => ({ frames: 16, power: 7, levels: levelBytes(steps(0, 7, 16).map((e) => harmonics(128).map((n) => (e ? 1 / n / (1 + (n / 2 ** e) ** 6) : n === 1 ? 1 : 0)))) }) },
+  { label: 'Formant Sweep', make: () => ({ frames: 16, power: 7, levels: levelBytes(steps(1, Math.log2(48), 16).map((c) => harmonics(128).map((n) => 0.35 / n + Math.exp(-((Math.log2(n / 2 ** c) / 0.33) ** 2)) / n ** 0.5))) }) },
+  { label: 'Organ Drawbars', make: () => ({ frames: 16, power: 4, levels: levelBytes(steps(0, 8, 16).map((t) => harmonics(16).map((n) => {
+    const i = PIPES.indexOf(n);
+    return i < 0 ? 0 : Math.min(1, Math.max(0, t - i + 1)) * 0.85 ** i;
+  }))) }) },
+];
+
 /* ---- the player's laws (tools/amiga-hybrid-tables.py) ---- */
 
 const PAULA_HZ = 3546895;
@@ -204,6 +280,10 @@ export function hybridValueText(def: HybridParam, value: number, period: number)
     case 'lfoPitch': return `${(v / 64).toFixed(2)} st`;
     case 'count': return String(v);
     case 'cents': return `${v} cents`;
+    case 'cycles': return `${(v / 128).toFixed(2)} cycles`;
+    case 'position': return `${Math.round((v / 255) * 100)}%`;
+    case 'signedPosition': return plus(v, `${Math.round((v / 128) * 100)}%`);
+    case 'halfPosition': return `${Math.round((v / 512) * 100)}%`;
     case 'width': return `${Math.round((v / 256) * 100)}%`;
     default: return percent;
   }

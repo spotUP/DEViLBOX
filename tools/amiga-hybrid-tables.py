@@ -101,7 +101,7 @@ UNISON_PAIRS = (1,), (1, .38), (1, .57, .18)
 UNISON_PHASES = (31, 23, 29), (12, 23, 29), (21, 22, 29), (25, 26, 29), (20, 17, 28), (23, 23, 29)
 LIMITS = (
     limits(48, range(28), {12: 7, 13: 96, 14: 2, 25: 3})  # sample voice
-    + limits(48, range(40), {12: 7, 13: 4, 15: 4, 20: 2, 31: 3, 37: 7, 38: UNISON_CENTS})  # subtractive voice
+    + limits(48, range(44), {12: 7, 13: 12, 15: 4, 20: 2, 31: 3, 37: 7, 38: UNISON_CENTS})  # subtractive voice; waves 5 to 12 are the wavetables of the song
     + limits(48, range(22), {12: 1, 21: 1})  # acid voice
     + limits(32, (0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17), {})  # effect block
 )

@@ -6,13 +6,13 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { installWasmNodeFetches } from '@lib/import/__tests__/helpers/dwNodeFetch';
 import {
-  HYBRID_SONG_PARAMS, hybridSongMax, hybridSongParam, hybridSongValue, withHybridSongValue, type AmigaHybridConfig, type HybridSongBlocks,
+  HYBRID_SONG_PARAMS, HYBRID_WAVE_GENERATORS, HYBRID_WAVE_PARAMS, hybridWaveValue, hybridSongMax, hybridSongParam, hybridSongValue, withHybridSongValue, type AmigaHybridConfig, type HybridSongBlocks,
 } from '@/engine/amigahybrid/amigaHybridParams';
 import { AmigaHybridEngine } from '@/engine/amigahybrid/AmigaHybridEngine';
 import { AmigaHybridKeyEngine } from '@/engine/amigahybrid/AmigaHybridKeyEngine';
 import { AmigaHybridControls } from '@components/instruments/controls/AmigaHybridControls';
 import { hybridSamplePlot, hybridSongPlots } from '@components/instruments/curves/amigaHybridCurves';
-import { describeAmigaHybrid, getAmigaHybridWasm, readHybridSample, writeHybridBlock, type AmigaHybridWasmModule } from '@/lib/import/formats/amigaHybridWasm';
+import { describeAmigaHybrid, getAmigaHybridWasm, readHybridSample, readHybridWavetables, writeHybridBlock, type AmigaHybridWasmModule } from '@/lib/import/formats/amigaHybridWasm';
 import { parseAmigaHybridFile } from '@/lib/import/formats/AmigaHybridParser';
 import { exportAmigaHybrid } from '@/lib/export/AmigaHybridExporter';
 import { readHybridSong, setHybridSongValue } from '@/lib/song/amigaHybridSongEdits';
@@ -110,6 +110,42 @@ describe('the song controls', () => {
     }
     expect(Buffer.from(useFormatStore.getState().uadeEditableFileData!).equals(Buffer.from(file())), 'play and save hold the same').toBe(true);
   });
+
+  it('the wavetable editor: every control is on the panel, the values have a MIDI route, and the edit reaches the playing song and the saved file', async () => {
+    replayer.song = await open(SONG);
+    const swapModule = vi.fn<(song: ArrayBuffer) => void>();
+    vi.spyOn(AmigaHybridEngine, 'hasInstance').mockReturnValue(true);
+    vi.spyOn(AmigaHybridEngine, 'getInstance').mockReturnValue({ swapModule } as unknown as AmigaHybridEngine);
+    useTransportStore.setState({ isPlaying: true });
+    const tables = () => readHybridWavetables(new Uint8Array(file()));
+    const config = useInstrumentStore.getState().instruments[0].amigaHybrid!;
+    const { container, getByText, getAllByText } = render(<AmigaHybridControls config={config} onChange={() => {}} />);
+    await waitFor(() => expect(getByText('Add Wavetable')).toBeTruthy());
+    expect(container.textContent).toContain('This song has no wavetables');
+    fireEvent.click(getByText('Add Wavetable'));
+    await waitFor(() => expect(container.querySelector('[data-knob="amigaHybrid.wavetableFrames"]')).toBeTruthy(), { timeout: 20000 });
+    expect(tables()).toEqual([HYBRID_WAVE_GENERATORS[0].make()]);
+    for (const label of ['Wavetable', 'Frame', 'Harmonic', 'Remove Last Wavetable', ...HYBRID_WAVE_PARAMS.map((d) => d.label), ...HYBRID_WAVE_GENERATORS.map((g) => g.label)]) {
+      expect(getAllByText(label).length, label).toBeGreaterThan(0);
+    }
+    fireEvent.click(getByText('Organ Drawbars'));
+    await vi.waitFor(() => expect(tables()).toEqual([HYBRID_WAVE_GENERATORS[3].make()]));
+    fireEvent.click(container.querySelector('[data-knob="amigaHybrid.wavetableHarmonicLevel"]')!); // the knob of this test gives the lowest value
+    await vi.waitFor(() => expect(tables()[0].levels[0]).toBe(0));
+    // [key, MIDI value, what the wavetable holds then]; 64 frames leave room for 32 harmonics
+    const routes = [['wavetableFrames', 0, 2], ['wavetableFrames', 1, 64], ['wavetableHarmonics', 0, 0], ['wavetableHarmonics', 1, 5], ['wavetableHarmonicLevel', 1, 255], ['wavetableHarmonicLevel', 0, 0]] as const;
+    expect([...new Set(routes.map(([key]) => key))]).toEqual(HYBRID_WAVE_PARAMS.map((d) => d.key));
+    for (const [key, n, want] of routes) {
+      routeParameterToEngine(`amigaHybrid.${key}`, n);
+      await vi.waitFor(() => expect(hybridWaveValue(tables()[0], key), `${key} at ${n}`).toBe(want));
+    }
+    expect(() => describeAmigaHybrid(m, new Uint8Array(file()))).not.toThrow();
+    expect(Buffer.from(useFormatStore.getState().uadeEditableFileData!).equals(Buffer.from(file())), 'play and save hold the same').toBe(true);
+    await vi.waitFor(() => expect(readHybridWavetables(new Uint8Array(swapModule.mock.calls.at(-1)![0]))).toEqual(tables()), { timeout: 20000 });
+    fireEvent.click(getByText('Remove Last Wavetable'));
+    await vi.waitFor(() => expect(tables()).toEqual([]));
+    expect(container.textContent).toContain('This song has no wavetables');
+  }, 60000);
 
   it('two knobs moved at once both land', async () => {
     await open(EFFECTS);

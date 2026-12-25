@@ -9,7 +9,7 @@
  * per-parameter as needed.
  */
 
-import { hybridParam, hybridSongParam, withHybridValue } from '@/engine/amigahybrid/amigaHybridParams';
+import { hybridParam, hybridSongParam, hybridWaveParam, withHybridValue } from '@/engine/amigahybrid/amigaHybridParams';
 import { useInstrumentStore } from '../../stores/useInstrumentStore';
 import { modulatorsOf, turnMacroParameter } from '../../stores/instrumentModulators';
 import { MACRO_PREFIX, macroParameter, type MacroSource } from '../../types/instrument/modulators';
@@ -525,6 +525,11 @@ function routeAmigaHybridKnob(key: string, normalized: number, instrumentId?: nu
   if (songDef) {
     // On demand: the song edits import the instrument store, which imports this file.
     import('@/lib/song/amigaHybridSongEdits').then((m) => m.setHybridSongValue(songDef, normalized, true)).catch((err: unknown) => console.error('[parameterRouter] Amiga Hybrid song edit failed:', err));
+    return;
+  }
+  const waveDef = hybridWaveParam(key);
+  if (waveDef) {
+    import('@/lib/song/amigaHybridSongEdits').then((m) => m.setHybridWaveValue(waveDef, normalized, true)).catch((err: unknown) => console.error('[parameterRouter] Amiga Hybrid wavetable edit failed:', err));
     return;
   }
   const store = useInstrumentStore.getState();

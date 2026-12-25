@@ -24,7 +24,7 @@ const BLOCK = 572, SLICE = 32;
 const MIX_RATE = 3546895 / 124;
 const GUARD = 0x55;
 /** Offsets in hy_core.s: hs_voices, and the voice record hv_*. */
-const VOICES = 0x720, VOICE_SIZE = 260;
+const VOICES = 0x7c0, VOICE_SIZE = 268;
 const HV = { on: 0, gainl: 4, step: 28, step2: 36, amp: 48, width: 92, ladder: 100, ladderStep: 104, ladderDrive: 112, filterNext: 124 };
 /** The loop statistics of the public state, from offset 8. */
 const LOOPS = ['directPlain', 'directInterpolated', 'sourcePlain', 'sourceInterpolated', 'sourceOneOscillator', 'sourceTwoOscillators',
@@ -1071,7 +1071,7 @@ describe.skipIf(!TOOLS)('Amiga hybrid core: song layer', () => {
     const cutoff = SYNTH.wave1 + 8; // byte 21 of the subtractive patch
     const swept = line(SYNTH_VOICE, [[49, 1, 0, 0x100000 | cutoff << 8 | 100], [0, 0, 0, 0x110000 | cutoff << 8 | 0xc0], [0, 1]], 9);
     expect(swept.map((v) => v.patch[cutoff])).toEqual([100, 100, 100, 100, 36, 0, 0, 0, 255]);
-    expect(line(SYNTH_VOICE, [[49, 1, 0, 0x100dff]], 1)[0].patch[13]).toBe(4); // wave
+    expect(line(SYNTH_VOICE, [[49, 1, 0, 0x100dff]], 1)[0].patch[13]).toBe(12); // wave, the last wavetable
     expect(line(SYNTH_VOICE, [[49, 1, 0, 0x1030ff]], 1)[0].patch).toEqual(line(SYNTH_VOICE, [[49, 1]], 1)[0].patch); // no such number
     const { states, ram } = play(scored([SYNTH_VOICE], { patterns: [[[[0, 0, 0, 0x109040]]]] }), 1, 1);
     expect(states[0].effects[16]).toBe(0x40);
@@ -1596,14 +1596,14 @@ describe.skipIf(!existsSync('/usr/bin/cc'))('Amiga hybrid song validator', () =>
   });
 
   it('rejects nonzero reserved bytes', () => {
-    for (const at of [0x06, 0x0d, 0x19, 0x1c, 0x3f, PLACE.patterns + 7, 0x201, PLACE.effects + 3, PLACE.effects + 31])
+    for (const at of [0x06, 0x0d, 0x19, 0x1c, PLACE.patterns + 7, 0x201, PLACE.effects + 3, PLACE.effects + 31])
       expect(verdict(with8(at, 0x80)), String(at)).toMatch(/reserved/);
-    for (const at of [0x2000 + 28, 0x2030 + 40, 0x2060 + 22]) expect(verdict(with8(at, 1))).toBe('patch byte above its limit');
+    for (const at of [0x2000 + 28, 0x2030 + 44, 0x2060 + 22]) expect(verdict(with8(at, 1))).toBe('patch byte above its limit');
   });
 
   it('rejects a wave the voice does not have', () => {
     const [synth, acid] = [0x2030 + SYNTH.wave1, 0x2060 + ACID.wave];
-    expect([verdict(with8(synth, 4)), verdict(with8(synth, 5))]).toEqual(['ok', 'patch byte above its limit']);
+    expect([verdict(with8(synth, 4)), verdict(with8(synth, 13))]).toEqual(['ok', 'patch byte above its limit']); // 5 to 12 are wavetables: amigaHybridWaves.test.ts
     expect([verdict(with8(acid, 1)), verdict(with8(acid, 2))]).toEqual(['ok', 'patch byte above its limit']);
     const switches = 0x2060 + ACID.oversampling;
     expect([verdict(with8(switches, 1)), verdict(with8(switches, 2))]).toEqual(['ok', 'patch byte above its limit']);

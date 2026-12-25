@@ -84,7 +84,7 @@ A byte with bits holds several switches: write all of them at once.
 - 0C bit 0: Oscillator 2 (oscillator 2)
 - 0C bit 1: Filter (filter)
 - 0C bit 2: Drive (drive)
-- 0D: Wave (oscillator 1): 0 Saw, 1 Pulse, 2 Triangle, 3 Sine, 4 Noise
+- 0D: Wave (oscillator 1): 0 Saw, 1 Pulse, 2 Triangle, 3 Sine, 4 Noise, 5 Wavetable 1, 6 Wavetable 2, 7 Wavetable 3, 8 Wavetable 4, 9 Wavetable 5, 10 Wavetable 6, 11 Wavetable 7, 12 Wavetable 8
 - 0E: Pulse Width (oscillator 1)
 - 0F: Wave (oscillator 2): 0 Saw, 1 Square, 2 Triangle, 3 Sine, 4 Noise
 - 10: Pitch (oscillator 2)
@@ -111,6 +111,10 @@ A byte with bits holds several switches: write all of them at once.
 - 25: Unison Voices (unison)
 - 26: Unison Detune (unison)
 - 27: Unison Spread (unison)
+- 28: Phase Modulation Amount (phase modulation)
+- 29: Position (wavetable)
+- 2A: Position Envelope Amount (wavetable)
+- 2B: Position Low Frequency Oscillator Amount (wavetable)
 
 ### Acid instrument
 

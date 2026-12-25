@@ -162,6 +162,34 @@ describe('the panel', () => {
     expect(strokes.some((s) => !before.has(s))).toBe(true);
   });
 
+  it('says when unison plays one voice, and keeps its knobs', () => {
+    const shown = (bytes: Record<number, number>): string => {
+      const config = patch(1);
+      config.params[13] = 0;
+      config.params[40] = 0;
+      for (const [at, v] of Object.entries(bytes)) config.params[Number(at)] = v;
+      const { container, unmount } = render(<AmigaHybridControls config={config} onChange={() => {}} />);
+      expect(container.querySelectorAll('[data-knob^="amigaHybrid.unison"]').length).toBe(3);
+      const text = container.textContent ?? '';
+      unmount();
+      return /Unison plays one voice with ([a-z ]+)\./.exec(text)?.[1] ?? '';
+    };
+    expect(shown({})).toBe('');
+    expect(shown({ 13: 5 })).toBe('a wavetable');
+    expect(shown({ 13: 4 })).toBe('noise');
+    expect(shown({ 40: 1, 12: 1 })).toBe('phase modulation');
+    expect(shown({ 40: 200, 12: 0 })).toBe(''); // oscillator 2 off: no phase modulation
+  });
+
+  it('names a wavetable the song does not have', () => {
+    const config = patch(1);
+    const { container, rerender } = render(<AmigaHybridControls config={config} onChange={() => {}} />);
+    expect(container.textContent).not.toContain('is not in this song');
+    config.params[13] = 7;
+    rerender(<AmigaHybridControls config={{ ...config }} onChange={() => {}} />);
+    expect(container.textContent).toContain('Wavetable 3 is not in this song');
+  });
+
   it('opens for an instrument with a patch', () => {
     expect(getEditorMode({ synthType: 'AmigaHybridSynth', amigaHybrid: patch(0) })).toBe('amigahybrid');
     expect(getEditorMode({ synthType: 'AmigaHybridSynth' })).toBe('wasm-info');

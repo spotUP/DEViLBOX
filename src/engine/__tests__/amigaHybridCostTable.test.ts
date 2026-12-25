@@ -113,14 +113,15 @@ describe('Amiga hybrid cost table', () => {
   const target = (op: string) => op.replace(/ \.\w*?(?:_?(high|low)\d?)?$/, (_, l?: string) => ` .${l ?? 'loop'}`);
 
   it('the core runs exactly the listed loops', () => {
-    const core = readFileSync(resolve(ROOT, 'amiga-hybrid/core/hy_core.s'), 'utf8');
+    const core = ['hy_core.s', 'hy_waves.s'].map((f) => readFileSync(resolve(ROOT, 'amiga-hybrid/core', f), 'utf8')).join('\n');
     const parts = core.split(/^; cost table: /m).slice(1);
     expect(parts.map((p) => p.split('\n')[0]).sort()).toEqual(['acid', 'acidTwice', 'chorusTaps', 'chorusWrite', 'clearFour', 'clearSend', 'delay', 'directInterpolated',
       'directInterpolatedMono', 'directPlain', 'directPlainMono', 'postDrive', 'postDriveMono', 'postFilter',
       'postFilterBand', 'postFilterBandDrive', 'postFilterDrive', 'postFilterHigh', 'postFilterHighDrive', 'postGain', 'postGainMono',
       'reverbAllpass', 'reverbComb', 'reverbInput', 'sendLoop', 'sourceInterpolated',
       'sourceOneOscillator', 'sourcePlain', 'sourcePulse', 'sourceTwoOscillators',
-      'unisonDirect', 'unisonMono', 'unisonOne', 'unisonStereo', 'unisonThree', 'unisonTwo', 'unisonWidthOne', 'unisonWidthThree', 'unisonWidthTwo']);
+      'unisonDirect', 'unisonMono', 'unisonOne', 'unisonStereo', 'unisonThree', 'unisonTwo', 'unisonWidthOne', 'unisonWidthThree', 'unisonWidthTwo',
+      'waveBuild', 'waveModulator', 'waveMorph', 'waveMorphPhase', 'wavePhase', 'wavePhasePulse', 'waveSecond']);
     /** The second gain of a stereo loop, which its mono form does not have. */
     const second = /^(move\.w d\d,d[04]|muls\.w (2|10)\(a5\),d\d|add\.l d[04],\(a2\)\+)$/;
     let mono = 0;
