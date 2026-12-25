@@ -17,8 +17,19 @@
 #include "helm_plugin.h"
 #include "helm_editor.h"
 
+// Helm queues every value until the next audio block. This module runs no audio, so the bridge empties the queues.
+class UiHelmPlugin : public HelmPlugin
+{
+public:
+    void applyQueuedChanges()
+    {
+        processControlChanges();
+        processModulationChanges();
+    }
+};
+
 static float g_scale = 1.0f;
-static HelmPlugin* g_processor = nullptr;
+static UiHelmPlugin* g_processor = nullptr;
 static juce::AudioProcessorEditor* g_editor = nullptr;
 static juce::Image* g_framebuffer = nullptr;
 static int g_fbWidth  = 992;
@@ -52,7 +63,7 @@ static void helm_ui_init_common(float scale)
 
     juce::MessageManager::getInstance();
 
-    g_processor = new HelmPlugin();
+    g_processor = new UiHelmPlugin();
 
     // Attach parameter forwarder
     g_paramForwarder = new ParamForwarder();
@@ -68,7 +79,8 @@ static void helm_ui_init_common(float scale)
                params[i]->getName(128).toRawUTF8());
     }
 
-    g_editor = g_processor->createEditor();
+    // Helm finds its editor through getActiveEditor(), which a bare createEditor() leaves empty.
+    g_editor = g_processor->createEditorIfNeeded();
     juce_wasm_dispatch_messages();
 
     if (g_editor)
@@ -99,6 +111,7 @@ void helm_ui_tick()
 {
     if (!g_editor || !g_framebuffer) return;
     juce_wasm_dispatch_messages();
+    g_processor->applyQueuedChanges();
     juce::Graphics g(*g_framebuffer);
     g.fillAll(juce::Colours::black);
     if (g_scale != 1.0f)
@@ -179,7 +192,10 @@ EMSCRIPTEN_KEEPALIVE void helm_ui_set_param(int idx, float val)
     if (!g_processor) return;
     auto& params = g_processor->getParameters();
     if (idx >= 0 && idx < params.size())
+    {
         params[idx]->setValue(val);
+        g_processor->applyQueuedChanges();
+    }
 }
 
 EMSCRIPTEN_KEEPALIVE float helm_ui_get_param(int idx)
