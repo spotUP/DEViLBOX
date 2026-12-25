@@ -130,6 +130,8 @@
     "controlFilter": { "cycles": 18, "what": "The same for a voice with filter whose cutoff moves in every slice: the coefficients (about 2.7) and four runs of the loop (about 6.3), counted from the instructions 2026-12-24. An acid voice (about 12) and a filter at rest (about 13) are counted with it, so too high; estimate until step 2" },
     "controlMoving": { "cycles": 10, "what": "The same for a subtractive voice whose pitch moves in every slice (LFO to pitch, glide, pitch envelope), without filter; decided 2026-12-24, estimate until step 2" },
     "controlFilterMoving": { "cycles": 21, "what": "The same with filter; estimate until step 2" },
+    "unison": { "cycles": 8, "what": "Control work of one unison voice in every slice, 68060: gains, both sides, about 250 cycles per 32 samples, counted from the instructions 2026-12-25; estimate until step 2" },
+    "unisonSides": { "cycles": 3, "what": "The same for the second run of the post loop when a voice with a spread has a filter, drive or a send; estimate until step 2" },
     "tick": { "cycles": 4, "what": "Song tick, interrupt entry, buffer swap, 68060" },
     "chipRam": { "cycles": 28, "what": "Bus wait of one chip RAM longword per sample, 50 MHz" }
   },
@@ -215,6 +217,201 @@
         { "op": "bne.s .loop", "class": "branchBack" }
       ],
       "total": { "68060": 16, "68040": 41, "68030": 87, "68020": 89 }
+    },
+    "unisonOne": {
+      "name": "Unison: 1 oscillator of one side",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a0,d3.l*2),d6", "class": "loadIndexed" },
+        { "op": "move.l d0,d3", "class": "move" },
+        { "op": "lsr.l d7,d3", "class": "shiftReg" },
+        { "op": "add.l a2,d0", "class": "alu" },
+        { "op": "move.w d6,(a1)+", "class": "store" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 6, "68040": 12, "68030": 31, "68020": 33 }
+    },
+    "unisonWidthOne": {
+      "name": "Unison, pulse: 1 oscillator of one side, second read",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a0,d3.l*2),d6", "class": "loadIndexed" },
+        { "op": "add.l a2,d0", "class": "alu" },
+        { "op": "move.l d0,d3", "class": "move" },
+        { "op": "lsr.l d7,d3", "class": "shiftReg" },
+        { "op": "movea.w d6,a6", "class": "move" },
+        { "op": "suba.w (a1),a6", "class": "aluLoad" },
+        { "op": "move.l a6,d6", "class": "move" },
+        { "op": "asr.l #1,d6", "class": "asr" },
+        { "op": "move.w d6,(a1)+", "class": "store" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 10, "68040": 17, "68030": 44, "68020": 49 }
+    },
+    "unisonTwo": {
+      "name": "Unison: 2 oscillators of one side",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a0,d3.l*2),d6", "class": "loadIndexed" },
+        { "op": "add.w (a0,d4.l*2),d6", "class": "aluLoadIndexed" },
+        { "op": "add.l a2,d0", "class": "alu" },
+        { "op": "move.l d0,d3", "class": "move" },
+        { "op": "lsr.l d7,d3", "class": "shiftReg" },
+        { "op": "add.l a3,d1", "class": "alu" },
+        { "op": "move.l d1,d4", "class": "move" },
+        { "op": "lsr.l d7,d4", "class": "shiftReg" },
+        { "op": "move.w d6,(a1)+", "class": "store" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 10, "68040": 20, "68030": 49, "68020": 52 }
+    },
+    "unisonWidthTwo": {
+      "name": "Unison, pulse: 2 oscillators of one side, second read",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a0,d3.l*2),d6", "class": "loadIndexed" },
+        { "op": "add.w (a0,d4.l*2),d6", "class": "aluLoadIndexed" },
+        { "op": "add.l a2,d0", "class": "alu" },
+        { "op": "move.l d0,d3", "class": "move" },
+        { "op": "lsr.l d7,d3", "class": "shiftReg" },
+        { "op": "add.l a3,d1", "class": "alu" },
+        { "op": "move.l d1,d4", "class": "move" },
+        { "op": "lsr.l d7,d4", "class": "shiftReg" },
+        { "op": "movea.w d6,a6", "class": "move" },
+        { "op": "suba.w (a1),a6", "class": "aluLoad" },
+        { "op": "move.l a6,d6", "class": "move" },
+        { "op": "asr.l #1,d6", "class": "asr" },
+        { "op": "move.w d6,(a1)+", "class": "store" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 14, "68040": 25, "68030": 62, "68020": 68 }
+    },
+    "unisonThree": {
+      "name": "Unison: 3 oscillators of one side",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a0,d3.l*2),d6", "class": "loadIndexed" },
+        { "op": "add.w (a0,d4.l*2),d6", "class": "aluLoadIndexed" },
+        { "op": "add.w (a0,d5.l*2),d6", "class": "aluLoadIndexed" },
+        { "op": "add.l a2,d0", "class": "alu" },
+        { "op": "move.l d0,d3", "class": "move" },
+        { "op": "lsr.l d7,d3", "class": "shiftReg" },
+        { "op": "add.l a3,d1", "class": "alu" },
+        { "op": "move.l d1,d4", "class": "move" },
+        { "op": "lsr.l d7,d4", "class": "shiftReg" },
+        { "op": "add.l a5,d2", "class": "alu" },
+        { "op": "move.l d2,d5", "class": "move" },
+        { "op": "lsr.l d7,d5", "class": "shiftReg" },
+        { "op": "move.w d6,(a1)+", "class": "store" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 14, "68040": 28, "68030": 67, "68020": 71 }
+    },
+    "unisonWidthThree": {
+      "name": "Unison, pulse: 3 oscillators of one side, second read",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a0,d3.l*2),d6", "class": "loadIndexed" },
+        { "op": "add.w (a0,d4.l*2),d6", "class": "aluLoadIndexed" },
+        { "op": "add.w (a0,d5.l*2),d6", "class": "aluLoadIndexed" },
+        { "op": "add.l a2,d0", "class": "alu" },
+        { "op": "move.l d0,d3", "class": "move" },
+        { "op": "lsr.l d7,d3", "class": "shiftReg" },
+        { "op": "add.l a3,d1", "class": "alu" },
+        { "op": "move.l d1,d4", "class": "move" },
+        { "op": "lsr.l d7,d4", "class": "shiftReg" },
+        { "op": "add.l a5,d2", "class": "alu" },
+        { "op": "move.l d2,d5", "class": "move" },
+        { "op": "lsr.l d7,d5", "class": "shiftReg" },
+        { "op": "movea.w d6,a6", "class": "move" },
+        { "op": "suba.w (a1),a6", "class": "aluLoad" },
+        { "op": "move.l a6,d6", "class": "move" },
+        { "op": "asr.l #1,d6", "class": "asr" },
+        { "op": "move.w d6,(a1)+", "class": "store" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 18, "68040": 33, "68030": 80, "68020": 87 }
+    },
+    "unisonMono": {
+      "name": "Unison: both sides and the middle to one block",
+      "written": true,
+      "instructions": [
+        { "op": "movea.w (a0)+,a5", "class": "load" },
+        { "op": "move.w (a3)+,d0", "class": "load" },
+        { "op": "ext.l d0", "class": "ext" },
+        { "op": "add.l a5,d0", "class": "alu" },
+        { "op": "move.w (a1),d2", "class": "load" },
+        { "op": "muls.l d5,d0", "class": "mulsL" },
+        { "op": "muls.w d7,d2", "class": "mulsW" },
+        { "op": "add.l d2,d0", "class": "alu" },
+        { "op": "asr.l d4,d0", "class": "shiftReg" },
+        { "op": "move.w d0,(a1)+", "class": "store" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 13, "68040": 50, "68030": 116, "68020": 118 }
+    },
+    "unisonStereo": {
+      "name": "Unison: the same to a left and a right block",
+      "written": true,
+      "instructions": [
+        { "op": "movea.w (a0)+,a5", "class": "load" },
+        { "op": "move.w (a3),d0", "class": "load" },
+        { "op": "ext.l d0", "class": "ext" },
+        { "op": "move.l a5,d1", "class": "move" },
+        { "op": "sub.l d0,d1", "class": "alu" },
+        { "op": "add.l a5,d0", "class": "alu" },
+        { "op": "move.w (a1)+,d2", "class": "load" },
+        { "op": "muls.l d5,d0", "class": "mulsL" },
+        { "op": "muls.l d6,d1", "class": "mulsL" },
+        { "op": "muls.w d7,d2", "class": "mulsW" },
+        { "op": "add.l d2,d0", "class": "alu" },
+        { "op": "move.l d0,d2", "class": "move" },
+        { "op": "add.l d1,d0", "class": "alu" },
+        { "op": "sub.l d1,d2", "class": "alu" },
+        { "op": "asr.l d4,d0", "class": "shiftReg" },
+        { "op": "asr.l d4,d2", "class": "shiftReg" },
+        { "op": "move.w d0,-2(a1)", "class": "store" },
+        { "op": "move.w d2,(a3)+", "class": "store" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 22, "68040": 79, "68030": 181, "68020": 183 }
+    },
+    "unisonDirect": {
+      "name": "Unison: the same with gains to the bus",
+      "written": true,
+      "instructions": [
+        { "op": "movea.w (a0)+,a5", "class": "load" },
+        { "op": "move.w (a3)+,d0", "class": "load" },
+        { "op": "ext.l d0", "class": "ext" },
+        { "op": "move.l a5,d1", "class": "move" },
+        { "op": "sub.l d0,d1", "class": "alu" },
+        { "op": "add.l a5,d0", "class": "alu" },
+        { "op": "move.w (a1)+,d2", "class": "load" },
+        { "op": "muls.l d5,d0", "class": "mulsL" },
+        { "op": "muls.l d6,d1", "class": "mulsL" },
+        { "op": "muls.w d7,d2", "class": "mulsW" },
+        { "op": "add.l d2,d0", "class": "alu" },
+        { "op": "move.l d0,d2", "class": "move" },
+        { "op": "add.l d1,d0", "class": "alu" },
+        { "op": "sub.l d1,d2", "class": "alu" },
+        { "op": "asr.l d4,d0", "class": "shiftReg" },
+        { "op": "asr.l d4,d2", "class": "shiftReg" },
+        { "op": "muls.w (a6),d0", "class": "mulsWMem" },
+        { "op": "muls.w 2(a6),d2", "class": "mulsWMem" },
+        { "op": "add.l d0,(a2)+", "class": "addToMemory" },
+        { "op": "add.l d2,(a2)+", "class": "addToMemory" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 26, "68040": 111, "68030": 251, "68020": 255 }
     },
     "sourceOneOscillator": {
       "name": "One wavetable oscillator",
@@ -1056,6 +1253,42 @@
     "Synth, one oscillator, filter": {
       "parts": ["sourceOneOscillator", "postFilter"],
       "cycles": { "68060": 34, "68040": 130, "68030": 302, "68020": 309 }
+    },
+    "Synth, unison 3, stereo, no filter": {
+      "parts": ["unisonOne", "unisonOne", "sourceOneOscillator", "unisonDirect"],
+      "cycles": { "68060": 44, "68040": 147, "68030": 344, "68020": 354 }
+    },
+    "Synth, unison 3, stereo, filter": {
+      "parts": ["unisonOne", "unisonOne", "sourceOneOscillator", "unisonStereo", "postFilter", "postFilter"],
+      "cycles": { "68060": 96, "68040": 351, "68030": 816, "68020": 834 }
+    },
+    "Synth, unison 3, one side, filter": {
+      "parts": ["unisonOne", "unisonOne", "sourceOneOscillator", "unisonMono", "postFilter"],
+      "cycles": { "68060": 59, "68040": 204, "68030": 480, "68020": 493 }
+    },
+    "Synth, unison 5, stereo, no filter": {
+      "parts": ["unisonTwo", "unisonTwo", "sourceOneOscillator", "unisonDirect"],
+      "cycles": { "68060": 52, "68040": 163, "68030": 380, "68020": 392 }
+    },
+    "Synth, unison 5, stereo, filter": {
+      "parts": ["unisonTwo", "unisonTwo", "sourceOneOscillator", "unisonStereo", "postFilter", "postFilter"],
+      "cycles": { "68060": 104, "68040": 367, "68030": 852, "68020": 872 }
+    },
+    "Synth, unison 5, one side, filter": {
+      "parts": ["unisonTwo", "unisonTwo", "sourceOneOscillator", "unisonMono", "postFilter"],
+      "cycles": { "68060": 67, "68040": 220, "68030": 516, "68020": 531 }
+    },
+    "Synth, unison 7, stereo, no filter": {
+      "parts": ["unisonThree", "unisonThree", "sourceOneOscillator", "unisonDirect"],
+      "cycles": { "68060": 60, "68040": 179, "68030": 416, "68020": 430 }
+    },
+    "Synth, unison 7, stereo, filter": {
+      "parts": ["unisonThree", "unisonThree", "sourceOneOscillator", "unisonStereo", "postFilter", "postFilter"],
+      "cycles": { "68060": 112, "68040": 383, "68030": 888, "68020": 910 }
+    },
+    "Synth, unison 7, one side, filter": {
+      "parts": ["unisonThree", "unisonThree", "sourceOneOscillator", "unisonMono", "postFilter"],
+      "cycles": { "68060": 75, "68040": 236, "68030": 552, "68020": 569 }
     },
     "Synth, two oscillators, filter": {
       "parts": ["sourceTwoOscillators", "postFilter"],

@@ -145,6 +145,9 @@ ps_glide        equ     19
 ps_lfowidth     equ     34
 ps_penvamount   equ     35
 ps_penvdecay    equ     36
+ps_voices       equ     37              ; unison: 0 and 1 = one oscillator, to 7
+ps_unidetune    equ     38              ; cents of the outer pair, to 100
+ps_spread       equ     39
 
 ; patch bytes of an acid voice, plan section 9.4
 pa_wave         equ     12              ; 0 saw, 1 square
@@ -163,6 +166,7 @@ NOTE_ACCENT     equ     0               ; bits of the high byte of hy_note_on's 
 NOTE_SLIDE      equ     1
 
 WAVE_PULSE      equ     1               ; oscillator 1; the square of oscillator 2
+WAVE_SINE       equ     3
 WAVE_NOISE      equ     4
 SW_OSC2         equ     0
 SW_INTERPOLATE  equ     0
@@ -226,7 +230,14 @@ hv_bend         rs.w    1               ; the same, this tick only
 hv_vibrato      rs.w    1               ; phase, 256 = a cycle
 hv_patch        rs.b    PATCH_SIZE      ; working patch
 hv_ffine        rs.l    2               ; filter: hv_fnext with its own shift
+hv_uphase       rs.l    6               ; unison: phases, three left, three right
+hv_ustep        rs.l    6
+hv_utable       rs.l    1
+hv_low2         rs.l    2               ; filter states of the right side
+hv_wide         rs.l    1               ; 0 = the last slice had one side
 hv_sizeof       rs.b    0
+SIDE_PHASES     equ     12
+UNISON_ROW      equ     101*2           ; bytes per pair in tab_unison
 
 KIND_SAMPLE     equ     1
 KIND_SYNTH      equ     2
@@ -333,6 +344,21 @@ SEND_BUS        equ     (SLICE+4)*4
 hs_unused       rs.l    2               ; postDrive adds 0 to it before the bus
 hs_bus          rs.l    (SLICE+4)*4     ; left, right, ... or, with FL_FOUR, one
                                         ; mono bus of SEND_BUS bytes per channel
+ran_unison      rs.l    6               ; samples, hy_state + 1600: 1, 2, 3
+                                        ; oscillators, the same for a pulse,
+ran_unisonMono  rs.l    1               ; and the loops of unison_fold
+ran_unisonStereo rs.l   1
+ran_unisonDirect rs.l   1
+hs_sidegain     rs.l    2               ; of the sum of both sides and of the
+hs_middle       rs.w    1               ; difference; of the middle block
+hs_spread       rs.w    1
+hs_pairs        rs.w    1
+hs_unison       rs.w    1               ; 1 = hs_scratch is only the middle block
+hs_sidesleft    rs.w    1               ; 2 = the post loops run left, then right
+hs_gainr        rs.w    1
+hs_level2       rs.w    1               ; the voice's own hv_level2
+                rs.w    1
+hs_sides        rs.w    SLICE*2
 hs_voices       rs.b    0               ; one record per track
 
 ; ---------------------------------------------------------------- jump table
@@ -636,7 +662,7 @@ hy_note_on:
         move.l  #NO_PITCH,hv_pitch(a1)
         moveq   #0,d0
         tst.w   d4
-        bne.s   .exit                   ; slide: envelopes, phase and ladder go on
+        bne.w   .exit                   ; slide: envelopes, phase and ladder go on
         move.l  d1,hv_penv(a1)
         move.l  d0,hv_pos(a1)
         move.l  d0,hv_frac(a1)
@@ -647,6 +673,7 @@ hy_note_on:
         move.l  d0,hv_stages+4(a1)
         move.l  d0,hv_stages+8(a1)
         move.l  d0,hv_stages+12(a1)
+        move.l  d0,hv_wide(a1)
         move.l  d0,hv_ladderstep(a1)    ; the ladder starts at its cutoff
         move.l  d0,hv_amp+en_level(a1)
         move.l  d0,hv_fenv+en_level(a1)
@@ -654,6 +681,32 @@ hy_note_on:
         move.w  d1,hv_amp+en_stage(a1)
         move.w  d1,hv_fenv+en_stage(a1)
         move.w  d1,hv_on(a1)
+        cmp.w   #KIND_SYNTH,hv_kind(a1)
+        bne.s   .exit
+        movem.l a0/a2,-(sp)
+        moveq   #7,d2                   ; phases of the unison oscillators
+        moveq   #0,d1
+        move.b  hv_patch+ps_voices(a1),d1
+        cmp.b   #2,d1
+        bcc.s   .phases
+        move.w  d2,d1
+.phases mulu.w  #6,d1
+        lea     tab_unisonphase-12(pc),a0
+        adda.l  d1,a0
+        lea     hv_uphase(a1),a2
+        moveq   #3,d2
+.phase  move.w  (a0)+,d1
+        swap    d1
+        clr.w   d1
+        btst    #0,d2
+        beq.s   .plus
+        neg.l   d1
+.plus   move.l  d1,(a2)+
+        neg.l   d1
+        move.l  d1,SIDE_PHASES-4(a2)
+        subq.w  #1,d2
+        bne.s   .phase
+        movem.l (sp)+,a0/a2
 .exit   movem.l (sp)+,d2-d4
         rts
 .bad    moveq   #-1,d0
@@ -1577,6 +1630,10 @@ oscillators:
 .table1 bsr.w   wave_table
         move.l  a0,hv_table1(a2)
         move.l  a0,hv_table2(a2)        ; a pulse reads it at level 0
+        cmp.b   #2,hv_patch+ps_voices(a2)
+        bcs.s   .alone
+        bsr.w   unison_steps
+.alone
         btst    #SW_OSC2,hv_patch+pb_switches(a2)
         beq.s   .samepitch
         move.b  hv_patch+ps_pitch2(a2),d0
@@ -1637,6 +1694,466 @@ oscillators:
 .width  swap    d0
         clr.w   d0
         move.l  d0,hv_width(a2)
+        rts
+
+; Unison, plan section 5.4: 2 to 7 oscillators of wave 1. Pairs lie around the note
+; and a pair has one oscillator on each side, so each side is one block of words.
+; An odd number has one more in the middle, which is the voice's own oscillator 1.
+
+; a2 synth voice with hv_step1 -> hv_usteps and hv_utable; uses d0-d1/a0
+unison_steps:
+        movem.l d2-d7/a1/a3,-(sp)
+        moveq   #0,d7
+        move.b  hv_patch+ps_voices(a2),d7
+        lsr.w   #1,d7                   ; pairs, 1-3
+        move.w  d7,d0
+        subq.w  #1,d0
+        mulu.w  d7,d0
+        lsr.w   #1,d0                   ; rows of tab_unison before those of
+        mulu.w  #UNISON_ROW,d0          ; this number of pairs: 0, 1 or 3
+        moveq   #0,d1
+        move.b  hv_patch+ps_unidetune(a2),d1
+        add.l   d1,d1
+        add.l   d1,d0
+        lea     tab_unison(pc),a1
+        adda.l  d0,a1
+        move.l  hv_step1(a2),d6
+        bfffo   d6{0:32},d5
+        move.l  d6,d4
+        lsl.l   d5,d4
+        swap    d4                      ; the 16 highest bits of the step
+        addq.w  #4,d5
+        lea     hv_ustep(a2),a3
+.pair   move.w  (a1),d1                 ; f = 2^(cents / 1200) - 1
+        lea     UNISON_ROW(a1),a1
+        move.w  d4,d0
+        mulu.w  d1,d0                   ; step x f
+        move.l  d0,d2
+        swap    d2
+        mulu.w  d1,d2
+        lsr.l   #4,d2                   ; step x f x f
+        move.l  d6,d3
+        sub.l   d2,d0
+        lsr.l   d5,d0
+        sub.l   d0,d3                   ; down: 1 / (1 + f) = 1 - f + f x f
+        lsr.l   d5,d2
+        add.l   d2,d0
+        add.l   d6,d0                   ; up
+        bchg    #16,d7                  ; every second pair the other way round
+        beq.s   .thisway
+        exg     d0,d3
+.thisway
+        move.l  d3,SIDE_PHASES(a3)
+        move.l  d0,(a3)+
+        subq.w  #1,d7
+        bne.s   .pair
+        move.l  hv_ustep(a2),d0         ; the highest of all
+        moveq   #0,d1
+        move.b  hv_patch+ps_wave1(a2),d1
+        cmp.b   #WAVE_PULSE,d1
+        bne.s   .table
+        moveq   #0,d1
+.table  bsr.w   wave_table
+        move.l  a0,hv_utable(a2)
+        movem.l (sp)+,d2-d7/a1/a3
+        rts
+
+; The pairs of one slice into hs_sides, and the gains of unison_fold.
+; a2 voice, a6 work memory -> d0 = 0: hs_scratch is ready too, else the loop of the
+; voice's own oscillators has to fill it; uses d0-d7/a0-a1/a4
+unison_sides:
+        move.l  a3,-(sp)
+        moveq   #0,d7
+        move.b  hv_patch+ps_voices(a2),d7
+        lea     tab_unisonlevel(pc),a0
+        moveq   #0,d4
+        move.w  (a0,d7.l*2),d4          ; one oscillator x 32768
+        move.l  #8192,d5                ; its peak
+        cmp.b   #WAVE_PULSE,hv_patch+ps_wave1(a2)
+        bne.s   .level
+
+; A narrow pulse has up to twice the peak: seven of them must fit in a word.
+        move.l  hv_width(a2),d5
+        bmi.s   .broad
+        neg.l   d5
+.broad  clr.w   d5
+        swap    d5
+        lsr.l   #2,d5
+        moveq   #0,d1
+        move.w  hv_level2(a2),d1
+        lsl.l   #6,d1
+        move.l  #32767,d0
+        sub.l   d1,d0
+        moveq   #15,d1
+        lsl.l   d1,d0
+        move.l  d5,d2
+        mulu.w  d7,d2
+        divu.l  d2,d0
+        cmp.l   d4,d0
+        bcc.s   .level
+        move.l  d0,d4
+.level
+; Oscillator 2 keeps its level: with an odd number it is in the middle block, which
+; gets the gain of one oscillator; with an even number it is that block alone.
+        moveq   #0,d6
+        move.w  hv_level2(a2),d6
+        move.w  d6,hs_level2(a6)
+        btst    #0,d7
+        beq.s   .even
+        moveq   #15,d1
+        lsl.l   d1,d6
+        divu.w  d4,d6
+        move.l  #32767,d0
+        sub.l   d5,d0
+        lsr.l   #6,d0
+        cmp.w   d0,d6
+        bls.s   .second
+        move.w  d0,d6
+.second move.w  d6,hv_level2(a2)
+        move.l  d4,d6
+        bra.s   .middle
+.even   lsl.l   #8,d6
+.middle cmp.l   #32767,d6
+        ble.s   .fits
+        move.w  #32767,d6
+.fits   move.w  d6,hs_middle(a6)
+
+; Equal power: near and far side get cos and sin of 45 degrees x spread. The sum of
+; the sides gets cos, their difference sin.
+        cmp.b   #WAVE_PULSE,hv_patch+ps_wave1(a2)
+        bne.s   .whole
+        add.l   d4,d4                   ; unison_width leaves half
+.whole  moveq   #1,d0
+        moveq   #WAVE_SINE,d1
+        bsr.w   wave_table
+        moveq   #0,d1
+        btst    #FL_FOUR,hs_flags+1(a6)
+        bne.s   .spread                 ; a channel of its own is mono
+        move.b  hv_patch+ps_spread(a2),d1
+.spread move.w  d1,hs_spread(a6)
+        lea     (a0,d1.l*2),a0
+        move.w  512*2(a0),d0
+        move.w  (a0),d1
+        mulu.w  d4,d0
+        mulu.w  d4,d1
+        moveq   #13,d2
+        lsr.l   d2,d0
+        lsr.l   d2,d1
+        movem.l d0-d1,hs_sidegain(a6)
+
+        lsr.w   #1,d7
+        move.w  d7,hs_pairs(a6)
+        moveq   #0,d0
+        move.w  hs_count(a6),d0
+        add.l   d0,d0
+        lea     ran_unison-4(a6),a0
+        lea     (a0,d7.l*4),a0
+        add.l   d0,(a0)
+        cmp.b   #WAVE_PULSE,hv_patch+ps_wave1(a2)
+        bne.s   .ran
+        add.l   d0,12(a0)
+.ran    lea     hs_sides(a6),a1
+        lea     hv_uphase(a2),a3
+        bsr.s   unison_side
+        lea     hs_sides+SLICE*2(a6),a1
+        lea     hv_uphase+SIDE_PHASES(a2),a3
+        bsr.s   unison_side
+
+        moveq   #1,d0
+        and.b   hv_patch+ps_voices(a2),d0
+        bne.s   .done
+        tst.w   hs_middle(a6)
+        beq.s   .done                   ; what is in hs_scratch counts 0 times
+        moveq   #0,d1
+        move.w  hs_count(a6),d1
+        add.l   d1,ran_unison(a6)
+        movea.l hv_table2(a2),a0
+        lea     hs_scratch(a6),a1
+        move.l  hv_phase2(a2),d0
+        move.l  a2,-(sp)
+        movea.l hv_step2(a2),a2
+        moveq   #-1,d6
+        bsr.s   unison_plain
+        movea.l (sp)+,a2
+        move.l  d0,hv_phase2(a2)
+        moveq   #0,d0
+.done   movea.l (sp)+,a3
+        rts
+
+; a1 block, a2 voice, a3 phases of a side: its oscillators into the block
+unison_side:
+        movem.l a2-a3/a5-a6,-(sp)
+        movem.l (a3),d0-d2
+        movea.l hv_utable(a2),a0
+        move.w  hs_pairs(a6),d6
+        subq.w  #2,d6
+        cmp.b   #WAVE_PULSE,hv_patch+ps_wave1(a2)
+        bne.s   .plain
+        move.l  hv_width(a2),d3         ; a pulse is two reads of the saw
+        add.l   d3,d0
+        add.l   d3,d1
+        add.l   d3,d2
+        movem.l hv_ustep-hv_uphase(a3),a2-a3/a5
+        movem.l d6/a1,-(sp)
+        bsr.s   unison_plain
+        movem.l (sp)+,d6/a1
+        movea.l 4(sp),a5
+        movem.l (a5),d0-d2
+        movea.l hv_ustep-hv_uphase+8(a5),a5
+        bsr.w   unison_width
+        bra.s   .saved
+.plain  movem.l hv_ustep-hv_uphase(a3),a2-a3/a5
+        bsr.s   unison_plain
+.saved  movem.l (sp)+,a2-a3/a5-a6
+        movem.l d0-d2,(a3)
+        rts
+
+; d6 + 2 oscillators into block a1: a0 table, d0-d2 phases, a2/a3/a5 steps ->
+; d0-d2 the new phases; uses d3-d7/a1/a4
+unison_plain:
+        moveq   #0,d3
+        move.w  hs_count(a6),d3
+        lea     (a1,d3.l*2),a4
+        moveq   #21,d7
+        move.l  d0,d3
+        lsr.l   d7,d3
+        tst.w   d6
+        bmi.s   .one
+        move.l  d1,d4
+        lsr.l   d7,d4
+        tst.w   d6
+        beq.s   .unisonTwo
+        move.l  d2,d5
+        lsr.l   d7,d5
+
+; cost table: unisonThree
+.unisonThree
+        move.w  (a0,d3.l*2),d6
+        add.w   (a0,d4.l*2),d6
+        add.w   (a0,d5.l*2),d6
+        add.l   a2,d0
+        move.l  d0,d3
+        lsr.l   d7,d3
+        add.l   a3,d1
+        move.l  d1,d4
+        lsr.l   d7,d4
+        add.l   a5,d2
+        move.l  d2,d5
+        lsr.l   d7,d5
+        move.w  d6,(a1)+
+        cmpa.l  a4,a1
+        bne.s   .unisonThree
+        rts
+
+; cost table: unisonTwo
+.unisonTwo
+        move.w  (a0,d3.l*2),d6
+        add.w   (a0,d4.l*2),d6
+        add.l   a2,d0
+        move.l  d0,d3
+        lsr.l   d7,d3
+        add.l   a3,d1
+        move.l  d1,d4
+        lsr.l   d7,d4
+        move.w  d6,(a1)+
+        cmpa.l  a4,a1
+        bne.s   .unisonTwo
+        rts
+
+.one    add.l   a2,d0                   ; one step ahead: d3 is ready in time
+
+; cost table: unisonOne
+.unisonOne
+        move.w  (a0,d3.l*2),d6
+        move.l  d0,d3
+        lsr.l   d7,d3
+        add.l   a2,d0
+        move.w  d6,(a1)+
+        cmpa.l  a4,a1
+        bne.s   .unisonOne
+        sub.l   a2,d0
+        rts
+
+; the same minus what is in the block, halved; uses a6 too
+unison_width:
+        moveq   #0,d3
+        move.w  hs_count(a6),d3
+        lea     (a1,d3.l*2),a4
+        moveq   #21,d7
+        move.l  d0,d3
+        lsr.l   d7,d3
+        tst.w   d6
+        bmi.s   .unisonWidthOne
+        move.l  d1,d4
+        lsr.l   d7,d4
+        tst.w   d6
+        beq.s   .unisonWidthTwo
+        move.l  d2,d5
+        lsr.l   d7,d5
+
+; cost table: unisonWidthThree
+.unisonWidthThree
+        move.w  (a0,d3.l*2),d6
+        add.w   (a0,d4.l*2),d6
+        add.w   (a0,d5.l*2),d6
+        add.l   a2,d0
+        move.l  d0,d3
+        lsr.l   d7,d3
+        add.l   a3,d1
+        move.l  d1,d4
+        lsr.l   d7,d4
+        add.l   a5,d2
+        move.l  d2,d5
+        lsr.l   d7,d5
+        movea.w d6,a6
+        suba.w  (a1),a6
+        move.l  a6,d6
+        asr.l   #1,d6
+        move.w  d6,(a1)+
+        cmpa.l  a4,a1
+        bne.s   .unisonWidthThree
+        rts
+
+; cost table: unisonWidthTwo
+.unisonWidthTwo
+        move.w  (a0,d3.l*2),d6
+        add.w   (a0,d4.l*2),d6
+        add.l   a2,d0
+        move.l  d0,d3
+        lsr.l   d7,d3
+        add.l   a3,d1
+        move.l  d1,d4
+        lsr.l   d7,d4
+        movea.w d6,a6
+        suba.w  (a1),a6
+        move.l  a6,d6
+        asr.l   #1,d6
+        move.w  d6,(a1)+
+        cmpa.l  a4,a1
+        bne.s   .unisonWidthTwo
+        rts
+
+; cost table: unisonWidthOne
+.unisonWidthOne
+        move.w  (a0,d3.l*2),d6
+        add.l   a2,d0
+        move.l  d0,d3
+        lsr.l   d7,d3
+        movea.w d6,a6
+        suba.w  (a1),a6
+        move.l  a6,d6
+        asr.l   #1,d6
+        move.w  d6,(a1)+
+        cmpa.l  a4,a1
+        bne.s   .unisonWidthOne
+        rts
+
+; hs_sides and the middle block in hs_scratch -> d0 = 0: the voice in hs_scratch;
+; 1 = left there, right in the second block of hs_sides; -1 = already in the bus
+; a2 voice, a6 work memory; uses d0-d7/a0-a1/a4
+unison_fold:
+        movem.l a2-a3/a5-a6,-(sp)
+        moveq   #0,d0
+        move.w  hs_count(a6),d0
+        lea     hs_sides(a6),a0
+        lea     hs_sides+SLICE*2(a6),a3
+        lea     hs_scratch(a6),a1
+        lea     (a1,d0.l*2),a4
+        movem.l hs_sidegain(a6),d5-d6
+        move.w  hs_middle(a6),d7
+        moveq   #15,d4
+        tst.w   hs_spread(a6)
+        bne.s   .wide
+        clr.l   hv_wide(a2)
+        add.l   d0,ran_unisonMono(a6)
+
+; cost table: unisonMono
+.unisonMono
+        movea.w (a0)+,a5
+        move.w  (a3)+,d0
+        ext.l   d0
+        add.l   a5,d0
+        move.w  (a1),d2
+        muls.l  d5,d0
+        muls.w  d7,d2
+        add.l   d2,d0
+        asr.l   d4,d0
+        move.w  d0,(a1)+
+        cmpa.l  a4,a1
+        bne.s   .unisonMono
+        moveq   #0,d0
+        bra.w   .folded
+
+.wide   tst.l   hv_wide(a2)
+        bne.s   .waswide
+        moveq   #1,d1
+        move.l  d1,hv_wide(a2)
+        movem.l hv_low(a2),d1-d2        ; the right filter goes on from the left
+        movem.l d1-d2,hv_low2(a2)
+.waswide
+        moveq   #(1<<SW_FILTER)|(1<<SW_DRIVE),d1
+        and.b   hv_patch+pb_switches(a2),d1
+        bne.s   .blocks
+        tst.l   hs_sends(a6)
+        bne.s   .blocks
+        add.l   d0,ran_unisonDirect(a6)
+        move.l  hs_mix(a6),d0
+        lea     hv_gainl(a2),a6
+        movea.l d0,a2
+
+; cost table: unisonDirect
+.unisonDirect
+        movea.w (a0)+,a5
+        move.w  (a3)+,d0
+        ext.l   d0
+        move.l  a5,d1
+        sub.l   d0,d1
+        add.l   a5,d0
+        move.w  (a1)+,d2
+        muls.l  d5,d0
+        muls.l  d6,d1
+        muls.w  d7,d2
+        add.l   d2,d0
+        move.l  d0,d2
+        add.l   d1,d0
+        sub.l   d1,d2
+        asr.l   d4,d0
+        asr.l   d4,d2
+        muls.w  (a6),d0
+        muls.w  2(a6),d2
+        add.l   d0,(a2)+
+        add.l   d2,(a2)+
+        cmpa.l  a4,a1
+        bne.s   .unisonDirect
+        moveq   #-1,d0
+        bra.s   .folded
+
+.blocks add.l   d0,ran_unisonStereo(a6)
+
+; cost table: unisonStereo
+.unisonStereo
+        movea.w (a0)+,a5
+        move.w  (a3),d0
+        ext.l   d0
+        move.l  a5,d1
+        sub.l   d0,d1
+        add.l   a5,d0
+        move.w  (a1)+,d2
+        muls.l  d5,d0
+        muls.l  d6,d1
+        muls.w  d7,d2
+        add.l   d2,d0
+        move.l  d0,d2
+        add.l   d1,d0
+        sub.l   d1,d2
+        asr.l   d4,d0
+        asr.l   d4,d2
+        move.w  d0,-2(a1)
+        move.w  d2,(a3)+
+        cmpa.l  a4,a1
+        bne.s   .unisonStereo
+        moveq   #1,d0
+.folded movem.l (sp)+,a2-a3/a5-a6
         rts
 
 ; The rest of the control work of an acid voice: accent, pitch and slide, then
@@ -2813,7 +3330,9 @@ hy_mix_block:
 ; A subtractive voice: the oscillators into the scratch block. The table
 ; indexes are made one sample ahead.
 .oscillators
-        lea     hv_gainl(a2),a5
+        cmp.b   #2,hv_patch+ps_voices(a2)
+        bcc.w   .unison
+.single lea     hv_gainl(a2),a5
         movea.l hv_table1(a2),a0
         lea     hs_scratch(a6),a1
         moveq   #0,d3
@@ -2908,7 +3427,9 @@ hy_mix_block:
         movem.l (sp)+,a2-a3/a5-a6
         movem.l d0-d1,hv_phase1(a2)
 
-.post   moveq   #0,d7
+.post   tst.w   hs_unison(a6)
+        bne.w   .fold
+        moveq   #0,d7
         move.w  hs_count(a6),d7
         move.b  hv_patch+pb_switches(a2),d0
         btst    #SW_FILTER,d0
@@ -3271,9 +3792,52 @@ lr_sizeof       rs.b    0
         tst.l   d5
         bne.s   .sendto
 
-.next   lea     hv_sizeof(a2),a2
+.next   tst.w   hs_sidesleft(a6)
+        bne.w   .otherside
+.nextvoice
+        lea     hv_sizeof(a2),a2
         cmpa.l  a3,a2
         bne.w   .voice
+        bra.w   .voices
+
+; Unison, see unison_sides. With a spread the post loops run once per side, each
+; with one gain at 0 and a filter of its own; a send gets half of each side.
+.unison cmp.b   #WAVE_NOISE,hv_patch+ps_wave1(a2)
+        beq.w   .single                 ; noise has no pitch to detune
+        bsr.w   unison_sides
+        tst.l   d0
+        beq.s   .fold
+        move.w  d0,hs_unison(a6)
+        bra.w   .single
+.fold   clr.w   hs_unison(a6)
+        move.w  hs_level2(a6),hv_level2(a2)
+        bsr.w   unison_fold
+        lea     hv_gainl(a2),a5
+        tst.l   d0
+        beq.w   .post
+        bmi.s   .nextvoice
+        move.w  #2,hs_sidesleft(a6)
+        lsr.w   hs_sendgain(a6)
+        move.w  hv_gainr(a2),hs_gainr(a6)
+        clr.w   hv_gainr(a2)
+        bra.w   .post
+.otherside
+        movem.l hv_low(a2),d0-d1
+        movem.l hv_low2(a2),d2-d3
+        movem.l d0-d1,hv_low2(a2)
+        movem.l d2-d3,hv_low(a2)
+        subq.w  #1,hs_sidesleft(a6)
+        beq.s   .nextvoice
+        clr.w   hv_gainl(a2)
+        move.w  hs_gainr(a6),hv_gainr(a2)
+        lea     hs_sides+SLICE*2(a6),a0
+        lea     hs_scratch(a6),a1
+        rept    SLICE/2
+        move.l  (a0)+,(a1)+
+        endr
+        lea     hv_gainl(a2),a5
+        bra.w   .post
+.voices
 
         moveq   #0,d7
         move.w  hs_carry(a6),d7

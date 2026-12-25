@@ -46,7 +46,7 @@ SONGS = ("song", "effects")  # the test song dry and through the effects
 # The acid line in semitones, 7 blocks (0.14 s) a step: - rests, A accents, S slides into the note.
 LINE_BLOCKS, LINE = 7, """0 0A 12 0 3S 0 10A 12S 0 - 0A 7 5S 3 0 12A
 0 12A 0S 0 15A 12S 10 0 0A 0 7S 6S 5 3A 0 -2S""".split()
-TICKS, TRACE, POSITION, VOICE = 640, 152, 44, 196  # hs_trace in the work memory, a tick's position part, hv_sizeof
+TICKS, TRACE, POSITION, VOICE = 560, 152, 44, 260  # past the restart of the test song (tick 522), and small enough for 2 MB; hs_trace, a tick's position part, hv_sizeof
 SONG_BLOCKS = 700  # more than TICKS take
 MACHINES = {
     "68020": "",
@@ -64,7 +64,8 @@ def synth_patch(i, voices):
     return bytes([max(1, 110 // voices) if drive else min(255, 440 // voices), 128, 0, 0, 0, 0, 0, 0, 10, 60, 170, 40,
                   i & 1 | (filt > 0) << 1 | drive << 2, wave1, 90, i // 2 % 4, 12 if i & 2 else 0, 9, 200, 30 if i % 3 == 1 else 0,
                   max(0, filt - 1), 110, 200, 80, 15, 70, 60, 60, 128, 90, 200, 1, 0 if noise else 6, 12, 60,
-                  (0, 12, 0, 0, -12)[i % 5] & 0xFF, 20])
+                  (0, 12, 0, 0, -12)[i % 5] & 0xFF, 20,
+                  (0, 3, 0, 7, 0, 2, 0, 5, 1, 0, 6, 0, 0, 4, 7, 0)[i], 6 * i, (0, 40, 128, 255)[i // 2 % 4]])
 
 
 def acid_patch(i, voices):
@@ -477,6 +478,14 @@ def main():
                    blocksDifferent=len(wrong), firstDifferent=wrong[:1], blocksUnsafe=unsafe, blocksMixed=mixed, overruns=overruns,
                    paulaFaults=faults, distinctBytes=len(set(want)), rig=r["verdict"], rigReason=r.get("fail_reason"),
                    musashiTimesRealtime=round(speed, 1), rigTimesRealtime=round(rig_speed, 2), lastPaulaWriteSeconds=round(ticks[-1] - ticks[0], 2), time=time.strftime("%Y-%m-%d %H:%M:%S"))
+        if not ok:  # an emulator run does not repeat itself: keep what it left
+            kept = os.path.join(ROOT, "test-data/amiga-hybrid-disk-failed", time.strftime("%Y%m%d-%H%M%S"))
+            os.makedirs(kept)
+            open(os.path.join(kept, "host.raw"), "wb").write(want)
+            for x in (*dumps, log):
+                shutil.copy(x, kept)
+            row.update(differentBlocks=wrong, evidence=os.path.relpath(kept, ROOT))
+            json.dump(row, open(os.path.join(kept, "row.json"), "w"), indent=1)
         if states:
             row.update(ticksCompared=len(states), ticksDifferent=len(bad_ticks), stateBytesPerTick=len(states[0]))
         res = json.load(open(RESULTS)) if os.path.exists(RESULTS) else {}

@@ -27,6 +27,7 @@ const SECTIONS: ReadonlyArray<{ group: HybridGroup; title: string }> = [
   { group: 'sample', title: 'Sample' },
   { group: 'oscillator1', title: 'Oscillator' },
   { group: 'oscillator2', title: 'Oscillator 2' },
+  { group: 'unison', title: 'Unison' },
   { group: 'acid', title: 'Filter' },
   { group: 'filter', title: 'Filter' },
   { group: 'filterEnvelope', title: 'Filter Envelope' },

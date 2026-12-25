@@ -35,8 +35,8 @@ enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF 
 #define STATE_SPEED 78
 #define STATE_TEMPO 80
 #define STATE_MASTER 100
-#define VOICES 0x664u
-#define VOICE_SIZE 196u
+#define VOICES 0x720u
+#define VOICE_SIZE 260u
 #define HV_INSTRUMENT 114u
 #define HV_VOLUME 132u
 #define EFFECT_PARAMS 0x80u
@@ -56,6 +56,7 @@ enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF 
 #define SLICE 32
 #define STATE_LOOPS 8
 #define STATE_EFFECT_SAMPLES 124
+#define STATE_UNISON 1600 /* ran_unison: nine counters */
 #define MOVE_CARRY 0x3E2Eu /* move.w hs_carry(a6),d7: behind the last voice of a slice */
 #define MULU_VOLUME 0xC0EAu /* mulu.w d16(a2),d0: where control: turns the volume into gain */
 
@@ -73,7 +74,8 @@ static double g_owed;              /* slices this call should have made */
 #define SCOPES 32
 #define VIEW 128
 enum { COUNT_SAMPLES, COUNT_CONTROL, COUNT_KEEP_MONO = COUNT_CONTROL + 4, COUNT_ACID_SENT, COUNT_ACID_TWICE, COUNTS };
-#define CORE_COUNTS 21
+#define UNISON_COUNTS 9
+#define CORE_COUNTS (21 + UNISON_COUNTS)
 static int16_t g_scope[2][SCOPES][MAX_BLOCK]; /* the block that sounds and the one being made */
 static int16_t g_view[SCOPES][VIEW];
 static int g_sounding, g_voice = -1;
@@ -230,19 +232,23 @@ static void forget_counts(void) {
 /* The work since the last call, in samples: all samples; the core's 16 loop counters; its four effect counters and the
  * samples sent; voices by control work (plain, filter, moving pitch, both); mono results kept; acid voices with a send; acid
  * voices with oversampling, which the loop counter of the acid voice holds too.
- * Then four channels, correction table, and Paula's period. amigaHybridCost.ts prices them. */
+ * Then four channels, correction table, Paula's period, and the nine loop counters of unison. amigaHybridCost.ts prices them. */
 void hy_wasm_load_counts(int *out) {
-  int i, n = 0;
+  int i, n = 0, ran[CORE_COUNTS];
   out[n++] = (int)g_count[COUNT_SAMPLES];
   for (i = 0; i < CORE_COUNTS; i++) {
-    const uint32_t now = g_loaded ? ah_rd32(g_state + (i < 16 ? STATE_LOOPS + (uint32_t)i * 4 : STATE_EFFECT_SAMPLES + (uint32_t)(i - 16) * 4)) : 0;
-    out[n++] = (int)(now - g_core_count[i]);
+    const uint32_t at = i < 16 ? STATE_LOOPS + (uint32_t)i * 4 : i < CORE_COUNTS - UNISON_COUNTS ? STATE_EFFECT_SAMPLES + (uint32_t)(i - 16) * 4
+      : STATE_UNISON + (uint32_t)(i - (CORE_COUNTS - UNISON_COUNTS)) * 4;
+    const uint32_t now = g_loaded ? ah_rd32(g_state + at) : 0;
+    ran[i] = (int)(now - g_core_count[i]);
     g_core_count[i] = now;
   }
+  for (i = 0; i < CORE_COUNTS - UNISON_COUNTS; i++) out[n++] = ran[i];
   for (i = COUNT_CONTROL; i < COUNTS; i++) out[n++] = (int)g_count[i];
   out[n++] = g_four;
   out[n++] = ah_ram[SONG + 7] >> 1 & 1;
   out[n++] = g_period;
+  for (i = CORE_COUNTS - UNISON_COUNTS; i < CORE_COUNTS; i++) out[n++] = ran[i];
   memset(g_count, 0, sizeof g_count);
 }
 

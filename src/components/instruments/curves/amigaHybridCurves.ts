@@ -16,7 +16,7 @@
 import type { CurveSeries } from '@/types/synthPanel';
 import {
   HYBRID_FILTER_TOP, hybridAcidCutoffHz, hybridCutoffHz, hybridCutoffStep, hybridDelaySeconds, hybridDrive, hybridFilterPosition, hybridKnee, hybridLfoHz, hybridMixRate, hybridParam, hybridReverbDamping,
-  hybridReverbFeedback, hybridSeconds, hybridSongPeriod, hybridValue, type AmigaHybridConfig, type HybridGroup, type HybridSongBlocks, type HybridSongGroup,
+  hybridReverbFeedback, hybridSeconds, hybridSongPeriod, hybridUnison, hybridValue, type AmigaHybridConfig, type HybridGroup, type HybridSongBlocks, type HybridSongGroup,
 } from '@/engine/amigahybrid/amigaHybridParams';
 import type { HybridSample } from '@/lib/import/formats/amigaHybridWasm';
 import type { ResolvedCurve } from './CurveCanvas';
@@ -253,6 +253,15 @@ export function hybridPlots(config: AmigaHybridConfig, colors: readonly string[]
       curve: curve('Waveform, Two Cycles Of Oscillator 1', [0, 2], [-1.1, 1.1]),
       series: [{ points: linspace(0, 2, 600).map((p) => [p, level * hybridWave(v('oscillator2Wave'), p * ratio)]), color: second }],
       readout: level ? `x${ratio.toFixed(2)}` : 'Off',
+    }];
+    const oscillators = hybridUnison(v('unisonVoices'), v('unisonDetune'), v('unisonSpread'));
+    plots.unison = [{
+      curve: curve('Each Oscillator: Cents Across, Left Below, Right Above', [-105, 105], [-1.15, 1.15]),
+      series: [
+        { points: [[-105, 0], [105, 0]], color: second },
+        ...oscillators.map(({ cents, place }) => ({ points: [[cents, place - 0.12], [cents, place + 0.12]] as Points, color: first })),
+      ],
+      readout: `${oscillators.length} x`,
     }];
     const fall = seconds('pitchEnvelopeDecay'), from = v('pitchEnvelopeAmount'), span = Math.max(12, Math.abs(from)) * 1.05;
     plots.pitch = [

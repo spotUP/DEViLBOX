@@ -92,9 +92,16 @@ def limits(size, used, special):
     return [special.get(i, 255) if i in used else 0 for i in range(size)]
 
 
+# Unison, plan section 5.4: oscillators lie in pairs around the note. The outer pair is as far away as the setting says;
+# uneven distances keep the pairs from beating together.
+UNISON_CENTS = 100
+UNISON_PAIRS = (1,), (1, .38), (1, .57, .18)
+# Start phases in 1/64 cycle for 2 to 7 oscillators: a pair starts at minus and plus the phase, so that the sum starts at 0;
+# chosen so that no low harmonic starts far above or below its later level. A place that is not used has that of 7.
+UNISON_PHASES = (31, 23, 29), (12, 23, 29), (21, 22, 29), (25, 26, 29), (20, 17, 28), (23, 23, 29)
 LIMITS = (
     limits(48, range(28), {12: 7, 13: 96, 14: 2, 25: 3})  # sample voice
-    + limits(48, range(37), {12: 7, 13: 4, 15: 4, 20: 2, 31: 3})  # subtractive voice
+    + limits(48, range(40), {12: 7, 13: 4, 15: 4, 20: 2, 31: 3, 37: 7, 38: UNISON_CENTS})  # subtractive voice
     + limits(48, range(22), {12: 1, 21: 1})  # acid voice
     + limits(32, (0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17), {})  # effect block
 )
@@ -116,6 +123,10 @@ TABLES = [
     ("tab_ladderdrive", "w", "acid voice: level into the saturation x 4096, 1/8 to 1 of its bend", [round(4096 * BEND / 6000 * 8 ** (i / 255 - 1)) for i in BYTES]),
     ("tab_soft", "w", "soft limit: tanh of 0 to 4", [round(32767 * math.tanh(i / 256)) for i in range(1024)]),
     ("tab_limits", "b", "highest value of every patch byte of the three kinds of voice, then of the effect block; 0 = reserved", LIMITS),
+    ("tab_unison", "w", "unison: 2^(cents / 1200) - 1, x 2^20, for 0 to 100 cents; one pair, two pairs, three pairs",
+     [round((2 ** (c * part / 1200) - 1) * 2 ** 20) for pairs in UNISON_PAIRS for part in pairs for c in range(UNISON_CENTS + 1)]),
+    ("tab_unisonphase", "w", "unison: start phases x 65536, three for each of 2 to 7 oscillators", [p * 1024 for row in UNISON_PHASES for p in row]),
+    ("tab_unisonlevel", "w", "unison: 32768 / sqrt(oscillators), 0 to 7", [0, 32767] + [round(32768 / math.sqrt(n)) for n in range(2, 8)]),
     ("tab_octave", "b", "number of the oscillator table: 32 leading zero counts for saw, square, triangle, sine, noise", OCTAVE),
     ("tab_waves", "w", "oscillator tables, 2048 words each; from here on out of reach of pc-relative code", OSCILLATORS),
     ("tab_ladder", "l", f"acid voice: saturation, 24000 tanh of input / {BEND} for -65536 to 65520; the label is the middle", [round(24000 * math.tanh(i * 16 / BEND)) for i in range(-4096, 4096)]),

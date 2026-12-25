@@ -82,7 +82,7 @@ describe('the plots', () => {
     for (const kind of KINDS) for (const def of HYBRID_PARAMS[kind]) {
       if (without.has(def.group) || def.key === 'keyFollow') continue;
       const config = patch(kind);
-      const next = { ...config, params: withHybridValue(config.params, def, def.bit !== undefined ? 0 : def.options ? 2 % def.options.length || 1 : def.max) };
+      const next = { ...config, params: withHybridValue(config.params, def, def.bit !== undefined ? 0 : def.options ? 2 % def.options.length || 1 : hybridValue(config.params, def) === def.max ? def.min : def.max) };
       const points = (c: AmigaHybridConfig): string => JSON.stringify(hybridPlots(c, ['a', 'b'])[def.group]?.map((p) => [p.curve.xDomain, p.series]));
       expect(points(next), `${kind} ${def.key}`).not.toBe(points(config));
     }

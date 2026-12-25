@@ -24,7 +24,7 @@ const BLOCK = 572, SLICE = 32;
 const MIX_RATE = 3546895 / 124;
 const GUARD = 0x55;
 /** Offsets in hy_core.s: hs_voices, and the voice record hv_*. */
-const VOICES = 0x664, VOICE_SIZE = 196;
+const VOICES = 0x720, VOICE_SIZE = 260;
 const HV = { on: 0, gainl: 4, step: 28, step2: 36, amp: 48, width: 92, ladder: 100, ladderStep: 104, ladderDrive: 112, filterNext: 124 };
 /** The loop statistics of the public state, from offset 8. */
 const LOOPS = ['directPlain', 'directInterpolated', 'sourcePlain', 'sourceInterpolated', 'sourceOneOscillator', 'sourceTwoOscillators',
@@ -43,6 +43,7 @@ type Patch = Partial<Record<keyof typeof PATCH, number>>;
 /** Patch bytes only the subtractive voice has; its filter to LFO bytes are those above, 6 further on. */
 const SYNTH = {
   wave1: 13, width: 14, wave2: 15, pitch2: 16, detune2: 17, level2: 18, glide: 19, lfoWidth: 34, pitchEnvelope: 35, pitchDecay: 36,
+  unison: 37, detune: 38, spread: 39,
 };
 type SynthPatch = Partial<Record<keyof typeof SYNTH, number>>;
 /** Patch bytes of the acid voice from byte 12 on; bytes 0 to 11 are those of every kind. */
@@ -1467,6 +1468,93 @@ describe.skipIf(!TOOLS)('Amiga hybrid core: output modes', () => {
   }, 60_000);
 });
 
+describe.skipIf(!TOOLS)('Amiga hybrid core: unison', () => {
+  const STEPS = 0xdc, NOTE = 46;
+  const PAIRS = [[1], [1, 0.38], [1, 0.57, 0.18]];
+  /** Left and right of `blocks` blocks, every one of them kept, and the voice's steps. */
+  const sound = (synth: SynthPatch, patch: Patch = {}, blocks = 120) => {
+    const at = (b: number, c: number) => 0x100000 + (b * 4 + c) * BLOCK;
+    const { ram } = run(song([{ sample: [0], loop: 1, synth, patch }]), [init(), noteOn(0, 1, NOTE), ...Array.from({ length: blocks }, (_, b) => [0x1000 + ENTRY.mixBlock, WORK, at(b, 0), at(b, 1), at(b, 2), at(b, 3)])]);
+    const side = (high: number, low: number) => Array.from({ length: blocks * BLOCK }, (_, i) => {
+      const b = Math.floor(i / BLOCK), n = i % BLOCK;
+      return ram.readInt8(at(b, high) + n) * 64 + ram[at(b, low) + n];
+    });
+    const voice = WORK + VOICES;
+    const cents = Array.from({ length: 6 }, (_, i) => 1200 * Math.log2(ram.readUInt32BE(voice + STEPS + i * 4) / ram.readUInt32BE(voice + HV.step)));
+    return { left: side(0, 3), right: side(1, 2), cents };
+  };
+  const rms = (x: number[]) => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length);
+  const difference = ({ left, right }: { left: number[]; right: number[] }) => rms(left.map((v, i) => v - right[i])) / rms(left.map((v, i) => v + right[i]));
+
+  it('with one voice is the plain oscillator, whatever detune and spread say', () => {
+    for (const wave1 of [SAW, PULSE, NOISE]) {
+      const plain = sound({ wave1 }, { cutoff: 180, switches: 2 }, 4);
+      expect(sound({ wave1, unison: 1, detune: 60, spread: 200 }, { cutoff: 180, switches: 2 }, 4)).toMatchObject({ left: plain.left, right: plain.right });
+    }
+  });
+
+  it('detunes the pairs by the cents of the setting, one up and one down', () => {
+    for (const unison of [2, 3, 4, 5, 6, 7]) for (const detune of [0, 1, 25, 100]) {
+      const { cents } = sound({ unison, detune, spread: 128 }, {}, 1);
+      PAIRS[(unison >> 1) - 1].forEach((part, i) => {
+        const pair = [cents[i], cents[i + 3]].sort((a, b) => a - b);
+        expect(Math.abs(pair[1] - part * detune), `${unison} voices, ${detune} cents, pair ${i}`).toBeLessThan(0.05);
+        expect(Math.abs(pair[0] + part * detune), `${unison} voices, ${detune} cents, pair ${i} down`).toBeLessThan(0.4);
+      });
+    }
+  });
+
+  it('keeps its level from 1 to 7 voices and never clips', () => {
+    for (const wave1 of [SAW, PULSE, TRIANGLE, SINE]) {
+      // Half open: a narrow pulse has a higher peak, and many of them get less level so that they fit.
+      const one = rms(sound({ wave1, width: 128 }).left);
+      for (const unison of [2, 3, 5, 7]) {
+        const { left, right } = sound({ wave1, width: 128, unison, detune: 25, spread: 128 });
+        for (const x of [left, right]) {
+          expect(Math.abs(20 * Math.log10(rms(x) / one)), `wave ${wave1}, ${unison} voices`).toBeLessThan(0.5);
+          expect(Math.max(...x.map(Math.abs))).toBeLessThan(8000);
+        }
+      }
+    }
+  });
+
+  it('fits seven of the narrowest pulses in the range', () => {
+    for (const width of [0, 1, 20, 255]) {
+      const { left, right } = sound({ wave1: PULSE, width, unison: 7, detune: 3, spread: 128, level2: 255 }, { switches: 1 });
+      for (const x of [left, right]) expect(Math.max(...x.map(Math.abs)), String(width)).toBeLessThan(8191);
+    }
+  });
+
+  it('is the same on both sides without spread, and further apart the higher the spread', () => {
+    for (const patch of [{}, { switches: 2, cutoff: 200 }, { switches: 4, drive: 90 }]) {
+      const apart = [0, 64, 128, 255].map((spread) => difference(sound({ unison: 6, detune: 25, spread }, patch)));
+      expect(apart[0]).toBe(0);
+      // Equal power: the difference of the sides over their sum is tan(45 degrees x spread / 256), for an even number of voices.
+      if (!patch.drive) [64, 128, 255].forEach((s, i) => expect(Math.abs(apart[i + 1] / Math.tan((Math.PI / 4) * (s / 256)) - 1)).toBeLessThan(0.1));
+      expect(apart[3]).toBeGreaterThan(apart[2]);
+      expect(apart[2]).toBeGreaterThan(apart[1]);
+    }
+  });
+
+  it('starts without a larger jump than one oscillator has', () => {
+    const jump = (x: number[]) => Math.max(...x.slice(0, 1000).map((v, i) => Math.abs(v - (i ? x[i - 1] : 0))));
+    const one = jump(sound({}, {}, 2).left);
+    for (const unison of [2, 3, 4, 5, 6, 7]) {
+      expect(jump(sound({ unison, detune: 25, spread: 0 }, {}, 2).left), String(unison)).toBeLessThanOrEqual(one);
+      // Apart, one oscillator is nearer to a side than the others: at most 1 dB.
+      const { left, right } = sound({ unison, detune: 25, spread: 128 }, {}, 2);
+      for (const x of [left, right]) expect(jump(x), `${unison}, spread`).toBeLessThan(one * 1.12);
+    }
+  });
+
+  it('leaves the level of oscillator 2 as it is in the patch', () => {
+    const voice = (unison: number) => run(song([{ sample: [0], loop: 1, synth: { unison, detune: 20, level2: 200 }, patch: { switches: 1 } }]), [init(), noteOn(0, 1, NOTE), ...times(3, block())]).ram.readUInt16BE(WORK + VOICES + 96);
+    for (const unison of [3, 4, 7]) expect(voice(unison)).toBe(voice(1));
+    const both = [1, 2, 3, 4, 7].map((unison) => rms(sound({ unison, detune: 20, level2: 200, pitch2: 7 }, { switches: 1 }).left));
+    for (const level of both) expect(Math.abs(20 * Math.log10(level / both[0]))).toBeLessThan(0.5);
+  });
+});
+
 describe.skipIf(!existsSync('/usr/bin/cc'))('Amiga hybrid song validator', () => {
   let work = '', validator = '';
   beforeAll(() => {
@@ -1510,7 +1598,7 @@ describe.skipIf(!existsSync('/usr/bin/cc'))('Amiga hybrid song validator', () =>
   it('rejects nonzero reserved bytes', () => {
     for (const at of [0x06, 0x0d, 0x19, 0x1c, 0x3f, PLACE.patterns + 7, 0x201, PLACE.effects + 3, PLACE.effects + 31])
       expect(verdict(with8(at, 0x80)), String(at)).toMatch(/reserved/);
-    for (const at of [0x2000 + 28, 0x2030 + 37, 0x2060 + 22]) expect(verdict(with8(at, 1))).toBe('patch byte above its limit');
+    for (const at of [0x2000 + 28, 0x2030 + 40, 0x2060 + 22]) expect(verdict(with8(at, 1))).toBe('patch byte above its limit');
   });
 
   it('rejects a wave the voice does not have', () => {
@@ -1519,6 +1607,12 @@ describe.skipIf(!existsSync('/usr/bin/cc'))('Amiga hybrid song validator', () =>
     expect([verdict(with8(acid, 1)), verdict(with8(acid, 2))]).toEqual(['ok', 'patch byte above its limit']);
     const switches = 0x2060 + ACID.oversampling;
     expect([verdict(with8(switches, 1)), verdict(with8(switches, 2))]).toEqual(['ok', 'patch byte above its limit']);
+  });
+
+  it('rejects more than 7 unison voices and more than 100 cents', () => {
+    const [voices, detune, spread] = [0x2030 + SYNTH.unison, 0x2030 + SYNTH.detune, 0x2030 + SYNTH.spread];
+    for (const [at, value] of [[voices, 7], [detune, 100], [spread, 255]]) expect(verdict(with8(at, value))).toBe('ok');
+    for (const [at, value] of [[voices, 8], [detune, 101]]) expect(verdict(with8(at, value))).toBe('patch byte above its limit');
   });
 
   it('rejects a delay that is on with a time of 0', () => {

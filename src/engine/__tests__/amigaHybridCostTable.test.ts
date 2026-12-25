@@ -119,7 +119,8 @@ describe('Amiga hybrid cost table', () => {
       'directInterpolatedMono', 'directPlain', 'directPlainMono', 'postDrive', 'postDriveMono', 'postFilter',
       'postFilterBand', 'postFilterBandDrive', 'postFilterDrive', 'postFilterHigh', 'postFilterHighDrive', 'postGain', 'postGainMono',
       'reverbAllpass', 'reverbComb', 'reverbInput', 'sendLoop', 'sourceInterpolated',
-      'sourceOneOscillator', 'sourcePlain', 'sourcePulse', 'sourceTwoOscillators']);
+      'sourceOneOscillator', 'sourcePlain', 'sourcePulse', 'sourceTwoOscillators',
+      'unisonDirect', 'unisonMono', 'unisonOne', 'unisonStereo', 'unisonThree', 'unisonTwo', 'unisonWidthOne', 'unisonWidthThree', 'unisonWidthTwo']);
     /** The second gain of a stereo loop, which its mono form does not have. */
     const second = /^(move\.w d\d,d[04]|muls\.w (2|10)\(a5\),d\d|add\.l d[04],\(a2\)\+)$/;
     let mono = 0;

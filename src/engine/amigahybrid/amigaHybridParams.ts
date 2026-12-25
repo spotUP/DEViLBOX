@@ -21,9 +21,9 @@ export interface AmigaHybridConfig {
 }
 
 export type HybridGroup = 'voice' | 'sample' | 'oscillator1' | 'oscillator2' | 'acid' | 'pitch' | 'amplitude' | 'filter' | 'filterEnvelope'
-  | 'drive' | 'lfo' | 'sends';
+  | 'drive' | 'lfo' | 'sends' | 'unison';
 
-type Unit = 'percent' | 'signedPercent' | 'pan' | 'semitones' | 'fine' | 'time' | 'cutoff' | 'acidCutoff' | 'lfoRate' | 'drive' | 'note' | 'lfoPitch' | 'width';
+type Unit = 'percent' | 'signedPercent' | 'pan' | 'semitones' | 'fine' | 'time' | 'cutoff' | 'acidCutoff' | 'lfoRate' | 'drive' | 'note' | 'lfoPitch' | 'width' | 'count' | 'cents';
 
 export interface HybridParam {
   /** Byte in the patch. */
@@ -102,6 +102,9 @@ export const HYBRID_PARAMS: Readonly<Record<HybridKind, readonly HybridParam[]>>
     signed(16, 'oscillator2Pitch', 'Pitch', 'oscillator2', 'semitones'),
     signed(17, 'oscillator2Detune', 'Detune', 'oscillator2', 'fine'),
     knob(18, 'oscillator2Level', 'Level', 'oscillator2', 'percent', 255),
+    { ...knob(37, 'unisonVoices', 'Unison Voices', 'unison', 'count', 1, 7), min: 1 },
+    knob(38, 'unisonDetune', 'Unison Detune', 'unison', 'cents', 0, 100),
+    knob(39, 'unisonSpread', 'Unison Spread', 'unison'),
     knob(19, 'glide', 'Glide Time', 'pitch', 'time'),
     signed(35, 'pitchEnvelopeAmount', 'Envelope Amount', 'pitch', 'semitones'),
     knob(36, 'pitchEnvelopeDecay', 'Envelope Decay', 'pitch', 'time'),
@@ -130,7 +133,7 @@ export const hybridParam = (kind: HybridKind, key: string): HybridParam | undefi
 export function hybridValue(params: readonly number[], def: HybridParam): number {
   const byte = params[def.offset] ?? 0;
   if (def.bit !== undefined) return (byte >> def.bit) & 1;
-  return def.min < 0 && byte > 127 ? byte - 256 : byte;
+  return def.min < 0 && byte > 127 ? byte - 256 : Math.max(def.min, byte); // no unison is 0 or 1 in the file
 }
 
 /** The patch bytes with one parameter set, held inside its range. Every other bit stays. */
@@ -139,6 +142,16 @@ export function withHybridValue(params: readonly number[], def: HybridParam, val
   const out = Array.from({ length: HYBRID_PATCH }, (_, i) => params[i] ?? 0);
   out[def.offset] = def.bit === undefined ? v & 255 : (out[def.offset] & ~(1 << def.bit)) | (v << def.bit);
   return out;
+}
+
+/** How far the pairs of a unison lie from the note, as parts of the detune: one, two and three pairs. */
+const UNISON_PAIRS = [[1], [1, 0.38], [1, 0.57, 0.18]] as const;
+
+/** Every oscillator of a unison: cents from the note and place, -1 left to 1 right. */
+export function hybridUnison(voices: number, detune: number, spread: number): Array<{ cents: number; place: number }> {
+  const pairs = voices < 2 ? [] : UNISON_PAIRS[Math.min(voices >> 1, 3) - 1];
+  const out = pairs.flatMap((part, i) => [1, -1].map((side) => ({ cents: side * part * detune, place: (side * (i % 2 ? 1 : -1) * spread) / 255 })));
+  return voices % 2 ? [...out, { cents: 0, place: 0 }] : out;
 }
 
 /* ---- the player's laws (tools/amiga-hybrid-tables.py) ---- */
@@ -189,6 +202,8 @@ export function hybridValueText(def: HybridParam, value: number, period: number)
     case 'drive': return `x${hybridDrive(v).toFixed(1)}`;
     case 'note': return v ? `${NOTES[(v - 1) % 12]}${Math.floor((v - 1) / 12)}` : 'None';
     case 'lfoPitch': return `${(v / 64).toFixed(2)} st`;
+    case 'count': return String(v);
+    case 'cents': return `${v} cents`;
     case 'width': return `${Math.round((v / 256) * 100)}%`;
     default: return percent;
   }

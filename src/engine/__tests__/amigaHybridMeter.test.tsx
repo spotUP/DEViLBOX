@@ -78,7 +78,7 @@ async function meter(voices: Voices[], switches: number, slowRate = false): Prom
   player._hy_wasm_load_counts(at);
   for (let i = 0; i < 8; i++) player._hy_wasm_mix_block(at);
   player._hy_wasm_load_counts(at);
-  const counts = Array.from(new Int32Array(player.HEAPU8.buffer, at, 32));
+  const counts = Array.from(new Int32Array(player.HEAPU8.buffer, at, 41));
   player._free(at);
   return hybridLoadPercent(counts)!;
 }

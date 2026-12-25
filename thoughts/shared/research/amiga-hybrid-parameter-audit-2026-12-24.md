@@ -3,7 +3,7 @@
 Upstream: our own format and player, `amiga-hybrid/core/hy_core.s`; format in `thoughts/shared/plans/2026-12-23-amiga-hybrid-synth-format.md`, sections 9 and 10.
 Sources read: the plan's parameter tables, `amiga-hybrid/core/hy_limits.h` (highest value of every byte), `hy_validate.c`, `tools/amiga-hybrid-tables.py`.
 
-Result: 119 of 119 controls exposed: 91 patch parameters of the three instrument kinds and 28 effect and song settings. The latter are in `HYBRID_SONG_PARAMS` of the same file, tested by `src/engine/__tests__/amigaHybridSongEdits.test.tsx`.
+Result: 122 of 122 controls exposed: 94 patch parameters of the three instrument kinds and 28 effect and song settings. The latter are in `HYBRID_SONG_PARAMS` of the same file, tested by `src/engine/__tests__/amigaHybridSongEdits.test.tsx`.
 
 One table holds the patch parameters for the editor, the MIDI routes and the test: `src/engine/amigahybrid/amigaHybridParams.ts`. The test `src/components/instruments/curves/__tests__/amigaHybridEditor.test.tsx` compares it with `hy_limits.h`.
 
@@ -17,7 +17,7 @@ Not applicable:
 - Sample of a sample instrument: Load Sample button in the Sample section (AmigaHybridSampleControls.tsx); no MIDI route, it is a file. A new sample has no loop, and loop points have no control yet.
 - Pan has no effect in a four-channel song: the track table picks the Paula channel there. The knob stays usable.
 
-Plots: sample waveform, amplitude envelope, waveform of each oscillator, filter response, cutoff over time (plain and accented for acid), drive curve (plain and accented for acid), accent level over time, LFO on pitch, cutoff and pulse width, glide, pitch envelope. Song effects: echoes of both delays, reverb level after each pass, chorus delay over time, soft limit transfer curve. No plot: reverb size, master level, song settings; volume, pan, tuning and sends (single levels); key follow (zero at C-4, the note the plots show).
+Plots: sample waveform, amplitude envelope, waveform of each oscillator, filter response, cutoff over time (plain and accented for acid), drive curve (plain and accented for acid), accent level over time, LFO on pitch, cutoff and pulse width, glide, pitch envelope, unison (cents and place of each oscillator). Song effects: echoes of both delays, reverb level after each pass, chorus delay over time, soft limit transfer curve. No plot: reverb size, master level, song settings; volume, pan, tuning and sends (single levels); key follow (zero at C-4, the note the plots show).
 
 | # | Control (panel name) | Kind | Upstream line | Config key | Editor control | Faceplate control | MIDI route | Status |
 |---|----------------------|------|---------------|------------|----------------|-------------------|------------|--------|
@@ -112,6 +112,9 @@ Plots: sample waveform, amplitude envelope, waveform of each oscillator, filter 
 | 118 | Acid: acid, Oversampling | switch | patch byte 21 bit 0: ladder twice per sample; other bits must be 0 | `amigaHybrid.params[21]` | Toggle "Oversampling" | not applicable (a) | `amigaHybrid.oversampling` | exposed |
 | 89 | Acid: drive, Drive | value | patch byte 19, 0 to 255 | `amigaHybrid.params[19]` | Knob "Drive" | not applicable (a) | `amigaHybrid.drive` | exposed |
 | 119 | Acid: drive, Accent Drive | value | patch byte 20, 0 to 255: 0 accent at a constant level, 255 accent as a burst with up to 1.8 times the drive | `amigaHybrid.params[20]` | Knob "Accent Drive" | not applicable (a) | `amigaHybrid.accentDrive` | exposed |
+| 120 | Subtractive: unison, Unison Voices | value | patch byte 37, 1 to 7; 0, as in files made before, plays as 1; the validator refuses 8 and more (since 2026-12-25) | `amigaHybrid.params[37]` | Knob "Unison Voices" | not applicable (a) | `amigaHybrid.unisonVoices` | exposed |
+| 121 | Subtractive: unison, Unison Detune | value | patch byte 38, 0 to 100 cents to the outermost oscillator; the validator refuses more (since 2026-12-25) | `amigaHybrid.params[38]` | Knob "Unison Detune" | not applicable (a) | `amigaHybrid.unisonDetune` | exposed |
+| 122 | Subtractive: unison, Unison Spread | value | patch byte 39, 0 to 255: mono to pairs fully left and right (since 2026-12-25) | `amigaHybrid.params[39]` | Knob "Unison Spread" | not applicable (a) | `amigaHybrid.unisonSpread` | exposed |
 | 90 | Effects: Delay 1 time left | value | effect byte 0 | block 0 of hy_wasm_read_block | Knob "Time Left" | not applicable (a) | `amigaHybrid.delay1Left` | exposed |
 | 91 | Effects: Delay 1 time right | value | effect byte 1 | block 0 of hy_wasm_read_block | Knob "Time Right" | not applicable (a) | `amigaHybrid.delay1Right` | exposed |
 | 92 | Effects: Delay 1 feedback | value | effect byte 2 | block 0 of hy_wasm_read_block | Knob "Feedback" | not applicable (a) | `amigaHybrid.delay1Feedback` | exposed |

@@ -108,6 +108,9 @@ A byte with bits holds several switches: write all of them at once.
 - 22: To Pulse Width (lfo)
 - 23: Envelope Amount (pitch)
 - 24: Envelope Decay (pitch)
+- 25: Unison Voices (unison)
+- 26: Unison Detune (unison)
+- 27: Unison Spread (unison)
 
 ### Acid instrument
 
@@ -131,6 +134,8 @@ A byte with bits holds several switches: write all of them at once.
 - 11: Accent (acid)
 - 12: Slide Time (pitch)
 - 13: Drive (drive)
+- 14: Accent Drive (drive)
+- 15 bit 0: Oversampling (acid)
 
 ### Song effects
 

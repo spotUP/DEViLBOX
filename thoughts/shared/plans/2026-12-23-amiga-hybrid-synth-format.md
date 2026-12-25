@@ -1090,6 +1090,15 @@ so upper bounds). Not measured; DEViLBOX shows these targets as "estimated".
 | Sample, interpolated, filter | 44 | 159 | 358 | 365 |
 | Synth, one oscillator, no filter | 15 | 51 | 124 | 131 |
 | Synth, one oscillator, filter | 34 | 130 | 302 | 309 |
+| Synth, unison 3, stereo, no filter | 44 | 147 | 344 | 354 |
+| Synth, unison 3, stereo, filter | 96 | 351 | 816 | 834 |
+| Synth, unison 3, one side, filter | 59 | 204 | 480 | 493 |
+| Synth, unison 5, stereo, no filter | 52 | 163 | 380 | 392 |
+| Synth, unison 5, stereo, filter | 104 | 367 | 852 | 872 |
+| Synth, unison 5, one side, filter | 67 | 220 | 516 | 531 |
+| Synth, unison 7, stereo, no filter | 60 | 179 | 416 | 430 |
+| Synth, unison 7, stereo, filter | 112 | 383 | 888 | 910 |
+| Synth, unison 7, one side, filter | 75 | 236 | 552 | 569 |
 | Synth, two oscillators, filter | 42 | 157 | 354 | 363 |
 | Synth, pulse plus second oscillator, filter | 46 | 165 | 372 | 382 |
 | Acid | 46 | 196 | 448 | 454 |
