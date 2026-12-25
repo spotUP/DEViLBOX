@@ -45,6 +45,7 @@ import { furnaceEffectText } from '@/lib/tracker/effectNotation';
 import { notify } from '@/stores/useNotificationStore';
 import { getToneEngine } from '@/engine/ToneEngine';
 import { TrackerReplayer } from '@/engine/TrackerReplayer';
+import { flowRules } from '@/lib/tracker/flowRules';
 import { sunVoxNotesThroughMultiSynth, throughMultiSynth } from '@/engine/sunvox-modular/songNoteRoutes';
 
 const SONG = 'public/data/songs/sunvox/last blow.sunvox';
@@ -426,7 +427,7 @@ describe('a SunVox song in the tracker', () => {
     const gain = { setValueAtTime() {}, cancelScheduledValues() {}, linearRampToValueAtTime() {}, value: 1 };
     const coordinator = { songPos: 0, pattPos: 0, context: {}, stateRing: {} };
     const replayer = Object.assign(Object.create(TrackerReplayer.prototype) as object, {
-      song: { songPositions: patternOrder }, coordinator, speed: 6, _bpm: 125, _sunvoxRouted: new Map(),
+      song: { songPositions: patternOrder }, flow: flowRules({ format: 'SunVox' }), coordinator, speed: 6, _bpm: 125, _sunvoxRouted: new Map(),
       instrumentMap: new Map(swapped.map((i) => [i.id, i])), _replacedInstruments: new Set(swapped.map((i) => i.id)),
       channels: patterns[0].channels.map(() => ({ instrument: null, volume: 64, lastPlayedNoteName: null, playerPool: [], gainNode: { gain } })),
       isChannelMuted: () => false, scheduleChannelMeter: () => {}, routeRowToChip: () => {}, stepFurnaceTicksForRow: () => {},
