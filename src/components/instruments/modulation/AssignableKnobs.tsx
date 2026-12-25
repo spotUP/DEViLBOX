@@ -6,7 +6,7 @@
 import React, { useCallback, useMemo } from 'react';
 import { KnobChooserContext, type KnobChooser } from '@components/controls/knobChoice';
 import { modulationTargets, useInstrumentModulators } from '@hooks/useInstrumentModulators';
-import { knobNamesOfLane } from '@/midi/performance/parameterRouter';
+import { knobNamesOfLane, knobsOnValueOfLane } from '@/midi/performance/parameterRouter';
 import { knobPageOf } from '@/midi/performance/synthParameterMaps';
 import { connectAssigned } from './KnobModulation';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -34,6 +34,10 @@ export const AssignableKnobs: React.FC<{ instrumentId: number; children: React.R
     const byName = new Map(targets.map((t) => [t.parameter, t]));
     for (const target of targets) {
       for (const name of knobNamesOfLane(page, target.parameter)) if (!byName.has(name)) byName.set(name, target);
+    }
+    // After every lane's own names, so that another name never takes a knob from its own lane.
+    for (const target of targets) {
+      for (const name of knobsOnValueOfLane(target.parameter, instrument)) if (!byName.has(name)) byName.set(name, target);
     }
     // A macro may not move a macro.
     if (source.kind !== 'macro') {

@@ -126,6 +126,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
         
         <div className="grid grid-cols-4 gap-3 items-center">
           <Knob
+            paramKey="v2.osc1.transpose"
             value={config.osc1.transpose}
             min={-64}
             max={63}
@@ -144,6 +145,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
             formatValue={(v) => `${Math.round(v)}c`}
           />
           <Knob
+            paramKey="v2.osc1.color"
             value={config.osc1.color}
             min={0}
             max={127}
@@ -152,6 +154,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
             color={knobColor}
           />
           <Knob
+            paramKey="v2.osc1.level"
             value={config.osc1.level}
             min={0}
             max={127}
@@ -185,6 +188,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
         
         <div className="grid grid-cols-4 gap-3 items-center">
           <Knob
+            paramKey="v2.osc2.transpose"
             value={config.osc2.transpose}
             min={-64}
             max={63}
@@ -194,6 +198,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
             formatValue={(v) => `${v > 0 ? '+' : ''}${Math.round(v)}`}
           />
           <Knob
+            paramKey="v2.osc2.detune"
             value={config.osc2.detune}
             min={-64}
             max={63}
@@ -211,6 +216,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
             color={knobColor}
           />
           <Knob
+            paramKey="v2.osc2.level"
             value={config.osc2.level}
             min={0}
             max={127}
@@ -292,6 +298,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
         </div>
         <div className="grid grid-cols-4 gap-3 items-center">
           <Knob
+            paramKey="v2.filter1.cutoff"
             value={config.filter1.cutoff}
             min={0}
             max={127}
@@ -300,6 +307,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
             color={knobColor}
           />
           <Knob
+            paramKey="v2.filter1.resonance"
             value={config.filter1.resonance}
             min={0}
             max={127}
@@ -339,6 +347,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
         </div>
         <div className="grid grid-cols-4 gap-3 items-center">
           <Knob
+            paramKey="v2.filter2.cutoff"
             value={config.filter2.cutoff}
             min={0}
             max={127}
@@ -347,6 +356,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
             color={knobColor}
           />
           <Knob
+            paramKey="v2.filter2.resonance"
             value={config.filter2.resonance}
             min={0}
             max={127}
@@ -395,6 +405,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
         
         <div className="flex gap-3 items-center">
           <Knob
+            paramKey="v2.routing.balance"
             value={config.routing.balance}
             min={0}
             max={127}
@@ -419,6 +430,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
 
         <div className="grid grid-cols-4 gap-3 items-center">
           <Knob
+            paramKey="v2.envelope.attack"
             value={config.envelope.attack}
             min={0}
             max={127}
@@ -427,6 +439,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
             color={knobColor}
           />
           <Knob
+            paramKey="v2.envelope.decay"
             value={config.envelope.decay}
             min={0}
             max={127}
@@ -435,6 +448,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
             color={knobColor}
           />
           <Knob
+            paramKey="v2.envelope.sustain"
             value={config.envelope.sustain}
             min={0}
             max={127}
@@ -443,6 +457,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
             color={knobColor}
           />
           <Knob
+            paramKey="v2.envelope.release"
             value={config.envelope.release}
             min={0}
             max={127}
@@ -473,8 +488,8 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
         </div>
 
         <div className="grid grid-cols-4 gap-3 items-center">
-          <Knob value={config.envelope2.attack} min={0} max={127} onChange={(v) => updateEnv2({ attack: v })} label="Attack" color={knobColor} />
-          <Knob value={config.envelope2.decay} min={0} max={127} onChange={(v) => updateEnv2({ decay: v })} label="Decay" color={knobColor} />
+          <Knob paramKey="v2.envelope2.attack" value={config.envelope2.attack} min={0} max={127} onChange={(v) => updateEnv2({ attack: v })} label="Attack" color={knobColor} />
+          <Knob paramKey="v2.envelope2.decay" value={config.envelope2.decay} min={0} max={127} onChange={(v) => updateEnv2({ decay: v })} label="Decay" color={knobColor} />
           <Knob value={config.envelope2.sustain} min={0} max={127} onChange={(v) => updateEnv2({ sustain: v })} label="Sustain" color={knobColor} />
           <Knob value={config.envelope2.release} min={0} max={127} onChange={(v) => updateEnv2({ release: v })} label="Release" color={knobColor} />
         </div>
@@ -506,6 +521,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
 
           <div className="grid grid-cols-4 gap-3 items-center">
             <Knob
+              paramKey="v2.lfo1.rate"
               value={config.lfo1.rate}
               min={0}
               max={127}
@@ -514,6 +530,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
               color={knobColor}
             />
             <Knob
+              paramKey="v2.lfo1.depth"
               value={config.lfo1.depth}
               min={0}
               max={127}

@@ -63,6 +63,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
         
         <div className="grid grid-cols-3 gap-3">
           <Knob
+            modulationLane="spacelaser.laser.startFreq"
             value={config.laser.startFreq}
             min={100}
             max={10000} logarithmic
@@ -72,6 +73,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
             formatValue={(v) => `${Math.round(v)}Hz`}
           />
           <Knob
+            modulationLane="spacelaser.laser.endFreq"
             value={config.laser.endFreq}
             min={20}
             max={2000} logarithmic
@@ -81,6 +83,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
             formatValue={(v) => `${Math.round(v)}Hz`}
           />
           <Knob
+            modulationLane="spacelaser.laser.sweepTime"
             value={config.laser.sweepTime}
             min={10}
             max={2000}
@@ -122,6 +125,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
         
         <div className="flex gap-3">
           <Knob
+            modulationLane="spacelaser.noise.amount"
             value={config.noise.amount}
             min={0}
             max={100}
@@ -167,6 +171,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
         
         <div className="flex gap-3 items-center">
           <Knob
+            modulationLane="spacelaser.fm.amount"
             value={config.fm.amount}
             min={0}
             max={100}
@@ -176,6 +181,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
             formatValue={(v) => `${Math.round(v)}`}
           />
           <Knob
+            modulationLane="spacelaser.fm.ratio"
             value={config.fm.ratio}
             min={0.5}
             max={16}
@@ -197,6 +203,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
         <div className="flex flex-col items-center gap-4">
           <div className="flex gap-3 w-full">
             <Knob
+              modulationLane="spacelaser.filter.cutoff"
               value={config.filter.cutoff}
               min={20}
               max={15000} logarithmic
@@ -256,6 +263,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
 
         <div className={`flex gap-3 transition-opacity ${config.delay.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
           <Knob
+            modulationLane="spacelaser.delay.time"
             value={config.delay.time}
             min={0.01}
             max={1.0}
@@ -265,6 +273,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
             formatValue={(v) => `${(v * 1000).toFixed(0)}ms`}
           />
           <Knob
+            modulationLane="spacelaser.delay.feedback"
             value={config.delay.feedback}
             min={0}
             max={0.95}
@@ -274,6 +283,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
             formatValue={(v) => `${Math.round(v * 100)}%`}
           />
           <Knob
+            modulationLane="spacelaser.delay.wet"
             value={config.delay.wet}
             min={0}
             max={1}
@@ -300,6 +310,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
 
         <div className={`flex gap-3 transition-opacity ${config.reverb.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
           <Knob
+            modulationLane="spacelaser.reverb.decay"
             value={config.reverb.decay}
             min={0.1}
             max={10.0}
@@ -309,6 +320,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
             formatValue={(v) => `${v.toFixed(1)}s`}
           />
           <Knob
+            modulationLane="spacelaser.reverb.wet"
             value={config.reverb.wet}
             min={0}
             max={1}

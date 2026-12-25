@@ -269,7 +269,7 @@ const DOMSynthSection: React.FC<SectionProps> = ({ section, flexBasis, getValue,
               onChange={(v) => updateParam(ctrl.key, v)}
               accent={accent}
               instrumentId={instrumentId}
-              lane={ctrl.type === 'knob' ? laneOf(ctrl.key) : null}
+              lane={ctrl.type === 'knob' || ctrl.type === 'slider' ? laneOf(ctrl.key) : null}
             />
           ))}
         </div>
@@ -372,7 +372,7 @@ const DOMSynthControl: React.FC<ControlProps> = ({ descriptor, value, onChange, 
       const max = descriptor.max ?? 1;
       return (
         <div className="flex flex-col items-center gap-1">
-          <Knob value={numVal} min={min} max={max} step={(max - min) / 100} onChange={onChange} size="sm" hideValue />
+          <Knob value={numVal} min={min} max={max} step={(max - min) / 100} onChange={onChange} size="sm" hideValue modulationLane={lane?.parameter} />
           <div className="text-[8px] text-text-muted uppercase tracking-wider">{descriptor.label}</div>
         </div>
       );

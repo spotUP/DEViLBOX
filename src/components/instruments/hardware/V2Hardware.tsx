@@ -24,7 +24,9 @@ const V2Knob: React.FC<{
   color?: string;
   onChange: (value: number) => void;
   paramKey?: string;
-}> = ({ label, value, min = 0, max = 127, color = 'var(--color-accent-highlight)', onChange, paramKey }) => (
+  /** The lane of this knob, for a macro or modulator. */
+  lane?: string;
+}> = ({ label, value, min = 0, max = 127, color = 'var(--color-accent-highlight)', onChange, paramKey, lane }) => (
   <div className="w-12">
     <Knob
       value={value}
@@ -37,6 +39,7 @@ const V2Knob: React.FC<{
       color={color}
       formatValue={(v) => Math.round(v).toString()}
       paramKey={paramKey}
+      modulationLane={lane}
     />
   </div>
 );
@@ -67,11 +70,11 @@ export const V2Hardware: React.FC<V2HardwareProps> = ({ parameters, onParamChang
             <div key={prefix} className="bg-dark-bg/30 rounded p-2">
               <SectionLabel label={label} color={color} />
               <div className="flex flex-wrap gap-1 justify-center">
-                <V2Knob label="MODE" value={p(`${prefix}.mode`, prefix === 'osc1' ? 1 : 0)} min={0} max={7} color={color} onChange={set(`${prefix}.mode`)} />
-                <V2Knob label="TRANS" value={p(`${prefix}.transpose`, 64)} color="var(--color-warning)" onChange={set(`${prefix}.transpose`)} />
-                <V2Knob label="DETUNE" value={p(`${prefix}.detune`, prefix === 'osc2' ? 74 : prefix === 'osc3' ? 54 : 64)} color="var(--color-warning)" onChange={set(`${prefix}.detune`)} />
-                <V2Knob label="COLOR" value={p(`${prefix}.color`, 64)} color="var(--color-warning)" onChange={set(`${prefix}.color`)} />
-                <V2Knob label="VOL" value={p(`${prefix}.level`, prefix === 'osc1' ? 127 : 0)} color="var(--color-success)" onChange={set(`${prefix}.level`)} paramKey={prefix === 'osc1' ? 'v2.osc1Level' : undefined} />
+                <V2Knob label="MODE" value={p(`${prefix}.mode`, prefix === 'osc1' ? 1 : 0)} min={0} max={7} color={color} onChange={set(`${prefix}.mode`)} lane={`v2.${prefix}.mode`} />
+                <V2Knob label="TRANS" value={p(`${prefix}.transpose`, 64)} color="var(--color-warning)" onChange={set(`${prefix}.transpose`)} lane={`v2.${prefix}.transpose`} />
+                <V2Knob label="DETUNE" value={p(`${prefix}.detune`, prefix === 'osc2' ? 74 : prefix === 'osc3' ? 54 : 64)} color="var(--color-warning)" onChange={set(`${prefix}.detune`)} lane={`v2.${prefix}.detune`} />
+                <V2Knob label="COLOR" value={p(`${prefix}.color`, 64)} color="var(--color-warning)" onChange={set(`${prefix}.color`)} lane={`v2.${prefix}.color`} />
+                <V2Knob label="VOL" value={p(`${prefix}.level`, prefix === 'osc1' ? 127 : 0)} color="var(--color-success)" onChange={set(`${prefix}.level`)} lane={`v2.${prefix}.level`} paramKey={prefix === 'osc1' ? 'v2.osc1Level' : undefined} />
               </div>
             </div>
           ))}
@@ -82,24 +85,24 @@ export const V2Hardware: React.FC<V2HardwareProps> = ({ parameters, onParamChang
           <div className="bg-dark-bg/30 rounded p-2">
             <SectionLabel label="FILTER 1" color="var(--color-warning)" />
             <div className="flex gap-1 justify-center">
-              <V2Knob label="MODE" value={p('filter1.mode', 1)} min={0} max={7} color="var(--color-warning)" onChange={set('filter1.mode')} />
-              <V2Knob label="CUT" value={p('filter1.cutoff', 127)} color="var(--color-warning)" onChange={set('filter1.cutoff')} paramKey="v2.filter1Cutoff" />
-              <V2Knob label="RES" value={p('filter1.resonance', 0)} color="var(--color-warning)" onChange={set('filter1.resonance')} paramKey="v2.filter1Reso" />
+              <V2Knob label="MODE" value={p('filter1.mode', 1)} min={0} max={7} color="var(--color-warning)" onChange={set('filter1.mode')} lane="v2.filter1.mode" />
+              <V2Knob label="CUT" value={p('filter1.cutoff', 127)} color="var(--color-warning)" onChange={set('filter1.cutoff')} lane="v2.filter1.cutoff" paramKey="v2.filter1Cutoff" />
+              <V2Knob label="RES" value={p('filter1.resonance', 0)} color="var(--color-warning)" onChange={set('filter1.resonance')} lane="v2.filter1.resonance" paramKey="v2.filter1Reso" />
             </div>
           </div>
           <div className="bg-dark-bg/30 rounded p-2">
             <SectionLabel label="FILTER 2" color="var(--color-accent-highlight)" />
             <div className="flex gap-1 justify-center">
-              <V2Knob label="MODE" value={p('filter2.mode', 0)} min={0} max={7} color="var(--color-accent-highlight)" onChange={set('filter2.mode')} />
-              <V2Knob label="CUT" value={p('filter2.cutoff', 64)} color="var(--color-accent-highlight)" onChange={set('filter2.cutoff')} />
-              <V2Knob label="RES" value={p('filter2.resonance', 0)} color="var(--color-accent-highlight)" onChange={set('filter2.resonance')} />
+              <V2Knob label="MODE" value={p('filter2.mode', 0)} min={0} max={7} color="var(--color-accent-highlight)" onChange={set('filter2.mode')} lane="v2.filter2.mode" />
+              <V2Knob label="CUT" value={p('filter2.cutoff', 64)} color="var(--color-accent-highlight)" onChange={set('filter2.cutoff')} lane="v2.filter2.cutoff" />
+              <V2Knob label="RES" value={p('filter2.resonance', 0)} color="var(--color-accent-highlight)" onChange={set('filter2.resonance')} lane="v2.filter2.resonance" />
             </div>
           </div>
           <div className="bg-dark-bg/30 rounded p-2">
             <SectionLabel label="ROUTING" color="var(--color-accent-secondary)" />
             <div className="flex gap-1 justify-center">
-              <V2Knob label="MODE" value={p('routing.mode', 0)} min={0} max={2} color="var(--color-accent-secondary)" onChange={set('routing.mode')} />
-              <V2Knob label="BAL" value={p('routing.balance', 64)} color="var(--color-accent-secondary)" onChange={set('routing.balance')} />
+              <V2Knob label="MODE" value={p('routing.mode', 0)} min={0} max={2} color="var(--color-accent-secondary)" onChange={set('routing.mode')} lane="v2.routing.mode" />
+              <V2Knob label="BAL" value={p('routing.balance', 64)} color="var(--color-accent-secondary)" onChange={set('routing.balance')} lane="v2.routing.balance" />
             </div>
           </div>
         </div>
@@ -109,19 +112,19 @@ export const V2Hardware: React.FC<V2HardwareProps> = ({ parameters, onParamChang
           <div className="bg-dark-bg/30 rounded p-2">
             <SectionLabel label="AMP ENV" color="var(--color-success)" />
             <div className="flex gap-1 justify-center">
-              <V2Knob label="ATK" value={p('envelope.attack', 0)} color="var(--color-success)" onChange={set('envelope.attack')} paramKey="v2.envAttack" />
-              <V2Knob label="DEC" value={p('envelope.decay', 64)} color="var(--color-success)" onChange={set('envelope.decay')} paramKey="v2.envDecay" />
-              <V2Knob label="SUS" value={p('envelope.sustain', 127)} color="var(--color-success)" onChange={set('envelope.sustain')} paramKey="v2.envSustain" />
-              <V2Knob label="REL" value={p('envelope.release', 32)} color="var(--color-success)" onChange={set('envelope.release')} paramKey="v2.envRelease" />
+              <V2Knob label="ATK" value={p('envelope.attack', 0)} color="var(--color-success)" onChange={set('envelope.attack')} lane="v2.envelope.attack" paramKey="v2.envAttack" />
+              <V2Knob label="DEC" value={p('envelope.decay', 64)} color="var(--color-success)" onChange={set('envelope.decay')} lane="v2.envelope.decay" paramKey="v2.envDecay" />
+              <V2Knob label="SUS" value={p('envelope.sustain', 127)} color="var(--color-success)" onChange={set('envelope.sustain')} lane="v2.envelope.sustain" paramKey="v2.envSustain" />
+              <V2Knob label="REL" value={p('envelope.release', 32)} color="var(--color-success)" onChange={set('envelope.release')} lane="v2.envelope.release" paramKey="v2.envRelease" />
             </div>
           </div>
           <div className="bg-dark-bg/30 rounded p-2">
             <SectionLabel label="MOD ENV" color="var(--color-warning)" />
             <div className="flex gap-1 justify-center">
-              <V2Knob label="ATK" value={p('envelope2.attack', 0)} color="var(--color-warning)" onChange={set('envelope2.attack')} />
-              <V2Knob label="DEC" value={p('envelope2.decay', 64)} color="var(--color-warning)" onChange={set('envelope2.decay')} />
-              <V2Knob label="SUS" value={p('envelope2.sustain', 127)} color="var(--color-warning)" onChange={set('envelope2.sustain')} />
-              <V2Knob label="REL" value={p('envelope2.release', 32)} color="var(--color-warning)" onChange={set('envelope2.release')} />
+              <V2Knob label="ATK" value={p('envelope2.attack', 0)} color="var(--color-warning)" onChange={set('envelope2.attack')} lane="v2.envelope2.attack" />
+              <V2Knob label="DEC" value={p('envelope2.decay', 64)} color="var(--color-warning)" onChange={set('envelope2.decay')} lane="v2.envelope2.decay" />
+              <V2Knob label="SUS" value={p('envelope2.sustain', 127)} color="var(--color-warning)" onChange={set('envelope2.sustain')} lane="v2.envelope2.sustain" />
+              <V2Knob label="REL" value={p('envelope2.release', 32)} color="var(--color-warning)" onChange={set('envelope2.release')} lane="v2.envelope2.release" />
             </div>
           </div>
         </div>
@@ -131,15 +134,15 @@ export const V2Hardware: React.FC<V2HardwareProps> = ({ parameters, onParamChang
           <div className="bg-dark-bg/30 rounded p-2">
             <SectionLabel label="LFO 1" color="var(--color-warning)" />
             <div className="flex gap-1 justify-center">
-              <V2Knob label="RATE" value={p('lfo1.rate', 64)} color="var(--color-warning)" onChange={set('lfo1.rate')} />
-              <V2Knob label="DEPTH" value={p('lfo1.depth', 0)} color="var(--color-warning)" onChange={set('lfo1.depth')} />
+              <V2Knob label="RATE" value={p('lfo1.rate', 64)} color="var(--color-warning)" onChange={set('lfo1.rate')} lane="v2.lfo1.rate" />
+              <V2Knob label="DEPTH" value={p('lfo1.depth', 0)} color="var(--color-warning)" onChange={set('lfo1.depth')} lane="v2.lfo1.depth" />
             </div>
           </div>
           <div className="bg-dark-bg/30 rounded p-2">
             <SectionLabel label="LFO 2" color="var(--color-error)" />
             <div className="flex gap-1 justify-center">
-              <V2Knob label="RATE" value={p('lfo2.rate', 64)} color="var(--color-error)" onChange={set('lfo2.rate')} />
-              <V2Knob label="AMP" value={p('lfo2.amplify', 127)} color="var(--color-error)" onChange={set('lfo2.amplify')} />
+              <V2Knob label="RATE" value={p('lfo2.rate', 64)} color="var(--color-error)" onChange={set('lfo2.rate')} lane="v2.lfo2.rate" />
+              <V2Knob label="AMP" value={p('lfo2.amplify', 127)} color="var(--color-error)" onChange={set('lfo2.amplify')} lane="v2.lfo2.amplify" />
             </div>
           </div>
         </div>

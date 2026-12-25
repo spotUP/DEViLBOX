@@ -1,0 +1,86 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import React from 'react';
+
+interface Dial { label?: string; paramKey?: string; modulationLane?: string; value: number; min: number; max: number; logarithmic?: boolean; disabled?: boolean; onChange: (v: number) => void }
+const { dials } = vi.hoisted(() => ({ dials: new Map<object, { props: Dial; lane: string | null }>() }));
+vi.mock('@components/controls/Knob', async (original) => {
+  const { Knob: Real } = await original<{ Knob: React.FC<Dial> }>();
+  const { KnobChooserContext } = await import('@components/controls/knobChoice');
+  const { useContext, useEffect, useRef, createElement } = await import('react');
+  return { Knob: (props: Dial) => {
+    const key = useRef({}).current;
+    const name = props.modulationLane ?? props.paramKey;
+    dials.set(key, { props, lane: (name && useContext(KnobChooserContext)?.find(name)?.parameter) || null });
+    useEffect(() => () => { dials.delete(key); }, [key]);
+    return createElement(Real, props);
+  } };
+});
+vi.mock('@/components/tracker/PatternEditorCanvas', () => ({ PatternEditorCanvas: () => null }));
+vi.mock('@/engine/ToneEngine', () => {
+  const anything: unknown = new Proxy(() => anything, { get: (_t, key) => (key === 'instruments' ? new Map() : key === 'instancesOf' ? () => [] : key === 'then' || typeof key === 'symbol' ? undefined : () => null) });
+  return { getToneEngine: () => anything };
+});
+
+import { UnifiedInstrumentEditor } from '@/components/instruments/editors/UnifiedInstrumentEditor';
+import { useModulationAssign } from '@/components/instruments/modulation/modulationAssign';
+import { storedKnob } from '@engine/modulation/modulationState';
+import { modulationTargets } from '@/hooks/useInstrumentModulators';
+import { applySynthTypeDefaults } from '@stores/instrument/synthTypeDefaults';
+import { buildInstrumentConfig, useInstrumentStore } from '@stores/useInstrumentStore';
+import type { SynthType } from '@typedefs/instrument';
+
+const stored = () => useInstrumentStore.getState().instruments[0];
+beforeEach(() => { vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }); useModulationAssign.setState({ assigning: null, shown: {} }); });
+afterEach(() => { cleanup(); dials.clear(); vi.unstubAllGlobals(); });
+const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+
+const TYPES: SynthType[] = ['Buzz3o3', 'Buzz3o3DF', 'V2', 'SpaceLaser', 'Synare', 'Synth', 'Organ', 'DubSiren', 'Sam', 'GranularSynth'];
+
+it.each(TYPES)('Assign marks every knob of %s that turns an assignable value', { timeout: 60_000 }, async (type) => {
+  const built = buildInstrumentConfig(0, { synthType: type });
+  applySynthTypeDefaults(built, type, false);
+  // Effect sections that are off hide their knobs.
+  if (built.spaceLaser) { built.spaceLaser.delay.enabled = true; built.spaceLaser.reverb.enabled = true; }
+  useInstrumentStore.setState({ instruments: [] });
+  useInstrumentStore.getState().createInstrument(built);
+  const targets = modulationTargets(stored());
+  const Editor = () => <UnifiedInstrumentEditor instrument={useInstrumentStore((s) => s.instruments[0])} onChange={(u) => useInstrumentStore.getState().updateInstrument(stored().id, u)} />;
+  await act(async () => { render(<Editor />); });
+  const isMacro = (d: { props: Dial }) => !!d.props.paramKey?.startsWith('macro.');
+  await vi.waitFor(() => { expect([...dials.values()].some((d) => !isMacro(d))).toBe(true); }, { timeout: 20_000 });
+  await wait(100);
+  fireEvent.click(screen.getByText('Add LFO'));
+  act(() => { useModulationAssign.getState().assign(stored().id, 'lfo1'); });
+
+  const rest = stored();
+  const unmarked: string[] = [];
+  const wrong: string[] = [];
+  const seen = new Set<object>();
+  let checked = 0;
+  const tabs = [...document.querySelectorAll('[role="tab"]')].map((t) => t.textContent);
+  for (const tab of tabs.length ? tabs : [null]) {
+    const button = [...document.querySelectorAll('[role="tab"]')].find((t) => t.textContent === tab);
+    if (button) { fireEvent.click(button); await wait(50); }
+    for (const key of [...dials.keys()]) {
+      const dial = dials.get(key);
+      if (!dial || seen.has(key) || isMacro(dial) || dial.props.disabled) continue;
+      seen.add(key);
+      const moved = new Set<string>();
+      for (const v of [dial.props.min, (dial.props.min + dial.props.max) / 2, dial.props.max]) {
+        const before = stored();
+        act(() => { dials.get(key)?.props.onChange(v); });
+        await wait(20);
+        for (const t of targets) if (storedKnob(t.parameter, before) !== storedKnob(t.parameter, stored())) moved.add(t.parameter);
+        act(() => { useInstrumentStore.setState({ instruments: [rest] }); });
+      }
+      if (!moved.size) continue;
+      checked++;
+      const what = `${dial.props.label} turns ${[...moved].join(', ')}`;
+      if (!dial.lane) unmarked.push(what);
+      else if (!moved.has(dial.lane)) wrong.push(`${what}, marked as ${dial.lane}`);
+    }
+  }
+  expect({ unmarked, wrong }).toEqual({ unmarked: [], wrong: [] });
+  expect(checked).toBeGreaterThan(1);
+});

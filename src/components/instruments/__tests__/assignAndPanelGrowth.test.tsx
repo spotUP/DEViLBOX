@@ -107,7 +107,7 @@ it.each(['TB303', 'Buzz3o3', 'Buzz3o3DF', 'V2', 'DubSiren', 'Synare', 'SpaceLase
       const inList = screen.queryAllByLabelText(`Add ${name} to LFO 1`).filter((e) => e.tagName === 'BUTTON').length;
       expect(inList > 0, `${name}: marked ${labels.includes(`Add ${name} to LFO 1`)}, in list ${inList}`).toBe(!labels.includes(`Add ${name} to LFO 1`));
     }
-    const onPanel = { TB303: 6, DubSiren: 8, Synare: 3, WobbleBass: 32 }[type as string];
+    const onPanel = { TB303: 6, DubSiren: 9, Synare: 9, WobbleBass: 32 }[type as string];
     if (onPanel) expect(marked(root)).toHaveLength(onPanel);
     expect(screen.getByRole('status').textContent).toMatch(/Click a marked knob|Press Add in the list below/);
   });

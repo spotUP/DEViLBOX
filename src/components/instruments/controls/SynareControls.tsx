@@ -110,6 +110,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
             formatValue={(v) => `${Math.round(v)}Hz`}
           />
           <Knob
+            modulationLane="synare.oscillator.fine"
             value={config.oscillator.fine}
             min={-100}
             max={100}
@@ -131,6 +132,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
             formatValue={(v) => `${Math.round(v * 100)}%`}
           />
           <Knob
+            modulationLane="synare.oscillator2.detune"
             value={config.oscillator2.detune}
             min={-24}
             max={24}
@@ -142,6 +144,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
             formatValue={(v) => `${Math.round(v)}st`}
           />
           <Knob
+            modulationLane="synare.envelope.decay"
             value={config.envelope.decay}
             min={10}
             max={2000}
@@ -151,6 +154,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
             formatValue={(v) => `${Math.round(v)}ms`}
           />
           <Knob
+            modulationLane="synare.envelope.sustain"
             value={config.envelope.sustain}
             min={0}
             max={1}
@@ -198,6 +202,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
             </div>
           </div>
           <Knob
+            modulationLane="synare.noise.mix"
             value={config.noise.mix}
             min={0}
             max={1}
@@ -207,6 +212,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
             formatValue={(v) => `${Math.round(v * 100)}%`}
           />
           <Knob
+            modulationLane="synare.noise.color"
             value={config.noise.color}
             min={0}
             max={100}

@@ -195,6 +195,7 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
           </div>
           <div className="grid grid-cols-4 gap-3 items-center justify-center h-40">
             <Knob
+              modulationLane="sam.pitch"
               value={config.pitch}
               min={0}
               max={255}
@@ -203,6 +204,7 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
               color={knobColor}
             />
             <Knob
+              modulationLane="sam.speed"
               value={config.speed}
               min={0}
               max={255}

@@ -925,6 +925,8 @@ const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
   'accentDecay':          { type: 'config', path: 'tb303.devilFish.accentDecay' },
   'softAttack':           { type: 'config', path: 'tb303.devilFish.softAttack' },
   'accentSoftAttack':     { type: 'config', path: 'tb303.devilFish.accentSoftAttack' },
+  'vegDecay':             { type: 'config', path: 'tb303.devilFish.vegDecay' },
+  'vegSustain':           { type: 'config', path: 'tb303.devilFish.vegSustain' },
   'filterTracking':       { type: 'config', path: 'tb303.devilFish.filterTracking' },
   'stageNLAmount':        { type: 'config', path: 'tb303.devilFish.stageNLAmount' },
   'ensembleAmount':       { type: 'config', path: 'tb303.devilFish.ensembleAmount' },
@@ -1331,6 +1333,17 @@ export function knobNamesOfLane(synthType: SynthType, lane: string): readonly st
     laneKeys.set(cacheKey, names);
   }
   return names;
+}
+
+const knobsByPath = new Map<string, string[]>();
+for (const [name, route] of Object.entries(PARAMETER_ROUTES)) {
+  if (route.type === 'config') knobsByPath.set(route.path, [...(knobsByPath.get(route.path) ?? []), name]);
+}
+
+/** The knobs that turn the same stored value as a lane, under any name and any scale: `synare.filterCutoff` for `synare.filter.cutoff`. */
+export function knobsOnValueOfLane(lane: string, instrument: InstrumentConfig): readonly string[] {
+  const route = routeOf(lane, instrument)?.route;
+  return (route?.type === 'config' && knobsByPath.get(route.path)) || [];
 }
 
 /** Lane playback moved a parameter of the instrument on screen (`value`), or let go of it (null: back to the stored knob). */

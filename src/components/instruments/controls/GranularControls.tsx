@@ -49,12 +49,14 @@ export const GranularControls: React.FC<GranularControlsProps> = ({
         <p className="text-xs font-bold uppercase tracking-wide mb-3" style={{ color: accentColor }}>Grain</p>
         <div className="flex flex-wrap items-end gap-4">
           <Knob
+            modulationLane="granular.grainSize"
             value={config.grainSize} min={10} max={500}
             onChange={(v) => update('grainSize', v)}
             label="Size" color={knobColor}
             formatValue={(v) => `${Math.round(v)}ms`}
           />
           <Knob
+            modulationLane="granular.overlap"
             value={config.grainOverlap} min={0} max={100}
             onChange={(v) => update('grainOverlap', v)}
             label="Overlap" color={knobColor}
@@ -96,12 +98,14 @@ export const GranularControls: React.FC<GranularControlsProps> = ({
             formatValue={(v) => `${Math.round(v)}%`}
           />
           <Knob
+            modulationLane="granular.playbackRate"
             value={config.playbackRate} min={0.25} max={4} step={0.01}
             onChange={(v) => update('playbackRate', v)}
             label="Speed" color={knobColor2}
             formatValue={(v) => `${v.toFixed(2)}x`}
           />
           <Knob
+            modulationLane="granular.detune"
             value={config.detune} min={-1200} max={1200} bipolar
             onChange={(v) => update('detune', v)}
             label="Detune" color={knobColor2}

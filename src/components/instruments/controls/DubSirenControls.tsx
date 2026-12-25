@@ -206,7 +206,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
             </label>
           </div>
           <div className={`flex items-center gap-6 transition-opacity ${config.reverb.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
-            <Knob value={config.reverb.decay} min={0.1} max={10.0} onChange={(v) => updateReverb({ decay: v })} label="Decay" color={knobColor} formatValue={(v) => `${v.toFixed(1)}s`} />
+            <Knob modulationLane="dubsiren.reverb.decay" value={config.reverb.decay} min={0.1} max={10.0} onChange={(v) => updateReverb({ decay: v })} label="Decay" color={knobColor} formatValue={(v) => `${v.toFixed(1)}s`} />
             <Knob paramKey="siren.reverb.wet" value={config.reverb.wet} min={0} max={1} onChange={(v) => updateReverb({ wet: v })} label="Mix" color={knobColor} formatValue={(v) => `${Math.round(v * 100)}%`} />
           </div>
         </div>
