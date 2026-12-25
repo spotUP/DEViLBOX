@@ -75,6 +75,10 @@ public:
         organ_.noteOff(midiNote);
     }
 
+    void pitchBend(int value) override {
+        organ_.setPitchBend(pitchBendRatio(value));
+    }
+
     void allNotesOff() override {
         organ_.allNotesOff();
     }

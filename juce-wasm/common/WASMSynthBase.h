@@ -149,6 +149,11 @@ protected:
         return 440.0f * std::pow(2.0f, (midiNote - 69) / 12.0f);
     }
 
+    // Frequency factor of a 14-bit wheel position, +-2 semitones (Helm's default range); exactly 1 at the centre
+    static float pitchBendRatio(int value) {
+        return std::pow(2.0f, (value - 8192) / 8192.0f * 2.0f / 12.0f);
+    }
+
     static float velocityToGain(int velocity) {
         return velocity / 127.0f;
     }

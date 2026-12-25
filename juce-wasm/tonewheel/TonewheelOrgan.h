@@ -100,7 +100,7 @@ public:
             for (auto& v : voices_) {
                 if (!v.active && v.clickEnv < 0.001f && v.percEnv < 0.001f) continue;
 
-                float freq = 440.0f * std::pow(2.0f, (v.midiNote - 69) / 12.0f);
+                float freq = 440.0f * std::pow(2.0f, (v.midiNote - 69) / 12.0f) * bendRatio_;
                 float voiceSample = 0.0f;
 
                 // 9 drawbar oscillators
@@ -162,6 +162,7 @@ public:
     void setVibratoDepth(float v) { vibratoDepth_ = v; }   // 0-1
     void setOverdrive(float v) { overdrive_ = v; }         // 0-1
     void setVolume(float v) { volume_ = v; }               // 0-1
+    void setPitchBend(float ratio) { bendRatio_ = ratio; } // 1 = centre
 
 private:
     int sampleRate_ = 48000;
@@ -190,6 +191,7 @@ private:
     float vibratoDepth_ = 0.5f;
     float overdrive_ = 0.0f;
     float volume_ = 0.8f;
+    float bendRatio_ = 1.0f;
 
     // Vibrato scanner (short delay line modulated by LFO)
     static constexpr int VIBRATO_DELAY_SIZE = 1024;

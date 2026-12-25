@@ -305,11 +305,14 @@ public:
         return cachedParams_[paramId];
     }
 
+    // The wheels count channels from 1, notes from 0: this is the channel noteOn plays on
+    static constexpr int WHEEL_CHANNEL = 1;
+
     void controlChange(int cc, int value) override {
         if (!isInitialized_ || !engine_) return;
         // CC1 = mod wheel
         if (cc == 1) {
-            engine_->setModWheel((mopo::mopo_float)value / 127.0, 0);
+            engine_->setModWheel((mopo::mopo_float)value / 127.0, WHEEL_CHANNEL);
         }
     }
 
@@ -317,7 +320,7 @@ public:
         if (!isInitialized_ || !engine_) return;
         // Convert 14-bit (0..16383, center=8192) to -1..1
         mopo::mopo_float normalized = ((mopo::mopo_float)value - 8192.0) / 8192.0;
-        engine_->setPitchWheel(normalized, 0);
+        engine_->setPitchWheel(normalized, WHEEL_CHANNEL);
     }
 
     int getParameterCount() const override { return PARAM_COUNT; }

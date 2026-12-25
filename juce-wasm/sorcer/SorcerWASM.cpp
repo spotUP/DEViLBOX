@@ -441,8 +441,7 @@ public:
         voices_[v].gateOn = true;
         voices_[v].releaseCounter = 0;
 
-        float freq = midiNoteToFrequency(midiNote);
-        voices_[v].dsp.fentry0 = freq;
+        voices_[v].dsp.fentry0 = midiNoteToFrequency(midiNote) * bendRatio_;
         voices_[v].dsp.fentry1 = velocity / 127.0f;
         voices_[v].dsp.fbutton0 = 1.0f;
     }
@@ -455,6 +454,13 @@ public:
                 voices_[v].gateOn = false;
                 voices_[v].releaseCounter = 0;
             }
+        }
+    }
+
+    void pitchBend(int value) override {
+        bendRatio_ = pitchBendRatio(value);
+        for (auto& voice : voices_) {
+            if (voice.midiNote >= 0) voice.dsp.fentry0 = midiNoteToFrequency(voice.midiNote) * bendRatio_;
         }
     }
 
@@ -556,6 +562,7 @@ private:
     float cachedParams_[PARAM_COUNT] = {};
     float voiceBuf_[MAX_BLOCK] = {};
     int voiceAge_ = 0;
+    float bendRatio_ = 1.0f;
 
     int findVoice(int midiNote) {
         // 1. Reuse existing voice with same note

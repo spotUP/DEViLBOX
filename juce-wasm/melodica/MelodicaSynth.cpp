@@ -63,6 +63,10 @@ public:
         melodica_.noteOff(midiNote);
     }
 
+    void pitchBend(int value) override {
+        melodica_.setPitchBend(pitchBendRatio(value));
+    }
+
     void allNotesOff() override {
         melodica_.allNotesOff();
     }

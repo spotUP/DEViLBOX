@@ -97,7 +97,7 @@ public:
             double detuneRatio = std::pow(2.0, detune_ / 1200.0);
 
             // Reed oscillator (sawtooth via phase accumulation)
-            double freq = currentFreq_ * (1.0 + vibrato) * detuneRatio;
+            double freq = currentFreq_ * (1.0 + vibrato) * detuneRatio * bendRatio_;
             phase_ += freq / sampleRate_;
             if (phase_ >= 1.0) phase_ -= 1.0;
             float saw = static_cast<float>(2.0 * phase_ - 1.0);
@@ -133,6 +133,7 @@ public:
     void setAttack(float v) { attack_ = v; }
     void setRelease(float v) { release_ = v; }
     void setVolume(float v) { volume_ = v; }
+    void setPitchBend(float ratio) { bendRatio_ = ratio; }
 
 private:
     int sampleRate_ = 48000;
@@ -167,4 +168,5 @@ private:
     float attack_ = 0.15f;
     float release_ = 0.2f;
     float volume_ = 0.8f;
+    float bendRatio_ = 1.0f;    // pitch wheel, 1 = centre
 };
