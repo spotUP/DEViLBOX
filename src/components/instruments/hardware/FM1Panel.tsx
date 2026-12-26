@@ -5,8 +5,7 @@
  * HOME and the F/K row keys open pages, SELECT turns through all of them, KNOB 1..4 are the page's parameters.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { getToneEngine } from '../../../engine/ToneEngine';
-import { noteToFrequency } from '@/utils/audio-context';
+import { usePanelKeys } from './usePanelKeys';
 import { VibePanel, VIBE_BUTTON_NAME, VIBE_K_ROW, VIBE_KNOB, type VibeButton, type VibeFm1Button } from './VibePanel';
 
 export type FM1Button = 'FX' | 'SEL' | 'ENV' | 'LFO' | 'EDIT' | 'GLO' | 'HOME' | 'SAVE' | 'ARP' | 'SEQ';
@@ -62,25 +61,19 @@ const KNOB_LABELS = [
   { label: 'PRESETS', name: 'Presets' }, { label: 'SELECT', name: 'Select' }, { label: 'ALGO', name: 'Algorithm' },
 ];
 
-/** Same route as the other hardware panels' keyboards: the live synth of this instrument.
- *  `note` is MIDI; the synths' triggerAttack takes a number as Hz (Tone convention), so it goes over as Hz. */
-// eslint-disable-next-line react-refresh/only-export-components -- one key route for every FM-1 panel (FM1Panel, K-WASUB)
-export function playNote(instrumentId: number | undefined, note: number, on: boolean): void {
-  if (instrumentId === undefined) return;
-  try {
-    const synth = getToneEngine().instruments.get((instrumentId << 16) | 0xFFFF) as unknown as {
-      triggerAttack?: (note: number, time?: number, velocity?: number) => void;
-      triggerRelease?: (note: number) => void;
-    } | undefined;
-    const hz = noteToFrequency(note);
-    if (on) synth?.triggerAttack?.(hz, undefined, 100 / 127);
-    else synth?.triggerRelease?.(hz);
-  } catch { /* engine not ready */ }
-}
-
 export const FM1Panel: React.FC<FM1PanelProps> = ({ wordmark, patchName, pages, presets, algorithm, transport, instrumentId, overlay }) => {
   const [pageIndex, setPageIndex] = useState(0);
   const [octave, setOctave] = useState(0);
+  // The keys play through the engine as every other panel's piano does; a key lets go of the note it started,
+  // also when the octave moved while it was held
+  const { play } = usePanelKeys(instrumentId, 100 / 127);
+  const keyNotes = useRef(new Map<number, number>());
+  const onKey = (k: number, on: boolean) => {
+    const note = on ? FIRST_KEY_NOTE + k + 12 * octave : keyNotes.current.get(k);
+    if (note === undefined) return;
+    if (on) keyNotes.current.set(k, note); else keyNotes.current.delete(k);
+    play(note, on);
+  };
 
   const current = Math.min(pageIndex, pages.length - 1);
   const page = pages[current];
@@ -176,7 +169,7 @@ export const FM1Panel: React.FC<FM1PanelProps> = ({ wordmark, patchName, pages, 
           ...(transport ?? [{ name: 'Record (not used)' }, { name: 'Stop (not used)' }, { name: 'Play (not used)' }]),
         ]}
         litKeys={0}
-        onKey={(k, on) => playNote(instrumentId, FIRST_KEY_NOTE + k + 12 * octave, on)}
+        onKey={onKey}
       />
       {overlay}
     </div>

@@ -219,11 +219,18 @@ export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, o
     onTurn(i, n);
     setAngles(a => a.map((v, j) => (j === i ? v + n * (KNOB_AT[i].jog ? 2 : 1) * DETENT_DEG : v)));
   };
+  // The held keys as the handlers see them between renders; the state copy draws them
+  const heldRef = useRef(0);
   const key = (k: number, on: boolean) => {
-    if (!on && !(heldKeys & (1 << k))) return;
-    setHeldKeys(h => (on ? h | (1 << k) : h & ~(1 << k)));
+    if (on === !!(heldRef.current & (1 << k))) return;
+    heldRef.current = on ? heldRef.current | (1 << k) : heldRef.current & ~(1 << k);
+    setHeldKeys(heldRef.current);
     onKey(k, on);
   };
+  const keyRef = useRef(key);
+  useEffect(() => { keyRef.current = key; });
+  // A panel that closes with keys held lets them go
+  useEffect(() => () => { for (let k = 0; k < 32; k++) keyRef.current(k, false); }, []);
 
   const button = (b: VibeButton, cls: string, box: React.CSSProperties, content: React.ReactNode) => {
     const down = (latch: boolean) => { if (b.turn) turn(b.turn[0], b.turn[1]); else b.onDown?.(latch); };
@@ -309,10 +316,17 @@ export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, o
                 <div role="group" aria-label="Keys" style={{ inset: 0, pointerEvents: 'none' }}>
                   {KEYS.map(({ k, white, box }) => (
                     <div
-                      key={k} role="button" aria-label={`Key ${k + 1}`} aria-pressed={!!(litKeys & (1 << k))}
+                      key={k} role="button" aria-label={`Key ${k + 1}`} aria-pressed={!!((heldKeys | litKeys) & (1 << k))}
                       data-testid={`vibe-key-${k}`} data-lit={litKeys & (1 << k) ? '1' : '0'}
                       className={`key ${white ? 'white' : 'black'}${heldKeys & (1 << k) ? ' down' : ''}`} style={{ position: 'absolute', pointerEvents: 'auto', ...box }}
-                      onPointerDown={() => key(k, true)} onPointerUp={() => key(k, false)} onPointerLeave={() => key(k, false)}
+                      onPointerDown={(e) => {
+                        // A finger is captured by the key it lands on, and then never enters the next one
+                        try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* a mouse has no capture */ }
+                        key(k, true);
+                      }}
+                      onPointerUp={() => key(k, false)} onPointerLeave={() => key(k, false)} onPointerCancel={() => key(k, false)}
+                      // A pointer that is already down plays the keys it slides onto
+                      onPointerEnter={(e) => { if (e.buttons === 1) key(k, true); }}
                     />
                   ))}
                 </div>

@@ -14,7 +14,7 @@ import {
   KWASUB_BUTTONS, KWASUB_ENC, KWASUB_SCREEN, loadKWasubUi, type KWasubButton, type KWasubUi,
 } from '@/engine/kwasub/kwasubUiWasm';
 import { CustomSelect } from '@components/common/CustomSelect';
-import { playNote } from './FM1Panel';
+import { usePanelKeys } from './usePanelKeys';
 import { useFirmwareScreen } from './useFirmwareScreen';
 import { VibePanel, VIBE_BUTTON_NAME, VIBE_K_ROW, VIBE_KNOB, VIBE_REC_LED, type VibeButton } from './VibePanel';
 
@@ -71,6 +71,7 @@ export const KWasubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
     if (p && instrumentId !== undefined) updateInstrument(instrumentId, { kwasub: { ...DEFAULT_KWASUB, ...configRef.current, preset: Number(v), params: [...p.params] } });
   };
 
+  const { play } = usePanelKeys(instrumentId, 100 / 127);
   const onKey = (k: number, on: boolean) => {
     firmwareKey(k, on);
     const ui = uiRef.current;
@@ -78,11 +79,11 @@ export const KWasubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
       if (!ui) return;
       const note = ui.keyNote(k);
       keyNotes.current.set(k, note);
-      playNote(instrumentId, note, true);
+      play(note, true);
     } else {
       const note = keyNotes.current.get(k);
       keyNotes.current.delete(k);
-      if (note !== undefined) playNote(instrumentId, note, false);
+      if (note !== undefined) play(note, false);
     }
   };
 

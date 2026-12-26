@@ -5,7 +5,13 @@ import fs from 'fs';
 import path from 'path';
 
 vi.mock('@engine/ToneEngine', () => {
-  const engine = { instruments: new Map() };
+  // The panel keys play through the engine's note path (usePanelKeys); `notes` is what reached it
+  const notes: Array<[on: boolean, note: string]> = [];
+  const engine = {
+    instruments: new Map(), notes, ensureInstrumentReady: async () => undefined,
+    triggerNoteAttack: (_id: number, note: string) => { notes.push([true, note]); },
+    triggerNoteRelease: (_id: number, note: string) => { notes.push([false, note]); },
+  };
   return { getToneEngine: () => engine, ToneEngine: { getInstance: () => engine } };
 });
 vi.mock('@/engine/chordism/chordismPresets', () => ({
@@ -76,7 +82,6 @@ import { DEFAULT_FM1DUB } from '@/engine/fm1dub/fm1dubParams';
 import { DEFAULT_KWASUB } from '@/engine/kwasub/kwasubParams';
 import { DEFAULT_MONK } from '@/engine/monk/monkParams';
 import { getToneEngine } from '@engine/ToneEngine';
-import { noteToMidi } from '@/utils/audio-context';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 
 afterEach(() => { cleanup(); setVibeView('editor'); kwBox.ui = null; });
@@ -160,18 +165,16 @@ describe('open-firmware hardware UIs', () => {
   });
 
   it('K-WASUB: a panel key plays the engine at the firmware octave (every session starts at -1: F2)', async () => {
-    const got: Array<{ on: boolean; f: number | string }> = [];
-    const synth = { triggerAttack: (f: number | string) => got.push({ on: true, f }), triggerRelease: (f: number | string) => got.push({ on: false, f }) };
-    (getToneEngine().instruments as Map<number, unknown>).set((1 << 16) | 0xFFFF, synth);
+    const got = (getToneEngine() as unknown as { notes: Array<[boolean, string]> }).notes;
     mount('KWasub', { kwasub: DEFAULT_KWASUB });
     await waitFor(() => expect(kwBox.ui).not.toBeNull());
     for (const [k, name] of [[0, 'F2'], [7, 'C3'], [26, 'G4']] as const) {
       got.length = 0;
       const key = screen.getByTestId(`vibe-key-${k}`);
-      fireEvent.pointerDown(key); fireEvent.pointerUp(key);
-      expect(got.map(g => [g.on, noteToMidi(g.f)]), `key ${k}`).toEqual([[true, noteToMidi(name)], [false, noteToMidi(name)]]);
+      await act(async () => { fireEvent.pointerDown(key); });
+      fireEvent.pointerUp(key);
+      expect(got, `key ${k}`).toEqual([[true, name], [false, name]]);
     }
-    (getToneEngine().instruments as Map<number, unknown>).clear();
   });
 
   it('DUB-1: each key shows the firmware\'s light from the start, before any click', async () => {
@@ -438,26 +441,43 @@ describe('open-firmware hardware UIs', () => {
     }
   });
 
-  // OPENFW-PIANO-ROLL-OCTAVE: the synths read a numeric triggerAttack argument as Hz (Tone convention), so a key
-  // sent as a MIDI number played 53 Hz for F3 (21 semitones low). Decode what reaches the synth as the synth does.
+  // OPENFW-PIANO-ROLL-OCTAVE: a key sent as a bare MIDI number played 53 Hz for F3 (21 semitones low). The keys go
+  // through the engine's note path by name, as the tracker's notes do.
+  it('PANEL-KEYS-PLAY-ALL: an FM-1 key shows its press, a held pointer plays the keys it slides onto, a lost pointer and a closing panel let go', async () => {
+    const got = (getToneEngine() as unknown as { notes: Array<[boolean, string]> }).notes;
+    got.length = 0;
+    const view = mount('Chordism', { chordism: DEFAULT_CHORDISM });
+    const f = await screen.findByTestId('vibe-key-0');
+    const fSharp = screen.getByTestId('vibe-key-1');
+    await act(async () => { fireEvent.pointerDown(f); });
+    expect(f.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.pointerLeave(f);
+    await act(async () => { fireEvent.pointerEnter(fSharp, { buttons: 1 }); });
+    expect(got).toEqual([[true, 'F3'], [false, 'F3'], [true, 'F#3']]);
+    fireEvent.pointerCancel(fSharp);
+    expect(fSharp.getAttribute('aria-pressed')).toBe('false');
+    await act(async () => { fireEvent.pointerEnter(f, { buttons: 0 }); });
+    await act(async () => { fireEvent.pointerDown(f); });
+    view.unmount();
+    expect(got).toEqual([[true, 'F3'], [false, 'F3'], [true, 'F#3'], [false, 'F#3'], [true, 'F3'], [false, 'F3']]);
+  });
+
   it('every FM-1 panel key reaches the synth at the pitch the tracker sends for the same note', async () => {
     const cases: [SynthType, Partial<InstrumentConfig>][] = [
       ['Chordism', { chordism: DEFAULT_CHORDISM }],
       ['Monk', { monk: DEFAULT_MONK }],   // AMB-1 shares this FM1Panel key path; its panel waits on WASM data the test has not
     ];
-    const got: Array<{ on: boolean; f: number | string }> = [];
-    const synth = { triggerAttack: (f: number | string) => got.push({ on: true, f }), triggerRelease: (f: number | string) => got.push({ on: false, f }) };
-    (getToneEngine().instruments as Map<number, unknown>).set((1 << 16) | 0xFFFF, synth);
+    const got = (getToneEngine() as unknown as { notes: Array<[boolean, string]> }).notes;
     for (const [type, extra] of cases) {
       mount(type, extra);
       for (const [k, name] of [[0, 'F3'], [7, 'C4'], [19, 'C5'], [26, 'G5']] as const) {
         got.length = 0;
         const key = await screen.findByTestId(`vibe-key-${k}`);
-        fireEvent.pointerDown(key); fireEvent.pointerUp(key);
-        expect(got.map(g => [g.on, noteToMidi(g.f)]), `${type} key ${k}`).toEqual([[true, noteToMidi(name)], [false, noteToMidi(name)]]);
+        await act(async () => { fireEvent.pointerDown(key); });
+        fireEvent.pointerUp(key);
+        expect(got, `${type} key ${k}`).toEqual([[true, name], [false, name]]);
       }
       cleanup();
     }
-    (getToneEngine().instruments as Map<number, unknown>).clear();
   });
 });
