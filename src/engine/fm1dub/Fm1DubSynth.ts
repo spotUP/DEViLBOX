@@ -12,6 +12,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { DEFAULT_FM1DUB, type Fm1DubConfig } from './fm1dubParams';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { wakeMaster } from '@engine/audio/masterIdle';
 import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 const toMidi = (frequency: number | string): number =>
@@ -116,6 +117,7 @@ export class Fm1DubSynth implements DevilboxSynth {
    * the silent screen module, for this sounding engine; before it is ready they wait, as notes do */
   panelCommands(words: number[]): void {
     if (!words.length || this.disposed) return;
+    wakeMaster(); // the panel's PLAY keys no note: in a silent app the master is out of the graph
     if (this._worklet && this.isInitialized) this._worklet.port.postMessage({ type: 'commands', words });
     else this.pendingNotes.push({ type: 'commands', words });
   }

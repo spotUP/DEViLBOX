@@ -13,6 +13,7 @@ import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { DEFAULT_KWASUB, type KWasubConfig } from './kwasubParams';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { wakeMaster } from '@engine/audio/masterIdle';
 import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 const toMidi = (frequency: number | string): number =>
@@ -106,6 +107,7 @@ export class KWasubSynth implements DevilboxSynth {
   /** What the hardware panel did, as the words KWasubUi.commands() hands out */
   panelCommands(words: number[]): void {
     if (!words.length || this.disposed) return;
+    wakeMaster(); // the panel's PLAY keys no note: in a silent app the master is out of the graph
     if (this._worklet && this.isInitialized) this._worklet.port.postMessage({ type: 'commands', words });
     else this.pendingNotes.push({ type: 'commands', words });
   }
