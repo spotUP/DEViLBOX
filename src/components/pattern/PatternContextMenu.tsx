@@ -56,7 +56,7 @@ export const PatternContextMenu: React.FC<PatternContextMenuProps> = ({
   }, [patternIndex, updatePatternName]);
 
   const handleDelete = useCallback(() => {
-    deletePattern(patternIndex);
+    deletePattern(patternIndex, true);
   }, [patternIndex, deletePattern]);
 
   const handleSetLength = useCallback((length: number) => {

@@ -11,6 +11,7 @@
 import { useTrackerStore, useTransportStore } from '@stores';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useMixerStore } from '@/stores/useMixerStore';
+import { useAutomationStore } from '@/stores/useAutomationStore';
 import { openSavedSong } from '@/lib/song/openSong';
 import { reopenSavedSong } from '@/lib/song/savedSong';
 import { snapshotSong } from '@/lib/song/snapshotSong';
@@ -32,7 +33,7 @@ let held: DataChannelMsg[] | null = null;
 let outOfSync = false;
 /** The session has begun but the creator's song has not been sent (creator) or opened (joiner) yet: edits stay here. */
 let awaitingSong = false;
-/** Tempo, instruments and mixer as both sides hold them; null outside a session. */
+/** Tempo, groove, instruments, mixer and automation as both sides hold them; null outside a session. */
 let sharedSettings: SongSettings | null = null;
 let settingsTimer: ReturnType<typeof setTimeout> | null = null;
 /** A turning knob sends its latest value this often, not every step. */
@@ -163,7 +164,8 @@ export function applyRemotePatch(msg: DataChannelMsg): void {
     return;
   }
   if (outOfSync || awaitingSong) return;
-  const isSetting = msg.type === 'bpm' || msg.type === 'speed' || msg.type === 'instrument' || msg.type === 'instrument_delete' || msg.type === 'mixer';
+  const isSetting = msg.type === 'bpm' || msg.type === 'speed' || msg.type === 'instrument' || msg.type === 'instrument_delete' || msg.type === 'mixer'
+    || msg.type === 'groove' || msg.type === 'automation';
   if (isSetting) flushSettings(); // a change made here that still waits goes out before the peer's value replaces it
   applyingRemote = true;
   try {
@@ -343,7 +345,8 @@ export function startSongSync(client: CollaborationClient, awaitSong = false): v
 
   // The other stores change with every row played; only the shared parts of them count.
   unsubscribeSettings = [
-    useTransportStore.subscribe((s, prev) => { if (s.bpm !== prev.bpm || s.speed !== prev.speed) onSettingsChange(); }),
+    useTransportStore.subscribe((s, prev) => { if (s.bpm !== prev.bpm || s.speed !== prev.speed || s.grooveTemplateId !== prev.grooveTemplateId) onSettingsChange(); }),
+    useAutomationStore.subscribe((s, prev) => { if (s.curves !== prev.curves) onSettingsChange(); }),
     useInstrumentStore.subscribe((s, prev) => { if (s.instruments !== prev.instruments) onSettingsChange(); }),
     useMixerStore.subscribe((s, prev) => {
       if (s.channels !== prev.channels || s.sendBuses !== prev.sendBuses || s.groups !== prev.groups || s.delayCompensation !== prev.delayCompensation) onSettingsChange();

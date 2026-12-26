@@ -4,6 +4,7 @@
 
 import type { Pattern, TrackerCell } from '@typedefs';
 import type { MixerChannelState, SendBusState } from '@/stores/useMixerStore';
+import type { AutomationCurve } from '@typedefs/automation';
 import type { MixerGroupState } from '@/lib/mixer/mixerRouting';
 
 // ─── Signaling messages (WebSocket ↔ server) ──────────────────────────────────
@@ -62,12 +63,16 @@ export type DataChannelMsg =
   /** The last full_sync did not open here: send the song again. A peer on an older version ignores it. */
   | { type: 'sync_request' }
   | { type: 'bpm'; value: number }
-  /** Ticks per row. A peer on an older version ignores this message and the three below. */
+  /** Ticks per row. A peer on an older version ignores this message and the five below. */
   | { type: 'speed'; value: number }
   /** The changed fields of one instrument (every field when `added`), buffers tagged by toTypedJson; `removed`: fields it no longer has. */
   | { type: 'instrument'; id: number; changes: Record<string, unknown>; removed: string[]; added: boolean }
   | { type: 'instrument_delete'; id: number }
   | MixerMsg
+  /** The groove template of the song. */
+  | { type: 'groove'; value: string }
+  /** The automation curves that are new or changed, whole, and the ids of the deleted ones. */
+  | { type: 'automation'; curves: AutomationCurve[]; removed: string[] }
   | { type: 'peer_view'; patternIndex: number }
   | { type: 'peer_cursor'; patternIndex: number; channelIndex: number; rowIndex: number }
   | { type: 'peer_mouse'; nx: number; ny: number }

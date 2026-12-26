@@ -1,23 +1,25 @@
 /**
- * The settings of a shared song: tempo, instruments and mixer. SongSyncLayer keeps the settings both sides hold and
+ * The settings of a shared song: tempo, groove, instruments, mixer and automation curves. SongSyncLayer keeps the settings both sides hold and
  * sends what differs from them; the stores replace what they change, so an unchanged reference is an unchanged value.
  */
 import { useTransportStore } from '@stores';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useMixerStore } from '@/stores/useMixerStore';
+import { useAutomationStore } from '@/stores/useAutomationStore';
 import { instrumentToSave } from '@/lib/song/snapshotSong';
 import { fromTypedJson, toTypedJson } from '@/lib/persistence/typedJson';
 import type { EffectConfig, InstrumentConfig } from '@/types/instrument';
 import type { MixerChainTarget } from '@/lib/mixer/mixerRouting';
 import type { DataChannelMsg, MixerMsg } from './types';
 
-export type SettingsMsg = Extract<DataChannelMsg, { type: 'bpm' | 'speed' | 'instrument' | 'instrument_delete' | 'mixer' }>;
+export type SettingsMsg = Extract<DataChannelMsg, { type: 'bpm' | 'speed' | 'instrument' | 'instrument_delete' | 'mixer' | 'groove' | 'automation' }>;
 
 export function readSettings() {
-  const { bpm, speed } = useTransportStore.getState();
+  const { bpm, speed, grooveTemplateId } = useTransportStore.getState();
+  const { curves } = useAutomationStore.getState();
   const { instruments } = useInstrumentStore.getState();
   const { channels, sendBuses, groups, delayCompensation } = useMixerStore.getState();
-  return { bpm, speed, instruments, channels, sendBuses, groups, delayCompensation };
+  return { bpm, speed, grooveTemplateId, curves, instruments, channels, sendBuses, groups, delayCompensation };
 }
 export type SongSettings = ReturnType<typeof readSettings>;
 
@@ -29,6 +31,14 @@ export function settingsChanges(now: SongSettings, was: SongSettings): SettingsM
   const out: SettingsMsg[] = [];
   if (now.bpm !== was.bpm) out.push({ type: 'bpm', value: now.bpm });
   if (now.speed !== was.speed) out.push({ type: 'speed', value: now.speed });
+  if (now.grooveTemplateId !== was.grooveTemplateId) out.push({ type: 'groove', value: now.grooveTemplateId });
+
+  if (now.curves !== was.curves) {
+    const before = new Map(was.curves.map((c) => [c.id, c]));
+    const curves = now.curves.filter((c) => !same(c, before.get(c.id)));
+    for (const c of now.curves) before.delete(c.id);
+    if (curves.length > 0 || before.size > 0) out.push({ type: 'automation', curves, removed: [...before.keys()] });
+  }
 
   if (now.instruments !== was.instruments) {
     const before = new Map(was.instruments.map((i) => [i.id, i]));
@@ -82,7 +92,25 @@ export function applySettingsChange(msg: SettingsMsg): void {
   else if (msg.type === 'speed') useTransportStore.getState().setSpeed(msg.value);
   else if (msg.type === 'instrument') applyInstrument(msg);
   else if (msg.type === 'instrument_delete') useInstrumentStore.getState().deleteInstrument(msg.id);
+  else if (msg.type === 'groove') {
+    // Not setGrooveTemplate: it asks this person about the format limit the other one has answered already.
+    useTransportStore.setState((s) => {
+      s.grooveTemplateId = msg.value;
+      if (msg.value === 'straight') s.swing = 0;
+    });
+  } else if (msg.type === 'automation') applyCurves(msg);
   else applyMixer(msg);
+}
+
+function applyCurves({ curves, removed }: Extract<SettingsMsg, { type: 'automation' }>): void {
+  const store = useAutomationStore.getState();
+  const incoming = new Map(curves.map((c) => [c.id, c]));
+  const kept = store.curves.filter((c) => !removed.includes(c.id)).map((c) => {
+    const changed = incoming.get(c.id);
+    incoming.delete(c.id);
+    return changed ?? c;
+  });
+  store.restoreCurves([...kept, ...incoming.values()]);
 }
 
 function applyInstrument(msg: Extract<SettingsMsg, { type: 'instrument' }>): void {

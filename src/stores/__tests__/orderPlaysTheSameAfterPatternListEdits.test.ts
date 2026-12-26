@@ -131,4 +131,29 @@ describe('the order plays the same music after the pattern list changes', () => 
     expect(st().patternOrder).toEqual([0]);
     expect([st().currentPositionIndex, st().currentPatternIndex]).toEqual([0, 0]);
   });
+
+  it('one undo takes back a delete, a clone or a duplicate, and redo makes it again', () => {
+    for (const edit of [() => st().deletePattern(1, true), () => st().clonePattern(0), () => st().duplicatePattern(1)]) {
+      open(3, [0, 1, 2, 1], 2, ['0:0', '2:0']);
+      const before = song();
+      edit();
+      const after = song();
+      expect(after.patterns).not.toEqual(before.patterns);
+      expect(useHistoryStore.getState().undoStack).toHaveLength(1);
+      st().undoEdit();
+      expect(song()).toEqual(before);
+      st().redoEdit();
+      expect(song()).toEqual(after);
+    }
+  });
+
+  it('undo brings back the only ordered pattern; a delete that is no edit of this person leaves no step', () => {
+    open(2, [1], 0);
+    st().deletePattern(1, true);
+    st().undoEdit();
+    expect([st().patterns.length, st().patternOrder]).toEqual([2, [1]]);
+    useHistoryStore.getState().clearHistory();
+    st().deletePattern(1);
+    expect(useHistoryStore.getState().undoStack).toHaveLength(0);
+  });
 });

@@ -19,7 +19,8 @@ function cloneData(state: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(state)) {
     if (typeof v === 'function') continue;
-    out[k] = v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+    // JSON makes a Set an empty object.
+    out[k] = v === undefined ? undefined : v instanceof Set ? new Set(v) : JSON.parse(JSON.stringify(v));
   }
   return out;
 }

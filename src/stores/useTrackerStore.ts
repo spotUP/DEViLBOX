@@ -434,6 +434,12 @@ function editPatternList(type: ActionType, label: string, edit: (state: PatternL
     state.currentPositionIndex = movedPosition(from, state.currentPositionIndex);
     state.slotMutes = movedSlotMutes(state.slotMutes, from);
   });
+  recordPatternListEdit(type, label, was, from, was.patternOrder.map((_, p) => movedPosition(from, p)));
+  attachKlysOrder(klysBefore);
+}
+
+/** Make the step from `was` to the store's pattern list and order one undo step (`from`, `back`: see PatternListChange). */
+function recordPatternListEdit(type: ActionType, label: string, was: PatternListState, from: number[], back: number[]): void {
   const now = useTrackerStore.getState();
   // Immer keeps untouched patterns by reference: those are recorded as their number in the other list.
   const against = (list: Pattern[], other: Pattern[]): Array<number | Pattern> => {
@@ -444,10 +450,20 @@ function editPatternList(type: ActionType, label: string, edit: (state: PatternL
     before: against(was.patterns, now.patterns),
     after: against(now.patterns, was.patterns),
     from,
-    back: was.patternOrder.map((_, p) => movedPosition(from, p)),
+    back,
     shown: { before: was.currentPatternIndex, after: now.currentPatternIndex },
   }, { before: was.patternOrder, after: now.patternOrder });
-  attachKlysOrder(klysBefore);
+}
+
+/**
+ * A klystrack grid is drawn from the channels' sequences: a split has no place there, and a join dropped the second
+ * pattern's entries from the song. Both are refused, and the user is told.
+ */
+function klysRefusesSplitOrJoin(): boolean {
+  const { editorMode, klysNative } = useFormatStore.getState();
+  if (editorMode !== 'klystrack' || !klysNative) return false;
+  notify.warning(refusalNotice('a klystrack position plays the patterns its channels start there and cannot be split or joined here'));
+  return true;
 }
 
 /** Klystrack writes an order edit into the channels' sequences at once (klysTrackerProjection): the step holds them. */
@@ -869,7 +885,7 @@ export function restoreCursor(saved: CursorPosition): void {
  * a draft ("#<Object> could not be cloned"), so the draft is read out with
  * `current` first. Shared by clonePattern and duplicatePattern.
  */
-function insertPatternCopy(state: PatternListState, index: number): void {
+function insertPatternCopy(state: PatternListState, index: number): number[] {
   const original = state.patterns[index];
   const cloned: Pattern = structuredClone(current(original));
   cloned.id = idGenerator.generate('pattern');
@@ -878,6 +894,7 @@ function insertPatternCopy(state: PatternListState, index: number): void {
   // Shift patternOrder indices that are > index to account for the splice
   state.patternOrder = state.patternOrder.map((p) => (p > index ? p + 1 : p));
   if (state.currentPatternIndex > index) state.currentPatternIndex++;
+  return state.patternOrder.map((_, pos) => pos);
 }
 
 function resizeOne(index: number, newLength: number): void {
@@ -1042,7 +1059,8 @@ interface TrackerStore {
 
   // Pattern management
   addPattern: (length?: number) => void;
-  deletePattern: (index: number) => void;
+  /** `undoable`: the edit of a person, one undo step; the internal callers (a remote delete, a live take) leave none. */
+  deletePattern: (index: number, undoable?: boolean) => void;
   clonePattern: (index: number) => void;
   duplicatePattern: (index: number) => void;
   resizePattern: (index: number, newLength: number) => void;
@@ -2234,7 +2252,7 @@ export const useTrackerStore = create<TrackerStore>()(
       const { patterns, currentPatternIndex } = get();
       const pattern = patterns[currentPatternIndex];
       const splitRow = useCursorStore.getState().cursor.rowIndex;
-      if (splitRow <= 0 || splitRow >= pattern.length) return;
+      if (splitRow <= 0 || splitRow >= pattern.length || klysRefusesSplitOrJoin()) return;
       const newPatternRows = pattern.length - splitRow;
       const { patternOrder } = get();
       const positions = patternOrder.length + patternOrder.filter((p) => p === currentPatternIndex).length;
@@ -2271,7 +2289,7 @@ export const useTrackerStore = create<TrackerStore>()(
 
     joinPatterns: () => {
       const { patterns, currentPatternIndex } = get();
-      if (currentPatternIndex >= patterns.length - 1) return;
+      if (currentPatternIndex >= patterns.length - 1 || klysRefusesSplitOrJoin()) return;
       const first = currentPatternIndex;
       const second = first + 1;
       const { patternOrder, slotMutes } = get();
@@ -2330,7 +2348,9 @@ export const useTrackerStore = create<TrackerStore>()(
       });
     },
 
-    deletePattern: (index) =>
+    deletePattern: (index, undoable = false) => {
+      const was = get();
+      const klysBefore = useFormatStore.getState().klysNative;
       set((state) => {
         if (state.patterns.length > 1 && index >= 0 && index < state.patterns.length) {
           state.patterns.splice(index, 1);
@@ -2351,20 +2371,23 @@ export const useTrackerStore = create<TrackerStore>()(
             });
           }
         }
-      }),
+      });
+      if (!undoable || get().patterns.length === was.patterns.length) return;
+      const kept = was.patternOrder.flatMap((p, pos) => (p === index ? [] : [pos]));
+      // -1: an entry with no counterpart. shortcut: undo brings a deleted entry back without its slot mutes; record them if users miss them.
+      recordPatternListEdit('BULK_BLOCK_EDIT', 'Delete pattern', was, kept.length > 0 ? kept : [-1], was.patternOrder.map((_, pos) => kept.indexOf(pos)));
+      attachKlysOrder(klysBefore);
+    },
 
-    clonePattern: (index) =>
-      set((state) => {
-        if (index >= 0 && index < state.patterns.length) {
-          insertPatternCopy(state, index);
-          // Add status message
-          if (typeof window !== 'undefined') {
-            import('@stores/useUIStore').then(({ useUIStore }) => {
-              useUIStore.getState().setStatusMessage('PATTERN CLONED');
-            });
-          }
-        }
-      }),
+    clonePattern: (index) => {
+      if (index < 0 || index >= get().patterns.length) return;
+      editPatternList('BULK_BLOCK_EDIT', 'Clone pattern', (state) => insertPatternCopy(state, index));
+      if (typeof window !== 'undefined') {
+        import('@stores/useUIStore').then(({ useUIStore }) => {
+          useUIStore.getState().setStatusMessage('PATTERN CLONED');
+        });
+      }
+    },
 
     resizePattern: (index, newLength) => {
       const limits = getActiveFormatLimits();
@@ -2393,13 +2416,14 @@ export const useTrackerStore = create<TrackerStore>()(
       for (let i = 0; i < count; i++) resizeOne(i, newLength);
     },
 
-    duplicatePattern: (index) =>
-      set((state) => {
-        if (index >= 0 && index < state.patterns.length) {
-          insertPatternCopy(state, index);
-          state.currentPatternIndex = index + 1;
-        }
-      }),
+    duplicatePattern: (index) => {
+      if (index < 0 || index >= get().patterns.length) return;
+      editPatternList('BULK_BLOCK_EDIT', 'Duplicate pattern', (state) => {
+        const from = insertPatternCopy(state, index);
+        state.currentPatternIndex = index + 1;
+        return from;
+      });
+    },
 
     expandPattern: (index) =>
       set((state) => {

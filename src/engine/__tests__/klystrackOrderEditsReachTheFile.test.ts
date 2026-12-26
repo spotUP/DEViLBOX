@@ -20,6 +20,7 @@ import { exportAsKlystrack } from '@/lib/export/KlysExporter';
 import { useFormatStore } from '@stores/useFormatStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useHistoryStore } from '@stores/useHistoryStore';
+import { useCursorStore } from '@stores/useCursorStore';
 import { notify } from '@stores/useNotificationStore';
 
 vi.mock('@/hooks/useKlysSongData', () => ({ loadKlysSongData: async () => {} })); // the test loads the engine itself
@@ -196,5 +197,23 @@ describe('a klystrack order edit is in the exported file and in the next Play', 
     await settle();
     host.load(await exported(song));
     expect(host.sequence(0)).toEqual([...before.slice(0, 2), { position: row, pattern: 1, noteOffset: 0 }, ...before.slice(2)]);
+  });
+
+  it('refuses to split or join a position: a join dropped the second one from the file', { timeout: 60_000 }, async () => {
+    const { song, native, file } = await open(OCEAN);
+    useHistoryStore.getState().clearHistory();
+    const warned = vi.spyOn(notify, 'warning').mockReturnValue(undefined as never);
+    useCursorStore.setState((s) => ({ cursor: { ...s.cursor, rowIndex: 4 } }));
+    const last = store().patterns.length - 2;
+    for (const edit of [() => store().splitPatternAtCursor(), () => store().joinPatterns()]) {
+      warned.mockClear();
+      store().setCurrentPattern(last);
+      edit();
+      await settle();
+      expect(warned).toHaveBeenCalledTimes(1);
+      expect(useFormatStore.getState().klysNative!.sequences).toEqual(native.sequences);
+      expect(useHistoryStore.getState().undoStack).toHaveLength(0);
+    }
+    expect(await exported(song)).toEqual(file);
   });
 });

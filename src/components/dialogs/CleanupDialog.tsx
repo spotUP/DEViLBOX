@@ -131,7 +131,7 @@ export const CleanupDialog: React.FC<CleanupDialogProps> = ({ isOpen, onClose })
     // shift the indices of patterns we haven't deleted yet.
     const sortedPatternIdxs = [...selectedPatterns].sort((a, b) => b - a);
     for (const idx of sortedPatternIdxs) {
-      trackerStore.deletePattern(idx);
+      trackerStore.deletePattern(idx, true);
     }
 
     // Truncate loop tails — slice audioBuffer at loopEnd frame boundary
