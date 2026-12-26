@@ -14,6 +14,8 @@ import { WaveformProcessor } from '../lib/audio/WaveformProcessor';
 import { fitLoop, crossfadeFrames, autoCrossfadeMs } from '../lib/audio/loopFit';
 import { renderAdditiveSample, ADDITIVE_SAMPLE_RATE, type AdditiveSampleOptions } from '../lib/audio/renderAdditiveSample';
 import { stretchKeepPitch } from '../lib/audio/stretchKeepPitch';
+import { foldLoop, type LoopRegion } from '../lib/audio/loopTail';
+import { reverbSample, convolveSample, delaySample, type ConvolutionOptions, type DelayOptions, type EffectScope, type ReverbOptions } from '../lib/audio/tailEffects';
 import { notify } from '../stores/useNotificationStore';
 import { useSampleEditorUndo } from './useSampleEditorUndo';
 import { sampleLoopToView, viewLoopToSample, LOOP_VIEW_KEYS, type LoopType, type SampleLoopView } from '@/utils/audio/sampleLoopView';
@@ -141,6 +143,15 @@ export interface SampleEditorState {
   doSpeech: (text: string, opts: SpeechSampleOptions, narrator?: NarratorConfig) => Promise<void>;
   /** Feedback echo on the selection (or the whole sample); length stays. */
   doEcho: (delayMs: number, feedbackPercent: number) => Promise<void>;
+  /**
+   * Effects with a tail, on the selection or the whole sample: the tail goes into the loop, reflected for
+   * a ping-pong loop, and without a loop the sample grows.
+   */
+  doReverb: (opts: ReverbOptions) => Promise<void>;
+  doConvolution: (impulse: AudioBuffer, opts: ConvolutionOptions) => Promise<void>;
+  doDelay: (opts: DelayOptions) => Promise<void>;
+  /** Fold the selection (or the whole sample) into a forward loop of half its length. */
+  doLoopFold: (crossfade: boolean) => Promise<void>;
   /** Replace the sample with the additive envelope synth's render. */
   doAdditive: (opts: AdditiveSampleOptions) => Promise<void>;
   doUndo: () => void;
@@ -489,12 +500,12 @@ export function useSampleEditorState(opts: UseSampleEditorStateOptions): SampleE
 
   /** Replace the sample with `text` spoken by SAM (Audio Sculpture's "Text to synthesize"). */
   /** Replace the whole sample with generated mono PCM (speech, additive synth). */
-  const replaceWithPcm = useCallback(async (pcm: Float32Array, sampleRate: number, label: string) => {
+  const replaceWithPcm = useCallback(async (pcm: Float32Array, sampleRate: number, label: string, loop?: Partial<SampleLoopView>) => {
     const result = new AudioBuffer({ length: pcm.length, numberOfChannels: 1, sampleRate });
     result.getChannelData(0).set(pcm);
     if (audioBuffer) pushUndo(label);
     setAudioBuffer(result);
-    await onPersistBuffer(result, label);
+    await onPersistBuffer(result, label, loop);
     clearSelection();
     showAll();
   }, [audioBuffer, pushUndo, setAudioBuffer, onPersistBuffer, clearSelection, showAll]);
@@ -515,7 +526,8 @@ export function useSampleEditorState(opts: UseSampleEditorStateOptions): SampleE
   const doAdditive = useCallback(async (opts: AdditiveSampleOptions) => {
     const pcm = renderAdditiveSample(opts);
     if (!pcm) { notify.warning('Every harmonic is at 0'); return; }
-    await replaceWithPcm(pcm, ADDITIVE_SAMPLE_RATE, 'Additive Synth');
+    await replaceWithPcm(pcm, ADDITIVE_SAMPLE_RATE, 'Additive Synth',
+      opts.seamless ? { loopEnabled: true, loopType: 'forward', loopStart: 0, loopEnd: 1 } : undefined);
   }, [replaceWithPcm]);
 
   const doEcho = useCallback(async (delayMs: number, feedbackPercent: number) => {
@@ -524,6 +536,41 @@ export function useSampleEditorState(opts: UseSampleEditorStateOptions): SampleE
     const [start, end] = hasSelection ? [selectionStart, selectionEnd] : [0, audioBuffer.length];
     await applyOperation('Echo', buf => WaveformProcessor.echo(buf, start, end, delay, feedbackPercent / 100));
   }, [audioBuffer, hasSelection, selectionStart, selectionEnd, applyOperation]);
+
+  /** One effect on the selection or the whole sample, following the active loop. */
+  const applyScoped = useCallback(async (label: string, effect: (buf: AudioBuffer, scope: EffectScope) => AudioBuffer) => {
+    if (!audioBuffer) return;
+    const total = audioBuffer.length;
+    const [start, end] = hasSelection ? [selectionStart, Math.min(selectionEnd, total)] : [0, total];
+    const loop: LoopRegion = {
+      start: Math.round(loopView.loopStart * total),
+      end: Math.round(loopView.loopEnd * total),
+      pingPong: loopView.loopType === 'pingpong',
+    };
+    const active = loopView.loopEnabled && loop.end - loop.start > 1;
+    await applyOperation(label, (buf) => effect(buf, { start, end, loop: active ? loop : null }));
+  }, [audioBuffer, hasSelection, selectionStart, selectionEnd, loopView, applyOperation]);
+
+  const doReverb = useCallback((o: ReverbOptions) => applyScoped('Reverb', (buf, scope) => reverbSample(buf, scope, o)), [applyScoped]);
+  const doConvolution = useCallback((impulse: AudioBuffer, o: ConvolutionOptions) =>
+    applyScoped('Convolution', (buf, scope) => convolveSample(buf, scope, impulse, o)), [applyScoped]);
+  const doDelay = useCallback((o: DelayOptions) => applyScoped('Delay', (buf, scope) => delaySample(buf, scope, o)), [applyScoped]);
+
+  const doLoopFold = useCallback(async (crossfade: boolean) => {
+    if (!audioBuffer) return;
+    const [start, end] = hasSelection ? [selectionStart, Math.min(selectionEnd, audioBuffer.length)] : [0, audioBuffer.length];
+    if (end - start < 4) { notify.warning('Loop Fold needs at least 4 frames'); return; }
+    const label = crossfade ? 'Loop Fold Cross-fade' : 'Loop Fold';
+    pushUndo(label);
+    const { buffer, loop } = foldLoop(audioBuffer, start, end, crossfade);
+    setAudioBuffer(buffer);
+    await onPersistBuffer(buffer, label, {
+      loopEnabled: true, loopType: 'forward', loopStart: loop.start / buffer.length, loopEnd: loop.end / buffer.length,
+    });
+    clearSelection();
+    showAll();
+    notify.success(label);
+  }, [audioBuffer, hasSelection, selectionStart, selectionEnd, pushUndo, onPersistBuffer, clearSelection, showAll]);
 
   const doExportSample = useCallback(async (format: SampleExportFormat) => {
     if (!audioBuffer) return;
@@ -650,6 +697,7 @@ export function useSampleEditorState(opts: UseSampleEditorStateOptions): SampleE
     doFadeIn, doFadeOut, doVolumeUp, doVolumeDown,
     doReverse, doNormalize, doDcRemoval,
     doPasteReplace, doPasteMix, doAmplify, doResize, doInsertSilence, doResample, doStretch, doSpeech, doEcho, doAdditive,
+    doReverb, doConvolution, doDelay, doLoopFold,
     doUndo, doRedo, doExportSample, doFindLoop, doSnapLoopToZero, doFitLoop, doCrossfadeLoop, autoCrossfadeMs: autoXfadeMs,
     params, updateParam, updateParams: onUpdateParams,
   };

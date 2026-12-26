@@ -49,6 +49,9 @@ import { SampleStretchDialog } from './SampleStretchDialog';
 import { SampleSpeechDialog } from './SampleSpeechDialog';
 import { SampleEchoDialog } from './SampleEchoDialog';
 import { SampleAdditiveDialog } from './SampleAdditiveDialog';
+import { SampleEffectDialog } from './SampleEffectDialog';
+import { SampleConvolutionDialog } from './SampleConvolutionDialog';
+import { DELAY_KNOBS, REVERB_KNOBS } from './sampleEffectKnobs';
 import { SampleValueDialog, type SampleValueKind } from './SampleValueDialog';
 import { BeatSyncDialog } from './BeatSyncDialog';
 import { BeatSlicerPanel } from './BeatSlicerPanel';
@@ -63,6 +66,7 @@ import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { clampToLimits, valueAllowed } from '@/lib/formats/songCapabilities';
 import { notify } from '@stores/useNotificationStore';
 import { persistSampleBuffer } from '@/lib/audio/persistSampleBuffer';
+import { seamlessCycle } from '@/lib/audio/loopTail';
 import { drawSampleWaveform, HIT_CLASS_COLORS } from '../../utils/audio/drawSampleWaveform';
 import type { WaveformDrawOptions } from '../../utils/audio/drawSampleWaveform';
 import { useSampleEditorState } from '../../hooks/useSampleEditorState';
@@ -206,6 +210,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
   const [showSpeech, setShowSpeech] = React.useState(false);
   const [showEcho, setShowEcho] = React.useState(false);
   const [showAdditive, setShowAdditive] = React.useState(false);
+  const [effectDialog, setEffectDialog] = React.useState<'reverb' | 'convolution' | 'delay' | null>(null);
 
   // ─── Persist callbacks for the state hook ────────────────────────
   const onPersistBuffer = useCallback(
@@ -321,6 +326,10 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     doSpeech,
     doEcho,
     doAdditive,
+    doReverb,
+    doConvolution,
+    doDelay,
+    doLoopFold,
     doUndo,
     doRedo,
     doExportSample,
@@ -1787,6 +1796,11 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
               <Button variant="ghost" size="sm" onClick={() => setShowSpeech(true)} title="Replace the sample with typed text, spoken by SAM or the Amiga Narrator">Text to Speech</Button>
               <Button variant="ghost" size="sm" onClick={() => setShowEcho(true)} disabled={!audioBuffer} title="Feedback echo into the selection or the whole sample">Echo</Button>
               <Button variant="ghost" size="sm" onClick={() => setShowAdditive(true)} title="Replace the sample with an additive synth render (harmonics + envelope)">Additive Synth</Button>
+              <Button variant="ghost" size="sm" onClick={() => setEffectDialog('reverb')} disabled={!audioBuffer} title="Reverb on the selection or the whole sample; the tail goes into the loop, or lengthens a sample without one">Reverb</Button>
+              <Button variant="ghost" size="sm" onClick={() => setEffectDialog('convolution')} disabled={!audioBuffer} title="Convolve with another sample or the clipboard; the tail goes into the loop, or lengthens a sample without one">Convolution</Button>
+              <Button variant="ghost" size="sm" onClick={() => setEffectDialog('delay')} disabled={!audioBuffer} title="Delay with detune, band-pass and saturation; the tail goes into the loop, or lengthens a sample without one">Delay</Button>
+              <Button variant="ghost" size="sm" onClick={() => void doLoopFold(false)} disabled={!audioBuffer} title="Lay the second half of the selection or the sample over the first and loop it">Loop Fold</Button>
+              <Button variant="ghost" size="sm" onClick={() => void doLoopFold(true)} disabled={!audioBuffer} title="Cross-fade the second half of the selection or the sample into the first and loop it without a seam">Loop Fold Cross-fade</Button>
             </div>
 
             <div className="w-px h-6 bg-dark-border mx-1" />
@@ -2095,6 +2109,30 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
         isOpen={showAdditive}
         onClose={() => setShowAdditive(false)}
         onApply={(opts) => { setShowAdditive(false); void doAdditive(opts); }}
+      />
+
+      <SampleEffectDialog
+        isOpen={effectDialog === 'reverb'}
+        title="Reverb"
+        knobs={REVERB_KNOBS}
+        onClose={() => setEffectDialog(null)}
+        onApply={(opts) => { setEffectDialog(null); void doReverb(opts); }}
+      />
+
+      <SampleEffectDialog
+        isOpen={effectDialog === 'delay'}
+        title="Delay"
+        knobs={DELAY_KNOBS}
+        onClose={() => setEffectDialog(null)}
+        onApply={(opts) => { setEffectDialog(null); void doDelay(opts); }}
+      />
+
+      <SampleConvolutionDialog
+        isOpen={effectDialog === 'convolution'}
+        clipboard={clipboardBuffer}
+        instruments={allInstruments}
+        onClose={() => setEffectDialog(null)}
+        onApply={(impulse, opts) => { setEffectDialog(null); void doConvolution(impulse, opts); }}
       />
 
       <SampleStretchDialog
@@ -2488,6 +2526,7 @@ const SampleWaveformStudioModal: React.FC<{
   }, [audioBuffer]);
 
   const [wavetable, setWavetable] = React.useState<{ id: number; data: number[]; len?: number; max?: number }>(buildInitial);
+  const [seamless, setSeamless] = React.useState(false);
 
   // Convert the int array back to a Float32 AudioBuffer at the audio context's
   // sample rate. The cycle is repeated enough times to be a usable sample
@@ -2500,7 +2539,8 @@ const SampleWaveformStudioModal: React.FC<{
 
     const max = wavetable.max ?? 255;
     const mid = max / 2;
-    const cycle = wavetable.data.map((v) => (v - mid) / mid);
+    const drawn = wavetable.data.map((v) => (v - mid) / mid);
+    const cycle = seamless ? seamlessCycle(drawn) : drawn;
 
     // Render N cycles of the waveform so it's a usable note-length sample.
     // 16 cycles at 64-sample length = 1024 samples ≈ 21ms at 44.1kHz which
@@ -2516,7 +2556,7 @@ const SampleWaveformStudioModal: React.FC<{
 
     // Fundamental = one cycle per sampleRate/cycle.length Hz; the key plays relative to it.
     await onCommit(buf, 'Waveform Studio', keepOpen, cyclePitch(ctx.sampleRate, cycle.length));
-  }, [wavetable, onCommit]);
+  }, [wavetable, seamless, onCommit]);
 
   // Live preview: every edit re-renders and writes the sample (same path as
   // Apply and Audition) after a short pause, so held keys play what is drawn.
@@ -2528,7 +2568,7 @@ const SampleWaveformStudioModal: React.FC<{
     if (firstRender.current) { firstRender.current = false; return; }
     const t = setTimeout(() => { void commitRef.current(true); }, 150);
     return () => clearTimeout(t);
-  }, [wavetable]);
+  }, [wavetable, seamless]);
 
   return (
     <Modal
@@ -2554,6 +2594,8 @@ const SampleWaveformStudioModal: React.FC<{
         </div>
 
         <div className="flex items-center justify-end gap-2 px-4 py-2 border-t border-dark-border">
+          <Toggle label="Render Seamless" value={seamless} onChange={setSeamless} size="sm"
+            title="Glide the end of the cycle to its start, so the repeat has no step" />
           <Button variant="default" size="sm" data-ui="button"
             onClick={onClose}
             className="px-3 py-1.5 rounded text-[10px] font-mono uppercase bg-dark-bgSecondary text-text-muted hover:text-text-primary border border-dark-border"

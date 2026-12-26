@@ -69,6 +69,7 @@ export function useSampleEditorUndo(opts: UseSampleEditorUndoOptions): UseSample
       loopStart: (p.loopStart as number) ?? 0,
       loopEnd: (p.loopEnd as number) ?? 1,
       loopType: ((p.loopType as LoopType) || (p.loopEnabled ? 'forward' : 'off')),
+      loopEnabled: p.loopEnabled as boolean | undefined,
     };
   }, [audioBuffer]);
 
@@ -88,6 +89,7 @@ export function useSampleEditorUndo(opts: UseSampleEditorUndoOptions): UseSample
       loopStart: state.loopStart,
       loopEnd: state.loopEnd,
       loopType: state.loopType,
+      loopEnabled: state.loopEnabled,
     });
     syncUndoState();
   }, [setAudioBuffer, onPersistBuffer, syncUndoState]);

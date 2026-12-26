@@ -11,6 +11,8 @@ export interface UndoState {
   loopStart: number;
   loopEnd: number;
   loopType: 'off' | 'forward' | 'pingpong';
+  /** Whether the loop was on; an edit that makes a loop (Loop Fold) switches it, and undo switches it back. */
+  loopEnabled?: boolean;
 }
 
 /** Default heap budget for retained undo/redo snapshots (256 MB). */

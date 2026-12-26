@@ -95,4 +95,19 @@ describe('sample editor loop handles', () => {
     expect(sampleOf().loopStart).toBe(800);
     expect(invalidate).toHaveBeenCalledWith(1);
   });
+
+  it('the Reverb, Delay and Loop Fold buttons write the sample and its loop', async () => {
+    const { getByText, findByText } = render(<Harness id={1} />);
+    const loop = () => ({ start: sampleOf().loopStart, end: sampleOf().loopEnd, on: sampleOf().loop });
+    await waitFor(() => expect((getByText('Reverb') as HTMLElement).closest('button')!.disabled).toBe(false), { timeout: 10000 });
+    for (const name of ['Reverb', 'Delay']) {
+      const url = sampleOf().url;
+      fireEvent.click(getByText(name));
+      fireEvent.click(await findByText(`Apply ${name}`));
+      await waitFor(() => expect(sampleOf().url).not.toBe(url), { timeout: 10000 });
+      expect(loop()).toEqual({ start: 2000, end: 6000, on: true });
+    }
+    fireEvent.click(getByText('Loop Fold'));
+    await waitFor(() => expect(loop()).toEqual({ start: 0, end: FRAMES / 2, on: true }), { timeout: 10000 });
+  });
 });

@@ -8,6 +8,7 @@ import { ModalHeader } from '@components/ui/ModalHeader';
 import { ModalFooter } from '@components/ui/ModalFooter';
 import { Button } from '@components/ui/Button';
 import { Knob } from '@components/controls/Knob';
+import { Toggle } from '@components/controls/Toggle';
 import { DEFAULT_ADDITIVE_SAMPLE, type AdditiveSampleOptions } from '@lib/audio/renderAdditiveSample';
 
 export interface SampleAdditiveDialogProps {
@@ -16,7 +17,7 @@ export interface SampleAdditiveDialogProps {
   onApply: (opts: AdditiveSampleOptions) => void;
 }
 
-type ScalarKey = Exclude<keyof AdditiveSampleOptions, 'harmonics'>;
+type ScalarKey = Exclude<keyof AdditiveSampleOptions, 'harmonics' | 'seamless'>;
 
 export const SampleAdditiveDialog: React.FC<SampleAdditiveDialogProps> = ({ isOpen, onClose, onApply }) => {
   const [opts, setOpts] = useState<AdditiveSampleOptions>(DEFAULT_ADDITIVE_SAMPLE);
@@ -47,6 +48,8 @@ export const SampleAdditiveDialog: React.FC<SampleAdditiveDialogProps> = ({ isOp
             onChange={set('decayMs')} formatValue={(v) => (Math.round(v) === 0 ? 'Hold' : `${Math.round(v)} ms`)} title="Decay time of harmonic 1; 0 holds the level" />
           <Knob label="Damping" value={opts.damping} min={0} max={100} defaultValue={DEFAULT_ADDITIVE_SAMPLE.damping}
             onChange={set('damping')} formatValue={(v) => `${Math.round(v)}%`} title="How much faster each higher harmonic decays" />
+          <Toggle label="Render Seamless" value={opts.seamless} onChange={(seamless) => setOpts((o) => ({ ...o, seamless }))}
+            title="Render a loop without a seam: whole cycles, the decay folded onto the start, loop switched on" />
         </div>
       </div>
       <ModalFooter>

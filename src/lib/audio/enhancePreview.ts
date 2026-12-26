@@ -61,15 +61,18 @@ function shape(curve: Float32Array, x: number): number {
 
 type Coeffs = [b0: number, b1: number, b2: number, a1: number, a2: number];
 
-/** Web Audio BiquadFilterNode coefficients (Audio EQ Cookbook; highpass Q is in dB per the spec). */
-function biquad(type: 'highpass' | 'highshelf', freq: number, sampleRate: number, qOrGainDb: number): Coeffs | null {
+/** Web Audio BiquadFilterNode coefficients (Audio EQ Cookbook; highpass Q is in dB per the spec, bandpass Q is linear). */
+export function biquad(type: 'highpass' | 'highshelf' | 'bandpass', freq: number, sampleRate: number, qOrGainDb: number): Coeffs | null {
   const f = freq / (sampleRate / 2);
-  if (f >= 1) return type === 'highpass' ? [0, 0, 0, 0, 0] : null; // spec: highpass at Nyquist is silent, shelf is unity
+  if (f >= 1) return type === 'highshelf' ? null : [0, 0, 0, 0, 0]; // spec: highpass and bandpass at Nyquist are silent, shelf is unity
   const w0 = Math.PI * f, cos = Math.cos(w0), sin = Math.sin(w0);
   let b0: number, b1: number, b2: number, a0: number, a1: number, a2: number;
   if (type === 'highpass') {
     const alpha = sin / (2 * Math.pow(10, qOrGainDb / 20));
     b0 = (1 + cos) / 2; b1 = -(1 + cos); b2 = b0; a0 = 1 + alpha; a1 = -2 * cos; a2 = 1 - alpha;
+  } else if (type === 'bandpass') {
+    const alpha = sin / (2 * qOrGainDb);
+    b0 = alpha; b1 = 0; b2 = -alpha; a0 = 1 + alpha; a1 = -2 * cos; a2 = 1 - alpha;
   } else {
     const A = Math.pow(10, qOrGainDb / 40), alpha = (sin / 2) * Math.SQRT2, s = 2 * Math.sqrt(A) * alpha;
     b0 = A * ((A + 1) + (A - 1) * cos + s); b1 = -2 * A * ((A - 1) + (A + 1) * cos); b2 = A * ((A + 1) + (A - 1) * cos - s);
@@ -78,7 +81,7 @@ function biquad(type: 'highpass' | 'highshelf', freq: number, sampleRate: number
   return [b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0];
 }
 
-function filter(x: Float32Array, c: Coeffs | null): Float32Array {
+export function filter(x: Float32Array, c: Coeffs | null): Float32Array {
   if (!c) return x;
   const [b0, b1, b2, a1, a2] = c;
   const y = new Float32Array(x.length);
