@@ -10,7 +10,8 @@
  * switch Db303SlideFace. This file only places them, as on the unit:
  *   top band      name plate and display windows, the six knobs of the 303, the scope window
  *   middle band   Tempo, the waveform switch, the mode keys (where the unit has its two selectors), the Devil Fish
- *                 plate with every added control (where the unit has its name plate), Level
+ *                 plate with every added control (where the unit has its name plate), Level. The plate and the
+ *                 mode keys follow the Model select in the header: a model without Devil Fish controls has no plate
  *   key section   the 303 keyboard: 13 keys in piano order, function keys left and right, 16 step keys with red
  *                 lamps (AcidStepSlot; the keys are AcidStepRow). A mode key puts its page of controls there instead.
  * Every control comes from the one table the phone panel uses (db303PhoneControls) and writes through useDB303Panel.
@@ -30,7 +31,7 @@ import {
 } from '@components/mobile-mock/Db303SilverLook';
 import { tb303KnobTone } from '../controls/TB303ClassicKnobs';
 import { DB303Scope, DB303DiagnosticsOverlay, useDB303QuickTip } from '../controls/JC303StyledKnobPanel';
-import { db303PhoneControls, type DB303PhoneControl } from '../controls/DB303PhonePanel';
+import { db303PhoneControls, db303Tabs, type DB303PhoneControl } from '../controls/DB303PhonePanel';
 import { useDB303Panel } from '../controls/useDB303Panel';
 import { useTransportStore } from '@stores/useTransportStore';
 import type { DB303Panel, DB303PanelProps, TB303Tab } from '../controls/useDB303Panel';
@@ -72,9 +73,10 @@ const CSS = `
 .tb303hw .db303-mid{padding-top:13px;padding-bottom:6px;align-items:center}
 .tb303hw .hw-head{display:flex;flex-direction:column;align-self:center;gap:9px;width:236px}
 .tb303hw .hw-head>div,.tb303hw .db303-plate{display:flex;align-items:center;gap:8px}
+.tb303hw .hw-head>div+div{flex-wrap:wrap;gap:4px 8px}
 .tb303hw .db303-plate{height:36px;border-right:0}
 .tb303hw .db303-plate span:first-child{display:flex;align-items:center;justify-content:center;border:0;border-radius:2px;background:var(--color-accent);color:#f6f6f7}
-.tb303hw .hw-out{display:flex;align-items:flex-end;align-self:stretch;gap:4px}
+.tb303hw .hw-out{display:flex;align-items:flex-end;justify-content:flex-end;align-self:stretch;gap:4px;min-width:241px}
 .tb303hw .db303-cell{gap:3px}
 .tb303hw .db303-scope{position:relative;align-self:center;width:78px;height:64px;overflow:hidden}
 .tb303hw .hw-field{display:flex;flex-direction:column;align-items:center;gap:3px}
@@ -94,7 +96,8 @@ const CSS = `
 .tb303hw [data-disabled] .db303-face,.tb303hw .hw-off{opacity:.45}
 .tb303hw .hw-off{pointer-events:none}
 /* Mode keys: the slim key of the Silver themes' tab row (print block, lamp, chrome key side by side). */
-.tb303hw .hw-modes{display:grid;grid-template-columns:auto auto;gap:6px 7px}
+/* The key block and the switch place keep their size on a model with fewer keys or switches: nothing else moves. */
+.tb303hw .hw-modes{display:grid;grid-template-columns:auto auto;align-content:start;gap:6px 7px;min-width:219px;min-height:81px}
 .tb303hw .hw-modes button,.tb303hw .hw-modes button[aria-selected=true]{position:relative;justify-content:flex-start;min-width:0;min-height:0;height:23px;padding:3px 56px 3px 8px;border:0!important;border-radius:1px;font-size:11px;font-weight:400;--color-text:#f4f4f6;color:#f4f4f6;background:linear-gradient(${SILVER_BLOCK},${SILVER_BLOCK}) left/calc(100% - 46px) 100% no-repeat;box-shadow:inset 0 0 0 1.5px #121214;transform:none;transition:none}
 .tb303hw .hw-modes button::before{content:"";position:absolute;left:auto;right:31px;top:50%;bottom:auto;width:8px;height:8px;margin:-4px 0 0;border-radius:50%;${SILVER_LAMP_OFF}}
 .tb303hw .hw-modes button::after{content:"";position:absolute;left:auto;right:5px;top:50%;bottom:auto;width:22px;height:12px;margin:-6px 0 0;${SILVER_KEY}}
@@ -105,6 +108,7 @@ const CSS = `
 .tb303hw .hw-on[data-on=true]{background:#ffb347;box-shadow:0 0 4px 1px rgba(255,179,71,.8)}
 /* The Devil Fish plate: every added control in one framed place, apart from the 303's own. */
 .tb303hw .hw-fish{display:grid;grid-template-columns:repeat(6,auto);align-items:end;justify-content:space-between;gap:7px 4px;flex:0 1 610px;padding:3px 10px 4px;border-radius:3px;box-shadow:inset 0 0 0 1px #5d5257,inset 2px 2px 0 rgba(255,255,255,.5),0 1px 0 #e6e5ec}
+.tb303hw .hw-nofish{flex:0 1 610px;min-height:187px}
 .tb303hw .hw-fish>b{grid-column:1/-1;font-size:13px;font-weight:500;line-height:14px;color:#b3201a}
 .tb303hw .hw-fish .hw-print,.tb303hw .hw-fish .knob-label{min-height:13px;max-width:none;white-space:nowrap}
 .tb303hw .hw-fish .db303-dial{zoom:.82}
@@ -222,7 +226,6 @@ export const TB303DevilFishPanel: React.FC<TB303DevilFishPanelProps> = memo(({ c
   const { title, instrumentId, headerActions, isBuzz3o3 = false } = props;
   const { tip, cycleTip } = useDB303QuickTip();
   const controls = db303PhoneControls(p, props);
-  const tabs = TABS.filter((t) => !(isBuzz3o3 && (t.id === 'lfo' || t.id === 'fx')));
   // The key section shows the unit's keyboard until a mode key asks for its page of controls.
   const [keyboard, setKeyboard] = useState(true);
   const bpm = useTransportStore((state) => state.bpm);
@@ -255,18 +258,37 @@ export const TB303DevilFishPanel: React.FC<TB303DevilFishPanelProps> = memo(({ c
       </div>
     </div>
   );
+  // The Devil Fish plate is on the unit only when the chosen model has one of its controls (the Model select in the
+  // header is the one switch). Without it the band is plain case of the same size, so no other control moves.
+  const fish = [
+    !isBuzz3o3 && place(find('fx', 'Overdrive Amount'), 'sm'),
+    ...['Normal Decay', 'Accent Decay', 'Filter Tracking', 'Soft Attack'].map((label) => place(find('devilfish', label), 'sm')),
+    place(find('devilfish', 'Muffler')),
+    place(find('devilfish', 'Slide'), 'sm'),
+    place(find('devilfish', 'Speed')), place(find('devilfish', 'Accent Sweep')), place(find('devilfish', 'High Resonance')),
+    place(find('devilfish', 'Filter FM'), 'sm'),
+    place(find('osc', 'Sub Oscillator'), 'sm'),
+  ];
+  const plate = fish.some(Boolean)
+    ? <div className="hw-fish" data-section="devilfish-plate"><b>Devil Fish</b>{fish}</div>
+    : <div className="hw-nofish" aria-hidden />;
+  const waveform = place(controls.osc[0], 'md');
+  const level = place(find('classic', 'Level'), 'lg');
+  // A mode key exists for a page that has a control left on this model, once the case has taken its own.
+  const { tabs, tab } = db303Tabs(TABS.filter((t) => !(isBuzz3o3 && (t.id === 'lfo' || t.id === 'fx'))), controls, p.effectiveTab, onCase);
+  const page = tab && !keyboard ? controls[tab].filter((c) => !onCase.has(c)) : undefined;
   // Middle band, as on the unit: Tempo, the mode keys in the place of the two selectors, the Devil Fish plate, Level.
   const middleBand = (
     <div className="db303-mid hw-row" data-section="switches">
       <div className="hw-main"><Knob value={bpm} min={32} max={255} step={1} defaultValue={125} onChange={setBPM} label="Tempo" size="lg" formatValue={(v) => `${Math.round(v)} BPM`} /></div>
-      <div className="hw-slide"><KnobFaceContext.Provider value={Db303SlideFace}>{place(controls.osc[0], 'md')}</KnobFaceContext.Provider></div>
+      <div className="hw-slide"><KnobFaceContext.Provider value={Db303SlideFace}>{waveform}</KnobFaceContext.Provider></div>
       <div className="hw-field">
         <span className="hw-print">Mode</span>
         <div className="hw-modes">
-          <Button variant="default" size="sm" data-on={keyboard} onClick={() => setKeyboard(true)}>KEYBOARD</Button>
+          <Button variant="default" size="sm" data-on={!page} onClick={() => setKeyboard(true)}>KEYBOARD</Button>
           <div role="tablist" className="contents">
             {tabs.map((t) => (
-              <Button key={t.id} role="tab" variant="default" size="sm" aria-selected={!keyboard && p.effectiveTab === t.id} onClick={() => { p.setActiveTab(t.id); setKeyboard(false); }}>
+              <Button key={t.id} role="tab" variant="default" size="sm" aria-selected={!!page && tab === t.id} onClick={() => { p.setActiveTab(t.id); setKeyboard(false); }}>
                 {t.label}
                 {t.id === 'lfo' && <span className="hw-on" data-on={p.config.lfo?.enabled || false} />}
                 {t.id === 'fx' && <span className="hw-on" data-on={!!(p.config.chorus?.mode || p.config.delay?.mix)} />}
@@ -275,20 +297,10 @@ export const TB303DevilFishPanel: React.FC<TB303DevilFishPanelProps> = memo(({ c
           </div>
         </div>
       </div>
-      <div className="hw-fish" data-section="devilfish-plate">
-        <b>Devil Fish</b>
-        {!isBuzz3o3 && place(find('fx', 'Overdrive Amount'), 'sm')}
-        {['Normal Decay', 'Accent Decay', 'Filter Tracking', 'Soft Attack'].map((label) => place(find('devilfish', label), 'sm'))}
-        {place(find('devilfish', 'Muffler'))}
-        {place(find('devilfish', 'Slide'), 'sm')}
-        {place(find('devilfish', 'Speed'))}{place(find('devilfish', 'Accent Sweep'))}{place(find('devilfish', 'High Resonance'))}
-        {place(find('devilfish', 'Filter FM'), 'sm')}
-        {place(find('osc', 'Sub Oscillator'), 'sm')}
-      </div>
-      <div className="hw-main">{place(find('classic', 'Level'), 'lg')}</div>
+      {plate}
+      <div className="hw-main">{level}</div>
     </div>
   );
-  const page = controls[p.effectiveTab].filter((c) => !onCase.has(c));
 
   return (
     <KnobFaceContext.Provider value={Face}>
@@ -300,12 +312,12 @@ export const TB303DevilFishPanel: React.FC<TB303DevilFishPanelProps> = memo(({ c
           {middleBand}
           {/* Key section: the unit's keyboard, or the page of the chosen mode key (number for a MIDI controller in its name) */}
           <div className="db303-kb">
-            {!keyboard && (
-              <div role="tabpanel" data-section={p.effectiveTab} aria-label={`Page ${tabs.findIndex((t) => t.id === p.effectiveTab) + 1} of ${tabs.length}`}>
+            {page && (
+              <div role="tabpanel" data-section={tab} aria-label={`Page ${tabs.findIndex((t) => t.id === tab) + 1} of ${tabs.length}`}>
                 {page.map((c) => <Control key={c.label} control={c} off={p.off} size={page.length <= 6 ? 'md' : 'sm'} />)}
               </div>
             )}
-            <AcidStepSlot className={keyboard ? undefined : 'hw-hide'} />
+            <AcidStepSlot className={page ? 'hw-hide' : undefined} />
           </div>
           <div className="hw-tip">
             <Lightbulb size={12} className="flex-shrink-0" aria-hidden />

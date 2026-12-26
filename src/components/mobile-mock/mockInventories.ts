@@ -16,7 +16,7 @@ const rows = (section: Db303Section, list: Row[]): Db303Control[] =>
 
 /** The DB303 panel has no sequencer of its own: accent and slide are per note in the pattern grid. */
 export const DB303_CONTROLS: Db303Control[] = [
-  ...rows('header', [['Engine', 'select', ['DB-303', 'JC-303']], ['Preset', 'select', ['Init', 'Acid squelch', 'Rubber bass', 'Devil lead']]]),
+  ...rows('header', [['Engine', 'select', ['DB-303', 'JC-303']], ['Preset', 'select', ['Init', 'Acid squelch', 'Rubber bass', 'Devil lead']], ['Model', 'select', ['Original', 'Devil Fish', 'Modded Out', 'Everything']]]),
   ...rows('classic', ['Cutoff', 'Resonance', 'Envelope Modulation', 'Decay', 'Accent', 'Tone', 'Level', ['Wide Cutoff', 'toggle'], ['Wide Envelope Modulation', 'toggle']]),
   ...rows('oscillator', [['Saw / Pulse', 'toggle'], 'Waveform', 'Pulse Width', 'Pitch to Pulse Width', 'Sub Oscillator', 'Sub Wave']),
   ...rows('mojo', ['Bass', 'Rez', 'Saturation', 'Bite', 'Tension', 'Low Pass / Band Pass', 'Stage Nonlinearity',
@@ -24,7 +24,7 @@ export const DB303_CONTROLS: Db303Control[] = [
     'Korg Bite', 'Korg Clip', 'Korg Cross Modulation', 'Korg Q-Sag', 'Korg Sharp', 'Korg Stiff', 'Korg Warm', 'Korg Filter FM']),
   ...rows('lfo', [['On', 'toggle'], ['Wave', 'buttons', ['Triangle', 'Saw up', 'Saw down', 'Square', 'Sample and hold', 'Noise']],
     'Rate', 'Contour', 'Pulse Width Modulation', 'Pitch', 'Filter', 'Tension']),
-  ...rows('devilFish', [['Devil Fish On', 'toggle'], 'Filter FM', 'Filter Tracking', 'Slide', 'Soft Attack', 'Accent Attack', 'Normal Decay', 'Accent Decay',
+  ...rows('devilFish', ['Filter FM', 'Filter Tracking', 'Slide', 'Soft Attack', 'Accent Attack', 'Normal Decay', 'Accent Decay',
     'Accent Soft Attack', 'Volume Envelope Decay', 'Volume Envelope Sustain', 'Ensemble',
     ['Accent Sweep', 'toggle'], ['High Resonance', 'toggle'], ['Tempo Relative', 'toggle'],
     ['Speed', 'select', ['Fast', 'Normal', 'Slow']], ['Muffler', 'select', ['Off', 'Soft', 'Hard']], ['Oversampling', 'select', ['None', '2x', '4x', '8x', '16x']]]),

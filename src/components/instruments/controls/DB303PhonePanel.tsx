@@ -18,6 +18,8 @@ import {
   useDB303Panel, CUTOFF_MIN, CUTOFF_MAX, DECAY_MIN, DECAY_MAX, SLIDE_MIN, SLIDE_MAX, LFO_RATE_MIN, LFO_RATE_MAX,
 } from './useDB303Panel';
 import type { DB303Panel, DB303PanelProps, TB303Tab } from './useDB303Panel';
+import { DEFAULT_TB303_MODEL, TB303_MODEL_CONTROLS } from '@engine/db303/tb303Models';
+import type { TB303Model } from '@typedefs/instrument/tonejs';
 
 export type DB303PhoneSection = 'header' | 'classic' | TB303Tab;
 interface Option { value: string; label: string }
@@ -41,8 +43,32 @@ export const DB303_PHONE_TABS: ReadonlyArray<{ id: TB303Tab; label: string }> = 
   { id: 'devilfish', label: 'Devil Fish' }, { id: 'fx', label: 'Effects' },
 ];
 
-/** Every control of the DB303 panel, by section; values, ranges, defaults and handlers as on the desktop panel. */
+/** The model names as the Model select prints them, in the order of the one model table (tb303Models.ts). */
+const MODEL_NAMES: Record<TB303Model, string> = { original: 'Original', devilFish: 'Devil Fish', moddedOut: 'Modded Out', everything: 'Everything' };
+export const TB303_MODEL_OPTIONS: Option[] = (Object.keys(TB303_MODEL_CONTROLS) as TB303Model[]).map((value) => ({ value, label: MODEL_NAMES[value] }));
+
+/**
+ * The controls the chosen model has, by section: the panels draw these and nothing else, so a control the model
+ * lacks is not on screen (its stored value stays in the config, and DB303Synth takes it out of the sound).
+ * The Model select is the one switch for it; hosts whose engine ignores the model have no select and every control.
+ */
 export function db303PhoneControls(p: DB303Panel, props: DB303PanelProps): Record<DB303PhoneSection, DB303PhoneControl[]> {
+  const all = db303AllControls(p, props);
+  const sections = Object.fromEntries(Object.entries(all).map(([id, list]) => [id, list.filter((c) => p.has(c.label))])) as typeof all;
+  if (p.modelled) {
+    sections.header.push({ kind: 'select', label: 'Model', value: p.config.model ?? DEFAULT_TB303_MODEL, options: TB303_MODEL_OPTIONS, set: (v) => props.onChange({ model: v as TB303Model }), never: true });
+  }
+  return sections;
+}
+
+/** The tabs that have a control on the chosen model, and the one that is open (the first when the open one went). */
+export function db303Tabs<T extends { id: TB303Tab }>(tabs: readonly T[], controls: Record<DB303PhoneSection, DB303PhoneControl[]>, open: TB303Tab, onCase?: ReadonlySet<DB303PhoneControl>): { tabs: T[]; tab: TB303Tab | undefined } {
+  const withControls = tabs.filter((t) => controls[t.id].some((c) => !onCase?.has(c)));
+  return { tabs: withControls, tab: (withControls.find((t) => t.id === open) ?? withControls[0])?.id };
+}
+
+/** Every control of the DB303 panel, by section; values, ranges, defaults and handlers as on the desktop panel. */
+function db303AllControls(p: DB303Panel, props: DB303PanelProps): Record<DB303PhoneSection, DB303PhoneControl[]> {
   const { config } = p;
   const df = config.devilFish;
   const { isBuzz3o3 = false, onChange, resonanceDefault = 0, waveformSwitch, title, presetMenu, hidePresets } = props;
@@ -113,7 +139,6 @@ export function db303PhoneControls(p: DB303Panel, props: DB303PanelProps): Recor
       lfo('Tension', 'stiffDepth'),
     ],
     devilfish: [
-      toggle('Devil Fish On', undefined, df?.enabled ?? true, (v) => p.updateDevilFish('enabled', v)),
       dfKnob('Filter FM', 'filterFmDepth', 0),
       dfKnob('Filter Tracking', 'filterTracking', 0),
       knob('Slide', 'slideTime', config.slide?.time ?? 0.17, 0.17, p.updateSlide, (v) => Math.round(SLIDE_MIN * Math.pow(SLIDE_MAX / SLIDE_MIN, v)) + ' ms'),
@@ -156,7 +181,7 @@ export function db303PhoneControls(p: DB303Panel, props: DB303PanelProps): Recor
 const FIELD_LABEL = 'text-[10px] text-text-secondary text-center leading-tight';
 const SELECT = 'w-full min-h-[44px] bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] px-2';
 
-const ControlView: React.FC<{ control: DB303PhoneControl; off: DB303Panel['off'] }> = ({ control: c, off }) => {
+export const DB303ControlView: React.FC<{ control: DB303PhoneControl; off: DB303Panel['off'] }> = ({ control: c, off }) => {
   const disabled = c.kind === 'select' && c.never ? false : off(c.key);
   switch (c.kind) {
     case 'knob':
@@ -194,8 +219,8 @@ export const DB303PhonePanel: React.FC<DB303PanelProps> = memo((props) => {
   const p = useDB303Panel(props);
   const { title, instrumentId, headerActions, isBuzz3o3 = false } = props;
   const controls = db303PhoneControls(p, props);
-  const tabs = DB303_PHONE_TABS.filter((t) => !(isBuzz3o3 && (t.id === 'lfo' || t.id === 'fx')));
-  const grid = (section: DB303PhoneSection) => controls[section].map((c) => <ControlView key={c.label} control={c} off={p.off} />);
+  const { tabs, tab } = db303Tabs(DB303_PHONE_TABS.filter((t) => !(isBuzz3o3 && (t.id === 'lfo' || t.id === 'fx'))), controls, p.effectiveTab);
+  const grid = (section: DB303PhoneSection) => controls[section].map((c) => <DB303ControlView key={c.label} control={c} off={p.off} />);
 
   return (
     <div className="db303-phone w-full flex flex-col gap-2 p-2 bg-dark-bg text-text-primary select-none" data-db303-phone>
@@ -208,13 +233,15 @@ export const DB303PhonePanel: React.FC<DB303PanelProps> = memo((props) => {
         <div className="rounded border border-dark-border overflow-hidden pointer-events-none"><DB303Scope config={p.config} instrumentId={instrumentId} /></div>
       )}
       <div className={`${SECTION} ${GRID}`} data-section="classic">{grid('classic')}</div>
-      <div role="tablist" className="grid grid-cols-3 gap-1">
-        {tabs.map((t) => (
-          <Button key={t.id} role="tab" aria-selected={p.effectiveTab === t.id} variant={p.effectiveTab === t.id ? 'primary' : 'default'}
-            onClick={() => p.setActiveTab(t.id)} className="min-h-[44px] font-normal">{t.label}</Button>
-        ))}
-      </div>
-      <div role="tabpanel" className={`${SECTION} ${GRID}`} data-section={p.effectiveTab}>{grid(p.effectiveTab)}</div>
+      {tab && <>
+        <div role="tablist" className="grid grid-cols-3 gap-1">
+          {tabs.map((t) => (
+            <Button key={t.id} role="tab" aria-selected={tab === t.id} variant={tab === t.id ? 'primary' : 'default'}
+              onClick={() => p.setActiveTab(t.id)} className="min-h-[44px] font-normal">{t.label}</Button>
+          ))}
+        </div>
+        <div role="tabpanel" className={`${SECTION} ${GRID}`} data-section={tab}>{grid(tab)}</div>
+      </>}
     </div>
   );
 });

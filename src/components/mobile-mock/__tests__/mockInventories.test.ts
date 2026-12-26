@@ -6,7 +6,7 @@ describe('mock control inventories', () => {
     expect(DB303_CONTROLS).toHaveLength(75);
     expect(new Set(DB303_CONTROLS.map((c) => c.id)).size).toBe(75);
     expect((['header', 'classic', 'oscillator', 'mojo', 'lfo', 'devilFish', 'effects'] as const).map((s) => db303Section(s).length))
-      .toEqual([2, 9, 6, 17, 8, 18, 15]);
+      .toEqual([3, 9, 6, 17, 8, 17, 15]);
   });
 
   it('lists the 50 controls of the Elements panel', () => {

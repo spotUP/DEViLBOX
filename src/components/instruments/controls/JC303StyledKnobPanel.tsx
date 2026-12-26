@@ -13,6 +13,9 @@ import { clsx } from 'clsx';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { useDB303Panel, CUTOFF_MIN, CUTOFF_MAX, DECAY_MIN, DECAY_MAX, SLIDE_MIN, SLIDE_MAX, LFO_RATE_MIN, LFO_RATE_MAX } from './useDB303Panel';
 import type { DB303PanelProps, TB303Tab } from './useDB303Panel';
+import { db303PhoneControls, db303Tabs, DB303ControlView, TB303_MODEL_OPTIONS } from './DB303PhonePanel';
+import { DEFAULT_TB303_MODEL } from '@engine/db303/tb303Models';
+import type { TB303Model } from '@typedefs/instrument/tonejs';
 import { useVisualizationAnimation } from '@/hooks/useVisualizationAnimation';
 import { CURRENT_VERSION } from '@generated/changelog';
 import { clearPlot, plotDisplay, plotInk, plotInkAlpha } from '@components/visualization/plotDisplay';
@@ -278,11 +281,12 @@ const SOFT_SHADOW = 'var(--ft-soft-shadow, var(--tw-ring-offset-shadow, 0 0 #000
 export const JC303StyledKnobPanel: React.FC<DB303PanelProps> = memo((props) => {
   const { onChange, isBuzz3o3 = false, instrumentId, headerActions, resonanceDefault = 0, waveformSwitch, title, presetMenu, hidePresets } = props;
   // Handlers and state are shared with the phone panel (DB303PhonePanel): one copy, in the hook.
+  const panel = useDB303Panel(props);
   const {
-    off, pk, config, effectiveTab, setActiveTab, shownPreset, selectPreset, presetOptions,
+    off, pk, config, modelled, has, setActiveTab, shownPreset, selectPreset, presetOptions,
     updateFilter, updateFilterEnvelope, updateAccent, updateDevilFish, updateOscillatorParam, updateSlide, updateSlideMode,
     updateTuning, updateLfo, updateChorus, updateDelay, updatePhaser, updateOverdrive,
-  } = useDB303Panel(props);
+  } = panel;
   // A look may draw the knobs (see controls/knobFace.ts); null in every normal theme.
   const knobFace = useKnobFace();
   const { tip, tipFading, cycleTip } = useDB303QuickTip();
@@ -301,7 +305,7 @@ export const JC303StyledKnobPanel: React.FC<DB303PanelProps> = memo((props) => {
   });
 
   // Tab definitions
-  const tabDefs: { id: TB303Tab; label: string; color: string; bgClass: string; textClass: string; ledOn?: boolean }[] = [
+  const everyTab: { id: TB303Tab; label: string; color: string; bgClass: string; textClass: string; ledOn?: boolean }[] = [
     { id: 'osc', label: 'OSC', color: '#06b6d4', bgClass: 'bg-accent-highlight', textClass: 'text-accent-highlight' },
     { id: 'mojo', label: 'MOJO', color: '#ff9900', bgClass: 'bg-accent-warning', textClass: 'text-accent-warning' },
     ...(!isBuzz3o3 ? [
@@ -312,6 +316,13 @@ export const JC303StyledKnobPanel: React.FC<DB303PanelProps> = memo((props) => {
       { id: 'fx' as TB303Tab, label: 'FX', color: '#22c55e', bgClass: 'bg-accent-success', textClass: 'text-accent-success', ledOn: !!(config.chorus?.mode || config.delay?.mix) },
     ] : []),
   ];
+
+  // The tab keys and pages follow the Model select through the one model table (db303PhoneControls filters by it):
+  // a tab with no control on the chosen model has no key. The hand-placed pages below are the pages of a unit with
+  // every control; a smaller model's page shows its own controls from the shared table.
+  const controls = db303PhoneControls(panel, props);
+  const { tabs: tabDefs, tab } = db303Tabs(everyTab, controls, panel.effectiveTab);
+  const effectiveTab = !modelled || (config.model ?? DEFAULT_TB303_MODEL) === 'everything' ? tab : undefined;
 
   const silverPrint = useThemeStore((s) => s.currentThemeId.startsWith(SILVER_THEME_ID));
   const totalHeight = JC303_PANEL_HEIGHT;
@@ -349,18 +360,22 @@ export const JC303StyledKnobPanel: React.FC<DB303PanelProps> = memo((props) => {
         <div style={style(40, 145, 65, 80)}><Knob disabled={off('tuning')} paramKey={pk('tuning')} value={config.tuning ?? 0.5} min={0} max={1} defaultValue={0.5} bipolar onChange={updateTuning} label="Tone" size="md" tone={tb303KnobTone('tuning')} formatValue={v => (v - 0.5 > 0 ? '+' : '') + Math.round((v - 0.5) * 100) + 'c'} /></div>
         <div style={style(145, 145, 65, 100)}>
           <Knob disabled={off('cutoff')} paramKey={pk('cutoff')} value={config.filter.cutoff} min={0} max={1} defaultValue={0.5} onChange={(v) => updateFilter('cutoff', v)} label="Cutoff" size="md" tone={tb303KnobTone('cutoff')} formatValue={v => Math.round(config.devilFish?.extendedCutoff ? wideCutoffHz(v) : CUTOFF_MIN * Math.pow(CUTOFF_MAX / CUTOFF_MIN, v)) + ' Hz'} />
+          {has('Wide Cutoff') && (
           <label className="flex items-center gap-1 justify-center mt-1 cursor-pointer">
             <Toggle disabled={off()} label="Wide Cutoff" value={config.devilFish?.extendedCutoff || false} onChange={(v) => updateDevilFish('extendedCutoff', v)} size="sm" hideLabel />
             <span className="text-[8px] text-text-secondary uppercase">Wide</span>
           </label>
+          )}
         </div>
         <div style={style(250, 145, 65, 80)}><Knob disabled={off('resonance')} paramKey={pk('resonance')} value={config.filter.resonance} min={0} max={1} defaultValue={resonanceDefault} onChange={(v) => updateFilter('resonance', v)} label="Reso" size="md" tone={tb303KnobTone('resonance')} formatValue={v => Math.round(v * 100) + '%'} /></div>
         <div style={style(355, 145, 65, 100)}>
           <Knob disabled={off('envMod')} paramKey={pk('envMod')} value={config.filterEnvelope.envMod} min={0} max={1} defaultValue={0.5} onChange={(v) => updateFilterEnvelope('envMod', v)} label="EnvMod" size="md" tone={tb303KnobTone('envMod')} formatValue={v => Math.round(config.devilFish?.extendedEnvMod ? wideEnvModPercent(v) : v * 100) + '%'} />
+          {has('Wide Envelope Modulation') && (
           <label className="flex items-center gap-1 justify-center mt-1 cursor-pointer">
             <Toggle disabled={off()} label="Wide Envelope Modulation" value={config.devilFish?.extendedEnvMod || false} onChange={(v) => updateDevilFish('extendedEnvMod', v)} size="sm" hideLabel />
             <span className="text-[8px] text-text-secondary uppercase">Wide</span>
           </label>
+          )}
         </div>
         <div style={style(460, 145, 65, 80)}><Knob disabled={off('decay')} paramKey={pk('decay')} value={config.filterEnvelope.decay} min={0} max={1} defaultValue={0.5} onChange={(v) => updateFilterEnvelope('decay', v)} label="Decay" size="md" tone={tb303KnobTone('decay')} formatValue={v => Math.round(DECAY_MIN * Math.pow(DECAY_MAX / DECAY_MIN, v)) + ' ms'} /></div>
         <div style={style(565, 145, 65, 80)}><Knob disabled={off('accent')} paramKey={pk('accent')} value={config.accent.amount} min={0} max={1} defaultValue={0.5} onChange={(v) => updateAccent('amount', v)} label="Accent" size="md" tone={tb303KnobTone('accent')} formatValue={v => Math.round(v * 100) + '%'} /></div>
@@ -372,12 +387,12 @@ export const JC303StyledKnobPanel: React.FC<DB303PanelProps> = memo((props) => {
             <button
               key={t.id}
               role="tab"
-              aria-selected={effectiveTab === t.id}
+              aria-selected={tab === t.id}
               onClick={() => setActiveTab(t.id)}
-              style={effectiveTab === t.id ? { boxShadow: SOFT_SHADOW } : undefined}
+              style={tab === t.id ? { boxShadow: SOFT_SHADOW } : undefined}
               className={clsx(
                 "relative px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-full border transition-all duration-200",
-                effectiveTab === t.id
+                tab === t.id
                   ? `${t.bgClass} text-text-primary border-transparent shadow-lg ${shadowClasses[t.id] || ''}`
                   : `bg-dark-bg/40 ${t.textClass} border-dark-borderLight/5 hover:border-dark-borderLight/10 hover:bg-dark-bg/60`
               )}
@@ -396,12 +411,18 @@ export const JC303StyledKnobPanel: React.FC<DB303PanelProps> = memo((props) => {
           ))}
           {/* Page indicator for MIDI controller */}
           <span className="ml-auto text-[9px] text-text-muted font-mono tracking-wider">
-            {tabDefs.findIndex(t => t.id === effectiveTab) + 1}/{tabDefs.length}
+            {tabDefs.findIndex(t => t.id === tab) + 1}/{tabDefs.length}
           </span>
         </div>
 
         {/* --- TAB CONTENT --- */}
         <div className="db303-editor-page" style={{ position: 'absolute', left: 0, right: 0, top: TAB_CONTENT_TOP, height: TAB_CONTENT_HEIGHT, zIndex: 5 }}>
+
+          {!effectiveTab && tab && (
+            <div className="flex flex-wrap items-end justify-center content-center gap-x-5 gap-y-2 h-full overflow-y-auto px-6 py-2" data-section={tab}>
+              {controls[tab].map((c) => <DB303ControlView key={c.label} control={c} off={off} />)}
+            </div>
+          )}
 
           {/* OSC Tab — Oscillator controls */}
           {effectiveTab === 'osc' && (
@@ -497,11 +518,6 @@ export const JC303StyledKnobPanel: React.FC<DB303PanelProps> = memo((props) => {
             <div className="flex flex-col gap-1.5 h-full overflow-y-auto px-6 py-2">
               {/* Row 1: Envelope & Filter mods */}
               <div className="flex items-center gap-3 flex-shrink-0">
-                <label className="flex flex-col items-center gap-1 cursor-pointer flex-shrink-0">
-                  <span className="text-[9px] font-bold text-accent-error/60 tracking-wider">DF</span>
-                  <Toggle disabled={off()} label="Devil Fish On" value={config.devilFish?.enabled ?? true} onChange={(v) => updateDevilFish('enabled', v)} size="sm" hideLabel />
-                </label>
-                <div className="w-px h-14 bg-dark-bgHover flex-shrink-0" />
                 <div style={{ width: '65px' }}><Knob disabled={off('filterFmDepth')} paramKey={pk('filterFmDepth')} value={config.devilFish?.filterFmDepth ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('filterFmDepth', v)} label="Filt FM" size="md" color="#ff3333" formatValue={v => Math.round(v * 100) + '%'} /></div>
                 <div style={{ width: '65px' }}><Knob disabled={off('filterTracking')} paramKey={pk('filterTracking')} value={config.devilFish?.filterTracking ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('filterTracking', v)} label="Filt Trk" size="md" tone={tb303KnobTone('filterTracking')} formatValue={v => Math.round(v * 100) + '%'} /></div>
                 <div style={{ width: '65px' }}><Knob disabled={off('slideTime')} paramKey={pk('slideTime')} value={config.slide?.time ?? 0.17} min={0} max={1} defaultValue={0.17} onChange={updateSlide} label="Slide" size="md" tone={tb303KnobTone('slideTime')} formatValue={v => Math.round(SLIDE_MIN * Math.pow(SLIDE_MAX / SLIDE_MIN, v)) + ' ms'} /></div>
@@ -678,6 +694,10 @@ export const JC303StyledKnobPanel: React.FC<DB303PanelProps> = memo((props) => {
           {!hidePresets && <div className="flex flex-col">
             <label className="text-[8px] font-bold text-text-muted mb-1">PRESET</label>
             <CustomSelect value={presetMenu?.value ?? shownPreset} onChange={selectPreset} className="bg-[#111] text-[10px] text-accent-primary border border-dark-borderLight/5 rounded px-2 py-1 outline-none focus:border-accent-primary transition-colors max-w-[160px]" placeholder="Load Preset..." options={presetMenu?.options ?? presetOptions} />
+          </div>}
+          {modelled && <div className="flex flex-col">
+            <label className="text-[8px] font-bold text-text-muted mb-1">MODEL</label>
+            <CustomSelect value={config.model ?? DEFAULT_TB303_MODEL} onChange={(v) => onChange({ model: v as TB303Model })} className="bg-[#111] text-[10px] text-accent-primary border border-dark-borderLight/5 rounded px-2 py-1 outline-none focus:border-accent-primary transition-colors" title="Model" options={TB303_MODEL_OPTIONS} />
           </div>}
         </div>
         {/* Waveform Scope + Filter Response */}

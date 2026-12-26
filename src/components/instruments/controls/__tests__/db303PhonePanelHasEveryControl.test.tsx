@@ -77,9 +77,9 @@ describe('DB303 panel on a phone', () => {
     });
   });
 
-  it('places 75 controls: header 2, classic 9, then 5, 17, 8, 19 and 15 on the tabs', () => {
+  it('places 75 controls: header 3 (the Model select is the Devil Fish switch), classic 9, then 5, 17, 8, 18 and 15 on the tabs', () => {
     const phone = walk(DB303PhonePanel as Panel, withKorg(true));
-    expect(phone.map((p) => p.cells)).toEqual([2 + 9 + 5, 17, 8, 19, 15]);
+    expect(phone.map((p) => p.cells)).toEqual([3 + 9 + 5, 17, 8, 18, 15]);
     expect(phone.reduce((n, p) => n + p.cells, 0)).toBe(75);
   });
 

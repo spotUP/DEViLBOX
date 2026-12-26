@@ -10,6 +10,7 @@ import { DEFAULT_TB303 } from '@typedefs/instrument';
 import { TB303_PRESETS, matchTB303Preset } from '@constants/tb303Presets';
 import { useMIDIStore } from '@stores';
 import { byName } from '@lib/presets/presetGroups';
+import { tb303ModelHasControl } from '@engine/db303/tb303Models';
 import type { CustomSelect } from '@components/common/CustomSelect';
 
 export interface DB303PanelProps {
@@ -49,7 +50,7 @@ export type TB303Tab = 'osc' | 'mojo' | 'lfo' | 'devilfish' | 'fx';
 /** Pages in KNOB_303_PAGES order: 0=Main, 1=MOJO, 2=DevilFish, 3=Korg, 4=LFO, 5=FX, 6=Oscillator. */
 const TAB_KNOB_PAGE: Record<TB303Tab, number> = { osc: 6, mojo: 1, devilfish: 2, lfo: 4, fx: 5 };
 
-export function useDB303Panel({ config: rawConfig, onChange, isBuzz3o3 = false, instrumentId, enabledParams, paramKeys, presetMenu }: DB303PanelProps) {
+export function useDB303Panel({ config: rawConfig, onChange, isBuzz3o3 = false, instrumentId, enabledParams, paramKeys, presetMenu, title }: DB303PanelProps) {
   const off = (key?: string) => !!enabledParams && (!key || !enabledParams.has(key));
   const pk = (key: string) => paramKeys?.[key] ?? key;
   // Defensive defaults — guard against partially-loaded configs from persistence
@@ -62,6 +63,12 @@ export function useDB303Panel({ config: rawConfig, onChange, isBuzz3o3 = false, 
     accent: { ...DEFAULT_TB303.accent, ...rawConfig.accent },
     slide: { ...DEFAULT_TB303.slide, ...rawConfig.slide },
   };
+
+  // The model switch exists only where DB303Synth plays the config: the Buzz 3o3, the SID 303 and the ProTrekkr
+  // units ignore the model, so they keep every control and get no switch.
+  const modelled = !isBuzz3o3 && !title && !enabledParams;
+  /** Whether the chosen model has the control with this panel label (tb303Models.ts: the one table, also the sound's). */
+  const has = (label: string) => !modelled || tb303ModelHasControl(config.model, label);
 
   const [activeTab, setActiveTabRaw] = useState<TB303Tab>('osc');
   // Only a click on a tab turns the knob row to that tab's page: an opening panel leaves it on Main.
@@ -171,7 +178,7 @@ export function useDB303Panel({ config: rawConfig, onChange, isBuzz3o3 = false, 
   };
 
   return {
-    off, pk, config, effectiveTab, setActiveTab, shownPreset, selectPreset, presetOptions,
+    off, pk, config, modelled, has, effectiveTab, setActiveTab, shownPreset, selectPreset, presetOptions,
     updateFilter, updateFilterEnvelope, updateAccent, updateDevilFish, updateOscillatorParam, updateSlide, updateSlideMode,
     updateTuning, updateLfo, updateChorus, updateDelay, updatePhaser, updateOverdrive,
   };
