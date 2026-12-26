@@ -43,6 +43,7 @@ describe('the Furnace editor', () => {
     ['FurnaceVIC', ['Volume', 'On and Off', 'Pitch'], ['Algorithm', 'Feedback', 'Pan Left']],
     ['FurnaceC64', ['Filter Cutoff', 'Filter Resonance', 'Pulse Width'], ['Feedback', 'Pan Left']],
     ['FurnaceVERA', ['Pulse Width', 'Waveform'], ['Algorithm', 'Phase Reset']],
+    ['FurnaceMSM5232', ["Group Feet (1 16', 2 8', 4 4', 8 2', 16 sustain)", 'Group Attack', 'Group Decay', 'Noise'], ['Pitch', 'Algorithm', 'Pan Left']],
     ['FurnaceSID3', ['Volume', 'Pulse Width', 'Wave Mix Mode'], ['FM LFO Speed 2', 'AM LFO Speed 2']],
   ])('offers on %s the macros its chip reads', (synthType, present, absent) => {
     show(synthType, { macros: [] });

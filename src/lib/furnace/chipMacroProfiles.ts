@@ -256,6 +256,17 @@ const CHIP_CORE_MACRO_PROFILES: Readonly<Record<string, ChipMacroProfile>> = {
     labels: { ...TONE_LABELS, [FurnaceMacroType.WAVE]: 'Waveform' },
     ranges: { ...toneRanges(15), [FurnaceMacroType.WAVE]: range(255) },
   },
+  FurnaceMSM5232: { // msm5232.cpp; it reads no pitch macro
+    labels: {
+      [FurnaceMacroType.VOL]: 'Volume', [FurnaceMacroType.ARP]: 'Arpeggio',
+      [FurnaceMacroType.DUTY]: "Group Feet (1 16', 2 8', 4 4', 8 2', 16 sustain)",
+      [FurnaceMacroType.EX1]: 'Group Attack', [FurnaceMacroType.EX2]: 'Group Decay', [FurnaceMacroType.EX3]: 'Noise',
+    },
+    ranges: {
+      [FurnaceMacroType.VOL]: toneRanges(127)[FurnaceMacroType.VOL], [FurnaceMacroType.ARP]: toneRanges(127)[FurnaceMacroType.ARP],
+      [FurnaceMacroType.DUTY]: range(31), [FurnaceMacroType.EX1]: range(5), [FurnaceMacroType.EX2]: range(11), [FurnaceMacroType.EX3]: range(1),
+    },
+  },
   FurnacePCE: { // pce.cpp
     labels: {
       ...TONE_LABELS, [FurnaceMacroType.DUTY]: 'Noise (channels 5 and 6)', [FurnaceMacroType.WAVE]: 'Waveform',

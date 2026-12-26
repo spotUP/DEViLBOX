@@ -144,7 +144,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   MAMEMSM5232: {
     type: 'MAMEMSM5232',
     categories: ['mame-arcade'],
-    name: 'OKI MSM5232',
+    name: 'OKI MSM5232 (MAME)',
     shortName: 'MSM',
     description: 'OKI MSM5232 - 8-voice PSG organ/synth chip (MAME native emulation)',
     bestFor: ['Organ', 'Arcade melody', 'Retro synth', 'Simple tones'],

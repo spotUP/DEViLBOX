@@ -202,6 +202,7 @@ SNAPSHOT_KEPT_PATHS=(
   /third-party/furnace-master/src/engine/fileOps/fur.cpp
   /third-party/furnace-master/src/engine/platform/snes.cpp
   /third-party/furnace-master/src/engine/platform/sid3.cpp
+  /third-party/furnace-master/src/engine/platform/msm5232.cpp
   /third-party/furnace-master/demos/nes/delarosamazapan.fur
   /third-party/odin2-master/Source/AudioValueTree.h
   /public/models/vestax-mixer.glb

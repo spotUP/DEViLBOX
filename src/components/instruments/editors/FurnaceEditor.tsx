@@ -62,6 +62,7 @@ import { ScrollLockContainer } from '@components/ui/ScrollLockContainer';
 import { EnvelopeVisualization, WaveformThumbnail, FMAlgorithmDiagram } from '@components/instruments/shared';
 import { getToneEngine } from '@engine/ToneEngine';
 import { furnaceEditorChipType } from '@/lib/furnace/furnaceEditorChipType';
+import { furnaceEditorChipLabel } from '@/lib/furnace/furnaceEditorChipLabel';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 
 import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
@@ -193,8 +194,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
   // ESFM is chip id 49 on a new instrument and instrument type 55 on an import (49 is another chip there).
   const isEsfm = synthType === 'FurnaceESFM' || !!config.esfm;
   const chipType = isEsfm ? CHIP_ESFM : furnaceEditorChipType(synthType, config.chipType);
-  const chipName = getChipName(chipType);
-  const category = isEsfm ? 'FM' : getChipCategory(chipType);
+  const { name: chipName, category } = furnaceEditorChipLabel(isEsfm ? 'FurnaceESFM' : synthType, chipType);
   const paramRanges = useMemo(() => getChipParameterRanges(chipType), [chipType]);
   const hasOpMacros = unlistedOperatorMacros(config, macroProfile).some((arr) => arr.length > 0);
 
@@ -711,7 +711,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
 
       {/* WAVETABLE PANEL */}
       {/* Game Boy always shows it: hUGEDriver plays up to 16 waves and a new instrument has none yet. */}
-      {(category === "Wavetable" || config.wavetables.length > 0 || chipType === 5) && (
+      {(category === "Wavetable" || config.wavetables.length > 0 || chipType === 5 || chipType === 37 /* SM8521 */) && (
         <div className="bg-dark-bgSecondary p-4 rounded-lg border border-dark-border animate-in fade-in slide-in-from-top-2">
           <div className="flex items-center gap-2 mb-4">
             <Waves size={16} className="text-accent-highlight" />
@@ -774,7 +774,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
 
       <FurnaceWaveList />
 
-      {(category === "Wavetable" || chipType === 44 /* Virtual Boy */ || config.wavetables.length > 0 || config.ws) && (
+      {(category === "Wavetable" || chipType === 37 /* SM8521 */ || config.wavetables.length > 0 || config.ws) && (
         <WaveSynthPanel config={config} onChange={pushLiveUpdate} />
       )}
 
@@ -792,7 +792,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
       )}
 
       {/* PCM / SAMPLE PANEL */}
-      {category === "PCM" && (
+      {(category === "PCM" || chipType === 41 /* X1-010 */) && (
         <PCMPanel config={config} onChange={pushLiveUpdate} />
       )}
       </div>
@@ -2663,68 +2663,5 @@ const SID2Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
 // ============================================================================
 // HELPER FUNCTIONS
 // ============================================================================
-
-function getChipCategory(id: number): "FM" | "PSG" | "Wavetable" | "PCM" | "Other" {
-  if ([0, 1, 2, 11, 13, 14, 22, 23, 26, 47, 48].includes(id)) return "FM";
-  if ([3, 4, 5, 12, 15, 17, 18, 33, 34, 35, 36, 43, 44].includes(id)) return "PSG";
-  if ([6, 7, 8, 9, 16, 19, 37, 38, 55].includes(id)) return "Wavetable";
-  if ([10, 20, 21, 24, 25, 27, 28, 29, 30, 31, 32, 39, 40, 41, 42].includes(id)) return "PCM";
-  return "Other";
-}
-
-function getChipName(id: number): string {
-  // Descriptive names with console/platform info
-  const names: Record<number, string> = {
-    0: "Sega Genesis (YM2612)",
-    1: "Arcade / X68000 (YM2151)",
-    2: "AdLib / Sound Blaster (OPL3)",
-    3: "Sega Master System (SN76489)",
-    4: "Nintendo NES (2A03)",
-    5: "Nintendo Game Boy (LR35902)",
-    6: "PC Engine / TurboGrafx (HuC6280)",
-    7: "Konami MSX (SCC)",
-    8: "Namco Arcade (N163)",
-    9: "Famicom (VRC6)",
-    10: "Commodore 64 (SID)",
-    11: "MSX / Sega (OPLL)",
-    12: "ZX Spectrum / Amstrad (AY-3-8910)",
-    13: "NEC PC-98 (OPNA)",
-    14: "Neo Geo (OPNB)",
-    15: "Atari 2600 (TIA)",
-    16: "Famicom Disk System",
-    17: "Famicom (MMC5)",
-    18: "SAM Coupe (SAA1099)",
-    19: "Bandai WonderSwan",
-    20: "Arcade (OKI MSM6295)",
-    21: "Ensoniq (ES5506)",
-    22: "Yamaha TX81Z (OPZ)",
-    23: "MSX-Audio (Y8950)",
-    24: "Super Nintendo (SPC700)",
-    25: "Atari Lynx",
-    26: "Yamaha (OPL4)",
-    27: "Sega Arcade (SegaPCM)",
-    28: "Yamaha (YMZ280B)",
-    29: "Sega CD (RF5C68)",
-    30: "Irem Arcade (GA20)",
-    31: "Namco Arcade (C140)",
-    32: "Capcom Arcade (QSound)",
-    33: "Commodore VIC-20",
-    34: "Commodore Plus/4 (TED)",
-    35: "Watara Supervision",
-    36: "Commander X16 (VERA)",
-    37: "Game Gear (SM8521)",
-    38: "Konami Bubble System",
-    39: "Konami Arcade (K007232)",
-    40: "Konami Arcade (K053260)",
-    41: "Seta Arcade (X1-010)",
-    42: "NEC (μPD1771)",
-    43: "Toshiba (T6W28)",
-    44: "Nintendo Virtual Boy",
-    47: "NEC PC-88 (YM2203)",
-    48: "Neo Geo (YM2610B)",
-    49: "Sound Blaster compatible (ESFM)",
-  };
-  return names[id] || `Unknown Chip (${id})`;
-}
 
 // OPLL hardware presets moved to factory presets (src/constants/furnacePresets.ts)

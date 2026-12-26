@@ -64,6 +64,7 @@ const PLATFORM_TO_INS_TYPE: Readonly<Record<number, number>> = {
   [FurnaceDispatchPlatform.PCSPKR]: 21,
   [FurnaceDispatchPlatform.SFX_BEEPER]: 21,
   [FurnaceDispatchPlatform.LYNX]: 23,
+  [FurnaceDispatchPlatform.MSM5232]: 43,
   [FurnaceDispatchPlatform.T6W28]: 44,
   [FurnaceDispatchPlatform.SID3]: 66,
 };

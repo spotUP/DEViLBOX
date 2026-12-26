@@ -38,7 +38,7 @@ describe('a loaded .fui', () => {
     ['FurnaceOPL', 'OPL/DX7 Electric Piano.fui', 'AdLib / Sound Blaster (OPL3)', ['Key Scale Level', 'Waveform'], ['Detune', 'Enabled']],
     ['FurnaceOPLL', 'OPLL/Soft_Flute.fui', 'MSX / Sega (OPLL)', ['Key Scale Level', 'Operator 1 Half Sine'], ['Detune', 'Waveform']],
     ['FurnaceOPZ', 'OPZ/pickbass.fui', 'Yamaha TX81Z (OPZ)', ['Fixed Frequency', 'Envelope Shift'], ['SSG Envelope']],
-    ['FurnaceGB', 'GB/GB_Lead.fui', 'Nintendo Game Boy (LR35902)', ['Envelope Speed'], ['Total Level']],
+    ['FurnaceGB', 'GB/GB_Lead.fui', 'Nintendo Game Boy', ['Envelope Speed'], ['Total Level']],
   ])('on %s keeps the controls of that chip', async (synthType, path, chip, present, absent) => {
     const { readdirSync } = await import('node:fs');
     const file = path.endsWith('.fui') ? path : `${path}/${readdirSync(`public/data/instruments/furnace/${path}`).filter((f) => f.endsWith('.fui'))[0]}`;

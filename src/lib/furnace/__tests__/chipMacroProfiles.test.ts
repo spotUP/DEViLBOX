@@ -18,6 +18,7 @@ describe('the macro list of a chip', () => {
   it.each([
     ['FurnaceSNES', 'third-party/furnace-master/src/engine/platform/snes.cpp'],
     ['FurnaceSID3', 'third-party/furnace-master/src/engine/platform/sid3.cpp'],
+    ['FurnaceMSM5232', 'third-party/furnace-master/src/engine/platform/msm5232.cpp'],
   ])('%s offers exactly the macros %s reads', (synthType, file) => {
     const profile = chipMacroProfile(synthType);
     const codes = Object.keys(profile?.labels ?? {}).map(Number).filter((c) => c < OPERATOR_MACRO_CODES).sort((a, b) => a - b);
