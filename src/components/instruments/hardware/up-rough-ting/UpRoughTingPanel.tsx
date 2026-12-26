@@ -276,13 +276,24 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     middle,
     choosingTarget ? 'Press a pad: what the fader moves' : `Fader ${say(fader)}`,
   ];
+  const silent = (c?: Control): boolean => !!c && (c[0] === 'voice' ? TING_VOICE_SILENT.has(c[1]) : UP_ROUGH_TING_SILENT.has(`${c[0]}.${c[1]}`));
+  // every mark from the state above; the instrument has no level meter, so the bars are the Level each group is set to
+  const display = {
+    lines: screen,
+    readout: mode === 'tempo' ? (tingValue(config, 'master', 0, 'tempo') / 100).toFixed(1) : mode === 'effect' ? String(effect) : sound ? String(sound.number) : '--',
+    readoutKind: mode === 'tempo' ? 'BPM' as const : mode === 'effect' ? 'Effect' as const : 'Sound' as const,
+    page: pages ? page % pages.length : 0, pages: pages?.length ?? 1,
+    groupLevels: TING_GROUPS.map((_, g) => tingPosition(config, 'group', g, 'level')),
+    groupSounding: TING_GROUPS.map((_, g) => !!sounding[g]),
+    loaded: !!sound, noSoundYet: [x, y, fader].some(silent),
+  };
 
   return (
     <>
       <UpRoughTingHardware
         group={group} mode={mode} faderTarget={tingValue(config, 'group', group, 'faderTarget')} choosingTarget={choosingTarget}
         keys={keys} fine={fine} recording={recording} playing={playing}
-        volume={position(['master', 'volume'])} x={position(x)} y={position(y)} fader={position(fader)} screen={screen}
+        volume={position(['master', 'volume'])} x={position(x)} y={position(y)} fader={position(fader)} display={display}
         litPads={TING_KEY_PLACES.flatMap((place, front) => (lit.includes(front) || (sounding[group] ?? 0) >> place & 1 ? [front] : []))}
         chosenPad={TING_KEY_PLACES.indexOf(pad % TING_GROUP_PADS)}
         onGroup={(next) => choosePad(instrumentId, next * TING_GROUP_PADS + pad % TING_GROUP_PADS)}

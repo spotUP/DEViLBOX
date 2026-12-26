@@ -200,6 +200,42 @@ describe('Up Rough Ting panel', () => {
     expect(screen.getByRole('status', { name: 'Display' }).textContent).toContain('C Chords');
   });
 
+  it('the drawn display follows the instrument: group, pad, sound, mode, levels and marks', () => {
+    const { container } = render(<UpRoughTingPanel instrumentId={ID} />);
+    const lit = (what: string): (string | null)[] => [...container.querySelectorAll(`[data-ting-display] [data-${what}][data-lit="true"]`)].map((e) => e.getAttribute(`data-${what}`));
+    const digits = (): number[] => [...container.querySelectorAll('[data-digit]')].map((d) => d.querySelectorAll('polygon[data-lit="true"]').length);
+    // pad 0 of group A (the key Dot, ninth on the front) holds sound 1
+    expect([lit('group'), lit('mode'), lit('readout'), lit('mark')]).toEqual([['Drums'], ['Sound'], ['Sound'], ['loaded']]);
+    expect(digits()).toEqual([0, 0, 0, 2]);
+    expect(container.querySelector('[data-pad][data-chosen="true"]')?.getAttribute('data-pad')).toBe('9');
+    // another group: its mark, and its pad is empty, so no sound mark and two dashes
+    press('Group B Bass');
+    expect([lit('group'), lit('mark')]).toEqual([['Bass'], []]);
+    expect(digits()).toEqual([0, 0, 1, 1]);
+    // the level bars are the Level the group is set to, moved by the fader
+    const steps = (): string | null | undefined => container.querySelector('[data-level="Bass"]')?.getAttribute('data-steps');
+    const before = steps();
+    for (let i = 0; i < 40; i++) fireEvent.keyDown(slider(/^Fader: Level/), { key: 'ArrowDown', shiftKey: true });
+    expect(steps()).toBe('0');
+    expect(before).not.toBe('0');
+    // another mode: its word, what the digits count, the page marks, and the mark of a key
+    press('Tempo');
+    expect([lit('mode'), lit('readout')]).toEqual([['Tempo'], ['BPM']]);
+    expect(digits().some((n) => n > 0)).toBe(true);
+    press('Edit');
+    expect([lit('mode'), lit('page')]).toEqual([['Edit'], ['0']]);
+    press('Plus');
+    expect(lit('page')).toEqual(['1']);
+    press('Fine');
+    expect(lit('mark')).toEqual(['fine']);
+    // a sound chosen from the list is on the digits and lights the sound mark
+    press('Group A Drums'); press('Sound'); press('Sound');
+    fireEvent.click(screen.getByText('one'));
+    press('Use this sound');
+    expect(lit('mark')).toEqual(['loaded', 'fine']);
+    expect(digits()).toEqual([0, 0, 0, 2]);
+  });
+
   it('a pack with more sounds than pads: the sounds left out stay in the list after the panel was closed, until the instrument is deleted', async () => {
     const warned = vi.spyOn(notify, 'warning').mockImplementation(() => '');
     const first = render(<UpRoughTingPanel instrumentId={ID} />);
@@ -246,7 +282,12 @@ describe('Up Rough Ting panel', () => {
     act(() => synth.onSounding!());
     const lit = container.querySelector('svg')!.innerHTML;
     expect(lit).not.toBe(dark);
-    synth.sounding = [0, 1 << 4, 0, 0]; // a pad of another group: no light in this one
+    const lamps = (): (string | null)[] => [...container.querySelectorAll('[data-sounding][data-lit="true"]')].map((e) => e.getAttribute('data-sounding'));
+    expect([lamps(), container.querySelectorAll('[data-pad][data-lit="true"]').length]).toEqual([['Drums'], 1]);
+    synth.sounding = [0, 1 << 4, 0, 0]; // a pad of another group: no pad lights in this one, only the lamp of that group on the display
+    act(() => synth.onSounding!());
+    expect([lamps(), container.querySelectorAll('[data-pad][data-lit="true"]').length]).toEqual([['Bass'], 0]);
+    synth.sounding = [0, 0, 0, 0];
     act(() => synth.onSounding!());
     expect(container.querySelector('svg')!.innerHTML).toBe(dark);
   });

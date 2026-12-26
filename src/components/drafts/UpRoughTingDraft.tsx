@@ -37,7 +37,9 @@ const UpRoughTingDraft: React.FC = () => {
   return (
     <UpRoughTingHardware
       group={group} mode={mode} faderTarget={faderTarget} choosingTarget={choosingTarget} keys={keys} fine={fine}
-      recording={recording} playing={playing} volume={volume} x={x} y={y} fader={fader} litPads={litPads} screen={screen}
+      recording={recording} playing={playing} volume={volume} x={x} y={y} fader={fader} litPads={litPads}
+      // the draft has no sound core: digits follow its own counter, levels and the sound marks stay off
+      display={{ lines: screen, readout: String(sound), readoutKind: 'Sound', page: 0, pages: 1, groupLevels: [], groupSounding: [], loaded: false, noSoundYet: false }}
       onGroup={setGroup} onMode={setMode}
       onPad={(pad, down) => setLitPads((lit) => (down ? [...lit, pad] : lit.filter((p) => p !== pad)))}
       onFaderTarget={(target) => { setFaderTarget(target); setChoosingTarget(false); }}

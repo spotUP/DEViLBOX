@@ -18,7 +18,7 @@ export interface UpRoughTingDisplayProps {
   y?: number;
   /** 0..3, index of TING_GROUP_NAMES: the group mark A to D that is lit */
   group: number;
-  /** level bars, one column a group, each 0..1: the Level of the group */
+  /** level bars, one column a group, each 0..1: the Level the group is SET to (the word Level stands beside them); not a meter */
   groupLevels: readonly number[];
   /** the lamp above each level column: a pad of that group sounds now */
   groupSounding: readonly boolean[];
@@ -26,7 +26,7 @@ export interface UpRoughTingDisplayProps {
   modes: readonly string[];
   /** the mode word that is lit */
   mode: string;
-  /** large digits: up to four of 0-9, minus and space, each may carry a point ("120.0", "5", "--") */
+  /** large digits: 0-9, minus and space, each may carry a point ("120.0", "5", "--"); more than four are drawn narrower */
   readout: string;
   readoutKind: TingReadout;
   /** page marks: `pages` of them are drawn dark, the one at `page` (from 0) is lit; none when the mode has one page */
@@ -46,7 +46,7 @@ export interface UpRoughTingDisplayProps {
   fine: boolean;
   /** fader mark: the Fader key is on, the next pad chooses what the fader moves */
   choosingTarget: boolean;
-  /** disc mark: the chosen pad holds a sound */
+  /** pad with a wave in it: the chosen pad holds a sound */
   loaded: boolean;
   /** crossed speaker mark: a control shown now does not reach the sound yet */
   noSoundYet: boolean;
@@ -116,14 +116,14 @@ const SEGMENT_SHAPES: Record<string, string> = (() => {
   };
 })();
 
-/** "120.0" -> four cells from the right, a point belongs to the digit before it. Signs the cells cannot show stay dark. */
+/** "120.0" -> four cells from the right, a point belongs to the digit before it. Signs the cells cannot show stay dark. A longer number gets a cell a digit. */
 function cellsOf(readout: string): { segments: string; point: boolean }[] {
   const cells: { segments: string; point: boolean }[] = [];
   for (const sign of readout) {
     if (sign === '.' && cells.length) cells[cells.length - 1].point = true;
     else cells.push({ segments: SEGMENTS[sign] ?? '', point: false });
   }
-  return [...Array.from({ length: 4 }, () => ({ segments: '', point: false })), ...cells].slice(-4);
+  return [...Array.from({ length: 4 }, () => ({ segments: '', point: false })), ...cells].slice(-Math.max(4, cells.length));
 }
 
 // ── marks: each drawn in a 20 x 20 box ───────────────────────────────────────
@@ -131,13 +131,13 @@ const ring = (cx: number, cy: number, r: number): string => `M${cx - r},${cy}a${
 const MARKS = {
   recording: { color: RED, d: `${ring(10, 10, 8.5)}${ring(10, 10, 6.2)}${ring(10, 10, 4.4)}` },
   playing: { color: PALE, d: 'M4.5,2.5L17.5,10L4.5,17.5z' },
-  // the pad's sound as a dubplate: disc, label, centre hole
-  loaded: { color: GOLD, d: `${ring(10, 10, 9)}${ring(10, 10, 6.6)}${ring(10, 10, 5.8)}${ring(10, 10, 3.6)}${ring(10, 10, 1.1)}` },
+  // a pad with a wave in it. Not a disc: on the box that inspired ours a disc stands for group D
+  loaded: { color: GOLD, d: 'M3,1h14a2,2 0 0 1 2,2v14a2,2 0 0 1 -2,2h-14a2,2 0 0 1 -2,-2v-14a2,2 0 0 1 2,-2zM3,3h14v14h-14zM4.5,10.8L7.5,5.2L10.5,12.2L13,7.8L15.5,10.8v2.2L13,10.8L10.5,15.6L7.5,8.6L4.5,13z' },
   keys: { color: PALE, d: 'M1,2.5h3.6v9h1.6v6.5h-5.2zM8.6,2.5h2.8v9h1.2v6.5h-5.2v-6.5h1.2zM15.4,2.5h3.6v15.5h-5.2v-6.5h1.6zM5.4,2.5h2.4v8h-2.4zM12.2,2.5h2.4v8h-2.4z' },
   // fine: two arrows closing on one line
   fine: { color: PALE, d: 'M0.5,4.5L7,10L0.5,15.5zM19.5,4.5L13,10L19.5,15.5zM8.8,1h2.4v18h-2.4z' },
-  // the fader waits for a pad: slot and cap
-  choosingTarget: { color: GOLD, d: 'M8.7,0.5h2.6v6h-2.6zM8.7,13.5h2.6v6h-2.6zM3,6.5h14v7h-14zM5.5,9.2h9v1.6h-9z' },
+  // the fader waits for a pad: track, cap and scale. No slit in the cap: a box with a slit is the box's USB mark
+  choosingTarget: { color: GOLD, d: 'M9,0.5h2v6.5h-2zM9,13h2v6.5h-2zM5.5,7h9v6h-9zM1,2h4.5v1.4h-4.5zM14.5,2h4.5v1.4h-4.5zM1,9.3h2.5v1.4h-2.5zM16.5,9.3h2.5v1.4h-2.5zM1,16.6h4.5v1.4h-4.5zM14.5,16.6h4.5v1.4h-4.5z' },
   // a speaker and a cross: this control makes no sound yet
   noSoundYet: { color: RED, d: 'M1,7h4L10.5,2.5v15L5,13h-4zM12.3,6.6l1.3,-1.3l2.4,2.4l2.4,-2.4l1.3,1.3l-2.4,2.4l2.4,2.4l-1.3,1.3l-2.4,-2.4l-2.4,2.4l-1.3,-1.3l2.4,-2.4z' },
 } as const;
@@ -173,7 +173,7 @@ export const UpRoughTingDisplay: React.FC<UpRoughTingDisplayProps> = (p) => {
           <text key={word} data-readout={word} data-lit={word === p.readoutKind} x={96} y={21 + i * 15} fontSize={10.5} fontWeight={600} fill={INK} opacity={word === p.readoutKind ? 1 : 0.4}>{word}</text>
         ))}
         {/* the digits lean a little, as a hand-cut stencil would */}
-        <g transform="translate(140 8) skewX(-5)">
+        <g transform={`translate(140 8) scale(${4 / cells.length} 1) skewX(-5)`}>
           {cells.map((cell, i) => (
             <g key={i} data-digit={i} transform={`translate(${i * DIGIT.pitch + 4} 0)`}>
               {Object.entries(SEGMENT_SHAPES).map(([segment, points]) => (
@@ -204,9 +204,10 @@ export const UpRoughTingDisplay: React.FC<UpRoughTingDisplayProps> = (p) => {
           return <rect key={i} data-page={i} data-lit={lit} x={405 + (i % 3) * 6.6} y={34 + Math.floor(i / 3) * 9.4} width={5} height={7.4} rx={1} fill={INK} opacity={lit ? 1 : there ? 0.38 : FAINT} />;
         })}
 
-        {/* level bars: a column a group, a speaker box above that lights while the group sounds */}
+        {/* level bars: the Level each group is set to, named so; the speaker box above lights while the group sounds */}
+        <text data-level-word x={432} y={48.3} fontSize={8.5} fontWeight={600} fill={INK} transform="rotate(-90 432 48.3)">Level</text>
         {TING_GROUP_NAMES.map((name, g) => {
-          const x = 432 + g * 18.4, steps = Math.round(Math.min(1, Math.max(0, p.groupLevels[g] ?? 0)) * 6), sounding = !!p.groupSounding[g];
+          const x = 436 + g * 18.4, steps = Math.round(Math.min(1, Math.max(0, p.groupLevels[g] ?? 0)) * 6), sounding = !!p.groupSounding[g];
           return (
             <g key={name} data-level={name} data-steps={steps}>
               <path d={BOX_LAMP} data-sounding={name} fillRule="evenodd" transform={`translate(${x} 7)`} {...mark(sounding, GROUP_COLORS[g])} {...edge(sounding)} />

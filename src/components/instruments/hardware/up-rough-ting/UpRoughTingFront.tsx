@@ -11,6 +11,7 @@ import { EurorackKnob } from '../eurorack/EurorackKnob';
 import { usePanelDrag } from '../eurorack/usePanelDrag';
 import { RealDefs, RealGlass, RealKey, RealLamp, RealScrew, RealSurface, type KnobLook } from '../realParts';
 import { TING_GROUP_LABELS } from '@/engine/upRoughTing/upRoughTingKit';
+import { UpRoughTingDisplay, type UpRoughTingDisplayProps } from './UpRoughTingDisplay';
 
 /** The box is 176 x 240 mm in the pictures' proportion (0.733); the switch stands above its top edge. */
 // 528 wide: at the label size of the house (11) every full word then fits its key, measured in Chrome
@@ -100,8 +101,8 @@ export interface UpRoughTingFrontProps {
   litPads?: readonly number[];
   /** the pad the knobs and the sound list work on, 0..11: a line around it */
   chosenPad?: number;
-  /** up to four lines of text for the display */
-  screen: readonly string[];
+  /** what the display shows beyond the state above: digits, pages, levels, marks and the text lines */
+  display: Omit<UpRoughTingDisplayProps, 'x' | 'y' | 'group' | 'modes' | 'mode' | 'litPads' | 'chosenPad' | 'recording' | 'playing' | 'keys' | 'fine' | 'choosingTarget'>;
   onGroup: (group: number) => void;
   onMode: (mode: TingMode) => void;
   onPad: (pad: number, down: boolean) => void;
@@ -278,9 +279,10 @@ export const UpRoughTingFront: React.FC<UpRoughTingFrontProps> = (p) => {
         <g data-display role="status" aria-label="Display">
           <rect x={0} y={PLATE.bottom} width={WIDTH} height={DISPLAY_BOTTOM - PLATE.bottom} fill="#1d1d1b" />
           <RealGlass x={7} y={PLATE.bottom + 2} width={WIDTH - 14} height={DISPLAY_BOTTOM - PLATE.bottom - 4} tint={GLASS}>
-            {p.screen.slice(0, 4).map((line, i) => (
-              <text key={i} x={26} y={PLATE.bottom + 38 + i * 27} fontSize={16} fontWeight={500} fill="#083327" style={{ fontFamily: 'ui-monospace, Menlo, monospace' }}>{line}</text>
-            ))}
+            <UpRoughTingDisplay
+              x={7} y={PLATE.bottom + 2} {...p.display} group={p.group} modes={Object.values(TING_MODES).map((m) => m.label)} mode={TING_MODES[p.mode].label}
+              litPads={p.litPads ?? []} chosenPad={p.chosenPad ?? -1} recording={p.recording} playing={p.playing} keys={p.keys} fine={p.fine} choosingTarget={p.choosingTarget}
+            />
           </RealGlass>
         </g>
 

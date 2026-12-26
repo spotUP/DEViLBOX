@@ -12,7 +12,7 @@ afterEach(cleanup);
 
 const props = (over: Partial<UpRoughTingFrontProps> = {}): UpRoughTingFrontProps => ({
   group: 0, mode: 'sound', faderTarget: 0, choosingTarget: false, keys: false, fine: false, recording: false, playing: false,
-  volume: 0.5, x: 0.5, y: 0.5, fader: 0.5, screen: ['line one', 'line two'],
+  volume: 0.5, x: 0.5, y: 0.5, fader: 0.5, display: { lines: ['line one', 'line two'], readout: '', readoutKind: 'Sound', page: 0, pages: 1, groupLevels: [], groupSounding: [], loaded: false, noSoundYet: false },
   onGroup: vi.fn(), onMode: vi.fn(), onPad: vi.fn(), onFaderTarget: vi.fn(), onChoosingTarget: vi.fn(), onKeys: vi.fn(),
   onFine: vi.fn(), onRecord: vi.fn(), onPlay: vi.fn(), onStep: vi.fn(), onVolume: vi.fn(), onX: vi.fn(), onY: vi.fn(), onFader: vi.fn(),
   ...over,

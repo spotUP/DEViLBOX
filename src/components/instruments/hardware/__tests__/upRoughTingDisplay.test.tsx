@@ -81,6 +81,9 @@ describe('Up Rough Ting display', () => {
     cleanup();
     expect(segments(draw({ readout: '8' }))).toEqual([0, 0, 0, 7]);
     cleanup();
+    // a sound number above 9999 keeps its first digit: a fifth cell, all five narrower
+    expect(segments(draw({ readout: '12345' }))).toEqual([2, 5, 5, 4, 5]);
+    cleanup();
     expect(segments(draw({ readout: '--' }))).toEqual([0, 0, 1, 1]);
   });
 
