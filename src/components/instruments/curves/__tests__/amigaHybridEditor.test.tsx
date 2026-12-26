@@ -152,9 +152,9 @@ describe('the plots', () => {
     const [grit, shape] = [words('tab_grit'), words('tab_shape').map((w) => (w << 16) >> 16)];
     expect([grit.length, shape.length]).toEqual([512, 4096]);
     for (const byte of [1, 64, 128, 255]) for (const x of [-0.9, -0.2, 0.05, 0.3, 1]) {
-      // .postDrive of hy_core.s: sample * gain / 256, held in the table, then / 16 is the entry.
-      const at = Math.min(32767, Math.max(-32768, (Math.round(x * 32767) * grit[2 * byte]) >> 8)) >> 4;
-      expect(Math.abs(hybridGrit(byte, x) - (shape[at + 2048] / 32768) * (grit[2 * byte + 1] / 256)), `${byte} at ${x}`).toBeLessThan(0.01);
+      // .acidgrit and .postDrive of hy_core.s: a quarter of the level * gain / 256, held in the table, then / 16 is the entry; the gains after it are x 4 / 65536.
+      const at = Math.min(32767, Math.max(-32768, (Math.round((x * 32767) / 4) * grit[2 * byte]) >> 8)) >> 4;
+      expect(Math.abs(hybridGrit(byte, x) - (shape[at + 2048] / 32768) * (grit[2 * byte + 1] / 16384)), `${byte} at ${x}`).toBeLessThan(0.01);
     }
     expect([-1, 0.2, 1].map((x) => hybridGrit(0, x))).toEqual([-1, 0.2, 1]);
   });
