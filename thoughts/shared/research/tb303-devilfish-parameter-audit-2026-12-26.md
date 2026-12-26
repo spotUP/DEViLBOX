@@ -110,4 +110,32 @@ Suggestion for the step row: yes, it should take the look of the 303 keys (black
 
 ## Case colours and model fronts (ledger row TB303-MODELS-AND-CASES)
 
-The panel takes every case, legend and knob colour from one table (`TB303CaseColours` in the component file). Colour list with sources and the four fronts: see the ledger row; filled in below when that work lands.
+The panel takes every case, legend and knob colour from one table (`TB303CaseColours` in the component file; one entry, Silver, in commit ed7c1b0de3). The colour choice, the model switch and the four fronts are not built yet: ledger row TB303-MODELS-AND-CASES.
+
+### Case colours sold, with a source each (web search 2026-12-26; pages read as data)
+
+Names in the app are the colour words only. No source gives a paint value: the shade of each entry has to be taken from a product picture when the table is filled, and is then an estimate.
+
+| Model | Colour | Source |
+|-------|--------|--------|
+| first clone (2019) | Silver | https://www.gearnews.com/behringer-td-3-synthesizer-officially-released-in-3-colours |
+| first clone | Blue | same page (launch colours: silver, blue, red) |
+| first clone | Red | same page |
+| first clone | Black | https://www.musicradar.com/news/behringer-adds-yellow-and-black-td-3-colour-options |
+| first clone | Yellow (limited, with a face print) | same page; https://www.thomann.de/be/behringer_td_3_am_yellow.htm |
+| first clone | Baby Blue, Lime, Strawberry, Purple, Tangerine | retailer colour list on https://www.thomannmusic.com/behringer_td_3_tg.htm (lists Black, Red, Silver, Baby Blue, Yellow, Lime, Strawberry, Purple, Tangerine); one retailer only, check against a second page before drawing |
+| modded-out clone (2022) | Silver | https://www.musicradar.com/news/behringer-td-3-mo |
+| modded-out clone | Yellow | same page; https://www.andertons.co.uk/behringer-TD-3-MO-AM-modded-out-analog-bass-line-synthesizer-in-yellow |
+| modded-out clone | Black | product listing https://www.adorama.com/BETD3MOAM.html (variants Silver, Black, Yellow); one listing only |
+| third model | none listed | the search found no third 303 clone model and no colours for one: left out until the owner names the model |
+
+### The four fronts (design, not built)
+
+| Front | Controls drawn |
+|-------|----------------|
+| Original 303 | Tone, Cutoff, Resonance, Envelope Modulation, Decay, Accent, Waveform, Level, header (Engine, Preset) |
+| Devil Fish | Original plus Soft Attack, Normal Decay, Accent Decay, Filter Tracking, Overdrive Amount, Slide, Speed, Muffler, Accent Sweep, High Resonance, Filter FM |
+| Modded out | Devil Fish plus Sub Oscillator |
+| Everything (default, also for a song with no stored front) | all 75: Modded out plus Wide Cutoff, Wide Envelope Modulation and the five pages |
+
+Sound: the engine ignores `devilFish.enabled` (`DB303Synth.ts` `enableDevilFish` is empty; the WASM always applies the Devil Fish values). A smaller front can therefore not bypass a hidden mod today without overwriting its value. Either the engine gets a bypass layer (neutral values sent in place of the hidden ones, in the config path and in each live parameter path, stored values untouched), or the smaller fronts say on the panel that hidden controls stay active.
