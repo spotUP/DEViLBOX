@@ -11,6 +11,7 @@ import { useAudioStore } from '@/stores/useAudioStore';
 import { DB303Synth as JC303Synth } from './db303/DB303Synth';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { holdToneParameter, holdToneParameters, releaseToneParameters } from './tone/SynthParameterUpdates';
+import { holdDrumParameters, releaseDrumParameters } from './modulation/drumModulation';
 import { configInForce, endAllLanes, endLane, overLane, setMacroLane } from './modulation/modulationState';
 import { refreshModulation, startModulationAt } from './modulation/modulationRuntime';
 import type { InstrumentConfig } from '@typedefs/instrument';
@@ -21,7 +22,7 @@ import { isDevilboxSynth } from '@typedefs/synth';
 import type { TrackerCell, Pattern } from '@typedefs';
 import { SONG_LANE_PATTERN_ID, blendLane, interpolateAutomationValue, isBlended } from '@typedefs/automation';
 import type { AutomationCurve } from '@typedefs/automation';
-import { fireParamLiveSubscribers, routeParameterToEngine, rampMasterFxParameter, showLaneOnKnobs, engineSettingOfLane, DUB_MOVE_KINDS } from '@/midi/performance/parameterRouter';
+import { fireParamLiveSubscribers, knobValue, withLaneValue, routeParameterToEngine, rampMasterFxParameter, showLaneOnKnobs, engineSettingOfLane, DUB_MOVE_KINDS } from '@/midi/performance/parameterRouter';
 import { parseMasterFxParam } from './automation/MasterFxAutomationParams';
 import { isWholeSongSynth } from './wholeSongSynths';
 import { applyWholeSongAutomation } from './wholeSongAutomation';
@@ -131,8 +132,9 @@ export class AutomationPlayer {
 
   /** Give an instance the sums of its macros and modulators. */
   public sendModulation(instance: object, stored: InstrumentConfig, values: Array<[string, number]>): void {
-    if (holdToneParameters(instance, configInForce(instance, stored), values)) return;
-    for (const [parameter, value] of values) this.sendByName(instance as LiveInstrument, parameter, value, stored);
+    const config = configInForce(instance, stored);
+    if (holdToneParameters(instance, config, values)) return;
+    for (const [parameter, value] of holdDrumParameters(instance, config, values, { knobValue, withLaneValue })) this.sendByName(instance as LiveInstrument, parameter, value, stored);
   }
 
   /**
@@ -423,6 +425,12 @@ export class AutomationPlayer {
       const config = stored && configInForce(instrument, stored);
       const sum = overLane(instrument, parameter, value, followsKnob);
       if (config && holdToneParameter(instrument, config, parameter, sum)) {
+        this.heldInstances.set(instrument, instrumentId);
+        this.showOnKnobs(instrumentId, parameter, value);
+        return;
+      }
+      // A drum with modulators holds its lanes and its sums in one block; one without them plays its lanes as it always did.
+      if (config?.modulators?.routes.length && holdDrumParameters(instrument, config, [[parameter, sum]], { knobValue, withLaneValue }).length === 0) {
         this.heldInstances.set(instrument, instrumentId);
         this.showOnKnobs(instrumentId, parameter, value);
         return;
@@ -790,7 +798,10 @@ export class AutomationPlayer {
     for (const [instance, id] of this.heldInstances) {
       const config = useInstrumentStore.getState().instruments.find((i) => i.id === id);
       try {
-        if (config) releaseToneParameters(instance, config);
+        if (config) {
+          releaseToneParameters(instance, config);
+          releaseDrumParameters(instance, config);
+        }
       } catch { /* the instance was replaced and disposed while it played */ }
     }
     this.heldInstances.clear();

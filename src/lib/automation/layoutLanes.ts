@@ -35,7 +35,11 @@ const UNUSED: Readonly<Record<string, RegExp>> = {
   Player: /^sample\.playbackRate/,
   GranularSynth: /^(filter\.|granular\.(?!(grainSize|grainOverlap|detune|playbackRate)$))/,
   DrumMachine: /^drumMachine\.(kick|snare)\.tone$/,
+  Synare: /^synare\.noise\.color$/,
 };
+
+/** Does the synth ignore this stored setting, so that nothing can be heard from it? */
+export const isUnusedSetting = (synthType: string, path: string | null): boolean => path !== null && !!UNUSED[synthType]?.test(path);
 
 /** Knobs each new note takes from the stored sound, which a lane leaves alone. */
 const NOTE_START_ONLY: Readonly<Record<string, RegExp>> = {
@@ -53,7 +57,7 @@ export function knobLaneRefusal(synthType: string, path: string): string | null 
   if (path === 'volume') return null;
   if (OTHER_PANEL.has(synthType)) return 'the synth shows another panel, which does not use this knob';
   if (synthType.startsWith('Furnace') && !path.startsWith('furnace.')) return 'the Furnace update does not read this block';
-  if (UNUSED[synthType]?.test(path)) return 'no part of the synth uses it';
+  if (isUnusedSetting(synthType, path)) return 'no part of the synth uses it';
   if (NOTE_START_ONLY[synthType]?.test(path)) return 'a note takes it from the stored sound when it starts';
   if (path === 'polySynth.voiceCount') return 'the synth reads it only when it is built';
   return null;

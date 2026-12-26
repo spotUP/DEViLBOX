@@ -33,7 +33,7 @@ const open = async (synthType: SynthType) => {
 };
 const card = (id: string) => within(document.querySelector<HTMLElement>(`[data-source="${id}"]`)!);
 /** A new modulator asks for its knob at once (owner 2026-12-25 added an LFO and never got it connected). */
-const assignLfo = () => { fireEvent.click(screen.getByText('Add LFO')); expect(card('lfo1').getByText('Assigning').getAttribute('aria-pressed')).toBe('true'); };
+const assignLfo = () => { fireEvent.click(screen.getByText('Add LFO')); expect(card('lfo1').getByText('Waiting for a knob')).toBeTruthy(); };
 /** Marked knobs outside the macro panel, by the name they carry. */
 const marked = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('[data-choosable]')].map((k) => k.dataset.param).filter((p) => !p?.startsWith('macro.'));
 const listed = () => screen.queryAllByText('Add').length;
@@ -52,7 +52,7 @@ it('TB-303: assigning marks exactly the knobs an LFO can move, and one click con
   expect(marked(root)).toEqual([]);
   assignLfo();
   expect(screen.getByRole('status').textContent).toBe('Now click a marked knob, or press Add in the list below. LFO 1 will move it.');
-  expect(card('lfo1').getByText('Waiting for you to choose a knob.')).toBeTruthy();
+  expect(card('lfo1').getByText('Moves no knob yet.')).toBeTruthy();
   expect(card('macro1').getByText('Moves no knob yet. Press Assign, then click a knob.')).toBeTruthy();
   expect(marked(root).sort()).toEqual(['accent', 'cutoff', 'decay', 'envMod', 'resonance', 'volume']);
   // No knob is hidden or switched off; the others look and turn as always.
@@ -80,12 +80,12 @@ it('TB-303: Enter on a marked knob connects it', { timeout: 60_000 }, async () =
   expect(useModulationAssign.getState().assigning).toBeNull();
 });
 
-it('Cancel and Escape end the assignment, and that Escape does not reach the dialog around it', { timeout: 60_000 }, async () => {
+it('Stop assigning and Escape end the assignment, and that Escape does not reach the dialog around it', { timeout: 60_000 }, async () => {
   const root = await open('TB303');
   assignLfo();
-  fireEvent.click(screen.getByText('Cancel'));
+  fireEvent.click(screen.getByText('Stop assigning'));
   expect(marked(root)).toEqual([]);
-  expect(screen.queryByText('Cancel')).toBeNull();
+  expect(screen.queryByText('Stop assigning')).toBeNull();
 
   const dialog = vi.fn();
   document.addEventListener('keydown', dialog, { capture: true });
@@ -121,7 +121,7 @@ it.each(['TB303', 'Buzz3o3', 'Buzz3o3DF', 'V2', 'DubSiren', 'Synare', 'SpaceLase
       await waitFor(() => expect(knobs().some((k) => k.closest('.knob-container'))).toBe(true), { timeout: 30_000 });
       onceEach();
     }
-    const onPanel = { TB303: 6, DubSiren: 9, Synare: 9, WobbleBass: 32 }[type as string];
+    const onPanel = { TB303: 6, DubSiren: 9, Synare: 8, WobbleBass: 32 }[type as string];
     if (onPanel) expect(marked(root)).toHaveLength(onPanel);
     expect(screen.getByRole('status').textContent).toMatch(/Now click a marked knob|Now press Add in the list below/);
   });
@@ -201,7 +201,7 @@ it('an instrument that already has an LFO opens with all of it shown, whatever h
 it('macros stand in their own row, and the list of further knobs scrolls in itself with every name in full', { timeout: 60_000 }, async () => {
   await open('TB303');
   assignLfo();
-  expect(card('lfo1').getByText('Assigning').closest('[data-source]')!.parentElement).not.toBe(document.querySelector('[data-source="macro1"]')!.parentElement);
+  expect(card('lfo1').getByText('Waiting for a knob').closest('[data-source]')!.parentElement).not.toBe(document.querySelector('[data-source="macro1"]')!.parentElement);
   const list = document.querySelector<HTMLElement>('[data-more-knobs]')!;
   expect(list.className).toContain('overflow-y-auto');
   expect(list.querySelector('.truncate')).toBeNull();

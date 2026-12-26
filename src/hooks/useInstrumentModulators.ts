@@ -9,6 +9,7 @@ import { subscribeModulation } from '@engine/modulation/modulationRuntime';
 import { readModulation, storedKnob, type ModulationReading } from '@engine/modulation/modulationState';
 import { getNKSParametersForSynth, knobPageOf } from '@/midi/performance/synthParameterMaps';
 import { storedPathOfLane } from '@/midi/performance/parameterRouter';
+import { isUnusedSetting } from '@/lib/automation/layoutLanes';
 
 /** The four macros, the modulators and the routes; an instrument that has none yet shows four empty macros. */
 export function useInstrumentModulators(instrumentId: number): InstrumentModulators {
@@ -43,7 +44,7 @@ export function useModulationReading(instrumentId: number, parameter: string, dr
 /** The knobs a source can be given to: those with a lane name whose value can be read back. */
 export function modulationTargets(instrument: InstrumentConfig): Array<{ parameter: string; name: string }> {
   return getNKSParametersForSynth(knobPageOf(instrument))
-    .filter((p) => storedKnob(p.id, instrument) !== null)
+    .filter((p) => storedKnob(p.id, instrument) !== null && !isUnusedSetting(instrument.synthType, storedPathOfLane(p.id, instrument)))
     .map((p) => ({ parameter: p.id, name: p.name }));
 }
 

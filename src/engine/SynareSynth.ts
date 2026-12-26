@@ -25,12 +25,18 @@ export class SynareSynth implements DevilboxSynth {
   readonly output: GainNode;
   private _toneOutput: Tone.Volume;
   private config: SynareConfig;
+  /** The stored settings, where macros or modulators hold `config` away from them for a while. */
+  private stored: SynareConfig;
+  /** Pitch of the last hit before modulation, and when the sweeps of that hit have ended. */
+  private hitPitch: number | null = null;
+  private filterFreeAt = 0;
+  private pitchFreeAt = 0;
   private live: { osc1: number; osc2: number; osc2Gain: number; noiseGain: number; cutoff: number; q: number; decay: number; sustain: number };
   private held = false;
   private readonly graph: SleepingGraph<ReturnType<SynareSynth['buildGraph']>>;
 
   constructor(config: SynareConfig) {
-    this.config = copyOf(config);
+    this.config = this.stored = copyOf(config);
     this.live = settingsOf(config);
     this.output = getDevilboxAudioContext().createGain();
     this._toneOutput = new Tone.Volume(0);
@@ -72,8 +78,14 @@ export class SynareSynth implements DevilboxSynth {
     };
   }
 
-  public applyConfig(config: SynareConfig) {
+  /** `stored` is given when `config` is the stored sound with modulation on it. */
+  public applyConfig(config: SynareConfig, stored?: SynareConfig) {
     this.config = copyOf(config);
+    this.stored = stored ?? this.config;
+    if (stored) {
+      this.modulate();
+      return;
+    }
     this.live = settingsOf(config);
     const graph = this.graph.current;
     if (!graph) return;
@@ -89,15 +101,55 @@ export class SynareSynth implements DevilboxSynth {
     graph.ampEnv.sustain = live.sustain;
   }
 
+  /** Go to the settings of `config` that moved, and leave the scheduled sweeps of a sounding hit as they are. */
+  private modulate(): void {
+    const { config, live } = this;
+    const next = settingsOf(config);
+    next.osc1 = (this.hitPitch ?? this.stored.oscillator.tune) * this.pitchShift();
+    next.osc2 = next.osc1 * Math.pow(2, config.oscillator2.detune / 12);
+    const graph = this.graph.current;
+    if (!graph) {
+      this.live = next;
+      return;
+    }
+    const now = this._toneOutput.context.currentTime;
+    const glide = (key: keyof typeof live, param: { rampTo(value: number, seconds: number, start: number): unknown }, freeAt = 0) => {
+      if (next[key] === live[key] || now < freeAt) return;
+      live[key] = next[key];
+      param.rampTo(next[key], 0.02, now);
+    };
+    glide('osc1', graph.osc1.frequency, this.pitchFreeAt);
+    glide('osc2', graph.osc2.frequency, this.pitchFreeAt);
+    glide('osc2Gain', graph.osc2Gain.gain);
+    glide('noiseGain', graph.noiseGain.gain);
+    glide('cutoff', graph.filter.frequency, this.filterFreeAt);
+    glide('q', graph.filter.Q);
+    graph.ampEnv.decay = live.decay = next.decay;
+    graph.ampEnv.sustain = live.sustain = next.sustain;
+  }
+
+  /** How far modulation of the two tune knobs moves the played note: exactly 1 without it. */
+  private pitchShift(): number {
+    const [now, stored] = [this.config.oscillator, this.stored.oscillator];
+    return (now.tune / stored.tune) * Math.pow(2, ((now.fine ?? 0) - (stored.fine ?? 0)) / 1200);
+  }
+
   triggerAttack(note?: string | number, time?: number, velocity?: number) {
     const t = time || audioNow();
     const { config, live } = this;
     const { osc1, osc2, filter, ampEnv } = this.graph.wake();
     const detune = Math.pow(2, config.oscillator2.detune / 12);
 
-    if (note) {
-      live.osc1 = noteToFrequency(note);
+    const modulated = this.stored !== config;
+    const pitch = note ? noteToFrequency(note) * (modulated ? this.pitchShift() : 1) : null;
+    this.hitPitch = note ? noteToFrequency(note) : null;
+    this.pitchFreeAt = config.sweep.enabled ? t + config.sweep.time / 1000 : t;
+    this.filterFreeAt = config.filter.envMod > 0 ? t + config.filter.decay / 1000 : t;
+
+    if (pitch !== null) {
+      live.osc1 = pitch;
       live.osc2 = live.osc1 * detune;
+      if (modulated) for (const osc of [osc1, osc2]) osc.frequency.cancelScheduledValues(t); // a glide still on its way
       osc1.frequency.setValueAtTime(live.osc1, t);
       osc2.frequency.setValueAtTime(live.osc2, t);
     }
@@ -114,11 +166,15 @@ export class SynareSynth implements DevilboxSynth {
       filter.frequency.exponentialRampToValueAtTime(targetFreq, t + 0.005);
       filter.frequency.exponentialRampToValueAtTime(cutoff, t + (config.filter.decay / 1000));
       live.cutoff = cutoff; // the sweep ends there
+    } else if (modulated && live.cutoff !== config.filter.cutoff) {
+      live.cutoff = config.filter.cutoff; // it could not follow while the last hit swept
+      filter.frequency.cancelScheduledValues(t);
+      filter.frequency.setValueAtTime(live.cutoff, t);
     }
 
     // Pitch Sweep
     if (config.sweep.enabled) {
-      live.osc1 = note ? noteToFrequency(note) : config.oscillator.tune;
+      live.osc1 = pitch ?? config.oscillator.tune;
       live.osc2 = live.osc1 * detune;
       const ratio = Math.pow(2, config.sweep.amount / 12);
       for (const [osc, freq] of [[osc1, live.osc1], [osc2, live.osc2]] as const) {

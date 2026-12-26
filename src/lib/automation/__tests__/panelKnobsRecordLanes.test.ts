@@ -99,11 +99,11 @@ it('every knob a running engine follows records a lane, and the rest have a stat
   expect({ knobs: knobs.length, laned: knobs.length - silent.length, reasons }).toMatchInlineSnapshot(`
     {
       "knobs": 1763,
-      "laned": 1552,
+      "laned": 1551,
       "reasons": {
         "a note takes it from the stored sound when it starts": 3,
         "no engine reads the instrument pan while it plays": 103,
-        "no part of the synth uses it": 13,
+        "no part of the synth uses it": 14,
         "one shared player renders the whole song": 30,
         "the Furnace update does not read this block": 28,
         "the synth reads it only when it is built": 1,
@@ -160,7 +160,7 @@ describe('refused knobs', () => {
   it('have no live update in the store either', () => {
     const wrong = knobs.filter((knob) => {
       // One update carries its whole block, dead knobs included.
-      if (knob.type === 'DrumMachine') return false;
+      if (knob.type === 'DrumMachine' || knob.type === 'Synare') return false;
       if (isToneParameterSynth(knob.type) || knob.path === 'pan' || !knobLaneRefusal(knob.type, knob.path)) return false;
       const before = instrumentOf(knob);
       const after = turned(before, knob, 0.6);

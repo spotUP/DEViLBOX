@@ -22,7 +22,7 @@ import { parseMasterFxParam, findMasterFxParamDef, denormalizeMasterFx, masterFx
 import type { EffectConfig, InstrumentConfig } from '../../types/instrument';
 import { getManualOverrideManager } from '../../engine/ManualOverrideManager';
 import { isToneParameterSynth, normalizedFor, toneKnobLanes, toneParameterEdit, toneParameterMoves, toneParameterValue } from '../../engine/tone/toneParameterPath';
-import { knobLane, knobLanes, panelControl, readAt, type KnobLane } from '../../lib/automation/layoutLanes';
+import { knobLane, knobLanes, panelControl, readAt, replacedAt, type KnobLane } from '../../lib/automation/layoutLanes';
 import { holdToneParameter, releaseToneParameters } from '../../engine/tone/SynthParameterUpdates';
 import { getEngineParam, getNKSParametersForSynth, knobPageOf } from './synthParameterMaps';
 import { STANDALONE_ROUTES } from './standalonePages';
@@ -1472,6 +1472,16 @@ export function knobValue(param: string, config: InstrumentConfig): number | nul
   if (route?.type !== 'config') return null;
   const stored = readPath(config, route.path);
   return typeof stored === 'number' ? laneValueOf(route, stored) : null;
+}
+
+/** The config with a knob of it turned to a 0-1 lane value, as an edit in the panel would store it; null when no config place holds the knob. */
+export function withLaneValue(param: string, config: InstrumentConfig, turn: number): InstrumentConfig | null {
+  const own = knobLane(config, param);
+  if (own) return replacedAt(config, own.path, own.min + turn * (own.max - own.min)) as InstrumentConfig;
+  const route = routeOf(param, config)?.route ?? PARAMETER_ROUTES[withoutPrefix(param)];
+  if (route?.type !== 'config') return null;
+  const value = route.valueAt ? route.valueAt(turn, readPath(config, route.path)) : (route.transform?.(turn) ?? turn);
+  return replacedAt(config, route.path.split('.'), value) as InstrumentConfig;
 }
 
 /** What a 0-1 lane value stores through this knob's route, under the name the config has for it; null without such a route. */
