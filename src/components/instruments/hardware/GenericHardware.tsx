@@ -21,6 +21,7 @@ import { chipPanelGroups, makeFormatDisplay } from './MAMEGenericHardware';
 import { hasHardwareUI } from './HardwareUIWrapper';
 import { ModulePanel, PanelLabel, PANEL_TEXT, MODULE_PANEL_HOST } from './eurorack/ModulePanel';
 import { EurorackKnob } from './eurorack/EurorackKnob';
+import { FaceplateTouchFrame } from '../mobile/FaceplateTouchFrame';
 import {
   RealDefs, RealSurface, RealScrew, RealLamp, RealRocker, RealGlass, RealPrintBar, realKnob,
   type CaseMaterial, type RealKnobStyle,
@@ -365,7 +366,9 @@ export const GenericPanel: React.FC<GenericPanelProps> = ({ name, subtitle, fini
     ? [[finish.side / 2, 22], [finish.side / 2, height - 22], [width - finish.side / 2, 22], [width - finish.side / 2, height - 22]]
     : [[finish.side + 12, 20], [finish.side + 12, height - 20], [width - finish.side - 12, 20], [width - finish.side - 12, height - 20]];
 
+  // On a phone or tablet the plate is scaled to the width, with zoom and pan, like the panels of HardwareUIWrapper.
   return (
+    <FaceplateTouchFrame>
     <div ref={hostRef} className={MODULE_PANEL_HOST} data-generic-panel={name}>
       <ModulePanel width={width} height={height} title={name} bare fill>
         <RealDefs />
@@ -406,6 +409,7 @@ export const GenericPanel: React.FC<GenericPanelProps> = ({ name, subtitle, fini
         })}
       </ModulePanel>
     </div>
+    </FaceplateTouchFrame>
   );
 };
 

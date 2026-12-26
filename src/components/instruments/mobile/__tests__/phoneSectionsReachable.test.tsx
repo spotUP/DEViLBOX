@@ -201,11 +201,11 @@ describe('one section per tab on a phone', () => {
     expect(screen.getByRole('status')).toBeTruthy();
   });
 
-  it('Sampler: the whole editor is one page and nothing of it is hidden', slow, async () => {
+  it('Sampler: the sample and its envelopes have a tab each', slow, async () => {
     const body = await open('Sampler');
     await screen.findByRole('heading', { name: 'SAMPLE EDITOR' }, wait);
-    expect(screen.queryByRole('tablist', { name: 'Section' })).toBeNull();
-    expect(body.querySelector('[data-phone-section]')).toBeNull();
+    await screen.findByRole('tablist', { name: 'Section' }, wait);
+    expect(walkTabs(body)).toEqual(['SAMPLE EDITOR', 'Volume Envelope']);
     expect(within(body).getByText('BASE NOTE')).toBeTruthy();
     // Fourteen buttons of 44 px do not fit in 390 px: their rows wrap.
     for (const title of ['Cut (Ctrl+X)', 'Fade In']) expect([...within(body).getByTitle(title).parentElement!.classList]).toContain('flex-wrap');
