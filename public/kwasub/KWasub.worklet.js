@@ -70,6 +70,10 @@ class KWasubProcessor extends AudioWorkletProcessor {
       case 'setBpm':
         if (this.initialized) this.module._kwasub_set_bpm(data.bpm);
         break;
+      case 'commands':
+        // What the hardware panel did: its sequencer, drums, ARP and FX LIVE (kwasub-wasm/src/kwasub_relay.h)
+        if (this.initialized) for (const word of data.words) this.module._kwasub_command(word);
+        break;
       case 'pitchBend':
         this.wheel = data.value - 8192;
         this.sendBend();
@@ -182,7 +186,11 @@ class KWasubProcessor extends AudioWorkletProcessor {
         this.module._kwasub_note_on(ev.note, ev.velocity ?? 100);
         break;
       case 'noteOff': this.module._kwasub_note_off(ev.note); break;
-      case 'allNotesOff': this.module._kwasub_all_notes_off(); break;
+      case 'allNotesOff':
+        // The panel's sequencer stops with the song: its Play light must follow
+        if (this.module._kwasub_playing()) this.port.postMessage({ type: 'stopped' });
+        this.module._kwasub_all_notes_off();
+        break;
     }
   }
 

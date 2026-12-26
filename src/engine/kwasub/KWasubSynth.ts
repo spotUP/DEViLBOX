@@ -26,7 +26,9 @@ export class KWasubSynth implements DevilboxSynth {
   private config: KWasubConfig;
   private isInitialized = false;
   private disposed = false;
-  private pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number }> = [];
+  private pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number } | { type: 'commands'; words: number[] }> = [];
+  /** The panel's sequencer was stopped from outside the panel (the tracker's Stop, dispose) */
+  onPanelStopped: (() => void) | null = null;
   private currentNote = 60;
   /** A tracker effect left the pitch away from its note. */
   private _slid = false;
@@ -85,6 +87,8 @@ export class KWasubSynth implements DevilboxSynth {
         if (this.config.params.length) port?.postMessage({ type: 'setParams', values: this.config.params });
         for (const message of this.pendingNotes) port?.postMessage(message);
         this.pendingNotes = [];
+      } else if (event.data.type === 'stopped') {
+        this.onPanelStopped?.();
       } else if (event.data.type === 'error') {
         console.error('K-WASUB error:', event.data.message);
       }
@@ -97,6 +101,13 @@ export class KWasubSynth implements DevilboxSynth {
     try {
       connectKeepalive(this._worklet, rawContext);
     } catch { /* keepalive failed */ }
+  }
+
+  /** What the hardware panel did, as the words KWasubUi.commands() hands out */
+  panelCommands(words: number[]): void {
+    if (!words.length || this.disposed) return;
+    if (this._worklet && this.isInitialized) this._worklet.port.postMessage({ type: 'commands', words });
+    else this.pendingNotes.push({ type: 'commands', words });
   }
 
   private sendBpm(bpm: number): void {
@@ -154,8 +165,11 @@ export class KWasubSynth implements DevilboxSynth {
 
   triggerRelease(frequency?: number | string, time?: number): this {
     if (!this._worklet || !this.isInitialized) {
-      if (frequency === undefined) this.pendingNotes = [];
-      else this.pendingNotes.push({ type: 'noteOff', note: toMidi(frequency) });
+      if (frequency === undefined) {
+        const played = this.pendingNotes.some(m => m.type === 'commands');
+        this.pendingNotes = [];
+        if (played) this.onPanelStopped?.();
+      } else this.pendingNotes.push({ type: 'noteOff', note: toMidi(frequency) });
       return this;
     }
     if (frequency !== undefined) {
@@ -187,6 +201,8 @@ export class KWasubSynth implements DevilboxSynth {
 
   dispose(): void {
     this.disposed = true;
+    this.onPanelStopped?.();
+    this.onPanelStopped = null;
     this.unsubBpm?.();
     this.unsubBpm = null;
     if (this._worklet) {

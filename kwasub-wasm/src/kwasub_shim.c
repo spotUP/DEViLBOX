@@ -11,6 +11,7 @@
  * The firmware runs at 44.1 kHz; the output is resampled to the context rate with 4-point Hermite interpolation
  * (as dubplate_shim.c). */
 #include "ksub.c"
+#include "kwasub_relay.h"
 
 #define KW_SR 44100.0f
 #define KW_BLK 256
@@ -117,12 +118,67 @@ void kwasub_load_preset(int k) { if ((unsigned)k < NFACTORY) load_preset(0, (uin
 
 void kwasub_set_param(int i, int v) { if ((unsigned)i < NP) item_set((uint32_t)i, v); }
 int kwasub_get_param(int i) { return (unsigned)i < NP ? patch[i] : 0; }
-void kwasub_set_bpm(float bpm) { if (bpm >= 20.0f && bpm <= 400.0f) ks_bpm10 = (uint32_t)(bpm * 10.0f + 0.5f); }
+
+/* the panel's sequencer (kwasub_relay.h). While it plays, the panel's tempo rules, as its screen shows it; the song's
+ * comes back with the next note after the stop, so that an echo still ringing keeps its length */
+static uint8_t rl_home[RL_MAX];
+static uint8_t panel_on, panel_tempo;
+static uint32_t song_bpm10 = 1400;
+static void tempo(void) { ks_bpm10 = panel_tempo ? rl_bpm10 : song_bpm10; }
+void kwasub_set_bpm(float bpm)
+{
+    if (bpm < 20.0f || bpm > 400.0f) return;
+    song_bpm10 = (uint32_t)(bpm * 10.0f + 0.5f);
+    if (!panel_on) panel_tempo = 0;
+    tempo();
+}
+int kwasub_playing(void) { return panel_on; }
+static void panel_stop(void)
+{
+    if (panel_on) ev_push(EV_SEQ, 0, 0);
+    panel_on = sq_rec = ks_click = 0;
+}
+static void panel_state(uint32_t half, uint32_t bits)
+{
+    uint32_t i, at = 2u * half;
+    for (i = 0; i < RL_NBLK; i++) {
+        uint32_t n = RL_BLK[i].n, room = (n + 1u) & ~1u;
+        if (at < room) { memcpy((uint8_t *)RL_BLK[i].p + at, &bits, n - at < 2u ? 1u : 2u); return; }   /* (little endian) */
+        at -= room;
+    }
+}
+/* the state as it was before the panel: a new panel starts from there. The preset's own macros stay */
+static void panel_close(void)
+{
+    uint8_t dst[8];
+    int8_t amt[8];
+    panel_stop();
+    memcpy(dst, perf.mc_dst, 8);
+    memcpy(amt, perf.mc_amt, 8);
+    rl_copy(rl_home, 0);
+    memcpy(perf.mc_dst, dst, 8);
+    memcpy(perf.mc_amt, amt, 8);
+    eq_dirty = 1;
+}
+void kwasub_command(uint32_t w)
+{
+    uint32_t t = w & 255u, a = w >> 8 & 255u;
+    if (w & RL_DATA) { panel_state(w >> 16 & 0x7FFFu, w & 0xFFFFu); eq_dirty = 1; tempo(); return; }
+    if (t == RL_CLOSE) { panel_close(); return; }
+    if (t != EV_SEQ && t != EV_DRUM && t != EV_SYNC && t != EV_PANIC) return;
+    if (t == EV_SEQ) { panel_on = a != 0; if (a) panel_tempo = 1; tempo(); }
+    if (t == EV_PANIC) fx_flush = 2;             /* (panic_all: the echoes too) */
+    ev_push(t, a, w >> 16);
+}
 
 /* the key path the firmware's MIDI input takes (midi_in: EV_ON / EV_OFF, no channel filter here) */
-void kwasub_note_on(int note, int vel) { ev_push(EV_ON, (uint32_t)note & 0x7Fu, (uint32_t)(vel < 1 ? 1 : vel > 127 ? 127 : vel)); }
+void kwasub_note_on(int note, int vel)
+{
+    if (panel_tempo && !panel_on) { panel_tempo = 0; tempo(); }
+    ev_push(EV_ON, (uint32_t)note & 0x7Fu, (uint32_t)(vel < 1 ? 1 : vel > 127 ? 127 : vel));
+}
 void kwasub_note_off(int note) { ev_push(EV_OFF, (uint32_t)note & 0x7Fu, 0); }
-void kwasub_all_notes_off(void) { ev_push(EV_PANIC, 0, 0); }
+void kwasub_all_notes_off(void) { panel_stop(); ev_push(EV_PANIC, 0, 0); }
 void kwasub_pitch_bend(int v14) { ks_bend = (v14 - 8192) * 4; }   /* (midi_in's own scale) */
 
 int kwasub_create(float sample_rate)
@@ -130,6 +186,7 @@ int kwasub_create(float sample_rate)
     if (created) return -1;
     ksub_init();                                 /* app_init: the settings' defaults, the first factory sound */
     ksub_master(4096);                           /* unity: the level is set by DEViLBOX's normalization */
+    rl_copy(rl_home, 1);
     step = KW_SR / (sample_rate > 8000.0f ? sample_rate : 48000.0f);
     frac = 0.0f;
     memset(wl, 0, sizeof(wl));

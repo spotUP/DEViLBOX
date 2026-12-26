@@ -89,6 +89,8 @@ import { DEFAULT_FM1DUB, FM1DUB_VOICE } from '@/engine/fm1dub/fm1dubParams';
 import { DEFAULT_KWASUB } from '@/engine/kwasub/kwasubParams';
 import { DEFAULT_MONK } from '@/engine/monk/monkParams';
 import { Fm1DubSynth } from '@/engine/fm1dub/Fm1DubSynth';
+import { KWasubSynth } from '@/engine/kwasub/KWasubSynth';
+import { KWASUB_CLOSE_WORDS } from '@/engine/kwasub/kwasubUiWasm';
 import { getToneEngine } from '@engine/ToneEngine';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 
@@ -252,6 +254,41 @@ describe('open-firmware hardware UIs', () => {
     await waitFor(() => expect(plays().filter(Boolean).length).toBe(2));
     unmount();
     expect(plays().at(-1)).toBe(0);
+    instruments.delete(1);
+  });
+
+  // KWASUB-PLAY-SILENT: the same for the K-WASUB (its queue words: 4 the sequencer, the value in the next byte)
+  it('K-WASUB: PLAY reaches the instrument\'s synth, and closing the panel stops it', async () => {
+    const got: number[] = [];
+    const synth = Object.create(KWasubSynth.prototype) as KWasubSynth;
+    synth.panelCommands = words => { got.push(...words); };
+    const { instruments } = getToneEngine();
+    instruments.set(1, synth);
+    const { unmount } = mount('KWasub', { kwasub: DEFAULT_KWASUB });
+    await waitFor(() => expect(kwBox.ui).not.toBeNull());
+    await waitFor(() => expect(kwBox.ui!.blits()).toBeGreaterThan(0));
+    const plays = () => got.filter(w => (w & 0xff) === 4 && w < 0x80000000).map(w => (w >>> 8) & 1);
+    const button = screen.getByRole('button', { name: VIBE_BUTTON_NAME.PLAY });
+    // PLAY acts on the release, and held for 600 ms it is HOLD: each edge lasts 60 ms of the firmware's own time, since
+    // this page's frames run faster than the clock
+    const ui = kwBox.ui!;
+    const frames = () => act(() => new Promise<void>(done => {
+      const tick = ui.tick;
+      let left = 60;
+      ui.tick = ms => { tick(ms); left -= ms; if (left <= 0) { ui.tick = tick; done(); } };
+    }));
+    const click = async () => { fireEvent.pointerDown(button); await frames(); fireEvent.pointerUp(button); await frames(); };
+    await click();                                       // the start screen takes the first touch
+    expect(plays()).toEqual([]);
+    await click();
+    await waitFor(() => expect(plays()).toEqual([1]));
+    expect(kwBox.ui!.playing()).toBe(true);
+    act(() => synth.onPanelStopped?.());                 // the tracker's Stop: the panel follows
+    await waitFor(() => expect(kwBox.ui!.playing()).toBe(false));
+    await click();
+    await waitFor(() => expect(plays()).toEqual([1, 1]));
+    unmount();
+    expect(got.slice(-1)).toEqual(KWASUB_CLOSE_WORDS);
     instruments.delete(1);
   });
 

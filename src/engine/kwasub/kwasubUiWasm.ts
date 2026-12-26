@@ -16,9 +16,14 @@ export type KWasubButton = (typeof KWASUB_BUTTONS)[number];
 export const KWASUB_ENC = { select: 0, algorithm: 1, k1: 2, k2: 3, k3: 4, k4: 5, preset: 6 } as const;
 export const KWASUB_NKEYS = 27;
 
+/** kwasub_relay.h RL_CLOSE: the panel's sequencer stops, the echo rings on, and the panel's own state (patterns, ARP,
+ * FX LIVE) goes with it, since the next panel starts from the factory state */
+export const KWASUB_CLOSE_WORDS = [0x40];
+
 interface KWasubUiRaw {
   HEAPU8: Uint8Array;
   HEAPU16: Uint16Array;
+  HEAPU32: Uint32Array;
   _kwasub_ui_num_params(): number;
   _kwasub_ui_boot(): void;
   _kwasub_ui_tick(ms: number): void;
@@ -35,6 +40,10 @@ interface KWasubUiRaw {
   _kwasub_ui_lit_buttons(): number;
   _kwasub_ui_lit_keys(): number;
   _kwasub_ui_key_note(k: number): number;
+  _kwasub_ui_commands(): number;
+  _kwasub_ui_commands_buf(): number;
+  _kwasub_ui_playing(): number;
+  _kwasub_ui_stop(): void;
 }
 
 type KWasubUiFactory = (opts: { wasmBinary: ArrayBuffer | Uint8Array }) => Promise<KWasubUiRaw>;
@@ -62,6 +71,11 @@ export interface KWasubUi {
   loadPreset(k: number): void;
   /** the MIDI note key k plays at the firmware's octave (OCT- / OCT+) */
   keyNote(k: number): number;
+  /** what the panel did since the last call, as the words KWasubSynth.panelCommands takes */
+  commands(): number[];
+  playing(): boolean;
+  /** put the screen's sequencer to rest: the sound was stopped elsewhere */
+  stop(): void;
 }
 
 export async function createKWasubUi(jsCode: string, wasmBinary: ArrayBuffer | Uint8Array): Promise<KWasubUi> {
@@ -109,6 +123,13 @@ export async function createKWasubUi(jsCode: string, wasmBinary: ArrayBuffer | U
     litButtons: () => m._kwasub_ui_lit_buttons() >>> 0,
     litKeys: () => m._kwasub_ui_lit_keys() >>> 0,
     keyNote: (k) => m._kwasub_ui_key_note(k),
+    commands: () => {
+      const n = m._kwasub_ui_commands();
+      const base = m._kwasub_ui_commands_buf() >> 2;
+      return Array.from(m.HEAPU32.subarray(base, base + n));
+    },
+    playing: () => m._kwasub_ui_playing() !== 0,
+    stop: () => m._kwasub_ui_stop(),
   };
 }
 

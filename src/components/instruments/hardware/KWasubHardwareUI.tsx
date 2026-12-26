@@ -1,7 +1,8 @@
 /**
  * K-WASUB hardware UI: the firmware's own screen (guizmoh/k-wasub_firmware_for_fm1, GPL-3.0) in the FM-1 panel drawn
  * by the shared VibePanel, the same way as DUB-1. The screen module (public/kwasub-ui) is upstream's own browser host
- * (upstream/web/wasm_host.c) running the firmware's pages silent; the sound stays on the KWasub engine. The instrument
+ * (upstream/web/wasm_host.c) running the firmware's pages silent; the sound stays on the KWasub engine, which gets what
+ * the panel does (PLAY, patterns, drums, ARP, FX LIVE) once a frame. The instrument
  * store is the single source of truth for the parameters: a firmware change (its knobs, a page) is written to
  * instrument.kwasub.params, and a store change (knob panel, preset, MIDI) is written to the firmware so its screen
  * shows it. The keys play the engine at the firmware's octave (OCT- / OCT+) and light the firmware's keybed.
@@ -11,8 +12,10 @@ import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { DEFAULT_KWASUB } from '@/engine/kwasub/kwasubParams';
 import { loadKWasubWasmData, type KWasubWasmData } from '@/engine/kwasub/kwasubWasm';
 import {
-  KWASUB_BUTTONS, KWASUB_ENC, KWASUB_SCREEN, loadKWasubUi, type KWasubButton, type KWasubUi,
+  KWASUB_BUTTONS, KWASUB_CLOSE_WORDS, KWASUB_ENC, KWASUB_SCREEN, loadKWasubUi, type KWasubButton, type KWasubUi,
 } from '@/engine/kwasub/kwasubUiWasm';
+import { KWasubSynth } from '@/engine/kwasub/KWasubSynth';
+import { getToneEngine } from '@engine/ToneEngine';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { usePanelKeys } from './usePanelKeys';
 import { useFirmwareScreen } from './useFirmwareScreen';
@@ -35,16 +38,48 @@ export const KWasubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
   useEffect(() => { configRef.current = config; }, [config]);
   const keyNotes = useRef(new Map<number, number>());   // key -> the note it started, so OCT between press and release still releases it
 
+  // One engine plays the panel's music: the instrument's own, not its copies on the tracker's channels
+  const soundRef = useRef<KWasubSynth | null>(null);
+  const waitingRef = useRef<number[] | null>(null);   // the words given while the instrument is being made
+  const forward = useCallback((ui: KWasubUi) => {
+    const words = ui.commands();
+    if (instrumentId === undefined || !words.length) return;
+    if (waitingRef.current) { for (const w of words) waitingRef.current.push(w); return; }
+    const engine = getToneEngine();
+    const send = (batch: number[]) => {
+      const synth = engine.instruments.get(engine.getInstrumentKey(instrumentId, -1));
+      if (!(synth instanceof KWasubSynth)) return false;
+      soundRef.current = synth;
+      synth.onPanelStopped = () => { if (uiRef.current === ui) ui.stop(); };
+      synth.panelCommands(batch);
+      return true;
+    };
+    if (send(words)) return;
+    const instrument = useInstrumentStore.getState().instruments.find(i => i.id === instrumentId);
+    if (!instrument) return;
+    waitingRef.current = words;
+    void engine.ensureInstrumentReady(instrument).catch(() => undefined).then(() => {
+      const batch = waitingRef.current ?? [];
+      waitingRef.current = null;
+      if (uiRef.current === ui && !send(batch)) ui.stop();
+    });
+  }, [instrumentId]);
+  useEffect(() => () => {
+    if (soundRef.current) { soundRef.current.onPanelStopped = null; soundRef.current.panelCommands(KWASUB_CLOSE_WORDS); }
+    soundRef.current = null;
+  }, [instrumentId]);
+
   const writeStore = useCallback((changes: Array<[number, number]>) => {
+    if (uiRef.current) forward(uiRef.current);   // the words first, as they were given
     if (instrumentId === undefined || !changes.length) return;
     const params = [...(configRef.current?.params ?? [])];
     for (const [k, v] of changes) params[k] = v;
     updateInstrument(instrumentId, { kwasub: { ...DEFAULT_KWASUB, ...configRef.current, params } });
-  }, [instrumentId, updateInstrument]);
+  }, [instrumentId, updateInstrument, forward]);
 
   const { canvasRef, uiRef, pushStore, lit, held, shift, setShift, buttonDown: down, buttonUp: up, onKey: firmwareKey, error } = useFirmwareScreen<KWasubUi>({
     start: () => loadKWasubUi().then(ui => { ui.boot(); return ui; }),
-    size: KWASUB_SCREEN, params: config?.params, writeParams: writeStore,
+    size: KWASUB_SCREEN, params: config?.params, writeParams: writeStore, onFrame: forward,
     // the store's params are sparse over its preset: load the preset first, the hook then pushes the params
     onReady: ui => ui.loadPreset(configRef.current?.preset ?? DEFAULT_KWASUB.preset),
   });

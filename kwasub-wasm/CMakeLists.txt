@@ -19,6 +19,7 @@ set_target_properties(KWasub PROPERTIES
 
 set(EXPORTED_FUNCTIONS
   "_kwasub_all_notes_off"
+  "_kwasub_command"
   "_kwasub_create"
   "_kwasub_destroy"
   "_kwasub_get_param"
@@ -35,6 +36,7 @@ set(EXPORTED_FUNCTIONS
   "_kwasub_param_name"
   "_kwasub_param_text"
   "_kwasub_pitch_bend"
+  "_kwasub_playing"
   "_kwasub_preset_name"
   "_kwasub_preset_param"
   "_kwasub_preset_style"
@@ -79,12 +81,13 @@ set_target_properties(KWasubUI PROPERTIES
 set(KWASUB_UI_EXPORTS "['_kwasub_ui_num_params','_kwasub_ui_boot','_kwasub_ui_tick','_kwasub_ui_par_get',\
 '_kwasub_ui_par_set','_kwasub_ui_load_preset','_kwasub_ui_changed','_kwasub_ui_changed_buf','_kwasub_ui_button',\
 '_kwasub_ui_keys','_kwasub_ui_turn','_kwasub_ui_screen','_kwasub_ui_screen_gen','_kwasub_ui_lit_buttons',\
-'_kwasub_ui_lit_keys','_kwasub_ui_key_note','_malloc','_free']")
+'_kwasub_ui_lit_keys','_kwasub_ui_key_note','_kwasub_ui_commands','_kwasub_ui_commands_buf','_kwasub_ui_playing',\
+'_kwasub_ui_stop','_malloc','_free']")
 target_link_options(KWasubUI PRIVATE -O2
   "SHELL:-s MODULARIZE=1" "SHELL:-s EXPORT_NAME=createKWasubUI"
   "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,onRuntimeInitialized]"
   "SHELL:-s EXPORTED_FUNCTIONS=${KWASUB_UI_EXPORTS}"
-  "SHELL:-s EXPORTED_RUNTIME_METHODS=[HEAPU8,HEAPU16]"
+  "SHELL:-s EXPORTED_RUNTIME_METHODS=[HEAPU8,HEAPU16,HEAPU32]"
   "SHELL:-s FILESYSTEM=0" "SHELL:-s ALLOW_MEMORY_GROWTH=1" "SHELL:-s INITIAL_MEMORY=8388608"
   "SHELL:-s STACK_SIZE=262144" "SHELL:-s ENVIRONMENT=web,worker" "SHELL:-s WASM=1")
 target_compile_options(KWasubUI PRIVATE -O2 -ffreestanding -fno-builtin -std=gnu99 -Wno-constant-conversion -Wno-unused-const-variable -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable)

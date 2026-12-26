@@ -6,6 +6,7 @@
  * ways with the instrument store, as fm1dub-ui-wasm does for DUB-1.
  */
 #include "ksub.c"
+#include "kwasub_relay.h"
 
 #define UI_EXPORT __attribute__((used, visibility("default")))
 #define UI_MAX_CATCHUP_MS 250u   /* a background tab: run at most this much firmware time in one tick */
@@ -18,12 +19,44 @@ static void ui_mark_seen(void) { for (int k = 0; k < (int)NP; k++) ui_seen[k] = 
 
 UI_EXPORT int kwasub_ui_num_params(void) { return NP; }
 
+/* what the panel did, for the sound module (kwasub_relay.h) */
+static uint8_t rl_seen[RL_MAX], rl_now[RL_MAX];
+static uint32_t rl_words[RL_MAX / 2u + 64u], rl_ev;
+static void rl_mark_seen(void) { rl_bpm10 = ks_bpm10; rl_copy(rl_seen, 1); }
+
+/* the changed state first, then the events that act on it. PLAY brings the whole state: the sound may be a new one */
+UI_EXPORT int kwasub_ui_commands(void)
+{
+    uint32_t n = 0, i, len, all = 0;
+    if (ev_w - rl_ev > 64u) rl_ev = ev_w - 64u;
+    for (i = rl_ev; i != ev_w; i++) all |= (evq[i % 64u] & 0xFFFFu) == (EV_SEQ | 1u << 8);
+    rl_bpm10 = ks_bpm10;
+    len = rl_copy(rl_now, 1);
+    for (i = 0; i < len; i += 2u)
+        if (all || rl_now[i] != rl_seen[i] || rl_now[i + 1u] != rl_seen[i + 1u])
+            rl_words[n++] = RL_DATA | (i / 2u) << 16 | rl_now[i] | (uint32_t)rl_now[i + 1u] << 8;
+    memcpy(rl_seen, rl_now, len);
+    for (; rl_ev != ev_w; rl_ev++) {
+        uint32_t w = evq[rl_ev % 64u], t = w & 255u;
+        /* shortcut: notes stay out, the panel's keys play the engine themselves; a SEQ step's preview note and a
+         * latched HOLD are therefore not heard, until the keys come from here too */
+        if (t != EV_ON && t != EV_OFF) rl_words[n++] = w;
+    }
+    return (int)n;
+}
+UI_EXPORT uint32_t *kwasub_ui_commands_buf(void) { return rl_words; }
+UI_EXPORT int kwasub_ui_playing(void) { return sq_play; }
+/* the sound was stopped elsewhere: the screen's sequencer rests too, and says nothing of it */
+UI_EXPORT void kwasub_ui_stop(void) { ev_push(EV_SEQ, 0, 0); sq_rec = 0; rl_ev = ev_w; }
+
 /* boot silent: master 0, the render costs CPU (the firmware's sequencer and events live there) but makes no sound */
 UI_EXPORT void kwasub_ui_boot(void)
 {
     ksub_init();
     ksub_master(0);
     ui_mark_seen();
+    rl_mark_seen();
+    rl_ev = ev_w;
 }
 
 /* ms of wall time: one audio block (256 frames, advances fm1_ms) then one main-loop pass per block, as the emulator */
@@ -56,6 +89,7 @@ UI_EXPORT void kwasub_ui_load_preset(int k)
     if (k < 0 || k >= (int)NFACTORY) return;
     load_preset(0, (uint32_t)k);
     ui_mark_seen();
+    rl_mark_seen();                              /* (the sound module loads it itself) */
     g_force = 1;
 }
 
