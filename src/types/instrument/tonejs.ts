@@ -92,8 +92,12 @@ export interface SuperColliderConfig {
   params: SCParam[];      // Tweakable parameters (excl. freq/amp/gate)
 }
 
+/** Which 303 the instrument is; the controls of each are in src/engine/db303/tb303Models.ts. */
+export type TB303Model = 'original' | 'devilFish' | 'moddedOut' | 'everything';
+
 export interface TB303Config {
   engineType?: 'jc303' | 'db303'; // jc303 = Open303 engine, db303 = db303 variant with additional tweaks
+  model?: TB303Model; // Mods the model lacks are bypassed, their settings stay stored. Unset = everything
 
   // Tuning
   tuning?: number; // Master tuning in Hz (default: 440)

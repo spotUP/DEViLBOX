@@ -2,6 +2,7 @@ import { td3Velocity } from '../td3Step';
 import { endWorklet } from '@engine/audio/endWorklet';
 import type { DevilboxSynth } from '@/types/synth';
 import type { TB303Config } from '@typedefs/instrument';
+import type { TB303Model } from '@typedefs/instrument/tonejs';
 import { getDevilboxAudioContext, noteToMidi, noteToFrequency, audioNow, timeToSeconds } from '@/utils/audio-context';
 import {
   createWASMAssetsCache,
@@ -10,6 +11,7 @@ import {
 } from '@/engine/wasm/WASMSingletonBase';
 import { tb303OverdriveToParams } from './overdriveParams';
 import { wideCutoffHz, wideEnvModPercent } from './wideRange';
+import { tb303EngineStart, tb303HiddenParams, tb303ModelHasControl } from './tb303Models';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { afterVoiceSetup } from '../wasm/afterVoiceSetup';
 
@@ -147,6 +149,10 @@ export class DB303Synth implements DevilboxSynth {
   // Last value sent to the worklet per param. applyConfig re-sends the whole
   // config on every knob frame (~52 messages); only changed values go out.
   private _sentParams = new Map<string, number>();
+  // The chosen model bypasses the mods it lacks: every write lands in _storedParams, the engine gets the neutral value.
+  private _model?: TB303Model;
+  private _hiddenParams?: Readonly<Record<string, number>>;
+  private _storedParams?: Map<string, number>;
 
   constructor() {
     this.audioContext = getDevilboxAudioContext();
@@ -322,7 +328,7 @@ export class DB303Synth implements DevilboxSynth {
     // When hammer is set, we want instant pitch (no glide), but slide=true keeps gate high
     if (hammer) {
       this._savedSlideTime = this._currentSlideTime;
-      this.setSlideTime(0); // Instant pitch change
+      this.sendParameter(DB303Param.SLIDE_TIME, 0); // Instant pitch change, on every model
     }
 
     // Pass slide flag to worklet for proper 303 slide behavior
@@ -396,8 +402,37 @@ export class DB303Synth implements DevilboxSynth {
    * Send a parameter to the WASM engine via the worklet.
    * Parameters are sent by name (e.g., 'cutoff') and the worklet constructs
    * the setter name (e.g., 'setCutoff') to call on the WASM engine.
+   *
+   * Every knob, MIDI, automation, preset and config write passes here, so this is where a model hides its missing mods.
    */
   private setParameterByName(paramName: string, value: number): void {
+    (this._storedParams ??= new Map()).set(paramName, value);
+    this.sendParameter(paramName, this.modelValue(paramName, value));
+  }
+
+  /** What the engine gets for a stored value on the current model. */
+  private modelValue(paramName: string, stored: number): number {
+    // Decay and Normal Decay are one engine value: without the Normal Decay knob, Decay alone sets it.
+    if (paramName === DB303Param.NORMAL_DECAY && !tb303ModelHasControl(this._model, 'Normal Decay')) {
+      return this._storedParams?.get(DB303Param.DECAY) ?? stored;
+    }
+    return this._hiddenParams?.[paramName] ?? stored;
+  }
+
+  /** Change the model: bypass the mods it lacks, give back the stored value of those it has. */
+  private applyModel(model: TB303Model | undefined): void {
+    if (model === this._model) return;
+    const before = this._hiddenParams ?? {};
+    this._model = model;
+    this._hiddenParams = tb303HiddenParams(model);
+    for (const [param, neutral] of Object.entries({ ...before, ...this._hiddenParams })) {
+      this.sendParameter(param, this.modelValue(param, this._storedParams?.get(param) ?? tb303EngineStart(param, neutral)));
+    }
+    const normalDecay = this._storedParams?.get(DB303Param.NORMAL_DECAY);
+    if (normalDecay !== undefined) this.sendParameter(DB303Param.NORMAL_DECAY, this.modelValue(DB303Param.NORMAL_DECAY, normalDecay));
+  }
+
+  private sendParameter(paramName: string, value: number): void {
     if (this._disposed) {
       console.warn(`[DB303] setParameter BLOCKED: disposed (paramName=${paramName}, value=${value})`);
       return;
@@ -1006,14 +1041,15 @@ export class DB303Synth implements DevilboxSynth {
         'resTracking (app→WASM)': `${df?.resTracking} → ${df?.resTracking !== undefined ? 1 - df.resTracking : '?'}`,
       });
     }
+    this.applyModel(tb.model);
     // --- Core parameters ---
     if (tb.tuning !== undefined) this.setTuning(tb.tuning);
     // Volume: reference never sets volume (WASM default is natural level).
     // Default is 1.0 — lower values attenuate but user should still have control.
     if (tb.volume !== undefined) this.setVolume(tb.volume);
 
-    this._wideCutoff = !!tb.devilFish?.extendedCutoff;
-    this._wideEnvMod = !!tb.devilFish?.extendedEnvMod;
+    this._wideCutoff = !!tb.devilFish?.extendedCutoff && tb303ModelHasControl(tb.model, 'Wide Cutoff');
+    this._wideEnvMod = !!tb.devilFish?.extendedEnvMod && tb303ModelHasControl(tb.model, 'Wide Envelope Modulation');
     if (tb.filter) {
       this.applyCutoffKnob(tb.filter.cutoff);
       this.setResonance(tb.filter.resonance);
