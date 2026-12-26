@@ -19,6 +19,7 @@ import { Badge } from '@components/ui/Badge';
 import { themeHue } from '@components/ui/controlColor';
 import { JC303_PANEL_HEIGHT } from '@components/instruments/controls/JC303StyledKnobPanel';
 import { DB303ResponsivePanel } from '@components/instruments/controls/DB303ResponsivePanel';
+import { WithAcidSteps } from '@components/instruments/hardware/AcidStepRow';
 import { usePhonePortrait } from '@hooks/useBreakpoint';
 import { ScrollLockContainer } from '@components/ui/ScrollLockContainer';
 import { Knob } from '@components/controls/Knob';
@@ -55,8 +56,10 @@ const SC_TYPES: SynthType[] = ['SuperCollider'];
 // Height constants
 const COLLAPSED_HEIGHT = 40;
 const SECTION_HEADER_HEIGHT = 24;
-// Panel height plus its py-2 wrapper and the section header.
-const TB303_EXPANDED_HEIGHT = JC303_PANEL_HEIGHT + 32;
+// Step keys with their buttons on two lines, as in the column of a 1440 px window. A wider column gives the rest to the panel.
+const ACID_STEPS_HEIGHT = 110;
+// Panel height plus its py-2 wrapper, the section header and the step keys.
+const TB303_EXPANDED_HEIGHT = JC303_PANEL_HEIGHT + 32 + ACID_STEPS_HEIGHT;
 
 // ─── Tabbed FX Pane ──────────────────────────────────────────────────────────
 // Shows one effect at a time with tab buttons when there are multiple effects
@@ -555,15 +558,16 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
             </>} />
             <div className={isTB303Height ? 'flex-1 min-h-0 overflow-auto' : 'overflow-x-auto'}>
               {isTB303 && targetInstrument.tb303 ? (
-                <ScrollLockContainer className="w-full">
-                  <DB303ResponsivePanel
-                    key={targetInstrument.id}
-                    config={targetInstrument.tb303}
-                    onChange={handleTB303ConfigChange}
-                    hidePresets
-                    instrumentId={targetInstrument.id}
-                  />
-                </ScrollLockContainer>
+                <WithAcidSteps key={targetInstrument.id} instrumentId={targetInstrument.id}>
+                  <ScrollLockContainer className="w-full">
+                    <DB303ResponsivePanel
+                      config={targetInstrument.tb303}
+                      onChange={handleTB303ConfigChange}
+                      hidePresets
+                      instrumentId={targetInstrument.id}
+                    />
+                  </ScrollLockContainer>
+                </WithAcidSteps>
               ) : (
                 <AssignableKnobs instrumentId={targetInstrument.id}>
                   <SynthControlsRouter instrument={targetInstrument} onUpdate={handleGenericUpdate} fallback={isSC ? <SCParamSliders instrument={targetInstrument} onUpdate={handleGenericUpdate} /> : <GenericSynthKnobs instrument={targetInstrument} onUpdate={handleGenericUpdate} />} />

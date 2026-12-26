@@ -80,13 +80,14 @@ export const AcidStepRow: React.FC<{ instrumentId?: number }> = ({ instrumentId 
 
 /**
  * A 303 panel with its step keys below. The panel's room is the height the keys leave, so the whole panel stays in view
- * and only shrinks. A phone in portrait has no height to share: there the panel and the keys scroll as one page.
+ * and only shrinks. In a very low window the panel keeps a usable height and the two scroll. A phone in portrait has no
+ * height to share: there the panel and the keys scroll as one page.
  */
 export const WithAcidSteps: React.FC<{ instrumentId?: number; children: React.ReactNode }> = ({ instrumentId, children }) => {
   const onePage = usePhonePortrait();
   return (
-    <div className={`[column-span:all] flex h-full min-h-0 w-full flex-col${onePage ? ' overflow-y-auto' : ''}`}>
-      <div data-panel-room={onePage ? undefined : ''} className={onePage ? 'flex-[1_0_auto]' : 'min-h-0 flex-1 overflow-auto'}>{children}</div>
+    <div className="[column-span:all] flex h-full min-h-0 w-full flex-col overflow-y-auto">
+      <div data-panel-room={onePage ? undefined : ''} className={onePage ? 'flex-[1_0_auto]' : 'min-h-40 flex-1 overflow-auto'}>{children}</div>
       <AcidStepRow instrumentId={instrumentId} />
     </div>
   );

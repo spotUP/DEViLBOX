@@ -16,6 +16,8 @@ vi.mock('@engine/ToneEngine', () => ({
 import { HardwareUIWrapper } from '../HardwareUIWrapper';
 import { AcidStepRow } from '../AcidStepRow';
 import { SynthTypeDispatcher } from '../../editors/SynthTypeDispatcher';
+import { InstrumentKnobPanel } from '@components/tracker/InstrumentKnobPanel';
+import { useUIStore } from '@stores/useUIStore';
 import { DEFAULT_TB303 } from '@typedefs/instrument';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useHistoryStore } from '@stores/useHistoryStore';
@@ -179,5 +181,17 @@ describe('303 step keys', () => {
     expect(keys.length).toBe(1);
     const room = container.querySelector('[data-panel-fill]')!.closest('[data-panel-room], .synth-editor-content')!;
     expect(room.contains(keys[0]), 'the keys stand outside the room').toBe(false);
+  });
+
+  // Owner 2026-12-26: "i dont see a step row" - the panel above the pattern drew the 303 without its keys.
+  it('the TB-303 panel above the pattern has them', async () => {
+    useInstrumentStore.setState({
+      instruments: [{ id: ID, name: 'Acid', type: 'synth', synthType: 'TB303', tb303: { ...DEFAULT_TB303 }, effects: [], volume: -12, pan: 0 } as unknown as InstrumentConfig],
+      currentInstrumentId: ID,
+    });
+    useUIStore.setState({ knobPanelCollapsed: false });
+    const { container } = render(<InstrumentKnobPanel />);
+    await waitFor(() => expect(container.querySelector('[data-panel-fill]')).not.toBeNull(), { timeout: 15000 });
+    expect(container.querySelectorAll('[data-acid-steps]').length).toBe(1);
   });
 });
