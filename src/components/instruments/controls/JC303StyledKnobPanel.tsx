@@ -197,7 +197,7 @@ export const DB303Scope: React.FC<{ config: TB303Config; instrumentId: number }>
 DB303Scope.displayName = 'DB303Scope';
 
 /** Diagnostics overlay — shows WASM readback values when window.DB303_TRACE = true */
-const DB303DiagnosticsOverlay: React.FC<{ instrumentId: number }> = ({ instrumentId }) => {
+export const DB303DiagnosticsOverlay: React.FC<{ instrumentId: number }> = ({ instrumentId }) => {
   const [diag, setDiag] = useState<Record<string, number> | null>(null);
   const [traceEnabled, setTraceEnabled] = useState(false);
 
@@ -246,6 +246,24 @@ const DB303DiagnosticsOverlay: React.FC<{ instrumentId: number }> = ({ instrumen
   );
 };
 
+/** The quick tip on show: a new one every 12 s, or on request; `tipFading` is true for the 200 ms between two tips. */
+export function useDB303QuickTip(): { tip: string; tipFading: boolean; cycleTip: (direction: 1 | -1) => void } {
+  const [tipIndex, setTipIndex] = useState(() => Math.floor(Math.random() * TB303_QUICK_TIPS.length));
+  const [tipFading, setTipFading] = useState(false);
+  const cycleTip = useCallback((direction: 1 | -1) => {
+    setTipFading(true);
+    setTimeout(() => {
+      setTipIndex(i => (i + direction + TB303_QUICK_TIPS.length) % TB303_QUICK_TIPS.length);
+      setTipFading(false);
+    }, 200);
+  }, []);
+  useEffect(() => {
+    const interval = setInterval(() => cycleTip(1), 12000);
+    return () => clearInterval(interval);
+  }, [cycleTip]);
+  return { tip: TB303_QUICK_TIPS[tipIndex], tipFading, cycleTip };
+}
+
 // Panel size follows its content: the classic row ends at x 735 (Level knob 670 + 65), mirrored by
 // the 40 px left margin. Every tab row is laid out to fit inside it (px-6 padding).
 const PANEL_WIDTH = 775;
@@ -267,20 +285,7 @@ export const JC303StyledKnobPanel: React.FC<DB303PanelProps> = memo((props) => {
   } = useDB303Panel(props);
   // A look may draw the knobs (see controls/knobFace.ts); null in every normal theme.
   const knobFace = useKnobFace();
-  // Cycling quick tips
-  const [tipIndex, setTipIndex] = useState(() => Math.floor(Math.random() * TB303_QUICK_TIPS.length));
-  const [tipFading, setTipFading] = useState(false);
-  const cycleTip = useCallback((direction: 1 | -1) => {
-    setTipFading(true);
-    setTimeout(() => {
-      setTipIndex(i => (i + direction + TB303_QUICK_TIPS.length) % TB303_QUICK_TIPS.length);
-      setTipFading(false);
-    }, 200);
-  }, []);
-  useEffect(() => {
-    const interval = setInterval(() => cycleTip(1), 12000);
-    return () => clearInterval(interval);
-  }, [cycleTip]);
+  const { tip, tipFading, cycleTip } = useDB303QuickTip();
 
   // Absolute positioning helpers for Row 1
   const style = (x: number, y: number, width: number, height: number) => ({
@@ -704,9 +709,9 @@ export const JC303StyledKnobPanel: React.FC<DB303PanelProps> = memo((props) => {
               "text-[10px] text-text-secondary flex-1 transition-opacity duration-200 min-w-0 truncate",
               tipFading ? "opacity-0" : "opacity-100"
             )}
-            title={TB303_QUICK_TIPS[tipIndex]}
+            title={tip}
           >
-            {TB303_QUICK_TIPS[tipIndex]}
+            {tip}
           </span>
           <button onClick={() => cycleTip(1)} className="text-text-muted hover:text-text-secondary text-[10px] flex-shrink-0 px-0.5">&rsaquo;</button>
           <span className="text-[7px] text-text-muted font-mono flex-shrink-0 ml-2">V{CURRENT_VERSION}</span>

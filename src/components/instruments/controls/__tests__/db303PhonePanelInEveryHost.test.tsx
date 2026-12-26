@@ -97,13 +97,11 @@ describe('the DB303 panel on a phone in portrait', () => {
     expect(desktop.tabs).toBeGreaterThan(0);
     expect(phone.phone).toBe(true);
     expect({ tabs: phone.tabs, own: phone.own, tune: phone.tune }).toEqual({ tabs: desktop.tabs, own: desktop.own, tune: desktop.tune });
-    phone.pages.forEach((page, i) => {
-      // The desktop panel hides its eight Korg knobs while the Korg filter is off; the phone panel always shows them.
-      const korg = page.params.some((id) => id.startsWith('korg')) && !desktop.pages[i].params.some((id) => id.startsWith('korg'));
-      expect(page.params.filter((id) => !korg || !id.startsWith('korg')), `tab ${i} parameters`).toEqual(desktop.pages[i].params);
-      expect(page.sliders, `tab ${i} knobs`).toBe(desktop.pages[i].sliders + (korg ? 8 : 0));
-      expect(page.switches, `tab ${i} switches`).toEqual(desktop.pages[i].switches);
-    });
+    // The drawn desktop unit keeps the controls of a real unit on its case on every page, and the phone panel keeps
+    // them on its first page, so the two are compared over all pages: the same controls, none missing on either.
+    const all = (pages: typeof phone.pages, key: 'params' | 'switches') => [...new Set(pages.flatMap((page) => page[key]))].sort();
+    expect(all(phone.pages, 'params'), 'parameters').toEqual(all(desktop.pages, 'params'));
+    expect(all(phone.pages, 'switches'), 'switches').toEqual(all(desktop.pages, 'switches'));
     setScreen(844, 390, true);
     expect((await inventory(Host)).phone).toBe(false);
   });

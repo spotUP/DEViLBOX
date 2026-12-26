@@ -1,0 +1,113 @@
+# TB-303 Devil Fish hardware panel: parameter audit, 2026-12-26
+
+Ledger row: TB303-HW-PANEL (`thoughts/spot/todos.md`). Component: `src/components/instruments/hardware/TB303DevilFishPanel.tsx`.
+
+Layout sources (reference only, nothing copied into the app, no maker name or logo on the panel):
+1. Main: the owner's picture of a silver Devil Fish style 303 clone (URL in the ledger row). Case, control placement and proportions come from it.
+2. Second: the Devil Fish photo in the Synthtopia article named in the ledger row, for anything the first does not show. Not needed in the end: the first picture shows every control.
+
+Source of the control list: `db303PhoneControls()` in `src/components/instruments/controls/DB303PhonePanel.tsx` (the table both the phone panel and the new panel draw from) and the present desktop panel `JC303StyledKnobPanel.tsx`. Handlers: `useDB303Panel.ts`. The earlier inventory of the same 75 controls: `thoughts/shared/research/db303-phone-inventory-2026-12-24.md`.
+
+Result: 75 of 75 controls exposed. Not applicable: the picture's parts listed at the end, each with its reason.
+
+MIDI route column: `pk(key)` is the hook's parameter key (the present panel passes the same `paramKey`, so MIDI CC, automation and the knob fast path are the same); "as today: none" means the present panel has no MIDI route for that control either.
+
+"Main" = always on the panel. "Page X" = on the lower section's page X (pages hold only controls no real unit has, plus Devil Fish settings the picture has no part for).
+
+| # | Control | Kind | Place on the picture | Place on the new panel | Config key | MIDI route | Status |
+|---|---------|------|----------------------|------------------------|------------|-----------|--------|
+| 1 | Engine | select | none | Main, top strip (where the picture has its first jack group) | `engineType` | as today: none | exposed |
+| 2 | Preset | select | none | Main, top strip | preset load | as today: none | exposed |
+| 3 | Cutoff | knob | knob row, 2nd | Main, knob row, 2nd | `filter.cutoff` | `pk('cutoff')` | exposed |
+| 4 | Resonance | knob | knob row, 3rd | Main, knob row, 3rd | `filter.resonance` | `pk('resonance')` | exposed |
+| 5 | Envelope Modulation | knob | knob row, 4th ("Envelope") | Main, knob row, 4th | `filterEnvelope.envMod` | `pk('envMod')` | exposed |
+| 6 | Decay | knob | knob row, 5th | Main, knob row, 5th | `filterEnvelope.decay` | `pk('decay')` | exposed |
+| 7 | Accent | knob | knob row, 6th | Main, knob row, 6th | `accent.amount` | `pk('accent')` | exposed |
+| 8 | Tone (tuning) | knob | knob row, 1st ("Tune") | Main, knob row, 1st | `tuning` | `pk('tuning')` | exposed |
+| 9 | Level | knob | second row, large "Volume" knob | Main, second row, large knob | `volume` | `pk('volume')` | exposed |
+| 10 | Wide Cutoff | toggle | none | Main, knob row centre (where the picture has its face drawing) | `devilFish.extendedCutoff` | as today: none | exposed |
+| 11 | Wide Envelope Modulation | toggle | none | Main, knob row centre | `devilFish.extendedEnvMod` | as today: none | exposed |
+| 12 | Waveform (knob; Saw / Pulse switch on hosts with `waveformSwitch`) | knob / toggle | second row, "Wave" slide switch | Main, second row, Wave place | `oscillator.waveformBlend` | `pk('waveform')` | exposed |
+| 13 | Pulse Width | knob | none | Page Oscillator | `oscillator.pulseWidth` | `pk('pulseWidth')` | exposed |
+| 14 | Pitch to Pulse Width | knob | none | Page Oscillator | `oscillator.pitchToPw` | `pk('pitchToPw')` | exposed |
+| 15 | Sub Oscillator | knob | far left: "Level" switch and "Sub Osc" button | Main, second row, far left | `oscillator.subOscGain` | `pk('subOscGain')` | exposed |
+| 16 | Sub Wave | knob | none | Page Oscillator | `oscillator.subOscBlend` | `pk('subOscBlend')` | exposed |
+| 17 | Bass | knob | none | Page Mojo | `devilFish.passbandCompensation` | `pk('passbandCompensation')` | exposed |
+| 18 | Rez | knob | none | Page Mojo | `devilFish.resTracking` | `pk('resTracking')` | exposed |
+| 19 | Saturation | knob | none | Page Mojo | `devilFish.filterInputDrive` | `pk('filterInputDrive')` | exposed |
+| 20 | Bite | knob | none | Page Mojo | `devilFish.diodeCharacter` | `pk('diodeCharacter')` | exposed |
+| 21 | Tension | knob | none | Page Mojo | `devilFish.duffingAmount` | `pk('duffingAmount')` | exposed |
+| 22 | Low Pass / Band Pass | knob | none | Page Mojo | `devilFish.lpBpMix` | `pk('lpBpMix')` | exposed |
+| 23 | Stage Nonlinearity | knob | none | Page Mojo | `devilFish.stageNLAmount` | `pk('stageNLAmount')` | exposed |
+| 24 | Filter | select | none | Page Mojo | `devilFish.filterSelect` | as today: none | exposed |
+| 25 | Korg Filter On | toggle | none | Page Mojo | `devilFish.korgEnabled` | as today: none | exposed |
+| 26 | Korg Bite | knob | none | Page Mojo, always drawn | `devilFish.korgBite` | `pk('korgBite')` | exposed |
+| 27 | Korg Clip | knob | none | Page Mojo, always drawn | `devilFish.korgClip` | `pk('korgClip')` | exposed |
+| 28 | Korg Cross Modulation | knob | none | Page Mojo, always drawn | `devilFish.korgCrossmod` | `pk('korgCrossmod')` | exposed |
+| 29 | Korg Q-Sag | knob | none | Page Mojo, always drawn | `devilFish.korgQSag` | `pk('korgQSag')` | exposed |
+| 30 | Korg Sharp | knob | none | Page Mojo, always drawn | `devilFish.korgSharpness` | `pk('korgSharpness')` | exposed |
+| 31 | Korg Stiff | knob | none | Page Mojo, always drawn | `devilFish.korgStiffness` | as today: none | exposed |
+| 32 | Korg Warm | knob | none | Page Mojo, always drawn | `devilFish.korgWarmth` | as today: none | exposed |
+| 33 | Korg Filter FM | knob | none | Page Mojo, always drawn | `devilFish.korgFilterFm` | as today: none | exposed |
+| 34 | LFO On | toggle | none | Page LFO | `lfo.enabled` | as today: none | exposed |
+| 35 | LFO Wave (6 buttons) | buttons | none | Page LFO | `lfo.waveform` | as today: none | exposed |
+| 36 | LFO Rate | knob | none | Page LFO | `lfo.rate` | `pk('lfoRate')` | exposed |
+| 37 | LFO Contour | knob | none | Page LFO | `lfo.contour` | `pk('lfoContour')` | exposed |
+| 38 | LFO Pulse Width Modulation | knob | none | Page LFO | `lfo.pwmDepth` | `pk('lfoPwmDepth')` | exposed |
+| 39 | LFO Pitch | knob | none | Page LFO | `lfo.pitchDepth` | `pk('lfoPitchDepth')` | exposed |
+| 40 | LFO Filter | knob | none | Page LFO | `lfo.filterDepth` | `pk('lfoFilterDepth')` | exposed |
+| 41 | LFO Tension | knob | none | Page LFO | `lfo.stiffDepth` | `pk('lfoStiffDepth')` | exposed |
+| 42 | Devil Fish On | toggle | none | Page Devil Fish | `devilFish.enabled` | as today: none | exposed |
+| 43 | Filter FM | knob | second row, "Filter FM" knob | Main, second row | `devilFish.filterFmDepth` | `pk('filterFmDepth')` | exposed |
+| 44 | Filter Tracking | knob | knob row, 11th | Main, knob row, 11th | `devilFish.filterTracking` | `pk('filterTracking')` | exposed |
+| 45 | Slide | knob | second row, "Slide Time" knob | Main, second row | `slide.time` | `pk('slideTime')` | exposed |
+| 46 | Slide Curve (Linear / Exponential) | buttons | none | Page Devil Fish | `slide.mode` | as today: none | exposed |
+| 47 | Soft Attack | knob | knob row, 8th | Main, knob row, 8th | `devilFish.softAttack` | `pk('softAttack')` | exposed |
+| 48 | Accent Attack | knob | none | Page Devil Fish | `devilFish.accentAttack` | as today: none | exposed |
+| 49 | Normal Decay | knob | knob row, 9th | Main, knob row, 9th | `devilFish.normalDecay` | `pk('normalDecay')` | exposed |
+| 50 | Accent Decay | knob | knob row, 10th | Main, knob row, 10th | `devilFish.accentDecay` | `pk('accentDecay')` | exposed |
+| 51 | Accent Soft Attack | knob | none | Page Devil Fish | `devilFish.accentSoftAttack` | `pk('accentSoftAttack')` | exposed |
+| 52 | Volume Envelope Decay | knob | none | Page Devil Fish | `devilFish.vegDecay` | `pk('vegDecay')` | exposed |
+| 53 | Volume Envelope Sustain | knob | none | Page Devil Fish | `devilFish.vegSustain` | `pk('vegSustain')` | exposed |
+| 54 | Ensemble | knob | none | Page Devil Fish | `devilFish.ensembleAmount` | `pk('ensembleAmount')` | exposed |
+| 55 | Accent Sweep | toggle | second row, "Accent Sweep" 3-way switch | Main, second row | `devilFish.accentSweepEnabled` | as today: none | exposed |
+| 56 | High Resonance | toggle | second row, "Hi Res" print at the Accent Sweep switch | Main, second row, beside Accent Sweep | `devilFish.highResonance` | as today: none | exposed |
+| 57 | Tempo Relative | toggle | none | Page Devil Fish | `tempoRelative` | as today: none | exposed |
+| 58 | Speed (Fast / Normal / Slow) | select | second row, "Sweep Speed" 3-way switch | Main, second row | `devilFish.sweepSpeed` | as today: none | exposed |
+| 59 | Muffler | select | far right, "Muffler" 3-way switch | Main, second row, far right | `devilFish.muffler` | as today: none | exposed |
+| 60 | Oversampling | select | none | Page Devil Fish | `devilFish.oversamplingOrder` | as today: none | exposed |
+| 61 | Dimension Mode (Off, 1 to 4) | buttons | none | Page Effects | `chorus.mode` | as today: none | exposed |
+| 62 | Dimension Mix | knob | none | Page Effects | `chorus.mix` | `pk('chorusMix')` | exposed |
+| 63 | Phaser On | toggle | none | Page Effects | `phaser.enabled` | as today: none | exposed |
+| 64 | Phaser Rate | knob | none | Page Effects | `phaser.rate` | `phaserRate` | exposed |
+| 65 | Phaser Depth | knob | none | Page Effects | `phaser.depth` | `phaserWidth` | exposed |
+| 66 | Phaser Feedback | knob | none | Page Effects | `phaser.feedback` | `phaserFeedback` | exposed |
+| 67 | Phaser Mix | knob | none | Page Effects | `phaser.mix` | `phaserMix` | exposed |
+| 68 | Delay Time | knob | none | Page Effects | `delay.time` | `delayTime` | exposed |
+| 69 | Delay Feedback | knob | none | Page Effects | `delay.feedback` | `delayFeedback` | exposed |
+| 70 | Delay Tone | knob | none | Page Effects | `delay.tone` | `delayTone` | exposed |
+| 71 | Delay Mix | knob | none | Page Effects | `delay.mix` | `delayMix` | exposed |
+| 72 | Delay Spread | knob | none | Page Effects | `delay.stereo` | `delaySpread` | exposed |
+| 73 | Overdrive Amount | knob | knob row, 12th ("Overdrive") | Main, knob row, 12th (not on Buzz3o3, which has no effects, as today) | `overdrive.amount` | as today: none | exposed |
+| 74 | Overdrive Dry / Wet | knob | none | Page Effects | `overdrive.dryWet` | as today: none | exposed |
+| 75 | Overdrive Model | knob | none | Page Effects | `overdrive.modelIndex` | as today: none | exposed |
+
+Also kept from the present panel (not controls): the scope with the filter curve (in a display window where the picture has its two rotary selectors), the diagnostics read-out over it (`window.DB303_TRACE`), the quick tips with previous and next, the version print, the on-lamps of the LFO and Effects pages, the page number for a MIDI controller, the title and the host's header actions.
+
+## Not applicable (parts of the picture with no engine parameter)
+
+- 13 jacks (Filter In, Filter FM In, Filter CV In, Accent In, Slide In, Gate In, CV In, Sync In, Accent Out, Gate Out, CV Out, Filter Out, Phones): the engine has no patch points; audio and notes come from the tracker.
+- Tempo knob: the song owns the tempo (transport), not the instrument.
+- Track / Pattern Group selector and Mode selector: the tracker is the sequencer; there are no pattern banks in the instrument.
+- Gate lamp and the two decay lamps under the knob row: no parameter; the scope shows the signal.
+- Red Accent button (far right): accent is set per step, in the step row and the pattern.
+- "Level" High / Mid / Low switch and red "Sub Osc" button (far left): one continuous parameter in our engine, the Sub Oscillator knob (row 15), which stands in their place.
+- Accent Sweep and Muffler as 3-way switches: our engine has an on/off Accent Sweep plus a separate High Resonance switch, and a Muffler with up to six settings, so they are drawn as two switches and a selector.
+- The whole keyboard area (Clear, Start / Stop, Pitch Mode, Function, 13 note keys with lamps, Time Mode, Transpose, Accent / Slide, Back, Write / Next / Tap, selector numbers): the step row under the panel (`WithAcidSteps` in `AcidStepRow.tsx`) is the sequencer, and no second one is drawn.
+- The face drawing between the knob groups and the model name on the lip: maker artwork, not copied.
+
+Suggestion for the step row: yes, it should take the look of the 303 keys (black print block, lamp, chrome key per step) inside this panel's lower lip, so panel and steps read as one unit; that is a separate row (the step row is shared with the other acid synths).
+
+## Case colours and model fronts (ledger row TB303-MODELS-AND-CASES)
+
+The panel takes every case, legend and knob colour from one table (`TB303CaseColours` in the component file). Colour list with sources and the four fronts: see the ledger row; filled in below when that work lands.
