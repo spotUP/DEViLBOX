@@ -12,6 +12,7 @@ import * as Tone from 'tone';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { getToneEngine } from '../../../engine/ToneEngine';
+import { holdMasterAwake } from '@engine/audio/masterIdle';
 import { getAudioInputManager } from '@/engine/AudioInputManager';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { VibeHostSynth, type VibeHostRequests } from '@/engine/vibe/VibeHostSynth';
@@ -78,12 +79,15 @@ export const VibeHostIoBar: React.FC<{ instrumentId?: number }> = ({ instrumentI
   useEffect(() => {
     if (!synth || !requests.audioInput || source === 'off') return;
     let undo: (() => void) | null = null, live = true;
+    // someone may speak into the microphone after a silence, and that calls nothing here
+    const hold = `vibe-input-${instrumentId}`;
+    holdMasterAwake(hold, true);
     connectSource(source, synth, inputFile).then(
       (u) => { if (live) undo = u; else u(); },
       (e: unknown) => { notify.error(e instanceof Error ? e.message : String(e)); setSource('off'); },
     );
-    return () => { live = false; undo?.(); };
-  }, [synth, requests.audioInput, source, inputFile]);
+    return () => { live = false; undo?.(); holdMasterAwake(hold, false); };
+  }, [synth, requests.audioInput, source, inputFile, instrumentId]);
 
   // level meter on the firmware's input
   useEffect(() => {

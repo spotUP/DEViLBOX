@@ -12,6 +12,7 @@ import { vibeFirmwareUrl } from './vibeFirmwareParams';
 import { useTransportStore } from '@/stores/useTransportStore';
 import vibeFirmwareFlags from './vibeFirmwareFlags.json';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { wakeMaster } from '@engine/audio/masterIdle';
 import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 export interface VibeHostConfig {
@@ -226,6 +227,7 @@ export class VibeHostSynth implements DevilboxSynth {
 
   /** Panel input: button, encoder, pad, key, touch (VIBE_EVENT types). */
   sendEvent(eventType: number, id: number, down: boolean, value = 0): void {
+    wakeMaster(); // a firmware's keys and PLAY go straight to it: in a silent app the master is out of the graph
     this.post({ type: 'event', eventType, id, down, value });
   }
 
