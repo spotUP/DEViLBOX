@@ -52,13 +52,56 @@ export interface TB303CaseColours {
   top: string;
   middle: string;
   keys: string;
+  /** the print on the case, when it is not the silver unit's black */
+  print?: string;
+  /** the acid smiley in the place of the maker's mark */
+  smiley?: boolean;
 }
 
 export const TB303_SILVER_CASE: TB303CaseColours = { name: 'Silver', edge: '#bdbcc4', top: '#d3d2d8', middle: '#c7c6cd', keys: '#d0d0d7' };
 
+/** One painted case from its body colour: the edge and the middle band are the body in shade, as on the silver unit. */
+const painted = (name: string, body: string, print?: string, keys = body): TB303CaseColours => ({
+  name, top: body, keys, print, edge: `color-mix(in srgb,${body} 86%,#000)`, middle: `color-mix(in srgb,${body} 94%,#000)`,
+});
+const LIGHT_PRINT = '#c4c3c0';
+
+/**
+ * Every Behringer TD-3 and TD-3-MO case, by the id stored in `config.panelCase` (unset = silver). Colours are
+ * estimates from product pictures: thoughts/shared/research/td3-case-references-2026-12-26.md. Paint and print only:
+ * knobs, keys and print blocks are the silver unit's on every case.
+ */
+export const TB303_CASES: Record<string, TB303CaseColours> = {
+  silver: TB303_SILVER_CASE,
+  blue: painted('Blue', '#455f9b', LIGHT_PRINT),
+  red: painted('Red', '#cb3c3e', LIGHT_PRINT),
+  black: painted('Black', '#212121', LIGHT_PRINT),
+  yellowAcid: { ...painted('Yellow Acid Smiley', '#feba27', '#202020', '#f8b12b'), smiley: true },
+  babyBlue: painted('Baby Blue', '#017caa', '#ffffff'),
+  lime: painted('Lime', '#50aa3f', '#ffffff', '#42872c'),
+  strawberry: painted('Strawberry', '#ce3440', '#ffffff', '#a13135'),
+  purple: painted('Purple', '#462477', '#ffffff'),
+  tangerine: painted('Tangerine', '#ca5320', '#ffffff', '#a74929'),
+  moddedOutSilver: painted('Modded Out Silver', '#dcdfe4'),
+  moddedOutYellow: painted('Modded Out Yellow', '#e8bc34'),
+  moddedOutBlack: painted('Modded Out Black', '#333333', LIGHT_PRINT),
+};
+const CASE_OPTIONS = Object.entries(TB303_CASES).map(([value, c]) => ({ value, label: c.name }));
+
 const caseVars = (c: TB303CaseColours): React.CSSProperties => ({
   ...DB303_SILVER, '--db303-case': c.edge, '--db303-top': c.top, '--db303-mid': c.middle, '--db303-kb': c.keys,
+  ...(c.print && { '--db303-print': c.print }),
 } as React.CSSProperties);
+
+/** The face printed on the yellow case, from the measurements in the case reference file. */
+const Smiley: React.FC = () => (
+  <svg data-smiley viewBox="0 0 100 100" width={32} height={32} role="img" aria-label="Acid smiley" fill="none" stroke="#1e1a10" strokeLinecap="round">
+    <circle cx="50" cy="50" r="48.5" strokeWidth="3" />
+    <ellipse cx="38" cy="36" rx="5" ry="11" fill="#1e1a10" stroke="none" /><ellipse cx="63" cy="36" rx="5" ry="11" fill="#1e1a10" stroke="none" />
+    <path d="M19 57 Q50 103 81 57" strokeWidth="4.5" />
+    <path d="M15.5 59.5 L23 54.5 M77 54.5 L84.5 59.5" strokeWidth="4" />
+  </svg>
+);
 
 /** Placement only. Every paint is the silver style sheet's: its key, lamp and print block paints are its exports. */
 const KEYS = '.tb303hw [data-acid-steps]';
@@ -82,9 +125,9 @@ const CSS = `
 .tb303hw .hw-field{display:flex;flex-direction:column;align-items:center;gap:3px}
 .tb303hw .hw-head .hw-field{flex-direction:column;align-items:flex-start;gap:2px}
 /* One legend box for every control: two lines high, the print on its lower line, so neighbours stand level. */
-.tb303hw .hw-print,.tb303hw .knob-label,.tb303hw .db303-cell>.knob-label{display:flex;align-items:flex-end;justify-content:center;min-height:25px;max-width:92px;font-size:11px!important;font-weight:500;line-height:12px;white-space:normal;text-align:center;color:#121214}
+.tb303hw .hw-print,.tb303hw .knob-label,.tb303hw .db303-cell>.knob-label{display:flex;align-items:flex-end;justify-content:center;min-height:25px;max-width:92px;font-size:11px!important;font-weight:500;line-height:12px;white-space:normal;text-align:center;color:var(--db303-print,#121214)}
 .tb303hw .hw-head .hw-print{min-height:0}
-.tb303hw .knob-value{font-size:11px;line-height:12px;color:#121214}
+.tb303hw .knob-value{font-size:11px;line-height:12px;color:var(--db303-print,#121214)}
 .tb303hw .hw-select{min-width:104px;min-height:24px;padding:2px 4px 2px 8px;font-size:11px;color:#14161a}
 .tb303hw .knob-container{gap:1px}
 .tb303hw .knob-body{margin:4px 9px;background:none!important;box-shadow:none!important;border:0!important}
@@ -109,7 +152,7 @@ const CSS = `
 /* The Devil Fish plate: every added control in one framed place, apart from the 303's own. */
 .tb303hw .hw-fish{display:grid;grid-template-columns:repeat(6,auto);align-items:end;justify-content:space-between;gap:7px 4px;flex:0 1 610px;padding:3px 10px 4px;border-radius:3px;box-shadow:inset 0 0 0 1px #5d5257,inset 2px 2px 0 rgba(255,255,255,.5),0 1px 0 #e6e5ec}
 .tb303hw .hw-nofish{flex:0 1 610px;min-height:187px}
-.tb303hw .hw-fish>b{grid-column:1/-1;font-size:13px;font-weight:500;line-height:14px;color:#b3201a}
+.tb303hw .hw-fish>b{grid-column:1/-1;font-size:13px;font-weight:500;line-height:14px;color:var(--db303-print,#b3201a)}
 .tb303hw .hw-fish .hw-print,.tb303hw .hw-fish .knob-label{min-height:13px;max-width:none;white-space:nowrap}
 .tb303hw .hw-fish .db303-dial{zoom:.82}
 .tb303hw .hw-fish [role=switch]{min-height:0;padding-top:1px}
@@ -134,7 +177,7 @@ ${KEYS} button[aria-pressed=true]::after{${SILVER_KEY_DOWN}}
 ${KEYS}>div:last-child{flex:1 1 auto;order:1;display:grid;grid-template-columns:150px minmax(0,1fr) repeat(4,76px) 92px;grid-template-rows:1fr 1fr;grid-template-areas:"pitch keys pageback page pageforward rest back" "run keys down up accent slide next";gap:4px;align-items:stretch}
 ${KEYS} [data-k]{grid-area:var(--k)}
 ${['run', 'pitch', 'down', 'up', 'accent', 'slide', 'rest', 'back', 'next', 'pageback', 'page', 'pageforward'].map((k) => `${KEYS} [data-k=${k}]{--k:${k}}`).join('')}
-${KEYS} [data-k=page]{align-self:center;justify-self:center;font-size:11px;color:#121214}
+${KEYS} [data-k=page]{align-self:center;justify-self:center;font-size:11px;color:var(--db303-print,#121214)}
 ${KEYS} [data-k=pageback],${KEYS} [data-k=pageforward]{margin:0}
 ${KEYS} :is([data-k=pageback],[data-k=pageforward],[data-k=rest],[data-k=back],[data-k=pitch])::before{display:none}
 ${KEYS} :is([data-k=pageback],[data-k=pageforward],[data-k=rest],[data-k=back],[data-k=pitch])::after{width:40px;height:16px;margin-left:-20px}
@@ -158,7 +201,7 @@ ${KEYS}>div:first-child button[data-note]::before{${SILVER_LAMP_ON}}
 ${KEYS}>div:first-child button[aria-pressed=true]:not([data-note])::before{${SILVER_LAMP_OFF}}
 ${KEYS}>div:first-child button::after{left:auto;right:8px;bottom:6px;width:calc(100% - 34px);height:15px;margin:0}
 ${KEYS} [data-step-run]{left:5px;right:auto;bottom:6px;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle,#fff 0%,#ffd2c8 25%,rgba(244,85,79,.9) 45%,rgba(244,85,79,0) 70%);z-index:1}
-.tb303hw .hw-tip{display:flex;align-items:center;gap:6px;min-width:0;margin:0 8px;font-size:11px;line-height:14px;color:#121214}
+.tb303hw .hw-tip{display:flex;align-items:center;gap:6px;min-width:0;margin:0 8px;font-size:11px;line-height:14px;color:var(--db303-print,#121214)}
 .tb303hw .hw-tip button{flex:0 0 auto;width:17px;height:14px;padding:0;font-size:11px;line-height:1}
 .tb303hw .hw-tip span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tb303hw .hw-tip span:first-of-type{flex:1 1 auto}
@@ -221,8 +264,9 @@ export interface TB303DevilFishPanelProps extends DB303PanelProps {
   colours?: TB303CaseColours;
 }
 
-export const TB303DevilFishPanel: React.FC<TB303DevilFishPanelProps> = memo(({ colours = TB303_SILVER_CASE, ...props }) => {
+export const TB303DevilFishPanel: React.FC<TB303DevilFishPanelProps> = memo(({ colours: fixed, ...props }) => {
   const p = useDB303Panel(props);
+  const colours = fixed ?? TB303_CASES[p.config.panelCase ?? 'silver'] ?? TB303_SILVER_CASE;
   const { title, instrumentId, headerActions, isBuzz3o3 = false } = props;
   const { tip, cycleTip } = useDB303QuickTip();
   const controls = db303PhoneControls(p, props);
@@ -244,10 +288,13 @@ export const TB303DevilFishPanel: React.FC<TB303DevilFishPanelProps> = memo(({ c
     <div className="db303-top hw-row hw-main" data-section="knobs">
       <div className="hw-head" data-section="header">
         <div>
-          <div className="db303-plate"><span><Zap size={17} aria-hidden /></span><span>{title ?? ((p.config.engineType ?? 'db303') === 'jc303' ? 'JC-303' : 'DB-303')}</span></div>
+          <div className="db303-plate">{colours.smiley ? <Smiley /> : <span><Zap size={17} aria-hidden /></span>}<span>{title ?? ((p.config.engineType ?? 'db303') === 'jc303' ? 'JC-303' : 'DB-303')}</span></div>
           {headerActions}
         </div>
-        <div>{controls.header.map((c) => <Control key={c.label} control={c} off={p.off} window />)}</div>
+        <div>
+          {controls.header.map((c) => <Control key={c.label} control={c} off={p.off} window />)}
+          {!fixed && <Control off={p.off} window control={{ kind: 'select', label: 'Case', value: p.config.panelCase ?? 'silver', options: CASE_OPTIONS, set: (v) => props.onChange({ panelCase: v }), never: true }} />}
+        </div>
       </div>
       {['Tone', 'Cutoff', 'Resonance', 'Envelope Modulation', 'Decay', 'Accent'].map((label) => place(find('classic', label), 'lg'))}
       <div className="hw-out">

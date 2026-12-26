@@ -92,10 +92,10 @@ box-shadow:0 0 0 1px #a19da9,0 -1px 0 1px #8e8995,0 1px 0 1px #dfdee6,inset 1px 
 .db303s .db303-scroll{background:${FLAKE},${POOL},${SHADE},var(--db303-kb,#c6c6d2);background-attachment:local}
 .db303s .db303-groove{background:${POOL};border:0;border-radius:1px;box-shadow:inset 0 0 0 1px #5d5257,inset 2px 2px 0 rgba(60,52,96,.2),inset -2px -2px 0 rgba(255,255,255,.5),0 0 0 1px #a39fac,0 -1px 0 1px #8e8995,0 1px 0 1px #e6e5ec}
 .db303s .db303-groove h2{margin:1.5px 1.5px 0;padding:6px 10px;background:${BLOCK};color:#f4f4f6}
-.db303s .db303-plate{height:44px;gap:7px;padding-right:8px;border-right:1px solid #232126}
-.db303s .db303-plate span{color:#232126;background:none}
-.db303s .db303-plate span:first-child{width:26px;height:26px;border:1.5px solid #232126;border-radius:1px}
-.db303s .db303-plate span:last-child{font-size:23px;font-weight:300;line-height:1;letter-spacing:0;padding-bottom:1px;border-bottom:4px double #232126}
+.db303s .db303-plate{height:44px;gap:7px;padding-right:8px;border-right:1px solid var(--db303-print,#232126)}
+.db303s .db303-plate span{color:var(--db303-print,#232126);background:none}
+.db303s .db303-plate span:first-child{width:26px;height:26px;border:1.5px solid var(--db303-print,#232126);border-radius:1px}
+.db303s .db303-plate span:last-child{font-size:23px;font-weight:300;line-height:1;letter-spacing:0;padding-bottom:1px;border-bottom:4px double var(--db303-print,#232126)}
 .db303s .db303-scope{--color-accent:#ff5a4a;border:1px solid #0c0c0e;border-radius:2px;background-color:#1b1a1f;background-image:linear-gradient(158deg,rgba(255,255,255,.13) 0%,rgba(255,255,255,.03) 34%,rgba(255,255,255,0) 35%);box-shadow:inset 2px 3px 5px rgba(0,0,0,.8),0 1px 0 #f7f5fa,0 -1px 0 #8f8c93,-1px 0 0 #a09da4,1px 0 0 #ebe9ee}
 .db303s button{${KEY};color:#232126}
 .db303s button[aria-pressed=true],.db303s button[aria-selected=true]{${KEY_DOWN}}

@@ -98,6 +98,7 @@ export type TB303Model = 'original' | 'devilFish' | 'moddedOut' | 'everything';
 export interface TB303Config {
   engineType?: 'jc303' | 'db303'; // jc303 = Open303 engine, db303 = db303 variant with additional tweaks
   model?: TB303Model; // Mods the model lacks are bypassed, their settings stay stored. Unset = everything
+  panelCase?: string; // Case colour of the drawn panel: a key of TB303_CASES. Unset = silver
 
   // Tuning
   tuning?: number; // Master tuning in Hz (default: 440)
