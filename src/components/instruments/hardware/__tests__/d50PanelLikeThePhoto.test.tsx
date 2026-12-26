@@ -14,6 +14,8 @@ const engine = vi.hoisted(() => ({
   triggerNoteAttack: vi.fn(),
   triggerNoteRelease: vi.fn(),
 }));
+const screen = vi.hoisted(() => ({ isPhone: false }));
+vi.mock('@/contexts/ResponsiveContext', () => ({ useResponsiveSafe: () => screen }));
 vi.mock('@/engine/ToneEngine', () => ({ getToneEngine: () => engine }));
 vi.mock('@stores/useInstrumentStore', () => {
   const state = { instruments: [{ id: 7, synthType: 'D50' }] };
@@ -26,7 +28,7 @@ vi.mock('@/lib/presetImport', async (importOriginal) => ({
     presets: [['Glass', 10], ['Choir', 20]].map(([name, b13]) => ({ name, config: { parameters: { b13 } } })),
   }),
 }));
-beforeEach(() => { for (const f of Object.values(engine)) f.mockClear(); });
+beforeEach(() => { for (const f of Object.values(engine)) f.mockClear(); screen.isPhone = false; });
 afterEach(cleanup);
 
 const byId = (id: string) => {
@@ -50,6 +52,16 @@ describe('D-50 drawn panel', () => {
   it('is the second view of the editor, which still opens on the knob panel', () => {
     expect(hasHardwareUI('D50')).toBe(true);
     expect(hardwareUIIsDefault('D50')).toBe(false);
+  });
+
+  it('on a phone sits in the touch frame with Zoom out, Zoom in and Fit width, and off a touch screen has none of it', () => {
+    const desk = panel();
+    expect(desk.container.querySelector('[data-faceplate-frame]')).toBeNull();
+    cleanup();
+    screen.isPhone = true;
+    const { container, getByRole } = panel();
+    expect(container.querySelector('[data-faceplate-frame] svg[aria-label="D-50 front panel"]')).toBeTruthy();
+    for (const name of ['Zoom out', 'Zoom in', 'Fit width']) expect(getByRole('button', { name })).toBeTruthy();
   });
 
   it('is one drawing that scales with its panel', () => {

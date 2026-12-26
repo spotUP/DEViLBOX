@@ -14,6 +14,7 @@ import {
 } from '@/engine/d50/d50Params';
 import { D50_VOLUME_DEFAULT, useD50Editing, useD50WavesMissing } from '../controls/useD50Patches';
 import { usePanelRoomWidth } from './usePanelRoom';
+import { FaceplateTouchFrame } from '../mobile/FaceplateTouchFrame';
 import { isBlackKey, usePanelKeys } from './usePanelKeys';
 
 interface D50HardwareProps {
@@ -301,7 +302,7 @@ const NameInput: React.FC<{ name: D50Name; text: string; x: number; y: number; w
   );
 };
 
-export const D50Hardware: React.FC<D50HardwareProps> = ({ config, onChange, instrumentId }) => {
+const D50Face: React.FC<D50HardwareProps> = ({ config, onChange, instrumentId }) => {
   const { values, latest, write, patches, current, choose, load } = useD50Editing(config, onChange);
   const wavesMissing = useD50WavesMissing(instrumentId);
   const [page, setPage] = useState('upper.common');
@@ -686,9 +687,12 @@ export const D50Hardware: React.FC<D50HardwareProps> = ({ config, onChange, inst
   );
 };
 
-/** The same panel over a flat parameter map (HardwareUIWrapper): each changed value goes out under its key. */
+/** The panel as the editor mounts it: on a phone or tablet scaled to the width, with zoom and pan, like the panels of HardwareUIWrapper. */
+export const D50Hardware: React.FC<D50HardwareProps> = (props) => <FaceplateTouchFrame><D50Face {...props} /></FaceplateTouchFrame>;
+
+/** The same panel over a flat parameter map (HardwareUIWrapper, which has the touch frame around it): each changed value goes out under its key. */
 export const D50HardwarePanel: React.FC<{ parameters: Record<string, number>; onParamChange: (key: string, value: number) => void; instrumentId?: number }> = ({ parameters, onParamChange, instrumentId }) => (
-  <D50Hardware
+  <D50Face
     config={{ parameters }} instrumentId={instrumentId}
     onChange={(updates) => {
       for (const [key, value] of Object.entries(updates.parameters as Record<string, number>)) if (parameters[key] !== value) onParamChange(key, value);
