@@ -156,9 +156,32 @@ function createPadLfo(target: Tone.ToneAudioNode, lfo: NonNullable<PadProgram['l
   };
 }
 
-async function createEffectNode(program: PadProgram): Promise<PadSlotNode> {
+/**
+ * A looper program with an effect behind the looper: the `then` effect as an effect slot of its own,
+ * fed by the looper and told the `then.` values without the prefix.
+ */
+async function createLooperThen(ctx: AudioContext, program: PadProgram, recordFeed: AudioNode): Promise<PadSlotNode> {
+  const then = program.then!;
+  const strip = (axis: PadProgram['x']): PadProgram['x'] => ({ ...axis, param: axis.param.replace(/^then\./, '') });
+  const effect = await createEffectNode(
+    { ...program, looper: undefined, effectType: then.effectType, parameters: then.parameters, then: undefined, x: strip(program.x), y: strip(program.y) },
+    then.wet ?? 1);
+  const looper = createLooperNode(ctx, program, recordFeed);
+  Tone.connect(looper.output as AudioNode, effect.input as Tone.ToneAudioNode);
+  return {
+    input: looper.input,
+    output: effect.output,
+    apply(values, bpm, on) {
+      looper.apply(values, bpm, on);
+      effect.apply(Object.fromEntries(Object.entries(values).filter(([key]) => key.startsWith('then.')).map(([key, value]) => [key.slice(5), value])), bpm, on);
+    },
+    dispose() { looper.dispose(); effect.dispose(); },
+  };
+}
+
+async function createEffectNode(program: PadProgram, wet = 1): Promise<PadSlotNode> {
   const type = program.effectType as EffectConfig['type'];
-  const node = await buildEffect(`xy-pad-${program.id}`, type, program.parameters, 1);
+  const node = await buildEffect(`xy-pad-${program.id}`, type, program.parameters, wet);
   // The program's second effect, behind the first.
   const thenType = program.then?.effectType as EffectConfig['type'];
   const second = program.then
@@ -220,6 +243,7 @@ export async function realPadDeps(onError: (message: string) => void): Promise<X
     ctx,
     createSlotNode: async (program, recordFeed, banks) => {
       const own = program.worklet ? createWorkletSlot(ctx, program, banks?.key ?? 0) : null;
+      if (program.looper && program.then) return createLooperThen(ctx, program, recordFeed);
       if (program.looper) return own ? beside(ctx, createLooperNode(ctx, program, recordFeed), own) : createLooperNode(ctx, program, recordFeed);
       return own ?? createEffectNode(program);
     },

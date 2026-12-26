@@ -549,12 +549,22 @@ export const PAD_DRAWINGS: Record<string, PadDrawing> = {
   DragonflyHall: hall, DragonflyPlate: hall, ShimmerReverb: shimmer,
 };
 
+/** A program whose hand moves its second effect: the first one's drawing faded, the second one's own drawing over it from the `then.` values. */
+const withThen: PadDrawing = (g, w, h, v, p) => {
+  faded(g, 0.5, () => PAD_DRAWINGS[p.looper ?? p.effectType ?? '']?.(g, w, h, v, p));
+  const strip = (axis: PadProgram['x']): PadProgram['x'] => ({ ...axis, param: axis.param.replace(/^then\./, '') });
+  const values = Object.fromEntries(Object.entries(v).filter(([key]) => key.startsWith('then.')).map(([key, value]) => [key.slice(5), value]));
+  PAD_DRAWINGS[p.then?.effectType ?? '']?.(g, w, h, values, { ...p, parameters: p.then?.parameters ?? {}, x: strip(p.x), y: strip(p.y) });
+};
+const movesThen = (program: PadProgram): boolean => !!program.then && [program.x, program.y].some((axis) => axis.param.startsWith('then.'));
+
 export const padDrawing = (program: PadProgram): PadDrawing | undefined =>
   program.lfo ? lfoSweep
     : program.worklet === 'xy-bank-player' ? bank
     : program.worklet === 'xy-pad-synth' ? synth
     : BY_PROGRAM[program.id] ? BY_PROGRAM[program.id]
     : program.effectType === 'Filter' && program.then ? filterThen
+    : movesThen(program) ? withThen
     : program.effectType === 'SpaceEcho' && program.x.beats ? beatDelay
     : PAD_DRAWINGS[program.looper ?? program.effectType ?? ''];
 

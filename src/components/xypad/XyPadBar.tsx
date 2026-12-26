@@ -363,6 +363,7 @@ const BankStrip: React.FC = () => {
   const banks = useXyPadStore((s) => s.banks);
   const setBank = useXyPadStore((s) => s.setBank);
   const filled = banks.some((b) => b.state !== 'empty');
+  const note = filled ? BANKS_NOT_SAVED : 'A bank records what the pad plays, up to 16 beats. The second press ends it on the beat.';
   return (
     <div data-testid="pad-banks" className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {banks.map((bank, i) => {
@@ -381,9 +382,8 @@ const BankStrip: React.FC = () => {
           </div>
         );
       })}
-      <span data-testid="pad-banks-note" className="text-[10px] text-text-secondary min-h-[14px]">
-        {filled ? BANKS_NOT_SAVED : 'A bank records what the pad plays, up to 16 beats. The second press ends it on the beat.'}
-      </span>
+      {/* Takes what is left of the row and is cut there (the whole text is its title): it never wraps to a line of its own. */}
+      <span data-testid="pad-banks-note" title={note} className="flex-1 min-w-[120px] truncate text-[10px] text-text-secondary min-h-[14px]">{note}</span>
     </div>
   );
 };
@@ -413,6 +413,7 @@ const OpenBar: React.FC = () => {
   const problem = useChannelProblem(target);
   const status = !slots.some((s) => s.on) ? 'Nothing switched on' : !touch || problem ? 'Dry' : hold && !keyDown ? 'Held' : 'Playing';
   const select = `${SELECT_CLASS} w-40`;
+  const hint = `Hold ${padKey} and move the pointer. Escape ends it, Hold included. Limiter after slot 4.`;
 
   return (
     <div data-testid="pad-bar" className="shrink-0 max-h-[60%] overflow-y-auto p-1.5 flex flex-col gap-1.5 bg-dark-bgSecondary border-t border-dark-border font-sans">
@@ -426,7 +427,7 @@ const OpenBar: React.FC = () => {
         <Knob size="xs" label="Space" unit="%" step={1} min={0} max={100} value={Math.round(space * 100)} onChange={(v) => setSpace(v / 100)} title="Echo and reverb behind the effects. 0 is the bare effects." />
         <span data-testid="pad-status" className="text-[11px] text-text-primary">{status}</span>
         {problem && <span role="status" data-testid="pad-problem" className="text-[11px] text-accent-warning">{problem}</span>}
-        <span className="text-[10px] text-text-secondary">Hold {padKey} and move the pointer. Escape ends it, Hold included. Limiter after slot 4.</span>
+        <span title={hint} className="flex-1 min-w-[120px] truncate text-[10px] text-text-secondary">{hint}</span>
         <Button variant="icon" size="icon" aria-label="Close effect pad" className="ml-auto" onClick={() => setOpen(false)}><X size={14} /></Button>
       </div>
       <div className="flex gap-1.5 overflow-x-auto [&>*]:w-[210px] [&>*]:shrink-0 md:grid md:grid-cols-2 md:overflow-visible md:[&>*]:w-auto lg:grid-cols-4">
