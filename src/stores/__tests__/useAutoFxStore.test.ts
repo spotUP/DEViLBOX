@@ -6,6 +6,13 @@ vi.mock('@/engine/tone/sidechainKey', async (importOriginal) => ({
   classifyLoadedSong: vi.fn(async () => [{ role: 'bass' }, { role: 'lead' }, { role: 'percussion' }, { role: 'empty' }]),
   onSongChange: vi.fn(() => () => {}),
 }));
+// The song's engine, as the isolation check answers for it.
+const isolation = vi.hoisted(() => ({ engine: {} as object | null, reason: null, changed: () => {} }));
+vi.mock('@/engine/tone/ChannelRoutedEffects', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/engine/tone/ChannelRoutedEffects')>()),
+  refreshChannelIsolation: vi.fn(async () => isolation),
+  subscribeChannelIsolation: vi.fn((cb: () => void) => { isolation.changed = cb; return () => {}; }),
+}));
 vi.mock('@/engine/ChannelEffectsManager', () => ({
   getChannelEffectsManager: () => ({ getEffects: () => [], addEffect: () => {}, removeEffect: () => {} }),
 }));
@@ -23,6 +30,7 @@ const types = (chain: EffectConfig[]) => chain.map((e) => e.type);
 
 describe('useAutoFxStore', () => {
   beforeEach(() => {
+    isolation.engine = {};
     useAutoFxStore.setState({ enabled: false, saved: null });
     useMixerStore.setState(useMixerStore.getState().getInitialState());
     useAudioStore.getState().setMasterEffects([fx('user-master', 'Chorus')], 2.5);
@@ -69,6 +77,33 @@ describe('useAutoFxStore', () => {
     expect(restored[0].insertEffects).toEqual([]);
     expect(restored[1].insertEffects).toEqual([]);
     expect(useAutoFxStore.getState().saved).toBeNull();
+  });
+
+  it('makes only the whole-mix chain while the engine mixes all channels, and the role chains once it can isolate them', async () => {
+    isolation.engine = null;
+    useAutoFxStore.getState().setEnabled(true);
+    await flush();
+    const mix = useAudioStore.getState().masterEffects;
+    expect(mix.filter((e) => e.selectedChannels)).toEqual([]);
+    expect(types(mix)).toContain('Maximizer');
+
+    isolation.engine = {};
+    isolation.changed(); // Play registered an engine with channel outputs
+    await flush();
+    const aimed = useAudioStore.getState().masterEffects;
+    expect(aimed.filter((e) => e.selectedChannels).length).toBeGreaterThan(0);
+    expect(types(aimed.filter((e) => !e.selectedChannels))).toEqual(types(mix));
+  });
+
+  it('turned off in another tab, a tab that still had it on does not turn it on again', async () => {
+    useAutoFxStore.getState().setEnabled(true);
+    await flush();
+    const off = JSON.stringify({ state: { enabled: false, saved: null, songGainDb: null }, version: 2 });
+    localStorage.setItem('devilbox-auto-fx', off);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'devilbox-auto-fx', newValue: off }));
+    restoreSongChain([fx('song-eq', 'Phaser')]); // a song load writes this tab's state back
+    expect(JSON.parse(localStorage.getItem('devilbox-auto-fx')!).state.enabled).toBe(false);
+    expect(useAudioStore.getState().masterEffects.map((e) => e.id)).toEqual(['song-eq']);
   });
 
   it('a re-analysis of the same song keeps the tweaks made to an auto chain', async () => {

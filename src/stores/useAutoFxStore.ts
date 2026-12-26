@@ -2,7 +2,8 @@
  * Auto FX switch. While on, the master chain follows the loaded song (plan:
  * src/lib/autoFx/autoFxPlan.ts): each role's chain (bass, drums, lead...) is a
  * set of master effects aimed at that role's channels (selectedChannels), so a
- * role shares one isolation slot, then the whole-mix EQ + ceiling. Set again
+ * role shares one isolation slot, then the whole-mix EQ + ceiling. A song whose
+ * engine cannot isolate channels gets the whole-mix part only. Set again
  * when another song loads. Turning it off puts back the chain that was there
  * before, exactly. Channel inserts stay the user's.
  *
@@ -18,6 +19,7 @@ import { useTransportStore } from '@stores/useTransportStore';
 import { useAutomationStore } from '@stores/useAutomationStore';
 import { parseMasterFxParam } from '@/engine/automation/MasterFxAutomationParams';
 import { classifyLoadedSong, onSongChange } from '@/engine/tone/sidechainKey';
+import { refreshChannelIsolation, subscribeChannelIsolation } from '@/engine/tone/ChannelRoutedEffects';
 import { planAutoFx, type AutoFxEffect } from '@/lib/autoFx/autoFxPlan';
 import { loadedSongFamily } from '@/lib/autoFx/loadedSongFamily';
 
@@ -72,14 +74,21 @@ export async function applyAutoFx(): Promise<void> {
   const subroles = (analyses ?? []).map((a) => a.subrole);
   const plan = planAutoFx({ family, bpm: useTransportStore.getState().bpm, roles, subroles });
 
-  const key = `${file}|${family}|${roles.join(',')}|${subroles.join(',')}`;
+  // Without isolation the master chain keeps an effect aimed at channels on the
+  // whole mix: every role's chain ran in series over the song, 18 effects on an
+  // Amiga Hybrid song. The song's engine answers from its first Play on.
+  const isolation = await refreshChannelIsolation();
+  if (!useAutoFxStore.getState().enabled) return;
+  const canAim = isolation.engine !== null || isolation.switches === true;
+
+  const key = `${file}|${family}|${roles.join(',')}|${subroles.join(',')}|${canAim}`;
   if (key === appliedKey) return;
   appliedKey = key;
 
   // Channels with the same chain (one role) share one set of effects.
   const roleGroups = new Map<string, { chain: AutoFxEffect[]; channels: number[] }>();
   plan.channels.forEach((chain, ch) => {
-    if (chain.length === 0) return;
+    if (!canAim || chain.length === 0) return;
     const k = JSON.stringify(chain);
     const group = roleGroups.get(k);
     if (group) group.channels.push(ch); else roleGroups.set(k, { chain, channels: [ch] });
@@ -113,6 +122,7 @@ function scheduleApply(): void {
  * The family can arrive after the patterns (page reload with Auto on: the
  * session restore fills the format store later), and watching the patterns
  * alone left the chain planned for the wrong family (AUTO-FX-RELOAD-ORDER).
+ * And when the song's engine says whether it can isolate channels.
  */
 function arm(): void {
   stopWatch?.();
@@ -125,8 +135,10 @@ function arm(): void {
     lastSong = k;
     scheduleApply();
   });
+  const stopIsolation = subscribeChannelIsolation(() => { void applyAutoFx(); });
   stopWatch = () => {
     stopSong();
+    stopIsolation();
     stopFormat();
     if (applyTimer) clearTimeout(applyTimer);
     applyTimer = null;
@@ -246,3 +258,14 @@ export function dropPreviousSongChain(): void {
 
 // Auto left on in an earlier visit: watch for the first song of this one.
 if (useAutoFxStore.getState().enabled) arm();
+
+// Every tab holds the switch in memory and writes all of it back when a song
+// loads. A tab that still had Auto on turned it on again for the next visit
+// after the user turned it off in another tab: follow the switch off.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key !== 'devilbox-auto-fx' || !e.newValue) return;
+    const stored = JSON.parse(e.newValue) as { state?: { enabled?: boolean } };
+    if (stored.state?.enabled === false) useAutoFxStore.getState().setEnabled(false);
+  });
+}

@@ -13,6 +13,10 @@ vi.mock('@/engine/tone/sidechainKey', async (importOriginal) => ({
   classifyLoadedSong: vi.fn(async () => [{ role: 'bass' }, { role: 'lead' }, { role: 'percussion' }, { role: 'empty' }]),
   onSongChange: vi.fn(() => () => {}),
 }));
+vi.mock('@/engine/tone/ChannelRoutedEffects', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/engine/tone/ChannelRoutedEffects')>()),
+  refreshChannelIsolation: vi.fn(async () => ({ engine: {}, reason: null })),
+}));
 vi.mock('@/engine/ChannelEffectsManager', () => ({
   getChannelEffectsManager: () => ({ getEffects: () => [], addEffect: () => {}, removeEffect: () => {} }),
 }));
