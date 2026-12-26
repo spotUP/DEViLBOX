@@ -6,35 +6,61 @@
  * `phone="sheet"`, registers itself, and appears here. Phase 3 of
  * thoughts/shared/plans/2026-09-22-responsive-mobile.md.
  */
-import React from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { useMobilePanelStore } from '@stores/useMobilePanelStore';
-import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 
 export const MobilePanelBar: React.FC = () => {
-  const { isPhone } = useResponsiveSafe();
   const panels = useMobilePanelStore((s) => s.panels);
   const openPanelId = useMobilePanelStore((s) => s.openPanelId);
   const togglePanel = useMobilePanelStore((s) => s.togglePanel);
 
-  if (!isPhone || panels.length === 0) return null;
+  // A panel registers only while it is a sheet (ResponsivePanel), so an empty list is every desktop.
+  // The strip scrolls with its scroll bar hidden, so a button cut at the edge gave no sign of more:
+  // while buttons remain to the right, a fixed arrow button says so and brings them in.
+  const stripRef = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  const measure = useCallback(() => {
+    const el = stripRef.current;
+    setMore(!!el && el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+  }, []);
+  useEffect(() => {
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [measure, panels]);
+
+  if (panels.length === 0) return null;
 
   return (
-    <div className="flex-shrink-0 flex items-stretch gap-1 px-1 py-1 overflow-x-auto bg-dark-bgSecondary border-b border-dark-border">
+    <div className="flex-shrink-0 flex items-stretch bg-dark-bgSecondary border-b border-dark-border">
+    <div ref={stripRef} onScroll={measure} data-panel-strip className="flex-1 min-w-0 flex items-stretch gap-1 px-1 py-1 overflow-x-auto scrollbar-hidden">
       {panels.map((panel) => (
         <button data-ui="button"
           key={panel.id}
           type="button"
-          onClick={() => togglePanel(panel.id)}
+          onClick={() => (panel.onPress ? panel.onPress() : togglePanel(panel.id))}
           aria-pressed={openPanelId === panel.id}
-          className={`flex-shrink-0 px-2 min-h-[36px] rounded text-[10px] font-mono uppercase tracking-wide border transition-colors ${
+          className={`flex-shrink-0 px-2 min-h-[44px] min-w-[44px] rounded text-[11px] border transition-colors ${
             openPanelId === panel.id
-              ? 'bg-accent-primary/20 border-accent-primary text-accent-primary'
+              ? 'bg-dark-bgActive border-dark-borderLight text-text-primary'
               : 'bg-dark-bgTertiary border-dark-borderLight text-text-secondary'
           }`}
         >
           {panel.title}
         </button>
       ))}
+    </div>
+      {more && (
+        <button data-ui="button"
+          type="button"
+          aria-label="More panels"
+          onClick={() => stripRef.current?.scrollBy({ left: stripRef.current.clientWidth * 0.75, behavior: 'smooth' })}
+          className="flex-shrink-0 min-w-[44px] min-h-[44px] flex items-center justify-center border-l border-dark-border bg-dark-bgSecondary text-text-secondary"
+        >
+          <ChevronRight size={16} />
+        </button>
+      )}
     </div>
   );
 };

@@ -109,3 +109,10 @@ export function stepChannel(mask: readonly boolean[], from: number, dir: -1 | 1,
   for (let i = count - 1; i >= 0; i--) if (isChannelVisible(mask, i)) return i;
   return count - 1;
 }
+
+/**
+ * Touch grid: the sideways scroll that puts the cursor's channel at the left edge, but never past the last
+ * channel. A phone shows about one channel either way; a tablet shows every channel that fits.
+ */
+export const phoneChannelScroll = (channelLeft: number, contentWidth: number, viewWidth: number): number =>
+  Math.max(0, Math.min(channelLeft, contentWidth - viewWidth));

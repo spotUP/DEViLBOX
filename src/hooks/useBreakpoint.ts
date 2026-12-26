@@ -89,6 +89,12 @@ export const DJ_LAYOUT_LIMITS = {
   touchTargetPx: 44,
 } as const;
 
+/**
+ * A touch screen that is not a phone: the tablet touch layout (owner 2026-12-20: "tablets touch layout with
+ * side panels"). The shell draws its side rail on the same signal (AppLayout `touchNav`).
+ */
+export const isTouchTablet = (s: Pick<BreakpointState, 'isCoarsePointer' | 'isPhone'>): boolean => s.isCoarsePointer && !s.isPhone;
+
 /** Media query for a coarse (finger / stylus) primary pointer. */
 export const COARSE_POINTER_QUERY = '(pointer: coarse)';
 

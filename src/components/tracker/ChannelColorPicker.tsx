@@ -16,6 +16,8 @@ interface ChannelColorPickerProps {
   title?: string;
   /** With it, "no colour" is a labelled action under the swatches instead of the X swatch. */
   resetLabel?: string;
+  /** Extra classes for the trigger button (the phone header makes it a 44 px target). */
+  buttonClassName?: string;
 }
 
 export const ChannelColorPicker: React.FC<ChannelColorPickerProps> = ({
@@ -23,6 +25,7 @@ export const ChannelColorPicker: React.FC<ChannelColorPickerProps> = ({
   onColorSelect,
   title = 'Channel Color',
   resetLabel,
+  buttonClassName = '',
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [popupPosition, setPopupPosition] = useState({ top: 0, left: 0 });
@@ -135,7 +138,7 @@ export const ChannelColorPicker: React.FC<ChannelColorPickerProps> = ({
         ref={buttonRef}
         type="button"
         onClick={handleButtonClick}
-        className={`${CHANNEL_HEADER_BUTTON_CLASS} ${
+        className={`${CHANNEL_HEADER_BUTTON_CLASS} ${buttonClassName} ${
           currentColor
             ? 'text-text-primary'
             : 'text-text-muted hover:text-text-primary hover:bg-dark-bgHover'

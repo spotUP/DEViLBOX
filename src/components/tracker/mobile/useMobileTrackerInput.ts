@@ -1,55 +1,36 @@
 /**
  * The parts of the old `MobileTrackerView` that were genuinely about a phone
- * and not about forking the tree: the three-state piano, note and hex entry
- * through it, and the channel window that shows one channel in portrait and
- * four in landscape.
+ * and not about forking the tree: the input dock, note and hex entry
+ * through it. (The channel is stepped in the grid's own header; the canvas never read a
+ * channel window from here.)
  *
  * Phase 3 of thoughts/shared/plans/2026-09-22-responsive-mobile.md moved this
  * out of the second tree and into a hook the ONE tree calls. The surfaces it
  * drives — `MobileTransportBar`, `MobilePatternInput` — stay as components,
- * because a phone genuinely needs a piano and a desktop does not. Only the
+ * because a phone genuinely needs note keys and a desktop does not. Only the
  * fork is gone.
  */
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useCallback } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useTransportStore, useTrackerStore, useCursorStore, useInstrumentStore, useEditorStore } from '@stores';
 import { useFormatStore } from '@stores/useFormatStore';
-import { useOrientation } from '@/hooks/useOrientation';
 import { haptics } from '@/utils/haptics';
 import { refuseEffect, limitedEntry } from '@/hooks/tracker/input/useEffectInput';
 
-/** Piano input collapse states. */
-export type PianoState = 'full' | 'compact' | 'hidden';
-
-const AUTO_COMPACT_MS = 4000; // Auto-collapse to compact after 4s idle
-
 export interface MobileTrackerInput {
-  pianoState: PianoState;
-  /** Which channel the portrait window starts at. */
-  startChannel: number;
-  /** How many channels fit: 1 in portrait, 4 in landscape. */
-  visibleChannels: number;
-  mobileChannel: number;
-  maxChannels: number;
-  showChannelNav: boolean;
-  handleChannelPrev: () => void;
-  handleChannelNext: () => void;
+  /** The input dock is on screen: always, except while a song plays without record mode. */
+  inputShown: boolean;
   handleNoteInput: (note: number) => void;
   handleHexInput: (value: number) => void;
   handleDelete: () => void;
   handleCopy: () => void;
   handleCut: () => void;
   handlePaste: () => void;
-  handlePianoExpand: () => void;
-  handleCollapseChange: (collapsed: boolean) => void;
   handlePatternSwipeLeft: () => void;
   handlePatternSwipeRight: () => void;
 }
 
-export function useMobileTrackerInput(isCustomFormat: boolean): MobileTrackerInput {
-  const [mobileChannel, setMobileChannel] = useState(0);
-  const [pianoState, setPianoState] = useState<PianoState>('compact');
-  const autoCollapseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+export function useMobileTrackerInput(): MobileTrackerInput {
 
   const isPlaying = useTransportStore((s) => s.isPlaying);
   // The cursor is read when a key is pressed, not subscribed: it follows the
@@ -71,50 +52,6 @@ export function useMobileTrackerInput(isCustomFormat: boolean): MobileTrackerInp
     useShallow((s) => ({ recordMode: s.recordMode, editStep: s.editStep }))
   );
   const currentInstrumentId = useInstrumentStore((s) => s.currentInstrumentId);
-  const { isPortrait, isLandscape } = useOrientation();
-
-  const pattern = patterns[currentPatternIndex];
-  const maxChannels = pattern?.channels.length || 8;
-  const visibleChannels = isLandscape ? 4 : 1;
-  const startChannel = isPortrait ? mobileChannel : 0;
-
-  // Auto-hide piano during playback (when not in record mode)
-  useEffect(() => {
-    if (isPlaying && !recordMode) {
-      setPianoState('hidden');
-    } else if (!isPlaying && pianoState === 'hidden') {
-      setPianoState('compact');
-    }
-  }, [isPlaying, recordMode]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Auto-collapse from full -> compact after idle
-  const resetAutoCollapse = useCallback(() => {
-    if (autoCollapseTimer.current) clearTimeout(autoCollapseTimer.current);
-    autoCollapseTimer.current = setTimeout(() => {
-      setPianoState((prev) => (prev === 'full' ? 'compact' : prev));
-    }, AUTO_COMPACT_MS);
-  }, []);
-
-  useEffect(() => () => {
-    if (autoCollapseTimer.current) clearTimeout(autoCollapseTimer.current);
-  }, []);
-
-  const handleChannelPrev = useCallback(() => {
-    setMobileChannel((c) => {
-      if (c <= 0) return c;
-      haptics.selection();
-      return c - 1;
-    });
-  }, []);
-
-  const handleChannelNext = useCallback(() => {
-    setMobileChannel((c) => {
-      if (c >= maxChannels - 1) return c;
-      haptics.selection();
-      return c + 1;
-    });
-  }, [maxChannels]);
-
   const handleNoteInput = useCallback((note: number) => {
     haptics.medium();
     const { cursor } = useCursorStore.getState();
@@ -124,8 +61,7 @@ export function useMobileTrackerInput(isCustomFormat: boolean): MobileTrackerInp
       const patternLength = patterns[currentPatternIndex]?.length ?? 64;
       moveCursorToRow((cursor.rowIndex + editStep) % patternLength);
     }
-    resetAutoCollapse();
-  }, [setCell, currentInstrumentId, recordMode, editStep, patterns, currentPatternIndex, moveCursorToRow, resetAutoCollapse]);
+  }, [setCell, currentInstrumentId, recordMode, editStep, patterns, currentPatternIndex, moveCursorToRow]);
 
   const handleHexInput = useCallback((value: number) => {
     haptics.medium();
@@ -142,8 +78,7 @@ export function useMobileTrackerInput(isCustomFormat: boolean): MobileTrackerInp
       }
     }
     moveCursor('right');
-    resetAutoCollapse();
-  }, [setCell, moveCursor, resetAutoCollapse]);
+  }, [setCell, moveCursor]);
 
   const handleDelete = useCallback(() => {
     haptics.rigid();
@@ -158,37 +93,14 @@ export function useMobileTrackerInput(isCustomFormat: boolean): MobileTrackerInp
   const handlePatternSwipeLeft = useCallback(() => { moveCursor('left'); }, [moveCursor]);
   const handlePatternSwipeRight = useCallback(() => { moveCursor('right'); }, [moveCursor]);
 
-  // Tap the piano area to expand from compact -> full and back.
-  const handlePianoExpand = useCallback(() => {
-    setPianoState((prev) => {
-      if (prev === 'compact') { resetAutoCollapse(); return 'full'; }
-      if (prev === 'full') return 'compact';
-      return prev;
-    });
-  }, [resetAutoCollapse]);
-
-  const handleCollapseChange = useCallback((collapsed: boolean) => {
-    setPianoState(collapsed ? 'compact' : 'full');
-    if (!collapsed) resetAutoCollapse();
-  }, [resetAutoCollapse]);
-
   return {
-    pianoState,
-    startChannel,
-    visibleChannels,
-    mobileChannel,
-    maxChannels,
-    showChannelNav: isPortrait && !isCustomFormat,
-    handleChannelPrev,
-    handleChannelNext,
+    inputShown: !isPlaying || recordMode,
     handleNoteInput,
     handleHexInput,
     handleDelete,
     handleCopy,
     handleCut,
     handlePaste,
-    handlePianoExpand,
-    handleCollapseChange,
     handlePatternSwipeLeft,
     handlePatternSwipeRight,
   };

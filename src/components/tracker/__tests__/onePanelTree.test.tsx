@@ -49,15 +49,13 @@ describe('TrackerView renders one tree', () => {
 
   it('the phone input surfaces are additive, not a second tree', () => {
     // They render only on a phone, and they render INSIDE the same return.
-    expect(SRC).toContain('{isPhone && (\n        <MobileTransportBar');
-    expect(SRC).toContain('{isPhone && mobileInput.pianoState !== \'hidden\' && (');
+    expect(SRC).toContain('{touchLayout.touch && (\n        <MobileTransportBar');
+    expect(SRC).toContain('{inputDockShown && (');
     expect(SRC).toContain('<MobilePanelBar />');
   });
 
-  it('the pattern grid takes the phone channel window', () => {
-    expect(SRC).toContain('visibleChannels={isPhone ? mobileInput.visibleChannels : undefined}');
-    expect(SRC).toContain('startChannel={isPhone ? mobileInput.startChannel : undefined}');
-  });
+  // "The pattern grid takes the phone channel window" is a behaviour test now: the grid follows the cursor's
+  // channel by itself (tabletTouchLayout.test.tsx, "the grid follows the cursor channel on a touch screen").
 });
 
 describe('ResponsivePanel degrades the way it says', () => {

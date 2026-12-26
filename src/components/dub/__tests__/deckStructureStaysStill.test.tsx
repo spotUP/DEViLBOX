@@ -61,9 +61,10 @@ describe('the ProTracker look draws the deck controls as its own parts', () => {
 
   it('swaps the smooth knob for the painted pixel knob under panelBevel too', () => {
     // ProTracker 2.3 carries panelBevel, not bevel, so a bevel-only gate left it the SVG knob.
-    const gate = ':is([data-format-treatments~="bevel"], [data-format-treatments~="panelBevel"])';
-    expect(CARD).toContain(`${gate} .knob-body svg {`);
-    expect(CARD).toContain(`${gate} .knob-pixel {`);
+    const gate = ':is([data-format-treatments~="bevel"], [data-format-treatments~="panelBevel"]';
+    const gated = CARD.split('\n').filter((line) => line.startsWith(gate));
+    expect(gated.some((line) => line.endsWith(') .knob-body svg {'))).toBe(true);
+    expect(gated.some((line) => line.endsWith(') .knob-pixel {'))).toBe(true);
     expect(CARD).not.toMatch(/^\[data-format-treatments~="bevel"\] \.knob-/m);
   });
 

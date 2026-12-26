@@ -37,7 +37,7 @@ import { proTracker4DescribeCell, proTracker4SubEffects } from '@/lib/song/protr
 import { effectCellWidth } from '@/lib/tracker/effectNotation';
 import { resolveScrollRow, resolveFormatViewRow } from '@/lib/tracker/playbackNavigation';
 import { recordModeBorderClass } from '@/lib/tracker/patternEditorChrome';
-import { isChannelVisible } from '@/lib/tracker/visibleChannels';
+import { isChannelVisible, phoneChannelScroll } from '@/lib/tracker/visibleChannels';
 import { useVisibleChannelMask } from '@/hooks/tracker/useVisibleChannelMask';
 import { useSongCapabilities, activeSongCapabilities } from '@/hooks/useSongCapabilities';
 import { formatEffectColumns } from '@/lib/formats/songCapabilities';
@@ -80,6 +80,7 @@ import { displayRingTime } from '@engine/audioLatency';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { useDubStore } from '@stores/useDubStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
 import { partColorAt, songPartTints } from '@lib/dub/partTints';
 import { subscribeDubRouter } from '@/engine/dub/DubRouter';
 import { getEffectiveSmoothScrolling } from '@stores/effectiveSmoothScrolling';
@@ -273,7 +274,11 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   // own, or the scopes would line up with whichever canvas scrolled last.
   const ownLayoutRef = useRef<ChannelLayout>({ offsets: [], widths: [], scrollLeft: 0, numChannels: 0 });
   const layoutOut = hideVUMeters || !paneActive ? ownLayoutRef.current : channelLayout;
-  const { isMobile } = useResponsiveSafe();
+  // A phone held sideways is wider than the narrow breakpoint but is still a phone: it gets the
+  // same one-channel touch header and touch handling, not the desktop header at 20 px.
+  const { isMobile: isNarrow, isCoarsePointer } = useResponsiveSafe();
+  // A finger gets the touch grid (tap, swipe, one 44 px channel header): phones both ways, and tablets.
+  const isMobile = isNarrow || isCoarsePointer;
 
   const isFormatMode = !!formatColumns;
   const hasFormatGhosts = !!formatGhostChannels;
@@ -511,6 +516,10 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const moveCursorToChannelAndColumn = useCursorStore((s) => s.moveCursorToChannelAndColumn);
   // Subscribe to active channel index so headers re-render when cursor moves channels
   const mobileChannelIndex = cursorRef.current.channelIndex;
+  const selectedInstrumentName = useInstrumentStore((s) => {
+    const inst = s.instruments.find((i) => i.id === s.currentInstrumentId);
+    return inst ? instrumentDisplayName(inst) : '';
+  });
 
 
   const trackerVisualBg = useSettingsStore(s => s.trackerVisualBg);
@@ -1775,13 +1784,14 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       const channelWidth = noteWidth + paramWidth + 20 + 20;
       
       // Calculate target scroll to center the channel
-      const targetScroll = foldedScrollX ?? mobileChannelIndex * channelWidth;
+      // Never past the last channel: a wide screen (tablet) shows every channel that fits, not the cursor's alone.
+      const targetScroll = phoneChannelScroll(foldedScrollX ?? mobileChannelIndex * channelWidth, lnwCanvasPx + totalChannelsWidth, dimensions.width);
       scrollLeftRef.current = targetScroll;
       layoutOut.scrollLeft = targetScroll; notifyChannelLayout();
       bridgeRef.current?.post({ type: 'scroll', x: targetScroll });
       setScrollLeft(targetScroll);
     }
-  }, [isMobile, mobileChannelIndex, pattern, foldedScrollX]);
+  }, [isMobile, mobileChannelIndex, pattern, foldedScrollX, lnwCanvasPx, totalChannelsWidth, dimensions.width]);
 
   // Desktop: follow the cursor horizontally when Tab / arrows move it to a
   // channel that is currently off-screen. Without this the cursor can leave the
@@ -3558,6 +3568,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   }
 
   const mobileChannel = pattern?.channels[mobileChannelIndex];
+  // The transport bar above already names the selected instrument: a channel carrying that same name
+  // shows its channel number here (owner 2026-12-26: the name stood twice). Typing still renames it.
+  const mobileChannelLabel = mobileChannel?.name && mobileChannel.name !== selectedInstrumentName ? mobileChannel.name : '';
   // Note: trigger levels are animation-driven and updated via RAF - provide defaults for render
   const mobileTrigger = { level: 0, triggered: false };
 
@@ -3565,24 +3578,28 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     <div className={`flex flex-col ${fitRows ? 'min-h-0' : 'h-full'}`} onContextMenuCapture={(e) => { e.preventDefault(); }}>
       {/* Mobile Channel Header */}
       {isMobile && (
-        <div className="flex-shrink-0 bg-dark-bgTertiary border-b border-dark-border relative touch-none" {...channelHeaderGestures}>
-          <div className="flex items-center justify-between px-3 py-2">
+        <div className="flex-shrink-0 bg-dark-bgTertiary border-b border-dark-border relative touch-none flex flex-wrap items-center justify-center" {...channelHeaderGestures}>
+          {/* One row from 360 px wide (200 + three 44 px buttons): a second row cost the grid 52 px. */}
+          <div className="flex-1 min-w-[200px] flex items-center justify-between gap-1 px-1 py-1">
             <button
               onClick={handleHeaderSwipeRight}
               disabled={mobileChannelIndex <= 0}
-              className={`p-2 rounded-lg transition-colors ${
+              aria-label="Previous channel"
+              className={`min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg transition-colors ${
                 mobileChannelIndex <= 0 ? 'text-text-muted opacity-30' : 'text-text-secondary hover:bg-dark-bgHover'
               }`}
             >
               <ChevronLeft size={20} />
             </button>
 
-            <div className="flex items-center gap-2">
+            <div className="flex-1 min-w-0 flex items-center justify-center gap-2">
               <input
                 type="text"
-                className="bg-dark-bg/50 border border-dark-border rounded px-3 py-1 font-mono text-xs text-center uppercase focus:border-accent-primary outline-none min-w-[140px]"
+                aria-label="Channel name"
+                className="bg-dark-bg border border-dark-border rounded px-3 min-h-[44px] text-xs text-center focus:border-accent-primary outline-none min-w-0 w-full max-w-[180px] placeholder:text-current placeholder:opacity-100"
                 style={{ color: mobileChannel?.color || 'var(--color-accent)' }}
-                value={mobileChannel?.name || `Channel ${mobileChannelIndex + 1}`}
+                value={mobileChannelLabel}
+                placeholder={`Channel ${mobileChannelIndex + 1}`}
                 onChange={(e) => updateChannelName(mobileChannelIndex, e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
               />
@@ -3595,7 +3612,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             <button
               onClick={handleHeaderSwipeLeft}
               disabled={mobileChannelIndex >= (pattern?.channels.length ?? 0) - 1}
-              className={`p-2 rounded-lg transition-colors ${
+              aria-label="Next channel"
+              className={`min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg transition-colors ${
                 mobileChannelIndex >= (pattern?.channels.length ?? 0) - 1 ? 'text-text-muted opacity-30' : 'text-text-secondary hover:bg-dark-bgHover'
               }`}
             >
@@ -3603,10 +3621,11 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             </button>
           </div>
 
-          <div className="flex items-center justify-center gap-2 px-3 py-1 border-t border-dark-border">
+          <div className="flex items-center justify-center px-1 py-1">
             <button data-ui="button"
               onClick={() => toggleChannelMute(mobileChannelIndex)}
-              className={`px-3 py-1 rounded text-xs font-medium transition-colors ${
+              aria-label="Mute" aria-pressed={!!mobileChannel?.muted}
+              className={`min-w-[44px] min-h-[44px] flex items-center justify-center rounded transition-colors ${
                 mobileChannel?.muted ? 'bg-accent-error/20 text-accent-error' : 'text-text-muted hover:bg-dark-bgHover'
               }`}
             >
@@ -3614,7 +3633,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             </button>
             <button data-ui="button"
               onClick={() => toggleChannelSolo(mobileChannelIndex)}
-              className={`px-3 py-1 rounded text-xs font-medium transition-colors ${
+              aria-label="Solo" aria-pressed={!!mobileChannel?.solo}
+              className={`min-w-[44px] min-h-[44px] flex items-center justify-center rounded transition-colors ${
                 mobileChannel?.solo ? 'bg-accent-primary/20 text-accent-primary' : 'text-text-muted hover:bg-dark-bgHover'
               }`}
             >
@@ -3623,6 +3643,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             <ChannelColorPicker
               currentColor={mobileChannel?.color}
               onColorSelect={(color) => setChannelColor(mobileChannelIndex, color)}
+              buttonClassName="!min-w-[44px] !min-h-[44px] !w-11 !h-11"
             />
             <ChannelFxChip channelIndex={mobileChannelIndex} />
           </div>

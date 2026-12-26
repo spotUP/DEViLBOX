@@ -3000,3 +3000,48 @@ button[class*="rounded"] {
   font-size: calc(var(--ft-font-large-scale, 1) * var(--ft-font-px, 8px)) !important;
   line-height: calc(var(--ft-font-large-scale, 1) * var(--ft-font-row, 12px)) !important;
 }
+
+/* Instrument editor on a phone or tablet (src/components/instruments/mobile/instrumentTouchLayout.ts).
+   Nothing here applies on a desktop: the classes are only set on a finger screen. */
+[data-phone-section][hidden] {
+  display: none !important;
+}
+[data-phone-section],
+.instrument-touch .synth-controls-flow > *,
+.instrument-touch .synth-editor-content > *,
+.instrument-touch [data-editor-sections] > * {
+  overflow-x: auto; /* a dense row at touch size scrolls inside its section, never the page */
+}
+/* Not on a drawn panel (.db303-editor: the wide 303 panel): its buttons have fixed places, larger ones would cover each other. It zooms or scrolls instead. */
+.instrument-touch :is(button, input, select, [role="tab"], [role="switch"], [role="slider"]):not(:is([data-faceplate-frame], .db303-editor) *) {
+  min-height: 44px;
+}
+.instrument-touch :is(button, [role="switch"], [role="slider"]):not(:is([data-faceplate-frame], .db303-editor) *) {
+  min-width: 44px;
+}
+/* A cell of an 8 or 16 column grid can be narrower than 44 px: keep to the cell, never cover the next one. */
+.instrument-touch .grid > button:not(:is([data-faceplate-frame], .db303-editor) *) {
+  min-width: min(44px, 100%);
+}
+.instrument-touch-columns :is(.synth-controls-flow:not(.synth-controls-flow--wide), .synth-editor-content:not(.synth-editor-content--no-columns)) {
+  display: block !important;
+  columns: 2;
+  column-gap: 12px;
+}
+.instrument-touch-columns :is(.synth-controls-flow:not(.synth-controls-flow--wide), .synth-editor-content:not(.synth-editor-content--no-columns)) > * {
+  break-inside: avoid;
+}
+
+/* Knob row over the status bar on a phone: a label stays inside its own cell (it ran over its neighbours). */
+@media (max-width: 639px) {
+  /* !important: the knob sets its width (max-content, at least 60 px) inline. */
+  [data-knob-row] .knob-container {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  [data-knob-row] .knob-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

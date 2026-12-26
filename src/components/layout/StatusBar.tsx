@@ -62,7 +62,7 @@ const DJStatusContent: React.FC = () => {
   const sep = <div className="w-px h-3 bg-border opacity-50" />;
 
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 whitespace-nowrap sm:flex-nowrap sm:gap-4">
       {/* Deck 1 */}
       <span className="text-text-primary">
         <span className="text-accent-highlight font-semibold">D1</span>{' '}
@@ -160,7 +160,7 @@ const TrackerStatusContent: React.FC = () => {
   const channelDisplay = `Ch ${cursor.channelIndex + 1}`;
 
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 whitespace-nowrap sm:flex-nowrap sm:gap-4">
       <span className="text-text-primary">
         Row <span className="text-accent-primary font-semibold tabular-nums">{rowDisplay}</span>
       </span>
@@ -199,7 +199,7 @@ const DrumPadStatusContent: React.FC = () => {
   const sep = <div className="w-px h-3 bg-border opacity-50" />;
 
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 whitespace-nowrap sm:flex-nowrap sm:gap-4">
       <span className="text-accent-primary font-semibold">Bank {currentBank}</span>
       {sep}
       <span className="text-text-primary">{programCount} program{programCount !== 1 ? 's' : ''}</span>
@@ -440,12 +440,14 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
     <div className="flex flex-col">
       {/* MIDI Knob Controls - Expanded (hidden when nothing to control) */}
       {activeView !== 'vj' && activeView !== 'dj' && !hasMK2 && showKnobBar && contextKnobs.length > 0 && (
-        <div className="bg-dark-bgTertiary border-t border-dark-border px-4 py-2 flex items-center gap-2">
+        /* Phone (under 640 px): eight 40 px knobs do not fit one row, so four by two between two
+           44 px page buttons, the page name on a line above. From 640 px: the one row as before. */
+        <div data-knob-row className={`bg-dark-bgTertiary border-t border-dark-border px-1 py-1 grid ${showPageNav ? 'grid-cols-[44px_minmax(0,1fr)_44px]' : 'grid-cols-1'} gap-x-1 gap-y-0.5 sm:px-4 sm:py-2 sm:flex sm:items-center sm:gap-2`}>
           {/* Page nav left */}
           {showPageNav && (
             <button
               onClick={handlePrevPage}
-              className="p-1 text-text-muted hover:text-accent-primary transition-colors"
+              className="row-span-2 min-w-[44px] min-h-[44px] flex items-center justify-center sm:min-w-0 sm:min-h-0 sm:block sm:p-1 text-text-muted hover:text-accent-primary transition-colors"
               title="Previous page"
             >
               <ChevronLeft size={14} />
@@ -453,12 +455,13 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
           )}
 
           {/* Context label — shows page name for curated banks */}
-          <div className="text-[9px] font-bold text-text-muted uppercase tracking-widest whitespace-nowrap min-w-[60px]">
+          <div className={`${showPageNav ? 'col-start-2 ' : ''}row-start-1 text-[10px] text-center truncate sm:text-left sm:text-[9px] sm:font-bold text-text-muted sm:uppercase sm:tracking-widest sm:overflow-visible whitespace-nowrap sm:min-w-[60px]`}>
             {pageLabel}
+            {showPageNav && <span className="sm:hidden font-mono"> {effectivePage + 1}/{effectiveTotalPages}</span>}
           </div>
 
           {/* Knobs */}
-          <div className="grid grid-cols-8 gap-3 flex-1">
+          <div className={`${showPageNav ? 'col-start-2 ' : ''}row-start-2 grid grid-cols-4 gap-x-1 gap-y-1 sm:grid-cols-8 sm:gap-3 flex-1`}>
             {pageKnobs.map((assignment, index: number) => {
               const param = assignment.param || '';
               const currentValue = shownValue(param);
@@ -486,13 +489,13 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
 
           {/* Page nav right + page indicator */}
           {showPageNav && (
-            <div className="flex items-center gap-1">
-              <span className="text-[9px] text-text-muted font-mono whitespace-nowrap">
+            <div className="col-start-3 row-start-1 row-span-2 flex items-stretch sm:items-center gap-1">
+              <span className="hidden sm:inline text-[9px] text-text-muted font-mono whitespace-nowrap">
                 {effectivePage + 1}/{effectiveTotalPages}
               </span>
               <button
                 onClick={handleNextPage}
-                className="p-1 text-text-muted hover:text-accent-primary transition-colors"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center sm:min-w-0 sm:min-h-0 sm:block sm:p-1 text-text-muted hover:text-accent-primary transition-colors"
                 title="Next page"
               >
                 <ChevronRight size={14} />
@@ -503,7 +506,9 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
       )}
 
       {/* Main Status Bar */}
-      <div data-status-bar className="relative bg-dark-bgSecondary border-t border-dark-border flex items-center justify-between px-4 py-1.5 text-xs font-mono">
+      {/* Under 640 px the two groups wrap: the row was wider than a phone, and the app column
+          (overflow-y hidden, so overflow-x computes to auto) drew a scroll bar under it. */}
+      <div data-status-bar className="relative bg-dark-bgSecondary border-t border-dark-border flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-2 py-1 sm:flex-nowrap sm:px-4 sm:py-1.5 text-xs font-mono">
         {/* Left: View-specific content */}
         {activeView === 'dj' ? <DJStatusContent />
           : activeView === 'vj' ? (
@@ -516,7 +521,7 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
           : <TrackerStatusContent />}
 
         {/* Right: MIDI Device, Audio State & Tips */}
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 whitespace-nowrap sm:flex-nowrap sm:gap-4">
           {/* Knob Bar Toggle — only show when there are knobs to control */}
           {activeView !== 'vj' && activeView !== 'dj' && (contextKnobs.length > 0 || hasMIDIDevice) && (
             <>
@@ -526,7 +531,7 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
                 title={showKnobBar ? "Hide knob bank" : "Show knob bank"}
               >
                 {hasMIDIDevice && <span className="w-2 h-2 rounded-full bg-accent-success animate-pulse-brief"></span>}
-                <span className="font-bold uppercase">{hasMIDIDevice ? deviceName : 'Knobs'}</span>
+                <span data-knob-device className="sm:font-bold sm:uppercase">{hasMIDIDevice ? deviceName : 'Knobs'}</span>
                 {showKnobBar ? <ChevronDown size={12} /> : <ChevronUp size={12} />}
               </button>
               <div className="w-px h-3 bg-border opacity-50"></div>

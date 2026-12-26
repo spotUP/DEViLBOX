@@ -56,7 +56,7 @@ describe('useMobileTrackerInput during playback', () => {
     const { useMobileTrackerInput } = await import('../../components/tracker/mobile/useMobileTrackerInput');
     const { useCursorStore } = await import('../../stores');
     let renders = 0;
-    renderHook(() => { renders++; useMobileTrackerInput(false); });
+    renderHook(() => { renders++; useMobileTrackerInput(); });
     const rendersAfterMount = renders;
     act(() => {
       for (let row = 1; row <= 16; row++) {

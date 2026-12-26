@@ -48,6 +48,8 @@ import { setChannelRole } from '@/lib/dub/channelRole';
 import { useControllerLamps } from '@/hooks/useControllerLamps';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { HeightGlide } from '@components/ui/HeightGlide';
+import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
+import { useMobilePanelStore } from '@stores/useMobilePanelStore';
 import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
 import { ChannelShapeSelect, ChannelShapeKnob } from './ChannelShapeSlot';
 import { CONTROLLER_LAYOUTS } from '@/midi/controllerLayouts';
@@ -271,6 +273,15 @@ export const DubDeckStrip: React.FC = () => {
   // Owner 2026-12-06: one size only, Full, and collapsible to a thin handle.
   // stripCollapsed is not persisted and starts true, so every load starts collapsed.
   const deckHidden = stripCollapsed;
+  // Phone: the folded deck is a button in the panel bar, not a 45 px row of its own under the grid.
+  const { isPhone } = useResponsiveSafe();
+  const foldedIntoBar = isPhone && deckHidden;
+  useEffect(() => {
+    if (!foldedIntoBar) return;
+    const { registerPanel, unregisterPanel } = useMobilePanelStore.getState();
+    registerPanel({ id: 'dub-deck', title: 'Dub Deck', order: 70, onPress: () => setStripCollapsed(false) });
+    return () => unregisterPanel('dub-deck');
+  }, [foldedIntoBar, setStripCollapsed]);
   // Owner 2026-12-13 "Drag handle, keep glide": a dragged height wins over the content height
   // until the handle is double-clicked; open/close still glides, a drag tracks the pointer.
   const userHeight = useUIStore(s => s.dubDeckUserHeight);
@@ -1815,7 +1826,7 @@ export const DubDeckStrip: React.FC = () => {
          content height took its width from the wrapping header row and the
          deck reflowed (owner 2026-12-17: "scrollbars ... pop up from time to time"). */
       contentClassName={
-        deckHidden
+foldedIntoBar ? 'hidden' : deckHidden
           ? 'flex items-center px-2 py-0.5 border-t border-dark-border font-mono'
           : 'flex flex-col border-t border-dark-border font-mono overflow-y-auto [scrollbar-gutter:stable] max-h-[75cqh] gap-1.5 px-2 py-1.5'
       }
@@ -1827,6 +1838,7 @@ export const DubDeckStrip: React.FC = () => {
           icon={<ChevronUp size={12} />}
           onClick={() => setStripCollapsed(false)}
           title="Expand Dub Deck"
+          className="[@media(pointer:coarse)]:min-h-[44px]"
         >
           Dub Deck
         </Button>

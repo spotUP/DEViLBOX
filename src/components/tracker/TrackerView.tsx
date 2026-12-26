@@ -45,6 +45,7 @@ import { EditorControlsBar } from './EditorControlsBar';
 import { VoiceToNotesPanel } from './VoiceToNotesPanel';
 import { MobilePatternInput } from './mobile/MobilePatternInput';
 import { MobileTransportBar } from './mobile/MobileTransportBar';
+import { trackerTouchLayout } from './mobile/trackerTouchLayout';
 import { useMobileTrackerInput } from './mobile/useMobileTrackerInput';
 import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import { DockZone } from '@components/layout/dock/DockZone';
@@ -111,10 +112,7 @@ const TrackerEditorWithBg: React.FC<{
   onRandomize: (channelIndex: number) => void;
   onSwipeLeft: () => void;
   onSwipeRight: () => void;
-  /** Phone only: one channel in portrait, four in landscape. */
-  visibleChannels?: number;
-  startChannel?: number;
-}> = ({ onAcidGenerator, onRandomize, onSwipeLeft, onSwipeRight, visibleChannels, startChannel }) => {
+}> = ({ onAcidGenerator, onRandomize, onSwipeLeft, onSwipeRight }) => {
   const split = useSplitPatternStore((s) => s.open);
   const grid = (pane?: PaneIndex) => (
     <PatternEditorCanvas
@@ -123,8 +121,6 @@ const TrackerEditorWithBg: React.FC<{
       onRandomize={onRandomize}
       onSwipeLeft={onSwipeLeft}
       onSwipeRight={onSwipeRight}
-      visibleChannels={visibleChannels}
-      startChannel={startChannel}
     />
   );
   if (split) return <SplitPatternPanes renderGrid={grid} />;
@@ -139,10 +135,15 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
   onShowDrumpads,
   showImportModule: externalShowImportModule,
 }) => {
-  // D1 phone-layout signal (coarse pointer + small screen) plus `isWide`,
+  // The responsive state: `isWide` is
   // the named 900px threshold that gates the side instrument panel.
   // Both come from src/hooks/useBreakpoint.ts — the only threshold source.
-  const { isPhone, isWide } = useResponsiveSafe();
+  const responsive = useResponsiveSafe();
+  const { isWide } = responsive;
+  // Phone and tablet: which touch surfaces there are and where they lie (one rule, tested on its own).
+  const touchLayout = trackerTouchLayout(responsive);
+  const sidePanels = touchLayout.sidePanels !== 'none';
+  const touch = touchLayout.touch;
 
   // PERFORMANCE OPTIMIZATION: Group selectors with useShallow to reduce re-render overhead
   // Shared logic: keyboard hooks, view mode, grid channel, editor mode, ML export
@@ -157,10 +158,13 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
   // Formats with their own editor view (registry setFormatEditor), which can be popped out and do not take the phone channel window.
   const isCustomFormatEditor = hasOwnGridEditor(editorMode);
 
-  // Phone-only input surfaces: the three-state piano and the channel window.
+  // Phone-only input surface: the input dock.
   // The hook runs on every screen — hooks cannot be conditional — but nothing
-  // it returns is rendered unless `isPhone`.
-  const mobileInput = useMobileTrackerInput(isCustomFormatEditor);
+  // it returns is rendered unless the screen is a touch screen (phone or tablet).
+  const mobileInput = useMobileTrackerInput();
+  const inputDockShown = touchLayout.touch && mobileInput.inputShown;
+  // Phone held sideways: the input dock is a column at the right edge, and the tracker makes room for it.
+  const inputDockAtSide = inputDockShown && touchLayout.dock === 'side';
 
   // MPK Mini pad LED feedback + OLED display sync
   useMIDIFeedback();
@@ -237,14 +241,14 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
 
   // Mobile swipe handlers for cursor navigation
   const handleSwipeLeft = useCallback(() => {
-    if (!isPhone) return;
+    if (!touch) return;
     useCursorStore.getState().moveCursor('left');
-  }, [isPhone]);
+  }, [touch]);
 
   const handleSwipeRight = useCallback(() => {
-    if (!isPhone) return;
+    if (!touch) return;
     useCursorStore.getState().moveCursor('right');
-  }, [isPhone]);
+  }, [touch]);
 
   // Edit instrument — AU bridge instruments open their native GUI instead of our editor
   const handleEditInstrument = useCallback(() => {
@@ -440,6 +444,11 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
   // Stable so PatternEditorCanvas's React.memo holds.
   const handleAcidGenerator = useCallback((channelIndex: number) => setAcidGeneratorChannel(channelIndex), []);
 
+  // One list, drawn in the desktop column or in the tablet side column.
+  const instrumentList = (
+    <InstrumentList variant="ft2" showPreviewOnClick={true} showEditButton={true} onEditInstrument={handleEditInstrument} />
+  );
+
   // GT Ultra DAW mode flag
   const isGTDAWMode = editorMode === 'goattracker' && gtViewMode === 'daw';
 
@@ -449,18 +458,11 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
       <div className="flex-1 min-w-0 flex flex-col"><GTUltraView /></div>
     </div>
   ) : (
-    <div className="flex-1 min-h-0 flex flex-col bg-dark-bg overflow-y-hidden" data-tracker-case="true">
-      {/* Phone: the combined header + transport bar, and one button per panel
-          that moved into a sheet. Both render nothing off a phone. */}
-      {isPhone && (
-        <MobileTransportBar
-          mobileChannel={mobileInput.mobileChannel}
-          onChannelPrev={mobileInput.handleChannelPrev}
-          onChannelNext={mobileInput.handleChannelNext}
-          maxChannels={mobileInput.maxChannels}
-          showChannelNav={mobileInput.showChannelNav}
-          formatLabel={isCustomFormatEditor ? editorMode : undefined}
-        />
+    <div className={`flex-1 min-h-0 flex flex-col bg-dark-bg overflow-y-hidden ${inputDockAtSide ? 'relative pr-[330px]' : ''} ${touchLayout.sidePanels === 'wide' ? 'relative pr-80' : touchLayout.sidePanels === 'narrow' ? 'relative pr-60' : ''}`} data-tracker-case="true">
+      {/* Phone and tablet: the combined header + transport bar, and one button per panel
+          that moved into a sheet. Both render nothing on a desktop. */}
+      {touchLayout.touch && (
+        <MobileTransportBar formatLabel={isCustomFormatEditor ? editorMode : undefined} />
       )}
       <MobilePanelBar />
 
@@ -472,7 +474,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
            the controls beneath — "one yellow and one red on top of each other",
            with the hover tooltip coming from the numeric input underneath
            (2026-09-22). */
-        <ResponsivePanel id="toolbar" title="Toolbar" phone="sheet" order={10}>
+        <ResponsivePanel id="toolbar" title="Toolbar" phone="sheet" tablet="sheet" order={10}>
           <div className="flex-shrink-0">
             <FT2Toolbar
               onShowExport={onShowExport}
@@ -484,7 +486,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
 
       {/* Instrument Knob Panel (hidden in editor fullscreen mode) */}
       {!editorFullscreen && (
-        <ResponsivePanel id="instrument-knobs" title="Instrument" phone="sheet" order={20}>
+        <ResponsivePanel id="instrument-knobs" title="Instrument" phone="sheet" tablet="sheet" order={20}>
           {/* Gives way before anything else in the column when the window is short; the panel scrolls inside. */}
           <div className="min-h-0 shrink-[999] flex flex-col">
             <InstrumentKnobPanel />
@@ -496,14 +498,14 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
           Decoration on a phone, and it costs a render loop per channel.
           GT Ultra Studio hides it: the sound designer and table editor need the room. */}
       {!editorFullscreen && viewMode === 'tracker' && !(editorMode === 'goattracker' && gtViewMode === 'studio') && (
-        <ResponsivePanel id="scopes" title="Scopes" phone="hide">
+        <ResponsivePanel id="scopes" title="Scopes" phone="hide" tablet="hide">
           <TrackScopesStrip />
         </ResponsivePanel>
       )}
 
       {/* Editor Controls Toolbar (hidden in fullscreen) */}
       {!editorFullscreen && (
-      <ResponsivePanel id="editor-controls" title="Editor" phone="collapse">
+      <ResponsivePanel id="editor-controls" title="Editor" phone="sheet" tablet="collapse" order={15}>
         <EditorControlsBar
           viewMode={viewMode}
           onViewModeChange={setViewMode}
@@ -528,7 +530,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
         <DockZone zone="left" />
 
         {/* Pattern Order Sidebar - Renoise-style (tracker view only, hidden in fullscreen) */}
-        {!editorFullscreen && viewMode === 'tracker' && (
+        {!editorFullscreen && viewMode === 'tracker' && !sidePanels && (
           <ResponsivePanel id="pattern-order" title="Order" phone="sheet" order={30}>
             <PatternOrderSidebar />
           </ResponsivePanel>
@@ -568,8 +570,6 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                     onRandomize={handleRandomize}
                     onSwipeLeft={handleSwipeLeft}
                     onSwipeRight={handleSwipeRight}
-                    visibleChannels={isPhone ? mobileInput.visibleChannels : undefined}
-                    startChannel={isPhone ? mobileInput.startChannel : undefined}
                   />
                   </div>
                   <VoiceToNotesPanel isOpen={voicePanelOpen} onClose={() => setVoicePanelOpen(false)} />
@@ -632,7 +632,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                     {editorContent}
                     <div className="absolute bottom-1 right-1 z-20 flex gap-1">
                       <Button variant="default" size="sm"
-                        className="p-1 rounded bg-dark-bg/80 hover:bg-dark-bgTertiary text-text-muted hover:text-accent-primary border border-dark-border/50 transition-colors"
+                        className="p-1 rounded bg-dark-bg/80 hover:bg-dark-bgTertiary text-text-muted hover:text-accent-primary border border-dark-border/50 transition-colors [@media(pointer:coarse)]:min-w-[44px] [@media(pointer:coarse)]:min-h-[44px]"
                         onClick={toggleEditorFullscreen}
                         title={editorFullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen editor'}
                       >
@@ -658,7 +658,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                   {editorContent}
                   <div className="absolute bottom-1 right-1 z-20">
                     <Button variant="default" size="sm"
-                      className="p-1 rounded bg-dark-bg/80 hover:bg-dark-bgTertiary text-text-muted hover:text-accent-primary border border-dark-border/50 transition-colors"
+                      className="p-1 rounded bg-dark-bg/80 hover:bg-dark-bgTertiary text-text-muted hover:text-accent-primary border border-dark-border/50 transition-colors [@media(pointer:coarse)]:min-w-[44px] [@media(pointer:coarse)]:min-h-[44px]"
                       onClick={toggleEditorFullscreen}
                       title={editorFullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen editor'}
                     >
@@ -678,7 +678,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
 
           {/* Pattern Bottom Bar — edit step, octave, column toggles (tracker view only) */}
           {!editorFullscreen && viewMode === 'tracker' && (
-            <ResponsivePanel id="pattern-options" title="Options" phone="sheet" order={40}>
+            <ResponsivePanel id="pattern-options" title="Options" phone="sheet" tablet="sheet" order={40}>
               <PatternBottomBar />
             </ResponsivePanel>
           )}
@@ -699,7 +699,8 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
             /* `keep`, not `sheet`: the strip owns the dub bus toggle and its
                auto-fullscreen logic, and a sheet unmounts its content when it
                closes. It already collapses itself to a thin header
-               (useDubStore.stripCollapsed), which is the phone shape. */
+               (useDubStore.stripCollapsed); on a phone the folded strip draws
+               nothing and puts its button in MobilePanelBar (DubDeckStrip). */
             <ResponsivePanel id="dub-deck" title="Dub Deck" phone="keep">
               <DubDeckStrip />
             </ResponsivePanel>
@@ -709,7 +710,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
 
         {/* DJ Pitch Slider - Flex item 3 (hidden in fullscreen) */}
         {!editorFullscreen && (
-          <ResponsivePanel id="pitch" title="Pitch" phone="sheet" order={60}>
+          <ResponsivePanel id="pitch" title="Pitch" phone="sheet" tablet="sheet" order={60}>
             <div className="flex-shrink-0 self-stretch border-l border-ft2-border bg-ft2-header">
               <DJPitchSlider className="h-full" />
             </div>
@@ -720,7 +721,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
         {!editorFullscreen && <PatternLibraryDock />}
 
         {/* Instrument Panel Toggle Button - Flex item 3 */}
-        {isWide && (
+        {isWide && !sidePanels && (
           <Button variant="default" size="sm"
             onClick={() => setShowInstrumentPanel(!showInstrumentPanel)}
             className={`
@@ -736,8 +737,8 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
         )}
 
         {/* Instrument List Panel - Flex item 3 - Collapsed in fullscreen */}
-        {isWide && showInstrumentPanel && !instrumentListMoved && <VerticalResizeHandle {...instrumentListHandleProps} />}
-        {isWide && (
+        {isWide && !sidePanels && showInstrumentPanel && !instrumentListMoved && <VerticalResizeHandle {...instrumentListHandleProps} />}
+        {isWide && !sidePanels && (
           <ResponsivePanel id="instrument-list" title="Instruments" phone="hide">
           <HorizontalReveal open={showInstrumentPanel} className="flex-shrink-0">
             <div ref={instrumentListPanelRef} style={{ maxWidth: instrumentListWidth }}
@@ -750,12 +751,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
               // keeps them hidden for good.
               // A dragged width is the most the panel may take, never empty space beside the columns.
               editorFullscreen ? 'instrument-panel w-56' : instrumentListWidth !== undefined ? 'w-fit' : 'w-fit min-w-[12rem]'}`}>
-              <InstrumentList
-                variant="ft2"
-                showPreviewOnClick={true}
-                showEditButton={true}
-                onEditInstrument={handleEditInstrument}
-              />
+              {instrumentList}
             </div>
           </HorizontalReveal>
           </ResponsivePanel>
@@ -766,10 +762,9 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
       <DockZone zone="bottom" />
       </div>
 
-      {/* Phone: the piano / hex pad. Three states — full, compact, hidden —
-          and it hides itself during playback unless record mode is on. A
-          desktop has a keyboard, so this is additive, not a fork. */}
-      {isPhone && mobileInput.pianoState !== 'hidden' && (
+      {/* Phone and tablet: the input dock (Notes, Values, Edit). It leaves during playback unless record mode is
+          on. A desktop has a keyboard, so this is additive, not a fork. */}
+      {inputDockShown && (
         <MobilePatternInput
           onNoteInput={mobileInput.handleNoteInput}
           onHexInput={mobileInput.handleHexInput}
@@ -777,10 +772,24 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
           onCopy={mobileInput.handleCopy}
           onCut={mobileInput.handleCut}
           onPaste={mobileInput.handlePaste}
-          onCollapseChange={mobileInput.handleCollapseChange}
-          compact={mobileInput.pianoState === 'compact'}
-          onExpandToggle={mobileInput.handlePianoExpand}
+          side={inputDockAtSide}
         />
+      )}
+
+      {/* Tablet: Order list and Instruments as a side column at full height, rows at finger size.
+          The lists are the desktop components; only their row height and the order list's width change. */}
+      {sidePanels && (
+        <aside data-tablet-side-panels={touchLayout.sidePanels}
+          className={`absolute top-0 right-0 bottom-0 ${touchLayout.sidePanels === 'wide' ? 'w-80' : 'w-60'} flex flex-col border-l border-dark-border bg-dark-bgSecondary [&_button]:min-h-[44px] [&_.instrument-list-item]:min-h-[44px] [&_[data-order-list]]:!w-full`}>
+          <section aria-label="Order list" className="h-2/5 min-h-0 flex flex-col border-b border-dark-border">
+            <h2 className="shrink-0 px-3 py-2 text-[11px] font-normal text-text-secondary">Order list</h2>
+            <div className="flex-1 min-h-0"><PatternOrderSidebar /></div>
+          </section>
+          <section aria-label="Instruments" className="flex-1 min-h-0 flex flex-col">
+            <h2 className="shrink-0 px-3 py-2 text-[11px] font-normal text-text-secondary">Instruments</h2>
+            <div className="flex-1 min-h-0 overflow-hidden">{instrumentList}</div>
+          </section>
+        </aside>
       )}
 
       {/* Dialogs */}

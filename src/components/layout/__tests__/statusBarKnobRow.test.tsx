@@ -155,3 +155,32 @@ describe('the knob row while the song plays', () => {
     expect(getManualOverrideManager().isOverridden('tb303.cutoff', 1)).toBe(false);
   });
 });
+
+/** Owner 2026-12-26, phone 393 wide: eight knobs in one row lay over each other, their labels ran together, the page buttons were 22 px. */
+describe('the knob row on a phone', () => {
+  it('is four knobs by two between 44 px page buttons, and each label stays in its own cell', async () => {
+    useUIStore.setState({ activeView: 'tracker' });
+    useInstrumentStore.setState({ instruments: [{ id: 1, name: 's', synthType: 'Sampler', volume: -10, effects: [] }] as never, currentInstrumentId: 1 });
+    useAudioStore.setState({ masterEffects: [effect('a', 'Compressor', 100), effect('c', 'FeedbackDelay', 45)] as never });
+    useMIDIStore.setState({ showKnobBar: true, nksActiveSynthType: 'Sampler',
+      nksKnobAssignments: [{ cc: 70, param: 'sampler.attack', label: 'Attack' }, { cc: 71, param: 'sampler.release', label: 'Release' },
+        { cc: 74, param: 'sampler.decay', label: 'Decay' }, { cc: 75, param: 'sampler.sustain', label: 'Sustain' }] } as never);
+    const row = render(<StatusBar />).container.querySelector('[data-knob-row]')!;
+    const classes = (el: Element) => el.className.split(/\s+/);
+
+    const knobs = row.querySelector('.knob-container')!.parentElement!;
+    expect(classes(knobs)).toEqual(expect.arrayContaining(['grid-cols-4', 'sm:grid-cols-8']));
+    for (const title of ['Previous page', 'Next page']) {
+      expect(classes(row.querySelector(`button[title="${title}"]`)!)).toEqual(expect.arrayContaining(['min-w-[44px]', 'min-h-[44px]']));
+    }
+    // The page name is written as it is and carries the page count; capitals only from 640 px, as before.
+    const name = [...row.children].find((el) => /1\/2/.test(el.textContent ?? '') && !el.querySelector('button'))!;
+    expect(classes(name)).not.toContain('uppercase');
+    expect(classes(name)).toContain('truncate');
+
+    // The knob sets its width inline (max-content, at least 60 px): only this rule keeps it inside a 4-column cell.
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync(`${process.cwd()}/src/index.css`, 'utf8');
+    expect(css).toMatch(/@media \(max-width: 639px\) \{[^@]*\[data-knob-row\] \.knob-container \{\s*width: 100% !important;\s*min-width: 0 !important;[^@]*\[data-knob-row\] \.knob-label \{[^}]*text-overflow: ellipsis;/);
+  });
+});

@@ -27,6 +27,7 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
+import { isTouchTablet } from '@hooks/useBreakpoint';
 import { useMobilePanelStore } from '@stores/useMobilePanelStore';
 import { BottomSheet } from '@components/ui/BottomSheet';
 import { DockedPanel } from '@components/layout/dock/DockHost';
@@ -42,6 +43,8 @@ export interface ResponsivePanelProps {
   /** Full English words: the disclosure label, button label and sheet title. */
   title: string;
   phone: PhoneBehaviour;
+  /** The same choice on a touch tablet. Left out: the tablet gets the desktop panel. */
+  tablet?: PhoneBehaviour;
   /** `collapse` only: start expanded. Default closed, which is the point. */
   defaultExpanded?: boolean;
   /** `sheet` only: position in the panel bar. */
@@ -57,13 +60,16 @@ export const ResponsivePanel: React.FC<ResponsivePanelProps> = ({
   id,
   title,
   phone,
+  tablet,
   defaultExpanded = false,
   order = 0,
   onClose,
   homeSlot,
   children,
 }) => {
-  const { isPhone } = useResponsiveSafe();
+  const responsive = useResponsiveSafe();
+  // undefined = the desktop panel, docking included.
+  const touch = responsive.isPhone ? phone : isTouchTablet(responsive) ? tablet : undefined;
   const dockHost = useDockHost();
   const dockHidden = useDockLayoutStore((s) => (dockHost && isDockPanelId(id) ? s.layouts[dockHost.view]?.hidden[id] === true : false));
   const [expanded, setExpanded] = useState(defaultExpanded);
@@ -73,7 +79,7 @@ export const ResponsivePanel: React.FC<ResponsivePanelProps> = ({
 
   // Register only while this really is a sheet, so the bar never offers a
   // button for a panel that is currently rendered inline.
-  const isSheet = isPhone && phone === 'sheet';
+  const isSheet = touch === 'sheet';
   useEffect(() => {
     if (!isSheet) return;
     const { registerPanel, unregisterPanel } = useMobilePanelStore.getState();
@@ -82,26 +88,26 @@ export const ResponsivePanel: React.FC<ResponsivePanelProps> = ({
   }, [isSheet, id, title, order]);
 
   // Desktop docking: a phone ignores placements (plan section 3, "Phone").
-  if (!isPhone && dockHost && isDockPanelId(id) && DOCK_PANELS[id].view === dockHost.view) {
+  if (touch === undefined && dockHost && isDockPanelId(id) && DOCK_PANELS[id].view === dockHost.view) {
     if (dockHidden) return null;
     return <DockedPanel id={id} host={dockHost} onClose={onClose} homeSlot={homeSlot}>{children}</DockedPanel>;
   }
 
-  if (!isPhone || phone === 'keep') return <>{children}</>;
+  if (touch === undefined || touch === 'keep') return <>{children}</>;
 
-  if (phone === 'hide') return null;
+  if (touch === 'hide') return null;
 
-  if (phone === 'collapse') {
+  if (touch === 'collapse') {
     return (
       <div className="flex-shrink-0 border-b border-dark-border">
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="w-full flex items-center gap-1 px-2 py-1.5 bg-dark-bgSecondary text-text-secondary hover:bg-dark-bgHover"
+          className="w-full min-h-[44px] flex items-center gap-1 px-2 py-1.5 bg-dark-bgSecondary text-text-secondary hover:bg-dark-bgHover"
           aria-expanded={expanded}
         >
           {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-          <span className="text-[10px] font-mono uppercase tracking-wide">{title}</span>
+          <span className="text-[11px]">{title}</span>
         </button>
         {expanded && <div className="max-h-[40vh] overflow-auto">{children}</div>}
       </div>

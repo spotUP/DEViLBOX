@@ -6,7 +6,7 @@ import { MobileTransportBar } from '../MobileTransportBar';
 /** Owner, 2026-12-23: "Mobile devilbox can only play pattern not song". The store loops the pattern until told otherwise. */
 vi.mock('tone', async (original) => ({ ...(await original<object>()), start: vi.fn(async () => {}) }));
 
-const bar = () => render(<MobileTransportBar mobileChannel={0} onChannelPrev={() => {}} onChannelNext={() => {}} maxChannels={4} />);
+const bar = () => render(<MobileTransportBar />);
 
 afterEach(cleanup);
 

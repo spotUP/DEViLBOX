@@ -16,6 +16,8 @@ export interface MobilePanelEntry {
   title: string;
   /** Order in the bar; lower first. Ties fall back to registration order. */
   order: number;
+  /** A panel that opens in place, not in a sheet (the Dub Deck): the button runs this instead. */
+  onPress?: () => void;
 }
 
 interface MobilePanelState {
