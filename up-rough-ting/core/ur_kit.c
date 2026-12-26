@@ -3,6 +3,7 @@
  * the instrument of its voice. The core then does all sound work. */
 #include <string.h>
 
+#include "ur_curves.h"
 #include "ur_kit.h"
 
 /* hy_core.s: its jump table, the song header, and the first word of a voice record (0 = silent) */
@@ -11,9 +12,10 @@ enum { EFFECTS = 0x40, TRACKS = 0x60, INSTRUMENTS = 0x70, PATCHES = 0x190, SONG_
 #define INSTRUMENT_SIZE 24
 #define VOICE_RECORDS 0x834u
 #define VOICE_SIZE 332u
+#define VOICE_VOLUME 132u /* hv_volume: a second factor on the volume byte, 64 = 1; a note on sets it to 64 */
 #define MASTER_LEVEL (0x80 + 16)
 #define BASE_NOTE 49 /* every sound plays at this note; its pitch is all in transpose and fine */
-enum { P_VOLUME, P_PAN, P_TRANSPOSE, P_FINE, P_ATTACK = 8, P_SUSTAIN = 10, P_RELEASE = 11, P_SWITCHES = 12, P_BASE = 13 };
+enum { P_VOLUME, P_PAN, P_TRANSPOSE, P_FINE, P_ATTACK = 8, P_DECAY, P_SUSTAIN = 10, P_RELEASE = 11, P_SWITCHES = 12, P_BASE = 13 };
 
 typedef struct { int low, high, start; } range;
 #define RANGE(block, name, low, high, start) {low, high, start},
@@ -38,23 +40,51 @@ static int *values(ur_kit *k, int block, int index, int id, const range **r) {
   return 0;
 }
 
-/* What the controls make of a voice, as patch bytes of the core's sample voice. */
-static void make_patch(const ur_kit *k, const ur_voice *v, ur_u8 *patch) {
+/* Pan of a voice, -128 to 128. */
+static int pan_of(const ur_kit *k, const ur_voice *v) {
+  return limit(k->pad[v->pad][UR_PAD_PAN] * 8 + k->group[v->pad / 12][UR_GROUP_PAN], -128, 128);
+}
+
+/* How loud a voice is; 8192 = the sound as it is. The curves of level, velocity and pan are measured, see ur_curves.h. */
+static int gain_of(const ur_kit *k, const ur_voice *v) {
+  const int *g = k->group[v->pad / 12];
+  const ur_u32 fader = (ur_u32)(g[UR_GROUP_LEVEL] * g[UR_GROUP_LEVEL]); /* as the box: (value / full) ^ 2 */
+  const ur_u32 velocity = (32768u * (ur_u32)(255 - g[UR_GROUP_VELOCITY]) + (ur_u32)ur_velocity_curve[v->velocity] * (ur_u32)g[UR_GROUP_VELOCITY]) / 255;
+  /* The core's pan only takes away from the far side, and at 8 of 16 that is the measured 6 dB between the sides. The near
+   * side: 1.2 dB up there (measured), 3 dB up at the end (constant power). 256 = 1. */
+  const int side = pan_of(k, v), way = side < 0 ? -side : side;
+  const int near = way <= 64 ? 256 + way * 38 / 64 : 294 + (way - 64) * 68 / 64;
+  ur_u32 gain = (ur_level_curve[k->pad[v->pad][UR_PAD_AMPLITUDE]] * velocity + 16384) >> 15;
+  if (v->silent) return 0;
+  gain = (gain * fader + 32512) / 65025;
+  return (int)((gain * (ur_u32)near + 256) >> 9);
+}
+
+/* What the controls make of a voice, as patch bytes of the core's sample voice; gives the word for VOICE_VOLUME. The volume
+ * byte alone has steps of 1/128, too coarse for the low levels, so the two share the gain. */
+static int make_patch(const ur_kit *k, const ur_voice *v, ur_u8 *patch) {
   const int *p = k->pad[v->pad], *g = k->group[v->pad / 12];
-  const int velocity = 127 * (255 - g[UR_GROUP_VELOCITY]) + v->velocity * g[UR_GROUP_VELOCITY]; /* to 127 * 255 */
   const int cents = p[UR_PAD_PITCH] + g[UR_GROUP_PITCH] + g[UR_GROUP_TUNE] + (v->note - p[UR_PAD_ROOT_NOTE]) * 100;
   const int pitch = cents * 64 / 100 + 128 * 64; /* 1/64 semitones, positive */
-  int volume = p[UR_PAD_AMPLITUDE] * 128 / 100 * g[UR_GROUP_LEVEL] / 255 * velocity / (127 * 255);
+  const int gain = gain_of(k, v), release = limit(p[UR_PAD_RELEASE], 0, g[UR_GROUP_RELEASE]);
+  /* A one-shot falls from the note on (behind its attack), whatever the key does: decay to nothing. 255 plays through. */
+  const int falls = p[UR_PAD_PLAY_MODE] == UR_PLAY_ONESHOT && release < 255;
+  int volume, second = 1;
+  while (second < 128 && gain > second * 255) second *= 2;
+  if (second > 127) second = 127; /* the core's product is 16 bits */
+  volume = (gain + second / 2) / second;
   memset(patch, 0, UR_PATCH);
-  patch[P_VOLUME] = (ur_u8)(v->silent ? 0 : limit(volume, 0, 255)); /* 128 = the sample as it is, so 200 percent has room */
-  patch[P_PAN] = (ur_u8)limit(128 + p[UR_PAD_PAN] * 8 + g[UR_GROUP_PAN], 0, 255);
+  patch[P_VOLUME] = (ur_u8)limit(volume, 0, 255);
+  patch[P_PAN] = (ur_u8)limit(128 + pan_of(k, v), 0, 255);
   patch[P_TRANSPOSE] = (ur_u8)limit((pitch + 32) / 64 - 128, -128, 127);
   patch[P_FINE] = (ur_u8)((pitch + 32) % 64 - 32);
-  patch[P_ATTACK] = (ur_u8)limit(p[UR_PAD_ATTACK] + g[UR_GROUP_ATTACK], 0, 255);
-  patch[P_SUSTAIN] = 255;
-  patch[P_RELEASE] = (ur_u8)limit(p[UR_PAD_RELEASE], 0, g[UR_GROUP_RELEASE]);
+  patch[P_ATTACK] = ur_attack_curve[limit(p[UR_PAD_ATTACK] + g[UR_GROUP_ATTACK], 0, 255)];
+  patch[P_DECAY] = ur_release_curve[release];
+  patch[P_SUSTAIN] = falls ? 0 : 255;
+  patch[P_RELEASE] = ur_key_release_curve[release];
   patch[P_SWITCHES] = 1; /* between two samples a straight line */
   patch[P_BASE] = BASE_NOTE;
+  return second;
 }
 
 static int sounds_on(const ur_kit *k, int v) {
@@ -62,12 +92,14 @@ static int sounds_on(const ur_kit *k, int v) {
   return k->ram[at] | k->ram[at + 1];
 }
 
-/* Moves the controls of a voice that sounds. */
+static void second_volume(ur_kit *k, int v, int value) { w16(k, k->work + VOICE_RECORDS + (ur_u32)v * VOICE_SIZE + VOICE_VOLUME, (ur_u32)value); }
+
+/* Moves the controls of a voice that sounds. Sustain stays: a one-shot that plays through would stop with a click. */
 static void refresh(ur_kit *k, int v) {
-  static const ur_u8 moved[] = {P_VOLUME, P_PAN, P_TRANSPOSE, P_FINE, P_RELEASE};
+  static const ur_u8 moved[] = {P_VOLUME, P_PAN, P_TRANSPOSE, P_FINE, P_DECAY, P_RELEASE};
   ur_u8 patch[UR_PATCH];
   int i;
-  make_patch(k, k->voice + v, patch);
+  second_volume(k, v, make_patch(k, k->voice + v, patch));
   for (i = 0; i < (int)sizeof moved; i++) core(k, HY_SET_PARAM, v, moved[i], patch[moved[i]]);
 }
 
@@ -214,8 +246,9 @@ void ur_key_on(ur_kit *k, int pad, int note, int velocity) {
   w32(k, at + 8, s->at + start - k->base);
   w32(k, at + 12, length);
   if (mode == UR_PLAY_LOOP) w32(k, at + 20, length);
-  make_patch(k, voice, k->ram + k->base + PATCHES + v * UR_PATCH);
+  i = make_patch(k, voice, k->ram + k->base + PATCHES + v * UR_PATCH);
   core(k, HY_NOTE_ON, v, v + 1, BASE_NOTE);
+  second_volume(k, v, i);
 }
 
 void ur_key_off(ur_kit *k, int pad, int note) {
@@ -227,7 +260,8 @@ void ur_key_off(ur_kit *k, int pad, int note) {
   for (v = 0; v < UR_VOICES; v++)
     if (k->voice[v].held && k->voice[v].pad == pad && k->voice[v].note == note) {
       k->voice[v].held = 0;
-      if (sounds_on(k, v)) core(k, HY_NOTE_OFF, v, 0, 0);
+      /* release 255 plays through in every mode */
+      if (sounds_on(k, v) && (k->pad[pad][UR_PAD_RELEASE] < 255 || k->group[pad / 12][UR_GROUP_RELEASE] < 255)) core(k, HY_NOTE_OFF, v, 0, 0);
     }
 }
 

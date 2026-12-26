@@ -8,6 +8,11 @@ import type { TingPack, TingPackProject, TingPackSound } from './upRoughTingPack
 
 /** Pads in a group: lowest note first, dot 0 ENTER 1 2 3 4 5 6 7 8 9. */
 export const TING_GROUP_PADS = 12;
+/**
+ * The keys 7 8 9 4 5 6 1 2 3 dot 0 ENTER, as places in the group. A project file counts its pads in the same order: p01 is
+ * key 7, p10 the lowest pad. From Kevin Morrill, ep-series-sysex (MIT), docs/midi-reference.md; the files cannot prove it.
+ */
+export const TING_KEY_PLACES: readonly number[] = [9, 10, 11, 6, 7, 8, 3, 4, 5, 0, 1, 2];
 const MAX_SOUND = 999;
 
 export const tingParam = (block: UpRoughTingBlock, key: string): UpRoughTingParam | undefined =>
@@ -119,12 +124,13 @@ export function withTingSound(config: UpRoughTingConfig, pad: number, number: nu
 
 /**
  * A project of a .pak on the pads: each pad gets the sound the project names for it, with the sound's own settings, and the
- * other pads become empty. The file's p01 goes on the lowest pad of its group: which key the maker's box gives p01 is not known.
+ * other pads become empty.
  */
 export function withTingProject(config: UpRoughTingConfig, open: OpenTingPack, project: TingPackProject): UpRoughTingConfig {
   let next = config;
-  for (let pad = 0; pad < UP_ROUGH_TING_BLOCKS.pad; pad++) {
-    const own = project.pads.find((p) => p.pad === pad)?.sound;
+  for (let filePad = 0; filePad < UP_ROUGH_TING_BLOCKS.pad; filePad++) {
+    const own = project.pads.find((p) => p.pad === filePad)?.sound;
+    const key = filePad % TING_GROUP_PADS, pad = filePad - key + TING_KEY_PLACES[key];
     const at = own ? open.pack.sounds.findIndex((s) => s.number === own) : -1;
     next = withTingSound(next, pad, at >= 0 ? open.numbers[at] : 0, open);
   }

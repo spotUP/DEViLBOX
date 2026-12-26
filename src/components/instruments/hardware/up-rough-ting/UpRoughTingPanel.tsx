@@ -12,7 +12,7 @@ import { useUpRoughTingStore } from '@stores/useUpRoughTingStore';
 import { getToneEngine } from '@engine/ToneEngine';
 import { playSong, stopPlayback } from '@engine/keyboard/commands/transport';
 import {
-  listTingSounds, loadTingPack, numberTingPack, stepTingSound, tingParam, tingPosition, tingSoundOf, tingValue, TING_GROUP_PADS,
+  listTingSounds, loadTingPack, numberTingPack, stepTingSound, tingParam, tingPosition, tingSoundOf, tingValue, TING_GROUP_PADS, TING_KEY_PLACES,
   withTingPosition, withTingProject, withTingSound, withTingValue, type OpenTingPack,
 } from '@engine/upRoughTing/upRoughTingKit';
 import { openTingPack, type TingPackProject } from '@engine/upRoughTing/upRoughTingPacks';
@@ -27,9 +27,6 @@ import { TING_GROUPS, TING_MODES, TING_PAD_LABELS, UpRoughTingHardware, type Tin
 
 type Control = readonly [block: UpRoughTingBlock, key: string];
 type Page = readonly [x: Control, y?: Control];
-
-/** Front order 7 8 9 4 5 6 1 2 3 dot 0 ENTER to the place in the group, lowest note first. */
-const PAD_IN_GROUP = [9, 10, 11, 6, 7, 8, 3, 4, 5, 0, 1, 2] as const;
 
 const EFFECT_PAGES: readonly (Page | undefined)[] = [
   undefined,
@@ -129,7 +126,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
 
   const onPad = (front: number, down: boolean): void => {
     if (down) {
-      const next = group * TING_GROUP_PADS + PAD_IN_GROUP[front];
+      const next = group * TING_GROUP_PADS + TING_KEY_PLACES[front];
       choosePad(instrumentId, next);
       held.current.set(front, UP_ROUGH_TING_FIRST_NOTE + next);
       note(UP_ROUGH_TING_FIRST_NOTE + next, true);
@@ -224,7 +221,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       : x ? [mode === 'effect' && tingParam('master', 'effect')!.options![effect], `X ${say(x)}`, y && `Y ${say(y)}`, mode === 'sound' && 'Sound again: list'].filter(Boolean).join('  ')
         : `${TING_MODES[mode].label} has no function here: use the tracker`;
   const screen = [
-    `${TING_GROUPS[group]} ${TING_PAD_LABELS[PAD_IN_GROUP.indexOf((pad % TING_GROUP_PADS) as (typeof PAD_IN_GROUP)[number])]}  ${sound ? `${sound.number} ${sound.name}` : 'empty'}`,
+    `${TING_GROUPS[group]} ${TING_PAD_LABELS[TING_KEY_PLACES.indexOf(pad % TING_GROUP_PADS)]}  ${sound ? `${sound.number} ${sound.name}` : 'empty'}`,
     `${TING_MODES[mode].label}${pages && pages.length > 1 ? ` ${page + 1} of ${pages.length}` : ''}${keys ? '  Keys has no function yet' : ''}`,
     middle,
     choosingTarget ? 'Press a pad: what the fader moves' : `Fader ${say(fader)}`,
@@ -236,8 +233,8 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
         group={group} mode={mode} faderTarget={tingValue(config, 'group', group, 'faderTarget')} choosingTarget={choosingTarget}
         keys={keys} fine={fine} recording={recording} playing={playing}
         volume={position(['master', 'volume'])} x={position(x)} y={position(y)} fader={position(fader)} screen={screen}
-        litPads={PAD_IN_GROUP.flatMap((place, front) => (lit.includes(front) || (sounding[group] ?? 0) >> place & 1 ? [front] : []))}
-        chosenPad={PAD_IN_GROUP.indexOf((pad % TING_GROUP_PADS) as (typeof PAD_IN_GROUP)[number])}
+        litPads={TING_KEY_PLACES.flatMap((place, front) => (lit.includes(front) || (sounding[group] ?? 0) >> place & 1 ? [front] : []))}
+        chosenPad={TING_KEY_PLACES.indexOf(pad % TING_GROUP_PADS)}
         onGroup={(next) => choosePad(instrumentId, next * TING_GROUP_PADS + pad % TING_GROUP_PADS)}
         onMode={(next) => { if (next === 'sound' && mode === 'sound') setListed(config); setMode(next); setPage(0); setTold(''); }}
         onPad={onPad}

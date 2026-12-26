@@ -25,6 +25,12 @@ describe('Up Rough Ting plots', () => {
     expect(envelope.series[0].points[0]).toEqual([0, 0]);
     const slow = tingPlots({ pad: { 0: { sound: 1, attack: 200 } }, sounds }, 0, ['a'])[1];
     expect(slow.series[0].points[1][0]).toBeGreaterThan(envelope.series[0].points[1][0]);
+    // Oneshot falls from the note on, Key holds first, 255 and Loop do not fall
+    const shape = (pad: Record<string, number>) => tingPlots({ pad: { 0: pad } }, 0, ['a'])[1];
+    expect(shape({ release: 64 }).series[0].points).toHaveLength(3);
+    expect(shape({ release: 64, playMode: 1 }).series[0].points).toHaveLength(5);
+    expect([shape({}), shape({ release: 64, playMode: 3 })].map((p) => p.series[0].points.at(-1)![1])).toEqual([1, 1]);
+    expect(shape({ playMode: 1 }).readout).toMatch(/no fall$/);
     expect(tingPlots({}, 0, ['a'])[0].readout).toBe('No sound on this pad');
   });
 });

@@ -29,7 +29,7 @@ These are calls of the core (`ur_note_on`, `ur_pressure`, `ur_punch`), not store
 | # | Control | Box row | Config key, core target | Range, start value; unit | Editor control | Front control | MIDI route | Law | Step |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Group buttons A, B, C, D | 1 | choice of the editor and the front | 4 | Select "Group" | four buttons, lit when chosen | notes 36-47, 48-59, 60-71, 72-83 = A, B, C, D | exact | 1 |
-| 2 | Pads, twelve a group | 2, 21 | `ur_note_on`, `ur_note_off` | 48 pads, velocity 0 to 127 | pad grid | twelve pads: 7 8 9 / 4 5 6 / 1 2 3 / dot 0 ENTER, with their lights | notes 36 to 83 | exact; the note order inside a group is unknown, see below | 1 |
+| 2 | Pads, twelve a group | 2, 21 | `ur_note_on`, `ur_note_off` | 48 pads, velocity 0 to 127 | pad grid | twelve pads: 7 8 9 / 4 5 6 / 1 2 3 / dot 0 ENTER, with their lights | notes 36 to 83 | exact; the note order inside a group: p01 is key 7, nine above the lowest (Kevin Morrill, ep-series-sysex) | 1 |
 | 3 | Pad pressure | 2, 40c | `ur_pressure` | 0 to 255 | pressure bar on the pad in use | hold a pad: a ramp | aftertouch, channel or per key | own curve | 1 |
 | 4 | Loop pad on or muted | 27, 84 | `ur_note_on` of a pad in Loop mode | on, muted | pad light | pad light | the pad's note | exact: a press turns it over, the loop keeps its place. A note from the song starts the loop from its beginning and the note off stops it (`ur_song_on`). The light: `ur_sounding`, a line marks the chosen pad | 1 |
 | 5 | Knob X | 7 | the control that the page names | as that control | the control itself | knob X | the control's own route | exact | 1 |
@@ -58,14 +58,14 @@ Core block `UR_PAD`. The front and the MIDI route act on the chosen pad.
 | # | Control | Box row | Config key, core target | Range, start value; unit | Editor control | Front control | MIDI route | Law | Step |
 |---|---|---|---|---|---|---|---|---|---|
 | 23 | Sound | 24 | `pad.sound` | 0 to 999, 0; number, 0 = empty | Knob or select "Sound" | SOUND button, then the number on the pads; display | `upRoughTing.pad.sound` | exact | 1 |
-| 24 | Amplitude | 25 | `pad.amplitude` | 0 to 200, 100; percent | Knob or select "Amplitude" | knob X, Sound mode | `upRoughTing.pad.amplitude` | linear gain, 100 = 1 | 1 |
+| 24 | Amplitude | 25 | `pad.amplitude` | 0 to 200, 100; fader byte | Knob or select "Amplitude" | knob X, Sound mode | `upRoughTing.pad.amplitude` | measured on the EP-133: decibel fader, 100 = the sound as it is | 1 |
 | 25 | Pitch | 26 | `pad.pitch` | -1200 to 1200, 0; cents | Knob or select "Pitch" | knob Y, Sound mode | `upRoughTing.pad.pitch` | exact; box range -12 to 12 semitones | 1 |
 | 26 | Play Mode | 27 | `pad.playMode` | 0 to 3, 0; Oneshot, Key, Legato, Loop | Knob or select "Play Mode" | knob X, Sound Edit | `upRoughTing.pad.playMode` | exact | 1 |
-| 27 | Pan | 28 | `pad.pan` | -16 to 16, 0; left to right | Knob or select "Pan" | knob Y, Sound Edit | `upRoughTing.pad.pan` | constant power | 1 |
+| 27 | Pan | 28 | `pad.pan` | -16 to 16, 0; left to right | Knob or select "Pan" | knob Y, Sound Edit | `upRoughTing.pad.pan` | measured on the EP-133: constant power | 1 |
 | 28 | Trim Start | 29 | `pad.trimStart` | 0 to the sample length, 0; sample frames | Knob or select "Trim Start" | knob X, Trim page | `upRoughTing.pad.trimStart` | exact | 1 |
 | 29 | Trim Length | 30 | `pad.trimLength` | 0 to the sample length, 0; sample frames, 0 = to the end | Knob or select "Trim Length" | knob Y, Trim page | `upRoughTing.pad.trimLength` | exact | 1 |
-| 30 | Attack | 31 | `pad.attack` | 0 to 255, 0; byte | Knob or select "Attack" | knob X, Envelope page | `upRoughTing.pad.attack` | own: Hybrid time table, unit of the box unknown | 1 |
-| 31 | Release | 32 | `pad.release` | 0 to 255, 255; byte | Knob or select "Release" | knob Y, Envelope page | `upRoughTing.pad.release` | own: Hybrid time table, unit of the box unknown | 1 |
+| 30 | Attack | 31 | `pad.attack` | 0 to 255, 0; byte | Knob or select "Attack" | knob X, Envelope page | `upRoughTing.pad.attack` | measured on the EP-133 at 0, 64, 160 | 1 |
+| 31 | Release | 32 | `pad.release` | 0 to 255, 255; byte | Knob or select "Release" | knob Y, Envelope page | `upRoughTing.pad.release` | measured on the EP-133: Oneshot from the note on, Key and Legato from the note off, 255 plays through; at most 10 s | 1 |
 | 32 | Time Mode | 33 | `pad.timeMode` | 0 to 3, 0; Off, Tempo, Bars, Reverse | Knob or select "Time Mode" | knob X, Time page | `upRoughTing.pad.timeMode` | by pitch or slices, never stretch | 1 |
 | 33 | Sample Tempo | 34 | `pad.sampleTempo` | 6000 to 18000, 12000; hundredths of BPM | Knob or select "Sample Tempo" | knob Y, Time page (Tempo) | `upRoughTing.pad.sampleTempo` | exact | 1 |
 | 34 | Bars | 34 | `pad.bars` | 1 to 16, 1; bars | Knob or select "Bars" | knob Y, Time page (Bars) | `upRoughTing.pad.bars` | range is ours, the box states none | 1 |
@@ -82,7 +82,7 @@ Core block `UR_GROUP`. One fader on the front; the box prints LEVEL PITCH TIME L
 
 | # | Control | Box row | Config key, core target | Range, start value; unit | Editor control | Front control | MIDI route | Law | Step |
 |---|---|---|---|---|---|---|---|---|---|
-| 41 | Level | 41 | `group.level` | 0 to 255, 255; byte | Knob or select "Level" | fader, target Level | `upRoughTing.group.level` | own | 1 |
+| 41 | Level | 41 | `group.level` | 0 to 255, 255; byte | Knob or select "Level" | fader, target Level | `upRoughTing.group.level` | squared, as the value of a project file | 1 |
 | 42 | Pitch | 42 | `group.pitch` | -1200 to 1200, 0; cents | Knob or select "Pitch" | fader, target Pitch | `upRoughTing.group.pitch` | own: smooth; range of the box unknown | 1 |
 | 43 | Time | 43 | `group.time` | 0 to 255, 255; byte, share of the sample length | Knob or select "Time" | fader, target Time | `upRoughTing.group.time` | own: shortens the sounds; what the box changes is unknown | 1 |
 | 44 | Low Pass | 44 | `group.lowPass` | 0 to 255, 255; byte, cutoff | Knob or select "Low Pass" | fader, target Low Pass | `upRoughTing.group.lowPass` | own: one pole pair, no resonance | 1 |
@@ -92,7 +92,7 @@ Core block `UR_GROUP`. One fader on the front; the box prints LEVEL PITCH TIME L
 | 48 | Release | 48 | `group.release` | 0 to 255, 255; byte, cap on the pad | Knob or select "Release" | fader, target Release | `upRoughTing.group.release` | own | 1 |
 | 49 | Pan | 49 | `group.pan` | -128 to 127, 0; added to the pad | Knob or select "Pan" | fader, target Pan | `upRoughTing.group.pan` | own | 1 |
 | 50 | Tune | 50 | `group.tune` | -100 to 100, 0; cents | Knob or select "Tune" | fader, target Tune | `upRoughTing.group.tune` | own: the fine part of Pitch | 1 |
-| 51 | Velocity | 51 | `group.velocity` | 0 to 255, 255; byte, how much velocity counts | Knob or select "Velocity" | fader, target Velocity | `upRoughTing.group.velocity` | own: to level | 1 |
+| 51 | Velocity | 51 | `group.velocity` | 0 to 255, 255; byte, how much velocity counts | Knob or select "Velocity" | fader, target Velocity | `upRoughTing.group.velocity` | own: from no effect to the curve measured on the EP-133 | 1 |
 | 52 | Modulation | 52 | `group.modulation` | 0 to 255, 0; byte, vibrato depth | Knob or select "Modulation" | fader, target Modulation | `upRoughTing.group.modulation` | own: vibrato, as controller 1 | 1 |
 | 53 | Fader Target | 5, 6 | `group.faderTarget` | 0 to 11, 0; the twelve above, in that order | Knob or select "Fader Target" | FADER button + pad | `upRoughTing.group.faderTarget` | exact | 1 |
 
@@ -273,5 +273,5 @@ Core block `UR_VOICE`. Values are the numbers of the pack file times 10000. The 
 
 - Nine of the twelve punch effects, and what pressure does in the other three.
 - Defaults of parameters that a pack leaves out; units of DELAY and REVERB `time`, LFO `speed` and `phase`; `cutoff` in Hz.
-- Units of the box's attack and release; what its fader target TIME changes.
+- What the box's fader target TIME changes. The pad curves are in `up-rough-ting/README.md`; that the EP-40 has those of the EP-133 is an assumption.
 - Layout of the binary project files in a .pak.

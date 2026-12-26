@@ -2,11 +2,12 @@
  * upRoughTingCurves.ts - the plots of the chosen pad of Up Rough Ting: its sound with the trim, and its attack and release.
  * Laws: up-rough-ting/core/ur_kit.c. ur_key_on: the trim (a length of 0, or one past the end, runs to the end). make_patch:
  * attack = pad + group, release = the pad's up to the group's, sustain full. The envelope is the Hybrid core's at the kit's
- * Paula period (ur_init writes 124): hybridEnvelope.
+ * Paula period (ur_init writes 124): hybridEnvelope, with the time bytes of upRoughTingTables.ts.
  */
 import { base64ToBytes } from '@/lib/persistence/typedJson';
 import { tingSoundOf, tingValue, TING_GROUP_PADS } from '@/engine/upRoughTing/upRoughTingKit';
 import type { UpRoughTingConfig } from '@/engine/upRoughTing/upRoughTingParams';
+import { TING_ATTACK, TING_KEY_RELEASE, TING_RELEASE } from '@/engine/upRoughTing/upRoughTingTables';
 import { hybridEnvelope, hybridSamplePlot, type HybridPlot } from './amigaHybridCurves';
 
 const PERIOD = 124;
@@ -18,7 +19,7 @@ export function tingTrim(config: UpRoughTingConfig, pad: number, frames: number)
   return [start, !length || length > frames - start ? frames : start + length];
 }
 
-/** Attack and release as the core gets them, 0 to 255. */
+/** Attack and release of the pad with its group, 0 to 255. */
 export function tingEnvelope(config: UpRoughTingConfig, pad: number): { attack: number; release: number } {
   const group = Math.floor(pad / TING_GROUP_PADS);
   return {
@@ -43,7 +44,11 @@ export function tingPlots(config: UpRoughTingConfig, pad: number, colors: readon
   const wave = hybridSamplePlot({ data, rate, loopStart: 0, loopLength: 0 }, first);
   const [from, to] = tingTrim(config, pad, data.length);
   const { attack, release } = tingEnvelope(config, pad);
-  const shape = hybridEnvelope(attack, 0, 255, release, PERIOD);
+  // Oneshot falls from the note on; Key and Legato from the note off; Loop has no release, and 255 plays through
+  const mode = tingValue(config, 'pad', pad, 'playMode'), falls = release < 255 && mode < 3;
+  const whole = hybridEnvelope(TING_ATTACK[attack], 0, 255, (mode ? TING_KEY_RELEASE : TING_RELEASE)[release], PERIOD);
+  const down = whole[4][0] - whole[3][0], up = whole[1][0];
+  const shape = !falls ? whole.slice(0, 4) : mode ? whole : [...whole.slice(0, 2), [up + down, 0] as [number, number]];
   return [
     {
       curve: { ...wave.curve, label: 'Sound And Trim' },
@@ -51,9 +56,9 @@ export function tingPlots(config: UpRoughTingConfig, pad: number, colors: readon
       readout: sound ? `${(from / rate).toFixed(3)} s to ${(to / rate).toFixed(3)} s of ${(data.length / rate).toFixed(3)} s` : 'No sound on this pad',
     },
     {
-      curve: { ...wave.curve, label: 'Attack And Release', xDomain: [0, shape[4][0]], yDomain: [0, 1.05] },
+      curve: { ...wave.curve, label: 'Attack And Release', xDomain: [0, shape[shape.length - 1][0]], yDomain: [0, 1.05] },
       series: [{ points: shape, color: first, fill: true }],
-      readout: `${(shape[1][0] * 1000).toFixed(0)} ms up, ${((shape[4][0] - shape[3][0]) * 1000).toFixed(0)} ms down`,
+      readout: `${(up * 1000).toFixed(0)} ms up, ${falls ? `${(down * 1000).toFixed(0)} ms down` : 'no fall'}`,
     },
   ];
 }

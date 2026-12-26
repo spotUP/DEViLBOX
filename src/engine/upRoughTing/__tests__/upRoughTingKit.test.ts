@@ -49,10 +49,11 @@ describe('Up Rough Ting kit', () => {
   it('opens a project: each pad gets the sound the project names with its own settings, the other pads become empty', () => {
     const before = withTingValue(withTingValue({}, 'pad', 5, 'sound', 500), 'pad', 5, 'pan', 3);
     const open = numberTingPack(before, pack([{ number: 824, mode: 'loop', tempo: 85 }, { number: 48 }, { number: 9 }]));
-    const config = withTingProject(before, open, { name: 'P01', other: 1, pads: [{ pad: 0, sound: 824 }, { pad: 18, sound: 48 }] });
-    expect([0, 5, 18].map((p) => tingValue(config, 'pad', p, 'sound'))).toEqual([824, 0, 48]);
-    expect(tingValue(config, 'pad', 0, 'playMode')).toBe(3);
-    expect(tingValue(config, 'pad', 0, 'sampleTempo')).toBe(8500);
+    const config = withTingProject(before, open, { name: 'P01', other: 1, pads: [{ pad: 0, sound: 824 }, { pad: 21, sound: 48 }] });
+    // a p01 is key 7, nine above the lowest pad; b p10 is the lowest pad of its group
+    expect([0, 5, 9, 12, 21].map((p) => tingValue(config, 'pad', p, 'sound'))).toEqual([0, 0, 824, 48, 0]);
+    expect(tingValue(config, 'pad', 9, 'playMode')).toBe(3);
+    expect(tingValue(config, 'pad', 9, 'sampleTempo')).toBe(8500);
     expect(tingValue(config, 'pad', 5, 'pan')).toBe(3); // what the user turned stays
     expect(config.sounds?.map((s) => s.number)).toEqual([824, 48]);
   });

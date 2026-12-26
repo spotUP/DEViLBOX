@@ -27,12 +27,31 @@ Shared source, never copied, and nothing in `amiga-hybrid/` changes:
   `hy_note_on`; a moved control reaches a sounding voice through `hy_set_param`. The Hybrid gives its sample voice now, and
   its subtractive voice, filters, sends, delay, reverb, chorus and compressor when the kit uses them.
 - Trim is the address and length in the instrument entry. Reverse is a turned copy of the sample. Samples are 8 bit there.
-- Group level, pan, pitch, attack, release, velocity and vibrato are sums in the control layer, written to the voice.
+- Group level, pan, pitch, attack, release, velocity and vibrato are worked out in the control layer, written to the voice.
 - Missing in the Hybrid, so new loops in `ur_mix.s`: low cut and high cut together per group, drive, filter, phaser and
   compressor as the main effect, stutter, octave down, bit crush, and in step two ring, single sideband and pitch.
   They need a slice loop of our own (`ur_mix_block`, a sibling of `hy_mix_block` that calls the same routines), with one
   stereo bus per group in front of the main bus.
 - Mix rate: Paula period 124, 28604 Hz, blocks of 572 samples, slices of 32.
+
+## Pad curves
+
+`core/ur_curves.h` and `src/engine/upRoughTing/upRoughTingTables.ts` are written by `tools/up-rough-ting-tables.py`, which names
+the measured points; what lies between them is interpolated. The points are Kevin Morrill's, ep-series-sysex (MIT),
+`docs/measured-curves.md`, measured on an EP-133. **That the EP-40 has the same curves is an assumption.**
+
+| Control | Law | Limit here |
+|---|---|---|
+| Amplitude | decibel fader: 10 = -47, 60 = -18, 100 = -6, 200 = -0.5; our 0 dB is 100 | below 10 the slope goes on, not measured |
+| Velocity | 8 = -21.2 dB, 64 = -4.5, 127 = 0; group Velocity mixes from no effect (0) to the whole curve (255) | the mix is ours |
+| Group Level | (value / 255) ^ 2, as (value / 32767) ^ 2 of a project file | the box falls faster under about 15 percent, not done |
+| Pan | constant power: 8 = 1.2 dB up near, 4.8 down far; 16 = far side silent | 3 dB up near at 16 is the law, not a measurement |
+| Attack | 10 to 90 percent: 0 = 2 ms, 64 = 12, 160 = 61 | steps of 1.12 ms; the measured 255 = 73 ms is not used, its sample was too short: ours goes on to about 147 ms |
+| Release, Oneshot | (value / 70) ^ 2 seconds from the note on, 0 = 20 ms, 255 = plays through | the Hybrid's slowest fade is 10 s: 222 to 254 are alike |
+| Release, Key and Legato | from the note off; 64 = 145 ms, 255 = plays through | one measured point; the shape is that of Oneshot |
+
+The volume byte is too coarse for the low levels, so `ur_kit.c` shares the gain between it and `hv_volume` in the voice record.
+`hy_core.s` is not changed.
 
 ## Calls
 

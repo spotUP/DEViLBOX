@@ -73,7 +73,7 @@ export interface TingPackSound {
 export interface TingPackProject {
   name: string;
   other: number;
-  /** `pad` 0 to 47: group a first, the file's p01 first. `sound` is the sound number of the pack. */
+  /** `pad` 0 to 47: group a first, the file's p01 first (TING_KEY_PLACES gives its key). `sound` is the sound number of the pack. */
   pads: { pad: number; sound: number }[];
 }
 export interface TingPack {
