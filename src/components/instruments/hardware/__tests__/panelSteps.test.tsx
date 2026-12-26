@@ -6,10 +6,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, cleanup, fireEvent, act, waitFor } from '@testing-library/react';
 
 const played: string[] = [];
+const released: string[] = [];
 vi.mock('@engine/ToneEngine', () => ({
   getToneEngine: () => new Proxy({
     ensureInstrumentReady: () => Promise.resolve(),
     triggerNoteAttack: (_id: number, note: string) => { played.push(note); },
+    triggerNoteRelease: (_id: number, note: string) => { released.push(note); },
   }, { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : () => undefined) }),
 }));
 
@@ -138,6 +140,20 @@ describe('the channel of a new voice', () => {
 });
 
 describe('303 step keys', () => {
+  it('a piano key plays its note while held and releases it, with or without a chosen step', async () => {
+    const { getByRole } = render(<AcidStepRow instrumentId={ID} unit />);
+    const key = getByRole('button', { name: 'Note D' });
+    played.length = 0;
+    released.length = 0;
+    fireEvent.pointerDown(key);
+    await waitFor(() => expect(played).toEqual(['D2']));
+    expect(key.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.pointerUp(key);
+    expect(released).toEqual(['D2']);
+    // Playing wrote nothing: only a click with a chosen step in Pitch Mode writes.
+    expect(notes()).toEqual([]);
+  });
+
   it('a chosen step takes pitch, accent, slide, an octave and a rest, all in the pattern', () => {
     const { getByRole } = render(<AcidStepRow instrumentId={ID} />);
     const click = (name: string | RegExp) => fireEvent.click(getByRole('button', { name }));

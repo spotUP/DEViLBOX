@@ -355,3 +355,32 @@ export const Db303Switch: React.FC<{ label: string; value: boolean; onChange: (v
     <span className="db303-led" /><span className="db303-key" />
   </div>
 );
+
+/**
+ * A slide switch as a face for the shared Knob (the waveform switch of the drawn TB-303 unit): a dark slot with a
+ * chrome cap that travels up with the value, the sawtooth printed at the low end and the square wave at the high end.
+ * The Knob stays the pointer, keyboard and MIDI target, as with the drawn knob faces.
+ */
+const slideFace = (): KnobFace => ({ px, norm, writer }) => {
+  const cap = useRef<SVGGElement>(null);
+  const travel = px - 22;
+  useLayoutEffect(() => {
+    writer.current = (next) => cap.current?.setAttribute('transform', `translate(0 ${(1 - next) * travel})`);
+    return () => { writer.current = null; };
+  }, [writer, travel]);
+  const x = px / 2;
+  return (
+    <svg className="db303-face" aria-hidden="true" width={px} height={px} viewBox={`0 0 ${px} ${px}`} style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible', pointerEvents: 'none' }}>
+      <path d={`M${x - 27} ${px - 5}v-8l8 8v-8`} fill="none" stroke={INK} strokeWidth={1.3} />
+      <path d={`M${x - 28} 13h3v-8h5v8h3`} fill="none" stroke={INK} strokeWidth={1.3} />
+      <rect x={x - 10} y={1} width={20} height={px - 2} rx={2.5} fill="url(#db303-cap)" stroke="#77787a" strokeWidth={0.5} />
+      <rect x={x - 7} y={3} width={14} height={px - 6} rx={1.5} fill="#161618" />
+      <g ref={cap} transform={`translate(0 ${(1 - norm) * travel})`}>
+        <rect x={x - 6} y={4} width={12} height={14} rx={1} fill="#dedee1" stroke="#fff" strokeOpacity={0.9} strokeWidth={0.7} />
+        <line x1={x - 4} x2={x + 4} y1={11} y2={11} stroke="#1c1c1e" strokeWidth={1.4} />
+      </g>
+    </svg>
+  );
+};
+/** Made as the drawn knob faces are (a face writes the Knob's `writer` ref, which is its contract). */
+export const Db303SlideFace = slideFace();

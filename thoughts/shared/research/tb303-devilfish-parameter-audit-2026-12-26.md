@@ -184,3 +184,36 @@ The only differing pixels are the live scope trace and the random tip line (3390
 - Proportion: the real unit is about 2:1 (300 x 148 mm); the panel is 1440 x 560 (2.6:1) to fit the editor room.
 
 Controls exposed: 75 of 75 (test `tb303DevilFishPanelLosesNothing`).
+
+## Round 3 (2026-12-26): the unit, not a rack plug-in
+
+Brief: `thoughts/spot/briefs/tb303-panel-round3-2026-12-26.md`. Reference: the owner's Devil Fish and TD-3-MO photos and the Wikimedia "TB303 Front View" photo (300 x 148 mm, about 2:1).
+
+### What changed, per point of the brief
+
+1. Key section: a 13-key keyboard C to C in piano order (light keys full height, dark keys on a black field in the upper row), each key a print, a red lamp and a chrome key. Left of it Pitch Mode and Run / Stop, right of it Page Back / Page Forward, Rest, Back, Octave Down / Up, Accent, Slide, Next, then the 16 step keys with a number block, the note print and a red lamp that is lit while the step holds a note. The keys play through `usePanelKeys` (held key lights its lamp) and, with a chosen step in Pitch Mode, write the note as before.
+2. Middle band: Tempo (large knob, writes the song tempo through `useTransportStore.setBPM`), Waveform as a slide switch (`Db303SlideFace`, a face for the shared Knob, so the value and MIDI route are the same control), a Mode group of slim keys in the place of the unit's two selectors.
+3. Proportion: drawn at 1200 x 600 (2:1), capped at that width, zoomed by PanelFill.
+4. The six knobs of the 303 stand alone as the large knob row. Every added control stands on one framed "Devil Fish" plate in the middle band, where the unit has its name plate, as on the Devil Fish photos.
+5. Dead areas: the scope is a small window right of the knob row; the key section always holds the keyboard until a mode key asks for a page; no gap between Accent and Level (Level is in the middle band as on the unit); no hole right of the keyboard.
+6. Look: lighter neutral silver in the one case table, no dark frame, slim mode keys with the paint of the Silver themes' tab row, red step lamps, the red logo square with the lightning icon, all prints dark at one size.
+7. Print: one size (11 px) for every legend, value and the tip line; knob legends sit in one box two lines high so neighbours stand level; the tip line has its own full-width row under the keys.
+
+### Where the other controls went
+
+First view: 6 classic knobs, 2 wide range switches, Tempo, Waveform, Level, 12 Devil Fish plate controls, Engine and Preset windows, the keyboard. The remaining controls are on the five pages (Mode keys OSC, MOJO, LFO, DEVILFISH, FX); a page replaces the keyboard in the key section, the KEYBOARD key brings it back. 75 of 75 controls exposed (test `tb303DevilFishPanelLosesNothing`).
+
+### 303 functions left out (no counterpart in the app, so not drawn)
+
+Track / Pattern Group selector, Mode selector (track or pattern, write or play), Pattern Clear, D.C., Bar Reset, Function / Normal Mode, Time Mode entry, Tap, pattern section A / B, the back panel jacks. Pitch Mode is kept with a real job: on, a key writes its note to the chosen step; off, a key only plays. Back and Next choose the previous and the next step.
+
+### What still differs from a real 303
+
+- The unit prints TB-303 and Roland lettering; the plate says DB-303 with the app's logo square.
+- The unit has no scope window, no display windows and no Wide Cutoff / Wide Envelope Modulation switches in the top band.
+- The mode keys are six slim keys, not two rotary selectors; the Devil Fish plate holds 12 controls in two rows where the real modification spreads them over the case.
+- The step keys are a second row under the keyboard; the unit uses the 13 keys plus three more for the 16 steps.
+- The Oscillator page has 3 knobs: the key section is mostly empty on that page.
+- Run / Stop, Accent, Slide and Octave keys sit in a regular grid, not in the unit's Time Mode block with its printed arrows.
+
+Silver themes: `JC303StyledKnobPanel` and the silver style sheet are untouched; `Db303SilverLook.tsx` only gained `Db303SlideFace`.
