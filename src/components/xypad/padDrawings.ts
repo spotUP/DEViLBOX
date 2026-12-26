@@ -496,6 +496,44 @@ const lfoSweep: PadDrawing = (g, w, h, v, p) => {
   wave(g, w, h, (u) => middle + 0.55 * padLfoAt(shape, lengths * u));
 };
 
+/** How far along one of its axes a program stands, 0..1. */
+const reach = (p: PadProgram, param: string, v: Values): number => {
+  const axis = p.x.param === param ? p.x : p.y;
+  return axis.beats ? (axis.beats.indexOf(v[param]) + 0.5) / axis.beats.length : along(p, param, v[param]);
+};
+
+/**
+ * A program on the sample banks: the recorded piece as sixteen bars. Bright up to where X stands
+ * (the end point, the roll, the bank), their height what Y gives.
+ */
+const bank: PadDrawing = (g, w, h, v, p) => {
+  const fx = reach(p, p.x.param, v);
+  const fy = reach(p, p.y.param, v);
+  const bar = w / 16;
+  for (let i = 0; i < 16; i++) {
+    const tall = Math.max(2, (0.3 + 0.7 * scatter(i + 3)) * (h - 1) * (0.3 + 0.7 * fy));
+    faded(g, (i + 0.5) / 16 <= fx ? 1 : 0.3, () => g.fillRect(i * bar, h - tall, Math.max(1, bar - 1.5), tall));
+  }
+  g.fillRect(clamp(fx * w, 0, w - 1.5), 0, 1.5, h);
+};
+
+/** A pad synth: its wave, more turns to the right (the pitch, the colour), taller and sharper with Y. */
+const synth: PadDrawing = (g, w, h, v, p) => {
+  const fx = reach(p, p.x.param, v);
+  const fy = reach(p, p.y.param, v);
+  const turns = 1.5 + 6 * fx;
+  const kind = String(p.parameters.kind);
+  const size = 0.3 + 0.65 * fy;
+  wave(g, w, h, (u) => {
+    const t = u * turns - Math.floor(u * turns);
+    if (kind === 'pump') return (2 * scatter(Math.floor(u * w)) - 1) * size * (t ** 2);
+    if (kind === 'square' || kind === 'squareLfo' || kind === 'lofi') return (t < 0.5 - 0.3 * fy ? 1 : -1) * size;
+    if (kind === 'saw' || kind === 'sineLfo') return (1 - 2 * t) * size;
+    if (kind === 'resonator') return Math.sin(TAU * 4 * t) * (1 - t) ** (3 - 2.5 * fy) * 0.9;
+    return Math.sin(TAU * t + (kind === 'metal' ? 3 * fy * Math.sin(TAU * 1.41 * u * turns) : 0)) * (kind === 'metal' ? 0.8 : size);
+  });
+};
+
 /** Programs that share a looper mode with others but move in their own way. */
 const BY_PROGRAM: Record<string, PadDrawing> = { slicePicker: slices, breakLoop, rewind };
 
@@ -513,6 +551,8 @@ export const PAD_DRAWINGS: Record<string, PadDrawing> = {
 
 export const padDrawing = (program: PadProgram): PadDrawing | undefined =>
   program.lfo ? lfoSweep
+    : program.worklet === 'xy-bank-player' ? bank
+    : program.worklet === 'xy-pad-synth' ? synth
     : BY_PROGRAM[program.id] ? BY_PROGRAM[program.id]
     : program.effectType === 'Filter' && program.then ? filterThen
     : program.effectType === 'SpaceEcho' && program.x.beats ? beatDelay

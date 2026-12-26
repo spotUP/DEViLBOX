@@ -10,10 +10,10 @@ import { tellEffectNotLoaded } from '../factories/effectLoadNotice';
 import { getDefaultEffectParameters } from '../factories/effectDefaultParameters';
 import { applyEffectParametersDiff, setEffectWet } from '../tone/EffectParameterEngine';
 import { FilterEffect } from '../factories/dbGainFilter';
-import { PAD_LFO_STEPS, beatsTo, looperSettings, padLfoAt, type PadProgram } from '../../lib/xypad/padPrograms';
+import { PAD_LFO_STEPS, beatsTo, looperSettings, padLfoAt, type PadBankState, type PadProgram } from '../../lib/xypad/padPrograms';
 import type { EffectConfig } from '../../types/instrument/effects';
 import { SpaceEchoEffect } from '../effects/SpaceEchoEffect';
-import { PAD_TAIL_SECONDS, type PadSlotNode, type XyPadDeps } from './XyPadEngine';
+import { PAD_TAIL_SECONDS, type PadBanks, type PadSlotNode, type XyPadDeps } from './XyPadEngine';
 
 const workletReady = new WeakMap<BaseAudioContext, Promise<void>>();
 
@@ -42,6 +42,52 @@ function createLooperNode(ctx: AudioContext, program: PadProgram, recordFeed: Au
       try { recordFeed.disconnect(node, 0, 1); } catch { /* not connected */ }
       endWorklet(node);
     },
+  };
+}
+
+/** A bank program or a pad synth: one processor of the pad's worklet file, told the program's fields and the two axis values by name. */
+function createWorkletSlot(ctx: AudioContext, program: PadProgram, key: number): PadSlotNode {
+  const node = new AudioWorkletNode(ctx, program.worklet!, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { key } });
+  return {
+    input: node,
+    output: node,
+    apply(pad, bpm, on) {
+      const values = { ...pad };
+      for (const axis of [program.x, program.y]) if (axis.param in values) values[axis.param] = beatsTo(axis, values[axis.param], bpm);
+      node.port.postMessage({ type: 'set', on, bpm, ...program.parameters, ...values });
+    },
+    dispose() { endWorklet(node); },
+  };
+}
+
+/** Two nodes side by side in one slot (the looper with a synth over it). */
+function beside(ctx: AudioContext, a: PadSlotNode, b: PadSlotNode): PadSlotNode {
+  const input = ctx.createGain();
+  const output = ctx.createGain();
+  for (const part of [a, b]) {
+    input.connect(part.input as AudioNode);
+    (part.output as AudioNode).connect(output);
+  }
+  return {
+    input,
+    output,
+    apply(values, bpm, on) { a.apply(values, bpm, on); b.apply(values, bpm, on); },
+    dispose() { a.dispose(); b.dispose(); input.disconnect(); output.disconnect(); },
+  };
+}
+
+function createBanks(ctx: AudioContext, key: number): PadBanks {
+  const node = new AudioWorkletNode(ctx, 'xy-pad-banks', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { key } });
+  return {
+    node,
+    key,
+    post: (message) => node.port.postMessage(message),
+    onStates(listener) {
+      node.port.onmessage = (e: MessageEvent<{ type?: string; states?: PadBankState[] }>) => {
+        if (e.data?.type === 'banks' && e.data.states) listener(e.data.states);
+      };
+    },
+    dispose: () => endWorklet(node),
   };
 }
 
@@ -167,10 +213,17 @@ async function createEffectNode(program: PadProgram): Promise<PadSlotNode> {
 export async function realPadDeps(onError: (message: string) => void): Promise<XyPadDeps> {
   const ctx = Tone.getContext().rawContext as AudioContext;
   await ensurePadWorklet(ctx);
+  // The bank memory is kept in the worklet under this number. It starts at 0 with every call, so the
+  // app's one pad finds its banks again after it was closed; pads that share these deps get one each.
+  let bankKeys = 0;
   return {
     ctx,
-    createSlotNode: async (program, recordFeed) =>
-      program.looper ? createLooperNode(ctx, program, recordFeed) : createEffectNode(program),
+    createSlotNode: async (program, recordFeed, banks) => {
+      const own = program.worklet ? createWorkletSlot(ctx, program, banks?.key ?? 0) : null;
+      if (program.looper) return own ? beside(ctx, createLooperNode(ctx, program, recordFeed), own) : createLooperNode(ctx, program, recordFeed);
+      return own ?? createEffectNode(program);
+    },
+    createBanks: () => createBanks(ctx, bankKeys++),
     createLimiter() {
       const node = new AudioWorkletNode(ctx, 'xy-pad-limiter', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
       return { node, dispose: () => endWorklet(node) };

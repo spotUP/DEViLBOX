@@ -5,7 +5,7 @@
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { PadSlot } from '../lib/xypad/padPrograms';
+import { PAD_BANK_COUNT, type PadBankState, type PadSlot } from '../lib/xypad/padPrograms';
 
 /** `master`, `channel:<index from 0>` or `deck:<A|B|C>`. */
 export type PadTarget = string;
@@ -28,6 +28,9 @@ export const DEFAULT_PAD_SETS: PadSet[] = [
 
 export const DEFAULT_PAD_KEY = '\u00a7';
 
+/** One sample bank as the strip shows it. `state` is what the pad's sound reports. */
+export interface PadBank { state: PadBankState; loop: boolean; level: number }
+
 interface XyPadState {
   /** The bar is shown and the pad sits in the target's sound. */
   open: boolean;
@@ -45,6 +48,11 @@ interface XyPadState {
   /** The touch-screen layer ("Touch pad" button). */
   layer: boolean;
   error: string | null;
+  /** The sample banks. Their sound lives in the audio engine for this session only: it is in no song and no saved set. */
+  banks: PadBank[];
+  setBank(index: number, patch: Partial<Pick<PadBank, 'loop' | 'level'>>): void;
+  /** From the pad's sound: what each bank does now. */
+  setBankStates(states: PadBankState[]): void;
   setOpen(open: boolean): void;
   setSlot(index: number, patch: Partial<PadSlot>): void;
   moveSlot(from: number, to: number): void;
@@ -78,6 +86,11 @@ export const useXyPadStore = create<XyPadState>()(
       pressed: false,
       layer: false,
       error: null,
+      banks: Array.from({ length: PAD_BANK_COUNT }, (): PadBank => ({ state: 'empty', loop: true, level: 1 })),
+      setBank: (index, patch) => set({ banks: get().banks.map((b, i) => (i === index ? { ...b, ...patch } : b)) }),
+      setBankStates: (states) => {
+        if (get().banks.some((b, i) => states[i] && b.state !== states[i])) set({ banks: get().banks.map((b, i) => ({ ...b, state: states[i] ?? b.state })) });
+      },
       setOpen: (open) => set(open ? { open, error: null } : { open, hold: false, touch: null, pressed: false, layer: false }),
       setSlot: (index, patch) => set({ slots: get().slots.map((s, i) => (i === index ? { ...s, ...patch } : s)) }),
       moveSlot: (from, to) => {

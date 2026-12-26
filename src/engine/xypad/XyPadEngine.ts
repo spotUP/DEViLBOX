@@ -3,6 +3,7 @@
  *
  *   input -> dry -------------------------------------------> output
  *   input -> send -> slot 1 .. slot 4 -> limiter -> return --> output
+ *   dry + return -> sample banks (they record this) ---------> output (the banks that play)
  *                    each slot's effect -> space (echo, reverb) -> limiter
  *
  * Down opens the send and closes the dry path; up does the reverse, and the return stays open for
@@ -20,7 +21,7 @@
  * Gains move with linear ramps on the audio clock (no timers: an offline render has none).
  */
 import { connectAudio } from '../tone/connectAudio';
-import { getPadProgram, padValues, type PadProgram, type PadSlot } from '../../lib/xypad/padPrograms';
+import { getPadProgram, padValues, type PadBankState, type PadProgram, type PadSlot } from '../../lib/xypad/padPrograms';
 
 /** One slot's effect. `input` and `output` are anything connectAudio takes. */
 export interface PadSlotNode {
@@ -31,10 +32,23 @@ export interface PadSlotNode {
   dispose(): void;
 }
 
+/** The pad's four sample banks: one node that records what leaves the pad and plays the banks. */
+export interface PadBanks {
+  node: AudioNode;
+  /** Names this pad's bank memory to the bank programs' own nodes. */
+  key: number;
+  /** `{ type: 'bank', bank, do: 'record' | 'finish' | 'play' | 'stop' | 'clear' }` or `{ type: 'set', bpm?, levels?, loops? }`. */
+  post(message: Record<string, unknown>): void;
+  onStates(listener: (states: PadBankState[]) => void): void;
+  dispose(): void;
+}
+
 export interface XyPadDeps {
   ctx: BaseAudioContext;
   /** `recordFeed` carries the target's sound ahead of the touch gate (the looper records it). */
-  createSlotNode(program: PadProgram, recordFeed: AudioNode): Promise<PadSlotNode>;
+  createSlotNode(program: PadProgram, recordFeed: AudioNode, banks?: PadBanks): Promise<PadSlotNode>;
+  /** Left out: the pad has no sample banks. */
+  createBanks?(): PadBanks;
   createLimiter(): { node: AudioNode; dispose(): void };
   /** The shared echo (input 0) and reverb (input 1). Left out: the pad has no Space. */
   createSpace?(): { node: AudioNode; setSeconds(seconds: number): void; dispose(): void };
@@ -73,6 +87,8 @@ export class XyPadEngine {
   private readonly ret: GainNode;
   private readonly limiter: { node: AudioNode; dispose(): void };
   private readonly spaceNode: ReturnType<NonNullable<XyPadDeps['createSpace']>> | null;
+  /** The sample banks, for the session to command. */
+  readonly banks: PadBanks | null;
   private space = 0; // the session sets it from the store
   private live: (Live | null)[] = [];
   /** Goes up on dispose, so a build that was waiting on a node drops it. */
@@ -105,6 +121,14 @@ export class XyPadEngine {
     this.spaceNode = deps.createSpace?.() ?? null;
     this.spaceNode?.node.connect(this.limiter.node);
     this.spaceNode?.setSeconds(padEchoSeconds(this.bpm));
+    this.banks = deps.createBanks?.() ?? null;
+    if (this.banks) {
+      // The banks hear what the pad gives out and play beside it: never round in a ring.
+      this.dry.connect(this.banks.node);
+      this.ret.connect(this.banks.node);
+      this.banks.node.connect(this.output);
+      this.banks.post({ type: 'set', bpm: this.bpm });
+    }
     this.wire();
   }
 
@@ -129,7 +153,7 @@ export class XyPadEngine {
       if (!program) { next.push(null); continue; }
       if (old && old.program === program) { old.slot = slot; next.push(old); continue; }
       try {
-        const node = await this.deps.createSlotNode(program, this.input);
+        const node = await this.deps.createSlotNode(program, this.input, this.banks ?? undefined);
         if (generation !== this.generation) { node.dispose(); return; }
         const { ctx } = this.deps;
         const made: Live = { slot, program, node, inlet: ctx.createGain(), outlet: ctx.createGain(), wet: ctx.createGain(), dry: ctx.createGain(),
@@ -192,6 +216,7 @@ export class XyPadEngine {
     if (!(bpm > 0) || bpm === this.bpm) return;
     this.bpm = bpm;
     this.spaceNode?.setSeconds(padEchoSeconds(bpm));
+    this.banks?.post({ type: 'set', bpm });
     this.applyAll();
   }
 
@@ -225,6 +250,7 @@ export class XyPadEngine {
     this.live = [];
     this.limiter.dispose();
     this.spaceNode?.dispose();
+    this.banks?.dispose();
     for (const node of [this.input, this.output, this.dry, this.send, this.ret]) node.disconnect();
   }
 

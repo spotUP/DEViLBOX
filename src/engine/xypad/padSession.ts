@@ -5,8 +5,10 @@
  */
 import { useXyPadStore } from '../../stores/useXyPadStore';
 import { useTransportStore } from '../../stores/useTransportStore';
+import { notify } from '../../stores/useNotificationStore';
 import { pressedDrumPads } from '../drumpad/drumPadInstance';
 import { XyPadEngine, type XyPadDeps } from './XyPadEngine';
+import { BANKS_NOT_SAVED } from '../../lib/xypad/padPrograms';
 
 type Detach = () => void;
 
@@ -153,6 +155,24 @@ function followTouch(): void {
   }
 }
 
+/** Level and loop of the four banks, from the store to the sound. */
+function sendBankSettings(): void {
+  const { banks } = useXyPadStore.getState();
+  engine?.banks?.post({ type: 'set', levels: banks.map((b) => b.level), loops: banks.map((b) => b.loop) });
+}
+
+/** The bank's one button: record when empty, end the recording on the next beat, then stop and play. */
+export function pressBank(index: number): void {
+  const bank = useXyPadStore.getState().banks[index];
+  if (!bank) return;
+  const act = bank.state === 'empty' ? 'record' : bank.state === 'recording' ? 'finish' : bank.state === 'playing' ? 'stop' : 'play';
+  engine?.banks?.post({ type: 'bank', bank: index, do: act });
+}
+
+export function clearBank(index: number): void {
+  engine?.banks?.post({ type: 'bank', bank: index, do: 'clear' });
+}
+
 function close(): void {
   opening++;
   takeOut();
@@ -170,6 +190,8 @@ async function open(makeDeps: (onError: (m: string) => void) => Promise<XyPadDep
     engine = pad;
     const state = useXyPadStore.getState();
     pad.setSpace(state.space);
+    pad.banks?.onStates((states) => useXyPadStore.getState().setBankStates(states));
+    sendBankSettings();
     await pad.setSlots(state.slots);
     if (mine !== opening) return;
     // The target may have changed while the slots loaded.
@@ -218,6 +240,7 @@ export function startPadSession(
     if (!engine) return;
     if (state.slots !== prev.slots) loading = engine.setSlots(state.slots).catch(() => {});
     if (state.space !== prev.space) engine.setSpace(state.space);
+    if (state.banks !== prev.banks) sendBankSettings();
     if (state.target !== prev.target) void retarget(state.target);
     // Hold lives in the store: with Hold on, letting go keeps the touch, so no release comes here.
     // Release on any change with no touch, so a missed one heals; it does nothing when dry.
@@ -232,7 +255,10 @@ export function startPadSession(
   // held effect. Upgrade when the loader has one "song loaded" signal.
   void import('../../stores/useFormatStore').then(({ useFormatStore }) => {
     useFormatStore.subscribe((state, prev) => {
-      if (state.sourceFileName !== prev.sourceFileName) useXyPadStore.getState().endTouch();
+      if (state.sourceFileName === prev.sourceFileName) return;
+      useXyPadStore.getState().endTouch();
+      // Another song was opened over banks that hold sound: they stay, and the owner is told they are in no song.
+      if (useXyPadStore.getState().banks.some((b) => b.state !== 'empty')) notify.warning(BANKS_NOT_SAVED);
     });
   });
 }

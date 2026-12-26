@@ -3,7 +3,7 @@
  * one pad per lane, all in one context so the effects load once. Nothing reaches a device.
  */
 import { installRealWebAudio, resolveWorkletsFromPublic, servePublicToFetch, audioLoadsSettled, realDelay } from '@/test/audio/realWebAudio';
-import type { PadSlot } from '@/lib/xypad/padPrograms';
+import { getPadProgram, type PadSlot } from '@/lib/xypad/padPrograms';
 import type { XyPadEngine } from '../XyPadEngine';
 
 export const RATE = 48000;
@@ -110,6 +110,17 @@ async function renderLanes(lanes: Lane[], music: Float32Array, touchAt: number, 
       void ctx.resume();
     });
   };
+  // A lane with a bank program gets sound in its four banks before the touch: 1 and 2 two beats from
+  // 0.1 s, 3 and 4 one beat from 0.35 s, all left stopped, so only the program plays them.
+  const banked = (lane: Lane): boolean => lane.slots.some((slot) => getPadProgram(slot.program)?.worklet === 'xy-bank-player');
+  if (lanes.some(banked) && touchAt >= 1.2) {
+    const bank = (pad: XyPadEngine, lane: Lane, which: number[], act: string): void => {
+      if (banked(lane)) for (const i of which) pad.banks?.post({ type: 'bank', bank: i, do: act, play: false });
+    };
+    at(0.1, (pad, lane) => bank(pad, lane, [0, 1], 'record'));
+    at(0.35, (pad, lane) => bank(pad, lane, [2, 3], 'record'));
+    at(0.9, (pad, lane) => bank(pad, lane, [0, 1, 2, 3], 'finish'));
+  }
   at(touchAt, (pad, lane) => pad.down(lane.x, lane.y));
   if (moveAt !== undefined) at(moveAt, (pad, lane) => { if (lane.moveTo) pad.move(lane.moveTo[0], lane.moveTo[1]); });
   if (letGoAt !== undefined) at(letGoAt, (pad) => pad.up());

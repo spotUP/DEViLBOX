@@ -1,5 +1,6 @@
 /**
- * xy-pad.worklet.js: the three processors of the X/Y effect pad (src/engine/xypad).
+ * xy-pad.worklet.js: the processors of the X/Y effect pad (src/engine/xypad). The sample banks and
+ * the pad synth are described where they start, further down.
  *
  * xy-beat-looper: records all the time and, while on, plays the past again.
  *   Input 0 is the signal it sits in (passed through while off). Input 1, when connected, is what it
@@ -424,6 +425,488 @@ class XyPadLimiter extends AudioWorkletProcessor {
   }
 }
 
+/**
+ * The sample banks and the pad synth.
+ *
+ * xy-pad-banks: four banks of sound per pad. Its input is all that leaves the pad; a bank records it
+ *   plus the other banks that play (resampling), from the press to the next whole beat after the
+ *   second press, 16 beats at most. Its output is the banks that play, as a loop or once. The memory
+ *   lives in this worklet scope under the pad's key, so it stays when the pad is closed and opened.
+ *   While a bank program is touched it is silent: the program plays the banks in its place.
+ * xy-bank-player: a slot's program on the banks (end point, roll, reverse, fast, delay, stretch,
+ *   grain, and the cross fades between bank 1 to 4). It plays the banks that play, or all that hold
+ *   sound when none does. Its input is not used.
+ * xy-pad-synth: a slot's own sound source, one voice. It starts and stops with the touch.
+ */
+const BANK_SETS = new Map();
+const BANK_SECONDS = 20;
+
+function bankSet(key) {
+  let set = BANK_SETS.get(key);
+  if (!set) {
+    set = { banks: [], taken: false };
+    for (let i = 0; i < 4; i++) {
+      set.banks.push({ l: null, r: null, len: 0, state: 'empty', loop: true, level: 1, lev: 1, gain: 0, pos: 0, stopAt: 0, cap: 0, after: 'playing' });
+    }
+    BANK_SETS.set(key, set);
+  }
+  return set;
+}
+
+/** A sample between two, the place wrapped into the piece. */
+function readAt(buf, len, x) {
+  const whole = Math.floor(x);
+  const f = x - whole;
+  let a = whole % len;
+  if (a < 0) a += len;
+  const b = a + 1 === len ? 0 : a + 1;
+  return buf[a] * (1 - f) + buf[b] * f;
+}
+
+/** Two-pole filter whose cutoff can move while it runs. */
+class Svf {
+  constructor() { this.a = 0; this.b = 0; this.low = 0; this.band = 0; this.high = 0; this.set(1000, 0.7); }
+  set(hz, q) {
+    const g = Math.tan(Math.PI * Math.min(Math.max(hz, 10), sampleRate * 0.45) / sampleRate);
+    this.k = 1 / q;
+    this.a1 = 1 / (1 + g * (g + this.k));
+    this.a2 = g * this.a1;
+    this.a3 = g * this.a2;
+  }
+  run(x) {
+    const v3 = x - this.b;
+    const v1 = this.a1 * this.a + this.a2 * v3;
+    const v2 = this.b + this.a2 * this.a + this.a3 * v3;
+    this.a = 2 * v1 - this.a;
+    this.b = 2 * v2 - this.b;
+    this.low = v2;
+    this.band = v1;
+    this.high = x - this.k * v1 - v2;
+  }
+}
+
+class XyPadBanks extends AudioWorkletProcessor {
+  constructor(options) {
+    super();
+    const o = (options && options.processorOptions) || {};
+    this.set = bankSet(o.key || 0);
+    this.bpm = 120;
+    this.duck = 1;
+    // The pad was closed and took its node along: what played stands still, a recording ends where it got to.
+    for (const b of this.set.banks) {
+      if (b.state === 'recording') { b.after = 'stopped'; this.end(b, b.len); }
+      else if (b.state === 'playing') { b.state = 'stopped'; b.gain = 0; }
+    }
+    this.port.onmessage = (e) => this.take(e.data || {});
+    this.tell();
+  }
+
+  tell() { this.port.postMessage({ type: 'banks', states: this.set.banks.map((b) => b.state) }); }
+
+  take(d) {
+    if (d.type === 'set') {
+      if (d.bpm > 0) this.bpm = d.bpm;
+      if (d.levels && d.loops) this.set.banks.forEach((b, i) => { b.level = d.levels[i]; b.loop = !!d.loops[i]; });
+      return;
+    }
+    const b = d.type === 'bank' ? this.set.banks[d.bank] : null;
+    if (!b) return;
+    const beat = Math.round((sampleRate * 60) / this.bpm);
+    if (d.do === 'record') {
+      b.cap = Math.max(1, Math.min(16, Math.floor((BANK_SECONDS * sampleRate) / beat))) * beat;
+      b.l = new Float32Array(b.cap);
+      b.r = new Float32Array(b.cap);
+      b.len = 0; b.stopAt = 0; b.gain = 0; b.after = 'playing'; b.state = 'recording';
+    } else if (d.do === 'finish' && b.state === 'recording') {
+      // To the nearest whole beat: on to it when it lies ahead, back to it when it has passed.
+      const want = Math.min(b.cap, Math.max(1, Math.round(b.len / beat)) * beat);
+      b.after = d.play === false ? 'stopped' : 'playing';
+      if (want <= b.len) this.end(b, want); else b.stopAt = want;
+    } else if (d.do === 'play' && b.len > 0 && (b.state === 'stopped' || b.state === 'playing')) {
+      b.pos = 0; b.gain = 1; b.state = 'playing'; // its first samples are a fade, so no ramp
+    } else if (d.do === 'stop' && b.state === 'playing') {
+      b.state = 'stopped';
+    } else if (d.do === 'clear') {
+      if (b.state === 'recording') { b.len = 0; b.gain = 0; }
+      b.state = 'empty'; // the memory goes when its sound has faded (process)
+    }
+    this.tell();
+  }
+
+  /** The recording is `n` samples long: fade its two ends, so its seam and its start are no click. */
+  end(b, n) {
+    b.len = n;
+    const fade = Math.min(SEAM, n >> 1);
+    for (let i = 0; i < fade; i++) {
+      const g = i / fade;
+      b.l[i] *= g; b.r[i] *= g;
+      b.l[n - 1 - i] *= g; b.r[n - 1 - i] *= g;
+    }
+    b.pos = 0;
+    b.state = n > 0 ? b.after : 'empty';
+    b.gain = b.state === 'playing' ? 1 : 0;
+  }
+
+  process(inputs, outputs) {
+    const out = outputs[0];
+    const outL = out[0];
+    const outR = out[1] || out[0];
+    const n = outL.length;
+    const { banks } = this.set;
+    const taken = this.set.taken;
+    this.set.taken = false;
+    let active = false;
+    for (const b of banks) if (b.state === 'recording' || (b.len > 0 && (b.state === 'playing' || b.gain > 1e-4))) active = true;
+    if (!active) {
+      this.duck = taken ? 0 : 1;
+      for (const b of banks) if (b.state === 'empty' && b.len > 0) { b.l = b.r = null; b.len = 0; }
+      return true;
+    }
+    const input = inputs[0] || [];
+    const inL = input[0];
+    const inR = input[1] || inL;
+    const k = 1 - Math.exp(-1 / (0.003 * sampleRate));
+    let changed = false;
+    for (let i = 0; i < n; i++) {
+      this.duck += ((taken ? 0 : 1) - this.duck) * k;
+      let l = 0, r = 0;
+      for (const b of banks) {
+        if (b.state === 'recording' || b.len === 0) continue;
+        const want = b.state === 'playing' ? 1 : 0;
+        if (!want && b.gain <= 1e-4) continue;
+        b.gain += (want - b.gain) * k;
+        b.lev += (b.level - b.lev) * k;
+        const g = b.gain * b.lev;
+        l += b.l[b.pos] * g;
+        r += b.r[b.pos] * g;
+        if (++b.pos >= b.len) {
+          b.pos = 0;
+          if (!b.loop && b.state === 'playing') { b.state = 'stopped'; b.gain = 0; changed = true; }
+        }
+      }
+      l *= this.duck;
+      r *= this.duck;
+      outL[i] = l;
+      outR[i] = r;
+      for (const b of banks) {
+        if (b.state !== 'recording') continue;
+        b.l[b.len] = (inL ? inL[i] : 0) + l;
+        b.r[b.len] = (inR ? inR[i] : 0) + r;
+        if (++b.len >= (b.stopAt || b.cap)) { this.end(b, b.len); changed = true; }
+      }
+    }
+    if (changed) this.tell();
+    return true;
+  }
+}
+
+const GRAIN_KINDS = { stretch: 1, grain: 1, crossStretch: 1 };
+const CROSS_KINDS = { crossRoll: 1, crossStretch: 1, crossLowPass: 1, crossHighPass: 1 };
+const ECHO_SIZE = 1 << 17; // 2.7 s at 48 kHz
+
+class XyBankPlayer extends AudioWorkletProcessor {
+  constructor(options) {
+    super();
+    const o = (options && options.processorOptions) || {};
+    this.set = bankSet(o.key || 0);
+    this.on = false;
+    this.mix = 0;
+    // What the program and the hand give; times are seconds.
+    this.p = { kind: 'end', end: 16, dir: 1, speed: 1, roll: 0, stretch: 1, pitch: 1, position: 0, grain: 0.08, bank: 1, cutoff: 1000, delay: 0.25, feedback: 0 };
+    this.voices = [];
+    for (let i = 0; i < 4; i++) this.voices.push({ rel: 0, lo: 0, q: 0, qs: 1, xf: 0, w: 0, src: 0, grains: [{ at: 0, t: 0, n: 0 }, { at: 0, t: 0, n: 0 }] });
+    this.filters = [new Svf(), new Svf()];
+    this.cut = 1000;
+    this.echo = null;
+    this.ew = 0;
+    this.dl = 0;
+    this.ring = 0; // blocks the echo still rings after the release
+    this.port.onmessage = (e) => {
+      const d = e.data || {};
+      if (d.type !== 'set') return;
+      for (const key in this.p) if (d[key] !== undefined) this.p[key] = d[key];
+      if (d.on && !this.on && this.mix < 1e-4) this.start();
+      this.on = !!d.on;
+    };
+  }
+
+  /** The touch: every bank goes on from where it plays, or from its start. */
+  start() {
+    const grain = Math.max(256, Math.round(this.p.grain * sampleRate));
+    this.set.banks.forEach((b, i) => {
+      const v = this.voices[i];
+      const at = b.state === 'playing' ? b.pos : 0;
+      v.lo = this.p.roll > 0 && this.p.kind !== 'end' ? at : 0;
+      v.rel = at - v.lo;
+      v.src = at;
+      v.xf = 0;
+      v.grains[0].t = v.grains[0].n = grain;
+      v.grains[1].at = at; v.grains[1].n = grain; v.grains[1].t = grain >> 1;
+    });
+  }
+
+  process(inputs, outputs) {
+    const out = outputs[0];
+    const outL = out[0];
+    const outR = out[1] || out[0];
+    const n = outL.length;
+    const p = this.p;
+    const echoes = p.kind === 'delay';
+    if (!this.on && this.mix < 1e-5 && this.ring <= 0) return true;
+    this.set.taken = this.on || this.mix > 1e-3;
+    const { banks } = this.set;
+    const cross = CROSS_KINDS[p.kind] === 1;
+    const grains = GRAIN_KINDS[p.kind] === 1;
+    const rolls = p.kind === 'roll' || p.kind === 'crossRoll';
+    const anyPlays = banks.some((b) => b.state === 'playing');
+    // Several banks at once keep the power of one: four are not 6 dB over the music.
+    let count = 0;
+    if (!cross) for (const b of banks) if (b.len > 0 && (anyPlays ? b.state === 'playing' : b.state === 'stopped')) count++;
+    const share = count > 1 ? 1 / Math.sqrt(count) : 1;
+    const k = 1 - Math.exp(-1 / (0.005 * sampleRate));
+    const speed = Math.max(0, p.speed) * (p.dir < 0.5 ? -1 : 1);
+    const filtered = p.kind === 'crossLowPass' || p.kind === 'crossHighPass';
+    if (filtered) {
+      this.cut += (p.cutoff - this.cut) * 0.3;
+      this.filters[0].set(this.cut, 0.9);
+      this.filters[1].set(this.cut, 0.9);
+    }
+    if (echoes && !this.echo) this.echo = [new Float32Array(ECHO_SIZE), new Float32Array(ECHO_SIZE)];
+    const wantDelay = Math.min(ECHO_SIZE - 2, Math.max(64, p.delay * sampleRate));
+    if (!this.dl) this.dl = wantDelay;
+    const glide = 1 - Math.exp(-1 / (0.15 * sampleRate));
+    let top = 0;
+    for (let i = 0; i < n; i++) {
+      this.mix += ((this.on ? 1 : 0) - this.mix) * k;
+      let l = 0, r = 0;
+      for (let c = 0; c < 4; c++) {
+        const b = banks[c];
+        const v = this.voices[c];
+        const sounds = b.len > 0 && b.state !== 'empty' && b.state !== 'recording';
+        let want = 0;
+        if (sounds) want = cross ? Math.sqrt(Math.max(0, 1 - Math.abs(p.bank - 1 - c))) : (anyPlays ? (b.state === 'playing' ? 1 : 0) : 1);
+        v.w += (want * b.level * share - v.w) * k;
+        if (!sounds || v.w < 1e-5) continue;
+        const len = b.len;
+        let sl = 0, sr = 0;
+        if (grains) {
+          v.src += p.kind === 'grain' ? 0 : 1 / Math.max(0.25, p.stretch);
+          if (v.src >= len) v.src -= len;
+          const src = p.kind === 'grain' ? (p.position / 100) * (len - 1) : v.src;
+          for (let j = 0; j < 2; j++) {
+            const gr = v.grains[j];
+            if (gr.t >= gr.n) { gr.t = 0; gr.at = src; gr.n = Math.max(256, Math.round((p.kind === 'grain' ? p.grain : 0.08) * sampleRate)); }
+            const win = 0.5 - 0.5 * Math.cos((2 * Math.PI * gr.t) / gr.n);
+            const x = gr.at + gr.t * p.pitch;
+            sl += readAt(b.l, len, x) * win;
+            sr += readAt(b.r, len, x) * win;
+            gr.t++;
+          }
+        } else {
+          let size = len;
+          if (p.kind === 'end') size = (len * Math.min(16, Math.max(1, p.end))) / 16;
+          else if (rolls) size = Math.min(len, p.roll * sampleRate);
+          size = Math.max(size, 2 * SEAM);
+          v.rel += speed;
+          if (v.rel >= size || v.rel < 0) {
+            // Round the piece again: the old place fades out under the new one.
+            v.q = v.lo + v.rel; v.qs = speed; v.xf = SEAM;
+            v.rel = v.rel < 0 ? size - 1 : (v.rel - size < size ? v.rel - size : 0);
+          }
+          const x = v.lo + v.rel;
+          sl = readAt(b.l, len, x);
+          sr = readAt(b.r, len, x);
+          if (v.xf > 0) {
+            const old = v.xf / SEAM;
+            sl = sl * (1 - old) + readAt(b.l, len, v.q) * old;
+            sr = sr * (1 - old) + readAt(b.r, len, v.q) * old;
+            v.q += v.qs;
+            v.xf--;
+          }
+        }
+        l += sl * v.w;
+        r += sr * v.w;
+      }
+      l *= this.mix;
+      r *= this.mix;
+      if (filtered) {
+        const low = p.kind === 'crossLowPass';
+        this.filters[0].run(l); l = low ? this.filters[0].low : this.filters[0].high;
+        this.filters[1].run(r); r = low ? this.filters[1].low : this.filters[1].high;
+      }
+      if (echoes) {
+        this.dl += (wantDelay - this.dl) * glide;
+        const at = this.ew - this.dl + ECHO_SIZE;
+        const el = readAt(this.echo[0], ECHO_SIZE, at);
+        const er = readAt(this.echo[1], ECHO_SIZE, at);
+        const back = Math.min(0.9, Math.max(0, p.feedback));
+        this.echo[0][this.ew] = l + el * back;
+        this.echo[1][this.ew] = r + er * back;
+        this.ew = (this.ew + 1) & (ECHO_SIZE - 1);
+        l += el * 0.7;
+        r += er * 0.7;
+        const m = Math.max(Math.abs(el), Math.abs(er));
+        if (m > top) top = m;
+      }
+      outL[i] = l;
+      outR[i] = r;
+    }
+    if (echoes) {
+      // About 3 s after the last echo above -100 dB the memory is empty again.
+      if (this.on || top > 1e-5) this.ring = Math.ceil((3 * sampleRate) / n);
+      else if (--this.ring <= 0) { this.echo[0].fill(0); this.echo[1].fill(0); }
+    } else this.ring = 0;
+    return true;
+  }
+}
+
+/** The step of a saw or square made round, so it holds no tones above half the rate. */
+function blep(t, dt) {
+  if (t < dt) { const u = t / dt; return u + u - u * u - 1; }
+  if (t > 1 - dt) { const u = (t - 1) / dt; return u * u + u + u + 1; }
+  return 0;
+}
+
+const SYNTH_GLIDED = ['cutoff', 'width', 'depth', 'hold', 'index', 'decay', 'tone'];
+
+class XyPadSynth extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.on = false;
+    this.env = 0;
+    // What the program and the hand give. `turn` is the length of one wave of the program's own sweep, in seconds.
+    this.p = { kind: 'saw', root: 55, note: 0, cutoff: 1200, width: 0.5, depth: 1, hold: 4000, index: 2, decay: 0.99, tone: 1000, turn: 0.5, gain: 1 };
+    this.s = { ...this.p }; // the same, glided
+    this.bpm = 120;
+    this.hz = 0;
+    this.ph = 0;
+    this.ph2 = 0;
+    this.sub = 0;
+    this.lfo = 0;
+    this.gate = 0;
+    this.t = 0; // samples since the touch
+    this.seed = 22222;
+    this.filter = new Svf();
+    this.comb = new Float32Array(8192);
+    this.cw = 0;
+    this.damp = 0;
+    this.held = 0;
+    this.holdPhase = 1;
+    this.port.onmessage = (e) => {
+      const d = e.data || {};
+      if (d.type !== 'set') return;
+      for (const key in this.p) if (d[key] !== undefined) this.p[key] = d[key];
+      if (d.bpm > 0) this.bpm = d.bpm;
+      if (d.on && !this.on && this.env < 1e-4) {
+        // From rest: straight to the place under the finger, its sweep and its beat from the start.
+        this.s = { ...this.p };
+        this.hz = 0; this.t = 0; this.lfo = 0; this.ph = 0; this.ph2 = 0; this.sub = 0; this.gate = 0;
+        this.comb.fill(0); this.damp = 0; this.filter.a = this.filter.b = 0;
+      }
+      this.on = !!d.on;
+    };
+  }
+
+  noise() {
+    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
+    return this.seed / 2147483648 - 1;
+  }
+
+  process(inputs, outputs) {
+    const out = outputs[0];
+    const outL = out[0];
+    const outR = out[1] || out[0];
+    const n = outL.length;
+    if (!this.on && this.env <= 0) return true;
+    const { p, s } = this;
+    const kind = p.kind;
+    const want = p.root * Math.pow(2, p.note / 12);
+    if (!this.hz) this.hz = want;
+    const k = 1 - Math.exp(-1 / (0.008 * sampleRate));
+    const fast = 1 - Math.exp(-1 / (0.002 * sampleRate));
+    const up = 1 / (0.005 * sampleRate);
+    const down = 1 / (0.03 * sampleRate);
+    const beat = (sampleRate * 60) / this.bpm;
+    const turn = Math.max(64, p.turn * sampleRate);
+    for (let i = 0; i < n; i++) {
+      this.env = this.on ? Math.min(1, this.env + up) : Math.max(0, this.env - down);
+      this.hz += (want - this.hz) * k;
+      for (let j = 0; j < SYNTH_GLIDED.length; j++) { const key = SYNTH_GLIDED[j]; s[key] += (p[key] - s[key]) * k; }
+      const dt = Math.min(0.45, this.hz / sampleRate);
+      this.ph += dt; if (this.ph >= 1) this.ph -= 1;
+      this.lfo += 1 / turn; if (this.lfo >= 1) this.lfo -= 1;
+      const ph = this.ph;
+      const saw = 2 * ph - 1 - blep(ph, dt);
+      let v = 0;
+      if (kind === 'saw') {
+        this.sub += dt / 2; if (this.sub >= 1) this.sub -= 1;
+        if ((i & 15) === 0) this.filter.set(s.cutoff, 2);
+        this.filter.run(saw * 0.7 + Math.sin(2 * Math.PI * this.sub) * 0.5);
+        v = this.filter.low;
+      } else if (kind === 'square') {
+        let ph2 = ph + s.width; if (ph2 >= 1) ph2 -= 1;
+        const pulse = saw - (2 * ph2 - 1 - blep(ph2, dt));
+        if ((i & 15) === 0) this.filter.set(2500, 0.7);
+        this.filter.run(pulse * 0.6);
+        v = this.filter.low;
+      } else if (kind === 'pump') {
+        // Noise that swells to every beat and drops at it, as a compressor pumps under a kick drum.
+        const u = (this.t % beat) / beat;
+        this.gate += (1 - s.depth * Math.pow(1 - u, 3) - this.gate) * fast;
+        if ((i & 15) === 0) this.filter.set(s.tone, 2.5);
+        this.filter.run(this.noise());
+        v = this.filter.band * this.gate * 1.6;
+      } else if (kind === 'lofi') {
+        // A few bits and a low sample rate: the tone is taken at `hold` Hz and rounded to 16 steps.
+        this.holdPhase += s.hold / sampleRate;
+        if (this.holdPhase >= 1) { this.holdPhase -= 1; this.held = Math.round((ph < 0.5 ? 0.9 : -0.9 + ph * 0.6) * 8) / 8; }
+        if ((i & 15) === 0) this.filter.set(6000, 0.7);
+        this.filter.run(this.held * 0.6);
+        v = this.filter.low;
+      } else if (kind === 'metal') {
+        // Two sines bent by a third that is no harmonic of them: a bell, a pipe.
+        this.ph2 += dt * 1.4142; if (this.ph2 >= 1) this.ph2 -= 1;
+        this.sub += dt * 2.76; if (this.sub >= 1) this.sub -= 1;
+        const bend = s.index * Math.sin(2 * Math.PI * this.ph2);
+        v = Math.sin(2 * Math.PI * ph + bend) * 0.5 + Math.sin(2 * Math.PI * this.sub + bend) * 0.3;
+      } else if (kind === 'siren') {
+        // The pitch goes up and down half an octave each way, once per `turn`.
+        const tri = 1 - 4 * Math.abs(this.lfo - 0.5);
+        this.ph2 += dt * Math.pow(2, tri * 0.5); if (this.ph2 >= 1) this.ph2 -= 1;
+        const a = 2 * Math.PI * this.ph2;
+        v = Math.sin(a) * 0.6 + Math.sin(2 * a) * 0.12;
+      } else if (kind === 'sineLfo') {
+        if ((i & 15) === 0) this.filter.set(250 * Math.pow(2, (1 - Math.cos(2 * Math.PI * this.lfo)) * 2.2), 3);
+        this.filter.run(saw * 0.6);
+        v = this.filter.low;
+      } else if (kind === 'squareLfo') {
+        this.gate += ((this.lfo < 0.5 ? 1 : 0) - this.gate) * fast;
+        let ph2 = ph + 0.5; if (ph2 >= 1) ph2 -= 1;
+        if ((i & 15) === 0) this.filter.set(3000, 0.7);
+        this.filter.run((saw - (2 * ph2 - 1 - blep(ph2, dt))) * 0.5);
+        v = this.filter.low * this.gate;
+      } else if (kind === 'resonator') {
+        // A string of the note's length, struck by a short burst of noise at every beat.
+        const u = this.t % beat;
+        const strike = u < 0.01 * sampleRate ? this.noise() * (1 - u / (0.01 * sampleRate)) : 0;
+        const back = readAt(this.comb, 8192, this.cw - Math.min(8000, sampleRate / this.hz) + 8192);
+        this.damp = back + (this.damp - back) * 0.3;
+        this.comb[this.cw] = strike + this.damp * s.decay;
+        this.cw = (this.cw + 1) & 8191;
+        v = back * 0.8;
+      }
+      this.t++;
+      v *= this.env * 0.4 * p.gain;
+      outL[i] = v;
+      outR[i] = v;
+    }
+    return true;
+  }
+}
+
 registerProcessor('xy-beat-looper', XyBeatLooper);
 registerProcessor('xy-pad-space', XyPadSpace);
 registerProcessor('xy-pad-limiter', XyPadLimiter);
+registerProcessor('xy-pad-banks', XyPadBanks);
+registerProcessor('xy-bank-player', XyBankPlayer);
+registerProcessor('xy-pad-synth', XyPadSynth);

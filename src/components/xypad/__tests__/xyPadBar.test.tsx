@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 
 // The sound is tested in src/engine/xypad/__tests__; here the session must not build audio.
-vi.mock('@/engine/xypad/padSession', () => ({ startPadSession: () => {} }));
+const session = vi.hoisted(() => ({ pressBank: vi.fn(), clearBank: vi.fn() }));
+vi.mock('@/engine/xypad/padSession', () => ({ startPadSession: () => {}, pressBank: session.pressBank, clearBank: session.clearBank }));
 
 const isolation = vi.hoisted(() => ({ usable: false }));
 vi.mock('@hooks/useChannelIsolation', () => ({ useChannelIsolation: () => ({ usable: isolation.usable, reason: null }) }));
@@ -29,6 +30,36 @@ beforeEach(() => {
   });
 });
 afterEach(cleanup);
+
+describe('sample banks in the bar', () => {
+  const fresh = () => useXyPadStore.setState({ banks: [0, 1, 2, 3].map(() => ({ state: 'empty' as const, loop: true, level: 1 })) });
+  beforeEach(() => { fresh(); session.pressBank.mockClear(); session.clearBank.mockClear(); });
+  afterEach(fresh);
+
+  it('shows each bank as empty, recording, playing or stopped, and one button does the next step', () => {
+    render(<XyPadBar />);
+    expect([0, 1, 2, 3].map((i) => screen.getByTestId(`pad-bank-state-${i}`).textContent)).toEqual(['Empty', 'Empty', 'Empty', 'Empty']);
+    fireEvent.click(screen.getByRole('button', { name: 'Bank 2, Empty. Record' }));
+    expect(session.pressBank).toHaveBeenCalledWith(1);
+    act(() => state().setBankStates(['empty', 'recording', 'playing', 'stopped']));
+    expect([0, 1, 2, 3].map((i) => screen.getByTestId(`pad-bank-state-${i}`).textContent)).toEqual(['Empty', 'Recording', 'Playing', 'Stopped']);
+    expect(screen.getByRole('button', { name: 'Bank 2, Recording. End the recording on the beat' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Bank 3, Playing. Stop' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Bank 4, Stopped. Play' })).toBeTruthy();
+  });
+
+  it('clears only a bank that holds sound, and says the banks are in no song while one does', () => {
+    render(<XyPadBar />);
+    expect(screen.getByTestId('pad-banks-note').textContent).not.toContain('not saved');
+    expect((screen.getByRole('button', { name: 'Clear bank 1' }) as HTMLButtonElement).disabled).toBe(true);
+    act(() => state().setBankStates(['stopped', 'empty', 'empty', 'empty']));
+    expect(screen.getByTestId('pad-banks-note').textContent).toContain('not saved with a song');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear bank 1' }));
+    expect(session.clearBank).toHaveBeenCalledWith(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Bank 1 loop' }));
+    expect(state().banks[0].loop).toBe(false);
+  });
+});
 
 describe('effect pad aimed at a channel', () => {
   const problem = () => screen.queryByTestId('pad-problem')?.textContent ?? null;

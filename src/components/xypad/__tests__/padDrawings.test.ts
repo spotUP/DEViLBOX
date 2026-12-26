@@ -47,7 +47,7 @@ describe('effect pad drawings', () => {
     const ids = PAD_PROGRAMS.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of first) expect(getPadProgram(id)?.id, id).toBe(id);
-    expect(ids).toHaveLength(64);
+    expect(ids).toHaveLength(85);
     // Every program is under a heading of the picker.
     for (const p of PAD_PROGRAMS) expect(PAD_GROUPS.some((g) => g.id === p.group), p.id).toBe(true);
   });

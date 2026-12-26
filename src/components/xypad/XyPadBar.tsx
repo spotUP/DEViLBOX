@@ -7,7 +7,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { GripVertical, Lock, X } from 'lucide-react';
+import { Circle, GripVertical, Lock, Play, Repeat, Square, Trash2, X } from 'lucide-react';
 import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Knob } from '@components/controls/Knob';
@@ -17,8 +17,8 @@ import { useXyPadStore } from '@stores/useXyPadStore';
 import { useMixerStore } from '@stores/useMixerStore';
 import { useTransportStore } from '@stores/useTransportStore';
 import { useChannelIsolation } from '@hooks/useChannelIsolation';
-import { startPadSession } from '@/engine/xypad/padSession';
-import { PAD_AXES, PAD_GROUPS, PAD_PROGRAMS, formatAxis, getPadProgram, padReadout, padValues, type PadAxes, type PadSlot } from '@/lib/xypad/padPrograms';
+import { clearBank, pressBank, startPadSession } from '@/engine/xypad/padSession';
+import { BANKS_NOT_SAVED, PAD_AXES, PAD_GROUPS, PAD_PROGRAMS, formatAxis, getPadProgram, padReadout, padValues, type PadAxes, type PadBankState, type PadSlot } from '@/lib/xypad/padPrograms';
 import { PAD_SLOT_COLOURS, drawPadField, drawPadProgram, type FieldSlot } from './padDrawings';
 
 const SELECT_CLASS = 'h-6 bg-dark-bgTertiary text-text-primary text-[11px] border border-dark-borderLight rounded hover:bg-dark-bgHover';
@@ -350,6 +350,44 @@ function useChannelProblem(target: string): string | null {
   return noSlot ? `All separate outputs are in use, so the pad does nothing on ${name}. Choose Master.` : null;
 }
 
+/** What a bank shows, and what its button does next. */
+const BANK_FACE: Record<PadBankState, { word: string; next: string; Icon: typeof Circle; variant: 'default' | 'primary' | 'danger' }> = {
+  empty: { word: 'Empty', next: 'Record', Icon: Circle, variant: 'default' },
+  recording: { word: 'Recording', next: 'End the recording on the beat', Icon: Square, variant: 'danger' },
+  stopped: { word: 'Stopped', next: 'Play', Icon: Play, variant: 'default' },
+  playing: { word: 'Playing', next: 'Stop', Icon: Square, variant: 'primary' },
+};
+
+/** The four sample banks: one button each for record, play and stop, then loop, level and clear. Fixed widths, so a change of state moves nothing. */
+const BankStrip: React.FC = () => {
+  const banks = useXyPadStore((s) => s.banks);
+  const setBank = useXyPadStore((s) => s.setBank);
+  const filled = banks.some((b) => b.state !== 'empty');
+  return (
+    <div data-testid="pad-banks" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {banks.map((bank, i) => {
+        const face = BANK_FACE[bank.state];
+        const name = `Bank ${i + 1}`;
+        return (
+          <div key={i} className="flex items-center gap-1">
+            <Button size="sm" variant={face.variant} className="font-normal w-[136px] justify-start gap-1.5" title={`${name}: ${face.next}`} aria-label={`${name}, ${face.word}. ${face.next}`} onClick={() => pressBank(i)}>
+              <face.Icon size={12} />
+              <span>{name}</span>
+              <span data-testid={`pad-bank-state-${i}`} className="ml-auto">{face.word}</span>
+            </Button>
+            <Button size="sm" variant={bank.loop ? 'primary' : 'default'} aria-pressed={bank.loop} aria-label={`${name} loop`} title={bank.loop ? 'Plays round and round' : 'Plays once'} className="font-normal" onClick={() => setBank(i, { loop: !bank.loop })}><Repeat size={12} /></Button>
+            <Knob size="xs" label="Level" unit="%" step={1} min={0} max={100} value={Math.round(bank.level * 100)} onChange={(v) => setBank(i, { level: v / 100 })} title={`${name} level`} />
+            <Button variant="icon" size="icon" aria-label={`Clear ${name.toLowerCase()}`} title={`Clear ${name.toLowerCase()}`} disabled={bank.state === 'empty'} onClick={() => clearBank(i)}><Trash2 size={13} /></Button>
+          </div>
+        );
+      })}
+      <span data-testid="pad-banks-note" className="text-[10px] text-text-secondary min-h-[14px]">
+        {filled ? BANKS_NOT_SAVED : 'A bank records what the pad plays, up to 16 beats. The second press ends it on the beat.'}
+      </span>
+    </div>
+  );
+};
+
 const OpenBar: React.FC = () => {
   const { slots, space, target, hold, touch, layer, padKey, sets, error, setTarget, setHold, setLayer, saveSet, loadSet, setOpen, setError, setSpace } = useXyPadStore();
   const channelCount = useMixerStore((s) => s.channels.length);
@@ -394,6 +432,7 @@ const OpenBar: React.FC = () => {
       <div className="flex gap-1.5 overflow-x-auto [&>*]:w-[210px] [&>*]:shrink-0 md:grid md:grid-cols-2 md:overflow-visible md:[&>*]:w-auto lg:grid-cols-4">
         {slots.map((_, i) => <Slot key={i} index={i} />)}
       </div>
+      <BankStrip />
       {(keyDown || layer) && <PadLayer byKey={keyDown} onClose={close} />}
     </div>
   );

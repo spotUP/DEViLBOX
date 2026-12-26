@@ -300,3 +300,179 @@ describe('X/Y pad limiter', () => {
     expect(Array.from(run(limiter(), block)).every((v) => v === 0)).toBe(true);
   });
 });
+
+describe('X/Y pad sample banks', () => {
+  const BEAT = RATE / 2; // 120 beats per minute, the node's tempo until it is told another
+  const banks = (key: number): { p: Processor; states: () => string[] } => {
+    const p = new (registered.get('xy-pad-banks')!)({ processorOptions: { key } });
+    let last: string[] = [];
+    p.port.postMessage = (data) => { last = (data as { states: string[] }).states; };
+    send(p, { type: 'bank', bank: 3, do: 'tell' }); // a node says its states when it is made; the fake port heard that too early
+    return { p, states: () => last };
+  };
+  const player = (key: number, settings: Record<string, unknown>): Processor => {
+    const p = new (registered.get('xy-bank-player')!)({ processorOptions: { key } });
+    send(p, { type: 'set', ...settings });
+    return p;
+  };
+  const silence = (quanta: number): Float32Array => new Float32Array(QUANTUM * quanta);
+  /** Bank `bank` of pad `key` holds the first beat of the counter signal. */
+  const recorded = (key: number, bank = 0, play = true): ReturnType<typeof banks> => {
+    const made = banks(key);
+    send(made.p, { type: 'bank', bank, do: 'record' });
+    run(made.p, counter(QUANTUM * 200)); // 0.53 s: the nearest whole beat has passed
+    send(made.p, { type: 'bank', bank, do: 'finish', play });
+    return made;
+  };
+
+  it('is silent with empty banks, and so is a bank program', () => {
+    const { p, states } = banks(1);
+    send(p, { type: 'set', bpm: 120 });
+    expect(Array.from(run(p, counter(QUANTUM * 20))).every((v) => v === 0)).toBe(true);
+    expect(states()).toEqual(['empty', 'empty', 'empty', 'empty']);
+    const program = player(1, { on: true, kind: 'roll', roll: 0.25 });
+    expect(Array.from(run(program, silence(20))).every((v) => v === 0)).toBe(true);
+  });
+
+  it('records to the nearest whole beat and plays the bank round and round', () => {
+    const { p, states } = recorded(2);
+    expect(states()).toEqual(['playing', 'empty', 'empty', 'empty']);
+    const out = run(p, silence(400));
+    for (const n of [1000, 9000, 20000]) {
+      expect(indexOf(out[n])).toBe(n);
+      expect(out[n + BEAT]).toBe(out[n]);
+    }
+    // The seam is a fade down and up, never a step.
+    expect(Math.abs(out[BEAT - 1])).toBeLessThan(1e-3);
+    expect(Math.abs(out[BEAT])).toBeLessThan(1e-3);
+  });
+
+  it('goes on to the next whole beat when the second press comes early, 16 beats at most', () => {
+    const { p, states } = banks(3);
+    send(p, { type: 'bank', bank: 1, do: 'record' });
+    run(p, counter(QUANTUM * 150)); // 0.4 s: nearer to one beat than to none
+    send(p, { type: 'bank', bank: 1, do: 'finish' });
+    expect(states()[1]).toBe('recording');
+    run(p, counter(QUANTUM * 40, QUANTUM * 150));
+    expect(states()[1]).toBe('playing');
+    send(p, { type: 'bank', bank: 2, do: 'record' });
+    run(p, silence(Math.ceil((16 * BEAT) / QUANTUM) + 1));
+    expect(states()[2]).toBe('playing'); // never ended by hand: it ends itself at 16 beats
+  });
+
+  it('plays once when loop is off, at the level of the bank, and clear empties it', () => {
+    const { p, states } = recorded(4, 0, false);
+    expect(states()[0]).toBe('stopped');
+    expect(Array.from(run(p, silence(20))).every((v) => v === 0)).toBe(true);
+    send(p, { type: 'set', levels: [0.5, 1, 1, 1], loops: [false, true, true, true] });
+    send(p, { type: 'bank', bank: 0, do: 'play' });
+    const out = run(p, silence(400));
+    expect(out[20000] / (20000 / 100000)).toBeCloseTo(0.5, 2);
+    expect(states()[0]).toBe('stopped');
+    expect(Array.from(out.subarray(BEAT + QUANTUM)).every((v) => v === 0)).toBe(true);
+    send(p, { type: 'bank', bank: 0, do: 'clear' });
+    expect(states()[0]).toBe('empty');
+    send(p, { type: 'bank', bank: 0, do: 'play' });
+    expect(Array.from(run(p, silence(20))).every((v) => v === 0)).toBe(true);
+  });
+
+  it('records the banks that play into another bank (resampling)', () => {
+    const { p, states } = recorded(5);
+    send(p, { type: 'bank', bank: 1, do: 'record' });
+    run(p, silence(200)); // nothing comes in: all it hears is bank 1
+    send(p, { type: 'bank', bank: 1, do: 'finish' });
+    send(p, { type: 'bank', bank: 0, do: 'clear' });
+    run(p, silence(40));
+    expect(states()).toEqual(['empty', 'playing', 'empty', 'empty']);
+    const out = run(p, silence(200));
+    expect(Math.max(...out.subarray(4000, 20000))).toBeGreaterThan(0.01);
+  });
+
+  it('keeps its sound when the pad is closed and opened: a new node finds the banks, stopped', () => {
+    recorded(6);
+    const again = banks(6);
+    expect(again.states()).toEqual(['stopped', 'empty', 'empty', 'empty']);
+    send(again.p, { type: 'bank', bank: 0, do: 'play' });
+    expect(indexOf(run(again.p, silence(100))[5000])).toBe(5000);
+    expect(banks(60).states()).toEqual(['empty', 'empty', 'empty', 'empty']); // another pad has its own
+  });
+
+  it('a bank program plays the banks in place of their plain playback, backward for reverse', () => {
+    const { p } = recorded(7);
+    const program = player(7, { on: true, kind: 'reverse', dir: 0, speed: 1 });
+    let plain = 0;
+    let out: Float32Array = new Float32Array(0);
+    for (let i = 0; i < 60; i++) {
+      out = run(program, silence(1));
+      plain = Math.max(...run(p, silence(1)).map(Math.abs));
+    }
+    expect(plain).toBeLessThan(1e-4);
+    expect(indexOf(out[10]) - indexOf(out[110])).toBe(100);
+    // Let go: the program is silent after its fade, and the plain playback is back.
+    send(program, { type: 'set', on: false });
+    for (let i = 0; i < 60; i++) { out = run(program, silence(1)); plain = Math.max(...run(p, silence(1)).map(Math.abs)); }
+    expect(Math.max(...out.map(Math.abs))).toBeLessThan(1e-4);
+    expect(plain).toBeGreaterThan(0.01);
+  });
+
+  it('cross fade: X picks the bank, and a place between two plays both', () => {
+    const made = recorded(8, 0, false);
+    send(made.p, { type: 'bank', bank: 1, do: 'record' });
+    run(made.p, Float32Array.from({ length: QUANTUM * 200 }, () => 0.25));
+    send(made.p, { type: 'bank', bank: 1, do: 'finish', play: false });
+    const at = (bank: number): number => {
+      const out = run(player(8, { on: true, kind: 'crossLowPass', cutoff: 16000, bank }), silence(100));
+      return out[9000];
+    };
+    expect(at(2)).toBeCloseTo(0.25, 2);
+    expect(at(1)).toBeCloseTo(0.09, 2);
+    expect(at(1.5)).toBeCloseTo(Math.SQRT1_2 * (0.25 + 0.09), 2);
+    expect(Math.abs(at(4))).toBeLessThan(1e-4); // an empty bank is silence
+  });
+
+  it.each(['end', 'roll', 'reverse', 'fast', 'delay', 'stretch', 'grain', 'crossRoll', 'crossStretch', 'crossLowPass', 'crossHighPass'])('%s sounds on a bank that holds sound and starts with no step', (kind) => {
+    recorded(9, 0, false);
+    const out = run(player(9, { on: true, kind, roll: 0.125, end: 8, speed: 2, position: 50, bank: 1, cutoff: 800, delay: 0.1, feedback: 0.5 }), silence(200));
+    expect(Math.max(...out.subarray(2000).map(Math.abs))).toBeGreaterThan(0.005); // the high pass leaves little of a slow ramp
+    expect(Math.abs(out[1])).toBeLessThan(5e-3);
+    expect(out.every((v) => Number.isFinite(v))).toBe(true);
+  });
+});
+
+describe('X/Y pad synth', () => {
+  const synth = (): Processor => new (registered.get('xy-pad-synth')!)();
+  const KINDS = ['saw', 'square', 'pump', 'lofi', 'metal', 'siren', 'sineLfo', 'squareLfo', 'resonator'];
+
+  it.each(KINDS)('%s is silent until the touch, sounds with no input, and ends in silence after the release', (kind) => {
+    const p = synth();
+    const rest = new Float32Array(QUANTUM * 200);
+    expect(Array.from(run(p, rest)).every((v) => v === 0)).toBe(true);
+    send(p, { type: 'set', on: true, bpm: 120, kind, root: 110, note: 7, tone: 1000, turn: 0.25 });
+    const out = run(p, rest);
+    let sum = 0;
+    for (const v of out) sum += v * v;
+    expect(Math.sqrt(sum / out.length)).toBeGreaterThan(0.01);
+    expect(Math.max(...out.map(Math.abs))).toBeLessThan(0.9);
+    // The start is a ramp of 5 ms, never a step.
+    expect(Math.abs(out[0])).toBeLessThan(0.005);
+    let step = 0;
+    for (let i = 1; i < 240; i++) step = Math.max(step, Math.abs(out[i] - out[i - 1]));
+    expect(step).toBeLessThan(0.1);
+    send(p, { type: 'set', on: false });
+    const after = run(p, rest);
+    expect(Math.abs(after[0] - out[out.length - 1])).toBeLessThan(0.2); // goes on from where it was, then 30 ms down
+    expect(Array.from(after.subarray(RATE * 0.05)).every((v) => v === 0)).toBe(true);
+  });
+
+  it('plays the note under the finger: twelve semitones up is twice the frequency', () => {
+    const crossings = (note: number): number => {
+      const p = synth();
+      send(p, { type: 'set', on: true, kind: 'siren', root: 220, note, turn: 1e6 });
+      const out = run(p, new Float32Array(QUANTUM * 375));
+      let n = 0;
+      for (let i = 1; i < out.length; i++) if (out[i - 1] < 0 && out[i] >= 0) n++;
+      return n;
+    };
+    expect(crossings(12) / crossings(0)).toBeCloseTo(2, 1);
+  });
+});

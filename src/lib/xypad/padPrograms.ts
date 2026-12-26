@@ -3,7 +3,13 @@
  * Data only. The engine (src/engine/xypad) and the bar (src/components/xypad) both read this table.
  */
 
-export type PadGroup = 'loop' | 'filter' | 'motion' | 'dirt' | 'echo' | 'reverb' | 'cloud';
+export type PadGroup = 'loop' | 'filter' | 'motion' | 'dirt' | 'echo' | 'reverb' | 'cloud' | 'bank' | 'synth';
+
+/** A sample bank of the pad: nothing in it, taking sound in, holding sound, or sounding. */
+export type PadBankState = 'empty' | 'recording' | 'stopped' | 'playing';
+export const PAD_BANK_COUNT = 4;
+/** Decision 2026-12-26: bank sound is in no song and no saved set. It lives until the page is closed, and the pad says so. */
+export const BANKS_NOT_SAVED = 'The sample banks are kept until the page is closed. They are not saved with a song.';
 
 /** The headings of the program picker, in its order. */
 export const PAD_GROUPS: { id: PadGroup; label: string }[] = [
@@ -14,6 +20,8 @@ export const PAD_GROUPS: { id: PadGroup; label: string }[] = [
   { id: 'echo', label: 'Echo and dub' },
   { id: 'reverb', label: 'Reverb' },
   { id: 'cloud', label: 'Grain clouds and vocoder' },
+  { id: 'bank', label: 'Sample banks' },
+  { id: 'synth', label: 'Pad synths' },
 ];
 
 export interface PadAxis {
@@ -33,6 +41,8 @@ export interface PadAxis {
   per?: 's' | 'ms' | 'Hz';
   /** Whole numbers only (the third slice, not slice 3.4). */
   whole?: true;
+  /** With `whole`: what each value is called, from `min` up (a note name, a direction). */
+  names?: readonly string[];
   /** Decibels added to the slot at the top of this axis, for an effect that gets quieter (or, negative, louder) along it. */
   lift?: number;
 }
@@ -45,6 +55,12 @@ export interface PadProgram {
   looper?: 'loop' | 'tape' | 'grain';
   /** Id in the effect registry. */
   effectType?: string;
+  /**
+   * Set: the slot runs this processor of the pad's worklet file, told `parameters` and the two axis values by name
+   * (a length in beats as seconds). The bank player plays the pad's sample banks, the synth is its own sound source.
+   * With `looper` too, the looper runs beside it.
+   */
+  worklet?: 'xy-bank-player' | 'xy-pad-synth';
   /** The effect plays on top of the music (an echo); not set: in its place (a filter). Its own output must hold no dry sound. */
   adds?: true;
   /** dB on the whole effect, where it is measured louder than the music it replaces or lies over. */
@@ -86,6 +102,18 @@ const echoTime = (param = 'rate'): PadAxis => ({ param, label: 'Delay time', min
 const lfoTurn = (beats: readonly number[], label: string): PadAxis => ({ param: 'lfo.rate', label, min: 0, max: 0, beats, per: 'Hz' });
 const STEPS = [1, 0.5, 0.25, 0.125] as const;
 const CUTOFF = { param: 'frequency', label: 'Cutoff', curve: 'exp', unit: 'Hz' } as const;
+
+const LEVEL: PadAxis = { param: 'level', label: 'Level', min: 0.4, max: 1 };
+const BANK: PadAxis = { param: 'bank', label: 'Bank', min: 1, max: 4 };
+const NOTE_NAMES = ['A', 'A#', 'B', 'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#'] as const;
+// Two octaves of semitones up from the A of `octave` (A1 is 55 Hz). The pad has no scale setting, so every semitone is there.
+const pitch = (octave: number): PadAxis => ({
+  param: 'note', label: 'Pitch', min: 0, max: 24, whole: true,
+  names: Array.from({ length: 25 }, (_, i) => `${NOTE_NAMES[i % 12]}${octave + Math.floor((i + 9) / 12)}`),
+});
+const rootOf = (octave: number): number => 55 * 2 ** (octave - 1);
+// One wave of a pad synth's own sweep, slow at the bottom.
+const SYNTH_TURN: PadAxis = { param: 'turn', label: 'Sweep length', min: 0, max: 0, beats: [4, 2, 1, 0.5, 0.25], per: 's' };
 
 const CLOUDS_BASE = { dryWet: 1, reverb: 0 } as const;
 
@@ -340,6 +368,75 @@ export const PAD_PROGRAMS: PadProgram[] = [
     lfo: { shape: 'step', octaves: 4 },
     x: lfoTurn([8, 4, 2, 1], 'Stair length'),
     y: { ...CUTOFF, label: 'Middle', min: 300, max: 2500 } },
+
+  // Sample banks (the strip records them). A bank program plays the banks in place of their plain playback
+  // while it is touched, over the music. Names from the published program list of the unit; the sound is ours.
+  { id: 'bankEnd', label: 'Bank end point', group: 'bank', worklet: 'xy-bank-player', adds: true, space: [0.2, 0.3], parameters: { kind: 'end' },
+    x: { param: 'end', label: 'End point', min: 1, max: 16, whole: true, names: Array.from({ length: 16 }, (_, i) => `${i + 1}/16`) },
+    y: LEVEL },
+  { id: 'bankRoll', label: 'Bank roll', group: 'bank', worklet: 'xy-bank-player', adds: true, space: [0.2, 0.3], parameters: { kind: 'roll' },
+    x: { param: 'roll', label: 'Roll length', min: 0, max: 0, beats: SHORT, per: 's' },
+    y: { param: 'speed', label: 'Pitch', min: 1, max: 2, unit: 'x' } },
+  { id: 'bankReverse', label: 'Bank forward and reverse', group: 'bank', worklet: 'xy-bank-player', adds: true, space: [0.2, 0.3], parameters: { kind: 'reverse' },
+    x: { param: 'dir', label: 'Direction', min: 0, max: 1, whole: true, names: ['Reverse', 'Forward'] },
+    y: { param: 'speed', label: 'Speed', min: 0.5, max: 2, curve: 'exp', unit: 'x' } },
+  { id: 'bankFast', label: 'Bank fast', group: 'bank', worklet: 'xy-bank-player', adds: true, space: [0.2, 0.3], parameters: { kind: 'fast' },
+    x: { param: 'speed', label: 'Speed', min: 1, max: 4, unit: 'x' },
+    y: LEVEL },
+  { id: 'bankDelay', label: 'Bank with delay', group: 'bank', worklet: 'xy-bank-player', adds: true, trim: -5, space: [0, 0.25], parameters: { kind: 'delay' },
+    x: { param: 'delay', label: 'Delay time', min: 0, max: 0, beats: ECHO, per: 's' },
+    y: { param: 'feedback', label: 'Feedback', min: 0, max: 0.8 } },
+  { id: 'bankStretch', label: 'Bank time stretch', group: 'bank', worklet: 'xy-bank-player', adds: true, space: [0.2, 0.3], parameters: { kind: 'stretch' },
+    x: { param: 'stretch', label: 'Length', min: 0.5, max: 2, curve: 'exp', unit: 'x' },
+    y: { param: 'pitch', label: 'Pitch', min: 0.5, max: 2, curve: 'exp', unit: 'x' } },
+  { id: 'bankGrain', label: 'Bank grain', group: 'bank', worklet: 'xy-bank-player', adds: true, trim: -3, space: [0.25, 0.35], parameters: { kind: 'grain' },
+    x: { param: 'position', label: 'Place', min: 0, max: 100, unit: '%' },
+    y: { param: 'grain', label: 'Grain length', min: 0.02, max: 0.25, curve: 'exp', unit: 's' } },
+  { id: 'crossRoll', label: 'Cross fade with roll', group: 'bank', worklet: 'xy-bank-player', adds: true, space: [0.2, 0.3], parameters: { kind: 'crossRoll' },
+    x: BANK,
+    y: { param: 'roll', label: 'Roll length', min: 0, max: 0, beats: [1, 0.5, 0.25, 0.125], per: 's' } },
+  { id: 'crossStretch', label: 'Cross fade with time stretch', group: 'bank', worklet: 'xy-bank-player', adds: true, space: [0.2, 0.3], parameters: { kind: 'crossStretch' },
+    x: BANK,
+    y: { param: 'stretch', label: 'Length', min: 0.5, max: 2, curve: 'exp', unit: 'x' } },
+  { id: 'crossLowPass', label: 'Cross fade with low pass', group: 'bank', worklet: 'xy-bank-player', adds: true, space: [0.2, 0.3], parameters: { kind: 'crossLowPass' },
+    x: BANK,
+    y: { param: 'cutoff', label: 'Cutoff', min: 200, max: 16000, curve: 'exp', unit: 'Hz' } },
+  { id: 'crossHighPass', label: 'Cross fade with high pass', group: 'bank', worklet: 'xy-bank-player', adds: true, space: [0.2, 0.3], parameters: { kind: 'crossHighPass' },
+    x: BANK,
+    y: { param: 'cutoff', label: 'Cutoff', min: 40, max: 6000, curve: 'exp', unit: 'Hz' } },
+
+  // Pad synths: they sound with nothing coming in, from the touch to the release, over the music.
+  { id: 'sawBass', label: 'Saw bass', group: 'synth', worklet: 'xy-pad-synth', adds: true, space: [0.15, 0.2], parameters: { kind: 'saw', root: rootOf(1), gain: 0.85 },
+    x: pitch(1),
+    y: { param: 'cutoff', label: 'Cutoff', min: 150, max: 6000, curve: 'exp', unit: 'Hz' } },
+  { id: 'squareBass', label: 'Square bass', group: 'synth', worklet: 'xy-pad-synth', adds: true, space: [0.15, 0.2], parameters: { kind: 'square', root: rootOf(1) },
+    x: pitch(1),
+    y: { param: 'width', label: 'Pulse width', min: 0.5, max: 0.08 } },
+  { id: 'pumpNoise', label: 'Pump noise', group: 'synth', worklet: 'xy-pad-synth', adds: true, space: [0.2, 0.3], parameters: { kind: 'pump' },
+    x: { param: 'tone', label: 'Colour', min: 200, max: 8000, curve: 'exp', unit: 'Hz' },
+    y: { param: 'depth', label: 'Pump depth', min: 0.3, max: 1 } },
+  { id: 'loFiSynth', label: 'Lo-fi synth', group: 'synth', worklet: 'xy-pad-synth', adds: true, space: [0.25, 0.3], parameters: { kind: 'lofi', root: rootOf(2) },
+    x: pitch(2),
+    y: { param: 'hold', label: 'Sample rate', min: 12000, max: 700, curve: 'exp', unit: 'Hz' } },
+  { id: 'metallicSynth', label: 'Metallic synth', group: 'synth', worklet: 'xy-pad-synth', adds: true, space: [0.3, 0.4], parameters: { kind: 'metal', root: rootOf(3) },
+    x: pitch(3),
+    y: { param: 'index', label: 'Metal', min: 0.3, max: 6 } },
+  { id: 'sirenSynth', label: 'Siren', group: 'synth', worklet: 'xy-pad-synth', adds: true, space: [0.45, 0.4], parameters: { kind: 'siren', root: rootOf(4) },
+    x: pitch(4),
+    y: SYNTH_TURN },
+  { id: 'sineSweepSynth', label: 'Sine sweep synth', group: 'synth', worklet: 'xy-pad-synth', adds: true, space: [0.25, 0.3], parameters: { kind: 'sineLfo', root: rootOf(2) },
+    x: pitch(2),
+    y: SYNTH_TURN },
+  { id: 'squareSweepSynth', label: 'Square sweep synth', group: 'synth', worklet: 'xy-pad-synth', adds: true, space: [0.3, 0.3], parameters: { kind: 'squareLfo', root: rootOf(2) },
+    x: pitch(2),
+    y: SYNTH_TURN },
+  { id: 'resonatorSynth', label: 'Resonator', group: 'synth', worklet: 'xy-pad-synth', adds: true, space: [0.3, 0.4], parameters: { kind: 'resonator', root: rootOf(2) },
+    x: pitch(2),
+    y: { param: 'decay', label: 'Ring', min: 0.9, max: 0.997 } },
+  // The looper replaces the music with its last beats; the synth plays over them.
+  { id: 'synthLooper', label: 'Synth with looper', group: 'synth', looper: 'loop', worklet: 'xy-pad-synth', space: [0.3, 0.4], parameters: { kind: 'saw', root: rootOf(2), cutoff: 2500, dir: 1, gain: 0.7 },
+    x: pitch(2),
+    y: { param: 'beats', label: 'Loop length', min: 0, max: 0, beats: LONG } },
 ];
 
 /** Values in a pad sweep's wave: one for saw and square (a turn), sixteen for random, eight stairs for step. */
@@ -407,7 +504,7 @@ export function beatsTo(axis: PadAxis, value: number, bpm: number): number {
 
 export function formatAxis(axis: PadAxis, value: number): string {
   if (axis.beats) return BEAT_LABELS[value] ?? String(value);
-  if (axis.whole) return String(value);
+  if (axis.whole) return axis.names?.[value - axis.min] ?? String(value);
   const digits = Math.abs(value) >= 100 ? 0 : Math.abs(value) >= 10 ? 1 : 2;
   return `${value.toFixed(digits)}${axis.unit ? ` ${axis.unit}` : ''}`;
 }
