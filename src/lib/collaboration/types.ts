@@ -3,6 +3,7 @@
  */
 
 import type { Pattern, TrackerCell } from '@typedefs';
+import type { RowMove } from '@/lib/tracker/patternMerge';
 import type { MixerChannelState, SendBusState } from '@/stores/useMixerStore';
 import type { AutomationCurve } from '@typedefs/automation';
 import type { MixerGroupState } from '@/lib/mixer/mixerRouting';
@@ -39,7 +40,10 @@ export interface CellOp {
   pi: number;
   ci: number;
   ri: number;
-  cell: TrackerCell;
+  /** The fields that changed; the others may have changed at the peer at the same moment. */
+  cell: Partial<TrackerCell>;
+  /** Fields the cell no longer has (a pan taken away by undo). A peer on an older version keeps them. */
+  gone?: string[];
 }
 
 /** What changed in the mixer: the changed fields of each channel; send buses and groups as whole lists. */
@@ -57,14 +61,22 @@ export interface MixerMsg {
  */
 export type DataChannelMsg =
   | { type: 'full_sync'; project: SavedProject }
-  | { type: 'cell'; id?: string; pi: number; ci: number; ri: number; cell: TrackerCell }
+  | ({ type: 'cell'; id?: string } & CellOp)
   | { type: 'patch_batch'; id?: string; ops: CellOp[] }
-  /** Without `id` the pattern goes to that place, whatever stands there (an insert or a move shifts the rest). */
-  | { type: 'full_pattern'; id?: string; pi: number; pattern: Pattern }
+  /**
+   * A new name, length or channel. With `from`, the pattern before the edit, only the difference goes in. Without `id` the
+   * pattern goes to that place, whatever stands there. A peer on an older version ignores `from`.
+   */
+  | { type: 'full_pattern'; id?: string; pi: number; pattern: Pattern; from?: Pattern }
+  /**
+   * The pattern list after an edit that put patterns in, moved, split or joined them, by id: the peer keeps its own copy of
+   * every pattern it has. `order` (by id) only when it changed. A peer on an older version ignores it.
+   */
+  | { type: 'pattern_list'; ids: string[]; added: Pattern[]; removed: string[]; changed: Array<{ from: Pattern; to: Pattern }>; moved: RowMove[]; order?: string[] }
   | { type: 'pattern_add'; pattern: Pattern }
   | { type: 'pattern_delete'; id?: string; pi: number }
-  /** The whole order list. A peer on an older version ignores it. */
-  | { type: 'pattern_order'; order: number[] }
+  /** The whole order list; `ids`: the same by pattern id, for a peer whose list stands in another sequence. A peer on an older version ignores it. */
+  | { type: 'pattern_order'; order: number[]; ids?: string[] }
   /** The last full_sync did not open here: send the song again. A peer on an older version ignores it. */
   | { type: 'sync_request' }
   | { type: 'bpm'; value: number }

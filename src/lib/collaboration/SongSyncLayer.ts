@@ -17,12 +17,12 @@ import { reopenSavedSong } from '@/lib/song/savedSong';
 import { snapshotSong } from '@/lib/song/snapshotSong';
 import { clearExplicitlySaved } from '@/lib/persistence/explicitSave';
 import { useHistoryStore } from '@/stores/useHistoryStore';
-import { patternPlace, sameJson } from '@/lib/tracker/patternMerge';
+import { mergePattern, movedRows, patternPlace, sameJson, type RowMove } from '@/lib/tracker/patternMerge';
 import { notify } from '@/stores/useNotificationStore';
 import type { CollaborationClient } from './CollaborationClient';
 import { applySettingsChange, readSettings, settingsChanges, type SongSettings } from './songSettings';
-import type { DataChannelMsg, SavedProject } from './types';
-import type { Pattern } from '@typedefs';
+import type { CellOp, DataChannelMsg, SavedProject } from './types';
+import type { Pattern, TrackerCell } from '@typedefs';
 
 let applyingRemote = false;
 let unsubscribeTracker: (() => void) | null = null;
@@ -37,6 +37,8 @@ let outOfSync = false;
 let awaitingSong = false;
 /** Tempo, groove, instruments, mixer and automation as both sides hold them; null outside a session. */
 let sharedSettings: SongSettings | null = null;
+/** Rows this side's splits and joins put in another pattern, oldest first: the peer's cells for the old place may still be on their way. */
+let rowMoves: RowMove[] = [];
 let settingsTimer: ReturnType<typeof setTimeout> | null = null;
 /** A turning knob sends its latest value this often, not every step. */
 const SETTINGS_INTERVAL_MS = 100;
@@ -141,6 +143,75 @@ function releaseHeld(opened: boolean, client: CollaborationClient | null): void 
   }
 }
 
+type TrackerState = ReturnType<typeof useTrackerStore.getState>;
+
+/** Where the peer's cell stands here: in the pattern `id`, or where this side's split or join has put that row since. */
+function cellPlace(patterns: Pattern[], { pi, ri }: CellOp, id: string | undefined): { pi: number; ri: number } | null {
+  let place = { pi: patternPlace(patterns, pi, id), ri };
+  let name = id;
+  for (const move of rowMoves) {
+    if (ri >= 0 && place.ri < (patterns[place.pi]?.length ?? 0)) break;
+    if (move.from !== name || place.ri < move.row || place.ri >= move.row + move.count) continue;
+    name = move.to;
+    place = { pi: patternPlace(patterns, -1, name), ri: place.ri - move.row + move.at };
+  }
+  return patterns[place.pi]?.length > place.ri && place.ri >= 0 ? place : null;
+}
+
+function applyCells({ patterns, replacePattern }: TrackerState, ops: CellOp[], id: string | undefined): void {
+  const byPattern = new Map<number, CellOp[]>();
+  for (const op of ops) {
+    const place = cellPlace(patterns, op, id);
+    if (place) byPattern.set(place.pi, [...(byPattern.get(place.pi) ?? []), { ...op, ...place }]);
+  }
+  for (const [pi, cells] of byPattern) {
+    const channels = patterns[pi].channels.map((c, ci) => {
+      const mine = cells.filter((op) => op.ci === ci && c.rows[op.ri]);
+      if (mine.length === 0) return c;
+      const rows = [...c.rows];
+      for (const { ri, cell, gone = [] } of mine) {
+        rows[ri] = Object.fromEntries(Object.entries({ ...rows[ri], ...cell }).filter(([k]) => !gone.includes(k))) as unknown as TrackerCell;
+      }
+      return { ...c, rows };
+    });
+    replacePattern(pi, { ...patterns[pi], channels });
+  }
+}
+
+/** The places of the patterns `ids` in this song; one it does not have is left out. */
+const placesOf = (ids: string[], patterns: Pattern[]): number[] =>
+  ids.map((id) => patterns.findIndex((p) => p.id === id)).filter((p) => p >= 0);
+
+/** The peer's list with this side's own copy of each pattern, so a note typed here while the message was on its way stays. */
+function applyPatternList({ patterns, patternOrder, currentPatternIndex }: TrackerState, msg: Extract<DataChannelMsg, { type: 'pattern_list' }>): void {
+  const own = new Map(patterns.map((p) => [p.id, p]));
+  const next = new Map(own);
+  for (const p of msg.added) if (!own.has(p.id)) next.set(p.id, p);
+  for (const { from, to } of msg.changed) {
+    const mine = own.get(from.id);
+    if (mine) next.set(from.id, mergePattern(mine, from, to));
+  }
+  for (const { from, row, count, to, at } of msg.moved) {
+    const [source, target] = [own.get(from), next.get(to)];
+    if (!source || !target) continue;
+    next.set(to, { ...target, channels: target.channels.map((ch, c) => ({
+      ...ch, rows: ch.rows.map((r, i) => (i >= at && i < at + count ? source.channels[c]?.rows[row + i - at] ?? r : r)),
+    })) });
+  }
+  // A pattern this side put in meanwhile is not in the peer's list: it stays, at the end.
+  const extra = patterns.map((p) => p.id).filter((id) => !msg.ids.includes(id) && !msg.removed.includes(id));
+  const list = [...msg.ids, ...extra].flatMap((id) => next.get(id) ?? []);
+  if (list.length === 0) return;
+  const order = placesOf(msg.order ?? patternOrder.map((p) => patterns[p]?.id), list);
+  const shown = list.findIndex((p) => p.id === patterns[currentPatternIndex]?.id);
+  useTrackerStore.setState((s) => {
+    s.patterns = list;
+    s.patternOrder = order.length > 0 ? order : [0];
+    s.currentPositionIndex = Math.min(s.currentPositionIndex, s.patternOrder.length - 1);
+    s.currentPatternIndex = shown >= 0 ? shown : Math.min(currentPatternIndex, list.length - 1);
+  });
+}
+
 export function applyRemotePatch(msg: DataChannelMsg): void {
   if (held) {
     held.push(msg);
@@ -173,55 +244,16 @@ export function applyRemotePatch(msg: DataChannelMsg): void {
   const store = useTrackerStore.getState();
   try {
 
-    if (msg.type === 'cell') {
-      // Apply single-cell patch: clone the target pattern, update the cell, replace
-      const { patterns, replacePattern } = store;
-      const pi = patternPlace(patterns, msg.pi, msg.id);
-      const pat = patterns[pi];
-      if (!pat) return;
-      const ch = pat.channels[msg.ci];
-      if (!ch) return;
-      if (msg.ri < 0 || msg.ri >= ch.rows.length) return;
-
-      const updated: Pattern = {
-        ...pat,
-        channels: pat.channels.map((c, ci) => {
-          if (ci !== msg.ci) return c;
-          const rows = [...c.rows];
-          rows[msg.ri] = { ...rows[msg.ri], ...msg.cell };
-          return { ...c, rows };
-        }),
-      };
-      replacePattern(pi, updated);
-
-    } else if (msg.type === 'patch_batch') {
-      // Group ops by pattern for efficiency
-      const { patterns, replacePattern } = store;
-      const byPattern = new Map<number, typeof msg.ops>();
-      for (const op of msg.ops) {
-        if (!byPattern.has(op.pi)) byPattern.set(op.pi, []);
-        byPattern.get(op.pi)!.push(op);
-      }
-      for (const [sentPi, ops] of byPattern) {
-        const pi = patternPlace(patterns, sentPi, msg.id);
-        const pat = patterns[pi];
-        if (!pat) continue;
-        const channels = pat.channels.map((c, ci) => {
-          const cellOps = ops.filter((o) => o.ci === ci);
-          if (cellOps.length === 0) return c;
-          const rows = [...c.rows];
-          for (const op of cellOps) {
-            if (op.ri >= 0 && op.ri < rows.length) {
-              rows[op.ri] = { ...rows[op.ri], ...op.cell };
-            }
-          }
-          return { ...c, rows };
-        });
-        replacePattern(pi, { ...pat, channels });
-      }
+    if (msg.type === 'cell' || msg.type === 'patch_batch') {
+      applyCells(store, msg.type === 'cell' ? [msg] : msg.ops, msg.id);
 
     } else if (msg.type === 'full_pattern') {
-      store.replacePattern(patternPlace(store.patterns, msg.pi, msg.id), msg.pattern);
+      const pi = patternPlace(store.patterns, msg.pi, msg.id);
+      const own = store.patterns[pi];
+      if (own) store.replacePattern(pi, msg.from ? mergePattern(own, msg.from, msg.pattern) : msg.pattern);
+
+    } else if (msg.type === 'pattern_list') {
+      applyPatternList(store, msg);
 
     } else if (msg.type === 'pattern_add') {
       store.importPattern(msg.pattern);
@@ -230,7 +262,7 @@ export function applyRemotePatch(msg: DataChannelMsg): void {
       store.deletePattern(patternPlace(store.patterns, msg.pi, msg.id));
 
     } else if (msg.type === 'pattern_order') {
-      const { order } = msg;
+      const order = msg.ids ? placesOf(msg.ids, store.patterns) : msg.order;
       if (order.length === 0 || order.some((p) => !store.patterns[p])) return;
       // Not setPatternOrder: that is an undo step of this user and moves the position to the start.
       // shortcut: the position is only kept inside the list; shift it with the entries if peers with own views need it.
@@ -249,7 +281,12 @@ export function applyRemotePatch(msg: DataChannelMsg): void {
     const { patterns, patternOrder } = useTrackerStore.getState();
     const listChanged = patterns.length !== store.patterns.length || patterns.some((p, i) => p.id !== store.patterns[i].id)
       || patternOrder.join() !== store.patternOrder.join();
-    if (patterns !== store.patterns || listChanged) useHistoryStore.getState().markPeerEdit(listChanged);
+    const { markPeerEdit } = useHistoryStore.getState();
+    if (patterns !== store.patterns || listChanged) markPeerEdit(listChanged);
+    if (msg.type === 'automation') markPeerEdit(false, (step) => step.curves !== undefined);
+    else if (msg.type === 'instrument' || msg.type === 'instrument_delete') {
+      markPeerEdit(false, (step) => step.modulators?.instrumentId === msg.id || !!step.instruments?.some((i) => i.id === msg.id));
+    }
   }
 }
 
@@ -265,6 +302,39 @@ function deletedPatterns(patterns: Pattern[], prevPatterns: Pattern[]): Array<{ 
   return prevPatterns.map((p, pi) => ({ pi, id: p.id })).filter(({ pi }) => !patterns.includes(prevPatterns[pi])).reverse();
 }
 
+const idsOf = (order: number[], patterns: Pattern[]): string[] => order.flatMap((p) => patterns[p]?.id ?? []);
+
+/** An edit that put patterns in, moved, split or joined them, as one message; false when the list is the same one, or ids repeat. */
+function sendPatternList(client: CollaborationClient, now: SongPatterns, prev: SongPatterns): boolean {
+  const ids = now.patterns.map((p) => p.id);
+  const before = new Map(prev.patterns.map((p) => [p.id, p]));
+  if (ids.join() === [...before.keys()].join() || new Set(ids).size !== ids.length || before.size !== prev.patterns.length) return false;
+  const moved = movedRows(now.patterns, prev.patterns);
+  rowMoves.push(...moved);
+  const order = idsOf(now.patternOrder, now.patterns);
+  client.send({
+    type: 'pattern_list',
+    ids,
+    added: now.patterns.filter((p) => !before.has(p.id)),
+    removed: [...before.keys()].filter((id) => !ids.includes(id)),
+    changed: now.patterns.flatMap((to) => {
+      const from = before.get(to.id);
+      return from && !sameJson(from, to) ? [{ from, to }] : [];
+    }),
+    moved,
+    ...(order.join() === idsOf(prev.patternOrder, prev.patterns).join() ? {} : { order }),
+  });
+  return true;
+}
+
+/** The fields of a cell that changed, and the ones it lost. */
+function cellChange(now: TrackerCell, was: TrackerCell | undefined): Pick<CellOp, 'cell' | 'gone'> {
+  const old = (was ?? {}) as unknown as Record<string, unknown>;
+  const set = Object.entries(now).filter(([k, v]) => v !== undefined && !sameJson(v, old[k]));
+  const gone = Object.keys(old).filter((k) => old[k] !== undefined && now[k as keyof TrackerCell] === undefined);
+  return { cell: Object.fromEntries(set), ...(gone.length > 0 ? { gone } : {}) };
+}
+
 /** Send the peer what differs between two states of the patterns and the order list (Immer ref equality). */
 function sendPatternChanges(client: CollaborationClient, now: SongPatterns, prev: SongPatterns): void {
   const { patterns } = now;
@@ -277,9 +347,10 @@ function sendPatternChanges(client: CollaborationClient, now: SongPatterns, prev
       order = order.filter((p) => p !== pi).map((p) => (p > pi ? p - 1 : p)); // as deletePattern does at the peer
       if (order.length === 0) order = [0];
     }
-    if (now.patternOrder.join() !== order.join()) client.send({ type: 'pattern_order', order: now.patternOrder });
+    if (now.patternOrder.join() !== order.join()) client.send({ type: 'pattern_order', order: now.patternOrder, ids: idsOf(now.patternOrder, patterns) });
     return;
   }
+  if (patterns !== prevPatterns && sendPatternList(client, now, prev)) return;
   for (let pi = 0; pi < patterns.length; pi++) {
     if (patterns[pi] === prevPatterns[pi]) continue;
 
@@ -296,12 +367,13 @@ function sendPatternChanges(client: CollaborationClient, now: SongPatterns, prev
     // Another pattern in this place (delete, insert, move) or another shape: cells alone would leave the old name and length.
     if (pat.id !== prevPat.id || pat.name !== prevPat.name || pat.length !== prevPat.length || pat.channels.length !== prevPat.channels.length
       || pat.channels.some((ch, ci) => ch.rows.length !== prevPat.channels[ci].rows.length)) {
-      client.send({ type: 'full_pattern', ...(pat.id === prevPat.id ? { id: pat.id } : {}), pi, pattern: pat });
+      rowMoves = rowMoves.filter((m) => m.from !== pat.id); // rows cut from here on are gone, not where an earlier split put theirs
+      client.send({ type: 'full_pattern', ...(pat.id === prevPat.id ? { id: pat.id, from: prevPat } : {}), pi, pattern: pat });
       continue;
     }
 
     // Detect cell-level changes (Immer gives us row reference equality)
-    const ops: Array<{ pi: number; ci: number; ri: number; cell: typeof pat.channels[0]['rows'][0] }> = [];
+    const ops: CellOp[] = [];
     for (let ci = 0; ci < pat.channels.length; ci++) {
       if (pat.channels[ci] === prevPat.channels[ci]) continue;
       const ch = pat.channels[ci];
@@ -309,17 +381,16 @@ function sendPatternChanges(client: CollaborationClient, now: SongPatterns, prev
       for (let ri = 0; ri < ch.rows.length; ri++) {
         // An undo writes the whole pattern: an unchanged cell would overwrite what the peer types there meanwhile.
         if (!sameJson(ch.rows[ri], prevCh?.rows[ri])) {
-          ops.push({ pi, ci, ri, cell: ch.rows[ri] });
+          ops.push({ pi, ci, ri, ...cellChange(ch.rows[ri], prevCh?.rows[ri]) });
         }
       }
     }
 
     if (ops.length === 0) {
       // Non-cell change (a channel's name or colour) — send full pattern
-      if (!sameJson(pat, prevPat)) client.send({ type: 'full_pattern', id: pat.id, pi, pattern: pat });
+      if (!sameJson(pat, prevPat)) client.send({ type: 'full_pattern', id: pat.id, pi, pattern: pat, from: prevPat });
     } else if (ops.length === 1) {
-      const { pi: p, ci, ri, cell } = ops[0];
-      client.send({ type: 'cell', id: pat.id, pi: p, ci, ri, cell });
+      client.send({ type: 'cell', id: pat.id, ...ops[0] });
     } else {
       client.send({ type: 'patch_batch', id: pat.id, ops });
     }
@@ -327,7 +398,7 @@ function sendPatternChanges(client: CollaborationClient, now: SongPatterns, prev
 
   // After the added patterns, which it may name, and before the deletes: the peer's delete then finds no entry to take out.
   if (now.patternOrder !== prev.patternOrder && now.patternOrder.join() !== prev.patternOrder.join()) {
-    client.send({ type: 'pattern_order', order: now.patternOrder });
+    client.send({ type: 'pattern_order', order: now.patternOrder, ids: idsOf(now.patternOrder, patterns) });
   }
 
   // Deleted patterns: the ones behind moved up above, so the places at the end go, the last one first.
@@ -365,6 +436,7 @@ function onSettingsChange(): void {
 /** `awaitSong`: nothing goes out or comes in until the creator's song has been sent or opened. */
 export function startSongSync(client: CollaborationClient, awaitSong = false): void {
   activeClient = client;
+  rowMoves = [];
   awaitingSong = awaitSong;
   settingsAreShared();
   // Subscribe to tracker store — detect pattern changes via Immer ref equality

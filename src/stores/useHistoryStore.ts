@@ -113,8 +113,8 @@ export interface HistoryAction {
   /** Patterns split, joined or moved; `order` holds the song order of the same step. */
   patternList?: PatternListChange;
   /**
-   * The other person of a session edited patterns since this step was recorded: undo and redo merge instead of writing
-   * the snapshots back. 'list': the pattern list or the order changed too, so recorded numbers no longer fit.
+   * The other person of a session edited patterns, or the curves or instrument of this step, since it was recorded: undo
+   * and redo merge instead of writing the snapshots back. 'list': the pattern list or the order changed too, so recorded numbers no longer fit.
    */
   peerEdited?: 'cells' | 'list';
 }
@@ -184,8 +184,8 @@ interface HistoryStore {
   pushHybridSongAction: (description: string, hybridSong: NonNullable<HistoryAction['hybridSong']>, coalesceKey?: string) => void;
   /** One undo step for patterns split, joined or moved, with the song order that follows them. */
   pushPatternListAction: (type: ActionType, description: string, patternList: PatternListChange, order: { before: number[]; after: number[] }) => void;
-  /** The other person of a session changed patterns (`list`: their list or order): see HistoryAction.peerEdited. */
-  markPeerEdit: (list: boolean) => void;
+  /** The other person of a session changed patterns (`list`: their list or order), or what the steps in `touched` hold: see HistoryAction.peerEdited. */
+  markPeerEdit: (list: boolean, touched?: (step: HistoryAction) => boolean) => void;
   /** Pops the step and returns it; apply it with useTrackerStore.undoEdit, which calls this. */
   undo: () => HistoryAction | null;
   redo: () => HistoryAction | null;
@@ -315,7 +315,7 @@ export const useHistoryStore = create<HistoryStore>()(
     pushModulatorsAction: (description, modulators, coalesceKey) =>
       set((state) => {
         const top = state.undoStack[state.undoStack.length - 1];
-        if (coalesceKey !== undefined && top?.coalesceKey === coalesceKey && top.modulators) {
+        if (coalesceKey !== undefined && top?.coalesceKey === coalesceKey && top.modulators && !top.peerEdited) {
           top.modulators.after = modulators.after;
           state.redoStack = [];
           return;
@@ -336,10 +336,10 @@ export const useHistoryStore = create<HistoryStore>()(
         pushSideAction(state, { type: 'AMIGA_HYBRID_SONG', description, hybridSong: { ...hybridSong }, ...(coalesceKey !== undefined ? { coalesceKey } : {}) });
       }),
 
-    markPeerEdit: (list) =>
+    markPeerEdit: (list, touched = () => true) =>
       set((state) => {
         for (const step of [...state.undoStack, ...state.redoStack]) {
-          if (step.peerEdited !== 'list') step.peerEdited = list ? 'list' : 'cells';
+          if (step.peerEdited !== 'list' && touched(step)) step.peerEdited = list ? 'list' : 'cells';
         }
       }),
 

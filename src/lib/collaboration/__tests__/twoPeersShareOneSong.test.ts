@@ -44,10 +44,12 @@ async function browser() {
   const { useTransportStore } = await import('@/stores/useTransportStore');
   const { useAutomationStore } = await import('@/stores/useAutomationStore');
   const { useSongLoadStore } = await import('@/stores/useSongLoadStore');
+  const { useHistoryStore } = await import('@/stores/useHistoryStore');
+  const modulators = await import('@/stores/instrumentModulators');
   const sync = await import('../SongSyncLayer');
   const inbox: DataChannelMsg[] = [];
   return {
-    sync, inbox, cursor: useCursorStore, trackerStore: useTrackerStore, automationStore: useAutomationStore,
+    sync, inbox, modulators, history: useHistoryStore, cursor: useCursorStore, trackerStore: useTrackerStore, automationStore: useAutomationStore,
     tracker: () => useTrackerStore.getState(),
     instruments: () => useInstrumentStore.getState(),
     mixer: () => useMixerStore.getState(),
@@ -346,6 +348,232 @@ describe('two people share one song', { timeout: 60_000 }, () => {
     await settle();
     expect(creator.song()).toEqual(before);
     expect(joiner.song()).toEqual(before);
+  });
+
+  /** One person's list or shape edit, and the note of the other person that crosses it on the wire: pattern, row. */
+  const crossings: Array<[string, (b: Browser) => void, [string, number], [string | null, number]]> = [
+    ['clone', (b) => b.tracker().clonePattern(0), ['p1', 5], ['p1', 5]],
+    ['new pattern and an order entry for it', (b) => b.tracker().multiPatternEdit('Paste', (s) => {
+      s.patterns.push({ ...pattern(8), id: 'new' }); s.patternOrder.push(4);
+    }), ['p1', 5], ['p1', 5]],
+    ['split before the note', (b) => listEdits[0][1](b), ['p1', 5], [null, 2]],
+    ['split after the note', (b) => listEdits[0][1](b), ['p1', 1], ['p1', 1]],
+    ['split of an earlier pattern', (b) => listEdits[0][1](b), ['p2', 5], ['p2', 5]],
+    ['join', (b) => { b.tracker().setCurrentPattern(2); b.tracker().setPatternOrder([0, 1, 2, 3]); b.tracker().joinPatterns(); }, ['p3', 5], ['p2', 13]],
+    ['join that keeps one of the two', (b) => listEdits[1][1](b), ['p0', 5], [null, 5]],
+    ['move', (b) => b.tracker().reorderPatterns(0, 3), ['p1', 5], ['p1', 5]],
+    ['rename', (b) => b.tracker().updatePatternName(1, 'Verse'), ['p1', 5], ['p1', 5]],
+    ['longer pattern', (b) => b.tracker().resizePattern(1, 12), ['p1', 5], ['p1', 5]],
+    ['shorter pattern', (b) => b.tracker().resizePattern(1, 6), ['p1', 5], ['p1', 5]],
+  ];
+  const heardNote = (b: Browser, n: number) => b.song().patterns.flatMap((p) => p.rows[0].flatMap((r, row) => (r.note === n ? [[p.id, row]] : [])));
+  for (const [name, edit, [id, row], [toId, toRow]] of crossings) {
+    for (const who of ['creator', 'joiner'] as const) {
+      it(`a ${name} by the ${who} that crosses a note of the other person keeps the note`, async () => {
+        await join();
+        const [edits, types] = who === 'creator' ? [creator, joiner] : [joiner, creator];
+        edit(edits);
+        type(types, id, row, 71);
+        await settle();
+        expect(joiner.song()).toEqual(creator.song());
+        expect(heardNote(creator, 71)).toEqual([[toId ?? expect.any(String), toRow]]);
+      });
+    }
+  }
+
+  for (const [name, edit, at, crossing] of [
+    ['split', listEdits[0][1], 'p1', 1],
+    ['move', listEdits[2][1], 'p1', 5],
+    ['clone', (b: Browser) => b.tracker().clonePattern(0), 'p1', 5],
+    ['delete', (b: Browser) => b.tracker().deletePattern(0, true), 'p1', 5],
+    ['longer pattern', (b: Browser) => b.tracker().resizePattern(1, 12), 'p1', 5],
+  ] as Array<[string, (b: Browser) => void, string, number]>) {
+    it(`the undo of a ${name} that crosses a note of the other person keeps the note`, async () => {
+      await join();
+      const before = creator.song();
+      edit(creator);
+      await settle();
+      creator.tracker().undoEdit();
+      type(joiner, at, crossing, 71);
+      await settle();
+      expect(joiner.song()).toEqual(creator.song());
+      expect(heardNote(creator, 71)).toEqual([[at, crossing]]);
+      expect([ids(creator), creator.song().order]).toEqual([before.patterns.map((p) => p.id), before.order]);
+    });
+  }
+
+  it('the undo of a join puts a note the other person types meanwhile in the second half back in the second pattern', async () => {
+    await join();
+    crossings[5][1](creator);
+    await settle();
+    creator.tracker().undoEdit();
+    type(joiner, 'p2', 13, 71);
+    await settle();
+    expect(heardNote(creator, 71)).toEqual([['p3', 5]]);
+    expect(joiner.song()).toEqual(creator.song());
+  });
+
+  it('a note in the cut part of a pattern that was split long before goes, and does not land in the split-off pattern', async () => {
+    await join();
+    listEdits[0][1](creator);
+    await settle();
+    creator.tracker().resizePattern(1, 8);
+    await settle();
+    creator.tracker().resizePattern(1, 3);
+    type(joiner, 'p1', 5, 71);
+    await settle();
+    expect([heardNote(creator, 71), heardNote(joiner, 71)]).toEqual([[], []]);
+    expect(joiner.song()).toEqual(creator.song());
+  });
+
+  it('two list edits that cross keep both patterns, and the same music on both sides', async () => {
+    await join();
+    creator.tracker().clonePattern(0);
+    joiner.tracker().multiPatternEdit('Paste', (s) => { s.patterns.push({ ...pattern(8), id: 'new' }); });
+    await settle();
+    expect([...ids(joiner)].sort()).toEqual([...ids(creator)].sort());
+    expect(ids(creator)).toHaveLength(6);
+    expect(music(joiner)).toEqual(music(creator));
+    joiner.tracker().addToOrder(joiner.tracker().patterns.findIndex((p) => p.id === 'p2'));
+    await settle();
+    expect(music(joiner)).toEqual(music(creator));
+  });
+
+  it('the shown pattern stays the shown one when the other person puts a pattern before it', async () => {
+    await join();
+    joiner.tracker().setCurrentPattern(2);
+    creator.tracker().clonePattern(0);
+    await settle();
+    expect(joiner.tracker().patterns[joiner.tracker().currentPatternIndex].id).toBe('p2');
+  });
+
+  it('undo takes a newly set pan and probability away on both sides', async () => {
+    await join();
+    creator.tracker().setCell(0, 2, { pan: 40, probability: 50 }, 0);
+    await settle();
+    expect(joiner.tracker().patterns[0].channels[0].rows[2]).toMatchObject({ pan: 40, probability: 50 });
+    creator.tracker().undoEdit();
+    await settle();
+    for (const b of [creator, joiner]) {
+      const row = b.tracker().patterns[0].channels[0].rows[2];
+      expect([row.note, row.pan, row.probability]).toEqual([12, undefined, undefined]);
+    }
+  });
+
+  it('an undo and a volume of the other person that cross in one cell leave both', async () => {
+    await join();
+    type(creator, 'p0', 0, 70);
+    await settle();
+    creator.tracker().undoEdit();
+    joiner.tracker().setCell(0, 0, { volume: 33 }, 0);
+    await settle();
+    for (const b of [creator, joiner]) expect(b.tracker().patterns[0].channels[0].rows[0]).toMatchObject({ note: 10, volume: 33 });
+  });
+
+  const points = (b: Browser, id: string) => b.automationStore.getState().curves.find((c) => c.id === id)?.points.map((p) => [p.row, p.value]);
+  /** An automation edit with its undo step, as the lanes make it. */
+  const automate = (b: Browser, edit: (s: ReturnType<Browser['automationStore']['getState']>) => void) => {
+    const before = b.automationStore.getState().curves;
+    edit(b.automationStore.getState());
+    b.history.getState().pushCurvesAction('Edit automation curve', before, b.automationStore.getState().curves);
+  };
+
+  it('undo and redo of an automation edit keep what the other person changed in the curves since', async () => {
+    await join();
+    creator.automationStore.getState().restoreCurves([curve('a'), curve('b')]);
+    await settle();
+    automate(creator, (s) => s.addPoint('a', 4, 1));
+    await settle();
+    joiner.automationStore.getState().addPoint('a', 2, 0.25);
+    joiner.automationStore.getState().addPoint('b', 6, 0.75);
+    await settle();
+    creator.tracker().undoEdit();
+    await settle();
+    for (const b of [creator, joiner]) expect([points(b, 'a'), points(b, 'b')]).toEqual([[[0, 0.5], [2, 0.25]], [[0, 0.5], [6, 0.75]]]);
+    creator.tracker().redoEdit();
+    await settle();
+    for (const b of [creator, joiner]) expect(points(b, 'a')).toEqual([[0, 0.5], [2, 0.25], [4, 1]]);
+  });
+
+  it('undo of a new automation curve keeps the curve once the other person has drawn in it, and a deleted one stays deleted', async () => {
+    await join();
+    automate(creator, (s) => s.restoreCurves([curve('a')]));
+    await settle();
+    joiner.automationStore.getState().addPoint('a', 2, 0.25);
+    await settle();
+    creator.tracker().undoEdit();
+    await settle();
+    for (const b of [creator, joiner]) expect(points(b, 'a')).toEqual([[0, 0.5], [2, 0.25]]);
+    automate(creator, (s) => s.addPoint('a', 4, 1));
+    await settle();
+    joiner.automationStore.getState().removeCurve('a');
+    await settle();
+    creator.tracker().undoEdit();
+    await settle();
+    for (const b of [creator, joiner]) expect(b.automationStore.getState().curves).toEqual([]);
+  });
+
+  /** An instrument edit with its undo step, as the SoundFont and Amiga Hybrid panels make it. */
+  const turn = (b: Browser, updates: Partial<InstrumentConfig>, key?: string) => {
+    const before = structuredClone(b.instruments().instruments.find((i) => i.id === 1)!);
+    b.instruments().updateInstrument(1, updates);
+    b.history.getState().pushMultiAction('BULK_BLOCK_EDIT', 'Edit instrument', [], undefined,
+      [{ id: 1, before, after: structuredClone(b.instruments().instruments.find((i) => i.id === 1)!) }], key);
+  };
+  const envelope = (b: Browser) => b.instruments().instruments.find((i) => i.id === 1)?.envelope;
+
+  it('undo and redo of an instrument edit keep what the other person turned on it since', async () => {
+    await join();
+    turn(creator, { envelope: { attack: 99, decay: 200, sustain: 50, release: 300 } }, 'attack');
+    await settle();
+    joiner.instruments().updateInstrument(1, { volume: -20, envelope: { attack: 99, decay: 200, sustain: 50, release: 777 } });
+    await settle();
+    turn(creator, { envelope: { attack: 98, decay: 200, sustain: 50, release: 777 } }, 'attack'); // the same drag goes on
+    await settle();
+    creator.tracker().undoEdit();
+    creator.tracker().undoEdit();
+    await settle();
+    for (const b of [creator, joiner]) {
+      expect(envelope(b)).toEqual({ attack: 10, decay: 200, sustain: 50, release: 777 });
+      expect(b.instruments().instruments[0].volume).toBe(-20);
+    }
+    creator.tracker().redoEdit();
+    await settle();
+    for (const b of [creator, joiner]) expect(envelope(b)).toMatchObject({ attack: 99, release: 777 });
+  });
+
+  it('undo of an instrument edit does not bring back an instrument the other person deleted, nor delete a new one they changed', async () => {
+    await join();
+    turn(creator, { volume: -20 });
+    await settle();
+    joiner.instruments().deleteInstrument(1);
+    await settle();
+    creator.tracker().undoEdit();
+    await settle();
+    for (const b of [creator, joiner]) expect(b.instruments().instruments.map((i) => i.id)).toEqual([2]);
+    creator.instruments().addInstrument(instrument(5));
+    creator.history.getState().pushMultiAction('BULK_BLOCK_EDIT', 'New instrument', [], undefined,
+      [{ id: 5, before: null, after: structuredClone(creator.instruments().instruments.find((i) => i.id === 5)!) }]);
+    await settle();
+    joiner.instruments().updateInstrument(5, { volume: -20 });
+    await settle();
+    creator.tracker().undoEdit();
+    await settle();
+    for (const b of [creator, joiner]) expect(b.instruments().instruments.map((i) => [i.id, i.volume])).toEqual([[2, -6], [5, -20]]);
+  });
+
+  it('undo of a macro keeps the macro the other person turned since', async () => {
+    await join();
+    const macros = (b: Browser) => b.instruments().instruments[0].modulators?.sources.map((s) => (s.kind === 'macro' ? s.value : null));
+    creator.modulators.setMacroValue(1, 'macro1', 0.5, 'drag');
+    await settle();
+    joiner.modulators.setMacroValue(1, 'macro2', 0.7);
+    await settle();
+    creator.modulators.setMacroValue(1, 'macro1', 0.6, 'drag');
+    creator.tracker().undoEdit();
+    creator.tracker().undoEdit();
+    await settle();
+    for (const b of [creator, joiner]) expect(macros(b)).toEqual([0, 0.7, 0, 0]);
   });
 
   it('instrument, speed, fader, groove and automation go both ways', async () => {

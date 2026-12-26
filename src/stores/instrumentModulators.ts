@@ -14,7 +14,7 @@ import { getInstrumentStoreRefOrNull } from './storeAccess';
 const between = (low: number, high: number, v: number): number => Math.max(low, Math.min(high, v));
 
 /** What an instrument has, or four empty macros. */
-export const modulatorsOf = (instrument: InstrumentConfig | undefined): InstrumentModulators =>
+export const modulatorsOf = (instrument: Pick<InstrumentConfig, 'modulators'> | undefined): InstrumentModulators =>
   instrument?.modulators ?? DEFAULT_MODULATORS;
 
 const find = (id: number): InstrumentConfig | undefined => getInstrumentStoreRefOrNull()?.getState().instruments.find((i) => i.id === id);

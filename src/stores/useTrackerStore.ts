@@ -10,7 +10,7 @@ import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { current } from 'immer';
 import { shiftPositionIndex, shiftSlotMuteKeys } from '@/lib/tracker/playbackOrder';
-import { dropsChangedRows, mergePattern, patternPlace } from '@/lib/tracker/patternMerge';
+import { dropsChangedRows, mergePattern, mergeValue, patternPlace, sameJson } from '@/lib/tracker/patternMerge';
 import type {
   ChannelData,
   Pattern,
@@ -42,7 +42,7 @@ import { systemPresetThemeKey } from './formatTheme';
 import { autoNameChannels as computeAutoNames } from '@/bridge/analysis/ChannelNaming';
 import { useInstrumentStore } from './useInstrumentStore';
 import { hybridRenderingKey } from '@/engine/amigahybrid/amigaHybridParams';
-import { writeModulators } from './instrumentModulators';
+import { modulatorsOf, writeModulators } from './instrumentModulators';
 import { noteVoiceKindError } from '@/engine/furnace-dispatch/noteVoiceKindGuard';
 import { useProjectStore } from './useProjectStore';
 import { songToSongFile, type SongMeta } from '@lib/uprough/songFile';
@@ -732,17 +732,23 @@ function restoreInstrumentName({ id, name }: { id: number; name: string }): void
   useInstrumentStore.setState((s) => ({ instruments: s.instruments.map((x) => (x.id === id ? { ...x, name } : x)) }));
 }
 
-/** Write instrument changes through useInstrumentStore (undo restores `before`, redo `after`). */
-export function applyInstrumentChanges(changes: InstrumentChange[], dir: 'undo' | 'redo'): void {
+/** Write instrument changes through useInstrumentStore (undo restores `before`, redo `after`); `merge`: keep what someone changed since. */
+export function applyInstrumentChanges(changes: InstrumentChange[], dir: 'undo' | 'redo', merge = false): void {
   const inst = useInstrumentStore.getState();
   for (const c of dir === 'undo' ? [...changes].reverse() : changes) {
-    const target = dir === 'undo' ? c.before : c.after;
-    const exists = useInstrumentStore.getState().instruments.some((x) => x.id === c.id);
+    const from = dir === 'undo' ? c.after : c.before;
+    const recorded = dir === 'undo' ? c.before : c.after;
+    const now = useInstrumentStore.getState().instruments.find((x) => x.id === c.id);
+    const exists = now !== undefined;
+    if (merge && !exists && from) continue; // the other person deleted it
+    const merged = merge && now && from && recorded;
+    const target = merged ? mergeValue(now, from, recorded) : recorded;
+    if (merged && target === now) continue;
     if (!target) { if (exists) inst.deleteInstrument(c.id); continue; }
     if (!exists) { inst.addInstrument(structuredClone(target)); restoreInstrumentName(target); continue; }
     // updateInstrument merges one level deep (instrument, then e.g. sample), so keys the other side
     // added are cleared explicitly at both levels: undoing a slice in a reused empty slot drops its audio.
-    const other = (dir === 'undo' ? c.after : c.before) as Record<string, unknown> | null;
+    const other = (merged ? now : from) as Record<string, unknown> | null;
     const next = structuredClone(target) as unknown as Record<string, unknown>;
     const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
     const update: Record<string, unknown> = {};
@@ -761,10 +767,16 @@ const klysOrderOf = ({ sequences, songLength, loopPoint }: KlysOrderFields): Kly
 
 /**
  * After an edit by the other person of a session: the step moves patterns by numbers that no longer fit, or it takes
- * away rows that person has written in since.
+ * away rows that person has written in since, or an instrument they have changed.
  */
 function stepLosesPeerEdit(action: HistoryAction, dir: 'undo' | 'redo'): boolean {
   const { patterns } = useTrackerStore.getState();
+  const { instruments } = useInstrumentStore.getState();
+  if (action.instruments?.some((c) => {
+    const [from, to] = dir === 'undo' ? [c.after, c.before] : [c.before, c.after];
+    const now = to === null && instruments.find((i) => i.id === c.id);
+    return now && !sameJson(now, from);
+  })) return true;
   if (action.peerEdited === 'list' && (action.order || action.changes.some((c) => c.before === null))) return true;
   if (action.patternList) {
     const { before, after } = action.patternList;
@@ -796,7 +808,7 @@ function applyHistoryStep(action: HistoryAction, dir: 'undo' | 'redo'): void {
     // The step stays as it is in the song, so it leaves the history, and older steps cannot count on the list they saw.
     useHistoryStore.setState((s) => { (dir === 'undo' ? s.redoStack : s.undoStack).pop(); });
     useHistoryStore.getState().markPeerEdit(true);
-    notify.warning(`"${action.description}" was not ${dir === 'undo' ? 'undone' : 'redone'}: the other person has changed the same patterns or the song order since.`);
+    notify.warning(`"${action.description}" was not ${dir === 'undo' ? 'undone' : 'redone'}: the other person has changed the same patterns, the song order or the same instrument since.`);
     return;
   }
   if (action.patternList && action.order) {
@@ -870,11 +882,14 @@ function applyHistoryStep(action: HistoryAction, dir: 'undo' | 'redo'): void {
   });
   const patterns = useTrackerStore.getState().patterns;
   for (const r of replaced) syncBulkEdit(r.index, patterns[r.index], r.before);
-  if (action.instruments) applyInstrumentChanges(action.instruments, dir);
+  if (action.instruments) applyInstrumentChanges(action.instruments, dir, action.peerEdited !== undefined);
   if (action.curves) {
-    const curves = dir === 'undo' ? action.curves.before : action.curves.after;
+    const [from, to] = dir === 'undo' ? [action.curves.after, action.curves.before] : [action.curves.before, action.curves.after];
     // Dynamic import: the automation store imports the tracker store lazily too (no static cycle).
-    void import('./useAutomationStore').then(({ useAutomationStore }) => useAutomationStore.getState().restoreCurves(curves));
+    void import('./useAutomationStore').then(({ useAutomationStore }) => {
+      const { curves, restoreCurves } = useAutomationStore.getState();
+      restoreCurves(action.peerEdited ? mergeValue(curves, from, to) : to);
+    });
   }
   if (action.trackState) {
     const { position, track, before, after } = action.trackState;
@@ -887,7 +902,10 @@ function applyHistoryStep(action: HistoryAction, dir: 'undo' | 'redo'): void {
   }
   if (action.modulators) {
     const { instrumentId, before, after } = action.modulators;
-    writeModulators(instrumentId, dir === 'undo' ? before : after);
+    const [from, to] = dir === 'undo' ? [after, before] : [before, after];
+    const now = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
+    // Without stored macros an instrument has the default ones.
+    writeModulators(instrumentId, action.peerEdited ? mergeValue(modulatorsOf(now), modulatorsOf({ modulators: from }), modulatorsOf({ modulators: to })) : to);
   }
   if (action.cursor) restoreCursor(action.cursor);
 }
