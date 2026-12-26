@@ -838,3 +838,9 @@ unsigned long hy_wasm_set_wavetables(unsigned char *f, unsigned long length, con
 }
 
 #include "mod_to_hyb.c"
+#include "hy_double.c"
+
+/* The song with its samples at twice their rate and its new length; out NULL only measures. 0: the file is not valid or hy_double refuses it. */
+unsigned long hy_wasm_double(const unsigned char *f, unsigned long length, unsigned char *out) {
+  return hy_validate(f, length) ? 0 : hy_double(f, length, out);
+}

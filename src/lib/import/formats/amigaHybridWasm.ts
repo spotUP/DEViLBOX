@@ -21,6 +21,7 @@ export interface AmigaHybridWasmModule {
   _hy_wasm_wavetables(file: number, length: number, out: number): number;
   _hy_wasm_set_wavetables(file: number, length: number, packed: number, size: number): number;
   _hy_wasm_from_mod(mod: number, length: number, out: number, reports: number, report: number): number;
+  _hy_wasm_double(file: number, length: number, out: number): number;
   _hy_wasm_load(file: number, length: number, rate: number): number;
   _hy_wasm_render(out: number, frames: number): number;
   _hy_wasm_order(): number;
@@ -260,6 +261,12 @@ export function hybridFromMod(m: AmigaHybridWasmModule, mod: Uint8Array): { byte
     });
     return { bytes: m.HEAPU8.slice(out, out + size), reports };
   });
+}
+
+/** The song with its samples at twice their rate, smoothing as it was; null when the player's converter refuses it (samples that overlap, or sample offsets beside a sample above 32767 Hz). */
+export function withDoubledSamples(m: AmigaHybridWasmModule, file: Uint8Array): Uint8Array | null {
+  const size = withBytes(m, file, 0, (at) => m._hy_wasm_double(at, file.length, 0));
+  return size ? withBytes(m, file, size, (at, out) => m.HEAPU8.slice(out, out + m._hy_wasm_double(at, file.length, out))) : null;
 }
 
 export interface HybridSample { data: Int8Array; loopStart: number; loopLength: number; rate: number }

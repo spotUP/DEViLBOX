@@ -6,7 +6,7 @@
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import {
-  describeAmigaHybrid, encodeHybridCell, getAmigaHybridWasm, hybridFromMod, hybridModWarnings, HYBRID_CELL, readHybridNames, withHybridNames, withHybridPatches, withHybridShape,
+  describeAmigaHybrid, encodeHybridCell, getAmigaHybridWasm, hybridFromMod, hybridModWarnings, HYBRID_CELL, readHybridNames, withDoubledSamples, withHybridNames, withHybridPatches, withHybridShape,
   type AmigaHybridSong, type AmigaHybridWasmModule, type HybridShape,
 } from '@/lib/import/formats/amigaHybridWasm';
 import { hybridFileTitle } from '@/lib/import/formats/AmigaHybridParser';
@@ -85,6 +85,13 @@ export async function exportAmigaHybrid(song: TrackerSong): Promise<{ data: Uint
 
   const name = (song.uadeEditableFileName ?? 'song.hyb').split('/').pop() ?? 'song.hyb';
   return { data: bytes, filename: name, warnings };
+}
+
+/** An exported .hyb with its samples at twice their rate; as it was, with a warning, when that cannot be. */
+export async function doubleHybridSamples<T extends { data: Uint8Array; warnings: string[] }>(exported: T): Promise<T> {
+  const doubled = withDoubledSamples(await getAmigaHybridWasm(), exported.data);
+  if (doubled && doubled.length > exported.data.length) return { ...exported, data: doubled };
+  return { ...exported, warnings: [...exported.warnings, 'the sample rate was not doubled: no sample is at 32767 Hz or below, samples overlap, or the song has sample offsets beside a sample above 32767 Hz'] };
 }
 
 /** A song of up to four sample channels that is no .hyb yet: as a ProTracker module, which the wasm turns into a song file. */

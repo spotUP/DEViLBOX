@@ -6,7 +6,8 @@ import { installWasmNodeFetches } from '@lib/import/__tests__/helpers/dwNodeFetc
 import { parseAmigaHybridFile } from '@/lib/import/formats/AmigaHybridParser';
 import { parseMODFile } from '@/lib/import/formats/MODParser';
 import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
-import { exportAmigaHybrid, exportSongAsHybrid } from '../AmigaHybridExporter';
+import { describeAmigaHybrid, getAmigaHybridWasm, readHybridSample } from '@/lib/import/formats/amigaHybridWasm';
+import { doubleHybridSamples, exportAmigaHybrid, exportSongAsHybrid } from '../AmigaHybridExporter';
 
 let restoreFetch = (): void => {};
 beforeAll(() => { restoreFetch = installWasmNodeFetches([['amiga-hybrid', 'AmigaHybrid']]); });
@@ -56,5 +57,19 @@ describe('Amiga Hybrid round trip', { timeout: 60_000 }, () => {
     expect(edited.warnings).toEqual([]);
     expect(Buffer.from(edited.data).equals(Buffer.from(made.data))).toBe(false);
     await roundTrip(edited.data);
+  });
+
+  it('samples at twice their rate, and a warning when none can be', async () => {
+    const m = await getAmigaHybridWasm();
+    const made = { data: read('public/data/songs/amiga-hybrid/awake.hyb'), warnings: [] };
+    const doubled = await doubleHybridSamples(made);
+    expect(doubled.warnings).toEqual([]);
+    const samples = (file: Uint8Array) => Array.from({ length: describeAmigaHybrid(m, file).instruments }, (_, i) => readHybridSample(m, file, i + 1)).filter((s) => s.data.length && s.rate);
+    const [was, now] = [samples(made.data), samples(doubled.data)];
+    expect(now.map((s) => [s.rate, s.data.length])).toEqual(was.map((s) => (s.rate < 32768 ? [s.rate * 2, s.data.length * 2] : [s.rate, s.data.length])));
+    expect(now.some((s, i) => s.rate === was[i].rate * 2)).toBe(true);
+    await roundTrip(doubled.data);
+    const template = { data: read('public/templates/amigaHybrid.hyb'), warnings: [] };
+    expect((await doubleHybridSamples(template)).warnings).toHaveLength(1);
   });
 });

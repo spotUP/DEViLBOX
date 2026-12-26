@@ -249,6 +249,8 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     return () => { current = false; };
   }, [isOpen, patterns, editorMode, uadeEditableFileData, modalData]);
 
+  /** Amiga Hybrid songs only: samples at twice their rate. */
+  const [doubleSampleRate, setDoubleSampleRate] = useState(false);
   const [nativeLabel, setNativeLabel] = useState<string | null>(null);
   useEffect(() => {
     if (!isOpen) return;
@@ -827,7 +829,8 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     // playback starts, so an edit made since the last play was missing.
     const { useTrackerStore } = await import('@stores/useTrackerStore');
     const hasSong = useTrackerStore.getState().patterns.length > 0;
-    const result = await runNativeExport();
+    let result = await runNativeExport();
+    if (doubleSampleRate && result?.filename.endsWith('.hyb')) result = await (await import('@lib/export/AmigaHybridExporter')).doubleHybridSamples(result);
 
     if (!result) {
       // Name the file: the song's format tag (sc68, Special FX ... load as 'MOD') does not say which format was refused.
@@ -850,18 +853,19 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
       notify.success(`Native format exported: ${result.filename}`);
     }
     onClose();
-  }, [runNativeExport]);
+  }, [runNativeExport, doubleSampleRate]);
 
   // ── Shared handler: Amiga Hybrid song ───────────────────────────────────────
 
   const handleExportHybrid = useCallback(async (downloadFn: (blob: Blob, filename: string) => void, onClose: () => void) => {
     const { exportHybridFile } = await import('@lib/export/moduleExportService');
-    const r = await exportHybridFile();
+    let r = await exportHybridFile();
+    if (doubleSampleRate) r = await (await import('@lib/export/AmigaHybridExporter')).doubleHybridSamples(r);
     downloadFn(new Blob([r.data as unknown as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' }), r.filename);
     notify.success(`Amiga Hybrid song exported: ${r.filename}`);
     for (const w of r.warnings) notify.warning(w);
     onClose();
-  }, []);
+  }, [doubleSampleRate]);
 
   // ── Shared handler: Amiga disk ──────────────────────────────────────────────
 
@@ -1065,6 +1069,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     handleExportAdf,
     nativeAvailable,
     nativeLabel,
+    doubleSampleRate, setDoubleSampleRate,
     adfAvailable,
     validModes,
     zxPt3Available,

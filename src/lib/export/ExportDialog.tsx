@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useRef, useEffect } from 'react';
+import { Toggle } from '@components/controls/Toggle';
 import { X, Download, Upload, FileMusic, Zap, Settings, Volume2, Music2, Cpu, Cable, Library } from 'lucide-react';
 import { useUIStore } from '@stores/useUIStore';
 import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
@@ -1183,6 +1184,13 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       </p>
                     </div>
                   </div>
+                </div>
+              )}
+
+              {(ex.exportMode === 'hyb' || (ex.exportMode === 'native' && !ex.nativeLabel && ex.instruments.some((i) => i.synthType === 'AmigaHybridSynth'))) && (
+                <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4 space-y-2">
+                  <div className="flex"><Toggle label="Double Sample Rate" value={ex.doubleSampleRate} onChange={ex.setDoubleSampleRate} size="sm" /></div>
+                  <p className="text-xs text-text-secondary">Cleaner samples, up to twice the file size.</p>
                 </div>
               )}
 

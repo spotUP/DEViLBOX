@@ -2,8 +2,9 @@
  * hy_double.c - Amiga hybrid player, samples at twice their rate
  *
  * The plain sample loop reads the nearest byte and costs 12 cycles, the
- * interpolating one 22. With the bytes in between worked out beforehand the
- * plain loop comes closer to the smooth sound, for twice the sample memory.
+ * interpolating one 22. With the bytes in between worked out beforehand both
+ * come closer to the wave, for twice the sample memory. Which loop an
+ * instrument uses stays as it was (owner 2026-12-26: smoothing stays on).
  *
  * Included behind hy_validate.c, whose helpers it uses.
  * With -DHY_DOUBLE_MAIN it is a program: hy_double <song.hyb> <out.hyb>
@@ -15,7 +16,6 @@
 #endif
 
 #define ENTRY 24
-#define INTERPOLATE 1 /* bit of patch byte 12 */
 
 /* The byte halfway between two others: windowed sinc (Kaiser, 8), one side, 2^15 = 1. */
 static const short half_band[16] = {20785, -6728, 3806, -2487, 1715, -1203, 844, -583, 394, -258, 161, -96, 53, -26, 11, -4};
@@ -57,7 +57,7 @@ static unsigned long moved(const unsigned char *f, unsigned long at) {
   return to;
 }
 
-/* The song `f`, which hy_validate passed, with every sample at twice the rate and without interpolation. The new length;
+/* The song `f`, which hy_validate passed, with every sample at twice the rate. The new length;
  * out NULL only measures. 0: samples share some of their bytes, or a sample that stays as it is shares a song with sample
  * offsets, whose unit would no longer be the same for all. */
 unsigned long hy_double(const unsigned char *f, unsigned long length, unsigned char *out) {
@@ -117,7 +117,6 @@ unsigned long hy_double(const unsigned char *f, unsigned long length, unsigned c
     to_own[2] = (unsigned char)(w16(own + 2) * 2 >> 8);
     to_own[3] = (unsigned char)(w16(own + 2) * 2);
     for (j = 12; j < ENTRY; j += 4) to32(to_own + j, w32(own + j) * 2);
-    out[w32(to_own + 4) + 12] &= ~INTERPOLATE;
   }
   if (w32(f + 0x3C)) {
     const unsigned char *waves = f + w32(f + 0x3C);

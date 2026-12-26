@@ -10,6 +10,7 @@
 import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join, basename } from 'node:path';
 
 const saved: Array<{ name: string; bytes: Uint8Array }> = [];
@@ -72,9 +73,12 @@ const SONG_FILES: Array<[string, () => string]> = [
 beforeAll(() => {
   const g = globalThis as Record<string, unknown>;
   g.self ??= globalThis;
+  // The Amiga Hybrid loader takes its node path here.
+  g.require ??= createRequire(import.meta.url);
+  g.__dirname ??= ROOT;
   (g.self as Record<string, unknown>).location ??= { href: 'file:///bd/Bd.js' };
   g.WorkerGlobalScope ??= class {};
-  const WASM_BUNDLES: Array<[string, string]> = [['davidwhittaker', 'DavidWhittaker'], ['bd', 'Bd'], ['tfmx', 'TFMX'], ['adplug', 'AdPlugPlayer']];
+  const WASM_BUNDLES: Array<[string, string]> = [['davidwhittaker', 'DavidWhittaker'], ['bd', 'Bd'], ['tfmx', 'TFMX'], ['adplug', 'AdPlugPlayer'], ['amiga-hybrid', 'AmigaHybrid']];
   vi.stubGlobal('fetch', async (url: string) => {
     for (const [dir, name] of WASM_BUNDLES) {
       const m = new RegExp(`${dir}/(${name}\\.(?:js|wasm))(?:\\?.*)?$`).exec(String(url));
@@ -114,6 +118,27 @@ describe('Export dialog Native option comes from the native export router', { ti
       expect(Buffer.from(saved[0].bytes).equals(Buffer.from(routed!.data))).toBe(true);
     });
   }
+});
+
+describe('Export dialog Double Sample Rate option', { timeout: 120_000 }, () => {
+  it('is off for an Amiga Hybrid song, and doubles its samples when switched on', async () => {
+    await loadThroughApp(firstFile(['.hyb']));
+    const { exportNativeSong } = await import('@/lib/export/nativeExportRouter');
+    const plain = (await exportNativeSong(null, {}))!.data;
+    const { ExportDialog } = await import('@/lib/export/ExportDialog');
+    render(<ExportDialog isOpen onClose={() => {}} />);
+    fireEvent.click(await screen.findByText('Native'));
+    const save = async () => {
+      saved.length = 0;
+      fireEvent.click(screen.getAllByRole('button', { name: 'Export' }).at(-1)!);
+      await waitFor(() => expect(saved.length).toBeGreaterThan(0));
+      return saved[0].bytes;
+    };
+    const toggle = await screen.findByRole('button', { name: 'Double Sample Rate' });
+    expect(Buffer.from(await save()).equals(Buffer.from(plain))).toBe(true);
+    fireEvent.click(toggle);
+    expect((await save()).length).toBeGreaterThan(plain.length);
+  });
 });
 
 describe('Export dialog MS-DOS AdLib Program option', { timeout: 120_000 }, () => {

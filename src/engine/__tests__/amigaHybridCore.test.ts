@@ -1942,19 +1942,21 @@ describe.skipIf(!TOOLS || !existsSync('/usr/bin/cc'))('Amiga hybrid samples at t
     return 10 * Math.log10(rest / ((a * a + b * b) / 2));
   };
 
-  it('comes closer to the wave with the same plain loop', () => {
+  it('comes closer to the wave, with the plain loop and with interpolation', () => {
     const tone = (switches: number) => file([{ sample: sine, loop: 1024, rate: RATE, patch: { switches } }], { patterns: [[[[]]]] });
-    const [plain, twice] = [error(tone(0)), error(doubled(tone(1)))];
-    expect(plain).toBeGreaterThan(-20); // the pitch of both is right, or the rest would be the whole sine
-    expect(twice).toBeLessThan(plain - 5);
+    for (const switches of [0, 1]) {
+      const [as, twice] = [error(tone(switches)), error(doubled(tone(switches)))];
+      expect(as).toBeLessThan(-10); // the pitch of both is right, or the rest would be the whole sine
+      expect(twice).toBeLessThan(as - 5);
+    }
   });
 
-  it('keeps every byte, doubles sizes, rate and offsets, and switches interpolation off', () => {
+  it('keeps every byte, doubles sizes, rate and offsets, and leaves interpolation on', () => {
     const f = file([{ ...SAMPLE_VOICE, loop: 512, rate: RATE, patch: { switches: 1 } }], { patterns: [[[[49, 1, 0, 0x0a0002]], [[49, 1, 0, 0x1bffff]], [[49, 1, 0, 0x0affff]]]] });
     const g = doubled(f), own = 0x200, patch = g.readUInt32BE(own + 4), data = g.readUInt32BE(own + 8);
     expect([g.readUInt16BE(own + 2), ...[12, 16, 20].map((at) => g.readUInt32BE(own + at))]).toEqual([RATE * 2, 2048, 1024, 1024]);
     expect(Array.from({ length: 1024 }, (_, i) => g.readInt8(data + i * 2))).toEqual(saw);
-    expect(g[patch + PATCH.switches]).toBe(0);
+    expect(g[patch + PATCH.switches]).toBe(1);
     expect([0, 1, 2].map((row) => g.readUInt16BE(PLACE.cells + row * 6 + 4))).toEqual([4, 0xfffe, 0xffff]);
     expect(g.length).toBe(g.readUInt32BE(0x38));
   });
