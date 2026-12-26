@@ -14,6 +14,7 @@ import {
 } from './protocol';
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
+import { wakeMaster } from '@engine/audio/masterIdle';
 
 export type KontaktBridgeStatus = 'disconnected' | 'connecting' | 'ready' | 'error';
 
@@ -210,6 +211,7 @@ export class KontaktBridge {
   }
 
   noteOn(note: number, velocity: number, channel = 0, slot?: number): void {
+    wakeMaster(); // the player panel's keys come here directly, not through ToneEngine
     this.send(this.withOptionalSlot({ type: 'note_on', note, velocity, channel }, slot));
   }
 
