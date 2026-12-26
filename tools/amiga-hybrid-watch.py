@@ -63,7 +63,9 @@ try:
         if time.time()-t>120: sys.exit("no PLAY, crumb %08x"%rd(0x400))
         time.sleep(.3)
     st=rd(sym["hl_vars"]+8); print("PLAY after %.1f s"%(time.time()-t),"config cachesize:",ipc("GET_CONFIG\tcachesize"))
-    ipc("AUDIO_RECORD\t"+wav); t0=time.time()
+    ipc("AUDIO_RECORD\t"+wav); t0=time.time(); at0=rd(st)+rd(st+4)
+    # The recording runs in the emulator's time, not the clock's: a block is 572 samples, a late one plays the last again.
+    heard=lambda: (rd(st)+rd(st+4)-at0)*572*124/3546895
     def row(tag=""):
         r=dict(t=round(time.time()-t0,1),mixed=rd(st),late=rd(st+4),pct=rd(sym["load_shown"],2),slowfor=rd(sym["slow_for"],2),slow=rd(sym["slow_shown"],1),mouse=rd(sym["mouse_to"],2),now=rd(sym["mouse_now"],2)>>8,tag=tag); rows.append(r); return r
     def report(name,rs):
@@ -74,14 +76,14 @@ try:
     if "mouse" in opt:
         marks,n0=[],len(rows)
         print("mouse_works",rd(sym["mouse_works"],1),"start",rd(sym["mouse_to"],2))
-        for turn in range(4):
+        for turn in range(10):
             for want in (0,128,255):
                 ans=None
                 for _ in range(200):
                     d=want-rd(sym["mouse_to"],2)
                     if abs(d)<=3: break
                     ans=ipc("SEND_MOUSE\t%d\t0\t0"%max(-24,min(24,d))); time.sleep(.06)
-                time.sleep(.7); a=time.time()-t0; time.sleep(3); marks.append((want,a,time.time()-t0)); row(str(want))
+                time.sleep(.7); a=heard(); time.sleep(1.5); marks.append((want,a,heard())); row(str(want))
                 if turn==0:
                     print("want",want,"mouse_to",rows[-1]["mouse"],"mouse_now",rows[-1]["now"],"reply",ans)
         report("MOUSE",rows[n0:])
@@ -91,10 +93,11 @@ try:
         report("SLOWED",rows[n0:]); n0=len(rows); print(ipc("SET_CPU_SPEED\t-1"),ipc("SET_CONFIG\tcpu_speed\tmax"))
         for _ in range(15): row("max"); time.sleep(.9)
         report("MAX AGAIN",rows[n0:]); print("slow flag:",[r["slow"] for r in rows if r["tag"] in("slow","max")],[r["pct"] for r in rows if r["tag"] in("slow","max")])
-    print(ipc("AUDIO_RECORD\toff")); time.sleep(.5)
+    end=heard(); print(ipc("AUDIO_RECORD\toff")); time.sleep(.5)
+    print("emulator log:",[l.strip()[-140:] for l in open(w+"/log",errors="replace") if "JIT" in l][:4])
     if "mouse" in opt:
         f=wave.open(wav); sr=f.getframerate(); x=np.frombuffer(f.readframes(f.getnframes()),"<i2").reshape(-1,f.getnchannels()).mean(1)
-        off=len(x)/sr-(time.time()-t0); print("wav s",len(x)/sr,"offset",round(off,2))
+        print("recording %.1f s, blocks heard %.1f s"%(len(x)/sr,end))
         for want in (0,128,255):
             hi=lo=0
             for m,a,b in marks:
