@@ -196,6 +196,7 @@ function captureAudioLiveToBuffer(
           const bufR = new Float32Array(totalSamples);
           let captured = 0;
           let done = false;
+          let padBack: (() => void) | null = null;
 
           const processor = ctx.createScriptProcessor(BUFFER_SIZE, 2, 2);
 
@@ -232,6 +233,7 @@ function captureAudioLiveToBuffer(
               const mn = getNativeAudioNode(toneEngine.exportTap);
               mn?.disconnect(processor);
             } catch { /* ignore */ }
+            padBack?.();
             restoreMuteState?.();
             if (signal?.aborted) {
               reject(signal.reason);
@@ -287,6 +289,10 @@ function captureAudioLiveToBuffer(
             const silentGain = ctx.createGain();
             silentGain.gain.value = 0;
             silentGain.connect(ctx.destination);
+
+            // The X/Y pad on the master sits behind the tap: for the capture it moves in front of it.
+            const feed = getNativeAudioNode(toneEngine.exportTapFeed);
+            if (feed) void import('@/engine/xypad/padSession').then(({ padIntoExport }) => { if (!done) padBack = padIntoExport(feed, tap); });
 
             signal?.addEventListener('abort', finish);
             tap.connect(processor);

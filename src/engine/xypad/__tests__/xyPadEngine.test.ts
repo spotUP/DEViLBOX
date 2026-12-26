@@ -255,3 +255,31 @@ describe('X/Y pad session: quick target changes', () => {
     expect(inside).toEqual([]);
   });
 });
+
+describe('X/Y pad session: audio export', () => {
+  const settle = async (): Promise<void> => { for (let i = 0; i < 60; i++) await Promise.resolve(); };
+
+  // "WAV export with pad lanes unchecked": the master pad sat behind the export tap, so the file was dry.
+  it('a capture of the export tap holds the master pad, also one opened after the capture began', async () => {
+    session.resetPadSessionForTest();
+    const ctx = new OfflineAudioContext(1, RATE, RATE);
+    const store = storeModule.useXyPadStore;
+    store.setState({ open: false, hold: false, touch: null, target: 'master', slots: storeModule.DEFAULT_PAD_SLOTS, error: null });
+    session.startPadSession(async () => fakeDeps(ctx, []));
+    const song = ctx.createConstantSource();
+    const before = ctx.createGain();
+    const tap = ctx.createGain();
+    song.connect(before).connect(tap).connect(ctx.destination);
+    song.start();
+    const back = session.padIntoExport(before, tap);
+    store.getState().setOpen(true); // as the pad lanes do on their first row
+    await settle();
+    store.getState().touchAt(0.5, 0.5);
+    void ctx.suspend(0.5).then(async () => { store.getState().setOpen(false); back(); await settle(); void ctx.resume(); });
+    const out = (await ctx.startRendering()).getChannelData(0);
+    expect(store.getState().error).toBeNull();
+    expect(out[at(0.4)]).toBeGreaterThan(0);
+    expect(Math.abs(out[at(0.4)] - 1)).toBeGreaterThan(0.2); // the effect, not the song alone
+    expect(out[at(0.9)]).toBe(1); // after the capture: joined directly again
+  });
+});

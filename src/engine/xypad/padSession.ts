@@ -37,6 +37,35 @@ export function padChannelNode(): { input: AudioNode; output: AudioNode; dispose
   return { input, output, dispose: () => { input.disconnect(); try { pad.output.disconnect(output); } catch { /* gone */ } output.disconnect(); } };
 }
 
+/** Set while the audio export captures: where the master pad sits for that time. */
+let exportPoint: { before: AudioNode; tap: AudioNode } | null = null;
+
+/** Put the pad between two nodes that are joined directly; the returned call joins them again. */
+export function wireBetween(before: AudioNode, tap: AudioNode, pad: { input: AudioNode; output: AudioNode }): Detach {
+  try { before.disconnect(tap); } catch { /* not joined */ }
+  before.connect(pad.input);
+  pad.output.connect(tap);
+  return () => {
+    try { before.disconnect(pad.input); } catch { /* gone */ }
+    try { pad.output.disconnect(tap); } catch { /* gone */ }
+    before.connect(tap);
+  };
+}
+
+/**
+ * For the audio export. The master pad sits behind the master volume, after the export tap, so a
+ * capture of the tap held the song without the pad. While the capture runs the pad sits in front
+ * of the tap (`before` feeds `tap`), also one that the pad lanes open later. Returns the way back.
+ */
+export function padIntoExport(before: AudioNode, tap: AudioNode): () => void {
+  const again = (): void => {
+    if (engine && useXyPadStore.getState().target === 'master') void putIn('master', engine).then(followTouch, () => {});
+  };
+  exportPoint = { before, tap };
+  again();
+  return () => { exportPoint = null; again(); };
+}
+
 async function attach(target: string, pad: XyPadEngine): Promise<Detach> {
   const [kind, id] = target.split(':');
   if (kind === 'deck') {
@@ -54,6 +83,7 @@ async function attach(target: string, pad: XyPadEngine): Promise<Detach> {
     scheduleWasmEffectRebuild();
     return () => { channelPad = null; scheduleWasmEffectRebuild(); };
   }
+  if (exportPoint) return wireBetween(exportPoint.before, exportPoint.tap, pad);
   const { getMasterOutputNode, insertOnMaster } = await import('../drumpad/DjFxActions');
   const master = getMasterOutputNode();
   if (!master) throw new Error('No master output');

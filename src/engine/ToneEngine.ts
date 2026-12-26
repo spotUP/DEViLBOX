@@ -358,6 +358,8 @@ export class ToneEngine {
   // Post-limiter tap for WAV/MP3 export — captures the limited signal so exports
   // match what the user hears through speakers (post-limiter, pre-master-volume).
   public exportTap: Tone.Gain;
+  /** The one node that feeds exportTap: the export puts the X/Y pad between the two. */
+  public get exportTapFeed(): Tone.Gain { return this.safetyLimiterMakeupCancel; }
   public masterChannel: Tone.Channel; // Final output with volume/pan
   public analyser: Tone.Analyser;
   // FFT for frequency visualization
