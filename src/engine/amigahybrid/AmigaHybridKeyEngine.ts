@@ -27,6 +27,8 @@ export class AmigaHybridKeyEngine extends AmigaHybridEngine implements WholeSong
   /** The rendering that waits for the edit to rest, and its timer. */
   private wanted = '';
   private rest: ReturnType<typeof setTimeout> | undefined;
+  /** The load last sent: a key waits for it. */
+  private loaded: Promise<void> | undefined;
 
   static override getInstance(): AmigaHybridKeyEngine {
     const held = AmigaHybridKeyEngine.keyInstance;
@@ -63,7 +65,8 @@ export class AmigaHybridKeyEngine extends AmigaHybridEngine implements WholeSong
     const patches = JSON.stringify(instruments.map(({ amigaHybrid: a }) => a && [a.kind, a.frozen, a.params]));
     if (file === this.file && patches === this.patches) return;
     const { bytes } = withHybridPatches(m, new Uint8Array(file), instruments);
-    this.workletNode?.port.postMessage({ type, moduleData: bytes.slice().buffer, previewOnly: true });
+    if (type === 'loadModule') this.loaded = this.sendLoad(bytes.slice().buffer, true);
+    else this.swapModule(bytes.slice().buffer, true);
     this.file = file;
     this.patches = patches;
     this.rendering = hybridRenderingKey(instruments, file);
@@ -99,9 +102,11 @@ export class AmigaHybridKeyEngine extends AmigaHybridEngine implements WholeSong
   noteOn(instrument: number, xmNote: number, velocity: number): void {
     if (!(getFormatStoreRefOrNull()?.getState() as { amigaHybridFileData?: ArrayBuffer | null } | undefined)?.amigaHybridFileData) return;
     const attack: Promise<void> = Promise.all([getAmigaHybridWasm(), this.ready()])
-      .then(([m]) => {
+      .then(async ([m]) => {
         if (this.attacks.get(instrument) !== attack || this._disposed) return;
         this.sendSong(m, this.sounding.size ? 'swapModule' : 'loadModule'); // a load would end the held keys
+        await this.loaded;
+        if (this.attacks.get(instrument) !== attack || this._disposed) return;
         this.workletNode?.port.postMessage({ type: 'noteOn', instrument: instrument + 1, note: xmNote, velocity });
         this.sounding.add(instrument);
         if (!this.unfollow.length) {

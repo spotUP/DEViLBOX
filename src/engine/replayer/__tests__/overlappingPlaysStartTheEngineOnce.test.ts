@@ -75,8 +75,11 @@ describe('overlapping starts of one engine', () => {
     await loads(1);
     current = false;
     routing.stopNativeEngines(song, new Set(), null);
+    fakeEngine.stop.mockClear();
     finishLoad[0]!();
     await only;
     expect(log).toEqual(['load']);
+    // A player that starts on load is told to stop once the song is there (Amiga Hybrid played on under a stopped transport).
+    expect(fakeEngine.stop).toHaveBeenCalledTimes(1);
   });
 });

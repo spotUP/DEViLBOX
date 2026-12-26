@@ -804,7 +804,8 @@ export async function startNativeEngines(
       } else {
         await instance.loadSong!(dataCopy);
       }
-      if (!isCurrent()) break;
+      // Many players start on load: the Stop that made this start stale came before the song was there.
+      if (!isCurrent()) { instance.stop(); break; }
 
       // Run engine-specific post-load setup
       desc.onStarted?.(instance, song);
@@ -813,7 +814,7 @@ export async function startNativeEngines(
         const { replayRestoredEdits } = await import('./liveCellEdits');
         await replayRestoredEdits(song);
       }
-      if (!isCurrent()) break;
+      if (!isCurrent()) { instance.stop(); break; }
 
       // Pre-create synth instrument so audio graph is connected before play()
       const firstInst = song.instruments.find(i => i.synthType === desc.synthType);
@@ -837,7 +838,7 @@ export async function startNativeEngines(
               ? gridStartFrame(song, startPosition.songPos, startPosition.row, sampleRate)
               : await rowStartFrame(song, startPosition.songPos, startPosition.row));
           if (frame !== null && frame > 0) await desc.startAt(instance, frame);
-          if (!isCurrent()) { _runningEngineKeys.delete(desc.key); break; }
+          if (!isCurrent()) { _runningEngineKeys.delete(desc.key); instance.stop(); break; }
         }
         const startMs = _pendingStartMs.get(desc.key);
         _pendingStartMs.delete(desc.key);

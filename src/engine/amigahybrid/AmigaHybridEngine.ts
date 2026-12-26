@@ -8,6 +8,7 @@
 import { PositionCallbacks, type EnginePositionUpdate } from '@engine/wasm/PositionCallbacks';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
 import { hybridLoadPercent, useAmigaHybridLoad } from './amigaHybridCost';
+import { hybridWorkers, openedHybridSong, type HybridBuild } from './hybridBuild';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import {
   WASMSingletonBase,
@@ -21,6 +22,13 @@ export class AmigaHybridEngine extends WASMSingletonBase {
   private static cache: WASMAssetsCache = createWASMAssetsCache();
 
   private readonly _positions = new PositionCallbacks();
+  /** Counts the loads and the swaps: only the newest is sent when its build is there. */
+  private _loads = 0;
+  private _swaps = 0;
+  /** The load whose build is under way. A swap comes after it. */
+  private _opening: Promise<void> | null = null;
+  /** The newest swap, for the worklet that asks for its build. */
+  private _swap: { moduleData: ArrayBuffer; previewOnly?: boolean } | null = null;
 
   protected constructor() {
     super();
@@ -62,6 +70,9 @@ export class AmigaHybridEngine extends WASMSingletonBase {
         case 'moduleLoaded':
           this.settleModuleLoad();
           break;
+        case 'needsBuild':
+          if (data.swap === this._swaps) void this.sendBuiltSwap();
+          break;
         case 'tracks':
           // The channel VU meters and the scopes read this store: one entry per track.
           useOscilloscopeStore.getState().setChipInfo(data.tracks, 0, Array.from({ length: data.tracks }, (_, c) => `Channel ${c + 1}`));
@@ -96,13 +107,40 @@ export class AmigaHybridEngine extends WASMSingletonBase {
     await this._initPromise;
     if (!this.workletNode) throw new Error('AmigaHybridEngine not initialized');
     const answered = this.beginModuleLoad();
-    this.workletNode.port.postMessage({ type: 'loadModule', moduleData: song });
-    await answered;
+    await Promise.all([answered, this.sendLoad(song)]);
+  }
+
+  private build(song: ArrayBuffer): Promise<HybridBuild | null> {
+    const { wasmBinary, jsCode } = AmigaHybridEngine.cache;
+    if (!wasmBinary || !jsCode) return Promise.resolve(null);
+    return openedHybridSong({ wasmBinary, jsCode, song, sampleRate: Math.round(this.audioContext.sampleRate) });
+  }
+
+  /** The song opened by a worker, then sent. Resolves when the newest load is sent. */
+  protected sendLoad(moduleData: ArrayBuffer, previewOnly?: boolean): Promise<void> {
+    const load = this._loads = (this._loads || 0) + 1;
+    this._swap = null;
+    const opening: Promise<void> = this.build(moduleData).then((build) => {
+      if (load !== this._loads) return this._opening ?? undefined;
+      this._opening = null;
+      this.workletNode?.port.postMessage({ type: 'loadModule', moduleData, previewOnly, build });
+    });
+    return (this._opening = opening);
+  }
+
+  private async sendBuiltSwap(): Promise<void> {
+    const swap = this._swap;
+    if (!swap) return;
+    const build = await this.build(swap.moduleData);
+    if (swap === this._swap) this.workletNode?.port.postMessage({ type: 'swapModule', ...swap, build });
   }
 
   /** An edited song takes the place of the playing one, which plays on. */
-  swapModule(song: ArrayBuffer): void {
-    this.workletNode?.port.postMessage({ type: 'swapModule', moduleData: song });
+  swapModule(song: ArrayBuffer, previewOnly?: boolean): void {
+    if (this._opening) { void this._opening.then(() => this.swapModule(song, previewOnly)); return; }
+    this._swap = { moduleData: song, previewOnly };
+    this._swaps = (this._swaps || 0) + 1;
+    this.workletNode?.port.postMessage({ type: 'swapModule', ...this._swap, askBuild: hybridWorkers.make ? this._swaps : 0 });
   }
 
   /** Play on from a song position and row (play from the cursor). */
@@ -116,7 +154,10 @@ export class AmigaHybridEngine extends WASMSingletonBase {
   setMuteMask(mask: number): void {
     this.workletNode?.port.postMessage({ type: 'setMuteMask', mask });
   }
-  stop(): void { this.workletNode?.port.postMessage({ type: 'stop' }); }
+  stop(): void {
+    this._swap = null;
+    this.workletNode?.port.postMessage({ type: 'stop' });
+  }
   pause(): void { this.stop(); }
 
   /** The order and row the player is on, as the grid shows them. */

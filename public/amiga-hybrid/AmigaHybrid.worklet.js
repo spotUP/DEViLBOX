@@ -31,6 +31,7 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
     this.stream = null;   // the scopes of the tracks
     this.views = [];      // one Int16Array per track in the wasm heap
     this.sinceLoad = 0;   // frames since the last 'load' message
+    this.mask = 0xFFFFFFFF; // the mute mask: memory copied in brings its own
     this.port.onmessage = (event) => { this.handleMessage(event.data); };
   }
 
@@ -47,9 +48,24 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
     }
   }
 
-  open(data) {
+  /** Takes the memory of a player that opened the song elsewhere (hybridBuild.ts). False: open it here. */
+  adopt(build) {
+    const PAGE = 65536, m = this.module;
+    if (!build || build.sampleRate !== Math.round(sampleRate) || build.pages.length !== build.numbers.length * PAGE) return false;
+    // The heap only grows through malloc; what is taken here is overwritten below.
+    while (m.HEAPU8.length < build.heapBytes) if (!m._malloc(build.heapBytes - m.HEAPU8.length)) return false;
+    m.HEAPU8.fill(0);
+    build.numbers.forEach((n, i) => m.HEAPU8.set(build.pages.subarray(i * PAGE, (i + 1) * PAGE), n * PAGE));
+    this.outPtr = build.outPtr;
+    this.countPtr = build.countPtr;
+    this.outBuf = null;
+    m._hy_wasm_set_mute_mask(this.mask);
+    return true;
+  }
+
+  open(data, build) {
     const m = this.module;
-    this.withFile(data, (ptr, length) => {
+    if (!this.adopt(build)) this.withFile(data, (ptr, length) => {
       const result = m._hy_wasm_load(ptr, length, Math.round(sampleRate));
       if (result === 0) return;
       let why = REFUSED[String(result)];
@@ -119,7 +135,7 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
         case 'loadModule':
           this.playing = false;
           this.keys = [];
-          this.open(data.moduleData);
+          this.open(data.moduleData, data.build);
           this.preview = !!data.previewOnly;
           if (this.preview) m._hy_wasm_set_pos(-1, 0);
           else this.playing = true;
@@ -129,9 +145,11 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
         case 'swapModule': // a stopped song takes no swap: the next play loads the edited song; the keyboard's node keeps its song
           if (!this.playing && !this.preview) break;
           // The same layout is written over the playing song, which plays on; another one is loaded and taken to the position.
-          if (this.withFile(data.moduleData, (ptr, length) => m._hy_wasm_replace(ptr, length)) !== 0) {
+          // `askBuild`: the engine has that one opened elsewhere and sends it again, and the old song plays on meanwhile.
+          if (data.build || this.withFile(data.moduleData, (ptr, length) => m._hy_wasm_replace(ptr, length)) !== 0) {
+            if (data.askBuild) { this.port.postMessage({ type: 'needsBuild', swap: data.askBuild }); break; }
             const order = m._hy_wasm_order(), row = m._hy_wasm_row();
-            this.open(data.moduleData);
+            this.open(data.moduleData, data.build);
             if (this.preview) {
               m._hy_wasm_set_pos(-1, 0);
               this.keys.length = Math.min(this.keys.length, m._hy_wasm_tracks());
@@ -147,7 +165,8 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
           this.stream?.discontinue();
           break;
         case 'setMuteMask': // bit N set = track N+1 audible; the wasm keeps it across loads
-          m._hy_wasm_set_mute_mask(data.mask >>> 0);
+          this.mask = data.mask >>> 0;
+          m._hy_wasm_set_mute_mask(this.mask);
           break;
         case 'noteOn': { // each keyed instrument on a track of its own
           const track = this.keyTrack(data.instrument);
