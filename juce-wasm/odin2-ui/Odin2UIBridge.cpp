@@ -38,6 +38,8 @@ static int g_fbHeight = FB_HEIGHT;
 // Defined in libjuce-wasm.a (juce_Messaging_wasm.cpp)
 extern "C" void juce_wasm_dispatch_messages();
 
+#include "../common/DirtyPaint.h"
+
 // ── ParamForwarder: catches JUCE param changes and sends to JS ──
 class ParamForwarder : public juce::AudioProcessorParameter::Listener
 {
@@ -150,6 +152,7 @@ static void odin2_ui_init_common(float scale)
         if (nativeW <= 0) nativeW = FB_WIDTH;
         if (nativeH <= 0) nativeH = FB_HEIGHT;
 
+        keepDirtyArea(*g_editor);
         g_editor->addToDesktop(0);
         g_editor->setVisible(true);
         juce_wasm_dispatch_messages();
@@ -176,9 +179,9 @@ void odin2_ui_init_scaled(float scale)
 }
 
 EMSCRIPTEN_KEEPALIVE
-void odin2_ui_tick()
+const int* odin2_ui_tick()
 {
-    if (!g_editor || !g_framebuffer) return;
+    if (!g_editor || !g_framebuffer) return nullptr;
 
     juce_wasm_dispatch_messages();
     if (g_sendAgain) sendClickAgain();
@@ -190,11 +193,7 @@ void odin2_ui_tick()
         static_cast<OdinEditor*>(g_editor)->forceValueTreeOntoComponents(false);
     }
 
-    juce::Graphics g(*g_framebuffer);
-    g.fillAll(juce::Colours::black);
-    if (g_scale != 1.0f)
-        g.addTransform(juce::AffineTransform::scale(g_scale));
-    g_editor->paintEntireComponent(g, true);
+    return paintDirty(*g_editor, *g_framebuffer, g_scale);
 }
 
 EMSCRIPTEN_KEEPALIVE
@@ -227,24 +226,28 @@ static juce::ModifierKeys modsFromJS(int mods, bool isDown = false)
 EMSCRIPTEN_KEEPALIVE
 void odin2_ui_on_mouse_down(int x, int y, int mods)
 {
+    inputCame();
     sendButton({ { (float)x / g_scale, (float)y / g_scale }, modsFromJS(mods, true) });
 }
 
 EMSCRIPTEN_KEEPALIVE
 void odin2_ui_on_mouse_up(int x, int y, int mods)
 {
+    inputCame();
     sendButton({ { (float)x / g_scale, (float)y / g_scale }, modsFromJS(mods, false) });
 }
 
 EMSCRIPTEN_KEEPALIVE
 void odin2_ui_on_mouse_move(int x, int y, int mods)
 {
+    inputCame();
     sendMouse({ { (float)x / g_scale, (float)y / g_scale }, modsFromJS(mods, (mods & 16) != 0) });
 }
 
 EMSCRIPTEN_KEEPALIVE
 void odin2_ui_on_mouse_wheel(int x, int y, float deltaX, float deltaY)
 {
+    inputCame();
     if (!g_editor) return;
     auto* peer = g_editor->getPeer();
     if (!peer) return;
@@ -260,6 +263,7 @@ void odin2_ui_on_mouse_wheel(int x, int y, float deltaX, float deltaY)
 EMSCRIPTEN_KEEPALIVE
 void odin2_ui_set_param(int index, float value)
 {
+    inputCame();
     if (!g_processor) return;
     auto& params = g_processor->getParameters();
     if (index >= 0 && index < params.size())
@@ -274,6 +278,7 @@ void odin2_ui_set_param(int index, float value)
 EMSCRIPTEN_KEEPALIVE
 int odin2_ui_set_selector(const char* treeName, const char* propertyName, double value)
 {
+    inputCame();
     if (!g_processor || !*treeName || !*propertyName) return 0;
     auto tree = g_processor->m_value_tree.state.getChildWithName(juce::Identifier(treeName));
     const juce::Identifier property(propertyName);
@@ -308,7 +313,7 @@ EMSCRIPTEN_KEEPALIVE
 int odin2_ui_get_program() { return g_processor ? g_processor->getCurrentProgram() : 0; }
 
 EMSCRIPTEN_KEEPALIVE
-void odin2_ui_set_program(int p) { if (g_processor) g_processor->setCurrentProgram(p); }
+void odin2_ui_set_program(int p) { inputCame(); if (g_processor) g_processor->setCurrentProgram(p); }
 
 EMSCRIPTEN_KEEPALIVE
 int odin2_ui_get_program_count() { return g_processor ? g_processor->getNumPrograms() : 0; }

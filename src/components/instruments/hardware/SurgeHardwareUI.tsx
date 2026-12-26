@@ -18,6 +18,7 @@ import { SURGE_KEPT_VALUES, SURGE_PATCH_PARAM_KEY, surgeAirwindowsType, surgeLoa
 import { dx7SysexFromBase64 as base64ToBytes, dx7SysexToBase64 as bytesToBase64 } from '@engine/dx7/dx7sysex';
 import { isTextEntryTarget } from '@/lib/keyboard/isTextEntryTarget';
 import type { InstrumentConfig } from '@typedefs/instrument';
+import { blitDirtyBox } from './blitDirtyBox';
 
 interface SurgeUIModule {
   _surge_ui_init: () => void;
@@ -51,28 +52,6 @@ interface SurgeUIModule {
   _free: (ptr: number) => void;
   HEAPU8: Uint8Array;
   UTF8ToString: (ptr: number) => string;
-}
-
-/** Copies the box the last tick has drawn to the canvas. */
-function blitFramebuffer(mod: SurgeUIModule, ctx: CanvasRenderingContext2D, imgData: ImageData, boxPtr: number) {
-  const fbPtr = mod._surge_ui_get_fb();
-  if (!fbPtr) return;
-
-  const [x, y, width, height] = new Int32Array(mod.HEAPU8.buffer, boxPtr, 4);
-  const rowBytes = imgData.width * 4;
-  const src = mod.HEAPU8.subarray(fbPtr, fbPtr + rowBytes * imgData.height);
-  const dst = imgData.data;
-
-  for (let row = y; row < y + height; row++) {
-    const end = row * rowBytes + (x + width) * 4;
-    for (let off = row * rowBytes + x * 4; off < end; off += 4) {
-      dst[off] = src[off + 2];     // R ← B
-      dst[off + 1] = src[off + 1]; // G ← G
-      dst[off + 2] = src[off];     // B ← R
-      dst[off + 3] = 255;          // A
-    }
-  }
-  ctx.putImageData(imgData, 0, 0, x, y, width, height);
 }
 
 /** The value of every parameter the engine knows, by engine id. */
@@ -483,7 +462,7 @@ export const SurgeHardwareUI: React.FC<SurgeHardwareUIProps> = ({
             imgData = ctx.createImageData(w, h);
             updateCanvasCSS();
           }
-          if (box) blitFramebuffer(m, ctx, imgData, box);
+          if (box) blitDirtyBox(m.HEAPU8, m._surge_ui_get_fb(), box, ctx, imgData);
           flushTurns();
         };
         rafId = requestAnimationFrame(renderLoop);

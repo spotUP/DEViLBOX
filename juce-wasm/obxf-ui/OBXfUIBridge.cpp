@@ -32,6 +32,8 @@ static int g_fbHeight = FB_HEIGHT;
 // Defined in libjuce-wasm.a (juce_Messaging_wasm.cpp)
 extern "C" void juce_wasm_dispatch_messages();
 
+#include "../common/DirtyPaint.h"
+
 // ── ParamForwarder: catches JUCE param changes and sends to JS ──
 class ParamForwarder : public juce::AudioProcessorParameter::Listener
 {
@@ -123,6 +125,7 @@ static void obxf_ui_init_common(float scale)
         if (nativeH <= 0) nativeH = FB_HEIGHT;
 
         // addToDesktop creates a ComponentPeer — REQUIRED for mouse event dispatch
+        keepDirtyArea(*g_editor);
         g_editor->addToDesktop(0);
         g_editor->setVisible(true);
         juce_wasm_dispatch_messages();
@@ -149,17 +152,13 @@ void obxf_ui_init_scaled(float scale)
 }
 
 EMSCRIPTEN_KEEPALIVE
-void obxf_ui_tick()
+const int* obxf_ui_tick()
 {
-    if (!g_editor || !g_framebuffer) return;
+    if (!g_editor || !g_framebuffer) return nullptr;
 
     juce_wasm_dispatch_messages();
 
-    juce::Graphics g(*g_framebuffer);
-    g.fillAll(juce::Colours::black);
-    if (g_scale != 1.0f)
-        g.addTransform(juce::AffineTransform::scale(g_scale));
-    g_editor->paintEntireComponent(g, true);
+    return paintDirty(*g_editor, *g_framebuffer, g_scale);
 }
 
 EMSCRIPTEN_KEEPALIVE
@@ -198,6 +197,7 @@ static juce::ModifierKeys modsFromJS(int mods, bool isDown = false)
 EMSCRIPTEN_KEEPALIVE
 void obxf_ui_on_mouse_down(int x, int y, int mods)
 {
+    inputCame();
     if (!g_editor) return;
     auto* peer = g_editor->getPeer();
     if (!peer) return;
@@ -210,6 +210,7 @@ void obxf_ui_on_mouse_down(int x, int y, int mods)
 EMSCRIPTEN_KEEPALIVE
 void obxf_ui_on_mouse_up(int x, int y, int mods)
 {
+    inputCame();
     if (!g_editor) return;
     auto* peer = g_editor->getPeer();
     if (!peer) return;
@@ -222,6 +223,7 @@ void obxf_ui_on_mouse_up(int x, int y, int mods)
 EMSCRIPTEN_KEEPALIVE
 void obxf_ui_on_mouse_move(int x, int y, int mods)
 {
+    inputCame();
     if (!g_editor) return;
     auto* peer = g_editor->getPeer();
     if (!peer) return;
@@ -234,6 +236,7 @@ void obxf_ui_on_mouse_move(int x, int y, int mods)
 EMSCRIPTEN_KEEPALIVE
 void obxf_ui_on_mouse_wheel(int x, int y, float deltaX, float deltaY)
 {
+    inputCame();
     if (!g_editor) return;
     auto* peer = g_editor->getPeer();
     if (!peer) return;
@@ -249,6 +252,7 @@ void obxf_ui_on_mouse_wheel(int x, int y, float deltaX, float deltaY)
 EMSCRIPTEN_KEEPALIVE
 void obxf_ui_set_param(int index, float value)
 {
+    inputCame();
     if (!g_processor) return;
     auto& params = g_processor->getParameters();
     if (index >= 0 && index < params.size())
@@ -278,7 +282,7 @@ EMSCRIPTEN_KEEPALIVE
 int obxf_ui_get_program() { return g_processor ? g_processor->getCurrentProgram() : 0; }
 
 EMSCRIPTEN_KEEPALIVE
-void obxf_ui_set_program(int p) { if (g_processor) g_processor->setCurrentProgram(p); }
+void obxf_ui_set_program(int p) { inputCame(); if (g_processor) g_processor->setCurrentProgram(p); }
 
 EMSCRIPTEN_KEEPALIVE
 int obxf_ui_get_program_count() { return g_processor ? g_processor->getNumPrograms() : 0; }
@@ -288,6 +292,7 @@ int obxf_ui_get_program_count() { return g_processor ? g_processor->getNumProgra
 EMSCRIPTEN_KEEPALIVE
 void obxf_ui_populate_presets()
 {
+    inputCame();
     if (!g_processor) return;
     auto& utils = *g_processor->utils;
 

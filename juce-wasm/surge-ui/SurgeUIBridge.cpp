@@ -79,23 +79,7 @@ public:
 
 static ParamForwarder* g_paramForwarder = nullptr;
 
-// What JUCE asked to draw again since the last frame, in editor coordinates. The window of this build ignores such
-// requests; the image cache of the editor is asked first and keeps them here. It holds no picture.
-static juce::RectangleList<int> g_dirty;
-class DirtyArea : public juce::CachedComponentImage
-{
-public:
-    void paint(juce::Graphics& g) override { g_editor->paintEntireComponent(g, true); }
-    bool invalidateAll() override { return invalidate(g_editor->getLocalBounds()); }
-    bool invalidate(const juce::Rectangle<int>& area) override { g_dirty.add(area); return false; }
-    void releaseResources() override {}
-};
-
-// Surge reads some of what it draws only while painting and asks for no repaint when that changes: a slider that
-// another control switches off, a hover that ended under a menu. So the whole editor is drawn once more when an input
-// has come to rest; never during a drag.
-static constexpr int RESTING_FRAMES = 8;
-static int g_framesToWholePaint = 0;
+#include "../common/DirtyPaint.h"
 
 // Surge opens its menus in windows of their own, which nothing draws here. The linker sends the calls to these
 // (--wrap in CMakeLists.txt), which open the menu inside the editor.
@@ -296,8 +280,7 @@ static void surge_ui_init_common(float scale)
 
     if (g_editor)
     {
-        g_editor->setCachedComponentImage(new DirtyArea()); // the editor owns it
-        g_dirty = g_editor->getLocalBounds();
+        keepDirtyArea(*g_editor);
         int nativeW = g_editor->getWidth();
         int nativeH = g_editor->getHeight();
         if (nativeW <= 0) nativeW = 913;
@@ -330,25 +313,7 @@ const int* surge_ui_tick()
     static_cast<SurgeSynthEditor*>(g_editor)->idle();
     showPatchBrowser(*g_editor);
     fitFramebuffer();
-    if (g_framesToWholePaint > 0 && --g_framesToWholePaint == 0) g_dirty = g_editor->getLocalBounds();
-
-    juce::RectangleList<int> area;
-    for (const auto& dirty : g_dirty)
-        area.add((dirty.toFloat() * g_scale).getSmallestIntegerContainer());
-    g_dirty.clear(); // before painting: what a paint asks for belongs to the next frame
-    if (!area.clipTo(g_framebuffer->getBounds())) return nullptr;
-
-    juce::Graphics g(*g_framebuffer);
-    g.reduceClipRegion(area);
-    g.fillAll(juce::Colours::black);
-    if (g_scale != 1.0f)
-        g.addTransform(juce::AffineTransform::scale(g_scale));
-    g_editor->paintEntireComponent(g, true);
-
-    static int box[4];
-    const auto bounds = area.getBounds();
-    box[0] = bounds.getX(); box[1] = bounds.getY(); box[2] = bounds.getWidth(); box[3] = bounds.getHeight();
-    return box;
+    return paintDirty(*g_editor, *g_framebuffer, g_scale);
 }
 
 // Shows the skin in this folder of the module's file system, "" for the built-in one. Returns 0 and leaves the window
@@ -424,7 +389,7 @@ static void sendMouse(int x, int y, juce::ModifierKeys mods)
     if (!g_editor) return;
     auto* peer = g_editor->getPeer();
     if (!peer) return;
-    g_framesToWholePaint = RESTING_FRAMES;
+    inputCame();
     juce::ModifierKeys::currentModifiers = mods; // as a native window does; a menu picks nothing without it
     const auto pos = juce::Point<float>((float)x / g_scale, (float)y / g_scale);
     juce::Desktop::setMousePosition(g_editor->localPointToGlobal(pos).roundToInt()); // some menus open at the pointer
@@ -441,7 +406,7 @@ EMSCRIPTEN_KEEPALIVE void surge_ui_on_mouse_wheel(int x, int y, float dx, float 
     if (!g_editor) return;
     auto* peer = g_editor->getPeer();
     if (!peer) return;
-    g_framesToWholePaint = RESTING_FRAMES;
+    inputCame();
     auto pos = juce::Point<float>((float)x / g_scale, (float)y / g_scale);
     auto time = (juce::int64)juce::Time::currentTimeMillis();
     peer->handleMouseWheel(juce::MouseInputSource::InputSourceType::mouse,
@@ -463,7 +428,7 @@ EMSCRIPTEN_KEEPALIVE int surge_ui_on_key(const char* name, int mods)
     const auto key = juce::String::fromUTF8(name);
     const int code = keyCodeFromJS(key);
     if (!peer || code == 0) return 0;
-    g_framesToWholePaint = RESTING_FRAMES;
+    inputCame();
     const auto modifiers = modsFromJS(mods);
     const bool shortcut = (mods & 10) != 0 && (mods & 4) == 0; // Control with Alt types a character on some keyboards
     juce::ModifierKeys::currentModifiers = modifiers;
@@ -496,7 +461,7 @@ EMSCRIPTEN_KEEPALIVE void surge_ui_set_param(int idx, float val)
     {
         const juce::ScopedValueSetter<bool> guard(g_fromHost, true);
         params[idx]->setValue(val);
-        g_framesToWholePaint = RESTING_FRAMES;
+        inputCame();
         finishQueuedChanges(); // a new effect type resets its parameters: the next value must come after that
     }
 }
@@ -523,7 +488,7 @@ EMSCRIPTEN_KEEPALIVE void surge_ui_load_patch(const uint8_t* data, int length)
     }
     findPatchInList();
     finishQueuedChanges();
-    g_framesToWholePaint = RESTING_FRAMES;
+    inputCame();
 }
 
 EMSCRIPTEN_KEEPALIVE float surge_ui_get_param(int idx)

@@ -22,11 +22,13 @@ import { importPresetFiles } from '@/lib/presetImport';
 import { consumePendingPresetData } from '../../../lib/pendingPresetData';
 import { Button } from '@components/ui/Button';
 import { usePatchPicker } from '@components/instruments/controls/usePatchPicker';
+import { blitDirtyBox } from './blitDirtyBox';
 
 interface DexedUIModule {
   _dexed_ui_init: () => void;
   _dexed_ui_init_scaled: (scale: number) => void;
-  _dexed_ui_tick: () => void;
+  /** Draws what changed. Points at the box of it as four int32 (x, y, width, height); 0: nothing changed. */
+  _dexed_ui_tick: () => number;
   _dexed_ui_get_fb: () => number;
   _dexed_ui_get_width: () => number;
   _dexed_ui_get_height: () => number;
@@ -67,31 +69,6 @@ function showUIVoice(m: DexedUIModule, voice: ArrayLike<number>): VcedRecord | n
   m._dexed_ui_load_sysex(ptr, VCED_LENGTH);
   m._free(ptr);
   return readUIVoice(m);
-}
-
-function blitFramebuffer(
-  mod: DexedUIModule,
-  ctx: CanvasRenderingContext2D,
-  imgData: ImageData,
-  fbWidth: number,
-  fbHeight: number
-) {
-  const fbPtr = mod._dexed_ui_get_fb();
-  if (!fbPtr) return;
-
-  const totalPixels = fbWidth * fbHeight;
-  const src = mod.HEAPU8.subarray(fbPtr, fbPtr + totalPixels * 4);
-  const dst = imgData.data;
-
-  // BGRA → RGBA byte swap
-  for (let i = 0; i < totalPixels; i++) {
-    const off = i * 4;
-    dst[off] = src[off + 2];     // R ← src[2]
-    dst[off + 1] = src[off + 1]; // G ← src[1]
-    dst[off + 2] = src[off];     // B ← src[0]
-    dst[off + 3] = 255;          // A (always opaque)
-  }
-  ctx.putImageData(imgData, 0, 0);
 }
 
 interface DexedHardwareUIProps {
@@ -145,20 +122,6 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
 
   const { openPicker, picker } = usePatchPicker('DX7', (buffer, name) => loadSysexFile(new File([buffer], name)));
   openPickerRef.current = openPicker;
-
-  useEffect(() => {
-    const handlePresetLoad = (event: Event) => {
-      const presetEvent = event as CustomEvent<{ data?: ArrayBuffer }>;
-      if (presetEvent.detail?.data) {
-        loadSysexData(presetEvent.detail.data, 'browser preset');
-      }
-    };
-
-    window.addEventListener('devilbox:load-dexed-preset', handlePresetLoad as EventListener);
-    return () => {
-      window.removeEventListener('devilbox:load-dexed-preset', handlePresetLoad as EventListener);
-    };
-  }, [loadSysexData]);
 
   const fbWidthRef = useRef(866);
   const fbHeightRef = useRef(674);
@@ -380,8 +343,8 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
         // rAF render loop — sync voice data at ~10Hz (every 6th frame)
         const renderLoop = () => {
           if (cancelled) return;
-          if (m._dexed_ui_tick) m._dexed_ui_tick();
-          blitFramebuffer(m, ctx, imgData, w, h);
+          const box = m._dexed_ui_tick();
+          if (box) blitDirtyBox(m.HEAPU8, m._dexed_ui_get_fb(), box, ctx, imgData);
           if (++syncCounter % 6 === 0) syncVoice();
           rafId = requestAnimationFrame(renderLoop);
         };

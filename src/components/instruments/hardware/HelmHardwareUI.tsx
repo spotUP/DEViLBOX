@@ -14,11 +14,13 @@ import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { HELM_PARAM_RANGES, HELM_UI_PARAM_NAMES } from '@/lib/presetImport/tables/helmParams';
 import { buildHelmParameterUpdates, HELM_PARAMETER_ORDER, type HelmPresetFile } from '../../../lib/helmPresetLoader';
 import { consumePendingPresetData } from '../../../lib/pendingPresetData';
+import { blitDirtyBox } from './blitDirtyBox';
 
 interface HelmUIModule {
   _helm_ui_init: () => void;
   _helm_ui_init_scaled: (scale: number) => void;
-  _helm_ui_tick: () => void;
+  /** Draws what changed. Points at the box of it as four int32 (x, y, width, height); 0: nothing changed. */
+  _helm_ui_tick: () => number;
   _helm_ui_get_fb: () => number;
   _helm_ui_get_width: () => number;
   _helm_ui_get_height: () => number;
@@ -39,30 +41,6 @@ interface HelmUIModule {
   _free: (ptr: number) => void;
   HEAPU8: Uint8Array;
   UTF8ToString: (ptr: number) => string;
-}
-
-function blitFramebuffer(
-  mod: HelmUIModule,
-  ctx: CanvasRenderingContext2D,
-  imgData: ImageData,
-  fbWidth: number,
-  fbHeight: number
-) {
-  const fbPtr = mod._helm_ui_get_fb();
-  if (!fbPtr) return;
-
-  const totalPixels = fbWidth * fbHeight;
-  const src = mod.HEAPU8.subarray(fbPtr, fbPtr + totalPixels * 4);
-  const dst = imgData.data;
-
-  for (let i = 0; i < totalPixels; i++) {
-    const off = i * 4;
-    dst[off] = src[off + 2];     // R ← B
-    dst[off + 1] = src[off + 1]; // G ← G
-    dst[off + 2] = src[off];     // B ← R
-    dst[off + 3] = 255;          // A
-  }
-  ctx.putImageData(imgData, 0, 0);
 }
 
 interface HelmHardwareUIProps {
@@ -136,20 +114,6 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
       buildHelmParameterUpdates(preset).map(({ paramId, value }) => [HELM_PARAMETER_ORDER[paramId], value]),
     ));
   }, [storeValues]);
-
-  useEffect(() => {
-    const handlePresetLoad = (event: Event) => {
-      const presetEvent = event as CustomEvent<{ data?: HelmPresetFile }>;
-      if (presetEvent.detail?.data) {
-        applyHelmPreset(presetEvent.detail.data);
-      }
-    };
-
-    window.addEventListener('devilbox:load-helm-preset', handlePresetLoad as EventListener);
-    return () => {
-      window.removeEventListener('devilbox:load-helm-preset', handlePresetLoad as EventListener);
-    };
-  }, [applyHelmPreset]);
 
   useEffect(() => {
     let cancelled = false;
@@ -321,8 +285,8 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
           rafId = requestAnimationFrame(renderLoop);
           if (now - lastFrameTime < FRAME_INTERVAL) return;
           lastFrameTime = now;
-          if (m._helm_ui_tick) m._helm_ui_tick();
-          blitFramebuffer(m, ctx, imgData, w, h);
+          const box = m._helm_ui_tick();
+          if (box) blitDirtyBox(m.HEAPU8, m._helm_ui_get_fb(), box, ctx, imgData);
         };
         rafId = requestAnimationFrame(renderLoop);
       } catch (err) {

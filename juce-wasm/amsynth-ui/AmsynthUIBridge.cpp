@@ -73,6 +73,8 @@ static int g_fbHeight = FB_HEIGHT;
 // Defined in juce_Messaging_wasm.cpp — drains the deferred message queue
 extern "C" void juce_wasm_dispatch_messages();
 
+#include "../common/DirtyPaint.h"
+
 // Convert JS modifier bitmask to JUCE ModifierKeys
 static juce::ModifierKeys modsFromJS(int mods, bool isDown = false)
 {
@@ -140,6 +142,7 @@ void amsynth_ui_init_scaled(float scale)
         if (nativeH <= 0) nativeH = FB_HEIGHT;
 
         g_controlPanel->setSize(nativeW, nativeH);
+        keepDirtyArea(*g_controlPanel);
         g_controlPanel->addToDesktop(0);
         g_controlPanel->setVisible(true);
         juce_wasm_dispatch_messages();
@@ -155,19 +158,13 @@ void amsynth_ui_init_scaled(float scale)
 }
 
 EMSCRIPTEN_KEEPALIVE
-void amsynth_ui_tick()
+const int* amsynth_ui_tick()
 {
-    if (!g_controlPanel || !g_framebuffer) return;
+    if (!g_controlPanel || !g_framebuffer) return nullptr;
 
     juce_wasm_dispatch_messages();
 
-    juce::Graphics g(*g_framebuffer);
-    g.fillAll(juce::Colours::black);
-    // Scale the graphics context so the 600×400 component paints into
-    // the larger framebuffer (e.g., 1200×800 at 2x DPR)
-    if (g_scale != 1.0f)
-        g.addTransform(juce::AffineTransform::scale(g_scale));
-    g_controlPanel->paintEntireComponent(g, true);
+    return paintDirty(*g_controlPanel, *g_framebuffer, g_scale);
 }
 
 EMSCRIPTEN_KEEPALIVE
@@ -187,6 +184,7 @@ int amsynth_ui_get_height() { return g_fbHeight; }
 EMSCRIPTEN_KEEPALIVE
 void amsynth_ui_on_mouse_down(int x, int y, int mods)
 {
+    inputCame();
     if (!g_controlPanel) return;
     auto* peer = g_controlPanel->getPeer();
     if (!peer) return;
@@ -200,6 +198,7 @@ void amsynth_ui_on_mouse_down(int x, int y, int mods)
 EMSCRIPTEN_KEEPALIVE
 void amsynth_ui_on_mouse_up(int x, int y, int mods)
 {
+    inputCame();
     if (!g_controlPanel) return;
     auto* peer = g_controlPanel->getPeer();
     if (!peer) return;
@@ -212,6 +211,7 @@ void amsynth_ui_on_mouse_up(int x, int y, int mods)
 EMSCRIPTEN_KEEPALIVE
 void amsynth_ui_on_mouse_move(int x, int y, int mods)
 {
+    inputCame();
     if (!g_controlPanel) return;
     auto* peer = g_controlPanel->getPeer();
     if (!peer) return;
@@ -224,6 +224,7 @@ void amsynth_ui_on_mouse_move(int x, int y, int mods)
 EMSCRIPTEN_KEEPALIVE
 void amsynth_ui_on_mouse_wheel(int x, int y, float deltaX, float deltaY)
 {
+    inputCame();
     if (!g_controlPanel) return;
     auto* peer = g_controlPanel->getPeer();
     if (!peer) return;
@@ -242,6 +243,7 @@ void amsynth_ui_on_mouse_wheel(int x, int y, float deltaX, float deltaY)
 EMSCRIPTEN_KEEPALIVE
 void amsynth_ui_set_param(int paramId, float normalizedValue)
 {
+    inputCame();
     if (!g_presetController || paramId < 0 || paramId >= kAmsynthParameterCount) return;
     auto& param = g_presetController->getCurrentPreset().getParameter(paramId);
     param.setNormalisedValue(normalizedValue);

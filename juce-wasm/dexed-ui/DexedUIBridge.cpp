@@ -53,6 +53,8 @@ static int g_fbHeight = FB_HEIGHT;
 // Defined in juce_Messaging_wasm.cpp
 extern "C" void juce_wasm_dispatch_messages();
 
+#include "../common/DirtyPaint.h"
+
 // Convert JS modifier bitmask to JUCE ModifierKeys
 static juce::ModifierKeys modsFromJS(int mods, bool isDown = false)
 {
@@ -137,6 +139,7 @@ void dexed_ui_init_scaled(float scale)
         if (nativeW <= 0) nativeW = FB_WIDTH;
         if (nativeH <= 0) nativeH = FB_HEIGHT;
 
+        keepDirtyArea(*g_editor);
         g_editor->addToDesktop(0);
         g_editor->setVisible(true);
         juce_wasm_dispatch_messages();
@@ -151,17 +154,13 @@ void dexed_ui_init_scaled(float scale)
 }
 
 EMSCRIPTEN_KEEPALIVE
-void dexed_ui_tick()
+const int* dexed_ui_tick()
 {
-    if (!g_editor || !g_framebuffer) return;
+    if (!g_editor || !g_framebuffer) return nullptr;
 
     juce_wasm_dispatch_messages();
 
-    juce::Graphics g(*g_framebuffer);
-    g.fillAll(juce::Colours::black);
-    if (g_scale != 1.0f)
-        g.addTransform(juce::AffineTransform::scale(g_scale));
-    g_editor->paintEntireComponent(g, true);
+    return paintDirty(*g_editor, *g_framebuffer, g_scale);
 }
 
 EMSCRIPTEN_KEEPALIVE
@@ -181,6 +180,7 @@ int dexed_ui_get_height() { return g_fbHeight; }
 EMSCRIPTEN_KEEPALIVE
 void dexed_ui_on_mouse_down(int x, int y, int mods)
 {
+    inputCame();
     if (!g_editor) return;
     auto* peer = g_editor->getPeer();
     if (!peer) return;
@@ -193,6 +193,7 @@ void dexed_ui_on_mouse_down(int x, int y, int mods)
 EMSCRIPTEN_KEEPALIVE
 void dexed_ui_on_mouse_up(int x, int y, int mods)
 {
+    inputCame();
     if (!g_editor) return;
     auto* peer = g_editor->getPeer();
     if (!peer) return;
@@ -205,6 +206,7 @@ void dexed_ui_on_mouse_up(int x, int y, int mods)
 EMSCRIPTEN_KEEPALIVE
 void dexed_ui_on_mouse_move(int x, int y, int mods)
 {
+    inputCame();
     if (!g_editor) return;
     auto* peer = g_editor->getPeer();
     if (!peer) return;
@@ -217,6 +219,7 @@ void dexed_ui_on_mouse_move(int x, int y, int mods)
 EMSCRIPTEN_KEEPALIVE
 void dexed_ui_on_mouse_wheel(int x, int y, float deltaX, float deltaY)
 {
+    inputCame();
     if (!g_editor) return;
     auto* peer = g_editor->getPeer();
     if (!peer) return;
@@ -235,6 +238,7 @@ void dexed_ui_on_mouse_wheel(int x, int y, float deltaX, float deltaY)
 EMSCRIPTEN_KEEPALIVE
 void dexed_ui_set_param(int paramId, float value)
 {
+    inputCame();
     if (!g_processor || paramId < 0 || paramId >= g_processor->getNumParameters()) return;
     g_processor->setParameter(paramId, value);
 }
@@ -256,6 +260,7 @@ int dexed_ui_get_param_count()
 EMSCRIPTEN_KEEPALIVE
 void dexed_ui_load_sysex(const uint8_t* sysexData, int length)
 {
+    inputCame();
     if (!g_processor || !sysexData || length < 155) return;
     // Copy 155 bytes of VCED data into the processor's voice data buffer
     memcpy(g_processor->data, sysexData, 155);
@@ -266,6 +271,7 @@ void dexed_ui_load_sysex(const uint8_t* sysexData, int length)
 EMSCRIPTEN_KEEPALIVE
 void dexed_ui_set_program(int program)
 {
+    inputCame();
     if (!g_processor || program < 0 || program >= g_processor->getNumPrograms()) return;
     g_processor->setCurrentProgram(program);
 }

@@ -13,10 +13,12 @@ import { getToneEngine } from '../../../engine/ToneEngine';
 import { usePanelRoomWidth } from './usePanelRoom';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { DEFAULT_MONIQUE, PARAM_INDEX } from '@engine/monique/MoniqueSynth';
+import { blitDirtyBox } from './blitDirtyBox';
 
 interface MoniqueUIModule {
   _monique_ui_init: (sampleRate: number) => void;
-  _monique_ui_tick: () => void;
+  /** Draws what changed. Points at the box of it as four int32 (x, y, width, height); 0: nothing changed. */
+  _monique_ui_tick: () => number;
   _monique_ui_get_fb: () => number;
   _monique_ui_get_width: () => number;
   _monique_ui_get_height: () => number;
@@ -33,31 +35,6 @@ interface MoniqueUIModule {
 
 /** UI parameter index to the key it has in `instrument.monique`. */
 const KEY_BY_INDEX = new Map(Object.entries(PARAM_INDEX).map(([key, index]) => [index, key]));
-
-function blitFramebuffer(
-  mod: MoniqueUIModule,
-  ctx: CanvasRenderingContext2D,
-  imgData: ImageData,
-  width: number,
-  height: number
-) {
-  const fbPtr = mod._monique_ui_get_fb();
-  if (!fbPtr) return;
-
-  const totalPixels = width * height;
-  const src = mod.HEAPU8.subarray(fbPtr, fbPtr + totalPixels * 4);
-  const dst = imgData.data;
-
-  // BGRA → RGBA byte swap
-  for (let i = 0; i < totalPixels; i++) {
-    const off = i * 4;
-    dst[off] = src[off + 2];     // R ← src[2]
-    dst[off + 1] = src[off + 1]; // G ← src[1]
-    dst[off + 2] = src[off];     // B ← src[0]
-    dst[off + 3] = 255;          // A (always opaque)
-  }
-  ctx.putImageData(imgData, 0, 0);
-}
 
 interface MoniqueHardwareUIProps {
   parameters?: Record<string, number>;
@@ -311,8 +288,8 @@ export const MoniqueHardwareUI: React.FC<MoniqueHardwareUIProps> = (props) => {
         // rAF render loop
         const renderLoop = () => {
           if (cancelled) return;
-          if (m._monique_ui_tick) m._monique_ui_tick();
-          blitFramebuffer(m, ctx, imgData, w, h);
+          const box = m._monique_ui_tick();
+          if (box) blitDirtyBox(m.HEAPU8, m._monique_ui_get_fb(), box, ctx, imgData);
           rafId = requestAnimationFrame(renderLoop);
         };
         rafId = requestAnimationFrame(renderLoop);

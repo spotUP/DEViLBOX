@@ -37,6 +37,8 @@ static int g_fbHeight = 734;
 
 extern "C" void juce_wasm_dispatch_messages();
 
+#include "../common/DirtyPaint.h"
+
 #include "../common/WaitingCalls.h"
 
 // ── Files ──
@@ -168,6 +170,7 @@ static void helm_ui_init_common(float scale)
         if (nativeW <= 0) nativeW = 992;
         if (nativeH <= 0) nativeH = 734;
 
+        keepDirtyArea(*g_editor);
         g_editor->addToDesktop(0);
         g_editor->setVisible(true);
         juce_wasm_dispatch_messages();
@@ -185,18 +188,14 @@ EMSCRIPTEN_KEEPALIVE void helm_ui_init() { helm_ui_init_common(1.0f); }
 EMSCRIPTEN_KEEPALIVE void helm_ui_init_scaled(float scale) { helm_ui_init_common(scale); }
 
 EMSCRIPTEN_KEEPALIVE
-void helm_ui_tick()
+const int* helm_ui_tick()
 {
-    if (!g_editor || !g_framebuffer) return;
+    if (!g_editor || !g_framebuffer) return nullptr;
     juce_wasm_dispatch_messages();
     if (g_sendAgain) sendClickAgain();
     if (g_exported != juce::File()) handOverExport();
     g_processor->applyQueuedChanges();
-    juce::Graphics g(*g_framebuffer);
-    g.fillAll(juce::Colours::black);
-    if (g_scale != 1.0f)
-        g.addTransform(juce::AffineTransform::scale(g_scale));
-    g_editor->paintEntireComponent(g, true);
+    return paintDirty(*g_editor, *g_framebuffer, g_scale);
 }
 
 EMSCRIPTEN_KEEPALIVE uint8_t* helm_ui_get_fb()
@@ -223,21 +222,25 @@ static juce::ModifierKeys modsFromJS(int mods, bool isDown = false)
 
 EMSCRIPTEN_KEEPALIVE void helm_ui_on_mouse_down(int x, int y, int mods)
 {
+    inputCame();
     sendButton({ { (float)x / g_scale, (float)y / g_scale }, modsFromJS(mods, true) });
 }
 
 EMSCRIPTEN_KEEPALIVE void helm_ui_on_mouse_up(int x, int y, int mods)
 {
+    inputCame();
     sendButton({ { (float)x / g_scale, (float)y / g_scale }, modsFromJS(mods, false) });
 }
 
 EMSCRIPTEN_KEEPALIVE void helm_ui_on_mouse_move(int x, int y, int mods)
 {
+    inputCame();
     sendMouse({ { (float)x / g_scale, (float)y / g_scale }, modsFromJS(mods, (mods & 16) != 0) });
 }
 
 EMSCRIPTEN_KEEPALIVE void helm_ui_on_mouse_wheel(int x, int y, float dx, float dy)
 {
+    inputCame();
     if (!g_editor) return;
     auto* peer = g_editor->getPeer();
     if (!peer) return;
@@ -251,6 +254,7 @@ EMSCRIPTEN_KEEPALIVE void helm_ui_on_mouse_wheel(int x, int y, float dx, float d
 // Parameter access
 EMSCRIPTEN_KEEPALIVE void helm_ui_set_param(int idx, float val)
 {
+    inputCame();
     if (!g_processor) return;
     auto& params = g_processor->getParameters();
     if (idx >= 0 && idx < params.size())
@@ -278,6 +282,7 @@ EMSCRIPTEN_KEEPALIVE int helm_ui_get_param_count()
 // Programs
 EMSCRIPTEN_KEEPALIVE int helm_ui_get_program() { return g_processor ? g_processor->getCurrentProgram() : 0; }
 EMSCRIPTEN_KEEPALIVE void helm_ui_set_program(int p) {
+    inputCame();
     if (g_processor) {
         g_processor->setCurrentProgram(p);
         // Force editor repaint after preset change
@@ -298,6 +303,7 @@ EMSCRIPTEN_KEEPALIVE const char* helm_ui_get_program_name(int p) {
 // The bank file the user picked after _helmUIImportCallback; no bytes: the user picked none.
 EMSCRIPTEN_KEEPALIVE void helm_ui_take_bank(const uint8_t* bytes, int length)
 {
+    inputCame();
     if (!g_questionOpen) return;
     const juce::File file(IMPORTED_BANK);
     file.getParentDirectory().createDirectory();

@@ -16,11 +16,13 @@ import { usePanelRoomWidth } from './usePanelRoom';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { DEFAULT_AMSYNTH } from '@engine/amsynth/AMSynthSynth';
 import { AMSYNTH_PARAMS } from '@/lib/presetImport/tables/amsynthParams';
+import { blitDirtyBox } from './blitDirtyBox';
 
 interface AmsynthUIModule {
   _amsynth_ui_init: () => void;
   _amsynth_ui_init_scaled: (scale: number) => void;
-  _amsynth_ui_tick: () => void;
+  /** Draws what changed. Points at the box of it as four int32 (x, y, width, height); 0: nothing changed. */
+  _amsynth_ui_tick: () => number;
   _amsynth_ui_get_fb: () => number;
   _amsynth_ui_get_width: () => number;
   _amsynth_ui_get_height: () => number;
@@ -41,31 +43,6 @@ interface AmsynthUIModule {
 function amsynthValues(instrumentId: number | undefined): Record<string, number> {
   const stored = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId)?.amsynth;
   return { ...DEFAULT_AMSYNTH, ...stored } as unknown as Record<string, number>;
-}
-
-function blitFramebuffer(
-  mod: AmsynthUIModule,
-  ctx: CanvasRenderingContext2D,
-  imgData: ImageData,
-  fbWidth: number,
-  fbHeight: number
-) {
-  const fbPtr = mod._amsynth_ui_get_fb();
-  if (!fbPtr) return;
-
-  const totalPixels = fbWidth * fbHeight;
-  const src = mod.HEAPU8.subarray(fbPtr, fbPtr + totalPixels * 4);
-  const dst = imgData.data;
-
-  // BGRA → RGBA byte swap
-  for (let i = 0; i < totalPixels; i++) {
-    const off = i * 4;
-    dst[off] = src[off + 2];     // R ← src[2]
-    dst[off + 1] = src[off + 1]; // G ← src[1]
-    dst[off + 2] = src[off];     // B ← src[0]
-    dst[off + 3] = 255;          // A (always opaque)
-  }
-  ctx.putImageData(imgData, 0, 0);
 }
 
 interface AmsynthHardwareUIProps {
@@ -259,8 +236,8 @@ export const AmsynthHardwareUI: React.FC<AmsynthHardwareUIProps> = ({
         // rAF render loop
         const renderLoop = () => {
           if (cancelled) return;
-          if (m._amsynth_ui_tick) m._amsynth_ui_tick();
-          blitFramebuffer(m, ctx, imgData, w, h);
+          const box = m._amsynth_ui_tick();
+          if (box) blitDirtyBox(m.HEAPU8, m._amsynth_ui_get_fb(), box, ctx, imgData);
           rafId = requestAnimationFrame(renderLoop);
         };
         rafId = requestAnimationFrame(renderLoop);

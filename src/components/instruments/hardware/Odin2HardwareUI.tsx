@@ -19,11 +19,13 @@ import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { PATCH_KEYS, patchFileValues, storedPatchBytes, type PatchEdits, type PatchValues } from '@engine/vstbridge/patchKnobs';
 import { ODIN2_PARAM_TABLE } from '@engine/vstbridge/odin2ParamTable';
 import { odin2ShownValues, odin2ToNormalized, odin2ToUnits } from '@engine/vstbridge/odin2Units';
+import { blitDirtyBox } from './blitDirtyBox';
 
 interface Odin2UIModule {
   _odin2_ui_init: () => void;
   _odin2_ui_init_scaled: (scale: number) => void;
-  _odin2_ui_tick: () => void;
+  /** Draws what changed. Points at the box of it as four int32 (x, y, width, height); 0: nothing changed. */
+  _odin2_ui_tick: () => number;
   _odin2_ui_get_fb: () => number;
   _odin2_ui_get_width: () => number;
   _odin2_ui_get_height: () => number;
@@ -39,31 +41,6 @@ interface Odin2UIModule {
   _malloc: (size: number) => number;
   _free: (ptr: number) => void;
   HEAPU8: Uint8Array;
-}
-
-function blitFramebuffer(
-  mod: Odin2UIModule,
-  ctx: CanvasRenderingContext2D,
-  imgData: ImageData,
-  fbWidth: number,
-  fbHeight: number
-) {
-  const fbPtr = mod._odin2_ui_get_fb();
-  if (!fbPtr) return;
-
-  const totalPixels = fbWidth * fbHeight;
-  const src = mod.HEAPU8.subarray(fbPtr, fbPtr + totalPixels * 4);
-  const dst = imgData.data;
-
-  // BGRA → RGBA byte swap
-  for (let i = 0; i < totalPixels; i++) {
-    const off = i * 4;
-    dst[off] = src[off + 2];     // R ← src[2]
-    dst[off + 1] = src[off + 1]; // G ← src[1]
-    dst[off + 2] = src[off];     // B ← src[0]
-    dst[off + 3] = 255;          // A (always opaque)
-  }
-  ctx.putImageData(imgData, 0, 0);
 }
 
 const NO_PATCH: PatchValues = { params: {}, selectors: {} };
@@ -336,8 +313,8 @@ export const Odin2HardwareUI: React.FC<Odin2HardwareUIProps> = ({
           rafId = requestAnimationFrame(renderLoop);
           if (now - lastFrameTime < FRAME_INTERVAL) return;
           lastFrameTime = now;
-          if (m._odin2_ui_tick) m._odin2_ui_tick();
-          blitFramebuffer(m, ctx, imgData, w, h);
+          const box = m._odin2_ui_tick();
+          if (box) blitDirtyBox(m.HEAPU8, m._odin2_ui_get_fb(), box, ctx, imgData);
         };
         rafId = requestAnimationFrame(renderLoop);
       } catch (err) {

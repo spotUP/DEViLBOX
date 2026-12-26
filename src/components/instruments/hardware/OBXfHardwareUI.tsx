@@ -17,12 +17,14 @@ import { getToneEngine } from '../../../engine/ToneEngine';
 import { OBXD_NATIVE_PRESETS } from '../../../constants/oberheimPresets';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { OBXF_PARAM_ID } from '@engine/vstbridge/obxfParams';
+import { blitDirtyBox } from './blitDirtyBox';
 
 
 interface OBXfUIModule {
   _obxf_ui_init: () => void;
   _obxf_ui_init_scaled: (scale: number) => void;
-  _obxf_ui_tick: () => void;
+  /** Draws what changed. Points at the box of it as four int32 (x, y, width, height); 0: nothing changed. */
+  _obxf_ui_tick: () => number;
   _obxf_ui_get_fb: () => number;
   _obxf_ui_get_width: () => number;
   _obxf_ui_get_height: () => number;
@@ -41,31 +43,6 @@ interface OBXfUIModule {
   _malloc: (size: number) => number;
   _free: (ptr: number) => void;
   HEAPU8: Uint8Array;
-}
-
-function blitFramebuffer(
-  mod: OBXfUIModule,
-  ctx: CanvasRenderingContext2D,
-  imgData: ImageData,
-  fbWidth: number,
-  fbHeight: number
-) {
-  const fbPtr = mod._obxf_ui_get_fb();
-  if (!fbPtr) return;
-
-  const totalPixels = fbWidth * fbHeight;
-  const src = mod.HEAPU8.subarray(fbPtr, fbPtr + totalPixels * 4);
-  const dst = imgData.data;
-
-  // BGRA → RGBA byte swap
-  for (let i = 0; i < totalPixels; i++) {
-    const off = i * 4;
-    dst[off] = src[off + 2];     // R ← src[2]
-    dst[off + 1] = src[off + 1]; // G ← src[1]
-    dst[off + 2] = src[off];     // B ← src[0]
-    dst[off + 3] = 255;          // A (always opaque)
-  }
-  ctx.putImageData(imgData, 0, 0);
 }
 
 interface OBXfHardwareUIProps {
@@ -345,8 +322,8 @@ export const OBXfHardwareUI: React.FC<OBXfHardwareUIProps> = ({
           rafId = requestAnimationFrame(renderLoop);
           if (now - lastFrameTime < FRAME_INTERVAL) return;
           lastFrameTime = now;
-          if (m._obxf_ui_tick) m._obxf_ui_tick();
-          blitFramebuffer(m, ctx, imgData, w, h);
+          const box = m._obxf_ui_tick();
+          if (box) blitDirtyBox(m.HEAPU8, m._obxf_ui_get_fb(), box, ctx, imgData);
         };
         rafId = requestAnimationFrame(renderLoop);
       } catch (err) {

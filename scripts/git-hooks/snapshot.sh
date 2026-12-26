@@ -162,11 +162,12 @@ run_vitest_suites() {
 #   public/tumult/samples 254 MB  impulse-response samples fetched by the browser
 #   public/projectm/presets 115 MB / 9 795 files  Milkdrop presets fetched by the browser
 #   public/models       140 MB  glTF / glb, except guitarml (read by guitarMLWorkletDispose) and enhancement
-#   public/{monique/MoniqueUI.*,kissofshame/ui}  hardware-UI wasm bundles and skins
+#   public/kissofshame/ui  hardware-UI skins
 #   (public/kissofshame/KissOfShame.{js,wasm,worklet.js} stays: masterPresetClaims measures the
 #   tape-sim claims through the real wasm; without it every tape claim measures dry)
 #   (public/odin2/Odin2.{js,wasm}, the synth itself, stays: vstbridgeSynthsSoundOnNoteOn reads it;
 #   public/monique/Monique.{js,wasm,worklet.js} stays: directSynthNoteScheduledAheadKeepsItsTime reads it;
+#   public/monique/MoniqueUI.{js,wasm} stays: pluginViewsRestWhenIdle runs it;
 #   public/surge/Surge.{js,wasm} stays: everySynthHasItsEngineFiles checks that every engine file is there)
 SNAPSHOT_SKIPPED_PATHS=(
   /third-party/furnace-master/
@@ -183,7 +184,6 @@ SNAPSHOT_SKIPPED_PATHS=(
   /public/models/vestax/
   /public/models/turntable.glb
   /public/models/vestax-mixer.glb
-  /public/monique/MoniqueUI.*
   /public/kissofshame/ui/
 )
 # Single files inside a skipped directory that tests read by name; checked out

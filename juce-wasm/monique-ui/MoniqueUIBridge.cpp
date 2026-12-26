@@ -92,6 +92,8 @@ static float g_audioSnapshot[AUDIO_PARAM_COUNT] = {};
 // Defined in juce_Messaging_wasm.cpp — drains the deferred message queue
 extern "C" void juce_wasm_dispatch_messages();
 
+#include "../common/DirtyPaint.h"
+
 // Convert JS modifier bitmask to JUCE ModifierKeys
 static juce::ModifierKeys modsFromJS(int mods, bool isDown = false)
 {
@@ -136,6 +138,7 @@ void monique_ui_init(int sampleRate)
         // Component::getPeer() to work — without it, JUCE mouse dispatch
         // can't find the peer and all events are silently dropped.
         g_editor->setSize(g_fbWidth, g_fbHeight);
+        keepDirtyArea(*g_editor);
         g_editor->addToDesktop(0);
         g_editor->setVisible(true);
         juce_wasm_dispatch_messages();
@@ -242,9 +245,9 @@ void monique_ui_init(int sampleRate)
 }
 
 EMSCRIPTEN_KEEPALIVE
-void monique_ui_tick()
+const int* monique_ui_tick()
 {
-    if (!g_editor || !g_framebuffer) return;
+    if (!g_editor || !g_framebuffer) return nullptr;
 
     juce_wasm_dispatch_messages();
 
@@ -280,9 +283,7 @@ void monique_ui_tick()
         }
     }
 
-    juce::Graphics g(*g_framebuffer);
-    g.fillAll(juce::Colours::black);
-    g_editor->paintEntireComponent(g, true);
+    return paintDirty(*g_editor, *g_framebuffer, 1.0f);
 }
 
 EMSCRIPTEN_KEEPALIVE
@@ -302,6 +303,7 @@ int monique_ui_get_height() { return g_fbHeight; }
 EMSCRIPTEN_KEEPALIVE
 void monique_ui_on_mouse_down(int x, int y, int mods)
 {
+    inputCame();
     if (!g_editor) return;
     auto* peer = g_editor->getPeer();
     if (!peer) return;
@@ -314,6 +316,7 @@ void monique_ui_on_mouse_down(int x, int y, int mods)
 EMSCRIPTEN_KEEPALIVE
 void monique_ui_on_mouse_up(int x, int y, int mods)
 {
+    inputCame();
     if (!g_editor) return;
     auto* peer = g_editor->getPeer();
     if (!peer) return;
@@ -326,6 +329,7 @@ void monique_ui_on_mouse_up(int x, int y, int mods)
 EMSCRIPTEN_KEEPALIVE
 void monique_ui_on_mouse_move(int x, int y, int mods)
 {
+    inputCame();
     if (!g_editor) return;
     auto* peer = g_editor->getPeer();
     if (!peer) return;
@@ -338,6 +342,7 @@ void monique_ui_on_mouse_move(int x, int y, int mods)
 EMSCRIPTEN_KEEPALIVE
 void monique_ui_on_mouse_wheel(int x, int y, float deltaX, float deltaY)
 {
+    inputCame();
     if (!g_editor) return;
     auto* peer = g_editor->getPeer();
     if (!peer) return;
@@ -369,6 +374,7 @@ float monique_ui_get_param(int index)
 EMSCRIPTEN_KEEPALIVE
 void monique_ui_set_param(int index, float value)
 {
+    inputCame();
     if (index < 0 || index >= AUDIO_PARAM_COUNT || !g_audioParams[index]) return;
     g_audioParams[index]->set_value(value);
     g_audioSnapshot[index] = value;
