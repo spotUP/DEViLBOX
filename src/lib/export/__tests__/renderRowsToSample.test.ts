@@ -180,6 +180,19 @@ describe('storeTake', () => {
     expect(instruments().length).toBe(count);
   });
 
+  it.each([3, 4, 5])('gives a new instrument the note of the Z key at octave %i as its own speed', async (octave) => {
+    const { useInstrumentStore } = await import('@/stores/useInstrumentStore');
+    const { useEditorStore } = await import('@/stores/useEditorStore');
+    const before = useEditorStore.getState().currentOctave;
+    useEditorStore.getState().setCurrentOctave(octave);
+    try {
+      const made = (await mod.storeTake(tone(5760, 0.3, 1000, 2), 'new', { name: 'Pattern 0' }))!;
+      expect(useInstrumentStore.getState().instruments.find((i) => i.id === made.id)!.sample!.baseNote).toBe(`C${octave}`);
+    } finally {
+      useEditorStore.getState().setCurrentOctave(before);
+    }
+  });
+
   it('refuses to overdub onto a synthesizer', () => {
     expect(mod.currentSlotRefusal({ synthType: 'TB303' } as never, 'overdub')).toMatch(/synthesizer/);
     expect(mod.currentSlotRefusal({ synthType: 'TB303' } as never, 'new')).toBeNull();

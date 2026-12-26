@@ -339,11 +339,13 @@ export async function storeTake(
   if (destination === 'new') {
     const { bufferToDataUrl } = await import('@utils/audio/SampleProcessing');
     const url = await bufferToDataUrl(take);
+    const { useEditorStore } = await import('@/stores/useEditorStore');
     const prior = new Map(store.instruments.map((inst) => [inst.id, inst]));
     const id = store.addInstrument({
       id: 0, name, type: 'sample', synthType: 'Sampler', effects: [], volume: 0, pan: 0,
       sample: {
-        url, baseNote: 'C4', detune: 0, loop: false, loopType: 'off', loopStart: 0, loopEnd: 0,
+        // The Z key plays the take at its recorded speed, whatever octave the song opened the keyboard at.
+        url, baseNote: `C${useEditorStore.getState().currentOctave}`, detune: 0, loop: false, loopType: 'off', loopStart: 0, loopEnd: 0,
         sampleRate: take.sampleRate, reverse: false, playbackRate: 1,
       },
       parameters: {
