@@ -76,7 +76,9 @@ export function balanceColumns(
     const count = parseInt(getComputedStyle(c).columnCount, 10);
     if (!(count >= 2) || items.length < 2) return { items, heights: [] as number[], pads: [] as ColumnPad[] };
     const rects = items.map((el) => el.getBoundingClientRect());
-    return { items, heights: rects.map((r) => r.height), pads: planColumnPadding(rects) };
+    // The flow takes its own height now, so columns can differ by several screens: never add more than one screen.
+    const pads = planColumnPadding(rects).filter((p) => p.extra <= window.innerHeight);
+    return { items, heights: rects.map((r) => r.height), pads };
   });
   for (const { items, heights, pads } of plans) {
     for (const { index, extra } of pads) {

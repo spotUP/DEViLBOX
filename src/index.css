@@ -2650,6 +2650,23 @@ html[data-theme="modern"]:not([data-format-device], [data-format-treatments], [d
   overflow-y: auto;
 }
 
+/* A column flow with a fixed height sends the columns that do not fit sideways, out of the window (CZ-101 plain
+   view: 37 of 38 controls). So a flowing body takes its own height and the container scrolls it. A body holding a
+   drawn panel (column-span:all) keeps the fixed height: the panel sizes itself from it (usePanelRoom). */
+.synth-editor-content:not(.synth-editor-content--no-columns):not(:has([class*="column-span:all"])) {
+  flex: 1 0 auto;
+}
+/* A lone wrapper around the cards (Dubplate, Monique) is the flow itself: let it break, or the second column stays empty. */
+.synth-editor-content:not(.synth-editor-content--no-columns):not(:has([class*="column-span:all"])) > :only-child {
+  break-inside: auto;
+}
+/* The container scrolls now, so the header stays on top of the body. */
+.synth-editor-container > .synth-editor-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
 /* All-sections two-column flow layout */
 .synth-all-sections {
   display: grid;

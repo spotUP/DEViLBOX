@@ -21,3 +21,15 @@ it('the Web Audio Module panel grows with its content instead of clipping it to 
   expect(root).toContain('min-h-full');
   expect(root).not.toMatch(/overflow-hidden|(^| )h-full/);
 });
+
+it('a column flow takes its own height, so no column leaves the window sideways, and its header stays on top', () => {
+  const css = readFileSync('src/index.css', 'utf8');
+  const flow = String.raw`\.synth-editor-content:not\(\.synth-editor-content--no-columns\):not\(:has\(\[class\*="column-span:all"\]\)\)`;
+  // Fixed height + columns = extra columns to the right of the window (CZ-101 plain view: 37 of 38 controls).
+  expect(css).toMatch(new RegExp(`^${flow} \\{\\s*flex:\\s*1 0 auto;\\s*\\}`, 'm'));
+  // A lone wrapper must break across the columns, or the second column stays empty (Dubplate, Monique).
+  expect(css).toMatch(new RegExp(`^${flow} > :only-child \\{\\s*break-inside:\\s*auto;\\s*\\}`, 'm'));
+  const header = css.match(/^\.synth-editor-container > \.synth-editor-header \{([^}]*)\}/m)?.[1];
+  expect(header).toMatch(/position:\s*sticky/);
+  expect(header).toMatch(/top:\s*0/);
+});
