@@ -1,0 +1,86 @@
+# Up Rough Ting: one sound core for DEViLBOX and the Amiga
+
+Design: `thoughts/shared/design/up-rough-ting/design-2026-12-26.md`. Controls:
+`thoughts/shared/research/up-rough-ting-parameter-audit-2026-12-26.md` (one row each; the row says "own" or "exact").
+Build effects and voices against this page. State today: the end of the page.
+
+## Layers
+
+| Layer | Where | Runs in the browser | Runs on the Amiga (68060) |
+|---|---|---|---|
+| Sample loops, effects | `core/*.s`, 68k integer code | on Musashi (`musashi-host/`), the same bytes | as it is |
+| Control: pads, groups, voices, fader, duck, pressure | `core/ur_*.c`, portable C | compiled into the wasm | `m68k-amigaos-gcc -m68060` |
+| Pack files | `core/ur_pack.c`, `core/tinfl.c` | the same wasm | the same compiler |
+| Host | `up-rough-ting-wasm/src/`, later `up-rough-ting/amiga/` | worklet and page | Paula, screen, keys |
+
+Rules: no sound code in TypeScript or in a host. The C has no floating point, no library beyond `string.h` and `malloc`, and
+reads and writes files and 68k memory byte by byte (big or little endian by name), so both sides do the same.
+
+## What comes from the Amiga Hybrid, and how
+
+Shared source, never copied, and nothing in `amiga-hybrid/` changes:
+
+- `core/ur_mix.s` includes `amiga-hybrid/core/hy_core.s` and is assembled as one piece, so every routine of the Hybrid is in
+  reach by its label and its jump table stays at offset 0. Our entries stand behind it.
+- **A kit is a Hybrid song that does not play.** `ur_kit.c` writes a song image in memory: 48 pad instruments (kind 0) and 12
+  synth instruments (kind 1), 12 tracks, one empty pattern, playing off. The Hybrid then only answers `hy_note_on`,
+  `hy_note_off` and `hy_set_param`, and gives us its sample voice, the whole subtractive voice, envelopes, filters, unison,
+  sends, delay, reverb, chorus and compressor, without one new line of sound code.
+- Trim is the address and length in the instrument entry. Reverse is a turned copy of the sample. Samples are 8 bit there.
+- Group level, pan, pitch, attack, release, velocity and vibrato are sums in the control layer, written to the voice.
+- Missing in the Hybrid, so new loops in `ur_mix.s`: low cut and high cut together per group, drive, filter, phaser and
+  compressor as the main effect, stutter, octave down, bit crush, and in step two ring, single sideband and pitch.
+  They need a slice loop of our own (`ur_mix_block`, a sibling of `hy_mix_block` that calls the same routines), with one
+  stereo bus per group in front of the main bus.
+- Mix rate: Paula period 124, 28604 Hz, blocks of 572 samples, slices of 32.
+
+## Calls
+
+All values are `int`. A value outside its range is limited. Names and ranges: `core/ur_params.h` and `ur_core.h`.
+
+| Call | What |
+|---|---|
+| `ur_size()`, `ur_init(ur, ram, base, call)` | memory for the state; `ram` is the 68k's memory, `base` our part of it, `call` runs a 68k routine |
+| `ur_set(ur, block, index, id, value)`, `ur_get` | one control: block `UR_BLOCK_PAD` 0-47, `GROUP` 0-3, `MASTER` 0, `SYNTH` 0-11. Synth ids 0-47 are the Hybrid's patch bytes, from 48 the `UR_SYNTH` list |
+| `ur_load_sample(ur, sound, pcm, frames, channels, rate, root)` | 16-bit frames to a sound number, turned into 8 bit |
+| `ur_note_on(ur, pad, velocity)`, `ur_note_off(ur, pad)` | pad 0-47 = MIDI note 36-83. Velocity 1-127 |
+| `ur_key_on(ur, pad, note, velocity)`, `ur_key_off(ur, pad, note)` | the same pad at another note, for bass lines and Keys |
+| `ur_pressure(ur, pad, value)` | 0-255. The host sends aftertouch, or a ramp while a key or button is held |
+| `ur_sustain(ur, on)`, `ur_modulation(ur, group, value)` | controllers 64 and 1 |
+| `ur_punch(ur, punch, pressure)` | 0 lets go. Order 7 8 9 4 5 6 1 2 3 dot 0 ENTER. A punch without a source does nothing |
+| `ur_all_off(ur)` | silence |
+| `ur_render(ur, left, right)` | one block; returns its length |
+
+Order in a block: control changes, notes, voices to their group bus, group cuts and duck gain, main bus and effect send, main
+effect, punch effects, master compressor, volume.
+
+Play modes: Oneshot one voice, whole sample; Key a voice per note until it is let go; Legato one voice, a new note keeps the
+place; Loop: a press turns the pad on or off while its place runs on. Mute Group: a pad with it on stops the others of its
+group that have it on. Voices: 12, then the oldest one is taken. Time: Tempo and Bars change the pitch, or play beat slices
+at their own pitch; no stretch.
+
+## Voice section (step two)
+
+`ur_voice.c` and its loops. A preset is a `ur_preset` of `ur_pack.h`: up to eight rows in order, each an effect with values
+times 10000 and a bit for each value the file gives. `ur_voice_preset(ur, n, preset)`, `ur_voice_handle(ur, 0-10000)`,
+`ur_voice_shake(ur, 0-10000)`, `ur_voice_trigger(ur, slot, on)`, `ur_voice_input(ur, pcm, frames)` (browser only).
+A value in use = value + depth x handle + depth x shake + depth x LFO, limited to its range.
+
+## Packs
+
+`ur_pack_open` in `core/ur_pack.h`, for both sides. In the browser: `src/engine/upRoughTing/upRoughTingPacks.ts`.
+
+| File | Gives |
+|---|---|
+| zip with `config.json` that has `presets`, or that file alone | four effect presets; the samples stay |
+| zip with `config.json` that has `samples` | sounds with voice slot 0-3 and play mode; the effects stay |
+| zip with WAV files only, or one WAV | sounds without a slot: the user puts them on slots or pads |
+| the user's own `.pak` | sounds with number, play mode, root, tempo, envelope and key zones; its projects are not read |
+
+Everything the reader does not know is a line in `notices`, which the user sees. Nothing of a pack is stored in the
+repository or on the site.
+
+## State
+
+- Built: the control table, the pack reader.
+- Next: see `thoughts/spot/2026-12-26-up-rough-ting-core.md`.
