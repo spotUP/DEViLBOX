@@ -24,6 +24,7 @@ import McpSwitchDraft from './McpSwitchDraft';
 import TfmxTimeDraft from './TfmxTimeDraft';
 import TfmxOriginalDraft from './TfmxOriginalDraft';
 import { TfmxRulerRowsDraft, TfmxSideLanesDraft } from './TfmxRowsDraft';
+import UpRoughTingDraft from './UpRoughTingDraft';
 
 interface DraftEntry {
   id: string;
@@ -46,6 +47,7 @@ const DRAFTS: DraftEntry[] = [
   { id: 'tfmx-b', title: 'TFMX as its own editor', summary: 'The trackstep table and one command list per track, each at its own position.', Component: TfmxOriginalDraft },
   { id: 'tfmx-c', title: 'TFMX rows: text at its own height', summary: 'Full-height rows on the ruler. A command closer than a row to the one before it moves to a second text column, at its exact height.', Component: TfmxSideLanesDraft },
   { id: 'tfmx-d', title: 'TFMX rows: text on ruler rows', summary: 'Every command in a full-height ruler row, commands of one row side by side, a mark at each exact height.', Component: TfmxRulerRowsDraft },
+  { id: 'up-rough-ting', title: 'Up Rough Ting front', summary: 'The drawn front of our dub and dancehall rhythm box, laid out as the box that inspired it. Local state only, no sound yet.', Component: UpRoughTingDraft },
 ];
 
 const params = new URLSearchParams(window.location.search);

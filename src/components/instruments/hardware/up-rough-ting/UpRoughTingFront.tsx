@@ -1,0 +1,408 @@
+/**
+ * UpRoughTingFront.tsx - the drawn front of Up Rough Ting, our own dub and dancehall rhythm box.
+ * The places and proportions of every part are those of the box that inspired it, measured from real pictures:
+ * thoughts/shared/research/up-rough-ting-front-2026-12-26.md (fractions of the box, sources, what no picture shows,
+ * and where we depart on purpose). Own name, own colours, words in place of pictures; no maker name, logo or artwork.
+ * Props in, callbacks out: no store, no engine. The sound core is wired by its own glue later.
+ */
+import React from 'react';
+import { MODULE_PANEL_HOST, ModulePanel, PANEL_INK, PANEL_TEXT } from '../eurorack/ModulePanel';
+import { EurorackKnob } from '../eurorack/EurorackKnob';
+import { usePanelDrag } from '../eurorack/usePanelDrag';
+import { RealDefs, RealGlass, RealKey, RealLamp, RealScrew, RealSurface, type KnobLook } from '../realParts';
+
+/** The box is 176 x 240 mm in the pictures' proportion (0.733); the switch stands above its top edge. */
+// 528 wide: at the label size of the house (11) every full word then fits its key, measured in Chrome
+const WIDTH = 528;
+const BOX = 720;
+const TOP = 8;
+/** Measured: seven columns and five rows on one pitch of 0.1365 of the width (research file, table "The box"). */
+const COLUMNS = [0.088, 0.225, 0.362, 0.499, 0.635, 0.771, 0.907].map((f) => Math.round(f * WIDTH));
+const ROWS = [0.5, 0.6, 0.7, 0.8, 0.9].map((f) => Math.round(f * BOX));
+const LIGHT_ROWS = [0.55, 0.65, 0.75, 0.85].map((f) => Math.round(f * BOX));
+const PAD = Math.round(0.0895 * WIDTH);
+const KEY_HEIGHT = Math.round(0.0153 * BOX * 2);
+const KNOB = Math.round(0.046 * WIDTH);
+const PLATE = { right: Math.round(0.68 * WIDTH), top: Math.round(0.034 * BOX), bottom: Math.round(0.232 * BOX) };
+const DISPLAY_BOTTOM = Math.round(0.435 * BOX);
+const FADER = { top: Math.round(0.712 * BOX), bottom: Math.round(0.856 * BOX), cap: 10 };
+
+/** Colours of the box in the pictures: cream case, white plate and pads, orange and dark green. */
+const CASE = '#e9e2d0';
+const KEY = '#ece6d6';
+const WHITE = '#f8f6f0';
+const ACCENT = '#f4511e';
+const DARK = '#0f4a3d';
+const WELL = '#2b2a26';
+const GLASS = '#3fc48f';
+const PALE = '#f8f6f0';
+const inkOn = (color: string): string => (color === DARK || color === ACCENT ? PALE : DARK);
+/** The pads are printed as the number pad of the box, row by row. */
+export const TING_PAD_LABELS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', 'Dot', '0', 'Enter'] as const;
+
+export const TING_GROUPS = ['Drums', 'Bass', 'Chords', 'Shots'] as const;
+/** What the one fader can move, in pad order: the print above each pad. Hold Fader and press the pad. */
+export const TING_FADER_TARGETS = ['Level', 'Pitch', 'Time', 'Low Pass', 'High Pass', 'Send', 'Attack', 'Release', 'Pan', 'Tune', 'Velocity', 'Modulation'] as const;
+
+/**
+ * The fourteen modes: seven keys, each with the printed second function under it as a button of its own.
+ * `x` / `y`: what the two knobs turn in that mode, only where the box audit states it (riddim-box-parameter-audit).
+ */
+export const TING_MODES = {
+  sound: { label: 'Sound', x: 'Level', y: 'Pitch' },
+  edit: { label: 'Edit' },
+  main: { label: 'Main', x: 'Input gain', y: 'Input send' },
+  commit: { label: 'Commit' },
+  tempo: { label: 'Tempo', x: 'BPM', y: 'Metronome' },
+  loop: { label: 'Loop', x: 'Length', y: 'Slide' },
+  sample: { label: 'Sample', x: 'Level', y: 'Threshold' },
+  chop: { label: 'Chop', x: 'In point', y: 'Out point' },
+  timing: { label: 'Timing', y: 'Swing' },
+  correct: { label: 'Correct' },
+  effect: { label: 'Effect' },
+  output: { label: 'Output', x: 'Drive', y: 'Speed' },
+  erase: { label: 'Erase' },
+  system: { label: 'System' },
+} as const satisfies Record<string, { label: string; x?: string; y?: string }>;
+export type TingMode = keyof typeof TING_MODES;
+
+/** A key with its printed second function under it: column, row, the two modes and the two colours, as on the pictures. */
+const MODE_KEYS: { column: number; row: number; key: TingMode; print: TingMode; keyColor: string; printColor: string }[] = [
+  { column: 1, row: 0, key: 'sound', print: 'edit', keyColor: KEY, printColor: WHITE },
+  { column: 2, row: 0, key: 'main', print: 'commit', keyColor: KEY, printColor: ACCENT },
+  { column: 3, row: 0, key: 'tempo', print: 'loop', keyColor: KEY, printColor: DARK },
+  { column: 5, row: 1, key: 'sample', print: 'chop', keyColor: ACCENT, printColor: ACCENT },
+  { column: 6, row: 1, key: 'timing', print: 'correct', keyColor: DARK, printColor: DARK },
+  { column: 5, row: 2, key: 'effect', print: 'output', keyColor: KEY, printColor: WHITE },
+  { column: 6, row: 2, key: 'erase', print: 'system', keyColor: KEY, printColor: WHITE },
+];
+
+export interface UpRoughTingFrontProps {
+  /** 0..3, index of TING_GROUPS */
+  group: number;
+  mode: TingMode;
+  /** index of TING_FADER_TARGETS: what the fader moves for the group */
+  faderTarget: number;
+  /** The Fader key is on: the next pad chooses the fader target and does not play. */
+  choosingTarget: boolean;
+  keys: boolean;
+  /** Fine adjustment of knobs and fader (the place of the box's second-layer key; we have no second layer). */
+  fine: boolean;
+  recording: boolean;
+  playing: boolean;
+  /** all 0..1 */
+  volume: number;
+  x: number;
+  y: number;
+  fader: number;
+  /** pads sounding now, 0..11 */
+  litPads?: readonly number[];
+  /** up to four lines of text for the display */
+  screen: readonly string[];
+  onGroup: (group: number) => void;
+  onMode: (mode: TingMode) => void;
+  onPad: (pad: number, down: boolean) => void;
+  onFaderTarget: (target: number) => void;
+  onChoosingTarget: (on: boolean) => void;
+  onKeys: (on: boolean) => void;
+  onFine: (on: boolean) => void;
+  onRecord: () => void;
+  onPlay: () => void;
+  /** minus = -1, plus = 1 */
+  onStep: (direction: -1 | 1) => void;
+  onVolume: (value: number) => void;
+  onX: (value: number) => void;
+  onY: (value: number) => void;
+  onFader: (value: number) => void;
+}
+
+const isPress = (e: React.KeyboardEvent): boolean => e.key === 'Enter' || e.key === ' ';
+const print = (x: number, y: number, text: string, color = DARK, anchor: 'start' | 'middle' = 'middle') => (
+  <text x={x} y={y} fontSize={PANEL_TEXT.label} textAnchor={anchor} fill={color} style={{ pointerEvents: 'none' }}>{text}</text>
+);
+
+/** Something pressed: a focus ring, the name, and either a click or a hold (`onHold` gets down and up). */
+const Hit: React.FC<{
+  x: number; y: number; width: number; height: number; label: string; pressed?: boolean;
+  onPress?: () => void; onHold?: (down: boolean) => void; children: React.ReactNode;
+}> = ({ x, y, width, height, label, pressed, onPress, onHold, children }) => (
+  <g
+    role="button" tabIndex={0} aria-label={label} aria-pressed={pressed}
+    onClick={onPress}
+    onPointerDown={onHold && (() => onHold(true))}
+    onPointerUp={onHold && (() => onHold(false))}
+    onPointerLeave={onHold && ((e) => { if (e.buttons) onHold(false); })}
+    onKeyDown={(e) => { if (!isPress(e) || e.repeat) return; e.preventDefault(); if (onHold) onHold(true); else onPress?.(); }}
+    onKeyUp={onHold && ((e) => { if (isPress(e)) onHold(false); })}
+    className="group text-accent-primary focus:outline-none"
+    style={{ cursor: 'pointer', touchAction: 'none' }}
+  >
+    <title>{label}</title>
+    {children}
+    <rect x={x - 3} y={y - 3} width={width + 6} height={height + 6} rx={4} fill="none" stroke="currentColor" strokeWidth={2} className="opacity-0 group-focus-visible:opacity-100" />
+  </g>
+);
+
+/** A square pad or a low key, centred on (cx, cy), with its word or number. */
+const Cap: React.FC<{
+  cx: number; cy: number; height?: number; label: string; text?: string; big?: boolean; color?: string; pressed?: boolean;
+  /** an own flat drawing above the word (group pads) */
+  glyph?: React.ReactNode;
+  onPress?: () => void; onHold?: (down: boolean) => void;
+}> = ({ cx, cy, height = PAD, label, text = label, big = false, color = KEY, pressed, glyph, onPress, onHold }) => {
+  const x = cx - PAD / 2, y = cy - height / 2;
+  return (
+    <Hit x={x} y={y} width={PAD} height={height} label={label} pressed={pressed} onPress={onPress} onHold={onHold}>
+      <RealKey x={x} y={y} width={PAD} height={height} color={color} well={WELL} />
+      {glyph && <g transform={`translate(${cx} ${cy - 7})`} style={{ pointerEvents: 'none' }}>{glyph}</g>}
+      {big
+        ? <text x={cx} y={cy + 11} fontSize={32} fontWeight={700} textAnchor="middle" fill={inkOn(color)} style={{ pointerEvents: 'none' }}>{text}</text>
+        : print(cx, glyph ? cy + 16 : cy + 4, text, inkOn(color))}
+    </Hit>
+  );
+};
+
+/** The box's knobs are one colour all through: a round base with a smaller cap on it, no dark ring. */
+const capKnob = (color: string, edge: string, pointer: string): KnobLook => (radius) => ({
+  body: (
+    <>
+      <circle cx={radius * 0.3} cy={radius * 0.42} r={radius * 1.3} fill="url(#rp-shadow)" style={{ pointerEvents: 'none' }} />
+      <circle r={radius} fill={edge} stroke="#000" strokeOpacity={0.3} strokeWidth={0.75} />
+      <circle r={radius * 0.72} fill={color} />
+      <circle r={radius * 0.72} fill="url(#rp-sheen)" />
+    </>
+  ),
+  pointer: <rect x={-1.5} y={-radius + 2} width={3} height={radius * 0.5} rx={1.5} fill={pointer} />,
+});
+const KNOB_WHITE = capKnob(WHITE, '#d9d4c6', DARK);
+const KNOB_ACCENT = capKnob('#ff6a36', ACCENT, PALE);
+const KNOB_DARK = capKnob('#1b5c4d', DARK, PALE);
+/** Own flat drawings for the four groups: a drum, four strings, three keys, a disc. */
+const GROUP_GLYPHS: React.ReactNode[] = [
+  <g key="drums"><rect x={-8} y={-5} width={16} height={10} fill={DARK} /><ellipse cx={0} cy={-5} rx={8} ry={3} fill={ACCENT} /></g>,
+  <g key="bass">{[-6, -2, 2, 6].map((y) => <rect key={y} x={-9} y={y - 0.75} width={18} height={1.5} fill={DARK} />)}<circle cx={3} cy={-2} r={2.5} fill={ACCENT} /></g>,
+  <g key="chords">{[-8, -2, 4].map((x, i) => <rect key={x} x={x} y={-7} width={4} height={14} fill={i === 1 ? ACCENT : DARK} />)}</g>,
+  <g key="shots"><circle r={8} fill={ACCENT} /><circle r={2} fill={PALE} /></g>,
+];
+
+const Fader: React.FC<{ value: number; onChange: (value: number) => void; fine: boolean; target: string }> = ({ value, onChange, fine, target }) => {
+  const length = FADER.bottom - FADER.top;
+  const travel = length - FADER.cap * 2;
+  const { shown, handlers } = usePanelDrag({
+    turn: value, onTurn: onChange, keyStep: fine ? 0.001 : 0.01, shiftStep: 0.1,
+    travel: (el) => ((el.getBoundingClientRect().height || length) * travel) / length,
+  });
+  const x = COLUMNS[0];
+  const cy = FADER.bottom - FADER.cap - shown * travel;
+  const text = `${Math.round(shown * 100)}%`;
+  return (
+    <g role="slider" tabIndex={0} aria-label={`Fader: ${target}`} aria-orientation="vertical" aria-valuemin={0} aria-valuemax={1} aria-valuenow={shown} aria-valuetext={text}
+      {...handlers} className="group text-accent-primary focus:outline-none" style={{ cursor: 'ns-resize', touchAction: 'none' }}>
+      <title>{`Fader, ${target}: ${text}`}</title>
+      {/* the whole slot takes the pointer, not only the cap */}
+      <rect x={x - PAD / 2} y={FADER.top} width={PAD} height={length} fill="transparent" />
+      <rect x={x - 4} y={FADER.top} width={8} height={length} rx={4} fill="#070708" />
+      <line x1={x - 16} y1={(FADER.top + FADER.bottom) / 2} x2={x + 16} y2={(FADER.top + FADER.bottom) / 2} stroke={DARK} strokeWidth={0.75} />
+      <circle cx={x + 1} cy={cy + 1.5} r={FADER.cap} fill="#000" opacity={0.4} />
+      <circle cx={x} cy={cy} r={FADER.cap} fill={WHITE} stroke="#000" strokeOpacity={0.5} strokeWidth={0.75} />
+      <circle cx={x} cy={cy} r={FADER.cap} fill="url(#rp-sheen)" />
+      <rect x={x - PAD / 2 - 3} y={FADER.top - 3} width={PAD + 6} height={length + 6} rx={4} fill="none" stroke="currentColor" strokeWidth={2} className="opacity-0 group-focus-visible:opacity-100" />
+    </g>
+  );
+};
+
+/** The top strip: printed tabs naming the sockets on the rear edge, and the power switch standing above the edge. */
+const SocketStrip: React.FC = () => {
+  const tab = (centre: number, width: number, text: string, color: string) => (
+    <g key={text} aria-hidden="true">
+      <rect x={centre - width / 2} y={4} width={width} height={PLATE.top - 6} rx={1} fill={color} />
+      {print(centre, PLATE.top - 6, text, inkOn(color))}
+    </g>
+  );
+  return (
+    <g data-socket-strip>
+      <rect x={Math.round(0.922 * WIDTH) - 5} y={-TOP + 1} width={10} height={TOP} rx={1} fill={ACCENT} aria-hidden="true" />
+      {tab(COLUMNS[0], PAD, 'Output', WHITE)}
+      {tab(Math.round(0.271 * WIDTH), PAD, 'Input', ACCENT)}
+      <rect x={Math.round(0.363 * WIDTH)} y={2} width={Math.round(0.227 * WIDTH)} height={PLATE.top - 2} fill={DARK} aria-hidden="true" />
+      {print(Math.round(0.42 * WIDTH), PLATE.top - 6, 'Sync', PALE)}
+      {print(Math.round(0.533 * WIDTH), PLATE.top - 6, 'MIDI', PALE)}
+      {tab(COLUMNS[5], PAD, 'USB', '#ddd5bf')}
+      {print(COLUMNS[6], PLATE.top - 6, 'Power')}
+    </g>
+  );
+};
+
+/** Speaker grille: slats over a round opening, and the microphone hole. Drawn only; the computer has both. */
+const Speaker: React.FC = () => {
+  const cx = Math.round(0.84 * WIDTH), cy = Math.round(0.127 * BOX), r = Math.round(0.114 * WIDTH);
+  const slats: React.ReactNode[] = [];
+  for (let y = PLATE.top + 4; y < PLATE.bottom - 3; y += 7) {
+    slats.push(<rect key={y} x={PLATE.right + 3} y={y} width={WIDTH - PLATE.right - 6} height={4} rx={1} fill={CASE} />);
+    slats.push(<line key={`s${y}`} x1={PLATE.right + 3} y1={y + 4.5} x2={WIDTH - 3} y2={y + 4.5} stroke="#000" strokeOpacity={0.3} />);
+  }
+  return (
+    <g data-speaker aria-hidden="true">
+      <circle cx={cx} cy={cy} r={r} fill="#101012" />
+      {slats}
+      <circle cx={Math.round(0.748 * WIDTH)} cy={Math.round(0.217 * BOX)} r={2} fill="#101012" />
+    </g>
+  );
+};
+
+export const UpRoughTingFront: React.FC<UpRoughTingFrontProps> = (p) => {
+  const targetName = TING_FADER_TARGETS[p.faderTarget] ?? TING_FADER_TARGETS[0];
+  const names = TING_MODES[p.mode] as { label: string; x?: string; y?: string };
+  const percent = (v: number) => `${Math.round(v * 100)}%`;
+  return (
+    <ModulePanel bare width={WIDTH} height={BOX + TOP} title="Up Rough Ting">
+      <RealDefs />
+      <g transform={`translate(0 ${TOP})`}>
+        <RealSurface width={WIDTH} height={BOX} rx={5} material="plastic" color={CASE} />
+        <SocketStrip />
+
+        <g data-name-plate>
+          <RealSurface x={0} y={PLATE.top} width={PLATE.right} height={PLATE.bottom - PLATE.top} rx={2} material="paint" color={WHITE} />
+          {[[11, PLATE.top + 11], [PLATE.right - 11, PLATE.top + 11], [11, PLATE.bottom - 11], [PLATE.right - 11, PLATE.bottom - 11]].map(([x, y], i) => (
+            <RealScrew key={`${x}-${y}`} cx={x} cy={y} r={3} turn={20 + i * 40} />
+          ))}
+          <text x={22} y={PLATE.top + 62} fontSize={38} fontWeight={700} fill={DARK}>Up Rough Ting</text>
+          <text x={23} y={PLATE.top + 82} fontSize={PANEL_TEXT.section} fill={ACCENT}>Dub and dancehall</text>
+          <text x={23} y={PLATE.bottom - 9} fontSize={PANEL_TEXT.section} fill={DARK}>Rhythm box for the sound system</text>
+        </g>
+        <Speaker />
+
+        <g data-display role="status" aria-label="Display">
+          <rect x={0} y={PLATE.bottom} width={WIDTH} height={DISPLAY_BOTTOM - PLATE.bottom} fill="#1d1d1b" />
+          <RealGlass x={7} y={PLATE.bottom + 2} width={WIDTH - 14} height={DISPLAY_BOTTOM - PLATE.bottom - 4} tint={GLASS}>
+            {p.screen.slice(0, 4).map((line, i) => (
+              <text key={i} x={26} y={PLATE.bottom + 38 + i * 27} fontSize={16} fontWeight={500} fill="#083327" style={{ fontFamily: 'ui-monospace, Menlo, monospace' }}>{line}</text>
+            ))}
+          </RealGlass>
+        </g>
+
+        {/* print above the knob row */}
+        {print(COLUMNS[0], Math.round(0.45 * BOX) + 4, 'Volume')}
+        {print((COLUMNS[1] + COLUMNS[2]) / 2, Math.round(0.45 * BOX) + 4, 'Live')}
+        {/* the box's print lines: Live spans Sound and Main, a rule runs from Tempo to BPM */}
+        <path d={`M${COLUMNS[1]} ${ROWS[0] - KEY_HEIGHT - 5} V${Math.round(0.45 * BOX)} H${(COLUMNS[1] + COLUMNS[2]) / 2 - 16} M${(COLUMNS[1] + COLUMNS[2]) / 2 + 16} ${Math.round(0.45 * BOX)} H${COLUMNS[2]} V${ROWS[0] - KEY_HEIGHT - 5} M${COLUMNS[3]} ${ROWS[0] - KEY_HEIGHT - 5} V${Math.round(0.45 * BOX)} H${COLUMNS[5] - 18}`} fill="none" stroke={DARK} strokeWidth={0.75} />
+        {print(COLUMNS[5], Math.round(0.45 * BOX) + 4, 'BPM')}
+        {print(COLUMNS[6], Math.round(0.45 * BOX) + 4, 'Metronome')}
+        <text transform={`translate(${COLUMNS[5] - KNOB - 9} ${ROWS[0] + 14}) rotate(-90)`} fontSize={PANEL_TEXT.label} textAnchor="middle" fill={ACCENT}>Gain</text>
+        <text transform={`translate(${COLUMNS[6] + KNOB + 9} ${ROWS[0] + 14}) rotate(90)`} fontSize={PANEL_TEXT.label} textAnchor="middle" fill={DARK}>Swing</text>
+
+        <text x={COLUMNS[5]} y={Math.round(0.55 * BOX) + 6} fontSize={17} fontWeight={700} textAnchor="middle" fill={ACCENT}>X</text>
+        <text x={COLUMNS[6]} y={Math.round(0.55 * BOX) + 6} fontSize={17} fontWeight={700} textAnchor="middle" fill={DARK}>Y</text>
+
+        <EurorackKnob cx={COLUMNS[0]} cy={ROWS[0]} radius={KNOB} value={p.volume} onChange={p.onVolume} label="Volume" look={KNOB_WHITE} defaultValue={0.8} formatValue={percent} />
+        <EurorackKnob cx={COLUMNS[5]} cy={ROWS[0]} radius={KNOB} value={p.x} onChange={p.onX} label={names.x ? `Knob X: ${names.x}` : 'Knob X'} look={KNOB_ACCENT} formatValue={percent} />
+        <EurorackKnob cx={COLUMNS[6]} cy={ROWS[0]} radius={KNOB} value={p.y} onChange={p.onY} label={names.y ? `Knob Y: ${names.y}` : 'Knob Y'} look={KNOB_DARK} formatValue={percent} />
+
+        {MODE_KEYS.map((k) => {
+          const cx = COLUMNS[k.column], cy = ROWS[k.row];
+          const x = cx - PAD / 2;
+          return (
+            <g key={k.key}>
+              <Cap cx={cx} cy={cy - KEY_HEIGHT / 2 - 1} height={KEY_HEIGHT} label={TING_MODES[k.key].label} color={k.keyColor} pressed={p.mode === k.key} onPress={() => p.onMode(k.key)} />
+              <Hit x={x} y={cy + 1} width={PAD} height={KEY_HEIGHT} label={TING_MODES[k.print].label} pressed={p.mode === k.print} onPress={() => p.onMode(k.print)}>
+                <rect x={x} y={cy + 1} width={PAD} height={KEY_HEIGHT} rx={1} fill={k.printColor} stroke="#000" strokeOpacity={0.35} strokeWidth={0.75} />
+                <rect x={x} y={cy + 1} width={PAD} height={KEY_HEIGHT} rx={1} fill="#000" className="opacity-0 group-active:opacity-25" />
+                {print(cx, cy + KEY_HEIGHT / 2 + 5, TING_MODES[k.print].label, inkOn(k.printColor))}
+              </Hit>
+            </g>
+          );
+        })}
+
+        {/* left column: Keys, Fader, the fader, Fine */}
+        <Cap cx={COLUMNS[0]} cy={Math.round(0.584 * BOX)} height={KEY_HEIGHT} label="Keys" pressed={p.keys} onPress={() => p.onKeys(!p.keys)} />
+        <Cap cx={COLUMNS[0]} cy={Math.round(0.65 * BOX)} height={KEY_HEIGHT} label="Fader" pressed={p.choosingTarget} onPress={() => p.onChoosingTarget(!p.choosingTarget)} />
+        <Fader value={p.fader} onChange={p.onFader} fine={p.fine} target={targetName} />
+        <Cap cx={COLUMNS[0]} cy={Math.round(0.917 * BOX)} height={KEY_HEIGHT} label="Fine" pressed={p.fine} onPress={() => p.onFine(!p.fine)} />
+
+        {/* group pads with their lights */}
+        {TING_GROUPS.map((name, i) => (
+          <g key={name}>
+            <RealLamp cx={COLUMNS[1] - 11} cy={LIGHT_ROWS[i]} r={3} color={ACCENT} lit={p.group === i} />
+            <Cap cx={COLUMNS[1]} cy={ROWS[i + 1]} label={`Group ${name}`} text={name} color={WHITE} glyph={GROUP_GLYPHS[i]} pressed={p.group === i} onPress={() => p.onGroup(i)} />
+          </g>
+        ))}
+
+        {/* twelve pads, each with its light and the fader target printed beside it */}
+        {TING_FADER_TARGETS.map((target, i) => {
+          const cx = COLUMNS[2 + (i % 3)], row = Math.floor(i / 3);
+          const name = TING_PAD_LABELS[i], face = name === 'Dot' ? '.' : name;
+          const lit = p.choosingTarget ? p.faderTarget === i : p.litPads?.includes(i) ?? false;
+          return (
+            <g key={target}>
+              <RealLamp cx={cx - 11} cy={LIGHT_ROWS[row]} r={3} color={ACCENT} lit={lit} />
+              {print(cx - 4, LIGHT_ROWS[row] + 4, target, PANEL_INK, 'start')}
+              {p.choosingTarget
+                ? <Cap cx={cx} cy={ROWS[row + 1]} label={`Pad ${name}: fader moves ${target}`} text={face} big={face.length === 1} color={WHITE} pressed={p.faderTarget === i} onPress={() => p.onFaderTarget(i)} />
+                : <Cap cx={cx} cy={ROWS[row + 1]} label={`Pad ${name}`} text={face} big={face.length === 1} color={WHITE} onHold={(down) => p.onPad(i, down)} />}
+            </g>
+          );
+        })}
+
+        {/* minus and plus, the two lights, Record and Play */}
+        <Cap cx={COLUMNS[5]} cy={ROWS[3]} label="Minus" text="−" big color={WHITE} onPress={() => p.onStep(-1)} />
+        <Cap cx={COLUMNS[6]} cy={ROWS[3]} label="Plus" text="+" big color={WHITE} onPress={() => p.onStep(1)} />
+        <RealLamp cx={Math.round(0.748 * WIDTH)} cy={LIGHT_ROWS[3]} r={3} color={ACCENT} lit={p.recording} />
+        <RealLamp cx={Math.round(0.794 * WIDTH)} cy={LIGHT_ROWS[3]} r={3} color={ACCENT} lit={p.playing} />
+        <Cap cx={COLUMNS[5]} cy={ROWS[4]} label="Record" color={ACCENT} pressed={p.recording} onPress={p.onRecord} />
+        <Cap cx={COLUMNS[6]} cy={ROWS[4]} label="Play" color={DARK} pressed={p.playing} onPress={p.onPlay} />
+      </g>
+    </ModulePanel>
+  );
+};
+
+/** The print keeps one plain face in every theme, as the Devil Fish front does. */
+const PRINT_FACE = 'Inter'; // ModulePanel reads the theme's face through this variable (font-sans)
+const MIC = { width: 250, height: 340, x: 56, y: 10, w: 160, h: 250 };
+
+/**
+ * The place of the voice section (the hand microphone), at the microphone's measured proportions. Step two builds
+ * it; until then nothing here can be pressed and nothing pretends to work.
+ */
+export const UpRoughTingVoicePlace: React.FC = () => {
+  const { x, y, w, h } = MIC;
+  const grille = Math.round(0.547 * h);
+  const holes: React.ReactNode[] = [];
+  for (let gy = y + 10; gy < y + grille - 4; gy += 10) for (let gx = x + 10; gx < x + 0.8 * w; gx += 10) holes.push(<circle key={`${gx}-${gy}`} cx={gx} cy={gy} r={3} fill="#101012" />);
+  const lights = [0.07, 0.128, 0.187, 0.245, 0.295, 0.355, 0.415, 0.475].map((f) => <circle key={f} cx={x + 0.856 * w} cy={y + f * h} r={3} fill="#6d6f75" />);
+  return (
+    <ModulePanel bare width={MIC.width} height={MIC.height} title="Up Rough Ting voice section, step two">
+      <RealDefs />
+      <g aria-hidden="true" data-voice-place>
+        <polygon points={`${x},${y + 0.14 * h} ${x - 0.22 * w},${y + 0.2 * h} ${x - 0.03 * w},${y + 0.73 * h} ${x},${y + 0.73 * h}`} fill={ACCENT} />
+        {[[0.13, ACCENT], [0.35, DARK], [0.73, WHITE]].map(([f, color]) => (
+          <rect key={f} x={x + w - 2} y={y + (f as number) * h} width={13} height={0.085 * h} rx={2} fill={color as string} stroke="#000" strokeOpacity={0.4} />
+        ))}
+        <rect x={x + 0.28 * w - 7} y={y + h} width={14} height={0.16 * h} fill="#6f7479" />
+        {[0.03, 0.07, 0.11].map((f) => <rect key={f} x={x + 0.28 * w - 10} y={y + h + f * h} width={20} height={4} fill="#6f7479" />)}
+        <line x1={x + 0.28 * w} y1={y + h} x2={x + 0.28 * w} y2={MIC.height} stroke="#6f7479" strokeWidth={5} />
+        <RealSurface x={x} y={y} width={w} height={grille} rx={3} color={CASE} />
+        {holes}
+        <rect x={x + 0.856 * w - 6} y={y + 0.045 * h} width={12} height={0.225 * h} rx={6} fill="#3b3d41" />
+        <rect x={x + 0.856 * w - 6} y={y + 0.27 * h} width={12} height={0.23 * h} rx={6} fill="#3b3d41" />
+        {lights}
+        <RealSurface x={x} y={y + grille} width={w} height={h - grille} rx={3} material="paint" color={WHITE} />
+        {[[x + 11, y + grille + 11], [x + w - 11, y + grille + 11], [x + 11, y + h - 11], [x + w - 11, y + h - 11]].map(([sx, sy], i) => (
+          <RealScrew key={`${sx}-${sy}`} cx={sx} cy={sy} r={4.5} turn={10 + i * 50} />
+        ))}
+        <text x={x + 24} y={y + grille + 48} fontSize={PANEL_TEXT.title} fontWeight={500} fill={DARK}>Voice</text>
+        {print(x + 24, y + grille + 68, 'Step two: not built yet', PANEL_INK, 'start')}
+      </g>
+    </ModulePanel>
+  );
+};
+
+/** Box and voice place side by side; they stack where the room is narrow. */
+export const UpRoughTingHardware: React.FC<UpRoughTingFrontProps> = (props) => (
+  // data-drawn-picture: the print keeps its own face and sizes in the bitmap font themes (as the Devil Fish front)
+  <div data-drawn-picture className={`${MODULE_PANEL_HOST} w-full p-2 flex flex-wrap items-start justify-center gap-6`}>
+    <div className="contents" style={{ '--theme-font-sans': PRINT_FACE, textTransform: 'none' } as React.CSSProperties}>
+      <UpRoughTingFront {...props} />
+      <UpRoughTingVoicePlace />
+    </div>
+  </div>
+);
