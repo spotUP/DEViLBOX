@@ -136,7 +136,7 @@ describe('the height of the room decides the width of a panel', () => {
     return container;
   };
 
-  it.each([...PANELS, 'MAMETR707', 'Minimoog', 'ESQ1'].filter((t) => t in DEDICATED_UI_MAP) as SynthType[])('%s: a drawn panel', (synthType) => {
+  it.each([...PANELS, 'MAMETR707', 'Minimoog', 'ESQ1', 'CZ101'].filter((t) => t in DEDICATED_UI_MAP) as SynthType[])('%s: a drawn panel', (synthType) => {
     const svg = drawInRoom(synthType, 460).querySelector<SVGSVGElement>('svg[role="group"]')!;
     const [, , w, h] = svg.getAttribute('viewBox')!.split(' ').map(Number);
     const widest = parseFloat(svg.style.maxWidth);
@@ -146,7 +146,7 @@ describe('the height of the room decides the width of a panel', () => {
     expect(widest).toBeGreaterThan(0);
   });
 
-  it.each([['VL1', 396], ['CZ101', 845], ['V2', 660]] as Array<[SynthType, number]>)('%s: a panel laid out in HTML', (synthType, drawn) => {
+  it.each([['VL1', 396], ['V2', 660]] as Array<[SynthType, number]>)('%s: a panel laid out in HTML', (synthType, drawn) => {
     const fill = drawInRoom(synthType, 380).querySelector<HTMLElement>('[data-panel-fill]')!;
     const zoom = Number((fill.firstElementChild as HTMLElement).style.zoom);
     expect(zoom).toBeGreaterThanOrEqual(0.5);
