@@ -20,7 +20,7 @@ describe('ZynAddSubFX labels', () => {
   it('the side panel gives the tab bar the whole width, on every tab', () => {
     render(<ZynAddSubFXControls config={{ ...DEFAULT_ZYNADDSUBFX }} onChange={() => undefined} />);
     for (const name of ['ADDsynth', 'SUBsynth', 'PADsynth', 'Filter/Env', 'Effects']) {
-      const tab = screen.getByRole('button', { name });
+      const tab = screen.getByRole('tab', { name });
       fireEvent.click(tab);
       expect(tab.closest('.synth-controls-flow, .grid'), name).toBeNull();
       expect([...tab.parentElement!.classList]).toContain('flex-wrap');
