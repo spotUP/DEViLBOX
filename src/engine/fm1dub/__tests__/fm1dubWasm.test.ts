@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { readFm1DubWasmData, FM1DUB_EV, type Fm1DubWasmData } from '../fm1dubWasm';
+import { FM1DUB_SECTIONS } from '../fm1dubParams';
 
 const dir = path.resolve(__dirname, '../../../../public/fm1dub');
 let cached: Promise<Fm1DubWasmData> | null = null;
@@ -11,9 +12,9 @@ const load = () => (cached ??= readFm1DubWasmData(
 ));
 
 describe('DUB-1 wasm parameter table', () => {
-  it('reads 241 named parameters with defaults inside their ranges', async () => {
+  it('reads 242 named parameters with defaults inside their ranges', async () => {
     const d = await load();
-    expect(d.params).toHaveLength(241);
+    expect(d.params).toHaveLength(242);
     for (const p of d.params) {
       expect(p.name.length).toBeGreaterThan(0);
       expect(p.min).toBeLessThanOrEqual(p.def);
@@ -23,11 +24,18 @@ describe('DUB-1 wasm parameter table', () => {
     expect(d.params[d.index.chordCutoff]).toMatchObject({ min: -50, max: 50 });
   });
 
+  it('the knob panel shows Song Throw Level, the last parameter, in its Song section', async () => {
+    const d = await load();
+    const [from, to] = FM1DUB_SECTIONS.at(-1)!;
+    expect(d.params.slice(from, to).at(-1)!.name).toBe('Song Throw Level');
+    expect(to).toBe(d.params.length);
+  });
+
   it('reads 8 pieces whose values sit inside the ranges', async () => {
     const d = await load();
     expect(d.pieces).toHaveLength(8);
     for (const piece of d.pieces) {
-      expect(piece.params).toHaveLength(241);
+      expect(piece.params).toHaveLength(242);
       piece.params.forEach((v, i) => {
         expect(v).toBeGreaterThanOrEqual(d.params[i].min);
         expect(v).toBeLessThanOrEqual(d.params[i].max);

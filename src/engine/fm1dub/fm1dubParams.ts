@@ -1,5 +1,5 @@
 /**
- * DUB-1 instrument config. The parameter table itself (241 entries, 235 engine knobs and 6 Song knobs: names,
+ * DUB-1 instrument config. The parameter table itself (242 entries, 235 engine knobs and 7 Song knobs: names,
  * ranges, defaults, value text) is read
  * from Fm1Dub.wasm at runtime (fm1dubWasm.ts), so this file holds only what the host adds: which engine voice the
  * instrument plays, the stored parameter vector and the chord pool.
@@ -41,5 +41,5 @@ export const FM1DUB_SECTIONS: [number, number, string][] = [
   [133, 158, 'Layer Vary and Channel Strips'],
   [158, 171, 'Song Structure, Looseness and Drift'],
   [226, 235, 'Filter and Glides'],
-  [235, 241, 'Song'],
+  [235, 242, 'Song'],
 ];
