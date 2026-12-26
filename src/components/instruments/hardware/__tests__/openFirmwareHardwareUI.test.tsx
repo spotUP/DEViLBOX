@@ -63,7 +63,7 @@ vi.mock('@/engine/kwasub/kwasubUiWasm', async (orig) => {
 });
 import { HardwareUIWrapper, hasHardwareUI, hardwareUIIsDefault } from '../HardwareUIWrapper';
 import { CHORDISM_HW_PAGES } from '../ChordismHardwareUI';
-import { vibePanelScale } from '../VibePanel';
+import { VIBE_BUTTON_NAME, vibePanelScale } from '../VibePanel';
 import { VIBE_VIEWS, VibeViewSelect, getVibeView, setVibeView } from '../vibeView';
 import { fireParamLiveSubscribers } from '@/midi/performance/parameterRouter';
 import { BRAIDS_MODEL_CODES, DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
@@ -78,7 +78,7 @@ import { BASS303_PRESETS, bass303FromUpstream } from '@/engine/bass303/bass303Pr
 import { LACE_PRESETS } from '@/engine/lace/lacePresets';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { CHORDISM_PARAMS, DEFAULT_CHORDISM } from '@/engine/chordism/chordismParams';
-import { DEFAULT_FM1DUB } from '@/engine/fm1dub/fm1dubParams';
+import { DEFAULT_FM1DUB, FM1DUB_VOICE } from '@/engine/fm1dub/fm1dubParams';
 import { DEFAULT_KWASUB } from '@/engine/kwasub/kwasubParams';
 import { DEFAULT_MONK } from '@/engine/monk/monkParams';
 import { getToneEngine } from '@engine/ToneEngine';
@@ -175,6 +175,40 @@ describe('open-firmware hardware UIs', () => {
       fireEvent.pointerUp(key);
       expect(got, `key ${k}`).toEqual([[true, name], [false, name]]);
     }
+  });
+
+  it('DUB-1: a panel key plays the engine from F3 up, the drum kit two octaves down where its drums are', async () => {
+    const got = (getToneEngine() as unknown as { notes: Array<[boolean, string]> }).notes;
+    for (const [voice, names] of [[FM1DUB_VOICE.chord, ['F3', 'C4', 'G5']], [FM1DUB_VOICE.kit, ['F1', 'C2', 'G3']]] as const) {
+      uiBox.ui = null;
+      mount('Fm1Dub', { fm1dub: { ...DEFAULT_FM1DUB, voice } });
+      await waitFor(() => expect(uiBox.ui).not.toBeNull());
+      for (const [i, k] of [0, 7, 26].entries()) {
+        got.length = 0;
+        const key = screen.getByTestId(`vibe-key-${k}`);
+        await act(async () => { fireEvent.pointerDown(key); });
+        fireEvent.pointerUp(key);
+        expect(got, `voice ${voice} key ${k}`).toEqual([[true, names[i]], [false, names[i]]]);
+      }
+      cleanup();
+    }
+  });
+
+  it('DUB-1: a key is silent while REC makes it a control, and a note begun before REC still ends', async () => {
+    const got = (getToneEngine() as unknown as { notes: Array<[boolean, string]> }).notes;
+    uiBox.ui = null;
+    mount('Fm1Dub', { fm1dub: DEFAULT_FM1DUB });
+    await waitFor(() => expect(uiBox.ui).not.toBeNull());
+    got.length = 0;
+    const key = screen.getByTestId('vibe-key-0');
+    await act(async () => { fireEvent.pointerDown(key); });
+    fireEvent.pointerDown(screen.getByRole('button', { name: VIBE_BUTTON_NAME.REC }));
+    await waitFor(() => expect(uiBox.ui!.keyNote(0)).toBe(-1));
+    fireEvent.pointerUp(key);
+    expect(got).toEqual([[true, 'F3'], [false, 'F3']]);
+    await act(async () => { fireEvent.pointerDown(key); });
+    fireEvent.pointerUp(key);
+    expect(got.length).toBe(2);
   });
 
   it('DUB-1: each key shows the firmware\'s light from the start, before any click', async () => {

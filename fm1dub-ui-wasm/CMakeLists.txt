@@ -11,7 +11,7 @@ set_target_properties(Fm1DubUI PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/../public/fm1dub-ui
   SUFFIX ".js")
 set(FM1UI_EXPORTS "['_fm1dub_ui_num_params','_fm1dub_ui_boot','_fm1dub_ui_tick','_fm1dub_ui_par_get',\
-'_fm1dub_ui_par_set','_fm1dub_ui_changed','_fm1dub_ui_changed_buf','_web_buttons','_web_keys','_web_enc',\
+'_fm1dub_ui_par_set','_fm1dub_ui_changed','_fm1dub_ui_changed_buf','_fm1dub_ui_key_note','_web_buttons','_web_keys','_web_enc',\
 '_web_fb','_web_blits','_web_lit_buttons','_web_lit_keys','_web_cpu','_web_now','_web_set_buf','_web_set_load',\
 '_web_peek','_malloc','_free']")
 target_link_options(Fm1DubUI PRIVATE -O2

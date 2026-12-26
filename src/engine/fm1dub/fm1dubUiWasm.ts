@@ -26,6 +26,7 @@ interface Fm1DubUiRaw {
   _fm1dub_ui_par_set(k: number, v: number): void;
   _fm1dub_ui_changed(): number;
   _fm1dub_ui_changed_buf(): number;
+  _fm1dub_ui_key_note(k: number): number;
   _web_buttons(mask: number): void;
   _web_keys(mask: number): void;
   _web_enc(role: number, n: number): void;
@@ -50,6 +51,8 @@ export interface Fm1DubUi {
   changed(): Array<[index: number, value: number]>;
   buttons(mask: number): void;
   keys(mask: number): void;
+  /** the MIDI note of key k (0 the lowest, F3), -1 while the firmware's page uses the keys as controls */
+  keyNote(k: number): number;
   enc(role: number, detents: number): void;
   /** frames drawn so far: redraw the canvas only when it moves */
   blits(): number;
@@ -86,6 +89,7 @@ export async function createFm1DubUi(jsCode: string, wasmBinary: ArrayBuffer | U
     },
     buttons: (mask) => m._web_buttons(mask >>> 0),
     keys: (mask) => m._web_keys(mask >>> 0),
+    keyNote: (k) => m._fm1dub_ui_key_note(k),
     enc: (role, n) => m._web_enc(role, n | 0),
     blits: () => m._web_blits(),
     screenRGBA: (out) => {

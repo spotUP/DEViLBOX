@@ -23,11 +23,9 @@ const PIANOS: Array<[SynthType, number, string, string]> = [
   ['D50', 61, 'C2', 'C7'], ['CZ101', 49, 'C2', 'C6'], ['ZynAddSubFX', 97, 'C0', 'C8'],
 ];
 /** The FM-1 device panel (VibePanel): 27 keys from F3, played in openFirmwareHardwareUI.test.tsx and vibeHostHardwareUI.test.tsx. */
-const FM1_KEYBEDS: SynthType[] = ['Chordism', 'Fm1Amb', 'Monk', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303', 'KWasub', 'VibeHost'];
+const FM1_KEYBEDS: SynthType[] = ['Chordism', 'Fm1Amb', 'Monk', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303', 'KWasub', 'Fm1Dub', 'VibeHost'];
 /** A drawn piano that makes no sound yet, each with the reason it is still open. Adding to this list needs the owner's word. */
-const DEAD_PIANOS: Partial<Record<SynthType, string>> = {
-  Fm1Dub: 'the keys reach the silent screen firmware only; the note of a key (firmware octave) needs a key-note export from the native screen module, as K-WASUB has',
-};
+const DEAD_PIANOS: Partial<Record<SynthType, string>> = {};
 /** Views drawn by the plugin itself (WASM): its own keyboard, when it has one, is the plugin's. See the inventory. */
 const PLUGIN_VIEWS: SynthType[] = ['DX7', 'OBXf', 'Odin2', 'Helm', 'Surge', 'Monique', 'Amsynth'];
 /** Panels that draw no piano: drum machines, rack modules, pads, step keys, letter keys, screens. */
@@ -40,7 +38,7 @@ const NO_PIANO: SynthType[] = [
 it('every hardware panel is listed by what it draws, once', () => {
   const listed = [...PIANOS.map(([t]) => t), ...FM1_KEYBEDS, ...(Object.keys(DEAD_PIANOS) as SynthType[]), ...PLUGIN_VIEWS, ...NO_PIANO];
   expect([...listed].sort()).toEqual(Object.keys(DEDICATED_UI_MAP).sort());
-  expect(Object.keys(DEAD_PIANOS)).toEqual(['Fm1Dub']);
+  expect(Object.keys(DEAD_PIANOS)).toEqual([]);
 });
 
 describe.each(PIANOS)('%s keys', (synthType, count, first, last) => {

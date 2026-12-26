@@ -2,7 +2,7 @@
 date: 2026-12-26
 author: spot (agent keys)
 topic: Which hardware panels draw a piano, and whether it plays
-status: React panels repaired and tested; DUB-1 and the plugin views open
+status: all 18 React panels play; plugin views open
 ledger: PANEL-KEYS-PLAY-ALL, PANEL-KEYS-PLAY (thoughts/spot/todos.md)
 ---
 
@@ -33,9 +33,9 @@ a held pointer plays the keys it slides onto.
 | Chordism, Fm1Amb, Monk, Tulle, Bass303, DfdAcid, MiniTone303, Atek303 | FM1Panel -> VibePanel keybed | 27 from F3, OCT- / OCT+ | yes, REPAIRED | openFirmwareHardwareUI.test (Chordism, Monk played; all eight share FM1Panel) |
 | KWasub | KWasubHardwareUI -> VibePanel keybed | 27, note from the firmware (`keyNote`) | yes, REPAIRED | openFirmwareHardwareUI.test |
 | VibeHost | VibeHostHardwareUI -> VibePanel keybed | 27 | yes, own route | vibeHostHardwareUI.test. The loaded firmware is the sound engine, so a key is a `VIBE_EVENT.KEY` to it, not an engine note. Gets slide, cancel and close-release from VibePanel |
-| Fm1Dub | Fm1DubHardwareUI -> VibePanel keybed | 27 | NO | Source: `useFirmwareScreen.onKey` sends the key mask to the silent screen firmware only (`_web_keys`); nothing reaches the fm1dub engine |
+| Fm1Dub | Fm1DubHardwareUI -> VibePanel keybed | 27 from F3 (`keyNote`) | yes, REPAIRED; silent where the firmware's page uses the keys as controls | openFirmwareHardwareUI.test |
 
-17 of 18 play.
+18 of 18 play.
 
 ### What was dead and what was changed
 
@@ -48,16 +48,19 @@ a held pointer plays the keys it slides onto.
   pointer entering a key plays it, pointer capture released on press so a finger slides too), release of every held key
   when the panel closes, `aria-pressed` true while held (before: only the firmware's light).
 
-### Still dead: DUB-1 (Fm1Dub)
+### DUB-1 (Fm1Dub): repaired in a second pass
 
-The key-to-note mapping (octave from OCT- / OCT+, held in the firmware) is not exported by the screen module
-`public/fm1dub-ui/Fm1DubUI.wasm` (exports checked: `_web_keys`, `_web_lit_keys`, no key-note call). Playing a fixed
-F3 + key would be wrong after the first OCT press, so nothing was guessed. Exact repair:
-1. Native: add `int web_key_note(int k)` to the DUB-1 browser host, as K-WASUB has `kwasub_ui_key_note`, export it, rebuild `public/fm1dub-ui`.
-2. `src/engine/fm1dub/fm1dubUiWasm.ts`: add `keyNote(k)` to `Fm1DubUi`.
-3. `Fm1DubHardwareUI.tsx`: copy the `onKey` of KWasubHardwareUI.tsx (firmware key + `usePanelKeys().play(ui.keyNote(k), on)`).
-4. Move `Fm1Dub` from `DEAD_PIANOS` to `FM1_KEYBEDS` in drawnPianoKeysPlay.test.tsx and add the K-WASUB style test.
-Not done here: native code was out of bounds for this task.
+The first version of this audit was wrong about OCT- / OCT+: on DUB-1 they are the level of the layer on the screen
+(5 down / up, held: mute), not octaves (firmware/src/app/ui.c:10-12, `oct_press`). Key 0 is always F3
+(ui.c, `toggle_note((5 + i) % 12)` "key 0 is F3"). On the device a key never sounds a note by itself: it adds the note
+to the scale or takes it out, sets the root on the Chords page, and is a control on the Arrangement and Pattern pages,
+with REC held, and under a question on the screen.
+
+- Native: `fm1dub_ui_key_note(k)` in `fm1dub-ui-wasm/src/fm1dub_ui_shim.c` (the shim, as K-WASUB has it; `upstream/` is
+  copied unchanged): 53 + k, or -1 while the keys are controls.
+- `Fm1DubHardwareUI.tsx`: a key reaches the firmware as before and also plays the engine through `usePanelKeys`. The
+  Drum Kit voice answers MIDI notes 36 to 46 only (`FM1DUB_KIT_NOTES`), so there the keys sound two octaves lower.
+- As before, a key also changes the scale on the firmware's screen; that scale is not written to `instrument.fm1dub.pool`.
 
 ## Plugin views drawn by WASM (7) - not edited (PANELS-IDLE-PAINT not committed)
 
@@ -68,10 +71,10 @@ Read from the wrapper `*HardwareUI.tsx` and the bridge `juce-wasm/<name>-ui/*UIB
 | DX7 (Dexed) | half: only when the instrument already exists in the engine | DexedUIBridge.cpp:73 `MidiForwarder` -> `window._dexedUIMidiCallback` -> DexedHardwareUI.tsx:306 looks up `engine.instruments`, returns when missing; sends the MIDI number to `triggerAttack` (the FM-1 panels had an octave fault from exactly this: a number is read as Hz by Tone-style synths. Unverified for the DX7 synth class) | In DexedHardwareUI.tsx call `const { play } = usePanelKeys(instrumentId)` and make the callback `play(note, type === 'noteOn')`; drop the lookup |
 | OBXf | half, same reason | OBXfUIBridge.cpp:56 -> `_obxfUIMidiCallback` -> OBXfHardwareUI.tsx:283 posts to `synth._worklet`, returns when missing | Same: `usePanelKeys().play` in the callback |
 | Monique | half, same reason | MoniqueUIBridge.cpp forwarder -> `_moniqueUIMidiCallback` -> MoniqueHardwareUI.tsx:231 posts to `synth._worklet`, warns when missing | Same: `usePanelKeys().play` in the callback |
-| Helm | no | HelmUIBridge.cpp has no keyboard listener and HelmHardwareUI.tsx no note call. Whether the drawn editor shows a keyboard: not looked at on screen | If it draws one: native, add a `MidiKeyboardState::Listener` in HelmUIBridge.cpp as DexedUIBridge.cpp:73 does, calling `window._helmUIMidiCallback`; then the wrapper as above |
-| Surge | no | SurgeUIBridge.cpp forwards computer keys to the editor, no note listener. Surge XT's virtual keyboard is an option of its editor; whether it is shown here: not looked at | Same as Helm, `window._surgeUIMidiCallback` |
-| Odin2 | no keyboard in the bridge | Odin2UIBridge.cpp: no keyboard or MIDI text at all; `juce-wasm/odin2-ui` has no `MidiKeyboardComponent` | None if the editor draws no keyboard (not looked at on screen) |
-| Amsynth | no keyboard in the bridge | AmsynthUIBridge.cpp: MidiController is null, no note call | None if the skin draws no keyboard (not looked at on screen) |
+| Helm | no | HelmUIBridge.cpp has no keyboard listener and HelmHardwareUI.tsx no note call. The editor always draws one: third-party/helm-master/src/editor_sections/synthesis_interface.cpp:42-43 (`new MidiKeyboard`, `addAndMakeVisible`), place at :199 | Native: add a `MidiKeyboardState::Listener` in HelmUIBridge.cpp as DexedUIBridge.cpp:73 does, calling `window._helmUIMidiCallback`; then the wrapper as above |
+| Surge | no | SurgeUIBridge.cpp forwards computer keys to the editor, no note listener. The virtual keyboard is off at first (`ShowVirtualKeyboard_Plugin` false, third-party/surge-xt/src/surge-xt/gui/SurgeGUIEditor.cpp:3075-3085; our bridge does not set it), but Surge's own menu switches it on (SurgeGUIEditorMenuStructures.cpp:1406-1411) | Same as Helm, `window._surgeUIMidiCallback` |
+| Odin2 | no keyboard in the bridge | Odin2UIBridge.cpp: no keyboard or MIDI text at all; `juce-wasm/odin2-ui` has no `MidiKeyboardComponent` | None: no keyboard component and no keyboard drawing in third-party/odin2-master/Source (its backdrop picture was not looked at) |
+| Amsynth | no keyboard in the bridge | AmsynthUIBridge.cpp: MidiController is null, no note call | None: the skin draws no keys (third-party/amsynth-master/data/skins/default/background.png looked at; layout.ini holds knobs and popups only) |
 
 These three wrapper repairs (Dexed, OBXf, Monique) are TypeScript only and need no build; they wait for PANELS-IDLE-PAINT
 because that row rewrites the same files.

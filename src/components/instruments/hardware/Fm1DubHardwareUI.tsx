@@ -3,11 +3,11 @@
  * Mk1 web player's FM-1 view (Apache-2.0, see VibePanel.css), drawn by the shared VibePanel. The screen module (public/fm1dub-ui) runs the firmware pages silent; the sound stays on the fm1dub
  * engine. The instrument store is the single source of truth for the knob values: a firmware change (its own knobs,
  * a page, a set load) is written to instrument.fm1dub.params, and a store change (knob panel, MIDI) is written to
- * the firmware so its screen shows it.
+ * the firmware so its screen shows it. The keys play the engine and reach the firmware, where they set the scale.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
-import { DEFAULT_FM1DUB } from '@/engine/fm1dub/fm1dubParams';
+import { DEFAULT_FM1DUB, FM1DUB_VOICE } from '@/engine/fm1dub/fm1dubParams';
 import {
   FM1DUB_BUTTONS, FM1DUB_ENC, FM1DUB_NKEYS, FM1DUB_SCREEN, fetchFm1DubReadySet, loadFm1DubReadySets, loadFm1DubUi,
   type Fm1DubButton, type Fm1DubReadySet, type Fm1DubUi,
@@ -16,6 +16,7 @@ import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { notify } from '@stores/useNotificationStore';
 import { FM1DUB_HELP } from './fm1dubHelp';
+import { usePanelKeys } from './usePanelKeys';
 import { useFirmwareScreen } from './useFirmwareScreen';
 import { VibePanel, VIBE_BUTTON_NAME, VIBE_K_ROW, VIBE_KNOB, VIBE_REC_LED, type VibeButton } from './VibePanel';
 
@@ -39,6 +40,8 @@ export const Fm1DubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
 
+  const keyNotes = useRef(new Map<number, number>());   // key -> the note it started, so a page change between press and release still releases it
+
   const writeStore = useCallback((changes: Array<[number, number]>) => {
     if (instrumentId === undefined || !changes.length) return;
     const params = [...(configRef.current?.params ?? [])];
@@ -46,13 +49,28 @@ export const Fm1DubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
     updateInstrument(instrumentId, { fm1dub: { ...DEFAULT_FM1DUB, ...configRef.current, params } });
   }, [instrumentId, updateInstrument]);
 
-  const { canvasRef, uiRef, lit, held, shift, setShift, buttonDown: down, buttonUp: up, onKey, error } = useFirmwareScreen<Fm1DubUi>({
+  const { canvasRef, uiRef, lit, held, shift, setShift, buttonDown: down, buttonUp: up, onKey: firmwareKey, error } = useFirmwareScreen<Fm1DubUi>({
     start: () => loadFm1DubUi().then(ui => { ui.boot(); return ui; }),
     size: FM1DUB_SCREEN, params: config?.params, writeParams: writeStore,
     onFrame: ui => setCpu(ui.cpu()),
   });
   const buttonDown = (b: Fm1DubButton, latch: boolean) => down(bit(b), latch);
   const buttonUp = (b: Fm1DubButton) => up(bit(b));
+
+  const { play } = usePanelKeys(instrumentId, 100 / 127);
+  const onKey = (k: number, on: boolean) => {
+    const note = on ? uiRef.current?.keyNote(k) ?? -1 : keyNotes.current.get(k);
+    firmwareKey(k, on);
+    if (!on) {
+      keyNotes.current.delete(k);
+      if (note !== undefined) play(note, false);
+    } else if (note !== undefined && note >= 0) {
+      // the drum kit answers to General MIDI notes 36 to 46: the same key names, two octaves down
+      const sounding = configRef.current?.voice === FM1DUB_VOICE.kit ? note - 24 : note;
+      keyNotes.current.set(k, sounding);
+      play(sounding, true);
+    }
+  };
 
   useEffect(() => {
     let alive = true;

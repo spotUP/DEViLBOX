@@ -43,4 +43,14 @@ UI_EXPORT int fm1dub_ui_changed(void)
     return n;
 }
 
+/* the MIDI note of key k (key 0 is F3; OCT- / OCT+ are levels here, not octaves), or -1 while the firmware uses its
+ * keys as controls: a question or an outcome on the screen, REC held, the Arrangement page, the Pattern page (ui.c,
+ * the keys' part of the input) */
+UI_EXPORT int fm1dub_ui_key_note(int k)
+{
+    if (k < 0 || k >= NKEYS || sxw_asking() || ui.ask_swallow || ui.out_until) return -1;
+    if ((ui.btn >> B_REC & 1u) || ui.perf || ui.view == V_PAT || ui.view == V_STEP) return -1;
+    return 53 + k;
+}
+
 UI_EXPORT uint16_t *fm1dub_ui_changed_buf(void) { return ui_changed_idx; }
