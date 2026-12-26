@@ -9,8 +9,13 @@
  *                Loop roll, stutter, reverse. Touched before that much is recorded, it plays the input
  *                and records on until it is. When the slice is a gap between hits it takes the last
  *                slice that is not, whole slices back, so it never repeats silence while music plays.
+ *                `slice` n picks the n-th slice back from the touch (slice picker). `glide` takes the speed
+ *                from 1 to `speed` (rewind). `brake` slows every pass toward a stop and starts it again
+ *                when its time is up (break loop).
  *   mode 'tape': the live input read by a head that slows from full speed to `speed` in `glide` seconds.
  *                Tape stop, half speed.
+ *   mode 'grain': every `seconds` it takes the last `grain` seconds anew and repeats them until the next
+ *                time (grain shifter). It keeps recording, and skips back over silence as a loop does.
  *   Off, it passes its input through untouched. In and out are 5 ms crossfades.
  *
  * xy-pad-space: the pad's shared echo and reverb. Input 0 feeds the echo, input 1 the reverb; the
@@ -49,12 +54,22 @@ class XyBeatLooper extends AudioWorkletProcessor {
     this.phase = 0;  // loop: place in the slice
     this.pos = 0;    // tape: read head
     this.mix = 0;    // 0 = input, 1 = looper
+    this.slice = 1;  // loop: which slice back from the touch, 1 = the last
+    this.brake = 0;  // loop: how far each pass slows down, 0..1
+    this.t = 0;      // loop with brake, grain: output samples since the pass or the grab began
+    this.grain = 2048; // grain: length asked for
+    this.now = { start: 0, len: 2048, at: 0 }; // grain: the one that plays
+    this.old = { start: 0, len: 2048, at: 0 }; // grain: the one before, fading out
+    this.fade = 0;   // grain: samples left of that fade
+    this.fadeLen = 1;
+    this.from = 0;   // loop: the slice end before a new pick while it plays
+    this.xf = 0;     // loop: samples left of the fade from that slice
     this.port.onmessage = (e) => this.set(e.data);
   }
 
   set(d) {
     if (!d || d.type !== 'set') return;
-    if (d.mode === 'loop' || d.mode === 'tape') this.mode = d.mode;
+    if (d.mode === 'loop' || d.mode === 'tape' || d.mode === 'grain') this.mode = d.mode;
     if (Number.isFinite(d.seconds)) {
       const len = Math.max(EDGE * 2, Math.min(RING >> 1, Math.round(d.seconds * sampleRate)));
       if (len !== this.asked) {
@@ -63,12 +78,18 @@ class XyBeatLooper extends AudioWorkletProcessor {
         if (this.on && this.looping) this.pick();
       }
     }
+    if (Number.isFinite(d.slice) && Math.max(1, Math.round(d.slice)) !== this.slice) {
+      this.slice = Math.max(1, Math.round(d.slice));
+      if (this.on && this.looping) this.pick();
+    }
+    if (Number.isFinite(d.brake)) this.brake = Math.max(0, Math.min(1, d.brake));
+    if (Number.isFinite(d.grain)) this.grain = Math.max(EDGE * 2, Math.round(d.grain * sampleRate));
     if (Number.isFinite(d.dir)) this.dir = d.dir < 0 ? -1 : 1;
     if (Number.isFinite(d.speed)) this.speed = Math.max(0, Math.min(4, d.speed));
     if (Number.isFinite(d.glide)) this.glide = Math.max(0, d.glide);
     if (d.on !== undefined && !!d.on !== this.on) {
       this.on = !!d.on;
-      if (this.on) { this.looping = false; this.len = this.asked || this.len; this.phase = 0; this.pos = this.w; this.rate = 1; }
+      if (this.on) { this.looping = false; this.len = this.asked || this.len; this.phase = 0; this.pos = this.w; this.rate = 1; this.t = Infinity; this.fade = 0; }
     }
   }
 
@@ -90,15 +111,39 @@ class XyBeatLooper extends AudioWorkletProcessor {
   pick() {
     while (this.len > this.filled) this.len >>= 1;
     this.phase %= this.len;
-    let back = 0;
+    let back = (this.slice - 1) * this.len;
+    while (back > 0 && back + this.len > this.filled) back -= this.len;
     if (this.len < sampleRate) {
-      const span = Math.min(this.filled, sampleRate + this.len);
+      const span = Math.min(this.filled, back + sampleRate + this.len);
       const floor = this.peak(0, span) * 0.1;
       while (back + this.len < span && this.peak(back, this.len) <= floor) back += this.len;
     }
+    // A new place while it plays (slice picker): 5 ms from the old one, not a step.
+    if (this.mix > 0 && this.anchor !== this.w - back) { this.from = this.anchor; this.xf = SEAM; }
     this.anchor = this.w - back;
     // Recorded sound lies in front of the slice: its seam can be a crossfade.
     this.seamed = this.filled >= back + this.len + (this.len >> 2) + 2;
+  }
+
+  /** Grain: the last `len` samples, or the last that are not a gap between hits. */
+  grab(len) {
+    let back = 0;
+    const span = Math.min(this.filled, sampleRate + len);
+    const floor = this.peak(0, span) * 0.1;
+    while (back + len < span && this.peak(back, len) <= floor) back += len;
+    this.old = this.now;
+    this.now = { start: this.w - back - len, len, at: 0 };
+  }
+
+  /** Grain: one sample of a grain; its end fades into the sound that led up to its start. */
+  grainAt(ch, g) {
+    const ring = this.ring[ch];
+    const i = g.start + g.at;
+    const seam = Math.min(SEAM, g.len >> 2);
+    const k = g.len - g.at;
+    if (k > seam) return ring[i & MASK];
+    const u = k / seam;
+    return ring[i & MASK] * u + ring[(i - g.len) & MASK] * (1 - u);
   }
 
   read(ch, at) {
@@ -146,7 +191,18 @@ class XyBeatLooper extends AudioWorkletProcessor {
         // start fades in from the sound that follows its end (backward). No dip, no step.
         const seam = Math.min(SEAM, this.len >> 2);
         const k = this.dir > 0 ? this.len - this.phase : this.phase;
-        if (this.seamed && k < seam) {
+        const toward = this.glide > 0 ? 1 / (this.glide * sampleRate) : 4;
+        this.rate = this.rate > this.speed ? Math.max(this.speed, this.rate - toward) : Math.min(this.speed, this.rate + toward);
+        let step = this.rate;
+        if (this.brake > 0) {
+          // Every pass slows toward a stop and starts again when its time is up. A stopped tape is silent.
+          if (this.t >= this.len) { this.t = 0; this.phase = 0; }
+          step *= 1 - (this.brake * this.t) / this.len;
+          const edge = Math.min(1, step * 20, this.t / seam, (this.len - this.t) / seam);
+          wl = this.read(0, at + RING) * edge;
+          wr = this.read(1, at + RING) * edge;
+          this.t++;
+        } else if (this.seamed && k < seam) {
           const t = this.dir > 0 ? k / seam : 1 - k / seam;
           const other = at - this.len + RING;
           wl = this.read(0, at + RING) * (this.dir > 0 ? t : 1 - t) + this.read(0, other) * (this.dir > 0 ? 1 - t : t);
@@ -156,8 +212,33 @@ class XyBeatLooper extends AudioWorkletProcessor {
           wl = this.read(0, at + RING) * edge;
           wr = this.read(1, at + RING) * edge;
         }
-        this.phase += this.speed;
-        if (this.phase >= this.len) this.phase -= this.len;
+        if (this.xf > 0) {
+          const u = this.xf-- / SEAM;
+          const old = at - this.anchor + this.from + RING;
+          wl += (this.read(0, old) - wl) * u;
+          wr += (this.read(1, old) - wr) * u;
+        }
+        this.phase += step;
+        while (this.phase >= this.len) this.phase -= this.len;
+      } else if (this.mode === 'grain') {
+        if (this.t >= this.len) {
+          const first = this.t === Infinity;
+          this.grab(Math.min(this.grain, this.len >> 1));
+          this.t = 0;
+          this.fadeLen = Math.min(SEAM, this.now.len >> 2, this.old.len >> 2);
+          this.fade = first ? 0 : this.fadeLen;
+        }
+        wl = this.grainAt(0, this.now);
+        wr = this.grainAt(1, this.now);
+        if (this.fade > 0) {
+          const u = this.fade / this.fadeLen;
+          wl = wl * (1 - u) + this.grainAt(0, this.old) * u;
+          wr = wr * (1 - u) + this.grainAt(1, this.old) * u;
+          if (++this.old.at >= this.old.len) this.old.at = 0;
+          this.fade--;
+        }
+        if (++this.now.at >= this.now.len) this.now.at = 0;
+        this.t++;
       } else {
         const target = Math.min(1, this.speed);
         const step = this.glide > 0 ? 1 / (this.glide * sampleRate) : 1;

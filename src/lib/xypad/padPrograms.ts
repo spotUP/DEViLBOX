@@ -19,7 +19,7 @@ export const PAD_GROUPS: { id: PadGroup; label: string }[] = [
 export interface PadAxis {
   /**
    * Effect parameter key, `wet` (0-100) for the effect's own mix, `level` (0-1) for its loudness in the slot, or a looper field.
-   * `then.<key>` is the same on the program's second effect.
+   * `then.<key>` is the same on the program's second effect. `lfo.rate` is the speed of the program's own sweep.
    */
   param: string;
   label: string;
@@ -31,6 +31,8 @@ export interface PadAxis {
   beats?: readonly number[];
   /** With `beats`, on an effect: what the effect is given for that length at the tempo. Hz is one turn per length. */
   per?: 's' | 'ms' | 'Hz';
+  /** Whole numbers only (the third slice, not slice 3.4). */
+  whole?: true;
   /** Decibels added to the slot at the top of this axis, for an effect that gets quieter (or, negative, louder) along it. */
   lift?: number;
 }
@@ -40,7 +42,7 @@ export interface PadProgram {
   label: string;
   group: PadGroup;
   /** Set: the slot runs the pad's own beat looper in this mode. Not set: `effectType`. */
-  looper?: 'loop' | 'tape';
+  looper?: 'loop' | 'tape' | 'grain';
   /** Id in the effect registry. */
   effectType?: string;
   /** The effect plays on top of the music (an echo); not set: in its place (a filter). Its own output must hold no dry sound. */
@@ -57,14 +59,22 @@ export interface PadProgram {
   parameters: Record<string, number | string>;
   /** A second effect behind the first, in the same slot. `wet` (0..1, default 1) is how much of it lies over the first. */
   then?: { effectType: string; wet?: number; parameters: Record<string, number | string> };
+  /**
+   * The pad's own sweep on the first effect's cutoff, in step with the song and started at the touch:
+   * `octaves` wide around the cutoff. Saw and step take one turn per length of the `lfo.rate` axis,
+   * random one new value per length.
+   */
+  lfo?: { shape: PadLfoShape; octaves: number };
   x: PadAxis;
   y: PadAxis;
 }
 
+export type PadLfoShape = 'saw' | 'square' | 'random' | 'step';
+
 const SHORT = [0.125, 0.25, 0.5, 1] as const;
 const LONG = [0.5, 1, 2, 4] as const;
 const BEAT_LABELS: Record<number, string> = {
-  0.125: '1/32', 0.25: '1/16', 0.375: '3/32', 0.5: '1/8', 0.75: '3/16', 1: '1/4', 2: '1/2', 4: '1 bar', 8: '2 bars', 16: '4 bars',
+  0.03125: '1/128', 0.0625: '1/64', 0.125: '1/32', 0.25: '1/16', 0.375: '3/32', 0.5: '1/8', 0.75: '3/16', 1: '1/4', 2: '1/2', 4: '1 bar', 8: '2 bars', 16: '4 bars',
 };
 // One turn of a sweep, slow at the left; one repeat of an echo, short at the left.
 const SWEEP = [16, 8, 4, 2, 1, 0.5] as const;
@@ -73,6 +83,8 @@ const ECHO = [0.125, 0.25, 0.375, 0.5, 0.75, 1] as const;
 const turn = (beats: readonly number[], label = 'Speed'): PadAxis => ({ param: 'frequency', label, min: 0, max: 0, beats, per: 'Hz' });
 // The dub echo's tape: its time glides, where a plain delay line clicks at every step of the hand.
 const echoTime = (param = 'rate'): PadAxis => ({ param, label: 'Delay time', min: 0, max: 0, beats: ECHO, per: 'ms' });
+const lfoTurn = (beats: readonly number[], label: string): PadAxis => ({ param: 'lfo.rate', label, min: 0, max: 0, beats, per: 'Hz' });
+const STEPS = [1, 0.5, 0.25, 0.125] as const;
 const CUTOFF = { param: 'frequency', label: 'Cutoff', curve: 'exp', unit: 'Hz' } as const;
 
 const CLOUDS_BASE = { dryWet: 1, reverb: 0 } as const;
@@ -282,7 +294,67 @@ export const PAD_PROGRAMS: PadProgram[] = [
   { id: 'shimmerReverb', label: 'Shimmer reverb', group: 'reverb', effectType: 'ShimmerReverb', adds: true, space: [0.1, 0], parameters: {},
     x: { param: 'shimmer', label: 'Shimmer', min: 0, max: 100, unit: '%' },
     y: { param: 'decay', label: 'Decay', min: 20, max: 95, unit: '%' } },
+
+  // Looper moves. The loop is the last beats before the touch, as in the first five programs.
+  { id: 'slicePicker', label: 'Slice picker', group: 'loop', looper: 'loop', space: [0.4, 0.45], parameters: { dir: 1 },
+    x: { param: 'slice', label: 'Slices back', min: 8, max: 1, whole: true },
+    y: { param: 'beats', label: 'Length', min: 0, max: 0, beats: [1, 0.5, 0.25, 0.125] } },
+  { id: 'breakLoop', label: 'Break loop', group: 'loop', looper: 'loop', space: [0.4, 0.5], parameters: { dir: 1 },
+    x: { param: 'beats', label: 'Length', min: 0, max: 0, beats: LONG },
+    y: { param: 'brake', label: 'Brake', min: 0.3, max: 0.95 } },
+  // Backward through the last bar, faster and faster: three times the spin up time at the top speed.
+  { id: 'rewind', label: 'Rewind', group: 'loop', looper: 'loop', space: [0.3, 0.45], soften: 9000, parameters: { dir: -1, beats: 4 },
+    x: { param: 'glide', label: 'Spin up time', min: 1.5, max: 0.05, unit: 's' },
+    y: { param: 'speed', label: 'Top speed', min: 1.5, max: 4, unit: 'x' } },
+  { id: 'grainShifter', label: 'Grain shifter', group: 'loop', looper: 'grain', space: [0.4, 0.45], parameters: {},
+    x: { param: 'beats', label: 'New grain every', min: 0, max: 0, beats: [2, 1, 0.5, 0.25] },
+    y: { param: 'grain', label: 'Grain length', min: 0, max: 0, beats: [0.25, 0.125, 0.0625, 0.03125] } },
+
+  // The pad's own sweep on a filter's cutoff: shapes with an edge, which the sweeping filters above lack.
+  { id: 'jaggedLowPass', label: 'Jagged low pass', group: 'motion', effectType: 'Filter', space: [0.4, 0.4], parameters: { type: 'lowpass', rolloff: -24, Q: 4 },
+    lfo: { shape: 'saw', octaves: 4 },
+    x: lfoTurn(CHOP, 'Fall length'),
+    y: { ...CUTOFF, label: 'Middle', min: 300, max: 2500 } },
+  { id: 'jaggedHighPass', label: 'Jagged high pass', group: 'motion', effectType: 'Filter', trim: 3, space: [0.4, 0.4], parameters: { type: 'highpass', rolloff: -24, Q: 4 },
+    lfo: { shape: 'saw', octaves: 4 },
+    x: lfoTurn(CHOP, 'Fall length'),
+    y: { ...CUTOFF, label: 'Middle', min: 150, max: 1200 } },
+  { id: 'switchingLowPass', label: 'Switching low pass', group: 'motion', effectType: 'Filter', space: [0.4, 0.4], parameters: { type: 'lowpass', rolloff: -24, Q: 3 },
+    lfo: { shape: 'square', octaves: 3 },
+    x: lfoTurn(CHOP, 'Switch length'),
+    y: { ...CUTOFF, label: 'Middle', min: 300, max: 2500 } },
+  { id: 'randomLowPass', label: 'Random low pass', group: 'motion', effectType: 'Filter', space: [0.4, 0.4], parameters: { type: 'lowpass', rolloff: -24, Q: 5 },
+    lfo: { shape: 'random', octaves: 4 },
+    x: lfoTurn(STEPS, 'Step length'),
+    y: { ...CUTOFF, label: 'Middle', min: 300, max: 2500 } },
+  { id: 'randomHighPass', label: 'Random high pass', group: 'motion', effectType: 'Filter', trim: 3, space: [0.4, 0.4], parameters: { type: 'highpass', rolloff: -24, Q: 5 },
+    // Three octaves and a lower middle: a step can last a beat, and above 2 kHz a beat of drums is silence.
+    lfo: { shape: 'random', octaves: 3 },
+    x: lfoTurn(STEPS, 'Step length'),
+    y: { ...CUTOFF, label: 'Middle', min: 150, max: 700 } },
+  { id: 'steppingLowPass', label: 'Stepping low pass', group: 'motion', effectType: 'Filter', space: [0.4, 0.4], parameters: { type: 'lowpass', rolloff: -24, Q: 5 },
+    lfo: { shape: 'step', octaves: 4 },
+    x: lfoTurn([8, 4, 2, 1], 'Stair length'),
+    y: { ...CUTOFF, label: 'Middle', min: 300, max: 2500 } },
+  { id: 'steppingBandPass', label: 'Stepping band pass', group: 'motion', effectType: 'Filter', trim: 9, space: [0.4, 0.4], parameters: { type: 'bandpass', rolloff: -12, Q: 2 },
+    lfo: { shape: 'step', octaves: 4 },
+    x: lfoTurn([8, 4, 2, 1], 'Stair length'),
+    y: { ...CUTOFF, label: 'Middle', min: 300, max: 2500 } },
 ];
+
+/** Values in a pad sweep's wave: one for saw and square (a turn), sixteen for random, eight stairs for step. */
+export const PAD_LFO_STEPS: Record<PadLfoShape, number> = { saw: 1, square: 2, random: 16, step: 8 };
+
+/** The sweep's place, -1..1, at `turn` (0..1) through its wave. Random is the same sixteen values every time. */
+export function padLfoAt(shape: PadLfoShape, turn: number): number {
+  const u = turn - Math.floor(turn);
+  if (shape === 'saw') return 1 - 2 * u;
+  if (shape === 'square') return u < 0.5 ? 1 : -1;
+  const step = Math.floor(u * PAD_LFO_STEPS[shape]);
+  if (shape === 'step') return -1 + (2 * step) / (PAD_LFO_STEPS.step - 1);
+  const dice = Math.sin((step + 1) * 12.9898) * 43758.5453;
+  return 2 * (dice - Math.floor(dice)) - 1;
+}
 
 export function getPadProgram(id: string): PadProgram | undefined {
   return PAD_PROGRAMS.find((p) => p.id === id);
@@ -312,6 +384,7 @@ export function axisValue(axis: PadAxis, t: number): number {
   const u = clamp01(t);
   if (axis.beats) return axis.beats[Math.min(axis.beats.length - 1, Math.floor(u * axis.beats.length))];
   if (axis.curve === 'exp') return axis.min * Math.pow(axis.max / axis.min, u);
+  if (axis.whole) return Math.round(axis.min + (axis.max - axis.min) * u);
   return axis.min + (axis.max - axis.min) * u;
 }
 
@@ -334,6 +407,7 @@ export function beatsTo(axis: PadAxis, value: number, bpm: number): number {
 
 export function formatAxis(axis: PadAxis, value: number): string {
   if (axis.beats) return BEAT_LABELS[value] ?? String(value);
+  if (axis.whole) return String(value);
   const digits = Math.abs(value) >= 100 ? 0 : Math.abs(value) >= 10 ? 1 : 2;
   return `${value.toFixed(digits)}${axis.unit ? ` ${axis.unit}` : ''}`;
 }
@@ -356,13 +430,18 @@ export function padZoneText(slot: PadSlot, along: 'x' | 'y', t: number): string 
 
 /** What the beat looper is told for a set of values at a tempo. */
 export function looperSettings(program: PadProgram, values: Record<string, number>, bpm: number):
-  { mode: 'loop' | 'tape'; seconds: number; dir: number; speed: number; glide: number } {
-  const beats = values.beats ?? 1;
+  { mode: NonNullable<PadProgram['looper']>; seconds: number; dir: number; speed: number; glide: number; slice: number; brake: number; grain: number } {
+  // A field is the hand's, or the program's fixed one.
+  const get = (key: string, rest: number): number => values[key] ?? Number(program.parameters[key] ?? rest);
+  const seconds = (beats: number): number => (beats * 60) / (bpm > 0 ? bpm : 120);
   return {
     mode: program.looper ?? 'loop',
-    seconds: (beats * 60) / (bpm > 0 ? bpm : 120),
-    dir: Number(program.parameters.dir ?? 1),
-    speed: values.speed ?? 1,
-    glide: values.glide ?? 0,
+    seconds: seconds(get('beats', 1)),
+    dir: get('dir', 1),
+    speed: get('speed', 1),
+    glide: get('glide', 0),
+    slice: get('slice', 1),
+    brake: get('brake', 0),
+    grain: seconds(get('grain', 0.125)),
   };
 }

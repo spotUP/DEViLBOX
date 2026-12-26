@@ -5,7 +5,7 @@
  * axes; a new effect kind has no drawing until one is added here (padDrawings.test.ts fails).
  * Canvas 2D only. Colour is set by the caller; a drawing only fades it.
  */
-import { padValues, type PadAxes, type PadProgram, type PadSlot } from '@/lib/xypad/padPrograms';
+import { PAD_LFO_STEPS, padLfoAt, padValues, type PadAxes, type PadProgram, type PadSlot } from '@/lib/xypad/padPrograms';
 
 /** The part of CanvasRenderingContext2D the drawings use. */
 export type Pen = Pick<CanvasRenderingContext2D,
@@ -434,9 +434,74 @@ const shimmer: PadDrawing = (g, w, h, v, p) => {
   faded(g, 0.6, () => tailOf(g, w, h / 4, (v.decay ?? 50) / top(p, 'decay', 100), clamp((v.shimmer ?? 0) / 100, 0.02, 1), w / 8));
 };
 
+/** The last eight slices before the touch, the newest at the right: the picked one stands tall, as wide as its length. */
+const slices: PadDrawing = (g, w, h, v, p) => {
+  const cell = w / 8;
+  const wide = Math.max(2, (cell - 2) * ((v.beats ?? 1) / top(p, 'beats', 1)));
+  for (let n = 1; n <= 8; n++) {
+    const right = w - (n - 1) * cell - 1;
+    if (n === Math.round(v.slice ?? 1)) g.fillRect(right - wide, 1, wide, h - 1);
+    else faded(g, 0.35, () => g.fillRect(right - wide, h * 0.6, wide, h * 0.4));
+  }
+};
+
+/** Break loop: a tone that slows toward a stop in every pass and starts again, as the worklet's head does. */
+const breakLoop: PadDrawing = (g, w, h, v, p) => {
+  const passes = (2 * top(p, 'beats', 1)) / (v.beats ?? 1);
+  const brake = clamp(v.brake ?? 0, 0, 1);
+  wave(g, w, h, (u) => {
+    const t = (u * passes) % 1;
+    return Math.min(1, (1 - brake * t) * 20, t * 12, (1 - t) * 12) * Math.sin(TAU * Math.max(3, 24 / passes) * (t - (brake * t * t) / 2));
+  });
+};
+
+/** Rewind: passes backward through the bar, shorter and taller as the speed spins up to its top. */
+const rewind: PadDrawing = (g, w, h, v, p) => {
+  const topSpeed = Math.max(1, v.speed ?? 1);
+  const spin = Math.max(0.03, (v.glide ?? 0) / top(p, 'glide', 1));
+  for (let x = 0; x < w - 1;) {
+    const speed = Math.min(topSpeed, 1 + ((topSpeed - 1) * (x / w)) / spin);
+    const block = Math.max(2.5, (w * 0.3) / speed);
+    const end = Math.min(w, x + block - 1);
+    const rise = (h - 1) * (speed / top(p, 'speed', 1));
+    g.beginPath();
+    g.moveTo(x, h);
+    g.lineTo(x, h - rise);
+    g.lineTo(end, h - rise * (1 - (end - x) / block));
+    g.lineTo(end, h);
+    g.closePath();
+    g.fill();
+    x += block;
+  }
+};
+
+/** Grain shifter: at every new grain a bar as wide as the grain, then its repeats, fainter, until the next. */
+const grain: PadDrawing = (g, w, h, v, p) => {
+  const across = 2 * top(p, 'beats', 1);
+  const every = Math.max(4, ((v.beats ?? 1) / across) * w);
+  const wide = Math.max(1, Math.min(every / 2, ((v.grain ?? 0.125) / across) * w));
+  for (let from = 0; from < w - 1; from += every) {
+    for (let x = from; x + wide <= Math.min(w, from + every) + 0.01; x += wide + 1) {
+      if (x === from) g.fillRect(x, 1, wide, h - 1);
+      else faded(g, 0.45, () => g.fillRect(x, h * 0.3, wide, h * 0.7));
+    }
+  }
+};
+
+/** The pad's own sweep over four beats, in its shape, as high in the box as the cutoff's middle lies. */
+const lfoSweep: PadDrawing = (g, w, h, v, p) => {
+  const shape = p.lfo?.shape ?? 'saw';
+  const lengths = 4 / (v['lfo.rate'] ?? 1) / (shape === 'random' ? PAD_LFO_STEPS.random : 1);
+  const middle = 0.8 * (along(p, 'frequency', v.frequency) - 0.5);
+  wave(g, w, h, (u) => middle + 0.55 * padLfoAt(shape, lengths * u));
+};
+
+/** Programs that share a looper mode with others but move in their own way. */
+const BY_PROGRAM: Record<string, PadDrawing> = { slicePicker: slices, breakLoop, rewind };
+
 /** Keyed by effect kind: the looper mode, or the id in the effect registry. */
 export const PAD_DRAWINGS: Record<string, PadDrawing> = {
-  loop, tape,
+  loop, tape, grain,
   Filter: filter, BitCrusher: bitCrusher, RingMod: ringModulator, FrequencyShifter: frequencyShifter, TapeDegradation: tapeDirt,
   RETapeEcho: tapeEcho, SpaceEcho: dubEcho, SpringReverb: springReverb,
   GranularFreeze: grainCloud, Vocoder: vocoder, Clouds: clouds, Warps: warps,
@@ -447,7 +512,9 @@ export const PAD_DRAWINGS: Record<string, PadDrawing> = {
 };
 
 export const padDrawing = (program: PadProgram): PadDrawing | undefined =>
-  program.effectType === 'Filter' && program.then ? filterThen
+  program.lfo ? lfoSweep
+    : BY_PROGRAM[program.id] ? BY_PROGRAM[program.id]
+    : program.effectType === 'Filter' && program.then ? filterThen
     : program.effectType === 'SpaceEcho' && program.x.beats ? beatDelay
     : PAD_DRAWINGS[program.looper ?? program.effectType ?? ''];
 

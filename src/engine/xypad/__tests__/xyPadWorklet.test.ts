@@ -144,6 +144,63 @@ describe('X/Y pad beat looper', () => {
     expect(Math.max(...run(p, new Float32Array(second)).subarray(6000, 12000))).toBeCloseTo(0.5, 3);
   });
 
+  it('slice picker: plays the n-th slice back from the touch', () => {
+    const p = looper();
+    const second = QUANTUM * 375;
+    run(p, counter(second));
+    send(p, { type: 'set', on: true, mode: 'loop', seconds: 0.125, dir: 1, speed: 1, slice: 3 });
+    const length = RATE / 8;
+    const out = run(p, counter(second, second));
+    expect(indexOf(out[2000])).toBe(second - 3 * length + 2000);
+    expect(out[2000 + length]).toBe(out[2000]);
+    send(p, { type: 'set', slice: 1 });
+    const last = run(p, counter(second, 2 * second));
+    expect(indexOf(last[20000])).toBeGreaterThanOrEqual(second - length);
+    expect(indexOf(last[20000])).toBeLessThan(second);
+  });
+
+  it('break loop: every pass slows down as far as the brake says and starts again', () => {
+    const p = looper();
+    const second = QUANTUM * 375;
+    run(p, counter(second));
+    send(p, { type: 'set', on: true, mode: 'loop', seconds: 0.25, dir: 1, speed: 1, brake: 0.5 });
+    const length = RATE / 4;
+    const out = run(p, counter(second, second));
+    // Half way through a pass the head has lost a quarter of half the way: n - brake * n * n / (2 * length).
+    const n = length / 2;
+    expect(Math.abs(indexOf(out[n]) - (second - length + n - (0.5 * n * n) / (2 * length)))).toBeLessThanOrEqual(2);
+    expect(out[n + length]).toBeCloseTo(out[n], 4);
+  });
+
+  it('rewind: runs backward faster and faster up to the top speed', () => {
+    const p = looper();
+    const second = QUANTUM * 375;
+    run(p, counter(second));
+    send(p, { type: 'set', on: true, mode: 'loop', seconds: 0.5, dir: -1, speed: 3, glide: 0.1 });
+    const out = run(p, counter(second, second));
+    const stepAt = (n: number): number => (out[n] - out[n + 10]) * 10000; // samples back per sample out
+    expect(stepAt(1000)).toBeGreaterThan(1);
+    expect(stepAt(1000)).toBeLessThan(1.5);
+    expect(stepAt(RATE / 4 + 500)).toBeCloseTo(3, 1); // 0.2 s to gain two speeds
+  });
+
+  it('grain shifter: repeats a short grain and takes a new one every length', () => {
+    const p = looper();
+    const second = QUANTUM * 375;
+    run(p, counter(second));
+    send(p, { type: 'set', on: true, mode: 'grain', seconds: 0.25, grain: 0.05 });
+    const every = RATE / 4;
+    const grain = RATE / 20;
+    const out = run(p, counter(second, second));
+    expect(Math.abs(indexOf(out[1000]) - (second - grain + 1000))).toBeLessThanOrEqual(1);
+    expect(out[1000 + grain]).toBe(out[1000]);
+    expect(out[1000 + 3 * grain]).toBe(out[1000]);
+    // The next grain is the newest sound then: it kept recording.
+    expect(Math.abs(indexOf(out[every + 1000]) - (second + every - grain + 1000))).toBeLessThanOrEqual(1);
+    send(p, { type: 'set', on: false });
+    expect(indexOf(run(p, counter(second, 2 * second))[1000])).toBe(2 * second + 1000);
+  });
+
   it('slows to silence for a tape stop and comes back', () => {
     const p = looper();
     const second = QUANTUM * 375;

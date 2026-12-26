@@ -68,6 +68,11 @@ export class FilterEffect extends Tone.ToneAudioNode {
     return this.stages.map((stage) => stage[name] as unknown as Tone.Param);
   }
 
+  /** The cutoff offset of every stage, in cents, for a sweep an audio signal drives. They change with the rolloff. */
+  detunes(): Tone.Param<'cents'>[] {
+    return this.stages.map((stage) => stage.detune);
+  }
+
   dispose(): this {
     super.dispose();
     for (const stage of this.stages) stage.dispose();

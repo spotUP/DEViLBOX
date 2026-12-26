@@ -9,7 +9,8 @@ import { createEffect } from '../factories/EffectFactory';
 import { tellEffectNotLoaded } from '../factories/effectLoadNotice';
 import { getDefaultEffectParameters } from '../factories/effectDefaultParameters';
 import { applyEffectParametersDiff, setEffectWet } from '../tone/EffectParameterEngine';
-import { beatsTo, looperSettings, type PadProgram } from '../../lib/xypad/padPrograms';
+import { FilterEffect } from '../factories/dbGainFilter';
+import { PAD_LFO_STEPS, beatsTo, looperSettings, padLfoAt, type PadProgram } from '../../lib/xypad/padPrograms';
 import type { EffectConfig } from '../../types/instrument/effects';
 import { SpaceEchoEffect } from '../effects/SpaceEchoEffect';
 import { PAD_TAIL_SECONDS, type PadSlotNode, type XyPadDeps } from './XyPadEngine';
@@ -61,6 +62,54 @@ async function buildEffect(id: string, type: EffectConfig['type'], parameters: P
   return node;
 }
 
+/**
+ * The pad's own sweep: a wave of the program's shape, looped in step with the song, onto the effect's
+ * cutoff in cents. It runs from the touch to the release, so a turn starts where the hand came down.
+ */
+function createPadLfo(target: Tone.ToneAudioNode, lfo: NonNullable<PadProgram['lfo']>): { set(on: boolean, hz: number): void; dispose(): void } {
+  if (!(target instanceof FilterEffect)) throw new Error('Only a filter has a cutoff to sweep');
+  const ctx = target.context.rawContext as BaseAudioContext;
+  const PER = 256; // samples per length of the speed axis
+  const lengths = lfo.shape === 'random' ? PAD_LFO_STEPS.random : 1;
+  const buffer = ctx.createBuffer(1, PER * lengths, ctx.sampleRate);
+  const wave = buffer.getChannelData(0);
+  for (let i = 0; i < wave.length; i++) wave[i] = padLfoAt(lfo.shape, i / wave.length);
+  // An edge of the wave takes some milliseconds: a cutoff that jumps in one sample is a click.
+  const slew = ctx.createBiquadFilter();
+  slew.type = 'lowpass';
+  slew.frequency.value = 40;
+  slew.Q.value = -3;
+  const depth = ctx.createGain();
+  depth.gain.value = lfo.octaves * 600; // half the width to each side, in cents
+  slew.connect(depth);
+  let source: AudioBufferSourceNode | null = null;
+  return {
+    set(on, hz) {
+      const rate = (hz * PER) / ctx.sampleRate;
+      if (on && !source) {
+        source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        source.playbackRate.value = rate;
+        source.connect(slew);
+        // At every touch: the filter's stages are new ones after a change of rolloff.
+        depth.disconnect();
+        for (const detune of target.detunes()) Tone.connect(depth, detune);
+        source.start();
+      } else if (!on && source) {
+        source.stop();
+        source = null;
+      }
+      source?.playbackRate.setTargetAtTime(rate, ctx.currentTime, 0.01);
+    },
+    dispose() {
+      try { source?.stop(); } catch { /* never started */ }
+      slew.disconnect();
+      depth.disconnect();
+    },
+  };
+}
+
 async function createEffectNode(program: PadProgram): Promise<PadSlotNode> {
   const type = program.effectType as EffectConfig['type'];
   const node = await buildEffect(`xy-pad-${program.id}`, type, program.parameters, 1);
@@ -71,6 +120,7 @@ async function createEffectNode(program: PadProgram): Promise<PadSlotNode> {
     : null;
   if (second) node.connect(second);
   const tail = second ?? node;
+  const sweep = program.lfo ? createPadLfo(node, program.lfo) : null;
   let last: Record<string, number> = {};
   let wasOn = false;
   let silentFrom = 0;
@@ -88,13 +138,14 @@ async function createEffectNode(program: PadProgram): Promise<PadSlotNode> {
       if (wasOn && !on) silentFrom = now + PAD_TAIL_SECONDS;
       const fromRest = on && !wasOn && now >= silentFrom;
       wasOn = on;
+      sweep?.set(on, values['lfo.rate'] ?? 1);
       const changed: Record<string, number> = {};
       const changedThen: Record<string, number> = {};
       for (const [key, value] of Object.entries(values)) {
         if (last[key] === value) continue;
         if (key === 'wet') setEffectWet(node, value / 100);
         else if (key === 'then.wet') { if (second) setEffectWet(second, value / 100); }
-        else if (key === 'level') continue; // the slot's loudness, the engine's; an effect's own `level` is not meant
+        else if (key === 'level' || key === 'lfo.rate') continue; // the slot's loudness, the engine's; an effect's own `level` is not meant
         else if (key.startsWith('then.')) changedThen[key.slice(5)] = value;
         else changed[key] = value;
       }
@@ -108,7 +159,7 @@ async function createEffectNode(program: PadProgram): Promise<PadSlotNode> {
       }
       if (Object.keys(changed).length > 0) applyEffectParametersDiff(node, type, changed);
     },
-    dispose() { node.dispose(); second?.dispose(); soften?.dispose(); },
+    dispose() { sweep?.dispose(); node.dispose(); second?.dispose(); soften?.dispose(); },
   };
 }
 
