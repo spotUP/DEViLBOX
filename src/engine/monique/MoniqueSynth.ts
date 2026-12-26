@@ -711,7 +711,15 @@ export class MoniqueSynthEngine implements DevilboxSynth {
     return this;
   }
 
-  // Monique is monophonic — release whatever is playing.
+  /** One key. The engine keeps its own stack of held keys and goes back to the newest one still down. */
+  releaseNote(key: string | number, time?: number): void {
+    const note = typeof key === 'string' ? noteToMidi(key) : key;
+    if (note === this._currentNote) this._currentNote = -1;
+    if (this._worklet && this.isInitialized) this._worklet.port.postMessage({ type: 'noteOff', note, time });
+    else this.pendingNotes.push({ type: 'noteOff', note });
+  }
+
+  // Release whatever is playing, every key.
   // Accepts both (time) and (note, time) signatures for compatibility with ToneEngine.
   triggerRelease(noteOrTime?: number | string, timeArg?: number): this {
     // (time) from the engine, (note, time) from ToneEngine

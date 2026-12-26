@@ -55,6 +55,7 @@ static constexpr double SLF_CAP_VOLTAGE_MAX        = 2.37;
 static constexpr double SLF_CAP_VOLTAGE_RANGE      = SLF_CAP_VOLTAGE_MAX - SLF_CAP_VOLTAGE_MIN;
 
 static constexpr double VCO_MAX_EXT_VOLTAGE        = 2.35;
+static constexpr double VCO_REST_VOLTAGE           = 2.0;   // external voltage the keys are tuned at
 static constexpr double VCO_TO_SLF_VOLTAGE_DIFF    = 0.35;
 static constexpr double VCO_CAP_VOLTAGE_MIN        = SLF_CAP_VOLTAGE_MIN;
 static constexpr double VCO_CAP_VOLTAGE_MAX        = SLF_CAP_VOLTAGE_MAX + VCO_TO_SLF_VOLTAGE_DIFF;
@@ -109,7 +110,7 @@ static constexpr double out_neg_gain[45] = {
 // Parameter IDs for the setParameter/getParameter interface
 // ============================================================================
 enum class SN76477Param {
-    VCO_FREQ = 0,           // VCO frequency in Hz (convenience)
+    VCO_TUNE = 0,           // VCO tuning against the key, in semitones
     SLF_FREQ = 1,           // SLF frequency in Hz (convenience)
     NOISE_FREQ = 2,         // Noise generator frequency in Hz (convenience)
     VCO_DUTY_CYCLE = 3,     // VCO duty cycle 0.18-1.0
@@ -121,7 +122,7 @@ enum class SN76477Param {
     NOISE_FILTER_FREQ = 9,  // Noise filter frequency in Hz (convenience)
     AMPLITUDE = 10,         // Output amplitude 0-1
     VCO_MODE = 11,          // VCO mode: 0=external voltage, 1=SLF control
-    ENABLE = 12,            // Enable: 0=enabled (active low), 1=disabled
+    ENABLE = 12,            // Inhibit pin (active low enable): 0=sounds, 1=silent whatever key is down
 
     PARAM_COUNT = 13
 };
@@ -148,7 +149,7 @@ public:
         , m_slf_res(RES_K(100))
         , m_slf_cap(CAP_N(100))
         , m_slf_cap_voltage_ext(0)
-        , m_vco_voltage(2.0)
+        , m_vco_voltage(VCO_REST_VOLTAGE)
         , m_vco_res(RES_K(100))
         , m_vco_cap(CAP_N(10))
         , m_vco_cap_voltage_ext(0)
@@ -218,6 +219,7 @@ public:
             if (!m_enable) {
                 // Falling edge: start attack phase and one-shot
                 m_attack_decay_cap_voltage = AD_CAP_VOLTAGE_MIN;
+                m_one_shot_cap_voltage = ONE_SHOT_CAP_VOLTAGE_MIN; // a one-shot cut off by the key-up starts whole again
                 m_one_shot_running_ff = 1;
             }
         }
@@ -239,7 +241,10 @@ public:
         m_envelope_mode = mode & 3;
     }
 
-    void setVCOMode(int mode) { m_vco_mode = mode & 1; }
+    void setVCOMode(int mode) {
+        m_vco_mode = mode & 1;
+        followKey(); // the resistor for a key depends on the mode
+    }
 
     void setOneShotRes(double ohms) { m_one_shot_res = ohms; }
     void setOneShotCap(double farads) { m_one_shot_cap = farads; }
@@ -265,12 +270,13 @@ public:
     /** Set VCO frequency in Hz (adjusts vco_res with current vco_cap) */
     void setVCOFreq(double hz) {
         if (hz <= 0 || m_vco_cap <= 0) return;
-        // From MAME: rate = 0.64 * 2 * VCO_CAP_VOLTAGE_RANGE / (vco_res * vco_cap)
-        // VCO oscillates between VCO_CAP_VOLTAGE_MIN and vco_cap_voltage_max
-        // min_freq = rate / (2 * VCO_CAP_VOLTAGE_RANGE)
-        // min_freq = 0.64 / (vco_res * vco_cap)
-        // vco_res = 0.64 / (freq * vco_cap)
-        m_vco_res = 0.64 / (hz * m_vco_cap);
+        // From MAME: rate = 0.64 * 2 * VCO_CAP_VOLTAGE_RANGE / (vco_res * vco_cap), freq = rate / (2 * swing)
+        // The SLF sweeps the swing up to the full range, where the frequency is lowest: hz is that lowest frequency.
+        // The external voltage turns the capacitor round earlier, so the resistor makes up for the shorter swing.
+        // Its resting value counts, not the present one: the voltage pin stays a pitch control.
+        double swing = m_vco_mode ? VCO_CAP_VOLTAGE_RANGE
+                                  : VCO_REST_VOLTAGE + VCO_TO_SLF_VOLTAGE_DIFF - VCO_CAP_VOLTAGE_MIN;
+        m_vco_res = 0.64 * VCO_CAP_VOLTAGE_RANGE / (swing * hz * m_vco_cap);
     }
 
     /** Set SLF frequency in Hz (adjusts slf_res with current slf_cap) */
@@ -348,10 +354,15 @@ public:
         m_noise_filter_res = 1.0 / (0.2902 * hz * m_noise_filter_cap);
     }
 
-    /** Set output amplitude 0-1 (adjusts amplitude_res relative to feedback_res) */
+    /** Output amplitude 0-1, multiplied with the velocity. The panel's default, 0.8, is the level the engine always had. */
     void setAmplitude(double amp) {
-        amp = clamp(amp, 0.0, 1.0);
-        m_output_gain = amp;
+        m_output_gain = clamp(amp, 0.0, 1.0) / DEFAULT_AMPLITUDE;
+    }
+
+    /** VCO tuning against the key in semitones: the key sets the frequency, so a fixed one in Hz would be lost. */
+    void setVCOTune(double semitones) {
+        m_vco_tune = clamp(semitones, -48.0, 48.0);
+        followKey();
     }
 
     // ========================================================================
@@ -362,8 +373,8 @@ public:
         if (!m_isInitialized) return;
 
         switch (static_cast<SN76477Param>(paramId)) {
-            case SN76477Param::VCO_FREQ:
-                setVCOFreq(value);
+            case SN76477Param::VCO_TUNE:
+                setVCOTune(value);
                 break;
             case SN76477Param::SLF_FREQ:
                 setSLFFreq(value);
@@ -399,7 +410,7 @@ public:
                 setVCOMode(static_cast<int>(value));
                 break;
             case SN76477Param::ENABLE:
-                setEnable(static_cast<int>(value));
+                m_inhibit = value >= 0.5f;
                 break;
             default:
                 break;
@@ -408,9 +419,8 @@ public:
 
     float getParameter(int paramId) const {
         switch (static_cast<SN76477Param>(paramId)) {
-            case SN76477Param::VCO_FREQ:
-                return (m_vco_res > 0 && m_vco_cap > 0)
-                    ? static_cast<float>(0.64 / (m_vco_res * m_vco_cap)) : 0.0f;
+            case SN76477Param::VCO_TUNE:
+                return static_cast<float>(m_vco_tune);
             case SN76477Param::SLF_FREQ: {
                 if (m_slf_res <= 0 || m_slf_cap <= 0) return 0.0f;
                 return static_cast<float>(1.0 / (1.1298 * m_slf_res * m_slf_cap));
@@ -430,11 +440,11 @@ public:
                 return (m_decay_res > 0 && m_attack_decay_cap > 0)
                     ? static_cast<float>(m_decay_res * m_attack_decay_cap) : 0.0f;
             case SN76477Param::AMPLITUDE:
-                return static_cast<float>(m_output_gain);
+                return static_cast<float>(m_output_gain * DEFAULT_AMPLITUDE);
             case SN76477Param::VCO_MODE:
                 return static_cast<float>(m_vco_mode);
             case SN76477Param::ENABLE:
-                return static_cast<float>(m_enable);
+                return m_inhibit ? 1.0f : 0.0f;
             default:
                 return 0.0f;
         }
@@ -454,12 +464,20 @@ public:
         m_velocity = velocity;
         m_note_duty = 0;
 
-        // Convert MIDI note to VCO frequency
-        double freq = 440.0 * pow(2.0, (midiNote - 69) / 12.0);
-        setVCOFreq(freq);
+        m_bend = 0;
+        followKey();
 
-        // Velocity affects output gain
-        m_output_gain = (velocity / 127.0);
+        // A new key starts the SLF from its discharged capacitor, as at power-up, so a sweep begins at the key-on
+        // (falling pitch first). The arcade boards do this with a transistor across the capacitor; the free-running
+        // SLF gave every key another part of the sweep.
+        // A mixer with the SLF in it passes sound only while the capacitor discharges: there the SLF starts at the
+        // top, or a slow one (UFO, 2 Hz) began every key with a quarter second of silence.
+        const bool slf_gates = m_mixer_mode == 1 || (m_mixer_mode >= 4 && m_mixer_mode <= 6);
+        m_slf_cap_voltage = slf_gates ? SLF_CAP_VOLTAGE_MAX : SLF_CAP_VOLTAGE_MIN;
+        m_slf_out_ff = slf_gates ? 1 : 0;
+        // A key played into a held one is a new trigger: without the rising edge the one-shot stayed finished and
+        // the second hit was silent.
+        setEnable(1);
 
         // Enable the chip (active low)
         setEnable(0);
@@ -525,18 +543,16 @@ public:
     void pitchBend(int value) {
         if (!m_isInitialized || m_current_note < 0) return;
 
-        double semitones = ((value - 8192) / 8192.0) * 2.0;
-        double freq = 440.0 * pow(2.0, (m_current_note - 69 + semitones) / 12.0);
-        setVCOFreq(freq);
+        m_bend = ((value - 8192) / 8192.0) * 2.0;
+        followKey();
     }
 
     void programChange(int program) {
-        // Could load presets - different classic arcade sounds
+        // The five first sounds. The app sends every program as knob values (chipProgramParameters.ts), these included.
         if (!m_isInitialized) return;
 
         switch (program) {
             case 0: // Space Invaders UFO
-                setVCOFreq(200);
                 setSLFFreq(2.0);
                 setMixerModeValue(6); // SLF/VCO
                 setEnvelopeModeValue(2); // Mixer only
@@ -544,15 +560,14 @@ public:
                 setAttackTime(0.01);
                 setDecayTime(0.01);
                 break;
-            case 1: // Laser shot
-                setVCOFreq(1000);
-                setSLFFreq(5.0);
+            case 1: // Laser shot: the SLF sweeps the VCO down to the key for as long as the one-shot runs
+                setSLFFreq(2.5);
                 setMixerModeValue(0); // VCO only
                 setEnvelopeModeValue(1); // One-shot
-                setVCOMode(0);
-                setOneShotTime(0.3);
+                setVCOMode(1); // SLF controls VCO
+                setOneShotTime(0.2);
                 setAttackTime(0.001);
-                setDecayTime(0.2);
+                setDecayTime(0.05);
                 break;
             case 2: // Explosion
                 setNoiseFreq(5000);
@@ -564,10 +579,9 @@ public:
                 setDecayTime(0.5);
                 break;
             case 3: // Siren
-                setVCOFreq(500);
                 setSLFFreq(1.0);
                 setMixerModeValue(0); // VCO
-                setEnvelopeModeValue(0); // VCO envelope
+                setEnvelopeModeValue(2); // Mixer only: the VCO envelope never charges with attack equal to decay
                 setVCOMode(1); // SLF controls VCO
                 setAttackTime(0.05);
                 setDecayTime(0.05);
@@ -667,25 +681,44 @@ public:
                 vco_cap_voltage_max = m_vco_voltage + VCO_TO_SLF_VOLTAGE_DIFF;
             }
 
+            // The turning point lies between two samples: the part of the step beyond it belongs to the next slope.
+            // Without it every half cycle lasts a whole number of samples and high keys go flat.
+            double vco_overshoot = 0;
             if (!m_vco_cap_voltage_ext) {
                 if (!m_vco_out_ff) {
+                    vco_overshoot = std::max(0.0, m_vco_cap_voltage + vco_cap_charging_step - vco_cap_voltage_max);
                     m_vco_cap_voltage = std::min(
                         m_vco_cap_voltage + vco_cap_charging_step,
                         vco_cap_voltage_max);
                 } else {
+                    vco_overshoot = std::max(0.0, VCO_CAP_VOLTAGE_MIN - m_vco_cap_voltage + vco_cap_discharging_step);
                     m_vco_cap_voltage = std::max(
                         m_vco_cap_voltage - vco_cap_discharging_step,
                         VCO_CAP_VOLTAGE_MIN);
                 }
             }
 
+            // Share of this sample the VCO output is high: an edge between two samples would alias as a hard step
+            double vco_high = m_vco_out_ff;
             if (m_vco_cap_voltage >= vco_cap_voltage_max) {
+                vco_high = 1;
                 if (!m_vco_out_ff) {
                     // Positive edge
                     m_vco_alt_pos_edge_ff = !m_vco_alt_pos_edge_ff;
+                    if (vco_cap_charging_step > 0) {
+                        vco_high = std::min(1.0, vco_overshoot / vco_cap_charging_step);
+                        m_vco_cap_voltage = std::max(VCO_CAP_VOLTAGE_MIN,
+                            vco_cap_voltage_max - vco_overshoot * vco_cap_discharging_step / vco_cap_charging_step);
+                    }
                 }
                 m_vco_out_ff = 1;
             } else if (m_vco_cap_voltage <= VCO_CAP_VOLTAGE_MIN) {
+                vco_high = 0;
+                if (m_vco_out_ff && vco_cap_discharging_step > 0) {
+                    vco_high = std::max(0.0, 1.0 - vco_overshoot / vco_cap_discharging_step);
+                    m_vco_cap_voltage = std::min(vco_cap_voltage_max,
+                        VCO_CAP_VOLTAGE_MIN + vco_overshoot * vco_cap_charging_step / vco_cap_discharging_step);
+                }
                 m_vco_out_ff = 0;
             }
 
@@ -756,16 +789,16 @@ public:
 
             // --- Mixer and output ---
             double voltage_out;
-            if (!m_enable && (m_vco_cap_voltage <= VCO_CAP_VOLTAGE_MAX)) {
-                uint32_t out;
+            if (!m_enable && !m_inhibit && (m_vco_cap_voltage <= VCO_CAP_VOLTAGE_MAX)) {
+                double out; // 0 = low, 1 = high
                 switch (m_mixer_mode) {
-                    case 0: out = m_vco_out_ff; break;
+                    case 0: out = vco_high; break;
                     case 1: out = m_slf_out_ff; break;
                     case 2: out = m_filtered_noise_bit_ff; break;
-                    case 3: out = m_vco_out_ff & m_filtered_noise_bit_ff; break;
+                    case 3: out = vco_high * m_filtered_noise_bit_ff; break;
                     case 4: out = m_slf_out_ff & m_filtered_noise_bit_ff; break;
-                    case 5: out = m_vco_out_ff & m_slf_out_ff & m_filtered_noise_bit_ff; break;
-                    case 6: out = m_vco_out_ff & m_slf_out_ff; break;
+                    case 5: out = vco_high * (m_slf_out_ff & m_filtered_noise_bit_ff); break;
+                    case 6: out = vco_high * m_slf_out_ff; break;
                     case 7:
                     default: out = 0; break;
                 }
@@ -774,15 +807,11 @@ public:
                 int ad_index = static_cast<int>(m_attack_decay_cap_voltage * 10.0);
                 ad_index = std::max(0, std::min(ad_index, 44));
 
-                if (out) {
-                    voltage_out = OUT_CENTER_LEVEL_VOLTAGE +
-                        center_to_peak_voltage_out * out_pos_gain[ad_index];
-                    voltage_out = std::min(voltage_out, OUT_HIGH_CLIP_THRESHOLD);
-                } else {
-                    voltage_out = OUT_CENTER_LEVEL_VOLTAGE +
-                        center_to_peak_voltage_out * out_neg_gain[ad_index];
-                    voltage_out = std::max(voltage_out, OUT_LOW_CLIP_THRESHOLD);
-                }
+                double high = std::min(OUT_CENTER_LEVEL_VOLTAGE + center_to_peak_voltage_out * out_pos_gain[ad_index],
+                                       OUT_HIGH_CLIP_THRESHOLD);
+                double low = std::max(OUT_CENTER_LEVEL_VOLTAGE + center_to_peak_voltage_out * out_neg_gain[ad_index],
+                                      OUT_LOW_CLIP_THRESHOLD);
+                voltage_out = high * out + low * (1.0 - out);
             } else {
                 // Disabled
                 voltage_out = OUT_CENTER_LEVEL_VOLTAGE;
@@ -793,20 +822,10 @@ public:
                            (OUT_CENTER_LEVEL_VOLTAGE - OUT_LOW_CLIP_THRESHOLD)) - 1.0;
 
             // Apply output gain
-            sample *= m_output_gain;
+            sample *= m_output_gain * (m_velocity / 127.0);
 
             // Clamp
             sample = clamp(sample, -1.0, 1.0);
-
-            // Debug logging (first 10 samples after noteOn)
-            static int debug_counter = 0;
-            if (debug_counter < 10 && m_current_note >= 0) {
-                printf("SN76477: enable=%d vco_cap_v=%.3f vco_out=%d ad_cap_v=%.3f sample=%.3f\n",
-                       m_enable, m_vco_cap_voltage, m_vco_out_ff,
-                       m_attack_decay_cap_voltage, sample);
-                debug_counter++;
-            }
-            if (m_current_note < 0) debug_counter = 0;
 
             float out = static_cast<float>(sample);
             outputL[i] = out;
@@ -822,6 +841,17 @@ public:
     }
 
 private:
+    static constexpr double DEFAULT_AMPLITUDE = 0.8;
+    double m_vco_tune = 0;
+    double m_bend = 0;
+    bool m_inhibit = false;
+
+    /** VCO frequency of the sounding key with its tuning and bend */
+    void followKey() {
+        if (m_current_note < 0) return;
+        setVCOFreq(440.0 * pow(2.0, (m_current_note - 69 + m_vco_tune + m_bend) / 12.0));
+    }
+
     // ========================================================================
     // Compute functions - derived from real hardware measurements (from MAME)
     // ========================================================================

@@ -45,7 +45,7 @@ export const DB303_PHONE_TABS: ReadonlyArray<{ id: TB303Tab; label: string }> = 
 export function db303PhoneControls(p: DB303Panel, props: DB303PanelProps): Record<DB303PhoneSection, DB303PhoneControl[]> {
   const { config } = p;
   const df = config.devilFish;
-  const { isBuzz3o3 = false, onChange, resonanceDefault = 0, waveformSwitch, title, presetMenu } = props;
+  const { isBuzz3o3 = false, onChange, resonanceDefault = 0, waveformSwitch, title, presetMenu, hidePresets } = props;
   /** A 0..1 knob whose enable key is also its MIDI parameter. */
   const knob = (label: string, key: string | undefined, value: number, def: number | undefined, set: (v: number) => void,
     fmt: (v: number) => string = pct, extra: { param?: string; min?: number; max?: number; step?: number; bipolar?: boolean } = {}): KnobControl =>
@@ -61,7 +61,7 @@ export function db303PhoneControls(p: DB303Panel, props: DB303PanelProps): Recor
   return {
     header: [
       ...(title ? [] : [{ kind: 'select', label: 'Engine', value: config.engineType ?? 'db303', options: [{ value: 'db303', label: 'DB-303' }, { value: 'jc303', label: 'JC-303' }], set: (v: string) => onChange({ engineType: v as 'jc303' | 'db303' }) } satisfies DB303PhoneControl]),
-      { kind: 'select', label: 'Preset', value: presetMenu?.value ?? p.shownPreset, options: presetMenu?.options ?? p.presetOptions, placeholder: 'Load Preset...', set: p.selectPreset, never: true },
+      ...(hidePresets ? [] : [{ kind: 'select', label: 'Preset', value: presetMenu?.value ?? p.shownPreset, options: presetMenu?.options ?? p.presetOptions, placeholder: 'Load Preset...', set: p.selectPreset, never: true } satisfies DB303PhoneControl]),
     ],
     classic: [
       knob('Cutoff', 'cutoff', config.filter.cutoff, 0.5, (v) => p.updateFilter('cutoff', v), (v) => Math.round(df?.extendedCutoff ? wideCutoffHz(v) : CUTOFF_MIN * Math.pow(CUTOFF_MAX / CUTOFF_MIN, v)) + ' Hz'),

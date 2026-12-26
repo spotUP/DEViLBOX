@@ -93,11 +93,6 @@ export class TMS36XXSynth extends MAMEBaseSynth {
     });
   }
 
-  protected writeKeyOff(time?: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({ type: 'noteOff', note: this.currentNote, time });
-  }
-
   // ===========================================================================
   // TMS36XX-Specific Methods
   // ===========================================================================

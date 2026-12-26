@@ -584,7 +584,7 @@ export const SAMPLE_PACK_PRESETS: InstrumentPreset['config'][] = [
     name: 'Wavetable Bell',
     type: 'synth',
     synthType: 'Wavetable',
-    volume: -12,
+    volume: -13.1,
     pan: 0,
     effects: [],
     wavetable: {
@@ -603,7 +603,7 @@ export const SAMPLE_PACK_PRESETS: InstrumentPreset['config'][] = [
     name: 'Wavetable Brass',
     type: 'synth',
     synthType: 'Wavetable',
-    volume: -7,
+    volume: -13.7,
     pan: 0,
     effects: [],
     wavetable: {
@@ -622,7 +622,7 @@ export const SAMPLE_PACK_PRESETS: InstrumentPreset['config'][] = [
     name: 'Wavetable Choir',
     type: 'synth',
     synthType: 'Wavetable',
-    volume: -10,
+    volume: -16.6,
     pan: 0,
     effects: [],
     wavetable: {
@@ -641,7 +641,7 @@ export const SAMPLE_PACK_PRESETS: InstrumentPreset['config'][] = [
     name: 'Wavetable Heavy Bass',
     type: 'synth',
     synthType: 'Wavetable',
-    volume: -8,
+    volume: -13.2,
     pan: 0,
     effects: [],
     wavetable: {

@@ -550,8 +550,9 @@ export class SunVoxEngine extends WASMSingletonBase {
     this.sendMessage({ type: 'noteOn', handle, moduleId, note, vel, time });
   }
 
-  noteOff(handle: number, moduleId: number, time?: number): void {
-    this.sendMessage({ type: 'noteOff', handle, moduleId, time });
+  /** `note` as given to noteOn ends that key; without it every key of the module ends. */
+  noteOff(handle: number, moduleId: number, time?: number, note?: number): void {
+    this.sendMessage({ type: 'noteOff', handle, moduleId, time, note });
   }
 
   setControl(handle: number, moduleId: number, ctlId: number, value: number): void {

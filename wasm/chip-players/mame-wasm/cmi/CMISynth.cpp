@@ -591,6 +591,7 @@ struct CMI01A {
     // Sample mode: when true, plays full wave_ram linearly instead of CMI page mode
     bool   sample_mode;
     int    sample_length;  // actual loaded sample length (up to WAVE_RAM_SIZE)
+    int    sample_loop_start = 0;  // the loop runs from here to the end; before it the sample plays once
 
     // For MIDI control
     int  midi_note;
@@ -1036,7 +1037,7 @@ struct CMI01A {
             current_sample = wave_ram[(int)sample_phase & 0x3FFF];
             sample_phase += sample_inc;
             if (sample_phase >= (double)sample_length) {
-                sample_phase -= (double)sample_length;  // loop
+                sample_phase -= (double)(sample_length - sample_loop_start);  // loop
             }
         } else {
             // CMI hardware page-stepping mode
@@ -1288,6 +1289,7 @@ public:
         memcpy(m_voices[voiceIndex].wave_ram, data, copySize);
         m_voices[voiceIndex].sample_mode = (copySize > 256);
         m_voices[voiceIndex].sample_length = copySize;
+        m_voices[voiceIndex].sample_loop_start = 0;
         playLoadedPage();
     }
 
@@ -1299,8 +1301,15 @@ public:
             memcpy(m_voices[i].wave_ram, data, copySize);
             m_voices[i].sample_mode = isSample;
             m_voices[i].sample_length = copySize;
+            m_voices[i].sample_loop_start = 0;
         }
         playLoadedPage();
+    }
+
+    /** Where the loop of the loaded sample starts, in samples: the part before it plays once (attack), the rest repeats. */
+    void setSampleLoopStart(int start) {
+        for (int i = 0; i < MAX_POLY; i++)
+            m_voices[i].sample_loop_start = std::max(0, std::min(m_voices[i].sample_length - 1, start));
     }
 
     void process(uintptr_t outputLPtr, uintptr_t outputRPtr, int numSamples) {
@@ -1350,10 +1359,8 @@ public:
             }
         }
 
-        for (int s = 0; s < numSamples; s++) {
-            outL[s] = std::max(-1.0f, std::min(1.0f, outL[s]));
-            outR[s] = std::max(-1.0f, std::min(1.0f, outR[s]));
-        }
+        // No limit on the mix: every voice is its own channel card and the mixer only adds them. One voice reaches
+        // 0.6 to 0.8 of full scale, so a limit at 1 turned every chord into a clipped buzz.
     }
 
     void writeRegister(int offset, int value) {}
@@ -1464,6 +1471,7 @@ EMSCRIPTEN_BINDINGS(CMISynth) {
         .function("setParameter", &CMISynth::setParameter)
         .function("loadSample", &CMISynth::loadSample)
         .function("loadSampleAll", &CMISynth::loadSampleAll)
+        .function("setSampleLoopStart", &CMISynth::setSampleLoopStart)
         .function("process", &CMISynth::process)
         .function("writeRegister", &CMISynth::writeRegister)
         .function("pitchBend", &CMISynth::pitchBend)

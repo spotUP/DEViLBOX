@@ -146,8 +146,9 @@ export class TR707Synth extends MAMEBaseSynth {
     });
   }
 
-  protected writeKeyOff(time?: number): void {
+  protected writeKeyOff(time: number | undefined, note: number): void {
     if (!this.workletNode || this._disposed) return;
+    if (note !== this.currentNote) return; // the chip damps all drums at once: only the newest key does that
     this.workletNode.port.postMessage({ type: 'allNotesOff', time, release: true });
   }
 

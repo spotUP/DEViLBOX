@@ -13,6 +13,7 @@
 import React, { useState, useCallback, useRef } from 'react';
 import { useColumnBalance } from '@/hooks/useColumnBalance';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
+import { rebuildStoredEffects } from '../presets/rebuildStoredEffects';
 import { EditorHeader, EditorWithMacros, type VizMode } from '../shared/EditorHeader';
 import { SYNTH_REGISTRY } from '@engine/vstbridge/synth-registry';
 import { useInstrumentStore } from '@stores';
@@ -30,7 +31,10 @@ import { HardwareUIWrapper, hasHardwareUI, hardwareUIIsDefault } from '../hardwa
 import { SynthTypeDispatcher, type EditorMode } from './SynthTypeDispatcher';
 import { getInstrumentLayout, getSynthLayout } from '@/constants/synthLayouts';
 
-import { Toggle } from '@components/controls/Toggle';
+import { HardwareUIToggle } from './HardwareUIToggle';
+import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
+import { instrumentTouchLayout } from '../mobile/instrumentTouchLayout';
+import { PhoneSectionTabs } from '../mobile/PhoneSectionTabs';
 // ============================================================================
 // SYNTH TYPE CATEGORIZATION HELPERS
 // ============================================================================
@@ -203,9 +207,8 @@ export function getEditorMode(
   if (synthType === 'Elements') return 'elements';
   if (synthType === 'Rings') return 'rings';
   if (synthType === 'Lace') return 'lace';
-  if (synthType === 'Tulle') return 'tulle';
-  if (synthType === 'GsfSynth') return 'wasm-info';
   if (synthType === 'VibeHost') return 'vibeHost';
+  if (synthType === 'Tulle') return 'tulle';
   if (synthType === 'Bass303') return 'bass303';
   if (synthType === 'DfdAcid') return 'dfdAcid';
   if (synthType === 'MiniTone303') return 'miniTone303';
@@ -284,6 +287,7 @@ export function getEditorMode(
   if (synthType === 'AsapSynth') return 'wasm-info';
   if (synthType === 'KlysSynth') return 'klystrack';
   if (synthType === 'QsfSynth') return 'wasm-info';
+  if (synthType === 'GsfSynth') return 'wasm-info';
   if (synthType === 'UADESynth') return 'wasm-info';
   // UADEEditableSynth already has chip-RAM editing via UADE — falls through to existing handler
   if (synthType === 'PreTrackerSynth') return 'pretracker';
@@ -350,10 +354,15 @@ interface UnifiedInstrumentEditorProps {
 export const UnifiedInstrumentEditor: React.FC<UnifiedInstrumentEditorProps> = (props) => {
   const rootRef = useRef<HTMLDivElement>(null);
   useColumnBalance(rootRef);
+  // Phone: one section per tab. Tablet: two columns. Desktop: nothing added (instrumentTouchLayout.ts).
+  const touch = instrumentTouchLayout(useResponsiveSafe());
   return (
-    <div ref={rootRef} className="contents">
+    <div ref={rootRef} className={touch.touch ? `contents ${touch.className}` : 'contents'}>
       <EditorWithMacros instrument={props.instrument}>
-        <UnifiedInstrumentEditorBody {...props} />
+        <PhoneSectionTabs enabled={touch.sections === 'tabs'}>
+          {/* The view (hardware or simple) belongs to one instrument: without the key it stayed on for the next one. */}
+          <UnifiedInstrumentEditorBody key={`${props.instrument.id}:${props.instrument.synthType}`} {...props} />
+        </PhoneSectionTabs>
       </EditorWithMacros>
     </div>
   );
@@ -378,7 +387,9 @@ const UnifiedInstrumentEditorBody: React.FC<UnifiedInstrumentEditorProps> = ({
 
   const handleChange = useCallback((updates: Partial<InstrumentConfig>) => {
     onChange(updates);
-  }, [onChange]);
+    // Every header preset dropdown ends here; the store alone does not put a preset's effects in the audio graph.
+    if (updates.effects) void rebuildStoredEffects(instrument.id);
+  }, [onChange, instrument.id]);
 
   const isBaked = !!instrument.metadata?.preservedSynth;
 
@@ -469,17 +480,7 @@ const UnifiedInstrumentEditorBody: React.FC<UnifiedInstrumentEditorProps> = ({
         isBaking={isBaking}
         customHeaderControls={
           hasHardwareGeneric ? (
-            <span className="flex items-center gap-1.5 text-[11px] text-text-secondary">
-              <Toggle
-                label="Hardware UI"
-                hideLabel
-                size="sm"
-                value={uiMode === 'hardware'}
-                onChange={(on) => setUIMode(on ? 'hardware' : 'simple')}
-                title={uiMode === 'hardware' ? 'Switch to Simple Controls' : 'Switch to Hardware UI'}
-              />
-              Hardware UI
-            </span>
+            <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
           ) : undefined
         }
       />

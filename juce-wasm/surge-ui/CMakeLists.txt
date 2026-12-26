@@ -91,7 +91,50 @@ set(JUCE_OSC_SRC "${CMAKE_CURRENT_SOURCE_DIR}/build_juce_osc.cpp")
 # ═══════════════════════════════════════════════════════════════════════════════
 # WASM bridge + stubs
 # ═══════════════════════════════════════════════════════════════════════════════
+# The patch search fills its database from a thread, which this build has not. A copy of the source does that work when
+# Surge asks how much is left; it is linked in place of the one in libsurge-common.a.
+set(PATCH_DB "${SURGE_COMMON_SRC}/PatchDB.cpp")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PATCH_DB}")
+file(READ "${PATCH_DB}" PATCH_DB_TEXT)
+function(replace_in_patch_db from to)
+    string(FIND "${PATCH_DB_TEXT}" "${from}" at)
+    if(at EQUAL -1)
+        message(FATAL_ERROR "PatchDB.cpp changed, not found: ${from}")
+    endif()
+    string(REPLACE "${from}" "${to}" text "${PATCH_DB_TEXT}")
+    set(PATCH_DB_TEXT "${text}" PARENT_SCOPE)
+endfunction()
+replace_in_patch_db("qThread = std::thread([this]() { this->loadQueueFunction(); });" "")
+replace_in_patch_db("while (!waiting)" "loadQueueFunction(); while (false)")
+replace_in_patch_db("qCV.wait(lk);" "return;")
+replace_in_patch_db("qThread.join();" "")
+replace_in_patch_db("int PatchDB::numberOfJobsOutstanding()\n{" "int PatchDB::numberOfJobsOutstanding()\n{\n    worker->loadQueueFunction();")
+file(CONFIGURE OUTPUT PatchDBWithoutThread.cpp CONTENT "@PATCH_DB_TEXT@" @ONLY)
+# The search starts a new database and refuses half-typed words by exceptions, which end a module built without them.
+set(PATCH_SEARCH_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/PatchDBWithoutThread.cpp ${SURGE_COMMON_SRC}/PatchDBQueryParser.cpp)
+set_source_files_properties(${PATCH_SEARCH_SOURCES} PROPERTIES COMPILE_OPTIONS -fexceptions)
+
+# Without Lua a formula modulator leaves its number of outputs unset, and drawing it runs past the end of them: the
+# page hangs on the 14 factory patches that have one. This copy gives one output of 0.
+set(FORMULA "${SURGE_COMMON_SRC}/dsp/modulators/FormulaModulationHelper.cpp")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${FORMULA}")
+file(READ "${FORMULA}" FORMULA_TEXT)
+set(FORMULA_START "    s->activeoutputs = 1;\n    memset(output, 0, max_formula_outputs * sizeof(float));\n")
+string(FIND "${FORMULA_TEXT}" "#if HAS_LUA\n${FORMULA_START}" at)
+if(at EQUAL -1)
+    message(FATAL_ERROR "FormulaModulationHelper.cpp changed: valueAt")
+endif()
+string(REPLACE "#if HAS_LUA\n${FORMULA_START}" "${FORMULA_START}#if HAS_LUA\n" FORMULA_TEXT "${FORMULA_TEXT}")
+file(CONFIGURE OUTPUT FormulaWithoutLua.cpp CONTENT "@FORMULA_TEXT@" @ONLY)
+
+# Linked in place of the one in libsurge-common.a
+include("${CMAKE_CURRENT_SOURCE_DIR}/../common/SurgeSpringReverb.cmake")
+surge_small_spring_reverb("${SURGE_COMMON_SRC}")
+
 set(BRIDGE_SOURCES
+    ${SURGE_COMMON_SRC}/dsp/effects/chowdsp/spring_reverb/SpringReverbProc.cpp
+    ${PATCH_SEARCH_SOURCES}
+    ${CMAKE_CURRENT_BINARY_DIR}/FormulaWithoutLua.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/SurgeUIBridge.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/SurgeStubs.cpp
     ${JUCE_OSC_SRC}
@@ -135,6 +178,9 @@ target_include_directories(SurgeUI PRIVATE
     ${SURGE_BUILD}/src/surge-xt/juce_binarydata_surge-xt-binary/JuceLibraryCode
     ${SURGE_BUILD}/src/common/juce_binarydata_surge-common-binary/JuceLibraryCode
 
+    # Generated Lua sources header (FormulaWithoutLua.cpp includes it)
+    ${SURGE_BUILD}/src/lua/include
+
     # Generated version header
     ${SURGE_BUILD}/geninclude
 
@@ -153,6 +199,7 @@ target_include_directories(SurgeUI PRIVATE
     ${SURGE_LIBS}/tuning-library/include
     ${SURGE_LIBS}/simde
     ${SURGE_LIBS}/fmt/include
+    ${SURGE_LIBS}/airwindows/include
     ${SURGE_LIBS}/airwindows/src
     ${SURGE_LIBS}/pffft
     ${SURGE_LIBS}/eurorack
@@ -276,11 +323,17 @@ set(EXPORTED_FUNCTIONS
     _surge_ui_init
     _surge_ui_init_scaled
     _surge_ui_tick
+    _surge_ui_set_skin
+    _surge_ui_set_patches
     _surge_ui_get_fb
     _surge_ui_get_width
     _surge_ui_get_height
     _surge_ui_on_mouse_down
     _surge_ui_on_mouse_up
+    _surge_ui_on_key
+    _surge_ui_wants_keys
+    _surge_ui_take_patch
+    _surge_ui_patch_data
     _surge_ui_on_mouse_move
     _surge_ui_on_mouse_wheel
     _surge_ui_set_param
@@ -305,6 +358,7 @@ set(EXPORTED_RUNTIME_METHODS
     setValue
     UTF8ToString
     HEAPU8
+    FS
 )
 
 list(JOIN EXPORTED_RUNTIME_METHODS "," EXPORTED_RUNTIME_STR)
@@ -316,10 +370,11 @@ set_target_properties(SurgeUI PROPERTIES
 )
 
 target_link_options(SurgeUI PRIVATE
+    -fexceptions # PATCH_SEARCH_SOURCES catch
     -sWASM=1
     -sALLOW_MEMORY_GROWTH=1
     -sINITIAL_MEMORY=67108864
-    -sMAXIMUM_MEMORY=268435456
+    -sMAXIMUM_MEMORY=1073741824 # sixteen spring reverbs need about 500 MB; the heap grows only as far as it is used
     -sSTACK_SIZE=1048576
     -sEXPORTED_FUNCTIONS=[${EXPORTED_FUNCTIONS_STR}]
     -sEXPORTED_RUNTIME_METHODS=[${EXPORTED_RUNTIME_STR}]

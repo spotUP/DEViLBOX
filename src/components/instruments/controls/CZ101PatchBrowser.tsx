@@ -90,7 +90,7 @@ export function useCz101Patches(
   return { program, ownPatch, userPatches, activeUser, current, dragOver, setDragOver, chooseFactory, chooseUser, onPatchLoaded, onDrop, removePatch: removeCz101Patch };
 }
 
-/** The Factory and User patch picker with the SysEx load button, in the design-system look (the Simple UI). */
+/** The User patches with the SysEx load button, in the design-system look (the Simple UI). The factory bank is in the preset dropdown. */
 export const CZ101PatchBrowser: React.FC<{
   parameters: Record<string, number>;
   onParamChange: (key: string, value: number) => void;
@@ -108,16 +108,6 @@ export const CZ101PatchBrowser: React.FC<{
       onDrop={p.onDrop}
       className={`flex flex-col gap-3 rounded border bg-dark-bgSecondary p-3 ${p.dragOver ? 'border-accent-primary bg-accent-primary/10' : 'border-dark-border'}`}
     >
-      <section className="flex flex-col gap-1">
-        <div className="text-[10px] font-mono uppercase tracking-widest text-text-secondary">Factory</div>
-        <div className={grid}>
-          {CZ101_PRESET_BANK.map((entry, index) => (
-            <Button key={entry.patch.name} size="sm" className={cell} variant={!p.ownPatch && index === p.program ? 'primary' : 'default'} onClick={() => p.chooseFactory(index)}>
-              {entry.patch.name}
-            </Button>
-          ))}
-        </div>
-      </section>
       <section className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
           <div className="text-[10px] font-mono uppercase tracking-widest text-text-secondary">User</div>

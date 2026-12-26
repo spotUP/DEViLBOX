@@ -28,10 +28,11 @@ import { storedKnob } from '@engine/modulation/modulationState';
 import { modulationTargets } from '@/hooks/useInstrumentModulators';
 import { applySynthTypeDefaults } from '@stores/instrument/synthTypeDefaults';
 import { buildInstrumentConfig, useInstrumentStore } from '@stores/useInstrumentStore';
+import { useUIStore } from '@stores/useUIStore';
 import type { SynthType } from '@typedefs/instrument';
 
 const stored = () => useInstrumentStore.getState().instruments[0];
-beforeEach(() => { vi.stubGlobal('fetch', () => new Promise(() => {})); vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }); useModulationAssign.setState({ assigning: null, shown: {} }); });
+beforeEach(() => { vi.stubGlobal('fetch', () => new Promise(() => {})); vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }); useModulationAssign.setState({ assigning: null, shown: {} }); useUIStore.getState().setModulationPanelOpen(true); });
 afterEach(() => { cleanup(); dials.clear(); vi.unstubAllGlobals(); });
 const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 
@@ -61,6 +62,9 @@ it.each(TYPES)('Assign marks every knob of %s that turns an assignable value', {
   const targets = modulationTargets(stored());
   const Editor = () => <UnifiedInstrumentEditor instrument={useInstrumentStore((s) => s.instruments[0])} onChange={(u) => useInstrumentStore.getState().updateInstrument(stored().id, u)} />;
   await act(async () => { render(<Editor />); });
+  // A drawn front panel that opens by default holds faders of its own: this test turns the knob view.
+  const toKnobs = document.querySelector('[title="Switch to Simple Controls"]');
+  if (toKnobs) fireEvent.click(toKnobs.querySelector('button') ?? toKnobs);
   const isMacro = (d: { props: Dial }) => !!d.props.paramKey?.startsWith('macro.');
   await vi.waitFor(() => { expect([...dials.values()].some((d) => !isMacro(d))).toBe(true); }, { timeout: 20_000 });
   await wait(100);

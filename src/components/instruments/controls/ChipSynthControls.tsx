@@ -2,7 +2,8 @@
  * ChipSynthControls - Data-driven control renderer for MAME chip synthesizer parameters.
  *
  * Reads parameter metadata from chipParameters.ts and renders appropriate controls
- * (knobs, selects, toggles) grouped by section. Supports operator tabs for FM synths.
+ * (knobs, selects, toggles) grouped by section. A chip without a drawn front panel shows its
+ * settings on the chip panel (MAMEGenericHardware), with the ROM and speech sections around it.
  */
 
 import { withAlpha } from '@components/ui/controlColor';
@@ -18,6 +19,7 @@ import { IMPORTED_RECORDING_WORDS } from '@generated/tms5220Recordings';
 import type { SynthType } from '@typedefs/instrument';
 import type JSZipType from 'jszip';
 import { VowelEditor } from './VowelEditor';
+import { MAMEGenericHardware, MAME_GENERIC_TYPES } from '../hardware/MAMEGenericHardware';
 import { Ps1SpuPlots } from '../curves/Ps1SpuPlots';
 import { FzPcmPlots } from '../curves/FzPcmPlots';
 import { RolandGpPlots } from '../curves/RolandGpPlots';
@@ -100,7 +102,7 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
 }) => {
   const chipDef = useMemo(() => getChipSynthDef(synthType), [synthType]);
   const { accent: accentColor, knob: knobColor } = useInstrumentColors(chipDef?.color ?? '#ffcc33');
-  const [activeOpTab, setActiveOpTab] = useState(0); // 0 = Global, 1-N = Operators
+  const onChipPanel = MAME_GENERIC_TYPES.includes(synthType);
   // ROMs load asynchronously after this component first renders. Without subscribing,
   // the ROM Speech list keeps the static labels from chipParameters.ts instead of the
   // names actually parsed out of the ROM.
@@ -141,11 +143,14 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
     if (!chipDef) return {};
     const groups: Record<string, ChipParameterDef[]> = {};
     for (const param of chipDef.parameters) {
+      // The voices of the Roland SA pianos are in the preset dropdown
+      if (synthType === 'MAMERSA' && param.key === 'preset') continue;
+      if (onChipPanel && param.type !== 'text' && param.type !== 'vowelEditor') continue;
       if (!groups[param.group]) groups[param.group] = [];
       groups[param.group].push(param);
     }
     return groups;
-  }, [chipDef]);
+  }, [chipDef, synthType, onChipPanel]);
 
   const formatValue = useCallback((param: ChipParameterDef, value: number): string => {
     if (param.formatValue === 'percent') return `${Math.round(value * 100)}%`;
@@ -208,8 +213,8 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
   const mutedColor = 'var(--color-text-muted)';
   const panelBorder = 'rgba(255,255,255,0.08)';
 
-  const renderParam = (param: ChipParameterDef, keyPrefix = '') => {
-    const paramKey = keyPrefix ? `${keyPrefix}${param.key}` : param.key;
+  const renderParam = (param: ChipParameterDef) => {
+    const paramKey = param.key;
     const currentValue = parameters[paramKey] ?? param.default;
 
     if (param.type === 'toggle') {
@@ -365,7 +370,7 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
     );
   };
 
-  const renderGroup = (groupName: string, params: ChipParameterDef[], keyPrefix = '') => (
+  const renderGroup = (groupName: string, params: ChipParameterDef[]) => (
     <div key={groupName} style={{
       background: bgColor,
       border: `1px solid ${panelBorder}`,
@@ -374,10 +379,8 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
       marginBottom: 8,
     }}>
       <div style={{
-        fontSize: 10, fontWeight: 600,
+        fontSize: 11, fontWeight: 500,
         color: accentColor,
-        textTransform: 'uppercase',
-        letterSpacing: '0.05em',
         marginBottom: 8,
       }}>
         {groupName}
@@ -389,26 +392,25 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
         justifyContent: 'flex-start',
         alignItems: 'flex-end',
       }}>
-        {params.map(p => renderParam(p, keyPrefix))}
+        {params.map(p => renderParam(p))}
       </div>
     </div>
   );
 
-  // Operator tabs for FM synths (e.g. YMOPQ)
-  const hasOperators = chipDef.operatorCount != null && chipDef.operatorCount > 0 && chipDef.operatorParams;
-
   return (
     <ScrollLockContainer>
       <div style={{ padding: '8px 0' }}>
-      {/* Header */}
+      {/* Header (the chip panel has its own) */}
+      {!onChipPanel && (
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-        <span style={{ fontSize: 14, fontWeight: 700, color: accentColor }}>
+        <span style={{ fontSize: 14, fontWeight: 500, color: accentColor }}>
           {chipDef.name}
         </span>
         <span style={{ fontSize: 11, color: mutedColor }}>
           {chipDef.subtitle}
         </span>
       </div>
+      )}
 
       {synthType === 'MAMEPS1SPU' && <Ps1SpuPlots parameters={parameters} />}
       {synthType === 'MAMEFZPCM' && <FzPcmPlots parameters={parameters} />}
@@ -491,8 +493,8 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
         </div>
       )}
 
-      {/* Chip Presets */}
-      {chipDef.presetCount > 0 && (
+      {/* Phonemes for sung notes. The voices and every other chip's programs are in the preset dropdown. */}
+      {synthType === 'MAMETMS5220' && (
         <div style={{
           background: bgColor,
           border: `1px solid ${panelBorder}`,
@@ -507,12 +509,10 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
             letterSpacing: '0.05em',
             marginBottom: 2,
           }}>
-            Chip Presets
+            Sung Phonemes
           </div>
           <div style={{ fontSize: 9, color: mutedColor, marginBottom: 8 }}>
-            {synthType === 'MAMETMS5220'
-              ? 'Phoneme formants for sung notes — hold a key, then click. Clicking also previews the phoneme.'
-              : 'Select a preset, then trigger a note to hear it.'}
+            Hold a key, then click a phoneme. Clicking also previews it.
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
             {Array.from({ length: chipDef.presetCount }, (_, i) => (
@@ -520,9 +520,8 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
                 key={i}
                 onClick={() => {
                   onLoadPreset(i);
-                  // TMS5220 presets are phonemes: audition them through the
-                  // speech path so clicking always answers audibly.
-                  if (synthType === 'MAMETMS5220' && TMS5220_PRESET_PHONEMES[i] && onSpeak) {
+                  // Audition through the speech path, so clicking always answers audibly.
+                  if (TMS5220_PRESET_PHONEMES[i] && onSpeak) {
                     onSpeak(TMS5220_PRESET_PHONEMES[i]);
                   }
                 }} style={{ padding: '4px 10px', borderRadius: 4, fontSize: 11, transition: 'all 0.15s' }}
@@ -534,42 +533,13 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
         </div>
       )}
 
-      {/* Operator tabs for FM synths */}
-      {hasOperators && (
-        <div style={{ display: 'flex', gap: 2, marginBottom: 8 }}>
-          <Button variant="default" size="sm" role="tab" aria-selected={activeOpTab === 0} className={`border-b-2 ${activeOpTab === 0 ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}
-            onClick={() => setActiveOpTab(0)} style={{ padding: '4px 12px', borderRadius: '6px 6px 0 0', fontSize: 11 }}
-          >
-            Global
-          </Button>
-          {Array.from({ length: chipDef.operatorCount! }, (_, i) => (
-            <Button variant="default" size="sm" role="tab" aria-selected={activeOpTab === i + 1} className={`border-b-2 ${activeOpTab === i + 1 ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}
-              key={i + 1}
-              onClick={() => setActiveOpTab(i + 1)} style={{ padding: '4px 12px', borderRadius: '6px 6px 0 0', fontSize: 11 }}
-            >
-              Op {i + 1}
-            </Button>
-          ))}
+      {onChipPanel && (
+        <div className="mb-2">
+          <MAMEGenericHardware synthType={synthType} parameters={parameters as Record<string, number>} onParamChange={onParamChange} />
         </div>
       )}
 
-      {/* Global parameters (always shown, or only when activeOpTab===0 for FM) */}
-      {(!hasOperators || activeOpTab === 0) && (
-        Object.entries(grouped).map(([group, params]) => renderGroup(group, params))
-      )}
-
-      {/* Operator parameters */}
-      {hasOperators && activeOpTab > 0 && chipDef.operatorParams && (() => {
-        const opParams = chipDef.operatorParams!;
-        const opGroups: Record<string, ChipParameterDef[]> = {};
-        for (const p of opParams) {
-          if (!opGroups[p.group]) opGroups[p.group] = [];
-          opGroups[p.group].push(p);
-        }
-        return Object.entries(opGroups).map(([group, params]) =>
-          renderGroup(group, params, `op${activeOpTab}_`)
-        );
-      })()}
+      {Object.entries(grouped).map(([group, params]) => renderGroup(group, params))}
       </div>
     </ScrollLockContainer>
   );

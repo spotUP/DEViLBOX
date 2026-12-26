@@ -340,7 +340,15 @@ export class RaffoSynthEngine implements DevilboxSynth {
     return this;
   }
 
-  // RaffoSynth is monophonic (Minimoog clone) — always release current note
+  /** One key up. The synth has one voice and keeps the held keys itself: it goes back to the newest one still down. */
+  releaseNote(key: number | string, time?: number): void {
+    const note = typeof key === 'string' ? noteToMidi(key) : Math.round(12 * Math.log2(key / 440) + 69);
+    if (note === this._currentNote) this._currentNote = -1;
+    if (!this._worklet || !this.isInitialized) this.pendingNotes.push({ type: 'noteOff', note });
+    else this._worklet.port.postMessage({ type: 'noteOff', note, time });
+  }
+
+  // Without a key: the newest note
   triggerRelease(time?: number): this {
     if (!this._worklet || !this.isInitialized) {
       // The release waits behind its attack, so a quick tap while loading still sounds

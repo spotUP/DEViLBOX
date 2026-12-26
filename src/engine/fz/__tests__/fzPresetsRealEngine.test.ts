@@ -34,7 +34,7 @@ interface Played {
   setParam(key: string, value: number): void;
   setFrequency(hz: number): void;
   initialize(): Promise<void>;
-  noteOnTime: number;
+  heldNotes: Map<number, { wallTime: number }>;
 }
 
 async function start(chip = 'FZ', Synth: new () => object = FZSynth, type = 'MAMEFZPCM', rate = RATE) {
@@ -56,7 +56,7 @@ async function start(chip = 'FZ', Synth: new () => object = FZSynth, type = 'MAM
     }
     return [left, right];
   };
-  const release = () => { synth.noteOnTime = 0; synth.triggerRelease(); }; // without the wall-clock gate time
+  const release = () => { synth.heldNotes.forEach((key) => { key.wallTime = 0; }); synth.triggerRelease(); }; // without the wall-clock gate time
   return { synth, render, release, send };
 }
 

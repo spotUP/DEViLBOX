@@ -111,15 +111,6 @@ export class YMOPQSynth extends MAMEBaseSynth {
     });
   }
 
-  protected writeKeyOff(time?: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'noteOff',
-      note: this.currentNote,
-      time,
-    });
-  }
-
   protected writeVolume(volume: number): void {
     if (!this.workletNode || this._disposed) return;
 

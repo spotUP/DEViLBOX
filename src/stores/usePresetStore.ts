@@ -21,13 +21,17 @@ import { pushToCloud } from '@/lib/cloudSync';
 import { SYNC_KEYS } from '@/hooks/useCloudSync';
 import { harvestNewPresets, presetFingerprint } from '@/lib/presets/harvestSongPresets';
 import { presetRefusal, toPresetConfig } from '@/lib/presets/presetConfig';
+import { readRippedPresets, writeRippedPresets } from '@/lib/presets/rippedPresetDB';
 import { notify } from './useNotificationStore';
 import { CURRENT_SCHEMA } from '@/lib/persistence/migrations';
 import { migrateUserPresetsV3 } from '@/lib/persistence/migrations/userPresetsV3';
 import { migrateUserPreset, migrateUserPresetsV4 } from '@/lib/persistence/migrations/userPresetsV4';
 
-/** Cap on auto-harvested song presets kept in localStorage (oldest evicted). */
+/** Cap on auto-harvested song presets (oldest evicted). */
 const RIPPED_PRESET_CAP = 500;
+
+/** True once the harvested presets are safely in the browser database; until then localStorage keeps them. */
+let rippedInDatabase = false;
 
 export type PresetCategory = 'Bass' | 'Lead' | 'Pad' | 'Drum' | 'FX' | 'User';
 
@@ -190,17 +194,19 @@ export const usePresetStore = create<PresetStore>()(
 
       // Harvest synth-voiced instruments from a loaded song into rippedPresets.
       // Automatic (called at song load) — dedupes against existing ripped presets
-      // by voice fingerprint and caps total to bound localStorage.
+      // by voice fingerprint and caps the total.
       harvestFromSong: (instruments, sourceSong) => {
         const existing = get().rippedPresets;
         const fingerprints = new Set(existing.map((p) => presetFingerprint(p.config)));
         const additions = harvestNewPresets(instruments, sourceSong, fingerprints, Date.now());
         if (additions.length === 0) return 0;
-        addOrUndo((state) => {
-          state.rippedPresets.push(...additions.map((p) => ({ ...p, schemaVersion: CURRENT_SCHEMA })));
-          const overflow = state.rippedPresets.length - RIPPED_PRESET_CAP;
-          if (overflow > 0) state.rippedPresets.splice(0, overflow);
-        });
+        const added = additions.map((p) => ({ ...p, schemaVersion: CURRENT_SCHEMA }));
+        const all = [...existing, ...added];
+        const evicted = all.splice(0, Math.max(0, all.length - RIPPED_PRESET_CAP));
+        addOrUndo((state) => { state.rippedPresets = all; });
+        if (rippedInDatabase) {
+          writeRippedPresets(added, evicted).catch((error) => console.error('[Preset] Song presets not stored:', error));
+        }
         return additions.length;
       },
 
@@ -365,7 +371,10 @@ export const usePresetStore = create<PresetStore>()(
     }),
     {
       name: 'devilbox-user-presets',
-      version: 10,
+      version: 11,
+      partialize: ({ userPresets, rippedPresets, recentPresetIds }) => (
+        rippedInDatabase ? { userPresets, recentPresetIds } : { userPresets, rippedPresets, recentPresetIds }
+      ),
       // v1 -> v2: drop auto-harvested rips of the retired hand-typed TMS5220
       // factory presets. Songs saved while those presets existed re-harvested
       // them ("TMS Whisper" was flat silent, "TMS Deep Drone" carried stale
@@ -383,11 +392,37 @@ export const usePresetStore = create<PresetStore>()(
           );
         }
         if (version < 3) migrateUserPresetsV3(state);
-        return version < 10 ? migrateUserPresetsV4(state) : state;
+        return version < 11 ? migrateUserPresetsV4(state) : state;
       },
     }
   )
 );
+
+/**
+ * Opens the harvested presets from the browser database, and moves those still in localStorage there. localStorage gives
+ * them up only after the database has them; when the database cannot be used they stay where they are.
+ */
+export async function loadRippedPresets(): Promise<void> {
+  if (rippedInDatabase || typeof indexedDB === 'undefined') return;
+  try {
+    const stored = (await readRippedPresets()).map(migrateUserPreset);
+    const held = () => usePresetStore.getState().rippedPresets;
+    const known = new Set(held().length > 0 ? stored.map((p) => presetFingerprint(p.config)) : []);
+    const written = new Set<UserPreset>();
+    // A song loaded during a write adds more presets, so look again until nothing is left.
+    for (;;) {
+      const left = held().filter((p) => !written.has(p) && !known.has(presetFingerprint(p.config)));
+      if (left.length === 0) break;
+      await writeRippedPresets(left);
+      for (const preset of left) written.add(preset);
+    }
+    rippedInDatabase = true;
+    usePresetStore.setState({ rippedPresets: [...stored, ...written] });
+  } catch (error) {
+    console.error('[Preset] Song presets stay in the page storage:', error);
+  }
+}
+void loadRippedPresets();
 
 // ── Cloud sync: push presets to server on any mutation (debounced) ────────────
 

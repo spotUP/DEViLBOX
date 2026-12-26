@@ -8,13 +8,13 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Knob } from '@components/controls/Knob';
-import { Sliders, Loader } from 'lucide-react';
+import { Sliders } from 'lucide-react';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
-import { getToneEngine } from '@engine/ToneEngine';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { SYNTH_REGISTRY, type VSTBridgeParam } from '@engine/vstbridge/synth-registry';
-import type { VSTBridgeSynth } from '@engine/vstbridge/VSTBridgeSynth';
 import { PATCH_KNOB_SYNTHS } from '@engine/vstbridge/patchKnobs';
+import { BridgeLoadStatus } from './BridgeLoadStatus';
+import { useBridgeSynth } from './useBridgeSynth';
 
 interface VSTBridgePanelProps {
   instrument: InstrumentConfig;
@@ -55,101 +55,44 @@ export const VSTBridgePanel: React.FC<VSTBridgePanelProps> = ({
   instrument,
   onChange,
 }) => {
-  const [params, setParams] = useState<VSTBridgeParam[]>([]);
-  const [paramValues, setParamValues] = useState<Map<number, number>>(new Map());
-  const [isLoading, setIsLoading] = useState(true);
-  const synthRef = useRef<VSTBridgeSynth | null>(null);
+  const { synth, load } = useBridgeSynth(instrument);
+  const params = synth?.getParams() ?? [];
+  const [paramValues, setParamValues] = useState<Map<number, number> | null>(null);
 
   const { accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#a78bfa');
 
-
-
-  // Load params from the synth after WASM init
+  // The engine's current values: the instrument config (imported preset, saved song) is applied on load.
+  // instrument.parameters: a preset applied while the panel is open re-reads the knobs
   useEffect(() => {
-    let cancelled = false;
-
-    const loadParams = async () => {
-      try {
-        const engine = getToneEngine();
-        // Look up the synth from the engine's instrument map
-        // VSTBridge synths use shared instance key: ${id}--1
-        const key = engine.getInstrumentKey(instrument.id, -1);
-        const synth = engine.instruments?.get(key) as VSTBridgeSynth | null;
-        if (!synth || !('getParams' in synth)) {
-          // Synth not yet available — retry after a delay
-          setTimeout(() => {
-            if (!cancelled) loadParams();
-          }, 500);
-          return;
-        }
-
-        // Ensure WASM is initialized
-        if ('ensureInitialized' in synth) {
-          await (synth as VSTBridgeSynth).ensureInitialized();
-        }
-
-        synthRef.current = synth;
-        const wasmParams = synth.getParams();
-
-        if (!cancelled) {
-          setParams(wasmParams);
-          // The engine's current values: the instrument config (imported preset, saved song) is applied on load
-          const values = new Map<number, number>();
-          for (const p of wasmParams) {
-            values.set(p.id, synth.getParameter(p.id) ?? p.defaultValue);
-          }
-          setParamValues(values);
-          setIsLoading(false);
-        }
-      } catch {
-        if (!cancelled) setIsLoading(false);
-      }
-    };
-
-    loadParams();
-    return () => { cancelled = true; };
-    // instrument.parameters: a preset applied while the panel is open re-reads the knobs
-  }, [instrument.id, instrument.parameters]);
+    setParamValues(synth && new Map(synth.getParams().map((p) => [p.id, synth.getParameter(p.id) ?? p.defaultValue])));
+  }, [synth, instrument.parameters]);
 
   // Descriptors with configKey 'parameters' keep edits in the instrument, so a save or reload plays them
   const instrumentRef = useRef(instrument);
   instrumentRef.current = instrument;
   const descriptor = SYNTH_REGISTRY.get(instrument.synthType);
-  const nameById = useRef<Map<number, string> | null>(null);
-  if (descriptor?.configKey === 'parameters' && descriptor.paramMapping && !nameById.current) {
-    nameById.current = new Map(Object.entries(descriptor.paramMapping).map(([name, id]) => [id, name]));
-  }
 
   const handleParamChange = useCallback((paramId: number, value: number) => {
     setParamValues((prev) => {
-      const next = new Map(prev);
+      const next = new Map(prev ?? []);
       next.set(paramId, value);
       return next;
     });
 
     // Real-time update to WASM
-    if (synthRef.current) {
-      synthRef.current.setParameter(paramId, value);
-    }
-    const name = nameById.current?.get(paramId);
+    synth?.setParameter(paramId, value);
+    const name = descriptor?.configKey === 'parameters' && Object.entries(descriptor.paramMapping ?? {}).find(([, id]) => id === paramId)?.[0];
     if (name) onChange({ parameters: { ...instrumentRef.current.parameters, [name]: value } });
-    const knob = PATCH_KNOB_SYNTHS.has(instrumentRef.current.synthType) && synthRef.current?.getParams().find((p) => p.id === paramId)?.name;
+    const knob = PATCH_KNOB_SYNTHS.has(instrumentRef.current.synthType) && synth?.getParams().find((p) => p.id === paramId)?.name;
     if (knob) {
       const knobs = { ...(instrumentRef.current.parameters?.knobs as Record<string, number> | undefined), [knob]: value };
       // The next turn can come before a render
       instrumentRef.current = { ...instrumentRef.current, parameters: { ...instrumentRef.current.parameters, knobs } };
       onChange({ parameters: { knobs } });
     }
-  }, [onChange]);
+  }, [onChange, synth, descriptor]);
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center gap-2 p-8 text-text-secondary">
-        <Loader size={16} className="animate-spin" />
-        <span>Loading parameters...</span>
-      </div>
-    );
-  }
+  if (!synth || !paramValues) return <BridgeLoadStatus name={descriptor?.name ?? instrument.synthType} load={load} />;
 
   if (params.length === 0) {
     return (

@@ -40,6 +40,8 @@ surge_add_lib_subdirectory(sst/sst-plugininfra)
 surge_add_lib_subdirectory(sst/sst-filters)
 surge_add_lib_subdirectory(sst/sst-waveshapers)
 target_compile_definitions(sst-waveshapers INTERFACE SURGE_XT_1X_WST=1)
+# Before sst-effects: only when this target exists does that one switch on its Nimbus (SST_EFFECTS_EURORACK)
+surge_add_lib_subdirectory(eurorack)
 surge_add_lib_subdirectory(sst/sst-effects)
 
 # Other dependencies
@@ -49,7 +51,6 @@ target_compile_options(airwindows PRIVATE "SHELL:-include cstdlib")
 surge_add_lib_subdirectory(pffft)
 surge_add_lib_subdirectory(fmt)
 surge_add_lib_subdirectory(tuning-library)
-surge_add_lib_subdirectory(eurorack)
 
 # MTS-ESP (skip for WASM)
 add_library(oddsound-mts INTERFACE)
@@ -103,12 +104,14 @@ list(FILTER SURGE_COMMON_SOURCES EXCLUDE REGEX ".*ModulatorPresetManager\\.cpp$"
 list(FILTER SURGE_COMMON_SOURCES EXCLUDE REGEX ".*WAVFileSupport\\.cpp$")
 list(FILTER SURGE_COMMON_SOURCES EXCLUDE REGEX ".*WavetableScriptEvaluator\\.cpp$")
 list(FILTER SURGE_COMMON_SOURCES EXCLUDE REGEX ".*SurgeSynthesizerIO\\.cpp$")
-# NimbusEffect excluded — nmb_* enum params unresolved (Clouds effect)
-list(FILTER SURGE_COMMON_SOURCES EXCLUDE REGEX ".*NimbusEffect\\.cpp$")
-# chowdsp excluded — chowdsp_DelayLine.cpp missing header in standalone build
-list(FILTER SURGE_COMMON_SOURCES EXCLUDE REGEX ".*/chowdsp/.*")
-# BBDEnsembleEffect excluded — depends on chowdsp BBDDelayLine
-list(FILTER SURGE_COMMON_SOURCES EXCLUDE REGEX ".*BBDEnsembleEffect\\.cpp$")
+# Template bodies that chowdsp_DelayLine.h includes itself: not a source of its own
+list(FILTER SURGE_COMMON_SOURCES EXCLUDE REGEX ".*/chowdsp_DelayLine\\.cpp$")
+# Uses std::fill without <algorithm>, which emscripten libc++ does not pull in
+set_source_files_properties("${SURGE_SRC}/dsp/effects/chowdsp/shared/StateVariableFilter.cpp"
+    PROPERTIES COMPILE_OPTIONS "-include;algorithm")
+
+include("${CMAKE_SOURCE_DIR}/../common/SurgeSpringReverb.cmake")
+surge_small_spring_reverb("${SURGE_SRC}")
 
 # WASM Wrapper + stubs for excluded infrastructure
 set(WRAPPER_SOURCES
@@ -118,6 +121,18 @@ set(WRAPPER_SOURCES
     "${SURGE_LIBS}/r8brain-free-src/r8bbase.cpp"
 )
 
+# The two wavetables that Surge carries as JUCE binary data, which this build does not have
+set(BUILTIN_WAVETABLES "#pragma once\n")
+foreach(entry "kMemoryWavetableWt:memoryWavetable.wt" "kWindowsWt:windows.wt")
+    string(REPLACE ":" ";" entry "${entry}")
+    list(GET entry 0 symbol)
+    list(GET entry 1 file)
+    file(READ "${SURGE_SRC}/../../resources/surge-shared/${file}" bytes HEX)
+    string(REGEX REPLACE "(..)" "0x\\1," bytes "${bytes}")
+    string(APPEND BUILTIN_WAVETABLES "alignas(4) static const unsigned char ${symbol}[] = {${bytes}};\n")
+endforeach()
+file(WRITE "${CMAKE_BINARY_DIR}/generated/SurgeBuiltinWavetables.h" "${BUILTIN_WAVETABLES}")
+
 add_executable(SurgeWASMBuild
     ${WRAPPER_SOURCES}
     ${SURGE_COMMON_SOURCES}
@@ -125,6 +140,7 @@ add_executable(SurgeWASMBuild
 
 target_include_directories(SurgeWASMBuild PRIVATE
     ${CMAKE_SOURCE_DIR}
+    ${CMAKE_BINARY_DIR}/generated
     ${CMAKE_SOURCE_DIR}/../common              # WASMSynthBase.h
     ${SURGE_SRC}
     ${SURGE_SRC}/dsp
@@ -155,7 +171,6 @@ target_include_directories(SurgeWASMBuild PRIVATE
 )
 
 target_compile_definitions(SurgeWASMBuild PRIVATE
-    SURGE_WASM=1
     NDEBUG=1
     SURGE_COMPILE_BLOCK_SIZE=${SURGE_COMPILE_BLOCK_SIZE}
     HAS_LUA=0

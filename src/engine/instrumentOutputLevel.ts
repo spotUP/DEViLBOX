@@ -20,6 +20,7 @@
  */
 
 import * as Tone from 'tone';
+import { instrumentIdFromKey } from './instrumentKey';
 import { getNormalizedVolume } from './factories/volumeNormalization';
 import { movedNoteLevel } from './tone/samplePlayerLoop';
 
@@ -109,7 +110,7 @@ export function setInstrumentVolumeOn(
 ): number {
   let applied = 0;
   instruments.forEach((synth, key) => {
-    if ((key >>> 16) !== instrumentId) return;
+    if (instrumentIdFromKey(key) !== instrumentId) return;
     if (applyInstrumentOutputLevel(synth, synthType, volumeDb)) applied++;
   });
   return applied;

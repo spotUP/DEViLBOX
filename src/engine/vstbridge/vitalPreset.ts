@@ -6,8 +6,10 @@
  */
 import { VITAL_PRESETS, type VitalPresetEntry } from '@constants/vitalPresetIndex';
 
-/** Bundled preset a new Vital instrument starts on (Bass, CC0, abstractionmage/Vital-Presets). */
-export const DEFAULT_VITAL_PRESET_ID = 'abstractionmage/Curious Bass';
+/** Bundled preset a new Vital instrument starts on (vitalium pack, GPL-3.0, see README.txt there).
+ * All three oscillators and both filters run and are connected, every wavetable has frames, every spectral morph and
+ * distortion has a type, and LFO 1 moves three controls: each knob of a new Vital is heard (vitalPresets.test.ts). */
+export const DEFAULT_VITAL_PRESET_ID = 'vitalium/base sound 4';
 
 /** Key in InstrumentConfig.parameters that holds the bundled preset id. */
 export const VITAL_PRESET_PARAM_KEY = 'vitalPreset';

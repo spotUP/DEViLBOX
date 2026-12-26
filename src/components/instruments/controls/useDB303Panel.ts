@@ -15,7 +15,6 @@ import type { CustomSelect } from '@components/common/CustomSelect';
 export interface DB303PanelProps {
   config: TB303Config;
   onChange: (updates: Partial<TB303Config>) => void;
-  onPresetLoad?: (preset: Record<string, unknown>) => void;
   isBuzz3o3?: boolean;
   instrumentId?: number;
   /** Optional action buttons rendered in the top-right corner of the panel */
@@ -32,6 +31,8 @@ export interface DB303PanelProps {
   title?: string;
   /** The host's own preset list, shown in the PRESET menu instead of the DB303 presets. */
   presetMenu?: { value: string; options: React.ComponentProps<typeof CustomSelect>['options']; onSelect: (value: string) => void };
+  /** The host has the preset dropdown in its header: the panel shows no PRESET menu of its own. */
+  hidePresets?: boolean;
 }
 
 // Calibration constants from db303 source truth
@@ -48,7 +49,7 @@ export type TB303Tab = 'osc' | 'mojo' | 'lfo' | 'devilfish' | 'fx';
 /** Pages in KNOB_303_PAGES order: 0=Main, 1=MOJO, 2=DevilFish, 3=Korg, 4=LFO, 5=FX, 6=Oscillator. */
 const TAB_KNOB_PAGE: Record<TB303Tab, number> = { osc: 6, mojo: 1, devilfish: 2, lfo: 4, fx: 5 };
 
-export function useDB303Panel({ config: rawConfig, onChange, onPresetLoad, isBuzz3o3 = false, instrumentId, enabledParams, paramKeys, presetMenu }: DB303PanelProps) {
+export function useDB303Panel({ config: rawConfig, onChange, isBuzz3o3 = false, instrumentId, enabledParams, paramKeys, presetMenu }: DB303PanelProps) {
   const off = (key?: string) => !!enabledParams && (!key || !enabledParams.has(key));
   const pk = (key: string) => paramKeys?.[key] ?? key;
   // Defensive defaults — guard against partially-loaded configs from persistence
@@ -85,7 +86,7 @@ export function useDB303Panel({ config: rawConfig, onChange, onPresetLoad, isBuz
   const selectPreset = (v: string) => {
     if (presetMenu) { presetMenu.onSelect(v); return; }
     const p = TB303_PRESETS.find(pr => pr.name === v);
-    if (p) { setLoadedPreset({ id: instrumentId, name: v }); if (onPresetLoad) { onPresetLoad(p); } else if (p.tb303) { onChange(p.tb303 as Partial<TB303Config>); } }
+    if (p) { setLoadedPreset({ id: instrumentId, name: v }); if (p.tb303) onChange(p.tb303 as Partial<TB303Config>); }
   };
   const presetOptions = [...TB303_PRESETS].sort(byName).map((p) => ({ value: p.name ?? '', label: `${p.name ?? ''}${p.effects?.length ? ` [${p.effects.length} FX]` : ''}` }));
 

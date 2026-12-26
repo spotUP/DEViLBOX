@@ -76,10 +76,10 @@ static const uint8_t Div31[POLY5_SIZE] = {
 enum TIAParamId {
     PARAM_VOLUME = 0,
     PARAM_AUDC_MODE = 1,     // 0-15
-    PARAM_AUDF_FINE = 2,     // Fine frequency adjustment
+    PARAM_AUDF_FINE = 2,     // 0-1: fine tuning of both channels, 0.5 = in tune, a semitone either way
     PARAM_STEREO_WIDTH = 3,
-    PARAM_DETUNE = 4,        // Slight detune between paired channels
-    PARAM_POLY_RESET = 5,    // Reset polynomial counters
+    PARAM_DETUNE = 4,        // Second channel up to 50 cents above the first
+    PARAM_POLY_RESET = 5,    // 1 = both channels' noise counters start together, 0 = they run apart as on the chip
 };
 
 // ============================================================================
@@ -99,6 +99,15 @@ struct TIAChannel {
     uint8_t p5 = 0;        // Poly5 position
     uint16_t p9 = 0;       // Poly9 position
 
+    double phase = 0.0;    // Rate conversion: chip clocks owed to the output
+    float last = 0.0f;     // Previous output; a new note glides on from it
+
+    void setPolyStart(bool together) {
+        p4 = together ? 0 : POLY4_SIZE / 2;
+        p5 = together ? 0 : POLY5_SIZE / 2;
+        p9 = together ? 0 : POLY9_SIZE / 2;
+    }
+
     void reset() {
         audc = MODE_PURE;
         audf = 0;
@@ -110,6 +119,7 @@ struct TIAChannel {
         p4 = 0;
         p5 = 0;
         p9 = 0;
+        phase = 0.0;
     }
 
     void setFreqAndMode(uint8_t freq, uint8_t mode) {
@@ -149,9 +159,6 @@ struct TIAVoice {
     float env_release_rate = 0.0f;
     uint8_t env_stage = 0;  // 0=attack, 1=decay, 2=sustain, 3=release
 
-    // Phase accumulator for rate conversion
-    double phase_acc = 0.0;
-
     void reset() {
         ch[0].reset();
         ch[1].reset();
@@ -160,7 +167,6 @@ struct TIAVoice {
         velocity = 0.0f;
         env_level = 0.0f;
         env_stage = 0;
-        phase_acc = 0.0;
     }
 };
 
@@ -185,7 +191,7 @@ public:
         volume_ = 0.8f;
         stereoWidth_ = 0.5f;
         currentMode_ = MODE_PURE;
-        detune_ = 0.0f;
+        detuneFactor_ = 1.0f;
         pitchBendFactor_ = 1.0f;
 
         // Initialize polynomial tables
@@ -220,7 +226,7 @@ public:
 
         for (int i = 0; i < NUM_VOICES; i++) {
             voices_[i].reset();
-            lastVoiceOutput_[i] = 0.0f;
+            voices_[i].ch[0].last = voices_[i].ch[1].last = 0.0f;
         }
     }
 
@@ -303,36 +309,28 @@ public:
     }
 
     // ========================================================================
-    // Generate one internal sample for a voice
+    // Process one output sample for a channel (with rate conversion)
     // ========================================================================
 
-    float generateInternalSample(TIAVoice& v) {
-        updateChannel(v.ch[0]);
-        updateChannel(v.ch[1]);
+    float processChannel(TIAChannel& ch, double tuning) {
+        ch.phase += rateRatio_ * tuning;  // AUDF has 32 steps: only the clock can bend in between
 
-        int32_t sample = v.ch[0].outvol + v.ch[1].outvol;
-        return (float)sample / 32768.0f;
-    }
-
-    // ========================================================================
-    // Process one output sample for a voice (with rate conversion)
-    // ========================================================================
-
-    float processVoice(TIAVoice& v, int voiceIdx) {
-        v.phase_acc += rateRatio_ * pitchBendFactor_;  // AUDF has 32 steps: only the clock can bend in between
-
-        float output = lastVoiceOutput_[voiceIdx];
-        while (v.phase_acc >= 1.0) {
-            v.phase_acc -= 1.0;
-            output = generateInternalSample(v);
+        float output = ch.last;
+        while (ch.phase >= 1.0) {
+            ch.phase -= 1.0;
+            updateChannel(ch);
+            output = ch.outvol / 32768.0f;
         }
 
         // Linear interpolation
-        float prev = lastVoiceOutput_[voiceIdx];
-        float interp = prev + (output - prev) * (float)v.phase_acc;
-        lastVoiceOutput_[voiceIdx] = output;
-
+        const float interp = ch.last + (output - ch.last) * (float)ch.phase;
+        ch.last = output;
         return interp;
+    }
+
+    float processVoice(TIAVoice& v) {
+        const double tuning = pitchBendFactor_ * fineFactor_;
+        return processChannel(v.ch[0], tuning) + processChannel(v.ch[1], tuning * detuneFactor_);
     }
 
     // ========================================================================
@@ -392,13 +390,9 @@ public:
         v.ch[0].audv = 15;  // Max volume
         v.ch[0].setFreqAndMode(audf, currentMode_);
 
-        // Second channel with slight detune for thickness
-        int audf2 = audf;
-        if (detune_ > 0.0f && audf < 31) {
-            audf2 = std::min(31, audf + 1);
-        }
         v.ch[1].audv = 15;
-        v.ch[1].setFreqAndMode(audf2, currentMode_);
+        v.ch[1].setFreqAndMode(audf, currentMode_);
+        v.ch[1].setPolyStart(polyReset_);
 
         // Set envelope parameters
         float envScale = 1.0f / sampleRate_;
@@ -445,26 +439,20 @@ public:
                 }
                 break;
             case PARAM_AUDF_FINE:
-                // Adjust AUDF for all active voices
-                for (int i = 0; i < NUM_VOICES; i++) {
-                    if (voices_[i].active) {
-                        int newAudf = std::clamp((int)value, 0, 31);
-                        voices_[i].ch[0].setFreqAndMode(newAudf, voices_[i].ch[0].audc);
-                    }
-                }
+                fineFactor_ = powf(2.0f, (std::clamp(value, 0.0f, 1.0f) - 0.5f) * 2.0f / 12.0f);
                 break;
             case PARAM_STEREO_WIDTH:
                 stereoWidth_ = std::clamp(value, 0.0f, 1.0f);
                 break;
             case PARAM_DETUNE:
-                detune_ = std::clamp(value, 0.0f, 1.0f);
+                detuneFactor_ = powf(2.0f, std::clamp(value, 0.0f, 1.0f) * 0.5f / 12.0f);
                 break;
             case PARAM_POLY_RESET:
-                for (int i = 0; i < NUM_VOICES; i++) {
-                    voices_[i].ch[0].p4 = voices_[i].ch[0].p5 = 0;
-                    voices_[i].ch[0].p9 = 0;
-                    voices_[i].ch[1].p4 = voices_[i].ch[1].p5 = 0;
-                    voices_[i].ch[1].p9 = 0;
+                if (polyReset_ == (value > 0.5f)) break;
+                polyReset_ = value > 0.5f;
+                for (TIAVoice& v : voices_) {
+                    v.ch[0].setPolyStart(true);
+                    v.ch[1].setPolyStart(polyReset_);
                 }
                 break;
         }
@@ -477,10 +465,10 @@ public:
                 setParameter(PARAM_AUDC_MODE, norm * 15.0f);
                 break;
             case 70:  // AUDF fine
-                setParameter(PARAM_AUDF_FINE, norm * 31.0f);
+                setParameter(PARAM_AUDF_FINE, norm);
                 break;
             case 71:  // Detune
-                detune_ = norm;
+                setParameter(PARAM_DETUNE, norm);
                 break;
             case 7:   // Volume
                 volume_ = norm;
@@ -523,7 +511,7 @@ public:
                 TIAVoice& voice = voices_[v];
                 if (!voice.active && voice.env_level <= 0.0f) continue;
 
-                float sample = processVoice(voice, v);
+                float sample = processVoice(voice);
 
                 // Apply envelope and velocity
                 updateEnvelope(voice);
@@ -569,13 +557,14 @@ private:
     // ========================================================================
 
     TIAVoice voices_[NUM_VOICES];
-    float lastVoiceOutput_[NUM_VOICES] = {};
     float sampleRate_ = 44100.0f;
     double rateRatio_ = 0.0;
     float volume_ = 0.8f;
     float stereoWidth_ = 0.5f;
     int currentMode_ = MODE_PURE;
-    float detune_ = 0.0f;
+    float detuneFactor_ = 1.0f;
+    float fineFactor_ = 1.0f;
+    bool polyReset_ = true;
     float pitchBendFactor_ = 1.0f;
     float panPositions_[NUM_VOICES] = {};
 

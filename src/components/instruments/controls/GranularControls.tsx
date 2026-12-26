@@ -38,7 +38,7 @@ export const GranularControls: React.FC<GranularControlsProps> = ({
     <div className="synth-controls-flow flex-1 overflow-y-auto p-4 flex flex-col gap-4">
       {/* Sample URL display */}
       <div className={`p-3 rounded-xl border ${panelBg} break-inside-avoid`} style={panelStyle}>
-        <p className="text-[10px] font-bold text-text-muted uppercase tracking-wide mb-1">Sample</p>
+        <p data-section-title className="text-[10px] font-bold text-text-muted uppercase tracking-wide mb-1">Sample</p>
         <div className="text-xs text-text-secondary truncate font-mono">
           {config.sampleUrl || '(no sample loaded)'}
         </div>
@@ -46,7 +46,7 @@ export const GranularControls: React.FC<GranularControlsProps> = ({
 
       {/* Grain Section */}
       <div className={`p-2 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
-        <p className="text-xs font-bold uppercase tracking-wide mb-3" style={{ color: accentColor }}>Grain</p>
+        <p data-section-title className="text-xs font-bold uppercase tracking-wide mb-3" style={{ color: accentColor }}>Grain</p>
         <div className="flex flex-wrap items-end gap-4">
           <Knob
             modulationLane="granular.grainSize"
@@ -83,7 +83,7 @@ export const GranularControls: React.FC<GranularControlsProps> = ({
 
       {/* Playback Section */}
       <div className={`p-2 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
-        <p className="text-xs font-bold uppercase tracking-wide mb-3" style={{ color: accentColor }}>Playback</p>
+        <p data-section-title className="text-xs font-bold uppercase tracking-wide mb-3" style={{ color: accentColor }}>Playback</p>
         <div className="flex flex-wrap items-end gap-4">
           <Knob
             value={config.scanPosition} min={0} max={100}
@@ -116,7 +116,7 @@ export const GranularControls: React.FC<GranularControlsProps> = ({
 
       {/* Random Section */}
       <div className={`p-2 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
-        <p className="text-xs font-bold uppercase tracking-wide mb-3" style={{ color: accentColor }}>Random</p>
+        <p data-section-title className="text-xs font-bold uppercase tracking-wide mb-3" style={{ color: accentColor }}>Random</p>
         <div className="flex flex-wrap items-end gap-4">
           <Knob
             value={config.randomPitch} min={0} max={100}
@@ -135,7 +135,7 @@ export const GranularControls: React.FC<GranularControlsProps> = ({
 
       {/* Grain Envelope Section */}
       <div className={`p-2 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
-        <p className="text-xs font-bold uppercase tracking-wide mb-3" style={{ color: accentColor }}>Grain Envelope</p>
+        <p data-section-title className="text-xs font-bold uppercase tracking-wide mb-3" style={{ color: accentColor }}>Grain Envelope</p>
         <div className="flex flex-wrap items-end gap-4">
           <Knob
             value={config.envelope.attack} min={1} max={100}
@@ -154,7 +154,7 @@ export const GranularControls: React.FC<GranularControlsProps> = ({
 
       {/* Filter Section */}
       <div className={`p-2 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
-        <p className="text-xs font-bold uppercase tracking-wide mb-3" style={{ color: accentColor }}>Filter</p>
+        <p data-section-title className="text-xs font-bold uppercase tracking-wide mb-3" style={{ color: accentColor }}>Filter</p>
         <div className="flex flex-col gap-3">
           <div className="flex gap-2">
             {(['lowpass', 'highpass', 'bandpass', 'notch'] as FilterType[]).map((type) => (

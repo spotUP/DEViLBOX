@@ -11,6 +11,7 @@
  *  - The Library tab is DX7Controls (searchable library, presets, patch banks, SysEx file).
  */
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { instrumentIdFromKey } from '@engine/instrumentKey';
 import { DOMSynthPanel } from './DOMSynthPanel';
 import { Dx7VoiceNameField } from './Dx7VoiceNameField';
 import { Dx7AlgorithmDiagram } from '../shared/Dx7AlgorithmDiagram';
@@ -44,7 +45,7 @@ function findSynth(instrumentId: number): DX7Synth | null {
   try {
     const engine = getToneEngine();
     for (const [key, synth] of engine.instruments) {
-      if ((key >>> 16) === instrumentId && synth && 'readVoice' in synth) return synth as unknown as DX7Synth;
+      if (instrumentIdFromKey(key) === instrumentId && synth && 'readVoice' in synth) return synth as unknown as DX7Synth;
     }
   } catch { /* engine not ready */ }
   return null;

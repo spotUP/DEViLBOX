@@ -20,7 +20,9 @@ vi.spyOn(MAMEBaseSynth.prototype as unknown as { initSynth(): void }, 'initSynth
 
 const RATE = 48000;
 const DEFAULTS = Object.fromEntries(CHIP_SYNTH_DEFS.MAMECMI.parameters.map((p) => [p.key, Number(p.default)]));
-const PRESETS = MAME_CHIP_PRESETS.filter((p) => p.synthType === 'MAMECMI');
+// The one-cycle presets. Those with a wave of the whole wave RAM (9 and up): fairlightWholeRamPresets.test.ts
+// The "Patch" presets are filter and envelope settings on a plain wave: their names promise no harmonics.
+const PRESETS = MAME_CHIP_PRESETS.filter((p) => p.synthType === 'MAMECMI' && Number(p.parameters?.wave_select) <= 8 && !p.name?.endsWith(' Patch'));
 
 /** A new instrument as the app makes it: the defaults, then the stored values, queued until the engine is ready. */
 async function play(stored: Record<string, number>, { note = 60, on = 1, off = 0.5, loaded = undefined as Uint8Array | undefined } = {}): Promise<Float32Array> {

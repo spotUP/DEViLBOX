@@ -12,6 +12,12 @@ const ASCParam = {
   RELEASE: 5,
   STEREO_WIDTH: 6,
   DETUNE: 7,
+  OCTAVE: 8,
+  VOICES: 9,
+  STACK: 10,
+  WAVE_END: 11,
+  WAVE_TIME: 12,
+  WAVE_LOOP: 13,
 } as const;
 
 /**
@@ -85,15 +91,6 @@ export class ASCSynth extends MAMEBaseSynth {
     });
   }
 
-  protected writeKeyOff(time?: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'noteOff',
-      note: this.currentNote,
-      time,
-    });
-  }
-
   // ===========================================================================
   // ASC-Specific Methods
   // ===========================================================================
@@ -113,7 +110,7 @@ export class ASCSynth extends MAMEBaseSynth {
     this.workletNode.port.postMessage({ type: 'programChange', program });
   }
 
-  /** Set waveform (0-7: sine, triangle, saw, square, pulse, organ, piano, strings) */
+  /** Set waveform (0-23, names in ASC_WAVE_NAMES of ascPresets.ts) */
   setWaveform(index: number): void {
     this.setParameterById(ASCParam.WAVEFORM, index);
   }
@@ -185,6 +182,12 @@ export class ASCSynth extends MAMEBaseSynth {
       release: ASCParam.RELEASE,
       stereo_width: ASCParam.STEREO_WIDTH,
       detune: ASCParam.DETUNE,
+      octave: ASCParam.OCTAVE,
+      voices: ASCParam.VOICES,
+      stack: ASCParam.STACK,
+      wave_end: ASCParam.WAVE_END,
+      wave_time: ASCParam.WAVE_TIME,
+      wave_loop: ASCParam.WAVE_LOOP,
     };
 
     const paramId = paramMap[param];
@@ -198,7 +201,7 @@ export class ASCSynth extends MAMEBaseSynth {
     this.workletNode.port.postMessage({ type, value });
   }
 
-  /** Wave of the held note, 0-7 */
+  /** Wave of the held note, 0-23 */
   protected override writeWavetableSelect(index: number): void {
     this.post({ type: 'setWaveform', value: index });
   }

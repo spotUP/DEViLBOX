@@ -104,6 +104,16 @@ enum MSM5232Param {
     PARAM_STEREO_WIDTH = 5,   // 0.0-1.0 (0=mono, 1=full stereo)
     PARAM_REVERB = 6,
     PARAM_ARM_MODE = 7,       // 0=normal decay, 1=sustain until key off
+    // Parameters 1, 2, 3 and 7 drive both groups. The ones below split them; -1 follows the shared one.
+    PARAM_FOOT_SWITCH = 8,    // 8-11 group 1 feet 16', 8', 4', 2'; 12-15 group 2: -1 follow feet mix, 0 off, 1 on
+    PARAM_ATTACK_RATE_2 = 16, // group 2: -1 follow, 0-7
+    PARAM_DECAY_RATE_2 = 17,  // group 2: -1 follow, 0-15
+    PARAM_ARM_MODE_2 = 18,    // group 2: -1 follow, 0/1
+    PARAM_NOISE_VOICES = 19,  // 19 group 1, 20 group 2: the voices play the chip's noise instead of a tone
+    PARAM_FOOT_LEVEL = 21,    // 21-24 group 1 feet 16', 8', 4', 2'; 25-28 group 2: 0.0-1.0
+    PARAM_SOLO_8 = 29,        // solo 8' output (last voice of group 2, no envelope): 0.0-1.0
+    PARAM_SOLO_16 = 30,       // solo 16' output
+    PARAM_ASSIGN = 31,        // 0 groups in turn, 1 group 1, 2 group 2, 3 both groups on every key
 };
 
 // ============================================================================
@@ -181,10 +191,8 @@ public:
         setArmMode(1);
 
         // Set moderate attack/decay
-        writeRegister(0x08, 3); // group1 attack
-        writeRegister(0x09, 3); // group2 attack
-        writeRegister(0x0a, 4); // group1 decay
-        writeRegister(0x0b, 4); // group2 decay
+        setAttack(3);
+        setDecay(4);
     }
 
     void process(uintptr_t outputPtrL, uintptr_t outputPtrR, int numSamples) {
@@ -204,8 +212,9 @@ public:
             TG_group_advance(1, g2_o2, g2_o4, g2_o8, g2_o16);
 
             // Mix feet outputs based on feetMix setting
-            float g1_mix = mixFeet(g1_o2, g1_o4, g1_o8, g1_o16);
-            float g2_mix = mixFeet(g2_o2, g2_o4, g2_o8, g2_o16);
+            float g1_mix = mixFeet(0, g1_o2, g1_o4, g1_o8, g1_o16);
+            float g2_mix = mixFeet(1, g2_o2, g2_o4, g2_o8, g2_o16)
+                         + (m_solo8 * m_soloLevel8 + m_solo16 * m_soloLevel16) / 8192.0f;
 
             // Noise output
             float noise_out = 0.0f;
@@ -249,33 +258,30 @@ public:
     void noteOn(int midiNote, int velocity) {
         if (midiNote < 36 || midiNote > 123) return; // Range: C2 to B8
 
-        // Find a free channel or steal the oldest
-        int ch = findFreeChannel();
-
         // Convert MIDI note to MSM5232 pitch data
         // MIDI 69 (A4) -> pitch 33 (0x21) = 440Hz on 8' output
         int pitchData = midiNote - 36;
         if (pitchData < 0) pitchData = 0;
         if (pitchData > 0x57) pitchData = 0x57;
 
-        // Store velocity for this channel
-        m_channelVelocity[ch] = velocity / 127.0f;
-        m_channelNote[ch] = midiNote;
-        m_channelAge[ch] = m_noteCounter++;
-
-        // Key on with pitch data (bit 7 = key on)
-        chipWrite(ch, 0x80 | pitchData);
+        uint32_t age = m_noteCounter++;
+        if (m_assign == 0) {
+            startVoice(findFreeChannel(0, 8), midiNote, velocity, pitchData, age);
+            return;
+        }
+        for (int group = 0; group < 2; group++) {
+            if (m_assign == 3 || m_assign == group + 1)
+                startVoice(findFreeChannel(group * 4, 4), midiNote, velocity, pitchData, age);
+        }
     }
 
     void noteOff(int midiNote) {
-        // Find the channel playing this note
-        for (int ch = 0; ch < 8; ch++) {
-            if (m_channelNote[ch] == midiNote) {
-                chipWrite(ch, 0x00); // Key off
-                m_channelNote[ch] = -1;
-                m_channelAge[ch] = 0;
-                break;
-            }
+        // One voice per key, or one in each group when every key plays both
+        if (m_assign == 3) {
+            releaseVoice(midiNote, 0, 4);
+            releaseVoice(midiNote, 4, 4);
+        } else {
+            releaseVoice(midiNote, 0, 8);
         }
     }
 
@@ -299,16 +305,36 @@ public:
             case PARAM_FEET_MIX:
                 m_feetMix = (int)value;
                 break;
-            case PARAM_ATTACK_RATE: {
-                int rate = (int)value & 0x7;
-                writeRegister(0x08, rate);
-                writeRegister(0x09, rate);
+            case PARAM_ATTACK_RATE:
+                setAttack((int)value & 0x7);
                 break;
-            }
-            case PARAM_DECAY_RATE: {
-                int rate = (int)value & 0xf;
-                writeRegister(0x0a, rate);
-                writeRegister(0x0b, rate);
+            case PARAM_DECAY_RATE:
+                setDecay((int)value & 0xf);
+                break;
+            case PARAM_ATTACK_RATE_2:
+                m_attack2 = value < 0.0f ? -1 : (int)value & 0x7;
+                chipWrite(0x09, attackOf2());
+                break;
+            case PARAM_DECAY_RATE_2:
+                m_decay2 = value < 0.0f ? -1 : (int)value & 0xf;
+                chipWrite(0x0b, decayOf2());
+                break;
+            case PARAM_ARM_MODE_2:
+                m_arm2 = value < 0.0f ? -1 : (value > 0.5f ? 1 : 0);
+                chipWrite(0x0d, controlByte(armOf2()));
+                break;
+            case PARAM_SOLO_8:
+                m_soloLevel8 = std::max(0.0f, std::min(1.0f, value));
+                break;
+            case PARAM_SOLO_16:
+                m_soloLevel16 = std::max(0.0f, std::min(1.0f, value));
+                break;
+            case PARAM_ASSIGN: {
+                int assign = std::max(0, std::min(3, (int)value));
+                if (assign != m_assign) {
+                    allNotesOff(); // a held key would otherwise look for its voices by the new rule
+                    m_assign = assign;
+                }
                 break;
             }
             case PARAM_NOISE_ENABLE:
@@ -321,6 +347,18 @@ public:
                 setArmMode((int)value);
                 break;
             default:
+                if (paramId >= PARAM_FOOT_SWITCH && paramId < PARAM_FOOT_SWITCH + 8) {
+                    int i = paramId - PARAM_FOOT_SWITCH;
+                    m_footSwitch[i / 4][i % 4] = value < 0.0f ? -1 : (value > 0.5f ? 1 : 0);
+                } else if (paramId >= PARAM_FOOT_LEVEL && paramId < PARAM_FOOT_LEVEL + 8) {
+                    int i = paramId - PARAM_FOOT_LEVEL;
+                    m_footLevel[i / 4][i % 4] = std::max(0.0f, std::min(1.0f, value));
+                } else if (paramId == PARAM_NOISE_VOICES || paramId == PARAM_NOISE_VOICES + 1) {
+                    int group = paramId - PARAM_NOISE_VOICES;
+                    m_noiseVoices[group] = value > 0.5f;
+                    for (int i = 0; i < 4; i++)
+                        m_voi[group * 4 + i].mode = m_noiseVoices[group] ? 1 : 0;
+                }
                 break;
         }
     }
@@ -329,8 +367,8 @@ public:
         switch (paramId) {
             case PARAM_VOLUME: return m_volume;
             case PARAM_FEET_MIX: return (float)m_feetMix;
-            case PARAM_ATTACK_RATE: return 0.0f;
-            case PARAM_DECAY_RATE: return 0.0f;
+            case PARAM_ATTACK_RATE: return (float)m_attack;
+            case PARAM_DECAY_RATE: return (float)m_decay;
             case PARAM_NOISE_ENABLE: return m_noiseEnable ? 1.0f : 0.0f;
             case PARAM_STEREO_WIDTH: return m_stereoWidth;
             case PARAM_ARM_MODE: return (float)(m_control1 & 0x10 ? 1 : 0);
@@ -372,7 +410,7 @@ public:
                 if (pitchData < 0) pitchData = 0;
                 if (pitchData > 0x57) pitchData = 0x57;
                 // Re-trigger with new pitch but keep key on
-                chipWrite(ch, 0x80 | pitchData);
+                keyOn(ch, pitchData);
             }
         }
     }
@@ -382,53 +420,51 @@ public:
         switch (program) {
             case 0: // Full Organ (all feet)
                 m_feetMix = 0;
-                writeRegister(0x08, 2); writeRegister(0x09, 2);
-                writeRegister(0x0a, 6); writeRegister(0x0b, 6);
+                setAttack(2);
+                setDecay(6);
                 setArmMode(1);
                 break;
             case 1: // Flute 8' (8' only)
                 m_feetMix = 2;
-                writeRegister(0x08, 3); writeRegister(0x09, 3);
-                writeRegister(0x0a, 5); writeRegister(0x0b, 5);
+                setAttack(3);
+                setDecay(5);
                 setArmMode(1);
                 break;
             case 2: // Principal 16' (16' only)
                 m_feetMix = 3;
-                writeRegister(0x08, 2); writeRegister(0x09, 2);
-                writeRegister(0x0a, 4); writeRegister(0x0b, 4);
+                setAttack(2);
+                setDecay(4);
                 setArmMode(1);
                 break;
-            case 3: // Piccolo 2'+4' (high feet)
+            case 3: // Piccolo
                 m_feetMix = 0;
-                enableFeet(1, 1, 0, 0); // 2' and 4' only
-                writeRegister(0x08, 4); writeRegister(0x09, 4);
-                writeRegister(0x0a, 3); writeRegister(0x0b, 3);
+                setAttack(4);
+                setDecay(3);
                 setArmMode(1);
                 break;
             case 4: // Percussive (fast attack, quick decay)
                 m_feetMix = 0;
-                enableFeet(1, 1, 1, 1);
-                writeRegister(0x08, 7); writeRegister(0x09, 7);
-                writeRegister(0x0a, 2); writeRegister(0x0b, 2);
+                setAttack(7);
+                setDecay(2);
                 setArmMode(0);
                 break;
             case 5: // Strings (slow attack, long decay)
                 m_feetMix = 1; // 8' + 16'
-                writeRegister(0x08, 0); writeRegister(0x09, 0);
-                writeRegister(0x0a, 8); writeRegister(0x0b, 8);
+                setAttack(0);
+                setDecay(8);
                 setArmMode(1);
                 break;
             case 6: // Noise Percussion
                 m_feetMix = 0;
                 m_noiseEnable = true;
-                writeRegister(0x08, 7); writeRegister(0x09, 7);
-                writeRegister(0x0a, 1); writeRegister(0x0b, 1);
+                setAttack(7);
+                setDecay(1);
                 setArmMode(0);
                 break;
             case 7: // Bass 16' (16' only, sustain)
                 m_feetMix = 3;
-                writeRegister(0x08, 5); writeRegister(0x09, 5);
-                writeRegister(0x0a, 10); writeRegister(0x0b, 10);
+                setAttack(5);
+                setDecay(10);
                 setArmMode(1);
                 break;
             default:
@@ -715,6 +751,13 @@ private:
             o8  += ((ch_out8  - (1 << (STEP_SH - 1))) * scaledEgvol) >> STEP_SH;
             o4  += ((ch_out4  - (1 << (STEP_SH - 1))) * scaledEgvol) >> STEP_SH;
             o2  += ((ch_out2  - (1 << (STEP_SH - 1))) * scaledEgvol) >> STEP_SH;
+
+            // The solo outputs carry the last voice of group 2 at full level while its key is down
+            if (voiceIdx == 7) {
+                int solo = voi->GF ? (int)(2048 * m_channelVelocity[7]) : 0;
+                m_solo16 = ((ch_out16 - (1 << (STEP_SH - 1))) * solo) >> STEP_SH;
+                m_solo8  = ((ch_out8  - (1 << (STEP_SH - 1))) * solo) >> STEP_SH;
+            }
         }
 
         // Apply output enable masks
@@ -733,42 +776,54 @@ private:
     // Helpers
     // ========================================================================
 
-    float mixFeet(int o2, int o4, int o8, int o16) {
-        // Normalize: egvol max=2048, 4 voices summed = ~8192 max per foot
-        float scale = 1.0f / 8192.0f;
-
-        switch (m_feetMix) {
-            case 0: // All feet
-                return (o2 + o4 + o8 + o16) * scale * 0.25f;
-            case 1: // 8' + 16' only
-                return (o8 + o16) * scale * 0.5f;
-            case 2: // 8' only
-                return o8 * scale;
-            case 3: // 16' only
-                return o16 * scale;
-            default:
-                return (o2 + o4 + o8 + o16) * scale * 0.25f;
+    // Feet the group sounds, as in the control register: bit 0 16', 1 8', 2 4', 3 2'.
+    int feetOf(int group) const {
+        static constexpr int MIX_FEET[4] = {0x0f, 0x03, 0x02, 0x01};
+        int mix = (m_feetMix >= 0 && m_feetMix < 4) ? MIX_FEET[m_feetMix] : 0x0f;
+        int bits = 0;
+        for (int foot = 0; foot < 4; foot++) {
+            int on = m_footSwitch[group][foot];
+            if (on < 0) on = (mix >> foot) & 1;
+            bits |= on << foot;
         }
+        return bits;
     }
 
-    int findFreeChannel() {
+    float mixFeet(int group, int o2, int o4, int o8, int o16) const {
+        // Normalize: egvol max=2048, 4 voices summed = ~8192 max per foot
+        const int out[4] = {o16, o8, o4, o2};
+        int bits = feetOf(group);
+        float sum = 0.0f;
+        int count = 0;
+        for (int foot = 0; foot < 4; foot++) {
+            if (!((bits >> foot) & 1)) continue;
+            sum += out[foot] * m_footLevel[group][foot];
+            count++;
+        }
+        return count ? sum / (8192.0f * count) : 0.0f;
+    }
+
+    // Group 2 starts at its last voice, the one the solo outputs carry.
+    static constexpr int VOICE_ORDER[8] = {0, 1, 2, 3, 7, 6, 5, 4};
+
+    int findFreeChannel(int first, int count) {
         // First pass: find a channel with no note
-        for (int ch = 0; ch < 8; ch++) {
-            if (m_channelNote[ch] < 0 && m_voi[ch].eg_sect < 0)
-                return ch;
+        for (int i = first; i < first + count; i++) {
+            if (m_channelNote[VOICE_ORDER[i]] < 0 && m_voi[VOICE_ORDER[i]].eg_sect < 0)
+                return VOICE_ORDER[i];
         }
         // Second pass: find channel in release
-        for (int ch = 0; ch < 8; ch++) {
-            if (m_channelNote[ch] < 0)
-                return ch;
+        for (int i = first; i < first + count; i++) {
+            if (m_channelNote[VOICE_ORDER[i]] < 0)
+                return VOICE_ORDER[i];
         }
         // Steal oldest note
-        int oldest = 0;
+        int oldest = VOICE_ORDER[first];
         uint32_t oldestAge = UINT32_MAX;
-        for (int ch = 0; ch < 8; ch++) {
-            if (m_channelAge[ch] < oldestAge) {
-                oldestAge = m_channelAge[ch];
-                oldest = ch;
+        for (int i = first; i < first + count; i++) {
+            if (m_channelAge[VOICE_ORDER[i]] < oldestAge) {
+                oldestAge = m_channelAge[VOICE_ORDER[i]];
+                oldest = VOICE_ORDER[i];
             }
         }
         // Key off the stolen channel first
@@ -777,24 +832,55 @@ private:
         return oldest;
     }
 
-    void setArmMode(int arm) {
-        // Set ARM bit in control registers (bit 4)
-        // Also enable all feet by default (bits 0-3)
-        uint8_t ctrl = (arm ? 0x10 : 0x00) | 0x0f;
-        chipWrite(0x0c, ctrl); // group 1
-        chipWrite(0x0d, ctrl); // group 2
+    void startVoice(int ch, int midiNote, int velocity, int pitchData, uint32_t age) {
+        m_channelVelocity[ch] = velocity / 127.0f;
+        m_channelNote[ch] = midiNote;
+        m_channelAge[ch] = age;
+        keyOn(ch, pitchData);
     }
 
-    void enableFeet(bool en2, bool en4, bool en8, bool en16) {
-        uint8_t bits = 0;
-        if (en16) bits |= 1;
-        if (en8)  bits |= 2;
-        if (en4)  bits |= 4;
-        if (en2)  bits |= 8;
-        uint8_t ctrl1 = (m_control1 & 0xf0) | bits;
-        uint8_t ctrl2 = (m_control2 & 0xf0) | bits;
-        chipWrite(0x0c, ctrl1);
-        chipWrite(0x0d, ctrl2);
+    void releaseVoice(int midiNote, int first, int count) {
+        // Same search order as findFreeChannel, so a key played twice lets go of the same voice first
+        for (int i = first; i < first + count; i++) {
+            int ch = VOICE_ORDER[i];
+            if (m_channelNote[ch] != midiNote) continue;
+            chipWrite(ch, 0x00); // Key off
+            m_channelNote[ch] = -1;
+            m_channelAge[ch] = 0;
+            return;
+        }
+    }
+
+    // Bit 7 = key on. Pitch data from 0x58 up selects noise; the pitch stays set for when noise goes off.
+    void keyOn(int ch, int pitchData) {
+        chipWrite(ch, 0x80 | pitchData);
+        if (m_noiseVoices[ch / 4]) chipWrite(ch, 0x80 | 0x58);
+    }
+
+    int attackOf2() const { return m_attack2 < 0 ? m_attack : m_attack2; }
+    int decayOf2() const { return m_decay2 < 0 ? m_decay : m_decay2; }
+    int armOf2() const { return m_arm2 < 0 ? m_arm : m_arm2; }
+
+    void setAttack(int rate) {
+        m_attack = rate;
+        chipWrite(0x08, rate);
+        chipWrite(0x09, attackOf2());
+    }
+
+    void setDecay(int rate) {
+        m_decay = rate;
+        chipWrite(0x0a, rate);
+        chipWrite(0x0b, decayOf2());
+    }
+
+    // ARM is bit 4. The register keeps all feet open and mixFeet() applies the foot switches: a write with ARM set
+    // sends decaying voices back to attack, which a foot switch must not do.
+    static uint8_t controlByte(int arm) { return (arm ? 0x10 : 0x00) | 0x0f; }
+
+    void setArmMode(int arm) {
+        m_arm = arm;
+        chipWrite(0x0c, controlByte(arm));       // group 1
+        chipWrite(0x0d, controlByte(armOf2()));  // group 2
     }
 
     // ========================================================================
@@ -839,6 +925,16 @@ private:
     int m_feetMix = 0;
     float m_stereoWidth = 0.5f;
     bool m_noiseEnable = true;
+
+    // Per group; -1 follows the setting both groups share
+    int m_attack = 3, m_decay = 4, m_arm = 1;
+    int m_attack2 = -1, m_decay2 = -1, m_arm2 = -1;
+    int m_footSwitch[2][4] = {{-1, -1, -1, -1}, {-1, -1, -1, -1}}; // 16', 8', 4', 2'
+    float m_footLevel[2][4] = {{1, 1, 1, 1}, {1, 1, 1, 1}};
+    bool m_noiseVoices[2] = {false, false};
+    int m_assign = 0;
+    int m_solo8 = 0, m_solo16 = 0;
+    float m_soloLevel8 = 0.0f, m_soloLevel16 = 0.0f;
 };
 
 } // namespace devilbox

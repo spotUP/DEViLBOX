@@ -20,8 +20,8 @@ export interface EurorackKnobProps {
   paramKey?: string;
   defaultValue?: number;
   formatValue?: (value: number) => string;
-  /** 'cap' = the big pale knob, 'trimmer' = the small dark attenuverter shaft */
-  variant?: 'cap' | 'trimmer';
+  /** 'cap' = the big pale knob, 'trimmer' = the small dark attenuverter shaft, 'flat' = a grey disc with no collar (software panels) */
+  variant?: 'cap' | 'trimmer' | 'flat';
   /** Stepped knob (an encoder, a model switch): the arrow keys move one of this many steps. */
   steps?: number;
 }
@@ -74,7 +74,8 @@ export const EurorackKnob: React.FC<EurorackKnobProps> = ({
   };
 
   const text = formatValue ? formatValue(value) : `${Math.round(value * 100)}%`;
-  const trimmer = variant === 'trimmer';
+  const trimmer = variant !== 'cap';
+  const flat = variant === 'flat';
   return (
     <g
       transform={`translate(${cx} ${cy})`}
@@ -93,8 +94,8 @@ export const EurorackKnob: React.FC<EurorackKnobProps> = ({
     >
       <title>{`${label}: ${text}`}</title>
       <circle r={radius + 4} fill="none" stroke="currentColor" strokeWidth={2} className="opacity-0 group-focus-visible:opacity-100" />
-      <circle r={radius + (trimmer ? 3 : 2)} fill={trimmer ? '#8d9096' : '#26272b'} />
-      <circle r={radius} fill={trimmer ? '#1d1e21' : '#f3f1ec'} stroke={trimmer ? '#0c0c0e' : '#b9b6ae'} strokeWidth={1} />
+      <circle r={radius + (trimmer ? 3 : 2)} fill={flat ? '#2c2d2d' : trimmer ? '#8d9096' : '#26272b'} />
+      <circle r={radius} fill={flat ? '#434444' : trimmer ? '#1d1e21' : '#f3f1ec'} stroke={flat ? '#565757' : trimmer ? '#0c0c0e' : '#b9b6ae'} strokeWidth={1} />
       {!trimmer && <circle r={radius * 0.62} fill="#e7e4dc" stroke="#cfccc4" strokeWidth={1} />}
       <g ref={pointerRef} style={{ transform: `rotate(${toRotation(clamp01(value))}deg)` }}>
         <rect x={-1.5} y={-radius} width={3} height={radius * (trimmer ? 0.9 : 0.6)} rx={1} fill={trimmer ? '#f3f1ec' : '#26272b'} />

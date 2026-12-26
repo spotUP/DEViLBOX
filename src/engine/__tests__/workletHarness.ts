@@ -55,7 +55,9 @@ export async function startWorklet(dir: string, stem: string, transform?: JsTran
     registerProcessor: (_n: string, cls: new () => WorkletProc) => { Processor = cls; },
     sampleRate: 48000, currentTime: 0,
   };
-  new Function(...Object.keys(scope), inlineWorkletImports(clocked ? readFileSync(resolve(ROOT, `public/${dir}/${stem}.worklet.js`), 'utf8').replace(/\bcurrentTime\b/g, 'globalThis.__workletClock') : readFileSync(resolve(ROOT, `public/${dir}/${stem}.worklet.js`), 'utf8'), dir))(...Object.values(scope));
+  // Imports first: a chip worklet reads the clock in the base class it imports
+  const code = inlineWorkletImports(readFileSync(resolve(ROOT, `public/${dir}/${stem}.worklet.js`), 'utf8'), dir);
+  new Function(...Object.keys(scope), clocked ? code.replace(/\bcurrentTime\b/g, 'globalThis.__workletClock') : code)(...Object.values(scope));
   const proc = new Processor();
   const versions = Object.getOwnPropertyDescriptor(process, 'versions')!;
   // No node in sight while a message starts: a swap makes a second wasm instance (public/shared/songSwap.js), and an

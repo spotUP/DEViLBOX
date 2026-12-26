@@ -74,15 +74,6 @@ export class CEM3394Synth extends MAMEBaseSynth {
     });
   }
 
-  protected writeKeyOff(time?: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'noteOff',
-      note: this.currentNote,
-      time,
-    });
-  }
-
   // ===========================================================================
   // CEM3394-Specific Methods
   // ===========================================================================

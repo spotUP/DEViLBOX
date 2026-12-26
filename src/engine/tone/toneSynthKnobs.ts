@@ -214,7 +214,10 @@ function duoVoice(config: InstrumentConfig, name: 'voice0' | 'voice1'): Record<s
 export function toneVoiceOptions(synthType: string, config: InstrumentConfig): Record<string, unknown> {
   switch (synthType) {
     case 'Synth':
-      return { oscillator: { type: oscTypeOf(config, 'sawtooth') }, envelope: envelopeOf(config), rig: toneRigSettings(synthType, config) };
+      return {
+        oscillator: config.oscillator?.partials?.length ? { type: 'custom', partials: config.oscillator.partials } : { type: oscTypeOf(config, 'sawtooth') },
+        envelope: envelopeOf(config), rig: toneRigSettings(synthType, config),
+      };
     case 'MonoSynth': {
       const options: Record<string, unknown> = {
         oscillator: { type: oscTypeOf(config, 'sawtooth') }, envelope: envelopeOf(config), rig: toneRigSettings(synthType, config),
@@ -507,7 +510,8 @@ export class ToneRig {
         this.lfoVolumeOffset = new Tone.Signal({ context, value: 0 });
         this.lfo.connect(this.lfoVolume);
         this.lfoVolume.connect(this.host.volume);
-        this.lfoVolumeOffset.connect(this.host.volume);
+        // Not Signal.connect: that sets the voice's volume to 0 dB, and the preset level is lost.
+        Tone.connect(this.lfoVolumeOffset, this.host.volume);
       }
       this.updateVolumeGain();
     } else {

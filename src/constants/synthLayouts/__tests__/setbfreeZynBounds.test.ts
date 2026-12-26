@@ -74,6 +74,9 @@ Object.assign(SETBFREE_RANGES, {
   drumAccel: ['PARAM_DRUM_ACCEL', 52, 0.5, 10, false],
   outputLevel: ['PARAM_OUTPUT_LEVEL', 53, 0, 1, false], swellPedal: ['PARAM_SWELL_PEDAL', 54, 0, 1, false],
   manual: ['PARAM_MANUAL', 55, 0, 2, true],
+  // The drawn console (2026-12-26) gave the four bridge parameters without a config key their knobs.
+  overdriveInputGain: ['PARAM_OVERDRIVE_INPUT_GAIN', 36, 0, 1, false], overdriveOutputGain: ['PARAM_OVERDRIVE_OUTPUT_GAIN', 37, 0, 1, false],
+  keyClickLevel: ['PARAM_KEY_CLICK_LEVEL', 41, 0, 1, false], overdriveFeedback: ['PARAM_OVERDRIVE_FB', 42, 0, 1, false],
 });
 
 /** The control SetBfreeSynth posts nothing for: the tone wheels are built once, at creation. */
@@ -84,7 +87,7 @@ describe('setBfree layout bounds equal the bridge ranges (LAYOUT-BOUNDS-VS-ENGIN
   const bridge = read('setbfree-wasm/common/setbfree_bridge.c');
 
   it('every layout key is either mapped to the bridge or listed as having no engine parameter', () => {
-    expect(Object.keys(SETBFREE_RANGES).length + NO_ENGINE_PARAM.length).toBe(53); // the 54 config keys without reverbWet
+    expect(Object.keys(SETBFREE_RANGES).length + NO_ENGINE_PARAM.length).toBe(57); // the 58 config keys without reverbWet
     expect([...layout.keys()].filter((k) => !(k in SETBFREE_RANGES) && !NO_ENGINE_PARAM.includes(k))).toEqual([]);
     expect(NO_ENGINE_PARAM.filter((k) => !layout.has(k))).toEqual([]);
   });

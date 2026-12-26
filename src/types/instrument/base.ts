@@ -402,6 +402,8 @@ export interface OscillatorConfig {
   type: WaveformType;
   detune: number; // -100 to 100 cents
   octave: number; // -2 to 2
+  /** Level of each harmonic (first = the fundamental) for a Synth voice; replaces the waveform of `type` */
+  partials?: number[];
 }
 
 export interface EnvelopeConfig {

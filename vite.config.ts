@@ -157,7 +157,7 @@ export default defineConfig({
     // those commands find no files there and pass without running them.
     exclude: ['node_modules', 'Reference Code/**', 'dist', ...(ciDirRequested ? [] : ['src/__tests__/ci/**']), ...(testTier === 'fast' ? heavyTestFiles : [])],
     environment: 'happy-dom',
-    setupFiles: ['src/test/nuadeNodeProbe.setup.ts', 'src/test/happyDomCdata.setup.ts'],
+    setupFiles: ['src/test/nuadeNodeProbe.setup.ts', 'src/test/happyDomCdata.setup.ts', 'src/test/happyDomObserver.setup.ts'],
     // Worker cap and low CPU priority shared by every vitest config: vitest.limits.ts.
     ...testCpuLimits(),
     // A timeout is a hang detector, not a speed assertion. Vitest's 5 s default

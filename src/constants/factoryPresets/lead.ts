@@ -69,8 +69,12 @@ export const LEAD_PRESETS: InstrumentPreset['config'][] = [
     synthType: 'FMSynth',
     oscillator: { type: 'sine', detune: 0, octave: 0 },
     envelope: { attack: 1, decay: 500, sustain: 20, release: 500 },
+    // a tine: a quiet modulator fourteen times up that dies at once
+    modulationIndex: 1.5,
+    harmonicity: 14,
+    modulationEnvelope: { attack: 1, decay: 80, sustain: 10, release: 200 },
     effects: [],
-    volume: -6,
+    volume: -3,
     pan: 0,
   },
   // Duo Synth
@@ -114,7 +118,7 @@ export const LEAD_PRESETS: InstrumentPreset['config'][] = [
     envelope: { attack: 10, decay: 350, sustain: 0, release: 200 },
     filter: { type: 'lowpass', frequency: 2000, Q: 5, rolloff: -24 },
     effects: [],
-    volume: -10,
+    volume: -14,
     pan: 0,
   },
   {
@@ -123,9 +127,13 @@ export const LEAD_PRESETS: InstrumentPreset['config'][] = [
     synthType: 'FMSynth',
     oscillator: { type: 'sine', detune: 0, octave: 0 },
     envelope: { attack: 1, decay: 300, sustain: 0, release: 100 },
+    modulationIndex: 9,
+    harmonicity: 3,
+    modulation: { type: 'square' },
+    modulationEnvelope: { attack: 1, decay: 150, sustain: 20, release: 100 },
     filter: { type: 'lowpass', frequency: 4000, Q: 3, rolloff: -24 },
     effects: [],
-    volume: -10,
+    volume: -3.5,
     pan: 0,
   },
   {
@@ -177,12 +185,12 @@ export const LEAD_PRESETS: InstrumentPreset['config'][] = [
     name: 'Filtered Lead',
     synthType: 'MonoSynth',
     oscillator: { type: 'sawtooth', detune: 0, octave: 0 },
-    envelope: { attack: 20, decay: 400, sustain: 0, release: 300 },
-    filter: { type: 'bandpass', frequency: 2000, Q: 3, rolloff: -24 }, // Q 10 left a saw 16 dB down: one band of its harmonics
-    // the cutoff of a MonoSynth is its filter envelope's sweep: a static band at 2 kHz is a sweep of 0 octaves from 2 kHz
-    filterEnvelope: { baseFrequency: 2000, octaves: 0 },
+    envelope: { attack: 20, decay: 400, sustain: 50, release: 300 }, // sustain 0 left a held key at -36 dB
+    filter: { type: 'bandpass', frequency: 1200, Q: 1.5, rolloff: -24 }, // Q 10 left a saw 16 dB down: one band of its harmonics
+    // the cutoff of a MonoSynth is its filter envelope's sweep: a static band at 1.2 kHz is a sweep of 0 octaves from 1.2 kHz
+    filterEnvelope: { baseFrequency: 1200, octaves: 0 },
     effects: [],
-    volume: -10,
+    volume: 0,
     pan: 0,
   },
   {
@@ -201,8 +209,11 @@ export const LEAD_PRESETS: InstrumentPreset['config'][] = [
     synthType: 'FMSynth',
     oscillator: { type: 'sine', detune: 0, octave: 1 },
     envelope: { attack: 1, decay: 1000, sustain: 0, release: 800 },
+    modulationIndex: 3,
+    harmonicity: 7.07,
+    modulationEnvelope: { attack: 1, decay: 800, sustain: 0, release: 600 },
     effects: [],
-    volume: -10,
+    volume: -3,
     pan: 0,
   },
   {
@@ -241,7 +252,7 @@ export const LEAD_PRESETS: InstrumentPreset['config'][] = [
       filterEnvelope: { attack: 5, decay: 400, sustain: 20, release: 100 },
     },
     effects: [],
-    volume: -10,
+    volume: -25,
     pan: 0,
   },
   {
@@ -258,7 +269,7 @@ export const LEAD_PRESETS: InstrumentPreset['config'][] = [
       portamento: 0,
     }),
     effects: [],
-    volume: -10,
+    volume: -12,
     pan: 0,
   },
   {
@@ -275,7 +286,7 @@ export const LEAD_PRESETS: InstrumentPreset['config'][] = [
       filterEnvelope: { attack: 5, decay: 400, sustain: 0, release: 100 },
     },
     effects: [],
-    volume: -12,
+    volume: -17.5,
     pan: 0,
   },
   {
@@ -291,7 +302,7 @@ export const LEAD_PRESETS: InstrumentPreset['config'][] = [
       brightness: 80,
     },
     effects: [],
-    volume: -21.5,
+    volume: -27.5,
     pan: 0,
   },
 ];

@@ -26,7 +26,7 @@ export const FX_PRESETS: InstrumentPreset['config'][] = [
     // a MonoSynth's cutoff is its filter envelope's sweep: a static cutoff at 5000 Hz is a sweep of 0 octaves from it
     filterEnvelope: { baseFrequency: 5000, octaves: 0 },
     effects: [],
-    volume: -14,
+    volume: -9,
     pan: 0,
   },
   {
@@ -46,9 +46,14 @@ export const FX_PRESETS: InstrumentPreset['config'][] = [
     synthType: 'FMSynth',
     oscillator: { type: 'sine', detune: 0, octave: 0 },
     envelope: { attack: 1, decay: 300, sustain: 0, release: 100 },
-    filter: { type: 'bandpass', frequency: 2000, Q: 10, rolloff: -24 },
+    // without its own modulation envelope Tone's default (half a second up) left a bare sine, which the band at 2 kHz removed
+    modulationIndex: 18,
+    harmonicity: 0.5,
+    modulationEnvelope: { attack: 1, decay: 200, sustain: 0, release: 100 },
+    pitchEnvelope: { enabled: true, amount: 24, attack: 0, decay: 220, sustain: 0, release: 50 },
+    filter: { type: 'bandpass', frequency: 1200, Q: 1, rolloff: -24 }, // the band at 2 kHz, Q 2, left it 12 dB under its neighbours at full volume
     effects: [],
-    volume: -12,
+    volume: 0,
     pan: 0,
   },
 ];

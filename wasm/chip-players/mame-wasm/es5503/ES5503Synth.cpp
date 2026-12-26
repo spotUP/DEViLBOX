@@ -339,16 +339,7 @@ public:
 
         // Calculate frequency register for the MIDI note
         double noteFreqHz = 440.0 * pow(2.0, (midiNote - 69) / 12.0);
-        int resshift = resshifts[osc.resolution] - osc.wavetblsize;
-        if (resshift < 0) resshift = 0;
-
-        // freq_reg = noteFreqHz * wtsize * (1 << resshift) / output_rate
-        // But we scale by output_rate/sample_rate since we run at sample_rate
-        double freqScaled = noteFreqHz * osc.wtsize;
-        if (resshift > 0) freqScaled *= (1 << resshift);
-        freqScaled /= m_output_rate;
-
-        osc.freq = static_cast<uint16_t>(std::min(freqScaled, 65535.0));
+        setPitch(osc, noteFreqHz);
 
         osc.control = static_cast<uint8_t>(mode << 1);  // running, channel 0
         osc.accumulator = 0;
@@ -414,14 +405,7 @@ public:
             if (m_oscillators[i].midiNote >= 0 && (!(m_oscillators[i].control & 1) || m_oscillators[i].partner >= 0)) {
                 double noteFreqHz = 440.0 * pow(2.0, (m_oscillators[i].midiNote - 69 + semitones) / 12.0);
                 auto& osc = m_oscillators[i];
-                int resshift = resshifts[osc.resolution] - osc.wavetblsize;
-                if (resshift < 0) resshift = 0;
-
-                double freqScaled = noteFreqHz * osc.wtsize;
-                if (resshift > 0) freqScaled *= (1 << resshift);
-                freqScaled /= m_output_rate;
-
-                osc.freq = static_cast<uint16_t>(std::min(freqScaled, 65535.0));
+                setPitch(osc, noteFreqHz);
             }
         }
     }
@@ -644,6 +628,20 @@ public:
     }
 
 private:
+    /**
+     * Writes the 16-bit frequency register for a pitch. At a fine resolution the register is full above F-4
+     * (default table), so a higher note takes the finest resolution that still reaches it.
+     */
+    void setPitch(ES5503Osc& osc, double hz) {
+        const double samplesPerTick = hz * osc.wtsize / m_output_rate;
+        auto reg = [&] { return samplesPerTick * (1u << (resshifts[osc.resolution] - osc.wavetblsize)); };
+        while (osc.resolution > 0 && reg() > 65535.0) {
+            osc.resolution--;
+            osc.accumulator >>= 1;  // Same place in the wave
+        }
+        osc.freq = static_cast<uint16_t>(std::min(reg(), 65535.0));
+    }
+
     // ========================================================================
     // Halt oscillator (from MAME)
     // ========================================================================

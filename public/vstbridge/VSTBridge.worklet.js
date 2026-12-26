@@ -49,6 +49,37 @@ class VSTBridgeProcessor extends AudioWorkletProcessor {
     this.port.onmessage = this.handleMessage.bind(this);
   }
 
+  /** Parameter metadata from WASM, as it is now. */
+  postParams() {
+    const params = [];
+    const s = this.synth;
+    if (typeof s.getParameterCount === 'function' &&
+        typeof s.getParameterName === 'function' &&
+        typeof s.getParameterMin === 'function' &&
+        typeof s.getParameterMax === 'function' &&
+        typeof s.getParameterDefault === 'function') {
+      const count = s.getParameterCount();
+      for (let i = 0; i < count; i++) {
+        params.push({
+          id: i,
+          name: s.getParameterName(i),
+          min: s.getParameterMin(i),
+          max: s.getParameterMax(i),
+          defaultValue: s.getParameterDefault(i),
+          startValue: s.getParameter?.(i),
+        });
+      }
+    }
+    this.port.postMessage({ type: 'params', params });
+    if (typeof this.synth.getNamesGeneration === 'function') this.namesGeneration = this.synth.getNamesGeneration();
+  }
+
+  /** Sends the list again when the engine renamed parameters (Surge: a new oscillator or effect type, a patch). */
+  postRenamedParams() {
+    if (typeof this.synth.getNamesGeneration !== 'function' || this.namesGeneration === undefined) return;
+    if (this.synth.getNamesGeneration() !== this.namesGeneration) this.postParams();
+  }
+
   async handleMessage(event) {
     const { type, ...data } = event.data;
 
@@ -82,8 +113,23 @@ class VSTBridgeProcessor extends AudioWorkletProcessor {
       case 'parameter':
         if (this.synth && this.isInitialized) {
           this.synth.setParameter(data.paramId, data.value);
+          this.postRenamedParams();
         }
         break;
+
+      // A picture drawn by the engine itself (Surge: oscillator, lfo, envelope, steps). On request only.
+      case 'picture': {
+        let values = null;
+        try {
+          if (this.synth && this.isInitialized && typeof this.synth.picture === 'function') {
+            values = this.synth.picture(data.what, data.scene, data.index, data.count);
+          }
+        } catch (e) {
+          console.error(`VSTBridge picture '${data.what}' error:`, e);
+        }
+        this.port.postMessage({ type: 'picture', requestId: data.requestId, values });
+        break;
+      }
 
       case 'controlChange':
         if (this.synth && this.isInitialized) {
@@ -136,6 +182,7 @@ class VSTBridgeProcessor extends AudioWorkletProcessor {
               // Every parameter as the patch left it, by id, read before any later knob message
               values: handled && data.commandType === 'loadPatch' && this.synth.getFullState ? Array.from(this.synth.getFullState()) : undefined,
             });
+            this.postRenamedParams();
           } catch (e) {
             console.error(`VSTBridge command '${data.commandType}' error:`, e);
           }
@@ -144,28 +191,7 @@ class VSTBridgeProcessor extends AudioWorkletProcessor {
 
       // Query parameter metadata from WASM
       case 'getParams':
-        if (this.synth && this.isInitialized) {
-          const params = [];
-          const s = this.synth;
-          if (typeof s.getParameterCount === 'function' &&
-              typeof s.getParameterName === 'function' &&
-              typeof s.getParameterMin === 'function' &&
-              typeof s.getParameterMax === 'function' &&
-              typeof s.getParameterDefault === 'function') {
-            const count = s.getParameterCount();
-            for (let i = 0; i < count; i++) {
-              params.push({
-                id: i,
-                name: s.getParameterName(i),
-                min: s.getParameterMin(i),
-                max: s.getParameterMax(i),
-                defaultValue: s.getParameterDefault(i),
-                startValue: s.getParameter?.(i),
-              });
-            }
-          }
-          this.port.postMessage({ type: 'params', params });
-        }
+        if (this.synth && this.isInitialized) this.postParams();
         break;
 
       case 'dispose':

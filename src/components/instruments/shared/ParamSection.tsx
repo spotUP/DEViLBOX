@@ -22,7 +22,7 @@ export const ParamSection: React.FC<ParamSectionProps> = ({ title, actions, clas
   <div className={`flex flex-col gap-2 p-2 rounded border border-dark-border bg-dark-bgSecondary ${className}`} style={style}>
     {title !== undefined && (
       <div className="flex items-center gap-1">
-        <span className="flex-1 text-[11px] font-medium text-text-secondary">{title}</span>
+        <span data-section-title className="flex-1 text-[11px] font-medium text-text-secondary">{title}</span>
         {actions}
       </div>
     )}

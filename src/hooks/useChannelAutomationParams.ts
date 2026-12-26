@@ -5,6 +5,7 @@
  */
 
 import { useMemo, useSyncExternalStore } from 'react';
+import { instrumentIdFromKey } from '@engine/instrumentKey';
 import { useShallow } from 'zustand/react/shallow';
 import { useTrackerStore, useInstrumentStore } from '@stores';
 import { useFormatStore } from '@/stores/useFormatStore';
@@ -115,7 +116,7 @@ function getDynamicParamsForInstrument(instrumentId: number): AutomatableParamIn
     inst = engine.instruments.get((instrumentId << 16) | 0xFFFF);
     if (!inst) {
       for (const [key, i] of engine.instruments.entries()) {
-        if ((key >> 16) === instrumentId) { inst = i; break; }
+        if (instrumentIdFromKey(key) === instrumentId) { inst = i; break; }
       }
     }
 

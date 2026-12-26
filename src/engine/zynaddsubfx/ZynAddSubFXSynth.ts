@@ -224,11 +224,88 @@ export const ZYNADDSUBFX_XML_PRESETS: Record<string, string> = {
 export const ZYN_START_PAD_VOLUME = 91 / 127;
 
 /**
+ * One of DEViLBOX's own sounds: the start values, the changes, and a level trim in dB that moves the three engine
+ * volumes together (a Zyn volume step is 0.625 dB), so the balance between ADD, SUB and PAD stays as written.
+ * The trims come from src/engine/__tests__/zynPresetLevels.test.ts, which holds every sound within 3 dB at C-4.
+ */
+const zynSound = (trimDb: number, changes: ZynAddSubFXConfig): ZynAddSubFXConfig => {
+  const sound = { ...DEFAULT_ZYNADDSUBFX, padVolume: ZYN_START_PAD_VOLUME, ...changes };
+  const trim = (volume = 0.8): number => Math.min(1, Math.max(0, volume + trimDb / (0.625 * 127)));
+  return { ...sound, addVolume: trim(sound.addVolume), subVolume: trim(sound.subVolume), padVolume: trim(sound.padVolume) };
+};
+// Base functions by index (OscilGen): 0 sine, 1 triangle, 2 pulse, 3 saw, 7 absolute sine, 10 chirp, 12 Chebyshev, 13 square, 14 spike.
+// Effect slot type = n / 7: 1 reverb, 2 echo, 3 chorus, 4 phaser, 5 alienwah, 6 distortion. Reverb preset = n / 7 (3 = Hall 1).
+const PAD_ONLY: ZynAddSubFXConfig = { addEnable: 0, padEnable: 1 };
+const SUB_ONLY: ZynAddSubFXConfig = { addEnable: 0, subEnable: 1 };
+const HALL: ZynAddSubFXConfig = { reverbWet: 0.3, reverbSize: 3 / 7 };
+const PLUCKED: ZynAddSubFXConfig = { ampAttack: 0, ampSustain: 0 };
+
+/** DEViLBOX's own sounds (the reference source holds no instrument files). Names say what they are. */
+const ZYN_OWN_PRESETS: Record<string, ZynAddSubFXConfig> = {
+  // pads
+  'Warm Pad': zynSound(-2.5, { ...PAD_ONLY, ...HALL, padBandwidth: 0.45, filterCutoff: 0.6, ampAttack: 0.45, ampRelease: 0.6 }),
+  'Glass Pad': zynSound(-1.7, { padEnable: 1, padBandwidth: 0.25, padOctave: 1, addVoice1Volume: 0.5, ampAttack: 0.35, ampRelease: 0.55, ...HALL }),
+  // strings
+  'Wide Strings': zynSound(-2.4, {
+    addVoice1Wave: 3, addVoice2Wave: 3, addVoice2Volume: 0.8, addVoice2Detune: 0.15, addVoice3Wave: 3, addVoice3Volume: 0.8, addVoice3Detune: -0.15,
+    filterCutoff: 0.7, ampAttack: 0.3, ampRelease: 0.4, chorusWet: 3 / 7,
+  }),
+  'Slow Strings': zynSound(-3.5, { padEnable: 1, padBandwidth: 0.6, padBandwidthScale: 6 / 7, addVoice1Wave: 3, addVoice1Volume: 0.4, filterCutoff: 0.65, ampAttack: 0.5, ampRelease: 0.5 }),
+  // choirs
+  'Vowel Choir': zynSound(-3.2, { ...PAD_ONLY, ...HALL, padBandwidth: 0.5, filterType: 4, filterCutoff: 0.55, filterResonance: 0.45, ampAttack: 0.4, ampRelease: 0.5 }),
+  'Dark Choir': zynSound(-4.7, {
+    ...SUB_ONLY, padEnable: 1, padBandwidth: 0.55, subBandwidth: 0.35, subHarmonic2: 0.3, subHarmonic3: 0.6, subHarmonic4: 0.2, subHarmonic5: 0.4,
+    filterCutoff: 0.5, ampAttack: 0.35, ampRelease: 0.5,
+  }),
+  // bells
+  'Glass Bell': zynSound(1.7, {
+    ...PLUCKED, ...HALL, addVoice2Volume: 0.5, addVoice2Octave: 2, addVoice2Detune: 0.3, addVoice3Volume: 0.3, addVoice3Octave: 3, addVoice3Detune: -0.2,
+    filterCutoff: 1, ampDecay: 0.55, ampRelease: 0.55,
+  }),
+  'Tubular Bell': zynSound(0.5, {
+    ...PLUCKED, addVoice1Wave: 7, addVoice2Volume: 0.6, addVoice2Octave: 1, addVoice2Detune: 0.45, addVoice3Wave: 14, addVoice3Volume: 0.3, addVoice3Octave: 2,
+    filterCutoff: 0.9, ampDecay: 0.65, ampRelease: 0.6, reverbWet: 0.2, reverbSize: 0,
+  }),
+  // basses
+  'Sub Bass': zynSound(1.8, { addOctave: -1, addVoice2Wave: 1, addVoice2Volume: 0.4, filterCutoff: 0.5, ampDecay: 0.4, ampSustain: 0.8, ampRelease: 0.2 }),
+  'Saw Bass': zynSound(1.9, {
+    addOctave: -1, addVoice1Wave: 3, filterType: 2, filterCutoff: 0.35, filterResonance: 0.45, filterEnvAmount: 0.6, filterDecay: 0.35, filterSustain: 0.2,
+    ampDecay: 0.4, ampSustain: 0.7, ampRelease: 0.15,
+  }),
+  'Hollow Bass': zynSound(7.7, { ...SUB_ONLY, subOctave: -1, subBandwidth: 0.3, subHarmonic2: 0, subHarmonic3: 0.6, subHarmonic4: 0, subHarmonic5: 0.4, subHarmonic6: 0, ampDecay: 0.45, ampSustain: 0.6, ampRelease: 0.2 }),
+  // leads
+  'Bright Saw Lead': zynSound(3.1, { addVoice1Wave: 3, addVoice2Wave: 3, addVoice2Volume: 0.8, addVoice2Detune: 0.08, filterCutoff: 0.75, filterResonance: 0.3, ampSustain: 0.9, ampRelease: 0.25, chorusWet: 2 / 7 }),
+  'Square Lead': zynSound(4.4, { addVoice1Wave: 13, addVoice2Wave: 13, addVoice2Volume: 0.3, addVoice2Octave: 1, filterCutoff: 0.8, ampSustain: 0.9, ampRelease: 0.2 }),
+  'Chirp Lead': zynSound(1.1, { addVoice1Wave: 10, addVoice2Wave: 3, addVoice2Volume: 0.5, addVoice2Detune: 0.1, filterResonance: 0.5, filterEnvAmount: 0.5, filterCutoff: 0.6, ampRelease: 0.25 }),
+  // organs
+  'Drawbar Organ': zynSound(0.1, {
+    addVoice2Volume: 0.7, addVoice2Octave: 1, addVoice3Volume: 0.5, addVoice3Octave: 2, addVoice4Volume: 0.8, addVoice4Octave: -1,
+    filterCutoff: 1, ampAttack: 0, ampSustain: 1, ampRelease: 0.1,
+  }),
+  'Reed Organ': zynSound(0, { addVoice1Wave: 2, addVoice2Wave: 7, addVoice2Volume: 0.5, addVoice2Octave: 1, filterCutoff: 0.65, ampAttack: 0.05, ampRelease: 0.15, chorusWet: 3 / 7 }),
+  // plucks
+  'Saw Pluck': zynSound(5.2, { ...PLUCKED, addVoice1Wave: 3, filterType: 2, filterCutoff: 0.3, filterEnvAmount: 0.8, filterAttack: 0, filterDecay: 0.3, filterSustain: 0, ampDecay: 0.4, ampRelease: 0.3 }),
+  'Harp Pluck': zynSound(2.4, { ...PLUCKED, ...HALL, addVoice1Wave: 1, addVoice2Volume: 0.5, addVoice2Octave: 1, ampDecay: 0.5, ampRelease: 0.45 }),
+  'Blown Pluck': zynSound(5.3, { ...SUB_ONLY, ...PLUCKED, subBandwidth: 0.6, subHarmonic2: 0.8, subHarmonic3: 0.6, subHarmonic4: 0.5, subHarmonic5: 0.4, subHarmonic6: 0.3, ampDecay: 0.35, ampRelease: 0.3 }),
+  // drones
+  'Deep Drone': zynSound(-2.6, { ...SUB_ONLY, padEnable: 1, padOctave: -1, padBandwidth: 0.7, subOctave: -1, subBandwidth: 0.2, filterCutoff: 0.45, ampAttack: 0.5, ampRelease: 0.7 }),
+  'Shimmer Drone': zynSound(-3.5, { padEnable: 1, padOctave: 1, padBandwidth: 0.7, padBandwidthScale: 3 / 7, addVoice1Volume: 0.5, ampAttack: 0.5, ampRelease: 0.7, chorusWet: 4 / 7 }),
+  // effects
+  'Storm Wind': zynSound(12, {
+    ...SUB_ONLY, subBandwidth: 0.9, subHarmonic2: 1, subHarmonic3: 1, subHarmonic4: 1, subHarmonic5: 1, subHarmonic6: 1,
+    filterType: 4, filterCutoff: 0.6, filterResonance: 0.4, ampAttack: 0.4, ampRelease: 0.5,
+  }),
+  'Alien Sweep': zynSound(-5.6, { addVoice1Wave: 10, addVoice2Wave: 9, addVoice2Volume: 0.6, addVoice2Detune: -0.2, filterCutoff: 0.4, filterEnvAmount: 1, filterAttack: 0.5, filterResonance: 0.5, chorusWet: 5 / 7 }),
+  'Metal Hit': zynSound(2.5, { ...PLUCKED, ampSustain: 0.3, addVoice1Wave: 12, addVoice2Wave: 14, addVoice2Volume: 0.7, addVoice2Octave: 1, addVoice2Detune: 0.35, filterCutoff: 0.9, ampDecay: 0.5, ampRelease: 0.3, distortionWet: 6 / 7 }),
+};
+
+/**
  * Legacy flat presets kept for backward compatibility and as the "Init" default.
  * New presets should use XML (ZYNADDSUBFX_XML_PRESETS).
  */
 export const ZYNADDSUBFX_PRESETS: Record<string, ZynAddSubFXConfig> = {
   'Init': { ...DEFAULT_ZYNADDSUBFX, padVolume: ZYN_START_PAD_VOLUME },
+  ...ZYN_OWN_PRESETS,
 };
 
 const CONFIG_KEYS: (keyof ZynAddSubFXConfig)[] = [
@@ -261,6 +338,8 @@ const CONFIG_KEYS: (keyof ZynAddSubFXConfig)[] = [
   'distortionWet', 'distortionDrive', 'distortionType',
   'eqLow', 'eqHigh',
 ];
+/** The config keys in the engine's parameter order (index = row of the worklet's PARAM_MAP). */
+export const ZYN_CONFIG_KEYS: readonly (keyof ZynAddSubFXConfig)[] = CONFIG_KEYS;
 
 /** The worklet's read-back (config index -> value, see readAllParams) as config keys: the knobs of a loaded instrument document. */
 export function configFromParams(params: Record<number, number>): Partial<ZynAddSubFXConfig> {

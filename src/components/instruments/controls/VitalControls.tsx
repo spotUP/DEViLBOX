@@ -1,24 +1,26 @@
 /**
  * VitalControls - Custom tabbed panel for Vital Wavetable Synth
  *
- * 774 parameters organized into 6 tabs: OSC, FILTER, ENV, LFO, FX, MASTER.
+ * Every parameter of the engine is on one tab: the sections below, and all that they do not draw on Other.
+ * A list of names is a list and on/off is a switch, never a knob. The place of a control follows from the
+ * parameter names, never from a value, so nothing moves while the sound is edited (same rule as SurgeControls).
  * Uses name→id lookup from WASM getParams() metadata.
  * Edits are stored on the instrument, see usePatchKnobs.
- * Falls back to VSTBridgePanel if synth not yet loaded.
  */
 
 import React, { useState } from 'react';
 import { Knob } from '@components/controls/Knob';
-import { Loader } from 'lucide-react';
+import { Toggle } from '@components/controls/Toggle';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import type { VSTBridgeParam } from '@engine/vstbridge/synth-registry';
-import { VSTBridgePanel } from './VSTBridgePanel';
+import { BridgeLoadStatus } from './BridgeLoadStatus';
 import { PatchLoadButton } from './PatchLoadButton';
 import { CustomSelect, type SelectOptionGroup } from '@components/common/CustomSelect';
 import { VITAL_PRESETS } from '@constants/vitalPresetIndex';
 import { VITAL_PATCH_PARAM_KEY, VITAL_PRESET_PARAM_KEY, findVitalPreset } from '@engine/vstbridge/vitalPreset';
 import { usePatchKnobs } from './usePatchKnobs';
+import { fmtHertz, fmtPercent, fmtSeconds, noteHertz } from '../curves/surgeCurves';
 
 import { Button } from '../../ui/Button';
 type VitalTab = 'osc' | 'filter' | 'env' | 'lfo' | 'fx' | 'master' | 'other';
@@ -32,78 +34,214 @@ const PRESET_GROUPS: SelectOptionGroup[] = Array.from(
 ).sort(([a], [b]) => a.localeCompare(b)).map(([label, options]) => ({ label, options }));
 
 const TABS: { id: VitalTab; label: string }[] = [
-  { id: 'osc', label: 'OSC' },
-  { id: 'filter', label: 'FILTER' },
-  { id: 'env', label: 'ENV' },
-  { id: 'lfo', label: 'LFO' },
-  { id: 'fx', label: 'FX' },
-  { id: 'master', label: 'MASTER' },
-  { id: 'other', label: 'OTHER' },
+  { id: 'osc', label: 'Oscillators' },
+  { id: 'filter', label: 'Filters' },
+  { id: 'env', label: 'Envelopes' },
+  { id: 'lfo', label: 'LFOs' },
+  { id: 'fx', label: 'Effects' },
+  { id: 'master', label: 'Global' },
+  { id: 'other', label: 'Other' },
 ];
 
-/** Prefixes/names covered by the categorized tabs */
-const CATEGORIZED_PREFIXES = [
-  'osc_1_', 'osc_2_', 'osc_3_',
-  'filter_1_', 'filter_2_', 'filter_fx_',
-  'env_1_', 'env_2_', 'env_3_', 'env_4_', 'env_5_', 'env_6_',
-  'lfo_1_', 'lfo_2_', 'lfo_3_', 'lfo_4_', 'lfo_5_', 'lfo_6_', 'lfo_7_', 'lfo_8_',
-  'chorus_', 'delay_', 'distortion_', 'reverb_', 'compressor_', 'flanger_', 'phaser_', 'eq_',
-];
+// ── Names of the list parameters (Vital: interface/look_and_feel/synth_strings.h) ─────────────────────────────────────
 
-const CATEGORIZED_EXACT = new Set([
-  'volume', 'polyphony', 'portamento_time', 'pitch_bend_range',
-  'velocity_track', 'oversampling',
-  'macro_control_1', 'macro_control_2', 'macro_control_3', 'macro_control_4',
-]);
+const SPECTRAL_MORPHS = ['None', 'Vocode', 'Formant Scale', 'Harmonic Stretch', 'Inharmonic Stretch', 'Smear', 'Random Amplitudes',
+  'Low Pass', 'High Pass', 'Phase Disperse', 'Shepard Tone', 'Spectral Time Skew'];
+const DESTINATIONS = ['Filter 1', 'Filter 2', 'Filter 1 + 2', 'Effects', 'Direct Out', 'Chorus', 'Compressor', 'Delay', 'Distortion',
+  'Equalizer', 'Effects Filter', 'Flanger', 'Phaser', 'Reverb'];
+const FILTER_MODELS = ['Analog', 'Dirty', 'Ladder', 'Digital', 'Diode', 'Formant', 'Comb', 'Phaser'];
+const FILTER_STYLES = ['12 dB', '24 dB', 'Notch Blend', 'Notch Spread', 'Band / Peak / Notch'];
+const FILTER_STYLES_BY_MODEL: Record<number, string[]> = {
+  4: ['Low Shelf', 'Low Cut'],
+  5: ['AOIE', 'AIUO', 'Vocal Tract'],
+  6: ['Low High Comb', 'Low High Flange +', 'Low High Flange -', 'Band Spread Comb', 'Band Spread Flange +', 'Band Spread Flange -'],
+  7: ['Positive', 'Negative'],
+};
+const TEMPOS = ['Freeze', '32/1', '16/1', '8/1', '4/1', '2/1', '1/1', '1/2', '1/4', '1/8', '1/16', '1/32', '1/64'];
 
-function isParamCategorized(name: string): boolean {
-  if (CATEGORIZED_EXACT.has(name)) return true;
-  return CATEGORIZED_PREFIXES.some(prefix => name.startsWith(prefix));
+/** The names of a list parameter by its engine value, or null when the parameter is no list. */
+function listNames(name: string, valueOf: (name: string) => number): string[] | null {
+  const osc = /^osc_(\d)_distortion_type$/.exec(name);
+  if (osc) {
+    const [first, second] = [1, 2, 3].filter((n) => n !== Number(osc[1]));
+    return ['None', 'Sync', 'Formant', 'Quantize', 'Bend', 'Squeeze', 'Pulse', `FM from Oscillator ${first}`, `FM from Oscillator ${second}`,
+      'FM from Sample', `RM from Oscillator ${first}`, `RM from Oscillator ${second}`, 'RM from Sample'];
+  }
+  if (/^osc_\d_spectral_morph_type$/.test(name)) return SPECTRAL_MORPHS;
+  if (/^(osc_\d|sample)_destination$/.test(name)) return DESTINATIONS;
+  if (/^filter_\w+_model$/.test(name)) return FILTER_MODELS;
+  if (/^filter_\w+_style$/.test(name)) return FILTER_STYLES_BY_MODEL[Math.round(valueOf(name.replace('_style', '_model')))] ?? FILTER_STYLES;
+  if (/^lfo_\d_sync_type$/.test(name)) return ['Trigger', 'Sync', 'Envelope', 'Sustain Envelope', 'Loop Point', 'Loop Hold'];
+  if (/^lfo_\d_smooth_mode$/.test(name)) return ['Fade In', 'Smooth'];
+  if (/^(lfo_\d|random_\d|chorus|delay|flanger|phaser)_sync$/.test(name)) return ['Seconds', 'Tempo', 'Tempo Dotted', 'Tempo Triplets', 'Keytrack'];
+  if (/^(lfo_\d|random_\d|chorus|delay|flanger|phaser)_tempo$/.test(name)) return TEMPOS;
+  if (name === 'delay_style') return ['Mono', 'Stereo', 'Ping Pong', 'Mid Ping Pong'];
+  if (name === 'distortion_type') return ['Soft Clip', 'Hard Clip', 'Linear Fold', 'Sine Fold', 'Bit Crush', 'Down Sample'];
+  if (name === 'distortion_filter_order') return ['None', 'Before', 'After'];
+  if (name === 'oversampling') return ['1x', '2x', '4x', '8x'];
+  return null;
 }
 
-// ============================================================================
-// Module-scope ParamKnob component (extracted for react-hooks/static-components)
-// ============================================================================
+const isSwitch = (name: string): boolean => /_(on|bypass|bipolar)$/.test(name) || /^modulation_\d+_stereo$/.test(name);
 
-interface ParamKnobProps {
-  name: string;
-  label: string;
-  min?: number;
-  max?: number;
-  fmt?: (v: number) => string;
-  logarithmic?: boolean;
-  bipolar?: boolean;
-  size?: 'sm' | 'md';
+/** The text of a knob in the unit the engine gives the value (common/synth_parameters.cpp). */
+function formatOf(name: string): ((v: number) => string) | undefined {
+  if (/_cutoff$|^(flanger|phaser)_center$/.test(name)) return (v) => fmtHertz(noteHertz(v - 69)); // a MIDI note
+  if (/^env_\d_(delay|attack|hold|decay|release)$/.test(name)) return (v) => fmtSeconds(v ** 4);
+  if (/^lfo_\d_(fade|delay)_time$/.test(name)) return fmtSeconds;
+  if (/_frequency$/.test(name)) return (v) => fmtHertz(2 ** v);
+  if (/^(portamento_time|reverb_decay_time)$/.test(name)) return (v) => fmtSeconds(2 ** v);
+  if (/^osc_\d_transpose$|^pitch_bend_range$/.test(name)) return (v) => `${Math.round(v)} st`;
+  if (/^osc_\d_tune$/.test(name)) return (v) => `${Math.round(v * 100)} ct`;
+  if (/_pan$/.test(name)) return (v) => (Math.round(v * 100) === 0 ? 'C' : `${v < 0 ? 'L' : 'R'}${Math.round(Math.abs(v) * 100)}`);
+  if (/_voices$|^polyphony$|_wave_frame$/.test(name)) return (v) => `${Math.round(v)}`;
+  if (/_(sustain|level|mix|dry_wet|resonance|amount|phase)$|^macro_control_/.test(name)) return fmtPercent;
+  return undefined;
+}
+
+// ── The sections: [parameter, label] in reading order ─────────────────────────────────────────────────────────────────
+
+type Field = [name: string, label: string];
+interface Section { title: string; on?: string; fields: Field[] }
+
+const section = (prefix: string, title: string, on: boolean, fields: Field[]): Section =>
+  ({ title, on: on ? `${prefix}_on` : undefined, fields: fields.map(([name, label]) => [`${prefix}_${name}`, label]) });
+
+const OSCILLATORS = [1, 2, 3].map((n) => section(`osc_${n}`, `Oscillator ${n}`, true, [
+  ['destination', 'Output'], ['level', 'Level'], ['pan', 'Pan'],
+  ['transpose', 'Transpose'], ['tune', 'Tune'], ['unison_voices', 'Voices'], ['unison_detune', 'Detune'],
+  ['spectral_morph_type', 'Spectral Morph Type'], ['spectral_morph_amount', 'Spectral Morph'], ['wave_frame', 'Frame'],
+  ['distortion_type', 'Distortion Type'], ['distortion_amount', 'Distortion'], ['phase', 'Phase'],
+]));
+const FILTERS = ['1', '2', 'fx'].map((n) => section(`filter_${n}`, n === 'fx' ? 'Effects Filter' : `Filter ${n}`, true, [
+  ['model', 'Model'], ['style', 'Style'],
+  ['cutoff', 'Cutoff'], ['resonance', 'Resonance'], ['drive', 'Drive'], ['blend', 'Blend'],
+  ['keytrack', 'Keytrack'], ['mix', 'Mix'],
+]));
+const ENVELOPES = [1, 2, 3, 4, 5, 6].map((n) => section(`env_${n}`, n === 1 ? 'Envelope 1 (Amplitude)' : `Envelope ${n}`, false, [
+  ['delay', 'Delay'], ['attack', 'Attack'], ['hold', 'Hold'], ['decay', 'Decay'],
+  ['sustain', 'Sustain'], ['release', 'Release'],
+  ['attack_power', 'Attack Curve'], ['decay_power', 'Decay Curve'], ['release_power', 'Release Curve'],
+]));
+const LFOS = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => section(`lfo_${n}`, `LFO ${n}`, false, [
+  ['sync', 'Rate Unit'], ['tempo', 'Tempo'],
+  ['sync_type', 'Play Mode'], ['smooth_mode', 'Smooth Mode'],
+  ['frequency', 'Frequency'], ['phase', 'Phase'], ['delay_time', 'Delay'], ['fade_time', 'Fade In'],
+  ['smooth_time', 'Smooth'], ['stereo', 'Stereo'],
+]));
+const RATE: Field[] = [['sync', 'Rate Unit'], ['tempo', 'Tempo'], ['frequency', 'Frequency']];
+const EFFECTS = [
+  section('chorus', 'Chorus', true, [...RATE, ['voices', 'Voices'], ['feedback', 'Feedback'], ['mod_depth', 'Depth'], ['dry_wet', 'Mix']]),
+  section('delay', 'Delay', true, [...RATE, ['feedback', 'Feedback'], ['dry_wet', 'Mix'], ['style', 'Style'], ['filter_cutoff', 'Filter Cutoff'], ['filter_spread', 'Filter Spread']]),
+  section('distortion', 'Distortion', true, [['type', 'Type'], ['filter_order', 'Filter'], ['drive', 'Drive'], ['mix', 'Mix'], ['filter_cutoff', 'Filter Cutoff'], ['filter_resonance', 'Resonance']]),
+  section('reverb', 'Reverb', true, [['size', 'Size'], ['decay_time', 'Decay'], ['chorus_amount', 'Chorus'], ['dry_wet', 'Mix'], ['pre_low_cutoff', 'Low Cutoff'], ['pre_high_cutoff', 'High Cutoff']]),
+  section('compressor', 'Compressor', true, [['attack', 'Attack'], ['release', 'Release'], ['mix', 'Mix'], ['low_gain', 'Low Gain'], ['band_gain', 'Band Gain'], ['high_gain', 'High Gain']]),
+  section('flanger', 'Flanger', true, [...RATE, ['feedback', 'Feedback'], ['center', 'Center'], ['mod_depth', 'Depth'], ['dry_wet', 'Mix']]),
+  section('phaser', 'Phaser', true, [...RATE, ['feedback', 'Feedback'], ['center', 'Center'], ['mod_depth', 'Depth'], ['dry_wet', 'Mix']]),
+  section('eq', 'Equalizer', true, [['low_cutoff', 'Low Cutoff'], ['low_gain', 'Low Gain'], ['band_cutoff', 'Band Cutoff'], ['band_gain', 'Band Gain'], ['high_cutoff', 'High Cutoff'], ['high_gain', 'High Gain']]),
+];
+const GLOBAL: Section[] = [
+  { title: 'Global', fields: [['oversampling', 'Oversampling'], ['volume', 'Volume'], ['polyphony', 'Polyphony'], ['portamento_time', 'Glide Time'], ['pitch_bend_range', 'Pitch Bend'], ['velocity_track', 'Velocity']] },
+  { title: 'Macros', fields: [1, 2, 3, 4].map((n): Field => [`macro_control_${n}`, `Macro ${n}`]) },
+];
+
+/** All that the sections draw; Other shows the rest, so no parameter is out of reach. */
+const DRAWN = new Set([...OSCILLATORS, ...FILTERS, ...ENVELOPES, ...LFOS, ...EFFECTS, ...GLOBAL]
+  .flatMap((s) => [...s.fields.map(([name]) => name), ...(s.on ? [s.on] : [])]));
+
+const OFF = 'Off. Its controls are heard when it is switched on.';
+
+function oscillatorNote(n: number, valueOf: (name: string) => number): string {
+  if (valueOf(`osc_${n}_on`) < 0.5) return OFF;
+  const idle = [['spectral_morph', 'Spectral Morph'], ['distortion', 'Distortion']].filter(([key]) => Math.round(valueOf(`osc_${n}_${key}_type`)) === 0);
+  return idle.length ? `On. ${idle.map(([, label]) => label).join(' and ')} waits for a type other than None.` : 'On.';
+}
+
+function filterNote(n: string, valueOf: (name: string) => number): string {
+  if (valueOf(`filter_${n}_on`) < 0.5) return OFF;
+  if (n === 'fx') return 'On, after the effects.';
+  const reaches = (source: string) => valueOf(`${source}_on`) > 0.5 && [Number(n) - 1, 2].includes(Math.round(valueOf(`${source}_destination`)));
+  const sources = [1, 2, 3].filter((osc) => reaches(`osc_${osc}`)).map((osc) => `Oscillator ${osc}`);
+  if (reaches('sample')) sources.push('Sample');
+  if (valueOf(`filter_${n}_filter_input`) > 0.5) sources.push(`Filter ${n === '1' ? 2 : 1}`);
+  return sources.length ? `On, fed by ${sources.join(', ')}.` : 'On, but nothing is sent here. Choose it as Output of an oscillator.';
+}
+
+// ── Controls ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const ROW_HEIGHT = 88;
+const SECTIONS: React.CSSProperties = { gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))' };
+const HEADING = 'text-[11px] font-medium truncate';
+const NOTE = 'text-[10px] text-text-muted';
+
+interface PanelContext {
   paramByName: Map<string, VSTBridgeParam>;
   paramValues: Map<number, number>;
   setParam: (id: number, value: number) => void;
+  valueOf: (name: string) => number;
   knobColor: string;
-  paramKey?: string;
+  accentColor: string;
+  panelBg: string;
+  panelStyle: React.CSSProperties;
 }
 
-const ParamKnob: React.FC<ParamKnobProps> = ({
-  name, label, min, max, fmt, logarithmic, bipolar, size,
-  paramByName, paramValues, setParam, knobColor, paramKey,
-}) => {
-  const p = paramByName.get(name);
+const ParamCell: React.FC<{ ctx: PanelContext; name: string; label: string }> = ({ ctx, name, label }) => {
+  const p = ctx.paramByName.get(name);
   if (!p) return null;
+  const value = ctx.paramValues.get(p.id) ?? p.defaultValue;
+  const list = listNames(name, ctx.valueOf);
+  if (list) {
+    const options = list.map((text, i) => ({ value: String(i), label: text })).filter((_, i) => i >= p.min && i <= p.max);
+    return (
+      <div data-vital-param={name} data-vital-kind="list" className="col-span-2 min-w-0 flex flex-col justify-center gap-1">
+        <span className="text-[10px] text-text-secondary truncate">{label}</span>
+        <CustomSelect
+          value={String(Math.round(value))}
+          onChange={(picked) => ctx.setParam(p.id, Number(picked))}
+          options={options}
+          title={label}
+          className="w-full h-6 text-left bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px]"
+        />
+      </div>
+    );
+  }
+  if (isSwitch(name)) {
+    return (
+      <div data-vital-param={name} data-vital-kind="switch" className="min-w-0 flex justify-center">
+        <Toggle label={label} value={value > 0.5} onChange={(on) => ctx.setParam(p.id, on ? 1 : 0)} size="sm" />
+      </div>
+    );
+  }
   return (
-    <Knob
-      label={label}
-      value={paramValues.get(p.id) ?? p.defaultValue}
-      min={min ?? p.min}
-      max={max ?? p.max}
-      defaultValue={p.defaultValue}
-      onChange={(v) => setParam(p.id, v)}
-      size={size || 'sm'}
-      color={knobColor}
-      logarithmic={logarithmic}
-      bipolar={bipolar}
-      formatValue={fmt}
-      paramKey={paramKey}
-    />
+    <div data-vital-param={name} data-vital-kind="knob" className="min-w-0 flex justify-center">
+      <Knob
+        label={label}
+        value={value}
+        min={p.min}
+        max={p.max}
+        defaultValue={p.defaultValue}
+        onChange={(v) => ctx.setParam(p.id, v)}
+        size="sm"
+        color={ctx.knobColor}
+        bipolar={p.min < 0 && p.max === -p.min}
+        formatValue={formatOf(name)}
+      />
+    </div>
   );
 };
+
+const SectionCard: React.FC<{ ctx: PanelContext; section: Section; note?: string }> = ({ ctx, section: { title, on, fields }, note }) => (
+  <div data-vital-card={title} className={`p-2 rounded-lg border ${ctx.panelBg}`} style={ctx.panelStyle}>
+    <div className="flex items-center justify-between gap-2 h-10">
+      <h3 className={HEADING} style={{ color: ctx.accentColor }}>{title}</h3>
+      {on && <ParamCell ctx={ctx} name={on} label="On" />}
+    </div>
+    {note !== undefined && <p className={`${NOTE} h-8 overflow-hidden`}>{note}</p>}
+    <div className="grid grid-cols-4 grid-flow-row-dense gap-x-2 items-center" style={{ gridAutoRows: ROW_HEIGHT }}>
+      {fields.map(([name, label]) => <ParamCell key={name} ctx={ctx} name={name} label={label} />)}
+    </div>
+  </div>
+);
 
 interface VitalControlsProps {
   instrument: InstrumentConfig;
@@ -115,7 +253,7 @@ export const VitalControls: React.FC<VitalControlsProps> = ({
   onChange,
 }) => {
   const [activeTab, setActiveTab] = useState<VitalTab>('osc');
-  const { synthReady, allParams, paramByName, paramValues, setParam, patchBusy, loadPatch } = usePatchKnobs(instrument, onChange);
+  const { synthReady, load, allParams, paramByName, paramValues, setParam, patchBusy, loadPatch } = usePatchKnobs(instrument, onChange);
 
   const { accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#b84eff');
 
@@ -131,20 +269,13 @@ export const VitalControls: React.FC<VitalControlsProps> = ({
   const handleImportFile = (bytes: Uint8Array, fileName: string) =>
     loadPatch(fileName, { [VITAL_PATCH_PARAM_KEY]: new TextDecoder().decode(bytes) });
 
-  // Shared props for ParamKnob instances
-  const paramKnobProps = { paramByName, paramValues, setParam, knobColor };
+  const valueOf = (name: string): number => {
+    const p = paramByName.get(name);
+    return p ? paramValues.get(p.id) ?? p.defaultValue : 0;
+  };
+  const ctx: PanelContext = { paramByName, paramValues, setParam, valueOf, knobColor, accentColor, panelBg, panelStyle };
 
-  if (!synthReady) {
-    return (
-      <div className="grid grid-cols-4 gap-2 p-2">
-        <div className="flex items-center justify-center gap-2 p-4 text-text-secondary">
-          <Loader size={16} className="animate-spin" />
-          <span className="text-sm">Loading Vital...</span>
-        </div>
-        <VSTBridgePanel instrument={instrument} onChange={onChange} />
-      </div>
-    );
-  }
+  if (!synthReady) return <BridgeLoadStatus name="Vital" load={load} />;
 
 
   const tabBarBg = 'bg-dark-bg';
@@ -183,371 +314,65 @@ export const VitalControls: React.FC<VitalControlsProps> = ({
 
       {/* Tab content */}
       <div className="p-4 flex flex-col gap-4">
-        {activeTab === 'osc' && (
-          <>
-            {[1, 2, 3].map(n => (
-              <div key={n} className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
-                <h3 className="font-bold uppercase tracking-tight text-sm mb-3" style={{ color: accentColor }}>
-                  Oscillator {n}
-                </h3>
-                <div className="flex flex-wrap gap-3 justify-center">
-                  <ParamKnob {...paramKnobProps} name={`osc_${n}_transpose`} label="Transpose" min={-48} max={48} bipolar
-                    fmt={(v) => `${v > 0 ? '+' : ''}${Math.round(v)}st`} />
-                  <ParamKnob {...paramKnobProps} name={`osc_${n}_tune`} label="Tune" min={-1} max={1} bipolar
-                    fmt={(v) => `${(v * 100).toFixed(0)}ct`} />
-                  <ParamKnob {...paramKnobProps} name={`osc_${n}_level`} label="Level" />
-                  <ParamKnob {...paramKnobProps} name={`osc_${n}_pan`} label="Pan" min={-1} max={1} bipolar
-                    fmt={(v) => v === 0 ? 'C' : v < 0 ? `L${Math.round(Math.abs(v) * 100)}` : `R${Math.round(v * 100)}`} />
-                  <ParamKnob {...paramKnobProps} name={`osc_${n}_unison_voices`} label="Voices"
-                    fmt={(v) => `${Math.round(v)}`} />
-                  <ParamKnob {...paramKnobProps} name={`osc_${n}_unison_detune`} label="Detune" />
-                  <ParamKnob {...paramKnobProps} name={`osc_${n}_wave_frame`} label="Frame" />
-                  <ParamKnob {...paramKnobProps} name={`osc_${n}_spectral_morph_amount`} label="Spec Morph" />
-                  <ParamKnob {...paramKnobProps} name={`osc_${n}_distortion_amount`} label="Distortion" />
-                </div>
-              </div>
-            ))}
-          </>
-        )}
-
-        {activeTab === 'filter' && (
-          <>
-            {[1, 2].map(n => (
-              <div key={n} className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
-                <h3 className="font-bold uppercase tracking-tight text-sm mb-3" style={{ color: accentColor }}>
-                  Filter {n}
-                </h3>
-                <div className="flex flex-wrap gap-3 justify-center">
-                  <ParamKnob {...paramKnobProps} name={`filter_${n}_cutoff`} label="Cutoff"
-                    fmt={(v) => {
-                      const hz = 20 * Math.pow(2, v * 10);
-                      return hz >= 1000 ? `${(hz/1000).toFixed(1)}k` : `${Math.round(hz)}`;
-                    }} />
-                  <ParamKnob {...paramKnobProps} name={`filter_${n}_resonance`} label="Resonance" />
-                  <ParamKnob {...paramKnobProps} name={`filter_${n}_drive`} label="Drive" />
-                  <ParamKnob {...paramKnobProps} name={`filter_${n}_blend`} label="Blend" />
-                  <ParamKnob {...paramKnobProps} name={`filter_${n}_keytrack`} label="Keytrack" bipolar />
-                  <ParamKnob {...paramKnobProps} name={`filter_${n}_mix`} label="Mix" />
-                </div>
-              </div>
-            ))}
-            <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
-              <h3 className="font-bold uppercase tracking-tight text-sm mb-3" style={{ color: accentColor }}>
-                FX Filter
-              </h3>
-              <div className="flex flex-wrap gap-3 justify-center">
-                <ParamKnob {...paramKnobProps} name="filter_fx_cutoff" label="Cutoff" />
-                <ParamKnob {...paramKnobProps} name="filter_fx_resonance" label="Resonance" />
-                <ParamKnob {...paramKnobProps} name="filter_fx_drive" label="Drive" />
-                <ParamKnob {...paramKnobProps} name="filter_fx_blend" label="Blend" />
-                <ParamKnob {...paramKnobProps} name="filter_fx_mix" label="Mix" />
-              </div>
-            </div>
-          </>
-        )}
-
-        {activeTab === 'env' && (
-          <>
-            {[1, 2, 3, 4, 5, 6].map(n => (
-              <div key={n} className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
-                <h3 className="font-bold uppercase tracking-tight text-sm mb-3" style={{ color: accentColor }}>
-                  Envelope {n} {n === 1 ? '(Amp)' : n === 2 ? '(Filter)' : ''}
-                </h3>
-                <div className="flex flex-wrap gap-3 justify-center">
-                  <ParamKnob {...paramKnobProps} name={`env_${n}_delay`} label="Delay"
-                    fmt={(v) => `${(v * 1000).toFixed(0)}ms`} />
-                  <ParamKnob {...paramKnobProps} name={`env_${n}_attack`} label="Attack"
-                    fmt={(v) => `${(v * 1000).toFixed(0)}ms`} />
-                  <ParamKnob {...paramKnobProps} name={`env_${n}_hold`} label="Hold"
-                    fmt={(v) => `${(v * 1000).toFixed(0)}ms`} />
-                  <ParamKnob {...paramKnobProps} name={`env_${n}_decay`} label="Decay"
-                    fmt={(v) => `${(v * 1000).toFixed(0)}ms`} />
-                  <ParamKnob {...paramKnobProps} name={`env_${n}_sustain`} label="Sustain"
-                    fmt={(v) => `${Math.round(v * 100)}%`} />
-                  <ParamKnob {...paramKnobProps} name={`env_${n}_release`} label="Release"
-                    fmt={(v) => `${(v * 1000).toFixed(0)}ms`} />
-                  <ParamKnob {...paramKnobProps} name={`env_${n}_attack_power`} label="A Curve" bipolar />
-                  <ParamKnob {...paramKnobProps} name={`env_${n}_decay_power`} label="D Curve" bipolar />
-                  <ParamKnob {...paramKnobProps} name={`env_${n}_release_power`} label="R Curve" bipolar />
-                </div>
-              </div>
-            ))}
-          </>
-        )}
-
-        {activeTab === 'lfo' && (
-          <LfoTabContent
-            paramByName={paramByName}
-            paramValues={paramValues}
-            setParam={setParam}
-            knobColor={knobColor}
-            accentColor={accentColor}
-            panelBg={panelBg}
-            panelStyle={panelStyle}
-          />
-        )}
-
-        {activeTab === 'fx' && (
-          <>
-            {[
-              { name: 'chorus', label: 'Chorus', params: ['chorus_voices', 'chorus_frequency', 'chorus_depth', 'chorus_feedback', 'chorus_dry_wet', 'chorus_mod_depth'] },
-              { name: 'delay', label: 'Delay', params: ['delay_frequency', 'delay_feedback', 'delay_dry_wet', 'delay_filter_cutoff', 'delay_filter_spread'] },
-              { name: 'distortion', label: 'Distortion', params: ['distortion_drive', 'distortion_mix', 'distortion_filter_cutoff', 'distortion_filter_resonance'] },
-              { name: 'reverb', label: 'Reverb', params: ['reverb_size', 'reverb_decay_time', 'reverb_pre_low_cutoff', 'reverb_pre_high_cutoff', 'reverb_dry_wet', 'reverb_chorus_amount'] },
-              { name: 'compressor', label: 'Compressor', params: ['compressor_attack', 'compressor_release', 'compressor_low_gain', 'compressor_band_gain', 'compressor_high_gain', 'compressor_mix'] },
-              { name: 'flanger', label: 'Flanger', params: ['flanger_frequency', 'flanger_feedback', 'flanger_center', 'flanger_dry_wet', 'flanger_mod_depth'] },
-              { name: 'phaser', label: 'Phaser', params: ['phaser_frequency', 'phaser_feedback', 'phaser_center', 'phaser_dry_wet', 'phaser_mod_depth'] },
-              { name: 'eq', label: 'EQ', params: ['eq_low_cutoff', 'eq_low_gain', 'eq_band_cutoff', 'eq_band_gain', 'eq_high_cutoff', 'eq_high_gain'] },
-            ].map(fx => (
-              <div key={fx.name} className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
-                <div className="flex items-center gap-3 mb-3">
-                  <ToggleButton
-                    name={`${fx.name}_on`}
-                    paramByName={paramByName}
-                    paramValues={paramValues}
-                    setParam={setParam}
-                  />
-                  <h3 className="font-bold uppercase tracking-tight text-sm" style={{ color: accentColor }}>
-                    {fx.label}
-                  </h3>
-                </div>
-                <div className="flex flex-wrap gap-3 justify-center">
-                  {fx.params.map(pName => {
-                    const p = paramByName.get(pName);
-                    if (!p) return null;
-                    const shortLabel = pName.replace(`${fx.name}_`, '').replace(/_/g, ' ');
-                    return (
-                      <Knob
-                        key={pName}
-                        label={shortLabel.length > 10 ? shortLabel.substring(0, 10) : shortLabel}
-                        value={paramValues.get(p.id) ?? p.defaultValue}
-                        min={p.min}
-                        max={p.max}
-                        defaultValue={p.defaultValue}
-                        onChange={(v) => setParam(p.id, v)}
-                        color={knobColor}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </>
-        )}
-
-        {activeTab === 'master' && (
-          <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
-            <h3 className="font-bold uppercase tracking-tight text-sm mb-3" style={{ color: accentColor }}>
-              Master
-            </h3>
-            <div className="flex flex-wrap gap-4 justify-center">
-              <ParamKnob {...paramKnobProps} name="volume" label="Volume" size="md" />
-              <ParamKnob {...paramKnobProps} name="polyphony" label="Polyphony" size="md"
-                fmt={(v) => `${Math.round(v)}`} />
-              <ParamKnob {...paramKnobProps} name="portamento_time" label="Porta Time" size="md" />
-              <ParamKnob {...paramKnobProps} name="pitch_bend_range" label="PB Range" size="md"
-                fmt={(v) => `${Math.round(v)}st`} />
-              <ParamKnob {...paramKnobProps} name="velocity_track" label="Vel Track" size="md" />
-              <ParamKnob {...paramKnobProps} name="oversampling" label="Oversample" size="md"
-                fmt={(v) => `${Math.round(v)}x`} />
-            </div>
-            <h3 className="font-bold uppercase tracking-tight text-sm mb-3 mt-6" style={{ color: accentColor }}>
-              Macros
-            </h3>
-            <div className="flex flex-wrap gap-4 justify-center">
-              <ParamKnob {...paramKnobProps} name="macro_control_1" label="Macro 1" size="md" />
-              <ParamKnob {...paramKnobProps} name="macro_control_2" label="Macro 2" size="md" />
-              <ParamKnob {...paramKnobProps} name="macro_control_3" label="Macro 3" size="md" />
-              <ParamKnob {...paramKnobProps} name="macro_control_4" label="Macro 4" size="md" />
-            </div>
+        {activeTab === 'lfo' && <LfoTabContent ctx={ctx} />}
+        {activeTab === 'other' && <OtherParamsTab ctx={ctx} allParams={allParams} />}
+        {activeTab !== 'lfo' && activeTab !== 'other' && (
+          <div className="grid gap-4 items-start" style={SECTIONS}>
+            {activeTab === 'osc' && OSCILLATORS.map((s, i) => <SectionCard key={s.title} ctx={ctx} section={s} note={oscillatorNote(i + 1, valueOf)} />)}
+            {activeTab === 'filter' && ['1', '2', 'fx'].map((n, i) => <SectionCard key={n} ctx={ctx} section={FILTERS[i]} note={filterNote(n, valueOf)} />)}
+            {activeTab === 'env' && ENVELOPES.map((s) => <SectionCard key={s.title} ctx={ctx} section={s} />)}
+            {activeTab === 'fx' && EFFECTS.map((s) => <SectionCard key={s.title} ctx={ctx} section={s} note={valueOf(s.on!) > 0.5 ? 'On.' : OFF} />)}
+            {activeTab === 'master' && GLOBAL.map((s) => <SectionCard key={s.title} ctx={ctx} section={s} />)}
           </div>
-        )}
-
-        {activeTab === 'other' && (
-          <OtherParamsTab
-            allParams={allParams}
-            paramValues={paramValues}
-            setParam={setParam}
-            knobColor={knobColor}
-            accentColor={accentColor}
-            panelBg={panelBg}
-            panelStyle={panelStyle}
-          />
         )}
       </div>
     </div>
   );
 };
 
-// ============================================================================
-// LFO Tab with sub-selector for LFO 1-8
-// ============================================================================
-
-interface LfoTabContentProps {
-  paramByName: Map<string, VSTBridgeParam>;
-  paramValues: Map<number, number>;
-  setParam: (id: number, value: number) => void;
-  knobColor: string;
-  accentColor: string;
-  panelBg: string;
-  panelStyle: React.CSSProperties;
-}
-
-const LfoTabContent: React.FC<LfoTabContentProps> = ({
-  paramByName, paramValues, setParam, knobColor, accentColor, panelBg, panelStyle,
-}) => {
+/** LFO 1-8, one at a time. */
+const LfoTabContent: React.FC<{ ctx: PanelContext }> = ({ ctx }) => {
   const [activeLfo, setActiveLfo] = useState(1);
-
-  const lfoParams = [
-    'frequency', 'sync', 'tempo', 'fade_time',
-    'smooth_mode', 'delay_time', 'stereo', 'phase',
-  ];
-
   return (
     <>
-      {/* LFO sub-selector */}
-      <div className="flex gap-1 mb-2">
-        {[1, 2, 3, 4, 5, 6, 7, 8].map(n => (
-          <Button variant="default" size="sm" aria-pressed={activeLfo === n} data-ui="button"
-            key={n}
-            onClick={() => setActiveLfo(n)}
+      <div className="flex flex-wrap gap-1">
+        {LFOS.map((lfo, i) => (
+          <Button variant="default" size="sm" aria-pressed={activeLfo === i + 1} data-ui="button"
+            key={lfo.title}
+            onClick={() => setActiveLfo(i + 1)}
             className={`px-2.5 py-1 text-xs rounded transition-all ${
-              activeLfo === n
+              activeLfo === i + 1
                 ? 'bg-accent-primary text-text-inverse'
                 : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
             }`}
           >
-            LFO {n}
+            {lfo.title}
           </Button>
         ))}
       </div>
-
-      <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
-        <h3 className="font-bold uppercase tracking-tight text-sm mb-3" style={{ color: accentColor }}>
-          LFO {activeLfo}
-        </h3>
-        <div className="flex flex-wrap gap-3 justify-center">
-          {lfoParams.map(paramSuffix => {
-            const name = `lfo_${activeLfo}_${paramSuffix}`;
-            const p = paramByName.get(name);
-            if (!p) return null;
-            const label = paramSuffix.replace(/_/g, ' ');
-            return (
-              <Knob
-                key={name}
-                label={label.length > 10 ? label.substring(0, 10) : label}
-                value={paramValues.get(p.id) ?? p.defaultValue}
-                min={p.min}
-                max={p.max}
-                defaultValue={p.defaultValue}
-                onChange={(v) => setParam(p.id, v)}
-                color={knobColor}
-              />
-            );
-          })}
-        </div>
+      <div className="grid gap-4 items-start" style={SECTIONS}>
+        <SectionCard ctx={ctx} section={LFOS[activeLfo - 1]}
+          note="Heard only when the preset sends this LFO to a control. Frequency counts in Seconds, Tempo in the tempo units." />
       </div>
     </>
   );
 };
 
-// ============================================================================
-// Toggle button for on/off params
-// ============================================================================
-
-interface ToggleButtonProps {
-  name: string;
-  paramByName: Map<string, VSTBridgeParam>;
-  paramValues: Map<number, number>;
-  setParam: (id: number, value: number) => void;
-}
-
-const ToggleButton: React.FC<ToggleButtonProps> = ({
-  name, paramByName, paramValues, setParam,
-}) => {
-  const p = paramByName.get(name);
-  if (!p) return null;
-  const val = paramValues.get(p.id) ?? p.defaultValue;
-  const isOn = val > 0.5;
-
-  return (
-    <Button variant="default" size="sm" aria-pressed={isOn} data-ui="button"
-      onClick={() => setParam(p.id, isOn ? 0 : 1)}
-      className={`px-2 py-1 text-[10px] rounded transition-all ${
-        isOn ? 'bg-accent-primary text-text-inverse' : 'bg-dark-bgTertiary text-text-muted hover:bg-dark-bgHover'
-      }`}
-    >
-      {isOn ? 'ON' : 'OFF'}
-    </Button>
-  );
-};
-
-// ============================================================================
-// Other (uncategorized) params tab
-// ============================================================================
-
-interface OtherParamsTabProps {
-  allParams: VSTBridgeParam[];
-  paramValues: Map<number, number>;
-  setParam: (id: number, value: number) => void;
-  knobColor: string;
-  accentColor: string;
-  panelBg: string;
-  panelStyle: React.CSSProperties;
-}
-
-const OtherParamsTab: React.FC<OtherParamsTabProps> = ({
-  allParams, paramValues, setParam, knobColor, accentColor, panelBg, panelStyle,
-}) => {
-  const uncategorized = allParams.filter(p => !isParamCategorized(p.name));
-
-  if (uncategorized.length === 0) {
-    return (
-      <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
-        <p className="text-sm text-text-muted">All parameters are shown in the categorized tabs.</p>
-      </div>
-    );
-  }
-
-  // Group uncategorized params by prefix (first word before underscore)
+/** Every parameter that no section draws, grouped by the first two words of its name. */
+const OtherParamsTab: React.FC<{ ctx: PanelContext; allParams: VSTBridgeParam[] }> = ({ ctx, allParams }) => {
   const groups = new Map<string, VSTBridgeParam[]>();
-  for (const p of uncategorized) {
+  for (const p of allParams) {
+    if (DRAWN.has(p.name)) continue;
     const prefix = p.name.split('_').slice(0, 2).join('_');
-    if (!groups.has(prefix)) groups.set(prefix, []);
-    groups.get(prefix)!.push(p);
+    groups.set(prefix, [...(groups.get(prefix) ?? []), p]);
   }
-
+  const words = (name: string) => name.replace(/_/g, ' ').replace(/\b[a-z]/g, (c) => c.toUpperCase());
   return (
-    <>
-      <div className={`p-3 rounded-lg border ${panelBg}`} style={panelStyle}>
-        <p className="text-xs text-text-muted mb-1">
-          {uncategorized.length} additional parameters not shown in other tabs
-        </p>
-      </div>
-      {Array.from(groups.entries()).map(([prefix, params]) => (
-        <div key={prefix} className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
-          <h3 className="font-bold uppercase tracking-tight text-sm mb-3" style={{ color: accentColor }}>
-            {prefix.replace(/_/g, ' ')}
-          </h3>
-          <div className="flex flex-wrap gap-3 justify-center">
-            {params.map(p => {
-              const shortLabel = p.name.replace(`${prefix}_`, '').replace(/_/g, ' ');
-              return (
-                <Knob
-                  key={p.id}
-                  label={shortLabel.length > 12 ? shortLabel.substring(0, 12) : shortLabel}
-                  value={paramValues.get(p.id) ?? p.defaultValue}
-                  min={p.min}
-                  max={p.max}
-                  defaultValue={p.defaultValue}
-                  onChange={(v) => setParam(p.id, v)}
-                  color={knobColor}
-                />
-              );
-            })}
-          </div>
-        </div>
+    <div className="grid gap-4 items-start" style={SECTIONS}>
+      {Array.from(groups, ([prefix, params]) => (
+        <SectionCard key={prefix} ctx={ctx}
+          section={{ title: words(prefix), fields: params.map((p): Field => [p.name, words(p.name.replace(`${prefix}_`, ''))]) }} />
       ))}
-    </>
+    </div>
   );
 };

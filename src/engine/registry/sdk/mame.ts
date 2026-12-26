@@ -9,6 +9,7 @@ import * as Tone from 'tone';
 import { SynthRegistry } from '../SynthRegistry';
 import { getNormalizedVolume } from '../../factories/volumeNormalization';
 import type { InstrumentConfig } from '@typedefs/instrument';
+import type { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
 import { resolveChipParameters } from '@constants/chipParameters';
 import { ASCSynth } from '../../asc/ASCSynth';
 import { AstrocadeSynth } from '../../astrocade/AstrocadeSynth';
@@ -49,7 +50,8 @@ const VOLUME_OFFSETS: Record<string, number> = {
   MAMEES5503: 13.87, // 62 dB calibrated with the Volume knob at 1/255 of its range, minus those 48.13 dB
   MAMEICS2115: 35, MAMEK054539: 22, MAMEMEA8000: 12, MAMERF5C400: 21,
   MAMESN76477: 5, MAMESNKWave: 8, MAMESP0250: 26, MAMETMS36XX: 6,
-  MAMEMSM5232: 22, MAMETIA: 4,
+  MAMEMSM5232: 22,
+  MAMETIA: 16, // measured in chipPresetsDiffer.test.ts: one key at C-4 reaches 0.43, as the SN76477 and TMS36XX do; 4 left it at 0.11
   MAMETMS5220: 0, // the chip's own level: C-4 at -12 dB RMS, 37 put it 26 dB over full scale
   MAMETR707: 22, MAMEUPD931: 23, MAMEUPD933: 28,
   MAMEVotrax: 20, MAMEYMF271: 15, MAMEYMOPQ: 19, MAMEVASynth: 11,
@@ -162,8 +164,8 @@ for (const chip of MAME_CHIPS) {
       applyChipParameters(synth, config);
       return synth as unknown as Tone.ToneAudioNode;
     },
-    onTriggerRelease: (synth, _note, time) => {
-      (synth as any).triggerRelease(time);
+    onTriggerRelease: (synth, note, time) => {
+      (synth as unknown as MAMEBaseSynth).releaseNote(note, time);
       return true;
     },
   });

@@ -10,6 +10,7 @@
  */
 
 import { hybridFreezeParam, hybridFreezeStart, hybridParam, hybridSongParam, hybridWaveParam, withHybridFreezeValue, withHybridValue } from '@/engine/amigahybrid/amigaHybridParams';
+import { instrumentIdFromKey } from '@engine/instrumentKey';
 import { useInstrumentStore } from '../../stores/useInstrumentStore';
 import { getTrackerStoreRef } from '../../stores/storeAccess';
 import type { Pattern } from '../../types/tracker';
@@ -866,6 +867,21 @@ const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
   'mamersa.efxEnabled': { type: 'config', path: 'parameters.efxEnabled', transform: (n) => Math.round(n) },
   'mamersa.phaserRate': { type: 'config', path: 'parameters.phaserRate' },
   'mamersa.phaserDepth': { type: 'config', path: 'parameters.phaserDepth' },
+  // Speak & Spell speech chip (MAMETMS5220): the knobs and switches of the drawn panel
+  'tms5220.volume': { type: 'config', path: 'parameters.volume' },
+  'tms5220.cabinet': { type: 'config', path: 'parameters.cabinet' },
+  'tms5220.stereo_width': { type: 'config', path: 'parameters.stereo_width' },
+  'tms5220.brightness': { type: 'config', path: 'parameters.brightness' },
+  'tms5220.k1_index': { type: 'config', path: 'parameters.k1_index', transform: (n) => Math.round(n * 31) },
+  'tms5220.k2_index': { type: 'config', path: 'parameters.k2_index', transform: (n) => Math.round(n * 31) },
+  'tms5220.k3_index': { type: 'config', path: 'parameters.k3_index', transform: (n) => Math.round(n * 31) },
+  'tms5220.energy_index': { type: 'config', path: 'parameters.energy_index', transform: (n) => Math.round(n * 15) },
+  'tms5220.pitch_index': { type: 'config', path: 'parameters.pitch_index', transform: (n) => Math.round(n * 63) },
+  'tms5220.noise_mode': { type: 'config', path: 'parameters.noise_mode', transform: (n) => Math.round(n) },
+  'tms5220.chirp_type': { type: 'config', path: 'parameters.chirp_type', transform: (n) => Math.round(n) },
+  'tms5220.sing_mode': { type: 'config', path: 'parameters.sing_mode', transform: (n) => Math.round(n) },
+  'tms5220.use_rom_words': { type: 'config', path: 'parameters.use_rom_words', transform: (n) => Math.round(n) },
+  'tms5220.rom_knobs': { type: 'config', path: 'parameters.rom_knobs', transform: (n) => Math.round(n) },
   // ── CEM3394: the chip's own units, Hz on a logarithmic knob ──
   'cem3394.wave_select': { type: 'config', path: 'parameters.wave_select', transform: (n) => Math.round(n * 7) },
   'cem3394.pulse_width': { type: 'config', path: 'parameters.pulse_width' },
@@ -997,6 +1013,14 @@ const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
   'synare.filterDecay':  { type: 'config', path: 'synare.filter.decay',           transform: n => 10 + n * 1990 },
   'synare.sweepAmount':  { type: 'config', path: 'synare.sweep.amount',           transform: n => n * 48 },
   'synare.sweepTime':    { type: 'config', path: 'synare.sweep.time',             transform: n => 5 + n * 495 },
+  'synare.fine':         { type: 'config', path: 'synare.oscillator.fine',        transform: n => -100 + n * 200 },
+  'synare.osc2Detune':   { type: 'config', path: 'synare.oscillator2.detune',     transform: n => -24 + n * 48 },
+  'synare.decay':        { type: 'config', path: 'synare.envelope.decay',         transform: n => 10 + n * 1990 },
+  'synare.sustain':      { type: 'config', path: 'synare.envelope.sustain' },
+  'synare.noiseMix':     { type: 'config', path: 'synare.noise.mix' },
+  'synare.noiseColor':   { type: 'config', path: 'synare.noise.color',            transform: n => n * 100 },
+  'synare.lfoRate':      { type: 'config', path: 'synare.lfo.rate',               transform: n => 0.1 + n * 19.9 },
+  'synare.lfoDepth':     { type: 'config', path: 'synare.lfo.depth',              transform: n => n * 100 },
 
   // ── Dexed (DX7) ──────────────────────────────────────────────────
   'dexed.algorithm':   { type: 'config', path: 'dexed.algorithm',         transform: n => Math.round(n * 31) },
@@ -1112,7 +1136,7 @@ function flushSynthUpdates(): void {
     for (const [instrumentId, params] of _pendingSynthUpdates) {
       let found = false;
       engine.instruments.forEach((instrument, key) => {
-        if ((key >>> 16) !== instrumentId) return;
+        if (instrumentIdFromKey(key) !== instrumentId) return;
         found = true;
         const synthObj = instrument as unknown as Record<string, unknown>;
         if (typeof synthObj.set === 'function') {
@@ -2335,7 +2359,7 @@ function snapshotXYParams(padId: number, instId: number, mapping: DrumPadXYMappi
   try {
     const engine = getToneEngine();
     engine.instruments.forEach((instrument, key) => {
-      if ((key >>> 16) !== instId) return;
+      if (instrumentIdFromKey(key) !== instId) return;
       const synthObj = instrument as unknown as Record<string, unknown>;
       if (typeof synthObj.get !== 'function') return;
       for (const axis of [mapping.x, mapping.y]) {
@@ -2359,7 +2383,7 @@ function tonePadTarget(padId: number): { config: InstrumentConfig; instances: ob
   if (!config || !isToneParameterSynth(config.synthType)) return null;
   const id = own ? PAD_INSTRUMENT_BASE + padId : config.id;
   const instances: object[] = [];
-  getToneEngine().instruments.forEach((instrument, key) => { if ((key >>> 16) === id) instances.push(instrument); });
+  getToneEngine().instruments.forEach((instrument, key) => { if (instrumentIdFromKey(key) === id) instances.push(instrument); });
   return { config, instances };
 }
 

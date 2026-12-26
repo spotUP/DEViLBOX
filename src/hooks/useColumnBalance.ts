@@ -13,7 +13,7 @@
  */
 import { useEffect, type RefObject } from 'react';
 
-const CONTAINER_SELECTOR = '.synth-editor-content, .synth-controls-flow';
+export const CONTAINER_SELECTOR = '.synth-editor-content, .synth-controls-flow';
 
 export interface FlowItemBox {
   left: number;

@@ -110,15 +110,6 @@ export class K054539Synth extends MAMEBaseSynth {
     });
   }
 
-  protected writeKeyOff(time?: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'noteOff',
-      time,
-      note: this.currentNote,
-    });
-  }
-
   // ===========================================================================
   // K054539-Specific Methods
   // ===========================================================================

@@ -1,6 +1,6 @@
 /**
- * The editor of every synth with knobs that a macro can move shows one section "Macros and modulators". The TB-303, the
- * two Aggressor 3o3 and Geonkick draw no EditorHeader, so they had none.
+ * The editor of every synth with knobs that a macro can move shows one section "Macros and modulators". Geonkick draws
+ * no EditorHeader, and the TB-303 and the two Aggressor 3o3 drew none, so they had no section.
  */
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';

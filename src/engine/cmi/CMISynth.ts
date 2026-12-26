@@ -1,5 +1,7 @@
 import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
 import { getBuiltinWaveform, floatToUint8PCM } from './cmi-dsp-utils';
+import { computedCmiWave } from './cmiComputedWaves';
+import { CMI_LOOP_START_PARAM, CMI_WAVE_RAM_PARAM, CMI_WAVE_RAM_SELECT, cmiWaveFromText } from './cmiWaveMemory';
 
 /**
  * CMI Parameter IDs — must match C++ enum in mame-wasm/cmi/CMISynth.cpp
@@ -47,6 +49,10 @@ export class CMISynth extends MAMEBaseSynth {
   private _voiceStatus: Int32Array = new Int32Array(64);
   private _voiceStatusCallbacks: Set<(status: Int32Array) => void> = new Set();
   private _voicePollTimer: ReturnType<typeof setInterval> | null = null;
+  /** The wave saved with the instrument (drawn, from harmonics, or a loaded sample); it sounds while wave 8 is selected */
+  private _storedWave: Uint8Array | null = null;
+  private _storedLoopStart = 0;
+  private _waveSelect = 1;
 
   constructor() {
     super();
@@ -94,6 +100,27 @@ export class CMISynth extends MAMEBaseSynth {
       this.loadSampleAll(floatToUint8PCM(getBuiltinWaveform(1)));
     }
     super.handleWorkletMessage(data);
+    // After the queued parameters: selecting wave 8 leaves the sawtooth in wave RAM, the stored wave replaces it
+    if (data.type === 'ready') this.loadStoredWave();
+  }
+
+  private loadStoredWave(): void {
+    if (this._storedWave && this._waveSelect === CMI_WAVE_RAM_SELECT) this.loadSampleAll(this._storedWave, this._storedLoopStart);
+  }
+
+  /** The stored wave arrives as text, with the instrument (at creation) and on every edit of the panel. */
+  setTextParam(key: string, value: string): void {
+    if (key !== CMI_WAVE_RAM_PARAM) return;
+    this._storedWave = cmiWaveFromText(value);
+    this.loadStoredWave();
+  }
+
+  override applyStoredParameters(params: Record<string, unknown> | undefined): void {
+    super.applyStoredParameters(params);
+    const loop = params?.[CMI_LOOP_START_PARAM];
+    if (typeof loop === 'number') this._storedLoopStart = loop;
+    const wave = params?.[CMI_WAVE_RAM_PARAM];
+    if (typeof wave === 'string') this.setTextParam(CMI_WAVE_RAM_PARAM, wave);
   }
 
   // ===========================================================================
@@ -107,15 +134,6 @@ export class CMISynth extends MAMEBaseSynth {
       time,
       note,
       velocity: Math.floor(velocity * 127),
-    });
-  }
-
-  protected writeKeyOff(time?: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'noteOff',
-      time,
-      note: this.currentNote,
     });
   }
 
@@ -140,14 +158,16 @@ export class CMISynth extends MAMEBaseSynth {
 
   /**
    * Load 8-bit unsigned PCM sample into ALL voices' wave RAM.
+   * @param loopStart The sample repeats from here to its end; the part before plays once
    */
-  loadSampleAll(data: Uint8Array): void {
+  loadSampleAll(data: Uint8Array, loopStart = 0): void {
     if (!this.workletNode || this._disposed) return;
     const buf = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
     this.workletNode.port.postMessage({
       type: 'loadSample',
       voice: -1,
       data: buf,
+      loopStart,
     }, [buf]);
   }
 
@@ -166,6 +186,9 @@ export class CMISynth extends MAMEBaseSynth {
   }
 
   setParam(param: string, value: number): void {
+    // Kept before the engine is ready too: the stored wave is loaded by these when it is
+    if (param === 'wave_select') this._waveSelect = Math.round(value);
+    if (param === CMI_LOOP_START_PARAM) this._storedLoopStart = Math.max(0, Math.round(value));
     if (!this._isReady) {
       this._pendingCalls.push({ method: 'setParam', args: [param, value] });
       return;
@@ -184,10 +207,20 @@ export class CMISynth extends MAMEBaseSynth {
       'filter_track': CMIParam.FILTER_TRACK,
     };
 
+    // Wave 9 and up fills the whole wave RAM. The number is all a preset or a saved instrument carries, and it
+    // comes through here on every path. Wave 8 first: the engine then drops a one-cycle wave it had selected.
+    const computed = param === 'wave_select' ? computedCmiWave(Math.round(value)) : null;
+    if (computed) {
+      this.setParameterById(CMIParam.WAVE_SELECT, 8);
+      this.loadSampleAll(floatToUint8PCM(computed.data), computed.loopStart);
+      return;
+    }
+
     const paramId = paramMap[param];
     if (paramId !== undefined) {
       this.setParameterById(paramId, UNIT_RANGE_PARAMS.has(paramId) ? value / 255 : value);
     }
+    if (param === 'wave_select' || param === CMI_LOOP_START_PARAM) this.loadStoredWave();
   }
 
   setMasterVolume(val: number): void {

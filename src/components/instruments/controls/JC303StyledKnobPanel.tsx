@@ -258,7 +258,7 @@ export const JC303_PANEL_HEIGHT = TAB_CONTENT_TOP + TAB_CONTENT_HEIGHT + TIPS_BA
 const SOFT_SHADOW = 'var(--ft-soft-shadow, var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow))';
 
 export const JC303StyledKnobPanel: React.FC<DB303PanelProps> = memo((props) => {
-  const { onChange, isBuzz3o3 = false, instrumentId, headerActions, resonanceDefault = 0, waveformSwitch, title, presetMenu } = props;
+  const { onChange, isBuzz3o3 = false, instrumentId, headerActions, resonanceDefault = 0, waveformSwitch, title, presetMenu, hidePresets } = props;
   // Handlers and state are shared with the phone panel (DB303PhonePanel): one copy, in the hook.
   const {
     off, pk, config, effectiveTab, setActiveTab, shownPreset, selectPreset, presetOptions,
@@ -670,10 +670,10 @@ export const JC303StyledKnobPanel: React.FC<DB303PanelProps> = memo((props) => {
             <label className="text-[8px] font-bold text-text-muted mb-1">ENGINE</label>
             <CustomSelect disabled={off()} value={config.engineType ?? 'db303'} onChange={(v) => onChange({ engineType: v as 'jc303' | 'db303' })} className="bg-[#111] text-[10px] text-accent-primary border border-dark-borderLight/5 rounded px-2 py-1 outline-none focus:border-accent-primary transition-colors" options={[{ value: 'db303', label: 'DB-303' }, { value: 'jc303', label: 'JC-303' }]} />
           </div>}
-          <div className="flex flex-col">
+          {!hidePresets && <div className="flex flex-col">
             <label className="text-[8px] font-bold text-text-muted mb-1">PRESET</label>
             <CustomSelect value={presetMenu?.value ?? shownPreset} onChange={selectPreset} className="bg-[#111] text-[10px] text-accent-primary border border-dark-borderLight/5 rounded px-2 py-1 outline-none focus:border-accent-primary transition-colors max-w-[160px]" placeholder="Load Preset..." options={presetMenu?.options ?? presetOptions} />
-          </div>
+          </div>}
         </div>
         {/* Waveform Scope + Filter Response */}
         {instrumentId !== undefined && (

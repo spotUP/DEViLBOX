@@ -236,7 +236,7 @@ describe('the Feedback macro of the SCSP', () => {
 });
 
 describe('the Wavetable macro', () => {
-  it.each<[string, Synth, number, number]>([['ASC', ASCSynth, 1, 8], ['VASynth', VASynthSynth, 1, 5]])(
+  it.each<[string, Synth, number, number]>([['ASC', ASCSynth, 1, 24], ['VASynth', VASynthSynth, 1, 5]])(
     '%s: each number plays the wave the knob gives, a number past the end the last one',
     async (chip, SynthClass, knob, count) => {
       const waves: Float32Array[] = [];

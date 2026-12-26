@@ -58,9 +58,8 @@ export class WavetableSynth implements DevilboxSynth, VoiceReadable {
     this.filter.frequency.value = isFinite(config.filter.cutoff) ? config.filter.cutoff : 8000;
     this.filter.Q.value = isFinite(config.filter.resonance) ? config.filter.resonance / 10 : 1;
 
-    // Output gain with volume boost (wavetable tends to be quiet)
+    // The `volume` parameter; a boost here made a four-note chord clip
     this.outputGain = this.audioContext.createGain();
-    this.outputGain.gain.value = 2;
 
     // Connect filter -> outputGain -> output
     this.filter.connect(this.outputGain);
@@ -280,7 +279,7 @@ export class WavetableSynth implements DevilboxSynth, VoiceReadable {
       case 'decay': this.config.envelope.decay = value * 2000; break;
       case 'sustain': this.config.envelope.sustain = value * 100; break;
       case 'release': this.config.envelope.release = value * 2000; break;
-      case 'volume': this.outputGain.gain.setValueAtTime(value * 2, this.audioContext.currentTime); break;
+      case 'volume': this.outputGain.gain.setValueAtTime(value, this.audioContext.currentTime); break;
     }
   }
 
@@ -289,7 +288,7 @@ export class WavetableSynth implements DevilboxSynth, VoiceReadable {
       case 'morphPosition': return this.baseMorphPosition;
       case 'cutoff': return Math.log(this.filter.frequency.value / 200) / Math.log(8000 / 200);
       case 'resonance': return this.config.filter.resonance / 100;
-      case 'volume': return this.outputGain.gain.value / 2;
+      case 'volume': return this.outputGain.gain.value;
       default: return undefined;
     }
   }
@@ -371,6 +370,8 @@ class WavetableVoice {
   private oscillators: OscillatorNode[] = [];
   private gains: GainNode[] = [];
   private panners: StereoPannerNode[] = [];
+  /** Sums the unison oscillators at the loudness of one, whatever their number. */
+  private mix: GainNode;
   private morph: MorphMotion | null = null;
   /** When the envelope of the note started, and the times it was scheduled with. */
   private contour: { at: number; env: EnvelopeTimes } | null = null;
@@ -389,6 +390,9 @@ class WavetableVoice {
 
     // Create unison voices
     const numVoices = config.unison.voices;
+    this.mix = audioContext.createGain();
+    this.mix.gain.value = 1 / Math.sqrt(numVoices);
+    this.mix.connect(output);
     const frames = getWavetablePreset(config.wavetableId)?.frames.length ?? 1;
     // A PeriodicWave cannot move, so a moving table is a crossfade between oscillators, one per frame.
     if (config.morphModSource !== 'none' && frames > 1) this.morph = new MorphMotion(audioContext, frames, config);
@@ -409,7 +413,7 @@ class WavetableVoice {
         this.oscillators.push(osc);
       }
       gain.connect(panner);
-      panner.connect(output);
+      panner.connect(this.mix);
 
       this.gains.push(gain);
       this.panners.push(panner);
@@ -551,6 +555,7 @@ class WavetableVoice {
     });
     this.gains.forEach((gain) => gain.disconnect());
     this.panners.forEach((panner) => panner.disconnect());
+    this.mix.disconnect();
     this.morph?.dispose();
   }
 }

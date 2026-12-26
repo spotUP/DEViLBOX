@@ -161,6 +161,8 @@ interface UIStore {
   dubDeckUserHeight: number | null;
   /** Dragged height (px) of the macro and modulator panel in a synth editor; null = sized by its content. Persisted. */
   modulationPanelHeight: number | null;
+  /** Macros and modulators unfolded in the instrument editor. Not persisted: every start begins folded. */
+  modulationPanelOpen: boolean;
   /** Dragged widths (px) of side panels; an absent id = the panel's default width. Persisted. */
   sidePanelWidths: SidePanelWidths;
   oscilloscopeVisible: boolean;
@@ -274,6 +276,7 @@ interface UIStore {
   /** Set the dragged Dub Deck height; null goes back to content height. */
   setDubDeckUserHeight: (height: number | null) => void;
   setModulationPanelHeight: (height: number | null) => void;
+  setModulationPanelOpen: (open: boolean) => void;
   /** Set a side panel's width (null = back to its default); the editor in a `rowWidth` px row keeps its minimum. */
   setSidePanelWidth: (id: SidePanelId, width: number | null, rowWidth?: number) => void;
   toggleOscilloscopeVisible: () => void;
@@ -399,6 +402,7 @@ export const useUIStore = create<UIStore>()(
       gtStudioTableHeight: null,
       dubDeckUserHeight: null,
       modulationPanelHeight: null,
+      modulationPanelOpen: false,
       sidePanelWidths: {},
       oscilloscopeVisible: true,
       autoCompactApplied: false,
@@ -698,6 +702,11 @@ export const useUIStore = create<UIStore>()(
       setDubDeckUserHeight: (height) =>
         set((state) => {
           state.dubDeckUserHeight = clampDubDeckUserHeight(height);
+        }),
+
+      setModulationPanelOpen: (open) =>
+        set((state) => {
+          state.modulationPanelOpen = open;
         }),
 
       setModulationPanelHeight: (height) =>

@@ -122,15 +122,6 @@ export class C352Synth extends MAMEBaseSynth {
     });
   }
 
-  protected writeKeyOff(time?: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'noteOff',
-      time,
-      note: this.currentNote,
-    });
-  }
-
   // ===========================================================================
   // C352-Specific Methods
   // ===========================================================================

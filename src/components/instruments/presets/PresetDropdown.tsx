@@ -3,7 +3,7 @@
  * Provides quick access to quality presets for each synth type
  */
 
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useCallback, useState, useRef, useEffect, useMemo } from 'react';
 import { ChevronDown, ChevronRight, Music, Tag } from 'lucide-react';
 import { FACTORY_PRESETS, getFactoryPresetGroupKey } from '@constants/factoryPresets';
 import { groupPresets, countPresets, presetGroupPath, type PresetBank, type PresetGroup } from '@lib/presets/presetGroups';
@@ -14,6 +14,7 @@ import { presetFurnace } from '@lib/furnace/presetFurnace';
 import { useClickOutside } from '@hooks/useClickOutside';
 import { usePresetStore } from '@stores/usePresetStore';
 
+import { AnchoredPopover } from '../../ui/AnchoredPopover';
 import { Button } from '../../ui/Button';
 interface PresetDropdownProps {
   synthType: SynthType;
@@ -27,6 +28,8 @@ interface PresetDropdownProps {
   onChange: (updates: Partial<InstrumentConfig>) => void;
   /** Replaces the factory and song presets, and `onChange`. */
   bank?: PresetBank;
+  /** Opens the list over the page: for a header inside a panel that clips. */
+  floating?: boolean;
 }
 
 export const PresetDropdown: React.FC<PresetDropdownProps> = ({
@@ -35,9 +38,11 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
   currentPresetName: instrumentName,
   onChange,
   bank,
+  floating = false,
 }) => {
   const currentPresetName = bank?.current ?? instrumentName;
   const [isOpen, setIsOpen] = useState(false);
+  const [placement, setPlacement] = useState<'above' | 'below'>('below');
   const [selectedName, setSelectedName] = useState<string | undefined>(currentPresetName);
   // Expanded group paths ("Factory", "Factory/Bass"); the selected preset's groups open with the list.
   const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => new Set());
@@ -58,6 +63,12 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
     if (bank) return bank.presets.map((p): InstrumentPreset['config'] => ({ type: 'synth', synthType, name: p.name, effects: [], volume: 0, pan: 0 }));
     const factory = FACTORY_PRESETS.filter(p => p.synthType === synthType
       && (!machineType || !p.buzzmachine || p.buzzmachine.machineType === machineType));
+    // The Aggressor 3o3 shares the 303 panel and its config, so it takes the TB-303 presets too, at its own volume.
+    if (synthType === 'Buzz3o3' || synthType === 'Buzz3o3DF') {
+      for (const { volume: _volume, pan: _pan, ...sound } of FACTORY_PRESETS.filter(p => p.synthType === 'TB303')) {
+        factory.push(sound);
+      }
+    }
     // Ripped presets are auto-harvested snapshots of song instruments, so the
     // same instrument re-harvested across sessions piles up near-identical
     // entries ("Speak & Spell", "Speak & Spell (song)", ...). Collapse by
@@ -81,11 +92,14 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
     ? (p) => ({ category: bank.presets.find(b => b.name === p.name)?.group })
     : getFactoryPresetGroupKey), [presets, bank]);
 
-  // Close dropdown when clicking outside
-  useClickOutside(dropdownRef, () => setIsOpen(false));
+  const close = useCallback(() => setIsOpen(false), []);
+  // Close dropdown when clicking outside (the floating list closes itself)
+  useClickOutside(dropdownRef, () => { if (!floating) close(); });
 
   const toggleOpen = () => {
     if (!isOpen) {
+      const button = dropdownRef.current?.getBoundingClientRect();
+      setPlacement(button && button.top > window.innerHeight / 2 ? 'above' : 'below');
       const path = presetGroupPath(tree, p => p.name === selectedName) ?? [];
       setOpenGroups(new Set(path.map((_, i) => path.slice(0, i + 1).join('/'))));
     }
@@ -193,6 +207,20 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
 
   const displayName = selectedName || `Presets (${presets.length})`;
 
+  const list = (
+    <>
+      <div className="p-2 border-b border-dark-border bg-dark-bgTertiary flex items-center justify-between">
+        <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">
+          {getSynthInfo(synthType).name} Presets ({presets.length})
+        </span>
+      </div>
+
+      <div className="max-h-80 overflow-y-auto scroll-list scrollbar-ft2" ref={listRef}>
+        {renderGroup(tree, '', 0)}
+      </div>
+    </>
+  );
+
   return (
     <div className="relative" ref={dropdownRef}>
       <Button variant="default" size="sm" data-ui="button"
@@ -209,17 +237,14 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
         />
       </Button>
 
-      {isOpen && (
+      {floating ? (
+        <AnchoredPopover open={isOpen} onClose={close} anchorRef={dropdownRef} placement={placement}
+          className="w-64 bg-dark-bgSecondary border border-dark-border rounded-lg shadow-xl overflow-hidden">
+          {list}
+        </AnchoredPopover>
+      ) : isOpen && (
         <div className="absolute top-full right-0 mt-1 w-64 bg-dark-bgSecondary border border-dark-border rounded-lg shadow-xl z-[99990] overflow-hidden">
-          <div className="p-2 border-b border-dark-border bg-dark-bgTertiary flex items-center justify-between">
-            <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">
-              {getSynthInfo(synthType).name} Presets ({presets.length})
-            </span>
-          </div>
-
-          <div className="max-h-80 overflow-y-auto scroll-list scrollbar-ft2" ref={listRef}>
-            {renderGroup(tree, '', 0)}
-          </div>
+          {list}
         </div>
       )}
     </div>

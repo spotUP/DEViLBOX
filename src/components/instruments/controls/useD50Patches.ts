@@ -1,5 +1,6 @@
 /** What the D-50's panel needs besides its knobs: the stored values, patch files, and the wave ROM state. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { instrumentIdFromKey } from '@engine/instrumentKey';
 import { getToneEngine } from '@engine/ToneEngine';
 import { notify } from '@stores/useNotificationStore';
 import { d50WithoutOldKnobs } from '@/engine/d50/d50Patch';
@@ -30,7 +31,7 @@ export function useD50WavesMissing(instrumentId: number | undefined): boolean {
     if (instrumentId === undefined) return undefined;
     const look = () => {
       // instruments: (instrument id << 16 | channel) to live synth
-      const live = [...(getToneEngine().instruments ?? [])].find(([key]) => key >>> 16 === instrumentId)?.[1] as unknown as Partial<D50Synth> | undefined;
+      const live = [...(getToneEngine().instruments ?? [])].find(([key]) => instrumentIdFromKey(key) === instrumentId)?.[1] as unknown as Partial<D50Synth> | undefined;
       const status = live?.getStatus?.();
       setMissing(!!status?.initialized && !status.romLoaded);
     };

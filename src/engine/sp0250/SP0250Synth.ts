@@ -104,11 +104,6 @@ export class SP0250Synth extends MAMEBaseSynth {
     }
   }
 
-  protected writeKeyOff(time?: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({ type: 'noteOff', note: this.currentNote, time });
-  }
-
   // ===========================================================================
   // SP0250-Specific Methods
   // ===========================================================================

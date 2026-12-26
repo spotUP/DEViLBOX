@@ -212,10 +212,12 @@ const CMIControls: React.FC<CMIControlsProps> = ({
   parameters,
   instrumentId,
   onParamChange,
+  onTextChange,
 }) => {
   const cmi = useCMIPanel({
     externalParams: parameters,
     externalOnChange: onParamChange,
+    externalOnTextChange: onTextChange,
     instrumentId,
   });
 
@@ -289,7 +291,7 @@ const CMIControls: React.FC<CMIControlsProps> = ({
           </div>
         </div>
 
-        {/* Tab bar + Preset selector */}
+        {/* Tab bar. The presets are in the preset dropdown of the header. */}
         <div className="flex items-center gap-2 mb-2">
           <div className="flex gap-1.5 flex-1">
             {CMI_TAB_DEFS.map((tab) => (
@@ -303,19 +305,6 @@ const CMIControls: React.FC<CMIControlsProps> = ({
               </Button>
             ))}
           </div>
-          <CustomSelect
-            value=""
-            onChange={(v) => cmi.loadPreset(parseInt(v))}
-            placeholder="PRESET"
-            options={cmi.presets.map((p, i) => ({ value: String(i), label: p.name }))}
-            className="text-[10px] font-mono px-2 py-1 rounded-sm"
-            style={{
-              backgroundColor: 'var(--color-bg-tertiary)',
-              color: CMI_GREEN,
-              border: `1px solid ${CMI_GREEN_DIM}`,
-              outline: 'none',
-            }}
-          />
         </div>
 
         {/* ════════════ Page 7: HARMONIC ════════════ */}
@@ -323,7 +312,7 @@ const CMIControls: React.FC<CMIControlsProps> = ({
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap gap-3">
               <Knob modulationLane="parameters.volume" value={cmi.volume} min={0} max={255} onChange={(v) => cmi.handleParamChange('volume', v)} label="Volume" color={CMI_GREEN} formatValue={fmtInt} />
-              <Knob modulationLane="parameters.wave_select" value={cmi.waveSelect} min={0} max={8} onChange={(v) => cmi.handleParamChange('wave_select', v)} label="Wave" color={CMI_GREEN} formatValue={fmtWave} />
+              <Knob modulationLane="parameters.wave_select" value={cmi.waveSelect} min={0} max={WAVE_NAMES.length - 1} onChange={(v) => cmi.handleParamChange('wave_select', v)} label="Wave" color={CMI_GREEN} formatValue={fmtWave} />
             </div>
             <div className="flex gap-3">
               <div className="flex flex-col gap-1">
@@ -354,7 +343,7 @@ const CMIControls: React.FC<CMIControlsProps> = ({
                 </div>
               </div>
               <div className="flex flex-col gap-1 pt-1">
-                <div className="text-[9px] font-mono font-bold mb-1" style={{ color: CMI_GREEN_DIM }}>PRESETS</div>
+                <div className="text-[9px] font-mono font-bold mb-1" style={{ color: CMI_GREEN_DIM }}>WAVES</div>
                 {WAVE_NAMES.map((name, i) => (
                   <Button variant="compact" aria-pressed={cmi.waveBank === i}
                     key={i}
@@ -373,7 +362,7 @@ const CMIControls: React.FC<CMIControlsProps> = ({
         {cmi.activeTab === 'wave' && (
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap gap-3">
-              <Knob modulationLane="parameters.wave_select" value={cmi.waveSelect} min={0} max={8} onChange={(v) => cmi.handleParamChange('wave_select', v)} label="Wave" color={CMI_GREEN} formatValue={fmtWave} />
+              <Knob modulationLane="parameters.wave_select" value={cmi.waveSelect} min={0} max={WAVE_NAMES.length - 1} onChange={(v) => cmi.handleParamChange('wave_select', v)} label="Wave" color={CMI_GREEN} formatValue={fmtWave} />
               <Knob modulationLane="parameters.volume" value={cmi.volume} min={0} max={255} onChange={(v) => cmi.handleParamChange('volume', v)} label="Volume" color={CMI_GREEN} formatValue={fmtInt} />
             </div>
             {/* Waveform display */}
@@ -467,7 +456,7 @@ const CMIControls: React.FC<CMIControlsProps> = ({
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap gap-3">
               <Knob modulationLane="parameters.volume" value={cmi.volume} min={0} max={255} onChange={(v) => cmi.handleParamChange('volume', v)} label="Volume" color={CMI_GREEN} formatValue={fmtInt} />
-              <Knob modulationLane="parameters.wave_select" value={cmi.waveSelect} min={0} max={8} onChange={(v) => cmi.handleParamChange('wave_select', v)} label="Wave" color={CMI_GREEN} formatValue={fmtWave} />
+              <Knob modulationLane="parameters.wave_select" value={cmi.waveSelect} min={0} max={WAVE_NAMES.length - 1} onChange={(v) => cmi.handleParamChange('wave_select', v)} label="Wave" color={CMI_GREEN} formatValue={fmtWave} />
               <Knob modulationLane="parameters.filter_cutoff" value={cmi.cutoff} min={0} max={255} onChange={(v) => cmi.handleParamChange('filter_cutoff', v)} label="Cutoff" color={CMI_GREEN} formatValue={fmtCutoff} />
               <Knob modulationLane="parameters.filter_track" value={cmi.filterTrack} min={0} max={255} onChange={(v) => cmi.handleParamChange('filter_track', v)} label="Key Track" color={CMI_GREEN} formatValue={fmtTrack} />
               <Knob modulationLane="parameters.attack_time" value={cmi.attackTime} min={0} max={255} onChange={(v) => cmi.handleParamChange('attack_time', v)} label="Attack" color={CMI_GREEN} formatValue={fmtInt} />

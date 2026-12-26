@@ -7,6 +7,8 @@
  * All formulas match CMISynth.cpp (the WASM engine) exactly.
  */
 
+import { CMI_COMPUTED_WAVE_NAMES, computedCmiHarmonics } from './cmiComputedWaves';
+
 // ── Constants ──────────────────────────────────────────────────
 export const NUM_HARMONICS = 32;
 export const WAVE_SAMPLES = 128;
@@ -16,6 +18,8 @@ export const WAVE_NAMES = [
   'Sine', 'Sawtooth', 'Square', 'Triangle',
   'Strings', 'Choir', 'Organ', 'Bass',
   'Wave RAM',
+  // 9 and up: waves that fill the whole wave RAM (cmiComputedWaves.ts)
+  ...CMI_COMPUTED_WAVE_NAMES,
 ] as const;
 
 // ── Waveform generation ────────────────────────────────────────
@@ -41,6 +45,7 @@ export function generateFromHarmonics(harmonics: number[]): Float32Array {
 
 /** Get harmonic amplitudes for a built-in waveform bank (matches CMISynth.cpp) */
 export function getBuiltinHarmonics(bank: number): number[] {
+  if (bank > 8) return computedCmiHarmonics(bank, NUM_HARMONICS);
   const h = new Array(NUM_HARMONICS).fill(0);
   switch (bank) {
     case 0: // Sine
@@ -143,4 +148,45 @@ export function floatToUint8PCM(samples: Float32Array): Uint8Array {
     out[i] = Math.max(0, Math.min(255, Math.round(samples[i] * 127 + 128)));
   }
   return out;
+}
+
+/** Below this peak the output counts as silent. */
+const CMI_SILENT_PEAK = 0.001;
+
+/**
+ * The part of an output window that makes a standing picture: two periods, from the rising zero crossing before the
+ * highest point. The period is the first lag at which the window repeats (average magnitude difference), so a wave with
+ * several zero crossings per cycle stands still too. No period (noise, or a note with fewer than three cycles in the
+ * window): an eighth of the window from the same trigger. Silent: null.
+ */
+export function cmiTriggeredWindow(signal: Float32Array): Float32Array | null {
+  const n = signal.length, lags = Math.floor(n / 3);
+  let peak = 0;
+  for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(signal[i]));
+  if (peak < CMI_SILENT_PEAK || lags < 4) return null;
+
+  const difference = new Float32Array(lags);
+  let low = Infinity, high = 0;
+  for (let lag = 1; lag < lags; lag++) {
+    let sum = 0;
+    for (let i = 0; i + lag < n && i < 2 * lags; i += 4) sum += Math.abs(signal[i] - signal[i + lag]);
+    difference[lag] = sum;
+    low = Math.min(low, sum); high = Math.max(high, sum);
+  }
+  // past the first rise (neighbouring samples are always alike), the first dip is the period
+  let period = 0, lag = 1;
+  while (lag < lags && difference[lag] < (low + high) / 2) lag++;
+  while (lag < lags && difference[lag] > low + (high - low) * 0.15) lag++;
+  if (lag < lags) {
+    while (lag + 1 < lags && difference[lag + 1] < difference[lag]) lag++;
+    // a flat window (a steady offset) has no period, and noise never repeats: its dips stay near its heights
+    if (lag >= 4 && difference[lag] < high * 0.4) period = lag;
+  }
+
+  const span = period ? 2 * period : n >> 3, back = period || n >> 3;
+  let top = back;
+  for (let i = back; i <= n - span; i++) if (signal[i] > signal[top]) top = i;
+  let start = top;
+  while (start > top - back + 1 && !(signal[start - 1] < 0 && signal[start] >= 0)) start--;
+  return signal.subarray(start, start + span);
 }

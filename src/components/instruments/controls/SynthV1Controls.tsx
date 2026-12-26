@@ -336,9 +336,9 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
   return (
     <div className="flex flex-col h-full text-xs">
       {/* Tabs */}
-      <div className="flex border-b border-dark-border bg-dark-bg">
+      <div role="tablist" aria-label="Synth part" className="flex flex-wrap border-b border-dark-border bg-dark-bg">
         {TABS.map((tab) => (
-          <Button variant="default" size="sm" data-ui="button" aria-pressed={activeTab === tab.id}
+          <Button variant="default" size="sm" data-ui="button" role="tab" aria-selected={activeTab === tab.id}
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
             className={`

@@ -175,7 +175,7 @@ export const DOMSynthPanel: React.FC<DOMSynthPanelProps> = ({ layout, config, on
       )}
 
       {/* Sections — flex-wrap, each section sized to its knob content */}
-      <div className="p-3 flex flex-wrap gap-3">
+      <div data-editor-sections className="p-3 flex flex-wrap gap-3">
         {sections.map((section, sIdx) => (
           <DOMSynthSection
             key={`${activeTab}-${sIdx}`}
@@ -230,7 +230,7 @@ const DOMSynthSection: React.FC<SectionProps> = ({ section, flexBasis, getValue,
           data-ui="swatch" className="w-1.5 h-4 rounded-full"
           style={{ backgroundColor: themeHue(accent) }}
         />
-        <span className="text-[10px] font-black uppercase tracking-[0.15em] text-text-primary">
+        <span data-section-title className="text-[10px] font-black uppercase tracking-[0.15em] text-text-primary">
           {section.label}
         </span>
       </div>

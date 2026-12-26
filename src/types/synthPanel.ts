@@ -104,6 +104,8 @@ export interface SynthPanelLayout {
   name: string;
   /** Config key on the instrument (e.g. 'tb303', 'dexed', 'dubSiren') */
   configKey: string;
+  /** The drawn panel writes the instrument through the store itself, so it is offered without a configKey to bind (TR909). */
+  hardwareEditsStore?: true;
   sections?: SectionDescriptor[];
   /** Tabs for multi-page panels */
   tabs?: { id: string; label: string; sections: SectionDescriptor[] }[];

@@ -116,11 +116,6 @@ export class MEA8000Synth extends MAMEBaseSynth {
     }
   }
 
-  protected writeKeyOff(time?: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({ type: 'noteOff', note: this.currentNote, time });
-  }
-
   // ===========================================================================
   // MEA8000-Specific Methods
   // ===========================================================================

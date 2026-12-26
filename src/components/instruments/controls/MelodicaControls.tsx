@@ -3,17 +3,15 @@
  *
  * Breath, tone, vibrato, playing controls with Knob components.
  * A moved knob is stored in the instrument; the store sends it to the synth (useBridgeParameters).
- * Falls back to VSTBridgePanel if synth not yet loaded.
  */
 
 import React from 'react';
 import { Knob } from '@components/controls/Knob';
-import { Loader } from 'lucide-react';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { MELODICA_PARAMETER_ORDER } from '@engine/vstbridge/reedAndOrganParams';
 import { useBridgeParameters } from './useBridgeParameters';
-import { VSTBridgePanel } from './VSTBridgePanel';
+import { BridgeLoadStatus } from './BridgeLoadStatus';
 
 // Parameter IDs matching MelodicaSynth.cpp
 const P = {
@@ -40,21 +38,11 @@ export const MelodicaControls: React.FC<MelodicaControlsProps> = ({
   instrument,
   onChange,
 }) => {
-  const { params, synthReady, setParam } = useBridgeParameters(instrument, onChange, MELODICA_PARAMETER_ORDER, DEFAULTS);
+  const { params, synthReady, load, setParam } = useBridgeParameters(instrument, onChange, MELODICA_PARAMETER_ORDER, DEFAULTS);
 
   const { accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#2dd4bf');
 
-  if (!synthReady) {
-    return (
-      <div className="grid grid-cols-4 gap-2 p-2">
-        <div className="flex items-center justify-center gap-2 p-4 text-text-secondary">
-          <Loader size={16} className="animate-spin" />
-          <span className="text-sm">Loading Melodica...</span>
-        </div>
-        <VSTBridgePanel instrument={instrument} onChange={onChange} />
-      </div>
-    );
-  }
+  if (!synthReady) return <BridgeLoadStatus name="Melodica" load={load} />;
 
 
   return (

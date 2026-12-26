@@ -1322,6 +1322,7 @@ export function renderSpecialParameters(
               <Knob value={fmtConfig.formants.f3} min={1500} max={4000} onChange={(v) => onChange({ formantSynth: { ...fmtConfig, formants: { ...fmtConfig.formants, f3: v } } })} label="F3" tone="warning" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
               <Knob value={fmtConfig.formants.bandwidth} min={50} max={200} onChange={(v) => onChange({ formantSynth: { ...fmtConfig, formants: { ...fmtConfig.formants, bandwidth: v } } })} label="BW" tone="warning" formatValue={(v) => `${Math.round(v)}Hz`} />
               <Knob value={fmtConfig.brightness} min={0} max={100} onChange={(v) => onChange({ formantSynth: { ...fmtConfig, brightness: v } })} label="Bright" tone="warning" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={fmtConfig.oscillator.pulseWidth ?? 50} min={1} max={99} onChange={(v) => onChange({ formantSynth: { ...fmtConfig, oscillator: { ...fmtConfig.oscillator, pulseWidth: v } } })} label="Pulse Width" tone="warning" formatValue={(v) => `${Math.round(v)}%`} />
             </div>
           </div>
         </section>

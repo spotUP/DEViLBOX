@@ -1,4 +1,5 @@
 import * as Tone from 'tone';
+import { instrumentIdFromKey } from '../instrumentKey';
 import type { InstrumentConfig, EffectConfig, GranularConfig, MAMEConfig } from '@typedefs/instrument';
 import { DB303Synth, DB303Synth as JC303Synth } from '../db303';
 import { MAMESynth } from '../MAMESynth';
@@ -175,7 +176,7 @@ export function getMAMEChipSynth(ctx: SynthUpdateContext, instrumentId: number):
   }
   // Also check channel-specific keys
   for (const [k, inst] of ctx.instruments) {
-    if ((k >> 16) === instrumentId && inst instanceof MAMEBaseSynth) {
+    if (instrumentIdFromKey(k) === instrumentId && inst instanceof MAMEBaseSynth) {
       return inst;
     }
   }
@@ -185,7 +186,7 @@ export function getMAMEChipSynth(ctx: SynthUpdateContext, instrumentId: number):
 /** Give a macro to every live instance of a MAME chip instrument: the shared one and the per-channel ones. */
 export function setMAMEChipMacro(ctx: SynthUpdateContext, instrumentId: number, macro: MAMEMacroConfig): void {
   ctx.instruments.forEach((instrument, key) => {
-    if ((key >>> 16) === instrumentId && instrument instanceof MAMEBaseSynth) instrument.setMacro(macro);
+    if (instrumentIdFromKey(key) === instrumentId && instrument instanceof MAMEBaseSynth) instrument.setMacro(macro);
   });
 }
 
@@ -211,7 +212,7 @@ export function updateMAMEParameters(ctx: SynthUpdateContext, instrumentId: numb
 export function updateMAMEChipParam(ctx: SynthUpdateContext, instrumentId: number, key: string, value: number): void {
   // Every live instance: the shared one and the per-channel ones the tracker plays.
   ctx.instruments.forEach((instrument, instrumentKey) => {
-    if ((instrumentKey >>> 16) !== instrumentId) return;
+    if (instrumentIdFromKey(instrumentKey) !== instrumentId) return;
     const inst = instrument as unknown as { setParam?: (key: string, value: number) => void };
     if (typeof inst.setParam === 'function') inst.setParam(key, value);
   });
@@ -223,13 +224,12 @@ export function updateMAMEChipParam(ctx: SynthUpdateContext, instrumentId: numbe
  * @param program - Preset program number
  */
 export function loadMAMEChipPreset(ctx: SynthUpdateContext, instrumentId: number, program: number): void {
-  const instrumentKey = ctx.getInstrumentKey(instrumentId, -1);
-  const instrument = ctx.instruments.get(instrumentKey);
-  if (!instrument) return;
-  const inst = instrument as unknown as { loadPreset?: (program: number) => void };
-  if (typeof inst.loadPreset === 'function') {
-    inst.loadPreset(program);
-  }
+  // Every live instance, as for a knob: the per-channel ones kept the sound from before
+  ctx.instruments.forEach((instrument, instrumentKey) => {
+    if (instrumentIdFromKey(instrumentKey) !== instrumentId) return;
+    const inst = instrument as unknown as { loadPreset?: (program: number) => void };
+    if (typeof inst.loadPreset === 'function') inst.loadPreset(program);
+  });
 }
 
 interface LazyInitializable {
@@ -703,7 +703,7 @@ export async function updateTB303Pedalboard(ctx: SynthUpdateContext, instrumentI
   // Find all channel instances of this instrument
   const synths: JC303Synth[] = [];
   ctx.instruments.forEach((instrument, key) => {
-    if ((key >> 16) === instrumentId && (instrument instanceof JC303Synth)) {
+    if (instrumentIdFromKey(key) === instrumentId && (instrument instanceof JC303Synth)) {
       synths.push(instrument);
     }
   });
@@ -754,7 +754,7 @@ export async function updateTB303Pedalboard(ctx: SynthUpdateContext, instrumentI
 export function getChipSynthArpeggioStep(ctx: SynthUpdateContext, instrumentId: number): number {
   // Find first channel instance with arpeggio engine
   for (const [key, instrument] of ctx.instruments.entries()) {
-    if ((key >> 16) === instrumentId && (instrument as any).getCurrentArpeggioStep) {
+    if (instrumentIdFromKey(key) === instrumentId && (instrument as any).getCurrentArpeggioStep) {
       return (instrument as any).getCurrentArpeggioStep();
     }
   }
@@ -769,7 +769,7 @@ export function getChipSynthArpeggioStep(ctx: SynthUpdateContext, instrumentId: 
 export function isChipSynthArpeggioPlaying(ctx: SynthUpdateContext, instrumentId: number): boolean {
   // Find first channel instance with arpeggio engine
   for (const [key, instrument] of ctx.instruments.entries()) {
-    if ((key >> 16) === instrumentId && (instrument as any).isArpeggioPlaying) {
+    if (instrumentIdFromKey(key) === instrumentId && (instrument as any).isArpeggioPlaying) {
       return (instrument as any).isArpeggioPlaying();
     }
   }

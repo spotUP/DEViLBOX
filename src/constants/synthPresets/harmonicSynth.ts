@@ -5,14 +5,15 @@ export const HARMONIC_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'harmonic-additive-pad',
     name: 'Additive Pad',
+    volume: -10.5,
     description: 'Warm evolving additive pad',
     category: 'pad',
     config: {
       harmonics: [1, 0.6, 0.4, 0.3, 0.2, 0.15, 0.1, 0.08, 0.06, 0.05, 0.04, 0.03, 0.02, 0.015, 0.01, 0.008, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      spectralTilt: -20,
-      evenOddBalance: 0,
+      spectralTilt: 20,
+      evenOddBalance: -90,
       filter: { type: 'lowpass', cutoff: 6000, resonance: 5 },
-      envelope: { attack: 800, decay: 1500, sustain: 70, release: 2000 },
+      envelope: { attack: 1200, decay: 1500, sustain: 70, release: 2000 },
       lfo: { rate: 0.5, depth: 20, target: 'spectral' },
       maxVoices: 6,
     } as Partial<HarmonicSynthConfig>,
@@ -20,6 +21,7 @@ export const HARMONIC_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'harmonic-organ',
     name: 'Organ Tone',
+    volume: -10,
     description: 'Drawbar organ-style additive',
     category: 'key',
     config: {
@@ -50,13 +52,14 @@ export const HARMONIC_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'harmonic-hollow-square',
     name: 'Hollow Square',
+    volume: -12,
     description: 'Odd-harmonics-only square wave tone',
     category: 'lead',
     config: {
       harmonics: [1, 0, 0.33, 0, 0.2, 0, 0.14, 0, 0.11, 0, 0.09, 0, 0.077, 0, 0.067, 0, 0.059, 0, 0.053, 0, 0.048, 0, 0.043, 0, 0.04, 0, 0.037, 0, 0.034, 0, 0.032, 0],
-      spectralTilt: 0,
+      spectralTilt: -30,
       evenOddBalance: -100,
-      filter: { type: 'lowpass', cutoff: 10000, resonance: 4 },
+      filter: { type: 'highpass', cutoff: 600, resonance: 4 },
       envelope: { attack: 5, decay: 200, sustain: 80, release: 150 },
       lfo: { rate: 0.3, depth: 10, target: 'filter' },
       maxVoices: 6,
@@ -65,6 +68,7 @@ export const HARMONIC_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'harmonic-string-pad',
     name: 'String Pad',
+    volume: -9,
     description: 'Lush string ensemble texture',
     category: 'string',
     config: {
@@ -80,6 +84,7 @@ export const HARMONIC_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'harmonic-glass',
     name: 'Glass Harmonics',
+    volume: -11.5,
     description: 'High crystalline overtone texture',
     category: 'pad',
     config: {
@@ -95,14 +100,15 @@ export const HARMONIC_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'harmonic-saw-approx',
     name: 'Additive Saw',
+    volume: -13.5,
     description: 'Sawtooth-like additive spectrum',
     category: 'lead',
     config: {
       harmonics: [1, 0.5, 0.33, 0.25, 0.2, 0.167, 0.143, 0.125, 0.111, 0.1, 0.091, 0.083, 0.077, 0.071, 0.067, 0.0625, 0.059, 0.056, 0.053, 0.05, 0.048, 0.045, 0.043, 0.042, 0.04, 0.038, 0.037, 0.036, 0.034, 0.033, 0.032, 0.031],
       spectralTilt: 0,
-      evenOddBalance: 0,
-      filter: { type: 'lowpass', cutoff: 8000, resonance: 12 },
-      envelope: { attack: 10, decay: 300, sustain: 60, release: 200 },
+      evenOddBalance: 70,
+      filter: { type: 'lowpass', cutoff: 5000, resonance: 12 },
+      envelope: { attack: 10, decay: 500, sustain: 25, release: 200 },
       lfo: { rate: 0.2, depth: 15, target: 'filter' },
       maxVoices: 4,
     } as Partial<HarmonicSynthConfig>,
@@ -110,13 +116,14 @@ export const HARMONIC_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'harmonic-choir',
     name: 'Spectral Choir',
+    volume: -4,
     description: 'Voice-like spectral formants',
     category: 'pad',
     config: {
       harmonics: [1, 0.3, 0.5, 0.2, 0.7, 0.15, 0.3, 0.1, 0.4, 0.08, 0.2, 0.06, 0.15, 0.04, 0.1, 0.03, 0.08, 0.02, 0.05, 0.015, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       spectralTilt: -10,
       evenOddBalance: 15,
-      filter: { type: 'bandpass', cutoff: 2000, resonance: 6 },
+      filter: { type: 'bandpass', cutoff: 1200, resonance: 2 },
       envelope: { attack: 600, decay: 1200, sustain: 60, release: 1800 },
       lfo: { rate: 1.2, depth: 25, target: 'spectral' },
       maxVoices: 6,

@@ -7,6 +7,7 @@ export const PWM_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Classic PWM',
     description: 'Warm analog-style PWM',
     category: 'pad',
+    volume: -21.5,
     config: {
       pulseWidth: 50,
       pwmDepth: 40,
@@ -37,8 +38,9 @@ export const PWM_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'pwm-bass',
     name: 'PWM Bass',
-    description: 'Fat PWM bass',
+    description: 'Pulse bass with a fast filter snap',
     category: 'bass',
+    volume: -23.5,
     config: {
       pulseWidth: 40,
       pwmDepth: 20,
@@ -46,24 +48,26 @@ export const PWM_SYNTH_PRESETS: SynthPreset[] = [
       pwmWaveform: 'sine',
       oscillators: 2,
       detune: 5,
-      envelope: { attack: 5, decay: 400, sustain: 0, release: 100 },
-      filter: { type: 'lowpass', cutoff: 2000, resonance: 40, envelopeAmount: 50, keyTracking: 30 },
+      envelope: { attack: 5, decay: 400, sustain: 50, release: 100 },
+      filter: { type: 'lowpass', cutoff: 500, resonance: 40, envelopeAmount: 70, keyTracking: 30 },
+      filterEnvelope: { attack: 2, decay: 180, sustain: 0, release: 80 },
     } as Partial<PWMSynthConfig>,
   },
   {
     id: 'pwm-lead',
     name: 'PWM Lead',
-    description: 'Cutting PWM lead',
+    description: 'Thin, nasal pulse from one oscillator, held',
     category: 'lead',
+    volume: -22,
     config: {
-      pulseWidth: 30,
-      pwmDepth: 30,
+      pulseWidth: 12,
+      pwmDepth: 10,
       pwmRate: 4,
       pwmWaveform: 'sawtooth',
-      oscillators: 2,
-      detune: 10,
-      envelope: { attack: 10, decay: 500, sustain: 0, release: 150 },
-      filter: { type: 'lowpass', cutoff: 8000, resonance: 25, envelopeAmount: 40, keyTracking: 70 },
+      oscillators: 1,
+      detune: 0,
+      envelope: { attack: 10, decay: 300, sustain: 80, release: 200 },
+      filter: { type: 'lowpass', cutoff: 9000, resonance: 10, envelopeAmount: 0, keyTracking: 70 },
     } as Partial<PWMSynthConfig>,
   },
   {
@@ -71,6 +75,7 @@ export const PWM_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Lush Pad',
     description: 'Evolving pad sound',
     category: 'pad',
+    volume: -24,
     config: {
       pulseWidth: 50,
       pwmDepth: 60,
@@ -87,6 +92,7 @@ export const PWM_SYNTH_PRESETS: SynthPreset[] = [
     name: 'PWM Pluck',
     description: 'Short plucky sound',
     category: 'pluck',
+    volume: -21,
     config: {
       pulseWidth: 25,
       pwmDepth: 10,
@@ -103,6 +109,7 @@ export const PWM_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Hollow',
     description: 'Thin hollow sound',
     category: 'lead',
+    volume: 3.5,
     config: {
       pulseWidth: 10,
       pwmDepth: 80,
@@ -119,6 +126,7 @@ export const PWM_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Wide PWM',
     description: 'Stereo detuned PWM',
     category: 'pad',
+    volume: -20,
     config: {
       pulseWidth: 50,
       pwmDepth: 45,
@@ -135,6 +143,7 @@ export const PWM_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Slow Mod',
     description: 'Very slow PWM movement',
     category: 'pad',
+    volume: -20,
     config: {
       pulseWidth: 50,
       pwmDepth: 70,
@@ -151,6 +160,7 @@ export const PWM_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Fast Mod',
     description: 'Rapid PWM modulation',
     category: 'lead',
+    volume: -19,
     config: {
       pulseWidth: 50,
       pwmDepth: 50,
@@ -165,8 +175,9 @@ export const PWM_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'pwm-bright',
     name: 'Bright PWM',
-    description: 'Unfiltered bright tone',
+    description: 'Narrow pulse through a high pass filter',
     category: 'lead',
+    volume: -14,
     config: {
       pulseWidth: 25,
       pwmDepth: 35,
@@ -175,7 +186,7 @@ export const PWM_SYNTH_PRESETS: SynthPreset[] = [
       oscillators: 2,
       detune: 8,
       envelope: { attack: 5, decay: 500, sustain: 0, release: 120 },
-      filter: { type: 'lowpass', cutoff: 15000, resonance: 5, envelopeAmount: 0, keyTracking: 50 },
+      filter: { type: 'highpass', cutoff: 1200, resonance: 15, envelopeAmount: 0, keyTracking: 50 },
     } as Partial<PWMSynthConfig>,
   },
   {
@@ -183,6 +194,7 @@ export const PWM_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Dark PWM',
     description: 'Muffled dark tone',
     category: 'bass',
+    volume: -22,
     config: {
       pulseWidth: 60,
       pwmDepth: 25,
@@ -197,8 +209,9 @@ export const PWM_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'pwm-resonant',
     name: 'Resonant PWM',
-    description: 'High resonance sweep',
+    description: 'Slow resonant filter sweep on a held note',
     category: 'lead',
+    volume: -33,
     config: {
       pulseWidth: 40,
       pwmDepth: 40,
@@ -206,15 +219,17 @@ export const PWM_SYNTH_PRESETS: SynthPreset[] = [
       pwmWaveform: 'sine',
       oscillators: 2,
       detune: 10,
-      envelope: { attack: 10, decay: 450, sustain: 0, release: 120 },
-      filter: { type: 'lowpass', cutoff: 3000, resonance: 70, envelopeAmount: 60, keyTracking: 70 },
+      envelope: { attack: 10, decay: 800, sustain: 60, release: 200 },
+      filter: { type: 'lowpass', cutoff: 600, resonance: 85, envelopeAmount: 90, keyTracking: 70 },
+      filterEnvelope: { attack: 300, decay: 500, sustain: 30, release: 200 },
     } as Partial<PWMSynthConfig>,
   },
   {
     id: 'pwm-sync',
     name: 'Sync-ish',
-    description: 'Hard sync-like character',
+    description: 'Narrow detuned pulses through a moving notch filter',
     category: 'lead',
+    volume: -23,
     config: {
       pulseWidth: 20,
       pwmDepth: 60,
@@ -223,7 +238,7 @@ export const PWM_SYNTH_PRESETS: SynthPreset[] = [
       oscillators: 2,
       detune: 25,
       envelope: { attack: 5, decay: 350, sustain: 0, release: 80 },
-      filter: { type: 'lowpass', cutoff: 4500, resonance: 45, envelopeAmount: 55, keyTracking: 65 },
+      filter: { type: 'notch', cutoff: 1500, resonance: 60, envelopeAmount: 55, keyTracking: 65 },
     } as Partial<PWMSynthConfig>,
   },
   {
@@ -231,6 +246,7 @@ export const PWM_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Choir',
     description: 'Voice-like pad',
     category: 'pad',
+    volume: -5,
     config: {
       pulseWidth: 50,
       pwmDepth: 55,
@@ -247,6 +263,7 @@ export const PWM_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Vintage',
     description: 'Prophet-5 style',
     category: 'pad',
+    volume: -22,
     config: {
       pulseWidth: 45,
       pwmDepth: 35,
@@ -263,6 +280,7 @@ export const PWM_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Mono PWM',
     description: 'Single osc mono',
     category: 'lead',
+    volume: -18,
     config: {
       pulseWidth: 50,
       pwmDepth: 40,
@@ -277,17 +295,18 @@ export const PWM_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'pwm-thick',
     name: 'Thick',
-    description: 'Three oscillator thick',
+    description: 'Three pulses far apart behind a low filter, held',
     category: 'bass',
+    volume: -23.5,
     config: {
       pulseWidth: 50,
       pwmDepth: 30,
       pwmRate: 1.8,
       pwmWaveform: 'sine',
       oscillators: 3,
-      detune: 12,
-      envelope: { attack: 10, decay: 500, sustain: 0, release: 120 },
-      filter: { type: 'lowpass', cutoff: 2500, resonance: 35, envelopeAmount: 45, keyTracking: 40 },
+      detune: 40,
+      envelope: { attack: 10, decay: 500, sustain: 80, release: 150 },
+      filter: { type: 'lowpass', cutoff: 1200, resonance: 35, envelopeAmount: 45, keyTracking: 40 },
     } as Partial<PWMSynthConfig>,
   },
   {
@@ -295,6 +314,7 @@ export const PWM_SYNTH_PRESETS: SynthPreset[] = [
     name: 'Ethereal',
     description: 'Dreamy slow pad',
     category: 'pad',
+    volume: -23.5,
     config: {
       pulseWidth: 50,
       pwmDepth: 65,
@@ -311,6 +331,7 @@ export const PWM_SYNTH_PRESETS: SynthPreset[] = [
     name: 'PWM Keys',
     description: 'Electric piano-ish',
     category: 'key',
+    volume: -21,
     config: {
       pulseWidth: 35,
       pwmDepth: 15,

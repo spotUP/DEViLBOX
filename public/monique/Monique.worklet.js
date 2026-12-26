@@ -28,9 +28,9 @@ class MoniqueProcessor extends AudioWorkletProcessor {
     // Hand wheel (-1..1, 2 semitones) and tracker slide (semitones) share the engine's one bend
     this.wheel = 0;
     this.slide = 0;
-    // The engine's own note-off ignores its sustain pedal, so a key let go under the pedal waits here
+    // The engine's own note-off ignores its sustain pedal, so the keys let go under the pedal wait here
     this.pedalDown = false;
-    this.heldKey = -1;
+    this.heldKeys = new Set();
 
     this.port.onmessage = this.handleMessage.bind(this);
   }
@@ -85,7 +85,7 @@ class MoniqueProcessor extends AudioWorkletProcessor {
 
       case 'sustain':
         this.pedalDown = data.down;
-        if (!data.down) this.releaseHeldKey();
+        if (!data.down) this.releaseHeldKeys();
         break;
 
       case 'dispose':
@@ -98,26 +98,29 @@ class MoniqueProcessor extends AudioWorkletProcessor {
     if (this.synth && this.isInitialized) this.synth.pitchBend(Math.round(8192 + this.wheel * 8192 + this.slide * 4096));
   }
 
-  releaseHeldKey() {
-    if (this.heldKey >= 0 && this.synth) this.synth.noteOff(this.heldKey);
-    this.heldKey = -1;
+  releaseHeldKeys() {
+    if (this.synth) for (const key of this.heldKeys) this.synth.noteOff(key);
+    this.heldKeys.clear();
   }
 
   applyNoteEvent(ev) {
     if (!this.synth) return;
     switch (ev.type) {
       case 'noteOn':
-        this.releaseHeldKey();
+        this.releaseHeldKeys();
         this.synth.noteOn(ev.note, ev.velocity || 100);
         this._audioDetected = false; // Reset to detect audio from this note
         break;
-      case 'noteOff': this.synth.noteOff(ev.note); break;
+      case 'noteOff':
+        if (this.pedalDown) this.heldKeys.add(ev.note);
+        else this.synth.noteOff(ev.note);
+        break;
       case 'allNotesOff':
         if (ev.sustained !== undefined) {
-          this.heldKey = ev.sustained;
-          if (!this.pedalDown) this.releaseHeldKey(); // the pedal came up before this release was due
+          this.heldKeys.add(ev.sustained);
+          if (!this.pedalDown) this.releaseHeldKeys(); // the pedal came up before this release was due
         } else {
-          this.heldKey = -1;
+          this.heldKeys.clear();
           this.synth.allNotesOff();
         }
         break;

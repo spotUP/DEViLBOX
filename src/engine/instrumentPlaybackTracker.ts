@@ -66,3 +66,16 @@ export function subscribeInstrumentAttacks(listener: (instrumentId: number) => v
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
+
+const buildListeners = new Set<(instrumentId: number) => void>();
+
+/** ToneEngine has built (or rebuilt) the instance of an instrument: most are built on their first note. */
+export function notifyInstrumentBuilt(instrumentId: number): void {
+  for (const l of buildListeners) l(instrumentId);
+}
+
+/** Be told of every built instance, for a view that opened before it existed. Returns the unsubscribe. */
+export function subscribeInstrumentBuilds(listener: (instrumentId: number) => void): () => void {
+  buildListeners.add(listener);
+  return () => { buildListeners.delete(listener); };
+}

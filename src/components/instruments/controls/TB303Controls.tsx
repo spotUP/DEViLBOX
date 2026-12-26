@@ -13,7 +13,6 @@ import { BUZZ3O3_PARAMS } from '@engine/buzzmachines/buzz3o3Params';
 interface TB303ControlsProps {
   config: TB303Config;
   onChange: (updates: Partial<TB303Config>) => void;
-  onPresetLoad?: (preset: Partial<TB303Config>) => void;
   /** Show the filter curve visualization at top */
   showFilterCurve?: boolean;
   /** Show the TB303 branding header */
@@ -29,7 +28,6 @@ interface TB303ControlsProps {
 export const TB303Controls: React.FC<TB303ControlsProps> = ({
   config,
   onChange,
-  onPresetLoad,
   isBuzz3o3 = false,
   title,
 }) => {
@@ -37,7 +35,7 @@ export const TB303Controls: React.FC<TB303ControlsProps> = ({
         <DB303ResponsivePanel
           config={config}
           onChange={onChange}
-          onPresetLoad={onPresetLoad}
+          hidePresets
           isBuzz3o3={isBuzz3o3}
           enabledParams={isBuzz3o3 ? BUZZ3O3_PARAMS : undefined}
           waveformSwitch={isBuzz3o3}

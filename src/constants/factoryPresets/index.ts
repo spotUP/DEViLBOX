@@ -45,6 +45,8 @@ import { D50_BANKS } from '@engine/d50/d50BankPresets';
 import { D50_INIT_PATCH } from '@engine/d50/d50Patch';
 import { D50_NAMES, d50NameOf } from '@engine/d50/d50Params';
 import { RINGS_PRESETS } from '@engine/rings/ringsPresets';
+import { getPresetsForSynthType } from '../synthPresets/allPresets';
+import { synthPresetToInstrumentFields } from '@lib/presets/synthPresetFields';
 
 // Re-export all per-category preset arrays
 export { BASS_PRESETS } from './bass';
@@ -193,6 +195,26 @@ for (const p of BASS_PRESETS) {
   if (p.synthType === 'WobbleBass') tagPresetGroup([p], { category: p.wobbleBass?.mode === 'reese' ? 'Drum and Bass' : 'Dubstep' });
 }
 
+/**
+ * The synths whose own preset list (synthPresets/) joins the preset dropdown: before 2026-12-25 only the drum pads
+ * listed it, and the instrument header showed one to four sounds. A name the hand-written lists already hold keeps
+ * that entry (songs and the new-instrument default use it); the rest follow, one folder per kind of sound.
+ */
+export const SOFT_SYNTH_PRESET_TYPES = ['SuperSaw', 'StringMachine', 'PWMSynth', 'PolySynth', 'FormantSynth', 'Organ', 'FMSynth', 'MonoSynth', 'Wavetable', 'HarmonicSynth'] as const;
+const SOFT_PRESET_FOLDER = { bass: 'Bass', lead: 'Lead', pad: 'Pad', key: 'Keys', fx: 'Effects', drum: 'Drums', pluck: 'Pluck', string: 'Strings' } as const;
+const SOFT_SYNTH_FACTORY_PRESETS: InstrumentPreset['config'][] = SOFT_SYNTH_PRESET_TYPES.flatMap((synthType) => {
+  const written = new Set([...BASS_PRESETS, ...LEAD_PRESETS, ...PAD_PRESETS, ...ORGAN_PRESETS, ...FX_PRESETS, ...WAVETABLE_PACK_PRESETS, ...HARMONIC_PRESETS]
+    .filter((p) => p.synthType === synthType).map((p) => p.name));
+  return getPresetsForSynthType(synthType).filter((p) => !written.has(p.name)).map((p) => {
+    const preset: InstrumentPreset['config'] = {
+      type: 'synth' as const, name: p.name, synthType, effects: [], volume: p.volume ?? -10,
+      ...synthPresetToInstrumentFields(synthType, p.config), pan: 0,
+    };
+    tagPresetGroup([preset], { category: SOFT_PRESET_FOLDER[p.category] });
+    return preset;
+  });
+});
+
 /** The MAME chip presets whose chip has an engine. */
 export const PLAYABLE_MAME_CHIP_PRESETS = MAME_CHIP_PRESETS.filter((p) => !p.synthType || !NO_ENGINE_SYNTH_TYPES.has(p.synthType));
 
@@ -245,6 +267,9 @@ export const FACTORY_PRESETS: InstrumentPreset['config'][] = [
   // Up Rough Softsynth Golden Era kit, derived from its one preset list
   ...UPROUGH_SOFTSYNTH_FACTORY_PRESETS,
   ...WOBBLE_BASS_FACTORY_PRESETS,
+  // The additive synth's hand-written sounds: until 2026-12-26 only the browser category held them, the dropdown none
+  ...HARMONIC_PRESETS,
+  ...SOFT_SYNTH_FACTORY_PRESETS,
   ...SID_BANK_PRESETS,
   // Odin2 bundled banks, derived from the one preset index
   ...ODIN2_FACTORY_PRESETS,
@@ -319,6 +344,7 @@ export const PRESET_CATEGORIES = {
   'DJ FX': DJ_ONE_SHOT_PRESETS,
   'Up Rough': UPROUGH_SOFTSYNTH_FACTORY_PRESETS,
   'Wobble Bass': WOBBLE_BASS_FACTORY_PRESETS,
+  'Soft Synths': SOFT_SYNTH_FACTORY_PRESETS,
   Odin2: ODIN2_FACTORY_PRESETS,
   'Roland D-50': D50_FACTORY_PRESETS,
   Plaits: PLAITS_FACTORY_PRESETS,

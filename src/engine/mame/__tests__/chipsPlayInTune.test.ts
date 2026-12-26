@@ -52,7 +52,7 @@ async function start<T extends object>(chip: string, Synth: new () => T, setup: 
 
 /** Without the wait for the minimum gate time, which runs on the wall clock. */
 function release(synth: Played) {
-  (synth as unknown as { noteOnTime: number }).noteOnTime = 0;
+  (synth as unknown as { heldNotes: Map<number, { wallTime: number }> }).heldNotes.forEach((key) => { key.wallTime = 0; });
   synth.triggerRelease();
 }
 

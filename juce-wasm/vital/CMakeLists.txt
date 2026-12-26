@@ -23,6 +23,7 @@ file(WRITE "${CMAKE_BINARY_DIR}/JuceHeader.h" [[
 // Minimal JUCE shim for WASM build
 #pragma once
 #include <algorithm>
+#include <atomic>
 #include <string>
 #include <vector>
 #include <map>
@@ -30,6 +31,7 @@ file(WRITE "${CMAKE_BINARY_DIR}/JuceHeader.h" [[
 #include <cstring>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cfloat>
 
 // JUCE macro stubs

@@ -199,6 +199,23 @@ describe('a knob turned in a hardware view is saved with the song', () => {
     delete win._surgeParamIds;
   });
 
+  it('Surge: Filter 2 Offset Mode goes in before the cutoff it moves, and a turn of it stores that cutoff too', async () => {
+    win._surgeParamIds = [314, 315, 318, 319];
+    const { mod, setParam } = uiModule('surge');
+    let cutoff = 0;
+    setParam.mockImplementation((index, value) => { if (index === 0) cutoff = value; else if (index === 1) cutoff -= 0.05; });
+    Object.assign(mod, { _surge_ui_get_param: (index: number) => (index === 0 ? cutoff : 0) });
+    win.createSurgeUI = () => Promise.resolve(mod);
+    put({ synthType: 'Surge', parameters: { knobs: { 314: 0.7, 315: 1 } } as unknown as InstrumentConfig['parameters'] });
+    render(<SurgeHardwareUI instrumentId={ID} />);
+    await waitFor(() => expect(win._surgeUIParamCallback).toBeTypeOf('function'));
+    expect(setParam.mock.calls).toEqual([[1, 1], [0, 0.7]]);
+    cutoff = 0.75; // the editor moves it with the switch
+    await turn('_surgeUIParamCallback', 1, 0);
+    expect(stored().parameters).toMatchObject({ knobs: { 314: 0.75, 315: 0 } });
+    delete win._surgeParamIds;
+  });
+
   it('Surge: the imported patch, then the turned knobs over it; a taken away patch gives the start patch', async () => {
     win._surgeParamIds = [-1, 300, 12];
     const calls: unknown[] = [];

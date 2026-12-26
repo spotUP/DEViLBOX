@@ -59,8 +59,8 @@ interface Option { value: string; label: string }
 interface Group { label: string; options: Array<Option | Group> }
 const flat = vi.hoisted(() => (options: Array<Option | Group>): Option[] => options.flatMap((o) => ('options' in o ? flat(o.options) : [o])));
 vi.mock('@components/common/CustomSelect', () => ({
-  CustomSelect: ({ value, onChange, options, placeholder }: { value: string; onChange: (v: string) => void; options: Array<Option | Group>; placeholder: string }) => (
-    <select aria-label={placeholder} value={value} onChange={(e) => onChange(e.target.value)}>
+  CustomSelect: ({ value, onChange, options, placeholder, title }: { value: string; onChange: (v: string) => void; options: Array<Option | Group>; placeholder?: string; title?: string }) => (
+    <select aria-label={placeholder ?? title} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="" />
       {flat(options).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>
@@ -171,8 +171,8 @@ describe('plug-in pages keep their edits', () => {
 
   it('Surge: the filter page shows cutoff and type, and a turn is stored under the engine id', async () => {
     const page = await open('Surge', { knobs: { 3: 0.4 } });
-    fireEvent.click(page.getByRole('tab', { name: 'FILTER' }));
-    expect(page.getAllByRole('slider', { name: 'Type' })).toHaveLength(1);
+    fireEvent.click(page.getByRole('tab', { name: 'Filters' }));
+    expect(page.getAllByRole('combobox', { name: 'Type' }), 'the type is a list of names').toHaveLength(1);
     expect(shown(page, 'Cutoff')).toBe('0.4');
     turnToZero(page, 'Cutoff');
     await settle();

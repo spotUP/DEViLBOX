@@ -14,6 +14,34 @@ const MSM5232Param = {
   ARM_MODE: 7,      // 0=normal decay, 1=sustain until key off
 } as const;
 
+/** One setting per group; -1 follows the setting both groups share (feet mix, attack, decay, ARM). */
+const GROUP_PARAMS: Readonly<Record<string, number>> = {
+  group1_foot_16: 8,
+  group1_foot_8: 9,
+  group1_foot_4: 10,
+  group1_foot_2: 11,
+  group2_foot_16: 12,
+  group2_foot_8: 13,
+  group2_foot_4: 14,
+  group2_foot_2: 15,
+  group2_attack_rate: 16,
+  group2_decay_rate: 17,
+  group2_arm_mode: 18,
+  group1_noise: 19,
+  group2_noise: 20,
+  group1_level_16: 21,
+  group1_level_8: 22,
+  group1_level_4: 23,
+  group1_level_2: 24,
+  group2_level_16: 25,
+  group2_level_8: 26,
+  group2_level_4: 27,
+  group2_level_2: 28,
+  solo_8: 29,
+  solo_16: 30,
+  voice_assign: 31,
+};
+
 /**
  * MSM5232 (OKI 8-Channel Tone Generator) - WASM
  *
@@ -52,11 +80,6 @@ export class MSM5232Synth extends MAMEBaseSynth {
       velocity: Math.floor(velocity * 127),
       time,
     });
-  }
-
-  protected writeKeyOff(time?: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({ type: 'noteOff', note: this.currentNote, time });
   }
 
   // ===========================================================================
@@ -117,6 +140,7 @@ export class MSM5232Synth extends MAMEBaseSynth {
       noise_enable: MSM5232Param.NOISE_ENABLE,
       stereo_width: MSM5232Param.STEREO_WIDTH,
       arm_mode: MSM5232Param.ARM_MODE,
+      ...GROUP_PARAMS,
     };
 
     const paramId = paramMap[param];

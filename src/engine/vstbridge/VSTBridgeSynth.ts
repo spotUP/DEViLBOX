@@ -14,7 +14,7 @@ import {
   type Odin2SelectorTree,
 } from './odin2Preset';
 import { dx7SysexFromBase64 as base64ToBytes } from '@engine/dx7/dx7sysex';
-import { loadSurgePatch, SURGE_PATCH_PARAM_KEY } from './surgePreset';
+import { loadSurgePatch, SURGE_PATCH_PARAM_KEY, surgeLoadOrder } from './surgePreset';
 import type { DevilboxSynth } from '@/types/synth';
 import type { InstrumentConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
@@ -54,8 +54,15 @@ export class VSTBridgeSynth implements DevilboxSynth {
   /** Where a tracker effect holds the pitch, in semitones from its note. */
   private _slide = 0;
   private _disposed = false;
+  /** Ends the waits of a load whose synth is disposed: its worklet will never answer. */
+  private _endLoad: () => void = () => {};
+  private readonly _ended = new Promise<void>((resolve) => { this._endLoad = resolve; });
+  /** Why the plug-in did not load; ensureInitialized() resolves then too, so that one plug-in does not stop a song. */
+  loadError: string | null = null;
   /** Every parameter by id as the last 'loadPatch' command left it, read from the engine before any later knob. */
   patchValues: number[] | undefined;
+  private readonly _paramListeners = new Set<() => void>();
+  private _pictureRequests = 0;
 
   constructor(descriptor: VSTBridgeDescriptor, config?: InstrumentConfig) {
     this._descriptor = descriptor;
@@ -84,9 +91,50 @@ export class VSTBridgeSynth implements DevilboxSynth {
     return this._initPromise;
   }
 
+  /** Load again after a failed load. */
+  retryLoad(config: InstrumentConfig): Promise<void> {
+    if (!this.loadError || this._disposed) return this._initPromise;
+    endWorklet(this._worklet);
+    this._worklet = null;
+    this._isReady = false;
+    this.loadError = null;
+    this._initialConfig = config;
+    this._initPromise = this._initialize();
+    return this._initPromise;
+  }
+
   /** Get parameter metadata (available after init) */
   getParams(): VSTBridgeParam[] {
     return this._params;
+  }
+
+  /** Tells when the engine sent its parameter list again: Surge renames parameters with an oscillator or effect type. */
+  subscribeParams = (listener: () => void): (() => void) => {
+    this._paramListeners.add(listener);
+    return () => { this._paramListeners.delete(listener); };
+  };
+
+  /**
+   * A picture drawn by the engine's own code (Surge: 'oscillator', 'lfo', 'envelope', 'steps'), null when it has none.
+   * Asked after the parameter messages sent before it, so it shows them.
+   */
+  picture(what: string, scene: number, index: number, count = 0): Promise<Float32Array | null> {
+    const worklet = this._worklet;
+    if (!worklet || !this._isReady) return Promise.resolve(null);
+    const requestId = ++this._pictureRequests;
+    return new Promise((resolve) => {
+      const done = (values: Float32Array | null) => {
+        clearTimeout(timeout);
+        worklet.port.removeEventListener('message', handler);
+        resolve(values);
+      };
+      const handler = (event: MessageEvent) => {
+        if (event.data.type === 'picture' && event.data.requestId === requestId) done(event.data.values ?? null);
+      };
+      const timeout = setTimeout(() => done(null), 2000);
+      worklet.port.addEventListener('message', handler);
+      worklet.port.postMessage({ type: 'picture', requestId, what, scene, index, count });
+    });
   }
 
   /** Get the synth descriptor */
@@ -128,7 +176,9 @@ export class VSTBridgeSynth implements DevilboxSynth {
                 this._paramValues.set(p.id, p.startValue ?? p.defaultValue);
               }
             }
+            this.loadError = null;
             resolve();
+            this._paramListeners.forEach((listener) => listener());
           }
           // Forward to the ready handler set by createVSTBridgeNode
           if (originalOnMessage) originalOnMessage.call(workletNode.port, event);
@@ -136,13 +186,16 @@ export class VSTBridgeSynth implements DevilboxSynth {
       });
 
       // Wait for WASM ready
-      await readyPromise;
+      await Promise.race([readyPromise, this._ended]);
+      if (this._disposed) return;
       this._isReady = true;
       console.log(`[VSTBridgeSynth] ${this._descriptor.id}: WASM ready, querying params...`);
 
       // Query parameter metadata from WASM, then wait for the response
+      this.loadError = 'It started, but did not send its parameter list.'; // cleared by the reply
       this._worklet.port.postMessage({ type: 'getParams' });
-      await Promise.race([paramsReceived, new Promise<void>((r) => setTimeout(r, 3000))]);
+      await Promise.race([paramsReceived, this._ended, new Promise<void>((r) => setTimeout(r, 3000))]);
+      if (this._disposed) return;
       console.log(`[VSTBridgeSynth] ${this._descriptor.id}: Init complete, ${this._params.length} params, ${this._pendingNotes.length} pending notes`);
 
       // Apply stored initial config if available
@@ -207,6 +260,7 @@ export class VSTBridgeSynth implements DevilboxSynth {
       this._pendingNotes = [];
     } catch (error) {
       console.error(`[VSTBridgeSynth] Failed to init ${this._descriptor.id}:`, error);
+      this.loadError = error instanceof Error ? error.message : String(error);
     }
   }
 
@@ -329,7 +383,7 @@ export class VSTBridgeSynth implements DevilboxSynth {
 
     const mapping = this._descriptor.paramMapping;
 
-    for (const [key, value] of Object.entries(config)) {
+    for (const [key, value] of this._descriptor.id === 'Surge' ? surgeLoadOrder(config) : Object.entries(config)) {
       if (typeof value !== 'number') continue;
 
       const selector = this._descriptor.id === 'Odin2' && /^(osc|misc|lfo|fx|mod)\.(\w+)$/.exec(key);
@@ -428,6 +482,7 @@ export class VSTBridgeSynth implements DevilboxSynth {
 
   dispose(): void {
     this._disposed = true;
+    this._endLoad();
     this._worklet?.port.postMessage({ type: 'allNotesOff' });
     endWorklet(this._worklet);
     this._worklet = null;

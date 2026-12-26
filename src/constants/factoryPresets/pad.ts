@@ -77,7 +77,7 @@ export const PAD_PRESETS: InstrumentPreset['config'][] = [
       filterEnvelope: { attack: 2000, decay: 1000, sustain: 50, release: 1000 },
     },
     effects: [],
-    volume: -9,
+    volume: -16.5,
     pan: 0,
   },
   {
@@ -113,7 +113,7 @@ export const PAD_PRESETS: InstrumentPreset['config'][] = [
       filterEnvelope: { attack: 10, decay: 500, sustain: 100, release: 100 },
     },
     effects: [],
-    volume: -12,
+    volume: -24,
     pan: 0,
   },
   {
@@ -128,7 +128,7 @@ export const PAD_PRESETS: InstrumentPreset['config'][] = [
       brightness: 50,
     },
     effects: [],
-    volume: -10,
+    volume: -23.5,
     pan: 0,
   },
   {
@@ -144,7 +144,7 @@ export const PAD_PRESETS: InstrumentPreset['config'][] = [
       brightness: 60,
     },
     effects: [],
-    volume: -20,
+    volume: -26,
     pan: 0,
   },
   {
@@ -163,7 +163,7 @@ export const PAD_PRESETS: InstrumentPreset['config'][] = [
       filterEnvelope: { attack: 10, decay: 500, sustain: 100, release: 100 },
     },
     effects: [],
-    volume: -6.5,
+    volume: -11.2,
     pan: 0,
   },
   {
@@ -182,7 +182,7 @@ export const PAD_PRESETS: InstrumentPreset['config'][] = [
       filterEnvelope: { attack: 10, decay: 500, sustain: 100, release: 100 },
     },
     effects: [],
-    volume: -14,
+    volume: -19.5,
     pan: 0,
   },
   {

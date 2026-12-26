@@ -46,6 +46,12 @@ export interface MAMEMacroConfig {
   release?: number;
 }
 
+/** Note name, MIDI number, or (above 127) a frequency */
+function toMidiNote(note: string | number): number {
+  if (typeof note === 'string') return noteNameToMidi(note);
+  return note > 127 ? Math.round(12 * Math.log2(note / 440) + 69) : note;
+}
+
 /**
  * Abstract base class for all MAME synths
  */
@@ -148,6 +154,8 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
   protected currentFreq: number = 261.63;  // Hz
   protected currentVelocity: number = 1.0;  // 0-1
   protected isNoteOn = false;
+  /** Keys that are down, oldest first, each with its own start time */
+  private readonly heldNotes = new Map<number, { audioTime: number; wallTime: number }>();
   protected noteOnTime: number = 0;
   /** Audio-clock time (seconds) the current note was scheduled to key on. */
   protected noteStartAudioTime: number = 0;
@@ -289,7 +297,7 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
       this.setSampleOffset(call.args[3] as number);
       this.triggerAttack(call.args[0] as string | number, call.args[1] as number | undefined, call.args[2] as number);
     } else if (call.method === 'triggerRelease') {
-      this.triggerRelease(call.args[0] as number | undefined);
+      this.releaseNote(call.args[1] as string | number | undefined, call.args[0] as number | undefined);
     }
   }
 
@@ -314,20 +322,15 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
     }
 
     // Convert note to MIDI number and frequency
-    if (typeof note === 'string') {
-      this.currentNote = noteNameToMidi(note);
-    } else if (note > 127) {
-      // Assume frequency
-      this.currentNote = Math.round(12 * Math.log2(note / 440) + 69);
-    } else {
-      this.currentNote = note;
-    }
+    this.currentNote = toMidiNote(note);
 
     this.currentFreq = midiToFreq(this.currentNote);
     this.currentVelocity = velocity;
     this.isNoteOn = true;
     this.noteOnTime = Date.now();
     this.noteStartAudioTime = time ?? getDevilboxAudioContext().currentTime;
+    this.heldNotes.delete(this.currentNote); // the newest key is the last one of the map
+    this.heldNotes.set(this.currentNote, { audioTime: this.noteStartAudioTime, wallTime: this.noteOnTime });
 
     // Reset macros
     this.resetMacros();
@@ -348,40 +351,56 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
   }
 
   /**
-   * Trigger release
+   * Trigger release of the newest key. A caller that knows which key went up uses releaseNote.
    */
   triggerRelease(time?: number): void {
+    this.releaseNote(undefined, time);
+  }
+
+  /**
+   * Release one key. The others that are held keep sounding, and so do their macros.
+   */
+  releaseNote(note: string | number | undefined, time?: number): void {
     if (this._disposed) return;
     // The attack is waiting too: a release dropped here leaves the note hanging once the chip is ready
     if (!this._isReady || !this.workletNode) {
-      this._pendingCalls.push({ method: 'triggerRelease', args: [time] });
+      this._pendingCalls.push({ method: 'triggerRelease', args: [time, note] });
       return;
     }
+
+    const key = note === undefined ? this.currentNote : toMidiNote(note);
+    const held = this.heldNotes.get(key);
 
     // Scheduled release: the worklet keys off at the audio-clock time, held at
     // least MIN_GATE_TIME after the note's own start time. No wall-clock wait.
     if (time !== undefined) {
-      const releaseAt = Math.max(time, this.noteStartAudioTime + MAMEBaseSynth.MIN_GATE_TIME / 1000);
-      this.isNoteOn = false;
-      this.releaseMacros();
-      this.writeKeyOff(releaseAt);
+      this.keyUp(key, Math.max(time, (held?.audioTime ?? this.noteStartAudioTime) + MAMEBaseSynth.MIN_GATE_TIME / 1000));
       return;
     }
 
     // Enforce minimum gate time
-    const elapsed = Date.now() - this.noteOnTime;
+    const elapsed = Date.now() - (held?.wallTime ?? this.noteOnTime);
     if (elapsed < MAMEBaseSynth.MIN_GATE_TIME) {
-      setTimeout(() => this.triggerRelease(time), MAMEBaseSynth.MIN_GATE_TIME - elapsed);
+      setTimeout(() => this.releaseNote(key), MAMEBaseSynth.MIN_GATE_TIME - elapsed);
       return;
     }
+    this.keyUp(key);
+  }
 
-    this.isNoteOn = false;
+  /** Key-off of one key to the chip, and the bookkeeping of the keys still down */
+  private keyUp(key: number, time?: number): void {
+    this.heldNotes.delete(key);
+    if (this.heldNotes.size === 0) this.releaseMacros();
+    this.writeKeyOff(time, key);
+    this.settleHeldNotes();
+  }
 
-    // Trigger macro release phase
-    this.releaseMacros();
-
-    // Write to worklet
-    this.writeKeyOff();
+  /** After a key went up: macros and effects follow the newest key still down, or rest when there is none */
+  private settleHeldNotes(): void {
+    this.isNoteOn = this.heldNotes.size > 0;
+    if (!this.isNoteOn || this.heldNotes.has(this.currentNote)) return;
+    this.currentNote = [...this.heldNotes.keys()][this.heldNotes.size - 1];
+    this.currentFreq = midiToFreq(this.currentNote);
   }
 
   /**
@@ -394,6 +413,7 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
     // Capture the note NOW — by the time setTimeout fires, this.currentNote
     // may have been overwritten by a subsequent triggerAttack call.
     const capturedNote = this.currentNote;
+    const held = this.heldNotes.get(capturedNote);
 
     const d = timeToSeconds(duration);
 
@@ -401,7 +421,7 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
     // worklet applies it at that frame. Held at least MIN_GATE_TIME.
     const now = getDevilboxAudioContext().currentTime;
     if (!this._isReady || !this.workletNode) {
-      this._pendingCalls.push({ method: 'triggerRelease', args: [(time ?? now) + d] });
+      this._pendingCalls.push({ method: 'triggerRelease', args: [(time ?? now) + d, note] });
       return;
     }
     const releaseAt = Math.max((time ?? now) + d, this.noteStartAudioTime + MAMEBaseSynth.MIN_GATE_TIME / 1000);
@@ -411,12 +431,11 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
 
     // Macro release and flag bookkeeping at the same moment, on the wall clock.
     setTimeout(() => {
-      if (!this._disposed && this.workletNode) {
-        this.releaseMacros();
-        // Only clear isNoteOn if we're releasing the current note
-        if (this.currentNote === capturedNote) {
-          this.isNoteOn = false;
-        }
+      // The same key may have been struck again since
+      if (!this._disposed && this.workletNode && this.heldNotes.get(capturedNote) === held) {
+        this.heldNotes.delete(capturedNote);
+        if (this.heldNotes.size === 0) this.releaseMacros();
+        this.settleHeldNotes();
       }
     }, Math.max(0, (releaseAt - now) * 1000));
   }
@@ -430,6 +449,7 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
     if (!this.workletNode || this._disposed) return;
     this.workletNode.port.postMessage({ type: 'allNotesOff' });
     this.noteStartAudioTime = 0; // a note scheduled ahead is cancelled too
+    this.heldNotes.clear();
     // The chips keep a bend across notes: Stop in the middle of a slide must not detune the next note
     this.restoreBend();
     if (this.noteGain !== 1 || this.notePan !== 128) this.writeNoteMix(1, 128);
@@ -504,9 +524,11 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
   protected abstract writeKeyOn(note: number, velocity: number, time?: number): void;
 
   /**
-   * Write key-off to chip
+   * Write the key-off of one note to the chip. Chips with one sound for all keys override this.
    */
-  protected abstract writeKeyOff(time?: number): void;
+  protected writeKeyOff(time: number | undefined, note: number): void {
+    this.workletNode?.port.postMessage({ type: 'noteOff', note, time });
+  }
 
   /**
    * Write frequency to chip: the sounding note is bent from its own pitch, the one pitch input the chip wrappers have.

@@ -72,6 +72,11 @@ public/roms/berzerk/
 public/roms/trackfld/
 public/roms/sinistar/
 *.zip
+# The dark look of the Surge editor is part of Surge XT. The user-made ones are credited in CREDITS.txt; two are too large.
+!public/surge/skins/*.zip
+!public/surge/patches/*.zip
+!public/surge/user-skins/*.zip
+public/surge/user-skins/royal-surge*.zip
 # Sonix song zips are songs (module + instruments), served by the site
 !public/data/songs/sonix-music-driver/**/*.zip
 

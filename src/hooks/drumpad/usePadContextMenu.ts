@@ -17,24 +17,10 @@ import type { DrumPad, OutputBus, VelocityCurve, ScratchActionId } from '@/types
 import type { DubActionId } from '@/types/dub';
 import { getDubActionsByGroup, getDubActionLabel } from '@/engine/dub/DubActions';
 
-/**
- * Default trigger note for a pad based on its synth type.
- *
- * DubSiren-based presets (air horn, ambulance, rave siren, dub siren, foghorn
- * etc.) expose their pitch via `oscillator.frequency` in the preset body, NOT
- * via MIDI note. The synth treats C3 as a "preset default — do not override"
- * sentinel and keeps its authored frequency. Passing C4 instead forces a
- * pitch override and plays every siren at the wrong octave.
- *
- * All other synth types get C4, the usual keyboard-middle note.
- */
-function defaultNoteForSynth(synthType?: string): string {
-  return synthType === 'DubSiren' ? 'C3' : 'C4';
-}
 import type { DrumMachineType, DrumType } from '@/types/instrument/drums';
 import { getDjFxByCategory, type DjFxActionId } from '@/engine/drumpad/DjFxActions';
 import { DEFAULT_SCRATCH_PADS } from '@/constants/djPadModeDefaults';
-import { DJ_ONE_SHOT_PRESETS } from '@/constants/djOneShotPresets';
+import { DJ_ONE_SHOT_PRESETS, padNoteOf } from '@/constants/djOneShotPresets';
 import { ONE_SHOT_PRESETS_BY_CATEGORY } from '@/constants/djOneShotPresetsByCategory';
 import { SAMPLE_FX_PRESETS, type SampleFxPreset } from '@/constants/sampleFxPresets';
 import { SYNTH_CATEGORIES, getSynthInfo } from '@/constants/synthCategories';
@@ -485,7 +471,7 @@ function buildOneShotSubmenu(
                   ...preset,
                   name: presetInfo.name,
                 } as import('@/types/instrument/defaults').InstrumentConfig,
-                instrumentNote: defaultNoteForSynth('DubSiren'),
+                instrumentNote: padNoteOf(preset.synthType),
                 playMode: 'oneshot',
                 color: presetInfo.color,
               });
@@ -740,7 +726,7 @@ function assignSynthWithPreset(
     name: preset.name || synthType,
     presetName: preset.name || undefined,
     synthConfig: presetConfig as any,
-    instrumentNote: defaultNoteForSynth(synthType as string),
+    instrumentNote: padNoteOf(synthType as string),
     playMode: 'oneshot',
   });
 }
@@ -798,7 +784,7 @@ function assignGeneralSynth(
       volume: 0,
       pan: 0,
     },
-    instrumentNote: defaultNoteForSynth(synthType as string),
+    instrumentNote: padNoteOf(synthType as string),
     playMode: 'oneshot',
   });
 }

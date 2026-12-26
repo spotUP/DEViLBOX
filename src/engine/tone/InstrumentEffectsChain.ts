@@ -1,4 +1,5 @@
 import * as Tone from 'tone';
+import { instrumentIdFromKey } from '../instrumentKey';
 import type { EffectConfig } from '@typedefs/instrument';
 import type { DevilboxSynth } from '@typedefs/synth';
 import { isDevilboxSynth } from '@typedefs/synth';
@@ -116,7 +117,7 @@ export function connectChainOutput(
   output: Tone.Gain,
   isNative: boolean,
 ): void {
-  const instrumentId = key >>> 16;
+  const instrumentId = instrumentIdFromKey(key);
   const channelIndex = ctx.channelFromKey(key);
   if (!isNative && isTrackerChannel(channelIndex)) {
     const instrument = ctx.instruments.get(key) ?? cloneInputs.get(ctx.instrumentEffectChains)?.get(key)?.input;
@@ -168,7 +169,7 @@ export function cloneChainInput(
 function cloneInputsOf(ctx: InstrumentEffectsContext, instrumentId: number): Array<[number, Tone.Gain]> {
   const out: Array<[number, Tone.Gain]> = [];
   for (const [key, { input }] of cloneInputs.get(ctx.instrumentEffectChains) ?? []) {
-    if ((key >> 16) === instrumentId) out.push([key, input]);
+    if (instrumentIdFromKey(key) === instrumentId) out.push([key, input]);
   }
   return out;
 }
@@ -313,7 +314,7 @@ async function buildChainNow(
       const hasOldChain = ctx.instrumentEffectChains.has(key);
       console.error(`[ToneEngine] buildInstrumentEffectChain: effect creation failed, ${hasOldChain ? 'keeping old chain' : 'playing dry'}`,
         created.flatMap((r) => (r.status === 'rejected' ? [r.reason] : [])));
-      notify.error(`Could not load ${failedTypes.join(', ')} for instrument ${key >>> 16}. ${hasOldChain
+      notify.error(`Could not load ${failedTypes.join(', ')} for instrument ${instrumentIdFromKey(key)}. ${hasOldChain
         ? 'Its previous effects stay on.' : 'It plays without effects.'} Switch the effect off and on to try again.`);
       for (const node of effectNodes) {
         try { node.dispose(); } catch { /* already disposed */ }
@@ -425,7 +426,7 @@ export function instrumentEffectNodeKey(chainKey: number, effectId: string): str
 export function instanceKeysOf(instruments: Map<number, unknown>, instrumentId: number): number[] {
   const keys: number[] = [];
   for (const key of instruments.keys()) {
-    if ((key >> 16) === instrumentId) keys.push(key);
+    if (instrumentIdFromKey(key) === instrumentId) keys.push(key);
   }
   return keys;
 }
@@ -501,7 +502,7 @@ export function throwInstrumentToEffect(
   // or iterate all channels if it's a live instrument
   const chains: Array<{ effects: Tone.ToneAudioNode[]; output: Tone.Gain }> = [];
   ctx.instrumentEffectChains.forEach((chain, chainKey) => {
-    if ((chainKey >> 16) === instrumentId) {
+    if (instrumentIdFromKey(chainKey) === instrumentId) {
       chains.push(chain);
     }
   });

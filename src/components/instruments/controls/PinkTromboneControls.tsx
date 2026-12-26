@@ -1,7 +1,6 @@
 import { Button } from '@components/ui/Button';
 import React, { useRef, useEffect, useCallback } from 'react';
 import type { PinkTromboneConfig } from '@engine/pinktrombone/PinkTromboneSynth';
-import { PINK_TROMBONE_PRESETS } from '@engine/pinktrombone/PinkTromboneSynth';
 import { PinkTromboneSynth } from '@engine/pinktrombone/PinkTromboneSynth';
 import { Knob } from '@components/controls/Knob';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
@@ -34,14 +33,6 @@ export const PinkTromboneControls: React.FC<PinkTromboneControlsProps> = ({
     pushConfig({ ...configRef.current, [key]: value });
   }, [pushConfig]);
 
-  const handlePresetChange = useCallback((presetName: string) => {
-    const preset = PINK_TROMBONE_PRESETS[presetName];
-    if (preset) {
-      pushConfig({ ...configRef.current, ...preset, preset: presetName });
-    }
-  }, [pushConfig]);
-
-
   // Lazily create a synth instance for TTS if the engine hasn't made one yet
   const synthRef = useRef<PinkTromboneSynth | null>(null);
 
@@ -69,8 +60,6 @@ export const PinkTromboneControls: React.FC<PinkTromboneControlsProps> = ({
       synth.speak(text).catch(e => console.error('[PinkTrombone] Speech failed:', e));
     });
   }, [getSynth]);
-
-  const presetNames = Object.keys(PINK_TROMBONE_PRESETS);
 
   return (
     <ScrollLockContainer className="p-4 overflow-y-auto h-full">
@@ -109,30 +98,6 @@ export const PinkTromboneControls: React.FC<PinkTromboneControlsProps> = ({
           <div className="mt-1 flex items-center gap-3">
             <span className="text-[10px] text-text-muted uppercase w-8">Pitch</span>
             <Knob value={config.speechPitch ?? 0.3} min={0} max={1} step={0.01} onChange={(v) => pushConfig({ ...configRef.current, speechPitch: v })} size="sm" hideValue />
-          </div>
-        </div>
-
-        {/* Preset selector */}
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
-          <div className="flex items-center gap-2 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider" style={{ color: accentColor }}>
-              Vowel Preset
-            </span>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {presetNames.map((name) => (
-              <Button variant="default" size="sm" aria-pressed={config.preset === name} data-ui="button"
-                key={name}
-                onClick={() => handlePresetChange(name)}
-                className={`px-2.5 py-1 rounded text-xs font-medium transition-all ${
-                  config.preset === name
-                    ? 'bg-accent-primary text-text-inverse shadow-md'
-                    : 'bg-dark-bg/50 text-text-secondary hover:text-text-primary hover:bg-dark-bg'
-                }`}
-              >
-                {name}
-              </Button>
-            ))}
           </div>
         </div>
 

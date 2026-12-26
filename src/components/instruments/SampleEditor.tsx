@@ -1558,7 +1558,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
             : <Music size={16} className="text-accent-primary" />}
           {isGranular ? 'GRANULAR SAMPLE' : 'SAMPLE EDITOR'}
         </h3>
-        <div className="flex items-center gap-1.5 [&_button]:h-6 [&_button]:py-0">
+        <div className="flex flex-wrap items-center gap-1.5 [&_button]:h-6 [&_button]:py-0">
           {audioBuffer && (
             <>
               <Button variant="ghost" size="sm"
@@ -1770,7 +1770,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
             <div className="w-px h-6 bg-dark-border mx-1" />
 
             {/* Clipboard */}
-            <div className="flex items-center gap-0.5 bg-dark-bgSecondary p-0.5 rounded border border-dark-border">
+            <div className="flex flex-wrap items-center gap-0.5 bg-dark-bgSecondary p-0.5 rounded border border-dark-border">
               <IconBtn onClick={doCut} title="Cut (Ctrl+X)" disabled={!hasSelection}><Scissors size={13} /></IconBtn>
               <IconBtn onClick={doCopy} title="Copy (Ctrl+C)" disabled={!hasSelection}><Copy size={13} /></IconBtn>
               <IconBtn onClick={doPaste} title="Paste (Ctrl+V)" disabled={!clipboardBuffer}><ClipboardPaste size={13} /></IconBtn>
@@ -1792,7 +1792,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
             <div className="w-px h-6 bg-dark-border mx-1" />
 
             {/* Processing */}
-            <div className="flex items-center gap-0.5 bg-dark-bgSecondary p-0.5 rounded border border-dark-border">
+            <div className="flex flex-wrap items-center gap-0.5 bg-dark-bgSecondary p-0.5 rounded border border-dark-border">
               <IconBtn onClick={doFadeIn} title="Fade In" disabled={!hasSelection}>
                 <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2 14 L14 2" stroke="currentColor" strokeWidth="2" /><path d="M2 14 Q2 2 14 2" stroke="currentColor" strokeWidth="1.5" fill="none" opacity="0.4" /></svg>
               </IconBtn>
@@ -1858,7 +1858,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
           </div>
 
           {/* ─── Panels: as many columns as the width allows, so the editor fits one page ─── */}
-          <div className="grid gap-3 items-start grid-cols-[repeat(auto-fit,minmax(22rem,1fr))]">
+          <div className="grid gap-3 items-start grid-cols-[repeat(auto-fit,minmax(min(22rem,100%),1fr))]">
           {/* ─── Parameters Panel ────────────────────────────────── */}
           <div className="panel p-3 rounded-lg grid gap-x-6 gap-y-3 items-start grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]">
             <div className="space-y-3">

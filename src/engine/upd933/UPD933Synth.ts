@@ -116,11 +116,6 @@ export class UPD933Synth extends MAMEBaseSynth {
     });
   }
 
-  protected writeKeyOff(time?: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({ type: 'noteOff', note: this.currentNote, time });
-  }
-
   // ===========================================================================
   // UPD933-Specific Methods
   // ===========================================================================
@@ -147,22 +142,22 @@ export class UPD933Synth extends MAMEBaseSynth {
     this.workletNode.port.postMessage({ type: 'setWindow', value: win });
   }
 
-  /** Set DCW (waveform distortion) depth (0-127) */
+  /** Set DCW (waveform distortion) depth (0-1) */
   setDCWDepth(depth: number): void {
     this.setParameterById(UPD933Param.DCW_DEPTH, depth);
   }
 
-  /** Set DCA (amplitude envelope) rate (0-127, higher=faster) */
+  /** Set DCA (amplitude envelope) rate (0-1, higher=faster) */
   setDCARate(rate: number): void {
     this.setParameterById(UPD933Param.DCA_RATE, rate);
   }
 
-  /** Set DCW (waveform envelope) rate (0-127, higher=faster) */
+  /** Set DCW (waveform envelope) rate (0-1, higher=faster) */
   setDCWRate(rate: number): void {
     this.setParameterById(UPD933Param.DCW_RATE, rate);
   }
 
-  /** Set DCO (pitch envelope) depth (0-63 semitones) */
+  /** Set DCO (pitch envelope) depth (0-1, up to 4 semitones) */
   setDCODepth(depth: number): void {
     this.setParameterById(UPD933Param.DCO_DEPTH, depth);
   }

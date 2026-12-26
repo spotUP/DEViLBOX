@@ -138,3 +138,61 @@ describe('CZ SysEx files', () => {
     expect(decodeCzSysexFile(new Uint8Array([1, 2, 3]), 'x.syx').errors.length).toBe(1);
   });
 });
+
+/**
+ * The factory bank holds only sounds a CZ-101 can store: each patch survives the trip through a
+ * tone dump unchanged, and uses only what the panel reaches (the dump format itself is wider).
+ */
+describe('CZ-101 factory bank as CZ tones', () => {
+  const lines = (patch: CZPatch) => [patch.line1, ...(patch.line2 ? [patch.line2] : [])];
+
+  it.each(CZ101_PRESET_BANK.map((entry) => [entry.patch.name, entry.patch] as const))('%s stays inside the panel ranges', (_name, patch) => {
+    expect([-1, 0, 1]).toContain(patch.octave ?? 0);
+    expect(patch.detune ?? 0).toBe(0); // no master tune in a tone
+    expect(patch.ringOnly ?? false).toBe(false); // not in a tone
+    expect(!!patch.ringMod && !!patch.noiseMode).toBe(false); // one modulation field: ring or noise
+    if (patch.ringMod || patch.noiseMode) expect(patch.line2).toBeDefined();
+    for (const line of lines(patch)) {
+      const waves = [line.waveform1, line.waveform2 ?? line.waveform1];
+      for (const w of waves) expect([0, 1, 2, 4, 5, 6]).toContain(w); // saw, square, pulse, double sine, saw-pulse, resonance
+      // Resonance I, II, III are the resonant waveform with its saw, triangle or trapezoid window; nothing else has a window
+      if (waves.includes(6)) expect([1, 2, 3]).toContain(line.window);
+      else expect(line.window ?? 0).toBe(0);
+      for (const [kind, stages] of [['dca', line.dcaEnvelope], ['dcw', line.dcwEnvelope], ['dco', line.dcoEnvelope ?? []]] as const) {
+        const steps = stages.filter((stage, i) => !(i > 0 && stage.rate === 0));
+        expect(steps.length, kind).toBeLessThanOrEqual(8);
+        expect(stages.length - steps.length, `${kind} sustain points`).toBeLessThanOrEqual(1);
+        for (const step of steps) {
+          expect(Number.isInteger(step.rate) && Number.isInteger(step.level), `${kind} whole numbers`).toBe(true);
+          // panel rate 0-99 is chip rate 0-119 (amplitude), 8-127 (waveform), 0-127 (pitch)
+          expect(step.rate, `${kind} rate`).toBeGreaterThanOrEqual(kind === 'dcw' ? 8 : 1);
+          expect(step.rate, `${kind} rate`).toBeLessThanOrEqual(kind === 'dca' ? 119 : 127);
+          expect(step.level, `${kind} level`).toBeGreaterThanOrEqual(0);
+          expect(step.level, `${kind} level`).toBeLessThanOrEqual(kind === 'dco' ? 63 : 99);
+        }
+      }
+      expect(line.dcaEnvelope[line.dcaEnvelope.length - 1].level, 'the amplitude envelope ends at 0').toBe(0);
+    }
+    const cents = Math.abs(patch.line2?.detune ?? 0);
+    expect(cents).toBeLessThan(4800);
+    expect(Math.abs((cents * 60) / 100 - Math.round((cents * 60) / 100)), 'detune is a whole number of 1/60 semitone steps').toBeLessThan(1e-6);
+  });
+
+  it.each(CZ101_PRESET_BANK.map((entry) => [entry.patch.name, entry.patch] as const))('%s comes back from a tone dump as it went in', (name, patch) => {
+    const { patch: back } = decodeCzSysex(encodeCzSysex(patch), name);
+    expect(back.octave ?? 0).toBe(patch.octave ?? 0);
+    expect(!!back.ringMod).toBe(!!patch.ringMod);
+    expect(!!back.noiseMode).toBe(!!patch.noiseMode);
+    expect(!!back.line2).toBe(!!patch.line2);
+    expect(close(back.line2?.detune ?? 0, patch.line2?.detune ?? 0, 0.01)).toBe(true);
+    lines(patch).forEach((line, i) => {
+      const got = lines(back)[i];
+      expect(got.waveform1).toBe(line.waveform1);
+      expect(got.waveform2 ?? got.waveform1).toBe(line.waveform2 ?? line.waveform1);
+      expect(got.window ?? 0).toBe(line.window ?? 0);
+      expectStages(got.dcaEnvelope, line.dcaEnvelope, 0.5);
+      expectStages(got.dcwEnvelope, line.dcwEnvelope, 0.5);
+      expectStages(got.dcoEnvelope, line.dcoEnvelope, 0);
+    });
+  });
+});

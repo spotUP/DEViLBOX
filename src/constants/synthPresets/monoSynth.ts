@@ -4,18 +4,20 @@ export const MONO_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'mono-acid-bass',
     name: 'Acid Bass',
+    volume: -9,
     description: 'Squelchy resonant acid line',
     category: 'bass',
     config: {
       oscillator: { type: 'sawtooth' },
       envelope: { attack: 5, decay: 200, sustain: 40, release: 100 },
       filter: { type: 'lowpass', frequency: 800, Q: 12 },
-      filterEnvelope: { attack: 1, decay: 300, sustain: 10, release: 200, baseFrequency: 200, octaves: 4 },
+      filterEnvelope: { attack: 1, decay: 300, sustain: 35, release: 200, baseFrequency: 200, octaves: 4 },
     },
   },
   {
     id: 'mono-sub-bass',
     name: 'Sub Bass',
+    volume: -9.5,
     description: 'Deep sine sub bass',
     category: 'bass',
     config: {
@@ -28,18 +30,20 @@ export const MONO_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'mono-reese-bass',
     name: 'Reese Bass',
+    volume: -15,
     description: 'Dark detuned DnB bass',
     category: 'bass',
     config: {
       oscillator: { type: 'sawtooth' },
-      envelope: { attack: 10, decay: 300, sustain: 80, release: 200 },
-      filter: { type: 'lowpass', frequency: 1200, Q: 4 },
-      filterEnvelope: { attack: 10, decay: 500, sustain: 30, release: 300, baseFrequency: 150, octaves: 3 },
+      envelope: { attack: 150, decay: 300, sustain: 80, release: 200 },
+      filter: { type: 'lowpass', frequency: 1200, Q: 10 },
+      filterEnvelope: { attack: 600, decay: 800, sustain: 50, release: 300, baseFrequency: 100, octaves: 5 },
     },
   },
   {
     id: 'mono-plucky-lead',
     name: 'Plucky Lead',
+    volume: -7,
     description: 'Short percussive pluck lead',
     category: 'lead',
     config: {
@@ -52,6 +56,7 @@ export const MONO_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'mono-squelchy-lead',
     name: 'Squelchy Lead',
+    volume: -10.5,
     description: 'High resonance filter sweep lead',
     category: 'lead',
     config: {
@@ -64,6 +69,7 @@ export const MONO_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'mono-warm-bass',
     name: 'Warm Bass',
+    volume: -11,
     description: 'Smooth moog-style bass',
     category: 'bass',
     config: {
@@ -76,6 +82,7 @@ export const MONO_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'mono-buzzy-lead',
     name: 'Buzzy Lead',
+    volume: -13.5,
     description: 'Bright buzzy square lead',
     category: 'lead',
     config: {
@@ -88,6 +95,7 @@ export const MONO_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'mono-screamer',
     name: 'Screamer',
+    volume: -11,
     description: 'Aggressive high-resonance screaming lead',
     category: 'lead',
     config: {
@@ -100,6 +108,7 @@ export const MONO_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'mono-rubber-bass',
     name: 'Rubber Bass',
+    volume: -13.5,
     description: 'Bouncy filter envelope bass',
     category: 'bass',
     config: {

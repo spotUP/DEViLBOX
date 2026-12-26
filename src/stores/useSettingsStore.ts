@@ -91,6 +91,8 @@ interface SettingsStore {
   showPartColors: boolean;
   /** Live spectrum behind every equaliser curve. */
   eqSpectrum: boolean;
+  /** Look of the drawn Surge editor, an id of surgeLooks.ts; '' = the built-in one. */
+  surgeLook: string;
 
   // Actions
   setLinearInterpolation: (enabled: boolean) => void;
@@ -98,6 +100,7 @@ interface SettingsStore {
   setShowGhostPatterns: (enabled: boolean) => void;
   setShowPartColors: (enabled: boolean) => void;
   setEqSpectrum: (enabled: boolean) => void;
+  setSurgeLook: (look: string) => void;
   setFormatEngine: (format: keyof FormatEnginePreferences, engine: FormatEngineChoice | UADEImportMode) => void;
   /** Forget the stored choice of one format: it plays on its table default again. */
   resetFormatEngine: (format: keyof FormatEnginePreferences) => void;
@@ -241,6 +244,7 @@ export const useSettingsStore = create<SettingsStore>()(
       showGhostPatterns: true,     // Default on
       showPartColors: false,       // Default off
       eqSpectrum: true,            // Approved picture GF-1 has it on
+      surgeLook: 'user/modern-dark',
       masterFxQuantize: true,      // Owner, 2026-10-08: channel on/offs in the master FX are quantized, switch on by default
       autoAdvanceSubsongs: true,   // Owner, 2026-10-05: "just skip to next subsong when it ends"
 
@@ -473,6 +477,8 @@ export const useSettingsStore = create<SettingsStore>()(
       set((state) => { state.showPartColors = enabled; }),
     setEqSpectrum: (enabled) =>
       set((state) => { state.eqSpectrum = enabled; }),
+    setSurgeLook: (look) =>
+      set((state) => { state.surgeLook = look; }),
     })),
     {
       name: 'devilbox-settings',
@@ -646,6 +652,8 @@ export const useSettingsStore = create<SettingsStore>()(
         showPartColors: state.showPartColors,
         // Additive: a save without it merges in the default (on), no version bump.
         eqSpectrum: state.eqSpectrum,
+        // Additive: a save without it merges in the default (built-in), no version bump.
+        surgeLook: state.surgeLook,
       }),
     }
   )

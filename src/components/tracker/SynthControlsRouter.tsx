@@ -62,7 +62,7 @@ import { isPT2Sample } from '@components/instruments/hardware/isPT2Sample';
 import { HardwareUIToggle } from '@components/instruments/editors/HardwareUIToggle';
 import { useUIStore } from '@stores/useUIStore';
 import { WASM_FORMAT_DESCRIPTORS } from '@components/instruments/controls/WasmParamEditor';
-import { isMAMEChipType } from '@constants/chipParameters';
+import { getChipSynthDef, isMAMEChipType } from '@constants/chipParameters';
 import { SYNTH_REGISTRY } from '@engine/vstbridge/synth-registry';
 import { getInstrumentLayout } from '@/constants/synthLayouts';
 import { hasVibeView } from '@components/instruments/hardware/vibeView';
@@ -387,14 +387,20 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
 
   // Chip synth param change handler
   const handleChipParamChange = useCallback((name: string, value: number | string) => {
-    const params = { ...(instrument.parameters as Record<string, unknown> || {}), [name]: value };
-    onUpdate({ parameters: params });
-  }, [instrument.parameters, onUpdate]);
+    // Only the knob that moved: the store merges, and a second knob in the same frame keeps the first
+    onUpdate({ parameters: { [name]: value } });
+  }, [onUpdate]);
 
   const handleChipTextChange = useCallback((name: string, text: string) => {
-    const params = { ...(instrument.parameters as Record<string, unknown> || {}), [name]: text };
-    onUpdate({ parameters: params });
-  }, [instrument.parameters, onUpdate]);
+    onUpdate({ parameters: { [name]: text } });
+    getToneEngine().updateMAMEChipTextParam(instrument.id, name, text);
+  }, [instrument.id, onUpdate]);
+
+  const handleChipPresetLoad = useCallback((program: number) => {
+    const implied = getChipSynthDef(instrument.synthType)?.presetParameters?.(program);
+    onUpdate({ parameters: { ...implied, _program: program } });
+    getToneEngine().loadMAMEChipPreset(instrument.id, program);
+  }, [instrument.id, instrument.synthType, onUpdate]);
 
   const content = (() => {
     // ── MOD sample: the ProTracker 2 sampler screen or the standard sample editor,
@@ -832,7 +838,7 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
           instrumentId={instrument.id}
           onParamChange={handleChipParamChange}
           onTextChange={handleChipTextChange}
-          onLoadPreset={(program) => onUpdate({ parameters: { ...instrument.parameters, program } })}
+          onLoadPreset={handleChipPresetLoad}
         />
       );
     }
@@ -846,7 +852,7 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
           instrumentId={instrument.id}
           onParamChange={handleChipParamChange}
           onTextChange={handleChipTextChange}
-          onLoadPreset={(program) => onUpdate({ parameters: { ...instrument.parameters, program } })}
+          onLoadPreset={handleChipPresetLoad}
         />
       );
     }

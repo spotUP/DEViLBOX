@@ -4,6 +4,7 @@ export const FM_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'fm-electric-piano',
     name: 'Electric Piano',
+    volume: -2,
     description: 'Classic DX7-style electric piano',
     category: 'key',
     config: {
@@ -17,19 +18,21 @@ export const FM_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'fm-bass',
     name: 'FM Bass',
+    volume: -1,
     description: 'Punchy FM synthesis bass',
     category: 'bass',
     config: {
       oscillator: { type: 'sine' },
       modulationIndex: 8,
-      harmonicity: 1,
-      envelope: { attack: 5, decay: 300, sustain: 40, release: 150 },
-      modulationEnvelope: { attack: 1, decay: 150, sustain: 0, release: 100 },
+      harmonicity: 0.5,
+      envelope: { attack: 5, decay: 250, sustain: 20, release: 150 },
+      modulationEnvelope: { attack: 1, decay: 150, sustain: 25, release: 100 },
     },
   },
   {
     id: 'fm-bell',
     name: 'Crystal Bell',
+    volume: -3,
     description: 'Shimmering bell tone',
     category: 'key',
     config: {
@@ -43,6 +46,7 @@ export const FM_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'fm-metallic-lead',
     name: 'Metallic Lead',
+    volume: -4,
     description: 'Harsh metallic FM lead',
     category: 'lead',
     config: {
@@ -56,32 +60,35 @@ export const FM_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'fm-pluck',
     name: 'FM Pluck',
+    volume: -3,
     description: 'Short percussive FM pluck',
     category: 'key',
     config: {
       oscillator: { type: 'sine' },
-      modulationIndex: 6,
-      harmonicity: 4,
-      envelope: { attack: 1, decay: 200, sustain: 0, release: 100 },
-      modulationEnvelope: { attack: 1, decay: 100, sustain: 0, release: 50 },
+      modulationIndex: 9,
+      harmonicity: 5,
+      envelope: { attack: 1, decay: 140, sustain: 0, release: 100 },
+      modulationEnvelope: { attack: 1, decay: 250, sustain: 30, release: 50 },
     },
   },
   {
     id: 'fm-organ',
     name: 'FM Organ',
+    volume: -4,
     description: 'Warm organ-like FM tone',
     category: 'key',
     config: {
       oscillator: { type: 'sine' },
-      modulationIndex: 2,
-      harmonicity: 1,
-      envelope: { attack: 10, decay: 100, sustain: 90, release: 300 },
+      modulationIndex: 1.5,
+      harmonicity: 3,
+      envelope: { attack: 10, decay: 100, sustain: 100, release: 300 },
       modulationEnvelope: { attack: 10, decay: 100, sustain: 80, release: 300 },
     },
   },
   {
     id: 'fm-wobble',
     name: 'FM Wobble',
+    volume: -3,
     description: 'Unstable vibrating FM texture',
     category: 'fx',
     config: {
@@ -95,6 +102,7 @@ export const FM_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'fm-glass',
     name: 'Glass Marimba',
+    volume: -3.5,
     description: 'Bright glassy percussive tone',
     category: 'key',
     config: {
@@ -108,6 +116,7 @@ export const FM_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'fm-snarl-bass',
     name: 'Snarl Bass',
+    volume: -1.5,
     description: 'Aggressive growling FM bass',
     category: 'bass',
     config: {
@@ -121,6 +130,7 @@ export const FM_SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'fm-ethereal-pad',
     name: 'Ethereal Pad',
+    volume: -3.5,
     description: 'Slow evolving FM pad',
     category: 'pad',
     config: {

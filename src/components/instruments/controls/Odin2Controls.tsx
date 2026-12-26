@@ -5,17 +5,15 @@
  * engine's own ranges. Oscillator and filter type selectors are ValueTree properties, driven through the
  * 'setValueTreeProperty' command. Presets are the plugin's native .odin state, loaded through 'loadPreset'
  * (bundled picker and file import share one path, see engine/vstbridge/odin2Preset.ts).
- * Falls back to VSTBridgePanel while the synth is not loaded.
  */
 
 import React from 'react';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
-import { Loader } from 'lucide-react';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import type { VSTBridgeParam } from '@engine/vstbridge/synth-registry';
-import { VSTBridgePanel } from './VSTBridgePanel';
+import { BridgeLoadStatus } from './BridgeLoadStatus';
 import { PatchLoadButton } from './PatchLoadButton';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { groupPresets, presetGroupToSelectOptions } from '@lib/presets/presetGroups';
@@ -126,7 +124,7 @@ interface Odin2ControlsProps {
 }
 
 export const Odin2Controls: React.FC<Odin2ControlsProps> = ({ instrument, onChange }) => {
-  const { synthReady, paramByName, paramValues: values, selectors, setParam, setSelector, patchBusy, loadPatch } = usePatchKnobs(instrument, onChange);
+  const { synthReady, load, paramByName, paramValues: values, selectors, setParam, setSelector, patchBusy, loadPatch } = usePatchKnobs(instrument, onChange);
 
   const { accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#4a9eff');
 
@@ -142,17 +140,7 @@ export const Odin2Controls: React.FC<Odin2ControlsProps> = ({ instrument, onChan
   const handleImportFile = (bytes: Uint8Array, fileName: string) =>
     loadPatch(fileName, { [ODIN2_PATCH_PARAM_KEY]: bytesToBase64(bytes) }, 0);
 
-  if (!synthReady) {
-    return (
-      <div className="grid grid-cols-4 gap-2 p-2">
-        <div className="flex items-center justify-center gap-2 p-4 text-text-secondary">
-          <Loader size={16} className="animate-spin" />
-          <span className="text-sm">Loading Odin2...</span>
-        </div>
-        <VSTBridgePanel instrument={instrument} onChange={onChange} />
-      </div>
-    );
-  }
+  if (!synthReady) return <BridgeLoadStatus name="Odin2" load={load} />;
 
   const ctx: ControlsContext = { paramByName, values, setParam, knobColor };
   const section = (title: string, children: React.ReactNode, extra?: React.ReactNode) => (

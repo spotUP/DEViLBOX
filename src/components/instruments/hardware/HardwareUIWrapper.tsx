@@ -2,23 +2,31 @@
  * HardwareUIWrapper - Generic wrapper for hardware-accurate UIs
  *
  * Routes synth types to their appropriate hardware UI components.
- * Supports both dedicated hardware UIs (TB303, DX7, etc.) and
- * generic parameterized UIs (MAME Generic, Buzz Generic).
+ * Synths without one of their own have a single view, their normal controls, and no switch;
+ * for the MAME chips that is the chip panel (MAME_GENERIC_TYPES in MAMEGenericHardware.tsx).
  */
 
 import React from 'react';
+import { FaceplateTouchFrame } from '../mobile/FaceplateTouchFrame';
 import type { SynthType } from '@typedefs/instrument';
 import { deepGet, deepSet, flattenNumeric } from '../controls/configPath';
 import { TR707Hardware } from './TR707Hardware';
 import { TR808Hardware } from './TR808Hardware';
+import { TR909Hardware } from './TR909Hardware';
+import { SynareHardware } from './SynareHardware';
+import { SpeakAndSpellHardware } from './SpeakAndSpellHardware';
 import { TB303Hardware } from './TB303Hardware';
 import { MKS20Hardware } from './MKS20Hardware';
+import { RhodesHardware } from './RhodesHardware';
+import { WurlitzerHardware } from './WurlitzerHardware';
+import { SetBfreeHardware, TonewheelOrganHardware } from './HammondConsole';
+import { MinimoogHardware } from './MinimoogHardware';
+import { ESQ1Hardware } from './ESQ1Hardware';
+import { ZynAddSubFXHardware } from './ZynAddSubFXHardware';
 import { D50HardwarePanel } from './D50Hardware';
 import { CZ101Hardware } from './CZ101Hardware';
+import { CMIHardware } from './CMIHardware';
 import { VFXHardware } from './VFXHardware';
-import { MAMEGenericHardware } from './MAMEGenericHardware';
-import { BuzzGenericHardware } from './BuzzGenericHardware';
-import { VSTBridgeGenericHardware, isVSTBridgeType } from './VSTBridgeGenericHardware';
 
 import { FZHardware } from './FZHardware';
 import { PS1SPUHardware } from './PS1SPUHardware';
@@ -93,8 +101,12 @@ const DEDICATED_UI_MAP: Partial<Record<SynthType, React.ComponentType<HWComponen
   MAMETR707: TR707Hardware,
   // DrumMachine is not mapped: TR808Hardware's io-808 kit keys (kick_tone, ...) do not exist in DrumMachineConfig.
   TR808: TR808Hardware,         // Roland TR-808 (io-808 synth engine)
+  TR909: TR909Hardware,         // Roland TR-909: drawn panel, every knob of the engine, keys play the drums
+  Synare: SynareHardware,       // Star Instruments Synare 3: the pad plays, every knob of the engine around it
+  MAMETMS5220: SpeakAndSpellHardware, // Texas Instruments Speak & Spell: letter keys speak through the speech chip
 
   // Synthesizers - Classic
+  MAMECMI: CMIHardware,         // Fairlight CMI IIx (1982): the monitor with its light pen is the panel
   TB303: TB303Hardware,         // Roland TB-303 Bass Line (1981)
   CZ101: CZ101Hardware,         // Casio CZ-101 Phase Distortion (1984)
   DX7: DexedHardwareUI as unknown as React.ComponentType<HWComponentProps>,  // Yamaha DX7 FM Synthesis (1983)
@@ -104,9 +116,16 @@ const DEDICATED_UI_MAP: Partial<Record<SynthType, React.ComponentType<HWComponen
   Surge: SurgeHardwareUI as unknown as React.ComponentType<HWComponentProps>, // Surge XT Hybrid Synth — JUCE Surge XT UI
 
   // Synthesizers - MAME (dedicated)
+  RaffoSynth: MinimoogHardware, // Minimoog Model D clone (Raffo): drawn panel, all 32 engine parameters
   MAMERSA: MKS20Hardware,       // Roland MKS-20 SA piano module (1986): drawn rack panel, every chip parameter
+  MdaEPiano: RhodesHardware,    // Rhodes-style electric piano: drawn name rail, all 12 engine parameters
+  OpenWurli: WurlitzerHardware, // Wurlitzer 200A: drawn lid and controls, all 5 engine parameters
+  SetBfree: SetBfreeHardware,   // Hammond B-3 console: drawbars, tablets, rotary speaker
+  TonewheelOrgan: TonewheelOrganHardware, // the same console drawing with this engine's 17 parameters
+  ZynAddSubFX: ZynAddSubFXHardware, // drawn after its own interface (Zyn-Fusion): every engine parameter
   D50: D50HardwarePanel,        // Roland D-50 (1987): drawn panel after the owner's reference picture; the editor opens it over the whole config
   MAMEVFX: VFXHardware,         // Ensoniq VFX Wavetable (1989)
+  MAMEDOC: ESQ1Hardware,        // Ensoniq ESQ-1 (1986): drawn panel, every parameter of the ES5503 engine
 
   // MAME PCM / Samplers (dedicated hardware UIs)
 
@@ -152,67 +171,6 @@ const DEDICATED_UI_MAP: Partial<Record<SynthType, React.ComponentType<HWComponen
   OidosSynth: OidosHardware,
 };
 
-/**
- * MAME chip synths that use the MAMEGenericHardware (SDL2 WASM) module.
- * These all share the same parameterized C module with chip-specific
- * parameter metadata from chipParameters.ts.
- */
-const MAME_GENERIC_TYPES: SynthType[] = [
-  // Sound generators
-  'MAMEAstrocade',    // Bally Astrocade Custom I/O (1977)
-  'MAMESN76477',      // TI SN76477 Complex Sound Generator (1978)
-  'MAMEASC',          // Apple Sound Chip (1987)
-  'MAMEES5503',       // Ensoniq DOC 32-Voice Wavetable (1986)
-  'MAMEMSM5232',      // OKI MSM5232 8-Voice Organ
-  'MAMESNKWave',      // SNK Programmable Waveform
-  'MAMETMS36XX',      // TI TMS36XX Tone Matrix Organ
-  'MAMETIA',          // Atari 2600 TIA
-  'MAMEVASynth',      // Virtual Analog Modeling
-
-  // Speech synthesizers
-  'MAMEMEA8000',      // Philips MEA8000 LPC Speech
-  'MAMESP0250',       // GI SP0250 Digital LPC Speech
-  'MAMEVotrax',       // Votrax SC-01 Formant Speech
-
-  // Keyboard / Phase Distortion
-  'MAMEUPD931',       // NEC uPD931 Casio Keyboard Voice
-  'MAMEUPD933',       // NEC uPD933 CZ Phase Distortion
-
-  // FM synthesis
-  'MAMEYMOPQ',        // Yamaha YM3806 4-Op FM
-  'MAMEYMF271',       // Yamaha OPX 4-Op FM+PCM
-
-  // Curtis analog
-  'CEM3394',          // Curtis Electromusic Analog Voice
-
-  // PCM / ROM-based (minimal controls)
-  'MAMEICS2115',      // ICS WaveFront 32-Voice
-  'MAMEK054539',      // Konami K054539 PCM/ADPCM
-  'MAMEC352',         // Namco C352 32-Voice PCM
-  'MAMERF5C400',      // Ricoh RF5C400 32-Voice PCM
-  'SCSP',             // Sega Saturn SCSP
-  'MAMESWP30',        // Yamaha MU-2000 SWP30
-];
-
-/**
- * Buzzmachine synth types that use BuzzGenericHardware.
- */
-const BUZZ_GENERIC_TYPES: SynthType[] = [
-  'Buzzmachine',
-  'BuzzDTMF',
-  'BuzzFreqBomb',
-  'BuzzKick',
-  'BuzzKickXP',
-  'BuzzNoise',
-  'BuzzTrilok',
-  'Buzz4FM2F',
-  'BuzzDynamite6',
-  'BuzzM3',
-  'Buzz3o3',
-  'Buzz3o3DF',
-  'BuzzM4',
-];
-
 /** Synth types whose dedicated hardware UI includes a built-in keyboard or step sequencer,
  *  meaning the external TestKeyboard is redundant and should be hidden. */
 const SYNTHS_WITH_BUILTIN_INPUT = new Set<string>([
@@ -240,16 +198,13 @@ export function hardwareUIIsDefault(synthType: SynthType): boolean {
  */
 const HARDWARE_UI_AS_ALTERNATIVE: ReadonlySet<SynthType> = new Set<SynthType>([
   'TR808', 'VL1', 'TunefishSynth', 'MAMEVFX', 'V2', 'WaveSabreSynth', 'OidosSynth', 'D50',
+  'MAMETMS5220', // the editor alone has the text field, the vowel sequence, the sung presets and the ROM upload
 ]);
 
-/** Check if a synth type has any hardware UI (dedicated or generic) */
+/** True when a synth has a hardware UI of its own: only then is there a second view and the Hardware UI switch */
 // eslint-disable-next-line react-refresh/only-export-components
 export function hasHardwareUI(synthType: SynthType): boolean {
-  if (synthType in DEDICATED_UI_MAP) return true;
-  if (MAME_GENERIC_TYPES.includes(synthType)) return true;
-  if (BUZZ_GENERIC_TYPES.includes(synthType)) return true;
-  if (isVSTBridgeType(synthType)) return true;
-  return false;
+  return synthType in DEDICATED_UI_MAP;
 }
 
 /** Check if a synth's hardware UI has a built-in keyboard/step-sequencer */
@@ -267,14 +222,13 @@ export function getHardwareUI(synthType: SynthType): React.ComponentType<HWCompo
 /**
  * HardwareUIWrapper component — routes to the right hardware UI
  */
-export const HardwareUIWrapper: React.FC<HardwareUIWrapperProps> = ({
+const HardwareUIFaces: React.FC<HardwareUIWrapperProps> = ({
   synthType,
   parameters,
   onParamChange,
   onTextParamChange,
   instrumentId,
 }) => {
-  /* Check dedicated UIs first */
   const DedicatedComponent = DEDICATED_UI_MAP[synthType];
   if (DedicatedComponent) {
     return (
@@ -287,39 +241,6 @@ export const HardwareUIWrapper: React.FC<HardwareUIWrapperProps> = ({
     );
   }
 
-  /* MAME Generic Hardware UI */
-  if (MAME_GENERIC_TYPES.includes(synthType)) {
-    return (
-      <MAMEGenericHardware
-        synthType={synthType}
-        parameters={parameters}
-        onParamChange={onParamChange}
-      />
-    );
-  }
-
-  /* Buzz Generic Hardware UI */
-  if (BUZZ_GENERIC_TYPES.includes(synthType)) {
-    return (
-      <BuzzGenericHardware
-        synthType={synthType}
-        parameters={parameters}
-        onParamChange={onParamChange}
-      />
-    );
-  }
-
-  /* VSTBridge Generic Hardware UI */
-  if (isVSTBridgeType(synthType)) {
-    return (
-      <VSTBridgeGenericHardware
-        synthType={synthType}
-        parameters={parameters}
-        onParamChange={onParamChange}
-      />
-    );
-  }
-
   /* No hardware UI available */
   return (
     <div className="p-8 text-center text-text-muted">
@@ -328,6 +249,11 @@ export const HardwareUIWrapper: React.FC<HardwareUIWrapperProps> = ({
     </div>
   );
 };
+
+/** The faceplate, scaled to the width with zoom and pan on a phone or tablet (FaceplateTouchFrame). */
+export const HardwareUIWrapper: React.FC<HardwareUIWrapperProps> = (props) => (
+  <FaceplateTouchFrame><HardwareUIFaces {...props} /></FaceplateTouchFrame>
+);
 
 interface ConfigHardwareUIProps {
   synthType: SynthType;

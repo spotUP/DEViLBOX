@@ -12,7 +12,6 @@ import { useInstrumentStore } from '@stores/useInstrumentStore';
 import type { InstrumentConfig, TB303Config } from '@typedefs/instrument';
 import { DEFAULT_TB303 } from '@typedefs/instrument';
 import { TB303Controls } from '../controls/TB303Controls';
-import { applyTB303Preset } from '../controls/applyTB303Preset';
 
 interface TB303HardwareProps {
   /** Unused: the DB303 engine reads `instrument.tb303`, not the flat parameter map. */
@@ -34,10 +33,6 @@ export const TB303Hardware: React.FC<TB303HardwareProps> = ({ instrumentId }) =>
   const onChange = useCallback((updates: Partial<TB303Config>) => {
     change({ tb303: { ...(stored(instrumentId)?.tb303 ?? DEFAULT_TB303), ...updates } });
   }, [change, instrumentId]);
-  const onPresetLoad = useCallback((preset: Partial<TB303Config>) => {
-    const instrument = stored(instrumentId);
-    if (instrument) void applyTB303Preset(instrument, preset as Record<string, unknown>, change);
-  }, [change, instrumentId]);
 
   if (instrumentId === undefined || synthType === undefined) {
     return <div className="p-8 text-center text-[11px] text-text-muted">No instrument is bound to this panel.</div>;
@@ -46,7 +41,6 @@ export const TB303Hardware: React.FC<TB303HardwareProps> = ({ instrumentId }) =>
     <TB303Controls
       config={config ?? DEFAULT_TB303}
       onChange={onChange}
-      onPresetLoad={onPresetLoad}
       showFilterCurve={false}
       showHeader={false}
       isJC303={true}

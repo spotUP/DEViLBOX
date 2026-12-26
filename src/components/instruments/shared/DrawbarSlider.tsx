@@ -12,10 +12,12 @@ interface DrawbarSliderProps {
   onChange: (value: number) => void;
   /** Color for the value display text (default: inherits color) */
   accentColor?: string;
+  /** Full name: makes the bar a keyboard-usable slider (arrows, Home, End) that a screen reader can name. */
+  name?: string;
 }
 
 export const DrawbarSlider: React.FC<DrawbarSliderProps> = React.memo(({
-  label, value, color, onChange, accentColor,
+  label, value, color, onChange, accentColor, name,
 }) => {
   const sliderRef = useRef<HTMLDivElement>(null);
   const isDraggingRef = useRef(false);
@@ -42,6 +44,13 @@ export const DrawbarSlider: React.FC<DrawbarSliderProps> = React.memo(({
     isDraggingRef.current = false;
   }, []);
 
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    const next = e.key === 'ArrowUp' ? value + 1 : e.key === 'ArrowDown' ? value - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? 8 : null;
+    if (next === null) return;
+    e.preventDefault();
+    onChange(Math.max(0, Math.min(8, Math.round(next))));
+  };
+
   const fillPct = (value / 8) * 100;
 
   return (
@@ -56,6 +65,7 @@ export const DrawbarSlider: React.FC<DrawbarSliderProps> = React.memo(({
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
+        {...(name ? { role: 'slider', tabIndex: 0, 'aria-label': name, 'aria-valuemin': 0, 'aria-valuemax': 8, 'aria-valuenow': Math.round(value), onKeyDown: handleKeyDown } : {})}
       >
         <div
           className="absolute bottom-0 left-0 right-0 rounded-b transition-all duration-75"

@@ -10,6 +10,7 @@
 import * as Tone from 'tone';
 import { SynthRegistry } from '../SynthRegistry';
 import type { SynthDescriptor } from '../SynthDescriptor';
+import type { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
 import { DubSirenSynth } from '../../dub/DubSirenSynth';
 import { SpaceLaserSynth } from '../../SpaceLaserSynth';
 import { V2Synth } from '../../v2/V2Synth';
@@ -83,8 +84,8 @@ const speechAndSpecialDescs: SynthDescriptor[] = [
       const synth = new V2Synth(config.v2 || undefined);
       return synth as unknown as Tone.ToneAudioNode;
     },
-    onTriggerRelease: (synth, _note, time) => {
-      (synth as any).triggerRelease(time);
+    onTriggerRelease: (synth, note, time) => {
+      (synth as any).triggerRelease(note ?? time, time);
       return true;
     },
   },
@@ -100,10 +101,6 @@ const speechAndSpecialDescs: SynthDescriptor[] = [
       const synth = new V2SpeechSynth(config.v2Speech || undefined);
       return synth as unknown as Tone.ToneAudioNode;
     },
-    onTriggerRelease: (synth, _note, time) => {
-      (synth as any).triggerRelease(time);
-      return true;
-    },
   },
   {
     id: 'Sam',
@@ -116,10 +113,6 @@ const speechAndSpecialDescs: SynthDescriptor[] = [
     create: (config) => {
       const synth = new SAMSynth(config.sam || DEFAULT_SAM);
       return synth as unknown as Tone.ToneAudioNode;
-    },
-    onTriggerRelease: (synth, _note, time) => {
-      (synth as any).triggerRelease(time);
-      return true;
     },
   },
   {
@@ -206,8 +199,8 @@ const juceWasmDescs: SynthDescriptor[] = [
       applyChipParameters(synth, config);
       return synth as unknown as Tone.ToneAudioNode;
     },
-    onTriggerRelease: (synth, _note, time) => {
-      (synth as any).triggerRelease(time);
+    onTriggerRelease: (synth, note, time) => {
+      (synth as unknown as MAMEBaseSynth).releaseNote(note, time);
       return true;
     },
   },
@@ -224,8 +217,8 @@ const juceWasmDescs: SynthDescriptor[] = [
       applyChipParameters(synth, config);
       return synth as unknown as Tone.ToneAudioNode;
     },
-    onTriggerRelease: (synth, _note, time) => {
-      (synth as any).triggerRelease(time);
+    onTriggerRelease: (synth, note, time) => {
+      (synth as unknown as MAMEBaseSynth).releaseNote(note, time);
       return true;
     },
   },
@@ -300,7 +293,7 @@ const mameComplexDescs: SynthDescriptor[] = [
       for (const [key, value] of Object.entries(config.parameters ?? {})) if (typeof value === 'number') synth.setParam(key, value);
       return synth as unknown as Tone.ToneAudioNode;
     },
-    onTriggerRelease: (synth, _note, time) => { (synth as any).triggerRelease(time); return true; },
+    onTriggerRelease: (synth, note, time) => { (synth as unknown as MAMEBaseSynth).releaseNote(note, time); return true; },
   },
   {
     id: 'MAMERSA',
@@ -360,7 +353,7 @@ const specialDescs: SynthDescriptor[] = [
     name: 'Wavetable',
     category: 'native',
     loadMode: 'lazy',
-    volumeOffsetDb: 5,
+    volumeOffsetDb: 0,
     // createWavetable deep-merges config.wavetable over DEFAULT_WAVETABLE; the
     // whole InstrumentConfig has no unison/filter blocks and crashed the voices.
     create: (config) => createWavetable(config),

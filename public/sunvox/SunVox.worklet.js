@@ -244,7 +244,7 @@ class SunVoxProcessor extends AudioWorkletProcessor {
         try {
           const rv = this.svlib._sv_open_slot(slot);
           if (rv === 0) {
-            this.handles[slot] = { active: true };
+            this.handles[slot] = { active: true, keys: [] };
             this.port.postMessage({ type: 'handle', handle: slot });
           } else {
             this.port.postMessage({ type: 'error', message: `sv_open_slot(${slot}) returned ${rv}` });
@@ -849,11 +849,23 @@ class SunVoxProcessor extends AudioWorkletProcessor {
   applyNoteEvent(ev) {
     const m = this.svlib;
     if (!m) return;
+    // A SunVox track plays one note at a time, so every held key has its own: keys[track] = { moduleId, note }
+    const keys = this.handles[ev.handle]?.keys ?? [];
+    const isKey = (key) => key && key.moduleId === ev.moduleId && (ev.note === undefined || key.note === ev.note);
     if (ev.type === 'noteOn') {
+      let track = keys.findIndex(isKey);
+      if (track < 0) track = keys.findIndex((key) => !key);
+      if (track < 0) track = keys.length < 32 ? keys.length : 0; // the library has 32 tracks
+      keys[track] = { moduleId: ev.moduleId, note: ev.note };
       // SunVox send_event: note (1-based), vel (1-129), module (1-based, 0=none)
-      m._sv_send_event(ev.handle, 0, ev.note, ev.vel, ev.moduleId + 1, 0, 0);
-    } else {
-      m._sv_send_event(ev.handle, 0, NOTECMD_NOTE_OFF, 0, ev.moduleId + 1, 0, 0);
+      m._sv_send_event(ev.handle, track, ev.note, ev.vel, ev.moduleId + 1, 0, 0);
+      return;
+    }
+    const tracks = [...keys.keys()].filter((track) => isKey(keys[track]));
+    if (tracks.length === 0 && ev.note === undefined) tracks.push(0);
+    for (const track of tracks) {
+      keys[track] = null;
+      m._sv_send_event(ev.handle, track, NOTECMD_NOTE_OFF, 0, ev.moduleId + 1, 0, 0);
     }
   }
 

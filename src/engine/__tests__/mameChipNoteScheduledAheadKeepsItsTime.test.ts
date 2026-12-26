@@ -93,7 +93,7 @@ function wired(c: Case) {
   const synth = Object.create(c.Synth.prototype);
   Object.assign(synth, {
     _disposed: false, _isReady: true, workletNode: { port: { postMessage: deliver } },
-    currentNote: 60, noteOnTime: 0, noteStartAudioTime: 0, isNoteOn: false, macros: new Map(), opMacros: [], _pendingCalls: [],
+    currentNote: 60, noteOnTime: 0, noteStartAudioTime: 0, heldNotes: new Map(), isNoteOn: false, macros: new Map(), opMacros: [], _pendingCalls: [],
     effectRouter: { resetChannel: () => {} }, capabilities: { numOperators: 0 }, channelIndex: 0,
   });
   return { proc, keyed, synth, deliver, chipCalls };

@@ -365,6 +365,11 @@ export class PinkTromboneSynth implements DevilboxSynth {
     }
   }
 
+  public releaseNote(note: string | number, time?: number): void {
+    const midi = typeof note === 'string' ? noteToMidi(note) : note;
+    this.whenStarted(() => this._workletNode?.port.postMessage({ type: 'noteOff', note: midi, time }));
+  }
+
   public triggerRelease(time?: number): void {
     // Engine calls triggerRelease(time) with no note — release all voices
     this.whenStarted(() => this._workletNode?.port.postMessage({ type: 'allNotesOff', time }));

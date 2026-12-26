@@ -4,11 +4,12 @@
  * through @stores/instrumentModulators; this file holds no copy of the data.
  */
 import React, { useEffect, useRef } from 'react';
-import { X } from 'lucide-react';
+import { ChevronDown, ChevronRight, X } from 'lucide-react';
 import { Button } from '@components/ui/Button';
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { useUIStore } from '@stores/useUIStore';
 import { modulationTargets, useInstrumentModulators } from '@hooks/useInstrumentModulators';
 import {
   addModulator, removeModulationRoute, removeModulator, renameModulationSource, setMacroValue, setModulationRoute, updateModulator,
@@ -132,7 +133,7 @@ const SourceCard: React.FC<SourceCardProps> = ({ instrumentId, source, routes, a
   const stopAssigning = useModulationAssign((s) => s.stopAssigning);
   return (
     <div data-source={source.id} className={`max-w-full p-2 flex gap-2 rounded border bg-dark-bgSecondary ${source.kind === 'macro' ? 'flex-1 min-w-[220px]' : `${source.kind === 'steps' ? 'w-[468px]' : 'w-[360px]'} flex-col`} ${assigning ? 'border-accent-primary' : 'border-dark-border'}`}>
-      {/* A macro's one knob stands beside its name and connections: the panel is always open and must stay low. */}
+      {/* A macro's one knob stands beside its name and connections: the panel must stay low. */}
       {source.kind === 'macro' && <SourceControls instrumentId={instrumentId} source={source} />}
       <div className="flex-1 min-w-0 flex flex-col gap-2">
       <div className="flex items-center gap-1">
@@ -174,6 +175,8 @@ export const ModulationPanel: React.FC<ModulationPanelProps> = ({ instrumentId }
   const shown = useModulationAssign((s) => s.shown);
   const stopAssigning = useModulationAssign((s) => s.stopAssigning);
   const assign = useModulationAssign((s) => s.assign);
+  const open = useUIStore((s) => s.modulationPanelOpen);
+  const setOpen = useUIStore((s) => s.setModulationPanelOpen);
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
     // The editor also opens in a window of its own; the keys arrive there.
@@ -210,7 +213,14 @@ export const ModulationPanel: React.FC<ModulationPanelProps> = ({ instrumentId }
   return (
     <section ref={section} aria-label="Macros and modulators" className="p-2 flex flex-col gap-2 rounded border border-dark-border bg-dark-bg">
       <div className="sticky top-0 z-10 bg-dark-bg flex flex-wrap items-center gap-2">
-        <h3 className="text-[11px] font-medium text-text-primary">Macros and modulators</h3>
+        <h3>
+          <Button size="sm" variant="ghost" className="font-normal" aria-expanded={open} icon={open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            title={open ? 'Fold macros and modulators' : 'Unfold macros and modulators'}
+            onClick={() => { if (open && assigningId !== null) stopAssigning(); setOpen(!open); }}>Macros and modulators</Button>
+        </h3>
+        {/* Folded, a knob that moves by itself still has its reason on the page. */}
+        {!open && routes.length > 0 && <span className="text-[11px] text-text-secondary">{`${routes.length} ${routes.length === 1 ? 'knob' : 'knobs'} connected`}</span>}
+        {open && <>
         {/* Wide enough to stand on a line of its own in a narrow editor, never squeezed beside the buttons. */}
         <span className="flex-1 basis-72 min-w-0 flex" role="status">
           {/* The next step while assigning is the one sentence that must not be missed: larger, on a filled bar. */}
@@ -226,8 +236,9 @@ export const ModulationPanel: React.FC<ModulationPanelProps> = ({ instrumentId }
           <Button key={kind} size="sm" className="font-normal" title={`${label}, then click the knob it should move`}
             onClick={() => { const id = addModulator(instrumentId, kind); if (id) assign(instrumentId, id); }}>{label}</Button>
         ))}
+        </>}
       </div>
-      {offScreen.length > 0 && (
+      {open && offScreen.length > 0 && (
         <div className="flex flex-col gap-1">
           <div className="text-[10px] text-text-secondary">{`More knobs ${assigning?.name} can move`}</div>
           {/* A big synth lists a hundred knobs: the list scrolls in itself, so the cards and the editor stay in reach. */}
@@ -243,7 +254,7 @@ export const ModulationPanel: React.FC<ModulationPanelProps> = ({ instrumentId }
         </div>
       )}
       {/* Macros in one row, modulators in the next: a tall modulator must not stretch the low macro cards. */}
-      {[sources.filter((s) => s.kind === 'macro'), sources.filter((s) => s.kind !== 'macro')].map((row, i) => row.length > 0 && (
+      {open && [sources.filter((s) => s.kind === 'macro'), sources.filter((s) => s.kind !== 'macro')].map((row, i) => row.length > 0 && (
         <div key={i} className="flex flex-wrap gap-2">
           {row.map((source) => (
             <SourceCard key={source.id} instrumentId={instrumentId} source={source} assigning={source.id === assigningId}

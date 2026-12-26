@@ -139,6 +139,7 @@ describe('the octave below C-0', () => {
     for (const format of ['mod', 'xm', 'it', 's3m'] as const) {
       await expect(exportWithOpenMPT([pattern([-12, 13, -1, 0])], [], [0], { format, moduleName: 'x' })).rejects.toThrow(/has no notes below C-0, and this song has 2 notes/);
     }
+    expect(lowOctaveExportRefusal([pattern([-15, 1, 0, 0])], 'MOD'), 'a note below c_1 is not dropped silently').toMatch(/1 note /);
     expect(lowOctaveExportRefusal([pattern([1, 96, 97, 0])], 'MOD'), 'a song inside C-0..B-7 is not refused').toBeNull();
   });
 });

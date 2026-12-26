@@ -767,6 +767,15 @@ export const RAFFOSYNTH_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'raffo.range1', name: 'Osc2 Range', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 1, max: 6, defaultValue: 3, page: 2, index: 5, isAutomatable: true },
   { id: 'raffo.range2', name: 'Osc3 Range', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 1, max: 6, defaultValue: 3, page: 2, index: 6, isAutomatable: true },
   { id: 'raffo.range3', name: 'Osc4 Range', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 1, max: 6, defaultValue: 3, page: 2, index: 7, isAutomatable: true },
+  // Page 3: Oscillator tuning and switches (the rest of the engine's 32 parameters)
+  { id: 'raffo.tuning0', name: 'Osc1 Tune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 0, isAutomatable: true },
+  { id: 'raffo.tuning1', name: 'Osc2 Tune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 1, isAutomatable: true },
+  { id: 'raffo.tuning2', name: 'Osc3 Tune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 2, isAutomatable: true },
+  { id: 'raffo.tuning3', name: 'Osc4 Tune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 3, isAutomatable: true },
+  { id: 'raffo.oscButton0', name: 'Osc1 On', section: NKSSection.SYNTHESIS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 1, page: 3, index: 4, isAutomatable: true },
+  { id: 'raffo.oscButton1', name: 'Osc2 On', section: NKSSection.SYNTHESIS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 1, page: 3, index: 5, isAutomatable: true },
+  { id: 'raffo.oscButton2', name: 'Osc3 On', section: NKSSection.SYNTHESIS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 1, page: 3, index: 6, isAutomatable: true },
+  { id: 'raffo.oscButton3', name: 'Osc4 On', section: NKSSection.SYNTHESIS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 0, page: 3, index: 7, isAutomatable: true },
 ];
 
 // ============================================================================
@@ -874,6 +883,54 @@ export const SETBFREE_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'setBfree.overdriveCharacter', name: 'OD Character', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, page: 2, index: 2, isAutomatable: true },
   { id: 'setBfree.reverbMix', name: 'Reverb', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, page: 2, index: 3, isAutomatable: true },
 ];
+
+/**
+ * The rest of the console (owner 2026-12-26: every control of the drawn Hammond panel has a MIDI route). Each is stored
+ * through the setBfree layout control of the same key, in that control's range (parameterRouter routeOf), so the
+ * 0-1 range here is the knob turn only. Four free places of page 2, then pages 3-6.
+ */
+const SETBFREE_MORE_KNOBS: Array<[key: string, name: string]> = [
+  ['lower16', "Lower 16'"],
+  ['lower513', "Lower 5 1/3'"],
+  ['lower8', "Lower 8'"],
+  ['lower4', "Lower 4'"],
+  ['lower223', "Lower 2 2/3'"],
+  ['lower2', "Lower 2'"],
+  ['lower135', "Lower 1 3/5'"],
+  ['lower113', "Lower 1 1/3'"],
+  ['lower1', "Lower 1'"],
+  ['pedal16', "Pedal 16'"],
+  ['pedal513', "Pedal 5 1/3'"],
+  ['pedal8', "Pedal 8'"],
+  ['pedal4', "Pedal 4'"],
+  ['pedal223', "Pedal 2 2/3'"],
+  ['pedal2', "Pedal 2'"],
+  ['pedal135', "Pedal 1 3/5'"],
+  ['pedal113', "Pedal 1 1/3'"],
+  ['pedal1', "Pedal 1'"],
+  ['percGain', "Perc Gain"],
+  ['vibratoUpper', "Vib Upper"],
+  ['vibratoLower', "Vib Lower"],
+  ['vibratoFreq', "Vib Freq"],
+  ['leslieBrake', "Leslie Brake"],
+  ['hornSlowRpm', "Horn Slow"],
+  ['hornFastRpm', "Horn Fast"],
+  ['hornAccel', "Horn Accel"],
+  ['drumSlowRpm', "Drum Slow"],
+  ['drumFastRpm', "Drum Fast"],
+  ['drumAccel', "Drum Accel"],
+  ['overdriveInputGain', "OD Input"],
+  ['overdriveOutputGain', "OD Output"],
+  ['overdriveFeedback', "OD Feedback"],
+  ['keyClickLevel', "Click Level"],
+  ['outputLevel', "Output"],
+  ['swellPedal', "Swell"],
+  ['manual', "Manual"],
+];
+SETBFREE_NKS_PARAMETERS.push(...SETBFREE_MORE_KNOBS.map(([key, name], i): NKSParameter => ({
+  id: `setBfree.${key}`, name, section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0,
+  page: 2 + Math.floor((i + 4) / 8), index: (i + 4) % 8, isAutomatable: true,
+})));
 
 // ============================================================================
 // ZYNADDSUBFX (ADD/SUB/PAD mega-synth, Ported Zynthian)

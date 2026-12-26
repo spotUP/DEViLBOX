@@ -174,6 +174,18 @@ export class SunVoxSynth implements DevilboxSynth {
     });
   }
 
+  releaseNote(note: string | number, time?: number): void {
+    if (this._disposed) return;
+    if (this._noVoiceYet()) {
+      afterVoiceSetup(this._loadPromise, () => !this._noVoiceYet(), () => this.releaseNote(note, time));
+    } else if (this._moduleId < 0) {
+      this.triggerRelease(note, time);
+    } else {
+      const key = sunVoxNoteForKey(typeof note === 'string' ? noteToMidi(note) : note);
+      this.engine.sendMessage({ type: 'noteOff', handle: this._handle, moduleId: this._moduleId, note: key, time });
+    }
+  }
+
   releaseAll(): void {
     // Rows already sent ahead for this module must not key after the panic
     if (!this._disposed && this._handle >= 0 && this._moduleId >= 0) {

@@ -412,11 +412,11 @@ export class TMS5220Synth extends MAMEBaseSynth {
     if (this._singMode) this.post({ type: 'setParameter', paramId: TMS5220Param.SPEECH_PITCH_OFFSET, value: Math.round((freqToMidi(freq) - 60) * 0.5) });
   }
 
-  protected writeKeyOff(): void {
+  protected writeKeyOff(_time: number | undefined, note: number): void {
     if (!this.workletNode || this._disposed) return;
     if (this._heldNotes.size === 0) return;
-    // Release ends the sustained vowel (any key up ends it — the base synth
-    // does not pass the note number here).
+    // One voice for all keys: the newest key ends the sustained vowel
+    if (note !== this.currentNote) return;
     this._heldNotes.clear();
     if (this._sustainTimer !== null) {
       clearTimeout(this._sustainTimer);

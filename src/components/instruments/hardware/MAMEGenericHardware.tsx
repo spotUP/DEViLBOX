@@ -2,16 +2,59 @@
  * MAMEGenericHardware — Pure React hardware UI for any MAME chip synth
  *
  * Reads ChipParameterDef[] from chipParameters.ts and renders grouped
- * knobs, toggles, and selects using HWKnob / HWSectionLabel.
+ * knobs (the project's Knob), toggles and option buttons. The panel spans
+ * the editor's two columns, so it is as wide as the editor.
  *
  * Replaces the SDL2/WASM canvas approach — no WASM dependency.
  * Covers 25+ MAME chip types with a consistent dark hardware aesthetic.
  */
 
-import React, { useRef, useEffect, useMemo } from 'react';
+import React, { useRef, useEffect } from 'react';
 import { getChipSynthDef, type ChipParameterDef } from '@/constants/chipParameters';
 import type { SynthType } from '@typedefs/instrument';
-import { HWKnob, HWSectionLabel } from './MAMESharedKnob';
+import { Knob } from '@components/controls/Knob';
+
+/**
+ * Chips without a drawn front panel: this panel is their one view (ChipSynthControls puts it
+ * in the editor and in the strip), so they have no Hardware UI switch.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export const MAME_GENERIC_TYPES: SynthType[] = [
+  // Sound generators
+  'MAMEAstrocade',    // Bally Astrocade Custom I/O (1977)
+  'MAMESN76477',      // TI SN76477 Complex Sound Generator (1978)
+  'MAMEASC',          // Apple Sound Chip (1987)
+  'MAMEES5503',       // Ensoniq DOC 32-Voice Wavetable (1986)
+  'MAMEMSM5232',      // OKI MSM5232 8-Voice Organ
+  'MAMESNKWave',      // SNK Programmable Waveform
+  'MAMETMS36XX',      // TI TMS36XX Tone Matrix Organ
+  'MAMETIA',          // Atari 2600 TIA
+  'MAMEVASynth',      // Virtual Analog Modeling
+
+  // Speech synthesizers
+  'MAMEMEA8000',      // Philips MEA8000 LPC Speech
+  'MAMESP0250',       // GI SP0250 Digital LPC Speech
+  'MAMEVotrax',       // Votrax SC-01 Formant Speech
+
+  // Keyboard / Phase Distortion
+  'MAMEUPD931',       // NEC uPD931 Casio Keyboard Voice
+  'MAMEUPD933',       // NEC uPD933 CZ Phase Distortion
+
+  // FM synthesis
+  'MAMEYMOPQ',        // Yamaha YM3806 4-Op FM
+  'MAMEYMF271',       // Yamaha OPX 4-Op FM+PCM
+
+  // Curtis analog
+  'CEM3394',          // Curtis Electromusic Analog Voice
+
+  // PCM / ROM-based (minimal controls)
+  'MAMEICS2115',      // ICS WaveFront 32-Voice
+  'MAMEK054539',      // Konami K054539 PCM/ADPCM
+  'MAMEC352',         // Namco C352 32-Voice PCM
+  'MAMERF5C400',      // Ricoh RF5C400 32-Voice PCM
+  'SCSP',             // Sega Saturn SCSP
+  'MAMESWP30',        // Yamaha MU-2000 SWP30
+];
 
 interface MAMEGenericHardwareProps {
   synthType: SynthType;
@@ -28,7 +71,9 @@ function makeFormatDisplay(p: ChipParameterDef): (v: number) => string {
   if (fmt === 'hz')      return (v) => `${v < 100 ? v.toFixed(1) : Math.round(v)} Hz`;
   if (fmt === 'db')      return (v) => `${Math.round(v)} dB`;
   if (fmt === 'seconds') return (v) => v >= 1 ? `${v.toFixed(2)}s` : `${(v * 1000).toFixed(v > 0 && v < 0.01 ? 1 : 0)}ms`;
-  // Default: int for large ranges, percent for 0-1
+  if (p.options)         return (v) => p.options?.find((o) => o.value === Math.round(v))?.label ?? `${Math.round(v)}`;
+  // Default: int for large ranges, percent for 0-1; a fine step keeps its decimals
+  if ((p.max ?? 1) > 1 && (p.step ?? 1) < 1) return (v) => v.toFixed(2);
   return (p.max ?? 1) > 1
     ? (v) => `${Math.round(v)}`
     : (v) => `${Math.round(v * 100)}%`;
@@ -39,51 +84,56 @@ function makeFormatDisplay(p: ChipParameterDef): (v: number) => string {
 interface ParamRendererProps {
   p: ChipParameterDef;
   value: number;
-  color: string;
+  color?: string;
   onChange: (key: string, value: number) => void;
 }
 
+const BUTTON_ON = 'bg-accent-primary text-text-inverse border-accent-primary';
+const BUTTON_OFF = 'bg-dark-bgTertiary text-text-secondary border-dark-borderLight hover:bg-dark-bgHover';
+
+/* Fixed cell width: a long label or a changing value never moves the neighbours */
 const KnobParam: React.FC<ParamRendererProps> = ({ p, value, color, onChange }) => (
-  <HWKnob
-    label={p.label}
-    value={value}
-    min={p.min ?? 0}
-    max={p.max ?? 1}
-    step={p.step}
-    logarithmic={p.logarithmic}
-    onChange={(v: number) => onChange(p.key, v)}
-    color={color}
-    size="sm"
-    formatDisplay={makeFormatDisplay(p)}
-  />
+  <div data-chip-param={p.key} className="flex justify-center w-24">
+    <Knob
+      label={p.label}
+      modulationLane={`parameters.${p.key}`}
+      value={value}
+      min={p.min ?? 0}
+      max={p.max ?? 1}
+      step={p.step}
+      defaultValue={p.default}
+      logarithmic={p.logarithmic}
+      bipolar={p.bipolar}
+      onChange={(v: number) => onChange(p.key, v)}
+      color={color}
+      size="md"
+      formatValue={makeFormatDisplay(p)}
+    />
+  </div>
 );
 
 const ToggleParam: React.FC<ParamRendererProps> = ({ p, value, onChange }) => {
   const active = value > 0.5;
   return (
-    <div className="flex flex-col items-center gap-1">
-      <button
-        onClick={() => onChange(p.key, active ? 0 : 1)}
-        aria-pressed={active}
-        data-ui="button"
-        className={`rounded border font-mono transition-all ${active ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgTertiary text-text-muted border-dark-borderLight'}`}
-        style={{ width: 56, height: 22, fontSize: 8 }}
-      >
-        {p.label}
-      </button>
-    </div>
+    <button
+      data-chip-param={p.key}
+      onClick={() => onChange(p.key, active ? 0 : 1)}
+      aria-pressed={active}
+      data-ui="button"
+      className={`rounded border text-[11px] font-normal whitespace-nowrap min-w-24 h-8 px-3 ${active ? BUTTON_ON : BUTTON_OFF}`}
+    >
+      {p.label}
+    </button>
   );
 };
 
 const SelectParam: React.FC<ParamRendererProps> = ({ p, value, color, onChange }) => {
   const opts = p.options;
   if (opts && opts.length > 0) {
-    // Render as option buttons
+    // Option buttons, all as wide as the widest label
     return (
-      <div className="flex flex-col items-start gap-0.5">
-        <div className="text-[7px] uppercase tracking-wider mb-1 text-text-muted">
-          {p.label}
-        </div>
+      <div data-chip-param={p.key} className="flex flex-col items-stretch gap-1 min-w-32">
+        <div className="text-[10px] text-text-muted">{p.label}</div>
         {opts.map((opt) => {
           const active = Math.abs(value - opt.value) < 0.01;
           return (
@@ -92,8 +142,7 @@ const SelectParam: React.FC<ParamRendererProps> = ({ p, value, color, onChange }
               onClick={() => onChange(p.key, opt.value)}
               aria-pressed={active}
               data-ui="button"
-              className={`rounded border font-mono transition-all text-left ${active ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgTertiary text-text-muted border-dark-borderLight'}`}
-              style={{ width: 72, height: 18, fontSize: 7, paddingLeft: 4 }}
+              className={`rounded border text-[11px] font-normal text-left whitespace-nowrap h-7 px-2 ${active ? BUTTON_ON : BUTTON_OFF}`}
             >
               {opt.label}
             </button>
@@ -114,7 +163,7 @@ export const MAMEGenericHardware: React.FC<MAMEGenericHardwareProps> = ({
   parameters,
   onParamChange,
 }) => {
-  const def = useMemo(() => getChipSynthDef(synthType), [synthType]);
+  const def = getChipSynthDef(synthType);
   const onChangeRef = useRef(onParamChange);
   useEffect(() => { onChangeRef.current = onParamChange; }, [onParamChange]);
 
@@ -128,111 +177,41 @@ export const MAMEGenericHardware: React.FC<MAMEGenericHardwareProps> = ({
     );
   }
 
-  const color = def.color || 'var(--color-accent)';
-
   // Group parameters
-  const paramsByGroup = useMemo(() => {
-    const groups = new Map<string, ChipParameterDef[]>();
-    for (const p of def.parameters) {
-      if (p.type === 'text' || p.type === 'vowelEditor') continue;
-      const g = p.group || 'General';
-      if (!groups.has(g)) groups.set(g, []);
-      groups.get(g)!.push(p);
-    }
-    return groups;
-  }, [def]);
+  const paramsByGroup = new Map<string, ChipParameterDef[]>();
+  const operators = Array.from({ length: def.operatorCount ?? 0 }, (_, i) =>
+    (def.operatorParams ?? []).map((p) => ({ ...p, key: `op${i + 1}_${p.key}`, group: `Operator ${i + 1}` }))).flat();
+  for (const p of [...def.parameters, ...operators]) {
+    // Speech text and the vowel editor stand beside this panel (ChipSynthControls)
+    if (p.type === 'text' || p.type === 'vowelEditor') continue;
+    const g = p.group || 'General';
+    paramsByGroup.set(g, [...(paramsByGroup.get(g) ?? []), p]);
+  }
 
   return (
-    <div
-      className="rounded-lg overflow-hidden shadow-2xl select-none"
-      style={{
-        background: 'linear-gradient(180deg, var(--color-bg-tertiary) 0%, var(--color-bg) 100%)',
-        border: '2px solid var(--color-border)',
-      }}
-    >
-      {/* Header */}
-      <div
-        className="px-5 py-3 border-b border-dark-border"
-        style={{ background: 'linear-gradient(90deg, var(--color-bg-tertiary) 0%, var(--color-bg-hover) 50%, var(--color-bg-tertiary) 100%)' }}
-      >
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="text-text-muted" style={{ fontSize: 7, letterSpacing: '0.3em', textTransform: 'uppercase' }}>
-              MAME CHIP EMULATION
-            </div>
-            <div style={{ color: 'var(--color-text)', fontSize: 18, fontWeight: 900, letterSpacing: '0.05em' }}>
-              {def.name}
-            </div>
-            <div className="text-text-muted" style={{ fontSize: 7, letterSpacing: '0.1em' }}>
-              {def.subtitle}
-            </div>
-          </div>
-          {/* Accent badge */}
-          <div
-            className="rounded px-2 py-1 font-mono"
-            style={{ background: `color-mix(in srgb, ${color} 9%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 25%, transparent)` }}
-          >
-            <div style={{ color, fontSize: 9, fontWeight: 700, letterSpacing: '0.1em' }}>
-              {def.synthType}
-            </div>
-          </div>
+    // [column-span:all]: the editor flows its content in two columns; without it the panel got half the width
+    <div data-chip-panel={synthType} className="[column-span:all] w-full rounded-lg border border-dark-border bg-dark-bgSecondary select-none">
+      <div className="flex items-center justify-between gap-4 px-5 py-3 border-b border-dark-border bg-dark-bgTertiary rounded-t-lg">
+        <div>
+          <div className="text-sm font-medium text-text-primary">{def.name}</div>
+          <div className="text-[11px] text-text-muted">{def.subtitle}</div>
         </div>
+        <div className="text-[10px] text-text-muted">MAME chip emulation</div>
       </div>
 
-      {/* Parameter groups */}
-      <div className="p-4">
-        <div className="flex flex-wrap gap-5 items-start">
-          {Array.from(paramsByGroup.entries()).map(([group, params]) => (
-            <div key={group} style={{ minWidth: 70 }}>
-              <HWSectionLabel label={group} color={`color-mix(in srgb, ${color} 50%, transparent)`} />
-              <div className="flex flex-wrap gap-3 items-start mt-1">
-                {params.map((p) => {
-                  const value = parameters[p.key] ?? p.default;
-                  if (p.type === 'toggle') {
-                    return (
-                      <ToggleParam
-                        key={p.key}
-                        p={p}
-                        value={value}
-                        color={color}
-                        onChange={handleChange}
-                      />
-                    );
-                  }
-                  if (p.type === 'select') {
-                    return (
-                      <SelectParam
-                        key={p.key}
-                        p={p}
-                        value={value}
-                        color={color}
-                        onChange={handleChange}
-                      />
-                    );
-                  }
-                  return (
-                    <KnobParam
-                      key={p.key}
-                      p={p}
-                      value={value}
-                      color={color}
-                      onChange={handleChange}
-                    />
-                  );
-                })}
-              </div>
+      {/* Parameter groups: each grows to share the row, so the panel is filled at any width */}
+      <div className="flex flex-wrap gap-3 items-stretch p-4">
+        {Array.from(paramsByGroup.entries()).map(([group, params]) => (
+          <div key={group} className="flex-auto rounded border border-dark-border bg-dark-bg p-3">
+            <div className="text-[11px] font-medium text-text-secondary mb-3">{group}</div>
+            <div className="flex flex-wrap gap-4 items-start">
+              {params.map((p) => {
+                const Param = p.type === 'toggle' ? ToggleParam : p.type === 'select' ? SelectParam : KnobParam;
+                return <Param key={p.key} p={p} value={parameters[p.key] ?? p.default} color={def.color} onChange={handleChange} />;
+              })}
             </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Bottom bar */}
-      <div
-        className="px-5 py-1 text-center bg-dark-bg border-t border-dark-border"
-      >
-        <div className="text-text-muted" style={{ fontSize: 7, letterSpacing: '0.3em', textTransform: 'uppercase' }}>
-          {def.name}  •  MAME EMULATION
-        </div>
+          </div>
+        ))}
       </div>
     </div>
   );

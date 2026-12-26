@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { describe, it, expect, vi } from 'vitest';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 
-const calls = vi.hoisted(() => ({ engine: [] as unknown[][], port: [] as Array<Record<string, unknown>> }));
+const calls = vi.hoisted(() => ({ engine: [] as unknown[][], port: [] as Array<Record<string, unknown>>, fromWorklet: (_data: unknown): void => {} }));
 vi.mock('@engine/ToneEngine', () => ({
   getToneEngine: () => new Proxy({ instruments: new Map() }, {
     get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : (...args: unknown[]) => { calls.engine.push([k, ...args]); }),
@@ -29,6 +29,7 @@ vi.mock('../vstbridge-loader', () => ({
         if (m.type === 'getParams') port.onmessage?.({ data: { type: 'params', params: [{ id: 7, name: 'fil1_res', min: 0, max: 1, defaultValue: 0 }] } });
       },
     };
+    calls.fromWorklet = (data) => port.onmessage?.({ data });
     return { workletNode: { port }, readyPromise: Promise.resolve() };
   },
 }));
@@ -46,6 +47,8 @@ import { STORED_KNOB_ROUTES } from '@/midi/performance/storedKnobRoutes';
 import { ODIN2_PRESET_PARAM_KEY } from '../odin2Preset';
 import { ODIN2_PARAM_TABLE } from '../odin2ParamTable';
 import { VSTBridgeSynth } from '../VSTBridgeSynth';
+import { SURGE_OFFSET_SWITCHES, surgeStepId } from '../surgePreset';
+import { SURGE_LFO_TYPES, SURGE_OSCILLATOR_TYPES } from '@/components/instruments/curves/surgeCurves';
 import type { VSTBridgeDescriptor } from '../synth-registry';
 
 interface VitalInstance {
@@ -65,6 +68,8 @@ interface SurgeInstance {
   noteOn(note: number, velocity: number): void;
   noteOff(note: number): void;
   process(left: number, right: number, frames: number): void;
+  picture(what: string, scene: number, index: number, count: number): Float32Array;
+  getNamesGeneration(): number;
 }
 interface SurgeModule { SurgeSynth: new () => SurgeInstance; _malloc(bytes: number): number; getValue(at: number, type: string): number }
 // In a submodule, which the build server does not fetch
@@ -79,7 +84,7 @@ async function surge() {
   vi.spyOn(performance, 'now').mockReturnValue(1000);
   vi.spyOn(Math, 'random').mockReturnValue(0.5);
   vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((a) => { (a as Uint8Array).fill(7); return a; });
-  const create = (await import(/* @vite-ignore */ pathToFileURL(`${SURGE_FILE}.js`).href)).default as (o: object) => Promise<SurgeModule>;
+  const create = (await import(/* @vite-ignore */ pathToFileURL(SURGE_WASM.replace(/\.wasm$/, '.js')).href)).default as (o: object) => Promise<SurgeModule>;
   const module = await create({ wasmBinary: readFileSync(SURGE_WASM), print: () => {}, printErr: () => {} });
   const synth = new module.SurgeSynth();
   synth.initialize(48000);
@@ -177,6 +182,44 @@ describe('stored plug-in knobs', () => {
     expect(changed).toBeGreaterThan(steps * 0.8);
   }, 60000);
 
+  // The switch has the higher number and went in last: it moved the cutoff that was just set, 0.7 to 0.646.
+  it('a stored Surge Filter 2 cutoff reads the same after reopening, with Filter 2 Offset Mode on', async () => {
+    const knobs = { 314: 0.7, 315: 1, 318: 0.6, 319: 0.6, 587: 0.7, 588: 1, 591: 0.6, 592: 0.6 };
+    calls.port.length = 0;
+    const config = { ...createDefaultInstrument(1), synthType: 'Surge' as SynthType, parameters: { knobs } } as unknown as InstrumentConfig;
+    await new VSTBridgeSynth({ id: 'Surge' } as VSTBridgeDescriptor, config).ensureInitialized();
+    const { synth } = await surge();
+    vi.restoreAllMocks();
+    for (const m of calls.port) if (m.type === 'parameter') synth.setParameter(m.paramId as number, m.value as number);
+    expect(Object.fromEntries(Object.keys(knobs).map((id) => [id, Number(synth.getParameter(Number(id)).toFixed(3))]))).toEqual(knobs);
+  }, 60000);
+
+  it('knows every value the Surge offset switches move', async () => {
+    const { synth } = await surge();
+    vi.restoreAllMocks();
+    const ids = Array.from({ length: 766 }, (_, id) => id);
+    for (const id of ids) if (/Filter 1 (Cutoff|FEG Mod Amount|Keytrack)/.test(synth.getParameterName(id))) synth.setParameter(id, 0.7);
+    for (const [id, moved] of Object.entries(SURGE_OFFSET_SWITCHES)) {
+      expect(synth.getParameterName(Number(id))).toMatch(/Filter 2 Offset Mode/);
+      const before = ids.map((i) => synth.getParameter(i));
+      synth.setParameter(Number(id), 1);
+      expect(ids.filter((i) => i !== Number(id) && Math.abs(synth.getParameter(i) - before[i]) > 1e-4)).toEqual(moved);
+    }
+  }, 60000);
+
+  // These seven were left out of the engine build: the type was taken and the sound passed through untouched.
+  it('every Surge effect that was missing from the engine changes the sound', async () => {
+    const TYPE = 11, LAST_TYPE = 31; // A Insert FX 1
+    const dry = await surgeSound([]);
+    expect(level(dry)).toBeGreaterThan(0.01);
+    for (const [name, type] of Object.entries({ Neuron: 15, CHOW: 18, Exciter: 19, Ensemble: 20, Nimbus: 22, Tape: 23, 'Spring Reverb': 27 })) {
+      const wet = await surgeSound([{ type: 'parameter', paramId: TYPE, value: type / LAST_TYPE }]);
+      expect.soft(wet.every(Number.isFinite), `${name} is finite`).toBe(true);
+      expect.soft(level(wet), `${name} sounds`).toBeGreaterThan(0.001);
+      expect.soft(level(wet.map((x, i) => x - dry[i])), `${name} changes the sound`).toBeGreaterThan(0.001);
+    }
+  }, 120000);
+
   it.skipIf(!existsSync(SURGE_PATCH))('Surge loads the bytes of an imported .fxp', async () => {
     const { synth } = await surge();
     vi.restoreAllMocks();
@@ -235,4 +278,125 @@ describe('stored plug-in knobs', () => {
     expect(update({ patch: 'a', knobs: { env_1_decay: 1, env_1_attack: 2 } })).toEqual([['updateComplexSynthParameters', 1, { env_1_attack: 2 }]]);
     expect(update({ patch: 'b', knobs: undefined }).map(([name]) => name)).toContain('invalidateInstrument');
   });
+});
+
+// Owner 2026-12-25: "knob panels opens but its very basic only knobs no visualization at all". The oscillator waveform,
+// the analog envelope, the random and stepped LFO shapes are not in the parameters: the engine renders them itself.
+describe('Surge pictures from the engine', () => {
+  const OSC_1_TYPE = 222; // 'A Osc 1 Type'; its seven type parameters start three ids later (SURGE_TYPES in surgePreset.ts)
+  const typeValue = (types: readonly string[], name: string): number => types.indexOf(name) / (types.length - 1);
+  const picture = (synth: SurgeInstance, what: string, index: number, count = 256): number[] => Array.from(synth.picture(what, 0, index, count));
+  const jump = (wave: number[]): number => Math.max(...wave.slice(1).map((v, i) => Math.abs(v - wave[i])));
+  const idOf = (synth: SurgeInstance, name: string): number => Array.from({ length: 766 }, (_, id) => id).find((id) => synth.getParameterName(id) === name) ?? -1;
+  const engine = async (): Promise<SurgeInstance> => {
+    const { synth } = await surge();
+    vi.restoreAllMocks();
+    return synth;
+  };
+
+  it('the waveform of a saw differs from a sine, and follows a parameter of the oscillator', async () => {
+    const synth = await engine();
+    expect(typeof synth.picture, 'the engine renders pictures').toBe('function');
+    const saw = picture(synth, 'oscillator', 0);
+    expect(saw).toHaveLength(256);
+    expect(jump(saw), 'the start patch is a saw: it falls in one step').toBeGreaterThan(0.3);
+    synth.setParameter(OSC_1_TYPE + 3, 1); // Shape
+    expect(picture(synth, 'oscillator', 0), 'another shape, another picture').not.toEqual(saw);
+    expect(picture(synth, 'oscillator', 1), 'oscillator 2 is not turned').toEqual(picture(synth, 'oscillator', 2));
+    synth.setParameter(OSC_1_TYPE, typeValue(SURGE_OSCILLATOR_TYPES, 'Sine'));
+    const sine = picture(synth, 'oscillator', 0);
+    expect(Math.max(...sine.map(Math.abs))).toBeGreaterThan(0.3);
+    expect(jump(sine), 'a sine has no step').toBeLessThan(0.1);
+    synth.setParameter(OSC_1_TYPE, typeValue(SURGE_OSCILLATOR_TYPES, 'Wavetable'));
+    const table = picture(synth, 'oscillator', 0);
+    expect(table, 'no wavetable in the patch: the built-in one is drawn').toHaveLength(256);
+    expect(Math.max(...table.map(Math.abs))).toBeGreaterThan(0.3);
+  }, 60000);
+
+  it('asking for pictures leaves the sounding voice as it is', async () => {
+    const sound = async (withPictures: boolean): Promise<Float32Array> => {
+      const { module, synth } = await surge();
+      expect(typeof synth.picture, 'the engine renders pictures').toBe('function');
+      const frames = 128;
+      const [left, right] = [module._malloc(frames * 4), module._malloc(frames * 4)];
+      const out = new Float32Array(200 * frames);
+      synth.noteOn(60, 100);
+      for (let block = 0; block < 200; block++) {
+        if (withPictures && block % 10 === 0) {
+          for (const index of [0, 1, 2]) synth.picture('oscillator', 0, index, 256);
+          synth.picture('lfo', 0, 0, 0);
+          synth.picture('envelope', 0, 0, 256);
+          synth.picture('steps', 0, 0, 0);
+        }
+        synth.process(left, right, frames);
+        for (let i = 0; i < frames; i++) out[block * frames + i] = module.getValue(left + i * 4, 'float');
+      }
+      vi.restoreAllMocks();
+      return out;
+    };
+    const alone = await sound(false);
+    expect(level(alone)).toBeGreaterThan(0.01);
+    expect(level((await sound(true)).map((x, i) => x - alone[i])), 'the same samples with and without pictures').toBe(0);
+  }, 120000);
+
+  it('the envelope picture is drawn in analog mode too, and is another curve than the digital one', async () => {
+    const synth = await engine();
+    expect(typeof synth.picture, 'the engine renders pictures').toBe('function');
+    const digital = picture(synth, 'envelope', 0);
+    expect(digital).toHaveLength(258); // seconds drawn, seconds held, 256 levels
+    expect(Math.max(...digital.slice(2))).toBeGreaterThan(0.5);
+    expect(digital.at(-1), 'released at the end').toBeLessThan(0.1);
+    synth.setParameter(idOf(synth, 'A Amp EG Envelope Mode'), 1);
+    const analog = picture(synth, 'envelope', 0);
+    expect(Math.max(...analog.slice(2))).toBeGreaterThan(0.5);
+    expect(analog).not.toEqual(digital);
+  }, 60000);
+
+  it('the parameter names follow the oscillator type', async () => {
+    const synth = await engine();
+    const names = () => Array.from({ length: 7 }, (_, i) => synth.getParameterName(OSC_1_TYPE + 3 + i));
+    const classic = names();
+    expect(classic).toContain('A Osc 1 Width 1');
+    synth.setParameter(OSC_1_TYPE, typeValue(SURGE_OSCILLATOR_TYPES, 'Sine'));
+    expect(names(), 'a sine oscillator has a feedback, no pulse width').toContain('A Osc 1 Feedback');
+    expect(names()).not.toContain('A Osc 1 Width 1');
+    expect(synth.getNamesGeneration(), 'the worklet sends the list again when this number moves').toBeGreaterThan(0);
+  }, 60000);
+
+  it('the panel hears of a parameter list the worklet sends again, and reads the new names', async () => {
+    const synth = new VSTBridgeSynth({ id: 'Surge' } as VSTBridgeDescriptor, { ...createDefaultInstrument(1), synthType: 'Surge' as SynthType, parameters: {} } as unknown as InstrumentConfig);
+    await synth.ensureInitialized();
+    const heard = vi.fn();
+    const stop = synth.subscribeParams(heard);
+    calls.fromWorklet({ type: 'params', params: [{ id: 225, name: 'A Osc 1 Feedback', min: 0, max: 1, defaultValue: 0 }] });
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(synth.getParams().map((p) => p.name)).toEqual(['A Osc 1 Feedback']);
+    stop();
+    calls.fromWorklet({ type: 'params', params: [] });
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  it('a drawn step is saved with the song, and is in the engine and in the LFO picture after it is loaded', async () => {
+    const step = surgeStepId(0, 0, 5);
+    const instrument = { ...createDefaultInstrument(1), synthType: 'Surge' as SynthType, parameters: {} } as unknown as InstrumentConfig;
+    useInstrumentStore.setState({ instruments: [structuredClone(instrument)], currentInstrumentId: 1 });
+    useInstrumentStore.getState().updateInstrument(1, { parameters: { knobs: { [step]: 0.9 } } } as unknown as Partial<InstrumentConfig>);
+    const { instruments } = savedSongToApply(JSON.parse(savedSongToJson({ ...snapshotSong() })));
+    calls.port.length = 0;
+    await new VSTBridgeSynth({ id: 'Surge' } as VSTBridgeDescriptor, (instruments as InstrumentConfig[])[0]).ensureInitialized();
+    expect(calls.port, 'the loaded song hands the step to the engine').toContainEqual({ type: 'parameter', paramId: step, value: 0.9 });
+
+    const synth = await engine();
+    expect(typeof synth.picture, 'the engine renders pictures').toBe('function');
+    synth.setParameter(idOf(synth, 'A LFO 1 Type'), typeValue(SURGE_LFO_TYPES, 'Step Sequencer'));
+    const before = picture(synth, 'lfo', 0);
+    for (const m of calls.port) if (m.type === 'parameter') synth.setParameter(m.paramId as number, m.value as number);
+    const steps = picture(synth, 'steps', 0);
+    expect(steps).toHaveLength(18); // 16 steps, loop start, loop end
+    expect(steps[5]).toBeCloseTo(0.8, 5);
+    expect(steps[4], 'the step beside it is not moved').toBe(0);
+    expect(synth.getParameter(step)).toBeCloseTo(0.9, 5);
+    expect(picture(synth, 'lfo', 0), 'the shape the engine plays holds the step').not.toEqual(before);
+    expect(picture(synth, 'steps', 1)[5], 'LFO 2 keeps its own steps').toBe(0);
+  }, 60000);
 });

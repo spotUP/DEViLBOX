@@ -10,6 +10,8 @@ import React, { useEffect } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { getInstrumentSynthInfo } from '@constants/synthCategories';
 import { HardwareUIWrapper, hasHardwareUI } from './hardware/HardwareUIWrapper';
+import { PresetDropdown } from './presets/PresetDropdown';
+import { rebuildStoredEffects } from './presets/rebuildStoredEffects';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { SynthType } from '@typedefs/instrument';
 import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
@@ -74,10 +76,22 @@ export const HardwareUIPopout: React.FC = () => {
             <ChevronRight size={16} />
           </button>
         </div>
+        {/* The 303 panel has no preset list of its own: like the editor and the strip, this header holds it */}
+        {currentInstrument.synthType === 'TB303' && (
+          <PresetDropdown
+            key={currentInstrument.id}
+            synthType="TB303"
+            currentPresetName={currentInstrument.name}
+            onChange={(updates) => {
+              updateInstrument(currentInstrument.id, updates);
+              if (updates.effects) void rebuildStoredEffects(currentInstrument.id);
+            }}
+          />
+        )}
       </div>
 
       {/* Hardware UI canvas — fills remaining space */}
-      <div className="flex-1 flex items-center justify-center overflow-hidden bg-dark-bg">
+      <div data-hardware-popout className="flex-1 flex items-center justify-center overflow-hidden bg-dark-bg">
         <HardwareUIWrapper
           synthType={currentInstrument.synthType as SynthType}
           parameters={params}

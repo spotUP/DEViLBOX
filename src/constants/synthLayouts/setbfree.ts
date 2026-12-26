@@ -121,6 +121,15 @@ export const SETBFREE_LAYOUT: SynthPanelLayout = {
           ],
         },
         {
+          label: 'OVERDRIVE / CLICK DETAIL',
+          controls: [
+            { type: 'knob', key: 'overdriveInputGain', label: 'IN GAIN', color: '#ff3366', min: 0, max: 1, defaultValue: 0.3567, formatValue: fmtPct },
+            { type: 'knob', key: 'overdriveOutputGain', label: 'OUT GAIN', color: '#ff3366', min: 0, max: 1, defaultValue: 0.0787, formatValue: fmtPct },
+            { type: 'knob', key: 'overdriveFeedback', label: 'FEEDBACK', color: '#ff3366', min: 0, max: 1, defaultValue: 0, formatValue: fmtPct },
+            { type: 'knob', key: 'keyClickLevel', label: 'CLICK LVL', color: '#ffcc00', min: 0, max: 1, defaultValue: 0.5, formatValue: fmtPct },
+          ],
+        },
+        {
           label: 'MASTER',
           controls: [
             { type: 'knob', key: 'outputLevel', label: 'OUTPUT', color: '#00ff99', min: 0, max: 1, defaultValue: 0.7, formatValue: fmtPct },

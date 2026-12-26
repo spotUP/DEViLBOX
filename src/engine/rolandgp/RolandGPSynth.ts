@@ -49,11 +49,6 @@ export class RolandGPSynth extends MAMEBaseSynth {
     this.workletNode.port.postMessage({ type: 'noteOn', note, velocity: Math.floor(velocity * 127), time });
   }
 
-  protected writeKeyOff(time?: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({ type: 'noteOff', note: this.currentNote, time });
-  }
-
   /** Param order of RolandGPSynth.cpp */
   private static readonly PARAM_IDS: Record<string, number> = {
     volume: 0, bank: 1, startCoarse: 2, startFine: 3, loopCoarse: 4, loopFine: 5,

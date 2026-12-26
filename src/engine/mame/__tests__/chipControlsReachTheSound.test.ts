@@ -296,8 +296,8 @@ describe('Apple Sound Chip waves', () => {
     const { value } = CHIP_SYNTH_DEFS.MAMEASC.parameters.find((p) => p.key === 'waveform')!.options!.find((o) => o.label === label)!;
     near(await hear(({ synth }) => synth.setParam('waveform', value)), SHAPES[label]);
   });
-  it.each(['Sine', 'Square'])('the preset ASC %s plays that wave', async (label) => {
-    const program = MAME_CHIP_PRESETS.find((p) => p.name === `ASC ${label}`)!.parameters!._program as number;
+  it.each([['Flute', 'Sine'], ['Square Lead', 'Square']])('the program of the preset ASC %s plays the wave %s', async (preset, label) => {
+    const program = MAME_CHIP_PRESETS.find((p) => p.name === `ASC ${preset}`)!.parameters!._program as number;
     near(await hear(({ chip }) => (chip as { programChange?(program: number): void }).programChange!(program)), SHAPES[label]);
   });
 });
@@ -409,5 +409,48 @@ describe('controls the chip has no function for', () => {
     expect(posted).toEqual([]);
     synth.setParam('volume', 0.7);
     expect(posted).toHaveLength(1);
+  });
+});
+
+describe('the MSM5232 panel', () => {
+  const play = async (knobs: Record<string, number>, notes = [60], release = false) => {
+    const { synth, render, release: noteOff } = await start('MSM5232', MSM5232Synth);
+    for (const [key, value] of Object.entries({ ...resolveChipParameters('MAMEMSM5232', {}), ...knobs })) synth.setParam(key, value);
+    for (const note of notes) synth.triggerAttack(note, 0, 1);
+    const held = render();
+    if (!release) return held;
+    for (const note of notes) await noteOff(note);
+    return render();
+  };
+  const difference = (a: Float32Array, b: Float32Array) => rms(a.map((v, i) => v - b[i])) / Math.max(rms(a), rms(b));
+  const both = { voice_assign: 3 }; // one key sounds in both groups
+  const rows: [string, Record<string, number>, Record<string, number>][] = [
+    ...[1, 2].flatMap((group) => [16, 8, 4, 2].flatMap((foot): [string, Record<string, number>, Record<string, number>][] => [
+      [`group${group}_foot_${foot}`, both, { [`group${group}_foot_${foot}`]: 0 }],
+      [`group${group}_level_${foot}`, both, { [`group${group}_level_${foot}`]: 0.2 }],
+    ])),
+    ['group2_attack_rate', { ...both, attack_rate: 0 }, { group2_attack_rate: 7 }],
+    ['group2_decay_rate', { ...both, attack_rate: 0, arm_mode: 0, decay_rate: 0 }, { group2_decay_rate: 15 }],
+    ['group2_arm_mode', { ...both, attack_rate: 0, decay_rate: 0 }, { group2_arm_mode: 0 }],
+    ['group1_noise', both, { group1_noise: 1 }],
+    ['group2_noise', both, { group2_noise: 1 }],
+    ['solo_8', both, { solo_8: 1 }],
+    ['solo_16', both, { solo_16: 1 }],
+    ['voice_assign', {}, { voice_assign: 2 }],
+  ];
+  it('has a row here for every knob one group has', () => {
+    const shared = ['volume', 'feet_mix', 'attack_rate', 'decay_rate', 'noise_enable', 'stereo_width', 'arm_mode'];
+    expect(rows.map(([key]) => key).sort()).toEqual(CHIP_SYNTH_DEFS.MAMEMSM5232.parameters.map((p) => p.key).filter((key) => !shared.includes(key)).sort());
+  });
+  it.each(rows)('%s changes the sound', async (_key, base, change) => {
+    expect(difference(await play(base), await play({ ...base, ...change }))).toBeGreaterThan(0.03);
+  });
+  it('switches feet to the same sound as the matching Feet Mix choice', async () => {
+    const feet = { group1_foot_16: 0, group1_foot_4: 0, group1_foot_2: 0 };
+    expect(difference(await play(feet), await play({ feet_mix: 2 }))).toBe(0);
+  });
+  it('falls silent on release when a key plays both groups', async () => {
+    const tail = await play({ ...both, arm_mode: 0, solo_8: 1 }, [60, 64], true);
+    expect(rms(tail.subarray(-4800))).toBeLessThan(0.02 * rms(await play(both, [60, 64])));
   });
 });

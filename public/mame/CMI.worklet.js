@@ -35,6 +35,8 @@ class CMIProcessor extends MameChipProcessor {
             this.synth.loadSampleAll(ptr, bytes.length);
           }
           this.module._free(ptr);
+          // A computed wave with an attack: the part before the loop start plays once
+          if (data.loopStart > 0) this.synth.setSampleLoopStart(data.loopStart);
         }
         return true;
       case 'getVoiceStatus':

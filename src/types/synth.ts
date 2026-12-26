@@ -17,6 +17,8 @@ export interface DevilboxSynth {
   triggerAttack?(note: string | number, time?: number, velocity?: number): void;
   /** Trigger a note release */
   triggerRelease?(note?: string | number, time?: number): void;
+  /** Let go of this key only. `triggerRelease` takes (time) on many synths, so it cannot say which key. */
+  releaseNote?(note: string | number, time?: number): void;
   /** Trigger attack then release after duration */
   triggerAttackRelease?(note: string | number, duration: number, time?: number, velocity?: number): void;
   /**

@@ -27,6 +27,9 @@ import { SynthControlsRouter } from './SynthControlsRouter';
 import { FormatDocsHelp } from '@components/instruments/shared/FormatDocsHelp';
 import { AssignableKnobs } from '@components/instruments/modulation/AssignableKnobs';
 import { getInstrumentSynthInfo } from '@constants/synthCategories';
+import { isMAMEChipType } from '@constants/chipParameters';
+import { PresetDropdown } from '@components/instruments/presets/PresetDropdown';
+import { rebuildStoredEffects } from '@components/instruments/presets/rebuildStoredEffects';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import type { TB303Config, EffectConfig, InstrumentConfig, SynthType } from '@typedefs/instrument';
 import type { InstrumentEffectsPanelHandle } from '@components/effects/InstrumentEffectsPanel';
@@ -43,6 +46,8 @@ const MasterEffectsPanel = lazy(() =>
 
 // Synth types that have the full JC303 hardware UI
 const TB303_TYPES: SynthType[] = ['TB303'];
+/** Beside the MAME chips: synths whose strip header holds the preset dropdown. */
+const PRESET_HEADER_TYPES: SynthType[] = ['TB303', 'PinkTrombone', 'DX7'];
 
 // Synth types that use the SC parameter slider panel
 const SC_TYPES: SynthType[] = ['SuperCollider'];
@@ -431,29 +436,18 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
     });
   }, [targetInstrument, updateInstrumentRealtime]);
 
-  // TB-303 preset load handler
-  const handlePresetLoad = useCallback(async (preset: { tb303?: Partial<TB303Config>; effects?: Array<Record<string, unknown>> }) => {
-    if (!targetInstrument) return;
-    if (preset.tb303) {
-      handleTB303ConfigChange(preset.tb303);
-    }
-    if (preset.effects !== undefined) {
-      const effects = preset.effects.map((fx: Record<string, unknown>, i: number) => ({
-        ...fx,
-        id: (fx.id as string) || `tb303-fx-${Date.now()}-${i}`,
-      })) as EffectConfig[];
-      updateInstrument(targetInstrument.id, { effects });
-      const { getToneEngine } = await import('@engine/ToneEngine');
-      const engine = getToneEngine();
-      await engine.rebuildInstrumentEffects(targetInstrument.id, effects);
-    }
-  }, [targetInstrument, handleTB303ConfigChange, updateInstrument]);
-
   // Generic instrument update handler
   const handleGenericUpdate = useCallback((updates: Partial<InstrumentConfig>) => {
     if (!targetInstrument) return;
     updateInstrumentRealtime(targetInstrument.id, updates);
   }, [targetInstrument, updateInstrumentRealtime]);
+
+  // A preset is stored whole; the store hands it to the running synth
+  const handlePreset = useCallback(async (updates: Partial<InstrumentConfig>) => {
+    if (!targetInstrument) return;
+    updateInstrument(targetInstrument.id, updates);
+    if (updates.effects) await rebuildStoredEffects(targetInstrument.id);
+  }, [targetInstrument, updateInstrument]);
 
   // Right-side content for tab bar — action buttons for FX tabs
   const instFxActions = useMemo(() => (
@@ -553,7 +547,12 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
         <div className={`flex overflow-hidden ${stacked ? 'flex-col' : ''} ${isTB303Height ? 'flex-1 min-h-0' : ''}`}>
           {/* Synth controls — takes more space */}
           <div className={`${stacked ? '' : 'flex-[2]'} min-w-0 flex flex-col`}>
-            <SectionHeader label={synthType === 'TB303' ? 'TB-303' : (targetInstrument ? getInstrumentSynthInfo(targetInstrument).name : 'Synth')} color={themeHue(getSynthColor(synthType))} actions={<FormatDocsHelp />} />
+            <SectionHeader label={synthType === 'TB303' ? 'TB-303' : (targetInstrument ? getInstrumentSynthInfo(targetInstrument).name : 'Synth')} color={themeHue(getSynthColor(synthType))} actions={<>
+              {targetInstrument && (isMAMEChipType(targetInstrument.synthType) || PRESET_HEADER_TYPES.includes(targetInstrument.synthType)) && (
+                <PresetDropdown key={targetInstrument.id} synthType={targetInstrument.synthType} currentPresetName={targetInstrument.name} onChange={handlePreset} floating />
+              )}
+              <FormatDocsHelp />
+            </>} />
             <div className={isTB303Height ? 'flex-1 min-h-0 overflow-auto' : 'overflow-x-auto'}>
               {isTB303 && targetInstrument.tb303 ? (
                 <ScrollLockContainer className="w-full">
@@ -561,7 +560,7 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
                     key={targetInstrument.id}
                     config={targetInstrument.tb303}
                     onChange={handleTB303ConfigChange}
-                    onPresetLoad={handlePresetLoad}
+                    hidePresets
                     instrumentId={targetInstrument.id}
                   />
                 </ScrollLockContainer>

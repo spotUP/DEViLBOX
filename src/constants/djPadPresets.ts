@@ -5,7 +5,7 @@
 import { createEmptyProgram } from '../types/drumpad';
 import type { DrumProgram } from '../types/drumpad';
 import type { DubActionId, DubBusSettings } from '../types/dub';
-import { DJ_ONE_SHOT_PRESETS } from './djOneShotPresets';
+import { DJ_ONE_SHOT_PRESETS, padNoteOf } from './djOneShotPresets';
 import { DEFAULT_DJFX_PADS, DEFAULT_ONESHOT_PADS, DEFAULT_SCRATCH_PADS } from './djPadModeDefaults';
 import { PAD_INSTRUMENT_BASE } from '../types/drumpad';
 import { SAMMY_BLAMMY_PACK } from './samplePacks';
@@ -103,7 +103,7 @@ function applyOneShotPads(program: DrumProgram, startPad: number, count: number)
       //   - everything else → 'C4' (keyboard-middle); MonoSynth-based
       //     risers / FMSynth growls at C3 play an octave below their
       //     intended range, which bleeds into the bass and muddies.
-      pad.instrumentNote = preset.synthType === 'DubSiren' ? 'C3' : 'C4';
+      pad.instrumentNote = padNoteOf(preset.synthType);
       // Dub-bus send — adds shared echo + spring reverb character on top of
       // whatever the pad's own lightweight FX produce. Horns and impacts use
       // less; sirens more (tails benefit from long echo).
@@ -249,7 +249,7 @@ function applyOneShotByName(program: DrumProgram, startPad: number, pads: SynthM
     } as import('../types/instrument/defaults').InstrumentConfig;
     // DubSiren uses C3 as the "no pitch override" sentinel so the preset's
     // oscillator.frequency is honored; other synths get keyboard-middle C4.
-    pad.instrumentNote = preset.synthType === 'DubSiren' ? 'C3' : 'C4';
+    pad.instrumentNote = padNoteOf(preset.synthType);
   });
 }
 

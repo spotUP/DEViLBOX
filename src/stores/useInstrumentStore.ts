@@ -112,6 +112,7 @@ import {
 import { applySynthTypeDefaults, dropWaveSabreStartVolume } from './instrument/synthTypeDefaults';
 import { getChipSynthDef } from '@constants/chipParameters';
 import { PATCH_KNOB_SYNTHS, withPatchReplaced, type PatchEdits } from '@engine/vstbridge/patchKnobs';
+import { SURGE_KEPT_VALUES, surgeResetValues, surgeStartsOnOldValues, withoutStaleSurgeKnobs } from '@engine/vstbridge/surgePreset';
 
 /** Panels that write config.parameters and take one key at a time through setParam, without a chip definition. */
 const SET_PARAM_PANEL_SYNTHS: ReadonlySet<string> = new Set(['D50', 'VFX', 'MAMEVFX', 'MAMEDOC']);
@@ -852,9 +853,13 @@ export function routeEngineUpdate(
     const { knobs, selectors, ...after } = (inst.parameters ?? {}) as Record<string, unknown> & PatchEdits;
     const was: Record<string, number> = { ...oldSelectors, ...oldKnobs };
     const is: Record<string, number> = { ...selectors, ...knobs };
-    if ((knobs || selectors) && Object.keys({ ...before, ...after }).every((key) => before[key] === after[key]) && Object.keys(was).every((key) => key in is)) {
-      const changed = Object.entries(is).filter(([key, value]) => was[key] !== value);
-      if (changed.length) engine.updateComplexSynthParameters(id, Object.fromEntries(changed));
+    const turned = Object.keys(is).filter((key) => was[key] !== is[key]);
+    const reset = inst.synthType === 'Surge' ? turned.flatMap((key) => surgeResetValues(Number(key), (other) => is[other])).map(String) : [];
+    if ((knobs || selectors) && Object.keys({ ...before, ...after }).every((key) => before[key] === after[key]) && Object.keys(was).every((key) => key in is || reset.includes(key))
+      && !surgeNeedsNewEngine(prev, inst)) {
+      // Surge moves other values with a switch or a type: it gets back what the song holds
+      const moved = inst.synthType === 'Surge' ? [...turned.flatMap((key) => SURGE_KEPT_VALUES[Number(key)] ?? []).map(String), ...reset].filter((key) => key in is) : [];
+      if (turned.length) engine.updateComplexSynthParameters(id, Object.fromEntries([...turned, ...moved].map((key) => [key, is[key]])));
       return 'done'; // Handled
     }
   }
@@ -998,6 +1003,20 @@ function pushNewGTUltraInstrument(inst: InstrumentConfig | undefined): void {
   pushGTUltraInstrument(inst.id, inst.gtUltra, inst.gtUltra);
 }
 
+/** True when a new effect type sounds like the saved song only on a new Surge engine. */
+function surgeNeedsNewEngine(prev: InstrumentConfig | undefined, next: InstrumentConfig): boolean {
+  const was = (prev?.parameters as PatchEdits | undefined)?.knobs ?? {};
+  const is = (next.parameters as PatchEdits | undefined)?.knobs ?? {};
+  return next.synthType === 'Surge' && Object.keys(is).some((key) => was[key] !== is[key] && surgeStartsOnOldValues(Number(key), is));
+}
+
+/** The parameters an edit of a patch synth stores: without the edits of a replaced patch, and of a replaced Surge type. */
+function patchEditsToStore(current: InstrumentConfig | undefined, parameters: Record<string, unknown>): Record<string, unknown> {
+  const edits = withPatchReplaced(parameters) as Record<string, unknown> & PatchEdits;
+  if (current?.synthType !== 'Surge' || !edits.knobs || edits !== parameters) return edits;
+  return { ...edits, knobs: withoutStaleSurgeKnobs((current.parameters as PatchEdits | undefined)?.knobs, edits.knobs) };
+}
+
 export const useInstrumentStore = create<InstrumentStore>()(
   immer((set, get) => {
     // Batched set for continuous controls — audio engine updates happen
@@ -1066,10 +1085,16 @@ export const useInstrumentStore = create<InstrumentStore>()(
       }).catch(() => { /* NKS unavailable — safe to skip */ });
     },
 
-    setPreviewInstrument: (instrument) =>
+    setPreviewInstrument: (instrument) => {
+      const ended = instrument ? null : get().previewInstrument;
       set((state) => {
         state.previewInstrument = instrument;
-      }),
+      });
+      // Every way out of a preview dialog ends here: its synth must not run on.
+      if (ended) {
+        try { getToneEngine().invalidateInstrument(ended.id); } catch { /* engine not ready: nothing was built */ }
+      }
+    },
 
     getInstrument: (id) => {
       return get().instruments.find((inst) => inst.id === id);
@@ -1092,7 +1117,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       const retyped = get().instruments.find((inst) => inst.id === id);
       if (updates.synthType && retyped && updates.synthType !== retyped.synthType && refuseSynth(updates.synthType)) return;
       if (updates.name && updates.name !== retyped?.name) updates = { ...updates, name: capName(updates.name) };
-      if (updates.parameters && PATCH_KNOB_SYNTHS.has(updates.synthType ?? retyped?.synthType ?? '')) updates = { ...updates, parameters: withPatchReplaced(updates.parameters) };
+      if (updates.parameters && PATCH_KNOB_SYNTHS.has(updates.synthType ?? retyped?.synthType ?? '')) updates = { ...updates, parameters: replace ? withPatchReplaced(updates.parameters) : patchEditsToStore(retyped, updates.parameters) };
       if (updates.effects) updates = { ...updates, effects: withUniqueEffectIds(updates.effects as EffectConfig[], effectIdsBeside(get().instruments, id)) };
       // A native setBfree preset is the instrument's setbfree config: the editor and later knob moves read it from there.
       const bfreePreset = (updates as { setbfreeNativePatch?: string }).setbfreeNativePatch;
@@ -1408,7 +1433,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       const current = get().instruments.find((inst) => inst.id === id);
       if (!current) return;
       if (updates.name && updates.name !== current.name) updates = { ...updates, name: capName(updates.name) };
-      if (updates.parameters && PATCH_KNOB_SYNTHS.has(current.synthType)) updates = { ...updates, parameters: withPatchReplaced(updates.parameters) };
+      if (updates.parameters && PATCH_KNOB_SYNTHS.has(current.synthType)) updates = { ...updates, parameters: patchEditsToStore(current, updates.parameters) };
       // A sample edit, a native preset or an XML preset is no knob drag: only updateInstrument does
       // its work (sample-edit propagation, preset preprocessing, rebuild).
       if (REALTIME_FORWARD_KEYS.some((k) => k in updates)) {
@@ -1456,7 +1481,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         const route = routeEngineUpdate(engine, id, mergedInst, updates, current);
         if (route === null) {
           // No live route and the synth is rebuilt from this config: only updateInstrument invalidates it.
-          if (REALTIME_REBUILD_KEYS.some((k) => k in updates)) {
+          if (REALTIME_REBUILD_KEYS.some((k) => k in updates) || surgeNeedsNewEngine(current, mergedInst)) {
             batch.flush();
             get().updateInstrument(id, updates);
             return;

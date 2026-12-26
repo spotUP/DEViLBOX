@@ -236,9 +236,18 @@ function formantShape(sound: Partial<FormantSynthConfig>) {
   };
 }
 
+/** The source wave. A square with a pulse width is Tone's pulse: 50 percent is the square, towards 1 or 99 a thin buzz. */
+function formantOscillator(sound: Partial<FormantSynthConfig>): Record<string, unknown> {
+  const type = sound.oscillator?.type || 'sawtooth';
+  const width = sound.oscillator?.pulseWidth;
+  if (type !== 'square' || typeof width !== 'number') return { type };
+  return { type: 'pulse', width: (Math.max(1, Math.min(99, width)) - 50) / 50 };
+}
+
 export function createFormantSynth(config: InstrumentConfig): Tone.ToneAudioNode {
   const fmtConfig = config.formantSynth || DEFAULT_FORMANT_SYNTH;
   let shape = formantShape(fmtConfig);
+  let oscillator = formantOscillator(fmtConfig);
 
   let envelope = {
     attack: (fmtConfig.envelope?.attack || 10) / 1000,
@@ -251,9 +260,7 @@ export function createFormantSynth(config: InstrumentConfig): Tone.ToneAudioNode
 
   const build = () => {
     const synth = new Tone.PolySynth(Tone.Synth, {
-      oscillator: {
-        type: fmtConfig.oscillator?.type || 'sawtooth',
-      } as Partial<Tone.OmniOscillatorOptions>,
+      oscillator: oscillator as Partial<Tone.OmniOscillatorOptions>,
       envelope,
     });
     synth.maxPolyphony = 32;
@@ -336,6 +343,7 @@ export function createFormantSynth(config: InstrumentConfig): Tone.ToneAudioNode
       const fc = newConfig || DEFAULT_FORMANT_SYNTH;
       const env = fc.envelope as Record<string, number>;
       shape = formantShape(fc as Partial<FormantSynthConfig>);
+      oscillator = formantOscillator(fc as Partial<FormantSynthConfig>);
       envelope = {
         attack: env.attack / 1000,
         decay: env.decay / 1000,
@@ -345,7 +353,7 @@ export function createFormantSynth(config: InstrumentConfig): Tone.ToneAudioNode
 
       if (!graph.current) return; // the next build takes the stored settings
       const { synth, filters, sweeps, mix, shelf, lfo, byLfo, byContour, contour } = graph.current;
-      synth.set({ envelope });
+      synth.set({ envelope, oscillator: oscillator as Partial<Tone.OmniOscillatorOptions> });
       contour.set(envelope);
       shape.filters.forEach(({ frequency, Q, sweep }, i) => {
         filters[i].frequency.rampTo(frequency, 0.1);

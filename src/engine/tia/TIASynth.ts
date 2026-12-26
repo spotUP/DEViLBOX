@@ -10,7 +10,7 @@ const TIAParam = {
   AUDF_FINE: 2,    // fine frequency adjustment
   STEREO_WIDTH: 3,
   DETUNE: 4,       // slight detune between the paired channels
-  POLY_RESET: 5,   // reset polynomial counters
+  POLY_RESET: 5,   // 1 = both channels start their noise counters together, 0 = they run apart
 } as const;
 
 /**
@@ -51,11 +51,6 @@ export class TIASynth extends MAMEBaseSynth {
       velocity: Math.floor(velocity * 127),
       time,
     });
-  }
-
-  protected writeKeyOff(time?: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({ type: 'noteOff', note: this.currentNote, time });
   }
 
   // ===========================================================================

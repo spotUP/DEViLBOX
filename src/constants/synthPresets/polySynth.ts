@@ -5,8 +5,9 @@ export const POLYSYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'poly-warm',
     name: 'Warm Poly',
-    description: 'Classic warm poly sound',
+    description: 'Saw pad behind a soft low pass filter',
     category: 'pad',
+    volume: -10.5,
     config: {
       voiceCount: 8,
       voiceType: 'Synth',
@@ -33,14 +34,15 @@ export const POLYSYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'poly-strings',
     name: 'Poly Strings',
-    description: 'String ensemble',
+    description: 'Detuned saws an octave up with a bowed attack',
     category: 'string',
+    volume: -11,
     config: {
       voiceCount: 8,
       voiceType: 'Synth',
       stealMode: 'oldest',
-      oscillator: { type: 'sawtooth', detune: 15, octave: 0 },
-      envelope: { attack: 300, decay: 1500, sustain: 70, release: 800 },
+      oscillator: { type: 'sawtooth', detune: 20, octave: 1 },
+      envelope: { attack: 120, decay: 1500, sustain: 70, release: 500 },
       portamento: 0,
     } as Partial<PolySynthConfig>,
   },
@@ -49,6 +51,7 @@ export const POLYSYNTH_PRESETS: SynthPreset[] = [
     name: 'Poly Organ',
     description: 'Organ-like poly',
     category: 'key',
+    volume: -15,
     config: {
       voiceCount: 8,
       voiceType: 'Synth',
@@ -61,27 +64,29 @@ export const POLYSYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'poly-fm-bell',
     name: 'FM Bell',
-    description: 'Bell-like FM poly',
+    description: 'FM voice an octave up with a long ring',
     category: 'key',
+    volume: -2.5,
     config: {
       voiceCount: 8,
       voiceType: 'FMSynth',
       stealMode: 'oldest',
-      oscillator: { type: 'sine', detune: 0, octave: 0 },
-      envelope: { attack: 5, decay: 1500, sustain: 0, release: 500 },
+      oscillator: { type: 'sine', detune: 0, octave: 1 },
+      envelope: { attack: 5, decay: 2500, sustain: 0, release: 1500 },
       portamento: 0,
     } as Partial<PolySynthConfig>,
   },
   {
     id: 'poly-fm-ep',
     name: 'FM E.Piano',
-    description: 'FM electric piano',
+    description: 'FM voice on a triangle carrier, medium decay',
     category: 'key',
+    volume: -1,
     config: {
       voiceCount: 8,
       voiceType: 'FMSynth',
       stealMode: 'oldest',
-      oscillator: { type: 'sine', detune: 0, octave: 0 },
+      oscillator: { type: 'triangle', detune: 0, octave: 0 },
       envelope: { attack: 10, decay: 800, sustain: 0, release: 300 },
       portamento: 0,
     } as Partial<PolySynthConfig>,
@@ -91,6 +96,7 @@ export const POLYSYNTH_PRESETS: SynthPreset[] = [
     name: 'AM Poly',
     description: 'Amplitude modulation poly',
     category: 'lead',
+    volume: 6,
     config: {
       voiceCount: 6,
       voiceType: 'ToneAM',
@@ -105,6 +111,7 @@ export const POLYSYNTH_PRESETS: SynthPreset[] = [
     name: 'Poly Pluck',
     description: 'Short plucky poly',
     category: 'pluck',
+    volume: -8.5,
     config: {
       voiceCount: 8,
       voiceType: 'Synth',
@@ -119,6 +126,7 @@ export const POLYSYNTH_PRESETS: SynthPreset[] = [
     name: 'Glide Poly',
     description: 'Portamento poly',
     category: 'lead',
+    volume: -10.5,
     config: {
       voiceCount: 4,
       voiceType: 'Synth',
@@ -133,6 +141,7 @@ export const POLYSYNTH_PRESETS: SynthPreset[] = [
     name: 'Square Poly',
     description: 'Hollow square wave poly',
     category: 'pad',
+    volume: -14,
     config: {
       voiceCount: 8,
       voiceType: 'Synth',
@@ -147,6 +156,7 @@ export const POLYSYNTH_PRESETS: SynthPreset[] = [
     name: 'Pure Sine',
     description: 'Clean sine wave poly',
     category: 'pad',
+    volume: -12,
     config: {
       voiceCount: 8,
       voiceType: 'Synth',
@@ -159,14 +169,15 @@ export const POLYSYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'poly-tri',
     name: 'Triangle Poly',
-    description: 'Soft triangle wave',
+    description: 'Triangle an octave down, held',
     category: 'pad',
+    volume: -11,
     config: {
       voiceCount: 8,
       voiceType: 'Synth',
       stealMode: 'oldest',
-      oscillator: { type: 'triangle', detune: 5, octave: 0 },
-      envelope: { attack: 150, decay: 1000, sustain: 40, release: 600 },
+      oscillator: { type: 'triangle', detune: 5, octave: -1 },
+      envelope: { attack: 150, decay: 1000, sustain: 80, release: 600 },
       portamento: 0,
     } as Partial<PolySynthConfig>,
   },
@@ -175,6 +186,7 @@ export const POLYSYNTH_PRESETS: SynthPreset[] = [
     name: 'Thick Poly',
     description: 'Heavy detuned poly',
     category: 'pad',
+    volume: -11,
     config: {
       voiceCount: 4,
       voiceType: 'Synth',
@@ -189,6 +201,7 @@ export const POLYSYNTH_PRESETS: SynthPreset[] = [
     name: 'Thin Poly',
     description: 'Light clean poly',
     category: 'lead',
+    volume: -10.5,
     config: {
       voiceCount: 8,
       voiceType: 'Synth',
@@ -203,6 +216,7 @@ export const POLYSYNTH_PRESETS: SynthPreset[] = [
     name: 'Sub Poly',
     description: 'Deep sub bass poly',
     category: 'bass',
+    volume: -12,
     config: {
       voiceCount: 4,
       voiceType: 'Synth',
@@ -217,6 +231,7 @@ export const POLYSYNTH_PRESETS: SynthPreset[] = [
     name: 'Bright Poly',
     description: 'Bright cutting poly',
     category: 'lead',
+    volume: -10.5,
     config: {
       voiceCount: 6,
       voiceType: 'Synth',
@@ -229,8 +244,9 @@ export const POLYSYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'poly-dark',
     name: 'Dark Poly',
-    description: 'Muffled dark poly',
+    description: 'Saws an octave down behind a low filter',
     category: 'pad',
+    volume: -10.5,
     config: {
       voiceCount: 8,
       voiceType: 'Synth',
@@ -245,6 +261,7 @@ export const POLYSYNTH_PRESETS: SynthPreset[] = [
     name: 'Stab',
     description: 'Short chord stab',
     category: 'key',
+    volume: -8,
     config: {
       voiceCount: 8,
       voiceType: 'Synth',
@@ -259,6 +276,7 @@ export const POLYSYNTH_PRESETS: SynthPreset[] = [
     name: 'Swirl',
     description: 'Evolving detune pad',
     category: 'pad',
+    volume: -14,
     config: {
       voiceCount: 6,
       voiceType: 'Synth',
@@ -273,6 +291,7 @@ export const POLYSYNTH_PRESETS: SynthPreset[] = [
     name: 'Vintage',
     description: 'Classic polysynth',
     category: 'pad',
+    volume: -10.5,
     config: {
       voiceCount: 6,
       voiceType: 'Synth',

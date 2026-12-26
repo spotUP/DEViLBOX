@@ -294,7 +294,7 @@ const PreviewScope: React.FC<{ config: SunTronicConfig }> = ({ config }) => {
 const Section: React.FC<{ title: string; extra?: React.ReactNode; children: React.ReactNode }> = ({ title, extra, children }) => (
   <div className="space-y-1.5">
     <div className="flex items-center justify-between">
-      <div className="text-[10px] text-text-muted font-mono uppercase tracking-wider">{title}</div>
+      <div data-section-title className="text-[10px] text-text-muted font-mono uppercase tracking-wider">{title}</div>
       {extra}
     </div>
     {children}

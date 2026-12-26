@@ -15,7 +15,11 @@
  * envelopes (the original ASC relied on CPU-driven volume changes),
  * preset wavetables, and linear interpolation.
  *
- * 8-voice polyphony, MIDI-controlled.
+ * A key can play up to four chip voices (the four the chip has), stacked
+ * in unison, octaves or fifths, and the wave can change into a second
+ * wave over time, as a program does by rewriting the chip's wave memory.
+ *
+ * 8 keys at once, MIDI-controlled.
  */
 
 #include <emscripten/bind.h>
@@ -32,7 +36,21 @@ namespace devilbox {
 static constexpr int WAVETABLE_SIZE = 512;    // 9-bit address space
 static constexpr int PHASE_FRAC_BITS = 15;    // 15-bit fractional phase
 static constexpr int NUM_VOICES = 8;
-static constexpr int NUM_PRESETS = 8;
+static constexpr int NUM_PRESETS = 8;      // built-in programs
+static constexpr int NUM_WAVES = 24;       // computed waves; the first eight belong to the programs
+static constexpr int MAX_LAYERS = 4;       // chip voices one key can play: the chip has four
+static constexpr int NUM_STACKS = 6;
+// Semitones of each chip voice of a key above the key played
+static constexpr int STACKS[NUM_STACKS][MAX_LAYERS] = {
+    { 0, 0, 0, 0 },      // Unison
+    { 0, 12, 0, 12 },    // Octave above
+    { 0, -12, 0, -12 },  // Octave below
+    { 0, 7, 12, 19 },    // Fifths
+    { 0, 12, 19, 24 },   // Organ stops
+    { 0, -12, 12, 24 },  // Octaves
+};
+// Share of the detune each chip voice of a key gets; the first stays in tune
+static constexpr float LAYER_DETUNE[MAX_LAYERS] = { 0.0f, 1.0f, -1.0f, 0.5f };
 static constexpr float PI = 3.14159265358979323846f;
 
 // ============================================================================
@@ -113,9 +131,13 @@ struct Voice {
     float velocity;
     bool active;
 
-    uint32_t phase;       // 9.15 fixed-point phase accumulator
-    uint32_t increment;   // phase increment per sample
-    int wavetableIdx;     // which preset wavetable to use
+    uint32_t phase[MAX_LAYERS];       // 9.15 fixed-point phase accumulator, one per chip voice of the key
+    uint32_t increment[MAX_LAYERS];   // phase increment per sample
+    int layers;           // chip voices this key plays, 1-4
+    int wavetableIdx;     // which wavetable to use
+    int waveEnd;          // wave the table changes into
+    float morph;          // 0 = the wave, 1 = the second wave
+    float morphDir;       // +1 towards the second wave, -1 back
 
     Envelope env;
 
@@ -125,9 +147,13 @@ struct Voice {
         midiNote = -1;
         velocity = 0;
         active = false;
-        phase = 0;
-        increment = 0;
+        std::memset(phase, 0, sizeof(phase));
+        std::memset(increment, 0, sizeof(increment));
+        layers = 1;
         wavetableIdx = 0;
+        waveEnd = 0;
+        morph = 0;
+        morphDir = 1;
         env = Envelope();
     }
 };
@@ -155,6 +181,12 @@ enum ParamId {
     PARAM_RELEASE = 5,
     PARAM_STEREO_WIDTH = 6,
     PARAM_DETUNE = 7,
+    PARAM_OCTAVE = 8,
+    PARAM_VOICES = 9,       // chip voices per key, 1-4
+    PARAM_STACK = 10,       // interval set of those voices
+    PARAM_WAVE_END = 11,    // second wave
+    PARAM_WAVE_TIME = 12,   // seconds from the wave to the second wave, 0 = no change
+    PARAM_WAVE_LOOP = 13,   // 1 = back and forth while the key sounds
 };
 
 // ============================================================================
@@ -168,6 +200,12 @@ public:
         currentWaveform_ = 0;
         stereoWidth_ = 0.3f;
         detune_ = 0.0f;
+        octave_ = 0;
+        layers_ = 1;
+        stack_ = 0;
+        waveEnd_ = 0;
+        morphStep_ = 0.0f;
+        waveLoop_ = false;
         pitchBendFactor_ = 1.0f;
         std::memset(wavetables_, 0, sizeof(wavetables_));
         initPresets();
@@ -198,13 +236,14 @@ public:
         v->active = true;
         v->wavetableIdx = currentWaveform_;
 
-        // Compute phase increment from MIDI note
-        // increment = freq * WAVETABLE_SIZE * (1 << PHASE_FRAC_BITS) / sampleRate
-        float freq = 440.0f * std::pow(2.0f, (note - 69) / 12.0f) * pitchBendFactor_;
-        float fIncr = freq * static_cast<float>(WAVETABLE_SIZE << PHASE_FRAC_BITS) / sampleRate_;
-        v->increment = static_cast<uint32_t>(std::max(0.0f, fIncr));
-
-        v->phase = 0;
+        v->layers = layers_;
+        v->waveEnd = waveEnd_;
+        v->morph = 0;
+        v->morphDir = 1;
+        for (int k = 0; k < MAX_LAYERS; k++) {
+            v->increment[k] = incrementOf(note, k);
+            v->phase[k] = startPhase(k);
+        }
         v->env = currentEnv_;
         v->env.trigger();
     }
@@ -219,7 +258,7 @@ public:
 
     // Wave of the held notes only; the next note plays the instrument's wave
     void setWaveform(int index) {
-        const int wave = std::max(0, std::min(NUM_PRESETS - 1, index));
+        const int wave = std::max(0, std::min(NUM_WAVES - 1, index));
         for (Voice& v : voices_) {
             if (v.active && v.env.stage != ENV_RELEASE) v.wavetableIdx = wave;
         }
@@ -228,7 +267,9 @@ public:
     // Held notes start their wave again
     void phaseReset() {
         for (Voice& v : voices_) {
-            if (v.active && v.env.stage != ENV_RELEASE) v.phase = 0;
+            if (v.active && v.env.stage != ENV_RELEASE) {
+                for (int k = 0; k < MAX_LAYERS; k++) v.phase[k] = startPhase(k);
+            }
         }
     }
 
@@ -262,30 +303,51 @@ public:
                     continue;
                 }
 
-                // Read wavetable with linear interpolation
                 const int8_t* wt = wavetables_[voice.wavetableIdx];
+                const int8_t* wtEnd = wavetables_[voice.waveEnd];
+                // Simple stereo panning based on voice index; every other chip voice of a key sits on the other side
+                const float keyPan = 0.5f + stereoWidth_ * (static_cast<float>(v) / (NUM_VOICES - 1) - 0.5f);
 
-                uint32_t intPart = (voice.phase >> PHASE_FRAC_BITS) & (WAVETABLE_SIZE - 1);
-                uint32_t nextPart = (intPart + 1) & (WAVETABLE_SIZE - 1);
-                float frac = static_cast<float>(voice.phase & ((1 << PHASE_FRAC_BITS) - 1))
-                           / static_cast<float>(1 << PHASE_FRAC_BITS);
+                for (int k = 0; k < voice.layers; k++) {
+                    // Read wavetable with linear interpolation
+                    uint32_t intPart = (voice.phase[k] >> PHASE_FRAC_BITS) & (WAVETABLE_SIZE - 1);
+                    uint32_t nextPart = (intPart + 1) & (WAVETABLE_SIZE - 1);
+                    float frac = static_cast<float>(voice.phase[k] & ((1 << PHASE_FRAC_BITS) - 1))
+                               / static_cast<float>(1 << PHASE_FRAC_BITS);
 
-                float sample = wt[intPart] * (1.0f - frac) + wt[nextPart] * frac;
-                sample /= 128.0f;  // normalize to -1..+1
+                    float sample = wt[intPart] * (1.0f - frac) + wt[nextPart] * frac;
+                    if (voice.morph > 0.0f) {
+                        // The table on its way to the second wave, as a program rewriting the wave memory leaves it
+                        const float end = wtEnd[intPart] * (1.0f - frac) + wtEnd[nextPart] * frac;
+                        sample += (end - sample) * voice.morph;
+                    }
+                    sample /= 128.0f;  // normalize to -1..+1
 
-                sample *= envLevel * voice.velocity;
+                    sample *= envLevel * voice.velocity;
 
-                // Simple stereo panning based on voice index
-                float pan = 0.5f + stereoWidth_ * (static_cast<float>(v) / (NUM_VOICES - 1) - 0.5f);
-                mixL += sample * (1.0f - pan);
-                mixR += sample * pan;
+                    const float pan = (k & 1) ? 1.0f - keyPan : keyPan;
+                    mixL += sample * (1.0f - pan);
+                    mixR += sample * pan;
 
-                // Advance phase with optional detune
-                uint32_t detuneOffset = 0;
-                if (detune_ > 0 && (v & 1)) {
-                    detuneOffset = static_cast<uint32_t>(voice.increment * detune_ * 0.02f);
+                    // Advance phase with optional detune: every other key, and the further chip voices of a key
+                    int32_t detuneOffset = 0;
+                    if (detune_ > 0) {
+                        const float share = ((v & 1) ? 1.0f : 0.0f) + LAYER_DETUNE[k];
+                        if (share != 0.0f) detuneOffset = static_cast<int32_t>(voice.increment[k] * detune_ * 0.02f * share);
+                    }
+                    voice.phase[k] += voice.increment[k] + static_cast<uint32_t>(detuneOffset);
                 }
-                voice.phase += voice.increment + detuneOffset;
+
+                if (morphStep_ > 0.0f) {
+                    voice.morph += voice.morphDir * morphStep_;
+                    if (voice.morph >= 1.0f) {
+                        voice.morph = 1.0f;
+                        if (waveLoop_) voice.morphDir = -1.0f;
+                    } else if (voice.morph <= 0.0f) {
+                        voice.morph = 0.0f;
+                        voice.morphDir = 1.0f;
+                    }
+                }
             }
 
             outL[i] = std::max(-1.0f, std::min(1.0f, mixL * volume_));
@@ -303,7 +365,7 @@ public:
                 volume_ = std::max(0.0f, std::min(1.0f, value));
                 break;
             case PARAM_WAVEFORM:
-                currentWaveform_ = std::max(0, std::min(NUM_PRESETS - 1, static_cast<int>(value)));
+                currentWaveform_ = std::max(0, std::min(NUM_WAVES - 1, static_cast<int>(value)));
                 break;
             case PARAM_ATTACK:
                 currentEnv_.attackRate = levelPerSample(value);
@@ -322,6 +384,26 @@ public:
                 break;
             case PARAM_DETUNE:
                 detune_ = std::max(0.0f, std::min(1.0f, value));
+                break;
+            case PARAM_OCTAVE:
+                octave_ = std::max(-3, std::min(3, static_cast<int>(std::lround(value))));
+                retune();
+                break;
+            case PARAM_VOICES:
+                layers_ = std::max(1, std::min(MAX_LAYERS, static_cast<int>(std::lround(value))));
+                break;
+            case PARAM_STACK:
+                stack_ = std::max(0, std::min(NUM_STACKS - 1, static_cast<int>(std::lround(value))));
+                retune();
+                break;
+            case PARAM_WAVE_END:
+                waveEnd_ = std::max(0, std::min(NUM_WAVES - 1, static_cast<int>(std::lround(value))));
+                break;
+            case PARAM_WAVE_TIME:
+                morphStep_ = value > 0.0f ? levelPerSample(value) : 0.0f;
+                break;
+            case PARAM_WAVE_LOOP:
+                waveLoop_ = value >= 0.5f;
                 break;
         }
     }
@@ -365,13 +447,7 @@ public:
 
     void pitchBend(float value) {
         pitchBendFactor_ = std::pow(2.0f, value * 2.0f / 12.0f);
-        for (int v = 0; v < NUM_VOICES; v++) {
-            if (voices_[v].active && voices_[v].midiNote >= 0) {
-                float freq = 440.0f * std::pow(2.0f, (voices_[v].midiNote - 69) / 12.0f) * pitchBendFactor_;
-                float fIncr = freq * static_cast<float>(WAVETABLE_SIZE << PHASE_FRAC_BITS) / sampleRate_;
-                voices_[v].increment = static_cast<uint32_t>(std::max(0.0f, fIncr));
-            }
-        }
+        retune();
     }
 
     void programChange(int program) {
@@ -388,12 +464,67 @@ private:
     int currentWaveform_;
     float stereoWidth_;
     float detune_;
+    int layers_;          // Chip voices the next key plays
+    int stack_;           // Row of STACKS
+    int waveEnd_;         // Second wave of the next key
+    float morphStep_;     // Way to the second wave per output sample, 0 = the wave stays
+    bool waveLoop_;       // Back and forth instead of once
+    int octave_;          // Shifts the sound only: a voice keeps the key it was played with, for the key-off
     float pitchBendFactor_;
 
     Voice voices_[NUM_VOICES];
-    int8_t wavetables_[NUM_PRESETS][WAVETABLE_SIZE];
+    int8_t wavetables_[NUM_WAVES][WAVETABLE_SIZE];
     Envelope currentEnv_;
     Preset presets_[NUM_PRESETS];
+
+    // increment = freq * WAVETABLE_SIZE * (1 << PHASE_FRAC_BITS) / sampleRate
+    uint32_t incrementOf(int note, int layer) const {
+        const float freq = 440.0f * std::pow(2.0f, (note - 69 + STACKS[stack_][layer]) / 12.0f + octave_) * pitchBendFactor_;
+        return static_cast<uint32_t>(std::max(0.0f, freq * static_cast<float>(WAVETABLE_SIZE << PHASE_FRAC_BITS) / sampleRate_));
+    }
+
+    void retune() {
+        for (Voice& v : voices_) {
+            if (!v.active || v.midiNote < 0) continue;
+            for (int k = 0; k < MAX_LAYERS; k++) v.increment[k] = incrementOf(v.midiNote, k);
+        }
+    }
+
+    // The further chip voices of a key start a quarter turn apart, so a stack does not begin with all peaks at once
+    static uint32_t startPhase(int layer) { return static_cast<uint32_t>(layer * (WAVETABLE_SIZE / 4)) << PHASE_FRAC_BITS; }
+
+    // Wave from the levels of its harmonics (amps[0] = the fundamental), peak at 120
+    void additive(int idx, const float* amps, int count) {
+        float buf[WAVETABLE_SIZE];
+        float peak = 1e-9f;
+        for (int i = 0; i < WAVETABLE_SIZE; i++) {
+            float v = 0;
+            for (int h = 0; h < count; h++) {
+                if (amps[h] != 0.0f) v += amps[h] * sinf(2.0f * PI * (h + 1) * i / WAVETABLE_SIZE);
+            }
+            buf[i] = v;
+            peak = std::max(peak, std::fabs(v));
+        }
+        for (int i = 0; i < WAVETABLE_SIZE; i++) {
+            wavetables_[idx][i] = static_cast<int8_t>(120.0f * buf[i] / peak);
+        }
+    }
+
+    // Sung vowel at middle C: a falling harmonic series through three resonances (Hz, level)
+    void vowel(int idx, const float formants[3][2]) {
+        float amps[32];
+        for (int h = 0; h < 32; h++) {
+            const float hz = 261.63f * (h + 1);
+            float level = 0;
+            for (int f = 0; f < 3; f++) {
+                const float d = (hz - formants[f][0]) / 220.0f;
+                level += formants[f][1] * std::exp(-d * d);
+            }
+            amps[h] = level / (h + 1);
+        }
+        amps[0] += 0.5f;
+        additive(idx, amps, 32);
+    }
 
     // Envelope time in seconds over the full level range
     float levelPerSample(float seconds) const {
@@ -464,6 +595,75 @@ private:
             v += 0.5f * sinf(4.0f * PI * i / WAVETABLE_SIZE);
             v += 0.35f * sinf(4.0f * PI * 0.998f * i / WAVETABLE_SIZE);
             wavetables_[7][i] = static_cast<int8_t>(45.0f * v);
+        }
+        // The waves below belong to no program. Each is computed, none is a recording.
+        float a[32];
+        auto clear = [&a]() { for (float& x : a) x = 0.0f; };
+
+        // 8: Electric piano (round tone with a tine high above)
+        clear(); a[0] = 1.0f; a[1] = 0.28f; a[2] = 0.08f; a[6] = 0.14f; a[13] = 0.06f;
+        additive(8, a, 32);
+
+        // 9: Bell (partials spread far apart)
+        clear(); a[0] = 0.6f; a[3] = 1.0f; a[6] = 0.5f; a[10] = 0.35f; a[15] = 0.2f; a[22] = 0.1f;
+        additive(9, a, 32);
+
+        // 10, 11: Choir vowels
+        static const float AH[3][2] = { { 800.0f, 1.0f }, { 1150.0f, 0.6f }, { 2900.0f, 0.5f } };
+        static const float OO[3][2] = { { 350.0f, 1.0f }, { 640.0f, 0.4f }, { 2700.0f, 0.1f } };
+        vowel(10, AH);
+        vowel(11, OO);
+
+        // 12: Brass (full series, the upper harmonics falling away)
+        for (int h = 0; h < 32; h++) a[h] = (h < 6 ? 1.0f : std::exp(-(h - 5) / 3.0f)) / (h + 1);
+        additive(12, a, 20);
+
+        // 13: Plucked string (plucked at a fifth of its length)
+        for (int h = 0; h < 32; h++) a[h] = sinf(PI * (h + 1) / 5.0f) / ((h + 1) * std::sqrt(static_cast<float>(h + 1)));
+        additive(13, a, 32);
+
+        // 14: Round bass
+        clear(); a[0] = 1.0f; a[1] = 0.5f; a[2] = 0.3f; a[3] = 0.1f; a[4] = 0.05f;
+        additive(14, a, 8);
+
+        // 15: Clarinet (odd harmonics)
+        clear(); for (int h = 0; h < 11; h += 2) a[h] = 1.0f / (h + 1);
+        a[2] *= 1.5f;
+        additive(15, a, 12);
+
+        // 16: Clavinet (narrow pulse)
+        for (int h = 0; h < 32; h++) a[h] = sinf(PI * (h + 1) * 0.12f) / (h + 1);
+        additive(16, a, 30);
+
+        // 17: Vibraphone
+        clear(); a[0] = 1.0f; a[3] = 0.35f; a[9] = 0.1f;
+        additive(17, a, 12);
+
+        // 18: Full organ (stops at 16, 8, 5 1/3, 4, 2 2/3 and 2 foot)
+        clear(); a[0] = 1.0f; a[1] = 0.9f; a[2] = 0.6f; a[3] = 0.7f; a[5] = 0.4f; a[7] = 0.5f;
+        additive(18, a, 8);
+
+        // 19: Soft saw (for string sections)
+        for (int h = 0; h < 32; h++) a[h] = std::exp(-h / 6.0f) / (h + 1);
+        additive(19, a, 16);
+
+        // 20: Glass
+        clear(); a[0] = 0.5f; a[4] = 0.7f; a[7] = 0.5f; a[11] = 0.3f;
+        additive(20, a, 12);
+
+        // 21: Harpsichord (bright, the harmonics falling slowly)
+        for (int h = 0; h < 32; h++) a[h] = ((h & 1) ? 0.6f : 1.0f) / std::sqrt(static_cast<float>(h + 1));
+        additive(21, a, 28);
+
+        // 22: Oboe (weak fundamental, strong middle)
+        clear(); a[0] = 0.4f; a[1] = 0.7f; a[2] = 1.0f; a[3] = 0.9f; a[4] = 0.8f; a[5] = 0.35f; a[6] = 0.2f; a[7] = 0.1f;
+        additive(22, a, 8);
+
+        // 23: Noise (512 fixed random bytes; it buzzes at the pitch of the key)
+        uint32_t seed = 0x12345678u;
+        for (int i = 0; i < WAVETABLE_SIZE; i++) {
+            seed = seed * 1664525u + 1013904223u;
+            wavetables_[23][i] = static_cast<int8_t>(static_cast<int>(seed >> 24) - 128);
         }
     }
 

@@ -1,12 +1,14 @@
 import type { InstrumentPreset } from '../../types/instrument';
 import { CZ101_PRESET_NAMES, cz101PresetParameters } from '../../engine/cz101/cz101Presets';
+import { CZ101_TONE_NAME_PARAM, CZ101_TONE_PARAM } from '../../engine/cz101/cz101Sysex';
 
 /** One factory preset per bank entry: the names and knob values come from the bank, not from here. */
 const CZ101_FACTORY_PRESETS: InstrumentPreset['config'][] = CZ101_PRESET_NAMES.map((name, index) => ({
   type: 'synth' as const,
   name: `CZ ${name}`,
   synthType: 'CZ101' as const,
-  parameters: { ...cz101PresetParameters(index), volume: 0.8 },
+  // Empty tone: an imported patch the instrument carries would play instead of this one
+  parameters: { [CZ101_TONE_PARAM]: '', [CZ101_TONE_NAME_PARAM]: '', ...cz101PresetParameters(index), volume: 0.8 },
   effects: [],
   volume: -8,
   pan: 0,

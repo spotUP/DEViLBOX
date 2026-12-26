@@ -1,0 +1,179 @@
+/*
+ * CMIPanel.css: every material of the drawn Fairlight CMI panel, in one place.
+ * A hardware picture: its colours are the machine's (moulded off-white plastic, painted metal, a green phosphor tube),
+ * the same in every theme (owner 2026-12-25). Static layers only: gradients and one noise texture, no animation.
+ * One light for all parts: from the top left. So raised parts are light on top and left, recesses are dark there.
+ */
+.cmi-case {
+  --cmi-plastic: #d9d4c4;
+  --cmi-plastic-light: #f1ede0;
+  --cmi-plastic-shade: #a9a391;
+  --cmi-metal: #8f8d84;
+  --cmi-metal-light: #b5b3a9;
+  --cmi-ink: #2b2a26;
+  --cmi-key: #3b3d40;
+  --cmi-key-light: #5d6064;
+  --cmi-key-shade: #17181a;
+  --cmi-phosphor: #5dff8a;
+  --cmi-tube: #03110a;
+  --cmi-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  position: absolute; top: 0; left: 0; transform-origin: 0 0;
+  box-sizing: border-box; padding: 18px;
+  display: grid; gap: 18px;
+  /* stacked (a narrow editor): the monitor on top, the controls under it */
+  grid-template-columns: 1fr; grid-template-areas: "monitor" "strip";
+  border-radius: 12px;
+  color: var(--cmi-ink); font-size: 10px; line-height: 1.2; user-select: none;
+  /* painted metal base: fine grain over a soft top-left light */
+  background: var(--cmi-grain), linear-gradient(160deg, var(--cmi-metal-light) 0%, var(--cmi-metal) 38%, #77756d 100%);
+  background-blend-mode: multiply, normal;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.55), inset -1px -2px 0 rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+/* Two columns, a fixed grid: the monitor left, everything else right. The layout comes from the room (cmiPanelFit), never from the content */
+.cmi-case[data-layout='tall'], .cmi-case[data-layout='wide'] { grid-template-columns: 724px minmax(0, 1fr); grid-template-areas: "monitor strip"; }
+.cmi-case[data-layout='tall'] .cmi-strip { grid-template-columns: minmax(0, 1fr); }
+.cmi-case[data-layout='tall'] .cmi-group--faders { grid-row: auto; }
+.cmi-case[data-layout='tall'] .cmi-monitor, .cmi-case[data-layout='wide'] .cmi-monitor { align-self: start; }
+.cmi-case *, .cmi-case *::before, .cmi-case *::after { box-sizing: border-box; }
+
+/* Monitor housing: moulded plastic, raised from the base */
+.cmi-monitor {
+  grid-area: monitor; justify-self: center; position: relative; width: 724px; height: 564px; padding: 20px 26px 0;
+  border-radius: 16px 16px 10px 10px;
+  background: var(--cmi-grain), linear-gradient(168deg, var(--cmi-plastic-light) 0%, var(--cmi-plastic) 30%, var(--cmi-plastic) 70%, var(--cmi-plastic-shade) 100%);
+  background-blend-mode: soft-light, normal;
+  box-shadow: inset 2px 2px 1px rgba(255, 255, 255, 0.8), inset -2px -3px 4px rgba(0, 0, 0, 0.28), inset 0 0 0 1px rgba(0, 0, 0, 0.25),
+    5px 7px 14px rgba(0, 0, 0, 0.5), 1px 2px 2px rgba(0, 0, 0, 0.4);
+}
+/* mould seam across the housing under the bezel */
+.cmi-monitor::after {
+  content: ''; position: absolute; left: 3px; right: 3px; top: 541px; height: 2px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.35), rgba(255, 255, 255, 0.6));
+}
+/* Bezel: a deep recess with sloped walls. Top and left walls lie in shadow, bottom and right walls catch the light */
+.cmi-bezel {
+  position: relative; width: 672px; height: 516px; padding: 24px; border-radius: 26px;
+  background: linear-gradient(to bottom, #0b0b0a 0, #1c1c1a 24px, rgba(0, 0, 0, 0) 24px, rgba(0, 0, 0, 0) calc(100% - 24px), #2b2b28 calc(100% - 24px), #3b3a36 100%),
+    linear-gradient(to right, #101010 0, #222220 24px, #1a1a18 24px, #1a1a18 calc(100% - 24px), #262624 calc(100% - 24px), #32312e 100%);
+  box-shadow: inset 5px 6px 10px rgba(0, 0, 0, 0.9), inset -2px -2px 3px rgba(255, 255, 255, 0.18),
+    -1px -1px 0 rgba(0, 0, 0, 0.4), 1px 1px 0 rgba(255, 255, 255, 0.85);
+}
+/* The tube: glass face, rounded corners, phosphor behind it */
+.cmi-tube {
+  position: relative; width: 624px; height: 468px; overflow: hidden; cursor: crosshair; touch-action: none; outline: none;
+  border-radius: 38px / 34px; background: var(--cmi-tube);
+  box-shadow: 0 0 0 3px #050505, 2px 3px 0 3px rgba(255, 255, 255, 0.12), -3px -4px 8px 3px rgba(0, 0, 0, 0.9);
+}
+/* The picture is flat behind the glass: the pen maps straight from this rectangle, at every panel scale */
+/* Place and size come from the panel: a whole number of device pixels per scan line where the glass allows it */
+.cmi-screen { position: absolute; display: block; }
+/* Pen mark: the spot the light pen points at */
+.cmi-pen {
+  position: absolute; left: 0; top: 0; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; pointer-events: none; display: none;
+  background: #eafff0; box-shadow: 0 0 6px 3px rgba(93, 255, 138, 0.8); mix-blend-mode: difference;
+}
+.cmi-glass {
+  position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background:
+    /* window reflection, top left */
+    radial-gradient(ellipse 46% 20% at 26% 9%, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0) 70%),
+    linear-gradient(128deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.02) 22%, rgba(255, 255, 255, 0) 36%),
+    /* the bulge of the glass: lighter in the middle, darker towards the corners */
+    radial-gradient(ellipse 75% 75% at 50% 48%, rgba(93, 255, 138, 0.06) 0%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.5) 100%);
+  box-shadow: inset 0 0 46px 12px rgba(0, 0, 0, 0.85), inset 0 0 6px 2px rgba(0, 0, 0, 0.9);
+}
+.cmi-badge {
+  position: absolute; left: 30px; top: 546px; padding: 1px 8px; border-radius: 2px; font-size: 9px; color: #e9e6da;
+  background: linear-gradient(to bottom, #4a4b4d, #2c2d2f); box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.25), 1px 1px 1px rgba(0, 0, 0, 0.5);
+}
+.cmi-vents {
+  position: absolute; right: 30px; top: 547px; width: 200px; height: 11px; border-radius: 2px;
+  background: linear-gradient(to bottom, #000 0, #2a2a27 100%);
+  -webkit-mask-image: repeating-linear-gradient(to right, #000 0, #000 5px, transparent 5px, transparent 9px);
+  mask-image: repeating-linear-gradient(to right, #000 0, #000 5px, transparent 5px, transparent 9px);
+}
+
+/* Control strip: a painted metal plate let into the base, four screws */
+.cmi-strip {
+  grid-area: strip; position: relative; padding: 26px; border-radius: 4px;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 18px 28px; align-content: start;
+  background: var(--cmi-grain), linear-gradient(165deg, #cfcbbb 0%, #bdb9a9 45%, #a7a393 100%);
+  background-blend-mode: multiply, normal;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.7), inset -1px -1px 0 rgba(0, 0, 0, 0.3),
+    -1px -1px 1px rgba(0, 0, 0, 0.55), 1px 1px 0 rgba(255, 255, 255, 0.4);
+}
+.cmi-group--faders { grid-row: span 4; }
+.cmi-screw {
+  position: absolute; width: 11px; height: 11px; border-radius: 50%;
+  background: linear-gradient(45deg, rgba(0, 0, 0, 0) 44%, #2a2a28 44%, #2a2a28 56%, rgba(0, 0, 0, 0) 56%), radial-gradient(circle at 35% 30%, #f3f3ef, #9c9a92 60%, #5f5d57);
+  box-shadow: 1px 1px 1px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+.cmi-screw[data-at='tl'] { left: 5px; top: 5px; } .cmi-screw[data-at='tr'] { right: 5px; top: 5px; transform: rotate(70deg); }
+.cmi-screw[data-at='bl'] { left: 5px; bottom: 5px; transform: rotate(25deg); } .cmi-screw[data-at='br'] { right: 5px; bottom: 5px; transform: rotate(110deg); }
+
+.cmi-group { display: flex; flex-direction: column; gap: 5px; }
+.cmi-legend { display: flex; justify-content: space-between; font-size: 10px; color: var(--cmi-ink); padding-bottom: 2px; border-bottom: 1px solid rgba(0, 0, 0, 0.35); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5); }
+.cmi-row { display: flex; gap: 6px; align-items: center; }
+
+/* Key caps: raised, with side walls; pressed = travelled down, walls gone */
+.cmi-key {
+  flex: 1 1 0; min-width: 0; height: 44px; padding: 0 4px; border: 0; border-radius: 4px; cursor: pointer;
+  font: inherit; font-size: 12px; font-weight: 400; color: #ecebe4; white-space: nowrap;
+  background: linear-gradient(165deg, var(--cmi-key-light) 0%, var(--cmi-key) 55%, #303234 100%);
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.28), inset -1px -1px 0 rgba(0, 0, 0, 0.4),
+    0 4px 0 var(--cmi-key-shade), 0 5px 0 #000, 2px 7px 5px rgba(0, 0, 0, 0.5);
+  transform: translateY(-4px);
+}
+.cmi-key:active, .cmi-key[aria-pressed='true'] {
+  transform: translateY(-1px); color: var(--cmi-phosphor);
+  background: linear-gradient(165deg, #4a4d50 0%, #2e3032 60%, #26282a 100%);
+  box-shadow: inset 1px 2px 2px rgba(0, 0, 0, 0.55), 0 1px 0 var(--cmi-key-shade), 0 2px 0 #000, 1px 2px 2px rgba(0, 0, 0, 0.45);
+}
+.cmi-key:focus-visible, .cmi-fader:focus-visible { outline: 2px solid #1c4fa8; outline-offset: 3px; }
+.cmi-key-well { padding: 8px 6px 4px; border-radius: 4px; background: #1d1d1b; box-shadow: inset 2px 3px 4px rgba(0, 0, 0, 0.85), 1px 1px 0 rgba(255, 255, 255, 0.55); }
+
+/* Faders: a slot with depth, a cap with a grip and its shadow */
+.cmi-faders { display: flex; justify-content: space-between; gap: 4px; }
+.cmi-fader { position: relative; flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 4px; border-radius: 3px; touch-action: none; cursor: ns-resize; }
+.cmi-fader[data-choosable] { cursor: pointer; background: #e3b341; box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.6), 1px 1px 2px rgba(0, 0, 0, 0.5); }
+.cmi-fader-track {
+  position: relative; width: 30px; height: 225px; margin: 8px 0;
+  background: repeating-linear-gradient(to bottom, rgba(43, 42, 38, 0.75) 0, rgba(43, 42, 38, 0.75) 1px, rgba(0, 0, 0, 0) 1px, rgba(0, 0, 0, 0) 15px);
+}
+.cmi-fader-slot {
+  position: absolute; left: 12px; top: -6px; bottom: -6px; width: 6px; border-radius: 3px;
+  background: linear-gradient(to right, #000 0%, #1a1a18 55%, #3a3935 100%);
+  box-shadow: inset 2px 2px 3px #000, 1px 1px 0 rgba(255, 255, 255, 0.65), -1px -1px 0 rgba(0, 0, 0, 0.35);
+}
+.cmi-fader-cap {
+  position: absolute; left: 2px; width: 26px; height: 16px; margin-top: -8px; border-radius: 2px;
+  background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.22) 0, rgba(255, 255, 255, 0.22) 1px, rgba(0, 0, 0, 0.35) 1px, rgba(0, 0, 0, 0.35) 2px, rgba(0, 0, 0, 0) 2px, rgba(0, 0, 0, 0) 3px),
+    linear-gradient(to bottom, #6a6d70 0%, #3f4144 45%, #2a2c2e 100%);
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.35), inset -1px -1px 0 rgba(0, 0, 0, 0.5), 3px 5px 5px rgba(0, 0, 0, 0.55), 0 1px 0 #000;
+}
+.cmi-fader-cap::after { content: ''; position: absolute; left: 0; right: 0; top: 7px; height: 2px; background: #f2f0e6; box-shadow: 0 1px 0 rgba(0, 0, 0, 0.6); }
+.cmi-fader-name { font-size: 10px; text-align: center; white-space: nowrap; }
+.cmi-fader-value { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10px; color: #45433d; }
+
+/* Wave readout: a small window in the plate */
+.cmi-readout {
+  flex: 2 1 0; min-width: 0; height: 30px; padding: 0 8px; display: flex; align-items: center; gap: 6px; border-radius: 3px; overflow: hidden; white-space: nowrap;
+  color: var(--cmi-phosphor); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; text-shadow: 0 0 5px rgba(93, 255, 138, 0.6);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 40%), var(--cmi-tube);
+  box-shadow: inset 2px 3px 5px #000, 1px 1px 0 rgba(255, 255, 255, 0.6), -1px -1px 0 rgba(0, 0, 0, 0.4);
+}
+
+/* Voice lamps: a glass dome over a dark or lit lamp */
+.cmi-lamps { display: grid; grid-template-columns: repeat(16, 1fr); justify-items: center; padding: 5px 4px; border-radius: 3px; background: #1d1d1b; box-shadow: inset 2px 3px 4px rgba(0, 0, 0, 0.85), 1px 1px 0 rgba(255, 255, 255, 0.55); }
+.cmi-lamp {
+  width: 11px; height: 11px; border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.55) 0, rgba(255, 255, 255, 0) 30%), radial-gradient(circle at 50% 55%, #1d3a26 0, #0b1a10 70%);
+  box-shadow: 0 0 0 1px #000, 1px 1px 0 1px rgba(255, 255, 255, 0.18);
+}
+.cmi-lamp[data-lit] {
+  background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.9) 0, rgba(255, 255, 255, 0) 32%), radial-gradient(circle at 50% 55%, #d9ffe3 0, var(--cmi-phosphor) 45%, #1c9c46 100%);
+  box-shadow: 0 0 0 1px #000, 0 0 7px 2px rgba(93, 255, 138, 0.75);
+}
+.cmi-lamp[data-lit='releasing'] { opacity: 0.6; }
+.cmi-file { display: none; }
+.cmi-fader-name { white-space: normal; height: 24px; line-height: 12px; }

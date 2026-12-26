@@ -30,6 +30,9 @@ const PICKED = 'benson-clav1.syx';
 const pickedFetches: string[] = [];
 
 beforeEach(() => {
+  // A long folder draws only the rows in view, and happy-dom has no layout: give the list a height that shows them all.
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.hasAttribute('data-index') ? 48 : 20_000; });
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800);
   pickedFetches.length = 0;
   fakeSynth.loadVoiceSysex.mockClear();
   fakeEngine.instruments.set((7 << 16) | 0xFFFF, fakeSynth);
@@ -42,7 +45,7 @@ beforeEach(() => {
     return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/octet-stream' }), arrayBuffer: async () => ab, json: async () => JSON.parse(buf.toString('utf8')) };
   });
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); resetFileBrowserMemory(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); resetFileBrowserMemory(); });
 
 describe('DX7 Load SysEx File opens the bundled DX7 folder', () => {
   it('lists data/sysex/dx7 .syx files from the manifest, and picking one loads its bytes into the synth', async () => {

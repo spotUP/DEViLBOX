@@ -20,7 +20,13 @@ import { useMIDIStore } from '@stores/useMIDIStore';
 import { useShallow } from 'zustand/react/shallow';
 import { getToneEngine } from '@engine/ToneEngine';
 import { getDevilboxAudioContext } from '@utils/audio-context';
+import { subscribeInstrumentBuilds } from '../instrumentPlaybackTracker';
 import type { CMISynth } from './CMISynth';
+import { computedCmiWave } from './cmiComputedWaves';
+import {
+  CMI_HARMONICS_PARAM, CMI_LOOP_START_PARAM, CMI_WAVE_RAM_BYTES, CMI_WAVE_RAM_PARAM, CMI_WAVE_RAM_SELECT,
+  cmiBytesToFloat, cmiHarmonicsFromText, cmiHarmonicsToText, cmiWaveFromText, cmiWaveToText,
+} from './cmiWaveMemory';
 import { CMI_PRESETS, type CMIPreset } from '@/constants/cmiPresets';
 import {
   NUM_HARMONICS, WAVE_SAMPLES, WAVE_NAMES,
@@ -74,6 +80,27 @@ function getCMISynthInstance(instrumentId: number | undefined): any | null {
   } catch { return null; }
 }
 
+/** Instruments whose output the panel has read: only those have a tap to remove. */
+const outputTaps = new Set<number>();
+
+/**
+ * The last output of the instrument (after its effects), from the analyser every instrument view shares: the window
+ * and Pop Out read one tap. Null when there is none.
+ */
+function cmiOutputWindow(instrumentId: number): Float32Array | null {
+  try {
+    const window = getToneEngine().getInstrumentAnalyser(instrumentId)?.getLongWaveform() ?? null;
+    if (window) outputTaps.add(instrumentId);
+    return window;
+  } catch { return null; }
+}
+
+/** Removes the tap when a panel closes. A panel still open (Pop Out) makes it again on its next frame. */
+function dropCmiOutputWindow(instrumentId: number): void {
+  if (!outputTaps.delete(instrumentId)) return;
+  try { getToneEngine().getInstrumentAnalyser(instrumentId)?.dropLongWaveform(); } catch { /* engine gone */ }
+}
+
 // ── Re-export constants so renderers don't import cmi-dsp-utils directly ───
 export { NUM_HARMONICS, WAVE_SAMPLES, WAVE_NAMES, cutoffToHz, filterResponseDb, formatCutoffHz };
 
@@ -82,11 +109,11 @@ export { NUM_HARMONICS, WAVE_SAMPLES, WAVE_NAMES, cutoffToHz, filterResponseDb, 
 export type CMITab = 'harmonic' | 'wave' | 'control' | 'filter' | 'envelope';
 
 export const CMI_TAB_DEFS: { id: CMITab; label: string; pageNum: string }[] = [
-  { id: 'harmonic', label: 'HARMONIC', pageNum: '7' },
-  { id: 'wave',     label: 'WAVE',     pageNum: '5' },
-  { id: 'control',  label: 'CONTROL',  pageNum: '6' },
-  { id: 'filter',   label: 'FILTER',   pageNum: 'F' },
-  { id: 'envelope', label: 'ENVELOPE', pageNum: 'E' },
+  { id: 'harmonic', label: 'HARMONIC', pageNum: '5' },
+  { id: 'wave',     label: 'WAVE',     pageNum: 'D' },
+  { id: 'control',  label: 'CONTROL',  pageNum: '7' },
+  { id: 'filter',   label: 'FILTER',   pageNum: '' },
+  { id: 'envelope', label: 'ENVELOPE', pageNum: '' },
 
 ];
 
@@ -112,6 +139,8 @@ interface UseCMIPanelProps {
   externalParams?: Record<string, number | string>;
   /** If provided, called instead of writing to store */
   externalOnChange?: (key: string, value: number) => void;
+  /** If provided, called instead of writing a text parameter (the stored wave) to the store */
+  externalOnTextChange?: (key: string, value: string) => void;
   /** Explicit instrument ID (DOM mode) */
   instrumentId?: number;
 }
@@ -140,6 +169,11 @@ export interface CMIPanelState {
   harmonics: number[];
   customWaveform: Float32Array;
   builtinWaveform: Float32Array;
+  /** The wave memory that sounds: the stored wave, a computed whole-RAM wave, or a built-in cycle */
+  waveMemory: Float32Array;
+  loopStart: number;
+  /** Puts a wave in wave RAM and writes it into the instrument, so it is saved with the song */
+  storeWaveMemory: (data: Float32Array, name: string, loop?: number, harmonicLevels?: readonly number[]) => void;
   envelopeCurve: { x: number; y: number }[];
 
   // Sample state
@@ -180,6 +214,8 @@ export interface CMIPanelState {
 
   // Voice status (16 voices: [active, note, env, releasing] × 16)
   voiceStatus: Int32Array;
+  /** The sounding output of the instrument, for the monitor; null without an instrument. Read only while it sounds. */
+  readOutput: () => Float32Array | null;
 
   // Presets
   presets: CMIPreset[];
@@ -194,7 +230,7 @@ export interface CMIPanelState {
 // ── Hook ───────────────────────────────────────────────────────────────────
 
 export function useCMIPanel(props?: UseCMIPanelProps): CMIPanelState {
-  const { externalParams, externalOnChange, instrumentId: extInstId } = props ?? {};
+  const { externalParams, externalOnChange, externalOnTextChange, instrumentId: extInstId } = props ?? {};
 
   // ── Store subscriptions ──────────────────────────────────────────────────
 
@@ -239,11 +275,17 @@ export function useCMIPanel(props?: UseCMIPanelProps): CMIPanelState {
   const envRate = p('envelope_rate', 200);
   const envMode = p('env_mode', 0);
   const waveBank = Math.round(waveSelect);
+  const loopStart = p(CMI_LOOP_START_PARAM, 0);
+  const storedWaveText = params[CMI_WAVE_RAM_PARAM];
+  const storedWave = useMemo(() => cmiWaveFromText(storedWaveText), [storedWaveText]);
+  const storedHarmonicsText = params[CMI_HARMONICS_PARAM];
 
   // ── Local state ──────────────────────────────────────────────────────────
 
   const [activeTab, setActiveTab] = useState<CMITab>('harmonic');
-  const [harmonics, setHarmonics] = useState<number[]>(() => getBuiltinHarmonics(waveBank));
+  const [harmonics, setHarmonics] = useState<number[]>(
+    () => (waveBank === CMI_WAVE_RAM_SELECT ? cmiHarmonicsFromText(storedHarmonicsText) : null) ?? getBuiltinHarmonics(waveBank)
+  );
   const harmonicDragActive = useRef(false);
   const [sampleLoaded, setSampleLoaded] = useState(false);
   const [sampleName, setSampleName] = useState('');
@@ -274,6 +316,10 @@ export function useCMIPanel(props?: UseCMIPanelProps): CMIPanelState {
 
   const customWaveform = useMemo(() => generateFromHarmonics(harmonics), [harmonics]);
   const builtinWaveform = useMemo(() => getBuiltinWaveform(waveBank), [waveBank]);
+  const waveMemory = useMemo(
+    () => (waveBank === CMI_WAVE_RAM_SELECT && storedWave ? cmiBytesToFloat(storedWave) : computedCmiWave(waveBank)?.data ?? builtinWaveform),
+    [waveBank, storedWave, builtinWaveform]
+  );
   const envelopeCurve = useMemo(
     () => generateEnvelopeCurve(attackTime, releaseTime, envRate, envMode, 100),
     [attackTime, releaseTime, envRate, envMode]
@@ -311,29 +357,69 @@ export function useCMIPanel(props?: UseCMIPanelProps): CMIPanelState {
 
   const selectWavePreset = useCallback(
     (bank: number) => {
-      setHarmonics(getBuiltinHarmonics(bank));
+      // Wave RAM holds the stored wave when there is one; the engine loads it itself (CMISynth.loadStoredWave)
+      const stored = bank === CMI_WAVE_RAM_SELECT && !!storedWave;
+      const shown = (stored ? cmiHarmonicsFromText(storedHarmonicsText) : null) ?? getBuiltinHarmonics(bank);
+      // A wave of the whole wave RAM (9 and up) is loaded by the engine itself: the 32 bars only show it
+      const wholeRam = bank > 8 || stored;
+      // Bars that only show the chosen wave are not an edit: they must not be written back as a new stored wave
+      prevHarmonicsRef.current = shown;
+      setHarmonics(shown);
       handleParamChange('wave_select', bank);
       // Sync built-in waveform to engine
       const synth = getCMISynthInstance(targetInstrument?.id);
-      if (synth) {
+      if (synth && !wholeRam) {
         const wf = getBuiltinWaveform(bank);
         synth.loadSampleAll(floatToUint8PCM(wf));
       }
     },
-    [handleParamChange, targetInstrument]
+    [handleParamChange, targetInstrument, storedWave, storedHarmonicsText]
   );
 
   // ── Sync harmonic editor waveform → WASM engine ─────────────────────────
 
+  const writeText = useCallback(
+    (key: string, value: string) => {
+      if (externalOnTextChange) {
+        externalOnTextChange(key, value);
+        return;
+      }
+      if (!targetInstrument) return;
+      const latest = useInstrumentStore.getState().instruments.find((i) => i.id === targetInstrument.id);
+      if (!latest) return;
+      updateInstrument(targetInstrument.id, { parameters: { ...latest.parameters, [key]: value } });
+      (getCMISynthInstance(targetInstrument.id) as CMISynth | null)?.setTextParam(key, value);
+    },
+    [targetInstrument, updateInstrument, externalOnTextChange]
+  );
+
+  // The wave goes into the instrument (wave_ram), with or without a live engine: so it is saved with the song.
+  // The engine takes it from there (CMISynth.setTextParam) and plays it while wave 8, Wave RAM, is selected.
+  const saveWaveBytes = useCallback(
+    (bytes: Uint8Array, loop = 0, harmonicLevels?: readonly number[]) => {
+      handleParamChange('wave_select', CMI_WAVE_RAM_SELECT);
+      handleParamChange(CMI_LOOP_START_PARAM, loop);
+      writeText(CMI_HARMONICS_PARAM, harmonicLevels ? cmiHarmonicsToText(harmonicLevels) : '');
+      writeText(CMI_WAVE_RAM_PARAM, cmiWaveToText(bytes.subarray(0, CMI_WAVE_RAM_BYTES)));
+    },
+    [handleParamChange, writeText]
+  );
+  const saveWaveRef = useRef(saveWaveBytes);
+  saveWaveRef.current = saveWaveBytes;
+
+  const storeWaveMemory = useCallback(
+    (data: Float32Array, name: string, loop = 0, harmonicLevels?: readonly number[]) => {
+      saveWaveBytes(floatToUint8PCM(data), loop, harmonicLevels);
+      setSampleName(name);
+      setSampleLoaded(true);
+      setSampleWaveform(data);
+    },
+    [saveWaveBytes]
+  );
+
   const syncHarmonicsToEngine = useCallback(() => {
-    const synth = getCMISynthInstance(targetInstrument?.id);
-    if (!synth) return;
-    const wf = generateFromHarmonics(harmonics);
-    synth.loadSampleAll(floatToUint8PCM(wf));
-    setSampleName('Harmonic');
-    setSampleLoaded(true);
-    setSampleWaveform(wf);
-  }, [harmonics, targetInstrument]);
+    storeWaveMemory(generateFromHarmonics(harmonics), 'Harmonic', 0, harmonics);
+  }, [harmonics, storeWaveMemory]);
 
   // Auto-sync harmonics to engine when drag ends
   const prevHarmonicsRef = useRef(harmonics);
@@ -371,6 +457,7 @@ export function useCMIPanel(props?: UseCMIPanelProps): CMIPanelState {
       // Load into engine
       const synth = getCMISynthInstance(targetInstrument?.id);
       if (synth) synth.loadSampleAll(floatToUint8PCM(floatSamples));
+      saveWaveRef.current(floatToUint8PCM(floatSamples));
 
       setSampleName(file.name.replace(/\.[^.]+$/, ''));
       setSampleLoaded(true);
@@ -425,6 +512,7 @@ export function useCMIPanel(props?: UseCMIPanelProps): CMIPanelState {
         // Load into engine
         const synth = getCMISynthInstance(targetInstrument?.id);
         if (synth) synth.loadSampleAll(rawPCM);
+        saveWaveRef.current(rawPCM);
 
         // Create float waveform for display
         const display = new Float32Array(rawPCM.length);
@@ -523,20 +611,36 @@ export function useCMIPanel(props?: UseCMIPanelProps): CMIPanelState {
 
   const endHarmonicDrag = useCallback(() => {
     harmonicDragActive.current = false;
+    // A new list: the sync effect runs only on a change, and the last bar was set while the drag was still on
+    setHarmonics((prev) => [...prev]);
   }, []);
 
   // ── Voice status polling ────────────────────────────────────────────────
 
   const [voiceStatus, setVoiceStatus] = useState<Int32Array>(() => new Int32Array(64));
 
+  // The create dialog edits an instrument that is not in the store: only its id is passed in
+  const outputId = extInstId ?? targetInstrument?.id;
+
   useEffect(() => {
-    const instId = targetInstrument?.id;
-    if (instId == null) return;
-    const synth = getCMISynthInstance(instId) as CMISynth | null;
-    if (!synth || typeof synth.onVoiceStatus !== 'function') return;
-    const unsub = synth.onVoiceStatus((status) => setVoiceStatus(new Int32Array(status)));
-    return unsub;
-  }, [targetInstrument?.id]);
+    if (outputId == null) return;
+    let detach: (() => void) | undefined;
+    const attach = (): void => {
+      detach?.();
+      const synth = getCMISynthInstance(outputId) as CMISynth | null;
+      detach = typeof synth?.onVoiceStatus !== 'function' ? undefined : synth.onVoiceStatus((status) =>
+        // The same status again draws nothing: at rest the panel does not render
+        setVoiceStatus((prev) => (prev.length === status.length && prev.every((v, i) => v === status[i]) ? prev : new Int32Array(status)))
+      );
+    };
+    attach();
+    // The synth is built on the first note, often after the panel opened, and again when it is replaced
+    const stop = subscribeInstrumentBuilds((id) => { if (id === outputId) attach(); });
+    return () => { stop(); detach?.(); };
+  }, [outputId]);
+
+  useEffect(() => () => { if (outputId != null) dropCmiOutputWindow(outputId); }, [outputId]);
+  const readOutput = (): Float32Array | null => (outputId == null ? null : cmiOutputWindow(outputId));
 
   // ── Preset loading ──────────────────────────────────────────────────────
 
@@ -559,6 +663,7 @@ export function useCMIPanel(props?: UseCMIPanelProps): CMIPanelState {
     volume, waveSelect, waveBank, cutoff, filterTrack, attackTime, releaseTime, envRate, envMode,
 
     harmonics, customWaveform, builtinWaveform, envelopeCurve,
+    waveMemory, loopStart, storeWaveMemory,
 
     sampleLoaded, sampleName, sampleWaveform,
 
@@ -574,6 +679,7 @@ export function useCMIPanel(props?: UseCMIPanelProps): CMIPanelState {
     harmonicDragActive, updateHarmonicAt, startHarmonicDrag, endHarmonicDrag,
 
     voiceStatus,
+    readOutput,
     presets: CMI_PRESETS,
     loadPreset,
 

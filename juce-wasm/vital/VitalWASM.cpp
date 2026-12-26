@@ -296,7 +296,12 @@ private:
     // LoadSave::loadModulations, applying the connection straight to the engine
     // (SynthBase queues it for the audio thread; here commands and process()
     // run on the same worklet thread, so no queue is needed).
+    //
+    // The connections must come from the ENGINE's own bank: only those processors
+    // were given their amount, power, bypass and reset inputs (SynthVoiceHandler::init).
+    // A bank of our own has none, so every LFO, envelope and macro route multiplies by zero.
     void loadModulations(const json& settings) {
+        vital::ModulationConnectionBank& bank = engine_->getModulationBank();
         for (ModConn* conn : activeConnections_) {
             vital::modulation_change change = makeChange(conn);
             change.disconnecting = true;
@@ -305,15 +310,15 @@ private:
             conn->destination_name = "";
         }
         activeConnections_.clear();
-        for (int i = 0; i < (int)modulationBank_.numConnections(); ++i)
-            modulationBank_.atIndex(i)->modulation_processor->lineMapGenerator()->initLinear();
+        for (int i = 0; i < (int)bank.numConnections(); ++i)
+            bank.atIndex(i)->modulation_processor->lineMapGenerator()->initLinear();
         engine_->disableUnnecessaryModSources();
 
         if (!settings.count("modulations") || !settings["modulations"].is_array()) return;
         int index = 0;
         for (const json& modulation : settings["modulations"]) {
             if (index >= vital::kMaxModulationConnections) break;
-            ModConn* conn = modulationBank_.atIndex(index++);
+            ModConn* conn = bank.atIndex(index++);
             if (!modulation.is_object() || !modulation.count("source") || !modulation.count("destination") ||
                 !modulation["source"].is_string() || !modulation["destination"].is_string())
                 continue;
@@ -357,7 +362,7 @@ private:
 
         int num_audio_rate = 0;
         for (int i = 0; i < vital::kMaxModulationConnections; ++i) {
-            ModConn* other = modulationBank_.atIndex(i);
+            ModConn* other = engine_->getModulationBank().atIndex(i);
             if (other->source_name == connection->source_name &&
                 other->destination_name != connection->destination_name &&
                 !other->modulation_processor->isControlRate())
@@ -392,7 +397,6 @@ private:
     }
 
     vital::SoundEngine* engine_;
-    vital::ModulationConnectionBank modulationBank_;
     std::vector<ModConn*> activeConnections_;
     std::unique_ptr<WavetableCreator> wavetableCreators_[vital::kNumOscillators];
     std::map<std::string, vital::Value*> controlMap_;

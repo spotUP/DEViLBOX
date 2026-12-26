@@ -1,6 +1,6 @@
 /**
  * DX7Controls - the Library tab of the DX7 editor: the voice that sounds (name editor), the searchable curated library,
- * the built-in presets, the factory patch banks and the SysEx file loader.
+ * the factory patch banks and the SysEx file loader. The built-in presets are in the preset dropdown of the editor header.
  *
  * Voice loads go through the instrument's `dx7` config (the store loads the bank into the firmware: libraryBank,
  * bank/program, vcedPreset) or straight into the synth for a SysEx file. A load clears `dx7.vced`, the knob edits made
@@ -8,7 +8,6 @@
  */
 
 import React, { useEffect, useCallback, useState, useMemo } from 'react';
-import { byName } from '@lib/presets/presetGroups';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { PatchLoadButton } from '@components/instruments/controls/PatchLoadButton';
 import { SectionLabel } from '@components/instruments/shared/SectionLabel';
@@ -80,10 +79,6 @@ export const DX7Controls: React.FC<DX7ControlsProps> = ({ instrument, onChange, 
     setLoading(false);
   }, [onChange]);
 
-  const pickPreset = useCallback((name: string) => {
-    onChange({ dx7: { vcedPreset: name, bank: undefined, program: undefined, libraryBank: undefined, vced: undefined } });
-  }, [onChange]);
-
   const pickLibraryVoice = useCallback((file: string, index: number) => {
     setSelectedVoice(index);
     onChange({ dx7: { libraryBank: file, program: index, bank: undefined, vcedPreset: undefined, vced: undefined } });
@@ -95,11 +90,6 @@ export const DX7Controls: React.FC<DX7ControlsProps> = ({ instrument, onChange, 
     const loaded = result.applied;
     setImportStatus(loaded ? `Loaded ${file.name} (${loaded.notes.join(', ')})` : result.errors.join('; '));
   }, [onChange, instrument.id]);
-
-  const [presetNames, setPresetNames] = useState<string[]>([]);
-  useEffect(() => {
-    import('../../../engine/dx7/dx7presets').then(({ DX7_VCED_PRESETS }) => setPresetNames(DX7_VCED_PRESETS.map(p => p.name).sort((a, b) => byName({ name: a }, { name: b }))));
-  }, []);
 
   const libraryCurrent = instrument.dx7?.libraryBank ? { file: instrument.dx7.libraryBank, index: instrument.dx7.program ?? 0 } : null;
   const fromBank = !instrument.dx7?.vcedPreset && !instrument.dx7?.libraryBank;
@@ -122,25 +112,6 @@ export const DX7Controls: React.FC<DX7ControlsProps> = ({ instrument, onChange, 
         <div className={PANEL}>
           <SectionLabel label={`Library (${library.banks.length} banks, ${library.banks.reduce((n, b) => n + b.voices.length, 0)} voices)`} color="var(--color-accent)" />
           <Dx7LibraryBrowser library={library} current={libraryCurrent} onPick={pickLibraryVoice} />
-        </div>
-      )}
-
-      {presetNames.length > 0 && (
-        <div className={PANEL}>
-          <SectionLabel label="Built-in Presets" color="var(--color-accent)" />
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-1">
-            {presetNames.map(name => (
-              <button
-                key={name}
-                type="button"
-                onClick={() => pickPreset(name)}
-                title={name}
-                className={`px-2 py-1 text-[10px] font-mono rounded truncate transition-colors ${instrument.dx7?.vcedPreset === name ? CELL_ON : CELL_OFF}`}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
         </div>
       )}
 

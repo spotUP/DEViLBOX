@@ -82,10 +82,11 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
   return (
     <div className="flex flex-col gap-2 p-2 overflow-y-auto text-xs">
       {/* Tab Bar: a row of its own. Inside the card flow it got one column, and the buttons ran over the tab beside it. */}
-      <div className="flex flex-wrap gap-1 border-b border-dark-borderLight pb-1">
+      <div role="tablist" aria-label="Synth part" className="flex flex-wrap gap-1 border-b border-dark-borderLight pb-1">
         {TAB_NAMES.map((name, i) => (
           <Button variant="danger" size="sm"
             key={name}
+            role="tab" aria-selected={activeTab === i}
             onClick={() => setActiveTab(i)}
             className={`px-3 py-1.5 text-xs rounded-t transition-all ${
               activeTab === i

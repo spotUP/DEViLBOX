@@ -13,7 +13,8 @@ import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 vi.mock('@/engine/ToneEngine', () => ({ getToneEngine: () => ({}) }));
 afterEach(() => { cleanup(); setVibeView('editor'); vi.unstubAllGlobals(); });
 
-const PANELS: SynthType[] = ['MAMEPS1SPU', 'MAMEFZPCM', 'MAMERolandGP', 'MAMERSA', 'Braids', 'Lace', 'Elements', 'Plaits', 'Rings'];
+const PANELS: SynthType[] = ['MAMEPS1SPU', 'MAMEFZPCM', 'MAMERolandGP', 'MAMERSA', 'RaffoSynth', 'MAMEDOC', 'TR909', 'Braids', 'Lace', 'Elements', 'Plaits', 'Rings',
+  'MdaEPiano', 'OpenWurli', 'SetBfree', 'TonewheelOrgan', 'Synare', 'MAMETMS5220'];
 
 describe('a drawn panel fits the instrument editor', () => {
   for (const synthType of PANELS) {

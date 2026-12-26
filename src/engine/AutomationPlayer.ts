@@ -5,6 +5,7 @@
  */
 
 import * as Tone from 'tone';
+import { instrumentIdFromKey } from './instrumentKey';
 import { getToneEngine } from './ToneEngine';
 import { useAudioStore } from '@/stores/useAudioStore';
 import { DB303Synth as JC303Synth } from './db303/DB303Synth';
@@ -399,7 +400,7 @@ export class AutomationPlayer {
     // Also try iterating to find any matching TB303/Buzz3o3 for this instrumentId
     if (!instrument) {
       for (const [key, inst] of engine.instruments.entries()) {
-        if ((key >> 16) === instrumentId &&
+        if (instrumentIdFromKey(key) === instrumentId &&
             (inst instanceof JC303Synth || inst.constructor.name === 'BuzzmachineGenerator')) {
           instrument = inst;
           break;

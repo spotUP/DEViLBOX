@@ -24,7 +24,7 @@ const live = vi.hoisted(() => ({
   synth: null as unknown,
 }));
 vi.mock('@engine/ToneEngine', () => ({
-  getToneEngine: () => ({ getInstrumentKey: () => 1, instruments: new Map([[1, live.synth]]) }),
+  getToneEngine: () => ({ getInstrumentKey: () => 1, ensureInstrumentReady: async () => {}, instruments: new Map([[1, live.synth]]) }),
 }));
 vi.mock('@/utils/audio-context', async (original) => ({
   ...(await original<object>()),

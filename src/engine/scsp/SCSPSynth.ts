@@ -65,18 +65,6 @@ export class SCSPSynth extends MAMEBaseSynth {
     });
   }
 
-  /**
-   * Write key-off to SCSP
-   */
-  protected writeKeyOff(time?: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'noteOff',
-      time,
-      note: this.currentNote,
-    });
-  }
-
   // ===========================================================================
   // FM Operator Control (SCSP supports basic FM)
   // ===========================================================================

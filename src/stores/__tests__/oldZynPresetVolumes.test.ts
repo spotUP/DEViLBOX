@@ -47,7 +47,7 @@ describe('ZynAddSubFX volumes in user presets', () => {
     store().addToRecent('a'); // any change writes the store
     const saved = stored();
     await open(saved);
-    expect(JSON.parse(saved).version).toBe(10);
+    expect(JSON.parse(saved).version).toBe(11);
     expectNew(store().userPresets[0].config);
     expectNew(store().rippedPresets[0].config);
   });

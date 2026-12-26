@@ -166,7 +166,7 @@ const EXPLICIT_MAP: Partial<Record<SynthType, DrumPadXYMapping>> = {
 
   // ─── Phase Distortion ───
   CZ101:       panelXY('dcw_depth', 'Wave Depth', 'dcw_rate', 'Wave Rate', 127),
-  MAMEUPD933:  rawXY('dcw_depth', 'Wave Depth', 0, 127, 'dcw_rate', 'Wave Rate', 0, 127),
+  MAMEUPD933:  rawXY('dcw_depth', 'Wave Depth', 0, 1, 'dcw_rate', 'Wave Rate', 0, 1),
 
   // ─── MAME Specials ───
   MAMESN76477:  padFilter(),

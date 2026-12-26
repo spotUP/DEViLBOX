@@ -67,7 +67,6 @@ const change = (a: Float32Array, b: Float32Array) => {
 const KNOBS: Array<[string, string, string, string, number, Array<[number, number]>]> = [
   ['CEM3394', 'vco_frequency', 'CEM3394', 'CEM3394Synth', 0, []],
   ['CEM3394', 'cutoff', 'CEM3394', 'CEM3394Synth', 6, []],
-  ['MAMESN76477', 'vco_freq', 'SN76477', 'SN76477Synth', 0, [[4, 0], [5, 2]]],
   ['MAMESN76477', 'slf_freq', 'SN76477', 'SN76477Synth', 1, [[4, 1], [5, 2]]],
   ['MAMESN76477', 'noise_freq', 'SN76477', 'SN76477Synth', 2, [[4, 2], [5, 2]]],
   ['MAMESN76477', 'noise_filter_freq', 'SN76477', 'SN76477Synth', 9, [[4, 2], [5, 2]]],

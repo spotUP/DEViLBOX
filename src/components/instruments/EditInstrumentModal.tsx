@@ -10,8 +10,8 @@
  * - Everything else → VisualSynthEditor
  */
 
-import React, { useState, useCallback, useEffect } from 'react';
-import { useInstrumentStore, buildInstrumentConfig } from '@stores/useInstrumentStore';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { useInstrumentStore, buildInstrumentConfig, routeEngineUpdate } from '@stores/useInstrumentStore';
 import { applySynthTypeDefaults } from '@stores/instrument/synthTypeDefaults';
 import { SYNTH_INFO, ALL_SYNTH_TYPES, getSynthInfo, getInstrumentSynthInfo } from '@constants/synthCategories';
 import { UnifiedInstrumentEditor } from './editors';
@@ -28,6 +28,8 @@ import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { focusPopout } from '@components/ui/PopOutWindow';
 import { CollapsedPanelStrip } from '@components/ui/CollapsedPanelStrip';
+import { BottomSheet } from '@components/ui/BottomSheet';
+import { instrumentTouchLayout } from './mobile/instrumentTouchLayout';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 import { ToneEngine } from '@engine/ToneEngine';
 import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
@@ -62,7 +64,12 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   createMode = false,
 }) => {
   // D1 phone-layout signal (coarse pointer + small screen), not raw width.
-  const { isPhone } = useResponsiveSafe();
+  const responsive = useResponsiveSafe();
+  const { isPhone } = responsive;
+  // Phone: the list is a sheet. Phone and tablet: 44 px targets (class instrument-touch). Desktop: unchanged.
+  const touch = instrumentTouchLayout(responsive);
+  const touchRoot = touch.touch ? ' instrument-touch pb-[env(safe-area-inset-bottom)]' : '';
+  const [showListSheet, setShowListSheet] = useState(false);
   const { nameLength } = useSongCapabilities();
   const instruments = useInstrumentStore((state) => state.instruments);
   const currentInstrumentId = useInstrumentStore((state) => state.currentInstrumentId);
@@ -93,6 +100,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   // Local, so the FX dialog stacks over this editor instead of replacing it in the global modal slot.
   const [showFx, setShowFx] = useState(false);
   const [showSynthBrowser, setShowSynthBrowser] = useState(false);
+  useEffect(() => setShowListSheet(false), [currentInstrumentId]);
 
   // Left panel collapsed state (persisted)
   const [leftPanelCollapsed, setLeftPanelCollapsed] = useState(() => {
@@ -149,9 +157,12 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   useEffect(() => {
     if (isCreating && tempInstrument) {
       setPreviewInstrument(tempInstrument);
-      return () => setPreviewInstrument(null);
     }
   }, [isCreating, tempInstrument, setPreviewInstrument]);
+  // Only on leaving create mode: clearing the preview disposes its synth, so never between two knob steps
+  useEffect(() => {
+    if (isCreating) return () => setPreviewInstrument(null);
+  }, [isCreating, setPreviewInstrument]);
 
   // Handle close
   const handleClose = () => {
@@ -243,9 +254,31 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   };
 
   // Update temp instrument in create mode
+  const tempInstrumentRef = useRef(tempInstrument);
+  useEffect(() => { tempInstrumentRef.current = tempInstrument; }, [tempInstrument]);
   const handleUpdateTempInstrument = useCallback((updates: Partial<InstrumentConfig>) => {
-    ToneEngine.getInstance().invalidateInstrument(-1);
-    setTempInstrument((prev) => prev ? { ...prev, ...updates } : null);
+    const prev = tempInstrumentRef.current;
+    if (!prev) return;
+    // The chip panels send only the knob that moved: merged key by key, as updateInstrument does
+    const merged: InstrumentConfig = {
+      ...prev, ...updates, ...(updates.parameters && { parameters: { ...prev.parameters, ...updates.parameters } }),
+    };
+    tempInstrumentRef.current = merged; // the next knob step can come before the render
+    setTempInstrument(merged);
+
+    // A knob goes to the sounding preview voice; only a change it cannot take live builds the voice again
+    const engine = ToneEngine.getInstance();
+    if (Object.keys(updates).every((key) => key === 'volume' || key === 'pan' || key === 'name')) {
+      if (updates.volume !== undefined) engine.setInstrumentVolume(-1, merged.synthType, merged.volume);
+      return;
+    }
+    let live = false;
+    try {
+      live = !updates.synthType && routeEngineUpdate(engine, -1, merged, updates, prev) !== null;
+    } catch (error) {
+      console.warn('[EditInstrumentModal] Live update of the preview failed, building it again:', error);
+    }
+    if (!live) engine.invalidateInstrument(-1);
   }, []);
 
   // Handle switching to create mode
@@ -294,7 +327,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   if (isCreating) {
     return (
       <div className="fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/90">
-        <div className="w-full h-full bg-dark-bg flex flex-col overflow-hidden">
+        <div className={`w-full h-full bg-dark-bg flex flex-col overflow-hidden${touchRoot}`}>
           {/* Header */}
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-dark-bgSecondary border-b border-dark-border shrink-0">
             <div className="flex items-center gap-3 min-w-0">
@@ -333,9 +366,9 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
           </div>
 
           {/* Main Content - Two Column Layout */}
-          <div className="flex-1 flex overflow-hidden">
-            {/* Left: Synth Selection */}
-            <div className="w-64 shrink-0 bg-dark-bgSecondary border-r border-dark-border flex flex-col">
+          <div className={`flex-1 flex overflow-hidden ${isPhone ? 'flex-col' : ''}`}>
+            {/* Left: Synth Selection (phone: a strip above the editor, so Cancel and Add Instrument stay on screen) */}
+            <div className={`shrink-0 bg-dark-bgSecondary border-dark-border flex flex-col ${isPhone ? 'w-full max-h-[30vh] border-b' : 'w-64 border-r'}`}>
               {/* Search */}
               <div className="p-2 border-b border-dark-border">
                 <div className="relative">
@@ -421,10 +454,10 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[99990] bg-dark-bg/90">
-      <div className="bg-dark-bg w-full h-full flex flex-col overflow-hidden">
+      <div className={`bg-dark-bg w-full h-full flex flex-col overflow-hidden${touchRoot}`}>
         <div className="flex h-full">
           {/* Left Sidebar: Instrument List (Collapsible) — hidden on mobile */}
-          {!isPhone && <div className={`border-r border-dark-border flex-shrink-0 bg-dark-bgSecondary transition-all duration-200 ${leftPanelCollapsed ? 'w-8' : 'w-fit min-w-52 max-w-[26rem]'}`}>
+          {!isPhone && <div className={`border-r border-dark-border flex-shrink-0 bg-dark-bgSecondary transition-all duration-200 ${leftPanelCollapsed ? (touch.touch ? 'w-11' : 'w-8') : 'w-fit min-w-52 max-w-[26rem]'}`}>
             {leftPanelCollapsed ? (
               // Collapsed state - just show expand button
               <CollapsedPanelStrip
@@ -538,6 +571,15 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-end gap-2 min-w-0 ml-auto">
+                    {touch.list === 'sheet' && (
+                      <Button variant="default" size="sm" data-ui="button"
+                        onClick={() => setShowListSheet(true)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-dark-bg text-text-primary text-sm font-normal border border-dark-border"
+                        title="Choose, add, rename or delete an instrument"
+                      >
+                        Instruments
+                      </Button>
+                    )}
                     <Button variant="default" size="sm" data-ui="button"
                       onClick={() => setShowSynthBrowser(true)}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-dark-bg hover:bg-dark-bgTertiary text-text-primary transition-colors text-sm border border-dark-border"
@@ -683,6 +725,12 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
           />
         )}
         <InstrumentEffectsModal isOpen={showFx} onClose={() => setShowFx(false)} />
+        {/* Phone: the same instrument list the desktop has at the left, as a sheet */}
+        {touch.list === 'sheet' && (
+          <BottomSheet isOpen={showListSheet} onClose={() => setShowListSheet(false)} title="Instruments" snapPoints={[0.9]}>
+            <InstrumentList maxHeight="100%" showActions={true} onCreateNew={() => { setShowListSheet(false); handleStartCreate(); }} />
+          </BottomSheet>
+        )}
       </div>
     </div>
   );

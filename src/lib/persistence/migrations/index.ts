@@ -35,7 +35,7 @@ export const MIN_LOADABLE_SCHEMA = 21;
  * every save and gates loads against it. Kept here so the migration chain and
  * the writer share one source of truth.
  */
-export const CURRENT_SCHEMA = 38;
+export const CURRENT_SCHEMA = 39;
 
 /**
  * Forward-migrate a saved project in place from `fromVersion` up to the current
@@ -170,6 +170,13 @@ export function migrateSavedProject(
     if (Array.isArray(p.instruments)) p.instruments = p.instruments.map(migrateZynStagesAndChorus);
     if (p.automation) p.automation = migrateZynStagesLanes(p.automation);
     if (p.automationCurves) p.automationCurves = migrateZynStagesLanes(p.automationCurves);
+  }
+
+  // 38 -> 39: the Wavetable synth lost its fixed 11 dB boost and its unison voices no longer add up (migrateWavetableVolume).
+  //          savedSongToApply does the same for song files.
+  if (fromVersion < 39) {
+    const p = project as { instruments?: object[] };
+    if (Array.isArray(p.instruments)) p.instruments = p.instruments.map(migrateWavetableVolume);
   }
 
   // CZ-101 instruments carry their own patch as the string parameters `_cz101Tone` (128 tone bytes, base64) and
@@ -544,6 +551,21 @@ export function migrateZynStagesLanes<T>(automation: T): T {
   return { ...automation, points };
 }
 
+/** What the Wavetable synth added before schema 39: a registry offset of 5 dB and an output gain of 2. */
+const WAVETABLE_OLD_BOOST_DB = 5 + 20 * Math.log10(2);
+
+/**
+ * A Wavetable instrument from before schema 39 keeps its loudness: the boost and the sum of its unison voices move into the
+ * stored volume. The result can lie above the knob's 0 dB; a cap would make such a song quieter. Not repeatable: call it for
+ * older data only.
+ */
+export function migrateWavetableVolume<I extends object>(instrument: I): I {
+  const { synthType, volume, wavetable } = (instrument ?? {}) as { synthType?: string; volume?: number; wavetable?: { unison?: { voices?: number } } };
+  if (synthType !== 'Wavetable') return instrument;
+  const voices = Math.max(1, wavetable?.unison?.voices ?? 1);
+  return { ...instrument, volume: (volume ?? -12) + WAVETABLE_OLD_BOOST_DB + 10 * Math.log10(voices) };
+}
+
 /**
  * An instrument stored outside a project (preset, instrument file, clipboard, pattern library, drum pad), brought to
  * today's values. `schemaVersion` is the one stored with it; without one it dates from before schema 32, the first
@@ -557,7 +579,8 @@ export function migrateStoredInstrument<I extends object>(instrument: I, schemaV
   const vl1 = from < 35 ? migrateVl1Tempo(ks0164) : ks0164;
   const zsg2 = from < 36 ? migrateZsg2Envelope(vl1) : vl1;
   const asc = from < 37 ? migrateAscEnvelope(zsg2) : zsg2;
-  return from < 38 ? migrateZynStagesAndChorus(asc) : asc;
+  const stages = from < 38 ? migrateZynStagesAndChorus(asc) : asc;
+  return from < 39 ? migrateWavetableVolume(stages) : stages;
 }
 
 /** For places that store bare instruments: the schema travels on the stored copy. Read it with `readStampedInstrument`. */

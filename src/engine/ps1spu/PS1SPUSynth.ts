@@ -22,11 +22,6 @@ export class PS1SPUSynth extends MAMEBaseSynth {
     this.workletNode.port.postMessage({ type: 'noteOn', note, velocity: Math.floor(velocity * 127), time });
   }
 
-  protected writeKeyOff(time?: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({ type: 'noteOff', note: this.currentNote, time });
-  }
-
   /** Param order of PS1SPUSynth.cpp */
   private static readonly PARAM_IDS: Record<string, number> = {
     volume: 0, wave: 1, transpose: 2, fineTune: 3, volumeLeft: 4,

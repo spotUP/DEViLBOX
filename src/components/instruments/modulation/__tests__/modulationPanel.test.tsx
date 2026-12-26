@@ -66,6 +66,7 @@ beforeEach(() => {
   useInstrumentStore.setState({ instruments: [bass] });
   useHistoryStore.getState().clearHistory();
   useModulationAssign.setState({ assigning: null, shown: {} });
+  useUIStore.setState({ modulationPanelOpen: true, modulationPanelHeight: null });
 });
 afterEach(() => {
   cleanup();
@@ -197,4 +198,30 @@ it('the instrument editor header always shows the macros, and the knobs below of
   fireEvent.click(getByLabelText(`Add ${LEVEL_NAME} to Macro 1`));
   expect(routes()).toEqual([{ sourceId: 'macro1', parameter: LEVEL, amount: 0.5 }]);
   expect(bar().dataset.modulated).toBe('true');
+});
+
+it('starts folded, opens from its title, and folding ends a pending connection', () => {
+  expect(useUIStore.getInitialState().modulationPanelOpen).toBe(false);
+  useUIStore.setState({ modulationPanelOpen: false, modulationPanelHeight: 400 });
+  const { container, queryByLabelText, getByRole, getAllByText } = render(
+    <EditorHeader instrument={bass} onChange={() => {}} vizMode="oscilloscope" onVizModeChange={() => {}} hideVisualization />,
+  );
+  const title = () => getByRole('button', { name: 'Macros and modulators' });
+  const region = getByRole('region', { name: 'Macros and modulators' });
+  expect(title().getAttribute('aria-expanded')).toBe('false');
+  expect(container.querySelectorAll('[data-source]').length).toBe(0);
+  // Folded it takes one line, whatever height was dragged before.
+  expect(queryByLabelText('Resize macros and modulators')).toBeNull();
+  expect(region.closest<HTMLElement>('[style*="height"]')).toBeNull();
+
+  fireEvent.click(title());
+  expect(title().getAttribute('aria-expanded')).toBe('true');
+  expect(container.querySelectorAll('[data-source]').length).toBe(4);
+  expect(queryByLabelText('Resize macros and modulators')).not.toBeNull();
+
+  fireEvent.click(getAllByText('Assign')[0]);
+  expect(useModulationAssign.getState().assigning).not.toBeNull();
+  fireEvent.click(title());
+  expect(useModulationAssign.getState().assigning).toBeNull();
+  expect(container.querySelectorAll('[data-source]').length).toBe(0);
 });

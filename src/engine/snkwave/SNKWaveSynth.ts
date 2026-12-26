@@ -82,11 +82,6 @@ export class SNKWaveSynth extends MAMEBaseSynth {
     });
   }
 
-  protected writeKeyOff(time?: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({ type: 'noteOff', note: this.currentNote, time });
-  }
-
   protected writeWavetableSelect(index: number): void {
     if (!this.workletNode || this._disposed) return;
     this.post({

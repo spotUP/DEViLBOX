@@ -11,7 +11,8 @@ import type { InstrumentConfig } from '@/types/instrument';
 const RATE = 44100;
 const NOTES = ['C3', 'C4', 'C5'];
 /** Middle of the three notes, each the RMS of its loudest 0.3 s. */
-const LEVEL = -23.5;
+// 6 dB under the first level: four-note chords went up to 4.7 dB over full scale (softSynthPresetsDiffer).
+const LEVEL = -29.5;
 
 let Tone: typeof import('tone');
 let createFormantSynth: typeof import('../factories/CommunitySynthFactory')['createFormantSynth'];
@@ -49,14 +50,14 @@ async function play(config: Partial<InstrumentConfig>, note: string): Promise<{ 
   return { rms: 10 * Math.log10(loudest + 1e-12), peak: 20 * Math.log10(peak + 1e-9) };
 }
 
-const presets: Array<Partial<InstrumentConfig> & { name: string }> = [
-  // -10 is the volume the drum pads give a preset without one.
-  ...FORMANT_SYNTH_PRESETS.map((p) => ({ name: p.name, synthType: 'FormantSynth' as const, volume: p.volume ?? -10, formantSynth: p.config as unknown as InstrumentConfig['formantSynth'] })),
-  ...(FACTORY_PRESETS.filter((p) => p.synthType === 'FormantSynth') as Array<Partial<InstrumentConfig> & { name: string }>),
-];
+// The preset dropdown's list: since 2026-12-25 it holds the synth's own preset list (synthPresets/formantSynth) as well.
+const presets = FACTORY_PRESETS.filter((p) => p.synthType === 'FormantSynth') as Array<Partial<InstrumentConfig> & { name: string }>;
 
 describe('FormantSynth factory presets', () => {
-  it('covers both preset lists', () => expect(presets).toHaveLength(22));
+  it('covers both preset lists', () => {
+    expect(presets).toHaveLength(22);
+    for (const p of FORMANT_SYNTH_PRESETS) expect(presets.map((x) => x.name)).toContain(p.name);
+  });
 
   it.each(presets.map((p) => [p.name, p] as const))('%s plays at the common level and never above 0 dB', async (_name, preset) => {
     const played = [];

@@ -97,11 +97,6 @@ export class KS0164Synth extends MAMEBaseSynth {
     this.workletNode.port.postMessage({ type: 'noteOn', note, velocity: Math.floor(velocity * 127), time });
   }
 
-  protected writeKeyOff(time?: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({ type: 'noteOff', note: this.currentNote, time });
-  }
-
   private static readonly PARAM_IDS: Record<string, number> = {
     volume: 0, attack: 1, release: 2,
   };

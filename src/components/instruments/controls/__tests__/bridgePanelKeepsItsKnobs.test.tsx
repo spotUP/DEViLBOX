@@ -8,7 +8,7 @@ import type { InstrumentConfig } from '@typedefs/instrument';
 
 const synth = { ensureInitialized: async () => {}, setParameter: vi.fn(), getParameter: vi.fn(), getParams: () => [] };
 vi.mock('@engine/ToneEngine', () => ({
-  getToneEngine: () => ({ getInstrumentKey: () => 1, instruments: new Map([[1, synth]]) }),
+  getToneEngine: () => ({ getInstrumentKey: () => 1, ensureInstrumentReady: async () => {}, instruments: new Map([[1, synth]]) }),
 }));
 
 import { MelodicaControls } from '../MelodicaControls';

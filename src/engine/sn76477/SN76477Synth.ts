@@ -1,11 +1,12 @@
 
+import { CHIP_PROGRAM_PARAMETERS } from '@constants/chipProgramParameters';
 import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
 
 /**
  * SN76477 Parameter IDs (matching C++ enum)
  */
 const SN76477Param = {
-  VCO_FREQ: 0,
+  VCO_TUNE: 0,
   SLF_FREQ: 1,
   NOISE_FREQ: 2,
   VCO_DUTY_CYCLE: 3,
@@ -104,8 +105,9 @@ export class SN76477Synth extends MAMEBaseSynth {
     });
   }
 
-  protected writeKeyOff(time?: number): void {
+  protected writeKeyOff(time: number | undefined, note: number): void {
     if (!this.workletNode || this._disposed) return;
+    if (note !== this.currentNote) return; // one sound for all keys: the newest key ends it
     this.workletNode.port.postMessage({
       type: 'noteOff',
       time,
@@ -211,14 +213,9 @@ export class SN76477Synth extends MAMEBaseSynth {
   // Preset sounds (classic arcade effects)
   // ===========================================================================
 
-  /** Load a preset: 0=UFO, 1=Laser, 2=Explosion, 3=Siren, 4=Engine */
+  /** Load a program: every knob of the chip, from the one table the panel menu and the instrument list use */
   loadPreset(program: number): void {
-    if (!this._isReady) {
-      this._pendingCalls.push({ method: 'loadPreset', args: [program] });
-      return;
-    }
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({ type: 'programChange', program });
+    for (const [key, value] of Object.entries(CHIP_PROGRAM_PARAMETERS.MAMESN76477(program))) this.setParam(key, value);
   }
 
   // ===========================================================================
@@ -283,7 +280,7 @@ export class SN76477Synth extends MAMEBaseSynth {
       return;
     }
     const paramMap: Record<string, number> = {
-      vco_freq: SN76477Param.VCO_FREQ,
+      vco_tune: SN76477Param.VCO_TUNE,
       slf_freq: SN76477Param.SLF_FREQ,
       noise_freq: SN76477Param.NOISE_FREQ,
       vco_duty_cycle: SN76477Param.VCO_DUTY_CYCLE,

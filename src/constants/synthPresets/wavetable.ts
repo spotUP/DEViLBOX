@@ -7,6 +7,7 @@ export const WAVETABLE_PRESETS: SynthPreset[] = [
     name: 'Evolving Pad',
     description: 'Slowly morphing wavetable pad',
     category: 'pad',
+    volume: -17.9,
     config: {
       wavetableId: 'analog-sweep',
       morphPosition: 30,
@@ -24,6 +25,7 @@ export const WAVETABLE_PRESETS: SynthPreset[] = [
     name: 'Digital Lead',
     description: 'Sharp digital wavetable lead',
     category: 'lead',
+    volume: -17,
     config: {
       wavetableId: 'digital-harmonics',
       morphPosition: 50,
@@ -41,6 +43,7 @@ export const WAVETABLE_PRESETS: SynthPreset[] = [
     name: 'WT Pluck',
     description: 'Short percussive wavetable pluck',
     category: 'pluck',
+    volume: -18.4,
     config: {
       wavetableId: 'analog-sweep',
       morphPosition: 70,
@@ -58,6 +61,7 @@ export const WAVETABLE_PRESETS: SynthPreset[] = [
     name: 'WT Keys',
     description: 'Warm wavetable keyboard sound',
     category: 'key',
+    volume: -17.2,
     config: {
       wavetableId: '32x32piano',
       morphPosition: 20,
@@ -75,6 +79,7 @@ export const WAVETABLE_PRESETS: SynthPreset[] = [
     name: 'Glass Shimmer',
     description: 'Bright shimmering texture',
     category: 'pad',
+    volume: -18.8,
     config: {
       wavetableId: 'digital-harmonics',
       morphPosition: 80,
@@ -92,6 +97,7 @@ export const WAVETABLE_PRESETS: SynthPreset[] = [
     name: 'WT Bass',
     description: 'Thick wavetable bass',
     category: 'bass',
+    volume: -15.6,
     config: {
       wavetableId: 'saw-stack',
       morphPosition: 10,
@@ -109,6 +115,7 @@ export const WAVETABLE_PRESETS: SynthPreset[] = [
     name: 'Stereo Sweep',
     description: 'Wide morphing stereo texture',
     category: 'pad',
+    volume: -18.8,
     config: {
       wavetableId: 'analog-sweep',
       morphPosition: 0,
@@ -126,6 +133,7 @@ export const WAVETABLE_PRESETS: SynthPreset[] = [
     name: 'Aggressive Lead',
     description: 'In-your-face digital lead',
     category: 'lead',
+    volume: -20.4,
     config: {
       wavetableId: 'analog-sweep',
       morphPosition: 60,

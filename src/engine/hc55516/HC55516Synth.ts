@@ -200,11 +200,6 @@ export class HC55516Synth extends MAMEBaseSynth {
     }
   }
 
-  protected writeKeyOff(time?: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({ type: 'noteOff', note: this.currentNote, time });
-  }
-
   protected writePanning(pan: number): void {
     if (!this.workletNode || this._disposed) return;
     this.post({ type: 'setPanning', pan });

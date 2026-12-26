@@ -444,7 +444,7 @@ export interface StringMachineConfig {
   ensemble: {
     depth: number;              // 0-100% chorus depth
     rate: number;               // 0.5-6 Hz
-    voices: number;             // 2-6 chorus voices
+    voices: number;             // 2-6 modulated delay lines (two per chorus, an odd one in step on both sides)
   };
   attack: number;               // 10-2000ms
   release: number;              // 100-5000ms
@@ -464,7 +464,7 @@ export interface FormantSynthConfig {
   };
   oscillator: {
     type: WaveformType;
-    pulseWidth?: number;        // For pulse wave
+    pulseWidth?: number;        // 1-99 percent, heard on the square wave (50 = square)
   };
   formants: {
     f1: number;                 // First formant Hz (override)

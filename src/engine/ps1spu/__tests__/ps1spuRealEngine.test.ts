@@ -31,7 +31,7 @@ interface Played {
   triggerAttack(note: number, time?: number, velocity?: number): void;
   triggerRelease(): void;
   setParam(key: string, value: number): void;
-  noteOnTime: number;
+  heldNotes: Map<number, { wallTime: number }>;
 }
 
 async function start(chip = 'PS1SPU', Synth: new () => object = PS1SPUSynth, type = 'MAMEPS1SPU') {
@@ -51,7 +51,7 @@ async function start(chip = 'PS1SPU', Synth: new () => object = PS1SPUSynth, typ
     }
     return [left, right];
   };
-  const release = () => { synth.noteOnTime = 0; synth.triggerRelease(); }; // without the wall-clock gate time
+  const release = () => { synth.heldNotes.forEach((key) => { key.wallTime = 0; }); synth.triggerRelease(); }; // without the wall-clock gate time
   const voices = () => (proc.synth as { activeVoices(): number }).activeVoices();
   return { synth, render, release, voices };
 }

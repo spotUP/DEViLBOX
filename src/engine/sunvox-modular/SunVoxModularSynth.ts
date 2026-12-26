@@ -553,6 +553,12 @@ export class SunVoxModularSynth implements DevilboxSynth {
     this.engine.noteOff(this._handle, this._noteTargetSvId, time);
   }
 
+  releaseNote(note: string | number, time?: number): void {
+    if (this._keyWaits(() => this.releaseNote(note, time))) return;
+    if (this._disposed || this._handle < 0 || this._noteTargetSvId < 0) return;
+    this.engine.noteOff(this._handle, this._noteTargetSvId, time, sunVoxNoteForKey(typeof note === 'string' ? noteToMidi(note) : note));
+  }
+
   /** Stop: a note-off, after the rows sent ahead for this module are dropped (they would key after it). */
   releaseAll(time?: number): void {
     if (!this._settingUp && !this._disposed && this._handle >= 0 && this._noteTargetSvId >= 0) {

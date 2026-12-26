@@ -141,18 +141,6 @@ export class ES5503Synth extends MAMEBaseSynth {
   }
 
   /**
-   * Write key-off to ES5503
-   */
-  protected writeKeyOff(time?: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'noteOff',
-      time,
-      note: this.currentNote,
-    });
-  }
-
-  /**
    * Write wavetable select
    */
   protected writeWavetableSelect(index: number): void {

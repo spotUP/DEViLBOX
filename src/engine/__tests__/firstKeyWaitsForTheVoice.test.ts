@@ -132,7 +132,7 @@ const RIGS: Record<string, () => Rig> = {
   MAMEBaseSynth: () => {
     const { heard, hear, worklet } = recorder();
     const s = Object.assign(Object.create(MAMEBaseSynth.prototype) as object, {
-      _disposed: false, _isReady: false, workletNode: null, _pendingCalls: [], chipName: 'test', noteGain: 1, notePan: 128, oscCallbacks: new Set(),
+      _disposed: false, _isReady: false, workletNode: null, _pendingCalls: [], heldNotes: new Map(), chipName: 'test', noteGain: 1, notePan: 128, oscCallbacks: new Set(),
       effectRouter: { resetChannel() {} }, resetMacros() {}, releaseMacros() {}, restoreBend() {},
       writeKeyOn: () => hear('noteOn'), writeKeyOff: () => { if (fields(s).workletNode) hear('noteOff'); },
     }) as unknown as MAMEBaseSynth;

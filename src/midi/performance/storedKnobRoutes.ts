@@ -159,6 +159,11 @@ export const STORED_KNOB_ROUTES: Entry[] = [
   ...rows('bass303', 'bass303', inRange, same(1, ['cutoff', 'resonance', 'envMod', 'decay', 'accent', 'slide', 'drive', 'wave', 'tune', 'driveType', 'accentDecay', 'softAttack', 'ampDecay', 'lowCut', 'shaper', 'volume'])),
   ...rows('waveSabre', 'wavesabre.slaughter', inRange, same(1, ['waveform', 'pulseWidth', 'cutoff', 'resonance', 'filterType', 'filterEnvAmount', 'ampAttack', 'ampDecay', 'ampSustain', 'ampRelease', 'filterAttack', 'filterDecay', 'filterSustain'])),
   ...rows('tr909', 'tr909', inRange, [['snare.decay', 0, 100, 'snare.tone']]), // TONE is the decay of the snare's noise
+  // The knobs of the panel that no knob page names, each under its own key.
+  ...rows('tr909', 'tr909', inRange, same(100, [
+    'snare.tone', ...TOMS.flatMap((tom) => [`${tom}.tune`, `${tom}.level`, `${tom}.decay`]),
+    'closedHat.level', 'closedHat.decay', 'openHat.level', 'openHat.decay', 'crash.tune', 'ride.tune',
+  ])),
   ['tr909.hihat.decay', { path: 'tr909', valueAt: drums(['closedHat', 'openHat'], 'decay'), storeOnly: true }],
   ['tr909.tom.tune', { path: 'tr909', valueAt: drums(TOMS, 'tune'), storeOnly: true }],
   ['tr909.tom.decay', { path: 'tr909', valueAt: drums(TOMS, 'decay'), storeOnly: true }],

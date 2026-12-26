@@ -17,7 +17,8 @@ export const DX7_FACTORY_PRESETS: InstrumentPreset['config'][] = DX7_VCED_PRESET
   volume: -10,
   pan: 0,
   effects: [],
-  dx7: { vcedPreset: preset.name },
+  // The store merges `dx7`: the voice chosen before must not stay beside the preset
+  dx7: { vcedPreset: preset.name, bank: undefined, program: undefined, libraryBank: undefined, vced: undefined },
 }));
 
 /** OBXf presets are loaded natively via the JUCE hardware UI preset browser */

@@ -2581,6 +2581,18 @@ html[data-theme="modern"]:not([data-format-device], [data-format-treatments], [d
   }
 }
 
+/* Panels with many small sections (Surge XT): as many columns of at least 320px as fit,
+   so three or more at desktop widths. */
+.synth-controls-flow.synth-controls-flow--wide {
+  display: block !important;
+  columns: 320px;
+  column-gap: 12px;
+}
+.synth-controls-flow.synth-controls-flow--wide > * {
+  break-inside: avoid;
+  margin-bottom: 12px;
+}
+
 .synth-editor-header {
   flex-shrink: 0;
   border-bottom: 1px solid var(--color-border);

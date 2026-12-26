@@ -61,7 +61,7 @@ enum AstrocadeParam {
     PARAM_NOISE_AM = 3,       // 0/1
     PARAM_NOISE_MOD = 4,      // 0=vibrato modulates master, 1=noise modulates
     PARAM_NOISE_VOL = 5,      // 0-255
-    PARAM_MASTER_FREQ = 6,    // 0-255 (master oscillator register)
+    PARAM_MASTER_FREQ = 6,    // 0-255: 128 = in tune with the key, 0 = an octave down, 255 = an octave up
     PARAM_STEREO_WIDTH = 7,   // 0.0-1.0
 };
 
@@ -316,7 +316,8 @@ public:
                 m_reg[7] = std::max(0, std::min(255, (int)value));
                 break;
             case PARAM_MASTER_FREQ:
-                m_reg[0] = std::max(0, std::min(255, (int)value));
+                m_masterFreq = std::max(0.0f, std::min(255.0f, value));
+                updateMasterOscillator();
                 break;
             case PARAM_STEREO_WIDTH:
                 m_stereoWidth = std::max(0.0f, std::min(1.0f, value));
@@ -334,7 +335,7 @@ public:
             case PARAM_NOISE_AM: return (m_reg[5] & 0x20) ? 1.0f : 0.0f;
             case PARAM_NOISE_MOD: return (m_reg[5] & 0x10) ? 1.0f : 0.0f;
             case PARAM_NOISE_VOL: return (float)m_reg[7];
-            case PARAM_MASTER_FREQ: return (float)m_reg[0];
+            case PARAM_MASTER_FREQ: return m_masterFreq;
             case PARAM_STEREO_WIDTH: return m_stereoWidth;
             default: return 0.0f;
         }
@@ -507,6 +508,12 @@ private:
         }
     }
 
+    /** The keys own the master register: the knob retunes the value they chose, and so every voice */
+    uint8_t tunedMaster(int master) const {
+        const float period = (master + 1) * std::pow(2.0f, (128.0f - m_masterFreq) / 128.0f);
+        return (uint8_t)std::max(0, std::min(255, (int)std::lround(period) - 1));
+    }
+
     void updateMasterOscillator() {
         // Find the master oscillator value that best serves all active voices
         // For each candidate master, compute best tone for each voice, sum error
@@ -528,7 +535,7 @@ private:
         if (activeCount == 1) {
             for (int v = 0; v < 3; v++) {
                 if (m_voiceNote[v] >= 0) {
-                    m_reg[0] = m_voiceMaster[v];
+                    m_reg[0] = tunedMaster(m_voiceMaster[v]);
                     m_reg[1 + v] = m_voiceTone[v];
                     return;
                 }
@@ -574,7 +581,7 @@ private:
         }
 
         // Apply master and compute tone registers
-        m_reg[0] = bestMaster;
+        m_reg[0] = tunedMaster(bestMaster);
         for (int v = 0; v < 3; v++) {
             if (m_voiceNote[v] >= 0) {
                 int t = (int)((float)m_chipClock / ((bestMaster + 1) * 2.0f * targetFreqs[v]) + 0.5f) - 1;
@@ -620,6 +627,7 @@ private:
 
     // Mix parameters
     float m_volume = 0.8f;
+    float m_masterFreq = 128.0f;
     float m_stereoWidth = 0.3f;
 };
 

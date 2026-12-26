@@ -39,6 +39,8 @@ export interface RomConfig {
   romType: string;        // Identifier for ToneEngine dispatch ('rsa', 'swp30', etc.)
 }
 
+import { ASC_STACK_NAMES, ASC_WAVE_NAMES, ascPresetParameters } from '../engine/asc/ascPresets';
+import { CHIP_PROGRAM_PARAMETERS, SN76477_PROGRAM_NAMES } from './chipProgramParameters';
 import { CZ101_PRESET_NAMES, cz101PresetParameters, CZ101_KNOB_NEUTRAL } from '../engine/cz101/cz101Presets';
 
 export interface ChipSynthDef {
@@ -80,6 +82,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       'Clean Square', 'Vibrato Square', 'Wide Vibrato', 'Fast Vibrato',
       'Noise+Tone', 'Noise Modulated', 'Arcade Siren', 'Pure Noise',
     ],
+    presetParameters: CHIP_PROGRAM_PARAMETERS.MAMEAstrocade,
     parameters: [
       { key: 'volume', label: 'Volume', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
       { key: 'vibrato_speed', label: 'Vibrato Speed', group: 'Vibrato', type: 'select', min: 0, max: 3, default: 0, formatValue: 'int', options: [
@@ -102,10 +105,11 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
     name: 'SN76477',
     subtitle: 'TI Complex Sound Generator (1978)',
     color: '#ef4444',
-    presetCount: 5,
-    presetNames: ['UFO', 'Laser', 'Explosion', 'Siren', 'Engine'],
+    presetCount: SN76477_PROGRAM_NAMES.length,
+    presetNames: SN76477_PROGRAM_NAMES,
+    presetParameters: CHIP_PROGRAM_PARAMETERS.MAMESN76477,
     parameters: [
-      { key: 'vco_freq', label: 'VCO Freq', group: 'VCO', type: 'knob', min: 8, max: 12544, step: 0.1, default: 640, unit: 'Hz', formatValue: 'hz', logarithmic: true },
+      { key: 'vco_tune', label: 'VCO Tune', group: 'VCO', type: 'knob', min: -24, max: 24, step: 0.1, default: 0, bipolar: true, unit: 'st' },
       { key: 'slf_freq', label: 'SLF Freq', group: 'SLF', type: 'knob', min: 0.1, max: 100, step: 0.1, default: 88.5, unit: 'Hz', formatValue: 'hz', logarithmic: true },
       { key: 'noise_freq', label: 'Noise Freq', group: 'Noise', type: 'knob', min: 580, max: 97800, step: 1, default: 12757, unit: 'Hz', formatValue: 'hz', logarithmic: true },
       { key: 'vco_duty_cycle', label: 'VCO Duty', group: 'VCO', type: 'knob', min: 0.18, max: 1.0, step: 0.01, default: 0.5, formatValue: 'percent' },
@@ -114,18 +118,18 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
         { value: 3, label: 'VCO+Noise' }, { value: 4, label: 'SLF+Noise' },
         { value: 5, label: 'SLF+VCO+Noise' }, { value: 6, label: 'SLF+VCO' }, { value: 7, label: 'Inhibit' },
       ]},
-      { key: 'envelope_mode', label: 'Envelope Mode', group: 'Envelope', type: 'select', min: 0, max: 3, default: 0, formatValue: 'int', options: [
+      { key: 'envelope_mode', label: 'Envelope Mode', group: 'Envelope', type: 'select', min: 0, max: 3, default: 2, formatValue: 'int', options: [
         { value: 0, label: 'VCO' }, { value: 1, label: 'One-Shot' }, { value: 2, label: 'Mixer Only' }, { value: 3, label: 'VCO Alt' },
       ]},
-      { key: 'attack_time', label: 'Attack', group: 'Envelope', type: 'knob', min: 0.001, max: 10, step: 0.001, default: 0.1, unit: 's', formatValue: 'seconds', logarithmic: true },
-      { key: 'decay_time', label: 'Decay', group: 'Envelope', type: 'knob', min: 0.001, max: 10, step: 0.001, default: 0.5, unit: 's', formatValue: 'seconds', logarithmic: true },
+      { key: 'attack_time', label: 'Attack', group: 'Envelope', type: 'knob', min: 0.001, max: 10, step: 0.001, default: 0.005, unit: 's', formatValue: 'seconds', logarithmic: true },
+      { key: 'decay_time', label: 'Decay', group: 'Envelope', type: 'knob', min: 0.001, max: 10, step: 0.001, default: 0.1, unit: 's', formatValue: 'seconds', logarithmic: true },
       { key: 'one_shot_time', label: 'One-Shot', group: 'Envelope', type: 'knob', min: 0.001, max: 10, step: 0.001, default: 0.2, unit: 's', formatValue: 'seconds', logarithmic: true },
       { key: 'noise_filter_freq', label: 'Noise Filter', group: 'Noise', type: 'knob', min: 100, max: 10000, step: 1, default: 3446, unit: 'Hz', formatValue: 'hz', logarithmic: true },
       { key: 'amplitude', label: 'Amplitude', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
       { key: 'vco_mode', label: 'VCO Mode', group: 'VCO', type: 'select', min: 0, max: 1, default: 0, formatValue: 'int', options: [
         { value: 0, label: 'External' }, { value: 1, label: 'SLF Modulates' },
       ]},
-      { key: 'enable', label: 'Enable', group: 'Output', type: 'toggle', min: 0, max: 1, default: 0 },
+      { key: 'enable', label: 'Inhibit', group: 'Output', type: 'toggle', min: 0, max: 1, default: 0 },
     ],
   },
 
@@ -142,19 +146,24 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       'Sine Pad', 'Triangle Lead', 'Saw Bass', 'Square Retro',
       'Pulse Nasal', 'Organ', 'Piano', 'Strings',
     ],
+    presetParameters: ascPresetParameters,
     parameters: [
       { key: 'volume', label: 'Volume', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
-      { key: 'waveform', label: 'Waveform', group: 'Oscillator', type: 'select', min: 0, max: 7, default: 0, formatValue: 'int', options: [
-        { value: 0, label: 'Sine' }, { value: 1, label: 'Triangle' }, { value: 2, label: 'Saw' },
-        { value: 3, label: 'Square' }, { value: 4, label: 'Pulse 25%' }, { value: 5, label: 'Organ' },
-        { value: 6, label: 'Piano' }, { value: 7, label: 'Strings' },
-      ]},
+      { key: 'waveform', label: 'Waveform', group: 'Oscillator', type: 'select', min: 0, max: ASC_WAVE_NAMES.length - 1, default: 0, formatValue: 'int', options: ASC_WAVE_NAMES.map((label, value) => ({ value, label })) },
+      { key: 'octave', label: 'Octave', group: 'Oscillator', type: 'knob', min: -3, max: 3, step: 1, default: 0, formatValue: 'int', bipolar: true },
       { key: 'attack', label: 'Attack', group: 'Envelope', type: 'knob', min: 0.0002, max: 2, step: 0.0001, default: 0.0021, unit: 's', formatValue: 'seconds', logarithmic: true },
       { key: 'decay', label: 'Decay', group: 'Envelope', type: 'knob', min: 0.0002, max: 2, step: 0.0001, default: 0.0002, unit: 's', formatValue: 'seconds', logarithmic: true },
       { key: 'sustain', label: 'Sustain', group: 'Envelope', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.7, formatValue: 'percent' },
       { key: 'release', label: 'Release', group: 'Envelope', type: 'knob', min: 0.0002, max: 2, step: 0.0001, default: 0.0002, unit: 's', formatValue: 'seconds', logarithmic: true },
       { key: 'stereo_width', label: 'Stereo Width', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
       { key: 'detune', label: 'Detune', group: 'Oscillator', type: 'knob', min: 0, max: 1, step: 0.01, default: 0, formatValue: 'percent' },
+      // The chip has four voices: a key can play up to all four, spread by Detune and by the intervals
+      { key: 'voices', label: 'Voices per Key', group: 'Voices', type: 'knob', min: 1, max: 4, step: 1, default: 1, formatValue: 'int' },
+      { key: 'stack', label: 'Voice Intervals', group: 'Voices', type: 'select', min: 0, max: ASC_STACK_NAMES.length - 1, default: 0, formatValue: 'int', options: ASC_STACK_NAMES.map((label, value) => ({ value, label })) },
+      // The wave memory can be rewritten while it plays: the wave turns into a second one
+      { key: 'wave_end', label: 'Second Waveform', group: 'Wave Change', type: 'select', min: 0, max: ASC_WAVE_NAMES.length - 1, default: 0, formatValue: 'int', options: ASC_WAVE_NAMES.map((label, value) => ({ value, label })) },
+      { key: 'wave_time', label: 'Wave Change Time', group: 'Wave Change', type: 'knob', min: 0, max: 4, step: 0.01, default: 0, unit: 's', formatValue: 'seconds' },
+      { key: 'wave_loop', label: 'Back and Forth', group: 'Wave Change', type: 'toggle', min: 0, max: 1, default: 0 },
     ],
   },
 
@@ -209,6 +218,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
     color: '#f59e0b',
     presetCount: 8,
     presetNames: ['AH', 'EE', 'IH', 'OH', 'OO', 'AE', 'UH', 'ER'],
+    presetParameters: CHIP_PROGRAM_PARAMETERS.MAMEMEA8000,
     parameters: [
       { key: 'sing_mode', label: 'Sing Mode', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 1 },
       { key: 'speechText', label: 'Speech Text', group: 'Speech', type: 'text', default: 0, defaultText: 'HELLO WORLD', placeholder: 'Type text and press Speak' },
@@ -241,6 +251,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       'Full Organ', "Flute 8'", "Principal 16'", 'Piccolo',
       'Percussive', 'Strings', 'Noise Perc', "Bass 16'",
     ],
+    presetParameters: CHIP_PROGRAM_PARAMETERS.MAMEMSM5232,
     parameters: [
       { key: 'volume', label: 'Volume', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
       { key: 'feet_mix', label: 'Feet Mix', group: 'Voicing', type: 'select', min: 0, max: 3, default: 0, formatValue: 'int', options: [
@@ -252,6 +263,55 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       { key: 'noise_enable', label: 'Noise', group: 'Voicing', type: 'toggle', min: 0, max: 1, default: 0 },
       { key: 'stereo_width', label: 'Stereo Width', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
       { key: 'arm_mode', label: 'ARM Mode', group: 'Voicing', type: 'toggle', min: 0, max: 1, default: 1 },
+      // The two groups on their own; attack, decay and ARM above drive group 1, and group 2 while it follows.
+      { key: 'voice_assign', label: 'Keys Play', group: 'Voicing', type: 'select', min: 0, max: 3, default: 0, formatValue: 'int', options: [
+        { value: 0, label: 'In Turn' }, { value: 1, label: 'Group 1' }, { value: 2, label: 'Group 2' }, { value: 3, label: 'Both' },
+      ]},
+      { key: 'group1_foot_16', label: "Foot 16'", group: 'Group 1', type: 'select', min: -1, max: 1, default: -1, formatValue: 'int', options: [
+        { value: -1, label: 'Feet Mix' }, { value: 0, label: 'Off' }, { value: 1, label: 'On' },
+      ]},
+      { key: 'group1_foot_8', label: "Foot 8'", group: 'Group 1', type: 'select', min: -1, max: 1, default: -1, formatValue: 'int', options: [
+        { value: -1, label: 'Feet Mix' }, { value: 0, label: 'Off' }, { value: 1, label: 'On' },
+      ]},
+      { key: 'group1_foot_4', label: "Foot 4'", group: 'Group 1', type: 'select', min: -1, max: 1, default: -1, formatValue: 'int', options: [
+        { value: -1, label: 'Feet Mix' }, { value: 0, label: 'Off' }, { value: 1, label: 'On' },
+      ]},
+      { key: 'group1_foot_2', label: "Foot 2'", group: 'Group 1', type: 'select', min: -1, max: 1, default: -1, formatValue: 'int', options: [
+        { value: -1, label: 'Feet Mix' }, { value: 0, label: 'Off' }, { value: 1, label: 'On' },
+      ]},
+      { key: 'group1_level_16', label: "Level 16'", group: 'Group 1', type: 'knob', min: 0, max: 1, step: 0.01, default: 1, formatValue: 'percent' },
+      { key: 'group1_level_8', label: "Level 8'", group: 'Group 1', type: 'knob', min: 0, max: 1, step: 0.01, default: 1, formatValue: 'percent' },
+      { key: 'group1_level_4', label: "Level 4'", group: 'Group 1', type: 'knob', min: 0, max: 1, step: 0.01, default: 1, formatValue: 'percent' },
+      { key: 'group1_level_2', label: "Level 2'", group: 'Group 1', type: 'knob', min: 0, max: 1, step: 0.01, default: 1, formatValue: 'percent' },
+      { key: 'group1_noise', label: 'Noise Voices', group: 'Group 1', type: 'toggle', min: 0, max: 1, default: 0 },
+      { key: 'group2_foot_16', label: "Foot 16'", group: 'Group 2', type: 'select', min: -1, max: 1, default: -1, formatValue: 'int', options: [
+        { value: -1, label: 'Feet Mix' }, { value: 0, label: 'Off' }, { value: 1, label: 'On' },
+      ]},
+      { key: 'group2_foot_8', label: "Foot 8'", group: 'Group 2', type: 'select', min: -1, max: 1, default: -1, formatValue: 'int', options: [
+        { value: -1, label: 'Feet Mix' }, { value: 0, label: 'Off' }, { value: 1, label: 'On' },
+      ]},
+      { key: 'group2_foot_4', label: "Foot 4'", group: 'Group 2', type: 'select', min: -1, max: 1, default: -1, formatValue: 'int', options: [
+        { value: -1, label: 'Feet Mix' }, { value: 0, label: 'Off' }, { value: 1, label: 'On' },
+      ]},
+      { key: 'group2_foot_2', label: "Foot 2'", group: 'Group 2', type: 'select', min: -1, max: 1, default: -1, formatValue: 'int', options: [
+        { value: -1, label: 'Feet Mix' }, { value: 0, label: 'Off' }, { value: 1, label: 'On' },
+      ]},
+      { key: 'group2_level_16', label: "Level 16'", group: 'Group 2', type: 'knob', min: 0, max: 1, step: 0.01, default: 1, formatValue: 'percent' },
+      { key: 'group2_level_8', label: "Level 8'", group: 'Group 2', type: 'knob', min: 0, max: 1, step: 0.01, default: 1, formatValue: 'percent' },
+      { key: 'group2_level_4', label: "Level 4'", group: 'Group 2', type: 'knob', min: 0, max: 1, step: 0.01, default: 1, formatValue: 'percent' },
+      { key: 'group2_level_2', label: "Level 2'", group: 'Group 2', type: 'knob', min: 0, max: 1, step: 0.01, default: 1, formatValue: 'percent' },
+      { key: 'group2_attack_rate', label: 'Attack Rate', group: 'Group 2', type: 'knob', min: -1, max: 7, step: 1, default: -1, options: [
+        { value: -1, label: 'Same' }, { value: 0, label: '0' }, { value: 1, label: '1' }, { value: 2, label: '2' }, { value: 3, label: '3' }, { value: 4, label: '4' }, { value: 5, label: '5' }, { value: 6, label: '6' }, { value: 7, label: '7' },
+      ]},
+      { key: 'group2_decay_rate', label: 'Decay Rate', group: 'Group 2', type: 'knob', min: -1, max: 15, step: 1, default: -1, options: [
+        { value: -1, label: 'Same' }, { value: 0, label: '0' }, { value: 1, label: '1' }, { value: 2, label: '2' }, { value: 3, label: '3' }, { value: 4, label: '4' }, { value: 5, label: '5' }, { value: 6, label: '6' }, { value: 7, label: '7' }, { value: 8, label: '8' }, { value: 9, label: '9' }, { value: 10, label: '10' }, { value: 11, label: '11' }, { value: 12, label: '12' }, { value: 13, label: '13' }, { value: 14, label: '14' }, { value: 15, label: '15' },
+      ]},
+      { key: 'group2_arm_mode', label: "ARM Mode", group: 'Group 2', type: 'select', min: -1, max: 1, default: -1, formatValue: 'int', options: [
+        { value: -1, label: 'Same' }, { value: 0, label: 'Off' }, { value: 1, label: 'On' },
+      ]},
+      { key: 'group2_noise', label: 'Noise Voices', group: 'Group 2', type: 'toggle', min: 0, max: 1, default: 0 },
+      { key: 'solo_8', label: "Solo 8'", group: 'Solo', type: 'knob', min: 0, max: 1, step: 0.01, default: 0, formatValue: 'percent' },
+      { key: 'solo_16', label: "Solo 16'", group: 'Solo', type: 'knob', min: 0, max: 1, step: 0.01, default: 0, formatValue: 'percent' },
     ],
   },
 
@@ -268,6 +328,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       'Sine', 'Sawtooth', 'Square', 'Triangle',
       'Pulse 25%', 'Organ', 'Buzz', 'Soft Bell',
     ],
+    presetParameters: CHIP_PROGRAM_PARAMETERS.MAMESNKWave,
     parameters: [
       { key: 'volume', label: 'Volume', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
       { key: 'waveform', label: 'Waveform', group: 'Oscillator', type: 'select', min: 0, max: 7, default: 0, formatValue: 'int', options: [
@@ -290,6 +351,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
     color: '#f97316',
     presetCount: 8,
     presetNames: ['AH', 'EE', 'IH', 'OH', 'OO', 'NN', 'ZZ', 'HH'],
+    presetParameters: CHIP_PROGRAM_PARAMETERS.MAMESP0250,
     parameters: [
       { key: 'sing_mode', label: 'Sing Mode', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 1 },
       { key: 'speechText', label: 'Speech Text', group: 'Speech', type: 'text', default: 0, defaultText: 'HELLO WORLD', placeholder: 'Type text and press Speak' },
@@ -319,6 +381,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       'Full Organ', "Flute 8'", 'Principal', 'Mixture',
       'Foundation', 'Bright', 'Diapason', 'Percussive',
     ],
+    presetParameters: CHIP_PROGRAM_PARAMETERS.MAMETMS36XX,
     parameters: [
       { key: 'volume', label: 'Volume', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
       { key: 'stop_enable', label: 'Stop Enable', group: 'Voicing', type: 'knob', min: 0, max: 63, step: 1, default: 63, formatValue: 'int' },
@@ -338,7 +401,8 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
     subtitle: 'Votrax SC-01 Formant Speech (64 Phonemes)',
     color: '#ec4899',
     presetCount: 8,
-    presetNames: ['AH', 'EE', 'OH', 'OO', 'SH', 'ZH', 'NG', 'PA'],
+    presetNames: ['EH3', 'EH2', 'EH1', 'PA0', 'DT', 'A1', 'A2', 'ZH'],
+    presetParameters: CHIP_PROGRAM_PARAMETERS.MAMEVotrax,
     parameters: [
       { key: 'sing_mode', label: 'Sing Mode', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 1 },
       { key: 'speechText', label: 'Speech Text', group: 'Speech', type: 'text', default: 0, defaultText: 'HELLO WORLD', placeholder: 'Type text and press Speak' },
@@ -367,6 +431,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
     presetCount: 8,
     presetNames: ['E.Piano', 'Brass', 'Strings', 'Bass', 'Organ', 'Lead', 'Pad', 'Bell'],
     operatorCount: 4,
+    presetParameters: CHIP_PROGRAM_PARAMETERS.MAMEYMOPQ,
     parameters: [
       { key: 'algorithm', label: 'Algorithm', group: 'FM', type: 'select', min: 0, max: 7, default: 0, formatValue: 'int', options: [
         { value: 0, label: 'Serial' }, { value: 1, label: '(1+2)->3->4' },
@@ -390,7 +455,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       { key: 'sustain_level', label: 'Sustain Level', group: 'Operator', type: 'knob', min: 0, max: 15, step: 1, default: 0, formatValue: 'int' },
       { key: 'release_rate', label: 'Release Rate', group: 'Operator', type: 'knob', min: 0, max: 15, step: 1, default: 7, formatValue: 'int' },
       { key: 'multiple', label: 'Multiple', group: 'Operator', type: 'knob', min: 0, max: 15, step: 1, default: 1, formatValue: 'int' },
-      { key: 'detune', label: 'Detune', group: 'Operator', type: 'knob', min: 0, max: 7, step: 1, default: 0, formatValue: 'int' },
+      { key: 'detune', label: 'Detune', group: 'Operator', type: 'knob', min: 0, max: 63, step: 1, default: 32, formatValue: 'int' },
       { key: 'waveform', label: 'Waveform', group: 'Operator', type: 'select', min: 0, max: 1, default: 0, formatValue: 'int', options: [
         { value: 0, label: 'Sine' }, { value: 1, label: 'Half Sine' },
       ]},
@@ -412,13 +477,14 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       'Constant', 'Poly4 Buzz', 'Div31 Rumble', 'Poly5+4 Noise',
       'Pure Square', 'Pure Alt', 'Div31 Bass', 'Engine Rumble',
     ],
+    presetParameters: CHIP_PROGRAM_PARAMETERS.MAMETIA,
     parameters: [
       { key: 'volume', label: 'Volume', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
       { key: 'audc_mode', label: 'AUDC Mode', group: 'Oscillator', type: 'knob', min: 0, max: 15, step: 1, default: 4, formatValue: 'int' },
       { key: 'audf_fine', label: 'Freq Fine', group: 'Oscillator', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
       { key: 'stereo_width', label: 'Stereo Width', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
       { key: 'detune', label: 'Detune', group: 'Oscillator', type: 'knob', min: 0, max: 1, step: 0.01, default: 0, formatValue: 'percent' },
-      { key: 'poly_reset', label: 'Poly Reset', group: 'Oscillator', type: 'toggle', min: 0, max: 1, default: 0 },
+      { key: 'poly_reset', label: 'Poly Reset', group: 'Oscillator', type: 'toggle', min: 0, max: 1, default: 1 },
     ],
   },
 
@@ -432,6 +498,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
     color: '#14b8a6',
     presetCount: 8,
     presetNames: ['Organ', 'Piano', 'Strings', 'Brass', 'Reed', 'Bell', 'Bass', 'Synth Lead'],
+    presetParameters: CHIP_PROGRAM_PARAMETERS.MAMEUPD931,
     parameters: [
       { key: 'volume', label: 'Volume', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
       { key: 'wave_a', label: 'Wave A', group: 'Oscillator', type: 'select', min: 0, max: 7, default: 0, formatValue: 'int', options: [
@@ -468,6 +535,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
     color: '#6366f1',
     presetCount: 8,
     presetNames: ['Brass', 'Strings', 'E.Piano', 'Bass', 'Organ', 'Pad', 'Lead', 'Bell'],
+    presetParameters: CHIP_PROGRAM_PARAMETERS.MAMEUPD933,
     parameters: [
       { key: 'volume', label: 'Volume', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
       { key: 'waveform1', label: 'Waveform 1', group: 'Oscillator', type: 'select', min: 0, max: 7, default: 0, formatValue: 'int', options: [
@@ -480,9 +548,9 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
         { value: 3, label: 'Silent' }, { value: 4, label: 'Double Sine' }, { value: 5, label: 'Saw+Pulse' },
         { value: 6, label: 'Resonance' }, { value: 7, label: 'Double Pulse' },
       ]},
-      { key: 'window', label: 'Window', group: 'Oscillator', type: 'select', min: 0, max: 3, default: 0, formatValue: 'int', options: [
-        { value: 0, label: 'None' }, { value: 1, label: 'Half' },
-        { value: 2, label: 'Rise' }, { value: 3, label: 'Fall' },
+      { key: 'window', label: 'Window', group: 'Oscillator', type: 'select', min: 0, max: 5, default: 0, formatValue: 'int', options: [
+        { value: 0, label: 'None' }, { value: 1, label: 'Sawtooth' }, { value: 2, label: 'Triangle' },
+        { value: 3, label: 'Trapezoid' }, { value: 4, label: 'Pulse' }, { value: 5, label: 'Double Sawtooth' },
       ]},
       { key: 'dcw_depth', label: 'DCW Depth', group: 'Envelope', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
       { key: 'dca_rate', label: 'DCA Rate', group: 'Envelope', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
@@ -509,6 +577,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       bankCount: 2,
       romType: 'tms5220',
     },
+    presetParameters: CHIP_PROGRAM_PARAMETERS.MAMETMS5220,
     parameters: [
       { key: 'sing_mode', label: 'Sing Mode', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 1 },
       { key: 'use_rom_words', label: 'Use ROM Words', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 1 },
@@ -554,6 +623,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       bankCount: 1,
       romType: 's14001a',
     },
+    presetParameters: CHIP_PROGRAM_PARAMETERS.MAMES14001A,
     parameters: [
       { key: 'sing_mode', label: 'Sing Mode', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 1 },
       { key: 'speechText', label: 'Speech Text', group: 'Speech', type: 'text', default: 0, defaultText: 'INTRUDER ALERT', placeholder: 'Type text and press Speak' },
@@ -606,6 +676,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       bankCount: 1,
       romType: 'vlm5030',
     },
+    presetParameters: CHIP_PROGRAM_PARAMETERS.MAMEVLM5030,
     parameters: [
       { key: 'sing_mode', label: 'Sing Mode', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 1 },
       { key: 'speechText', label: 'Speech Text', group: 'Speech', type: 'text', default: 0, defaultText: 'READY SET GO', placeholder: 'Type text and press Speak' },
@@ -642,6 +713,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       bankCount: 1,
       romType: 'hc55516',
     },
+    presetParameters: CHIP_PROGRAM_PARAMETERS.MAMEHC55516,
     parameters: [
       { key: 'sing_mode', label: 'Sing Mode', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 1 },
       { key: 'speechText', label: 'Speech Text', group: 'Speech', type: 'text', default: 0, defaultText: 'I HUNGER', placeholder: 'Type text and press Speak' },
@@ -683,6 +755,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
     color: '#2563eb',
     presetCount: 8,
     presetNames: ['E.Piano', 'Brass', 'Strings', 'Bass', 'Organ', 'Lead', 'Pad', 'Bell'],
+    presetParameters: CHIP_PROGRAM_PARAMETERS.MAMEYMF271,
     parameters: [
       { key: 'volume', label: 'Volume', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
       { key: 'algorithm', label: 'Algorithm', group: 'FM', type: 'knob', min: 0, max: 15, step: 1, default: 0, formatValue: 'int' },
@@ -744,6 +817,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
     color: '#7c3aed',
     presetCount: 8,
     presetNames: ['Bass', 'Lead', 'Pad', 'Brass', 'Strings', 'Pluck', 'Keys', 'FX'],
+    presetParameters: CHIP_PROGRAM_PARAMETERS.MAMEVASynth,
     parameters: [
       { key: 'volume', label: 'Volume', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
       { key: 'osc1_wave', label: 'Osc 1 Wave', group: 'Oscillator', type: 'select', min: 0, max: 4, default: 0, formatValue: 'int', options: [
@@ -987,8 +1061,8 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       { key: 'env_mode', label: 'Env Mode', group: 'Envelope', type: 'select', min: 0, max: 2, step: 1, default: 0, formatValue: 'int', options: [{ value: 0, label: 'Gate' }, { value: 1, label: 'Trigger' }, { value: 2, label: 'Loop' }] },
 
       // ── Voice ──
-      // 0-7 built-in waves, 8 the wave RAM as loaded
-      { key: 'wave_select', label: 'Wave', group: 'Voice', type: 'knob', min: 0, max: 8, step: 1, default: 8, formatValue: 'int' },
+      // 0-7 built-in waves, 8 the wave RAM as loaded, 9-71 waves that fill the whole wave RAM (cmiComputedWaves.ts)
+      { key: 'wave_select', label: 'Wave', group: 'Voice', type: 'knob', min: 0, max: 71, step: 1, default: 8, formatValue: 'int' },
     ],
   },
 

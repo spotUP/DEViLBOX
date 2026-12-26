@@ -51,8 +51,9 @@ const BELL_HARMONICS = Array.from({ length: 32 }, (_, i) => {
 const METALLIC_HARMONICS = Array.from({ length: 32 }, (_, i) => {
   const n = i + 1;
   // Emphasize non-integer ratios by boosting certain harmonics
-  const boost = (n % 3 === 0 || n % 7 === 0) ? 1.5 : 1.0;
-  return (1 / n) * boost * Math.exp(-n * 0.1);
+  // only the partials on 3 and 7 ring; with the rest at full level this was a string sound
+  if (n === 1) return 1;
+  return (n % 3 === 0 || n % 7 === 0) ? 1 / Math.sqrt(n) : 0.05 / n;
 });
 
 /** Glass/crystal: even harmonics emphasized */
@@ -87,12 +88,12 @@ export const HARMONIC_PRESETS: InstrumentPreset['config'][] = [
       spectralTilt: 0,
       evenOddBalance: 0,
       filter: { type: 'lowpass', cutoff: 12000, resonance: 0.5 },
-      envelope: { attack: 50, decay: 200, sustain: 80, release: 300 },
+      envelope: { attack: 2, decay: 600, sustain: 30, release: 400 },
       lfo: { rate: 2, depth: 0, target: 'pitch' },
       maxVoices: 8,
     },
     effects: [],
-    volume: -6,
+    volume: -10,
     pan: 0,
   },
   {
@@ -101,7 +102,7 @@ export const HARMONIC_PRESETS: InstrumentPreset['config'][] = [
     name: 'Bright Saw',
     harmonicSynth: {
       harmonics: SAW_HARMONICS,
-      spectralTilt: 20,
+      spectralTilt: -40,
       evenOddBalance: 0,
       filter: { type: 'lowpass', cutoff: 8000, resonance: 2 },
       envelope: { attack: 5, decay: 150, sustain: 70, release: 200 },
@@ -109,7 +110,7 @@ export const HARMONIC_PRESETS: InstrumentPreset['config'][] = [
       maxVoices: 6,
     },
     effects: [],
-  volume: -6,
+  volume: -10.5,
   pan: 0,
   },
   {
@@ -118,15 +119,15 @@ export const HARMONIC_PRESETS: InstrumentPreset['config'][] = [
     name: 'Warm Square',
     harmonicSynth: {
       harmonics: SQUARE_HARMONICS,
-      spectralTilt: -10,
+      spectralTilt: 40,
       evenOddBalance: -100,
-      filter: { type: 'lowpass', cutoff: 2000, resonance: 1 },
+      filter: { type: 'lowpass', cutoff: 1500, resonance: 1 },
       envelope: { attack: 10, decay: 200, sustain: 90, release: 150 },
       lfo: { rate: 1.5, depth: 0, target: 'pitch' },
       maxVoices: 8,
     },
     effects: [],
-  volume: -6,
+  volume: -11,
   pan: 0,
   },
   {
@@ -138,12 +139,12 @@ export const HARMONIC_PRESETS: InstrumentPreset['config'][] = [
       spectralTilt: -20,
       evenOddBalance: -80,
       filter: { type: 'lowpass', cutoff: 5000, resonance: 0.5 },
-      envelope: { attack: 100, decay: 300, sustain: 85, release: 400 },
+      envelope: { attack: 400, decay: 300, sustain: 85, release: 800 },
       lfo: { rate: 0.5, depth: 5, target: 'pitch' },
       maxVoices: 8,
     },
     effects: [],
-  volume: -6,
+  volume: -10.5,
   pan: 0,
   },
   {
@@ -160,7 +161,7 @@ export const HARMONIC_PRESETS: InstrumentPreset['config'][] = [
       maxVoices: 8,
     },
     effects: [],
-  volume: -6,
+  volume: -10,
   pan: 0,
   },
   {
@@ -171,13 +172,13 @@ export const HARMONIC_PRESETS: InstrumentPreset['config'][] = [
       harmonics: FORMANT_HARMONICS,
       spectralTilt: 0,
       evenOddBalance: 20,
-      filter: { type: 'bandpass', cutoff: 1500, resonance: 8 },
+      filter: { type: 'bandpass', cutoff: 900, resonance: 3 },
       envelope: { attack: 30, decay: 250, sustain: 60, release: 200 },
       lfo: { rate: 4, depth: 40, target: 'filter' },
       maxVoices: 6,
     },
     effects: [],
-  volume: -6,
+  volume: -2.5,
   pan: 0,
   },
   {
@@ -194,7 +195,7 @@ export const HARMONIC_PRESETS: InstrumentPreset['config'][] = [
       maxVoices: 6,
     },
     effects: [],
-  volume: -6,
+  volume: -13,
   pan: 0,
   },
   {
@@ -211,7 +212,7 @@ export const HARMONIC_PRESETS: InstrumentPreset['config'][] = [
       maxVoices: 8,
     },
     effects: [],
-  volume: -6,
+  volume: -10,
   pan: 0,
   },
   {
@@ -228,7 +229,7 @@ export const HARMONIC_PRESETS: InstrumentPreset['config'][] = [
       maxVoices: 6,
     },
     effects: [],
-  volume: -6,
+  volume: -12.5,
   pan: 0,
   },
   {
@@ -239,13 +240,13 @@ export const HARMONIC_PRESETS: InstrumentPreset['config'][] = [
       harmonics: REED_HARMONICS,
       spectralTilt: -5,
       evenOddBalance: -70,
-      filter: { type: 'bandpass', cutoff: 2500, resonance: 6 },
+      filter: { type: 'bandpass', cutoff: 1500, resonance: 2 },
       envelope: { attack: 15, decay: 200, sustain: 75, release: 150 },
       lfo: { rate: 5.5, depth: 5, target: 'pitch' },
       maxVoices: 6,
     },
     effects: [],
-  volume: -6,
+  volume: -5,
   pan: 0,
   },
   {
@@ -262,7 +263,7 @@ export const HARMONIC_PRESETS: InstrumentPreset['config'][] = [
       maxVoices: 8,
     },
     effects: [],
-  volume: -6,
+  volume: -11,
   pan: 0,
   },
   {
@@ -279,7 +280,7 @@ export const HARMONIC_PRESETS: InstrumentPreset['config'][] = [
       maxVoices: 8,
     },
     effects: [],
-  volume: -6,
+  volume: -10,
   pan: 0,
   },
   {
@@ -296,7 +297,7 @@ export const HARMONIC_PRESETS: InstrumentPreset['config'][] = [
       maxVoices: 6,
     },
     effects: [],
-  volume: -6,
+  volume: -14,
   pan: 0,
   },
   {
@@ -308,15 +309,15 @@ export const HARMONIC_PRESETS: InstrumentPreset['config'][] = [
         const n = i + 1;
         return n <= 16 ? 1 / Math.sqrt(n) : 0.8 / n;
       }),
-      spectralTilt: 40,
-      evenOddBalance: 0,
+      spectralTilt: -20,
+      evenOddBalance: -50,
       filter: { type: 'lowpass', cutoff: 12000, resonance: 3 },
       envelope: { attack: 3, decay: 100, sustain: 80, release: 150 },
       lfo: { rate: 6, depth: 25, target: 'filter' },
       maxVoices: 4,
     },
     effects: [],
-  volume: -6,
+  volume: -8.5,
   pan: 0,
   },
   {
@@ -336,7 +337,7 @@ export const HARMONIC_PRESETS: InstrumentPreset['config'][] = [
       maxVoices: 8,
     },
     effects: [],
-  volume: -6,
+  volume: -11,
   pan: 0,
   },
   {
@@ -351,13 +352,13 @@ export const HARMONIC_PRESETS: InstrumentPreset['config'][] = [
       }),
       spectralTilt: -30,
       evenOddBalance: -100,
-      filter: { type: 'bandpass', cutoff: 1200, resonance: 5 },
+      filter: { type: 'bandpass', cutoff: 700, resonance: 2 },
       envelope: { attack: 40, decay: 300, sustain: 70, release: 250 },
       lfo: { rate: 3, depth: 8, target: 'filter' },
       maxVoices: 6,
     },
     effects: [],
-  volume: -6,
+  volume: -5,
   pan: 0,
   },
   {
@@ -374,13 +375,13 @@ export const HARMONIC_PRESETS: InstrumentPreset['config'][] = [
       }),
       spectralTilt: 0,
       evenOddBalance: 0,
-      filter: { type: 'bandpass', cutoff: 1800, resonance: 7 },
+      filter: { type: 'bandpass', cutoff: 1100, resonance: 2.5 },
       envelope: { attack: 150, decay: 350, sustain: 80, release: 500 },
       lfo: { rate: 0.4, depth: 30, target: 'filter' },
       maxVoices: 8,
     },
     effects: [],
-  volume: -6,
+  volume: -2,
   pan: 0,
   },
   {
@@ -397,7 +398,7 @@ export const HARMONIC_PRESETS: InstrumentPreset['config'][] = [
       maxVoices: 4,
     },
     effects: [],
-  volume: -6,
+  volume: -13.5,
   pan: 0,
   },
   {
@@ -408,13 +409,13 @@ export const HARMONIC_PRESETS: InstrumentPreset['config'][] = [
       harmonics: SAW_HARMONICS,
       spectralTilt: 10,
       evenOddBalance: 0,
-      filter: { type: 'lowpass', cutoff: 3000, resonance: 12 },
+      filter: { type: 'lowpass', cutoff: 1200, resonance: 9 },
       envelope: { attack: 10, decay: 200, sustain: 65, release: 180 },
       lfo: { rate: 3.5, depth: 60, target: 'filter' },
       maxVoices: 4,
     },
     effects: [],
-  volume: -6,
+  volume: -15.5,
   pan: 0,
   },
   {
@@ -433,5 +434,8 @@ export const HARMONIC_PRESETS: InstrumentPreset['config'][] = [
       lfo: { rate: 0.15, depth: 90, target: 'spectral' },
       maxVoices: 8,
     },
+    effects: [],
+    volume: -7.5,
+    pan: 0,
   },
 ];

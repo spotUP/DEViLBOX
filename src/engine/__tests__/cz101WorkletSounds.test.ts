@@ -8,11 +8,13 @@
  *    note time instead of the note, so nothing released;
  *  - "all presets sound the same": the bank had no data path to the synth;
  *  - the SysEx import: a decoded user patch must reach the synth and sound.
- * The factory bank is one Init patch; every behaviour below is tested with patches built here.
+ * The wrapper behaviour is tested with patches built here; the factory bank (Init and the set written for this
+ * synth) has its own block at the end: every preset through the real worklet, levelled, ending, and unlike the others.
  */
 import { describe, it, expect, vi, afterAll } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { APART, PHRASES, PHRASE_SECONDS, dB, distance, envelope, loudest, peak, spectrum, writeWav, type Note } from '@/test/audio/presetMeasures';
 import { ROOT, startWorklet, stereoOutputs, type WorkletProc } from './workletHarness';
 import { cz101Transform } from '../cz101/cz101Transform';
 import { CZ101_PRESET_BANK, cz101PatchParameters } from '../cz101/cz101Presets';
@@ -571,12 +573,15 @@ describe('CZ-101 editor wiring', () => {
     expect(cz101PatchParameters(CZ101_PRESET_BANK[0].patch).waveform1).toBe(0);
   });
 
-  it('the factory list is the Init patch only, and creating an instrument from it loads it (sentinel)', async () => {
+  it('the factory list is the bank in its order, Init first, and creating an instrument from it loads it (sentinel)', async () => {
     const rig = await makeRig();
     const factory = MAME_PRESETS.filter((p) => p.synthType === 'CZ101');
-    expect(factory.map((p) => p.name)).toEqual(['CZ Init']);
-    expect(CZ101_PRESET_BANK.map((e) => e.patch.name)).toEqual(['Init']);
-    expect(getChipSynthDef('CZ101')!.presetNames).toEqual(['Init']);
+    const names = CZ101_PRESET_BANK.map((e) => e.patch.name);
+    expect(names[0]).toBe('Init'); // songs store the index: 0 is Init for every song saved while the bank was Init alone
+    expect(new Set(names).size).toBe(names.length);
+    expect(factory.map((p) => p.name)).toEqual(names.map((name) => `CZ ${name}`));
+    expect(factory.map((p) => (p.parameters as Record<string, unknown>)._program)).toEqual(names.map((_, i) => i));
+    expect(getChipSynthDef('CZ101')!.presetNames).toEqual(names);
     rig.synth.loadPatch(SUSTAINED);
     applyChipParameters(rig.synth, factory[0] as InstrumentConfig);
     expect(rig.synth.getProgram()).toBe(0);
@@ -629,4 +634,100 @@ describe('CZ-101 SysEx import reaches the sound', () => {
     applyChipParameters(plain.synth, { synthType: 'CZ101', parameters: { _program: 0, _userPatch: 1 } } as unknown as InstrumentConfig);
     expect(plain.synth.getProgram()).toBe(0);
   });
+});
+
+/** Which phrase of the listening file suits a bank preset (PHRASES of the preset measures) */
+const PHRASE_OF: Record<string, string> = {
+  'Resonant Bass': 'Bass', 'Square Bass': 'Bass', 'Octave Strings': 'Strings', 'Resonant Sweep Pad': 'Pad', 'Fifth Pad': 'Pad',
+  'Electric Piano': 'Keys', 'Percussive Organ': 'Keys', 'Ring Modulation Bell': 'Pluck', 'Resonant Pluck': 'Pluck',
+  'Alternating Wave Pluck': 'Pluck', 'Noise Snare': 'Drum', 'Sine Kick': 'Drum',
+};
+const DRUM_PHRASE: Note[] = [0, 0.75, 1, 1.5, 2, 2.25, 2.5, 3].map((start) => ['C4', start, 0.1]);
+/** The instrument volume every factory preset carries (factoryPresets/mame.ts) */
+const VOLUME = 0.8;
+
+/**
+ * The factory bank through the real worklet, measured as the soft synth sets are (test/audio/presetMeasures.ts).
+ * With PRESET_REPORT_DIR set the levels and closest pairs go to CZ101.json; with PRESET_LISTEN_DIR set,
+ * "CZ-101 - all presets.wav" and ".txt" are written: one phrase per preset, 4 seconds each.
+ */
+describe('CZ-101 factory bank', () => {
+  const bank = CZ101_PRESET_BANK.map((entry) => entry.patch);
+  /** Play notes on the rig's synth and render `seconds`; then let go of everything and render 3 seconds more (the tail). */
+  const playNotes = async (rig: Rig, patch: CZPatch, notes: Note[], seconds: number) => {
+    rig.synth.loadPatch(patch);
+    const events = notes.flatMap(([note, start, length]) => [{ at: start, on: true, note }, { at: start + length, on: false, note }])
+      .sort((a, b) => a.at - b.at || Number(a.on) - Number(b.on));
+    const out = new Float32Array(Math.round(seconds * SAMPLE_RATE));
+    let cursor = 0;
+    for (const event of events) {
+      const part = rig.render(Math.max(0, event.at - cursor / SAMPLE_RATE));
+      out.set(part.subarray(0, out.length - cursor), cursor);
+      cursor = Math.min(out.length, cursor + part.length);
+      if (event.on) rig.synth.triggerAttack(event.note, undefined, 0.8); else rig.synth.triggerRelease(event.note);
+      await settle();
+    }
+    out.set(rig.render((out.length - cursor) / SAMPLE_RATE + 0.01).subarray(0, out.length - cursor), cursor);
+    rig.synth.releaseAll();
+    await settle();
+    const tail = rig.render(3);
+    return { out, tail };
+  };
+
+  it('every preset sounds through the real worklet, at one level, without clipping, ends after key-off, and no two sound alike', async () => {
+    const rig = await makeRig();
+    const heard: Array<{ name: string; level: number; peak: number; chord: number; end: number; spectrum: number[]; envelope: number[] }> = [];
+    for (const patch of bank) {
+      const key = await playNotes(rig, patch, [['C4', 0, 1]], 2);
+      const chord = await playNotes(rig, patch, [['C4', 0, 1], ['E4', 0, 1], ['G4', 0, 1], ['C3', 0, 1]], 2);
+      const scaled = key.out.map((v) => v * VOLUME);
+      heard.push({
+        name: patch.name!, level: dB(loudest(scaled).level), peak: dB(peak(scaled)), chord: dB(peak(chord.out) * VOLUME),
+        // 4 seconds after the key went up (the key render holds 1 s of 2, its tail is 3 s more): level against the peak
+        end: dB(rms(key.tail, key.tail.length - SAMPLE_RATE / 4) / peak(key.out)),
+        spectrum: spectrum(key.out, SAMPLE_RATE), envelope: envelope(key.out),
+      });
+    }
+    const pairs = heard.flatMap((a, i) => heard.slice(i + 1).map((b) => ({
+      pair: `${a.name} / ${b.name}`, spectrum: distance(a.spectrum, b.spectrum), envelope: distance(a.envelope, b.envelope),
+    }))).sort((a, b) => Math.max(a.spectrum, a.envelope) - Math.max(b.spectrum, b.envelope));
+    if (process.env.PRESET_REPORT_DIR) {
+      mkdirSync(process.env.PRESET_REPORT_DIR, { recursive: true });
+      writeFileSync(join(process.env.PRESET_REPORT_DIR, 'CZ101.json'), JSON.stringify({
+        presets: heard.map((h) => `${h.name}: level ${h.level.toFixed(1)} peak ${h.peak.toFixed(1)} chord ${h.chord.toFixed(1)} end ${h.end.toFixed(0)}`),
+        closest: pairs.slice(0, 25).map((p) => `${p.pair} ${p.spectrum.toFixed(2)} ${p.envelope.toFixed(2)}`),
+      }, null, 1));
+    }
+    expect(heard.length).toBeGreaterThanOrEqual(17);
+    const levels = heard.map((h) => h.level);
+    for (const h of heard) {
+      expect(h.level, `${h.name} sounds`).toBeGreaterThan(-36);
+      expect(h.peak, `${h.name} peaks above 1`).toBeLessThan(0);
+      expect(h.chord, `${h.name} peaks above 1 in a four-note chord`).toBeLessThan(0);
+      expect(h.end, `${h.name} still sounds 4 seconds after key-off`).toBeLessThan(-60);
+    }
+    expect(Math.max(...levels) - Math.min(...levels), `levels at C-4: ${heard.map((h) => `${h.name} ${h.level.toFixed(1)}`).join(', ')}`).toBeLessThanOrEqual(3);
+    expect(pairs.filter((p) => Math.max(p.spectrum, p.envelope) < APART).map((p) => `${p.pair} ${p.spectrum.toFixed(2)} ${p.envelope.toFixed(2)}`)).toEqual([]);
+  }, 300000);
+
+  it.runIf(!!process.env.PRESET_LISTEN_DIR)('writes the listening file', async () => {
+    const dir = process.env.PRESET_LISTEN_DIR!;
+    mkdirSync(dir, { recursive: true });
+    const rig = await makeRig();
+    const length = PHRASE_SECONDS * SAMPLE_RATE;
+    const all = new Float32Array(bank.length * length);
+    const lines: string[] = [];
+    for (const [i, patch] of bank.entries()) {
+      const kind = PHRASE_OF[patch.name!] ?? 'Lead';
+      const { out } = await playNotes(rig, patch, kind === 'Drum' ? DRUM_PHRASE : PHRASES[kind], PHRASE_SECONDS);
+      const phrase = out.map((v) => v * VOLUME);
+      expect(dB(loudest(phrase).level), `${patch.name} is heard`).toBeGreaterThan(-36);
+      expect(dB(peak(phrase)), `${patch.name} below full scale`).toBeLessThan(0);
+      all.set(phrase, i * length);
+      const at = i * PHRASE_SECONDS;
+      lines.push(`${Math.floor(at / 60)}:${String(at % 60).padStart(2, '0')}  ${patch.name}  (${kind.toLowerCase()} phrase, loudest ${dB(loudest(phrase).level).toFixed(1)} dB, peak ${dB(peak(phrase)).toFixed(1)} dB)`);
+    }
+    writeWav(join(dir, 'CZ-101 - all presets.wav'), all, SAMPLE_RATE);
+    writeFileSync(join(dir, 'CZ-101 - all presets.txt'), `CZ-101: ${bank.length} presets, ${PHRASE_SECONDS} seconds each, all at instrument volume ${VOLUME}\n\n${lines.join('\n')}\n`);
+  }, 300000);
 });

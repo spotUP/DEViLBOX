@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getToneEngine } from '@engine/ToneEngine';
 import type { InstrumentConfig } from '@typedefs/instrument';
-import type { VSTBridgeSynth } from '@engine/vstbridge/VSTBridgeSynth';
+import { useBridgeSynth, type BridgeLoad } from './useBridgeSynth';
 
 /**
  * The knob values of a bridge synth's own panel. A moved knob is written to the instrument, and the instrument store
@@ -13,39 +12,24 @@ export function useBridgeParameters(
   onChange: (updates: Partial<InstrumentConfig>) => void,
   order: readonly string[],
   defaults: readonly number[],
-): { params: number[]; synthReady: boolean; setParam: (id: number, value: number) => void } {
-  const [params, setParams] = useState<number[]>([...defaults]);
-  const [synthReady, setSynthReady] = useState(false);
+): { params: number[]; synthReady: boolean; load: BridgeLoad; setParam: (id: number, value: number) => void } {
+  const [params, setParams] = useState<number[] | null>(null);
+  const { synth, load } = useBridgeSynth(instrument);
   const instrumentRef = useRef(instrument);
   useEffect(() => { instrumentRef.current = instrument; }, [instrument]);
 
   useEffect(() => {
-    let cancelled = false;
-    const retry = (ms: number) => setTimeout(() => { if (!cancelled) void connect(); }, ms);
-    const connect = async () => {
-      try {
-        const engine = getToneEngine();
-        const synth = engine.instruments?.get(engine.getInstrumentKey(instrument.id, -1)) as VSTBridgeSynth | undefined;
-        if (!synth || !('setParameter' in synth)) { retry(500); return; }
-        await synth.ensureInitialized();
-        if (cancelled) return;
-        setParams(defaults.map((def, id) => synth.getParameter(id) ?? def));
-        setSynthReady(true);
-      } catch {
-        retry(1000);
-      }
-    };
-    void connect();
-    return () => { cancelled = true; };
-  }, [instrument.id, instrument.parameters, defaults]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the values live in the synth, which has no change event
+    setParams(synth && defaults.map((def, id) => synth.getParameter(id) ?? def));
+  }, [synth, instrument.parameters, defaults]);
 
   const setParam = useCallback((id: number, value: number) => {
-    setParams((prev) => prev.map((v, i) => (i === id ? value : v)));
+    setParams((prev) => prev && prev.map((v, i) => (i === id ? value : v)));
     // Kept in the ref too: a second knob can move before the first one's change has come back.
     const parameters = { ...instrumentRef.current.parameters, [order[id]]: value };
     instrumentRef.current = { ...instrumentRef.current, parameters };
     onChange({ parameters });
   }, [onChange, order]);
 
-  return { params, synthReady, setParam };
+  return { params: params ?? [...defaults], synthReady: params !== null, load, setParam };
 }

@@ -16,7 +16,7 @@ import type { DrumType, DrumMachineType } from '@/types/instrument/drums';
 import type { DjFxActionId } from '@/engine/drumpad/DjFxActions';
 import type { ScratchActionId } from '@/types/drumpad';
 import { DJ_FX_CATEGORY_COLORS, ONE_SHOT_CATEGORY_COLORS } from '@/constants/djPadModeDefaults';
-import { DJ_ONE_SHOT_PRESETS } from '@/constants/djOneShotPresets';
+import { DJ_ONE_SHOT_PRESETS, padNoteOf } from '@/constants/djOneShotPresets';
 import { colorToHex } from '@/utils/colors';
 import { SYNTH_QUICK_PRESETS, type SynthQuickPreset } from './useDJQuickAssignData';
 import { SAMPLE_CATEGORY_LABELS, type SampleCategory } from '@/types/samplePack';
@@ -250,7 +250,7 @@ export function usePadSetupWizard() {
         pan: preset.pan ?? 0,
         ...preset, // Spread full preset config after defaults
       } as import('@/types/instrument/defaults').InstrumentConfig, // Preset is DeepPartial, cast to full type
-      instrumentNote: 'C4',
+      instrumentNote: padNoteOf(preset.synthType),
       djFxAction: undefined,
       scratchAction: undefined,
       playMode: 'oneshot',

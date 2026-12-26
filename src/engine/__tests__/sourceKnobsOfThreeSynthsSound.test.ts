@@ -88,6 +88,9 @@ const cases: Array<[string, SynthType, object, object]> = [
   ['StringMachine viola', 'StringMachine', strings({ violin: 100 }), strings({ violin: 100, viola: 100 })],
   ['StringMachine cello', 'StringMachine', strings({ violin: 100 }), strings({ violin: 100, cello: 100 })],
   ['StringMachine bass', 'StringMachine', strings({ violin: 100 }), strings({ violin: 100, bass: 100 })],
+  // 2026-12-26: in the config and in every preset, and no code read it. (String Machine `ensemble.voices` is still unread:
+  // two repairs changed the level of the passed presets by up to 4 dB, thoughts/spot/reports/presetsofts4-2026-12-26.md.)
+  ['FormantSynth pulse width', 'FormantSynth', { oscillator: { type: 'square', pulseWidth: 50 } }, { oscillator: { type: 'square', pulseWidth: 12 } }],
 ];
 
 describe('a source knob is heard', () => {

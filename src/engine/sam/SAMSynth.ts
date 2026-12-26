@@ -20,6 +20,9 @@ export class SAMSynth implements DevilboxSynth {
   private _attack: Promise<void> | null = null;
   private _isRendering: boolean = false;
   private _isPlaying: boolean = false;
+  /** The newest key: the one voice sings its pitch and ends with it. */
+  private _key = -1;
+  private _fadeTimer: ReturnType<typeof setTimeout> | undefined;
   private _ready: boolean = false;
   private _readyPromise: Promise<void>;
   private _readyResolve!: () => void;
@@ -184,6 +187,8 @@ export class SAMSynth implements DevilboxSynth {
   }
 
   public triggerAttack(note: string | number, time?: number, velocity: number = 1) {
+    this._key = typeof note === 'string' ? noteToMidi(note) : note;
+    clearTimeout(this._fadeTimer); // the last key's fade must not stop this one
     if (this._config.singmode && this._vowelSequence.length > 0) {
       // Vowel sequence mode: render next vowel and play it
       const vowelCode = this._vowelSequence[this._vowelIndex % this._vowelSequence.length];
@@ -256,6 +261,10 @@ export class SAMSynth implements DevilboxSynth {
     // One-shot playback: ignore duration, let buffer play to completion
   }
 
+  public releaseNote(note: string | number, time?: number): void {
+    if ((typeof note === 'string' ? noteToMidi(note) : note) === this._key) this.triggerRelease(time);
+  }
+
   public triggerRelease(time?: number) {
     if (this._attack) { releaseAfterAttack(this._attack, () => this.triggerRelease(time)); return; }
     if (this._config.singmode && this._isPlaying) {
@@ -264,7 +273,7 @@ export class SAMSynth implements DevilboxSynth {
       this._playerGain.gain.cancelScheduledValues(t);
       this._playerGain.gain.setValueAtTime(this._playerGain.gain.value, t);
       this._playerGain.gain.linearRampToValueAtTime(0, t + 0.05);
-      setTimeout(() => this._stopSource(), 80);
+      this._fadeTimer = setTimeout(() => this._stopSource(), 80);
     }
     // Non-sing mode: one-shot plays to completion
   }

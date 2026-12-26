@@ -69,6 +69,7 @@ const ResizableModulationPanel: React.FC<{ instrumentId: number }> = ({ instrume
   const ref = useRef<HTMLDivElement>(null);
   const height = useUIStore((s) => s.modulationPanelHeight);
   const setHeight = useUIStore((s) => s.setModulationPanelHeight);
+  const open = useUIStore((s) => s.modulationPanelOpen);
   // The edit dialog's new instrument and a drum pad's sound are not in the song: nothing to show, so no edge either.
   const inSong = useInstrumentStore((s) => s.instruments.some((i) => i.id === instrumentId));
 
@@ -103,17 +104,19 @@ const ResizableModulationPanel: React.FC<{ instrumentId: number }> = ({ instrume
       <div
         ref={ref}
         className="px-3 py-2 overflow-y-auto scrollbar-always flex-shrink-0 bg-dark-bg"
-        style={height === null ? undefined : least !== null ? { minHeight: least } : { height }}
+        style={!open || height === null ? undefined : least !== null ? { minHeight: least } : { height }}
       >
         <ModulationPanel instrumentId={instrumentId} />
       </div>
-      <VerticalResizeHandle
-        height={height ?? 0}
-        panelRef={ref}
-        label="Resize macros and modulators"
-        onResize={(h) => { setLeast(null); setHeight(h); }}
-        onReset={() => { setLeast(null); setHeight(null); }}
-      />
+      {open && (
+        <VerticalResizeHandle
+          height={height ?? 0}
+          panelRef={ref}
+          label="Resize macros and modulators"
+          onResize={(h) => { setLeast(null); setHeight(h); }}
+          onReset={() => { setLeast(null); setHeight(null); }}
+        />
+      )}
     </>
   );
 };
@@ -126,7 +129,7 @@ const HeaderDrawsMacros = createContext<(() => () => void) | null>(null);
 
 /**
  * Every instrument editor stands in this. An EditorHeader inside draws the macro panel below itself; an editor without
- * one (TB-303, Geonkick, the modular) gets the panel here, above it. So a new editor cannot miss it, and none has two.
+ * one (Geonkick, the modular) gets the panel here, above it. So a new editor cannot miss it, and none has two.
  */
 export const EditorWithMacros: React.FC<{ instrument: InstrumentConfig; children: React.ReactNode }> = ({ instrument, children }) => {
   const headers = useRef(0);

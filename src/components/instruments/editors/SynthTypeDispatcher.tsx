@@ -50,12 +50,13 @@ import { VisualizerFrame } from '@components/visualization/VisualizerFrame';
 import { PresetDropdown } from '../presets/PresetDropdown';
 import { ChannelOscilloscope } from '../../visualization/ChannelOscilloscope';
 import { getToneEngine } from '@engine/ToneEngine';
-import { applyTB303Preset } from '../controls/applyTB303Preset';
 import { getChipSynthDef, resolveChipParameters } from '@constants/chipParameters';
 import { getChipCapabilities } from '@engine/mame/MAMEMacroTypes';
 import { Radio, MessageSquare, Music, Mic, Cpu, SlidersHorizontal } from 'lucide-react';
 import { HardwareUIWrapper, ConfigHardwareUI, hasHardwareUI } from '../hardware/HardwareUIWrapper';
+import { MAME_GENERIC_TYPES } from '../hardware/MAMEGenericHardware';
 import { HardwareUIToggle } from './HardwareUIToggle';
+import { SurgeLookSelect } from './SurgeLookSelect';
 import { deepGet, deepSet } from '../controls/configPath';
 import type { MacroData } from './MAMEMacroEditor';
 import type { WavetableData } from './WavetableEditor';
@@ -353,11 +354,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   }, [handleChange, latestInstrument]);
 
   // Handle full TB303 preset load (synth config + effects chain)
-  const handleTB303PresetLoad = useCallback(
-    (preset: Record<string, unknown>) => applyTB303Preset(latestInstrument.current, preset, handleChange),
-    [handleChange, latestInstrument],
-  );
-
   // Handle Dub Siren config updates
   const handleDubSirenChange = useCallback((updates: Partial<typeof instrument.dubSiren>) => {
     const currentDubSiren = latestInstrument.current.dubSiren || DEFAULT_DUB_SIREN;
@@ -637,15 +633,23 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         }
         if (typeof params._program === 'number') {
           engine.loadMAMEChipPreset(instrument.id, params._program);
+          // The program sets knobs too: the ones the user turned after it win.
+          for (const [key, value] of Object.entries(params)) {
+            if (key !== '_program' && typeof value === 'number') {
+              engine.updateMAMEChipParam(instrument.id, key, value);
+            }
+          }
         }
         return;
       }
       // Later renders: forward only what changed (preset picks, knob edits).
+      // The program goes first, or it would overwrite knobs changed with it.
+      if (typeof params._program === 'number' && prev._program !== params._program) {
+        engine.loadMAMEChipPreset(instrument.id, params._program);
+      }
       for (const [key, value] of Object.entries(params)) {
-        if (prev[key] === value) continue;
-        if (key === '_program' && typeof value === 'number') {
-          engine.loadMAMEChipPreset(instrument.id, value);
-        } else if (typeof value === 'number') {
+        if (prev[key] === value || key === '_program') continue;
+        if (typeof value === 'number') {
           engine.updateMAMEChipParam(instrument.id, key, value);
         } else if (typeof value === 'string') {
           engine.updateMAMEChipTextParam(instrument.id, key, value);
@@ -927,13 +931,23 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
     return (
       <div className={`synth-editor-container ${mainBg}`}>
+        <EditorHeader
+          instrument={instrument}
+          onChange={handleChange}
+          vizMode={vizMode}
+          onVizModeChange={setVizMode}
+          onBake={handleBake}
+          onBakePro={handleBakePro}
+          onUnbake={handleUnbake}
+          isBaked={isBaked}
+          isBaking={isBaking}
+        />
         {/* Tab Content - Use TB303Controls (Full JC303 Panel) */}
         <div className="synth-editor-content p-4 flex items-center justify-center overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
             <TB303Controls
               config={instrument.tb303}
               onChange={handleTB303Change}
-              onPresetLoad={handleTB303PresetLoad}
               showFilterCurve={false}
               showHeader={false}
               isJC303={true}
@@ -2675,13 +2689,21 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     return (
       <div className="synth-editor-container bg-dark-bg">
         <SynareHeader {...headerProps} />
-        <Suspense fallback={<LoadingControls />}>
-          <SynareControls
-            config={synareConfig}
-            instrumentId={instrument.id}
-            onChange={handleSynareChange}
-          />
-        </Suspense>
+        <div className="flex justify-end px-2 pt-2">
+          <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
+        </div>
+        {uiMode === 'hardware' ? (
+          // The drawn panel reads and writes instrument.synare through the store
+          <HardwareUIWrapper synthType="Synare" parameters={{}} onParamChange={() => undefined} instrumentId={instrument.id} />
+        ) : (
+          <Suspense fallback={<LoadingControls />}>
+            <SynareControls
+              config={synareConfig}
+              instrumentId={instrument.id}
+              onChange={handleSynareChange}
+            />
+          </Suspense>
+        )}
       </div>
     );
   }
@@ -2755,7 +2777,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             ) : undefined
           }
         />
-        <div className="synth-editor-content overflow-y-auto p-4 space-y-4">
+        {/* The chip panel is one wide block: two page columns would give it half the width */}
+        <div className={`synth-editor-content overflow-y-auto p-4 space-y-4${MAME_GENERIC_TYPES.includes(instrument.synthType) ? ' synth-editor-content--no-columns' : ''}`}>
           {uiMode === 'hardware' && hasHardware ? (
             /* Hardware UI Mode */
             <HardwareUIWrapper
@@ -2763,6 +2786,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
               parameters={(instrument.parameters || {}) as Record<string, number>}
               onParamChange={handleChipParamChange}
               onTextParamChange={handleChipTextChange}
+              instrumentId={instrument.id}
             />
           ) : (
             /* Simple Controls Mode */
@@ -4074,6 +4098,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2">
+                  <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
+                  {uiMode !== 'hardware' && (<>
                   {/* Native/Visual UI Toggle */}
                   <Button variant="default" size="sm"
                     onClick={() => setVstUiMode(vstUiMode === 'custom' ? 'generic' : 'custom')}
@@ -4089,6 +4115,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                       {vstUiMode === 'custom' ? 'Custom' : 'Generic'}
                     </span>
                   </Button>
+                  </>)}
 
                   <Button variant="default" size="sm"
                     onClick={() => handleChange({ isLive: !instrument.isLive })}
@@ -4112,9 +4139,16 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             </div>
           }
         />
-        <div className="synth-editor-content overflow-y-auto">
+        <div className="synth-editor-content synth-editor-content--no-columns overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
-            {vstUiMode === 'custom' ? (
+            {uiMode === 'hardware' ? (
+              <HardwareUIWrapper
+                synthType={instrument.synthType}
+                parameters={instrument.parameters as Record<string, number> ?? {}}
+                onParamChange={(key, value) => handleChange({ parameters: { ...latestInstrument.current.parameters, [key]: value } })}
+                instrumentId={instrument.id}
+              />
+            ) : vstUiMode === 'custom' ? (
               <TonewheelOrganControls
                 instrument={instrument}
                 onChange={handleChange}
@@ -4201,7 +4235,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             </div>
           }
         />
-        <div className="synth-editor-content overflow-y-auto">
+        <div className="synth-editor-content synth-editor-content--no-columns overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
             {vstUiMode === 'custom' ? (
               <MelodicaControls
@@ -4289,7 +4323,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             </div>
           }
         />
-        <div className="synth-editor-content overflow-y-auto">
+        <div className="synth-editor-content synth-editor-content--no-columns overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
             {vstUiMode === 'custom' ? (
               <VitalControls
@@ -4326,6 +4360,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          hideVisualization={uiMode === 'hardware'}
           customHeader={
             <div className={`synth-editor-header px-4 py-3 ${odinHeaderBg}`}>
               <div className="flex items-center justify-between">
@@ -4340,6 +4375,9 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2">
+                  <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
+                  {/* Chooses between the two knob panels; has no meaning beside the drawn editor. */}
+                  {uiMode !== 'hardware' && (
                   <Button variant="default" size="sm" data-ui="button" aria-pressed={vstUiMode === 'custom'}
                     onClick={() => setVstUiMode(vstUiMode === 'custom' ? 'generic' : 'custom')}
                     className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
@@ -4354,6 +4392,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                       {vstUiMode === 'custom' ? 'Custom' : 'Generic'}
                     </span>
                   </Button>
+                  )}
 
                   <Button variant="default" size="sm"
                     onClick={() => handleChange({ isLive: !instrument.isLive })}
@@ -4377,21 +4416,38 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             </div>
           }
         />
-        <div className="synth-editor-content overflow-y-auto">
-          <Suspense fallback={<LoadingControls />}>
-            {vstUiMode === 'custom' ? (
-              <Odin2Controls
-                instrument={instrument}
-                onChange={handleChange}
+        {uiMode === 'hardware' ? (
+          /* The synth's own drawn editor, as large as the editor allows. */
+          <div className="flex-1 min-h-0 overflow-hidden" data-plugin-view={instrument.synthType}>
+            <Suspense fallback={<LoadingControls />}>
+              <HardwareUIWrapper
+                synthType={instrument.synthType}
+                parameters={(instrument.parameters || {}) as Record<string, number>}
+                instrumentId={instrument.id}
+                onParamChange={(key, value) => {
+                  handleChange({ parameters: { ...latestInstrument.current.parameters, [key]: value } });
+                }}
               />
-            ) : (
-              <VSTBridgePanel
-                instrument={instrument}
-                onChange={handleChange}
-              />
-            )}
-          </Suspense>
-        </div>
+            </Suspense>
+          </div>
+        ) : (
+          /* One panel fills the width; the panel lays out its own columns. */
+          <div className="synth-editor-content synth-editor-content--no-columns overflow-y-auto">
+            <Suspense fallback={<LoadingControls />}>
+              {vstUiMode === 'custom' ? (
+                <Odin2Controls
+                  instrument={instrument}
+                  onChange={handleChange}
+                />
+              ) : (
+                <VSTBridgePanel
+                  instrument={instrument}
+                  onChange={handleChange}
+                />
+              )}
+            </Suspense>
+          </div>
+        )}
       </div>
     );
   }
@@ -4414,6 +4470,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          hideVisualization={uiMode === 'hardware'}
           customHeader={
             <div className={`synth-editor-header px-4 py-3 ${surgeHeaderBg}`}>
               <div className="flex items-center justify-between">
@@ -4428,6 +4485,10 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2">
+                  {uiMode === 'hardware' && <SurgeLookSelect />}
+                  <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
+                  {/* Chooses between the two knob panels; has no meaning beside the drawn editor. */}
+                  {uiMode !== 'hardware' && (
                   <Button variant="default" size="sm"
                     onClick={() => setVstUiMode(vstUiMode === 'custom' ? 'generic' : 'custom')}
                     className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
@@ -4442,6 +4503,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                       {vstUiMode === 'custom' ? 'Custom' : 'Generic'}
                     </span>
                   </Button>
+                  )}
 
                   <Button variant="default" size="sm"
                     onClick={() => handleChange({ isLive: !instrument.isLive })}
@@ -4465,21 +4527,38 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             </div>
           }
         />
-        <div className="synth-editor-content overflow-y-auto">
-          <Suspense fallback={<LoadingControls />}>
-            {vstUiMode === 'custom' ? (
-              <SurgeControls
-                instrument={instrument}
-                onChange={handleChange}
+        {uiMode === 'hardware' ? (
+          /* The synth's own drawn editor, as large as the editor allows. */
+          <div className="flex-1 min-h-0 overflow-hidden" data-plugin-view={instrument.synthType}>
+            <Suspense fallback={<LoadingControls />}>
+              <HardwareUIWrapper
+                synthType={instrument.synthType}
+                parameters={(instrument.parameters || {}) as Record<string, number>}
+                instrumentId={instrument.id}
+                onParamChange={(key, value) => {
+                  handleChange({ parameters: { ...latestInstrument.current.parameters, [key]: value } });
+                }}
               />
-            ) : (
-              <VSTBridgePanel
-                instrument={instrument}
-                onChange={handleChange}
-              />
-            )}
-          </Suspense>
-        </div>
+            </Suspense>
+          </div>
+        ) : (
+          /* One panel fills the width; the panel lays out its own columns. */
+          <div className="synth-editor-content synth-editor-content--no-columns overflow-y-auto">
+            <Suspense fallback={<LoadingControls />}>
+              {vstUiMode === 'custom' ? (
+                <SurgeControls
+                  instrument={instrument}
+                  onChange={handleChange}
+                />
+              ) : (
+                <VSTBridgePanel
+                  instrument={instrument}
+                  onChange={handleChange}
+                />
+              )}
+            </Suspense>
+          </div>
+        )}
       </div>
     );
   }
@@ -4765,7 +4844,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         ? { [configKey]: (instrument as unknown as Record<string, unknown>)[configKey] ?? instrument.parameters ?? {} }
         : instrument as unknown as Record<string, unknown>;
       // The drawn panel binds to the same config object the layout panel edits (configKey may be dotted).
-      const hardwareAvailable = !!configKey && hasHardwareUI(instrument.synthType);
+      const hardwareAvailable = (!!configKey || !!layout.hardwareEditsStore) && hasHardwareUI(instrument.synthType);
       const showHardware = hardwareAvailable && uiMode === 'hardware';
       const keyPath = configKey ? configKey.split('.') : [];
       const hardwareConfig = (configKey ? deepGet(instrument, configKey) : undefined) ?? instrument.parameters ?? {};

@@ -34,6 +34,8 @@ export class InstrumentAnalyser {
   // Cached arrays to avoid allocations during animation frames
   private cachedWaveform: Float32Array | null = null;
   private cachedFFT: Float32Array | null = null;
+  /** The longer window of getLongWaveform, made on first use. */
+  private long: Tone.Analyser | null = null;
 
   /** The instrument's voices in a song a native replayer mixes itself, read while the tap is silent. */
   private readonly songWaveform?: () => Float32Array | null;
@@ -82,6 +84,28 @@ export class InstrumentAnalyser {
     }
 
     return this.cachedWaveform;
+  }
+
+  /**
+   * The last 4096 samples: room for two cycles of a low note, for a triggered picture. A parallel tap on the same
+   * input, no gain of its own; made on the first call and removed by dropLongWaveform.
+   */
+  getLongWaveform(): Float32Array | null {
+    if (this.disposed) return null;
+    if (!this.long) {
+      this.long = new Tone.Analyser('waveform', 4096);
+      this.input.connect(this.long);
+    }
+    return this.long.getValue() as Float32Array;
+  }
+
+  /** Removes the tap of getLongWaveform; a later call makes it again. */
+  dropLongWaveform(): void {
+    const long = this.long;
+    if (!long) return;
+    this.long = null;
+    try { this.input.disconnect(long); } catch { /* not connected */ }
+    long.dispose();
   }
 
   /**
@@ -185,6 +209,7 @@ export class InstrumentAnalyser {
    */
   dispose(): void {
     if (this.disposed) return;
+    this.dropLongWaveform();
     this.disposed = true;
 
     try {

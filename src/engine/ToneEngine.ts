@@ -4,6 +4,7 @@
  */
 
 import { isTd3Voice } from './td3Step';
+import { instrumentIdFromKey } from './instrumentKey';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { applyMainOutputDevice } from './audio/mainOutputDevice';
 import { AnalyserHolds } from '@/lib/audio/analyserHolds';
@@ -194,7 +195,7 @@ import {
 import { getChannelRoutedEffectsManager } from './tone/ChannelRoutedEffects';
 import { scheduleWasmEffectRebuild } from '@stores/storeAccess';
 import { captureLiveAudio, mixAndNormalize, MONO_WASM_SYNTHS } from '@/lib/audio/LiveCapture';
-import { notifyInstrumentAttack, notifyInstrumentRelease } from './instrumentPlaybackTracker';
+import { notifyInstrumentAttack, notifyInstrumentBuilt, notifyInstrumentRelease } from './instrumentPlaybackTracker';
 import {
   type InstrumentEffectsContext,
   buildInstrumentEffectChain as _buildInstrumentEffectChain,
@@ -295,6 +296,14 @@ function reversedSlice(source: { get?: () => AudioBuffer | undefined }, range: S
 }
 
 const TONE_ENGINE_SINGLETON = 'toneEngine';
+
+/** Many synths take (time) in triggerRelease; those that can end one key alone have `releaseNote`. False: use triggerRelease. */
+function releaseOneKey(instrument: unknown, note: string | undefined, time?: number): boolean {
+  const synth = instrument as Pick<DevilboxSynth, 'releaseNote'>;
+  if (note === undefined || typeof synth.releaseNote !== 'function') return false;
+  synth.releaseNote(note, time);
+  return true;
+}
 
 export class ToneEngine {
   private static instance: ToneEngine | null = null;
@@ -1637,7 +1646,7 @@ export class ToneEngine {
    */
   public processInstrumentTicks(time: number, instruments: ReadonlyMap<number, unknown>): void {
     this.instruments.forEach((instrument, key) => {
-      if (instrument instanceof MAMEBaseSynth && instruments.has(key >>> 16)) instrument.processTick(time);
+      if (instrument instanceof MAMEBaseSynth && instruments.has(instrumentIdFromKey(key))) instrument.processTick(time);
     });
   }
 
@@ -2022,16 +2031,11 @@ export class ToneEngine {
     return (instrumentId << 16) | ((channelIndex ?? -1) & 0xFFFF);
   }
 
-  /** Extract instrumentId from a composite key (upper 16 bits, unsigned). */
-  private instrumentIdFromKey(key: number): number {
-    return key >>> 16;
-  }
-
   /** Every live instance of an instrument: the shared one plus one per tracker channel. */
   public instancesOf(instrumentId: number): Array<Tone.ToneAudioNode | DevilboxSynth> {
     const out: Array<Tone.ToneAudioNode | DevilboxSynth> = [];
     this.instruments.forEach((instrument, key) => {
-      if (this.instrumentIdFromKey(key) === instrumentId) out.push(instrument);
+      if (instrumentIdFromKey(key) === instrumentId) out.push(instrument);
     });
     return out;
   }
@@ -3031,6 +3035,7 @@ export class ToneEngine {
     this.instruments.set(key, instrument);
     // Live voice markers of the editor curves watch Tone instruments (no-op for any other kind)
     trackToneVoices(instrumentId, instrument);
+    notifyInstrumentBuilt(instrumentId);
     // Track the synth type for proper release handling
     // Don't overwrite if already set (e.g., Sampler converted to Player)
     if (!this.instrumentSynthTypes.has(key)) {
@@ -3099,7 +3104,7 @@ export class ToneEngine {
 
     analyser = new InstrumentAnalyser(() => songInstrumentWaveform(instrumentId));
     this.instrumentEffectChains.forEach((chain, key) => {
-      if ((key >>> 16) !== instrumentId) return;
+      if (instrumentIdFromKey(key) !== instrumentId) return;
       connectAudio(chain.output, analyser.input);
     });
 
@@ -3117,7 +3122,7 @@ export class ToneEngine {
     if (!analyser) return;
 
     this.instrumentEffectChains.forEach((chain, key) => {
-      if ((key >>> 16) !== instrumentId) return;
+      if (instrumentIdFromKey(key) !== instrumentId) return;
       try { chain.output.disconnect(analyser.input); } catch { /* not connected */ }
     });
 
@@ -3796,6 +3801,7 @@ export class ToneEngine {
         const handled = registryDesc.onTriggerRelease(instrument, note, safeTime, { config });
         if (handled) return;
       }
+      if (releaseOneKey(instrument, note, safeTime)) return;
 
       // Handle sample-based instruments
       if (config.synthType === 'Sampler') {
@@ -3970,7 +3976,7 @@ export class ToneEngine {
       // Monophonic synths
       'MonoSynth', 'DuoSynth', 'TB303', 'Buzz3o3', 'DB303', 'DubSiren', 'SpaceLaser', 'Synare', 'ReRebirth303',
       // Zynthian mono synths (single-voice WASM engines)
-      'RaffoSynth', 'CalfMono', 'Monique', 'VL1',
+      'RaffoSynth', 'CalfMono', 'VL1', // Monique keeps its own key stack
     ]);
     const isMonoSynth = config.synthType ? monoSynthTypes.has(config.synthType) : false;
 
@@ -4203,6 +4209,8 @@ export class ToneEngine {
     // Check the stored synth type to determine release method
     const synthType = this.instrumentSynthTypes.get(key) ||
                       this.instrumentSynthTypes.get(this.getInstrumentKey(instrumentId, -1));
+
+    if (releaseOneKey(instrument, note, safeTime)) return;
 
     // Handle sample-based instruments
     if (synthType === 'Sampler') {
@@ -5068,7 +5076,7 @@ export class ToneEngine {
   public disposeInstrument(instrumentId: number): void {
     const keysToRemove: number[] = [];
     this.instruments.forEach((_instrument, key) => {
-      if (this.instrumentIdFromKey(key) === instrumentId) {
+      if (instrumentIdFromKey(key) === instrumentId) {
         keysToRemove.push(key);
       }
     });
@@ -5144,7 +5152,7 @@ export class ToneEngine {
     const loops = sampleLoops(sample);
     const players: Tone.Player[] = [];
     for (const [key, inst] of this.instruments) {
-      if (this.instrumentIdFromKey(key) !== instrumentId) continue;
+      if (instrumentIdFromKey(key) !== instrumentId) continue;
       const type = this.instrumentSynthTypes.get(key);
       if (type === 'Player' && inst instanceof Tone.Player) { players.push(inst); continue; }
       if (type === 'Sampler' && !loops) continue; // a Sampler never looped; still does not
@@ -5365,7 +5373,7 @@ export class ToneEngine {
         },
         () => {
           // Release note
-          if (instrument.triggerRelease) {
+          if (!releaseOneKey(instrument, note) && instrument.triggerRelease) {
             instrument.triggerRelease(note);
           }
         },
@@ -5432,7 +5440,7 @@ export class ToneEngine {
         () => {
           // Release ALL notes
           for (const note of notes) {
-            if (instrument.triggerRelease) {
+            if (!releaseOneKey(instrument, note) && instrument.triggerRelease) {
               instrument.triggerRelease(note);
             }
           }
@@ -5454,7 +5462,7 @@ export class ToneEngine {
   private get _synthCtx(): SynthUpdateContext {
     return {
       instruments: this.instruments,
-      instrumentIdFromKey: (key: number) => this.instrumentIdFromKey(key),
+      instrumentIdFromKey,
       getInstrumentKey: (id: number, ch: number) => this.getInstrumentKey(id, ch),
       invalidateInstrument: (id: number) => this.invalidateInstrument(id),
       getInstrument: (id: number, config: InstrumentConfig) => this.getInstrument(id, config),
@@ -5552,7 +5560,7 @@ export class ToneEngine {
 
     // Find the synth instance(s) for this instrument
     for (const [key, instrument] of this.instruments) {
-      if (this.instrumentIdFromKey(key) !== instrumentId) continue;
+      if (instrumentIdFromKey(key) !== instrumentId) continue;
 
       // Handle FurnaceDispatchSynth (has full effect routing via FurnaceEffectRouter)
       if (instrument instanceof FurnaceDispatchSynth) {
@@ -5581,7 +5589,7 @@ export class ToneEngine {
    */
   public applyOPLEffect(instrumentId: number, effect: number, param: number, _channel: number = 0): boolean {
     for (const [key, instrument] of this.instruments) {
-      if (this.instrumentIdFromKey(key) !== instrumentId) continue;
+      if (instrumentIdFromKey(key) !== instrumentId) continue;
       if (!(instrument instanceof OPL3Synth)) continue;
 
       switch (effect) {
@@ -5896,7 +5904,7 @@ export class ToneEngine {
       const instruments = useInstrumentStore.getState().instruments;
 
       this.instrumentEffectChains.forEach((chain, key) => {
-        const instrumentId = key >> 16;
+        const instrumentId = instrumentIdFromKey(key);
         const instrument = instruments.find((inst: { id: number }) => inst.id === instrumentId);
         if (!instrument?.effects) return;
 
@@ -6176,7 +6184,7 @@ export class ToneEngine {
       // Check if it's a PolySynth (has maxPolyphony property)
       if (instrument && typeof instrument === 'object' && 'maxPolyphony' in instrument) {
         // Parse key to get instrumentId and channelIndex
-        const instrumentId = key >>> 16;
+        const instrumentId = instrumentIdFromKey(key);
         const rawChannel = key & 0xFFFF;
         const channelIndex = rawChannel === 0xFFFF ? undefined : rawChannel;
 

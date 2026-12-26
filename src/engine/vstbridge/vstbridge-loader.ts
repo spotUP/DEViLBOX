@@ -66,7 +66,7 @@ export function createVSTBridgeNode(
 
   const readyPromise = new Promise<void>((resolve, reject) => {
     const timeout = setTimeout(
-      () => reject(new Error(`VSTBridge ${descriptor.id} init timeout`)),
+      () => reject(new Error('Its audio engine did not start within 10 seconds.')),
       10000
     );
 

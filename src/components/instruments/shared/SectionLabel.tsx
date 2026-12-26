@@ -12,7 +12,7 @@ interface SectionLabelProps {
 }
 
 export const SectionLabel: React.FC<SectionLabelProps> = ({ label, color }) => (
-  <div className="text-[10px] font-bold uppercase tracking-widest mb-2"
+  <div data-section-title className="text-[10px] font-bold uppercase tracking-widest mb-2"
     style={{ color, opacity: 0.7 }}>
     {label}
   </div>

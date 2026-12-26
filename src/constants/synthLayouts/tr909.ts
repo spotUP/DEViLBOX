@@ -5,6 +5,7 @@ const fmtPct = (v: number) => `${Math.round(v)}%`;
 export const TR909_LAYOUT: SynthPanelLayout = {
   name: 'TR-909',
   configKey: '',
+  hardwareEditsStore: true,
   tabs: [
     {
       id: 'kick',

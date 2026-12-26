@@ -66,7 +66,7 @@ static const char* STOP_NAMES[NUM_STOPS] = {
 enum TMS36XXParam {
     PARAM_VOLUME = 0,
     PARAM_STOP_ENABLE = 1,    // 6-bit mask (bit 0 = 16', bit 5 = 2')
-    PARAM_DECAY_RATE = 2,     // Global decay rate multiplier
+    PARAM_DECAY_RATE = 2,     // 0-1: 0.5 = the program's decay times, 1 = ten times faster, 0 = ten times slower
     PARAM_OCTAVE = 3,         // Octave shift (-2 to +2)
     PARAM_STEREO_WIDTH = 4,
     PARAM_DETUNE = 5,         // Per-stop detune amount
@@ -122,8 +122,8 @@ struct OrgVoice {
     float    envLevel;
 
     // Per-stop oscillator state
-    int      frequency[NUM_STOPS];   // Frequency accumulator rate
-    int      counter[NUM_STOPS];     // Phase accumulator
+    float    frequency[NUM_STOPS];   // Frequency accumulator rate
+    float    counter[NUM_STOPS];     // Phase accumulator
     int      vol[NUM_STOPS];         // Current volume (decaying)
     int      volCounter[NUM_STOPS];  // Decay counter
     int      output;                 // Output bit toggles (6 bits)
@@ -144,7 +144,7 @@ public:
         m_noteCounter = 0;
         m_pitchBend = 0.0f;
         m_stopEnable = 0x3F;  // All stops enabled
-        m_globalDecayMult = 1.0f;
+        m_decayRate = 0.5f;
         m_octaveShift = 0;
         m_detune = 0.0f;
         m_currentPreset = 0;
@@ -184,11 +184,13 @@ public:
                 }
 
                 int sum = 0;
-                int activeStops = 0;
+                int openStops = 0;
+                bool sounding = false;
 
                 for (int st = 0; st < NUM_STOPS; st++) {
                     if (!(m_stopEnable & (1 << st))) continue;
                     if (voi.frequency[st] == 0) continue;
+                    openStops++;
 
                     // Decay (from MAME)
                     if (voi.vol[st] > VMIN) {
@@ -209,16 +211,15 @@ public:
                             voi.counter[st] += m_sampleRate;
                             voi.output ^= 1 << st;
                         }
-                        if (voi.output & (1 << st))
-                            sum += voi.vol[st];
-                        activeStops++;
+                        sum += (voi.output & (1 << st)) ? voi.vol[st] : -voi.vol[st];
+                        sounding = true;
                     }
                 }
 
-                if (activeStops == 0) continue;
+                if (!sounding) continue;
 
-                // Normalize to -1..1
-                float sample = (float)sum / ((float)VMAX * activeStops) * 2.0f - 1.0f / activeStops;
+                // -1..1: each open stop has an equal share, also after it has decayed
+                float sample = (float)sum / ((float)VMAX * openStops);
 
                 float vel = voi.velocity / 127.0f;
 
@@ -255,33 +256,11 @@ public:
         voi.envLevel = 0.0f;
         voi.output = 0;
 
-        // Compute base frequency from MIDI note + octave shift + pitch bend
-        int note = midiNote + m_octaveShift * 12;
-        float baseFreq = 440.0f * std::pow(2.0f, (note + m_pitchBend * 2.0f - 69) / 12.0f);
-
-        // Set up each organ stop
+        updateFrequencies(voi);
         for (int st = 0; st < NUM_STOPS; st++) {
-            float stopFreq = baseFreq * STOP_MULTIPLIERS[st];
-
-            // Apply per-stop detune (slight detuning creates warmth)
-            if (m_detune > 0.0f && st > 0) {
-                float detuneAmount = m_detune * (st - 2.5f) * 0.01f;
-                stopFreq *= (1.0f + detuneAmount);
-            }
-
-            // Clamp to Nyquist
-            if (stopFreq >= m_sampleRate * 0.5f)
-                stopFreq = 0;
-
-            voi.frequency[st] = (int)stopFreq;
             voi.counter[st] = 0;
             voi.volCounter[st] = 0;
-
-            // Set initial volume (full on note start)
-            if ((m_stopEnable & (1 << st)) && stopFreq > 0)
-                voi.vol[st] = VMAX;
-            else
-                voi.vol[st] = VMIN;
+            voi.vol[st] = (m_stopEnable & (1 << st)) ? VMAX : VMIN;
         }
     }
 
@@ -310,20 +289,21 @@ public:
                 m_volume = std::max(0.0f, std::min(1.0f, value));
                 break;
             case PARAM_STOP_ENABLE:
-                m_stopEnable = std::max(0, std::min(63, (int)value));
+                setStopEnable(std::max(0, std::min(63, (int)value)));
                 break;
             case PARAM_DECAY_RATE:
-                m_globalDecayMult = std::max(0.1f, std::min(10.0f, value));
+                m_decayRate = std::max(0.0f, std::min(1.0f, value));
                 recalcDecays();
                 break;
             case PARAM_OCTAVE:
-                m_octaveShift = std::max(-2, std::min(2, (int)value));
+                setOctave((int)value);
                 break;
             case PARAM_STEREO_WIDTH:
                 m_stereoWidth = std::max(0.0f, std::min(1.0f, value));
                 break;
             case PARAM_DETUNE:
                 m_detune = std::max(0.0f, std::min(1.0f, value));
+                updateHeldFrequencies();
                 break;
             default:
                 break;
@@ -334,7 +314,7 @@ public:
         switch (paramId) {
             case PARAM_VOLUME: return m_volume;
             case PARAM_STOP_ENABLE: return (float)m_stopEnable;
-            case PARAM_DECAY_RATE: return m_globalDecayMult;
+            case PARAM_DECAY_RATE: return m_decayRate;
             case PARAM_OCTAVE: return (float)m_octaveShift;
             case PARAM_STEREO_WIDTH: return m_stereoWidth;
             case PARAM_DETUNE: return m_detune;
@@ -345,20 +325,19 @@ public:
     void controlChange(int cc, int value) {
         switch (cc) {
             case 1:  // Mod wheel -> detune
-                m_detune = value / 127.0f;
+                setParameter(PARAM_DETUNE, value / 127.0f);
                 break;
             case 7:  // Volume
                 m_volume = value / 127.0f;
                 break;
             case 70: // Stop enable
-                m_stopEnable = (value * 63) / 127;
+                setStopEnable((value * 63) / 127);
                 break;
             case 71: // Decay rate
-                m_globalDecayMult = 0.1f + (value / 127.0f) * 9.9f;
-                recalcDecays();
+                setParameter(PARAM_DECAY_RATE, value / 127.0f);
                 break;
             case 74: // Octave shift
-                m_octaveShift = (value / 32) - 2;
+                setOctave((value / 32) - 2);
                 break;
             case 120:
             case 123:
@@ -371,22 +350,7 @@ public:
 
     void pitchBend(float value) {
         m_pitchBend = value;
-        // Update all active voice frequencies
-        for (int v = 0; v < NUM_VOICES; v++) {
-            if (m_voices[v].active && m_voices[v].midiNote >= 0) {
-                int note = m_voices[v].midiNote + m_octaveShift * 12;
-                float baseFreq = 440.0f * std::pow(2.0f, (note + m_pitchBend * 2.0f - 69) / 12.0f);
-                for (int st = 0; st < NUM_STOPS; st++) {
-                    float stopFreq = baseFreq * STOP_MULTIPLIERS[st];
-                    if (m_detune > 0.0f && st > 0) {
-                        float detuneAmount = m_detune * (st - 2.5f) * 0.01f;
-                        stopFreq *= (1.0f + detuneAmount);
-                    }
-                    if (stopFreq >= m_sampleRate * 0.5f) stopFreq = 0;
-                    m_voices[v].frequency[st] = (int)stopFreq;
-                }
-            }
-        }
+        updateHeldFrequencies();
     }
 
     void programChange(int program) {
@@ -404,11 +368,19 @@ public:
     }
 
     void setStopEnable(int mask) {
-        m_stopEnable = mask & 0x3F;
+        mask &= 0x3F;
+        // A stop pulled out on a held key starts as it does at a new note
+        for (OrgVoice& voi : m_voices) {
+            for (int st = 0; st < NUM_STOPS; st++) {
+                if (voi.active && (mask & ~m_stopEnable & (1 << st))) voi.vol[st] = VMAX;
+            }
+        }
+        m_stopEnable = mask;
     }
 
     void setOctave(int octave) {
         m_octaveShift = std::max(-2, std::min(2, octave));
+        updateHeldFrequencies();
     }
 
     void writeRegister(int offset, int data) {
@@ -424,21 +396,37 @@ private:
         m_currentPreset = preset;
         const OrgPreset& p = ORGAN_PRESETS[preset];
 
-        m_stopEnable = p.enableMask;
+        setStopEnable(p.enableMask);
 
         for (int st = 0; st < NUM_STOPS; st++) {
-            m_decayTime[st] = p.decayRates[st];
+            // A stop the program leaves shut gets Full Organ's time, for when the player opens it
+            m_decayTime[st] = p.decayRates[st] > 0.0f ? p.decayRates[st] : ORGAN_PRESETS[0].decayRates[st];
         }
         recalcDecays();
     }
 
+    // Volume steps per second: the counter in process() already divides by the sample rate, as in MAME
     void recalcDecays() {
+        float speed = std::pow(10.0f, 2.0f * m_decayRate - 1.0f);
         for (int st = 0; st < NUM_STOPS; st++) {
-            float t = m_decayTime[st] * m_globalDecayMult;
-            if (t > 0.001f)
-                m_decay[st] = (int)((float)VMAX / (t * m_sampleRate));
-            else
-                m_decay[st] = VMAX; // Instant decay (stop disabled)
+            m_decay[st] = (int)((float)VMAX * speed / m_decayTime[st]);
+        }
+    }
+
+    void updateFrequencies(OrgVoice& voi) {
+        int note = voi.midiNote + m_octaveShift * 12;
+        float baseFreq = 440.0f * std::pow(2.0f, (note + m_pitchBend * 2.0f - 69) / 12.0f);
+        for (int st = 0; st < NUM_STOPS; st++) {
+            float stopFreq = baseFreq * STOP_MULTIPLIERS[st];
+            // Slight detuning per stop creates warmth
+            if (st > 0) stopFreq *= 1.0f + m_detune * (st - 2.5f) * 0.01f;
+            voi.frequency[st] = stopFreq >= m_sampleRate * 0.5f ? 0.0f : stopFreq;
+        }
+    }
+
+    void updateHeldFrequencies() {
+        for (OrgVoice& voi : m_voices) {
+            if (voi.active && voi.midiNote >= 0) updateFrequencies(voi);
         }
     }
 
@@ -492,14 +480,14 @@ private:
 
     int m_sampleRate = 44100;
 
-    OrgVoice m_voices[NUM_VOICES];
+    OrgVoice m_voices[NUM_VOICES] = {};
 
     float m_volume = 0.7f;
     float m_stereoWidth = 0.3f;
     uint32_t m_noteCounter = 0;
     float m_pitchBend = 0.0f;
     int m_stopEnable = 0x3F;
-    float m_globalDecayMult = 1.0f;
+    float m_decayRate = 0.5f;
     int m_octaveShift = 0;
     float m_detune = 0.0f;
     int m_currentPreset = 0;

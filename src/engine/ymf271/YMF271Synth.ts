@@ -110,18 +110,6 @@ export class YMF271Synth extends MAMEBaseSynth {
     });
   }
 
-  /**
-   * Write key-off to YMF271
-   */
-  protected writeKeyOff(time?: number): void {
-    if (!this.workletNode || this._disposed) return;
-    this.workletNode.port.postMessage({
-      type: 'noteOff',
-      note: this.currentNote,
-      time,
-    });
-  }
-
   // ===========================================================================
   // FM-Specific Override Methods
   // ===========================================================================

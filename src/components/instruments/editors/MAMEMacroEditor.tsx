@@ -17,7 +17,7 @@
  */
 
 import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
-import { Trash2, ChevronDown } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { getToneEngine } from '@engine/ToneEngine';
 import {
   DEFAULT_CHIP_CAPABILITIES,
@@ -30,6 +30,7 @@ import { resolveColor, withAlpha } from '@components/ui/controlColor';
 import { useThemeRevision } from '@hooks/useThemeRevision';
 
 import { Button } from '../../ui/Button';
+import { CustomSelect } from '@components/common/CustomSelect';
 import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 // ============================================================================
 // TYPES
@@ -45,7 +46,6 @@ export interface MacroData {
 interface MacroEditorProps {
   macro: MacroData;
   onChange: (macro: MacroData) => void;
-  label: string;
   min?: number;
   max?: number;
   signed?: boolean;
@@ -165,7 +165,6 @@ const MACRO_PRESETS: Record<string, { name: string; data: number[]; loop?: numbe
 function SingleMacroEditor({
   macro,
   onChange,
-  label,
   min = 0,
   max = 127,
   signed = false,
@@ -342,8 +341,8 @@ function SingleMacroEditor({
   }, [isDragging, getStepFromEvent, getValueFromEvent, data, length, min, max, onChange, macro]);
 
   const handlePointerUp = useCallback(() => {
+    // The step stays selected: the Loop and Release buttons act on it.
     setIsDragging(false);
-    setSelectedStep(null);
   }, []);
 
   // Length controls
@@ -380,12 +379,8 @@ function SingleMacroEditor({
   return (
     <div className="flex flex-col gap-1">
       {/* Header */}
-      <div className="flex items-center justify-between px-1">
-        <span className="text-[10px] font-mono uppercase tracking-wider" style={{ color: effectiveColor }}>
-          {label}
-        </span>
-        <div className="flex items-center gap-1">
-          <span className="text-[9px] text-text-muted">{length} steps</span>
+      <div className="flex flex-wrap items-center gap-1 px-1">
+          <span className="text-[10px] font-mono text-text-muted mr-auto">{length} {length === 1 ? 'step' : 'steps'}</span>
           <Button variant="default" size="sm"
             onClick={addStep}
             className="bg-dark-bgSecondary hover:bg-dark-border"
@@ -399,13 +394,15 @@ function SingleMacroEditor({
           <Button variant="ghost" size="sm"
             onClick={setLoopPoint}
             className="bg-accent-success/30 hover:bg-accent-success/30"
-            title="Set loop point"
-          >L</Button>
+            title="Set the loop point to the selected step"
+            disabled={selectedStep === null}
+          >Loop</Button>
           <Button variant="ghost" size="sm"
             onClick={setReleasePoint}
             className="bg-accent-warning/30 hover:bg-accent-warning/30"
-            title="Set release point"
-          >R</Button>
+            title="Set the release point to the selected step"
+            disabled={selectedStep === null}
+          >Release</Button>
           <Button variant="ghost" size="sm"
             onClick={clearMacro}
             className="bg-accent-error/30 hover:bg-accent-error/30"
@@ -413,7 +410,6 @@ function SingleMacroEditor({
           >
             <Trash2 size={10} />
           </Button>
-        </div>
       </div>
 
       {/* Canvas */}
@@ -442,8 +438,6 @@ export function MAMEMacroEditor({
   onChange,
   chipCapabilities = DEFAULT_CHIP_CAPABILITIES,
 }: MAMEMacroEditorProps) {
-  const [presetMenuOpen, setPresetMenuOpen] = useState<number | null>(null);
-
   const { } = useInstrumentColors('#00d4aa');
 
   // Determine which macro types to show based on chip capabilities
@@ -490,7 +484,6 @@ export function MAMEMacroEditor({
       data: [...preset.data],
       loop: preset.loop ?? -1,
     });
-    setPresetMenuOpen(null);
   }, [getMacro, updateMacro]);
 
   // Get relevant presets for a macro type
@@ -499,7 +492,7 @@ export function MAMEMacroEditor({
                    type === MacroType.ARPEGGIO ? 'arp-' :
                    type === MacroType.PITCH ? 'pitch-' :
                    type === MacroType.DUTY ? 'duty-' : '';
-    return Object.keys(MACRO_PRESETS).filter(k => k.startsWith(prefix));
+    return prefix ? Object.keys(MACRO_PRESETS).filter(k => k.startsWith(prefix)) : [];
   }, []);
 
   const panelBg = 'linear-gradient(180deg, var(--color-bg-secondary) 0%, var(--color-bg) 100%)';
@@ -516,7 +509,7 @@ export function MAMEMacroEditor({
         style={{ borderColor }}
       >
         <span
-          className="text-xs font-semibold uppercase tracking-wider"
+          className="text-[11px] font-medium"
           style={{ color: 'var(--color-text)'}}
         >
           Macros
@@ -527,7 +520,7 @@ export function MAMEMacroEditor({
       </div>
 
       {/* Macro Editors — side by side, always visible */}
-      <div className="p-2 grid gap-2" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(180px, 1fr))` }}>
+      <div className="p-2 grid gap-2" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(260px, 1fr))` }}>
         {availableMacroTypes.map(type => {
           const info = MACRO_TYPE_INFO[type];
           if (!info) return null;
@@ -558,28 +551,14 @@ export function MAMEMacroEditor({
                 </div>
                 {/* Preset dropdown */}
                 {presets.length > 0 && (
-                  <div className="relative">
-                    <Button variant="default" size="sm" data-ui="button"
-                      onClick={() => setPresetMenuOpen(presetMenuOpen === type ? null : type)}
-                      className="text-[9px] px-1.5 py-0.5 bg-dark-bgSecondary hover:bg-dark-border rounded flex items-center gap-0.5"
-                    >
-                      Presets
-                      <ChevronDown size={8} />
-                    </Button>
-                    {presetMenuOpen === type && (
-                      <div className="absolute top-full right-0 mt-1 bg-dark-bg border border-dark-border rounded shadow-lg z-10 min-w-[120px]">
-                        {presets.map(key => (
-                          <Button variant="default" size="sm"
-                            key={key}
-                            onClick={() => applyPreset(type, key)}
-                            className="block w-full text-left px-3 py-1.5 text-[10px] hover:bg-dark-bgSecondary"
-                          >
-                            {MACRO_PRESETS[key].name}
-                          </Button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                  <CustomSelect
+                    value=""
+                    onChange={(key) => applyPreset(type, key)}
+                    options={presets.map((key) => ({ value: key, label: MACRO_PRESETS[key].name }))}
+                    placeholder="Presets"
+                    title={`${info.label} presets`}
+                    className="text-[11px]"
+                  />
                 )}
               </div>
 
@@ -588,7 +567,6 @@ export function MAMEMacroEditor({
                 <SingleMacroEditor
                   macro={macro}
                   onChange={(newMacro) => updateMacro(type, newMacro)}
-                  label={info.label}
                   min={info.min}
                   max={info.max}
                   signed={info.signed}

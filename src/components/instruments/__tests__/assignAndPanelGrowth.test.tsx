@@ -43,6 +43,7 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   useModulationAssign.setState({ assigning: null, shown: {} });
   useUIStore.getState().setModulationPanelHeight(null);
+  useUIStore.getState().setModulationPanelOpen(true);
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 

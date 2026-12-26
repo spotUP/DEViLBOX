@@ -1,0 +1,27 @@
+Looks of the Surge XT editor made by users
+
+Source: release 'skin-library' of https://github.com/surge-synthesizer/surge-extra-content
+The archives there state no licence. All rights stay with the makers named here.
+
+Andromeda Blue by Leo Nordmann
+Andromeda Dub by Leo Nordmann
+Andromeda Green by Leo Nordmann
+Andromeda Orange by Leo Nordmann
+Andromeda Purple by Leo Nordmann
+Andromeda Red by Leo Nordmann
+Andromeda Teal by Leo Nordmann
+Andromeda Wave by Leo Nordmann
+Andromeda Yellow by Leo Nordmann
+Auraxis Alpha by Sonic Alien, https://thesoniclair.wordpress.com/
+Auraxis Beta by Sonic Alien, https://thesoniclair.wordpress.com/
+Classic Delux by Slowboat, https://surge-synth-team.org/
+Coronium Exploration by Coronium, https://coroniumrecords.blogspot.com/
+Dark Purple by RovingEye
+Funtime by The Red Wax Police, https://twitter.com/TheRedWaxPolice
+Modern Dark by RovingEye
+Modern Dark Blue by RovingEye
+Nuv by Sonic Alien, https://humanball.wordpress.com
+Royal Surge by Voger Design, https://vogerdesign.com/
+Royal Surge XT by Voger Design, https://vogerdesign.com/
+Snake Charmer by Hello EYE
+Sober by The Red Wax Police, https://twitter.com/TheRedWaxPolice

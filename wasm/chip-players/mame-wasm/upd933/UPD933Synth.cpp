@@ -51,11 +51,11 @@ enum UPD933ParamId {
     PARAM_WAVEFORM1 = 1,    // 0-7
     PARAM_WAVEFORM2 = 2,    // 0-7
     PARAM_WINDOW = 3,       // 0-5
-    PARAM_DCW_DEPTH = 4,    // 0-127 (waveform distortion amount)
-    PARAM_DCA_RATE = 5,     // 0-127 (amplitude envelope rate)
-    PARAM_DCW_RATE = 6,     // 0-127 (waveform envelope rate)
-    PARAM_DCO_RATE = 7,     // 0-127 (pitch envelope rate)
-    PARAM_DCO_DEPTH = 8,    // 0-63 (pitch envelope depth)
+    PARAM_DCW_DEPTH = 4,    // 0-1 (waveform distortion amount)
+    PARAM_DCA_RATE = 5,     // 0-1 (amplitude envelope rate, attack and release)
+    PARAM_DCW_RATE = 6,     // 0-1 (waveform envelope rate, attack and release)
+    PARAM_DCO_RATE = 7,     // 0-1 (pitch envelope rate)
+    PARAM_DCO_DEPTH = 8,    // 0-1 (pitch envelope depth)
     PARAM_RING_MOD = 9,     // 0-1
     PARAM_STEREO_WIDTH = 10,
 };
@@ -184,8 +184,8 @@ static const CZPreset cz_presets[8] = {
 
     // 1: Strings - sawtooth with triangle window, medium DCW
     { "Strings", 0, 0, 2, 0,
-      0x7F, 50, 20, 0x60, 25,
-      0x50, 40, 15, 0x30,
+      0x7F, 68, 20, 0x60, 25,
+      0x50, 68, 15, 0x30,
       0, 0 },
 
     // 2: Electric Piano - double sine, medium attack
@@ -208,8 +208,8 @@ static const CZPreset cz_presets[8] = {
 
     // 5: Pad - saw pulse with slow DCW
     { "Pad", 5, 5, 3, 0,
-      0x7F, 30, 10, 0x60, 20,
-      0x50, 25, 8, 0x30,
+      0x7F, 60, 10, 0x60, 20,
+      0x50, 55, 8, 0x30,
       0, 0 },
 
     // 6: Lead - pulse with fast DCW
@@ -242,7 +242,7 @@ public:
         sampleRate_ = sampleRate;
         volume_ = 0.8f;
         stereoWidth_ = 0.5f;
-        currentPreset_ = 0;
+        patch_ = cz_presets[0];
         sampleCount_ = 0;
         lastSample_ = 0;
         pitchBendFactor_ = 1.0f;
@@ -252,12 +252,12 @@ public:
             cosine_[i] = (uint16_t)(0xFFF * (1.0 - cos(2.0 * M_PI * i / 0x7FF)) / 2.0);
         }
 
-        // Pre-compute pitch table (from MAME, A4 = note 62 at 442 Hz)
-        // Adjusted for our sample rate instead of chip clock/112
-        double internalRate = 40000.0;  // Original chip ~40kHz
+        // Pre-compute pitch table (from MAME, A4 = note 62). The phase advances once per output sample,
+        // so the step is for our sample rate, not for chip clock/112; tuned to 440 Hz like the other chips.
+        double internalRate = 40000.0;  // Original chip ~40kHz, for the envelope rates
         for (int i = 0; i < 0x80; i++) {
-            double freq = 442.0 * pow(2.0, (i - 62) / 12.0);
-            pitchTable_[i] = (uint32_t)((1 << PITCH_SHIFT) * (freq * 0x800 / internalRate));
+            double freq = 440.0 * pow(2.0, (i - 62) / 12.0);
+            pitchTable_[i] = (uint32_t)((1 << PITCH_SHIFT) * (freq * 0x800 / sampleRate));
         }
 
         // Pre-compute fine pitch table
@@ -332,13 +332,10 @@ public:
     // Core sample generation (from MAME update function)
     // ========================================================================
 
-    int16_t updateVoice(int vnum) {
-        PDVoice& voice = voices_[vnum];
+    /** One line of the voice: waveform `wave` (0 or 1) through the window, at volume table level `level` */
+    int16_t lineSample(const PDVoice& voice, uint8_t wave, uint16_t level) const {
         int16_t sample = 0;
-
         const uint16_t pos = (voice.position >> PITCH_SHIFT) & 0x7FF;
-        const uint8_t wave = (voice.position >> (PITCH_SHIFT + 11)) & 1;
-
         const uint16_t dcw = std::min((uint16_t)(voice.dcw.current >> ENV_DCW_SHIFT), voice.dcw_limit);
         const uint16_t pivot = 0x400 - dcw;
         uint16_t phase = 0;
@@ -440,14 +437,20 @@ public:
             sample = ((int32_t)sample * (0x800 - window)) / 0x800;
 
         // Center sample around zero, apply volume
-        const uint16_t vol = voice.dca.current >> ENV_DCA_SHIFT;
-        uint16_t volIdx = std::min(vol, (uint16_t)0x1FF);
-        sample = ((int32_t)sample * volumeTable_[volIdx]) >> VOLUME_SHIFT;
-        sample -= volumeTable_[volIdx] / 2;
+        sample = ((int32_t)sample * level) >> VOLUME_SHIFT;
+        return sample - level / 2;
+    }
 
-        // Ring modulation
+    int16_t updateVoice(int vnum) {
+        PDVoice& voice = voices_[vnum];
+        const uint8_t wave = (voice.position >> (PITCH_SHIFT + 11)) & 1;
+        const uint16_t volIdx = std::min((uint16_t)(voice.dca.current >> ENV_DCA_SHIFT), (uint16_t)0x1FF);
+        int16_t sample = lineSample(voice, wave, volumeTable_[volIdx]);
+
+        // Ring modulation. The chip multiplies with the partner voice; a key here is one voice, so its partner is
+        // the key's other waveform. With the last output sample instead, one key multiplied with itself: silence.
         if (voice.ring_mod)
-            sample = ((int32_t)sample * lastSample_) / 0x1000;
+            sample = ((int32_t)sample * lineSample(voice, wave ^ 1, volumeTable_[0x1FF])) / 0x1000;
 
         // Mute/negate previous voice
         if (voice.mute_other)
@@ -523,7 +526,7 @@ public:
         v.pitch = chipNote << NOTE_SHIFT;
 
         // Apply current preset
-        applyPreset(voiceIdx, currentPreset_);
+        applyPatch(voiceIdx);
 
         // Initialize pitch step
         updatePitchStep(voiceIdx);
@@ -537,17 +540,16 @@ public:
             if (voices_[i].active && voices_[i].midi_note == note) {
                 // Enter release stage
                 voices_[i].env_stage = 3;
-                const CZPreset& preset = cz_presets[currentPreset_];
                 voices_[i].dca.direction = 1;
                 voices_[i].dca.sustain = 0;
                 voices_[i].dca.target = 0;
-                voices_[i].dca.rate = envRate(preset.dca_release_rate);
+                voices_[i].dca.rate = envRate(patch_.dca_release_rate);
 
                 // Also release DCW
                 voices_[i].dcw.direction = 1;
                 voices_[i].dcw.sustain = 0;
                 voices_[i].dcw.target = 0;
-                voices_[i].dcw.rate = envRate(preset.dcw_decay_rate);
+                voices_[i].dcw.rate = envRate(patch_.dcw_decay_rate);
             }
         }
     }
@@ -568,63 +570,52 @@ public:
             case PARAM_VOLUME:
                 volume_ = std::clamp(value, 0.0f, 1.0f);
                 break;
+            // The rest is the patch: kept for the next key, and heard at once on the keys that sound
             case PARAM_WAVEFORM1:
-                for (int i = 0; i < NUM_VOICES; i++) {
-                    if (voices_[i].active)
-                        voices_[i].wave[0] = std::clamp((int)value, 0, 7);
-                }
+                patch_.wave1 = std::clamp((int)value, 0, 7);
+                forSounding([&](PDVoice& v) { v.wave[0] = patch_.wave1; });
                 break;
             case PARAM_WAVEFORM2:
-                for (int i = 0; i < NUM_VOICES; i++) {
-                    if (voices_[i].active)
-                        voices_[i].wave[1] = std::clamp((int)value, 0, 7);
-                }
+                patch_.wave2 = std::clamp((int)value, 0, 7);
+                forSounding([&](PDVoice& v) { v.wave[1] = patch_.wave2; });
                 break;
             case PARAM_WINDOW:
-                for (int i = 0; i < NUM_VOICES; i++) {
-                    if (voices_[i].active)
-                        voices_[i].window = std::clamp((int)value, 0, 5);
-                }
+                patch_.window = std::clamp((int)value, 0, 5);
+                forSounding([&](PDVoice& v) { v.window = patch_.window; });
                 break;
             case PARAM_DCW_DEPTH:
-                for (int i = 0; i < NUM_VOICES; i++) {
-                    if (voices_[i].active) {
-                        uint32_t target = std::clamp((int)value, 0, 127) << (ENV_DCW_SHIFT + 3);
-                        voices_[i].dcw.target = target;
-                    }
-                }
+                patch_.dcw_attack_target = knob(value, 127);
+                forSounding([&](PDVoice& v) {
+                    if (v.env_stage == 3) return;
+                    const bool settled = v.dcw.current == v.dcw.target;
+                    v.dcw.target = patch_.dcw_attack_target << (ENV_DCW_SHIFT + 3);
+                    if (settled) v.dcw.current = v.dcw.target;
+                });
                 break;
             case PARAM_DCA_RATE:
-                for (int i = 0; i < NUM_VOICES; i++) {
-                    if (voices_[i].active)
-                        voices_[i].dca.rate = envRate(std::clamp((int)value, 0, 127));
-                }
+                patch_.dca_attack_rate = patch_.dca_release_rate = knob(value, 127);
+                forSounding([&](PDVoice& v) { v.dca.rate = envRate(patch_.dca_attack_rate); });
                 break;
             case PARAM_DCW_RATE:
-                for (int i = 0; i < NUM_VOICES; i++) {
-                    if (voices_[i].active)
-                        voices_[i].dcw.rate = envRate(std::clamp((int)value, 0, 127));
-                }
+                patch_.dcw_attack_rate = patch_.dcw_decay_rate = knob(value, 127);
+                forSounding([&](PDVoice& v) { v.dcw.rate = envRate(patch_.dcw_attack_rate); });
                 break;
             case PARAM_DCO_RATE:
-                for (int i = 0; i < NUM_VOICES; i++) {
-                    if (voices_[i].active)
-                        voices_[i].dco.rate = envRate(std::clamp((int)value, 0, 127));
-                }
+                patch_.dco_rate = knob(value, 127);
+                forSounding([&](PDVoice& v) { v.dco.rate = envRate(patch_.dco_rate); });
                 break;
             case PARAM_DCO_DEPTH:
+                patch_.dco_depth = knob(value, 63);
+                // Sweep again from the new depth; it ends on the key, as at key-down
                 for (int i = 0; i < NUM_VOICES; i++) {
-                    if (voices_[i].active) {
-                        int depth = std::clamp((int)value, 0, 63);
-                        voices_[i].dco.target = depth << (ENV_DCO_SHIFT + 5);
-                    }
+                    if (!voices_[i].active) continue;
+                    startPitchSweep(voices_[i]);
+                    updatePitchStep(i);
                 }
                 break;
             case PARAM_RING_MOD:
-                for (int i = 0; i < NUM_VOICES; i++) {
-                    if (voices_[i].active)
-                        voices_[i].ring_mod = (value > 0.5f) ? 1 : 0;
-                }
+                patch_.ring_mod = (value > 0.5f) ? 1 : 0;
+                forSounding([&](PDVoice& v) { v.ring_mod = patch_.ring_mod; });
                 break;
             case PARAM_STEREO_WIDTH:
                 stereoWidth_ = std::clamp(value, 0.0f, 1.0f);
@@ -636,7 +627,7 @@ public:
         float norm = value / 127.0f;
         switch (cc) {
             case 1:   // Mod wheel -> DCW depth
-                setParameter(PARAM_DCW_DEPTH, norm * 127.0f);
+                setParameter(PARAM_DCW_DEPTH, norm);
                 break;
             case 70:  // Waveform 1
                 setParameter(PARAM_WAVEFORM1, (norm * 7.0f));
@@ -648,16 +639,16 @@ public:
                 setParameter(PARAM_WINDOW, (norm * 5.0f));
                 break;
             case 73:  // DCA rate (attack)
-                setParameter(PARAM_DCA_RATE, norm * 127.0f);
+                setParameter(PARAM_DCA_RATE, norm);
                 break;
             case 74:  // DCW rate
-                setParameter(PARAM_DCW_RATE, norm * 127.0f);
+                setParameter(PARAM_DCW_RATE, norm);
                 break;
             case 75:  // Ring mod
                 setParameter(PARAM_RING_MOD, norm);
                 break;
             case 76:  // DCO depth (pitch env)
-                setParameter(PARAM_DCO_DEPTH, norm * 63.0f);
+                setParameter(PARAM_DCO_DEPTH, norm);
                 break;
             case 7:   // Volume
                 volume_ = norm;
@@ -676,7 +667,7 @@ public:
     }
 
     void programChange(int program) {
-        currentPreset_ = std::clamp(program, 0, 7);
+        patch_ = cz_presets[std::clamp(program, 0, 7)];
     }
 
     void setVolume(float vol) {
@@ -684,20 +675,12 @@ public:
     }
 
     void setWaveform(int wave1, int wave2) {
-        for (int i = 0; i < NUM_VOICES; i++) {
-            if (voices_[i].active) {
-                voices_[i].wave[0] = std::clamp(wave1, 0, 7);
-                voices_[i].wave[1] = std::clamp(wave2, 0, 7);
-            }
-        }
+        setParameter(PARAM_WAVEFORM1, (float)wave1);
+        setParameter(PARAM_WAVEFORM2, (float)wave2);
     }
 
     void setWindow(int win) {
-        for (int i = 0; i < NUM_VOICES; i++) {
-            if (voices_[i].active) {
-                voices_[i].window = std::clamp(win, 0, 5);
-            }
-        }
+        setParameter(PARAM_WINDOW, (float)win);
     }
 
     // ========================================================================
@@ -709,38 +692,22 @@ public:
         float* outR = reinterpret_cast<float*>(outputPtrR);
 
         for (int i = 0; i < numSamples; i++) {
-            int32_t mixSample = 0;
+            float mixL = 0.0f;
+            float mixR = 0.0f;
 
             // Process voices in modulation-correct order (from MAME)
             static const int voice_map[] = {5, 0, 7, 2, 1, 4, 3, 6};
             for (int j = 0; j < NUM_VOICES; j++) {
                 int vnum = voice_map[j];
                 if (voices_[vnum].active || voices_[vnum].dca.current > 0) {
-                    mixSample += updateVoice(vnum);
+                    const float voiceSample = (float)updateVoice(vnum) / 32768.0f * volume_ * 0.7f;
+                    const float pan = panPositions_[vnum] * stereoWidth_;
+                    mixL += voiceSample * (1.0f - pan);
+                    mixR += voiceSample * (1.0f + pan);
                 }
             }
 
             sampleCount_++;
-
-            // Convert to float, apply volume
-            float fSample = (float)mixSample / 32768.0f;
-            fSample *= volume_;
-
-            // Simple stereo spread based on voice activity
-            float mixL = fSample * 0.7f;
-            float mixR = fSample * 0.7f;
-
-            // Add per-voice stereo positioning
-            for (int v = 0; v < NUM_VOICES; v++) {
-                if (voices_[v].active) {
-                    float pan = panPositions_[v] * stereoWidth_;
-                    float panR = (pan + 1.0f) * 0.5f;
-                    float panL = 1.0f - panR;
-                    float voiceSample = (float)lastSample_ / 32768.0f * volume_ * 0.3f / NUM_VOICES;
-                    mixL += voiceSample * panL;
-                    mixR += voiceSample * panR;
-                }
-            }
 
             // Soft clip
             outL[i] = tanhf(mixL);
@@ -773,12 +740,29 @@ private:
     }
 
     // ========================================================================
-    // Preset application
+    // Patch application
     // ========================================================================
 
-    void applyPreset(int voiceIdx, int presetIdx) {
+    template <typename F> void forSounding(F change) {
+        for (int i = 0; i < NUM_VOICES; i++)
+            if (voices_[i].active) change(voices_[i]);
+    }
+
+    /** A 0-1 knob on the chip's own scale 0..top */
+    static int knob(float value, int top) {
+        return (int)lroundf(std::clamp(value, 0.0f, 1.0f) * top);
+    }
+
+    void startPitchSweep(PDVoice& v) {
+        v.dco.reset();
+        v.dco.direction = 1;  // falling pitch
+        v.dco.current = patch_.dco_depth << (ENV_DCO_SHIFT + 5);
+        v.dco.rate = envRate(patch_.dco_rate);
+    }
+
+    void applyPatch(int voiceIdx) {
         PDVoice& v = voices_[voiceIdx];
-        const CZPreset& p = cz_presets[presetIdx];
+        const CZPreset& p = patch_;
 
         v.wave[0] = p.wave1;
         v.wave[1] = p.wave2;
@@ -800,15 +784,7 @@ private:
         v.dcw.rate = envRate(p.dcw_attack_rate);
 
         // DCO: pitch envelope
-        if (p.dco_depth > 0) {
-            v.dco.direction = 1;  // falling pitch
-            v.dco.sustain = 0;
-            v.dco.current = p.dco_depth << (ENV_DCO_SHIFT + 5);
-            v.dco.target = 0;
-            v.dco.rate = envRate(p.dco_rate);
-        } else {
-            v.dco.reset();
-        }
+        startPitchSweep(v);
 
         v.position = 0;
     }
@@ -821,7 +797,7 @@ private:
     float sampleRate_ = 44100.0f;
     float volume_ = 0.8f;
     float stereoWidth_ = 0.5f;
-    int currentPreset_ = 0;
+    CZPreset patch_ = cz_presets[0];  // the program with the knobs on top
     float pitchBendFactor_ = 1.0f;
     uint32_t sampleCount_ = 0;
     int16_t lastSample_ = 0;

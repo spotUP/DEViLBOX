@@ -4,13 +4,14 @@ import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import JSZip from 'jszip';
 import { HELM_UI_PARAM_NAMES } from '@/lib/presetImport/tables/helmParams';
 
 type Exports = Record<string, (...args: number[]) => number> & {
   HEAPU8: Uint8Array;
   ccall: (name: string, returns: string | null, types: string[], args: unknown[]) => number;
 };
-interface EngineSynth { initialize(rate: number): void; handleCommand(type: string, data: Uint8Array): boolean; getParameter(id: number): number; delete(): void }
+interface EngineSynth { initialize(rate: number): void; handleCommand(type: string, data: Uint8Array): boolean; setParameter(id: number, value: number): void; getParameter(id: number): number; delete(): void }
 const win = window as unknown as Record<string, unknown>;
 const ROOT = process.env.UI_BUILD_ROOT ?? resolve('public');
 
@@ -256,6 +257,79 @@ describe('Surge', () => {
     }
   }, 60000);
 
+  const surgeEngine = async () => {
+    const source = readFileSync(resolve(ROOT, 'surge/Surge.js'), 'utf8').replaceAll('import.meta.url', '"file:///"').replace(/export default \w+;?/, '');
+    const { SurgeSynth } = await (new Function(`${source}\nreturn createSurgeModule;`)() as (options: object) => Promise<{ SurgeSynth: new () => EngineSynth }>)(
+      { wasmBinary: readFileSync(resolve(ROOT, 'surge/Surge.wasm')), print: () => {}, printErr: () => {} });
+    return SurgeSynth;
+  };
+
+  // Airwindows sets its knobs up in the audio process(), which the editor does not have: they kept the values of before.
+  it('gives a picked Airwindows effect the values the sound engine gives it, and keeps those set after it', async () => {
+    const engine = new (await surgeEngine())();
+    engine.initialize(44100);
+    const m = await load('surge/SurgeUI', 'createSurgeUI');
+    m._surge_ui_init();
+    m._surge_ui_tick();
+    const ids = win._surgeParamIds as number[];
+    const TYPE = 63, CHOICE = 64, VALUES = Array.from({ length: 11 }, (_, i) => 65 + i);
+    const set = (id: number, value: number) => { engine.setParameter(id, value); m._surge_ui_set_param(ids.indexOf(id), value); };
+    const values = () => ({
+      engine: VALUES.map((id) => engine.getParameter(id).toFixed(3)),
+      view: VALUES.map((id) => m._surge_ui_get_param(ids.indexOf(id)).toFixed(3)),
+    });
+    set(TYPE, 14 / 31);
+    const seen = new Set<string>();
+    for (const choice of [0.1, 0.35, 0.6, 0.85]) {
+      set(CHOICE, choice);
+      const { engine: wanted, view } = values();
+      expect.soft(view, `choice ${choice}`).toEqual(wanted);
+      seen.add(wanted.join());
+      set(VALUES[0], 0.3);
+      picture(m, 'surge');
+      expect.soft(values().view, `choice ${choice}, first value turned`).toEqual(values().engine);
+      expect.soft(m._surge_ui_get_param(ids.indexOf(VALUES[0]))).toBeCloseTo(0.3, 2);
+    }
+    expect(seen.size).toBeGreaterThan(2);
+  }, 60000);
+
+  it('shows a patch with a Spring Reverb, and the patch after it', async () => {
+    const patches = await JSZip.loadAsync(readFileSync(resolve('public/surge/patches/factory.zip')));
+    const m = await load('surge/SurgeUI', 'createSurgeUI');
+    m._surge_ui_init();
+    let shown = picture(m, 'surge');
+    for (const name of ['11 Example - Reich - Piano Phase.fxp', 'Leads/Cell.fxp']) {
+      const file = Object.values(patches.files).find((entry) => entry.name.endsWith(name));
+      if (!file) throw new Error(`no patch ${name}`);
+      const patch = await file.async('uint8array');
+      const at = m._malloc(patch.length);
+      m.HEAPU8.set(patch, at);
+      expect(() => m._surge_ui_load_patch(at, patch.length), name).not.toThrow();
+      const next = picture(m, 'surge');
+      expect(changedPixels(shown, next), name).toBeGreaterThan(50);
+      shown = next;
+    }
+  }, 60000);
+
+  it('has moved the Filter 2 cutoff when it reports a click on Filter 2 Offset Mode', async () => {
+    const m = await load('surge/SurgeUI', 'createSurgeUI');
+    m._surge_ui_init();
+    m._surge_ui_tick();
+    const ids = win._surgeParamIds as number[];
+    const cutoff = () => m._surge_ui_get_param(ids.indexOf(314));
+    m._surge_ui_set_param(ids.indexOf(314), 0.7);
+    m._surge_ui_set_param(ids.indexOf(306), 0.6);
+    const before = cutoff();
+    const reported: Array<[number, number]> = [];
+    win._surgeUIParamCallback = (index: number) => reported.push([ids[index], cutoff()]);
+    for (const step of ['move', 'down', 'up']) m[`_surge_ui_on_mouse_${step}`](925, 282, 0); // the skin has it at 740, 226 and opens at 125%
+    const [, at] = reported.find(([id]) => id === 315) ?? [];
+    expect(at, `reported: ${JSON.stringify(reported)}`).toBeTypeOf('number');
+    expect(Math.abs(at! - before)).toBeGreaterThan(0.01);
+    m._surge_ui_tick();
+    expect(cutoff()).toBeCloseTo(at!, 4);
+  }, 60000);
+
   const RESOURCES = resolve('third-party/surge-xt/resources');
   const CHURCH = 'test-data/patches/Church.fxp';
   // Organ 3 and five others switch Filter 2 Offset Mode on: the engine then kept Filter 2 Cutoff on the absolute scale
@@ -263,9 +337,7 @@ describe('Surge', () => {
     ...['Keys', 'FX'].flatMap((folder) => readdirSync(resolve(RESOURCES, 'data/patches_factory', folder))
       .filter((name) => name.endsWith('.fxp')).map((name) => `data/patches_factory/${folder}/${name}`))];
   it.skipIf(!existsSync(resolve(RESOURCES, CHURCH)))('shows the values the sound engine reads from a patch file, and the start patch again', async () => {
-    const source = readFileSync(resolve(ROOT, 'surge/Surge.js'), 'utf8').replaceAll('import.meta.url', '"file:///"').replace(/export default \w+;?/, '');
-    const { SurgeSynth } = await (new Function(`${source}\nreturn createSurgeModule;`)() as (options: object) => Promise<{ SurgeSynth: new () => EngineSynth }>)(
-      { wasmBinary: readFileSync(resolve(ROOT, 'surge/Surge.wasm')), print: () => {}, printErr: () => {} });
+    const SurgeSynth = await surgeEngine();
     const m = await load('surge/SurgeUI', 'createSurgeUI');
     m._surge_ui_init();
     const reported: number[] = [];

@@ -467,7 +467,14 @@ export class AMSynthSynth implements DevilboxSynth {
     return this;
   }
 
-  // AMSynth is monophonic — always release the current note
+  releaseNote(key: string | number, time?: number): void {
+    const note = typeof key === 'string' ? noteToMidi(key) : key;
+    if (note === this._currentNote) this._currentNote = -1;
+    if (this._worklet && this.isInitialized) this._worklet.port.postMessage({ type: 'noteOff', note, time });
+    else this.pendingNotes.push({ type: 'noteOff', note });
+  }
+
+  /** Without a note: the newest key. */
   triggerRelease(time?: number): this {
     if (!this._worklet || !this.isInitialized) {
       // The release waits behind its attack, so a quick tap while loading still sounds

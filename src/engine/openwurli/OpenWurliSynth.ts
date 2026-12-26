@@ -115,7 +115,7 @@ export class OpenWurliSynth implements DevilboxSynth {
     this.sendParam(OPENWURLI_PARAM_IDS.volume, config.volume ?? 0.8);
     this.sendParam(OPENWURLI_PARAM_IDS.tremoloDepth, config.tremoloDepth ?? 0.5);
     this.sendParam(OPENWURLI_PARAM_IDS.speakerCharacter, config.speakerCharacter ?? 0.5);
-    this.sendParam(OPENWURLI_PARAM_IDS.mlpEnabled, config.mlpEnabled !== false ? 1.0 : 0.0);
+    this.sendParam(OPENWURLI_PARAM_IDS.mlpEnabled, (config.mlpEnabled ?? true) ? 1.0 : 0.0);
     this.sendParam(OPENWURLI_PARAM_IDS.velocityCurve, config.velocityCurve ?? 2);
   }
 
