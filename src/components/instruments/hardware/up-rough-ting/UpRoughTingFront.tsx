@@ -10,7 +10,7 @@ import { MODULE_PANEL_HOST, ModulePanel, PANEL_INK, PANEL_TEXT } from '../eurora
 import { EurorackKnob } from '../eurorack/EurorackKnob';
 import { usePanelDrag } from '../eurorack/usePanelDrag';
 import { RealDefs, RealGlass, RealKey, RealLamp, RealScrew, RealSurface, type KnobLook } from '../realParts';
-import { TING_GROUP_NAMES } from '@/engine/upRoughTing/upRoughTingKit';
+import { TING_GROUP_LABELS } from '@/engine/upRoughTing/upRoughTingKit';
 
 /** The box is 176 x 240 mm in the pictures' proportion (0.733); the switch stands above its top edge. */
 // 528 wide: at the label size of the house (11) every full word then fits its key, measured in Chrome
@@ -41,7 +41,7 @@ const inkOn = (color: string): string => (color === DARK || color === ACCENT ? P
 /** The pads are printed as the number pad of the box, row by row. */
 export const TING_PAD_LABELS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', 'Dot', '0', 'Enter'] as const;
 
-export const TING_GROUPS = TING_GROUP_NAMES;
+export const TING_GROUPS = TING_GROUP_LABELS;
 /** What the one fader can move, in pad order: the print above each pad. Hold Fader and press the pad. */
 export const TING_FADER_TARGETS = ['Level', 'Pitch', 'Time', 'Low Pass', 'High Pass', 'Send', 'Attack', 'Release', 'Pan', 'Tune', 'Velocity', 'Modulation'] as const;
 
@@ -322,7 +322,8 @@ export const UpRoughTingFront: React.FC<UpRoughTingFrontProps> = (p) => {
         <Fader value={p.fader} onChange={p.onFader} fine={p.fine} target={targetName} />
         <Cap cx={COLUMNS[0]} cy={Math.round(0.917 * BOX)} height={KEY_HEIGHT} label="Fine" pressed={p.fine} onPress={() => p.onFine(!p.fine)} />
 
-        {/* group pads with their lights */}
+        {/* group pads with their lights, under their heading */}
+        {print(COLUMNS[1] - 4, LIGHT_ROWS[0] + 4, 'Group', PANEL_INK, 'start')}
         {TING_GROUPS.map((name, i) => (
           <g key={name}>
             <RealLamp cx={COLUMNS[1] - 11} cy={LIGHT_ROWS[i]} r={3} color={ACCENT} lit={p.group === i} />

@@ -43,7 +43,7 @@ describe('Up Rough Ting kit', () => {
     expect(soundsOf(config, 36, 4)).toEqual([1, 2, 3, 0]);
     expect(soundsOf(config, 12, 12)).toEqual(soundsOf(before, 12, 12));
     expect(pad).toBe(38);
-    expect(notices).toEqual(['Group Bass is full: the pack is on group Shots.']);
+    expect(notices).toEqual(['Group B Bass is full: the pack is on group D Shots.']);
   });
 
   it('takes the next group with an empty pad when no group is all empty, wrapping round', () => {
@@ -52,8 +52,8 @@ describe('Up Rough Ting kit', () => {
     expect(soundsOf(config, 0, 2)).toEqual([1, 500]);
     expect(pad).toBe(4);
     expect(notices).toEqual([
-      'Group Shots is full: the pack is on group Drums.',
-      '1 sound of the pack found no empty pad in group Drums: s1. Press Sound twice for the list of sounds, or Minus and Plus, to put a sound of the pack on a pad.',
+      'Group D Shots is full: the pack is on group A Drums.',
+      '1 sound of the pack found no empty pad in group A Drums: s1. Press Sound twice for the list of sounds, or Minus and Plus, to put a sound of the pack on a pad.',
     ]);
   });
 
@@ -69,11 +69,11 @@ describe('Up Rough Ting kit', () => {
     const open = numberTingPack({}, pack(Array.from({ length: 13 }, () => ({}))));
     const thirteen = loadTingPack({}, 0, open);
     expect(soundsOf(thirteen.config, 0, 12)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-    expect(thirteen.notices).toEqual(['1 sound of the pack found no empty pad in group Drums: s12. Press Sound twice for the list of sounds, or Minus and Plus, to put a sound of the pack on a pad.']);
+    expect(thirteen.notices).toEqual(['1 sound of the pack found no empty pad in group A Drums: s12. Press Sound twice for the list of sounds, or Minus and Plus, to put a sound of the pack on a pad.']);
     expect(listTingSounds(thirteen.config, open).map((s) => s.number)).toContain(13);
     const before = full(0, 7);
     expect(loadTingPack(before, 0, numberTingPack(before, pack(Array.from({ length: 13 }, () => ({}))))).notices)
-      .toEqual(['9 sounds of the pack found no empty pad in group Drums. Press Sound twice for the list of sounds, or Minus and Plus, to put a sound of the pack on a pad.']);
+      .toEqual(['9 sounds of the pack found no empty pad in group A Drums. Press Sound twice for the list of sounds, or Minus and Plus, to put a sound of the pack on a pad.']);
   });
 
   it('does not store the audio of a pack twice when it is opened again', () => {

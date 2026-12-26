@@ -38,7 +38,7 @@ describe('Up Rough Ting front', () => {
   it('calls back from every button', () => {
     const p = props();
     render(<UpRoughTingFront {...p} />);
-    fireEvent.click(button('Group Chords')); expect(p.onGroup).toHaveBeenCalledWith(2);
+    fireEvent.click(button('Group C Chords')); expect(p.onGroup).toHaveBeenCalledWith(2);
     fireEvent.click(button('Chop')); expect(p.onMode).toHaveBeenCalledWith('chop');
     fireEvent.click(button('Timing')); expect(p.onMode).toHaveBeenCalledWith('timing');
     fireEvent.click(button('Keys')); expect(p.onKeys).toHaveBeenCalledWith(true);
@@ -81,7 +81,7 @@ describe('Up Rough Ting front', () => {
     const y = (name: string) => Number(well(name)?.getAttribute('y'));
     expect((x('Pad 8') - x('Pad 7')) / width).toBeCloseTo(0.1365, 2);
     expect((y('Pad 4') - y('Pad 7')) / width).toBeCloseTo(0.1365, 2);
-    expect(x('Group Drums')).toBeLessThan(x('Pad 7'));
+    expect(x('Group A Drums')).toBeLessThan(x('Pad 7'));
     expect(y('Record')).toBe(y('Pad 0'));
   });
 

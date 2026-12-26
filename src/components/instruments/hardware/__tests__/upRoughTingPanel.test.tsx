@@ -10,7 +10,13 @@ vi.mock('@engine/ToneEngine', () => ({
   }),
 }));
 
+// a pack file opens as the pack of made tones the test names: the wasm reader has its own tests
+const packs = vi.hoisted(() => ({ next: null as unknown }));
+vi.mock('@engine/upRoughTing/upRoughTingPacks', async (actual) => ({ ...(await actual<typeof import('@engine/upRoughTing/upRoughTingPacks')>()), openTingPack: async () => packs.next }));
+
 import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { notify } from '@stores/useNotificationStore';
+import type { TingPack } from '@engine/upRoughTing/upRoughTingPacks';
 import { useUpRoughTingStore } from '@stores/useUpRoughTingStore';
 import { UP_ROUGH_TING_PARAMS } from '@engine/upRoughTing/upRoughTingParams';
 import { routeParameterToEngine } from '@/midi/performance/parameterRouter';
@@ -26,9 +32,23 @@ const slider = (name: RegExp) => screen.getByRole('slider', { name });
 beforeEach(() => {
   const instrument = { id: ID, name: 'Ting', type: 'synth', synthType: 'UpRoughTing', effects: [], volume: 0, pan: 0, upRoughTing: { pad: { 0: { sound: 1 } }, sounds: [SOUND] } };
   useInstrumentStore.setState({ instruments: [instrument as unknown as InstrumentConfig], currentInstrumentId: ID });
-  useUpRoughTingStore.setState({ pads: {} });
+  useUpRoughTingStore.setState({ pads: {}, packs: {} });
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); engine.synth = undefined; });
+
+/** A pack of `count` made tones, and the file input opens it. */
+const openPack = async (count: number): Promise<TingPack> => {
+  const pack: TingPack = {
+    name: 'tones', pak: false, presets: [], projects: [], notices: [], close: vi.fn(),
+    sounds: Array.from({ length: count }, (_, i) => ({ name: `tone ${i + 1}`, rate: 22050, channels: 1 as const, bits: 16, frames: 100 })),
+    read: (i) => new Int16Array(100).fill(i + 1),
+  };
+  packs.next = pack;
+  const before = useUpRoughTingStore.getState().packs[ID];
+  fireEvent.change(screen.getByLabelText('Sample or pack file'), { target: { files: [{ name: 'tones.zip', arrayBuffer: async () => new ArrayBuffer(0) }] } });
+  await waitFor(() => expect(useUpRoughTingStore.getState().packs[ID]).not.toBe(before));
+  return pack;
+};
 
 /** What the panel uses of the synth. */
 const fakeSynth = () => ({ sounding: [0, 0, 0, 0] as readonly number[], onSounding: null as (() => void) | null, applyConfig: vi.fn(), triggerAttack: vi.fn(), triggerRelease: vi.fn() });
@@ -108,7 +128,7 @@ describe('Up Rough Ting panel', () => {
 
   it('a pad plays its own note in the chosen group and lets it go', async () => {
     render(<UpRoughTingPanel instrumentId={ID} />);
-    press('Group Bass');
+    press('Group B Bass');
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Pad Dot' }));
     // Bass starts at note 48, and the dot is the lowest pad
     await waitFor(() => expect(engine.attack).toHaveBeenCalledWith(ID, 'C3', expect.anything(), 0.8, expect.anything()));
@@ -155,6 +175,61 @@ describe('Up Rough Ting panel', () => {
     press('Hear 27 two');
     press('Use this sound');
     expect(stored().pad?.[0]?.sound).toBe(27);
+  });
+
+  it('a click on a row of the list chooses that sound, like Hear', async () => {
+    engine.synth = fakeSynth();
+    const [instrument] = useInstrumentStore.getState().instruments;
+    useInstrumentStore.setState({ instruments: [{ ...instrument, upRoughTing: { ...instrument.upRoughTing, sounds: [SOUND, { ...SOUND, number: 27, name: 'two' }] } }] });
+    render(<UpRoughTingPanel instrumentId={ID} />);
+    press('Sound');
+    fireEvent.click(screen.getByText('two'));
+    expect(stored().pad?.[0]?.sound).toBe(27);
+    expect(screen.getByText('two').closest('tr')?.className).toContain('bg-dark-bgActive');
+    press('Hear 1 one'); // the button is one choice, not two
+    expect(stored().pad?.[0]?.sound).toBe(1);
+    press('Use this sound');
+    expect(stored().pad?.[0]?.sound).toBe(1);
+  });
+
+  it('shows the Group heading and names the four groups by letter and name, on the keys and on the display', () => {
+    render(<UpRoughTingPanel instrumentId={ID} />);
+    expect(screen.getByText('Group').tagName).toBe('text');
+    for (const name of ['A Drums', 'B Bass', 'C Chords', 'D Shots']) expect(screen.getByRole('button', { name: `Group ${name}` }).textContent).toContain(name);
+    press('Group C Chords');
+    expect(screen.getByRole('status', { name: 'Display' }).textContent).toContain('C Chords');
+  });
+
+  it('a pack with more sounds than pads: the sounds left out stay in the list after the panel was closed, until the instrument is deleted', async () => {
+    const warned = vi.spyOn(notify, 'warning').mockImplementation(() => '');
+    const first = render(<UpRoughTingPanel instrumentId={ID} />);
+    const pack = await openPack(13);
+    // pad 0 holds a sound, so eleven pads were empty and two tones found none
+    await waitFor(() => expect(warned).toHaveBeenCalledWith(expect.stringMatching(/^2 sounds of the pack found no empty pad in group A Drums: tone 12, tone 13\. Press Sound twice for the list/)));
+    first.unmount();
+    expect(pack.close).not.toHaveBeenCalled();
+    render(<UpRoughTingPanel instrumentId={ID} />);
+    press('Sound');
+    expect(screen.getByText('14 of 14 sounds')).toBeTruthy();
+    fireEvent.click(screen.getByText('tone 13'));
+    expect(stored().sounds?.some((s) => s.name === 'tone 13')).toBe(true);
+    useInstrumentStore.setState({ instruments: [] });
+    expect(pack.close).toHaveBeenCalledTimes(1);
+    expect(useUpRoughTingStore.getState().packs[ID]).toBeUndefined();
+  });
+
+  it('a pack on a full group goes to the next group, the front follows and the message names both groups', async () => {
+    const warned = vi.spyOn(notify, 'warning').mockImplementation(() => '');
+    const [instrument] = useInstrumentStore.getState().instruments;
+    const pad = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [i, { sound: 1 }]));
+    useInstrumentStore.setState({ instruments: [{ ...instrument, upRoughTing: { ...instrument.upRoughTing, pad } }] });
+    render(<UpRoughTingPanel instrumentId={ID} />);
+    await openPack(2);
+    await waitFor(() => expect(useUpRoughTingStore.getState().pads[ID]).toBe(12));
+    expect(warned).toHaveBeenCalledWith('Group A Drums is full: the pack is on group B Bass.');
+    expect(screen.getByRole('button', { name: 'Group B Bass' }).getAttribute('aria-pressed')).toBe('true');
+    expect(stored().pad?.[12]?.sound).toBeGreaterThan(1);
+    expect(stored().pad?.[0]?.sound).toBe(1);
   });
 
   it('marks the chosen pad, and lights the pads the synth says are sounding', async () => {

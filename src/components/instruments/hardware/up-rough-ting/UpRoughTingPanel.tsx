@@ -84,7 +84,9 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   const [shaking, setShaking] = useState(false);
   const presets = useUpRoughTingStore((s) => s.voicePresets[instrumentId]);
   const fileInput = useRef<HTMLInputElement>(null);
-  const open = useRef<OpenTingPack | null>(null);
+  /** The pack opened on this instrument: held by the store, so it outlives the panel and closes with the instrument. */
+  useUpRoughTingStore((st) => st.packs[instrumentId]);
+  const openPack = (): OpenTingPack | null => useUpRoughTingStore.getState().packs[instrumentId] ?? null;
   /** The note each front pad started, so that it ends when the group changed under the finger. */
   const held = useRef(new Map<number, number>());
 
@@ -164,7 +166,6 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     const down = held.current;
     return () => {
       for (const key of down.values()) noteRef.current(key, false);
-      open.current?.pack.close();
     };
   }, []);
 
@@ -189,7 +190,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       const pack = await openTingPack(new Uint8Array(await file.arrayBuffer()), file.name);
       const now = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId)?.upRoughTing ?? {};
       const opened = numberTingPack(now, pack);
-      open.current = opened;
+      useUpRoughTingStore.getState().setPack(instrumentId, opened);
       for (const notice of pack.notices) notify.warning(notice);
       if (pack.presets.length) useUpRoughTingStore.getState().setVoicePresets(instrumentId, pack.presets);
       if (!pack.sounds.length) return;
@@ -206,7 +207,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
 
   /** From the list: the sound goes on the chosen pad and the pad plays it, through the synth itself. */
   const hear = (number: number): void => {
-    try { change((now) => withTingSound(now, pad, number, open.current)); } catch (error) { notify.error(error instanceof Error ? error.message : String(error)); return; }
+    try { change((now) => withTingSound(now, pad, number, openPack())); } catch (error) { notify.error(error instanceof Error ? error.message : String(error)); return; }
     const instrument = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
     if (!instrument) return;
     void getToneEngine().ensureInstrumentReady(instrument).then(() => {
@@ -226,7 +227,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     setListed(null);
   };
   const openProject = (project: TingPackProject): void => {
-    const opened = open.current;
+    const opened = openPack();
     if (!opened) return;
     synthOf()?.triggerRelease();
     try { change((now) => withTingProject(now, opened, project)); } catch (error) { notify.error(error instanceof Error ? error.message : String(error)); return; }
@@ -257,7 +258,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   const onStep = (direction: -1 | 1): void => {
     if (mode === 'sound') {
       // A pack opened on another instrument closes this one: its sounds can no longer be read
-      try { change((now) => stepTingSound(now, pad, direction, open.current)); } catch (error) { notify.error(error instanceof Error ? error.message : String(error)); }
+      try { change((now) => stepTingSound(now, pad, direction, openPack())); } catch (error) { notify.error(error instanceof Error ? error.message : String(error)); }
     }
     else if (mode === 'effect') change((now) => withTingValue(now, 'master', 0, 'effect', tingValue(now, 'master', 0, 'effect') + direction));
     else if (mode === 'sample') { if (direction > 0) fileInput.current?.click(); }
@@ -309,8 +310,8 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       </UpRoughTingHardware>
       {listed && (
         <UpRoughTingSoundList
-          padName={screen[0].split('  ')[0]} sounds={listTingSounds(config, open.current)} current={tingValue(config, 'pad', pad, 'sound')}
-          projects={open.current?.pack.projects ?? []} onHear={hear} onProject={openProject} onClose={closeList}
+          padName={screen[0].split('  ')[0]} sounds={listTingSounds(config, openPack())} current={tingValue(config, 'pad', pad, 'sound')}
+          projects={openPack()?.pack.projects ?? []} onHear={hear} onProject={openProject} onClose={closeList}
         />
       )}
       <input

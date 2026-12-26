@@ -159,8 +159,10 @@ export function stepTingSound(config: UpRoughTingConfig, pad: number, direction:
 /** What opening a pack did: the kit after it, the pad the front now chooses, and what the user must be told. */
 export interface TingPackLoad { config: UpRoughTingConfig; pad: number; notices: string[] }
 
-/** The four groups, as the front names them. */
+/** The four groups: the one source of their names. */
 export const TING_GROUP_NAMES = ['Drums', 'Bass', 'Chords', 'Shots'] as const;
+/** By letter and name, as the front, the display and the messages call them: A Drums, B Bass, C Chords, D Shots. */
+export const TING_GROUP_LABELS: readonly string[] = TING_GROUP_NAMES.map((name, i) => `${'ABCD'[i]} ${name}`);
 const TO_THE_LIST = 'Press Sound twice for the list of sounds, or Minus and Plus, to put a sound of the pack on a pad.';
 
 /**
@@ -178,10 +180,10 @@ export function loadTingPack(config: UpRoughTingConfig, pad: number, open: OpenT
     : order.find((g) => emptyOf(g).length === TING_GROUP_PADS) ?? order.find((g) => emptyOf(g).length);
   if (group === undefined) return { config, pad, notices: [`All ${UP_ROUGH_TING_BLOCKS.pad} pads hold a sound, so no sound of the pack is on a pad. ${TO_THE_LIST}`] };
   const empty = emptyOf(group);
-  const notices = group === chosen ? [] : [`Group ${TING_GROUP_NAMES[chosen]} is full: the pack is on group ${TING_GROUP_NAMES[group]}.`];
+  const notices = group === chosen ? [] : [`Group ${TING_GROUP_LABELS[chosen]} is full: the pack is on group ${TING_GROUP_LABELS[group]}.`];
   const left = numbers.slice(empty.length).map((n) => open.pack.sounds[open.numbers.indexOf(n)].name);
   if (left.length) {
-    notices.push(`${left.length} ${left.length === 1 ? 'sound' : 'sounds'} of the pack found no empty pad in group ${TING_GROUP_NAMES[group]}${left.length <= 3 ? `: ${left.join(', ')}` : ''}. ${TO_THE_LIST}`);
+    notices.push(`${left.length} ${left.length === 1 ? 'sound' : 'sounds'} of the pack found no empty pad in group ${TING_GROUP_LABELS[group]}${left.length <= 3 ? `: ${left.join(', ')}` : ''}. ${TO_THE_LIST}`);
   }
   return {
     config: empty.reduce((c, p, i) => (i < numbers.length ? withTingSound(c, p, numbers[i], open) : c), config),
