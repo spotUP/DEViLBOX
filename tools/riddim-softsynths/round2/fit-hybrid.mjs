@@ -4,6 +4,7 @@
  *
  *   node fit-hybrid.mjs fit <module.mod> <state.json> [seconds per model, default 45] [instrument numbers, comma list] [pass name]
  *   node fit-hybrid.mjs deliver <module.mod> <state.json> <folder> <name>
+ *   node fit-hybrid.mjs compare <module.mod> <state.json> <figures.json>
  *
  * fit: the module goes through the player's converter. For every instrument with notes, the song is rendered with that
  * instrument alone (the others at volume 0, every cell and effect in place): once with its sample, that is the reference,
@@ -18,6 +19,10 @@
  * instrument with a result is skipped, or improved from its best when it is named in the list; with a pass name, a named
  * instrument that finished this pass is skipped too, so a run that was cut off goes on at the instrument it was in).
  * deliver: the song file with the best patches, its renders, the figures over the whole song. Nothing is overwritten.
+ *   In the state file, by hand: `pick` (the model of an instrument), `verdict` (a line for the figures file).
+ *   The player takes 8 wavetables in a song: with more, the instruments that gain least from theirs play their plain model,
+ *   and the figures file names them.
+ * compare: the whole-song figures of every fitted model of every instrument, to choose `pick` by more than the spectrum.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,7 +30,7 @@ import { engine, fromMod, instruments, sampleOf, patchOf, withSynths, solo, rend
 import { pitch } from './rows.mjs';
 
 const [mode, modFile, stateFile, ...rest] = process.argv.slice(2);
-if (!['fit', 'deliver'].includes(mode) || !stateFile) { console.error('see the head of this file'); process.exit(2); }
+if (!['fit', 'deliver', 'compare'].includes(mode) || !stateFile) { console.error('see the head of this file'); process.exit(2); }
 const m = await engine();
 const mod = new Uint8Array(fs.readFileSync(modFile));
 const { bytes: base, reports } = fromMod(m, mod);
@@ -227,18 +232,52 @@ function fitOne(n, seconds, named) {
   console.log(`instrument ${n}: ${Object.entries(result.models).map(([k, r]) => `${k} ${r.spectrum} dB (${r.tries} tries)`).join(', ')}`);
 }
 
+const TABLES = 8; // hy_validate.c bad_wavetables: 1 to 8 wavetables in a song
+
+/** Milliseconds from the first sound to 90% of the loudest 2 ms in the half second behind it, and from there down to a quarter of it (500: never). */
+function hit(x) {
+  const W = Math.round(RATE * 0.002), env = [];
+  for (let at = 0; at + W <= x.length; at += W) { let e = 0; for (let i = at; i < at + W; i++) e += x[i] * x[i]; env.push(Math.sqrt(e / W)); }
+  const all = Math.max(...env), on = env.findIndex((e) => e > all * 0.05), part = env.slice(on, on + 250), top = Math.max(...part);
+  const up = part.findIndex((e) => e >= top * 0.9), down = part.findIndex((e, i) => i > up && e < top * 0.25);
+  return [up * 2, down < 0 ? 500 : (down - up) * 2];
+}
+
+/** The figures of a synth render `b` against the sample render `a` of the same instrument alone. */
+function figuresOf(a, b) {
+  const d = distance(bands(a), bands(b)), cents = [], tones = [0, 0], hz = [[], []];
+  for (let at = 0; at + 2048 < a.length; at += 4096) {
+    const fa = pitch(a, at, at + 2048, RATE), fb = pitch(b, at, at + 2048, RATE);
+    tones[0] += fa > 0; tones[1] += fb > 0;
+    if (fa) hz[0].push(fa);
+    if (fb) hz[1].push(fb);
+    if (fa && fb) cents.push(1200 * Math.log2(fb / fa));
+  }
+  const median = (v) => (v.length ? +v.sort((x, y) => x - y)[v.length >> 1].toFixed(1) : null), ha = hit(a), hb = hit(b);
+  return { spectrum: +d.spectrum.toFixed(2), tone: +d.tone.toFixed(2), level: +d.level.toFixed(1), envelope: +d.envelope.toFixed(2), cents: cents.length ? Math.round(median(cents)) : null, pitched: cents.length, tones,
+    hz: [median(hz[0]), median(hz[1])], attack: [ha[0], hb[0]], decay: [ha[1], hb[1]] };
+}
+
 /** The best model of each fitted instrument, as withSynths() takes them. */
 function chosen() {
-  const synths = {}, tables = [], picks = {};
+  const synths = {}, tables = [], picks = {}, chosenOf = {};
   for (const [n, r] of Object.entries(state.instruments)) {
     // `pick` in the state file: a model chosen by hand, where the best figure is at the wrong pitch or buzzes
-    const [name, model] = r.pick ? [r.pick, r.models[r.pick]] : Object.entries(r.models).sort((a, b) => a[1].spectrum - b[1].spectrum)[0];
+    chosenOf[n] = r.pick ? [r.pick, r.models[r.pick]] : Object.entries(r.models).sort((a, b) => a[1].spectrum - b[1].spectrum)[0];
+    if (!chosenOf[n][1]) throw new Error(`instrument ${n}: no model ${r.pick}`);
+  }
+  // the player takes 8 wavetables: they go to the instruments whose spectrum gains most over their plain model
+  const gain = (n) => state.instruments[n].models.plain.spectrum - chosenOf[n][1].spectrum;
+  const without = Object.keys(chosenOf).filter((n) => chosenOf[n][1].table).sort((a, b) => gain(b) - gain(a)).slice(TABLES);
+  for (const n of without) chosenOf[n] = ['plain', state.instruments[n].models.plain];
+  for (const n of Object.keys(chosenOf)) {
+    const [name, model] = chosenOf[n];
     const params = [...model.params];
     if (model.table) { params[13] = 5 + tables.length; tables.push(model.table); }
     synths[n] = { kind: 1, params };
     picks[n] = name;
   }
-  return { synths, tables, picks };
+  return { synths, tables, picks, without };
 }
 
 if (mode === 'fit') {
@@ -248,10 +287,23 @@ if (mode === 'fit') {
     fitOne(n, seconds, !!only);
     if (pass) { state.instruments[n].pass = pass; save(); }
   }
+} else if (mode === 'compare') {
+  const out = {};
+  for (const [n, r] of Object.entries(state.instruments)) {
+    const a = mono(render(m, solo(base, +n), whole)), s = sampleOf(base, +n);
+    out[n] = { notes: r.notes, sampleBytes: s.data.length, loop: s.loop, pick: r.pick, models: {} };
+    for (const [name, model] of Object.entries(r.models)) {
+      const params = [...model.params];
+      if (model.table) params[13] = 5;
+      out[n].models[name] = { ...figuresOf(a, mono(render(m, solo(withSynths(m, base, { [n]: { kind: 1, params } }, model.table ? [model.table] : []), +n), whole))), fit: model.spectrum, table: model.table?.levels.length ?? 0, semis: (model.params[2] << 24) >> 24, fine: (model.params[3] << 24) >> 24 };
+      console.log(n, name, JSON.stringify(out[n].models[name]));
+    }
+  }
+  fs.writeFileSync(rest[0], JSON.stringify(out, null, 1));
 } else {
   const [folder, name] = rest;
   fs.mkdirSync(path.join(folder, 'solo'), { recursive: true });
-  const { synths, tables, picks } = chosen();
+  const { synths, tables, picks, without } = chosen();
   const song = withSynths(m, base, synths, tables);
   const hyb = path.join(folder, `${name}.hyb`);
   if (fs.existsSync(hyb)) throw new Error(`${hyb} exists: nothing is overwritten`);
@@ -260,22 +312,21 @@ if (mode === 'fit') {
   writeWav(path.join(folder, `${name} original samples.wav`), original);
   writeWav(path.join(folder, `${name} hybrid synths.wav`), synth);
   const lines = [`${name}: module ${mod.length} bytes, song with samples ${base.length} bytes, song with synths ${song.length} bytes (${(100 * song.length / mod.length).toFixed(0)}% of the module); ${reports} cells reported by the converter; ${whole} s`,
-    'instrument | model | notes (note:count) | spectrum dB | tone dB | level dB | envelope | pitch cents (median, frames) | frames with a pitch, sample / synth | wavetable bytes'];
+    'instrument | model | notes (note:count) | spectrum dB | tone dB | level dB | envelope | pitch cents (median, frames) | frames with a pitch, sample / synth | wavetable bytes | attack ms, sample / synth | decay ms to a quarter, sample / synth'];
   const figures = {};
   for (const n of Object.keys(synths).map(Number)) {
     const a = mono(render(m, solo(base, n), whole)), b = mono(render(m, solo(song, n), whole));
-    const d = distance(bands(a), bands(b)), cents = [], tones = [0, 0];
-    for (let at = 0; at + 2048 < a.length; at += 4096) { const fa = pitch(a, at, at + 2048, RATE), fb = pitch(b, at, at + 2048, RATE); tones[0] += fa > 0; tones[1] += fb > 0; if (fa && fb) cents.push(1200 * Math.log2(fb / fa)); }
-    cents.sort((x, y) => x - y);
-    const model = state.instruments[n].models[picks[n]], bytes = model.table ? model.table.levels.length : 0;
-    figures[n] = { model: picks[n], spectrum: +d.spectrum.toFixed(2), tone: +d.tone.toFixed(2), level: +d.level.toFixed(1), envelope: +d.envelope.toFixed(2), cents: cents.length ? +cents[cents.length >> 1].toFixed(0) : null, pitched: cents.length, tones };
-    lines.push(`${n} | ${picks[n]} | ${Object.entries(used[n].notes).map(([k, c]) => `${k}:${c}`).join(' ')} | ${figures[n].spectrum} | ${figures[n].tone} | ${figures[n].level} | ${figures[n].envelope} | ${figures[n].cents ?? 'no pitch'} (${cents.length}) | ${tones[0]} / ${tones[1]} | ${bytes}`);
+    const model = state.instruments[n].models[picks[n]], bytes = model.table ? model.table.levels.length : 0, g = figuresOf(a, b);
+    figures[n] = { model: picks[n], ...g };
+    lines.push(`${n} | ${picks[n]} | ${Object.entries(used[n].notes).map(([k, c]) => `${k}:${c}`).join(' ')} | ${g.spectrum} | ${g.tone} | ${g.level} | ${g.envelope} | ${g.cents ?? 'no pitch'} (${g.pitched}) | ${g.tones[0]} / ${g.tones[1]} | ${bytes} | ${g.attack.join(' / ')} | ${g.decay.join(' / ')}`);
     const cutAt = Math.min(a.length, RATE * 20);
     writeWav(path.join(folder, 'solo', `${name} instrument ${n} sample.wav`), [a.subarray(0, cutAt), a.subarray(0, cutAt)]);
     writeWav(path.join(folder, 'solo', `${name} instrument ${n} synth.wav`), [b.subarray(0, cutAt), b.subarray(0, cutAt)]);
   }
   const all = distance(bands(mono(original)), bands(mono(synth)));
   lines.push(`whole song: spectrum ${all.spectrum.toFixed(2)} dB, tone ${all.tone.toFixed(2)} dB, level ${all.level.toFixed(1)} dB, envelope ${all.envelope.toFixed(2)}`);
+  if (without.length) lines.push(`the player takes ${TABLES} wavetables in a song: instrument ${without.join(', ')} plays its plain model, the wavetables went to the instruments that gain more`);
+  lines.push('', 'in plain words (measured, nobody has listened):', ...Object.keys(synths).map((n) => `${n}: ${state.instruments[n].verdict ?? 'not judged'}`));
   state.delivered = { module: mod.length, withSamples: base.length, withSynths: song.length, figures, song: { spectrum: +all.spectrum.toFixed(2), level: +all.level.toFixed(1) } };
   save();
   fs.writeFileSync(path.join(folder, `${name} figures.txt`), `${lines.join('\n')}\n`, { flag: 'wx' });

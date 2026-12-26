@@ -97,6 +97,7 @@ export function withSynths(m, file, synths, tables = []) {
     out.fill(0, e + 8, e + 24);
     if (size) out = cut(out, data, data + size + 1); // one byte follows every sample
   }
+  if (tables.length > 8) throw new Error(`${tables.length} wavetables: the player takes 8 in a song (hy_validate.c bad_wavetables, hy_waves.s)`);
   if (tables.length) {
     const packed = Uint8Array.from([tables.length, ...tables.flatMap((t) => [t.frames, t.power]), ...tables.flatMap((t) => t.levels)]);
     const room = packed.length + tables.length * 6 + 6, answer = (out.length + 3) & ~3;
