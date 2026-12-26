@@ -57,6 +57,17 @@ export interface Render { out: Float32Array[]; errors: string[] }
 
 /** Each lane plays `music`, is touched at `touchAt` seconds and let go at `letGoAt` (default: never). */
 export async function renderPads(lanes: Lane[], music: Float32Array, touchAt: number, letGoAt?: number, moveAt?: number): Promise<Render> {
+  // An offline context has at most 32 channels, and a lane is one channel.
+  const all: Render = { out: [], errors: [] };
+  for (let i = 0; i < lanes.length; i += 32) {
+    const part = await renderLanes(lanes.slice(i, i + 32), music, touchAt, letGoAt, moveAt);
+    all.out.push(...part.out);
+    all.errors.push(...part.errors);
+  }
+  return all;
+}
+
+async function renderLanes(lanes: Lane[], music: Float32Array, touchAt: number, letGoAt?: number, moveAt?: number): Promise<Render> {
   installRealWebAudio();
   resolveWorkletsFromPublic();
   servePublicToFetch();

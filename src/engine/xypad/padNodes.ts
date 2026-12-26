@@ -9,7 +9,7 @@ import { createEffect } from '../factories/EffectFactory';
 import { tellEffectNotLoaded } from '../factories/effectLoadNotice';
 import { getDefaultEffectParameters } from '../factories/effectDefaultParameters';
 import { applyEffectParametersDiff, setEffectWet } from '../tone/EffectParameterEngine';
-import { looperSettings, type PadProgram } from '../../lib/xypad/padPrograms';
+import { beatsTo, looperSettings, type PadProgram } from '../../lib/xypad/padPrograms';
 import type { EffectConfig } from '../../types/instrument/effects';
 import { SpaceEchoEffect } from '../effects/SpaceEchoEffect';
 import { PAD_TAIL_SECONDS, type PadSlotNode, type XyPadDeps } from './XyPadEngine';
@@ -44,41 +44,61 @@ function createLooperNode(ctx: AudioContext, program: PadProgram, recordFeed: Au
   };
 }
 
-async function createEffectNode(program: PadProgram): Promise<PadSlotNode> {
-  const type = program.effectType as EffectConfig['type'];
+async function buildEffect(id: string, type: EffectConfig['type'], parameters: PadProgram['parameters'], wet: number): Promise<Tone.ToneAudioNode> {
   const config: EffectConfig = {
-    id: `xy-pad-${program.id}`,
+    id,
     category: 'tonejs',
     type,
     enabled: true,
     wet: 100,
-    parameters: { ...getDefaultEffectParameters(type), ...program.parameters },
+    parameters: { ...getDefaultEffectParameters(type), ...parameters },
   };
   const node = await createEffect(config).catch((err: unknown) => {
     tellEffectNotLoaded(type);
     throw err;
   }) as Tone.ToneAudioNode;
-  setEffectWet(node, 1);
+  setEffectWet(node, wet);
+  return node;
+}
+
+async function createEffectNode(program: PadProgram): Promise<PadSlotNode> {
+  const type = program.effectType as EffectConfig['type'];
+  const node = await buildEffect(`xy-pad-${program.id}`, type, program.parameters, 1);
+  // The program's second effect, behind the first.
+  const thenType = program.then?.effectType as EffectConfig['type'];
+  const second = program.then
+    ? await buildEffect(`xy-pad-${program.id}-then`, thenType, program.then.parameters, program.then.wet ?? 1).catch((err: unknown) => { node.dispose(); throw err; })
+    : null;
+  if (second) node.connect(second);
+  const tail = second ?? node;
   let last: Record<string, number> = {};
   let wasOn = false;
   let silentFrom = 0;
   // A low pass behind an effect whose highs fizz.
   const soften = program.soften ? new Tone.Filter({ type: 'lowpass', frequency: program.soften, rolloff: -12, Q: 0.5 }) : null;
-  if (soften) node.connect(soften);
+  if (soften) tail.connect(soften);
   return {
     input: node,
-    output: soften ?? node,
-    apply(values, _bpm, on) {
+    output: soften ?? tail,
+    apply(pad, bpm, on) {
+      // A length in beats becomes the effect's own time or speed at the tempo.
+      const values = { ...pad };
+      for (const axis of [program.x, program.y]) if (axis.param in values) values[axis.param] = beatsTo(axis, values[axis.param], bpm);
       const now = node.context.currentTime;
       if (wasOn && !on) silentFrom = now + PAD_TAIL_SECONDS;
       const fromRest = on && !wasOn && now >= silentFrom;
       wasOn = on;
       const changed: Record<string, number> = {};
+      const changedThen: Record<string, number> = {};
       for (const [key, value] of Object.entries(values)) {
         if (last[key] === value) continue;
         if (key === 'wet') setEffectWet(node, value / 100);
+        else if (key === 'then.wet') { if (second) setEffectWet(second, value / 100); }
+        else if (key === 'level') continue; // the slot's loudness, the engine's; an effect's own `level` is not meant
+        else if (key.startsWith('then.')) changedThen[key.slice(5)] = value;
         else changed[key] = value;
       }
+      if (second && Object.keys(changedThen).length > 0) applyEffectParametersDiff(second, thenType, changedThen);
       last = values;
       // Pressed with an empty tape: straight to the delay time under the finger. The slow tape glide
       // is for a move while it sounds.
@@ -88,7 +108,7 @@ async function createEffectNode(program: PadProgram): Promise<PadSlotNode> {
       }
       if (Object.keys(changed).length > 0) applyEffectParametersDiff(node, type, changed);
     },
-    dispose() { node.dispose(); soften?.dispose(); },
+    dispose() { node.dispose(); second?.dispose(); soften?.dispose(); },
   };
 }
 

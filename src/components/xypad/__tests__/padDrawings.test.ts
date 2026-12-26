@@ -2,7 +2,7 @@
  * Every program of the effect pad has a drawing, and the drawing follows both of its axes.
  */
 import { describe, expect, it } from 'vitest';
-import { PAD_PROGRAMS, getPadProgram, type PadProgram } from '@/lib/xypad/padPrograms';
+import { PAD_GROUPS, PAD_PROGRAMS, getPadProgram, type PadProgram } from '@/lib/xypad/padPrograms';
 import { drawPadProgram, fieldGrid, padDrawing, type Pen } from '../padDrawings';
 
 const W = 160;
@@ -47,7 +47,9 @@ describe('effect pad drawings', () => {
     const ids = PAD_PROGRAMS.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of first) expect(getPadProgram(id)?.id, id).toBe(id);
-    expect(ids).toHaveLength(24);
+    expect(ids).toHaveLength(53);
+    // Every program is under a heading of the picker.
+    for (const p of PAD_PROGRAMS) expect(PAD_GROUPS.some((g) => g.id === p.group), p.id).toBe(true);
   });
 
   it('the swapped direction draws X where Y was', () => {

@@ -162,7 +162,8 @@ describe('what plays on top of the music and what replaces it', () => {
   const of = (name: string, x: number, y: number): Sound => out.get(key(name, x, y))!;
 
   it('says so in the table: echoes, reverb and cloud add, the rest replace', () => {
-    expect(PAD_PROGRAMS.filter((p) => p.adds).map((p) => p.id)).toEqual(['tapeEcho', 'dubEcho', 'springReverb', 'grainCloud', 'cloudsGranular', 'cloudsStretch', 'cloudsDelay', 'cloudsSpectral']);
+    expect(PAD_PROGRAMS.filter((p) => p.adds).map((p) => p.id)).toEqual(['tapeEcho', 'dubEcho', 'springReverb', 'grainCloud', 'cloudsGranular', 'cloudsStretch', 'cloudsDelay', 'cloudsSpectral',
+      'beatDelay', 'reverseDelay', 'singleEcho', 'brokenEcho', 'delayReverb', 'hallReverb', 'plateReverb', 'shimmerReverb']);
   });
 
   it.each(adding)('%s keeps the music at full level, once, and plays on after it', (id) => {

@@ -74,8 +74,8 @@ describe.each(ids.map((id, i) => [id, i] as const))('%s, finished', (id, i) => {
     const tail = (out: Sound, from: number, to: number): number => rmsDb(minus(out, music), s(LET_GO + from), s(LET_GO + to));
     expect(tail(wet[i], 0.4, 1.4)).toBeGreaterThan(-60);
     expect(tail(wet[i], 0.4, 1.4)).toBeLessThan(rmsDb(music, s(TOUCH), s(LET_GO)) - 3);
-    // An echo, a reverb and a cloud ring by themselves; everything else is the music again at once.
-    if (!program.adds) expect(tail(bare[i], 0.4, 1.4)).toBeLessThan(-80);
+    // An echo, a reverb and a cloud ring by themselves, also behind a filter; everything else is the music again at once.
+    if (!program.adds && !program.then) expect(tail(bare[i], 0.4, 1.4)).toBeLessThan(-80);
     // The tail is over: the music, sample for sample.
     expect(tail(wet[i], PAD_TAIL_SECONDS + 0.05, PAD_TAIL_SECONDS + 0.5)).toBeLessThan(-200);
   });

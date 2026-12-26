@@ -295,15 +295,161 @@ const warps: PadDrawing = (g, w, h, v, p) => {
   }
 };
 
+/** 0..1 along an axis that runs from min to max (in octaves when it is `exp`), for a value of it. */
+function along(p: PadProgram, param: string, value: number | undefined): number {
+  const axis = p.x.param === param ? p.x : p.y.param === param ? p.y : undefined;
+  if (!axis || value === undefined || axis.max === axis.min) return 0.5;
+  return clamp(axis.curve === 'exp' ? Math.log(value / axis.min) / Math.log(axis.max / axis.min) : (value - axis.min) / (axis.max - axis.min), 0, 1);
+}
+
+/** A tail after one hit: `decay` of the box long, `mix` of it tall. */
+function tailOf(g: Pen, w: number, h: number, decay: number, mix: number, from = 0): void {
+  for (let x = from + 5; x < w; x += 2.5) {
+    const tall = h * mix * Math.max(0, 1 - (x - from) / w / Math.max(0.01, decay)) * (0.55 + 0.45 * scatter(x));
+    if (tall < 0.75) break;
+    g.fillRect(x, (h - tall) / 2, 1.25, tall);
+  }
+}
+
+/** The second effect of a program, faded over the first one's drawing: its echoes, or its reverb tail. */
+function thenOver(g: Pen, w: number, h: number, v: Values, p: PadProgram): void {
+  if (v['then.rate'] !== undefined) faded(g, 0.45, () => repeats(g, w, h, v['then.rate'], Number(p.then?.parameters.intensity ?? 0.5), 4 * top(p, 'then.rate', 1)));
+  if (v['then.decay'] !== undefined) faded(g, 0.45, () => tailOf(g, w, h, v['then.decay'] / top(p, 'then.decay', 100), 0.6));
+}
+
+const filterThen: PadDrawing = (g, w, h, v, p) => { filter(g, w, h, v, p); thenOver(g, w, h, v, p); };
+
+/** Three bands, low, middle and high: as tall as each is let through. */
+const isolator: PadDrawing = (g, w, h, v) => {
+  floorLine(g, w, h);
+  [v.low ?? 0, v.mid ?? 0, v.high ?? 0].forEach((dB, i) => {
+    const tall = Math.max(1, (h * (clamp(dB, -40, 6) + 40)) / 46);
+    g.fillRect((w * (i + 0.15)) / 3, h - tall, (w * 0.7) / 3, tall);
+  });
+};
+
+/** How far a sweep is through its turn over four beats, as high in the box as the filter's lowest point lies. */
+const sweep: PadDrawing = (g, w, h, v, p) => {
+  const turns = 4 / (v.frequency ?? 1);
+  const low = along(p, 'baseFrequency', v.baseFrequency);
+  wave(g, w, h, (u) => -0.9 + 0.8 * low + (1.8 - 0.8 * low) * (1 - Math.cos(TAU * turns * u)) / 2);
+};
+
+/** A comb across the spectrum: `count` notches, `depth` deep. */
+function comb(g: Pen, w: number, h: number, count: number, depth: number): void {
+  wave(g, w, h, (u) => 0.9 - 1.8 * depth * Math.abs(Math.sin(Math.PI * count * u)) ** 0.5);
+}
+
+const flanger: PadDrawing = (g, w, h, v) =>
+  comb(g, w, h, v.delay !== undefined ? 1 + v.delay * 2 : 2 + 16 / (v.rate ?? 4), 0.15 + 0.85 * clamp((v.feedback ?? 30) / 100, 0, 1));
+
+const phaser: PadDrawing = (g, w, h, v, p) =>
+  comb(g, w, h, v.baseFrequency !== undefined ? 1 + 5 * along(p, 'baseFrequency', v.baseFrequency) : 1 + 6 / (v.frequency ?? 4), 0.15 + 0.85 * along(p, 'Q', v.Q));
+
+/** Left and right over four beats: one goes up as the other goes down. */
+const autoPan: PadDrawing = (g, w, h, v) => {
+  const turns = 4 / (v.frequency ?? 1);
+  const depth = clamp(v.depth ?? 0.5, 0, 1);
+  wave(g, w, h, (u) => 0.45 + 0.45 * depth * Math.sin(TAU * turns * u));
+  faded(g, 0.5, () => wave(g, w, h, (u) => -0.45 - 0.45 * depth * Math.sin(TAU * turns * u)));
+};
+
+/** Four beats cut in slices: every other one is turned down by the depth. */
+const slicer: PadDrawing = (g, w, h, v) => {
+  const wide = (w * (v.rate ?? 1)) / 4 / 2;
+  const low = Math.max(1, h * (1 - clamp(v.depth ?? 0.5, 0, 1)));
+  for (let x = 0, i = 0; x < w - 0.5; x += wide, i++) {
+    const tall = i % 2 ? low : h;
+    g.fillRect(x, h - tall, Math.min(wide, w - x) - Math.min(1, wide / 4), tall);
+  }
+};
+
+/** One voice and two more beside it: further apart with depth, drifting faster with speed. */
+const chorus: PadDrawing = (g, w, h, v) => {
+  const depth = clamp(v.depth ?? 0.5, 0, 1);
+  wave(g, w, h, (u) => 0.8 * Math.sin(TAU * 3 * u));
+  for (const side of [-1, 1]) faded(g, 0.5, () => wave(g, w, h, (u) => 0.8 * Math.sin(TAU * 3 * u + side * depth * (1 + Math.sin(TAU * Math.sqrt(v.frequency ?? 1) * u)))));
+};
+
+const rotary: PadDrawing = (g, w, h, v, p) =>
+  autoPan(g, w, h, { frequency: 4 / (1 + 7 * clamp(v.speed ?? 0, 0, 1)), depth: v.hornDepth ?? 0.5 }, p);
+
+/** Two sine waves pushed into the ceiling by the drive; the tone is how sharp the corners stay. */
+const overdrive: PadDrawing = (g, w, h, v) => {
+  const drive = 1 + 14 * clamp((v.drive ?? 50) / 100, 0, 1);
+  const tone = clamp((v.tone ?? 50) / 100, 0, 1);
+  wave(g, w, h, (u) => (0.5 + 0.4 * tone) * Math.tanh(drive * Math.sin(TAU * 2 * u)) / Math.tanh(drive) + 0.1 * tone * Math.sin(TAU * 6 * u));
+};
+
+/** A note and where it lands: left of it lower, right of it higher, as tall as the mix. */
+const pitchShifter: PadDrawing = (g, w, h, v, p) => {
+  floorLine(g, w, h);
+  const wet = clamp((v.wet ?? 100) / 100, 0, 1);
+  faded(g, 0.4, () => spike(g, w, h, w / 2, 1 - 0.7 * wet));
+  spike(g, w, h, w / 2 + (0.45 * w * (v.pitch ?? 0)) / top(p, 'pitch', 12), Math.max(0.05, wet));
+};
+
+/** Loudness in against loudness out: straight up to the threshold, flatter above it by the ratio. The bar is the release. */
+const compressor: PadDrawing = (g, w, h, v, p) => {
+  const knee = clamp(1 + Number(p.parameters.threshold ?? -24) / 60, 0, 1);
+  const ratio = Math.max(1, v.ratio ?? 4);
+  g.beginPath();
+  g.moveTo(0, h);
+  g.lineTo(knee * w, h - knee * h);
+  g.lineTo(w, h - (knee + (1 - knee) / ratio) * h);
+  g.stroke();
+  faded(g, 0.5, () => g.fillRect(0, 0, Math.max(1, (w * (v.release ?? 0.25)) / top(p, 'release', 1)), 2));
+};
+
+/** Echoes on the beat: the box is four of the longest time. A low cut is a line as high as it cuts. */
+const beatDelay: PadDrawing = (g, w, h, v, p) => {
+  repeats(g, w, h, v.rate ?? 0.5, clamp(v.intensity ?? Number(p.parameters.intensity ?? 0.5), 0, 0.95), 4 * top(p, 'rate', 1));
+  if (v['then.frequency'] !== undefined) faded(g, 0.5, () => g.fillRect(0, h - 1 - (h - 2) * along(p, 'then.frequency', v['then.frequency']), w, 1));
+};
+
+/** Each piece played backwards swells up to its end. */
+const reverseDelay: PadDrawing = (g, w, h, v, p) => {
+  const step = Math.max(3, ((v.time ?? 1) / (2 * top(p, 'time', 4))) * w);
+  let level = 0.9;
+  for (let x = 0; x < w - 1 && level * h >= 1; x += step, level *= clamp(v.feedback ?? 0.3, 0.05, 0.95)) {
+    const end = Math.min(w, x + step);
+    g.beginPath();
+    g.moveTo(x, h);
+    g.lineTo(end, h - (level * h * (end - x)) / step);
+    g.lineTo(end, h);
+    g.closePath();
+    g.fill();
+  }
+};
+
+/** One hit and the room's tail. Hall and plate: decay along the box, mix its height. */
+const hall: PadDrawing = (g, w, h, v, p) => {
+  g.fillRect(0, 0, 2, h);
+  tailOf(g, w, h, (v.decay ?? 50) / top(p, 'decay', 100), clamp(v.level ?? 0.5, 0, 1));
+};
+/** The tail, and above it the octave that the shimmer adds, starting later. */
+const shimmer: PadDrawing = (g, w, h, v, p) => {
+  g.fillRect(0, 0, 2, h);
+  tailOf(g, w, h, (v.decay ?? 50) / top(p, 'decay', 100), 0.5);
+  faded(g, 0.6, () => tailOf(g, w, h / 4, (v.decay ?? 50) / top(p, 'decay', 100), clamp((v.shimmer ?? 0) / 100, 0.02, 1), w / 8));
+};
+
 /** Keyed by effect kind: the looper mode, or the id in the effect registry. */
 export const PAD_DRAWINGS: Record<string, PadDrawing> = {
   loop, tape,
   Filter: filter, BitCrusher: bitCrusher, RingMod: ringModulator, FrequencyShifter: frequencyShifter, TapeDegradation: tapeDirt,
   RETapeEcho: tapeEcho, SpaceEcho: dubEcho, SpringReverb: springReverb,
   GranularFreeze: grainCloud, Vocoder: vocoder, Clouds: clouds, Warps: warps,
+  EQ3: isolator, AutoFilter: sweep, Flanger: flanger, Phaser: phaser, AutoPanner: autoPan, Pulsator: slicer,
+  Chorus: chorus, Leslie: rotary, Overdrive: overdrive, PitchShift: pitchShifter, Compressor: compressor,
+  ReverseDelay: reverseDelay,
+  DragonflyHall: hall, DragonflyPlate: hall, ShimmerReverb: shimmer,
 };
 
-export const padDrawing = (program: PadProgram): PadDrawing | undefined => PAD_DRAWINGS[program.looper ?? program.effectType ?? ''];
+export const padDrawing = (program: PadProgram): PadDrawing | undefined =>
+  program.effectType === 'Filter' && program.then ? filterThen
+    : program.effectType === 'SpaceEcho' && program.x.beats ? beatDelay
+    : PAD_DRAWINGS[program.looper ?? program.effectType ?? ''];
 
 /** Draws what a program does at a pad position (x left to right, y bottom to top, 0..1) into the box 0,0 to w,h. */
 export function drawPadProgram(g: Pen, program: PadProgram, axes: PadAxes, x: number, y: number, w: number, h: number): void {
