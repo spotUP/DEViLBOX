@@ -892,6 +892,26 @@ of work make a project like DEViLBOX possible. In particular:
 
 ---
 
+## Bundled Art and 3D Models
+
+### SoundManager2 turntable demo art
+- **Author:** Scott Schiller (schillmania.com), Copyright (c) 2007
+- **License:** BSD, full text in `public/turntable/LICENSE.txt`
+- **Source:** https://github.com/scottschiller/SoundManager2
+- **Used for:** Pictures of the DJ turntable (`public/turntable/`). Some differ from the copies in the source repository.
+
+### Infinite, 3D Head Scan
+- **Author:** Lee Perry-Smith, based on a work at www.triplegangers.com
+- **License:** Creative Commons Attribution 3.0 Unported, notice in `public/models/LeePerrySmith-LICENSE.txt`
+- **Used for:** Fallback head in the VJ Kraftwerk scene (`public/models/LeePerrySmith.glb`)
+
+### Face Cap head
+- **Author:** Face Cap, https://www.bannaflak.com/face-cap (from the three.js examples)
+- **License:** No licence for the model found
+- **Used for:** Head in the VJ Kraftwerk scene (`public/models/facecap.glb`)
+
+---
+
 ## Sources not in the repository
 
 Two original player sources we study but may not redistribute, and one
