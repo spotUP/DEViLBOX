@@ -1,26 +1,26 @@
 /**
- * The TB-303 hardware panel: the silver 303 of the Silver themes (its case, knobs, keys, lamps, selectors and
- * windows, all from Db303SilverLook) laid out as the unit, about 2:1, with the controls of a Devil Fish unit added.
+ * The TB-303 hardware panel: one front per model, each laid out as the real unit. Every position comes from the
+ * front's table in tb303Fronts.ts, measured on pictures of the units
+ * (thoughts/shared/research/tb303-front-layouts-2026-12-26.md):
+ *   Original     the Roland TB-303 front; in a clone's case colour the Behringer TD-3 front
+ *   Devil Fish   the TB-303 front with the Devil Fish plate over its right half
+ *   Modded Out   the Behringer TD-3-MO front
+ *   Everything   the TD-3-MO front, and under it one strip with the controls that are on no real unit
+ * Owner 2026-12-26: "you need to use the original 303 layouts and behringers modded layouts not this mess".
  *
- * Owner 2026-12-26: "it should have the real 303 design/look we already have most of it in the silver themes".
  * This is the DB303 panel of every theme except the Silver 303 themes (those keep JC303StyledKnobPanel exactly) and
- * a phone in portrait (DB303PhonePanel). Nothing of the look is drawn here: the case bands, the plate, the scope
- * window and the key paint are the `.db303s` style sheet of Db303SilverDefs, the knobs are Db303KnobFace (large for
- * the 303's own knob row, Tempo and Level), switches are Db303Switch, short selects Db303Selector, the waveform
- * switch Db303SlideFace. This file only places them, as on the unit:
- *   top band      name plate and display windows, the six knobs of the 303, the scope window
- *   middle band   Tempo, the waveform switch, the mode keys (where the unit has its two selectors), the Devil Fish
- *                 plate with every added control (where the unit has its name plate), Level. The plate and the
- *                 mode keys follow the Model select in the header: a model without Devil Fish controls has no plate
- *   key section   the 303 keyboard: 13 keys in piano order, function keys left and right, 16 step keys with red
- *                 lamps (AcidStepSlot; the keys are AcidStepRow). A mode key puts its page of controls there instead.
+ * a phone in portrait (DB303PhonePanel). The look is the silver 303 of Db303SilverLook: its case paint, knobs
+ * (Db303KnobFace), slide switch, rotary selectors, keys and lamps; jacks and lamps on the case are the eurorack
+ * parts. Parts of a real unit that have no function here (jacks, the Track and Mode selectors, Function and Time
+ * Mode keys, the red Accent button, the TD-3's distortion knobs) are drawn and inert. Above the unit is a service
+ * bar (engine, preset, model, case colour, scope, tips) and under it the 16 step keys: neither is on a real unit.
  * Every control comes from the one table the phone panel uses (db303PhoneControls) and writes through useDB303Panel.
- * No knob is ever hidden by a switch: the Korg knobs stay on the Mojo page while the Korg filter is off.
+ * The maker's name and logo are never printed: the case carries our own.
  *
- * Inventory and part list: thoughts/shared/research/tb303-devilfish-parameter-audit-2026-12-26.md (75 of 75).
+ * Inventory: thoughts/shared/research/tb303-devilfish-parameter-audit-2026-12-26.md (75 of 75).
  */
-import React, { memo, useState } from 'react';
-import { Lightbulb, Zap } from 'lucide-react';
+import React, { memo } from 'react';
+import { Lightbulb } from 'lucide-react';
 import { Knob } from '@components/controls/Knob';
 import { KnobFaceContext, type KnobFace } from '@components/controls/knobFace';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -36,10 +36,18 @@ import { useDB303Panel } from '../controls/useDB303Panel';
 import { useTransportStore } from '@stores/useTransportStore';
 import type { DB303Panel, DB303PanelProps, TB303Tab } from '../controls/useDB303Panel';
 import { AcidStepSlot } from './AcidStepRow';
+import { Jack, Led } from './eurorack/ModulePanel';
+import { PanelFill } from './PanelFill';
+import { tb303FrontFor, type FrontKey, type TB303Front } from './tb303Fronts';
 
-/** The size the panel is drawn at (PanelFill zooms it to its host): 2:1, as the unit (300 x 148 mm). */
+/** The width the panel is drawn at, and its greatest height (the Modded Out front with the strip); PanelFill zooms it to its host. */
 export const TB303_HARDWARE_WIDTH = 1200;
-export const TB303_HARDWARE_HEIGHT = 600;
+export const TB303_HARDWARE_HEIGHT = 940;
+/** The unit's own width, and the heights of the parts around it. */
+const W = TB303_HARDWARE_WIDTH - 10;
+const BAR = 54;
+const STEPS = 80;
+const STRIP = 176;
 
 /**
  * The paint of one case colour: the case edge and its three bands (Db303SilverLook reads them, and is the silver
@@ -95,9 +103,12 @@ const caseVars = (c: TB303CaseColours): React.CSSProperties => ({
   ...(c.print && { '--db303-print': c.print }),
 } as React.CSSProperties);
 
+const PRINT = 'var(--db303-print,#121214)';
+const LIGHT = '#f4f4f6';
+
 /** The face printed on the yellow case, from the measurements in the case reference file. */
-const Smiley: React.FC = () => (
-  <svg data-smiley viewBox="0 0 100 100" width={32} height={32} role="img" aria-label="Acid smiley" fill="none" stroke="#1e1a10" strokeLinecap="round">
+const Smiley: React.FC<{ x: number; y: number; size: number }> = ({ x, y, size }) => (
+  <svg data-smiley x={x - size / 2} y={y - size / 2} viewBox="0 0 100 100" width={size} height={size} role="img" aria-label="Acid smiley" fill="none" stroke="#1e1a10" strokeLinecap="round">
     <circle cx="50" cy="50" r="48.5" strokeWidth="3" />
     <ellipse cx="38" cy="36" rx="5" ry="11" fill="#1e1a10" stroke="none" /><ellipse cx="63" cy="36" rx="5" ry="11" fill="#1e1a10" stroke="none" />
     <path d="M19 57 Q50 103 81 57" strokeWidth="4.5" />
@@ -105,115 +116,165 @@ const Smiley: React.FC = () => (
   </svg>
 );
 
-/** Placement only. Every paint is the silver style sheet's: its key, lamp and print block paints are its exports. */
-const KEYS = '.tb303hw [data-acid-steps]';
-const WHITE_KEYS = [0, 2, 4, 5, 7, 9, 11, 12];
-/** A dark key and the light key it follows. */
-const BLACK_KEYS = [[1, 0], [3, 1], [6, 3], [8, 4], [10, 5]];
+/** The small face between the knobs of the Modded Out unit: a ring, two slanted eyes and a grin with end ticks. */
+const ModdedOutFace: React.FC<{ x: number; y: number; size: number }> = ({ x, y, size }) => (
+  <g data-modded-out-face transform={`translate(${x} ${y}) scale(${size / 100})`} fill="none" strokeLinecap="round" style={{ stroke: PRINT }}>
+    <circle r="47" strokeWidth="5" />
+    <path d="M-34 -24L-7 -9L-29 -3Z M34 -24L7 -9L29 -3Z" stroke="none" style={{ fill: PRINT }} />
+    <path d="M-29 13Q0 45 29 13" strokeWidth="6" />
+    <path d="M-34 9L-25 17M34 9L25 17" strokeWidth="5" />
+  </g>
+);
+
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B', 'C'];
+/** What a key of the step row is printed as on the case (the row's own buttons carry the full names). */
+const KEY_PRINT: Record<string, string> = { rest: 'Rest', run: 'Run / Stop', pitch: 'Pitch Mode', down: 'Down', up: 'Up', accent: 'Accent', slide: 'Slide', back: 'Back', next: 'Next' };
+const TRACKS = ['1 / I', '2 / II', '3 / III', '4 / IV', '5', '6', '7'];
+const MODES = ['Track Write', 'Track Play', 'Pattern Play', 'Pattern Write'];
+/** Width and height of a key: wide (Run / Stop, Next), short and wide (Clear, Pitch Mode, Back), or a note key. */
+const keySize = (flags: string, h: number): [number, number] =>
+  flags.includes('w') ? [72, Math.round(0.08 * h)] : flags.includes('s') ? [56, Math.round(0.04 * h)] : [26, Math.round(0.08 * h)];
+
+/** The panel root, specific enough to pass the pixel looks' one height for every button (card-look.css, 0,4,2). */
+const ROOT = '.db303s.tb303hw.db303-editor[data-tb303-hardware]';
+const KEYS = `${ROOT} [data-acid-steps]`;
+const ROW = `${KEYS}>div:last-child`;
+const STEP = `${KEYS}>div:first-child`;
+/** The step row's keys at the places of the front's keys; the 16 step keys and the page keys in the strip under the unit. */
+function keyCss(front: TB303Front, h: number): string {
+  const keys = Object.entries(front.keys).map(([k, [x, y, , flags = '']]) => {
+    const [kw, kh] = keySize(flags, h);
+    const key = /^\d+$/.test(k) ? `${ROW} [data-key="${k}"]` : `${ROW} [data-k=${k}]`;
+    return `${key}{left:${(x * W - kw / 2).toFixed(1)}px;top:${(y * h - kh / 2).toFixed(1)}px;width:${kw}px;height:${kh}px!important}${flags.includes('l') ? '' : `${key}::before{display:none}`}`;
+  });
+  return `${keys.join('')}
+${STEP}{top:${h + 11}px}
+${ROW} :is([data-k=pageback],[data-k=pageforward]){top:${h + 11}px}
+${ROW} [data-k=page]{top:${h + 48}px}`;
+}
+
 const CSS = `
-.db303s.tb303hw{display:flex;flex-direction:column;width:100%;max-width:${TB303_HARDWARE_WIDTH}px;margin:0 auto;min-height:${TB303_HARDWARE_HEIGHT}px;padding:3px 5px 8px;border-radius:6px;background:none;user-select:none}
-.tb303hw .db303-case{flex:1 1 auto;display:flex;flex-direction:column}
-.tb303hw .hw-row{display:flex;align-items:flex-end;justify-content:space-between;gap:6px;padding-left:16px;padding-right:16px}
-.tb303hw .db303-top{padding-top:6px;padding-bottom:5px}
-.tb303hw .db303-mid{padding-top:13px;padding-bottom:6px;align-items:center}
-.tb303hw .hw-head{display:flex;flex-direction:column;align-self:center;gap:9px;width:236px}
-.tb303hw .hw-head>div,.tb303hw .db303-plate{display:flex;align-items:center;gap:8px}
-.tb303hw .hw-head>div+div{flex-wrap:wrap;gap:4px 8px}
-.tb303hw .db303-plate{height:36px;border-right:0}
-.tb303hw .db303-plate span:first-child{display:flex;align-items:center;justify-content:center;border:0;border-radius:2px;background:var(--color-accent);color:#f6f6f7}
-.tb303hw .hw-out{display:flex;align-items:flex-end;justify-content:flex-end;align-self:stretch;gap:4px;min-width:241px}
-.tb303hw .db303-cell{gap:3px}
-.tb303hw .db303-scope{position:relative;align-self:center;width:78px;height:64px;overflow:hidden}
+.db303s.tb303hw{width:${TB303_HARDWARE_WIDTH}px;margin:0 auto;padding:3px 5px 6px;border-radius:6px;background:none;user-select:none}
+/* The unit is a drawn picture (data-drawn-picture): its print keeps a plain sans face and its own sizes in the bitmap font themes too. */
+.tb303hw .hw-stack>*{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+.tb303hw .hw-bar{display:flex;align-items:center;gap:12px;height:${BAR - 4}px;margin-bottom:4px;padding:0 10px;border-bottom:0;border-radius:3px}
+.tb303hw .hw-stack{position:relative}
+.tb303hw .hw-unit{padding:0;overflow:hidden}
+.tb303hw .hw-unit>:is(.db303-top,.db303-mid,.db303-kb){position:absolute;left:0;right:0;margin:0;padding:0}
+.tb303hw .hw-unit>svg{position:absolute;left:0;top:0;overflow:visible}
+.tb303hw .hw-unit text{font-weight:500}
+.tb303hw .hw-plate{position:absolute;border-radius:3px;background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 1px #5d5257,inset 2px 2px 0 rgba(255,255,255,.5)}
+.tb303hw .hw-steps{height:${STEPS - 10}px;margin:5px 0;padding:0}
+.tb303hw .db303-scope{position:relative;flex:0 0 auto;width:78px;height:40px;overflow:hidden}
 .tb303hw .hw-field{display:flex;flex-direction:column;align-items:center;gap:3px}
-.tb303hw .hw-head .hw-field{flex-direction:column;align-items:flex-start;gap:2px}
-/* One legend box for every control: two lines high, the print on its lower line, so neighbours stand level. */
-.tb303hw .hw-print,.tb303hw .knob-label,.tb303hw .db303-cell>.knob-label{display:flex;align-items:flex-end;justify-content:center;min-height:25px;max-width:92px;font-size:11px!important;font-weight:500;line-height:12px;white-space:normal;text-align:center;color:var(--db303-print,#121214)}
-.tb303hw .hw-head .hw-print{min-height:0}
-.tb303hw .knob-value{font-size:11px;line-height:12px;color:var(--db303-print,#121214)}
+.tb303hw .hw-bar .hw-field{align-items:flex-start;gap:1px}
+/* One legend box for every control of the strip: two lines high, the print on its lower line, so neighbours stand level. */
+.tb303hw .hw-print,.tb303hw .knob-label,.tb303hw .db303-cell>.knob-label{display:flex;align-items:flex-end;justify-content:center;min-height:25px;max-width:92px;font-size:11px!important;font-weight:500;line-height:12px;white-space:normal;text-align:center;color:${PRINT}}
+.tb303hw .hw-bar .hw-print{min-height:0}
+.tb303hw .knob-value{font-size:11px;line-height:12px;color:${PRINT}}
 .tb303hw .hw-select{min-width:104px;min-height:24px;padding:2px 4px 2px 8px;font-size:11px;color:#14161a}
 .tb303hw .knob-container{gap:1px}
 .tb303hw .knob-body{margin:4px 9px;background:none!important;box-shadow:none!important;border:0!important}
-.tb303hw .hw-main .knob-body{margin:9px 10px 8px}
-.tb303hw .hw-slide .knob-body{margin:4px 16px 4px 26px}
-.tb303hw .hw-fish .knob-body{margin:5px 14px 4px}
-.tb303hw [role=tabpanel] .knob-body{margin:4px 9px}
-.tb303hw .knob-body>svg:not(.db303-face),.tb303hw .knob-pixel{opacity:0}
+/* The drawn knob face always shows: a format treatment (bevel, pixel grid, dot matrix) hides the plain knob drawing only. */
+.tb303hw .knob-body>svg:not(.db303-face){opacity:0}
+.tb303hw .knob-pixel{display:none!important}
+.tb303hw .knob-body svg.db303-face,.tb303hw .knob-body svg.db303-face *{visibility:visible!important}
 .tb303hw [data-disabled] .db303-face,.tb303hw .hw-off{opacity:.45}
 .tb303hw .hw-off{pointer-events:none}
-/* Mode keys: the slim key of the Silver themes' tab row (print block, lamp, chrome key side by side). */
-/* The key block and the switch place keep their size on a model with fewer keys or switches: nothing else moves. */
-.tb303hw .hw-modes{display:grid;grid-template-columns:auto auto;align-content:start;gap:6px 7px;min-width:219px;min-height:81px}
-.tb303hw .hw-modes button,.tb303hw .hw-modes button[aria-selected=true]{position:relative;justify-content:flex-start;min-width:0;min-height:0;height:23px;padding:3px 56px 3px 8px;border:0!important;border-radius:1px;font-size:11px;font-weight:400;--color-text:#f4f4f6;color:#f4f4f6;background:linear-gradient(${SILVER_BLOCK},${SILVER_BLOCK}) left/calc(100% - 46px) 100% no-repeat;box-shadow:inset 0 0 0 1.5px #121214;transform:none;transition:none}
+/* A control at its measured place: its centre is the knob's (or switch's) centre; the print stands free of the layout. */
+.tb303hw .hw-at{position:absolute;z-index:1;transform:translate(-50%,-50%) scale(var(--z,1))}
+.tb303hw .hw-at .knob-container{position:relative;gap:0}
+.tb303hw .hw-at .knob-body{margin:0}
+.tb303hw .hw-at :is(.knob-label,.knob-value,.hw-name){position:absolute;left:50%;transform:translateX(-50%);display:block;min-height:0;max-width:none;white-space:nowrap;font-size:10px!important;font-weight:500;line-height:11px;color:${PRINT}}
+.tb303hw .hw-at .knob-label{bottom:calc(100% + 7px)}
+.tb303hw .hw-at .knob-value{top:calc(100% + 6px)}
+.tb303hw .hw-big .knob-label{bottom:calc(100% + 9px)}
+.tb303hw .hw-big .knob-value{top:calc(100% + 8px)}
+.tb303hw .hw-below .knob-label{bottom:auto;top:calc(100% + 6px)}
+.tb303hw .hw-below.hw-big .knob-label{top:calc(100% + 9px)}
+.tb303hw .hw-below .knob-value,.tb303hw .hw-nolabel .knob-label{display:none}
+.tb303hw .hw-slide .knob-value{display:none}
+/* The Devil Fish plate reaches up to the six knobs: their values would stand on it. */
+.tb303hw[data-front=devilFish] .hw-knob .knob-value{display:none}
+.tb303hw .hw-toggle{position:relative;display:block;line-height:0;cursor:pointer}
+.tb303hw .hw-toggle .hw-name{bottom:calc(100% + 2px)}
+.tb303hw .hw-below .hw-toggle .hw-name{bottom:auto;top:calc(100% + 2px)}
+.tb303hw .hw-words{position:absolute;left:calc(100% + 1px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column}
+.tb303hw .hw-words.hw-left{left:auto;right:calc(100% + 1px);align-items:flex-end}
+.tb303hw .hw-words span{padding:0 2px;border-radius:1px;font-size:10px;line-height:11px;white-space:nowrap;color:${PRINT}}
+.tb303hw .hw-at :is(.knob-label,.knob-value){font-family:inherit}
+/* More positions than fit beside the lever: only the chosen one is printed, the lever steps through all. */
+.tb303hw .hw-words[data-many] span:not([aria-checked=true]){display:none}
+.tb303hw .hw-words span[aria-checked=true]{background:${SILVER_BLOCK};color:${LIGHT}}
+/* Parts of the real unit without a function here. */
+.tb303hw .hw-sel{position:absolute;transform:scale(1.1);transform-origin:33px 33px}
+.tb303hw .hw-sel .knob-label{display:none}
+.tb303hw .hw-deadkey{position:absolute;border-radius:2px;${SILVER_KEY}}
+.tb303hw .hw-deadkey[data-lamp]::before{content:"";position:absolute;left:50%;bottom:calc(100% + 5px);width:8px;height:8px;margin-left:-4px;border-radius:50%;${SILVER_LAMP_OFF}}
+.tb303hw .hw-hslide{position:absolute;width:44px;height:16px;border-radius:2px;background:#161618;box-shadow:0 0 0 1px #77787a}
+.tb303hw .hw-hslide::after{content:"";position:absolute;left:3px;top:2px;width:15px;height:12px;border-radius:1px;background:#dedee1}
+/* The strip under the unit: the controls that are on no real unit, in pages picked with the mode keys. */
+.tb303hw .hw-mods{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;height:${STRIP - 8}px;margin:4px 0 0;padding:5px 8px;overflow:hidden}
+.tb303hw .hw-mods>b{grid-column:1/-1;font-size:11px;font-weight:500;line-height:12px;color:${PRINT}}
+.tb303hw .hw-loose{display:flex;gap:16px}
+.tb303hw .hw-loose .hw-print{min-height:13px;max-width:none;white-space:nowrap}
+.tb303hw .hw-loose [role=switch]{min-height:0;padding-top:1px}
+.tb303hw .hw-loose .db303-led{margin-bottom:4px}
+.tb303hw .hw-loose .db303-key{height:22px;margin-bottom:0}
+.tb303hw .hw-side{display:flex;flex-direction:column;gap:6px}
+.tb303hw .hw-modes{display:grid;grid-template-columns:repeat(3,auto);align-content:start;gap:5px 7px}
+${ROOT} .hw-modes button,${ROOT} .hw-modes button[aria-selected=true]{position:relative;justify-content:flex-start;min-width:0;min-height:0;height:21px!important;padding:3px 56px 3px 8px;border:0!important;border-radius:1px;font-size:11px;font-weight:400;--color-text:#f4f4f6;color:#f4f4f6;background:linear-gradient(${SILVER_BLOCK},${SILVER_BLOCK}) left/calc(100% - 46px) 100% no-repeat;box-shadow:inset 0 0 0 1.5px #121214;transform:none;transition:none}
 .tb303hw .hw-modes button::before{content:"";position:absolute;left:auto;right:31px;top:50%;bottom:auto;width:8px;height:8px;margin:-4px 0 0;border-radius:50%;${SILVER_LAMP_OFF}}
 .tb303hw .hw-modes button::after{content:"";position:absolute;left:auto;right:5px;top:50%;bottom:auto;width:22px;height:12px;margin:-6px 0 0;${SILVER_KEY}}
-.tb303hw .hw-modes button:is([aria-selected=true],[data-on=true]){--color-text:#ff9a4d;color:#ff9a4d}
-.tb303hw .hw-modes button:is([aria-selected=true],[data-on=true])::before{${SILVER_LAMP_ON}}
-.tb303hw .hw-modes button:is([aria-selected=true],[data-on=true])::after{${SILVER_KEY_DOWN}}
+.tb303hw .hw-modes button[aria-selected=true]{--color-text:#ff9a4d;color:#ff9a4d}
+.tb303hw .hw-modes button[aria-selected=true]::before{${SILVER_LAMP_ON}}
+.tb303hw .hw-modes button[aria-selected=true]::after{${SILVER_KEY_DOWN}}
 .tb303hw .hw-on{position:absolute;left:2px;top:2px;width:4px;height:4px;border-radius:50%;background:#77787a}
 .tb303hw .hw-on[data-on=true]{background:#ffb347;box-shadow:0 0 4px 1px rgba(255,179,71,.8)}
-/* The Devil Fish plate: every added control in one framed place, apart from the 303's own. */
-.tb303hw .hw-fish{display:grid;grid-template-columns:repeat(6,auto);align-items:end;justify-content:space-between;gap:7px 4px;flex:0 1 610px;padding:3px 10px 4px;border-radius:3px;box-shadow:inset 0 0 0 1px #5d5257,inset 2px 2px 0 rgba(255,255,255,.5),0 1px 0 #e6e5ec}
-.tb303hw .hw-nofish{flex:0 1 610px;min-height:187px}
-.tb303hw .hw-fish>b{grid-column:1/-1;font-size:13px;font-weight:500;line-height:14px;color:var(--db303-print,#b3201a)}
-.tb303hw .hw-fish .hw-print,.tb303hw .hw-fish .knob-label{min-height:13px;max-width:none;white-space:nowrap}
-.tb303hw .hw-fish .db303-dial{zoom:.82}
-.tb303hw .hw-fish [role=switch]{min-height:0;padding-top:1px}
-.tb303hw .hw-fish .db303-led{margin-bottom:4px}
-.tb303hw .hw-fish .db303-key{height:26px;margin-bottom:5px}
+.tb303hw [role=tabpanel]{grid-row:2;grid-column:2;display:flex;flex-wrap:wrap;align-items:flex-end;align-content:center;justify-content:center;gap:2px 8px;min-height:0;overflow-y:auto}
+.tb303hw [role=tabpanel] .hw-print,.tb303hw [role=tabpanel] .knob-label{min-height:13px}
+.tb303hw [role=tabpanel] .db303-dial{zoom:.82}
 .tb303hw .hw-keys{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;max-width:250px}
-.tb303hw .hw-key{position:relative;height:auto;min-height:24px;padding:3px 7px 3px 19px;font-size:11px;font-weight:400;transition:none}
+${ROOT} .hw-key{position:relative;height:auto!important;min-height:24px;padding:3px 7px 3px 19px;font-size:11px;font-weight:400;transition:none}
 .tb303hw .hw-key::before{content:"";position:absolute;left:7px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;${SILVER_LAMP_OFF}}
 .tb303hw .hw-key[aria-pressed=true]::before{${SILVER_LAMP_ON}}
-.tb303hw .db303-kb{flex:1 1 auto;display:flex;flex-direction:column;margin-top:9px;margin-bottom:4px}
-.tb303hw [role=tabpanel]{flex:1 1 auto;display:flex;flex-wrap:wrap;align-items:flex-end;align-content:center;justify-content:center;gap:4px 10px;padding:2px 8px;overflow:hidden}
-.tb303hw [role=tabpanel] .hw-print,.tb303hw [role=tabpanel] .knob-label{min-height:13px}
-.tb303hw .hw-hide{display:none!important}
-.tb303hw [data-acid-step-slot]{flex:1 1 auto;display:flex}
-/* The 303 keyboard. A key is a field of the unit: its print, a red lamp, then the chrome key. */
-${KEYS}{flex:1 1 auto;gap:6px;padding:0;border:0;background:none}
-${KEYS} button,${KEYS} button[aria-pressed=true]{position:relative;flex-direction:column;justify-content:flex-start;align-items:center;gap:0;min-width:0;height:auto;padding:4px 1px 0;border-radius:1px;font-size:11px;font-weight:400;line-height:12px;color:#121214;background:none;box-shadow:inset 0 0 0 1px #121214;transform:none;transition:none}
-${KEYS} button::before{content:"";position:absolute;left:50%;bottom:29px;width:8px;height:8px;margin-left:-4px;border-radius:50%;${SILVER_LAMP_OFF}}
-${KEYS} button::after{content:"";position:absolute;left:50%;bottom:5px;width:24px;height:20px;margin-left:-12px;${SILVER_KEY}}
-${KEYS} button[aria-pressed=true]::before{${SILVER_LAMP_ON}}
-${KEYS} button[aria-pressed=true]::after{${SILVER_KEY_DOWN}}
-${KEYS}>div:last-child{flex:1 1 auto;order:1;display:grid;grid-template-columns:150px minmax(0,1fr) repeat(4,76px) 92px;grid-template-rows:1fr 1fr;grid-template-areas:"pitch keys pageback page pageforward rest back" "run keys down up accent slide next";gap:4px;align-items:stretch}
-${KEYS} [data-k]{grid-area:var(--k)}
-${['run', 'pitch', 'down', 'up', 'accent', 'slide', 'rest', 'back', 'next', 'pageback', 'page', 'pageforward'].map((k) => `${KEYS} [data-k=${k}]{--k:${k}}`).join('')}
-${KEYS} [data-k=page]{align-self:center;justify-self:center;font-size:11px;color:var(--db303-print,#121214)}
-${KEYS} [data-k=pageback],${KEYS} [data-k=pageforward]{margin:0}
-${KEYS} :is([data-k=pageback],[data-k=pageforward],[data-k=rest],[data-k=back],[data-k=pitch])::before{display:none}
-${KEYS} :is([data-k=pageback],[data-k=pageforward],[data-k=rest],[data-k=back],[data-k=pitch])::after{width:40px;height:16px;margin-left:-20px}
-${KEYS} [data-k=pitch]::before{display:block;bottom:25px}
-${KEYS} :is([data-k=run],[data-k=next])::after{width:54px;height:21px;margin-left:-27px}
-${KEYS} :is([data-k=run],[data-k=next])::before{bottom:30px}
-${KEYS} [data-k=next]::before{display:none}
-${KEYS} [data-keys]{grid-area:keys;display:grid;grid-template-columns:repeat(16,minmax(0,1fr));grid-template-rows:1fr 1fr;padding:0 1px;background:#121214;gap:0 1px}
-${KEYS} [data-key]{min-width:0;padding:5px 0 0;background:#ececf0;box-shadow:none}
-${KEYS} [data-key][aria-pressed=true]{background:#ececf0;box-shadow:none}
-${WHITE_KEYS.map((key, n) => `${KEYS} [data-key="${key}"]{grid-column:${2 * n + 1}/span 2;grid-row:1/span 2}${KEYS} [data-key="${key}"]::after{height:34px}${KEYS} [data-key="${key}"]::before{bottom:47px}`).join('')}
-${BLACK_KEYS.map(([key, after]) => `${KEYS} [data-key="${key}"],${KEYS} [data-key="${key}"][aria-pressed=true]{grid-column:${2 * after + 2}/span 2;grid-row:1;z-index:1;margin:0 22% 0;color:#f4f4f6;background:#121214}`).join('')}
-/* The 16 step keys: number on a print block, the note printed under it, a lamp that is lit while the step holds a note. */
-${KEYS}>div:first-child{order:2;gap:3px}
-${KEYS}>div:first-child button,${KEYS}>div:first-child button[aria-pressed=true]{height:62px;padding:0}
-${KEYS}>div:first-child button>span:first-child{align-self:stretch;padding:2px 0;font-size:11px;line-height:12px;color:#f4f4f6;background:${SILVER_BLOCK}}
-${KEYS}>div:first-child button[aria-pressed=true]>span:first-child{color:#ff9a4d}
-${KEYS}>div:first-child button>span:nth-child(2){padding-top:1px;font-size:11px;line-height:12px}
-${KEYS}>div:first-child button::before{left:9px;bottom:10px;margin:0}
-${KEYS}>div:first-child button[data-note]::before{${SILVER_LAMP_ON}}
-${KEYS}>div:first-child button[aria-pressed=true]:not([data-note])::before{${SILVER_LAMP_OFF}}
-${KEYS}>div:first-child button::after{left:auto;right:8px;bottom:6px;width:calc(100% - 34px);height:15px;margin:0}
-${KEYS} [data-step-run]{left:5px;right:auto;bottom:6px;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle,#fff 0%,#ffd2c8 25%,rgba(244,85,79,.9) 45%,rgba(244,85,79,0) 70%);z-index:1}
-.tb303hw .hw-tip{display:flex;align-items:center;gap:6px;min-width:0;margin:0 8px;font-size:11px;line-height:14px;color:var(--db303-print,#121214)}
-.tb303hw .hw-tip button{flex:0 0 auto;width:17px;height:14px;padding:0;font-size:11px;line-height:1}
+.tb303hw .hw-tip{flex:1 1 0;display:flex;align-items:center;gap:6px;min-width:0;font-size:11px;line-height:14px;color:${PRINT}}
+${ROOT} .hw-tip button{flex:0 0 auto;width:17px;height:14px!important;padding:0;font-size:11px;line-height:1}
 .tb303hw .hw-tip span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tb303hw .hw-tip span:first-of-type{flex:1 1 auto}
-/* Modded Out: black knob caps with a red line (the red is the silver unit's own lamp red, no measured value exists). */
+/* The step row (AcidStepRow) laid over the unit: each of its keys is the chrome key at the front's place for it, its
+   name is the print on the case, its lamp stands above it. */
+.tb303hw [data-acid-step-slot]{position:absolute;inset:0;pointer-events:none}
+${KEYS}{position:absolute;inset:0;display:block;padding:0;border:0;background:none}
+${ROW}{display:block}
+${ROW} button,${ROW} button[aria-pressed=true]{position:absolute;isolation:isolate;pointer-events:auto;min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:2px;font-size:0;color:transparent;background:none!important;box-shadow:none;transform:none;transition:none}
+${ROW} button::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:2px;${SILVER_KEY}}
+${ROW} button[aria-pressed=true]::after{${SILVER_KEY_DOWN}}
+${ROW} button::before{content:"";position:absolute;left:50%;bottom:calc(100% + 5px);width:8px;height:8px;margin-left:-4px;border-radius:50%;${SILVER_LAMP_OFF}}
+${ROW} button[aria-pressed=true]::before{${SILVER_LAMP_ON}}
+${ROW} :is([data-k=pageback],[data-k=pageforward]){left:8px;width:86px;height:30px!important;font-size:11px;color:#232126}
+${ROW} [data-k=pageforward]{left:${W - 94}px}
+${ROW} :is([data-k=pageback],[data-k=pageforward])::before{display:none}
+${ROW} [data-k=page]{position:absolute;left:8px;width:86px;text-align:center;font-size:11px;color:${PRINT}}
+/* The 16 step keys: number on a print block, the note printed under it, a lamp that is lit while the step holds a note. */
+${STEP}{position:absolute;left:104px;width:${W - 208}px;gap:3px;pointer-events:auto}
+${STEP} button,${STEP} button[aria-pressed=true]{position:relative;flex-direction:column;justify-content:flex-start;align-items:center;gap:0;min-width:0;height:58px!important;padding:0;border-radius:1px;font-size:11px;font-weight:400;line-height:12px;color:#121214;background:none;box-shadow:inset 0 0 0 1px #121214;transform:none;transition:none}
+${STEP} button>span:first-child{align-self:stretch;padding:2px 0;font-size:11px;line-height:12px;color:#f4f4f6;background:${SILVER_BLOCK}}
+${STEP} button[aria-pressed=true]>span:first-child{color:#ff9a4d}
+${STEP} button>span:nth-child(2){padding-top:1px;font-size:11px;line-height:12px;color:${PRINT}}
+${STEP} button::before{content:"";position:absolute;left:9px;bottom:8px;width:8px;height:8px;border-radius:50%;${SILVER_LAMP_OFF}}
+${STEP} button[data-note]::before{${SILVER_LAMP_ON}}
+${STEP} button::after{content:"";position:absolute;right:8px;bottom:5px;width:calc(100% - 34px);height:14px;${SILVER_KEY}}
+${STEP} button[aria-pressed=true]::after{${SILVER_KEY_DOWN}}
+${KEYS} [data-step-run]{left:5px;right:auto;bottom:4px;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle,#fff 0%,#ffd2c8 25%,rgba(244,85,79,.9) 45%,rgba(244,85,79,0) 70%);z-index:1}
+/* Modded Out: black knob caps with a red line and black keys (the red is the silver unit's own lamp red, no measured value exists). */
 .tb303hw[data-knobs=black] .db303-cap-flat{fill:#1b1b1d;stroke-opacity:.25}
 .tb303hw[data-knobs=black] .db303-cap-bevel{fill:#2c2c30}
 .tb303hw[data-knobs=black] .db303-cap-line{stroke:var(--color-accent)}
+${ROOT}[data-knobs=black] :is(${ROW.replace(`${ROOT} `, '')} button::after,.hw-deadkey){background:linear-gradient(#3a3a3e,#17171a);box-shadow:0 0 0 1px #0b0b0d,0 1px 0 1px rgba(255,255,255,.18)}
 `;
 
-/** The 303's own knobs (the lg Knob) get the large drawn knob, every other knob the small one. */
+/** The big knobs of a front (the lg Knob) get the large drawn knob, every other knob the small one. */
 const Face: KnobFace = (props) => (props.px >= 72 ? <Db303KnobFaceLarge {...props} /> : <Db303KnobFace {...props} />);
 
 /** The tab words of the DB303 panel outside the Silver themes (db303SilverTabWords.test.tsx). */
@@ -221,6 +282,7 @@ const TABS: ReadonlyArray<{ id: TB303Tab; label: string }> = [
   { id: 'osc', label: 'OSC' }, { id: 'mojo', label: 'MOJO' }, { id: 'lfo', label: 'LFO' }, { id: 'devilfish', label: 'DEVILFISH' }, { id: 'fx', label: 'FX' },
 ];
 
+/** A control of the service bar or the strip, as the silver parts draw it. */
 const Control: React.FC<{ control: DB303PhoneControl; off: DB303Panel['off']; size?: 'sm' | 'md' | 'lg'; window?: boolean }> = ({ control: c, off, size = 'md', window }) => {
   const disabled = c.kind === 'select' && c.never ? false : off(c.key);
   switch (c.kind) {
@@ -265,6 +327,100 @@ const Control: React.FC<{ control: DB303PhoneControl; off: DB303Panel['off']; si
   }
 };
 
+/**
+ * The small toggle switch of the Devil Fish and the Modded Out unit. With `options` it has one position per option
+ * (their names printed beside it, each picks its position); without, it is an on / off switch, up = on.
+ * A press on the lever steps to the next position.
+ */
+const Lever: React.FC<{ label: string; print: string; options?: readonly string[]; index: number; onPick: (index: number) => void; left?: boolean }> = ({ label, print, options, index, onPick, left }) => {
+  const count = options?.length ?? 2;
+  const next = (): void => onPick((index + 1) % count);
+  const tip = -13 + (26 * index) / (count - 1);
+  return (
+    <div className="hw-toggle" role={options ? 'radiogroup' : 'switch'} aria-checked={options ? undefined : index === 0} aria-label={label} tabIndex={0} onClick={options ? undefined : next}
+      onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); next(); } }}>
+      <span className="hw-name">{print}</span>
+      <svg width={22} height={40} viewBox="-11 -20 22 40" onClick={options ? next : undefined}>
+        <circle r={9} fill="url(#db303-cap)" stroke="#77787a" strokeWidth={0.5} />
+        <circle r={5.5} fill="#161618" />
+        <line y2={tip} stroke="#55565b" strokeWidth={6.5} strokeLinecap="round" />
+        <line y2={tip} stroke="#dedee1" strokeWidth={5} strokeLinecap="round" />
+        <circle cy={tip} r={3.4} fill="#f4f4f6" stroke="#8d8d93" strokeWidth={0.5} />
+      </svg>
+      {options && (
+        <div className={`hw-words ${left ? 'hw-left' : ''}`} data-many={options.length > 3 ? '' : undefined}>
+          {options.map((o, i) => <span key={o} role="radio" aria-checked={i === index} aria-label={o} onClick={() => onPick(i)}>{o}</span>)}
+        </div>
+      )}
+    </div>
+  );
+};
+
+/** Words of a print on lines of at most `max` letters. */
+const wrap = (text: string, max: number): string[] => text.split(' ').reduce<string[]>((rows, word) => {
+  const last = rows[rows.length - 1];
+  if (last !== undefined && `${last} ${word}`.length <= max) rows[rows.length - 1] = `${last} ${word}`;
+  else rows.push(word);
+  return rows;
+}, []);
+
+/** Print on the case, centred on x, y. */
+const Print: React.FC<{ text: string; x: number; y: number; size?: number; fill?: string; max?: number }> = ({ text, x, y, size = 10, fill = PRINT, max = 99 }) => {
+  const rows = wrap(text, max);
+  return (
+    <text x={x} y={y - ((rows.length - 1) * size * 1.1) / 2 + size * 0.36} textAnchor="middle" style={{ fill, fontSize: size }}>
+      {rows.map((row, i) => <tspan key={i} x={x} dy={i ? size * 1.1 : 0}>{row}</tspan>)}
+    </text>
+  );
+};
+
+/** Everything on a front that is print or a part without a function: blocks, strips, lines, the key bed, jacks, lamps, names. */
+const FrontArt: React.FC<{ front: TB303Front; h: number; colours: TB303CaseColours; model: string }> = ({ front, h, colours, model }) => {
+  const [bedX0, bedY0, bedX1, bedY1] = front.keyBed;
+  const notes = Object.entries(front.keys).filter(([k]) => /^\d+$/.test(k)) as Array<[string, FrontKey]>;
+  const lower = notes.filter(([, key]) => key[1] > front.darkKeyEnd).map(([, key]) => key[0]).sort((a, b) => a - b);
+  const [markX, markY, markD] = front.mark;
+  return (
+    <svg width={W} height={h} viewBox={`0 0 ${W} ${h}`}>
+      {front.lightKeys && <rect x={bedX0 * W} y={bedY0 * h} width={(bedX1 - bedX0) * W} height={(bedY1 - bedY0) * h} fill="#ececf0" />}
+      {lower.slice(1).map((x, i) => <line key={x} x1={((x + lower[i]) / 2) * W} x2={((x + lower[i]) / 2) * W} y1={bedY0 * h} y2={bedY1 * h} stroke={front.lightKeys ? '#121214' : PRINT} strokeWidth={1} />)}
+      <rect x={bedX0 * W} y={bedY0 * h} width={(bedX1 - bedX0) * W} height={(bedY1 - bedY0) * h} fill="none" stroke={front.lightKeys ? '#121214' : PRINT} strokeWidth={1} />
+      {notes.filter(([, key]) => key[1] <= front.darkKeyEnd).map(([k, [x]]) => <rect key={k} x={(x - 0.0185) * W} y={bedY0 * h} width={0.037 * W} height={(front.darkKeyEnd - bedY0) * h} fill={SILVER_BLOCK} />)}
+      {front.blocks.map(([x0, y0, x1, y1], i) => <rect key={i} x={x0 * W} y={y0 * h} width={(x1 - x0) * W} height={(y1 - y0) * h} fill={SILVER_BLOCK} />)}
+      {front.strips.map(([text, x0, x1, y0, y1]) => (
+        <g key={`${text}${x0}`}>
+          <rect x={x0 * W} y={y0 * h} width={(x1 - x0) * W} height={(y1 - y0) * h} fill={SILVER_BLOCK} />
+          <Print text={text} x={((x0 + x1) / 2) * W} y={((y0 + y1) / 2) * h} size={11} fill={LIGHT} />
+        </g>
+      ))}
+      {front.lines.map(([x0, y0, x1, y1], i) => <line key={i} x1={x0 * W} y1={y0 * h} x2={x1 * W} y2={y1 * h} strokeWidth={1} strokeOpacity={0.75} style={{ stroke: PRINT }} />)}
+      {front.print.map(([text, x, y, size, ink]) => <Print key={`${text}${x}${y}`} text={text} x={x * W} y={y * h} size={size} fill={ink === 'i' ? LIGHT : ink === 'r' ? '#b3201a' : PRINT} />)}
+      {Object.entries(front.keys).map(([k, [x, , printY, flags = '']]) => <Print key={k} text={KEY_PRINT[k] ?? NOTE_NAMES[Number(k)]} x={x * W} y={printY * h} fill={flags.includes('i') ? LIGHT : PRINT} />)}
+      {front.jacks.map(([x, y, name]) => (
+        <g key={name}>
+          {y > 0 ? <Jack cx={x * W} cy={y * h} label={name} /> : <path d={`M${x * W} ${front.jackPrint * h - 20}v-11m-3.5 4l3.5 -4l3.5 4`} fill="none" strokeWidth={1.2} style={{ stroke: PRINT }} />}
+          <Print text={name} x={x * W} y={front.jackPrint * h} max={9} />
+        </g>
+      ))}
+      {front.leds.map(([x, y]) => <Led key={`${x}${y}`} cx={x * W} cy={y * h} r={4} color="#f4554f" />)}
+      {front.buttons.map(([x, y, print]) => (
+        <g key={print}>
+          <circle cx={x * W} cy={y * h} r={11} fill="#c2271f" stroke="#7a1a16" />
+          <circle cx={x * W - 3} cy={y * h - 3} r={4} fill="#fff" opacity={0.22} />
+          <Print text={print} x={x * W} y={y * h + 21} />
+        </g>
+      ))}
+      <Print text="DEViLBOX" x={front.name[0] * W} y={front.name[1] * h} size={front.name[2]} />
+      <Print text={model} x={front.model[0] * W} y={front.model[1] * h} size={front.model[2]} />
+      {colours.smiley ? <Smiley x={markX * W} y={markY * h} size={markD * W} /> : front.face && <ModdedOutFace x={markX * W} y={markY * h} size={markD * W} />}
+    </svg>
+  );
+};
+
+const boxStyle = ([x0, y0, x1, y1]: readonly [number, number, number, number], h: number): React.CSSProperties => ({ left: x0 * W, top: y0 * h, width: (x1 - x0) * W, height: (y1 - y0) * h });
+const CLASSIC = new Set(['Tone', 'Cutoff', 'Resonance', 'Envelope Modulation', 'Decay', 'Accent', 'Level']);
+const idle = (): void => {};
+
 export interface TB303DevilFishPanelProps extends DB303PanelProps {
   /** the case colour; silver when left out */
   colours?: TB303CaseColours;
@@ -276,111 +432,134 @@ export const TB303DevilFishPanel: React.FC<TB303DevilFishPanelProps> = memo(({ c
   const { title, instrumentId, headerActions, isBuzz3o3 = false } = props;
   const { tip, cycleTip } = useDB303QuickTip();
   const controls = db303PhoneControls(p, props);
-  // The key section shows the unit's keyboard until a mode key asks for its page of controls.
-  const [keyboard, setKeyboard] = useState(true);
   const bpm = useTransportStore((state) => state.bpm);
   const setBPM = useTransportStore((state) => state.setBPM);
 
-  // Controls the real unit has stand on the case; a page keeps the rest of its section.
+  /** A control of a real unit, by its label (the waveform control is the first of its section whatever it is called). */
+  const find = (label: string): DB303PhoneControl | undefined => {
+    if (label === 'Waveform') return controls.osc[0];
+    if (label === 'Overdrive Amount') return isBuzz3o3 ? undefined : controls.fx.find((c) => c.label === label);
+    return controls[CLASSIC.has(label) ? 'classic' : label === 'Sub Oscillator' ? 'osc' : 'devilfish'].find((c) => c.label === label);
+  };
+  // The front follows the controls the model has (the Model select in the service bar is the one switch).
+  const front = tb303FrontFor((label) => !!find(label), colours === TB303_SILVER_CASE ? 'silver' : 'painted');
+  const h = Math.round(W / front.ratio);
+  const band = front.lines[0][1];
+  const [frameX0, frameY0, frameX1, frameY1] = front.keyFrame;
+  const strips = new Set(front.strips.map(([text]) => text));
+
+  // Controls the front has stand at their measured places; the strip keeps the rest of each section.
   const onCase = new Set<DB303PhoneControl>();
-  const find = (section: keyof typeof controls, label: string): DB303PhoneControl | undefined => controls[section].find((c) => c.label === label);
-  const place = (c: DB303PhoneControl | undefined, size?: 'sm' | 'md' | 'lg'): React.ReactNode => {
+  const placed = Object.entries(front.controls).map(([label, [x, y, kind, print = label, below]]) => {
+    const zoom = kind === 'big' ? front.big : kind === 'knob' ? front.knob : 1;
+    const at = { key: label, className: `hw-at hw-${kind}${below ? ' hw-below' : ''}${strips.has(print) ? ' hw-nolabel' : ''}`, style: { left: x * W, top: y * h, '--z': zoom } as React.CSSProperties };
+    if (label === 'Tempo') {
+      return <div {...at}><Knob value={bpm} min={32} max={255} step={1} defaultValue={125} onChange={setBPM} label="Tempo" size="lg" formatValue={(v) => `${Math.round(v)} BPM`} /></div>;
+    }
+    const c = find(label);
     if (!c) return null;
     onCase.add(c);
-    return <Control key={c.label} control={c} off={p.off} size={size} />;
-  };
-  // Top band: the plate with the display windows, the six knobs of the 303, the wide range switches and the scope.
-  const topBand = (
-    <div className="db303-top hw-row hw-main" data-section="knobs">
-      <div className="hw-head" data-section="header">
-        <div>
-          <div className="db303-plate">{colours.smiley ? <Smiley /> : <span><Zap size={17} aria-hidden /></span>}<span>{title ?? ((p.config.engineType ?? 'db303') === 'jc303' ? 'JC-303' : 'DB-303')}</span></div>
-          {headerActions}
+    const off = p.off(c.key) ? ' hw-off' : '';
+    if (c.kind === 'knob' && kind !== 'lever') {
+      const knob = <Knob disabled={p.off(c.key)} paramKey={c.param} value={c.value} min={c.min} max={c.max} step={c.step} defaultValue={c.def} bipolar={c.bipolar}
+        onChange={c.set} label={print} size={kind === 'big' ? 'lg' : 'md'} tone={c.key ? tb303KnobTone(c.key) : undefined} formatValue={c.fmt} />;
+      return <div {...at}>{kind === 'slide' ? <KnobFaceContext.Provider value={Db303SlideFace}>{knob}</KnobFaceContext.Provider> : knob}</div>;
+    }
+    if (c.kind === 'toggle') {
+      return <div {...at} className={at.className + off}><Lever label={c.label} print={print} index={c.value ? 0 : 1} onPick={(i) => c.set(i === 0)} /></div>;
+    }
+    const flat = c.kind === 'select' ? c.options.flatMap((o) => ('options' in o ? [] : [o])) : [];
+    if (c.kind === 'select' && flat.length === c.options.length) {
+      return (
+        <div {...at} className={at.className + off}>
+          <Lever label={c.label} print={print} options={flat.map((o) => o.label)} index={Math.max(0, flat.findIndex((o) => o.value === c.value))} onPick={(i) => c.set(flat[i].value)} left={x > 0.9} />
         </div>
-        <div>
-          {controls.header.map((c) => <Control key={c.label} control={c} off={p.off} window />)}
-          {!fixed && <Control off={p.off} window control={{ kind: 'select', label: 'Case', value: p.config.panelCase ?? 'silver', options: CASE_OPTIONS, set: (v) => props.onChange({ panelCase: v }), never: true }} />}
-        </div>
-      </div>
-      {['Tone', 'Cutoff', 'Resonance', 'Envelope Modulation', 'Decay', 'Accent'].map((label) => place(find('classic', label), 'lg'))}
-      <div className="hw-out">
-        {place(find('classic', 'Wide Cutoff'))}{place(find('classic', 'Wide Envelope Modulation'))}
-        <div className="db303-scope">
-          {instrumentId !== undefined && <><DB303Scope config={p.config} instrumentId={instrumentId} /><DB303DiagnosticsOverlay instrumentId={instrumentId} /></>}
-        </div>
-      </div>
-    </div>
-  );
-  // The Devil Fish plate is on the unit only when the chosen model has one of its controls (the Model select in the
-  // header is the one switch). Without it the band is plain case of the same size, so no other control moves.
-  const fish = [
-    !isBuzz3o3 && place(find('fx', 'Overdrive Amount'), 'sm'),
-    ...['Normal Decay', 'Accent Decay', 'Filter Tracking', 'Soft Attack'].map((label) => place(find('devilfish', label), 'sm')),
-    place(find('devilfish', 'Muffler')),
-    place(find('devilfish', 'Slide'), 'sm'),
-    place(find('devilfish', 'Speed')), place(find('devilfish', 'Accent Sweep')), place(find('devilfish', 'High Resonance')),
-    place(find('devilfish', 'Filter FM'), 'sm'),
-    place(find('osc', 'Sub Oscillator'), 'sm'),
-  ];
-  const plate = fish.some(Boolean)
-    ? <div className="hw-fish" data-section="devilfish-plate"><b>Devil Fish</b>{fish}</div>
-    : <div className="hw-nofish" aria-hidden />;
-  const waveform = place(controls.osc[0], 'md');
-  const level = place(find('classic', 'Level'), 'lg');
-  // A mode key exists for a page that has a control left on this model, once the case has taken its own.
+      );
+    }
+    return <div {...at}><Control control={c} off={p.off} /></div>;
+  });
+
+  // The strip: what is left of the 303's own section, and one page per section that has a control left on this model.
+  const loose = controls.classic.filter((c) => !onCase.has(c));
   const { tabs, tab } = db303Tabs(TABS.filter((t) => !(isBuzz3o3 && (t.id === 'lfo' || t.id === 'fx'))), controls, p.effectiveTab, onCase);
-  const page = tab && !keyboard ? controls[tab].filter((c) => !onCase.has(c)) : undefined;
-  // Middle band, as on the unit: Tempo, the mode keys in the place of the two selectors, the Devil Fish plate, Level.
-  const middleBand = (
-    <div className="db303-mid hw-row" data-section="switches">
-      <div className="hw-main"><Knob value={bpm} min={32} max={255} step={1} defaultValue={125} onChange={setBPM} label="Tempo" size="lg" formatValue={(v) => `${Math.round(v)} BPM`} /></div>
-      <div className="hw-slide"><KnobFaceContext.Provider value={Db303SlideFace}>{waveform}</KnobFaceContext.Provider></div>
-      <div className="hw-field">
-        <span className="hw-print">Mode</span>
-        <div className="hw-modes">
-          <Button variant="default" size="sm" data-on={!page} onClick={() => setKeyboard(true)}>KEYBOARD</Button>
-          <div role="tablist" className="contents">
-            {tabs.map((t) => (
-              <Button key={t.id} role="tab" variant="default" size="sm" aria-selected={!!page && tab === t.id} onClick={() => { p.setActiveTab(t.id); setKeyboard(false); }}>
-                {t.label}
-                {t.id === 'lfo' && <span className="hw-on" data-on={p.config.lfo?.enabled || false} />}
-                {t.id === 'fx' && <span className="hw-on" data-on={!!(p.config.chorus?.mode || p.config.delay?.mix)} />}
-              </Button>
-            ))}
-          </div>
-        </div>
-      </div>
-      {plate}
-      <div className="hw-main">{level}</div>
-    </div>
-  );
+  const page = tab ? controls[tab].filter((c) => !onCase.has(c)) : [];
+  const strip = loose.length > 0 || tabs.length > 0;
+  const model = title ?? ((p.config.engineType ?? 'db303') === 'jc303' ? 'JC-303' : 'DB-303');
 
   return (
     <KnobFaceContext.Provider value={Face}>
-      <div className="db303-editor db303s tb303hw" data-tb303-hardware data-knobs={colours.blackKnobs ? 'black' : undefined} style={caseVars(colours)}>
-        <Db303SilverDefs />
-        <style>{CSS}</style>
-        <div className="db303-case">
-          {topBand}
-          {middleBand}
-          {/* Key section: the unit's keyboard, or the page of the chosen mode key (number for a MIDI controller in its name) */}
-          <div className="db303-kb">
-            {page && (
-              <div role="tabpanel" data-section={tab} aria-label={`Page ${tabs.findIndex((t) => t.id === tab) + 1} of ${tabs.length}`}>
-                {page.map((c) => <Control key={c.label} control={c} off={p.off} size={page.length <= 6 ? 'md' : 'sm'} />)}
+      <PanelFill width={TB303_HARDWARE_WIDTH} height={BAR + h + STEPS + (strip ? STRIP : 0) + 9}>
+        <div className="db303-editor db303s tb303hw" data-tb303-hardware data-front={front.id} data-knobs={colours.blackKnobs ? 'black' : undefined} style={caseVars(colours)}>
+          <Db303SilverDefs />
+          <style>{CSS}</style>
+          <style>{keyCss(front, h)}</style>
+          {/* Service bar: not on a real unit. */}
+          <div className="hw-bar db303-top" data-section="header">
+            {headerActions}
+            {controls.header.map((c) => <Control key={c.label} control={c} off={p.off} window />)}
+            {!fixed && <Control off={p.off} window control={{ kind: 'select', label: 'Case', value: p.config.panelCase ?? 'silver', options: CASE_OPTIONS, set: (v) => props.onChange({ panelCase: v }), never: true }} />}
+            <div className="hw-tip">
+              <Lightbulb size={12} className="flex-shrink-0" aria-hidden />
+              <button type="button" aria-label="Previous tip" onClick={() => cycleTip(-1)}>&lsaquo;</button>
+              <span title={tip}>{tip}</span>
+              <button type="button" aria-label="Next tip" onClick={() => cycleTip(1)}>&rsaquo;</button>
+              <span className="font-mono flex-shrink-0">V{CURRENT_VERSION}</span>
+            </div>
+            <div className="db303-scope">
+              {instrumentId !== undefined && <><DB303Scope config={p.config} instrumentId={instrumentId} /><DB303DiagnosticsOverlay instrumentId={instrumentId} /></>}
+            </div>
+          </div>
+          <div className="hw-stack" data-drawn-picture>
+            <div className="db303-case hw-unit" data-section="knobs" style={{ height: h }}>
+              <div className="db303-top" style={{ top: 0, height: band * h }} />
+              {frameY0 - band > 0.05 && <div className="db303-mid" style={{ top: band * h, height: (frameY0 - band) * h - 6 }} />}
+              <div className="db303-kb" style={{ left: frameX0 * W, right: 'auto', top: frameY0 * h, width: (frameX1 - frameX0) * W, height: (frameY1 - frameY0) * h }} />
+              {front.plate && <div data-section="devilfish-plate" aria-hidden className={front.plateDrawn ? 'hw-plate' : undefined} style={boxStyle(front.plateDrawn?.[0] ?? front.plate, h)} />}
+              {front.plateDrawn?.slice(1).map((box, i) => <div key={i} aria-hidden className="hw-plate" style={boxStyle(box, h)} />)}
+              <FrontArt front={front} h={h} colours={colours} model={model} />
+              {front.selectors.map(([x, y], i) => (
+                <div key={i} className="hw-sel" inert style={{ left: x * W - 33, top: y * h - 33 }}><Db303Selector label={i ? 'Mode' : 'Track'} options={i ? MODES : TRACKS} /></div>
+              ))}
+              {front.deadKnobs.map(([x, y, print]) => (
+                <div key={print} className="hw-at hw-knob" inert style={{ left: x * W, top: y * h, '--z': front.knob } as React.CSSProperties}><Knob value={0.5} min={0} max={1} onChange={idle} label={print} hideValue /></div>
+              ))}
+              {front.deadKeys.map(([x, y, , flags = '']) => {
+                if (flags.includes('h')) return <div key={`${x}${y}`} className="hw-hslide" style={{ left: x * W - 22, top: y * h - 8 }} />;
+                const [kw, kh] = keySize(flags, h);
+                return <div key={`${x}${y}`} className="hw-deadkey" data-lamp={flags.includes('l') ? '' : undefined} style={{ left: x * W - kw / 2, top: y * h - kh / 2, width: kw, height: kh }} />;
+              })}
+              {placed}
+            </div>
+            {/* The 16 step keys stand under the unit: no real unit has them. The row's other keys are the unit's own. */}
+            <div className="db303-kb hw-steps" />
+            <AcidStepSlot />
+          </div>
+          {strip && (
+            <div className="hw-mods db303-kb" data-section="mods">
+              <b>Modifications that are on no real unit</b>
+              <div className="hw-side">
+                {loose.length > 0 && <div className="hw-loose">{loose.map((c) => <Control key={c.label} control={c} off={p.off} />)}</div>}
+                <div className="hw-modes">
+                  <div role="tablist" className="contents">
+                    {tabs.map((t) => (
+                      <Button key={t.id} role="tab" variant="default" size="sm" aria-selected={tab === t.id} onClick={() => p.setActiveTab(t.id)}>
+                        {t.label}
+                        {t.id === 'lfo' && <span className="hw-on" data-on={p.config.lfo?.enabled || false} />}
+                        {t.id === 'fx' && <span className="hw-on" data-on={!!(p.config.chorus?.mode || p.config.delay?.mix)} />}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
               </div>
-            )}
-            <AcidStepSlot className={page ? 'hw-hide' : undefined} />
-          </div>
-          <div className="hw-tip">
-            <Lightbulb size={12} className="flex-shrink-0" aria-hidden />
-            <button type="button" aria-label="Previous tip" onClick={() => cycleTip(-1)}>&lsaquo;</button>
-            <span title={tip}>{tip}</span>
-            <button type="button" aria-label="Next tip" onClick={() => cycleTip(1)}>&rsaquo;</button>
-            <span className="font-mono flex-shrink-0">V{CURRENT_VERSION}</span>
-          </div>
+              {tab && (
+                <div role="tabpanel" data-section={tab} aria-label={`Page ${tabs.findIndex((t) => t.id === tab) + 1} of ${tabs.length}`}>
+                  {page.map((c) => <Control key={c.label} control={c} off={p.off} size="sm" />)}
+                </div>
+              )}
+            </div>
+          )}
         </div>
-      </div>
+      </PanelFill>
     </KnobFaceContext.Provider>
   );
 });

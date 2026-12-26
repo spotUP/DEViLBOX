@@ -10,7 +10,7 @@ import { usePhonePortrait } from '@hooks/useBreakpoint';
 import { PanelFill } from '../hardware/PanelFill';
 import { JC303StyledKnobPanel } from './JC303StyledKnobPanel';
 import { DB303PhonePanel } from './DB303PhonePanel';
-import { TB303DevilFishPanel, TB303_HARDWARE_WIDTH, TB303_HARDWARE_HEIGHT } from '../hardware/TB303DevilFishPanel';
+import { TB303DevilFishPanel } from '../hardware/TB303DevilFishPanel';
 import { useThemeStore } from '@stores/useThemeStore';
 import { SILVER_THEME_ID } from '@components/mobile-mock/mobileMockFlag';
 import type { DB303PanelProps } from './useDB303Panel';
@@ -20,5 +20,6 @@ export const DB303ResponsivePanel: React.FC<DB303PanelProps> = (props) => {
   const phone = usePhonePortrait();
   if (phone) return <DB303PhonePanel {...props} />;
   if (silver) return <PanelFill width={775} height={560}><JC303StyledKnobPanel {...props} /></PanelFill>;
-  return <PanelFill width={TB303_HARDWARE_WIDTH} height={TB303_HARDWARE_HEIGHT}><TB303DevilFishPanel {...props} /></PanelFill>;
+  // The drawn unit sizes itself: its height follows the front of the chosen model.
+  return <TB303DevilFishPanel {...props} />;
 };
