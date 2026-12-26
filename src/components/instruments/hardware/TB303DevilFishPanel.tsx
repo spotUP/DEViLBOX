@@ -398,7 +398,7 @@ const FrontArt: React.FC<{ front: TB303Front; h: number; colours: TB303CaseColou
       {Object.entries(front.keys).map(([k, [x, , printY, flags = '']]) => <Print key={k} text={KEY_PRINT[k] ?? NOTE_NAMES[Number(k)]} x={x * W} y={printY * h} fill={flags.includes('i') ? LIGHT : PRINT} />)}
       {front.jacks.map(([x, y, name]) => (
         <g key={name}>
-          {y > 0 ? <Jack cx={x * W} cy={y * h} label={name} /> : <path d={`M${x * W} ${front.jackPrint * h - 20}v-11m-3.5 4l3.5 -4l3.5 4`} fill="none" strokeWidth={1.2} style={{ stroke: PRINT }} />}
+          {y > 0 ? <Jack cx={x * W} cy={y * h} label={name} patched={false} /> : <path d={`M${x * W} ${front.jackPrint * h - 20}v-11m-3.5 4l3.5 -4l3.5 4`} fill="none" strokeWidth={1.2} style={{ stroke: PRINT }} />}
           <Print text={name} x={x * W} y={front.jackPrint * h} max={9} />
         </g>
       ))}
