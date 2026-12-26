@@ -70,6 +70,8 @@ describe('the fixed top bar', () => {
     const tabs = el.querySelector('[data-song-tabs]');
     expect(tabs === null).toBe(view === 'dj' || view === 'vj');
     if (tabs) expect(tabs.firstElementChild!.contains(menu)).toBe(true);
+    // Song tabs, Menu and + share one height (owner 2026-12-26).
+    if (tabs) for (const b of tabs.querySelectorAll<HTMLElement>('button')) expect(b.className.split(/\s+/), b.title || b.textContent || '').toContain('h-7');
     expect(menu.textContent).toContain('Menu');
     expect(menu.querySelector('svg.lucide-menu')).not.toBeNull();
     const views = [...left.querySelectorAll<HTMLElement>('[data-view-switcher] button')];

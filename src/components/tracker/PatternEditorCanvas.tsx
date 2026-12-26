@@ -7,6 +7,7 @@
 
 import { SONG_LANE_PATTERN_ID } from '@/types/automation';
 import { mixBlockWidth, mixColumnWidth, shownMixColumns, type MixColumn } from '@/lib/tracker/mixColumns';
+import { Button } from '@components/ui/Button';
 import React, { useRef, useEffect, useLayoutEffect, useCallback, useState, useMemo } from 'react';
 import { patternEdgeFadeStyle } from './patternEdgeFade';
 import { edgeFade } from '@stores/themeMode';
@@ -126,17 +127,28 @@ const SourcePatternLabel: React.FC<{ pane?: PaneIndex; channel: number; prefix: 
   return <span className="font-mono text-[10px] text-text-muted flex-shrink-0">{prefix}{String(source).padStart(digits, '0')}</span>;
 };
 
+/**
+ * The only channel colour in a header: one short bar at its left edge, the same size on every channel, plus the
+ * active channel's underline in the theme accent. Own elements, not inline box-shadows or a tinted background:
+ * those replaced the look's own header frame on some channels and left others plain (owner 2026-12-26).
+ */
+const ChannelHeaderMarks: React.FC<{ color?: string; active: boolean }> = ({ color, active }) => (
+  <>
+    <span data-channel-mark className="absolute left-px top-1 bottom-1 w-0.5 pointer-events-none" style={{ backgroundColor: color ?? 'var(--color-border-light)' }} />
+    {active && <span className="absolute left-0 right-0 bottom-0 h-0.5 bg-accent-primary pointer-events-none" />}
+  </>
+);
+
 const CollapsedChannelHeader: React.FC<{
   index: number;
-  color?: string | null;
   muted: boolean;
   solo: boolean;
   onMute: () => void;
   onSolo: () => void;
   onExpand: () => void;
-}> = ({ index, color, muted, solo, onMute, onSolo, onExpand }) => (
+}> = ({ index, muted, solo, onMute, onSolo, onExpand }) => (
   <div className="flex items-center justify-between w-full gap-0.5">
-    <span className="font-bold font-mono text-[9px] flex-shrink-0 opacity-80" style={{ color: color || 'var(--color-accent)' }}>
+    <span className="font-mono text-[9px] flex-shrink-0 text-text-secondary">
       {(index + 1).toString().padStart(2, '0')}
     </span>
     <div className="flex items-center gap-0.5 flex-shrink-0">
@@ -523,7 +535,6 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
 
   const trackerVisualBg = useSettingsStore(s => s.trackerVisualBg);
-  const channelColorBlend = useSettingsStore(s => s.channelColorBlend);
   const storeGridBg = useThemeStore(s => s.getCurrentTheme().colors.trackerRowEven);
   const storeChromeBg = useThemeStore(s => s.getCurrentTheme().colors.bg);
   const fadeBg = webglUnsupported ? { grid: storeGridBg, chrome: storeChromeBg } : drawnGridBg;
@@ -536,8 +547,6 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   );
   // FT2 frames the pattern view in red while record (edit) mode is active.
   const recordMode = useEditorStore(s => s.recordMode);
-  // Convert blend % (0-100) to 2-digit hex alpha for CSS color suffix
-  const blendHex = Math.round(channelColorBlend * 2.55).toString(16).padStart(2, '0');
   const showChannelNames = useUIStore(s => s.showChannelNames);
   // The startup jingle's lips have no automation lanes: the width goes to larger text (owner 2026-10-18).
   const jingleActive = useUIStore(s => s.jingleActive);
@@ -585,6 +594,11 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     ? focusChannelStored - formatChannelOffset : null;
   const songHasGlobalLane = useAutomationStore(s => s.curves.some(c => c.channelIndex === -1 && c.patternId !== SONG_LANE_PATTERN_ID));
   const globalLaneVisible = globalLaneAllowed && songHasGlobalLane;
+  // Head of the row-number column. The column is only as wide as the row numbers: the label and the "+" together
+  // were wider, so the "+" lay over the first channel and the label was cut. One of the two, never both.
+  const gutterHead = globalLaneAllowed && !globalLaneVisible
+    ? <AutomationParameterPicker inline channelIndex={-1} patternId={pattern?.id} buttonTitle="Add global automation lane" />
+    : rowLabel;
 
   // Channel Metrics: calculate numChannels, offsets, and widths once per pattern/theme change
   const fitChannels = useSettingsStore(s => s.fitAllChannelsTracker) && !mobileCanvas;
@@ -1666,7 +1680,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const instrumentColors = useInstrumentColorTable();
   // THE channel colour: its own, else its role's (Settings > Channel Role Colors). Header, grid tint and VU meters.
   const channelRoleColorsOn = useSettingsStore(s => s.channelRoleColors);
-  const { colorOf: channelColorOf, accentOf: channelAccentOf, labelOf: channelLabelColorOf } = useChannelColorOf();
+  const { colorOf: channelColorOf, accentOf: channelAccentOf } = useChannelColorOf();
   const roleColors = channelRoleColorsOn ? pattern?.channels.map((_, i) => channelColorOf(i)) : undefined;
   const roleColorsRef = useRef(roleColors);
   roleColorsRef.current = roleColors;
@@ -3673,13 +3687,10 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
               {/* Row 1: channel headers — full controls for pattern channels, label-only for synthetic */}
               <div className="flex h-[28px]">
                 <div
-                  className="flex-shrink-0 border-r border-dark-border flex items-center justify-center gap-0.5 text-text-muted text-xs font-medium"
+                  className="flex-shrink-0 overflow-hidden border-r border-dark-border flex items-center justify-center text-text-muted text-xs font-medium"
                   style={{ width: lnwPx }}
                 >
-                  {rowLabel}
-                  {globalLaneAllowed && !globalLaneVisible && (
-                    <AutomationParameterPicker inline channelIndex={-1} patternId={pattern?.id} buttonTitle="Add global automation lane" />
-                  )}
+                  {gutterHead}
                 </div>
                 <div
                   ref={headerScrollRef}
@@ -3701,12 +3712,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                       if (channelWidth <= 0) return null; // hidden (FormatChannel.hidden)
                       const isActive = idx === activeChannelIndex;
                       const chColor = channel ? channelColorOf(idx, channel.color) : undefined;
-                      const accentColor = chColor || 'var(--color-accent)';
-                      // Stack box-shadows: left stripe (existing) + bottom border when active
-                      const shadowParts: string[] = [];
                       const stripe = chColor ?? instrumentColors[channel?.instrumentId ?? -1]?.[0]; // own (or role) colour, else its instrument's
-                      if (stripe) shadowParts.push(`inset 2px 0 0 ${stripe}`);
-                      if (isActive && channel) shadowParts.push(`inset 0 -3px 0 ${accentColor}`);
 
                       return (
                         <div
@@ -3717,12 +3723,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                             border-r border-dark-border transition-colors relative
                             ${channel?.muted ? 'opacity-50' : ''}
                             ${channel?.solo ? 'bg-accent-primary/10' : ''}`}
-                          style={{
-                            width: channelWidth,
-                            backgroundColor: chColor ? `${chColor}${blendHex}` : undefined,
-                            boxShadow: shadowParts.length > 0 ? shadowParts.join(', ') : undefined,
-                          }}
+                          style={{ width: channelWidth }}
                         >
+                          <ChannelHeaderMarks color={stripe} active={isActive && !!channel} />
                           {/* Pattern channel: full controls */}
                           {channel && !isCollapsed && (() => {
                             const ROLE_CYCLE = [null, ...DUB_ROLE_OPTIONS.map(o => o.value)];
@@ -3743,8 +3746,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                             <>
                               <div className="flex items-center gap-1.5 overflow-hidden flex-1 min-w-0">
                                 <span
-                                  className="font-bold font-mono text-[11px] flex-shrink-0 opacity-80"
-                                  style={{ color: channelLabelColorOf(idx, channel.color) || channel.color || 'var(--color-accent)' }}
+                                  className="font-mono text-[11px] flex-shrink-0 text-text-secondary"
                                 >
                                   {(idx + 1).toString().padStart(2, '0')}
                                 </span>
@@ -3794,7 +3796,6 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                           {channel && isCollapsed && (
                             <CollapsedChannelHeader
                               index={idx}
-                              color={channel.color}
                               muted={channel.muted}
                               solo={channel.solo}
                               onMute={() => toggleChannelMute(idx)}
@@ -3862,12 +3863,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             <div className="flex-shrink-0 bg-dark-bgTertiary border-dark-border z-20 relative h-[28px]">
               <div className="flex h-full">
               {/* Row number column header */}
-              <div className="flex-shrink-0 px-2 text-text-muted text-xs font-medium text-center border-r border-dark-border flex items-center justify-center gap-0.5"
+              <div className="flex-shrink-0 overflow-hidden text-text-muted text-xs font-medium text-center border-r border-dark-border flex items-center justify-center"
                    style={{ width: lnwPx }}>
-                {rowLabel}
-                {globalLaneAllowed && !globalLaneVisible && (
-                  <AutomationParameterPicker inline channelIndex={-1} patternId={pattern?.id} buttonTitle="Add global automation lane" />
-                )}
+                {gutterHead}
               </div>
 
               {/* Scrollable channel headers */}
@@ -3893,12 +3891,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                     const isCollapsed = channel.collapsed;
                     const isActive = idx === activeChannelIndex;
                     const chColor = channelColorOf(idx, channel.color);
-                    const accentColor = chColor || 'var(--color-accent)';
-                    // Stack box-shadows: left stripe (existing) + bottom border when active
-                    const shadowParts: string[] = [];
                     const stripe = chColor ?? instrumentColors[channel.instrumentId ?? -1]?.[0]; // own (or role) colour, else its instrument's
-                    if (stripe) shadowParts.push(`inset 2px 0 0 ${stripe}`);
-                    if (isActive) shadowParts.push(`inset 0 -3px 0 ${accentColor}`);
 
                     return (
                       <div
@@ -3913,15 +3906,13 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                           width: channelWidth,
                           // The slide of the grid's columns (layoutTween.ts): same time, same cubic ease-out.
                           ...(drawnEffectCols && { transitionDuration: `${EFFECT_COLUMNS_TWEEN_MS}ms`, transitionTimingFunction: 'cubic-bezier(0.33, 1, 0.68, 1)' }),
-                          backgroundColor: chColor ? `${chColor}${blendHex}` : undefined,
-                          boxShadow: shadowParts.length > 0 ? shadowParts.join(', ') : undefined,
                         }}
                       >
+                        <ChannelHeaderMarks color={stripe} active={isActive} />
                         {!isCollapsed && (
                           <div className="flex items-center gap-1.5 overflow-hidden flex-1 min-w-0">
                           <span
-                            className="font-bold font-mono text-[11px] flex-shrink-0 opacity-80"
-                            style={{ color: channelLabelColorOf(idx, channel.color) || channel.color || 'var(--color-accent)' }}
+                            className="font-mono text-[11px] flex-shrink-0 text-text-secondary"
                           >
                             {(idx + 1).toString().padStart(2, '0')}
                           </span>
@@ -3970,7 +3961,6 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                         {isCollapsed && (
                           <CollapsedChannelHeader
                             index={idx}
-                            color={channel.color}
                             muted={channel.muted}
                             solo={channel.solo}
                             onMute={() => toggleChannelMute(idx)}
@@ -3984,15 +3974,11 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
                   {/* Add channel button */}
                   {showAddChannel && (
-                    <button
-                      onClick={addChannel}
-                      style={{ width: ADD_CHANNEL_BUTTON_PX }}
-                      className="flex-shrink-0 flex items-center justify-center border-r border-dark-border
-                        text-text-muted hover:text-accent-primary hover:bg-dark-bgHover transition-colors"
-                      title="Add Channel"
-                    >
-                      <Plus size={16} />
-                    </button>
+                    <div style={{ width: ADD_CHANNEL_BUTTON_PX }} className="flex-shrink-0 flex items-center justify-center border-r border-dark-border">
+                      <Button variant="default" size="md" onClick={addChannel} className="h-6 !px-1.5" title="Add Channel" aria-label="Add Channel">
+                        <Plus size={14} />
+                      </Button>
+                    </div>
                   )}
                 </div>
               </div>

@@ -48,11 +48,19 @@ describe('channel headers at a pattern change', () => {
     const song = await parseSunTronicSong(new Uint8Array(file).buffer, 'shades2.sun');
     const counts = song.patterns.map((p) => p.channels.map((c) => c.channelMeta?.effectCols).join());
     fillEffectColumnsFromData(song.patterns); // as applySong does for every song
+    song.patterns[0].channels[1].color = '#7a97fb'; // one channel with its own colour, the others without
     useTrackerStore.getState().loadPatterns(song.patterns);
     const { container } = render(<div style={{ width: 1400, height: 600 }}><PatternEditorCanvas /></div>);
     await act(async () => { await new Promise((r) => setTimeout(r, 60)); });
     const first = headerWidths(container);
     expect(first).toHaveLength(4);
+    // One calm surface: the channel colour is one mark element per header, never a tinted background or an
+    // inline shadow (those replaced the look's own header frame on some channels only; owner 2026-12-26).
+    for (const h of container.querySelectorAll<HTMLElement>('[data-channel-header]')) {
+      expect(h.style.backgroundColor).toBe('');
+      expect(h.style.boxShadow).toBe('');
+      expect(h.querySelectorAll('[data-channel-mark]')).toHaveLength(1);
+    }
     const seen = new Set<string>();
     counts.forEach((c, i) => {
       if (seen.has(c)) return; // one pattern per distinct set of counts

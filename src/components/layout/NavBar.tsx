@@ -340,7 +340,7 @@ const NavBarComponent: React.FC<{ showAgentSign?: boolean }> = ({ showAgentSign 
       {showSongTabs && <div data-song-tabs className={`flex px-3 ${calm ? 'items-end pt-1' : 'items-center py-1'} border-b border-dark-border bg-dark-bgTertiary`}>
         {/* Calm: the tabs stand on the row's bottom line, the Menu and + do not. */}
         <div className={`flex-shrink-0 mr-2 ${calm ? 'mb-1' : ''}`}><MainMenu /></div>
-        {/* Tabs */}
+        {/* Tabs: h-7, the height of the Menu and the + beside them (owner 2026-12-26). */}
         {/* scrollbar-hidden: the active tab's -mb-px overflows by 1px, which drew a vertical scrollbar beside the tab */}
         <div className="flex items-center gap-1 overflow-x-auto scrollbar-hidden">
           {n.tabs.map((tab) => (
@@ -350,7 +350,7 @@ const NavBarComponent: React.FC<{ showAgentSign?: boolean }> = ({ showAgentSign 
               title={n.activeTabId === tab.id ? activeSongInfo.tooltip || undefined : undefined}
               onDoubleClick={() => startTabEdit(tab.id, tab.name)}
               className={`
-                group flex items-center gap-2 px-3 py-1.5 rounded-t-md text-sm font-medium
+                group flex items-center gap-2 px-3 h-7 box-border rounded-t-md text-sm font-medium
                 transition-all duration-150 flex-shrink-0
                 ${n.activeTabId === tab.id
                   ? `${calm ? 'bg-dark-bgSecondary' : 'bg-dark-bg'} text-text-primary border-t border-x border-dark-border -mb-px`

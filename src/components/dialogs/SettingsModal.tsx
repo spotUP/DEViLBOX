@@ -367,10 +367,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                 <SettingRow label="Channel Colors on Meters and Labels" description="Scopes always draw in the channel color. Off: VU meters and channel labels keep the theme colors">
                   <Toggle label="" value={s.channelColorAccents} onChange={s.setChannelColorAccents} size="sm" />
                 </SettingRow>
-                <SettingRow label="Channel Color Blend" description="Track color tint on the channel header background">
-                  <Knob value={s.channelColorBlend} min={0} max={50} step={1} size="sm" formatValue={percent}
-                    onChange={(v) => s.setChannelColorBlend(Math.round(v))} />
-                </SettingRow>
                 <SettingRow label="Part Colors" description="Tint notes by the song part Auto Dub reads them as">
                   <Toggle label="" value={s.showPartColors} onChange={s.setShowPartColors} size="sm" />
                 </SettingRow>
