@@ -33,3 +33,9 @@ it('a column flow takes its own height, so no column leaves the window sideways,
   expect(header).toMatch(/position:\s*sticky/);
   expect(header).toMatch(/top:\s*0/);
 });
+
+it('a column flow of controls is never capped or shrunk in height, so its columns stay inside the window (Sonix)', () => {
+  const css = readFileSync('src/index.css', 'utf8');
+  // Once in the @media fallback, once in the @container rule, once for touch columns.
+  expect(css.match(/\.synth-controls-flow \{\s*max-height:\s*none !important;\s*flex-shrink:\s*0;\s*\}/g)).toHaveLength(3);
+});

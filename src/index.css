@@ -2538,6 +2538,12 @@ html[data-theme="modern"]:not([data-format-device], [data-format-treatments], [d
     columns: 2;
     column-gap: 12px;
   }
+  /* A column flow is never capped or shrunk in height: the columns that do not fit would leave the window
+     sideways (Sonix: inline max-height and a shrinking flex item, 20 of 60 controls right of the window). */
+  .synth-controls-flow {
+    max-height: none !important;
+    flex-shrink: 0;
+  }
   .synth-controls-flow > * {
     break-inside: avoid;
     margin-bottom: 12px;
@@ -2561,6 +2567,12 @@ html[data-theme="modern"]:not([data-format-device], [data-format-treatments], [d
     display: block !important;   /* override flex-col to enable CSS columns */
     columns: 2;
     column-gap: 12px;
+  }
+  /* A column flow is never capped or shrunk in height: the columns that do not fit would leave the window
+     sideways (Sonix: inline max-height and a shrinking flex item, 20 of 60 controls right of the window). */
+  .synth-controls-flow {
+    max-height: none !important;
+    flex-shrink: 0;
   }
   .synth-controls-flow > * {
     break-inside: avoid;
@@ -3056,6 +3068,10 @@ button[class*="rounded"] {
   display: block !important;
   columns: 2;
   column-gap: 12px;
+}
+.instrument-touch-columns .synth-controls-flow {
+  max-height: none !important;
+  flex-shrink: 0;
 }
 .instrument-touch-columns :is(.synth-controls-flow:not(.synth-controls-flow--wide), .synth-editor-content:not(.synth-editor-content--no-columns)) > * {
   break-inside: avoid;
