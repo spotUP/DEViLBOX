@@ -34,6 +34,7 @@ import { AcidPatternGeneratorDialog } from '@components/dialogs/AcidPatternGener
 import { PatternOrderModal } from '@components/dialogs/PatternOrderModal';
 import { StrumDialog } from '@components/dialogs/StrumDialog';
 import { CleanupDialog } from '@components/dialogs/CleanupDialog';
+import { RenderToSampleDialog } from '@components/dialogs/RenderToSampleDialog';
 import { NonEditableDialog } from '@components/dialogs/NonEditableDialog';
 import { NewSongWizard } from '@components/dialogs/NewSongWizard';
 import { KeyboardShortcutSheet } from './KeyboardShortcutSheet';
@@ -279,6 +280,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
   const { width: instrumentListWidth, panelRef: instrumentListPanelRef, handleProps: instrumentListHandleProps } = useSidePanelResize('instrumentList', 'Resize the instrument list', 'right');
   const setShowInstrumentPanel = useUIStore((s) => s.setShowInstrumentPanel);
   const [showCleanup, setShowCleanup] = useState(false);
+  const [showRenderToSample, setShowRenderToSample] = useState(false);
   const [showAutomation, setShowAutomation] = useState(false);
   const automationMoved = usePanelMoved('tracker', 'automation-editor');
 
@@ -348,6 +350,9 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
         break;
       case 'song-cleanup':
         setShowCleanup(true);
+        break;
+      case 'render-to-sample':
+        setShowRenderToSample(true);
         break;
       case 'keyboard-help':
         setShowShortcutSheet(true);
@@ -875,6 +880,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
         <PatternOrderModal onClose={() => setShowPatternOrder(false)} />
       )}
       <CleanupDialog isOpen={showCleanup} onClose={() => setShowCleanup(false)} />
+      {showRenderToSample && <RenderToSampleDialog onClose={() => setShowRenderToSample(false)} />}
       {showRandomize && (
         <RandomizeDialog
           channelIndex={randomizeChannel}

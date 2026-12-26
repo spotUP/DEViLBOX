@@ -644,6 +644,7 @@ class MusicLineProcessor extends AudioWorkletProcessor {
           speed:    this.wasm._ml_get_speed(),
           channelRows: channelRows.slice(),
           channelPositions: channelPositions.slice(),
+          audioTime: currentTime,
         });
       }
     }

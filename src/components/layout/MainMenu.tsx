@@ -201,6 +201,7 @@ export function useMainMenuItems(): { items: MenuItemType[]; dialogs: React.Reac
     { id: 'log-viewer', label: 'Log Viewer', onClick: () => useUIStore.getState().openModal('log-viewer') },
     // The panels of the view on screen.
     { id: 'panels', label: 'Panels', submenu: panelsMenuItems },
+    { id: 'render-to-sample', label: 'Render Pattern to Sample...', disabled: noGridReason !== undefined, title: noGridReason, onClick: () => useUIStore.getState().openDialogCommand('render-to-sample') },
     { id: 'song-cleanup', label: 'Song Cleanup...', disabled: noGridReason !== undefined, title: noGridReason, onClick: () => useUIStore.getState().openDialogCommand('song-cleanup') },
     { id: 'clear', label: 'Clear All Patterns', icon: <ClearIcon size={14} />, danger: true, disabled: noGridReason !== undefined, title: noGridReason, onClick: () => setShowClearModal(true) },
     { type: 'divider' as const },

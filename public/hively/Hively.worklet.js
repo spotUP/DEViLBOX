@@ -530,6 +530,7 @@ class HivelyProcessor extends AudioWorkletProcessor {
     // The sub-sample position belongs to the ring; leaving it behind would
     // start the next tune a fraction of a sample out.
     this.ringReadFrac = 0;
+    this.reportedRow = null;
   }
 
   _reapplyChannelGains() {
@@ -550,6 +551,20 @@ class HivelyProcessor extends AudioWorkletProcessor {
     this.playerOutPtrs = {};
   }
 
+  /** The replayer steps to its next row at the end of a frame, so the row read here is the one the next frame starts:
+   *  it leaves the ring after what the ring still holds. */
+  _reportRowStart() {
+    const position = this.wasm._hively_get_position();
+    const row = this.wasm._hively_get_row();
+    const at = this.reportedRow;
+    if (at && at.position === position && at.row === row) return;
+    this.reportedRow = {
+      type: 'position', position, row, speed: this.wasm._hively_get_speed(),
+      audioTime: currentTime + this.ringAvailable / (this.rateFactor * sampleRate),
+    };
+    this.port.postMessage(this.reportedRow);
+  }
+
   decodeAndFillRing() {
     if (!this.wasm || !this.tuneLoaded) return;
 
@@ -565,6 +580,8 @@ class HivelyProcessor extends AudioWorkletProcessor {
         return;
       }
     }
+
+    this._reportRowStart();
 
     const hasIsolation = this.isolationSlots.some(s => s !== null);
     const hasDub = this.dubChannelEnabled && this.dubChannelEnabled.some(Boolean);
@@ -932,7 +949,7 @@ class HivelyProcessor extends AudioWorkletProcessor {
     if (this.reportCounter >= this.reportInterval) {
       this.reportCounter = 0;
       if (this.tuneLoaded) {
-        this.port.postMessage({
+        this.port.postMessage(this.playing && this.reportedRow ? this.reportedRow : {
           type: 'position',
           position: this.wasm._hively_get_position(),
           row: this.wasm._hively_get_row(),

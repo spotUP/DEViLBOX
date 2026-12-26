@@ -49,6 +49,8 @@ export interface HivelyPositionUpdate {
   position: number;
   row: number;
   speed: number;
+  /** When this row's first sample leaves the worklet; absent while the tune does not play. */
+  audioTime?: number;
 }
 
 type PositionCallback = (update: HivelyPositionUpdate) => void;
@@ -188,7 +190,7 @@ export class HivelyEngine extends WASMSingletonBase implements IsolationCapableE
 
         case 'position':
           for (const cb of this._positionCallbacks) {
-            cb({ position: data.position, row: data.row, speed: data.speed });
+            cb({ position: data.position, row: data.row, speed: data.speed, audioTime: data.audioTime });
           }
           break;
 
@@ -350,9 +352,7 @@ export class HivelyEngine extends WASMSingletonBase implements IsolationCapableE
       if (update.row === lastRow && update.position === lastPosition) return;
       lastRow = update.row;
       lastPosition = update.position;
-      // No audioTime — coordinator falls back to its audio context's currentTime.
-      // Hively's worklet doesn't expose per-callback audio timestamps.
-      coordinator.dispatchEnginePosition(update.row, update.position);
+      coordinator.dispatchEnginePosition(update.row, update.position, update.audioTime);
     });
   }
 

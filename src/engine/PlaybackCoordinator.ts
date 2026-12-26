@@ -221,6 +221,16 @@ export interface PlaybackContext {
   enforceLoop: ((position: number) => boolean) | null;
 }
 
+/** One row that starts: the audio time (seconds) its sound enters the graph and its nominal length. */
+export interface RowStart {
+  row: number;
+  position: number;
+  audioTime: number;
+  durationSec: number;
+  /** False when the engine names no render time: audioTime is then when its report arrived. */
+  onAudioClock: boolean;
+}
+
 export class PlaybackCoordinator {
   readonly stateRing = new DisplayStateRing();
 
@@ -269,6 +279,8 @@ export class PlaybackCoordinator {
   onRowChange: RowChangeCallback | null = null;
   /** Every row that starts, with the audio time (seconds) its sound enters the graph; may come ahead of that time. */
   onRowAudio: ((row: number, audioTime: number) => void) | null = null;
+  /** As onRowAudio, with position and length, for a recorder that cuts on rows; play() and clearCallbacks leave it alone. */
+  onRowStart: ((row: RowStart) => void) | null = null;
   onChannelRowChange: ChannelRowChangeCallback | null = null;
   onSongEnd: SongEndCallback | null = null;
   onTickProcess: TickProcessCallback | null = null;
@@ -376,6 +388,7 @@ export class PlaybackCoordinator {
     const rowDuration = (2.5 / ctx.bpm) * ctx.speed;
     this.stateRing.queue(time, row, patternNum, position, 0, rowDuration);
     this.onRowAudio?.(row, noteTime ?? time);
+    this.onRowStart?.({ row, position, audioTime: noteTime ?? time, durationSec: rowDuration, onAudioClock: audioTime != null });
     if (this.onRowChange) {
       // A hybrid engine reports a row its lookahead (HYBRID_LOOKAHEAD_SEC) before the row leaves it. The
       // row listeners (the pattern editor's position store) show the row on arrival, so hold the call

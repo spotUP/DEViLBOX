@@ -30,6 +30,8 @@ export interface MusicLinePositionUpdate {
   speed: number;
   channelRows?: number[];
   channelPositions?: number[];
+  /** Start of the render block that reached this row. */
+  audioTime?: number;
 }
 
 export interface MusicLineArpEntry {
@@ -145,7 +147,7 @@ export class MusicLineEngine extends WASMSingletonBase {
 
         case 'position':
           for (const cb of this._positionCallbacks) {
-            cb({ position: data.position, row: data.row, speed: data.speed, channelRows: data.channelRows, channelPositions: data.channelPositions });
+            cb({ position: data.position, row: data.row, speed: data.speed, channelRows: data.channelRows, channelPositions: data.channelPositions, audioTime: data.audioTime });
           }
           break;
 
@@ -331,7 +333,7 @@ export class MusicLineEngine extends WASMSingletonBase {
       if (update.row === lastRow && update.position === lastPosition) return;
       lastRow = update.row;
       lastPosition = update.position;
-      coordinator.dispatchEnginePosition(update.row, update.position);
+      coordinator.dispatchEnginePosition(update.row, update.position, update.audioTime);
     });
   }
 

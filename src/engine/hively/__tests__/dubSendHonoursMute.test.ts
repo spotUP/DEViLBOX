@@ -36,6 +36,9 @@ function fakeWasm(numChannels: number) {
   return {
     HEAPF32,
     _hively_is_song_end: () => 0,
+    _hively_get_position: () => 0,
+    _hively_get_row: () => 0,
+    _hively_get_speed: () => 6,
     _hively_get_channels: () => numChannels,
     _hively_tick_frame: () => {},
     _hively_save_voice_positions: () => {},

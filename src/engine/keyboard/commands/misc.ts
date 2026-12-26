@@ -284,15 +284,22 @@ export function stopPreview(): boolean {
   return true;
 }
 
-// ====== INFORMATIVE STUBS (no pipeline) ======
+// ====== RENDER ======
 
+/** Opens Render Pattern to Sample: records the selected rows and channels, or the pattern, into a sample slot. */
 export function renderToSample(): boolean {
-  useUIStore.getState().setStatusMessage('Render: not yet available', false, 1500);
+  useUIStore.getState().openDialogCommand('render-to-sample');
   return true;
 }
 export function renderToInstrument(): boolean { return renderToSample(); }
-export function renderSong(): boolean { return renderToSample(); }
-export function exportMp3(): boolean { return renderToSample(); }
+export function renderSong(): boolean {
+  useUIStore.getState().openModal('export');
+  return true;
+}
+export function exportMp3(): boolean { return renderSong(); }
+
+// ====== INFORMATIVE STUBS (no pipeline) ======
+
 export function importMidi(): boolean {
   useUIStore.getState().setStatusMessage('MIDI import: use File menu', false, 1500);
   return true;

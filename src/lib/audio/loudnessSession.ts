@@ -22,7 +22,30 @@ interface Session {
 }
 
 let session: Session | null = null;
-let moduleLoaded = false;
+/** One batch of master frames; `frame` is the context frame of its first sample. */
+export interface RelayBatch { l: Float32Array; r: Float32Array; frame: number }
+
+const relayLoads = new WeakMap<BaseAudioContext, Promise<void>>();
+
+/** A loudness-relay node on `ctx`: every frame that reaches it goes to `onBatch`. End it with endWorklet. */
+export async function createFrameRelay(ctx: BaseAudioContext, onBatch: (batch: RelayBatch) => void): Promise<AudioWorkletNode> {
+  let load = relayLoads.get(ctx);
+  if (!load) {
+    // Cache-bust like the other worklet loads so HMR picks up edits in dev.
+    load = ctx.audioWorklet.addModule(`${import.meta.env.BASE_URL ?? '/'}loudness-relay.worklet.js?v=2`);
+    relayLoads.set(ctx, load);
+    load.catch(() => relayLoads.delete(ctx));
+  }
+  await load;
+  const node = new AudioWorkletNode(ctx, 'loudness-relay', {
+    numberOfInputs: 1,
+    numberOfOutputs: 0,
+    channelCount: 2,
+    channelCountMode: 'clamped-max',
+  });
+  node.port.onmessage = (e: MessageEvent<RelayBatch>) => onBatch(e.data);
+  return node;
+}
 
 function getNativeContextAndTap(): { ctx: AudioContext; tap: AudioNode } {
   const toneCtx = Tone.getContext();
@@ -42,23 +65,8 @@ export async function startLoudnessSession(): Promise<void> {
   if (session) return;
   const { ctx, tap } = getNativeContextAndTap();
 
-  if (!moduleLoaded) {
-    // Cache-bust like the other worklet loads so HMR picks up edits in dev.
-    await ctx.audioWorklet.addModule(`${import.meta.env.BASE_URL ?? '/'}loudness-relay.worklet.js?v=1`);
-    moduleLoaded = true;
-  }
-
-  const node = new AudioWorkletNode(ctx, 'loudness-relay', {
-    numberOfInputs: 1,
-    numberOfOutputs: 0,
-    channelCount: 2,
-    channelCountMode: 'clamped-max',
-  });
-
   const meter = new LoudnessMeter(ctx.sampleRate, 2);
-  node.port.onmessage = (e: MessageEvent<{ l: Float32Array; r: Float32Array }>) => {
-    meter.process([e.data.l, e.data.r]);
-  };
+  const node = await createFrameRelay(ctx, ({ l, r }) => meter.process([l, r]));
 
   tap.connect(node);
   session = { node, tap, meter };

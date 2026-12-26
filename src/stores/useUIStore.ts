@@ -86,6 +86,7 @@ export type DialogCommand =
   | 'remap-instrument-pattern'
   | 'remap-instrument-song'
   | 'song-cleanup'
+  | 'render-to-sample'
   | 'strum'
   | 'effect-picker'
   | 'undo-history'

@@ -9,6 +9,8 @@
  * cannot provide that).
  *
  * Batches ~8 quanta (1024 frames) per postMessage to keep message rate ~43/s.
+ * Each batch carries the context frame of its first sample, so a recorder
+ * (src/lib/export/renderRowsToSample.ts) can cut on the audio clock.
  */
 class LoudnessRelayProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -20,12 +22,14 @@ class LoudnessRelayProcessor extends AudioWorkletProcessor {
 
   process(inputs) {
     const input = inputs[0];
-    if (!input || input.length === 0 || !input[0]) return true;
+    // A silent input posts what it held: the next batch then starts on its own frame.
+    if (!input || input.length === 0 || !input[0]) { this._flush(); return true; }
     const l = input[0];
     const r = input[1] ?? input[0];
     const n = l.length;
 
     if (this._fill + n > 1024) this._flush();
+    if (this._fill === 0) this._frame = currentFrame;
     this._bufL.set(l, this._fill);
     this._bufR.set(r, this._fill);
     this._fill += n;
@@ -37,7 +41,7 @@ class LoudnessRelayProcessor extends AudioWorkletProcessor {
     if (this._fill === 0) return;
     const outL = this._bufL.slice(0, this._fill);
     const outR = this._bufR.slice(0, this._fill);
-    this.port.postMessage({ l: outL, r: outR }, [outL.buffer, outR.buffer]);
+    this.port.postMessage({ l: outL, r: outR, frame: this._frame }, [outL.buffer, outR.buffer]);
     this._fill = 0;
   }
 }
