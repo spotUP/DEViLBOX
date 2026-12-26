@@ -372,10 +372,31 @@ function routeDfdAcidKnob(field: string, normalized: number, instrumentId?: numb
   });
 }
 
+/** A knob of the Up Rough Ting voice section (`upRoughTing.voice.<key>`, or `.voice.<row>.<key>` for a value of the chain). `play` is the play button. */
+function routeUpRoughTingVoiceKnob(field: string, normalized: number, instrumentId?: number): void {
+  void Promise.all([import('@/engine/upRoughTing/upRoughTingVoice'), import('@/stores/useUpRoughTingStore')]).then(([voice, { useUpRoughTingStore }]) => {
+    const store = useInstrumentStore.getState();
+    const id = instrumentId ?? store.currentInstrumentId;
+    const instrument = store.instruments.find(i => i.id === id);
+    if (instrument?.synthType !== 'UpRoughTing' || id === null || id === undefined) return;
+    if (field === 'play') {
+      const synth = getToneEngine().getInstrument(id, instrument);
+      if (synth && 'voicePlay' in synth) (synth as { voicePlay(on: boolean): void }).voicePlay(normalized >= 0.5);
+      return;
+    }
+    const now = (_pendingConfigUpdates.get(id)?.upRoughTing ?? instrument.upRoughTing ?? {}) as UpRoughTingConfig;
+    const next = field === 'preset'
+      ? voice.withTingVoicePresetNumber(now, useUpRoughTingStore.getState().voicePresets[id] ?? [], Math.round(normalized * 4))
+      : voice.withTingVoicePosition(now, field, normalized);
+    if (next !== now) scheduleConfigUpdate(id, { upRoughTing: next });
+  });
+}
+
 /** An Up Rough Ting knob (`upRoughTing.pad.<key>`, `.group.`, `.master.`): it turns the pad chosen on the front, or the group of that pad. */
 function routeUpRoughTingKnob(field: string, normalized: number, instrumentId?: number): void {
   void Promise.all([import('@/engine/upRoughTing/upRoughTingKit'), import('@/stores/useUpRoughTingStore')]).then(([kit, { useUpRoughTingStore }]) => {
     const [block, key] = field.split('.') as [UpRoughTingBlock, string];
+    if (field.startsWith('voice.')) { routeUpRoughTingVoiceKnob(field.slice(6), normalized, instrumentId); return; }
     // The synth controls belong to a synth preset, and no preset can be chosen before the synth pads play
     if (block === 'synth') return;
     const store = useInstrumentStore.getState();

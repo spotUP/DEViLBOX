@@ -95,6 +95,7 @@ interface UpRoughTingWasm {
   _ur_wasm_pack_open(file: number, length: number, name: number): number;
   _ur_wasm_pack_read(sound: number, out: number): number;
   _ur_wasm_pack_close(): void;
+  _ur_wasm_voice_presets(): number;
   UTF8ToString(at: number): string;
   HEAPU8: Uint8Array;
 }
@@ -115,6 +116,22 @@ function getUpRoughTingWasm(): Promise<UpRoughTingWasm> {
     return factory({ wasmBinary, print: () => {}, printErr: () => {} });
   })().catch((err) => { loading = null; throw err; });
   return loading;
+}
+
+function inPackNumbers(presets: TingPreset[]): TingPreset[] {
+  for (const preset of presets) {
+    for (const row of preset.rows) for (const key of Object.keys(row.values)) row.values[key] /= ONE;
+    for (const target of [preset.handle, preset.shake, preset.lfo]) if (target) target.depth /= ONE;
+    if (preset.speed !== undefined) preset.speed /= ONE;
+    if (preset.phase !== undefined) preset.phase /= ONE;
+  }
+  return presets;
+}
+
+/** Our own four start presets of the voice section (ur_voice_presets[] of up-rough-ting/core/ur_voice.c), as those of a pack. */
+export async function ownTingVoicePresets(): Promise<TingPreset[]> {
+  const m = await getUpRoughTingWasm();
+  return inPackNumbers((JSON.parse(m.UTF8ToString(m._ur_wasm_voice_presets())) as { presets: TingPreset[] }).presets);
 }
 
 let closeOpenPack: (() => void) | null = null;
@@ -142,12 +159,7 @@ export async function openTingPack(bytes: Uint8Array, fileName: string): Promise
     throw new Error('Up Rough Ting: not enough memory for this pack');
   }
   const found = JSON.parse(m.UTF8ToString(text)) as Omit<TingPack, 'notices' | 'read' | 'close'> & { notices: string };
-  for (const preset of found.presets) {
-    for (const row of preset.rows) for (const key of Object.keys(row.values)) row.values[key] /= ONE;
-    for (const target of [preset.handle, preset.shake, preset.lfo]) if (target) target.depth /= ONE;
-    if (preset.speed !== undefined) preset.speed /= ONE;
-    if (preset.phase !== undefined) preset.phase /= ONE;
-  }
+  inPackNumbers(found.presets);
   for (const sound of found.sounds) if (sound.tempo !== undefined) sound.tempo /= 100;
   return {
     ...found,

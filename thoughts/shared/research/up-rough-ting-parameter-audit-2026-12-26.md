@@ -253,6 +253,24 @@ Core block `UR_VOICE`. Values are the numbers of the pack file times 10000. The 
 | 180 | SAMPLE `pitch` | 99 | `voice.chain` value | -24 to 24 | Knob in the row of the effect | n/a: moved by handle and shake | `upRoughTing.voice.<row>.pitch` | own | 2 |
 | 181 | SAMPLE `level` | 99 | `voice.chain` value | 0 to 1 | Knob in the row of the effect | n/a: moved by handle and shake | `upRoughTing.voice.<row>.level` | own | 2 |
 | 182 | SAMPLE `balance` | 99 | `voice.chain` value | 0 to 1 | Knob in the row of the effect | n/a: moved by handle and shake | `upRoughTing.voice.<row>.balance` | own | 2 |
+| 183 | HIGHPASS `Q` | none: our own addition | `voice.chain` value | 0 to 1 | Knob "Resonance" in the row of the effect | n/a: moved by handle and shake | `upRoughTing.voice.<row>.Q` | own | 2 |
+| 184 | LOWPASS `Q` | none: our own addition | `voice.chain` value | 0 to 1 | Knob "Resonance" in the row of the effect | n/a: moved by handle and shake | `upRoughTing.voice.<row>.Q` | own | 2 |
+| 185 | EQUALIZER `cutoff` | none: our own effect | `voice.chain` value | 0 to 1 | Knob in the row of the effect | n/a: moved by handle and shake | `upRoughTing.voice.<row>.cutoff` | own | 2 |
+| 186 | EQUALIZER `Q` | none: our own effect | `voice.chain` value | 0 to 1 | Knob "Resonance" in the row of the effect | n/a: moved by handle and shake | `upRoughTing.voice.<row>.Q` | own | 2 |
+| 187 | EQUALIZER `gain` | none: our own effect | `voice.chain` value | -1 to 1 | Knob in the row of the effect | n/a: moved by handle and shake | `upRoughTing.voice.<row>.gain` | own | 2 |
+| 188 | Sound of a slot | 98 | `voice.values.sound<slot>` | number of a sound of the kit, 0 = empty | Select "Sound" | n/a: set by the pack on the box too | `upRoughTing.voice.sound` (the chosen slot) | own | 2 |
+| 189 | Loop of a slot | 98 | `voice.values.loop<slot>` | Off, On | Select "Loop" | n/a: set by the pack on the box too | `upRoughTing.voice.loop` (the chosen slot) | exact | 2 |
+| 190 | Duck of a slot | 98 | `voice.values.duck<slot>` | 0 to 1 | Knob "Duck" | n/a: set by the pack on the box too | `upRoughTing.voice.duck` (the chosen slot) | own | 2 |
+| 191 | Microphone on and off | none: the box's microphone is always there | `UpRoughTingSynth.openMicrophone`, not stored | off, on | n/a: on the front only | key "Microphone" | n/a: the browser gives the microphone only at a press by hand | own; browser only | 2 |
+
+Result of the voice section, 26 December 2026 night (agent tingvoice a5737552): 55 of 55 rows exposed (137 to 191), so 118 of 191 in all with the 63 step-one rows above.
+- On the drawn microphone (`UpRoughTingVoiceFront` in `UpRoughTingFront.tsx`): preset (orange side button, upper four lights), sample slot (green side button, lower four lights: our own use of them), play (white side button), level (knob), handle (lever), shake (hold the grille), microphone key. Input gain and input send: knobs X and Y in Main mode.
+- Below the front (`UpRoughTingVoiceEditor.tsx`), what a pack sets on the box: the chain (add, remove, move, bus, a knob for every value), the three targets with depth, the LFO, and sound, play mode, loop and duck of the chosen slot. Following the rule above there is no second control for what the drawing has.
+- MIDI: `upRoughTing.voice.<key>`, slot controls without a number turn the chosen slot, `upRoughTing.voice.<row>.<key>` for a value of the chain (`routeUpRoughTingVoiceKnob` in `parameterRouter.ts`). The page of a controller lists the fixed ones (`standalonePages.ts`); the chain values have routes and no page place, because the rows change with the preset.
+- Stored but silent: row 143, input send (the main effects are not built; the display says "no sound yet").
+- Not a control: the row the play button starts (`voice.trigger`). A preset sets it; without one it is the first Sample row.
+- The stored chain holds up to 16 rows of 11 effects (the core's limits). The pack reader (`ur_pack.c`) stays at the packs' own 8 rows and 10 effects with no `Q`: those are what a pack file can hold. Our own four presets come from `ur_voice_presets[]` through `ur_wasm_voice_presets()`.
+- Column "Config key" of rows 137 to 153 as built: `voice.values.<key>` for the single numbers, `voice.rows[]` (effect, bus, values) for the chain, `voice.handle`, `voice.shake`, `voice.lfo` (row, param, depth, lfo) for the targets.
 
 ## Not applicable (one line each, with the reason)
 

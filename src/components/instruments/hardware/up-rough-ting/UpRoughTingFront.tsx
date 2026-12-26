@@ -363,50 +363,114 @@ export const UpRoughTingFront: React.FC<UpRoughTingFrontProps> = (p) => {
 const PRINT_FACE = 'Inter'; // ModulePanel reads the theme's face through this variable (font-sans)
 const MIC = { width: 250, height: 340, x: 56, y: 10, w: 160, h: 250 };
 
+export interface UpRoughTingVoiceFrontProps {
+  /** 0 = off, 1..4 */
+  preset: number;
+  /** 1..4: the sample slot the play button starts */
+  slot: number;
+  /** a sample of the voice section plays */
+  playing: boolean;
+  /** the microphone of the computer is open */
+  microphone: boolean;
+  shaking: boolean;
+  /** 0..1 */
+  level: number;
+  handle: number;
+  onPreset: () => void;
+  onSlot: () => void;
+  onPlay: (down: boolean) => void;
+  /** Opens or closes the microphone. The browser asks for it here, at the press, and nowhere before. */
+  onMicrophone: () => void;
+  onShake: (down: boolean) => void;
+  onLevel: (value: number) => void;
+  onHandle: (value: number) => void;
+}
+
+/** The lever on the side: pulled towards the body, it stays where the hand leaves it. */
+const Lever: React.FC<{ value: number; onChange: (value: number) => void }> = ({ value, onChange }) => {
+  const { x, y, w, h } = MIC;
+  const length = 0.59 * h;
+  const { shown, handlers } = usePanelDrag({
+    turn: value, onTurn: onChange, keyStep: 0.01, shiftStep: 0.1, paramKey: 'upRoughTing.voice.handle',
+    travel: (el) => (el.getBoundingClientRect().height || length) / 2,
+  });
+  const tip = x - (0.22 - 0.16 * shown) * w;
+  const text = `${Math.round(shown * 100)}%`;
+  return (
+    <g role="slider" tabIndex={0} aria-label="Handle" aria-orientation="vertical" aria-valuemin={0} aria-valuemax={1} aria-valuenow={shown} aria-valuetext={text}
+      {...handlers} className="group text-accent-primary focus:outline-none" style={{ cursor: 'ns-resize', touchAction: 'none' }}>
+      <title>{`Handle: ${text}`}</title>
+      <rect x={x - 0.24 * w} y={y + 0.14 * h} width={0.24 * w} height={length} fill="transparent" />
+      <polygon points={`${x},${y + 0.14 * h} ${tip},${y + 0.2 * h} ${tip + 0.19 * w},${y + 0.73 * h} ${x},${y + 0.73 * h}`} fill={ACCENT} stroke="#000" strokeOpacity={0.3} />
+      <rect x={x - 0.24 * w - 3} y={y + 0.14 * h - 3} width={0.24 * w + 6} height={length + 6} rx={4} fill="none" stroke="currentColor" strokeWidth={2} className="opacity-0 group-focus-visible:opacity-100" />
+    </g>
+  );
+};
+
 /**
- * The place of the voice section (the hand microphone), at the microphone's measured proportions. Step two builds
- * it; until then nothing here can be pressed and nothing pretends to work.
+ * The voice section (the hand microphone), at the microphone's measured proportions. The three side buttons choose
+ * the preset, choose the sample and play it; the lever is the handle; holding the grille is a shake. Of the eight
+ * lights the upper four show the preset; the lower four show the sample slot, which is our own use of them.
  */
-export const UpRoughTingVoicePlace: React.FC = () => {
+export const UpRoughTingVoiceFront: React.FC<UpRoughTingVoiceFrontProps> = (p) => {
   const { x, y, w, h } = MIC;
   const grille = Math.round(0.547 * h);
   const holes: React.ReactNode[] = [];
   for (let gy = y + 10; gy < y + grille - 4; gy += 10) for (let gx = x + 10; gx < x + 0.8 * w; gx += 10) holes.push(<circle key={`${gx}-${gy}`} cx={gx} cy={gy} r={3} fill="#101012" />);
-  const lights = [0.07, 0.128, 0.187, 0.245, 0.295, 0.355, 0.415, 0.475].map((f) => <circle key={f} cx={x + 0.856 * w} cy={y + f * h} r={3} fill="#6d6f75" />);
+  const lights = [0.07, 0.128, 0.187, 0.245, 0.295, 0.355, 0.415, 0.475].map((f, i) => (
+    <RealLamp key={f} cx={x + 0.856 * w} cy={y + f * h} r={3} color={i < 4 ? ACCENT : GLASS} lit={i < 4 ? p.preset === i + 1 : p.slot === i - 3} />
+  ));
+  const side = (f: number, color: string, label: string, press: { onPress?: () => void; onHold?: (down: boolean) => void; pressed?: boolean }) => (
+    <Hit x={x + w - 2} y={y + f * h} width={13} height={0.085 * h} label={label} {...press}>
+      <rect x={x + w - 2} y={y + f * h} width={13} height={0.085 * h} rx={2} fill={color} stroke="#000" strokeOpacity={0.4} />
+    </Hit>
+  );
+  const key = { x: x + w - 92, y: y + grille + 30, width: 76, height: KEY_HEIGHT };
+  const percent = (v: number) => `${Math.round(v * 100)}%`;
   return (
-    <ModulePanel bare width={MIC.width} height={MIC.height} title="Up Rough Ting voice section, step two">
+    <ModulePanel bare width={MIC.width} height={MIC.height} title="Up Rough Ting voice section">
       <RealDefs />
-      <g aria-hidden="true" data-voice-place>
-        <polygon points={`${x},${y + 0.14 * h} ${x - 0.22 * w},${y + 0.2 * h} ${x - 0.03 * w},${y + 0.73 * h} ${x},${y + 0.73 * h}`} fill={ACCENT} />
-        {[[0.13, ACCENT], [0.35, DARK], [0.73, WHITE]].map(([f, color]) => (
-          <rect key={f} x={x + w - 2} y={y + (f as number) * h} width={13} height={0.085 * h} rx={2} fill={color as string} stroke="#000" strokeOpacity={0.4} />
-        ))}
-        <rect x={x + 0.28 * w - 7} y={y + h} width={14} height={0.16 * h} fill="#6f7479" />
-        {[0.03, 0.07, 0.11].map((f) => <rect key={f} x={x + 0.28 * w - 10} y={y + h + f * h} width={20} height={4} fill="#6f7479" />)}
-        <line x1={x + 0.28 * w} y1={y + h} x2={x + 0.28 * w} y2={MIC.height} stroke="#6f7479" strokeWidth={5} />
+      <g data-voice-front>
+        <Lever value={p.handle} onChange={p.onHandle} />
+        {side(0.13, ACCENT, `Voice Preset: ${p.preset ? p.preset : 'Off'}`, { onPress: p.onPreset })}
+        {side(0.35, DARK, `Voice Sample: ${p.slot}`, { onPress: p.onSlot })}
+        {side(0.73, WHITE, 'Play Voice Sample', { onHold: p.onPlay, pressed: p.playing })}
+        <g aria-hidden="true">
+          <rect x={x + 0.28 * w - 7} y={y + h} width={14} height={0.16 * h} fill="#6f7479" />
+          {[0.03, 0.07, 0.11].map((f) => <rect key={f} x={x + 0.28 * w - 10} y={y + h + f * h} width={20} height={4} fill="#6f7479" />)}
+          <line x1={x + 0.28 * w} y1={y + h} x2={x + 0.28 * w} y2={MIC.height} stroke="#6f7479" strokeWidth={5} />
+        </g>
         <RealSurface x={x} y={y} width={w} height={grille} rx={3} color={CASE} />
-        {holes}
-        <rect x={x + 0.856 * w - 6} y={y + 0.045 * h} width={12} height={0.225 * h} rx={6} fill="#3b3d41" />
-        <rect x={x + 0.856 * w - 6} y={y + 0.27 * h} width={12} height={0.23 * h} rx={6} fill="#3b3d41" />
+        <Hit x={x + 4} y={y + 4} width={0.8 * w - 4} height={grille - 8} label="Shake" pressed={p.shaking} onHold={p.onShake}>
+          <rect x={x + 4} y={y + 4} width={0.8 * w - 4} height={grille - 8} fill="transparent" />
+          {holes}
+        </Hit>
+        <rect x={x + 0.856 * w - 6} y={y + 0.045 * h} width={12} height={0.225 * h} rx={6} fill="#3b3d41" aria-hidden="true" />
+        <rect x={x + 0.856 * w - 6} y={y + 0.27 * h} width={12} height={0.23 * h} rx={6} fill="#3b3d41" aria-hidden="true" />
         {lights}
         <RealSurface x={x} y={y + grille} width={w} height={h - grille} rx={3} material="paint" color={WHITE} />
         {[[x + 11, y + grille + 11], [x + w - 11, y + grille + 11], [x + 11, y + h - 11], [x + w - 11, y + h - 11]].map(([sx, sy], i) => (
           <RealScrew key={`${sx}-${sy}`} cx={sx} cy={sy} r={4.5} turn={10 + i * 50} />
         ))}
-        <text x={x + 24} y={y + grille + 48} fontSize={PANEL_TEXT.title} fontWeight={500} fill={DARK}>Voice</text>
-        {print(x + 24, y + grille + 68, 'Step two: not built yet', PANEL_INK, 'start')}
+        <EurorackKnob cx={x + 38} cy={y + grille + 44} radius={KNOB * 0.7} value={p.level} onChange={p.onLevel} label="Voice Level" paramKey="upRoughTing.voice.level" look={KNOB_WHITE} defaultValue={1} formatValue={percent} />
+        {print(x + 38, y + grille + 80, 'Level')}
+        <Hit {...key} label="Microphone" pressed={p.microphone} onPress={p.onMicrophone}>
+          <RealKey {...key} color={p.microphone ? ACCENT : KEY} well={WELL} />
+          {print(key.x + key.width / 2, key.y + key.height / 2 + 4, 'Microphone', inkOn(p.microphone ? ACCENT : KEY))}
+        </Hit>
+        <text x={x + w - 54} y={y + grille + 84} fontSize={PANEL_TEXT.title} fontWeight={500} textAnchor="middle" fill={DARK} style={{ pointerEvents: 'none' }}>Voice</text>
       </g>
     </ModulePanel>
   );
 };
 
 /** Box and voice place side by side; they stack where the room is narrow. */
-export const UpRoughTingHardware: React.FC<UpRoughTingFrontProps & { children?: React.ReactNode }> = ({ children, ...props }) => (
+export const UpRoughTingHardware: React.FC<UpRoughTingFrontProps & { voice: UpRoughTingVoiceFrontProps; children?: React.ReactNode }> = ({ children, voice, ...props }) => (
   // data-drawn-picture: the print keeps its own face and sizes in the bitmap font themes (as the Devil Fish front)
   <div data-drawn-picture className={`${MODULE_PANEL_HOST} w-full p-2 flex flex-wrap items-start justify-center gap-6`}>
     <div className="contents" style={{ '--theme-font-sans': PRINT_FACE, textTransform: 'none' } as React.CSSProperties}>
       <UpRoughTingFront {...props} />
-      <UpRoughTingVoicePlace />
+      <UpRoughTingVoiceFront {...voice} />
     </div>
     {children}
   </div>

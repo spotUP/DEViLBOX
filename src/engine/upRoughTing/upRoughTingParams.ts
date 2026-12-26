@@ -5,6 +5,8 @@
  * up-rough-ting/core/ur_params.h; upRoughTingParams.test.ts compares the two.
  */
 
+import type { UpRoughTingVoice } from './upRoughTingVoice';
+
 export type UpRoughTingBlock = 'pad' | 'group' | 'master' | 'synth';
 
 export interface UpRoughTingParam {
@@ -107,7 +109,7 @@ export const UP_ROUGH_TING_SILENT: ReadonlySet<string> = new Set([
 export interface UpRoughTingSound { number: number; name: string; rate: number; channels: 1 | 2; pcm: string }
 
 /** What an instrument stores: only the controls that were moved, `config.pad[3].amplitude`. */
-export type UpRoughTingConfig = Partial<Record<UpRoughTingBlock, Record<number, Record<string, number>>>> & { sounds?: UpRoughTingSound[] };
+export type UpRoughTingConfig = Partial<Record<UpRoughTingBlock, Record<number, Record<string, number>>>> & { sounds?: UpRoughTingSound[]; voice?: UpRoughTingVoice };
 
 /** The first note of the 48 pads, C-2 in MIDI numbers 36. */
 export const UP_ROUGH_TING_FIRST_NOTE = 36;

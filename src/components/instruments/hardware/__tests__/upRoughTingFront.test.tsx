@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import {
-  TING_FADER_TARGETS, TING_GROUPS, TING_MODES, TING_PAD_LABELS, UpRoughTingFront, UpRoughTingVoicePlace, type UpRoughTingFrontProps,
+  TING_FADER_TARGETS, TING_GROUPS, TING_MODES, TING_PAD_LABELS, UpRoughTingFront, UpRoughTingVoiceFront, type UpRoughTingFrontProps, type UpRoughTingVoiceFrontProps,
 } from '../up-rough-ting/UpRoughTingFront';
 
 afterEach(cleanup);
@@ -85,9 +85,24 @@ describe('Up Rough Ting front', () => {
     expect(y('Record')).toBe(y('Pad 0'));
   });
 
-  it('the voice place has nothing to press', () => {
-    const { container } = render(<UpRoughTingVoicePlace />);
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
-    expect(container.textContent).toContain('Step two');
+  it('the voice section calls back from every control of the drawn microphone', () => {
+    const voice: UpRoughTingVoiceFrontProps = {
+      preset: 2, slot: 3, playing: false, microphone: false, shaking: false, level: 0.5, handle: 0,
+      onPreset: vi.fn(), onSlot: vi.fn(), onPlay: vi.fn(), onMicrophone: vi.fn(), onShake: vi.fn(), onLevel: vi.fn(), onHandle: vi.fn(),
+    };
+    render(<UpRoughTingVoiceFront {...voice} />);
+    fireEvent.click(button('Voice Preset: 2'));
+    fireEvent.click(button('Voice Sample: 3'));
+    fireEvent.click(button('Microphone'));
+    expect([voice.onPreset, voice.onSlot, voice.onMicrophone].map((f) => vi.mocked(f).mock.calls.length)).toEqual([1, 1, 1]);
+    for (const [name, called] of [['Play Voice Sample', voice.onPlay], ['Shake', voice.onShake]] as const) {
+      fireEvent.pointerDown(button(name));
+      fireEvent.pointerUp(button(name));
+      expect(vi.mocked(called).mock.calls).toEqual([[true], [false]]);
+    }
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Handle' }), { key: 'ArrowUp' });
+    fireEvent.keyDown(screen.getByRole('slider', { name: /Voice Level/ }), { key: 'ArrowDown' });
+    expect(vi.mocked(voice.onHandle).mock.calls[0][0]).toBeGreaterThan(0);
+    expect(vi.mocked(voice.onLevel).mock.calls[0][0]).toBeLessThan(0.5);
   });
 });

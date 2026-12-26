@@ -24,6 +24,11 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
     this.initialized = false;
     this.bufferSize = 128;
     this.lastHeapBuffer = null;
+    this.inputPtr = 0;
+    this.inputBuffer = null;
+    this.voiceGain = 1;
+    this.voiceLevel = 1;
+    this.voicePlaying = 0;
 
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
@@ -49,6 +54,18 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
       case 'sounds': // the whole set: { number, rate, channels, pcm: Int16Array }
         this.loadSounds(data.sounds);
         break;
+      case 'voice': // { table: Int32Array of ur_wasm_voice_table, rows, gain, level }
+        this.voiceGain = data.gain;
+        this.voiceLevel = data.level;
+        new Int32Array(this.module.HEAPU8.buffer, this.module._ur_wasm_voice_table(), data.table.length).set(data.table);
+        if (!this.module._ur_wasm_voice_apply(data.rows)) this.port.postMessage({ type: 'voiceShort' });
+        break;
+      case 'voiceSlots': // [{ slot, rate, channels, mode, loop, duck, pcm: Int16Array, or none to keep the sound, or empty to take it away }]
+        this.loadVoiceSlots(data.slots);
+        break;
+      case 'voicePlay':
+        this.module._ur_wasm_voice_trigger(data.slot, data.on ? 1 : 0);
+        break;
       case 'dispose':
         this.cleanup();
         break;
@@ -66,6 +83,18 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
       if (at) m._free(at);
     }
     if (missing.length) this.port.postMessage({ type: 'soundsMissing', numbers: missing });
+  }
+
+  loadVoiceSlots(slots) {
+    const m = this.module;
+    for (const { slot, rate, channels, mode, loop, duck, pcm } of slots) {
+      if (!pcm) { m._ur_wasm_voice_sample(slot, 0, 1, channels, rate, mode, loop, duck); continue; }
+      const at = pcm.length ? m._malloc(pcm.length * 2) : 0;
+      if (at) new Int16Array(m.HEAPU8.buffer, at, pcm.length).set(pcm);
+      const done = m._ur_wasm_voice_sample(slot, at, at ? Math.floor(pcm.length / channels) : 0, channels, rate, mode, loop, duck);
+      if (pcm.length && !done) this.port.postMessage({ type: 'soundsMissing', numbers: [`voice slot ${slot + 1}`] });
+      if (at) m._free(at);
+    }
   }
 
   async initEngine(sr, wasmBinary, jsCode) {
@@ -113,8 +142,11 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
         return;
       }
 
-      this.outputPtrL = this.module._malloc(this.bufferSize * 4);
-      this.outputPtrR = this.module._malloc(this.bufferSize * 4);
+      if (!this.module._ur_wasm_voice_start(sr || sampleRate)) this.port.postMessage({ type: 'voiceShort' });
+      // one block: left and right out, then left and right in (the microphone)
+      this.outputPtrL = this.module._malloc(this.bufferSize * 16);
+      this.outputPtrR = this.outputPtrL + this.bufferSize * 4;
+      this.inputPtr = this.outputPtrL + this.bufferSize * 8;
       this.updateBufferViews();
       this.initialized = true;
       this.port.postMessage({ type: 'ready' });
@@ -131,6 +163,7 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
     if (this.lastHeapBuffer !== heapF32.buffer) {
       this.outputBufferL = new Float32Array(heapF32.buffer, this.outputPtrL, this.bufferSize);
       this.outputBufferR = new Float32Array(heapF32.buffer, this.outputPtrR, this.bufferSize);
+      this.inputBuffer = new Float32Array(heapF32.buffer, this.inputPtr, this.bufferSize * 2);
       this.lastHeapBuffer = heapF32.buffer;
     }
   }
@@ -138,7 +171,6 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
   cleanup() {
     if (this.module) {
       if (this.outputPtrL) this.module._free(this.outputPtrL);
-      if (this.outputPtrR) this.module._free(this.outputPtrR);
     }
     this.module = null;
     this.outputPtrL = 0;
@@ -170,6 +202,14 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
     this.updateBufferViews();
     if (!this.outputBufferL || !this.outputBufferR) return true;
 
+    // the microphone, when one is connected: the voice section plays it and its sample slot
+    const input = inputs[0], micL = input && input[0], micR = input && (input[1] || input[0]);
+    if (micL) {
+      this.inputBuffer.set(micL.subarray(0, numSamples));
+      this.inputBuffer.set(micR.subarray(0, numSamples), this.bufferSize);
+    }
+    const inL = micL ? this.inputPtr : 0, inR = micL ? this.inputPtr + this.bufferSize * 4 : 0;
+
     // Render in segments so a queued note event keys the engine at its own frame, not at the block start
     let done = 0;
     while (done < numSamples) {
@@ -178,6 +218,7 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
       const off = this.noteEvents.nextOffset(now, numSamples - done, sampleRate);
       const len = off > 0 ? off : numSamples - done;
       this.module._ur_wasm_render(this.outputPtrL + done * 4, this.outputPtrR + done * 4, len);
+      this.module._ur_wasm_voice_render(inL && inL + done * 4, inR && inR + done * 4, this.outputPtrL + done * 4, this.outputPtrR + done * 4, len, this.voiceGain, this.voiceLevel);
       done += len;
     }
     // the lights of the front: which pads sound, 12 bits a group
@@ -185,6 +226,11 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
     if (sounding.join() !== this.sounding) {
       this.sounding = sounding.join();
       this.port.postMessage({ type: 'sounding', groups: sounding });
+    }
+    const playing = this.module._ur_wasm_voice_playing();
+    if (playing !== this.voicePlaying) {
+      this.voicePlaying = playing;
+      this.port.postMessage({ type: 'voicePlaying', slot: playing });
     }
     // process may grow memory; refresh the views before reading
     this.updateBufferViews();

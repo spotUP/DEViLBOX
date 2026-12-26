@@ -82,7 +82,7 @@ at their own pitch; no stretch.
 
 `ur_voice.c` and its loops. A preset is a `ur_preset` of `ur_pack.h`: up to eight rows in order, each an effect with values
 times 10000 and a bit for each value the file gives. `ur_voice_preset(ur, n, preset)`, `ur_voice_handle(ur, 0-10000)`,
-`ur_voice_shake(ur, 0-10000)`, `ur_voice_trigger(ur, slot, on)`, `ur_voice_input(ur, pcm, frames)` (browser only).
+`ur_voice_shake(ur, 0-10000)`, `ur_voice_trigger(ur, slot, on)`, and the input (the microphone, browser only) as the `left` and `right` of `ur_voice_render`.
 A value in use = value + depth x handle + depth x shake + depth x LFO, limited to its range.
 
 ## Packs

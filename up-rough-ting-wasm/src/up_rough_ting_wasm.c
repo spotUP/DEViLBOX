@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "ur_pack.h"
+#include "ur_voice.h"
 
 static ur_pack *g_pack;
 static char *g_text;
@@ -52,27 +52,19 @@ static void target(const char *key, const ur_target *t, const ur_preset *p) {
   if (t->param < 0) return;
   put("\""); put(key); put("\":{");
   if (!t->lfo) number("row", t->row);
-  string("param", t->lfo ? lfo[t->param] : ur_effects[p->row[t->row].effect].params[t->param].key);
+  string("param", t->lfo ? lfo[t->param] : ur_voice_effects[p->row[t->row].effect].params[t->param].key);
   number("depth", t->depth);
   if (t->lfo) string("target", "lfo");
   close("},");
 }
 
-/* Opens a pack; the file must stay where it is until the next call. The text says what is in it; 0 = no memory. */
-const char *ur_wasm_pack_open(const ur_u8 *file, ur_u32 length, const char *name) {
-  static const char *const modes[] = {"oneshot", "hold", "startstop", "key", "legato", "loop"};
+/* The names are those of ur_voice_effects[]: the list of the packs, and EQUALIZER behind it for our own presets. */
+static void presets(const ur_preset *list) {
   static const char *const shapes[] = {"sine", "square", "sawtooth", "random"};
   int i, n, v;
-  ur_pack_close(g_pack);
-  g_pack = ur_pack_open(file, length, name);
-  if (!g_pack || g_pack->failed) return 0;
-  g_length = 0;
-  put("{");
-  string("name", g_pack->name);
-  put("\"pak\":"); put(g_pack->kind & UR_IS_PAK ? "true," : "false,");
   put("\"presets\":[");
   for (i = 0; i < UR_PRESETS; i++) {
-    const ur_preset *p = g_pack->preset + i;
+    const ur_preset *p = list + i;
     if (!p->used) continue;
     put("{");
     number("position", i);
@@ -82,10 +74,10 @@ const char *ur_wasm_pack_open(const ur_u8 *file, ur_u32 length, const char *name
     for (n = 0; n < p->rows; n++) {
       const ur_row *r = p->row + n;
       put("{");
-      string("effect", ur_effects[r->effect].name);
+      string("effect", ur_voice_effects[r->effect].name);
       if (r->bus) number("bus", r->bus);
       put("\"values\":{");
-      for (v = 0; v < UR_VALUES; v++) if (r->given & 1 << v) number(ur_effects[r->effect].params[v].key, r->values[v]);
+      for (v = 0; v < UR_VALUES; v++) if (r->given & 1 << v) number(ur_voice_effects[r->effect].params[v].key, r->values[v]);
       close("}},");
     }
     close("],");
@@ -101,6 +93,20 @@ const char *ur_wasm_pack_open(const ur_u8 *file, ur_u32 length, const char *name
     close("},");
   }
   close("],");
+}
+
+/* Opens a pack; the file must stay where it is until the next call. The text says what is in it; 0 = no memory. */
+const char *ur_wasm_pack_open(const ur_u8 *file, ur_u32 length, const char *name) {
+  static const char *const modes[] = {"oneshot", "hold", "startstop", "key", "legato", "loop"};
+  int i, n;
+  ur_pack_close(g_pack);
+  g_pack = ur_pack_open(file, length, name);
+  if (!g_pack || g_pack->failed) return 0;
+  g_length = 0;
+  put("{");
+  string("name", g_pack->name);
+  put("\"pak\":"); put(g_pack->kind & UR_IS_PAK ? "true," : "false,");
+  presets(g_pack->preset);
   put("\"sounds\":[");
   for (i = 0; i < g_pack->sounds; i++) {
     const ur_sound *s = g_pack->sound + i;
@@ -159,4 +165,13 @@ int ur_wasm_pack_read(int sound, short *out) { return ur_pack_read(g_pack, sound
 void ur_wasm_pack_close(void) {
   ur_pack_close(g_pack);
   g_pack = 0;
+}
+
+/* Our own four start presets of the voice section, as the presets of a pack: {"presets":[...]}. */
+const char *ur_wasm_voice_presets(void) {
+  g_length = 0;
+  put("{");
+  presets(ur_voice_presets);
+  close("}");
+  return g_text;
 }

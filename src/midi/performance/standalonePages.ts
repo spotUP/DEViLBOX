@@ -13,6 +13,7 @@ import { MINITONE303_PARAMS, MINITONE303_WAVES } from '@/engine/minitone303/mini
 import { ATEK303_PARAMS } from '@/engine/atek303/atek303Params';
 import { DFD_ACID_CHOICES, DFD_ACID_LIVE_PARAMS } from '@/engine/dfd-acid/dfdAcidParams';
 import { UP_ROUGH_TING_PARAMS } from '@/engine/upRoughTing/upRoughTingParams';
+import { TING_VOICE_PARAMS } from '@/engine/upRoughTing/upRoughTingVoice';
 import { REBIRTH_808_LAYOUT, REBIRTH_909_LAYOUT, drumParamKey, type DrumKitLayout } from '@/engine/rebirthdrums/rebirthDrumLayout';
 import { INSERT_PARAMS } from '@/engine/uprough/effects/insertEffects';
 import { BUZZMACHINE_INFO, BuzzmachineType } from '@/engine/buzzmachines/BuzzmachineEngine';
@@ -114,6 +115,13 @@ const UP_ROUGH_TING_ROWS: Row[] = (['pad', 'group', 'master'] as const).flatMap(
     key: `${block}.${p.key}`, name: block === 'master' ? p.label : `${block === 'pad' ? 'Pad' : 'Group'} ${p.label}`,
     section: UP_ROUGH_TING_SECTIONS[p.key] ?? (block === 'master' ? EFFECTS : SYNTHESIS), def: p.def, min: p.min, max: p.max, whole: true, choices: p.options,
   })));
+
+/** The voice section: its own controls, the slot controls of the chosen slot, and the play button. The values of the chain have a route per row (`voice.<row>.<key>`), which no fixed page can name. */
+const UP_ROUGH_TING_VOICE_ROWS: Row[] = [
+  ...TING_VOICE_PARAMS.filter((p) => !/\d$/.test(p.key)),
+  ...TING_VOICE_PARAMS.filter((p) => p.key.endsWith('1')).map((p) => ({ ...p, key: p.key.slice(0, -1), label: p.label.replace(/ of Slot 1$/, ' of the Voice Sample') })),
+].map((p): Row => ({ key: `voice.${p.key}`, name: p.label, section: p.key.startsWith('lfo') ? LFO : EFFECTS, def: p.def, min: p.min, max: p.max, whole: true, choices: p.options }))
+  .concat({ key: 'voice.play', name: 'Play Voice Sample', section: EFFECTS, def: 0, min: 0, max: 1, whole: true, choices: OFF_ON });
 
 const drumRows = (kit: DrumKitLayout): Row[] => kit.groups.flatMap((g) => g.knobs.map((k): Row => ({
   key: drumParamKey(g.id, k.key), name: `${g.label} ${k.label}`, section: /level$/i.test(k.key) ? MIXER : /decay|attack/i.test(k.key) ? ENVELOPE : SYNTHESIS,
@@ -615,7 +623,7 @@ export const STANDALONE_PAGES: Partial<Record<SynthType, NKSParameter[]>> = {
   MiniTone303: page('miniTone303', MINITONE303_ROWS),
   Atek303: page('atek303', ATEK303_ROWS),
   DfdAcid: page('dfdAcid', DFD_ACID_ROWS),
-  UpRoughTing: page('upRoughTing', UP_ROUGH_TING_ROWS),
+  UpRoughTing: page('upRoughTing', [...UP_ROUGH_TING_ROWS, ...UP_ROUGH_TING_VOICE_ROWS]),
   Fm1Dub: page('fm1dub', FM1DUB_ROWS),
   Fm1Amb: page('fm1amb', FM1AMB_ROWS),
   KWasub: page('kwasub', KWASUB_ROWS),

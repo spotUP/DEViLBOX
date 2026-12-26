@@ -28,7 +28,7 @@ string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," CORE_ARRAY ${CORE_HEX})
 file(WRITE ${GEN_DIR}/hy_core_bin.h
   "/* generated from amiga-hybrid/core/hy_core.s */\nstatic const unsigned char g_hy_core[] = {${CORE_ARRAY}};\n")
 
-add_executable(UpRoughTing src/up_rough_ting_wasm.c src/up_rough_ting_play.c ${CORE_DIR}/ur_kit.c ${CORE_DIR}/ur_pack.c ${CORE_DIR}/tinfl.c)
+add_executable(UpRoughTing src/up_rough_ting_wasm.c src/up_rough_ting_play.c src/up_rough_ting_voice.c ${CORE_DIR}/ur_kit.c ${CORE_DIR}/ur_voice.c ${CORE_DIR}/ur_pack.c ${CORE_DIR}/tinfl.c)
 target_include_directories(UpRoughTing PRIVATE ${CORE_DIR} ${GEN_DIR})
 musashi_host_add(UpRoughTing)
 # The samples of the kit are in the 68k's memory.
@@ -39,7 +39,7 @@ set_target_properties(UpRoughTing PROPERTIES
 )
 target_compile_options(UpRoughTing PRIVATE -O2 -Wall)
 
-set(EXPORTED_FUNCS "_malloc,_free,_ur_wasm_pack_open,_ur_wasm_pack_read,_ur_wasm_pack_close,_ur_wasm_start,_ur_wasm_set,_ur_wasm_load,_ur_wasm_clear,_ur_wasm_note_on,_ur_wasm_note_off,_ur_wasm_song_on,_ur_wasm_sounding,_ur_wasm_key_on,_ur_wasm_key_off,_ur_wasm_all_off,_ur_wasm_render")
+set(EXPORTED_FUNCS "_malloc,_free,_ur_wasm_pack_open,_ur_wasm_pack_read,_ur_wasm_pack_close,_ur_wasm_start,_ur_wasm_set,_ur_wasm_load,_ur_wasm_clear,_ur_wasm_note_on,_ur_wasm_note_off,_ur_wasm_song_on,_ur_wasm_sounding,_ur_wasm_key_on,_ur_wasm_key_off,_ur_wasm_all_off,_ur_wasm_render,_ur_wasm_voice_presets,_ur_wasm_voice_start,_ur_wasm_voice_table,_ur_wasm_voice_apply,_ur_wasm_voice_sample,_ur_wasm_voice_trigger,_ur_wasm_voice_playing,_ur_wasm_voice_render")
 
 target_link_options(UpRoughTing PRIVATE
     "SHELL:-s MODULARIZE=1"

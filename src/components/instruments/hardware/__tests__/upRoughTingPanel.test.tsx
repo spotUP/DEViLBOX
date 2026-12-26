@@ -68,6 +68,44 @@ describe('Up Rough Ting panel', () => {
     expect(all).toHaveLength(54);
   });
 
+  it('the voice section: preset, sample, level, handle, shake, input gain, play and microphone reach the store or the synth', async () => {
+    const synth = { ...fakeSynth(), voicePlaying: 0, microphoneOpen: false, onVoice: null, voicePlay: vi.fn(), openMicrophone: vi.fn(async () => {}), closeMicrophone: vi.fn() };
+    engine.synth = synth;
+    const preset = { position: 1, name: 'Echo', comment: '', rows: [{ effect: 'DELAY', values: { time: 0.5 } }], handle: { row: 0, param: 'time', depth: 0.2 } };
+    useUpRoughTingStore.getState().setVoicePresets(ID, [preset]);
+    render(<UpRoughTingPanel instrumentId={ID} />);
+    expect(synth.openMicrophone).not.toHaveBeenCalled(); // asked only at the press
+    press('Voice Preset: Off');
+    expect(stored().voice).toMatchObject({ name: 'Echo', values: { preset: 2 }, rows: [{ effect: 8, values: { 0: 5000 } }], handle: { row: 0, param: 0, depth: 2000 } });
+    press('Voice Preset: 2');
+    expect(stored().voice?.rows).toBeUndefined();
+    press('Voice Sample: 1');
+    expect(stored().voice?.values?.slot).toBe(2);
+    fireEvent.keyDown(slider(/Voice Level/), { key: 'Home' });
+    fireEvent.keyDown(slider(/^Handle$/), { key: 'End' });
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Shake' }));
+    expect(stored().voice?.values).toMatchObject({ level: 0, handle: 10000, shake: 10000 });
+    fireEvent.pointerUp(screen.getByRole('button', { name: 'Shake' }));
+    expect(stored().voice?.values?.shake).toBe(0);
+    press('Main');
+    fireEvent.keyDown(slider(/^Knob X/), { key: 'End' });
+    fireEvent.keyDown(slider(/^Knob Y/), { key: 'End' });
+    expect(stored().voice?.values).toMatchObject({ inputGain: 255, inputSend: 255 });
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Play Voice Sample' }));
+    press('Microphone');
+    await waitFor(() => expect(synth.openMicrophone).toHaveBeenCalledTimes(1));
+    expect(synth.voicePlay).toHaveBeenCalledWith(true);
+    // by MIDI: a control, a value of the chain, the preset and the play button
+    press('Voice Preset: Off');
+    routeParameterToEngine('upRoughTing.voice.lfoShape', 1, ID);
+    routeParameterToEngine('upRoughTing.voice.0.echo', 0.5, ID);
+    routeParameterToEngine('upRoughTing.voice.play', 0, ID);
+    await waitFor(() => expect(stored().voice).toMatchObject({ values: { lfoShape: 3 }, rows: [{ values: { 5: 5000 } }] }));
+    await waitFor(() => expect(synth.voicePlay).toHaveBeenCalledWith(false));
+    routeParameterToEngine('upRoughTing.voice.preset', 0, ID);
+    await waitFor(() => expect(stored().voice?.rows).toBeUndefined());
+  });
+
   it('a pad plays its own note in the chosen group and lets it go', async () => {
     render(<UpRoughTingPanel instrumentId={ID} />);
     press('Group Bass');

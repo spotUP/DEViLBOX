@@ -24,6 +24,7 @@ const UpRoughTingDraft: React.FC = () => {
   const [fader, setFader] = useState(0.6);
   const [litPads, setLitPads] = useState<number[]>([]);
   const [sound, setSound] = useState(1);
+  const [voice, setVoice] = useState({ preset: 0, slot: 1, playing: false, microphone: false, shaking: false, level: 1, handle: 0 });
 
   const names: { label: string; x?: string; y?: string } = TING_MODES[mode];
   const screen = [
@@ -44,6 +45,11 @@ const UpRoughTingDraft: React.FC = () => {
       onRecord={() => setRecording((on) => !on)} onPlay={() => setPlaying((on) => !on)}
       onStep={(direction) => setSound((n) => Math.max(1, n + direction))}
       onVolume={setVolume} onX={setX} onY={setY} onFader={setFader}
+      voice={{
+        ...voice, onPreset: () => setVoice((v) => ({ ...v, preset: (v.preset + 1) % 5 })), onSlot: () => setVoice((v) => ({ ...v, slot: v.slot % 4 + 1 })),
+        onPlay: (playing) => setVoice((v) => ({ ...v, playing })), onMicrophone: () => setVoice((v) => ({ ...v, microphone: !v.microphone })),
+        onShake: (shaking) => setVoice((v) => ({ ...v, shaking })), onLevel: (level) => setVoice((v) => ({ ...v, level })), onHandle: (handle) => setVoice((v) => ({ ...v, handle })),
+      }}
     />
   );
 };

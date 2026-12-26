@@ -13,6 +13,8 @@ import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 import { base64ToBytes } from '@/lib/persistence/typedJson';
 import { UP_ROUGH_TING_BLOCKS, UP_ROUGH_TING_PARAMS, type UpRoughTingBlock, type UpRoughTingConfig, type UpRoughTingSound } from './upRoughTingParams';
 import { withTingValue } from './upRoughTingKit';
+import { tingVoiceSlots, tingVoiceState, tingVoiceValue, type TingVoiceSlot } from './upRoughTingVoice';
+import { getMicStream } from '@/lib/voice/micCapture';
 
 const toMidi = (frequency: number | string): number =>
   typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
@@ -33,6 +35,9 @@ export function upRoughTingValues(config: UpRoughTingConfig): ControlValue[] {
 const sameSounds = (a: readonly UpRoughTingSound[], b: readonly UpRoughTingSound[]): boolean =>
   a === b || (a.length === b.length && a.every((s, i) => s === b[i] || (s.number === b[i].number && s.rate === b[i].rate && s.channels === b[i].channels && s.pcm === b[i].pcm)));
 
+const sameSlots = (a: readonly TingVoiceSlot[], b: readonly TingVoiceSlot[]): boolean =>
+  a.every((s, i) => s.mode === b[i].mode && s.loop === b[i].loop && s.duck === b[i].duck && sameSounds(s.sound ? [s.sound] : [], b[i].sound ? [b[i].sound as UpRoughTingSound] : []));
+
 type NoteMessage = { type: 'noteOn' | 'noteOff'; note: number; velocity?: number; time?: number; song?: boolean };
 
 export class UpRoughTingSynth implements DevilboxSynth {
@@ -50,6 +55,14 @@ export class UpRoughTingSynth implements DevilboxSynth {
   sounding: readonly number[] = [0, 0, 0, 0];
   /** Called when `sounding` changes: the lights of the front. */
   onSounding: (() => void) | null = null;
+  /** The voice slot that plays, 1 to 4; 0 = none. */
+  voicePlaying = 0;
+  /** Called when `voicePlaying` or `microphoneOpen` changes. */
+  onVoice: (() => void) | null = null;
+  private voice = '';
+  private slots: TingVoiceSlot[] = [];
+  private microphone: { stream: MediaStream; node: MediaStreamAudioSourceNode } | null = null;
+  private microphoneAsked = false;
 
   constructor(config: UpRoughTingConfig = {}) {
     this.output = getDevilboxAudioContext().createGain();
@@ -79,18 +92,25 @@ export class UpRoughTingSynth implements DevilboxSynth {
 
     // The worklet scope has no URL; Emscripten only needs it to exist
     const jsCode = 'if(typeof URL==="undefined"){globalThis.URL=class{constructor(p,b){this.href=(b||"")+p;this.pathname=p;}};}\n' + js;
-    const worklet = new AudioWorkletNode(context, 'up-rough-ting-processor', { outputChannelCount: [2], numberOfOutputs: 1 });
+    const worklet = new AudioWorkletNode(context, 'up-rough-ting-processor', { outputChannelCount: [2], numberOfInputs: 1, numberOfOutputs: 1 });
     this.worklet = worklet;
     worklet.port.onmessage = (event) => {
       if (event.data.type === 'ready') {
         this.ready = true;
         worklet.port.postMessage({ type: 'set', values: this.values });
         this.sendSounds();
+        this.sendVoice();
+        if (this.microphone) this.microphone.node.connect(worklet);
         for (const message of this.pendingNotes) worklet.port.postMessage(message);
         this.pendingNotes = [];
       } else if (event.data.type === 'sounding') {
         this.sounding = event.data.groups;
         this.onSounding?.();
+      } else if (event.data.type === 'voicePlaying') {
+        this.voicePlaying = event.data.slot;
+        this.onVoice?.();
+      } else if (event.data.type === 'voiceShort') {
+        console.error('Up Rough Ting: no memory for the whole voice chain');
       } else if (event.data.type === 'soundsMissing') {
         console.error('Up Rough Ting: no memory for the sounds', event.data.numbers);
       } else if (event.data.type === 'error') {
@@ -112,6 +132,63 @@ export class UpRoughTingSynth implements DevilboxSynth {
     this.worklet?.port.postMessage({ type: 'sounds', sounds }, sounds.map((s) => s.pcm.buffer));
   }
 
+  /** The chain and its values when they changed, and the slots whose sound or settings changed. */
+  private sendVoice(): void {
+    if (!this.ready || !this.worklet) return;
+    const state = tingVoiceState(this.config), text = `${state.rows} ${state.gain} ${state.level} ${state.table.join()}`;
+    if (text !== this.voice) {
+      this.voice = text;
+      this.worklet.port.postMessage({ type: 'voice', ...state });
+    }
+    const slots = tingVoiceSlots(this.config), before = this.slots;
+    if (before.length && sameSlots(slots, before)) return;
+    this.slots = slots;
+    const changed = slots.flatMap((s) => {
+      const old = before[s.slot], { slot, sound, mode, loop, duck } = s;
+      if (old && sameSlots([s], [old])) return [];
+      const settings = { slot, rate: sound?.rate ?? 0, channels: sound?.channels ?? 1, mode, loop, duck };
+      // the same sound with a new setting: the worklet keeps its frames
+      if (sound && old?.sound && sameSounds([sound], [old.sound])) return [settings];
+      const bytes = sound ? base64ToBytes(sound.pcm) : new Uint8Array(0);
+      return [{ ...settings, pcm: new Int16Array(bytes.buffer, 0, bytes.length >> 1) }];
+    });
+    this.worklet.port.postMessage({ type: 'voiceSlots', slots: changed });
+  }
+
+  /** Starts or lets go the sample of a voice slot (0 to 3; none = the chosen one). What that does is the slot's play mode. */
+  voicePlay(on: boolean, slot = tingVoiceValue(this.config, 'slot') - 1): void {
+    if (this.ready) this.worklet?.port.postMessage({ type: 'voicePlay', slot, on });
+  }
+
+  get microphoneOpen(): boolean {
+    return this.microphone !== null;
+  }
+
+  /** Asks for the microphone and plays it through the voice section. Only ever called from a control the user pressed. */
+  async openMicrophone(): Promise<void> {
+    if (this.microphone || this.microphoneAsked) return;
+    this.microphoneAsked = true;
+    try {
+      const stream = await getMicStream();
+      if (this.disposed || !this.microphoneAsked) { stream.getTracks().forEach((t) => t.stop()); return; }
+      const node = getDevilboxAudioContext().createMediaStreamSource(stream);
+      this.microphone = { stream, node };
+      if (this.worklet) node.connect(this.worklet);
+      this.onVoice?.();
+    } finally {
+      this.microphoneAsked = false;
+    }
+  }
+
+  closeMicrophone(): void {
+    this.microphoneAsked = false;
+    if (!this.microphone) return;
+    this.microphone.node.disconnect();
+    this.microphone.stream.getTracks().forEach((t) => t.stop());
+    this.microphone = null;
+    this.onVoice?.();
+  }
+
   applyConfig(config: UpRoughTingConfig): void {
     const before = this.values, newSounds = !sameSounds(this.config.sounds ?? [], config.sounds ?? []);
     this.config = config;
@@ -120,6 +197,7 @@ export class UpRoughTingSynth implements DevilboxSynth {
     const moved = this.values.filter((v, i) => v[3] !== before[i][3]);
     if (moved.length) this.worklet.port.postMessage({ type: 'set', values: moved });
     if (newSounds) this.sendSounds();
+    this.sendVoice();
   }
 
   private send(message: NoteMessage): void {
@@ -160,6 +238,7 @@ export class UpRoughTingSynth implements DevilboxSynth {
 
   dispose(): void {
     this.disposed = true;
+    this.closeMicrophone();
     if (this.worklet) endWorklet(this.worklet);
     this.worklet = null;
     this.ready = false;

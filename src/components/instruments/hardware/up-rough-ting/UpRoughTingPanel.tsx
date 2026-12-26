@@ -15,7 +15,11 @@ import {
   listTingSounds, loadTingPack, numberTingPack, stepTingSound, tingParam, tingPosition, tingSoundOf, tingValue, TING_GROUP_PADS, TING_KEY_PLACES,
   withTingPosition, withTingProject, withTingSound, withTingValue, type OpenTingPack,
 } from '@engine/upRoughTing/upRoughTingKit';
-import { openTingPack, type TingPackProject } from '@engine/upRoughTing/upRoughTingPacks';
+import { openTingPack, ownTingVoicePresets, type TingPackProject } from '@engine/upRoughTing/upRoughTingPacks';
+import {
+  TING_VOICE_ONE, TING_VOICE_SILENT, TING_VOICE_SLOTS, tingVoiceParam, tingVoicePosition, tingVoiceRows, tingVoiceValue, withTingVoicePosition,
+  withTingVoicePresetNumber, withTingVoiceValue,
+} from '@engine/upRoughTing/upRoughTingVoice';
 import type { UpRoughTingSynth } from '@engine/upRoughTing/UpRoughTingSynth';
 import { resolveColor } from '@components/ui/controlColor';
 import { HybridPlotRow } from '../../controls/AmigaHybridSongControls';
@@ -23,9 +27,11 @@ import { tingPlots } from '../../curves/upRoughTingCurves';
 import { UP_ROUGH_TING_FIRST_NOTE, UP_ROUGH_TING_PARAMS, UP_ROUGH_TING_SILENT, type UpRoughTingBlock, type UpRoughTingConfig } from '@engine/upRoughTing/upRoughTingParams';
 import { noteName } from '../usePanelKeys';
 import { UpRoughTingSoundList } from './UpRoughTingSoundList';
+import { UpRoughTingVoiceEditor } from './UpRoughTingVoiceEditor';
 import { TING_GROUPS, TING_MODES, TING_PAD_LABELS, UpRoughTingHardware, type TingMode } from './UpRoughTingFront';
 
-type Control = readonly [block: UpRoughTingBlock, key: string];
+/** `voice`: a control of the voice section (upRoughTingVoice.ts). */
+type Control = readonly [block: UpRoughTingBlock | 'voice', key: string];
 type Page = readonly [x: Control, y?: Control];
 
 const EFFECT_PAGES: readonly (Page | undefined)[] = [
@@ -43,6 +49,7 @@ const PAGES: Partial<Record<TingMode, readonly Page[]>> = {
     [['pad', 'playMode'], ['pad', 'pan']], [['pad', 'attack'], ['pad', 'release']], [['pad', 'timeMode'], ['pad', 'sampleTempo']],
     [['pad', 'bars'], ['pad', 'slices']], [['pad', 'rootNote'], ['pad', 'muteGroup']], [['pad', 'source'], ['pad', 'synthPreset']],
   ],
+  main: [[['voice', 'inputGain'], ['voice', 'inputSend']]],
   chop: [[['pad', 'trimStart'], ['pad', 'trimLength']]],
   tempo: [[['master', 'tempo']]],
   output: [
@@ -72,6 +79,10 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   const [listed, setListed] = useState<UpRoughTingConfig | null>(null);
   /** What the last opened project left unread, on the display until the next mode. */
   const [told, setTold] = useState('');
+  /** From the synth: the voice slot that plays (0 = none) and whether the microphone is open. */
+  const [voiceNow, setVoiceNow] = useState({ playing: 0, microphone: false });
+  const [shaking, setShaking] = useState(false);
+  const presets = useUpRoughTingStore((s) => s.voicePresets[instrumentId]);
   const fileInput = useRef<HTMLInputElement>(null);
   const open = useRef<OpenTingPack | null>(null);
   /** The note each front pad started, so that it ends when the group changed under the finger. */
@@ -100,7 +111,40 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     if (!synth) return;
     synth.onSounding = () => setSounding(synth.sounding);
     setSounding(synth.sounding);
+    const voice = () => setVoiceNow({ playing: synth.voicePlaying, microphone: synth.microphoneOpen });
+    synth.onVoice = voice;
+    voice();
   };
+  // Our own four presets until a pack brings its own; the test page has no wasm to ask
+  useEffect(() => {
+    if (useUpRoughTingStore.getState().voicePresets[instrumentId]) return;
+    void ownTingVoicePresets().then((own) => {
+      if (!useUpRoughTingStore.getState().voicePresets[instrumentId]) useUpRoughTingStore.getState().setVoicePresets(instrumentId, own);
+    }).catch(() => {});
+  }, [instrumentId]);
+  /** The voice section plays through the synth, which is made with the first note or here. */
+  const withSynth = (use: (synth: UpRoughTingSynth) => void): void => {
+    const instrument = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
+    if (!instrument) return;
+    void getToneEngine().ensureInstrumentReady(instrument).then(() => {
+      const synth = synthOf();
+      if (!synth) return;
+      use(synth);
+      watch();
+    });
+  };
+  const onVoicePreset = (): void => {
+    const list = presets ?? [], now = tingVoiceValue(config, 'preset');
+    // the next position the list has; after the last one, off
+    const next = list.map((p) => p.position + 1).filter((n) => n > now).sort((a, b) => a - b)[0] ?? 0;
+    change((c) => withTingVoicePresetNumber(c, list, next));
+    setTold(next ? `Voice preset ${next}: ${list.find((p) => p.position === next - 1)?.name ?? ''}` : 'Voice preset Off: the voice section is silent');
+  };
+  const onMicrophone = (): void => withSynth((synth) => {
+    if (synth.microphoneOpen) { synth.closeMicrophone(); return; }
+    if (!tingVoiceRows(config).length) setTold('Microphone: choose a voice preset to hear it (orange button)');
+    synth.openMicrophone().catch(() => notify.error('The microphone could not be opened.'));
+  });
   useEffect(watch, [instrumentId, playing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const note = (key: number, down: boolean): void => {
@@ -147,7 +191,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       const opened = numberTingPack(now, pack);
       open.current = opened;
       for (const notice of pack.notices) notify.warning(notice);
-      if (pack.presets.length) notify.warning(`${pack.name || file.name}: ${pack.presets.length} effect presets read. The voice section that plays them is not built yet.`);
+      if (pack.presets.length) useUpRoughTingStore.getState().setVoicePresets(instrumentId, pack.presets);
       if (!pack.sounds.length) return;
       const chosen = useUpRoughTingStore.getState().pads[instrumentId] ?? 0;
       const loaded = loadTingPack(now, chosen, opened);
@@ -195,13 +239,17 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   const [x, y] = (mode === 'effect' ? EFFECT_PAGES[effect] : pages?.[page % pages.length]) ?? [];
   const fader: Control = ['group', UP_ROUGH_TING_PARAMS.group[tingValue(config, 'group', group, 'faderTarget')].key];
 
-  const position = (control?: Control): number => (control ? tingPosition(config, control[0], indexOf(control[0]), control[1]) : 0);
+  const position = (control?: Control): number => (!control ? 0 : control[0] === 'voice' ? tingVoicePosition(config, control[1]) : tingPosition(config, control[0], indexOf(control[0]), control[1]));
   const turn = (control?: Control) => (value: number): void => {
-    if (control) change((now) => withTingPosition(now, control[0], indexOf(control[0]), control[1], value));
+    if (!control) return;
+    const [block, key] = control;
+    change((now) => (block === 'voice' ? withTingVoicePosition(now, key, value) : withTingPosition(now, block, indexOf(block), key, value)));
   };
   /** Name, value, and whether the sound follows yet. */
   const say = (control: Control): string => {
-    const [block, key] = control, p = tingParam(block, key)!, value = tingValue(config, block, indexOf(block), key);
+    const [block, key] = control;
+    if (block === 'voice') return `${tingVoiceParam(key)!.label} ${tingVoiceValue(config, key)}${TING_VOICE_SILENT.has(key) ? ' (no sound yet)' : ''}`;
+    const p = tingParam(block, key)!, value = tingValue(config, block, indexOf(block), key);
     const shown = p.options?.[value - p.min] ?? (/^hundredths/.test(p.unit) ? (value / 100).toFixed(2) : String(value));
     return `${p.label} ${shown}${UP_ROUGH_TING_SILENT.has(`${block}.${key}`) ? ' (no sound yet)' : ''}`;
   };
@@ -245,8 +293,19 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
         onPlay={() => { if (playing) stopPlayback(); else playSong(); }}
         onStep={onStep}
         onVolume={turn(['master', 'volume'])} onX={turn(x)} onY={turn(y)} onFader={turn(fader)}
+        voice={{
+          preset: tingVoiceValue(config, 'preset'), slot: tingVoiceValue(config, 'slot'), playing: voiceNow.playing > 0, microphone: voiceNow.microphone, shaking,
+          level: tingVoicePosition(config, 'level'), handle: tingVoicePosition(config, 'handle'),
+          onPreset: onVoicePreset,
+          onSlot: () => change((now) => withTingVoiceValue(now, 'slot', tingVoiceValue(now, 'slot') % TING_VOICE_SLOTS + 1)),
+          onPlay: (down) => withSynth((synth) => synth.voicePlay(down)),
+          onMicrophone,
+          onShake: (down) => { setShaking(down); change((now) => withTingVoiceValue(now, 'shake', down ? TING_VOICE_ONE : 0)); },
+          onLevel: turn(['voice', 'level']), onHandle: turn(['voice', 'handle']),
+        }}
       >
         <div className="w-full max-w-3xl"><HybridPlotRow plots={tingPlots(config, pad, PLOT_HUES.map((hue) => resolveColor(`var(--hue-${hue})`)))} /></div>
+        <UpRoughTingVoiceEditor config={config} change={change} />
       </UpRoughTingHardware>
       {listed && (
         <UpRoughTingSoundList

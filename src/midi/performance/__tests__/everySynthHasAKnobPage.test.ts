@@ -28,6 +28,7 @@ import { MINITONE303_PARAMS } from '@/engine/minitone303/miniTone303Params';
 import { ATEK303_PARAMS } from '@/engine/atek303/atek303Params';
 import { DFD_ACID_LIVE_PARAMS } from '@/engine/dfd-acid/dfdAcidParams';
 import { UP_ROUGH_TING_PARAMS } from '@/engine/upRoughTing/upRoughTingParams';
+import { TING_VOICE_PARAMS } from '@/engine/upRoughTing/upRoughTingVoice';
 import { readFm1DubWasmData } from '@/engine/fm1dub/fm1dubWasm';
 import { readFm1AmbWasmData } from '@/engine/fm1amb/fm1ambWasm';
 import { readKWasubWasmData } from '@/engine/kwasub/kwasubWasm';
@@ -89,7 +90,11 @@ const OWN: Partial<Record<SynthType, () => Record<string, Known> | Promise<Recor
   MiniTone303: () => table(MINITONE303_PARAMS),
   Atek303: () => table(ATEK303_PARAMS),
   DfdAcid: () => table(DFD_ACID_LIVE_PARAMS),
-  UpRoughTing: () => Object.fromEntries(Object.entries(UP_ROUGH_TING_PARAMS).flatMap(([block, rows]) => rows.map((p) => [`${block}.${p.key}`, p]))),
+  UpRoughTing: () => Object.fromEntries([
+    ...Object.entries(UP_ROUGH_TING_PARAMS).flatMap(([block, rows]) => rows.map((p) => [`${block}.${p.key}`, p])),
+    // the voice section; a slot control without its number turns the chosen slot
+    ...TING_VOICE_PARAMS.map((p) => [`voice.${p.key.replace(/1$/, '')}`, p]), ['voice.play', { min: 0, max: 1, def: 0 }],
+  ]),
   Fm1Dub: () => wasm(readFm1DubWasmData as never, 'fm1dub/Fm1Dub'),
   Fm1Amb: () => wasm(readFm1AmbWasmData as never, 'fm1amb/Fm1Amb'),
   KWasub: () => wasm(readKWasubWasmData as never, 'kwasub/KWasub'),
@@ -168,7 +173,7 @@ const inStereo = (values: object): Record<string, Known> => {
 const chip = (type: string): Record<string, Known> => Object.fromEntries((CHIP_SYNTH_DEFS[type]?.parameters ?? [])
   .filter((p) => p.type !== 'text' && p.type !== 'vowelEditor').map((p) => [p.key, { min: p.min, max: p.max, def: p.default }]));
 /** Ids the router handles by prefix, before its table. */
-const PREFIX_ROUTED = /^(miniTone303|atek303|dfdAcid|fm1dub|fm1amb|kwasub|dubplate|loafbreaker)\.\w+$|^vibeHost\.p\d+$|^upRoughTing\.(pad|group|master)\.\w+$/;
+const PREFIX_ROUTED = /^(miniTone303|atek303|dfdAcid|fm1dub|fm1amb|kwasub|dubplate|loafbreaker)\.\w+$|^vibeHost\.p\d+$|^upRoughTing\.(pad|group|master|voice)\.\w+$/;
 
 const keyOf = (p: NKSParameter) => p.id.slice(p.id.indexOf('.') + 1);
 const volumeOnly = new Set<string>(VOLUME_ONLY_TYPES);
