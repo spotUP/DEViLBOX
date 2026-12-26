@@ -3579,8 +3579,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       {/* Mobile Channel Header */}
       {isMobile && (
         <div className="flex-shrink-0 bg-dark-bgTertiary border-b border-dark-border relative touch-none flex flex-wrap items-center justify-center" {...channelHeaderGestures}>
-          {/* One row from 360 px wide (200 + three 44 px buttons): a second row cost the grid 52 px. */}
-          <div className="flex-1 min-w-[200px] flex items-center justify-between gap-1 px-1 py-1">
+          {/* One row from 360 px wide (200 + three 44 px buttons): a second row cost the grid 52 px. No padding above
+              and below: on a phone every 8 px is part of a pattern row. */}
+          <div className="flex-1 min-w-[200px] flex items-center justify-between gap-1 px-1">
             <button
               onClick={handleHeaderSwipeRight}
               disabled={mobileChannelIndex <= 0}

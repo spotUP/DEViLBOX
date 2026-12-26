@@ -32,6 +32,8 @@ import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import { MobilePanelBar } from '@components/layout/responsive/MobilePanelBar';
 import { trackerTouchLayout } from '../mobile/trackerTouchLayout';
+import { DOCK_HEIGHT_KEY, MobilePatternInput } from '../mobile/MobilePatternInput';
+import { useEditorStore } from '@stores/useEditorStore';
 import { phoneChannelScroll } from '@/lib/tracker/visibleChannels';
 import { isTouchTablet } from '@hooks/useBreakpoint';
 import { useTrackerStore } from '@stores/useTrackerStore';
@@ -93,6 +95,33 @@ describe('which layout the tracker takes', () => {
       expect(SRC, id).toMatch(new RegExp(`<ResponsivePanel id="${id}"[^>]* tablet="sheet"`));
     }
     expect(SRC).toMatch(/<ResponsivePanel id="editor-controls"[^>]* tablet="collapse"/);
+  });
+});
+
+describe('the input dock under the grid of a tablet', () => {
+  const noop = () => {};
+  afterEach(() => { localStorage.removeItem(DOCK_HEIGHT_KEY); useCursorStore.setState((s) => ({ cursor: { ...s.cursor, columnType: 'note' } })); });
+
+  it('is the folding piano of the phone: notes, hex keys on a value column, and the fold is remembered', () => {
+    be(tablet(820, 1180));
+    useEditorStore.setState({ currentOctave: 3 });
+    const notes: number[] = [];
+    const values: number[] = [];
+    const draw = () => render(<MobilePatternInput onNoteInput={(n) => notes.push(n)} onHexInput={(v) => values.push(v)} onDelete={noop} onCopy={noop} onCut={noop} onPaste={noop} />);
+    const first = draw();
+    fireEvent.click(screen.getByRole('button', { name: 'F#3' }));
+    act(() => useCursorStore.setState((s) => ({ cursor: { ...s.cursor, columnType: 'effParam' } })));
+    fireEvent.click(screen.getByRole('button', { name: 'Hex A' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hex E' }));
+    expect(notes).toEqual([43]);
+    expect(values).toEqual([10, 14]);
+    fireEvent.click(screen.getByRole('button', { name: 'Hide keys' }));
+    expect(screen.queryByRole('button', { name: 'Hex A' })).toBeNull();
+    first.unmount();
+    draw();
+    expect(screen.getByRole('button', { name: 'Show keys' }).dataset.dockHeight).toBe('folded');
+    fireEvent.click(screen.getByRole('button', { name: 'Show keys' }));
+    expect(screen.getByRole('button', { name: 'Hex A' })).toBeTruthy();
   });
 });
 

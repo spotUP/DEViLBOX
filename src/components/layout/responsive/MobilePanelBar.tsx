@@ -34,7 +34,7 @@ export const MobilePanelBar: React.FC = () => {
 
   return (
     <div className="flex-shrink-0 flex items-stretch bg-dark-bgSecondary border-b border-dark-border">
-    <div ref={stripRef} onScroll={measure} data-panel-strip className="flex-1 min-w-0 flex items-stretch gap-1 px-1 py-1 overflow-x-auto scrollbar-hidden">
+    <div ref={stripRef} onScroll={measure} data-panel-strip className="flex-1 min-w-0 flex items-stretch gap-1 px-1 overflow-x-auto scrollbar-hidden">
       {panels.map((panel) => (
         <button data-ui="button"
           key={panel.id}
