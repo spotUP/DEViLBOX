@@ -69,6 +69,8 @@ export { KEY as SILVER_KEY, KEY_DOWN as SILVER_KEY_DOWN, LAMP_ON as SILVER_LAMP_
 const LAMP_OFF = 'background:radial-gradient(circle at 36% 30%,#b06a80 0%,#6b1a3b 38%,#3a0a1c 100%);box-shadow:0 0 0 1px #2a1820,0 1px 0 1px rgba(255,255,255,.5)';
 const LAMP_ON = 'background:radial-gradient(circle at 42% 38%,#fff 0%,#ffd2c8 22%,#f4554f 55%,#c2271f 100%);box-shadow:0 0 0 1px #7a1a16,0 0 7px 3px rgba(244,85,79,.6),0 0 2px 1px rgba(255,190,170,.9)';
 const INK = '#121214';
+/** Print drawn on the case itself: a painted case sets --db303-print, the silver unit keeps its ink. */
+const PRINT = `var(--db303-print,${INK})`;
 const BLOCK = '#38383b';
 
 const DB303_SILVER_CSS = `
@@ -160,7 +162,7 @@ const Db303KnobBase: React.FC<{ lg: boolean }> = ({ lg }) => {
   const { r } = knobDims(lg);
   return (
     <>
-      {TICKS[lg ? 'lg' : 'md'].map(([a, length, width]) => <line key={a} y1={-r - 9.5} y2={-r - 9.5 - length} stroke={INK} strokeWidth={width} transform={`rotate(${a})`} />)}
+      {TICKS[lg ? 'lg' : 'md'].map(([a, length, width]) => <line key={a} y1={-r - 9.5} y2={-r - 9.5 - length} stroke={PRINT} strokeWidth={width} transform={`rotate(${a})`} />)}
       <circle cx={1.1} cy={1.5} r={r + 8} fill="url(#db303-shadow)" />
     </>
   );
@@ -207,10 +209,10 @@ const Db303KnobArt: React.FC<{ lg: boolean; angle: number; turnRef?: React.Ref<S
       <path d={flutePath} fill="none" stroke="#18181b" strokeOpacity={0.6} strokeWidth={0.9} />
       <g transform={`translate(0 ${-lift})`}>
         <g ref={turnRef} transform={`rotate(${angle})`}>
-          <path d={`M${-reach} ${-edge}L${reach} ${-edge}L${cap * 0.42} ${-cap * 0.92}L${-cap * 0.42} ${-cap * 0.92}Z`} fill={facing(angle)} stroke="#2a2a2e" strokeOpacity={0.5} strokeWidth={0.4} />
-          <path d={flat} fill="#dedee1" stroke="#fff" strokeOpacity={0.9} strokeWidth={0.7} />
+          <path d={`M${-reach} ${-edge}L${reach} ${-edge}L${cap * 0.42} ${-cap * 0.92}L${-cap * 0.42} ${-cap * 0.92}Z`} className="db303-cap-bevel" fill={facing(angle)} stroke="#2a2a2e" strokeOpacity={0.5} strokeWidth={0.4} />
+          <path d={flat} className="db303-cap-flat" fill="#dedee1" stroke="#fff" strokeOpacity={0.9} strokeWidth={0.7} />
           <line x1={-reach} x2={reach} y1={-edge} y2={-edge} stroke="#fff" strokeOpacity={0.95} strokeWidth={0.8} />
-          <line y1={-cap * 0.6} y2={-cap * 0.93} stroke="#1c1c1e" strokeWidth={lg ? 2.2 : 1.8} />
+          <line className="db303-cap-line" y1={-cap * 0.6} y2={-cap * 0.93} stroke="#1c1c1e" strokeWidth={lg ? 2.2 : 1.8} />
           <line x1={lg ? -1.5 : -1.3} x2={lg ? -1.5 : -1.3} y1={-edge} y2={-cap * 0.93} stroke="#fff" strokeOpacity={0.85} strokeWidth={0.6} />
         </g>
       </g>
@@ -313,8 +315,8 @@ export const Db303Selector: React.FC<{
           onClick={(e) => { if (Math.abs(e.clientY - downY.current) < 4) setIndex((index + 1) % options.length); }}>
           {options.map((o, i) => (
             <g key={o}>
-              <path d={`M${polar(DIAL + 4.5, angleOf(i))}L${DIAL + 9} ${rowOf(i)}L${DIAL + 14} ${rowOf(i)}`} fill="none" stroke={INK} strokeWidth={0.7} />
-              <circle cx={(DIAL + 4.5) * Math.sin((angleOf(i) * Math.PI) / 180)} cy={-(DIAL + 4.5) * Math.cos((angleOf(i) * Math.PI) / 180)} r={1.7} fill={INK} />
+              <path d={`M${polar(DIAL + 4.5, angleOf(i))}L${DIAL + 9} ${rowOf(i)}L${DIAL + 14} ${rowOf(i)}`} fill="none" stroke={PRINT} strokeWidth={0.7} />
+              <circle cx={(DIAL + 4.5) * Math.sin((angleOf(i) * Math.PI) / 180)} cy={-(DIAL + 4.5) * Math.cos((angleOf(i) * Math.PI) / 180)} r={1.7} fill={PRINT} />
             </g>
           ))}
           <circle cx={1.1} cy={1.5} r={DIAL + 1.5} fill="url(#db303-shadow)" />
@@ -340,7 +342,7 @@ export const Db303Selector: React.FC<{
           // A real control (onChange given): the printed name picks its position. The demo unit keeps plain print.
           <span key={o} {...(onChange ? { role: 'radio', 'aria-checked': i === index, 'aria-label': o, onClick: () => setIndex(i) } : { 'aria-hidden': true })}
             className={`absolute -translate-y-1/2 px-[3px] text-[10px] leading-[12px] whitespace-nowrap rounded-[1px] ${onChange ? 'cursor-pointer' : ''}`}
-            style={{ left: DIAL_HALF + DIAL + 14, top: DIAL_HALF + rowOf(i), ...(i === index ? { background: BLOCK, color: '#f4f4f6' } : { color: '#232126' }) }}>{o}</span>
+            style={{ left: DIAL_HALF + DIAL + 14, top: DIAL_HALF + rowOf(i), ...(i === index ? { background: BLOCK, color: '#f4f4f6' } : { color: 'var(--db303-print,#232126)' }) }}>{o}</span>
         ))}
       </div>
     </div>
@@ -371,8 +373,8 @@ const slideFace = (): KnobFace => ({ px, norm, writer }) => {
   const x = px / 2;
   return (
     <svg className="db303-face" aria-hidden="true" width={px} height={px} viewBox={`0 0 ${px} ${px}`} style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible', pointerEvents: 'none' }}>
-      <path d={`M${x - 27} ${px - 5}v-8l8 8v-8`} fill="none" stroke={INK} strokeWidth={1.3} />
-      <path d={`M${x - 28} 13h3v-8h5v8h3`} fill="none" stroke={INK} strokeWidth={1.3} />
+      <path d={`M${x - 27} ${px - 5}v-8l8 8v-8`} fill="none" stroke={PRINT} strokeWidth={1.3} />
+      <path d={`M${x - 28} 13h3v-8h5v8h3`} fill="none" stroke={PRINT} strokeWidth={1.3} />
       <rect x={x - 10} y={1} width={20} height={px - 2} rx={2.5} fill="url(#db303-cap)" stroke="#77787a" strokeWidth={0.5} />
       <rect x={x - 7} y={3} width={14} height={px - 6} rx={1.5} fill="#161618" />
       <g ref={cap} transform={`translate(0 ${(1 - norm) * travel})`}>

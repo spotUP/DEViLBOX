@@ -43,7 +43,7 @@ export const TB303_HARDWARE_HEIGHT = 600;
 
 /**
  * The paint of one case colour: the case edge and its three bands (Db303SilverLook reads them, and is the silver
- * paint when they are not set). Print, keys and knobs are the silver unit's on every case.
+ * paint when they are not set). Keys and print blocks are the silver unit's on every case; the knobs too, except `blackKnobs`.
  */
 export interface TB303CaseColours {
   /** shown in the case colour choice */
@@ -54,6 +54,8 @@ export interface TB303CaseColours {
   keys: string;
   /** the print on the case, when it is not the silver unit's black */
   print?: string;
+  /** the Modded Out units: black knob caps with a red line */
+  blackKnobs?: boolean;
   /** the acid smiley in the place of the maker's mark */
   smiley?: boolean;
 }
@@ -69,7 +71,7 @@ const LIGHT_PRINT = '#c4c3c0';
 /**
  * Every Behringer TD-3 and TD-3-MO case, by the id stored in `config.panelCase` (unset = silver). Colours are
  * estimates from product pictures: thoughts/shared/research/td3-case-references-2026-12-26.md. Paint and print only:
- * knobs, keys and print blocks are the silver unit's on every case.
+ * keys and print blocks are the silver unit's on every case, the knobs on all but the Modded Out three.
  */
 export const TB303_CASES: Record<string, TB303CaseColours> = {
   silver: TB303_SILVER_CASE,
@@ -82,9 +84,9 @@ export const TB303_CASES: Record<string, TB303CaseColours> = {
   strawberry: painted('Strawberry', '#ce3440', '#ffffff', '#a13135'),
   purple: painted('Purple', '#462477', '#ffffff'),
   tangerine: painted('Tangerine', '#ca5320', '#ffffff', '#a74929'),
-  moddedOutSilver: painted('Modded Out Silver', '#dcdfe4'),
-  moddedOutYellow: painted('Modded Out Yellow', '#e8bc34'),
-  moddedOutBlack: painted('Modded Out Black', '#333333', LIGHT_PRINT),
+  moddedOutSilver: { ...painted('Modded Out Silver', '#dcdfe4'), blackKnobs: true },
+  moddedOutYellow: { ...painted('Modded Out Yellow', '#e8bc34'), blackKnobs: true },
+  moddedOutBlack: { ...painted('Modded Out Black', '#333333', LIGHT_PRINT), blackKnobs: true },
 };
 const CASE_OPTIONS = Object.entries(TB303_CASES).map(([value, c]) => ({ value, label: c.name }));
 
@@ -205,6 +207,10 @@ ${KEYS} [data-step-run]{left:5px;right:auto;bottom:6px;width:16px;height:16px;bo
 .tb303hw .hw-tip button{flex:0 0 auto;width:17px;height:14px;padding:0;font-size:11px;line-height:1}
 .tb303hw .hw-tip span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tb303hw .hw-tip span:first-of-type{flex:1 1 auto}
+/* Modded Out: black knob caps with a red line (the red is the silver unit's own lamp red, no measured value exists). */
+.tb303hw[data-knobs=black] .db303-cap-flat{fill:#1b1b1d;stroke-opacity:.25}
+.tb303hw[data-knobs=black] .db303-cap-bevel{fill:#2c2c30}
+.tb303hw[data-knobs=black] .db303-cap-line{stroke:var(--color-accent)}
 `;
 
 /** The 303's own knobs (the lg Knob) get the large drawn knob, every other knob the small one. */
@@ -351,7 +357,7 @@ export const TB303DevilFishPanel: React.FC<TB303DevilFishPanelProps> = memo(({ c
 
   return (
     <KnobFaceContext.Provider value={Face}>
-      <div className="db303-editor db303s tb303hw" data-tb303-hardware style={caseVars(colours)}>
+      <div className="db303-editor db303s tb303hw" data-tb303-hardware data-knobs={colours.blackKnobs ? 'black' : undefined} style={caseVars(colours)}>
         <Db303SilverDefs />
         <style>{CSS}</style>
         <div className="db303-case">

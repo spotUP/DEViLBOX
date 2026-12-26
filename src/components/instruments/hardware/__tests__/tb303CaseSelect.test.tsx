@@ -56,6 +56,20 @@ describe('TB-303 case select', () => {
     expect(open('moddedOutYellow').smiley()).toBeNull();
   });
 
+  it('gives the three Modded Out cases black knobs, and no other case', () => {
+    expect(Object.keys(TB303_CASES).filter((id) => TB303_CASES[id].blackKnobs)).toEqual(['moddedOutSilver', 'moddedOutYellow', 'moddedOutBlack']);
+    expect(open('moddedOutSilver').container.querySelector('[data-tb303-hardware]')!.getAttribute('data-knobs')).toBe('black');
+    cleanup();
+    expect(open('red').container.querySelector('[data-tb303-hardware]')!.hasAttribute('data-knobs')).toBe(false);
+  });
+
+  it('draws the selector and waveform print in the print colour of the case', () => {
+    const panel = open('black');
+    const dark = [...panel.container.querySelectorAll('.db303-dial [stroke], .db303-dial [fill], .db303-dial span:not([aria-checked=true])')]
+      .filter((el) => [el.getAttribute('stroke'), el.getAttribute('fill'), (el as HTMLElement).style?.color].some((c) => c === '#121214' || c === '#232126' || c === 'rgb(35, 33, 38)'));
+    expect(dark).toEqual([]);
+  });
+
   it('writes the picked case and nothing else', () => {
     const panel = open();
     fireEvent.click(panel.getByTitle('Case'));
