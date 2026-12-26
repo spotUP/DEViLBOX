@@ -29,6 +29,7 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
     this.voiceGain = 1;
     this.voiceLevel = 1;
     this.voicePlaying = 0;
+    this.voiceSettings = []; // [mode, loop, duck] of each voice slot
 
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
@@ -88,6 +89,7 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
   loadVoiceSlots(slots) {
     const m = this.module;
     for (const { slot, rate, channels, mode, loop, duck, pcm } of slots) {
+      this.voiceSettings[slot] = [mode, loop, duck];
       if (!pcm) { m._ur_wasm_voice_sample(slot, 0, 1, channels, rate, mode, loop, duck); continue; }
       const at = pcm.length ? m._malloc(pcm.length * 2) : 0;
       if (at) new Int16Array(m.HEAPU8.buffer, at, pcm.length).set(pcm);
@@ -95,6 +97,12 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
       if (pcm.length && !done) this.port.postMessage({ type: 'soundsMissing', numbers: [`voice slot ${slot + 1}`] });
       if (at) m._free(at);
     }
+  }
+
+  /** Ends the sample of a voice slot in every play mode: the core stops a slot that takes its settings again, and keeps its sound. */
+  stopVoiceSample() {
+    const slot = this.module._ur_wasm_voice_playing() - 1;
+    if (slot >= 0) this.module._ur_wasm_voice_sample(slot, 0, 1, 1, 0, ...this.voiceSettings[slot]);
   }
 
   async initEngine(sr, wasmBinary, jsCode) {
@@ -186,7 +194,7 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
       // a note of the song starts a loop pad from its beginning every time; a note from the hand switches it off and on
       case 'noteOn': (ev.song ? this.module._ur_wasm_song_on : this.module._ur_wasm_note_on)(ev.note - FIRST_NOTE, ev.velocity); break;
       case 'noteOff': this.module._ur_wasm_note_off(ev.note - FIRST_NOTE); break;
-      case 'allNotesOff': this.module._ur_wasm_all_off(); break;
+      case 'allNotesOff': this.module._ur_wasm_all_off(); this.stopVoiceSample(); break;
     }
   }
 

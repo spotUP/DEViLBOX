@@ -201,14 +201,18 @@ describe('one section per tab on a phone', () => {
     expect(screen.getByRole('status')).toBeTruthy();
   });
 
-  it('Sampler: the sample and its envelopes have a tab each', slow, async () => {
+  it('Sampler: every page of the sample editor opens, and shows its own controls', slow, async () => {
     const body = await open('Sampler');
-    await screen.findByRole('heading', { name: 'SAMPLE EDITOR' }, wait);
-    await screen.findByRole('tablist', { name: 'Section' }, wait);
-    expect(walkTabs(body)).toEqual(['SAMPLE EDITOR', 'Volume Envelope']);
-    expect(within(body).getByText('BASE NOTE')).toBeTruthy();
-    // Fourteen buttons of 44 px do not fit in 390 px: their rows wrap.
-    for (const title of ['Cut (Ctrl+X)', 'Fade In']) expect([...within(body).getByTitle(title).parentElement!.classList]).toContain('flex-wrap');
+    const strip = await screen.findByRole('tablist', { name: 'Sample editor pages' }, wait);
+    const names = within(strip).getAllByRole('tab').map((t) => t.textContent ?? '');
+    expect(names).toEqual(['Sample', 'Edit', 'Effects', 'Generate', 'Envelopes', 'Map', 'Slices']);
+    walkOwnTabs(body, names);
+    for (const [page, text] of [['Sample', 'Base Note'], ['Envelopes', 'Volume Envelope'], ['Map', 'Sample Map']]) {
+      fireEvent.click(within(strip).getByRole('tab', { name: page }));
+      expect(within(body).getByText(text).closest('[hidden]'), `${text} is on ${page}`).toBeNull();
+    }
+    // The 44 px buttons of the Edit page do not fit in 390 px: their rows wrap.
+    for (const title of ['Cut (Ctrl+X)', 'Fade the selection in']) expect([...within(body).getByTitle(title).parentElement!.classList]).toContain('flex-wrap');
   });
 
   it.each(['TB303', 'Surge'] as SynthType[])('%s: the desktop editor has no tabs, no hidden section and no touch class', { timeout: 60_000 }, async (type) => {

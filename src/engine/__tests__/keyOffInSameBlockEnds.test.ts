@@ -329,7 +329,7 @@ describe('release-all on Stop', () => {
       .map((n) => [`${n}Synth`, 'triggerAttack does nothing'])),
     SuperColliderSynth: 'one voice, its release takes no note', SymphonieSynth: 'release stops the engine', ActionamicsSynth: 'release stops the engine',
     SteveTurnerSynth: 'one preview voice', SoundMonSynth: 'one preview voice',
-    VSTBridgeSynth: 'needs a plugin descriptor', VibeHostSynth: 'needs a hosted plugin', GeonkickSynth: 'own test below', DX7Synth: 'needs the firmware ROM, which is not in the repository',
+    VSTBridgeSynth: 'needs a plugin descriptor', VibeHostSynth: 'needs a hosted plugin', GeonkickSynth: 'own test below', UpRoughTingSynth: 'own test below: a pad needs a sound', DX7Synth: 'needs the firmware ROM, which is not in the repository',
   };
   it('every synth without releaseAll is run here or named with its reason', () => {
     const sources = import.meta.glob<string>('../*/*Synth.ts', { eager: true, query: '?raw', import: 'default' });
@@ -394,6 +394,48 @@ describe('release-all on Stop', () => {
     render(4);
     expect(await peak(true)).toBeLessThanOrEqual(QUIET);
   });
+
+  // A loop from the hand runs on after its key, so a release of the notes alone does not end it.
+  it.each([['Oneshot', 0], ['Key', 1], ['Legato', 2], ['Loop', 3]])('UpRoughTingSynth, %s pads: Stop ends the keys, the song note and the voice sample, and drops a note sent ahead', async (_name, playMode) => {
+    quiet();
+    const { UpRoughTingSynth } = await import('@/engine/upRoughTing/UpRoughTingSynth');
+    const { TING_VOICE_EFFECTS, withTingVoiceEffect, withTingVoiceValue } = await import('@/engine/upRoughTing/upRoughTingVoice');
+    // Ten seconds: longer than the test, so nothing ends by itself
+    const pcm = Buffer.from(Int16Array.from({ length: SR * 10 }, (_, i) => Math.round(12000 * Math.sin((2 * Math.PI * 500 * i) / SR))).buffer).toString('base64');
+    const pads = Object.fromEntries([24, 28, 31, 36].map((pad) => [pad, { sound: 1, playMode }]));
+    let config: ConstructorParameters<typeof UpRoughTingSynth>[0] = { pad: pads, sounds: [{ number: 1, name: 'Tone', rate: SR, channels: 1, pcm }] };
+    config = withTingVoiceEffect(config, 0, TING_VOICE_EFFECTS.findIndex((e) => e.name === 'SAMPLE'));
+    for (const [key, value] of [['sound1', 1], ['playMode1', 2], ['loop1', 1]] as const) config = withTingVoiceValue(config, key, value);
+    /** What one source gives by itself before the stop, and everything after it. */
+    const peaks = async (start: (s: InstanceType<typeof UpRoughTingSynth>, now: number) => void, halt: boolean) => {
+      freshContext();
+      heard = [];
+      const s = new UpRoughTingSynth(config);
+      await until(() => heard.includes('voiceSlots'));
+      await settle(50);
+      start(s, clock / SR);
+      await settle(30);
+      const sound = render(0.3), now = clock / SR;
+      if (halt) stop(s as unknown as Stoppable, now + 0.01);
+      await settle(30);
+      render(0.2);
+      return { sound, after: render(1), errors: errors.join() };
+    };
+    const sources: Record<string, Parameters<typeof peaks>[0]> = {
+      key: (s) => s.triggerAttack('C4', undefined, 1),
+      'song note': (s) => s.songAttack('E4', undefined, 1),
+      'voice sample': (s) => s.voicePlay(true),
+    };
+    for (const [name, start] of Object.entries(sources)) {
+      const on = await peaks(start, false), off = await peaks(start, true);
+      expect(on.after, `${name} runs on without a stop (${on.errors})`).toBeGreaterThan(AUDIBLE);
+      expect(off.sound, `${name} sounds before the stop`).toBeGreaterThan(AUDIBLE);
+      expect(off.after, `${name} after the stop`).toBeLessThanOrEqual(QUIET);
+    }
+    const ahead: Parameters<typeof peaks>[0] = (s, now) => { s.triggerAttack('C5', now + 0.8, 1); };
+    expect((await peaks(ahead, false)).after, 'a note sent ahead starts without a stop').toBeGreaterThan(AUDIBLE);
+    expect((await peaks(ahead, true)).after, 'a note sent ahead after the stop').toBeLessThanOrEqual(QUIET);
+  }, 120_000);
 
   it('SunVoxModularSynth: drops the rows sent ahead, then lets the note go', async () => {
     const { SunVoxModularSynth } = await import('@/engine/sunvox-modular/SunVoxModularSynth');
