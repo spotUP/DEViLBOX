@@ -2,6 +2,7 @@
  * The settings of a shared song: tempo, groove, instruments, mixer and automation curves. SongSyncLayer keeps the settings both sides hold and
  * sends what differs from them; the stores replace what they change, so an unchanged reference is an unchanged value.
  */
+import { sameJson } from '@/lib/tracker/patternMerge';
 import { useTransportStore } from '@stores';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useMixerStore } from '@/stores/useMixerStore';
@@ -24,7 +25,6 @@ export function readSettings() {
 export type SongSettings = ReturnType<typeof readSettings>;
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
-const same = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 /** The messages that bring a peer from `was` to `now`. */
 export function settingsChanges(now: SongSettings, was: SongSettings): SettingsMsg[] {
@@ -35,7 +35,7 @@ export function settingsChanges(now: SongSettings, was: SongSettings): SettingsM
 
   if (now.curves !== was.curves) {
     const before = new Map(was.curves.map((c) => [c.id, c]));
-    const curves = now.curves.filter((c) => !same(c, before.get(c.id)));
+    const curves = now.curves.filter((c) => !sameJson(c, before.get(c.id)));
     for (const c of now.curves) before.delete(c.id);
     if (curves.length > 0 || before.size > 0) out.push({ type: 'automation', curves, removed: [...before.keys()] });
   }
@@ -57,11 +57,11 @@ export function settingsChanges(now: SongSettings, was: SongSettings): SettingsM
   now.channels.forEach((channel, ch) => {
     const prev = was.channels[ch] as typeof channel | undefined;
     if (channel === prev) return;
-    const changes = Object.fromEntries(Object.entries(channel).filter(([k, v]) => !same(v, prev?.[k as keyof typeof channel])));
+    const changes = Object.fromEntries(Object.entries(channel).filter(([k, v]) => !sameJson(v, prev?.[k as keyof typeof channel])));
     if (Object.keys(changes).length > 0) mixer.channels.push({ ch, changes });
   });
-  if (!same(now.sendBuses, was.sendBuses)) mixer.sendBuses = now.sendBuses;
-  if (!same(now.groups, was.groups)) mixer.groups = now.groups;
+  if (!sameJson(now.sendBuses, was.sendBuses)) mixer.sendBuses = now.sendBuses;
+  if (!sameJson(now.groups, was.groups)) mixer.groups = now.groups;
   if (now.delayCompensation !== was.delayCompensation) mixer.delayCompensation = now.delayCompensation;
   if (mixer.channels.length > 0 || Object.keys(mixer).length > 2) out.push(mixer);
   return out;
@@ -78,7 +78,7 @@ function instrumentChange(inst: InstrumentConfig, prev: InstrumentConfig | undef
   for (const key of new Set([...Object.keys(raw), ...Object.keys(rawPrev)])) {
     if (raw[key] === rawPrev[key]) continue;
     const value = toTypedJson(saved[key]);
-    if (same(value, toTypedJson(savedPrev[key]))) continue;
+    if (sameJson(value, toTypedJson(savedPrev[key]))) continue;
     if (value === undefined) removed.push(key);
     else changes[key] = value;
   }
@@ -159,18 +159,18 @@ function applyMixer(msg: MixerMsg): void {
   // Everything else goes through the setters: a load builds every effect again, which is heard at each step of a knob.
   const setChain = (target: MixerChainTarget, chain: EffectConfig[], old: EffectConfig[]): void => {
     chain.forEach((fx, i) => {
-      if (!same(fx, old[i])) mixer.updateChainEffect(target, i, { enabled: fx.enabled, wet: fx.wet, parameters: fx.parameters });
+      if (!sameJson(fx, old[i])) mixer.updateChainEffect(target, i, { enabled: fx.enabled, wet: fx.wet, parameters: fx.parameters });
     });
   };
   groups.forEach((g, i) => {
     const old = mixer.groups[i];
-    if (same(g, old)) return;
+    if (sameJson(g, old)) return;
     mixer.updateGroup(g.id, { name: g.name, volume: g.volume, pan: g.pan, muted: g.muted });
     setChain({ kind: 'group', id: g.id }, g.insertEffects, old.insertEffects);
   });
   sendBuses.forEach((b, bus) => {
     const old = mixer.sendBuses[bus];
-    if (!old || same(b, old)) return;
+    if (!old || sameJson(b, old)) return;
     if (b.volume !== old.volume) mixer.setSendBusVolume(bus, b.volume);
     if (b.muted !== old.muted) mixer.setSendBusMute(bus, b.muted);
     setChain({ kind: 'send', bus }, b.effects, old.effects);

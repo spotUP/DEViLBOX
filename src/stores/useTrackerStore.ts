@@ -10,6 +10,7 @@ import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { current } from 'immer';
 import { shiftPositionIndex, shiftSlotMuteKeys } from '@/lib/tracker/playbackOrder';
+import { dropsChangedRows, mergePattern, patternPlace } from '@/lib/tracker/patternMerge';
 import type {
   ChannelData,
   Pattern,
@@ -759,6 +760,25 @@ export function applyInstrumentChanges(changes: InstrumentChange[], dir: 'undo' 
 const klysOrderOf = ({ sequences, songLength, loopPoint }: KlysOrderFields): KlysOrderFields => ({ sequences, songLength, loopPoint });
 
 /**
+ * After an edit by the other person of a session: the step moves patterns by numbers that no longer fit, or it takes
+ * away rows that person has written in since.
+ */
+function stepLosesPeerEdit(action: HistoryAction, dir: 'undo' | 'redo'): boolean {
+  const { patterns } = useTrackerStore.getState();
+  if (action.peerEdited === 'list' && (action.order || action.changes.some((c) => c.before === null))) return true;
+  if (action.patternList) {
+    const { before, after } = action.patternList;
+    const [source, target] = dir === 'undo' ? [after, before] : [before, after];
+    return source.some((p, i) => typeof p !== 'number'
+      && dropsChangedRows(patterns[i], p, target.find((t): t is Pattern => typeof t !== 'number' && t.id === p.id)));
+  }
+  return action.changes.some((c) => {
+    const [from, to] = dir === 'undo' ? [c.after, c.before] : [c.before, c.after];
+    return !!from && dropsChangedRows(patterns[patternPlace(patterns, c.patternIndex, from.id)], from, to ?? undefined);
+  });
+}
+
+/**
  * Put one history step's patterns and song order back (undo) or forward (redo).
  * Patterns the step appended (`before: null`) are removed on undo and appended
  * again on redo; the others are replaced and resynced to the playing engines.
@@ -772,6 +792,13 @@ function applyHistoryStep(action: HistoryAction, dir: 'undo' | 'redo'): void {
     if (action.cursor) restoreCursor(action.cursor);
     return;
   }
+  if (action.peerEdited && stepLosesPeerEdit(action, dir)) {
+    // The step stays as it is in the song, so it leaves the history, and older steps cannot count on the list they saw.
+    useHistoryStore.setState((s) => { (dir === 'undo' ? s.redoStack : s.undoStack).pop(); });
+    useHistoryStore.getState().markPeerEdit(true);
+    notify.warning(`"${action.description}" was not ${dir === 'undo' ? 'undone' : 'redone'}: the other person has changed the same patterns or the song order since.`);
+    return;
+  }
   if (action.patternList && action.order) {
     const [source, target] = dir === 'undo' ? (['after', 'before'] as const) : (['before', 'after'] as const);
     const { patterns, currentPositionIndex, currentPatternIndex, slotMutes, patternOrder } = useTrackerStore.getState();
@@ -779,7 +806,12 @@ function applyHistoryStep(action: HistoryAction, dir: 'undo' | 'redo'): void {
     if (patterns.length !== action.patternList[source].length) return;
     const from = action.patternList[dir === 'undo' ? 'back' : 'from'];
     const order = [...action.order[target]];
-    const list = action.patternList[target].map((p) => (typeof p === 'number' ? patterns[p] : structuredClone(p)));
+    const recorded = action.patternList[source];
+    const list = action.patternList[target].map((p) => {
+      if (typeof p === 'number') return patterns[p];
+      const at = action.peerEdited ? recorded.findIndex((r) => typeof r !== 'number' && r.id === p.id) : -1;
+      return at < 0 ? structuredClone(p) : mergePattern(patterns[at], recorded[at] as Pattern, p);
+    });
     const position = Math.min(movedPosition(from, currentPositionIndex), order.length - 1);
     // Still on the pattern the edit showed: back to the one shown then. Else the same pattern under its other number.
     let shown = currentPatternIndex === action.patternList.shown[source]
@@ -811,9 +843,12 @@ function applyHistoryStep(action: HistoryAction, dir: 'undo' | 'redo'): void {
         }
         continue;
       }
-      if (c.patternIndex < 0 || c.patternIndex >= state.patterns.length) continue;
-      replaced.push({ index: c.patternIndex, before: useTrackerStore.getState().patterns[c.patternIndex] });
-      state.patterns[c.patternIndex] = structuredClone(dir === 'undo' ? c.before : c.after);
+      const [from, to] = dir === 'undo' ? [c.after, c.before] : [c.before, c.after];
+      const { patterns: now } = useTrackerStore.getState();
+      const index = action.peerEdited ? patternPlace(now, c.patternIndex, from.id) : c.patternIndex;
+      if (index < 0 || index >= state.patterns.length) continue;
+      replaced.push({ index, before: now[index] });
+      state.patterns[index] = action.peerEdited ? mergePattern(now[index], from, to) : structuredClone(to);
     }
     const order = action.order?.[dir === 'undo' ? 'before' : 'after'];
     const following = state.patternOrder[state.currentPositionIndex] === state.currentPatternIndex;

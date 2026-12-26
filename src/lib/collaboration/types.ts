@@ -51,13 +51,18 @@ export interface MixerMsg {
   delayCompensation?: boolean;
 }
 
+/**
+ * `id`: the pattern the message is about. The receiver goes by it, because `pi` is a place in the sender's list and the
+ * two lists differ while a delete is on its way. A peer on an older version ignores it, or does not send it.
+ */
 export type DataChannelMsg =
   | { type: 'full_sync'; project: SavedProject }
-  | { type: 'cell'; pi: number; ci: number; ri: number; cell: TrackerCell }
-  | { type: 'patch_batch'; ops: CellOp[] }
-  | { type: 'full_pattern'; pi: number; pattern: Pattern }
+  | { type: 'cell'; id?: string; pi: number; ci: number; ri: number; cell: TrackerCell }
+  | { type: 'patch_batch'; id?: string; ops: CellOp[] }
+  /** Without `id` the pattern goes to that place, whatever stands there (an insert or a move shifts the rest). */
+  | { type: 'full_pattern'; id?: string; pi: number; pattern: Pattern }
   | { type: 'pattern_add'; pattern: Pattern }
-  | { type: 'pattern_delete'; pi: number }
+  | { type: 'pattern_delete'; id?: string; pi: number }
   /** The whole order list. A peer on an older version ignores it. */
   | { type: 'pattern_order'; order: number[] }
   /** The last full_sync did not open here: send the song again. A peer on an older version ignores it. */

@@ -16,6 +16,8 @@ import { openSavedSong } from '@/lib/song/openSong';
 import { reopenSavedSong } from '@/lib/song/savedSong';
 import { snapshotSong } from '@/lib/song/snapshotSong';
 import { clearExplicitlySaved } from '@/lib/persistence/explicitSave';
+import { useHistoryStore } from '@/stores/useHistoryStore';
+import { patternPlace, sameJson } from '@/lib/tracker/patternMerge';
 import { notify } from '@/stores/useNotificationStore';
 import type { CollaborationClient } from './CollaborationClient';
 import { applySettingsChange, readSettings, settingsChanges, type SongSettings } from './songSettings';
@@ -168,13 +170,14 @@ export function applyRemotePatch(msg: DataChannelMsg): void {
     || msg.type === 'groove' || msg.type === 'automation';
   if (isSetting) flushSettings(); // a change made here that still waits goes out before the peer's value replaces it
   applyingRemote = true;
+  const store = useTrackerStore.getState();
   try {
-    const store = useTrackerStore.getState();
 
     if (msg.type === 'cell') {
       // Apply single-cell patch: clone the target pattern, update the cell, replace
       const { patterns, replacePattern } = store;
-      const pat = patterns[msg.pi];
+      const pi = patternPlace(patterns, msg.pi, msg.id);
+      const pat = patterns[pi];
       if (!pat) return;
       const ch = pat.channels[msg.ci];
       if (!ch) return;
@@ -189,7 +192,7 @@ export function applyRemotePatch(msg: DataChannelMsg): void {
           return { ...c, rows };
         }),
       };
-      replacePattern(msg.pi, updated);
+      replacePattern(pi, updated);
 
     } else if (msg.type === 'patch_batch') {
       // Group ops by pattern for efficiency
@@ -199,7 +202,8 @@ export function applyRemotePatch(msg: DataChannelMsg): void {
         if (!byPattern.has(op.pi)) byPattern.set(op.pi, []);
         byPattern.get(op.pi)!.push(op);
       }
-      for (const [pi, ops] of byPattern) {
+      for (const [sentPi, ops] of byPattern) {
+        const pi = patternPlace(patterns, sentPi, msg.id);
         const pat = patterns[pi];
         if (!pat) continue;
         const channels = pat.channels.map((c, ci) => {
@@ -217,13 +221,13 @@ export function applyRemotePatch(msg: DataChannelMsg): void {
       }
 
     } else if (msg.type === 'full_pattern') {
-      store.replacePattern(msg.pi, msg.pattern);
+      store.replacePattern(patternPlace(store.patterns, msg.pi, msg.id), msg.pattern);
 
     } else if (msg.type === 'pattern_add') {
       store.importPattern(msg.pattern);
 
     } else if (msg.type === 'pattern_delete') {
-      store.deletePattern(msg.pi);
+      store.deletePattern(patternPlace(store.patterns, msg.pi, msg.id));
 
     } else if (msg.type === 'pattern_order') {
       const { order } = msg;
@@ -242,15 +246,40 @@ export function applyRemotePatch(msg: DataChannelMsg): void {
     // peer_view and peer_cursor are handled by useCollaborationStore directly
   } finally {
     applyingRemote = false;
+    const { patterns, patternOrder } = useTrackerStore.getState();
+    const listChanged = patterns.length !== store.patterns.length || patterns.some((p, i) => p.id !== store.patterns[i].id)
+      || patternOrder.join() !== store.patternOrder.join();
+    if (patterns !== store.patterns || listChanged) useHistoryStore.getState().markPeerEdit(listChanged);
   }
 }
 
 // ─── Subscribe to local changes and broadcast ─────────────────────────────────
 
+/**
+ * The patterns that went when nothing else changed in the list, the last one first; else none. Sent as deletes alone:
+ * as patterns moved up one place, they would overwrite what the peer typed in them at the same moment.
+ */
+function deletedPatterns(patterns: Pattern[], prevPatterns: Pattern[]): Array<{ pi: number; id: string }> {
+  const kept = prevPatterns.filter((p) => patterns.includes(p));
+  if (kept.length === prevPatterns.length || kept.length !== patterns.length || kept.some((p, i) => p !== patterns[i])) return [];
+  return prevPatterns.map((p, pi) => ({ pi, id: p.id })).filter(({ pi }) => !patterns.includes(prevPatterns[pi])).reverse();
+}
+
 /** Send the peer what differs between two states of the patterns and the order list (Immer ref equality). */
 function sendPatternChanges(client: CollaborationClient, now: SongPatterns, prev: SongPatterns): void {
   const { patterns } = now;
   const prevPatterns = prev.patterns;
+  const deleted = patterns === prevPatterns ? [] : deletedPatterns(patterns, prevPatterns);
+  if (deleted.length > 0) {
+    let order = prev.patternOrder;
+    for (const { pi, id } of deleted) {
+      client.send({ type: 'pattern_delete', pi, id });
+      order = order.filter((p) => p !== pi).map((p) => (p > pi ? p - 1 : p)); // as deletePattern does at the peer
+      if (order.length === 0) order = [0];
+    }
+    if (now.patternOrder.join() !== order.join()) client.send({ type: 'pattern_order', order: now.patternOrder });
+    return;
+  }
   for (let pi = 0; pi < patterns.length; pi++) {
     if (patterns[pi] === prevPatterns[pi]) continue;
 
@@ -267,7 +296,7 @@ function sendPatternChanges(client: CollaborationClient, now: SongPatterns, prev
     // Another pattern in this place (delete, insert, move) or another shape: cells alone would leave the old name and length.
     if (pat.id !== prevPat.id || pat.name !== prevPat.name || pat.length !== prevPat.length || pat.channels.length !== prevPat.channels.length
       || pat.channels.some((ch, ci) => ch.rows.length !== prevPat.channels[ci].rows.length)) {
-      client.send({ type: 'full_pattern', pi, pattern: pat });
+      client.send({ type: 'full_pattern', ...(pat.id === prevPat.id ? { id: pat.id } : {}), pi, pattern: pat });
       continue;
     }
 
@@ -278,20 +307,21 @@ function sendPatternChanges(client: CollaborationClient, now: SongPatterns, prev
       const ch = pat.channels[ci];
       const prevCh = prevPat.channels[ci];
       for (let ri = 0; ri < ch.rows.length; ri++) {
-        if (ch.rows[ri] !== prevCh?.rows[ri]) {
+        // An undo writes the whole pattern: an unchanged cell would overwrite what the peer types there meanwhile.
+        if (!sameJson(ch.rows[ri], prevCh?.rows[ri])) {
           ops.push({ pi, ci, ri, cell: ch.rows[ri] });
         }
       }
     }
 
     if (ops.length === 0) {
-      // Non-cell change (length, name) — send full pattern
-      client.send({ type: 'full_pattern', pi, pattern: pat });
+      // Non-cell change (a channel's name or colour) — send full pattern
+      if (!sameJson(pat, prevPat)) client.send({ type: 'full_pattern', id: pat.id, pi, pattern: pat });
     } else if (ops.length === 1) {
       const { pi: p, ci, ri, cell } = ops[0];
-      client.send({ type: 'cell', pi: p, ci, ri, cell });
+      client.send({ type: 'cell', id: pat.id, pi: p, ci, ri, cell });
     } else {
-      client.send({ type: 'patch_batch', ops });
+      client.send({ type: 'patch_batch', id: pat.id, ops });
     }
   }
 

@@ -204,6 +204,150 @@ describe('two people share one song', { timeout: 60_000 }, () => {
     expect(joiner.song()).toEqual(before);
   });
 
+  const note = (b: Browser, id: string, row: number) => b.song().patterns.find((p) => p.id === id)?.rows[0][row]?.note;
+  const type = (b: Browser, id: string, row: number, n: number) => b.tracker().setCell(0, row, { note: n }, b.song().patterns.findIndex((p) => p.id === id));
+  const ids = (b: Browser) => b.song().patterns.map((p) => p.id);
+
+  it('undo and redo of a note keep the note the other person typed in the same pattern since', async () => {
+    await join();
+    type(creator, 'p0', 0, 70);
+    await settle();
+    type(joiner, 'p0', 5, 71);
+    await settle();
+    creator.tracker().undoEdit();
+    await settle();
+    expect([note(creator, 'p0', 0), note(creator, 'p0', 5)]).toEqual([10, 71]);
+    expect(joiner.song()).toEqual(creator.song());
+    creator.tracker().redoEdit();
+    await settle();
+    expect([note(creator, 'p0', 0), note(creator, 'p0', 5)]).toEqual([70, 71]);
+    expect(joiner.song()).toEqual(creator.song());
+  });
+
+  it('undo keeps what the other person put in the same cell since', async () => {
+    await join();
+    type(creator, 'p0', 0, 70);
+    await settle();
+    joiner.tracker().setCell(0, 0, { volume: 33 }, 0);
+    await settle();
+    creator.tracker().undoEdit();
+    await settle();
+    expect(creator.tracker().patterns[0].channels[0].rows[0]).toMatchObject({ note: 10, volume: 33 });
+    type(creator, 'p0', 1, 70);
+    await settle();
+    type(joiner, 'p0', 1, 71);
+    await settle();
+    creator.tracker().undoEdit();
+    await settle();
+    expect(note(creator, 'p0', 1)).toBe(71);
+    expect(joiner.song()).toEqual(creator.song());
+  });
+
+  it('a note typed while the other person\'s undo is on its way stays on both sides', async () => {
+    await join();
+    type(creator, 'p0', 0, 70);
+    await settle();
+    creator.tracker().undoEdit();
+    type(joiner, 'p0', 5, 71);
+    await settle();
+    expect([note(creator, 'p0', 0), note(creator, 'p0', 5)]).toEqual([10, 71]);
+    expect(joiner.song()).toEqual(creator.song());
+  });
+
+  it('undo goes to the pattern it was typed in after the other person deleted an earlier one', async () => {
+    await join();
+    type(creator, 'p2', 0, 70);
+    await settle();
+    joiner.tracker().deletePattern(0, true);
+    await settle();
+    creator.tracker().undoEdit();
+    await settle();
+    expect(ids(creator)).toEqual(['p1', 'p2', 'p3']);
+    expect([note(creator, 'p1', 0), note(creator, 'p2', 0), note(creator, 'p3', 0)]).toEqual([20, 30, 40]);
+    expect(joiner.song()).toEqual(creator.song());
+  });
+
+  it('undo of a note in a pattern the other person deleted changes nothing', async () => {
+    await join();
+    type(creator, 'p1', 0, 70);
+    await settle();
+    joiner.tracker().deletePattern(1, true);
+    await settle();
+    const before = creator.song();
+    creator.tracker().undoEdit();
+    await settle();
+    expect(creator.song()).toEqual(before);
+    expect(joiner.song()).toEqual(before);
+  });
+
+  for (const who of ['creator', 'joiner'] as const) {
+    it(`a delete by the ${who} that crosses a note of the other person leaves the same song on both sides, with the note`, async () => {
+      await join();
+      const [deletes, types] = who === 'creator' ? [creator, joiner] : [joiner, creator];
+      deletes.tracker().deletePattern(0, true);
+      type(types, 'p1', 5, 71);
+      await settle();
+      expect(ids(creator)).toEqual(['p1', 'p2', 'p3']);
+      expect([note(creator, 'p1', 5), note(creator, 'p2', 5)]).toEqual([71, 35]);
+      expect(joiner.song()).toEqual(creator.song());
+    });
+  }
+
+  it('two deletes that cross, and a note in a pattern being deleted, leave the same song on both sides', async () => {
+    await join();
+    creator.tracker().deletePattern(0, true);
+    joiner.tracker().deletePattern(1, true);
+    type(joiner, 'p0', 5, 71);
+    await settle();
+    expect(ids(creator)).toEqual(['p2', 'p3']);
+    expect(creator.song().order).toEqual([0, 1]);
+    expect(joiner.song()).toEqual(creator.song());
+  });
+
+  it('a move is not undone by old numbers after the other person deleted a pattern, and older notes still are', async () => {
+    await join();
+    type(creator, 'p2', 0, 70);
+    creator.tracker().reorderPatterns(0, 3);
+    await settle();
+    joiner.tracker().deletePattern(0, true); // p1 stands first now
+    await settle();
+    const before = creator.song();
+    creator.tracker().undoEdit();
+    await settle();
+    expect(creator.song()).toEqual(before);
+    creator.tracker().undoEdit();
+    await settle();
+    expect(ids(creator)).toEqual(['p2', 'p3', 'p0']);
+    expect(note(creator, 'p2', 0)).toBe(30);
+    expect(joiner.song()).toEqual(creator.song());
+  });
+
+  it('a split is undone with the note the other person typed in the kept part, and not undone when it would lose one', async () => {
+    await join();
+    const split = async () => {
+      creator.tracker().setCurrentPattern(1);
+      creator.cursor.setState((s) => ({ cursor: { ...s.cursor, rowIndex: 3 } }));
+      creator.tracker().splitPatternAtCursor();
+      await settle();
+    };
+    await split();
+    type(joiner, 'p1', 1, 71);
+    await settle();
+    creator.tracker().undoEdit();
+    await settle();
+    expect(ids(creator)).toEqual(['p0', 'p1', 'p2', 'p3']);
+    expect([note(creator, 'p1', 1), note(creator, 'p1', 6)]).toEqual([71, 26]);
+    expect(joiner.song()).toEqual(creator.song());
+    await split();
+    joiner.tracker().setCell(0, 1, { note: 72 }, 2);
+    await settle();
+    const before = creator.song();
+    creator.tracker().undoEdit();
+    await settle();
+    expect(creator.song()).toEqual(before);
+    expect(joiner.song()).toEqual(before);
+  });
+
   it('instrument, speed, fader, groove and automation go both ways', async () => {
     await join();
     creator.instruments().updateInstrument(1, { envelope: { attack: 99, decay: 1, sustain: 2, release: 3 } } as Partial<InstrumentConfig>);

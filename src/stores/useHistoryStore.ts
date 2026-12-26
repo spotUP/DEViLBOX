@@ -112,6 +112,11 @@ export interface HistoryAction {
   hybridSong?: { before: HybridSongState; after: HybridSongState };
   /** Patterns split, joined or moved; `order` holds the song order of the same step. */
   patternList?: PatternListChange;
+  /**
+   * The other person of a session edited patterns since this step was recorded: undo and redo merge instead of writing
+   * the snapshots back. 'list': the pattern list or the order changed too, so recorded numbers no longer fit.
+   */
+  peerEdited?: 'cells' | 'list';
 }
 
 /**
@@ -179,6 +184,8 @@ interface HistoryStore {
   pushHybridSongAction: (description: string, hybridSong: NonNullable<HistoryAction['hybridSong']>, coalesceKey?: string) => void;
   /** One undo step for patterns split, joined or moved, with the song order that follows them. */
   pushPatternListAction: (type: ActionType, description: string, patternList: PatternListChange, order: { before: number[]; after: number[] }) => void;
+  /** The other person of a session changed patterns (`list`: their list or order): see HistoryAction.peerEdited. */
+  markPeerEdit: (list: boolean) => void;
   /** Pops the step and returns it; apply it with useTrackerStore.undoEdit, which calls this. */
   undo: () => HistoryAction | null;
   redo: () => HistoryAction | null;
@@ -251,7 +258,8 @@ export const useHistoryStore = create<HistoryStore>()(
     pushMultiAction: (type, description, changes, order, instruments, coalesceKey) =>
       set((state) => {
         const top = state.undoStack[state.undoStack.length - 1];
-        if (coalesceKey !== undefined && top?.coalesceKey === coalesceKey) {
+        // Amended after a peer's edit, the step would hold that edit as its own.
+        if (coalesceKey !== undefined && top?.coalesceKey === coalesceKey && !top.peerEdited) {
           amendTop(top, changes, order, instruments);
           state.redoStack = [];
           return;
@@ -326,6 +334,13 @@ export const useHistoryStore = create<HistoryStore>()(
           return;
         }
         pushSideAction(state, { type: 'AMIGA_HYBRID_SONG', description, hybridSong: { ...hybridSong }, ...(coalesceKey !== undefined ? { coalesceKey } : {}) });
+      }),
+
+    markPeerEdit: (list) =>
+      set((state) => {
+        for (const step of [...state.undoStack, ...state.redoStack]) {
+          if (step.peerEdited !== 'list') step.peerEdited = list ? 'list' : 'cells';
+        }
       }),
 
     // Undo last action
