@@ -20,7 +20,7 @@ const dir = resolve(__dirname, '../../../../public/setbfree');
 
 type Step = (mod: Organ, s: number) => void;
 /** Holds a note; `steps` run at the start of their block. */
-async function render(params: Array<[number, number]>, { note = 60, steps = {} as Record<number, Step> } = {}): Promise<Float32Array> {
+async function render(params: Array<[number, number]>, { note = 60, steps = {} as Record<number, Step>, blocks = 120 } = {}): Promise<Float32Array> {
   const create = new Function(`${readFileSync(resolve(dir, 'SetBfree.js'), 'utf8')}; return createSetBfree;`)() as (arg: object) => Promise<Organ>;
   let memory: WebAssembly.Memory | undefined;
   const original = WebAssembly.instantiate;
@@ -33,7 +33,7 @@ async function render(params: Array<[number, number]>, { note = 60, steps = {} a
   try { mod = await create({ wasmBinary: readFileSync(resolve(dir, 'SetBfree.wasm')) }); } finally { WebAssembly.instantiate = original; }
   const s = mod._setbfree_create(48000);
   for (const [id, v] of params) mod._setbfree_set_param(s, id, v);
-  const N = 512, blocks = 120;
+  const N = 512;
   const l = mod._malloc(N * 4), r = mod._malloc(N * 4);
   for (let w = 0; w < 4; w++) mod._setbfree_process(s, l, r, N);
   mod._setbfree_note_on(s, note, 100);
@@ -123,5 +123,38 @@ describe('organ manual setting', () => {
     const held = tail(await render(base, { note: 48 }));
     expect(tail(off)).toBeLessThan(held / 1000);
     expect(tail(panic)).toBeLessThan(held / 1000);
+  });
+
+  // The pedal has 32 keys: from C4 up it was silent, and the owner's keyboard starts there.
+  it.each(MANUALS)('every note from C-1 to the top sounds on %s', async (_name, manual) => {
+    const silent: number[] = [];
+    for (let note = 0; note <= 127; note++) {
+      if (rms(await render([[38, 0], [MANUAL, manual]], { note, blocks: 24 })) < 0.01) silent.push(note);
+    }
+    expect(silent).toEqual([]);
+  }, 60_000);
+
+  it.each([['pedal', 2, 60, 48], ['pedal', 2, 12, 24], ['upper', 0, 24, 36], ['lower', 1, 108, 96]])(
+    '%s (%i): note %i plays the key of note %i', async (_name, manual, note, key) => {
+      const base: Array<[number, number]> = [[38, 0], [MANUAL, manual]];
+      expect(change(await render(base, { note }), await render(base, { note: key }))).toBeLessThan(1e-3);
+    });
+
+  it('a pedal note above the pedalboard goes silent on key off, also after the setting changed', async () => {
+    const base: Array<[number, number]> = [[38, 0], [MANUAL, 2]];
+    const held = tail(await render(base, { note: 60 }));
+    const off = await render(base, { note: 60, steps: { 20: (m, s) => m._setbfree_note_off(s, 60) } });
+    const moved = await render(base, { note: 60, steps: { 10: (m, s) => m._setbfree_set_param(s, MANUAL, 0), 20: (m, s) => m._setbfree_note_off(s, 60) } });
+    expect(held).toBeGreaterThan(0.01);
+    expect(tail(off)).toBeLessThan(held / 1000);
+    expect(tail(moved)).toBeLessThan(held / 1000);
+  });
+
+  it('two notes on one pedal key: it sounds until both are let go', async () => {
+    const base: Array<[number, number]> = [[38, 0], [MANUAL, 2]];
+    const both: Record<number, Step> = { 5: (m, s) => m._setbfree_note_on(s, 72, 100), 10: (m, s) => m._setbfree_note_off(s, 60) };
+    const one = tail(await render(base, { note: 60, steps: both }));
+    expect(one).toBeGreaterThan(0.01);
+    expect(tail(await render(base, { note: 60, steps: { ...both, 20: (m, s) => m._setbfree_note_off(s, 72) } }))).toBeLessThan(one / 1000);
   });
 });

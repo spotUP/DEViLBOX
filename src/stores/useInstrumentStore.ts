@@ -1098,7 +1098,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       const bfreePreset = (updates as { setbfreeNativePatch?: string }).setbfreeNativePatch;
       if (bfreePreset && !(replace && updates.setbfree)) {
         const patch = SETBFREE_NATIVE_FACTORY_PRESETS.find((p) => p.name === bfreePreset);
-        if (patch) updates = { ...updates, setbfree: setbfreeConfigFromNativeValues(patch.values) };
+        if (patch) updates = { ...updates, setbfree: { ...retyped?.setbfree, ...setbfreeConfigFromNativeValues(patch.values) } };
       }
       // Same for Calf Monosynth and TAL-NoiseMaker: the preset's values become instrument.calfMono / instrument.talNoizeMaker.
       const calfPreset = (updates as { calfMonoNativePatch?: string }).calfMonoNativePatch;

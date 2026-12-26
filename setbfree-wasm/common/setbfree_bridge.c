@@ -277,6 +277,17 @@ void setbfree_process(void* ptr, float* left, float* right, int nframes)
 
 void setbfree_note_off(void* ptr, int note);
 
+/* Upstream has keys for MIDI 36-96 (upper, lower) and 24-55 (pedal) and drops every other note.
+ * A note outside plays the same key name in the nearest octave that exists. */
+static int fold_note(int manual, int note)
+{
+    int first = manual == 2 ? 24 : 36;
+    int last  = manual == 2 ? 55 : 96;
+    while (note < first) note += 12;
+    while (note > last) note -= 12;
+    return note;
+}
+
 void setbfree_note_on(void* ptr, int note, int velocity)
 {
     SetBfreeState* s = (SetBfreeState*)ptr;
@@ -290,7 +301,7 @@ void setbfree_note_on(void* ptr, int note, int velocity)
     /* setBfree routes MIDI via parse_raw_midi_data. Build a raw note-on. */
     unsigned char msg[3];
     msg[0] = (unsigned char)(0x90 | manual); /* note on; channel 0 = upper, 1 = lower, 2 = pedal */
-    msg[1] = (unsigned char)note;
+    msg[1] = (unsigned char)fold_note(manual, note);
     msg[2] = (unsigned char)(velocity & 0x7F);
     parse_raw_midi_data(&s->inst, msg, 3);
 }
@@ -300,11 +311,16 @@ void setbfree_note_off(void* ptr, int note)
     SetBfreeState* s = (SetBfreeState*)ptr;
     if (!s) return;
     note &= 0x7F;
-    int manual = s->key_manual[note] ? s->key_manual[note] - 1 : 0;
+    if (!s->key_manual[note]) return;
+    int manual = s->key_manual[note] - 1;
+    int key = fold_note(manual, note);
     s->key_manual[note] = 0;
+    /* Notes an octave apart can share a key: it goes up with the last of them. */
+    for (int i = 0; i < 128; i++)
+        if (s->key_manual[i] == manual + 1 && fold_note(manual, i) == key) return;
     unsigned char msg[3];
     msg[0] = (unsigned char)(0x80 | manual); /* note off on the manual that got the note on */
-    msg[1] = (unsigned char)note;
+    msg[1] = (unsigned char)key;
     msg[2] = 0;
     parse_raw_midi_data(&s->inst, msg, 3);
 }

@@ -103,6 +103,12 @@ export interface SetBfreeConfig {
   outputLevel?: number;   // 0-1
   swellPedal?: number;    // 0-1
   manual?: number;        // the manual that notes play: 0=upper, 1=lower, 2=pedal (bridge: PARAM_MANUAL)
+  // Bridge parameters 36, 37, 41 and 42. Not in DEFAULT_SETBFREE: an unset key is not sent, so the engine keeps
+  // its own start value (the default named here) until the control is turned.
+  overdriveInputGain?: number;  // 0-1, default 0.3567
+  overdriveOutputGain?: number; // 0-1, default 0.0787
+  overdriveFeedback?: number;   // 0-1, default 0
+  keyClickLevel?: number;       // 0-1, default 0.5
 }
 
 export const DEFAULT_SETBFREE: SetBfreeConfig = {
@@ -256,7 +262,7 @@ export const SETBFREE_PRESETS: Record<string, SetBfreeConfig> = {
 
 // Native factory presets re-exported above from setbfreeNativePresets.ts
 
-const CONFIG_KEYS: (keyof SetBfreeConfig)[] = [
+export const CONFIG_KEYS: (keyof SetBfreeConfig)[] = [
   // Upper drawbars (0-8)
   'upper16', 'upper513', 'upper8', 'upper4', 'upper223',
   'upper2', 'upper135', 'upper113', 'upper1',
@@ -278,12 +284,17 @@ const CONFIG_KEYS: (keyof SetBfreeConfig)[] = [
   'overdriveEnable', 'overdriveCharacter', 'reverbMix', 'reverbWet',
   // Global (48-53)
   'volume', 'keyClick', 'tuning', 'outputLevel', 'swellPedal', 'manual',
+  // Overdrive and key click detail (54-57)
+  'overdriveInputGain', 'overdriveOutputGain', 'overdriveFeedback', 'keyClickLevel',
 ];
 
-/** The factory registrations hold 27-34 in the order of the WASM parameters; 35-43 are filled with zeros, and none has a manual. */
+/**
+ * The factory registrations hold 27-34 in the order of the WASM parameters; 35-43 are filled with zeros, and none has a manual.
+ * 9-26 are zeros too: no registration names the lower or pedal drawbars, and setBfree leaves a bank it does not name alone.
+ */
 const NATIVE_VALUE_KEYS: (keyof SetBfreeConfig | null)[] = CONFIG_KEYS.map((key, i) =>
   i === 31 ? 'vibratoType' : i === 32 ? 'vibratoUpper' : i === 33 ? 'vibratoLower' : i === 34 ? 'leslieSpeed'
-    : (i >= 35 && i <= 43) || key === 'manual' ? null : key);
+    : (i >= 9 && i <= 26) || (i >= 35 && i <= 43) || key === 'manual' ? null : key);
 
 /** A native patch's value array as a SetBfreeConfig (single mapping for engine and store). */
 export function setbfreeConfigFromNativeValues(values: readonly number[]): SetBfreeConfig {
@@ -315,6 +326,8 @@ const WASM_PARAM_INDEX: Record<number, number> = {
   49: 40,
   // Output level, swell pedal and manual
   51: 53, 52: 54, 53: 55,
+  // Overdrive input gain, output gain and feedback, key click level
+  54: 36, 55: 37, 56: 42, 57: 41,
 };
 
 /** The engine's value for a config value: the overdrive character is 0-127 here and 0-1 there. */

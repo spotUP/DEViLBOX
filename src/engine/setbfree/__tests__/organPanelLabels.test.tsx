@@ -20,4 +20,11 @@ describe('organ editor switches', () => {
     fireEvent.click(screen.getByRole('button', { name: label }));
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining(expected));
   });
+
+  it('shows the pedal drawbars without a click, pulled out on a new organ', () => {
+    render(<SetBfreeControls config={DEFAULT_SETBFREE} onChange={vi.fn()} />);
+    const bank = screen.getByRole('heading', { name: 'Pedals' }).parentElement!;
+    // 16 foot at 8, 8 foot at 4
+    expect(bank.textContent).toBe("Pedals816'05⅓'48'04'02⅔'02'01⅗'01⅓'01'");
+  });
 });

@@ -80,4 +80,12 @@ describe('setBfree native preset becomes the instrument config', () => {
     expect(last.upper16).toBe(5);
     expect(UPPER.slice(1).map((k) => last[k])).toEqual(LENNY.slice(1));
   });
+
+  it('a preset leaves the manual and the lower and pedal drawbars as they are: it names none of them', () => {
+    useInstrumentStore.getState().updateInstrument(id, { setbfree: { ...DEFAULT_SETBFREE, manual: 2, pedal16: 6 } } as Partial<InstrumentConfig>);
+    calls.length = 0;
+    pick('Lenny Dee 1');
+    expect(stored()).toMatchObject({ manual: 2, pedal16: 6, pedal8: 4, lower16: 8, lower513: 4 });
+    expect(calls.filter(([k, v]) => k.startsWith('pedal') && v !== stored()[k as 'pedal16'])).toEqual([]);
+  });
 });

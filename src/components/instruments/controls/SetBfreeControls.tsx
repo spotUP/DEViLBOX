@@ -5,7 +5,7 @@
  * Leslie speaker, effects, and master controls.
  */
 
-import React, { useRef, useEffect, useCallback, useState } from 'react';
+import React, { useRef, useEffect, useCallback } from 'react';
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
 import type { SetBfreeConfig } from '@/engine/setbfree/SetBfreeSynth';
@@ -85,8 +85,6 @@ export const SetBfreeControls: React.FC<SetBfreeControlsProps> = ({ config, onCh
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
 
-  const [showPedals, setShowPedals] = useState(false);
-
   const updateParam = useCallback((key: keyof SetBfreeConfig, value: number) => {
     onChange({ ...configRef.current, [key]: value });
   }, [onChange]);
@@ -105,7 +103,7 @@ export const SetBfreeControls: React.FC<SetBfreeControlsProps> = ({ config, onCh
           title="The manual that the notes of this instrument play"
         />
         <p className="mt-2 text-[10px] text-text-muted">
-          Notes: Upper and Lower C2 to C7, Pedal C1 to G3.
+          Keys: Upper and Lower C2 to C7, Pedal C1 to G3. Other notes play the nearest octave.
         </p>
       </div>
 
@@ -115,29 +113,8 @@ export const SetBfreeControls: React.FC<SetBfreeControlsProps> = ({ config, onCh
       {/* ═══ LOWER MANUAL ═══ */}
       <DrawbarBank title="Lower Manual" keys={LOWER_KEYS} merged={merged} update={updateParam} />
 
-      {/* ═══ PEDALS (collapsible) ═══ */}
-      <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-warning/20">
-        <Button variant="ghost" size="sm"
-          onClick={() => setShowPedals(!showPedals)}
-          className=" uppercase tracking-tight text-sm text-accent-warning w-full text-left flex items-center gap-2"
-        >
-          <span className={`transition-transform ${showPedals ? 'rotate-90' : ''}`}>&#9654;</span>
-          Pedals
-        </Button>
-        {showPedals && (
-          <div className="flex justify-center gap-1 sm:gap-2 mt-4">
-            {DRAWBAR_LABELS.map((label, i) => (
-              <DrawbarSlider
-                key={i}
-                label={label}
-                value={(merged[PEDAL_KEYS[i]] as number) ?? 0}
-                color={DRAWBAR_COLORS[i]}
-                onChange={(v) => updateParam(PEDAL_KEYS[i], v)}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+      {/* ═══ PEDALS ═══ */}
+      <DrawbarBank title="Pedals" keys={PEDAL_KEYS} merged={merged} update={updateParam} />
 
       {/* ═══ PERCUSSION ═══ */}
       <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-warning/20">
