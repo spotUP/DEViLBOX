@@ -270,7 +270,6 @@ export default defineConfig({
         path.resolve(__dirname, 'data') + '/**', // root only: src/**/data must stay watched
         path.resolve(__dirname, 'icons') + '/**', // root only: src/**/icons must stay watched
         '**/Turntable/**',
-        '**/Vestax Mixer/**',
         '**/*.png',
         '**/*.jpg',
         '**/*.wav',
