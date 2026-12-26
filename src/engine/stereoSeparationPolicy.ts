@@ -55,7 +55,9 @@ export function resolveTrackerNodeSeparation(
   modplugSeparation: number,  // ModPlug 0-200
   useLibopenmptPlayback: boolean,
   nativeRoutedCount: number,
+  ownWidth = false,           // the song plays at the width it was made with, whatever the setting
 ): number {
+  if (ownWidth) return 100;
   return mode === 'modplug'
     ? modplugSeparation
     : resolvePt2NodeSeparation(stereoSeparation, useLibopenmptPlayback, nativeRoutedCount);

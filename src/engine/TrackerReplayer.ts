@@ -2525,7 +2525,8 @@ export class TrackerReplayer {
    */
   private refreshSeparationNode(): number {
     const nodeSep = resolveTrackerNodeSeparation(this.stereoMode, this.stereoSeparation,
-      this.modplugSeparation, this.useLibopenmptPlayback, this.routedNativeEngines.size);
+      this.modplugSeparation, this.useLibopenmptPlayback, this.routedNativeEngines.size,
+      !this.isDJDeck && !!this.song?.amigaHybridFileData); // a DJ deck keeps the setting
     this.applyNodeSeparation(nodeSep);
     return nodeSep;
   }

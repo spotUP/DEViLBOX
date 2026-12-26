@@ -56,4 +56,16 @@ describe('stereo separation reaches every engine through one master stage', () =
     expect(seen.nodes[0].at(-1)).toBe(40);
     expect(seen.master).toEqual([]);
   });
+
+  // Owner 2026-12-26: Hybrid songs play at their own full width, as in the WAV files; every other format keeps the setting.
+  it.each(['modplug', 'pt2'] as const)('an Amiga Hybrid song plays at its own full width in %s mode, the next song at the setting', (mode) => {
+    seen.master.length = 0; seen.nodes.length = 0;
+    const replayer = new TrackerReplayer();
+    const hold = (song: object): void => { Object.assign(replayer, { song, routedNativeEngines: new Set(['AmigaHybridSynth']) }); };
+    const set = (): void => { replayer.setStereoSeparation(50); replayer.setModplugSeparation(50); replayer.setStereoSeparationMode(mode); };
+    hold({ amigaHybridFileData: new ArrayBuffer(1) }); set();
+    expect(seen.master.at(-1)).toBe(100);
+    hold({}); set();
+    expect(seen.master.at(-1)).toBe(50);
+  });
 });
