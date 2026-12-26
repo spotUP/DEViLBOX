@@ -29,6 +29,8 @@ import { SunVoxImportDialog } from '@components/instruments/SunVoxImportDialog';
 import { ScaleVolumeDialog } from './ScaleVolumeDialog';
 import { FadeVolumeDialog } from './FadeVolumeDialog';
 import { RemapInstrumentDialog } from './RemapInstrumentDialog';
+import { PatternToolsDialog } from './PatternToolsDialog';
+import type { PatternTool } from '@stores/tracker/patternTools';
 import { RandomizeDialog } from '@components/dialogs/RandomizeDialog';
 import { AcidPatternGeneratorDialog } from '@components/dialogs/AcidPatternGeneratorDialog';
 import { PatternOrderModal } from '@components/dialogs/PatternOrderModal';
@@ -226,6 +228,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
   const [showScaleVolume, setShowScaleVolume] = useState(false);
   const [showFadeVolume, setShowFadeVolume] = useState(false);
   const [showRemapInstrument, setShowRemapInstrument] = useState(false);
+  const [patternTool, setPatternTool] = useState<PatternTool['kind'] | null>(null);
   const [volumeOpScope, setVolumeOpScope] = useState<'block' | 'track' | 'pattern'>('block');
   const [remapOpScope, setRemapOpScope] = useState<'block' | 'track' | 'pattern' | 'song'>('block');
   // Randomize dialog
@@ -347,6 +350,12 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
       case 'remap-instrument-song':
         setRemapOpScope(dialogOpen.slice('remap-instrument-'.length) as 'block' | 'track' | 'pattern' | 'song');
         setShowRemapInstrument(true);
+        break;
+      case 'pattern-tool-transpose':
+      case 'pattern-tool-split':
+      case 'pattern-tool-operands':
+      case 'pattern-tool-relocate':
+        setPatternTool(dialogOpen.slice('pattern-tool-'.length) as PatternTool['kind']);
         break;
       case 'song-cleanup':
         setShowCleanup(true);
@@ -876,6 +885,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
           onCancel={() => setShowRemapInstrument(false)}
         />
       )}
+      {patternTool && <PatternToolsDialog kind={patternTool} onClose={() => setPatternTool(null)} />}
       {showPatternOrder && (
         <PatternOrderModal onClose={() => setShowPatternOrder(false)} />
       )}

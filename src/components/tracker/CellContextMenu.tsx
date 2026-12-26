@@ -559,6 +559,19 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
     { type: 'divider' },
     // Its one entry in the app (owner 2026-12-26 looked for it here, not in the main Menu). Records the selection, or the whole pattern.
     { id: 'render-to-sample', label: 'Render Pattern to Sample...', icon: <AudioWaveform size={14} />, disabled: !!caps.reason('pattern-grid'), title: caps.reason('pattern-grid') ?? undefined, onClick: () => { useUIStore.getState().openDialogCommand('render-to-sample'); onClose(); } },
+    // Pattern tools with their own scope choice (selection, channel, pattern, song): PatternToolsDialog. Their one entry in the app.
+    {
+      id: 'pattern-tools',
+      label: 'Pattern Tools',
+      disabled: !!caps.reason('pattern-edit'),
+      title: caps.reason('pattern-edit') ?? undefined,
+      submenu: [
+        { id: 'pattern-tool-transpose', label: 'Transpose Notes...', onClick: () => { useUIStore.getState().openDialogCommand('pattern-tool-transpose'); onClose(); } },
+        { id: 'pattern-tool-split', label: 'Split Channel...', onClick: () => { useUIStore.getState().openDialogCommand('pattern-tool-split'); onClose(); } },
+        { id: 'pattern-tool-operands', label: 'Effect Operands...', onClick: () => { useUIStore.getState().openDialogCommand('pattern-tool-operands'); onClose(); } },
+        { id: 'pattern-tool-relocate', label: 'Relocate Effects...', onClick: () => { useUIStore.getState().openDialogCommand('pattern-tool-relocate'); onClose(); } },
+      ],
+    },
     { type: 'divider' },
     // Insert/Delete row
     {

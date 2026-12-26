@@ -81,6 +81,7 @@ const useEditorStore = {
   get setState() { return getEditorStoreRef().setState as typeof _EditorStoreType.setState; },
 };
 import { useFormatStore } from './useFormatStore';
+import { usesRawVolumeColumn } from '@/lib/tracker/volumeColumn';
 import { activeSongCapabilities } from '@/hooks/useSongCapabilities';
 import { limitCellPatch, type LimitedCellField } from '@/lib/formats/songCapabilities';
 import { orderSubsongsOf } from '@/lib/tracker/orderWalk';
@@ -921,6 +922,7 @@ import {
   invertValuesHelper, scaleValuesHelper, transposeValuesHelper, randomizeValuesHelper,
   type ValueColumn, type NibbleMode,
 } from './tracker/patternEditActions';
+import { applyPatternToolHelper, patternToolRefusal, PATTERN_TOOL_NAME, type PatternTool } from './tracker/patternTools';
 import { parseMPTClipboard, mptToClipboard } from '@/lib/import/MPTClipboardParser';
 import {
   copySelectionHelper, cutSelectionHelper, swapSelectionHelper,
@@ -1028,6 +1030,8 @@ interface TrackerStore {
   transposeTrack: (channelIndex: number, semitones: number) => void;
   transposePattern: (semitones: number) => void;
   remapInstrument: (oldId: number, newId: number, scope: 'block' | 'track' | 'pattern' | 'song') => void;
+  /** Filtered transpose, split channel, effect operands, relocate effects (tracker/patternTools.ts). One undo step. */
+  applyPatternTool: (tool: PatternTool) => void;
   interpolateSelection: (column: 'volume' | 'cutoff' | 'resonance' | 'envMod' | 'pan' | 'effParam' | 'effParam2', startValue: number, endValue: number, curve?: 'linear' | 'log' | 'exp' | 'scurve') => void;
   humanizeSelection: (volumeVariation: number) => void;
   strumSelection: (tickDelay: number, direction: 'up' | 'down') => void;
@@ -2053,6 +2057,37 @@ export const useTrackerStore = create<TrackerStore>()(
         pushEditAction('EDIT_CELL', 'Remap instrument', patternIndex, beforePattern, get().patterns[patternIndex]);
       } else if (changes.length > 0) {
         useHistoryStore.getState().pushMultiAction('BULK_BLOCK_EDIT', 'Remap instrument', changes);
+      }
+      for (const c of changes) syncBulkEdit(c.patternIndex, get().patterns[c.patternIndex], c.before as Pattern);
+    },
+
+    applyPatternTool: (tool) => {
+      const name = PATTERN_TOOL_NAME[tool.kind];
+      const formatRefusal = patternToolRefusal(tool.kind, activeSongCapabilities().formatId, usesRawVolumeColumn(useFormatStore.getState().editorMode));
+      if (formatRefusal) { notify.warning(formatRefusal); return; }
+      const patternIndex = get().currentPatternIndex;
+      const beforePatterns = get().patterns;
+      const result: { refusal: string | null } = { refusal: null };
+      set((state) => {
+        const { cursor, selection } = useCursorStore.getState();
+        result.refusal = applyPatternToolHelper(state.patterns, state.currentPatternIndex, selection, cursor, tool);
+      });
+      if (result.refusal) { notify.warning(result.refusal); return; }
+      // Scope song reaches every pattern. Immer keeps untouched patterns by reference.
+      beforePatterns.forEach((before, i) => {
+        if (get().patterns[i] !== before) refuseUnstorableCells(i, before);
+      });
+      const changes: PatternChange[] = [];
+      beforePatterns.forEach((before, i) => {
+        const after = get().patterns[i];
+        if (after !== before) changes.push({ patternIndex: i, before, after });
+      });
+      if (changes.length === 1 && changes[0].patternIndex === patternIndex) {
+        pushEditAction(tool.kind === 'transpose' ? 'TRANSPOSE' : 'EDIT_CELL', name, patternIndex, beforePatterns[patternIndex], get().patterns[patternIndex]);
+      } else if (changes.length > 0) {
+        useHistoryStore.getState().pushMultiAction('BULK_BLOCK_EDIT', name, changes);
+      } else {
+        notify.warning(`${name}: nothing to change.`);
       }
       for (const c of changes) syncBulkEdit(c.patternIndex, get().patterns[c.patternIndex], c.before as Pattern);
     },

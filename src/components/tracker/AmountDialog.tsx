@@ -31,16 +31,19 @@ export interface AmountDialogProps {
   fields: AmountField[];
   hint?: string;
   warning?: string;
+  /** Extra controls (selects, toggles), shown above the number fields. */
+  children?: React.ReactNode;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-export const AmountDialog: React.FC<AmountDialogProps> = ({ title, scope, fields, hint, warning, onConfirm, onCancel }) => {
+export const AmountDialog: React.FC<AmountDialogProps> = ({ title, scope, fields, hint, warning, children, onConfirm, onCancel }) => {
   const { shortcuts } = useDialogKeyboard({ isOpen: true, onConfirm, onCancel });
   return (
     <Modal isOpen onClose={onCancel} size="sm" theme="modern" backdropOpacity="medium" closeOnBackdropClick closeOnEscape>
       <ModalHeader title={`${title} (${SCOPE_LABEL[scope]})`} onClose={onCancel} theme="modern" />
       <div className="p-4 space-y-3">
+        {children}
         {fields.map((f, i) => (
           <div key={f.label}>
             <label className="block text-[10px] font-mono text-text-muted mb-1">{f.label} ({f.min} to {f.max})</label>
