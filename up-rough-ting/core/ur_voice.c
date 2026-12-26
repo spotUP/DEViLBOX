@@ -363,6 +363,7 @@ static void delay(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
     left[e->at] = (short)(limit(mul(l[i], next(e->ramp + 4)) + wl, -2 * ONE, 2 * ONE - 1024) / 1024);
     right[e->at] = (short)(limit(mul(r[i], next(e->ramp + 5)) + wr, -2 * ONE, 2 * ONE - 1024) / 1024);
     if (++e->at == length) e->at = 0;
+    if (e->whole) { wl = a; wr = c; }
     l[i] = mul(l[i], dry) + mul(filter(e->f + 2, &e->high, wl, HIGH), wet);
     r[i] = mul(r[i], dry) + mul(filter(e->f + 3, &e->high, wr, HIGH), wet);
   }

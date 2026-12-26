@@ -3,6 +3,7 @@
 #define UR_KIT_H
 
 #include "ur_core.h"
+#include "ur_fx.h"
 #include "ur_pack.h"
 
 #define UR_SOUNDS 1000 /* sound numbers 0 to 999; 0 = empty */
@@ -17,7 +18,7 @@ typedef struct {
   int silent;   /* a loop that is switched off: its place runs on */
   int song;     /* started by a note of the song: its note off stops a loop */
   ur_u32 age;
-} ur_voice;
+} ur_kit_voice;
 
 typedef struct {
   ur_u8 *ram;            /* the 68k's memory, byte 0 */
@@ -30,7 +31,9 @@ typedef struct {
   int song;              /* the note that comes in is one of the song, see ur_song_on */
   int pad[UR_PADS][UR_PAD_COUNT], group[UR_GROUPS][UR_GROUP_COUNT], master[UR_MASTER_COUNT];
   ur_loaded sound[UR_SOUNDS];
-  ur_voice voice[UR_VOICES];
+  ur_kit_voice voice[UR_VOICES];
+  ur_u32 send, send_out; /* a second work memory of the core: the same voices at the level of their send, into the effect */
+  ur_fx fx;
 } ur_kit;
 
 int ur_init(ur_kit *k, ur_u8 *ram, ur_u32 base, ur_u32 end, int block, ur_call *call, void *host);
@@ -43,6 +46,7 @@ void ur_note_off(ur_kit *k, int pad);
 /* A note of the song. On a Loop pad it starts the loop at its beginning and sounding, every time, and its note off stops
  * it; a note from the hand (ur_note_on) switches a running loop off and on. The other modes: as ur_note_on. */
 void ur_song_on(ur_kit *k, int pad, int velocity);
+void ur_song_key_on(ur_kit *k, int pad, int note, int velocity); /* the same at a key; its note off is ur_key_off */
 /* Bit n: pad first + n sounds now (a loop that is switched off does not). 12 pads. */
 int ur_sounding(ur_kit *k, int first);
 void ur_key_on(ur_kit *k, int pad, int note, int velocity);

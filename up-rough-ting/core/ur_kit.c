@@ -14,6 +14,8 @@ enum { EFFECTS = 0x40, TRACKS = 0x60, INSTRUMENTS = 0x70, PATCHES = 0x190, SONG_
 #define VOICE_SIZE 332u
 #define VOICE_VOLUME 132u /* hv_volume: a second factor on the volume byte, 64 = 1; a note on sets it to 64 */
 #define MASTER_LEVEL (0x80 + 16)
+#define VOICE_PATCH 140u  /* hv_patch: the voice's own copy of its patch */
+#define RATE 28604        /* Paula period 124 */
 #define BASE_NOTE 49 /* every sound plays at this note; its pitch is all in transpose and fine */
 enum { P_VOLUME, P_PAN, P_TRANSPOSE, P_FINE, P_ATTACK = 8, P_DECAY, P_SUSTAIN = 10, P_RELEASE = 11, P_SWITCHES = 12, P_BASE = 13 };
 
@@ -41,12 +43,12 @@ static int *values(ur_kit *k, int block, int index, int id, const range **r) {
 }
 
 /* Pan of a voice, -128 to 128. */
-static int pan_of(const ur_kit *k, const ur_voice *v) {
+static int pan_of(const ur_kit *k, const ur_kit_voice *v) {
   return limit(k->pad[v->pad][UR_PAD_PAN] * 8 + k->group[v->pad / 12][UR_GROUP_PAN], -128, 128);
 }
 
 /* How loud a voice is; 8192 = the sound as it is. The curves of level, velocity and pan are measured, see ur_curves.h. */
-static int gain_of(const ur_kit *k, const ur_voice *v) {
+static int gain_of(const ur_kit *k, const ur_kit_voice *v) {
   const int *g = k->group[v->pad / 12];
   const ur_u32 fader = (ur_u32)(g[UR_GROUP_LEVEL] * g[UR_GROUP_LEVEL]); /* as the box: (value / full) ^ 2 */
   const ur_u32 velocity = (32768u * (ur_u32)(255 - g[UR_GROUP_VELOCITY]) + (ur_u32)ur_velocity_curve[v->velocity] * (ur_u32)g[UR_GROUP_VELOCITY]) / 255;
@@ -60,21 +62,34 @@ static int gain_of(const ur_kit *k, const ur_voice *v) {
   return (int)((gain * (ur_u32)near + 256) >> 9);
 }
 
-/* What the controls make of a voice, as patch bytes of the core's sample voice; gives the word for VOICE_VOLUME. The volume
- * byte alone has steps of 1/128, too coarse for the low levels, so the two share the gain. */
-static int make_patch(const ur_kit *k, const ur_voice *v, ur_u8 *patch) {
+/* Our rule for the send, which is a mix from the sound alone (0) to the effect alone (255): a straight line. Without an effect
+ * everything stays in the sound. */
+static int share_of(const ur_kit *k, const ur_kit_voice *v, int wet) {
+  const int send = k->fx.kind == UR_FX_OFF ? 0 : k->group[v->pad / 12][UR_GROUP_EFFECT_SEND];
+  return gain_of(k, v) * (wet ? send : 255 - send) / 255;
+}
+
+/* The volume byte alone has steps of 1/128, too coarse for the low levels, so it shares the gain with the word for VOICE_VOLUME,
+ * which this gives. */
+static int split(int gain, ur_u8 *volume) {
+  int second = 1;
+  while (second < 128 && gain > second * 255) second *= 2;
+  if (second > 127) second = 127; /* the core's product is 16 bits */
+  *volume = (ur_u8)limit((gain + second / 2) / second, 0, 255);
+  return second;
+}
+
+/* What the controls make of a voice, as patch bytes of the core's sample voice; gives the word for VOICE_VOLUME. */
+static int make_patch(const ur_kit *k, const ur_kit_voice *v, ur_u8 *patch) {
   const int *p = k->pad[v->pad], *g = k->group[v->pad / 12];
   const int cents = p[UR_PAD_PITCH] + g[UR_GROUP_PITCH] + g[UR_GROUP_TUNE] + (v->note - p[UR_PAD_ROOT_NOTE]) * 100;
   const int pitch = cents * 64 / 100 + 128 * 64; /* 1/64 semitones, positive */
-  const int gain = gain_of(k, v), release = limit(p[UR_PAD_RELEASE], 0, g[UR_GROUP_RELEASE]);
+  const int release = limit(p[UR_PAD_RELEASE], 0, g[UR_GROUP_RELEASE]);
   /* A one-shot falls from the note on (behind its attack), whatever the key does: decay to nothing. 255 plays through. */
   const int falls = p[UR_PAD_PLAY_MODE] == UR_PLAY_ONESHOT && release < 255;
-  int volume, second = 1;
-  while (second < 128 && gain > second * 255) second *= 2;
-  if (second > 127) second = 127; /* the core's product is 16 bits */
-  volume = (gain + second / 2) / second;
+  int second;
   memset(patch, 0, UR_PATCH);
-  patch[P_VOLUME] = (ur_u8)limit(volume, 0, 255);
+  second = split(share_of(k, v, 0), patch + P_VOLUME);
   patch[P_PAN] = (ur_u8)limit(128 + pan_of(k, v), 0, 255);
   patch[P_TRANSPOSE] = (ur_u8)limit((pitch + 32) / 64 - 128, -128, 127);
   patch[P_FINE] = (ur_u8)((pitch + 32) % 64 - 32);
@@ -142,26 +157,35 @@ int ur_init(ur_kit *k, ur_u8 *ram, ur_u32 base, ur_u32 end, int block, ur_call *
   a[0] = base;
   k->work = base + 0x400;
   k->out = k->work + ((call(host, HY_SIZE, a, d) + 15) & ~15u);
-  k->samples = k->free = k->out + 4 * (ur_u32)((block + 15) & ~15);
+  k->send = k->out + 4 * (ur_u32)((block + 15) & ~15);
+  k->send_out = k->send + (k->out - k->work);
+  n = (int)(k->send_out + (k->send - k->out)); /* the memory of the effect */
+  k->samples = k->free = ((ur_u32)n + UR_FX_MEMORY(RATE) + 15) & ~15u;
   if (k->samples > end) return 0;
+  ur_fx_init(&k->fx, ram + n, RATE);
   a[1] = k->work;
+  call(host, HY_INIT, a, d);
+  a[1] = k->send;
   call(host, HY_INIT, a, d);
   return 1;
 }
 
 void ur_set(ur_kit *k, int block, int index, int id, int value) {
   const range *r;
-  int *at = values(k, block, index, id, &r), v;
+  int *at = values(k, block, index, id, &r), v, all = 0;
   if (!at) return;
   value = limit(value, r->low, r->high);
   if (*at == value) return;
   *at = value;
   if (block == UR_BLOCK_MASTER) {
+    const int kind = k->fx.kind;
     if (id == UR_MASTER_VOLUME) core(k, HY_SET_PARAM, 0, MASTER_LEVEL, value);
-    return;
+    ur_fx_set(&k->fx, k->master);
+    if (kind == k->fx.kind) return;
+    all = 1; /* the sends of all groups count from now on, or no more */
   }
   for (v = 0; v < UR_VOICES; v++)
-    if (sounds_on(k, v) && (block == UR_BLOCK_PAD ? k->voice[v].pad : k->voice[v].pad / 12) == index) refresh(k, v);
+    if (sounds_on(k, v) && (all || (block == UR_BLOCK_PAD ? k->voice[v].pad : k->voice[v].pad / 12) == index)) refresh(k, v);
 }
 
 int ur_get(const ur_kit *k, int block, int index, int id) {
@@ -203,7 +227,7 @@ void ur_clear_samples(ur_kit *k) {
 void ur_key_on(ur_kit *k, int pad, int note, int velocity) {
   const int *p;
   const ur_loaded *s;
-  ur_voice *voice;
+  ur_kit_voice *voice;
   ur_u32 start, length, at;
   int v, i, mode;
   if (pad < 0 || pad >= UR_PADS) return;
@@ -273,10 +297,13 @@ void ur_note_off(ur_kit *k, int pad) {
   if (pad >= 0 && pad < UR_PADS) ur_key_off(k, pad, k->pad[pad][UR_PAD_ROOT_NOTE]);
 }
 
-void ur_song_on(ur_kit *k, int pad, int velocity) {
+void ur_song_key_on(ur_kit *k, int pad, int note, int velocity) {
   k->song = 1;
-  ur_note_on(k, pad, velocity);
+  ur_key_on(k, pad, note, velocity);
   k->song = 0;
+}
+void ur_song_on(ur_kit *k, int pad, int velocity) {
+  if (pad >= 0 && pad < UR_PADS) ur_song_key_on(k, pad, k->pad[pad][UR_PAD_ROOT_NOTE], velocity);
 }
 
 int ur_sounding(ur_kit *k, int first) {
@@ -291,14 +318,69 @@ void ur_all_off(ur_kit *k) {
   for (v = 0; v < UR_VOICES; v++) if (sounds_on(k, v)) cut(k, v);
 }
 
-/* One block. Its four Paula channels stand behind each other, each on a multiple of 16 bytes: 0 left, 1 right (high bytes,
- * volume 64), 2 right, 3 left (low six bits, volume 1). */
-ur_u32 ur_render(ur_kit *k) {
+static void mix(ur_kit *k, ur_u32 work, ur_u32 out) {
   const ur_u32 line = (ur_u32)((k->block + 15) & ~15), d[3] = {0};
   ur_u32 a[5];
   int i;
-  a[0] = k->work;
-  for (i = 0; i < 4; i++) a[i + 1] = k->out + (ur_u32)i * line;
+  a[0] = work;
+  for (i = 0; i < 4; i++) a[i + 1] = out + (ur_u32)i * line;
   k->call(k->host, HY_MIX_BLOCK, a, d);
+}
+
+/* A Paula pair as 14 bit. side 0 = left: lines 0 and 3; right: 1 and 2. */
+static int read14(const ur_u8 *high, const ur_u8 *low) { return (signed char)*high * 64 + *low; }
+
+/* The voices with a send, once more at the level of their send: records copied from the core that plays them, so the two never
+ * part. Before that core goes on. Gives 0 when no voice has a send. */
+static int mix_send(ur_kit *k, short *left, short *right) {
+  const ur_u32 line = (ur_u32)((k->block + 15) & ~15);
+  const ur_u8 *out = k->ram + k->send_out;
+  int v, i, fed = 0;
+  if (k->fx.kind == UR_FX_OFF) return 0;
+  for (v = 0; v < UR_VOICES; v++) {
+    const ur_u32 record = VOICE_RECORDS + (ur_u32)v * VOICE_SIZE, to = k->send + record;
+    const int gain = sounds_on(k, v) ? share_of(k, k->voice + v, 1) : 0;
+    if (!gain) { w16(k, to, 0); continue; }
+    memcpy(k->ram + to, k->ram + k->work + record, VOICE_SIZE);
+    w16(k, to + VOICE_VOLUME, (ur_u32)split(gain, k->ram + to + VOICE_PATCH + P_VOLUME));
+    fed = 1;
+  }
+  if (!fed) return 0;
+  mix(k, k->send, k->send_out);
+  for (i = 0; i < k->block; i++) {
+    left[i] = (short)read14(out + i, out + 3 * line + i);
+    right[i] = (short)read14(out + line + i, out + 2 * line + i);
+  }
+  return 1;
+}
+
+/* The effect onto the sound. Above -3 dB the sum bends towards full scale and never reaches it; the sound alone, which the
+ * core has bent already, stays as it is. */
+static void add(ur_u8 *high, ur_u8 *low, int wet) {
+  const int dry = read14(high, low), sum = dry + wet, size = sum < 0 ? -sum : sum;
+  int knee = dry < 0 ? -dry : dry, y = size;
+  if (!wet) return;
+  if (knee < 5792) knee = 5792;
+  if (knee > 8191) knee = 8191;
+  if (size > knee) y = knee + (size - knee) * (8191 - knee) / (size - knee + 8192 - knee);
+  if (sum < 0) y = -y;
+  *high = (ur_u8)(y >> 6);
+  *low = (ur_u8)(y & 63);
+}
+
+/* One block. Its four Paula channels stand behind each other, each on a multiple of 16 bytes: 0 left, 1 right (high bytes,
+ * volume 64), 2 right, 3 left (low six bits, volume 1). */
+ur_u32 ur_render(ur_kit *k) {
+  const ur_u32 line = (ur_u32)((k->block + 15) & ~15);
+  const int level = k->master[UR_MASTER_VOLUME] + (k->master[UR_MASTER_VOLUME] >> 7); /* 256 = 1, as the core */
+  ur_u8 *out = k->ram + k->out;
+  short left[UR_MAX_BLOCK], right[UR_MAX_BLOCK];
+  const int fed = mix_send(k, left, right), sounds = ur_fx_render(&k->fx, left, right, k->block, fed);
+  int i;
+  mix(k, k->work, k->out);
+  if (sounds) for (i = 0; i < k->block; i++) {
+    add(out + i, out + 3 * line + i, left[i] * level / 256);
+    add(out + line + i, out + 2 * line + i, right[i] * level / 256);
+  }
   return k->out;
 }

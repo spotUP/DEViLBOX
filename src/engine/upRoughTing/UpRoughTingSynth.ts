@@ -15,6 +15,7 @@ import { UP_ROUGH_TING_BLOCKS, UP_ROUGH_TING_PARAMS, type UpRoughTingBlock, type
 import { withTingValue } from './upRoughTingKit';
 import { tingVoiceSlots, tingVoiceState, tingVoiceValue, type TingVoiceSlot } from './upRoughTingVoice';
 import { getMicStream } from '@/lib/voice/micCapture';
+import { useTransportStore } from '@/stores/useTransportStore';
 
 const toMidi = (frequency: number | string): number =>
   typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
@@ -30,6 +31,15 @@ export function upRoughTingValues(config: UpRoughTingConfig): ControlValue[] {
       const stored = config[block]?.[index]?.[p.key];
       return [b, index, id, Number.isFinite(stored) ? Math.round(stored as number) : p.def];
     })).flat());
+}
+
+const TEMPO = UP_ROUGH_TING_PARAMS.master.findIndex((p) => p.key === 'tempo');
+
+/** The same with the tempo of the song: the tracker's, never a stored one. */
+function playedValues(config: UpRoughTingConfig): ControlValue[] {
+  const { min, max } = UP_ROUGH_TING_PARAMS.master[TEMPO];
+  const tempo = Math.min(max, Math.max(min, Math.round(useTransportStore.getState().bpm * 100)));
+  return upRoughTingValues(config).map((v) => (v[0] === PLAYED.indexOf('master') && v[2] === TEMPO ? [v[0], v[1], v[2], tempo] : v));
 }
 
 const sameSounds = (a: readonly UpRoughTingSound[], b: readonly UpRoughTingSound[]): boolean =>
@@ -63,11 +73,15 @@ export class UpRoughTingSynth implements DevilboxSynth {
   private slots: TingVoiceSlot[] = [];
   private microphone: { stream: MediaStream; node: MediaStreamAudioSourceNode } | null = null;
   private microphoneAsked = false;
+  private unsubscribeTempo: () => void;
 
   constructor(config: UpRoughTingConfig = {}) {
     this.output = getDevilboxAudioContext().createGain();
     this.config = config;
-    this.values = upRoughTingValues(config);
+    this.values = playedValues(config);
+    this.unsubscribeTempo = useTransportStore.subscribe((state, before) => {
+      if (state.bpm !== before.bpm) this.applyConfig(this.config);
+    });
     this.initPromise = this.initialize();
   }
 
@@ -192,7 +206,7 @@ export class UpRoughTingSynth implements DevilboxSynth {
   applyConfig(config: UpRoughTingConfig): void {
     const before = this.values, newSounds = !sameSounds(this.config.sounds ?? [], config.sounds ?? []);
     this.config = config;
-    this.values = upRoughTingValues(config);
+    this.values = playedValues(config);
     if (!this.ready || !this.worklet) return;
     const moved = this.values.filter((v, i) => v[3] !== before[i][3]);
     if (moved.length) this.worklet.port.postMessage({ type: 'set', values: moved });
@@ -238,6 +252,7 @@ export class UpRoughTingSynth implements DevilboxSynth {
 
   dispose(): void {
     this.disposed = true;
+    this.unsubscribeTempo();
     this.closeMicrophone();
     if (this.worklet) endWorklet(this.worklet);
     this.worklet = null;

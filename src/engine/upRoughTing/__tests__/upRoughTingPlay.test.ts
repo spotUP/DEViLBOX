@@ -1,8 +1,17 @@
 /** The kit through its real worklet and wasm: what a pad's controls do to the sound that comes out. */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { startWorklet } from '../../__tests__/workletHarness';
-import { upRoughTingValues } from '../UpRoughTingSynth';
+import { UpRoughTingSynth, upRoughTingValues } from '../UpRoughTingSynth';
+import { useTransportStore } from '@/stores/useTransportStore';
 import { UP_ROUGH_TING_FIRST_NOTE, UP_ROUGH_TING_PARAMS, type UpRoughTingBlock, type UpRoughTingConfig } from '../upRoughTingParams';
+
+vi.mock('@/utils/audio-context', async (original) => ({
+  ...(await original<typeof import('@/utils/audio-context')>()),
+  getDevilboxAudioContext: () => ({ sampleRate: 48000, createGain: () => ({}) }),
+}));
+vi.mock('@engine/audio/loadOnce', () => ({ addWorkletModuleOnce: async () => {} }));
+vi.mock('@engine/audio/workletKeepalive', () => ({ connectKeepalive: () => {} }));
+vi.mock('@engine/audio/endWorklet', () => ({ endWorklet: () => {} }));
 
 const RATE = 48000, TONE = 24000; // samples a second of the sound: near the core's own rate
 const tone = (seconds: number, hz = 500): Int16Array =>
@@ -23,13 +32,25 @@ async function kit(config: UpRoughTingConfig, sounds: Int16Array[] = [tone(1)]) 
     return { left, right };
   };
   return {
-    posted, play,
+    posted, play, send,
     on: (pad: number, velocity = 127) => send({ type: 'noteOn', note: UP_ROUGH_TING_FIRST_NOTE + pad, velocity }),
     off: (pad: number) => send({ type: 'noteOff', note: UP_ROUGH_TING_FIRST_NOTE + pad }),
     song: (pad: number) => send({ type: 'noteOn', note: UP_ROUGH_TING_FIRST_NOTE + pad, velocity: 127, song: true }),
     set: (block: UpRoughTingBlock, index: number, key: string, value: number) =>
       send({ type: 'set', values: [[['pad', 'group', 'master'].indexOf(block), index, UP_ROUGH_TING_PARAMS[block].findIndex((p) => p.key === key), value]] }),
   };
+}
+type Posted = { type: string; values?: number[][]; note?: number; pitch?: number; song?: boolean };
+/** The synth with a port that only keeps what it is sent. The caller calls `vi.unstubAllGlobals()`. */
+async function silentSynth(config: UpRoughTingConfig) {
+  const posted: Posted[] = [];
+  const port = { onmessage: null as ((e: { data: unknown }) => void) | null, postMessage: (m: Posted) => { posted.push(m); } };
+  vi.stubGlobal('AudioWorkletNode', class { port = port; connect() {} });
+  vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0), text: async () => '' }));
+  const synth = new UpRoughTingSynth(config);
+  await synth.ensureInitialized();
+  port.onmessage!({ data: { type: 'ready' } });
+  return { synth, posted };
 }
 const rms = (x: number[]) => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length);
 const crossings = (x: number[]) => x.filter((v, i) => i > 0 && x[i - 1] < 0 && v >= 0).length;
@@ -185,5 +206,139 @@ describe('Up Rough Ting, played', () => {
       expect(k.play(4).left.at(-1)! / top).toBeCloseTo(1, 2);
       k.play(1.1);
     }
+  }, 60000);
+
+  // Group B (pad 12) into the main effect. The sound is a 50 ms tone, so everything behind it is the effect.
+  const FX = { delay: 1, reverb: 2 };
+  const B = 12, SHORT = 0.05;
+  /** Both groups have the sound; only group B has a send. The master's tempo is 120 BPM and its delay 1/8 dotted, 375 ms. */
+  const sent = (effectSend: number, master: Record<string, number>) =>
+    kit({ pad: { 0: { sound: 1 }, [B]: { sound: 1 } }, group: { 1: { effectSend } }, master: { 0: master } }, [tone(SHORT)]);
+  const between = (x: number[], from: number, to: number) => rms(x.slice(Math.round(from * RATE), Math.round(to * RATE)));
+  const starts = (x: number[]) => x.findIndex((v) => Math.abs(v) > 0.02) / RATE;
+
+  it('Delay repeats a group at full send in step with the tempo, and only the effect sounds', async () => {
+    const plain = await sent(0, {});
+    await plain.on(B);
+    const sound = between(plain.play(1).left, 0, SHORT);
+    const k = await sent(255, { effect: FX.delay, delayFeedback: 128 });
+    await k.on(B);
+    const { left, right } = k.play(1);
+    expect(between(left, 0, 0.36)).toBeLessThan(0.0005); // no direct sound
+    expect(starts(left)).toBeGreaterThan(0.37);
+    expect(starts(left)).toBeLessThan(0.385);
+    expect(between(left, 0.38, 0.42) / sound).toBeCloseTo(1, 0); // the first repeat is as loud as the sound
+    expect(Math.abs(dB(between(left, 0.755, 0.795), between(left, 0.38, 0.42)) - dB(128 / 255 * 0.95, 1))).toBeLessThan(1);
+    expect(between(right, 0.38, 0.42)).toBeCloseTo(between(left, 0.38, 0.42), 2);
+  }, 60000);
+
+  it('at send 0 nothing repeats, and the other group stays as it is', async () => {
+    const k = await sent(0, { effect: FX.delay });
+    await k.on(B);
+    const none = k.play(1).left;
+    expect(between(none, 0, SHORT)).toBeGreaterThan(0.05);
+    expect(between(none, 0.1, 0.99)).toBe(0);
+    const off = await sent(255, {}), on = await sent(255, { effect: FX.delay });
+    await off.on(0); await on.on(0);
+    expect(on.play(1)).toEqual(off.play(1));
+  }, 60000);
+
+  it('half a send is half the sound and half the effect', async () => {
+    const full = await sent(0, { effect: FX.delay }), k = await sent(128, { effect: FX.delay });
+    await full.on(B); await k.on(B);
+    const one = between(full.play(1).left, 0.01, 0.04), { left } = k.play(1);
+    expect(dB(between(left, 0.01, 0.04), one)).toBeCloseTo(-6, 0);
+    expect(Math.abs(dB(between(left, 0.385, 0.415), one) + 6)).toBeLessThan(1);
+  }, 60000);
+
+  it('the tempo moves the repeat, also while the kit plays; Delay Time chooses the part of the beat', async () => {
+    const k = await sent(255, { effect: FX.delay, delayFeedback: 0 });
+    const repeat = async () => { await k.on(B); const { left } = k.play(1.2); return starts(left); };
+    expect(Math.abs(await repeat() - 0.375)).toBeLessThan(0.01);
+    await k.set('master', 0, 'tempo', 9000); k.play(2); // the time glides there, as on tape
+    expect(Math.abs(await repeat() - 0.5)).toBeLessThan(0.01);
+    await k.set('master', 0, 'delayTime', 100); k.play(2); // 1/8 at 90 BPM
+    expect(Math.abs(await repeat() - 1 / 3)).toBeLessThan(0.01);
+    await k.set('master', 0, 'tempo', 4000); await k.set('master', 0, 'delayTime', 255); k.play(2); // 1/2 at 40 BPM is 3 s: a quarter of it
+    expect(Math.abs(await repeat() - 0.75)).toBeLessThan(0.01);
+  }, 60000);
+
+  it('Reverb has a tail, longer with Size and brighter with Colour, and ends', async () => {
+    const tail = async (reverbSize: number, reverbColour: number) => {
+      const k = await kit({ pad: { [B]: { sound: 1 } }, group: { 1: { effectSend: 255 } }, master: { 0: { effect: FX.reverb, reverbSize, reverbColour } } },
+        [tone(SHORT).map((v, i) => v / 2 + 8000 * Math.sin(i * 1.6))]); // 500 Hz and 6.1 kHz
+      await k.on(B);
+      return { k, left: k.play(2).left };
+    };
+    const small = await tail(20, 128), large = await tail(230, 128), dark = await tail(128, 0), bright = await tail(128, 255);
+    expect(between(large.left, 0.2, 0.5)).toBeGreaterThan(0.001);
+    expect(between(large.left, 0.6, 1.2)).toBeGreaterThan(2 * between(small.left, 0.6, 1.2));
+    const edge = (x: number[]) => rms(x.slice(1).map((v, i) => v - x[i])) / rms(x);
+    expect(edge(bright.left.slice(4800, 24000))).toBeGreaterThan(1.3 * edge(dark.left.slice(4800, 24000)));
+    small.k.play(8);
+    expect(rms(small.k.play(0.5).left)).toBe(0);
+  }, 60000);
+
+  it('repeats at their most neither clip nor run away, and die down', async () => {
+    const k = await kit({ pad: { 0: { sound: 1 }, [B]: { sound: 1 } }, group: { 0: { effectSend: 255 }, 1: { effectSend: 255 } },
+      master: { 0: { effect: FX.delay, delayTime: 0, delayFeedback: 255, tempo: 12000 } } }, [tone(4)]);
+    await k.on(0); await k.on(B); await k.on(0); await k.on(B);
+    const { left } = k.play(4), top = left.reduce((a, v) => Math.max(a, Math.abs(v)), 0);
+    expect(top).toBeLessThan(1);
+    expect(left.filter((v, i) => i > 0 && Math.abs(v) > 0.99 && v === left[i - 1]).length).toBeLessThan(left.length / 100);
+    const early = rms(k.play(1).left), late = rms(k.play(1).left);
+    expect(late).toBeLessThan(early / 2);
+    k.play(10);
+    expect(rms(k.play(0.5).left)).toBe(0);
+  }, 60000);
+
+  it('the synth sends the tempo of the tracker, not a stored one, and follows it until it is disposed', async () => {
+    const bpm = useTransportStore.getState().bpm, id = UP_ROUGH_TING_PARAMS.master.findIndex((p) => p.key === 'tempo');
+    const tempos = (posted: Posted[]) => posted.flatMap((m) => (m.type === 'set' ? m.values! : [])).filter((v) => v[0] === 2 && v[2] === id).map((v) => v[3]);
+    try {
+      useTransportStore.setState({ bpm: 96 });
+      const { synth, posted } = await silentSynth({ master: { 0: { tempo: 20000 } } });
+      expect(tempos(posted)).toEqual([9600]);
+      useTransportStore.setState({ bpm: 140 });
+      synth.applyConfig({ master: { 0: { tempo: 5000, effect: 1 } } });
+      useTransportStore.setState({ bpm: 999 });
+      expect(tempos(posted)).toEqual([9600, 14000, 30000]);
+      synth.dispose();
+      useTransportStore.setState({ bpm: 100 });
+      expect(tempos(posted).length).toBe(3);
+    } finally {
+      useTransportStore.setState({ bpm });
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('a note that sounds goes into the effect when it is switched on, and back when it is off', async () => {
+    const k = await kit({ pad: { [B]: { sound: 1 } }, group: { 1: { effectSend: 255 } } }, [tone(4)]);
+    await k.on(B);
+    const before = rms(k.play(0.3).left);
+    expect(before).toBeGreaterThan(0.05);
+    await k.set('master', 0, 'effect', FX.delay); k.play(0.01);
+    expect(rms(k.play(0.3).left)).toBeLessThan(before / 20);
+    expect(rms(k.play(0.3).left)).toBeGreaterThan(before / 4);
+    await k.set('master', 0, 'effect', 3); k.play(0.2); // not built: plays as Off
+    expect(dB(rms(k.play(0.3).left), before)).toBeCloseTo(0, 0);
+  }, 60000);
+
+  it('a pad plays at the key it is given: two keys at once, each let go by its own, and a loop of the song starts again', async () => {
+    const k = await kit({ pad: { 0: { sound: 1, playMode: PLAY_MODE.key, release: 0 }, 1: { sound: 1, playMode: PLAY_MODE.loop } } }, [tone(4)]);
+    const key = (type: 'noteOn' | 'noteOff', pad: number, pitch: number, song = false) =>
+      k.send({ type, note: UP_ROUGH_TING_FIRST_NOTE + pad, pitch, velocity: 127, song });
+    const hz = () => crossings(k.play(0.5).left) / 0.5;
+    await key('noteOn', 0, 60); await key('noteOn', 0, 72); k.play(0.1);
+    await key('noteOff', 0, 60); k.play(0.1);
+    expect(hz() / 1000).toBeCloseTo(1, 1); // the octave stays
+    await key('noteOff', 0, 72); k.play(0.1);
+    expect(rms(k.play(0.1).left)).toBeLessThan(0.002);
+    for (let pass = 0; pass < 2; pass++) { // from the hand the second one would switch the loop off
+      await key('noteOn', 1, 72, true);
+      expect(hz() / 1000, `pass ${pass}`).toBeCloseTo(1, 1);
+    }
+    await key('noteOff', 1, 72); k.play(0.1);
+    expect(rms(k.play(0.1).left)).toBeLessThan(0.002);
   }, 60000);
 });

@@ -35,6 +35,7 @@ typedef struct {
   short *mem;
   int at, length;                                            /* place in mem */
   int glide;                                                 /* delay: samples x 4096 */
+  int whole;                                                 /* delay: 1 = the first repeat is as loud as the sound, not times echo */
   ur_u32 phase;
   int block;                                                 /* drive: the still part of the signal */
   struct { int on, pos, step; } grain[3];

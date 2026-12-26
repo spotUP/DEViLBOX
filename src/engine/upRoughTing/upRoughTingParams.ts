@@ -98,18 +98,23 @@ export const UP_ROUGH_TING_PARAMS: Readonly<Record<UpRoughTingBlock, readonly Up
   ],
 };
 
-/** Stored and shown, but not in the sound yet: up-rough-ting/core/ur_kit.c does not read them. The synth block is left out: no voice reads it. */
+/** Stored and shown, but not in the sound yet: up-rough-ting/core/ur_kit.c does not read them. The synth block is left out: no voice reads it.
+ * Of the choices of Effect only Delay and Reverb are built; the others play as Off. */
 export const UP_ROUGH_TING_SILENT: ReadonlySet<string> = new Set([
   ...['timeMode', 'sampleTempo', 'bars', 'slices', 'source', 'synthPreset'].map((k) => `pad.${k}`),
-  ...['time', 'lowPass', 'highPass', 'effectSend', 'modulation'].map((k) => `group.${k}`),
-  ...UP_ROUGH_TING_PARAMS.master.filter((p) => p.key !== 'volume').map((p) => `master.${p.key}`),
+  ...['time', 'lowPass', 'highPass', 'modulation'].map((k) => `group.${k}`),
+  ...UP_ROUGH_TING_PARAMS.master.filter((p) => !['volume', 'tempo', 'effect', 'delayTime', 'delayFeedback', 'reverbSize', 'reverbColour'].includes(p.key)).map((p) => `master.${p.key}`),
 ]);
 
 /** A sound of the kit, by its number (pad control Sound). The frames are little-endian 16 bit in base64, so any save keeps them. */
 export interface UpRoughTingSound { number: number; name: string; rate: number; channels: 1 | 2; pcm: string }
 
 /** What an instrument stores: only the controls that were moved, `config.pad[3].amplitude`. */
-export type UpRoughTingConfig = Partial<Record<UpRoughTingBlock, Record<number, Record<string, number>>>> & { sounds?: UpRoughTingSound[]; voice?: UpRoughTingVoice };
+export type UpRoughTingConfig = Partial<Record<UpRoughTingBlock, Record<number, Record<string, number>>>> & {
+  sounds?: UpRoughTingSound[]; voice?: UpRoughTingVoice;
+  /** Keys mode, read by `tingKeys`; the core never sees it. */
+  keys?: Partial<Record<'on' | 'pad' | 'scale' | 'key' | 'octave', number>>;
+};
 
 /** The first note of the 48 pads, C-2 in MIDI numbers 36. */
 export const UP_ROUGH_TING_FIRST_NOTE = 36;

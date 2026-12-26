@@ -92,6 +92,7 @@ void ur_wasm_clear(void) { ur_clear_samples(&g_kit); }
 void ur_wasm_note_on(int pad, int velocity) { ur_note_on(&g_kit, pad, velocity); }
 void ur_wasm_note_off(int pad) { ur_note_off(&g_kit, pad); }
 void ur_wasm_song_on(int pad, int velocity) { ur_song_on(&g_kit, pad, velocity); }
+void ur_wasm_song_key_on(int pad, int note, int velocity) { ur_song_key_on(&g_kit, pad, note, velocity); }
 int ur_wasm_sounding(int first) { return ur_sounding(&g_kit, first); }
 void ur_wasm_key_on(int pad, int note, int velocity) { ur_key_on(&g_kit, pad, note, velocity); }
 void ur_wasm_key_off(int pad, int note) { ur_key_off(&g_kit, pad, note); }

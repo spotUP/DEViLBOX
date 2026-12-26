@@ -192,8 +192,15 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
   applyNoteEvent(ev) {
     switch (ev.type) {
       // a note of the song starts a loop pad from its beginning every time; a note from the hand switches it off and on
-      case 'noteOn': (ev.song ? this.module._ur_wasm_song_on : this.module._ur_wasm_note_on)(ev.note - FIRST_NOTE, ev.velocity); break;
-      case 'noteOff': this.module._ur_wasm_note_off(ev.note - FIRST_NOTE); break;
+      // `pitch` is the key it plays at; without one the pad sounds at its own pitch
+      case 'noteOn':
+        if (ev.pitch !== undefined) (ev.song ? this.module._ur_wasm_song_key_on : this.module._ur_wasm_key_on)(ev.note - FIRST_NOTE, ev.pitch, ev.velocity);
+        else (ev.song ? this.module._ur_wasm_song_on : this.module._ur_wasm_note_on)(ev.note - FIRST_NOTE, ev.velocity);
+        break;
+      case 'noteOff':
+        if (ev.pitch !== undefined) this.module._ur_wasm_key_off(ev.note - FIRST_NOTE, ev.pitch);
+        else this.module._ur_wasm_note_off(ev.note - FIRST_NOTE);
+        break;
       case 'allNotesOff': this.module._ur_wasm_all_off(); this.stopVoiceSample(); break;
     }
   }

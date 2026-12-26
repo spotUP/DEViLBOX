@@ -74,7 +74,7 @@ Order in a block: control changes, notes, voices to their group bus, group cuts 
 effect, punch effects, master compressor, volume.
 
 Play modes: Oneshot one voice, whole sample; Key a voice per note until it is let go; Legato one voice, a new note keeps the
-place; Loop: a press turns the pad on or off while its place runs on; a note from a song (`ur_song_on`) starts it from its beginning and the note off stops it. Mute Group: a pad with it on stops the others of its
+place; Loop: a press turns the pad on or off while its place runs on; a note from a song (`ur_song_on`, at a key `ur_song_key_on`) starts it from its beginning and the note off stops it. Mute Group: a pad with it on stops the others of its
 group that have it on. Voices: 12, then the oldest one is taken. Time: Tempo and Bars change the pitch, or play beat slices
 at their own pitch; no stretch.
 
@@ -102,9 +102,12 @@ repository or on the site.
 ## State
 
 - Built: the control table, the pack reader, and a kit that plays samples (`core/ur_kit.c`, synth type `UpRoughTing`).
-- The kit plays 19 of its 60 controls: pad Sound, Amplitude, Pitch, Play Mode, Pan, Trim Start, Trim Length, Attack, Release,
-  Root Note, Mute Group; group Level, Pitch, Attack, Release, Pan, Tune, Velocity; master Volume. It keeps the others and does
+- The kit plays 26 of its 60 controls: pad Sound, Amplitude, Pitch, Play Mode, Pan, Trim Start, Trim Length, Attack, Release,
+  Root Note, Mute Group; group Level, Pitch, Attack, Release, Pan, Tune, Velocity, Effect Send; master Volume, Tempo, Effect (Delay and Reverb; the other choices play as Off), Delay Time,
+  Delay Feedback, Reverb Size, Reverb Colour. It keeps the others and does
   nothing with them.
+- The main effect is `core/ur_fx.c`, on the delay and the reverb of the voice section. It gets the voices a second time, at the
+  level of their send, from a second work memory of the Hybrid core: `thoughts/spot/ting-core-step1-2026-12-26.md`.
 - The front is connected: `UpRoughTingPanel.tsx` (what each button does) over `upRoughTingKit.ts` (what is stored), 54 of the 60 controls.
 - Not built yet from the table of calls: `ur_pressure`, `ur_sustain`, `ur_modulation`, `ur_punch`.
 - Next: see `thoughts/spot/2026-12-26-up-rough-ting-core.md`.
