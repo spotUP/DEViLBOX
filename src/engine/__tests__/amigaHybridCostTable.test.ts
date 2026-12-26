@@ -98,7 +98,7 @@ describe('Amiga hybrid cost table', () => {
   const assembled = (text: string, args: string[]) => {
     const ops: string[] = [], on: boolean[] = [];
     for (const raw of text.split('\n')) {
-      const line = raw.replace(/;.*/, '').replace(/\\([12])/g, (_, n: string) => args[Number(n) - 1]).trim();
+      const line = raw.replace(/;.*/, '').replace(/\\([123])/g, (_, n: string) => args[Number(n) - 1] ?? '').trim();
       const test = line.match(/^if(n?)c\s+'(.*)','(.*)'$/);
       if (test) on.push((test[2] === test[3]) === !test[1]);
       else if (line === 'else') on.push(!on.pop());

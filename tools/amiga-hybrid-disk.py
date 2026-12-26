@@ -14,6 +14,7 @@ buffers byte for byte with the same core on the Musashi host.
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind song --correction  14-bit through the correction table
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --adf FILE.adf            a disk the app exported (plan step 12)
   python3.11 tools/amiga-hybrid-disk.py --publish public/amiga-adf              the template of the app's disk export
+  python3.11 tools/amiga-hybrid-disk.py --host-check SONG.hyb                   loader, checksum, meters and mouse on the Musashi host, no emulator
   python3.11 tools/amiga-hybrid-disk.py --build-only OUT.adf                    with --song-only the song file alone
 
 PASS: the first 250 blocks equal, none changed while the disk copied it, the Paula pointers alternate between the two
@@ -40,12 +41,19 @@ CAPTURE_LEN = BLOCKS * 4 * BLOCK
 RATES = {28604: (124, 572), 22030: (161, 440)}  # Hz: Paula period, samples in a block
 FLAGS = 0  # of the song header: 1 four 8-bit channels, 2 correction table
 ADF_SIZE = 901120
-IMG_DISK, SONG_LEN, SONG_DISK, SONG_NAME = 1024, 1028, 1032, (1036, 29)  # disk offsets, the head of hy_disk.s
+IMG_DISK, SONG_LEN, SONG_DISK, SONG_NAME, SONG_SUM = 1024, 1028, 1032, (1036, 29), 1068  # disk offsets, the head of hy_disk.s
 MAX_BLOCK = max(block for _, block in RATES.values())
+SCREEN, SCREEN_LEN = CAPTURE + BLOCKS * 4 * MAX_BLOCK, 0x7C00  # hy_screen.i
+CHIP_LEN = SCREEN + SCREEN_LEN - CHIP_BASE
 CORE_DIR = os.path.join(ROOT, "amiga-hybrid/core")
 # Every file of the core folder that is assembled, not a list by hand: a new include (hy_freeze.s) was once missing in it.
 SOURCES = [os.path.join(CORE_DIR, "hy_core.s"), *(os.path.join(CORE_DIR, f) for f in sorted(os.listdir(CORE_DIR)) if f.endswith((".s", ".i")) and f != "hy_core.s"),
            os.path.join(ROOT, "amiga-hybrid/amiga/hy_amiga.s"), os.path.join(ROOT, "amiga-hybrid/disk/hy_disk.s")]
+# The boot block and the disk's own files.
+DISK_SOURCES = [BOOT, SOURCES[-1], os.path.join(ROOT, "amiga-hybrid/disk/hy_screen.i"), os.path.join(ROOT, "third-party/amiga-adf/amiga/screen_font.i")]
+# What hy_screen.i reads of the core, by its own names.
+CORE_OFFSETS = dict(HS_VOICES="hs_voices", HV_SIZE="hv_sizeof", HV_ON="hv_on", HV_KIND="hv_kind", HV_AMP="hv_amp+en_level", HV_VOLUME="hv_volume",
+                    HV_PATCH="hv_patch", PA_CUTOFF="pa_cutoff", KIND_ACID="KIND_ACID", IN_PATCH="in_patch", IN_SIZE="INST_SIZE")
 KINDS = ("sample", "synth", "acid")  # the kind byte of an instrument
 WAVES = ("wavetable", "phase")  # the synth with its living waves
 SONGS = ("song", "effects")  # the test song dry and through the effects
@@ -285,6 +293,23 @@ def build_core(work):
     return vasm(os.path.join(work, "core.bin"), SOURCES[0], "-m68020", "-no-opt")
 
 
+def checksum(song):
+    """As checksum in hy_screen.i and moduleChecksum in src/lib/export/amiga/adfExport.ts."""
+    total = 0x811C9DC5
+    for (word,) in struct.iter_unpack(">I", song + bytes(-len(song) % 4)):
+        total = (total ^ word) * 16777619 & 0xFFFFFFFF
+    return total
+
+
+def core_offsets(work):
+    """CORE_OFFSETS as numbers: the core itself, with these constants as longwords behind it."""
+    probe = os.path.join(work, "offsets.s")
+    with open(probe, "w") as f:
+        f.write(' include "hy_core.s"\n even\n dc.l %s\n' % ",".join(CORE_OFFSETS.values()))
+    tail = vasm(os.path.join(work, "offsets.bin"), probe, "-m68020", "-no-opt", "-I" + CORE_DIR)[-4 * len(CORE_OFFSETS):]
+    return dict(zip(CORE_OFFSETS, struct.unpack(">%dI" % len(CORE_OFFSETS), tail), strict=True))
+
+
 def read_disk(work, path):
     """The parts of a disk the app exported."""
     disk, core = open(path, "rb").read(), build_core(work)
@@ -299,7 +324,7 @@ def read_disk(work, path):
 def source_hashes():
     """What the published template is built from; tools/amiga-adf-staleness.py compares it with the manifest."""
     digest = lambda files: hashlib.sha256(b"".join(hashlib.sha256(open(f, "rb").read()).digest() for f in files)).hexdigest()
-    return dict(tool=digest([BOOT, SOURCES[-1]]), player=digest(SOURCES[:-1]))
+    return dict(tool=digest(DISK_SOURCES), player=digest(SOURCES[:-1]))
 
 
 def publish(work, folder):
@@ -307,17 +332,17 @@ def publish(work, folder):
     proof = os.path.join(ROOT, "public/data/songs/amiga-hybrid/ladder-weather.hyb")
     disk, _ = build(work, b"", [], 0xFFFF, 0)
     at = struct.unpack_from(">I", disk, SONG_DISK)[0]
-    chip = CAPTURE - CHIP_BASE + BLOCKS * 4 * MAX_BLOCK
     path = os.path.join(folder, "manifest.json")
     manifest = json.load(open(path))
     manifest["templates"]["AmigaHybrid"] = {
         "adf": "AmigaHybrid.adf", "adfSha256": hashlib.sha256(disk).hexdigest(), "target": "a1200", "cpu": "68020",
         "moduleSlot": {"diskOffset": at, "maxBytes": ADF_SIZE - at},
         "moduleLengthWord": {"diskOffset": SONG_LEN, "bytes": 4, "endian": "big"},
-        "titleSlot": {"diskOffset": SONG_NAME[0], "bytes": SONG_NAME[1], "note": "ASCII, space padded; on the disk only, no screen shows it"},
-        "chipArenaBytes": chip,
+        "moduleChecksum": {"diskOffset": SONG_SUM, "bytes": 4, "endian": "big", "sum": "FNV-1a over big-endian longwords, the last one filled up with zeros"},
+        "titleSlot": {"diskOffset": SONG_NAME[0], "bytes": SONG_NAME[1], "note": "ASCII, space padded; the title on the screen"},
+        "chipArenaBytes": CHIP_LEN,
         "memory": {k: "0x%X" % v for k, v in dict(IMG_BASE=IMG_BASE, IMG_LEN=at - IMG_DISK, IMG_DISK=IMG_DISK, BSS_BASE=IMG_BASE + at - IMG_DISK,
-                                                  BSS_LEN=0, CHIP_BASE=CHIP_BASE, CHIP_LEN=chip, ENTRY=IMG_BASE).items()},
+                                                  BSS_LEN=0, CHIP_BASE=CHIP_BASE, CHIP_LEN=CHIP_LEN, ENTRY=IMG_BASE).items()},
         "provenWith": {"name": os.path.basename(proof), "bytes": os.path.getsize(proof)},
         "sources": source_hashes(),
     }
@@ -343,15 +368,19 @@ def build(work, song, calls, length, ticks):
     table = b"".join(struct.pack(">5H", *c) for c in calls) + struct.pack(">HH", length, 0)
     open(os.path.join(work, "calls.bin"), "wb").write(table)
     core = build_core(work)
+    assert (SCREEN + 0x7800) >> 16 == (SCREEN + SCREEN_LEN) >> 16, "the scroller must lie inside 64 KB"
     img = vasm(os.path.join(work, "img.bin"), SOURCES[-1], "-m68020", "-I" + work,
                "-I" + os.path.join(ROOT, "amiga-hybrid/amiga"), "-DIMG_BASE=%d" % IMG_BASE, "-DCHIP_BASE=%d" % CHIP_BASE, "-DCAPTURE_BLOCKS=%d" % BLOCKS,
-               "-DTRACE_TICKS=%d" % ticks)
+               "-DTRACE_TICKS=%d" % ticks, "-DSCREEN=%d" % SCREEN, "-DSCREEN_LEN=%d" % SCREEN_LEN,
+               "-I" + os.path.join(ROOT, "amiga-hybrid/disk"), "-I" + os.path.join(ROOT, "third-party/amiga-adf/amiga"), "-L", os.path.join(work, "img.lst"),
+               *("-D%s=%d" % kv for kv in core_offsets(work).items()))
     img = bytearray(img + bytes(-len(img) % 512))
     struct.pack_into(">I", img, SONG_LEN - IMG_DISK, len(song))
+    struct.pack_into(">I", img, SONG_SUM - IMG_DISK, checksum(song))
     assert struct.unpack_from(">I", img, SONG_DISK - IMG_DISK)[0] == IMG_DISK + len(img)
     trace_len = ticks * (POSITION + song[0x10] * VOICE) if ticks else 0
     defs = dict(IMG_BASE=IMG_BASE, IMG_LEN=len(img), IMG_DISK=IMG_DISK, BSS_BASE=IMG_BASE + len(img), BSS_LEN=trace_len,
-                CHIP_BASE=CHIP_BASE, CHIP_LEN=CAPTURE + BLOCKS * 4 * MAX_BLOCK - CHIP_BASE, ENTRY=IMG_BASE)
+                CHIP_BASE=CHIP_BASE, CHIP_LEN=CHIP_LEN, ENTRY=IMG_BASE)
     boot = bytearray(vasm(os.path.join(work, "boot.bin"), BOOT, "-m68000", *("-D%s=%d" % kv for kv in defs.items())).ljust(1024, b"\0"))
     total = sum(struct.unpack(">256I", boot))
     while total >> 32:
@@ -401,6 +430,132 @@ def musashi(work, parts):
     m = open(out, "rb").read()
     assert not trace_len or struct.unpack_from(">I", m, at_work + TRACE + 4)[0] == 0, "SONG_BLOCKS is too short for the trace"
     return m[at_out:at_out + CAPTURE_LEN], speed, trace_states(m[at_trace:at_trace + trace_len], parts, at_core, at_song)
+
+
+def host_check(work, path):
+    """The disk's own code around a song on the Musashi host. Without the mouse its blocks must be those of the bare core."""
+    global IMG_BASE
+    IMG_BASE, song = 0xE0000, open(path, "rb").read()
+    use_song(song)
+    disk, _ = build(work, song, [], 0xFFFF, 0)
+    end = struct.unpack_from(">I", disk, SONG_DISK)[0]
+    listing = open(os.path.join(work, "img.lst")).read()
+    symbol = lambda name: int(re.search(r"^([0-9A-F]{8}) %s$" % name, listing, re.M)[1], 16)
+    ram, out = os.path.join(work, "ram"), os.path.join(work, "ram.out")
+    call = lambda *a: ",".join("%x" % x for x in a)
+
+    def run(m, *calls):
+        open(ram, "wb").write(m)
+        text = subprocess.run([CLI, ram, out, *calls], check=True, capture_output=True, text=True).stdout
+        return bytearray(open(out, "rb").read()), [[int(x, 16) for x in line.split()] for line in text.splitlines()]
+
+    at_song, at_out, custom, stubs = IMG_BASE + end - IMG_DISK, 0x10000, 0x8000, 0x9000
+    at_work, blob = at_song + len(song) + 3 & ~3, symbol("blob")
+    m = bytearray(0x200000)
+    m[IMG_BASE:at_song + len(song)] = disk[IMG_DISK:end + len(song)]
+    struct.pack_into(">H", m, symbol("fail_end"), 0x4E75)  # rts, for the host
+
+    # the song's checksum, and what one wrong bit does
+    whole = bytes(m)
+    _, regs = run(m, call(symbol("checksum"), 0, 0, at_song, 0, 0, len(song)))
+    assert regs[0][0] == checksum(song) == struct.unpack_from(">I", disk, SONG_SUM)[0], "checksum"
+    m[at_song + len(song) // 2] ^= 1
+    bad, _ = run(m, call(symbol("check_song"), 0, 0, at_song, 0, 0))
+    text = b"%08X, EXPECTED %08X\0" % (checksum(m[at_song:at_song + len(song)]), checksum(song))
+    assert bad[symbol("m_is"):][:len(text)] == text and any(bad[SCREEN:SCREEN + 0x5000]), "the message of a damaged song"
+
+    # memory as the loader leaves it: work, wavetables, screen; a frozen instrument plays live here
+    m = bytearray(whole)
+    _, regs = run(m, call(blob, at_song, 0, 0, 0, 0))
+    waves = at_work + regs[0][0] + 3 & ~3
+    block = struct.unpack_from(">I", song, 0x3C)[0]
+    steps = sum(song[block + 8 + 8 * i] for i in range(song[block])) if block else 0
+    calls = [call(blob + 4, at_song, at_work, 0, 0, 0)]
+    if steps:
+        _, regs = run(m, call(blob + 32, at_song, 0, 0, 0, 0))
+        assert waves + regs[0][0] < len(m) - 0x1000, "the song is too large for the host's 2 MB"
+        calls += [call(blob + 36, at_song, waves, 0, 0, 0, i) for i in range(steps)] + [call(blob + 40, at_work, waves, 0, 0, 0)]
+    assert waves < len(m) - 0x1000, "the song is too large for the host's 2 MB"
+    m, regs = run(m, *calls, call(blob + 28, at_work, 0, 0, 0, 0), call(symbol("screen_song"), 0, 0, at_song, 0, 0))
+    for name, value in dict(core_at=blob, song_at=at_song).items():
+        struct.pack_into(">I", m, symbol(name), value)
+    struct.pack_into(">2I", m, symbol("hl_vars") + 4, at_work, regs[-2][0])
+
+    def frame(i, move):  # moves the mouse counter, then screen_frame with a6 = custom
+        code = struct.pack(">HHIHIHIH", 0x0639, move & 255, custom + 11, 0x4DF9, custom, 0x4EB9, symbol("screen_frame"), 0x4E75)
+        m[stubs + 32 * i:stubs + 32 * i + len(code)] = code
+        return call(stubs + 32 * i, 0, 0, 0, 0, 0)
+
+    still, right, left = frame(0, 0), frame(1, 50), frame(2, -50)
+    size = 4 * BLOCK
+    outs = lambda b: [at_out + b * size + c * BLOCK for c in range(4)]
+    plain = [call(blob + MIX_BLOCK, at_work, *outs(b)) for b in range(BLOCKS)]
+    disk_block = [call(symbol("play_block"), at_work, *outs(b)) for b in range(BLOCKS)]
+    assert at_out + BLOCKS * size <= SCREEN
+    bare, _ = run(m, *plain)
+    quiet, _ = run(m, *(c for b in disk_block for c in (still, b)))
+    sound = slice(at_out, at_out + BLOCKS * size)
+    assert quiet[sound] == bare[sound], "the screen changes the sound"
+    assert quiet[at_song:waves] == bare[at_song:waves], "the screen writes to the song or the mixer's memory"
+
+    # what stands on the screen is what the meters hold
+    offsets, bars, wide = core_offsets(work), min(song[0x10], 24), struct.unpack_from(">H", quiet, symbol("bar_wide"))[0]
+    first, foot = struct.unpack_from(">I", quiet, symbol("bar_first"))[0], []
+    for t in range(bars):
+        high, mark, _ = struct.unpack_from(">3H", quiet, symbol("bars") + 6 * t)
+        shown = [y for y in range(176) if not quiet[first + 2 * 10240 + t * wide - y * 40] & 0x80]
+        assert shown == sorted({*range(high), *((mark, mark + 1) if mark else ())}), "meter %d" % (t + 1)
+        foot.append(high)
+
+    # the mouse: right to the end, then left to the end
+    middle = BLOCKS // 2
+    acid = [struct.unpack_from(">I", song, struct.unpack_from(">I", song, 0x2C)[0] + offsets["IN_SIZE"] * i + offsets["IN_PATCH"])[0] + offsets["PA_CUTOFF"]
+            for i in range(song[0x11]) if song[struct.unpack_from(">I", song, 0x2C)[0] + offsets["IN_SIZE"] * i] == 2]
+    for move, stop in ((right, 255), (left, 0)):
+        moved, _ = run(m, *(c for i, b in enumerate(disk_block) for c in (still if i < middle else move, b)))
+        changed = bytearray(song)
+        for at in acid:
+            changed[at] = stop
+        assert moved[at_song:at_song + len(song)] == changed, "the mouse sets the cutoff of the acid voices and nothing else"
+        cut = at_out + middle * size
+        assert moved[at_out:cut] == bare[at_out:cut] and (moved[cut:sound.stop] != bare[cut:sound.stop]) == bool(acid), "the mouse is heard when it moves"
+
+    # once the mouse has moved, the song's own cutoff commands on the tracks of the acid voices are gone, and nothing else
+    tracks, table = song[0x10], struct.unpack_from(">I", song, 0x2C)[0]
+    order_at, pattern_at = struct.unpack_from(">2I", song, 0x24)
+    order = struct.unpack_from(">%dH" % struct.unpack_from(">H", song, 0x14)[0], song, order_at)
+    changed, cleared = bytearray(song), 0
+    for t in range(tracks):
+        plays_acid = False
+        for p in order:
+            cells, rows = struct.unpack_from(">IH", song, pattern_at + 8 * p)
+            for at in range(cells + 6 * t, cells + 6 * tracks * rows, 6 * tracks):
+                if song[at + 1]:
+                    plays_acid = song[table + offsets["IN_SIZE"] * (song[at + 1] - 1)] == 2
+                if plays_acid and song[at + 3] in (0x10, 0x11) and song[at + 4] == offsets["PA_CUTOFF"]:
+                    cleared += any(changed[at + 3:at + 6])
+                    changed[at + 3:at + 6] = bytes(3)
+    owned, _ = run(m, call(symbol("mouse_owns"), 0, 0, 0, 0, 0))
+    assert owned[at_song:at_song + len(song)] == changed, "the song has no say in the cutoff once the mouse has moved"
+
+    # the processor's load: one late block is no slow processor, three seconds with late blocks are, until they are made up for
+    late, load = regs[-2][0] + 4, symbol("load_sum")
+    lines = struct.unpack_from(">H", m, symbol("block_lines"))[0]
+    percent, late_blocks, spent, mixed, seen = 0, 0, 0, 0, []
+    for percent, more in ((62, 1), (62, 0), (62, 0), (142, 9), (142, 9), (142, 9), (62, 0), (62, 0), (62, 0)):
+        late_blocks, spent, mixed = late_blocks + more, spent + lines * 50 * percent // 100 + 1, mixed + 50
+        struct.pack_into(">I", m, late, late_blocks)
+        struct.pack_into(">2I", m, load, spent, mixed)
+        m, _ = run(m, *[still] * 50)
+        assert struct.unpack_from(">H", m, symbol("load_shown"))[0] == percent, "the load on the screen"
+        digits = m[symbol("t_load_digits"):][:3]
+        assert digits == b"%3d" % percent, "the digits of the load: %s" % digits
+        seen.append(m[symbol("slow_shown")] != 0)
+        needs = struct.unpack_from(">I", m, symbol("scroll_text"))[0] == symbol("t_needs")
+        assert needs == seen[-1], "the scroller says what a slow processor needs"
+    assert seen == [False] * 5 + [True] * 3 + [False], "when the processor is too slow: %s" % seen
+    print("[OK] %s: %d blocks equal, %d acid instruments under the mouse, %d cutoff commands of the song give way to it, meters %s"
+          % (os.path.basename(path), BLOCKS, len(acid), cleared, foot))
 
 
 def trace_states(trace, parts, at_core, at_song):
@@ -468,6 +623,7 @@ def main():
     ap.add_argument("--four", action="store_true", help="four 8-bit channels instead of 14-bit stereo")
     ap.add_argument("--correction", action="store_true", help="14-bit through the correction table")
     ap.add_argument("--adf", metavar="FILE", help="run this disk, exported by the app, instead of a test disk")
+    ap.add_argument("--host-check", metavar="SONG", help="the disk's own code around this song, on the host alone")
     ap.add_argument("--publish", metavar="DIR", help="write the template and its manifest entry there")
     a = ap.parse_args()
     PERIOD, BLOCK = RATES[a.rate]
@@ -476,12 +632,15 @@ def main():
         with open(a.song_only, "xb") as f:
             f.write(fixture(a.voices, a.kind)[0])
         return
-    if not a.build_only and not a.publish and not a.purpose:
+    if not a.build_only and not a.publish and not a.host_check and not a.purpose:
         ap.error("--purpose is needed to run the disk")
     work, dumps = tempfile.mkdtemp(prefix="hydisk-"), []
     try:
         if a.publish:
             return publish(work, a.publish)
+        if a.host_check:
+            host_check(work, a.host_check)
+            return
         disk, parts = read_disk(work, a.adf) if a.adf else test_disk(work, a.voices, a.kind)
         if a.build_only:
             with open(a.build_only, "xb") as f:

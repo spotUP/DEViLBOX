@@ -1,0 +1,40 @@
+{
+ "character": "lofiHouse",
+ "kit": "TR909",
+ "bpm": 130,
+ "driveDb": 0,
+ "rate": 28604,
+ "baseNote": "play at the base note: the entry rate is 28604 Hz",
+ "hits": {
+  "kick": {
+   "bytes": 5304,
+   "ms": 185,
+   "peakDb": -11.5,
+   "enginePeakDb": -12,
+   "rmsDb": -20,
+   "bodyHzRendered": 53.43,
+   "bodyHz": 55
+  },
+  "snare": {
+   "bytes": 8148,
+   "ms": 285,
+   "peakDb": -17.3,
+   "enginePeakDb": -12,
+   "rmsDb": -32.5
+  },
+  "closed-hat": {
+   "bytes": 2980,
+   "ms": 104,
+   "peakDb": -14.9,
+   "enginePeakDb": -18.4,
+   "rmsDb": -29.1
+  },
+  "open-hat": {
+   "bytes": 8590,
+   "ms": 300,
+   "peakDb": -14.8,
+   "enginePeakDb": -18,
+   "rmsDb": -30.1
+  }
+ }
+}

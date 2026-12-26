@@ -6721,32 +6721,38 @@
     },
     "AmigaHybrid": {
       "adf": "AmigaHybrid.adf",
-      "adfSha256": "6ae7999b946a90321cebcdff4cda742d500c90239b62f38ec267270892b63f2b",
+      "adfSha256": "fa4d642471b8b0384c8a23e0718636c2770f46502c5119c3b39723846404f5fe",
       "target": "a1200",
       "cpu": "68020",
       "moduleSlot": {
-        "diskOffset": 229376,
-        "maxBytes": 671744
+        "diskOffset": 235008,
+        "maxBytes": 666112
       },
       "moduleLengthWord": {
         "diskOffset": 1028,
         "bytes": 4,
         "endian": "big"
       },
+      "moduleChecksum": {
+        "diskOffset": 1068,
+        "bytes": 4,
+        "endian": "big",
+        "sum": "FNV-1a over big-endian longwords, the last one filled up with zeros"
+      },
       "titleSlot": {
         "diskOffset": 1036,
         "bytes": 29,
-        "note": "ASCII, space padded; on the disk only, no screen shows it"
+        "note": "ASCII, space padded; the title on the screen"
       },
-      "chipArenaBytes": 580192,
+      "chipArenaBytes": 611936,
       "memory": {
         "IMG_BASE": "0x100000",
-        "IMG_LEN": "0x37C00",
+        "IMG_LEN": "0x39200",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0x137C00",
+        "BSS_BASE": "0x139200",
         "BSS_LEN": "0x0",
         "CHIP_BASE": "0x40000",
-        "CHIP_LEN": "0x8DA60",
+        "CHIP_LEN": "0x95660",
         "ENTRY": "0x100000"
       },
       "provenWith": {
@@ -6754,8 +6760,8 @@
         "bytes": 33056
       },
       "sources": {
-        "tool": "839e020460aed8b5e724593db6eac3ce7c6f6e0bb410a19b926753dc92e59b62",
-        "player": "39c28f477faa0cccdcf394b45d8d2f6b86fe7a9bf7e3ddf4ce5e17ee844dbfe1"
+        "tool": "cdafe0af6c5407536194d06989c8d65c67cc30265b57b3125358e0d48a6d349a",
+        "player": "4a11e0ca154893b8b985ec491c45653379b1445d96b803df9f1cd3971c162d21"
       }
     }
   }

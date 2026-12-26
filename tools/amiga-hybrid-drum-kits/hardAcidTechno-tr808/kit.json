@@ -1,0 +1,49 @@
+{
+ "character": "hardAcidTechno",
+ "kit": "TR808",
+ "bpm": 111.7,
+ "driveDb": 8,
+ "rate": 28604,
+ "baseNote": "play at the base note: the entry rate is 28604 Hz",
+ "hits": {
+  "kick": {
+   "bytes": 9924,
+   "ms": 347,
+   "peakDb": -8.4,
+   "enginePeakDb": -4,
+   "rmsDb": -15,
+   "bodyHzRendered": 68.61,
+   "bodyHz": 69.3
+  },
+  "long-kick": {
+   "bytes": 21052,
+   "ms": 736,
+   "peakDb": -8.7,
+   "enginePeakDb": -4,
+   "rmsDb": -18.2,
+   "bodyHzRendered": 52.46,
+   "bodyHz": 51.91
+  },
+  "snare": {
+   "bytes": 2466,
+   "ms": 86,
+   "peakDb": -7.1,
+   "enginePeakDb": -4,
+   "rmsDb": -18.8
+  },
+  "closed-hat": {
+   "bytes": 1670,
+   "ms": 58,
+   "peakDb": -8.3,
+   "enginePeakDb": -10.4,
+   "rmsDb": -18.1
+  },
+  "open-hat": {
+   "bytes": 7920,
+   "ms": 277,
+   "peakDb": -7.5,
+   "enginePeakDb": -10,
+   "rmsDb": -17.5
+  }
+ }
+}

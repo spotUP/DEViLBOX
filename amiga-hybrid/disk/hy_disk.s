@@ -4,12 +4,13 @@
 ; CAPTURE_BLOCKS, TRACE_TICKS and the two binary files.
 ;
 ; The song lies on the disk behind the image, so a small song does not boot slower for the room a large one has.
-; Whoever fills the slot writes the song's length in song_len.
+; Whoever fills the slot writes the song's length in song_len and its checksum in song_sum. A song that does not
+; have that checksum in memory is not played: the core trusts its song. The screen says so (hy_screen.i).
 ;
 ; Copies the first CAPTURE_BLOCKS blocks of the Paula buffers to chip RAM,
 ; where the emulator can read them, and the core traces the first TRACE_TICKS
 ; ticks of the song behind the image. Then writes "PLAY" to $400.
-; Background: green, red after the first overrun, purple = cannot run
+; hy_screen.i shows the song, its meters and the first overrun, or why the disk cannot run
 ; (needs a song, a 68020, Kickstart 2 or better and the memory, or the disk cannot be read).
 
 ExecSuperState  equ     -150
@@ -32,27 +33,31 @@ _start:
         cnop    0,4
 song_len:  dc.l 0                       ; +4
 song_disk: dc.l trace-_start+IMG_DISK   ; +8
-song_name: dcb.b 29,' '                 ; +12, for whoever reads the disk: no screen shows it
+song_name: dcb.b 29,' '                 ; +12
         cnop    0,4
+song_sum:  dc.l 0                       ; +44, see checksum
 
 ; a5 = the IOStdReq of the drive we booted from
 start:  movea.l 4.w,a6
+        lea     m_machine,a0
         cmp.w   #37,20(a6)              ; lib_Version
-        blo.w   cannot
+        blo.w   fail
         btst    #1,297(a6)              ; AttnFlags: 68020
-        beq.w   cannot
+        beq.w   fail
 
 ; Core, song and work memory go to fast RAM when there is any.
+        lea     m_nosong,a0
         move.l  song_len,d6
-        beq.w   cannot
+        beq.w   fail
         add.l   #511,d6
         and.w   #-512,d6
         move.l  d6,d0
         add.l   #CORE_LEN,d0
         moveq   #0,d1
         jsr     ExecAllocMem(a6)
+        lea     m_memory,a0
         tst.l   d0
-        beq.w   cannot
+        beq.w   fail
         movea.l d0,a4
         lea     blob,a0
         movea.l a4,a1
@@ -68,20 +73,36 @@ start:  movea.l 4.w,a6
         move.l  d6,IO_LENGTH(a1)
         move.l  song_disk,IO_OFFSET(a1)
         jsr     ExecDoIO(a6)
+        lea     m_read,a0
         tst.b   IO_ERROR(a5)
-        bne.w   cannot
+        bne.w   fail
         movea.l a5,a1
         move.w  #TD_MOTOR,IO_COMMAND(a1)
         clr.l   IO_LENGTH(a1)
         jsr     ExecDoIO(a6)
         jsr     ExecCacheClearU(a6)
 
+check_song:
+        move.l  a2,song_at
+        move.l  song_len,d0
+        bsr.w   checksum
+        cmp.l   song_sum,d0
+        beq.s   .whole
+        lea     m_is,a1
+        bsr.w   put_hex
+        move.l  song_sum,d0
+        lea     m_want,a1
+        bsr.w   put_hex
+        lea     m_damaged,a0
+        bra.w   fail
+.whole
         movea.l a2,a0
         jsr     (a4)                    ; hy_size
         moveq   #0,d1
         jsr     ExecAllocMem(a6)
+        lea     m_memory,a0
         tst.l   d0
-        beq.w   cannot
+        beq.w   fail
         movea.l d0,a3                   ; work memory
 
         movea.l a2,a0
@@ -120,13 +141,14 @@ start:  movea.l 4.w,a6
 .frozen move.l  (sp)+,d7
         movea.l (sp)+,a5
 
+takeover:
         jsr     ExecSuperState(a6)      ; no way back
         lea     stack_end,sp
         lea     $dff000,a6
         move.w  #$7fff,$9a(a6)          ; INTENA
         move.w  #$7fff,$96(a6)          ; DMACON
         move.w  #$7fff,$9c(a6)          ; INTREQ
-        move.w  #$0200,$100(a6)         ; BPLCON0
+        bsr.w   screen_song
 
         movea.l a2,a0
         movea.l a3,a1
@@ -149,6 +171,10 @@ start:  movea.l 4.w,a6
         movea.l a3,a1
         lea     CHIP_BUFFERS,a3
         bsr.w   hy_start
+        movec   vbr,a0
+        move.l  #screen_level3,$6c(a0)
+        move.w  #$0020,INTREQ(a6)
+        move.w  #$c020,INTENA(a6)
         movea.l hl_vars+hl_state,a4
 
         moveq   #0,d5
@@ -159,13 +185,15 @@ start:  movea.l 4.w,a6
         moveq   #0,d6                   ; blocks that may have changed under the copy
 .loop   movem.l d6-d7,(a2)              ; +0 unsafe, +4 seen, +8 mixed, +12 overruns
         move.l  (a4),8(a2)
-        move.l  4(a4),d1
-        move.l  d1,12(a2)
-        move.w  #$0060,d0
-        tst.l   d1
-        beq.s   .colour
-        move.w  #$0600,d0
-.colour move.w  d0,$180(a6)
+        move.l  4(a4),12(a2)
+        tst.b   mouse_moved
+        beq.s   .songs
+        tas     mouse_ours
+        bne.s   .songs
+        movem.l d0-d7/a0-a3,-(sp)
+        bsr.w   mouse_owns
+        movem.l (sp)+,d0-d7/a0-a3
+.songs
         cmp.l   #CAPTURE_BLOCKS,d7
         beq.s   .done
         cmp.l   (a4),d7
@@ -193,20 +221,21 @@ start:  movea.l 4.w,a6
         move.l  #'PLAY',$400.w
         bra.w   .loop
 
-cannot: move.w  #$0606,$dff180
-        bra.s   cannot
-
 ; The layer gets this in place of the core's jump table: hy_mix_block starts
 ; and stops the notes that are due, then mixes. So every note falls on the
-; same block here and on the host.
+; same block here and on the host. The mouse comes in here too: no entry of the
+; core may run beside the mixer.
 player: ds.b    8
         bra.w   play_block
         ds.b    16
         jmp     ([core_at],28)          ; hy_state
 
 play_block:
+        bsr.s   lines
+        move.l  d0,load_from
         movem.l d2/a0-a5,-(sp)
         movea.l a0,a4
+        bsr.w   hands_on
 .due    movea.l next_call,a5
         move.w  (a5)+,d0
         cmp.w   block_now,d0
@@ -226,14 +255,35 @@ play_block:
         bra.s   .due
 .none   addq.w  #1,block_now
         movem.l (sp)+,d2/a0-a5
-        jmp     ([core_at],8)           ; hy_mix_block
+        jsr     ([core_at],8)           ; hy_mix_block
+        bsr.s   lines
+        sub.l   load_from(pc),d0
+        and.l   #$ffffff,d0
+        movem.l load_sum(pc),d1/a0
+        add.l   d0,d1
+        addq.l  #1,a0
+        movem.l d1/a0,load_sum          ; both at once, for the screen
+        rts
+
+; -> d0 raster lines since long ago, 24 bits: the counter of CIA B. The high
+; byte holds the other two until the low one is read.
+lines:  moveq   #0,d0
+        move.b  $bfda00,d0
+        lsl.l   #8,d0
+        move.b  $bfd900,d0
+        lsl.l   #8,d0
+        move.b  $bfd800,d0
+        rts
 
         cnop    0,4
 core_at:   dc.l 0
 next_call: dc.l calls
+load_from: dc.l 0
+load_sum:  dc.l 0,0                     ; raster lines spent on blocks, blocks
 block_now: dc.w 0
 
         include "hy_amiga.s"
+        include "hy_screen.i"
 
         cnop    0,4
 calls:  incbin  "calls.bin"

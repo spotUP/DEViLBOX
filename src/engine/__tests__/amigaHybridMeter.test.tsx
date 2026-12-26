@@ -219,13 +219,15 @@ describe('one scope per track', () => {
       // The output averages where a frame spans two samples of the player, the scope takes the nearest: noise differs there.
       const step = 3546895 / w.posted.find((p) => p.type === 'load')!.counts![31] / 48000;
       const whole = (_: number, i: number): boolean => Math.floor(i * step + 1e-6) === Math.floor((i + 1) * step - 1e-6);
-      const a = own.filter(whole), b = sound.filter(whole);
+      const b = sound.filter(whole);
+      // Four channels play the upper 8 of these 16 bits, cut off, not rounded: a quiet bass (2 steps) is 0.931 like the scope, and 0.9998 like the scope cut the same way.
+      const a = own.filter(whole).map((v) => (path === FOUR ? Math.floor(v / 256) * 256 : v));
       expect(a.length).toBeGreaterThan(own.length / 4);
       const dot = a.reduce((s, v, i) => s + v * b[i], 0);
       const gain = dot / energy(b), rest = a.map((v, i) => v - b[i] * gain);
-      // What is not the same sound: a correlation of 0.95, and on four channels half a step of their 8 bits (the bass is about one step loud).
+      // What is not the same sound: a correlation of 0.95, on four channels 0.999.
       const rms = (samples: ArrayLike<number>): number => Math.sqrt(energy(samples) / samples.length);
-      expect(rms(rest), `track ${track + 1}`).toBeLessThan(Math.hypot(Math.sqrt(1 - 0.95 ** 2) * rms(a), path === FOUR ? 128 : 0));
+      expect(rms(rest), `track ${track + 1}`).toBeLessThan(Math.sqrt(1 - (path === FOUR ? 0.999 : 0.95) ** 2) * rms(a));
     }
     expect(heard).toBeGreaterThan(2);
   });

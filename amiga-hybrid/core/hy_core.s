@@ -267,6 +267,7 @@ hv_charge       equ     hv_width
 ACID_STAGES     equ     -1              ; hv_type: hv_stages are those of the ladder
 ACID_ROW        equ     10              ; bytes, tab_acid
 ACID_TOP        equ     6*8192-1
+ACID_BARE       equ     950             ; 65536 x 48 / the feedback of tab_acid at the top, between once and twice
 ; Six longwords its loops read from hc_now, and the same six at the end of this
 ; slice; hv_lfo is what the note has lost of its level, 0 to ENV_FULL.
                 rsreset
@@ -782,6 +783,11 @@ hy_note_on:
         move.w  d1,hv_on(a1)
         cmp.w   #KIND_FROZEN,hv_kind(a1)
         beq.s   .frozen
+        cmp.w   #KIND_ACID,hv_kind(a1)
+        bne.s   .notacid
+        move.l  #$c0000000,hv_phase1(a1) ; the first jump of its saw is a quarter
+        bra.s   .exit                   ; period away, not a whole silent one
+.notacid
         cmp.w   #KIND_SYNTH,hv_kind(a1)
         bne.s   .exit
         movem.l a0/a2,-(sp)
@@ -2440,8 +2446,37 @@ acid_control:
         add.l   d2,d0
         bpl.s   .notlow
         moveq   #0,d0
-.notlow cmp.l   #ACID_TOP,d0
+.notlow movea.l d5,a4                   ; the feedback of the knob
+        cmp.l   #ACID_TOP,d0
         ble.s   .nothigh
+; Over the top the peak would be above what the mix rate holds (DB303 has it at
+; 17 kHz with the knobs up). Parked at the top it was a whistle at 12.5 kHz under
+; every short note. So the feedback goes from the top on, to a half a quarter of an
+; octave over: there the peak is no higher than the notes below it. A fade that
+; began half an octave over still left a tone at 12.5 kHz at the peak of "Awake".
+; Feedback k also holds everything below the peak down to 1 / (1 + k). Without that
+; a plain note came out 6 to 13 dB louder and as a dull square ("Awake" from bar 13
+; on, owner 2026-12-26), so the level into the ladder goes down by what the fade
+; gives back, and the level after it reads the feedback of the knob (a4). Only on
+; this path, once per slice, none per sample.
+        sub.l   #ACID_TOP+4096,d0
+        neg.l   d0                      ; 4095 at the top
+        cmp.l   #2048,d0
+        bge.s   .faded
+        move.l  #2048,d0
+.faded  add.l   d0,d0                   ; 8190 at most: under all of it
+        mulu.w  d0,d5
+        lsr.l   #8,d5
+        lsr.l   #5,d5
+        move.l  #ACID_BARE,d0
+        move.l  d0,d1
+        add.l   d5,d0
+        add.l   a4,d1
+        lsr.l   #1,d0
+        lsr.l   #1,d1
+        mulu.w  hv_ladderdrive(a2),d0
+        divu.w  d1,d0
+        move.w  d0,hv_ladderdrive(a2)
         move.l  #ACID_TOP,d0
 .nothigh
         move.l  d0,d6
@@ -2472,17 +2507,23 @@ acid_control:
         clr.w   d1
         swap    d1
         move.l  d1,-(a1)                ; hc_ring
+        move.l  a4,d5
 
 ; Loudness: feedback takes level away and the real one gives half of it back;
 ; the envelope adds 0.45 of the level, and up to 4 more in an accented note.
-        mulu.w  #226,d6
+        mulu.w  #1619,d6                ; the make-up gain follows the cutoff: DB303 holds its level over the knob
         clr.w   d6
         swap    d6
-        add.w   #465,d6
+        add.w   #47,d6
         mulu.w  d5,d6
         clr.w   d6
         swap    d6
         add.w   #256,d6
+        moveq   #0,d0                   ; Drive keeps the loudness of the line: the level takes back what it adds
+        move.b  pa_drive(a5),d0
+        lea     tab_drivemake(pc),a0
+        mulu.w  (a0,d0.l*2),d6
+        lsr.l   #8,d6
         move.l  #ENV_FULL,d1
         sub.l   hv_lfo(a2),d1
         clr.w   d1
@@ -3087,17 +3128,22 @@ ACIDCLIP macro
         bra.w   .clipped\1
         endm
 
+; \3 = Loud: the loop of a run whose gain is over 32767. It takes two bits less
+; off the sample and .acidrun takes them off the gains: the same shift, so no
+; cycle more per sample. The sample must stay in a word, under 8192 before the
+; shift by 4: the largest measured in such runs is 1078 (grid of cutoff,
+; resonance, accent, envelope and drive, report aciddrive9), not a proven bound.
 ACID    macro
 ; cycles: acid and acidTwice in cost-table.json
-.acid\2\1
+.acid\2\1\3
         move.w  (a0,d2.l*2),d0
         muls.w  hv_ladderdrive-hc_now(a5),d0
         ifc     '\2','Twice'
-        ACIDSTEP Half\1,Half
+        ACIDSTEP Half\1\3,Half
         move.w  (a0,d2.l*2),d0
         muls.w  hv_ladderdrive-hc_now(a5),d0
         endc
-        ACIDSTEP \2\1
+        ACIDSTEP \2\1\3
         move.l  d7,d3
         ifc     '\1','Send'
         muls.l  hc_level(a5),d3
@@ -3105,7 +3151,11 @@ ACID    macro
         asr.l   #6,d3
         move.w  d3,(a2)+
         else
+        ifc     '\3','Loud'
+        asr.l   #2,d3
+        else
         asr.l   #4,d3
+        endc
         ifnc    '\1','Mono'
         move.w  d3,d0
         endc
@@ -3119,11 +3169,11 @@ ACID    macro
         endc
         endc
         cmpa.l  a4,a2
-        bne.w   .acid\2\1
+        bne.w   .acid\2\1\3
         bra.w   .acidran
-        ACIDCLIP \2\1
+        ACIDCLIP \2\1\3
         ifc     '\2','Twice'
-        ACIDCLIP Half\1
+        ACIDCLIP Half\1\3
         endc
         endm
 
@@ -3761,6 +3811,7 @@ cr_bytes        rs.l    1               ; of a run in the bus
 cr_left         rs.l    1               ; runs with this one
 cr_end          rs.l    1               ; end of the slice in the bus
 cr_loop         rs.l    1
+cr_loud         rs.l    1               ; the same loop for a gain over 32767
 cr_sizeof       rs.b    0
 
 .ladder cmp.w   #KIND_FROZEN,hv_kind(a2)
@@ -3787,6 +3838,8 @@ cr_sizeof       rs.b    0
         lsl.w   #2,d2
         add.w   d0,d2
         lea     .acidloops(pc),a4
+        movea.l a4,a5
+        adda.w  16(a4,d2.w*2),a5
         adda.w  (a4,d2.w*2),a4
         move.l  d3,d1
         addq.l  #3,d1
@@ -3795,7 +3848,7 @@ cr_sizeof       rs.b    0
         lsl.l   d0,d3
         add.l   a3,d3
         moveq   #4,d2
-        movem.l d1-d3/a4,-(sp)
+        movem.l d1-d3/a4-a5,-(sp)
         lea     hc_now(a2),a5
         movea.l hv_table1(a2),a0
         moveq   #1,d2
@@ -3834,6 +3887,23 @@ ACIDMOVE        set     ACIDMOVE+4
         muls.l  hc_level(a5),d3
         asr.l   #8,d0
         asr.l   #8,d3
+        movea.l a2,a4
+        adda.l  cr_bytes(sp),a4
+        cmpa.l  cr_end(sp),a4
+        bls.s   .acidfits
+        movea.l cr_end(sp),a4
+.acidfits
+        cmp.l   #32767,d0
+        bgt.s   .acidloud
+        cmp.l   #32767,d3
+        bgt.s   .acidloud
+        movem.w d0/d3,hv_laddergains-hc_now(a5)
+        jmp     ([cr_loop,sp])
+; a gain of up to 4 x 32767: a quarter of it, and the loop that leaves the
+; sample four times as large (measured top 3.89 x 32767, at Drive 0)
+.acidloud
+        asr.l   #2,d0
+        asr.l   #2,d3
         cmp.l   #32767,d0
         ble.s   .leftfits
         move.l  #32767,d0
@@ -3843,13 +3913,7 @@ ACIDMOVE        set     ACIDMOVE+4
         move.l  #32767,d3
 .rightfits
         movem.w d0/d3,hv_laddergains-hc_now(a5)
-        movea.l a2,a4
-        adda.l  cr_bytes(sp),a4
-        cmpa.l  cr_end(sp),a4
-        bls.s   .acidfits
-        movea.l cr_end(sp),a4
-.acidfits
-        jmp     ([cr_loop,sp])
+        jmp     ([cr_loud,sp])
 
 .aciddone
         lea     cr_sizeof(sp),sp
@@ -3881,8 +3945,10 @@ ACIDMOVE        set     ACIDMOVE+4
         move.w  (a0),d2
         move.w  hv_gainl(a2),d0
         move.w  hv_gainr(a2),d1
-        mulu.w  d2,d0
+        mulu.w  d2,d0                   ; x 65536, and hs_scratch has a quarter of the level
         mulu.w  d2,d1
+        lsr.l   #8,d0
+        lsr.l   #8,d1
         lsr.l   #6,d0
         lsr.l   #6,d1
         movem.w d0-d1,hv_laddergains(a2)
@@ -3894,6 +3960,8 @@ ACIDMOVE        set     ACIDMOVE+4
 .acidloops
         dc.w    0,.acidOnceSend-.acidloops,.acidOnceMono-.acidloops,.acidOnceStereo-.acidloops
         dc.w    0,.acidTwiceSend-.acidloops,.acidTwiceMono-.acidloops,.acidTwiceStereo-.acidloops
+        dc.w    0,.acidOnceSend-.acidloops,.acidOnceMonoLoud-.acidloops,.acidOnceStereoLoud-.acidloops
+        dc.w    0,.acidTwiceSend-.acidloops,.acidTwiceMonoLoud-.acidloops,.acidTwiceStereoLoud-.acidloops
 
         ACID    Stereo,Once
         ACID    Mono,Once
@@ -3901,6 +3969,10 @@ ACIDMOVE        set     ACIDMOVE+4
         ACID    Stereo,Twice
         ACID    Mono,Twice
         ACID    Send,Twice
+        ACID    Stereo,Once,Loud
+        ACID    Mono,Once,Loud
+        ACID    Stereo,Twice,Loud
+        ACID    Mono,Twice,Loud
 
 ; The mono voice in hs_scratch into the bus of every send that is not 0. A
 ; voice at full level is worth 8192 here, see SEND_RETURN: the acid loop leaves
@@ -3929,7 +4001,8 @@ ACIDMOVE        set     ACIDMOVE+4
         beq.s   .sendgain
         lea     tab_grit+2(pc),a0       ; the shaped samples are louder
         mulu.w  (a0,d0.l*4),d2
-        lsr.l   #8,d2
+        clr.w   d2
+        swap    d2
 .sendgain
         moveq   #0,d3
         move.w  hs_count(a6),d3

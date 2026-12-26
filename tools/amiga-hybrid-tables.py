@@ -75,16 +75,31 @@ DIODES = [1 + math.cos(k * math.pi / 8) for k in (1, 3, 5, 7)]
 DIODE_TURN = math.sqrt(.5)
 # DB303 opens its stages with the level that passes them; a constant factor is within 0.4 dB of that (measured 2026-12-25).
 ACID_OPEN, ACID_RING = 1.39, .967
-# Grit. The Distortion of the app's 303 songs lifts the body of the line 18 dB and flattens its accents; measured on the
-# same line that is a gain of about 32 into tab_shape with little taken back (2026-12-25, row ACID-GRIT). So the knob has
-# that in its middle, fuzz above it, and gets louder all the way.
-GRIT_GAIN, GRIT_BACK = 256, .25
+ACID_EDGE = .98  # the nearest the highest resonance comes to the edge of oscillation: the peak is 34 dB there and dies in milliseconds
+# Above 6.4 kHz the edge is crossed, to 1.005 at the top: a saw has no harmonics up there for a peak to lift, so under the edge
+# the open filter at full resonance was 2 dB quieter than at half resonance and had no peak at all. DB303 sings there (+11 dB
+# at 17 kHz). Measured 2026-12-25: 1.005 gives +4 to +7 dB at 12.6 kHz, 1.02 gives +13 dB, 1.04 gives +17 dB (a steady beep).
+ACID_SING = .025
+# Drive and Grit hold the loudness of the line (owner 2026-12-25, round 6: the clean sections "play very silent" beside the dirt;
+# Drive 255 was 15 dB and Grit 255 another 38 dB over clean, and both at the top were a square with no sweep left: accents
+# 0.5 dB over the body, 10 dB of movement above 2 kHz, against 5 to 9 dB and 31 dB of DB303 with its overdrive full).
+# Drive: 8 times the level into the ladder comes out as 15.3 dB (measured on six patches, 13.8 to 16.6), so the level after
+# the ladder takes DRIVE_HOLD of it back, around DRIVE_SAME: the Drive of the voice the owner passed, which keeps its level.
+DRIVE_HOLD, DRIVE_SAME = .847, 200
+# Grit: the gain into tab_shape, 1 to GRIT_GAIN times, of a line that Drive no longer makes hotter. At the top that is the
+# 48 dB over a Drive 0 line that Grit 255 alone had: accents 4 to 5 dB over the body (DB303 overdrive: 5 to 9), and with
+# every knob at its top 23 dB of movement above 2 kHz. Then the loudness that gain adds is taken back: a line g times
+# hotter comes out g / sqrt(1 + (g / GRIT_KNEE) ^ GRIT_BEND) times louder, within 0.5 dB on six patches (2026-12-26). The knee is set 0.7 dB under that fit at the top: held notes come out up to 4.6 dB hotter than lines.
+# Knee 35 left the line quieter with Grit, measured signed on three patches, both rates (2026-12-26): down to -2.4 dB at Grit 255,
+# and -3.02 dB in the short stretch the test reads. 28 holds all of them within +1.1 / -1.2 dB.
+GRIT_GAIN, GRIT_KNEE, GRIT_BEND = 64, 28, 1.5
 ACID_ROWS = 16  # per octave from 200 Hz, 6 octaves
 
 
 def acid_ladder(octaves, rate):
     """The steps of the four stages x 32768 and the feedback x 48 of the highest resonance, for steps with one sample of delay:
-    they are scaled so that the filter oscillates where the real one does."""
+    they are scaled so that the filter oscillates where the real one does. The feedback stays ACID_EDGE of what makes the
+    written steps oscillate, at every cutoff: past it the filter whistles a steady tone of its own (owner 2026-12-25: "a flat beep")."""
     steps = lambda s: [1 - math.exp(-s * p) for p in DIODES]
     gain = lambda s, w: math.prod(g / (1 - (1 - g) * cmath.exp(-1j * w)) for g in steps(s))
     phase = lambda s, w: sum(cmath.phase(g / (1 - (1 - g) * cmath.exp(-1j * w))) for g in steps(s)) - w
@@ -98,9 +113,16 @@ def acid_ladder(octaves, rate):
         for _ in range(60):
             w = (turn + end) / 2
             turn, end = (w, end) if phase(low, w) > -math.pi else (turn, w)
-    ring = 17 * (.712 + .0433 * octaves) * ACID_RING / 17 / abs(gain(low, w))
     a, b, c, d = (round(32768 * g) for g in steps(low))
-    return [a, b, c, min(d, 2796), min(round(48 * ring), 5500)]  # 768000 x step and 384000 x feedback fit a longword
+    d = min(d, 2796)  # 768000 x step and 384000 x feedback fit a longword
+    turn, end = 0.01, math.pi  # where the steps as written turn half a round, and the feedback that oscillates there
+    written = lambda w: math.prod(g / (1 - (1 - g) * cmath.exp(-1j * w)) for g in (a / 32768, b / 32768, c / 32768, d / 32768)) * cmath.exp(-1j * w)
+    for _ in range(60):
+        w = (turn + end) / 2
+        turn, end = (w, end) if cmath.phase(written(w)) < 0 else (turn, w)
+    ring = min((.712 + .0433 * octaves + .12 * max(0, octaves - 3)) * ACID_RING, ACID_EDGE + ACID_SING * max(0, octaves - 5)) / abs(written(turn))
+    assert 48 * ring < 5500, octaves
+    return [a, b, c, d, round(48 * ring)]
 
 
 def limits(size, used, special):
@@ -132,9 +154,10 @@ TABLES = [
     ("tab_env", "l", "envelope step per slice: the full range in 1 + 9000 x (i/255)^2 slices", [math.ceil(ENV_FULL / (1 + round(9000 * (i / 255) ** 2))) for i in BYTES]),
     ("tab_fall", "w", "slide of the acid voice: share x 65536 of a level that goes per slice: 1/150 is left after the time of tab_env", [round(65536 * (1 - math.exp(-5 / (1 + 9000 * (i / 255) ** 2)))) for i in BYTES]),
     ("tab_shape", "w", "saturation: tanh of -4 to 4; the label is the middle", [round(32767 * math.tanh(i / 512)) for i in range(-2048, 2048)]),
-    ("tab_grit", "w", "acid voice, Grit: gain into tab_shape x 64, 1 to GRIT_GAIN times, then what the gains after it take back x 256 (GRIT_BACK of the gain in dB)",
-     [v for i in BYTES for v in (round(64 * GRIT_GAIN ** (i / 255)), round(256 * GRIT_GAIN ** (-GRIT_BACK * i / 255)))]),
+    ("tab_grit", "w", "acid voice, Grit: gain into tab_shape x 64, 1 to GRIT_GAIN times, then what the gains after it take back x 65536: the line stays as loud as without Grit",
+     [v for i in BYTES for g in [GRIT_GAIN ** (i / 255)] for v in (round(64 * g), min(65535, round(65536 * math.sqrt(1 + (g / GRIT_KNEE) ** GRIT_BEND) / g)))]),
     ("tab_ladderdrive", "w", "acid voice: level into the saturation x 4096, 1/8 to 1 of its bend", [round(4096 * BEND / 6000 * 8 ** (i / 255 - 1)) for i in BYTES]),
+    ("tab_drivemake", "w", "acid voice: what the level after the ladder takes back of Drive x 256; 256 at DRIVE_SAME", [round(256 * 8 ** (DRIVE_HOLD * (DRIVE_SAME - i) / 255)) for i in BYTES]),
     ("tab_acidfall", "w", "acid voice: share x 65536 of the envelope that goes per slice, decay 30 ms to 3 s", [round(65536 * (1 - math.exp(-1000 / SLICES / (30 * 100 ** (i / 255))))) for i in BYTES]),
     ("tab_acidskew", "w", "acid voice, for a resonance byte: feedback x 65535; share x 65536 per slice that an accent charges, 5 to 15 ms",
      [v for i in BYTES for k in [(1 - math.exp(-3 * i / 255)) / (1 - math.exp(-3))] for v in (round(65535 * k), round(65536 * (1 - math.exp(-1000 / SLICES / (5 + 10 * k)))))]),

@@ -1,0 +1,48 @@
+{
+ "character": "chicago808",
+ "kit": "TR808",
+ "bpm": 111.7,
+ "rate": 28604,
+ "baseNote": "play at the base note: the entry rate is 28604 Hz",
+ "hits": {
+  "kick": {
+   "bytes": 8894,
+   "ms": 311,
+   "peakDb": -7.8,
+   "enginePeakDb": -12,
+   "rmsDb": -14.3,
+   "bodyHzRendered": 70.72,
+   "bodyHz": 69.3
+  },
+  "long-kick": {
+   "bytes": 20800,
+   "ms": 727,
+   "peakDb": -7.9,
+   "enginePeakDb": -12,
+   "rmsDb": -16.5,
+   "bodyHzRendered": 51.97,
+   "bodyHz": 51.91
+  },
+  "snare": {
+   "bytes": 5732,
+   "ms": 200,
+   "peakDb": -4.3,
+   "enginePeakDb": -12,
+   "rmsDb": -20.3
+  },
+  "closed-hat": {
+   "bytes": 1510,
+   "ms": 53,
+   "peakDb": -7.5,
+   "enginePeakDb": -18.4,
+   "rmsDb": -21.6
+  },
+  "open-hat": {
+   "bytes": 7762,
+   "ms": 271,
+   "peakDb": -7.7,
+   "enginePeakDb": -18,
+   "rmsDb": -22.4
+  }
+ }
+}

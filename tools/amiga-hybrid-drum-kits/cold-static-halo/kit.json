@@ -1,0 +1,22 @@
+{
+ "song": "Cold Static Halo (tools/amiga-hybrid-showcase-song-2.py), this song only",
+ "made": "npx tsx --tsconfig <tsconfig> tools/amiga-hybrid-303-drum-kit.ts hardAcidTechno 111.7 69.3 <scratch folder> 69.3 8, then long-kick.s8 and long-kick.wav copied here",
+ "why": "the kit hardAcidTechno-tr808 as approved, but the long kick settles on C#2 = 69.3 Hz, the root of the song's key, in place of G#1; the song tool fades it out before the next beat (KICK_FADE)",
+ "character": "hardAcidTechno",
+ "kit": "TR808",
+ "bpm": 111.7,
+ "driveDb": 8,
+ "rate": 28604,
+ "baseNote": "play at the base note: the entry rate is 28604 Hz",
+ "hits": {
+  "long-kick": {
+   "bytes": 15898,
+   "ms": 556,
+   "peakDb": -8.7,
+   "enginePeakDb": -4,
+   "rmsDb": -18.2,
+   "bodyHzRendered": 70.02,
+   "bodyHz": 69.3
+  }
+ }
+}

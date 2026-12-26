@@ -188,6 +188,41 @@ def acid_moves(rows):
             now[p] = want[p]
 
 
+def knob_moves(rows, patches, moves):
+    """A player's hands on the knobs of one track: moves = patch byte -> [(bar, value), ...], straight lines between the points,
+    no opinion outside them. patches = instrument number -> patch: an instrument number in the track loads its patch again, and the
+    moves go on from those bytes. Every cell without a command gets one, for the knob that is furthest from its line: a slide
+    (command 11, a step on each of the six ticks, so a fast turn has no steps of a row) when it is 6 or more away, else a set
+    (command 10). Cells with an accent or a slide carry nothing: the knob waits a row. Returns the most rows in a row that a knob was more than 32 behind its line (a jump of several knobs takes a row for each)."""
+    assert SPEED == 6
+    lines = {p: [(round(b * BAR), v) for b, v in line] for p, line in moves.items()}
+    now, worst, late = None, 0, 0
+    for row, cell in enumerate(rows):
+        if cell[1]:
+            now = {p: patches[cell[1]].get(p, 0) for p in lines}
+        if now is None:
+            continue
+        want = {}
+        for p, line in lines.items():
+            for (r0, v0), (r1, v1) in zip(line, line[1:]):
+                if r0 <= row < r1:  # where the line is at the end of this row
+                    want[p] = round(v0 + (v1 - v0) * (row + 1 - r0) / (r1 - r0))
+        if not want:
+            continue
+        p = max(want, key=lambda p: abs(want[p] - now[p]))
+        away = want[p] - now[p]
+        if not cell[3] and abs(away) >= 6:
+            step = max(-127, min(127, int(away / 6)))
+            cell[3:6] = 0x11, p, step & 255
+            now[p] = max(0, min(255, now[p] + 6 * step))
+        elif not cell[3] and away:
+            now[p] = want[p]
+            cell[3:6] = 0x10, p, now[p]
+        late = late + 1 if max(abs(want[q] - now[q]) for q in want) > 32 else 0
+        worst = max(worst, late)
+    return worst
+
+
 def held(rows):
     """The longest time a note stays on, in rows, and whether one is still on at the end of the song."""
     longest = start = 0

@@ -4,8 +4,9 @@
  * tools/amiga-hybrid-disk.py --adf on the emulator.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { installWasmNodeFetches } from '@lib/import/__tests__/helpers/dwNodeFetch';
 import { songBuffer } from '@/engine/__tests__/workletHarness';
 import { parseAmigaHybridFile } from '@/lib/import/formats/AmigaHybridParser';
@@ -15,7 +16,7 @@ import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
-import { adfAvailableForLiveSong, adfTemplateFor, buildAdf, exportLiveSongAdf, type AdfManifest } from '../adfExport';
+import { adfAvailableForLiveSong, adfTemplateFor, buildAdf, exportLiveSongAdf, moduleChecksum, type AdfManifest } from '../adfExport';
 
 const DIR = 'public/data/songs/amiga-hybrid';
 const manifest = JSON.parse(readFileSync('public/amiga-adf/manifest.json', 'utf8')) as AdfManifest;
@@ -60,6 +61,17 @@ describe('Amiga Hybrid song as an Amiga disk', { timeout: 120_000 }, () => {
     expect(Buffer.from(songOnDisk(disk.data)).equals(Buffer.from(songBuffer(`${DIR}/test-song.hyb`)))).toBe(true);
   });
 
+  it('the disk carries the checksum of its song, and one wrong bit gives another', async () => {
+    // The same number from tools/amiga-hybrid-disk.py and, with its --host-check, from the assembly on the disk.
+    const song = new Uint8Array(songBuffer(`${DIR}/ladder-weather.hyb`));
+    expect(moduleChecksum(new TextEncoder().encode('HYB1abcde'))).toBe(0xe75bff38);
+    const disk = await buildAdf(song, 'ladder-weather.hyb', manifest, async () => Uint8Array.from(readFileSync('public/amiga-adf/AmigaHybrid.adf')));
+    const at = manifest.templates.AmigaHybrid.moduleChecksum!.diskOffset;
+    expect(new DataView(disk.data.buffer).getUint32(at)).toBe(moduleChecksum(songOnDisk(disk.data)));
+    song[song.length >> 1] ^= 1;
+    expect(moduleChecksum(song)).not.toBe(new DataView(disk.data.buffer).getUint32(at));
+  });
+
   it('a changed cell is in the song on the disk', async () => {
     await open('test-song.hyb', (song) => { Object.assign(song.patterns[0].channels[1].rows[5], { note: 40, instrument: 3 }); });
     const onDisk = songOnDisk((await exportLiveSongAdf())!.data);
@@ -93,12 +105,21 @@ describe('Amiga Hybrid song as an Amiga disk', { timeout: 120_000 }, () => {
 const sha256 = (data: Uint8Array): Buffer => createHash('sha256').update(data).digest();
 const digest = (files: string[]): string => sha256(Buffer.concat(files.map((f) => sha256(readFileSync(f))))).toString('hex');
 
+// The 68020 host and vasm are built by hand, so not on the build server: there the template's hashes below stand for this.
+const HOST = 'musashi-host/tools/build/hy_cli';
+describe.skipIf(!existsSync(HOST))('the player on the disk, on the 68020 host', { timeout: 120_000 }, () => {
+  it.each(['ladder-weather', 'acid-grit'])('%s: the mouse has the acid filter to itself, and one late block is not a slow processor', (name) => {
+    const said = execFileSync('python3.11', ['tools/amiga-hybrid-disk.py', '--host-check', `${DIR}/${name}.hyb`], { encoding: 'utf8' });
+    expect(said).toMatch(/^\[OK\] .* acid instruments under the mouse, \d+ cutoff commands of the song give way to it/m);
+  });
+});
+
 describe('the published template disk', () => {
   it('is built from the core as it is now', () => {
     const core = 'amiga-hybrid/core';
     const included = readdirSync(core).filter((f) => /\.[si]$/.test(f) && f !== 'hy_core.s').sort();
     const now = {
-      tool: digest(['third-party/amiga-adf/adf/adf_boot.s', 'amiga-hybrid/disk/hy_disk.s']),
+      tool: digest(['third-party/amiga-adf/adf/adf_boot.s', 'amiga-hybrid/disk/hy_disk.s', 'amiga-hybrid/disk/hy_screen.i', 'third-party/amiga-adf/amiga/screen_font.i']),
       player: digest(['hy_core.s', ...included].map((f) => `${core}/${f}`).concat('amiga-hybrid/amiga/hy_amiga.s')),
     };
     const { adfSha256, sources } = manifest.templates.AmigaHybrid as unknown as { adfSha256: string; sources: typeof now };

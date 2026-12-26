@@ -274,13 +274,13 @@ function acidModel(v: Voice, notes: AcidNote[], blocks: number, length = SLICE):
   const { wave = SAW, cutoff = 0, resonance = 0, envelope = 0, decay = 0, accent = 0, slide = 0, drive = 0, oversampling = 0 } = v.acid ?? {};
   const { transpose = 0, fine = 0 } = v.patch ?? {};
   const pitches = tableOf('tab_pitch'), slides = tableOf('tab_fall'), falls = tableOf('tab_acidfall'), skews = tableOf('tab_acidskew');
-  const push = tableOf('tab_ladderdrive')[drive], rows = tableOf(oversampling ? 'tab_acidtwice' : 'tab_acid');
-  const [feedback, share] = skews.slice(resonance * 2);
+  const fullPush = tableOf('tab_ladderdrive')[drive], rows = tableOf(oversampling ? 'tab_acidtwice' : 'tab_acid');
+  const [knob, share] = skews.slice(resonance * 2);
   const waves = new Map<number, number[]>();
   const FULL = 255 * 0x808080, high = (x: number) => Math.floor(x / 65536);
   /** A capacitor: each slice takes the same share of what is left. */
   const fall = (level: number, part: number) => level - high(level) * part - high((level % 65536) * part);
-  let phase = 0, y = [0, 0, 0, 0], bass = 0, filterLevel = 0, lost = 0, charge = 0, slideLevel = 0, slideFrom = 0, slideNow = 0, note = 0, accented = false;
+  let push = fullPush, phase = 0xc0000000, y = [0, 0, 0, 0], bass = 0, filterLevel = 0, lost = 0, charge = 0, slideLevel = 0, slideFrom = 0, slideNow = 0, note = 0, accented = false;
   /** The steps of the four stages, the feedback and the loudness, as they are in this run. */
   let now: number[] | undefined;
   const out: number[][] = [[], []];
@@ -309,9 +309,13 @@ function acidModel(v: Voice, notes: AcidNote[], blocks: number, length = SLICE):
       charge = Math.max(0, charge + high((accented ? filterLevel : 0) - charge) * share);
       const depth = ((envelope * 31038) >> 8) + high(envelope * cutoff * 3472) + ((cutoff * 1048) >> 8) + 6037;
       const swing = Math.floor(((env - ((cutoff * 1587) >> 8) - 9647) * depth) / 32768);
-      const at = Math.min(6 * 8192 - 1, Math.max(0, ((high(charge) * (accented ? accent : 0)) >> 10) + ((cutoff * 24110) >> 8) + 5324 + swing));
+      const wanted = ((high(charge) * (accented ? accent : 0)) >> 10) + ((cutoff * 24110) >> 8) + 5324 + swing, TOP = 6 * 8192 - 1;
+      const at = Math.min(TOP, Math.max(0, wanted));
+      // over the top the peak is out of the band: the feedback goes to a half, and the level into the ladder with it
+      const fade = 2 * Math.max(2048, TOP + 4096 - wanted), feedback = wanted > TOP ? (knob * fade) >>> 13 : knob;
+      push = wanted > TOP ? Math.floor((((950 + feedback) >> 1) * fullPush) / ((950 + knob) >> 1)) : fullPush;
       const row = (at >> 9) * 5, column = (i: number) => rows[row + i] + (((rows[row + 5 + i] - rows[row + i]) * (at & 511)) >> 9);
-      const makeUp = high((high(at * 226) + 465) * feedback) + 256, left = high(FULL - lost);
+      const makeUp = ((high((high(at * 1619) + 47) * knob) + 256) * tableOf('tab_drivemake')[drive]) >>> 8, left = high(FULL - lost);
       lost += left * 60;
       const level = Math.floor((((((accented ? (accent * 1028) >> 8 : 0) + 115) * env) >> 8) + left) * makeUp / 32768);
       const next = [column(0), column(1), column(2), column(3), high(column(4) * feedback), level];
@@ -331,16 +335,18 @@ function acidModel(v: Voice, notes: AcidNote[], blocks: number, length = SLICE):
       };
       // a slice is four runs; the last one has the exact values
       const count = Math.min(SLICE, length - from), run = (count + 3) >> 2;
-      let gain = 0;
+      let gain = 0, loud = false;
       for (let i = 0; i < count; i++) {
         if (i % run === 0) {
           const shift = [2, 1, 1, 0][i / run];
           now = now.map((x, n) => x + ((next[n] - x) >> shift));
-          gain = Math.min(32767, 4 * now[5]);
+          gain = 4 * now[5];
+          loud = gain > 32767; // such a run takes two bits less off the sample and two off the gain
+          gain = Math.min(32767, loud ? gain >> 2 : gain);
         }
         if (oversampling) ladderStep(true);
         ladderStep(false);
-        for (const side of out) side.push(Math.max(-32768, Math.min(32767, Math.floor(((y[3] >> 4) * gain) / 2048))) >> 2);
+        for (const side of out) side.push(Math.max(-32768, Math.min(32767, Math.floor(((loud ? ((y[3] >> 2) << 16) >> 16 : y[3] >> 4) * gain) / 2048))) >> 2);
       }
     }
   }
@@ -591,6 +597,15 @@ describe.skipIf(!TOOLS)('Amiga hybrid core on the Musashi host', () => {
     expect(acidLine(long, notes, 7, BLOCK)).toEqual(acidModel(long, notes, 7, BLOCK));
   });
 
+  it('does not get quieter as the cutoff opens at high resonance', () => {
+    // DB303 holds its level over the Cutoff knob (measured -18.5 to -16.7 dB); ours fell 6.6 dB before the make-up gain followed the cutoff.
+    const rms = (cutoff: number) => {
+      const [left] = acidLine(acid({ cutoff, resonance: 230, envelope: 128, decay: 128, accent: 200, slide: 20, drive: 90, oversampling: 1 }), LINE, 100);
+      return Math.sqrt(left.reduce((sum, x) => sum + x * x, 0) / left.length);
+    };
+    expect(rms(255) / rms(0)).toBeGreaterThan(0.8);
+  });
+
   it('a send and four channels leave the oversampled voice as it is', () => {
     const v = (delay1: number) => acid({ ...RICH, oversampling: 1 }, { delay1 });
     expect(acidLine(v(200), LINE, 100)).toEqual(acidLine(v(0), LINE, 100));
@@ -623,37 +638,80 @@ describe.skipIf(!TOOLS)('Amiga hybrid core on the Musashi host', () => {
 
   it('grit squashes the acid voice after the ladder, and grit 0 is the voice from before', () => {
     for (const oversampling of [0, 1]) {
-      const play = (grit: number, patch: Patch = {}) =>
-        acidLine(acid({ cutoff: 89, resonance: 217, envelope: 153, decay: 76, accent: 178, slide: 20, drive: 183, oversampling, grit }, patch), LINE, 120)[0];
+      const play = (grit: number, patch: Patch = {}, drive = 183) =>
+        acidLine(acid({ cutoff: 89, resonance: 217, envelope: 153, decay: 76, accent: 178, slide: 20, drive, oversampling, grit }, patch), LINE, 120)[0];
       const power = (out: number[]) => Math.hypot(...out) / Math.sqrt(out.length);
       const crest = (out: number[]) => Math.max(...out.map(Math.abs)) / power(out);
       const [clean, half, full] = [0, 128, 255].map((grit) => play(grit));
       expect(clean, 'grit 0').toEqual(acidLine(acid({ cutoff: 89, resonance: 217, envelope: 153, decay: 76, accent: 178, slide: 20, drive: 183, oversampling }), LINE, 120)[0]);
       expect(crest(half), 'half').toBeLessThan(crest(clean));
       expect(crest(full), 'full: the peaks come down to the body').toBeLessThan(0.6 * crest(clean));
-      expect(power(full), 'and the body comes up').toBeGreaterThan(2 * power(clean));
       expect(play(255, { delay1: 200 }), 'a send changes nothing dry').toEqual(full);
-      // The Distortion of the 303 songs: accents no more than 8 dB over the body, the body 10 dB up. Grit ended below that once.
-      const like303 = play(160);
-      expect(crest(like303), 'at 160 the line is as flat as the 303 songs').toBeLessThan(2.5);
-      expect(power(like303), 'and much louder than clean').toBeGreaterThan(3 * power(clean));
-      expect(crest(full), 'the top is fuzz').toBeLessThan(1.6);
-      expect(power(full), 'louder all the way').toBeGreaterThan(power(like303));
+      // The Distortion of the 303 songs: accents no more than 8 dB over the body. Grit ended below that once.
+      expect(crest(play(230)), 'at 230 the line is as flat as the 303 songs').toBeLessThan(2.5);
+      // Owner, round 6 (2026-12-25): beside the dirt the clean parts "play very silent". Drive 255 was 15 dB and Grit 255 another
+      // 38 dB over clean, and the top was a square: accents 0.5 dB over the body, the filter not heard. Now both hold the loudness.
+      const within3dB = (out: number[], of: number[]) => Math.abs(20 * Math.log10(power(out) / power(of)));
+      for (const grit of [64, 128, 192, 230, 255]) expect(within3dB(play(grit), clean), `grit ${grit} is as loud as clean`).toBeLessThan(3);
+      const [low, high] = [0, 255].map((drive) => play(0, {}, drive));
+      expect(within3dB(high, low), 'drive 255 is as loud as drive 0').toBeLessThan(3);
+      const top = play(255, {}, 255);
+      expect(within3dB(top, low), 'and both at the top are as loud as neither').toBeLessThan(3);
+      for (const out of [full, top]) expect(crest(out), 'at the top the accents still stand over the body').toBeGreaterThan(1.3);
     }
   });
 
-  it('oversampling leaves less between the harmonics of a high note', () => {
+  /** Power of `bin` in a windowed piece of sound. */
+  const binPower = (s: number[], bin: number) => {
+    let re = 0, im = 0;
+    s.forEach((x, i) => { re += x * Math.cos((2 * Math.PI * bin * i) / s.length); im += x * Math.sin((2 * Math.PI * bin * i) / s.length); });
+    return re * re + im * im;
+  };
+
+  it('the Screaming preset of the Grit demo clips its accents flat and stays bright to the top all through the line', () => {
+    const source = readFileSync(resolve(ROOT, 'tools/amiga-hybrid-acid-grit-demo.py'), 'utf8');
+    const bytes = new Map([...(/"Screaming": \{([^}]*)\}/.exec(source)?.[1] ?? '').matchAll(/(\d+): (\d+)/g)].map((m) => [Number(m[1]), Number(m[2])]));
+    const named = (at: (byte: number) => number): AcidPatch =>
+      Object.fromEntries(Object.entries(ACID).filter(([, byte]) => bytes.has(byte)).map(([name, byte]) => [name, at(byte)]));
+    // Round 2, which the owner called "still lame": against the 303 chain it was 6 to 10 dB short above 2.5 kHz, its accents 4 dB too tall.
+    const round2: Record<number, number> = { 13: 140, 14: 250, 15: 205, 16: 85, 17: 255, 19: 200, 21: 1, 22: 172 };
+    const [was, now] = [named((byte) => round2[byte]), named((byte) => bytes.get(byte) ?? 0)].map((p) => acidLine(acid(p), LINE, 120)[0]);
+    const crest = (out: number[]) => Math.max(...out.map(Math.abs)) / (Math.hypot(...out) / Math.sqrt(out.length));
+    // Level above 10 kHz against the loudness of the line, in dB, averaged over pieces of 9 ms: a few bright accents do not
+    // make up for dull notes. With any start phase of the oscillator this patch is 15.8 to 20.1 dB over round 2, and 9.4 to
+    // 11.4 with the cutoff of round 2. The rms of the first difference hardly tells them apart (1.09 to 1.22 times).
+    const top = (out: number[]) => {
+      const N = 256, loudness = out.reduce((a, x) => a + x * x, 0), levels: number[] = [];
+      for (let at = 0; at + N <= out.length; at += N) {
+        const s = out.slice(at, at + N).map((x, i) => x * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N)));
+        let power = 1e-9 * loudness;
+        for (let bin = Math.ceil((10000 * N) / MIX_RATE); bin < N / 2; bin++) power += binPower(s, bin);
+        levels.push(10 * Math.log10(power / loudness));
+      }
+      return levels.reduce((a, b) => a + b) / levels.length;
+    };
+    expect(crest(now), 'accents clipped flat').toBeLessThan(0.8 * crest(was));
+    expect(top(now), 'brighter').toBeGreaterThan(top(was) + 13);
+  });
+
+  it('oversampling leaves less between the harmonics of high notes', () => {
+    // Folded harmonics that land close together beat slowly, so what one note leaves in one window depends on its start phase:
+    // A-5 alone gave 8 to 18 dB. Three notes added up give 13 to 17 with any start phase. The window (Blackman-Harris)
+    // keeps the harmonics themselves out of the gaps, also those of notes that do not fall on a bin.
     const between = (oversampling: number) => {
-      const RATE = 28604, N = 2048;
-      const [left] = acidLine(acid({ cutoff: 255, resonance: 0, drive: 255, oversampling }), [{ block: 0, note: 70 }], 120);
-      const s = left.slice(1500, 1500 + N).map((x, i) => x * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N)));
-      const f = 440 * 2 ** ((70 - 58) / 12);
+      const N = 2048;
       let harmonic = 0, rest = 0;
-      for (let bin = 8; bin < N / 2; bin++) {
-        let re = 0, im = 0;
-        s.forEach((x, i) => { re += x * Math.cos((2 * Math.PI * bin * i) / N); im += x * Math.sin((2 * Math.PI * bin * i) / N); });
-        const hz = (bin * RATE) / N, off = Math.abs(hz - Math.round(hz / f) * f) / (RATE / N);
-        if (off < 3) harmonic += re * re + im * im; else rest += re * re + im * im;
+      for (const note of [70, 77, 80]) {
+        const [left] = acidLine(acid({ cutoff: 255, resonance: 0, drive: 255, oversampling }), [{ block: 0, note }], 120);
+        const s = left.slice(1500, 1500 + N).map((x, i) => {
+          const t = (2 * Math.PI * i) / N;
+          return x * (0.35875 - 0.48829 * Math.cos(t) + 0.14128 * Math.cos(2 * t) - 0.01168 * Math.cos(3 * t));
+        });
+        const f = 440 * 2 ** ((note - 58) / 12);
+        for (let bin = 8; bin < N / 2; bin++) {
+          const hz = (bin * MIX_RATE) / N, off = (Math.abs(hz - Math.round(hz / f) * f) * N) / MIX_RATE;
+          if (off < 5) harmonic += binPower(s, bin); else rest += binPower(s, bin);
+        }
       }
       return 10 * Math.log10(rest / harmonic);
     };
@@ -699,24 +757,140 @@ describe.skipIf(!TOOLS)('Amiga hybrid core on the Musashi host', () => {
     expect(furthest).toBeLessThan(4096);
   });
 
-  it('the highest resonance rings below the edge of oscillation', () => {
+  it('the highest resonance stays below the edge of oscillation at every cutoff, also between two rows of the table', () => {
+    // Owner 2026-12-25: "when some knob or more than one maybe is maxed i hear a flat beep from the 303". From 3.7 kHz up the
+    // feedback was 1.01 to 1.29 times what makes the loop oscillate, so the filter held a tone of its own.
     // The linear loop, one step of delay, after an impulse; tables: 16 rows per octave, feedback x 48 (the saturation has a slope of 85.3 / 4096).
+    const grows = (words: number[], part: number) => {
+      const y = [0, 0, 0, 0];
+      let early = 0, late = 0;
+      for (let i = 0; i < 40000; i++) {
+        let x = (i ? 0 : 1) - (y[3] * words[4] * part) / 48;
+        for (let s = 0; s < 4; s++) x = y[s] += ((x - y[s]) * words[s]) / 32768;
+        if (i < 4000) early = Math.max(early, Math.abs(y[3]));
+        if (i >= 36000) late = Math.max(late, Math.abs(y[3]));
+      }
+      return late > early;
+    };
     for (const name of ['tab_acid', 'tab_acidtwice']) {
-      const rows = tableOf(name);
-      for (const row of [8, 32, 48, 64, 80]) {
-        const words = rows.slice(row * 5, row * 5 + 5), top = (0.712 + (0.0433 * row) / 16) * 0.967; // how near the edge the 303 is at full resonance
-        if (words[3] === 2796 || words[4] === 5500) continue;
-        for (const [part, grows] of [[top, false], [0.95, false], [1.05, true]] as const) {
-          const y = [0, 0, 0, 0];
-          let early = 0, late = 0;
-          for (let i = 0; i < 40000; i++) {
-            let x = (i ? 0 : 1) - (y[3] * words[4] * part) / top / 48;
-            for (let s = 0; s < 4; s++) x = y[s] += ((x - y[s]) * words[s]) / 32768;
-            if (i < 4000) early = Math.max(early, Math.abs(y[3]));
-            if (i >= 36000) late = Math.max(late, Math.abs(y[3]));
-          }
-          expect(late > early, `${name} row ${row}, ${part}`).toBe(grows);
+      const rows = tableOf(name), at = (row: number) => rows.slice(row * 5, row * 5 + 5);
+      for (let row = 0; row <= 96; row += 4) {
+        // how near the edge the 303 is at full resonance: never nearer than 0.98 of it up to 6.4 kHz, over it by 0.005 at the top
+        const top = Math.min((0.712 + (0.0433 * row) / 16 + 0.12 * Math.max(0, row / 16 - 3)) * 0.967, 0.98 + 0.025 * Math.max(0, row / 16 - 5));
+        for (const [part, result] of [[0.995 / top, false], [1.005 / top, true]] as const) expect(grows(at(row), part), `${name} row ${row}, ${part}`).toBe(result);
+        if (row <= 80) expect(grows(at(row), 1), `${name} row ${row}`).toBe(false);
+      }
+      for (let row = 0; row < 80; row++) expect(grows(at(row).map((word, i) => (word + at(row + 1)[i]) / 2), 1), `${name} between rows ${row} and ${row + 1}`).toBe(false);
+    }
+  });
+
+  it('with the knobs at their top a held note stays on its harmonics: the filter adds no tone of its own', () => {
+    // The share of the power of a held plain note that lies off its harmonics, 0.2 s after its start. On the tables from before
+    // Measured 2026-12-25 with this test on the tables from before and on these. Resonance 255, Drive 0: 0.67 to 0.99 before,
+    // 0.03 to 0.55 now (DB303 at the same knobs: 0.29 to 0.69). Resonance 255, Drive 255: 0.26 to 0.75 before, at most 0.12 now.
+    // Resonance 128, Drive 0: 0.06 to 0.95 before, at most 0.06 now.
+    // 2026-12-25: the limit at Resonance 255, Drive 0 went from 0.6 to 0.7, the top of DB303. With every knob at its top the
+    // filter now sings a little above 6.4 kHz as DB303 does (0.62 once per sample); 0.6 had taken that away with the beep.
+    const RATE = 28604, N = 16384, FROM = 5640;
+    const off = (samples: number[], f: number) => {
+      const re = Float64Array.from({ length: N }, (_, i) => samples[FROM + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N))), im = new Float64Array(N);
+      for (let i = 1, j = 0; i < N; i++) {
+        let bit = N >> 1;
+        for (; j & bit; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) [re[i], re[j]] = [re[j], re[i]];
+      }
+      for (let len = 2; len <= N; len <<= 1) for (let i = 0; i < N; i += len) for (let k = 0; k < len / 2; k++) {
+        const c = Math.cos((-2 * Math.PI * k) / len), d = Math.sin((-2 * Math.PI * k) / len), p = i + k, q = p + len / 2;
+        const tr = re[q] * c - im[q] * d, ti = re[q] * d + im[q] * c;
+        re[q] = re[p] - tr; im[q] = im[p] - ti; re[p] += tr; im[p] += ti;
+      }
+      let all = 0, away = 0;
+      for (let k = 3; k < N / 2; k++) {
+        const power = re[k] ** 2 + im[k] ** 2, harmonic = (k * RATE) / N / f;
+        all += power;
+        if (Math.abs(harmonic - Math.round(harmonic)) * f >= (3 * RATE) / N) away += power;
+      }
+      return away / all;
+    };
+    for (const oversampling of [0, 1]) for (const [cutoff, envelope] of [[128, 255], [255, 128], [255, 255]]) for (const resonance of [128, 255]) for (const drive of [0, 255]) for (const note of [13, 25, 37, 49]) {
+      const v = acid({ cutoff, resonance, envelope, decay: 255, accent: 255, drive, oversampling });
+      const [left] = acidModel(v, [{ block: 0, note }], Math.ceil((FROM + N) / SLICE));
+      if (resonance === 128 && drive) continue; // there the fold-back of the drive, not the filter, is what lies off the harmonics
+      expect(off(left, 440 * 2 ** ((note - 58) / 12)), JSON.stringify(v)).toBeLessThan(resonance === 128 ? 0.1 : drive ? 0.2 : 0.7);
+    }
+  });
+
+  it('with every knob at its top a held note is not quieter than at half resonance', () => {
+    // Measured 2026-12-25 on the 68k core, twice per sample, first 0.4 s of C-2 and C-3: 2 dB under half resonance while the
+    // feedback stayed under the edge at every cutoff (a saw has no harmonics at 12 kHz for the peak to lift), over it now.
+    // DB303 at the same knobs is 8 dB over.
+    // 2026-12-26: the feedback now goes from the table's top on (the whistle of the next test), and the make-up gain with it: 0.998
+    // on the 68k core, 0.02 dB under half resonance, which nobody hears. Keeping the make-up gain at the knob gave 1.175, but then
+    // the note starts, where the feedback is gone, were 14 dB over the rest of the note. So the limit is 0.2 dB under, not level.
+    // 2026-12-26, later: the feedback goes to a half, not to none, and the level into the ladder with it (next but one test): 0.965
+    // and 0.962, 0.3 dB under. The 0.998 before was partly the bass that came up at the start. The limit is now 0.4 dB under.
+    const level = (resonance: number, note: number) => Math.hypot(...acidModel(acid({ cutoff: 255, resonance, envelope: 255, decay: 255, accent: 255, drive: 0, oversampling: 1 }), [{ block: 0, note }], 360)[0]);
+    for (const note of [25, 37]) {
+      const over = level(255, note) / level(128, note);
+      expect(over, `note ${note}`).toBeGreaterThan(0.955);
+      expect(over, `note ${note}`).toBeLessThan(2); // 6 dB: more is the steady whistle of the tables before 2026-12-25
+    }
+  });
+
+  it('with every knob at its top short notes carry no steady whistle', () => {
+    // Owner 2026-12-26 on Awake: "the beep is still here when knobs max out". The cutoff asked for is up to 0.9 octaves over the
+    // table's top there; parked at the top the peak was a tone at 12.5 kHz (11 kHz once per sample) under every short note
+    // (DB303: 17.2 kHz, over what the mix rate holds).
+    // Measure: the share of loud frames (1024 samples) whose strongest partial between 3 and 14 kHz is within 12 dB of the frame's
+    // strongest partial. On the 68k core, 2026-12-26, frames of 28: 22, 22, 15 and 12 without the fade, 2, 3, 0 and 3 with it; what
+    // is left are sweeps at the note starts, no bin of 150 Hz holds more than 5 percent of the frames. (The power of the sample
+    // differences, the first measure here, also counts the plain brightness of the open filter: 0.58 with no tone at all.)
+    // The last line has the knobs of the peak of "Awake": there the cutoff asked for stays within half an octave over the top, and
+    // a fade that began half an octave over left the parked tone: 5 frames between 8 and 14 kHz without a fade, 3 with that one, 0 now.
+    // Measured from 10 kHz on: a sweep that passes 8045 Hz in one frame is in every version of the core, with or without a fade.
+    const N = 1024, window = Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N));
+    const wave = Array.from({ length: N }, (_, i) => [Math.cos((2 * Math.PI * i) / N), Math.sin((2 * Math.PI * i) / N)]);
+    const toneShare = (samples: number[], lowest = 3000) => {
+      const frames: { power: number; tone: boolean }[] = [];
+      for (let from = 0; from + N <= samples.length; from += N) {
+        let power = 0, top = 0, high = 0;
+        for (let k = 1; k < N / 2; k++) {
+          let re = 0, im = 0;
+          for (let i = 0; i < N; i++) { const x = samples[from + i] * window[i], [c, s] = wave[(k * i) % N]; re += x * c; im += x * s; }
+          const p = re * re + im * im, hertz = (k * MIX_RATE) / N;
+          power += p; top = Math.max(top, p);
+          if (hertz >= lowest && hertz < 14000) high = Math.max(high, p);
         }
+        frames.push({ power, tone: high * 16 > top });
+      }
+      const loud = frames.filter((f) => f.power > Math.max(...frames.map((g) => g.power)) / 100);
+      return loud.filter((f) => f.tone).length / loud.length;
+    };
+    for (const [oversampling, drive, resonance, decay] of [[1, 0, 240, 255], [0, 0, 240, 255], [1, 200, 240, 255], [1, 200, 255, 70]]) {
+      const v = acid({ cutoff: 255, resonance, envelope: 255, decay, accent: 250, drive, oversampling });
+      const notes = Array.from({ length: 8 }, (_, i) => ({ block: i * 112, note: [33, 33, 45, 40][i % 4], accent: i % 3 === 0 }));
+      const [left] = acidModel(v, notes, 896);
+      expect(acidLine(v, notes, 120), `the core, oversampling ${oversampling}, drive ${drive}`).toEqual(acidModel(v, notes, 120)); // as far as one run of the core reaches
+      expect(toneShare(left), `oversampling ${oversampling}, drive ${drive}`).toBeLessThan(0.3);
+      if (decay === 70) expect(toneShare(left, 10000), 'the peak of Awake').toBe(0);
+    }
+  });
+
+  it('a plain short note does not turn loud and dull when the envelope opens the filter past its top', () => {
+    // Owner 2026-12-26 on Awake, 0:24 to 0:26: from bar 13 on the plain notes jumped up 6 dB and turned from bright to a dull bass.
+    // The cure of the whistle took the feedback of the ladder to none over the table's top; feedback also holds the notes' lows down.
+    // One note at the knobs of bars 12, 13.14 and 14 of Awake, on the 68k core. Level against envelope 212: 11 to 15 dB up with that
+    // cure (5 and 7 dB with Awake's Grit on top), 0.7 to 3.3 dB down now. Without any fade it is level, with the whistle.
+    for (const drive of [0, 200]) {
+      const level = (envelope: number, decay: number) => {
+        const [left] = acidModel(acid({ cutoff: 255, resonance: 240, envelope, decay, accent: 200, drive, oversampling: 1 }), [{ block: 0, note: 32 }], 109);
+        return 20 * Math.log10(Math.hypot(...left));
+      };
+      const before = level(212, 172);
+      for (const [envelope, decay] of [[236, 190], [255, 200]]) {
+        expect(level(envelope, decay) - before, `drive ${drive}, envelope ${envelope}`).toBeLessThan(2);
+        expect(level(envelope, decay) - before, `drive ${drive}, envelope ${envelope}`).toBeGreaterThan(-6);
       }
     }
   });
@@ -769,6 +943,18 @@ describe.skipIf(!TOOLS)('Amiga hybrid core on the Musashi host', () => {
         const [left] = acidLine(acid(SQUELCH), [{ block: 0, note: 34, accent }], 100);
         // DB303 has 14 dB at the start of a note and 8 at 40 ms of an accent
         for (const ms of [10, 25, 40, 60, 80]) expect(peak(left, ms, hz(34)), `accent ${accent}, ${ms} ms`).toBeGreaterThan(8);
+      }
+    });
+
+    it('a note is at its level in its first period, as the free running oscillator of the 303 has it', () => {
+      // DB303 is within 0.5 dB. From phase 0 the first jump of the saw came a whole period late: 5.7 dB short, 2.5 with the square.
+      for (const wave of [SAW, PULSE]) for (const note of [33, 41]) {
+        const [left] = acidLine(acid({ ...SQUELCH, wave }), [{ block: 0, note }], 60), n = Math.round(RATE / hz(note));
+        const level = (period: number) => {
+          const x = left.slice(period * n, (period + 1) * n), mean = x.reduce((a, b) => a + b, 0) / n;
+          return Math.hypot(...x.map((v) => v - mean));
+        };
+        expect(20 * Math.log10(level(0) / level(3)), `wave ${wave}, note ${note}`).toBeGreaterThan(-1.5);
       }
     });
 
@@ -1679,5 +1865,72 @@ describe.skipIf(!existsSync('/usr/bin/cc'))('Amiga hybrid song validator', () =>
     expect([[98], [1, 2], [0, 0, 66], [0, 0, 0, 1], [0, 0, 0, 0x0b0001], [0, 0, 0, 0x0d0000], [0, 0, 0, 0x0e0000], [0, 0, 0, 0x0f0000], [0, 0, 0, 0x120004],
       [0, 0, 0, 0x130000], [0, 0, 0, 0x080100]].map((c) => cell(c as Cell)).filter((v) => v === 'ok')).toEqual([]);
     expect(cell([OFF, 1, 65, 0x0b0000])).toBe('ok');
+  });
+});
+
+// Owner 2026-12-25: "the 303 never sweeps the knobs during the songs". The Grit demo held no parameter command at all, and Awake moved
+// its cutoff by 58 of 255 over minutes (3.4 dB above 2 kHz on the acid voice alone). The songs are data from their writers, so the
+// writers are asked: how far does each knob of the acid voice travel in each part, counted from the commands in its track.
+describe.skipIf(!existsSync(PYTHON))('the song writers turn the knobs of the acid voice', () => {
+  /** Per part of `bars` bars: patch byte -> lowest and highest value the commands in the acid track leave it at. */
+  const travel = (writer: string, bars: number): Record<string, [number, number]>[] => JSON.parse(execFileSync(PYTHON, ['-c', `
+import importlib.util, json, sys
+sys.argv = [sys.argv[1]]
+spec = importlib.util.spec_from_file_location("writer", sys.argv[0]); w = importlib.util.module_from_spec(spec); spec.loader.exec_module(w)
+turned, moves = [], w.demo.knob_moves
+def watch(rows, patches, lines):
+    late = moves(rows, patches, lines)
+    turned[:] = [rows, patches]
+    return late
+w.demo.knob_moves = watch
+w.song()
+rows, patches = turned
+now, parts = {}, []
+for row, cell in enumerate(rows):
+    if row % (${bars} * w.BAR) == 0: parts.append({})
+    if cell[1]: now = dict(patches[cell[1]])
+    value = cell[5] - 256 * (cell[5] > 127)
+    if cell[3] == 0x10: now[cell[4]] = cell[5]
+    if cell[3] == 0x11: now[cell[4]] = max(0, min(255, now.get(cell[4], 0) + w.SPEED * value))
+    if cell[3] in (0x10, 0x11):
+        low, high = parts[-1].get(cell[4], (255, 0))
+        parts[-1][cell[4]] = (min(low, now[cell[4]]), max(high, now[cell[4]]))
+print(json.dumps(parts))`, resolve(ROOT, writer)], { encoding: 'utf8' }));
+  const span = (part: Record<string, [number, number]>, byte: number) => (part[byte] ? part[byte][1] - part[byte][0] : 0);
+  const CUTOFF = ACID.cutoff, OTHERS = [ACID.resonance, ACID.envelope, ACID.decay, ACID.accent, ACID.drive, ACID.grit];
+
+  it('Grit demo: in each of its four parts the cutoff travels far, and at least two more knobs move', () => {
+    const parts = travel('tools/amiga-hybrid-acid-grit-demo.py', 6);
+    expect(parts).toHaveLength(8);
+    parts.slice(0, 4).forEach((part, i) => {
+      expect(span(part, CUTOFF), `part ${i}: cutoff`).toBeGreaterThan(120);
+      expect(OTHERS.filter((byte) => span(part, byte) >= 40).length, `part ${i}: other knobs`).toBeGreaterThanOrEqual(2);
+    });
+    // With Envelope Modulation and Drive at 255 the cutoff knob has 4 dB of room (measured), so the Screaming part starts below them.
+    expect(parts[1][ACID.envelope][0], 'Screaming starts with little envelope').toBeLessThan(130);
+    expect(parts[1][ACID.drive][0], 'and less drive').toBeLessThan(170);
+    // Owner 2026-12-25: "i hear no long filter sweeps yet". Two sweeps of twelve bars follow: the Cutoff from nearly closed to fully
+    // open, then Envelope Modulation and Decay open, one knob at a time.
+    for (const at of [4, 6]) {
+      const over = (byte: number) => [parts[at][byte], parts[at + 1][byte]].filter(Boolean);
+      expect(Math.min(...over(CUTOFF).map((s) => s[0])), `sweep at part ${at}: starts nearly closed`).toBeLessThan(40);
+      expect(Math.max(...over(CUTOFF).map((s) => s[1])), `sweep at part ${at}: ends fully open`).toBe(255);
+      expect(parts[at][ACID.envelope], `sweep at part ${at}: the envelope waits for the cutoff`).toBeUndefined();
+      expect(span(parts[at + 1], ACID.envelope), `sweep at part ${at}: then the envelope opens`).toBeGreaterThan(150);
+      expect(span(parts[at + 1], ACID.decay), `sweep at part ${at}: and the decay`).toBeGreaterThan(100);
+    }
+  });
+
+  it('Awake: the cutoff rises over 100 into the break and the peak, and every other knob is played somewhere', () => {
+    const parts = travel('tools/amiga-hybrid-showcase-song.py', 4);  // parts of four bars; the break is at bar 32, the peak from bar 84
+    const over = (from: number, to: number, byte: number) => {
+      const seen = parts.slice(from / 4, to / 4).filter((part) => part[byte]).map((part) => part[byte]);
+      return Math.max(...seen.map((s) => s[1])) - Math.min(...seen.map((s) => s[0]));
+    };
+    expect(over(22, 32, CUTOFF), 'into the break').toBeGreaterThan(100);
+    expect(over(36, 52, CUTOFF), 'the main part').toBeGreaterThan(100);
+    expect(over(60, 84, CUTOFF), 'breakdown to peak').toBeGreaterThan(150);
+    // Grit (22) spans 36 dB over the knob since 2026-12-26 (was 48) and the voice of this song sits at 227: its top is 28 steps away.
+    for (const byte of OTHERS) expect(over(4, 108, byte), `knob ${byte}`).toBeGreaterThanOrEqual(byte === 22 ? 25 : 40);
   });
 });

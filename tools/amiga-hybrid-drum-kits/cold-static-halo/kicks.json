@@ -1,0 +1,71 @@
+{
+ "made": "python3.11 tools/amiga-hybrid-halo-kicks.py",
+ "rate": 28604,
+ "rms100": 0.3371,
+ "hits": {
+  "kick-kit-short": {
+   "bytes": 5435,
+   "ms": 190,
+   "goneMs": 171,
+   "peak": 79,
+   "firstHz": [
+    94,
+    92
+   ],
+   "bodyHz": [
+    87.8
+   ],
+   "lastHz": [
+    68.6
+   ]
+  },
+  "kick-tight": {
+   "bytes": 5435,
+   "ms": 190,
+   "goneMs": 145,
+   "peak": 127,
+   "firstHz": [
+    110,
+    79
+   ],
+   "bodyHz": [
+    65.3
+   ],
+   "lastHz": [
+    54.1
+   ]
+  },
+  "kick-clipped-808": {
+   "bytes": 6150,
+   "ms": 215,
+   "goneMs": 198,
+   "peak": 53,
+   "firstHz": [
+    124,
+    94
+   ],
+   "bodyHz": [
+    71.2
+   ],
+   "lastHz": [
+    69.3
+   ]
+  },
+  "kick-chip": {
+   "bytes": 3576,
+   "ms": 125,
+   "goneMs": 109,
+   "peak": 64,
+   "firstHz": [
+    255,
+    204
+   ],
+   "bodyHz": [
+    119.2
+   ],
+   "lastHz": [
+    103.6
+   ]
+  }
+ }
+}

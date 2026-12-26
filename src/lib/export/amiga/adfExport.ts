@@ -30,6 +30,8 @@ export interface AdfTemplateEntry {
   cpu: string;
   moduleSlot: { diskOffset: number; maxBytes: number };
   moduleLengthWord: { diskOffset: number; bytes: 4; endian: 'big' };
+  /** Where the disk expects moduleChecksum() of the module. Only AmigaHybrid checks one. */
+  moduleChecksum?: { diskOffset: number; bytes: 4; endian: 'big' };
   /** Second slot for the format's companion file (TFMX smpl.*); absent on single-file players. */
   companionSlot?: { diskOffset: number; maxBytes: number };
   companionLengthWord?: { diskOffset: number; bytes: 4; endian: 'big' };
@@ -191,7 +193,17 @@ function adfVariantFor(name: string, manifest: AdfManifest, module: Uint8Array, 
   return module.length > entry.moduleSlot.maxBytes || bytes > entry.companionSlot.maxBytes || companion.length > entry.companionTable.entries ? large : name;
 }
 
-/** Writes `module` into the template's slot and patches the length word. Throws AdfExportError when it cannot fit. */
+/** FNV-1a over big-endian longwords, the last one filled up with zeros: `checksum` in amiga-hybrid/disk/hy_screen.i. */
+export function moduleChecksum(module: Uint8Array): number {
+  let sum = 0x811c9dc5;
+  for (let i = 0; i < module.length; i += 4) {
+    const word = (module[i] << 24) | ((module[i + 1] ?? 0) << 16) | ((module[i + 2] ?? 0) << 8) | (module[i + 3] ?? 0);
+    sum = Math.imul(sum ^ word, 16777619);
+  }
+  return sum >>> 0;
+}
+
+/** Writes `module` into the template's slot and patches the length word and the checksum. Throws AdfExportError when it cannot fit. */
 export function patchAdfSlot(template: Uint8Array, entry: AdfTemplateEntry, module: Uint8Array, companion?: Uint8Array | AdfCompanion[]): Uint8Array {
   const { diskOffset, maxBytes } = entry.moduleSlot;
   const lw = entry.moduleLengthWord;
@@ -211,6 +223,7 @@ export function patchAdfSlot(template: Uint8Array, entry: AdfTemplateEntry, modu
   out.fill(0, diskOffset, diskOffset + maxBytes);
   out.set(module, diskOffset);
   new DataView(out.buffer).setUint32(lw.diskOffset, module.length, false);
+  if (entry.moduleChecksum) new DataView(out.buffer).setUint32(entry.moduleChecksum.diskOffset, moduleChecksum(module), false);
   const cs = entry.companionSlot, cl = entry.companionLengthWord;
   if (cs && cl && entry.companionTable && Array.isArray(companion)) {
     // Custom modules can do without: 60 SunTronic V1.3 songs use synth sounds only, others hold their samples. A V1.3 song that names files needs them.
