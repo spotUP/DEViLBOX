@@ -57,7 +57,9 @@ CELL_NOTEOFF    equ     97
 CMD_SLIDETO     equ     $03
 CMD_DELAY       equ     $09
 CMD_ACID        equ     $12
-CMD_LAST        equ     $12
+CMD_PERIODTO    equ     $15             ; the ProTracker commands, $13 to $1a
+CMD_PERIODTOVOL equ     $18
+CMD_LAST        equ     $1a
 
 ; effect block, plan section 9.5
 EFFECT_PARAMS   equ     $80             ; number of its first parameter
@@ -72,6 +74,12 @@ ef_knee         equ     17
 ; bits of sh_flags
 FL_FOUR         equ     0               ; four 8-bit channels, not 14-bit stereo
 FL_CORRECTED    equ     1               ; 14-bit through tab_correction
+FL_PERIODS      equ     2               ; every note starts on ProTracker's period
+PERIOD_TOP      equ     113             ; ProTracker's slides stop there
+PERIOD_BOTTOM   equ     856
+PERIOD_NOTE     equ     37              ; note of the first period in tab_period
+PERIOD_NOTES    equ     36
+PERIOD_OCTAVE   equ     468             ; first period in tab_periodpitch
 
 ; bits of sh_switches; the first four are also the order of the send bytes
 EF_DELAY1       equ     0
@@ -251,6 +259,15 @@ hv_vowel        rs.w    1               ; step 6, vowel filter: at the start of 
 hv_vowelto      rs.w    1               ; and at its end; 0 = start anew
 hv_vowelleft    rs.l    6               ; three b, three l
 hv_vowelright   rs.l    6
+; the ProTracker commands
+hv_period       rs.w    1               ; Paula period of the note, 0 = not known
+hv_wanted       rs.w    1               ; where cmd_period_to goes, 0 = it is there
+hv_toperiod     rs.b    1               ; its speed
+hv_tofalls      rs.b    1               ; not 0: the period falls on the way
+hv_wobble       rs.b    1               ; speed and depth of cmd_period_vibrato
+hv_loops        rs.b    1               ; pattern loop: rounds left
+hv_looprow      rs.w    1               ; and its first row
+                rs.w    1               ; free, a record is whole longwords
 hv_sizeof       rs.b    0
 SIDE_PHASES     equ     12
 UNISON_ROW      equ     101*2           ; bytes per pair in tab_unison
@@ -341,7 +358,8 @@ hs_left         rs.w    1               ; samples left in the block
 hs_count        rs.w    1               ; samples in this slice
 hs_todo         rs.w    1               ; samples this voice still has to read
 hs_scale        rs.w    1               ; Hz to step, see hy_init
-                rs.l    2               ; free
+hs_looped       rs.w    1               ; row a pattern loop goes back to, or -1
+                rs.w    3               ; free
 hs_scratch      rs.w    SLICE+2         ; one voice before its post loop
 hs_sends        rs.l    1               ; send bytes of this voice, 0 where off
 hs_sendmask     rs.l    1               ; $ff for every effect that is on
@@ -744,7 +762,13 @@ hy_note_on:
         move.l  #ENV_FULL,d1
         move.l  d1,hv_glide(a1)
         move.w  d2,hv_note(a1)
-        move.l  #NO_PITCH,hv_pitch(a1)
+        clr.w   hv_period(a1)
+        btst    #FL_PERIODS,hs_flags+1(a0)
+        beq.s   .tuned
+        movem.l d1/a4,-(sp)
+        bsr.w   known_period
+        movem.l (sp)+,d1/a4
+.tuned  move.l  #NO_PITCH,hv_pitch(a1)
         moveq   #0,d0
         tst.w   d4
         bne.w   .exit                   ; slide: envelopes, phase and ladder go on
@@ -889,6 +913,7 @@ go_to:
         moveq   #-1,d0
         move.l  d0,hs_jump(a0)
         move.w  d0,hs_break(a0)
+        move.w  d0,hs_looped(a0)
         moveq   #0,d0
 .exit   movem.l (sp)+,d2/a2
         rts
@@ -896,7 +921,8 @@ go_to:
         bra.s   .exit
 
 ; The row is over. A jump gives the order position, a break the row; both in
-; one row work together. a0 work memory; uses d0-d1/a1
+; one row work together, and a pattern loop needs a row without them.
+; a0 work memory; uses d0-d1/a1
 next_row:
         moveq   #0,d1
         move.w  hs_break(a0),d1
@@ -906,6 +932,8 @@ next_row:
         move.w  hs_order(a0),d0
         tst.w   d1
         bpl.s   .next
+        move.w  hs_looped(a0),d1
+        bpl.s   .go
         move.w  hs_row(a0),d1
         addq.w  #1,d1
         cmp.w   hs_rows(a0),d1
@@ -1008,6 +1036,14 @@ tab_commands:
         dc.w    cmd_set-tab_commands       ; 10
         dc.w    cmd_slide_param-tab_commands
         dc.w    cmd_none-tab_commands      ; 12 acid note: play_cell reads it
+        dc.w    cmd_period_up-tab_commands
+        dc.w    cmd_period_down-tab_commands ; 14
+        dc.w    cmd_period_to-tab_commands
+        dc.w    cmd_period_vibrato-tab_commands
+        dc.w    cmd_period_volume-tab_commands
+        dc.w    cmd_period_to_volume-tab_commands ; 18
+        dc.w    cmd_period_vibrato_volume-tab_commands
+        dc.w    cmd_loop-tab_commands
 
 ; Note, instrument and volume of a cell. Registers as in tick; uses d0-d2/a1
 play_cell:
@@ -1020,13 +1056,24 @@ play_cell:
         cmp.w   #CELL_NOTEOFF,d2
         beq.s   .patch
         cmp.b   #CMD_SLIDETO,ce_command(a3)
-        bne.s   .start
+        bne.s   .notslide
         tst.w   hv_on(a2)               ; a slide needs a sound to start from
         beq.s   .start
-        tst.w   d1
+.held   tst.w   d1
         beq.s   .slide
         cmp.w   hv_instrument(a2),d1
         beq.s   .patch
+        bra.s   .start
+.notslide
+        cmp.b   #CMD_PERIODTO,ce_command(a3)
+        beq.s   .period
+        cmp.b   #CMD_PERIODTOVOL,ce_command(a3)
+        bne.s   .start
+.period tst.w   hv_on(a2)
+        bne.s   .held
+        tst.w   d1                      ; ProTracker never starts a sound here
+        bne.s   .patch
+        bra.s   .slide
 
 .start  cmp.b   #CMD_ACID,ce_command(a3)
         bne.s   .plain
@@ -1060,7 +1107,11 @@ play_cell:
 
 ; The voice takes the new note, moved back to the pitch it has now;
 ; cmd_slide_to brings it home.
-.slide  move.w  hv_note(a2),d0
+.slide  cmp.b   #CMD_SLIDETO,ce_command(a3)
+        beq.s   .pitch
+        bsr.s   want_period
+        bra.s   .volume
+.pitch  move.w  hv_note(a2),d0
         sub.w   d2,d0
         lsl.w   #6,d0
         ext.l   d0
@@ -1080,6 +1131,228 @@ play_cell:
         beq.s   .exit
         subq.w  #1,d0
         move.w  d0,hv_volume(a2)
+.exit   rts
+
+; --------------------------------------------------- the ProTracker commands
+; They work on the period of the note, as pt2_replayer.c does, the replayer of
+; ProTracker 2.3D. hv_slide follows the period, and hv_bend the vibrato. A note
+; outside tab_period has no period: it stays as it is.
+
+; Voice a1 takes note d2. Its period stays and wants to go to that of the note.
+; Uses d0-d1/d3/a4
+want_period:
+        bsr.s   known_period
+        move.w  d0,d3
+        move.w  d2,hv_note(a1)
+        clr.w   hv_wanted(a1)
+        bsr.s   note_period
+        bne.s   .inside
+        clr.w   hv_period(a1)           ; no way to go there: the note at once
+        clr.w   hv_slide(a1)
+        rts
+.inside tst.w   d3
+        bne.s   .from
+        move.w  d0,d3
+.from   cmp.w   d0,d3
+        beq.s   .there
+        sgt     hv_tofalls(a1)
+        move.w  d0,hv_wanted(a1)
+.there  move.w  d3,d0
+        bra.s   set_period
+
+; -> d0.w period of voice a1, or 0 and eq: it has none. Uses d0-d1/a4
+known_period:
+        move.w  hv_period(a1),d0
+        bne.s   .exit
+        bsr.s   note_period
+        beq.s   .exit
+        bsr.s   set_period
+        move.w  hv_period(a1),d0
+.exit   rts
+
+; -> d0.w period of the note of voice a1 at its Fine Tune, 8 of it a step of
+; ProTracker's; or 0 and eq. Uses d0-d1/a4
+note_period:
+        move.w  hv_note(a1),d0
+        sub.w   #PERIOD_NOTE,d0
+        cmp.w   #PERIOD_NOTES,d0
+        bhs.s   .none
+        move.b  hv_patch+pb_fine(a1),d1
+        asr.b   #3,d1
+        ext.w   d1
+        cmp.w   #7,d1
+        ble.s   .nothigh
+        moveq   #7,d1
+.nothigh
+        cmp.w   #-8,d1
+        bge.s   .notlow
+        moveq   #-8,d1
+.notlow and.w   #15,d1                  ; the rows are 0 to 7, then -8 to -1
+        mulu.w  #PERIOD_NOTES,d1
+        add.w   d1,d0
+        lea     tab_period(pc),a4
+        move.w  (a4,d0.w*2),d0
+        rts
+.none   moveq   #0,d0
+        rts
+
+; d0.w period -> that of voice a1, with hv_slide. Uses d0-d1/a4
+set_period:
+        move.w  d0,hv_period(a1)
+        bsr.s   period_slide
+        move.w  d0,hv_slide(a1)
+        rts
+
+; d0.w period, 1 to 936 -> d0.w its pitch above the note of voice a1 in 1/64
+; semitones. Uses d1/a4
+period_slide:
+        moveq   #0,d1
+.octave cmp.w   #PERIOD_OCTAVE,d0
+        bhs.s   .inside
+        add.w   d0,d0
+        add.w   #12*64,d1
+        bra.s   .octave
+.inside lea     tab_periodpitch-PERIOD_OCTAVE*2(pc),a4
+        add.w   (a4,d0.w*2),d1
+        move.b  hv_patch+pb_fine(a1),d0
+        ext.w   d0
+        sub.w   d0,d1
+        move.w  hv_note(a1),d0
+        lsl.w   #6,d0
+        sub.w   d0,d1
+        move.w  d1,d0
+        rts
+
+; PERIOD: eq = no period, or the first tick of the row, where nothing moves;
+; else d0.w = the period of the voice
+PERIOD  macro
+        bsr.w   known_period
+        beq.s   \1
+        tst.w   d5
+        beq.s   \1
+        endm
+
+cmd_period_up:
+        PERIOD  .exit
+        sub.w   d4,d0
+        cmp.w   #PERIOD_TOP,d0
+        bge.s   set_period
+        moveq   #PERIOD_TOP,d0
+        bra.s   set_period
+.exit   rts
+
+cmd_period_down:
+        PERIOD  .exit
+        add.w   d4,d0
+        cmp.w   #PERIOD_BOTTOM,d0
+        ble.s   set_period
+        move.w  #PERIOD_BOTTOM,d0
+        bra.s   set_period
+.exit   rts
+
+cmd_period_to:
+        tst.w   d5
+        beq.s   go_period
+        tst.b   d4
+        beq.s   go_period               ; 0: the speed it had
+        move.b  d4,hv_toperiod(a1)
+go_period:
+        PERIOD  .exit
+        move.w  hv_wanted(a1),d1
+        beq.s   .exit
+        moveq   #0,d2
+        move.b  hv_toperiod(a1),d2
+        tst.b   hv_tofalls(a1)
+        bne.s   .falls
+        add.w   d2,d0
+        cmp.w   d1,d0
+        blt.w   set_period
+        bra.s   .there
+.falls  sub.w   d2,d0
+        cmp.w   d1,d0
+        bgt.w   set_period
+.there  clr.w   hv_wanted(a1)
+        move.w  d1,d0
+        bra.w   set_period
+.exit   rts
+
+cmd_period_to_volume:
+        bsr.s   go_period
+cmd_period_volume:
+        tst.w   d5
+        beq.s   .exit
+        move.w  d4,d0
+        lsr.w   #4,d0                   ; up, or if that is 0 down
+        bne.s   .add
+        sub.w   d4,d0
+.add    add.w   hv_volume(a1),d0
+        bpl.s   .notlow
+        moveq   #0,d0
+.notlow cmp.w   #VOL_FULL,d0
+        ble.s   .store
+        moveq   #VOL_FULL,d0
+.store  move.w  d0,hv_volume(a1)
+.exit   rts
+
+cmd_period_vibrato_volume:
+        bsr.s   cmd_period_volume
+        bra.s   wobble
+
+cmd_period_vibrato:
+        tst.w   d5
+        beq.s   wobble
+        moveq   #15,d0
+        and.w   d4,d0
+        beq.s   .depth                  ; 0: the depth it had
+        andi.b  #$f0,hv_wobble(a1)
+        or.b    d0,hv_wobble(a1)
+.depth  and.w   #$f0,d4
+        beq.s   wobble
+        andi.b  #$0f,hv_wobble(a1)
+        or.b    d4,hv_wobble(a1)
+wobble: PERIOD  .exit
+        move.w  hv_vibrato(a1),d2       ; phase, steps of 4
+        move.w  d2,d1
+        lsr.w   #2,d1
+        and.w   #31,d1
+        lea     tab_periodwave(pc),a4
+        moveq   #0,d3
+        move.b  (a4,d1.w),d3
+        moveq   #0,d4
+        move.b  hv_wobble(a1),d4
+        moveq   #15,d1
+        and.w   d4,d1
+        mulu.w  d1,d3
+        lsr.w   #7,d3
+        tst.b   d2
+        bpl.s   .first                  ; the first half lowers the note
+        neg.w   d3
+.first  add.w   d3,d0
+        lsr.w   #2,d4
+        and.w   #$3c,d4
+        add.w   d4,d2
+        and.w   #$ff,d2
+        move.w  d2,hv_vibrato(a1)
+        bsr.w   period_slide
+        sub.w   hv_slide(a1),d0
+        move.w  d0,hv_bend(a1)
+.exit   rts
+
+; Each track has its own loop, and the last one in a row wins.
+cmd_loop:
+        tst.w   d5
+        bne.s   .exit
+        tst.b   d4
+        bne.s   .back
+        move.w  hs_row(a6),hv_looprow(a1)
+        rts
+.back   tst.b   hv_loops(a1)
+        beq.s   .first
+        subq.b  #1,hv_loops(a1)
+        beq.s   .exit                   ; played often enough
+        bra.s   .again
+.first  move.b  d4,hv_loops(a1)
+.again  move.w  hv_looprow(a1),hs_looped(a6)
 .exit   rts
 
 cmd_down:

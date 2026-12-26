@@ -60,7 +60,7 @@ SONGS = ("song", "effects")  # the test song dry and through the effects
 # The acid line in semitones, 7 blocks (0.14 s) a step: - rests, A accents, S slides into the note.
 LINE_BLOCKS, LINE = 7, """0 0A 12 0 3S 0 10A 12S 0 - 0A 7 5S 3 0 12A
 0 12A 0S 0 15A 12S 10 0 0A 0 7S 6S 5 3A 0 -2S""".split()
-TICKS, TRACE, POSITION, VOICE = 523, 152, 44, 320  # just past the restart of the test song (tick 522), the most that fits in the host's 2 MB; hs_trace, a tick's position part, hv_sizeof
+TICKS, TRACE, POSITION, VOICE = 523, 152, 44, 332  # just past the restart of the test song (tick 522), the most that fits in the host's 2 MB; hs_trace, a tick's position part, hv_sizeof
 SONG_BLOCKS = 700  # more than TICKS take
 MACHINES = {
     "68020": "",

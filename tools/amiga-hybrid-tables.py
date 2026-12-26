@@ -7,7 +7,7 @@ highest value of every parameter byte also as C, amiga-hybrid/core/hy_limits.h (
 Every formula is here and nowhere else. Checked by src/engine/__tests__/amigaHybridCore.test.ts.
 The three time tables count control slices of the 28604 Hz mode: 18 per block of 572 samples.
 """
-import cmath, math, os
+import cmath, math, os, re
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "amiga-hybrid/core/hy_tables.i")
 LIMITS_OUT = os.path.join(os.path.dirname(OUT), "hy_limits.h")
@@ -18,6 +18,17 @@ BYTES = range(256)
 # Damping x 256 at resonance 0 and 255, for low, band and high pass. Between them no input can push the filter
 # output past 4 times full scale, which is what the post loops leave room for; hy_core.s adds a little above position 255.
 DAMPING = ((256, 92), (256, 104), (240, 160))
+
+PERIOD_NOTE, PERIOD_OCTAVE = 49, 468  # hy_core.s: period 428 is note 49; the first period of tab_periodpitch
+
+
+def protracker():
+    """The 16 rows of 36 periods and the vibrato wave, read from the replayer of ProTracker 2.3D."""
+    text = re.sub(r"/\*.*?\*/|//[^\n]*", "", open(os.path.join(os.path.dirname(os.path.dirname(OUT)), "../pt2-replayer-wasm/src/pt2_tables.c")).read(), flags=re.S)
+    read = lambda name: [int(v, 0) for v in re.search(name + r"\[[^=]*=\s*{([^}]*)}", text)[1].replace("\n", " ").split(",") if v.strip()]
+    periods, vibrato = read("periodTable"), read("vibratoTable")
+    assert periods[12] == 428 and len(vibrato) == 32
+    return [p for row in range(16) for p in periods[row * 37:row * 37 + 36]], vibrato
 
 
 def wave(shape, i):
@@ -144,12 +155,16 @@ LIMITS = (
     + limits(32, (0, 1, 2, 4, 5, 6, *range(8, 15), *range(16, 30)), {})  # effect block
 )
 OCTAVE, OSCILLATORS = oscillators()
+PERIODS, VIBRATO = protracker()
 TABLES = [
     ("tab_pitch", "w", "2^(i/768) x 32768: one octave in 1/64 semitones", [round(32768 * 2 ** (i / 768)) for i in range(768)]),
     ("tab_cutoff", "l", "filter: tan(pi x frequency / mix rate) x 2^24, 32 steps per octave, 4767 Hz at 255 and 12.1 kHz at 298", [round(2 ** 24 * cutoff(i)) for i in range(300)]),
     ("tab_damping", "w", "filter damping x 256: low, band, high pass", [round(a + (b - a) * i / 255) for a, b in DAMPING for i in BYTES]),
     ("tab_drive", "w", "drive x 64: 1 to 32 times", [round(64 * 32 ** (i / 255)) for i in BYTES]),
     ("tab_lfo", "w", "sine, triangle, saw, square", [wave(s, i) for s in range(4) for i in BYTES]),
+    ("tab_period", "w", "ProTracker: Paula periods of notes 37 to 72, Fine Tune 0 to 7, then -8 to -1", PERIODS),
+    ("tab_periodpitch", "w", f"pitch of the periods {PERIOD_OCTAVE} to {PERIOD_OCTAVE * 2} in 1/64 semitones", [round(PERIOD_NOTE * 64 + 768 * math.log2(428 / p)) for p in range(PERIOD_OCTAVE, PERIOD_OCTAVE * 2 + 1)]),
+    ("tab_periodwave", "b", "ProTracker: half a cycle of the vibrato", VIBRATO),
     ("tab_lforate", "l", "phase per slice: 0.05 to 25.6 Hz", [round(0.05 * 512 ** (i / 255) / SLICES * 2 ** 32) for i in BYTES]),
     ("tab_env", "l", "envelope step per slice: the full range in 1 + 9000 x (i/255)^2 slices", [math.ceil(ENV_FULL / (1 + round(9000 * (i / 255) ** 2))) for i in BYTES]),
     ("tab_fall", "w", "slide of the acid voice: share x 65536 of a level that goes per slice: 1/150 is left after the time of tab_env", [round(65536 * (1 - math.exp(-5 / (1 + 9000 * (i / 255) ** 2)))) for i in BYTES]),

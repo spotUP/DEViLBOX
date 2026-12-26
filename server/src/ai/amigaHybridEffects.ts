@@ -25,7 +25,20 @@ export const AMIGA_HYBRID_COMMANDS: ReadonlyArray<readonly [number, string, stri
   [0x10, 'set parameter', 'eff = parameter number (list below), eff2 = value, held inside the range of the parameter'],
   [0x11, 'slide parameter', 'eff = parameter number, eff2 = signed step (0x80 to 0xFF go down) on every tick; held from 0 to the limit'],
   [0x12, 'acid note', 'eff = 0; eff2 = 1 accent, 2 slide, 3 both; read when the note of the cell starts'],
+  [0x13, 'ProTracker slide up', 'eff = 0; eff2 = ProTracker periods taken off on every tick but the first, down to 113'],
+  [0x14, 'ProTracker slide down', 'eff = 0; eff2 = ProTracker periods added on every tick but the first, up to 856'],
+  [0x15, 'ProTracker slide to note', 'eff = 0; eff2 = ProTracker periods per tick towards the note of the cell, on every tick but the first; 0 takes the last speed, no note goes on to the last one'],
+  [0x16, 'ProTracker vibrato', 'eff = 0; eff2 = speed in the high digit, depth in the low digit; a digit 0 takes the last one; not on the first tick'],
+  [0x17, 'ProTracker volume slide', 'eff = 0; eff2 = up in the high digit, down in the low digit; up wins; on every tick but the first'],
+  [0x18, 'ProTracker slide to note and volume slide', 'eff = 0; eff2 = the volume slide as in 0x17; the slide to note goes on as with 0x15 and 0'],
+  [0x19, 'ProTracker vibrato and volume slide', 'eff = 0; eff2 = the volume slide as in 0x17; the vibrato goes on as with 0x16 and 0'],
+  [0x1a, 'pattern loop', 'eff = 0; eff2 = 0 marks the row where the loop of this track begins, 1 to 15 goes back to it that many times'],
 ];
+
+/** What the name of a parameter does not say, by its label. */
+const NOTES: Readonly<Record<string, string>> = {
+  Grit: 'a gain of 256^(value/255) into the saturation after the ladder, with a fourth of it (in dB) taken back, so the voice also gets louder. Near 160 the accents sit 7 to 8 dB over the body, as with the Distortion of the 303 songs of the app; above 220 it is fuzz.',
+};
 
 const hex = (n: number): string => n.toString(16).toUpperCase().padStart(2, '0');
 
@@ -34,7 +47,7 @@ function numbers(params: readonly Row[], base: number): string {
   return [...params].sort((a, b) => a.offset - b.offset || (a.bit ?? 0) - (b.bit ?? 0)).map((p) => {
     const group = p.group.replace(/([A-Z0-9]+)/g, ' $1').toLowerCase();
     const names = p.options?.map((o, i) => `${i} ${typeof o === 'string' ? o : o.label}`).join(', ');
-    return `- ${hex(base + p.offset)}${p.bit === undefined ? '' : ` bit ${p.bit}`}: ${p.label} (${group})${names ? `: ${names}` : ''}`;
+    return `- ${hex(base + p.offset)}${p.bit === undefined ? '' : ` bit ${p.bit}`}: ${p.label} (${group})${names ? `: ${names}` : ''}${NOTES[p.label] ? `: ${NOTES[p.label]}` : ''}`;
   }).join('\n');
 }
 
@@ -49,8 +62,13 @@ Note 1 to 96, 97 is note off. Volume column 0x10 to 0x50 is volume 0 to 64; 0 is
 
 ${AMIGA_HYBRID_COMMANDS.map(([n, name, text]) => `- effTyp ${n} (0x${hex(n)}): ${name}. ${text}.`).join('\n')}
 
-There is no command 0x0F. No command has a memory: a parameter of 0 is 0, not the last value. Command 0 with a parameter, a
-number not listed, or a parameter out of the range above is refused by the player: the cell is not saved and the export names it.
+There is no command 0x0F. Commands 0x01 to 0x12 have no memory: a parameter of 0 is 0, not the last value. 0x15, 0x16, 0x18 and
+0x19 have the memory of ProTracker. Command 0 with a parameter, a number not listed, or a parameter out of the range above is
+refused by the player: the cell is not saved and the export names it.
+
+Commands 0x13 to 0x1A do on every tick what effects 1, 2, 3, 4, A, 5, 6 and E6 of ProTracker do. The pitch commands count in
+ProTracker periods and know notes 37 to 72 (C-1 to B-3 of ProTracker). Do not mix them with 0x01 to 0x04 on one note. Bit 2 of the
+song flags gives every note the exact pitch of the ProTracker period table, with Fine Tune in steps of 8 for its finetune.
 
 ## Parameter numbers of commands 0x10 and 0x11
 

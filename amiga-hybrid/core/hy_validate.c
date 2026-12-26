@@ -54,7 +54,9 @@ static const char *bad_cell(const unsigned char *cell, unsigned instruments, uns
     case 0x0F:
       return "unknown command";
   }
-  return command > 0x12 ? "unknown command" : 0;
+  if (command >= 0x13 && command <= 0x1A && first) return "unused parameter byte is not zero";
+  if (command == 0x1A && second > 15) return "pattern loop above 15 rounds";
+  return command > 0x1A ? "unknown command" : 0;
 }
 
 /* Wavetable block, hy_waves.s: 1 to 8 wavetables of 2 to 64 frames with 2^n levels each, 2048 levels at most. */
@@ -93,7 +95,7 @@ const char *hy_validate(const unsigned char *f, unsigned long length) {
   instruments = f[0x11];
   patterns = w16(f + 0x12);
   orders = w16(f + 0x14);
-  if (flags & ~3ul || f[0x0D] || f[0x19] & 0xE0 || w32(f + 0x1C)) return "reserved header byte is not zero";
+  if (flags & ~7ul || f[0x0D] || f[0x19] & 0xE0 || w32(f + 0x1C)) return "reserved header byte is not zero";
   if (!(period == 124 && block == 572) && !(period == 161 && block == 440)) return "unknown period or block length";
   if (f[0x0C] < 2 || f[0x0C] > 6 || f[0x0C] == 5) return "unknown target processor";
   if (!tracks || !instruments || !patterns || !orders) return "no tracks, instruments, patterns or order list";

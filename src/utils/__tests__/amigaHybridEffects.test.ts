@@ -6,8 +6,8 @@ import { AMIGA_HYBRID_COMMANDS, AMIGA_HYBRID_DOC, AMIGA_HYBRID_TOPIC } from '../
 const read = (p: string): string => readFileSync(resolve(__dirname, '../../..', p), 'utf8');
 
 describe('Amiga Hybrid command help topic', () => {
-  it('has every command of the player once: 01 to 0E and 10 to 12', () => {
-    expect(AMIGA_HYBRID_COMMANDS.map(([n]) => n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18]);
+  it('has every command of the player once: 01 to 0E and 10 to 1A', () => {
+    expect(AMIGA_HYBRID_COMMANDS.map(([n]) => n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]);
   });
   it('numbers the parameters as the player does', () => {
     expect(AMIGA_HYBRID_DOC).toContain('- 0C bit 1: Filter (filter)');

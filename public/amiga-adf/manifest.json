@@ -6721,12 +6721,12 @@
     },
     "AmigaHybrid": {
       "adf": "AmigaHybrid.adf",
-      "adfSha256": "fa4d642471b8b0384c8a23e0718636c2770f46502c5119c3b39723846404f5fe",
+      "adfSha256": "62d6d3d5e4f3c6faf56e7237c52af3cd0afcc57476c6a82374df9e7d2393d295",
       "target": "a1200",
       "cpu": "68020",
       "moduleSlot": {
-        "diskOffset": 235008,
-        "maxBytes": 666112
+        "diskOffset": 238080,
+        "maxBytes": 663040
       },
       "moduleLengthWord": {
         "diskOffset": 1028,
@@ -6747,9 +6747,9 @@
       "chipArenaBytes": 611936,
       "memory": {
         "IMG_BASE": "0x100000",
-        "IMG_LEN": "0x39200",
+        "IMG_LEN": "0x39E00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0x139200",
+        "BSS_BASE": "0x139E00",
         "BSS_LEN": "0x0",
         "CHIP_BASE": "0x40000",
         "CHIP_LEN": "0x95660",
@@ -6761,7 +6761,7 @@
       },
       "sources": {
         "tool": "cdafe0af6c5407536194d06989c8d65c67cc30265b57b3125358e0d48a6d349a",
-        "player": "4a11e0ca154893b8b985ec491c45653379b1445d96b803df9f1cd3971c162d21"
+        "player": "814ff0e6ea7a59184e6900e3a71939b2fd53c1b83fed864cfac5ad1ce1c4dfb9"
       }
     }
   }

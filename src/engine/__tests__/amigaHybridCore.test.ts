@@ -24,7 +24,7 @@ const BLOCK = 572, SLICE = 32;
 const MIX_RATE = 3546895 / 124;
 const GUARD = 0x55;
 /** Offsets in hy_core.s: hs_voices, and the voice record hv_*. */
-const VOICES = 0x834, VOICE_SIZE = 320;
+const VOICES = 0x834, VOICE_SIZE = 332;
 const HV = { on: 0, gainl: 4, step: 28, step2: 36, amp: 48, width: 92, filterNext: 124, acidStep: 220 };
 /** The loop statistics of the public state, from offset 8. */
 const LOOPS = ['directPlain', 'directInterpolated', 'sourcePlain', 'sourceInterpolated', 'sourceOneOscillator', 'sourceTwoOscillators',
@@ -819,7 +819,7 @@ describe.skipIf(!TOOLS)('Amiga hybrid core on the Musashi host', () => {
       if (resonance === 128 && drive) continue; // there the fold-back of the drive, not the filter, is what lies off the harmonics
       expect(off(left, 440 * 2 ** ((note - 58) / 12)), JSON.stringify(v)).toBeLessThan(resonance === 128 ? 0.1 : drive ? 0.2 : 0.7);
     }
-  });
+  }, 60_000); // 26 s on a free machine
 
   it('with every knob at its top a held note is not quieter than at half resonance', () => {
     // Measured 2026-12-25 on the 68k core, twice per sample, first 0.4 s of C-2 and C-3: 2 dB under half resonance while the
@@ -1184,7 +1184,7 @@ function play(ram: Buffer, voices: number, ticks: number, calls: number[][] = ti
         const v = s.subarray(POSITION + t * VOICE_SIZE);
         return {
           on: v.readUInt16BE(0), note: v.readUInt16BE(2), pan: v.readUInt16BE(14), pos: v.readUInt32BE(20), stage: v.readUInt16BE(52),
-          kind: v.readUInt16BE(72), accent: v.readUInt16BE(82), instrument: v.readUInt16BE(114), volume: v.readUInt16BE(132),
+          kind: v.readUInt16BE(72), accent: v.readUInt16BE(82), instrument: v.readUInt16BE(114), volume: v.readUInt16BE(132), period: v.readUInt16BE(320),
           slide: v.readInt16BE(134), bend: v.readInt16BE(136), patch: [...v.subarray(140, 188)],
         };
       }),
@@ -1197,6 +1197,33 @@ const line = (voice: Voice, cells: Cell[], ticks: number, score: Partial<Score> 
   play(scored([voice], { patterns: [cells.map((c) => [c])], ...score }), 1, ticks).states.map((s) => s.voices[0]);
 
 describe.skipIf(!TOOLS)('Amiga hybrid core: song layer', () => {
+  // [period, volume, period Paula sounds] on every tick, printed by pt2-replayer-wasm/src/pt2_replayer.c for the same cells at speed 3.
+  it('slides, vibrato and their memory do on every tick what ProTracker does', () => {
+    const cells: Cell[] = [[49, 1, 41], [0, 0, 0, 0x170004], [0, 0, 0, 0x130005], [0, 0, 0, 0x140009], [52, 0, 0, 0x150014], [0, 0, 0, 0x150000],
+      [0, 0, 0, 0x16008f], [0, 0, 0, 0x16000a], [0, 0, 0, 0x190030], [47, 0, 0, 0x150007], [0, 0, 0, 0x180002], [0, 0, 0, 0x160000], [0, 0, 0, 0x160000]];
+    const reference = [
+      [428, 40, 428], [428, 40, 428], [428, 40, 428], [428, 40, 428], [428, 36, 428], [428, 32, 428], [428, 32, 428], [423, 32, 423], [418, 32, 418],
+      [418, 32, 418], [427, 32, 427], [436, 32, 436], [436, 32, 436], [416, 32, 416], [396, 32, 396], [396, 32, 396], [376, 32, 376], [360, 32, 360],
+      [360, 32, 360], [360, 32, 360], [360, 32, 381], [360, 32, 360], [360, 32, 379], [360, 32, 374], [360, 32, 360], [360, 35, 360], [360, 38, 346],
+      [360, 38, 360], [367, 38, 367], [374, 38, 374], [374, 38, 374], [381, 36, 381], [388, 34, 388], [388, 34, 388], [388, 34, 369], [388, 34, 374],
+      [388, 34, 388], [388, 34, 388], [388, 34, 402]];
+    const ram = scored([SAMPLE_VOICE], { patterns: [cells.map((c) => [c])], speed: 3 });
+    ram.writeUInt16BE(4, SONG + 0x06);
+    const played = play(ram, 1, reference.length).states.map((s) => s.voices[0]);
+    expect(played.map((v) => [v.period, v.volume])).toEqual(reference.map(([p, v]) => [p, v]));
+    expect(played.map((v) => v.note * 64 + v.slide + v.bend)).toEqual(reference.map(([, , p]) => Math.round(BASE * 64 + 768 * Math.log2(428 / p))));
+  });
+
+  it('a pattern loop repeats its rows as often as it says, each track with its own mark and count', () => {
+    const rows: Cell[][] = Array.from({ length: 6 }, () => [[], []]);
+    rows[1][0] = [0, 0, 0, 0x1a0000];
+    rows[2][0] = [0, 0, 0, 0x1a0002];
+    rows[3][1] = [0, 0, 0, 0x1a0000];
+    rows[4][1] = [0, 0, 0, 0x1a0001];
+    const { states } = play(scored([SAMPLE_VOICE, SAMPLE_VOICE], { patterns: [rows], speed: 1 }), 2, 13);
+    expect(states.map((s) => s.row)).toEqual([0, 1, 2, 1, 2, 1, 2, 3, 4, 3, 4, 5, 0]);
+  });
+
   it('plays the order list to its end, goes on at the restart position, and ticks on exact samples', () => {
     const empty: Cell[][] = [[], []];
     const ram = scored([SAMPLE_VOICE], { patterns: [empty, [[]]], orders: [1, 0, 1], restart: 1, speed: 2, tempo: 100 }, BLOCK);
@@ -1863,8 +1890,10 @@ describe.skipIf(!existsSync('/usr/bin/cc'))('Amiga hybrid song validator', () =>
   it('rejects cells the player cannot play', () => {
     const cell = (c: Cell) => verdict(file([SAMPLE_VOICE], { patterns: [[[c]]] }));
     expect([[98], [1, 2], [0, 0, 66], [0, 0, 0, 1], [0, 0, 0, 0x0b0001], [0, 0, 0, 0x0d0000], [0, 0, 0, 0x0e0000], [0, 0, 0, 0x0f0000], [0, 0, 0, 0x120004],
-      [0, 0, 0, 0x130000], [0, 0, 0, 0x080100]].map((c) => cell(c as Cell)).filter((v) => v === 'ok')).toEqual([]);
+      [0, 0, 0, 0x1b0000], [0, 0, 0, 0x080100],
+      [0, 0, 0, 0x130101], [0, 0, 0, 0x170101], [0, 0, 0, 0x1a0010]].map((c) => cell(c as Cell)).filter((v) => v === 'ok')).toEqual([]);
     expect(cell([OFF, 1, 65, 0x0b0000])).toBe('ok');
+    expect([0x1300ff, 0x1400ff, 0x150000, 0x1600ff, 0x1700ff, 0x1800ff, 0x1900ff, 0x1a000f].map((c) => cell([0, 0, 0, c]))).toEqual(Array(8).fill('ok'));
   });
 });
 

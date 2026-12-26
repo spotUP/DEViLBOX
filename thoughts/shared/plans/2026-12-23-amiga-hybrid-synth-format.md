@@ -761,7 +761,7 @@ anything else, so later versions can use them.
 |--------|------|-------|
 | 0x00 | 4 | magic `HYB1` (working name) |
 | 0x04 | 2 | format version, 1 |
-| 0x06 | 2 | flags: bit 0 output mode (0 = 14-bit stereo, 1 = four 8-bit channels); bit 1 use the 14-bit correction table (0 = plain split); bits 2 to 15 zero |
+| 0x06 | 2 | flags: bit 0 output mode (0 = 14-bit stereo, 1 = four 8-bit channels); bit 1 use the 14-bit correction table (0 = plain split); bit 2 every note has the pitch of the ProTracker period table (2026-12-26); bits 3 to 15 zero |
 | 0x08 | 2 | Paula period: 124 or 161, nothing else |
 | 0x0A | 2 | block length in samples: 572 with period 124, 440 with period 161 |
 | 0x0C | 1 | target processor: 2, 3, 4 or 6 (68020, 68030, 68040, 68060). The player ignores it |
@@ -984,6 +984,8 @@ units are 1/64 semitone.
 | 0x10 | set parameter | p1: parameter number, p2: value |
 | 0x11 | slide parameter | p1: parameter number, p2: signed step per tick, stops at 0 and 255 |
 | 0x12 | acid note | p2: bit 0 accent, bit 1 slide into this note |
+| 0x13 to 0x19 | ProTracker 1, 2, 3, 4, A, 5, 6 | p1 0, p2 the ProTracker parameter; on every tick as ProTracker does, with its memory; `docs/formats/amiga-hybrid-effects.md` |
+| 0x1A | pattern loop | p1 0; p2 0 marks the row, 1 to 15 rounds; per track |
 
 Parameter numbers: 0x00 to 0x2F are the bytes of the track's working patch
 (section 9); 0x80 to 0x9F are the effect block (9.5). Other numbers do
