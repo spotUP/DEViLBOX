@@ -13,11 +13,11 @@ Each picture was opened and measured in pixels; every position is the centre of 
 | Roland TB-303 | Wikimedia Commons, `File:Roland_TB-303_Panel.jpg` (straight top view) | 1628 x 772 px (real unit 300 x 148 mm) | measured, about 0.003 |
 | Behringer TD-3 | the TD-3 case pictures used for the case colours (`td3-refs`, maker's product pictures, straight top view) | 1144 x 600 px | measured, about 0.004 |
 | Behringer TD-3-MO | artist.mk `Behringer-TD-3-MO-SR-2.jpg` (large, straight top view) | 1.891 ratio | measured, about 0.003 |
-| Devil Fish | synthtopia.com `devil-fish-tb-303.jpg` (angled view, right part of the unit only) | not in view: the TB-303 outline is used | ESTIMATES: mapped to the TB-303 outline with a three point fit, about 0.01 off. No straight, complete picture was found. |
+| Devil Fish | Maker's site firstpr.com.au/rwi/dfish: `DF-panel.jpg` (the picture of the synthtopia article, 800 x 594), checked against `Devil-Fish-TB-303-front-panel-00.jpg` and `-06.jpg`. All three are angled and show the right half only. | not in view: the TB-303 outline is used | MEASURED (round 2, 2026-12-26): read at 2.4 times zoom, mapped to the TB-303 outline with a perspective fit through ten parts the plate leaves in place (six top knobs, Tempo, Volume, two case corners). Those ten land within 0.004 of their TB-303 numbers. No straight top view exists on the maker's site. |
 
 Sizes: Roland knob cap 0.038 W (0.049 W with skirt), big knob skirt 0.077 W. TD-3 cap 0.044 W, big knob 0.075 W. TD-3-MO cap 0.045 W, black with a red line, big knob 0.078 W. Devil Fish: small black knobs with a 0 to 8 scale, labels printed below the knobs.
 
-UNREADABLE (not guessed, not printed): the small scale numbers around the Devil Fish knobs; the left half of the Devil Fish (out of view; the TB-303 values are used there, as the modification leaves that half as it is); the fine print under the maker's logo on all four; the text of the rear panel.
+UNREADABLE or NOT SHOWN in any picture (not guessed, not printed): the small scale numbers around the Devil Fish knobs; the left half of the Devil Fish (out of view; the TB-303 values are used there, as the modification leaves that half as it is); the second dark dot at 0.676, 0.199 (a lamp or a hole, its print is not readable, not drawn); the position names of the Muffler switch and of the Accent Sweep switch beyond "2 / 1 / 0" (ours print the DEViLBOX option names); the fine print under the maker's logo on all four; the text of the rear panel.
 
 ## How DEViLBOX controls map to the fronts
 
@@ -30,7 +30,7 @@ Known departures from the pictures:
 1. Waveform: the Roland switch is on the rear panel; ours stands left of the Tempo knob, where the front is empty (the maker's name area keeps its place). The Function print stands 0.02 higher than measured on all fronts, clear of the key's lamp. The TD-3 slide is horizontal on the unit, ours is the vertical slide on every front.
 2. TD-3-MO: the unit has one three position toggle for Accent Sweep with High Resonance; we have two controls, so two levers stand side by side there. Sub Oscillator is a level toggle plus a red button on the unit; ours is one knob at the toggle's place, the red button is drawn inert.
 3. Muffler lists every position DEViLBOX has, which can be more than the unit's three.
-4. The Devil Fish numbers are estimates (see Method).
+4. Devil Fish: the unit has ONE three position switch at 0.705, 0.382 for Accent Sweep (2 / 1 / 0) with High Resonance; DEViLBOX has two separate controls, drawn as two switches at 0.693 and 0.719 either side of that place. The maker's name (0.956, 0.396) and the "Power Off" print (0.825, 0.474, DEViLBOX has no power switch) are not printed. The Soft Attack print stands 0.018 left of its knob, as on the plate.
 5. The knob drawing is the silver theme's on every front; only the Modded Out cases recolour it black with a red line.
 
 ## Roland TB-303 (Original, silver case)
@@ -108,7 +108,9 @@ Loose print (text at x, y): Mix In (0.048, 0.062); Sync In (0.198, 0.062); Track
 
 ## Devil Fish modified TB-303 (Devil Fish)
 
-Outline ratio width / height: 2.11. Knob zoom 0.98, big knob zoom 1.2 (times the drawn 56 px and 72 px knobs at 1190 px outline width).
+Outline ratio width / height: 2.11. Knob zoom 0.98, big knob zoom 1.2; the plate's own knobs are small and black with a white line: body 0.024 W, 0.04 W over the scale, zoom 0.8.
+
+Measured on the plate, round 2 (x, y): lamp 0.606, 0.201; red Accent button 0.965, 0.241; plate 0.521 to 0.995 by 0.186 to 0.481, its upper tab 0.700 to 0.995 by 0.020 to 0.186; "Devil Fish" centre 0.801, 0.121, 0.19 W wide; model name 0.953, 0.095; "Bass Line" 0.951, 0.140; rear jack names CV 0.728, Gate 0.768, Accent 0.750 on a second line, Filter Out & FM In 0.829, Audio Out 0.892, DC 9V Power 0.949. Prints stand under their parts, except Accent Sweep (above). Sweep Speed names Fast / Norm / Slow stand left of the switch.
 
 ### Controls with a function
 
@@ -122,18 +124,18 @@ Outline ratio width / height: 2.11. Knob zoom 0.98, big knob zoom 1.2 (times the
 | Accent | knob | Accent | 0.671 | 0.110 | above |
 | Tempo | big knob | Tempo | 0.146 | 0.365 | above |
 | Waveform | slide switch | Waveform | 0.045 | 0.420 | above |
-| Overdrive Amount | knob | Overdrive | 0.575 | 0.213 | below |
-| Normal Decay | knob | Normal Decay | 0.644 | 0.220 | below |
-| Accent Decay | knob | Accent Decay | 0.709 | 0.221 | below |
-| Filter Tracking | knob | Filter Tracking | 0.772 | 0.224 | below |
-| Soft Attack | knob | Soft Attack | 0.831 | 0.200 | below |
-| Muffler | toggle lever | Muffler | 0.883 | 0.200 | below |
-| Slide | knob | Slide Time | 0.575 | 0.359 | below |
-| Speed | toggle lever | Sweep Speed | 0.641 | 0.360 | below |
-| Accent Sweep | toggle lever | Accent Sweep | 0.699 | 0.360 | below |
-| High Resonance | toggle lever | High Resonance | 0.738 | 0.360 | above |
-| Filter FM | knob | Filter FM | 0.790 | 0.365 | below |
-| Level | big knob | Volume | 0.880 | 0.350 | below |
+| Overdrive Amount | knob | Overdrive | 0.566 | 0.240 | below |
+| Normal Decay | knob | Normal Decay | 0.637 | 0.240 | below |
+| Accent Decay | knob | Accent Decay | 0.707 | 0.240 | below |
+| Filter Tracking | knob | Filter Tracking | 0.777 | 0.240 | below |
+| Soft Attack | knob | Soft Attack | 0.844 | 0.216 | below |
+| Muffler | toggle lever | Muffler | 0.907 | 0.216 | below |
+| Slide | knob | Slide Time | 0.565 | 0.385 | below |
+| Speed | toggle lever | Sweep Speed | 0.635 | 0.380 | below |
+| Accent Sweep | toggle lever | Accent Sweep | 0.693 | 0.382 | above |
+| High Resonance | toggle lever | High Resonance | 0.719 | 0.382 | below |
+| Filter FM | knob | Filter FM | 0.777 | 0.385 | below |
+| Level | big knob | Volume | 0.876 | 0.364 | below |
 
 ### Keys (played through the step row)
 

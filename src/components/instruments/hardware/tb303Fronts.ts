@@ -4,8 +4,9 @@
  * origin top left). Pictures, method and the full tables: thoughts/shared/research/tb303-front-layouts-2026-12-26.md.
  *   tb303      Roland TB-303
  *   td3        Behringer TD-3
- *   devilFish  Devil Fish modified TB-303: the tb303 front with the Devil Fish plate over its right half. The one
- *              picture is angled, so plate positions are mapped through three known parts (about 0.01 off).
+ *   devilFish  Devil Fish modified TB-303: the tb303 front with the Devil Fish plate over its right half. The maker's
+ *              pictures are all angled, so plate positions are mapped to the outline with a perspective fit through
+ *              ten parts the plate leaves in place (they land within 0.004 of their tb303 numbers).
  *   td3mo      Behringer TD-3-MO
  * A control is named by its label in db303PhoneControls. Parts of the real unit that have no function here (jacks,
  * the two selectors, Function and Time Mode keys, the red Accent button) are in `jacks`, `selectors`, `deadKeys`,
@@ -14,8 +15,12 @@
 export type FrontId = 'tb303' | 'td3' | 'devilFish' | 'td3mo';
 /** knob = small knob, big = Tempo / Volume knob, slide = slide switch, lever = small toggle switch */
 export type FrontKind = 'knob' | 'big' | 'slide' | 'lever';
-/** x, y, kind, the print when it is not the control's own label, 'below' = print under the part (Devil Fish plate) */
-export type FrontControl = readonly [x: number, y: number, kind: FrontKind, print?: string, below?: 'below'];
+/**
+ * x, y, kind, the print when it is not the control's own label (a line break in it is printed), flags: 'below' =
+ * print under the part, 'left' / 'right' = the side of a lever's position names, 'shift' = print moved left clear
+ * of the next part (as on the plate); the knob's own zoom when not the front's.
+ */
+export type FrontControl = readonly [x: number, y: number, kind: FrontKind, print?: string, flags?: string, zoom?: number];
 /** text, x, y, size in px at 1200 wide (default 10), 'i' = in the body colour (on a print block), 'r' = Devil Fish red */
 export type FrontPrint = readonly [text: string, x: number, y: number, size?: number, ink?: 'i' | 'r'];
 export type Box = readonly [x0: number, y0: number, x1: number, y1: number];
@@ -125,23 +130,27 @@ export const TB303_FRONTS: Readonly<Record<FrontId, TB303Front>> = {
   },
   devilFish: {
     ...TB303_BASE, id: 'devilFish',
-    lines: [[0, 0.19, 0.535, 0.19], [0.252, 0.04, 0.252, 0.18], ...TB303_BASE.lines.slice(3)],
+    lines: [[0, 0.19, 0.521, 0.19], [0.252, 0.04, 0.252, 0.18], ...TB303_BASE.lines.slice(3)],
     controls: {
       ...TB303_KNOBS,
-      'Overdrive Amount': [0.575, 0.213, 'knob', 'Overdrive', 'below'], 'Normal Decay': [0.644, 0.220, 'knob', undefined, 'below'],
-      'Accent Decay': [0.709, 0.221, 'knob', undefined, 'below'], 'Filter Tracking': [0.772, 0.224, 'knob', undefined, 'below'],
-      'Soft Attack': [0.831, 0.200, 'knob', undefined, 'below'], 'Muffler': [0.883, 0.200, 'lever', undefined, 'below'],
-      'Slide': [0.575, 0.359, 'knob', 'Slide Time', 'below'], 'Speed': [0.641, 0.360, 'lever', 'Sweep Speed', 'below'],
-      'Accent Sweep': [0.699, 0.360, 'lever', undefined, 'below'], 'High Resonance': [0.738, 0.360, 'lever'],
-      'Filter FM': [0.790, 0.365, 'knob', undefined, 'below'], 'Level': [0.880, 0.350, 'big', 'Volume', 'below'],
+      // The plate's knobs are small: 0.04 W over their printed scale.
+      'Overdrive Amount': [0.566, 0.240, 'knob', 'Overdrive', 'below', 0.8], 'Normal Decay': [0.637, 0.240, 'knob', undefined, 'below', 0.8],
+      'Accent Decay': [0.707, 0.240, 'knob', undefined, 'below', 0.8], 'Filter Tracking': [0.777, 0.240, 'knob', undefined, 'below', 0.8],
+      'Soft Attack': [0.844, 0.216, 'knob', undefined, 'below shift', 0.8], 'Muffler': [0.907, 0.216, 'lever', undefined, 'below right'],
+      'Slide': [0.565, 0.385, 'knob', 'Slide Time', 'below', 0.8], 'Speed': [0.635, 0.380, 'lever', 'Sweep\nSpeed', 'below left'],
+      // One switch on the unit at 0.705, 0.382 (Accent Sweep 2 / 1 / 0 with High Resonance); two switches here, either side of it.
+      'Accent Sweep': [0.693, 0.382, 'lever'], 'High Resonance': [0.719, 0.382, 'lever', undefined, 'below'],
+      'Filter FM': [0.777, 0.385, 'knob', undefined, 'below', 0.8], 'Level': [0.876, 0.364, 'big', 'Volume', 'below'],
     },
-    print: [...TB303_PRINT, ['Devil Fish', 0.800, 0.142, 24, 'r'], ['Bass Line', 0.935, 0.150, 13]],
-    jacks: [[0.725, 0, 'CV'], [0.760, 0, 'Gate'], [0.795, 0, 'Accent'], [0.845, 0, 'Filter Out, FM In'], [0.905, 0, 'Audio Out'], [0.955, 0, 'DC 9V Power']],
-    leds: [[0.614, 0.200]],
-    buttons: [[0.943, 0.215, 'Accent']],
-    model: [0.935, 0.110, 15],
-    plate: [0.535, 0.175, 0.975, 0.465],
-    plateDrawn: [[0.535, 0.175, 0.975, 0.465], [0.707, 0.035, 0.990, 0.180]],
+    print: [...TB303_PRINT, ['Devil Fish', 0.801, 0.121, 40, 'r'], ['Bass Line', 0.951, 0.140, 18], ['Accent', 0.750, 0.076]],
+    // The Accent jack's name is the loose print under CV and Gate, as on the plate.
+    jacks: [[0.728, 0, 'CV'], [0.768, 0, 'Gate'], [0.829, 0, 'Filter\u00a0Out &\u00a0FM\u00a0In'], [0.892, 0, 'Audio Out'], [0.949, 0, 'DC\u00a09V Power']],
+    jackPrint: 0.052,
+    leds: [[0.606, 0.201]],
+    buttons: [[0.965, 0.241, 'Accent']],
+    model: [0.953, 0.095, 22],
+    plate: [0.521, 0.186, 0.995, 0.481],
+    plateDrawn: [[0.521, 0.186, 0.995, 0.481], [0.700, 0.020, 0.995, 0.186]],
   },
   td3: {
     id: 'td3', ratio: 1.907, lip: 0.94, knob: 1.04, big: 1.16,
@@ -182,9 +191,9 @@ export const TB303_FRONTS: Readonly<Record<FrontId, TB303Front>> = {
       // The unit has a three-level switch (0.034, 0.378) and a red key (0.034, 0.489) here; ours is one level knob.
       'Sub Oscillator': [0.034, 0.445, 'knob'],
       'Tempo': [0.121, 0.430, 'big'], 'Waveform': [0.213, 0.430, 'slide', 'Wave'],
-      'Slide': [0.619, 0.435, 'knob', 'Slide Time'], 'Speed': [0.663, 0.440, 'lever', 'Sweep Speed'],
+      'Slide': [0.619, 0.435, 'knob', 'Slide Time'], 'Speed': [0.663, 0.440, 'lever', 'Sweep\nSpeed'],
       // One switch on the unit (Accent Sweep 2 / 1 / 0 with High Resonance); two switches here.
-      'Accent Sweep': [0.716, 0.440, 'lever'], 'High Resonance': [0.745, 0.440, 'lever', undefined, 'below'],
+      'Accent Sweep': [0.716, 0.440, 'lever', 'Accent\nSweep'], 'High Resonance': [0.745, 0.440, 'lever', 'High\nResonance', 'below'],
       'Filter FM': [0.790, 0.435, 'knob'], 'Level': [0.879, 0.430, 'big', 'Volume'], 'Muffler': [0.964, 0.385, 'lever'],
     },
     print: [

@@ -191,13 +191,18 @@ const CSS = `
 .tb303hw .hw-big .knob-label{bottom:calc(100% + 9px)}
 .tb303hw .hw-big .knob-value{top:calc(100% + 8px)}
 .tb303hw .hw-below .knob-label{bottom:auto;top:calc(100% + 6px)}
-.tb303hw .hw-below.hw-big .knob-label{top:calc(100% + 9px)}
+.tb303hw .hw-below.hw-big .knob-label{top:calc(100% + 4px)}
+/* A small knob keeps the print size of the case. */
+.tb303hw .hw-shift .knob-label{margin-left:-26px}
+.tb303hw .hw-small .knob-label{font-size:calc(10px / var(--z))!important;line-height:calc(11px / var(--z))}
+/* Modded Out: the band under Tempo and Volume is low, their values stand close under the knob. */
+.tb303hw[data-front=td3mo] .hw-big .knob-value{top:calc(100% + 1px);font-size:calc(10px / var(--z))!important;line-height:calc(11px / var(--z))}
 .tb303hw .hw-below .knob-value,.tb303hw .hw-nolabel .knob-label{display:none}
 .tb303hw .hw-slide .knob-value{display:none}
 /* The Devil Fish plate reaches up to the six knobs: their values would stand on it. */
 .tb303hw[data-front=devilFish] .hw-knob .knob-value{display:none}
 .tb303hw .hw-toggle{position:relative;display:block;line-height:0;cursor:pointer}
-.tb303hw .hw-toggle .hw-name{bottom:calc(100% + 2px)}
+.tb303hw .hw-toggle .hw-name{bottom:calc(100% + 2px);white-space:pre;text-align:center}
 .tb303hw .hw-below .hw-toggle .hw-name{bottom:auto;top:calc(100% + 2px)}
 .tb303hw .hw-words{position:absolute;left:calc(100% + 1px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column}
 .tb303hw .hw-words.hw-left{left:auto;right:calc(100% + 1px);align-items:flex-end}
@@ -268,8 +273,10 @@ ${STEP} button::after{content:"";position:absolute;right:8px;bottom:5px;width:ca
 ${STEP} button[aria-pressed=true]::after{${SILVER_KEY_DOWN}}
 ${KEYS} [data-step-run]{left:5px;right:auto;bottom:4px;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle,#fff 0%,#ffd2c8 25%,rgba(244,85,79,.9) 45%,rgba(244,85,79,0) 70%);z-index:1}
 /* Modded Out: black knob caps with a red line and black keys (the red is the silver unit's own lamp red, no measured value exists). */
-.tb303hw[data-knobs=black] .db303-cap-flat{fill:#1b1b1d;stroke-opacity:.25}
-.tb303hw[data-knobs=black] .db303-cap-bevel{fill:#2c2c30}
+/* Black caps: every knob of a Modded Out case, and the small knobs of the Devil Fish plate (white line). */
+.tb303hw[data-knobs=black] .db303-cap-flat,.tb303hw[data-front=devilFish] .hw-small .db303-cap-flat{fill:#1b1b1d;stroke-opacity:.25}
+.tb303hw[data-knobs=black] .db303-cap-bevel,.tb303hw[data-front=devilFish] .hw-small .db303-cap-bevel{fill:#2c2c30}
+.tb303hw[data-front=devilFish] .hw-small .db303-cap-line{stroke:#f4f4f6}
 .tb303hw[data-knobs=black] .db303-cap-line{stroke:var(--color-accent)}
 ${ROOT}[data-knobs=black] :is(${ROW.replace(`${ROOT} `, '')} button::after,.hw-deadkey){background:linear-gradient(#3a3a3e,#17171a);box-shadow:0 0 0 1px #0b0b0d,0 1px 0 1px rgba(255,255,255,.18)}
 `;
@@ -450,9 +457,9 @@ export const TB303DevilFishPanel: React.FC<TB303DevilFishPanelProps> = memo(({ c
 
   // Controls the front has stand at their measured places; the strip keeps the rest of each section.
   const onCase = new Set<DB303PhoneControl>();
-  const placed = Object.entries(front.controls).map(([label, [x, y, kind, print = label, below]]) => {
-    const zoom = kind === 'big' ? front.big : kind === 'knob' ? front.knob : 1;
-    const at = { key: label, className: `hw-at hw-${kind}${below ? ' hw-below' : ''}${strips.has(print) ? ' hw-nolabel' : ''}`, style: { left: x * W, top: y * h, '--z': zoom } as React.CSSProperties };
+  const placed = Object.entries(front.controls).map(([label, [x, y, kind, print = label, flags = '', own]]) => {
+    const zoom = own ?? (kind === 'big' ? front.big : kind === 'knob' ? front.knob : 1);
+    const at = { key: label, className: `hw-at hw-${kind}${flags.includes('below') ? ' hw-below' : ''}${own ? ' hw-small' : ''}${flags.includes('shift') ? ' hw-shift' : ''}${strips.has(print) ? ' hw-nolabel' : ''}`, style: { left: x * W, top: y * h, '--z': zoom } as React.CSSProperties };
     if (label === 'Tempo') {
       return <div {...at}><Knob value={bpm} min={32} max={255} step={1} defaultValue={125} onChange={setBPM} label="Tempo" size="lg" formatValue={(v) => `${Math.round(v)} BPM`} /></div>;
     }
@@ -472,7 +479,7 @@ export const TB303DevilFishPanel: React.FC<TB303DevilFishPanelProps> = memo(({ c
     if (c.kind === 'select' && flat.length === c.options.length) {
       return (
         <div {...at} className={at.className + off}>
-          <Lever label={c.label} print={print} options={flat.map((o) => o.label)} index={Math.max(0, flat.findIndex((o) => o.value === c.value))} onPick={(i) => c.set(flat[i].value)} left={x > 0.9} />
+          <Lever label={c.label} print={print} options={flat.map((o) => o.label)} index={Math.max(0, flat.findIndex((o) => o.value === c.value))} onPick={(i) => c.set(flat[i].value)} left={flags.includes('left') || (x > 0.9 && !flags.includes('right'))} />
         </div>
       );
     }
