@@ -68,6 +68,7 @@ export const TR707_LAYOUT: SynthPanelLayout = {
             { type: 'knob', key: 'volume', label: 'VOLUME', color: '#f97316', min: 0, max: 1, defaultValue: 0.8, formatValue: fmtPct },
             { type: 'knob', key: 'accent', label: 'ACCENT', color: '#dc2626', min: 0, max: 1, defaultValue: 0.5, formatValue: fmtPct },
             { type: 'knob', key: 'decay', label: 'DECAY', color: '#22c55e', min: 0, max: 1, defaultValue: 0.5, formatValue: fmtPct },
+            { type: 'switch3way', key: 'sound_bank', label: 'Sound Bank', labels: ['707', 'Our 808', 'Our 909'] },
           ],
         },
       ],

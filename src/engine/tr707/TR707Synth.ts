@@ -1,6 +1,7 @@
 
 import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
 import { loadTR707ROMs } from '@engine/mame/MAMEROMLoader';
+import { TR707_SOUND_BANKS, TR707_VOICES_SIZE, loadBankVoices } from './soundBanks';
 
 /**
  * TR-707 Parameter IDs (matching C++ enum)
@@ -95,6 +96,12 @@ export class TR707Synth extends MAMEBaseSynth {
   protected readonly processorName = 'tr707-processor';
   protected override readonly bendScale = { rest: 0, perSemitone: 4096 };
 
+  /** Index into TR707_SOUND_BANKS. */
+  private _soundBank?: number;
+  /** The 707's own voice ROM: every bank is laid over it. */
+  private _voiceROM?: Uint8Array;
+  private _bankLoad?: Promise<void>;
+
   constructor() {
     super();
     this.initSynth();
@@ -105,8 +112,7 @@ export class TR707Synth extends MAMEBaseSynth {
    */
   protected async initialize(): Promise<void> {
     try {
-      // Load standard TR707 ROM (not expansion)
-      const romData = await loadTR707ROMs(false);  // false = standard ROM
+      const romData = await loadTR707ROMs();
 
       // Call parent initialize first to set up worklet
       await super.initialize();
@@ -119,6 +125,7 @@ export class TR707Synth extends MAMEBaseSynth {
 
       // Load ROMs into the synth
       this.loadCombinedROM(romData);
+      await this._bankLoad; // a song renders with its saved bank from the first note
 
       this.romLoaded = true;
       this._updateRomStatus(true);
@@ -163,6 +170,13 @@ export class TR707Synth extends MAMEBaseSynth {
    * @param data ROM data (Uint8Array)
    */
   loadROM(offset: number, data: Uint8Array): void {
+    this.postROM(offset, data);
+    if (offset !== 0 || data.length < TR707_VOICES_SIZE) return;
+    this._voiceROM = data.slice(0, TR707_VOICES_SIZE);
+    if (this._soundBank) this._bankLoad = this.applySoundBank();
+  }
+
+  private postROM(offset: number, data: Uint8Array): void {
     if (!this.workletNode || this._disposed) return;
     this.workletNode.port.postMessage({
       type: 'loadROM',
@@ -170,6 +184,28 @@ export class TR707Synth extends MAMEBaseSynth {
       data: data.buffer,
       size: data.length,
     }, [data.buffer.slice(0)]);
+  }
+
+  /** Put the voices of the chosen bank into the chip. If its file does not load, the chip keeps the sound it has. */
+  private async applySoundBank(): Promise<void> {
+    const bank = this._soundBank ?? 0;
+    const rom = this._voiceROM;
+    if (!rom) return; // loadROM applies the bank
+    try {
+      const voices = await loadBankVoices(bank, rom);
+      // A later choice or another ROM came in while the file loaded
+      if (bank === this._soundBank && rom === this._voiceROM) this.postROM(0, voices);
+    } catch (error) {
+      console.error(`[TR707] Sound bank ${TR707_SOUND_BANKS[bank].label} did not load:`, error);
+    }
+  }
+
+  /** Choose the sound bank: an index into TR707_SOUND_BANKS. */
+  setSoundBank(value: number): void {
+    const bank = Math.max(0, Math.min(TR707_SOUND_BANKS.length - 1, Math.round(value)));
+    const before = this._soundBank ?? 0;
+    this._soundBank = bank;
+    if (bank !== before) this._bankLoad = this.applySoundBank();
   }
 
   /**
@@ -252,6 +288,10 @@ export class TR707Synth extends MAMEBaseSynth {
   setParam(param: string, value: number): void {
     if (!this._isReady) {
       this._pendingCalls.push({ method: 'setParam', args: [param, value] });
+      return;
+    }
+    if (param === 'sound_bank') {
+      this.setSoundBank(value);
       return;
     }
     const paramMap: Record<string, number> = {

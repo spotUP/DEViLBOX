@@ -49,13 +49,6 @@ public/roms/
 - `tr707_crash.bin` (32KB)
 - `tr707_ride.bin` (32KB)
 
-**Expansion ROM (Optional):**
-- `tr707_expansion.zip` - HKA expansion as ZIP, OR:
-- `tr707_expansion.bin` (256KB) - [HKA TR-707 Expansion](https://hkadesign.org.uk/tr707expansion.html)
-  - Adds extra sounds beyond standard TR-707
-  - Automatically detected if present
-  - Falls back to standard ROM if not found
-
 ### SP0250 (Speech Synthesis)
 **Location:** `/public/roms/sp0250/`
 - `sp0250.zip` (MAME standard), OR:

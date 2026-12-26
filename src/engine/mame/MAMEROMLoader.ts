@@ -38,7 +38,7 @@ export interface ChipROMConfig {
 }
 
 /**
- * TR-707 ROM configuration (Standard)
+ * TR-707 ROM configuration
  */
 export const TR707_ROM_CONFIG: ChipROMConfig = {
   chipName: 'TR707',
@@ -50,29 +50,6 @@ export const TR707_ROM_CONFIG: ChipROMConfig = {
     { name: 'tr707_voices.bin', offset: 0x00000, size: 64 * 1024, required: true },
     { name: 'tr707_crash.bin', offset: 0x10000, size: 32 * 1024 },
     { name: 'tr707_ride.bin', offset: 0x18000, size: 32 * 1024 },
-  ],
-};
-
-/**
- * TR-707 Expansion ROM configuration (HKA Design)
- * https://hkadesign.org.uk/tr707expansion.html
- *
- * Adds extra sounds beyond the standard TR-707:
- * - Additional percussion
- * - More cymbal variations
- * - Extended sample library
- */
-export const TR707_EXPANSION_ROM_CONFIG: ChipROMConfig = {
-  chipName: 'TR707-Expansion',
-  basePath: '/roms/tr707',
-  zipFile: 'tr707_expansion.zip',  // HKA expansion ZIP
-  combinedFile: 'tr707_expansion.bin',  // Or combined binary
-  combinedSize: 256 * 1024,  // 256KB (expanded)
-  files: [
-    { name: 'tr707_voices.bin', offset: 0x00000, size: 64 * 1024, required: true },
-    { name: 'tr707_crash.bin', offset: 0x10000, size: 32 * 1024 },
-    { name: 'tr707_ride.bin', offset: 0x18000, size: 32 * 1024 },
-    { name: 'tr707_expansion.bin', offset: 0x20000, size: 128 * 1024 },  // Extra sounds
   ],
 };
 
@@ -502,15 +479,8 @@ export async function loadChipROMs(config: ChipROMConfig): Promise<Uint8Array | 
 
 /**
  * Helper: Load TR-707 ROMs
- * @param useExpansion - If true, attempts to load HKA expansion ROM
  */
-export async function loadTR707ROMs(useExpansion: boolean = false): Promise<Uint8Array | null> {
-  if (useExpansion) {
-    console.log('[TR707] Attempting to load expansion ROM...');
-    const expansionData = await loadChipROMs(TR707_EXPANSION_ROM_CONFIG);
-    if (expansionData) return expansionData;
-    console.warn('[TR707] Expansion ROM not found, falling back to standard ROM');
-  }
+export async function loadTR707ROMs(): Promise<Uint8Array | null> {
   return loadChipROMs(TR707_ROM_CONFIG);
 }
 

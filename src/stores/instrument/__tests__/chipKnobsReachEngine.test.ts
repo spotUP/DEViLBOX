@@ -58,7 +58,7 @@ const config = (synthType: SynthType, parameters: Record<string, unknown>) =>
 
 beforeEach(() => { sent.length = 0; invalidated.length = 0; });
 
-const PANELS = [['MAMETR707', 13], ['CZ101', 10], ['D50', 321]] as const;
+const PANELS = [['MAMETR707', 14], ['CZ101', 10], ['D50', 321]] as const;
 
 describe.each(PANELS)('%s panel', (synthType, count) => {
   it(`has the ${count} knobs this test covers`, () => {
@@ -100,7 +100,8 @@ describe('saved knobs after a load', () => {
     const synth = Object.assign(Object.create(TR707Synth.prototype) as object, { _pendingCalls: [], _isReady: false, _disposed: false }) as unknown as {
       setParam(k: string, v: number): void; initialize(): Promise<void>;
     };
-    const keys = keysOf('MAMETR707');
+    // Sound Bank is ROM data, not a chip parameter: tr707SoundBanks.test.ts
+    const keys = keysOf('MAMETR707').filter((key) => key !== 'sound_bank');
     keys.forEach((key, i) => synth.setParam(key, 0.01 * (i + 1)));
     await synth.initialize();
     base.mockRestore();

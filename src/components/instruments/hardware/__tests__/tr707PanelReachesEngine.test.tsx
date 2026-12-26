@@ -25,7 +25,8 @@ import { useFT2ToolbarActions } from '@stores/useFT2ToolbarActions';
 import type { InstrumentConfig } from '@typedefs/instrument';
 
 type Message = { type: string; paramId: number; value: number };
-const PARAMETERS = CHIP_SYNTH_DEFS.MAMETR707.parameters;
+// Sound Bank has no switch on the drawn panel yet (ledger TR707-EXPANSION); take the filter out when it is drawn.
+const PARAMETERS = CHIP_SYNTH_DEFS.MAMETR707.parameters.filter((p) => p.key !== 'sound_bank');
 const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
 
 /** The panel as the editor mounts it: a change goes to the engine and into the stored parameters, which come back as props. */

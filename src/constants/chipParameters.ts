@@ -804,6 +804,9 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       { key: 'ride', label: 'Ride', group: 'Levels', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
       { key: 'accent', label: 'Accent', group: 'Master', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
       { key: 'decay', label: 'Decay', group: 'Master', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
+      { key: 'sound_bank', label: 'Sound Bank', group: 'Master', type: 'select', min: 0, max: 2, default: 0, formatValue: 'int', options: [
+        { value: 0, label: 'TR-707' }, { value: 1, label: 'Our TR-808' }, { value: 2, label: 'Our TR-909' },
+      ]},
     ],
   },
 
