@@ -140,7 +140,8 @@ export const realKnob = ({ skirt = false, cap, pointer = '#f4f3ee' }: RealKnobSt
  */
 export const RealKey: React.FC<{
   x: number; y: number; width: number; height: number; color?: string; material?: 'plastic' | 'rubber'; well?: string;
-  lamp?: string; lit?: boolean;
+  /** 'half': a weaker glow, for the second strength of a step. */
+  lamp?: string; lit?: boolean | 'half';
 }> = ({ x, y, width, height, color = '#e4dfd0', material = 'plastic', well = '#4f4e4a', lamp, lit = false }) => {
   const rubber = material === 'rubber';
   const rx = rubber ? 5 : 2;
@@ -158,15 +159,23 @@ export const RealKey: React.FC<{
       {lamp && (
         <>
           <rect x={x + width * 0.3} y={y + 6} width={width * 0.4} height={8} rx={1} fill="#1a0706" />
-          {lit && <rect x={x + width * 0.3 - 4} y={y + 2} width={width * 0.4 + 8} height={16} rx={5} fill={lamp} opacity={0.3} />}
-          <rect x={x + width * 0.3 + 1} y={y + 7} width={width * 0.4 - 2} height={6} rx={0.5} fill={lamp} opacity={lit ? 1 : 0.28} />
-          {lit && <rect x={x + width * 0.3 + 3} y={y + 8.5} width={width * 0.4 - 6} height={2.5} rx={1} fill="#fff" opacity={0.75} />}
+          {lit === true && <rect x={x + width * 0.3 - 4} y={y + 2} width={width * 0.4 + 8} height={16} rx={5} fill={lamp} opacity={0.3} />}
+          <rect x={x + width * 0.3 + 1} y={y + 7} width={width * 0.4 - 2} height={6} rx={0.5} fill={lamp} opacity={lit === 'half' ? 0.62 : lit ? 1 : 0.28} />
+          {lit === true && <rect x={x + width * 0.3 + 3} y={y + 8.5} width={width * 0.4 - 6} height={2.5} rx={1} fill="#fff" opacity={0.75} />}
         </>
       )}
       <rect x={x} y={y} width={width} height={height} rx={rx} fill="#000" className="opacity-0 group-active:opacity-25" />
     </g>
   );
 };
+
+/** A printed note sign: head and stem, for the step guides of the drum machines. */
+export const RealNote: React.FC<{ x: number; y: number }> = ({ x, y }) => (
+  <g data-note-sign aria-hidden="true">
+    <ellipse cx={x} cy={y + 9} rx={2.6} ry={1.9} fill="#f3f1ec" />
+    <line x1={x + 2.3} y1={y + 9} x2={x + 2.3} y2={y + 2} stroke="#f3f1ec" />
+  </g>
+);
 
 /** A round panel lamp in its bezel. Lit: a white core, the colour around it and a halo on the panel. */
 export const RealLamp: React.FC<{ cx: number; cy: number; r?: number; color?: string; lit: boolean }> = ({ cx, cy, r = 4.5, color = '#ff3b2f', lit }) => (

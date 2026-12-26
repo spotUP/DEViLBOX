@@ -5,7 +5,9 @@
  * voice it plays, its lamp in the cap. Not a copy of the maker's artwork, and nothing taken from the ReBirth port.
  * Between voices and keys the machine's middle band (owner 2026-12-26: "Draw it and wire it"): Start and
  * Stop / Continue are the app's Play Song, the display and the Tempo knob are the song tempo, Volume is the
- * instrument's volume. What the engine has no counterpart for (mode keys, Total Accent) is print, not a control.
+ * instrument's volume. What the engine has no counterpart for (track modes, Total Accent) is print, not a control.
+ * Pattern Write turns the sixteen keys into the steps of the current pattern for one voice, Pattern Play turns them back
+ * into drum pads; Instrument Select takes the next key as the voice (usePanelSteps.ts: the pattern is the only sequence).
  * Every knob is a control of TR909_LAYOUT (range and default have one source) and is stored at
  * instrument.tr909.<drum>.<param>, the block the engine reads on each hit.
  * Inventory: thoughts/shared/research/tr909-parameter-audit-2026-12-26.md.
@@ -13,18 +15,22 @@
  * The panel edits the instrument through the store, not through `parameters`: the editor, the pop-out window and
  * the tracker all hand a drawn panel instrument.parameters, and the 909 keeps its knobs in instrument.tr909.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as Tone from 'tone';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useTransportStore } from '@stores/useTransportStore';
 import { useFT2ToolbarActions } from '@stores/useFT2ToolbarActions';
 import { playSong, stopPlayback } from '@engine/keyboard/commands/transport';
 import { getToneEngine } from '@engine/ToneEngine';
-import { TR909_KIT } from '@engine/drumNoteMap';
+import { notify } from '@stores/useNotificationStore';
+import { TR909_KIT, resolveTR909Note } from '@engine/drumNoteMap';
+import { resolveTR909Type } from '@engine/tr909/createTR909Instrument';
+import { midiToNoteValue, noteValueToMidi } from '@/lib/tracker/noteValue';
 import type { TR909DrumType, TR909KitConfig } from '@engine/tr909/TR909Synth';
 import { TR909_LAYOUT } from '@/constants/synthLayouts/tr909';
 import { MODULE_PANEL_HOST, ModulePanel, PanelLabel, PANEL_INK, PANEL_TEXT } from './eurorack/ModulePanel';
-import { RealDefs, RealSurface, RealSeam, RealKey, RealGlass, RealPrintBar, realKnob } from './realParts';
+import { RealDefs, RealSurface, RealSeam, RealKey, RealGlass, RealNote, RealPrintBar, realKnob } from './realParts';
+import { STEPS, stepName, usePanelSteps, useStepPlayhead } from './usePanelSteps';
 import { EurorackKnob } from './eurorack/EurorackKnob';
 
 interface TR909HardwareProps {
@@ -85,6 +91,9 @@ const KNOB_DEFS = new Map(
     .flatMap((c) => (c.type === 'knob' ? [[c.key, c] as const] : [])),
 );
 
+/** The voice names of the step keys. */
+const VOICE_NAMES = new Map(TR909_SECTIONS.flatMap((s) => s.keys.map(([drum, , name]) => [drum, name.replace(/^Play | soft$/g, '')] as const)));
+
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 /** The note that plays `drum` in kit mode (drumNoteMap: one drum per note name, octave 4 = untransposed). */
 const noteOf = (drum: TR909DrumType): string => `${NOTE_NAMES[TR909_KIT.indexOf(drum)]}4`;
@@ -122,11 +131,14 @@ const VOLUME_MIN = -60;
 const BAND_PARTS = [[0, 4], [4, 4], [8, 6], [14, 2]] as const;
 /** Keys and knobs of the machine with no counterpart in the engine: printed, not controls. */
 // eslint-disable-next-line react-refresh/only-export-components
-export const TR909_LEGENDS = ['Track Play', 'Track Write', 'Pattern Play', 'Pattern Write', 'Tempo Mode', 'Shuffle / Flam', 'Last Step', 'Scale', 'Total Accent'];
+export const TR909_LEGENDS = ['Track Play', 'Track Write', 'Tempo Mode', 'Shuffle / Flam', 'Last Step', 'Scale', 'Total Accent'];
+/** The band's third part holds five mode keys over four columns of legends. */
+const MODE_STEP = (6 * COL_STEP) / 5;
+const LEGEND_STEP = (6 * COL_STEP) / 4;
 const unit = (n: number): number => Math.max(0, Math.min(1, n));
 
 /** A pressable cream key with its focus ring. */
-const PanelKey: React.FC<{ cx: number; y: number; width: number; height: number; name: string; onPress: () => void; lit?: boolean; pressed?: boolean }> = ({ cx, y, width, height, name, onPress, lit, pressed }) => (
+const PanelKey: React.FC<{ cx: number; y: number; width: number; height: number; name: string; onPress: () => void; lit?: boolean | 'half'; pressed?: boolean }> = ({ cx, y, width, height, name, onPress, lit, pressed }) => (
   <g
     role="button" tabIndex={0} aria-label={name} aria-pressed={pressed}
     onPointerDown={onPress}
@@ -148,7 +160,8 @@ const toggleSong = () => {
 };
 
 export const TR909Hardware: React.FC<TR909HardwareProps> = ({ instrumentId }) => {
-  const kit: TR909KitConfig = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.tr909) ?? {};
+  const instrument = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId));
+  const kit: TR909KitConfig = instrument?.tr909 ?? {};
   // The key pressed last keeps its lamp, as the instrument-select lamp of the machine does.
   const [lastKey, setLastKey] = useState(-1);
   const isPlaying = useTransportStore((s) => s.isPlaying);
@@ -177,8 +190,40 @@ export const TR909Hardware: React.FC<TR909HardwareProps> = ({ instrumentId }) =>
     });
   };
 
+  // Step mode: the sixteen keys are the rows of the current pattern for one voice.
+  const [stepMode, setStepMode] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<TR909DrumType>('kick');
+  // An instrument in pitch mode is one drum: every note plays it, the note sets its tuning (createTR909Instrument.ts).
+  const pitched = !!instrument?.parameters?.tr909Type || instrument?.drumMachine?.noteMode === 'pitch';
+  const voice = pitched && instrument ? resolveTR909Type(instrument) : picked;
+  const matches = useCallback((note: number): boolean => {
+    const midi = noteValueToMidi(note);
+    return midi !== null && resolveTR909Note(midi, pitched ? 'pitch' : 'kit', voice).drumType === voice;
+  }, [pitched, voice]);
+  const { steps, press, page, pageCount, setPage } = usePanelSteps(
+    instrumentId, { note: midiToNoteValue(60 + (pitched ? 0 : TR909_KIT.indexOf(voice))), matches }, 'soft');
+  const panelRef = useRef<HTMLDivElement>(null);
+  useStepPlayhead(panelRef, page, stepMode);
+  const writing = stepMode && !picking;
+  const pressKey = (key: number, drum: TR909DrumType, velocity: number) => {
+    if (writing) { press(key); return; }
+    if (picking) { setPicked(drum); setPicking(false); }
+    play(key, drum, velocity);
+  };
+  const modeKeys: { name: string; print: string; onPress: () => void; on: boolean }[] = [
+    { name: 'Pattern Play', print: 'Pattern\nPlay', on: !stepMode, onPress: () => { setStepMode(false); setPicking(false); } },
+    { name: 'Pattern Write', print: 'Pattern\nWrite', on: stepMode, onPress: () => setStepMode(true) },
+    { name: 'Instrument Select', print: 'Instrument\nSelect', on: picking, onPress: () => {
+      if (pitched) notify.info(`This instrument plays one drum: ${VOICE_NAMES.get(voice)}.`);
+      else setPicking(!picking);
+    } },
+    { name: 'Page Back', print: 'Page\nBack', on: false, onPress: () => setPage(page - 1) },
+    { name: 'Page Forward', print: 'Page\nForward', on: false, onPress: () => setPage(page + 1) },
+  ];
+
   return (
-    <div className={`${MODULE_PANEL_HOST} w-full p-2`}>
+    <div ref={panelRef} className={`${MODULE_PANEL_HOST} w-full p-2`}>
       <ModulePanel width={WIDTH} height={HEIGHT} title="TR-909" bare fill>
         <RealDefs />
         {/* Case: grey end cheeks, the painted top between them */}
@@ -220,8 +265,17 @@ export const TR909Hardware: React.FC<TR909HardwareProps> = ({ instrumentId }) =>
         />
         <PanelLabel x={colX(6.5)} y={BAND_Y + 98} text="Tempo" size="section" />
 
+        {modeKeys.map(({ name, print, on, onPress }, i) => {
+          const cx = colX(8) - COL_STEP / 2 + (i + 0.5) * MODE_STEP;
+          return (
+            <g key={name}>
+              <PanelLabel x={cx} y={BAND_Y + 13} text={print} />
+              <PanelKey cx={cx} y={BAND_Y + 31} width={56} height={22} name={name} lit={i < 3 ? on : undefined} pressed={i < 3 ? on : undefined} onPress={onPress} />
+            </g>
+          );
+        })}
         {TR909_LEGENDS.map((legend, i) => (
-          <RealPrintBar key={legend} x={colX(8 + 2 * (i % 3)) - COL_STEP / 2 + 5} y={BAND_Y + 16 + Math.floor(i / 3) * 28} width={2 * COL_STEP - 10} height={18}
+          <RealPrintBar key={legend} x={colX(8) - COL_STEP / 2 + 4 + (i % 4) * LEGEND_STEP} y={BAND_Y + 62 + Math.floor(i / 4) * 22} width={LEGEND_STEP - 8} height={18}
             color={BAR} ink={ORANGE} text={legend} size={PANEL_TEXT.label} />
         ))}
 
@@ -240,9 +294,18 @@ export const TR909Hardware: React.FC<TR909HardwareProps> = ({ instrumentId }) =>
               <rect key={quarter} x={FIELD_X + quarter * 4 * COL_STEP + 1} y={GUIDE_Y + row * 13} width={4 * COL_STEP - 2} height={10} fill={BAR} />
             ))}
             {Array.from({ length: 16 / every }, (_, i) => (
-              <rect key={i} x={colX(i * every) - 0.75} y={GUIDE_Y + row * 13 + 2} width={1.5} height={6} fill="#f3f1ec" />
+              <RealNote key={i} x={colX(i * every)} y={GUIDE_Y + row * 13 - 1} />
             ))}
           </g>
+        ))}
+        {stepMode && (
+          <g>
+            <PanelLabel x={(CHEEK + FIELD_X) / 2} y={GUIDE_Y + 20} text="Page" />
+            <PanelLabel x={(CHEEK + FIELD_X) / 2} y={GUIDE_Y + 36} text={`${page + 1} / ${pageCount}`} size="section" />
+          </g>
+        )}
+        {Array.from({ length: STEPS }, (_, i) => (
+          <rect key={i} data-step-run={i} x={colX(i) - KEY_W / 2} y={KEY_Y + KEY_H + 4} width={KEY_W} height={4} rx={1} fill={LAMP} style={{ opacity: 0 }} aria-hidden="true" />
         ))}
 
         {TR909_SECTIONS.map((section) => {
@@ -280,18 +343,23 @@ export const TR909Hardware: React.FC<TR909HardwareProps> = ({ instrumentId }) =>
               {section.keys.map(([drum, velocity, name, print], i) => {
                 const key = section.col + i;
                 const cx = colX(key);
-                const press = () => play(key, drum, velocity);
+                const step = steps[key];
+                const chosen = stepMode && drum === voice;
                 return (
                   <g key={name}>
-                    <PanelLabel x={cx} y={KEY_Y - 8} text={String(key + 1)} />
-                    <PanelKey cx={cx} y={KEY_Y} width={KEY_W} height={KEY_H} name={name} onPress={press} lit={lastKey === key} />
-                    <RealPrintBar x={cx - COL_STEP / 2 + 2} y={KEY_Y + KEY_H + 10} width={COL_STEP - 4} height={16} color={BAR} ink="#f3f1ec"
+                    <PanelLabel x={cx} y={KEY_Y - 8} text={String((writing ? page * STEPS : 0) + key + 1)} />
+                    <PanelKey cx={cx} y={KEY_Y} width={KEY_W} height={KEY_H} 
+                      name={writing ? stepName(page * STEPS + key, VOICE_NAMES.get(voice) ?? voice, step, 'soft') : name}
+                      onPress={() => pressKey(key, drum, velocity)}
+                      lit={writing ? (step === 'second' ? 'half' : step === 'on') : lastKey === key} />
+                    <RealPrintBar x={cx - COL_STEP / 2 + 2} y={KEY_Y + KEY_H + 10} width={COL_STEP - 4} height={16} color={BAR} ink={chosen ? ORANGE : '#f3f1ec'}
                       text={print} size={PANEL_TEXT.label} />
                   </g>
                 );
               })}
               {/* The voice under its keys, in a printed frame */}
-              <rect x={left + 2.5} y={KEY_Y + KEY_H + 31.5} width={span * COL_STEP - 5} height={18} rx={3} fill="none" stroke={BAR} />
+              <rect x={left + 2.5} y={KEY_Y + KEY_H + 31.5} width={span * COL_STEP - 5} height={18} rx={3} fill="none" stroke={BAR}
+                strokeWidth={stepMode && section.keys.some(([drum]) => drum === voice) ? 3 : 1} />
               <PanelLabel x={middle} y={KEY_Y + KEY_H + 44.5} text={section.title} />
             </g>
           );

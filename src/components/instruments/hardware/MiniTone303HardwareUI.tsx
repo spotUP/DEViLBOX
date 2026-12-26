@@ -13,6 +13,7 @@ import { CurveCanvas } from '../curves/CurveCanvas';
 import { miniTone303Plots } from '../curves/miniTone303Curves';
 import { MINITONE303_SECTIONS } from '../controls/miniTone303Sections';
 import { miniTone303PresetIndex, miniTone303ValueText } from '../controls/MiniTone303Controls';
+import { WithAcidSteps } from './AcidStepRow';
 import { FM1Panel, type FM1Button, type FM1Knob } from './FM1Panel';
 
 const HUES = ['cyan', 'violet'] as const;
@@ -59,15 +60,17 @@ export const MiniTone303HardwareUI: React.FC<{ instrumentId?: number }> = ({ ins
   });
 
   return (
-    <FM1Panel
-      overlay={<SilverStickers surface="minitone303-hardware" />}
-      wordmark={['MINI-TONE', 'TB-303', 'by Stephane Schmitz']}
-      patchName={MINITONE303_PRESETS[preset]?.name ?? 'Edited'}
-      pages={pages}
-      presets={presetKnob}
-      algorithm={knob('wave')}
-      instrumentId={instrumentId}
-    />
+    <WithAcidSteps instrumentId={instrumentId}>
+      <FM1Panel
+        overlay={<SilverStickers surface="minitone303-hardware" />}
+        wordmark={['MINI-TONE', 'TB-303', 'by Stephane Schmitz']}
+        patchName={MINITONE303_PRESETS[preset]?.name ?? 'Edited'}
+        pages={pages}
+        presets={presetKnob}
+        algorithm={knob('wave')}
+        instrumentId={instrumentId}
+      />
+    </WithAcidSteps>
   );
 };
 

@@ -14,7 +14,7 @@ import { resolveTR909Note } from '../drumNoteMap';
 /**
  * Map DrumType + optional tr909Type override → TR909DrumType
  */
-function resolveTR909Type(config: InstrumentConfig): TR909DrumType {
+export function resolveTR909Type(config: InstrumentConfig): TR909DrumType {
   const explicit = config.parameters?.tr909Type as TR909DrumType | undefined;
   if (explicit) return explicit;
 

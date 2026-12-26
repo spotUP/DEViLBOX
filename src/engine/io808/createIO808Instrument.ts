@@ -12,13 +12,24 @@ import {
   IO808_ALTERNATE, IO808_DEFAULT_LEVEL, IO808_DEFAULT_MASTER, IO808_DEFAULT_SELECTOR, io808Column,
 } from './io808Columns';
 
+/** The drum a note plays and the panel column that owns it. */
+export function io808Hit(note: string | number, noteMode: 'kit' | 'pitch', fallback: IO808DrumType) {
+  const { drumType, pitchMultiplier } = resolveIO808Note(note, noteMode, fallback);
+  let column = io808Column(drumType);
+  // The kit has one tom note per octave: lower octaves are the LOW column, higher ones the HI column.
+  if (noteMode === 'kit' && column === 'mid_tom' && pitchMultiplier !== 1) {
+    column = pitchMultiplier < 1 ? 'low_tom' : 'hi_tom';
+  }
+  return { drumType, pitchMultiplier, column };
+}
+
 /** Extra gain of an accented hit with ACCENT level at 100 (same boost as ToneEngine.ACCENT_BOOST). */
 const ACCENT_RANGE = 0.35;
 
 /**
  * Map DrumType + optional io808Type override → IO808DrumType
  */
-function resolveIO808Type(config: InstrumentConfig): IO808DrumType {
+export function resolveIO808Type(config: InstrumentConfig): IO808DrumType {
   // Explicit io808Type in parameters takes priority
   const explicit = config.parameters?.io808Type as IO808DrumType | undefined;
   if (explicit) return explicit;
@@ -136,15 +147,10 @@ export function createIO808Instrument(config: InstrumentConfig): Tone.ToneAudioN
   applyParameters(config.parameters);
 
   const triggerDrum = (note: string, time: number, velocity: number, accent = false) => {
-    const resolved = resolveIO808Note(note, noteMode, defaultDrumType);
-    const { pitchMultiplier } = resolved;
+    const resolved = io808Hit(note, noteMode, defaultDrumType);
+    const { pitchMultiplier, column } = resolved;
     let { drumType } = resolved;
 
-    let column = io808Column(drumType);
-    // The kit has one tom note per octave: lower octaves are the LOW column, higher ones the HI column.
-    if (noteMode === 'kit' && column === 'mid_tom' && pitchMultiplier !== 1) {
-      column = pitchMultiplier < 1 ? 'low_tom' : 'hi_tom';
-    }
     if (column && (knob(`${column}_selector`) ?? IO808_DEFAULT_SELECTOR) === 0) {
       drumType = IO808_ALTERNATE[drumType] ?? drumType;
     }

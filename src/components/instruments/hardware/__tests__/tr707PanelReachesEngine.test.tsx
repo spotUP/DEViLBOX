@@ -77,8 +77,8 @@ describe('TR-707 drawn panel', () => {
     const { getAllByRole } = panel();
     expect([...TR707_SLIDERS.map(([key]) => key), 'decay'].sort()).toEqual(PARAMETERS.map((p) => p.key).sort());
     expect(getAllByRole('slider').length).toBe(13);
-    // Sixteen voice keys and Start / Stop; the rest of the machine's keys are print.
-    expect(getAllByRole('button').length).toBe(17);
+    // Sixteen voice keys, Start / Stop, Edit, Voice, Back and Forward; the rest of the machine's keys are print.
+    expect(getAllByRole('button').length).toBe(21);
     expect(hasBuiltInInput('MAMETR707')).toBe(true);
   });
 

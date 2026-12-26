@@ -12,13 +12,20 @@
  *   components/light, components/stepButton
  *   components/masterVolumeKnob
  *   layouts/instrumentColumn, layouts/topRightSection, layouts/app
+ *
+ * Ours: the sixteen step buttons are the rows of the current pattern for one drum (usePanelSteps.ts). A drum's label
+ * chooses it; off, on and accented follow each other; Back and Forward turn the page of a longer pattern.
  */
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { useKnobImperative } from '@components/controls/useKnobImperative';
 import {
   IO808_DEFAULT_LEVEL, IO808_DEFAULT_MASTER, IO808_DEFAULT_SELECTOR, io808Column,
 } from '@engine/io808/io808Columns';
+import { io808Hit, resolveIO808Type } from '@engine/io808/createIO808Instrument';
+import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { midiToNoteValue, noteValueToMidi } from '@/lib/tracker/noteValue';
+import { stepName, usePanelSteps, useStepPlayhead, type StepState } from './usePanelSteps';
 
 // ============================================================================
 // theme/variables.js - exact values
@@ -98,7 +105,16 @@ const ring = (size: number): React.CSSProperties => ({
 interface TR808HardwareProps {
   parameters: Record<string, number>;
   onParamChange: (key: string, value: number) => void;
+  instrumentId?: number;
 }
+
+/** What makes a drawn part a key: its name, the mouse and the keyboard. */
+const keyProps = (name: string, onPress: () => void, pressed?: boolean) => ({
+  role: 'button', tabIndex: 0, 'aria-label': name, 'aria-pressed': pressed, title: name,
+  onClick: onPress,
+  onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPress(); } },
+  className: 'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary',
+});
 
 // ============================================================================
 // components/light/index.js - exact port
@@ -443,6 +459,9 @@ const DrumSwitch: React.FC<{
 // ============================================================================
 // components/instrumentLabel/index.js - exact port
 // ============================================================================
+/** A label's words without the marks of its big letters: "Bass Drum". */
+const labelText = (label: string[]): string => label.join('').replace(/\*/g, '').toLowerCase().replace(/(^| )[a-z]/g, (c) => c.toUpperCase());
+
 const baseLabelStyle: React.CSSProperties = {
   fontFamily: panelFontFamily,
   whiteSpace: 'pre',
@@ -451,7 +470,7 @@ const baseLabelStyle: React.CSSProperties = {
   ...unselectableText,
 };
 
-const InstrumentLabel: React.FC<{ label: string[] }> = ({ label }) => {
+const InstrumentLabel: React.FC<{ label: string[]; selected?: boolean; onSelect?: () => void }> = ({ label, selected = false, onSelect }) => {
   const formattedLabel = label.map((section, index) => {
     let style: React.CSSProperties;
     let value: string;
@@ -468,19 +487,23 @@ const InstrumentLabel: React.FC<{ label: string[] }> = ({ label }) => {
   });
 
   return (
-    <div style={{
-      width: '100%',
-      height: 36,
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: drumLabel,
-      borderRadius: 4,
-    }}>
+    <div
+      {...(onSelect && keyProps(`Steps of ${labelText(label)}`, onSelect, selected))}
+      style={{
+        width: '100%',
+        height: 36,
+        display: 'flex',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: selected ? buttonOrange : drumLabel,
+        borderRadius: 4,
+        cursor: onSelect ? 'pointer' : 'default',
+      }}
+    >
       <div style={{
         alignItems: 'baseline',
-        cursor: 'default',
+        cursor: 'inherit',
         display: 'flex',
         flexDirection: 'row',
         wordSpacing: '-0.1em',
@@ -556,14 +579,17 @@ const InstrumentColumn: React.FC<{
   height: number;
   parameters: Record<string, number>;
   onParamChange: (key: string, value: number) => void;
-}> = ({ config, width, height, parameters, onParamChange }) => {
+  selected: boolean;
+  /** Missing on the accent column: it is no drum. */
+  onSelect?: () => void;
+}> = ({ config, width, height, parameters, onParamChange, selected, onSelect }) => {
   const { type, labels, switchConfig, controls } = config;
   const DRUM_KNOB_SIZE = Math.ceil(width * 0.72);
 
   // Create label section
   const labelComponents: React.ReactNode[] = [];
   labelComponents.push(
-    <InstrumentLabel key={`${type}-label-0`} label={labels[0]} />
+    <InstrumentLabel key={`${type}-label-0`} label={labels[0]} selected={selected} onSelect={onSelect} />
   );
   if (labels.length === 2) {
     if (switchConfig != null) {
@@ -576,7 +602,7 @@ const InstrumentColumn: React.FC<{
       );
     }
     labelComponents.push(
-      <InstrumentLabel key={`${type}-label-1`} label={labels[1]} />
+      <InstrumentLabel key={`${type}-label-1`} label={labels[1]} selected={selected} onSelect={onSelect} />
     );
   }
 
@@ -823,14 +849,18 @@ const MasterVolumeKnob: React.FC<{
 // ============================================================================
 const StepButton: React.FC<{
   color: string;
-  active: boolean;
-  onClick: () => void;
+  name: string;
+  state: StepState;
+  index: number;
+  onPress: () => void;
   width?: number;
   height?: number;
-}> = ({ color, active, onClick, width = 50, height = 80 }) => {
+}> = ({ color, name, state, index, onPress, width = 50, height = 80 }) => {
   return (
     <div
+      {...keyProps(name, onPress, state === 'on' || state === 'second')}
       style={{
+        position: 'relative',
         borderRadius: 4,
         display: 'flex',
         flexDirection: 'column',
@@ -841,9 +871,10 @@ const StepButton: React.FC<{
         height,
         cursor: 'pointer',
       }}
-      onClick={onClick}
     >
-      <Light active={active} />
+      <Light active={state === 'on' || state === 'second'} />
+      {state === 'second' && <div style={{ ...baseLabelStyle, fontSize: 10, marginTop: 6 }}>ACCENT</div>}
+      <div data-step-run={index} aria-hidden="true" style={{ position: 'absolute', left: 4, right: 4, bottom: 4, height: 5, borderRadius: 1, backgroundColor: darkGrey, opacity: 0 }} />
     </div>
   );
 };
@@ -926,6 +957,9 @@ const instrumentConfig: InstrumentConfig[] = [
   },
 ];
 
+/** Where a drum's kit note is looked for: octave 4 first, then the octaves of the low and the high tom. */
+const KIT_NOTES = [60, 48, 72].flatMap((c) => Array.from({ length: 12 }, (_, i) => c + i));
+
 // Step button colors: 4 red, 4 orange, 4 yellow, 4 white (io-808 pattern)
 const STEP_COLORS = [
   red, red, red, red,
@@ -941,24 +975,32 @@ const STEP_COLORS = [
 export const TR808Hardware: React.FC<TR808HardwareProps> = ({
   parameters,
   onParamChange,
+  instrumentId,
 }) => {
-  const [stepPattern, setStepPattern] = React.useState<boolean[]>(
-    new Array(16).fill(false)
-  );
-
-  const toggleStep = useCallback((index: number) => {
-    setStepPattern(prev => {
-      const next = [...prev];
-      next[index] = !next[index];
-      return next;
-    });
-  }, []);
-
   // An instrument set to one drum shows only that drum's column
   const ownColumn = parameters.io808Type ? io808Column(String(parameters.io808Type)) : undefined;
   const columns = ownColumn
     ? instrumentConfig.filter(({ type }) => type === 'accent' || type === ownColumn)
     : instrumentConfig;
+
+  const instrument = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId));
+  const [picked, setPicked] = React.useState('kick');
+  // An instrument in pitch mode is one drum: every note plays it, the note sets its tuning.
+  const pitched = !!ownColumn || instrument?.drumMachine?.noteMode === 'pitch';
+  const fallback = instrument ? resolveIO808Type(instrument) : 'kick';
+  const drum = pitched ? ownColumn ?? io808Column(fallback) ?? 'kick' : picked;
+  const matches = useCallback((note: number): boolean => {
+    const midi = noteValueToMidi(note);
+    return midi !== null && (pitched || io808Hit(midi, 'kit', fallback).column === drum);
+  }, [pitched, fallback, drum]);
+  const midi = pitched ? 60 : KIT_NOTES.find((n) => io808Hit(n, 'kit', fallback).column === drum) ?? 60;
+  const { steps, press, page, pageCount, setPage } = usePanelSteps(instrumentId, { note: midiToNoteValue(midi), matches }, 'accent');
+  const drumConfig = instrumentConfig.find(({ type }) => type === drum);
+  // The upper label is the drum while the column's switch is up (congas, claves, maracas).
+  const upper = !!drumConfig?.switchConfig && (parameters[drumConfig.switchConfig.param] ?? IO808_DEFAULT_SELECTOR) === 0;
+  const drumName = drumConfig ? labelText(drumConfig.labels[upper ? 0 : drumConfig.labels.length - 1]) : drum;
+  const panelRef = useRef<HTMLDivElement>(null);
+  useStepPlayhead(panelRef, page);
 
   // Layout constants - derived from io-808's layouts/app/index.js
   // We scale to fit the panel but keep proportions
@@ -976,7 +1018,7 @@ export const TR808Hardware: React.FC<TR808HardwareProps> = ({
   const STEP_BUTTON_H = 80;
 
   return (
-    <div style={{
+    <div ref={panelRef} style={{
       width: '100%',
       backgroundColor: darkGrey,
       overflow: 'hidden',
@@ -1037,6 +1079,8 @@ export const TR808Hardware: React.FC<TR808HardwareProps> = ({
                   height={instrumentsHeight}
                   parameters={parameters}
                   onParamChange={onParamChange}
+                  selected={config.type === drum}
+                  onSelect={config.type === 'accent' || pitched ? undefined : () => setPicked(config.type)}
                 />
               </div>
             );
@@ -1062,8 +1106,20 @@ export const TR808Hardware: React.FC<TR808HardwareProps> = ({
             display: 'flex',
             flex: 1,
             alignItems: 'center',
-            justifyContent: 'center',
+            justifyContent: 'space-evenly',
           }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+              <div style={labelGreyNormal}>{drumName}</div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                {([['Back', page - 1], ['Forward', page + 1]] as const).map(([word, next]) => (
+                  <div key={word} {...keyProps(`Page ${word}`, () => setPage(next))}
+                    style={{ ...baseLabelStyle, fontSize: 11, width: 64, height: 32, borderRadius: 4, backgroundColor: offWhite, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+                    {word}
+                  </div>
+                ))}
+              </div>
+              <div style={labelGreySmall}>{`Page ${page + 1} / ${pageCount}`}</div>
+            </div>
             <MasterVolumeKnob
               value={parameters.master_volume ?? IO808_DEFAULT_MASTER}
               onChange={(v) => onParamChange('master_volume', v)}
@@ -1108,7 +1164,7 @@ export const TR808Hardware: React.FC<TR808HardwareProps> = ({
               width: STEP_BUTTON_W,
               textAlign: 'center',
             }}>
-              {i + 1}
+              {page * STEP_COLORS.length + i + 1}
             </div>
           ))}
         </div>
@@ -1125,8 +1181,10 @@ export const TR808Hardware: React.FC<TR808HardwareProps> = ({
             <StepButton
               key={i}
               color={color}
-              active={stepPattern[i]}
-              onClick={() => toggleStep(i)}
+              index={i}
+              name={stepName(page * STEP_COLORS.length + i, drumName, steps[i], 'accent')}
+              state={steps[i]}
+              onPress={() => press(i)}
               width={STEP_BUTTON_W}
               height={STEP_BUTTON_H}
             />

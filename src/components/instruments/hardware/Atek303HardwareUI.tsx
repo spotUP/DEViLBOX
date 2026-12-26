@@ -13,6 +13,7 @@ import { CurveCanvas } from '../curves/CurveCanvas';
 import { atek303Plots } from '../curves/atek303Curves';
 import { ATEK303_SECTIONS } from '../controls/atek303Sections';
 import { atek303PresetIndex, atek303ValueText } from '../controls/Atek303Controls';
+import { WithAcidSteps } from './AcidStepRow';
 import { FM1Panel, type FM1Button, type FM1Knob } from './FM1Panel';
 
 const HUES = ['cyan', 'violet'] as const;
@@ -62,15 +63,17 @@ export const Atek303HardwareUI: React.FC<{ instrumentId?: number }> = ({ instrum
   });
 
   return (
-    <FM1Panel
-      overlay={<SilverStickers surface="atek303-hardware" />}
-      wordmark={['ATEK303', 'ACID VOICE', 'by Javier (Animatek)']}
-      patchName={ATEK303_PRESETS[preset]?.name ?? 'Edited'}
-      pages={pages}
-      presets={presetKnob}
-      algorithm={knob('wave')}
-      instrumentId={instrumentId}
-    />
+    <WithAcidSteps instrumentId={instrumentId}>
+      <FM1Panel
+        overlay={<SilverStickers surface="atek303-hardware" />}
+        wordmark={['ATEK303', 'ACID VOICE', 'by Javier (Animatek)']}
+        patchName={ATEK303_PRESETS[preset]?.name ?? 'Edited'}
+        pages={pages}
+        presets={presetKnob}
+        algorithm={knob('wave')}
+        instrumentId={instrumentId}
+      />
+    </WithAcidSteps>
   );
 };
 

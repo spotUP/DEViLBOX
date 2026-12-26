@@ -7,10 +7,12 @@
  *
  * Every parameter of the engine (CHIP_SYNTH_DEFS.MAMETR707: range and default have one source) has its control:
  * twelve sliders and the Decay knob. The sixteen keys play their voices, Start / Stop is the app's Play Song, the
- * display shows the song tempo and the key struck last. What the engine has no counterpart for (pattern keys, menu
+ * display shows the song tempo and the key struck last. Edit turns the sixteen keys into the steps of the current pattern
+ * for one voice (Voice, then a key, chooses it; Back and Forward turn the page) and the display charts every voice of the
+ * instrument; the pattern is the only sequence (usePanelSteps.ts). What the engine has no counterpart for (pattern keys, menu
  * keys, scale) is print, not a control.
  */
-import React, { useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import * as Tone from 'tone';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useTransportStore } from '@stores/useTransportStore';
@@ -18,9 +20,11 @@ import { useFT2ToolbarActions } from '@stores/useFT2ToolbarActions';
 import { playSong, stopPlayback } from '@engine/keyboard/commands/transport';
 import { getToneEngine } from '@engine/ToneEngine';
 import { TR707DrumMap } from '@engine/tr707/TR707Synth';
+import { midiToNoteValue, noteValueToMidi } from '@/lib/tracker/noteValue';
 import { CHIP_SYNTH_DEFS } from '@constants/chipParameters';
 import { MODULE_PANEL_HOST, ModulePanel, PanelLabel, PANEL_INK, PANEL_TEXT } from './eurorack/ModulePanel';
-import { RealDefs, RealSurface, RealSeam, RealKey, RealGlass, RealPrintBar, realKnob } from './realParts';
+import { RealDefs, RealSurface, RealSeam, RealKey, RealGlass, RealNote, RealPrintBar, realKnob } from './realParts';
+import { STEPS, stepName, usePanelSteps, usePatternChart, useStepPlayhead } from './usePanelSteps';
 import { EurorackKnob } from './eurorack/EurorackKnob';
 import { usePanelDrag } from './eurorack/usePanelDrag';
 
@@ -70,7 +74,7 @@ const KEY_PRINT: Array<[string, number]> = [['1', 0], ['2', 1], ['1', 2], ['2', 
 const LCD_ROWS = ['Accent', 'Cymbal', 'Hi-Hat', 'Clap/Tamb', 'Rim/Cowbell', 'L/M/H Tom', 'Snare Drum', 'Bass Drum'];
 /** Keys of the machine with no counterpart in the engine: printed, not controls. */
 // eslint-disable-next-line react-refresh/only-export-components
-export const TR707_LEGENDS = ['Pattern', 'Drag & Drop', 'Sub Out', 'Option', 'Help', 'About', 'Edit', 'Scale'];
+export const TR707_LEGENDS = ['Pattern', 'Drag & Drop', 'Sub Out', 'Option', 'Help', 'About', 'Scale'];
 
 const WIDTH = 1180;
 /** 1.72:1, the case of the machine. */
@@ -160,18 +164,10 @@ const PanelKey: React.FC<{ cx: number; y: number; width: number; height: number;
 );
 
 /** A small lamp window beside a printed number. */
-const StepLamp: React.FC<{ x: number; y: number; lit: boolean }> = ({ x, y, lit }) => (
+const StepLamp: React.FC<{ x: number; y: number; lit: boolean | 'half' }> = ({ x, y, lit }) => (
   <g aria-hidden="true">
     <rect x={x} y={y} width={15} height={8} rx={1} fill="#2a1a18" />
-    <rect x={x + 1.5} y={y + 1.5} width={12} height={5} rx={0.5} fill={LAMP} opacity={lit ? 1 : 0.22} />
-  </g>
-);
-
-/** A printed note: head and stem. */
-const Note: React.FC<{ x: number; y: number }> = ({ x, y }) => (
-  <g aria-hidden="true">
-    <ellipse cx={x} cy={y + 9} rx={2.6} ry={1.9} fill="#f3f1ec" />
-    <line x1={x + 2.3} y1={y + 9} x2={x + 2.3} y2={y + 2} stroke="#f3f1ec" />
+    <rect x={x + 1.5} y={y + 1.5} width={12} height={5} rx={0.5} fill={LAMP} opacity={lit === 'half' ? 0.55 : lit ? 1 : 0.22} />
   </g>
 );
 
@@ -201,12 +197,42 @@ export const TR707Hardware: React.FC<TR707HardwareProps> = ({ parameters, onPara
     });
   };
 
+  // Step mode: the sixteen keys are the rows of the current pattern for one voice (usePanelSteps.ts).
+  const [stepMode, setStepMode] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [voiceKey, setVoiceKey] = useState(0);
+  const [voiceName, voiceMidi] = TR707_KEYS[voiceKey];
+  const matches = useCallback((note: number): boolean => noteValueToMidi(note) === voiceMidi, [voiceMidi]);
+  const { steps, press, page, pageCount, setPage } = usePanelSteps(instrumentId, { note: midiToNoteValue(voiceMidi), matches }, 'soft');
+  const chart = usePatternChart(instrumentId, page);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useStepPlayhead(panelRef, page, stepMode);
+  const writing = stepMode && !picking;
+  const pressKey = (key: number) => {
+    if (writing) { press(key); return; }
+    if (picking) { setVoiceKey(key); setPicking(false); }
+    play(key);
+  };
+  const editKeys: { name: string; onPress: () => void; on?: boolean }[] = [
+    { name: 'Edit', on: stepMode, onPress: () => { setStepMode(!stepMode); setPicking(false); } },
+    { name: 'Voice', on: picking, onPress: () => setPicking(!picking) },
+    { name: 'Back', onPress: () => setPage(page - 1) },
+    { name: 'Forward', onPress: () => setPage(page + 1) },
+  ];
+  const shownVoice = stepMode ? voiceName : lastKey < 0 ? '' : TR707_KEYS[lastKey][0];
+  const dots = stepMode
+    ? [...new Set(chart.flatMap(({ step, note }) => {
+      const key = TR707_KEYS.find(([, midi]) => midi === noteValueToMidi(note));
+      return key ? [`${step}:${key[2]}`] : [];
+    }))].map((dot) => dot.split(':').map(Number))
+    : lastKey < 0 ? [] : [[lastKey, TR707_KEYS[lastKey][2]]];
+
   const lcdX = 296;
   const lcdStep = 10.5;
   const lcdRowY = (row: number): number => 110 + row * 12;
 
   return (
-    <div className={`${MODULE_PANEL_HOST} w-full p-2`}>
+    <div ref={panelRef} className={`${MODULE_PANEL_HOST} w-full p-2`}>
       <ModulePanel width={WIDTH} height={HEIGHT} title="TR-707" bare fill>
         <RealDefs />
         <RealSurface width={WIDTH} height={HEIGHT} rx={6} material="plastic" color={CASE} />
@@ -242,11 +268,11 @@ export const TR707Hardware: React.FC<TR707HardwareProps> = ({ parameters, onPara
 
         {/* Display: the step chart shows the key struck last, the lines under it the song tempo and that voice */}
         <RealSurface x={172} y={TOP} width={334} height={TOP_H} rx={3} color="#e4e3df" />
-        <g role="img" aria-label={`Display: tempo ${Math.round(bpm)} BPM${lastKey < 0 ? '' : `, ${TR707_KEYS[lastKey][0]}`}`}>
+        <g role="img" aria-label={`Display: tempo ${Math.round(bpm)} BPM${shownVoice && `, ${shownVoice}`}${stepMode ? `, page ${page + 1} of ${pageCount}` : ''}`}>
           <RealGlass x={205} y={84} width={268} height={182} tint={LCD}>
             <text x={211} y={103} fontSize={PANEL_TEXT.label} fill={LCD_INK}>Step</text>
             {[0, 4, 8, 12].map((i) => (
-              <text key={i} x={lcdX + i * lcdStep} y={103} fontSize={PANEL_TEXT.label} textAnchor="middle" fill={LCD_INK} className="font-mono">{i + 1}</text>
+              <text key={i} x={lcdX + i * lcdStep} y={103} fontSize={PANEL_TEXT.label} textAnchor="middle" fill={LCD_INK} className="font-mono">{(stepMode ? page * STEPS : 0) + i + 1}</text>
             ))}
             {LCD_ROWS.map((row, i) => (
               <g key={row}>
@@ -257,12 +283,12 @@ export const TR707Hardware: React.FC<TR707HardwareProps> = ({ parameters, onPara
             {Array.from({ length: 16 }, (_, i) => (
               <line key={i} x1={lcdX + i * lcdStep} x2={lcdX + i * lcdStep} y1={106} y2={lcdRowY(7) + 9} stroke={LCD_INK} strokeOpacity={i % 4 === 0 ? 0.7 : 0.35} strokeWidth={0.75} />
             ))}
-            {lastKey >= 0 && <circle data-lcd-dot cx={lcdX + lastKey * lcdStep} cy={lcdRowY(TR707_KEYS[lastKey][2]) + 4} r={3.4} fill={LCD_INK} />}
+            {dots.map(([step, row]) => <circle key={`${step}:${row}`} data-lcd-dot cx={lcdX + step * lcdStep} cy={lcdRowY(row) + 4} r={3.4} fill={LCD_INK} />)}
             <rect x={211} y={208} width={256} height={52} rx={2} fill="none" stroke={LCD_INK} strokeOpacity={0.6} />
             <text x={219} y={229} fontSize={PANEL_TEXT.section} fill={LCD_INK}>Tempo</text>
             <text x={459} y={229} fontSize={PANEL_TEXT.section} textAnchor="end" fill={LCD_INK} className="font-mono">{Math.round(bpm)}</text>
             <text x={219} y={251} fontSize={PANEL_TEXT.section} fill={LCD_INK}>Voice</text>
-            <text x={459} y={251} fontSize={PANEL_TEXT.section} textAnchor="end" fill={LCD_INK}>{lastKey < 0 ? '' : TR707_KEYS[lastKey][0]}</text>
+            <text x={459} y={251} fontSize={PANEL_TEXT.section} textAnchor="end" fill={LCD_INK}>{shownVoice}</text>
           </RealGlass>
         </g>
         <rect x={511} y={TOP} width={2} height={70} fill={ORANGE} aria-hidden="true" />
@@ -301,7 +327,13 @@ export const TR707Hardware: React.FC<TR707HardwareProps> = ({ parameters, onPara
           <RealPrintBar key={word} x={604 + i * 57} y={354} width={58} height={17} color={ORANGE} ink={PANEL_INK} text={word} size={PANEL_TEXT.label} />
         ))}
         <RealPrintBar x={534} y={314} width={84} height={17} color={ORANGE} ink={PANEL_INK} text="Drag & Drop" size={PANEL_TEXT.label} />
-        <RealPrintBar x={860} y={314} width={62} height={17} color={ORANGE} ink={PANEL_INK} text="Edit" size={PANEL_TEXT.label} />
+        {editKeys.map(({ name, onPress, on }, i) => (
+          <g key={name}>
+            {on !== undefined && <StepLamp x={802.5 + i * 58} y={318} lit={on} />}
+            <PanelKey cx={810 + i * 58} y={332} width={KEY_W} height={28} name={name} onPress={onPress} pressed={on} />
+            <RealPrintBar x={783 + i * 58} y={368} width={54} height={17} color={ORANGE} ink={PANEL_INK} text={name} size={PANEL_TEXT.label} />
+          </g>
+        ))}
 
         {/* The knob of this corner. The machine prints Shuffle here; the engine has Decay and no shuffle. */}
         <PanelLabel x={1062} y={298} text="Decay" size="section" />
@@ -324,7 +356,7 @@ export const TR707Hardware: React.FC<TR707HardwareProps> = ({ parameters, onPara
             {Array.from({ length: Math.ceil(16 / split) - 1 }, (_, i) => (
               <rect key={i} x={keyX((i + 1) * split) - KEY_STEP / 2 - 0.75} y={SCALE_Y + row * 17} width={1.5} height={14} fill="#f3f1ec" />
             ))}
-            {Array.from({ length: 16 / every }, (_, i) => <Note key={i} x={keyX(i * every) - 8} y={SCALE_Y + row * 17} />)}
+            {Array.from({ length: 16 / every }, (_, i) => <RealNote key={i} x={keyX(i * every) - 8} y={SCALE_Y + row * 17} />)}
           </g>
         ))}
 
@@ -337,9 +369,11 @@ export const TR707Hardware: React.FC<TR707HardwareProps> = ({ parameters, onPara
         <line x1={keyX(0) - 21} y1={KEY_Y - 32} x2={keyX(4) + 21} y2={KEY_Y - 32} stroke={RULE} /><line x1={keyX(8) - 21} y1={KEY_Y - 32} x2={keyX(12) + 21} y2={KEY_Y - 32} stroke={RULE} />
         {TR707_KEYS.map(([voice], i) => (
           <g key={voice}>
-            <StepLamp x={keyX(i) - 21} y={KEY_Y - 23} lit={lastKey === i} />
-            <PanelLabel x={keyX(i) + 8} y={KEY_Y - 14} text={String(i + 1)} size="section" />
-            <PanelKey cx={keyX(i)} y={KEY_Y} width={KEY_W} height={KEY_H} name={`Play ${voice}`} onPress={() => play(i)} />
+            <StepLamp x={keyX(i) - 21} y={KEY_Y - 23} lit={writing ? (steps[i] === 'second' ? 'half' : steps[i] === 'on') : lastKey === i} />
+            <rect data-step-run={i} x={keyX(i) - KEY_W / 2} y={KEY_Y + KEY_H + 6} width={KEY_W} height={4} rx={1} fill={LAMP} style={{ opacity: 0 }} aria-hidden="true" />
+            <PanelLabel x={keyX(i) + 8} y={KEY_Y - 14} text={String((writing ? page * STEPS : 0) + i + 1)} size="section" />
+            <PanelKey cx={keyX(i)} y={KEY_Y} width={KEY_W} height={KEY_H} 
+              name={writing ? stepName(page * STEPS + i, voiceName, steps[i], 'soft') : `Play ${voice}`} onPress={() => pressKey(i)} />
           </g>
         ))}
         <rect x={BAR_X} y={KEY_Y + KEY_H + 14} width={BAR_END - BAR_X} height={15} rx={1} fill={ORANGE} />

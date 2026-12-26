@@ -57,6 +57,7 @@ import { HardwareUIWrapper, ConfigHardwareUI, hasHardwareUI } from '../hardware/
 import { GenericLayoutHardware, hasGenericPanel, layoutSections } from '../hardware/GenericHardware';
 import { MAME_GENERIC_TYPES } from '../hardware/MAMEGenericHardware';
 import { HardwareUIToggle } from './HardwareUIToggle';
+import { WithAcidSteps } from '../hardware/AcidStepRow';
 import { SurgeLookSelect } from './SurgeLookSelect';
 import { deepGet, deepSet } from '../controls/configPath';
 import type { MacroData } from './MAMEMacroEditor';
@@ -947,15 +948,17 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         {/* Tab Content - Use TB303Controls (Full JC303 Panel) */}
         <div className="synth-editor-content p-4 flex items-center justify-center overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
-            <TB303Controls
-              config={instrument.tb303}
-              onChange={handleTB303Change}
-              showFilterCurve={false}
-              showHeader={false}
-              isJC303={true}
-              isBuzz3o3={instrument.synthType === 'Buzz3o3' || instrument.synthType === 'Buzz3o3DF'}
-              title={instrument.synthType === 'Buzz3o3DF' ? 'Aggressor 3o3 DF' : instrument.synthType === 'Buzz3o3' ? 'Aggressor 3o3' : undefined}
-            />
+            <WithAcidSteps instrumentId={instrument.id}>
+              <TB303Controls
+                config={instrument.tb303}
+                onChange={handleTB303Change}
+                showFilterCurve={false}
+                showHeader={false}
+                isJC303={true}
+                isBuzz3o3={instrument.synthType === 'Buzz3o3' || instrument.synthType === 'Buzz3o3DF'}
+                title={instrument.synthType === 'Buzz3o3DF' ? 'Aggressor 3o3 DF' : instrument.synthType === 'Buzz3o3' ? 'Aggressor 3o3' : undefined}
+              />
+            </WithAcidSteps>
           </Suspense>
         </div>
       </div>

@@ -12,6 +12,7 @@ import { useInstrumentStore } from '@stores/useInstrumentStore';
 import type { InstrumentConfig, TB303Config } from '@typedefs/instrument';
 import { DEFAULT_TB303 } from '@typedefs/instrument';
 import { TB303Controls } from '../controls/TB303Controls';
+import { WithAcidSteps } from './AcidStepRow';
 
 interface TB303HardwareProps {
   /** Unused: the DB303 engine reads `instrument.tb303`, not the flat parameter map. */
@@ -38,12 +39,14 @@ export const TB303Hardware: React.FC<TB303HardwareProps> = ({ instrumentId }) =>
     return <div className="p-8 text-center text-[11px] text-text-muted">No instrument is bound to this panel.</div>;
   }
   return (
-    <TB303Controls
-      config={config ?? DEFAULT_TB303}
-      onChange={onChange}
-      showFilterCurve={false}
-      showHeader={false}
-      isJC303={true}
-    />
+    <WithAcidSteps instrumentId={instrumentId}>
+      <TB303Controls
+        config={config ?? DEFAULT_TB303}
+        onChange={onChange}
+        showFilterCurve={false}
+        showHeader={false}
+        isJC303={true}
+      />
+    </WithAcidSteps>
   );
 };

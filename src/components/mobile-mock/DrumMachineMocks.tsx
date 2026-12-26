@@ -1,16 +1,17 @@
 /**
  * The drum machine faceplates for a phone and a tablet: TR-808 and TR-707, drawn from drumInventories.ts so no
  * control of the real panel can be left out. Each keeps the look of its own panel: the 808 its dark plate, the
- * cream name plates, the orange level knobs and the red, orange, yellow and white step keys; the 707 its grey
- * plate, the orange name strip, the level faders and the green display. Nothing is on a tab: a phone in portrait
+ * cream name plates, the orange level knobs and the red, orange, yellow and white step keys; the 707 its pale
+ * case, the level faders, the green display and the dark keys over the orange rule. Nothing is on a tab: a phone in portrait
  * turns the 808 columns into rows and scrolls them, with the step keys pinned. Mock code: demo state only.
  */
 import React, { useState } from 'react';
 import { DemoFader, DemoKnob, noise } from '@components/drafts/draftParts';
-import { TopBar, TouchButton, useForm } from './mockParts';
+import { TopBar, useForm } from './mockParts';
 import {
-  TR707_FADERS, TR707_MENU, TR707_PANEL, TR707_PATTERNS, TR707_SHUFFLE, TR707_STEP_VOICES, TR808_COLUMNS, TR808_MASTER, TR808_PRINT, TR808_STEPS,
-  tr808Knob, tr808Level, tr808Selector, type DrumControl, type Tr808Column,
+  TR707_DECAY, TR707_EDIT_KEYS, TR707_FADERS, TR707_PRINT, TR707_START, TR707_VOICE_KEYS,
+  TR808_COLUMNS, TR808_MASTER, TR808_PAGE_KEYS, TR808_PRINT, TR808_STEPS,
+  tr808Knob, tr808Level, tr808Select, tr808Selector, type DrumControl, type Tr808Column,
 } from './drumInventories';
 
 /* ----------------------------------------------------------------- TR-808 */
@@ -40,13 +41,17 @@ const Tr808Selector: React.FC<{ control: DrumControl }> = ({ control }) => {
   );
 };
 
-/** The cream name plate of a column; a shared column prints both names, the upper one first, as the panel does. */
-const Tr808Name: React.FC<{ column: Tr808Column; className?: string }> = ({ column, className = '' }) => (
-  <div className={`rounded-sm px-1 py-1 flex flex-col justify-center text-center text-[10px] leading-tight ${className}`} style={{ backgroundColor: P.label, color: P.panel }}>
-    {column.alternate && <span>{column.alternate}</span>}
-    <span>{column.name}</span>
-  </div>
-);
+/** The cream name plate of a column; a shared column prints both names, the upper one first, as the panel does. A drum's plate shows its steps. */
+const Tr808Name: React.FC<{ column: Tr808Column; selected: boolean; onSelect: (type: string) => void }> = ({ column, selected, onSelect }) => {
+  const control = tr808Select(column);
+  const plate = 'rounded-sm px-1 py-1 min-h-[44px] w-full flex flex-col justify-center text-center text-[10px] leading-tight';
+  const names = <>{column.alternate && <span>{column.alternate}</span>}<span>{column.name}</span></>;
+  if (!control) return <div className={plate} style={{ backgroundColor: P.label, color: P.panel }}>{names}</div>;
+  return (
+    <button type="button" data-control={control.id} aria-label={control.label} aria-pressed={selected} onClick={() => onSelect(column.type)}
+      className={plate} style={{ backgroundColor: selected ? P.steps[1] : P.label, color: P.panel }}>{names}</button>
+  );
+};
 
 const Tr808Knobs: React.FC<{ column: Tr808Column; index: number; size?: 'sm' | 'md' }> = ({ column, index, size }) => (
   <>
@@ -60,8 +65,9 @@ const Tr808Knobs: React.FC<{ column: Tr808Column; index: number; size?: 'sm' | '
   </>
 );
 
-const Tr808Steps: React.FC<{ cols: string }> = ({ cols }) => {
-  const [on, setOn] = useState<readonly boolean[]>(TR808_STEPS.map((_, i) => i % 4 === 0));
+/** The steps of one drum on one page. Mounted anew (key) for another drum or page. */
+const Tr808Steps: React.FC<{ cols: string; seed: number; first: number }> = ({ cols, seed, first }) => {
+  const [on, setOn] = useState<readonly boolean[]>(TR808_STEPS.map((_, i) => (seed ? noise(seed * 31 + i) > 0.7 : i % 4 === 0)));
   return (
     <div className={`shrink-0 grid ${cols} gap-0.5 p-1`} style={{ backgroundColor: P.line }}>
       {TR808_STEPS.map((step, i) => (
@@ -69,7 +75,7 @@ const Tr808Steps: React.FC<{ cols: string }> = ({ cols }) => {
           onClick={() => setOn((list) => list.map((v, at) => (at === i ? !v : v)))}
           className="min-h-[48px] min-w-[44px] rounded flex flex-col items-center gap-1 pt-1.5 font-mono text-[10px]" style={{ backgroundColor: P.steps[i >> 2], color: P.panel }}>
           <span className="w-3 h-3 rounded-full" style={{ backgroundColor: on[i] ? P.lampOn : P.lampOff }} />
-          {i + 1}
+          {first + i + 1}
         </button>
       ))}
     </div>
@@ -83,24 +89,31 @@ const Tr808Title: React.FC = () => (
   </div>
 );
 
-/** TR-808: 44 of 44 controls. Columns as on the panel; a phone in portrait lays each column on its side as a row. */
+/** TR-808: all of TR808_CONTROLS. Columns as on the panel; a phone in portrait lays each column on its side as a row. */
 export const Tr808Mock: React.FC = () => {
   const form = useForm();
   const portrait = form === 'phonePortrait';
   const size = form === 'tabletLandscape' || form === 'tabletPortrait' ? 'md' : 'sm';
+  const [drum, setDrum] = useState('kick');
+  const [page, setPage] = useState(0);
   const master = <Tr808KnobCell control={TR808_MASTER} seed={99} size="md" />;
+  const pageKeys = TR808_PAGE_KEYS.map((key, i) => (
+    <button key={key.id} type="button" data-control={key.id} aria-label={key.label} onClick={() => setPage(Math.max(0, Math.min(3, page + (i ? 1 : -1))))}
+      className="min-h-[44px] min-w-[44px] rounded px-1 text-[10px]" style={{ backgroundColor: P.steps[3], color: P.panel }}>{key.print}</button>
+  ));
+  const name = (column: Tr808Column) => <Tr808Name column={column} selected={column.type === drum} onSelect={setDrum} />;
   return (
     <div className="h-full flex flex-col" style={{ backgroundColor: P.panel }}>
       {form !== 'phoneLandscape' && <TopBar title="TR-808" />}
       <div className="flex-1 min-h-0 overflow-y-auto">
         {portrait ? (
           <>
-            <div className="flex items-center justify-between px-3 py-1 border-b" style={{ borderColor: P.line }}><Tr808Title />{master}</div>
+            <div className="flex items-center justify-between px-3 py-1 border-b" style={{ borderColor: P.line }}><Tr808Title /><div className="flex gap-1">{pageKeys}</div>{master}</div>
             {TR808_COLUMNS.map((column, index) => {
               const selector = tr808Selector(column);
               return (
                 <div key={column.type} className="grid grid-cols-[84px_44px_repeat(3,minmax(0,1fr))] items-center gap-1 px-2 py-1 border-b" style={{ borderColor: P.line }}>
-                  <Tr808Name column={column} className="min-h-[36px]" />
+                  {name(column)}
                   {selector ? <Tr808Selector control={selector} /> : <span aria-hidden="true" />}
                   <Tr808Knobs column={column} index={index} />
                 </div>
@@ -115,81 +128,94 @@ export const Tr808Mock: React.FC = () => {
                 <div key={column.type} className="flex flex-col items-stretch gap-1 px-0.5 py-2 border-r" style={{ borderColor: P.line }}>
                   <div className="flex flex-col items-center gap-1"><Tr808Knobs column={column} index={index} size={size} /></div>
                   <div className="flex-1 min-h-[52px] flex items-center justify-center">{selector && <Tr808Selector control={selector} />}</div>
-                  <Tr808Name column={column} className="min-h-[40px]" />
+                  {name(column)}
                 </div>
               );
             })}
-            <div className="flex flex-col items-center justify-between gap-2 px-0.5 py-2">{master}<Tr808Title /></div>
+            <div className="flex flex-col items-center justify-between gap-2 px-0.5 py-2">{master}{pageKeys}<Tr808Title /></div>
           </div>
         )}
       </div>
-      <Tr808Steps cols={portrait ? 'grid-cols-8' : 'grid-cols-[repeat(16,minmax(0,1fr))]'} />
+      <Tr808Steps key={`${drum}-${page}`} seed={TR808_COLUMNS.findIndex((c) => c.type === drum) - 1 + page * 16} first={page * 16} cols={portrait ? 'grid-cols-8' : 'grid-cols-[repeat(16,minmax(0,1fr))]'} />
     </div>
   );
 };
 
 /* ----------------------------------------------------------------- TR-707 */
 
-const PRINT = 'text-[10px] text-text-muted text-center leading-tight';
+const Q = TR707_PRINT;
+const PRINT = 'text-[10px] text-center leading-tight';
 
-const Tr707Fader: React.FC<{ control: (typeof TR707_FADERS)[number]; seed: number }> = ({ control, seed }) => (
-  <div data-control={control.id} role="group" aria-label={`${control.label} Level`} className="min-w-[44px] flex flex-col items-center gap-1">
+const Tr707Fader: React.FC<{ control: DrumControl; seed: number }> = ({ control, seed }) => (
+  <div data-control={control.id} role="group" aria-label={control.label} className="min-w-[44px] flex flex-col items-center gap-1">
     <div className="h-[132px] flex"><DemoFader initial={0.5 + noise(seed) * 0.4} min={0} max={1} color="accent-error" fillHeight /></div>
-    <span className="font-mono text-[10px] text-text-secondary">{control.code}</span>
-    <span className={PRINT}>{control.label}</span>
+    <span className={PRINT}>{control.print}</span>
   </div>
 );
 
-/** TR-707: 23 of 23 controls. The display, the pattern keys, the twelve level faders, Shuffle and the step row, all on one page. */
+/** A dark key with its lamp and its number above, as on the panel. */
+const Tr707Key: React.FC<{ control: DrumControl; lit?: boolean; print?: string; label?: string; onPress: () => void }> = ({ control, lit, print, label, onPress }) => (
+  <button type="button" data-control={control.id} aria-label={label ?? control.label} aria-pressed={lit} onClick={onPress}
+    className="min-w-[44px] min-h-[52px] flex flex-col items-center gap-1 text-[10px]" style={{ color: Q.ink }}>
+    <span className="flex items-center gap-1">
+      {lit !== undefined && <span aria-hidden="true" className="w-3 h-1.5 rounded-sm" style={{ backgroundColor: Q.lamp, opacity: lit ? 1 : 0.22 }} />}
+      {print ?? control.print}
+    </span>
+    <span aria-hidden="true" className="w-full flex-1 rounded" style={{ backgroundColor: Q.key }} />
+  </button>
+);
+
+/** TR-707: all of TR707_CONTROLS on one page. The sixteen keys play their voices; with Edit on they are the steps of one voice. */
 export const Tr707Mock: React.FC = () => {
   const form = useForm();
   const portrait = form === 'phonePortrait';
-  const [pattern, setPattern] = useState('pattern-A');
-  const memory = (
-    <div className={`flex flex-col gap-2 ${portrait ? '' : 'w-[200px] shrink-0'}`}>
-      <div role="img" aria-label="Display: memory pattern 01, kit Standard" className="rounded p-2 bg-dark-bgTertiary border border-dark-borderLight font-mono text-[11px] text-accent-success">
-        <div>Memory Pattern</div>
-        <div>Pattern: 01</div>
-        <div>Kit: Standard</div>
-      </div>
-      <div className="grid grid-cols-4 gap-1">
-        {TR707_PATTERNS.map((p) => (
-          <TouchButton key={p.id} data-control={p.id} aria-label={p.label} latched={pattern === p.id} onClick={() => setPattern(p.id)} className="w-full">{p.print}</TouchButton>
-        ))}
-      </div>
-      <div className="grid grid-cols-2 gap-1">
-        {TR707_MENU.map((m) => <TouchButton key={m.id} data-control={m.id} className="w-full">{m.label}</TouchButton>)}
-      </div>
-    </div>
-  );
+  const [playing, setPlaying] = useState(false);
+  const [edit, setEdit] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [voice, setVoice] = useState(0);
+  const [page, setPage] = useState(0);
+  const [steps, setSteps] = useState<ReadonlySet<string>>(new Set(['0:0', '0:4', '0:8', '0:12']));
+  const writing = edit && !picking;
+  const stepOf = (i: number): string => `${voice}:${page * 16 + i}`;
+  const voiceName = TR707_VOICE_KEYS[voice].label.replace('Play ', '');
+  const pressKey = (i: number): void => {
+    if (!writing) { setVoice(i); setPicking(false); return; }
+    const next = new Set(steps);
+    if (!next.delete(stepOf(i))) next.add(stepOf(i));
+    setSteps(next);
+  };
+  const editPress = [() => { setEdit(!edit); setPicking(false); }, () => setPicking(!picking), () => setPage(Math.max(0, page - 1)), () => setPage(Math.min(3, page + 1))];
   return (
-    <div className="h-full flex flex-col" style={{ background: `linear-gradient(180deg, ${TR707_PANEL.join(', ')})` }}>
+    <div className="h-full flex flex-col" style={{ backgroundColor: Q.case, color: Q.ink }}>
       {form !== 'phoneLandscape' && <TopBar title="TR-707" />}
-      <div className="shrink-0 px-3 py-1 flex items-center justify-between bg-accent-warning text-text-inverse">
-        <span className="text-xs font-medium">Roland</span>
-        <span className="text-[11px]">Rhythm Composer <span className="text-sm font-medium">TR-707</span></span>
+      <div className="shrink-0 px-3 py-1 flex items-center justify-between border-b-2" style={{ borderColor: Q.rule }}>
+        <span className="text-[11px]">Rhythm Composer</span>
+        <span className="text-sm font-medium">TR-707</span>
       </div>
-      <div className="flex-1 min-h-0 overflow-y-auto p-2 flex flex-col gap-2">
+      <div className="flex-1 min-h-0 overflow-y-auto p-2 flex flex-col gap-3">
         <div className={`flex gap-3 ${portrait ? 'flex-col' : ''}`}>
-          {memory}
-          <div className="flex-1 min-w-0 flex flex-col gap-1">
-            <div className={PRINT}>Level</div>
-            <div className={`grid gap-y-3 ${portrait ? 'grid-cols-6' : 'grid-cols-[repeat(13,minmax(0,1fr))]'}`}>
-              {TR707_FADERS.map((f, i) => <Tr707Fader key={f.id} control={f} seed={i * 3} />)}
-              <div data-control={TR707_SHUFFLE.id} className={`min-w-[44px] flex flex-col items-center justify-center ${portrait ? 'col-span-6' : ''}`}>
-                <DemoKnob initial={0.5} min={0} max={1} label={TR707_SHUFFLE.label} size="md" hideValue />
-              </div>
-            </div>
+          <div role="img" aria-label={`Display: tempo 125 BPM, ${voiceName}`} className={`rounded p-2 font-mono text-[11px] ${portrait ? '' : 'w-[160px] shrink-0'}`} style={{ backgroundColor: Q.lcd }}>
+            <div>Tempo 125</div>
+            <div>{voiceName}</div>
+            <div>{edit ? `Page ${page + 1} / 4` : 'Play'}</div>
+          </div>
+          <div className="flex-1 grid grid-cols-5 gap-1">
+            {TR707_EDIT_KEYS.map((key, i) => <Tr707Key key={key.id} control={key} lit={[edit, picking][i]} onPress={editPress[i]} />)}
+            <Tr707Key control={TR707_START} lit={playing} onPress={() => setPlaying(!playing)} />
           </div>
         </div>
-        <div role="img" aria-label="Step display, 16 steps" className="rounded p-2 bg-dark-bgHover border border-dark-borderLight">
-          <div className={`grid gap-0.5 ${portrait ? 'grid-cols-8' : 'grid-cols-[repeat(16,minmax(0,1fr))]'}`}>
-            {Array.from({ length: 16 }, (_, i) => (
-              <span key={i} className="h-6 rounded-sm bg-dark-bgTertiary border border-dark-borderLight flex items-center justify-center font-mono text-[9px] text-text-secondary">{i + 1}</span>
-            ))}
+        <div className={`grid gap-y-3 ${portrait ? 'grid-cols-6' : 'grid-cols-[repeat(13,minmax(0,1fr))]'}`}>
+          {TR707_FADERS.map((f, i) => <Tr707Fader key={f.id} control={f} seed={i * 3} />)}
+          <div data-control={TR707_DECAY.id} className={`min-w-[44px] flex flex-col items-center justify-center ${portrait ? 'col-span-6' : ''}`}>
+            <DemoKnob initial={0.5} min={0} max={1} label={TR707_DECAY.label} size="md" hideValue />
           </div>
-          <div className="mt-1 flex flex-wrap justify-between gap-x-2 text-[9px] text-text-secondary">{TR707_STEP_VOICES.map((v) => <span key={v}>{v}</span>)}</div>
         </div>
+      </div>
+      <div className={`shrink-0 grid gap-0.5 p-1 border-t-2 ${portrait ? 'grid-cols-8' : 'grid-cols-[repeat(16,minmax(0,1fr))]'}`} style={{ borderColor: Q.orange }}>
+        {TR707_VOICE_KEYS.map((key, i) => (
+          <Tr707Key key={key.id} control={key} lit={writing ? steps.has(stepOf(i)) : voice === i} print={String((writing ? page * 16 : 0) + i + 1)}
+            label={writing ? `Step ${page * 16 + i + 1}, ${voiceName}` : undefined} onPress={() => pressKey(i)} />
+        ))}
       </div>
     </div>
   );

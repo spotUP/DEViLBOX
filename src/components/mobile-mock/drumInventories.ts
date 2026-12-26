@@ -11,6 +11,8 @@
  * (Synare drum synth) and editors/jeskola/DrumEditors.tsx (Jeskola drums). There is no CR-78 panel.
  */
 
+import { TR707_KEYS, TR707_SLIDERS } from '@components/instruments/hardware/TR707Hardware';
+
 export type DrumKind = 'knob' | 'switch' | 'step' | 'fader' | 'button';
 
 export interface DrumControl {
@@ -68,6 +70,10 @@ export const tr808Selector = (c: Tr808Column): DrumControl | null => (c.alternat
   ? { id: `${c.type}_selector`, label: `${c.name} or ${c.alternate}`, kind: 'switch', positions: [c.alternate, c.name] }
   : null);
 
+/** The name plate of a drum: a press shows its steps. The accent column is no drum. */
+export const tr808Select = (c: Tr808Column): DrumControl | null => (c.type === 'accent' ? null : { id: `${c.type}_steps`, label: `Steps of ${c.name}`, kind: 'button' });
+
+export const TR808_PAGE_KEYS: readonly DrumControl[] = ['Back', 'Forward'].map((word) => ({ id: `page-${word.toLowerCase()}`, label: `Page ${word}`, kind: 'button', print: word }));
 export const TR808_MASTER: DrumControl = { id: 'master_volume', label: 'Master Volume', kind: 'knob' };
 export const TR808_STEPS: readonly DrumControl[] = Array.from({ length: 16 }, (_, i) => ({ id: `step-${i + 1}`, label: `Step ${i + 1}`, kind: 'step' as const }));
 
@@ -75,45 +81,35 @@ export const TR808_CONTROLS: readonly DrumControl[] = [
   ...TR808_COLUMNS.flatMap((c) => [
     tr808Level(c),
     ...c.knobs.filter((k): k is string => k !== null).map((k) => tr808Knob(c, k)),
-    ...[tr808Selector(c)].filter((s): s is DrumControl => s !== null),
+    ...[tr808Selector(c), tr808Select(c)].filter((s): s is DrumControl => s !== null),
   ]),
+  ...TR808_PAGE_KEYS,
   TR808_MASTER,
   ...TR808_STEPS,
 ];
 
 export const TR808_NOTES: readonly string[] = [
   'An instrument set to one drum shows only the Accent column and the column of that drum on the real panel; the mock draws the whole machine',
+  'A shared column has two name plates on the real panel and one here: both choose the same drum',
   'The lamp in each step key shows the step, it is not a control of its own',
 ];
 
 /* ----------------------------------------------------------------- TR-707 */
 
-/** The grey of the real panel, top to bottom, as TR707Hardware.tsx has it. */
-export const TR707_PANEL = ['#d4d4d4', '#c0c0c0', '#a8a8a8'] as const;
+/** The colours of the real panel, as TR707Hardware.tsx has them: case, printed rules, key print, keys, lamps, display and its ink. */
+export const TR707_PRINT = { case: '#dddcd7', rule: '#4c4d4f', orange: '#e0674b', key: '#5d5f61', lamp: '#ff3b2f', lcd: '#a9b3a3', ink: '#1f2523' } as const;
 
-const fader = (id: string, label: string, code: string, print: string): DrumControl & { code: string } => ({ id, label, kind: 'fader', print, code });
+/** The mixer. Names and prints come from the real panel's own list, so they cannot drift from it. */
+export const TR707_FADERS: readonly DrumControl[] = TR707_SLIDERS.map(([id, print, label]) => ({ id, label, kind: 'fader', print: print.replace('\n', ' ') }));
+export const TR707_DECAY: DrumControl = { id: 'decay', label: 'Decay', kind: 'knob', print: 'Decay' };
+/** The sixteen keys: they play their voices, and are the steps of the pattern while Edit is on. */
+export const TR707_VOICE_KEYS: readonly DrumControl[] = TR707_KEYS.map(([voice], i) => ({ id: `key-${i + 1}`, label: `Play ${voice}`, kind: 'button', print: String(i + 1) }));
+export const TR707_START: DrumControl = { id: 'start-stop', label: 'Start / Stop', kind: 'button', print: 'Start / Stop' };
+export const TR707_EDIT_KEYS: readonly DrumControl[] = ['Edit', 'Voice', 'Back', 'Forward'].map((name) => ({ id: name.toLowerCase(), label: name, kind: 'button', print: name }));
 
-/** DRUM_VOICES of TR707Hardware.tsx, in its order: `print` is the real label, `code` the short one above it. */
-export const TR707_FADERS: ReadonlyArray<DrumControl & { code: string }> = [
-  fader('accent', 'Accent', 'AC', 'Accent'), fader('bass', 'Bass Drum', 'BD', 'Bass Drum'), fader('snare', 'Snare Drum', 'SD', 'Snare Drum'),
-  fader('low_tom', 'Low Tom', 'LT', 'Low Tom'), fader('mid_tom', 'Mid Tom', 'MT', 'Mid Tom'), fader('hi_tom', 'Hi Tom', 'HT', 'Hi Tom'),
-  fader('rimshot', 'Rim Shot or Cowbell', 'RIM/COW', 'Rim/Cow'), fader('handclap', 'Hand Clap or Tambourine', 'HCP/TAMB', 'HCP/Tamb'),
-  fader('hihat', 'Hi-Hat', 'HH', 'Hi-Hat'), fader('crash', 'Crash', 'CRASH', 'Crash'), fader('ride', 'Ride', 'RIDE', 'Ride'),
-  fader('volume', 'Volume', 'VOLUME', 'Volume'),
-];
-
-/** The real Shuffle knob writes the parameter `decay`. */
-export const TR707_SHUFFLE: DrumControl = { id: 'decay', label: 'Shuffle', kind: 'knob', print: 'Shuffle' };
-export const TR707_PATTERNS: readonly DrumControl[] = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map((p) => ({ id: `pattern-${p}`, label: `Pattern ${p}`, kind: 'button' as const, print: p }));
-export const TR707_MENU: readonly DrumControl[] = [
-  { id: 'edit', label: 'Edit', kind: 'button', print: 'EDIT' }, { id: 'option', label: 'Option', kind: 'button', print: 'OPTION' },
-];
-/** The voices printed under the step row of the real panel. */
-export const TR707_STEP_VOICES = ['Bass Drum', 'Snare Drum', 'Low Tom', 'Mid Tom', 'Hi Tom', 'Hi-Hat'] as const;
-
-export const TR707_CONTROLS: readonly DrumControl[] = [...TR707_PATTERNS, ...TR707_MENU, ...TR707_FADERS, TR707_SHUFFLE];
+export const TR707_CONTROLS: readonly DrumControl[] = [...TR707_FADERS, TR707_DECAY, ...TR707_EDIT_KEYS, TR707_START, ...TR707_VOICE_KEYS];
 
 export const TR707_NOTES: readonly string[] = [
-  'The display and the sixteen numbered step cells of the real panel only show: nothing answers a press, so they are drawn as displays, not as controls',
-  'The pattern keys A to H, Edit and Option have no function on the real panel yet; they are drawn because the panel has them',
+  'The pattern keys A to H, the menu keys, the scale chart and the memory cartridge are print on the real panel: nothing answers a press, so the mock leaves them out',
+  'The display only shows; it is not a control',
 ];

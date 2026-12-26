@@ -43,7 +43,12 @@ describe('TB-303 faceplate is the DB303 panel', () => {
     seed();
     const editor = inventory(render(<TB303Controls config={{ ...DEFAULT_TB303 }} onChange={() => {}} showFilterCurve={false} showHeader={false} isJC303 />).container);
     cleanup();
-    const after = inventory(faceplate().container);
+    const plate = faceplate().container;
+    // The step keys under the panel are the tracker's pattern, not a control of the DB303 (panelSteps.test.tsx)
+    const steps = plate.querySelector('[data-acid-steps]');
+    expect(steps).not.toBeNull();
+    steps!.remove();
+    const after = inventory(plate);
     expect(editor.sliders.length).toBeGreaterThanOrEqual(8);
     expect(after).toEqual(editor);
     expect(new Set(after.params).size, 'no parameter on two controls').toBe(after.params.length);

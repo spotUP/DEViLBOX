@@ -11,6 +11,7 @@ import { BASS303_PRESETS, bass303FromUpstream, bass303PresetIndex } from '@/engi
 import { resolveColor } from '@components/ui/controlColor';
 import { CurveCanvas } from '../curves/CurveCanvas';
 import { bass303Plots, type Bass303Group } from '../curves/bass303Curves';
+import { WithAcidSteps } from './AcidStepRow';
 import { FM1Panel, type FM1Button, type FM1Knob } from './FM1Panel';
 
 type Key = keyof Bass303Config;
@@ -59,24 +60,26 @@ export const Bass303HardwareUI: React.FC<{ instrumentId?: number }> = ({ instrum
   };
 
   return (
-    <FM1Panel
-      overlay={<SilverStickers surface="bass303-hardware" />}
-      wordmark={['BASS', '303', 'Acid Synth']}
-      patchName={BASS303_PRESETS[preset]?.name ?? 'Edited'}
-      pages={BASS303_HW_PAGES.map(([button, name, group, knobs]) => {
-        const plot = plots[group][0];
-        return {
-          button, name, knobs: knobs.map(knob),
-          screen: (
-            <CurveCanvas curve={plot.curve} series={plot.series} readout={plot.readout}
-              accent={plot.series[0]?.color ?? ''} get={noMarkerValue} fill darkScreen />
-          ),
-        };
-      })}
-      presets={presetKnob}
-      algorithm={knob(['wave', 'Wave'])}
-      instrumentId={instrumentId}
-    />
+    <WithAcidSteps instrumentId={instrumentId}>
+      <FM1Panel
+        overlay={<SilverStickers surface="bass303-hardware" />}
+        wordmark={['BASS', '303', 'Acid Synth']}
+        patchName={BASS303_PRESETS[preset]?.name ?? 'Edited'}
+        pages={BASS303_HW_PAGES.map(([button, name, group, knobs]) => {
+          const plot = plots[group][0];
+          return {
+            button, name, knobs: knobs.map(knob),
+            screen: (
+              <CurveCanvas curve={plot.curve} series={plot.series} readout={plot.readout}
+                accent={plot.series[0]?.color ?? ''} get={noMarkerValue} fill darkScreen />
+            ),
+          };
+        })}
+        presets={presetKnob}
+        algorithm={knob(['wave', 'Wave'])}
+        instrumentId={instrumentId}
+      />
+    </WithAcidSteps>
   );
 };
 

@@ -1,7 +1,7 @@
 /**
- * The phone faceplates of the TR-808 and the TR-707 against the real faceplates. The real panels give their
- * controls no accessible name, so the real one is rendered and every element of it is pressed, dragged and
- * clicked: the parameters it then writes are the controls it has. They must equal the mock's control list both
+ * The phone faceplates of the TR-808 and the TR-707 against the real faceplates. The real one is rendered
+ * and every element of it is pressed, dragged, clicked and, where it is a slider, moved with the keyboard: the
+ * parameters it then writes, and the keys it names, are the controls it has. They must equal the mock's control list both
  * ways and with counts, and every form of the mock (phone and tablet, upright and on its side) must draw each
  * listed control once, at finger size.
  */
@@ -17,7 +17,7 @@ import { TR808Hardware } from '@components/instruments/hardware/TR808Hardware';
 import { Tr707Mock, Tr808Mock } from '../DrumMachineMocks';
 import { FrameSize } from '../mockParts';
 import {
-  TR707_CONTROLS, TR707_FADERS, TR707_PANEL, TR707_STEP_VOICES, TR808_COLUMNS, TR808_CONTROLS, TR808_PRINT, type DrumControl, type DrumKind,
+  TR707_CONTROLS, TR707_PRINT, TR808_COLUMNS, TR808_CONTROLS, TR808_PRINT, type DrumControl, type DrumKind,
 } from '../drumInventories';
 
 const sorted = (list: Iterable<string>): string[] => [...list].sort();
@@ -33,9 +33,8 @@ interface Worked {
   turned: Set<string>;
   /** Parameters written by a click: switches. */
   clicked: Set<string>;
-  /** Elements drawn as pressable (pointer cursor) whose click writes no parameter: step keys. */
-  silentKeys: number;
-  buttons: string[];
+  /** Accessible names of the keys that write no parameter: steps, voices, pages. */
+  keys: string[];
   text: string;
 }
 
@@ -50,7 +49,7 @@ const work = (Real: Panel): Worked => {
     target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 30, clientY }));
   };
   const take = (): string[] => { const keys = seen; seen = []; return keys; };
-  const worked: Worked = { pressed: new Set(), turned: new Set(), clicked: new Set(), silentKeys: 0, buttons: [], text: host.textContent ?? '' };
+  const worked: Worked = { pressed: new Set(), turned: new Set(), clicked: new Set(), keys: Array.from(host.querySelectorAll('button, [role="button"]'), (e) => e.getAttribute('aria-label') ?? ''), text: host.textContent ?? '' };
   for (const element of Array.from(host.querySelectorAll<HTMLElement>('*'))) {
     fire(element, 'pointerdown', 100);
     take().forEach((k) => worked.pressed.add(k));
@@ -58,10 +57,11 @@ const work = (Real: Panel): Worked => {
     fire(document, 'pointerup', 20);
     take().forEach((k) => worked.turned.add(k));
     fire(element, 'click', 100);
-    const keys = take();
-    keys.forEach((k) => worked.clicked.add(k));
-    if (element.style.cursor === 'pointer' && keys.length === 0) worked.silentKeys += 1;
-    if (element.tagName === 'BUTTON') worked.buttons.push(element.textContent ?? '');
+    take().forEach((k) => worked.clicked.add(k));
+    if (element.getAttribute('role') === 'slider') {
+      for (const key of ['Home', 'End']) flushSync(() => { element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
+      take().forEach((k) => worked.turned.add(k));
+    }
   }
   worked.pressed.forEach((k) => worked.turned.delete(k));
   root.unmount();
@@ -88,10 +88,17 @@ describe('phone faceplate: TR-808', () => {
     expect(ids(TR808_CONTROLS, 'knob')).toEqual(sorted(real.turned));
     expect(ids(TR808_CONTROLS, 'switch')).toEqual(sorted(real.clicked));
     expect(real.pressed.size).toBe(0);
-    expect(ids(TR808_CONTROLS, 'step')).toHaveLength(real.silentKeys);
-    expect(real.buttons).toEqual([]);
-    expect(TR808_CONTROLS).toHaveLength(44);
-    expect(new Set(TR808_CONTROLS.map((c) => c.label)).size).toBe(44);
+    expect(real.keys.filter((k) => /^Step \d+, /.test(k))).toHaveLength(ids(TR808_CONTROLS, 'step').length);
+    expect(TR808_CONTROLS).toHaveLength(57);
+    expect(new Set(TR808_CONTROLS.map((c) => c.label)).size).toBe(57);
+  });
+
+  it('has the drum plates and the page keys of the real faceplate, and no other key', () => {
+    const letters = (text: string): string => text.replace(/[^A-Za-z]/g, '').toUpperCase();
+    const plates = TR808_COLUMNS.filter((c) => c.type !== 'accent').flatMap((c) => [c.name, ...(c.alternate ? [c.alternate] : [])]);
+    const expected = [...plates.map((name) => letters(`Steps of ${name}`).replace('CLOSED', 'CLSD')), ...['Page Back', 'Page Forward'].map(letters)];
+    expect(sorted(real.keys.filter((k) => !/^Step \d+, /.test(k)).map(letters))).toEqual(sorted(expected));
+    expect(TR808_CONTROLS.filter((c) => c.kind === 'button')).toHaveLength(TR808_COLUMNS.length - 1 + 2);
   });
 
   it('prints the names the real panel prints', () => {
@@ -116,22 +123,19 @@ describe('phone faceplate: TR-707', () => {
   const real = work(TR707Hardware);
 
   it('has the faders, the knob and the keys of the real faceplate', () => {
-    expect(ids(TR707_CONTROLS, 'fader')).toEqual(sorted(real.pressed));
-    expect(ids(TR707_CONTROLS, 'knob')).toEqual(sorted(real.turned));
-    expect(sorted(TR707_CONTROLS.filter((c) => c.kind === 'button').map((c) => c.print ?? ''))).toEqual(sorted(real.buttons));
+    expect(ids(TR707_CONTROLS, 'fader', 'knob')).toEqual(sorted(new Set([...real.pressed, ...real.turned])));
+    expect(sorted(TR707_CONTROLS.filter((c) => c.kind === 'button').map((c) => c.label))).toEqual(sorted(real.keys));
     expect(sorted(real.clicked)).toEqual([]);
-    expect(real.silentKeys).toBe(0);
-    expect(TR707_CONTROLS).toHaveLength(23);
+    expect(TR707_CONTROLS).toHaveLength(34);
   });
 
   it('prints the names the real panel prints', () => {
-    for (const f of TR707_FADERS) { expect(real.text, f.id).toContain(f.print); expect(real.text, f.id).toContain(f.code); }
-    for (const voice of TR707_STEP_VOICES) expect(real.text).toContain(voice);
-    expect(real.text).toContain('Shuffle');
+    const letters = (text: string): string => text.replace(/[^A-Za-z0-9]/g, '');
+    for (const c of TR707_CONTROLS) if (c.print) expect(letters(real.text), c.id).toContain(letters(c.print));
   });
 
-  it('keeps the grey of the real panel', () => {
-    for (const hex of TR707_PANEL) expect(source('TR707Hardware.tsx')).toContain(hex);
+  it('keeps the colours of the real panel', () => {
+    for (const hex of Object.values(TR707_PRINT)) expect(source('TR707Hardware.tsx'), hex).toContain(`'${hex}'`);
   });
 
   it.each(FRAMES)('draws every control once at $width x $height', (frame) => {
