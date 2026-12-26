@@ -56,6 +56,14 @@ export async function exportNativeFile(options: ExportNativeOptions = {}): Promi
   return { ...r, warnings: [...r.warnings, ...laneDropWarnings(useAutomationStore.getState().curves, label), ...modulationDropWarnings(liveTrackerSong().instruments, label)] };
 }
 
+/** A four-channel sample song as an Amiga Hybrid song (.hyb), from the live song. A loaded .hyb is saved by exportNativeFile. */
+export async function exportHybridFile(): Promise<NativeExportResult> {
+  const song = liveTrackerSong();
+  const { exportSongAsHybrid } = await import('./AmigaHybridExporter');
+  const r = await exportSongAsHybrid(song);
+  return { ...r, warnings: [...r.warnings, ...modulationDropWarnings(song.instruments, 'HYB')] };
+}
+
 /**
  * Is there a Native export for the song the stores hold? Asked of the router's own exporter table: nothing is
  * serialized, so a dialog can ask on open and on every edit.

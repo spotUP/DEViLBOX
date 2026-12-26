@@ -163,6 +163,8 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
 
         case 'native':
           return await ex.handleExportNative((b, n) => saveAs(b, n), onClose);
+        case 'hyb':
+          return await ex.handleExportHybrid((b, n) => saveAs(b, n), onClose);
         case 'adf':
           return await ex.handleExportAdf((b, n) => saveAs(b, n), onClose);
       }
@@ -393,6 +395,21 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                   >
                     <FileMusic size={24} className="mx-auto mb-2" />
                     <div className="font-mono text-sm font-semibold break-words leading-tight">S3M</div>
+                  </button>
+                  )}
+                  {ex.validModes.has('hyb') && (
+                  <button
+                    onClick={() => ex.setExportMode('hyb')}
+                    className={`
+                      p-4 min-w-0 whitespace-normal rounded-lg border-2 transition-all text-center
+                      ${ex.exportMode === 'hyb'
+                        ? 'bg-accent-primary text-text-inverse border-accent-primary glow-sm'
+                        : 'bg-dark-bgSecondary text-text-primary border-dark-border hover:border-dark-borderLight'
+                      }
+                    `}
+                  >
+                    <Cpu size={24} className="mx-auto mb-2" />
+                    <div className="font-mono text-sm font-semibold break-words leading-tight">Amiga Hybrid</div>
                   </button>
                   )}
                   {ex.validModes.has('chip') && (
@@ -1326,6 +1343,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                   : ex.exportMode === 's3m' ? '.s3m'
                   : ex.exportMode === 'chip' ? `.${chipExtension}`
                   : ex.exportMode === 'nano' ? '.dbn'
+                  : ex.exportMode === 'hyb' ? '.hyb'
                   : ex.exportMode === 'fur' || ex.exportMode === 'furAy' ? '.fur'
                   : ex.exportMode === 'furText' ? '.txt'
                   : ex.exportMode === 'dmf' ? '.dmf'

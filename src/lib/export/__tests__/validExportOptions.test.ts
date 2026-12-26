@@ -14,7 +14,7 @@ const ALWAYS = ['audio', 'midi', 'patternBundle', 'song'];
 describe('validExportOptions', () => {
   it('MOD (4ch samples, native + adf): module formats, native, adf, no chip', () => {
     expect(set({ nativeAvailable: true, adfAvailable: true })).toEqual(
-      [...ALWAYS, 'adf', 'instrument', 'it', 'mod', 'nano', 'native', 's3m', 'sfx', 'xm'].sort());
+      [...ALWAYS, 'adf', 'hyb', 'instrument', 'it', 'mod', 'nano', 'native', 's3m', 'sfx', 'xm'].sort());
   });
   it('XM with 40 channels: no MOD/XM/S3M (limit 32), IT stays (64)', () => {
     const s = set({ maxChannels: 40 });

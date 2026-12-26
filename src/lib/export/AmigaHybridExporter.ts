@@ -1,15 +1,17 @@
 /**
  * AmigaHybridExporter.ts - save an Amiga Hybrid song (.hyb): the file it was loaded from with every edited cell written
  * in its six bytes, every edited patch in its 48 and the names in the text block (the effects, song settings and samples are edited in the file itself).
+ * A song of another format goes through the MOD writer and the converter of the wasm (exportSongAsHybrid).
  * Other tracks, orders or patterns: the wasm lays the file out anew. What the file cannot take is named in the warnings, never dropped silently.
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import {
-  describeAmigaHybrid, encodeHybridCell, getAmigaHybridWasm, HYBRID_CELL, readHybridNames, withHybridNames, withHybridPatches, withHybridShape,
+  describeAmigaHybrid, encodeHybridCell, getAmigaHybridWasm, hybridFromMod, hybridModWarnings, HYBRID_CELL, readHybridNames, withHybridNames, withHybridPatches, withHybridShape,
   type AmigaHybridSong, type AmigaHybridWasmModule, type HybridShape,
 } from '@/lib/import/formats/amigaHybridWasm';
 import { hybridFileTitle } from '@/lib/import/formats/AmigaHybridParser';
 import { patchModuleByLayout } from './layoutPatch';
+import { exportSongToMOD } from './modExport';
 
 const FIELDS = ['note', 'instrument', 'volume', 'effTyp', 'eff', 'effTyp2', 'eff2'] as const;
 
@@ -83,4 +85,14 @@ export async function exportAmigaHybrid(song: TrackerSong): Promise<{ data: Uint
 
   const name = (song.uadeEditableFileName ?? 'song.hyb').split('/').pop() ?? 'song.hyb';
   return { data: bytes, filename: name, warnings };
+}
+
+/** A song of up to four sample channels that is no .hyb yet: as a ProTracker module, which the wasm turns into a song file. */
+export async function exportSongAsHybrid(song: TrackerSong): Promise<{ data: Uint8Array; filename: string; warnings: string[] }> {
+  const { blob, filename, warnings } = await exportSongToMOD(song, { bakeSynths: true, channelCount: 4 });
+  const m = await getAmigaHybridWasm();
+  const converted = hybridFromMod(m, new Uint8Array(await blob.arrayBuffer()));
+  if (!converted) throw new Error('Amiga Hybrid: the song does not fit a module of 4 channels and 31 samples');
+  describeAmigaHybrid(m, converted.bytes); // throws when the player would refuse it
+  return { data: converted.bytes, filename: filename.replace(/\.mod$/i, '') + '.hyb', warnings: [...warnings, ...hybridModWarnings(converted.reports)] };
 }

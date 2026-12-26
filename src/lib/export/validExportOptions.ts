@@ -45,6 +45,7 @@ export function validExportOptions(i: ValidExportInput): Set<ExportMode> {
   for (const f of ['mod', 'xm', 'it', 's3m'] as const) {
     if (hasSamples && i.maxChannels <= MODULE_CHANNEL_MAX[f]) v.add(f);
   }
+  if (hasSamples && i.maxChannels <= 4) v.add('hyb'); // by way of a four-channel MOD; a loaded .hyb has no Sampler and saves as native
   if (i.synthTypes.some((synthType) => !writesAsModuleSample({ synthType }))) v.add('chip');
   const add = (ok: boolean, ...modes: ExportMode[]) => { if (ok) modes.forEach((m) => v.add(m)); };
   add(i.isFurnaceEditor || i.furnaceModuleAvailable, 'fur', 'furText', 'dmf');

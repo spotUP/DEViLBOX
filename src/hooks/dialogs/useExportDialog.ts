@@ -54,7 +54,7 @@ import { saveFurFileWasm, saveFurTextWasm, saveDmfFileWasm, loadFurFileWasm } fr
 
 // ── Types ───────────────────────────────────────────────────────────────────────
 
-export type ExportMode = 'nsfCart' | 'patternBundle' | 'song' | 'sfx' | 'instrument' | 'audio' | 'midi' | 'xm' | 'mod' | 'it' | 's3m' | 'chip' | 'nano' | 'native' | 'fur' | 'furText' | 'dmf' | 'furAy' | 'zxTap' | 'zxBeeperTap' | 'zxQuadToneTap' | 'vectrexCart' | 'nesRom' | 'gbRom' | 'mdRom' | 'dosCom' | 'msxRom' | 'smsRom' | 'ggRom' | 'pceRom' | 'c64Prg' | 'gtPlayer' | 'atariStPrg' | 'snesRom' | 'nsfe' | 'tad' | 'adf';
+export type ExportMode = 'nsfCart' | 'patternBundle' | 'song' | 'sfx' | 'instrument' | 'audio' | 'midi' | 'xm' | 'mod' | 'it' | 's3m' | 'chip' | 'nano' | 'native' | 'fur' | 'furText' | 'dmf' | 'furAy' | 'zxTap' | 'zxBeeperTap' | 'zxQuadToneTap' | 'vectrexCart' | 'nesRom' | 'gbRom' | 'mdRom' | 'dosCom' | 'msxRom' | 'smsRom' | 'ggRom' | 'pceRom' | 'c64Prg' | 'gtPlayer' | 'atariStPrg' | 'snesRom' | 'nsfe' | 'tad' | 'adf' | 'hyb';
 export type DialogMode = 'export' | 'import';
 
 export type { ExportOptions };
@@ -75,6 +75,7 @@ export const EXPORT_MODE_OPTIONS: ExportModeOption[] = [
   { value: 'midi', label: 'MIDI (.mid)' },
   { value: 'xm', label: 'XM Module (.xm)' },
   { value: 'mod', label: 'MOD Module (.mod)' },
+  { value: 'hyb', label: 'Amiga Hybrid (.hyb)' },
   { value: 'it', label: 'IT Module (.it)' },
   { value: 's3m', label: 'S3M Module (.s3m)' },
   { value: 'chip', label: 'Chip (.vgm/.nsf/...)' },
@@ -91,6 +92,7 @@ export const FORMAT_EXTENSIONS: Record<ExportMode, string> = {
   midi: '.mid',
   xm: '.xm',
   mod: '.mod',
+  hyb: '.hyb',
   it: '.it',
   s3m: '.s3m',
   chip: '.vgm',
@@ -850,6 +852,17 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     onClose();
   }, [runNativeExport]);
 
+  // ── Shared handler: Amiga Hybrid song ───────────────────────────────────────
+
+  const handleExportHybrid = useCallback(async (downloadFn: (blob: Blob, filename: string) => void, onClose: () => void) => {
+    const { exportHybridFile } = await import('@lib/export/moduleExportService');
+    const r = await exportHybridFile();
+    downloadFn(new Blob([r.data as unknown as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' }), r.filename);
+    notify.success(`Amiga Hybrid song exported: ${r.filename}`);
+    for (const w of r.warnings) notify.warning(w);
+    onClose();
+  }, []);
+
   // ── Shared handler: Amiga disk ──────────────────────────────────────────────
 
   const handleExportAdf = useCallback(async (downloadFn: (blob: Blob, filename: string) => void, onClose: () => void) => {
@@ -1048,6 +1061,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     ayTarget, setAyTarget,
     handleExportNano,
     handleExportNative,
+    handleExportHybrid,
     handleExportAdf,
     nativeAvailable,
     nativeLabel,
