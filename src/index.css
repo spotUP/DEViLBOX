@@ -3090,3 +3090,10 @@ button[class*="rounded"] {
     text-overflow: ellipsis;
   }
 }
+
+/* A drawn knob that can be chosen while a macro or modulator is assigned (usePanelDrag): marked as the shared Knob is. */
+svg [data-choosable] {
+  cursor: pointer !important;
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}

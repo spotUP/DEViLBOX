@@ -3,10 +3,11 @@
  * While a pointer holds the control, the hand owns the value. The store answers a frame or more late, so a value it
  * sends back during the drag is old and must never reach the drag (owner 2026-12-26: "the knobs are hard to pull").
  */
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { wakeMaster } from '@engine/audio/masterIdle';
 import { takeKnobInHand } from '@/midi/performance/parameterRouter';
+import { KnobChooserContext } from '@components/controls/knobChoice';
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 /** Screen pixels from 0 to 1, and before a drag picks its direction: both as in the design-system Knob. */
@@ -58,6 +59,14 @@ export function usePanelDrag({ turn, onTurn, defaultTurn, keyStep, shiftStep = k
   useEffect(() => { endRef.current = end; });
   useEffect(() => () => { endRef.current(); cancelAnimationFrame(settling.current); }, []);
 
+  // A panel asks for a knob (knobChoice.ts), as the design-system Knob answers it: marked, and a click chooses instead of turning.
+  const chooser = useContext(KnobChooserContext);
+  const choice = chooser && paramKey ? chooser.find(paramKey) : null;
+  const choose = choice?.choose ?? null;
+  const onPage = chooser?.onPage;
+  const lane = choice?.parameter;
+  useLayoutEffect(() => (onPage && lane ? onPage(lane) : undefined), [onPage, lane]);
+
   const write = (t: number) => { turnRef.current = clamp01(t); latest.current.onTurn(turnRef.current); };
   const reset = () => { if (defaultTurn !== undefined) write(defaultTurn); };
 
@@ -104,5 +113,13 @@ export function usePanelDrag({ turn, onTurn, defaultTurn, keyStep, shiftStep = k
       e.preventDefault();
     },
   };
+  if (choose && choice) {
+    const marked = {
+      ...handlers, 'data-choosable': '', 'aria-label': choice.label,
+      onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); choose(); },
+      onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); choose(); } else handlers.onKeyDown(e); },
+    };
+    return { shown: clamp01(held ?? turn), handlers: marked as typeof handlers };
+  }
   return { shown: clamp01(held ?? turn), handlers };
 }

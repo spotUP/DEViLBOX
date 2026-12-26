@@ -103,7 +103,7 @@ it.each(['TB303', 'Buzz3o3', 'Buzz3o3DF', 'V2', 'DubSiren', 'Synare', 'SpaceLase
   '%s: every knob an LFO can move is marked or in the list, once', { timeout: 60_000 }, async (type) => {
     const root = await open(type);
     const onceEach = () => {
-      const labels = [...root.querySelectorAll<HTMLElement>('[data-choosable]')].map((k) => k.title);
+      const labels = [...root.querySelectorAll<HTMLElement>('[data-choosable]')].map((k) => k.title || k.getAttribute('aria-label'));
       for (const { name } of modulationTargets(stored())) {
         const inList = screen.queryAllByLabelText(`Add ${name} to LFO 1`).filter((e) => e.tagName === 'BUTTON').length;
         expect(inList > 0, `${name}: marked ${labels.includes(`Add ${name} to LFO 1`)}, in list ${inList}`).toBe(!labels.includes(`Add ${name} to LFO 1`));
@@ -114,7 +114,7 @@ it.each(['TB303', 'Buzz3o3', 'Buzz3o3DF', 'V2', 'DubSiren', 'Synare', 'SpaceLase
     if (type !== 'Surge') await waitFor(() => expect(knobs().length).toBeGreaterThan(0), { timeout: 30_000 });
     assignLfo();
     onceEach();
-    // Synare and Synth open on a drawn panel, whose knobs are not marked: the list has them all. The knob view marks them.
+    // Synare and Synth open on a drawn panel, whose knobs are marked too (usePanelDrag). Then the knob view.
     const drawn = screen.queryAllByRole('button', { name: /Hardware UI/, pressed: true })[0];
     if (type !== 'Surge' && drawn && !knobs().some((k) => k.closest('.knob-container'))) {
       fireEvent.click(drawn);
@@ -125,6 +125,19 @@ it.each(['TB303', 'Buzz3o3', 'Buzz3o3DF', 'V2', 'DubSiren', 'Synare', 'SpaceLase
     if (onPanel) expect(marked(root)).toHaveLength(onPanel);
     expect(screen.getByRole('status').textContent).toMatch(/Now click a marked knob|Now press Add in the list below/);
   });
+
+it.each(['Synare', 'Synth'] as SynthType[])('%s: a click on a marked knob of the drawn panel connects it', { timeout: 60_000 }, async (type) => {
+  const root = await open(type);
+  await waitFor(() => expect(root.querySelector('svg [role="slider"]')).not.toBeNull(), { timeout: 30_000 });
+  assignLfo();
+  const knob = root.querySelector<SVGElement>('svg [role="slider"][data-choosable]')!;
+  expect(knob, 'a drawn knob is marked').not.toBeNull();
+  expect(knob.getAttribute('aria-label')).toMatch(/^Add .+ to LFO 1$/);
+  fireEvent.pointerDown(knob);
+  expect(routes()).toHaveLength(1);
+  expect(useModulationAssign.getState().assigning).toBeNull();
+  expect(root.querySelector('svg [data-choosable]'), 'the marks are gone').toBeNull();
+});
 
 /** A layout for happy-dom: the content is `content()` high, and the panel shows as much of it as its style allows. */
 const layOut = (panel: HTMLElement, content: () => number) => {
